@@ -4982,6 +4982,21 @@ lots:
     status: todo
     estimate: 1
     created: 2026-11-28
+  - id: L943
+    title: "Banc : séquences portables, aucune pièce ni chemin en /home/<utilisateur> (vécu 28-11 sur mini-blue : pièce de l'étape 1 d'aether-b68 introuvable, et une fuite au banc complet 2f2f937d769b) ; mesure : 0 fuite au banc complet suivant"
+    status: todo
+    estimate: 0.5
+    created: 2026-11-29
+  - id: L944
+    title: "Banc aether-b68-court : rendre la fiche au clic ouvrable, la couche « Centres de pression (données) » est absente du profil servi, d'où « sorties attendues : non mesuré » le 28-11 ; mesure : 8/8 sorties jugées"
+    status: todo
+    estimate: 0.5
+    created: 2026-11-29
+  - id: L945
+    title: "Bras cadence-run du banc : tests qui tuent moins de mutations que A (65 % contre 79 % le 28-11, surtout ol-companion L160 : 5/12 contre 11/12) et temps de ×1,27 à ×1,93 selon la répétition (court r2 : 2068 s contre 1074 s) ; trouver où partent les secondes et quelles mutations passent ; mesure : mutations ≥ A et temps ≤ 1,5 × A sur 2 répétitions"
+    status: todo
+    estimate: 1
+    created: 2026-11-29
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

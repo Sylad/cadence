@@ -4984,9 +4984,10 @@ lots:
     created: 2026-11-28
   - id: L943
     title: "Banc : séquences portables, aucune pièce ni chemin en /home/<utilisateur> (vécu 28-11 sur mini-blue : pièce de l'étape 1 d'aether-b68 introuvable, et une fuite au banc complet 2f2f937d769b) ; mesure : 0 fuite au banc complet suivant"
-    status: todo
+    status: doing
     estimate: 0.5
     created: 2026-11-29
+    started: 2026-11-29
   - id: L944
     title: "Banc aether-b68-court : rendre la fiche au clic ouvrable, la couche « Centres de pression (données) » est absente du profil servi, d'où « sorties attendues : non mesuré » le 28-11 ; mesure : 8/8 sorties jugées"
     status: todo

@@ -49,7 +49,8 @@ function rafEnv(): NodeJS.ProcessEnv {
 }
 
 describe('L779 : raf start sur une branche tenue par cadence run', () => {
-  it('e2e : pendant un vrai cadence run, le lead fait raf note puis raf start pour son lot suivant ; rien n est écrit dans l arbre principal, le run s intègre et applique les deux', () => {
+  // L893 : le run ne touche pas le plan dans son worktree, note et start sont écrits tout de suite ; le run s'intègre quand même (le plan modifié n'est pas un de ses fichiers).
+  it('e2e : pendant un vrai cadence run qui ne touche pas le plan, le lead fait raf note puis raf start pour son lot suivant ; écrits tout de suite, le run s intègre', () => {
     const dir = project();
     writeFileSync(join(dir, 'cadence.yaml'), 'orchestrate:\n  test: "true"\n');
     git(dir, 'add', '-A');
@@ -72,11 +73,11 @@ describe('L779 : raf start sur une branche tenue par cadence run', () => {
 
     const start = vu.start as ReturnType<typeof spawnSync>;
     expect(start.status).toBe(0);
-    expect(String(start.stdout)).toMatch(/mis en attente : raf start L2 — la branche main est tenue par cadence run/);
-    expect(vu.diff).toBe('');
-    expect(vu.nonCommites).toEqual([]);
+    expect(String(start.stdout)).toMatch(/L2 → doing/);
+    expect(String(start.stderr)).toMatch(/ne touche pas ce que raf start écrit : écrit tout de suite \(L893\)/);
+    expect(vu.diff).toBe('.cadence/raf.yaml\n');
     expect(e.etat).toBe('integre');
-    expect(lignes.join('\n')).toMatch(/plan en attente : 2 écriture\(s\) appliquée\(s\)/);
+    expect(lignes.join('\n')).not.toMatch(/plan en attente/);
     expect(planText(dir)).toMatch(/title: Autre lot\n\s+status: doing/);
     expect(planText(dir)).toMatch(/à lancer ensuite/);
     expect(existsSync(join(dir, PENDING_PLAN))).toBe(false);

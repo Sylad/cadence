@@ -19,10 +19,10 @@ import { Plan, RafError } from '../plan.js';
 import { dueLine, isRecurring } from '../recurring.js';
 import { TITLE_MAX, truncate } from '../lead.js';
 import { waveHolding } from '../repo-busy.js';
-import { commitRefusal } from '../repo-held.js';
+import { commitRefusal, readPending } from '../repo-held.js';
 import { cadenceHome, waveLotsIn } from '../orchestrate/registry.js';
 import { localLotOf } from '../local-task.js';
-import { type Ctx, type Io, planFileIn, touchedLot } from './context.js';
+import { type Ctx, type Io, parseCli, planFileIn, touchedLot } from './context.js';
 
 const GATES = {
   ux: { on: 'revue UX obligatoire pour les lots visibles', already: 'revue UX déjà active', action: PLAN_ACTIONS.uxRecorded },
@@ -233,7 +233,7 @@ function prePush(io: Io, { root, remoteName, configPath, planFile, review }: Pre
   if (!review.load) return 0;
   let unreviewed: string | null = null;
   try {
-    unreviewed = reviewRefusal({ ...review, plan: review.load(), verdictCommand: config?.verdict }, input, remoteName || undefined);
+    unreviewed = reviewRefusal({ ...review, plan: withPendingReviews(review.load(), root), verdictCommand: config?.verdict }, input, remoteName || undefined);
   } catch (e) {
     io.err(`raf: revue de code au push non vérifiée : ${(e as Error).message}`);
   }
@@ -305,6 +305,26 @@ function seenOf(vu: string, depots: string[] = []): ReviewedAt {
   const sha = (v: string) => (v === NONE ? null : v);
   const repos = Object.fromEntries(depots.map((d) => [d.slice(0, d.lastIndexOf('=')), sha(d.slice(d.lastIndexOf('=') + 1))]));
   return { commit: sha(vu), ...(depots.length ? { repos } : {}) };
+}
+
+/**
+ * L893 (absorbe L862) : un `raf review` mis en attente (porte en cours, ou run qui touche le plan) compte pour la garde du push : il est joué en mémoire
+ * sur le plan lu, avec ce qu'il a relu (`--vu`), jamais sauvé. Une revue en attente illisible ou refusée par le plan ne compte pas.
+ */
+function withPendingReviews(plan: Plan, root: string): Plan {
+  for (const w of readPending(root)) {
+    if (w.argv[0] !== 'review' || w.argv[1] === 'enable') continue;
+    try {
+      const { values, positionals } = parseCli(w.argv);
+      const [, lot, ...words] = positionals;
+      if (!lot || values.vu === undefined) continue;
+      const seen = seenOf(values.vu, values['vu-depot']);
+      plan.recordReview(lot, words.join(' '), w.date.slice(0, 10) as Day, seen.commit, seen.repos);
+    } catch {
+      // Une écriture en attente que le plan refuse : raf attente appliquer le dira.
+    }
+  }
+  return plan;
 }
 
 /** raf ux|review : active la porte, ou note le verdict d'un lot. */

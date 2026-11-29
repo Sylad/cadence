@@ -153,9 +153,13 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   integrates, replaying its gate unless the commit touches only the plan or the request register; a commit that touches one of them is refused and the message names them. A commit on another branch (the worktree of a run or of a
   lot) goes through, and so do the commits cadence's own programs make on the branch (the plan commit of a v1 wave,
   `cadence deliver`, `cadence config set`): they mark their `git commit` with `CADENCE_COMMIT_PROGRAMME=1`.
-- `raf add`, `raf note`, `raf start` (L779), `raf done`, `raf review`, `raf ux` and the writes of `raf demande` (L722) on a held branch write
-  nothing in the plan or the register: they append their command line to `.cadence/plan-en-attente.yaml` (added to
-  `.git/info/exclude`, never tracked) and say so. In a session of a wave (`CADENCE_ORCHESTRATED`), `done`, `review` and
+- Every write of raf (L893: `add`, `note`, `start` (L779), `done`, `drop`, `todo`, `did`, `title`, `uses`, `move`, `public`,
+  `screen`, `estimate`, `visible`, `ignore`, `docs-ok`, `status <lot> …`, `plan <lot> …`, `archive`, `review`, `ux` and the
+  writes of `raf demande`, L722) on a held branch writes nothing in the plan or the register: it appends its command line
+  to `.cadence/plan-en-attente.yaml` (added to `.git/info/exclude`, never tracked) and says so. Exception (L893): under a
+  `cadence run` whose worktree touches neither the plan (its file, `archive/`, `plan.files`, the outputs of `plan.onWrite`)
+  nor, for `raf demande`, the register, the write (and the pending ones before it) is made at once, with a line on stderr:
+  its commit would go through the pre-commit too, and the run rebases on it. A gate holds every write. In a session of a wave (`CADENCE_ORCHESTRATED`), `done`, `review` and
   `ux` are refused before that step: their verdict is the lead's, it is never queued to be played later.
 - Before queuing, the write is checked as if it were played (unknown lot, empty or missing verdict, unknown request or
   state, missing proof, a lot already started, closed or whose start is already pending): an invalid write is refused at once instead of blocking every write queued after it. A queued
@@ -169,10 +173,10 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   `uses:` held. Applied after the lot was started some other way (orchestrate, `hook.autostart`) or closed, the start is
   dropped with a line that says so, and the writes after it go through (review L779 r1).
 - `cadence run` releases the branch at its end, integrated or not, and runs `raf attente appliquer`. After a gate, the
-  first `raf add|note|start|done|review|ux` or write of `raf demande` on the free branch applies the pending writes first. The
+  first write of raf on the free branch applies the pending writes first. The
   plan (or the register) is then modified, for the lead to commit.
-- `raf attente` lists the pending writes; `raf attente appliquer` plays them in order (refused while the branch is
-  held). A write that fails stays pending with the ones after it. Appending and applying take the same lock
+- `raf attente` lists the pending writes; `raf attente appliquer` plays them in order (refused while they are held). The
+  pre-push guard counts a pending `raf review` as noted (L893, L862): the push of a reviewed sha is not refused during a gate. A write that fails stays pending with the ones after it. Appending and applying take the same lock
   (`<git-common-dir>/cadence/plan-en-attente.lock`, the plan lock's rules): a write deferred during an application
   waits for it instead of being erased, and two applications never play the same write twice.
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { stringify } from 'yaml';
 import { run } from '../src/cli.js';
 import { commitRefusal, holdRepo, HELD_DIR, PENDING_PLAN, readPending, repoHolders } from '../src/repo-held.js';
 import { executerRun } from '../v2/src/run/run.js';
@@ -45,7 +46,8 @@ const planText = (dir: string) => readFileSync(join(dir, '.cadence/raf.yaml'), '
 const sortie = (s: string) => JSON.stringify({ session_id: s, total_cost_usd: 0, result: 'fini', subtype: 'success' });
 
 describe('L695 : dépôt tenu par un programme', () => {
-  it('e2e : pendant un cadence run, raf note est mis en attente et le commit du lead sur un fichier du run refusé ; le run s intègre puis applique la note', () => {
+  // L893 : le run ne touche pas le plan dans son worktree, la note est écrite tout de suite (avant L893, elle allait dans le plan en attente).
+  it('e2e : pendant un cadence run qui ne touche pas le plan, raf note est écrite tout de suite et le commit du lead sur un fichier du run refusé ; le run s intègre avec le plan modifié', () => {
     const { dir, env } = project();
     const vu: Record<string, ReturnType<typeof sh> | string> = {};
     // Faux claude : la session écrit fait.txt ; pendant ce temps, le lead écrit le plan et tente de commiter fait.txt sur main (L796 : seul un commit qui
@@ -70,11 +72,12 @@ describe('L695 : dépôt tenu par un programme', () => {
 
     const note = vu.note as ReturnType<typeof sh>;
     expect(note.status).toBe(0);
-    expect(note.stdout).toMatch(/mis en attente : raf note L1 écrite pendant le run — la branche main est tenue par cadence run/);
-    expect(vu.plan).not.toMatch(/écrite pendant le run/);
+    expect(note.stdout).not.toMatch(/mis en attente/);
+    expect(note.stderr).toMatch(/tenue par cadence run .*ne touche pas ce que raf note écrit : écrit tout de suite \(L893\)/);
+    expect(vu.plan).toMatch(/écrite pendant le run/);
     const commit = vu.commit as ReturnType<typeof sh>;
     expect(commit.status).not.toBe(0);
-    expect(commit.stderr).toMatch(/commit refusé : la branche main est tenue par cadence run .* `raf add\|note\|start\|done\|review\|ux\|demande` écrivent dans \.cadence\/plan-en-attente\.yaml/);
+    expect(commit.stderr).toMatch(/commit refusé : la branche main est tenue par cadence run .* les écritures de raf \(add, note, start, done, drop, todo, status, review, ux, demande…\) écrivent dans \.cadence\/plan-en-attente\.yaml/);
     expect(commit.stderr).toMatch(/fichiers que le run touche aussi : fait\.txt/);
     expect((vu.session as ReturnType<typeof sh>).status).toBe(0);
 
@@ -82,7 +85,7 @@ describe('L695 : dépôt tenu par un programme', () => {
     expect(sh(dir, env, 'git', 'log', '--format=%s', '-1').stdout.trim()).toBe('feat: travail du run');
     expect(planText(dir)).toMatch(/écrite pendant le run/);
     expect(existsSync(join(dir, PENDING_PLAN))).toBe(false);
-    expect(lignes.join('\n')).toMatch(/plan en attente : 1 écriture\(s\) appliquée\(s\)/);
+    expect(lignes.join('\n')).not.toMatch(/plan en attente/);
     expect(repoHolders(dir)).toEqual([]);
     // Le dépôt rendu, le commit du lead passe.
     expect(sh(dir, env, 'git', 'commit', '-qm', 'chore: commit du lead').status).toBe(0);
@@ -153,10 +156,11 @@ describe('L695 : dépôt tenu par un programme', () => {
 
   it('une écriture en attente qui échoue reste en attente avec les suivantes', () => {
     const { dir } = project();
-    const unhold = holdRepo(dir, 'porte', 'porte');
-    raf(dir, 'note', 'L99', 'lot inconnu');
-    raf(dir, 'note', 'L1', 'ensuite');
-    unhold();
+    // L893 : une note sur un lot inconnu est refusée avant la mise en attente ; l'échec vient ici d'une attente écrite telle quelle.
+    writeFileSync(join(dir, PENDING_PLAN), stringify([
+      { date: '2026-11-13T18:00:00.000Z', tenu: 'porte', argv: ['note', 'L99', 'lot inconnu'] },
+      { date: '2026-11-13T18:00:00.000Z', tenu: 'porte', argv: ['note', 'L1', 'ensuite'] },
+    ]));
     const r = raf(dir, 'attente', 'appliquer');
     expect(r.code).toBe(1);
     expect(r.out).toMatch(/0 écriture\(s\) appliquée\(s\), 2 restée\(s\) en attente \(échec de raf note L99 lot inconnu\)/);

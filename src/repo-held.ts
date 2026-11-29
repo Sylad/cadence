@@ -18,8 +18,8 @@ import { sharedStateDir } from './state.js';
 export const HELD_DIR = 'tenu';
 export const PENDING_PLAN = PLAN_EN_ATTENTE;
 const PENDING_LOCK = 'plan-en-attente.lock';
-/** Les écritures mises en attente sur une branche tenue, telles que les messages les nomment. */
-const DEFERRED_WRITES = 'raf add|note|start|done|review|ux|demande';
+/** Les écritures mises en attente sur une branche tenue, telles que les messages les nomment (L893 : toute écriture du plan, drop, todo, status… comprises). */
+const DEFERRED_WRITES = 'les écritures de raf (add, note, start, done, drop, todo, status, review, ux, demande…)';
 
 /** `worktree` (L796) : le worktree d'un cadence run ; le run ne tient alors que les fichiers qu'il y touche. Sans lui (porte dans l'arbre principal), toute la branche. */
 export interface Holder { pid: number; start?: string; kind: string; label: string; branch: string; since: string; worktree?: string }
@@ -65,8 +65,8 @@ export function holderHere(cwd: string): Holder | null {
 
 const since = (h: Holder) => h.since.slice(11, 16);
 
-/** Qui applique l'attente : cadence run en rendant le dépôt ; après une porte, le prochain add|note|start|done|review|ux|demande ou `raf attente appliquer`. */
-const applier = (h: Holder) => (h.kind === 'run' ? 'appliqué par le run quand il rend le dépôt' : `appliqué au premier ${DEFERRED_WRITES} après sa fin, ou par raf attente appliquer`);
+/** Qui applique l'attente : cadence run en rendant le dépôt ; après une porte, la prochaine écriture de raf ou `raf attente appliquer`. */
+const applier = (h: Holder) => (h.kind === 'run' ? 'appliqué par le run quand il rend le dépôt' : 'appliqué à la première écriture de raf après sa fin, ou par raf attente appliquer');
 
 /**
  * L796 (issue #70) : les fichiers qu'un cadence run touche, lus dans son worktree au moment du commit du lead : ceux qu'il change depuis la branche tenue
@@ -81,6 +81,18 @@ function runFiles(h: Holder): Set<string> | null {
   const diff = base ? g('diff', '--name-only', '--no-renames', '-z', base) : null, others = g('ls-files', '--others', '--exclude-standard', '-z');
   return diff === null || others === null ? null : new Set(`${diff}\0${others}`.split('\0').filter(Boolean));
 }
+
+/**
+ * L893 : les fichiers qui retiennent une écriture de raf — tous (null) pour une porte jouée dans l'arbre principal ou un run aux fichiers illisibles ;
+ * pour un cadence run qui a dit son worktree, ceux qu'il touche (la règle de commitRefusal, L796). Une écriture dont le côté (le plan, le registre des
+ * demandes) n'en touche aucun passe tout de suite : son commit sur la branche tenue passerait aussi, et le run se rebase dessus à l'intégration.
+ */
+export function retainingFiles(h: Holder): Set<string> | null {
+  return h.kind === 'run' ? runFiles(h) : null;
+}
+
+/** L893 : une écriture de `side` est-elle retenue par ces fichiers (ceux de retainingFiles) ? */
+export const retains = (files: Set<string> | null, side: (f: string) => boolean): boolean => files === null || [...files].some(side);
 
 /** Les fichiers du commit en cours (index du hook : `GIT_INDEX_FILE` d'un `commit -a` compris) ; null si illisible. */
 function stagedFiles(cwd: string, env: NodeJS.ProcessEnv): string[] | null {
@@ -103,7 +115,7 @@ export function commitRefusal(cwd: string, env: NodeJS.ProcessEnv = {}): string 
   const tenue = `commit refusé : la branche ${h.branch} est tenue par ${h.label} (pid ${h.pid}, depuis ${since(h)})`;
   const quoi = communs ? ` sur les fichiers que le run touche aussi : ${nommerFichiers(communs)} — un commit de ces fichiers ici lui ferait échouer son intégration. `
     : ' — un commit ici lui ferait échouer son intégration en avance rapide ou rendrait sa porte non probante. ';
-  return `${tenue}${quoi}À faire : pour le plan et le registre des demandes, \`${DEFERRED_WRITES}\` écrivent dans ${PENDING_PLAN}, ${applier(h)} (\`raf attente\` le montre) ; `
+  return `${tenue}${quoi}À faire : pour le plan et le registre des demandes, ${DEFERRED_WRITES} écrivent dans ${PENDING_PLAN}, ${applier(h)} (\`raf attente\` le montre) ; `
     + `${communs ? 'commiter à part les fichiers que le run ne touche pas (ils passent) ; pour ceux-là, ' : 'pour un autre changement, '}attendre sa fin (cadence run --liste) puis commiter, ou le commiter sur une autre branche ; --no-verify pour passer outre`;
 }
 

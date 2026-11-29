@@ -5304,10 +5304,12 @@ lots:
     created: 2026-11-29
   - id: L952
     title: "Limite hebdo : une remise à zéro déjà passée bascule à la semaine suivante (« Mon 9am » lu à 9:05 fait attendre 167,9 h, calcul de L700) — même borne que L864 pour la limite hebdo ; et --liste / lead tour disent « illisible » pour une lecture rejetée au lieu de sa raison (v2/src/run/cli.ts:16, src/quota-tour.ts:75) ; revue L864 passe 2 du 29-11 ; mesure : test « Mon 9am » lu à 9:05 sans attente d'une semaine"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-11-29
     started: 2026-11-29
+    review: { date: 2026-11-29, verdict: conforme revue code 29-11 conforme (bilans/2026-11-29/cadence-L952-code.md) ; doc d'usage en suite, commit: ca2ebffdfd0a9bf725a296f19333fc7cb73b9493 }
+    finished: 2026-11-29
   - id: L953
     title: "cadence run : la session ne peut pas lire l'issue citée par la demande (gh issue view refusé par les permissions du run, vécu 29-11 sur L864 et L910, tickets du compte pro) — elle travaille sur le seul titre du lot ; autoriser gh issue view / gh api en lecture dans les permissions du run (jamais en écriture) ; mesure : un run de ticket pro cite le texte de l'issue dans son rapport"
     status: todo
@@ -5370,6 +5372,11 @@ lots:
     title: "Mise en service d'une version publiée : npm run service -- v2.0.21 refuse (« lot non accepté au-dessous de 7e0321e — L945 doing, L937, L938, L902 todo ») alors que le tag a passé banc, porte et évals ; le service reste en 2.0.18 depuis le 24-11 et les cadence run jouent un code vieux de trois versions (vécu 29-11). Attendu : un tag publié (vX.Y.Z poussé, version au registre) est accepté en service, ou la publication refuse dès le départ ce que le service refusera. Mesure : version du service = dernière publiée, chaque jour de publication"
     status: todo
     estimate: 0.5
+    created: 2026-11-29
+  - id: L965
+    title: "Suite de L952 (revue 29-11) : docs/v2/2026-11-09-cadence-run.md:84 (§ Quota) — borne 15 min / 7 j des limites hebdo et Opus, raison du rejet dans --liste et lead tour. Mesure : la doc dit ce que fait quota.ts"
+    status: todo
+    estimate: 0.1
     created: 2026-11-29
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }

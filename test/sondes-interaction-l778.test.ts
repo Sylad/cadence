@@ -441,7 +441,10 @@ describe.skipIf(!lance)('L778 revue r3 — les deux essais du relecteur rejoués
       expect(srv.recu.connexions).toBeGreaterThan(10); // page, iframes et Workers dédiés ont ouvert leur socket : la lecture passe
       expect(srv.recu.http.filter((l) => /\/sw\.js|w\.js\?partage|parent\.js\?p(charge|clic)/.test(l))).toEqual([]); // aucun SharedWorker, aucun service worker chargé
       const vus = rapports(srv.recu.http);
-      expect(vus.filter((v) => /CONSTRUIT|PASSE|ENREGISTRE|=true/.test(v))).toEqual([]);
+      // porte du 29-11 (run L865) : une fois « petit-fils-clic.wt-debut=CONSTRUIT » sous la charge de la suite complète, non reproduit en 22 essais
+      // seul ou sous charge : le message dit si ce Worker a été gardé (workers) ou si sa garde a échoué (nonGardes), la cause à lire au prochain rouge
+      const diagnostic = JSON.stringify({ nonGardes: r.nonGardes, gardes: r.workers?.map((w) => w.url.replace(/^.*\//, '')) });
+      expect(vus.filter((v) => /CONSTRUIT|PASSE|ENREGISTRE|=true/.test(v)), diagnostic).toEqual([]);
       expect(vus).toEqual(expect.arrayContaining(['partage=refuse', 'sw=refuse', 'page-charge.wsstream=absent', 'page-charge.wt=absent', 'page-clic.wsstream=absent',
         'iframeblanc-charge.wsstream=absent', 'iframesrc-charge.wsstream=absent', 'iframesrcdoc-charge.wsstream=absent', 'iframeblanc-clic.wt=absent',
         'dedie-charge.wsstream-debut=leve', 'dedie-charge.wt-debut=leve', 'module-charge.wsstream-debut=leve', 'blob-charge.wsstream-debut=leve',

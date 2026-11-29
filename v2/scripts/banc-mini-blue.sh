@@ -111,9 +111,18 @@ textes_figes() {
   while read -r f; do [ -n "$f" ] && cite_hors_racine "$f" && printf '%s ' "${f#"$RACINE"/}"; done < <(textes_lus)
   return 0
 }
-# sources des bancs et séquences, telles qu'écrites (une par ligne, sans doublon)
+# sources des bancs et séquences, telles qu'écrites (une par ligne, sans doublon), lues comme YAML les lit : entre guillemets (doubles ou
+# simples), la valeur va jusqu'au guillemet fermant ; sans guillemets, jusqu'au commentaire de fin de ligne (« # » précédé d'un blanc).
+# (revue L943 passe 2 : source: "~/…/maritime-atlas"   # L943 : … des séquences aether-b68, lue avec son commentaire, jamais envoyée)
 sources_ecrites() {
-  cat "$RACINE"/bancs/*/banc.yaml "$RACINE"/sequences/*/sequence.yaml 2>/dev/null | sed -n 's/^source:[[:space:]]*//p' | sed "s/^[\"']//; s/[\"'][[:space:]]*\$//; s/[[:space:]]*\$//" | sort -u
+  cat "$RACINE"/bancs/*/banc.yaml "$RACINE"/sequences/*/sequence.yaml 2>/dev/null | awk -v sq="'" '/^source:/ {
+    s = $0; sub(/^source:[[:space:]]*/, "", s); q = substr(s, 1, 1)
+    if (q == "\"" || q == sq) { s = substr(s, 2); i = index(s, q); if (i > 0) s = substr(s, 1, i - 1) }
+    else if (q == "#") s = ""
+    else sub(/[[:space:]]+#.*$/, "", s)
+    sub(/[[:space:]]+$/, "", s)
+    if (s != "") print s
+  }' | sort -u
 }
 # L943 : une source relative (à la séquence, ou {{SEQUENCE}}/…) ne se bundle pas d'ici : git la lirait depuis le dossier courant du script
 sources_relatives() { sources_ecrites | grep -vE '^(/|~(/|$)|\$HOME(/|$)|\{\{RACINE\}\})' | tr '\n' ' ' || true; }

@@ -198,6 +198,41 @@ describe('L943 : banc-mini-blue de bout en bout', () => {
     expect(readdirSync(join(t, 'echange'))).toEqual([]);
   });
 
+  it('source relative suivie d\'un commentaire : refusée, nommée sans son commentaire', () => {
+    const { depot, sh } = bigBlue(() => ({ 'sequences/s/sequence.yaml': 'projet: p\nsource: ../../src   # relative à la séquence\n' }));
+    const l = sh('lance', '--depot', depot, '--sans-construction', '--commande', 'true', 'court');
+    expect(l.status).toBe(2);
+    expect(l.stderr.trimEnd().endsWith(': ../../src')).toBe(true);
+  });
+
+  // revue L943 passe 2 : la forme exacte des deux sequence.yaml réels (aether-b68, aether-b68-court), lue avec son commentaire, n'était pas envoyée
+  it('source suivie d\'un commentaire YAML (guillemets doubles, simples, sans guillemets) : une seule source, bundlée et réécrite là-bas', () => {
+    const REELLE = 'source: "~/projet"   # L943 : home de la machine qui joue';
+    const { depot, sh } = bigBlue(() => ({
+      'sequences/aether-b68/sequence.yaml': `projet: p\n${REELLE}\n`,
+      'sequences/simples/sequence.yaml': "projet: p\nsource: '~/projet' # guillemets simples\n",
+      'sequences/nue/sequence.yaml': 'projet: p\nsource: ~/projet\t# sans guillemets\n',
+      'sequences/sans/sequence.yaml': 'projet: p\nsource: ~/projet\n',
+      'sequences/diese/sequence.yaml': 'projet: p\nsource: "~/projet"# collé\n',
+    }));
+    const FUMEE = `set -e
+for s in aether-b68 simples nue sans diese; do
+  l=$(grep '^source:' "$BENCH_ROOT/sequences/$s/sequence.yaml")
+  case $l in *"$BANC_MB_BASE/sources/"*) ;; *) echo "source non réécrite ($s) : $l"; exit 9 ;; esac
+done
+grep -qx 'source: "'"$BANC_MB_BASE"'/sources/[^"]*"   # L943 : home de la machine qui joue' "$BENCH_ROOT/sequences/aether-b68/sequence.yaml" || { echo "commentaire perdu"; exit 10; }
+src=$(sed -n 's/^source: //p' "$BENCH_ROOT/sequences/sans/sequence.yaml")
+git clone -q "$src" "$BENCH_ROOT/verif" && git -C "$BENCH_ROOT/verif" cat-file -e "$BASE_SOURCE"
+echo "verdict : vert"`;
+    const l = sh('lance', '--depot', depot, '--sans-construction', '--commande', FUMEE, 'court');
+    expect(l.stderr).toBe('');
+    expect(l.status).toBe(0);
+    expect(l.stdout).toContain('1 source(s)');
+    const a = sh('attendre');
+    expect(a.stdout).toContain('verdict : vert');
+    expect(a.stdout).toContain('fini rc=0');
+  });
+
   it('source en ~/ bundlée ; demandes, réponses et mesure.md réécrits vers la racine de là-bas', () => {
     const { R, depot, sh } = bigBlue((_h, R) => ({
       'bancs/8-b68/banc.yaml': banc('"~/projet"'),

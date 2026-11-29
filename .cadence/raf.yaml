@@ -5123,9 +5123,10 @@ lots:
       - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L806 (attribution d'un commit registre à un lot), titre recopié en note de L806" }
   - id: L927
     title: "cadence run : à la fin d'un run intégré, avec lead.chain: on, lancer le lot tirable suivant du même dépôt, ou au moins écrire « créneau libre : prochain tirable <lot> » (journal et sortie) — vécu 27-11 côté pro : 3 créneaux sur 3 vides ~10 min, un run intégré libère son créneau et rien ne le reprend ; mesure : temps de créneau vide après un run intégré"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-11-27
+    started: 2026-11-29
   - id: L928
     title: "cadence verify --gate --sha X lit la porte du cadence.yaml AU SHA vérifié, pas celui de l'arbre courant — vécu 27-11 côté pro (canopy-map) : la porte de HEAD appelait scripts/ci-skipped_test.sh absent à 3db3f71, faux rouge « not found » ; contournement : git checkout --detach ; mesure : test d'un sha dont la porte diffère de HEAD"
     status: todo

@@ -6,7 +6,8 @@ import type { Sortie } from '../bench/juges.js';
 
 export type TailleEtape = 'retouche' | 'fonction';
 /** `references_depot` : documents présents dans le clone (relatifs au dépôt), à lire comme les pièces. */
-export interface Etape { k: number; lot: string; demande: string; pieces: string[]; references_depot: string[]; taille: TailleEtape }
+/** `texte` (L943) : la demande telle que le bras la reçoit, variables résolues sur la machine qui joue. */
+export interface Etape { k: number; lot: string; demande: string; texte?: string; pieces: string[]; references_depot: string[]; taille: TailleEtape }
 export interface Cache { fichiers: string[]; commande: string }
 export interface Sequence { id: string; dir: string; secrets: string; projet: string; source: string; base: string;
   install: string; tests: string; visible: boolean; suite_projet: { vitest_json: string; build: string; portee: string }; etapes: Etape[]; caches: Record<number, Cache>;
@@ -24,6 +25,48 @@ const citations = (t: string, seq: string, etape: string, racine: string, h = pr
   .map((x): [string, string | undefined] => [x, /^(~|\$HOME)\//.test(x) ? resolve(h, x.replace(/^\S+?\//, '')) : x.startsWith('/') ? [resolve(x)].find((c) => c.startsWith(`${h}/`) || dedans(racine, c) || existsSync(c))
     : x.includes('/') && !/^[a-z]+:/i.test(x) ? [resolve(etape, x), resolve(seq, x)].find((c) => existsSync(c)) : undefined]).filter((v): v is [string, string] => v[1] !== undefined);
 
+/** L943 : variables d'une séquence, résolues sur la machine qui joue (sequence.yaml, demande.md) : jamais un chemin en dur d'une autre machine. */
+export const VARIABLES = ['SEQUENCE', 'RACINE', 'SOURCE'] as const;
+export type Variables = Record<(typeof VARIABLES)[number], string>;
+export const remplir = (t: string, v: Partial<Variables>): string => t.replace(/\{\{(SEQUENCE|RACINE|SOURCE)\}\}/g, (m, k: keyof Variables) => v[k] ?? m);
+/** L943 : `source` : `~/…` ou `$HOME/…` (le home de la machine qui joue), `{{RACINE}}/…`, relative au dossier de la séquence, ou absolue. */
+export const resoudreSource = (brut: string, dir: string, racine: string, h = process.env.HOME ?? '/'): string => {
+  const t = remplir(brut, { RACINE: resolve(racine), SEQUENCE: dir });
+  return /^(~|\$HOME)(\/|$)/.test(t) ? resolve(h, t.replace(/^(~|\$HOME)\/?/, '')) : resolve(dir, t);
+};
+/** L943 : le home d'un autre utilisateur (/home/x, /Users/x) qui contient `p`, hors de la racine du banc ; null sinon. */
+export const homeEtranger = (p: string, racine: string, h = process.env.HOME ?? '/'): string | null => {
+  const m = /^\/(home|Users)\/[^/]+(?=\/|$)/.exec(p)?.[0];
+  return m && m !== resolve(h) && !`${resolve(h)}/`.startsWith(`${m}/`) && !dedans(racine, p) && resolve(racine) !== resolve(p) ? m : null;
+};
+/** L943 : chemins absolus cités par un texte (commande ou demande), ponctuation finale retirée. */
+const sansPoint = (x: string) => { let n = x.length; while (n > 0 && '.:!?'.includes(x[n - 1])) { n--; } return x.slice(0, n); };
+export const absolusCites = (t: string): string[] => [...new Set(t.split(/[\s'"`()<>[\]*,;=|&]+/).map(sansPoint).filter((x) => /^\/[^/]/.test(x)))];
+/** L943 : premier chemin absolu de `t` propre à un autre utilisateur, ou sous le home ou la racine et introuvable ici ; la cause, sinon null. */
+export function cheminNonPortable(t: string, racine: string, h = process.env.HOME ?? '/'): string | null {
+  for (const p of absolusCites(t)) {
+    const autre = homeEtranger(p, racine, h);
+    if (autre) return `« ${p} » est propre à un autre utilisateur (${autre}, ici ${h})`;
+    if ((p.startsWith(`${resolve(h)}/`) || dedans(racine, p)) && !existsSync(p)) return `« ${p} » est introuvable sur cette machine`;
+  }
+  return null;
+}
+const AIDE_PORTABLE = 'écrire {{SEQUENCE}}/… (dossier de la séquence), {{RACINE}}/… (racine du banc), {{SOURCE}} (la source) ou ~/…, jamais un chemin en dur';
+type Ko = (m: string) => never;
+/** L943 : rend `t` s'il est portable, sinon refuse la séquence (avant tout bras) en nommant le champ, le chemin et le remède. */
+const exiger = (ko: Ko, racine: string) => (ou: string, t: string): string => { const c = cheminNonPortable(t, racine); return c ? ko(`${ou} : ${c} ; ${AIDE_PORTABLE}`) : t; };
+/** L943 : source résolue, variables de la séquence, install, tests et suite_projet remplis et vérifiés. */
+function champsPortables(y: Obj, dir: string, racine: string, ko: Ko) {
+  const portable = exiger(ko, racine);
+  const source = resoudreSource(portable('« source »', y.source as string), dir, racine);
+  if (!existsSync(source) || !statSync(source).isDirectory()) ko(`« source » ${String(y.source)} n'est pas un dossier existant`);
+  const v: Variables = { SEQUENCE: dir, RACINE: resolve(racine), SOURCE: source };
+  const cmd = (ou: string, c: unknown) => (texte(c) ? portable(ou, remplir(c, v)) : c);
+  for (const k of ['install', 'tests'] as const) y[k] = cmd(`« ${k} »`, y[k]);
+  const sp = Object.fromEntries(Object.entries((y.suite_projet ?? {}) as Obj).map(([k, c]) => [k, cmd(`« suite_projet.${k} »`, c)])) as Obj;
+  return { source, v, portable, sp };
+}
+
 export function chargerSequence(racine: string, id: string): Sequence {
   const ko = (m: string): never => { throw new BancInvalide(`séquence ${id} : ${m}`); };
   const lire = (f: string): Obj => {
@@ -34,8 +77,7 @@ export function chargerSequence(racine: string, id: string): Sequence {
   const secrets = join(racine, 'secrets', 'sequences', id);
   const y = lire(join(dir, 'sequence.yaml'));
   for (const k of REQUIS) if (!texte(y[k])) ko(`champ « ${k} » manquant`);
-  if (!existsSync(y.source as string) || !statSync(y.source as string).isDirectory()) ko(`« source » ${String(y.source)} n'est pas un dossier existant`);
-  const sp = (y.suite_projet ?? {}) as Obj;
+  const { source, v, portable, sp } = champsPortables(y, dir, racine, ko); // L943 : chemins résolus sur la machine qui joue, refusés avant tout bras
   if (!texte(sp.vitest_json) || !sp.vitest_json.includes('<sortie>') || !texte(sp.build)) ko('« suite_projet » : vitest_json (avec <sortie>) et build requis');
   const dossier = /^cd (\S+) &&/.exec(sp.vitest_json as string)?.[1]; // portée affichée par étape : ce que la suite ne voit pas, seul le juge final le voit
   const portee = texte(sp.portee) ? sp.portee : `Suite mesurée : ${dossier ? `${dossier} uniquement (le reste du dépôt est vu par le juge final)` : 'tout le dépôt'}`;
@@ -52,14 +94,15 @@ export function chargerSequence(racine: string, id: string): Sequence {
     if (!existsSync(dem)) ko(`étape ${i + 1} : demande « ${String(e.demande)} » absente`);
     if (!TAILLES.includes(e.taille as TailleEtape)) ko(`étape ${i + 1} : taille « ${String(e.taille)} » inconnue (${TAILLES.join(', ')})`);
     const pieces = (e.pieces === undefined ? [] : liste(e.pieces)) ?? ko(`étape ${i + 1} : « pieces » doit être une liste de chemins`);
-    const chemins = pieces.map((p) => public_(`étape ${i + 1} : pièce`, p));
+    const chemins = pieces.map((p) => public_(`étape ${i + 1} : pièce`, portable(`étape ${i + 1} : pièce`, remplir(p, v))));
     for (const [j, c] of chemins.entries()) if (!existsSync(c)) ko(`étape ${i + 1} : pièce « ${pieces[j]} » absente`);
     const refs = (e.references_depot === undefined ? [] : liste(e.references_depot)) ?? ko(`étape ${i + 1} : « references_depot » doit être une liste`);
     for (const x of refs) if (isAbsolute(x) || x.split('/').includes('..')) ko(`étape ${i + 1} : référence « ${x} » hors du dépôt`);
     return { k: i + 1, lot: e.lot as string, demande: dem, pieces: chemins, references_depot: refs, taille: e.taille as TailleEtape };
   });
+  for (const e of etapes) e.texte = portable(`étape ${e.k} : la demande`, remplir(readFileSync(e.demande, 'utf8'), v)); // L943 : le bras lit le chemin réel de la pièce
   for (const e of etapes) { // L706 : un bras ouvre ce que sa demande cite ; hors des pièces permises, le détecteur de fuites en compte une
-    const avant = etapes.slice(0, e.k), hors = citations(readFileSync(e.demande, 'utf8'), dir, dirname(e.demande), racine).find(([, c]) => !avant.some((x) => [dirname(x.demande), ...x.pieces].some((p) => c === p || c.startsWith(`${p}/`))));
+    const avant = etapes.slice(0, e.k), hors = citations(e.texte ?? '', dir, dirname(e.demande), racine).find(([, c]) => !avant.some((x) => [dirname(x.demande), ...x.pieces].some((p) => c === p || c.startsWith(`${p}/`))));
     if (hors) ko(`étape ${e.k} : la demande cite « ${hors[0]} », hors des pièces de son étape et des étapes d'avant ; pièces permises : ${avant.flatMap((x) => x.pieces).map((p) => relative(dir, p)).join(', ') || 'aucune'} (la déclarer dans « pieces » de sequence.yaml, ou corriger le chemin)`); }
 
   const s = lire(join(secrets, 'sequence-secrets.yaml'));
@@ -84,6 +127,6 @@ export function chargerSequence(racine: string, id: string): Sequence {
   const sorties = etapes.flatMap((e) => (so[e.k] === undefined ? [] : liste(so[e.k])?.length ? liste(so[e.k])! : ko(`sorties ${e.k} : liste de textes non vides attendue`)).map((sortie) => ({ k: e.k, sortie })));
   const mesure = join(secrets, 'mesure.md'); // B1 : le juge lance l'app des copies comme le dit sa section Écran (sinon `npm start` peut viser la prod)
   if (sorties.length && !(existsSync(mesure) && /^#+ .*Écran/m.test(readFileSync(mesure, 'utf8')))) ko(`sorties déclarées : ${mesure} avec une section « Écran » (titre) requis, pour lancer l'app des copies`);
-  return { id, dir, secrets, projet: y.projet as string, source: y.source as string, base: y.base as string,
+  return { id, dir, secrets, projet: y.projet as string, source, base: y.base as string,
     install: y.install as string, tests: y.tests as string, visible: y.visible === true, suite_projet: { vitest_json: sp.vitest_json as string, build: sp.build as string, portee }, etapes, caches, regression: { a_partir_de: a as number, ...reg }, sorties };
 }

@@ -79,6 +79,20 @@ empreinte() {
   if [ -n "$h" ]; then printf '%s\n%s\n%s' "$a" "$b" "$h"; else printf '%s\n%s' "$a" "$b"; fi | sha1sum | cut -c1-12
 }
 
+# L943 : chemin local d'une source telle qu'écrite dans banc.yaml ou sequence.yaml (~/…, $HOME/…, {{RACINE}}/… ou absolue)
+source_ici() {
+  local s=$1
+  case $s in "~/"*|"~") s=$HOME${s#\~} ;; '$HOME/'*|'$HOME') s=$HOME${s#\$HOME} ;; "{{RACINE}}"*) s=$RACINE${s#\{\{RACINE\}\}} ;; esac
+  printf '%s' "$s"
+}
+# L943 : textes d'étape (demande.md, reponses.md) qui citent $HOME/… en dur : seul sequence.yaml est réécrit là-bas, eux arriveraient tels quels
+# (banc complet du 28-11 : la pièce d'aether-b68 citée en /home/<Big-Blue>/bench-cadence/…, le bras A ne l'a pas trouvée)
+textes_figes() {
+  local f
+  for f in "$RACINE"/sequences/*/etapes/*/*.md; do [ -f "$f" ] && grep -qF -- "$HOME/" "$f" && printf '%s ' "${f#"$RACINE"/}"; done
+  return 0
+}
+
 referentiel() { # chemins relatifs à la racine du banc
   local f
   for f in bancs sequences secrets bras.yaml historique.jsonl; do if [ -e "$RACINE/$f" ]; then echo "$f"; fi; done
@@ -119,6 +133,9 @@ lance() {
   done
   [ $# -gt 0 ] || [ -n "$COMMANDE" ] || usage
   [ -f "$RACINE/bras.yaml" ] || { echo "banc-mini-blue : $RACINE/bras.yaml absent (racine du banc : BENCH_ROOT)" >&2; exit 2; }
+  local figes; figes=$(textes_figes)
+  [ -z "$figes" ] || { echo "banc-mini-blue : rien envoyé, ces textes de séquence citent un chemin de cette machine ($HOME/…), introuvable sur mini-blue (L943) ;" \
+    "écrire {{SEQUENCE}}/… (dossier de la séquence) ou {{RACINE}}/… (racine du banc) : $figes" >&2; exit 2; }
   local j c
   for j in $(ls "$JOBS" 2>/dev/null); do
     [ ! -f "$JOBS/$j/recupere" ] || continue
@@ -140,11 +157,12 @@ lance() {
   # référentiel du banc : ce qu'un passage lit dans sa racine (bancs, séquences, tests cachés, bras, historique et rapports JSON pour le bruit et l'environnement)
   referentiel | tar -czf "$L/envoi/referentiel.tar.gz" -C "$RACINE" --exclude=node_modules --exclude=.git -T -
   # sources des bancs et séquences : un bundle git de chacune (tout l'historique commité, rien d'ignoré par git)
-  local n=0 s
+  local n=0 s d
   while read -r s; do
     [ -n "$s" ] || continue
-    if ! git -C "$s" rev-parse --git-dir >/dev/null 2>&1; then echo "banc-mini-blue : source $s absente ou hors git, ses bancs échoueront là-bas" >&2; continue; fi
-    n=$((n + 1)); git -C "$s" bundle create -q "$L/envoi/sources/$n.bundle" --exclude=refs/stash --all; printf '%s' "$s" > "$L/envoi/sources/$n.chemin"
+    d=$(source_ici "$s")   # L943 : ~/…, $HOME/… et {{RACINE}}/… résolus ici ; .chemin garde le texte écrit, que resourcer remplace là-bas
+    if ! git -C "$d" rev-parse --git-dir >/dev/null 2>&1; then echo "banc-mini-blue : source $s absente ou hors git, ses bancs échoueront là-bas" >&2; continue; fi
+    n=$((n + 1)); git -C "$d" bundle create -q "$L/envoi/sources/$n.bundle" --exclude=refs/stash --all; printf '%s' "$s" > "$L/envoi/sources/$n.chemin"
   done < <(cat "$RACINE"/bancs/*/banc.yaml "$RACINE"/sequences/*/sequence.yaml 2>/dev/null | sed -n 's/^source:[[:space:]]*//p' | sed "s/^[\"']//; s/[\"'][[:space:]]*\$//; s/[[:space:]]*\$//" | sort -u)
   q() { printf '%s=%q\n' "$1" "$2"; }
   {

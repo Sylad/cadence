@@ -77,6 +77,8 @@ lance() {
   for y in "$R"/bancs/*/banc.yaml "$R"/sequences/*/sequence.yaml "$R/bras.yaml"; do
     [ -f "$y" ] || continue; remplacer "$y" "$DEPOT_BB" "$C"; remplacer "$y" "$RACINE_BB" "$R"
   done
+  # L943 : la mesure des juges (secrets/…/mesure.md) cite des outils de la racine (rendu-sld.sh) ; les demandes, elles, sont refusées au départ si elles en citent
+  for y in "$R"/secrets/*/mesure.md "$R"/secrets/sequences/*/mesure.md; do [ -f "$y" ] && remplacer "$y" "$RACINE_BB" "$R"; done
   # briefs et réglages des bras : ceux de la copie, quel que soit le dépôt de cadence que nommait bras.yaml (absolu ou relatif à la racine)
   [ -f "$R/bras.yaml" ] && sed -E -i "s#[^[:space:]\"']*/v2/(briefs|hooks)/#$(printf '%s' "$C" | sed 's/[#&\\]/\\&/g')/v2/\1/#g" "$R/bras.yaml"
 

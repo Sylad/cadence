@@ -4,7 +4,7 @@ import { parse } from 'yaml';
 
 export type Taille = 'retouche' | 'fonction' | 'grosse';
 export interface Banc { id: string; dir: string; secrets: string; projet: string; source: string; base: string;
-  install: string; tests: string; visible: boolean; taille: Taille; frais: boolean; reponses: boolean }
+  install: string; tests: string; visible: boolean; taille: Taille; frais: boolean; reponses: boolean; /** L943 : demande déjà lue, variables résolues (étape de séquence) */ demande_texte?: string }
 export class BancInvalide extends Error {}
 
 const TAILLES: Taille[] = ['retouche', 'fonction', 'grosse'];
@@ -30,7 +30,7 @@ export function listerBancs(racine: string, numeros?: string[]): string[] {
     .sort((a, b) => Number(a.split('-')[0]) - Number(b.split('-')[0]));
 }
 
-export const lireDemande = (b: Banc) => readFileSync(join(b.dir, 'demande.md'), 'utf8').trim();
+export const lireDemande = (b: Banc) => (b.demande_texte ?? readFileSync(join(b.dir, 'demande.md'), 'utf8')).trim();
 /** Pièces du banc (`bancs/<id>/pieces/`, sous-dossiers compris), chemins absolus triés ; aucune sans le dossier. L736 : données au bras comme au banc séquence, l'aiguillage de cadence run en dépend. */
 export const piecesBanc = (b: Banc): string[] => { const d = join(b.dir, 'pieces');
   return existsSync(d) ? readdirSync(d, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name)).sort() : []; };

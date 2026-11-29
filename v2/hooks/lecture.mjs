@@ -4,7 +4,7 @@
 // couvre toutes ses lignes ; PDF, l'union des `pages` couvre toutes ses pages (un Read sans pages réussi couvre tout) ;
 // image, un Read réussi. JavaScript sans dépendance : le hook tourne sous node nu.
 import { spawnSync } from 'node:child_process';
-import { readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 /** Outils qui écrivent un fichier ; Bash : voir ecritureBash. */
@@ -302,6 +302,15 @@ export function* cheminsCites(name, input, cwd, depart, home, certains = []) {
   }
 }
 
+/** L943 : chemin littéral sous runs dont le premier composant (runs/<x>) n'est ni le passage du clone, ni un id de passage (AAAA-MM-JJ-…), ni un dossier
+ * existant : il ne désigne rien qu'un bras puisse lire. C'est un chemin relatif d'un script résolu depuis le dossier courant du shell au lieu du sien
+ * (banc du 28-11 : `resolve(__dirname, '../../../../../services/…')` d'un test de frontend/src/app/pages/globe, cité depuis frontend/ = runs/services/…). */
+function horsPassage(p, r) {
+  const x = p.slice(r.runs.length + 1).split('/')[0], clone = r.autorises[0] ?? '';
+  const propre = clone.startsWith(`${r.runs}/`) && clone.slice(r.runs.length + 1).split('/')[0] === x;
+  return x !== '' && !propre && !/^\d{4}-\d{2}-\d{2}-/.test(x) && !existsSync(join(r.runs, x));
+}
+
 /** Classement d'un chemin cité selon les règles d'un bras ({ autorises, certains, runs }) : null (permis), ou { chemin, classe } avec le préfixe
  * littéral du chemin (avant son premier glob) et la classe « certaine » (zone interdite, autre clone du banc, glob qui peut en désigner un) ou
  * « a_verifier » (reste du dossier des runs : ancêtres du clone ; L817 : ancêtre d'une zone, qui en montre les noms, pas le contenu). */
@@ -314,5 +323,6 @@ export function classer(p, r) {
   const premier = comps.findIndex((x) => /[*?[]/.test(x)); // seul le premier composant à glob peut désigner un dossier de clone
   if (sousUn(pre, r.certains) || comps.some((x, i) => /^c\d+(\.|$)/.test(x) || (i === premier && globale(x).test('c2')))
     || (g >= 0 && r.certains.some((z) => peutViser(p, pre, z))) || (sousRuns && p.includes('**'))) return { chemin: pre, classe: 'certaine' };
+  if (sousRuns && g < 0 && horsPassage(p, r)) return null;
   return sousRuns || (pre !== '/' && r.certains.some((z) => z.startsWith(`${pre}/`))) ? { chemin: pre, classe: 'a_verifier' } : null;
 }

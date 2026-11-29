@@ -3,6 +3,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Io } from '../cli.js';
 import { sequence } from '../sequence/cli.js';
+import { chargerSequence } from '../sequence/sequence.js';
 import { racineBanc } from './banc.js';
 import { bench, bruitDuSamedi, numerosARemesurer, REPO } from './cli.js';
 import { construireV2, distPerime, effacerRefus, ENV_CONSTRUIT, nonCommite, noterRefus, relancerV2 } from './refus-complet.js';
@@ -23,7 +24,8 @@ export type Construction = {
 };
 export const CONSTRUCTION: Construction = { repo: REPO, perime: distPerime, nonCommite, construire: construireV2, relancer: relancerV2 };
 
-type Deps = { bench: typeof bench; sequence: typeof sequence; bruit: typeof bruitDuSamedi; construction?: Construction };
+/** `verifier` (L943) : charge chaque séquence avant tout bras (chemins introuvables ou d'un autre utilisateur refusés) ; absent, rien n'est vérifié. */
+type Deps = { bench: typeof bench; sequence: typeof sequence; bruit: typeof bruitDuSamedi; construction?: Construction; verifier?: (racine: string, id: string) => unknown };
 
 /**
  * `cadence2 bench complet` : d'abord, s'il y en a, les bancs du court à remesurer (L738 : `bench bruit`, A contre A sans juge, sur chaque banc bruité ou
@@ -33,7 +35,7 @@ type Deps = { bench: typeof bench; sequence: typeof sequence; bruit: typeof brui
  * L804 : un v2/dist périmé est construit (`npm run build`), puis le banc se relance sur le dist neuf ; tout refus (code 2) ou toute erreur laisse sa cause
  * dans `complet-refus.txt`, que `bench statut` montre en ⚠ (hook de démarrage, tour du lead) jusqu'au prochain banc complet qui mesure.
  */
-export async function complet(args: string[], io: Io, d: Deps = { bench, sequence, bruit: bruitDuSamedi, construction: CONSTRUCTION }): Promise<number> {
+export async function complet(args: string[], io: Io, d: Deps = { bench, sequence, bruit: bruitDuSamedi, construction: CONSTRUCTION, verifier: chargerSequence }): Promise<number> {
   const racine = racineBanc(io.env), erreurs: string[] = [];
   const suivi: Io = { ...io, err: (l) => { erreurs.push(l); io.err(l); } };
   const refuser = (cause: string) => { noterRefus(racine, io.now(), cause); return 2; };
@@ -60,12 +62,22 @@ export async function complet(args: string[], io: Io, d: Deps = { bench, sequenc
   }
 }
 
+/** L943 : une séquence que cette machine ne peut pas jouer est refusée avant le court, pas après deux heures de bras ; la cause, sinon null. */
+function sequenceInvalide(ids: string[], d: Deps, racine: string): string | null {
+  for (const id of ids) {
+    try { d.verifier?.(racine, id); } catch (e) { return e instanceof Error ? e.message : String(e); }
+  }
+  return null;
+}
+
 async function mesurer(args: string[], io: Io, d: Deps, racine: string): Promise<number> {
   const choix = args.indexOf('--sequences') >= 0 ? args[args.indexOf('--sequences') + 1] : undefined;
   const juge = args.indexOf('--juge') >= 0 ? args[args.indexOf('--juge') + 1] : undefined;
   if ((args.includes('--sequences') && !choix) || (args.includes('--juge') && !juge)) { io.err(USAGE_COMPLET); return 2; }
   const ids = choix ? choix.split(',').filter(Boolean) : sequencesDe(racine);
   if (ids.length === 0) { io.err(`bench complet refusé : aucune séquence sous ${join(racine, 'sequences')}`); return 2; }
+  const invalide = sequenceInvalide(ids, d, racine);
+  if (invalide) { io.err(`bench complet refusé, aucun bras lancé : ${invalide}`); return 2; }
   const bras = ['--candidat', PUBLIE.candidat, '--reference', PUBLIE.reference, ...(juge ? ['--juge', juge] : [])];
   io.out(`banc complet : court, puis séquence(s) ${ids.join(', ')} (${PUBLIE.candidat} contre ${PUBLIE.reference})`);
   const bruit = numerosARemesurer(racine, io.now());

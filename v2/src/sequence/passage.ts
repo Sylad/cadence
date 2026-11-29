@@ -65,7 +65,7 @@ export function testsAffaiblis(clone: string, avant: string): Affaiblis {
 function bancEtape(s: Sequence, e: Etape, base: string): Banc {
   const dir = dirname(e.demande);
   return { id: s.id, dir, secrets: s.secrets, projet: s.projet, source: s.source, base, install: s.install, tests: s.tests,
-    visible: s.visible, taille: e.taille, frais: false, reponses: existsSync(join(dir, 'reponses.md')) };
+    visible: s.visible, taille: e.taille, frais: false, reponses: existsSync(join(dir, 'reponses.md')), ...(e.texte === undefined ? {} : { demande_texte: e.texte }) };
 }
 
 const mesureVide = (bras: string, banc: string, echec: string, t = new Date().toISOString()): Mesure =>
@@ -237,7 +237,7 @@ function jouerEtape(x: Ctx, e: Etape, b: string): MesureEtape {
 
 /** Champ {{DEMANDES}} des juges : toutes les demandes, et la règle unique d'adaptation des tests cachés d'origine. */
 function demandesDuJuge(s: Sequence): string {
-  const demandes = s.etapes.map((e) => `${e.k}. ${readFileSync(e.demande, 'utf8').trim()}`).join('\n\n');
+  const demandes = s.etapes.map((e) => `${e.k}. ${(e.texte ?? readFileSync(e.demande, 'utf8')).trim()}`).join('\n\n');
   const caches = [...s.etapes.map((e) => `étape ${e.k} : ${s.caches[e.k].fichiers.join(', ')} (${s.caches[e.k].commande})`),
     `régression dès l'étape ${s.regression.a_partir_de} : ${s.regression.fichiers.join(', ')} (${s.regression.commande})`];
   return `\n\nCe que tu juges est l'état final d'une suite de ${s.etapes.length} demandes successives (demande.md = la dernière) ; juge l'ensemble, base..HEAD de toute la suite :\n${demandes}\n\n`

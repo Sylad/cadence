@@ -217,7 +217,7 @@ function session(e: Etat, prompt: string, o: Opts, neuve = false, sujet?: string
   }
   if (q) {
     e.etat = 'quota'; e.quota = q;
-    e.detail = `${nomLimite(q.limite)} atteinte ; ${q.reprise ? `reprise seule après ${heureLocale(q.reprise)}` : 'heure de reprise illisible, pas de reprise seule'}`
+    e.detail = `${nomLimite(q.limite)} atteinte ; ${q.reprise ? `reprise seule après ${heureLocale(q.reprise)}` : `${q.raison ?? 'heure de reprise illisible'}, pas de reprise seule`}`
       + ` (« ${q.texte.split('\n')[0]} ») ; pour reprendre avant : cadence run --reponse ${e.id} "reprends" (refusé tant qu'un processus attend : cadence run --liste donne son pid)`;
     return false;
   }

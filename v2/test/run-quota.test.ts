@@ -117,15 +117,12 @@ describe('cadence run : fin de quota (D-15)', () => {
 
 // L864 (issue #75) : la limite de 5 h, texte réel du 25-11 (3 runs mis en echec, repris à la main à 13:34) : quota, attente, reprise seule de la même session.
 describe('cadence run : limite de 5 h (L864)', () => {
-  const CINQ_H = "You've hit your 5-hour limit · resets 1:30pm"; // texte réel, sans fuseau : l'heure se lit dans le fuseau de la machine
-  const repriseDe = (h: { maintenant: () => Date }) => {
-    const r = new Date(h.maintenant()); r.setHours(13, 30, 0, 0);
-    if (r <= h.maintenant()) r.setDate(r.getDate() + 1);
-    return r.toISOString();
-  };
-
+  const CINQ_H = "You've hit your 5-hour limit · resets 1:30pm"; // forme sans fuseau (l'issue #75 cite « (Europe/Paris) ») : l'heure se lit dans le fuseau de la machine
+  const MATIN = new Date(2026, 10, 11, 10, 0).toISOString(); // 10:00 machine : 13:30 est dans les 5 h (revue L864, M1 : au-delà, la lecture est rejetée)
+  const horloge5h = () => horloge(MATIN);
+  const repriseDe = () => new Date(2026, 10, 11, 13, 30).toISOString();
   it('état quota (jamais echec), heure de reprise lue, journal et --liste le disent', async () => {
-    const repo = depot(), { l, out } = io(), h = horloge(), reprise = repriseDe(h);
+    const repo = depot(), { l, out } = io(), h = horloge5h(), reprise = repriseDe();
     const e = executerRun({ repo, demande: 'Crée fait.txt', exec: fauxClaude([() => CINQ_H]), out, maintenant: h.maintenant, attendre: null });
     expect(e).toMatchObject({ etat: 'quota', quota: { limite: '5h', reprise, texte: CINQ_H } });
     expect(l.join('\n')).toMatch(new RegExp(`limite de 5 h atteinte ; reprise seule après ${heureLocale(reprise)}`));
@@ -137,7 +134,7 @@ describe('cadence run : limite de 5 h (L864)', () => {
   });
 
   it('le run attend l heure annoncée puis reprend seul LA MÊME session, l écrit au journal, et intègre', () => {
-    const repo = depot(), appels: Appels = [], { l, out } = io(), h = horloge(), reprise = repriseDe(h);
+    const repo = depot(), appels: Appels = [], { l, out } = io(), h = horloge5h(), reprise = repriseDe();
     const e = executerRun({ repo, demande: 'Crée fait.txt', exec: fauxClaude([() => CINQ_H, commite('fait.txt')], appels), out, ...h });
     expect(e.etat).toBe('integre');
     expect(appels).toHaveLength(2);
@@ -149,6 +146,20 @@ describe('cadence run : limite de 5 h (L864)', () => {
     const journal = l.join('\n');
     expect(journal).toMatch(new RegExp(`limite de 5 h : attente de la remise à zéro, reprise seule de la session s1 après ${heureLocale(reprise)}`));
     expect(journal).toMatch(/quota revenu : reprise de la session s1/);
+  });
+  it('revue L864 (M1) : une heure passée de peu (horloge en avance) reprend après la marge, pas le lendemain ; à plus de 5 h, pas de reprise seule', () => {
+    const repo = depot(), appels: Appels = [], h = horloge(new Date(2026, 10, 11, 13, 30, 20).toISOString());
+    const e = executerRun({ repo, demande: 'Crée fait.txt', exec: fauxClaude([() => CINQ_H, commite('fait.txt')], appels), out: () => {}, ...h });
+    expect(e.etat).toBe('integre');
+    expect(appels).toHaveLength(2);
+    expect(h.attentes.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(2 * 60_000);
+    const tard = horloge(new Date(2026, 10, 11, 17, 0).toISOString()), tour: Appels = [], { l, out } = io();
+    const r = executerRun({ repo: depot(), demande: 'Crée fait.txt', exec: fauxClaude([() => CINQ_H], tour), out, ...tard });
+    expect(r).toMatchObject({ etat: 'quota', quota: { limite: '5h', reprise: null } });
+    expect(tour).toHaveLength(1);
+    expect(tard.attentes).toEqual([]);
+    expect(r.detail).toMatch(/remise à zéro lue dans 20,5 h, au-delà des 5 h d'une limite de 5 h : lecture rejetée, pas de reprise seule/);
+    expect(l.join('\n')).toMatch(/lecture rejetée, pas de reprise seule/);
   });
 });
 

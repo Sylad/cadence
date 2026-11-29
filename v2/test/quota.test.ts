@@ -42,21 +42,41 @@ describe('reconnaitreQuota', () => {
   });
 
   it('L864 (issue #75) : la limite de 5 h, texte réel du 25-11 et variantes d heure (12 h, 24 h, avec ou sans fuseau)', () => {
-    // texte réel, sans fuseau : l'heure se lit dans le fuseau de la machine
-    const reel = "You've hit your 5-hour limit · resets 1:30pm";
-    const q = reconnaitreQuota(reel, MAINTENANT)!;
+    // texte réel de l'issue #75 : « resets 1:30pm (Europe/Paris) » ; sans fuseau, l'heure se lit dans celui de la machine (lu ici à 10:00 machine)
+    const reel = "You've hit your 5-hour limit · resets 1:30pm", matin = new Date(2026, 10, 11, 10, 0);
+    const q = reconnaitreQuota(reel, matin)!;
     expect(q).toMatchObject({ limite: '5h', texte: reel });
     const r = new Date(q.reprise!);
-    expect([r.getHours(), r.getMinutes()]).toEqual([13, 30]);
-    expect(r.getTime()).toBeGreaterThan(MAINTENANT.getTime());
-    expect(r.getTime() - MAINTENANT.getTime()).toBeLessThanOrEqual(24 * 3600_000);
-    // avec fuseau, sur 12 h et sur 24 h ; heure passée : le lendemain
+    expect([r.getDate(), r.getHours(), r.getMinutes()]).toEqual([11, 13, 30]);
+    expect(reconnaitreQuota("You've hit your 5-hour limit · resets 1:30pm (Europe/Paris)", new Date('2026-11-11T09:00:00Z'))?.reprise).toBe('2026-11-11T12:30:00.000Z');
+    // avec fuseau, sur 12 h et sur 24 h (lu à 17:00 Paris)
     expect(reconnaitreQuota("You've hit your 5-hour limit · resets 6:30pm (Europe/Paris)", MAINTENANT)?.reprise).toBe('2026-11-11T17:30:00.000Z');
     expect(reconnaitreQuota("You've hit your 5-hour limit · resets 18:30 (Europe/Paris)", MAINTENANT)?.reprise).toBe('2026-11-11T17:30:00.000Z');
-    expect(reconnaitreQuota("You’ve hit your 5-hour limit · resets 13:30 (Europe/Paris)", MAINTENANT)?.reprise).toBe('2026-11-12T12:30:00.000Z');
-    expect(reconnaitreQuota("You've hit your 5-hour limit · resets 1:30pm (UTC)", MAINTENANT)?.reprise).toBe('2026-11-12T13:30:00.000Z');
+    // passage de minuit : « 1:30am » lu à 23:00 Paris, le lendemain dans 2,5 h
+    expect(reconnaitreQuota("You've hit your 5-hour limit · resets 1:30am (Europe/Paris)", new Date('2026-11-11T22:00:00Z'))?.reprise).toBe('2026-11-12T00:30:00.000Z');
     // texte réel suivi d'une fin de ligne ou d'espaces (sortie de claude -p)
     expect(reconnaitreQuota(`  ${reel}\n`, MAINTENANT)).toMatchObject({ limite: '5h' });
+  });
+
+  it('revue L864 (M1) : une remise à zéro de 5 h passée de peu se lit comme maintenant, jamais le lendemain', () => {
+    // horloge de la machine en avance : « resets 1:30pm (Europe/Paris) » lu à 13:30:20 Paris, puis à 13:31 et à 13:44
+    for (const lu of ['2026-11-11T12:30:20Z', '2026-11-11T12:31:00Z', '2026-11-11T12:44:00Z'])
+      expect(reconnaitreQuota("You've hit your 5-hour limit · resets 1:30pm (Europe/Paris)", new Date(lu))).toMatchObject({ limite: '5h', reprise: new Date(lu).toISOString() });
+    // la même chose de l'autre côté de minuit : « 11:50pm » lu à 00:05 Paris le lendemain
+    expect(reconnaitreQuota("You've hit your 5-hour limit · resets 11:50pm (Europe/Paris)", new Date('2026-11-11T23:05:00Z'))?.reprise).toBe('2026-11-11T23:05:00.000Z');
+  });
+
+  it('revue L864 (M1) : une remise à zéro de 5 h lue à plus de 5 h est rejetée, avec sa raison', () => {
+    // 13:30 lu à 17:00 Paris : l'ancien calcul attendait 20,5 h (le lendemain 13:30) ; 1:30pm UTC lu à 16:00 UTC : 21,5 h ; 10pm lu à 17:00 : 5 h passées
+    for (const texte of ["You’ve hit your 5-hour limit · resets 13:30 (Europe/Paris)", "You've hit your 5-hour limit · resets 1:30pm (UTC)", "You've hit your 5-hour limit · resets 10:30pm (Europe/Paris)"]) {
+      const q = reconnaitreQuota(texte, MAINTENANT)!;
+      expect(q).toMatchObject({ limite: '5h', reprise: null });
+      expect(q.raison).toMatch(/au-delà des 5 h d'une limite de 5 h : lecture rejetée/);
+    }
+    expect(reconnaitreQuota("You’ve hit your 5-hour limit · resets 13:30 (Europe/Paris)", MAINTENANT)?.raison).toMatch(/^remise à zéro lue dans 20,5 h/);
+    // la limite hebdo garde son comportement : une heure passée renvoie au lendemain
+    expect(reconnaitreQuota("You've hit your weekly limit · resets 13:30 (Europe/Paris)", MAINTENANT)).toMatchObject({ reprise: '2026-11-12T12:30:00.000Z' });
+    expect(reconnaitreQuota("You've hit your weekly limit · resets 13:30 (Europe/Paris)", MAINTENANT)?.raison).toBeUndefined();
   });
 
   it('heure de reprise illisible : quota reconnu, reprise inconnue', () => {

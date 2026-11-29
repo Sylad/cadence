@@ -58,6 +58,11 @@ describe('lead tour — runs en quota (L700)', () => {
     const { repo } = runs({ id: 'r1', etat: 'quota', quota: { limite: '5h', reprise: null } });
     expect(tourQuotaRunLines([repo])).toEqual(['run en quota : cadence r1 · limite de 5 h · heure de reprise illisible · reprendre : cadence run --reponse r1 "reprends"']);
   });
+  it('L952 : une lecture rejetée dit sa raison, pas « illisible »', () => {
+    const raison = "remise à zéro lue dans 20,5 h, au-delà des 5 h d'une limite de 5 h : lecture rejetée";
+    const { repo } = runs({ id: 'r1', etat: 'quota', quota: { limite: '5h', reprise: null, raison } });
+    expect(tourQuotaRunLines([repo])).toEqual([`run en quota : cadence r1 · limite de 5 h · ${raison} · reprendre : cadence run --reponse r1 "reprends"`]);
+  });
   it('revue L700 r1 (D-18) : un run en quota dont l\'attente est morte (pas de verrou, ou pid repris) est dit arrêté, avec la commande de reprise', () => {
     const { repo, parent } = runs({ id: 'r1', etat: 'quota', quota: { limite: 'hebdo', reprise: '2026-11-12T08:00:00.000Z' } }, { id: 'r2', etat: 'quota', quota: { limite: 'hebdo', reprise: '2026-11-12T08:00:00.000Z' } });
     writeFileSync(join(parent, '.cadence-run', 'cadence-1.verrou'), JSON.stringify({ pid: process.pid, start: 'un autre processus', role: 'attente', depuis: '2026-11-11T16:00:00Z' }));

@@ -13,8 +13,8 @@ import { causeListe, identite, veiller } from '../trace.js';
 import { noteBloquee, SEUIL_INACTIF_MIN } from '../inactif.js';
 import { ligneCreneau, type Suivant } from './creneau.js';
 
-/** D-15 : ce que --liste dit d'un run en quota ; D-18 : une reprise seule seulement si un processus vivant attend, sinon l'attente est arrêtée. */
-const quotaListe = (e: Etat, q: Quota, l = nomLimite(q.limite), p = q.reprise ? occupantRun(e.fichier) : null) => (!q.reprise ? `${l}, heure de reprise illisible : cadence run --reponse`
+/** D-15 : ce que --liste dit d'un run en quota (L952 : une lecture rejetée dit sa raison) ; D-18 : une reprise seule seulement si un processus vivant attend, sinon l'attente est arrêtée. */
+const quotaListe = (e: Etat, q: Quota, l = nomLimite(q.limite), p = q.reprise ? occupantRun(e.fichier) : null) => (!q.reprise ? (q.raison ? `${l}, ${q.raison} : reprendre : cadence run --reponse ${e.id} "reprends"` : `${l}, heure de reprise illisible : cadence run --reponse`)
   : p ? `${l}, reprise seule après ${heureLocale(q.reprise)} (processus ${p.pid} en attente)` : `${l}, attente arrêtée (aucun processus n'attend ; reprise prévue ${heureLocale(q.reprise)}) : reprendre : cadence run --reponse ${e.id} "reprends"`);
 
 export const AIDE_RUN = `  cadence run "<demande>" [--piece chemin]… [--lot L12] [--demande-humaine | --registre D-n] [--taille retouche|fonction] [--complet] [--modele ${MODELES.join('|')}] [--sans-porte] [--fond]   une demande, une session (mode complet si références), porte, intégration

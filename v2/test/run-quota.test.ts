@@ -147,7 +147,7 @@ describe('cadence run : limite de 5 h (L864)', () => {
     expect(journal).toMatch(new RegExp(`limite de 5 h : attente de la remise à zéro, reprise seule de la session s1 après ${heureLocale(reprise)}`));
     expect(journal).toMatch(/quota revenu : reprise de la session s1/);
   });
-  it('revue L864 (M1) : une heure passée de peu (horloge en avance) reprend après la marge, pas le lendemain ; à plus de 5 h, pas de reprise seule', () => {
+  it('revue L864 (M1) : une heure passée de peu (horloge en avance) reprend après la marge, pas le lendemain ; à plus de 5 h, pas de reprise seule', async () => {
     const repo = depot(), appels: Appels = [], h = horloge(new Date(2026, 10, 11, 13, 30, 20).toISOString());
     const e = executerRun({ repo, demande: 'Crée fait.txt', exec: fauxClaude([() => CINQ_H, commite('fait.txt')], appels), out: () => {}, ...h });
     expect(e.etat).toBe('integre');
@@ -160,6 +160,10 @@ describe('cadence run : limite de 5 h (L864)', () => {
     expect(tard.attentes).toEqual([]);
     expect(r.detail).toMatch(/remise à zéro lue dans 20,5 h, au-delà des 5 h d'une limite de 5 h : lecture rejetée, pas de reprise seule/);
     expect(l.join('\n')).toMatch(/lecture rejetée, pas de reprise seule/);
+    // L952 : --liste dit la raison du rejet, pas « heure de reprise illisible »
+    const liste = io();
+    await cmdRun(['--liste'], { cwd: r.repo, env: {}, out: liste.out, err: liste.out, now: () => new Date() });
+    expect(liste.l).toEqual([`${r.id}  quota  Crée fait.txt  · limite de 5 h, remise à zéro lue dans 20,5 h, au-delà des 5 h d'une limite de 5 h : lecture rejetée : reprendre : cadence run --reponse ${r.id} "reprends"`]);
   });
 });
 

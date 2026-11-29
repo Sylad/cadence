@@ -10,10 +10,11 @@ export interface Quota { limite: Limite; reprise: string | null; texte: string; 
 const MESSAGE = /^You['’]ve hit your (weekly|Opus|5[- ]?hours?) limit\b/i;
 const JOURS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const MOIS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-// Revue L864 (M1) : une remise à zéro de 5 h n'est jamais à plus de 5 h. Une heure passée de peu (horloge de la machine en avance, limite
-// lue dans la dernière minute) se lit comme maintenant : le run reprend après sa marge, borné en nombre d'essais (REPRISES_QUOTA_MAX de run.ts).
-// Une heure à plus de 5 h (et de la marge d'une horloge en retard) est une lecture fausse : pas de reprise seule, jamais le lendemain.
-const CINQ_H_MS = 5 * 3600_000, AVANCE_TOLEREE_MS = 15 * 60_000, RETARD_TOLERE_MS = 5 * 60_000;
+// Revue L864 (M1), L952 : une remise à zéro n'est jamais au-delà de la borne de sa limite (5 h ; 7 j pour hebdo et Opus). Une heure passée de peu (horloge en
+// avance, « Mon 9am » lu à 9:05) se lit comme maintenant : reprise après la marge (REPRISES_QUOTA_MAX de run.ts). Au-delà de la borne : pas de reprise seule.
+const AVANCE_TOLEREE_MS = 15 * 60_000, RETARD_TOLERE_MS = 5 * 60_000, SEPT_J_MS = 7 * 24 * 3600_000;
+const BORNES: Record<Limite, { ms: number; dit: string }> = { '5h': { ms: 5 * 3600_000, dit: "5 h d'une limite de 5 h" },
+  hebdo: { ms: SEPT_J_MS, dit: "7 j d'une limite hebdo" }, opus: { ms: SEPT_J_MS, dit: "7 j d'une limite Opus" } };
 
 /** Décalage du fuseau à l'instant `t` (ms), en ms : heure murale du fuseau moins UTC. */
 function decalage(t: number, fuseau: string): number {
@@ -50,22 +51,20 @@ function lireReprise(texte: string, maintenant: Date, limite: Limite): { reprise
   const md = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})\b/i.exec(quand);
   const js = /\b(sun|mon|tue|wed|thu|fri|sat)[a-z]*\b/i.exec(quand);
   // Les occurrences de l'heure dite autour de maintenant (date : l'an d'avant, celui-ci, le suivant ; jour : semaine d'avant, celle-ci, la suivante ;
-  // heure seule : hier, aujourd'hui, demain), dans l'ordre. Hebdo et Opus : la première à venir ; 5 h : bornée (repriseCinqHeures).
+  // heure seule : hier, aujourd'hui, demain), dans l'ordre, puis bornée selon la limite (repriseBornee : 5 h, ou 7 j depuis L952).
   const ecart = js ? (JOURS.indexOf(js[1].toLowerCase()) - auj.js + 7) % 7 : 0, pas = js ? 7 : 1;
   const occurrences = [-1, 0, 1].map((d) => (md ? instant(auj.a + d, MOIS.indexOf(md[1].toLowerCase()), Number(md[2]), h, mn, fuseau)
     : instant(auj.a, auj.m, auj.j + ecart + d * pas, h, mn, fuseau)));
-  if (limite === '5h') return repriseCinqHeures(t, occurrences);
-  return { reprise: new Date(occurrences.find((r) => r > t)!).toISOString() };
+  return repriseBornee(t, occurrences, BORNES[limite]);
 }
 
-/** Revue L864 (M1) : parmi les occurrences de l'heure dite autour de maintenant, celle qui tombe dans les 5 h à venir ; une heure passée de peu vaut
- * maintenant ; aucune des deux : la lecture est rejetée, avec sa raison. */
-function repriseCinqHeures(t: number, occurrences: number[]): { reprise: string | null; raison?: string } {
-  const avenir = occurrences.find((r) => r > t && r - t <= CINQ_H_MS + RETARD_TOLERE_MS);
-  if (avenir !== undefined) return { reprise: new Date(avenir).toISOString() };
+/** L'occurrence de l'heure dite à retenir : passée de peu, maintenant ; sinon la prochaine dans la borne ; aucune, lecture rejetée avec sa raison. */
+function repriseBornee(t: number, occurrences: number[], borne: { ms: number; dit: string }): { reprise: string | null; raison?: string } {
   if (occurrences.some((r) => r <= t && t - r <= AVANCE_TOLEREE_MS)) return { reprise: new Date(t).toISOString() };
+  const avenir = occurrences.find((r) => r > t && r - t <= borne.ms + RETARD_TOLERE_MS);
+  if (avenir !== undefined) return { reprise: new Date(avenir).toISOString() };
   const prochaine = occurrences.find((r) => r > t)!;
-  return { reprise: null, raison: `remise à zéro lue dans ${((prochaine - t) / 3600_000).toFixed(1).replace('.', ',')} h, au-delà des 5 h d'une limite de 5 h : lecture rejetée` };
+  return { reprise: null, raison: `remise à zéro lue dans ${((prochaine - t) / 3600_000).toFixed(1).replace('.', ',')} h, au-delà des ${borne.dit} : lecture rejetée` };
 }
 
 /** Le quota que le résultat d'une session annonce, ou null quand ce n'en est pas un. */

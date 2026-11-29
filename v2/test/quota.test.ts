@@ -79,6 +79,25 @@ describe('reconnaitreQuota', () => {
     expect(reconnaitreQuota("You've hit your weekly limit · resets 13:30 (Europe/Paris)", MAINTENANT)?.raison).toBeUndefined();
   });
 
+  it('L952 : « Mon 9am » lu à 9:05 (remise à zéro passée de peu) se lit comme maintenant, jamais la semaine suivante (167,9 h)', () => {
+    // heure courante injectée : lundi 30-11-2026 9:05 à Paris (08:05 UTC) ; même borne que la limite de 5 h (L864)
+    const lu = new Date('2026-11-30T08:05:00Z');
+    expect(reconnaitreQuota("You've hit your weekly limit · resets Mon 9am (Europe/Paris)", lu)).toMatchObject({ limite: 'hebdo', reprise: lu.toISOString() });
+    expect(reconnaitreQuota("You've hit your weekly limit · resets 9am (Europe/Paris)", lu)?.reprise).toBe(lu.toISOString());
+    expect(reconnaitreQuota("You’ve hit your weekly limit · resets Nov 30, 9am (Europe/Paris)", lu)?.reprise).toBe(lu.toISOString());
+    // la limite Opus (elle aussi hebdomadaire) suit la même borne
+    expect(reconnaitreQuota("You've hit your Opus limit · resets Mon 9am (Europe/Paris)", lu)?.reprise).toBe(lu.toISOString());
+    // l'heure dite encore à venir (8:59 lu) reste celle du jour même
+    expect(reconnaitreQuota("You've hit your weekly limit · resets Mon 9am (Europe/Paris)", new Date('2026-11-30T07:59:00Z'))?.reprise).toBe('2026-11-30T08:00:00.000Z');
+  });
+
+  it('L952 : une remise à zéro hebdo lue à plus de 7 j est rejetée, avec sa raison', () => {
+    // « Nov 14 » lu le 15-11 : l'ancien calcul attendait l'an suivant (8 759 h)
+    const q = reconnaitreQuota("You’ve hit your weekly limit · resets Nov 14, 5:30pm (UTC)", new Date('2026-11-15T10:00:00Z'))!;
+    expect(q).toMatchObject({ limite: 'hebdo', reprise: null });
+    expect(q.raison).toMatch(/^remise à zéro lue dans \d+,\d h, au-delà des 7 j d'une limite hebdo : lecture rejetée$/);
+  });
+
   it('heure de reprise illisible : quota reconnu, reprise inconnue', () => {
     expect(reconnaitreQuota("You've hit your weekly limit · resets soon", MAINTENANT)).toMatchObject({ limite: 'hebdo', reprise: null });
   });

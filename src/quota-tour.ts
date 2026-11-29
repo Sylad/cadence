@@ -39,7 +39,7 @@ export function tourQuotaLine(env: NodeJS.ProcessEnv, now: number): string {
   return parts.join(' · ');
 }
 
-interface RunState { id?: string; repo?: string; etat?: string; quota?: { limite?: string; reprise?: string | null }; verrou?: string }
+interface RunState { id?: string; repo?: string; etat?: string; quota?: { limite?: string; reprise?: string | null; raison?: string }; verrou?: string }
 
 /** Revue L700 r1 (D-18) : le pid du processus vivant qui attend le run (verrou `<run>.verrou` qu'écrit v2/src/run/run.ts), ou null. */
 function waitingPid(lockFile: string | undefined): number | null {
@@ -72,7 +72,7 @@ function runStates(dir: string): RunState[] {
 function quotaRunLine(e: RunState): string {
   const limit = e.quota?.limite === 'opus' ? 'limite Opus' : e.quota?.limite === '5h' ? 'limite de 5 h' : 'limite hebdo', resume = `cadence run --reponse ${e.id} "reprends"`;
   const pid = e.quota?.reprise ? waitingPid(e.verrou) : null;
-  const when = !e.quota?.reprise ? `heure de reprise illisible · reprendre : ${resume}`
+  const when = !e.quota?.reprise ? `${e.quota?.raison ?? 'heure de reprise illisible'} · reprendre : ${resume}` // L952 : une lecture rejetée dit sa raison
     : pid ? `reprise seule après ${localTime(e.quota.reprise)} (processus ${pid} en attente) · avant : kill ${pid}, puis ${resume}`
       : `attente arrêtée (aucun processus n'attend ; reprise prévue ${localTime(e.quota.reprise)}) · reprendre : ${resume}`;
   return `run en quota : ${basename(e.repo ?? '')} ${e.id} · ${limit} · ${when}`;

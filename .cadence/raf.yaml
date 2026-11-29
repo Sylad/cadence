@@ -5362,6 +5362,11 @@ lots:
     status: todo
     estimate: 1
     created: 2026-11-29
+  - id: L964
+    title: "Mise en service d'une version publiée : npm run service -- v2.0.21 refuse (« lot non accepté au-dessous de 7e0321e — L945 doing, L937, L938, L902 todo ») alors que le tag a passé banc, porte et évals ; le service reste en 2.0.18 depuis le 24-11 et les cadence run jouent un code vieux de trois versions (vécu 29-11). Attendu : un tag publié (vX.Y.Z poussé, version au registre) est accepté en service, ou la publication refuse dès le départ ce que le service refusera. Mesure : version du service = dernière publiée, chaque jour de publication"
+    status: todo
+    estimate: 0.5
+    created: 2026-11-29
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

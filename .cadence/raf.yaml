@@ -4867,10 +4867,11 @@ lots:
     finished: 2026-11-29
   - id: L894
     title: "Appliquer plan-en-attente.yaml lot par lot : à la fin d'un run, l'attente s'applique en un seul diff non commité mêlant plusieurs lots (vécu compte pro 26-11 : revue + done d'un lot, deux notes d'un autre) ; le lead doit tout rejouer à la main et la revue rejouée perd son --vu <sha>. Attendu : un commit de plan par lot (« plan: L225 code review recorded ») ou un arrêt entre deux lots, --vu conservé. Mesure : aucun diff de plan mêlé après un run, aucune revue rejouée à la main."
-    status: todo
+    status: doing
     estimate: 1
     after: [ L865 ]
     created: 2026-11-26
+    started: 2026-11-29
   - id: L895
     title: "Délai entre un lot fini et sa publication, visible au tour : cadence lead tour affiche, par dépôt publié (npm), le nombre de lots done non publiés et l'âge du plus ancien, avec ⚠ au-delà de 3 jours ; les issues GitHub dont tous les lots sont done mais pas publiés sont comptées à part (« en attente de publication ») et non comme du retard. Vécu 26-11 : 10 issues ouvertes dont 7 aux lots finis, bloquées par 2.0.19 (dernière publication 21-11, banc court rouge le 25-11) ; Sylvain y a vu un problème d'avancement. Mesure : aucun lot done non publié depuis plus de 3 jours sans ⚠ au tour, et l'âge médian done → publié."
     status: todo
@@ -5123,11 +5124,12 @@ lots:
       - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L806 (attribution d'un commit registre à un lot), titre recopié en note de L806" }
   - id: L927
     title: "cadence run : à la fin d'un run intégré, avec lead.chain: on, lancer le lot tirable suivant du même dépôt, ou au moins écrire « créneau libre : prochain tirable <lot> » (journal et sortie) — vécu 27-11 côté pro : 3 créneaux sur 3 vides ~10 min, un run intégré libère son créneau et rien ne le reprend ; mesure : temps de créneau vide après un run intégré"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-11-27
     started: 2026-11-29
     review: { date: 2026-11-29, verdict: "conforme revue de code 29-11 (Opus) : 0 bloquant ; 2 majeurs en suites (test de la reprise --reponse, docs/config.md lead.chain) ; écart accepté : la ligne nomme le premier tirable tous dépôts selon priority:, ce que le lead veut — bilans/2026-11-29/L927-code.md", commit: 9fbc82b915bd7515d2c689a5caaa4a733d53135b }
+    finished: 2026-11-29
   - id: L928
     title: "cadence verify --gate --sha X lit la porte du cadence.yaml AU SHA vérifié, pas celui de l'arbre courant — vécu 27-11 côté pro (canopy-map) : la porte de HEAD appelait scripts/ci-skipped_test.sh absent à 3db3f71, faux rouge « not found » ; contournement : git checkout --detach ; mesure : test d'un sha dont la porte diffère de HEAD"
     status: todo
@@ -5322,10 +5324,12 @@ lots:
     created: 2026-11-29
   - id: L957
     title: "Publication 2.0.20 rouge en CI : v2/test/banc-mini-blue-l901.test.ts (2 tests, « banc arrêté avant de mesurer ») exige claude sur le PATH — banc-mini-blue-distant.sh:45 rend rc=93 « prérequis absents : claude » sur le runner GitHub au lieu du rc=94 attendu ; verts en local. Les tests doivent fournir un claude factice (PATH) ou BANC_MB_COMMANDE, et la porte locale doit attraper ce genre de dépendance à la machine (vécu 29-11, run 46274416158)"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-11-29
     started: 2026-11-29
+    review: { date: 2026-11-29, verdict: "conforme relu par le lead 29-11 : test seul, claude factice en tête du PATH des 4 bancs sans --commande, script inchangé ; défaut reproduit sans claude puis 11/11 ; aucun autre test v2 dépendant de claude", commit: 4d6445384f5cc7495be5dd66f6c3981cbc8a9eb5 }
+    finished: 2026-11-29
   - id: L958
     title: "Suite L927 : test de la reprise cadence run --reponse qui écrit la ligne « créneau libre » (v2/src/run/cli.ts:90), test du vrai appel suivantCadence (creneau.ts:17-20), lead.chain invalide lu comme on alors que le tour le refuse (creneau.ts:28-30), titre non tronqué (creneau.ts:50)"
     status: todo
@@ -5333,6 +5337,11 @@ lots:
     created: 2026-11-29
   - id: L959
     title: "Suite L927 : docs/config.md:79 — dire l'effet de lead.chain sur la fin de cadence run ; « dernière ligne du journal » inexacte (le veilleur écrit « fin du processus » après, trace.ts:64) dans docs/v2/2026-11-09-cadence-run.md:65 et changelog.d/L927.md:3"
+    status: todo
+    estimate: 1
+    created: 2026-11-29
+  - id: L960
+    title: "Banc sur mini-blue : serveurs laissés vivants après la fin du banc — le 29-11 à 16 h 55, 3 node orphelins tournaient depuis 23 h à 1 j (backend dist/main de 7-ol-companion-L160/c2 du run 2026-11-28-1311, serve.mjs du frontend aether-b68/r1/c1 du run 2026-11-28-1515), bancs pourtant « fini rc=0 recupere=oui ». Attendu : chaque passage tue l'arbre de ses processus (groupe ou cgroup) à sa fin, et le banc signale une fuite. Mesure : après un banc, aucun processus sous ~/banc-mini-blue/racine/runs"
     status: todo
     estimate: 1
     created: 2026-11-29

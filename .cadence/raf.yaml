@@ -5127,6 +5127,7 @@ lots:
     estimate: 1
     created: 2026-11-27
     started: 2026-11-29
+    review: { date: 2026-11-29, verdict: "conforme revue de code 29-11 (Opus) : 0 bloquant ; 2 majeurs en suites (test de la reprise --reponse, docs/config.md lead.chain) ; écart accepté : la ligne nomme le premier tirable tous dépôts selon priority:, ce que le lead veut — bilans/2026-11-29/L927-code.md", commit: 9fbc82b915bd7515d2c689a5caaa4a733d53135b }
   - id: L928
     title: "cadence verify --gate --sha X lit la porte du cadence.yaml AU SHA vérifié, pas celui de l'arbre courant — vécu 27-11 côté pro (canopy-map) : la porte de HEAD appelait scripts/ci-skipped_test.sh absent à 3db3f71, faux rouge « not found » ; contournement : git checkout --detach ; mesure : test d'un sha dont la porte diffère de HEAD"
     status: todo
@@ -5325,6 +5326,16 @@ lots:
     estimate: 1
     created: 2026-11-29
     started: 2026-11-29
+  - id: L958
+    title: "Suite L927 : test de la reprise cadence run --reponse qui écrit la ligne « créneau libre » (v2/src/run/cli.ts:90), test du vrai appel suivantCadence (creneau.ts:17-20), lead.chain invalide lu comme on alors que le tour le refuse (creneau.ts:28-30), titre non tronqué (creneau.ts:50)"
+    status: todo
+    estimate: 1
+    created: 2026-11-29
+  - id: L959
+    title: "Suite L927 : docs/config.md:79 — dire l'effet de lead.chain sur la fin de cadence run ; « dernière ligne du journal » inexacte (le veilleur écrit « fin du processus » après, trace.ts:64) dans docs/v2/2026-11-09-cadence-run.md:65 et changelog.d/L927.md:3"
+    status: todo
+    estimate: 1
+    created: 2026-11-29
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

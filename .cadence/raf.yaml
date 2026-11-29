@@ -4300,9 +4300,10 @@ lots:
       - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L820 (suites mineures de L795 sur le même comptage de jetons), titre recopié en note de L820" }
   - id: L822
     title: "L822 La CI de cadence a le défaut de l'issue #72 : .github/workflows/tests.yml:74 lance npm run qualite -- --contre origin/main sur un push à main, donc compare la base de scripts/qualite.mjs à elle-même. Attendu : la même recette que L811 (commit d'avant le push, base de la PR, replis), test qui rejoue le cas."
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-11-24
+    started: 2026-11-29
   - id: L823
     title: "L823 Cliquet qualité étendu à v2/ (cadence 2 : run, banc) et aux plugins : eslint.config ne couvre que src, bin et scripts ; v2/src/run/run.ts fait 559 lignes et v2/src/bench/cli.ts 473 (seuil max-lines 400) sans être mesurés. Attendu : v2/src/** (et plugins/*/hooks) dans la mesure de scripts/qualite.mjs, base figée à l'existant (rien ne peut empirer), même porte et même CI ; ne change aucun code de v2/ (pas de banc requis)"
     config: true
@@ -4626,16 +4627,22 @@ lots:
       - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : cliquet de couverture par projet : mécanisme de plus, sans défaut vécu ; à rouvrir par raf todo si le problème est vécu" }
   - id: L864
     title: "Issue #75 : la limite de 5 h (« You've hit your 5-hour limit · resets 1:30pm ») met cadence run en echec au lieu de quota, et le run ne repart pas seul à l'heure de remise à zéro (vécu compte pro 25-11 : 3 runs arrêtés entre 12:13 et 12:22, repris à la main à 13:34) ; reconnaître ce message comme quota, reprendre à l'heure annoncée ; mesure : test sur le texte réel, aucun run en echec pour une limite de 5 h"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-11-25
+    started: 2026-11-29
+    review: { date: 2026-11-29, verdict: "conforme (passe 2) : M1 fermé, bords vérifiés, boucle bornée ; 2 mineurs (horloge en avance > 5 min, « illisible » au lieu de la raison) — bilans/2026-11-29/L864-code.md", commit: 71e6cc3af1f8896a1c6c387585d9d5d99c63aae5 }
+    finished: 2026-11-29
   - id: L865
     title: "Issue #76 (compte pro, 25-11) : deux cadence run du même dépôt finissent à quelques secondes d'écart ; le second passe en refus-integration sur l'index.lock du premier alors que sa porte est verte (repris à la main par --reponse). Attendu : l'intégration attend le verrou (verrou d'intégration par dépôt, ou nouvel essai borné sur index.lock) au lieu de rendre le lot ; test qui fait finir deux runs ensemble. Mesure : aucun refus-integration dû à index.lock"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-11-25
     notes:
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L774 (même refus-integration à deux runs simultanés) — titre d'origine : Deux cadence run du même dépôt qui s'intègrent dans la même seconde : l'un est refusé (refus-integration, « modifications non commitées dans l'arbre principal » désignant son propre fichier), 4 fois sur 8 essais pendant L773 — sérialiser l'intégration ; et le test run-fond-journal-l773 rouge sous charge à rendre stable" }
+    started: 2026-11-29
+    review: { date: 2026-11-29, verdict: "conforme — bilans/2026-11-29/L865-code.md (0 bloquant, 3 mineurs)", commit: 9847542358fcac84801a776cae92dac7601c58b3 }
+    finished: 2026-11-29
   - id: L866
     title: "Choix du lot suivant selon la priorité des projets : le 25-11 le lead a lancé fonds-ecran L11 alors que cadence, blue-fleet et ol-companion (plus haut dans priority:) avaient des lots tirables dans des dépôts libres — il choisissait de mémoire (« cadence > maritime > le reste »). Attendu : lead release / lead tour nomment « à lancer maintenant : <projet>:<lot> » = premier tirable dans l'ordre priority: d'un dépôt sans run ; un hook PreToolUse avertit quand un cadence run vise un projet plus bas que ce premier (raison à donner). Mesure : lancements hors ordre sans raison = 0 par jour"
     status: dropped
@@ -4846,13 +4853,16 @@ lots:
     created: 2026-11-26
   - id: L893
     title: "Fermer un lot intégré pendant qu'un autre run tient le dépôt (D-38) : aujourd'hui raf review / raf done du lot fini vont dans plan-en-attente.yaml jusqu'à la fin du run suivant (~45 min, vécu compte pro 26-11) ; les permettre tout de suite quand le run en cours ne touche pas raf.yaml dans son worktree. Préalable de L892 (plus de runs en parallèle allongeraient l'attente). Mesure : délai entre intégration d'un lot et son raf done (cible < 5 min)."
-    status: todo
+    status: done
     estimate: 1
     after: [ L865 ]
     created: 2026-11-26
     notes:
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L825 (écritures de raf pendant un run : mise en attente, même famille que la fermeture pendant un run) — titre d'origine : L825 raf start (et raf status) écrit .cadence/raf.yaml directement pendant une porte cadence verify --gate jouée dans l'arbre principal, au lieu de passer par plan-en-attente comme add/note/done : la porte de L791 (59472b6) est sortie non probante le 24-11 à cause d'un raf start L823 du lead. Attendu : toute écriture de raf passe en attente tant que main est tenue, avec un test" }
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L862 (push-guard aveugle aux verdicts en attente : disparaît si L893 permet de fermer pendant le run) — titre d'origine : Push-guard aveugle aux verdicts en attente : un raf review conforme mis dans plan-en-attente.yaml (main tenue par un run) ne compte pas pour le pre-push, qui refuse le push d'un sha relu (vécu 25-11, L840/L841 relus conformes, push refusé pendant le run L838) ; lire aussi les review en attente, ou les appliquer sur une branche de plan ; mesure : aucun push de sha relu refusé pendant un run" }
+    started: 2026-11-29
+    review: { date: 2026-11-29, verdict: "conforme (passe 3, Fable) : B1 et M3 fermés, aucune écriture ni commit pendant un jeu à blanc (25 écritures mesurées), garde relâchée après exception — bilans/2026-11-29/L893-code.md", commit: ecd6d460031a2beef17f70dc65ba49c5983e65d6 }
+    finished: 2026-11-29
   - id: L894
     title: "Appliquer plan-en-attente.yaml lot par lot : à la fin d'un run, l'attente s'applique en un seul diff non commité mêlant plusieurs lots (vécu compte pro 26-11 : revue + done d'un lot, deux notes d'un autre) ; le lead doit tout rejouer à la main et la revue rejouée perd son --vu <sha>. Attendu : un commit de plan par lot (« plan: L225 code review recorded ») ou un arrêt entre deux lots, --vu conservé. Mesure : aucun diff de plan mêlé après un run, aucune revue rejouée à la main."
     status: todo
@@ -4978,11 +4988,14 @@ lots:
       - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L806 (attribution d'un commit à un lot), titre recopié en note de L806" }
   - id: L910
     title: 'Issue #74 (compte pro) : raf demande new "texte mot pour mot" [--lot L12] [--precision "…"] crée une entrée du registre ; prend le numéro suivant en comptant les créations en attente ; sur une branche tenue, mise en attente dans .cadence/plan-en-attente.yaml comme raf add, appliquée et commitée quand le run rend le dépôt ; raf demande D-<n> lot <id> accepte une entrée ou un lot encore en attente (ordre de la file gardé). Vécu 2.0.18 et 13-11 (D-1.json non suivi exposé au fast-forward). Mesure : aucune entrée du registre écrite à la main par le lead pendant un run.'
-    status: todo
+    status: done
     estimate: 1
     created: 2026-11-27
     notes:
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L831 (même commande raf demande new) — titre d'origine : L831 raf demande new \"texte\" : créer une entrée du registre par commande (numéro suivant, date, état ouverte, --lot), mise en attente comme raf add quand un run tient la branche ; aujourd'hui le JSON s'écrit à la main et ne se commite pas tant qu'un run tient main (vécu 24-11, D-32)" }
+    started: 2026-11-29
+    review: { date: 2026-11-29, verdict: "conforme : texte intact, numéros uniques, commit limité au registre, jeu à blanc sans écriture ; 1 mineur — bilans/2026-11-29/L910-code.md", commit: e9b76359fbf776ab1a41ba9740bdbada09e82715 }
+    finished: 2026-11-29
   - id: L911
     title: "Le banc mécanique devient rouge sur « temps des retouches » quand la machine est chargée par d'autres runs : 27-11 08:01 (charge de fin 23,6 ; 247 s contre 188 s), 26-11 11:21 (38,7 ; 296 contre 180) ; vert à 10,7 et 14,3 le 26-11. Avant de lancer, le banc lit la charge et les cadence run vivants de tous les dépôts : il refuse (ou attend) si d'autres runs tournent, et un passage dont la charge a dépassé le nombre de cœurs ÷ 2 est marqué non mesurable sur les critères de temps au lieu de rouge. Complète L901 (banc sur mini-blue). Mesure : aucun rouge de temps dû à la charge sur 2 semaines."
     status: done
@@ -5220,26 +5233,32 @@ lots:
       - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L906 (lien node_modules imbriqué créé par la préparation du worktree), titre recopié en note de L906" }
   - id: L943
     title: "Banc : séquences portables, aucune pièce ni chemin en /home/<utilisateur> (vécu 28-11 sur mini-blue : pièce de l'étape 1 d'aether-b68 introuvable, et une fuite au banc complet 2f2f937d769b) ; mesure : 0 fuite au banc complet suivant"
-    status: doing
+    status: done
     estimate: 0.5
     created: 2026-11-29
     started: 2026-11-29
-    review: { date: 2026-11-29, verdict: "non conforme : 2 majeurs (bancs du court non portables : bancs 3, 7, 8 citent /home/... et textes_figes ne contrôle que les séquences ; refus de lance et réécriture de mesure.md sans test) + 2 mineurs — bilans/2026-11-29/L943-code.md", commit: b8ddaeb9788043bfff31eadc7fe9db3e0b053792 }
+    review: { date: 2026-11-29, verdict: "conforme (passe 3, a1c6eac8, relu par le lead) : sources_ecrites lit la valeur YAML comme YAML (guillemets, commentaire de fin de ligne), 2 tests de bout en bout sur la forme réelle ; 34 tests ciblés verts rejoués par le lead ; mesure du lot (0 fuite) au prochain banc complet", commit: a1c6eac8f294e6c1ea27fbe850e0eeaf5f3e03b2 }
     notes:
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L799 (même défaut d'isolation et de fuite de chemins entre clones du banc) — titre d'origine : Banc : quand la référence joue en premier, son clone ../c1/ reste lisible par le candidat (note hors périmètre de la revue r2 de L798) — isoler les clones des bras" }
+    finished: 2026-11-29
   - id: L944
     title: "Banc aether-b68-court : rendre la fiche au clic ouvrable, la couche « Centres de pression (données) » est absente du profil servi, d'où « sorties attendues : non mesuré » le 28-11 ; mesure : 8/8 sorties jugées"
-    status: doing
+    status: done
     estimate: 0.5
     created: 2026-11-29
     started: 2026-11-29
+    review: { date: 2026-11-29, verdict: "conforme (0044aa6a, relu par le lead) : profil d'affichage servi depuis le catalog.ts de la copie par un proxy de ng serve (hors dépôt, ~/bench-cadence/secrets/8-maritime-atlas-B68/ecran/proxy-profil.mjs), échec bruyant si le catalogue manque, en-tête x-banc-profil ; fiche au clic vue ouverte dans Playwright ; 8/8 à mesurer au prochain banc court", commit: 0044aa6a67b6f7db3f3cc1cc9693f4c754859118 }
+    finished: 2026-11-29
   - id: L945
     title: "Bras cadence-run du banc : tests qui tuent moins de mutations que A (65 % contre 79 % le 28-11, surtout ol-companion L160 : 5/12 contre 11/12) et temps de ×1,27 à ×1,93 selon la répétition (court r2 : 2068 s contre 1074 s) ; trouver où partent les secondes et quelles mutations passent ; mesure : mutations ≥ A et temps ≤ 1,5 × A sur 2 répétitions"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-11-29
     notes:
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L750 (même écart de temps et de jetons du bras cadence-run ; D-25 reste ouverte, servie par L945) — titre d'origine : Banc 3 (ol-companion-L241) : cadence run ~2× plus lent que A et ~3× plus de jetons, deux passages du 16-11 (529 s / 6,1 M contre 276 s / 2,0 M ; 577 s / 7,6 M contre 303 s / 2,6 M) — trouver où part le temps (lecture des pièces, porte, correction, reprise) dans les journaux des deux passages, puis proposer le mécanisme qui le supprime, mesuré au banc (D-25)" }
+      - { date: 2026-11-29, text: "29-11 14 h 23 : banc mécanique sur mini-blue (9cc1de65, rapport ~/bench-cadence/rapports/2026-11-29-1348-fef0ee9bd03d.md) VERT : temps 1582 s contre 1239 s (×1,28 ≤ 1,5), L241 981 contre 641 s, L160 481 contre 487 ; mutations non mesurées par le mécanique (colonne vide) → critère mutations au banc complet du samedi 05-12 (L160, L241 et témoin)" }
+    started: 2026-11-29
+    review: { date: 2026-11-29, verdict: "conforme (passe 2 : majeur fermé, 2 mineurs en notes) — bilans/2026-11-29/L945-code.md ; critère de clôture au banc (L160, L241 + un témoin, 2 répétitions) à jouer", commit: 9cc1de65c4d1dbddf3d5c423aa26a05f483a22f9 }
   - id: L946
     title: "D-46 — Bras « témoin » au banc : Claude Code seul avec les exigences écrites dans le CLAUDE.md du clone (spec si écran, test rouge d'abord, format, bonnes pratiques, revue par les mêmes agents ux-reviewer et code-reviewer, registre en fichiers), le même hook de lecture des pièces, sans brief cadence ni CLI ni aiguillage ; joué contre cadence-run sur aether-b68-court et les bancs ol-companion, 2 répétitions ; mesure : critères 1 à 6 de revues-cadence/criteres.md côte à côte, rapport à la revue de fin décembre"
     status: todo
@@ -5254,6 +5273,36 @@ lots:
     created: 2026-11-29
   - id: L948
     title: "raf drop écrit le plan de main pendant qu'un cadence run tient la branche, alors que raf add et raf demande sont mis en attente (plan-en-attente.yaml) — vécu le 29-11 à 11 h 33, 34 drops du tri D-48 écrits et commités sur main pendant le run 20261129102446-2302268 de L943 ; mesure : toute écriture de raf (drop, todo, note, status, review, ux) suit la même règle d'attente, un test par commande"
+    status: todo
+    estimate: 1
+    created: 2026-11-29
+  - id: L949
+    title: "Rouge intermittent de la sonde L778 (« WebTransport CONSTRUIT » d'un Worker imbriqué) : vu une fois à la porte de L865 le 29-11, non reproduit (porte rejouée verte, 11 467 tests) ; la sonde dit maintenant si sa garde a échoué (98475423) — trouver la cause au prochain rouge et la supprimer ; mesure : 0 rouge de cette sonde sur 10 portes"
+    status: todo
+    estimate: 1
+    created: 2026-11-29
+  - id: L950
+    title: "Suite de L865 (revue 29-11, bilans/2026-11-29/L865-code.md) : le test à deux processus reste vert sans le verrou (le réessai suffit) — écrire un test qui échoue sans le verrou (cas « modifications non commitées » de L774), corriger la phrase « sans le verrou, 3 fois sur 3 » (docs/v2/2026-11-09-cadence-run.md:65), et ne réessayer que index.lock / ref verrouillée transitoires (VERROU_GIT, integration.ts:17 rejoue un conflit de dossier durable 5 s) ; mesure : le nouveau test rougit sans le verrou"
+    status: todo
+    estimate: 1
+    created: 2026-11-29
+  - id: L951
+    title: "Budget de lignes de v2/src contourné : le 29-11, trois lots (L865, L943 ou L923, L864) ont chacun monté run (1478 → 1540 → 1546) en prenant sur deliver, module absent de v2/src — le budget ne borne plus rien. Retirer le budget fictif de deliver (somme réelle), et qu'un dépassement de run ouvre une décision du lead (lot de découpe ou hausse motivée) au lieu d'un transfert en silence ; mesure : plus aucun transfert de budget sans note du lead sur 2 semaines"
+    status: todo
+    estimate: 1
+    created: 2026-11-29
+  - id: L952
+    title: "Limite hebdo : une remise à zéro déjà passée bascule à la semaine suivante (« Mon 9am » lu à 9:05 fait attendre 167,9 h, calcul de L700) — même borne que L864 pour la limite hebdo ; et --liste / lead tour disent « illisible » pour une lecture rejetée au lieu de sa raison (v2/src/run/cli.ts:16, src/quota-tour.ts:75) ; revue L864 passe 2 du 29-11 ; mesure : test « Mon 9am » lu à 9:05 sans attente d'une semaine"
+    status: todo
+    estimate: 1
+    created: 2026-11-29
+  - id: L953
+    title: "cadence run : la session ne peut pas lire l'issue citée par la demande (gh issue view refusé par les permissions du run, vécu 29-11 sur L864 et L910, tickets du compte pro) — elle travaille sur le seul titre du lot ; autoriser gh issue view / gh api en lecture dans les permissions du run (jamais en écriture) ; mesure : un run de ticket pro cite le texte de l'issue dans son rapport"
+    status: todo
+    estimate: 1
+    created: 2026-11-29
+  - id: L954
+    title: "Suite de L910 (revue 29-11) : src/repo-held.ts:188 dit « le plan est modifié, à commiter » quand l'attente n'a écrit que le registre, déjà commité — taire ce message dans ce cas ; mesure : test d'une attente qui n'écrit qu'une demande"
     status: todo
     estimate: 1
     created: 2026-11-29

@@ -162,6 +162,8 @@ describe('budget de lignes de v2/src (cause C4 de l\'échec du 07-11, R29)', () 
   // et des étapes (lireDemande, lireReponses), sans ligne tassée.
   // L865 (issue #76) : run 1540 (+62), deliver 214 (-62, module absent de src/, total du noyau inchangé) : run/integration.ts, l'intégration sérialisée
   // par dépôt (verrou dans le dossier git commun, attente bornée) et un verrou git d'un autre processus réessayé, sans ligne tassée.
+  // L864 (issue #75) : run 1546 (+6), deliver 208 (-6, module absent de src/, total du noyau inchangé) : la limite de 5 h reconnue comme quota (nomLimite)
+  // et l'attente de la remise à zéro écrite au journal, sans ligne tassée.
   it('les totaux sont ceux de R29 : noyau 3000, mesure 3052 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943)', () => {
     expect(Object.keys(budget).sort()).toEqual(['mesure', 'noyau']);
     expect([budget.noyau.total, budget.mesure.total]).toEqual([3000, 3052]);

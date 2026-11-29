@@ -240,7 +240,9 @@ nothing older: the command cannot know where a push begins, only the event says 
 two commits, the first raising a baseline over a new violation and the second clean, passes with
 `--contre origin/main` (code 0) and fails against the commit before the push (code 1). Keep the recipe above, never
 `--contre origin/main` on a push. The fallback to `HEAD~1` (manual run, or a `before` the runner does not have) has the
-same limit: it judges the last commit alone. `test/analyse-contre-head-l811.test.ts` plays the case of the issue, the
+same limit: it judges the last commit alone. A workflow with `concurrency: cancel-in-progress` has another hole: a cancelled run leaves its push unjudged,
+and the next push, compared to its tip, passes a baseline it raised; compare to the last commit whose run succeeded instead, as cadence's own CI
+does ([qualite.md](qualite.md#where-it-runs)). `test/analyse-contre-head-l811.test.ts` plays the case of the issue, the
 push of two commits, and this recipe as written.
 
 ## Recipe per technology

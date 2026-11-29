@@ -10,10 +10,12 @@ on:
 
 permissions:
   contents: read
+  actions: read   # le cliquet de qualité lit le dernier run vert de ce workflow (L822)
 
 # Un seul run par rafale de pushes (L834, D-33) : un push sur la même branche annule le run encore en cours, que le suivant remplace.
 # Chaque run joue tout l'arbre de son commit, celui de la pointe contient les commits des runs annulés : rien n'est livré sans
-# avoir été joué (publish.yml, déclenché par les tags, n'est pas dans ce groupe et n'est jamais annulé par lui).
+# avoir été joué (publish.yml, déclenché par les tags, n'est pas dans ce groupe et n'est jamais annulé par lui). Le cliquet de qualité compare donc au
+# dernier commit dont le run a été vert, pas au commit d'avant le push : celui-ci peut être la pointe d'un run annulé ou rouge (étape « cliquet » plus bas).
 # Mesure du 24-11 : 23 runs en 3 jours, des pushes à 2 min d'écart joués chacun en entier (~55 min par run).
 concurrency:
   group: tests-${{ github.ref }}
@@ -78,18 +80,24 @@ jobs:
       - run: npm run typecheck
 
       # Garde-fous de qualité (L462) : rien ne doit empirer par rapport à qualite-baseline.json, et la base ne peut pas dépasser celle du départ (docs/qualite.md).
-      # Le départ est le commit d'avant le push (L822, issue #72, même recette que L811 dans docs/analyse.md) : sur un push à main, origin/main EST le commit
-      # poussé, et --contre origin/main comparait la base à elle-même (une mesure empirée avec sa base relevée à la main passait). Sur une pull_request, la base
-      # de la PR. Replis : before à zéros (branche neuve), absent du clone (force push) ou vide (workflow_dispatch) → la branche par défaut pour une autre
-      # branche, son parent pour la branche par défaut ; sans parent (premier commit), la base seule. Le checkout est complet (fetch-depth: 0 ci-dessus).
+      # Le départ est le DERNIER ÉTAT VÉRIFIÉ (L822, issue #72) : le dernier commit de cette branche, ancêtre strict de HEAD, dont un run de ce workflow a été
+      # vert. Ni origin/main (sur un push à main, c'est le commit poussé : la base comparée à elle-même), ni github.event.before : un run annulé par la
+      # concurrence ci-dessus ou rouge laisse sa pointe non vérifiée, et le push suivant, comparé à elle, laisserait passer une base relevée par elle ; un force
+      # push n'a plus de before. Replis quand l'API ne rend aucun run vert ancêtre de HEAD (panne, branche neuve, historique réécrit) : la branche par défaut
+      # pour une autre branche ; pour la branche par défaut, le dernier tag v* d'avant HEAD (une version publiée), sinon le parent ; sans parent, la base seule.
       - name: Qualité du code (cliquet)
         env:
-          AVANT: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
           DEFAUT: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ -z "$AVANT" ] || [ -z "${AVANT//0/}" ] || ! git cat-file -e "$AVANT^{commit}" 2>/dev/null; then
-            if [ "$(git rev-parse HEAD)" != "$(git rev-parse "origin/$DEFAUT")" ]; then AVANT="origin/$DEFAUT"
-            else AVANT=$(git rev-parse --verify --quiet HEAD~1 || true); fi
+          TETE=$(git rev-parse HEAD)
+          AVANT=""
+          for s in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/tests.yml/runs?branch=$GITHUB_REF_NAME&status=success&per_page=100" --jq '.workflow_runs[].head_sha' || true); do
+            if [ "$s" != "$TETE" ] && git merge-base --is-ancestor "$s" HEAD 2>/dev/null; then AVANT=$s; echo "Dernier run vert : $s"; break; fi
+          done
+          if [ -z "$AVANT" ]; then
+            if [ "$TETE" != "$(git rev-parse "origin/$DEFAUT")" ]; then AVANT="origin/$DEFAUT"
+            else AVANT=$(git describe --tags --abbrev=0 --match 'v*' HEAD~1 2>/dev/null || git rev-parse --verify --quiet HEAD~1 || true); fi
           fi
           echo "Cliquet contre ${AVANT:-la base seule, sans commit plus ancien}"
           npm run qualite -- ${AVANT:+--contre "$AVANT"}

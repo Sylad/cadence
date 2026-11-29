@@ -81,6 +81,20 @@ reached npm): what they brought is part of the first tagged release, 0.5.0.
 
 ## [Unreleased]
 
+## [2.0.21] - 2026-11-29
+
+### Added
+
+- A `cadence run` that integrates says the slot it frees and the next lot to launch there (L927, [docs/v2/2026-11-09-cadence-run.md](docs/v2/2026-11-09-cadence-run.md)): when the parent folder has a `cadence.yaml` and `lead.chain` is not `off`, its last line (and the last line of a `--fond` journal) is `créneau libre à HH:MM (lead.chain: on, L927) : prochain tirable <projet>:<lot> « titre » — à lancer par le lead : cadence run --fond --lot <lot> "<brief>"`, read from `cadence suivant` (same order, slots and held repositories), or `rien à tirer (<raison>)`. The run launches nothing by itself: the spend and the brief stay with the lead.
+
+### Changed
+
+- Applying the pending plan (end of a `cadence run`, `raf attente appliquer`, first write of raf after a gate) commits each write as its own plan commit, in order, with the `plan.commit` template and the usual word of raf (`plan: L927 revue de code enregistrée`, `plan: L958 ajouté`, `plan: L927 terminé`) (L894). Lived on 26-11 (pro account) and 29-11: five writes (review, add, add, done of L927, add of L957) landed as one uncommitted diff of `.cadence/raf.yaml` that the lead committed by hand. A replayed review keeps its `--vu <sha>`; an entry of the register is committed with the write that made it, no longer in one commit for all. A write that fails, or whose commit a hook refuses, stops the application there: the writes after it stay pending and the last line says why. A plan the lead had already modified without committing it is applied but not committed, and the line says so ([docs/raf.md](docs/raf.md)).
+
+### Fixed
+
+- The tests of the detached bench on mini-blue (`v2/test/banc-mini-blue-l901.test.ts`) no longer depend on `claude` being installed (L957): the benches launched without `--commande` put a fake `claude` on their `PATH`, so a machine without Claude Code (the GitHub runner of the npm publication, red on 2.0.20) no longer gets rc 93 « prérequis absents sur mini-blue : claude » instead of the expected rc 94. The script itself is unchanged.
+
 ## [2.0.20] - 2026-11-29
 
 ### Added

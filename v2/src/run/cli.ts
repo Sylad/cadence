@@ -5,7 +5,7 @@ import type { Io } from '../cli.js';
 import type { Executeur } from '../bench/bras.js';
 import { MODELES, modeleRun } from './aiguillage.js';
 import { etatVu, executerRun, nouvelIdRun, fichierRun, occupantRun, repondreRun, type Etat } from './run.js';
-import { heureLocale, type Quota } from './quota.js';
+import { heureLocale, nomLimite, type Quota } from './quota.js';
 import { archives, clore, etatListe } from './clore.js';
 import { purger, PURGE_JOURS_DEFAUT } from './purger.js';
 import { origineRapport } from '../rapport.js';
@@ -13,7 +13,7 @@ import { causeListe, identite, veiller } from '../trace.js';
 import { noteBloquee, SEUIL_INACTIF_MIN } from '../inactif.js';
 
 /** D-15 : ce que --liste dit d'un run en quota ; D-18 : une reprise seule seulement si un processus vivant attend, sinon l'attente est arrêtée. */
-const quotaListe = (e: Etat, q: Quota, l = `limite ${q.limite === 'hebdo' ? 'hebdo' : 'Opus'}`, p = q.reprise ? occupantRun(e.fichier) : null) => (!q.reprise ? `${l}, heure de reprise illisible : cadence run --reponse`
+const quotaListe = (e: Etat, q: Quota, l = nomLimite(q.limite), p = q.reprise ? occupantRun(e.fichier) : null) => (!q.reprise ? `${l}, heure de reprise illisible : cadence run --reponse`
   : p ? `${l}, reprise seule après ${heureLocale(q.reprise)} (processus ${p.pid} en attente)` : `${l}, attente arrêtée (aucun processus n'attend ; reprise prévue ${heureLocale(q.reprise)}) : reprendre : cadence run --reponse ${e.id} "reprends"`);
 
 export const AIDE_RUN = `  cadence run "<demande>" [--piece chemin]… [--lot L12] [--demande-humaine | --registre D-n] [--taille retouche|fonction] [--complet] [--modele ${MODELES.join('|')}] [--sans-porte] [--fond]   une demande, une session (mode complet si références), porte, intégration
@@ -37,7 +37,7 @@ export const AIDE_RUN = `  cadence run "<demande>" [--piece chemin]… [--lot L1
   --modele : le modèle de la session, opus par défaut ; sans l'option, la variable CADENCE_RUN_MODELE ; un run repris par --reponse garde le sien
            L726 : fable d'office à la 3e passe de correction du lot (--lot : runs du lot relancés après intégration, corrections de porte rouge) ou après
            deux revues non conformes (revue du plan au lancement) ; la ligne de lancement et la fin du run disent le modèle de chaque passe et pourquoi
-  quota (D-15) : une session qui finit sur « You've hit your weekly limit · resets … » met le run en état quota ; il reprend seul la même session après l'heure dite ;
+  quota (D-15) : une session qui finit sur « You've hit your weekly limit · resets … » (L864 : ou « 5-hour limit ») met le run en état quota ; il reprend seul la même session après l'heure dite ;
            tant que son processus attend, --reponse est refusé (kill <pid> d'abord) ; processus mort, --liste dit « attente arrêtée » : --reponse le reprend
            « You've hit your Opus limit » bascule sur fable dans la même session (jamais sur la limite hebdo, qui bloque tous les modèles)
   --fond : le run se détache (il survit à la session qui l'a lancé), son journal est dans ../.cadence-run/ ; L711 : pid, pgid, sid, ppid, cgroup du run et chaque signal reçu

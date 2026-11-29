@@ -70,7 +70,7 @@ function runStates(dir: string): RunState[] {
 }
 
 function quotaRunLine(e: RunState): string {
-  const limit = e.quota?.limite === 'opus' ? 'limite Opus' : 'limite hebdo', resume = `cadence run --reponse ${e.id} "reprends"`;
+  const limit = e.quota?.limite === 'opus' ? 'limite Opus' : e.quota?.limite === '5h' ? 'limite de 5 h' : 'limite hebdo', resume = `cadence run --reponse ${e.id} "reprends"`;
   const pid = e.quota?.reprise ? waitingPid(e.verrou) : null;
   const when = !e.quota?.reprise ? `heure de reprise illisible · reprendre : ${resume}`
     : pid ? `reprise seule après ${localTime(e.quota.reprise)} (processus ${pid} en attente) · avant : kill ${pid}, puis ${resume}`

@@ -1,11 +1,12 @@
 // Fin de quota d'une session claude -p (D-15, L700). Doc officielle lue le 11-11 : en claude -p, elle ne se reconnaît qu'au texte du résultat,
 // « You've hit your weekly limit · resets <jour heure> » (limite hebdo : tous les modèles) ou « You've hit your Opus limit » (Opus seul).
 // Le résultat COMMENCE par ce texte : un compte rendu qui le cite plus loin n'est pas une fin de quota.
+// L864 (issue #75) : la limite de 5 h, « You've hit your 5-hour limit · resets 1:30pm » (vécu 25-11, 3 runs mis en echec), bloque aussi tous les modèles : on attend.
 
-export type Limite = 'hebdo' | 'opus';
+export type Limite = 'hebdo' | 'opus' | '5h';
 export interface Quota { limite: Limite; reprise: string | null; texte: string }
 
-const MESSAGE = /^You['’]ve hit your (weekly|Opus) limit\b/i;
+const MESSAGE = /^You['’]ve hit your (weekly|Opus|5[- ]?hours?) limit\b/i;
 const JOURS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const MOIS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
@@ -60,8 +61,12 @@ function lireReprise(texte: string, maintenant: Date): string | null {
 export function reconnaitreQuota(resultat: string, maintenant: Date): Quota | null {
   const texte = resultat.trim(), m = MESSAGE.exec(texte);
   if (!m) return null;
-  return { limite: m[1].toLowerCase() === 'weekly' ? 'hebdo' : 'opus', reprise: lireReprise(texte, maintenant), texte };
+  const nom = m[1].toLowerCase(), limite: Limite = nom === 'weekly' ? 'hebdo' : nom === 'opus' ? 'opus' : '5h';
+  return { limite, reprise: lireReprise(texte, maintenant), texte };
 }
+
+/** Le nom d'une limite pour le journal et --liste : « limite hebdo », « limite Opus », « limite de 5 h ». */
+export const nomLimite = (l: Limite | undefined): string => (l === 'opus' ? 'limite Opus' : l === '5h' ? 'limite de 5 h' : 'limite hebdo');
 
 /** Une heure locale lisible, sans dépendre de la langue de la machine : 2026-11-13 09:01. */
 export function heureLocale(iso: string): string {

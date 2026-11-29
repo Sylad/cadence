@@ -54,6 +54,10 @@ describe('lead tour — runs en quota (L700)', () => {
     expect(lines[0]).toMatch(new RegExp(`^run en quota : cadence r1 · limite hebdo · reprise seule après \\d{4}-11-12 \\d\\d:\\d\\d \\(processus ${process.pid} en attente\\) · avant : kill ${process.pid}, puis cadence run --reponse r1 "reprends"$`));
     expect(lines[1]).toBe('run en quota : cadence r3 · limite Opus · heure de reprise illisible · reprendre : cadence run --reponse r3 "reprends"');
   });
+  it('L864 : un run en quota sur la limite de 5 h est dit « limite de 5 h », pas « limite hebdo »', () => {
+    const { repo } = runs({ id: 'r1', etat: 'quota', quota: { limite: '5h', reprise: null } });
+    expect(tourQuotaRunLines([repo])).toEqual(['run en quota : cadence r1 · limite de 5 h · heure de reprise illisible · reprendre : cadence run --reponse r1 "reprends"']);
+  });
   it('revue L700 r1 (D-18) : un run en quota dont l\'attente est morte (pas de verrou, ou pid repris) est dit arrêté, avec la commande de reprise', () => {
     const { repo, parent } = runs({ id: 'r1', etat: 'quota', quota: { limite: 'hebdo', reprise: '2026-11-12T08:00:00.000Z' } }, { id: 'r2', etat: 'quota', quota: { limite: 'hebdo', reprise: '2026-11-12T08:00:00.000Z' } });
     writeFileSync(join(parent, '.cadence-run', 'cadence-1.verrou'), JSON.stringify({ pid: process.pid, start: 'un autre processus', role: 'attente', depuis: '2026-11-11T16:00:00Z' }));

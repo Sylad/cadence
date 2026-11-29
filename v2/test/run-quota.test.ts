@@ -115,6 +115,43 @@ describe('cadence run : fin de quota (D-15)', () => {
   });
 });
 
+// L864 (issue #75) : la limite de 5 h, texte réel du 25-11 (3 runs mis en echec, repris à la main à 13:34) : quota, attente, reprise seule de la même session.
+describe('cadence run : limite de 5 h (L864)', () => {
+  const CINQ_H = "You've hit your 5-hour limit · resets 1:30pm"; // texte réel, sans fuseau : l'heure se lit dans le fuseau de la machine
+  const repriseDe = (h: { maintenant: () => Date }) => {
+    const r = new Date(h.maintenant()); r.setHours(13, 30, 0, 0);
+    if (r <= h.maintenant()) r.setDate(r.getDate() + 1);
+    return r.toISOString();
+  };
+
+  it('état quota (jamais echec), heure de reprise lue, journal et --liste le disent', async () => {
+    const repo = depot(), { l, out } = io(), h = horloge(), reprise = repriseDe(h);
+    const e = executerRun({ repo, demande: 'Crée fait.txt', exec: fauxClaude([() => CINQ_H]), out, maintenant: h.maintenant, attendre: null });
+    expect(e).toMatchObject({ etat: 'quota', quota: { limite: '5h', reprise, texte: CINQ_H } });
+    expect(l.join('\n')).toMatch(new RegExp(`limite de 5 h atteinte ; reprise seule après ${heureLocale(reprise)}`));
+    expect(l.join('\n')).not.toMatch(/echec/);
+    writeFileSync(fichierVerrou(e.fichier), JSON.stringify({ pid: process.pid, role: 'attente', depuis: new Date().toISOString() }));
+    const liste = io();
+    await cmdRun(['--liste'], { cwd: repo, env: {}, out: liste.out, err: liste.out, now: () => new Date() });
+    expect(liste.l).toEqual([`${e.id}  quota  Crée fait.txt  · limite de 5 h, reprise seule après ${heureLocale(reprise)} (processus ${process.pid} en attente)`]);
+  });
+
+  it('le run attend l heure annoncée puis reprend seul LA MÊME session, l écrit au journal, et intègre', () => {
+    const repo = depot(), appels: Appels = [], { l, out } = io(), h = horloge(), reprise = repriseDe(h);
+    const e = executerRun({ repo, demande: 'Crée fait.txt', exec: fauxClaude([() => CINQ_H, commite('fait.txt')], appels), out, ...h });
+    expect(e.etat).toBe('integre');
+    expect(appels).toHaveLength(2);
+    expect(arg(appels, 1, '--resume')).toBe('s1');
+    expect(arg(appels, 1, '--model')).toBe('opus'); // jamais de bascule : la limite de 5 h bloque tous les modèles
+    expect(arg(appels, 1, '-p')).toMatch(/quota est revenu/);
+    expect(h.maintenant().getTime()).toBeGreaterThanOrEqual(Date.parse(reprise));
+    expect(h.maintenant().getTime() - Date.parse(reprise)).toBeLessThan(10 * 60_000);
+    const journal = l.join('\n');
+    expect(journal).toMatch(new RegExp(`limite de 5 h : attente de la remise à zéro, reprise seule de la session s1 après ${heureLocale(reprise)}`));
+    expect(journal).toMatch(/quota revenu : reprise de la session s1/);
+  });
+});
+
 // Revue L700 r1 (D-18) : un seul processus joue ou attend un run à la fois (verrou <run>.verrou), et une attente morte se voit.
 describe('cadence run : verrou du run et attente morte (D-18)', () => {
   const MORT = { pid: process.pid, start: 'un autre processus', role: 'attente', depuis: '2026-11-11T16:00:00Z' }; // pid repris : porteur mort

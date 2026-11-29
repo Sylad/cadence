@@ -41,6 +41,24 @@ describe('reconnaitreQuota', () => {
     expect(reconnaitreQuota("You've hit your weekly limit · resets Fri 9am (America/Montevideo)", MAINTENANT)?.reprise).toBe('2026-11-13T12:00:00.000Z');
   });
 
+  it('L864 (issue #75) : la limite de 5 h, texte réel du 25-11 et variantes d heure (12 h, 24 h, avec ou sans fuseau)', () => {
+    // texte réel, sans fuseau : l'heure se lit dans le fuseau de la machine
+    const reel = "You've hit your 5-hour limit · resets 1:30pm";
+    const q = reconnaitreQuota(reel, MAINTENANT)!;
+    expect(q).toMatchObject({ limite: '5h', texte: reel });
+    const r = new Date(q.reprise!);
+    expect([r.getHours(), r.getMinutes()]).toEqual([13, 30]);
+    expect(r.getTime()).toBeGreaterThan(MAINTENANT.getTime());
+    expect(r.getTime() - MAINTENANT.getTime()).toBeLessThanOrEqual(24 * 3600_000);
+    // avec fuseau, sur 12 h et sur 24 h ; heure passée : le lendemain
+    expect(reconnaitreQuota("You've hit your 5-hour limit · resets 6:30pm (Europe/Paris)", MAINTENANT)?.reprise).toBe('2026-11-11T17:30:00.000Z');
+    expect(reconnaitreQuota("You've hit your 5-hour limit · resets 18:30 (Europe/Paris)", MAINTENANT)?.reprise).toBe('2026-11-11T17:30:00.000Z');
+    expect(reconnaitreQuota("You’ve hit your 5-hour limit · resets 13:30 (Europe/Paris)", MAINTENANT)?.reprise).toBe('2026-11-12T12:30:00.000Z');
+    expect(reconnaitreQuota("You've hit your 5-hour limit · resets 1:30pm (UTC)", MAINTENANT)?.reprise).toBe('2026-11-12T13:30:00.000Z');
+    // texte réel suivi d'une fin de ligne ou d'espaces (sortie de claude -p)
+    expect(reconnaitreQuota(`  ${reel}\n`, MAINTENANT)).toMatchObject({ limite: '5h' });
+  });
+
   it('heure de reprise illisible : quota reconnu, reprise inconnue', () => {
     expect(reconnaitreQuota("You've hit your weekly limit · resets soon", MAINTENANT)).toMatchObject({ limite: 'hebdo', reprise: null });
   });
@@ -49,5 +67,6 @@ describe('reconnaitreQuota', () => {
     expect(reconnaitreQuota('fini', MAINTENANT)).toBeNull();
     expect(reconnaitreQuota('', MAINTENANT)).toBeNull();
     expect(reconnaitreQuota("J'ai ajouté la reconnaissance de « You've hit your weekly limit · resets Thu 9am » au module.\nfini", MAINTENANT)).toBeNull();
+    expect(reconnaitreQuota("Corrigé : « You've hit your 5-hour limit · resets 1:30pm » est un quota.\nfini", MAINTENANT)).toBeNull();
   });
 });

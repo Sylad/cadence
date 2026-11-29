@@ -12,7 +12,7 @@ import { argsClaude, creerExecuteur, libererReglages, lire, OUTILS_INTERDITS, ty
 import { ajouterSession, claudeVide } from '../bench/environnement.js';
 import { aiguiller, BRAS_COMPLET, BRAS_LEGER, chemin, modeleRun, referencesDuDepot } from './aiguillage.js';
 import { lignePasses, modeleDeDepart, modeleDit, numeroCorrection, PASSE_FABLE, revueDuPlan, runsDuLot, type Passe, type Revue } from './escalade.js';
-import { heureLocale, reconnaitreQuota, type Quota } from './quota.js';
+import { heureLocale, nomLimite, reconnaitreQuota, type Quota } from './quota.js';
 import { causeSession } from '../trace.js';
 import { arreterGroupe, dansGroupe, dormir, type AvecGroupe } from '../processus.js';
 import { CONSIGNE_FINI, garderRapport, origineRapport, type EtatRapport } from '../rapport.js';
@@ -198,7 +198,7 @@ function session(e: Etat, prompt: string, o: Opts, neuve = false, sujet?: string
   if (id) e.passes.at(-1)!.id_modele = id;
   const r = lire(brut), cause = causeSession(brut); if (cause) o.out(cause); // L711 : une session arrêtée par un signal le dit dans le journal, avant la suite habituelle
   e.session = r.session || e.session; e.cout_usd += r.cout;
-  // D-15 : une fin de quota n'est pas un échec. La limite Opus seule bascule sur fable dans la même session ; la limite hebdo bloque tous les modèles : on attend.
+  // D-15 : une fin de quota n'est pas un échec. La limite Opus seule bascule sur fable dans la même session ; les limites hebdo et de 5 h (L864) bloquent tous les modèles : on attend.
   const q = reconnaitreQuota(r.resultat || brut.stdout, (o.maintenant ?? (() => new Date()))());
   // Issue #57 : chaque message de la session va au journal et à l'état quelle que soit sa fin (travail fini, échec, délai, signal, quota) : c'est là que le
   // lead lit ce qui a été fait et ce qui reste. Le rapport est le dernier message marqué « === FINI === » (../rapport.ts, L728 : consigne du brief), fixé seulement
@@ -217,7 +217,7 @@ function session(e: Etat, prompt: string, o: Opts, neuve = false, sujet?: string
   }
   if (q) {
     e.etat = 'quota'; e.quota = q;
-    e.detail = `limite ${q.limite === 'hebdo' ? 'hebdo' : 'Opus'} atteinte ; ${q.reprise ? `reprise seule après ${heureLocale(q.reprise)}` : 'heure de reprise illisible, pas de reprise seule'}`
+    e.detail = `${nomLimite(q.limite)} atteinte ; ${q.reprise ? `reprise seule après ${heureLocale(q.reprise)}` : 'heure de reprise illisible, pas de reprise seule'}`
       + ` (« ${q.texte.split('\n')[0]} ») ; pour reprendre avant : cadence run --reponse ${e.id} "reprends" (refusé tant qu'un processus attend : cadence run --liste donne son pid)`;
     return false;
   }
@@ -534,6 +534,7 @@ function attendreQuota(e: Etat, o: Opts): Etat {
   const maintenant = o.maintenant ?? (() => new Date()), attendre = o.attendre ?? dormir;
   for (let n = 0; e.etat === 'quota' && e.quota?.reprise && n < REPRISES_QUOTA_MAX; n++) {
     const reprise = e.quota.reprise, attendu = () => { const x = lireEtat(e.fichier); return x.etat === 'quota' && x.quota?.reprise === reprise && occupantRun(e.fichier)?.pid === process.pid; }; roleVerrou(fichierVerrou(e.fichier), 'attente');
+    o.out(`cadence run ${e.id} : ${nomLimite(e.quota.limite)} : attente de la remise à zéro, reprise seule de la session ${e.session} après ${heureLocale(reprise)}`); // L864 : l'attente se lit au journal
     for (let reste: number; (reste = Date.parse(reprise) + MARGE_REPRISE_MS - maintenant().getTime()) > 0;) {
       attendre(Math.min(reste, TRANCHE_ATTENTE_MS));
       if (!attendu()) { o.out(`cadence run ${e.id} : repris ailleurs pendant l'attente du quota, cette attente s'arrête`); return lireEtat(e.fichier); }

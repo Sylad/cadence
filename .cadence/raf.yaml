@@ -5285,6 +5285,7 @@ lots:
     estimate: 1
     created: 2026-11-29
     started: 2026-11-29
+    review: { date: 2026-11-29, verdict: "conforme revue code 29-11 conforme (bilans/2026-11-29/cadence-L948-code.md) ; note mineure : local start met raf start en attente sans essai à blanc ni contrôle de doublon (attente-commands.ts:238-248)", commit: 6de8dabf46b78e2dd29013d226d2b03489922d3a }
   - id: L949
     title: "Rouge intermittent de la sonde L778 (« WebTransport CONSTRUIT » d'un Worker imbriqué) : vu une fois à la porte de L865 le 29-11, non reproduit (porte rejouée verte, 11 467 tests) ; la sonde dit maintenant si sa garde a échoué (98475423) — trouver la cause au prochain rouge et la supprimer ; mesure : 0 rouge de cette sonde sur 10 portes"
     status: todo

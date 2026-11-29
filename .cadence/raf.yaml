@@ -4998,6 +4998,18 @@ lots:
     status: todo
     estimate: 1
     created: 2026-11-29
+  - id: L946
+    title: "D-46 — Bras « témoin » au banc : Claude Code seul avec les exigences écrites dans le CLAUDE.md du clone (spec si écran, test rouge d'abord, format, bonnes pratiques, revue par les mêmes agents ux-reviewer et code-reviewer, registre en fichiers), le même hook de lecture des pièces, sans brief cadence ni CLI ni aiguillage ; joué contre cadence-run sur aether-b68-court et les bancs ol-companion, 2 répétitions ; mesure : critères 1 à 6 de revues-cadence/criteres.md côte à côte, rapport à la revue de fin décembre"
+    status: todo
+    estimate: 1
+    created: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "29-11 : les deux bras jouent la boucle complète (premier jet + revue de code + revue UX si écran + corrections), on compare le résultat final et le coût total ; 27 % des verdicts loisir conformes seulement après correction (362/1305). Le témoin reçoit la même demande simple que cadence (boucle décrite seulement dans son CLAUDE.md) et on compte les interventions humaines par lot (prompts, relances, revues lancées à la main)." }
+  - id: L947
+    title: "D-47 — cadence run enchaîne la boucle seul : après la porte verte, revue de code (agent code-reviewer) et revue UX si le lot est visible (agent ux-reviewer), puis correction des écarts DANS LA MÊME SESSION (pas de session neuve, cause C2), au plus 2 passes, puis verdicts raf review/ux posés et, si deliver est déclaré, livraison et QA ; s'arrête seulement sur une question à l'humain ou un rouge persistant. Garde-fous V1 : aucune porte en plus (C3), revue en sous-agent de la même session, temps de la boucle compté. Mesure : gestes du lead entre le lancement et la livraison = 0 sur 5 lots, part de verdicts conformes au premier coup et défauts trouvés en QA inchangés ou meilleurs, coût par lot ≤ boucle manuelle actuelle"
+    status: todo
+    estimate: 2
+    created: 2026-11-29
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

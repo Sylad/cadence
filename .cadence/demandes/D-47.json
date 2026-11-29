@@ -1,0 +1,11 @@
+{
+  "id": "D-47",
+  "texte": "ok, ajoute un lot pour enchaîner la boucle automatiquement",
+  "date": "2026-11-29",
+  "etat": "ouverte",
+  "preuve": "",
+  "contexte": "Suite de D-46 (29-11, 11 h 14) : Sylvain rappelle que cadence doit faire travailler Claude dans une boucle sans que l'utilisateur interagisse ni complique ses prompts ; constat du lead : aujourd'hui la boucle revue de code → revue UX si écran → correction → livraison → QA est lancée à la main par le lead après cadence run.",
+  "lots": [
+    "L947"
+  ]
+}

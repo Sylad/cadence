@@ -1,0 +1,21 @@
+{
+  "id": "D-46",
+  "texte": "Oui, mesurer le témoin",
+  "date": "2026-11-29",
+  "etat": "ouverte",
+  "preuve": "",
+  "contexte": "Réponse de Sylvain le 29-11 à 11 h 03 à la revue mensuelle de cadence (D-30, revues-cadence/2026-11-29.md du dossier parent) : l'agent neuf conclut « simplifier » et propose de mesurer pendant deux semaines le vrai témoin des critères — Claude Code avec les mêmes exigences dans un CLAUDE.md, le même hook (lecture des pièces) et les mêmes agents de revue, sans la CLI cadence — car le bras A du banc (brief de 12 lignes, sans registre ni hook) n'est pas ce témoin. S'il égale cadence sur les critères 1 à 5 à temps perdu égal ou moindre, abandon à la revue suivante.",
+  "lots": [
+    "L946"
+  ],
+  "precisions": [
+    {
+      "date": "2026-11-29",
+      "texte": "Protocole du lead (revues-cadence/2026-11-29.md, § Décision) : bras témoin au banc (lot en attente dans le plan) + alternance témoin / cadence run un lot sur deux sur les projets loisir du 30-11 au 13-12, mêmes revues, livraison et QA, relevé par lot."
+    },
+    {
+      "date": "2026-11-29",
+      "texte": "Sylvain, 11 h 12, mot pour mot : « ca necessite qu'un utilisateur demande la boucle, ou le fait amnuellemùent. Cadence permet de faire travailler claude dans une boucle sans que le user ai à interagir, ou complexifier ses prompt » → le témoin reçoit la même demande simple ; on compte les interventions humaines par lot dans chaque bras."
+    }
+  ]
+}

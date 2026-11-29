@@ -3,7 +3,7 @@
 // la commande de fumée remplace le banc (aucun modèle) et vérifie, depuis « là-bas », ce que le banc y trouverait.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { empreinte } from '../src/bench/cli.js';
 import { statut } from '../src/bench/verdict.js';
@@ -15,6 +15,15 @@ const depotGit = (d: string, fichiers: Record<string, string>) => {
   for (const [f, c] of Object.entries(fichiers)) { mkdirSync(join(d, f, '..'), { recursive: true }); writeFileSync(join(d, f), c); }
   git(d, 'init', '-q', '-b', 'main'); git(d, 'add', '.'); git(d, 'commit', '-qm', 'base');
   return git(d, 'rev-parse', 'HEAD');
+};
+
+/** L957 : sans --commande, « là-bas » exige claude sur le PATH (rc 93 sinon) ; un claude factice rend ces tests indépendants de la
+ *  machine (le runner GitHub n'a pas claude). Il n'est jamais lancé : ces bancs s'arrêtent avant, à npm ci, ou suivent --commande. */
+const avecClaudeFactice = (t: string) => {
+  const bin = join(t, 'bin-claude-factice');
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(bin, 'claude'), '#!/bin/sh\necho "claude factice (L957)" >&2\nexit 1\n', { mode: 0o755 });
+  return { PATH: `${bin}${delimiter}${process.env.PATH ?? ''}` };
 };
 
 /** Ce que « mini-blue » vérifie avant d'écrire un faux passage : copie au bon commit, chemins de Big-Blue réécrits, source clonable à sa base. */
@@ -101,7 +110,7 @@ describe('banc détaché sur mini-blue (L901)', () => {
     const depot = join(t, 'cadence'), racine = join(t, 'bench-cadence');
     depotGit(depot, { 'v2/src/a.ts': '\n', 'v2/briefs/b.md': '\n' });
     mkdirSync(racine); writeFileSync(join(racine, 'bras.yaml'), 'A: {}\n'); mkdirSync(join(t, 'echange'));
-    const env = { ...process.env, BANC_MB_TRANSPORT: 'local', BANC_MB_ECHANGE: join(t, 'echange'), BANC_MB_JOBS: join(t, 'jobs'), BANC_MB_BASE: join(t, 'mb'), BENCH_ROOT: racine, BANC_MB_PAS: '1' };
+    const env = { ...process.env, BANC_MB_TRANSPORT: 'local', BANC_MB_ECHANGE: join(t, 'echange'), BANC_MB_JOBS: join(t, 'jobs'), BANC_MB_BASE: join(t, 'mb'), BENCH_ROOT: racine, BANC_MB_PAS: '1', ...avecClaudeFactice(t) };
     const sh = (...a: string[]) => spawnSync('bash', [SCRIPT, ...a], { env, encoding: 'utf8', timeout: 60_000 });
     expect(sh('lance', '--depot', depot, '--sans-construction', '--commande', 'echo bench refusé >&2; exit 2', 'mecanique').status).toBe(0);
     const a = sh('attendre');
@@ -117,7 +126,7 @@ describe('banc détaché sur mini-blue (L901)', () => {
     const depot = join(t, 'cadence'), racine = join(t, 'bench-cadence');
     depotGit(depot, { 'v2/src/a.ts': '\n', 'v2/briefs/b.md': '\n' }); // ni package.json ni lock : npm ci échoue là-bas
     mkdirSync(racine); writeFileSync(join(racine, 'bras.yaml'), 'A: {}\n'); mkdirSync(join(t, 'echange'));
-    const env = { ...process.env, BANC_MB_TRANSPORT: 'local', BANC_MB_ECHANGE: join(t, 'echange'), BANC_MB_JOBS: join(t, 'jobs'), BANC_MB_BASE: join(t, 'mb'), BENCH_ROOT: racine, BANC_MB_PAS: '1' };
+    const env = { ...process.env, BANC_MB_TRANSPORT: 'local', BANC_MB_ECHANGE: join(t, 'echange'), BANC_MB_JOBS: join(t, 'jobs'), BANC_MB_BASE: join(t, 'mb'), BENCH_ROOT: racine, BANC_MB_PAS: '1', ...avecClaudeFactice(t) };
     const sh = (...a: string[]) => spawnSync('bash', [SCRIPT, ...a], { env, encoding: 'utf8', timeout: 60_000 });
     expect(sh('lance', '--depot', depot, 'court').status).toBe(0);
     const a = sh('attendre');
@@ -139,7 +148,7 @@ describe('banc détaché sur mini-blue (L901)', () => {
     const depot = join(t, 'cadence'), racine = join(t, 'bench-cadence');
     depotGit(depot, { 'v2/src/a.ts': '\n', 'v2/briefs/b.md': '\n' });
     mkdirSync(racine); writeFileSync(join(racine, 'bras.yaml'), 'A: {}\n'); mkdirSync(join(t, 'echange'));
-    const env = { ...process.env, BANC_MB_TRANSPORT: 'local', BANC_MB_ECHANGE: join(t, 'echange'), BANC_MB_JOBS: join(t, 'jobs'), BANC_MB_BASE: join(t, 'mb'), BENCH_ROOT: racine, BANC_MB_PAS: '1', ...extra };
+    const env = { ...process.env, BANC_MB_TRANSPORT: 'local', BANC_MB_ECHANGE: join(t, 'echange'), BANC_MB_JOBS: join(t, 'jobs'), BANC_MB_BASE: join(t, 'mb'), BENCH_ROOT: racine, BANC_MB_PAS: '1', ...avecClaudeFactice(t), ...extra };
     const sh = (...a: string[]) => spawnSync('bash', [SCRIPT, ...a], { env, encoding: 'utf8', timeout: 60_000 });
     return { t, depot, racine, sh };
   };

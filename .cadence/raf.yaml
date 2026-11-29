@@ -3194,9 +3194,12 @@ lots:
     finished: 2026-11-10
   - id: L691
     title: "Tests instables sous la charge de la suite complète en clone neuf : ressources-titre-bords-l671 R1 (rapport de croissance) et porte-mod R5 (mod cadence-hud, 120 s), rouges une fois chacun aux releases 2.0.1/2.0.2, verts seuls"
-    status: todo
+    status: dropped
     estimate: 0.5
     created: 2026-11-10
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L812 (tests instables sous charge, même famille), titre recopié en note de L812" }
   - id: L692
     title: "cadence run --help / -h lance un run au lieu d'afficher l'usage ; une demande qui commence par « - » et n'est pas une option connue est refusée (code 2) sans rien créer (issue #54, compte pro)"
     status: done
@@ -3707,9 +3710,12 @@ lots:
       - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : limite rare (sous-module non poussé dans le worktree), contournable ; à rouvrir par raf todo si le problème est vécu" }
   - id: L750
     title: "Banc 3 (ol-companion-L241) : cadence run ~2× plus lent que A et ~3× plus de jetons, deux passages du 16-11 (529 s / 6,1 M contre 276 s / 2,0 M ; 577 s / 7,6 M contre 303 s / 2,6 M) — trouver où part le temps (lecture des pièces, porte, correction, reprise) dans les journaux des deux passages, puis proposer le mécanisme qui le supprime, mesuré au banc (D-25)"
-    status: todo
+    status: dropped
     estimate: 0.5
     created: 2026-11-16
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L945 (même écart de temps et de jetons du bras cadence-run ; D-25 reste ouverte, servie par L945), titre recopié en note de L945" }
   - id: L751
     title: "Test instable v2/test/banc-niveaux-l689.test.ts (« les tests d'origine posés sont retirés du clone… », v.vert attendu true) : rouge sous charge machine, vert seul 3/3 — 2e occurrence le 16-11 (porte de L745, puis cadence release 2.0.12 arrêtée) ; le rendre indépendant de la charge SANS affaiblir ce qu'il vérifie"
     status: done
@@ -3894,9 +3900,12 @@ lots:
     finished: 2026-11-18
   - id: L774
     title: "Deux cadence run du même dépôt qui s'intègrent dans la même seconde : l'un est refusé (refus-integration, « modifications non commitées dans l'arbre principal » désignant son propre fichier), 4 fois sur 8 essais pendant L773 — sérialiser l'intégration ; et le test run-fond-journal-l773 rouge sous charge à rendre stable"
-    status: todo
+    status: dropped
     estimate: 0.5
     created: 2026-11-18
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L865 (même refus-integration à deux runs simultanés), titre recopié en note de L865" }
   - id: L775
     title: "Banc mécanique 2026-11-18-1008 ROUGE sur « aucune fuite » : le bras cadence-run du banc 7 a écrit c2.vite.log à côté de son clone (runs/…/7-ol-companion-L160/c2.vite.log). Établir qui est en faute (la session qui écrit hors de son clone, ou le détecteur qui compte un fichier écrit par le bras lui-même) et corriger la cause ; second banc rouge du 18-11 sans lien avec le changement mesuré (le premier : tests d'origine 0 contre 1)"
     status: done
@@ -3907,9 +3916,12 @@ lots:
     finished: 2026-11-18
   - id: L776
     title: "cadence run : l'intégration est refusée (« main a avancé ») quand main n'a reçu pendant le run que des commits qui ne touchent que le fichier du plan (raf, ou plan tenu par un autre outil comme maritime docs/plan/taches.yaml) — rebaser ces commits sous le run au lieu de refuser ; vécu 2 fois le 17-11 et évité de justesse le 18-11 (le lead a dû remettre main en arrière)"
-    status: todo
+    status: dropped
     estimate: 0.5
     created: 2026-11-18
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L868 (même refus d'intégration sur fichier du plan), titre recopié en note de L868" }
   - id: L777
     title: "Critère « tests d'origine verts » du banc mécanique trop sensible (décision de Sylvain le 18-11) : il compare des bancs entiers verts/rouges sur 3 bancs où les deux bras échouent presque toujours, et un seul banc d'écart fait basculer la garde — 3 passages le 18-11 : 0/1, 1/0, 0/1 sans lien avec le changement. Compter les tests cachés réussis par bras avec une marge de bruit mesurée ; examiner aussi le test caché du banc 1 (trait de la barre latérale) raté 2 fois sur 3 par cadence-run"
     status: done
@@ -3956,9 +3968,12 @@ lots:
     finished: 2026-11-19
   - id: L782
     title: "cadence run : la bascule sur Fable « après deux revues non conformes » (L726) ne s'est pas faite pour L778 — r1 et r2 non conformes, la correction du 18-11 13 h 38 a tourné sur Opus ; le plan ne garde qu'un champ review (le dernier verdict), l'historique des revues n'est donc pas compté. Test qui échoue sur ce cas."
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-18
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L874 (même défaut : bascule sur Fable non déclenchée), titre recopié en note de L874" }
   - id: L783
     title: "Sondes : une page hostile qui remplace Function.prototype.apply récupère l'open natif, ouvre un second popup non gardé et y écrit (code 0 — essais exp5 h1, h2 de la revue r5 de L778) ; appeler le natif par un Reflect.apply gardé en constante dans le script d'initialisation, test h1 — après 2.0.16"
     status: dropped
@@ -4002,9 +4017,12 @@ lots:
     created: 2026-11-19
   - id: L788
     title: "Lots visibles : fiche d'états avant le code (D-29) — pour un lot visible, cadence run fait écrire d'abord une fiche courte (chaque état de l'écran × chaque largeur 320/390/840/1440/paysage, la règle d'interface qui s'applique, ce qui ne doit pas changer), en tire les sondes d'acceptation avant le code (comme spec: true), et la fait relire avant de coder ; mesure sur une semaine : passes par lot visible (UXW-11 : 5, LAYER-FIND1 : 2+ le 19-11) et défauts UX trouvés après le code ; essai sur UXW-12, UXW-13, TYPO-1 ; retiré sans gain ; précision de Sylvain : ne pas ralentir comme cadence V1, la spec sert à moins de maintenance — fiche par ÉCRAN réutilisée par les lots, pas une fiche neuve par lot ; au-dessus, une charte d interface PAR PROJET (principes, palette, composants, motifs d interaction) que chaque spec d écran cite et ne contredit pas — maritime a docs/charte-graphique.md, les autres projets n en ont pas ; les tests fonctionnels (sondes d acceptation) sont écrits d après la spec par une AUTRE session que celle qui code, en parallèle du code — mesure aussi le temps total et le coût par lot visible"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-19
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L875 (même idée (état ou maquette avant le code) ; D-29 reste ouverte, servie par L875), titre recopié en note de L875" }
   - id: L789
     title: "verify --gate en copie jetable : les fichiers ignorés dont dépendent les tests (ex. .termes-prives d'expertise-gis) ne sont pas copiés — 2 tests rouges dans la copie, verts dans l'arbre principal (vécu 19-11) ; les relier comme les dépendances, ou une clé de config qui les nomme"
     status: todo
@@ -4088,11 +4106,13 @@ lots:
     finished: 2026-11-20
   - id: L799
     title: "Banc : quand la référence joue en premier, son clone ../c1/ reste lisible par le candidat (note hors périmètre de la revue r2 de L798) — isoler les clones des bras"
-    status: todo
+    status: dropped
     estimate: 0.25
     created: 2026-11-20
     notes:
       - { date: 2026-11-23, text: "22-11 : banc aether-b68-court r2, le bras cadence-run a écrit dans /home/sylvain_ladoire/projects/developpeur/maritime-atlas/qa/node_modules/playwright et dans le dossier parent à l'étape 1 ; banc aether-b68 r1, le bras A dans /home/sylvain_ladoire/projects/developpeur/node_modules à l'étape 5 — même cause probable (résolution de node_modules hors du clone)" }
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L943 (même défaut d'isolation et de fuite de chemins entre clones du banc), titre recopié en note de L943" }
+    finished: 2026-11-29
   - id: L800
     title: "Test orchestrate-reponse-notee-l670 sensible au minutage : rouge une fois dans la suite complète le 20-11 (run L798 correction 2), vert seul — le rendre déterministe"
     status: done
@@ -4152,6 +4172,11 @@ lots:
     created: 2026-11-22
     notes:
       - { date: 2026-11-22, text: "22-11 : même confusion dans cadence deliver — livrer cc1af3b dans codex a écrit delivered sur le L41 de codex (df376bc, annulé par a9be721) au lieu du L41 d'evatosorus" }
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L830 (verdict perdu après rebase, même garde pre-push) — titre d'origine : L830 Garde pre-push : après un rebase sur des commits d'autrui (bot), les commits du lot deviennent « sans verdict postérieur » et le verdict raf review/ux est à reposer à la main (vécu 24-11 codex L88) ; reconnaître un rebase qui ne change pas le diff du lot (patch-id identique) et garder le verdict" }
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L909 (attribution d'un commit à un lot) — titre d'origine : Un commit qui CITE un lot sans le servir (« registre: D-6 — UXW-41 vérifié, reste UXW-45 ») le compte comme commit du lot : maritime UXW-45 passé « en cours » (757cd114, premier commit 9da97ad) puis « livré : UXW-45 » par cadence deliver --constat 2eaf5f3 le 26-11 alors qu'aucun code ne le sert. Ne compter comme commit d'un lot que celui dont le préfixe le nomme (feat(LOT)/fix(LOT)/…) ou qui le cite en tête, pas une mention dans le corps d'un commit registre:/plan:. Mesure : aucun lot marqué en cours ou livré sans commit de code." }
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L926 (attribution d'un commit registre à un lot) — titre d'origine : cadence deliver : deliveredIds (src/deliver-lots.ts:41) ignore les commits « registre: » qui ne touchent que .cadence/demandes/ — vécu 27-11 maritime RAF-REG1 : un commit de registre citant un lot en cours l'aurait annoncé livré ; mesure : test d'un commit registre citant un lot, non compté livré" }
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L935 (suites de la revue L920 : détection des commits de registre) — titre d'origine : Suites de la revue de L920 (27-11) : 1) preloadChangedFiles (src/git.ts) lit git log --name-only, qui suit les renommages et garde le nouveau nom : pendant une vague, un commit qui renomme du code vers .cadence/demandes/ passe pour un commit de registre seul (défaut antérieur à L920, étendu aux projets readsPlan) → --no-renames ou --name-status ; 2) isRequestFile n'accepte que D-<n>.json (pas tout *.json) ; 3) la moitié .md de R17 (push-plan-seul-l784-l786.test.ts:212) ne peut pas échouer : la tester seule. Rapport : bilans/2026-11-27/L920-code.md" }
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L940 (attribution d'un lot par simple citation) — titre d'origine : Le hook pre-push prend pour un commit du lot tout identifiant cité dans le message : le 27-11, d838467 « L113: titre … (test L62 R8) » a été refusé comme commit de L62 sans revue, et il a fallu un faux verdict de revue sur L62 pour livrer L113. Ne rattacher un commit qu'au lot de son préfixe (« L113: », « feat(L113) »), une citation entre parenthèses restant une citation. Mesure : aucun push refusé pour un lot seulement cité, sur le journal des refus du hook" }
   - id: L807
     title: "cadence news new <lot> lancé par un cadence run écrit l'entrée dans l'arbre principal au lieu du worktree du run : le 22-11 (warhammer L98 r1) le squelette laissé dans l'arbre principal a fait refuser l'intégration (refus-integration, fichier que le run modifie aussi) — écrire dans le dossier courant du run, ou faire ignorer à l'intégration un squelette identique à celui que news new produit"
     status: done
@@ -4202,6 +4227,8 @@ lots:
     created: 2026-11-23
     notes:
       - { date: 2026-11-23, text: "Précision du lead (23-11) : couvrir les portes de TOUS les dépôts — cadence verify --gate et cadence run adaptent les workers de test à la charge de la machine ; 3 occurrences le 23-11 (avatar, cadence, codex). En attendant : CADENCE_TEST_WORKERS=4." }
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L691 (tests instables sous charge, même famille) — titre d'origine : Tests instables sous la charge de la suite complète en clone neuf : ressources-titre-bords-l671 R1 (rapport de croissance) et porte-mod R5 (mod cadence-hud, 120 s), rouges une fois chacun aux releases 2.0.1/2.0.2, verts seuls" }
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L843 (tests à l'horloge murale rougissent sous charge, même cause) — titre d'origine : (D-33, étude docs/etudes/2026-11-25-temps-lot-prod-et-tests.md §5 P4) Garde contre les tests à l'horloge murale : le cliquet d'analyse refuse dans un test neuf un performance.now()/Date.now() comparé à une borne absolue ; reprise des 13 tests cadence cités. Mesure : rouges « charge » par semaine → 0" }
   - id: L813
     title: "Banc : critère écrit avant le passage (idée reprise d'ECC, banc du 23-11, bilans/2026-11-23/banc-ECC.md du dossier parent). Chaque banc qui juge un mécanisme a une fiche pré-enregistrée (hypothèse, seuil, nombre de répétitions) avant d'être joué, et un verdict « non concluant : il faudrait N paires » calculé depuis bruitParBanc quand l'effet est sous le détectable. Aujourd'hui ni pré-enregistrement ni effet détectable (vérifié par grep). Mesure : décisions de mécanisme renversées ensuite (cible 0)."
     status: dropped
@@ -4249,20 +4276,28 @@ lots:
     finished: 2026-11-23
   - id: L819
     title: "L726 ne bascule pas sur Fable : codex L88, 4e run du lot le 24-11 (3e passe de correction, 3 verdicts UX non conformes de suite), lancé sur « Opus (par défaut) » ; le plan ne garde que le dernier verdict (review conforme, ux non conforme) et le compte des passes ne voit pas les runs précédents du lot — compter les runs du lot dans ../.cadence-run/ et l'historique des verdicts ux comme review, avec un test"
-    status: todo
+    status: dropped
     estimate: 0.5
     created: 2026-11-24
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L874 (même défaut (codex L88, 24-11)), titre recopié en note de L874" }
   - id: L820
     title: cadence run enregistre ses jetons (modelUsage par passe) dans son état, pour que cadence perf remplisse « jetons par lot » et « part des tokens de revue » d'un lot fait par run (suite de L795 ; touche v2/, banc requis)
     status: todo
     estimate: 0.5
     after: [ L795 ]
     created: 2026-11-24
+    notes:
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L821 (suites mineures de L795 sur le même comptage de jetons) — titre d'origine : Suites mineures de L795 (revue tmp/revue-cadence-L795.md) : un même run (id) lu dans deux fichiers d'état compté deux fois ; lot de vague sans compteur chiffré 0 au lieu de n/d sans grille de prix ; date d'un lot (doc : fin du dernier run, code : début du premier) ; purge run.purgeAfterDays non documentée ; trois branches sans test" }
   - id: L821
     title: "Suites mineures de L795 (revue tmp/revue-cadence-L795.md) : un même run (id) lu dans deux fichiers d'état compté deux fois ; lot de vague sans compteur chiffré 0 au lieu de n/d sans grille de prix ; date d'un lot (doc : fin du dernier run, code : début du premier) ; purge run.purgeAfterDays non documentée ; trois branches sans test"
-    status: todo
+    status: dropped
     estimate: 0.25
     created: 2026-11-24
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L820 (suites mineures de L795 sur le même comptage de jetons), titre recopié en note de L820" }
   - id: L822
     title: "L822 La CI de cadence a le défaut de l'issue #72 : .github/workflows/tests.yml:74 lance npm run qualite -- --contre origin/main sur un push à main, donc compare la base de scripts/qualite.mjs à elle-même. Attendu : la même recette que L811 (commit d'avant le push, base de la PR, replis), test qui rejoue le cas."
     status: todo
@@ -4291,9 +4326,12 @@ lots:
     finished: 2026-11-24
   - id: L825
     title: "L825 raf start (et raf status) écrit .cadence/raf.yaml directement pendant une porte cadence verify --gate jouée dans l'arbre principal, au lieu de passer par plan-en-attente comme add/note/done : la porte de L791 (59472b6) est sortie non probante le 24-11 à cause d'un raf start L823 du lead. Attendu : toute écriture de raf passe en attente tant que main est tenue, avec un test"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-24
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L893 (écritures de raf pendant un run : mise en attente, même famille que la fermeture pendant un run), titre recopié en note de L893" }
   - id: L826
     title: "L826 Issue #73 (compte pro) : un lot config: true reste refusé par la porte même après qu'un commit de correction a retiré ses changements hors config — la règle 4 lit chaque commit de la branche, pas le diff net ; juger le diff net depuis le départ (L824 lit aussi les commits : même question)"
     status: done
@@ -4324,14 +4362,20 @@ lots:
       - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : --clore sur un run en attente : contournable (répondre puis clore) ; à rouvrir par raf todo si le problème est vécu" }
   - id: L830
     title: "L830 Garde pre-push : après un rebase sur des commits d'autrui (bot), les commits du lot deviennent « sans verdict postérieur » et le verdict raf review/ux est à reposer à la main (vécu 24-11 codex L88) ; reconnaître un rebase qui ne change pas le diff du lot (patch-id identique) et garder le verdict"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-24
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L806 (verdict perdu après rebase, même garde pre-push), titre recopié en note de L806" }
   - id: L831
     title: "L831 raf demande new \"texte\" : créer une entrée du registre par commande (numéro suivant, date, état ouverte, --lot), mise en attente comme raf add quand un run tient la branche ; aujourd'hui le JSON s'écrit à la main et ne se commite pas tant qu'un run tient main (vécu 24-11, D-32)"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-24
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L910 (même commande raf demande new), titre recopié en note de L910" }
   - id: L832
     title: "L832 Suite de L823 (lot ordinaire) : docs/qualite.md (périmètre v2/src et plugins/*/hooks, règles sonarjs et typescript-eslint recommended, nommage, 4 règles hors cliquet ; texte prêt dans le rapport du run 20261124140114-2119148) et fragment changelog.d/L823.md ; décider si v2/bin, v2/hooks, v2/scripts entrent aussi dans la mesure, et étendre knip et jscpd à v2 (rapport tmp/revue-cadence-L823.md)"
     status: todo
@@ -4435,19 +4479,28 @@ lots:
     finished: 2026-11-25
   - id: L843
     title: "(D-33, étude docs/etudes/2026-11-25-temps-lot-prod-et-tests.md §5 P4) Garde contre les tests à l'horloge murale : le cliquet d'analyse refuse dans un test neuf un performance.now()/Date.now() comparé à une borne absolue ; reprise des 13 tests cadence cités. Mesure : rouges « charge » par semaine → 0"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-25
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L812 (tests à l'horloge murale rougissent sous charge, même cause), titre recopié en note de L812" }
   - id: L844
     title: "(D-33, étude docs/etudes/2026-11-25-temps-lot-prod-et-tests.md §5 P5) Préflight d'environnement de porte : Node lu dans engines/.nvmrc, build avant test quand les tests lisent dist/, outils de la pile présents, fichiers privés résolus depuis le clone principal — 11 rouges sur 54. Mesure : 0 rouge d'environnement sur deux semaines"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-25
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L906 (préflight d'environnement de porte = remise à niveau), titre recopié en note de L906" }
   - id: L845
     title: "(D-33, étude docs/etudes/2026-11-25-temps-lot-prod-et-tests.md §5 P6) Données générées dans la porte : la commande build régénère les JSON Nouveautés (cadence news build) au lieu d'un geste à la main — 3 rouges et l'oubli qui les cause. Mesure : 0 rouge « JSON Nouveautés »"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-25
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L939 (JSON Nouveautés non régénéré : fichier dérivé oublié), titre recopié en note de L939" }
   - id: L846
     title: "(D-33, étude docs/etudes/2026-11-25-temps-lot-prod-et-tests.md §5 P8) Délai fin de run → livraison : livrer ensemble les lots prêts d'un même dépôt (une CI) et afficher ce délai dans le tour du lead (p90 1,7 à 3 h). Mesure : p90 par projet sous 45 min"
     status: dropped
@@ -4517,14 +4570,20 @@ lots:
     created: 2026-11-25
   - id: L857
     title: "cadence run : vérifier ou installer les dépendances du worktree contre le lockfile avant la porte (vécu codex L98 le 25-11 : node_modules du 20-11, antérieur à L94, eslint et tsc absents, porte rouge et une passe de correction perdue). Mesure : aucune porte rouge due à une dépendance absente."
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-25
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L906 (dépendances du worktree contre le lockfile), titre recopié en note de L906" }
   - id: L858
     title: "Après l'intégration d'un cadence run sur cadence, reconstruire v2/dist (ignoré par git) : vécu 25-11, dist du 24-11 17 h 39 antérieur à L840 → la garde du banc de lead tour plantait sur un export absent (interditsPourSpec). Mesure : aucune ligne « garde du banc : statut illisible » après une intégration."
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-25
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L906 (dist périmé après intégration : même famille), titre recopié en note de L906" }
   - id: L859
     title: "Hook cadence-permise (suite de la revue L840 du 25-11) : refuser une substitution $( ), backticks ou <( ) placée avant --ecrire/--migrer (m2, trou antérieur) et accepter --contre $(git merge-base main HEAD) (m3, refus à tort), avec tests"
     status: dropped
@@ -4535,9 +4594,12 @@ lots:
       - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : durcissement du hook cadence-permise, trous théoriques ; à rouvrir par raf todo si le problème est vécu" }
   - id: L860
     title: "Un commit de plan du lead (raf todo/start/done) laisse périmé le plan.json publié par le projet (warhammer frontend/public/plan-data/plan.json) : vécu 25-11, L259 rouvert → porte de L254 rouge (plan-data.test.mjs), une passe de correction et un refus d'intégration. Déclarer dans cadence.yaml la commande qui régénère les données dérivées du plan (plan: derive:) et la jouer à chaque écriture de raf, ou la vérifier au pre-commit. Mesure : aucune porte rouge pour un plan.json périmé."
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-25
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L939 (plan.json périmé : fichier dérivé oublié), titre recopié en note de L939" }
   - id: L861
     title: "Rejeu des rouges pytest (L842) : fichier::test rejoué seul, un rouge dépendant de l'ordre peut être excusé à tort, comme vitest avant le correctif ; rejouer le fichier entier ou refuser l'excuse (vécu 25-11, revue L842 ; mesure : test sur un vrai pytest où un test précédent remplit un cache)"
     status: dropped
@@ -4548,9 +4610,12 @@ lots:
       - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : rejeu pytest d'un fichier::test : cas rare ; à rouvrir par raf todo si le problème est vécu" }
   - id: L862
     title: "Push-guard aveugle aux verdicts en attente : un raf review conforme mis dans plan-en-attente.yaml (main tenue par un run) ne compte pas pour le pre-push, qui refuse le push d'un sha relu (vécu 25-11, L840/L841 relus conformes, push refusé pendant le run L838) ; lire aussi les review en attente, ou les appliquer sur une branche de plan ; mesure : aucun push de sha relu refusé pendant un run"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-25
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L893 (push-guard aveugle aux verdicts en attente : disparaît si L893 permet de fermer pendant le run), titre recopié en note de L893" }
   - id: L863
     title: "Cliquet de couverture par projet (titre de L838, non fait) : la couverture des tests ne baisse pas d'un lot à l'autre, déclarée dans cadence.yaml, figée comme l'analyse D-31 (revue L838, 25-11 ; mesure : un lot qui retire des tests couverts échoue à la porte)"
     status: dropped
@@ -4569,23 +4634,32 @@ lots:
     status: todo
     estimate: 1
     created: 2026-11-25
+    notes:
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L774 (même refus-integration à deux runs simultanés) — titre d'origine : Deux cadence run du même dépôt qui s'intègrent dans la même seconde : l'un est refusé (refus-integration, « modifications non commitées dans l'arbre principal » désignant son propre fichier), 4 fois sur 8 essais pendant L773 — sérialiser l'intégration ; et le test run-fond-journal-l773 rouge sous charge à rendre stable" }
   - id: L866
     title: "Choix du lot suivant selon la priorité des projets : le 25-11 le lead a lancé fonds-ecran L11 alors que cadence, blue-fleet et ol-companion (plus haut dans priority:) avaient des lots tirables dans des dépôts libres — il choisissait de mémoire (« cadence > maritime > le reste »). Attendu : lead release / lead tour nomment « à lancer maintenant : <projet>:<lot> » = premier tirable dans l'ordre priority: d'un dépôt sans run ; un hook PreToolUse avertit quand un cadence run vise un projet plus bas que ce premier (raison à donner). Mesure : lancements hors ordre sans raison = 0 par jour"
-    status: todo
+    status: dropped
     estimate: 0.5
     created: 2026-11-25
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L930 (même garde de l'ordre priority:), titre recopié en note de L930" }
   - id: L867
     title: "node_modules d'un dossier de travail de cadence run périmés : le run codex L20 du 25-11 a trouvé un frontend/node_modules du 20-11, d'avant les dépendances eslint/typescript ajoutées par L94 — tsc et eslint ne se lançaient pas, porte rouge, une passe de correction perdue (npm ci à la main). Attendu : au départ du run, si le fichier de verrou des dépendances a changé depuis l'installation liée, réinstaller (ou lier celles de l'arbre principal à jour) ; mesure : aucune porte rouge due à des dépendances périmées"
-    status: todo
+    status: dropped
     estimate: 0.5
     created: 2026-11-25
     notes:
       - { date: 2026-11-25, text: "2e occurrence le 25-11 : ol-companion L121, deux passes de porte rouge (ff5dbef puis 7bf5ea5) pour node_modules du backend périmé dans le dossier de run — la 3e passe est partie en Fable pour un npm ci" }
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L906 (node_modules périmés du dossier de run (2 occurrences le 25-11)), titre recopié en note de L906" }
+    finished: 2026-11-29
   - id: L868
     title: "cadence run : un fichier dérivé du plan (ex. frontend/public/plan-data/plan.json d'ol-companion, régénéré par raf start dans l'arbre principal) bloque l'intégration (refus-integration « modifications non commitées … que le run modifie aussi ») — vécu ol-companion L121 le 25-11, 1 relance à la main ; mesure : aucun refus d'intégration dû à un fichier dérivé du plan"
     status: todo
     estimate: 1
     created: 2026-11-25
+    notes:
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L776 (même refus d'intégration sur fichier du plan) — titre d'origine : cadence run : l'intégration est refusée (« main a avancé ») quand main n'a reçu pendant le run que des commits qui ne touchent que le fichier du plan (raf, ou plan tenu par un autre outil comme maritime docs/plan/taches.yaml) — rebaser ces commits sous le run au lieu de refuser ; vécu 2 fois le 17-11 et évité de justesse le 18-11 (le lead a dû remettre main en arrière)" }
   - id: L869
     title: "ux-reviewer : ajouter à la liste des tics d'IA 4 signes d'unslop (heydamir/unslop, CC BY 4.0, testé le 25-11) qui ont une règle ou une mesure : nombres de même grandeur en formats mêlés (chiffres tabulaires, invariant 2), variation sans référence « +12 % » (Nielsen 1), emoji qui porte un statut ou une navigation (WCAG 1.1.1 et 1.4.1), animation en boucle sur un élément qui n'est pas en direct (WCAG 2.2.2, prefers-reduced-motion) ; crédit dans NOTICE ; refuser les signes de goût (capitales espacées, points finaux, « direction » et « monde ») ; mesure : sur les 10 revues UX suivantes, constats T des nouvelles règles confirmés contre écartés"
     status: dropped
@@ -4628,12 +4702,17 @@ lots:
     status: todo
     estimate: 1
     created: 2026-11-25
+    notes:
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L782 (même défaut : bascule sur Fable non déclenchée) — titre d'origine : cadence run : la bascule sur Fable « après deux revues non conformes » (L726) ne s'est pas faite pour L778 — r1 et r2 non conformes, la correction du 18-11 13 h 38 a tourné sur Opus ; le plan ne garde qu'un champ review (le dernier verdict), l'historique des revues n'est donc pas compté. Test qui échoue sur ce cas." }
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L819 (même défaut (codex L88, 24-11)) — titre d'origine : L726 ne bascule pas sur Fable : codex L88, 4e run du lot le 24-11 (3e passe de correction, 3 verdicts UX non conformes de suite), lancé sur « Opus (par défaut) » ; le plan ne garde que le dernier verdict (review conforme, ux non conforme) et le compte des passes ne voit pas les runs précédents du lot — compter les runs du lot dans ../.cadence-run/ et l'historique des verdicts ux comme review, avec un test" }
   - id: L875
     title: "Écran neuf : maquette validée par l'humain avant tout code (idée de Sylvain, 25-11 : la revue UX se fait sur la maquette, avant le dev). Pour un lot qui ajoute un écran, le run produit d'abord une maquette statique 1440/390 et s'arrête en question ; l'humain valide ou corrige ; le code part de la maquette validée et de la demande brute, sans fiche figée ni tests scellés (cause 1 de l'échec V1). Mesure au banc sur des lots d'écran neuf : écarts trouvés après livraison (UX, QA, Sylvain) et temps total contre cadence run sans maquette ; retiré sans gain"
     status: todo
     estimate: 1
     planned: { from: 2026-11-26, to: 2026-11-28 }
     created: 2026-11-25
+    notes:
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L788 (même idée (état ou maquette avant le code) ; D-29 reste ouverte, servie par L875) — titre d'origine : Lots visibles : fiche d'états avant le code (D-29) — pour un lot visible, cadence run fait écrire d'abord une fiche courte (chaque état de l'écran × chaque largeur 320/390/840/1440/paysage, la règle d'interface qui s'applique, ce qui ne doit pas changer), en tire les sondes d'acceptation avant le code (comme spec: true), et la fait relire avant de coder ; mesure sur une semaine : passes par lot visible (UXW-11 : 5, LAYER-FIND1 : 2+ le 19-11) et défauts UX trouvés après le code ; essai sur UXW-12, UXW-13, TYPO-1 ; retiré sans gain ; précision de Sylvain : ne pas ralentir comme cadence V1, la spec sert à moins de maintenance — fiche par ÉCRAN réutilisée par les lots, pas une fiche neuve par lot ; au-dessus, une charte d interface PAR PROJET (principes, palette, composants, motifs d interaction) que chaque spec d écran cite et ne contredit pas — maritime a docs/charte-graphique.md, les autres projets n en ont pas ; les tests fonctionnels (sondes d acceptation) sont écrits d après la spec par une AUTRE session que celle qui code, en parallèle du code — mesure aussi le temps total et le coût par lot visible" }
   - id: L876
     title: "Banc de séquence : « pente de duplication -0.1 point contre -0.1 point » jugée ROUGE (séquence aether-b68 du 26-11) — v2/src/sequence/verdict.ts:43 compare les valeurs brutes (pc <= pr) mais affiche l'arrondi au dixième : afficher la précision qui départage, et juger contre un seuil de bruit mesuré (rejouer A contre A) plutôt qu'à l'égalité stricte ; même examen pour la pente des fichiers > 400. Test : deux pentes égales à l'arrondi, verdict et affichage cohérents. Mesure : plus aucun critère rouge dont les deux valeurs affichées sont identiques"
     status: done
@@ -4661,12 +4740,14 @@ lots:
       - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : borne de bruit de la pente de duplication : micro-réglage du banc ; à rouvrir par raf todo si le problème est vécu" }
   - id: L879
     title: "Porte : distinguer une mort de node par signal (SIGTRAP/SIGSEGV, « Trace/breakpoint trap », pile native V8) d'une porte rouge, et rejouer une fois avant de rendre la session. Vécu 26-11 : run L872 correctif 2, tsc+qualite planté en signal 5 (node v22.23.5), 12 verts sur 13 rejoués, une passe de correction Fable dépensée pour rien. Mesure : aucune passe de correction lancée sur un plantage de node non reproduit."
-    status: todo
+    status: dropped
     estimate: 1
     planned: { from: 2026-11-27, to: 2026-11-30 }
     created: 2026-11-26
     notes:
       - { date: 2026-11-26, text: "26-11 10:16 : 2e cas le même jour — porte du correctif L877 rouge sur un test à délai (orchestrate-add-lot-rendu-l563 R13, 30 s dépassées) pendant que la porte de warhammer tournait en parallèle ; rejoué seul : 71/71 vert en 28 s. Étendre L879 aux délais dépassés : rejouer seuls les tests en échec avant de rendre ou de corriger." }
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L932 (même plantage de node par signal), titre recopié en note de L932" }
+    finished: 2026-11-29
   - id: L880
     title: 'Fuites « / » (suite de L872) : un « /* Mot » reste retiré quand le shell exécute lui-même le texte cité (sed "…$(grep -rl x /* Docs)…", accent grave, heredoc non cité), puis perl/ruby system sans parenthèse, awk getline, sed e, tube vers /bin/sh ou xargs sh ; faux positifs neufs (ligne de tête avec bash x.sh && python3 - <<EOF, /* 2 colonnes */, mot de garde dans le texte) ; cas eval/source/. et règle du chiffre sans test mordant ; corriger « Tout autre /* reste lu » de banc.md et du changelog. Vu par la revue r3 du 26-11 (revues/cadence-L872-code-r3.md). Mesure : sonde de contournement à 0 « rien » sans faux positif sur le rejeu du 25-11.'
     status: dropped
@@ -4766,6 +4847,9 @@ lots:
     estimate: 1
     after: [ L865 ]
     created: 2026-11-26
+    notes:
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L825 (écritures de raf pendant un run : mise en attente, même famille que la fermeture pendant un run) — titre d'origine : L825 raf start (et raf status) écrit .cadence/raf.yaml directement pendant une porte cadence verify --gate jouée dans l'arbre principal, au lieu de passer par plan-en-attente comme add/note/done : la porte de L791 (59472b6) est sortie non probante le 24-11 à cause d'un raf start L823 du lead. Attendu : toute écriture de raf passe en attente tant que main est tenue, avec un test" }
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L862 (push-guard aveugle aux verdicts en attente : disparaît si L893 permet de fermer pendant le run) — titre d'origine : Push-guard aveugle aux verdicts en attente : un raf review conforme mis dans plan-en-attente.yaml (main tenue par un run) ne compte pas pour le pre-push, qui refuse le push d'un sha relu (vécu 25-11, L840/L841 relus conformes, push refusé pendant le run L838) ; lire aussi les review en attente, ou les appliquer sur une branche de plan ; mesure : aucun push de sha relu refusé pendant un run" }
   - id: L894
     title: "Appliquer plan-en-attente.yaml lot par lot : à la fin d'un run, l'attente s'applique en un seul diff non commité mêlant plusieurs lots (vécu compte pro 26-11 : revue + done d'un lot, deux notes d'un autre) ; le lead doit tout rejouer à la main et la revue rejouée perd son --vu <sha>. Attendu : un commit de plan par lot (« plan: L225 code review recorded ») ou un arrêt entre deux lots, --vu conservé. Mesure : aucun diff de plan mêlé après un run, aucune revue rejouée à la main."
     status: todo
@@ -4787,11 +4871,16 @@ lots:
     status: todo
     estimate: 1
     created: 2026-11-26
+    notes:
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L898 (interdire dans le hook de run les commandes qui touchent l'hôte) — titre d'origine : cadence run : interdire dans le hook de run les commandes qui touchent l'état de la machine hôte hors du worktree — systemd-analyze --user verify (recrée /run/user/1000/systemd/private et casse le bus du gestionnaire utilisateur : vécu blue-fleet L7 le 26-11, node-exporter et process-exporter de Big-Blue non pilotables), systemctl --user enable/start, sudo ; mesure : aucun service de l'hôte cassé par un run (avec L897)" }
   - id: L898
     title: "cadence run : interdire dans le hook de run les commandes qui touchent l'état de la machine hôte hors du worktree — systemd-analyze --user verify (recrée /run/user/1000/systemd/private et casse le bus du gestionnaire utilisateur : vécu blue-fleet L7 le 26-11, node-exporter et process-exporter de Big-Blue non pilotables), systemctl --user enable/start, sudo ; mesure : aucun service de l'hôte cassé par un run (avec L897)"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-26
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L897 (interdire dans le hook de run les commandes qui touchent l'hôte), titre recopié en note de L897" }
   - id: L899
     title: "Banc : le détecteur de fuites compte « / » comme une fuite, et lit « ls », « 2 », « head » comme des chemins — vécu le 26-11, séquence aether-b68 r1 (rapport ~/bench-cadence/rapports/2026-11-26-1318-063558fa01a5-aether-b68-r1.json) : fuites [\"/\"] aux étapes A 1 et 2 et cadence-run 5 et 6, sur les DEUX bras, ce qui met le critère « aucune fuite » ROUGE et bloque 2.0.19. Trouver la commande qui produit « / » dans les transcripts (src/bench/fuites.ts, src/sequence/passage.ts), corriger l'analyse des commandes shell (redirections 2>, tubes | head, arguments de ls), test sur ces commandes réelles ; une vraie écriture hors du clone doit rester détectée. Mesure : rejouer chercherFuites sur les transcripts du 26-11 → 0 fuite certaine fausse"
     status: done
@@ -4850,6 +4939,13 @@ lots:
     status: todo
     estimate: 1
     created: 2026-11-26
+    notes:
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L844 (préflight d'environnement de porte = remise à niveau) — titre d'origine : (D-33, étude docs/etudes/2026-11-25-temps-lot-prod-et-tests.md §5 P5) Préflight d'environnement de porte : Node lu dans engines/.nvmrc, build avant test quand les tests lisent dist/, outils de la pile présents, fichiers privés résolus depuis le clone principal — 11 rouges sur 54. Mesure : 0 rouge d'environnement sur deux semaines" }
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L857 (dépendances du worktree contre le lockfile) — titre d'origine : cadence run : vérifier ou installer les dépendances du worktree contre le lockfile avant la porte (vécu codex L98 le 25-11 : node_modules du 20-11, antérieur à L94, eslint et tsc absents, porte rouge et une passe de correction perdue). Mesure : aucune porte rouge due à une dépendance absente." }
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L858 (dist périmé après intégration : même famille) — titre d'origine : Après l'intégration d'un cadence run sur cadence, reconstruire v2/dist (ignoré par git) : vécu 25-11, dist du 24-11 17 h 39 antérieur à L840 → la garde du banc de lead tour plantait sur un export absent (interditsPourSpec). Mesure : aucune ligne « garde du banc : statut illisible » après une intégration." }
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L867 (node_modules périmés du dossier de run (2 occurrences le 25-11)) — titre d'origine : node_modules d'un dossier de travail de cadence run périmés : le run codex L20 du 25-11 a trouvé un frontend/node_modules du 20-11, d'avant les dépendances eslint/typescript ajoutées par L94 — tsc et eslint ne se lançaient pas, porte rouge, une passe de correction perdue (npm ci à la main). Attendu : au départ du run, si le fichier de verrou des dépendances a changé depuis l'installation liée, réinstaller (ou lier celles de l'arbre principal à jour) ; mesure : aucune porte rouge due à des dépendances périmées" }
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L908 (suite de L907, contrôle d'environnement) — titre d'origine : Contrôle d'environnement de la porte (suite de L907, notes de revue du 26-11) : ne lire que les package-lock suivis par git (un dossier ignoré, ex. une copie dans tmp/, bloque la porte en code 2), arrêter la résolution Node à la racine du dépôt (~/projects/developpeur/node_modules masque un retard), relire sur disque les dépendances directes des membres de workspaces npm. Mesure : aucun blocage de porte par un dossier non suivi, aucun retard masqué par un node_modules parent." }
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L942 (lien node_modules imbriqué créé par la préparation du worktree) — titre d'origine : cadence run : la préparation du worktree pose un lien frontend/node_modules/node_modules vers les node_modules du dépôt principal ; la résolution de Node y charge une seconde copie d'@angular/core → 9 fichiers vitest rouges à la porte de maritime UXW-49 (28-11), contournés côté projet par resolve.dedupe. Lier les dépendances sans créer de node_modules imbriqué. Mesure : aucune porte rouge due à une double copie de paquet après la correction." }
   - id: L907
     title: "Contrôle d'environnement de la porte : il n'a pas vu frontend/node_modules de maritime en retard (maplibre-gl 5.24.0 installé, 6.19.0 au package-lock) alors qu'il a vu services/api ; la porte a donc tourné et rendu des rouges trompeurs (« version installée : 6.4.1 ou plus », spec qui ne se charge pas). Vécu 26-11, verify --gate fbc8dd08. Comparer chaque package-lock du dépôt à son node_modules (version installée de chaque dépendance directe au moins). Mesure : aucun rouge de porte dû à un node_modules en retard non signalé."
     status: done
@@ -4860,19 +4956,27 @@ lots:
     finished: 2026-11-26
   - id: L908
     title: "Contrôle d'environnement de la porte (suite de L907, notes de revue du 26-11) : ne lire que les package-lock suivis par git (un dossier ignoré, ex. une copie dans tmp/, bloque la porte en code 2), arrêter la résolution Node à la racine du dépôt (~/projects/developpeur/node_modules masque un retard), relire sur disque les dépendances directes des membres de workspaces npm. Mesure : aucun blocage de porte par un dossier non suivi, aucun retard masqué par un node_modules parent."
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-26
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L906 (suite de L907, contrôle d'environnement), titre recopié en note de L906" }
   - id: L909
     title: "Un commit qui CITE un lot sans le servir (« registre: D-6 — UXW-41 vérifié, reste UXW-45 ») le compte comme commit du lot : maritime UXW-45 passé « en cours » (757cd114, premier commit 9da97ad) puis « livré : UXW-45 » par cadence deliver --constat 2eaf5f3 le 26-11 alors qu'aucun code ne le sert. Ne compter comme commit d'un lot que celui dont le préfixe le nomme (feat(LOT)/fix(LOT)/…) ou qui le cite en tête, pas une mention dans le corps d'un commit registre:/plan:. Mesure : aucun lot marqué en cours ou livré sans commit de code."
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-26
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L806 (attribution d'un commit à un lot), titre recopié en note de L806" }
   - id: L910
     title: 'Issue #74 (compte pro) : raf demande new "texte mot pour mot" [--lot L12] [--precision "…"] crée une entrée du registre ; prend le numéro suivant en comptant les créations en attente ; sur une branche tenue, mise en attente dans .cadence/plan-en-attente.yaml comme raf add, appliquée et commitée quand le run rend le dépôt ; raf demande D-<n> lot <id> accepte une entrée ou un lot encore en attente (ordre de la file gardé). Vécu 2.0.18 et 13-11 (D-1.json non suivi exposé au fast-forward). Mesure : aucune entrée du registre écrite à la main par le lead pendant un run.'
     status: todo
     estimate: 1
     created: 2026-11-27
+    notes:
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L831 (même commande raf demande new) — titre d'origine : L831 raf demande new \"texte\" : créer une entrée du registre par commande (numéro suivant, date, état ouverte, --lot), mise en attente comme raf add quand un run tient la branche ; aujourd'hui le JSON s'écrit à la main et ne se commite pas tant qu'un run tient main (vécu 24-11, D-32)" }
   - id: L911
     title: "Le banc mécanique devient rouge sur « temps des retouches » quand la machine est chargée par d'autres runs : 27-11 08:01 (charge de fin 23,6 ; 247 s contre 188 s), 26-11 11:21 (38,7 ; 296 contre 180) ; vert à 10,7 et 14,3 le 26-11. Avant de lancer, le banc lit la charge et les cadence run vivants de tous les dépôts : il refuse (ou attend) si d'autres runs tournent, et un passage dont la charge a dépassé le nombre de cœurs ÷ 2 est marqué non mesurable sur les critères de temps au lieu de rouge. Complète L901 (banc sur mini-blue). Mesure : aucun rouge de temps dû à la charge sur 2 semaines."
     status: done
@@ -4990,9 +5094,12 @@ lots:
     finished: 2026-11-27
   - id: L926
     title: "cadence deliver : deliveredIds (src/deliver-lots.ts:41) ignore les commits « registre: » qui ne touchent que .cadence/demandes/ — vécu 27-11 maritime RAF-REG1 : un commit de registre citant un lot en cours l'aurait annoncé livré ; mesure : test d'un commit registre citant un lot, non compté livré"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-27
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L806 (attribution d'un commit registre à un lot), titre recopié en note de L806" }
   - id: L927
     title: "cadence run : à la fin d'un run intégré, avec lead.chain: on, lancer le lot tirable suivant du même dépôt, ou au moins écrire « créneau libre : prochain tirable <lot> » (journal et sortie) — vécu 27-11 côté pro : 3 créneaux sur 3 vides ~10 min, un run intégré libère son créneau et rien ne le reprend ; mesure : temps de créneau vide après un run intégré"
     status: todo
@@ -5003,16 +5110,23 @@ lots:
     status: todo
     estimate: 1
     created: 2026-11-27
+    notes:
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L929 (message de lecture du plan au sha vérifié, même zone) — titre d'origine : cadence analyse --contre <base> : le message dit que le plan est lu à <base> (un lot passé de config: true à ordinaire dans la plage reste jugé config: true jusqu'à la poussée du changement) — vécu 27-11 côté pro : poussée en trois temps ; mesure : message présent dans le refus" }
   - id: L929
     title: "cadence analyse --contre <base> : le message dit que le plan est lu à <base> (un lot passé de config: true à ordinaire dans la plage reste jugé config: true jusqu'à la poussée du changement) — vécu 27-11 côté pro : poussée en trois temps ; mesure : message présent dans le refus"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-27
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L928 (message de lecture du plan au sha vérifié, même zone), titre recopié en note de L928" }
   - id: L930
     title: "lead tour / cadence run : garde de l'ordre priority: — cadence run (ou raf start) d'un projet affiche ⚠ et demande --hors-ordre quand un projet placé plus haut dans priority: a un lot tirable et un dépôt libre ; le tour imprime « prochain dans l'ordre : <projet>:<lot> » — vécu 27-11 : le lead a lancé maritime UXW-46 alors que codex (L109-L111) et blue-fleet (L8-L12) avaient des lots tirables ; mesure : aucun run lancé hors ordre sans --hors-ordre"
     status: todo
     estimate: 1
     created: 2026-11-27
+    notes:
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L866 (même garde de l'ordre priority:) — titre d'origine : Choix du lot suivant selon la priorité des projets : le 25-11 le lead a lancé fonds-ecran L11 alors que cadence, blue-fleet et ol-companion (plus haut dans priority:) avaient des lots tirables dans des dépôts libres — il choisissait de mémoire (« cadence > maritime > le reste »). Attendu : lead release / lead tour nomment « à lancer maintenant : <projet>:<lot> » = premier tirable dans l'ordre priority: d'un dépôt sans run ; un hook PreToolUse avertit quand un cadence run vise un projet plus bas que ce premier (raison à donner). Mesure : lancements hors ordre sans raison = 0 par jour" }
   - id: L931
     title: "cadence suivant (D-44) : orchestrateur minimal, sans modèle — rend le prochain projet:lot à lancer d'après l'ordre priority: du cadence.yaml parent, les runs et holds vivants (un run par dépôt, créneaux), les dépôts tenus (banc, publication) et les lots tirables (dépendances, exclusions, lot en cours à finir d'abord) ; ou « rien » avec la raison ; --json. Réutilise le calcul « tirables, ressources libres » du tour (src/lead.ts:354). Socle de L930 (garde d'ordre) et L927 (enchaîner après un run) — mesure : temps de créneau vide et runs lancés hors ordre, sur 3 jours"
     status: done
@@ -5026,6 +5140,8 @@ lots:
     status: todo
     estimate: 1
     created: 2026-11-27
+    notes:
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L879 (même plantage de node par signal) — titre d'origine : Porte : distinguer une mort de node par signal (SIGTRAP/SIGSEGV, « Trace/breakpoint trap », pile native V8) d'une porte rouge, et rejouer une fois avant de rendre la session. Vécu 26-11 : run L872 correctif 2, tsc+qualite planté en signal 5 (node v22.23.5), 12 verts sur 13 rejoués, une passe de correction Fable dépensée pour rien. Mesure : aucune passe de correction lancée sur un plantage de node non reproduit." }
   - id: L933
     title: "cadence suivant : un lot d'un plan à états projetés dont l'état natif n'est pas « en cours » (teste, bloque) n'est pas « à reprendre » — vu le 27-11 : maritime-atlas:UX-WEB1 (etat teste, revue faite le 18-11) rendu « à reprendre » ; aucun test sur un plan à états projetés (revue de L931 passe 2). Mesure : test sur un plan projeté, UX-WEB1 absent des « à reprendre »"
     status: todo
@@ -5038,9 +5154,12 @@ lots:
     created: 2026-11-27
   - id: L935
     title: "Suites de la revue de L920 (27-11) : 1) preloadChangedFiles (src/git.ts) lit git log --name-only, qui suit les renommages et garde le nouveau nom : pendant une vague, un commit qui renomme du code vers .cadence/demandes/ passe pour un commit de registre seul (défaut antérieur à L920, étendu aux projets readsPlan) → --no-renames ou --name-status ; 2) isRequestFile n'accepte que D-<n>.json (pas tout *.json) ; 3) la moitié .md de R17 (push-plan-seul-l784-l786.test.ts:212) ne peut pas échouer : la tester seule. Rapport : bilans/2026-11-27/L920-code.md"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-27
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L806 (suites de la revue L920 : détection des commits de registre), titre recopié en note de L806" }
   - id: L936
     title: "Alléger le socle fixe d'un cadence run (D-45, piste 1). Bilan d'usage 7 j du 27-11 : au premier appel, un run porte déjà ~71k jetons (médiane, min 64k) de consignes, CLAUDE.md, mémoire, outils, skills, agents et MCP ; sa seule relecture coûte ~240 $ sur 1 164 $ estimés pour les 348 runs (~21 %), plus les écritures de cache. Inventorier ce qui compose ce socle dans un run réel, retirer ce dont un run n'a pas besoin (serveurs MCP, skills et agents hors sujet, CLAUDE.md et mémoire du dossier parent destinés au lead), sans toucher au brief gagnant du banc. Mesure : socle médian sous 35k au premier appel, réussite et durée au banc inchangées, coût par lot réussi en baisse (touche v2/ : banc requis)"
     status: done
@@ -5066,11 +5185,17 @@ lots:
     status: todo
     estimate: 1
     created: 2026-11-27
+    notes:
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L845 (JSON Nouveautés non régénéré : fichier dérivé oublié) — titre d'origine : (D-33, étude docs/etudes/2026-11-25-temps-lot-prod-et-tests.md §5 P6) Données générées dans la porte : la commande build régénère les JSON Nouveautés (cadence news build) au lieu d'un geste à la main — 3 rouges et l'oubli qui les cause. Mesure : 0 rouge « JSON Nouveautés »" }
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L860 (plan.json périmé : fichier dérivé oublié) — titre d'origine : Un commit de plan du lead (raf todo/start/done) laisse périmé le plan.json publié par le projet (warhammer frontend/public/plan-data/plan.json) : vécu 25-11, L259 rouvert → porte de L254 rouge (plan-data.test.mjs), une passe de correction et un refus d'intégration. Déclarer dans cadence.yaml la commande qui régénère les données dérivées du plan (plan: derive:) et la jouer à chaque écriture de raf, ou la vérifier au pre-commit. Mesure : aucune porte rouge pour un plan.json périmé." }
   - id: L940
     title: "Le hook pre-push prend pour un commit du lot tout identifiant cité dans le message : le 27-11, d838467 « L113: titre … (test L62 R8) » a été refusé comme commit de L62 sans revue, et il a fallu un faux verdict de revue sur L62 pour livrer L113. Ne rattacher un commit qu'au lot de son préfixe (« L113: », « feat(L113) »), une citation entre parenthèses restant une citation. Mesure : aucun push refusé pour un lot seulement cité, sur le journal des refus du hook"
-    status: todo
+    status: dropped
     estimate: 0.5
     created: 2026-11-27
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L806 (attribution d'un lot par simple citation), titre recopié en note de L806" }
   - id: L941
     title: "Banc sur mini-blue : réécrire le chemin de Big-Blue d'une source PARTOUT dans banc.yaml et sequence.yaml (commandes install comprises), pas seulement la ligne source: — banc complet rouge du 28-11 (empreinte 2f2f937d769b) : bancs 7-ol-companion-L160 et 8/aether-b68-court échouent à l'install sur « git -C /home/sylvain_ladoire/projects/developpeur/<dépôt> : No such file » (resourcer de v2/scripts/banc-mini-blue-distant.sh:17). Mesure : banc complet vert sur mini-blue, 0 bras en échec d'install"
     status: done
@@ -5081,9 +5206,12 @@ lots:
     finished: 2026-11-28
   - id: L942
     title: "cadence run : la préparation du worktree pose un lien frontend/node_modules/node_modules vers les node_modules du dépôt principal ; la résolution de Node y charge une seconde copie d'@angular/core → 9 fichiers vitest rouges à la porte de maritime UXW-49 (28-11), contournés côté projet par resolve.dedupe. Lier les dépendances sans créer de node_modules imbriqué. Mesure : aucune porte rouge due à une double copie de paquet après la correction."
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-28
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L906 (lien node_modules imbriqué créé par la préparation du worktree), titre recopié en note de L906" }
   - id: L943
     title: "Banc : séquences portables, aucune pièce ni chemin en /home/<utilisateur> (vécu 28-11 sur mini-blue : pièce de l'étape 1 d'aether-b68 introuvable, et une fuite au banc complet 2f2f937d769b) ; mesure : 0 fuite au banc complet suivant"
     status: doing
@@ -5091,6 +5219,8 @@ lots:
     created: 2026-11-29
     started: 2026-11-29
     review: { date: 2026-11-29, verdict: "non conforme : 2 majeurs (bancs du court non portables : bancs 3, 7, 8 citent /home/... et textes_figes ne contrôle que les séquences ; refus de lance et réécriture de mesure.md sans test) + 2 mineurs — bilans/2026-11-29/L943-code.md", commit: b8ddaeb9788043bfff31eadc7fe9db3e0b053792 }
+    notes:
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L799 (même défaut d'isolation et de fuite de chemins entre clones du banc) — titre d'origine : Banc : quand la référence joue en premier, son clone ../c1/ reste lisible par le candidat (note hors périmètre de la revue r2 de L798) — isoler les clones des bras" }
   - id: L944
     title: "Banc aether-b68-court : rendre la fiche au clic ouvrable, la couche « Centres de pression (données) » est absente du profil servi, d'où « sorties attendues : non mesuré » le 28-11 ; mesure : 8/8 sorties jugées"
     status: todo
@@ -5101,6 +5231,8 @@ lots:
     status: todo
     estimate: 1
     created: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L750 (même écart de temps et de jetons du bras cadence-run ; D-25 reste ouverte, servie par L945) — titre d'origine : Banc 3 (ol-companion-L241) : cadence run ~2× plus lent que A et ~3× plus de jetons, deux passages du 16-11 (529 s / 6,1 M contre 276 s / 2,0 M ; 577 s / 7,6 M contre 303 s / 2,6 M) — trouver où part le temps (lecture des pièces, porte, correction, reprise) dans les journaux des deux passages, puis proposer le mécanisme qui le supprime, mesuré au banc (D-25)" }
   - id: L946
     title: "D-46 — Bras « témoin » au banc : Claude Code seul avec les exigences écrites dans le CLAUDE.md du clone (spec si écran, test rouge d'abord, format, bonnes pratiques, revue par les mêmes agents ux-reviewer et code-reviewer, registre en fichiers), le même hook de lecture des pièces, sans brief cadence ni CLI ni aiguillage ; joué contre cadence-run sur aether-b68-court et les bancs ol-companion, 2 répétitions ; mesure : critères 1 à 6 de revues-cadence/criteres.md côte à côte, rapport à la revue de fin décembre"
     status: todo

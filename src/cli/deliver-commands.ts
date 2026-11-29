@@ -18,17 +18,29 @@ import { cadenceHome, waveLotsIn } from '../orchestrate/registry.js';
 import { blockingLots, LABEL } from '../orchestrate/table.js';
 import { localCommand, localLotOf } from '../local-task.js';
 import { sharedStateDir } from '../state.js';
-import { type Ctx, type Io, planFileIn } from './context.js';
+import { type Ctx, type EarlyCtx, type Io, planFileIn } from './context.js';
+import { deferredMark } from './attente-commands.js';
+import { markDelivered } from '../deliver-mark.js';
 
 /**
  * Ce qu'une livraison verte annonce et ouvre (lots livrés, article à rafraîchir, L144) : pour `cadence deliver` et pour la ligne verte
  * que `cadence verify` inscrit (L435). Sans `public:`, un lot visible tire son titre de sa Nouveauté la plus récente.
  */
-function deliveredEffects(p: { root: string; configPath: string; planPath: string; loadPlan: () => Plan; newsDir: string; today: Day; waveId: string | undefined; io: Io }): DeliveredCtx {
-  const { root, configPath, newsDir, io } = p;
+function deliveredEffects(p: { root: string; configPath: string; planPath: string; loadPlan: () => Plan; newsDir: string; today: Day; waveId: string | undefined; io: Io; early?: EarlyCtx }): DeliveredCtx {
+  const { root, configPath, newsDir, io, early } = p;
   const publicTitle = (lot: Lot) => lot.public ?? (lot.visible ? loadEntries(newsDir).find((e) => e.lots.includes(lot.id))?.title : undefined);
   const plan = existsSync(p.planPath) ? p.loadPlan() : null;
-  return { root, plan, today: p.today, articles: readDocsConfig(configPath).articles, publicTitle, planCommit: readPlanConfig(configPath, root)?.commit, waveId: p.waveId, out: io.out, err: io.err };
+  return { root, plan, today: p.today, articles: readDocsConfig(configPath).articles, publicTitle, planCommit: readPlanConfig(configPath, root)?.commit, waveId: p.waveId, out: io.out, err: io.err,
+    deferMark: early ? (ids, sha) => deferredMark(early, ids, sha) : undefined };
+}
+
+/** Revue L893 r1 : `raf deliver --marquer L1,L2 --sha <sha> --jour <jour>`, le marquage livré mis en attente par une livraison, rejoué par raf attente appliquer. */
+export function cmdMarquer(c: Ctx): number {
+  const { values, io, root, configPath, planPath, loadPlan, newsDir } = c;
+  if (values.sha === undefined || values.jour === undefined) throw new RafError('deliver --marquer : --sha et --jour viennent du plan en attente');
+  const effects = deliveredEffects({ root, configPath, planPath, loadPlan, newsDir, today: values.jour as Day, waveId: undefined, io });
+  markDelivered(effects, values.marquer!.split(','), values.sha);
+  return 0;
 }
 
 /** `verify --gate --sha rév [--project dossier]` (L348) : la porte du projet rejouée au sha ; `--project` est un sous-dossier du dossier courant qui a son propre dépôt. */
@@ -105,7 +117,7 @@ export function cmdDeliver(c: Ctx): number | Promise<number> {
     io.err(`deliver : ${refused}`);
     return 1;
   }
-  const effects = deliveredEffects({ root, configPath, planPath, loadPlan, newsDir, today, waveId: orchestrating?.wave, io });
+  const effects = deliveredEffects({ root, configPath, planPath, loadPlan, newsDir, today, waveId: orchestrating?.wave, io, early: c });
   return deliver({ ...effects, state: sharedStateDir(root), config, dryRun: !!values['dry-run'], sha: values.sha, block: values.block, duringWave: !!orchestrating, args: rest }, realDeps(root));
 }
 
@@ -124,7 +136,7 @@ export function cmdVerify(c: Ctx): number | Promise<number> {
   // verify lit le verrou sans refuser : une tâche locale du lead (L519) n'empêche pas de rejouer les vérifications, et n'est pas une vague à citer.
   const holding = waveHolding(root);
   const waveId = holding && !localLotOf(holding.wave) ? holding.wave : undefined;
-  const effects = () => deliveredEffects({ root, configPath, planPath, loadPlan, newsDir, today, waveId, io });
+  const effects = () => deliveredEffects({ root, configPath, planPath, loadPlan, newsDir, today, waveId, io, early: c });
   return verifyCommand({ config, sha: target.sha, note: target.note, retry, out: io.out, journal: { dir: sharedStateDir(root), day: today, effects } }, realCheckDeps(root));
 }
 

@@ -23,6 +23,12 @@ export function markDelivered(ctx: DeliveredCtx, ids: string[], sha: string): vo
       return !refused;
     });
     if (marked.length === 0) return;
+    // Revue L893 r1 (M1) : comme toute écriture du plan, delivered: attend que la porte (ou le run qui touche le plan) rende le dépôt.
+    const deferred = ctx.deferMark?.(marked, sha);
+    if (deferred) {
+      ctx.out(`lots livrés : ${marked.join(', ')} — delivered: ${deferred}`);
+      return;
+    }
     const held = [...new Set([...plan.holdingFiles(marked), plan.path])].map((f) => relative(ctx.root, f));
     const files = [...held, ...plan.produced];
     const wasDirty = dirtyPaths(ctx.root, files).length > 0;

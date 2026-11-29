@@ -154,15 +154,20 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   lot) goes through, and so do the commits cadence's own programs make on the branch (the plan commit of a v1 wave,
   `cadence deliver`, `cadence config set`): they mark their `git commit` with `CADENCE_COMMIT_PROGRAMME=1`.
 - Every write of raf (L893: `add`, `note`, `start` (L779), `done`, `drop`, `todo`, `did`, `title`, `uses`, `move`, `public`,
-  `screen`, `estimate`, `visible`, `ignore`, `docs-ok`, `status <lot> …`, `plan <lot> …`, `archive`, `review`, `ux` and the
-  writes of `raf demande`, L722) on a held branch writes nothing in the plan or the register: it appends its command line
+  `screen`, `estimate`, `visible`, `ignore`, `docs-ok`, `status <lot> …`, `plan <lot> …`, `archive`, `review`, `ux`, `spec <lot> on|off`
+  and the writes of `raf demande`, L722) on a held branch writes nothing in the plan or the register: it appends its command line
   to `.cadence/plan-en-attente.yaml` (added to `.git/info/exclude`, never tracked) and says so. Exception (L893): under a
   `cadence run` whose worktree touches neither the plan (its file, `archive/`, `plan.files`, the outputs of `plan.onWrite`)
   nor, for `raf demande`, the register, the write (and the pending ones before it) is made at once, with a line on stderr:
   its commit would go through the pre-commit too, and the run rebases on it. A gate holds every write. In a session of a wave (`CADENCE_ORCHESTRATED`), `done`, `review` and
-  `ux` are refused before that step: their verdict is the lead's, it is never queued to be played later.
-- Before queuing, the write is checked as if it were played (unknown lot, empty or missing verdict, unknown request or
-  state, missing proof, a lot already started, closed or whose start is already pending): an invalid write is refused at once instead of blocking every write queued after it. A queued
+  `ux` are refused before that step: their verdict is the lead's, it is never queued to be played later. The `delivered:` mark of
+  `cadence deliver` (and of the green line of `cadence verify`) follows the same rule (review L893 r1): held, it is queued as
+  `raf deliver --marquer <lots> --sha <sha> --jour <day>` (internal options, refused outside the pending plan) and applied with the others.
+- Before queuing, the write is checked as if it were played (review L893 r1): it is played in memory, after the writes already
+  pending and in their order, on a plan that is never saved (no plan, archive or `plan.onWrite` written). A write refused there
+  (unknown lot, a `raf todo` of a lot with commits, a transition `plan.states` refuses, a `move` to an absent lot, a lot already
+  started, closed or whose start is already pending…) is refused at once with its reason instead of blocking every write queued
+  after it; `raf start L2` then `raf todo L2`, both pending, are valid in that order. `raf demande` keeps its own check (request, state, proof). A queued
   `raf review <lot>` freezes what it reviewed: the last commit of the lot (and of each neighbour repository) when it is
   typed, written in the queued line as `--vu <sha|aucun>` and `--vu-depot <repo>=<sha|aucun>` (internal options, refused
   outside the pending plan). Applied later, the verdict covers that commit only: a commit of the lot that came in between

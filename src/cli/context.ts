@@ -8,6 +8,7 @@ import { shellQuote } from '../deliver.js';
 import { gitCommonDir, gitRoot, isTracked } from '../git.js';
 import { publicTitleTooLong } from '../news.js';
 import { type Lot, Plan, RafError } from '../plan.js';
+import { dryLoaded } from '../plan-dry.js';
 
 export interface Io {
   cwd: string;
@@ -67,7 +68,7 @@ export function buildCtx(base: EarlyCtx & { command: string }): Ctx {
   const fallback = chosen === undefined ? defaultPlan(root) : null;
   const planPath = resolve(io.cwd, values.file ?? io.env.RAF_FILE ?? (planConfig?.path !== undefined ? resolve(root, planConfig.path) : fallback!.path));
   if (fallback?.legacy && !installing) (io.notice ?? io.err)(legacyPlanLine(root, fallback.legacy));
-  const loadPlan = () => Plan.load(planPath, { ...planConfig?.settings, config: configPath });
+  const loadPlan = () => dryLoaded(planPath, () => Plan.load(planPath, { ...planConfig?.settings, config: configPath }));
   const newsDir = newsDirOf(root, values.dir, io);
   // Limite DÉCLARÉE (news.publicTitleMax) : sans clé, seul « raf check » avertit ; avec, la pose d'un titre public est refusée.
   const refuseLongTitle = (text: string, hint = '') => {

@@ -27,14 +27,21 @@ const git = (cwd: string, ...args: string[]) => spawnSync('git', args, { cwd, en
 const planText = (dir: string) => readFileSync(join(dir, '.cadence/raf.yaml'), 'utf8');
 const D1 = (dir: string) => readFileSync(join(dir, '.cadence/demandes/D-1.json'), 'utf8');
 
-/** Un dépôt : L1 doing avec un commit, L2 et L3 todo, une demande D-1 ; tout commité. */
-function project(): string {
+/**
+ * Un dépôt : L1 doing avec un commit, L2 et L3 todo, L4 doing sans commit, L5 récurrent, une demande D-1 ; tout commité. `states` : un cadence.yaml
+ * qui déclare des états détaillés (raf status).
+ */
+function project(states = false): string {
   const dir = gitRepo(tempDir());
+  if (states) writeFileSync(join(dir, 'cadence.yaml'), 'plan:\n  states: { a_faire: todo, code: doing, termine: done, abandonne: dropped }\n  doneState: termine\n');
   raf(dir, 'init', '--no-hook');
   raf(dir, 'add', 'Lot intégré');
   raf(dir, 'add', 'Autre lot');
   raf(dir, 'add', 'Troisième lot');
+  raf(dir, 'add', 'Lot démarré sans commit');
+  raf(dir, 'add', 'Lot récurrent', '--every', '7');
   raf(dir, 'start', 'L1');
+  raf(dir, 'start', 'L4');
   mkdirSync(join(dir, '.cadence/demandes'), { recursive: true });
   writeFileSync(join(dir, '.cadence/demandes/D-1.json'), `${JSON.stringify({ id: 'D-1', texte: 'Le texte', date: '2026-11-20', etat: 'ouverte', preuve: '' }, null, 1)}\n`);
   git(dir, 'add', '-A');
@@ -67,8 +74,8 @@ const ECRITURES: string[][] = [
   ['start', 'L2'],
   ['done', 'L1'],
   ['drop', 'L2', '--reason', 'doublon'],
-  ['todo', 'L1'],
-  ['did', 'L2'],
+  ['todo', 'L4'],
+  ['did', 'L5'],
   ['title', 'L2', 'Nouveau titre'],
   ['uses', 'L2'],
   ['move', 'L3', '--before', 'L2'],
@@ -78,7 +85,8 @@ const ECRITURES: string[][] = [
   ['visible', 'L2', 'on'],
   ['ignore', 'chore: plan'],
   ['docs-ok', 'L2', '--reason', 'rien à dire'],
-  ['status', 'L2', '--back'],
+  ['status', 'L2', 'code'],
+  ['spec', 'L2', 'on'],
   ['review', 'L1', 'conforme'],
   ['ux', 'L1', 'lisible'],
   ['plan', 'L2', '2026-12-01..2026-12-02'],
@@ -88,7 +96,7 @@ const ECRITURES: string[][] = [
 
 describe('L893 (1) : toute écriture de raf suit la même règle d attente', () => {
   it.each(ECRITURES.map((a) => [a.join(' '), a]))('porte dans l arbre principal : raf %s va dans le plan en attente, le plan et le registre ne bougent pas', (_, argv) => {
-    const dir = project();
+    const dir = project(argv[0] === 'status');
     const plan = planText(dir), d1 = D1(dir);
     const unhold = holdRepo(dir, 'porte', 'cadence verify --gate abc1234');
     try {

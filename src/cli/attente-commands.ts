@@ -1,12 +1,13 @@
 // Le plan en attente (L695, D-9) : toute écriture de raf (L722, L779 pour start, L893 pour drop, todo, status…) sur une branche tenue par un programme, puis
 // `raf attente [appliquer]` ; L893 : sous un cadence run dont le worktree ne touche pas ce qu'elle écrit, elle passe tout de suite.
 import { carryRenumbered, checkRegistryWrite, deferNewDemande, isRegistryWrite } from './demande-commands.js';
-import { checkGateUsage, reviewedAt, seenArgs } from './gates.js';
+import { reviewedAt, seenArgs } from './gates.js';
 import { dirname } from 'node:path';
 import { ARCHIVE_DIR } from '../archive.js';
 import { applyPending, deferPlanWrite, type Holder, holderHere, PENDING_PLAN, type PendingWrite, readPending, retainingFiles, retains } from '../repo-held.js';
-import { RafError } from '../plan.js';
-import { buildCtx, type EarlyCtx, type Io, knownLot, planFileIn } from './context.js';
+import { RafError, setPlanNotice } from '../plan.js';
+import { playedDry } from '../plan-dry.js';
+import { buildCtx, type EarlyCtx, type Io, planFileIn } from './context.js';
 
 type Run = (argv: string[], io: Io) => number | Promise<number>;
 
@@ -14,8 +15,6 @@ type Run = (argv: string[], io: Io) => number | Promise<number>;
 // L779 (issue #66) : `raf start <lot> && cadence run … --fond` écrivait le plan de l'arbre principal pendant qu'un autre run le tenait.
 // L893 (absorbe L825, L948) : drop écrivait le plan pendant un run alors que add était mis en attente ; toute commande qui écrit le plan suit la même règle.
 const DEFERRABLE = new Set(['add', 'note', 'start', 'done', 'drop', 'todo', 'did', 'title', 'uses', 'move', 'public', 'screen', 'estimate', 'visible', 'ignore', 'docs-ok', 'review', 'ux', 'demande']);
-/** Les commandes dont `rest[0]` est un lot : un lot inconnu est refusé avant la mise en attente. */
-const ON_LOT = new Set(['note', 'drop', 'todo', 'did', 'title', 'uses', 'move', 'public', 'screen', 'estimate', 'visible', 'docs-ok', 'status']);
 let applying = false;
 
 /** L893 : la commande écrit-elle le plan ou le registre ? status, archive et plan ne l'écrivent qu'avec leurs arguments d'écriture. */
@@ -24,6 +23,8 @@ export function writesPlan(command: string, c: Pick<EarlyCtx, 'rest' | 'values'>
   if (command === 'status') return c.rest.length > 0 || !!c.values.back;
   if (command === 'archive') return !c.values['dry-run'];
   if (command === 'plan') return !c.values.propose || !!c.values.apply;
+  // Revue L893 r1 (M1) : raf spec <id> on|off écrit le plan ; spec check|qa (la fiche), green et reseal (le lead, qui commite) non.
+  if (command === 'spec') return c.rest.length === 2 && !['check', 'qa', 'green', 'reseal'].includes(c.rest[0]!) && (c.rest[1] === 'on' || c.rest[1] === 'off');
   return DEFERRABLE.has(command);
 }
 
@@ -97,44 +98,50 @@ function apply(c: EarlyCtx, run: Run): number {
 }
 
 /**
- * Avant la mise en attente (revue L722 r1) : une écriture invalide est refusée tout de suite, elle ne bloquerait plus à l'application les écritures
+ * Revue L893 r1 (M2) : l'écriture est jouée à blanc, après celles déjà en attente et dans leur ordre, sur le plan gardé en mémoire (rien n'est
+ * sauvé). Refusée là, elle l'est tout de suite : jouée plus tard, elle échouerait et retiendrait toutes les écritures qui la suivent
+ * (« 0 écriture(s) appliquée(s), 3 restée(s) en attente »). Une écriture déjà en attente qui échoue arrête le jeu (l'attente est déjà bloquée par elle) ;
+ * un start sans objet est sauté, comme à l'application ; le registre des demandes (raf demande) a son propre contrôle.
+ */
+function checkPlayed(argv: string[], c: EarlyCtx, run: Run): void {
+  const errs: string[] = [];
+  const io: Io = { ...c.io, out: () => {}, err: (l) => errs.push(l), notice: () => {} };
+  const quiet = { ...c, io };
+  const played = (a: string[]) => {
+    const code = run(a, io);
+    return typeof code === 'number' ? code : 0; // les écritures du plan sont synchrones
+  };
+  applying = true;
+  try {
+    playedDry(() => {
+      for (const w of readPending(c.root)) {
+        if (w.argv[0] === 'demande' || staleStart(w.argv, quiet)) continue;
+        if (played(w.argv) !== 0) break;
+      }
+      errs.length = 0;
+      const code = played(argv);
+      if (code !== 0) throw new RafError(`${errs.map((l) => l.replace(/^raf: /, '')).join(' ; ') || `raf ${argv[0]} échouerait (code ${code})`} — refusé avant la mise en attente, rien n'y est ajouté`);
+    });
+  } finally {
+    applying = false;
+    setPlanNotice(c.io.err);
+  }
+}
+
+/**
+ * Avant la mise en attente (revue L722 r1, L893 r1) : une écriture invalide est refusée tout de suite, elle ne bloquerait plus à l'application les écritures
  * qui la suivent ; une revue fige ce qu'elle a relu (le dernier commit du lot et des dépôts voisins), rend les options qui le disent.
  */
-function checked(command: string, c: EarlyCtx): string[] {
+function checked(command: string, argv: string[], c: EarlyCtx, run: Run): string[] {
   if (command === 'demande') {
     checkRegistryWrite(c);
     return [];
   }
-  if (command === 'start') {
-    // Lot inconnu, déjà démarré ou clos, transition refusée par les états du plan : refusé en mémoire, rien n'est sauvé.
-    const ctx = buildCtx({ ...c, command });
-    ctx.need(1, 'start <id>');
-    ctx.loadPlan().setStatus(c.rest[0]!, 'doing', c.today, { force: !!c.values.force });
-    // Joué plus tard, un second start du même lot échouerait (« déjà doing ») et retiendrait toutes les écritures qui le suivent.
-    if (readPending(c.root).some((w) => w.argv[0] === 'start' && w.argv[1] === c.rest[0])) throw new RafError(`${c.rest[0]} : raf start déjà en attente (raf attente le montre)`);
-    return [];
-  }
-  if (ON_LOT.has(command) || (command === 'plan' && !c.values.propose)) {
-    // L893 : un lot inconnu, ou un drop d'un lot déjà clos, joué plus tard échouerait et retiendrait toutes les écritures qui le suivent.
-    if (!c.rest[0]) throw new RafError(`usage : raf ${command} <id> …`);
-    const plan = buildCtx({ ...c, command }).loadPlan();
-    knownLot(plan, c.rest[0], `sous-tâche inconnue : ${c.rest[0]}`);
-    if (command === 'drop') plan.setStatus(c.rest[0], 'dropped', c.today, { force: !!c.values.force });
-    return [];
-  }
-  if (command !== 'review' && command !== 'ux') return [];
-  checkGateUsage(command, c.rest);
-  if (c.rest[0] === 'enable') return [];
-  const plan = buildCtx({ ...c, command }).loadPlan();
-  const verdict = c.rest.slice(1).join(' ');
-  // Le plan refuse en mémoire, rien n'est sauvé : sous-tâche, verdict vide, lot inconnu, plan en lecture seule.
-  if (command === 'ux') {
-    plan.recordUx(c.rest[0]!, verdict, c.today);
-    return [];
-  }
-  const at = reviewedAt(plan, c.root, c.rest[0]!);
-  plan.recordReview(c.rest[0]!, verdict, c.today, at.commit, at.repos);
-  return seenArgs(at);
+  // Joué à blanc, un second start du même lot dirait « déjà doing » : le message nomme l'attente, où est le premier.
+  if (command === 'start' && readPending(c.root).some((w) => w.argv[0] === 'start' && w.argv[1] === c.rest[0])) throw new RafError(`${c.rest[0]} : raf start déjà en attente (raf attente le montre)`);
+  checkPlayed(argv, c, run);
+  if (command !== 'review' || c.rest[0] === 'enable') return [];
+  return seenArgs(reviewedAt(buildCtx({ ...c, command }).loadPlan(), c.root, c.rest[0]!));
 }
 
 /** Les options que seule la mise en attente écrit : --vu et --vu-depot d'une revue (L722), --id et --jour d'un raf demande new (L841). */
@@ -142,6 +149,7 @@ function refuseInternalOptions(command: string, c: EarlyCtx): void {
   if (applying) return;
   if (c.values.vu !== undefined || c.values['vu-depot']) throw new RafError('--vu et --vu-depot sont réservés au plan en attente : la mise en attente d\'une revue les écrit, raf attente appliquer les lit');
   // Revue L841 r1 : --jour n'existe que pour raf demande new ; ailleurs, c'est une option inconnue (une faute de frappe ne passe pas en silence).
+  if (c.values.marquer !== undefined) throw new RafError('--marquer est réservé au plan en attente : une livraison sous une porte y met le marquage livré, raf attente appliquer le lit');
   if (command !== 'demande' && c.values.jour !== undefined) throw new RafError(`option inconnue : --jour (interne à raf demande new) — raf ${command} ne la lit pas`);
   if (command === 'demande' && (c.values.jour !== undefined || c.values.id !== undefined)) {
     throw new RafError('--id et --jour de raf demande new sont réservés au plan en attente : la mise en attente les écrit (le D-n réservé, le jour de la demande), raf attente appliquer les lit');
@@ -149,8 +157,8 @@ function refuseInternalOptions(command: string, c: EarlyCtx): void {
 }
 
 /** Met l'écriture en attente (L841 : raf demande new y réserve son D-n) ; rend la ligne qui le dit. */
-const deferred = (command: string, argv: string[], c: EarlyCtx, holder: NonNullable<ReturnType<typeof holderHere>>): string =>
-  (command === 'demande' && c.rest[0] === 'new' ? deferNewDemande(c, holder) : deferPlanWrite(c.root, holder, [...argv, ...checked(command, c)], c.io.now()));
+const deferred = (command: string, argv: string[], c: EarlyCtx, holder: NonNullable<ReturnType<typeof holderHere>>, run: Run): string =>
+  (command === 'demande' && c.rest[0] === 'new' ? deferNewDemande(c, holder) : deferPlanWrite(c.root, holder, [...argv, ...checked(command, argv, c, run)], c.io.now()));
 
 /**
  * Une écriture du plan sur une branche tenue va dans le plan en attente (rend 0) ; sur une branche libre, l'attente laissée par un programme
@@ -168,7 +176,7 @@ export function heldPlanWrite(command: string, argv: string[], c: EarlyCtx, run:
   const pending = readPending(c.root);
   // L893 : un run qui ne touche ni le plan ni le registre ne retient plus l'écriture ; l'attente déjà là passe d'abord, si elle aussi peut passer.
   if (holder && retainedBy(holder, [...commandsOf(pending), command], c)) {
-    c.io.out(deferred(command, argv, c, holder));
+    c.io.out(deferred(command, argv, c, holder, run));
     return 0;
   }
   if (holder) {
@@ -177,6 +185,22 @@ export function heldPlanWrite(command: string, argv: string[], c: EarlyCtx, run:
   }
   if (pending.length > 0) apply(c, run);
   return null;
+}
+
+/**
+ * Revue L893 r1 (M1) : le marquage livré (`delivered:`) d'une livraison faite pendant qu'une porte, ou un run qui touche le plan, tient le dépôt va dans
+ * le plan en attente (`raf deliver --marquer …`) ; rend la ligne qui le dit, ou null quand il s'écrit tout de suite (rejoué par l'attente, dépôt libre).
+ */
+export function deferredMark(c: EarlyCtx, ids: string[], sha: string): string | null {
+  if (applying) return null;
+  let holder;
+  try {
+    holder = holderHere(c.root);
+  } catch {
+    return null;
+  }
+  if (!holder || !retainedBy(holder, [...commandsOf(readPending(c.root)), 'deliver'], c)) return null;
+  return deferPlanWrite(c.root, holder, ['deliver', '--marquer', ids.join(','), '--sha', sha, '--jour', c.today], c.io.now());
 }
 
 /** raf attente : les écritures en attente ; raf attente appliquer : les joue (refusé tant que la branche est tenue). */

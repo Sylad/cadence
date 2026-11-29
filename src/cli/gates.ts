@@ -41,7 +41,7 @@ export function reviewedAt(plan: Plan, root: string, lotId: string): ReviewedAt 
 }
 
 /** Les refus d'usage de `raf ux|review`, joués aussi avant la mise en attente (L725) : une ligne sans lot ou sans verdict bloquerait celles qui la suivent. */
-export function checkGateUsage(kind: keyof typeof GATES, rest: string[]): void {
+function checkGateUsage(kind: keyof typeof GATES, rest: string[]): void {
   if (rest.length < 1) throw new RafError(`usage : raf ${kind} enable | ${kind} <lot> "verdict"`);
   if (rest[0] !== 'enable' && rest.length < 2) throw new RafError(`usage : raf ${kind} <lot> "verdict"`);
 }

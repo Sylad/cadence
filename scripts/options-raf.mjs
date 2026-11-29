@@ -81,5 +81,7 @@ export const OPTIONS_RAF = Object.freeze({
     'vu-depot': { type: 'string', multiple: true },
     // Interne (L841) : le jour d'une demande mise en attente par raf demande new, écrit par la mise en attente avec --id (le D-n réservé).
     jour: { type: 'string' },
+    // Interne (revue L893 r1) : les lots livrés dont `delivered:` attend que la porte rende le dépôt, rejoué par raf attente appliquer (avec --sha et --jour).
+    marquer: { type: 'string' },
     help: { type: 'boolean', short: 'h' },
 });

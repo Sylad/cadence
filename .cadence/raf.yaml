@@ -5304,9 +5304,10 @@ lots:
     created: 2026-11-29
   - id: L952
     title: "Limite hebdo : une remise à zéro déjà passée bascule à la semaine suivante (« Mon 9am » lu à 9:05 fait attendre 167,9 h, calcul de L700) — même borne que L864 pour la limite hebdo ; et --liste / lead tour disent « illisible » pour une lecture rejetée au lieu de sa raison (v2/src/run/cli.ts:16, src/quota-tour.ts:75) ; revue L864 passe 2 du 29-11 ; mesure : test « Mon 9am » lu à 9:05 sans attente d'une semaine"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-11-29
+    started: 2026-11-29
   - id: L953
     title: "cadence run : la session ne peut pas lire l'issue citée par la demande (gh issue view refusé par les permissions du run, vécu 29-11 sur L864 et L910, tickets du compte pro) — elle travaille sur le seul titre du lot ; autoriser gh issue view / gh api en lecture dans les permissions du run (jamais en écriture) ; mesure : un run de ticket pro cite le texte de l'issue dans son rapport"
     status: todo

@@ -149,7 +149,12 @@ The baseline is also the project's list of cleanups: each cleanup lot is measure
 - **The wave's gate**: `cadence.yaml` declares `orchestrate.build: npx tsc --noEmit && node scripts/qualite.mjs --contre main`. The
   build runs before the tests ([orchestrate-gate.md](orchestrate-gate.md)); a worse measure hands the lot back as a « build » finding,
   and the session is told the exact command.
-- **The CI**: `.github/workflows/tests.yml` runs `npm run qualite -- --contre origin/main` after the typecheck (the checkout is full-depth), and `prepublishOnly` runs it too.
+- **The CI**: `.github/workflows/tests.yml` runs `npm run qualite -- --contre <the commit before the push>` after the typecheck (the checkout is
+  full-depth), and `prepublishOnly` runs it too. On a push to `main`, `origin/main` is the pushed commit itself: `--contre origin/main` compared
+  the baseline to itself, and a worse measure committed with its baseline raised by hand passed (issue #72, L822). The step uses the recipe of
+  [docs/analyse.md](analyse.md#the-ci-recipe): `github.event.before`, the base sha on a pull request, and the same fallbacks (a new branch, a
+  `before` the clone lacks or a manual run: the default branch for another branch, the parent for the default branch; no parent: the baseline
+  alone). `test/qualite-ci-avant-l822.test.ts` plays the step as written.
 - **A stale `origin/main`** (L645): `--contre origin/<branch>` refuses with « origin/main est en retard de N commits sur main » when the local branch has commits `origin/<branch>` lacks, before measuring: the merge-base would be older than the start of the lot. Without a local branch of that name (the CI) nothing is checked. The « cliquet contre origin/main » test (`probe-L539-bords`) then compares to `main`, as the gate does (`refDepartLot`).
 
 ## Recipe for another project

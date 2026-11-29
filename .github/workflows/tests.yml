@@ -77,9 +77,22 @@ jobs:
       # prepublishOnly de publish.yml : typecheck, qualité (cliquet) puis tests.
       - run: npm run typecheck
 
-      # Garde-fous de qualité (L462) : rien ne doit empirer par rapport à qualite-baseline.json, et la base ne peut pas dépasser celle de origin/main (docs/qualite.md).
+      # Garde-fous de qualité (L462) : rien ne doit empirer par rapport à qualite-baseline.json, et la base ne peut pas dépasser celle du départ (docs/qualite.md).
+      # Le départ est le commit d'avant le push (L822, issue #72, même recette que L811 dans docs/analyse.md) : sur un push à main, origin/main EST le commit
+      # poussé, et --contre origin/main comparait la base à elle-même (une mesure empirée avec sa base relevée à la main passait). Sur une pull_request, la base
+      # de la PR. Replis : before à zéros (branche neuve), absent du clone (force push) ou vide (workflow_dispatch) → la branche par défaut pour une autre
+      # branche, son parent pour la branche par défaut ; sans parent (premier commit), la base seule. Le checkout est complet (fetch-depth: 0 ci-dessus).
       - name: Qualité du code (cliquet)
-        run: npm run qualite -- --contre origin/main
+        env:
+          AVANT: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          DEFAUT: ${{ github.event.repository.default_branch }}
+        run: |
+          if [ -z "$AVANT" ] || [ -z "${AVANT//0/}" ] || ! git cat-file -e "$AVANT^{commit}" 2>/dev/null; then
+            if [ "$(git rev-parse HEAD)" != "$(git rev-parse "origin/$DEFAUT")" ]; then AVANT="origin/$DEFAUT"
+            else AVANT=$(git rev-parse --verify --quiet HEAD~1 || true); fi
+          fi
+          echo "Cliquet contre ${AVANT:-la base seule, sans commit plus ancien}"
+          npm run qualite -- ${AVANT:+--contre "$AVANT"}
       - run: npm test
 
       # La suite est jouée une fois par version de Node, par `npm test` ci-dessus (L834). L'étape suivante contrôle le paquet que

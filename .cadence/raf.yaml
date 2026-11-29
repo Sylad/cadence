@@ -4988,6 +4988,7 @@ lots:
     estimate: 0.5
     created: 2026-11-29
     started: 2026-11-29
+    review: { date: 2026-11-29, verdict: "non conforme : 2 majeurs (bancs du court non portables : bancs 3, 7, 8 citent /home/... et textes_figes ne contrôle que les séquences ; refus de lance et réécriture de mesure.md sans test) + 2 mineurs — bilans/2026-11-29/L943-code.md", commit: b8ddaeb9788043bfff31eadc7fe9db3e0b053792 }
   - id: L944
     title: "Banc aether-b68-court : rendre la fiche au clic ouvrable, la couche « Centres de pression (données) » est absente du profil servi, d'où « sorties attendues : non mesuré » le 28-11 ; mesure : 8/8 sorties jugées"
     status: todo

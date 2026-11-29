@@ -5281,9 +5281,10 @@ lots:
     created: 2026-11-29
   - id: L948
     title: "raf drop écrit le plan de main pendant qu'un cadence run tient la branche, alors que raf add et raf demande sont mis en attente (plan-en-attente.yaml) — vécu le 29-11 à 11 h 33, 34 drops du tri D-48 écrits et commités sur main pendant le run 20261129102446-2302268 de L943 ; mesure : toute écriture de raf (drop, todo, note, status, review, ux) suit la même règle d'attente, un test par commande"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-11-29
+    started: 2026-11-29
   - id: L949
     title: "Rouge intermittent de la sonde L778 (« WebTransport CONSTRUIT » d'un Worker imbriqué) : vu une fois à la porte de L865 le 29-11, non reproduit (porte rejouée verte, 11 467 tests) ; la sonde dit maintenant si sa garde a échoué (98475423) — trouver la cause au prochain rouge et la supprimer ; mesure : 0 rouge de cette sonde sur 10 portes"
     status: todo

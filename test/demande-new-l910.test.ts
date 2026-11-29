@@ -88,13 +88,14 @@ describe('L910 : sur une branche tenue, mise en attente puis appliquée et commi
     const head = git(dir, 'rev-parse', 'HEAD');
     const ok = raf(dir, '2026-11-26', 'attente', 'appliquer');
     expect(ok.code).toBe(0);
-    expect(ok.out).toMatch(/registre des demandes commité \w+ : D-4, D-5/);
+    // L894 : une écriture jouée, un commit.
+    expect(ok.out).toMatch(/registre des demandes commité \w+ : D-4\n.*registre des demandes commité \w+ : D-5/s);
     expect(entry(dir, 'D-4')).toEqual({ id: 'D-4', texte: 'première', date: '2026-11-25', etat: 'ouverte', preuve: null, lots: ['L12'], precisions: [{ date: '2026-11-25', texte: '--tiret gardé' }] });
     expect(entry(dir, 'D-5')).toEqual({ id: 'D-5', texte: 'seconde', date: '2026-11-25', etat: 'ouverte', preuve: null, precisions: [] });
     expect(registryDirt(dir)).toBe('');
-    expect(git(dir, 'rev-list', '--count', `${head}..HEAD`)).toBe('1');
-    expect(git(dir, 'log', '-1', '--format=%s')).toBe('plan: D-4, D-5 registre des demandes écrit depuis le plan en attente');
-    expect(git(dir, 'show', '--name-only', '--format=', 'HEAD').split('\n').sort()).toEqual([`${DIR}/D-4.json`, `${DIR}/D-5.json`]);
+    expect(git(dir, 'log', '--reverse', '--format=%s', `${head}..HEAD`).split('\n')).toEqual([
+      'plan: D-4 registre des demandes écrit depuis le plan en attente', 'plan: D-5 registre des demandes écrit depuis le plan en attente']);
+    expect(git(dir, 'show', '--name-only', '--format=', 'HEAD')).toBe(`${DIR}/D-5.json`);
   });
 
   it('une écriture invalide est refusée avant la mise en attente : rien n est ajouté à la file', () => {
@@ -126,7 +127,7 @@ describe('L910 : sur une branche tenue, mise en attente puis appliquée et commi
     expect(raf(dir, '2026-11-25', 'list').out).toMatch(/L1\b.*Lot de la demande/);
     expect(entry(dir, 'D-1').lots).toEqual(['L1']);
     expect(entry(dir, 'D-4').lots).toEqual(['L1']);
-    expect(ok.out).toMatch(/registre des demandes commité \w+ : D-1, D-4/);
+    expect(ok.out).toMatch(/plan commité \w+ : plan: L1 ajouté\n.*registre des demandes commité \w+ : D-1\n.*registre des demandes commité \w+ : D-4/s);
     expect(registryDirt(dir)).toBe('');
   });
 

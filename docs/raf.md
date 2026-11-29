@@ -180,12 +180,17 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   `uses:` held. Applied after the lot was started some other way (orchestrate, `hook.autostart`) or closed, the start is
   dropped with a line that says so, and the writes after it go through (review L779 r1).
 - `cadence run` releases the branch at its end, integrated or not, and runs `raf attente appliquer`. After a gate, the
-  first write of raf on the free branch applies the pending writes first. The
-  plan is then modified, for the lead to commit. The entries of the register that the application creates or modifies are
-  committed at once (L910, issue #74: a `D-<n>.json` left untracked made the fast-forward of the next run fail), in one commit
-  of their files alone with the `plan.commit` template (`{lot}`: their D-n; default `plan: D-4, D-5 registre des demandes écrit
-  depuis le plan en attente`); an entry the lead had already modified without committing it is written but not taken,
-  and a commit refused by a hook of the project is said, the entries left to commit.
+  first write of raf on the free branch applies the pending writes first. Each write played becomes its own plan commit,
+  in order (L894: five writes used to land as one uncommitted diff of the plan, committed by hand): the plan files it
+  changed, with the `plan.commit` template — `{lot}` the lots it created or changed, `{action}` the usual word of raf
+  (default `plan: L927 revue de code enregistrée`, `plan: L958 ajouté`, `plan: L927 terminé`, `plan: L3 note ajoutée`). A
+  replayed review keeps its `--vu <sha>`. The entries of the register that a write creates or modifies are committed the
+  same way (L910, issue #74: a `D-<n>.json` left untracked made the fast-forward of the next run fail), their files alone
+  (`{lot}`: their D-n; default `plan: D-4 registre des demandes écrit depuis le plan en attente`); an entry the lead had
+  already modified without committing it is written but not taken. A plan the lead had already modified without
+  committing it is not taken either: the writes are applied and the last line says the plan is left to commit with them.
+  A commit refused by a hook of the project stops the application after that write: it stays in the tree, to commit,
+  the writes after it stay pending, and the last line names the refused commit.
 - `raf attente` lists the pending writes; `raf attente appliquer` plays them in order (refused while they are held). The
   pre-push guard counts a pending `raf review` as noted (L893, L862): the push of a reviewed sha is not refused during a gate. A write that fails stays pending with the ones after it. Appending and applying take the same lock
   (`<git-common-dir>/cadence/plan-en-attente.lock`, the plan lock's rules): a write deferred during an application

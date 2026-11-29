@@ -167,25 +167,34 @@ export function deferPlanWrite(root: string, h: Holder, argvOf: string[] | ((pen
 /**
  * Joue les écritures en attente dans l'ordre ; la première qui échoue et les suivantes restent en attente. `raf` reçoit aussi les écritures qui suivent :
  * il peut les réécrire (revue L841 r1 : celles qui visent un D-n réservé puis renuméroté), et la réécriture reste dans l'attente si l'une échoue.
+ * L894 : `raf` rend une raison (chaîne) quand l'écriture est jouée mais que la suite doit attendre (son commit de plan refusé) : elle est retirée de l'attente,
+ * les suivantes y restent. `doneNote` dit ce que devient le plan modifié (par défaut : à commiter).
  */
-export function applyPending(root: string, raf: (argv: string[], later: PendingWrite[]) => number, out: (l: string) => void): number {
-  const { done, left } = withPendingLock(root, () => {
+export function applyPending(root: string, raf: (argv: string[], later: PendingWrite[]) => number | string, out: (l: string) => void,
+  doneNote: () => string = () => 'le plan est modifié, à commiter'): number {
+  const { done, left, halt } = withPendingLock(root, () => {
     const all = readPending(root);
-    let n = 0;
+    let n = 0, stop: string | null = null;
     for (const w of all) {
-      if (raf(w.argv, all.slice(n + 1)) !== 0) break;
+      const r = raf(w.argv, all.slice(n + 1));
+      if (typeof r === 'number' && r !== 0) break;
       n++;
+      if (typeof r === 'string') {
+        stop = r;
+        break;
+      }
     }
     const rest = all.slice(n);
     if (rest.length === 0) rmSync(pendingFile(root), { force: true });
     else writeFileSync(pendingFile(root), `${PENDING_HEADER}${stringify(rest)}`);
-    return { done: n, left: rest };
+    return { done: n, left: rest, halt: stop };
   });
   if (done === 0 && left.length === 0) {
     out('rien en attente (déjà appliqué)');
     return 0;
   }
-  out(`plan en attente : ${done} écriture(s) appliquée(s)${left.length ? `, ${left.length} restée(s) en attente (échec de raf ${left[0]!.argv.join(' ')})` : ''}${done ? ' — le plan est modifié, à commiter' : ''}`);
+  const why = halt ?? `échec de raf ${left[0]?.argv.join(' ')}`;
+  out(`plan en attente : ${done} écriture(s) appliquée(s)${left.length ? `, ${left.length} restée(s) en attente (${why})` : ''}${done ? ` — ${doneNote()}` : ''}`);
   return left.length ? 1 : 0;
 }
 

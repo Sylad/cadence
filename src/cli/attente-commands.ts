@@ -1,12 +1,12 @@
 // Le plan en attente (L695, D-9) : toute écriture de raf (L722, L779 pour start, L893 pour drop, todo, status…) sur une branche tenue par un programme, puis
 // `raf attente [appliquer]` ; L893 : sous un cadence run dont le worktree ne touche pas ce qu'elle écrit, elle passe tout de suite.
 import { carryRenumbered, checkRegistryWrite, deferNewDemande, isRegistryWrite } from './demande-commands.js';
-import { commitRegistryWrites, registryDirt } from './demande-commit.js';
+import { writeCommitter } from './attente-commit.js';
 import { reviewedAt, seenArgs } from './gates.js';
 import { dirname } from 'node:path';
 import { ARCHIVE_DIR } from '../archive.js';
 import { applyPending, deferPlanWrite, type Holder, holderHere, PENDING_PLAN, type PendingWrite, readPending, retainingFiles, retains } from '../repo-held.js';
-import { RafError, setPlanNotice } from '../plan.js';
+import { type Plan, RafError, setPlanNotice } from '../plan.js';
 import { playedDry } from '../plan-dry.js';
 import { buildCtx, type EarlyCtx, type Io, planFileIn } from './context.js';
 
@@ -87,20 +87,22 @@ function planCommitTemplate(c: EarlyCtx): string | undefined {
   }
 }
 
-/**
- * Joue les écritures en attente avec `run` (des commandes synchrones : add, note, start, done, review, ux, demande) ; un start sans objet est retiré sans être joué.
- * L910 : les entrées du registre qu'elles créent ou modifient sont commitées aussitôt (le plan reste à commiter par le lead, comme avant).
- */
-function apply(c: EarlyCtx, run: Run): number {
-  const before = registryDirt(c.root);
+/** Le plan relu sur le disque, sans les lignes de chargement ; null s'il est illisible (l'écriture jouée le dira). */
+function freshPlan(c: EarlyCtx): Plan | null {
   try {
-    return applyEach(c, run);
-  } finally {
-    for (const l of commitRegistryWrites(c.root, before, planCommitTemplate(c))) c.io.out(l);
+    return buildCtx({ ...c, command: 'show', io: { ...c.io, notice: () => {}, err: () => {} } }).loadPlan();
+  } catch {
+    return null;
   }
 }
 
-function applyEach(c: EarlyCtx, run: Run): number {
+/**
+ * Joue les écritures en attente avec `run` (des commandes synchrones : add, note, start, done, review, ux, demande) ; un start sans objet est retiré sans être joué.
+ * L910 : les entrées du registre qu'elles créent ou modifient sont commitées ; L894 : chaque écriture jouée est commitée aussitôt, plan et registre, au message
+ * habituel de raf — un commit refusé arrête l'application là, les suivantes restent en attente.
+ */
+function apply(c: EarlyCtx, run: Run): number {
+  const commits = writeCommitter(c.root, () => freshPlan(c), planCommitTemplate(c));
   applying = true;
   try {
     return applyPending(c.root, (argv, later) => {
@@ -109,11 +111,15 @@ function applyEach(c: EarlyCtx, run: Run): number {
         c.io.out(stale);
         return 0;
       }
+      const before = commits.before();
       const code = run(argv, c.io);
       // Revue L841 r1 : un new renuméroté emmène les écritures en attente qui visaient son D-n réservé.
       for (const l of carryRenumbered(later)) c.io.out(l);
-      return typeof code === 'number' ? code : 1;
-    }, c.io.out);
+      if (code !== 0) return typeof code === 'number' ? code : 1;
+      const { lines, halt } = commits.commit(argv, before);
+      for (const l of lines) c.io.out(l);
+      return halt ?? 0;
+    }, c.io.out, () => commits.leadDirt ?? 'chacune commitée');
   } finally {
     applying = false;
   }

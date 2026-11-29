@@ -4780,9 +4780,12 @@ lots:
     created: 2026-11-26
   - id: L884
     title: "Veille des outils équivalents à cadence (D-35) : chaque mois, avant la revue D-30, une recherche des outils que les développeurs qui codent avec l'IA utilisent pour la même chose que cadence (orchestration de lots, spec, revue, tests, mémoire des demandes : BMAD, spec-kit, superpowers, ECC, Taskmaster, Kiro, agents de Cursor ou de Codex…). Pour chacun : ce qu'il fait, son usage réel (étoiles, activité, retours publics), ses pour et contre sourcés, et ce qu'on pourrait reprendre. Résultat en une issue « Veille outils » triée comme la veille Claude (D-29) : chaque idée devient « à faire » (un lot avec sa mesure, au banc avant adoption), « à surveiller » ou « sans effet », et sa raison. Mécanisme : routine planifiée mensuelle (comme la veille Claude hebdomadaire), sans code dans cadence. Première édition avant la revue du 29-11. Mesure : une issue triée par mois ; sur 3 mois, au moins une idée passée au banc ; sinon la veille est retirée."
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-26
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : déjà fait — routine cloud mensuelle D-35 en place, première issue « Veille outils — 2026-11 » (#77) ouverte le 26-11 et triée" }
   - id: L885
     title: "Étude chiffrée en anglais : ce que cadence a mesuré en orchestrant des agents de code (D-36). Après la revue D-30 du 29-11 et selon son verdict : les résultats mesurés au banc (v1 3,8 × plus lente que Claude seul, relecture systématique = 58 % du surcoût sans gain, hook de lecture des références gagnant, Code Mode +26 % pour le même résultat…), avec protocole, chiffres et limites, rien de privé. Publiée sur le site codex puis partagée (Hacker News, r/ClaudeAI, LinkedIn). Mesure : retours concrets à 30 jours (commentaires, étoiles, essais). Étape suivante acceptée par Sylvain sur le principe si la revue dit garder : rendre l'outil utilisable par un inconnu (README anglais, installation et premier lot en < 10 min mesurés par un agent neuf)."
     status: todo
@@ -4863,9 +4866,12 @@ lots:
     created: 2026-11-26
   - id: L896
     title: "Banc court : verdict rouge tranché par un seul banc et une seule répétition, sous charge (26-11 : retouches 296 s contre 180 s sur 1-ol-companion-L239 seul, mutations 10/13 contre 11/13 sur L241 seul, load 38 en fin, bruit A/A-bis 1,06-1,11) — exiger que l'écart dépasse le bruit mesuré du jour ou se retrouve sur ≥ 2 bancs avant de rougir, sinon « à rejouer ». Mesure : faux rouges rejoués verts sans changement de code, cible 0"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-26
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : déjà fait par L911 (banc mécanique rouge sous charge, livré 27-11) et L912 (rouges classés régression réelle ou non, livré 27-11)" }
   - id: L897
     title: "cadence run : une session tuée par sa propre commande (blue-fleet L7 le 26-11 à 15 h 08 : « Error: Exit code 137 / killed <pid de l'enveloppe> », run en echec, travail non commité gardé) — garde dans le hook de run qui refuse pkill -f / killall / kill sur un motif large, et --liste qui nomme cette cause ; mesure : aucun run en echec par SIGTERM venu de sa propre session"
     status: todo

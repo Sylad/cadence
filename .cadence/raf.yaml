@@ -4863,7 +4863,7 @@ lots:
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L825 (écritures de raf pendant un run : mise en attente, même famille que la fermeture pendant un run) — titre d'origine : L825 raf start (et raf status) écrit .cadence/raf.yaml directement pendant une porte cadence verify --gate jouée dans l'arbre principal, au lieu de passer par plan-en-attente comme add/note/done : la porte de L791 (59472b6) est sortie non probante le 24-11 à cause d'un raf start L823 du lead. Attendu : toute écriture de raf passe en attente tant que main est tenue, avec un test" }
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L862 (push-guard aveugle aux verdicts en attente : disparaît si L893 permet de fermer pendant le run) — titre d'origine : Push-guard aveugle aux verdicts en attente : un raf review conforme mis dans plan-en-attente.yaml (main tenue par un run) ne compte pas pour le pre-push, qui refuse le push d'un sha relu (vécu 25-11, L840/L841 relus conformes, push refusé pendant le run L838) ; lire aussi les review en attente, ou les appliquer sur une branche de plan ; mesure : aucun push de sha relu refusé pendant un run" }
     started: 2026-11-29
-    review: { date: 2026-11-29, verdict: "conforme (passe 3, Fable) : B1 et M3 fermés, aucune écriture ni commit pendant un jeu à blanc (25 écritures mesurées), garde relâchée après exception — bilans/2026-11-29/L893-code.md", commit: ecd6d460031a2beef17f70dc65ba49c5983e65d6 }
+    review: { date: 2026-11-29, verdict: "conforme (lead) : e8d0017 et c6cfe0b ne touchent que changelog.d/L893.md (retrait de L948, L825, L862 en tête de parenthèse, refus de cadence release) ; test/changelog.test.ts vert, porte 2.0.20 verte", commit: c6cfe0bf094bdb1e55325cd4d7248c8981c7d437 }
     finished: 2026-11-29
   - id: L894
     title: "Appliquer plan-en-attente.yaml lot par lot : à la fin d'un run, l'attente s'applique en un seul diff non commité mêlant plusieurs lots (vécu compte pro 26-11 : revue + done d'un lot, deux notes d'un autre) ; le lead doit tout rejouer à la main et la revue rejouée perd son --vu <sha>. Attendu : un commit de plan par lot (« plan: L225 code review recorded ») ou un arrêt entre deux lots, --vu conservé. Mesure : aucun diff de plan mêlé après un run, aucune revue rejouée à la main."
@@ -5310,6 +5310,11 @@ lots:
     created: 2026-11-29
   - id: L955
     title: "Cliquet de la CI (suite de L822) : une panne de l'API des runs passe inaperçue — émettre une annotation ::warning:: quand l'étape se replie sur le tag ou le parent, et vérifier sur le premier run réel la ligne « Dernier run vert : <sha> » (revue passe 2 du 29-11)"
+    status: todo
+    estimate: 1
+    created: 2026-11-29
+  - id: L956
+    title: "Une publication ou un banc en cours se voit : cadence lead tour, la barre et le panneau affichent « cadence tenu par la publication 2.0.x (depuis hh:mm, étape) » ou « par le banc <id> », avec ce qui reste bloqué (runs, portes) — vécu 29-11 : 35 min sans run cadence, invisible pour Sylvain. Mesure : aucune attente de publication ou de banc que Sylvain découvre en demandant pourquoi rien ne tourne"
     status: todo
     estimate: 1
     created: 2026-11-29

@@ -225,6 +225,17 @@ export function heldPlanWrite(command: string, argv: string[], c: EarlyCtx, run:
  * le plan en attente (`raf deliver --marquer …`), et de même le lot de l'article à rafraîchir (`--articles`, revue r2 M3) ; rend la ligne qui le dit, ou null quand il s'écrit tout de suite (rejoué par l'attente, dépôt libre).
  */
 export function deferredMark(c: EarlyCtx, ids: string[], sha: string, option: '--marquer' | '--articles' = '--marquer'): string | null {
+  return deferredArgv(c, ['deliver', option, ids.join(','), '--sha', sha, '--jour', c.today]);
+}
+
+/**
+ * L948 : le `raf start <lot>` de `cadence local start` (le lot passe à doing) suit la même règle que raf start : mis en attente quand une porte, ou un run
+ * qui touche le plan, tient le dépôt ; rend la ligne qui le dit, ou null quand il s'écrit tout de suite.
+ */
+export const deferredStart = (c: EarlyCtx, lot: string): string | null => deferredArgv(c, ['start', lot]);
+
+/** L'écriture `argv` (une commande de raf qui écrit le plan) mise en attente si le dépôt la retient ; null quand elle s'écrit tout de suite. */
+function deferredArgv(c: EarlyCtx, argv: string[]): string | null {
   if (applying) return null;
   let holder;
   try {
@@ -232,8 +243,8 @@ export function deferredMark(c: EarlyCtx, ids: string[], sha: string, option: '-
   } catch {
     return null;
   }
-  if (!holder || !retainedBy(holder, [...commandsOf(readPending(c.root)), 'deliver'], c)) return null;
-  return deferPlanWrite(c.root, holder, ['deliver', option, ids.join(','), '--sha', sha, '--jour', c.today], c.io.now());
+  if (!holder || !retainedBy(holder, [...commandsOf(readPending(c.root)), argv[0]!], c)) return null;
+  return deferPlanWrite(c.root, holder, argv, c.io.now());
 }
 
 /** raf attente : les écritures en attente ; raf attente appliquer : les joue (refusé tant que la branche est tenue). */

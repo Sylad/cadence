@@ -164,6 +164,9 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   `cadence deliver` (and of the green line of `cadence verify`) follows the same rule (review L893 r1): held, it is queued as
   `raf deliver --marquer <lots> --sha <sha> --jour <day>` (internal options, refused outside the pending plan) and applied with the others;
   so does the lot of the article to refresh (`docs.articles`) that a delivery opens or notes, queued as `raf deliver --articles <lots> --sha <sha> --jour <day>` (review L893 r2).
+  `cadence local start <lot>` too (L948): the repository is locked for the local task at once, and the lot's move to `doing`
+  is queued as `raf start <lot>` when held. `raf migrate` moves the plan and cannot be played dry: on a held branch it is
+  refused (`--dry-run` stays allowed), to be run again once the program has released the branch.
 - Before queuing, the write is checked as if it were played (review L893 r1): it is played in memory, after the writes already
   pending and in their order, on a plan that is never saved (no plan, archive or `plan.onWrite` written) and never committed, whatever
   the queued command is (review L893 r2: the guard sits in the save and in the commit, a queued `deliver --marquer` included). A write refused there

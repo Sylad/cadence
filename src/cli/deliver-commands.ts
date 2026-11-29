@@ -19,7 +19,7 @@ import { blockingLots, LABEL } from '../orchestrate/table.js';
 import { localCommand, localLotOf } from '../local-task.js';
 import { sharedStateDir } from '../state.js';
 import { type Ctx, type EarlyCtx, type Io, planFileIn } from './context.js';
-import { deferredMark } from './attente-commands.js';
+import { deferredMark, deferredStart } from './attente-commands.js';
 import { markDelivered } from '../deliver-mark.js';
 import { refreshArticles } from '../deliver-articles.js';
 
@@ -147,5 +147,6 @@ export function cmdVerify(c: Ctx): number | Promise<number> {
 /** cadence local start|done|abort : la tâche locale du lead. */
 export function cmdLocal(c: Ctx): number | Promise<number> {
   const { rest, values, io, today, root, loadPlan } = c;
-  return localCommand(rest, values.ttl, { repo: gitRoot(root) ?? root, loadPlan, today, now: io.now, gate: (sha) => verifyGateCommand({ sha }, io), out: io.out, err: io.err });
+  return localCommand(rest, values.ttl, { repo: gitRoot(root) ?? root, loadPlan, today, now: io.now, gate: (sha) => verifyGateCommand({ sha }, io), out: io.out, err: io.err,
+    deferStart: (lot) => deferredStart(c, lot) });
 }

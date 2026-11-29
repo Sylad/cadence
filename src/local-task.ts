@@ -26,6 +26,8 @@ export interface LocalDeps {
   gate: () => Promise<number>;
   out: (line: string) => void;
   err: (line: string) => void;
+  /** L948 : met le `raf start <lot>` en attente quand le dépôt est tenu ; rend la ligne qui le dit, null quand le plan s'écrit tout de suite. */
+  deferStart?: (lot: string) => string | null;
 }
 
 const lockFile = (repo: string): string => join(sharedStateDir(repo), REPO_LOCK);
@@ -44,7 +46,7 @@ export function heldRefusal(repo: string, held: OLock): string {
  * signale (⚠) au lieu de tomber. Refus (`RafError`, rien n'est verrouillé ni écrit ; si l'écriture du plan échoue, le verrou pris est relâché) : lot inconnu, non marqué local, déjà
  * fini, une orchestration ou une autre tâche locale qui tient le dépôt, un autre lot du dépôt en cours.
  */
-export function startLocal(repo: string, plan: Plan, lotId: string, d: Pick<LocalDeps, 'pid' | 'today' | 'now' | 'ttlMinutes'>): void {
+export function startLocal(repo: string, plan: Plan, lotId: string, d: Pick<LocalDeps, 'pid' | 'today' | 'now' | 'ttlMinutes' | 'deferStart'>): string | null {
   const lot = plan.lots().find((l) => l.id === lotId);
   if (!lot) throw new RafError(`lot inconnu : ${lotId}`);
   if (!lot.local) throw new RafError(`${lotId} n'est pas marqué local : le lead ne modifie pas lui-même le dépôt pour un lot de vague (raf add --local pour en créer un)`);
@@ -57,15 +59,18 @@ export function startLocal(repo: string, plan: Plan, lotId: string, d: Pick<Loca
   const until = new Date(now.getTime() + (d.ttlMinutes ?? LOCAL_TTL_MINUTES) * 60_000).toISOString();
   const taken = takeLock(lockFile(repo), { pid: d.pid, wave: localWave(lotId), started: now.toISOString(), until });
   if (!taken.ok) throw new RafError(`${heldRefusal(repo, taken.held)} — attendre sa fin`);
-  if (lot.status === 'todo') {
-    try {
-      plan.setStatus(lotId, 'doing', d.today);
-      plan.save();
-    } catch (e) {
-      releaseLock(lockFile(repo), d.pid);
-      throw e;
-    }
+  if (lot.status !== 'todo') return null;
+  try {
+    // L948 : sur une branche tenue (porte, ou run qui touche le plan), le passage à doing va dans le plan en attente, comme raf start.
+    const deferred = d.deferStart?.(lotId) ?? null;
+    if (deferred) return deferred;
+    plan.setStatus(lotId, 'doing', d.today);
+    plan.save();
+  } catch (e) {
+    releaseLock(lockFile(repo), d.pid);
+    throw e;
   }
+  return null;
 }
 
 /** Le verrou de la tâche locale de `lotId` s'il tient le dépôt ; `RafError` sinon (dépôt libre, vague, ou tâche d'un autre lot). */
@@ -150,7 +155,8 @@ export async function localCommand(rest: string[], ttl: string | undefined, c: {
     abortLocal(c.repo, lot, c.out);
     return 0;
   }
-  startLocal(c.repo, c.loadPlan(), lot, deps);
+  const deferred = startLocal(c.repo, c.loadPlan(), lot, deps);
+  if (deferred) c.out(deferred);
   c.out(`${lot} : dépôt verrouillé (tâche locale, ${minutes ?? LOCAL_TTL_MINUTES} min annoncées) — aucune vague n'y démarre, le verrou tient jusqu'à cadence local done ${lot} (ou local abort ${lot}) ; au-delà du délai il se signale en ⚠`);
   return 0;
 }

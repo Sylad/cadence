@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { gitRoot } from '../git.js';
 import { installHook } from '../hook.js';
+import { holderHere } from '../repo-held.js';
 import { Plan, RafError } from '../plan.js';
 import { AGENTS_DIR, installAgents, installSkills, SKILLS_DIR } from '../skills.js';
 import { applyMigration, describeMigration, planMigration, unhandledError } from '../migrate.js';
@@ -60,6 +61,15 @@ export function cmdMigrate(c: EarlyCtx): number {
   // --dry-run décrit ce qui serait fait avant de refuser ; sans lui, un refus n'annonce rien de fait.
   if (values['dry-run'] || migration.unhandled.length === 0) for (const l of describeMigration(migration, !!values['dry-run'])) io.out(l);
   if (migration.unhandled.length > 0) throw unhandledError(migration);
-  if (!values['dry-run']) applyMigration(root, migration);
+  if (values['dry-run']) return 0;
+  // L948 : migrate déplace le plan ; sur une branche tenue par un programme, ce déplacement ne se met pas en attente (il ne se joue pas à blanc).
+  let h;
+  try {
+    h = holderHere(root);
+  } catch {
+    h = null; // hors d'un dépôt git : rien ne peut le tenir
+  }
+  if (h) throw new RafError(`migrate refusé : la branche ${h.branch} est tenue par ${h.label} (pid ${h.pid}) — il déplacerait le plan qu'elle lit ; relancer raf migrate après sa fin (cadence run --liste)`);
+  applyMigration(root, migration);
   return 0;
 }

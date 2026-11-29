@@ -2351,11 +2351,14 @@ lots:
     finished: 2026-11-05
   - id: L595
     title: "Rituel tous les 14 jours : étude d'ensemble de cadence par un relecteur neuf en Fable, en lecture seule, comparée à la précédente (docs/etudes/ensemble-*.md) — les écarts de la dernière passe sont-ils réglés, lesquels sont nouveaux, l'ensemble converge-t-il ou s'éparpille-t-il (concepts, recouvrements, noms, surface vue par le compte pro) ; nouvelle étude datée, chaque correction proposée en lot ≤ 0,5 j, rien n'est changé — décision de Sylvain le 04-11"
-    status: todo
+    status: dropped
     estimate: 0.5
     every: 14
     after: [ L594 ]
     created: 2026-11-04
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : rituel de 14 jours remplacé par la revue mensuelle D-30 aux critères figés ; à rouvrir par raf todo si le problème est vécu" }
   - id: L596
     title: "CI rouge depuis L587 : test/orchestrate-remplissage-vague-nommee-l587-probe.test.ts « dépôt seul sans cadence.yaml parent » rend 1 au lieu de 0 sur le runner GitHub (tests.yml rouge à bff9f5d, e1f2dbf, def1682 ; publish de v1.54.0 rouge, run 41940681499), vert en local et dans un git clone neuf : reproduire dans un environnement de runner (HOME vide, sans config git globale, CI=true), trouver la cause, corriger le code ou le test selon le contrat de L587 — 05-11 01 h 45"
     status: done
@@ -2452,10 +2455,13 @@ lots:
       - { date: 2026-11-05, text: "non tirable jusqu'à Q-MIG4 de maritime : la réversibilité de la bascule (raf.py gardé deux semaines) repose sur le plan lu ; décision de Sylvain du 05-11" }
   - id: L607
     title: "Un seul seuil de petit lot dans le code (E4b de docs/etudes/ensemble-2026-11.md) : express, light et small lisent une même définition, cliquet de qualité à l'appui"
-    status: todo
+    status: dropped
     estimate: 0.25
     after: [ L605 ]
     created: 2026-11-05
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : refactor de cohérence (seuil de petit lot), aucune mesure de gain, code qu'orchestrate partage ; à rouvrir par raf todo si le problème est vécu" }
   - id: L608
     title: "config.ts découpé (E17 de docs/etudes/ensemble-2026-11.md) : les 8 familles de clés qu'il lit rejoignent leurs modules, cliquet de qualité à l'appui"
     status: todo
@@ -2783,9 +2789,12 @@ lots:
     finished: 2026-11-06
   - id: L642
     title: "Mesure hors session : 200 rejeux sous charge de la famille verify* et de porte-deportee-creneau-l624 sur mini-blue, après l'intégration de L630 ; preuve de stabilité que L630 ne pouvait pas porter (décision du lead du 06-11) ; mesure : 0 rouge sur 200"
-    status: todo
+    status: dropped
     estimate: 0.05
     created: 2026-11-06
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : 200 rejeux de stabilité : micro-mesure (0,05 j), la charge est traitée par L812 ; à rouvrir par raf todo si le problème est vécu" }
   - id: L644
     title: "attente d'intégration différée : cadence inspect compte l'état « attente de ressource » (ligne « intégration différée » jusqu'à reprise ou intégré), la retranche de revue et d'actives, l'affiche en cause avec le lot qui tient la ressource ; niveau : source (le lancement pose uses: d'après les chemins du cadence.yaml parent) ; niveau le plus tôt : source ; mesure : 0 min d'attente de ressource classée en revue, 0 attente de plus de 10 min sans ligne dans le tableau"
     status: done
@@ -3285,9 +3294,12 @@ lots:
     finished: 2026-11-11
   - id: L702
     title: "release-ci, défense en profondeur (suites de la revue L698 r3) : npm run/test --ws et motifs de workspaces imbriqués contournent le contrôle des scripts de workspace ; working-directory en lien symbolique vers l'extérieur du clone ; tests pour chaque cas"
-    status: todo
+    status: dropped
     estimate: 0.25
     created: 2026-11-11
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : durcissement de release-ci contre des contournements hypothétiques, aucun vécu ; à rouvrir par raf todo si le problème est vécu" }
   - id: L703
     title: "Banc séquence : le coût et les tokens d'un bras qui reprend sa session additionnent les totaux cumulés de claude -p --resume (bras gardé du banc 2026-11-10-1551 : 31,5 et 29,7 $ rapportés pour 10,01 et 9,08 $ réels ; 79,2 M tokens pour 24,9 M) ; compter la différence entre deux relevés d'une même session ; test sur ce banc"
     status: done
@@ -3687,9 +3699,12 @@ lots:
     finished: 2026-11-16
   - id: L749
     title: "cadence run : l'intégration normale retire son worktree avec --force ; un commit fait dans un sous-module du worktree et non poussé y est perdu (limite relevée par L745, 16-11)"
-    status: todo
+    status: dropped
     estimate: 0.25
     created: 2026-11-16
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : limite rare (sous-module non poussé dans le worktree), contournable ; à rouvrir par raf todo si le problème est vécu" }
   - id: L750
     title: "Banc 3 (ol-companion-L241) : cadence run ~2× plus lent que A et ~3× plus de jetons, deux passages du 16-11 (529 s / 6,1 M contre 276 s / 2,0 M ; 577 s / 7,6 M contre 303 s / 2,6 M) — trouver où part le temps (lecture des pièces, porte, correction, reprise) dans les journaux des deux passages, puis proposer le mécanisme qui le supprime, mesuré au banc (D-25)"
     status: todo
@@ -3946,9 +3961,12 @@ lots:
     created: 2026-11-18
   - id: L783
     title: "Sondes : une page hostile qui remplace Function.prototype.apply récupère l'open natif, ouvre un second popup non gardé et y écrit (code 0 — essais exp5 h1, h2 de la revue r5 de L778) ; appeler le natif par un Reflect.apply gardé en constante dans le script d'initialisation, test h1 — après 2.0.16"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-18
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : page hostile qui remplace Function.prototype.apply : durcissement exotique ; à rouvrir par raf todo si le problème est vécu" }
   - id: L784
     title: "Hook pre-push : un commit de plan seul (.cadence/ uniquement) qui cite des lots ouverts (« L779 et L780 ouverts ») est compté comme du code de ces lots sans revue et bloque le push — vécu à la publication de 2.0.16 (43c4083) ; ignorer les commits qui ne touchent que .cadence/"
     status: done
@@ -3959,9 +3977,12 @@ lots:
     finished: 2026-11-19
   - id: L785
     title: "cadence run, suites de la revue r2 de L781 : une clé mal formée sous run: arrête le run sur un état explicite (pas une porte rouge rendue à la session) ; le journal dit « régénération non retirée » quand le retrait est annulé ; ne pas relire tous les fichiers non suivis du worktree à chaque essai"
-    status: todo
+    status: dropped
     estimate: 0.5
     created: 2026-11-19
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : suites mineures de revue (clé mal formée, journal) sans défaut vécu ; à rouvrir par raf todo si le problème est vécu" }
   - id: L786
     title: "Hook pre-push : la porte jouée par cadence run (porte complète avant l'avance rapide) compte comme verdict de porte pour le sha intégré — aujourd'hui « aucun verdict de la porte pour ce sha » après chaque run (cluster-sante a3cc356, finance le 19-11), le lead rejoue la porte entière avant de pousser"
     status: done
@@ -3991,9 +4012,12 @@ lots:
     created: 2026-11-19
   - id: L790
     title: "onWrite.files : une sortie déclarée par un commit de plan seul fait hériter verdict et dispense de revue ; la revue lit encore onWrite dans l'arbre courant via ownFiles, contre docs/deliver.md (N1, N2 de la revue r2 de L784) — refuser un fichier de code ou de docs comme sortie de plan"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-19
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : cas limite de onWrite.files relevé en revue, jamais vécu ; à rouvrir par raf todo si le problème est vécu" }
   - id: L791
     title: "Langue des fichiers écrits dans un projet (issue #67, compte pro) : clé language: dans cadence.yaml (défaut inchangé) suivie par les gabarits copiés (tests/acceptation-runner.mjs), le spec-writer (fiche.yaml) et l'acceptance-writer (commentaires, noms de tests, et cadence spec check qui attend ces noms) ; plan et messages à l'humain restent dans sa langue — mesuré chez le pro : 383 lignes de commentaires en français"
     status: done
@@ -4016,9 +4040,12 @@ lots:
     finished: 2026-11-20
   - id: L793
     title: "Étude (veille S47) : lire « Sous-agents Claude Code : leur coût réel en quota » (https://the-bearded-bear.com/blog/sous-agents-claude-code-consommation-quota) et « Harness agentique Claude Code : planner, générateur, évaluateur » (https://the-bearded-bear.com/blog/harness-agentique-claude-code-planner-generateur-evaluateur), les confronter à nos mesures (coût par livraison D-19, agents mécaniques sur Sonnet, découpage de cadence run) ; ouvrir un lot seulement si un gain mesurable en sort"
-    status: todo
+    status: dropped
     estimate: 0.25
     created: 2026-11-20
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : lecture d'articles sans gain mesuré annoncé ; la veille D-29 et D-35 fait ce travail ; à rouvrir par raf todo si le problème est vécu" }
   - id: L794
     title: "cadence run : un lot visible rendu sans entrée Nouveautés (finance L182 et warhammer L67 le 20-11, 2e occurrence) — le brief bras-A.md:8 dit d'ignorer les « Nouveautés imposées par l'outil », lu par certaines sessions comme « pas d'entrée ». Le brief demande l'entrée (fichier docs/nouveautes/*.md écrit à la main, sans commande cadence, regenerer.ts rejoue le build) pour un lot visible, et la fin du run signale « Nouveautés manquante » (état ou ligne du rapport) quand le lot visible n'en a pas ; test qui le prouve"
     status: done
@@ -4045,9 +4072,12 @@ lots:
     finished: 2026-11-24
   - id: L797
     title: "Suites de L794 (revue r1) : test que bras-sequence-v2d.md ne réintroduit pas l'interdiction des Nouveautés ; « Nouveautés manquante » seulement à la fin définitive du run (pas en attente, échec, quota, run.ts:396) ; pas de consigne « fichier daté du jour » quand une entrée cite déjà le lot (run.ts:338, doublon en correction) ; dossier des Nouveautés en dur (news.dir commun à news, lead et run)"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-20
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : suites mineures de revue de L794 ; à rouvrir par raf todo si le problème est vécu" }
   - id: L798
     title: "Banc mécanique du 20-11 (2026-11-20-1111) rouge sur deux critères sans lien avec le candidat : (1) tests d'origine 80 contre 81, seul écart au banc 3 (31 contre 32, jest), valeur que banc.md dit déjà fluctuer entre 31 et 32 — identifier le test qui bascule et le rendre déterministe ou l'exclure du compte avec sa raison ; (2) « aucune fuite » rouge pour une fuite du bras A (7-ol-companion-L160, c2.tsc.txt hors du clone) — une fuite de la référence doit-elle rougir le candidat ? décider et tester. cadence-run plus rapide (1365 s contre 1952 s) et moins de tokens."
     status: done
@@ -4140,9 +4170,12 @@ lots:
     finished: 2026-11-23
   - id: L809
     title: "Banc : la pente de duplication s'affiche arrondie à l'unité (« +0 point contre 0 point » marqué ROUGE pour +0,03 contre −0,05 au banc aether-b68 r1 du 22-11) : afficher deux décimales dans le rapport, jamais un arrondi qui fait paraître égales deux valeurs que le seuil distingue ; test sur ce cas (seuil inchangé, décision de Sylvain)"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-23
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : arrondi d'un affichage du banc ; micro-défaut (la valeur est juste, seule la marque rouge trompe) ; à rouvrir par raf todo si le problème est vécu" }
   - id: L810
     title: "cadence ecriture, suites de la revue L803 : passif nié avec élision non signalé (« n'est pas livré », ecriture.mjs:169) ; découpage qui coupe après « Cf. », « M. », « Etc. » et dans une citation « … » (ecriture.mjs:118, fausse la moyenne, mesure du lot) ; bloc de code indenté de 4 espaces lu comme prose (ecriture.mjs:94) ; clé ecriture: vide qui coupe les avertissements de raf news check (news-writing.ts:14). Rapport tmp/revue-cadence-L803.md"
     status: done
@@ -4171,19 +4204,28 @@ lots:
       - { date: 2026-11-23, text: "Précision du lead (23-11) : couvrir les portes de TOUS les dépôts — cadence verify --gate et cadence run adaptent les workers de test à la charge de la machine ; 3 occurrences le 23-11 (avatar, cadence, codex). En attendant : CADENCE_TEST_WORKERS=4." }
   - id: L813
     title: "Banc : critère écrit avant le passage (idée reprise d'ECC, banc du 23-11, bilans/2026-11-23/banc-ECC.md du dossier parent). Chaque banc qui juge un mécanisme a une fiche pré-enregistrée (hypothèse, seuil, nombre de répétitions) avant d'être joué, et un verdict « non concluant : il faudrait N paires » calculé depuis bruitParBanc quand l'effet est sous le détectable. Aujourd'hui ni pré-enregistrement ni effet détectable (vérifié par grep). Mesure : décisions de mécanisme renversées ensuite (cible 0)."
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-23
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : pré-enregistrement des bancs : mécanisme de plus ; le protocole D-46 est déjà écrit dans revues-cadence/2026-11-29.md ; à rouvrir par raf todo si le problème est vécu" }
   - id: L814
     title: "Banc : repérer les bancs saturés, où les deux bras ont la même issue, et ne plus les compter dans la garde (idée reprise d'ECC, banc du 23-11). Aucun critère aujourd'hui. Mesure : part de bancs saturés dans les 108 rapports de ~/bench-cadence/rapports, puis effet sur les verdicts de la garde."
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-23
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : compter les bancs saturés : mécanisme de banc sans effet sur D-46 ni sur la publication ; à rouvrir par raf todo si le problème est vécu" }
   - id: L815
     title: "Étalonner le banc : relancer N fois une même configuration sur les mêmes tâches, en tirer l'écart-type (score, temps, jetons) et le nombre de runs par bras pour conclure ; noter versions de Claude Code et du modèle dans chaque mesure (veille #61 P2, #71 ; sert D-30 du dossier parent)"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-23
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : étalonnage du banc par N rejeux : coût de plusieurs heures de banc, contraire à « banc mécanique seul » ; à rouvrir par raf todo si le problème est vécu" }
   - id: L816
     title: "Audit du respect des consignes : sur les transcriptions du banc, mesurer pour chaque consigne observable du brief et du CLAUDE.md son taux de respect ; retirer ou changer en hook celles jamais suivies (veille #71 P2, arXiv 2611.13709)"
     status: todo
@@ -4274,9 +4316,12 @@ lots:
     created: 2026-11-24
   - id: L829
     title: "L829 cadence run --clore refusé sur un run en attente d'une réponse (vécu 24-11) : il faut répondre puis clore ; accepter --clore sur un run en attente (la question est abandonnée, notée dans l'état du run)"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-24
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : --clore sur un run en attente : contournable (répondre puis clore) ; à rouvrir par raf todo si le problème est vécu" }
   - id: L830
     title: "L830 Garde pre-push : après un rebase sur des commits d'autrui (bot), les commits du lot deviennent « sans verdict postérieur » et le verdict raf review/ux est à reposer à la main (vécu 24-11 codex L88) ; reconnaître un rebase qui ne change pas le diff du lot (patch-id identique) et garder le verdict"
     status: todo
@@ -4295,9 +4340,12 @@ lots:
     created: 2026-11-24
   - id: L833
     title: "L833 cadence deliver (et lead tour) : signaler une étape de CI qui frôle son timeout-minutes (≥ 85 % sur les derniers runs verts) AVANT qu'elle échoue — vécu 24-11 warhammer : e2e à 11 min pour un délai de 12 pendant des jours, puis L253 a ajouté des tests et la livraison est tombée en CI après une porte locale verte (machine plus rapide). Mesure : plus aucune livraison perdue sur un timeout de CI annoncé"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-24
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : signal d'un timeout de CI proche : mécanisme de plus ; régler le délai du projet suffit ; à rouvrir par raf todo si le problème est vécu" }
   - id: L834
     title: "D-33 : CI de cadence mutualisée — un seul run par rafale de pushes sur main, la suite jouée une fois par version de Node et non deux"
     status: done
@@ -4319,9 +4367,12 @@ lots:
     finished: 2026-11-25
   - id: L836
     title: "Diff net de la règle config: true (L826) : juger aussi contre HEAD — l'union de git diff <départ> HEAD et de l'arbre —, pour qu'un retour arrière non commité ne masque plus le code commité (vécu 24-11, revue de L826 : porte rc 0 sur un commit config + code). Mesure : le cas du dépôt jetable rend rc 1"
-    status: todo
+    status: dropped
     estimate: 0.25
     created: 2026-11-24
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : cas limite de la règle config: true relevé en revue ; à rouvrir par raf todo si le problème est vécu" }
   - id: L837
     title: "cadence run laisse des processus vivants après sa fin (vécu 24-11 : astro preview --port 4391 du run codex 20261124152233-2770189, encore là 26 min après ; tuer le groupe de processus du run à sa fin). Mesure : aucun processus d'un run vivant après sa fin (contrôle à la fin de chaque run)"
     status: done
@@ -4399,24 +4450,36 @@ lots:
     created: 2026-11-25
   - id: L846
     title: "(D-33, étude docs/etudes/2026-11-25-temps-lot-prod-et-tests.md §5 P8) Délai fin de run → livraison : livrer ensemble les lots prêts d'un même dépôt (une CI) et afficher ce délai dans le tour du lead (p90 1,7 à 3 h). Mesure : p90 par projet sous 45 min"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-25
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : livrer ensemble les lots prêts : déjà servi par L834 (CI mutualisée) et par le lot D-47 à créer ; à rouvrir par raf todo si le problème est vécu" }
   - id: L847
     title: "(D-33, étude docs/etudes/2026-11-25-temps-lot-prod-et-tests.md §5 P9) Relevé de couverture hebdomadaire hors porte (avec releve-qualite), cliquet seulement là où elle est basse (maritime frontend 54 %, warhammer backend 58 %) ; rejoint L838. Mesure : couverture qui ne baisse pas, +10 points en un mois sur les deux suites basses"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-25
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : relevé de couverture hebdomadaire : aucun défaut vécu, L838 a livré le cliquet ; à rouvrir par raf todo si le problème est vécu" }
   - id: L848
     title: "(D-33, étude docs/etudes/2026-11-25-temps-lot-prod-et-tests.md §5 P11) Job Node 24 de la CI de cadence : comprendre ses 11 min d'écart avec Node 22, à défaut le jouer seulement à la publication. Mesure : durée du run CI par push"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-25
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : job Node 24 : micro-optimisation de CI, L834 a déjà mutualisé ; à rouvrir par raf todo si le problème est vécu" }
   - id: L849
     title: "(D-33, étude docs/etudes/2026-11-25-temps-lot-prod-et-tests.md §5 P12) Tests de texte de doc : un contrôleur unique (liens, ancres, bornes) remplace les « la page dit X » liés à un lot passé. Mesure : rouges « doc » par mois"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-25
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : contrôleur unique des tests de texte de doc : sans défaut vécu précis ; à rouvrir par raf todo si le problème est vécu" }
   - id: L850
     title: "Retrait des vagues R1 : couper cadence orchestrate et supprimer les fichiers « vagues seulement » (docs/etudes/retrait-vagues.md §4 ; réponse du compte pro du 25-11, validée par Sylvain)"
     status: todo
@@ -4464,9 +4527,12 @@ lots:
     created: 2026-11-25
   - id: L859
     title: "Hook cadence-permise (suite de la revue L840 du 25-11) : refuser une substitution $( ), backticks ou <( ) placée avant --ecrire/--migrer (m2, trou antérieur) et accepter --contre $(git merge-base main HEAD) (m3, refus à tort), avec tests"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-25
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : durcissement du hook cadence-permise, trous théoriques ; à rouvrir par raf todo si le problème est vécu" }
   - id: L860
     title: "Un commit de plan du lead (raf todo/start/done) laisse périmé le plan.json publié par le projet (warhammer frontend/public/plan-data/plan.json) : vécu 25-11, L259 rouvert → porte de L254 rouge (plan-data.test.mjs), une passe de correction et un refus d'intégration. Déclarer dans cadence.yaml la commande qui régénère les données dérivées du plan (plan: derive:) et la jouer à chaque écriture de raf, ou la vérifier au pre-commit. Mesure : aucune porte rouge pour un plan.json périmé."
     status: todo
@@ -4474,9 +4540,12 @@ lots:
     created: 2026-11-25
   - id: L861
     title: "Rejeu des rouges pytest (L842) : fichier::test rejoué seul, un rouge dépendant de l'ordre peut être excusé à tort, comme vitest avant le correctif ; rejouer le fichier entier ou refuser l'excuse (vécu 25-11, revue L842 ; mesure : test sur un vrai pytest où un test précédent remplit un cache)"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-25
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : rejeu pytest d'un fichier::test : cas rare ; à rouvrir par raf todo si le problème est vécu" }
   - id: L862
     title: "Push-guard aveugle aux verdicts en attente : un raf review conforme mis dans plan-en-attente.yaml (main tenue par un run) ne compte pas pour le pre-push, qui refuse le push d'un sha relu (vécu 25-11, L840/L841 relus conformes, push refusé pendant le run L838) ; lire aussi les review en attente, ou les appliquer sur une branche de plan ; mesure : aucun push de sha relu refusé pendant un run"
     status: todo
@@ -4484,9 +4553,12 @@ lots:
     created: 2026-11-25
   - id: L863
     title: "Cliquet de couverture par projet (titre de L838, non fait) : la couverture des tests ne baisse pas d'un lot à l'autre, déclarée dans cadence.yaml, figée comme l'analyse D-31 (revue L838, 25-11 ; mesure : un lot qui retire des tests couverts échoue à la porte)"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-25
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : cliquet de couverture par projet : mécanisme de plus, sans défaut vécu ; à rouvrir par raf todo si le problème est vécu" }
   - id: L864
     title: "Issue #75 : la limite de 5 h (« You've hit your 5-hour limit · resets 1:30pm ») met cadence run en echec au lieu de quota, et le run ne repart pas seul à l'heure de remise à zéro (vécu compte pro 25-11 : 3 runs arrêtés entre 12:13 et 12:22, repris à la main à 13:34) ; reconnaître ce message comme quota, reprendre à l'heure annoncée ; mesure : test sur le texte réel, aucun run en echec pour une limite de 5 h"
     status: todo
@@ -4516,9 +4588,12 @@ lots:
     created: 2026-11-25
   - id: L869
     title: "ux-reviewer : ajouter à la liste des tics d'IA 4 signes d'unslop (heydamir/unslop, CC BY 4.0, testé le 25-11) qui ont une règle ou une mesure : nombres de même grandeur en formats mêlés (chiffres tabulaires, invariant 2), variation sans référence « +12 % » (Nielsen 1), emoji qui porte un statut ou une navigation (WCAG 1.1.1 et 1.4.1), animation en boucle sur un élément qui n'est pas en direct (WCAG 2.2.2, prefers-reduced-motion) ; crédit dans NOTICE ; refuser les signes de goût (capitales espacées, points finaux, « direction » et « monde ») ; mesure : sur les 10 revues UX suivantes, constats T des nouvelles règles confirmés contre écartés"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-25
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : tics d'IA dans le ux-reviewer : ajout sans gain mesuré ; à rouvrir par raf todo si le problème est vécu" }
   - id: L870
     title: "Failles connues (D-32 du registre parent) : corriger les failles critiques et hautes des dépendances relevées le 25-11 (Dependabot 6 critiques 4 hautes ; npm audit racine 2/4 et v2 2/1, rien en production), production d'abord ; npm audit fix sans --force, toute montée majeure une par une avec ses tests ; les alertes Dependabot ouvertes du dépôt comme liste de contrôle. Mesure : 0 critique, hautes en baisse au relevé suivant (scripts/releve-securite.py)"
     status: todo
@@ -4526,9 +4601,12 @@ lots:
     created: 2026-11-25
   - id: L871
     title: "Tests instables repérés sans modèle : à partir des résultats des portes déjà journalisés (cadence run, verify --gate, vagues), lister chaque semaine les tests qui passent puis échouent sur le même arbre (même sha ou même empreinte), avec leur taux ; ligne ⚠ dans cadence lead tour. Vécu 25-11 : test_page.sh de cluster-sante échouait au hasard depuis avant L7 (PORT_SERVEUR sous set -e), découvert par chance ; une porte rouge ne dit pas si c'est le code ou un test instable. Idée vue dans les modèles de tâches planifiées de l'app Claude (« Suivi des tests instables »), reprise ici sans modèle donc sans jeton. Mesure : nombre de tests instables connus, et portes rouges rejouées vertes sans changement de code (cible : en baisse)"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-25
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : détecteur de tests instables : mécanisme de plus ; L812 traite la cause connue ; à rouvrir par raf todo si le problème est vécu" }
   - id: L872
     title: "Banc : fuite « / » comptée sur les deux bras (banc court du 25-11 rouge, 4 fuites au chemin « / », 3 du bras A) — établir ce que lit « / » (outil, commande), puis soit la règle de fuites l'ignore si elle n'a pas d'effet, soit le hook la bloque ; test sur une ligne de journal réelle. Mesure : banc court sans fuite « / » sur deux passages"
     status: done
@@ -4539,9 +4617,12 @@ lots:
     finished: 2026-11-26
   - id: L873
     title: "Sonde UX : mesurer la position et la largeur des contrôles voisins avant et après un clic (revue UX r2 de blue-fleet L6, 25-11 : la sonde a rendu « saut 0 px » alors que « Par mémoire » glisse de 32 px quand l'actif change de graisse). Mesure : la sonde voit ce saut sur la fixture rejouée"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-25
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : sonde UX de position des contrôles : un seul cas vécu ; à rouvrir par raf todo si le problème est vécu" }
   - id: L874
     title: "cadence run : passage à Fable non déclenché par deux revues UX non conformes (blue-fleet L6, 25-11 : UX r1 et r2 non conformes posées par raf ux, 4e passe de correction, run 20261125175348-2173456 resté sur Opus « par défaut ») — compter aussi les verdicts raf ux non conformes et les passes de correction dans la règle L726 ; test sur un plan à deux raf ux non conformes. Mesure : la passe suivante part en Fable et la ligne de lancement le dit"
     status: todo
@@ -4571,10 +4652,13 @@ lots:
     finished: 2026-11-26
   - id: L878
     title: "Mesurer le bruit de la pente de duplication par une séquence A contre A-bis et remplacer la borne écrite BRUIT_PENTE_DUPLICATION = 0,1 point (L876, v2/src/sequence/verdict.ts:12) par l'écart mesuré, comme MARGE_CACHES (banc.md:43-45). Vécu 26-11 : revue de L876, borne > tout le mouvement de A (0,07). Mesure : borne issue d'au moins 2 paires A/A-bis."
-    status: todo
+    status: dropped
     estimate: 1
     planned: { from: 2026-11-27, to: 2026-11-30 }
     created: 2026-11-26
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : borne de bruit de la pente de duplication : micro-réglage du banc ; à rouvrir par raf todo si le problème est vécu" }
   - id: L879
     title: "Porte : distinguer une mort de node par signal (SIGTRAP/SIGSEGV, « Trace/breakpoint trap », pile native V8) d'une porte rouge, et rejouer une fois avant de rendre la session. Vécu 26-11 : run L872 correctif 2, tsc+qualite planté en signal 5 (node v22.23.5), 12 verts sur 13 rejoués, une passe de correction Fable dépensée pour rien. Mesure : aucune passe de correction lancée sur un plantage de node non reproduit."
     status: todo
@@ -4585,16 +4669,22 @@ lots:
       - { date: 2026-11-26, text: "26-11 10:16 : 2e cas le même jour — porte du correctif L877 rouge sur un test à délai (orchestrate-add-lot-rendu-l563 R13, 30 s dépassées) pendant que la porte de warhammer tournait en parallèle ; rejoué seul : 71/71 vert en 28 s. Étendre L879 aux délais dépassés : rejouer seuls les tests en échec avant de rendre ou de corriger." }
   - id: L880
     title: 'Fuites « / » (suite de L872) : un « /* Mot » reste retiré quand le shell exécute lui-même le texte cité (sed "…$(grep -rl x /* Docs)…", accent grave, heredoc non cité), puis perl/ruby system sans parenthèse, awk getline, sed e, tube vers /bin/sh ou xargs sh ; faux positifs neufs (ligne de tête avec bash x.sh && python3 - <<EOF, /* 2 colonnes */, mot de garde dans le texte) ; cas eval/source/. et règle du chiffre sans test mordant ; corriger « Tout autre /* reste lu » de banc.md et du changelog. Vu par la revue r3 du 26-11 (revues/cadence-L872-code-r3.md). Mesure : sonde de contournement à 0 « rien » sans faux positif sur le rejeu du 25-11.'
-    status: todo
+    status: dropped
     estimate: 1
     planned: { from: 2026-11-27, to: 2026-12-04 }
     created: 2026-11-26
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : fuites « / » du banc : durcissement de détecteur, hors D-46 ; à rouvrir par raf todo si le problème est vécu" }
   - id: L881
     title: "Rapport de séquence : signaler chaque sortie attendue tombée à une étape où les deux bras jouaient le même prompt (bras-A.md des deux côtés, aucune pièce ni référence) — écart de tirage, pas de cadence. Vécu 26-11 (L877) : S8 manquée 2 fois sur 3 par cadence-run avec le même prompt que A. Mesure : le rapport distingue les écarts « même prompt » des écarts « brief cadence »."
-    status: todo
+    status: dropped
     estimate: 1
     planned: { from: 2026-11-27, to: 2026-12-04 }
     created: 2026-11-26
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : rapport de séquence : signalement d'écart de tirage, sans gain mesuré ; à rouvrir par raf todo si le problème est vécu" }
   - id: L882
     title: "Juge du banc : verdict constant sur une même sortie — le 22-11 court r1 le juge met « oui » à S1 (grand D/A au réglage par défaut) pour les deux bras alors que sa preuve dit « lettre ≈ 20 px au réglage par défaut », le 25-11 le même cas vaut « non ». Vu par la revue de L877 le 26-11 (revues/cadence-L877-code.md). Mesure : rejuger les 7 rapports des 22 et 25-11 donne le même verdict à preuve égale."
     status: todo
@@ -4625,9 +4715,12 @@ lots:
     created: 2026-11-26
   - id: L887
     title: "Le brief et les pièces lues survivent-ils à la compaction ? (veille outils #77, idée 2 ; besoin 2). Superpowers v7.0.1 a mesuré qu'un skill tronqué à la compaction avait fait perdre une limite (18 rondes de correction pour 5). Test de banc : forcer une compaction sur une séquence longue de cadence run, compter les consignes du brief v2d respectées et les faits des pièces repris, avant et après. Pas un mécanisme : si une perte est mesurée, ouvrir un lot (raccourcir le brief ou le réinjecter)."
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-26
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : compaction du brief : banc complet coûteux ; rouvrir si le témoin montre des pertes ; à rouvrir par raf todo si le problème est vécu" }
   - id: L888
     title: "Interface de cadence dans l'application Claude Code (D-37) : un panneau à côté de la conversation, en plus de la barre et du panneau des lots du mod cadence-hud. Proposition du lead : (A) la chaîne de chaque lot vivant sur les 6 étapes du parcours (run, porte, revue de code, revue UX, livraison, QA), avec ce qu'il attend, depuis quand, son coût et le sha livrable ; une colonne « à toi » pour les décisions qui attendent Sylvain ; (B) un onglet registre : les demandes ouvertes par projet, leur lot et leur preuve ; (C) des notifications courtes (lot livré, question d'un run, banc rouge, veille à trier). Maquette validée par Sylvain avant le code (L875), skill interface-utilisable. Mesure : Sylvain n'a plus besoin de demander « où en est X » ou « c'est terminé ? » (compté dans les conversations sur 2 semaines, avant et après)."
     status: todo
@@ -4809,19 +4902,28 @@ lots:
     finished: 2026-11-27
   - id: L914
     title: "Mesurer le détecteur d'impeccable (npx impeccable detect <url>, déterministe, sans modèle ; testé le 27-11, reject + watchlist) contre nos défauts connus de libellés qui se chevauchent ou débordent : légende Pression MSL de maritime (version d'avant correctif), et 2-3 autres cas tirés des revues UX. Le lancer en bac à sable (HOME isolé, DO_NOT_TRACK=1) sur ces pages, compter ce que ses règles text-occlusion / text-overflow / clipped-overflow-container attrapent et ce que les sondes de l'ux-reviewer avaient vu. Mesure : s'il attrape un cas raté par nos sondes, proposer de l'ajouter comme contrôle optionnel de l'ux-reviewer (règles « quality » seules) ; sinon, rien et la fiche se ferme"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-27
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : détecteur d'impeccable : outil testé le 27-11 et rejeté (reject + watchlist) ; à rouvrir par raf todo si le problème est vécu" }
   - id: L915
     title: "Inventaire avant/après d'une refonte d'écran (idée de hallmark sloplint --before/--kept, testé le 27-11) : avant un lot visible qui refait un écran existant, relever par Playwright sur la page rendue (SPA comprises) ses liens, champs, boutons et gestionnaires, titres et data-testid ; après le lot, la revue UX compare et nomme chaque élément perdu. hallmark ne le fait que sur du HTML statique, comparaison par ensemble (un lien dupliqué retiré passe inaperçu). Mesure : sur les 5 prochains lots de refonte, éléments perdus trouvés par l'inventaire contre ceux vus par la revue UX ; sans écart, l'idée est retirée"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-27
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : inventaire avant/après de refonte d'écran : mécanisme à mesurer sur 5 lots, sans demande ; à rouvrir par raf todo si le problème est vécu" }
   - id: L916
     title: "Mesurer agent-browser (vercel-labs, CLI Rust, testé le 27-11) contre le MCP Playwright pour la revue QA et UX : même app, même fichier d'attentes, deux qa-reviewer (Sonnet), l'un avec le MCP Playwright, l'autre avec agent-browser par Bash (snapshot -i et read, a11y = axe-core intégré, console, errors ; --cdp vers le Chrome de mini-blue pour le WebGL). Comparer jetons, durée, constats vrais et faux. Mesuré au test : instantané complet aussi lourd que l'ariaSnapshot de Playwright (75 contre 62 Ko, 157 contre 136 Ko), interactif seul 2,9 Ko ; le gain viendrait de -i et de read, pas de l'instantané. Mesure : adopter dans l'agent QA seulement si ≥ 30 % de jetons en moins à constats égaux, sinon rien"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-11-27
+    finished: 2026-11-29
+    notes:
+      - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : agent-browser contre Playwright : deux agents QA à jouer pour un gain annoncé faible (75 contre 62 Ko) ; à rouvrir par raf todo si le problème est vécu" }
   - id: L917
     title: "Correctif bloquant de 2.0.19 (2e refus) : la CI de publication rejouée sur le commit de version est rouge sur test/banc-code-mode-l839.test.ts:89, qui lit changelog.d/L839.md — fragment consommé par la release (ENOENT). Le test doit lire le texte du lot là où il vit après la release (CHANGELOG.md) ; une garde fait échouer tout test qui lit un changelog.d/<lot>.md sans repli. Vécu 27-11 10 h 07, 2e refus de publication de la journée ; mesure : cadence release patch vert du premier coup"
     status: done

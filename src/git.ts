@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { playingDry } from './plan-dry.js';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 
@@ -353,11 +354,13 @@ export const PROGRAM_COMMIT_VAR = 'CADENCE_COMMIT_PROGRAMME';
 
 /** `git commit <args>` fait par un programme de cadence (hooks actifs, marqué `PROGRAM_COMMIT_VAR`) ; lève comme `git`. */
 export function commitAsProgram(cwd: string, args: string[]): string {
+  if (playingDry()) return ''; // revue L893 r2 (B1) : un jeu à blanc ne commite jamais
   return execFileSync('git', ['commit', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, [PROGRAM_COMMIT_VAR]: '1' } });
 }
 
 /** Commit de `paths` seuls (à chemin explicite : le reste de l'index n'y entre pas). Rend le sha court. Lève l'erreur de git (hook refusé compris). */
 export function commitPaths(root: string, paths: string[], message: string): string {
+  if (playingDry()) return 'à blanc'; // revue L893 r2 (B1) : ni index, ni commit pendant un jeu à blanc
   git(root, ['add', '--', ...paths]);
   try {
     commitAsProgram(root, ['-q', '-m', message, '--', ...paths]);

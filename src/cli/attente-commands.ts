@@ -150,6 +150,7 @@ function refuseInternalOptions(command: string, c: EarlyCtx): void {
   if (c.values.vu !== undefined || c.values['vu-depot']) throw new RafError('--vu et --vu-depot sont réservés au plan en attente : la mise en attente d\'une revue les écrit, raf attente appliquer les lit');
   // Revue L841 r1 : --jour n'existe que pour raf demande new ; ailleurs, c'est une option inconnue (une faute de frappe ne passe pas en silence).
   if (c.values.marquer !== undefined) throw new RafError('--marquer est réservé au plan en attente : une livraison sous une porte y met le marquage livré, raf attente appliquer le lit');
+  if (c.values.articles !== undefined) throw new RafError('--articles est réservé au plan en attente : une livraison sous une porte y met l\'article à rafraîchir, raf attente appliquer le lit');
   if (command !== 'demande' && c.values.jour !== undefined) throw new RafError(`option inconnue : --jour (interne à raf demande new) — raf ${command} ne la lit pas`);
   if (command === 'demande' && (c.values.jour !== undefined || c.values.id !== undefined)) {
     throw new RafError('--id et --jour de raf demande new sont réservés au plan en attente : la mise en attente les écrit (le D-n réservé, le jour de la demande), raf attente appliquer les lit');
@@ -189,9 +190,9 @@ export function heldPlanWrite(command: string, argv: string[], c: EarlyCtx, run:
 
 /**
  * Revue L893 r1 (M1) : le marquage livré (`delivered:`) d'une livraison faite pendant qu'une porte, ou un run qui touche le plan, tient le dépôt va dans
- * le plan en attente (`raf deliver --marquer …`) ; rend la ligne qui le dit, ou null quand il s'écrit tout de suite (rejoué par l'attente, dépôt libre).
+ * le plan en attente (`raf deliver --marquer …`), et de même le lot de l'article à rafraîchir (`--articles`, revue r2 M3) ; rend la ligne qui le dit, ou null quand il s'écrit tout de suite (rejoué par l'attente, dépôt libre).
  */
-export function deferredMark(c: EarlyCtx, ids: string[], sha: string): string | null {
+export function deferredMark(c: EarlyCtx, ids: string[], sha: string, option: '--marquer' | '--articles' = '--marquer'): string | null {
   if (applying) return null;
   let holder;
   try {
@@ -200,7 +201,7 @@ export function deferredMark(c: EarlyCtx, ids: string[], sha: string): string | 
     return null;
   }
   if (!holder || !retainedBy(holder, [...commandsOf(readPending(c.root)), 'deliver'], c)) return null;
-  return deferPlanWrite(c.root, holder, ['deliver', '--marquer', ids.join(','), '--sha', sha, '--jour', c.today], c.io.now());
+  return deferPlanWrite(c.root, holder, ['deliver', option, ids.join(','), '--sha', sha, '--jour', c.today], c.io.now());
 }
 
 /** raf attente : les écritures en attente ; raf attente appliquer : les joue (refusé tant que la branche est tenue). */

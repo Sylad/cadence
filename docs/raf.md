@@ -162,9 +162,11 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   its commit would go through the pre-commit too, and the run rebases on it. A gate holds every write. In a session of a wave (`CADENCE_ORCHESTRATED`), `done`, `review` and
   `ux` are refused before that step: their verdict is the lead's, it is never queued to be played later. The `delivered:` mark of
   `cadence deliver` (and of the green line of `cadence verify`) follows the same rule (review L893 r1): held, it is queued as
-  `raf deliver --marquer <lots> --sha <sha> --jour <day>` (internal options, refused outside the pending plan) and applied with the others.
+  `raf deliver --marquer <lots> --sha <sha> --jour <day>` (internal options, refused outside the pending plan) and applied with the others;
+  so does the lot of the article to refresh (`docs.articles`) that a delivery opens or notes, queued as `raf deliver --articles <lots> --sha <sha> --jour <day>` (review L893 r2).
 - Before queuing, the write is checked as if it were played (review L893 r1): it is played in memory, after the writes already
-  pending and in their order, on a plan that is never saved (no plan, archive or `plan.onWrite` written). A write refused there
+  pending and in their order, on a plan that is never saved (no plan, archive or `plan.onWrite` written) and never committed, whatever
+  the queued command is (review L893 r2: the guard sits in the save and in the commit, a queued `deliver --marquer` included). A write refused there
   (unknown lot, a `raf todo` of a lot with commits, a transition `plan.states` refuses, a `move` to an absent lot, a lot already
   started, closed or whose start is already pending…) is refused at once with its reason instead of blocking every write queued
   after it; `raf start L2` then `raf todo L2`, both pending, are valid in that order. `raf demande` keeps its own check (request, state, proof). A queued

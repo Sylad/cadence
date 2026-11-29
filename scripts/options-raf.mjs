@@ -83,5 +83,7 @@ export const OPTIONS_RAF = Object.freeze({
     jour: { type: 'string' },
     // Interne (revue L893 r1) : les lots livrés dont `delivered:` attend que la porte rende le dépôt, rejoué par raf attente appliquer (avec --sha et --jour).
     marquer: { type: 'string' },
+    // Interne (revue L893 r2, M3) : les lots livrés dont l'article à rafraîchir attend de même, rejoué par raf attente appliquer (avec --sha et --jour).
+    articles: { type: 'string' },
     help: { type: 'boolean', short: 'h' },
 });

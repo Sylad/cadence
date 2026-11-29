@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node
 import { dirname, join, relative, resolve } from 'node:path';
 import { dirtyContents } from './git.js';
 import { initialContent } from './plan-init.js';
+import { dryLoaded, playingDry, writeUnlessDry } from './plan-dry.js';
 import { assertFilesUnchanged, assertPlanUnchanged, withPlanLock } from './plan-lock.js';
 import { ON_WRITE_TIMEOUT_MS, failureMessage, noticeHookFiles } from './plan-onwrite.js';
 import { Document, isMap, isSeq, parseDocument, YAMLMap, YAMLSeq } from 'yaml';
@@ -270,13 +271,13 @@ export class Plan {
     return new Plan(path, doc, indentedSeq(text), settings, text);
   }
 
-  /** Le plan tel qu'il est maintenant sur le disque (un script a pu l'écrire depuis la lecture), mêmes réglages. */
+  /** Le plan tel qu'il est maintenant sur le disque (un script a pu l'écrire depuis la lecture), mêmes réglages ; dans un jeu à blanc, le plan gardé en mémoire (revue L893 r2). */
   reloaded(): Plan {
-    return Plan.load(this.path, this.settings);
+    return dryLoaded(this.path, () => Plan.load(this.path, this.settings));
   }
 
   /**
-   * Écrit le plan, puis lance `plan.onWrite` s'il est déclaré. Chemin unique de toutes les écritures (raf, orchestrate, deliver, config set).
+   * Écrit le plan, puis lance `plan.onWrite` s'il est déclaré ; rien pendant un jeu à blanc, quel que soit le chemin qui a chargé ce plan (revue L893 r2, B1). Chemin unique de toutes les écritures (raf, orchestrate, deliver, config set).
    * Sans perte, quelle que soit l'exception : les fichiers d'année (L396) sont écrits AVANT le plan — si le plan ne s'écrit pas ensuite, un lot
    * déplacé est au pire en double, ce que le chargement refuse en le nommant, jamais perdu — et toute exception d'écriture (EACCES, disque plein,
    * commande `plan.onWrite` en échec, L346) remet le plan, les fichiers d'année et les fichiers déclarés tels qu'avant ; l'erreur le dit.
@@ -286,7 +287,7 @@ export class Plan {
 
   save(): void {
     this.writable();
-    withPlanLock(`${this.path}.lock`, (m) => new RafError(m), () => this.saveLocked());
+    if (!playingDry()) withPlanLock(`${this.path}.lock`, (m) => new RafError(m), () => this.saveLocked());
   }
 
   private saveLocked(): void {
@@ -767,8 +768,7 @@ export class Plan {
       entry.flow = true;
       doc.set(ref, entry);
       if (!existsSync(file)) doc.commentBefore = ' Écarts docs.sync acquittés (raf docs-ok) pour un plan tenu par un autre outil, lu par raf check et cadence orchestrate.';
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, doc.toString({ lineWidth: 0 }));
+      writeUnlessDry(file, doc.toString({ lineWidth: 0 }));
       return;
     }
     const node = this.doc.createNode({ date: today, reason: why }) as YAMLMap;

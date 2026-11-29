@@ -596,7 +596,7 @@ async function verifyAll(
 }
 
 /** Ce qu'il faut pour annoncer les lots livrés et rafraîchir leur article : deliver, et `cadence verify` quand il inscrit une ligne verte (L435). */
-export type DeliveredCtx = Pick<DeliverCtx, 'root' | 'plan' | 'today' | 'articles' | 'publicTitle' | 'planCommit' | 'waveId' | 'block' | 'out' | 'err'> & { config?: Pick<DeliverConfig, 'blocks'>; planAt?: (sha: string) => Plan | null; deferMark?: (ids: string[], sha: string) => string | null }; // planAt : le plan au sha livré (L765, voir deliveredIds) ; deferMark : le marquage livré mis en attente quand le dépôt est tenu, null pour l'écrire (revue L893 r1)
+export type DeliveredCtx = Pick<DeliverCtx, 'root' | 'plan' | 'today' | 'articles' | 'publicTitle' | 'planCommit' | 'waveId' | 'block' | 'out' | 'err'> & { config?: Pick<DeliverConfig, 'blocks'>; planAt?: (sha: string) => Plan | null; deferMark?: (ids: string[], sha: string) => string | null; deferArticles?: (ids: string[], sha: string) => string | null }; // planAt : le plan au sha livré (L765, voir deliveredIds) ; deferMark, deferArticles : le marquage livré et le lot de l'article mis en attente quand le dépôt est tenu, null pour les écrire (revues L893 r1, r2)
 
 /**
  * Ce qui suit la ligne verte du journal, depuis la livraison verte précédente `prev` (celle d'AVANT la ligne écrite) : les lots cités

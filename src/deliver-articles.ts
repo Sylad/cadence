@@ -3,12 +3,26 @@ import { openArticleLots } from './articles.js';
 import { commitPaths, dirtyPaths } from './git.js';
 import { PLAN_ACTIONS, planCommitMessage } from './plan-commit.js';
 import type { DeliveredCtx } from './deliver.js';
+import type { Plan } from './plan.js';
+
+/**
+ * Sauve le plan où `touched` (lots d'article ouverts ou notés) vient d'être posé ; rend false quand le dépôt est tenu (revue L893 r2, M3) : comme
+ * `delivered:`, l'ouverture attend que la porte (ou le run qui touche le plan) rende le dépôt, rien n'est écrit et la ligne d'attente est dite.
+ */
+function saved(ctx: DeliveredCtx, plan: Plan, touched: string[], ids: string[], sha: string): boolean {
+  if (touched.length === 0) return true;
+  const deferred = ctx.deferArticles?.(ids, sha);
+  if (deferred) ctx.out(`article à rafraîchir : ${touched.join(', ')} — ${deferred}`);
+  else plan.save();
+  return !deferred;
+}
 
 /**
  * Livraison verte (L144) : les lots livrés dont le titre est public changent ce que les articles externes racontent, on ouvre
  * donc le lot qui les rafraîchit. Le plan est commité (L388 pendant une vague, L420 aussi hors vague : le livreur lancé à la main le laissait modifié) avec les fichiers que produit `plan.onWrite`, avec
  * le gabarit `plan.commit` (sans la vague hors vague), pour ne pas laisser le plan modifié dans l'arbre — sauf si le plan ou ces fichiers l'étaient
  * déjà avant l'écriture (le lead y a des modifications que ce commit emporterait). Une erreur ici ne défait pas une livraison déjà faite.
+ * Dépôt tenu (revue L893 r2, M3) : ni plan écrit ni commit, l'ouverture va dans le plan en attente (`ctx.deferArticles`).
  */
 export function refreshArticles(ctx: DeliveredCtx, ids: string[], sha: string): void {
   if (!ctx.plan || !ctx.articles?.length || !ids.length) return;
@@ -28,9 +42,9 @@ export function refreshArticles(ctx: DeliveredCtx, ids: string[], sha: string): 
       sha,
       today: ctx.today,
     });
-    for (const w of r.warnings) ctx.err(`deliver : ${w}`);
-    if (r.opened.length || r.noted.length) plan.save();
     const touched = [...r.opened, ...r.noted];
+    if (!saved(ctx, plan, touched, ids, sha)) return;
+    for (const w of r.warnings) ctx.err(`deliver : ${w}`);
     let state = 'plan modifié, à commiter';
     if (touched.length && wasDirty) {
       state = 'plan déjà modifié avant la livraison, non commité : à commiter avec vos modifications';

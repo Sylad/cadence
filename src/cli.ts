@@ -217,7 +217,7 @@ const WITH_PLAN: Record<string, (c: Ctx) => number | Promise<number>> = {
   gantt: cmdGantt,
   hook: cmdHook,
   session: cmdSession,
-  deliver: (c) => (c.values.marquer !== undefined ? cmdMarquer(c) : c.values.constat ? cmdConstat(c) : cmdDeliver(c)),
+  deliver: (c) => (c.values.marquer !== undefined || c.values.articles !== undefined ? cmdMarquer(c) : c.values.constat ? cmdConstat(c) : cmdDeliver(c)),
   verify: cmdVerify,
   eval: cmdEval,
   skills: cmdSkills,

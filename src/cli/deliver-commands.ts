@@ -21,6 +21,7 @@ import { sharedStateDir } from '../state.js';
 import { type Ctx, type EarlyCtx, type Io, planFileIn } from './context.js';
 import { deferredMark } from './attente-commands.js';
 import { markDelivered } from '../deliver-mark.js';
+import { refreshArticles } from '../deliver-articles.js';
 
 /**
  * Ce qu'une livraison verte annonce et ouvre (lots livrés, article à rafraîchir, L144) : pour `cadence deliver` et pour la ligne verte
@@ -31,15 +32,18 @@ function deliveredEffects(p: { root: string; configPath: string; planPath: strin
   const publicTitle = (lot: Lot) => lot.public ?? (lot.visible ? loadEntries(newsDir).find((e) => e.lots.includes(lot.id))?.title : undefined);
   const plan = existsSync(p.planPath) ? p.loadPlan() : null;
   return { root, plan, today: p.today, articles: readDocsConfig(configPath).articles, publicTitle, planCommit: readPlanConfig(configPath, root)?.commit, waveId: p.waveId, out: io.out, err: io.err,
-    deferMark: early ? (ids, sha) => deferredMark(early, ids, sha) : undefined };
+    deferMark: early ? (ids, sha) => deferredMark(early, ids, sha) : undefined,
+    deferArticles: early ? (ids, sha) => deferredMark(early, ids, sha, '--articles') : undefined };
 }
 
 /** Revue L893 r1 : `raf deliver --marquer L1,L2 --sha <sha> --jour <jour>`, le marquage livré mis en attente par une livraison, rejoué par raf attente appliquer. */
 export function cmdMarquer(c: Ctx): number {
   const { values, io, root, configPath, planPath, loadPlan, newsDir } = c;
-  if (values.sha === undefined || values.jour === undefined) throw new RafError('deliver --marquer : --sha et --jour viennent du plan en attente');
+  if (values.sha === undefined || values.jour === undefined) throw new RafError('deliver --marquer, --articles : --sha et --jour viennent du plan en attente');
   const effects = deliveredEffects({ root, configPath, planPath, loadPlan, newsDir, today: values.jour as Day, waveId: undefined, io });
-  markDelivered(effects, values.marquer!.split(','), values.sha);
+  if (values.marquer !== undefined) markDelivered(effects, values.marquer.split(','), values.sha);
+  // Revue L893 r2 (M3) : `raf deliver --articles L1,L2 --sha <sha> --jour <jour>`, le lot de l'article à rafraîchir mis en attente de même.
+  if (values.articles !== undefined) refreshArticles(effects, values.articles.split(','), values.sha);
   return 0;
 }
 

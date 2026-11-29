@@ -13,13 +13,12 @@ import { dossierTemp } from './temp.js';
 const FOND = join(import.meta.dirname, 'fond');
 const PLAFOND = 60_000;
 
-/** Faux claude : commite un fichier propre à son worktree (deux runs ne se gênent pas à l'intégration) et rend l'id de --session-id. */
+/** Faux claude : commite un fichier propre à son worktree et rend l'id de --session-id. Les deux runs s'intègrent ensemble : le verrou d'intégration
+ * du dépôt les sérialise (L865, qui retire l'attente du second ajoutée ici par L773 et rouge sous charge, L774). */
 function fauxClaudeUnique(): string {
   const bin = join(dossierTemp('fond-l773-bin-'), 'claude');
   writeFileSync(bin, `#!/bin/bash
 sid=; prec=; for a in "$@"; do [ "$prec" = --session-id ] && sid=$a; prec=$a; done
-# le second attend que le premier soit intégré : deux intégrations simultanées dans un même arbre principal sont hors du sujet de ce test
-case "$*" in *second*) for i in $(seq 300); do git -C "$(dirname "$PWD")/../projet" log --format=%s | grep -q '^ajoute fait-' && break; sleep 0.1; done; sleep 1;; esac
 f="fait-$(basename "$PWD").txt"; echo ok > "$f"; git add -A; git -c user.email=t@t -c user.name=t commit -qm "ajoute $f"
 printf '{"session_id":"%s","total_cost_usd":0,"result":"=== FINI ===\\\\nfini","subtype":"success"}' "$sid"
 `);
@@ -57,7 +56,9 @@ describe('un journal par run --fond, nommé d\'après l\'id du run (L773, issue 
       expect(e.etat, e.detail).toBe('integre');
       const autre = lances.find((x) => x !== l)!, texte = readFileSync(l.journal, 'utf8');
       expect(texte).toContain(`cadence run ${l.id} : integre`); // sa propre ligne de fin
-      expect(texte).not.toContain(autre.id); // rien de l'autre run
+      // rien de l'autre run : ni ses lignes, ni son worktree ; L865 : le nommer (attente de son verrou d'intégration, rebase sur son fichier) est permis
+      expect(texte).not.toContain(`cadence run ${autre.id}`);
+      expect(texte).not.toContain(`.cadence-run/projet-${autre.id}`);
     }
     const journaux = readdirSync(join(dirname(repo), '.cadence-run')).filter((f) => f.startsWith('fond-'));
     expect(journaux.sort()).toEqual(lances.map((l) => `fond-${l.id}.log`).sort());

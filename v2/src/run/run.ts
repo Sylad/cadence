@@ -29,6 +29,7 @@ import { avecMesure, lignesSensibles, type Sensible } from './rejeu.js'; // L842
 import { etapeTests, lirePorteRapide as lireTestsTouches, type PorteRapide } from '../../../scripts/porte-rapide.mjs'; // L838 : run.fastGate, les tests touchés seulement
 import { consigneNouveautes, entreesQuiCitent, ligneNouveautes, lotVisible } from '../../../scripts/nouveautes-du-run.mjs'; // L794 : entrée Nouveautés d'un lot visible
 import { avancerSurDerives, commiterStart, lignesDerives } from './derives.js'; // L923 : un fichier dérivé du plan n'empêche plus l'intégration ; L796 (3)
+import { gitAvecReessai, sousVerrouIntegration } from './integration.js'; // L865 : intégration sérialisée par dépôt, verrou git réessayé
 import { debutProcessus, inscrireCreneau, occupantVivant, prendreVerrou, rendreVerrou, roleVerrou } from '../verrou.js';
 
 /** D-15 : le run reprend une minute après l'heure de remise à zéro annoncée, relit son état au plus tard toutes les 10 min (une reprise par --reponse arrête
@@ -312,7 +313,7 @@ function rebaser(e: Etat, o: Opts, cible: string): Etat | null {
 }
 
 /** Avance rapide de la cible sur la branche du run : null si faite, sinon la raison, et si la cible a bougé depuis `cible` (un rebase de plus la règle). */
-function avancer(e: Etat, br: string, cible: string): { avance: boolean; raison: string } | null {
+function avancer(e: Etat, br: string, cible: string, out: (l: string) => void): { avance: boolean; raison: string } | null {
   if (git(e.repo, 'rev-parse', e.cible) !== cible) return { avance: true, raison: `${e.cible} a avancé pendant la porte` };
   const actuelle = essaiGit(e.repo, 'symbolic-ref', '-q', '--short', 'HEAD').stdout.trim();
   if (actuelle === e.cible) {
@@ -321,14 +322,18 @@ function avancer(e: Etat, br: string, cible: string): { avance: boolean; raison:
     const locales = fichiersNonCommites(e.repo) ?? [], dossiers = locales.filter((f) => f.endsWith('/'));
     const sales = fichiersGit(e.repo, 'diff', '--name-only', cible, br).filter((t) => locales.includes(t) || (dossiers.some((d) => t.startsWith(d)) && existsSync(join(e.repo, t))));
     // L923 : des fichiers dérivés du plan seuls sont régénérés après l'avance rapide ; tout autre fichier garde le refus de L723
-    if (sales.length) return avancerSurDerives(e.repo, sales, { avancer: () => essaiGit(e.repo, 'merge', '-q', '--ff-only', br).status === 0, aAvance: () => git(e.repo, 'rev-parse', e.cible) !== cible,
+    if (sales.length) return avancerSurDerives(e.repo, sales, { avancer: () => gitAvecReessai(e.repo, ['merge', '-q', '--ff-only', br], out).status === 0, aAvance: () => git(e.repo, 'rev-parse', e.cible) !== cible,
       dire: (l) => { e.derives = l; }, refus: () => ({ avance: false, raison: `modifications non commitées dans l'arbre principal (${e.repo}) sur des fichiers que le run modifie aussi : ${nommerFichiers(sales)}. `
       + `Commite-les ou mets-les de côté, puis : cadence run --reponse ${e.id} "intègre"` }) });
   }
-  const m = actuelle === e.cible ? essaiGit(e.repo, 'merge', '-q', '--ff-only', br) : essaiGit(e.repo, 'fetch', '-q', '.', `${br}:${e.cible}`);
+  // L865 : un index.lock ou une ref verrouillée par un autre processus (le lead qui commite) est réessayé avant de rendre le lot
+  const m = gitAvecReessai(e.repo, actuelle === e.cible ? ['merge', '-q', '--ff-only', br] : ['fetch', '-q', '.', `${br}:${e.cible}`], out);
   return m.status === 0 ? null : { avance: git(e.repo, 'rev-parse', e.cible) !== cible, raison: `${m.stderr}`.trim() || 'avance rapide impossible' };
 }
 
+/** L865 : l'avance rapide sous le verrou d'intégration du dépôt ; un autre run qui intègre est attendu (borné), au-delà le lot est rendu en le nommant. */
+const integrer = (e: Etat, br: string, cible: string, out: (l: string) => void) =>
+  sousVerrouIntegration(e.repo, e.id, out, () => avancer(e, br, cible, out), (raison) => ({ avance: false, raison }));
 /** Revue r1 (M1) : « disjoint » ne compare que des chemins ; un test, un module importé, package.json ou v2/budget.json arrivés changent ce que la porte juge.
  * Seuls le plan et le registre des demandes, que la porte ne lit jamais, laissent intégrer sans la rejouer. */
 const dePlan = (f: string) => f === '.cadence/raf.yaml' || f.startsWith('docs/plan/') || f.startsWith('.cadence/demandes/');
@@ -387,7 +392,7 @@ function suite(e: Etat, o: Opts): Etat {
       ouvrirCorrection(e, p.sortie, o.out);
       if (!session(e, `La porte ${quelleSuite(e)} est rouge après ton travail :\n${p.sortie}\nCorrige la cause (sans affaiblir aucun test), commite, ${CONSIGNE_FINI}.`, o, false, SUJET_CORRECTION)) return fin(e, o);
     }
-    let refus = avancer(e, br, cible), rejouer = false;
+    let refus = integrer(e, br, cible, o.out), rejouer = false;
     // L796 : la cible a avancé sur des fichiers disjoints : rebase ; plan ou registre seuls, avance rapide sans porte ; sinon porte rejouée sur le sha rebasé,
     // sans compter parmi les rebases de L723 (un commit disjoint ne rend plus le lot, il coûte une porte)
     while (refus?.avance && disjoints < DISJOINTS_MAX) {
@@ -396,7 +401,7 @@ function suite(e: Etat, o: Opts): Etat {
       disjoints++;
       e.cible_avancee = [...(e.cible_avancee ?? []), a]; sauver(e); o.out(cibleAvancee(e, a));
       if (!a.plan_seul) { rejouer = true; break; }
-      cible = a.sur; refus = avancer(e, br, cible);
+      cible = a.sur; refus = integrer(e, br, cible, o.out);
     }
     if (rejouer) continue;
     if (!refus) break;
@@ -414,7 +419,7 @@ function suite(e: Etat, o: Opts): Etat {
     ...(regenere.length ? [`fichiers générés régénérés par le run avant la porte (run.regenerate, L781) : commit ${regenere.join(', ')}`] : [])].join('\n');
   const registre = registreOuvert(e.worktree);
   noterNouveautes(e);
-  retirerRun(e);
+  sousVerrouIntegration(e.repo, e.id, o.out, () => retirerRun(e), () => retirerRun(e)); // L865 : branch -D et worktree prune écrivent les refs du dépôt
   return fin(e, o, registre);
 }
 

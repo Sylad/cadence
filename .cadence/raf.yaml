@@ -5113,6 +5113,11 @@ lots:
     status: todo
     estimate: 2
     created: 2026-11-29
+  - id: L948
+    title: "raf drop écrit le plan de main pendant qu'un cadence run tient la branche, alors que raf add et raf demande sont mis en attente (plan-en-attente.yaml) — vécu le 29-11 à 11 h 33, 34 drops du tri D-48 écrits et commités sur main pendant le run 20261129102446-2302268 de L943 ; mesure : toute écriture de raf (drop, todo, note, status, review, ux) suit la même règle d'attente, un test par commande"
+    status: todo
+    estimate: 1
+    created: 2026-11-29
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

@@ -4300,10 +4300,12 @@ lots:
       - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L820 (suites mineures de L795 sur le même comptage de jetons), titre recopié en note de L820" }
   - id: L822
     title: "L822 La CI de cadence a le défaut de l'issue #72 : .github/workflows/tests.yml:74 lance npm run qualite -- --contre origin/main sur un push à main, donc compare la base de scripts/qualite.mjs à elle-même. Attendu : la même recette que L811 (commit d'avant le push, base de la PR, replis), test qui rejoue le cas."
-    status: doing
+    status: done
     estimate: 1
     created: 2026-11-24
     started: 2026-11-29
+    review: { date: 2026-11-29, verdict: "conforme (passe 2, f5e81289) — bilans/2026-11-29/L822-code.md", commit: f5e81289a6b340056e0d552ae2bfdbd0f2f9bcdd }
+    finished: 2026-11-29
   - id: L823
     title: "L823 Cliquet qualité étendu à v2/ (cadence 2 : run, banc) et aux plugins : eslint.config ne couvre que src, bin et scripts ; v2/src/run/run.ts fait 559 lignes et v2/src/bench/cli.ts 473 (seuil max-lines 400) sans être mesurés. Attendu : v2/src/** (et plugins/*/hooks) dans la mesure de scripts/qualite.mjs, base figée à l'existant (rien ne peut empirer), même porte et même CI ; ne change aucun code de v2/ (pas de banc requis)"
     config: true
@@ -5303,6 +5305,11 @@ lots:
     created: 2026-11-29
   - id: L954
     title: "Suite de L910 (revue 29-11) : src/repo-held.ts:188 dit « le plan est modifié, à commiter » quand l'attente n'a écrit que le registre, déjà commité — taire ce message dans ce cas ; mesure : test d'une attente qui n'écrit qu'une demande"
+    status: todo
+    estimate: 1
+    created: 2026-11-29
+  - id: L955
+    title: "Cliquet de la CI (suite de L822) : une panne de l'API des runs passe inaperçue — émettre une annotation ::warning:: quand l'étape se replie sur le tag ou le parent, et vérifier sur le premier run réel la ligne « Dernier run vert : <sha> » (revue passe 2 du 29-11)"
     status: todo
     estimate: 1
     created: 2026-11-29

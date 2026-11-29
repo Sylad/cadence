@@ -1,6 +1,7 @@
 // Le plan en attente (L695, D-9) : toute écriture de raf (L722, L779 pour start, L893 pour drop, todo, status…) sur une branche tenue par un programme, puis
 // `raf attente [appliquer]` ; L893 : sous un cadence run dont le worktree ne touche pas ce qu'elle écrit, elle passe tout de suite.
 import { carryRenumbered, checkRegistryWrite, deferNewDemande, isRegistryWrite } from './demande-commands.js';
+import { commitRegistryWrites, registryDirt } from './demande-commit.js';
 import { reviewedAt, seenArgs } from './gates.js';
 import { dirname } from 'node:path';
 import { ARCHIVE_DIR } from '../archive.js';
@@ -77,8 +78,29 @@ function staleStart(argv: string[], c: EarlyCtx): string | null {
   return null;
 }
 
-/** Joue les écritures en attente avec `run` (des commandes synchrones : add, note, start, done, review, ux, demande) ; un start sans objet est retiré sans être joué. */
+/** Le gabarit `plan.commit` du projet, ou undefined (le message par défaut) ; un cadence.yaml illisible ne bloque pas l'application. */
+function planCommitTemplate(c: EarlyCtx): string | undefined {
+  try {
+    return buildCtx({ ...c, command: 'show', io: { ...c.io, notice: () => {}, err: () => {} } }).planConfig?.commit;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Joue les écritures en attente avec `run` (des commandes synchrones : add, note, start, done, review, ux, demande) ; un start sans objet est retiré sans être joué.
+ * L910 : les entrées du registre qu'elles créent ou modifient sont commitées aussitôt (le plan reste à commiter par le lead, comme avant).
+ */
 function apply(c: EarlyCtx, run: Run): number {
+  const before = registryDirt(c.root);
+  try {
+    return applyEach(c, run);
+  } finally {
+    for (const l of commitRegistryWrites(c.root, before, planCommitTemplate(c))) c.io.out(l);
+  }
+}
+
+function applyEach(c: EarlyCtx, run: Run): number {
   applying = true;
   try {
     return applyPending(c.root, (argv, later) => {
@@ -146,6 +168,10 @@ function checked(command: string, argv: string[], c: EarlyCtx, run: Run): string
 
 /** Les options que seule la mise en attente écrit : --vu et --vu-depot d'une revue (L722), --id et --jour d'un raf demande new (L841). */
 function refuseInternalOptions(command: string, c: EarlyCtx): void {
+  // L910 : --lot et --precision n'appartiennent qu'à raf demande new ; ailleurs, une option inconnue (raf add --lot serait sinon ignoré en silence).
+  for (const k of ['lot', 'precision'] as const) {
+    if (c.values[k] !== undefined && !(command === 'demande' && c.rest[0] === 'new')) throw new RafError(`option inconnue : --${k} (seul raf demande new la lit) — raf ${command} ne la lit pas`);
+  }
   if (applying) return;
   if (c.values.vu !== undefined || c.values['vu-depot']) throw new RafError('--vu et --vu-depot sont réservés au plan en attente : la mise en attente d\'une revue les écrit, raf attente appliquer les lit');
   // Revue L841 r1 : --jour n'existe que pour raf demande new ; ailleurs, c'est une option inconnue (une faute de frappe ne passe pas en silence).

@@ -1,6 +1,7 @@
 // Le registre des demandes (L722) : raf demande lit .cadence/demandes/D-<n>.json et y écrit une précision datée, un état et sa preuve, ou un lot rattaché,
 // sans retoucher le texte d'origine. Sur une branche tenue par un programme, l'écriture va dans le plan en attente comme raf note (attente-commands.ts).
 // L841 (issue 74 du compte pro) : raf demande new "<texte>" crée l'entrée D-<n suivant> ; en attente, le D-n est réservé tout de suite.
+// L910 (même issue, absorbe L831) : --lot et --precision à la création ; l'entrée créée ou modifiée depuis l'attente est commitée (attente-commands.ts).
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -14,7 +15,7 @@ const DEMANDES = join('.cadence', 'demandes');
 const STATES = ['ouverte', 'livrée', 'vérifiée', 'abandonnée'] as const;
 // Les états tapés sans accent sont acceptés : « livree » est « livrée ».
 const STATE_OF: Record<string, (typeof STATES)[number]> = Object.fromEntries(STATES.flatMap((s) => [[s, s], [s.normalize('NFD').replace(/\p{M}/gu, ''), s]]));
-const USAGE = 'usage : raf demande [new "texte" | <D-n> [precision "texte" | etat ouverte|livrée|vérifiée|abandonnée ["preuve ou raison"] | lot <id>]]';
+const USAGE = 'usage : raf demande [new "texte" [--lot L12]… [--precision "texte"]… | <D-n> [precision "texte" | etat ouverte|livrée|vérifiée|abandonnée ["preuve ou raison"] | lot <id>]]';
 
 interface Entry { id: string; texte: string; date?: string; etat: string; preuve?: string | null; lots?: string[]; precisions?: { date: string; texte: string }[]; [k: string]: unknown }
 
@@ -149,6 +150,20 @@ function newText(rest: string[]): string {
   return text;
 }
 
+/**
+ * L910 : les lots (--lot, chacun une fois, dans l'ordre tapé) et les précisions (--precision, non vides) d'un raf demande new. Le lot n'est pas cherché
+ * dans le plan : un lot encore en attente (raf add mis en attente avant) est accepté, comme par raf demande <D-n> lot <id>.
+ */
+function newExtras(c: Pick<EarlyCtx, 'values'>): { lots: string[]; precisions: string[] } {
+  const lots = c.values.lot ?? [], precisions = c.values.precision ?? [];
+  if (lots.some((l) => !l.trim() || /\s/.test(l))) throw new RafError(`--lot invalide : « ${lots.find((l) => !l.trim() || /\s/.test(l))} » (un identifiant de lot par --lot) — ${USAGE}`);
+  if (precisions.some((p) => !p.trim())) throw new RafError(`--precision vide — ${USAGE}`);
+  return { lots: [...new Set(lots)], precisions };
+}
+
+/** Les options --lot et --precision d'une écriture mise en attente, sous la forme --opt=valeur : une valeur qui commence par « - » reste une valeur. */
+const extraArgs = ({ lots, precisions }: ReturnType<typeof newExtras>) => [...lots.map((l) => `--lot=${l}`), ...precisions.map((p) => `--precision=${p}`)];
+
 /** La ligne « Noté D-n : … » : la première ligne du texte, « … » quand il en a d'autres. */
 const noted = (id: string, text: string) => `Noté ${id} : ${text.split('\n')[0]}${text.includes('\n') ? ' …' : ''}`;
 
@@ -157,11 +172,11 @@ const noted = (id: string, text: string) => `Noté ${id} : ${text.split('\n')[0]
  * de la demande (`--id`, `--jour`, internes) ; le texte passe après « -- », mot pour mot, même s'il commence par « - ».
  */
 export function deferNewDemande(c: EarlyCtx, holder: Holder): string {
-  const text = newText(c.rest);
+  const text = newText(c.rest), extras = extraArgs(newExtras(c));
   let id = '';
   const line = deferPlanWrite(c.root, holder, (pending) => {
     id = nextId(c.root, pending, holder);
-    return ['demande', 'new', '--id', id, '--jour', c.today, '--', text];
+    return ['demande', 'new', '--id', id, '--jour', c.today, ...extras, '--', text];
   }, c.io.now());
   return `${noted(id, text)} — ${line}`;
 }
@@ -171,26 +186,36 @@ export function deferNewDemande(c: EarlyCtx, holder: Holder): string {
  * elle garde le D-n réservé et le jour de la demande ; un numéro pris entre-temps (un run qui l'a intégré) passe au suivant, et la ligne le dit.
  */
 function createDemande(c: EarlyCtx): number {
-  const text = newText(c.rest);
+  const text = newText(c.rest), extras = newExtras(c);
   const date = c.values.jour ?? c.today;
   if (!isDay(date)) throw new RafError(`--jour invalide : ${date} (attendu AAAA-MM-JJ)`);
   const reserved = c.values.id;
   if (reserved !== undefined && !isId(reserved)) throw new RafError(`--id invalide : ${reserved} (attendu D-<n>)`);
   mkdirSync(join(c.root, DEMANDES), { recursive: true });
-  for (let id = reserved ?? nextId(c.root, readPending(c.root)); ; id = nextId(c.root, readPending(c.root))) {
-    const e: Entry = { id, texte: text, date, etat: 'ouverte', preuve: null, precisions: [] };
-    try {
-      writeFileSync(fileOf(c.root, id), `${JSON.stringify(e, null, 1)}\n`, { flag: 'wx' });
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === 'EEXIST') continue;
-      throw err;
-    }
-    const moved = reserved && reserved !== id ? ` (${reserved}, réservée, a été prise entre-temps dans le registre)` : '';
-    if (reserved && reserved !== id) renumbered.set(reserved, id);
-    c.io.out(`${noted(id, text)}${moved} — ${DEMANDES}/${id}.json créé, à commiter`);
-    return 0;
+  let id = reserved ?? nextId(c.root, readPending(c.root));
+  while (!created(c.root, newEntry(id, text, date, extras))) id = nextId(c.root, readPending(c.root));
+  const moved = reserved && reserved !== id ? ` (${reserved}, réservée, a été prise entre-temps dans le registre)` : '';
+  if (reserved && reserved !== id) renumbered.set(reserved, id);
+  c.io.out(`${noted(id, text)}${attachedLots(extras.lots)}${moved} — ${DEMANDES}/${id}.json créé, à commiter`);
+  return 0;
+}
+
+/** L910 : `lots` seulement quand --lot est donné (une entrée sans lot garde la forme des entrées écrites à la main) ; les précisions datées du jour de la demande. */
+const newEntry = (id: string, texte: string, date: string, { lots, precisions }: ReturnType<typeof newExtras>): Entry =>
+  ({ id, texte, date, etat: 'ouverte', preuve: null, ...(lots.length ? { lots } : {}), precisions: precisions.map((p) => ({ date, texte: p })) });
+
+/** Écrit l'entrée si son fichier n'existe pas encore ; false quand le numéro est déjà pris. */
+function created(root: string, e: Entry): boolean {
+  try {
+    writeFileSync(fileOf(root, e.id), `${JSON.stringify(e, null, 1)}\n`, { flag: 'wx' });
+    return true;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'EEXIST') return false;
+    throw err;
   }
 }
+
+const attachedLots = (lots: string[]) => (lots.length ? ` (lot${lots.length > 1 ? 's' : ''} ${lots.join(', ')})` : '');
 
 /** L'écriture appliquée à l'entrée lue (en mémoire) : ce qu'elle dit, null si rien ne change ; une écriture invalide est refusée. */
 function written(e: Entry, what: string, args: string[], today: string): string | null {
@@ -202,6 +227,7 @@ function written(e: Entry, what: string, args: string[], today: string): string 
 export function checkRegistryWrite(c: EarlyCtx): void {
   if (c.rest[0] === 'new') {
     newText(c.rest);
+    newExtras(c);
     return;
   }
   const [id, what, ...args] = c.rest as [string, string, ...string[]];

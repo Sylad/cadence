@@ -29,6 +29,8 @@ export const PLAN_ACTIONS = {
   planned: (n: number) => `${n} fenêtre(s) prévue(s) posée(s)`,
   /** `cadence deliver` (L469) : les lots terminés que la livraison verte marque livrés (`delivered:`). */
   delivered: 'marqué livré',
+  /** L910 : les entrées du registre des demandes créées ou modifiées en jouant le plan en attente ({lot} : leurs D-n). */
+  registryApplied: 'registre des demandes écrit depuis le plan en attente',
   reviewRecorded: 'revue de code enregistrée',
   /** `raf ux <lot>` ne commite pas : l'action de la commande de commit qu'il propose (L509). */
   uxRecorded: 'verdict UX enregistré',

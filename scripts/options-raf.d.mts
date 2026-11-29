@@ -76,6 +76,8 @@ export declare const OPTIONS_RAF: {
   readonly vu: { readonly type: 'string' };
   readonly 'vu-depot': { readonly type: 'string'; readonly multiple: true };
   readonly jour: { readonly type: 'string' };
+  readonly lot: { readonly type: 'string'; readonly multiple: true };
+  readonly precision: { readonly type: 'string'; readonly multiple: true };
   readonly marquer: { readonly type: 'string' };
   readonly articles: { readonly type: 'string' };
   readonly help: { readonly type: 'boolean'; readonly short: 'h' };

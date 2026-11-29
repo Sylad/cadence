@@ -85,13 +85,38 @@ source_ici() {
   case $s in "~/"*|"~") s=$HOME${s#\~} ;; '$HOME/'*|'$HOME') s=$HOME${s#\$HOME} ;; "{{RACINE}}"*) s=$RACINE${s#\{\{RACINE\}\}} ;; esac
   printf '%s' "$s"
 }
-# L943 : textes d'étape (demande.md, reponses.md) qui citent $HOME/… en dur : seul sequence.yaml est réécrit là-bas, eux arriveraient tels quels
+# L943 : textes qu'un bras ou un juge lit : demandes et réponses des bancs et des étapes, mesure des juges. Là-bas, la racine du banc y est
+# réécrite (banc-mini-blue-distant.sh) ; un autre chemin de ce home (/home/<Big-Blue>/projects/…) arriverait tel quel, introuvable.
 # (banc complet du 28-11 : la pièce d'aether-b68 citée en /home/<Big-Blue>/bench-cadence/…, le bras A ne l'a pas trouvée)
-textes_figes() {
+textes_lus() {
   local f
-  for f in "$RACINE"/sequences/*/etapes/*/*.md; do [ -f "$f" ] && grep -qF -- "$HOME/" "$f" && printf '%s ' "${f#"$RACINE"/}"; done
+  for f in "$RACINE"/bancs/*/demande.md "$RACINE"/bancs/*/reponses.md "$RACINE"/sequences/*/etapes/*/*.md "$RACINE"/secrets/*/mesure.md "$RACINE"/secrets/sequences/*/mesure.md; do
+    [ -f "$f" ] && printf '%s\n' "$f"
+  done
   return 0
 }
+# cite_hors_racine <fichier> : 0 si le fichier cite un chemin sous $HOME/ qui n'est pas sous la racine du banc
+cite_hors_racine() {
+  awk -v h="$HOME/" -v r="${RACINE%/}" '{
+    s = $0
+    while ((i = index(s, h)) > 0) {
+      p = i > 1 ? substr(s, i - 1, 1) : ""; t = substr(s, i); match(t, /^[^[:space:]"'"'"'`()<>,;|&*]+/); c = substr(t, 1, RLENGTH); sub(/[.:!?]+$/, "", c)
+      if (p !~ /[A-Za-z0-9._\/~-]/ && c != r && index(c, r "/") != 1) { trouve = 1; exit }
+      s = substr(s, i + length(h))
+    }
+  } END { exit trouve ? 0 : 1 }' "$1"
+}
+textes_figes() {
+  local f
+  while read -r f; do [ -n "$f" ] && cite_hors_racine "$f" && printf '%s ' "${f#"$RACINE"/}"; done < <(textes_lus)
+  return 0
+}
+# sources des bancs et séquences, telles qu'écrites (une par ligne, sans doublon)
+sources_ecrites() {
+  cat "$RACINE"/bancs/*/banc.yaml "$RACINE"/sequences/*/sequence.yaml 2>/dev/null | sed -n 's/^source:[[:space:]]*//p' | sed "s/^[\"']//; s/[\"'][[:space:]]*\$//; s/[[:space:]]*\$//" | sort -u
+}
+# L943 : une source relative (à la séquence, ou {{SEQUENCE}}/…) ne se bundle pas d'ici : git la lirait depuis le dossier courant du script
+sources_relatives() { sources_ecrites | grep -vE '^(/|~(/|$)|\$HOME(/|$)|\{\{RACINE\}\})' | tr '\n' ' ' || true; }
 
 referentiel() { # chemins relatifs à la racine du banc
   local f
@@ -133,9 +158,10 @@ lance() {
   done
   [ $# -gt 0 ] || [ -n "$COMMANDE" ] || usage
   [ -f "$RACINE/bras.yaml" ] || { echo "banc-mini-blue : $RACINE/bras.yaml absent (racine du banc : BENCH_ROOT)" >&2; exit 2; }
-  local figes; figes=$(textes_figes)
-  [ -z "$figes" ] || { echo "banc-mini-blue : rien envoyé, ces textes de séquence citent un chemin de cette machine ($HOME/…), introuvable sur mini-blue (L943) ;" \
-    "écrire {{SEQUENCE}}/… (dossier de la séquence) ou {{RACINE}}/… (racine du banc) : $figes" >&2; exit 2; }
+  local figes rel; figes=$(textes_figes); rel=$(sources_relatives)
+  [ -z "$figes" ] || { echo "banc-mini-blue : rien envoyé, ces textes citent un chemin de cette machine ($HOME/…) hors de la racine du banc, introuvable sur mini-blue (L943) ;" \
+    "écrire {{BANC}}/… (dossier du banc), {{SEQUENCE}}/… (dossier de la séquence) ou {{RACINE}}/… (racine du banc), ou y placer le fichier : $figes" >&2; exit 2; }
+  [ -z "$rel" ] || { echo "banc-mini-blue : rien envoyé, source relative, impossible à envoyer vers mini-blue (L943) ; écrire ~/…, \$HOME/…, {{RACINE}}/… ou un absolu : $rel" >&2; exit 2; }
   local j c
   for j in $(ls "$JOBS" 2>/dev/null); do
     [ ! -f "$JOBS/$j/recupere" ] || continue
@@ -163,7 +189,7 @@ lance() {
     d=$(source_ici "$s")   # L943 : ~/…, $HOME/… et {{RACINE}}/… résolus ici ; .chemin garde le texte écrit, que resourcer remplace là-bas
     if ! git -C "$d" rev-parse --git-dir >/dev/null 2>&1; then echo "banc-mini-blue : source $s absente ou hors git, ses bancs échoueront là-bas" >&2; continue; fi
     n=$((n + 1)); git -C "$d" bundle create -q "$L/envoi/sources/$n.bundle" --exclude=refs/stash --all; printf '%s' "$s" > "$L/envoi/sources/$n.chemin"
-  done < <(cat "$RACINE"/bancs/*/banc.yaml "$RACINE"/sequences/*/sequence.yaml 2>/dev/null | sed -n 's/^source:[[:space:]]*//p' | sed "s/^[\"']//; s/[\"'][[:space:]]*\$//; s/[[:space:]]*\$//" | sort -u)
+  done < <(sources_ecrites)
   q() { printf '%s=%q\n' "$1" "$2"; }
   {
     q NOM_JOB "$JOB"; q SHA "$SHA"; q EMPREINTE "$EMP"; q DEPOT_BB "$DEPOT"; q RACINE_BB "$RACINE"; q COMMANDE "$COMMANDE"; q SANS_CONSTRUCTION "$SANS"

@@ -1,13 +1,13 @@
 // L943 : une séquence ne cite aucun chemin absolu de la machine qui l'a écrite. Banc complet du 28-11 sur mini-blue (utilisateur sylva) : la pièce
 // d'aether-b68 était citée en /home/<Big-Blue>/bench-cadence/sequences/…/pieces/… (sequence.yaml et « Pièces : … » de demande.md) ; le bras A ne l'a
 // pas trouvée et a posé une question. Le rapport r2 portait aussi une fuite « à vérifier » runs/services/maritime-style-bootstrap/styles.
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { classer } from '../hooks/lecture.mjs';
-import { lireDemande, type Banc } from '../src/bench/banc.js';
+import { chargerBanc, lireDemande, lireReponses, type Banc } from '../src/bench/banc.js';
 import { complet } from '../src/bench/complet.js';
 import { reglesDuBras } from '../src/bench/fuites.js';
 import { chargerSequence, cheminNonPortable, homeEtranger, resoudreSource } from '../src/sequence/sequence.js';
@@ -121,11 +121,109 @@ describe('L943 : ce qui part vers mini-blue', () => {
     const o = appel('source_ici "~/p/m"; echo; source_ici \'$HOME/p/m\'; echo; source_ici "{{RACINE}}/src"; echo; source_ici /abs/m', { HOME: '/home/m', RACINE: '/b' });
     expect(o.stdout.split('\n')).toEqual(['/home/m/p/m', '/home/m/p/m', '/b/src', '/abs/m']);
   });
-  it('textes_figes : une demande qui cite $HOME/… en dur est nommée, une demande en {{SEQUENCE}} ne l\'est pas', () => {
-    const t = dossierTemp('l943-mb-'), d = (s: string) => join(t, 'sequences', s, 'etapes', '1');
-    for (const s of ['a', 'b']) mkdirSync(d(s), { recursive: true });
-    writeFileSync(join(d('a'), 'demande.md'), `Pièces : ${t}/home/bench-cadence/sequences/a/etapes/1/pieces/x.webp`);
-    writeFileSync(join(d('b'), 'demande.md'), 'Pièces : {{SEQUENCE}}/etapes/1/pieces/x.webp');
-    expect(appel('textes_figes', { HOME: join(t, 'home'), RACINE: t }).stdout.trim()).toBe('sequences/a/etapes/1/demande.md');
+  it('textes_figes : demandes et réponses des bancs et des étapes, mesure des juges ; seul un chemin du home hors de la racine est nommé', () => {
+    const t = dossierTemp('l943-mb-'), R = join(t, 'racine'), h = join(t, 'home');
+    const f = (rel: string, c: string) => { mkdirSync(join(R, rel, '..'), { recursive: true }); writeFileSync(join(R, rel), c); };
+    f('sequences/a/etapes/1/demande.md', `Pièces : ${h}/projects/maritime-atlas/docs/x.webp`);
+    f('sequences/b/etapes/1/demande.md', 'Pièces : {{SEQUENCE}}/etapes/1/pieces/x.webp');
+    f('bancs/8-b68/demande.md', `Pièce : ${h}/projects/developpeur/tmp/centres.webp.`);
+    f('bancs/3-ol/reponses.md', `Voir ${h}/notes.md`);
+    f('bancs/7-ol/demande.md', `Pièce : ${R}/bancs/7-ol/pieces/a.png (la racine est réécrite là-bas)`);
+    f('secrets/8-b68/mesure.md', `Lancer ${h}/outils/rendu-sld.sh`);
+    f('secrets/sequences/a/mesure.md', `Lancer ${R}/outils/rendu-sld.sh`);
+    f('bancs/9-x/demande.md', `Fichier ${t}/ailleurs${h}/x et ${h}-autre/y : ni l'un ni l'autre sous le home`);
+    expect(appel('textes_figes', { HOME: h, RACINE: R }).stdout.trim().split(' ').sort())
+      .toEqual(['bancs/3-ol/reponses.md', 'bancs/8-b68/demande.md', 'secrets/8-b68/mesure.md', 'sequences/a/etapes/1/demande.md']);
+  });
+  it('sources_relatives : une source relative ou en {{SEQUENCE}} est nommée, ~/, $HOME/, {{RACINE}}/ et un absolu ne le sont pas', () => {
+    const R = dossierTemp('l943-rel-'), f = (rel: string, src: string) => { mkdirSync(join(R, rel, '..'), { recursive: true }); writeFileSync(join(R, rel), `projet: p\nsource: ${src}\n`); };
+    f('bancs/1-a/banc.yaml', '/abs/p'); f('bancs/2-b/banc.yaml', '"~/p"'); f('sequences/s/sequence.yaml', "'$HOME/p'");
+    f('sequences/t/sequence.yaml', '"{{RACINE}}/src"'); f('sequences/u/sequence.yaml', '../../src'); f('sequences/v/sequence.yaml', '"{{SEQUENCE}}/src"');
+    expect(appel('sources_relatives', { HOME: '/h', RACINE: R }).stdout.trim().split(' ').sort()).toEqual(['../../src', '{{SEQUENCE}}/src']);
+  });
+});
+
+describe('L943 : variables des bancs du court (demande.md et reponses.md)', () => {
+  it('{{BANC}}, {{RACINE}} et {{SOURCE}} résolus pour le bras et le juge ; une variable inconnue reste telle quelle', () => {
+    const R = dossierTemp('l943-court-'), dir = join(R, 'bancs', '8-b68'); mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'banc.yaml'), 'projet: p\nsource: /src/p\nbase: abc\ninstall: "true"\ntests: "true"\ntaille: fonction\n');
+    writeFileSync(join(dir, 'demande.md'), 'Pièce : {{BANC}}/pieces/c.webp, outils {{RACINE}}/outils, dépôt {{SOURCE}}, {{AUTRE}}\n');
+    writeFileSync(join(dir, 'reponses.md'), 'Voir {{BANC}}/pieces/c.webp');
+    const b = chargerBanc(R, '8-b68');
+    expect(lireDemande(b)).toBe(`Pièce : ${dir}/pieces/c.webp, outils ${R}/outils, dépôt /src/p, {{AUTRE}}`);
+    expect(lireReponses(b)).toBe(`Voir ${dir}/pieces/c.webp`);
+  });
+});
+
+/** De bout en bout sur le transport local de banc-mini-blue (comme banc-mini-blue-l901.test.ts) : ce que lance refuse, envoie et réécrit là-bas. */
+describe('L943 : banc-mini-blue de bout en bout', () => {
+  const SCRIPT = join(import.meta.dirname, '..', 'scripts', 'banc-mini-blue.sh');
+  const git = (cwd: string, ...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd, encoding: 'utf8' }).trim();
+  const depotGit = (d: string, fichiers: Record<string, string>) => {
+    for (const [f, c] of Object.entries(fichiers)) { mkdirSync(join(d, f, '..'), { recursive: true }); writeFileSync(join(d, f), c); }
+    git(d, 'init', '-q', '-b', 'main'); git(d, 'add', '.'); git(d, 'commit', '-qm', 'base');
+    return git(d, 'rev-parse', 'HEAD');
+  };
+  /** Big-Blue jetable : home, dépôt de cadence, source en ~/projet, racine du banc sous le home ; `fichiers` : le référentiel. */
+  function bigBlue(fichiers: (h: string, R: string) => Record<string, string>) {
+    const t = dossierTemp('l943-e2e-'), h = join(t, 'home'), depot = join(h, 'cadence'), R = join(h, 'bench-cadence');
+    depotGit(depot, { 'v2/src/a.ts': '\n', 'v2/briefs/b.md': '\n' });
+    const base = depotGit(join(h, 'projet'), { 'index.js': '1\n' });
+    for (const [f, c] of Object.entries({ 'bras.yaml': 'A: {}\n', ...fichiers(h, R) })) { mkdirSync(join(R, f, '..'), { recursive: true }); writeFileSync(join(R, f), c); }
+    mkdirSync(join(t, 'echange'));
+    const env = { ...process.env, HOME: h, BANC_MB_TRANSPORT: 'local', BANC_MB_ECHANGE: join(t, 'echange'), BANC_MB_JOBS: join(t, 'jobs'), BANC_MB_BASE: join(t, 'mini-blue'),
+      BENCH_ROOT: R, BANC_MB_PAS: '1', BIGBLUE: h, BASE_SOURCE: base };
+    const sh = (...a: string[]) => spawnSync('bash', [SCRIPT, ...a], { env, encoding: 'utf8', timeout: 60_000 });
+    return { t, h, R, depot, sh };
+  }
+  const banc = (src: string) => `projet: p\nsource: ${src}\nbase: abc\ninstall: "true"\ntests: "true"\ntaille: fonction\n`;
+
+  it('lance refuse (code 2, rien envoyé) une demande du court qui cite un chemin du home hors de la racine', () => {
+    const { t, depot, sh } = bigBlue((h) => ({ 'bancs/8-b68/banc.yaml': banc('"~/projet"'), 'bancs/8-b68/demande.md': `Pièce : ${h}/projects/maritime-atlas/c.webp\n` }));
+    const l = sh('lance', '--depot', depot, '--sans-construction', '--commande', 'true', 'court');
+    expect(l.status).toBe(2);
+    expect(l.stderr).toContain('rien envoyé');
+    expect(l.stderr).toContain('bancs/8-b68/demande.md');
+    expect(l.stderr).toContain('{{BANC}}/…');
+    expect(readdirSync(join(t, 'echange'))).toEqual([]);
+    expect(existsSync(join(t, 'jobs'))).toBe(false);
+  });
+
+  it('lance refuse (code 2, rien envoyé) une source relative à la séquence', () => {
+    const { t, depot, sh } = bigBlue(() => ({ 'sequences/s/sequence.yaml': 'projet: p\nsource: ../../src\n' }));
+    const l = sh('lance', '--depot', depot, '--sans-construction', '--commande', 'true', 'court');
+    expect(l.status).toBe(2);
+    expect(l.stderr).toContain('source relative');
+    expect(l.stderr).toContain('../../src');
+    expect(readdirSync(join(t, 'echange'))).toEqual([]);
+  });
+
+  it('source en ~/ bundlée ; demandes, réponses et mesure.md réécrits vers la racine de là-bas', () => {
+    const { R, depot, sh } = bigBlue((_h, R) => ({
+      'bancs/8-b68/banc.yaml': banc('"~/projet"'),
+      'bancs/8-b68/demande.md': `Pièce : ${R}/bancs/8-b68/pieces/c.webp\n`,
+      'bancs/8-b68/reponses.md': `Voir ${R}/bancs/8-b68/pieces/c.webp\n`,
+      'sequences/s/etapes/1/demande.md': `Pièces : ${R}/sequences/s/etapes/1/pieces/x.webp\n`,
+      'secrets/8-b68/mesure.md': `Lancer ${R}/outils/rendu-sld.sh\n`,
+      'secrets/sequences/s/mesure.md': `Lancer ${R}/outils/rendu-sld.sh\n`,
+    }));
+    // « là-bas » : aucun texte lu ne cite plus Big-Blue, chacun cite la racine d'ici ; la source est le miroir, clonable à sa base
+    const FUMEE = `set -e
+for f in bancs/8-b68/demande.md bancs/8-b68/reponses.md sequences/s/etapes/1/demande.md secrets/8-b68/mesure.md secrets/sequences/s/mesure.md; do
+  if grep -qF "$BIGBLUE" "$BENCH_ROOT/$f"; then echo "non réécrit : $f"; exit 7; fi
+  grep -qF "$BENCH_ROOT/" "$BENCH_ROOT/$f" || { echo "racine absente : $f"; exit 8; }
+done
+src=$(sed -n 's/^source: //p' "$BENCH_ROOT/bancs/8-b68/banc.yaml" | tr -d '"')
+case $src in */mini-blue/sources/*) ;; *) echo "source non réécrite : $src"; exit 9 ;; esac
+git clone -q "$src" "$BENCH_ROOT/verif" && git -C "$BENCH_ROOT/verif" cat-file -e "$BASE_SOURCE"
+echo "verdict : vert"`;
+    const l = sh('lance', '--depot', depot, '--sans-construction', '--commande', FUMEE, 'court');
+    expect(l.stderr).toBe('');
+    expect(l.status).toBe(0);
+    expect(l.stdout).toContain('1 source(s)');
+    const a = sh('attendre');
+    expect(a.stdout).toContain('verdict : vert');
+    expect(a.stdout).toContain('fini rc=0');
+    expect(readFileSync(join(R, 'secrets', '8-b68', 'mesure.md'), 'utf8')).toBe(`Lancer ${R}/outils/rendu-sld.sh\n`); // Big-Blue inchangé
   });
 });

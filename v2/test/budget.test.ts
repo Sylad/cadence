@@ -158,9 +158,11 @@ describe('budget de lignes de v2/src (cause C4 de l\'échec du 07-11, R29)', () 
   // L943 : sequence 776 (+43), bench 2269 (+12), mesure 3045 (+55) ; hooks 485 (+10), deliver 276 (-10, module absent de src/,
   // total du noyau inchangé) : chemins d'une séquence portables ({{SEQUENCE}}, {{RACINE}}, {{SOURCE}}, ~/), refus d'un chemin d'un autre utilisateur ou
   // introuvable avant tout bras (bench complet compris), et chemin sous runs/ qui ne désigne aucun passage ignoré du détecteur, sans ligne tassée.
-  it('les totaux sont ceux de R29 : noyau 3000, mesure 3045 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943)', () => {
+  // L943 (revue) : bench 2276 (+7), mesure 3052 : {{BANC}}, {{RACINE}} et {{SOURCE}} résolus dans demande.md et reponses.md des bancs du court
+  // et des étapes (lireDemande, lireReponses), sans ligne tassée.
+  it('les totaux sont ceux de R29 : noyau 3000, mesure 3052 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943)', () => {
     expect(Object.keys(budget).sort()).toEqual(['mesure', 'noyau']);
-    expect([budget.noyau.total, budget.mesure.total]).toEqual([3000, 3045]);
+    expect([budget.noyau.total, budget.mesure.total]).toEqual([3000, 3052]);
   });
   for (const [nom, g] of Object.entries(budget)) {
     it(`groupe ${nom} : la somme des budgets ne dépasse pas ${g.total}`, () =>

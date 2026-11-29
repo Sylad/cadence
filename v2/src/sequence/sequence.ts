@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { parse } from 'yaml';
-import { BancInvalide } from '../bench/banc.js';
+import { BancInvalide, remplir } from '../bench/banc.js';
 import type { Sortie } from '../bench/juges.js';
 
 export type TailleEtape = 'retouche' | 'fonction';
@@ -28,7 +28,6 @@ const citations = (t: string, seq: string, etape: string, racine: string, h = pr
 /** L943 : variables d'une séquence, résolues sur la machine qui joue (sequence.yaml, demande.md) : jamais un chemin en dur d'une autre machine. */
 export const VARIABLES = ['SEQUENCE', 'RACINE', 'SOURCE'] as const;
 export type Variables = Record<(typeof VARIABLES)[number], string>;
-export const remplir = (t: string, v: Partial<Variables>): string => t.replace(/\{\{(SEQUENCE|RACINE|SOURCE)\}\}/g, (m, k: keyof Variables) => v[k] ?? m);
 /** L943 : `source` : `~/…` ou `$HOME/…` (le home de la machine qui joue), `{{RACINE}}/…`, relative au dossier de la séquence, ou absolue. */
 export const resoudreSource = (brut: string, dir: string, racine: string, h = process.env.HOME ?? '/'): string => {
   const t = remplir(brut, { RACINE: resolve(racine), SEQUENCE: dir });

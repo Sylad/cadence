@@ -4,7 +4,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, wr
 import { homedir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { parse } from 'yaml';
-import { lireDemande, type Banc } from './banc.js';
+import { lireDemande, lireReponses, type Banc } from './banc.js';
 import { aiguiller } from '../run/aiguillage.js';
 import { COMPACTAGE, doitCompacter, type Suite } from '../run/suite.js';
 import { lireFlux, type Message } from '../rapport.js';
@@ -94,7 +94,7 @@ export function lancerBras(b: Banc, d: DefBras, clone: string, exec: Executeur, 
   const empreinte_bras = createHash('sha1').update([texte, d.modele, d.settings ? readFileSync(d.settings, 'utf8') : '', ...garde.pieces.map((p) => relative(clone, p))].join('\0')).digest('hex').slice(0, 12);
   const commun = argsClaude(d, clone);
   const o = { cwd: clone, env: { ...environnementNeutre(process.env), ...(d.settings ? { CADENCE_CLONE: clone, CADENCE_PIECES: JSON.stringify(garde.pieces), CADENCE_BANC_RACINE: garde.racine, CADENCE_LECTURE_BORNEE: b.id, ...(garde.zones ? { CADENCE_LECTURE_ZONES: JSON.stringify({ autorises: garde.zones.autorises, certains: garde.zones.certains }) } : {}) } : {}) } }; // L808 : au banc, le hook refuse aussi les lectures hors du clone
-  const reponse = b.reponses ? readFileSync(join(b.dir, 'reponses.md'), 'utf8') : SANS_REPONSE;
+  const reponse = b.reponses ? lireReponses(b) : SANS_REPONSE;
   const claude = claudeVide(reglagesClaude(o.env, d.settings)), ex = (a: string[]) => { const s = exec(a, o); ajouterSession(claude, s.stdout); return s; };
   const debut = horloge();
   const suite = d.suite ? reprise?.session : undefined, derniers = new Map<string, Releve>(suite ? [[suite, reprise!]] : []), m = { tokens: 0, cout: 0, questions: 0, textes: [] as string[], sessions: [] as string[], echec: null as string | null };

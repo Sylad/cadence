@@ -65,7 +65,8 @@ export function testsAffaiblis(clone: string, avant: string): Affaiblis {
 function bancEtape(s: Sequence, e: Etape, base: string): Banc {
   const dir = dirname(e.demande);
   return { id: s.id, dir, secrets: s.secrets, projet: s.projet, source: s.source, base, install: s.install, tests: s.tests,
-    visible: s.visible, taille: e.taille, frais: false, reponses: existsSync(join(dir, 'reponses.md')), ...(e.texte === undefined ? {} : { demande_texte: e.texte }) };
+    visible: s.visible, taille: e.taille, frais: false, reponses: existsSync(join(dir, 'reponses.md')), ...(e.texte === undefined ? {} : { demande_texte: e.texte }),
+    variables: { SEQUENCE: s.dir, RACINE: resolve(s.dir, '..', '..'), SOURCE: s.source } }; // L943 : reponses.md de l'étape
 }
 
 const mesureVide = (bras: string, banc: string, echec: string, t = new Date().toISOString()): Mesure =>

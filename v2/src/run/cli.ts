@@ -11,6 +11,7 @@ import { purger, PURGE_JOURS_DEFAUT } from './purger.js';
 import { origineRapport } from '../rapport.js';
 import { causeListe, identite, veiller } from '../trace.js';
 import { noteBloquee, SEUIL_INACTIF_MIN } from '../inactif.js';
+import { ligneCreneau, type Suivant } from './creneau.js';
 
 /** D-15 : ce que --liste dit d'un run en quota ; D-18 : une reprise seule seulement si un processus vivant attend, sinon l'attente est arrêtée. */
 const quotaListe = (e: Etat, q: Quota, l = nomLimite(q.limite), p = q.reprise ? occupantRun(e.fichier) : null) => (!q.reprise ? `${l}, heure de reprise illisible : cadence run --reponse`
@@ -43,8 +44,15 @@ export const AIDE_RUN = `  cadence run "<demande>" [--piece chemin]… [--lot L1
   --fond : le run se détache (il survit à la session qui l'a lancé), son journal est dans ../.cadence-run/ ; L711 : pid, pgid, sid, ppid, cgroup du run et chaque signal reçu
   L709 : ses sessions claude ne gardent aucun lien avec la session Claude Code lanceuse (pid, socket, auth par l'hôte) ; l'id de session est dans l'état dès le lancement`;
 
-/** `exec` : l'exécuteur de la session, pour les tests (claude par défaut). */
-export async function cmdRun(a: string[], io: Io, exec?: Executeur): Promise<number> {
+/** L927 : un run intégré dit le créneau qu'il libère et le prochain lot à y lancer (creneau.ts) ; tout autre état rend 1. */
+function finRun(e: Etat, out: (l: string) => void, suivant?: Suivant): number {
+  if (e.etat !== 'integre') return 1;
+  try { const l = ligneCreneau(e.repo, { suivant }); if (l) out(l); } catch (x) { out(`créneau libre (L927) : prochain tirable non calculé (${(x as Error).message})`); }
+  return 0;
+}
+
+/** `exec` : l'exécuteur de la session, pour les tests (claude par défaut) ; `suivant` : la lecture du prochain lot (L927, `cadence suivant` par défaut). */
+export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Suivant): Promise<number> {
   const out = io.out;
   try {
     if (a.includes('--help') || a.includes('-h')) { out(`usage :\n${AIDE_RUN}`); return 0; } // issue #54 : « --help » lancé comme une demande, worktree et branche laissés
@@ -79,7 +87,7 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur): Promise<num
     if (a[0] === '--veilleur') return veiller(['run', ...a.slice(1)], io.env, io.cwd, out); // L711 : le parent d'un run --fond, lancé par --fond seul
     if (a[0] === '--reponse') {
       if (!a[1] || !a[2]) { io.err('usage : cadence run --reponse <id> "<texte>"'); return 2; }
-      return repondreRun(a[1], io.cwd, a.slice(2).join(' '), { out }).etat === 'integre' ? 0 : 1;
+      return finRun(repondreRun(a[1], io.cwd, a.slice(2).join(' '), { out }), out, suivant);
     }
     const pieces: string[] = [], mots: string[] = [], registres: string[] = []; let taille: string | undefined, lot: string | undefined, choix: string | undefined, sansPorte = false, complet = false;
     for (let i = 0; i < a.length; i++) {
@@ -108,6 +116,6 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur): Promise<num
     }
     if (io.env.CADENCE_RUN_JOURNAL) out(identite()); // L711 : au lancement d'un run --fond, de quoi savoir au prochain arrêt inexpliqué où il vivait
     const modeleRaison = choix !== undefined ? '--modele' : io.env.CADENCE_RUN_MODELE ? 'CADENCE_RUN_MODELE' : undefined;
-    return executerRun({ id: io.env.CADENCE_RUN_JOURNAL ? io.env.CADENCE_RUN_ID || undefined : undefined, repo: io.cwd, demande: mots.join(' '), pieces, taille, complet, lot, registre: registres[0], modele: modeleRaison ? modele : undefined, modeleRaison, exec, out, sansPorte, journal: io.env.CADENCE_RUN_JOURNAL || undefined }).etat === 'integre' ? 0 : 1;
+    return finRun(executerRun({ id: io.env.CADENCE_RUN_JOURNAL ? io.env.CADENCE_RUN_ID || undefined : undefined, repo: io.cwd, demande: mots.join(' '), pieces, taille, complet, lot, registre: registres[0], modele: modeleRaison ? modele : undefined, modeleRaison, exec, out, sansPorte, journal: io.env.CADENCE_RUN_JOURNAL || undefined }), out, suivant);
   } catch (e) { io.err(String((e as Error).message ?? e)); return 1; }
 }

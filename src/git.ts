@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { playingDry } from './plan-dry.js';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { readFileSync, rmSync } from 'node:fs';
+import { basename, dirname, resolve } from 'node:path';
 
 export interface Commit {
   sha: string;
@@ -353,7 +353,7 @@ export function dirtyContents(root: string): Map<string, string> {
 export const PROGRAM_COMMIT_VAR = 'CADENCE_COMMIT_PROGRAMME';
 
 /** `git commit <args>` fait par un programme de cadence (hooks actifs, marqué `PROGRAM_COMMIT_VAR`) ; lève comme `git`. */
-export function commitAsProgram(cwd: string, args: string[]): string {
+function commitAsProgram(cwd: string, args: string[]): string {
   if (playingDry()) return ''; // revue L893 r2 (B1) : un jeu à blanc ne commite jamais
   return execFileSync('git', ['commit', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, [PROGRAM_COMMIT_VAR]: '1' } });
 }
@@ -378,60 +378,6 @@ export function restorePaths(root: string, paths: string[]): void {
     if (tryGit(root, ['cat-file', '-e', `HEAD:${f}`]) !== null) git(root, ['checkout', '-q', 'HEAD', '--', f]);
     else rmSync(resolve(root, f), { force: true });
   }
-}
-
-/**
- * Remet `paths` comme à HEAD dans l'arbre de travail seulement, sans toucher à l'index : possible quand un `index.lock` bloque
- * tout ce qui l'écrit (`restorePaths`, `git checkout`). Un fichier que HEAD ne connaît pas est supprimé.
- * `paths` sont des chemins décodés (`unquotePath` sur une ligne de `git status --porcelain`) ; rend ceux qui ont vraiment été remis ou retirés.
- */
-export function restoreWorktree(root: string, paths: string[]): string[] {
-  const done: string[] = [];
-  for (const f of paths) {
-    let text: Buffer;
-    try {
-      text = execFileSync('git', ['show', `HEAD:${f}`], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1024 * 1024 * 1024 });
-    } catch {
-      try {
-        rmSync(resolve(root, f), { force: true });
-      } catch {
-        continue;
-      }
-      if (!existsSync(resolve(root, f))) done.push(f);
-      continue;
-    }
-    try {
-      writeFileSync(resolve(root, f), text);
-      done.push(f);
-    } catch {
-      /* non remis : absent de la liste rendue */
-    }
-  }
-  return done;
-}
-
-/** Décode un chemin de `git status --porcelain` : entre guillemets, avec les échappements du C-quoting (`\303\251`, `\"`, `\\`, `\t`…). */
-export function unquotePath(f: string): string {
-  if (!/^".*"$/s.test(f)) return f;
-  const bytes: number[] = [];
-  const esc: Record<string, number> = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13 };
-  const body = f.slice(1, -1);
-  for (let i = 0; i < body.length; i++) {
-    const ch = body[i];
-    if (ch !== '\\') {
-      bytes.push(...Buffer.from(ch));
-      continue;
-    }
-    const oct = /^[0-7]{3}/.exec(body.slice(i + 1));
-    if (oct) {
-      bytes.push(parseInt(oct[0], 8));
-      i += 3;
-    } else {
-      const n = body[++i];
-      bytes.push(...(n in esc ? [esc[n]] : Buffer.from(n)));
-    }
-  }
-  return Buffer.from(bytes).toString('utf8');
 }
 
 /** Chemin du verrou de l'index de `repo` (`<git-dir>/index.lock`, celui du worktree s'il en est un). */

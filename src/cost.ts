@@ -5,7 +5,7 @@ import type { JournalStep } from './corrections.js';
  * Part de `counted` rangée en écriture de cache quand une étape ne porte que ce compteur (journal ancien, ou budget d'un lot annoncé en euros) : le reste est en sortie
  * (R8 b de L226). `counted` = entrée + écriture + sortie, et l'entrée hors cache (une centaine de tokens par session) est négligée comme dans `cadence cost` (L704).
  */
-export const COUNTED_WRITE_SHARE = 0.9;
+const COUNTED_WRITE_SHARE = 0.9;
 
 /** Ce que le coût lit d'une étape : son modèle et ses compteurs (les quatre, ou le seul `counted`). */
 /** `amount` : coût déjà chiffré (`cout_usd` d'un état de `cadence run`, L795), pris tel quel. */

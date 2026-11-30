@@ -192,3 +192,10 @@
 - `v2/src/run/porte-run.ts` : la porte jouée par le run (sortie de run.ts), aucun verdict après une porte rapide, mesure `portes[]` dans l'état.
 - `cadence.yaml` : la clé `run.fastGate` de cadence est en commentaire, à activer après publication (une cadence installée d'avant L838 la refuse).
 - Mesure : `docs/mesures/porte-rapide-l838.md`. Reste à faire : le cliquet de couverture (critère 2 du lot).
+
+## Retrait des vagues R1 : cadence orchestrate coupé (L850, D-51)
+
+- Écran (CLI) : `cadence orchestrate …` (tous modes, par `run()` comme par bin/cadence.js, qui garde le mot dans sa liste) imprime une ligne sur stderr, code 2 : `cadence orchestrate est retiré (L850, retrait des vagues) : un lot se fait avec cadence run "<demande>" --lot <lot> … cadence run --liste … cadence lead tour.` (`ORCHESTRATE_RETIRE` de src/cli.ts). L'aide garde une ligne « cadence orchestrate   retiré (L850…) ».
+- Décision : message clair plutôt que « outil inconnu » (la mesure de fin de R1 dans l'étude), selon la demande du lot ; `orchestrate` reste dans `COMMAND_TABLES` (il est routé, vers ce message).
+- Supprimés : les 73 fichiers de src/orchestrate/ sans déclaration vivante (mesure refaite au sha du lot, 8 359 lignes), les déclarations mortes des fichiers mixtes qui les importaient (seulement celles qui ne compilaient plus, puis les exports orphelins signalés par knip), 117 fichiers de test et les cas qui n'atteignaient que ce code. Les imports vivants passés par un ré-export supprimé (command.ts → status.ts, cycle.ts → cycle/plan-writes.ts, spec.ts → maquette-ecran.ts) visent la déclaration.
+- Mesure : test/declarations-vivantes.ts (API du compilateur, atteint depuis src/cli.ts, ré-exports suivis jusqu'à la déclaration) ; test/retrait-vagues-l850.test.ts : aucun fichier de src/orchestrate/ sans déclaration vivante. R2-R7 (L851-L856) restent : fichiers mixtes, gardes de vague, perf/corrections/inspect, docs et clé orchestrate:.

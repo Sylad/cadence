@@ -1,9 +1,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { briefFor } from '../src/orchestrate/cycle/brief.js';
+
 import { docsPhrasesText, phrasesOf } from '../src/doc-readers.js';
-import { harness } from './orchestrate-harness.js';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 
 // L672 : le brief d'implement et de fix liste les pages de docs/ qui contiennent les phrases citées du titre du lot.
@@ -50,34 +49,5 @@ describe('L672 — phrases du titre', () => {
     mkdirSync(join(root, 'docs'));
     writeFileSync(join(root, 'docs/p.md'), Array.from({ length: 5 }, () => 'la phrase dite').join('\n'));
     expect(docsPhrasesText(root, '« phrase dite »')).toContain('line 1 (« phrase dite »), 2 (« phrase dite »), 3 (« phrase dite »), and 2 more');
-  });
-});
-
-function lotIn(title: string) {
-  const h = harness();
-  const c = Object.assign(h.lot('L1', {}, { test: 'true' }), { tree: { dir: h.repo, branch: 'cadence/x', base: 'main', active: true } });
-  c.lot.goal = title;
-  mkdirSync(join(h.repo, 'docs'), { recursive: true });
-  writeFileSync(join(h.repo, "docs/gate.md"), "la porte après « main a avancé »\n");
-  return { h, c };
-}
-
-describe('L672 — brief', () => {
-  it('R3 — implement et fix reçoivent la consigne ; la revue non', () => {
-    const { h, c } = lotIn('rejouer la porte après « main a avancé »');
-    try {
-      for (const kind of ['implement', 'fix'] as const) expect(briefFor(c, kind), kind).toContain('`docs/gate.md`: line 1');
-      expect(briefFor(c, 'review')).not.toContain('Usage pages that contain');
-    } finally {
-      h.store.removeTmpDir(c.lot.project, c.lot.lot);
-    }
-  });
-  it('R3 — un titre sans phrase citée : pas de consigne', () => {
-    const { h, c } = lotIn('corriger un message');
-    try {
-      expect(briefFor(c, 'implement')).not.toContain('Usage pages that contain');
-    } finally {
-      h.store.removeTmpDir(c.lot.project, c.lot.lot);
-    }
   });
 });

@@ -6,7 +6,7 @@ import { gitRoot } from './git.js';
 import type { Lot, Plan } from './plan.js';
 
 /** Un dépôt voisin d'un lot (clé de lot `repos:`) : le chemin tel que le lot le déclare, la racine git où il se trouve, et sa chaîne `cite` si le lot en déclare une. */
-export interface LotRepo {
+interface LotRepo {
   rel: string;
   path: string;
   cite?: string;

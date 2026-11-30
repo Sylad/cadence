@@ -19,9 +19,6 @@ export const GATE_TIMEOUT_MS = 30 * 60_000;
 
 /** Délai de connexion de la sonde (R4) puis des autres appels ssh. */
 const PROBE_CONNECT_S = 5;
-/** Préflight de l'hôte de débordement (L639) : délai de connexion et durée totale, plus courts que la sonde de `gate.host` (un hôte éteint ne coûte que quelques secondes à chaque lot). */
-const PREFLIGHT_CONNECT_S = 3;
-const PREFLIGHT_TOTAL_MS = 10_000;
 const CONNECT_S = 10;
 
 /** Un nom de commit sûr à insérer dans une commande : hexadécimal de 4 à 64 caractères (R18). */
@@ -156,12 +153,12 @@ interface OpenOpts {
 }
 
 /** Ce que la sonde apprend de l'hôte. */
-export interface HostProbe {
+interface HostProbe {
   platform: string;
   cores: number;
 }
 
-export interface RemoteGate {
+interface RemoteGate {
   host: string;
   /** Comment le cache a servi, pour la première ligne de la porte (R10) : « cache utilisé (empreinte 1a2b3c4d) », « cache rempli … », « sans cache (aucun lockfile) ». */
   cache: string;
@@ -215,9 +212,6 @@ interface Work {
   bare: string;
   wt: string;
 }
-
-/** Préflight de l'hôte de débordement (L639, R6) : la même sonde que `gate.host`, ConnectTimeout 3 et 10 s au total ; rend la plateforme et les cœurs, ou la cause du silence. */
-export const preflightHost = (host: string, env: Env): Promise<HostProbe | string> => probeHost(host, env, PREFLIGHT_CONNECT_S, PREFLIGHT_TOTAL_MS);
 
 /** Sonde l'hôte (R4) : sa plateforme et ses cœurs, ou la cause de son silence. */
 async function probeHost(host: string, env: Env, connectS: number, timeoutMs: number): Promise<HostProbe | string> {

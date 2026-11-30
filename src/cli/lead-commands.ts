@@ -10,7 +10,6 @@ import { movePriority } from '../priority.js';
 import { findProjects, isProject, leadTour, leadTourEntries, readDepth, tourCiLines, tourFreeLine, tourLine, tourNoTestLines, tourSettingsLines, tourStaleBranchLines, tourUnpublishedLines, tourWorktreeLines } from '../lead.js';
 import { tourMemoryLines } from '../memory-index.js';
 import { localOverdueLines } from '../local-task.js';
-import { expiredHoldLines, shownCap, slotsLine } from '../orchestrate/command.js';
 import { longDuration } from '../orchestrate/guard.js';
 import { readLeadCap, writeLeadCap } from '../orchestrate/plafond-lead.js';
 import { addHold, cadenceHome, liveRuns, releaseHold, runNamedBy } from '../orchestrate/registry.js';
@@ -21,6 +20,7 @@ import { tourBancLines } from '../bench-tour.js';
 import { readPerf } from '../perf-read.js';
 import { suivant, suivantLine, suivantLines } from '../suivant.js';
 import { type EarlyCtx, type Io } from './context.js';
+import { expiredHoldLines, shownCap, slotsLine } from '../orchestrate/status.js';
 
 /** Les dossiers des projets du tour (la clé `depth:` du dossier, un seul niveau si elle est illisible : le tour a déjà sa ligne d'erreur). */
 function tourDirs(parent: string, depth: number | undefined): string[] {

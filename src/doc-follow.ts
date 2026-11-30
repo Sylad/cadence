@@ -192,18 +192,3 @@ export function docsOkReason(message: string): string | null {
 
 /** Un message de `fix(` : le sujet commence par `fix(`. */
 export const isFixCommit = (message: string): boolean => /^fix\(/.test(message);
-
-/**
- * La consigne du brief fix (L648), dès que le travail du lot depuis `from` retire ou ajoute un identifiant : les identifiants, les lignes de doc et d'aide qui les citent
- * (non touchées d'abord, puis celles que le lot a mises à jour : le correctif porte le plus souvent sur ce que le lot vient d'écrire), et l'exigence de relister sur son
- * propre diff ; '' quand le lot ne change aucun identifiant. Le correctif n'est pas écrit : la liste est celle du diff du lot.
- */
-export function docsFollowText(root: string, from: string): string {
-  const { ids, citations } = docCitations(root, from);
-  if (ids.length === 0) return '';
-  const sorted = [...citations.filter((c) => !c.touched), ...citations.filter((c) => c.touched)];
-  const lines = sorted.slice(0, 20).map((c) => `- \`${c.file}:${c.line}\` cites \`${c.id}\` — ${c.touched ? 'updated by the lot' : 'not touched by the lot'}: ${c.text.slice(0, 100)}`);
-  const more = sorted.length > lines.length ? [`- … ${sorted.length - lines.length} more`] : [];
-  const list = lines.length ? [...lines, ...more] : ['- (no line of README.md, docs/*.md or the help cites them yet)'];
-  return `Identifiers this lot's diff removes or adds (L648): ${ids.map((id) => `\`${id}\``).join(', ')}. A fix that changes one of these identifiers, or any other, updates the documentation lines that cite it in the same commit (the \`fix(\` commit hook \`hook.docs\` refuses it otherwise; \`docs-ok: <reason>\` in the message when the line stays true). The list below is the lot's diff, not yours: re-list the lines for the identifiers YOUR diff changes before committing (\`git grep -n <identifier> -- README.md docs\` and the help in \`src/cli.ts\`). Lines that cite them now:\n${list.join('\n')}`;
-}

@@ -50,7 +50,7 @@ const plansOf = (dir: string): Lot[] => planLoader(repoOf(dir))().lots();
 const startedPlansOf = (dir: string, home: string): Lot[] => withStarted(plansOf(dir), startedElsewhere(repoOf(dir), home));
 
 /** Un lot qu'une vague tient : son dépôt et son id suffisent à le reconnaître et à retrouver ses `uses:`. */
-export type Held = Pick<LotState, 'repo' | 'lot'>;
+type Held = Pick<LotState, 'repo' | 'lot'>;
 
 /** Les lots non finis de chaque vague vivante de `home` ; une vague à l'état illisible n'en tient aucun (elle ne tient alors aucune ressource connue). */
 function liveLots(home: string): { wave: string; lots: LotState[] }[] {

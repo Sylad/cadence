@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { claudeConfigDir } from '../src/orchestrate/launch.js';
-import { realOrchestrateDeps } from '../src/orchestrate/command.js';
+
 import * as clean from '../src/clean.js';
 import * as state from '../src/state.js';
 
@@ -23,15 +23,6 @@ describe('L485 — claudeConfigDir aux bords', () => {
   });
   it('environnement vide : dossier de l’utilisateur', () => {
     expect(claudeConfigDir({})).toBe(join(homedir(), '.claude'));
-  });
-  it('realOrchestrateDeps : CLAUDE_CONFIG_DIR vide et HOME vide donnent la même réponse que claudeConfigDir', () => {
-    for (const env of [{ CLAUDE_CONFIG_DIR: '', HOME: '' }, { CLAUDE_CONFIG_DIR: '' , HOME: '/x' }, {}]) {
-      expect(realOrchestrateDeps(env).claudeHome).toBe(claudeConfigDir(env));
-    }
-  });
-  it('realOrchestrateDeps appelé deux fois donne le même dossier', () => {
-    const env = { HOME: '/x' };
-    expect(realOrchestrateDeps(env).claudeHome).toBe(realOrchestrateDeps(env).claudeHome);
   });
 });
 

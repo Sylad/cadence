@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { partageBrief, partageLines, partageOf, sealedAtRisk } from '../src/orchestrate/partage.js';
-import { runLot } from '../src/orchestrate/cycle.js';
-import { claudeOut, commitFile, git, harness, reviewReport, workReport, type Handler } from './orchestrate-harness.js';
+
+import { git } from './orchestrate-harness.js';
 import { gitRepo } from './helpers.js';
 
 const DIR = 'docs/specs';
@@ -71,25 +71,4 @@ describe('L628 — partageOf, le brief et le tableau', () => {
   it('R2 — le tableau dit le fichier de code par lequel le test scellé est concerné', () => {
     expect(partageLines(p, 'p:L628')).toEqual(['p:L628 — ⚠ test scellé de L10 que le lot risque de toucher : test/a.test.ts (docs/specs/ecran/acceptation-L10.json), il importe src/x.ts']);
   });
-});
-
-describe('L628 — le cycle joue le précheck pour un lot light ou small', () => {
-  const impl: Handler = (call) => claudeOut(workReport({ commits: [commitFile(call.opts.cwd, `f-${Math.random().toString(36).slice(2)}.txt`, 'feat(L1): a')] }));
-  const ok: Handler = () => claudeOut(reviewReport());
-  for (const flag of ['small', 'light'] as const) {
-    it(`R3 — un lot ${flag} dont le titre cite src/x.ts reçoit dans son brief le test scellé par L10 qui l'importe`, async () => {
-      const h = harness({ lots: [{ title: 'Changer la sortie de src/x.ts' }], script: { implement: [impl], review: [ok] } });
-      for (const d of ['test', 'src', `${DIR}/ecran`]) mkdirSync(join(h.repo, d), { recursive: true });
-      writeFileSync(join(h.repo, 'src/x.ts'), 'x\n');
-      writeFileSync(join(h.repo, 'test/a.test.ts'), "import { x } from '../src/x.js';\n");
-      writeFileSync(join(h.repo, `${DIR}/ecran/fiche.yaml`), 'f\n');
-      writeFileSync(join(h.repo, ACC), JSON.stringify({ lot: 'L10', fiche: `${DIR}/ecran/fiche.yaml`, fichiers: ['test/a.test.ts'], vert: true, empreintes: { 'test/a.test.ts': 'abc' } }));
-      git(h.repo, 'add', '--', 'test', 'src', DIR);
-      git(h.repo, 'commit', '-q', '-m', 'chore: tests scellés de L10');
-      const c = h.lot('L1', { [flag]: true }, { precheck: false });
-      await runLot(c);
-      expect(c.lot.partage?.scelles).toEqual([{ fichier: 'test/a.test.ts', lot: 'L10', acceptation: ACC, via: 'src/x.ts' }]);
-      expect(h.calls.find((x) => x.kind === 'implement')!.brief).toContain('it imports src/x.ts');
-    });
-  }
 });

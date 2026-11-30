@@ -4,11 +4,9 @@ import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { Plan } from '../src/plan.js';
 import { lockViolations, sealAcceptation } from '../src/orchestrate/accept.js';
-import { orchestrate, type OrchestrateIo } from '../src/orchestrate/command.js';
-import { AGENTS_DIR } from '../src/skills.js';
-import { claudeOut, git, reviewReport } from './orchestrate-harness.js';
+import { git } from './orchestrate-harness.js';
 import { DIR, ecritAcceptation } from './accept-helpers.js';
-import { gitRepo, removeDryRunBriefs, tempDir } from './helpers.js';
+import { gitRepo, tempDir } from './helpers.js';
 
 // L366 : un lot clos à la main (raf done) avec acceptation-<lot>.json à vert: false bloque les vagues suivantes du dépôt.
 // cadence spec green <lot> pose vert: true comme le cycle ; raf done refuse un lot à vert: false ; le dry-run le signale.
@@ -274,42 +272,6 @@ describe('raf done d\'un lot à vert: false (L366)', () => {
     expect(r.code).toBe(0);
     expect(r.err).toBe('');
     expect(vertDe(repo, a.json)).toBe(true);
-  });
-});
-
-describe('orchestrate --dry-run : l\'acceptation rouge d\'un lot clos (L366)', () => {
-  async function dry(parent: string, ...lots: string[]) {
-    const out: string[] = [];
-    const io: OrchestrateIo = { cwd: parent, env: { RAF_TODAY: '2026-10-26' }, out: (l) => out.push(l), err: () => {}, now: () => new Date('2026-10-26T10:00:00') };
-    const deps = { claude: async () => claudeOut(reviewReport()), claudeInfo: () => ({ version: '2.1.289', jsonSchema: true }), agentsDir: AGENTS_DIR };
-    const code = await orchestrate([...lots, '--dry-run'], io, deps);
-    const text = out.join('\n');
-    removeDryRunBriefs(text);
-    return { code, out, text };
-  }
-
-  it('R14 — un lot clos à vert: false est signalé une fois par dépôt : le lot, le fichier, la conséquence et la commande', async () => {
-    const parent = tempDir();
-    const { repo, a } = depot({ accept: 'true', parent });
-    cli(repo, {}, 'add', 'Lot trois');
-    commitPaths(repo, 'plan: L3', '.cadence/raf.yaml');
-    const r = await dry(parent, 'depot:L2', 'depot:L3');
-    expect(r.code).toBe(0);
-    const lines = r.out.filter((l) => l.includes('acceptation rouge'));
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain('L1');
-    expect(lines[0]).toContain(a.json);
-    expect(lines[0]).toContain('verrou des tests d\'acceptation');
-    expect(lines[0]).toContain('cadence spec green L1');
-  });
-
-  it('R15 — rien à signaler : acceptation verte, lot encore en cours ou sans acceptation', async () => {
-    for (const o of [{ vert: true }, { statut: 'doing' as const }]) {
-      const parent = tempDir();
-      depot({ ...o, parent });
-      const r = await dry(parent, 'depot:L2');
-      expect(r.text).not.toContain('acceptation rouge');
-    }
   });
 });
 

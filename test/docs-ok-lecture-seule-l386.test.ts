@@ -3,11 +3,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { readPlanConfig } from '../src/config.js';
-import { Plan } from '../src/plan.js';
-import { runLot } from '../src/orchestrate/cycle.js';
+
 import { commit, gitRepo } from './helpers.js';
-import { claudeOut, commitFile, git, harness, reviewReport, workReport, type Handler } from './orchestrate-harness.js';
 import { docText } from './docs-text.js';
 
 // L386 — un plan tenu par un autre outil (plan.lots dans cadence.yaml) ne reçoit jamais d'écriture de raf : l'acquittement docs-ok va dans .cadence/docs-ok.yaml.
@@ -89,48 +86,6 @@ describe('L386 — raf docs-ok sur un plan en lecture seule', () => {
     expect((await cad(dir, 'docs-ok', 'L1', '--reason', 'ok')).code).toBe(0);
     expect(existsSync(join(dir, '.cadence', 'docs-ok.yaml'))).toBe(false);
     expect(readFileSync(join(dir, '.cadence', 'raf.yaml'), 'utf8')).toContain('docs_ok');
-  });
-});
-
-describe('L386 — orchestrate lit l\'acquittement d\'un plan en lecture seule', () => {
-  const impl = (file: string): Handler => (call) => claudeOut(workReport({ commits: [commitFile(call.opts.cwd, file, `feat(L1): ${file}`)] }));
-  const ok: Handler = () => claudeOut(reviewReport());
-
-  it('R6 — acquittement committé avant la vague : pas de passe du bibliothécaire, la revue part', async () => {
-    const h = harness({ script: { implement: [impl('src-a.txt')], review: [ok] } });
-    const started = h.plan();
-    started.setStatus('L1', 'doing', '2026-10-27');
-    started.save();
-    writeFileSync(join(h.repo, 'cadence.yaml'), `plan:\n  path: .cadence/raf.yaml\n  lots: lots\ndocs:\n  sync:\n    - paths: [src-*.txt]\n      docs: [README.md]\n`);
-    writeFileSync(join(h.repo, '.cadence', 'docs-ok.yaml'), 'L1: { date: 2026-10-27, reason: décidé avec le lead }\n');
-    git(h.repo, 'add', '--', 'cadence.yaml', '.cadence/docs-ok.yaml', '.cadence/raf.yaml');
-    git(h.repo, 'commit', '-q', '-m', 'chore(L1): docs-ok', '--', 'cadence.yaml', '.cadence/docs-ok.yaml', '.cadence/raf.yaml');
-    const c = h.lot('L1');
-    const config = join(h.repo, 'cadence.yaml');
-    c.loadPlan = () => Plan.load(join(h.repo, '.cadence', 'raf.yaml'), { ...readPlanConfig(config)?.settings, config });
-    await runLot(c);
-    expect(h.calls.map((k) => k.kind)).toEqual(['implement', 'review']);
-    expect(c.lot.status).toBe('ready');
-  });
-});
-
-describe('L386 — consigne du bibliothécaire sur un plan en lecture seule', () => {
-  it('R8 — elle nomme .cadence/docs-ok.yaml à commiter, pas le plan', async () => {
-    const noop: Handler = () => claudeOut(workReport({ resume: 'rien à écrire' }));
-    const h = harness({ script: { implement: [(call) => claudeOut(workReport({ commits: [commitFile(call.opts.cwd, 'src-a.txt', 'feat(L1): src-a.txt')] }))], fix: [noop] } });
-    const started = h.plan();
-    started.setStatus('L1', 'doing', '2026-10-27');
-    started.save();
-    writeFileSync(join(h.repo, 'cadence.yaml'), 'plan:\n  lots: lots\ndocs:\n  sync:\n    - paths: [src-*.txt]\n      docs: [README.md]\n');
-    git(h.repo, 'add', '--', 'cadence.yaml', '.cadence/raf.yaml');
-    git(h.repo, 'commit', '-q', '-m', 'chore(L1): config', '--', 'cadence.yaml', '.cadence/raf.yaml');
-    const c = h.lot('L1');
-    const config = join(h.repo, 'cadence.yaml');
-    c.loadPlan = () => Plan.load(join(h.repo, '.cadence', 'raf.yaml'), { ...readPlanConfig(config)?.settings, config });
-    await runLot(c);
-    const fix = h.calls.find((k) => k.kind === 'fix');
-    expect(fix?.brief).toContain('.cadence/docs-ok.yaml');
-    expect(fix?.brief).not.toContain('git add -- .cadence/raf.yaml');
   });
 });
 

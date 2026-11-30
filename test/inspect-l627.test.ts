@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { inspectWave, measureWave, parseJournal, renderInspection, tourSummary } from '../src/inspect.js';
 import { endOfWaveLines } from '../src/inspect-read.js';
-import { withPlace } from '../src/orchestrate/gate-place.js';
+
 import { tempDir } from './helpers.js';
 
 /** Une ligne de journal à `min` minutes après 09:00 (`sec` secondes en plus). */
@@ -44,16 +44,6 @@ describe('cadence inspect (L627)', () => {
       at(20, 'cadence:L1 · porte : fin'), at(21, 'cadence:L1 · porte : début'),
     ));
     expect(lots[0]).toMatchObject({ gateMinutes: 8, gates: 3 });
-  });
-
-  it('R2 — withPlace écrit « début » puis « fin » autour de la porte, la fin aussi quand la porte lève', async () => {
-    const said: string[] = [];
-    const traced: string[] = [];
-    const o = { config: {}, repo: '/x', sha: null, dir: '/x', needClean: false, label: 'porte du lot L9', local: async () => ({ code: 0, out: '' }), say: (l: string) => said.push(l), trace: (l: string) => traced.push(l) } as unknown as Parameters<typeof withPlace>[0];
-    await withPlace(o, async () => 1);
-    await expect(withPlace({ ...o, detail: '(ligne de base abc1234)' }, async () => { throw new Error('rouge'); })).rejects.toThrow('rouge');
-    expect(traced).toEqual(['porte : début', 'porte : fin', 'porte : début (ligne de base abc1234)', 'porte : fin (ligne de base abc1234)']);
-    expect(said).toEqual([]);
   });
 
   it('R3 — les pertes se classent en refus d\'intégration, reprise du lead, attente de créneau et conflit, chacune avec ses minutes', () => {

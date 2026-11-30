@@ -5,15 +5,14 @@ import { execFileSync } from 'node:child_process';
 import { run } from '../src/cli.js';
 import { planLoader } from '../src/config.js';
 import { isProject } from '../src/lead.js';
-import { orchestrate, realOrchestrateDeps } from '../src/orchestrate/command.js';
+
 import { excludeState } from '../src/orchestrate/state.js';
 import { snapshot } from '../src/orchestrate/guard.js';
 import { Plan } from '../src/plan.js';
 import { isPlanOnly } from '../src/audit.js';
 import { changedFiles } from '../src/git.js';
-import { runLot } from '../src/orchestrate/cycle.js';
+
 import { gitRepo, tempDir } from './helpers.js';
-import { claudeOut, commitFile, harness, reviewReport, workReport } from './orchestrate-harness.js';
 
 function raf(dir: string, args: string[], env: Record<string, string> = {}) {
   const out: string[] = [];
@@ -267,33 +266,6 @@ describe('plan par défaut dans .cadence/ (L246)', () => {
     expect(r.out).toContain('.cadence/raf.yaml');
   });
 
-  const refusals = async (project: string) => {
-    const err: string[] = [];
-    const parent = join(project, '..');
-    const code = await orchestrate([`${project.split('/').pop()}:L1`], { cwd: parent, env: { RAF_TODAY: '2026-10-22' }, out: () => {}, err: (l) => err.push(l), now: () => new Date('2026-10-22T09:00:00') }, realOrchestrateDeps({}));
-    return { code, err: err.join('\n') };
-  };
-
-  it('R7 — orchestrate : un dossier au seul .cadence/raf.yaml n\'est pas refusé « n\'est pas un projet cadence »', async () => {
-    const parent = tempDir();
-    const dir = join(parent, 'p');
-    mkdirSync(dir);
-    git(dir, 'init', '-q', '-b', 'main');
-    Plan.create(join(dir, '.cadence/raf.yaml'), 'p', 'L', '2026-10-01');
-    const r = await refusals(dir);
-    expect(r.err).toContain('p:L1 : lot inconnu');
-    expect(r.err).not.toContain('n\'est pas un projet cadence');
-  });
-
-  it('R7 — orchestrate : un dossier sans plan est refusé et le message cite .cadence/raf.yaml et docs/plan/raf.yaml', async () => {
-    const parent = tempDir();
-    const dir = join(parent, 'p');
-    mkdirSync(dir);
-    const r = await refusals(dir);
-    expect(r.code).toBe(2);
-    expect(r.err).toContain(`p:L1 : ${dir} n'est pas un projet cadence (.cadence/raf.yaml, docs/plan/raf.yaml, ou cadence.yaml avec une clé plan:)`);
-  });
-
   it('R8 — excludeState écrit /.cadence/runs/ et /.cadence/corrections.json, et non /.cadence/', () => {
     const repo = gitRepo();
     excludeState(repo);
@@ -317,16 +289,6 @@ describe('plan par défaut dans .cadence/ (L246)', () => {
     const s = await snapshot(repo, { remote: false });
     expect(s.tracked).toHaveLength(1);
     expect(s.tracked[0]).toContain('.cadence/raf.yaml');
-  });
-
-  it('R8 — un plan sous .cadence/ est commitable par commitPlan sans git add -f', async () => {
-    const h = harness({ planRel: '.cadence/raf.yaml', script: { implement: [(call) => claudeOut(workReport({ commits: [commitFile(call.opts.cwd, 'a.txt', 'feat(L1): a.txt')] }))], review: [() => claudeOut(reviewReport())] } });
-    excludeState(h.repo);
-    await runLot(h.lot('L1'));
-    // « plan: L1 démarré » et « revue enregistrée » sont des commits du cycle sur .cadence/raf.yaml, que le git du dépôt suit
-    expect(execFileSync('git', ['log', '--format=%s', '--', '.cadence/raf.yaml'], { cwd: h.repo, encoding: 'utf8' }).split('\n')).toEqual(expect.arrayContaining(['plan: L1 démarré (orchestrate w1)']));
-    expect(h.plan().lot('L1').status).toBe('doing');
-    expect(execFileSync('git', ['status', '--porcelain'], { cwd: h.repo, encoding: 'utf8' })).toBe('');
   });
 
   it('R9 — ancienne ligne /.cadence/ remplacée, autres lignes intactes, deuxième appel sans effet', () => {

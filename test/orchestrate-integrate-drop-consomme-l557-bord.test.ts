@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RunStore } from '../src/orchestrate/state.js';
-import { fake, run, setup, store, WAVE } from './orchestrate-worktree-harness.js';
 import { tempDir } from './helpers.js';
 
 // L557 — bords de consumeDrops : vide, absent, deux fois, préfixe, autres lignes, forme réelle du control.log.
@@ -72,17 +71,5 @@ describe('R1 — consumeDrops, bords', () => {
     writeFileSync(log(s), 'stop-after-current\ndrop a:L1');
     s.consumeDrops(['a:L1']);
     expect(s.control().drops).toEqual([]);
-  });
-});
-
-describe('R1 — resume, bords', () => {
-  it('R1 — --integrate d\'un lot jamais retiré : control.log (retrait d\'un autre lot) intact', async () => {
-    const { parent } = setup([{ title: 'un' }, { title: 'deux' }]);
-    const first = await run(parent, ['a:L1', 'a:L2'], fake());
-    if (first.code === 2) throw new Error(first.err);
-    const s = store(parent);
-    s.requestDrop('a:L2');
-    await run(parent, ['--resume', WAVE, '--integrate', 'a:L1'], fake());
-    expect(s.control().drops).toContain('a:L2');
   });
 });

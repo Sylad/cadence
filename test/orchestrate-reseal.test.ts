@@ -6,7 +6,7 @@ import { cadenceHome, registerWave, unregisterWave } from '../src/orchestrate/re
 import { sharedStateDir } from '../src/state.js';
 import { lockViolations, redSha, resealAcceptation, resealedRouge, sealAcceptation, setVert } from '../src/orchestrate/accept.js';
 import { run } from '../src/cli.js';
-import { parseOrchestrateArgs } from '../src/orchestrate/command.js';
+import { parseOrchestrateArgs } from '../src/orchestrate/command-args.js';
 import { DISALLOWED } from '../src/orchestrate/launch.js';
 import { gitRepo, tempDir } from './helpers.js';
 import { newLot, RunStore, type LotState, type WaveState } from '../src/orchestrate/state.js';

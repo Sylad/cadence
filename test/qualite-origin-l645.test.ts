@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { refDepartLot, retardSurBranche } from '../scripts/qualite.mjs';
-import { redExcerpt, redTestsText } from '../src/orchestrate/cycle/checks.js';
+
 import { cleanupTempDirs, gitRepo } from './helpers.js';
 
 afterAll(cleanupTempDirs);
@@ -67,30 +67,5 @@ describe('L645 — le test compare à la ligne de base du départ du lot', () =>
 
   it('R2 — origin/main en retard sur main : la référence est main, le départ du lot (comme la porte)', () => {
     expect(refDepartLot(depot(2).dir)).toBe('main');
-  });
-});
-
-describe('L645 — le journal garde les 20 premières lignes du test rouge', () => {
-  const bloc = Array.from({ length: 60 }, (_, i) => `    ligne${i + 1}`);
-  const sortie = [' FAIL  test/a.test.ts > R1 — un', ...bloc, ' FAIL  test/b.test.ts > R2 — deux', '    autre1'].join('\n');
-  const texte = redTestsText('npx vitest run', 1, sortie);
-
-  it('R3 — le début du premier test rouge est dans le constat, vingt lignes pas une de plus', () => {
-    const journal = redExcerpt({ source: 'tests', gravite: 'bloquant', texte });
-    expect(journal).toContain('ligne1 ;');
-    expect(journal).toContain('ligne20');
-    expect(journal).not.toContain('ligne21');
-    expect(journal).toContain('test/a.test.ts > R1 — un');
-  });
-
-  it('R3 — le bloc s’arrête au test rouge suivant', () => {
-    const court = redTestsText('c', 1, [' FAIL  test/a.test.ts > R1', '  e1', '  e2', ' FAIL  test/b.test.ts > R2', '  autre'].join('\n'));
-    const journal = redExcerpt({ source: 'tests', gravite: 'bloquant', texte: court });
-    expect(journal).toContain('e2');
-    expect(journal).not.toContain('autre');
-  });
-
-  it('R3 — sans test nommé, le constat reste celui d’avant (fin de la sortie)', () => {
-    expect(redTestsText('cmd', 2, 'a\nb')).toBe('cmd en échec (code 2) :\na\nb');
   });
 });

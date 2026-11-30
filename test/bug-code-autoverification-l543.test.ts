@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { renderBrief } from '../src/orchestrate/briefs.js';
+
 import { SOUS_CAUSES } from '../src/corrections.js';
 import { changelogSectionOf } from './changelog-section.js';
 
@@ -16,7 +16,6 @@ const section = (titre: string) => implement.slice(implement.indexOf(titre)).spl
 const SELF_CHECK = section('Self-check before handing back');
 const LIMITS = section('Limits and rules, before the walkthrough');
 const PUCES = SELF_CHECK.split('\n').filter((l) => l.startsWith('- ') && l.includes(MARQUEUR));
-const vars = { chemin: '/r/p', lot: 'L9', titre: 'Un titre', objectif: 'faire X', commits: 'c1', reponse: '', constats: 'un constat', ux: '', choix: '', checks: '', news: '', captures: '', fiche: '', repos: '' };
 
 /** Libellé du tableau de la commande → identifiant de SOUS_CAUSES. */
 const LIBELLES: Record<string, (typeof SOUS_CAUSES)[number]> = {
@@ -91,13 +90,6 @@ describe('R2 — la mesure est celle de la commande existante', () => {
 });
 
 describe('R3 — les puces [L543] de la liste Self-check', () => {
-  it('R3 — implement.md rendu : la liste Self-check porte exactement autant de puces [L543] que de causes retenues par le document de mesure (une ou deux)', () => {
-    const out = renderBrief('implement', vars);
-    expect(retenues.length).toBeGreaterThanOrEqual(1);
-    expect(PUCES).toHaveLength(retenues.length);
-    expect(count(out)).toBe(retenues.length);
-    for (const p of PUCES) expect(count(p), p).toBe(1);
-  });
 
   it('R3 — chaque puce [L543] demande une vérification sur le diff et une trace dans le rapport (resume, choix ou nonVerifie)', () => {
     for (const p of PUCES) {
@@ -130,17 +122,6 @@ describe('R3 — les puces [L543] de la liste Self-check', () => {
     expect(count(implement, '[L447]')).toBe(1);
     expect(count(SELF_CHECK, '[L447]')).toBe(0);
     expect(count(LIMITS, '[L447]')).toBe(1);
-  });
-
-  it('R3 — le brief rendu n\'a aucune accolade restante et les cinq puces existantes de Self-check sont inchangées', () => {
-    expect(renderBrief('implement', vars)).not.toMatch(/\{\{\w+\}\}/);
-    const anciennes = SELF_CHECK.split('\n').filter((l) => l.startsWith('- ') && !l.includes(MARQUEUR));
-    expect(anciennes).toHaveLength(5);
-    const debuts = ['- documentation: the README and the architecture documentation', '- tests: one test per rule of the fiche,', '- no dead code, and no test that cannot fail', '- screens: for a modified screen,', '- no false comment: a comment'];
-    debuts.forEach((d, i) => expect(anciennes[i], d).toMatch(new RegExp(`^${d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`)));
-    expect(SELF_CHECK).toContain('- no false comment: a comment, a docstring or a message never describes a behaviour the code no longer has or does not have.');
-    // les puces [L543] viennent après les cinq existantes, avant la phrase de clôture
-    expect(SELF_CHECK.split('\n').findIndex((l) => l.includes(MARQUEUR))).toBeGreaterThan(5);
   });
 });
 

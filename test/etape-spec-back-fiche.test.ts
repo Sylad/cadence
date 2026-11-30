@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { CODE_ERREUR } from '../src/spec.js';
-import { costlyHypotheses } from '../src/orchestrate/spec.js';
+
 import { lotsDuPlanReel } from './plan-reel.js';
 
 // Design de l'étape spec des lots sans écran (back) : la fiche donnée en exemple doit respecter les invariants que le design énonce,
@@ -97,11 +97,6 @@ describe('fiche back de l\'exemple (étape spec back)', () => {
       expect(['aucune', 'ajout', 'changement']).toContain(d.modification);
       if (d.existant && d.modification !== 'aucune') expect(typeof d.decision).toBe('string');
     }
-  });
-
-  it('contient des hypothèses et aucune dont si_faux touche un choix coûteux à défaire (le garde-fou du programme)', () => {
-    expect(fiche.regles.some((r: any) => r.statut === 'hypothese')).toBe(true);
-    expect(costlyHypotheses(fiche)).toEqual([]);
   });
 
   it('fait servir à chaque message d\'erreur d\'un contrat une règle qui le porte (le warning de R8 est dans A1 et A2)', () => {

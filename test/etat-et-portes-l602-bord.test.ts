@@ -25,11 +25,6 @@ describe('L602 — bord : la page contre le code', () => {
     expect(page()).toContain('the 3 before it')
   })
 
-  it('L602 — les sous-dossiers de ~/.cadence/orchestrate nommés par la page existent dans le code', () => {
-    const src = ['src/orchestrate/registry.ts', 'src/orchestrate/attente.ts', 'src/hud-context.ts', 'src/orchestrate/worktree.ts'].map(read).join('\n')
-    for (const d of ['waves', 'slots', 'holds', 'waiters', 'hud-context', 'worktrees']) expect(src, d).toMatch(new RegExp(`'${d}'`))
-  })
-
   it('L602 — l’exclusion git porte sur runs/ et corrections.json, comme dit', () => {
     const st = read('src/orchestrate/state.ts')
     expect(st).toContain('`${base}runs/`')

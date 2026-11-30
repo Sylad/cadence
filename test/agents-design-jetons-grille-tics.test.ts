@@ -3,12 +3,9 @@ import { join } from 'node:path';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
-import { runLot } from '../src/orchestrate/cycle.js';
-import { checkShape, REVIEW_SCHEMA } from '../src/orchestrate/schemas.js';
+
 import { checkFiche } from '../src/spec.js';
 import { AGENTS_DIR, installAgents } from '../src/skills.js';
-import { claudeOut, commitFile, harness, reviewReport, specReport, workReport, type Handler } from './orchestrate-harness.js';
-import { ecrit } from './spec-helpers.js';
 import { changelogSectionOf } from './changelog-section.js';
 import { tempDir } from './helpers.js';
 
@@ -24,28 +21,12 @@ const grille = entre(ux, '## Delivery grid');
 const courte = entre(ux, '## Short reply', '## Delivery grid');
 const tools = (t: string) => t.match(/^tools: .*$/m)![0];
 
-const lots = [{ title: 'Un écran', screen: 'page' as const }];
-const screen = { visible: true, screen: 'page' as const };
-const spec: Handler = (call) => claudeOut(specReport({ fiche: ecrit(call.opts.cwd) }));
-const impl: Handler = (call) => claudeOut(workReport({ commits: [commitFile(call.opts.cwd, 'a.txt', 'feat(L1): a')] }));
-const ok: Handler = () => claudeOut(reviewReport());
-const brief = async (kind: 'maquette' | 'spec' | 'ux') => {
-  const h = harness({ lots, script: { spec: [spec], maquette: [ok], implement: [impl], ux: [ok], review: [ok] } });
-  await runLot(h.lot('L1', screen, { maquette: true, ux: { url: 'http://localhost:4200' } }));
-  return h.calls.find((c) => c.kind === kind)!.brief;
-};
-
 describe('R1/R2/R3 — jetons sémantiques, on-*, rampe de la charte', () => {
   it('R1 — spec-writer.md exige un jeton sémantique et son on-* pour chaque couleur ajoutée', () => {
     const t = plat(writer);
     expect(t).toMatch(/semantic token named by its role/);
     expect(t).toContain('on-<role>');
     expect(t).toMatch(/colour added without its `on-\*` token is a defect of the spec/);
-  });
-  it('R1 — le brief spec.md rendu porte la même consigne', async () => {
-    const b = plat(await brief('spec'));
-    expect(b).toContain('semantic token named by its role');
-    expect(b).toContain('on-<role>');
   });
   it('R2 — spec-writer.md demande une rampe tirée de la couleur de marque de la charte', () => {
     expect(plat(writer)).toMatch(/ramp drawn from the charter's brand colour \(same hue, stepped lightness\)/);
@@ -72,11 +53,6 @@ describe('R4/R5 — rapport de contraste', () => {
     expect(t).toMatch(/one line per token \/ on-token pair[^.]*both values[^.]*ratio[^.]*WCAG 2\.2[^.]*relative luminance[^.]*`ok` or `non`/);
     expect(t).toMatch(/at least 4\.5:1/);
     expect(t).toMatch(/change the step of the ramp, never the text size/);
-  });
-  it('R4 — le brief spec.md demande de committer contraste.md avec la fiche', async () => {
-    const b = plat(await brief('spec'));
-    expect(b).toMatch(/contraste\.md/);
-    expect(b).toMatch(/the sheet, the mockup, the captures and `contraste\.md` together/);
   });
   it('R4 — une paire à 4,49:1 est nommée non conforme par la consigne, une paire à 4,5:1 conforme', () => {
     const t = plat(writer);
@@ -108,17 +84,6 @@ describe('R6/R7 — grille avant livraison', () => {
     expect(plat(grille)).toMatch(/applies in every case, with or without a `Report file:` line/);
     expect(plat(grille)).toMatch(/checklist of the report file/);
   });
-  it('R6 — sans ligne Report file (étape ux orchestrée), la grille et la ligne des tics vont dans nonVerifie et le verdict du rapport structuré, schéma inchangé', async () => {
-    const b = await brief('ux');
-    expect(b).not.toContain('Report file:');
-    expect(b).toContain('structured output');
-    const g = plat(grille);
-    expect(g).toMatch(/Without a `Report file:` line \(the orchestrated `ux` step\)/);
-    expect(g).toMatch(/a point that could not be checked goes in `nonVerifie`/);
-    expect(g).toMatch(/the `verdict` line ends with the tally of the grid and the tics line/);
-    expect(g).toMatch(/grille 5\/5 — tics d’IA : 0 constat/);
-    expect(g).toMatch(/the structured report has no checklist and its schema is unchanged/);
-  });
   it('R6 — un focus non visible reste classé selon l’échelle existante, sans nouvelle gravité', () => {
     expect(plat(grille)).toMatch(/blocking \/ major \/ minor scale of the Method section, no severity of its own/);
     expect(entre(ux, '## Method', '## Output')).toContain('*major* (slows or misleads)');
@@ -127,17 +92,6 @@ describe('R6/R7 — grille avant livraison', () => {
     expect(ux.indexOf('## Mockup mode')).toBeLessThan(ux.indexOf('## Conformity mode'));
     expect(entre(ux, '## Mockup mode', '## Conformity mode')).toContain('**Criteria added in mockup mode**');
     expect(entre(ux, '## Conformity mode', '## Method')).toContain('this is **not the full audit**');
-  });
-  it('R7 — le brief maquette rendu cite toujours 1440 px et 390 px et non 375', async () => {
-    const b = await brief('maquette');
-    expect(b).toContain('1440 px');
-    expect(b).toContain('390 px');
-    expect(b).not.toContain('375');
-  });
-  it('R7 — le gabarit templates/orchestrate/ux.md garde ses marqueurs, tous remplis dans le brief rendu', async () => {
-    const gabarit = read('templates/orchestrate/ux.md');
-    for (const m of ['lot', 'titre', 'chemin', 'objectif', 'ux', 'fiche', 'shots', 'tmp']) expect(gabarit, m).toContain(`{{${m}}}`);
-    expect(await brief('maquette')).not.toMatch(/\{\{\w+\}\}/);
   });
   it('R7 — la section Delivery grid est absente des cinq sections d’avant', () => {
     const avant = ux.slice(0, ux.indexOf('## Delivery grid'));
@@ -241,11 +195,6 @@ describe('R13/R14/R15 — formats inchangés, installation, documentation', () =
     const doc = parse(read('templates/fiche.yaml')) as Record<string, unknown>;
     expect(Object.keys(doc)).toEqual(['ecran', 'etats', 'champs', 'regles', 'actions']);
     expect(checkFiche(doc)).toEqual([]);
-  });
-  it('R13 — REVIEW_SCHEMA accepte et refuse les mêmes rapports qu’avant', () => {
-    const rapport = { bloquants: 0, majeurs: 0, mineurs: 1, constats: [{ gravite: 'mineur', texte: 'T1 — tic' }], sousTaches: [], nonVerifie: [], verdict: 'conforme' };
-    expect(() => checkShape(rapport, REVIEW_SCHEMA)).not.toThrow();
-    expect(() => checkShape({ bloquants: 0 }, REVIEW_SCHEMA)).toThrow(/majeurs/);
   });
   it('R13 — le front matter tools des deux agents est identique à celui d’avant', () => {
     expect(tools(ux)).toBe('tools: Read, Grep, Glob, Bash, mcp__playwright, mcp__plugin_playwright_playwright');

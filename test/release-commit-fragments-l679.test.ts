@@ -7,8 +7,6 @@ import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { isReleaseOnly } from '../src/audit.js';
 import { publishedFragmentNote } from '../src/changelog-fragments.js';
-import { rebaseOnto } from '../src/orchestrate/integrate.js';
-import { tryGit } from '../src/orchestrate/git.js';
 import { gitRepo } from './helpers.js';
 
 const GIT_ENV = { ...process.env, GIT_AUTHOR_DATE: '2026-09-28T10:00:00', GIT_COMMITTER_DATE: '2026-09-28T10:00:00' };
@@ -76,24 +74,6 @@ describe('L679 — le commit de version qui retire les fragments reste un commit
 });
 
 describe('L679 — suite de revue dont le fragment a été publié entre-temps', () => {
-  it('R4 — le rebase est en conflit modify/delete et la note nomme le geste : recréer le fragment sans l’entrée publiée', () => {
-    const dir = gitRepo();
-    commitFiles(dir, 'feat(L1): cache', { 'CHANGELOG.md': '## [Unreleased]\n', 'changelog.d/README.md': 'Mode d’emploi.\n', 'changelog.d/L1.md': FRAGMENT });
-    const main = git(dir, 'symbolic-ref', '--short', 'HEAD');
-    git(dir, 'checkout', '-q', '-b', 'suite');
-    commitFiles(dir, 'fix(L1): suite de revue', { 'changelog.d/L1.md': `${FRAGMENT}- Le correctif de la suite (L1).\n` });
-    git(dir, 'checkout', '-q', main);
-    commitFiles(dir, 'release: 0.2.0', { 'CHANGELOG.md': `## [Unreleased]\n\n## [0.2.0]\n\n${FRAGMENT}`, 'changelog.d/L1.md': null });
-    git(dir, 'checkout', '-q', 'suite');
-
-    const r = rebaseOnto(dir, main);
-    expect(r.kind).toBe('conflict');
-    const files = r.kind === 'conflict' ? r.files : [];
-    expect(files).toEqual(['changelog.d/L1.md']);
-    const note = publishedFragmentNote(files, (f) => tryGit(dir, 'cat-file', '-e', `refs/heads/${main}:${f}`) !== null);
-    expect(note).toContain('changelog.d/L1.md : retiré par une release');
-    expect(note).toContain('recréer le fragment avec seulement ce que la suite change');
-  });
 
   it('R5 — aucune note pour un fragment encore présent ni pour un autre fichier', () => {
     expect(publishedFragmentNote(['changelog.d/L1.md', 'src/a.ts', 'changelog.d/README.md'], (f) => f === 'changelog.d/L1.md')).toBe('');

@@ -6,9 +6,6 @@ import { Plan } from '../src/plan.js';
 import { idsInText, lotIds } from '../src/ref/coverage.js';
 import { readAgents } from '../src/orchestrate/launch.js';
 import { AGENTS_DIR } from '../src/skills.js';
-import { claudeOut, commitFile, harness, reviewReport, workReport, specReport, type Handler } from './orchestrate-harness.js';
-import { runLot } from '../src/orchestrate/cycle.js';
-import { ecrit } from './spec-helpers.js';
 import { tempDir } from './helpers.js';
 
 // L367 (issue #19) : la couverture d'un document de référence.
@@ -161,49 +158,6 @@ describe('R3 — cadence ref coverage <inventaire.json>', () => {
     run(['ref'], { cwd: tempDir(), env: {}, out: () => undefined, err: (l) => err.push(l), now: () => new Date('2026-10-26T10:00:00') });
     expect(err.join('\n')).toContain('cadence ref coverage <inventaire.json>');
   });
-});
-
-describe('R4 — les briefs portent les ids du lot', () => {
-  const lotsAvecIds = [{ title: 'Écran doc#ecran-1 et doc#texte-2, sans doc#texte-3', screen: 'page' as const }];
-  const ux = { url: 'http://localhost:4200' };
-  const ok: Handler = () => claudeOut(reviewReport());
-  const impl: Handler = (call) => claudeOut(workReport({ commits: [commitFile(call.opts.cwd, 'a.txt', 'feat(L1): a')] }));
-  const spec: Handler = (call) => claudeOut(specReport({ fiche: ecrit(call.opts.cwd, {}) }));
-
-  it('R4 — le brief du spec-writer liste les ids du lot et demande de justifier chaque élément non pris', async () => {
-    const h = harness({ lots: lotsAvecIds, script: { spec: [spec], implement: [impl], ux: [ok], review: [ok] } });
-    await runLot(h.lot('L1', { visible: true, screen: 'page' }, { ux }));
-    const b = h.calls.find((c) => c.kind === 'spec')!.brief;
-    for (const id of ['doc#ecran-1', 'doc#texte-2', 'doc#texte-3']) expect(b).toContain(`\`${id}\``);
-    expect(b).toContain('justified');
-    expect(b).toContain('hors_perimetre');
-  });
-  it('R4 — le brief du ux-reviewer liste les mêmes ids et demande de les vérifier sur l\'écran fini', async () => {
-    const h = harness({ lots: lotsAvecIds, script: { spec: [spec], implement: [impl], ux: [ok], review: [ok] } });
-    await runLot(h.lot('L1', { visible: true, screen: 'page' }, { ux }));
-    const b = h.calls.find((c) => c.kind === 'ux')!.brief;
-    for (const id of ['doc#ecran-1', 'doc#texte-2', 'doc#texte-3']) expect(b).toContain(`\`${id}\``);
-    expect(b).toContain('On the finished screen, verify each one');
-  });
-  it('R4 — un petit lot visible (une seule passe review-small, pas de ux) y reçoit les ids et la consigne de vérification sur l\'écran fini', async () => {
-    const h = harness({ lots: [{ title: 'Écran doc#texte-3', estimate: 0.5, visible: true }], script: { implement: [impl], 'review-small': [ok] } });
-    await runLot(h.lot('L1', { visible: true, small: true }, { ux }));
-    expect(h.calls.some((c) => c.kind === 'ux')).toBe(false);
-    const b = h.calls.find((c) => c.kind === 'review-small')!.brief;
-    expect(b).toContain('`doc#texte-3`');
-    expect(b).toContain('On the finished screen, verify each one');
-  });
-  it('R4 — un petit lot visible qui ne cite aucun id garde son brief review-small inchangé', async () => {
-    const h = harness({ lots: [{ title: 'Un écran', estimate: 0.5, visible: true }], script: { implement: [impl], 'review-small': [ok] } });
-    await runLot(h.lot('L1', { visible: true, small: true }, { ux }));
-    expect(h.calls.find((c) => c.kind === 'review-small')!.brief).not.toContain('reference document');
-  });
-  it('R4 — un lot qui ne cite aucun id garde ses briefs inchangés', async () => {
-    const h = harness({ lots: [{ title: 'Un écran', screen: 'page' as const }], script: { spec: [spec], implement: [impl], ux: [ok], review: [ok] } });
-    await runLot(h.lot('L1', { visible: true, screen: 'page' }, { ux }));
-    for (const kind of ['spec', 'ux']) expect(h.calls.find((c) => c.kind === kind)!.brief).not.toContain('reference document');
-  });
-
 });
 
 describe('R3 — ce qui compte comme citation et comme couverture (L367, revue)', () => {

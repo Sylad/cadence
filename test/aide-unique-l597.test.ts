@@ -26,7 +26,6 @@ const SOUS_COMMANDES: Record<string, string[]> = {
   lead: ['tour', 'hold', 'release', 'priority'],
   deliver: ['--block', '--dry-run'],
   verify: ['--gate'],
-  orchestrate: ['--goal', '--no-fill', '--waits', '--continue'],
 };
 
 describe('une seule aide (L597)', () => {

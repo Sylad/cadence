@@ -4,9 +4,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { Plan } from '../src/plan.js';
-import { runLot } from '../src/orchestrate/cycle.js';
+
 import { commit, gitRepo } from './helpers.js';
-import { claudeOut, commitFile, git, harness, reviewReport, workReport, type Handler } from './orchestrate-harness.js';
 import { docText } from './docs-text.js';
 
 const root = join(import.meta.dirname, '..');
@@ -35,26 +34,6 @@ async function lateRepo() {
   commit(dir, 'feat(L1): a', '2026-10-25T10:00:00');
   return dir;
 }
-
-const SYNC = 'docs:\n  sync:\n    - paths: [src-*.txt]\n      docs: [README.md]\n';
-const impl = (file: string): Handler => (call) => claudeOut(workReport({ commits: [commitFile(call.opts.cwd, file, `feat(L1): ${file}`)] }));
-const ok: Handler = () => claudeOut(reviewReport());
-const kinds = (h: ReturnType<typeof harness>) => h.calls.map((c) => c.kind);
-function withConfig(h: ReturnType<typeof harness>) {
-  writeFileSync(join(h.repo, 'cadence.yaml'), SYNC);
-  git(h.repo, 'add', '--', 'cadence.yaml');
-  git(h.repo, 'commit', '-q', '-m', 'chore(L1): docs.sync', '--', 'cadence.yaml');
-}
-/** Ce que fait une session qui acquitte l'écart : `raf docs-ok`, puis le commit du plan seul. */
-const acknowledge = (reason = 'le texte de la page ne change pas'): Handler => (call) => {
-  const file = join(call.opts.cwd, '.cadence', 'raf.yaml');
-  const plan = Plan.load(file);
-  plan.setDocsOk('L1', reason, '2026-10-25');
-  plan.save();
-  git(call.opts.cwd, 'add', '--', '.cadence/raf.yaml');
-  git(call.opts.cwd, 'commit', '-q', '-m', 'chore(L1): docs-ok', '--', '.cadence/raf.yaml');
-  return claudeOut(workReport({ commits: [{ sha: git(call.opts.cwd, 'rev-parse', 'HEAD'), sujet: 'chore(L1): docs-ok' }] }));
-};
 
 describe('raf docs-ok : l\'écart docs.sync acquitté et motivé (L317)', () => {
   it('R1 — raf docs-ok <lot> --reason inscrit la date et la raison sur le lot ; raf show les rend', async () => {
@@ -88,71 +67,6 @@ describe('raf docs-ok : l\'écart docs.sync acquitté et motivé (L317)', () => 
     const closed = await cad(dir, 'check');
     expect(closed.out).not.toContain('documentation en retard');
     expect(closed.code).toBe(0);
-  });
-});
-
-describe('orchestrate : jamais prêt avec un écart docs.sync ouvert (L317)', () => {
-  it('R4 — la passe du bibliothécaire ne commite rien et laisse l\'écart : le lot est rendu, la revue ne part pas', async () => {
-    const noop: Handler = () => claudeOut(workReport({ resume: 'rien à écrire' }));
-    const h = harness({ script: { implement: [impl('src-a.txt')], fix: [noop], review: [ok] } });
-    withConfig(h);
-    const c = h.lot('L1');
-    await runLot(c);
-    expect(kinds(h)).toEqual(['implement', 'fix']);
-    expect(c.lot.status).toBe('handed-back');
-    expect(c.lot.outcome).toContain('documentation en retard');
-    expect(c.lot.outcome).toContain('raf docs-ok');
-  });
-
-  it('R5 — la passe du bibliothécaire commite autre chose que la doc : l\'écart reste ouvert, le lot est rendu sans revue', async () => {
-    const other: Handler = (call) => claudeOut(workReport({ commits: [commitFile(call.opts.cwd, 'notes.txt', 'docs(L1): notes')] }));
-    const h = harness({ script: { implement: [impl('src-a.txt')], fix: [other], review: [ok] } });
-    withConfig(h);
-    const c = h.lot('L1');
-    await runLot(c);
-    expect(kinds(h)).toEqual(['implement', 'fix']);
-    expect(c.lot.status).toBe('handed-back');
-  });
-
-  it('R6 — la session acquitte l\'écart (raf docs-ok motivé, plan commité) : la revue part, le lot finit prêt', async () => {
-    const h = harness({ script: { implement: [impl('src-a.txt')], fix: [acknowledge()], review: [ok] } });
-    withConfig(h);
-    const c = h.lot('L1');
-    await runLot(c);
-    expect(kinds(h)).toEqual(['implement', 'fix', 'review']);
-    expect(c.lot.status).toBe('ready');
-    expect(h.calls[2].brief).not.toContain('ONE MAJOR finding per line');
-  });
-
-  it('R7 — un écart déjà acquitté avant la porte : pas de passe du bibliothécaire, la revue ne le compte pas', async () => {
-    const h = harness({ script: { implement: [impl('src-a.txt')], review: [ok] } });
-    withConfig(h);
-    const plan = h.plan();
-    plan.setDocsOk('L1', 'décidé avec le lead', '2026-10-25');
-    plan.save();
-    git(h.repo, 'add', '--', '.cadence/raf.yaml');
-    git(h.repo, 'commit', '-q', '-m', 'chore(L1): docs-ok', '--', '.cadence/raf.yaml');
-    const c = h.lot('L1');
-    await runLot(c);
-    expect(kinds(h)).toEqual(['implement', 'review']);
-    expect(c.lot.status).toBe('ready');
-  });
-
-  it('R8 — porte non jouée (passes ou budget épuisés) avec l\'écart ouvert : la revue conforme ne rend pas le lot prêt', async () => {
-    const h = harness({ script: { implement: [impl('src-a.txt')], review: [ok] } });
-    withConfig(h);
-    const c = h.lot('L1', { docsGate: true });
-    await runLot(c);
-    expect(c.lot.status).toBe('handed-back');
-    expect(c.lot.outcome).toContain('documentation en retard');
-  });
-
-  it('R9 — le brief du bibliothécaire dit comment acquitter : raf docs-ok <lot> --reason, puis le plan commité seul', async () => {
-    const h = harness({ script: { implement: [impl('src-a.txt')], fix: [acknowledge()], review: [ok] } });
-    withConfig(h);
-    await runLot(h.lot('L1'));
-    expect(h.calls[1].brief).toContain('raf docs-ok L1 --reason');
-    expect(h.calls[1].brief).toContain('plan');
   });
 });
 

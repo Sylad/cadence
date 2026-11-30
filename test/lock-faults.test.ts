@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tempDir } from './helpers.js';
 
@@ -28,7 +27,6 @@ vi.mock('node:fs', async (orig) => {
 });
 
 const { linkNewFile } = await import('../src/state.js');
-const { startApp, takeUrlLock, uxLockFile } = await import('../src/orchestrate/app.js');
 
 const dir = tempDir();
 afterEach(() => {
@@ -53,30 +51,5 @@ describe('linkNewFile : seul EEXIST veut dire « déjà là »', () => {
     expect(() => linkNewFile(f, 'x', 't')).toThrow(code);
     expect(existsSync(f)).toBe(false);
     expect(readdirSync(dir).filter((n) => n.startsWith(`nolink-${code}.`))).toEqual([]);
-  });
-});
-
-describe('takeUrlLock : verrou remplacé entre la lecture et le renommage', () => {
-  it('le nouveau porteur vivant garde son verrou, rien ne traîne', () => {
-    const lock = join(dir, 'race.lock');
-    writeFileSync(lock, String(spawnSync('true').pid)); // pid mort : périmé
-    // Entre la lecture du pid mort et le renommage, une autre vague reprend le verrou.
-    hooks.beforeRename = () => writeFileSync(lock, String(process.ppid));
-    expect(takeUrlLock(lock, process.pid)).toBe(false);
-    expect(readFileSync(lock, 'utf8')).toBe(String(process.ppid));
-    expect(readdirSync(dir).filter((n) => n.startsWith('race.lock.'))).toEqual([]);
-    rmSync(lock, { force: true });
-  });
-});
-
-describe('startApp : verrou impossible à poser', () => {
-  it.each(['EPERM', 'EMLINK'])('%s : non vérifiée avec le chemin et l\'errno (la revue de code suit), rien lancé, pas d\'exception', async (code) => {
-    const url = 'http://127.0.0.1:59871/';
-    // Message de la forme réelle de Node : l'errno est dans `code`, le message porte des chemins et un texte long.
-    hooks.link = Object.assign(new Error(`${code}: operation not permitted, link 'a' -> 'b'`), { code });
-    const app = await startApp({ command: 'exit 1', url, cwd: dir, log: join(dir, 'app.log'), timeoutMs: 1000, every: 10 });
-    expect(app.state.kind === 'unverified' && app.state.cause).toBe(`verrou ${uxLockFile(url)} : ${code}`);
-    expect(existsSync(uxLockFile(url))).toBe(false);
-    expect(existsSync(join(dir, 'app.log'))).toBe(false);
   });
 });

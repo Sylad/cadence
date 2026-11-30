@@ -1,15 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readOrchestrateConfig, readVerifyConfig, type OrchestrateConfig } from '../src/config.js';
+import { readOrchestrateConfig, readVerifyConfig } from '../src/config.js';
 import { verdictFor } from '../src/gate-verdict.js';
-import { runLot } from '../src/orchestrate/cycle.js';
-import { withPlace } from '../src/orchestrate/gate-place.js';
+
 import { verifyGate } from '../src/verify-gate.js';
-import { fakeRemote, type FakeRemote } from './fake-ssh.js';
+import { fakeRemote } from './fake-ssh.js';
 import { cleanupTempDirs, tempDir } from './helpers.js';
-import { claudeOut, commitFile, git as hgit, harness, reviewReport, workReport, type Handler } from './orchestrate-harness.js';
 
 afterEach(cleanupTempDirs);
 
@@ -92,102 +90,5 @@ describe('L403 probe — R6 (C1) : bords de la connexion perdue de verify --gate
       expect(r.text, `exit ${c}`).not.toContain('rejouée en local');
       expect(marks(p), `exit ${c}`).toHaveLength(1);
     }
-  });
-});
-
-/* ---------- C2 : vague ---------- */
-
-let remote: FakeRemote;
-let saved: NodeJS.ProcessEnv;
-
-const impl = (file = 'a.txt'): Handler => (call) => claudeOut(workReport({ commits: [commitFile(call.opts.cwd, file, `feat(L1): ${file}`)] }));
-const ok: Handler = () => claudeOut(reviewReport());
-const gateHost = { host: 'machine' } as OrchestrateConfig['gate'];
-
-async function play(config: Partial<OrchestrateConfig>) {
-  const h = harness({ script: { implement: [impl()], review: [ok] } });
-  const mark = join(tempDir(), 'ran.log');
-  const journal: string[] = [];
-  h.wave.log = (l) => journal.push(l);
-  const cfg = Object.fromEntries(Object.entries(config).map(([k, v]) => [k, typeof v === 'string' ? v.replaceAll('{MARK}', mark) : v]));
-  const ctx = h.lot('L1', {}, cfg as Partial<OrchestrateConfig>);
-  await runLot(ctx);
-  return { h, ctx, journal, marks: existsSync(mark) ? readFileSync(mark, 'utf8').split('\n').filter(Boolean) : [] };
-}
-
-describe('L403 probe — R6 (C2) : bords de la connexion perdue en vague', () => {
-  beforeEach(() => {
-    saved = { ...process.env };
-    remote = fakeRemote();
-    for (const k of ['FAKE_DIR', 'FAKE_REAL_PATH', 'PATH']) process.env[k] = remote.env[k];
-  });
-  afterEach(() => {
-    process.env = saved;
-  });
-
-  it('R6 — 255 pendant le build du lot : une seule ligne au journal, les tests suivants en local, lieu local sur les deux contrôles', async () => {
-    remote.loseNth('export CADENCE_TEST_WORKERS', 1);
-    const r = await play({ build: 'echo "build $(pwd)" >> {MARK}', test: 'echo "tests $(pwd)" >> {MARK}', gate: gateHost });
-    expect(r.ctx.lot.status).toBe('ready');
-    expect(r.journal.filter((l) => l.includes('connexion perdue avec machine'))).toHaveLength(1);
-    const runs = r.ctx.lot.checks?.runs ?? [];
-    expect(runs.map((x) => x.code)).toEqual([0, 0]);
-    for (const run of runs) expect(run.lieu).toContain('local');
-    expect(r.marks.every((m) => !m.includes('.cadence-gate'))).toBe(true);
-    expect(r.h.calls.map((c) => c.kind)).not.toContain('fix');
-  });
-
-  it('R6 — 255 sur toutes les commandes : le lot n\'a aucun constat rouge et aucune correction', async () => {
-    remote.lose('export CADENCE_TEST_WORKERS');
-    const r = await play({ build: 'echo b', test: 'echo t', gate: gateHost });
-    expect(r.ctx.lot.status).toBe('ready');
-    expect(r.h.calls.map((c) => c.kind)).not.toContain('fix');
-    expect(r.ctx.lot.checks?.runs.every((x) => x.code === 0)).toBe(true);
-  });
-
-  it('R8 — code distant 2 (hors 255) en vague : rouge compté, correction demandée, aucun repli', async () => {
-    const r = await play({ test: 'echo "tests $(pwd)" >> {MARK}; exit 2', gate: gateHost });
-    expect(r.journal.some((l) => l.includes('connexion perdue'))).toBe(false);
-    expect(r.ctx.lot.status).not.toBe('ready');
-  });
-
-  it('R7 — seul un fichier non suivi : porte locale et raison dite', async () => {
-    const h = harness();
-    writeFileSync(join(h.repo, 'nouveau.txt'), 'x\n');
-    const said: string[] = [];
-    await withPlace({ config: { gate: gateHost, test: 'npm test' } as OrchestrateConfig, repo: h.repo, sha: hgit(h.repo, 'rev-parse', 'HEAD'), dir: h.repo, needClean: true, label: 'porte du lot L1', local: async () => ({ code: 0, output: '' }), say: (l) => said.push(l) }, async (place) => {
-      await place.run('npm test');
-    });
-    expect(said).toEqual(['porte du lot L1 : worktree non validé, jouée en local (l\'hôte ne verrait pas les modifications)']);
-    expect(remote.commands()).toEqual([]);
-  });
-
-  it('R1 — gate.host sans build ni test : aucune sonde ssh', async () => {
-    const h = harness();
-    await withPlace({ config: { gate: gateHost } as OrchestrateConfig, repo: h.repo, sha: hgit(h.repo, 'rev-parse', 'HEAD'), dir: h.repo, needClean: true, label: 'porte du lot L1', local: async () => ({ code: 0, output: '' }), say: () => {} }, async (place) => {
-      expect(place.stamp()).toEqual({});
-    });
-    expect(remote.commands()).toEqual([]);
-  });
-
-  it('R10 — fn qui lève : le worktree de l\'hôte est quand même retiré', async () => {
-    const h = harness();
-    const said: string[] = [];
-    await expect(withPlace({ config: { gate: gateHost, test: 'true' } as OrchestrateConfig, repo: h.repo, sha: hgit(h.repo, 'rev-parse', 'HEAD'), dir: h.repo, needClean: false, label: 'porte', local: async () => ({ code: 0, output: '' }), say: (l) => said.push(l) }, async (place) => {
-      await place.run('true');
-      throw new Error('boum');
-    })).rejects.toThrow('boum');
-    const wt = join(remote.home, '.cadence-gate', h.repo.split('/').pop()!, 'wt');
-    expect(existsSync(wt) ? readdirSync(wt) : []).toEqual([]);
-  });
-
-  it('R4 — sha invalide (« HEAD ») donné à withPlace : porte locale dite, aucune commande ssh', async () => {
-    const h = harness();
-    const said: string[] = [];
-    await withPlace({ config: { gate: gateHost, test: 'true' } as OrchestrateConfig, repo: h.repo, sha: 'HEAD', dir: h.repo, needClean: false, label: 'porte du lot L1', local: async () => ({ code: 0, output: '' }), say: (l) => said.push(l) }, async (place) => {
-      await place.run('true');
-    });
-    expect(said.join('\n')).toContain('jouée en local');
-    expect(remote.commands()).toEqual([]);
   });
 });

@@ -4,12 +4,11 @@ import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { Plan } from '../src/plan.js';
 import { ciParityGaps, ciParityText } from '../src/orchestrate/ci-parity.js';
-import { orchestrate, type OrchestrateIo } from '../src/orchestrate/command.js';
+
 import { readOrchestrateConfig, readVerifyConfig } from '../src/config.js';
 import { verifyGate } from '../src/verify-gate.js';
-import { AGENTS_DIR } from '../src/skills.js';
-import { git, claudeOut, reviewReport } from './orchestrate-harness.js';
-import { removeDryRunBriefs, tempDir } from './helpers.js';
+import { git } from './orchestrate-harness.js';
+import { tempDir } from './helpers.js';
 
 const fileHome = process.env.CADENCE_HOME;
 beforeEach(() => {
@@ -148,24 +147,6 @@ describe('parité porte ↔ CI (L499)', () => {
     const rows = JSON.parse(out.join('\n')) as { project: string; ciGaps?: unknown }[];
     expect(rows.find((r) => r.project === 'alpha')!.ciGaps).toEqual([{ command: 'npx playwright test', workflow: 'ci.yml' }]);
     expect(rows.find((r) => r.project === 'beta')!.ciGaps).toBeUndefined();
-  });
-
-  it('R15 — orchestrate --dry-run : la ligne est écrite une fois par dépôt, pas par lot', async () => {
-    const repo = project(E2E);
-    const plan = Plan.load(join(repo, '.cadence/raf.yaml'));
-    plan.add('deux', '2026-10-01', { estimate: 1 });
-    plan.save();
-    git(repo, 'commit', '-q', '-am', 'plan');
-    const out: string[] = [];
-    const io: OrchestrateIo = { cwd: repo, env: { RAF_TODAY: '2026-10-25' }, out: (l) => out.push(l), err: () => {}, now: () => new Date('2026-10-25T10:00:00') };
-    const deps = { claude: async () => claudeOut(reviewReport()), claudeInfo: () => ({ version: '2.1.289', jsonSchema: true }), agentsDir: AGENTS_DIR };
-    const code = await orchestrate(['L1', 'L2', '--dry-run'], io, deps);
-    try {
-      expect(code).toBe(0);
-      expect(out.filter((l) => l.includes('npx playwright test'))).toHaveLength(1);
-    } finally {
-      removeDryRunBriefs(out.join('\n'));
-    }
   });
 
   it('R16 — README/docs et CHANGELOG décrivent la parité porte ↔ CI', () => {

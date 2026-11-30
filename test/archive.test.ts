@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Plan } from '../src/plan.js';
 import { readPlans } from '../src/perf.js';
-import { PLAN_READING } from '../src/orchestrate/briefs.js';
+
 import { commit, tempDir } from './helpers.js';
 import { fileIds, repoWithPlan } from './archive-helpers.js';
 
@@ -176,9 +176,5 @@ describe('raf archive (L396)', () => {
     await r.raf('archive');
     const rel = (await import('node:path')).relative(r.dir, r.archive('2025'));
     expect(Plan.load(r.plan, { config: join(r.dir, 'cadence.yaml') }).maintained).toContain(rel);
-  });
-
-  it("R13 — le brief des sessions interdit de lire l'archive du plan", () => {
-    expect(PLAN_READING).toMatch(/never read `\.cadence\/archive\//);
   });
 });

@@ -7,32 +7,9 @@ import { checkLinks } from '../scripts/check-links.mjs'
 const root = join(import.meta.dirname, '..')
 const read = (f: string) => readFileSync(join(root, f), 'utf8')
 const md = read('docs/concepts.md')
-const section = (titre: string) => {
-  const i = md.search(new RegExp(`^## .*${titre}`, 'm'))
-  expect(i, titre).toBeGreaterThan(-1)
-  const rest = md.slice(i + 3)
-  const next = rest.search(/^## /m)
-  return next < 0 ? rest : rest.slice(0, next)
-}
 const glossaire = () => md.slice(md.indexOf('## Glossary'))
 
 describe('L600 — vocabulaire de concepts.md', () => {
-  it('R1 — une section « The size of a lot » donne les trois seuils du code, et quickwin', () => {
-    const s = section('The size of a lot')
-    for (const w of ['express', 'light', 'small', 'full', 'quickwin']) expect(s, w).toContain(w)
-    expect(s).toContain(String(read('src/orchestrate/express.ts').match(/EXPRESS_MAX_ESTIMATE = ([\d.]+)/)![1]))
-    expect(s).toContain('0.1')
-    expect(s).toContain('0.25')
-    expect(s).toContain('0.5')
-    expect(s).toContain('orchestrate.review.threshold')
-    expect(s).toContain('raf quickwins')
-  })
-
-  it('R1b — les seuils écrits sont ceux du code (express, light, small)', () => {
-    expect(read('src/orchestrate/express.ts')).toMatch(/EXPRESS_MAX_ESTIMATE = 0\.1;/)
-    expect(read('src/config.ts')).toMatch(/review: \{ threshold: 0\.25,/)
-    expect(read('src/orchestrate/preflight.ts')).toContain('lot.estimate <= 0.5 || lot.quickwin')
-  })
 
   it('R2 — le glossaire définit express, light, small, full et quickwin', () => {
     const g = glossaire().toLowerCase()

@@ -39,24 +39,6 @@ function nonPris(repo: string, specDir: string, lotId: string): Map<string, stri
   return out;
 }
 
-/** Consigne des briefs d'un lot qui cite des éléments d'un document de référence : le spec-writer les prend ou justifie, le ux-reviewer les vérifie sur l'écran fini. */
-export function referenceIdsText(role: 'spec' | 'ux', ids: string[]): string {
-  if (!ids.length) return '';
-  const list = ids.map((id) => `- \`${id}\``).join('\n');
-  if (role === 'spec') {
-    return [
-      'The lot covers these elements of a reference document (ids of its `inventaire.json`, `<slug>#<type>-<n>`):',
-      list,
-      'Take each one into the sheet: the field, rule or state that shows it quotes its id in its `source` (e.g. `source: "exemple#texte-3"`). An element you do not take is justified, one line `<id> : <reason>` — in the report under "choix", and in `perimetre.hors_perimetre` when the sheet has a back part. An id you leave out without a reason is a gap the review reads as a finding. `cadence ref coverage` reads the `hors_perimetre` lines: an element so justified is not covered by your lot, it stays a gap until the lead writes its exclusion or another lot takes it.',
-    ].join('\n');
-  }
-  return [
-    'The lot covers these elements of a reference document (ids of its `inventaire.json`):',
-    list,
-    'On the finished screen, verify each one: it is visible (or reachable) in the state where the sheet puts it, its text, role and place are those of the element, and it is in the captures you take. An element missing or different on the running screen is a finding naming its id; an element the sheet justified as not taken is not one.',
-  ].join('\n');
-}
-
 /** Ce qui désigne un élément à l'œil : son libellé, sa question, son nom… (rien pour un jeton ou une table sans nom). */
 function label(e: Obj): string {
   const text = [e.libelle, e.question, e.nom, e.contenu, e.figure, e.valeur].find((v) => typeof v === 'string' || typeof v === 'number');

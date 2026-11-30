@@ -4,10 +4,8 @@ import { join } from 'node:path';
 import ts from 'typescript';
 
 const src = join(__dirname, '..', 'src', 'orchestrate');
-const files = [
-  join(src, 'cycle.ts'),
-  ...readdirSync(join(src, 'cycle')).filter((f) => f.endsWith('.ts')).map((f) => join(src, 'cycle', f)),
-];
+// L850 : cycle.ts et les étapes de cycle/ sont retirés avec les vagues ; reste ce que cycle/ garde de vivant.
+const files = readdirSync(join(src, 'cycle')).filter((f) => f.endsWith('.ts')).map((f) => join(src, 'cycle', f));
 
 /** Déclarations de premier niveau recollées à la précédente (`}const x`, `}/** … *​/`) : la JSDoc se rattache alors à la mauvaise. */
 function glued(file: string): string[] {

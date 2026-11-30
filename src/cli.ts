@@ -19,7 +19,6 @@ import { cmdEval } from './cli/eval-commands.js';
 import { claudeHook } from './claude-hook.js';
 import { refCommand } from './ref/command.js';
 import { release } from './release.js';
-import { orchestrate, realOrchestrateDeps } from './orchestrate/command.js';
 import { buildCtx, parseCli, type Ctx, type EarlyCtx, type Io } from './cli/context.js';
 
 export type { Io } from './cli/context.js';
@@ -86,8 +85,7 @@ Une seule aide : « raf --help », « cadence --help » et « cadence help » im
   cadence config set <clé> <valeur> --all [--dry-run] [--depth n]   pose la même clé dans le cadence.yaml de chaque projet du dossier (ceux de lead tour), commentaires et ordre gardés, un lot de config qui la cite (raf add + start) et un commit à chemin explicite par projet ; ne pousse pas ; liste ce qui est fait et sauté (dépôt sale, déjà posée, plan en lecture seule) ; s'arrête sur une config qui ne se relit pas
   raf migrate [--dry-run]   déplace docs/plan/raf.yaml vers .cadence/raf.yaml (git mv) et réécrit les lecteurs du chemin dans le dépôt ; --dry-run les liste sans rien toucher ; refusé sur une branche tenue par un programme (L948) ; refus tant qu'un lecteur n'est pas traité (migrate.keep de cadence.yaml pour ceux qui ne lisent pas le plan) ; rejouable
   raf hook install      (pre-commit et post-commit ; cadence.yaml hook.autostart: warn|refuse|start ; hook.docs: warn|refuse, un fix( qui change un identifiant cité par la doc sans la toucher ; le pre-commit refuse un commit sur une branche tenue par un programme, voir raf attente ; dans un pre-commit maison le bloc raf va en tête, une réinstallation l'y déplace)
-  cadence orchestrate <projet>:<lot>[@modèle]… [--budget 2M] [--goal "…"] [--dry-run] [--wave nom] [--no-fill] [--continue [--until HH:MM] [--priority a,b]]   une session claude neuve par étape ; une vague de lots nommés remplit ses créneaux libres avec les lots tirables du plan jusqu'à la fin du budget, --no-fill la borne aux lots donnés ; --queue [<projet>:<lot>…] [--until HH:MM] (la vague démarre sur la file approuvée) ; queue add|show|drop <projet>:<lot>… (la file approuvée : une liste ordonnée de lots que toute vague vivante tire avant le plan à chaque créneau libre, poussée par --add dans la vague qui tient le dépôt) ; --status [vague] [--watch [--interval s]] ; --follow [--wave vague] [--interval s] [--since horodatage|ligne] (le journal réduit aux lignes qui demandent un geste du lead, écrites après l'armement, plus les questions ouvertes ; --since rejoue depuis un horodatage ISO ou une ligne ; « fin de vague » 6 relevés après l'arrêt) ; --resume [vague | --wave vague] [--budget 1M] [--budget projet:lot=+300k] [--answer projet:lot "réponse"] [--drop projet:lot] ; --drop projet:lot [--wave vague] ; --stop-after-current [--wave vague] ; --waits [--since AAAA-MM-JJ]
-                        mode worktree par lot (orchestrate.worktrees: true)  (activé par défaut dans cadence, désactivé ailleurs tant que la clé est absente) ; ses options : --resume --wave <vague> --integrate projet:lot (rejoue un lot rendu à l'intégration) · --resume --wave <vague> --replay projet:lot (idem, et après une écriture de plan refusée) · --remove-worktree projet:lot [--abandon-commits] (retire le worktree et la branche conservés) ; la liste des worktrees conservés : orchestrate --status et lead tour
+  cadence orchestrate   retiré (L850, retrait des vagues) : tous ses modes répondent code 2 ; un lot se fait avec cadence run "<demande>" --lot <lot>, les runs se suivent avec cadence run --liste, les créneaux libres dans le tableau du lead (lead tour)
   cadence lead tour [dossier] [--idle 3] [--depth n] [--json]   le tableau du lead, sans modèle (et, sous les lignes, ⚠ N lots done depuis le dernier tag v<x.y.z> quand des lots en service ne sont pas publiés) : une ligne par sous-dossier qui a un plan, ou la ligne du dossier seul s'il est lui-même un projet (en cours, dérive, notes de clôture, prochain lot tirable, dépôt), précédées de l'en-tête perf : une ligne par ⚠ de cadence perf, rien si tout est stable
   cadence suivant [dossier] [--depth n] [--json]   l'orchestrateur minimal (L931), sans modèle et sans rien lancer : le prochain projet:lot à lancer depuis le dossier parent, ou « rien » avec la raison ; ordre priority: du cadence.yaml du dossier (sinon celui du tour), créneaux libres du registre (0 : rien), dépôt tenu sauté (cadence run vivant, vague, livraison, porte, banc), un lot en cours sans run ni commit avant un lot neuf (run fini ou commits : en revue, jamais relancé), puis les tirables aux ressources libres hors « à décider » et orchestrate.continue (exclude, maxEstimate, « non tirable ») ; code 0 un lot, 1 rien ; lead tour en donne la ligne « prochain dans l'ordre »
   cadence lead priority <projet> --before|--after <projet> [dossier] [--depth n]   range un projet dans la liste priority: du cadence.yaml du dossier (ordre du tour, de orchestrate --continue et du panneau des lots), commentaires gardés ; ne commite pas
@@ -123,6 +121,12 @@ Le plan est .cadence/raf.yaml (versionné, jamais publié avec docs/ ; un docs/p
 autre outil se lit sans migration (correspondance des champs, voir docs/raf.md du paquet @sylad/cadence) et reste en lecture seule.
 Options communes : --file chemin (ou RAF_FILE), RAF_TODAY=AAAA-MM-JJ pour figer la date.`;
 
+/** La réponse de `cadence orchestrate` (tous modes) depuis son retrait (L850) : ce qu'on utilise à la place, sans pile d'erreur. */
+export const ORCHESTRATE_RETIRE =
+  'cadence orchestrate est retiré (L850, retrait des vagues) : un lot se fait avec cadence run "<demande>" --lot <lot> ' +
+  '(une demande, une session, porte, intégration ; cadence run --help), les runs en cours se suivent avec cadence run --liste ' +
+  'et les créneaux libres avec cadence lead tour.';
+
 /** La version du paquet (`package.json` est à côté de `src/` comme de `dist/`). */
 function packageVersion(): string {
   return (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version;
@@ -136,9 +140,10 @@ export function run(argv: string[], io: Io): number | Promise<number> {
       io.out(packageVersion());
       return 0;
     }
-    // orchestrate a ses propres options (--status et --resume prennent une valeur facultative, --answer en prend deux).
+    // L850 (D-51, retrait des vagues R1) : la commande est coupée ; tous ses modes répondent par ce qui la remplace.
     if (argv[0] === 'orchestrate') {
-      return orchestrate(argv.slice(1), io, realOrchestrateDeps(io.env)).catch((e: unknown) => failure(e, io));
+      io.err(ORCHESTRATE_RETIRE);
+      return 2;
     }
     const result = dispatch(argv, io);
     return result instanceof Promise ? result.catch((e: unknown) => failure(e, io)) : result;

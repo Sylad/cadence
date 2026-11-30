@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { renderBrief } from '../src/orchestrate/briefs.js';
 
 const read = (p: string) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');
 const MARQUEUR = '[L447]';
 const count = (text: string) => text.split(MARQUEUR).length - 1;
 const mesure = read('../docs/mesures/bug-code-2026-10-30.md');
-const vars = { chemin: '/r/p', lot: 'L9', titre: 'Un titre', objectif: 'faire X', commits: 'c1', reponse: '', constats: 'un constat', ux: '', choix: '', checks: '', news: '', captures: '', fiche: '', repos: '' };
 
 /** Le texte de `implement.md` rendu, découpé en sections par ligne vide. */
 const implement = read('../templates/orchestrate/implement.md');
@@ -79,22 +77,9 @@ describe('R8 — un seul mécanisme, au maillon désigné', () => {
     expect(posés === 0).toBe(designe === 'aucun');
     expect(posés).toBeLessThanOrEqual(1);
   });
-
-  it('R8 — le marqueur [L447] n\'est dans aucun autre gabarit de brief', () => {
-    for (const kind of ['fix', 'review', 'spec', 'spec-back', 'accept'] as const) expect(count(renderBrief(kind, vars)), kind).toBe(0);
-  });
 });
 
 describe('R11 — le brief implement garde un seul bloc', () => {
-  it('R11 — maillon brief implement : la section Limits and rules garde un seul bloc et porte [L447] une fois', () => {
-    expect(designe).toBe('brief implement');
-    const out = renderBrief('implement', vars);
-    expect(out.split('Limits and rules, before the walkthrough').length - 1).toBe(1);
-    expect(count(out)).toBe(1);
-    // la puce est précisée, non doublée : une seule puce « edge cases » dans le bloc
-    expect(LIMITS.split('\n').filter((l) => l.startsWith('- edge cases')).length).toBe(1);
-    expect(LIMITS.split('\n').find((l) => l.startsWith('- edge cases'))).toContain(MARQUEUR);
-  });
 
   it('R11 — le document de mesure date le départ de la fenêtre et dit que L428 et L447 sont mesurés ensemble', () => {
     expect(mesure).toMatch(/lignes « après » de L428 .*sont vides/);

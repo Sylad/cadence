@@ -1,48 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { runLot } from '../src/orchestrate/cycle.js';
+
 import { run } from '../src/cli.js';
-import { claudeOut, commitFile, harness, reviewReport, workReport, type Handler } from './orchestrate-harness.js';
 import { tempDir } from './helpers.js';
 import { writeJournal, writeWave } from './perf-helpers.js';
-
-// L638 : l'état de lot garde, pour chaque constat de chaque revue de code, son texte, son rang et la décision de L622 (compté ou écarté) ; `cadence perf` en tire le taux d'écartés.
-type K = { gravite: string; texte: string; inchange?: boolean };
-const impl: Handler = (call) => claudeOut(workReport({ commits: [commitFile(call.opts.cwd, 'a.txt', 'feat(L1): a')] }));
-const fix = (file: string): Handler => (call) => claudeOut(workReport({ commits: [commitFile(call.opts.cwd, file, `fix(L1): ${file}`)] }));
-const rev = (constats: K[]): Handler => () => {
-  const n = (g: string) => constats.filter((k) => k.gravite === g).length;
-  return claudeOut(reviewReport({ bloquants: n('bloquant'), majeurs: n('majeur'), mineurs: n('mineur'), constats, verdict: 'non conforme' }));
-};
-
-describe('R1 — chaque constat d’une revue garde texte, rang et décision L622 dans le pas', () => {
-  it('R1 — revue 1 : tout est compté (rang 1) ; revue 2 : le majeur marqué est écarté, le bloquant et le mineur sont comptés (rang 2)', async () => {
-    const h = harness({
-      script: {
-        implement: [impl],
-        review: [rev([{ gravite: 'majeur', texte: 'premier', inchange: true }]), rev([{ gravite: 'majeur', texte: 'hors objectif', inchange: true }, { gravite: 'bloquant', texte: 'perte de données' }, { gravite: 'mineur', texte: 'nom' }]), () => claudeOut(reviewReport())],
-        fix: [fix('b.txt'), fix('c.txt')],
-      },
-    });
-    const c = h.lot('L1');
-    await runLot(c);
-    const reviews = c.lot.steps.filter((s) => s.kind === 'review');
-    expect(reviews[0].constatsRevue).toEqual([{ texte: 'premier', gravite: 'majeur', rang: 1, decision: 'compte' }]);
-    expect(reviews[1].constatsRevue).toEqual([
-      { texte: 'hors objectif', gravite: 'majeur', rang: 2, decision: 'ecarte-inchange' },
-      { texte: 'perte de données', gravite: 'bloquant', rang: 2, decision: 'compte' },
-      { texte: 'nom', gravite: 'mineur', rang: 2, decision: 'compte' },
-    ]);
-    expect(reviews[2].constatsRevue).toEqual([]);
-  });
-  it('R1 — un majeur marqué qui répète la revue précédente porte une fausse marque : décision « compte »', async () => {
-    const h = harness({ script: { implement: [impl], review: [rev([{ gravite: 'majeur', texte: 'même défaut' }]), rev([{ gravite: 'majeur', texte: 'même défaut', inchange: true }]), () => claudeOut(reviewReport())], fix: [fix('b.txt'), fix('c.txt')] } });
-    const c = h.lot('L1');
-    await runLot(c);
-    expect(c.lot.steps.filter((s) => s.kind === 'review')[1].constatsRevue).toEqual([{ texte: 'même défaut', gravite: 'majeur', rang: 2, decision: 'compte' }]);
-  });
-});
 
 describe('R2 — cadence perf donne le taux de constats écartés par vague', () => {
   const TODAY = '2026-10-26';

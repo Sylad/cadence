@@ -6,8 +6,7 @@ import { processStart } from '../proc.js';
 import { gitCommonDir } from '../git.js';
 import { escapeRe } from '../plan-ids.js';
 import { lotFinished, lotKey, lotRepoPaths, RunStore, type LotState } from './state.js';
-import { hasRoom, whileWaiting } from './attente.js';
-import { activeLock, holderAlive, releaseLock, takeLock, type OLock } from './lock.js';
+import { activeLock, holderAlive, type OLock } from './lock.js';
 
 /**
  * État commun à toutes les vagues de l'utilisateur, quel que soit le dossier d'où elles partent : le registre
@@ -275,12 +274,6 @@ export function liveSlots(home: string): OLock[] {
   return names.map((n) => activeLock(join(slotsDir(home), n))).filter((l): l is OLock => l !== null);
 }
 
-/** Index de créneau le plus haut essayé : le plafond de chaque vague est le sien, les fichiers sont communs. */
-const MAX_SLOT_INDEX = 64;
-
-/** Intervalle des rappels d'attente dans le journal. */
-const WAIT_REPORT_MS = 60_000;
-
 /**
  * Ce qu'une session déjà vécue laisse derrière elle quand son lancement suivant (relance de mise en forme, relance après coupure)
  * est abandonné à l'attente d'un créneau : la sortie de cette session, ses jetons, son identifiant (L332).
@@ -298,71 +291,6 @@ export class SlotAbandoned extends Error {
   after?: SlotAbandonedAfter;
   constructor(readonly reason: string) {
     super(`attente de créneau abandonnée : ${reason}`);
-  }
-}
-
-/**
- * Attend que le nombre de sessions vivantes, TOUTES vagues confondues et quel que soit l'index de leur créneau,
- * — plus les sessions du lead inscrites par `lead hold` (L424) et les runs vivants de `cadence run` (L710), qu'aucune vague ne porte — soit sous le plafond commun — `cap` (le plafond de cette vague) ou, s'il est plus bas, celui d'une autre vague vivante
- * (`commonCap`, relu à chaque tour, L395) —, puis prend le premier créneau libre (un pid mort est repris) et
- * rend sa libération. Toutes les vagues appliquent le même plafond : jamais « 4/3 en cours ».
- * Deux vagues qui prennent en même temps se départagent au recomptage : si le total dépasse `cap` une fois
- * le créneau pris, il est rendu et l'attente reprend.
- *
- * `fresh`/`rank` (L531) : quand plusieurs sessions attendent, le créneau qui se libère va à l'étape suivante d'un lot déjà en cours (`fresh` faux, défaut) avant un nouveau tirage (`fresh`),
- * puis au projet le plus haut dans `priority:` (`rank` le plus petit), puis à l'attente la plus ancienne, toutes vagues confondues ; une session ne prend un créneau que si aucune attente vivante ne la précède (`attente.ts`).
- *
- * `onWait(holders, waitedMs)` : appelé quand on commence à attendre (0 ms), puis toutes les minutes.
- * `onGot(waitedMs)` : appelé à l'obtention, seulement si on a attendu.
- * `abandon()` : relu seulement pendant une VRAIE attente, c'est-à-dire une fois qu'une première tentative n'a pas trouvé de créneau libre,
- * puis à chaque tour ; une raison en retour interrompt l'attente par `SlotAbandoned`, sans prendre de créneau (L332 : `--drop` et
- * `--stop-after-current` ne laissent pas un lot en attente). Un créneau libre est toujours pris, même si une demande est déjà posée :
- * la relance d'une session coupée n'est pas une attente, la demande d'arrêt s'applique ensuite.
- */
-export async function acquireSlot(home: string, cap: number, opts: Parameters<typeof takeSlot>[2]): Promise<() => void> {
-  return whileWaiting(home, opts, (myTurn) => takeSlot(home, cap, opts, myTurn));
-}
-
-async function takeSlot(
-  home: string,
-  cap: number,
-  opts: { wave: string; fresh?: boolean; rank?: number; slots?: (home: string) => OLock[]; pollMs?: number; reportMs?: number; onWait?: (holders: OLock[], waitedMs: number, limit: number, leadHolds: LeadHold[], runs: LiveRun[]) => void; onGot?: (waitedMs: number) => void; abandon?: () => string | null; now?: () => number },
-  myTurn: () => boolean,
-): Promise<() => void> {
-  mkdirSync(slotsDir(home), { recursive: true });
-  const now = opts.now ?? Date.now; // injectable : les tests pilotent l'horloge
-  const t0 = now();
-  let reportedAt: number | null = null;
-  const pollMs = opts.pollMs ?? 2000;
-  const live = opts.slots ?? liveSlots; // injectable : les tests simulent une vague qui prend un créneau entre les deux comptées
-  const checkAbandon = () => {
-    const why = opts.abandon?.();
-    if (why) throw new SlotAbandoned(why);
-  };
-  for (;;) {
-    const limit = commonCap(liveWaves(home), cap); // relu à chaque tour : une vague au plafond bas qui s'arrête le relève
-    if (reportedAt !== null) checkAbandon(); // pas à la première tentative : un créneau libre est pris même si une demande est posée
-    // Les sessions du lead (`lead hold`, L424) et les runs de `cadence run` (L710) tournent hors de toute vague mais prennent un créneau : relus à chaque comptage.
-    const taken = () => live(home).length + outsideSessions(home, new Date());
-    if (hasRoom(taken, limit, myTurn)) {
-      for (let k = 0; k < MAX_SLOT_INDEX; k++) {
-        const file = join(slotsDir(home), `slot-${k}.lock`);
-        const got = takeLock(file, { pid: process.pid, wave: opts.wave, started: new Date().toISOString() });
-        if (!got.ok) continue;
-        if (taken() <= limit) {
-          if (reportedAt !== null) opts.onGot?.(now() - t0);
-          return () => releaseLock(file, process.pid);
-        }
-        releaseLock(file, process.pid); // pris à plusieurs en même temps : on rend, on retente
-        break;
-      }
-    }
-    if (reportedAt === null) checkAbandon(); // la première tentative a échoué : l'attente commence, la demande déjà posée l'interrompt sans attendre un tour
-    if (reportedAt === null || now() - reportedAt >= (opts.reportMs ?? WAIT_REPORT_MS)) {
-      reportedAt = now();
-      opts.onWait?.(live(home), reportedAt - t0, limit, liveHolds(home, new Date()), liveRuns(home));
-    }
-    await new Promise((r) => setTimeout(r, pollMs + Math.random() * pollMs * 0.25));
   }
 }
 

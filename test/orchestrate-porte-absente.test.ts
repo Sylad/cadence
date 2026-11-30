@@ -4,10 +4,8 @@ import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { Plan } from '../src/plan.js';
 import { noTestGate, noTestText } from '../src/orchestrate/no-test.js';
-import { orchestrate, type OrchestrateIo } from '../src/orchestrate/command.js';
-import { AGENTS_DIR } from '../src/skills.js';
-import { git, claudeOut, reviewReport } from './orchestrate-harness.js';
-import { removeDryRunBriefs, tempDir } from './helpers.js';
+import { git } from './orchestrate-harness.js';
+import { tempDir } from './helpers.js';
 
 const fileHome = process.env.CADENCE_HOME;
 beforeEach(() => {
@@ -110,24 +108,6 @@ describe('porte de tests absente : signalée par le tour et le dry-run (L327)', 
     const rows = JSON.parse((await tour(parent, '--json')).out) as { project: string; noTest?: { probable: string | null } }[];
     expect(rows.find((x) => x.project === 'alpha')!.noTest).toEqual({ probable: 'npm test' });
     expect(rows.find((x) => x.project === 'beta')!.noTest).toBeUndefined();
-  });
-
-  it('R9 — orchestrate --dry-run : la ligne est écrite une fois par dépôt (pas par lot), rien quand la porte est déclarée', async () => {
-    const { parent } = parentWith({ a: { files: { 'package.json': PKG('vitest run') } }, b: { config: 'orchestrate:\n  precheck: false\n  test: npm test\n' } });
-    const out: string[] = [];
-    const io: OrchestrateIo = { cwd: parent, env: { RAF_TODAY: '2026-10-25' }, out: (l) => out.push(l), err: () => {}, now: () => new Date('2026-10-25T10:00:00') };
-    const deps = { claude: async () => claudeOut(reviewReport()), claudeInfo: () => ({ version: '2.1.289', jsonSchema: true }), agentsDir: AGENTS_DIR };
-    const code = await orchestrate(['a:L1', 'a:L2', 'b:L1', '--dry-run'], io, deps);
-    const text = out.join('\n');
-    try {
-      expect(code).toBe(0);
-      const gate = out.filter((l) => l.includes('porte de tests absente'));
-      expect(gate).toHaveLength(1);
-      expect(gate[0]).toContain('a');
-      expect(gate[0]).toContain('commande probable : npm test');
-    } finally {
-      removeDryRunBriefs(text);
-    }
   });
 
   it('R10 — docs/orchestrate-gate.md, docs/lead.md et le CHANGELOG décrivent la ligne', () => {

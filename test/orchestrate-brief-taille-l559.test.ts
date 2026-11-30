@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { realClaude, buildArgs, type StepSpec } from '../src/orchestrate/launch.js';
 import { reglesDuLotPourBrief } from '../src/orchestrate/accept-regles.js';
-import { ficheRules, avalFicheText } from '../src/orchestrate/aval.js';
+
 import { gitRepo, tempDir } from './helpers.js';
-import { runLot } from '../src/orchestrate/cycle.js';
-import { ecritAcceptation } from './accept-helpers.js';
-import { acceptReport, claudeOut, commitFile, git, harness, reviewReport, workReport } from './orchestrate-harness.js';
-import { ecrit } from './spec-helpers.js';
+import { git } from './orchestrate-harness.js';
 
 // L559 (issue #27) : un brief de plus de 128 Kio (MAX_ARG_STRLEN) ne passe plus en argument de claude -p mais par stdin ; {{fiche}} se réduit aux règles du lot.
 
@@ -107,39 +104,5 @@ describe('L559 — {{fiche}} se réduit aux règles du lot', () => {
     const repo = monde({ L1: {} });
     writeFileSync(join(repo, `${DIR}/acceptation-L1.json`), JSON.stringify({ lot: 'L1', fiche: FICHE, fichiers: ['t'], vert: false, regles: [] }));
     expect(pour(repo, 'L1', `${DIR}/acceptation-L1.json`)).toBeNull();
-  });
-
-  it('ficheRules ne garde que les règles demandées, et avalFicheText dit combien de règles d\'autres lots sont omises', () => {
-    const doc = { regles: ['R1', 'R2', 'R3', 'R4'].map(regle) };
-    const rules = ficheRules(doc, new Set(['R2', 'R9']));
-    expect(rules).toHaveLength(1);
-    expect(rules[0]).toContain('R2');
-    expect(ficheRules(doc)).toHaveLength(4);
-    const texte = avalFicheText('implement', { fiche: FICHE, rules, others: 3 });
-    expect(texte).toContain('3 other rules');
-    expect(avalFicheText('implement', { fiche: FICHE, rules: ficheRules(doc) })).not.toContain('other rules');
-  });
-});
-
-describe('L559 — le brief implement d\'un lot reçoit les règles de son acceptation, pas toute la fiche', () => {
-  it('« regles » de acceptation-L1.json = [R1, R2] : le brief nomme R1 et R2, dit que les 2 autres sont celles d\'autres lots, et ne porte pas leur énoncé', async () => {
-    const accept = (call: { opts: { cwd: string } }) => {
-      const { json } = ecritAcceptation(call.opts.cwd, { sansFiche: true });
-      const doc = JSON.parse(readFileSync(join(call.opts.cwd, json), 'utf8'));
-      writeFileSync(join(call.opts.cwd, json), JSON.stringify({ ...doc, regles: ['R1', 'R2'] }, null, 2));
-      git(call.opts.cwd, 'add', '--', json);
-      git(call.opts.cwd, 'commit', '-q', '--amend', '--no-edit');
-      return claudeOut(acceptReport());
-    };
-    const h = harness({ lots: [{ title: 'Un écran', screen: 'page' as const }], script: { accept: [accept], implement: [(call) => claudeOut(workReport({ commits: [commitFile(call.opts.cwd, 'done.flag', 'feat(L1): a')] }))], ux: [() => claudeOut(reviewReport())], review: [() => claudeOut(reviewReport())] } });
-    ecrit(h.repo);
-    const c = h.lot('L1', { visible: true, screen: 'page' as const }, { ux: { url: 'http://localhost:4200' }, accept: 'test -f done.flag', test: 'true' });
-    await runLot(c);
-    const brief = h.calls.find((x) => x.kind === 'implement')!.brief;
-    expect(brief).toContain('- R1 [');
-    expect(brief).toContain('- R2 [');
-    expect(brief).not.toContain('- R3 [');
-    expect(brief).not.toContain('- R4 [');
-    expect(brief).toContain('2 other rules');
   });
 });

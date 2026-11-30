@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { run } from '../src/cli.js';
 import { readDocsConfig } from '../src/config.js';
 import { docSyncMatcher } from '../src/docsync.js';
-import { renderBrief } from '../src/orchestrate/briefs.js';
+
 import { commit, gitRepo, tempDir } from './helpers.js';
 
 async function cad(dir: string, ...argv: string[]) {
@@ -190,16 +190,6 @@ describe('cadence lead tour : docs.sync', () => {
     const { out } = await cad(root, 'lead', 'tour');
     expect(out).toContain('documentation en retard');
     expect(out).toMatch(/dérive 1 \(✗ L1 : documentation en retard/);
-  });
-});
-
-describe('brief de revue : docs.sync', () => {
-  const vars = { chemin: '/r/p', lot: 'L9', titre: 'T', objectif: 'x', commits: '', reponse: '', constats: '', ux: '', choix: '', checks: '', news: '', captures: '' };
-  it('review et review-small portent la consigne calculée en constat majeur ; vide sans règle', () => {
-    for (const kind of ['review', 'review-small'] as const) {
-      expect(renderBrief(kind, { ...vars, docs: 'DOCS-CALCULÉ' }), kind).toContain('DOCS-CALCULÉ');
-      expect(renderBrief(kind, vars), kind).not.toContain('docs.sync');
-    }
   });
 });
 

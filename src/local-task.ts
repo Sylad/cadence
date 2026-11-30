@@ -13,7 +13,7 @@ export const localWave = (lot: string): string => `local:${lot}`;
 export const localLotOf = (wave: string): string | null => (wave.startsWith('local:') ? wave.slice('local:'.length) : null);
 
 /** Durée annoncée (minutes) d'une tâche locale sans `--ttl` : celle de `lead hold` — de quoi finir une retouche, pas de quoi oublier le dépôt verrouillé toute la journée. */
-export const LOCAL_TTL_MINUTES = 60;
+const LOCAL_TTL_MINUTES = 60;
 
 export interface LocalDeps {
   /** Le processus qui pose le verrou, cité dans les messages ; il ne le porte PAS : le verrou d'une tâche locale est déclaré, il tient jusqu'à `local done` ou `local abort`. */
@@ -135,9 +135,6 @@ export function localRepoNotes(repo: string, now: Date): string[] {
   const lot = held && localLotOf(held.wave);
   return held && lot ? [`tâche locale ${lot}${lockOverdue(held, now) ? ' (échue)' : ''}`] : [];
 }
-
-/** Le refus qu'un lot local oppose à une vague (lancement, `--add`, `--continue`) : il est au lead ; null pour un lot de vague. */
-export const localLotRefusal = (lot: { id: string; local?: true }): string | null => (lot.local ? `lot local (raf add --local) : le lead le fait lui-même (cadence local start ${lot.id}), une vague ne le joue pas` : null);
 
 const repoName = (repo: string): string => repo.split('/').filter(Boolean).pop() ?? repo;
 

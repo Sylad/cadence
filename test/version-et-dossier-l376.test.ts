@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { mkdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { run } from '../src/cli.js';
-import { gitRepo, tempDir } from './helpers.js';
+import { tempDir } from './helpers.js';
 
 const VERSION = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
@@ -27,18 +26,6 @@ describe('L376 — raf --version, raf -v et le dossier de projet introuvable (ac
     const r = await raf(tempDir(), ['show', '--version']);
     expect(r.code).toBe(2);
     expect(r.out).not.toContain(VERSION);
-  });
-
-  it('R3 — « cadence orchestrate alpha:L1 » dont le dossier est introuvable dit que le projet est un sous-dossier du dossier courant et que « .:L1 » marche dans un dépôt', async () => {
-    const parent = tempDir();
-    const alpha = gitRepo(parent);
-    mkdirSync(join(alpha, 'x'), { recursive: true });
-    const r = await raf(alpha, ['orchestrate', 'alpha:L1', '--dry-run']);
-    expect(r.code).toBe(2);
-    const msg = r.err.join('\n');
-    expect(msg).toMatch(/alpha:L1 : dossier .*alpha.* introuvable/);
-    expect(msg).toContain('sous-dossier du dossier courant');
-    expect(msg).toContain('.:L1');
   });
 
   it('R4 — la doc et le CHANGELOG décrivent les deux changements', () => {

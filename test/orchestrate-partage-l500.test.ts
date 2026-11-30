@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { citedFiles, partageBrief, partageLines, partageOf, sealedAtRisk, sharedFiles, touchedByOthers } from '../src/orchestrate/partage.js';
-import { renderTable } from '../src/orchestrate/table.js';
-import { newLot, type WaveState } from '../src/orchestrate/state.js';
+import { citedFiles, partageBrief, partageOf, sealedAtRisk, sharedFiles, touchedByOthers } from '../src/orchestrate/partage.js';
 import { prepareTree } from '../src/orchestrate/worktree.js';
-import { runLot } from '../src/orchestrate/cycle.js';
-import { claudeOut, commitFile, git, harness, reviewReport, workReport, type Handler } from './orchestrate-harness.js';
+
+import { git } from './orchestrate-harness.js';
 import { gitRepo, tempDir } from './helpers.js';
 
 const DIR = 'docs/specs';
@@ -123,56 +121,5 @@ describe('L500 — le brief et le tableau', () => {
   });
   it('sans partage le brief n\'ajoute rien', () => {
     expect(partageBrief(undefined)).toBe('');
-  });
-  it('le tableau compact porte une ligne par test scellé et par fichier partagé', () => {
-    const wave: WaveState = { id: 'w1', created: '2026-11-04T10:00:00Z', cwd: '/x', budget: 2_000_000, consumed: 0, cacheRead: 0, status: 'running', pid: 1, lots: ['p:L500'] };
-    const l = newLot({ project: 'p', repo: '/r', lot: 'L500', title: 't', visible: false, small: false, model: 'sonnet', readOnlyPlan: false });
-    l.partage = p;
-    const out = renderTable(wave, [l], { compact: true });
-    expect(out).toContain('p:L500 — ⚠ test scellé de L10 que le lot risque de toucher : test/a.test.ts (docs/specs/ecran/acceptation-L10.json)');
-    expect(out).toContain('p:L500 — ⚠ fichier que touche aussi p:L1 (vague en cours) : src/x.ts');
-    expect(partageLines(undefined, 'p:L500')).toEqual([]);
-  });
-});
-
-describe('L500 — le cycle range le partage au départ et le met dans le brief implement', () => {
-  const impl: Handler = (call) => claudeOut(workReport({ commits: [commitFile(call.opts.cwd, `f-${Math.random().toString(36).slice(2)}.txt`, 'feat(L1): a')] }));
-  const ok: Handler = () => claudeOut(reviewReport());
-  /** Un dépôt de harnais où le lot L1 cite `test/a.test.ts`, scellé par L10. */
-  function jeu(title: string) {
-    const h = harness({ lots: [{ title }], script: { implement: [impl], review: [ok] } });
-    mkdirSync(join(h.repo, 'test'), { recursive: true });
-    mkdirSync(join(h.repo, DIR, 'ecran'), { recursive: true });
-    writeFileSync(join(h.repo, 'test/a.test.ts'), 'a\n');
-    writeFileSync(join(h.repo, DIR, 'ecran/fiche.yaml'), 'f\n');
-    writeFileSync(join(h.repo, DIR, 'ecran/acceptation-L10.json'), JSON.stringify({ lot: 'L10', fiche: `${DIR}/ecran/fiche.yaml`, fichiers: ['test/a.test.ts'], vert: false, empreintes: { 'test/a.test.ts': 'abc' } }));
-    git(h.repo, 'add', '--', 'test', DIR);
-    git(h.repo, 'commit', '-q', '-m', 'chore: tests scellés de L10');
-    return h;
-  }
-
-  it('le lot qui cite un test scellé par L10 reçoit la liste dans le brief de la première implémentation et dans son état', async () => {
-    const h = jeu('Adapter test/a.test.ts à la nouvelle sortie');
-    const c = h.lot('L1', {}, { precheck: false });
-    await runLot(c);
-    expect(c.lot.partage?.scelles).toEqual([{ fichier: 'test/a.test.ts', lot: 'L10', acceptation: `${DIR}/ecran/acceptation-L10.json` }]);
-    const brief = h.calls.find((x) => x.kind === 'implement')!.brief;
-    expect(brief).toContain('- test/a.test.ts (sealed by L10');
-  });
-
-  it('un lot qui ne cite aucun fichier partagé n\'a ni état partage ni ligne dans le brief', async () => {
-    const h = jeu('Un lot sans fichier cité');
-    const c = h.lot('L1', {}, { precheck: false });
-    await runLot(c);
-    expect(c.lot.partage).toBeUndefined();
-    expect(h.calls.find((x) => x.kind === 'implement')!.brief).not.toContain('sealed by');
-  });
-
-  it('un lot repris de sa branche conservée ne refait pas le précheck de partage', async () => {
-    const h = jeu('Adapter test/a.test.ts à la nouvelle sortie');
-    const c = h.lot('L1', {}, { precheck: false });
-    c.lot.resumedFrom = 'w0';
-    await runLot(c);
-    expect(c.lot.partage).toBeUndefined();
   });
 });

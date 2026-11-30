@@ -1,4 +1,4 @@
-import { configuredCap } from './orchestrate/command.js';
+import { configuredCap } from './orchestrate/status.js';
 import { testWorkersFrom } from './orchestrate/workers.js';
 import { ConnectionLost, GATE_TIMEOUT_MS, isSha, openRemoteGate, type Ran } from './remote-gate.js';
 import type { GateCtx } from './verify-gate.js';

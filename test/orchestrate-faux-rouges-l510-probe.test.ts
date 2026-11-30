@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { testDurationMs, timeoutLimits } from '../src/orchestrate/baseline.js';
 import { redAlone, replayRed } from '../src/orchestrate/workers.js';
-import { noteTight } from '../src/orchestrate/gate-notes.js';
+
 import { renderTestsSansCode, testsSansCode } from '../src/corrections-sans-code.js';
 
 const T = 'test/a.test.ts > plan';
@@ -71,32 +71,6 @@ describe('L510 probe — replayRed tight', () => {
     const r = await replayRed(async () => ({ code: 0, output: 'PASS src/a.test.ts\n  ✓ lent (4500 ms)\n' }), 'jest {files}', ['Suite › lent'], suite);
     expect(r.unstable).toEqual(['Suite › lent']);
     expect(r.tight).toEqual([{ test: 'Suite › lent', ms: 4500, limit: 5000 }]);
-  });
-});
-
-describe('L510 probe — noteTight', () => {
-  const mk = () => {
-    const logs: string[] = []; let writes = 0;
-    return { logs, get writes() { return writes; }, c: { lot: { project: 'p', lot: 'L1', warnings: [] as string[] }, wave: { log: (s: string) => logs.push(s), store: { writeLot: () => { writes++; } } } } as never };
-  };
-  it('deux appels avec le même test : une seule entrée, un seul avertissement', () => {
-    const m = mk(); const lot = (m.c as { lot: { warnings: string[]; delaisJustes?: unknown[] } }).lot;
-    const t = { test: 'a > t', ms: 25012, limit: 30000 };
-    noteTight(m.c, [t]); noteTight(m.c, [t, { ...t, ms: 1 }]);
-    expect(lot.delaisJustes).toHaveLength(1);
-    expect(lot.warnings).toHaveLength(1);
-    expect(m.writes).toBe(1);
-  });
-  it('liste vide : rien d\'écrit', () => {
-    const m = mk(); noteTight(m.c, []);
-    expect(m.writes).toBe(0);
-  });
-  it('arrondis : 24950 ms → 25 s, 1500 → 1.5 s, 100 → 0.1 s', () => {
-    const m = mk(); const lot = (m.c as { lot: { warnings: string[] } }).lot;
-    noteTight(m.c, [{ test: 'x', ms: 24950, limit: 30000 }, { test: 'y', ms: 1500, limit: 1800 }, { test: 'z', ms: 100, limit: 120 }]);
-    expect(lot.warnings[0]).toMatch(/x \(25 s seul pour 30 s/);
-    expect(lot.warnings[0]).toMatch(/y \(1\.5 s seul pour 1\.8 s/);
-    expect(lot.warnings[0]).toMatch(/z \(0\.1 s seul pour 0\.1 s/);
   });
 });
 

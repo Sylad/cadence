@@ -1,7 +1,6 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { acquireSlot, liveRuns, SlotAbandoned, type LiveRun } from '../src/orchestrate/registry.js';
 import { liveLines, slotsLine } from '../src/orchestrate/status.js';
 import { both, dead, reap, writeRun } from './creneaux-libres-commun-l598.js';
 import { tempDir } from './helpers.js';
@@ -53,20 +52,5 @@ describe('L710 — les runs de cadence run comptent dans les créneaux', () => {
       expect(liveLines(3)).toEqual([]);
       expect(existsSync(join(home, 'runs', 'mort.json'))).toBe(false);
     });
-  });
-
-  it('R5 — une vague attend le créneau tenu par un run, et le dit', async () => {
-    const dir = tempDir(), home = join(dir, 'home');
-    writeRun(home, dir, 'r1');
-    expect(liveRuns(home)).toEqual([{ id: 'r1', repo: join(dir, 'proj') }]);
-    const seen: LiveRun[][] = [];
-    let waits = 0;
-    const p = acquireSlot(home, 1, { wave: 'w', pollMs: 5, onWait: (_h, _ms, _l, _lead, runs) => seen.push(runs), abandon: () => (++waits > 2 ? 'fin du test' : null) });
-    await expect(p).rejects.toBeInstanceOf(SlotAbandoned);
-    expect(seen[0]).toEqual([{ id: 'r1', repo: join(dir, 'proj') }]);
-    // le run mort, le créneau se prend
-    writeRun(home, dir, 'r1', { pid: dead() });
-    const free = await acquireSlot(home, 1, { wave: 'w', pollMs: 5 });
-    free();
   });
 });

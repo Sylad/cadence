@@ -2,15 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { Plan } from '../src/plan.js';
 import { citedResources, readResources } from '../src/resources.js';
-import { orchestrate, type OrchestrateIo } from '../src/orchestrate/command.js';
-import { resourceLock } from '../src/orchestrate/pool.js';
-import type { LotCtx } from '../src/orchestrate/cycle.js';
-import { newLot } from '../src/orchestrate/state.js';
-import { AGENTS_DIR } from '../src/skills.js';
-import { git } from './orchestrate-harness.js';
-import { gitRepo, removeDryRunBriefs, tempDir } from './helpers.js';
+import { gitRepo, tempDir } from './helpers.js';
 
 // L671 — un lot dont le titre cite un chemin d'une ressource déclarée reçoit cette ressource (raf add, file de la vague, plan à sec) : L551 le joue alors
 // après le lot qui la tient, au lieu d'attendre son intégration (07-11 : 113,6 min d'attente pour deux lots tenus par L662 et L666).
@@ -101,70 +94,5 @@ describe('R2 — raf add : la ressource citée par le titre est posée en uses:'
     raf(dir, 'add', 'lot');
     expect(raf(dir, 'add', 'docs/orchestrate.md', '--parent', 'L1').code).toBe(0);
     expect(raf(dir, 'show', 'L1').out).not.toContain('uses');
-  });
-});
-
-/** Un LotCtx minimal pour `resourceLock` : le plan du dépôt, sans worktree. */
-function ctxOf(repo: string, lot: string, status: LotCtx['lot']['status']): LotCtx {
-  const state = newLot({ project: 'a', repo, lot, title: lot, visible: false, small: false, model: 'sonnet', readOnlyPlan: false });
-  state.status = status;
-  return { lot: state, loadPlan: () => Plan.load(join(repo, '.cadence/raf.yaml')) } as LotCtx;
-}
-
-describe('R3 — la file de la vague : deux lots dont les titres citent la même page jouent l\'un après l\'autre', () => {
-  function repoWith(titles: string[]) {
-    const parent = tempDir();
-    const repo = gitRepo(parent);
-    writeFileSync(join(parent, 'cadence.yaml'), DOCS);
-    const plan = Plan.create(join(repo, '.cadence/raf.yaml'), 'a', 'L', '2026-09-01');
-    for (const t of titles) plan.add(t, '2026-11-07', { estimate: 1 });
-    plan.save();
-    git(repo, 'add', '--', '.cadence/raf.yaml');
-    git(repo, 'commit', '-q', '-m', 'chore: plan');
-    return repo;
-  }
-  it('R3 — L1 joue (titre cite docs/orchestrate-gate.md), L2 le cite aussi : L2 attend ; L3 sans page : libre', () => {
-    const repo = repoWith(['docs/orchestrate-gate.md', 'docs/orchestrate*.md', 'sans page']);
-    const [l1, l2, l3] = [ctxOf(repo, 'L1', 'implementing'), ctxOf(repo, 'L2', 'queued'), ctxOf(repo, 'L3', 'queued')];
-    const lock = resourceLock(new Map([[Promise.resolve(), [l1]]]), new Set([l1, l2, l3]));
-    expect(lock.wanted([l2])).not.toEqual([]);
-    expect(lock.wanted([l3])).toEqual([]);
-  });
-  it('R3 — la file qui jouait a fini (hors live) : L2 part', () => {
-    const repo = repoWith(['docs/orchestrate-gate.md', 'docs/orchestrate*.md']);
-    const [l1, l2] = [ctxOf(repo, 'L1', 'ready'), ctxOf(repo, 'L2', 'queued')];
-    expect(resourceLock(new Map([[Promise.resolve(), [l1]]]), new Set([l2])).wanted([l2])).toEqual([]);
-  });
-});
-
-describe('R4 — plan à sec : la ressource citée par le titre est dite', () => {
-  it('R4 — « ressources : docs-orchestrate (titre) » sous le lot, rien pour un lot sans page', async () => {
-    const parent = tempDir();
-    const dir = join(parent, 'a');
-    mkdirSync(dir);
-    git(dir, 'init', '-q', '-b', 'main');
-    git(dir, 'config', 'user.email', 't@example.com');
-    git(dir, 'config', 'user.name', 'T');
-    git(dir, 'config', 'commit.gpgsign', 'false');
-    const plan = Plan.create(join(dir, '.cadence/raf.yaml'), 'a', 'L', '2026-09-01');
-    plan.add('page docs/orchestrate.md', '2026-11-07', { estimate: 1 });
-    plan.add('sans page', '2026-11-07', { estimate: 1 });
-    plan.save();
-    writeFileSync(join(dir, 'cadence.yaml'), 'orchestrate:\n  precheck: false\n');
-    writeFileSync(join(parent, 'cadence.yaml'), DOCS);
-    git(dir, 'add', '--', '.cadence/raf.yaml', 'cadence.yaml');
-    git(dir, 'commit', '-q', '-m', 'chore: plan');
-    const out: string[] = [];
-    const io: OrchestrateIo = { cwd: parent, env: { RAF_TODAY: '2026-11-07' }, out: (l) => out.push(l), err: () => {}, now: () => new Date('2026-11-07T08:00:00') };
-    const code = await orchestrate(['a:L1', 'a:L2', '--dry-run'], io, { claude: async () => { throw new Error('plan à sec : aucune session'); }, claudeInfo: () => ({ version: '2.1.289', jsonSchema: true }), agentsDir: AGENTS_DIR });
-    const text = out.join('\n');
-    try {
-      expect(code).toBe(0);
-      const l1 = text.slice(text.indexOf('a:L1'), text.indexOf('a:L2'));
-      expect(l1).toContain('ressources : docs-orchestrate (cité par le titre');
-      expect(text.slice(text.indexOf('a:L2'))).not.toContain('ressources :');
-    } finally {
-      removeDryRunBriefs(text);
-    }
   });
 });

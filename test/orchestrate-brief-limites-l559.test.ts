@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { realClaude, buildArgs, buildLocalArgs, buildRetryArgs, type StepSpec } from '../src/orchestrate/launch.js';
 import { reglesDuLotPourBrief } from '../src/orchestrate/accept-regles.js';
-import { ficheRules, avalFicheText } from '../src/orchestrate/aval.js';
+
 import { gitRepo, tempDir } from './helpers.js';
 import { git } from './orchestrate-harness.js';
 
@@ -166,31 +166,5 @@ describe('L559 limites — les règles du lot pour le brief', () => {
     writeFileSync(join(dir, ACC), JSON.stringify({ lot: 'L1', fiche: FICHE, fichiers: ['t'], vert: false }));
     expect(() => pour(dir, ACC)).not.toThrow();
     expect(pour(dir, ACC)).toBeNull();
-  });
-
-  it('ficheRules : ensemble vide donné → aucune règle (le repli « toutes » est à la charge de l\'appelant) ; null et undefined → toutes', () => {
-    const doc = { regles: [regle('R1'), regle('R2')] };
-    expect(ficheRules(doc, new Set())).toHaveLength(0);
-    expect(ficheRules(doc, null)).toHaveLength(2);
-    expect(ficheRules(doc, undefined)).toHaveLength(2);
-  });
-
-  it('ficheRules : ids numériques dans la fiche (id: 1) retrouvés par leur forme chaîne', () => {
-    expect(ficheRules({ regles: [regle(1), regle(2)] }, new Set(['2']))).toHaveLength(1);
-  });
-
-  it('ficheRules : document sans liste « regles », null, ou règles non objets : vide même avec un filtre', () => {
-    expect(ficheRules(null, new Set(['R1']))).toEqual([]);
-    expect(ficheRules({ regles: 'R1' }, new Set(['R1']))).toEqual([]);
-    expect(ficheRules({ regles: [null, 3, 'R1'] }, new Set(['R1']))).toEqual([]);
-  });
-
-  it('avalFicheText : others = 0, undefined, ou 1 (pluriel) : aucune phrase ou une phrase correcte, pour chaque type d\'étape', () => {
-    const rules = ['- R1 [x] a'];
-    for (const kind of ['implement', 'fix', 'review'] as const) {
-      expect(avalFicheText(kind, { fiche: FICHE, rules, others: 0 })).not.toContain('other rules');
-      expect(avalFicheText(kind, { fiche: FICHE, rules, others: 5 })).toContain('5 other rules');
-    }
-    expect(avalFicheText('implement', { fiche: FICHE, rules, others: 1, screen: false })).toContain('1 other rules');
   });
 });

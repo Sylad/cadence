@@ -7,8 +7,6 @@ import { readPlanConfig } from '../src/config.js';
 import { Plan } from '../src/plan.js';
 import { planFileSet } from '../src/orchestrate/worktree.js';
 import { gitRepo, tempDir, NO_BACKGROUND_GIT } from './helpers.js';
-import { fake, run as orchestrate, setup, store, subjects } from './orchestrate-worktree-harness.js';
-import { git as gitIn } from './orchestrate-harness.js';
 
 // L346 — plan.onWrite : une commande du projet lancée après chaque écriture du plan, ses fichiers commités avec le plan.
 const PLAN = '.cadence/raf.yaml';
@@ -258,48 +256,6 @@ describe('M9 (L471) — onFailure: refuse|warn', () => {
     expect(r.err).toContain('écriture refusée, plan inchangé');
     expect(readFileSync(join(dir, PLAN), 'utf8')).toBe(before);
   });
-});
-
-describe('R4 — orchestrate lance la commande et commite ses fichiers avec le plan', () => {
-  const withOnWrite = (command: string | ((parent: string) => string), worktrees = false) => {
-    const { parent, repo } = setup([{ title: 'un' }], `worktrees: ${worktrees}\n`);
-    writeFileSync(join(repo, 'cadence.yaml'), `${config(typeof command === 'string' ? command : command(parent))}orchestrate:\n  precheck: false\n  worktrees: ${worktrees}\n`);
-    gitIn(repo, 'add', '--', 'cadence.yaml');
-    gitIn(repo, 'commit', '-q', '-m', 'chore: onWrite');
-    return { parent, repo };
-  };
-  it('R4 — « plan: L1 démarré » contient le plan ET le fichier produit, dans le même commit', async () => {
-    const { parent, repo } = withOnWrite(GENERATE);
-    const r = await orchestrate(parent, ['a:L1'], fake());
-    expect(r.code).toBe(0);
-    const started = gitIn(repo, 'log', '--format=%H', '--grep=^plan: L1 démarré', '-1').trim();
-    expect(gitIn(repo, 'show', '--name-only', '--format=', started).trim().split('\n').sort()).toEqual([PLAN, OUT]);
-    expect(gitIn(repo, 'status', '--porcelain', '--untracked-files=no').trim()).toBe('');
-  });
-  it('R4 — commande en échec au démarrage : le lot est rendu en disant le refus, le plan reste inchangé', async () => {
-    const { parent, repo } = withOnWrite('echo nope >&2; exit 5');
-    const before = readFileSync(join(repo, PLAN), 'utf8');
-    const r = await orchestrate(parent, ['a:L1'], fake());
-    expect(`${r.out}\n${r.err}`).toContain('plan.onWrite');
-    expect(readFileSync(join(repo, PLAN), 'utf8')).toBe(before);
-    expect(subjects(repo).some((s) => s.startsWith('plan: L1 démarré'))).toBe(false);
-  });
-  for (const worktrees of [false, true]) {
-    it(`R4 — échec au démarrage (worktrees: ${worktrees}) : le lot est rendu (handed-back), pas en échec`, async () => {
-      const { parent } = withOnWrite('echo nope >&2; exit 5', worktrees);
-      await orchestrate(parent, ['a:L1'], fake());
-      const lot = store(parent).readLot('a', 'L1')!;
-      expect(lot.status).toBe('handed-back');
-      expect(lot.outcome).toContain('plan.onWrite');
-    });
-    it(`R4 — échec à l'enregistrement de la revue (worktrees: ${worktrees}) : le lot est rendu (handed-back), pas en échec`, async () => {
-      const { parent } = withOnWrite((p) => `test -e ${p}/marqueur && exit 5; touch ${p}/marqueur`, worktrees);
-      await orchestrate(parent, ['a:L1'], fake());
-      const lot = store(parent).readLot('a', 'L1')!;
-      expect(lot.status).toBe('handed-back');
-      expect(lot.outcome).toContain('plan.onWrite');
-    });
-  }
 });
 
 describe('R9 — une session qui touche un fichier de plan.onWrite dans son worktree voit son lot rendu', () => {

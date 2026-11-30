@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readOrchestrateConfig, type OrchestrateConfig } from '../src/config.js';
 import { gateLabel, gateReplayable, gateUnnamed, partCommand, redAloneGate, redCandidates, replayGate, runGate, type GateRan, type GatePart } from '../src/orchestrate/gate-parts.js';
-import { gateText } from '../src/orchestrate/briefs.js';
+
 import { acceptText } from '../src/orchestrate/accept.js';
 import { tempDir } from './helpers.js';
 
@@ -220,14 +220,6 @@ describe('L512 R9 — les lecteurs de orchestrate.test affichent la liste par pa
   it('R9 — libellé : « dir : run » par partie, joint par « ; » ; la chaîne telle quelle', () => {
     expect(gateLabel([back, front])).toBe('backend : npm test ; frontend : npx vitest run');
     expect(gateLabel('npm test')).toBe('npm test');
-  });
-  it('R9 — gateText avec une liste : une ligne par partie avec son dossier ; forme chaîne inchangée', () => {
-    const text = gateText({ test: [back, front], build: 'npx tsc --noEmit' });
-    expect(text).toContain('- tests (run in `backend/`): `npm test`');
-    expect(text).toContain('- tests (run in `frontend/`): `npx vitest run`');
-    expect(text).toContain('- build: `npx tsc --noEmit`');
-    expect(text).not.toContain('object Object');
-    expect(gateText({ test: 'npx vitest run' })).toContain('- tests: `npx vitest run`');
   });
   it('R9 — prompt de la session accept : commande ordinaire décrite par partie, sans « [object Object] » ; forme chaîne inchangée', () => {
     const base = { fiche: 'f.yaml', maquette: 'm.html', acceptation: 'a.json', command: 'npx vitest run -c acc.ts' };

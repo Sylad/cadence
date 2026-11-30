@@ -52,13 +52,6 @@ describe('L567 — EPIPE sur le stdin d\'une session qui ne le lit pas', () => {
 
 describe('L567 — les délais relevés par le lot tiennent dans leurs bornes', () => {
   const lire = (f: string) => readFileSync(join(process.cwd(), 'test', f), 'utf8');
-  it('R19 : la boucle d\'attente (300 × 100 ms) reste sous le délai du test (90 s)', () => {
-    const src = lire('porte-deportee-signal.test.ts');
-    const boucle = /i < (\d+) && !alive\(pattern\).*setTimeout\(r, (\d+)\)/.exec(src)!;
-    const attente = Number(boucle[1]) * Number(boucle[2]);
-    const delai = Number(/\}, ([\d_]+)\);\s*\}\);\s*$/.exec(src)![1]!.replace(/_/g, ''));
-    expect(attente + 10_000).toBeLessThan(delai);
-  });
   it('L195 : trois commandes npm asynchrones sans maxBuffer dépassé (sortie silencieuse) et délai explicite', () => {
     const src = lire('mise-en-service.test.ts');
     expect(src).toContain('}, 180_000);');

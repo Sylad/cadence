@@ -1,14 +1,12 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, realpathSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, lstatSync, mkdirSync, readdirSync, rmSync, symlinkSync, realpathSync } from 'node:fs';
 import { cp, readdir, realpath, rm, symlink } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import type { Plan } from '../plan.js';
 import { lotSlug } from './state.js';
 import { cadenceHome, liveWaves } from './registry.js';
 import { git, gitFailure, tryGit } from './git.js';
-import { rebaseNotes, rebaseOnto } from './integrate.js';
 
 /** Un worktree par lot (L279) : nom du dossier de la vague où ils vivent, hors du dépôt du lead. */
 export const WORKTREES_DIR = 'worktrees';
@@ -255,82 +253,10 @@ export function prepareTree(t: TreeSpec): { ok: true; reused: boolean } | { ok: 
   }
 }
 
-/**
- * Chemin de reprise d'un lot rendu hors intégration (revue non conforme, tests rouges, HEAD déplacé, plan touché, verrou d'acceptation : sa branche et son
- * worktree sont conservés) : la nouvelle vague du même lot retrouve la branche `cadence/<vague>/<projet>--<lot>` LA PLUS RÉCENTE (date de création notée par cadence)
- * d'une vague passée, reconnue, partie de la même branche `base` et qui porte des commits non intégrés. Le nom `<projet>--<lot>` se retrouve sous les deux formes, l'actuelle et celles de `alsoSlugs` (L581 : l'ancienne, `<repo>--<lot>`), la plus récente des deux d'abord. Elle est renommée au nom de la nouvelle vague
- * (git emporte la config de cadence) et son worktree déplacé vers `dir` : le reste de l'orchestration, qui ne connaît que les noms de la vague, la voit
- * comme la sienne. Rend la branche reprise, ou null (rien à reprendre). Jamais la branche d'une vague vivante.
- * Une branche que la reprise ne pourrait pas mener à l'intégration est refusée sans y toucher (`refused` dit pourquoi) : son worktree porte un fichier suivi modifié
- * (R11 : comme `--resume`, la session n'y démarre pas), un de ses commits touche un fichier du plan (`opts.planFiles`, relatifs au dépôt : le plan n'est écrit que par le programme), ou son rebase sur `base`, toujours tenté quel que soit son retard, échoue (L676 : `rebaseLotBranch` ; la cause dit l'âge d'avant, et la péremption L665 au-delà du seuil). Un `git worktree move` ou `git branch -m` qui échoue est refusé de même, avec la cause de git (le déplacement est défait).
- */
-export function recoverTree(repo: string, branch: string, dir: string, base: string, opts: { planFiles: ReadonlySet<string>; alsoSlugs: readonly string[] } = { planFiles: new Set(), alsoSlugs: [] }): { from: string; unintegrated: number; behind: number; conflicts: string[]; caughtUp: number; notes: string[] } | { from: string; refused: string } | null {
-  const { planFiles, alsoSlugs } = opts;
-  const found = keptBranchesOfLot(repo, branch, [branch.split('/').slice(2).join('/'), ...alsoSlugs]).find((t) => t.base === base);
-  if (!found || branchSha(repo, branch) !== null) return null;
-  tryGit(repo, 'worktree', 'prune');
-  const moved = found.dir !== null && existsSync(found.dir);
-  const blocked = blockingRefusal(repo, found, base, planFiles);
-  if (blocked) return { from: found.branch, refused: blocked };
-  // L676 : la branche est toujours rebasée sur `base` avant d'être reprise, quel que soit son retard ; réussi, le lot repart de ses commits, échoué, elle reste intacte et le lot est rendu.
-  const before = branchStaleness(repo, found.branch, base);
-  const rebased = rebaseLotBranch(repo, found.branch, found.dir, base, lotKeyOf(found));
-  if (!rebased.ok) return { from: found.branch, refused: rebaseRefusal(before, base, rebased.cause) };
-  const age = branchStaleness(repo, found.branch, base);
-  try {
-    if (moved) {
-      mkdirSync(dirname(dir), { recursive: true });
-      git(repo, 'worktree', 'move', found.dir as string, dir);
-    }
-    git(repo, 'branch', '-m', found.branch, branch);
-  } catch (e) {
-    if (moved && existsSync(dir) && !existsSync(found.dir as string)) tryGit(repo, 'worktree', 'move', dir, found.dir as string);
-    return { from: found.branch, refused: `déplacement ou renommage de la branche refusé par git (${gitFailure(e)}), rien n'a bougé` };
-  }
-  return { from: found.branch, unintegrated: found.unintegrated, behind: age.behind, conflicts: age.conflicts, caughtUp: rebased.caughtUp, notes: rebased.notes };
-}
-
-const lotKeyOf = (t: KeptTree): string => (t.lot.includes(':') ? t.lot : t.branch);
-
 /** La cause d'un rendu après un rebase raté (L676) : l'âge d'avant le rebase (et la péremption L665 quand la branche passe le seuil), puis la cause du rebase ; la branche reste intacte. */
 export function rebaseRefusal(age: { behind: number; conflicts: string[] }, base: string, cause: string): string {
   return `${staleRefusal(age) ?? stalenessText(age)}, et le rebase sur ${base} a échoué (${cause}) : branche laissée intacte`;
 }
-
-/**
- * Rebase la branche de lot `branch` sur `base` (L676) par `rebaseOnto`, la règle de l'intégration : les conflits d'ajout pur du CHANGELOG, du plan et de la base du cliquet sont
- * résolus comme à l'intégration. Dans `dir`, son worktree, quand il existe ; sinon dans un worktree jetable, retiré ensuite. Une branche à jour (0 commit de retard) n'est pas touchée.
- * Rend `caughtUp` (les commits de `base` rattrapés), les lignes de journal des résolutions (`rebaseNotes`, préfixées de `key`) et `tail`, le nombre de commits que `rebaseOnto` a ajoutés en queue de branche (`tailCommits`) ; ou la cause de l'échec, après
- * `git rebase --abort` : la branche garde ses commits et son sommet d'avant.
- */
-export function rebaseLotBranch(repo: string, branch: string, dir: string | null, base: string, key: string): { ok: true; caughtUp: number; notes: string[]; tail: number } | { ok: false; cause: string } {
-  const caughtUp = Number(tryGit(repo, 'rev-list', '--count', `refs/heads/${base}`, '--not', `refs/heads/${branch}`) ?? 0);
-  if (caughtUp === 0) return { ok: true, caughtUp, notes: [], tail: 0 };
-  const own = dir !== null && existsSync(join(dir, '.git'));
-  const temp = own ? null : mkdtempSync(join(tmpdir(), 'cadence-rebase-'));
-  const wd = own ? (dir as string) : join(temp as string, 'wt');
-  try {
-    if (!own) {
-      tryGit(repo, 'worktree', 'prune'); // un worktree enregistré dont le dossier a disparu tient encore la branche
-      git(repo, 'worktree', 'add', wd, branch);
-    }
-    const r = rebaseOnto(wd, base);
-    if (r.kind === 'conflict') return { ok: false, cause: r.files.length ? `conflit sur ${r.files.join(', ')}` : r.detail.replace(/\r/g, ' ').slice(0, 160) };
-    return { ok: true, caughtUp, notes: r.kind === 'rebased' ? rebaseNotes(r, key) : [], tail: r.kind === 'rebased' ? tailCommits(r) : 0 };
-  } catch (e) {
-    if (existsSync(join(wd, '.git'))) tryGit(wd, 'rebase', '--abort');
-    return { ok: false, cause: gitFailure(e).replace(/\r/g, ' ').slice(0, 160) };
-  } finally {
-    if (temp) {
-      tryGit(repo, 'worktree', 'remove', '--force', wd);
-      rmSync(temp, { recursive: true, force: true });
-      tryGit(repo, 'worktree', 'prune');
-    }
-  }
-}
-
-/** Les commits que `rebaseOnto` ajoute en queue après un rebase réussi, un par correction faite (L676) : entrées du lot replacées sous `[Unreleased]` après une publication (`moved`), une entrée finale par lot (`settled`), base du cliquet recomposée (`silent`). */
-const tailCommits = (r: { moved: number; settled: boolean; silent: boolean }): number => Number(r.moved > 0) + Number(r.settled) + Number(r.silent);
 
 /** Au-delà de ce nombre de commits de la branche du dépôt absents de la branche gardée, la reprise est refusée (L665 : 68,2 min de mur perdues sur une branche à 6 conflits connus). */
 export const STALE_BASE_COMMITS = 100;

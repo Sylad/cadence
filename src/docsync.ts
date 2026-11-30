@@ -1,5 +1,3 @@
-import { resolve } from 'node:path';
-import type { ArticleRule } from './articles.js';
 import { changedFiles, changedLines, type Commit } from './git.js';
 
 const REFACTOR = /^refactor(\([^)]*\))?:/;
@@ -58,7 +56,7 @@ export interface DocSyncRule {
 }
 
 /** Ce que le programme calcule pour un lot : les fichiers touchés d'un côté, les documents attendus de l'autre. */
-export interface DocSyncGap {
+interface DocSyncGap {
   rule: DocSyncRule;
   /** Fichiers du lot qui correspondent à `paths` (triés). */
   touched: string[];
@@ -83,7 +81,7 @@ export function docSyncSet(patterns: string[]): (file: string) => boolean {
 }
 
 /** Fichiers modifiés par un ensemble de commits, sans doublon ; `withoutDeleted` écarte les fichiers que les commits suppriment. */
-export function filesOf(root: string, commits: Commit[], opts: { withoutDeleted?: boolean } = {}): Set<string> {
+function filesOf(root: string, commits: Commit[], opts: { withoutDeleted?: boolean } = {}): Set<string> {
   return new Set(commits.flatMap((c) => changedFiles(root, c.sha, opts)));
 }
 
@@ -109,33 +107,4 @@ function listFiles(files: string[]): string {
 /** La ligne de `raf check` et de `cadence lead tour` pour un lot. */
 export function gapMessage(lot: string, gap: DocSyncGap): string {
   return `${lot} : documentation en retard — ${listFiles(gap.touched)} sans toucher ${gap.rule.docs.join(' ou ')} (docs.sync)`;
-}
-
-/**
- * Consigne du brief de revue (L143) : la liste calculée par le programme, à passer en constat majeur. Vide sans règle
- * déclarée ; sans écart, une ligne qui dit que le programme a vérifié (le relecteur juge encore le contenu).
- */
-export function docSyncBrief(rules: DocSyncRule[], gaps: DocSyncGap[]): string {
-  if (!rules.length) return '';
-  if (!gaps.length) return 'Documentation (cadence.yaml docs.sync): the program checked that the commits of the lot touch the documents their paths call for. Still read the documents themselves against the change.';
-  return [
-    'Documentation (cadence.yaml docs.sync): the program computed that the commits of the lot touch code without touching the document that describes it. Report ONE MAJOR finding per line below, quoting the line, unless the change really leaves the document true (say why then):',
-    ...gaps.map((g) => `- ${listFiles(g.touched)} changed, but none of ${g.rule.docs.join(', ')} was touched`),
-  ].join('\n');
-}
-
-/** Dossier du dépôt qui porte un document hors dépôt : `repo` relatif à la racine du projet, ou absolu (résolu tel quel). */
-export const articleRepoDir = (root: string, rule: ArticleRule): string => resolve(root, rule.repo);
-
-/**
- * Consigne du bibliothécaire (L306, L308) sur les documents hors dépôt : seulement ceux que la configuration déclare (`docs.articles` du cadence.yaml du projet).
- * Vide sans entrée. Le dépôt du document est ouvert à la session en lecture (--add-dir) ; le bibliothécaire ne l'écrit pas : il propose un lot pour le plan de ce dépôt.
- */
-export function articlesBrief(root: string, rules: ArticleRule[]): string {
-  if (!rules.length) return '';
-  return [
-    'Documents outside this repository, declared by the configuration (docs.articles of cadence.yaml): the project is also described by',
-    ...rules.map((r) => `- \`${r.file}\` of the repository \`${r.repo}\` (${articleRepoDir(root, r)}, open to this session for reading)`),
-    'If the change makes one of them false or leaves it out, do not edit it and do not touch the plan of that repository: write a proposed lot (a title, then the file, the passage and the sentence to change) and put it in the "resume" of your report, starting with « lot proposé ». Read it to be exact; read it only.',
-  ].join('\n');
 }

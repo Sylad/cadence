@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Plan } from '../src/plan.js';
 import { run } from '../src/cli.js';
-import { orchestrate, type OrchestrateIo } from '../src/orchestrate/command.js';
+
 import { addHold, cadenceHome, expiredHolds, freeSlots, liveHolds, registerWave, releaseHold, unregisterWave } from '../src/orchestrate/registry.js';
 import { tempDir, testPackage } from './helpers.js';
 
@@ -171,22 +171,6 @@ describe('cadence lead hold / release (L255)', () => {
     const tour = (await cad(root, {}, minutes(1), 'lead', 'tour')).out;
     expect(tour).toContain('créneaux libres : 1 sur 2');
     expect(tour).toMatch(/tirables, ressources libres : .*L\d+ Premier lot/);
-  });
-
-  it('R12 — orchestrate --status affiche la même ligne, TTL passé écarté', async () => {
-    const dir = tempDir();
-    const status = async (now: Date) => {
-      const out: string[] = [];
-      const i: OrchestrateIo = { cwd: dir, env: { RAF_TODAY: '2026-10-23', CADENCE_MAX_SESSIONS: '3' }, out: (l) => out.push(l), err: () => {}, now: () => now };
-      await orchestrate(['--status'], i, {} as never);
-      return out.join('\n');
-    };
-    registerWave(cadenceHome(), { pid: process.ppid, wave: '2026-10-23-1000', started: '2026-10-23T10:00:00Z', cwd: '/ailleurs', repos: ['/x/a'], cap: 3 });
-    addHold(cadenceHome(), 'revue', 30, T0);
-    expect(await status(minutes(5))).toContain('sessions du lead : 1 (revue) · créneaux libres : 1 sur 3');
-    expect(await status(minutes(31))).not.toContain('sessions du lead');
-    expect(await status(minutes(31))).toContain('⚠ session du lead échue : revue');
-    unregisterWave(cadenceHome(), process.ppid);
   });
 });
 

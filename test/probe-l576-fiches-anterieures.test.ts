@@ -37,12 +37,6 @@ describe('L576 — les 4 fiches passent checkFiche', () => {
 });
 
 describe('L576 — cohérence avec les tests réels', () => {
-  it('session-sans-commit : les 6 tests R17 de la fiche existent, sous ce titre, dans le test L456', () => {
-    const src = readFileSync(join(root, 'test/orchestrate-depot-tiers-l456.test.ts'), 'utf8');
-    const r17 = (doc('session-sans-commit-sur-depot-tiers').regles as any[]).find((r) => r.id === 'R17');
-    expect(r17.tests.length).toBe(6);
-    for (const t of r17.tests as string[]) expect(src.includes(`'${t.replace(/'/g, "\\'")}'`), t).toBe(true);
-  });
   it('session-sans-commit : plus aucun titre « L458 — » dans le test L456 ni dans la fiche', () => {
     expect(readFileSync(join(root, 'test/orchestrate-depot-tiers-l456.test.ts'), 'utf8')).not.toContain('L458 —');
     expect(readFileSync(path('session-sans-commit-sur-depot-tiers'), 'utf8')).not.toContain('"L458 —');

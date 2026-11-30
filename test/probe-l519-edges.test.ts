@@ -5,7 +5,7 @@ import { run } from '../src/cli.js';
 import { Plan } from '../src/plan.js';
 import { sharedStateDir } from '../src/state.js';
 import { REPO_LOCK, activeLock, takeLock } from '../src/orchestrate/lock.js';
-import { isExpress } from '../src/orchestrate/express.js';
+
 import { finishLocal, localWave, startLocal, type LocalDeps } from '../src/local-task.js';
 import { commit, gitRepo } from './helpers.js';
 
@@ -27,20 +27,6 @@ async function repoWith(...flags: string[][]) {
 }
 const deps = (over: Partial<LocalDeps> = {}): LocalDeps => ({ pid: process.pid, today: TODAY, now: () => new Date(`${TODAY}T09:00:00Z`), gate: async () => 0, out: () => {}, err: () => {}, ...over });
 const plan = (dir: string) => Plan.load(join(dir, '.cadence/raf.yaml'));
-
-describe('L519 edge — isExpress, types et bornes', () => {
-  it('estimation en chaîne, null, Infinity : jamais express', () => {
-    expect(isExpress({ estimate: '0.1' as unknown as number })).toBe(false);
-    expect(isExpress({ estimate: null as unknown as number })).toBe(false);
-    expect(isExpress({ estimate: Number.POSITIVE_INFINITY })).toBe(false);
-    expect(isExpress({ estimate: 0.1000001 })).toBe(false);
-    expect(isExpress({ estimate: Number.MIN_VALUE })).toBe(true);
-  });
-  it('screen vide ou spec faux ne bloquent pas / screen posé bloque', () => {
-    expect(isExpress({ estimate: 0.1, specLot: false })).toBe(true);
-    expect(isExpress({ estimate: 0.1, screen: 'journey' })).toBe(false);
-  });
-});
 
 describe('L519 edge — local dans le plan', () => {
   it('local: "true" (chaîne), local: false, local: 1 dans le YAML : relus comme non locaux', async () => {

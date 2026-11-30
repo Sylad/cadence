@@ -5,10 +5,8 @@ import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
 import { readOrchestrateConfig } from '../src/config.js';
-import { languageText, mockupSections, readLanguage, requiredStates, templateName } from '../src/language.js';
-import { renderBrief } from '../src/orchestrate/briefs.js';
-import { acceptText } from '../src/orchestrate/accept.js';
-import { specText } from '../src/orchestrate/spec.js';
+import { readLanguage, requiredStates, templateName } from '../src/language.js';
+
 import { checkFiche, deriveQa } from '../src/spec.js';
 import { git } from './orchestrate-harness.js';
 import { tempDir } from './helpers.js';
@@ -87,28 +85,6 @@ describe('L791 — le gabarit du lanceur copié dans le projet', () => {
 describe('L791 — les consignes du spec-writer et de l’acceptance-writer', () => {
   const accept = { fiche: 'docs/specs/x/fiche.yaml', maquette: 'docs/specs/x/maquette.html', acceptation: 'docs/specs/x/acceptation-L1.json', command: 'npx vitest run -c vitest.acceptation.config.ts', runner: '// runner' };
 
-  it('avec language: en, les deux briefs demandent l’anglais (tests, commentaires, règles, états anglais)', () => {
-    const a = acceptText({ ...accept, language: 'en' });
-    expect(a).toContain('Language of the project files: English');
-    expect(a).toMatch(/comment, test name/);
-    expect(a).toContain('the runner template below is the English one');
-    const s = specText({ dir: 'docs/specs', screen: 'page', language: 'en' });
-    expect(s).toContain('Language of the project files: English');
-    for (const e of ['empty', 'loading', 'error', 'loaded']) expect(s).toContain(`\`${e}\``);
-    expect(s).toContain('#etat-empty');
-    const back = specText({ dir: 'docs/specs', back: true, language: 'en' });
-    expect(back).toContain('Language of the project files: English');
-  });
-
-  it('sans la clé, ou avec fr, les briefs sont ceux d’avant, mot pour mot', () => {
-    expect(acceptText({ ...accept, language: 'fr' })).toBe(acceptText(accept));
-    expect(acceptText(accept)).not.toContain('Language of the project files');
-    expect(specText({ dir: 'docs/specs', screen: 'page', language: 'fr' })).toBe(specText({ dir: 'docs/specs', screen: 'page' }));
-    expect(specText({ dir: 'docs/specs', screen: 'page' })).not.toContain('Language of the project files');
-    expect(languageText(undefined, 'spec')).toBe('');
-    expect(languageText('fr', 'accept')).toBe('');
-  });
-
   it('les gabarits de fiche anglais existent à côté des français et les agents disent quoi faire d’une langue nommée', () => {
     for (const f of ['fiche.yaml', 'fiche-back.yaml', 'acceptation-runner.mjs']) {
       expect(existsSync(join(root, 'templates', templateName(f, 'en'))), f).toBe(true);
@@ -174,27 +150,6 @@ describe('L791 — corrections de la revue (message d’avant, brief spec anglai
   });
 
   const vars = { chemin: '/r/p', lot: 'L9', titre: 'Un titre', objectif: 'faire X', commits: '', reponse: '', constats: '', ux: '', choix: '', checks: '', news: '', captures: '' };
-
-  it('le brief spec rendu en anglais ne nomme que les états anglais (sections, captures, actuel-*)', () => {
-    for (const light of [false, true]) {
-      const brief = renderBrief('spec', { ...vars, sections: mockupSections('en'), spec: specText({ dir: 'docs/specs', screen: 'page', light, language: 'en' }) });
-      expect(brief).toContain('`<section id="etat-empty">`, `etat-loading`, `etat-error`, and `etat-loaded`');
-      expect(brief).toContain('#etat-empty');
-      expect(brief).toContain(light ? '`actuel-empty-1440.png`, `maquette-empty-1440.png`' : '`maquette-empty-1440.png`');
-      for (const fr of ['etat-vide', 'etat-chargement', 'etat-erreur', 'etat-charge`', '-vide-1440']) expect(brief, `${light} ${fr}`).not.toContain(fr);
-    }
-  });
-
-  it('sans la clé, le brief spec rendu garde les sections et les exemples d’avant', () => {
-    expect(mockupSections()).toBe(mockupSections('fr'));
-    for (const light of [false, true]) {
-      const spec = specText({ dir: 'docs/specs', screen: 'page', light });
-      const sans = renderBrief('spec', { ...vars, spec });
-      expect(renderBrief('spec', { ...vars, spec, sections: mockupSections() })).toBe(sans);
-      expect(sans).toContain('`<section id="etat-vide">`, `etat-chargement`, `etat-erreur`, and `etat-charge` when the screen has data');
-      expect(sans).toContain(light ? '`actuel-vide-1440.png`, `maquette-vide-1440.png`' : '(e.g. `maquette-vide-1440.png`)');
-    }
-  });
 
   it('docs/spec.md, renvoyée par le gabarit anglais, décrit les états anglais', () => {
     expect(read('templates/fiche.en.yaml')).toContain('docs/spec.md');

@@ -5,17 +5,6 @@ import { describe, expect, it } from 'vitest';
 const src = (f: string) => readFileSync(new URL(`./${f}`, import.meta.url), 'utf8').split('\n');
 
 describe('L505 : la mort d\'un processus se constate par attente, jamais sans délai après la sortie', () => {
-  it('orchestrate-e2e : aucun expect(alive(..)).toBe(false) / kill(..,0).toThrow immédiat après un await exited', () => {
-    const lines = src('orchestrate-e2e.test.ts');
-    const bad: string[] = [];
-    lines.forEach((l, i) => {
-      if (/expect\(alive\(.*\)\)\.toBe\(false\)|expect\(\(\) => process\.kill\(.*0\)\)\.toThrow/.test(l)) {
-        const before = lines.slice(Math.max(0, i - 3), i).join('\n');
-        if (/await exited/.test(before)) bad.push(`ligne ${i + 1}: ${l.trim()}`);
-      }
-    });
-    expect(bad).toEqual([]);
-  });
 
   // L732 : la mort se lit sur un événement (fin de fichier de la FIFO que la vérification tient), plus en relisant /proc ; la borne d'échec reste ≥ 10 s.
   it('verify.test : le contrôle de mort après relais de signal attend la fin de la FIFO, bornée à ≥ 10 s', () => {

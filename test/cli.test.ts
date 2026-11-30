@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { ensureGitignore, run } from '../src/cli.js';
 import { commit, gitRepo, tempDir } from './helpers.js';
-import { projectEnv } from '../src/orchestrate/command.js';
+
 import { docText } from './docs-text.js';
 
 function raf(dir: string, ...argv: string[]) {
@@ -293,18 +293,6 @@ describe('(L94) --config hors du dépôt, qa.expectations absolu dans le dépôt
     const r = raf(dir, 'check', '--config', config);
     expect(r.code).not.toBe(0);
     expect(r.err).toContain('hors du dépôt');
-  });
-
-  // Ne prouve PAS que `repo` est transmis à readPlanConfig (command.ts:127) : configPath y vaut toujours
-  // join(repo, 'cadence.yaml'), le repli gitRoot(dirname(file)) donne la même racine. Verrouille seulement
-  // le résultat : un chemin absolu dans le dépôt est ramené en relatif. À compléter si projectEnv lit un jour
-  // un cadence.yaml hors du dépôt.
-  it("projectEnv (orchestrate) ramène un qa.expectations absolu dans le dépôt en relatif (la transmission de la racine n'est pas discriminée)", () => {
-    const dir = gitRepo();
-    raf(dir, 'init', '--no-hook');
-    writeFileSync(join(dir, 'cadence.yaml'), `qa:\n  expectations: ${join(dir, 'docs/quality/pages.md')}\n`);
-    const env = projectEnv(dir);
-    expect(env.loadPlan().qaExpectations).toBe('docs/quality/pages.md');
   });
 });
 

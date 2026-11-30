@@ -55,11 +55,6 @@ export function leadAnswerMessage(template: string | undefined, lot: string, ids
   return planCommitMessage(template ?? LEAD_ANSWER_COMMIT, { lot, action: PLAN_ACTIONS.leadAnswer(ids), wave });
 }
 
-/** Le message du commit de l'index de la maquette complété par cadence (L573) : le gabarit `plan.commit` du projet, à défaut `docs(<lot>): …` comme la fiche sourcée. */
-export function indexCompletedMessage(template: string | undefined, lot: string, wave: string): string {
-  return planCommitMessage(template ?? LEAD_ANSWER_COMMIT, { lot, action: PLAN_ACTIONS.indexCompleted, wave });
-}
-
 /** Valide le gabarit `plan.commit` ; rend la raison du refus, null s'il est bon. */
 export function planCommitProblem(template: string): string | null {
   if (template.trim() === '') return 'est vide';

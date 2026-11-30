@@ -6,9 +6,7 @@ import { run } from '../src/cli.js';
 import { Plan } from '../src/plan.js';
 import { cadenceHome, registerWave, unregisterWave } from '../src/orchestrate/registry.js';
 import { RunStore } from '../src/orchestrate/state.js';
-import { orchestrate, type OrchestrateDeps, type OrchestrateIo } from '../src/orchestrate/command.js';
-import { AGENTS_DIR } from '../src/skills.js';
-import { removeDryRunBriefs, tempDir } from './helpers.js';
+import { tempDir } from './helpers.js';
 
 // le registre des vagues est propre à chaque test (comme dans orchestrate-command.test.ts)
 const fileHome = process.env.CADENCE_HOME;
@@ -18,17 +16,6 @@ beforeEach(() => {
 afterEach(() => {
   process.env.CADENCE_HOME = fileHome;
 });
-
-/** Une simulation ne lance aucune session : le faux claude échoue s'il est appelé. */
-const fakeDeps = (): { deps: OrchestrateDeps } => ({
-  deps: { claude: async () => { throw new Error('aucune session en simulation'); }, claudeInfo: () => ({ version: '2.1.289', jsonSchema: true }), agentsDir: AGENTS_DIR },
-});
-
-function io(cwd: string) {
-  const out: string[] = [];
-  const i: OrchestrateIo = { cwd, env: { RAF_TODAY: '2026-10-23' }, out: (l) => out.push(l), err: () => {}, now: () => new Date('2026-10-23T09:00:00') };
-  return { io: i, out };
-}
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: 'ignore' });
 
@@ -186,44 +173,6 @@ describe('L252 — lead tour : les lots prêts dont les ressources sont libres',
   });
 });
 
-describe('L252 — orchestrate --continue : la même liste', () => {
-  it('R7 — --dry-run --continue affiche la ligne, sans le lot que la simulation tire (même sans uses:) ni les lots qui prennent banc', async () => {
-    const { parent } = parentWith({
-      alpha: [{ title: 'Banc en cours', uses: ['banc'], doing: true }, { title: 'Tiré' }, { title: 'Autre banc', uses: ['banc'] }, { title: 'Libre', uses: ['passerelle'] }],
-      beta: [{ title: 'Beta banc', uses: ['banc'] }, { title: 'Beta libre' }],
-    });
-    const r = io(parent);
-    await orchestrate(['--continue', '--dry-run', '--budget', '1M', '--max-sessions', '1'], r.io, fakeDeps().deps);
-    removeDryRunBriefs(r.out.join('\n'));
-    expect(r.out).toContain('alpha:L2 — Tiré'); // le lot que la simulation tire
-    expect(r.out.find((l) => l.startsWith(FREE))).toBe(`${FREE}alpha:L4 Libre (passerelle) · beta:L2 Beta libre`);
-  });
-
-  it('R7 — sans --continue la ligne n\'est pas écrite', async () => {
-    const { parent } = parentWith({ alpha: [{ title: 'Libre' }] });
-    const r = io(parent);
-    await orchestrate(['alpha:L1', '--dry-run'], r.io, fakeDeps().deps);
-    removeDryRunBriefs(r.out.join('\n'));
-    expect(r.out.join('\n')).not.toContain(FREE);
-  });
-
-  it('R7 — lancé depuis un projet, un lot doing d\'un projet voisin qui tient banc écarte les prêts qui l\'utilisent', async () => {
-    const { dirs } = parentWith({ alpha: [{ title: 'Alpha banc', uses: ['banc'] }], beta: [{ title: 'Beta banc en cours', uses: ['banc'], doing: true }] });
-    const r = io(dirs.alpha!);
-    await orchestrate(['--continue', '--dry-run', '--budget', '1M'], r.io, fakeDeps().deps);
-    removeDryRunBriefs(r.out.join('\n'));
-    expect(r.out.some((l) => l.startsWith(FREE))).toBe(false);
-  });
-
-  it('R7 — la vague qui part tire alpha:L1 : la ligne n\'annonce ni ce lot ni son concurrent sur banc', async () => {
-    const { parent } = parentWith({ alpha: [{ title: 'Alpha banc', uses: ['banc'] }], beta: [{ title: 'Beta banc', uses: ['banc'] }, { title: 'Beta libre' }] });
-    const r = io(parent);
-    await orchestrate(['--continue', '--dry-run', '--budget', '1M', '--max-sessions', '1'], r.io, fakeDeps().deps);
-    removeDryRunBriefs(r.out.join('\n'));
-    expect(r.out.find((l) => l.startsWith(FREE))).toBe(`${FREE}beta:L2 Beta libre`);
-  });
-});
-
 describe('L252 — un lot de vague se reconnaît à son dépôt, pas au nom du projet', () => {
   /** Une vague vivante dont le lot `lot` est dans `repo`, enregistré sous le nom de projet `project`, lancée depuis `cwd`. */
   const waveHolding = (cwd: string, project: string, repo: string, lot = 'L1') => {
@@ -267,20 +216,6 @@ describe('L252 — un lot de vague se reconnaît à son dépôt, pas au nom du p
       unregisterWave(cadenceHome(), process.ppid);
     }
   });
-
-  it('R7 — --continue : la vague d\'un autre dossier qui joue un projet de même nom ailleurs ne retire pas le lot de même id', async () => {
-    const { parent } = parentWith({ alpha: [{ title: 'Tiré' }, { title: 'Libre' }] });
-    const other = parentWith({ alpha: [{ title: 'Autre dépôt' }] });
-    waveHolding(other.parent, 'alpha', other.dirs.alpha!, 'L2');
-    try {
-      const r = io(parent);
-      await orchestrate(['--continue', '--dry-run', '--budget', '1M', '--max-sessions', '1'], r.io, fakeDeps().deps);
-      removeDryRunBriefs(r.out.join('\n'));
-      expect(r.out.find((l) => l.startsWith(FREE))).toBe(`${FREE}alpha:L2 Libre`);
-    } finally {
-      unregisterWave(cadenceHome(), process.ppid);
-    }
-  });
 });
 
 describe('L252 — lead tour lancé depuis un projet', () => {
@@ -316,14 +251,6 @@ describe('L252 — une ressource se partage à tous les niveaux du dossier qui l
     const l = layout(holder);
     const rows = JSON.parse((await tour(l.at[from], '--json', ...flags)).out) as { project: string; free?: { id: string }[] }[];
     expect(rows.find((r) => basename(r.project) === l.otherName)!.free?.map((f) => f.id)).toEqual(['L1', 'L3']);
-  });
-
-  it.each([FROM[1], FROM[2], FROM[3], FROM[4]])('orchestrate --continue --dry-run depuis %s (lot doing de %s) : banc est pris, la ligne ne liste pas X banc', async (from, holder) => {
-    const l = layout(holder);
-    const r = io(l.at[from]);
-    await orchestrate(['--continue', '--dry-run', '--budget', '1M', '--max-sessions', '1'], r.io, fakeDeps().deps);
-    removeDryRunBriefs(r.out.join('\n'));
-    expect(r.out.find((line) => line.startsWith(FREE))).toBe(`${FREE}${l.otherName}:L3 Libre`);
   });
 
   it('sans depth: dans le cadence.yaml déclarant, un projet d\'un niveau plus bas n\'est pas vu : la ressource que son lot doing tient reste libre ici', async () => {

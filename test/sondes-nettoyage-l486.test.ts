@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { ollamaClassifier, ollamaSousClassifier } from '../src/corrections.js';
 import { buildArgs, buildRetryArgs, FORMAT_RETRY_PROMPT, type StepSpec } from '../src/orchestrate/launch.js';
 import { activeLock } from '../src/orchestrate/lock.js';
-import { effortKey, stepAgent } from '../src/orchestrate/schemas.js';
+
 import { readLock } from '../src/state.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'l486-sonde-'));
@@ -47,29 +47,6 @@ describe('L486 D2 — corps unique buildArgs / buildRetryArgs', () => {
   it('deux appels de suite donnent le même résultat (pas d’état partagé)', () => {
     expect(buildArgs(spec, agents)).toEqual(buildArgs(spec, agents));
     expect(buildRetryArgs(spec, 's', agents)).toEqual(buildRetryArgs(spec, 's', agents));
-  });
-});
-
-describe('L486 D4 — stepAgent / effortKey sur tous les genres', () => {
-  const kinds = ['implement', 'fix', 'review', 'ux', 'review-small', 'precheck', 'spec', 'accept', 'maquette', 'fiche', 'probe'] as const;
-  it('docsFix ne change que fix', () => {
-    for (const k of kinds) {
-      if (k === 'fix') continue;
-      expect(stepAgent(k, true)).toBe(stepAgent(k, false));
-    }
-    expect(stepAgent('fix', true)).toBe('doc-keeper');
-  });
-  it('agents attendus par genre (table d’avant le lot)', () => {
-    expect(Object.fromEntries(kinds.map((k) => [k, stepAgent(k)]))).toEqual({
-      implement: undefined, fix: undefined, review: 'code-reviewer', ux: 'ux-reviewer', 'review-small': 'code-reviewer', precheck: 'precheck-reader', spec: 'spec-writer', accept: 'acceptance-writer', maquette: 'ux-reviewer', fiche: 'code-reviewer', probe: undefined,
-    });
-  });
-  it('effortKey : identité sauf review-small', () => {
-    for (const k of kinds) expect(effortKey(k)).toBe(k === 'review-small' ? 'review' : k);
-  });
-  it('docsFix à undefined explicite ou valeur non booléenne', () => {
-    expect(stepAgent('fix', undefined)).toBeUndefined();
-    expect(stepAgent('fix', 0 as unknown as boolean)).toBeUndefined();
   });
 });
 

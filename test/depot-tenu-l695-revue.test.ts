@@ -154,12 +154,6 @@ describe('L695 r1, majeur 2 : le hook ne refuse que le commit du lead', () => {
       unhold();
     }
   });
-
-  it('le commit du plan d une vague v1 (commitPlan) passe par le même chemin que les programmes', () => {
-    const text = readFileSync(join(process.cwd(), 'src/orchestrate/cycle/plan-writes.ts'), 'utf8');
-    expect(text).toMatch(/commitAsProgram\(repo, \[/);
-    expect(text).not.toMatch(/git\(repo, 'commit'/);
-  });
 });
 
 describe('L695 r1, majeur 3 : verify --gate en place tient la branche pendant la porte et la rend après', () => {

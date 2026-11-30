@@ -4,7 +4,7 @@ import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
 import { checkFiche } from '../src/spec.js';
-import { checkShape, REVIEW_SCHEMA } from '../src/orchestrate/schemas.js';
+
 import { tempDir } from './helpers.js';
 
 // probe L574 : bords des tests de comportement qui remplacent les empreintes.
@@ -66,29 +66,6 @@ describe('L574 — fiches réelles du dépôt', () => {
   it('cadence spec check sur un fichier absent : code non nul, pas d’exception', async () => {
     const r = await cli(['spec', 'check', join(root, 'docs/specs/nope/fiche.yaml')]);
     expect(r.code).not.toBe(0);
-  });
-});
-
-describe('L574 — REVIEW_SCHEMA / checkShape', () => {
-  const ok = { bloquants: 0, majeurs: 0, mineurs: 0, constats: [], sousTaches: [], nonVerifie: [], verdict: 'conforme' };
-  it('accepte un rapport vide valide', () => expect(() => checkShape(ok, REVIEW_SCHEMA)).not.toThrow());
-  it('refuse null, tableau, chaîne', () => {
-    for (const v of [null, [], 'x', 0]) expect(() => checkShape(v, REVIEW_SCHEMA), JSON.stringify(v)).toThrow(/objet attendu/);
-  });
-  it('refuse chaque champ requis absent', () => {
-    for (const k of REVIEW_SCHEMA.required) {
-      const o: any = { ...ok };
-      delete o[k];
-      expect(() => checkShape(o, REVIEW_SCHEMA), k).toThrow(new RegExp(k));
-    }
-  });
-  it('refuse un type faux : bloquants chaîne, constats objet, verdict nombre', () => {
-    expect(() => checkShape({ ...ok, bloquants: '0' }, REVIEW_SCHEMA)).toThrow(/mal typé/);
-    expect(() => checkShape({ ...ok, constats: {} }, REVIEW_SCHEMA)).toThrow(/mal typé/);
-    expect(() => checkShape({ ...ok, verdict: 1 }, REVIEW_SCHEMA)).toThrow(/mal typé/);
-  });
-  it('le schéma garde ses sept clés requises', () => {
-    expect([...REVIEW_SCHEMA.required].sort()).toEqual(['bloquants', 'constats', 'majeurs', 'mineurs', 'nonVerifie', 'sousTaches', 'verdict']);
   });
 });
 

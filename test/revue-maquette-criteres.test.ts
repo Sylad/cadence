@@ -3,12 +3,10 @@ import { join } from 'node:path';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
-import { runLot } from '../src/orchestrate/cycle.js';
+
 import { readOrchestrateConfig } from '../src/config.js';
-import { checkShape, REVIEW_SCHEMA } from '../src/orchestrate/schemas.js';
+
 import { AGENTS_DIR, installAgents } from '../src/skills.js';
-import { claudeOut, commitFile, harness, reviewReport, specReport, workReport, type Handler } from './orchestrate-harness.js';
-import { ecrit } from './spec-helpers.js';
 import { changelogSectionOf } from './changelog-section.js';
 import { tempDir } from './helpers.js';
 import { checkFiche } from '../src/spec.js';
@@ -27,20 +25,6 @@ const FAMILLES = ['visual hierarchy', 'consistency with the product tokens', 'qu
 // Le bloc des critères repris : de son titre à la fin de la section Mockup mode ; ses puces sont les critères.
 const bloc = entre(mockup, '**Criteria added in mockup mode**', '**Sweep everything');
 const puces = bloc.split('\n').filter((l) => /^\s*- /.test(l));
-
-const lots = [{ title: 'Un écran', screen: 'page' as const }];
-const screen = { visible: true, screen: 'page' as const };
-const spec: Handler = (call) => claudeOut(specReport({ fiche: ecrit(call.opts.cwd) }));
-const hors: Handler = () => claudeOut(specReport({ fiche: 'autre/dossier/fiche.yaml' }));
-const impl: Handler = (call) => claudeOut(workReport({ commits: [commitFile(call.opts.cwd, 'a.txt', 'feat(L1): a')] }));
-const ok: Handler = () => claudeOut(reviewReport());
-const major: Handler = () => claudeOut(reviewReport({ majeurs: 1, constats: [{ gravite: 'majeur', texte: 'message sans correction' }], verdict: 'non conforme : 1 majeur' }));
-const cfg = { maquette: true };
-const brief = async (kind: 'maquette' | 'spec') => {
-  const h = harness({ lots, script: { spec: [spec], maquette: [ok], implement: [impl], review: [ok] } });
-  await runLot(h.lot('L1', screen, cfg));
-  return h.calls.find((c) => c.kind === kind)!.brief;
-};
 
 describe('R1/R2/R3 — les critères repris dans la section Mockup mode', () => {
   it('R1 — la section Mockup mode de ux-reviewer.md contient les quatre familles de critères', () => {
@@ -87,23 +71,12 @@ describe('R1/R2/R3 — les critères repris dans la section Mockup mode', () => 
 });
 
 describe('R4/R5/R6 — liste à cocher, nonVerifie, gravité', () => {
-  it('R4 — le brief maquette rendu contient les quatre familles et les sept points de L230', async () => {
-    const b = await brief('maquette');
-    for (const f of FAMILLES) expect(b, f).toContain(f);
-    for (const p of ['every state of the sheet at 1440 px and at 390 px', 'every rule of the sheet', 'contrast', 'real envelope of the app', 'gutters', 'empty or stretched panels', 'holes']) expect(b, p).toContain(p);
-  });
-  it('R4 — le brief garde « ALL the blocking and major findings in this first report »', async () => {
-    expect(await brief('maquette')).toContain('ALL the blocking and major findings in this first report');
-  });
   it('R4 — agents/ux-reviewer.md garde les dix points testés par L230 (checklist, nonVerifie, every state…) et met une ligne par famille dans la liste', () => {
     for (const p of ['checklist', 'nonVerifie', 'every state', 'every rule', 'contrast', 'real envelope', 'gutters', 'empty or stretched panels', 'holes', 'ALL the blocking and major']) expect(mockup, p).toContain(p);
     expect(mockup).toMatch(/one line per family of the added criteria, per state at 1440 px and 390 px/);
   });
   it('R5 — ux-reviewer.md range le lecteur d’écran réel dans nonVerifie', () => {
     expect(bloc).toMatch(/real screen reader[^\n]*`nonVerifie`[^\n]*not ticked/);
-  });
-  it('R5 — le brief maquette garde « what you cannot verify goes in `nonVerifie`, not ticked »', async () => {
-    expect(await brief('maquette')).toContain('what you cannot verify goes in `nonVerifie`, not ticked');
   });
   it('R6 — ux-reviewer.md classe un texte d’erreur sans correction en majeur seulement s’il trompe la tâche', () => {
     expect(bloc).toMatch(/major only if it misleads or slows the task[^\n]*error message without the fix[^\n]*two primary actions[^\n]*off-token value[^\n]*otherwise minor/);
@@ -122,11 +95,6 @@ describe('R7/R8 — mode maquette seul, aucune dépendance', () => {
     expect(entre(ux, '## Conformity mode', '## Method')).toContain('this is **not the full audit**');
     expect(bloc).not.toContain('Conformity');
   });
-  it('R7 — le gabarit templates/orchestrate/ux.md garde ses marqueurs, tous remplis dans le brief rendu', async () => {
-    const gabarit = read('templates/orchestrate/ux.md');
-    for (const m of ['lot', 'titre', 'chemin', 'objectif', 'ux', 'fiche', 'shots', 'tmp']) expect(gabarit, m).toContain(`{{${m}}}`);
-    expect(await brief('maquette')).not.toMatch(/\{\{\w+\}\}/);
-  });
   it('R8 — aucun fichier de agents/ ni de templates/orchestrate/ ne contient « knowledge-work-plugins », « design-critique », « ux-copy », « accessibility-review » ni « Anthropic »', () => {
     const fichiers = [...readdirSync(join(root, 'agents')).map((f) => `agents/${f}`), ...readdirSync(join(root, 'templates/orchestrate')).map((f) => `templates/orchestrate/${f}`)];
     expect(fichiers.length).toBeGreaterThan(5);
@@ -143,11 +111,6 @@ describe('R9/R10/R11 — le spec-writer', () => {
   it('R9 — spec-writer.md contient les structures d’erreur, d’état vide, de libellé et de confirmation', () => {
     for (const c of consignes) expect(writer, c).toContain(c);
     expect(writer).toMatch(/already in the product[^\n]*kept as it is/);
-  });
-  it('R9 — le brief spec.md rendu contient la même consigne', async () => {
-    const b = await brief('spec');
-    for (const c of consignes) expect(b, c).toContain(c);
-    expect(b).toMatch(/already in the product[^\n]*kept as it is/);
   });
   it('R9 — spec-writer.md garde « reuse what exists »', () => {
     expect(writer).toContain('reuse what exists');
@@ -183,23 +146,6 @@ describe('R9/R10/R11 — le spec-writer', () => {
 describe('R12/R13/R14/R15 — budgets, indicateur, installation, documentation', () => {
   it('R12 — maquetteReviews absent : plafond 3', () => {
     expect(readOrchestrateConfig('/nope').maquetteReviews).toBe(3);
-  });
-  it('R12 — REVIEW_SCHEMA accepte et refuse les mêmes rapports qu’avant', () => {
-    const rapport = { bloquants: 0, majeurs: 0, mineurs: 1, constats: [{ gravite: 'mineur', texte: 'T1 — tic' }], sousTaches: [], nonVerifie: [], verdict: 'conforme' };
-    expect(() => checkShape(rapport, REVIEW_SCHEMA)).not.toThrow();
-    expect(() => checkShape({ bloquants: 0 }, REVIEW_SCHEMA)).toThrow(/majeurs/);
-  });
-  it('R12 — trois revues non conformes : lot rendu « maquette non conforme après 3 revues : »', async () => {
-    const h = harness({ lots, script: { spec: [spec, spec, spec], maquette: [major, major, major] } });
-    const c = h.lot('L1', screen, cfg);
-    await runLot(c);
-    expect(h.calls.map((x) => x.kind)).toEqual(['spec', 'maquette', 'spec', 'maquette', 'spec', 'maquette']);
-    expect(c.lot.outcome).toContain('maquette non conforme après 3 revues : ');
-  });
-  it('R12 — lot à écran : le plafond de sessions spec reste 3', async () => {
-    const h = harness({ lots, script: { spec: [hors, hors, hors, hors] } });
-    await runLot(h.lot('L1', screen, cfg));
-    expect(h.calls.map((x) => x.kind)).toEqual(['spec', 'spec', 'spec']);
   });
 
   const perf = async (r: string) => {

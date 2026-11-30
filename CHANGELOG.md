@@ -81,6 +81,15 @@ reached npm): what they brought is part of the first tagged release, 0.5.0.
 
 ## [Unreleased]
 
+## [2.0.22] - 2026-11-30
+
+### Fixed
+
+- `raf attente appliquer` no longer says the plan is modified and left to commit when the queued writes only touched the request register, which it commits (L954): the closing line says « chacune commitée », the plan the lead had left uncommitted is only called modified when a played write really changed it, and the line of a replayed `raf demande` no longer ends with « à commiter » just before its commit. `applyPending` without a closing note says nothing about the plan.
+- `cadence run`: a weekly (or Opus) limit whose reset time has just passed (« resets Mon 9am » read at 9:05) is now read as now, not as the same time next week (167.9 h of waiting); a reset read more than 7 days ahead (« Nov 14 » read on Nov 15) is rejected with its reason, the same bound as the 5-hour limit (L864) (L952).
+- `cadence run --liste` and `cadence lead tour` give the reason of a rejected reset time instead of « heure de reprise illisible » (L952).
+- `cadence local start <lot>` wrote the plan (the lot to `doing`) on a branch held by a gate or by a `cadence run` that touches the plan; the move to `doing` is now queued as `raf start <lot>` in `.cadence/plan-en-attente.yaml`, like every other write of raf (L948). `raf migrate`, which moves the plan and cannot be played dry, is refused on a held branch (`--dry-run` stays allowed). A test lists every command of cadence and how it avoids writing a held plan: a command added without that answer fails it.
+
 ## [2.0.21] - 2026-11-29
 
 ### Added

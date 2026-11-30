@@ -196,9 +196,17 @@ function createDemande(c: EarlyCtx): number {
   while (!created(c.root, newEntry(id, text, date, extras))) id = nextId(c.root, readPending(c.root));
   const moved = reserved && reserved !== id ? ` (${reserved}, réservée, a été prise entre-temps dans le registre)` : '';
   if (reserved && reserved !== id) renumbered.set(reserved, id);
-  c.io.out(`${noted(id, text)}${attachedLots(extras.lots)}${moved} — ${DEMANDES}/${id}.json créé, à commiter`);
+  c.io.out(`${noted(id, text)}${attachedLots(extras.lots)}${moved} — ${DEMANDES}/${id}.json créé${toCommit()}`);
   return 0;
 }
+
+// L954 : jouée depuis le plan en attente, l'écriture du registre est commitée juste après (la ligne suivante le dit) : elle ne se dit pas « à commiter ».
+let committedNext = false;
+/** L954 : `raf attente appliquer` le pose le temps de jouer l'attente. */
+export function registryCommittedNext(on: boolean): void {
+  committedNext = on;
+}
+const toCommit = () => (committedNext ? '' : ', à commiter');
 
 /** L910 : `lots` seulement quand --lot est donné (une entrée sans lot garde la forme des entrées écrites à la main) ; les précisions datées du jour de la demande. */
 const newEntry = (id: string, texte: string, date: string, { lots, precisions }: ReturnType<typeof newExtras>): Entry =>
@@ -256,6 +264,6 @@ export function cmdDemande(c: EarlyCtx): number {
     return 0;
   }
   write(root, e);
-  io.out(`${id} : ${said} — ${DEMANDES}/${id}.json modifié, à commiter`);
+  io.out(`${id} : ${said} — ${DEMANDES}/${id}.json modifié${toCommit()}`);
   return 0;
 }

@@ -168,10 +168,11 @@ export function deferPlanWrite(root: string, h: Holder, argvOf: string[] | ((pen
  * Joue les écritures en attente dans l'ordre ; la première qui échoue et les suivantes restent en attente. `raf` reçoit aussi les écritures qui suivent :
  * il peut les réécrire (revue L841 r1 : celles qui visent un D-n réservé puis renuméroté), et la réécriture reste dans l'attente si l'une échoue.
  * L894 : `raf` rend une raison (chaîne) quand l'écriture est jouée mais que la suite doit attendre (son commit de plan refusé) : elle est retirée de l'attente,
- * les suivantes y restent. `doneNote` dit ce que devient le plan modifié (par défaut : à commiter).
+ * les suivantes y restent. `doneNote` dit ce que deviennent les écritures jouées ; sans elle, la ligne n'en dit rien (L954 : le défaut « le plan est modifié,
+ * à commiter » était faux quand l'attente n'avait écrit que le registre, déjà commité).
  */
 export function applyPending(root: string, raf: (argv: string[], later: PendingWrite[]) => number | string, out: (l: string) => void,
-  doneNote: () => string = () => 'le plan est modifié, à commiter'): number {
+  doneNote: () => string = () => ''): number {
   const { done, left, halt } = withPendingLock(root, () => {
     const all = readPending(root);
     let n = 0, stop: string | null = null;
@@ -194,9 +195,11 @@ export function applyPending(root: string, raf: (argv: string[], later: PendingW
     return 0;
   }
   const why = halt ?? `échec de raf ${left[0]?.argv.join(' ')}`;
-  out(`plan en attente : ${done} écriture(s) appliquée(s)${left.length ? `, ${left.length} restée(s) en attente (${why})` : ''}${done ? ` — ${doneNote()}` : ''}`);
+  out(`plan en attente : ${done} écriture(s) appliquée(s)${left.length ? `, ${left.length} restée(s) en attente (${why})` : ''}${done ? note(doneNote()) : ''}`);
   return left.length ? 1 : 0;
 }
+
+const note = (s: string) => (s ? ` — ${s}` : '');
 
 /** L722 : les fichiers que l'arbre de `root` n'a pas commités, hors plan en attente, et la ligne qui les nomme ; lecture partagée avec cadence run (v2). */
 export { fichiersNonCommites as uncommittedFiles, nommerFichiers as namedFiles } from '../scripts/arbre-non-commite.mjs';

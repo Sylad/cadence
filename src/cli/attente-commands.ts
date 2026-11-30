@@ -1,6 +1,6 @@
 // Le plan en attente (L695, D-9) : toute écriture de raf (L722, L779 pour start, L893 pour drop, todo, status…) sur une branche tenue par un programme, puis
 // `raf attente [appliquer]` ; L893 : sous un cadence run dont le worktree ne touche pas ce qu'elle écrit, elle passe tout de suite.
-import { carryRenumbered, checkRegistryWrite, deferNewDemande, isRegistryWrite } from './demande-commands.js';
+import { carryRenumbered, checkRegistryWrite, deferNewDemande, isRegistryWrite, registryCommittedNext } from './demande-commands.js';
 import { writeCommitter } from './attente-commit.js';
 import { reviewedAt, seenArgs } from './gates.js';
 import { dirname } from 'node:path';
@@ -104,6 +104,7 @@ function freshPlan(c: EarlyCtx): Plan | null {
 function apply(c: EarlyCtx, run: Run): number {
   const commits = writeCommitter(c.root, () => freshPlan(c), planCommitTemplate(c));
   applying = true;
+  registryCommittedNext(true);
   try {
     return applyPending(c.root, (argv, later) => {
       const stale = staleStart(argv, c);
@@ -121,6 +122,7 @@ function apply(c: EarlyCtx, run: Run): number {
       return halt ?? 0;
     }, c.io.out, () => commits.leadDirt ?? 'chacune commitée');
   } finally {
+    registryCommittedNext(false);
     applying = false;
   }
 }

@@ -1,0 +1,17 @@
+{
+ "id": "D-51",
+ "texte": "Oui, simplifier",
+ "date": "2026-11-30",
+ "etat": "ouverte",
+ "preuve": "",
+ "contexte": "30-11, 09 h 36 : réponse à « On applique la liste de simplifications commune aux deux avis ? » de la revue D-30 (agent neuf le 29-11, compte pro le 30-11 : revues-cadence/2026-11-29.md). Liste commune : retrait des vagues (L850 puis L855), boucle de revue bornée (L891 plafond des revues de conformité, L971 seuil de coût avant Fable), fichiers en ajout fusionnés par union (L970), une version stable par semaine (L972). La mesure du témoin D-46 continue en parallèle.",
+ "lots": [
+  "L850",
+  "L855",
+  "L891",
+  "L970",
+  "L971",
+  "L972"
+ ],
+ "precisions": []
+}

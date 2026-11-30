@@ -4554,9 +4554,10 @@ lots:
     finished: 2026-11-30
   - id: L852
     title: "Retrait des vagues R3, après R2 : réécrire les 892 cas de test mixtes sans montage de vague (docs/etudes/retrait-vagues.md §4, mesure de fin au tableau)"
-    status: todo
+    status: doing
     estimate: 0.5
     created: 2026-11-25
+    started: 2026-11-30
   - id: L853
     title: "Retrait des vagues R4, après R3 : gardes de vague du second ordre (deliver, pre-push, spec reseal/green, raf done, lead tour…) ; créneaux = plafond − lead hold − cadence run, la ligne de lead tour suffit (Q2 du pro) (docs/etudes/retrait-vagues.md §4, mesure de fin au tableau)"
     status: todo

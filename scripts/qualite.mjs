@@ -247,17 +247,10 @@ export const lireBase = (racine) => JSON.parse(readFileSync(join(racine, BASELIN
 export const serialiser = (mesure) => `${JSON.stringify(trier(mesure), null, 2)}\n`;
 const ecrireBase = (racine, mesure) => writeFileSync(join(racine, BASELINE), serialiser(mesure));
 
-export function lancer(racine, bin, args, accepte) {
+function lancer(racine, bin, args, accepte) {
   // un outil absent ferait sortir node avec 1 et rien sur stdout, que le JSON.parse d'après lirait comme « Unexpected end of JSON input »
   if (!existsSync(join(racine, 'node_modules', bin))) throw new Error(`${bin.split('/')[0]} est absent de node_modules (${racine}) : lancer « npm install » puis relancer.`);
-  const jouer = () => spawnSync(process.execPath, [join(racine, 'node_modules', bin), ...args], { cwd: racine, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
-  let r = jouer();
-  // tué par un signal (porte de L851 : ESLint tué par SIGSEGV sous la charge de la suite, vert rejoué seul) : rien n'a été mesuré,
-  // l'outil est rejoué une fois ; un code de sortie refusé, ou un second plantage, reste un échec
-  if (!r.error && r.signal) {
-    process.stderr.write(`qualite : ${bin} tué par ${r.signal}, rejoué une fois\n`);
-    r = jouer();
-  }
+  const r = spawnSync(process.execPath, [join(racine, 'node_modules', bin), ...args], { cwd: racine, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   // un outil qui plante ne doit jamais passer pour « zéro défaut »
   if (r.error || !accepte.includes(r.status)) throw new Error(`${bin} a échoué (code ${r.status}${r.signal ? `, tué par ${r.signal}` : ''}) : ${r.error?.message ?? r.stderr.slice(0, 500)}`);
   return r.stdout;

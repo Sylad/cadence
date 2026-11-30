@@ -93,6 +93,13 @@ export function planLoader(root: string): () => Plan {
   return () => Plan.load(planConfig?.path ? resolve(root, planConfig.path) : defaultPlan(root).path, { ...planConfig?.settings, config: configPath });
 }
 
+/** Le chargeur d'un fichier de plan quelconque avec les réglages du projet `root` (format d'un plan en lecture seule compris) : un plan lu à une révision (L978). */
+export function planFileLoader(root: string): (path: string) => Plan {
+  const configPath = join(root, 'cadence.yaml');
+  const planConfig = readPlanConfig(configPath, root);
+  return (path) => Plan.load(path, { ...planConfig?.settings, config: configPath });
+}
+
 function parseFormat(p: Record<string, unknown>, bad: (what: string) => RafError): PlanFormat {
   const format: PlanFormat = { lots: p.lots == null ? 'lots' : String(p.lots), fields: {}, statuses: {}, estimates: {} };
   for (const key of ['fields', 'statuses', 'estimates']) if (p[key] != null && !isObject(p[key])) throw bad(`${key} doit être un objet`);

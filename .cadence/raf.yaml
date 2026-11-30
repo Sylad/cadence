@@ -4587,6 +4587,7 @@ lots:
       - { date: 2026-11-30, text: "30-11 (revue L850) : messages encore affichés qui proposent cadence orchestrate, retiré depuis L850 : src/lead.ts:402-403, src/orchestrate/worktree.ts:471, src/raf-close-checks.ts:69, src/repo-busy.ts:59, src/claude-hook.ts:5, plugins/cadence-hud/hooks/decisions.ts:60 — y compris un worktree de vague d'avant le retrait que raf done refuse en proposant une commande coupée (cas du compte pro)" }
       - { date: 2026-11-30, text: "30-11 (revue de L853) : plugins/cadence-hud/hooks/format.ts:438 soustrait encore les vagues de waves/ alors que freeSlots ne les lit plus — à retirer avec les panneaux de la bande HUD" }
     started: 2026-11-30
+    review: { date: 2026-11-30, verdict: "non conforme — 2 majeurs (tmp/lead/revue-L855.md) : config set porte.<clé> sur un dépôt non migré crée porte: à côté d'orchestrate: et désactive test/build ; doc de la bande (docs/cadence-hud.md, README et plugin.json du greffon) décrit encore les vagues. Mineurs : messages qui citent orchestrate.* (perf.ts:287 clé ignorée, rejeu-rouges.mjs, aide cli.ts) ; withoutDeleted sans appelant ni test", commit: 1fd38ad31e8ccd9d2a0fdca7cf6a5637d84957cf }
   - id: L856
     title: "Retrait des vagues R7, après R5 et R6 : docs porte.md et acceptation.md ; garder ux-reviewer (maquette et conformité), retirer acceptance-writer, spec-writer, precheck-reader (Q3 du pro) ; publier en 3.0.0 (docs/etudes/retrait-vagues.md §4, mesure de fin au tableau)"
     status: todo

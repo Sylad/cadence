@@ -4572,19 +4572,21 @@ lots:
     finished: 2026-11-30
   - id: L854
     title: "Retrait des vagues R5, après R4 : rebrancher cadence-inspector et l'en-tête perf (perf, corrections, inspect) sur les journaux de cadence run (Q4 du pro) (docs/etudes/retrait-vagues.md §4, mesure de fin au tableau)"
-    status: doing
+    status: done
     estimate: 0.5
     created: 2026-11-25
     started: 2026-11-30
-    review: { date: 2026-11-30, verdict: "non conforme : 2 majeurs (inspect affiche 0 pour n/d, branche non testée — aide perf qui promet jetons et part de revue)", commit: d52326232d50e5a85ab16efcb073aade3ab1844b }
+    review: { date: 2026-11-30, verdict: "conforme après 1 correction (5d455dbb : 2 majeurs et 3 mineurs traités, chacun tenu par un test, 10 mutations tuées ; porte verte)", commit: 5d455dbb76947d295eb7b8dd92d64d2b7fe74517 }
+    finished: 2026-11-30
   - id: L855
     title: "Retrait des vagues R6, après R4 : extraire le vivant hors de src/orchestrate/ puis supprimer le dossier ; renommer la clé orchestrate: en porte: avec cadence migrate, avertir (pas refuser) sur les clés inconnues (Q5 du pro) (docs/etudes/retrait-vagues.md §4, mesure de fin au tableau)"
-    status: todo
+    status: doing
     estimate: 0.5
     created: 2026-11-25
     notes:
       - { date: 2026-11-30, text: "30-11 (revue L850) : messages encore affichés qui proposent cadence orchestrate, retiré depuis L850 : src/lead.ts:402-403, src/orchestrate/worktree.ts:471, src/raf-close-checks.ts:69, src/repo-busy.ts:59, src/claude-hook.ts:5, plugins/cadence-hud/hooks/decisions.ts:60 — y compris un worktree de vague d'avant le retrait que raf done refuse en proposant une commande coupée (cas du compte pro)" }
       - { date: 2026-11-30, text: "30-11 (revue de L853) : plugins/cadence-hud/hooks/format.ts:438 soustrait encore les vagues de waves/ alors que freeSlots ne les lit plus — à retirer avec les panneaux de la bande HUD" }
+    started: 2026-11-30
   - id: L856
     title: "Retrait des vagues R7, après R5 et R6 : docs porte.md et acceptation.md ; garder ux-reviewer (maquette et conformité), retirer acceptance-writer, spec-writer, precheck-reader (Q3 du pro) ; publier en 3.0.0 (docs/etudes/retrait-vagues.md §4, mesure de fin au tableau)"
     status: todo

@@ -25,7 +25,7 @@ describe('cadence inspect sur les runs (L854) — temps et pertes', () => {
   it('le temps d\'un lot : ses runs finis du jour, minutes de mur, minutes et nombre de portes, sessions, corrections par niveau et fin du dernier run', () => {
     const { lots, losses } = measureRuns([
       etat('L1', D2, { etat: 'porte-rouge', portes: [{ ok: false, duree_s: 120 }, { ok: true, duree_s: 60 }], passes: [{}, {}], corrections: [{}] }, '09:00', '09:40'),
-      etat('L1', D2, { correction_revue: true, passes: [{}] }, '10:00', '10:15'),
+      etat('L1', D2, { correction_revue: true, passes: [{}], portes: [] }, '10:00', '10:15'),
       etat('L2', D2, { etat: 'en-cours' }),
       etat('L3', D2, { fin: undefined }),
       etat('L4', D2, { lot: undefined }),
@@ -67,7 +67,7 @@ describe('cadence inspect sur les runs (L854) — temps et pertes', () => {
     const retakes = parseRetakes(log, 'alpha');
     expect(retakes.map((r) => [r.lot, r.cause])).toEqual([['alpha:L1', 'correctif du lead'], ['alpha:L2', 'rebase du lead']]);
     const i = inspectRuns([etat('L9', D2)], D2, [], [...retakes, { lot: 'alpha:L5', cause: 'correctif du lead', at: Date.parse(`${D1}T10:00:00Z`) }]);
-    expect(i.causes.map((c) => [c.category, c.cause, c.count, c.minutes])).toEqual([['reprise du lead', 'correctif du lead', 1, 0], ['reprise du lead', 'rebase du lead', 1, 0]]);
+    expect(i.causes.map((c) => [c.category, c.cause, c.count, c.minutes])).toEqual([['reprise du lead', 'correctif du lead', 1, null], ['reprise du lead', 'rebase du lead', 1, null]]);
     expect(renderInspection(i).join('\n')).toContain('correctif du lead : durée dans git, non mesurée');
   });
 });

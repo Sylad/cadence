@@ -10,7 +10,7 @@ import { findProjects } from './lead.js';
 import type { Lot } from './plan.js';
 import { FAIL_CLASSES, readDeliveries, readFailedEntries, type FailClass, type FailedDelivery } from './state.js';
 import { ecarteCounts, ecarteLines, instableCounts, type EcarteCounts, type InstableCounts } from './perf-constats.js';
-import { costedWithoutGrid } from './perf-runs.js';
+import { costedWithoutGrid, isRunJournal } from './perf-runs.js';
 
 /** Le lot d'un plan tel que `cadence perf` le lit. */
 type PlanLot = Pick<Lot, 'id' | 'status' | 'created' | 'finished' | 'estimate' | 'notes'> & Partial<Pick<Lot, 'visible' | 'ux'>>;
@@ -180,13 +180,13 @@ export interface PerfResult {
    * L322 : `verdicts` (répartition oui / partiel / non des lots rendus de chaque fenêtre), `cost` (durée et tokens des sessions du contrôle, local et repli Sonnet, et gain des « oui »),
    * `lots` (une ligne par lot rendu de la fenêtre courante qui a une session de contrôle ou un verdict).
    */
-  precheck: { yes: Indicator; verdicts: { current: PrecheckVerdicts; previous: PrecheckVerdicts }; cost: { current: PrecheckCost; previous: PrecheckCost }; lots: PrecheckLot[] };
-  /** Escalades de modèle (L337) : les lots terminés de chaque fenêtre dont le journal porte une escalade. */
-  escalations: { current: EscalationCounts; previous: EscalationCounts };
+  precheck: { yes: Indicator; verdicts: { current: PrecheckVerdicts | null; previous: PrecheckVerdicts | null }; cost: { current: PrecheckCost | null; previous: PrecheckCost | null }; lots: PrecheckLot[] };
+  /** Escalades de modèle (L337) : les lots terminés de chaque fenêtre dont le journal porte une escalade ; null, comme `instables`, `ecartes` et `precheck.verdicts`/`cost` : non mesuré (`measuredOnly`). */
+  escalations: { current: EscalationCounts | null; previous: EscalationCounts | null };
   /** Tests rouges dans la suite de la porte, verts rejoués seuls (L354) : ni comptés ni corrigés. Une hausse dit que la machine est trop chargée pour la suite (`CADENCE_TEST_WORKERS`). */
-  instables: { current: InstableCounts; previous: InstableCounts };
+  instables: { current: InstableCounts | null; previous: InstableCounts | null };
   /** Part des constats de revue que L622 (majeur « inchangé » mis en suite) et L646 (mineur déjà noté repris, L649 : même reformulé) écartent au lieu de les compter (L638). */
-  ecartes: { current: EcarteCounts; previous: EcarteCounts };
+  ecartes: { current: EcarteCounts | null; previous: EcarteCounts | null };
   tokens: TokensBlock;
   /** Médiane de la durée de mur d'un lot rendu, en minutes (début de sa première étape → fin de sa dernière), par classe d'estimate comme `tokens.byEstimate` (L414) : le temps habituel que le panneau des lots compare à celui d'un lot en cours. */
   lotMinutes: Record<string, Indicator>;
@@ -280,7 +280,7 @@ const DECISIONS = {
   medianPasses: 'la première écriture n\'est pas assez bonne : durcir la fiche ou le brief',
   atLeast2: 'la première écriture n\'est pas assez bonne : durcir la fiche ou le brief',
   firstTime: 'la première écriture n\'est pas assez bonne : durcir la fiche ou le brief',
-  handedOut: 'la vague s\'arrête trop tôt ou le lead la rattrape à la main : revoir la fin de cycle',
+  handedOut: 'le run rend trop tôt ou le lead le rattrape à la main : revoir ce qui le rend (porte, intégration, brief)',
   precheck: 'le précheck livre peu de « oui » : le restreindre ou le confier au modèle local',
   ux: 'la revue d\'ergonomie coûte plus d\'un tour : renforcer la maquette',
   tokens: 'l\'estimate est mal calibrée : redécouper le lot ou recaler l\'estimate et les budgets',
@@ -587,7 +587,7 @@ export function computePerf(input: PerfInput): PerfResult {
   const visibleCounts = both(windows, (w) => visibleRendered(w).length);
   const interventions = { handedOut: { ...mk(handedOut, lotsOf, 'up', twinEscaped, planNote), count: handedCount }, ux: mk(ux, visibleCounts, 'up', twinEscaped), dedicatedUx: mk(dedicatedUx, visibleCounts, null, null) };
 
-  const precheck = { yes: mk(precheckYes, both(windows, (w) => prechecked(w).length), null, null), ...precheckMeasure(windows, rendered) };
+  const precheck = { yes: mk(precheckYes, both(windows, (w) => prechecked(w).length), null, null), ...precheckMeasure(windows, measuredOnly(all, rendered)) };
   const tokens: TokensBlock = { byEstimate, reviewShare: mk(reviewShare, both(windows, (w) => rendered(w).length), 'up', twinFirstTime) };
   const delays: DelaysBlock = {
     createdToDone: mk({ current: median(createdToDone.current), previous: median(createdToDone.previous) }, sizes(createdToDone), 'up', twinFirstTime, planNote),
@@ -626,12 +626,17 @@ export function computePerf(input: PerfInput): PerfResult {
     redDeliveries: mk(reds, deliveriesOf, 'up', 'throughput.delivered'),
     qaBlocking: mk(both(windows, blockingOf), both(windows, deliveredCount), 'up', twinEscaped, escapedNote),
   };
-  const result: PerfResult = { since: input.since ?? null, today, windows, throughput, corrections: correctionsInd, interventions, precheck, escalations: both(windows, (w) => escalationCounts(rendered(w))), instables: both(windows, (w) => instableCounts(rendered(w))), ecartes: both(windows, (w) => ecarteCounts(rendered(w))), tokens, lotMinutes, delays, durations, cost, quality, orphans, warnings: [] };
+  const result: PerfResult = { since: input.since ?? null, today, windows, throughput, corrections: correctionsInd, interventions, precheck, ...measuredBlocks(windows, measuredOnly(all, rendered)), tokens, lotMinutes, delays, durations, cost, quality, orphans, warnings: [] };
   const bottleneck = bottleneckOf(causes.current);
   for (const [key, ind] of indicatorLines(result)) if (ind.warn) result.warnings.push(`⚠ ${key.label} : ${describe(ind, key.kind, result.cost.currency)} → ${decisionOf(key, ind, result)}`);
   if (bottleneck) result.warnings.push(bottleneck);
   return result;
 }
+
+/** Les lots rendus d'une fenêtre, ou null sans journal de vague lu : seuls eux enregistraient précheck, escalades, instables et décisions de revue (L854) : non mesuré, jamais 0. */
+const measuredOnly = (all: Dated[], rendered: (w: Window) => Dated[]) => (all.some((d) => !isRunJournal(d.j)) ? rendered : () => null);
+const whenMeasured = <T>(windows: Windows, set: (w: Window) => Dated[] | null, f: (d: Dated[]) => T) => both(windows, (w) => { const s = set(w); return s === null ? null : f(s); });
+const measuredBlocks = (windows: Windows, set: Parameters<typeof whenMeasured>[1]): Pick<PerfResult, 'escalations' | 'instables' | 'ecartes'> => ({ escalations: whenMeasured(windows, set, escalationCounts), instables: whenMeasured(windows, set, instableCounts), ecartes: whenMeasured(windows, set, ecarteCounts) });
 
 /** Les escalades de modèle des lots donnés (L337), par issue ; une escalade engagée dont le journal n'a pas d'issue (lot interrompu) n'est classée dans aucune. */
 function escalationCounts(set: Dated[]): EscalationCounts {
@@ -647,14 +652,13 @@ const minutesOf = (s: JournalStep): number => {
 };
 
 /** Le contrôle préalable mesuré (L322) : répartition des verdicts, durée et tokens des sessions (local, Sonnet), gain des « oui », une ligne par lot de la fenêtre courante. */
-function precheckMeasure(windows: Windows, rendered: (w: Window) => Dated[]): Pick<PerfResult['precheck'], 'verdicts' | 'cost' | 'lots'> {
-  const verdicts = (w: Window): PrecheckVerdicts => {
+function precheckMeasure(windows: Windows, measured: Parameters<typeof whenMeasured>[1]): Pick<PerfResult['precheck'], 'verdicts' | 'cost' | 'lots'> {
+  const verdicts = (set: Dated[]): PrecheckVerdicts => {
     const out = { oui: 0, partiel: 0, non: 0 };
-    for (const d of rendered(w)) if (d.j.precheck) out[d.j.precheck]++;
+    for (const d of set) if (d.j.precheck) out[d.j.precheck]++;
     return out;
   };
-  const cost = (w: Window): PrecheckCost => {
-    const set = rendered(w);
+  const cost = (set: Dated[]): PrecheckCost => {
     const steps = set.flatMap((d) => d.j.steps.filter((s) => s.kind === 'precheck'));
     const local = steps.filter((s) => s.model === 'local');
     const sonnet = steps.filter((s) => s.model !== 'local');
@@ -669,7 +673,7 @@ function precheckMeasure(windows: Windows, rendered: (w: Window) => Dated[]): Pi
       avoided: { sessions: avoided, tokens: avoided === 0 ? 0 : typical === null ? null : avoided * typical },
     };
   };
-  const lots = rendered(windows.current).flatMap((d): PrecheckLot[] => {
+  const lots = (measured(windows.current) ?? []).flatMap((d): PrecheckLot[] => {
     const steps = d.j.steps.filter((s) => s.kind === 'precheck');
     if (steps.length === 0 && !d.j.precheck) return [];
     const local = steps.find((s) => s.model === 'local');
@@ -682,7 +686,7 @@ function precheckMeasure(windows: Windows, rendered: (w: Window) => Dated[]): Pi
       sonnet: sonnet.length ? { minutes: sonnet.reduce((n, s) => n + minutesOf(s), 0), tokens: sonnet.reduce((n, s) => n + (s.counted ?? 0), 0) } : null,
     }];
   });
-  return { verdicts: both(windows, verdicts), cost: both(windows, cost), lots };
+  return { verdicts: whenMeasured(windows, measured, verdicts), cost: whenMeasured(windows, measured, cost), lots };
 }
 
 /** Goulot net (R19) : une cause pèse au moins la moitié des passes classées de la fenêtre courante, avec au moins dix passes classées. */
@@ -729,7 +733,7 @@ function indicatorLines(r: PerfResult): [Line, Indicator][] {
     [{ label: 'part des rendus sur budget', kind: 'share', decision: 'onBudget' }, r.throughput.onBudget],
     [{ label: 'médiane de passes de correction par lot', kind: 'num', decision: 'medianPasses' }, r.corrections.medianPasses],
     [{ label: 'part des lots à au moins 2 passes', kind: 'share', decision: 'atLeast2' }, r.corrections.atLeast2],
-    [{ label: 'lots terminés hors vague', kind: 'share', decision: 'handedOut' }, r.interventions.handedOut],
+    [{ label: 'lots rendus terminés à la main', kind: 'share', decision: 'handedOut' }, r.interventions.handedOut],
     [{ label: 'sessions ux par lot visible', kind: 'num', decision: 'ux' }, r.interventions.ux],
     [{ label: 'part des lots visibles revus par une étape ux', kind: 'share', decision: 'ux' }, r.interventions.dedicatedUx],
     [{ label: 'part de « oui » du précheck', kind: 'share', decision: 'precheck' }, r.precheck.yes],
@@ -863,16 +867,11 @@ export function renderPerf(r: PerfResult): string[] {
   if (c.bugCode) out.push(bugCodeLine(c.bugCode));
   const origins = Object.entries(c.byReview).sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
   if (origins.length > 0) out.push(`  origine des passes à constats : ${origins.map(([k, n]) => `${k} ${n}`).join(' · ')}`);
-  section('Interventions du lead', ['lots terminés hors vague', 'sessions ux par lot visible', 'part des lots visibles revus par une étape ux']);
+  section('Interventions du lead', ['lots rendus terminés à la main', 'sessions ux par lot visible', 'part des lots visibles revus par une étape ux']);
   const h = r.interventions.handedOut.count;
-  out.push(`  lots rendus puis terminés hors vague : ${h.current ?? 'n/d'} (précédente ${h.previous ?? 'n/d'})`);
+  out.push(`  lots rendus au lead puis terminés à la main : ${h.current ?? 'n/d'} (précédente ${h.previous ?? 'n/d'})`);
   section('Contrôle préalable', ['part de « oui » du précheck']);
-  out.push(...precheckLines(r.precheck));
-  const e = r.escalations.current;
-  if (e.lots > 0) out.push('', 'Escalade de modèle', `  escalades de modèle : ${plural(e.lots, 'lot', 'lots')} · ${e.conforme} conforme · ${e.rendu} rendu malgré l'escalade · ${e.nonJouee} non jouée · ${e.echec} en échec`);
-  const ins = r.instables.current;
-  if (ins.lots > 0) out.push('', 'Porte de tests sous charge', `  tests instables sous charge : ${plural(ins.tests, 'test', 'tests')} dans ${plural(ins.lots, 'lot', 'lots')} (rouges dans la suite, verts rejoués seuls ; précédente ${r.instables.previous.tests})`);
-  out.push(...ecarteLines(r.ecartes.current, r.ecartes.previous, pct));
+  out.push(...precheckLines(r.precheck), ...measuredLines(r, pct));
   out.push('', 'Tokens, délais et durées (médianes par lot ou par étape)');
   for (const l of lines.slice(LEGACY_LINES)) out.push(row(l));
   for (const wr of r.warnings.filter((x) => x.startsWith('⚠ goulot'))) out.push('', wr);
@@ -883,12 +882,17 @@ export function renderPerf(r: PerfResult): string[] {
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
+/** Escalades, tests instables et constats écartés de la fenêtre courante : rien quand ils sont nuls ou non mesurés (L854). */
+const measuredLines = ({ escalations: { current: e }, instables: { current: ins, previous: insBefore }, ecartes }: PerfResult, pct: (v: number) => string): string[] => [
+  ...(e && e.lots > 0 ? ['', 'Escalade de modèle', `  escalades de modèle : ${plural(e.lots, 'lot', 'lots')} · ${e.conforme} conforme · ${e.rendu} rendu malgré l'escalade · ${e.nonJouee} non jouée · ${e.echec} en échec`] : []),
+  ...(ins && ins.lots > 0 ? ['', 'Porte de tests sous charge', `  tests instables sous charge : ${plural(ins.tests, 'test', 'tests')} dans ${plural(ins.lots, 'lot', 'lots')} (rouges dans la suite, verts rejoués seuls ; précédente ${insBefore?.tests ?? 'n/d'})`] : []),
+  ...(ecartes.current ? ecarteLines(ecartes.current, ecartes.previous, pct) : [])];
 
 /** Le contrôle préalable de la fenêtre courante (L322) : répartition, coût local puis Sonnet, gain des « oui », une ligne par lot. Rien sans session de contrôle ni verdict. */
 function precheckLines(p: PerfResult['precheck']): string[] {
   const v = p.verdicts.current;
   const c = p.cost.current;
-  if (v.oui + v.partiel + v.non + c.local.runs + c.sonnet.runs === 0) return [];
+  if (!v || !c || v.oui + v.partiel + v.non + c.local.runs + c.sonnet.runs === 0) return [];
   const out = [`  précheck : oui ${v.oui} · partiel ${v.partiel} · non ${v.non}`];
   if (c.local.runs > 0) out.push(`  précheck local : ${plural(c.local.runs, 'session', 'sessions')}, ${plural(c.local.failed, 'échec', 'échecs')}, ${num(Math.round(c.local.minutes))} min`);
   if (c.sonnet.runs > 0) out.push(`  précheck Sonnet : ${plural(c.sonnet.runs, 'session', 'sessions')}, ${value(c.sonnet.tokens, 'tokens')} tokens, ${num(Math.round(c.sonnet.minutes))} min`);

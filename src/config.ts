@@ -217,8 +217,9 @@ export interface OrchestrateConfig {
    */
   worktreeDeps?: string[];
   /**
-   * `gate.readsPlan` (L450) : un test de la porte lit le plan du projet (`true`, ou la liste des chemins des tests qui le lisent : avec `testReplay` et une porte de vague enregistrée dessous, ces chemins et les tests détectés hors liste sont les seuls fichiers rejoués sous un commit de plan seul, L566, sauf si du code hors tests cite le plan). `cadence verify --gate` ne reprend alors plus le verdict
-   * d'une vague sous des commits qui ne changent que le plan (L444) : un `raf done` change ce que ce test lit, la porte est rejouée. Absente : ces commits sont traversés.
+   * `gate.readsPlan` (L450, L786) : un test de la porte lit le plan du projet (`true`, ou la liste des chemins des tests qui le lisent). Le hook pre-push
+   * (`src/cli/gates.ts`, `gateSide`) ne fait alors plus reprendre à un commit qui ne change que le plan le verdict de la porte du sha dessous : un `raf done`
+   * change ce que ce test lit. Absente : aucun test ne lit le plan, un commit de plan seul reprend ce verdict. `cadence verify --gate` joue toujours la porte (L854).
    */
   gate?: {
     readsPlan?: true | string[];

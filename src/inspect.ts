@@ -13,7 +13,8 @@ interface Loss {
   category: Category;
   /** Étiquette courte et stable : c'est elle que la récidive compare d'un jour à l'autre. */
   cause: string;
-  minutes: number;
+  /** Durée perdue ; null : non mesurée (porte d'un run sans `portes`, d'avant L838 ; reprise du lead, que git ne date pas en durée). */
+  minutes: number | null;
   level: Level;
 }
 
@@ -23,9 +24,9 @@ export interface LotTime {
   /** Runs finis du lot ce jour-là, et leurs minutes de mur (début → fin de chaque run). */
   runs: number;
   minutes: number;
-  /** Minutes de porte (somme des durées des portes jouées) et nombre de portes. */
-  gateMinutes: number;
-  gates: number;
+  /** Minutes de porte (somme des durées des portes jouées) et nombre de portes ; null (n/d) quand un run du lot n'a pas de `portes` (cadence d'avant L838) : jamais 0. */
+  gateMinutes: number | null;
+  gates: number | null;
   /** Sessions Claude Code jouées (`passes` de l'état). */
   sessions: number;
   /** Corrections par niveau de détection : la porte (une porte rouge rendue à la session), la revue (un run de correction après revue non conforme). */
@@ -44,7 +45,10 @@ export interface Retake {
 export interface Cause {
   category: Category;
   cause: string;
-  minutes: number;
+  /** Somme des durées mesurées ; null quand aucune ne l'est. */
+  minutes: number | null;
+  /** Pertes de durée non mesurée (n/d), comptées à part de `minutes`. */
+  unmeasured: number;
   lots: string[];
   count: number;
   level: Level;
@@ -66,7 +70,9 @@ export interface Inspection {
   lots: LotTime[];
   causes: Cause[];
   totalMinutes: number;
+  /** Minutes perdues mesurées ; `unmeasured` : pertes de durée n/d, hors de ce compte. */
   lostMinutes: number;
+  unmeasured: number;
 }
 
 export interface PlanLot {
@@ -125,8 +131,11 @@ function lossesOfRun(lot: string, s: ProjectRun, minutes: number): Loss[] {
   const out: Loss[] = [];
   const reds = (s.portes ?? []).filter((p) => p.ok === false);
   const fixes = Array.isArray(s.corrections) ? s.corrections.length : 0;
-  // Une porte rouge rendue à la session est une correction ; sans `portes` (run d'avant L838), sa durée n'est pas connue.
-  for (let i = 0; i < Math.max(fixes, reds.length); i++) out.push({ lot, category: 'porte rouge', cause: 'tests rouges à la porte', minutes: minutesOf((reds[i]?.duree_s ?? 0) * 1000), level: 'porte' });
+  // Une porte rouge rendue à la session est une correction ; sans `portes` (run d'avant L838), ou sans la porte rouge qui lui répond, sa durée est n/d.
+  for (let i = 0; i < Math.max(fixes, reds.length); i++) {
+    const s = Number(reds[i]?.duree_s);
+    out.push({ lot, category: 'porte rouge', cause: 'tests rouges à la porte', minutes: reds[i] && Number.isFinite(s) ? minutesOf(s * 1000) : null, level: 'porte' });
+  }
   if (s.correction_revue) out.push({ lot, category: 'correction après revue', cause: 'revue non conforme', minutes, level: 'revue' });
   if (s.etat === 'refus-integration') out.push({ lot, category: 'refus d\'intégration', cause: refusLabel(s.detail ?? ''), minutes, level: 'intégration' });
   else if (s.etat === 'conflit') out.push({ lot, category: 'conflit', cause: 'conflit de rebase', minutes, level: 'intégration' });
@@ -144,9 +153,12 @@ function lotTime(lot: string, runs: ProjectRun[]): LotTime {
   const t: LotTime = { lot, runs: runs.length, minutes: 0, gateMinutes: 0, gates: 0, sessions: 0, fixes: { porte: 0, revue: 0 }, last: runs.at(-1)!.etat };
   for (const s of runs) {
     t.minutes = Math.round((t.minutes + runMinutes(s)) * 10) / 10;
-    const portes = Array.isArray(s.portes) ? s.portes : [];
-    t.gates += portes.length;
-    t.gateMinutes = Math.round((t.gateMinutes + minutesOf(portes.reduce((a, p) => a + (Number(p.duree_s) || 0), 0) * 1000)) * 10) / 10;
+    // Un run sans `portes` (d'avant L838) a joué des portes qu'on ne connaît pas : le compte du lot devient n/d, pas un 0 ni un compte partiel.
+    if (!Array.isArray(s.portes)) t.gates = t.gateMinutes = null;
+    else if (t.gates !== null && t.gateMinutes !== null) {
+      t.gates += s.portes.length;
+      t.gateMinutes = Math.round((t.gateMinutes + minutesOf(s.portes.reduce((a, p) => a + (Number(p.duree_s) || 0), 0) * 1000)) * 10) / 10;
+    }
     t.sessions += Array.isArray(s.passes) ? s.passes.length : 0;
     t.fixes.porte += Array.isArray(s.corrections) ? s.corrections.length : 0;
     t.fixes.revue += s.correction_revue ? 1 : 0;
@@ -162,18 +174,19 @@ export function measureRuns(states: ProjectRun[], retakes: Retake[] = []): Resul
   for (const s of [...states].sort((a, b) => a.debut.localeCompare(b.debut))) if (s.lot && FINIS.has(s.etat) && endOf(s) !== null) byLot.set(`${s.project}:${s.lot}`, [...(byLot.get(`${s.project}:${s.lot}`) ?? []), s]);
   const lots = [...byLot].map(([lot, runs]) => lotTime(lot, runs));
   const losses = [...byLot].flatMap(([lot, runs]) => runs.flatMap((s) => lossesOfRun(lot, s, runMinutes(s))));
-  for (const r of retakes) losses.push({ lot: r.lot, category: 'reprise du lead', cause: r.cause, minutes: 0, level: null });
+  for (const r of retakes) losses.push({ lot: r.lot, category: 'reprise du lead', cause: r.cause, minutes: null, level: null });
   return { lots, losses };
 }
 
 /** Les causes de plus de zéro occurrence, regroupées par catégorie et étiquette. */
-function groupCauses(losses: Loss[]): Array<Pick<Cause, 'category' | 'cause' | 'minutes' | 'lots' | 'count' | 'level'>> {
+function groupCauses(losses: Loss[]): Array<Pick<Cause, 'category' | 'cause' | 'minutes' | 'unmeasured' | 'lots' | 'count' | 'level'>> {
   const map = new Map<string, Loss[]>();
   for (const l of losses) map.set(`${l.category}\u0000${l.cause}`, [...(map.get(`${l.category}\u0000${l.cause}`) ?? []), l]);
   return [...map.values()].map((ls) => ({
     category: ls[0]!.category,
     cause: ls[0]!.cause,
-    minutes: Math.round(ls.reduce((s, l) => s + l.minutes, 0) * 10) / 10,
+    minutes: ls.every((l) => l.minutes === null) ? null : Math.round(ls.reduce((s, l) => s + (l.minutes ?? 0), 0) * 10) / 10,
+    unmeasured: ls.filter((l) => l.minutes === null).length,
     lots: [...new Set(ls.map((l) => l.lot))],
     count: ls.length,
     level: ls[0]!.level,
@@ -202,7 +215,7 @@ function planLotFor(c: { category: Category; cause: string }, plan: PlanLot[]): 
   return hits.find((p) => p.status !== 'done') ?? hits[hits.length - 1] ?? null;
 }
 
-function proposalFor(c: { category: Category; cause: string; minutes: number }): string {
+function proposalFor(c: { category: Category; cause: string }): string {
   return `raf add --estimate 0.25 -- "${c.cause} : ${MECHANISM[c.category]} ; mesure : 0 ${c.category} « ${c.cause} » par jour"`;
 }
 
@@ -229,20 +242,29 @@ export function inspectRuns(states: ProjectRun[], day: string, plan: PlanLot[], 
     const lotRef = planLot ? { id: `${planLot.project}:${planLot.id}`, status: planLot.status, ...(after ? { finished: planLot.finished, after } : {}) } : null;
     return { ...c, seenIn, planLot: lotRef, recidive, proposal: planLot && (planLot.status !== 'done' || after) ? null : proposalFor(c) };
   });
-  causes.sort((a, b) => Number(b.recidive) - Number(a.recidive) || b.minutes - a.minutes);
-  return { day, lots, causes, totalMinutes: Math.round(lots.reduce((s, l) => s + l.minutes, 0) * 10) / 10, lostMinutes: Math.round(causes.reduce((s, c) => s + c.minutes, 0) * 10) / 10 };
+  // Une durée n/d ne se classe pas : à minutes mesurées égales, la cause la plus fréquente d'abord.
+  causes.sort((a, b) => Number(b.recidive) - Number(a.recidive) || (b.minutes ?? 0) - (a.minutes ?? 0) || b.count - a.count);
+  const lostMinutes = Math.round(causes.reduce((s, c) => s + (c.minutes ?? 0), 0) * 10) / 10;
+  return { day, lots, causes, totalMinutes: Math.round(lots.reduce((s, l) => s + l.minutes, 0) * 10) / 10, lostMinutes, unmeasured: causes.reduce((s, c) => s + c.unmeasured, 0) };
 }
 
 const pad = (s: string | number, n: number) => String(s).padEnd(n);
 const RETAKE_CAUSES: ReadonlySet<string> = new Set<Retake['cause']>(['correctif du lead', 'rebase du lead']);
+
+/** La durée d'une cause : ses minutes mesurées, et à part ce qui ne l'est pas (n/d), jamais un 0 pour une durée inconnue. */
+function durationOf(c: Cause): string {
+  if (RETAKE_CAUSES.has(c.cause)) return 'durée dans git, non mesurée';
+  if (c.minutes === null) return 'durée n/d';
+  return c.unmeasured > 0 ? `${c.minutes} min (+ ${c.unmeasured} de durée n/d)` : `${c.minutes} min`;
+}
+const nd = (v: number | null) => (v === null ? 'n/d' : v);
 
 /** La ligne d'une cause, et la suite qu'elle appelle (lot du plan ou commande proposée). */
 function causeLines(c: Cause): string[] {
   const more = c.seenIn.length > 3 ? `, +${c.seenIn.length - 3}` : '';
   const seen = c.seenIn.length > 0 ? ` · RÉCIDIVE (déjà vue : ${c.seenIn.slice(0, 3).join(', ')}${more})` : '';
   const level = c.level ? ` · détectée à : ${c.level}` : '';
-  const minutes = RETAKE_CAUSES.has(c.cause) ? 'durée dans git, non mesurée' : `${c.minutes} min`;
-  const head = `${c.recidive ? '⚠' : '-'} ${c.category} · ${c.cause} : ${minutes}, ${c.count} fois, ${c.lots.length} lot(s)${level}${seen}`;
+  const head = `${c.recidive ? '⚠' : '-'} ${c.category} · ${c.cause} : ${durationOf(c)}, ${c.count} fois, ${c.lots.length} lot(s)${level}${seen}`;
   if (c.proposal) return [head, `    ${c.planLot ? `lot du plan à relire : ${c.planLot.id} (${c.planLot.status}) ; ` : ''}proposition : ${c.proposal}`];
   if (c.planLot?.after) return [head, `    traitée après ce jour : ${c.planLot.id} (${c.planLot.status} le ${c.planLot.finished}), à mesurer sur les runs suivants`];
   return c.planLot ? [head, `    au plan : ${c.planLot.id} (${c.planLot.status})`] : [head];
@@ -250,11 +272,12 @@ function causeLines(c: Cause): string[] {
 
 /** Le tableau imprimé par `cadence inspect`. */
 export function renderInspection(i: Inspection): string[] {
-  const out = [`inspection des runs du ${i.day} : ${i.lots.length} lot(s), ${i.totalMinutes} min de runs, ${i.lostMinutes} min perdues`];
+  const unmeasured = i.unmeasured > 0 ? ` (+ ${i.unmeasured} perte(s) de durée n/d)` : '';
+  const out = [`inspection des runs du ${i.day} : ${i.lots.length} lot(s), ${i.totalMinutes} min de runs, ${i.lostMinutes} min perdues${unmeasured}`];
   // La colonne du lot s'élargit au plus long id (une sous-tâche « projet:Q4/… » dépasse 16 caractères).
   const width = Math.max(16, ...i.lots.map((l) => l.lot.length + 2));
   out.push(`${pad('lot', width)}${pad('runs', 6)}${pad('minutes', 9)}${pad('porte', 8)}${pad('portes', 8)}${pad('sessions', 10)}fin`);
-  for (const l of i.lots) out.push(`${pad(l.lot, width)}${pad(l.runs, 6)}${pad(l.minutes, 9)}${pad(l.gateMinutes, 8)}${pad(l.gates, 8)}${pad(l.sessions, 10)}${l.last}`);
+  for (const l of i.lots) out.push(`${pad(l.lot, width)}${pad(l.runs, 6)}${pad(l.minutes, 9)}${pad(nd(l.gateMinutes), 8)}${pad(nd(l.gates), 8)}${pad(l.sessions, 10)}${l.last}`);
   const fixes = i.lots.reduce((s, l) => ({ porte: s.porte + l.fixes.porte, revue: s.revue + l.fixes.revue }), { porte: 0, revue: 0 });
   if (fixes.porte + fixes.revue > 0) out.push(`corrections : ${fixes.porte + fixes.revue}, détectées à la porte : ${fixes.porte}, à la revue : ${fixes.revue}`);
   return [...out, ...(i.causes.length === 0 ? ['aucune perte mesurée'] : i.causes.flatMap(causeLines))];
@@ -264,5 +287,5 @@ export function renderInspection(i: Inspection): string[] {
 export function tourSummary(i: Inspection): string | null {
   const c = i.causes.find((x) => x.recidive);
   if (!c) return null;
-  return `⚠ inspect ${i.day} : récidive « ${c.cause} » (${c.category}, ${c.minutes} min, déjà vue ${c.seenIn.length} jour(s) d'avant) · ${c.proposal ?? `au plan : ${c.planLot?.id} (${c.planLot?.status})`}`;
+  return `⚠ inspect ${i.day} : récidive « ${c.cause} » (${c.category}, ${durationOf(c)}, déjà vue ${c.seenIn.length} jour(s) d'avant) · ${c.proposal ?? `au plan : ${c.planLot?.id} (${c.planLot?.status})`}`;
 }

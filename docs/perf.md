@@ -60,7 +60,7 @@ A folder is refused only when it has neither wave journal nor run state.
   handed back, `echec` → failed (a run closed by `--clore` from another state is handed back).
 - **A lot made both ways is counted once.** When the lot also has a wave journal, its runs are added to the latest one (their steps,
   their passes, the implement session) and that journal keeps its status when it was finished: a lot handed back by the wave and then
-  finished by a run stays a handed-back lot, as `lots terminés hors vague` expects.
+  finished by a run stays a handed-back lot, as `lots rendus terminés à la main` expects.
 - **Correction passes** (`médiane de passes`, `au moins 2 passes`, `part conforme du premier coup`). The plan keeps only the **last**
   review and UX verdict of a lot (a non-compliant r1 is overwritten by r2), so the passes are those **the runs know**: one per red gate
   handed back to the session (`corrections` of the state) and one per run launched as a correction after a non-compliant review
@@ -75,7 +75,9 @@ A folder is refused only when it has neither wave journal nor run state.
   wave journal does not. With `perf.currency` other than `$`, `US$` or `USD`, a warning says the amounts are mixed.
 - **UX review.** A visible lot made by run counts one UX session when the plan holds a `raf ux` verdict for it.
 - **Not measured.** A run state holds no token counts and no review session: `tokens par lot` and `part des tokens de revue` stay `n/d`
-  for a lot made by run only; the `estimate` class still exists in `lotMinutes`.
+  for a lot made by run only; the `estimate` class still exists in `lotMinutes`. Nor does it record a pre-check, a model escalation,
+  flaky tests or discarded review findings: when no wave journal is read, `precheck.verdicts`, `precheck.cost`, `escalations`,
+  `instables` and `ecartes` are `null` in `--json` (not measured, never `0`) and their lines are not printed (L854).
 - **Sources.** Under `Débit`, when runs were read: `sources des lots rendus : vague n · cadence run m · les deux k` (current window,
   then the previous one); in `--json`, `sources: { current, previous }`, each `{ vague, run, both }`. It tells a slower flow from
   bigger lots made another way.

@@ -91,14 +91,18 @@ export function readRunStates(parent: string, projects: string[]): ProjectRun[] 
 }
 
 /**
- * Les runs bornés de `cadence corrections` (L854, comme `--until` et `--since` des vagues) : `until` garde les runs commencés et finis jusque-là (un run sans fin
- * lisible, ou clos, est écarté sous `until`), pour une mesure que ni les runs suivants ni un run en cours ne changent ; `since` garde les runs commencés strictement après.
+ * Les runs bornés de `cadence corrections` (L854) : `until` garde les runs commencés et finis jusque-là, pour une mesure que ni les runs suivants ni un run
+ * en cours ne changent — un run clos (`--clore`, sans `fin`) finit à sa clôture, comme pour `cadence inspect` ; sans fin ni clôture lisible, il est écarté
+ * sous `until` ; `since` garde les runs commencés strictement après.
  */
 export function runsBetween(states: ProjectRun[], until?: string, since?: string): ProjectRun[] {
   const limit = until === undefined ? Infinity : Date.parse(until);
   const from = since === undefined ? -Infinity : Date.parse(since);
-  return states.filter((s) => Date.parse(s.debut) > from && (until === undefined || (Date.parse(s.debut) <= limit && Date.parse(s.fin ?? '') <= limit)));
+  return states.filter((s) => Date.parse(s.debut) > from && (until === undefined || (Date.parse(s.debut) <= limit && Date.parse(s.fin ?? s.clos?.date ?? '') <= limit)));
 }
+
+/** Un journal de lot fait par `cadence run` (`runJournals`) : il ne porte ni budget, ni précheck, ni escalade, ni tests instables, ni décision de revue. */
+export const isRunJournal = (j: Pick<Journal, 'wave'>): boolean => j.wave === RUN_WAVE;
 
 /** Le dernier état de run de chaque lot du dépôt `repo` (`<dossier du dépôt>/.cadence-run`, comme run.ts) ; `fini` : intégré, rendu ou en échec (revue L931). */
 export function lastRunByLot(repo: string): Map<string, { id: string; etat: string; fini: boolean }> {

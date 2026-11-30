@@ -4580,14 +4580,15 @@ lots:
     finished: 2026-11-30
   - id: L855
     title: "Retrait des vagues R6, après R4 : extraire le vivant hors de src/orchestrate/ puis supprimer le dossier ; renommer la clé orchestrate: en porte: avec cadence migrate, avertir (pas refuser) sur les clés inconnues (Q5 du pro) (docs/etudes/retrait-vagues.md §4, mesure de fin au tableau)"
-    status: doing
+    status: done
     estimate: 0.5
     created: 2026-11-25
     notes:
       - { date: 2026-11-30, text: "30-11 (revue L850) : messages encore affichés qui proposent cadence orchestrate, retiré depuis L850 : src/lead.ts:402-403, src/orchestrate/worktree.ts:471, src/raf-close-checks.ts:69, src/repo-busy.ts:59, src/claude-hook.ts:5, plugins/cadence-hud/hooks/decisions.ts:60 — y compris un worktree de vague d'avant le retrait que raf done refuse en proposant une commande coupée (cas du compte pro)" }
       - { date: 2026-11-30, text: "30-11 (revue de L853) : plugins/cadence-hud/hooks/format.ts:438 soustrait encore les vagues de waves/ alors que freeSlots ne les lit plus — à retirer avec les panneaux de la bande HUD" }
     started: 2026-11-30
-    review: { date: 2026-11-30, verdict: "non conforme — 2 majeurs (tmp/lead/revue-L855.md) : config set porte.<clé> sur un dépôt non migré crée porte: à côté d'orchestrate: et désactive test/build ; doc de la bande (docs/cadence-hud.md, README et plugin.json du greffon) décrit encore les vagues. Mineurs : messages qui citent orchestrate.* (perf.ts:287 clé ignorée, rejeu-rouges.mjs, aide cli.ts) ; withoutDeleted sans appelant ni test", commit: 1fd38ad31e8ccd9d2a0fdca7cf6a5637d84957cf }
+    review: { date: 2026-11-30, verdict: "conforme après correction r1 (3653c83a) — re-revue Opus (tmp/lead/revue-L855.md) : config set porte.* saute un dépôt non migré, porte:+orchestrate: refusées, doc de la bande sans vague, messages porte.*, withoutDeleted retiré", commit: 3653c83a883dfa2e26f4a8e380a1986a9d8b8db5 }
+    finished: 2026-11-30
   - id: L856
     title: "Retrait des vagues R7, après R5 et R6 : docs porte.md et acceptation.md ; garder ux-reviewer (maquette et conformité), retirer acceptance-writer, spec-writer, precheck-reader (Q3 du pro) ; publier en 3.0.0 (docs/etudes/retrait-vagues.md §4, mesure de fin au tableau)"
     status: todo
@@ -5448,13 +5449,14 @@ lots:
     finished: 2026-11-30
   - id: L971
     title: "Seuil de coût avant l'escalade vers Fable (avis pro D-30 du 30-11 : 21 runs escaladés = 26 % de la dépense pour 8 % des runs ; L213 286 $ en 7 runs) : au-delà d'un plafond par lot, rendre au lead au lieu d'escalader — mesure : part de la dépense en escalade, lots rendus"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-11-30
     started: 2026-11-30
     tasks:
       - { id: t1, title: "cadence perf : lotsPlafond ne compte que les runs rendus en plafond-cout (pas un --modele opus explicite au-dessus du plafond, src/perf-escalade.ts:53) ; commentaires v2/src/run/plafond.ts → fichier réel (scripts/regeneration.mjs:8, v2/src/run/run.ts:58) ; test d'un run sans cout_usd", status: todo }
     review: { date: 2026-11-30, verdict: "conforme — revue Opus (tmp/lead/revue-L971.md) : cumul, deux points d'application, budget noyau et tests justes ; 3 mineurs en sous-tâche : perf-escalade.ts:53 compte un --modele opus au-dessus du plafond comme rendu, 2 commentaires citent v2/src/run/plafond.ts inexistant, run sans cout_usd non testé", commit: 94fe9ce2d69aaffcf79fdc2070b9b0fca149a11d }
+    finished: 2026-11-30
   - id: L972
     title: "Une version stable de cadence par semaine au lieu d'une par jour (avis pro D-30 du 30-11 : 22 versions du 10 au 29-11) : canal stable hebdo pour le compte pro, correctifs bloquants à part — mesure : montées par semaine côté pro, incidents dus à une version"
     status: todo

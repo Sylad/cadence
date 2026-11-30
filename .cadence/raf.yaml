@@ -5317,10 +5317,12 @@ lots:
     created: 2026-11-29
   - id: L954
     title: "Suite de L910 (revue 29-11) : src/repo-held.ts:188 dit « le plan est modifié, à commiter » quand l'attente n'a écrit que le registre, déjà commité — taire ce message dans ce cas ; mesure : test d'une attente qui n'écrit qu'une demande"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-11-29
     started: 2026-11-30
+    review: { date: 2026-11-30, verdict: conforme revue code 30-11 conforme (bilans/2026-11-30/cadence-L954-code.md) ; doc raf.md:193 jointe à L965, commit: bb1daa118a4956a8b7648aa1c3c3605d8732288f }
+    finished: 2026-11-30
   - id: L955
     title: "Cliquet de la CI (suite de L822) : une panne de l'API des runs passe inaperçue — émettre une annotation ::warning:: quand l'étape se replie sur le tag ou le parent, et vérifier sur le premier run réel la ligne « Dernier run vert : <sha> » (revue passe 2 du 29-11)"
     status: todo
@@ -5379,6 +5381,8 @@ lots:
     status: todo
     estimate: 0.1
     created: 2026-11-29
+    notes:
+      - { date: 2026-11-30, text: "30-11 : y joindre docs/raf.md:193 (revue de L954) — la dernière ligne de raf attente appliquer signale le plan du lead seulement si une écriture jouée l'a modifié" }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

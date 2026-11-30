@@ -4562,17 +4562,20 @@ lots:
     finished: 2026-11-30
   - id: L853
     title: "Retrait des vagues R4, après R3 : gardes de vague du second ordre (deliver, pre-push, spec reseal/green, raf done, lead tour…) ; créneaux = plafond − lead hold − cadence run, la ligne de lead tour suffit (Q2 du pro) (docs/etudes/retrait-vagues.md §4, mesure de fin au tableau)"
-    status: doing
+    status: done
     estimate: 0.5
     created: 2026-11-25
     notes:
       - { date: 2026-11-30, text: "30-11 (revue de L852) : v2/src/bench/charge.ts:10 cite registerWave (supprimée) ; peakContext de src/orchestrate/state.ts:49 sans lecteur ni écrivain (pour R5)" }
     started: 2026-11-30
+    review: { date: 2026-11-30, verdict: conforme (tmp/lead/revue-L853.md ; 3 mineurs en notes pour R6 et R7), commit: 360766e4c07dec1e381c4f63b163d93a7ee9a946 }
+    finished: 2026-11-30
   - id: L854
     title: "Retrait des vagues R5, après R4 : rebrancher cadence-inspector et l'en-tête perf (perf, corrections, inspect) sur les journaux de cadence run (Q4 du pro) (docs/etudes/retrait-vagues.md §4, mesure de fin au tableau)"
-    status: todo
+    status: doing
     estimate: 0.5
     created: 2026-11-25
+    started: 2026-11-30
   - id: L855
     title: "Retrait des vagues R6, après R4 : extraire le vivant hors de src/orchestrate/ puis supprimer le dossier ; renommer la clé orchestrate: en porte: avec cadence migrate, avertir (pas refuser) sur les clés inconnues (Q5 du pro) (docs/etudes/retrait-vagues.md §4, mesure de fin au tableau)"
     status: todo
@@ -4580,6 +4583,7 @@ lots:
     created: 2026-11-25
     notes:
       - { date: 2026-11-30, text: "30-11 (revue L850) : messages encore affichés qui proposent cadence orchestrate, retiré depuis L850 : src/lead.ts:402-403, src/orchestrate/worktree.ts:471, src/raf-close-checks.ts:69, src/repo-busy.ts:59, src/claude-hook.ts:5, plugins/cadence-hud/hooks/decisions.ts:60 — y compris un worktree de vague d'avant le retrait que raf done refuse en proposant une commande coupée (cas du compte pro)" }
+      - { date: 2026-11-30, text: "30-11 (revue de L853) : plugins/cadence-hud/hooks/format.ts:438 soustrait encore les vagues de waves/ alors que freeSlots ne les lit plus — à retirer avec les panneaux de la bande HUD" }
   - id: L856
     title: "Retrait des vagues R7, après R5 et R6 : docs porte.md et acceptation.md ; garder ux-reviewer (maquette et conformité), retirer acceptance-writer, spec-writer, precheck-reader (Q3 du pro) ; publier en 3.0.0 (docs/etudes/retrait-vagues.md §4, mesure de fin au tableau)"
     status: todo
@@ -4587,6 +4591,7 @@ lots:
     created: 2026-11-25
     notes:
       - { date: 2026-11-30, text: "30-11 (run de L852) : docs/config.md ligne 12 dit encore que cadence ajoute runs/ et corrections.json à .git/info/exclude ; comportement disparu avec les vagues, à réécrire en R7" }
+      - { date: 2026-11-30, text: "30-11 (revue de L853) : R7 réécrit aussi docs/raf.md:66,250, docs/deliver.md:259-290 et skills/deliver/SKILL.md:37 (gardes retirées par L853) ; R7 retire le cas « livrable jusqu'à » de test/concepts-doc-limites-l460" }
   - id: L857
     title: "cadence run : vérifier ou installer les dépendances du worktree contre le lockfile avant la porte (vécu codex L98 le 25-11 : node_modules du 20-11, antérieur à L94, eslint et tsc absents, porte rouge et une passe de correction perdue). Mesure : aucune porte rouge due à une dépendance absente."
     status: dropped

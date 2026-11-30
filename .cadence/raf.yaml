@@ -5507,6 +5507,9 @@ lots:
     notes:
       - { date: 2026-11-30, text: "Vécu 30-11 18 h 35 : l'article claude-code-codex 3a0e039 « content(L41 avatar-pandora) » refusé au push (L41 sans verdict postérieur) alors que la revue conforme est notée sur L41 d'avatar-pandora ; la garde a pris le L41 propre à claude-code-codex (done le 25-10). L205 et L271 sont passés car claude-code-codex n'a pas ces numéros. Attendu : un sujet qui cite « L<n> <projet> » (projet frère) lit le verdict dans le plan de ce projet. Mesure : zéro refus à tort sur un article multi-dépôt ; test avec collision de numéro." }
     started: 2026-11-30
+    review: { date: 2026-11-30, verdict: "conforme après correction r1 (bb6ecc7f) — re-revue Opus (tmp/lead/revue-L978.md) : date d'auteur du commit de plan, preuve par sha via repos: d'abord, verdict non commité refusé ; rien d'étranger dans le commit ; suite : limite du même jour sans repos:", commit: bb6ecc7f4a2c5ce46568bdb64725ba15e83f7897 }
+    tasks:
+      - { id: t1, title: "Garde de push, projet frère sans repos: : dater la revue à l'heure ou exiger repos: (X4 de la re-revue : une revue notée avant un correctif du même jour, puis commitée, passe)", status: todo }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

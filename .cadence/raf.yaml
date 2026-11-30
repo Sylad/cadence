@@ -5471,20 +5471,22 @@ lots:
     finished: 2026-11-30
   - id: L975
     title: "Banc complet seulement avant une publication, banc court ciblé sinon (D-52, 30-11 : le banc a pris 29 % du quota sur 120 h, 570 $ sur 1 950 $). Banc complet déclenché par la porte de publication seule ; le reste du temps, banc court limité aux séquences que touche le diff de v2/. Mesure : coût du banc divisé par deux sur une semaine, aucune régression publiée que le banc complet hebdo aurait vue."
-    status: doing
+    status: done
     estimate: 1
     created: 2026-11-30
     started: 2026-11-30
     tasks:
       - { id: t1, title: "Banc après L975 : (1) docs/v2/banc.md dit de relancer v2/systeme/installer.sh (sudo) après un changement d'unité — l'unité installée lance encore « bench complet » chaque samedi ; (2) la doc dit que la porte d'un lot lance le banc ciblé, rien ne l'appelle : brancher ou corriger la doc ; (3) le banc ciblé ignore les scripts/ de la racine que cadence run importe ; (4) un ciblé à 1 répétition plus un bench court suffisent à publier : vérifier contre « banc complet avant publication » (revue L975, tmp/lead/revue-L975.md)", status: todo }
     review: { date: 2026-11-30, verdict: "conforme (Opus : publication exige le banc complet vert sur l'empreinte, un banc par version tient, 6bd10613 corrige un vrai défaut sans affaiblir le cliquet ; 021c1fe2 reprend la base de qualité de main après rebase ; suites en L975/t1)", commit: 021c1fe2c5bb57221c13ea50cef90b61cd9db44c }
+    finished: 2026-11-30
   - id: L976
     title: "Revue de code proportionnée à la taille du lot (D-52, 30-11 : revues 16 % du quota, toutes sur Opus, même un lot de 2 $). Petit lot (moins de 100 lignes de diff, pas d'écran, pas de v2/) : code-reviewer sur Sonnet ; sinon Opus. lead tour ou la fin de cadence run dit le modèle conseillé. Mesure : coût des revues en baisse, aucun défaut vu en prod sur un petit lot qu'une revue Opus aurait attrapé."
-    status: doing
+    status: done
     estimate: 1
     created: 2026-11-30
     started: 2026-11-30
-    review: { date: 2026-11-30, verdict: "non conforme : 2 majeurs (compte en somme de commits, correctif et renommage gonflés — run et tour mesurent des commits différents), 2 mineurs (planSide sans plan.onWrite.files, skill sans screen:)", commit: 387af715b4bf94c3735b5cd0bf5ff1e734a2d66f }
+    review: { date: 2026-11-30, verdict: "conforme après 1 correction (r1 : 2 majeurs et 2 mineurs corrigés, chacun tenu par un test) — note : sous-tâche sans conseil", commit: 192700b767bb0e62a568b6e251f6d05b3ff3f57f }
+    finished: 2026-11-30
   - id: L977
     title: "Rebase et base de qualité : un lot qui abaisse qualite-baseline.json (qualite:cliquet) puis est rebasé sur un main qui a figé une autre valeur garde sa valeur d'avant et rend la porte rouge (vécu 30-11 deux fois : L976 387af715 et L975 91e0e754, src/perf.ts 756 au lieu de 757 après L854). Mécanisme : à l'intégration (cadence run, rebase), fusionner qualite-baseline.json clé par clé en gardant le max des deux côtés pour les clés que le lot ne touche pas, ou recalculer la base après rebase. Mesure : portes rouges « Qualité : mesure empire » dues à un rebase, cible 0."
     status: todo

@@ -422,8 +422,12 @@ export function retardSurBranche(racine, ref) {
   return { code: 1, texte: `${ref} est en retard de ${n} commit${n > 1 ? 's' : ''} sur ${local} : le cliquet le comparerait à un départ plus ancien que celui du lot (faux refus). Pousser ${local} (git push origin ${local}), ou comparer au départ du lot : node scripts/qualite.mjs --contre ${local}.` };
 }
 
-/** La référence à laquelle un test compare le lot : `origin/main` (comme la CI) quand il est à jour, sinon `main`, le départ du lot (comme la porte). */
-export const refDepartLot = (racine, branche = 'main') => (retardSurBranche(racine, `origin/${branche}`) ? branche : `origin/${branche}`);
+/** La référence à laquelle un test compare le lot : `origin/main` (comme la CI) quand il est à jour, sinon `main`, le départ du lot (comme la porte).
+ * L975 : aussi `main` quand `origin/main` n'existe pas (clone d'un paquet git dont le remote porte un autre nom, comme un banc détaché sur mini-blue). */
+export const refDepartLot = (racine, branche = 'main') => {
+  const existe = spawnSync('git', ['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branche}`], { cwd: racine, encoding: 'utf8' }).status === 0;
+  return !existe || retardSurBranche(racine, `origin/${branche}`) ? branche : `origin/${branche}`;
+};
 
 /** La base du lot contre celle du départ : refus (code 1) si elle monte, null sinon. Une clé d'un fichier neuf qui ne mesure plus rien sort du jugement, les autres sont jugées à leur valeur (`baseJugee`). */
 function baseRemonte(racine, base, mesure, ref) {

@@ -68,4 +68,10 @@ describe('L645 — le test compare à la ligne de base du départ du lot', () =>
   it('R2 — origin/main en retard sur main : la référence est main, le départ du lot (comme la porte)', () => {
     expect(refDepartLot(depot(2).dir)).toBe('main');
   });
+
+  it('R2 (L975) — sans origin/main (clone d\'un paquet git dont le remote porte un autre nom) : la référence est main, le départ du lot', () => {
+    const { dir } = depot(2, { origin: false });
+    expect(refDepartLot(dir)).toBe('main');
+    expect(spawnSync('node', [QUALITE, '--contre', refDepartLot(dir)], { cwd: dir, encoding: 'utf8' }).stderr).not.toMatch(/introuvable/);
+  });
 });

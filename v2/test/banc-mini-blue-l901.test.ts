@@ -153,14 +153,15 @@ describe('banc détaché sur mini-blue (L901)', () => {
     return { t, depot, racine, sh };
   };
 
-  it('les lignes rapatriées sont insérées à leur date : un mécanique vert de mini-blue ne passe pas après un éclair rouge local plus récent', () => {
+  it('les lignes rapatriées sont insérées à leur date : un court vert de mini-blue ne passe pas après un éclair rouge local plus récent', () => {
     const { depot, racine, sh } = banc('l901-ordre-');
     const ligne = (date: string, x: Record<string, unknown>) => JSON.stringify({ date, empreinte: 'e1', candidat: 'cadence-run', reference: 'A', modele_candidat: 'opus', hebdo: false, frais: 0, ...x });
     const avant = ligne('2026-11-27T08:00:00.000Z', { niveau: 'mecanique', bancs: ['1-a', '3-b', '7-c'], vert: true, empreinte: 'e0' });
-    const meca = ligne('2026-11-27T09:30:00.000Z', { niveau: 'mecanique', bancs: ['1-a', '3-b', '7-c'], vert: true });
+    const meca = ligne('2026-11-27T09:30:00.000Z', { bancs: ['1-a', '3-b', '7-c'], vert: true }); // L975 : le court avec juges (le mécanique ne publie plus)
+    const seq = ligne('2026-11-27T07:00:00.000Z', { type: 'sequence', sequence: 's', run: 'r1', repetition: 1, repetitions: 1, bancs: ['s'], vert: true });
     const eclair = ligne('2026-11-27T11:00:00.000Z', { bancs: ['1-a'], vert: false, eclair_ok: false });
     writeFileSync(join(racine, 'historique.jsonl'), `${avant}\n`);
-    // « mini-blue » écrit son mécanique vert, puis attend que l'éclair rouge local soit écrit avant de finir
+    // « mini-blue » écrit son court vert, puis attend que l'éclair rouge local soit écrit avant de finir
     const cmd = `echo '${meca}' >> "$BENCH_ROOT/historique.jsonl"; sleep 3`;
     expect(sh('lance', '--depot', depot, '--sans-construction', '--commande', cmd, 'mecanique').status).toBe(0);
     writeFileSync(join(racine, 'historique.jsonl'), `${avant}\n${eclair}\n`); // éclair local rouge, écrit pendant le banc
@@ -170,9 +171,9 @@ describe('banc détaché sur mini-blue (L901)', () => {
     const h = readFileSync(join(racine, 'historique.jsonl'), 'utf8').split('\n').filter(Boolean);
     expect(h).toEqual([avant, meca, eclair]);
     // la garde lit cet ordre : le rouge suit le vert, la publication de l'empreinte reste refusée
-    expect(statut(h, new Date('2026-11-27T12:00:00Z'), 'e1', { 'cadence-run': 'opus' }).publication_ok).toBe(false);
-    // et sans l'éclair, le même mécanique l'aurait permise (le test mesure bien l'ordre)
-    expect(statut([avant, meca], new Date('2026-11-27T12:00:00Z'), 'e1', { 'cadence-run': 'opus' }).publication_ok).toBe(true);
+    expect(statut([seq, ...h], new Date('2026-11-27T12:00:00Z'), 'e1', { 'cadence-run': 'opus' }).publication_ok).toBe(false);
+    // et sans l'éclair, le même banc complet (court et séquence) l'aurait permise (le test mesure bien l'ordre)
+    expect(statut([seq, avant, meca], new Date('2026-11-27T12:00:00Z'), 'e1', { 'cadence-run': 'opus' }).publication_ok).toBe(true);
   });
 
   it('mini-blue injoignable : état inconnu, jamais fini — lance refuse (5), attendre réessaie puis échoue (6), rien n’est marqué ramené', () => {

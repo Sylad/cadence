@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import type { Io } from '../cli.js';
 import { ajouterBanc } from './ajouter.js';
 import { classerAuPassage, commandeBilan, lignesClassement } from './bilan.js';
-import { chargerBanc, listerBancs, piecesBanc, racineBanc, type Banc } from './banc.js';
+import { chargerBanc, listerBancs, piecesBanc, racineBanc, sequencesDe, type Banc } from './banc.js';
 import { bootId, fichierPassage, tenantVivant } from '../../../scripts/verrou-banc.mjs'; // revue L931 : même lecture du verrou que cadence suivant
 import { lignesCharge, nombreCoeurs, seuilCharge } from './charge.js';
 import { avantLeBanc, suivreCharge, type Machine, type ReglagesCharge } from './charge-banc.js';
@@ -17,7 +17,7 @@ import { etatGit, juger, travailNonLivre, type Jugement } from './juges.js';
 import { preparer } from './preparer.js';
 import { distPerime, ligneRefus, nonCommite } from './refus-complet.js';
 import { mesurerSansJuge, sansLivrable } from './sans-juge.js';
-import { BANCS_COURT, BARRE_SPEC, banBase, LIBELLE_COURT, bancsARemesurer, bruitParBanc, COMPLET_MAX_JOURS, ecartPaire, SUFFIXE_BRUIT_COMPTE, SUFFIXE_BRUIT_MAIN, ligneHistorique, titreVerdict, parisJour, PUBLIE, rapport, statut, verdict, verdictSansJuge, type MesureSansJuge, type PassageLu, type ResultatBanc, type Verdict } from './verdict.js';
+import { BANCS_COURT, BARRE_SPEC, banBase, LIBELLE_COURT, bancsARemesurer, bruitParBanc, ecartPaire, SUFFIXE_BRUIT_COMPTE, SUFFIXE_BRUIT_MAIN, ligneHistorique, titreVerdict, parisJour, PUBLIE, rapport, statut, verdict, verdictSansJuge, type MesureSansJuge, type PassageLu, type ResultatBanc, type Verdict } from './verdict.js';
 
 export const REPO = join(import.meta.dirname, '..', '..', '..');
 
@@ -247,7 +247,7 @@ export function lirePassages(racine: string): PassageLu[] {
 
 async function passageVerrouille(o: OptPassage): Promise<Verdict & { eclair_ok?: boolean }> {
   const { jour: date, hhmm } = parisJour(o.maintenant); // nom du passage à l'heure de Paris, comme statut
-  const id = `${date}-${hhmm}-${o.empreinte}${o.niveau === 'bruit' ? (o.bruitCompte ? SUFFIXE_BRUIT_COMPTE : SUFFIXE_BRUIT_MAIN) : ''}`; // correctif L738 : seul le samedi compte
+  const id = `${date}-${hhmm}-${o.empreinte}${o.niveau === 'bruit' ? (o.bruitCompte ? SUFFIXE_BRUIT_COMPTE : SUFFIXE_BRUIT_MAIN) : ''}`; // correctif L738 : seul le banc complet compte
   const dirRun = join(o.racine, 'runs', id);
   const bras = brasDuPassage(o.racine, o.ref, o.cand);
   for (const n of [o.ref, o.cand]) if (!bras[n]) throw new Error(`bras « ${n} » absent de ${o.racine}/bras.yaml`);
@@ -296,7 +296,7 @@ async function passageVerrouille(o: OptPassage): Promise<Verdict & { eclair_ok?:
   if (o.niveau === 'bruit') { // L738 : seul l'écart compte, lu au prochain passage dans rapports/<run>.json ; la garde ne voit pas ce passage
     const ecarts = res.map((r) => ecartPaire(r)); // correctif L738 : toujours montré, compté pour le seuil seulement quand le banc complet l'a joué
     o.out(`bruit remesuré, ${o.ref} contre ${o.cand} : ${res.map((r, i) => `${r.banc} ${ecarts[i]?.toFixed(2) ?? 'non mesuré'}`).join(' ; ')} — ${duree_s} s — rapport : ${base}.md`);
-    if (!o.bruitCompte) o.out('bruit lancé à la main : mesure montrée, non comptée pour le seuil de temps (seules comptent les paires du banc complet du samedi)');
+    if (!o.bruitCompte) o.out('bruit lancé à la main : mesure montrée, non comptée pour le seuil de temps (seules comptent les paires du banc complet)');
     return { ...v, vert: ecarts.every((x) => x !== null) };
   }
   appendFileSync(join(o.racine, 'historique.jsonl'), `${ligneHistorique(v, { date: o.maintenant.toISOString(), empreinte: o.empreinte,
@@ -372,27 +372,23 @@ export const commandeBanc = (repo: string, sous: string) => `node ${join(repo, '
 /** Les bras qu'exige la garde, écrits dans la commande : `bench sequence` a ses propres défauts (candidat sequence-v2). */
 const BRAS_PUBLIES = `--candidat ${PUBLIE.candidat} --reference ${PUBLIE.reference}`;
 
-/** Ce qu'il faut lancer, depuis la version à publier, pour que la garde accepte : le banc mécanique (L903 : une alerte du banc complet ne bloque
- * plus, ses bancs rouges se rejouent au banc complet du week-end, `rejouerAuComplet`). */
-export const pourPublier = (repo: string) => `lancer, depuis la version à publier : « ${commandeBanc(repo, 'mecanique')} » (${PUBLIE.candidat} contre ${PUBLIE.reference}, sans juge, ≈ 30 min)`;
+/** Ce qu'il faut lancer, depuis la version à publier, pour que la garde accepte. L975 (D-52) : le banc complet de l'empreinte, seul déclenché par la
+ * porte de publication (`cadence release`) ; une fois par version de v2, puisqu'il vaut pour toute publication de la même empreinte. */
+export const pourPublier = (repo: string) => `lancer, depuis la version à publier : « ${commandeBanc(repo, 'complet')} » (court avec juges puis chaque séquence, ${PUBLIE.candidat} contre ${PUBLIE.reference} ; plusieurs heures, une fois par version de v2)`;
 
 /** Les commandes qui rejouent les bancs rouges d'une alerte (`a_rejouer` du statut : le court, ou la séquence de cet id), sur la version corrigée. */
 export const rejouerAuComplet = (repo: string, aRejouer: string[]) =>
   aRejouer.map((b) => `« ${commandeBanc(repo, b === 'court' ? 'court' : `${b} --repetitions 2 ${BRAS_PUBLIES}`)} »`).join(', ');
 
-/** Les lignes ⚠ de la garde (L730) : banc complet rouge, absent ou trop ancien. L903 (D-39) : l'alerte ne bloque plus la publication, elle dit
- * quels bancs rejouer au banc complet du week-end ; le hook de démarrage et le tour la reprennent (lignes qui nomment « banc complet »). */
+/** La ligne ⚠ d'une alerte du banc complet (L730). L903 (D-39) : elle ne bloque pas la publication d'une version corrigée ; L975 (D-52) : elle se
+ * rejoue au banc ciblé, si le correctif touche la séquence, ou au banc complet de la prochaine publication ; le hook de démarrage et le tour la
+ * reprennent (lignes qui nomment « banc complet »). */
 export const ligneAlerte = (s: ReturnType<typeof statut>, repo = REPO): string[] => (s.alerte
-  ? [`⚠ ${s.alerte} : ne bloque pas la publication (L903) ; à rejouer vert au banc complet du week-end, sur la version corrigée ou une suivante : ${s.a_rejouer.join(', ')} (${rejouerAuComplet(repo, s.a_rejouer)}) ; corriger le défaut, et revenir sur une version publiée depuis qu'il est apparu`]
+  ? [`⚠ ${s.alerte} : ne bloque pas la publication d'une version corrigée (L903) ; à rejouer vert, sur la version corrigée ou une suivante, au banc complet de la prochaine publication (ou au banc ciblé s'il touche la séquence, L975) : ${s.a_rejouer.join(', ')} (${rejouerAuComplet(repo, s.a_rejouer)}) ; corriger le défaut, et revenir sur une version publiée depuis qu'il est apparu`]
   : []);
 
-export function alertesGarde(s: ReturnType<typeof statut>, repo = REPO): string[] {
-  return [
-    ...ligneAlerte(s, repo),
-    ...(s.jours_depuis_complet === null ? ['⚠ aucun banc complet dans l\'historique : le minuteur du samedi le lance (cadence2 bench complet, docs/v2/banc.md)']
-      : s.jours_depuis_complet > COMPLET_MAX_JOURS ? [`⚠ dernier banc complet il y a ${s.jours_depuis_complet} jours : le minuteur du samedi n'a pas tourné (systemctl list-timers cadence-banc.timer)`] : []),
-  ];
-}
+/** Les lignes ⚠ de la garde. L975 : plus de ligne « samedi manqué » ni « aucun banc complet » : le banc complet ne tourne plus que pour publier. */
+export const alertesGarde = (s: ReturnType<typeof statut>, repo = REPO): string[] => ligneAlerte(s, repo);
 
 export const SOUS: Record<string, { numeros?: string[]; niveau?: Niveau }> = { court: { numeros: BANCS_COURT }, hebdo: {}, eclair: { numeros: ['1'] }, micro: { numeros: ['1'], niveau: 'micro' }, mecanique: { numeros: BANCS_COURT, niveau: 'mecanique' } };
 
@@ -416,18 +412,18 @@ export async function bench(args: string[], io: Io, repo = REPO, machine: Machin
   const hist = existsSync(join(racine, 'historique.jsonl')) ? readFileSync(join(racine, 'historique.jsonl'), 'utf8').split('\n') : [];
   const emp = empreinte(repo);
   const modeles = (): Record<string, string> => { try { return Object.fromEntries(Object.values(chargerBras(racine)).map((d) => [d.nom, d.modele])); } catch { return {}; } };
-  if (sous === 'statut') { // L730 : la garde est proportionnée ; une alerte du banc complet se lit ici (⚠, reprise par le hook de démarrage et le tour)
-    const s = statut(hist, io.now(), emp, modeles(), PUBLIE);
-    io.out(`banc : dernier passage ${s.dernier ?? 'aucun'} ; garde : banc mécanique ; publication ${s.publication_ok ? 'permise' : 'refusée'} sur l'empreinte ${emp}${s.publication_ok ? '' : ` : ${pourPublier(repo)}`}`);
+  if (sous === 'statut') { // L730 : une alerte du banc complet se lit ici (⚠, reprise par le hook de démarrage et le tour)
+    const s = statut(hist, io.now(), emp, modeles(), { ...PUBLIE, sequences: sequencesDe(racine) });
+    io.out(`banc : dernier passage ${s.dernier ?? 'aucun'} ; garde : banc complet (L975) ; publication ${s.publication_ok ? 'permise' : 'refusée'} sur l'empreinte ${emp}${s.publication_ok ? '' : ` : ${pourPublier(repo)}`}`);
     for (const l of alertesGarde(s, repo)) io.out(l);
     const refus = ligneRefus(racine); if (refus) io.out(refus); // L804 : un banc complet qui n'a pas mesuré se voit au tour du lead, avec sa cause
     if (s.frais_semaine === 0) io.out('⚠ aucun banc frais cette semaine : en ajouter avec « cadence2 bench ajouter »');
     return 0;
   }
-  if (sous === 'verifier-publication') { // L903 : l'alerte du banc complet ne bloque plus ; elle suit la ligne du verdict, en ⚠ (cadence release la reprend)
-    const s = statut(hist, io.now(), emp, modeles(), PUBLIE);
-    io.out(s.publication_ok ? `banc mécanique ou complet vert sur l'empreinte ${emp}`
-      : `publication refusée sur l'empreinte ${emp} : il faut le dernier banc mécanique (${LIBELLE_COURT}) vert, ${PUBLIE.candidat} contre ${PUBLIE.reference}, même modèle, sans passage rouge (micro, mécanique, éclair) après lui ; ${pourPublier(repo)}`);
+  if (sous === 'verifier-publication') { // L975 : le banc complet de l'empreinte publie ; L903 : une alerte d'une autre empreinte ne bloque pas ; elle suit la ligne du verdict, en ⚠ (cadence release la reprend)
+    const s = statut(hist, io.now(), emp, modeles(), { ...PUBLIE, sequences: sequencesDe(racine) });
+    io.out(s.publication_ok ? `banc complet vert sur l'empreinte ${emp}`
+      : `publication refusée sur l'empreinte ${emp} : il faut le banc complet vert (L975 : le mécanique ne suffit plus), le court avec juges (${LIBELLE_COURT}) et chaque séquence, ${PUBLIE.candidat} contre ${PUBLIE.reference}, même modèle, sans passage rouge après lui ; ${pourPublier(repo)}`);
     for (const l of ligneAlerte(s, repo)) io.out(l);
     return s.publication_ok ? 0 : 1;
   }
@@ -449,7 +445,7 @@ export async function bench(args: string[], io: Io, repo = REPO, machine: Machin
   if (sous === 'bruit') return remesurerBruit(racine, bancs, emp, repo, io);
   const choix = sous === 'lancer' ? (bancs ? { numeros: bancs.split(',') } : null) : Object.hasOwn(SOUS, sous ?? '') ? SOUS[sous!] : null;
   if (choix === null) {
-    io.err('usage : cadence2 bench micro|mecanique|court|hebdo|eclair|lancer --bancs 1,3|bruit [--bancs 3,7]|complet|statut|verifier-publication|comparer <a> <b>|bilan [--semaines N]|ajouter [--candidat c] [--reference r] [--repetitions N] [--paralleles N] [--garder-clones] [--malgre-charge] [--attendre [min]]');
+    io.err('usage : cadence2 bench micro|mecanique|court|hebdo|eclair|lancer --bancs 1,3|bruit [--bancs 3,7]|complet|cible [--depuis ref] [--liste]|statut|verifier-publication|comparer <a> <b>|bilan [--semaines N]|ajouter [--candidat c] [--reference r] [--repetitions N] [--paralleles N] [--garder-clones] [--malgre-charge] [--attendre [min]]');
     return 2;
   }
   const rep = entierOption(reste, 'repetitions', 1);

@@ -65,7 +65,7 @@ export type PassageLu = { run: string; resultats: ResultatBanc[] };
 
 /** L738 : une paire de bras identiques ne compte que BRUIT_VALIDITE_JOURS après son passage ; sans paire récente, le banc revient au seuil de la barre. */
 export const BRUIT_VALIDITE_JOURS = 14;
-/** L738 : le banc complet du samedi remesure (A contre A) un banc bruité, ou dont le bruit expire dans ce délai ou a déjà expiré. */
+/** L738 : le banc complet (avant une publication depuis L975) remesure (A contre A) un banc bruité, ou dont le bruit expire dans ce délai ou a déjà expiré. */
 export const BRUIT_REMESURE_JOURS = 7;
 const JOUR_MS = 86_400_000;
 
@@ -121,7 +121,7 @@ export function bruitParBanc(passages: PassageLu[], maintenant: Date): Record<st
 
 /**
  * L738 : bancs (parmi `ids`) que le banc complet remesure par un passage A contre A : un banc bruité (écart récent ≥ BRUIT_MAX), ou dont la dernière
- * paire identique a BRUIT_REMESURE_JOURS jours ou plus (son bruit expire dans les 7 jours, ou a expiré : un samedi manqué). Un banc sans aucune paire n'a pas de bruit à remesurer.
+ * paire identique a BRUIT_REMESURE_JOURS jours ou plus (son bruit expire dans les 7 jours, ou a expiré : aucune publication depuis). Un banc sans aucune paire n'a pas de bruit à remesurer.
  */
 export function bancsARemesurer(passages: PassageLu[], maintenant: Date, ids: string[]): string[] {
   const paires = pairesIdentiques(passages), bruit = bruitParBanc(passages, maintenant);
@@ -368,11 +368,11 @@ export const LIBELLE_COURT = `${BANCS_COURT.slice(0, -1).join(', ')} et ${BANCS_
 const couvreCourt = (x: Ligne) => BANCS_COURT.every((n) => (x.bancs ?? []).some((id) => banBase(id).split('-')[0] === n));
 /** Un passage du banc complet (L730) : banc avec juges couvrant 1, 3 et 7, ou ligne de séquence ; ni micro, ni mécanique, ni éclair. */
 const duComplet = (x: Ligne) => x.type === 'sequence' || (!x.niveau && x.eclair_ok === undefined && couvreCourt(x));
-/** Au-delà, le banc complet du samedi n'a pas tourné : la garde proportionnée n'a plus de filet (L730). */
-export const COMPLET_MAX_JOURS = 8;
 /** Mise en service de la garde proportionnée (L730, décision de Sylvain du 15-11) : le 15-11 à 00:00, heure de Paris. Les rouges d'avant ont déjà
  * été arbitrés (2.0.3 à 2.0.8 publiées sur dossier) : la règle 1 ne les compte pas. Une constante, pas un réglage. */
 export const GARDE_DEPUIS = '2026-11-15T00:00:00+01:00';
+/** Ce que la garde exige : candidat et référence ; L975 : `sequences`, les séquences de la racine, toutes jouées par le banc complet de l'empreinte. */
+export type Publie = { candidat: string; reference: string; sequences?: string[] };
 
 /**
  * Garde de publication en quatre règles (L730, D-22 ; tableau dans docs/v2/banc.md, « Garde en quatre règles », section « Garde proportionnée »). Seule fonction qui porte ces règles :
@@ -380,13 +380,14 @@ export const GARDE_DEPUIS = '2026-11-15T00:00:00+01:00';
  *     seulement à partir de GARDE_DEPUIS (les rouges d'avant sont déjà arbitrés) ;
  * (2) elle tombe lorsque CE banc (le court, ou CETTE séquence) est rejoué vert après elle (ordre de l'historique), sur la version corrigée ou une
  *     suivante ; levée, elle le reste pour toutes les empreintes suivantes (revue 3 : sinon chaque publication après un rouge redemanderait le complet) ;
- * (3) L903 (D-39, Sylvain du 26-11 : le rejeu d'un rouge bloquait 5 à 6 h, « presque une journée de taf ») : une alerte ne bloque plus la
- *     publication ; elle reste affichée (⚠ de statut, de verifier-publication, de cadence release et du tour) jusqu'au rejeu vert de la règle 2,
- *     au banc complet du week-end ;
- * (4) le banc mécanique vert de l'empreinte suffit, et un banc complet vert aussi ; un rouge du banc complet (court avec juges, séquence) qui
- *     suit le mécanique ne le retire pas (c'est l'alerte de la règle 3), un micro, un mécanique ou un éclair rouges, si.
+ * (3) L903 (D-39, Sylvain du 26-11 : le rejeu d'un rouge bloquait 5 à 6 h, « presque une journée de taf ») : une alerte d'une autre empreinte ne
+ *     bloque pas la publication ; elle reste affichée (⚠ de statut, de verifier-publication, de cadence release et du tour) jusqu'au rejeu vert
+ *     de la règle 2, au plus tard au banc complet de la prochaine publication ;
+ * (4) L975 (D-52, Sylvain du 30-11 : le banc a pris 29 % du quota sur 120 h) : seul le banc complet vert de l'empreinte publie, le court avec
+ *     juges et CHAQUE séquence de `publie.sequences` (celles de la racine) ; le banc mécanique ne suffit plus. Le banc complet ne tourne plus que là,
+ *     une fois par version de v2 ; le reste du temps, le banc ciblé (`bench cible`) ne joue que les séquences que touche le diff de v2/.
  */
-function gardeEnQuatreRegles(h: Ligne[], empreinte: string, reel: (m: Ligne | undefined) => m is Ligne, publie?: { candidat: string; reference: string }) {
+function gardeEnQuatreRegles(h: Ligne[], empreinte: string, reel: (m: Ligne | undefined) => m is Ligne, publie?: Publie) {
   const miennes = h.filter((x) => x.empreinte === empreinte);
   // Banc complet (C-1 pour chacun) : le DERNIER passage court de l'empreinte couvrant 1, 3 et 7 est vert, mesure un vrai candidat avec le modèle
   // du bras.yaml courant, et aucun passage court rouge de cette empreinte (éclair compris) ne le suit ; pour CHAQUE id de séquence de l'empreinte
@@ -394,13 +395,10 @@ function gardeEnQuatreRegles(h: Ligne[], empreinte: string, reel: (m: Ligne | un
   const courts = miennes.filter((x) => x.type !== 'sequence' && !x.niveau); // un banc micro ou mécanique ne compte pas ici
   const i = courts.map(couvreCourt).lastIndexOf(true);
   const m = courts[i], seqs = miennes.filter((x) => x.type === 'sequence');
+  // L975 : toutes les séquences attendues (celles de la racine) ont un run sur l'empreinte : un `bench complet --sequences X` ne publie pas seul.
   const completOk = reel(m) && !courts.slice(i).some((x) => !x.vert || x.eclair_ok === false)
+    && (publie?.sequences ?? []).every((id) => seqs.some((s) => (s.sequence ?? '') === id))
     && seqOk(seqs, (s) => reel(s) && s.vert && s.candidat === m.candidat && s.modele_candidat === m.modele_candidat);
-  // Banc mécanique : le DERNIER passage mécanique de l'empreinte couvrant 1, 3 et 7 est vert et réel, et aucun passage rouge de cette
-  // empreinte ne le suit (micro, mécanique, éclair) ; un rouge du banc complet (court avec juges, séquence) ne le retire pas : il lève
-  // l'alerte, qui ne bloque plus (règle 3, L903).
-  const j = miennes.map((x) => x.niveau === 'mecanique' && couvreCourt(x)).lastIndexOf(true);
-  const mecaOk = reel(miennes[j]) && !miennes.slice(j).some((x) => (!x.vert && !duComplet(x)) || x.eclair_ok === false);
   // (1) chaque rouge du banc complet ; (2) rejoué : un court vert et réel écrit après lui, ou un run complet et vert de la MÊME séquence écrit après
   // lui, sur n'importe quelle empreinte ; un vert d'avant le rouge ne compte pas, ni un court et une séquence X verts pour une séquence Y (revues L730).
   const rouges = h.filter((x) => duComplet(x) && !x.vert && Date.parse(x.date) >= Date.parse(GARDE_DEPUIS) && (!publie || (x.candidat === publie.candidat && x.reference === publie.reference)));
@@ -411,8 +409,8 @@ function gardeEnQuatreRegles(h: Ligne[], empreinte: string, reel: (m: Ligne | un
       : apres.some((y) => y.type !== 'sequence' && reel(y) && y.vert);
   };
   const enAttente = rouges.filter((rg) => !rejoue(rg));
-  // (3) et (4) : l'alerte ne compte plus dans la publication (L903)
-  return { enAttente, publication_ok: empreinte !== 'inconnue' && (mecaOk || completOk) };
+  // (3) et (4) : l'alerte ne compte plus dans la publication (L903) ; seul le banc complet de l'empreinte publie (L975)
+  return { enAttente, publication_ok: empreinte !== 'inconnue' && completOk };
 }
 
 /** Ce qu'une alerte demande de rejouer : « court », ou « sequence <id> ». */
@@ -423,10 +421,11 @@ const quoi = (x: Ligne) => (x.type === 'sequence' ? `séquence ${x.sequence ?? '
  * candidat et référence exigés (la CLI passe PUBLIE) ; sans lui, tout candidat distinct de sa référence.
  * L730 (D-22, Sylvain du 14-11 : 3 h de banc avant chaque publication, « complètement dingue ») : la garde est proportionnée, selon `gardeEnQuatreRegles`.
  * `alerte` (signalée par `statut`, `verifier-publication`, `cadence release` et le tour) nomme le dernier rouge en attente et les autres ;
- * `a_rejouer` dit quoi rejouer au banc complet du week-end (sur la version corrigée). L903 : l'alerte ne bloque plus la publication, le champ
- * `mode` (`complet` pendant une alerte) a disparu avec ce blocage.
+ * `a_rejouer` dit quoi rejouer (sur la version corrigée) : le banc ciblé ou le banc complet de la prochaine publication le font (L975). L903 : l'alerte
+ * ne bloque plus la publication, le champ `mode` (`complet` pendant une alerte) a disparu avec ce blocage. `publie.sequences` (L975) : les
+ * séquences de la racine, que le banc complet de l'empreinte doit toutes avoir jouées pour publier.
  */
-export function statut(historique: string[], maintenant: Date, empreinte: string, modeles: Record<string, string> = {}, publie?: { candidat: string; reference: string }) {
+export function statut(historique: string[], maintenant: Date, empreinte: string, modeles: Record<string, string> = {}, publie?: Publie) {
   const lues = historique.flatMap((l) => { // une ligne illisible ou sans date valide est sautée, jamais levée
     try { const x = JSON.parse(l) as Ligne; return typeof x?.date === 'string' && !Number.isNaN(Date.parse(x.date)) ? [x] : []; } catch { return []; }
   });
@@ -447,7 +446,7 @@ export function statut(historique: string[], maintenant: Date, empreinte: string
     alerte,
     /** Bancs à rejouer verts, après le rouge (version corrigée ou suivante), pour lever l'alerte : `court`, ou `sequence <id>`, dans l'ordre des rouges. */
     a_rejouer: [...new Set(enAttente.map((x) => (x.type === 'sequence' ? `sequence ${x.sequence ?? ''}` : 'court')))],
-    /** Jours depuis le dernier passage du banc complet, null s'il n'a jamais tourné (le minuteur du samedi a pu être manqué). */
+    /** Jours depuis le dernier passage du banc complet (ou d'une séquence du banc ciblé), null s'il n'a jamais tourné ; L975 : plus d'alerte d'ancienneté, le complet ne tourne qu'avant une publication. */
     jours_depuis_complet: dernierComplet ? Math.floor((maintenant.getTime() - Date.parse(dernierComplet.date)) / 86_400_000) : null,
     publication_ok,
     frais_semaine: somme(depuisSamedi.map((x) => x.frais ?? 0)),

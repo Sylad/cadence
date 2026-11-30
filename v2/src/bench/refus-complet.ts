@@ -12,12 +12,12 @@ export function noterRefus(racine: string, quand: Date, cause: string): void {
 }
 export const effacerRefus = (racine: string): void => rmSync(join(racine, FICHIER_REFUS), { force: true });
 
-/** La ligne ⚠ du dernier banc complet refusé, ou null ; elle contient « banc complet » pour que le tour du lead la reprenne (bench-tour.ts). */
+/** La ligne ⚠ du dernier banc complet (ou ciblé du minuteur, L975) refusé, ou null ; elle contient « banc complet » pour que le tour du lead la reprenne (bench-tour.ts). */
 export function ligneRefus(racine: string): string | null {
   const f = join(racine, FICHIER_REFUS);
   if (!existsSync(f)) return null;
   const [date = '?', ...cause] = readFileSync(f, 'utf8').trim().split('\n');
-  return `⚠ banc complet du ${date} non joué : ${cause.join(' ').trim() || 'cause inconnue'} ; corriger puis relancer « cadence2 bench complet » (journal : ~/bench-cadence/complet.log)`;
+  return `⚠ banc complet ou ciblé du ${date} non joué : ${cause.join(' ').trim() || 'cause inconnue'} ; corriger puis relancer « cadence2 bench complet » avant une publication, ou « cadence2 bench cible » (journaux : ~/bench-cadence/complet.log, cible.log)`;
 }
 
 const plusRecent = (dir: string, t: number): string | null => {

@@ -85,8 +85,8 @@ describe('garde de publication : cadence run contre A, sur la version à publier
   const ok = (h: string[]) => statut(h, now, 'e1', { 'cadence-run': 'opus', 'equipe-legere': 'opus', A: 'opus' }, PUBLIE).publication_ok;
   it('cadence-run contre A, court et séquence verts : permise', () => expect(ok([l(), seq()])).toBe(true));
   it('équipe légère contre A (le banc hebdo du 13-11) : refusée', () => expect(ok([l({ candidat: 'equipe-legere' }), seq({ candidat: 'equipe-legere' })])).toBe(false));
-  it('L730 : un banc mécanique vert (1, 3 et 7, L739) suffit ; un banc micro ne suffit pas ; un micro rouge après un banc complet vert ne le défait pas', () => {
-    expect(ok([l({ niveau: 'mecanique' })])).toBe(true);
+  it('L975 : un banc mécanique vert (1, 3 et 7) ne suffit plus, ni un micro ; un micro rouge après un banc complet vert ne le défait pas', () => {
+    expect(ok([l({ niveau: 'mecanique' })])).toBe(false);
     expect(ok([l({ niveau: 'micro', bancs: ['1-a'] })])).toBe(false);
     expect(ok([l(), l({ niveau: 'micro', bancs: ['1-a'], vert: false }), seq()])).toBe(true);
   });
@@ -94,16 +94,16 @@ describe('garde de publication : cadence run contre A, sur la version à publier
     const r = racine([]), sortie: string[] = [];
     const rc = await bench(['verifier-publication'], { cwd: r, env: { BENCH_ROOT: r, HOME: r }, now: () => now, out: (x) => sortie.push(x), err: (x) => sortie.push(x) }, '/depot/a-publier');
     expect(rc).toBe(1);
-    expect(sortie.join('\n')).toContain(`« ${commandeBanc('/depot/a-publier', 'mecanique')} »`); // L730 : sans alerte, le banc mécanique suffit
+    expect(sortie.join('\n')).toContain(`« ${commandeBanc('/depot/a-publier', 'complet')} »`); // L975 : le banc complet, seul déclenché par la publication
     expect(commandeBanc('/depot/a-publier', 'court')).toBe('node /depot/a-publier/v2/bin/cadence2.js bench court');
     expect(sortie.join('\n')).toMatch(/cadence-run contre A/);
     expect(sortie.join('\n')).not.toMatch(/bench court|bench sequence/);
   });
-  it('L730 : le minuteur du samedi lance le banc complet (court avec juges puis séquences), plus le mécanique ni le hebdo', () => {
+  it('L975 : le minuteur du samedi lance le banc ciblé, plus le banc complet (réservé à la publication), ni le mécanique, ni le hebdo', () => {
     const service = readFileSync(join(import.meta.dirname, '..', 'systeme', 'cadence-banc.service'), 'utf8');
     const lancement = service.split('\n').filter((x) => x.startsWith('ExecStart='));
-    expect(lancement).toEqual([`ExecStart=/bin/bash -c 'cadence2 bench complet >> "$HOME/bench-cadence/complet.log" 2>&1'`]);
-    expect(service).not.toMatch(/bench hebdo|bench mecanique/);
+    expect(lancement).toEqual([`ExecStart=/bin/bash -c 'cadence2 bench cible >> "$HOME/bench-cadence/cible.log" 2>&1'`]);
+    expect(service.split('\n').filter((x) => !x.startsWith('#')).join('\n')).not.toMatch(/bench hebdo|bench mecanique|bench complet/);
   });
   it('statut (décision de Sylvain du 13-11) : plus de banc du weekend exigé, code 0 sans passage hebdo ; le refus de publication dit quoi lancer', async () => {
     const r = racine([]), sortie: string[] = []; writeFileSync(join(r, 'historique.jsonl'), `${l({ date: '2026-11-15T10:00:00Z', vert: false })}\n`);
@@ -111,8 +111,8 @@ describe('garde de publication : cadence run contre A, sur la version à publier
     const rc = await bench(['statut'], { cwd: r, env: { BENCH_ROOT: r, HOME: r }, now: () => lundi, out: (x) => sortie.push(x), err: (x) => sortie.push(x) }, '/depot/a-publier');
     expect(rc).toBe(0);
     expect(sortie.join('\n')).not.toMatch(/WEEKEND|hebdo/i);
-    expect(sortie[0]).toMatch(/publication refusée sur l'empreinte inconnue : lancer, depuis la version à publier : « node \/depot\/a-publier\/v2\/bin\/cadence2\.js bench mecanique »/); // L903 : le mécanique publie, même pendant une alerte
-    expect(sortie).toContainEqual(expect.stringMatching(/^⚠ banc complet rouge .*« node \/depot\/a-publier\/v2\/bin\/cadence2\.js bench court »/)); // banc court rouge : alerte, le court à rejouer au week-end
+    expect(sortie[0]).toMatch(/publication refusée sur l'empreinte inconnue : lancer, depuis la version à publier : « node \/depot\/a-publier\/v2\/bin\/cadence2\.js bench complet »/); // L975 : seul le banc complet publie
+    expect(sortie).toContainEqual(expect.stringMatching(/^⚠ banc complet rouge .*« node \/depot\/a-publier\/v2\/bin\/cadence2\.js bench court »/)); // banc court rouge : alerte, le court à rejouer
   });
   it('sans --candidat, le banc mesure cadence-run (refus net si bras.yaml ne le déclare pas)', async () => {
     const r = racine([]), err: string[] = []; writeFileSync(join(r, 'bras.yaml'), `A:\n  modele: opus\n  brief: ${BRIEF}\nequipe-legere:\n  modele: opus\n  brief: ${BRIEF}\n`);

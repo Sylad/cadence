@@ -1,21 +1,17 @@
-// L730 (D-22) : le banc complet du samedi, court avec juges puis chaque séquence, cadence-run contre A ; ses alertes lèvent la garde proportionnée.
-import { existsSync, readdirSync } from 'node:fs';
+// L730 (D-22) : le banc complet, court avec juges puis chaque séquence, cadence-run contre A ; ses rouges lèvent les alertes de la garde.
+// L975 (D-52) : il ne tourne plus le samedi ; seule la porte de publication le demande (verifier-publication, cadence release), une fois par version de v2.
 import { join } from 'node:path';
 import type { Io } from '../cli.js';
 import { sequence } from '../sequence/cli.js';
 import { chargerSequence } from '../sequence/sequence.js';
-import { racineBanc } from './banc.js';
+import { racineBanc, sequencesDe } from './banc.js';
 import { bench, bruitDuSamedi, numerosARemesurer, REPO } from './cli.js';
 import { construireV2, distPerime, effacerRefus, ENV_CONSTRUIT, nonCommite, noterRefus, relancerV2 } from './refus-complet.js';
 import { PUBLIE } from './verdict.js';
 
 export const USAGE_COMPLET = 'usage : cadence2 bench complet [--sequences id1,id2] [--juge modèle]';
 
-/** Les séquences de la racine (`<racine>/sequences/<id>/`), dans l'ordre des noms. */
-export const sequencesDe = (racine: string): string[] => {
-  const d = join(racine, 'sequences');
-  return existsSync(d) ? readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort() : [];
-};
+export { sequencesDe } from './banc.js'; // L975 : la garde (cli.ts) les lit aussi
 
 /** L804 : construire v2 quand son dist est périmé, puis se relancer sur le dist neuf. `repo` : le dépôt du code mesuré. Substituable dans les tests. */
 export type Construction = {
@@ -31,7 +27,7 @@ type Deps = { bench: typeof bench; sequence: typeof sequence; bruit: typeof brui
  * `cadence2 bench complet` : d'abord, s'il y en a, les bancs du court à remesurer (L738 : `bench bruit`, A contre A sans juge, sur chaque banc bruité ou
  * dont le bruit expire dans les 7 jours, le seul passage A contre A compté pour le seuil ; joué avant le court pour que son verdict lise un bruit frais, et hors du code de retour), puis le banc court (1, 3 et 7, avec juges, en série), puis chaque séquence (`--sequences`, défaut toutes celles de la racine),
  * deux répétitions, cadence-run contre A ; puis `statut`, dont les lignes ⚠ portent une alerte au journal. 0 si tout est vert, 2 si le court est refusé
- * (les séquences le seraient aussi), 1 sinon. Un court rouge n'arrête pas les séquences : le samedi mesure tout.
+ * (les séquences le seraient aussi), 1 sinon. Un court rouge n'arrête pas les séquences : le banc complet mesure tout.
  * L804 : un v2/dist périmé est construit (`npm run build`), puis le banc se relance sur le dist neuf ; tout refus (code 2) ou toute erreur laisse sa cause
  * dans `complet-refus.txt`, que `bench statut` montre en ⚠ (hook de démarrage, tour du lead) jusqu'au prochain banc complet qui mesure.
  */
@@ -40,26 +36,33 @@ export async function complet(args: string[], io: Io, d: Deps = { bench, sequenc
   const suivi: Io = { ...io, err: (l) => { erreurs.push(l); io.err(l); } };
   const refuser = (cause: string) => { noterRefus(racine, io.now(), cause); return 2; };
   try {
-    const c = d.construction;
-    const vieux = c?.perime(c.repo);
-    if (c && vieux) {
-      const sale = c.nonCommite(c.repo); // avant toute construction : jamais de travail en cours compilé dans le dist lié (revue L804 M1)
-      if (sale) { suivi.err(`bench complet refusé, v2 non construit : ${sale}`); return refuser(erreurs.join(' ')); }
-      if (io.env.CADENCE_BANC_CONSTRUIT) { // ENV_CONSTRUIT, posée par la relance : pas de seconde construction
-        suivi.err(`bench complet refusé : ${vieux} (encore après la construction)`); return refuser(erreurs.join(' '));
-      }
-      io.out(`banc complet : ${vieux.replace(/ : lancer .*$/, '')} ; construction de v2 (npm run build) avant de mesurer`);
-      const echec = c.construire(c.repo);
-      if (echec) { suivi.err(`bench complet refusé : la construction de v2 (npm run build) a échoué : ${echec}`); return refuser(erreurs.join(' ')); }
-      io.out('banc complet : v2 construit, relance sur le dist neuf');
-      return await c.relancer(c.repo, ['bench', 'complet', ...args], { ...io.env, [ENV_CONSTRUIT]: '1' }, (cause) => { noterRefus(racine, io.now(), cause); });
-    }
+    const construit = await construireAvant({ sous: 'complet', args, io, suivi, racine, c: d.construction, refuser: () => refuser(erreurs.join(' ')) });
+    if (construit !== null) return construit;
     const code = await mesurer(args, suivi, d, racine);
     return code === 2 ? refuser(erreurs.join(' ') || 'banc refusé (code 2), cause absente du journal') : code;
   } catch (e) {
     noterRefus(racine, io.now(), `erreur : ${e instanceof Error ? e.message : String(e)}`);
     throw e;
   }
+}
+
+/**
+ * L804 : un v2/dist périmé est construit, puis `cadence2 bench <sous>` se relance sur le dist neuf ; null quand le dist est à jour (mesurer tout
+ * de suite), sinon le code à rendre. `suivi` garde les erreurs pour `refuser`. L975 : partagé par le banc complet et le banc ciblé du minuteur.
+ */
+export async function construireAvant({ sous, args, io, suivi, racine, c, refuser }: { sous: string; args: string[]; io: Io; suivi: Io; racine: string; c: Construction | undefined; refuser: () => number }): Promise<number | null> {
+  const vieux = c?.perime(c.repo);
+  if (!c || !vieux) return null;
+  const sale = c.nonCommite(c.repo); // avant toute construction : jamais de travail en cours compilé dans le dist lié (revue L804 M1)
+  if (sale) { suivi.err(`bench ${sous} refusé, v2 non construit : ${sale}`); return refuser(); }
+  if (io.env[ENV_CONSTRUIT]) { // posée par la relance : pas de seconde construction
+    suivi.err(`bench ${sous} refusé : ${vieux} (encore après la construction)`); return refuser();
+  }
+  io.out(`banc ${sous} : ${vieux.replace(/ : lancer .*$/, '')} ; construction de v2 (npm run build) avant de mesurer`);
+  const echec = c.construire(c.repo);
+  if (echec) { suivi.err(`bench ${sous} refusé : la construction de v2 (npm run build) a échoué : ${echec}`); return refuser(); }
+  io.out(`banc ${sous} : v2 construit, relance sur le dist neuf`);
+  return c.relancer(c.repo, ['bench', sous, ...args], { ...io.env, [ENV_CONSTRUIT]: '1' }, (cause) => { noterRefus(racine, io.now(), cause); });
 }
 
 /** L943 : une séquence que cette machine ne peut pas jouer est refusée avant le court, pas après deux heures de bras ; la cause, sinon null. */

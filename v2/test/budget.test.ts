@@ -166,15 +166,17 @@ describe('budget de lignes de v2/src (cause C4 de l\'échec du 07-11, R29)', () 
   // et l'attente de la remise à zéro écrite au journal, sans ligne tassée.
   // Revue L864 (M1) : run 1557 (+11), deliver 197 (-11, module absent de src/, total du noyau inchangé) : une remise à zéro de 5 h bornée à 5 h
   // (passée de peu : maintenant ; au-delà : rejetée, avec sa raison), sans ligne tassée.
+  // L975 (D-52) : bench 2412 (+136), mesure 3188 : banc ciblé (cible.ts, séquences que touche le diff de v2/), garde au seul banc complet de
+  // l'empreinte avec toutes les séquences de la racine, construction partagée du banc complet et du ciblé ; sans ligne tassée.
   // L927 : run 1617 (+60), deliver 137 (-60, module absent de src/, total du noyau inchangé) : run/creneau.ts, un run intégré écrit le créneau qu'il
   // libère et le prochain lot que cadence suivant y propose (lead.chain du dossier parent), branché dans cli.ts (finRun), sans ligne tassée.
   // L970 (D-51) : run 1665 (+48), deliver 89 (-48, module absent de src/, total du noyau inchangé) : run/union.ts, la carte, les notes de version et
   // run.union fusionnés par union au rebase du run (core.attributesFile du seul git du run, attributs de l'utilisateur recopiés), sans ligne tassée.
   // Revue L970 (M1, m1) : run 1705 (+40), deliver 49 (-40, total du noyau inchangé) : RELEASE_NOTES.md laissé à run.union, une ligne modifiée des deux
   // côtés que l'union garde deux fois dite « à relire » au journal (unionsARelire), sans ligne tassée.
-  it('les totaux sont ceux de R29 : noyau 3000, mesure 3052 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943)', () => {
+  it('les totaux sont ceux de R29 : noyau 3000, mesure 3188 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975)', () => {
     expect(Object.keys(budget).sort()).toEqual(['mesure', 'noyau']);
-    expect([budget.noyau.total, budget.mesure.total]).toEqual([3000, 3052]);
+    expect([budget.noyau.total, budget.mesure.total]).toEqual([3000, 3188]);
   });
   for (const [nom, g] of Object.entries(budget)) {
     it(`groupe ${nom} : la somme des budgets ne dépasse pas ${g.total}`, () =>

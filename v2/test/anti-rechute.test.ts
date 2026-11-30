@@ -117,6 +117,7 @@ const FLAGS_CLI: Record<string, string[]> = {
   'src/bench/juges.ts': ['output-format', 'verbose', 'model', 'permission-mode', 'disallowedTools', 'resume', 'porcelain'], // + git status --porcelain ; --verbose : stream-json des juges (revue L756, system/init)
   'src/bench/preparer.ts': ['no-hardlinks', 'format', 'is-ancestor', 'all', 'expire', 'prune', 'not'],
   'src/bench/ajouter.ts': ['format', 'reverse', 'grep', 'verify', 'name-only'],
+  'src/bench/cible.ts': ['tags', 'abbrev', 'match', 'format', 'grep', 'name-only'], // L975 : git describe --tags --abbrev=0 --match, git log --format --grep, git diff --name-only
   'src/bench/bilan.ts': ['format', 'name-only', 'is-ancestor'], // L912 : git log des commits de v2/ entre deux empreintes (revue : merge-base --is-ancestor), aucune option de cadence2
   'src/sequence/mesures.ts': ['porcelain', 'others', 'exclude-standard', 'reporter', 'outputFile', 'yes', 'reporters', 'output', 'silent', 'ignore', 'name-only', 'gitignore'], // flags git, vitest et jscpd (S2, S7 : --gitignore), aucune option de cadence2
   'src/run/run.ts': ['verify', 'show-toplevel', 'count', 'abort', 'abbrev-ref', 'short', 'ff-only', 'force', 'resume', 'session-id', 'git-path', 'continue', 'skip', 'name-only', 'diff-filter', 'is-ancestor', 'format', 'no-renames'], // git, claude --resume (reprise de la même session) et --session-id (L709 : id écrit dès le lancement) ; L722 : git status au départ du run lu par scripts/arbre-non-commite.mjs
@@ -162,7 +163,7 @@ const BUDGET_R29: Record<string, { total: number; modules: Record<string, number
   // L745 (5e passe, changement de conception) : run 845 (-1), --clore archive chaque tête du run sous refs/cadence/archive/ avant de retirer quoi que ce soit, --liste
   // ne fait qu'afficher (merge-base --is-ancestor), cadence run --archives ; patch-id, tableau de reconnaissance et --force retirés, sans ligne tassée
   // L748 : run 881 (+36), escalade.ts lit aussi les revues du lot mises en attente (.cadence/plan-en-attente.yaml), sans ligne tassée
-  mesure: { total: 3052, modules: { bench: 2276, sequence: 776 } }, // L689 : bench relevé de 800 à 984 plutôt que tassé (décision de Sylvain du 13-11) ; issue #57 : 998, bras.ts détassé, erreur nommée
+  mesure: { total: 3188, modules: { bench: 2412, sequence: 776 } }, // L689 : bench relevé de 800 à 984 plutôt que tassé (décision de Sylvain du 13-11) ; issue #57 : 998, bras.ts détassé, erreur nommée
   // L730 (D-22) : bench 1080, garde proportionnée (banc mécanique avant publication, alerte du banc complet du samedi) et complet.ts, sans ligne tassée
   // L730 (revue) : bench 1090, l'alerte ne tombe que sur un banc complet vert qui rejoue chaque rouge en attente (même séquence)
   // L730 (revue 2) : bench 1100, la garde en quatre règles (le banc rouge rejoué sur l'empreinte à publier, refus nommant les bancs à rejouer)
@@ -250,6 +251,8 @@ const BUDGET_R29: Record<string, { total: number; modules: Record<string, number
   // n'est plus relevé par le détecteur ; bench 2269 (+12), sequence 776 (+43), mesure 3045 : chemins d'une séquence portables et refusés avant tout bras s'ils sont d'un autre
   // utilisateur ou introuvables (bench complet compris), sans ligne tassée.
   // L943 (revue) : bench 2276 (+7), mesure 3052 : variables des demandes et réponses des bancs du court et des étapes, sans ligne tassée.
+  // L975 (D-52) : bench 2412 (+136), mesure 3188 : banc ciblé (bench/cible.ts : séquences que touche le diff de v2/, code du candidat suivi
+  // par ses imports), garde au seul banc complet de l'empreinte avec toutes les séquences de la racine, sans ligne tassée.
   // L865 (issue #76) : run 1540 (+62), deliver 214 (-62, module absent de src/ ; total du noyau inchangé) : run/integration.ts sérialise l'intégration
   // par dépôt (verrou dans le dossier git commun, attente bornée) et réessaie un verrou git d'un autre processus, sans ligne tassée.
   // L864 (issue #75) : run 1546 (+6), deliver 208 (-6, module absent de src/ ; total du noyau inchangé) : la limite de 5 h reconnue comme quota
@@ -305,10 +308,10 @@ function reglesC5(f: Fichiers): string[] {
   if (!/m\.candidat !== m\.reference/.test(t)) v.push('C5 : la publication accepte un candidat égal à la référence (A contre A)');
   if (!/\n\s*&& seqOk\(seqs, \(s\) => reel\(s\) && s\.vert && s\.candidat === m\.candidat && s\.modele_candidat === m\.modele_candidat\)[,;]/.test(t))
     v.push('C5 : la publication ne demande plus une séquence verte (R30)');
-  // L903 (D-39, décision de Sylvain du 26-11, docs/v2/banc.md règle 3) : une alerte du banc complet ne bloque plus la publication ; le mécanique
-  // vert (ou le banc complet vert) de l'empreinte reste exigé, et un rouge micro, mécanique ou éclair après lui refuse toujours
-  if (!/publication_ok: empreinte !== 'inconnue' && \(mecaOk \|\| completOk\) \}/.test(t)) v.push('C5 : la publication ne suit plus le seul banc mécanique ou complet vert (une alerte la bloque de nouveau, ou plus rien ne l\'exige) (L903)');
-  if (!/\(!x\.vert && !duComplet\(x\)\) \|\| x\.eclair_ok === false/.test(t)) v.push('C5 : un rouge micro, mécanique ou éclair après le mécanique vert ne refuse plus la publication (L903)');
+  // L903 (D-39, décision de Sylvain du 26-11, docs/v2/banc.md règle 3) : une alerte du banc complet d'une autre empreinte ne bloque pas la publication.
+  // L975 (D-52, Sylvain du 30-11) : seul le banc complet vert de l'empreinte publie (le mécanique ne suffit plus), avec toutes les séquences de la racine
+  if (!/publication_ok: empreinte !== 'inconnue' && completOk \}/.test(t)) v.push('C5 : la publication ne suit plus le seul banc complet vert de l\'empreinte (une alerte la bloque de nouveau, ou le mécanique suffit de nouveau, ou plus rien ne l\'exige) (L903, L975)');
+  if (!/&& \(publie\?\.sequences \?\? \[\]\)\.every\(\(id\) => seqs\.some\(/.test(t)) v.push('C5 : la publication accepte un banc complet qui n\'a pas joué toutes les séquences de la racine (L975)');
   // L730 (revues) : une alerte ne tombe que si CE banc est rejoué vert : la même séquence (même id), écrite APRÈS le rouge (revue 3 : sur toute
   // empreinte postérieure, pas seulement celle à publier)
   if (!/y\.type === 'sequence' && \(y\.sequence \?\? ''\) === \(rg\.sequence \?\? ''\)/.test(t)) v.push('C5 : une séquence rouge est levée par une autre séquence (L730, revue)');
@@ -358,13 +361,13 @@ const mutations: [string, string, string, (t: string) => string][] = [
   ['C2', "modele: 'sonnet'", 'src/bench/bras.ts', ajout("const d = { modele: 'sonnet' };")],
   ['C3', 'trois portes', 'src/bench/banc.ts', ajout('porte(1);\ngate(2);\nverifyAll(3);')],
   ['C3', 'budget porte 400', 'budget.json', remplace('"porte": 250', '"porte": 400')],
-  ['C4', 'total mesure relevé', 'budget.json', remplace('"total": 3052', '"total": 3061')],
+  ['C4', 'total mesure relevé', 'budget.json', remplace('"total": 3188', '"total": 3197')],
   ['C4', 'total noyau relevé', 'budget.json', remplace('"total": 3000', '"total": 3500')],
   ['C4', 'budget sequence relevé', 'budget.json', remplace('"sequence": 776', '"sequence": 900')],
   ['C4', 'budget plan relevé sous le total', 'budget.json', remplace('"plan": 350', '"plan": 1000')],
   ['C4', 'budget hooks relevé (R32)', 'budget.json', remplace('"hooks": 485', '"hooks": 490')],
   ['C4', 'hooks déplacé dans la mesure', 'budget.json', (t) => t.replace('"deliver": 276, "hooks": 485', '"deliver": 276').replace('"sequence": 776', '"sequence": 776, "hooks": 485')],
-  ['C4', 'module sans budget R29', 'budget.json', remplace('"bench": 2276', '"bench": 2276, "outil": 100')],
+  ['C4', 'module sans budget R29', 'budget.json', remplace('"bench": 2412', '"bench": 2412, "outil": 100')],
   ['C4', 'groupe de budget ajouté', 'budget.json', remplace(/\n}\s*$/, ',\n  "autre": { "total": 900, "modules": {} }\n}')],
   ['C4', "option(reste,'zzz') sans entrée", 'src/bench/cli.ts', remplace("option(reste, 'taille')", "option(reste, 'zzz')")],
   ['C4', 'chemin options.json inexistant', 'options.json', remplace('"bench --juge": "docs/v2/2026-11-07-cadence-2-design.md"', '"bench --juge": "docs/v2/mesures/rien.md"')],
@@ -399,9 +402,10 @@ const mutations: [string, string, string, (t: string) => string][] = [
   ['C5', 'séquence : pièces lues neutralisé', 'src/sequence/verdict.ts', remplace('lc.entieres === lc.t)', 'lc.entieres >= 0)')],
   ['C5', 'séquence : pente non mesurée verte', 'src/sequence/verdict.ts', remplace("'non mesuré', `≤ ${ref}`, false)", "'non mesuré', `≤ ${ref}`, true)")],
   ['C5', 'publication sans séquence', 'src/bench/verdict.ts', remplace(/\n\s*&& seqOk\([^\n]*\);/, ';')],
-  ['C5', 'alerte du banc complet de nouveau bloquante (L903)', 'src/bench/verdict.ts', remplace("empreinte !== 'inconnue' && (mecaOk || completOk)", "empreinte !== 'inconnue' && enAttente.length === 0 && (mecaOk || completOk)")],
-  ['C5', 'publication sans banc mécanique ni complet vert (L903)', 'src/bench/verdict.ts', remplace("empreinte !== 'inconnue' && (mecaOk || completOk)", "empreinte !== 'inconnue'")],
-  ['C5', 'mécanique rouge après le vert ignoré (L903)', 'src/bench/verdict.ts', remplace('(!x.vert && !duComplet(x)) || x.eclair_ok === false', 'x.eclair_ok === false')],
+  ['C5', 'alerte du banc complet de nouveau bloquante (L903)', 'src/bench/verdict.ts', remplace("empreinte !== 'inconnue' && completOk }", "empreinte !== 'inconnue' && enAttente.length === 0 && completOk }")],
+  ['C5', 'publication sans banc complet vert (L975)', 'src/bench/verdict.ts', remplace("empreinte !== 'inconnue' && completOk }", "empreinte !== 'inconnue' }")],
+  ['C5', 'le mécanique publie de nouveau (L975)', 'src/bench/verdict.ts', remplace("empreinte !== 'inconnue' && completOk }", "empreinte !== 'inconnue' && (mecaOk || completOk) }")],
+  ['C5', 'banc complet sans toutes les séquences de la racine (L975)', 'src/bench/verdict.ts', remplace(/\n\s*&& \(publie\?\.sequences[^\n]*/, '')],
   ['C5', 'séquence rouge levée par une autre séquence (L730, revue)', 'src/bench/verdict.ts', remplace(" && (y.sequence ?? '') === (rg.sequence ?? '')", '')],
   ['C5', 'banc rouge levé par un vert d\'avant lui (L730, revue 3)', 'src/bench/verdict.ts', remplace('h.slice(h.indexOf(rg) + 1).filter(duComplet)', 'h.filter(duComplet)')],
   ['C5', 'séquence : || true sur le every final', 'src/sequence/verdict.ts', remplace('x.ok || !x.bloquant)', 'x.ok || !x.bloquant || true)')],

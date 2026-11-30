@@ -185,7 +185,7 @@ export function cmdLead(c: EarlyCtx): number {
     // … et une tâche locale (L519) au-delà de son délai : le dépôt reste verrouillé, le tour le dit au lieu de le libérer en silence
     // … puis la jauge hebdo publiée par la bande cadence-hud (⚠ au-delà de 80 %) et les runs de cadence run en quota avec leur reprise (L700, D-15)
     const roots = tourRoots(parent, depth);
-    // … puis l'alerte de la garde de publication (L730, D-22) : un banc complet du samedi rouge, ou manqué, fait revenir la garde au banc complet
+    // … puis l'alerte de la garde de publication (L730, D-22) : un banc complet rouge (avant une publication depuis L975) ou un banc ciblé rouge, à rejouer
     for (const l of [...expiredHoldLines(io.now()), ...localOverdueLines(roots, io.now()), ...tourQuotaLines(io.env, roots, io.now().getTime()), ...tourBancLines(roots, io.env)]) io.out(l);
     // … puis ce que cadence suivant rendrait (L931) : le même calcul sur les lignes du tour, dépôts tenus sautés, lot en cours sans run ni commit d'abord
     io.out(suivantLine(suivant(parent, today, { cap, env: io.env, now: io.now(), entries })));

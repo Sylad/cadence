@@ -322,9 +322,12 @@ function steps(p: Planned, files: string[], branch: string): string[] {
  * 10-11 (décision de Sylvain) : le dernier passage seul ne distingue pas deux bras identiques (banc court A contre A rouge à ×2,2) ;
  * à défaut de banc vert, un dossier de publication versionné (`docs/v2/publications/<version>.md`) qui cite l'empreinte exacte
  * et les mesures bras par bras (critères du candidat, cumul sur ≥ 3 comparaisons) vaut décision. Le cumul automatique viendra avec L689.
- * L730 (D-22) : la garde est proportionnée ; `verifier-publication` se contente du banc mécanique (≈ 30 min).
- * L903 (D-39, Sylvain du 26-11) : un banc complet rouge ne bloque plus ; son alerte (lignes ⚠ de `verifier-publication`) est rendue pour que
- * `cadence release` l'affiche avec les bancs à rejouer au banc complet du week-end (quatre règles, docs/v2/banc.md).
+ * L730 (D-22) : la garde est proportionnée ; `verifier-publication` se contentait du banc mécanique (≈ 30 min).
+ * L903 (D-39, Sylvain du 26-11) : un banc complet rouge d'une autre empreinte ne bloque plus ; son alerte (lignes ⚠ de `verifier-publication`)
+ * est rendue pour que `cadence release` l'affiche avec les bancs à rejouer (quatre règles, docs/v2/banc.md).
+ * L975 (D-52, Sylvain du 30-11 : le banc a pris 29 % du quota sur 120 h) : la porte de publication est seule à déclencher le banc complet ; une
+ * version 2.x demande le banc complet vert de son empreinte de v2 (court avec juges et chaque séquence), une fois par version de v2. Le refus de
+ * `verifier-publication` donne la commande ; une release qui ne change pas v2 garde le banc complet de la précédente.
  * Rend les lignes ⚠ de la garde quand la publication est permise ; lève sinon.
  */
 export function gardeBancV2(version: string, verifier: () => { code: number; sortie: string }, dossier?: (version: string) => string | undefined): string[] {
@@ -403,7 +406,7 @@ export function release(rest: string[], dryRun: boolean, root: string, today: Da
   const branch = inGit('la lecture de la branche', () => currentBranch(root)) ?? 'main';
 
   out(`${dryRun ? 'release (--dry-run, rien n\'est écrit)' : 'release'} : ${p.current} → ${p.version}`);
-  alertesBanc.forEach((a) => out(`  ${a}`)); // L903 : l'alerte du banc complet ne bloque plus, elle se lit ici
+  alertesBanc.forEach((a) => out(`  ${a}`)); // L903 : l'alerte d'un banc complet d'une autre empreinte ne bloque pas, elle se lit ici
   for (const x of p.autres) out(`  ${x}`);
   for (const f of p.files) out(releaseFileLine(f, { version: p.version, today, removes: p.removes, dryRun }));
   if (!dryRun) {

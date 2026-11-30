@@ -100,7 +100,7 @@ describe('L804 : un échec du banc complet se voit au tour du lead, avec sa caus
     const io = ioTest({ BENCH_ROOT: r, HOME: r });
     expect(await bench(['statut'], io, dossierTemp('l804-repo-'))).toBe(0);
     const ligne = io.sortie.find((l) => l.includes('non joué'));
-    expect(ligne).toBe(`⚠ banc complet du 2026-11-21T11:04:00.000Z non joué : ${cause} ; corriger puis relancer « cadence2 bench complet » (journal : ~/bench-cadence/complet.log)`);
+    expect(ligne).toBe(`⚠ banc complet ou ciblé du 2026-11-21T11:04:00.000Z non joué : ${cause} ; corriger puis relancer « cadence2 bench complet » avant une publication, ou « cadence2 bench cible » (journaux : ~/bench-cadence/complet.log, cible.log)`);
     // le tour du lead reprend les ⚠ qui nomment le banc complet (bench-tour.ts)
     const projet = dossierTemp('l804-projet-'); mkdirSync(join(projet, 'v2', 'bin'), { recursive: true }); mkdirSync(join(projet, 'v2', 'dist'));
     writeFileSync(join(projet, 'v2', 'bin', 'cadence2.js'), ''); writeFileSync(join(projet, 'v2', 'dist', 'cli.js'), '');

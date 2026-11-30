@@ -41,3 +41,9 @@ export const lireReponses = (b: Banc) => remplir(readFileSync(join(b.dir, 'repon
 /** Pièces du banc (`bancs/<id>/pieces/`, sous-dossiers compris), chemins absolus triés ; aucune sans le dossier. L736 : données au bras comme au banc séquence, l'aiguillage de cadence run en dépend. */
 export const piecesBanc = (b: Banc): string[] => { const d = join(b.dir, 'pieces');
   return existsSync(d) ? readdirSync(d, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name)).sort() : []; };
+
+/** Les séquences de la racine (`<racine>/sequences/<id>/`), dans l'ordre des noms : celles du banc complet, et celles qu'exige la garde (L975). */
+export const sequencesDe = (racine: string): string[] => {
+  const d = join(racine, 'sequences');
+  return existsSync(d) ? readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort() : [];
+};

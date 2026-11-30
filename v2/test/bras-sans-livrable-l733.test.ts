@@ -190,9 +190,13 @@ describe('garde : un passage non mesurable n\'est ni vert ni rouge (L733)', () =
     bancs: ['1-a', '3-b', '7-c'], hebdo: false, frais: 0, vert: true, rouges: [], niveau: 'mecanique', ...o });
   const nm = l({ date: '2026-11-15T16:00:00Z', vert: false, rouges: ['bras qui ont livré le travail'], non_mesurable: ['7-c'] });
   const s = (h: string[]) => statut(h, now, 'e1', { 'cadence-run': 'opus', A: 'opus' }, PUBLIE);
-  it('après un mécanique vert, un non mesurable ne retire pas la publication ; seul, il ne la donne pas', () => {
-    expect(s([l(), nm]).publication_ok).toBe(true);
-    expect(s([nm]).publication_ok).toBe(false);
+  it('après un banc complet vert (L975), un court non mesurable ne retire pas la publication ; seul, il ne la donne pas', () => {
+    const complet = [l({ niveau: undefined }), l({ niveau: undefined, type: 'sequence', sequence: 's', run: 'r1', repetition: 1, repetitions: 1, bancs: ['s'] })];
+    const nmCourt = l({ niveau: undefined, date: '2026-11-15T16:00:00Z', vert: false, rouges: ['bras qui ont livré le travail'], non_mesurable: ['7-c'] });
+    expect(s([...complet, nmCourt]).publication_ok).toBe(true);
+    expect(s([...complet, nm]).publication_ok).toBe(true);
+    expect(s([nmCourt]).publication_ok).toBe(false);
+    expect(s([l(), nm]).publication_ok).toBe(false); // le mécanique ne publie plus (L975)
   });
   it('revue 1 de L733 : vert, puis suite rouge sur un banc mesuré avec un autre banc non livré → la publication tombe', () => {
     const me = (bras: string, banc: string): Mesure => ({ bras, banc, debut: '', fin: '', duree_s: 100, tokens: 0, cout_usd: 0, questions: 0, questions_texte: [], sessions: [], echec: null });

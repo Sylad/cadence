@@ -1,5 +1,6 @@
-// L730 (D-22) : l'alerte de la garde de publication dans le tour du lead. La garde est proportionnée (banc mécanique avant une publication,
-// banc complet le samedi) ; un banc complet rouge, ou un samedi manqué, se lit au tour, sans attendre la prochaine release.
+// L730 (D-22) : l'alerte de la garde de publication dans le tour du lead ; un banc complet rouge se lit au tour, sans attendre la prochaine release.
+// L975 (D-52) : le banc complet ne tourne plus qu'avant une publication (la garde l'exige pour l'empreinte de v2) ; le reste du temps, le banc
+// ciblé (séquences que touche le diff de v2/) lève les mêmes alertes. Plus de ligne « samedi manqué » : `bench statut` ne l'écrit plus.
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';

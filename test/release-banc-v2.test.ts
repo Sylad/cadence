@@ -29,13 +29,13 @@ describe('garde de publication 2.x', () => {
     expect(gardeBancV2('2.0.0', () => ({ code: 0, sortie: 'banc vert' }))).toEqual([]);
   });
   // L903 (D-39, Sylvain du 26-11) : une alerte du banc complet ne bloque plus ; verifier-publication rend 0 et l'alerte suit en ⚠, que la garde rend.
-  it('2.0.0, mécanique vert pendant une alerte : permis, et la ligne ⚠ est rendue pour cadence release', () => {
-    const sortie = "banc mécanique ou complet vert sur l'empreinte 5194fed874a1\n⚠ banc complet rouge le 2026-11-22 sur l'empreinte e0 (séquence Y) : ne bloque pas la publication (L903) ; à rejouer vert au banc complet du week-end : sequence Y\n";
-    expect(gardeBancV2('2.0.0', () => ({ code: 0, sortie }))).toEqual(["⚠ banc complet rouge le 2026-11-22 sur l'empreinte e0 (séquence Y) : ne bloque pas la publication (L903) ; à rejouer vert au banc complet du week-end : sequence Y"]);
+  it('2.0.0, banc complet vert pendant une alerte d\'une autre empreinte : permis, et la ligne ⚠ est rendue pour cadence release', () => {
+    const sortie = "banc complet vert sur l'empreinte 5194fed874a1\n⚠ banc complet rouge le 2026-11-22 sur l'empreinte e0 (séquence Y) : ne bloque pas la publication d'une version corrigée (L903) ; à rejouer vert, sur la version corrigée ou une suivante, au banc complet de la prochaine publication (ou au banc ciblé s'il touche la séquence, L975) : sequence Y\n";
+    expect(gardeBancV2('2.0.0', () => ({ code: 0, sortie }))).toEqual(["⚠ banc complet rouge le 2026-11-22 sur l'empreinte e0 (séquence Y) : ne bloque pas la publication d'une version corrigée (L903) ; à rejouer vert, sur la version corrigée ou une suivante, au banc complet de la prochaine publication (ou au banc ciblé s'il touche la séquence, L975) : sequence Y"]);
   });
-  it('2.0.0, alerte en cours sans mécanique vert : refus (code 1), l\'alerte dans le message', () => {
-    const sortie = "publication refusée sur l'empreinte 5194fed874a1 : il faut le dernier banc mécanique (1, 3 et 7) vert\n⚠ banc complet rouge le 2026-11-22 sur l'empreinte e0 (séquence Y) : ne bloque pas la publication (L903)\n";
-    expect(() => gardeBancV2('2.0.0', () => ({ code: 1, sortie }), () => undefined)).toThrow(/il faut le dernier banc mécanique.*⚠ banc complet rouge/s);
+  it('2.0.0, alerte en cours sans banc complet vert (L975) : refus (code 1), l\'alerte dans le message', () => {
+    const sortie = "publication refusée sur l'empreinte 5194fed874a1 : il faut le banc complet vert (L975 : le mécanique ne suffit plus), le court avec juges (1, 3 et 7)\n⚠ banc complet rouge le 2026-11-22 sur l'empreinte e0 (séquence Y) : ne bloque pas la publication (L903)\n";
+    expect(() => gardeBancV2('2.0.0', () => ({ code: 1, sortie }), () => undefined)).toThrow(/il faut le banc complet vert.*⚠ banc complet rouge/s);
   });
 });
 
@@ -62,12 +62,12 @@ describe('release() de bout en bout', () => {
     expect(() => release(['major'], true, dir, '2026-11-07' as Day, () => {})).toThrow(/banc vert/);
     expect(readFileSync(join(dir, '.banc-appele'), 'utf8')).toContain('bench verifier-publication');
   });
-  it('major, mécanique vert pendant une alerte (L903) : le dry-run passe et affiche la ligne ⚠ sous la ligne de version', () => {
-    const dir = fixture(0, "console.log(\"banc mécanique ou complet vert sur l'empreinte test\");\nconsole.log('⚠ banc complet rouge le 2026-11-22 sur l\\'empreinte e0 (banc court) : ne bloque pas la publication (L903) ; à rejouer vert au banc complet du week-end : court');\n");
+  it('major, banc complet vert pendant une alerte d\'une autre empreinte (L903, L975) : le dry-run passe et affiche la ligne ⚠ sous la ligne de version', () => {
+    const dir = fixture(0, "console.log(\"banc complet vert sur l'empreinte test\");\nconsole.log('⚠ banc complet rouge le 2026-11-22 sur l\\'empreinte e0 (banc court) : ne bloque pas la publication d\\'une version corrigée (L903) ; à rejouer vert, sur la version corrigée ou une suivante, au banc complet de la prochaine publication (ou au banc ciblé s\\'il touche la séquence, L975) : court');\n");
     const out: string[] = [];
     expect(release(['major'], true, dir, '2026-11-07' as Day, (l) => out.push(l))).toBe(0);
     const i = out.findIndex((l) => l.includes('→ 2.0.0'));
-    expect(out[i + 1]).toBe("  ⚠ banc complet rouge le 2026-11-22 sur l'empreinte e0 (banc court) : ne bloque pas la publication (L903) ; à rejouer vert au banc complet du week-end : court");
+    expect(out[i + 1]).toBe("  ⚠ banc complet rouge le 2026-11-22 sur l'empreinte e0 (banc court) : ne bloque pas la publication d'une version corrigée (L903) ; à rejouer vert, sur la version corrigée ou une suivante, au banc complet de la prochaine publication (ou au banc ciblé s'il touche la séquence, L975) : court");
   });
   it('major avec un banc vert : le dry-run passe, le banc a été appelé, la ligne → 2.0.0 est sortie', () => {
     const dir = fixture(0);

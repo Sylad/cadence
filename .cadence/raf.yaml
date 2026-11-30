@@ -5452,6 +5452,9 @@ lots:
     estimate: 1
     created: 2026-11-30
     started: 2026-11-30
+    tasks:
+      - { id: t1, title: "cadence perf : lotsPlafond ne compte que les runs rendus en plafond-cout (pas un --modele opus explicite au-dessus du plafond, src/perf-escalade.ts:53) ; commentaires v2/src/run/plafond.ts → fichier réel (scripts/regeneration.mjs:8, v2/src/run/run.ts:58) ; test d'un run sans cout_usd", status: todo }
+    review: { date: 2026-11-30, verdict: "conforme — revue Opus (tmp/lead/revue-L971.md) : cumul, deux points d'application, budget noyau et tests justes ; 3 mineurs en sous-tâche : perf-escalade.ts:53 compte un --modele opus au-dessus du plafond comme rendu, 2 commentaires citent v2/src/run/plafond.ts inexistant, run sans cout_usd non testé", commit: 94fe9ce2d69aaffcf79fdc2070b9b0fca149a11d }
   - id: L972
     title: "Une version stable de cadence par semaine au lieu d'une par jour (avis pro D-30 du 30-11 : 22 versions du 10 au 29-11) : canal stable hebdo pour le compte pro, correctifs bloquants à part — mesure : montées par semaine côté pro, incidents dus à une version"
     status: todo
@@ -5495,11 +5498,12 @@ lots:
     created: 2026-11-30
   - id: L978
     title: "Garde de push : un article multi-dépôt « L<n> <projet> » est jugé sur le L<n> du dépôt courant, pas sur celui du projet cité"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-11-30
     notes:
       - { date: 2026-11-30, text: "Vécu 30-11 18 h 35 : l'article claude-code-codex 3a0e039 « content(L41 avatar-pandora) » refusé au push (L41 sans verdict postérieur) alors que la revue conforme est notée sur L41 d'avatar-pandora ; la garde a pris le L41 propre à claude-code-codex (done le 25-10). L205 et L271 sont passés car claude-code-codex n'a pas ces numéros. Attendu : un sujet qui cite « L<n> <projet> » (projet frère) lit le verdict dans le plan de ce projet. Mesure : zéro refus à tort sur un article multi-dépôt ; test avec collision de numéro." }
+    started: 2026-11-30
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

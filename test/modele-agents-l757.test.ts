@@ -28,13 +28,6 @@ describe('L757 — modèle des agents du plugin', () => {
     expect(readFileSync(join(dest, 'cadence-livreur.md'), 'utf8')).toMatch(/^model: sonnet$/m);
   });
 
-  it('une étape d\'orchestrate garde son --model : la définition passée à --agents ne porte pas de modèle', () => {
-    const agents = readAgents(join(root, 'agents'));
-    const spec = { kind: 'precheck', brief: 'b', schema: {}, model: 'sonnet', agent: 'precheck-reader', sessionId: 's', permissionMode: 'auto', addDirs: [] } as unknown as Parameters<typeof buildArgs>[0];
-    const args = buildArgs(spec, agents);
-    expect(args[args.indexOf('--model') + 1]).toBe('sonnet');
-    expect(JSON.parse(args[args.indexOf('--agents') + 1])['precheck-reader']).not.toHaveProperty('model');
-  });
 });
 
 const ts = (m: number) => new Date(Date.UTC(2026, 10, 16, 12, m)).toISOString();

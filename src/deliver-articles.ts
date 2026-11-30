@@ -56,7 +56,7 @@ export function refreshArticles(ctx: DeliveredCtx, ids: string[], sha: string): 
         state = `commit du plan refusé (${(e as Error).message}), plan modifié, à commiter`;
       }
     }
-    for (const id of r.opened) ctx.out(`article à rafraîchir : ${id} « ${plan.lot(id).title} » ouvert (${state}) — à jouer dans une vague ordinaire`);
+    for (const id of r.opened) ctx.out(`article à rafraîchir : ${id} « ${plan.lot(id).title} » ouvert (${state}) — à jouer avec cadence run`);
     for (const id of r.noted) ctx.out(`article à rafraîchir : ${id} déjà ouvert, titres livrés ajoutés en note (${state})`);
     for (const m of r.manual) ctx.out(`article à rafraîchir : ${m}`);
   } catch (e) {

@@ -15,12 +15,4 @@ describe('étape spec back : agents', () => {
     expect(mode).toMatch(/`raf review`/);
   });
 
-  it('spec-writer décrit la fiche back : sujet, cas, contrats, sousSeuil sans comportement ; acceptance-writer, les contrats', () => {
-    const w = readAgents(AGENTS_DIR)['spec-writer'];
-    expect(w.prompt).toMatch(/back|behaviour/i);
-    expect(w.prompt).toContain('sujet');
-    expect(w.prompt).toContain('contrats');
-    const a = readAgents(AGENTS_DIR)['acceptance-writer'];
-    expect(a.prompt).toContain('contrats[]');
-  });
 });

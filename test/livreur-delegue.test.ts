@@ -331,12 +331,9 @@ describe('skills/lead/SKILL.md et documentation — livreur délégué (L439)', 
     expect(lead).toMatch(/counts in the cap of subagents/)
   })
 
-  it('R11 — skills/lead/SKILL.md dit que seuls livreurs et sous-agents bloquent un nouveau livreur, pas les sessions de vague', () => {
-    expect(lead).toMatch(/only another `livreur` or another subagent blocks a new one; the sessions of a running wave do not/i)
-  })
-
-  it('R11 — skills/lead/SKILL.md interdit de lancer un livreur pendant une intégration de la vague', () => {
-    expect(lead).toMatch(/never launch a `livreur` while the wave integrates a lot \(`cadence lead tour` shows it\)/i)
+  it('R11 — skills/lead/SKILL.md dit que seuls livreurs et sous-agents bloquent un nouveau livreur, pas un cadence run vivant (L856 : plus de vague)', () => {
+    expect(lead).toMatch(/only another `livreur` or another subagent blocks a new one; a live `cadence run` does not/i)
+    expect(lead).not.toMatch(/while the wave integrates/i)
   })
 
   it('R12 — skills/lead/SKILL.md ne dit plus que la livraison est jamais faite par un sous-agent', () => {

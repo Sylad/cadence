@@ -1,5 +1,5 @@
 // Les étapes de la porte complète d'un projet (L786, revue r1 M1) : une seule définition pour `cadence verify --gate` (src/verify-gate.ts, src/config.ts)
-// et la porte de `cadence run` (v2/src/run/run.ts). `orchestrate.build`, puis `orchestrate.test` (les tests lisent ce que le build produit), le test en
+// et la porte de `cadence run` (v2/src/run/run.ts). `porte.build`, puis `porte.test` (les tests lisent ce que le build produit), le test en
 // chaîne ou en parties (L512 : chaque partie dans son dossier, `cd <dir> && <run>`). Le 19-11, la porte du run ne gardait que `test` en chaîne : sur un projet
 // à test en parties (warhammer40k), un run ne jouait que le build, et depuis L786 son vert valait verdict au push sans qu'aucun test ait tourné.
 // JavaScript sans dépendance, comme scripts/verdicts-porte.mjs : src et v2 l'importent hors de leur rootDir.
@@ -27,7 +27,7 @@ function lireReplay(v, dir) {
   return { replay: v.trim() };
 }
 
-/** Une partie de `orchestrate.test` (`vus` : les dossiers déjà lus) : `{ partie }` ou `{ refus }`. */
+/** Une partie de `porte.test` (`vus` : les dossiers déjà lus) : `{ partie }` ou `{ refus }`. */
 function lirePartie(item, vus) {
   if (typeof item !== 'object' || item === null || Array.isArray(item)) return { refus: 'test : chaque partie doit être un objet { dir, run, replay? }' };
   const inconnue = Object.keys(item).find((k) => !CLES_PARTIE.includes(k));
@@ -42,7 +42,7 @@ function lirePartie(item, vus) {
 }
 
 /**
- * Lecture de `orchestrate.test` (contrat A1 de L512) : `{ porte }` — la chaîne sans ses blancs, ou la liste des parties validées — ou `{ refus }`, ce qui
+ * Lecture de `porte.test` (contrat A1 de L512) : `{ porte }` — la chaîne sans ses blancs, ou la liste des parties validées — ou `{ refus }`, ce qui
  * est refusé (src/config.ts en fait l'erreur de cadence.yaml ; la porte d'un run ne joue alors rien et ne note aucun verdict).
  */
 export function lirePorteTest(brut) {

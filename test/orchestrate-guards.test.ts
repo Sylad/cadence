@@ -33,7 +33,7 @@ describe('garde-fous sous CADENCE_ORCHESTRATED', () => {
     for (const argv of [['done', 'L1'], ['ux', 'L1', 'ok'], ['review', 'L1', 'ok'], ['review', 'enable']]) {
       const r = await cli(dir, env, ...argv);
       expect(r.code, argv.join(' ')).toBe(2);
-      expect(r.err).toContain('refusé pendant une vague orchestrée');
+      expect(r.err).toContain('refusé dans une session de run');
     }
     expect((await cli(dir, {}, 'list', '--status', 'doing')).out).toContain('L1');
     // le reste de raf (lecture, note, commits) n'est pas concerné
@@ -45,7 +45,7 @@ describe('garde-fous sous CADENCE_ORCHESTRATED', () => {
     const dir = await project();
     const r = await cli(dir, { CADENCE_ORCHESTRATED: 'w1' }, 'deliver', '--dry-run');
     expect(r.code).toBe(2);
-    expect(r.err).toContain('refusé pendant une vague orchestrée');
+    expect(r.err).toContain('refusé dans une session de run');
   });
 
   // L853 (retrait des vagues R4) : seule une tâche locale du lead (`local:<lot>`, L519) pose encore le verrou du dépôt ; les cas « verrou vivant :

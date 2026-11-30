@@ -16,58 +16,9 @@ const entre = (t: string, a: string, b?: string) => t.slice(t.indexOf(a), b ? t.
 const plat = (s: string) => s.replace(/\s+/g, ' ');
 
 const ux = read('agents/ux-reviewer.md');
-const writer = read('agents/spec-writer.md');
 const grille = entre(ux, '## Delivery grid');
 const courte = entre(ux, '## Short reply', '## Delivery grid');
 const tools = (t: string) => t.match(/^tools: .*$/m)![0];
-
-describe('R1/R2/R3 — jetons sémantiques, on-*, rampe de la charte', () => {
-  it('R1 — spec-writer.md exige un jeton sémantique et son on-* pour chaque couleur ajoutée', () => {
-    const t = plat(writer);
-    expect(t).toMatch(/semantic token named by its role/);
-    expect(t).toContain('on-<role>');
-    expect(t).toMatch(/colour added without its `on-\*` token is a defect of the spec/);
-  });
-  it('R2 — spec-writer.md demande une rampe tirée de la couleur de marque de la charte', () => {
-    expect(plat(writer)).toMatch(/ramp drawn from the charter's brand colour \(same hue, stepped lightness\)/);
-  });
-  it('R2 — spec-writer.md ne nomme aucune palette externe', () => {
-    expect(plat(writer)).toMatch(/imports no external palette/);
-    for (const s of ['Tailwind', 'Material', 'Radix', 'Bootstrap', 'Open Color']) expect(writer, s).not.toContain(s);
-  });
-  it('R3 — spec-writer.md garde « reuse what exists » et interdit un jeton en double', () => {
-    expect(writer).toContain('reuse what exists');
-    expect(plat(writer)).toMatch(/role already covered by a token of the charter keeps that token[^.]*no duplicate token/);
-  });
-  it('R3 — un jeton existant n’apparaît pas dans la liste des jetons créés de contraste.md', () => {
-    const t = plat(writer);
-    expect(t).toMatch(/`contraste\.md` has two lists: the tokens created, and the existing pairs measured/);
-    expect(t).toMatch(/an existing token appears only in the second/);
-  });
-});
-
-describe('R4/R5 — rapport de contraste', () => {
-  it('R4 — spec-writer.md exige contraste.md, une ligne par paire, seuil 4,5:1', () => {
-    const t = plat(writer);
-    expect(t).toContain('contraste.md');
-    expect(t).toMatch(/one line per token \/ on-token pair[^.]*both values[^.]*ratio[^.]*WCAG 2\.2[^.]*relative luminance[^.]*`ok` or `non`/);
-    expect(t).toMatch(/at least 4\.5:1/);
-    expect(t).toMatch(/change the step of the ramp, never the text size/);
-  });
-  it('R4 — une paire à 4,49:1 est nommée non conforme par la consigne, une paire à 4,5:1 conforme', () => {
-    const t = plat(writer);
-    expect(t).toMatch(/4\.49:1 is `non`/);
-    expect(t).toMatch(/4\.5:1 is `ok`/);
-  });
-  it('R5 — spec-writer.md interdit d’inventer une rampe sans couleur de marque', () => {
-    expect(plat(writer)).toMatch(/no CSS variable and no brand colour[^.]*invent no ramp/);
-  });
-  it('R5 — spec-writer.md demande de mesurer les valeurs existantes dans ce cas', () => {
-    const t = plat(writer);
-    expect(t).toMatch(/measure the existing values in `contraste\.md`/);
-    expect(t).toMatch(/write the absence of a coloured charter in the sheet/);
-  });
-});
 
 describe('R6/R7 — grille avant livraison', () => {
   it('R6 — ux-reviewer.md contient les cinq points de la grille et les quatre largeurs', () => {
@@ -139,16 +90,6 @@ describe('R8/R9/R10 — tics d’IA', () => {
 });
 
 describe('R11/R12 — pas de catalogue de styles, attribution', () => {
-  it('R11 — spec-writer.md et ux-reviewer.md interdisent un catalogue de styles génériques sur une app à charte', () => {
-    for (const t of [writer, grille]) expect(plat(t)).toMatch(/never (propose|proposes?), draws? or blames? a (generic )?style from a catalogue/);
-    for (const t of [writer, grille]) expect(plat(t)).toMatch(/no charter[^.]*follow the existing values and say so/);
-  });
-  it('R11 — aucun des deux agents ne liste de noms de styles (glassmorphism, brutalisme…)', () => {
-    for (const s of ['glassmorphism', 'brutalis', 'neumorphism', 'neomorphism', 'skeuomorph', 'claymorphism', 'bento', 'aurora', 'cyberpunk', 'retro-futur']) {
-      expect(writer.toLowerCase(), s).not.toContain(s);
-      expect(ux.toLowerCase(), s).not.toContain(s);
-    }
-  });
   it('R12 — ux-reviewer.md contient « detect.mjs », « Apache-2.0 » et « NOTICE » auprès des règles', () => {
     const t = plat(grille);
     for (const s of ['detect.mjs', 'Apache-2.0', 'NOTICE']) expect(t, s).toContain(s);
@@ -181,10 +122,6 @@ describe('R11/R12 — pas de catalogue de styles, attribution', () => {
     expect(read('LICENSE')).toMatch(/^MIT License/);
     expect(JSON.parse(read('package.json')).license).toBe('MIT');
   });
-  it('R12 — aucun fichier de agents/ ni de templates/orchestrate/ ne contient les chaînes interdites de L448 R8', () => {
-    const fichiers = [...readdirSync(join(root, 'agents')).map((f) => `agents/${f}`), ...readdirSync(join(root, 'templates/orchestrate')).map((f) => `templates/orchestrate/${f}`)];
-    for (const f of fichiers) for (const s of ['knowledge-work-plugins', 'design-critique', 'ux-copy', 'accessibility-review', 'Anthropic']) expect(read(f), `${f} : ${s}`).not.toContain(s);
-  });
 });
 
 describe('R13/R14/R15 — formats inchangés, installation, documentation', () => {
@@ -195,10 +132,6 @@ describe('R13/R14/R15 — formats inchangés, installation, documentation', () =
     const doc = parse(read('templates/fiche.yaml')) as Record<string, unknown>;
     expect(Object.keys(doc)).toEqual(['ecran', 'etats', 'champs', 'regles', 'actions']);
     expect(checkFiche(doc)).toEqual([]);
-  });
-  it('R13 — le front matter tools des deux agents est identique à celui d’avant', () => {
-    expect(tools(ux)).toBe('tools: Read, Grep, Glob, Bash, mcp__playwright, mcp__plugin_playwright_playwright');
-    expect(tools(writer)).toBe('tools: Read, Write, Edit, Grep, Glob, Bash');
   });
   it('R14 — agent installé puis modifié à la main : réinstallation sans --force échoue (code 2) et la copie reste intacte', async () => {
     const dir = tempDir();
@@ -222,7 +155,6 @@ describe('R13/R14/R15 — formats inchangés, installation, documentation', () =
     expect(readFileSync(cible, 'utf8')).toBe(ancien);
     installAgents(AGENTS_DIR, dest, true);
     expect(readFileSync(cible, 'utf8')).toContain('## Delivery grid');
-    expect(readFileSync(join(dest, 'cadence-spec-writer.md'), 'utf8')).toContain('on-<role>');
   });
   it('R15 — CHANGELOG.md, section Unreleased, nomme on-*, contraste.md, la grille et les tics d’IA', () => {
     const s = changelogSectionOf(read('CHANGELOG.md'), 'L513');

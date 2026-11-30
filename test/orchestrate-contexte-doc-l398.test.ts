@@ -10,15 +10,6 @@ const paragraphe = () => /\*\*Context of a session \(L398\)\*\*[^\n]*/.exec(lire
 const ligne = () => lire('CHANGELOG.md').split('\n').find((l) => l.includes('(L398)')) ?? '';
 
 describe('L398 — la mesure, la doc et le CHANGELOG décrivent la désactivation des plugins', () => {
-  it('L398 — les trois documents nomment enabledPlugins, --settings, CLAUDE_CONFIG_DIR et les chiffres mesurés du premier tour', () => {
-    for (const texte of [mesure(), paragraphe(), ligne()]) {
-      expect(texte).toMatch(/enabledPlugins/);
-      expect(texte).toMatch(/--settings/);
-      expect(texte).toMatch(/CLAUDE_CONFIG_DIR/);
-      expect(texte).toMatch(/42[  ]?541/);
-      expect(texte).toMatch(/38[  ]?330/);
-    }
-  });
 
   it('L398 — la mesure consigne la vérification réelle (hook de démarrage non enregistré, skills disparus) et dit que −29 % ne vaut plus', () => {
     const m = mesure();
@@ -27,11 +18,4 @@ describe('L398 — la mesure, la doc et le CHANGELOG décrivent la désactivatio
     expect(m).toMatch(/−29 %[^\n]*ne vaut plus/);
   });
 
-  it('L398 — la doc et le CHANGELOG ne décrivent plus la conception abandonnée : ni --setting-sources ni fichier user-settings.json ; tout le reste des réglages reste', () => {
-    for (const texte of [paragraphe(), ligne()]) {
-      expect(texte).not.toMatch(/setting-sources/);
-      expect(texte).not.toMatch(/user-settings\.json/);
-      expect(texte).toMatch(/[Nn]othing else/);
-    }
-  });
 });

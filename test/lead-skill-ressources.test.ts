@@ -12,7 +12,7 @@ describe('skills/lead/SKILL.md — ressources libres (L253)', () => {
     expect(section).not.toBe('')
     expect(section).toContain('tirables, ressources libres')
     expect(section).toContain('cadence lead tour')
-    expect(section).toContain('cadence orchestrate --continue')
+    expect(section).not.toContain('cadence orchestrate') // L856 : --continue est parti avec les vagues
   })
 
   it("R2 — la liste se relit à chaque retour d'agent et à chaque blocage", () => {
@@ -30,9 +30,9 @@ describe('skills/lead/SKILL.md — ressources libres (L253)', () => {
     expect(section).toContain('créneaux libres')
   })
 
-  it('R5 — le paragraphe est dans la section de délégation par vague (2b), avant la 2c', () => {
+  it('R5 — le paragraphe est dans la section de délégation par cadence run (2a), avant la 2c (L856 : la 2b des vagues est retirée)', () => {
     const at = skill.indexOf('**Free resources')
-    expect(at).toBeGreaterThan(skill.indexOf('### 2b.'))
+    expect(at).toBeGreaterThan(skill.indexOf('### 2a.'))
     expect(at).toBeLessThan(skill.indexOf('### 2c.'))
   })
 })

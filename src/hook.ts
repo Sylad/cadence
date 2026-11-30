@@ -8,7 +8,7 @@ const END = '# <<< raf (cadence)';
 /** Code de sortie de `raf hook pre-commit` qui refuse le commit. */
 export const REFUSED = 3;
 
-/** La marque du hook pre-push qu'une vague pose le temps de la vague (src/orchestrate/guard.ts). */
+/** La marque du hook pre-push qu'une vague posait le temps de la vague, avant 3.0.0 : reconnue pour être remplacée. */
 export const WAVE_PRE_PUSH_MARK = '# cadence orchestrate — hook pre-push temporaire (retiré à la fin de la vague)';
 /** La marque du hook pre-push de la porte que la vague laisse derrière elle (L426). */
 const GATE_PRE_PUSH_MARK = '# cadence — hook pre-push de la porte (L426) : refuse un push sans verdict vert de `cadence verify --gate`';

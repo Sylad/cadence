@@ -61,8 +61,8 @@ describe('skills/lead/SKILL.md et docs — le lead demande le fichier à ux-revi
     expect(hasLine(lead.slice(lead.indexOf('A lot that adds or changes a screen is `visible`'), lead.indexOf('### 2b.')), 'ux-reviewer')).toBe(true);
   });
 
-  it('R9 — le skill lead donne la ligne « Report file: » au doc-keeper (point 0b de la section 3)', () => {
-    const zero = lead.slice(lead.indexOf('0b. For a lot delegated by hand'), lead.indexOf('\n1. The `code-reviewer`'));
+  it('R9 — le skill lead donne la ligne « Report file: » au doc-keeper (point 0 de la section 3)', () => {
+    const zero = lead.slice(lead.indexOf('0. For a lot that comes back from a run'), lead.indexOf('\n1. The `code-reviewer`'));
     expect(zero).toContain('Report file:');
   });
 

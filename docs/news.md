@@ -115,7 +115,7 @@ written by hand without a `commit` field is not checked for staleness. An empty
 verdict is refused, and one left empty or blank by hand in the YAML counts as no
 review. Plans without `reviewSince` are not affected.
 
-A lot that works in neighbouring repositories (`repos:`, see [orchestrate](orchestrate.md#a-lot-whose-work-is-in-a-neighbouring-repository))
+A lot that works in neighbouring repositories (`repos:`)
 has its verdict tied to each of them: `raf review` also stores, under `repos`, the sha of the latest counted commit of the
 lot in each neighbour (the one `raf commits` lists last: it cites the lot, falls within the lot's period and contains the `cite:` string if any) (`review: { date, verdict, commit, repos: { ../aetherwx-gitops: <sha> } }`, `null` when a
 neighbour has none), and refuses to record when a listed repository cannot be read. `raf check` does not audit the
@@ -146,9 +146,8 @@ those commits touch `paths` without any of them touching a file of `docs`:
 ✗ L7 : documentation en retard — src/a.ts, src/b.ts sans toucher README.md ou docs/usage.md (docs.sync)
 ```
 
-It counts as drift: exit code 1, shown in the `dérive` column of `cadence lead tour`, and the review
-brief of `cadence orchestrate` (`review` and `review-small`) carries the list the program computed,
-to be reported as one **major** finding per line — a stale document is not left to the reviewer's
+It counts as drift: exit code 1, shown in the `dérive` column of `cadence lead tour` and in `raf check`, so the lead
+hands the lot to the `doc-keeper` before the review — a stale document is not left to the reviewer's
 memory of a sentence. Touching a document is what the program checks; whether its text is true is
 still the review's reading. The commits of neighbouring repositories (`repos:`) are not audited.
 
@@ -156,7 +155,7 @@ A commit of type `refactor` (`refactor(L7): …`, no `!`) is left out of that re
 
 In a lot that holds such a refactor, the correction commits written after it (`fix`, `test`, `chore`, `style`, no `!`, no `BREAKING CHANGE:` footer) are left out too (L542) when their diff only touches test files, comments (`//`, `/* … */`, JSDoc ` * …` lines), blank lines and one-line `import … from` lines, or only adds or removes `export` before a declaration: the lot's whole diff then changes no command, key, output or public export. A fix that changes any other line of a source file, a fix written before the refactor, a `feat`, or a lot with no refactor commit is still read; an import split over several lines, or a ` * …;` line (a multiplication), counts as code (the safe side).
 
-A gap is closed by writing the document, or **acknowledged** when the documents really stay true: `raf docs-ok <lot> --reason "why"` (L317; the reason is required) writes a dated `docs_ok:` key on the lot, which `raf check`, `cadence lead tour` and `cadence orchestrate` all read. There is no silent third way: a lot with an open gap does not end ready in a wave.
+A gap is closed by writing the document, or **acknowledged** when the documents really stay true: `raf docs-ok <lot> --reason "why"` (L317; the reason is required) writes a dated `docs_ok:` key on the lot, which `raf check` and `cadence lead tour` both read. There is no silent third way: a lot with an open gap does not end ready in a wave.
 
 ### The librarian: `doc-keeper`
 
@@ -174,9 +173,8 @@ out, then:
 The README is a short home page: it receives only a link to that page, never the detail (an option, a key, a path, a flag).
 The test `readme-accueil` holds the README to that (size, short lines, no detailed option).
 
-`cadence orchestrate` calls it by itself when `docs.sync` reports a document behind the commits of the lot, **before the
-review** (see « Librarian before the review » in [orchestrate-cycle](orchestrate-cycle.md)); the lead calls it by hand otherwise
-([lead](lead.md)).
+The lead calls it when `docs.sync` reports a document behind the commits of the lot, **before the
+review** ([lead](lead.md#the-librarian-by-hand)).
 
 A document **outside the repository** is the librarian's only when the configuration names it, with the key that already
 names the project's article elsewhere, `docs.articles` (see below; absent by default): « this project is also described
@@ -203,12 +201,12 @@ the title of their Nouveautés entry), cadence opens in this repository's plan t
 `Article demo à rafraîchir` (todo, estimate 0.5, `repos: [{ path: ../claude-code-codex, cite: demo }]`), with a note
 that quotes the delivery, the public titles delivered, the article and the **sections to read again**: the headings
 (`#` lines, or `<h1>`…`<h6>` of an Astro page) that share a word of five letters or more with a delivered title,
-else all the `##` headings. The lot is then played like any other, in an ordinary wave (`cadence orchestrate`: an
-implementer rewrites the article in the neighbouring repository, the review checks it against the note). If a lot
+else all the `##` headings. The lot is then played like any other (`cadence run`: a
+session rewrites the article in the neighbouring repository, the review checks it against the note). If a lot
 of that title is still open, it receives a note instead of a duplicate. Two entries with the same name (the same
 project told in two neighbouring repositories) share one lot, which declares both repositories in `repos:`. Internal lots (no public title) open nothing;
 a red delivery opens nothing; `cadence deliver --dry-run` announces the articles. The plan is committed with the files that `plan.onWrite` produces from it,
-using the `plan.commit` template (`plan: L9 article à rafraîchir ouvert (orchestrate <wave>)` by default, `plan: L9 article à rafraîchir ouvert` outside a wave), so no plan change is left in the tree, during a wave (L388) or when the deliverer is run by hand (L420); if the plan or one of those files already had uncommitted changes (the commit would carry them away), or the commit is refused (a `commit-msg` hook), nothing is committed, it stays written and the line says so. With a plan kept by another
+using the `plan.commit` template (`plan: L9 article à rafraîchir ouvert` by default), so no plan change is left in the tree (L388, L420); if the plan or one of those files already had uncommitted changes (the commit would carry them away), or the commit is refused (a `commit-msg` hook), nothing is committed, it stays written and the line says so. With a plan kept by another
 tool (read-only), the same line carries the instruction to open the lot with that tool. This replaces the manual
 `sync-site-docs` skill.
 

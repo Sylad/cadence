@@ -37,8 +37,7 @@ describe('L576 — les 4 fiches passent checkFiche', () => {
 });
 
 describe('L576 — cohérence avec les tests réels', () => {
-  it('session-sans-commit : plus aucun titre « L458 — » dans le test L456 ni dans la fiche', () => {
-    expect(readFileSync(join(root, 'test/orchestrate-depot-tiers-l456.test.ts'), 'utf8')).not.toContain('L458 —');
+  it('session-sans-commit : plus aucun titre « L458 — » dans la fiche (le test L456 est retiré avec les vagues, L856)', () => {
     expect(readFileSync(path('session-sans-commit-sur-depot-tiers'), 'utf8')).not.toContain('"L458 —');
   });
   it('session-sans-commit : une seule règle R17 et une seule R15', () => {

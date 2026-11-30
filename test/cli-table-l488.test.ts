@@ -72,7 +72,7 @@ describe('L488 — cli.ts : la table de commandes', () => {
     for (const commande of ['done', 'ux', 'review', 'deliver']) {
       const r = await raf(dir, { CADENCE_ORCHESTRATED: 'v1' }, commande, 'L9');
       expect(r.code, commande).toBe(2);
-      expect(r.err, commande).toContain(`${commande} refusé pendant une vague orchestrée (v1)`);
+      expect(r.err, commande).toContain(`${commande} refusé dans une session de run (v1)`);
     }
   });
 

@@ -26,11 +26,11 @@ You need four things; the page says how to check each.
   git config --global user.email "you@example.com"
   ```
 
-- **Claude Code, installed and logged in.** `claude auth status` must print `"loggedIn": true`. A wave opens
-  `claude -p` sessions; `cadence orchestrate` checks `claude auth status` first and, when Claude Code is not logged in,
-  is refused before it writes anything in the plan (« claude n'est pas connecté : lancer `claude` puis /login »).
+- **Claude Code, installed and logged in.** `claude auth status` must print `"loggedIn": true`. `cadence run`
+  opens a `claude -p` session; when Claude Code is not logged in, the session cannot start (« claude n'est pas connecté :
+  lancer `claude` puis /login »).
   Install it from [claude.com/claude-code](https://claude.com/claude-code), then run `claude` once and log in.
-- **A test command** for each project (`npm test`, `pytest`, `go test ./...`). The wave runs it after every change.
+- **A test command** for each project (`npm test`, `pytest`, `go test ./...`). `cadence run` plays it after the session's work.
 
 ## Install
 
@@ -67,7 +67,7 @@ git init -b main
 raf init
 raf add "Create hello.txt containing hello" --estimate 0.25
 cat > cadence.yaml <<'EOF'
-orchestrate:
+porte:
   test: test -f hello.txt        # passes once the first lot has created hello.txt
 EOF
 git add -A && git commit -m "chore: init raf"
@@ -77,11 +77,11 @@ cd ..
 What it does: `raf init` writes the plan (`.cadence/raf.yaml`), a commit hook and a `.gitignore` line. The commit
 that adds them cites no lot and is no gap: like any commit that touches only the plan files, it is left out of `raf check`
 and of the tour's drift column (what `raf init` writes counts as plan files, `cadence.yaml` created in the same commit
-with its `orchestrate.test` line included; a code file in it would make it a `commit sans lot` again). `cadence.yaml` is the project's settings file; its single
-`orchestrate.test` line is the minimum the wave needs, and without it the tour warns `porte de tests absente`.
+with its `porte.test` line included; a code file in it would make it a `commit sans lot` again). `cadence.yaml` is the project's settings file; its single
+`porte.test` line is the minimum the gate needs, and without it the tour warns `porte de tests absente`.
 The folder is empty, so the gate here is `test -f hello.txt`, which the toy lot satisfies. On a project that already exists,
 put its own test command there (`npm test`, `pytest`, `go test ./...`): `npm test` in a folder without `package.json` fails.
-The reference for every other key is « The `orchestrate` keys of `cadence.yaml` (reference) » in [orchestrate-cycle](orchestrate-cycle.md#the-orchestrate-keys-of-cadenceyaml-reference) and [deliver](deliver.md).
+The reference for every other key is [config](config.md#the-gate-key-porte-formerly-orchestrate), [the gate](porte.md) and [deliver](deliver.md).
 
 Then, from the parent folder:
 
@@ -113,21 +113,11 @@ cd alpha && raf start L1 && cadence run "what L1 must do, in your words" --lot L
 
 If another run already holds the branch, `raf start` is queued and applied when that run ends; meanwhile the tour and `raf now` still show the lot in progress, and its `uses:` resources stay held (same for the `--lot` of any live run). One Opus session does the lot in a worktree next to the project (`../.cadence-run/`), then the gate of `cadence.yaml` runs once and the work lands on your branch by fast-forward; nothing is pushed. `cadence run --liste` shows where it is; a question stops it until `cadence run --reponse <id> "…"`. When the request names references (a `--piece`, a word of `references.run` in `cadence.yaml`), the session reads them in full before writing ([cadence run](v2/2026-11-09-cadence-run.md)).
 
-## A wave, on request
+## After the run
 
-Waves run each step of a lot in fresh sessions; a blind trial measured them slower than one session, so use one only when you want it. From the parent folder:
-
-```sh
-cadence orchestrate alpha:L1 --dry-run
-cadence orchestrate alpha:L1 --wave first
-```
-
-The first line only prints what would run: each step, its model and its budget. The second runs the lot in fresh
-sessions: implement, then review, and hands the lot back to you. From inside a project, write `.:L1` instead of
-`alpha:L1` (the project is a sub-folder of the current folder, so `alpha:L1` from inside `alpha` finds nothing).
-
-Neither a run nor a wave pushes or delivers. You read the result, answer the questions it brings back, then
-`/cadence:deliver` ships one project at a time ([deliver](deliver.md)). How waves work: [orchestrate](orchestrate.md) (commands and options, with the table of its five pages); budgets and reviews: [orchestrate-cycle](orchestrate-cycle.md); the gate: [orchestrate-gate](orchestrate-gate.md).
+A run neither pushes nor delivers. You read the result, answer the questions it brings back, then
+`/cadence:deliver` ships one project at a time ([deliver](deliver.md)). The gate it plays: [porte](porte.md). The waves of
+`cadence orchestrate` were removed in 3.0.0; `cadence migrate` renames an old `orchestrate:` key to `porte:`.
 
 ## If it stops
 
@@ -137,12 +127,12 @@ Neither a run nor a wave pushes or delivers. You read the result, answer the que
 | `EACCES: permission denied, mkdir '/usr/lib/node_modules/@sylad'` | system-owned Node | `npm config set prefix ~/.npm-global` (above) |
 | `fatal: empty ident name … not allowed` | no git identity | the two `git config --global` lines (above) |
 | « claude n'est pas connecté : lancer `claude` puis /login » | Claude Code not logged in | `claude`, log in, then `claude auth status` |
-| `porte de tests absente` | no `orchestrate.test` | the `cadence.yaml` line of the project block |
+| `porte de tests absente` | no `porte.test` | the `cadence.yaml` line of the project block |
 | `alpha:L1 … introuvable` | launched from inside `alpha` | use `.:L1` |
 
 A problem that is not here: [open an issue](https://github.com/Sylad/cadence/issues/new/choose) with `cadence --version` and the command you ran.
 
 ## Not played
 
-The lead skill and a wave played to the end (review, `raf done`, delivery) were not played on that machine, which was not logged
+The lead skill and a run played to the end (review, `raf done`, delivery) were not played on that machine, which was not logged
 in to Claude Code; the tour, the dry run and the dry delivery were. Other systems (macOS, native Linux, PowerShell without WSL) were not played either.

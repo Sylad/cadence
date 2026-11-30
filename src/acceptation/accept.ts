@@ -181,7 +181,7 @@ export function redAcceptations(repo: string, dir: string): { path: string; lot:
 }
 
 /**
- * La commande dédiée (`orchestrate.accept`) lancée à la main, sous les mêmes règles que le cycle (`runAccept`) : chaque commande dont la racine contient un fichier listé,
+ * La commande dédiée (`porte.accept`) lancée à la main, sous les mêmes règles que le cycle (`runAccept`) : chaque commande dont la racine contient un fichier listé,
  * `{acceptation}` substitué, `CADENCE_ACCEPTATION` et `CADENCE_ACCEPTATION_ROOT` posés. Un fichier listé sous la racine d'aucune commande est rendu (`orphans`) sans rien lancer.
  */
 export function runAcceptation(repo: string, json: string, accept: string | string[] | undefined): { runs: { command: string; code: number; output: string }[]; orphans: string[] } {
@@ -253,7 +253,7 @@ export function isAcceptList(accept: string | string[] | undefined): accept is s
   return Array.isArray(accept);
 }
 
-/** Commandes de `orchestrate.accept` : une chaîne ou une liste (L189), toujours rendue en liste. */
+/** Commandes de `porte.accept` : une chaîne ou une liste (L189), toujours rendue en liste. */
 export function acceptCommands(accept: string | string[] | undefined): string[] {
   return accept === undefined ? [] : isAcceptList(accept) ? accept : [accept];
 }
@@ -271,7 +271,7 @@ export const underRoot = (file: string, root: string): boolean => {
   return root === '' || f.startsWith(`${root}/`);
 };
 
-/** Lancements d'une liste de commandes (`single` : la chaîne seule de `orchestrate.accept`, dont la racine reste le dépôt, `cd` ou non, comme avant la liste) pour les fichiers de l'acceptation : une commande sans fichier sous sa racine n'est pas lancée ; un fichier sous aucune racine est un orphelin. */
+/** Lancements d'une liste de commandes (`single` : la chaîne seule de `porte.accept`, dont la racine reste le dépôt, `cd` ou non, comme avant la liste) pour les fichiers de l'acceptation : une commande sans fichier sous sa racine n'est pas lancée ; un fichier sous aucune racine est un orphelin. */
 export function planAcceptRuns(commands: string[], fichiers: string[], single = false): { runs: { command: string; root: string }[]; orphans: string[] } {
   const all = commands.map((command) => ({ command, root: single ? '' : acceptRoot(command) }));
   return { runs: all.filter((r) => fichiers.some((f) => underRoot(f, r.root))), orphans: fichiers.filter((f) => !all.some((r) => underRoot(f, r.root))) };

@@ -266,3 +266,9 @@
 - Workflow : `raf hook pre-push`, une portée « `<lot> <projet>` » (`content(L41 avatar-pandora): …`) est jugée sur le plan du projet frère (src/push-review-freres.ts, `openSibling`), jamais sur le lot homonyme d'ici.
 - Revue r1 (non conforme, 2 majeurs), décisions : **preuve par sha d'abord** — un lot du frère qui déclare ce dépôt dans `repos:` a son `review.repos` ; le verdict couvre le commit seulement si ce sha en descend (`reviewedHere`), date ignorée. **Sinon preuve par date** : commit du plan frère à date d'AUTEUR (`%at`) ≥ date de commit du commit jugé (un rebase/amend du frère ne rajeunit plus un verdict), et `review.date` pas antérieure au jour du commit. **L'arbre de travail du frère ne compte plus** (pas de date) : le geste dit « … puis commiter le plan ». Tests R4 (mis à jour), R9 (X1 amend), R10 (X2 revue non commitée avant le correctif), R11 (repos:) dans test/push-review-freres-l978.test.ts.
 - Limite connue : sans `repos:`, une revue notée avant le commit le même jour puis commitée après reste acceptée (le verdict natif n'est daté qu'au jour).
+
+## Retrait des vagues R7 : docs, agents, 3.0.0 (L856, D-51)
+
+- Docs : docs/porte.md (porte, `prodAccess` et PROD_VARS) et docs/acceptation.md (tests d'acceptation) remplacent les pages orchestrate-* ; les autres pages décrivent `cadence run`. Agents acceptance-writer, spec-writer, precheck-reader, skill orchestrate, templates/orchestrate et SVG de vague retirés. `raf done --now` : option inconnue.
+- Messages « dans une session de run » / « le dépôt est tenu (…) » ; INIT_CONFIG_KEYS (src/audit.ts) accepte `porte`. Fragment changelog.d/L856.md : version majeure 3.0.0, `cadence migrate` ; rien publié.
+- Dettes : knip.json garde `src/orchestrate/*.ts` (qualite refuse une config dans un lot de code) ; panneau des lots de cadence-hud garde son code de vague ; cadence.yaml de ce dépôt garde `orchestrate:` jusqu'à `cadence migrate` après publication.

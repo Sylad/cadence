@@ -41,11 +41,11 @@ describe('agent bibliothécaire (agents/doc-keeper.md, L306)', () => {
     for (const mot of ['maritime', 'sladoire', 'developpeur', 'claude-code-codex', 'aetherwx', 'finance-tracker']) expect(AGENT.toLowerCase(), mot).not.toContain(mot);
   });
 
-  it('R6 — le README et la page orchestrate décrivent le bibliothécaire et la clé docs.articles qu\'il partage avec la livraison', () => {
+  it('R6 — le README et docs/lead.md décrivent (la page orchestrate-cycle retirée avec les vagues, L856) le bibliothécaire et la clé docs.articles qu\'il partage avec la livraison', () => {
     const doc = docText();
     expect(doc).toContain('doc-keeper');
     expect(doc).not.toContain('describedBy');
-    expect(readFileSync(join(root, 'docs', 'orchestrate-cycle.md'), 'utf8')).toContain('docs.articles');
+    expect(readFileSync(join(root, 'docs', 'lead.md'), 'utf8')).toContain('docs.articles');
     expect(readFileSync(join(root, 'CHANGELOG.md'), 'utf8')).toContain('L306');
   });
 });
@@ -75,7 +75,7 @@ describe('une seule clé pour les documents hors dépôt : docs.articles (L306, 
 
 describe('le lead appelle le bibliothécaire à la main (L306)', () => {
   const skill = readFileSync(join(root, 'skills', 'lead', 'SKILL.md'), 'utf8');
-  const point = skill.split('\n').find((l) => l.startsWith('0b.')) ?? '';
+  const point = skill.split('\n').find((l) => l.startsWith('0. For a lot that comes back')) ?? '';
 
   it('R20 — le skill lead fait lire docs.articles du cadence.yaml du projet et passer la carte hors dépôt (chemins absolus) au bibliothécaire', () => {
     expect(point).not.toBe('');

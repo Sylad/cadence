@@ -1,0 +1,90 @@
+[← cadence](../README.md)
+
+# The gate (`porte:`)
+
+The gate is the project's own check of a commit: its **build**, then its **tests**, declared once in `cadence.yaml`
+and played by cadence, never guessed. Three commands play it:
+
+- [`cadence run`](v2/2026-11-09-cadence-run.md), after each writing session of a lot and before it integrates (with
+  [`run.fastGate`](config.md#fast-gate-during-a-run-runfastgate), only the touched tests, the full suite at the end);
+- [`cadence verify --gate --sha <sha>`](deliver.md#verify---gate-replay-the-projects-gate-at-a-sha-l348), the lead's
+  re-verification of a sha (the `livreur` agent plays it before a push);
+- the `pre-push` hook that [`raf hook install`](raf.md) sets, which asks for a green verdict at the pushed sha.
+
+Since 3.0.0 (removal of the waves, L850-L856) the gate is what is left of `cadence orchestrate`: this page replaces the
+gate part of the old `orchestrate-gate.md`. The acceptance tests of a screen have their own page:
+[acceptation](acceptation.md).
+
+## The key
+
+```yaml
+# cadence.yaml
+porte:
+  build: npx tsc --noEmit          # played first: the tests may read what it produces (L333)
+  test: npx vitest run             # the suite: a string, or a list of parts (below)
+  testReplay: "npx vitest run --minWorkers=1 --maxWorkers=$CADENCE_TEST_WORKERS {files}"   # a red test replayed alone
+  testRelated: "npx vitest related --run {files}"   # the targeted gate of cadence run (run.fastGate)
+  worktreeDeps: [node_modules]     # what a throwaway copy takes from the main tree
+```
+
+The known keys are `test`, `build`, `testReplay`, `testRelated`, `worktreeDeps`, `gate` (where it is played),
+`accept` ([acceptation](acceptation.md)), `prodAccess` (`cadence run`), `verdict` (the pre-push of a read-only plan),
+`spec` (`dir` of the screen sheets) and `continue` (`cadence suivant`). The reference, the old name `orchestrate:` and
+**`cadence migrate`**, which renames it and removes the keys that only served the waves, are in
+[config](config.md#the-gate-key-porte-formerly-orchestrate). A project still under `orchestrate:` is read with a
+warning; with both keys the gate is refused.
+
+**No production from a session (`prodAccess`, L168).** A session started by cadence gets `KUBECONFIG=/dev/null` and loses
+`KUBERNETES_SERVICE_HOST`, `KUBERNETES_SERVICE_PORT`, `KUBE_TOKEN`, `ARGOCD_SERVER`, `ARGOCD_AUTH_TOKEN`, `ARGOCD_OPTS`,
+`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_API_KEY`, `CF_API_TOKEN`, `CF_API_KEY`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
+`AWS_SESSION_TOKEN`, `GOOGLE_APPLICATION_CREDENTIALS`, `AZURE_CLIENT_SECRET`, `GH_TOKEN`, `GITHUB_TOKEN` and
+`GH_ENTERPRISE_TOKEN` (each variable by name, no whole prefix). `porte.prodAccess: true` lifts it. It is no barrier: the
+files those variables point to stay readable by the same user.
+
+```yaml
+porte:
+  spec: { dir: docs/specs }    # where the screen sheets live (the default)
+```
+
+A project without `porte.test` is flagged by [`cadence lead tour`](lead.md#lead-tour) (L327): `porte de tests absente :
+porte.test n'est pas déclaré, ni cadence run ni verify --gate ne lanceront la suite · commande probable : npm test (à
+déclarer en porte.test)`. The probable command is read from the repository, never run (`npm test`, `pytest`,
+`mvn test`).
+
+## What the gate does with a red
+
+- **Build first, then tests (L333).** In `verify --gate` both always run, so the report is whole. A red step names the
+  failing tests the output gives (vitest/jest `FAIL`/`●`, pytest `FAILED`, go `--- FAIL:`, TAP `not ok`) and the files
+  that do not load; with none, the last 10 lines of the output.
+- **A red test is replayed alone before it counts (L354, L842).** With `testReplay` (`{files}` required), a red test the
+  output names is replayed alone; green alone, it is *unstable under load*: said, not counted red. The gate of
+  `cadence run` also deduces the replay from the launcher (vitest, jest, pytest, `dotnet test`); `verify --gate` replays
+  only on the declared command. Otherwise a red stays red, and the gate says nothing was replayed.
+- **A gate in parts (L512).** `test` may be a list of parts, each played in its folder, each red replayed by the `replay`
+  of the part that printed it (`testReplay` is then refused). `node --test` names a red test by its title only: its
+  file is read from the `location:` line (L514).
+
+```yaml
+porte:
+  test:
+    - { dir: backend, run: npm test }
+    - { dir: frontend, run: "npx vitest run", replay: "npx vitest run --maxWorkers=$CADENCE_TEST_WORKERS {files}" }
+```
+
+- **Each command gets its share of the machine (L350).** `CADENCE_TEST_WORKERS` is cores ÷ session cap (at least 1); a
+  positive integer already in the environment wins. It is set for every command of the gate.
+
+## Before and around the gate
+
+- **A stale environment is said before the gate (L764).** A `node_modules` behind its `package-lock.json`, or a Node on
+  the `PATH` outside `.nvmrc` / `engines.node`: nothing is played (code 2) and the fix is printed;
+  `CADENCE_PORTE_ENV=jouer` plays it anyway.
+- **A test the CI plays and the gate does not (L499).** `cadence verify --gate` and `lead tour` read
+  `.github/workflows/` and print `parité porte ↔ CI : la CI (<workflow>) joue « <command> », que porte.test et
+  porte.build ne jouent pas`: a green gate says nothing about that test.
+- **Where it is played.** In the main tree when it is clean at the sha, else in a throwaway copy whose dependencies come
+  from `worktreeDeps` (default: every `node_modules` and `.venv`); `verify.inPlace` forces one or the other
+  ([deliver](deliver.md#verify---gate-replay-the-projects-gate-at-a-sha-l348)). With `porte.gate.host` the gate runs by
+  ssh on another machine, with `gate.overflow` only when this one is busy: [remote gate](remote-gate.md).
+- **A test that reads the plan (L450).** `porte.gate.readsPlan` tells the pre-push that a commit of the plan alone can
+  change what the gate says: such a commit is not crossed.

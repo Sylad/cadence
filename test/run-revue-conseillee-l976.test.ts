@@ -48,7 +48,7 @@ describe('L976 : la fin de cadence run dit la revue conseillée', () => {
   it('100 lignes et plus : opus ; un chemin de review.fullPaths : opus', () => {
     const r = lancer(avec(depot(), { '.cadence/raf.yaml': plan('') }), { 'src/a.ts': lignes(99) });
     expect(r.journal).toContain('revue conseillée : opus — 100 lignes (seuil 100)');
-    const yaml = 'orchestrate:\n  test: test -f fait.txt\nreview:\n  fullPaths: [moteur/]\n';
+    const yaml = 'porte:\n  test: test -f fait.txt\nreview:\n  fullPaths: [moteur/]\n';
     const s = lancer(avec(depot(), { '.cadence/raf.yaml': plan(''), 'cadence.yaml': yaml }), { 'moteur/a.ts': 'x\n' });
     expect(s.journal).toContain('revue conseillée : opus — touche moteur/a.ts (review.fullPaths)');
   });

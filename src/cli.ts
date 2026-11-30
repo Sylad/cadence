@@ -56,7 +56,7 @@ Une seule aide : « raf --help », « cadence --help » et « cadence help » im
   cadence claude-hook retour|attente|pipe|bornes   hook du plugin (hooks/hooks.json) : lit le JSON de Claude Code sur l'entrée standard ; retour imprime le geste d'un refus connu, attente le rappel contre la boucle d'attente, pipe le refus du pipe qui masque le code de sortie, bornes (après Write|Edit) la ligne et la limite d'un fichier qui dépasse sa borne de cadence.yaml « bounds » ; sort toujours en 0
   cadence run "<demande>" [--piece chemin]… [--modele opus|fable] | run --reponse <id> "<texte>" | run --liste | run --clore <id> | run --archives   cadence 2 : une demande, une session (Opus par défaut ; brief gagnant du banc, hook de lecture ; registre des demandes : --demande-humaine ou --registre D-n, rien sans elles), porte complète une fois, intégration en avance rapide ; le plan et deliver restent ceux-ci
   cadence local start <lot> [--ttl minutes] | local done <lot> | local abort <lot>   tâche locale du lead (lot posé par raf add --local) : start verrouille le dépôt (deliver, raf move, spec reseal et green y sont refusés) et passe le lot à doing (mis en attente comme raf start sur une branche tenue, L948), refusé si un autre porteur du verrou ou un autre lot du dépôt est en cours ; le verrou est déclaré (60 min par défaut), tenu sans processus jusqu'à done ou abort, signalé en ⚠ par lead tour au-delà du délai ; done joue la porte du projet UNE fois, libère le dépôt si elle est verte (la capture, la revue du diff, cadence deliver et raf done restent au lead) et le garde verrouillé sinon ; abort libère sans porte
-  raf start <id>        raf done <id> [--force] [--now]        raf drop <id> [--reason texte]
+  raf start <id>        raf done <id> [--force]        raf drop <id> [--reason texte]
   raf status [<id> <état> ["message"] | <id> --back ["message"]]   états détaillés du projet (cadence.yaml : plan.states) : pose l'état d'un lot sous la garde de plan.transitions et note le message ; --back sort de l'état bloqué vers l'état d'avant ; sans argument, liste les états. start / done / drop / todo posent eux-mêmes l'état de leur statut
   raf todo <id> [--reason texte]   remet en attente un lot démarré sans commit de travail (doing → todo, started retiré, note datée) ; refusé s'il a des commits ; rouvre un lot done ou dropped (→ todo, finished retiré, note « rouvert ») — la seule façon de rouvrir, archivé compris (il revient dans le fichier du plan)
   raf note <id> "texte"
@@ -263,7 +263,7 @@ function dispatch(argv: string[], io: Io): number | Promise<number> {
   if (!isDay(today)) throw new RafError(`RAF_TODAY invalide : ${today} (attendu AAAA-MM-JJ)`);
   // Avant la mise en attente (L722) : un done, review ou ux d'une session orchestrée ne passe pas par le plan en attente pour être joué plus tard.
   if (io.env.CADENCE_ORCHESTRATED && LEAD_ONLY.has(command)) {
-    throw new RafError(`${command} refusé pendant une vague orchestrée (${io.env.CADENCE_ORCHESTRATED}) : c'est le travail du lead`);
+    throw new RafError(`${command} refusé dans une session de run (${io.env.CADENCE_ORCHESTRATED}) : c'est le travail du lead`);
   }
   const base = { rest, values, io, today, root: gitRoot(io.cwd) ?? io.cwd };
   const early = beforePlan(command, argv, base);

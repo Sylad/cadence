@@ -23,7 +23,7 @@ export interface ReviewGuard {
   planFile: string;
   /** Charge un fichier de plan avec les réglages du projet (format d'un plan en lecture seule compris). */
   loadAt: (path: string) => Plan;
-  /** `orchestrate.verdict` : la commande qui note le verdict d'un plan en lecture seule ; son texte fixe avant `{verdict}` est la clé du verdict. */
+  /** `porte.verdict` : la commande qui note le verdict d'un plan en lecture seule ; son texte fixe avant `{verdict}` est la clé du verdict. */
   verdictCommand?: string;
 }
 
@@ -42,7 +42,7 @@ type Judge = (lot: Lot, c: Commit, tip: string) => boolean;
  * Le juge d'un commit de lot : a-t-il un verdict de revue postérieur ? Plan natif : la revue du lot (`raf review`) a relu ce commit ou un descendant
  * (`review.commit`) ; un verdict écrit à la main sans commit relu vaut, comme pour `raf done`. Plan en lecture seule (revue r1) : un commit du plan
  * descendant du commit (vers HEAD ou la tête poussée), ou l'arbre de travail au-dessus de HEAD, ajoute au lot une note de verdict (texte qui contient la clé de
- * `orchestrate.verdict`, champ `notes` mappé par `plan.fields`) absente de son parent. L'historique du plan, pas son état d'aujourd'hui : une seconde revue
+ * `porte.verdict`, champ `notes` mappé par `plan.fields`) absente de son parent. L'historique du plan, pas son état d'aujourd'hui : une seconde revue
  * qui remplace la note unique compte, et une autre note posée ensuite n'efface pas la revue.
  */
 function reviewJudge(g: ReviewGuard, key: string | null): Judge {
@@ -67,7 +67,7 @@ function reviewJudge(g: ReviewGuard, key: string | null): Judge {
   return Object.assign(judge, { dispose });
 }
 
-/** Le geste qui note le verdict d'un lot : `raf review` ou la commande `orchestrate.verdict` du projet. */
+/** Le geste qui note le verdict d'un lot : `raf review` ou la commande `porte.verdict` du projet. */
 function verdictGesture(g: ReviewGuard, lot: string): string {
   if (!g.plan.readonly) return `raf review ${lot} "verdict"`;
   return g.verdictCommand!.replaceAll('{lot}', lot).replaceAll('{verdict}', '…');
@@ -146,7 +146,7 @@ function refusalText(g: ReviewGuard, branch: { local: string; target: string; re
 /**
  * Le refus d'un push qui emporte un commit citant un lot sans verdict de revue postérieur à ce commit (L766), ou null. Pour chaque branche poussée
  * (`refs/heads/`, suppression exceptée), les commits de la plage sont rattachés à leurs lots ; les commits de plan, de version et sans lot passent.
- * La garde ne vaut que si le projet exige la revue : plan natif avec `reviewSince` (`raf review enable`), plan en lecture seule avec un `orchestrate.verdict`
+ * La garde ne vaut que si le projet exige la revue : plan natif avec `reviewSince` (`raf review enable`), plan en lecture seule avec un `porte.verdict`
  * dont on lit la clé. Le message nomme les lots et leurs commits, le geste qui note le verdict, le sha qu'on peut pousser seul et la variable qui passe outre.
  */
 export function reviewRefusal(g: ReviewGuard, input: string, remoteName = 'origin'): string | null {

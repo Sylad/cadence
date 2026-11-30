@@ -8,44 +8,25 @@ const md = readFileSync(join(root, 'docs/concepts.md'), 'utf8')
 const glossaire = md.slice(md.indexOf('## Glossary'))
 const entree = (terme: string) => glossaire.split('\n').find((l) => l.startsWith(`- **${terme}**`)) ?? ''
 
+// L856 (retrait des vagues R7) : la voie express, la maquette légère et review-small étaient des étapes de la vague ; la taille d'un lot ne
+// décide plus que du modèle de revue conseillé (review.smallLines, L976), et la vague ne pose plus de pre-push temporaire.
 describe('L600 sondes — exactitude du vocabulaire', () => {
-  it('« git hook » dit que raf hook install pose aussi le pre-push (L766 r1, il le posait seulement dans une vague avant) et que la vague a le sien', () => {
+  it('« git hook » dit que raf hook install pose les trois hooks, pre-push compris, et que le pre-push garde porte et verdict de revue', () => {
     const l = entree('git hook')
     expect(l).not.toBe('')
-    // Depuis L766 r1, `raf hook install` pose post-commit, pre-commit et pre-push ; orchestrate garde son pre-push temporaire (ou laissé avec une porte).
     expect(l).toMatch(/all three installed by `raf hook install`/)
-    expect(l).toMatch(/orchestrate[^;]*pre-push|pre-push[^;]*orchestrate/)
+    expect(l).toMatch(/green gate/)
     expect(l).toMatch(/review verdict/)
+    expect(l).not.toMatch(/orchestrate|wave/)
   })
 
-  it('la voie express dit qu’elle exclut un lot à écran ou à spec (isExpress)', () => {
-    const i = md.indexOf('| **express** |')
-    expect(i).toBeGreaterThan(-1)
-    const ligne = md.slice(i, md.indexOf('\n', i))
-    expect(ligne).toMatch(/no screen/i)
-    expect(ligne).toMatch(/not a spec lot/i)
-    expect(ligne).not.toMatch(/\ba spec lot too\b/i)
-  })
-
-  it('« les mots s’emboîtent » est dit avec le seuil par défaut (light est calculé à part)', () => {
-    const ligne = md.split('\n').find((l) => /the words nest/.test(l)) ?? ''
-    expect(ligne).toMatch(/default threshold[^.]*the words nest/)
-  })
-
-  it('« git hook » dit que la vague laisse un hook de la porte quand une porte est déclarée (keepGateGuard)', () => {
-    const l = entree('git hook')
-    expect(l).toMatch(/gate/i)
-    expect(l).toMatch(/leaves|left|stays|remains|permanent/i)
-  })
-
-  it('la ligne small distingue review-small (lot visible) et review de code (sinon), comme firstReview', () => {
-    const i = md.indexOf('| **small** |')
-    expect(i).toBeGreaterThan(-1)
-    const ligne = md.slice(i, md.indexOf('\n', i))
-    expect(ligne).toMatch(/visible/)
-    expect(ligne).toMatch(/`review`/)
-    expect(ligne).not.toMatch(/one (single )?review pass/)
-    expect(ligne).toMatch(/minor/)
-    expect(glossaire).not.toMatch(/one single review pass/)
+  it('la taille d’un lot se mesure sur son diff : small sous review.smallLines (Sonnet), full sinon (Opus) ; plus d’express ni de light', () => {
+    const ligne = (t: string) => { const i = md.indexOf(`| **${t}** |`); expect(i, t).toBeGreaterThan(-1); return md.slice(i, md.indexOf('\n', i)) }
+    expect(ligne('small')).toMatch(/`review\.smallLines`/)
+    expect(ligne('small')).toMatch(/no screen/)
+    expect(ligne('small')).toMatch(/Sonnet/)
+    expect(ligne('full')).toMatch(/Opus/)
+    expect(md).not.toMatch(/\| \*\*(express|light)\*\* \|/)
+    expect(md).not.toMatch(/review-small|one single review pass/)
   })
 })

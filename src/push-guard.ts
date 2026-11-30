@@ -13,7 +13,7 @@ const PLAN_HOPS = 50;
 /**
  * Le verdict de la porte pour `sha`, ou, quand `sha` ne change que le plan (`planFile`) et n'a qu'un parent, celui de son parent, de proche en proche
  * (L432 : un commit de `raf done` au-dessus d'un sha à porte verte ne réclame pas une suite complète rejouée). Son propre verdict, s'il en a un, prime.
- * `side` (L786, `orchestrate.gate.readsPlan` absent) : un commit dont chaque fichier est un fichier du plan (`planSideAt` : le plan, `.cadence/**`, les sorties de
+ * `side` (L786, `porte.gate.readsPlan` absent) : un commit dont chaque fichier est un fichier du plan (`planSideAt` : le plan, `.cadence/**`, les sorties de
  * `plan.onWrite`) hérite aussi ; sans lui, seul un commit qui ne change que `planFile` et des documents du registre des demandes (`.cadence/demandes/*.json`, L920). Revue r1 (m1) : les sorties de `plan.onWrite` sont lues au commit traversé
  * ET au sha dont le verdict est repris, jamais dans l'arbre courant : une sortie que la configuration jugée ne déclarait pas n'hérite pas de son verdict.
  * Une fusion (deux parents), un commit racine, un commit qui touche autre chose que le plan ou un commit sans fichier n'héritent de rien.

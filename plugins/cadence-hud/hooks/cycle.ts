@@ -4,7 +4,7 @@ import { duration } from './format'
 
 // ── L413 : la frise du cycle d'un lot dans le panneau des lots — les étapes de la vague, puis celles du plan ─────────
 
-/** Passes de correction que le panneau montre au plus (« correction 1/3 ») : MAX_PASSES_CONVERGING de src/orchestrate/cycle.ts. */
+/** Passes de correction que le panneau montre au plus (« correction 1/3 ») : le plafond de passes des vagues d.avant 3.0.0 (MAX_PASSES_CONVERGING). */
 export const MAX_FIX = 3
 
 /** Les étapes de la vague, dans l'ordre du cycle d'un lot. */

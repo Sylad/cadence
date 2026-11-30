@@ -3,44 +3,29 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { docText } from './docs-text.js';
 
-// L167 : docs/lead.md — le schéma du workflow du skill lead, générique, clair/sombre.
+// L167 : docs/lead.md — le workflow du skill lead, générique.
 const root = join(import.meta.dirname, '..')
 const read = (file: string) => readFileSync(join(root, file), 'utf8')
-const svgs = { light: 'docs/lead-workflow-light.svg', dark: 'docs/lead-workflow-dark.svg' }
 
+// L856 : le schéma du workflow (lead-workflow-*.svg) dessinait les vagues ; retiré avec elles (3.0.0). Les étapes sont
+// désormais celles de cadence run : tour, run, relais, revue, re-vérification, livraison, seuil, clôture.
 describe('docs/lead.md', () => {
-  it('existe et affiche le schéma en deux variantes selon le thème GitHub', () => {
+  it('décrit les étapes du lead avec cadence run, sans vague ni cadence orchestrate (L856)', () => {
     const md = read('docs/lead.md')
-    expect(md).toMatch(/<picture>/)
-    expect(md).toContain('prefers-color-scheme: dark')
-    for (const f of Object.values(svgs)) {
-      expect(md).toContain(f.replace('docs/', ''))
-      expect(existsSync(join(root, f)), f).toBe(true)
-    }
+    const steps = md.slice(md.indexOf('## The steps'), md.indexOf('## Permanent rules'))
+    expect(steps).toMatch(/Tour.*Run.*Relay.*Review.*Re-check.*Delivery.*Threshold.*Close/s)
+    expect(steps).toContain('cadence run "<the human\'s request, verbatim>" --lot <lot>')
+    expect(steps).not.toMatch(/orchestrate|wave/)
+    expect(existsSync(join(root, 'docs/lead-workflow-light.svg'))).toBe(false)
   })
 
-  it("décrit les étapes spec, maquette et accept d'un lot à écran (L177)", () => {
+  it("un lot screen: page ou spec: true passe par la fiche, la maquette et les tests d'acceptation (L177, L209, L188)", () => {
     const md = read('docs/lead.md')
-    expect(md).toContain('`screen:`')
-    for (const s of ['spec-writer', 'mockup', '`orchestrate.accept`', 'conformity', '`orchestrate.maquette']) expect(md, s).toContain(s)
-    expect(md).toMatch(/precheck.*spec.*maquette.*accept.*implement.*ux.*review/s)
-  })
-
-  it("réserve les étapes spec, maquette et accept à screen: page (L209)", () => {
-    const md = read('docs/lead.md')
-    expect(md).toContain('`screen:` of `page`')
-    expect(md).not.toContain('only for a lot that declares `screen:`')
-    expect(md).toMatch(/`screen: component`|`component`/)
-  })
-
-  it("légende de la figure : precheck conditionnel, spec/accept pour screen: page ou spec: true (L211)", () => {
-    const md = read('docs/lead.md')
-    const legend = md.split('\n').find((l) => l.startsWith('Dashed boxes')) ?? ''
-    expect(legend).toContain('`screen: page`')
-    expect(legend).toContain('`spec: true`')
-    expect(legend).toContain('precheck')
-    expect(legend).not.toContain('(the spec and accept steps run only for a `screen: page` lot)')
-    expect(md).not.toContain('only for a lot with a screen')
+    for (const s of ['`screen: page`', '`spec: true`', 'acceptation.md', 'a session other than the one that codes']) expect(md, s).toContain(s)
+    const skill = read('skills/lead/SKILL.md')
+    expect(skill).toMatch(/mockup mode/)
+    expect(skill).toMatch(/conformity mode/)
+    expect(skill).toMatch(/hypotheses of the sheet are relayed to the human/)
   })
 
   it("CHANGELOG : l'entrée L209 dit ce que raf spec on|off fait sur component et journey", () => {
@@ -49,29 +34,10 @@ describe('docs/lead.md', () => {
     expect(entry).toContain('raf spec <id> on')
   })
 
-  it("aide de raf screen, ligne README et libellés des SVG : seule la valeur page adopte l'étape spec (L210)", () => {
+  it("aide de raf screen : seule la valeur page adopte l'étape spec (L210)", () => {
     expect(read('src/cli.ts')).toMatch(/raf screen <id>[^\n]*seule la valeur page adopte l'étape spec/)
     const row = docText().split('\n').find((l) => l.startsWith('| `raf screen <id>')) ?? ''
     expect(row).toContain('only `page` adopts the [spec step]')
-    for (const [variant, f] of Object.entries(svgs)) {
-      const svg = read(f)
-      expect(svg, variant).toContain('lots with screen: page')
-      expect(svg, variant).toContain('Spec (screen: page)')
-      expect(svg, variant).not.toContain('lots with a screen')
-      expect(svg, variant).not.toContain('Spec (screen lots)')
-    }
-  })
-
-  it("README, vue d'ensemble du lead : seul screen: page passe par spec, maquette et accept (L209)", () => {
-    const readme = docText()
-    expect(readme).toContain('a lot with `screen: page` first goes through the [spec, mockup review and accept steps]')
-    expect(readme).not.toContain('a lot with a `screen:` first goes through')
-  })
-
-  it("décrit l'étape fiche d'un lot spec: true et le relais des hypothèses (L188)", () => {
-    const md = read('docs/lead.md')
-    for (const s of ['`spec: true`', '**fiche**', '`orchestrate.fiche: false`', 'hypothèse de la fiche']) expect(md, s).toContain(s)
-    expect(read('skills/lead/SKILL.md')).toContain('hypothèse de la fiche')
   })
 
   it('décrit le réglage lead.ux : le lead peut poser le verdict UX, l\'humain consulté en cas de doute (L197)', () => {
@@ -106,60 +72,18 @@ describe('docs/lead.md', () => {
     expect(md).toMatch(/^## .*[Ee]xit codes/m)
     expect(md).toContain('lead.contextThreshold')
     expect(md).toContain('as many subagents as the session cap') // le plafond est réglé par l'humain, plus 2 en dur (L208)
-    for (const code of ['0', '1', '2', '3']) expect(md).toMatch(new RegExp(`\\| \`${code}\` \\|`))
+    const codes = md.slice(md.indexOf('## Exit codes'), md.indexOf('## The retour'))
+    expect(codes).toContain('cadence run --liste') // L856 : les codes 0-3 d'une vague sont partis avec elle
+    expect(codes).toContain('`2`')
   })
 
   it('reste générique : aucun nom de personne, de projet ni de chemin local', () => {
-    const all = [read('docs/lead.md'), ...Object.values(svgs).map(read)].join('\n')
-    expect(all).not.toMatch(/\/home\/|\/mnt\/|~\/|[A-Z]:\\|sylvain|ladoire|developpeur|aetherwx|maritime|dark-blue|big-blue/i)
+    expect(read('docs/lead.md')).not.toMatch(/\/home\/|\/mnt\/|~\/|[A-Z]:\\|sylvain|ladoire|developpeur|aetherwx|maritime|dark-blue|big-blue/i)
   })
 
   it('est liée depuis le README', () => {
     expect(read('README.md')).toContain('docs/lead.md')
   })
-})
-
-describe.each(Object.entries(svgs))('schéma %s', (variant, file) => {
-  const svg = read(file)
-
-  it('est un SVG autonome et équilibré', () => {
-    expect(svg.startsWith('<svg')).toBe(true)
-    expect(svg).toContain('xmlns="http://www.w3.org/2000/svg"')
-    expect(svg).toMatch(/viewBox="0 0 \d+ \d+"/)
-    expect(svg).toMatch(/<title[^>]*>.+<\/title>/)
-    expect(svg).not.toMatch(/<script|href="http|<image/)
-    const open = (svg.match(/<(g|text|marker|defs|style)[\s>]/g) ?? []).length
-    const close = (svg.match(/<\/(g|text|marker|defs|style)>/g) ?? []).length
-    expect(open).toBe(close)
-  })
-
-  it("montre les étapes spec, maquette et accept avant l'implémentation (L177)", () => {
-    for (const s of ['spec-writer', 'Mockup review', 'Accept', 'red tests', 'Spec']) {
-      expect(svg, `${variant}: ${s}`).toContain(s)
-    }
-    const y = (id: string) => Number(new RegExp(`<g id="${id}"><rect x="(\\d+)" y="(\\d+)"`).exec(svg)?.[2])
-    const x = (id: string) => Number(new RegExp(`<g id="${id}"><rect x="(\\d+)"`).exec(svg)?.[1])
-    // les trois étapes sont dans le couloir orchestrate, au-dessus de l'implémentation, de gauche à droite
-    expect(x('spec')).toBeLessThan(x('mockup'))
-    expect(x('mockup')).toBeLessThan(x('accept'))
-    expect(y('spec')).toBeLessThan(y('implement'))
-    // aucune boîte ne sort du cadre
-    const h = Number(/viewBox="0 0 \d+ (\d+)"/.exec(svg)?.[1])
-    for (const id of ['spec', 'mockup', 'accept', 'implement', 'next']) expect(y(id) + 66, id).toBeLessThan(h)
-  })
-
-  it('a trois couloirs et les étapes du workflow', () => {
-    for (const s of ['Human', 'Lead session', 'orchestrate', 'cadence lead tour', '--wave', 'orchestrate --follow',
-      '--resume --answer', 'raf ux', 'raf done', 'qa-reviewer', 'limit', 'session-close', 'session next', 'cadence deliver']) {
-      expect(svg, `${variant}: ${s}`).toContain(s)
-    }
-  })
-})
-
-it('les variantes clair et sombre diffèrent par les couleurs seulement', () => {
-  const strip = (s: string) => s.replace(/#[0-9a-fA-F]{6}/g, '#')
-  expect(strip(read(svgs.light))).toBe(strip(read(svgs.dark)))
-  expect(read(svgs.light)).not.toBe(read(svgs.dark))
 })
 
 describe('cadence spec reseal : le chemin du lead pour un test scellé faux (L200)', () => {

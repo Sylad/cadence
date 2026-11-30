@@ -9,12 +9,7 @@ const read = (p: string) => readFileSync(fileURLToPath(new URL(p, import.meta.ur
 describe('gabarits', () => {
   const vars = { chemin: '/r/p', lot: 'L9', titre: 'Un titre', objectif: 'faire X', commits: '', reponse: '', constats: '', ux: '', choix: '', checks: '', news: '', captures: '', diff: 'git diff abc..HEAD' };
 
-  it('R6 — agents/acceptance-writer.md porte la même consigne', () => {
-    const agent = read('../agents/acceptance-writer.md');
-    expect(agent).toContain('cites the rule and the sentence of its statement');
-    expect(agent).toContain('assert nothing beyond that sentence');
-  });
-
+  // R6 (agents/acceptance-writer.md) retiré avec l'agent (L856) : les tests d'acceptation s'écrivent dans un run (docs/acceptation.md).
   it('R7 — agents/code-reviewer.md : assertion qui dépasse la fiche = constat majeur', () => {
     const agent = read('../agents/code-reviewer.md');
     expect(agent).toContain('sealed test stronger than the sheet');
@@ -23,24 +18,22 @@ describe('gabarits', () => {
 });
 
 describe('skill lead : source unique', () => {
-  it('renvoie au gabarit au lieu d\'en garder une copie', () => {
+  it('ne renvoie plus aux gabarits ni aux vagues retirés (L856) : cadence run est la délégation', () => {
     const skill = read('../skills/lead/SKILL.md');
-    expect(skill).toContain('templates/orchestrate/implement.md');
+    expect(skill).not.toContain('templates/orchestrate/');
     expect(skill).not.toContain('Rules: test first');
-    expect(skill).toContain('cadence orchestrate');
+    expect(skill).toContain('cadence run "<the human\'s request, verbatim>" --lot <lot>');
   });
-  it('les sessions d\'une vague orchestrate comptent dans la limite de deux sous-agents (L59)', () => {
+  it('les cadence run vivants et les sous-agents comptent ensemble dans le plafond (L59, L710)', () => {
     const skill = read('../skills/lead/SKILL.md');
-    expect(skill).toMatch(/sessions of an orchestrated wave[^\n]*\n?[^\n]*count toward this limit/i);
-    expect(skill).toContain('--max-sessions');
-    expect(skill).toMatch(/before starting a\s+subagent, check `cadence orchestrate --status`/);
+    expect(skill).toMatch(/live `cadence run`s and the\s+subagents you start count toward it together/i);
     expect(skill).toContain('créneaux libres : N sur M'); // le skill lit le chiffre du registre (L141)
     expect(skill).not.toMatch(/2 − Σ/);
   });
   it('le plafond de sessions est réglé par l\'humain : le skill et docs/lead.md le lisent, ne le relèvent jamais seuls (L208)', () => {
     const skill = read('../skills/lead/SKILL.md').replace(/\s+/g, ' ');
     expect(skill).toContain('CADENCE_MAX_SESSIONS');
-    expect(skill).toMatch(/never raise `--max-sessions` or `CADENCE_MAX_SESSIONS` yourself/i);
+    expect(skill).toMatch(/never raise `CADENCE_MAX_SESSIONS` yourself/i);
     expect(skill).not.toMatch(/above two/i);
     expect(skill).not.toContain('N sur 2');
     const doc = read('../docs/lead.md').replace(/\s+/g, ' ');
@@ -51,9 +44,9 @@ describe('skill lead : source unique', () => {
   it('le lead enchaîne sans le humain sous un seuil de contexte, et ce qui reste au humain est nommé (L148)', () => {
     const skill = read('../skills/lead/SKILL.md').replace(/\s+/g, ' ');
     expect(skill).toContain('### 2c. Chaining without the human');
-    // après un lot prêt : revérifier, raf done, pousser, livrer, QA, puis la vague suivante selon la priorité déclarée
-    expect(skill).toMatch(/re-verify[^.]*`raf done`[^.]*push[^.]*deliver[^.]*`qa-reviewer`[^.]*next wave[^.]*declared priority/i);
-    expect(skill).toContain('cadence orchestrate --continue');
+    // après un lot intégré : revérifier, raf done, pousser, livrer, QA, puis le run suivant selon la priorité déclarée (L856 : plus de vague)
+    expect(skill).toMatch(/re-verify[^.]*`raf done`[^.]*push[^.]*deliver[^.]*`qa-reviewer`[^.]*next run[^.]*declared priority/i);
+    expect(skill).toContain('`cadence suivant`');
     // le seuil : 60 %, lu comme la bande cadence-hud (segment ctx)
     expect(skill).toContain('60 %');
     expect(skill).toContain('`cadence session context`'); // une valeur que la session peut lire, pas seulement le rendu de la bande
@@ -75,16 +68,7 @@ describe('skill lead : source unique', () => {
   });
 });
 
-describe('entrée Nouveautés dans le brief d\'un lot visible (L48)', () => {
-  const base = { chemin: '/r/p', lot: 'L9', titre: 'Un titre', objectif: 'faire X', commits: '', reponse: '', constats: '', ux: '', choix: '', checks: '', captures: '' };
-
-  it("README : les briefs Nouveautés hors vague (dry-run, délégation à la main) n'ont pas de dossier de vague ; fix et fix-minors d'un lot visible l'ont aussi, avec --add-dir (L91)", () => {
-    const readme = docText();
-    expect(readme).toContain('A `--dry-run` brief of a `visible` lot has no wave folder');
-    expect(readme).toContain('OS temp directory');
-    expect(readme).toContain('the `fix` and `fix-minors` briefs of a `visible` lot');
-  });
-});
+// L48/L91 (briefs Nouveautés d'une vague, --dry-run) retiré avec les vagues et leurs gabarits (L856).
 
 describe('agents hors orchestrate : même consigne Playwright que les briefs (L84)', () => {
   const flatten = (p: string): string => read(p).replace(/\s+/g, ' ');

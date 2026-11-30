@@ -1,4 +1,4 @@
-# Template of a screen sheet, English version (`language: en` in cadence.yaml; spec step of orchestrate, L170, L791).
+# Template of a screen sheet, English version (`language: en` in cadence.yaml; spec step, L170, L791).
 # Copy it into docs/specs/<screen>/fiche.yaml, replace the values, then run `cadence spec check docs/specs/<screen>/fiche.yaml`.
 # The keys are the format read by cadence and stay as they are; the values are written in English, except the texts shown on screen
 # (`message`), which keep the language of the product. Every key and checked invariant is described in the "spec" section of docs/spec.md

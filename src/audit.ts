@@ -70,8 +70,8 @@ function onlyInitGitignore(root: string, sha: string, file: string): boolean {
   return before.every((l) => added.includes(l)) && kept.length === before.length;
 }
 
-/** Les clés d'un cadence.yaml qui naît dans le commit d'init : le plan et la porte de tests de la vague ; deliver:, session:… sont du travail. */
-const INIT_CONFIG_KEYS = ['plan', 'orchestrate'];
+/** Les clés d'un cadence.yaml qui naît dans le commit d'init : le plan et la porte de tests (`porte:`, ou son ancien nom `orchestrate:`, L856) ; deliver:, session:… sont du travail. */
+const INIT_CONFIG_KEYS = ['plan', 'porte', 'orchestrate'];
 
 function onlyInitKeys(text: string | null): boolean {
   try {

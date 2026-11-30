@@ -34,8 +34,7 @@ Without a `deliver:` key in `cadence.yaml` (or without the file), `cadence deliv
 
 A script that deploys a commit other than `$CADENCE_SHA` (it committed a Nouveautés timestamp itself)
 writes that sha into the file named by `$CADENCE_DEPLOYED_FILE`: cadence logs it as delivered and never guesses
-(a content that is not a hexadecimal commit sha — `HEAD` or a branch name included — fails the delivery; empty during a wave, the log keeps `$CADENCE_SHA` and a warning
-says the head moved).
+(a content that is not a hexadecimal commit sha — `HEAD` or a branch name included — fails the delivery; empty, a script that committed and pushed has delivered the new HEAD).
 
 `--sha <rev>` delivers a commit other than HEAD (see « Delivering a commit that is not HEAD »). Ask the human (or the project's own
 delivery skill) which arguments after `--` this delivery needs; never guess them.
@@ -63,10 +62,10 @@ The push targets the branch being delivered (`main` here). Two cases where it do
   has moved past it): **never force it**, `--force` would rewind the remote branch. The sha cannot be delivered
   that way: stop and ask the human.
 
-**The sha pushed needs a green verdict of the gate (L426).** Where the project declares a gate (`orchestrate.test` or
-`orchestrate.build`), the `pre-push` hook a wave installs, and the gate-only hook it leaves behind, refuse with exit 3 a push
+**The sha pushed needs a green verdict of the gate (L426).** Where the project declares a gate (`porte.test` or
+`porte.build`), the `pre-push` hook that `raf hook install` sets refuses with exit 3 a push
 of a branch whose local sha has no green verdict of `cadence verify --gate`; the message names the sha and the command. The
-lot's sha the lead re-checked has one, and a commit above it that changes only the plan takes it (L432); a release commit or a plan commit that also touches another file has none, and the wave's record does not cover it:
+lot's sha the lead re-checked has one, and a commit above it that changes only the plan takes it (L432); a release commit or a plan commit that also touches another file has none:
 run `cadence verify --gate --sha <sha>` on the very sha you push (a full replay for such a commit, ~5 minutes) before the
 push, HEAD included when you push `main`. `CADENCE_PUSH_UNGATED=1 git push …` lets a push through with no verdict and says so
 on stderr: only when the human asks for it, never the routine.

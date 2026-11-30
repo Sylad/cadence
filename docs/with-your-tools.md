@@ -89,7 +89,7 @@ See [Documentation that follows the code](news.md#documentation-that-follows-the
 
 ## What it adds
 
-- **Orchestrated waves with an automatic review.** A lead picks the lots; each one goes to a fresh session that writes the tests first, commits and stops. A second, fresh session then reviews the commits against the lot and its notes before the lot can be closed. A red test suite or a missing document is sent back for correction, not found in the pull request. [docs/orchestrate.md](orchestrate.md), [docs/quickstart.md](quickstart.md).
+- **Runs with an automatic review.** A lead picks the lots; each one goes to a fresh session (`cadence run`) that writes the tests first, commits and stops. A second, fresh session then reviews the commits against the lot and its notes before the lot can be closed. A red gate or a missing document is sent back for correction, not found in the pull request. [docs/porte.md](porte.md), [docs/quickstart.md](quickstart.md).
 - **A deliver that verifies the effect.** `cadence deliver` waits for the CI of the pushed commit, runs your deploy commands, then replays the checks you declared (a URL that answers, a version that matches, a command that succeeds). A delivery is done when those checks pass, not when the pipeline says "success". [docs/deliver.md](deliver.md).
 
 Start small: a read-only plan and `plan.commit` are enough to see a wave run in a repository that keeps its tracker, its `HANDOFF.md`, its ADRs and its commit convention.

@@ -40,7 +40,7 @@ describe('R8 — la mesure « sessions ux par lot visible »', () => {
 
 describe('agents — la maquette légère est dite dans les deux agents', () => {
   it('R4/R10 — spec-writer.md et ux-reviewer.md décrivent les captures actuel-* d\'une maquette légère', () => {
-    for (const a of ['spec-writer', 'ux-reviewer']) {
+    for (const a of ['ux-reviewer']) { // L856 : spec-writer retiré avec les vagues
       const text = readFileSync(join(AGENTS_DIR, `${a}.md`), 'utf8');
       expect(text, a).toContain('actuel-<état>-<largeur>.png');
     }

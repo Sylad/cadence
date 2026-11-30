@@ -42,6 +42,6 @@ describe('release 1.0.0 (L164)', () => {
     expect(stab).not.toMatch(/this README documents/)
     expect(stab).toMatch(/their options and exit codes as (the|these) .*pages? .*documents?/i)
     // toutes les commandes garanties ont leur page nommée (L232 : la garantie couvre news, session, lead tour, corrections et skills, pas seulement 4 pages)
-    for (const page of ['raf', 'orchestrate', 'deliver', 'spec', 'news', 'session', 'lead', 'corrections', 'skills']) expect(stab).toContain(`${page}.md`)
+    for (const page of ['raf', 'porte', 'deliver', 'spec', 'news', 'session', 'lead', 'corrections', 'skills']) expect(stab).toContain(`${page}.md`)
   })
 })

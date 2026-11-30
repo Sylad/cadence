@@ -89,7 +89,7 @@ describe('L791 — les consignes du spec-writer et de l’acceptance-writer', ()
     for (const f of ['fiche.yaml', 'fiche-back.yaml', 'acceptation-runner.mjs']) {
       expect(existsSync(join(root, 'templates', templateName(f, 'en'))), f).toBe(true);
     }
-    for (const a of ['agents/spec-writer.md', 'agents/acceptance-writer.md']) expect(read(a), a).toContain('**Language of the project files.**');
+    // L856 : les agents spec-writer et acceptance-writer sont retirés avec les vagues ; seuls les gabarits restent.
   });
 });
 

@@ -87,7 +87,7 @@ export function rejeuDeLaCommande(run, declare, dossier, partie) {
 
 /**
  * Le rejeu de chaque commande de test de la porte (clé `orchestrate` de cadence.yaml, au commit du run) : une Map de la commande jouée par la porte
- * (scripts/etapes-porte.mjs) vers son rejeu. Vide sans `orchestrate.test` lisible.
+ * (scripts/etapes-porte.mjs) vers son rejeu. Vide sans `porte.test` lisible.
  */
 export function rejeuxDesTests(orchestrate, racine) {
   const o = orchestrate ?? {}, t = lirePorteTest(o.test), rejeux = new Map();

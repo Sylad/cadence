@@ -19,7 +19,7 @@ export function refuseRedAcceptation(root: string, configPath: string, lotId: st
   }
   const red = dir === null ? undefined : redAcceptations(repo, dir).find((a) => a.lot === lotId);
   if (!red) return;
-  const text = `${lotId} : ${red.path} est à vert: false — clos ainsi, le lot bloquerait les vagues suivantes du dépôt (verrou des tests d'acceptation) ; cadence spec green ${lotId} lance la commande d'acceptation et pose vert: true`;
+  const text = `${lotId} : ${red.path} est à vert: false — clos ainsi, ses tests restent hors de la suite ordinaire et de la CI ; cadence spec green ${lotId} lance la commande d'acceptation et pose vert: true`;
   if (!force) throw new RafError(`${text} (--force pour passer outre)`);
   warn(`avertissement : ${text}`);
 }

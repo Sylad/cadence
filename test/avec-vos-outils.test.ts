@@ -95,7 +95,7 @@ describe('cadence avec vos outils (L363)', () => {
     const s = section('What it adds');
     expect(s).toMatch(/review/i);
     expect(s).toMatch(/effect/i);
-    expect(s).toContain('orchestrate.md');
+    expect(s).toContain('porte.md');
     expect(s).toContain('deliver.md');
   });
 

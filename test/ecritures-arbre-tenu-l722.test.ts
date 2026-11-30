@@ -82,7 +82,7 @@ describe('L722 (1) : raf review et raf ux passent par le plan en attente', () =>
     const unhold = holdRepo(dir, 'porte', 'porte');
     try {
       const r = rafEnv(dir, { CADENCE_ORCHESTRATED: 'vague-1' }, 'review', 'L1', 'conforme');
-      expect(r.err).toMatch(/review refusé pendant une vague orchestrée/);
+      expect(r.err).toMatch(/review refusé dans une session de run/);
       expect(readPending(dir)).toEqual([]);
     } finally {
       unhold();

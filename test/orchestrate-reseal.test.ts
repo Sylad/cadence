@@ -208,11 +208,11 @@ describe('cadence spec reseal <lot> <test> --reason', () => {
     expect(ecartsAuxEmpreintes(repo)).toEqual([]);
   });
 
-  it('exige --reason, un lot en cours, et refuse pendant une vague orchestrée', () => {
+  it('exige --reason, un lot en cours, et refuse dans une session de run', () => {
     const { repo, a } = avecPlan();
     writeFileSync(join(repo, a.test), 'autre\n');
     expect(cli(repo, {}, 'spec', 'reseal', 'L1', a.test).code).not.toBe(0);
-    expect(cli(repo, { CADENCE_ORCHESTRATED: 'w1' }, 'spec', 'reseal', 'L1', a.test, '--reason', 'x').err).toMatch(/vague orchestrée/);
+    expect(cli(repo, { CADENCE_ORCHESTRATED: 'w1' }, 'spec', 'reseal', 'L1', a.test, '--reason', 'x').err).toMatch(/session de run/);
     const todo = avecPlan('todo');
     writeFileSync(join(todo.repo, todo.a.test), 'autre\n');
     expect(cli(todo.repo, {}, 'spec', 'reseal', 'L1', todo.a.test, '--reason', 'x').err).toMatch(/pas en cours/);
@@ -350,9 +350,9 @@ describe('cadence spec reseal d’un lot livré (L212)', () => {
     expect(r2.out).toMatch(/en note du lot L2/);
   });
 
-  it('refuse pendant une vague orchestrée, comme pour un lot en cours', () => {
+  it('refuse dans une session de run, comme pour un lot en cours', () => {
     const { repo, a } = livre();
-    expect(cli(repo, { CADENCE_ORCHESTRATED: 'w1' }, 'spec', 'reseal', 'L1', a.test, '--reason', 'x', '--porteur', 'L2').err).toMatch(/vague orchestrée/);
+    expect(cli(repo, { CADENCE_ORCHESTRATED: 'w1' }, 'spec', 'reseal', 'L1', a.test, '--reason', 'x', '--porteur', 'L2').err).toMatch(/session de run/);
   });
 
   function avecPlanEnCours() {
@@ -649,7 +649,7 @@ describe('cadence spec reseal avec une fiche amendée dans le lot (L217)', () =>
     const { repo, a } = lot();
     amende(repo, a.fiche, 'feat(L1): fiche');
     corrige(repo, a.test);
-    expect(cli(repo, { CADENCE_ORCHESTRATED: 'w1' }, 'spec', 'reseal', 'L1', a.test, '--reason', 'x').err).toMatch(/vague orchestrée/);
+    expect(cli(repo, { CADENCE_ORCHESTRATED: 'w1' }, 'spec', 'reseal', 'L1', a.test, '--reason', 'x').err).toMatch(/session de run/);
   });
 
   it('R9 — fiche amendée sans --reason : refus L200 inchangé', () => {
@@ -846,7 +846,7 @@ describe('cadence spec reseal d’un lot livré, fiche amendée par un autre lot
     const { repo, a } = lots();
     amende(repo, a.fiche, 'fix(L3): fiche');
     corrige(repo, a.test);
-    expect(cli(repo, { CADENCE_ORCHESTRATED: 'w1' }, 'spec', 'reseal', 'L1', a.test, '--reason', 'x', '--porteur', 'L2').err).toMatch(/vague orchestrée/);
+    expect(cli(repo, { CADENCE_ORCHESTRATED: 'w1' }, 'spec', 'reseal', 'L1', a.test, '--reason', 'x', '--porteur', 'L2').err).toMatch(/session de run/);
   });
 
   it('R6 — resealAcceptation sans liste de lots livrés : comportement L217', () => {

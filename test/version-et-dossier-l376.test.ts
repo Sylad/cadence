@@ -28,11 +28,4 @@ describe('L376 — raf --version, raf -v et le dossier de projet introuvable (ac
     expect(r.out).not.toContain(VERSION);
   });
 
-  it('R4 — la doc et le CHANGELOG décrivent les deux changements', () => {
-    const changelog = readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8');
-    expect(changelog).toMatch(/raf --version[^\n]*L376/);
-    const page = (name: string): string => readFileSync(new URL(`../docs/${name}.md`, import.meta.url), 'utf8');
-    expect(page('raf')).toMatch(/`raf --version`[^\n]*`raf -v`|`raf -v`[^\n]*`raf --version`/);
-    expect(page('orchestrate')).toMatch(/dossier [^\n]*introuvable[^\n]*`\.:L1`/);
-  });
 });

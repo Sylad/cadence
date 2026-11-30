@@ -23,17 +23,17 @@ describe('L601 — « prêt » est le mot de la vague, « tirable » celui du pl
   });
 
   it('R2 — plus aucun texte livré ne cite l\'ancienne ligne « prêts, ressources libres » (code, skills, docs hors études et CHANGELOG)', () => {
-    const lus = [...files('src', ['.ts']), ...files('skills', ['.md']), ...files('agents', ['.md']), ...files('plugins', ['.ts', '.tsx', '.md']), ...['README.md', 'docs/raf.md', 'docs/lead.md', 'docs/orchestrate.md', 'docs/orchestrate-cycle.md', 'docs/orchestrate-gate.md', 'docs/orchestrate-spec.md', 'docs/orchestrate-worktrees.md', 'docs/concepts.md']];
+    const lus = [...files('src', ['.ts']), ...files('skills', ['.md']), ...files('agents', ['.md']), ...files('plugins', ['.ts', '.tsx', '.md']), ...['README.md', 'docs/raf.md', 'docs/lead.md', 'docs/porte.md', 'docs/acceptation.md', 'docs/concepts.md']];
     const restes = lus.filter((f) => read(f).includes('prêts, ressources libres'));
     expect(restes).toEqual([]);
   });
 
-  it('R3 — le glossaire sépare « ready » (état de vague) de « tirable » (lot du plan sans dépendance ouverte) et précise « done »', () => {
+  it('R3 — le glossaire garde « tirable » (lot du plan sans dépendance ouverte) et précise « done » ; « ready » est parti avec les vagues (L856)', () => {
     const md = read('docs/concepts.md');
     const g = md.slice(md.indexOf('## Glossary'));
-    expect(g).toMatch(/- \*\*ready\*\*: .*wave/);
+    expect(g).not.toMatch(/- \*\*ready\*\*:/);
     expect(g).toMatch(/- \*\*tirable\*\*: .*plan/);
-    expect(g).toMatch(/- \*\*done\*\*: .*plan.*wave/);
+    expect(g).toMatch(/- \*\*done\*\*: .*plan.*deliver/);
     expect(md.length).toBeLessThanOrEqual(15 * 1024);
   });
 

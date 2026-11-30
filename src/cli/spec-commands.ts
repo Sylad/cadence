@@ -18,11 +18,11 @@ const git = (cwd: string, args: string[]): string => execFileSync('git', args, {
 
 /**
  * `cadence spec green <lot>` (L366) : un lot mené ou clos à la main (raf done) dont l'acceptation est restée à `vert: false` bloque toutes les vagues suivantes du dépôt.
- * Lance la commande dédiée (`orchestrate.accept`) comme le cycle ; verte, rescelle les tests mis au point depuis le commit rouge (`resealForGreen`), pose `vert: true` et commite le seul fichier, en citant le lot. Rouge : rien n'est changé, code 1.
+ * Lance la commande dédiée (`porte.accept`) comme le cycle ; verte, rescelle les tests mis au point depuis le commit rouge (`resealForGreen`), pose `vert: true` et commite le seul fichier, en citant le lot. Rouge : rien n'est changé, code 1.
  */
 function specGreen(args: string[], ctx: { root: string; loadPlan: () => Plan; configPath: string; today: Day }, io: Io): number {
   if (args.length !== 1) throw new RafError('usage : cadence spec green <lot>');
-  if (io.env.CADENCE_ORCHESTRATED) throw new RafError(`spec green refusé pendant une vague orchestrée (${io.env.CADENCE_ORCHESTRATED}) : c'est le travail du lead, hors session`);
+  if (io.env.CADENCE_ORCHESTRATED) throw new RafError(`spec green refusé dans une session de run (${io.env.CADENCE_ORCHESTRATED}) : c'est le travail du lead, hors session`);
   localHolding(ctx.root, 'spec green'); // une tâche locale du lead (L519) tient le dépôt : refusé, avec le geste qui la finit
   const lotId = args[0]!;
   const plan = ctx.loadPlan();
@@ -88,7 +88,7 @@ function specGreen(args: string[], ctx: { root: string; loadPlan: () => Plan; co
  */
 function specReseal(args: string[], reason: string | undefined, porteur: string | undefined, ctx: { root: string; loadPlan: () => Plan; configPath: string; today: Day }, io: Io): number {
   if (args.length < 2 || !reason?.trim()) throw new RafError('usage : cadence spec reseal <lot> <test>… --reason "pourquoi le test contredit la fiche" [--porteur <lot en cours>, pour un lot livré]');
-  if (io.env.CADENCE_ORCHESTRATED) throw new RafError(`spec reseal refusé pendant une vague orchestrée (${io.env.CADENCE_ORCHESTRATED}) : c'est le travail du lead, hors session`);
+  if (io.env.CADENCE_ORCHESTRATED) throw new RafError(`spec reseal refusé dans une session de run (${io.env.CADENCE_ORCHESTRATED}) : c'est le travail du lead, hors session`);
   localHolding(ctx.root, 'spec reseal');
   const [lotId, ...tests] = args as [string, ...string[]];
   const plan = ctx.loadPlan();

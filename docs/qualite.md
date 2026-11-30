@@ -137,17 +137,16 @@ baseline (`--init` refuses as soon as `main` has a baseline: from then on `--ecr
 The refusal itself says so: when the start of the lot has no baseline, the list of measures that got worse ends with
 that command.
 
-**Integration of a lot that lowers the baseline** (L538): when `cadence orchestrate` rebases the lot on a `main` that changed the baseline too, the
+**Integration of a lot that lowers the baseline** (L538): when a run's lot is rebased on a `main` that changed the baseline too, the
 conflict on `qualite-baseline.json` is resolved by the program, commit by commit, as `main`'s baseline plus the lot's own difference (never below 0),
-after applying the rule above to the commit (`--migrer`'s: no existing file's key up, no total up, every new file credited by its source, read from the commits with `git show`). No manual rebase is needed; the details are in
-[orchestrate.md](orchestrate.md#one-worktree-per-lot-orchestrateworktrees-l279).
+after applying the rule above to the commit (`--migrer`'s: no existing file's key up, no total up, every new file credited by its source, read from the commits with `git show`). No manual rebase is needed.
 
 The baseline is also the project's list of cleanups: each cleanup lot is measured by what it removes from it.
 
 ## Where it runs
 
-- **The wave's gate**: `cadence.yaml` declares `orchestrate.build: npx tsc --noEmit && node scripts/qualite.mjs --contre main`. The
-  build runs before the tests ([orchestrate-gate.md](orchestrate-gate.md)); a worse measure hands the lot back as a « build » finding,
+- **The gate**: `cadence.yaml` declares `porte.build: npx tsc --noEmit && node scripts/qualite.mjs --contre main`. The
+  build runs before the tests ([porte.md](porte.md)); a worse measure hands the lot back as a « build » finding,
   and the session is told the exact command.
 - **The CI**: `.github/workflows/tests.yml` runs `npm run qualite -- --contre <the last verified commit>` after the typecheck (the checkout is
   full-depth, tags included), and `prepublishOnly` runs it too. On a push to `main`, `origin/main` is the pushed commit itself: `--contre origin/main`

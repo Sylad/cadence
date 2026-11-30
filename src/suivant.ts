@@ -61,7 +61,7 @@ function repoHeldReason(dir: string, env: NodeJS.ProcessEnv, home = cadenceHome(
   return null;
 }
 
-/** Le réglage de tirage du projet (`orchestrate.continue`, L390) ; cadence.yaml illisible ou absent : aucun. */
+/** Le réglage de tirage du projet (`porte.continue`, L390) ; cadence.yaml illisible ou absent : aucun. */
 function drawSetting(dir: string) {
   try {
     return readPorteConfig(join(gitRoot(dir) ?? dir, 'cadence.yaml')).continue;

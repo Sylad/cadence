@@ -3,12 +3,12 @@
 A small working method that lives in your repository: a versioned plan linked to your commits,
 one AI session per request ([`cadence run`](docs/v2/2026-11-09-cadence-run.md)), and deliveries proved by their effect. It is for solo developers and
 AI-assisted sessions who lose track of *what is left to do* and *what each commit was for*: cadence keeps both in plain files next to the code, and
-[Claude Code](https://claude.com/claude-code) skills turn it into rituals. New to the words (lot, wave, hold…)? [docs/concepts.md](docs/concepts.md) explains
+[Claude Code](https://claude.com/claude-code) skills turn it into rituals. New to the words (lot, run, hold…)? [docs/concepts.md](docs/concepts.md) explains
 each notion, with four figures. [The case study](https://claude-code-codex-25m.pages.dev/en/case-studies/cadence/) shows cadence at work.
 
 ## Start
 
-Needs Node 22.18 or later (see [docs/stabilite.md](docs/stabilite.md)); waves also need Claude Code installed and logged in.
+Needs Node 22.18 or later (see [docs/stabilite.md](docs/stabilite.md)); `cadence run` also needs Claude Code installed and logged in.
 
 ```sh
 npm install -g @sylad/cadence
@@ -21,7 +21,7 @@ Then `raf start L1`, commit with `feat(L1): …`, `raf now` to see where you are
 ## Lead several projects in 10 minutes
 
 A parent folder, a plan in each project, a `/cadence:lead` session that picks the lots, a `cadence run` per lot that does the work.
-[docs/quickstart.md](docs/quickstart.md) goes from install to the first wave, and lists the usual stops.
+[docs/quickstart.md](docs/quickstart.md) goes from install to the first run, and lists the usual stops.
 Something broken or missing? [Open an issue](https://github.com/Sylad/cadence/issues/new/choose).
 
 <picture>
@@ -48,10 +48,10 @@ Details: [docs/skills.md](docs/skills.md) and [docs/cadence-hud.md](docs/cadence
 ## Where to read more
 
 - [docs/raf.md](docs/raf.md): the plan, its commands, its file, and [a lot of the lead](docs/raf.md#a-lot-of-the-lead-local-l519).
-- [Waves](docs/orchestrate.md): [cycle](docs/orchestrate-cycle.md), [probe](docs/orchestrate-gate.md#the-edge-case-probe-orchestrateprobe-l497).
+- [The gate](docs/porte.md) (`porte:`) and [acceptance tests](docs/acceptation.md); waves were removed in 3.0.0 (`cadence migrate`).
 - [Brief grid and pre-check reading](docs/mesures/brief-implementation-enrichi-avant-apres.md): grid of the code-reviewer in the `implement` brief (L523).
 - [docs/deliver.md](docs/deliver.md): CI, deploy, verify, mark lots delivered (delivered ≠ finished); [remote gate](docs/remote-gate.md).
-- [docs/spec.md](docs/spec.md): sheets; [`cadence inspect`](docs/perf.md#inspection-of-a-wave-l627): wave time; [`cadence cost`](docs/cost.md) before a bench.
+- [docs/spec.md](docs/spec.md): sheets; [`cadence inspect`](docs/perf.md#inspection-of-a-days-runs-l627-l854); [`cadence cost`](docs/cost.md) before a bench.
 - [docs/ref.md](docs/ref.md): reference documents and their coverage by the lots; [static analysis](docs/analyse.md); [short writing](docs/ecriture.md).
 - [docs/lead.md](docs/lead.md): the lead workflow, the `livreur` agent, and [the memory index warning](docs/session.md#memory-index-size-l442) (L442).
 - [docs/overview.md](docs/overview.md): the longer introduction and the map of every page; [docs/fonctionnement.md](docs/fonctionnement.md): how it works.

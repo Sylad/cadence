@@ -29,7 +29,4 @@ describe('mesure avant/après de la revue UX (L221)', () => {
     expect(apres).not.toMatch(/\d/)
   })
 
-  it('R10 — le README renvoie au document de mesure', () => {
-    expect(docText()).toContain('docs/mesures/ux-une-fois-2026-10-15.md');
-  })
 })

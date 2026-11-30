@@ -161,7 +161,7 @@ export interface TourRow {
   worktrees?: KeptTree[];
   /** Les gestes que le ⚠ de chaque branche gardée de plus de 48 h peut honnêtement proposer (L676), par branche ; absent sans branche gardée avec des commits non intégrés. */
   branchGestures?: Record<string, BranchGestures>;
-  /** Le projet ne déclare pas `orchestrate.test` (L327) : la vague ne lancera pas la suite ; absent quand il le déclare. */
+  /** Le projet ne déclare pas `porte.test` (L327) : la vague ne lancera pas la suite ; absent quand il le déclare. */
   noTest?: NoTestGate;
   /** Commandes de test des workflows CI que la porte ne joue pas (L499) ; absent quand il n'y en a aucune. */
   ciGaps?: CiGap[];
@@ -348,7 +348,7 @@ export function tourWorktreeLines(rows: TourRow[], now = Date.now()): string[] {
   return lines.length ? [KEPT_TITLE, ...lines] : [];
 }
 
-/** Une ligne par projet sans `orchestrate.test` (L327) : la vague ne lancera pas la suite ; rien quand tous le déclarent. */
+/** Une ligne par projet sans `porte.test` (L327) : la vague ne lancera pas la suite ; rien quand tous le déclarent. */
 export function tourNoTestLines(rows: TourRow[]): string[] {
   return rows.filter((r) => r.noTest).map((r) => `${r.project} · ${noTestText(r.noTest!)}`);
 }

@@ -4,7 +4,7 @@ import { gitRepo, tempDir } from './helpers.js';
 
 // L521 — bords de « raf done différé ». L853 (retrait des vagues R4) : le refus « done différé » (une session de vague dans l'arbre principal) est retiré
 // avec les vagues, et ses cas (sous-dossier, répétition, --now qui passe outre, états de lot, worktree, lot déjà done) avec lui. Restent les bords
-// qui ne dépendaient pas d'une vague : usage, lot inconnu, refus lead-only sous CADENCE_ORCHESTRATED, --now accepté (sans effet jusqu'à R7) et l'aide.
+// qui ne dépendaient pas d'une vague : usage, lot inconnu, refus lead-only sous CADENCE_ORCHESTRATED, et --now, retiré en R7 (L856) : sans vague il n'avait plus d'objet.
 
 const fileHome = process.env.CADENCE_HOME;
 beforeEach(() => {
@@ -42,13 +42,19 @@ describe('raf done — bords hors vague (L521, L853)', () => {
   });
   it('B7 — depuis une session orchestrée (CADENCE_ORCHESTRATED) : le refus est celui du lead-only', () => {
     const r = raf(projet(), { CADENCE_ORCHESTRATED: '1' }, 'done', 'L1', '--force');
-    expect(r.err).toMatch(/refusé pendant une vague orchestrée/);
+    expect(r.err).toMatch(/refusé dans une session de run/);
   });
-  it('B9 — --now sur done, note ou drop : accepté sans erreur d\'option, et done écrit', () => {
-    for (const argv of [['done', '--now', '--force', 'L1'], ['note', 'L1', 'x', '--now'], ['drop', 'L1', '--now']]) expect(raf(projet(), {}, ...argv).code, argv[0]).toBe(0);
+  it('B9 — --now (L856 : retiré avec les vagues) est une option inconnue sur done, note ou drop (code 2)', () => {
+    for (const argv of [['done', '--now', '--force', 'L1'], ['note', 'L1', 'x', '--now'], ['drop', 'L1', '--now']]) {
+      const dir = projet();
+      const r = raf(dir, {}, ...argv);
+      expect(r.code, argv[0]).toBe(2);
+      expect(r.err, argv[0]).toMatch(/now/);
+    }
   });
-  it('B10 — l\'aide mentionne --now pour raf done', () => {
+  it('B10 — l\'aide ne mentionne plus --now pour raf done', () => {
     const r = raf(projet(), {}, '--help');
-    expect(r.out + r.err).toMatch(/raf done <id> \[--force\] \[--now\]/);
+    expect(r.out + r.err).toMatch(/raf done <id> \[--force\]/);
+    expect(r.out + r.err).not.toContain('--now');
   });
 });

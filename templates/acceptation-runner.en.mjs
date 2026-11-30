@@ -1,9 +1,9 @@
-// Template of the accept step of orchestrate (L173): copy it into the project (e.g. tests/acceptation-runner.mjs) and import it
-// from the test runner config SHARED by `orchestrate.test` and the CI. See "The accept step" in docs/orchestrate-spec.md of the @sylad/cadence package (linked from its README).
+// Template of the acceptance tests (L173): copy it into the project (e.g. tests/acceptation-runner.mjs) and import it
+// from the test runner config SHARED by `porte.test` and the CI. See docs/acceptation.md of the @sylad/cadence package (linked from its README).
 //
 //   vitest.config.ts          test: { exclude: [...configDefaults.exclude, ...acceptationIgnored()] }
 //   jest.config.js            testPathIgnorePatterns: ['/node_modules/', ...acceptationIgnored(process.cwd(), 'docs/specs', 'regex')]
-//   vitest.acceptation.config.ts   (dedicated command, orchestrate.accept)
+//   vitest.acceptation.config.ts   (dedicated command, porte.accept)
 //                             test: { include: acceptationOnly() }   (a LIST of runners: each one sees only the files under its root, see acceptationOnly)
 //
 //   playwright.config.ts      testMatch: acceptationE2e()   (e2e suite, run AFTER the build: an acceptation with `"e2e": true` needs a browser and dist)
@@ -58,12 +58,12 @@ export function acceptationE2e(root = process.cwd(), dir = 'docs/specs', format 
 
 /**
  * Files of the given acceptation.json (by default the one of `CADENCE_ACCEPTATION`, set by the cycle): the `include` of the dedicated config.
- * With a list of runners (`orchestrate.accept` as a list), each runner takes only the files under ITS root, the folder of its
+ * With a list of runners (`porte.accept` as a list), each runner takes only the files under ITS root, the folder of its
  * leading `cd <folder> &&` (`CADENCE_ACCEPTATION_ROOT`, set by the cycle; '.' or absent = the repository): they are made relative to that root,
  * where the runner is started.
  */
 export function acceptationOnly(file = process.env.CADENCE_ACCEPTATION, root = process.env.CADENCE_ACCEPTATION_ROOT ?? '.') {
-  if (!file) throw new Error('CADENCE_ACCEPTATION: path of the acceptation.json of the lot expected (set by the orchestrate.accept command)');
+  if (!file) throw new Error('CADENCE_ACCEPTATION: path of the acceptation.json of the lot expected (set by the porte.accept command)');
   const doc = read(file);
   if (!doc) throw new Error(`${file}: unreadable acceptation.json`);
   const files = doc.fichiers.filter((f) => typeof f === 'string');

@@ -68,13 +68,3 @@ describe('L574 — fiches réelles du dépôt', () => {
     expect(r.code).not.toBe(0);
   });
 });
-
-describe('L574 — gabarits orchestrate', () => {
-  it('ux.md et spec-back.md : aucun marqueur {{x}} dupliqué en forme cassée ({{ x }}, {x})', () => {
-    for (const f of ['templates/orchestrate/ux.md', 'templates/orchestrate/spec-back.md']) {
-      const t = read(f);
-      expect(t, f).not.toMatch(/\{\{\s+\w+\s*\}\}|\{\{\w+\s+\}\}/);
-      expect((t.match(/\{\{/g) ?? []).length, f).toBe((t.match(/\}\}/g) ?? []).length);
-    }
-  });
-});

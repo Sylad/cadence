@@ -51,7 +51,6 @@ describe('skills install', () => {
     expect(installSkills(SKILLS_DIR, dest, false)).toEqual([
       { name: 'cadence-deliver', status: 'installed' },
       { name: 'cadence-lead', status: 'installed' },
-      { name: 'cadence-orchestrate', status: 'installed' },
       { name: 'cadence-session-close', status: 'installed' },
       { name: 'cadence-session-start', status: 'installed' },
     ]);
@@ -418,33 +417,18 @@ describe('skills install', () => {
     const skill = (name: string) => readFileSync(join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
     expect(skill('lead')).toContain('The `code-reviewer` agent');
     expect(skill('lead')).toContain('`raf review <lot> "…"`');
-    // Le brief du lead vit dans le gabarit d'orchestrate (source unique), que le skill cite.
-    expect(skill('lead')).toContain('templates/orchestrate/implement.md');
-    expect(readFileSync(join(SKILLS_DIR, '../templates/orchestrate/implement.md'), 'utf8')).toContain('do not push, deliver, run `raf done`, `raf ux` or\n`raf review`.');
+    // L856 : le gabarit d'orchestrate (templates/orchestrate/implement.md) est retiré avec les vagues ; la délégation est cadence run.
+    expect(skill('lead')).not.toContain('templates/orchestrate/');
     expect(skill('session-close')).toContain('`raf review <id> "…"`');
   });
 
-  it('le skill lead délègue à la main à partir du brief rendu par --dry-run ({{news}} compris), sans liste de variables à remplir (L48/t1)', () => {
+  it('le skill lead lance un lot par cadence run en arrière-plan, sans vague ni boucle d’attente (L48, L49 ; L856 : vagues retirées)', () => {
     const lead = skillText('lead');
-    expect(lead).toContain('cadence orchestrate --dry-run <project>:<lot>');
-    expect(lead).toContain('already rendered');
-    expect(lead).toContain('{{news}}');
-    expect(lead).not.toContain('fills `{{chemin}}`');
-  });
-
-  it('le skill lead nomme la tâche de fond, lance la vague avec --wave et arme un suivi sur le journal, sans boucle d’attente (L49)', () => {
-    const lead = skillText('lead');
-    expect(lead).toContain('« vague `<id>` : `<project>:<lot>`, … »');
-    expect(lead).toContain('--wave <id>');
-    expect(lead).toContain('cadence orchestrate --follow --wave <id>');
-    expect(lead).toContain('Monitor');
-    expect(lead).toContain('cadence orchestrate --status --watch');
-    expect(lead).not.toContain('handed back, final table');
-    expect(lead).toContain('The final table is not in the journal');
-    expect(lead).toContain('The follow-up ends by itself with « fin de vague <id> : <status> »');
-    const readme = flat(docText());
-    expect(readme).toContain('--status [<wave>] --watch [--interval 10]');
-    expect(readme).toContain('.cadence/runs/<id>/journal.log');
+    expect(lead).toContain('--fond');
+    expect(lead).toContain('cadence run --liste');
+    expect(lead).toContain('cadence run --reponse <id>');
+    expect(lead).not.toMatch(/--wave|orchestrate --follow|orchestrate --status|orchestrate --dry-run/);
+    expect(lead).toMatch(/never a polling loop/);
   });
 
   it('les skills lead et deliver font suivre par l’agent qa-reviewer toute livraison qui change ce qu’une page montre ou reçoit ; session-start n’en parle pas', () => {
@@ -545,9 +529,7 @@ describe('skills install', () => {
   it('un mineur ne devient un lot que s’il décrit un bug observable ; sinon il reste une note du lot d’origine (L109)', () => {
     const lead = skillText('lead');
     expect(lead).toContain(MINOR_RULE);
-    for (const t of ['review', 'review-small', 'review-recheck', 'ux']) {
-      expect(flat(readFileSync(join(SKILLS_DIR, '../templates/orchestrate', `${t}.md`), 'utf8'))).toContain(MINOR_RULE_BRIEF);
-    }
+    // L856 : les gabarits de revue des vagues (templates/orchestrate/) sont retirés ; la règle reste dans les agents.
     for (const a of ['code-reviewer', 'ux-reviewer']) {
       expect(flat(readFileSync(join(AGENTS_DIR, `${a}.md`), 'utf8'))).toContain(MINOR_RULE_BRIEF);
     }

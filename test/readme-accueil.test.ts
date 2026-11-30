@@ -9,7 +9,16 @@ const root = join(import.meta.dirname, '..');
 const read = (f: string) => readFileSync(join(root, f), 'utf8');
 const readme = read('README.md');
 
-const PAGES = ['raf', 'orchestrate', 'deliver', 'spec', 'lead', 'stabilite'];
+const PAGES = ['raf', 'porte', 'deliver', 'spec', 'lead', 'stabilite'];
+// L856 (retrait des vagues R7) : les titres et phrases des pages de la vague (orchestrate*.md) et des comportements retirés avec elles ne se
+// retrouvent plus, par décision ; chacun est nommé ici, tout autre titre ou phrase perdu reste une faute.
+const RETIRES_L856_TITRES = ['orchestrate', 'The spec step of a lot with `screen:`', 'The spec step of a lot with `spec: true`', 'The mockup review: before any code',
+  'The accept step: red acceptance tests and their lock', 'The downstream briefs: sheet, rule → test → green, conformity, Hypothèses', 'A lot whose work is in a neighbouring repository'];
+const RETIRES_L856_PHRASES = ['A small lot (`estimate` ≤ 0.5 or `quickwin`) gets one single Opus pass', 'Failing tests (reported red, or red when `orchestrate.test`',
+  'The exception never covers the acceptation of the lot in progress', '**Stacked lots** (L76)', 'ate** runs a lot through spec, review, code and UX passes',
+  "short because Chrome's Unix sockets live there", 'ots of one repository in parallel, each in its own git worktree', 'keeps one lot at a time in ',
+  'While a wave r', 'dence orchestrate` calls it before the review', '`, L317), the lead by hand; a document outside', 'waves of sessions: budgets, spec, accept and review steps'];
+const retire = (liste: string[], x: string) => liste.some((r) => x.includes(r));
 
 /** Lignes de texte de l’introduction : du début du README (le titre `# cadence` est à l’offset 0) à la première section `## `, hors titre, lignes vides, balises (`<picture>`, `<source>`, `<img>`, indentées ou non), images et citations. */
 const lignesIntro = (texte: string): string[] => {
@@ -51,7 +60,7 @@ describe('README en page d’accueil (L232)', () => {
     expect(bloc.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#')).length).toBe(3);
   });
 
-  it('R4 — un sommaire renvoie vers les pages docs/ raf, orchestrate, deliver, spec, lead et stabilité', () => {
+  it('R4 — un sommaire renvoie vers les pages docs/ raf, porte, deliver, spec, lead et stabilité', () => {
     for (const p of PAGES) {
       expect(readme, p).toContain(`docs/${p}.md`);
       expect(existsSync(join(root, `docs/${p}.md`)), p).toBe(true);
@@ -81,9 +90,9 @@ describe('README en page d’accueil (L232)', () => {
     const sources = ['README.md', ...readdirSync(join(root, 'docs')).filter((f: string) => f.endsWith('.md')).map((f: string) => `docs/${f}`)];
     const texte = sources.map((p: string) => read(p)).join('\n');
     const titres = new Set([...texte.matchAll(/^#{1,6} (.*)$/gm)].map((m) => m[1].trim()));
-    for (const t of avant.titres) expect(titres.has(t), `titre perdu : ${t}`).toBe(true);
+    for (const t of avant.titres.filter((x) => !retire(RETIRES_L856_TITRES, x))) expect(titres.has(t), `titre perdu : ${t}`).toBe(true);
     const plat = texte.replace(/\s+/g, ' ');
-    for (const f of avant.phrases) expect(plat.includes(f.replace(/\s+/g, ' ')), `phrase perdue : ${f.slice(0, 60)}`).toBe(true);
+    for (const f of avant.phrases.filter((x) => !retire(RETIRES_L856_PHRASES, x))) expect(plat.includes(f.replace(/\s+/g, ' ')), `phrase perdue : ${f.slice(0, 60)}`).toBe(true);
   });
 
   it('R9 — aucun renvoi en texte du code ni des gabarits ne pointe vers une section déplacée du README', () => {
@@ -94,7 +103,7 @@ describe('README en page d’accueil (L232)', () => {
     expect(cli).not.toMatch(/correspondance des champs, voir le README/);
     expect(cli).toContain('docs/raf.md');
     for (const f of ['fiche.yaml', 'fiche-back.yaml']) expect(read(`templates/${f}`), f).toContain('docs/spec.md');
-    expect(read('templates/acceptation-runner.mjs')).toContain('docs/orchestrate-spec.md');
+    expect(read('templates/acceptation-runner.mjs')).toContain('docs/acceptation.md');
     for (const f of ['fiche.yaml', 'fiche-back.yaml', 'acceptation-runner.mjs']) expect(read(`templates/${f}`), f).not.toMatch(/du README de cadence|dans le README de cadence/);
   });
 
@@ -104,7 +113,7 @@ describe('README en page d’accueil (L232)', () => {
     const cites = new Set([...readme.matchAll(/(docs\/[\w./-]+?\.(?:md|svg))/g)].map((m) => m[1]));
     expect(cites.size).toBeGreaterThanOrEqual(10);
     for (const f of cites) expect(files, f).toContain(f);
-    for (const f of ['docs/cycle-run-light.svg', 'docs/cycle-run-dark.svg', 'docs/raf.md', 'docs/stabilite.md', 'docs/orchestrate.md']) expect(cites.has(f), f).toBe(true);
+    for (const f of ['docs/cycle-run-light.svg', 'docs/cycle-run-dark.svg', 'docs/raf.md', 'docs/stabilite.md', 'docs/porte.md']) expect(cites.has(f), f).toBe(true);
   });
 
   it('R8 — aucun lien relatif ni ancre cassé dans le README et les pages docs/', () => {
@@ -164,8 +173,8 @@ describe('README en page d’accueil (L232)', () => {
     const texte = readdirSync(join(root, 'docs')).filter((f: string) => f.endsWith('.md')).map((f: string) => read(`docs/${f}`)).join('\n');
     const plat = texte.replace(/\s+/g, ' ');
     const titres = new Set([...texte.matchAll(/^#{1,6} (.*)$/gm)].map((m) => m[1].trim()));
-    for (const t of avant.titres) expect(titres.has(t), `titre perdu : ${t}`).toBe(true);
-    for (const f of avant.phrases) expect(plat.includes(f.replace(/\s+/g, ' ')), `phrase perdue : ${f.slice(0, 60)}`).toBe(true);
+    for (const t of avant.titres.filter((x) => !retire(RETIRES_L856_TITRES, x))) expect(titres.has(t), `titre perdu : ${t}`).toBe(true);
+    for (const f of avant.phrases.filter((x) => !retire(RETIRES_L856_PHRASES, x))) expect(plat.includes(f.replace(/\s+/g, ' ')), `phrase perdue : ${f.slice(0, 60)}`).toBe(true);
   });
 
   it('R12 — l’agent doc-keeper écrit dans docs/ ; le README ne reçoit qu’un lien', () => {

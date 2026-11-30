@@ -22,7 +22,7 @@ export interface LocalDeps {
   now: () => Date;
   /** Échéance annoncée de la tâche (minutes, `--ttl`) ; passée, le verrou tient toujours et se signale en ⚠. */
   ttlMinutes?: number;
-  /** La porte du projet (`orchestrate.build` puis `orchestrate.test`) au HEAD : 0 vert, 1 rouge, 2 rien à rejouer. */
+  /** La porte du projet (`porte.build` puis `porte.test`) au HEAD : 0 vert, 1 rouge, 2 rien à rejouer. */
   gate: () => Promise<number>;
   out: (line: string) => void;
   err: (line: string) => void;
@@ -52,7 +52,7 @@ export function heldRefusal(repo: string, held: OLock): string {
 export function startLocal(repo: string, plan: Plan, lotId: string, d: Pick<LocalDeps, 'pid' | 'today' | 'now' | 'ttlMinutes' | 'deferStart'>): string | null {
   const lot = plan.lots().find((l) => l.id === lotId);
   if (!lot) throw new RafError(`lot inconnu : ${lotId}`);
-  if (!lot.local) throw new RafError(`${lotId} n'est pas marqué local : le lead ne modifie pas lui-même le dépôt pour un lot de vague (raf add --local pour en créer un)`);
+  if (!lot.local) throw new RafError(`${lotId} n'est pas marqué local : le lead ne modifie pas lui-même le dépôt pour un lot qui n'est pas local (raf add --local pour en créer un)`);
   if (lot.status === 'done' || lot.status === 'dropped') throw new RafError(`${lotId} est ${lot.status} : une tâche locale ne reprend pas un lot fini`);
   const held = activeLock(lockFile(repo));
   if (held) throw new RafError(held.wave === localWave(lotId) ? `${lotId} : la tâche locale est déjà en cours (depuis ${held.started}) — cadence local done ${lotId} à sa fin` : `${heldRefusal(repo, held)} — attendre sa fin`);

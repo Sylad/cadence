@@ -28,7 +28,6 @@ export declare const OPTIONS_RAF: {
   readonly id: { readonly type: 'string' };
   readonly under: { readonly type: 'string' };
   readonly force: { readonly type: 'boolean' };
-  readonly now: { readonly type: 'boolean' };
   readonly back: { readonly type: 'boolean' };
   readonly reason: { readonly type: 'string' };
   readonly porteur: { readonly type: 'string' };

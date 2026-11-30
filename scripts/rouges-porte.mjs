@@ -1,5 +1,5 @@
 // Lecture des tests rouges dans la sortie d'un lanceur, et preuve qu'un rejeu a joué un fichier : une seule définition pour les vagues et
-// `cadence verify --gate` (src/orchestrate/baseline.ts et workers.ts les réexportent, L213, L354, L510, L514) et pour la porte de `cadence run`
+// `cadence verify --gate` (src/porte/baseline.ts et workers.ts les réexportent, L213, L354, L510, L514) et pour la porte de `cadence run`
 // (scripts/rejeu-rouges.mjs, L842). JavaScript sans dépendance, comme scripts/etapes-porte.mjs : src et v2 l'importent hors de leur rootDir.
 
 /* eslint-disable-next-line no-control-regex */
@@ -154,7 +154,7 @@ export function shellArg(s) {
 
 /**
  * Une porte composée : plusieurs lanceurs ou un sous-shell, c'est-à-dire un `&&` ou un `||` hors apostrophes et guillemets, ou une parenthèse (sous-shell `( … )`, substitution `$( … )`, fonction). Le premier lanceur qui rougit coupe avant le suivant :
- * le rejeu seul d'un de ses tests ne dit rien du reste. `orchestrate.testReplay` est refusé à la lecture de cadence.yaml pour une telle porte (L354) : le rejeu seul ne vaut que pour un lanceur unique.
+ * le rejeu seul d'un de ses tests ne dit rien du reste. `porte.testReplay` est refusé à la lecture de cadence.yaml pour une telle porte (L354) : le rejeu seul ne vaut que pour un lanceur unique.
  */
 export function isComposedGate(command) {
   let quote = '';

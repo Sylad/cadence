@@ -85,11 +85,11 @@ describe('une clé evals mal formée est refusée, jamais une porte coupée en s
     const repo = depot();
     commit(repo, 'chore: evals cassée', { 'cadence.yaml': text });
     commit(repo, 'feat(L1): skill a', { 'skills/a/SKILL.md': 'v2\n' });
-    const refus = cli(repo, {}, 'done', 'L1', '--now');
+    const refus = cli(repo, {}, 'done', 'L1');
     expect(refus.code).not.toBe(0);
     expect(refus.err).toMatch(msg);
     expect(refus.err).toMatch(/porte des cas d'éval/);
-    const forced = cli(repo, {}, 'done', 'L1', '--force', '--now');
+    const forced = cli(repo, {}, 'done', 'L1', '--force');
     expect(forced.out).toContain('L1 → done');
     expect(forced.err).toMatch(/avertissement : .*evals/);
   });
@@ -189,7 +189,7 @@ describe('raf done et cadence eval (L755)', () => {
     const [r] = readEvalRecords(repo);
     expect(r).toMatchObject({ case: 'c1', lot: 'L1', code: 0, score: 1, sha: git(repo, 'rev-parse', 'HEAD') });
 
-    const ok = cli(repo, env, 'done', 'L1', '--now');
+    const ok = cli(repo, env, 'done', 'L1');
     expect(ok.err).not.toMatch(/éval/);
     expect(ok.out).toContain('L1 → done');
   });
@@ -213,7 +213,7 @@ describe('raf done et cadence eval (L755)', () => {
     expect(ev.code).toBe(1);
     expect(ev.out).toMatch(/c2 : rouge \(code 1\), score 0,67/);
     expect(cli(repo, env, 'done', 'L1').err).toMatch(/c2 \(rouge au dernier rejeu/);
-    const forced = cli(repo, env, 'done', 'L1', '--force', '--now');
+    const forced = cli(repo, env, 'done', 'L1', '--force');
     expect(forced.out).toContain('L1 → done');
     expect(forced.err).toMatch(/avertissement : L1 : touche docs\/b\.md/);
   });
@@ -221,7 +221,7 @@ describe('raf done et cadence eval (L755)', () => {
   it('un lot qui ne touche aucun fichier couvert se clôt sans éval', () => {
     const repo = depot();
     commit(repo, 'feat(L1): code', { 'src/x.ts': 'x\n' });
-    const ok = cli(repo, {}, 'done', 'L1', '--now');
+    const ok = cli(repo, {}, 'done', 'L1');
     expect(ok.out).toContain('L1 → done');
     expect(cli(repo, {}, 'eval', 'L1').out).toMatch(/rien à rejouer/);
   });

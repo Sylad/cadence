@@ -2,60 +2,50 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-// L460 : docs/concepts.md — le guide des notions de cadence pour un humain, quatre schémas clair/sombre.
+// L460 : docs/concepts.md — le guide des notions de cadence pour un humain.
+// L856 (retrait des vagues R7) : les quatre schémas concepts-* (lot, vague, worktrees, livraison) sont retirés avec les vagues ; la page montre la
+// figure d'un lot dans un run (cycle-run-*), et ses sections suivent le run, plus la vague ni « livrable jusqu'à ».
 const root = join(import.meta.dirname, '..')
 const read = (file: string) => readFileSync(join(root, file), 'utf8')
-const figures = ['lot', 'vague', 'worktrees', 'livraison']
-const svg = (name: string, variant: string) => `docs/concepts-${name}-${variant}.svg`
 
-describe('docs/concepts.md (L460)', () => {
-  it('R1 — affiche les quatre schémas en deux variantes selon le thème GitHub', () => {
+describe('docs/concepts.md (L460, L856)', () => {
+  it('R1 — montre la figure d’un lot dans un run en deux variantes ; les quatre schémas des vagues sont retirés', () => {
     const md = read('docs/concepts.md')
-    expect(md.match(/<picture>/g)?.length).toBe(4)
+    expect(md.match(/<picture>/g)?.length).toBe(1)
     expect(md).toContain('prefers-color-scheme: dark')
-    for (const name of figures) for (const v of ['light', 'dark']) {
-      expect(existsSync(join(root, svg(name, v))), svg(name, v)).toBe(true)
-      expect(md).toContain(svg(name, v).replace('docs/', ''))
+    for (const v of ['light', 'dark']) {
+      expect(existsSync(join(root, `docs/cycle-run-${v}.svg`)), v).toBe(true)
+      expect(md).toContain(`cycle-run-${v}.svg`)
     }
+    for (const name of ['lot', 'vague', 'worktrees', 'livraison']) for (const v of ['light', 'dark'])
+      expect(existsSync(join(root, `docs/concepts-${name}-${v}.svg`)), `${name}-${v}`).toBe(false)
   })
 
-  it('R2 — chaque schéma est autonome (ni CSS externe, ni lien), titré, et ses deux variantes ne diffèrent que par les couleurs', () => {
-    const strip = (s: string) => s.replace(/#[0-9a-fA-F]{6}/g, 'C')
-    for (const name of figures) {
-      const light = read(svg(name, 'light'))
-      const dark = read(svg(name, 'dark'))
-      expect(light, name).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/)
-      expect(light, name).toContain('<title>')
-      expect(light, name).toContain('<desc>')
-      expect(light + dark, name).not.toMatch(/var\(--|<style|<link|href=|@import|class=/)
-      expect(strip(dark), name).toBe(strip(light))
-      expect(dark, name).not.toBe(light)
-    }
-  })
-
-  it('R3 — explique chaque notion de la liste du lot, dans l’ordre où on les rencontre', () => {
+  it('R3 — explique chaque notion, dans l’ordre où on les rencontre', () => {
     const md = read('docs/concepts.md')
-    const titres = ['Plan and lot', 'Verdicts', 'Session and wave', 'The steps of a lot', 'The test gate', 'One worktree per lot',
-      'Deliverable up to', 'Lead and delivery agent', 'Slots and holds', 'Escalation', 'Putting into service and release', 'Glossary']
+    const titres = ['Plan and lot', 'Verdicts', 'Session and run', 'The steps of a lot', 'The size of a lot', 'The test gate', 'One worktree per run',
+      'Lead and delivery agent', 'Slots and holds', 'Escalation', 'Putting into service and release', 'Glossary']
     let at = -1
     for (const t of titres) {
       const i = md.search(new RegExp(`^## .*${t}`, 'm'))
       expect(i, t).toBeGreaterThan(at)
       at = i
     }
+    expect(md).not.toMatch(/^## .*(wave|Deliverable up to)/im)
   })
 
   it('R4 — dit QUI fait chaque étape d’un lot', () => {
     const md = read('docs/concepts.md')
-    const etapes = md.slice(md.indexOf('## The steps of a lot'), md.indexOf('## The test gate'))
-    for (const s of ['spec-writer', 'code-reviewer', 'ux-reviewer', 'the program', 'the lead', 'the human', 'fresh session'])
+    const etapes = md.slice(md.indexOf('## The steps of a lot'), md.indexOf('## The size of a lot'))
+    for (const s of ['code-reviewer', 'ux-reviewer', 'the program', 'the lead', "the human", 'fresh session', 'cadence run'])
       expect(etapes, s).toContain(s)
+    expect(etapes).not.toMatch(/spec-writer|acceptance-writer/)
   })
 
   it('R5 — le glossaire définit chaque terme de la liste', () => {
     const md = read('docs/concepts.md')
     const glossaire = md.slice(md.indexOf('## Glossary'))
-    for (const t of ['plan', 'lot', 'verdict', 'session', 'wave', 'gate', 'worktree', 'integration', 'deliverable up to', 'lead',
+    for (const t of ['plan', 'lot', 'verdict', 'session', 'run', 'gate', 'worktree', 'integration', 'lead',
       'delivery agent', 'slot', 'hold', 'escalation', 'service', 'release', 'readsPlan'])
       expect(glossaire.toLowerCase(), t).toContain(`**${t.toLowerCase()}**`)
   })
@@ -63,13 +53,14 @@ describe('docs/concepts.md (L460)', () => {
   it('R6 — les faits cités sont ceux de la doc détaillée (plafond, jeton, commandes, fichiers)', () => {
     const md = read('docs/concepts.md')
     for (const s of ['CADENCE_MAX_SESSIONS', 'cadence lead hold', 'npm run service', 'cadence release', 'git push origin <sha>:main',
-      'orchestrate.worktrees', 'orchestrate.escalation', 'orchestrate.testReplay', 'readsPlan', '.cadence/raf.yaml', 'cadence verify --gate'])
+      'porte.testReplay', 'review.smallLines', 'readsPlan', '.cadence/raf.yaml', 'cadence verify --gate'])
       expect(md, s).toContain(s)
+    expect(md).not.toMatch(/orchestrate\.\w/)
   })
 
   it('R7 — chaque notion renvoie vers la page technique qui la détaille', () => {
     const md = read('docs/concepts.md')
-    for (const p of ['raf.md', 'orchestrate.md', 'lead.md', 'deliver.md', 'releasing.md', 'fonctionnement.md', 'spec.md'])
+    for (const p of ['raf.md', 'porte.md', 'acceptation.md', 'lead.md', 'deliver.md', 'releasing.md', 'fonctionnement.md', 'spec.md'])
       expect(md, p).toContain(`](${p}`)
   })
 

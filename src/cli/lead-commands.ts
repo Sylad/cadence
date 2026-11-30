@@ -124,7 +124,7 @@ function leadPlafond(rest: string[], io: Io): number {
   const age = Number.isFinite(since) ? `, posé depuis ${longDuration(io.now().getTime() - since)} (${lead!.since.slice(0, 16).replace('T', ' ')} UTC)` : '';
   if (!lead) io.out(`plafond du lead : aucun · créneaux sur ${setting} (réglage CADENCE_MAX_SESSIONS)`);
   else if (lead.cap >= setting) io.out(`plafond du lead : ${lead.cap}, sans effet (réglage ${setting}, le lead ne le relève pas)${age} · créneaux sur ${cap}`);
-  else io.out(`plafond du lead : ${lead.cap} (réglage ${setting})${age} · créneaux, lancements de vague, bande et lead tour sur ${cap} ; le retirer : cadence lead plafond aucun`);
+  else io.out(`plafond du lead : ${lead.cap} (réglage ${setting})${age} · créneaux, runs, bande et lead tour sur ${cap} ; le retirer : cadence lead plafond aucun`);
   return 0;
 }
 

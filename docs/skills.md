@@ -10,7 +10,7 @@ As a plugin:
 ```
 
 gives `/cadence:session-start`, `/cadence:session-close`, `/cadence:deliver`,
-`/cadence:lead`, `/cadence:orchestrate`, the `ux-reviewer`, `code-reviewer` and `qa-reviewer` agents, the `livreur` delivery agent and the
+`/cadence:lead`, the `ux-reviewer`, `code-reviewer` and `qa-reviewer` agents, the `livreur` delivery agent and the
 [retour → geste hook](lead.md#the-retour--geste-hook) (`hooks/hooks.json` at the root of the plugin: `cadence claude-hook retour` after every Bash
 command, `cadence claude-hook attente` and `cadence claude-hook pipe` (L502) before it; each line is a no-op when `cadence` is not on the `PATH`, so the plugin needs `@sylad/cadence` installed). Or copy them into the
 repository with `cadence skills install` (to `.claude/skills/cadence-*` and
@@ -38,22 +38,22 @@ version that installed it).
   is served, the `qa-reviewer` agent walks the delivered app. Without a `deliver:` key the skill says what `cadence deliver` does: it refuses before any step and never runs a `./livrer.sh` by itself ([deliver](deliver.md)).
 - **lead**: from a folder holding several projects, `cadence lead tour` (a program,
   no model: see [lead tour](lead.md#lead-tour)) prints one line of facts per project, you choose the priorities, the lots are delegated with
-  `cadence orchestrate` (fresh short sessions with a standard brief — test first,
-  README and usage documentation updated with the change, commits citing the lot, no push — reviewed by the `code-reviewer` agent, see
-  [orchestrate](orchestrate.md#orchestrate); a lot with `screen: page` first goes through the [spec, mockup review and accept steps](orchestrate.md#the-spec-step-of-a-lot-with-screen)), re-verified by the lead, then delivered
+  `cadence run` (one fresh session per request in its own worktree — test first, commits citing the lot, the gate played by
+  the program, no push — reviewed by the `code-reviewer` agent; a lot with `screen: page` first gets its sheet, mockup review
+  and [acceptance tests](acceptation.md), see [spec](spec.md#spec-step-design-first-steps-delivered)), re-verified by the lead, then delivered
   one project at a time; a delivery that changes what a page shows or what it is
   served is then checked in the running app by the `qa-reviewer` agent, whose
   blocking findings come back to you. As many
   subagents as the session cap at most (2 by default, `CADENCE_MAX_SESSIONS`), the ones it starts by hand declared with `cadence lead hold`, never two in the same repository. The whole flow is drawn in
-  [docs/lead.md](lead.md); how a lot, a wave, the lead and the service of cadence itself fit together, in four figures, is in
+  [docs/lead.md](lead.md); how a lot, a run, the lead and the service of cadence itself fit together, in three figures, is in
   [docs/fonctionnement.md](fonctionnement.md).
-- **orchestrate**: the command line of a wave without going through `lead` — `cadence orchestrate <project>:<lot>[@<model>]` (a lot id with « / » kept as is, no `--lot` or `--model` option) and the resume with `--resume [--wave <wave>]`; the description triggers on « lancer une vague orchestrate ».
+- The **orchestrate** skill and the `spec-writer`, `acceptance-writer` and `precheck-reader` agents were removed with the waves in 3.0.0 (L856).
 - **ux-reviewer** (agent): captures at 1440 and 390 px, findings grounded in a
   named rule (Nielsen, WCAG 2.2 AA) or a measurement, ranked, turned into
   `raf add --parent` sub-tasks, and a one-line verdict for `raf ux`. It never
   edits code. Read-only for real: its `tools:` list is `Read, Grep, Glob, Bash` and the
   Playwright tools (`mcp__playwright`, and `mcp__plugin_playwright_playwright` when the
-  browser comes from the Playwright plugin) — no `Edit`, no `Write`. In a wave it gives its captures the absolute path of the capture directory its brief names (a bare name would land in the repository); outside a wave, a path under `.playwright-mcp/` (e.g. `.playwright-mcp/page-home.png`; the Playwright MCP resolves a bare file name against the repository, where it would land at the root); `qa-reviewer` follows it too.
+  browser comes from the Playwright plugin) — no `Edit`, no `Write`. When its brief names a capture directory it gives its captures that absolute path (a bare name would land in the repository); otherwise a path under `.playwright-mcp/` (e.g. `.playwright-mcp/page-home.png`; the Playwright MCP resolves a bare file name against the repository, where it would land at the root); `qa-reviewer` follows it too.
   **Delivery grid (L513):** on the `ux` step and when reviewing an existing screen (not in mockup or conformity mode; for a visible fix, L633, only on the elements the diff touches) its checklist carries a five-point grid — visible focus, `prefers-reduced-motion`, `cursor: pointer` on clickable elements, no emoji used as an icon, no horizontal scroll at 375, 768, 1024 and 1440 px (a width it could not render goes to `nonVerifie`; a failing point follows the blocking / major / minor scale) — and a static check of AI tics, seven of the 16 rules of `detect.mjs` (Apache-2.0, attribution in `NOTICE`; the other nine are not kept, reasons in the agent) applied by reading the diff without running it. Each tic is a finding `T1`, `T2`… (file, line, named rule, severity); none gives `tics d’IA : 0 constat`, no front file `non applicable`; a tic that is a choice of the product's charter is not a finding. The grid is not repeated in the short reply. Without a `Report file:` line (the orchestrated `ux` step, whose structured report has no checklist and whose schema is unchanged), a point that could not be checked goes to `nonVerifie` and the `verdict` line ends with the tally of the grid and the tics line (`grille 5/5 — tics d’IA : 0 constat`).
   **Short reply (L452):** with a `Report file: <absolute path>` line in the brief it answers in 15 lines at most (`Verdict:`, `Findings:` with
   the rule or measure of each, `Not verified:`, `Sub-tasks:`, `Report:`, `Captures:`) and writes the full report to that file (outside the repository, verdict last).
@@ -68,12 +68,12 @@ version that installed it).
   documentation that does not follow the lot's change is a *major* finding.
   **Short reply (L440):** both reviewers answer in 5 lines at most (`Verdict:`, `Blocking:`, `Follow-ups:`, `Report:`) when the brief
   carries a `Report file: <absolute path>` line, and write the full report to that file (outside the repository, verdict last);
-  the lead reads it on demand. With no such line (waves, hand use) the report is complete, as before.
+  the lead reads it on demand. With no such line the report is complete, as before.
 - **doc-keeper** (agent, L306): any stack; given a repository and a lot id, it reads the diff of the lot and the
   project's map of documents (`docs.sync` of `cadence.yaml`, README, `docs/`, CHANGELOG, news entries), says which
   documents must change and where, then updates them in a writing session (explicit paths, `docs(<lot>): …`) or
-  only lists them in a read-only one. `cadence orchestrate` calls it before the review when `docs.sync` reports a
-  document behind the lot; the lead calls it by hand. A document outside the repository only when the project's
+  only lists them in a read-only one. The lead calls it before the review when `docs.sync` reports a
+  document behind the lot. A document outside the repository only when the project's
   `cadence.yaml` names it (`docs.articles`): the agent then proposes a lot for that repository's plan and never writes it
   ([news](news.md#the-librarian-doc-keeper)).
   **Short reply (L452):** with a `Report file: <absolute path>` line in the brief it answers in 15 lines at most (`Verdict:`, `Findings:` with
@@ -110,4 +110,4 @@ version that installed it).
   verdict. Read-only: GET only, no login, nothing submitted; it stops at a PIN.
   **Short reply (L440):** both reviewers answer in 5 lines at most (`Verdict:`, `Blocking:`, `Follow-ups:`, `Report:`) when the brief
   carries a `Report file: <absolute path>` line, and write the full report to that file (outside the repository, verdict last);
-  the lead reads it on demand. With no such line (waves, hand use) the report is complete, as before.
+  the lead reads it on demand. With no such line the report is complete, as before.

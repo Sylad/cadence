@@ -1,4 +1,4 @@
-// Porte de tests déclarée en parties (L512) : `orchestrate.test: [{ dir, run, replay? }]`. Le 31-10, la porte composée de warhammer (`backend && frontend`) refusait `testReplay`,
+// Porte de tests déclarée en parties (L512) : `porte.test: [{ dir, run, replay? }]`. Le 31-10, la porte composée de warhammer (`backend && frontend`) refusait `testReplay`,
 // donc ni le rejeu seul (L354) ni le délai trop juste et le rouge au départ (L510) : quatre corrections et une escalade pour des faux rouges (L61). Décision de Sylvain du 01-11 :
 // cadence lance chaque partie séparément, dans son dossier, et attribue chaque rouge à la partie qui l'a imprimé ; une partie sans `replay` garde ses rouges comptés ; la forme chaîne reste telle quelle.
 // Ce module ne change que le lieu du lancement et l'attribution des noms : les règles de verdict (deux rejeux, fichier vu dans la sortie, délai trop juste) restent celles de workers.ts.
@@ -14,7 +14,7 @@ export interface GatePart {
   replay?: string;
 }
 
-/** `orchestrate.test` : une commande (comme avant) ou une liste de parties. */
+/** `porte.test` : une commande (comme avant) ou une liste de parties. */
 export type GateTest = string | GatePart[];
 
 type Runner = (command: string) => Promise<{ code: number; output: string }>;
@@ -35,14 +35,14 @@ export interface GateRan {
 
 const isParts = (t: GateTest | undefined): t is GatePart[] => Array.isArray(t);
 
-/** Lecture de `orchestrate.test` (contrat A1) : la chaîne telle quelle, ou la liste des parties validées ; `bad` fabrique l'erreur de cadence.yaml. Même lecture que la porte de `cadence run` (scripts/etapes-porte.mjs, L786). */
+/** Lecture de `porte.test` (contrat A1) : la chaîne telle quelle, ou la liste des parties validées ; `bad` fabrique l'erreur de cadence.yaml. Même lecture que la porte de `cadence run` (scripts/etapes-porte.mjs, L786). */
 export function readGateTest(raw: unknown, bad: (what: string) => Error): GateTest {
   const r = lirePorteTest(raw);
   if (r.refus !== undefined) throw bad(r.refus);
   return r.porte;
 }
 
-/** `orchestrate.testReplay` face à `orchestrate.test` (L354, L512) : `{files}` exigé ; refusé avec une liste de parties (le rejeu se déclare par partie) et sur une porte composée en chaîne. */
+/** `porte.testReplay` face à `porte.test` (L354, L512) : `{files}` exigé ; refusé avec une liste de parties (le rejeu se déclare par partie) et sur une porte composée en chaîne. */
 export function checkTestReplay(test: GateTest | undefined, replay: string | undefined, bad: (what: string) => Error): void {
   if (!replay) return;
   if (!replay.includes('{files}')) throw bad('testReplay : la commande doit contenir {files} (remplacé par les fichiers des tests rouges)');
@@ -50,7 +50,7 @@ export function checkTestReplay(test: GateTest | undefined, replay: string | und
   if (test && isComposedGate(test)) throw bad('testReplay : refusé quand test est une porte composée (&&, ||, sous-shell) : le rejeu seul ne vaut que pour un lanceur unique');
 }
 
-/** `orchestrate.testRelated` face à `orchestrate.test` (L590) : `{files}` exigé ; refusé avec une liste de parties (les fichiers n'atteindraient qu'une partie) ; accepté avec une porte composée, la commande liée étant alors la seule jouée en ciblé. */
+/** `porte.testRelated` face à `porte.test` (L590) : `{files}` exigé ; refusé avec une liste de parties (les fichiers n'atteindraient qu'une partie) ; accepté avec une porte composée, la commande liée étant alors la seule jouée en ciblé. */
 export function checkTestRelated(test: GateTest | undefined, related: string | undefined, bad: (what: string) => Error): void {
   if (!related) return;
   if (!related.includes('{files}')) throw bad('testRelated : la commande doit contenir {files} (remplacé par les fichiers modifiés du lot)');

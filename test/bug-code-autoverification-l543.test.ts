@@ -11,11 +11,6 @@ const MARQUEUR = '[L543]';
 const count = (text: string, m = MARQUEUR) => text.split(m).length - 1;
 const MESURE = 'docs/mesures/bug-code-2026-11-03.md';
 const mesure = read(`../${MESURE}`);
-const implement = read('../templates/orchestrate/implement.md');
-const section = (titre: string) => implement.slice(implement.indexOf(titre)).split('\n\n')[0]!;
-const SELF_CHECK = section('Self-check before handing back');
-const LIMITS = section('Limits and rules, before the walkthrough');
-const PUCES = SELF_CHECK.split('\n').filter((l) => l.startsWith('- ') && l.includes(MARQUEUR));
 
 /** Libellé du tableau de la commande → identifiant de SOUS_CAUSES. */
 const LIBELLES: Record<string, (typeof SOUS_CAUSES)[number]> = {
@@ -44,7 +39,6 @@ const TERMES: Record<string, RegExp[]> = {
   'test-vide': [/ligne cassée/i],
 };
 /** Quelle puce porte quelle sous-cause : l'ordre des puces suit l'ordre des causes retenues du document. */
-const puceDe = (cause: string) => PUCES[retenues.indexOf(cause as (typeof SOUS_CAUSES)[number])]!;
 
 describe('R1 — les deux causes dominantes viennent du tableau mesuré', () => {
   it('R1 — le document de mesure contient le tableau des sept sous-causes et nomme exactement deux causes retenues', () => {
@@ -91,46 +85,9 @@ describe('R2 — la mesure est celle de la commande existante', () => {
 
 describe('R3 — les puces [L543] de la liste Self-check', () => {
 
-  it('R3 — chaque puce [L543] demande une vérification sur le diff et une trace dans le rapport (resume, choix ou nonVerifie)', () => {
-    for (const p of PUCES) {
-      expect(p, p).toMatch(/diff/i);
-      expect(p, p).toMatch(/"resume"|"choix"|"nonVerifie"/);
-    }
-  });
-
-  it('R3 — pour chaque sous-cause retenue par le document de mesure, le texte de la puce [L543] contient les termes fixés pour cette sous-cause', () => {
-    for (const c of retenues) for (const t of TERMES[c] ?? []) expect(puceDe(c), `${c} ${t}`).toMatch(t);
-  });
-
-  it('R3 — puce cas-limite (si retenue) : ne contient pas la liste des cas d\'entrée du point L447 et renvoie à L447 ; elle exige la trace dans resume et nonVerifie', () => {
-    if (!retenues.includes('cas-limite')) return;
-    const p = puceDe('cas-limite');
-    for (const mot of [/\bvide\b/i, /\babsent/i, /deux fois/i, /mauvais ordre/i, /mauvais type/i, /refusé/i]) expect(p).not.toMatch(mot);
-    expect(p).toContain('L447');
-    expect(p).not.toContain('[L447]');
-    expect(p).toContain('"resume"');
-    expect(p).toContain('"nonVerifie"');
-  });
-
   it('R3 — le document de mesure ne retient jamais « autre » et chaque sous-cause retenue a un texte de puce dans R3', () => {
     expect(retenues).not.toContain('autre');
     for (const c of retenues) expect(Object.keys(TERMES), c).toContain(c);
-  });
-
-  it('R3 — [L543] n\'est pas dans le bloc « Limits and rules » et [L447] reste une seule fois dans implement.md et jamais dans Self-check', () => {
-    expect(count(LIMITS)).toBe(0);
-    expect(count(implement, '[L447]')).toBe(1);
-    expect(count(SELF_CHECK, '[L447]')).toBe(0);
-    expect(count(LIMITS, '[L447]')).toBe(1);
-  });
-});
-
-describe('R4 — le durcissement est limité au gabarit implement.md', () => {
-  it('R4 — [L543] est absent de tous les gabarits de templates/orchestrate sauf implement.md', () => {
-    const dir = path('../templates/orchestrate');
-    const fichiers = readdirSync(dir).filter((f) => f.endsWith('.md'));
-    expect(fichiers).toContain('implement.md');
-    for (const f of fichiers) expect(count(readFileSync(`${dir}/${f}`, 'utf8')), f).toBe(f === 'implement.md' ? retenues.length : 0);
   });
 
 });
@@ -171,20 +128,6 @@ describe('R5 — le protocole de mesure sur deux fenêtres', () => {
 });
 
 describe('R6 — la documentation suit', () => {
-  it('R6 — docs/orchestrate-spec.md cite [L543] et le chemin du document de mesure, qui existe', () => {
-    const doc = read('../docs/orchestrate-spec.md');
-    const ligne = doc.split('\n').find((l) => l.includes(MARQUEUR));
-    expect(ligne).toBeDefined();
-    expect(ligne).toContain('mesures/bug-code-2026-11-03.md');
-    expect(existsSync(path(`../${MESURE}`))).toBe(true);
-    // sous le paragraphe L447
-    expect(doc.indexOf(MARQUEUR)).toBeGreaterThan(doc.indexOf('The edge-cases point, sharpened (L447)'));
-    // la part conforme a baissé (63 % → 45 %) : la ligne ne la dit pas stable
-    expect(ligne).not.toMatch(/did not move the first-time/);
-    expect(ligne).toContain('63 % → 45 %');
-    // aucune figure non vérifiée : celles de la ligne viennent du document de mesure
-    for (const n of ligne!.match(/\b\d+(?: %)?/g) ?? []) if (n !== '543') expect(mesure, n).toContain(n.replace(' %', ''));
-  });
 
   it('R6 — le CHANGELOG et whats-new citent L543', () => {
     expect(changelogSectionOf(read('../CHANGELOG.md'), 'L543')).not.toBe('');

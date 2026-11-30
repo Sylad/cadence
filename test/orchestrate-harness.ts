@@ -41,9 +41,6 @@ export interface Call {
   local: boolean;
 }
 
-/** Rapport d'une sonde de cas limites (L497). */
-export const probeReport = (over: Record<string, unknown> = {}) => ({ commits: [], echecs: [], nonVerifie: [], questions: [], choix: [], resume: 'bornes essayées', ...over });
-
 export type Handler = (call: Call) => ReturnType<ClaudeFn> | { code: number; stdout: string; stderr: string; timedOut: boolean };
 
 /** Fait un commit dans le dépôt de la session, comme le ferait un agent. */

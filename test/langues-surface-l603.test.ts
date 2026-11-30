@@ -45,8 +45,9 @@ describe('la surface du compte pro : langues et comptes (L603)', () => {
 
   const skillsGaranti = stabilite.slice(stabilite.indexOf('names of the skills'), stabilite.indexOf('**and of the agents**'));
 
-  it('R5 — stabilite.md garantit les cinq skills, orchestrate compris', () => {
-    for (const s of ['session-start', 'session-close', 'deliver', 'lead', 'orchestrate']) expect(skillsGaranti, s).toContain('`' + s + '`');
+  it('R5 — stabilite.md garantit les quatre skills ; celui des vagues est retiré (L856)', () => {
+    expect(skillsGaranti).not.toContain('`orchestrate`');
+    for (const s of ['session-start', 'session-close', 'deliver', 'lead']) expect(skillsGaranti, s).toContain('`' + s + '`');
   });
 
   it('R6 — chaque skill du dépôt est garanti dans stabilite.md', () => {

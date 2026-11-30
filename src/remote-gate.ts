@@ -1,4 +1,4 @@
-// Porte déportée (L403) : build et tests joués par ssh sur l'hôte `orchestrate.gate.host`, au sha poussé dans un dépôt nu, avec un cache de dépendances par empreinte des lockfiles.
+// Porte déportée (L403) : build et tests joués par ssh sur l'hôte `porte.gate.host`, au sha poussé dans un dépôt nu, avec un cache de dépendances par empreinte des lockfiles.
 // Ce module ne connaît ni nom de machine ni nom de dépôt : l'hôte vient de la config, le dossier de travail distant est dérivé du dossier du projet (`.cadence-gate/<projet>`).
 
 import { spawn, spawnSync } from 'node:child_process';
@@ -132,16 +132,16 @@ const causeOf = (r: Ran): string => r.output.trim().split('\n').filter(Boolean).
 
 interface OpenOpts {
   host: string;
-  /** `orchestrate.gate.install` : remplit un cache absent, sur l'hôte (R15). */
+  /** `porte.gate.install` : remplit un cache absent, sur l'hôte (R15). */
   install?: string;
-  /** `orchestrate.gate.refs` : références locales poussées avec le sha (L617). */
+  /** `porte.gate.refs` : références locales poussées avec le sha (L617). */
   refs?: string[];
   /** Dépôt local qui porte le sha. */
   repo: string;
   sha: string;
   /** Dossier du disque qui porte les dépendances non suivies (le dépôt vivant) : source de la copie d'un cache (R16). */
   depsFrom: string;
-  /** `orchestrate.worktreeDeps` : les dossiers de dépendances ; absent, les `node_modules` de tout niveau et le `.venv`. */
+  /** `porte.worktreeDeps` : les dossiers de dépendances ; absent, les `node_modules` de tout niveau et le `.venv`. */
   worktreeDeps?: string[];
   env: Env;
   /** Délai de l'installation d'un cache. */

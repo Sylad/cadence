@@ -13,12 +13,6 @@ const read = (p: string) => readFileSync(fileURLToPath(new URL(p, import.meta.ur
 
 describe('auto-contrôle avant revue (L222)', () => {
 
-  it('R9 — le README renvoie au document de mesure avant/après de L222', () => {
-    const doc = 'docs/mesures/autocontrole-avant-revue-2026-10-15.md';
-    expect(docText()).toContain(doc);
-    expect(existsSync(fileURLToPath(new URL(`../${doc}`, import.meta.url)))).toBe(true);
-  });
-
   it('R9 — le document de mesure rejoue l\'avant avec --until et l\'après avec --since, sans différence', () => {
     const doc = read('../docs/mesures/autocontrole-avant-revue-2026-10-15.md');
     expect(doc).toContain('--until <borne>');

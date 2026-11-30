@@ -45,7 +45,7 @@ export function ensemble(motifs) {
   return (f) => oui.some((m) => m(f)) && !non.some((m) => m(f));
 }
 
-/** La commande liée dérivée de `orchestrate.test` : seulement `[npx ]vitest run[ options à tiret]` ; null pour toute autre forme (à déclarer). */
+/** La commande liée dérivée de `porte.test` : seulement `[npx ]vitest run[ options à tiret]` ; null pour toute autre forme (à déclarer). */
 export function commandeDerivee(test) {
   const m = typeof test === 'string' ? VITEST_RUN.exec(test.trim()) : null;
   if (!m) return null;
@@ -69,7 +69,7 @@ function controler(o) {
 }
 
 /**
- * `run` : la valeur de la clé `run:` de cadence.yaml ; `orchestrate` : celle d'`orchestrate:` (la commande se dérive de `orchestrate.test`). Rend null sans
+ * `run` : la valeur de la clé `run:` de cadence.yaml ; `orchestrate` : celle d'`orchestrate:` (la commande se dérive de `porte.test`). Rend null sans
  * `run.fastGate` (ou `false`), sinon `{ command, dir, full }` ; une forme refusée lève une Error dont le message commence par `fichier : `.
  */
 export function lirePorteRapide(run, orchestrate, fichier) {

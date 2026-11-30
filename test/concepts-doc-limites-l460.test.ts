@@ -4,15 +4,17 @@ import { describe, expect, it } from 'vitest'
 import { checkLinks } from '../scripts/check-links.mjs'
 
 // L460 (sonde) : les bords de docs/concepts.md et de ses schémas.
+// L856 (retrait des vagues R7) : les huit SVG concepts-* sont retirés ; la page montre cycle-run-* (la figure d'un lot dans un run), et les cas
+// propres aux figures de la vague (tirage --no-fill, branche cadence/<wave>/…, étape ready, acceptance-writer) n'ont plus d'objet.
 const root = join(import.meta.dirname, '..')
 const read = (f: string) => readFileSync(join(root, f), 'utf8')
-const svgs = readdirSync(join(root, 'docs')).filter((f) => /^concepts-.*\.svg$/.test(f))
+const svgs = [...new Set(read('docs/concepts.md').match(/[a-z-]+-(?:light|dark)\.svg/g) ?? [])]
 
 describe('L460 — limites de docs/concepts.md', () => {
-  it('les huit SVG existent, sans plus (aucun orphelin non référencé)', () => {
-    expect(svgs.length).toBe(8)
-    const md = read('docs/concepts.md')
-    for (const f of svgs) expect(md, f).toContain(f)
+  it('la page cite les deux variantes de cycle-run, qui existent ; plus aucun SVG concepts-* (L856)', () => {
+    expect(svgs.sort()).toEqual(['cycle-run-dark.svg', 'cycle-run-light.svg'])
+    for (const f of svgs) expect(existsSync(join(root, 'docs', f)), f).toBe(true)
+    expect(readdirSync(join(root, 'docs')).filter((f) => /^concepts-.*\.svg$/.test(f))).toEqual([])
   })
 
   it('tous les liens relatifs et ancres de concepts.md, README, fonctionnement.md et overview.md se résolvent', () => {
@@ -67,7 +69,7 @@ describe('L460 — limites de docs/concepts.md', () => {
     }
   })
 
-  it('le paquet publie les huit SVG et la page (package.json files)', () => {
+  it('le paquet publie les SVG de la page et la page (package.json files)', () => {
     const files: string[] = JSON.parse(read('package.json')).files
     expect(files).toContain('docs/concepts.md')
     for (const f of svgs) expect(files, f).toContain(`docs/${f}`)
@@ -95,25 +97,23 @@ describe('L460 — limites de docs/concepts.md', () => {
     const md = read('docs/concepts.md')
     for (const p of md.match(/<picture>[\s\S]*?<\/picture>/g) ?? []) {
       expect(p).toMatch(/alt="[^"]{20,}"/)
-      expect(p).toMatch(/<img [^>]*src="concepts-[a-z]+-light\.svg"/)
-      expect(p).toMatch(/srcset="concepts-[a-z]+-dark\.svg"/)
+      expect(p).toMatch(/<img [^>]*src="[a-z-]+-light\.svg"/)
+      expect(p).toMatch(/srcset="[a-z-]+-dark\.svg"/)
     }
   })
 
-  it('les commandes citées existent dans le programme (hold, release, deliver --sha, verify --gate, orchestrate --status)', () => {
+  it('les commandes citées existent dans le programme (hold, release, verify --gate)', () => {
     const md = read('docs/concepts.md')
     const cli = readdirSync(join(root, 'src'), { recursive: true }).map(String).filter((f) => f.endsWith('.ts')).map((f) => read(`src/${f}`)).join('\n')
     for (const w of ['hold', 'release', 'deliver', 'verify', 'tour', '--status', '--resume', '--max-sessions', 'CADENCE_MAX_SESSIONS', 'testReplay', 'readsPlan', 'escalation'])
       expect(cli, w).toContain(w)
-    expect(md).toContain('cadence deliver --sha')
+    expect(md).toContain('cadence verify --gate')
   })
 
-  it('les chaînes françaises citées (créneaux libres, livrable jusqu’à) sont celles que le programme imprime', () => {
+  it('les chaînes françaises citées (créneaux libres) sont celles que le programme imprime ; « livrable jusqu’à » est parti avec les vagues (L856)', () => {
     const md = read('docs/concepts.md')
     const cli = readdirSync(join(root, 'src'), { recursive: true }).map(String).filter((f) => f.endsWith('.ts')).map((f) => read(`src/${f}`)).join('\n')
-    // L853 (retrait des vagues R4) : « livrable jusqu'à » (tableau de la vague, table.ts) n'est plus imprimé ; docs/concepts.md le cite encore
-    // jusqu'à sa réécriture en R7 (L856), qui retire aussi ce cas : seule la doc est vérifiée pour lui d'ici là.
-    expect(md).toContain("livrable jusqu'à")
+    expect(md).not.toContain("livrable jusqu'à")
     for (const s of ['créneaux libres']) {
       expect(md, s).toContain(s)
       expect(cli, s).toContain(s)
@@ -128,16 +128,8 @@ describe('L460 — limites de docs/concepts.md', () => {
     }
   })
 
-  it('le tirage d\u2019un lot du plan dans un créneau libre vaut pour toute vague et --no-fill l\u2019arrête (texte et figures, L587)', () => {
-    const md = read('docs/concepts.md')
-    expect(md).toMatch(/a freed slot is also filled at once by the next ready lot of the plan/)
-    expect(md).toMatch(/`--no-fill` stops it/)
-    expect(md).not.toMatch(/with `--continue`, a freed slot/)
-    for (const f of svgs.filter((n) => n.startsWith('concepts-vague-'))) {
-      const svg = read(`docs/${f}`)
-      expect(svg, f).toContain('--no-fill: not')
-      expect(svg, f).not.toMatch(/with --continue|drawn at once|takes it\./)
-    }
+  it('aucun tirage de vague (--no-fill, --continue) n’est décrit (L856)', () => {
+    expect(read('docs/concepts.md')).not.toMatch(/--no-fill|orchestrate --continue/)
   })
 
   it('les SVG ont des balises équilibrées (bonne formation minimale)', () => {
@@ -152,23 +144,15 @@ describe('L460 — limites de docs/concepts.md', () => {
     }
   })
 
-  it("la figure 3 nomme la branche comme le texte : cadence/<wave>/<project>--<lot>", () => {
-    for (const f of svgs.filter((n) => n.includes('worktrees'))) {
-      const s = read(`docs/${f}`)
-      expect(s, f).not.toMatch(/&lt;wave&gt;\/L\d/)
-      expect(s, f).toContain('&lt;wave&gt;/&lt;project&gt;--L1')
-    }
-  })
-
-  it("l'étape ready ne promet l'intégration que en mode worktree (tableau et figure 1)", () => {
+  it("plus d'étape ready ni de livrable jusqu'à : un lot passe de la revue au done du lead (L856)", () => {
     const md = read('docs/concepts.md')
-    const row = md.split('\n').find((l) => l.startsWith('| **ready**'))!
-    expect(row).toMatch(/worktree mode/)
-    for (const f of svgs.filter((n) => n.includes('-lot-'))) expect(read(`docs/${f}`), f).toContain('integrated (worktree mode)')
+    expect(md.split('\n').find((l) => l.startsWith('| **ready**'))).toBeUndefined()
   })
 
-  it("l'étape spec nomme l'acceptance-writer pour les tests d'acceptation", () => {
+  it("l'étape spec renvoie aux tests d'acceptation écrits par une autre session, sans l'agent acceptance-writer retiré", () => {
     const row = read('docs/concepts.md').split('\n').find((l) => l.startsWith('| **spec**'))!
-    expect(row).toContain('acceptance-writer')
+    expect(row).toContain('](acceptation.md)')
+    expect(row).toMatch(/another session/)
+    expect(row).not.toContain('acceptance-writer')
   })
 })

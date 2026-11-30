@@ -19,7 +19,6 @@ const entre = (t: string, a: string, b?: string) => t.slice(t.indexOf(a), b ? t.
 const nb = (t: string, s: string) => t.split(s).length - 1;
 
 const ux = read('agents/ux-reviewer.md');
-const writer = read('agents/spec-writer.md');
 const mockup = entre(ux, '## Mockup mode', '## Conformity mode');
 const FAMILLES = ['visual hierarchy', 'consistency with the product tokens', 'quality of the texts', 'complementary accessibility'];
 // Le bloc des critères repris : de son titre à la fin de la section Mockup mode ; ses puces sont les critères.
@@ -95,34 +94,10 @@ describe('R7/R8 — mode maquette seul, aucune dépendance', () => {
     expect(entre(ux, '## Conformity mode', '## Method')).toContain('this is **not the full audit**');
     expect(bloc).not.toContain('Conformity');
   });
-  it('R8 — aucun fichier de agents/ ni de templates/orchestrate/ ne contient « knowledge-work-plugins », « design-critique », « ux-copy », « accessibility-review » ni « Anthropic »', () => {
-    const fichiers = [...readdirSync(join(root, 'agents')).map((f) => `agents/${f}`), ...readdirSync(join(root, 'templates/orchestrate')).map((f) => `templates/orchestrate/${f}`)];
-    expect(fichiers.length).toBeGreaterThan(5);
-    for (const f of fichiers) for (const s of ['knowledge-work-plugins', 'design-critique', 'ux-copy', 'accessibility-review', 'Anthropic']) expect(read(f), `${f} : ${s}`).not.toContain(s);
-  });
-  it('R8 — le front matter tools de ux-reviewer et de spec-writer est identique à celui d’avant', () => {
-    expect(ux.match(/^tools: .*$/m)![0]).toBe('tools: Read, Grep, Glob, Bash, mcp__playwright, mcp__plugin_playwright_playwright');
-    expect(writer.match(/^tools: .*$/m)![0]).toBe('tools: Read, Write, Edit, Grep, Glob, Bash');
-  });
 });
 
 describe('R9/R10/R11 — le spec-writer', () => {
   const consignes = ['what, why, how to fix', 'what it is, why it is empty, how to start', 'verb that names the result', 'names the object and the consequence', 'one word per notion'];
-  it('R9 — spec-writer.md contient les structures d’erreur, d’état vide, de libellé et de confirmation', () => {
-    for (const c of consignes) expect(writer, c).toContain(c);
-    expect(writer).toMatch(/already in the product[^\n]*kept as it is/);
-  });
-  it('R9 — spec-writer.md garde « reuse what exists »', () => {
-    expect(writer).toContain('reuse what exists');
-  });
-  it('R10 — spec-writer.md ne contient ni « 200 % » ni « 2.4.3 »', () => {
-    for (const s of ['200 %', '2.4.3', '4.1.2', 'focus order']) expect(writer, s).not.toContain(s);
-  });
-  it('R10 — le gabarit templates/orchestrate/spec-back.md garde ses marqueurs et la commande de contrôle de la fiche', () => {
-    const gabarit = read('templates/orchestrate/spec-back.md');
-    for (const m of ['lot', 'titre', 'chemin', 'objectif', 'repos', 'spec', 'commits', 'reponse', 'tmp']) expect(gabarit, m).toContain(`{{${m}}}`);
-    expect(gabarit).toContain('cadence spec check <fiche>');
-  });
   it('R11 — une fiche valide avant le lot passe cadence spec check après le lot', async () => {
     const out: string[] = [];
     const code = await runVague(['spec', 'check', join(root, 'docs/specs/revue-maquette-criteres-design/fiche.yaml')], { cwd: root, env: {}, out: (l) => out.push(l), err: (l) => out.push(l), now: () => new Date() });
@@ -133,13 +108,6 @@ describe('R9/R10/R11 — le spec-writer', () => {
     expect(Object.keys(doc)).toEqual(['ecran', 'etats', 'champs', 'regles', 'actions']);
     expect(Object.keys(doc.ecran as object)).toEqual(['id', 'titre', 'route', 'lot', 'largeurs', 'maquette']);
     expect(checkFiche(doc)).toEqual([]);
-  });
-  it('R3 — un produit sans variables CSS : un seul constat chiffré, pas un par valeur, repli noté dans nonVerifie', () => {
-    const jetons = puces.find((l) => l.includes('CSS variables')) ?? '';
-    expect(jetons).toContain('one finding');
-    expect(jetons).toContain('no CSS variables');
-    expect(jetons).toContain('nonVerifie');
-    expect(writer).toContain('no CSS variables');
   });
 });
 
@@ -192,11 +160,5 @@ describe('R12/R13/R14/R15 — budgets, indicateur, installation, documentation',
     expect(s.startsWith('## [')).toBe(true);
     for (const f of FAMILLES) expect(s.toLowerCase(), f).toContain(f);
     for (const x of ['knowledge-work-plugins', 'design-critique', 'Anthropic']) expect(s).not.toContain(x);
-  });
-  it('R15 — docs/orchestrate-spec.md décrit les critères de l’étape maquette', () => {
-    const d = entre(read('docs/orchestrate-spec.md'), '- **The session**: the `ux-reviewer` agent in **mockup mode**', '- **The loop,');
-    expect(d).toContain('L448');
-    for (const f of FAMILLES) expect(d.toLowerCase(), f).toContain(f);
-    for (const x of ['knowledge-work-plugins', 'design-critique', 'Anthropic']) expect(d).not.toContain(x);
   });
 });

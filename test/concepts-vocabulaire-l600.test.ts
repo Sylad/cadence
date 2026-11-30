@@ -11,9 +11,10 @@ const glossaire = () => md.slice(md.indexOf('## Glossary'))
 
 describe('L600 — vocabulaire de concepts.md', () => {
 
-  it('R2 — le glossaire définit express, light, small, full et quickwin', () => {
+  it('R2 — le glossaire définit small, full et quickwin ; express et light, étapes de la vague, sont partis avec elle (L856)', () => {
     const g = glossaire().toLowerCase()
-    for (const t of ['express', 'light', 'small', 'full', 'quickwin']) expect(g, t).toContain(`**${t}**`)
+    for (const t of ['small', 'full', 'quickwin']) expect(g, t).toContain(`**${t}**`)
+    for (const t of ['express', 'light']) expect(g, t).not.toContain(`**${t}**`)
   })
 
   it('R3 — le glossaire distingue les quatre sens de « hook »', () => {

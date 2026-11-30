@@ -111,7 +111,7 @@ bounds:
   - paths: ['changelog.d/*.md']
     tests: [test/changelog-fragments-l679.test.ts]
   - paths: [package.json, 'docs/*.md']
-    tests: [test/docs-publiees-l626.test.ts, test/orchestrate-pages-l599.test.ts]
+    tests: [test/docs-publiees-l626.test.ts]
 
 # Cas d'éval du plugin par fichier (L755, D-26) : un lot dont les commits touchent un de ces fichiers rejoue les cas cités avant d'être
 # clos (`cadence eval <lot>`, bras « with » seul) ; `raf done` le refuse tant qu'un cas n'a pas de verdict vert pour le contenu actuel de ses

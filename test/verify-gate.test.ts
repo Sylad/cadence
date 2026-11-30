@@ -65,12 +65,6 @@ describe('verifyGate : la porte rejouée au sha dans un worktree jetable (L348)'
     expect(ligne).toContain('neither copied nor linked');
   });
 
-  it('L455 — la référence de config (docs/orchestrate-cycle.md) ne dit plus que les autres dossiers ignorés sont reliés', () => {
-    const ligne = readFileSync(join(__dirname, '..', 'docs', 'orchestrate-cycle.md'), 'utf8').split('\n').find((l) => l.includes('worktreeDeps: ['));
-    expect(ligne).toContain('neither copied nor linked');
-    expect(ligne).not.toContain('are linked');
-  });
-
   it('L455 — les dossiers ignorés qui ne sont pas des dépendances (data-local/, data/, .env) ne sont pas reliés dans la copie : un test qui compare des chemins par realpath n\'y voit pas l\'arbre principal', async () => {
     const { repo } = project('orchestrate:\n  test: test -f node_modules/dep/index.js && test ! -e data-local && test ! -e data && test ! -e .env\n');
     writeFileSync(join(repo, '.gitignore'), 'node_modules/\n.venv/\ndata-local/\ndata/\n.env\n');
@@ -509,7 +503,7 @@ describe('verifyGate : où la porte tourne (L389)', () => {
     const r = await gate(repo, sha);
     expect(r.code).toBe(0);
     expect(here(r)).toMatch(/copie jetable/);
-    expect(here(r)).toContain('vague 2026-10-29-x');
+    expect(here(r)).toContain('le dépôt est tenu (2026-10-29-x)');
     expect(r.text).not.toMatch(/arbre principal/);
   });
 

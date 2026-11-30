@@ -1,9 +1,9 @@
-// Gabarit de l'étape accept d'orchestrate (L173) : à copier dans le projet (ex. tests/acceptation-runner.mjs) et à importer
-// depuis la config du lanceur de tests, PARTAGÉE par `orchestrate.test` et la CI. Voir « The accept step » dans docs/orchestrate-spec.md du paquet @sylad/cadence (lié depuis son README).
+// Gabarit des tests d'acceptation (L173) : à copier dans le projet (ex. tests/acceptation-runner.mjs) et à importer
+// depuis la config du lanceur de tests, PARTAGÉE par `porte.test` et la CI. Voir docs/acceptation.md du paquet @sylad/cadence (lié depuis son README).
 //
 //   vitest.config.ts          test: { exclude: [...configDefaults.exclude, ...acceptationIgnored()] }
 //   jest.config.js            testPathIgnorePatterns: ['/node_modules/', ...acceptationIgnored(process.cwd(), 'docs/specs', 'regex')]
-//   vitest.acceptation.config.ts   (commande dédiée, orchestrate.accept)
+//   vitest.acceptation.config.ts   (commande dédiée, porte.accept)
 //                             test: { include: acceptationOnly() }   (une LISTE de lanceurs : chacun ne voit que les fichiers sous sa racine, cf. acceptationOnly)
 //
 //   playwright.config.ts      testMatch: acceptationE2e()   (suite e2e, lancée APRÈS le build : une acceptation `"e2e": true`, navigateur et dist requis)
@@ -58,12 +58,12 @@ export function acceptationE2e(root = process.cwd(), dir = 'docs/specs', format 
 
 /**
  * Fichiers de l'acceptation.json donné (par défaut celui de `CADENCE_ACCEPTATION`, posé par le cycle) : l'`include` de la config dédiée.
- * Avec une liste de lanceurs (`orchestrate.accept` en liste), chaque lanceur ne prend que les fichiers sous SA racine, le dossier de son
+ * Avec une liste de lanceurs (`porte.accept` en liste), chaque lanceur ne prend que les fichiers sous SA racine, le dossier de son
  * `cd <dossier> &&` initial (`CADENCE_ACCEPTATION_ROOT`, posé par le cycle ; '.' ou absent = le dépôt) : ils sont rendus relatifs à cette racine,
  * là où le lanceur est démarré.
  */
 export function acceptationOnly(file = process.env.CADENCE_ACCEPTATION, root = process.env.CADENCE_ACCEPTATION_ROOT ?? '.') {
-  if (!file) throw new Error('CADENCE_ACCEPTATION : chemin de l\'acceptation.json du lot attendu (posé par la commande orchestrate.accept)');
+  if (!file) throw new Error('CADENCE_ACCEPTATION : chemin de l\'acceptation.json du lot attendu (posé par la commande porte.accept)');
   const doc = read(file);
   if (!doc) throw new Error(`${file} : acceptation.json illisible`);
   const files = doc.fichiers.filter((f) => typeof f === 'string');

@@ -128,11 +128,11 @@ describe('cadence spec green <lot> : poser vert: true sur un lot clos à la main
     expect(u.err).toContain('usage : cadence spec green <lot>');
   });
 
-  it('R8 — refusé pendant une vague orchestrée : c\'est le travail du lead, hors session', () => {
+  it('R8 — refusé dans une session de run : c\'est le travail du lead, hors session', () => {
     const { repo, a } = depot({ accept: 'true' });
     const r = cli(repo, { CADENCE_ORCHESTRATED: '2026-10-26-1950' }, 'spec', 'green', 'L1');
     expect(r.code).toBe(2);
-    expect(r.err).toContain('spec green refusé pendant une vague orchestrée');
+    expect(r.err).toContain('spec green refusé dans une session de run');
     expect(vertDe(repo, a.json)).toBe(false);
   });
 
@@ -269,18 +269,5 @@ describe('raf done d\'un lot à vert: false (L366)', () => {
     expect(r.code).toBe(0);
     expect(r.err).toBe('');
     expect(vertDe(repo, a.json)).toBe(true);
-  });
-});
-
-describe('documentation de L366', () => {
-  const lire = (f: string) => readFileSync(join(import.meta.dirname, '..', f), 'utf8');
-
-  it('R16 — le README de l\'usage (docs/orchestrate-spec.md), docs/raf.md et le CHANGELOG décrivent spec green, le refus de done et la ligne du dry-run', () => {
-    expect(lire('docs/orchestrate-spec.md')).toContain('cadence spec green');
-    expect(lire('docs/orchestrate-spec.md')).toContain('acceptation rouge');
-    expect(lire('docs/raf.md')).toContain('cadence spec green');
-    const changelog = lire('CHANGELOG.md');
-    expect(changelog).toContain('L366');
-    expect(changelog).toContain('cadence spec green');
   });
 });

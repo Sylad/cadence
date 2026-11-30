@@ -27,8 +27,8 @@ describe('démarrage « lead multi-projets » en 10 minutes (L358)', () => {
     expect(readme).toMatch(/\[docs\/quickstart\.md\]\(docs\/quickstart\.md\)/);
   });
 
-  it('R2 — la page suit l\'ordre du parcours : prérequis, installation, plugin, dossier parent, raf init, tour, /lead, première vague', () => {
-    const ordre = ['## Before you start', '## Install', '## The parent folder', 'raf init', 'cadence lead tour', '/cadence:lead', 'cadence run "what L1 must do', 'cadence orchestrate alpha:L1 --wave first'];
+  it('R2 — la page suit l\'ordre du parcours : prérequis, installation, plugin, dossier parent, raf init, tour, /lead, premier run, puis la livraison (L856 : plus de vague à la demande)', () => {
+    const ordre = ['## Before you start', '## Install', '## The parent folder', 'raf init', 'cadence lead tour', '/cadence:lead', 'cadence run "what L1 must do', '/cadence:deliver'];
     let pos = -1;
     for (const m of ordre) {
       const i = page.indexOf(m, pos + 1);
@@ -48,9 +48,9 @@ describe('démarrage « lead multi-projets » en 10 minutes (L358)', () => {
   });
 
   it('R4 — le cadence.yaml minimal (la porte de tests) est écrit dans la page, et le premier commit de raf init ne demande plus raf ignore (L377)', () => {
-    expect(page).toMatch(/orchestrate:\n\s+test:/);
+    expect(page).toMatch(/porte:\n\s+test:/); // L856 : la clé porte: (ancien nom orchestrate:)
     expect(page).not.toContain('raf ignore');
-    expect(page).toContain('.:L1');
+    expect(page).not.toContain('cadence orchestrate alpha:L1');
   });
 
   it('R5 — le schéma est une paire claire/sombre existante, publiée dans le paquet, qui nomme le dossier parent, le lead, la vague et les projets', () => {

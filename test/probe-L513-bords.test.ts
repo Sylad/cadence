@@ -8,7 +8,6 @@ const root = join(__dirname, '..');
 const read = (f: string) => readFileSync(join(root, f), 'utf8');
 const plat = (s: string) => s.replace(/\s+/g, ' ');
 const ux = read('agents/ux-reviewer.md');
-const writer = read('agents/spec-writer.md');
 const notice = read('NOTICE');
 const tous = (d: string): string[] =>
   readdirSync(join(root, d)).flatMap((n) => {
@@ -36,9 +35,9 @@ describe('R12 — NOTICE et attribution', () => {
   });
 });
 
-describe('R12/L448 — chaînes interdites, casse et variantes, partout sous agents/ et templates/', () => {
+describe('R12/L448 — chaînes interdites, casse et variantes, partout sous agents/ (templates/orchestrate retiré, L856)', () => {
   const interdit = ['knowledge-work-plugins', 'design-critique', 'ux-copy', 'accessibility-review', 'anthropic'];
-  for (const f of [...tous('agents'), ...tous('templates/orchestrate')]) {
+  for (const f of tous('agents')) {
     it(`R12 — ${f} sans chaîne interdite (insensible à la casse)`, () => {
       const t = read(f).toLowerCase();
       for (const s of interdit) expect(t, s).not.toContain(s);
@@ -90,40 +89,15 @@ describe('R8/R9 — tics', () => {
 
 describe('R11 — pas de catalogue de styles', () => {
   const styles = /glassmorphi|brutalis|neumorph|neomorph|claymorph|skeuomorph|bento|cyberpunk|vaporwave|memphis|aurora/i;
-  for (const [n, t] of [['spec-writer', writer], ['ux-reviewer', ux]] as const) {
+  for (const [n, t] of [['ux-reviewer', ux]] as const) {
     it(`R11 — ${n}.md ne nomme aucun style de catalogue`, () => {
       expect(t).not.toMatch(styles);
     });
   }
-  it('R11 — le brief spec.md ne nomme aucun style de catalogue', () => {
-    expect(read('templates/orchestrate/spec.md')).not.toMatch(styles);
-  });
 });
 
 describe('R1/R4 — brief et agent cohérents', () => {
-  it('R4 — spec-writer.md et spec.md citent le même seuil 4.5:1, aucun autre seuil (3:1, 7:1)', () => {
-    for (const t of [writer, read('templates/orchestrate/spec.md')]) {
-      expect(t).toContain('4.5:1');
-      expect(t).not.toMatch(/\b3:1\b|\b7:1\b/);
-    }
-  });
-  it('R4 — le paragraphe des jetons n’interrompt pas la liste numérotée (étape 3 suit l’étape 2 sans trou)', () => {
-    const i = writer.indexOf('**Colours you add');
-    const avant = writer.slice(0, i);
-    expect(avant.trimEnd().split('\n').pop()).toMatch(/^\s+/);
-    expect(writer.slice(i)).toMatch(/^[\s\S]*\n3\. /);
-    // le paragraphe est indenté comme la suite de l'étape 2
-    expect(writer.slice(i - 3, i)).toMatch(/^\s{3}$|\n   $/);
-  });
   it('R4 — contraste.md n’est lu par aucun code source (fichier libre)', () => {
     for (const f of tous('src')) expect(read(f), f).not.toContain('contraste.md');
-  });
-  it('R13 — les deux agents gardent un front matter fermé et une ligne name/description', () => {
-    for (const t of [writer, ux]) {
-      expect(t.startsWith('---\n')).toBe(true);
-      expect(t.indexOf('\n---\n', 4)).toBeGreaterThan(0);
-      expect(t).toMatch(/^name: /m);
-      expect(existsSync(join(root, 'NOTICE'))).toBe(true);
-    }
   });
 });

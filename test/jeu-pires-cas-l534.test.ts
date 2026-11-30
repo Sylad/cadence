@@ -45,7 +45,7 @@ describe('L534 — lecture de qa.worstData (cadence.yaml)', () => {
 
 describe('L534 — briefs de revue (maquette, ux, qa)', () => {
   it('R4 — agents/ux-reviewer.md et agents/qa-reviewer.md ne contiennent pas ?data=worst', () => {
-    for (const a of ['ux-reviewer', 'qa-reviewer', 'spec-writer']) expect(read(`agents/${a}.md`)).not.toContain(WORST);
+    for (const a of ['ux-reviewer', 'qa-reviewer']) expect(read(`agents/${a}.md`)).not.toContain(WORST);
   });
   it('R4 — le gabarit exige que le paramètre soit sans effet en production', () => {
     expect(flat('templates/jeu-pires-cas.md')).toMatch(/no effect in production/);
@@ -64,8 +64,7 @@ describe('L534 — gabarit templates/jeu-pires-cas.md et documentation', () => {
     expect(g()).toMatch(/regression test[^.]*loads the set[^.]*fails when a family is missing/);
   });
   it('R11 — la clé qa.worstData figure dans docs/', () => {
-    expect(flat('docs/orchestrate-spec.md')).toContain('qa.worstData');
+    expect(flat('docs/spec.md')).toContain('qa.worstData'); // L856 : docs/orchestrate-spec.md retirée, la clé est décrite dans docs/spec.md
     expect(flat('docs/spec.md')).toContain('templates/jeu-pires-cas.md');
-    expect(flat('README.md')).toContain('docs/orchestrate.md');
   });
 });

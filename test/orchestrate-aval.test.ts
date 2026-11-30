@@ -23,11 +23,3 @@ describe('agents', () => {
     expect(a.prompt).toMatch(/Conformity mode[\s\S]*`raf ux`/);
   });
 });
-
-describe('docs', () => {
-  it('le README décrit les briefs aval et la section Hypothèses', () => {
-    const readme = docText();
-    expect(readme).toContain('règle → test → vert');
-    expect(readme).toContain('## Hypothèses');
-  });
-});

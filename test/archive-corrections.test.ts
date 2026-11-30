@@ -9,12 +9,6 @@ const root = new URL('..', import.meta.url).pathname;
 
 describe('L396 — corrections de revue', () => {
 
-  it("R15 — les briefs d'implémentation, de fiche et de revue interdisent de lire l'archive", () => {
-    for (const f of ['templates/orchestrate/implement.md', 'templates/orchestrate/spec.md', 'templates/orchestrate/spec-back.md', 'agents/code-reviewer.md']) {
-      expect(readFileSync(join(root, f), 'utf8'), f).toMatch(/never read `\.cadence\/archive\//);
-    }
-  });
-
   it("R16 — raf archive prévient quand plan.onWrite republie le plan : l'historique publié doit lire l'archive", async () => {
     const dir = gitRepo();
     const lines: string[] = [];

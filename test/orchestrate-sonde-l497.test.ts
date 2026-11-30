@@ -69,17 +69,6 @@ describe('sonde de cas limites (L497)', () => {
     expect(data.durations.implement.current).toBeCloseTo(10);
   });
 
-  it('R8 — le brief probe cite les sept bornes et la fiche', () => {
-    const text = readFileSync(join(root, 'templates/orchestrate/probe.md'), 'utf8');
-    for (const b of ['empty', 'absent', 'twice', 'wrong type', 'refused', 'real shape of the data', 'other callers']) expect(text, b).toContain(b);
-    expect(text).toContain('{{fiche}}');
-  });
-
-  it('R8 — le brief probe interdit de modifier le code applicatif et les tests scellés', () => {
-    const text = readFileSync(join(root, 'templates/orchestrate/probe.md'), 'utf8');
-    expect(text).toMatch(/do not modify the application code/i);
-    expect(text).toContain('acceptation-<lot>.json');
-  });
   const green: Handler = (call) => claudeOut(workReport({ commits: [commitFile(call.opts.cwd, 'done.flag', 'feat(L1): a')] }));
   const rewrite = (call: Parameters<Handler>[0], test: string): void => {
     writeFileSync(join(call.opts.cwd, test), "it('R1', () => {});\n");
@@ -89,12 +78,4 @@ describe('sonde de cas limites (L497)', () => {
   const SCREEN = { visible: true, screen: 'page' as const };
   const CFG = { probe: true, accept: 'test -f done.flag', test: 'true' };
 
-  it('R10 — docs/orchestrate-gate.md et README.md citent orchestrate.probe', () => {
-    expect(readFileSync(join(root, 'docs/orchestrate-gate.md'), 'utf8')).toContain('orchestrate.probe');
-    // le README est une page d'accueil sans clé de configuration (test L232) : il renvoie à la section de la page docs/ qui la décrit
-    expect(readFileSync(join(root, 'README.md'), 'utf8')).toContain('docs/orchestrate-gate.md#the-edge-case-probe-orchestrateprobe-l497');
-    expect(readFileSync(join(root, 'docs/orchestrate-gate.md'), 'utf8')).toContain('## The edge-case probe (`orchestrate.probe`, L497)');
-    expect(readFileSync(join(root, 'CHANGELOG.md'), 'utf8')).toContain('orchestrate.probe');
-    expect(docText()).toContain('L430');
-  });
 });

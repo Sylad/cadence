@@ -135,13 +135,13 @@ function mainTreeMoved(repo: string, sha: string): string | null {
 }
 
 /**
- * `cadence verify --gate` (L348) : la porte du projet (`orchestrate.build`, puis `orchestrate.test`, dans l'ordre de la vague : les tests lisent ce que le build produit)
+ * `cadence verify --gate` (L348) : la porte du projet (`porte.build`, puis `porte.test`, dans l'ordre de la vague : les tests lisent ce que le build produit)
  * rejouée au `sha` (L389) dans l'arbre principal quand il est propre et à ce sha (les outils qui refusent un `node_modules` venu d'un autre arbre y tournent chez eux) ;
- * sinon (arbre non propre ou à un autre commit, ou vague d'orchestration vivante sur le dépôt, L431) dans un worktree jetable, hors du dépôt, dont les dépendances non suivies sont copiées depuis le dépôt vivant (`orchestrate.worktreeDeps`,
+ * sinon (arbre non propre ou à un autre commit, ou vague d'orchestration vivante sur le dépôt, L431) dans un worktree jetable, hors du dépôt, dont les dépendances non suivies sont copiées depuis le dépôt vivant (`porte.worktreeDeps`,
  * sinon les `node_modules` de tout niveau et le `.venv` ; les autres dossiers ignorés (données, `.env`) sont absents de la copie, L455 ; la copie est asynchrone pour que Ctrl-C la coupe). `verify.inPlace` impose l'un (`true`, refus si l'arbre n'est pas propre au sha) ou l'autre (`false`).
  * Une ligne `parité porte ↔ CI` (L499) vient d'abord quand la CI joue un test que la porte ne joue pas ; la première ligne qui suit dit où la porte a tourné ; en place, HEAD et `git status` sont relus après les étapes et, si l'arbre a bougé (HEAD avancé, status sale), la sortie dit ce qui a changé, que le verdict n'est pas celui du sha et sort en code 2, rouge ou vert ; la ligne « vert » / « rouge » n'est alors pas écrite. Les deux commandes sont rejouées même si la première est rouge : le compte rendu est entier.
  * Chaque commande reçoit `CADENCE_TEST_WORKERS` comme dans la porte d'une vague (L350, L387) : la valeur de l'environnement de l'appelant si c'est un entier positif, sinon cœurs ÷ plafond de sessions (`CADENCE_MAX_SESSIONS`, 2 par défaut) ;
- * sans elle le rejeu `--maxWorkers=$CADENCE_TEST_WORKERS` de `orchestrate.testReplay` sortirait en erreur et ne prouverait rien.
+ * sans elle le rejeu `--maxWorkers=$CADENCE_TEST_WORKERS` de `porte.testReplay` sortirait en erreur et ne prouverait rien.
  * La porte est toujours jouée : la reprise du verdict d'une vague au même sha (L397, L444, L450, L566) est retirée avec les vagues (L854).
  * Le verdict (0 ou 1, pas 2) est noté par sha dans l'état partagé du dépôt (`gate-verdict.ts`, L426) : le hook pre-push refuse un push dont le sha n'a pas de verdict vert.
  * Le worktree est retiré dans tous les cas. 0 vert, 1 rouge (avec les tests en échec), 2 rien à rejouer, worktree impossible ou environnement périmé (L764, rien joué).
@@ -168,16 +168,16 @@ function gateSteps(config: PorteConfig): Step[] {
   return (lireEtapes(config).etapes ?? []).map((e) => ({ name: e.nom, cmd: e.nom === 'tests' ? gateLabel(e.porte) : (e.porte as string), gate: e.porte }));
 }
 
-/** La vague vivante sur le dépôt (son verrou tenu par un processus vivant), null sinon ou si le verrou est illisible. */
-function liveWaveOf(repo: string): string | null {
+/** Ce qui tient le dépôt (une tâche locale du lead, une vague d'avant 3.0.0 encore vivante), null sinon ou si le verrou est illisible. */
+function repoHolderOf(repo: string): string | null {
   try {
     return activeLock(join(sharedStateDir(repo), REPO_LOCK))?.wave ?? null;
   } catch {
-    return null; // verrou illisible : comme s'il n'y avait pas de vague
+    return null; // verrou illisible : comme si rien ne tenait le dépôt
   }
 }
 
-/** Les dépendances non suivies copiées dans la copie jetable : `orchestrate.worktreeDeps` (celles absentes de l'arbre principal sont dites), sinon les node_modules et le .venv. */
+/** Les dépendances non suivies copiées dans la copie jetable : `porte.worktreeDeps` (celles absentes de l'arbre principal sont dites), sinon les node_modules et le .venv. */
 async function copyGateDeps(repo: string, dir: string, config: PorteConfig): Promise<{ copied: string[]; missing: string[] }> {
   if (!config.worktreeDeps) {
     // Seules les dépendances sont copiées ; les autres dossiers ignorés (données, .env) ne sont ni copiés ni reliés (L455) : un lien rendrait à un test qui compare des chemins par realpath l'arbre principal.
@@ -207,9 +207,9 @@ async function playGate(ctx: GateCtx): Promise<number> {
     out(`verify --gate : verify.inPlace demande l'arbre principal, mais ${obstacle} — rien n'est joué`);
     return 2;
   }
-  // Une vague vivante intègre ses lots (HEAD bouge) et commite son plan : l'arbre principal n'est pas un lieu stable, la porte joue dans une copie (L431) ; `verify.inPlace: true` reste obéi.
-  const liveWave = liveWaveOf(repo);
-  const inPlace = mode === true || (mode === undefined && obstacle === null && liveWave === null);
+  // Un dépôt tenu (tâche locale du lead) voit HEAD et le plan bouger : l'arbre principal n'est pas un lieu stable, la porte joue dans une copie (L431) ; `verify.inPlace: true` reste obéi.
+  const holder = repoHolderOf(repo);
+  const inPlace = mode === true || (mode === undefined && obstacle === null && holder === null);
   if (inPlace) {
     out(`verify --gate ${short} : porte jouée dans l'arbre principal ${repo} (propre, au sha)`);
     if (stale(repo, short, env, out)) return 2;
@@ -228,7 +228,7 @@ async function playGate(ctx: GateCtx): Promise<number> {
         out(summary);
         return code;
       }
-      out(`verify --gate ${short} : verdict non probant — ${moved} pendant la porte (un lot a pu être intégré ou le plan d'une vague commité pendant qu'elle tournait, ou une commande a écrit hors des dossiers ignorés) ; les ✓/✗ ci-dessus ne sont pas ceux de ${short} ; la rejouer`);
+      out(`verify --gate ${short} : verdict non probant — ${moved} pendant la porte (un lot a pu être intégré ou le plan commité pendant qu'elle tournait, ou une commande a écrit hors des dossiers ignorés) ; les ✓/✗ ci-dessus ne sont pas ceux de ${short} ; la rejouer`);
       return 2;
     } finally {
       unhold();
@@ -260,7 +260,7 @@ async function playGate(ctx: GateCtx): Promise<number> {
       return 2;
     }
     const { copied, missing } = await copyGateDeps(repo, dir, config);
-    const why = mode === false ? 'verify.inPlace: false' : (obstacle ?? `la vague ${liveWave} est vivante sur ce dépôt : HEAD et le plan y bougent`);
+    const why = mode === false ? 'verify.inPlace: false' : (obstacle ?? `le dépôt est tenu (${holder}) : HEAD et le plan y bougent`);
     out(`verify --gate ${short} : porte jouée dans une copie jetable ${dir} (${why}) ; dépendances copiées : ${copied.length ? copied.join(', ') : 'aucune'}`);
     // L722 : sans verify.inPlace: false ni vague vivante, `why` les nomme déjà ; sinon la ligne qui suit.
     if (why !== obstacle) sayDirty(repo, short, out);
@@ -292,7 +292,7 @@ async function runSteps(steps: Step[], exec: (cmd: string) => Promise<Ran>, out:
     const tests = step.name === 'tests';
     const names = tests ? failedTests(r.output) : [];
     const unloaded = tests ? unloadedSuites(r.output) : [];
-    // `orchestrate.testReplay` comme la porte d'une vague (L354, L387) : un rouge nommé est rejoué seul avant d'être compté ; vert au rejeu, il est instable sous charge.
+    // `porte.testReplay` comme la porte d'une vague (L354, L387) : un rouge nommé est rejoué seul avant d'être compté ; vert au rejeu, il est instable sous charge.
     // Un échec que la sortie ne rattache à aucun test, ou un fichier qui ne se charge pas, n'est jamais rejoué.
     // Porte en parties (L512) : une partie rouge sans test nommé, ou à échec sans nom, bloque tout rejeu (`gateUnnamed`) : l'instable d'une autre partie n'excuse jamais la porte.
     const replayable = tests && gateReplayable(step.gate, config.testReplay) && names.length > 0 && unloaded.length === 0 && !gateUnnamed(r);

@@ -59,7 +59,7 @@ describe('le dist/ en service (L195)', () => {
     const check = skill.slice(skill.indexOf('## 3. Check'), skill.indexOf('## 4. Delivery'));
     const step3 = check.slice(check.indexOf('\n3. '));
     const service = step3.slice(step3.indexOf('npm run service'));
-    expect(service).toContain('livrable jusqu');
+    expect(service).toMatch(/not yet accepted is stacked above/);
     expect(service).toMatch(/not HEAD/);
     expect(service).toMatch(/ancestor/);
   });

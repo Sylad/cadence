@@ -1,4 +1,4 @@
-# Template of a back sheet, English version (`language: en` in cadence.yaml; lot without a screen, back spec step of orchestrate, L187, L791).
+# Template of a back sheet, English version (`language: en` in cadence.yaml; lot without a screen, back spec step, L187, L791).
 # Copy it into docs/specs/<subject>/fiche.yaml, replace the values, then run `cadence spec check docs/specs/<subject>/fiche.yaml`.
 # The keys are the format read by cadence and stay as they are; the values are written in English. Every key and checked invariant
 # is described in the "spec" section of docs/spec.md of the @sylad/cadence package (linked from its README).

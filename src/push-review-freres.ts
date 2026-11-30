@@ -14,7 +14,7 @@ import type { Plan, Ref } from './plan.js';
 type Verdicts = Map<string, Map<string, number>>;
 
 /**
- * Le texte fixe d'une note de verdict d'un plan en lecture seule, lu dans `orchestrate.verdict` : ce qui précède `{verdict}` dans son dernier argument entre guillemets
+ * Le texte fixe d'une note de verdict d'un plan en lecture seule, lu dans `porte.verdict` : ce qui précède `{verdict}` dans son dernier argument entre guillemets
  * (`python3 scripts/raf.py note {lot} "revue de code : {verdict}"` → `revue de code :`). Null quand il n'y en a pas : aucune note ne se distingue alors d'un verdict.
  */
 export function verdictKey(command: string | undefined): string | null {
@@ -134,7 +134,7 @@ export type Sibling =
 
 /**
  * Le projet frère `project` du dépôt `root` (L978) : un sous-dossier du dossier parent qui a un plan cadence. Son plan est chargé avec ses propres réglages
- * (`cadence.yaml`). Plan natif : la revue du lot (`raf review`) ; plan en lecture seule : une note qui contient la clé de son `orchestrate.verdict`, à défaut
+ * (`cadence.yaml`). Plan natif : la revue du lot (`raf review`) ; plan en lecture seule : une note qui contient la clé de son `porte.verdict`, à défaut
  * celle du dépôt courant (`fallbackKey`). Le verdict doit être postérieur au commit jugé (revue r1 de L978) :
  * - preuve par sha : la revue d'un lot qui déclare ce dépôt dans ses `repos:` a relu ici un sha (`review.repos`) ; elle couvre le commit s'il en est l'ancêtre,
  *   jamais sinon, quelle que soit la date ;
@@ -159,7 +159,7 @@ export function openSibling(root: string, project: string, fallbackKey: string |
     // Config illisible : la clé du dépôt courant sert.
   }
   const key = plan.readonly ? (verdictKey(config?.verdict) ?? fallbackKey) : null;
-  if (plan.readonly && key === null) return { ok: false, reason: `projet « ${project} » : plan en lecture seule sans orchestrate.verdict, aucun verdict lisible` };
+  if (plan.readonly && key === null) return { ok: false, reason: `projet « ${project} » : plan en lecture seule sans porte.verdict, aucun verdict lisible` };
   const repo = gitRoot(dir) ?? dir;
   const planFile = relative(repo, plan.path).split('\\').join('/');
   const history = planHistory(repo, planFile, planFileLoader(dir), key);

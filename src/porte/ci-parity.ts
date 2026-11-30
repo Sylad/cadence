@@ -5,7 +5,7 @@ import { readPorteConfig } from '../config.js';
 import { isObject } from '../yaml-keys.js';
 import type { GateTest } from './gate-parts.js';
 
-/** Une commande de test que la CI du dépôt joue (L499) et que la porte (`orchestrate.test`, `orchestrate.build`) ne joue pas. */
+/** Une commande de test que la CI du dépôt joue (L499) et que la porte (`porte.test`, `porte.build`) ne joue pas. */
 export interface CiGap {
   command: string;
   /** Le fichier de workflow où elle est lue, sous `.github/workflows/`. */
@@ -202,7 +202,7 @@ function workflowRuns(file: string): { run: string; dir: string }[] {
   });
 }
 
-/** Les commandes que la porte joue : `orchestrate.test` (chaque partie dans son dossier) et `orchestrate.build`. */
+/** Les commandes que la porte joue : `porte.test` (chaque partie dans son dossier) et `porte.build`. */
 function gateKeys(repo: string, test: GateTest | undefined, build: string | undefined): Set<string> {
   const parts = typeof test === 'string' || test === undefined ? [{ dir: '.', run: test }] : test.map((p) => ({ dir: posix.normalize(p.dir), run: p.run }));
   return new Set([...parts, { dir: '.', run: build }].flatMap((p) => (p.run ? leaves(repo, p.dir, p.run).map(key) : [])));
@@ -210,7 +210,7 @@ function gateKeys(repo: string, test: GateTest | undefined, build: string | unde
 
 /**
  * Les commandes de test des workflows CI du dépôt que la porte ne joue pas (L499), dans l'ordre des fichiers, chacune une fois ; vide sans workflows,
- * sans `orchestrate.test` ni `orchestrate.build` (rien à comparer : `noTestGate` le dit déjà) ou avec un cadence.yaml illisible (il a sa propre erreur).
+ * sans `porte.test` ni `porte.build` (rien à comparer : `noTestGate` le dit déjà) ou avec un cadence.yaml illisible (il a sa propre erreur).
  * Une commande est une commande de test (lanceur reconnu, `npm test` et `npm run <script>` dépliés par le package.json de son dossier) ; deux commandes sont la même
  * si elles ne diffèrent que par les variables d'environnement, `npx`, les redirections (`2>&1`, `> out.log`) et les options (`--coverage`) : un fichier nommé, une configuration (`-c`, `--config`) ou un projet (`--project`, `--selectProjects`, `-p`) reste une autre commande.
  */

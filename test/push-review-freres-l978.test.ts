@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { siblingRefs } from '../src/push-review-freres.js';
@@ -13,8 +13,13 @@ const head = (dir: string) => git(dir, 'rev-parse', 'HEAD');
 const push = (local: string, remote: string) => `refs/heads/main ${local} refs/heads/main ${remote}\n`;
 
 async function cli(dir: string, stdin: string, ...argv: string[]) {
+  return cliOn('2026-11-17', dir, stdin, ...argv);
+}
+
+/** La CLI un jour donné (`RAF_TODAY`) : la revue notée ce jour-là porte cette date. */
+async function cliOn(today: string, dir: string, stdin: string, ...argv: string[]) {
   const err: string[] = [];
-  const code = await run(argv, { cwd: dir, env: { RAF_TODAY: '2026-11-17' }, out: () => {}, err: (l) => err.push(l), now: () => new Date('2026-11-17T12:00:00'), stdin: () => stdin });
+  const code = await run(argv, { cwd: dir, env: { RAF_TODAY: today }, out: () => {}, err: (l) => err.push(l), now: () => new Date('2026-11-17T12:00:00'), stdin: () => stdin });
   return { code, err: err.join('\n') };
 }
 
@@ -99,11 +104,58 @@ describe('hook pre-push : un lot cité avec un projet frère est jugé sur le pl
     expect(r.err).toContain(`pandora:L1 (${a.slice(0, 7)})`);
   });
 
-  it('R4 — verdict noté dans l\'arbre de travail du projet cité, pas encore commité : le push passe', async () => {
+  it('R4 — verdict noté dans l\'arbre de travail du projet cité, pas encore commité : sans date, il ne compte pas (revue r1) ; commité, le push passe', async () => {
     const { codex, pandora, base } = await projects();
     const a = change(codex, 'articles/pandora.md', 'a\n', 'content(L1 pandora): article');
     await cli(pandora, '', 'review', 'L1', 'conforme');
+    const r = await prePush(codex, push(a, base));
+    expect(r.code).toBe(3);
+    expect(r.err).toContain('(dans pandora) raf review L1 "verdict" puis commiter le plan');
+    commitPlan(pandora, '2026-11-17T11:00:00');
     expect((await prePush(codex, push(a, base))).code).toBe(0);
+  });
+
+  it('R9 — X1 : verdict commité avant le commit, puis plan du frère amendé (date de commit rajeunie, date d\'auteur gardée) : toujours refusé', async () => {
+    const { codex, pandora, base } = await projects();
+    await cli(pandora, '', 'review', 'L1', 'conforme');
+    commitPlan(pandora, '2026-11-17T08:00:00');
+    const a = change(codex, 'articles/pandora.md', 'a\n', 'content(L1 pandora): article');
+    expect((await prePush(codex, push(a, base))).code).toBe(3);
+    // Un rebase ou un amend du plan frère, sans nouvelle revue : la date de commit passe à 12:00, la date d'auteur reste 08:00.
+    execFileSync('git', [...NO_BACKGROUND_GIT, 'commit', '--amend', '--no-edit', '-q'], { cwd: pandora, env: { ...process.env, GIT_COMMITTER_DATE: '2026-11-17T12:00:00' } });
+    expect(git(pandora, 'log', '-1', '--format=%ci')).toContain('12:00:00');
+    const r = await prePush(codex, push(a, base));
+    expect(r.code).toBe(3);
+    expect(r.err).toContain(`pandora:L1 (${a.slice(0, 7)})`);
+  });
+
+  it('R10 — X2 : revue notée dans le frère sans commiter le plan, puis un correctif écrit sans revue : refusé, même une fois le plan commité un autre jour', async () => {
+    const { codex, pandora, base } = await projects();
+    await cliOn('2026-11-17', pandora, '', 'review', 'L1', 'conforme');
+    const a = change(codex, 'articles/pandora.md', 'a\n', 'fix(L1 pandora): correctif', '2026-11-18T10:00:00');
+    expect((await prePush(codex, push(a, base))).code).toBe(3);
+    // Le plan commité après coup (date d'auteur postérieure au commit jugé) : la revue reste datée du 17, antérieure au correctif du 18.
+    commitPlan(pandora, '2026-11-18T11:00:00');
+    const r = await prePush(codex, push(a, base));
+    expect(r.code).toBe(3);
+    expect(r.err).toContain(`pandora:L1 (${a.slice(0, 7)})`);
+  });
+
+  it('R11 — lot du frère qui déclare ce dépôt (repos:) : la revue vaut pour le sha relu ici, même non commitée ; un commit écrit après elle est refusé', async () => {
+    const { codex, pandora, base } = await projects();
+    const planPath = join(pandora, '.cadence', 'raf.yaml');
+    writeFileSync(planPath, readFileSync(planPath, 'utf8').replace(/- id: L1\n/, '- id: L1\n    repos: [../codex]\n'));
+    commitPlan(pandora, '2026-11-17T09:30:00');
+    const a = change(codex, 'articles/pandora.md', 'a\n', 'content(L1 pandora): article');
+    await cli(pandora, '', 'review', 'L1', 'conforme');
+    expect(readFileSync(planPath, 'utf8')).toContain(a);
+    expect((await prePush(codex, push(a, base))).code).toBe(0);
+    // Un correctif après la revue, même daté plus tard que tout commit du plan : le sha relu ne le couvre pas.
+    commitPlan(pandora, '2026-11-17T23:00:00');
+    const b = change(codex, 'articles/pandora.md', 'b\n', 'fix(L1 pandora): correctif', '2026-11-17T12:00:00');
+    const r = await prePush(codex, push(b, base));
+    expect(r.code).toBe(3);
+    expect(r.err).toContain(`pandora:L1 (${b.slice(0, 7)})`);
   });
 
   it('R5 — projet cité inconnu : refus explicite qui le nomme', async () => {

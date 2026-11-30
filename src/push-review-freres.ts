@@ -1,10 +1,11 @@
 // La garde de revue au push (L766) et ses verdicts lus dans l'historique d'un plan ; L978 : le lot d'un commit d'article multi-dépôt, « content(L41 avatar-pandora): … »,
 // est celui du projet frère cité, jugé sur le plan de ce projet, pas le lot homonyme du dépôt courant.
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { planFileLoader, planLoader, readPorteConfig } from './config.js';
-import { fileAt, gitRoot, tryGit, type Commit } from './git.js';
+import { toDay } from './dates.js';
+import { fileAt, gitRoot, isAncestor, tryGit, type Commit } from './git.js';
 import { isProject } from './lead.js';
 import { scopeOf } from './link.js';
 import type { Plan, Ref } from './plan.js';
@@ -105,6 +106,27 @@ export function mainCheckout(root: string): string {
   return common && basename(common) === '.git' ? dirname(common) : root;
 }
 
+/** Le chemin réel d'un dossier (liens résolus), ou le chemin donné quand il n'existe pas. */
+function realpathOr(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+}
+
+/**
+ * Le sha que la revue d'un lot du projet frère `dir` a relu dans le dépôt courant `here` (`review.repos`, clé = chemin déclaré par le lot, relatif à `dir`) :
+ * le sha, null si la revue n'y a relu aucun commit, undefined si elle ne déclare pas ce dépôt.
+ */
+function reviewedHere(dir: string, repos: Record<string, string | null> | undefined, here: string): string | null | undefined {
+  for (const [rel, sha] of Object.entries(repos ?? {})) {
+    const at = resolve(dir, rel);
+    if (realpathOr(gitRoot(at) ?? at) === here) return sha;
+  }
+  return undefined;
+}
+
 /** Ce qu'on sait d'un projet frère cité : son plan et le juge de ses verdicts, ou la raison qui empêche de juger. */
 export type Sibling =
   | { ok: true; dir: string; plan: Plan; gesture: (lot: string) => string; judge: (lot: string, c: Commit) => boolean; dispose: () => void }
@@ -112,9 +134,13 @@ export type Sibling =
 
 /**
  * Le projet frère `project` du dépôt `root` (L978) : un sous-dossier du dossier parent qui a un plan cadence. Son plan est chargé avec ses propres réglages
- * (`cadence.yaml`) ; un verdict lui est postérieur s'il apparaît dans un commit de son plan daté (commit) au plus tôt du commit jugé, ou dans son arbre de travail
- * au-dessus de HEAD. Plan natif : la revue du lot (`raf review`) ; plan en lecture seule : une note qui contient la clé de son `orchestrate.verdict`, à défaut
- * celle du dépôt courant (`fallbackKey`).
+ * (`cadence.yaml`). Plan natif : la revue du lot (`raf review`) ; plan en lecture seule : une note qui contient la clé de son `orchestrate.verdict`, à défaut
+ * celle du dépôt courant (`fallbackKey`). Le verdict doit être postérieur au commit jugé (revue r1 de L978) :
+ * - preuve par sha : la revue d'un lot qui déclare ce dépôt dans ses `repos:` a relu ici un sha (`review.repos`) ; elle couvre le commit s'il en est l'ancêtre,
+ *   jamais sinon, quelle que soit la date ;
+ * - sinon, preuve par date : le verdict entre dans un commit du plan dont la date d'AUTEUR est au plus tôt la date du commit jugé (un rebase ou un amend du plan
+ *   frère garde la date d'auteur, il ne rajeunit pas un verdict ancien), et la revue du lot n'est pas datée d'un jour antérieur au commit jugé. Un verdict de
+ *   l'arbre de travail, sans date, ne compte pas : il faut commiter le plan.
  */
 export function openSibling(root: string, project: string, fallbackKey: string | null): Sibling {
   const parent = dirname(mainCheckout(root));
@@ -137,15 +163,18 @@ export function openSibling(root: string, project: string, fallbackKey: string |
   const repo = gitRoot(dir) ?? dir;
   const planFile = relative(repo, plan.path).split('\\').join('/');
   const history = planHistory(repo, planFile, planFileLoader(dir), key);
-  const now = verdictNotes(plan, key);
-  const head = tryGit(repo, ['rev-parse', '--verify', '-q', 'HEAD']);
-  const commits = (tryGit(repo, ['log', '--format=%H %ct', '--', planFile]) ?? '').split('\n').filter(Boolean).map((l) => l.split(' '));
+  // La date d'auteur (%at) du commit de plan : un rebase ou un amend la garde, la date de commit (%ct) non.
+  const commits = (tryGit(repo, ['log', '--format=%H %at', '--', planFile]) ?? '').split('\n').filter(Boolean).map((l) => l.split(' '));
+  const here = realpathOr(mainCheckout(root));
   const judge = (lot: string, c: Commit): boolean => {
-    if (head && verdictAdded(history.at(head), now, lot)) return true;
+    const review = plan.readonly ? undefined : plan.lots().find((l) => l.id === lot)?.review;
+    const seen = reviewedHere(dir, review?.repos, here);
+    if (seen !== undefined) return seen !== null && (seen === c.sha || isAncestor(root, c.sha, seen));
     const when = Number(tryGit(root, ['log', '-1', '--format=%ct', c.sha]) ?? 0);
-    return commits.some(([p, ct]) => Number(ct) >= when && verdictAdded(history.at(`${p}^`), history.at(p), lot));
+    if (review && review.date < toDay(new Date(when * 1000))) return false;
+    return commits.some(([p, at]) => Number(at) >= when && verdictAdded(history.at(`${p}^`), history.at(p), lot));
   };
   const gesture = (lot: string) =>
-    plan.readonly && config?.verdict ? `(dans ${project}) ${config.verdict.replaceAll('{lot}', lot).replaceAll('{verdict}', '…')}` : `(dans ${project}) raf review ${lot} "verdict"`;
+    `(dans ${project}) ${plan.readonly && config?.verdict ? config.verdict.replaceAll('{lot}', lot).replaceAll('{verdict}', '…') : `raf review ${lot} "verdict"`} puis commiter le plan`;
   return { ok: true, dir, plan, gesture, judge, dispose: history.dispose };
 }

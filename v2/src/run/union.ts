@@ -1,4 +1,4 @@
-// L970 (D-51) : les fichiers où chaque lot ajoute ses lignes à la fin (.cadence/carte.md, RELEASE_NOTES.md, et ceux que le projet déclare sous `run.union`)
+// L970 (D-51) : les fichiers où chaque lot ajoute ses lignes à la fin (.cadence/carte.md, et ceux que le projet déclare sous `run.union` : RELEASE_NOTES.md seulement là, revue M1)
 // sont fusionnés par union au rebase de cadence run : deux lots qui y ajoutent chacun une ligne s'intègrent sans passe « résolution du conflit au rebase »
 // (relevé du compte pro, revue D-30 du 30-11 : 32 runs sur 273 avec une telle passe, 28 sur la carte, 12 sur RELEASE_NOTES.md).
 // Choix : l'attribut `merge=union` est donné au seul git du run (`git -c core.attributesFile=<fichier>`), dans un fichier rangé dans le dossier git du
@@ -44,3 +44,35 @@ export function attributsUnion(wt: string): string {
 
 /** Les options de git qui fusionnent ces fichiers par union, à placer avant la sous-commande (`git ...argsUnion(wt) rebase …`). */
 export const argsUnion = (wt: string) => ['-c', `core.attributesFile=${attributsUnion(wt)}`];
+
+/** Les blocs en conflit d'une fusion à trois sans union (`git merge-file --diff3`) qui ont des lignes de la base : une ligne modifiée des deux côtés.
+ * Deux ajouts au même endroit (le cas de l'union) n'ont aucune ligne de la base. */
+const baseTouchee = (fusion: string) => [...fusion.matchAll(/^\|{7}[^\n]*\n([\s\S]*?)^={7}$/gm)].some((m) => m[1].trim() !== '');
+
+/**
+ * Revue L970 (m1) : avant le rebase sur `cible`, les fichiers fusionnés par union que la cible et le lot modifient tous deux sur une même ligne de la base ;
+ * l'union y garde les deux versions sans conflit, la ligne du journal les dit à relire (comme un conflit résolu par la session, L723).
+ */
+export function unionsARelire(wt: string, cible: string): string[] {
+  const base = git(wt, 'merge-base', cible, 'HEAD').stdout.trim();
+  if (!base) return [];
+  const noms = (de: string, a: string) => git(wt, 'diff', '--name-only', de, a).stdout.split('\n').filter(Boolean);
+  const lot = new Set(noms(base, 'HEAD')), communs = noms(base, cible).filter((f) => lot.has(f));
+  if (!communs.length) return [];
+  const opts = argsUnion(wt), dossierGit = git(wt, 'rev-parse', '--absolute-git-dir').stdout.trim();
+  const enUnion = git(wt, ...opts, 'check-attr', 'merge', '--', ...communs).stdout.split('\n')
+    .filter((l) => l.endsWith(': merge: union')).map((l) => l.slice(0, -': merge: union'.length));
+  return enUnion.filter((f) => {
+    const versions = [cible, base, 'HEAD'].map((rev, i) => {
+      const r = git(wt, 'show', `${rev}:${f}`);
+      const chemin = join(dossierGit, `cadence-union.${i}`);
+      writeFileSync(chemin, r.status === 0 ? r.stdout : '');
+      return chemin;
+    });
+    return baseTouchee(git(wt, 'merge-file', '-p', '--diff3', ...versions).stdout);
+  });
+}
+
+/** La ligne du journal et du détail de fin pour les fichiers de unionsARelire. */
+export const ligneUnion = (cibleNom: string, sur: string, fichiers: string[]) => `fusion par union au rebase sur ${cibleNom} (${sur.slice(0, 7)}) : `
+  + `une même ligne modifiée des deux côtés, les deux versions gardées sans conflit, fichiers : ${fichiers.join(', ')} — à relire (L970)`;

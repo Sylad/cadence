@@ -170,6 +170,8 @@ describe('budget de lignes de v2/src (cause C4 de l\'échec du 07-11, R29)', () 
   // libère et le prochain lot que cadence suivant y propose (lead.chain du dossier parent), branché dans cli.ts (finRun), sans ligne tassée.
   // L970 (D-51) : run 1665 (+48), deliver 89 (-48, module absent de src/, total du noyau inchangé) : run/union.ts, la carte, les notes de version et
   // run.union fusionnés par union au rebase du run (core.attributesFile du seul git du run, attributs de l'utilisateur recopiés), sans ligne tassée.
+  // Revue L970 (M1, m1) : run 1705 (+40), deliver 49 (-40, total du noyau inchangé) : RELEASE_NOTES.md laissé à run.union, une ligne modifiée des deux
+  // côtés que l'union garde deux fois dite « à relire » au journal (unionsARelire), sans ligne tassée.
   it('les totaux sont ceux de R29 : noyau 3000, mesure 3052 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943)', () => {
     expect(Object.keys(budget).sort()).toEqual(['mesure', 'noyau']);
     expect([budget.noyau.total, budget.mesure.total]).toEqual([3000, 3052]);

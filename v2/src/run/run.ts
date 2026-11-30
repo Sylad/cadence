@@ -30,7 +30,7 @@ import { etapeTests, lirePorteRapide as lireTestsTouches, type PorteRapide } fro
 import { consigneNouveautes, entreesQuiCitent, ligneNouveautes, lotVisible } from '../../../scripts/nouveautes-du-run.mjs'; // L794 : entrée Nouveautés d'un lot visible
 import { avancerSurDerives, commiterStart, lignesDerives } from './derives.js'; // L923 : un fichier dérivé du plan n'empêche plus l'intégration ; L796 (3)
 import { gitAvecReessai, sousVerrouIntegration } from './integration.js'; // L865 : intégration sérialisée par dépôt, verrou git réessayé
-import { argsUnion, attributsUnion } from './union.js'; // L970 : carte, notes de version et run.union fusionnés par union au rebase
+import { argsUnion, attributsUnion, ligneUnion, unionsARelire } from './union.js'; // L970 : carte, notes de version et run.union fusionnés par union au rebase
 import { debutProcessus, inscrireCreneau, occupantVivant, prendreVerrou, rendreVerrou, roleVerrou } from '../verrou.js';
 
 /** D-15 : le run reprend une minute après l'heure de remise à zéro annoncée, relit son état au plus tard toutes les 10 min (une reprise par --reponse arrête
@@ -71,6 +71,8 @@ export interface Etat extends EtatRapport, AvecGroupe { id: string; repo: string
   cible_avancee?: { sur: string; commits: number; fichiers: string[]; porte: string; plan_seul?: boolean }[];
   /** L923 : des fichiers dérivés du plan modifiés dans l'arbre principal et par le run, régénérés par plan.onWrite après l'avance rapide (la ligne du détail). */
   derives?: string;
+  /** Revue L970 (m1) : chaque rebase dont l'union a gardé les deux versions d'une même ligne (union.ts, ligneUnion), à relire. */
+  unions?: string[];
   clos?: { date: string; cible: string; tete: string; integre?: boolean; archives?: string[]; restes?: string[]; force?: true } }
 /** `maintenant` et `attendre` : l'horloge et l'attente du quota (D-15), simulées par les tests ; `attendre: null` rend la main sans attendre la remise à zéro. */
 interface Opts { exec?: Executeur; out: (l: string) => void; sansPorte?: boolean; raf?: string; maintenant?: () => Date; attendre?: ((ms: number) => void) | null }
@@ -295,7 +297,12 @@ function rebaser(e: Etat, o: Opts, cible: string): Etat | null {
   const coupe = e.conflits?.at(-1);
   if (coupe && coupe.resolu === undefined) coupe.resolu = false; // L724 : le conflit de la résolution coupée n'est pas résolu ; le rebase rejoué ouvre le sien
   retirerRegenerations(e.worktree, e.id, e.base); // L781 : rejouée après le rebase, sur la cible à jour (sans conflit sur un fichier généré)
-  if (essaiGit(e.worktree, ...argsUnion(e.worktree), 'rebase', '-q', cible).status === 0) return null; // L970 : sans conflit sur un fichier où chacun ajoute à la fin
+  const aRelire = unionsARelire(e.worktree, cible); // revue L970 (m1) : une ligne modifiée des deux côtés, gardée deux fois par l'union, est dite au journal
+  const unionDite = () => {
+    if (aRelire.length) { const l = ligneUnion(e.cible, cible, aRelire); e.unions = [...(e.unions ?? []), l]; sauver(e); o.out(l); }
+    return null;
+  };
+  if (essaiGit(e.worktree, ...argsUnion(e.worktree), 'rebase', '-q', cible).status === 0) return unionDite(); // L970 : sans conflit où chacun ajoute à la fin
   const fichiers = fichiersGit(e.worktree, 'diff', '--name-only', '--diff-filter=U');
   const c: Conflit = { cible: e.cible, sur: cible, fichiers };
   e.conflits = [...(e.conflits ?? []), c]; sauver(e);
@@ -311,7 +318,7 @@ function rebaser(e: Etat, o: Opts, cible: string): Etat | null {
   }
   c.resolu = true; sauver(e);
   o.out(conflitResolu(e, c));
-  return null;
+  return unionDite();
 }
 
 /** Avance rapide de la cible sur la branche du run : null si faite, sinon la raison, et si la cible a bougé depuis `cible` (un rebase de plus la règle). */
@@ -417,7 +424,8 @@ function suite(e: Etat, o: Opts): Etat {
   const regenere = regenerations(e);
   // L723 : intégré, mais une fusion écrite par la session est à relire ; L724 : de même pour une correction après porte rouge
   e.detail = [...(e.porte_changee ? [`${e.porte_changee} — à relire : la porte qui a jugé le run est la sienne`] : []), ...(e.analyse_dite ?? []).map((l) => `${l} — à relire`), ...ligneTestsTouches(e),
-    ...lignesSensibles(e.sensibles_charge), ...(e.cible_avancee ?? []).map((a) => cibleAvancee(e, a)), ...lignesDerives(e), ...(e.conflits ?? []).filter((c) => c.resolu).map((c) => conflitResolu(e, c)), ...(e.corrections ?? []).filter((c) => c.verte).map(correctionFaite),
+    ...lignesSensibles(e.sensibles_charge), ...(e.cible_avancee ?? []).map((a) => cibleAvancee(e, a)), ...lignesDerives(e),
+    ...(e.conflits ?? []).filter((c) => c.resolu).map((c) => conflitResolu(e, c)), ...(e.unions ?? []), ...(e.corrections ?? []).filter((c) => c.verte).map(correctionFaite),
     ...(regenere.length ? [`fichiers générés régénérés par le run avant la porte (run.regenerate, L781) : commit ${regenere.join(', ')}`] : [])].join('\n');
   const registre = registreOuvert(e.worktree);
   noterNouveautes(e);

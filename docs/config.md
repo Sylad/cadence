@@ -162,21 +162,29 @@ An older cadence refuses `cadence.yaml` (« run.fastGate inconnu ») and every r
 When the target branch has moved, `cadence run` rebases the lot on it. Two lots that each add a line at the end of the same file used to
 collide there, and the session was resumed only to resolve that conflict (32 runs out of 273 of the pro account on 30-11, 28 on
 `.cadence/carte.md`, 12 on `RELEASE_NOTES.md`). The rebase of the run now merges these files by union (`merge=union`): the lines of both sides
-are kept, those of the target branch first (L970). `.cadence/carte.md` and `RELEASE_NOTES.md` are merged so in every project; a project adds
-its own files, as `.gitattributes` patterns:
+are kept, those of the target branch first (L970). `.cadence/carte.md`, whose format cadence owns (entries appended, no version section), is
+merged so in every project; a project adds its own files, as `.gitattributes` patterns:
 
 ```yaml
 run:
-  union: [docs/journal.md, notes/*.md]         # added to .cadence/carte.md and RELEASE_NOTES.md
+  union: [RELEASE_NOTES.md, docs/journal.md, notes/*.md]   # added to .cadence/carte.md
 ```
+
+`RELEASE_NOTES.md` is not merged by union unless the project declares it: cadence neither reads nor writes it, and its format is each
+project's. When it has version sections, union places a lot's entry under a version released meanwhile, without a conflict: the base has
+`## Unreleased`, the target renames it `## 1.2.0` and the lot appends `- b` at the end, and the result is `## 1.2.0 … - b`. Declare it only
+when your notes have no section a release renames. Same limit for any declared file: union suits a file whose lots only append.
 
 Nothing is written in the repository: the attribute is given to the git of the run only (`git -c core.attributesFile=<file>`, a file kept in
 the git folder of the worktree and removed with it), so a merge by hand or by another tool is unchanged. The user's own attributes file (`core.attributesFile`, else `$XDG_CONFIG_HOME/git/attributes`) is
 copied first, and the project's `.gitattributes` keeps the last word (`RELEASE_NOTES.md merge=binary` there keeps the conflict). When another
-file conflicts, the session is asked to continue the rebase with the same option, so the commits that follow keep the union. Union suits a
-file whose lots only append: two lots that edit the same line both keep theirs, without a conflict. `CHANGELOG.md` is refused: a union merge
-doubled its section titles on 2026-11-03 (L568); in cadence each lot writes a `changelog.d/<lot>.md` fragment instead. A pattern with a space,
-a quote, `..`, or starting with `!` or `#`, is refused by `cadence run` and by the gate that validates `cadence.yaml`.
+file conflicts, the session is asked to continue the rebase with the same option, so the commits that follow keep the union. When the
+target and the lot both edit the same line of a merged file, union keeps both versions without a conflict; the journal of the run then
+says so, as for a conflict resolved by the session (« fusion par union au rebase sur main (<sha>) : une même ligne modifiée des deux côtés,
+les deux versions gardées sans conflit, fichiers : … — à relire (L970) »), and the line is repeated in the detail of the integrated run.
+`CHANGELOG.md` is refused: a union merge doubled its section titles on 2026-11-03 (L568); in cadence each lot writes a `changelog.d/<lot>.md`
+fragment instead. A pattern with a space, a quote, `..`, or starting with `!` or `#`, is refused by `cadence run` and by the gate that
+validates `cadence.yaml`.
 
 ## Session base of a run: `run.session`
 

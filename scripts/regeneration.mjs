@@ -82,8 +82,10 @@ export function lireSessionRun(valeur, fichier) {
 
 // L970 (D-51) : les fichiers où chaque lot ajoute ses lignes à la fin, fusionnés par union (`merge=union`) au rebase de cadence run : deux lots qui y
 // ajoutent chacun une ligne ne se disputent plus le fichier (32 passes « résolution du conflit au rebase » sur 273 runs du compte pro, 28 sur la carte,
-// 12 sur RELEASE_NOTES.md). Ceux de tous les projets, plus ceux que le projet déclare sous `run.union`. Jamais CHANGELOG.md : il a ses sections (L568).
-export const FICHIERS_UNION = ['.cadence/carte.md', 'RELEASE_NOTES.md'];
+// 12 sur RELEASE_NOTES.md). Par défaut la seule carte, dont cadence connaît le format (ajouts à la fin, sans section de version) ; RELEASE_NOTES.md, que
+// cadence ne lit ni n'écrit et dont le format varie, est laissé à `run.union` du projet qui sait qu'il ne fait qu'y ajouter (revue L970, M1 : une entrée
+// ajoutée à la fin passait sans conflit sous une version publiée renommée, « ## Unreleased » → « ## 1.2.0 »). Jamais CHANGELOG.md : il a ses sections (L568).
+export const FICHIERS_UNION = ['.cadence/carte.md'];
 
 /** Un motif de .gitattributes sans espace ni guillemet (git les citerait autrement), ni négation, ni commentaire, ni sortie par « .. ». */
 function motifUnion(v, ou) {

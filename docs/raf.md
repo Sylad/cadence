@@ -518,6 +518,24 @@ Optional `onFailure: refuse | warn` (L471, default `refuse`) says what a failing
 Until the file is declared, such a commit is reported as a "commit without a
 lot" when it cites none, and counts as work on the lots it cites.
 
+### Generated files outside the plan's writes (`plan.generated`, L974)
+
+Some files are regenerated after the code review verdict without being written by `plan.onWrite`: the published News
+(`cadence news build --out …`, a folder) and a plan copy produced by hand. Declare them, files or folders, relative to the repository:
+
+```yaml
+plan:
+  generated: [frontend/public/nouveautes-data, frontend/public/plan-data]
+```
+
+A folder covers everything below it (`frontend/public/plan-data-v2/` is not covered). A commit whose every file is the plan, `.cadence/`,
+a `plan.onWrite` output or a `plan.generated` path is a plan-side commit (L784): the pre-push hook does not count it as an unreviewed commit of the lot
+its subject cites, it keeps the gate verdict of its parent, and `cadence deliver --sha` does not hold it back. One other file is enough to count it as
+work. Like `plan.onWrite.files`, the key is read in the `cadence.yaml` of the judged commit, never in the working tree: declaring a path afterwards
+does not clear older commits. A path outside the repository, or the repository itself, is refused when `cadence.yaml` is read
+(`plan.generated « ../x » est hors du dépôt ou en est la racine`). Lived on 30-11 in finance-tracker: L203 and L204, push refused twice for a commit
+of `nouveautes-data` and `plan-data` alone, verdict written again by hand.
+
 A project that already keeps its plan with its own tool is read **without migrating it**: describe
 the file, and `raf now`, `raf list`, `raf commits`, `raf check`, `raf gantt` and
 `cadence session start|close` work on it. Such a plan is **read-only** —

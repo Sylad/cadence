@@ -21,3 +21,26 @@ export function readOnWrite(v: unknown, cwd: string, bad: (what: string) => RafE
   if (!ON_FAILURE.some((m) => m === onFailure)) throw bad(`onWrite.onFailure doit être ${ON_FAILURE.join(' ou ')} (reçu : ${JSON.stringify(onFailure)})`);
   return { command: v.command, files, cwd, onFailure: onFailure as (typeof ON_FAILURE)[number] };
 }
+
+/**
+ * Clé `plan.generated` (L974) : les fichiers ou dossiers que le projet régénère hors du code d'un lot (Nouveautés et copie publiée du plan :
+ * `frontend/public/nouveautes-data`, `frontend/public/plan-data`). Un commit qui ne touche qu'eux, le plan et `.cadence/` n'est pas du code du lot qu'il cite :
+ * posé après le verdict de revue, il ne fait pas refuser le push. Chemins relatifs au dépôt, jamais hors de lui ni la racine ; un dossier couvre tout son contenu.
+ * Ici, seulement validée à la lecture de cadence.yaml (rend `{}`, aucun réglage) : la clé est lue dans le cadence.yaml du commit jugé (src/plan-side.ts).
+ */
+export function checkGenerated(v: unknown, bad: (what: string) => RafError): Record<string, never> {
+  if (v == null) return {};
+  if (typeof v !== 'string' && !(Array.isArray(v) && v.every((f) => typeof f === 'string'))) throw bad('generated doit être une liste de chemins');
+  for (const f of Array.isArray(v) ? v : [v]) {
+    const rel = repoPath(f);
+    if (rel === '.' || rel === '..' || rel.startsWith('../') || isAbsolute(rel)) throw bad(`generated « ${f} » est hors du dépôt ou en est la racine`);
+  }
+  return {};
+}
+
+/** Un chemin relatif au dépôt normalisé : séparateurs « / », « ./ » et « / » finaux retirés (« . » pour la racine). */
+export function repoPath(f: string): string {
+  let rel = posix.normalize(f.trim().replace(/\\/g, '/'));
+  while (rel.length > 1 && rel.endsWith('/')) rel = rel.slice(0, -1);
+  return rel;
+}

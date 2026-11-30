@@ -4538,11 +4538,12 @@ lots:
       - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : contrôleur unique des tests de texte de doc : sans défaut vécu précis ; à rouvrir par raf todo si le problème est vécu" }
   - id: L850
     title: "Retrait des vagues R1 : couper cadence orchestrate et supprimer les fichiers « vagues seulement » (docs/etudes/retrait-vagues.md §4 ; réponse du compte pro du 25-11, validée par Sylvain)"
-    status: doing
+    status: done
     estimate: 0.5
     created: 2026-11-25
     started: 2026-11-30
-    review: { date: 2026-11-30, verdict: "non conforme : 2 majeurs — tests perdus de la ligne des créneaux « (plafond du lead, réglage N) » (status.ts:47, cas R3 de plafond-lead-l802) et des cas vivants de cadence local (local-task-l519 R10 : verrou d'un processus mort, TTL 60 min, ⚠ tâche locale échue de lead tour, localRepoNotes) ; 1 mineur : messages qui proposent encore cadence orchestrate (lead.ts:402, worktree.ts:471, raf-close-checks.ts:69, repo-busy.ts:59, claude-hook.ts:5, hud decisions.ts:60) → R4/R6 ; aucune publication entre L850 et L856", commit: cd4176938abfbaa24f8fd5ff0dbf40447108e115 }
+    review: { date: 2026-11-30, verdict: "conforme (a63d373c) : 2 majeurs corrigés (tests de la ligne des créneaux et de cadence local rétablis), base qualité seulement abaissée (235 clés retirées, 17 baissées) ; mineur pour L853/L855 : messages qui proposent encore cadence orchestrate (lead.ts:402-403, worktree.ts:471, raf-close-checks.ts:69, repo-busy.ts:59, claude-hook.ts:5, hud decisions.ts:60) ; aucune publication avant L856", commit: a63d373c73515dd71be37e4b9a37b7bd3fd7af3f }
+    finished: 2026-11-30
   - id: L851
     title: "Retrait des vagues R2, après R1 : retirer les déclarations de vague des 31 fichiers mixtes et élaguer les cas pilote (docs/etudes/retrait-vagues.md §4, mesure de fin au tableau)"
     status: todo
@@ -4568,6 +4569,8 @@ lots:
     status: todo
     estimate: 0.5
     created: 2026-11-25
+    notes:
+      - { date: 2026-11-30, text: "30-11 (revue L850) : messages encore affichés qui proposent cadence orchestrate, retiré depuis L850 : src/lead.ts:402-403, src/orchestrate/worktree.ts:471, src/raf-close-checks.ts:69, src/repo-busy.ts:59, src/claude-hook.ts:5, plugins/cadence-hud/hooks/decisions.ts:60 — y compris un worktree de vague d'avant le retrait que raf done refuse en proposant une commande coupée (cas du compte pro)" }
   - id: L856
     title: "Retrait des vagues R7, après R5 et R6 : docs porte.md et acceptation.md ; garder ux-reviewer (maquette et conformité), retirer acceptance-writer, spec-writer, precheck-reader (Q3 du pro) ; publier en 3.0.0 (docs/etudes/retrait-vagues.md §4, mesure de fin au tableau)"
     status: todo

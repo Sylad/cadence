@@ -2,9 +2,14 @@
  "id": "D-50",
  "texte": "y a moyen d'améliorer ca? [liste des « Sources non lues » de la veille #78] ca me parait dommage de passer à côté de sources pour ca",
  "date": "2026-11-30",
- "etat": "ouverte",
- "preuve": "",
+ "etat": "livrée",
+ "preuve": "30-11 : (1) prompts des routines trig_01JUw89F68wsBxjksMq35ccm (hebdo) et trig_0155jXkPvzpfWgQfY6kgaBof (mensuelle) mis à jour : section « D'abord : les sources en retard » (lecture en entier par curl + pdftotext + Read par tranches, arXiv en HTML/PDF), sections Sources non lues / inaccessibles / écartées à titres fixes ; (2) garde sans modèle scripts/veille-sources-en-retard.py appelée par rappels-revue.sh : sortie du 30-11 = 7 sources non lues en #71 puis en #78 ; (3) rattrapage de l'arriéré de #78 lancé (agent Sonnet, commentaire sur #78). vérifiée = veille du 07-12 sans aucune ligne ⚠ de la garde.",
  "contexte": "30-11, 09 h 11 : tri de la veille Claude #78 ; sa section « Sources non lues » liste 4 sources neuves et 7 reportées des semaines précédentes, jamais lues.",
  "lots": [],
- "precisions": []
+ "precisions": [
+  {
+   "date": "2026-11-30",
+   "texte": "Mesure : aucune source non lue deux semaines de suite (garde au démarrage) ; nombre de « Sources non lues » par issue en baisse."
+  }
+ ]
 }

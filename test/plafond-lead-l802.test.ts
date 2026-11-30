@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
 import { cadenceHome } from '../src/orchestrate/registry.js';
 import { appliedCap, LEAD_CAP_FILE, readLeadCap, writeLeadCap } from '../src/orchestrate/plafond-lead.js';
+import { shownCap, slotsLine } from '../src/orchestrate/status.js';
 import { tempDir } from './helpers.js';
 
 // Le mod est hors du typecheck de cadence (tsconfig.json) : son module est chargé à l'exécution, par une URL que tsc ne suit pas.
@@ -20,9 +21,13 @@ beforeEach(() => {
 const T0 = new Date('2026-11-20T18:50:00Z');
 
 async function cad(env: Record<string, string>, ...argv: string[]) {
+  return cadIn(tempDir(), env, ...argv);
+}
+
+async function cadIn(cwd: string, env: Record<string, string>, ...argv: string[]) {
   const out: string[] = [];
   const err: string[] = [];
-  const code = await run(argv, { cwd: tempDir(), env: { RAF_TODAY: '2026-11-20', ...env }, out: (l) => out.push(l), err: (l) => err.push(l), now: () => T0 });
+  const code = await run(argv, { cwd, env: { RAF_TODAY: '2026-11-20', ...env }, out: (l) => out.push(l), err: (l) => err.push(l), now: () => T0 });
   return { code, out: out.join('\n'), err: err.join('\n') };
 }
 
@@ -60,6 +65,27 @@ describe('plafond du lead (L802)', () => {
       expect(r.code).not.toBe(0);
       expect(r.err).toMatch(/plafond invalide/);
     }
+  });
+
+  it('R3 — la ligne des créneaux compte sur le plafond appliqué et dit l’écart (lead tour, lead release) ; un réglage donné s’affiche tel quel', async () => {
+    const env = { CADENCE_MAX_SESSIONS: '5' };
+    expect(shownCap(env)).toEqual({ cap: 5, setting: 5 });
+    expect(slotsLine(5, T0, 5).line).toMatch(/créneaux libres : 5 sur 5$/);
+    writeLeadCap(cadenceHome(), 3, T0);
+    const { cap, setting } = shownCap(env);
+    expect({ cap, setting }).toEqual({ cap: 3, setting: 5 });
+    expect(slotsLine(cap, T0, setting).line).toMatch(/créneaux libres : 3 sur 3 \(plafond du lead, réglage 5\)$/);
+    expect(shownCap(env, 4)).toEqual({ cap: 4, setting: 4 });
+    // les commandes qui l'affichent (L850 : cadence orchestrate --status retiré, restent lead tour et lead release)
+    const project = tempDir();
+    expect((await cadIn(project, {}, 'init', '--project', 'demo', '--no-hook')).code).toBe(0);
+    for (const argv of [['lead', 'tour'], ['lead', 'release', 'x']]) {
+      const r = await cadIn(project, env, ...argv);
+      expect(r.code, r.err).toBe(0);
+      expect(r.out).toMatch(/créneaux libres : 3 sur 3 \(plafond du lead, réglage 5\)$/m);
+    }
+    writeLeadCap(cadenceHome(), null, T0);
+    expect((await cadIn(project, env, 'lead', 'tour')).out).toMatch(/créneaux libres : 5 sur 5$/m);
   });
 
   it('R4 — le vrai collecteur de la bande lit le même fichier : cap appliqué et réglage, jamais au-dessus du réglage', () => {

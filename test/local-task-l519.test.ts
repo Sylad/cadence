@@ -5,8 +5,7 @@ import { run } from '../src/cli.js';
 import { Plan } from '../src/plan.js';
 import { sharedStateDir } from '../src/state.js';
 import { REPO_LOCK, activeLock, releaseLock, takeLock } from '../src/orchestrate/lock.js';
-
-import { abortLocal, finishLocal, localOverdueLines, localWave, startLocal, type LocalDeps } from '../src/local-task.js';
+import { abortLocal, finishLocal, localOverdueLines, localRepoNotes, localWave, startLocal, type LocalDeps } from '../src/local-task.js';
 import { commit, gitRepo } from './helpers.js';
 
 const TODAY = '2026-11-01';
@@ -164,6 +163,24 @@ describe('L519 R10 — le verrou d\'une tâche locale tient sans processus porte
   const T0 = new Date('2026-11-01T09:00:00Z');
   const minutes = (n: number) => new Date(T0.getTime() + n * 60_000);
 
+  it('R10 — le processus qui a posé le verrou est mort : le verrou tient (60 min annoncées par défaut), une autre prise est refusée, local done le lève', async () => {
+    const dir = await repoWith(['--local'], []);
+    startLocal(dir, plan(dir), 'L1', deps({ pid: DEAD }));
+    const held = activeLock(lockFile(dir));
+    expect(held?.wave).toBe(localWave('L1'));
+    expect(held?.until).toBe(minutes(60).toISOString());
+    expect(takeLock(lockFile(dir), { pid: process.pid, wave: 'w1', started: 'x' }).ok).toBe(false);
+    expect(await finishLocal(dir, 'L1', deps({ pid: DEAD }))).toBe(0);
+    expect(existsSync(lockFile(dir))).toBe(false);
+    // la commande, sans --ttl, annonce et pose la même durée par défaut
+    const other = await repoWith(['--local']);
+    const r = await raf(other, 'local', 'start', 'L1');
+    expect(r.code, r.err).toBe(0);
+    expect(r.out).toContain('60 min annoncées');
+    expect(activeLock(lockFile(other))?.until).toBe(new Date(new Date(`${TODAY}T09:00:00`).getTime() + 60 * 60_000).toISOString());
+    expect((await raf(other, 'local', 'abort', 'L1')).code).toBe(0);
+  });
+
   it('R10 — le TTL est déclaré (--ttl, 60 min par défaut comme lead hold) ; échu, le verrou tient toujours et se signale en ⚠ avec la sortie', async () => {
     const dir = await repoWith(['--local']);
     startLocal(dir, plan(dir), 'L1', deps({ pid: DEAD, ttlMinutes: 30 }));
@@ -174,6 +191,21 @@ describe('L519 R10 — le verrou d\'une tâche locale tient sans processus porte
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatch(/^⚠ tâche locale échue : L1 \(.*depuis 1 h 10 min\).*cadence local done L1.*cadence local abort L1/);
     expect(activeLock(lockFile(dir))?.wave).toBe(localWave('L1')); // jamais libéré en silence
+  });
+
+  it('R10 — lead tour signale la tâche échue (⚠ et note du dépôt), rien avant l’échéance', async () => {
+    const dir = await repoWith(['--local']);
+    startLocal(dir, plan(dir), 'L1', deps({ pid: DEAD, ttlMinutes: 10 }));
+    const tour = await rafAt(dir, minutes(30), 'lead', 'tour');
+    expect(tour.code, tour.err).toBe(0);
+    expect(tour.out).toContain('⚠ tâche locale échue : L1');
+    expect(tour.out).toMatch(/dépôt .*tâche locale L1/);
+    const before = await rafAt(dir, minutes(5), 'lead', 'tour');
+    expect(before.out).not.toContain('⚠ tâche locale');
+    expect(localRepoNotes(dir, minutes(5))).toEqual(['tâche locale L1']);
+    expect(localRepoNotes(dir, minutes(30))).toEqual(['tâche locale L1 (échue)']);
+    await finishLocal(dir, 'L1', deps({ pid: DEAD }));
+    expect(localRepoNotes(dir, minutes(30))).toEqual([]);
   });
 
   it('R10 — cadence local abort <lot> lève le verrou sans porte, laisse le plan tel quel ; refusé sans tâche de ce lot', async () => {
@@ -205,3 +237,10 @@ describe('L519 R12 — le hook pre-push reconnaît la tâche locale (revue, cons
     expect(err.join('\n')).not.toMatch(/état illisible|vague local/);
   });
 });
+
+function rafAt(dir: string, now: Date, ...argv: string[]) {
+  const out: string[] = [];
+  const err: string[] = [];
+  const code = run(argv, { cwd: dir, env: { RAF_TODAY: TODAY }, out: (l) => out.push(l), err: (l) => err.push(l), now: () => now });
+  return Promise.resolve(code).then((c) => ({ code: c, out: out.join('\n'), err: err.join('\n') }));
+}

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { RunStore } from '../src/orchestrate/state.js';
+import { VagueSurDisque } from './vague-sur-disque.js';
 import { tourRow, tourStaleBranchLines } from '../src/lead.js';
 import { gitRepo, tempDir } from './helpers.js';
 
@@ -51,7 +51,7 @@ describe('lead tour — branche vieille, données réelles (L676)', () => {
   it('L854 — un état de vague qui rend le lot à l\'intégration (dans le dépôt ou le dossier parent) ne fait plus proposer --integrate', () => {
     const parent = tempDir();
     const dir = repoWithBranch({ lot: 'demo:L1', createdMsAgo: 72 * H, commits: 1, parent });
-    for (const launch of [dir, parent]) new RunStore(launch, '2026-11-01-0800').writeLot({ project: 'demo', lot: 'L1', repo: dir, status: 'handed-back', next: 'integrate' } as never);
+    for (const launch of [dir, parent]) new VagueSurDisque(launch, '2026-11-01-0800').writeLot({ project: 'demo', lot: 'L1', repo: dir, status: 'handed-back', next: 'integrate' } as never);
     const row = tourRow(dir, '2026-11-07');
     expect(row.branchGestures?.['cadence/2026-11-01-0800/demo--L1']).toEqual({ stale: null });
     const [line] = tourStaleBranchLines([row], Date.now());

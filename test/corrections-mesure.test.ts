@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { measure, readCache, readRuns, renderReport, sampleKeys } from '../src/corrections.js';
+import { measure, readCache, renderReport, sampleKeys } from '../src/corrections.js';
 import { docText } from './docs-text.js';
+import { runsDeVague } from './journaux-de-vague.js';
 
 const root = resolve(import.meta.dirname, '..');
 const runs = join(root, '..', '.cadence', 'runs');
@@ -12,14 +13,14 @@ describe('relevé de référence des corrections (L165)', () => {
   it.skipIf(!existsSync(runs))('la commande de reproduction du document en donne la section « Résultats » mot pour mot', () => {
     const until = /^Reproduction : .*--until (\S+?)`? /m.exec(doc)?.[1];
     expect(until).toBeDefined();
-    const m = measure(readRuns(runs, until), readCache(join(root, 'docs', 'mesures', 'corrections-classement.json')));
+    const m = measure(runsDeVague(runs, until), readCache(join(root, 'docs', 'mesures', 'corrections-classement.json')));
     expect(doc.split('## Résultats\n\n')[1]!.trim()).toBe(renderReport(m).trim());
   });
 
   it.skipIf(!existsSync(runs))('le cache versionné ne garde aucune cause modèle pour une passe sans revue', () => {
     const until = /^Reproduction : .*--until (\S+?)`? /m.exec(doc)?.[1];
     const cache = readCache(join(root, 'docs', 'mesures', 'corrections-classement.json'));
-    const sansRevue = readRuns(runs, until).passes.filter((p) => p.findings.length === 0).map((p) => p.key);
+    const sansRevue = runsDeVague(runs, until).passes.filter((p) => p.findings.length === 0).map((p) => p.key);
     expect(sansRevue.length).toBeGreaterThan(0);
     expect(sansRevue.filter((k) => cache.has(k))).toEqual([]);
   });
@@ -27,7 +28,7 @@ describe('relevé de référence des corrections (L165)', () => {
   it.skipIf(!existsSync(runs))("l'échantillon de --sample 24 a été relu en entier et son taux d'accord est celui du document", () => {
     const until = /^Reproduction : .*--until (\S+?)`? /m.exec(doc)?.[1];
     const cache = readCache(join(root, 'docs', 'mesures', 'corrections-classement.json'));
-    const keys = sampleKeys(readRuns(runs, until).passes.filter((p) => p.findings.length > 0).map((p) => p.key), 24);
+    const keys = sampleKeys(runsDeVague(runs, until).passes.filter((p) => p.findings.length > 0).map((p) => p.key), 24);
     expect(keys.filter((k) => !cache.get(k)?.manual)).toEqual([]);
     const accord = keys.filter((k) => cache.get(k)!.manual === cache.get(k)!.cause).length;
     expect(doc).toContain(`le modèle est d'accord avec la relecture sur ${accord} passes sur 24 (${Math.round((accord / 24) * 100)} %)`);
@@ -35,7 +36,7 @@ describe('relevé de référence des corrections (L165)', () => {
 
   it.skipIf(!existsSync(runs))('les parts « spec floue + règle inventée + test manquant » écrites à la main (relevé, README, spec) sont celles du tableau', () => {
     const until = /^Reproduction : .*--until (\S+?)`? /m.exec(doc)?.[1];
-    const m = measure(readRuns(runs, until), readCache(join(root, 'docs', 'mesures', 'corrections-classement.json')));
+    const m = measure(runsDeVague(runs, until), readCache(join(root, 'docs', 'mesures', 'corrections-classement.json')));
     const part = (byC: Record<string, number>, passes: number) => {
       const n = byC['spec-floue']! + byC['regle-inventee']! + byC['test-manquant']!;
       return { n, passes, pct: Math.round((n / passes) * 100) };

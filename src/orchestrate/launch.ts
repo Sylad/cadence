@@ -14,13 +14,9 @@ import { isQuotaMessage, lacksStructuredOutput, parseSession, salvageUsage, sumT
 
 /** Les étapes qui sont une session de claude. */
 export type SessionKind = 'implement' | 'fix' | 'review' | 'ux' | 'review-small' | 'precheck' | 'spec' | 'accept' | 'maquette' | 'fiche' | 'probe';
-/** Les étapes d'un lot : ses sessions, plus l'intégration à la branche du dépôt (L279, R14), que le programme joue seul : elle ne passe par aucune table de sessions (schéma, gabarit, modèle). */
-export type StepKind = SessionKind | 'integrate';
 export type Model = 'sonnet' | 'opus' | 'haiku';
 /** Un nom de modèle libre (L337, L345) : l'escalade, `@<modèle>` d'un lot et `orchestrate.review` passent le nom tel quel à `claude --model`, sans liste fermée. */
 export type AnyModel = Model | (string & {});
-/** Modèle d'une étape : celui de Claude (ou le nom libre de l'escalade), ou `local` (claude-local → Ollama, L146). */
-export type StepModel = AnyModel | 'local';
 
 export interface StepSpec {
   /** Une étape d'une vague, ou `ref` : la lecture de `cadence ref analyse`, lancée hors vague par la même mécanique de session. */

@@ -1,45 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { existsSync, realpathSync } from 'node:fs';
 import { cp, readdir, realpath, rm, symlink } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join, relative } from 'node:path';
-import { lotSlug } from './state.js';
-import { cadenceHome } from './registry.js';
+import { basename, dirname, join, relative } from 'node:path';
 import { git, tryGit } from './git.js';
-
-/** Un worktree par lot (L279) : nom du dossier de la vague où ils vivent, hors du dépôt du lead. */
-const WORKTREES_DIR = 'worktrees';
 
 /** Dossiers ignorés de sortie de build : jamais liés dans un worktree, une commande de tests qui y écrit toucherait le build du dépôt vivant. */
 const OUTPUT_DIRS = new Set(['dist', 'build', 'out', 'coverage', 'target', '.next', '.nuxt', '.output', '.angular', '.turbo', '.svelte-kit', '.parcel-cache']);
 
 export { git, gitFailure } from './git.js';
-
-/** Branche du lot : `cadence/<vague>/<projet>--<lot>` (R14), le même nom à la reprise. Le projet d'une vague lancée à la racine du dépôt s'appelle `.` : git refuse un composant de branche qui commence par un point, il devient `_`. */
-export const lotBranch = (wave: string, project: string, lot: string): string => `cadence/${wave}/${lotSlug(project, lot).replace(/^\./, '_')}`;
-
-/**
- * Dossier du worktree du lot : sous le dossier de la vague (R14). Une vague lancée depuis la racine du dépôt a son dossier DANS le dépôt : le worktree
- * irait alors sous son arbre ; avec `repo`, il part sous le dossier des worktrees de cadence (`<CADENCE_HOME>/worktrees/<vague>-<empreinte du dossier>/`), hors du dépôt.
- */
-export function lotTreeDir(waveDir: string, project: string, lot: string, repo?: string): string {
-  const slug = lotSlug(project, lot);
-  if (repo && withinRepo(repo, waveDir)) return join(cadenceHome(), WORKTREES_DIR, `${basename(waveDir)}-${createHash('sha1').update(realOrSelf(waveDir)).digest('hex').slice(0, 8)}`, slug);
-  return join(waveDir, WORKTREES_DIR, slug);
-}
-
-const realOrSelf = (p: string): string => {
-  try {
-    return realpathSync(p);
-  } catch {
-    return p;
-  }
-};
-
-const withinRepo = (repo: string, path: string): boolean => {
-  const rel = relative(realOrSelf(repo), realOrSelf(path));
-  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
-};
 
 const config = (repo: string, branch: string, key: string): string | null => tryGit(repo, 'config', '--local', '--get', `branch.${branch}.cadence-${key}`) || null;
 

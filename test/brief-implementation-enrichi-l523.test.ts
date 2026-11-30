@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readJournals } from '../src/corrections.js';
+
 import { tempDir } from './helpers.js';
 import { writeJournal, writeWave } from './perf-helpers.js';
+import { journauxDeVague } from './journaux-de-vague.js';
 
 const read = (p: string) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');
 const implement = read('../templates/orchestrate/implement.md');
@@ -76,7 +77,7 @@ describe('L523 — le programme range la lecture (R6, R7, R9)', () => {
     const fichier = join(runs, 'w1', 'proj--L1.json');
     const brut = JSON.parse(readFileSync(fichier, 'utf8'));
     writeFileSync(fichier, JSON.stringify({ ...brut, precheckLu: 'a.ts:1' }));
-    const [j] = readJournals(runs);
+    const [j] = journauxDeVague(runs);
     expect(j!.precheck).toBe('partiel');
   });
 });

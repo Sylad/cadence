@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { branchStaleness, lotBranch, lotTreeDir } from '../src/orchestrate/worktree.js';
+import { branchStaleness } from '../src/orchestrate/worktree.js';
+import { lotBranch, lotTreeDir } from './etat-de-vague.js';
 import { commitFile, git } from './orchestrate-harness.js';
 import { setup } from './orchestrate-worktree-harness.js';
 import { brancheDeLot } from './montage-sans-vague.js';

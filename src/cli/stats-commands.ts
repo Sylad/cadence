@@ -5,9 +5,10 @@ import { join, resolve } from 'node:path';
 import { type Day } from '../dates.js';
 import { RafError } from '../plan.js';
 import { renderTestsSansCode, testsSansCode } from '../corrections-sans-code.js';
-import { bugCodeOf, bugCodePasses, measure, readCache, readJournals, readRuns, readSousCache, renderReport, sampleKeys } from '../corrections.js';
+import { bugCodeOf, bugCodePasses, measure, readCache, readSousCache, renderReport, runsOf, sampleKeys } from '../corrections.js';
 import { classify } from './classify-run.js';
-import { renderPerf } from '../perf.js';
+import { readPlans, renderPerf } from '../perf.js';
+import { readRunStates, runJournals, runsBetween } from '../perf-runs.js';
 import { renderInspection } from '../inspect.js';
 import { inspectFolder } from '../inspect-read.js';
 import { readPerf } from '../perf-read.js';
@@ -15,19 +16,32 @@ import { readPerfSettings, type PerfConfig } from '../perf-config.js';
 import { estimateRollout, readRollout, renderRolloutCost, rolloutPrice, rolloutWarnings } from '../cost-estimate.js';
 import { type Io } from './context.js';
 
-/** `cadence corrections` (L165) : la mesure de référence des passes de correction d'une vague, lue dans <dossier>/.cadence/runs. */
-export async function corrections(rest: string[], values: { classify?: boolean; model?: string; cache?: string; 'cache-sous-causes'?: string; sample?: string; until?: string; since?: string; json?: boolean }, io: Io): Promise<number> {
+type CorrectionsValues = { classify?: boolean; model?: string; cache?: string; 'cache-sous-causes'?: string; sample?: string; until?: string; since?: string; json?: boolean };
+
+/**
+ * `cadence corrections` (L165) : la mesure de référence des passes de correction. L854 : les lots et passes viennent des états de `cadence run`
+ * des projets du dossier (perf-runs.ts) ; `--until` et `--since` bornent les runs par leur début.
+ */
+export async function corrections(rest: string[], values: CorrectionsValues, io: Io): Promise<number> {
+  return correctionsOf(rest, values, io, (parent) => {
+    const plans = readPlans(parent, () => {});
+    const states = runsBetween(readRunStates(parent, [...plans.keys()]), values.until, values.since);
+    if (plans.size === 0 && states.length === 0) throw new RafError(`corrections : aucun projet ni état de cadence run sous ${parent}`);
+    return runsOf(runJournals(states, (project, lot) => plans.get(project)?.find((l) => l.id === lot)));
+  });
+}
+
+/** La mesure de `cadence corrections` sur les lots et passes que `source` lit dans le dossier (les runs, pour la commande). */
+export async function correctionsOf(rest: string[], values: CorrectionsValues, io: Io, source: (parent: string) => ReturnType<typeof runsOf>): Promise<number> {
   if (rest.length > 1) throw new RafError('usage : cadence corrections [dossier] [--classify [--model m]] [--cache fichier] [--cache-sous-causes fichier] [--sample n] [--until date] [--since date] [--json]');
   const parent = resolve(io.cwd, rest[0] ?? '.');
-  const runsDir = join(parent, '.cadence', 'runs');
-  if (!existsSync(runsDir)) throw new RafError(`corrections : aucun journal de vague dans ${runsDir}`);
   const sample = values.sample === undefined ? undefined : Number(values.sample);
   if (sample !== undefined && !(Number.isInteger(sample) && sample > 0)) throw new RafError(`--sample invalide : ${values.sample}`);
   if (values.until !== undefined && Number.isNaN(Date.parse(values.until))) throw new RafError(`--until invalide : ${values.until} (une date ISO, ex. 2026-10-10T18:31Z)`);
   if (values.since !== undefined && Number.isNaN(Date.parse(values.since))) throw new RafError(`--since invalide : ${values.since} (une date ISO, ex. 2026-10-10T18:31Z)`);
   const model = values.model ?? 'mistral-small3.2:24b';
   const cacheFile = resolve(io.cwd, values.cache ?? join(parent, '.cadence', 'corrections.json'));
-  const data = readRuns(runsDir, values.until, values.since);
+  const data = source(parent);
   const sousFile = resolve(io.cwd, values['cache-sous-causes'] ?? join(parent, '.cadence', 'corrections-sous-causes.json'));
   const cache = readCache(cacheFile);
   // R5 (L447) : le cache des sous-causes illisible sort avec le code 1 de la fiche (corrections.json illisible sort avec 2, par `failure`).
@@ -63,15 +77,16 @@ export async function corrections(rest: string[], values: { classify?: boolean; 
 }
 
 /**
- * `cadence perf` (L225) : le tableau de bord du workflow, sans modèle ni écriture, lu dans <dossier>/.cadence/runs et les plans des projets du dossier.
+ * `cadence perf` (L225) : le tableau de bord du workflow, sans modèle ni écriture, lu dans les états de `cadence run` et les plans des projets du dossier (L854) ;
+ * `read` : la lecture du dossier (readPerf ; les tests du calcul lui passent leurs journaux de lot).
  * Une erreur de saisie ou de lecture sort avec le code 1 (un ⚠ imprimé, 0). `--since` y est un jour qui tronque les fenêtres, non l'instant de `corrections --since`.
  */
-export function perf(rest: string[], values: { since?: string; json?: boolean }, today: Day, io: Io): number {
+export function perf(rest: string[], values: { since?: string; json?: boolean }, today: Day, io: Io, read: typeof readPerf = readPerf): number {
   try {
     if (rest.length > 1) throw new RafError('usage : cadence perf [dossier] [--since date] [--json]');
     if (values.since !== undefined && Number.isNaN(Date.parse(values.since))) throw new RafError(`--since invalide : ${values.since} (une date ISO, ex. 2026-10-10T18:31Z)`);
     const parent = resolve(io.cwd, rest[0] ?? '.');
-    const result = readPerf(parent, today, values.since, io.err);
+    const result = read(parent, today, values.since, io.err);
     if (values.json) io.out(JSON.stringify(result, null, 2));
     else for (const l of renderPerf(result)) io.out(l);
     return 0;
@@ -82,11 +97,12 @@ export function perf(rest: string[], values: { since?: string; json?: boolean },
   }
 }
 
-/** `cadence inspect` (L627) : l'inspection des travaux de la dernière vague (ou de `--wave`), sans modèle ni écriture ; la même sortie que le tableau de fin de vague. */
-export function inspect(rest: string[], values: { wave?: string; json?: boolean }, io: Io): number {
+/** `cadence inspect` (L627, L854) : l'inspection des runs de `cadence run` du dernier jour de runs (ou de `--jour`), sans modèle ni écriture. */
+export function inspect(rest: string[], values: { jour?: string; wave?: string; json?: boolean }, io: Io): number {
   try {
-    if (rest.length > 1) throw new RafError('usage : cadence inspect [dossier] [--wave vague] [--json]');
-    const result = inspectFolder(resolve(io.cwd, rest[0] ?? '.'), values.wave);
+    if (rest.length > 1) throw new RafError('usage : cadence inspect [dossier] [--jour AAAA-MM-JJ] [--json]');
+    if (values.wave !== undefined) throw new RafError('inspect : --wave est retiré avec les vagues (L854) ; --jour AAAA-MM-JJ inspecte les runs d\'un jour');
+    const result = inspectFolder(resolve(io.cwd, rest[0] ?? '.'), values.jour);
     if (values.json) io.out(JSON.stringify(result, null, 2));
     else for (const l of renderInspection(result)) io.out(l);
     return 0;

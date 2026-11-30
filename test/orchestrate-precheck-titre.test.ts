@@ -3,8 +3,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { tempDir } from './helpers.js';
-import { lotSlug } from '../src/orchestrate/state.js';
+import { lotSlug } from './etat-de-vague.js';
 import { writeJournal, writeWave } from './perf-helpers.js';
+import { runVague } from './journaux-de-vague.js';
 
 describe('cadence perf — part de « oui » du précheck (L288)', () => {
   const TODAY = '2026-10-16';
@@ -22,7 +23,7 @@ describe('cadence perf — part de « oui » du précheck (L288)', () => {
     writeJournal(c.runs, 'w1', 'alpha', `L${++seq}`, { status, ...(precheck ? { precheck } : {}), steps: [{ kind: 'precheck', ended: `${day}T08:00:00` }, { kind: 'implement', ended: `${day}T09:00:00` }] });
   const json = async (root: string) => {
     const out: string[] = [];
-    await run(['perf', '--json'], { cwd: root, env: { RAF_TODAY: TODAY }, out: (l) => out.push(l), err: () => {}, now: () => new Date(`${TODAY}T10:00:00`) });
+    await runVague(['perf', '--json'], { cwd: root, env: { RAF_TODAY: TODAY }, out: (l) => out.push(l), err: () => {}, now: () => new Date(`${TODAY}T10:00:00`) });
     return JSON.parse(out.join('\n'));
   };
 
@@ -101,7 +102,7 @@ describe('cadence perf — part de « oui » du précheck (L288)', () => {
     const c = ctx();
     lot(c, CUR, 'oui', 'handed-back');
     const out: string[] = [];
-    await run(['perf'], { cwd: c.root, env: { RAF_TODAY: TODAY }, out: (l) => out.push(l), err: () => {}, now: () => new Date(`${TODAY}T10:00:00`) });
+    await runVague(['perf'], { cwd: c.root, env: { RAF_TODAY: TODAY }, out: (l) => out.push(l), err: () => {}, now: () => new Date(`${TODAY}T10:00:00`) });
     expect(out.join('\n')).toContain('part de « oui » du précheck');
   });
 });

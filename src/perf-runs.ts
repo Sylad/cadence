@@ -1,6 +1,6 @@
-// L795 (issue #69) : `cadence perf` lit aussi les fichiers d'état de `cadence run` (`<dossier du dépôt>/.cadence-run/<dépôt>-<id>.json`, v2/src/run/run.ts),
-// à côté des journaux de vague : depuis 2.0.0 les lots se font par run, et un perf qui ne lit que les vagues rend n/d sur toutes les lignes sauf « livrés ».
-// Les runs d'un même lot font un seul journal de lot ; un lot qui a aussi un journal de vague est fondu dans le dernier, pour n'être compté qu'une fois.
+// L795 (issue #69), L854 : `cadence perf`, `cadence corrections` et `cadence inspect` lisent les fichiers d'état de `cadence run`
+// (`<dossier du dépôt>/.cadence-run/<dépôt>-<id>.json`, v2/src/run/run.ts) ; les journaux de vague ne sont plus lus (retrait des vagues R5).
+// Les runs d'un même lot font un seul journal de lot.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { Journal, JournalPass, JournalStep } from './corrections.js';
@@ -13,26 +13,31 @@ interface RunState {
   repo: string;
   lot?: string;
   etat: string;
+  /** Le détail de la fin (motif d'un refus d'intégration…), lu par `cadence inspect`. */
+  detail?: string;
   debut: string;
   cout_usd?: number;
   modele?: string;
   correction_revue?: boolean;
+  /** La revue non conforme du plan au lancement d'un run de correction (L726) : son verdict est le constat de la passe `revue`. */
+  revue?: { verdict?: string };
   corrections?: unknown[];
   passes?: { quoi?: string; modele?: string }[];
+  /** Chaque porte jouée, son issue et sa durée (L838), lues par `cadence inspect`. */
+  portes?: { ok: boolean; duree_s: number }[];
   lot_visible?: boolean;
   clos?: { date?: string };
   /** Fin du run : la date de dernière écriture du fichier (le run écrit son état final en dernier, `sauver` de `fin`) ; absente pour un run clos, que --clore a réécrit plus tard. */
   fin?: string;
 }
-type ProjectRun = RunState & { project: string };
+export type ProjectRun = RunState & { project: string };
 /** Une étape de journal qui porte son coût déjà chiffré (`cout_usd` d'un run) : `stepEuros` le prend tel quel, sans la grille. */
 type CostedStep = JournalStep & { amount?: number };
 
-/** Le journal de lot d'un lot fait par run seulement porte ce nom de vague. */
+/** Le journal de lot d'un lot fait par run porte ce nom de vague. */
 const RUN_WAVE = 'cadence-run';
-/** Préfixe de la clé d'une passe lue dans un état de run : elle n'a pas de constat à classer (le run ne garde que la sortie de la porte, la revue est hors du run). */
+/** Préfixe de la clé d'une passe lue dans un état de run (`run:<id>/revue`, `run:<id>/porte-N`) : la clé du cache de classement (corrections.json). */
 const RUN_PASS = 'run:';
-export const isRunPass = (p: JournalPass): boolean => p.key.startsWith(RUN_PASS);
 
 /** Un run fini : intégré, ou rendu au lead (porte rouge, conflit, sans commit…), ou en échec. Un run en cours, en attente d'une réponse ou du quota ne compte pas encore. */
 const STATUS: Record<string, string> = {
@@ -80,9 +85,19 @@ export function readRunStates(parent: string, projects: string[]): ProjectRun[] 
     const path = join(dir, file);
     const s = readState(path);
     const project = s && projectOf(parent, s.repo);
-    if (!s || !project || !known.has(project)) return [];
+    if (!s || project === null || !known.has(project)) return [];
     return [{ ...s, project, ...(s.clos ? {} : { fin: statSync(path).mtime.toISOString() }) }];
   }));
+}
+
+/**
+ * Les runs bornés de `cadence corrections` (L854, comme `--until` et `--since` des vagues) : `until` garde les runs commencés et finis jusque-là (un run sans fin
+ * lisible, ou clos, est écarté sous `until`), pour une mesure que ni les runs suivants ni un run en cours ne changent ; `since` garde les runs commencés strictement après.
+ */
+export function runsBetween(states: ProjectRun[], until?: string, since?: string): ProjectRun[] {
+  const limit = until === undefined ? Infinity : Date.parse(until);
+  const from = since === undefined ? -Infinity : Date.parse(since);
+  return states.filter((s) => Date.parse(s.debut) > from && (until === undefined || (Date.parse(s.debut) <= limit && Date.parse(s.fin ?? '') <= limit)));
 }
 
 /** Le dernier état de run de chaque lot du dépôt `repo` (`<dossier du dépôt>/.cadence-run`, comme run.ts) ; `fini` : intégré, rendu ou en échec (revue L931). */
@@ -113,11 +128,16 @@ const runStep = (s: RunState, n: number): CostedStep => ({
   ...(typeof s.cout_usd === 'number' && Number.isFinite(s.cout_usd) ? { amount: s.cout_usd } : {}),
 });
 
-/** Les passes de correction d'un run : une par run de correction après revue (`correction_revue`), une par porte rouge rendue à la session (`corrections`). */
+/**
+ * Les passes de correction d'un run : une par run de correction après revue (`correction_revue`), dont le constat est le verdict de la revue non conforme
+ * (L854 : il se classe par cause comme un constat de revue, et nourrit le goulot), et une par porte rouge rendue à la session (`corrections`), sans constat
+ * (des tests rouges, comme la passe fix d'une porte rouge des vagues).
+ */
 function runPasses(s: RunState, project: string, lot: string, visible: boolean): JournalPass[] {
-  const pass = (k: string): JournalPass => ({ key: `${RUN_PASS}${s.id}/${k}`, project, lot, visible, findings: [], commits: [], ...(s.fin ? { fixEnded: s.fin } : {}) });
+  const pass = (k: string, findings: string[] = []): JournalPass => ({ key: `${RUN_PASS}${s.id}/${k}`, project, lot, visible, findings, commits: [], ...(s.fin ? { fixEnded: s.fin } : {}), ...(findings.length ? { reviewKind: 'review' } : {}) });
   const gates = Array.isArray(s.corrections) ? s.corrections.map((_, i) => pass(`porte-${i + 1}`)) : [];
-  return [...(s.correction_revue ? [pass('revue')] : []), ...gates];
+  const verdict = typeof s.revue?.verdict === 'string' && s.revue.verdict.trim() ? [s.revue.verdict.trim()] : [];
+  return [...(s.correction_revue ? [pass('revue', verdict)] : []), ...gates];
 }
 
 /**
@@ -137,56 +157,20 @@ function runJournal(project: string, lot: string, states: RunState[], planLot?: 
   };
 }
 
-/** La fin (dernière étape terminée, à défaut la création) d'un journal, pour choisir le dernier journal de vague d'un lot. */
-const endOf = (j: Journal): number => Math.max(Date.parse(j.waveCreated ?? '') || 0, ...j.steps.map((s) => Date.parse(s.ended ?? '') || 0));
-
-/** Fond les runs d'un lot dans son dernier journal de vague : étapes, passes, session implement ; le journal garde son statut s'il était fini. */
-function merge(target: Journal, rj: Journal): void {
-  const runSteps = rj.steps.filter((s) => s.kind === 'run');
-  target.steps = [...target.steps, ...runSteps.map((s, i) => ({ ...s, n: target.steps.length + i + 1 }))];
-  target.passes = [...target.passes, ...rj.passes];
-  target.implemented = target.implemented || rj.implemented;
-  if (!['ready', 'handed-back', 'failed'].includes(target.status)) target.status = rj.status;
-}
-
-/**
- * Les journaux de vague et ceux des runs ensemble, chaque lot compté une fois : les runs d'un lot qui a un journal de vague s'ajoutent au dernier
- * (« rendu par la vague puis fini par run » reste un lot rendu) ; un lot fait par run seulement donne son journal de run.
- */
-export function withRunJournals(journals: Journal[], states: ProjectRun[], planLots: (project: string, lot: string) => PlanLot | undefined): Journal[] {
-  const byLot = new Map<string, RunState[]>();
+/** Les journaux de lot des runs finis, un par lot ; `planLots` donne le lot du plan (visibilité, revue d'ergonomie). */
+export function runJournals(states: ProjectRun[], planLots: (project: string, lot: string) => PlanLot | undefined): Journal[] {
+  const byLot = new Map<string, ProjectRun[]>();
   for (const s of states.filter((x) => x.lot)) byLot.set(`${s.project}\0${s.lot}`, [...(byLot.get(`${s.project}\0${s.lot}`) ?? []), s]);
-  const out = journals.map((j) => ({ ...j }));
-  for (const [key, runs] of byLot) {
+  return [...byLot].flatMap(([key, runs]) => {
     const [project, lot] = key.split('\0');
-    const rj = runJournal(project, lot, runs, planLots(project, lot));
-    const waves = out.filter((j) => j.project === project && j.lot === lot);
-    if (rj && waves.length === 0) out.push(rj);
-    else if (rj) merge(waves.reduce((a, b) => (endOf(b) >= endOf(a) ? b : a)), rj);
-  }
-  return out;
+    const j = runJournal(project, lot, runs, planLots(project, lot));
+    return j ? [j] : [];
+  });
 }
 
 /** Sans grille de prix, un lot ne se chiffre que si chaque étape porte son montant (les runs) ou ne compte rien ; avec une grille, toujours. */
 export const costedWithoutGrid = (prices: PriceGrid | null, steps: CostedStep[]): boolean =>
   prices !== null || steps.every((x) => x.amount !== undefined || (x.usage === undefined && x.counted === undefined));
-
-/** Les lots rendus d'une fenêtre selon leur source : journal de vague seul, états de run seuls, ou les deux fondus en un lot. */
-export interface SourceCounts {
-  vague: number;
-  run: number;
-  both: number;
-}
-export function sourceCounts(set: { j: Journal }[]): SourceCounts {
-  const run = set.filter((d) => d.j.wave === RUN_WAVE).length;
-  const both = set.filter((d) => d.j.wave !== RUN_WAVE && d.j.steps.some((s) => s.kind === 'run')).length;
-  return { vague: set.length - run - both, run, both };
-}
-/** La ligne « sources des lots rendus » sous Débit ; aucune quand aucun run n'a été lu dans la fenêtre courante. */
-export function sourceLines(s: { current: SourceCounts; previous: SourceCounts }): string[] {
-  const t = (c: SourceCounts) => `vague ${c.vague} · cadence run ${c.run} · les deux ${c.both}`;
-  return s.current.run + s.current.both > 0 ? [`  sources des lots rendus : ${t(s.current)} (précédente : ${t(s.previous)})`] : [];
-}
 
 /** Les avertissements du coût : sans grille, coût n/d (sauf les lots faits par run seulement, qui ont leur `cout_usd`) ; coût en dollars sous une grille d'une autre monnaie. */
 export function costWarnings(states: RunState[], prices: PriceGrid | null, currency?: string): string[] {

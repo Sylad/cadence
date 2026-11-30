@@ -11,6 +11,7 @@ import { changelogSectionOf } from './changelog-section.js';
 import { tempDir } from './helpers.js';
 import { checkFiche } from '../src/spec.js';
 import { writeJournal, writeWave } from './perf-helpers.js';
+import { runVague } from './journaux-de-vague.js';
 
 // L448 (spec revue-maquette-criteres-design) : critères de design repris dans la revue de maquette (ux-reviewer, mode maquette) et dans le spec-writer.
 const root = join(__dirname, '..');
@@ -125,7 +126,7 @@ describe('R9/R10/R11 — le spec-writer', () => {
   });
   it('R11 — une fiche valide avant le lot passe cadence spec check après le lot', async () => {
     const out: string[] = [];
-    const code = await run(['spec', 'check', join(root, 'docs/specs/revue-maquette-criteres-design/fiche.yaml')], { cwd: root, env: {}, out: (l) => out.push(l), err: (l) => out.push(l), now: () => new Date() });
+    const code = await runVague(['spec', 'check', join(root, 'docs/specs/revue-maquette-criteres-design/fiche.yaml')], { cwd: root, env: {}, out: (l) => out.push(l), err: (l) => out.push(l), now: () => new Date() });
     expect(code, out.join('\n')).toBe(0);
   });
   it('R11 — le gabarit templates/fiche.yaml garde ses clés et reste une fiche valide pour cadence spec check', () => {
@@ -150,7 +151,7 @@ describe('R12/R13/R14/R15 — budgets, indicateur, installation, documentation',
 
   const perf = async (r: string) => {
     const out: string[] = [];
-    await run(['perf', '--json'], { cwd: r, env: { RAF_TODAY: '2026-10-16' }, out: (l) => out.push(l), err: () => {}, now: () => new Date('2026-10-16T10:00:00') });
+    await runVague(['perf', '--json'], { cwd: r, env: { RAF_TODAY: '2026-10-16' }, out: (l) => out.push(l), err: () => {}, now: () => new Date('2026-10-16T10:00:00') });
     return JSON.parse(out.join('\n'));
   };
   const projet = () => {
@@ -165,7 +166,7 @@ describe('R12/R13/R14/R15 — budgets, indicateur, installation, documentation',
     writeJournal(runs, 'w1', 'alpha', 'LA', { status: 'ready', visible: true, small: false, steps: [{ kind: 'implement', ended: '2026-10-12T09:00:00' }, { kind: 'ux', ended: '2026-10-12T10:00:00' }, { kind: 'ux', ended: '2026-10-12T11:00:00' }] });
     expect((await perf(r)).interventions.ux.current).toBe(2);
     const out: string[] = [];
-    await run(['perf'], { cwd: r, env: { RAF_TODAY: '2026-10-16' }, out: (l) => out.push(l), err: () => {}, now: () => new Date('2026-10-16T10:00:00') });
+    await runVague(['perf'], { cwd: r, env: { RAF_TODAY: '2026-10-16' }, out: (l) => out.push(l), err: () => {}, now: () => new Date('2026-10-16T10:00:00') });
     expect(out.join('\n')).toContain('sessions ux par lot visible');
   });
   it('R13 — deux fenêtres sans lot visible : indicateur sans valeur, comme avant', async () => {

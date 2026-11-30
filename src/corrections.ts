@@ -1,9 +1,6 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { basename, join } from 'node:path';
-import { LOCAL_PRECHECK_UNREADABLE, PRECHECK_UNREADABLE } from './orchestrate/state.js';
+import { existsSync, readFileSync } from 'node:fs';
 import { RafError } from './plan.js';
 import { failIfNull, ollamaChat, type OllamaOpts } from './ollama.js';
-import { decisionsOf } from './perf-constats.js';
 import type { DecisionConstat } from './orchestrate/state.js';
 
 /** Les causes d'une passe de correction (L165), dans l'ordre où le rapport les liste. */
@@ -55,22 +52,6 @@ export interface Classification {
   manual?: Cause;
 }
 
-interface RawStep {
-  n: number;
-  kind: string;
-  status: string;
-  report?: string;
-  constats?: unknown; // étape `probe` : textes des constats envoyés en correction
-  constatsRevue?: unknown; // étape de revue (L638)
-  commits?: string[];
-  ended?: string;
-  started?: string;
-  model?: unknown;
-  tokens?: { counted?: unknown; input?: unknown; cacheWrite?: unknown; cacheRead?: unknown; output?: unknown };
-}
-
-export const isReview = (kind: string) => kind.startsWith('review') || kind === 'ux';
-
 function readJson(file: string): any {
   try {
     return JSON.parse(readFileSync(file, 'utf8'));
@@ -79,19 +60,7 @@ function readJson(file: string): any {
   }
 }
 
-/** Les textes des constats d'un rapport de revue (champ `structured`, sinon le JSON de `result`). */
-function findingsOf(report: any): string[] {
-  let body = report?.structured;
-  if (!body && typeof report?.result === 'string') {
-    try {
-      body = JSON.parse(report.result);
-    } catch {
-      body = null;
-    }
-  }
-  const list = Array.isArray(body?.constats) ? body.constats : [];
-  return list.map((c: any) => (typeof c === 'string' ? c : c?.texte)).filter((t: unknown): t is string => typeof t === 'string' && t.length > 0);
-}
+export const isReview = (kind: string) => kind.startsWith('review') || kind === 'ux';
 
 /** Les quatre compteurs d'une session, rendus ensemble ou pas du tout (R16). */
 export interface StepUsage {
@@ -113,13 +82,6 @@ export interface JournalStep {
   usage?: StepUsage;
 }
 
-const USAGE_KEYS = ['input', 'cacheWrite', 'cacheRead', 'output'] as const;
-/** Les quatre compteurs d'une étape quand ce sont tous des nombres. */
-function usageOf(tokens: RawStep['tokens']): StepUsage | undefined {
-  if (!tokens || !USAGE_KEYS.every((k) => typeof tokens[k] === 'number')) return undefined;
-  return { input: tokens.input as number, cacheWrite: tokens.cacheWrite as number, cacheRead: tokens.cacheRead as number, output: tokens.output as number };
-}
-
 /** Une passe de correction et la date de fin de son étape fix (absente sans date lisible). */
 export interface JournalPass extends FixPass {
   fixEnded?: string;
@@ -127,12 +89,12 @@ export interface JournalPass extends FixPass {
   reviewKind?: string;
 }
 
-/** Un journal `<vague>/<projet>--<lot>.json` lu, avec ce que `readRuns` et `cadence perf` en tirent. */
+/** Le journal d'un lot, tel que `runsOf` et `cadence perf` le lisent : depuis L854, celui des runs du lot (perf-runs.ts, `wave` vaut `cadence-run`). */
 export interface Journal {
   wave: string;
   /** `created` du wave.json de la vague (absent sans date lisible). */
   waveCreated?: string;
-  /** Faux quand le wave.json de la vague est absent ou illisible : `cadence perf` écarte alors la vague (R17), `readRuns` la lit comme avant. */
+  /** Faux quand la vague du journal est illisible (journaux de vague d'avant L854) : `cadence perf` l'écarte (R17). Un journal de cadence run est toujours lisible. */
   waveReadable: boolean;
   /** Décision (L622) de chaque constat gardé par les pas de revue du lot (L638) ; vide d'un journal d'avant L638. */
   decisions?: DecisionConstat[];
@@ -160,93 +122,13 @@ export interface Journal {
 }
 
 /**
- * Lit TOUS les journaux de vague `<runs>/<vague>/<projet>--<lot>.json` lisibles (seuls un journal sans `steps` lisible ou, sous `until` ou `since`, une vague sans date de création lisible sont écartés) : c'est la lecture que partagent `readRuns` et `cadence perf` (L225), le filtre « session implement aboutie » n'est pas ici mais dans leurs prédicats (`implemented`). Chaque pas `fix` abouti est une passe, rattachée aux constats de la dernière revue qui la précède.
- * `until` : date ISO, ne lit que les vagues créées jusque-là et, dans chacune, les étapes terminées (`ended`) jusque-là ; une vague ou une étape sans date lisible est écartée. `since` : date ISO, ne garde que les vagues créées strictement après.
+ * Les lots et passes de correction des journaux de lot donnés (L854 : ceux des états de `cadence run`, perf-runs.ts). Un lot compte (dénominateur) dès qu'une
+ * session d'écriture a abouti (`implemented`) ; chaque passe de correction du lot est une passe à classer.
  */
-/**
- * Verdict du contrôle préalable d'un journal : `precheckVerdict` (L288) ; pour un journal d'avant, relu de ce qu'il garde : le lot
- * rendu « livrable déjà présent » est un « oui », celui qui porte le constat du précheck (`precheck`) un « partiel », tout autre
- * lot dont l'étape precheck a abouti un « non ». Sans étape precheck aboutie, aucun verdict ; de même pour un journal qui garde l'avertissement
- * d'un rapport illisible (L293) : sans verdict lisible, le lot n'est pas un « non ».
- */
-function precheckVerdictOf(rec: Record<string, any>, steps: RawStep[]): 'oui' | 'partiel' | 'non' | undefined {
-  if (rec.precheckVerdict === 'oui' || rec.precheckVerdict === 'partiel' || rec.precheckVerdict === 'non') return rec.precheckVerdict;
-  if (!steps.some((s) => s.kind === 'precheck' && s.status === 'ok')) return undefined;
-  if (Array.isArray(rec.warnings) && rec.warnings.some((w) => typeof w === 'string' && w.startsWith(PRECHECK_UNREADABLE))) return undefined;
-  if (typeof rec.outcome === 'string' && rec.outcome.startsWith('livrable déjà présent')) return 'oui';
-  return typeof rec.precheck === 'string' && rec.precheck !== '' ? 'partiel' : 'non';
-}
-
-export function readJournals(runsDir: string, until?: string, since?: string): Journal[] {
-  const journals: Journal[] = [];
-  if (!existsSync(runsDir)) return journals;
-  const limit = until === undefined ? Infinity : Date.parse(until);
-  const from = since === undefined ? undefined : Date.parse(since);
-  // Sous `until`, une étape compte si elle est terminée avant la date ; sans date de fin lisible, elle est écartée.
-  const inTime = (s: RawStep) => until === undefined || Date.parse(s.ended ?? '') <= limit;
-  for (const wave of readdirSync(runsDir).sort()) {
-    const waveDir = join(runsDir, wave);
-    if (!statSync(waveDir).isDirectory()) continue;
-    const waveJson = readJson(join(waveDir, 'wave.json'));
-    // Les vagues nommées à la main (ol-gains-1) n'ont pas d'horodatage dans leur nom : on lit `created` dans wave.json.
-    const created = Date.parse(waveJson?.created);
-    if (until !== undefined && !(created <= limit)) continue;
-    // `since` est strict : une vague créée pile à la borne reste dans l'avant de `until` (inclusif), les deux mesures ne se recouvrent jamais ; sans date de création lisible, la vague est dans aucune.
-    if (from !== undefined && !(created > from)) continue;
-    const waveReadable = waveJson !== null && typeof waveJson === 'object';
-    const waveCreated = Number.isNaN(created) ? undefined : (waveJson.created as string);
-    for (const file of readdirSync(waveDir).sort()) {
-      if (!file.endsWith('.json') || file === 'wave.json') continue;
-      const rec = readJson(join(waveDir, file));
-      if (!rec || !Array.isArray(rec.steps)) continue;
-      const steps = (rec.steps as RawStep[]).filter((s) => s && typeof s === 'object');
-      const done = (s: RawStep) => s.status === 'ok' && inTime(s);
-      const name = basename(file, '.json');
-      const fixSteps = steps.filter((s) => s.kind === 'fix' && done(s));
-      const passes = fixSteps.map((fix): JournalPass => {
-        const review = [...steps].reverse().find((s) => s.n < fix.n && ((isReview(s.kind) && s.report) || (s.kind === 'probe' && Array.isArray(s.constats) && s.constats.length > 0)));
-        // La revue (ou la sonde, L497, qui porte ses constats dans son étape) qui précède. Une passe fix entre elle et celle-ci a déjà traité ces constats : cette passe-ci (tests rouges) n'en a pas.
-        const findings = !review || fixSteps.some((f) => f.n > review.n && f.n < fix.n) ? [] : review.kind === 'probe' ? (review.constats as unknown[]).filter((t): t is string => typeof t === 'string') : review.report ? findingsOf(readJson(join(waveDir, name, review.report))) : [];
-        return { key: `${wave}/${name}/${fix.n}`, project: rec.project, lot: rec.lot, visible: !!rec.visible, findings, commits: fix.commits ?? [], ...(fix.ended ? { fixEnded: fix.ended } : {}), ...(findings.length > 0 && review && review.kind !== 'probe' ? { reviewKind: review.kind } : {}) };
-      });
-      const precheck = precheckVerdictOf(rec, steps);
-      const esc = rec.escalation;
-      const escalation = esc && typeof esc === 'object' && typeof esc.model === 'string' ? { model: esc.model, issue: esc.issue === 'conforme' || esc.issue === 'rendu' || esc.issue === 'non jouée' || esc.issue === 'échec' ? (esc.issue as 'conforme' | 'rendu' | 'non jouée' | 'échec') : null } : undefined;
-      journals.push({
-        wave,
-        ...(waveCreated ? { waveCreated } : {}),
-        waveReadable,
-        decisions: decisionsOf(steps),
-        project: rec.project,
-        lot: rec.lot,
-        visible: !!rec.visible,
-        small: !!rec.small,
-        status: String(rec.status),
-        ...(typeof rec.budget === 'number' ? { budget: rec.budget } : {}),
-        ...(typeof rec.escalationReserve === 'number' ? { escalationReserve: rec.escalationReserve } : {}),
-        ...(precheck ? { precheck } : {}),
-        ...(escalation ? { escalation } : {}),
-        ...(Array.isArray(rec.instables) && (rec.instables as unknown[]).some((t) => typeof t === 'string') ? { instables: (rec.instables as unknown[]).filter((t): t is string => typeof t === 'string') } : {}),
-        ...(Array.isArray(rec.warnings) && (rec.warnings as unknown[]).some((w) => typeof w === 'string' && w.startsWith(LOCAL_PRECHECK_UNREADABLE)) ? { localUnreadable: true as const } : {}),
-        steps: steps.map((s) => {
-          const usage = usageOf(s.tokens);
-          return { n: s.n, kind: s.kind, status: s.status, ...(typeof s.model === 'string' ? { model: s.model } : {}), ...(s.started ? { started: s.started } : {}), ...(s.ended ? { ended: s.ended } : {}), ...(typeof s.tokens?.counted === 'number' ? { counted: s.tokens.counted } : {}), ...(usage ? { usage } : {}) };
-        }),
-        implemented: steps.some((s) => s.kind === 'implement' && done(s)),
-        passes,
-      });
-    }
-  }
-  return journals;
-}
-
-/**
- * Les lots et passes de correction des journaux de `<runs>`. Un lot compte (dénominateur) dès qu'une session d'écriture a abouti (`until` : date ISO, ne lit que les vagues créées jusque-là et, dans chacune, les étapes terminées (`ended`) jusque-là, pour une mesure que ni les vagues suivantes ni une vague encore en cours ne changent ; `since` : date ISO, ne garde que les lots des vagues créées strictement après, avec toutes leurs passes : une vague rend tous ses briefs depuis la copie de l'outil figée à sa création, c'est la date de la vague, non celle du début d'un lot, qui dit quel brief il a reçu, sauf pour une vague reprise sans instantané ou, avec `--budget projet:lot=+N`, depuis un instantané d'avant L223 : elle tourne alors avec le dist/ et les gabarits courants ; `--until` plus `--since` ne font le total sans borne que si aucune vague créée avant la borne n'est encore reprenable).
- */
-export function readRuns(runsDir: string, until?: string, since?: string): Runs {
+export function runsOf(journals: Journal[]): Runs {
   const lots: LotRecord[] = [];
   const passes: FixPass[] = [];
-  for (const j of readJournals(runsDir, until, since)) {
+  for (const j of journals) {
     if (!j.implemented) continue;
     lots.push({ project: j.project, lot: j.lot, visible: j.visible, fixes: j.passes.length });
     for (const { fixEnded: _ended, reviewKind: _kind, ...pass } of j.passes) passes.push(pass);

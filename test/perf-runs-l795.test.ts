@@ -1,11 +1,10 @@
-// L795 (issue #69) : cadence perf lit les fichiers d'état de cadence run à côté des journaux de vague.
+// L795 (issue #69) : cadence perf lit les fichiers d'état de cadence run ; depuis L854 (retrait des vagues R5), c'est sa seule source.
 // Fixtures : états réels de cadence run (17-23-11), anonymisés (chemins, textes, sessions) ; fins.json garde la date de dernière écriture de chacun.
 import { describe, expect, it } from 'vitest';
 import { mkdirSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { tempDir } from './helpers.js';
-import { writeJournal, writeWave } from './perf-helpers.js';
 
 const TODAY = '2026-11-24';
 const FIXTURES = join(import.meta.dirname, 'fixtures', 'run-etats-l795');
@@ -53,7 +52,6 @@ describe('cadence perf — les états de cadence run comme source (L795)', () =>
     expect(data.corrections.medianPasses.current).toBe(1);
     expect(data.corrections.firstTime.current).toBeCloseTo(1 / 3);
     expect(data.corrections.atLeast2.current).toBeCloseTo(1 / 3);
-    expect(data.sources.current).toEqual({ vague: 0, run: 3, both: 0 });
     // Durée de mur : une étape `run` par état fini, du début à la dernière écriture de l'état (L805 : 06:48:13 → 07:12:12)
     expect(data.durations.run.lots.current).toBe(5);
     expect(data.lotMinutes['1'].lots.current).toBe(3);
@@ -71,7 +69,6 @@ describe('cadence perf — les états de cadence run comme source (L795)', () =>
     const { data } = await perf(dir);
     // clos le 18-11 par --clore : la date de l'état n'est pas la fin du run, le lot est daté par son début (17-11, fenêtre précédente)
     expect(data.throughput.ready.previous).toBe(0);
-    expect(data.sources.previous).toEqual({ vague: 0, run: 1, both: 0 });
     expect(data.corrections.medianPasses.previous).toBe(1);
     expect(data.corrections.firstTime.previous).toBe(0);
     expect(data.durations.run).toBeUndefined();
@@ -79,42 +76,20 @@ describe('cadence perf — les états de cadence run comme source (L795)', () =>
     expect(data.interventions.handedOut.count.previous).toBe(1);
   });
 
-  it('les passes d\'un run ne sont pas des passes à classer : ni « à classer », ni « sans revue »', async () => {
+  it('L854 — la passe de correction après revue d\'un run se classe (clé run:<id>/revue) ; une porte rouge corrigée est une passe sans revue', async () => {
     const dir = root(ALL);
     states(dir);
-    const { data } = await perf(dir);
-    expect(data.corrections.causes.current.unclassified).toBe(0);
-    expect(data.corrections.causes.current.withoutFindings).toBe(0);
-  });
-
-  it('un lot fait en vague seulement est lu comme avant, à côté des lots faits par run', async () => {
-    const dir = root(ALL);
-    states(dir, ['L805']);
-    const runs = join(dir, '.cadence', 'runs');
-    writeWave(runs, 'w1', '2026-11-21T07:00:00.000Z');
-    writeJournal(runs, 'w1', 'alpha', 'L900', { status: 'ready', steps: [{ kind: 'implement', started: '2026-11-21T07:00:00.000Z', ended: '2026-11-21T08:00:00.000Z', counted: 50_000 }, { kind: 'review', started: '2026-11-21T08:00:00.000Z', ended: '2026-11-21T08:20:00.000Z', counted: 20_000 }] });
-    const { data } = await perf(dir);
-    expect(data.throughput.ready.current).toBe(2);
-    expect(data.sources.current).toEqual({ vague: 1, run: 1, both: 0 });
-    expect(data.corrections.firstTime.current).toBe(1);
-    expect(data.tokens.byEstimate['1'].current).toBe(70_000);
-    expect(data.durations.implement.lots.current).toBe(1);
-    expect(data.durations.run.lots.current).toBe(1);
-  });
-
-  it('un lot fait des deux façons (rendu par la vague, fini par run) n\'est compté qu\'une fois, avec les passes de ses runs', async () => {
-    const dir = root(ALL);
-    states(dir, ['L804']);
-    const runs = join(dir, '.cadence', 'runs');
-    writeWave(runs, 'w1', '2026-11-22T07:00:00.000Z');
-    writeJournal(runs, 'w1', 'alpha', 'L804', { status: 'handed-back', steps: [{ kind: 'implement', started: '2026-11-22T07:00:00.000Z', ended: '2026-11-22T08:00:00.000Z', tokens: { input: 0, cacheWrite: 0, cacheRead: 0, output: 100_000, counted: 100_000 } }] });
-    const { data } = await perf(dir);
-    expect(data.sources.current).toEqual({ vague: 0, run: 0, both: 1 });
-    expect(data.throughput.ready.current).toBe(0);
-    expect(data.throughput.rendered.lots.current).toBe(1);
-    expect(data.corrections.medianPasses.current).toBe(1);
-    expect(data.cost.perDelivered.current).toBeCloseTo(2.6680098 + 1.5522262 + (100_000 * 15) / 1e6, 4);
-    expect(data.orphans).toBe(0);
+    // L798 et L804 ont chacun un run de correction après revue (verdict « non conforme ») ; L798 a une porte rouge corrigée
+    const before = (await perf(dir)).data.corrections.causes.current;
+    expect(before.unclassified).toBe(2);
+    expect(before.withoutFindings).toBe(1);
+    expect(before.classified).toBe(0);
+    mkdirSync(join(dir, '.cadence'), { recursive: true });
+    writeFileSync(join(dir, '.cadence', 'corrections.json'), JSON.stringify({ 'run:20261120140054-1782282/revue': { cause: 'bug-code', by: 'm' }, 'run:20261123073424-2504878/revue': { cause: 'test-manquant', by: 'm' } }));
+    const after = (await perf(dir)).data.corrections.causes.current;
+    expect(after.unclassified).toBe(0);
+    expect(after.classified).toBe(2);
+    expect(after.withoutFindings).toBe(1);
   });
 
   it('un lot visible fait par run compte la revue d\'ergonomie que le plan a enregistrée', async () => {
@@ -136,23 +111,34 @@ describe('cadence perf — les états de cadence run comme source (L795)', () =>
     writeFileSync(join(runDir, 'beta-4.json'), JSON.stringify({ ...base, id: '4', repo: '/ailleurs/beta', lot: 'L900' }));
     const { data } = await perf(dir);
     expect(data.throughput.ready.current).toBe(1);
-    expect(data.sources.current.run).toBe(1);
   });
 
-  it('le texte dit d\'où viennent les lots rendus, et perf ne refuse plus un dossier qui n\'a que des runs', async () => {
+  it('perf ne refuse pas un dossier qui n\'a que des runs, et le texte ne parle plus de sources (L854 : une seule source)', async () => {
     const dir = root(ALL);
     states(dir);
     const { code, out } = await perf(dir, false);
     expect(code).toBe(0);
-    expect(out.join('\n')).toContain('sources des lots rendus : vague 0 · cadence run 3 · les deux 0');
+    expect(out.join('\n')).not.toContain('sources des lots rendus');
     expect(out.join('\n')).toMatch(/durée de mur run : /);
   });
 
-  it('sans journal de vague ni état de run, le refus nomme les deux sources', async () => {
+  it('L854 — sans état de run, perf mesure le plan seul : des journaux de vague présents ne sont plus lus', async () => {
     const dir = root(ALL);
+    const runs = join(dir, '.cadence', 'runs', 'w1');
+    mkdirSync(runs, { recursive: true });
+    writeFileSync(join(runs, 'wave.json'), JSON.stringify({ created: '2026-11-21T07:00:00.000Z' }));
+    writeFileSync(join(runs, 'alpha--L900.json'), JSON.stringify({ project: 'alpha', lot: 'L900', status: 'ready', steps: [{ n: 1, kind: 'implement', status: 'ok', started: '2026-11-21T07:00:00.000Z', ended: '2026-11-21T08:00:00.000Z' }] }));
+    const { code, data } = await perf(dir);
+    expect(code).toBe(0);
+    expect(data.throughput.ready.current).toBeNull();
+    expect(data.corrections.medianPasses.current).toBeNull();
+  });
+
+  it('L854 — sans projet ni état de run, le refus nomme les états de cadence run', async () => {
+    const dir = tempDir();
     const { code, err } = await perf(dir);
-    expect(code).toBe(1);
-    expect(err.join('\n')).toMatch(/aucun journal de vague dans .* ni état de cadence run/);
+    expect(code).not.toBe(0);
+    expect(err.join('\n')).toMatch(/aucun projet ni état de cadence run sous/);
   });
 
   it('sans grille de prix, un lot fait par cadence run seulement a quand même son coût (cout_usd)', async () => {
@@ -169,5 +155,25 @@ describe('cadence perf — les états de cadence run comme source (L795)', () =>
     states(dir, ['L805']);
     const { err } = await perf(dir);
     expect(err.join('\n')).toContain("le coût d'un run est en dollars");
+  });
+
+  it('L854 — cadence corrections lit les mêmes passes de run (verdict de la revue non conforme) ; --until et --since bornent les runs par leur début et leur fin', async () => {
+    const dir = root(ALL);
+    states(dir);
+    const cor = async (...argv: string[]) => {
+      const out: string[] = [];
+      const err: string[] = [];
+      const code = await run(['corrections', '--sample', '10', ...argv], { cwd: dir, env: { RAF_TODAY: TODAY }, out: (l) => out.push(l), err: (l) => err.push(l), now: () => new Date(`${TODAY}T12:00:00`) });
+      return { code, keys: out.filter((l) => l.startsWith('## ')).sort(), text: out.join('\n'), err: err.join('\n') };
+    };
+    const all = await cor();
+    expect(all.code).toBe(0);
+    expect(all.keys).toEqual(['## run:20261120140054-1782282/revue (alpha L798) · modèle : non classé', '## run:20261123073424-2504878/revue (alpha L804) · modèle : non classé']);
+    expect(all.text).toContain('- non conforme');
+    expect((await cor('--until', '2026-11-21T00:00:00Z')).keys).toEqual([all.keys[0]]);
+    expect((await cor('--since', '2026-11-21T00:00:00Z')).keys).toEqual([all.keys[1]]);
+    // --until coupe un run commencé avant la borne mais fini après : sa mesure ne change plus une fois publiée
+    expect((await cor('--until', '2026-11-23T07:35:00Z')).keys).toEqual([all.keys[0]]);
+    expect(await cor('--until', 'demain')).toMatchObject({ code: 2 });
   });
 });

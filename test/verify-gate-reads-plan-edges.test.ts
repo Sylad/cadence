@@ -10,7 +10,7 @@ describe('L854 — bords : deux commits de plan empilés, lecteurs hors tests', 
     porteJouee(await porte({ planCommits: 2 }));
   });
   it('E2 — le plan cité seulement dans docs/ et un .md (ancien cas de verdict repris) : porte jouée', async () => {
-    porteJouee(await porte({ planCommits: 1, files: { 'docs/plan.md': PLAN, 'NOTES.md': PLAN } }));
+    porteJouee(await porte({ planCommits: 1, files: { 'docs/feuille.md': PLAN, 'NOTES.md': PLAN } }));
   });
   it('E3 — aucun commit de plan, le sha est celui que la vague a enregistré : porte jouée', async () => {
     const r = await porte();

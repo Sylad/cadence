@@ -1,73 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { RunStore, type WaveState } from '../src/orchestrate/state.js';
 import { activeLock, releaseLock, takeLock } from '../src/orchestrate/lock.js';
 import { tempDir } from './helpers.js';
-import { etatDeLot } from './montage-sans-vague.js';
 
-const wave = (id: string): WaveState => ({ id, created: '2026-10-04T14:12:00.000Z', cwd: '/x', budget: 2_000_000, consumed: 0, cacheRead: 0, status: 'running', pid: process.pid, lots: ['a:L1'] });
-
-describe('RunStore', () => {
-  it('écrit la vague et un fichier par lot, de façon atomique', () => {
-    const dir = tempDir();
-    const store = new RunStore(dir, '2026-10-04-1412');
-    store.writeWave(wave('2026-10-04-1412'));
-    const lot = etatDeLot({ project: 'ol', repo: '/r', lot: 'L22', title: 't', visible: true, small: false, model: 'sonnet', readOnlyPlan: false });
-    store.writeLot(lot);
-    store.writeLot({ ...lot, pass: 1 });
-    const base = join(dir, '.cadence/runs/2026-10-04-1412');
-    expect(readdirSync(base).sort()).toEqual(['ol--L22.json', 'wave.json']);
-    expect(store.readLot('ol', 'L22')?.pass).toBe(1);
-    expect(store.readWave()?.budget).toBe(2_000_000);
-    expect(store.lots().map((l) => l.lot)).toEqual(['L22']);
-  });
-
-  it('L120 — un id de lot avec « / » donne un nom de fichier et de dossier sans « / » (« __ »)', () => {
-    const dir = tempDir();
-    const store = new RunStore(dir, 'w');
-    const lot = etatDeLot({ project: 'maritime-atlas', repo: '/r', lot: 'Q4/accueil-4-ux12', title: 't', visible: false, small: false, model: 'sonnet', readOnlyPlan: true });
-    store.writeLot(lot);
-    store.lotDir('maritime-atlas', 'Q4/accueil-4-ux12');
-    expect(readdirSync(join(dir, '.cadence/runs/w')).sort()).toEqual(['maritime-atlas--Q4__accueil-4-ux12', 'maritime-atlas--Q4__accueil-4-ux12.json']);
-    expect(store.readLot('maritime-atlas', 'Q4/accueil-4-ux12')?.lot).toBe('Q4/accueil-4-ux12');
-    expect(store.lots().map((l) => l.lot)).toEqual(['Q4/accueil-4-ux12']);
-  });
-
-  it('deux projets peuvent avoir chacun un L3', () => {
-    const store = new RunStore(tempDir(), 'w');
-    for (const project of ['a', 'b']) store.writeLot(etatDeLot({ project, repo: `/${project}`, lot: 'L3', title: '', visible: false, small: false, model: 'sonnet', readOnlyPlan: false }));
-    expect(store.lots().map((l) => l.project).sort()).toEqual(['a', 'b']);
-  });
-
-  it('lots() suit l\'ordre de la vague, pas l\'ordre alphabétique des fichiers (L9 avant L10)', () => {
-    const store = new RunStore(tempDir(), 'w');
-    store.writeWave({ ...wave('w'), lots: ['a:L9', 'a:L10', 'a:L3', 'a:L12'] });
-    for (const lot of ['L10', 'L12', 'L3', 'L9']) store.writeLot(etatDeLot({ project: 'a', repo: '/a', lot, title: '', visible: false, small: false, model: 'sonnet', readOnlyPlan: false }));
-    expect(store.lots().map((l) => l.lot)).toEqual(['L9', 'L10', 'L3', 'L12']);
-  });
-
-  it('journal : une ligne par transition', () => {
-    const store = new RunStore(tempDir(), 'w');
-    store.journal('a:L1 → implementing');
-    store.journal('a:L1 → reviewing');
-    const lines = readFileSync(join(store.dir, 'journal.log'), 'utf8').trim().split('\n');
-    expect(lines).toHaveLength(2);
-    expect(lines[1]).toMatch(/a:L1 → reviewing$/);
-  });
-
-  it('la dernière vague, et la dernière non terminée', () => {
-    const dir = tempDir();
-    const a = new RunStore(dir, '2026-10-03-0900');
-    a.writeWave({ ...wave('2026-10-03-0900'), status: 'suspended-budget' });
-    const b = new RunStore(dir, '2026-10-04-1412');
-    b.writeWave({ ...wave('2026-10-04-1412'), status: 'done' });
-    expect(RunStore.last(dir)?.id).toBe('2026-10-04-1412');
-    expect(RunStore.unfinished(dir)[0]?.id).toBe('2026-10-03-0900');
-    expect(RunStore.last(tempDir())).toBeNull();
-  });
-});
-
+// L854 (retrait des vagues R5) : RunStore et ses cas sont retirés (plus aucun lecteur de .cadence/runs dans src/) ; restent les verrous.
 describe('verrous', () => {
   it('un seul porteur ; un pid mort est retiré avec avertissement', () => {
     const file = join(tempDir(), 'orchestrate.lock');

@@ -162,7 +162,7 @@ export function cmdLead(c: EarlyCtx): number {
     try {
       for (const l of perfHeader(readPerf(parent, today, undefined, () => {}))) io.out(l);
     } catch {
-      // pas de .cadence/runs, grille de prix mal formée, journaux ou plans illisibles : le tour ne change pas
+      // aucun plan ni état de run, grille de prix mal formée, journaux ou plans illisibles : le tour ne change pas
     }
     for (const r of rows) io.out(tourLine(r));
     // les lots en service que la publication n'a pas encore pris (L571) : le lead joue cadence release, le tour n'en publie aucun

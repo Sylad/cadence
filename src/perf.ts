@@ -10,7 +10,7 @@ import { findProjects } from './lead.js';
 import type { Lot } from './plan.js';
 import { FAIL_CLASSES, readDeliveries, readFailedEntries, type FailClass, type FailedDelivery } from './state.js';
 import { ecarteCounts, ecarteLines, instableCounts, type EcarteCounts, type InstableCounts } from './perf-constats.js';
-import { costedWithoutGrid, isRunPass, sourceCounts, sourceLines, type SourceCounts } from './perf-runs.js';
+import { costedWithoutGrid } from './perf-runs.js';
 
 /** Le lot d'un plan tel que `cadence perf` le lit. */
 type PlanLot = Pick<Lot, 'id' | 'status' | 'created' | 'finished' | 'estimate' | 'notes'> & Partial<Pick<Lot, 'visible' | 'ux'>>;
@@ -198,8 +198,6 @@ export interface PerfResult {
   quality: { redDeliveries: Indicator; qaBlocking: Indicator; reds: { current: RedBreakdown; previous: RedBreakdown } };
   /** Lots de journal rendus dans les deux fenêtres qui n'ont pas de lot dans les plans du dossier (R15). */
   orphans: number;
-  /** D'où viennent les lots rendus de chaque fenêtre (L795) : journal de vague seul, états de `cadence run` seuls, ou les deux fondus en un lot. */
-  sources: { current: SourceCounts; previous: SourceCounts };
   warnings: string[];
 }
 
@@ -413,8 +411,8 @@ export function computePerf(input: PerfInput): PerfResult {
     return set.length === 0 ? null : set.filter((d) => pred(d.j.passes.length)).length / set.length;
   };
   const lotCounts = both(windows, (w) => lotsIn(w).length);
-  // Les passes d'un run (L795) n'ont pas de constat à classer : le run ne garde que la sortie de la porte, la revue est hors du run.
-  const passDays = withPasses.flatMap((d) => d.j.passes.filter((pass) => !isRunPass(pass)).map((pass) => ({ pass, day: pass.fixEnded && !Number.isNaN(Date.parse(pass.fixEnded)) ? toDay(new Date(pass.fixEnded)) : d.day })));
+  // L854 : les passes d'un run se classent comme les autres ; une porte rouge n'a pas de constat (sans constat), une correction après revue a le verdict de la revue.
+  const passDays = withPasses.flatMap((d) => d.j.passes.map((pass) => ({ pass, day: pass.fixEnded && !Number.isNaN(Date.parse(pass.fixEnded)) ? toDay(new Date(pass.fixEnded)) : d.day })));
   const causes = { current: causeWindow(passDays, windows.current, cache, input.sousCache), previous: causeWindow(passDays, windows.previous, cache) };
 
   // Interventions du lead (R10, R15)
@@ -628,7 +626,7 @@ export function computePerf(input: PerfInput): PerfResult {
     redDeliveries: mk(reds, deliveriesOf, 'up', 'throughput.delivered'),
     qaBlocking: mk(both(windows, blockingOf), both(windows, deliveredCount), 'up', twinEscaped, escapedNote),
   };
-  const result: PerfResult = { since: input.since ?? null, today, windows, throughput, corrections: correctionsInd, interventions, precheck, escalations: both(windows, (w) => escalationCounts(rendered(w))), instables: both(windows, (w) => instableCounts(rendered(w))), ecartes: both(windows, (w) => ecarteCounts(rendered(w))), sources: both(windows, (w) => sourceCounts(rendered(w))), tokens, lotMinutes, delays, durations, cost, quality, orphans, warnings: [] };
+  const result: PerfResult = { since: input.since ?? null, today, windows, throughput, corrections: correctionsInd, interventions, precheck, escalations: both(windows, (w) => escalationCounts(rendered(w))), instables: both(windows, (w) => instableCounts(rendered(w))), ecartes: both(windows, (w) => ecarteCounts(rendered(w))), tokens, lotMinutes, delays, durations, cost, quality, orphans, warnings: [] };
   const bottleneck = bottleneckOf(causes.current);
   for (const [key, ind] of indicatorLines(result)) if (ind.warn) result.warnings.push(`⚠ ${key.label} : ${describe(ind, key.kind, result.cost.currency)} → ${decisionOf(key, ind, result)}`);
   if (bottleneck) result.warnings.push(bottleneck);
@@ -857,7 +855,7 @@ export function renderPerf(r: PerfResult): string[] {
     for (const l of lines.filter(([x]) => labels.includes(x.label))) out.push(row(l));
   };
   section('Débit', ['prêts', 'rendus par jour', 'livrés', 'part des rendus sur budget', 'défauts échappés']);
-  out.push(...sourceLines(r.sources), ...redBreakdownLines(r.quality.reds.current));
+  out.push(...redBreakdownLines(r.quality.reds.current));
   section('Passes de correction', ['médiane de passes de correction par lot', 'part des lots à au moins 2 passes', 'part conforme du premier coup']);
   const c = r.corrections.causes.current;
   const top = c.top.map((t, i) => `${i + 1}. ${LABELS[t.cause]} ${t.passes} (${pct(t.share)})`).join(' · ');

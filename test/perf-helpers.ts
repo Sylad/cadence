@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { lotSlug } from '../src/orchestrate/state.js';
+import { lotSlug } from './etat-de-vague.js';
 
 export interface PStep {
   kind: string;

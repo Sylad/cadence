@@ -182,10 +182,14 @@ function refuseInternalOptions(command: string, c: EarlyCtx): void {
   }
   if (applying) return;
   if (c.values.vu !== undefined || c.values['vu-depot']) throw new RafError('--vu et --vu-depot sont réservés au plan en attente : la mise en attente d\'une revue les écrit, raf attente appliquer les lit');
-  // Revue L841 r1 : --jour n'existe que pour raf demande new ; ailleurs, c'est une option inconnue (une faute de frappe ne passe pas en silence).
   if (c.values.marquer !== undefined) throw new RafError('--marquer est réservé au plan en attente : une livraison sous une porte y met le marquage livré, raf attente appliquer le lit');
   if (c.values.articles !== undefined) throw new RafError('--articles est réservé au plan en attente : une livraison sous une porte y met l\'article à rafraîchir, raf attente appliquer le lit');
-  if (command !== 'demande' && c.values.jour !== undefined) throw new RafError(`option inconnue : --jour (interne à raf demande new) — raf ${command} ne la lit pas`);
+  refuseDayOption(command, c);
+}
+
+/** Revue L841 r1 : --jour n'existe que pour raf demande new, où la mise en attente l'écrit, et, depuis L854, pour cadence inspect (le jour de runs inspecté) ; ailleurs, c'est une option inconnue. */
+function refuseDayOption(command: string, c: EarlyCtx): void {
+  if (command !== 'demande' && command !== 'inspect' && c.values.jour !== undefined) throw new RafError(`option inconnue : --jour (interne à raf demande new) — raf ${command} ne la lit pas`);
   if (command === 'demande' && (c.values.jour !== undefined || c.values.id !== undefined)) {
     throw new RafError('--id et --jour de raf demande new sont réservés au plan en attente : la mise en attente les écrit (le D-n réservé, le jour de la demande), raf attente appliquer les lit');
   }

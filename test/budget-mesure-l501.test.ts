@@ -6,6 +6,7 @@ import { run } from '../src/cli.js';
 import { percentile } from '../src/percentile.js';
 import { tempDir } from './helpers.js';
 import { writeJournal, writeWave } from './perf-helpers.js';
+import { runVague } from './journaux-de-vague.js';
 
 // L501 : le budget par défaut d'un lot vient du p90 des tokens par estimate de `cadence perf` (14 jours glissants), borné, et le --dry-run dit d'où il vient.
 const TODAY = '2026-10-16';
@@ -29,7 +30,7 @@ function folder(totals: number[], opts: { estimate?: number; days?: string[]; sp
 }
 async function perf(dir: string) {
   const out: string[] = [];
-  await run(['perf', '--json'], { cwd: dir, env: { RAF_TODAY: TODAY }, out: (l) => out.push(l), err: () => {}, now: () => new Date(`${TODAY}T10:00:00`) });
+  await runVague(['perf', '--json'], { cwd: dir, env: { RAF_TODAY: TODAY }, out: (l) => out.push(l), err: () => {}, now: () => new Date(`${TODAY}T10:00:00`) });
   return JSON.parse(out.join('\n')) as any;
 }
 const tenTotals = [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000].map((k) => k * 1000);

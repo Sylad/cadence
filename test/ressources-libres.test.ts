@@ -5,7 +5,7 @@ import { basename, join } from 'node:path';
 import { run } from '../src/cli.js';
 import { Plan } from '../src/plan.js';
 import { cadenceHome } from '../src/orchestrate/registry.js';
-import { RunStore } from '../src/orchestrate/state.js';
+import { VagueSurDisque } from './vague-sur-disque.js';
 import { reap, writeRun } from './creneaux-libres-commun-l598.js';
 import { tempDir } from './helpers.js';
 
@@ -87,7 +87,7 @@ describe('L252 — lead tour : les lots prêts dont les ressources sont libres',
 
   it('L853 — reste d\'une vague vivante qui tenait banc : elle ne tient plus rien, tous les prêts sont libres', async () => {
     const { parent, dirs } = parentWith({ alpha: [{ title: 'Dans la vague', uses: ['banc'] }, { title: 'Libre' }], beta: [{ title: 'Beta banc', uses: ['banc'] }] });
-    const store = RunStore.reserve(parent, '2026-10-23-0900')!;
+    const store = VagueSurDisque.reserve(parent, '2026-10-23-0900')!;
     store.writeWave({ id: store.id, created: '2026-10-23T09:00:00Z', cwd: parent, budget: 1, consumed: 0, cacheRead: 0, status: 'running', pid: process.ppid, lots: ['alpha:L1'] });
     store.writeLot({ project: 'alpha', repo: dirs.alpha, lot: 'L1', title: 'Dans la vague', visible: false, small: true, status: 'running' } as never);
     mkdirSync(join(cadenceHome(), 'waves'), { recursive: true });

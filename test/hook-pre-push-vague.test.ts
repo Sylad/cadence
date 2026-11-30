@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { run } from '../src/cli.js';
 import { REPO_LOCK } from '../src/orchestrate/lock.js';
-import { RunStore, type LotState } from '../src/orchestrate/state.js';
+import { type LotState } from './etat-de-vague.js';
+import { VagueSurDisque } from './vague-sur-disque.js';
 import { sharedStateDir } from '../src/state.js';
 import { commit, gitRepo, tempDir } from './helpers.js';
 import { etatDeLot } from './montage-sans-vague.js';
@@ -35,7 +36,7 @@ async function vague(statuses: Record<string, LotState['status']>) {
   }
   const launch = tempDir();
   const home = tempDir();
-  const store = RunStore.reserve(launch, 'w9')!;
+  const store = VagueSurDisque.reserve(launch, 'w9')!;
   store.writeWave({ id: 'w9', status: 'running', created: 'x', lots: Object.keys(statuses) } as never);
   for (const [key, status] of Object.entries(statuses)) {
     const [project, lot] = key.split(':');

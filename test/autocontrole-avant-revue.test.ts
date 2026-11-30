@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { run } from '../src/cli.js';
 import { tempDir, testPackage } from './helpers.js';
 import { docText } from './docs-text.js';
+import { runVague } from './journaux-de-vague.js';
 
 const read = (p: string) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');
 
@@ -50,7 +51,7 @@ describe('auto-contrôle avant revue (L222)', () => {
     const cwd = tempDir();
     mkdirSync(join(cwd, '.cadence', 'runs'), { recursive: true });
     const io = { cwd, env: {}, out: (l: string) => sortie.push(l), err: (l: string) => sortie.push(l), now: () => new Date() };
-    expect(await run(['help'], io)).toBe(0);
+    expect(await runVague(['help'], io)).toBe(0);
     const aide = sortie.join('\n').split('\n').find((l) => /^\s*cadence corrections \[dossier\]/.test(l));
     expect(aide, 'ligne d\'aide trouvée').toContain('--since date');
     // le binaire `cadence` imprime la même aide (L597), celle de `cadence --help` et de `cadence help`
@@ -59,11 +60,11 @@ describe('auto-contrôle avant revue (L222)', () => {
       expect(binAide, `ligne d'aide de bin/cadence.js ${arg}`).toContain('--since date');
     }
     sortie.length = 0;
-    expect(await run(['corrections', 'a', 'b'], io)).toBe(2);
+    expect(await runVague(['corrections', 'a', 'b'], io)).toBe(2);
     expect(sortie.join('\n')).toContain('usage : cadence corrections');
     expect(sortie.join('\n')).toContain('--since date');
     sortie.length = 0;
-    expect(await run(['corrections', '.', '--since', 'hier'], io)).toBe(2);
+    expect(await runVague(['corrections', '.', '--since', 'hier'], io)).toBe(2);
     expect(sortie.join('\n')).toContain('--since invalide');
   });
 });

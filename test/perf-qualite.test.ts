@@ -6,6 +6,7 @@ import { run } from '../src/cli.js';
 import { isQaBlockingNote } from '../src/perf.js';
 import { tempDir } from './helpers.js';
 import { writeWave } from './perf-helpers.js';
+import { runVague } from './journaux-de-vague.js';
 
 const TODAY = '2026-10-16';
 const CUR = '2026-10-12';
@@ -37,7 +38,7 @@ const dones = (n: number, finished: string, prefix: string): PLot[] => many(n, (
 async function perf(root: string, ...args: string[]) {
   const out: string[] = [];
   const err: string[] = [];
-  const code = await run(['perf', ...args], { cwd: root, env: { RAF_TODAY: TODAY }, out: (l) => out.push(l), err: (l) => err.push(l), now: () => new Date(`${TODAY}T10:00:00`) });
+  const code = await runVague(['perf', ...args], { cwd: root, env: { RAF_TODAY: TODAY }, out: (l) => out.push(l), err: (l) => err.push(l), now: () => new Date(`${TODAY}T10:00:00`) });
   return { code, out, err, text: out.join('\n') };
 }
 async function json(root: string, ...args: string[]) {

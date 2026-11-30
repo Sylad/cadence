@@ -271,7 +271,10 @@ describe('plan par défaut dans .cadence/ (L246)', () => {
 
   it('R11 — cadence corrections lit et écrit toujours .cadence/corrections.json', async () => {
     const parent = tempDir();
-    mkdirSync(join(parent, '.cadence/runs'), { recursive: true });
+    // L854 : la mesure lit les plans et les états de cadence run ; un projet au plan vide suffit.
+    mkdirSync(join(parent, 'alpha/.cadence'), { recursive: true });
+    mkdirSync(join(parent, '.cadence'));
+    writeFileSync(join(parent, 'alpha/.cadence/raf.yaml'), 'lots: []\n');
     const cache = join(parent, '.cadence/corrections.json');
     const corrections = async (...argv: string[]) => {
       const err: string[] = [];

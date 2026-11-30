@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { tempDir } from './helpers.js';
 import { writeJournal, writeWave, type PStep } from './perf-helpers.js';
+import { runVague } from './journaux-de-vague.js';
 
 const TODAY = '2026-10-16';
 const DAY = '2026-10-14';
@@ -26,7 +27,7 @@ function lot(runs: string, id: string, from: string, to: string, extra: PStep[] 
 }
 async function perf(dir: string) {
   const out: string[] = [];
-  const code = await run(['perf', '--json'], { cwd: dir, env: { RAF_TODAY: TODAY }, out: (l) => out.push(l), err: () => {}, now: () => new Date(`${TODAY}T10:00:00`) });
+  const code = await runVague(['perf', '--json'], { cwd: dir, env: { RAF_TODAY: TODAY }, out: (l) => out.push(l), err: () => {}, now: () => new Date(`${TODAY}T10:00:00`) });
   return { code, data: JSON.parse(out.join('\n')) as any };
 }
 

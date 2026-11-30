@@ -6,7 +6,8 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { run } from '../src/cli.js';
-import { RunStore, type LotState } from '../src/orchestrate/state.js';
+import { type LotState } from './etat-de-vague.js';
+import { VagueSurDisque } from './vague-sur-disque.js';
 import { gitRepo, tempDir } from './helpers.js';
 import { etatDeLot } from './montage-sans-vague.js';
 
@@ -30,7 +31,7 @@ interface Resultat { code: number; text: string; log: string; sha: string; recor
 
 /** Une vague verte dont le lot L9 du dépôt a enregistré build et tests au sha `head`, dans le dossier `launch`. */
 function vagueVerte(launch: string, repo: string, head: string, mark: string, id: string): void {
-  const store = RunStore.reserve(launch, id);
+  const store = VagueSurDisque.reserve(launch, id);
   if (!store) return;
   store.writeWave({ created: '2026-11-03T08:30:00.000Z', lots: ['p:L9'] } as never);
   const l = etatDeLot({ project: 'p', repo, lot: 'L9', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false });

@@ -3,9 +3,9 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { run } from '../src/cli.js';
-import { CAUSES, classifyAll, measure, ollamaClassifier, parseCause, readCache, readRuns, renderReport, sampleKeys, type Classification } from '../src/corrections.js';
+import { CAUSES, classifyAll, measure, ollamaClassifier, parseCause, readCache, renderReport, sampleKeys, type Classification } from '../src/corrections.js';
 import { tempDir } from './helpers.js';
+import { runVague, runsDeVague } from './journaux-de-vague.js';
 
 interface FakeStep { kind: string; status?: string; constats?: string[]; ended?: string; started?: string }
 
@@ -35,9 +35,9 @@ function fixture() {
   return runs;
 }
 
-describe('readRuns', () => {
+describe('runsDeVague', () => {
   it('lit les lots implémentés et rattache chaque passe fix aux constats de la revue qui la précède', () => {
-    const { lots, passes } = readRuns(fixture());
+    const { lots, passes } = runsDeVague(fixture());
     expect(lots.map((l) => `${l.project}:${l.lot}`)).toEqual(['alpha:L1', 'alpha:L2', 'beta:L3']); // L4 jamais implémenté : hors dénominateur
     expect(passes.map((p) => [p.key, p.findings])).toEqual([
       ['w1/alpha--L1/3', ["le comportement attendu n'est pas décrit"]],
@@ -48,10 +48,10 @@ describe('readRuns', () => {
   });
 
   it('ignore un dossier de vague absent et un rapport illisible', () => {
-    expect(readRuns(join(tempDir(), 'rien')).passes).toEqual([]);
+    expect(runsDeVague(join(tempDir(), 'rien')).passes).toEqual([]);
     const runs = fixture();
     writeFileSync(join(runs, 'w1', 'alpha--L1', '2-review.json'), '{pas du json');
-    expect(readRuns(runs).passes[0]!.findings).toEqual([]);
+    expect(runsDeVague(runs).passes[0]!.findings).toEqual([]);
   });
 });
 
@@ -59,7 +59,7 @@ describe('fix enchaînés', () => {
   it('une passe qui suit directement une autre passe fix n\'est pas rattachée à la revue déjà traitée', () => {
     const runs = tempDir();
     lot(runs, 'w1', 'alpha', 'L1', [{ kind: 'implement' }, { kind: 'review', constats: ['constat A'] }, { kind: 'fix' }, { kind: 'fix' }, { kind: 'review', constats: ['constat B'] }, { kind: 'fix' }]);
-    const { passes } = readRuns(runs);
+    const { passes } = runsDeVague(runs);
     expect(passes.map((p) => [p.key, p.findings])).toEqual([
       ['w1/alpha--L1/3', ['constat A']],
       ['w1/alpha--L1/4', []],
@@ -71,7 +71,7 @@ describe('fix enchaînés', () => {
 describe('measure', () => {
   const cls = (key: string, cause: Classification['cause']): [string, Classification] => [key, { cause, by: 'ollama:m' }];
   it('compte les lots à ≥1 et ≥2 corrections, par projet et visible/non visible, et les passes par cause', () => {
-    const data = readRuns(fixture());
+    const data = runsDeVague(fixture());
     const m = measure(data, new Map([cls('w1/alpha--L1/3', 'spec-floue'), cls('w2/beta--L3/3', 'test-manquant')]));
     expect(m.total).toEqual({ lots: 3, atLeast1: 2, atLeast2: 1, passes: 3 });
     expect(m.byProject.alpha).toEqual({ lots: 2, atLeast1: 1, atLeast2: 0, passes: 1 });
@@ -85,7 +85,7 @@ describe('measure', () => {
   });
 
   it('sort les causes par visibilité (L176) : les passes d\'un lot visible ne se mêlent pas à celles des autres', () => {
-    const data = readRuns(fixture());
+    const data = runsDeVague(fixture());
     const m = measure(data, new Map([cls('w1/alpha--L1/3', 'spec-floue'), cls('w2/beta--L3/3', 'test-manquant'), cls('w2/beta--L3/5', 'bug-code')]));
     expect(m.byVisibilityCause.visible['test-manquant']).toBe(1);
     expect(m.byVisibilityCause.visible['bug-code']).toBe(1);
@@ -96,7 +96,7 @@ describe('measure', () => {
   });
 
   it('la relecture manuelle prime sur le classement du modèle et donne un taux d\'accord', () => {
-    const data = readRuns(fixture());
+    const data = runsDeVague(fixture());
     const c = new Map<string, Classification>([['w1/alpha--L1/3', { cause: 'spec-floue', by: 'ollama:m', manual: 'bug-code' }], ['w2/beta--L3/3', { cause: 'test-manquant', by: 'ollama:m', manual: 'test-manquant' }]]);
     const m = measure(data, c);
     expect(m.byCause['bug-code']).toBe(1);
@@ -113,7 +113,7 @@ describe('passe sans constat (tests rouges)', () => {
   }
 
   it('est comptée à part, sans appeler le modèle ni fausser « faux constat »', async () => {
-    const data = readRuns(withRed());
+    const data = runsDeVague(withRed());
     const red = data.passes.find((p) => p.key === 'w3/gamma--L5/2')!;
     expect(red.findings).toEqual([]);
     const cache = new Map<string, Classification>();
@@ -170,7 +170,7 @@ describe('ollamaClassifier', () => {
       return { ok: true, json: async () => ({ message: { content: '{"cause":"derive-architecture","raison":"r"}' } }) };
     }) as never;
     const classify = ollamaClassifier({ url: 'http://h:1', model: 'm1', fetch: fakeFetch });
-    const pass = readRuns(fixture()).passes[0]!;
+    const pass = runsDeVague(fixture()).passes[0]!;
     expect(await classify(pass)).toBe('derive-architecture');
     expect(calls[0]!.url).toBe('http://h:1/api/chat');
     expect(calls[0]!.body.model).toBe('m1');
@@ -182,7 +182,7 @@ describe('ollamaClassifier', () => {
   it('une réponse hors liste ou une erreur HTTP donne null, sans lever', async () => {
     const bad = ollamaClassifier({ url: 'http://h', model: 'm', fetch: (async () => ({ ok: true, json: async () => ({ message: { content: 'bof' } }) })) as never });
     const down = ollamaClassifier({ url: 'http://h', model: 'm', fetch: (async () => { throw new Error('ECONNREFUSED'); }) as never });
-    const pass = readRuns(fixture()).passes[0]!;
+    const pass = runsDeVague(fixture()).passes[0]!;
     expect(await bad(pass)).toBeNull();
     expect(await down(pass)).toBeNull();
   });
@@ -190,7 +190,7 @@ describe('ollamaClassifier', () => {
 
 describe('classifyAll', () => {
   it('ne reclasse pas une passe déjà dans le cache et n\'y inscrit pas un échec', async () => {
-    const { passes } = readRuns(fixture());
+    const { passes } = runsDeVague(fixture());
     const cache = new Map<string, Classification>([[passes[0]!.key, { cause: 'bug-code', by: 'ollama:m' }]]);
     const asked: string[] = [];
     await classifyAll(passes, cache, async (p) => { asked.push(p.key); return p.key.endsWith('/5') ? null : 'donnees-sql'; }, 'm');
@@ -200,7 +200,7 @@ describe('classifyAll', () => {
   });
 
   it('appelle checkpoint tous les n classements et à la fin, de sorte qu\'une interruption garde le travail fait', async () => {
-    const { passes } = readRuns(fixture());
+    const { passes } = runsDeVague(fixture());
     const cache = new Map<string, Classification>();
     const saved: number[] = [];
     let calls = 0;
@@ -225,7 +225,7 @@ describe('sampleKeys', () => {
 
 describe('renderReport', () => {
   it('donne le tableau par cause et par projet, les taux et le visible/non visible', () => {
-    const data = readRuns(fixture());
+    const data = runsDeVague(fixture());
     const md = renderReport(measure(data, new Map([['w1/alpha--L1/3', { cause: 'spec-floue', by: 'ollama:m' }]])));
     expect(md).toContain('| Cause | Passes |');
     expect(md).toContain('| alpha |');
@@ -236,7 +236,7 @@ describe('renderReport', () => {
   });
 
   it('donne les causes des lots visibles à part, avec la part « spec floue + règle inventée + test manquant » de leurs passes (L176)', () => {
-    const data = readRuns(fixture());
+    const data = runsDeVague(fixture());
     const md = renderReport(measure(data, new Map([['w1/alpha--L1/3', { cause: 'spec-floue', by: 'ollama:m' }], ['w2/beta--L3/3', { cause: 'test-manquant', by: 'ollama:m' }], ['w2/beta--L3/5', { cause: 'bug-code', by: 'ollama:m' }]])));
     const section = md.split('### Par cause et par visibilité')[1]!;
     expect(section).toBeDefined();
@@ -253,7 +253,7 @@ describe('cadence corrections', () => {
   async function cadEnv(dir: string, env: Record<string, string>, ...argv: string[]) {
     const out: string[] = [];
     const err: string[] = [];
-    const code = await run(argv, { cwd: dir, env: { RAF_TODAY: '2026-10-10', ...env }, out: (l) => out.push(l), err: (l) => err.push(l), now: () => new Date('2026-10-10T10:00:00') });
+    const code = await runVague(argv, { cwd: dir, env: { RAF_TODAY: '2026-10-10', ...env }, out: (l) => out.push(l), err: (l) => err.push(l), now: () => new Date('2026-10-10T10:00:00') });
     return { code, out: out.join('\n'), err: err.join('\n') };
   }
 
@@ -345,7 +345,7 @@ describe('cadence corrections', () => {
     expect(all.total.lots).toBe(3);
     expect(w1.total.lots).toBe(2);
     expect(w1.total.passes).toBe(1);
-    expect(readRuns(runs, '2026-10-10T09:00:00Z').lots).toEqual([]);
+    expect(runsDeVague(runs, '2026-10-10T09:00:00Z').lots).toEqual([]);
     const e = await cad(parent, 'corrections', parent, '--until', 'hier');
     expect(e.code).not.toBe(0);
     expect(e.err).toContain('--until invalide');
@@ -357,10 +357,10 @@ describe('cadence corrections', () => {
     lot(runs, 'w1', 'alpha', 'L2', [{ kind: 'implement', ended: '2026-10-10T11:00:00.000Z' }, { kind: 'fix', ended: '2026-10-10T11:30:00.000Z' }]);
     lot(runs, 'w1', 'alpha', 'L3', [{ kind: 'implement', ended: 'pas une date' }, { kind: 'fix' }]);
     writeFileSync(join(runs, 'w1', 'wave.json'), JSON.stringify({ created: '2026-10-10T07:00:00.000Z' }));
-    const r = readRuns(runs, '2026-10-10T10:00:00Z');
+    const r = runsDeVague(runs, '2026-10-10T10:00:00Z');
     expect(r.lots.map((l) => `${l.lot}:${l.fixes}`)).toEqual(['L1:1']); // L2 écrit après la date, L3 sans date lisible
     expect(r.passes).toHaveLength(1);
-    expect(readRuns(runs).lots.map((l) => `${l.lot}:${l.fixes}`)).toEqual(['L1:2', 'L2:1', 'L3:1']);
+    expect(runsDeVague(runs).lots.map((l) => `${l.lot}:${l.fixes}`)).toEqual(['L1:2', 'L2:1', 'L3:1']);
   });
 
   it('R9 — --since garde les lots des vagues créées après la borne, --until ceux des vagues créées avant : la somme des deux est le total', async () => {
@@ -382,10 +382,10 @@ describe('cadence corrections', () => {
     // sans date de création lisible : dans aucune des deux mesures (et le dit le README)
     lot(runs, 'w4', 'alpha', 'L6', [{ kind: 'implement', started: e('21:00:00'), ended: e('21:10:00') }, { kind: 'fix', ended: e('21:20:00') }]);
     writeFileSync(join(runs, 'w4', 'wave.json'), '{}');
-    const tag = (r: ReturnType<typeof readRuns>) => r.lots.map((l) => `${l.lot}:${l.fixes}`);
-    const avant = readRuns(runs, borne);
-    const apres = readRuns(runs, undefined, borne);
-    const tout = readRuns(runs);
+    const tag = (r: ReturnType<typeof runsDeVague>) => r.lots.map((l) => `${l.lot}:${l.fixes}`);
+    const avant = runsDeVague(runs, borne);
+    const apres = runsDeVague(runs, undefined, borne);
+    const tout = runsDeVague(runs);
     expect(tag(avant)).toEqual(['L1:2', 'L2:1', 'L3:1']);
     expect(tag(apres)).toEqual(['L4:2', 'L5:0']);
     const sansDate = tout.lots.filter((l) => l.lot === 'L6');
@@ -426,8 +426,8 @@ describe('cadence corrections', () => {
     const apresC = await lire('--since', borne);
     expect(toutC.total.passes - (avantC.total.passes + apresC.total.passes)).toBe(1);
     expect(toutC.total.lots).toBe(avantC.total.lots + apresC.total.lots);
-    const cles = (r: ReturnType<typeof readRuns>) => r.passes.map((p) => p.key);
-    const dehors = cles(readRuns(runs)).filter((k) => ![...cles(readRuns(runs, borne)), ...cles(readRuns(runs, undefined, borne))].includes(k));
+    const cles = (r: ReturnType<typeof runsDeVague>) => r.passes.map((p) => p.key);
+    const dehors = cles(runsDeVague(runs)).filter((k) => ![...cles(runsDeVague(runs, borne)), ...cles(runsDeVague(runs, undefined, borne))].includes(k));
     expect(dehors).toEqual(['w2/alpha--L3/3']); // la passe de 19:00, la seule terminée après la borne dans une vague créée avant
   });
 
@@ -436,9 +436,9 @@ describe('cadence corrections', () => {
     // vague créée à 17:00, lot dont l'implement commence à 19:00 : il a reçu le brief figé à 17:00, c'est de l'avant
     lot(runs, 'w1', 'alpha', 'L1', [{ kind: 'implement', started: '2026-10-10T19:00:00.000Z', ended: '2026-10-10T19:30:00.000Z' }, { kind: 'fix', ended: '2026-10-10T20:00:00.000Z' }]);
     writeFileSync(join(runs, 'w1', 'wave.json'), JSON.stringify({ id: 'w1', created: '2026-10-10T17:00:00.000Z' }));
-    expect(readRuns(runs, undefined, '2026-10-10T18:00:00Z').lots).toEqual([]);
-    expect(readRuns(runs, undefined, '2026-10-10T17:00:00Z').lots).toEqual([]); // créée à la borne : l'avant garde l'égalité (--until), l'après la strictement postérieure
-    expect(readRuns(runs, undefined, '2026-10-10T16:00:00Z').lots).toHaveLength(1);
+    expect(runsDeVague(runs, undefined, '2026-10-10T18:00:00Z').lots).toEqual([]);
+    expect(runsDeVague(runs, undefined, '2026-10-10T17:00:00Z').lots).toEqual([]); // créée à la borne : l'avant garde l'égalité (--until), l'après la strictement postérieure
+    expect(runsDeVague(runs, undefined, '2026-10-10T16:00:00Z').lots).toHaveLength(1);
   });
 
   it('R9 — --since et --until ensemble lisent une fenêtre de dates de création : --since strict, --until inclusif, les vagues hors fenêtre sont écartées', () => {
@@ -453,19 +453,19 @@ describe('cadence corrections', () => {
     vague('w3', e('12:00:00'), 'L3'); // dans la fenêtre
     vague('w4', e('18:00:00'), 'L4'); // pile à --until : inclusif, gardée
     vague('w5', e('20:00:00'), 'L5'); // après --until
-    const fenetre = readRuns(runs, '2026-10-10T18:00:00Z', '2026-10-10T10:00:00Z');
+    const fenetre = runsDeVague(runs, '2026-10-10T18:00:00Z', '2026-10-10T10:00:00Z');
     expect(fenetre.lots.map((l) => l.lot)).toEqual(['L3', 'L4']);
     expect(fenetre.passes.map((p) => p.key)).toEqual(['w3/alpha--L3/2', 'w4/alpha--L4/2']);
-    expect(readRuns(runs, '2026-10-10T18:00:00Z').lots).toHaveLength(4); // --until seul
-    expect(readRuns(runs, undefined, '2026-10-10T10:00:00Z').lots).toHaveLength(3); // --since seul
+    expect(runsDeVague(runs, '2026-10-10T18:00:00Z').lots).toHaveLength(4); // --until seul
+    expect(runsDeVague(runs, undefined, '2026-10-10T10:00:00Z').lots).toHaveLength(3); // --since seul
   });
 
   it('--until écarte une vague sans date lisible', () => {
     const runs = tempDir();
     lot(runs, 'w1', 'alpha', 'L1', [{ kind: 'implement' }, { kind: 'fix' }]);
     writeFileSync(join(runs, 'w1', 'wave.json'), '{}');
-    expect(readRuns(runs, '2026-10-10T10:00:00Z').lots).toEqual([]);
-    expect(readRuns(runs).lots).toHaveLength(1);
+    expect(runsDeVague(runs, '2026-10-10T10:00:00Z').lots).toEqual([]);
+    expect(runsDeVague(runs).lots).toHaveLength(1);
   });
 
   it('refuse un dossier sans journaux', async () => {
@@ -479,7 +479,7 @@ describe('cadence corrections --classify : Ollama absent ou partiel (L575, issue
   async function cad(dir: string, env: Record<string, string>, ...argv: string[]) {
     const out: string[] = [];
     const err: string[] = [];
-    const code = await run(argv, { cwd: dir, env: { RAF_TODAY: '2026-10-10', ...env }, out: (l) => out.push(l), err: (l) => err.push(l), now: () => new Date('2026-10-10T10:00:00') });
+    const code = await runVague(argv, { cwd: dir, env: { RAF_TODAY: '2026-10-10', ...env }, out: (l) => out.push(l), err: (l) => err.push(l), now: () => new Date('2026-10-10T10:00:00') });
     return { code, out: out.join('\n'), err: err.join('\n') };
   }
   function parentWithRuns() {

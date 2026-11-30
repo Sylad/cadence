@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { run } from '../src/cli.js';
+import { runVague } from './journaux-de-vague.js';
 import { FailureTally, unclassifiedLine } from '../src/corrections-echecs.js';
 import { tempDir } from './helpers.js';
 
@@ -31,7 +31,7 @@ function parentWithRuns(n = 3) {
 async function cad(dir: string, env: Record<string, string>, ...argv: string[]) {
   const out: string[] = [];
   const err: string[] = [];
-  const code = await run(argv, { cwd: dir, env: { RAF_TODAY: '2026-10-10', ...env }, out: (l) => out.push(l), err: (l) => err.push(l), now: () => new Date('2026-10-10T10:00:00') });
+  const code = await runVague(argv, { cwd: dir, env: { RAF_TODAY: '2026-10-10', ...env }, out: (l) => out.push(l), err: (l) => err.push(l), now: () => new Date('2026-10-10T10:00:00') });
   return { code, out: out.join('\n'), err: err.join('\n') };
 }
 async function serve(answer: (n: number) => { status: number; body: string }) {

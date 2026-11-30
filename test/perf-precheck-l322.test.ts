@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { tempDir } from './helpers.js';
 import { writeJournal, writeWave, type PJournal } from './perf-helpers.js';
+import { runVague } from './journaux-de-vague.js';
 
 const TODAY = '2026-10-16';
 const CUR = '2026-10-12';
@@ -19,7 +20,7 @@ function ctx() {
 }
 async function perf(root: string, ...args: string[]) {
   const out: string[] = [];
-  await run(['perf', ...args], { cwd: root, env: { RAF_TODAY: TODAY }, out: (l) => out.push(l), err: () => {}, now: () => new Date(`${TODAY}T10:00:00`) });
+  await runVague(['perf', ...args], { cwd: root, env: { RAF_TODAY: TODAY }, out: (l) => out.push(l), err: () => {}, now: () => new Date(`${TODAY}T10:00:00`) });
   return out;
 }
 const pre = (model: string, from: string, to: string, over: Record<string, unknown> = {}) => ({ kind: 'precheck', model, started: at(CUR, from), ended: at(CUR, to), ...over });

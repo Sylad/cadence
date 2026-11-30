@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { RunStore } from '../src/orchestrate/state.js';
-import { baseBranchOf, keptTrees, lotBranch, lotTreeDir, unintegratedCommits } from '../src/orchestrate/worktree.js';
+import { VagueSurDisque } from './vague-sur-disque.js';
+import { baseBranchOf, keptTrees, unintegratedCommits } from '../src/orchestrate/worktree.js';
+import { lotBranch, lotTreeDir } from './etat-de-vague.js';
 import { brancheDeLot } from './montage-sans-vague.js';
 import { git } from './orchestrate-harness.js';
 import { gitRepo, tempDir } from './helpers.js';
@@ -17,7 +18,7 @@ function repoWithCommit() {
   return repo;
 }
 const spec = (repo: string, lot = 'L1', wave = 'w1') => {
-  const store = new RunStore(tempDir(), wave);
+  const store = new VagueSurDisque(tempDir(), wave);
   return { repo, dir: lotTreeDir(store.dir, 'proj', lot), branch: lotBranch(wave, 'proj', lot), base: 'main', lot: `proj:${lot}` };
 };
 const commitIn = (dir: string, file: string, msg: string) => {
@@ -28,7 +29,7 @@ const commitIn = (dir: string, file: string, msg: string) => {
 
 describe('R14 — noms déterministes', () => {
   it('R14 — le chemin du worktree se déduit de la vague et du lot, sans champ ajouté à l\'état du lot', () => {
-    const store = new RunStore(tempDir(), 'w1');
+    const store = new VagueSurDisque(tempDir(), 'w1');
     expect(lotTreeDir(store.dir, 'proj', 'L1')).toBe(join(store.dir, 'worktrees', 'proj--L1'));
     expect(lotBranch('w1', 'proj', 'L1')).toBe('cadence/w1/proj--L1');
     expect(lotBranch('w1', 'groupe/gamma', 'Q4/accueil')).toBe('cadence/w1/groupe__gamma--Q4__accueil');

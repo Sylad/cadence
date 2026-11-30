@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
-import type { LotState } from '../src/orchestrate/state.js';
+import type { LotState } from './etat-de-vague.js';
 
 // L852 (D-51, retrait des vagues R3, docs/etudes/retrait-vagues.md §4) : le montage des cas qui testent une fonction encore vivante
 // (lead tour, créneaux, raf done, verify --gate, spec reseal/green, pre-push…) sans passer par le code des vagues retiré de src/orchestrate/

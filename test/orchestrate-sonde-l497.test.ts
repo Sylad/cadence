@@ -3,13 +3,14 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readOrchestrateConfig } from '../src/config.js';
 
-import { readJournals } from '../src/corrections.js';
+
 import { tempDir } from './helpers.js';
 import { claudeOut, commitFile, git, workReport, type Handler } from './orchestrate-harness.js';
-import { lotSlug } from '../src/orchestrate/state.js';
+import { lotSlug } from './etat-de-vague.js';
 import { writeJournal, writeWave } from './perf-helpers.js';
 import { docText } from './docs-text.js';
 import { run } from '../src/cli.js';
+import { journauxDeVague, runVague } from './journaux-de-vague.js';
 
 const root = join(import.meta.dirname, '..');
 
@@ -51,7 +52,7 @@ describe('sonde de cas limites (L497)', () => {
     const journal = JSON.parse(readFileSync(file, 'utf8'));
     journal.steps[1].constats = ['sonde de cas limites : p.spec.ts > vide > rejette'];
     writeFileSync(file, JSON.stringify(journal));
-    const [j] = readJournals(runs);
+    const [j] = journauxDeVague(runs);
     expect(j.steps.map((s) => s.kind)).toEqual(['implement', 'probe', 'fix', 'review']);
     expect(j.passes).toHaveLength(1);
     expect(j.passes[0].findings).toEqual(['sonde de cas limites : p.spec.ts > vide > rejette']);
@@ -61,7 +62,7 @@ describe('sonde de cas limites (L497)', () => {
     const runs = join(tempDir(), 'runs');
     writeWave(runs, 'w1');
     writeJournal(runs, 'w1', 'alpha', 'L1', { steps: [{ kind: 'implement' }, { kind: 'probe', counted: 7000 }, { kind: 'review', constats: ['x'] }, { kind: 'fix' }] });
-    const [j] = readJournals(runs);
+    const [j] = journauxDeVague(runs);
     expect(j.steps.find((s) => s.kind === 'probe')?.counted).toBe(7000);
     expect(j.passes[0].findings).toEqual(['x']);
   });
@@ -79,7 +80,7 @@ describe('sonde de cas limites (L497)', () => {
       ] });
     }
     const out: string[] = [];
-    await run(['perf', '--json'], { cwd: dir, env: { RAF_TODAY: '2026-10-16' }, out: (l) => out.push(l), err: () => {}, now: () => new Date('2026-10-16T10:00:00') });
+    await runVague(['perf', '--json'], { cwd: dir, env: { RAF_TODAY: '2026-10-16' }, out: (l) => out.push(l), err: () => {}, now: () => new Date('2026-10-16T10:00:00') });
     const data = JSON.parse(out.join('\n'));
     expect(Object.keys(data.durations)).toEqual(expect.arrayContaining(['implement', 'probe', 'review']));
     expect(data.durations.probe.current).toBeCloseTo(4);

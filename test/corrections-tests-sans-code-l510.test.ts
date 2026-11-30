@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { readRuns } from '../src/corrections.js';
+
 import { renderTestsSansCode, testsSansCode } from '../src/corrections-sans-code.js';
 import { tempDir } from './helpers.js';
+import { runVague, runsDeVague } from './journaux-de-vague.js';
 
 interface S { kind: string; commits?: string[]; constats?: string[] }
 
@@ -22,7 +23,7 @@ function lot(runs: string, wave: string, id: string, steps: S[]) {
   writeFileSync(join(dir, 'wave.json'), JSON.stringify({ created: '2026-10-30T07:00:00.000Z' }));
 }
 
-const sansCode = (runs: string) => testsSansCode(readRuns(runs).passes);
+const sansCode = (runs: string) => testsSansCode(runsDeVague(runs).passes);
 
 describe('L510 R5 — cadence corrections mesure la part des passes lancées sur des tests terminées sans changement de code', () => {
   it('R5 — compte les passes sans constat (tests rouges) et, parmi elles, celles sans commit', () => {
@@ -43,10 +44,10 @@ describe('L510 R5 — cadence corrections mesure la part des passes lancées sur
     lot(runs, 'w1', 'L1', [{ kind: 'implement' }, { kind: 'fix', commits: [] }, { kind: 'fix', commits: ['abc x'] }, { kind: 'fix', commits: [] }, { kind: 'fix', commits: [] }]);
     const out: string[] = [];
     const io = { cwd: root, env: {}, now: () => new Date('2026-11-01T10:00:00'), out: (l: string) => out.push(l), err: () => {} };
-    expect(await run(['corrections'], io)).toBe(0);
+    expect(await runVague(['corrections'], io)).toBe(0);
     expect(out.join('\n')).toMatch(/4 passes lancées sur des tests, 3 terminées sans changement de code \(75 %, passes sans commit\)/);
     out.length = 0;
-    await run(['corrections', '--json'], io);
+    await runVague(['corrections', '--json'], io);
     expect(JSON.parse(out.join('\n')).testsSansCode).toEqual({ passes: 4, sansCode: 3 });
   });
   it('R5 — les deux dernières fenêtres : --since/--until découpent les vagues, chaque fenêtre a sa part', async () => {
@@ -57,10 +58,10 @@ describe('L510 R5 — cadence corrections mesure la part des passes lancées sur
     writeFileSync(join(runs, 'w2', 'wave.json'), JSON.stringify({ created: '2026-10-31T07:00:00.000Z' }));
     const out: string[] = [];
     const io = { cwd: root, env: {}, now: () => new Date('2026-11-01T10:00:00'), out: (l: string) => out.push(l), err: () => {} };
-    await run(['corrections', '--json', '--until', '2026-10-30T23:00Z'], io);
+    await runVague(['corrections', '--json', '--until', '2026-10-30T23:00Z'], io);
     expect(JSON.parse(out.join('\n')).testsSansCode).toEqual({ passes: 1, sansCode: 1 });
     out.length = 0;
-    await run(['corrections', '--json', '--since', '2026-10-30T23:00Z'], io);
+    await runVague(['corrections', '--json', '--since', '2026-10-30T23:00Z'], io);
     expect(JSON.parse(out.join('\n')).testsSansCode).toEqual({ passes: 1, sansCode: 0 });
   });
 });

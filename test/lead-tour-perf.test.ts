@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { tempDir } from './helpers.js';
@@ -62,14 +62,19 @@ describe('cadence lead tour — en-tête perf (L227)', () => {
     expect(stable.out).toEqual(before.out);
   });
 
-  it('R6 — un goulot net produit sa ligne ⚠ goulot', async () => {
-    const c = setup();
+  it('R6, L854 — un goulot net produit sa ligne ⚠ goulot, mesuré sur les runs de correction après revue de cadence run', async () => {
+    const c = setup({ runs: false });
     const entries: Record<string, { cause: string; by: string }> = {};
+    const runDir = join(c.root, '.cadence-run');
+    mkdirSync(runDir, { recursive: true });
     for (let i = 0; i < 10; i++) {
-      const lot = `G${i}`;
-      writeJournal(join(c.root, '.cadence', 'runs'), 'w1', 'alpha', lot, { status: 'ready', steps: [{ kind: 'implement', ended: `${CUR}T09:00:00` }, { kind: 'review', constats: ['c'], ended: `${CUR}T10:00:00` }, { kind: 'fix', ended: `${CUR}T11:00:00` }] });
-      entries[`w1/alpha--${lot}/3`] = { cause: 'bug-code', by: 'm' };
+      const id = `202610120900${i}-1`;
+      const f = join(runDir, `alpha-${id}.json`);
+      writeFileSync(f, JSON.stringify({ id, repo: c.dir, lot: `G${i}`, etat: 'integre', debut: `${CUR}T09:00:00`, correction_revue: true, revue: { verdict: 'non conforme : test manquant' } }));
+      utimesSync(f, new Date(`${CUR}T11:00:00`), new Date(`${CUR}T11:00:00`));
+      entries[`run:${id}/revue`] = { cause: 'bug-code', by: 'm' };
     }
+    mkdirSync(join(c.root, '.cadence'), { recursive: true });
     writeFileSync(join(c.root, '.cadence', 'corrections.json'), JSON.stringify(entries));
     const r = await tour(c.root);
     expect(r.out[0]).toBe('⚠ goulot : bug de code pèse 10 passes classées sur 10 → quel maillon corriger');
@@ -91,12 +96,12 @@ describe('cadence lead tour — en-tête perf (L227)', () => {
     expect(r.out[0]).toBe('⚠ constats QA bloquants : 4 (précédente 2, +100 %) · défauts échappés : 1 (précédente 1, +0 %) → la revue laisse passer des défauts graves : durcir la revue avant de livrer davantage');
   });
 
-  it('R7 — dossier sans .cadence/runs : tour identique à avant, code 0, rien sur stderr', async () => {
+  it('R7, L854 — dossier sans journal de vague ni état de run : l\'en-tête se mesure sur le plan et les livraisons, code 0, rien sur stderr', async () => {
     const c = setup({ runs: false, ...twoRed });
     const r = await tour(c.root);
     expect(r.code).toBe(0);
     expect(r.err).toEqual([]);
-    expect(r.out.some((l) => l.startsWith('⚠'))).toBe(false);
+    expect(r.out[0]).toMatch(/^⚠ livraisons rouges : 4 \(précédente 2, \+100 %\)/);
   });
 
   it('R7 — grille de prix mal formée : tour identique à avant, code 0', async () => {

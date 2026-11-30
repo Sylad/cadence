@@ -5,11 +5,12 @@ import { run } from '../src/cli.js';
 import { AGENTS_DIR } from '../src/skills.js';
 import { tempDir } from './helpers.js';
 import { writeJournal, writeWave } from './perf-helpers.js';
+import { runVague } from './journaux-de-vague.js';
 
 describe('R8 — la mesure « sessions ux par lot visible »', () => {
   const perf = async (c: { root: string }) => {
     const out: string[] = [];
-    await run(['perf', '--json'], { cwd: c.root, env: { RAF_TODAY: '2026-10-16' }, out: (l) => out.push(l), err: () => {}, now: () => new Date('2026-10-16T10:00:00') });
+    await runVague(['perf', '--json'], { cwd: c.root, env: { RAF_TODAY: '2026-10-16' }, out: (l) => out.push(l), err: () => {}, now: () => new Date('2026-10-16T10:00:00') });
     return JSON.parse(out.join('\n'));
   };
   const ctx = () => {

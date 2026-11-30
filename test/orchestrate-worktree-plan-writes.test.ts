@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { join } from 'node:path';
 import { isPlanOnly, lotWork, unreviewedWork } from '../src/audit.js';
-import { lotBranch, lotTreeDir } from '../src/orchestrate/worktree.js';
+import { lotBranch, lotTreeDir } from './etat-de-vague.js';
 import { Plan } from '../src/plan.js';
 import { commitFile, git } from './orchestrate-harness.js';
 import { setup } from './orchestrate-worktree-harness.js';

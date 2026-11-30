@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { lotSlug } from '../src/orchestrate/state.js';
+import { lotSlug } from './etat-de-vague.js';
 
 import { Plan } from '../src/plan.js';
 import { git } from './orchestrate-harness.js';

@@ -3,10 +3,10 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { run } from '../src/cli.js';
-import { bugCodeOf, classifySous, dominantMaillon, ollamaSousClassifier, parseSousCause, readRuns, readSousCache, SOUS_CAUSES, type FixPass, type SousCause, type SousClassification } from '../src/corrections.js';
+import { bugCodeOf, classifySous, dominantMaillon, ollamaSousClassifier, parseSousCause, readSousCache, SOUS_CAUSES, type FixPass, type SousCause, type SousClassification } from '../src/corrections.js';
 import { tempDir } from './helpers.js';
 import { writeJournal, writeWave } from './perf-helpers.js';
+import { runVague, runsDeVague } from './journaux-de-vague.js';
 
 const TODAY = '2026-10-16';
 const CUR = '2026-10-12';
@@ -40,7 +40,7 @@ const pass = (key: string, findings: string[] = ['un constat']): FixPass => ({ k
 async function cad(cwd: string, env: Record<string, string>, ...argv: string[]) {
   const out: string[] = [];
   const err: string[] = [];
-  const code = await run(argv, { cwd, env: { RAF_TODAY: TODAY, ...env }, out: (l) => out.push(l), err: (l) => err.push(l), now: () => new Date(`${TODAY}T10:00:00`) });
+  const code = await runVague(argv, { cwd, env: { RAF_TODAY: TODAY, ...env }, out: (l) => out.push(l), err: (l) => err.push(l), now: () => new Date(`${TODAY}T10:00:00`) });
   return { code, out: out.join('\n'), err: err.join('\n') };
 }
 
@@ -70,7 +70,7 @@ describe('R1 — liste fermée et passes envoyées', () => {
     writeFileSync(causesFile(w.root), JSON.stringify({ [w.keys[0]!]: { cause: 'bug-code', by: 'm' }, [w.keys[1]!]: { cause: 'spec-floue', by: 'm' } }));
     const asked: string[] = [];
     const cache = new Map<string, SousClassification>();
-    const data = readRuns(w.runs);
+    const data = runsDeVague(w.runs);
     const causes = new Map(Object.entries(JSON.parse(readFileSync(causesFile(w.root), 'utf8')))) as never;
     await classifySous(data.passes, causes, cache, async (p) => { asked.push(p.key); return 'cas-limite'; }, 'm');
     expect(asked).toEqual([w.keys[0]]);
@@ -81,7 +81,7 @@ describe('R1 — liste fermée et passes envoyées', () => {
     const w = world(2);
     const causes = new Map([[w.keys[0]!, { cause: 'spec-floue' as const, manual: 'bug-code' as const, by: 'm' }], [w.keys[1]!, { cause: 'bug-code' as const, manual: 'spec-floue' as const, by: 'm' }]]);
     const asked: string[] = [];
-    await classifySous(readRuns(w.runs).passes, causes, new Map(), async (p) => { asked.push(p.key); return 'autre'; }, 'm');
+    await classifySous(runsDeVague(w.runs).passes, causes, new Map(), async (p) => { asked.push(p.key); return 'autre'; }, 'm');
     expect(asked).toEqual([w.keys[0]]);
   });
 

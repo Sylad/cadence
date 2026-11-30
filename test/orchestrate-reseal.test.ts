@@ -7,7 +7,8 @@ import { redSha, resealAcceptation, setVert } from '../src/orchestrate/accept.js
 import { run } from '../src/cli.js';
 import { DISALLOWED } from '../src/orchestrate/launch.js';
 import { gitRepo, tempDir } from './helpers.js';
-import { RunStore, type LotState, type WaveState } from '../src/orchestrate/state.js';
+import { type LotState, type WaveState } from './etat-de-vague.js';
+import { VagueSurDisque } from './vague-sur-disque.js';
 import { git } from './orchestrate-harness.js';
 import { DIR, ecritAcceptation } from './accept-helpers.js';
 import { etatDeLot, sceller } from './montage-sans-vague.js';
@@ -42,7 +43,7 @@ function ecartsAuxEmpreintes(repo: string): string[] {
 
 /** Une vague (état écrit dans `launchDir/.cadence/runs/<id>`) dont chaque lot est dans le statut donné ; `repo` : le dépôt du projet du lot. */
 function vagueOuverte(launchDir: string, lots: { project: string; repo: string; lot: string; status: LotState['status'] }[], waveStatus: WaveState['status'] = 'interrupted', id = '2026-10-17-1720') {
-  const store = RunStore.reserve(launchDir, id)!;
+  const store = VagueSurDisque.reserve(launchDir, id)!;
   store.writeWave({ id: store.id, status: waveStatus, created: 'x', lots: lots.map((l) => `${l.project}:${l.lot}`) } as never);
   for (const l of lots) {
     store.writeLot({ ...etatDeLot({ project: l.project, repo: l.repo, lot: l.lot, title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false }), status: l.status });

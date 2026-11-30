@@ -3,7 +3,8 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { REPO_LOCK } from '../src/orchestrate/lock.js';
-import { RunStore, type WaveState } from '../src/orchestrate/state.js';
+import { type WaveState } from './etat-de-vague.js';
+import { VagueSurDisque } from './vague-sur-disque.js';
 import { sharedStateDir } from '../src/state.js';
 import { git } from './orchestrate-harness.js';
 import { ecritAcceptation } from './accept-helpers.js';
@@ -49,7 +50,7 @@ function depot() {
 
 /** Une vague dont L1 attend une réponse. */
 function vague(repo: string, status: WaveState['status']) {
-  const store = RunStore.reserve(repo, WAVE)!;
+  const store = VagueSurDisque.reserve(repo, WAVE)!;
   store.writeWave({ id: store.id, status, created: 'x', lots: ['ici:L1'] } as never);
   store.writeLot({ ...etatDeLot({ project: 'ici', repo, lot: 'L1', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false }), status: 'question' });
 }

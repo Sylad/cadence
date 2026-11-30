@@ -7,10 +7,11 @@ import { run } from '../src/cli.js';
 import { planLoader } from '../src/config.js';
 import { readPerfConfig, readPerfSettings } from '../src/perf-config.js';
 import { stepEuros } from '../src/cost.js';
-import { measure, readCache, readJournals, readRuns, type Classification } from '../src/corrections.js';
+import { measure, readCache, type Classification } from '../src/corrections.js';
 import { computePerf, isQaDefectNote, perfWindows, readPlans } from '../src/perf.js';
 import { tempDir } from './helpers.js';
 import { writeJournal, writeWave, type PStep } from './perf-helpers.js';
+import { journauxDeVague, runVague, runsDeVague } from './journaux-de-vague.js';
 
 const TODAY = '2026-10-16';
 const at = (day: string, time = '12:00:00') => `${day}T${time}`;
@@ -56,7 +57,7 @@ function plan(root: string, name: string, lots: PLot[]): void {
 async function cad(cwd: string, ...args: string[]) {
   const out: string[] = [];
   const err: string[] = [];
-  const code = await run(['perf', ...args], { cwd, env: { RAF_TODAY: TODAY }, out: (l) => out.push(l), err: (l) => err.push(l), now: () => new Date(`${TODAY}T10:00:00`) });
+  const code = await runVague(['perf', ...args], { cwd, env: { RAF_TODAY: TODAY }, out: (l) => out.push(l), err: (l) => err.push(l), now: () => new Date(`${TODAY}T10:00:00`) });
   return { code, out, err, text: out.join('\n') };
 }
 async function json(root: string, ...args: string[]) {
@@ -252,16 +253,16 @@ describe('cadence perf — passes de correction', () => {
     journal(c, CUR, { passes: 1 });
     journal(c, CUR, { passes: 0 });
     const windows = { current: { from: '2020-01-01', to: '2030-01-01', days: 3653, truncated: false }, previous: { from: '2010-01-01', to: '2019-12-31', days: 3652, truncated: false } };
-    const total = (j = readJournals(c.runs)) => {
+    const total = (j = journauxDeVague(c.runs)) => {
       const w = computePerf({ journals: j, plans: new Map(), cache: new Map(), windows, today: TODAY }).corrections.causes.current;
       return w.classified + w.unclassified + w.withoutFindings;
     };
     expect(total()).toBe(3);
-    expect(measure(readRuns(c.runs), new Map()).total.passes).toBe(3);
+    expect(measure(runsDeVague(c.runs), new Map()).total.passes).toBe(3);
     journal(c, CUR, { passes: 2, status: 'fixing' });
     journal(c, '2040-01-01', { passes: 1 });
     expect(total()).toBe(3);
-    expect(measure(readRuns(c.runs), new Map()).total.passes).toBe(6);
+    expect(measure(runsDeVague(c.runs), new Map()).total.passes).toBe(6);
   });
 
   const cache = (entries: Record<string, Classification>) => new Map(Object.entries(entries));
@@ -306,7 +307,7 @@ describe('cadence perf — passes de correction', () => {
     vi.stubGlobal('fetch', fetchSpy);
     try {
       const out: string[] = [];
-      const code = await run(['perf', '--json'], { cwd: c.root, env: { RAF_TODAY: TODAY, OLLAMA_HOST: 'http://127.0.0.1:1' }, out: (l) => out.push(l), err: () => {}, now: () => new Date() });
+      const code = await runVague(['perf', '--json'], { cwd: c.root, env: { RAF_TODAY: TODAY, OLLAMA_HOST: 'http://127.0.0.1:1' }, out: (l) => out.push(l), err: () => {}, now: () => new Date() });
       expect(code).toBe(0);
       expect(fetchSpy).not.toHaveBeenCalled();
     } finally {
@@ -710,7 +711,7 @@ describe('cadence perf — goulot (R19)', () => {
 describe('cadence perf — même classification que cadence corrections (R23)', () => {
   async function corrections(c: Ctx) {
     const out: string[] = [];
-    await run(['corrections', '--json'], { cwd: c.root, env: {}, out: (l) => out.push(l), err: () => {}, now: () => new Date() });
+    await runVague(['corrections', '--json'], { cwd: c.root, env: {}, out: (l) => out.push(l), err: () => {}, now: () => new Date() });
     return JSON.parse(out.join('\n')).byCause as Record<string, number>;
   }
 
@@ -745,7 +746,7 @@ describe('cadence perf — même classification que cadence corrections (R23)', 
     const c = ctx();
     journal(c, CUR, { passes: 1 });
     journal(c, CUR, { status: 'failed', implement: false });
-    const runs = readRuns(c.runs);
+    const runs = runsDeVague(c.runs);
     expect(runs.lots).toHaveLength(1);
     expect(runs.passes).toHaveLength(1);
     expect((await corrections(c))['non-classe']).toBe(1);
@@ -810,7 +811,7 @@ describe('cadence perf — sortie, erreurs, lecture seule', () => {
     const r = await cad(c.root, '--json');
     expect(r.out).toHaveLength(1);
     const data = JSON.parse(r.out[0]!);
-    expect(Object.keys(data)).toEqual(['since', 'today', 'windows', 'throughput', 'corrections', 'interventions', 'precheck', 'escalations', 'instables', 'ecartes', 'sources', 'tokens', 'lotMinutes', 'delays', 'durations', 'cost', 'quality', 'orphans', 'warnings']);
+    expect(Object.keys(data)).toEqual(['since', 'today', 'windows', 'throughput', 'corrections', 'interventions', 'precheck', 'escalations', 'instables', 'ecartes', 'tokens', 'lotMinutes', 'delays', 'durations', 'cost', 'quality', 'orphans', 'warnings']);
     expect(data.today).toBe(TODAY);
   });
 
@@ -886,7 +887,7 @@ describe('cadence perf — sortie, erreurs, lecture seule', () => {
 
   it('R22 — l\'aide liste « cadence perf [dossier] [--since date] [--json] »', async () => {
     const out: string[] = [];
-    await run(['help'], { cwd: tempDir(), env: {}, out: (l) => out.push(l), err: () => {}, now: () => new Date() });
+    await runVague(['help'], { cwd: tempDir(), env: {}, out: (l) => out.push(l), err: () => {}, now: () => new Date() });
     expect(out.join('\n')).toContain('cadence perf [dossier] [--since date] [--json]');
     // bin/cadence.js ne tient plus d'aide (L597) : il route « perf » vers le CLI, qui porte l'aide
     const bin = readFileSync(new URL('../bin/cadence.js', import.meta.url), 'utf8');

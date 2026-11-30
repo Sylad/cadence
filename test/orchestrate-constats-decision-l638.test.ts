@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { tempDir } from './helpers.js';
 import { writeJournal, writeWave } from './perf-helpers.js';
+import { runVague } from './journaux-de-vague.js';
 
 describe('R2 — cadence perf donne le taux de constats écartés par vague', () => {
   const TODAY = '2026-10-26';
@@ -23,7 +24,7 @@ describe('R2 — cadence perf donne le taux de constats écartés par vague', ()
   }
   const perf = async (root: string, ...args: string[]) => {
     const out: string[] = [];
-    await run(['perf', ...args], { cwd: root, env: { RAF_TODAY: TODAY }, out: (l) => out.push(l), err: () => {}, now: () => new Date(`${TODAY}T10:00:00`) });
+    await runVague(['perf', ...args], { cwd: root, env: { RAF_TODAY: TODAY }, out: (l) => out.push(l), err: () => {}, now: () => new Date(`${TODAY}T10:00:00`) });
     return out;
   };
   it('R2 — --json : constats et écartés de la fenêtre, et de chaque vague', async () => {

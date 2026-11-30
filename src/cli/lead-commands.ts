@@ -17,6 +17,7 @@ import { perfHeader } from '../perf.js';
 import { tourInspectLines } from '../inspect-read.js';
 import { tourQuotaLines } from '../quota-tour.js';
 import { tourBancLines } from '../bench-tour.js';
+import { tourReviewLines } from '../review-advice.js';
 import { readPerf } from '../perf-read.js';
 import { suivant, suivantLine, suivantLines } from '../suivant.js';
 import { type EarlyCtx, type Io } from './context.js';
@@ -189,7 +190,8 @@ export function cmdLead(c: EarlyCtx): number {
     // … puis ce que cadence suivant rendrait (L931) : le même calcul sur les lignes du tour, dépôts tenus sautés, lot en cours sans run ni commit d'abord
     io.out(suivantLine(suivant(parent, today, { cap, env: io.env, now: io.now(), entries })));
     // les réglages lead.chain (L772) puis lead.ux (L197) du cadence.yaml du dossier : le lead les lit ici, au lieu d'ouvrir le fichier
-    for (const l of tourSettingsLines(parent)) io.out(l);
+    // … précédés des lots en cours dont des commits attendent la revue de code, avec le modèle conseillé selon leur taille (L976)
+    for (const l of [...tourReviewLines(rows), ...tourSettingsLines(parent)]) io.out(l);
   }
   return 0;
 }

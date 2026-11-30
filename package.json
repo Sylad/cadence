@@ -51,6 +51,8 @@
     "scripts/commandes-du-brief.d.mts",
     "scripts/nouveautes-du-run.mjs",
     "scripts/nouveautes-du-run.d.mts",
+    "scripts/revue-conseillee.mjs",
+    "scripts/revue-conseillee.d.mts",
     "scripts/sondes-interaction.mjs",
     "scripts/sondes-interaction.d.mts",
     "scripts/sondes-garde.mjs",

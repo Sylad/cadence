@@ -15,6 +15,7 @@ import { lireRegeneration } from '../scripts/regeneration.mjs';
 import { lirePorteRapide } from '../scripts/porte-rapide.mjs';
 import { lireAnalyse } from '../scripts/analyse.mjs';
 import { lireEcriture } from '../scripts/ecriture.mjs';
+import { lireRevue } from '../scripts/revue-conseillee.mjs';
 import { readYamlKey } from './yaml-keys.js';
 import { readMemoryIndexMax } from './memory-index.js';
 import { readPriority } from './orchestrate/continue.js';
@@ -50,6 +51,7 @@ export function validateConfig(file: string, root: string): void {
   try { lirePorteRapide(readYamlKey(file, 'run'), readYamlKey(file, 'orchestrate'), file); } catch (e) { throw new RafError((e as Error).message); } // L838 : run.fastGate, le code de cadence run
   try { lireAnalyse(readYamlKey(file, 'analyse'), file); } catch (e) { throw new RafError((e as Error).message); } // L801 : analyse, le code de la porte de cadence run
   try { lireEcriture(readYamlKey(file, 'ecriture'), file); } catch (e) { throw new RafError((e as Error).message); } // L803 : ecriture, le code de cadence ecriture
+  try { lireRevue(readYamlKey(file, 'review'), file); } catch (e) { throw new RafError((e as Error).message); } // L976 : review, le calcul de la revue conseillée
   readMigrateConfig(file);
   readMemoryIndexMax(file);
   readLeadUx(dirname(file));

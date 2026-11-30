@@ -393,8 +393,13 @@ export function deliveryLots(plan: Plan, root: string, sha: string, base: string
 
 /** Nombre de commits d'un lot que sa revue de code ne couvre pas — ce que `raf done` refuse quand la porte est active. */
 export function unreviewedWork(plan: Plan, root: string, lotId: string): number {
+  return unreviewedCommits(plan, root, lotId).length;
+}
+
+/** Les commits du lot que sa revue de code ne couvre pas encore (ceux que `unreviewedWork` compte) : ce que mesure la revue conseillée du tour (L976). */
+export function unreviewedCommits(plan: Plan, root: string, lotId: string): Commit[] {
   const lot = plan.lots().find((l) => l.id === lotId);
-  return lot ? unreviewed(plan, root, lot.review, lotCommits(plan, root, lotId)).length : 0;
+  return lot ? unreviewed(plan, root, lot.review, lotCommits(plan, root, lotId)) : [];
 }
 
 /**

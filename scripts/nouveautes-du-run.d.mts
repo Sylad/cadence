@@ -1,4 +1,5 @@
 export const DOSSIER_NOUVEAUTES: string;
+export function cheminDuPlan(repo: string): string;
 export function lotDuPlan(repo: string, lot: string | undefined): (Record<string, unknown> & { id: string; visible?: unknown; screen?: unknown; spec?: unknown }) | undefined;
 export function lotVisible(repo: string, lot: string | undefined): boolean;
 export function consigneNouveautes(lot: string, o?: { maintenant?: Date; regenere?: boolean; dossier?: string }): string;

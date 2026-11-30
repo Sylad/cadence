@@ -345,7 +345,7 @@
   "eslint|src/perf.ts|max-lines": 1,
   "eslint|src/perf.ts|max-lines-per-function": 1,
   "eslint|src/perf.ts|max-lines-per-function|total": 240,
-  "eslint|src/perf.ts|max-lines|total": 757,
+  "eslint|src/perf.ts|max-lines|total": 756,
   "eslint|src/perf.ts|max-params": 2,
   "eslint|src/perf.ts|max-params|total": 14,
   "eslint|src/perf.ts|sonarjs/cognitive-complexity": 2,

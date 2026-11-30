@@ -19,6 +19,7 @@ import { staleNotes, staleText } from './stale-notes.js';
 import { ciGapsField, ciParityText, type CiGap } from './orchestrate/ci-parity.js';
 import { noTestGate, noTestText, type NoTestGate } from './orchestrate/no-test.js';
 import { unpublishedField, unpublishedLine, type Unpublished } from './unpublished.js';
+import { reviewAdviceField, type ReviewAdvice } from './review-advice.js';
 import { KEPT_TITLE, UNDECIDED_BRANCH_HOURS, ageText, branchStaleness, keptLine, keptTrees, staleRefusal, type KeptTree } from './orchestrate/worktree.js';
 
 /** Le bloc `lead:` du cadence.yaml du dossier parent (absent = `undefined`) ; un `lead` qui n'est pas une table est refusé en nommant `key`. */
@@ -166,6 +167,8 @@ export interface TourRow {
   ciGaps?: CiGap[];
   /** Lots `done` dont le travail est postérieur au dernier tag de version (L571) ; absent quand le dépôt ne publie pas ou que rien n'attend. */
   unpublished?: Unpublished;
+  /** Lots en cours dont des commits attendent la revue de code, avec le modèle conseillé (L976) ; absent quand aucun n'attend. */
+  reviewAdvice?: ReviewAdvice[];
 }
 
 const empty = (project: string): TourRow => ({ project, doing: [], drift: [], notes: [], next: null, progress: { done: 0, doing: 0, todo: 0, added7: 0 }, repo: [] });
@@ -281,6 +284,7 @@ export function tourRow(dir: string, today: Day, idle = TOUR_IDLE, name = basena
     if (noTest) row.noTest = noTest;
     Object.assign(row, ciGapsField(root));
     Object.assign(row, unpublishedField(plan, root));
+    Object.assign(row, reviewAdviceField(plan, root, doing.map((l) => l.id)));
   } catch (e) {
     return { ...empty(row.project), error: (e instanceof Error ? e.message : String(e)).split('\n')[0]! };
   }

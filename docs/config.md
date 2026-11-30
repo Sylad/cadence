@@ -214,6 +214,25 @@ skill (one the model calls on its own for a kind of lot), list it in `keepSkills
 Any other key or a malformed value is refused by `cadence run` before the worktree is created, and by the gate that validates `cadence.yaml`,
 with the key at fault. The bench does not take these cuts.
 
+## Review model: `review`
+
+The model of the code review follows the size of the lot (L976, D-52: on 120 h the reviews took 16 % of the quota, all on Opus, even for a
+lot of 2 $). A lot is **small** when its diff counts fewer than `smallLines` lines (added plus removed, over the commits to review), it has no
+screen (not `visible`, no `screen:` in the plan) and none of its counted files is under a path of `fullPaths`: its review runs on Sonnet;
+any other lot on Opus. Tests (`*.test.*`, `*.spec.*`, `test_*.py`, `*Test.java`, folders `test/`, `tests/`, `__tests__/`, `spec/`) and
+generated files (the plan, `.cadence/`, the paths of `plan.generated`, `changelog.d/`) are not counted.
+
+```yaml
+review:
+  smallLines: 100      # default: 100 lines and more is a full review
+  fullPaths: [v2/]     # default: none; a counted file under one of them is a full review (cadence: the run engine)
+```
+
+The end of an integrated `cadence run` prints `revue conseillée : sonnet — 42 lignes, pas d'écran` (last line of the `detail` of the `integre` state), and
+[`cadence lead tour`](lead.md#lead-tour) prints the same advice for each lot in progress whose commits wait for a review. A malformed key is
+refused when `cadence.yaml` is validated (`raf check`, `cadence config set`); the run and the tour then give no advice. This key is not
+`orchestrate.review`, which sets the review of an orchestrated wave.
+
 ## Short writing: `ecriture:`
 
 `ecriture:` sets the thresholds of `cadence ecriture` (L803): words per sentence (`phrase`, 25), per instruction (`consigne`, 20),

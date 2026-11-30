@@ -91,11 +91,11 @@ describe('cadence run : une porte verte dit la ligne de base neuve et la config 
     expect(l.join('\n')).toMatch(/cadence run \S+ : integre[^\n]*\nanalyse : ligne de base neuve : lint2/);
   });
 
-  it('un run sans base neuve ne dit rien de tel, et son détail reste vide', () => {
+  it('un run sans base neuve ne dit rien de tel, et son détail ne porte que la revue conseillée (L976)', () => {
     const repo = projet(), { l, out } = io();
     const e = executerRun({ repo, demande: 'Ajoute b', lot: 'L9', exec: fauxClaude([ecrit('src/b.js', 'propre\n')]), out });
     expect(e.etat).toBe('integre');
-    expect(e.detail).toBe('');
+    expect(e.detail).toBe('revue conseillée : sonnet — 1 ligne, pas d\'écran');
     expect(l.join('\n')).not.toContain('ligne de base neuve');
   });
 

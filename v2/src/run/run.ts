@@ -28,6 +28,7 @@ import { etapeAnalyse } from '../../../scripts/analyse.mjs'; // L801 : l'étape 
 import { avecMesure, lignesSensibles, type Sensible } from './rejeu.js'; // L842 : rouges rejoués seuls avant correction, commits des corrections
 import { etapeTests, lirePorteRapide as lireTestsTouches, type PorteRapide } from '../../../scripts/porte-rapide.mjs'; // L838 : run.fastGate, les tests touchés seulement
 import { consigneNouveautes, entreesQuiCitent, ligneNouveautes, lotVisible } from '../../../scripts/nouveautes-du-run.mjs'; // L794 : entrée Nouveautés d'un lot visible
+import { revueDuRun } from '../../../scripts/revue-conseillee.mjs'; // L976 : la revue conseillée selon la taille du lot, au détail de l'état integre
 import { avancerSurDerives, commiterStart, lignesDerives } from './derives.js'; // L923 : un fichier dérivé du plan n'empêche plus l'intégration ; L796 (3)
 import { gitAvecReessai, sousVerrouIntegration } from './integration.js'; // L865 : intégration sérialisée par dépôt, verrou git réessayé
 import { argsUnion, attributsUnion, ligneUnion, unionsARelire } from './union.js'; // L970 : carte, notes de version et run.union fusionnés par union au rebase
@@ -62,10 +63,9 @@ export interface Etat extends EtatRapport, AvecGroupe { id: string; repo: string
   sensibles_charge?: Sensible[];
   /** L838 : la porte rapide (run.fastGate) a joué les tests touchés seulement, la ligne qui le dit ; `portes` : chaque porte jouée, sa portée, son issue et sa durée. */
   porte_rapide?: string; portes?: { ciblee: boolean; ok: boolean; duree_s: number }[];
-  /** L792 : le brief nomme `cadence spec check` (scripts/commandes-du-brief.mjs) ; la session peut la lancer, reprises comprises. */
-  spec_check?: boolean;
-  /** L794 : le lot du plan est visible (scripts/nouveautes-du-run.mjs) ; `nouveautes` : à la fin, les entrées du commit du run qui le citent (null : git illisible). */
-  lot_visible?: boolean; nouveautes?: { entrees: string[] | null; manquante: boolean };
+  /** L792 : `spec_check`, le brief nomme `cadence spec check` (scripts/commandes-du-brief.mjs) ; la session peut la lancer, reprises comprises.
+   * L794 : `lot_visible`, le lot du plan est visible (scripts/nouveautes-du-run.mjs) ; `nouveautes` : à la fin, les entrées du commit du run qui le citent (null : git illisible). */
+  spec_check?: boolean; lot_visible?: boolean; nouveautes?: { entrees: string[] | null; manquante: boolean };
   /** L796 : la cible a avancé pendant la porte par des commits sur des fichiers que le run ne touche pas : rebasé sur `sur` ; `porte` a jugé le run avant ;
    * `plan_seul` : les commits arrivés ne touchent que le plan ou le registre, la porte n'est pas rejouée ; sinon elle l'est sur le sha rebasé (revue r1, M1). */
   cible_avancee?: { sur: string; commits: number; fichiers: string[]; porte: string; plan_seul?: boolean }[];
@@ -376,9 +376,9 @@ function suite(e: Etat, o: Opts): Etat {
   };
   if (!commandesDeCadenceYaml(e.worktree).length && !o.sansPorte) return arretSansCommande();
   const br = git(e.worktree, 'rev-parse', '--abbrev-ref', 'HEAD');
-  let disjoints = 0;
+  let disjoints = 0, cible = ''; // L976 : après la boucle, `cible` est la cible vue à l'avance rapide, d'où partent les commits du run
   for (let rebase = 1; ;) {
-    let cible = git(e.repo, 'rev-parse', e.cible);
+    cible = git(e.repo, 'rev-parse', e.cible);
     const arret = rebaser(e, o, cible);
     if (arret) return arret;
     // Porte complète : une fois ; rouge, la même session corrige une fois et la porte est rejouée (C3 : un seul site de porte) ; L781 : un échec de run.regenerate a sa propre correction.
@@ -426,7 +426,7 @@ function suite(e: Etat, o: Opts): Etat {
   e.detail = [...(e.porte_changee ? [`${e.porte_changee} — à relire : la porte qui a jugé le run est la sienne`] : []), ...(e.analyse_dite ?? []).map((l) => `${l} — à relire`), ...ligneTestsTouches(e),
     ...lignesSensibles(e.sensibles_charge), ...(e.cible_avancee ?? []).map((a) => cibleAvancee(e, a)), ...lignesDerives(e),
     ...(e.conflits ?? []).filter((c) => c.resolu).map((c) => conflitResolu(e, c)), ...(e.unions ?? []), ...(e.corrections ?? []).filter((c) => c.verte).map(correctionFaite),
-    ...(regenere.length ? [`fichiers générés régénérés par le run avant la porte (run.regenerate, L781) : commit ${regenere.join(', ')}`] : [])].join('\n');
+    ...(regenere.length ? [`fichiers générés régénérés par le run avant la porte (run.regenerate, L781) : commit ${regenere.join(', ')}`] : []), ...revueDuRun(e.worktree, cible, { lot: e.lot, visible: e.lot_visible })].join('\n');
   const registre = registreOuvert(e.worktree);
   noterNouveautes(e);
   sousVerrouIntegration(e.repo, e.id, o.out, () => retirerRun(e), () => retirerRun(e)); // L865 : branch -D et worktree prune écrivent les refs du dépôt

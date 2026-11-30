@@ -87,7 +87,7 @@ describe('cadence run : la branche cible avance pendant la porte (L723)', () => 
     expect(etat.etat).toBe('integre');
     expect(etat.rapport).toBe(RAPPORT);
     expect(etat.conflits).toEqual([{ cible: 'main', sur: ailleurs, fichiers: ['fait.txt'], resolu: true, message: RESOLUTION }]);
-    expect(etat.detail).toBe(`conflit au rebase sur main (${ailleurs.slice(0, 7)}) résolu par la session, fichiers : fait.txt ; la session : ${RESOLUTION}`);
+    expect(etat.detail).toBe(`conflit au rebase sur main (${ailleurs.slice(0, 7)}) résolu par la session, fichiers : fait.txt ; la session : ${RESOLUTION}\nrevue conseillée : sonnet — 2 lignes, pas d'écran`); // L976 : la revue conseillée clôt le détail
     // les deux sessions restent dans l'état, chacune pour ce qu'elle est
     expect(etat.messages).toEqual([{ texte: RAPPORT, tour: 1, marque: true }, { texte: RESOLUTION, tour: 1, sujet: 'résolution du conflit au rebase' }]);
     const lignes = [

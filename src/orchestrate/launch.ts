@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { delimiter, join, resolve } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { parse } from 'yaml';
 import type { Effort } from '../config.js';
 import { RafError } from '../plan.js';
@@ -17,8 +17,6 @@ export type SessionKind = 'implement' | 'fix' | 'review' | 'ux' | 'review-small'
 /** Les étapes d'un lot : ses sessions, plus l'intégration à la branche du dépôt (L279, R14), que le programme joue seul : elle ne passe par aucune table de sessions (schéma, gabarit, modèle). */
 export type StepKind = SessionKind | 'integrate';
 export type Model = 'sonnet' | 'opus' | 'haiku';
-/** Les alias que `claude --model` comprend sans connaître le compte : tout autre nom est passé tel quel (L345) et le dry-run en avertit. */
-export const MODEL_ALIASES: readonly string[] = ['haiku', 'sonnet', 'opus'];
 /** Un nom de modèle libre (L337, L345) : l'escalade, `@<modèle>` d'un lot et `orchestrate.review` passent le nom tel quel à `claude --model`, sans liste fermée. */
 export type AnyModel = Model | (string & {});
 /** Modèle d'une étape : celui de Claude (ou le nom libre de l'escalade), ou `local` (claude-local → Ollama, L146). */
@@ -66,41 +64,6 @@ export interface StepSpec {
   tmpDir?: string;
   /** La session n'a pas accès à la production (L168) : `prodAccess` du projet lève la restriction (défaut : coupé). */
   prodAccess?: boolean;
-}
-
-export type McpServers = Record<string, { command: string; args: string[] }>;
-
-/** `--headless` (L612), sauf `CADENCE_PLAYWRIGHT_HEADED=1` dans l'environnement de l'orchestrateur. */
-function headlessArg(): string[] {
-  return process.env.CADENCE_PLAYWRIGHT_HEADED === '1' ? [] : ['--headless'];
-}
-
-/**
- * Serveurs MCP d'une étape : Playwright pour `ux` et `maquette` (revue des captures et du HTML local, L172) et, sur un lot `visible`, pour `spec` quand il a un écran `screen:` (rendu 1440/390 de la maquette, L171), `implement` et `fix` (fix-minors compris) ;
- * et `review-small` d'un petit lot visible (sa seule revue d'ergonomie) ; rien pour `review`, ni pour un lot sans écran.
- * Sorties dans `outputDir`, hors du dépôt. Toujours `--headless` (L612) : une session ne doit jamais ouvrir de fenêtre sur le poste (le Chrome de la revue de L609 a pris le focus de Sylvain) ; seul `CADENCE_PLAYWRIGHT_HEADED=1` dans l'environnement de l'orchestrateur le retire.
- */
-export function mcpServersFor(kind: SessionKind, visible: boolean, outputDir: string, small = false, screen = true): McpServers {
-  if (!(kind === 'ux' || kind === 'maquette' || (visible && ((kind === 'spec' && screen) || kind === 'implement' || kind === 'fix' || (kind === 'review-small' && small))))) return {};
-  // La maquette est un fichier local : sans cette option le serveur bloque toute URL file:// (« Access to "file:" protocol is blocked »).
-  const files = kind === 'maquette' || kind === 'spec' ? ['--allow-unrestricted-file-access'] : [];
-  return { playwright: { command: 'npx', args: ['-y', '@playwright/mcp@latest', ...headlessArg(), ...files, '--output-dir', outputDir] } };
-}
-
-/** Dossier de sortie du Playwright MCP d'un lot : `<lotDir>/playwright`, chemin absolu. */
-export function playwrightDir(lotDir: string): string {
-  return join(resolve(lotDir), 'playwright');
-}
-
-/** Écrit `<lotDir>/mcp-<étape>.json` (et, si Playwright est chargé, le dossier `playwright/`) ; rend le chemin absolu du fichier. */
-export function writeMcpConfig(lotDir: string, kind: SessionKind, visible: boolean, small = false, screen = true): string {
-  const dir = resolve(lotDir);
-  const out = playwrightDir(dir);
-  const servers = mcpServersFor(kind, visible, out, small, screen);
-  if (servers.playwright) mkdirSync(out, { recursive: true });
-  const file = join(dir, `mcp-${kind}.json`);
-  writeFileSync(file, `${JSON.stringify({ mcpServers: servers }, null, 2)}\n`);
-  return file;
 }
 
 export interface AgentDef {
@@ -170,7 +133,7 @@ function effortArgs(spec: StepSpec): string[] {
 }
 
 /** Retire `run_in_background` de Bash et des sous-agents : `claude -p` attend toute tâche de fond avant de sortir (jusqu'à 10 min d'inactivité), la session finie ne rendait pas la main (L285). */
-export const NO_BACKGROUND_ENV = { CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1' };
+const NO_BACKGROUND_ENV = { CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1' };
 
 /** Dossier de Claude Code de l'utilisateur : `CLAUDE_CONFIG_DIR`, sinon `~/.claude` (le `HOME` de l'environnement donné : les tests en simulent un). */
 export function claudeConfigDir(env: Record<string, string | undefined> = process.env): string {
@@ -196,9 +159,6 @@ export function enabledPlugins(files: string[]): string[] {
   }
   return [...ids];
 }
-
-/** Les étapes qui reçoivent le hook de bornes (L626) : celles qui écrivent les fichiers du lot. La sonde n'écrit que des tests, spec et accept une fiche et un oracle. */
-export const BOUNDS_HOOK_STEPS: readonly SessionKind[] = ['implement', 'fix'];
 
 /** L'entrée PostToolUse du hook de bornes (L626), la même que dans `hooks/hooks.json` (test `bornes-fichiers-l626`) : jointe au `--settings` des sessions implement et fix, où le plugin `cadence` est coupé avec les autres (L398). `cadence` est celui de `tool/bin` de la vague, en tête du PATH de la session. */
 export const BOUNDS_HOOK = { matcher: 'Write|Edit|MultiEdit', hooks: [{ type: 'command', command: 'command -v cadence >/dev/null 2>&1 && cadence claude-hook bornes || true' }] };
@@ -272,13 +232,13 @@ export function readAgents(dir: string): Record<string, AgentDef> {
 }
 
 /** Une session coupée (signal, sortie vide) que `runSession` a relancée en session neuve : son identifiant (ses jetons sont à compter), la cause, sa sortie d'erreur. */
-export interface Relaunched {
+interface Relaunched {
   sessionId: string;
   cause: string;
   stderr: string;
 }
 
-export type SessionOutcome =
+type SessionOutcome =
   | { kind: 'ok'; result: SessionResult; /** Sortie brute de la première session, quand une relance de mise en forme a eu lieu. */ firstStdout?: string; relaunched?: Relaunched }
   | { kind: 'quota'; message: string; result?: SessionResult; tokens?: Tokens; sessionId?: string; firstStdout?: string; relaunched?: Relaunched }
   | { kind: 'failed'; cause: string; stdout: string; stderr: string; tokens?: Tokens; sessionId?: string; firstStdout?: string; relaunched?: Relaunched; /** Vrai quand la session a été coupée (signal, sortie vide), y compris après sa relance : ni un quota, ni un échec ordinaire. */ cut?: boolean };
@@ -373,12 +333,6 @@ const trees = new Set<TreeTracker>();
 const marks = new Set<string>();
 /** Compte les arrêts de la vague (`killSessions`) : une session qui finit après un arrêt n'est pas relancée. */
 let killEpoch = 0;
-
-/** Suit un groupe de processus lancé par l'orchestrateur (commande du projet) : tué avec les sessions au signal. */
-export function trackGroup(pid: number): () => void {
-  live.add(pid);
-  return () => live.delete(pid);
-}
 
 /** Tue les groupes de processus des sessions en cours (Ctrl-C, SIGTERM de l'orchestrateur). */
 export function killSessions(): void {

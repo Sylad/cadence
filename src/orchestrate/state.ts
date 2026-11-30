@@ -11,7 +11,7 @@ import type { Tokens } from './result.js';
 
 export type WaveStatus = 'running' | 'suspended-budget' | 'suspended-quota' | 'done' | 'interrupted';
 export type LotStatus = 'queued' | 'implementing' | 'reviewing' | 'fixing' | 'question' | 'ready' | 'handed-back' | 'failed' | 'suspended';
-export type StepStatus = 'running' | 'ok' | 'failed' | 'interrupted';
+type StepStatus = 'running' | 'ok' | 'failed' | 'interrupted';
 
 export interface WaveState {
   id: string;
@@ -68,7 +68,7 @@ export interface StepState {
 export type DecisionConstat = 'compte' | 'ecarte-inchange' | 'ecarte-hors-regle' | 'ecarte-deja-note';
 
 /** Un constat d'une revue tel que le pas le garde (L638) : `rang` est celui avec lequel L622 a lu la marque (un lot rétréci compte la marque dès le rang 2). */
-export interface ConstatRevue {
+interface ConstatRevue {
   texte: string;
   gravite: string;
   rang: number;
@@ -260,10 +260,7 @@ export interface LotState {
 export const LOCAL_PRECHECK_UNREADABLE = 'contrôle préalable : rapport du modèle local illisible';
 export const PRECHECK_UNREADABLE = 'contrôle préalable illisible, implémentation lancée';
 
-/** Ce que la voie express (L519) enregistre à la place d'une revue : conforme sans constat, la lecture du diff étant celle du lead. `head` : le HEAD que la porte du programme vient de jouer. */
-export const expressSummary = (head: string): ReviewSummary => ({ conforme: true, bloquants: 0, majeurs: 0, mineurs: 0, verdict: 'conforme : voie express (retouche de 0,1 j au plus), pas de revue séparée — le lead lit le diff et regarde la capture', sousTaches: [], nonVerifie: [], head });
-
-export interface NewLot {
+interface NewLot {
   project: string;
   repo: string;
   lot: string;
@@ -289,16 +286,6 @@ export const lotFinished = (l: Pick<LotState, 'status'>): boolean => l.status ==
 
 /** Tous les dépôts où les sessions du lot travaillent : celui du projet, puis ses voisins. */
 export const lotRepoPaths = (l: Pick<LotState, 'repo' | 'repos'>): string[] => [l.repo, ...(l.repos ?? []).map((r) => r.path)];
-
-/** Les dépôts voisins du lot, donnés en `--add-dir` à ses sessions. */
-export const neighbourDirs = (l: Pick<LotState, 'repos'>): string[] => (l.repos ?? []).map((r) => r.path);
-
-/** La réponse du lead appliquée au lot (L407, `--resume --answer`) : elle part dans le brief de sa session suivante, la question est close. */
-export function applyAnswer(l: LotState, text: string): void {
-  l.pendingAnswer = text;
-  l.answers.push(text);
-  l.questions = [];
-}
 export const lotKey = (project: string, lot: string) => `${project}:${lot}`;
 /** Nom de dossier d'un lot dans la vague : le « / » d'un id de sous-tâche (`Q4/accueil-4-ux12`) ou d'un projet imbriqué (`groupe/gamma`) devient « __ » ; sans « / » le nom est inchangé. */
 /** Racine des TMPDIR de session : `os.tmpdir()`, ou `/tmp` quand celui-ci est trop long pour laisser 60 caractères sous la limite de 107 des sockets Unix. */

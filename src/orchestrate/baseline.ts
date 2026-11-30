@@ -2,7 +2,7 @@
 // La lecture des rouges dans la sortie d'un lanceur vit dans scripts/rouges-porte.mjs (L842), partagée avec la porte de `cadence run`.
 import { clean, FILE_LOAD_FAIL, MARKERS, stripAnsi } from '../../scripts/rouges-porte.mjs';
 
-export { failedTests, hasUnnamedFailure, jestTestFiles, nodeTestFiles, nodeTestRan, stripAnsi, unloadedSuites } from '../../scripts/rouges-porte.mjs';
+export { failedTests, hasUnnamedFailure, jestTestFiles, nodeTestFiles, nodeTestRan, unloadedSuites } from '../../scripts/rouges-porte.mjs';
 
 /** Le délai d'un test expiré : vitest « Test timed out in 30000ms », jest « Exceeded timeout of 5000 ms for a test ». */
 const SUMMARY = /^\s*(?:Test Files?|Tests?)\s+\d/;

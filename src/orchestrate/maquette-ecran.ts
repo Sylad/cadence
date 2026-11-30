@@ -27,21 +27,6 @@ function ecranPage(repo: string, doc: Obj, index: string): string | null {
 export const maquetteEcranProblems = (ecran: Obj): string[] =>
   'maquette_ecran' in ecran && !(typeof ecran.maquette_ecran === 'string' && ecran.maquette_ecran.trim() !== '') ? ['ecran.maquette_ecran : texte attendu (le chemin de la page qui dessine les états, ou retirer la clé)'] : [];
 
-/**
- * Les écarts de l'index de la maquette : une section `#etat-<état>` par état, un `data-testid` par champ. Quand la page `maquette_ecran` dessine ce que l'index n'a pas,
- * l'écart dit « présent dans maquette_ecran, absent de l'index ». `html` vide (index absent) : aucun écart ici, l'absence de l'index est déjà relevée.
- */
-export function indexProblems(repo: string, doc: Obj, index: string, html: string, etats: string[]): string[] {
-  if (!html) return [];
-  const page = ecranPage(repo, doc, index);
-  const drawn = page ? readFileSync(join(repo, page), 'utf8') : '';
-  const where = (what: string, feminine: boolean, inPage: boolean, plain: string) => (inPage ? `maquette.html : ${what} ${feminine ? 'présente' : 'présent'} dans maquette_ecran, ${feminine ? 'absente' : 'absent'} de l'index` : plain);
-  return [
-    ...etats.filter((e) => !hasSection(html, e)).map((e) => where(`section id="etat-${e}"`, true, hasSection(drawn, e), `maquette.html : section id="etat-${e}" absente`)),
-    ...list(doc.champs).flatMap((c) => (typeof c.id === 'string' && !hasTestid(html, c.id) ? [where(`data-testid="${c.id}"`, false, hasTestid(drawn, c.id), `maquette.html : data-testid="${c.id}" absent (chaque champ de la fiche le porte)`)] : [])),
-  ];
-}
-
 /** Les entrées de l'index que la page dessine et que l'index n'a pas : un `<p data-testid>` par champ, une `<section id="etat-…">` par état. */
 function missingEntries(doc: Obj, html: string, drawn: string): string[] {
   const fields = list(doc.champs).filter((c) => typeof c.id === 'string' && !hasTestid(html, c.id) && hasTestid(drawn, c.id));

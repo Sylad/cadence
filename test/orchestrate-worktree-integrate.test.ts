@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { advance, patchId, repoBranch } from '../src/orchestrate/integrate.js';
+import { advance, patchId } from '../src/orchestrate/integrate.js';
 import { lotBranch, lotTreeDir, prepareTree } from '../src/orchestrate/worktree.js';
 import { RunStore } from '../src/orchestrate/state.js';
 import { git } from './orchestrate-harness.js';
@@ -48,11 +48,5 @@ describe('R8 / R24 — avance de la branche du dépôt', () => {
     advance(repo, t.branch);
     expect(git(repo, 'rev-parse', 'main')).toBe(git(t.dir, 'rev-parse', 'HEAD'));
     expect(existsSync(join(repo, 'x'))).toBe(true);
-  });
-  it('R24 — repoBranch : la branche courante, null en HEAD détaché', () => {
-    const repo = repoWith({ a: 'a\n' });
-    expect(repoBranch(repo)).toBe('main');
-    git(repo, 'checkout', '-q', '--detach');
-    expect(repoBranch(repo)).toBeNull();
   });
 });

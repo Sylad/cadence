@@ -1,11 +1,8 @@
-import { existsSync } from 'node:fs';
-import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { planLoader, type OrchestrateConfig } from '../config.js';
-import { gitRoot } from '../git.js';
-import { isProject } from '../lead.js';
+
+import { join } from 'node:path';
+import { type OrchestrateConfig } from '../config.js';
 import { RafError, type Lot } from '../plan.js';
 import { readYamlKey } from '../yaml-keys.js';
-import { type LotState } from './state.js';
 
 /** `--until 18:00` : l'heure d'aujourd'hui (date de `now`) à partir de laquelle la vague ne tire plus de lot. */
 export function parseUntil(text: string, now: Date): Date {
@@ -45,7 +42,7 @@ export function decisionPending(lot: Pick<Lot, 'title' | 'notes'>): boolean {
 }
 
 /** Un lot marqué « non tirable » (titre ou note) n'est jamais tiré par `--continue` (L390) ; il reste lançable à la main. */
-export function nonDrawable(lot: Pick<Lot, 'title' | 'notes'>): boolean {
+function nonDrawable(lot: Pick<Lot, 'title' | 'notes'>): boolean {
   return /non tirable/i.test([lot.title, ...lot.notes.map((n) => n.text)].join('\n'));
 }
 
@@ -55,59 +52,4 @@ export function drawFilter(lot: Pick<Lot, 'id' | 'title' | 'notes' | 'estimate'>
   if (nonDrawable(lot)) return 'marqué « non tirable »';
   if (setting?.maxEstimate !== undefined && lot.estimate !== undefined && lot.estimate > setting.maxEstimate) return `estimate ${lot.estimate} > continue.maxEstimate ${setting.maxEstimate}`;
   return null;
-}
-
-export interface Candidate {
-  project: string;
-  dir: string;
-  lot: Lot;
-}
-
-/** Une clé de la file : `projet:lot`, le projet pouvant être un chemin depuis le dossier de lancement (`groupe/gamma:L1`) ; ni `@modèle` ni espace. */
-export const QUEUE_KEY = /^([\w.-]+(?:\/[\w.-]+)*):([\w.-][\w./-]*)$/;
-
-/** Le lot qu'une clé de la file nomme depuis le dossier de lancement, ou pourquoi il est introuvable (projet ou dossier disparu, lot supprimé, plan illisible : R15). */
-export function resolveQueueLot(launch: string, key: string): { project: string; dir: string; lot: Lot; lots: Lot[] } | { cause: 'introuvable' | 'plan illisible' } {
-  const m = QUEUE_KEY.exec(key);
-  if (!m) return { cause: 'introuvable' };
-  const dir = resolve(launch, m[1]);
-  const inside = relative(launch, dir);
-  if (inside === '..' || inside.startsWith('..' + sep) || isAbsolute(inside)) return { cause: 'introuvable' };
-  if (!existsSync(dir) || !isProject(dir)) return { cause: 'introuvable' };
-  let lots: Lot[];
-  try {
-    lots = planLoader(gitRoot(dir) ?? dir)().lots();
-  } catch {
-    return { cause: 'plan illisible' };
-  }
-  const lot = lots.find((l) => l.id === m[2]);
-  return lot ? { project: basename(dir), dir, lot, lots } : { cause: 'introuvable' };
-}
-
-/** Un lot de la file mûr pour le tirage (`candidate`), ou la cause qui le fait sauter (`title` : son titre quand le lot existe). */
-export type QueueVerdict = { candidate: Candidate; title: string } | { cause: string; title?: string };
-
-export interface StopFacts {
-  now: Date;
-  until?: Date;
-  quotaHit: boolean;
-  /** Lots de la vague qui attendent une réponse. */
-  questions: number;
-  /** Lots rendus ou en échec de suite, depuis le dernier lot prêt. */
-  streak: number;
-  /** Vague interrompue (incident, signal). */
-  interrupted: boolean;
-  /** `--stop-after-current` demandé (L79) : même quand tous les lots ont fini, rien ne doit être tiré. */
-  stopRequested?: boolean;
-  remaining: number;
-}
-
-/** Lots rendus ou en échec de suite, en comptant depuis le dernier lot de la vague. */
-export function handedBackStreak(all: LotState[]): number {
-  let n = 0;
-  for (const l of [...all].reverse()) {
-    if (l.status === 'handed-back' || l.status === 'failed') n++;
-    else break;
-  }
-  return n;
 }

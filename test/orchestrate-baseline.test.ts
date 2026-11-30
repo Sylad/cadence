@@ -30,13 +30,6 @@ describe('failedTests : les tests en échec lus dans la sortie du lanceur', () =
   });
 });
 
-describe('compareBaseline', () => {
-  it('sépare les échecs nouveaux de ceux déjà présents au départ', () => {
-    expect(compareBaseline(['a', 'b', 'c'], ['a', 'c', 'z'])).toEqual({ nouveaux: ['b'], existants: ['a', 'c'] });
-    expect(compareBaseline(['a'], ['a'])).toEqual({ nouveaux: [], existants: ['a'] });
-  });
-});
-
 describe('hasUnnamedFailure : jest « Test suite failed to run »', () => {
   it('un fichier de spec qui ne se charge plus est un échec sans nom, même si son FAIL existait au départ', () => {
     const now = ' FAIL  src/db.spec.ts\n  ● Test suite failed to run\n\n    Cannot find module';

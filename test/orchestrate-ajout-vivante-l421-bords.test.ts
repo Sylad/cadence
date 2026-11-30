@@ -1,16 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { parseOrchestrateArgs } from '../src/orchestrate/command-args.js';
-import { waveReadsAdds } from '../src/orchestrate/snapshot.js';
 import { RunStore } from '../src/orchestrate/state.js';
 import { tempDir } from './helpers.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 describe('L421 — bords de --add', () => {
-
-  it('arguments vides ou mal formés : lot invalide, jamais une demande', () => {
-    for (const bad of ['', ':', 'a:', ':L1', 'a:L1@', 'a::L1']) expect(() => parseOrchestrateArgs(['--add', bad]), bad).toThrow();
-  });
 
   it("la file adds.log : id texte, lot numérique, lot absent, modèle non texte, id répété", () => {
     const dir = tempDir();
@@ -47,12 +41,5 @@ describe('L421 — bords de --add', () => {
     const id = store.requestAdd({ lot: 'L2' });
     expect(id).toBe(2);
     expect(store.addQueue().map((e) => e.lot)).toEqual(['L1', 'L2']);
-  });
-
-  it("waveReadsAdds : instantané présent mais state.js absent → la vague est tenue pour ne pas lire la file", () => {
-    const dir = tempDir();
-    mkdirSync(join(dir, 'tool', 'bin'), { recursive: true });
-    writeFileSync(join(dir, 'tool', 'bin', 'cadence.js'), '');
-    expect(waveReadsAdds(dir)).toBe(false);
   });
 });

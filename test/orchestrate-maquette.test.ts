@@ -3,17 +3,9 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readOrchestrateConfig } from '../src/config.js';
 
-import { mcpServersFor, readAgents } from '../src/orchestrate/launch.js';
+import { readAgents } from '../src/orchestrate/launch.js';
 import { AGENTS_DIR } from '../src/skills.js';
 import { tempDir } from './helpers.js';
-
-describe('revue de la maquette : la session', () => {
-
-  it('mcpServersFor charge Playwright pour la maquette, même sur un lot non visible', () => {
-    expect(Object.keys(mcpServersFor('maquette', true, '/run/p--L1/playwright'))).toEqual(['playwright']);
-    expect(Object.keys(mcpServersFor('maquette', false, '/run/p--L1/playwright'))).toEqual(['playwright']);
-  });
-});
 
 describe('revue de la maquette : agent et configuration', () => {
   it('l’agent ux-reviewer décrit le mode maquette : captures, cohérence maquette ↔ fiche, lecture seule', () => {

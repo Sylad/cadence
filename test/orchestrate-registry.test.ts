@@ -45,16 +45,6 @@ describe('identité du porteur : pid + heure de démarrage (L71/t3)', () => {
   };
 });
 
-describe('registerWave (L71/t4)', () => {
-  it("les .tmp d'une inscription en cours ne sont pas touchés au nettoyage", () => {
-    const home = tempDir();
-    mkdirSync(join(home, 'waves'), { recursive: true });
-    writeFileSync(join(home, 'waves/4242.json.tmp'), '{"pid":4242');
-    registerWave(home, wave());
-    expect(existsSync(join(home, 'waves/4242.json.tmp'))).toBe(true);
-  });
-});
-
 describe('créneaux libres (L141)', () => {
   const w = (cap: number | undefined, repos: string[]) => wave({ cap, repos });
   it('sans vague : tout le plafond est libre', () => {

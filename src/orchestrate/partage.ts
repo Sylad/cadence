@@ -26,7 +26,7 @@ export interface Partage {
 }
 
 /** Les fichiers qu'un autre lot (vague en cours ou worktree conservé) a modifiés dans sa branche, depuis son départ. */
-export interface OtherTouched {
+interface OtherTouched {
   label: string;
   files: Set<string>;
 }

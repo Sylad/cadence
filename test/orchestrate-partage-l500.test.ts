@@ -68,11 +68,6 @@ describe('L500 — sealedAtRisk : tests scellés d\'un autre lot', () => {
 });
 
 describe('L500 — sharedFiles et touchedByOthers : fichiers que touche un autre lot', () => {
-  it('sharedFiles : un couple par fichier cité et par autre lot qui le touche', () => {
-    const others = [{ label: 'p:L1 (vague en cours)', files: new Set(['src/x.ts', 'src/z.ts']) }, { label: 'p:L2 (worktree conservé)', files: new Set(['src/x.ts']) }];
-    expect(sharedFiles(['src/x.ts', 'src/y.ts'], others)).toEqual([{ fichier: 'src/x.ts', avec: 'p:L1 (vague en cours)' }, { fichier: 'src/x.ts', avec: 'p:L2 (worktree conservé)' }]);
-    expect(sharedFiles(['src/x.ts'], [])).toEqual([]);
-  });
 
   it('touchedByOthers : le worktree conservé d\'un autre lot est lu, pas celui du lot lui-même ni un worktree sans commit', () => {
     const repo = repoWithSeal();
@@ -118,8 +113,5 @@ describe('L500 — le brief et le tableau', () => {
     expect(out).toContain('- test/a.test.ts (sealed by L10');
     expect(out).toContain('do not modify, rewrite or reseal');
     expect(out).toContain('- src/x.ts (also touched by p:L1 (vague en cours))');
-  });
-  it('sans partage le brief n\'ajoute rien', () => {
-    expect(partageBrief(undefined)).toBe('');
   });
 });

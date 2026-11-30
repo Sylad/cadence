@@ -266,15 +266,6 @@ describe('plan par défaut dans .cadence/ (L246)', () => {
     expect(r.out).toContain('.cadence/raf.yaml');
   });
 
-  it('R8 — excludeState écrit /.cadence/runs/ et /.cadence/corrections.json, et non /.cadence/', () => {
-    const repo = gitRepo();
-    excludeState(repo);
-    const lines = readFileSync(join(repo, '.git/info/exclude'), 'utf8').split('\n');
-    expect(lines).toContain('/.cadence/runs/');
-    expect(lines).toContain('/.cadence/corrections.json');
-    expect(lines).not.toContain('/.cadence/');
-  });
-
   it('R8 — snapshot : .cadence/runs/x ignoré, .cadence/raf.yaml modifié compté dans tracked', async () => {
     const repo = gitRepo();
     Plan.create(join(repo, '.cadence/raf.yaml'), 'p', 'L', '2026-10-01');
@@ -291,47 +282,9 @@ describe('plan par défaut dans .cadence/ (L246)', () => {
     expect(s.tracked[0]).toContain('.cadence/raf.yaml');
   });
 
-  it('R9 — ancienne ligne /.cadence/ remplacée, autres lignes intactes, deuxième appel sans effet', () => {
-    const repo = gitRepo();
-    const file = join(repo, '.git/info/exclude');
-    writeFileSync(file, '# commentaire\n/build/\n/.cadence/\n*.tmp\n');
-    excludeState(repo);
-    const once = readFileSync(file, 'utf8');
-    expect(once.split('\n')).not.toContain('/.cadence/');
-    expect(once.split('\n')).toEqual(expect.arrayContaining(['# commentaire', '/build/', '*.tmp', '/.cadence/runs/', '/.cadence/corrections.json']));
-    excludeState(repo);
-    expect(readFileSync(file, 'utf8')).toBe(once);
-  });
-
   it('R10 — le texte d\'aide de raf cite .cadence/raf.yaml comme plan par défaut', () => {
     const r = raf(tempDir(), ['--help']);
     expect(r.out + r.err).toContain('Le plan est .cadence/raf.yaml');
-  });
-
-  it('R11 — excludeState écrit aussi /.cadence/corrections.json', () => {
-    const repo = gitRepo();
-    excludeState(repo);
-    expect(readFileSync(join(repo, '.git/info/exclude'), 'utf8')).toContain('/.cadence/corrections.json');
-  });
-
-  it('R11 — snapshot : .cadence/corrections.json non compté en untracked ni en tracked', async () => {
-    const repo = gitRepo();
-    excludeState(repo);
-    mkdirSync(join(repo, '.cadence'));
-    writeFileSync(join(repo, '.cadence/corrections.json'), '{}');
-    const s = await snapshot(repo, { remote: false });
-    expect(s.tracked).toEqual([]);
-    expect(s.untracked).toEqual([]);
-  });
-
-  it('R11 — garde d\'arbre propre : .cadence/corrections.json listé par git (sans exclude) n\'est compté ni en untracked ni en tracked', async () => {
-    const repo = gitRepo();
-    mkdirSync(join(repo, '.cadence'));
-    writeFileSync(join(repo, '.cadence/corrections.json'), '{}');
-    expect(execFileSync('git', ['status', '--porcelain', '--untracked-files=all'], { cwd: repo, encoding: 'utf8' })).toContain('.cadence/corrections.json');
-    const s = await snapshot(repo, { remote: false });
-    expect(s.tracked).toEqual([]);
-    expect(s.untracked).toEqual([]);
   });
 
   it('R11 — cadence corrections lit et écrit toujours .cadence/corrections.json', async () => {

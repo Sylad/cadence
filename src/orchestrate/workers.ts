@@ -5,7 +5,7 @@ import { failedTests, jestTestFiles, nodeTestFiles, nodeTestRan, testDurationMs,
 import { NO_TEST_RAN, replayFile, replayRanFile, shellArg } from '../../scripts/rouges-porte.mjs';
 
 // L842 : le fichier d'un rouge, la preuve qu'un rejeu l'a joué et la porte composée vivent dans scripts/rouges-porte.mjs, partagés avec la porte de `cadence run`.
-export { isComposedGate, NO_TEST_RAN, replayFile, replayRanFile, shellArg } from '../../scripts/rouges-porte.mjs';
+export { isComposedGate, replayFile, replayRanFile, shellArg } from '../../scripts/rouges-porte.mjs';
 
 /** Variable posée dans l'environnement des sessions et de la porte : le nombre de workers que leurs lanceurs de tests ont le droit d'ouvrir. */
 export const TEST_WORKERS_ENV = 'CADENCE_TEST_WORKERS';
@@ -22,11 +22,6 @@ export function testWorkersFrom(env: Record<string, string | undefined>, cores: 
   const set = env[TEST_WORKERS_ENV]?.trim();
   if (set && /^\d+$/.test(set) && Number(set) >= 1) return Number(set);
   return testWorkers(cores, cap);
-}
-
-/** Consigne des gabarits implement, fix, passe des mineurs et passe du bibliothécaire : les lanceurs de tests respectent la part de la session. */
-export function testWorkersText(n: number): string {
-  return `Machine share: the program splits the machine between the sessions of the wave, and yours gets \`${TEST_WORKERS_ENV}=${n}\` (cores ÷ session cap, in your environment and in the program's test gate). Every test runner you launch respects it: \`vitest run --minWorkers=1 --maxWorkers=$${TEST_WORKERS_ENV}\` (vitest 2 refuses \`--maxWorkers\` alone: its default minimum is the core count), \`jest --maxWorkers=$${TEST_WORKERS_ENV}\`, \`pytest -n $${TEST_WORKERS_ENV}\` (pytest-xdist), and the same option of any other runner; never the default (all the cores of the machine for each session at once: tests that pass alone then fail together, on timeouts). A test that fails in the whole suite and passes when run alone is a load failure, not a defect to fix.`;
 }
 
 /**
@@ -47,7 +42,7 @@ function fileResolver(output: string, at?: ReplayPlace): { (n: string): string |
 }
 
 /** Où la porte d'un lot a tourné, pour un rejeu ailleurs (L514) : `root` son worktree, `dir` le dossier de la partie relatif à `root` (absent : la racine). */
-export interface ReplayPlace {
+interface ReplayPlace {
   root: string;
   dir?: string;
 }

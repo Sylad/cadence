@@ -75,12 +75,6 @@ export function isQuotaMessage(text: string): boolean {
   return /usage limit|limit reached|hit your .{0,20}limit|rate limit|quota/i.test(text);
 }
 
-/** Heure de remise (epoch s) lue dans « …limit reached|1759600000 », sinon null. */
-export function quotaReset(text: string): Date | null {
-  const m = /\|(\d{9,})\s*$/.exec(text.trim());
-  return m ? new Date(Number(m[1]) * 1000) : null;
-}
-
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
 
 export const tokensOf = (input: number, cacheWrite: number, cacheRead: number, output: number): Tokens => ({ input, cacheWrite, cacheRead, output, counted: input + cacheWrite + output });

@@ -1,8 +1,4 @@
 import { basename } from 'node:path';
-import { LOT_LIKE } from './command-args.js';
-
-/** Début de la cause d'un lot rendu parce que son écart docs.sync est ouvert (L317) : la seule source, lue par le renvoi (`openDocGap`) et par le geste. */
-export const DOCS_GAP = 'documentation en retard (docs.sync)';
 
 /**
  * La commande de reprise d'une vague, SEULE forme que le programme imprime (L309) : `--resume --wave <id>` et non `--resume <id>`, car un id qui ressemble à un lot
@@ -16,9 +12,6 @@ export function resumeCommand(waveId: string, ...extra: string[]): string {
 /** « à la fin de la vague : » devant une commande qu'une vague vivante refuse tant qu'elle joue (L554). */
 export const atWaveEnd = (command: string): string => `à la fin de la vague : ${command}`;
 
-/** La commande de rejeu d'un lot (`--replay`), à jouer à la fin de la vague quand elle est vivante. */
-export const replayGesture = (waveId: string, key: string, alive: boolean): string => (alive ? atWaveEnd : (c: string) => c)(resumeCommand(waveId, '--replay', key));
-
 /**
  * Le geste d'un lot qui repart dans une NOUVELLE vague (retiré par `--drop`, ou écart docs.sync acquitté) : `--add` le refuse (déjà dans la vague). `launch` : le dossier qui a lancé la vague ; quand c'est le dépôt du lot
  * (clé `<dossier>:<lot>`), la commande rejouable est `.:<lot>` (`a:L1` y serait lu comme le sous-dossier `a/a`).
@@ -27,45 +20,6 @@ export const newWaveGesture = (key: string, launch?: string): string => {
   const at = key.lastIndexOf(':');
   return `cadence orchestrate ${launch !== undefined && key.slice(0, at) === basename(launch) ? `.${key.slice(at)}` : key}`;
 };
-
-/** La commande `--add` qui reprend un lot rendu dans la vague vivante (L563) ; `.:<lot>` quand le projet est le dossier de lancement (`newWaveGesture`). */
-export const addGesture = (waveId: string, key: string, launch?: string): string => `cadence orchestrate --add ${newWaveGesture(key, launch).slice('cadence orchestrate '.length)} --wave ${waveId}`;
-
-/** Le refus « la vague tourne encore » : avec les options de reprise visées (--replay, --integrate), la commande identique à jouer à la fin de la vague (L554). */
-export function stillRunningRefusal(alive: { wave: string; pid: number }, targets: { project?: string; lot: string; replay?: boolean }[]): string {
-  const options = targets.flatMap((t) => [t.replay ? '--replay' : '--integrate', `${t.project ? `${t.project}:` : ''}${t.lot}`]);
-  return `la vague ${alive.wave} tourne encore (pid ${alive.pid})${targets.length ? ` : ${atWaveEnd(resumeCommand(alive.wave, ...options))}` : ''}`;
-}
-
-/** Un argument rendu rejouable dans le shell : entre guillemets doubles dès qu'il contient autre chose que des caractères sûrs (ou qu'il est vide). */
-const doubleQuoted = (arg: string): string => (/^[A-Za-z0-9_@%+=:,./-]+$/.test(arg) ? arg : `"${arg.replace(/(["\\$`])/g, '\\$1')}"`);
-
-/**
- * La reprise d'une vague SANS ses `--replay` (L554) : un `--replay` refusé fait sortir toute la reprise en 2 ; cette ligne nomme la commande qui reprend le reste. Chaîne vide quand `--replay` était la seule option
- * (rien d'autre à reprendre). `--answer` prend deux valeurs (un `--answer` incomplet n'est pas reproduit), les arguments à espaces sont entre guillemets, `--resume` une vague facultative, `--wave` une vague.
- */
-export function resumeWithoutReplay(waveId: string, argv: string[]): string {
-  const rest: string[] = [];
-  for (let i = 0; i < argv.length; i++) {
-    const t = argv[i]!;
-    if (t === '--wave' || t === '--replay') i++;
-    else if (t === '--resume') {
-      const next = argv[i + 1];
-      if (next !== undefined && !next.startsWith('-') && !LOT_LIKE.test(next)) i++;
-    } else if (t === '--answer') {
-      const [key, text] = [argv[i + 1], argv[i + 2]];
-      i += 2;
-      if (key !== undefined && text !== undefined) rest.push(t, doubleQuoted(key), doubleQuoted(text));
-    } else rest.push(doubleQuoted(t));
-  }
-  return rest.length ? resumeCommand(waveId, ...rest) : '';
-}
-
-/** Les refus d'une reprise, suivis (quand l'un d'eux vise un `--replay`) de la ligne qui nomme la reprise sans `--replay` (L554). */
-export function withReplayHint(refusals: string[], waveId: string, argv: string[]): string[] {
-  const without = refusals.some((r) => r.startsWith('--replay ')) ? resumeWithoutReplay(waveId, argv) : '';
-  return without ? [...refusals, `un --replay refusé refuse toute la reprise : la reprise sans --replay : ${without}`] : refusals;
-}
 
 /** Les repères que le geste porte quand la sortie ne donne pas la valeur (L556) : jamais un identifiant inventé. */
 const WAVE_MARK = '<vague>';

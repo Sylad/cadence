@@ -380,11 +380,6 @@ export function restorePaths(root: string, paths: string[]): void {
   }
 }
 
-/** Chemin du verrou de l'index de `repo` (`<git-dir>/index.lock`, celui du worktree s'il en est un). */
-export function indexLockPath(repo: string): string {
-  return resolve(repo, git(repo, ['rev-parse', '--git-path', 'index.lock']).trim());
-}
-
 /** Un fichier SUIVI est-il modifié (indexé ou non) ? Les fichiers non suivis ne comptent pas : un commit à chemins explicites ne les embarque pas. `except` : chemins qu'on ne compte pas. */
 export function hasTrackedChanges(cwd: string, except: string[] = []): boolean {
   return git(cwd, ['status', '--porcelain', '--untracked-files=no', '--', '.', ...except.map((f) => `:(exclude)${f}`)]).trim() !== '';

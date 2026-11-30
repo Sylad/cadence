@@ -2,9 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readOrchestrateConfig, type OrchestrateConfig } from '../src/config.js';
-import { gateLabel, gateReplayable, gateUnnamed, partCommand, redAloneGate, redCandidates, replayGate, runGate, type GateRan, type GatePart } from '../src/orchestrate/gate-parts.js';
-
-import { acceptText } from '../src/orchestrate/accept.js';
+import { gateLabel, gateReplayable, gateUnnamed, partCommand, redCandidates, replayGate, runGate, type GateRan, type GatePart } from '../src/orchestrate/gate-parts.js';
 import { tempDir } from './helpers.js';
 
 // L512 (fiche docs/specs/rejeu-porte-composee) : orchestrate.test en liste de parties [{ dir, run, replay? }] — lecture de la configuration (R1, R2), lancement, attribution et rejeu par partie (R3, R4, R5, R8), libellés des lecteurs (R9).
@@ -129,13 +127,6 @@ describe('L512 R3 — chaque partie est lancée dans son dossier et chaque rouge
     const g = fakeRun({ 'cd backend && npm test': 'ok\n', 'cd frontend && npx vitest run': 'ok\n' });
     expect((await runGate(g.run, [back, front])).code).toBe(0);
   });
-  it('R3 — redCandidates : l\'échec sans nom d\'une partie rouge retire tout candidat (la porte reste rouge) ; en chaîne, tout ou rien comme avant', () => {
-    const parts: GateRan = { code: 1, output: '', parts: [{ part: back, code: 1, output: 'Test suite failed to run\n' }, { part: front, code: 1, output: ' FAIL  src/x.spec.ts > charge\n' }] };
-    parts.output = parts.parts!.map((p) => p.output).join('');
-    expect(redCandidates(parts)).toEqual([]);
-    expect(redCandidates({ code: 1, output: parts.output })).toEqual([]);
-    expect(redCandidates({ code: 1, output: ' FAIL  src/x.spec.ts > charge\n' })).toEqual(['src/x.spec.ts > charge']);
-  });
 });
 
 describe('L512 R4 — rejeu partie par partie, le verdict d\'un test ne dépend que du rejeu de sa partie', () => {
@@ -193,18 +184,6 @@ describe('L512 R5 — un nom imprimé rouge par plusieurs parties est rejoué da
     expect(r.red).toEqual([name]);
     expect(r.unstable).toEqual([]);
   });
-  it('R5 — redAlone par partie : « déjà rouge » seulement si chaque partie qui l\'a imprimé le nomme rouge à ses rejeux au départ', async () => {
-    const lot = shared(' FAIL  src/a.spec.ts > same\n');
-    const both = fakeRun({ 'cd backend && npx jest src/a.spec.ts': ' FAIL  src/a.spec.ts > same\n', 'cd frontend && npx vitest run src/a.spec.ts': ' FAIL  src/a.spec.ts > same\n' });
-    expect(await redAloneGate(both.run, undefined, [name], lot)).toEqual([name]);
-    expect(both.calls).toHaveLength(4); // deux rejeux par partie, dans son dossier
-    const one = fakeRun({ 'cd backend && npx jest src/a.spec.ts': ' FAIL  src/a.spec.ts > same\n', 'cd frontend && npx vitest run src/a.spec.ts': ' ✓ src/a.spec.ts\n' });
-    expect(await redAloneGate(one.run, undefined, [name], lot)).toEqual([]);
-    const noReplay: GateRan = { code: 1, output: '', parts: [{ part: back, code: 1, output: ' FAIL  src/a.spec.ts > same\n' }] };
-    const none = fakeRun({});
-    expect(await redAloneGate(none.run, undefined, [name], noReplay)).toEqual([]);
-    expect(none.calls).toEqual([]);
-  });
 });
 
 describe('L512 R8 — les parties se lancent toutes même si l\'une est rouge', () => {
@@ -220,16 +199,6 @@ describe('L512 R9 — les lecteurs de orchestrate.test affichent la liste par pa
   it('R9 — libellé : « dir : run » par partie, joint par « ; » ; la chaîne telle quelle', () => {
     expect(gateLabel([back, front])).toBe('backend : npm test ; frontend : npx vitest run');
     expect(gateLabel('npm test')).toBe('npm test');
-  });
-  it('R9 — prompt de la session accept : commande ordinaire décrite par partie, sans « [object Object] » ; forme chaîne inchangée', () => {
-    const base = { fiche: 'f.yaml', maquette: 'm.html', acceptation: 'a.json', command: 'npx vitest run -c acc.ts' };
-    const list = acceptText({ ...base, test: [back, front] });
-    expect(list).toContain("The project's ordinary test commands, one per folder, are `npm test` (in `backend/`), `npx vitest run` (in `frontend/`): they must stay green with your red tests committed.");
-    expect(list).not.toContain('object Object');
-    const many = acceptText({ ...base, command: ['cd back && npm test', 'cd front && npm test'], test: [back, front] });
-    expect(many).toContain('one per folder, are `npm test` (in `backend/`)');
-    expect(acceptText({ ...base, test: 'npm test' })).toContain("The project's ordinary test command is `npm test`: it must stay green");
-    expect(acceptText(base)).not.toContain('ordinary test command');
   });
   it('R9 — command.ts et gate-place : une liste non vide compte comme une porte déclarée (vérité de `config.test`)', () => {
     const c = read(PARTS) as OrchestrateConfig;

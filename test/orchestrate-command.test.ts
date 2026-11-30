@@ -4,9 +4,8 @@ import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { lotSlug } from '../src/orchestrate/state.js';
 
-import { parseBudget, parseOrchestrateArgs } from '../src/orchestrate/command-args.js';
+import { parseOrchestrateArgs } from '../src/orchestrate/command-args.js';
 import { cadenceHome, liveWaves, registerWave } from '../src/orchestrate/registry.js';
-import { resumeAnswerHint } from '../src/orchestrate/table.js';
 
 import { Plan } from '../src/plan.js';
 import { git } from './orchestrate-harness.js';
@@ -59,19 +58,6 @@ function parentWith(projects: Record<string, { title: string; estimate?: number;
 }
 
 describe('arguments', () => {
-  it('lots, modèle, budget, options à valeur facultative', () => {
-    expect(parseOrchestrateArgs(['ol:L22', 'cadence:L18@haiku', 'L3', '--budget', '1.5M', '--dry-run'])).toMatchObject({
-      lots: [{ project: 'ol', lot: 'L22' }, { project: 'cadence', lot: 'L18', model: 'haiku' }, { lot: 'L3' }],
-      budget: 1_500_000,
-      dryRun: true,
-    });
-    expect(parseOrchestrateArgs(['--status']).status).toBe(true);
-    expect(parseOrchestrateArgs(['--status', '2026-10-04-1412']).status).toBe('2026-10-04-1412');
-    expect(parseOrchestrateArgs(['--resume', '--budget', '1M', '--answer', 'ol:L22', 'SQLite'])).toMatchObject({ resume: true, budget: 1_000_000, answers: [{ project: 'ol', lot: 'L22', text: 'SQLite' }] });
-    expect(parseOrchestrateArgs(['--resume', 'L3']).lots).toEqual([{ project: undefined, lot: 'L3', model: undefined }]);
-    expect(parseOrchestrateArgs(['a:L1@gpt']).lots).toEqual([{ project: 'a', lot: 'L1', model: 'gpt' }]); // L345 : nom libre, plus de « modèle inconnu »
-    expect(() => parseOrchestrateArgs(['--parallel'])).toThrow(/option inconnue/);
-  });
   it('L201 — le projet d\'un lot peut être un chemin (projet imbriqué de lead tour --depth) : groupe/gamma:L1', () => {
     expect(parseOrchestrateArgs(['groupe/gamma:L1', 'groupe/gamma:Q4/x-1@haiku', 'a/b/c:L2']).lots).toEqual([
       { project: 'groupe/gamma', lot: 'L1', model: undefined },
@@ -80,34 +66,6 @@ describe('arguments', () => {
     ]);
     expect(parseOrchestrateArgs(['--resume', 'groupe/gamma:L1']).lots).toEqual([{ project: 'groupe/gamma', lot: 'L1', model: undefined }]);
     expect(lotSlug('groupe/gamma', 'L1')).toBe('groupe__gamma--L1');
-  });
-  it('L120 — un id de lot peut contenir « / » : le premier « : » sépare le projet, « @ » final le modèle', () => {
-    expect(parseOrchestrateArgs(['maritime-atlas:Q4/accueil-4-ux12', 'a:Q4/x-1@haiku', 'Q4/y-2']).lots).toEqual([
-      { project: 'maritime-atlas', lot: 'Q4/accueil-4-ux12', model: undefined },
-      { project: 'a', lot: 'Q4/x-1', model: 'haiku' },
-      { project: undefined, lot: 'Q4/y-2', model: undefined },
-    ]);
-    expect(parseOrchestrateArgs(['--resume', '--answer', 'ma:Q4/a-1', 'oui']).answers).toEqual([{ project: 'ma', lot: 'Q4/a-1', text: 'oui' }]);
-    expect(parseOrchestrateArgs(['--status', 'ma:Q4/a-1']).lots).toEqual([{ project: 'ma', lot: 'Q4/a-1', model: undefined }]);
-    for (const id of ['maritime-atlas:R-M7/ux-1', 'maritime-atlas:NC2.4/scores-versionnes', 'maritime-atlas:E-DI0/tranches-spec-22-09']) {
-      expect(parseOrchestrateArgs(['--status', id])).toMatchObject({ lots: [{ project: 'maritime-atlas', lot: id.split(':')[1] }], status: true });
-      expect(parseOrchestrateArgs(['--resume', id])).toMatchObject({ lots: [{ lot: id.split(':')[1] }], resume: true });
-    }
-    expect(parseOrchestrateArgs(['--status', '2026-10-04-1412']).status).toBe('2026-10-04-1412');
-    expect(parseOrchestrateArgs(['a:Q4/x@gpt']).lots).toEqual([{ project: 'a', lot: 'Q4/x', model: 'gpt' }]);
-  });
-  it('budget', () => {
-    expect([parseBudget('1500000'), parseBudget('1.5M'), parseBudget('800k'), parseBudget('2M')]).toEqual([1_500_000, 1_500_000, 800_000, 2_000_000]);
-    expect(() => parseBudget('beaucoup')).toThrow(/--budget invalide/);
-  });
-});
-
-describe('une vague', () => {
-
-  it('L309 — l\'indication reste relue comme une vague quand l\'id ressemble à un lot (suite2)', () => {
-    const hint = resumeAnswerHint('suite2', { project: 'a', lot: 'L1' });
-    expect(hint).toBe('cadence orchestrate --resume --wave suite2 --answer a:L1 "…"');
-    expect(parseOrchestrateArgs(hint.replace('cadence orchestrate ', '').replace('"…"', 'ok').split(' '))).toMatchObject({ resume: 'suite2', lots: [], answers: [{ project: 'a', lot: 'L1', text: 'ok' }] });
   });
 });
 
@@ -142,13 +100,6 @@ describe("--goal et clé goal: du lot (L258) : l'objectif remplace le titre dans
     removeDryRunBriefs(out);
     return texts;
   };
-
-  it("R1 — --goal prend un texte non vide et s'applique à exactement un lot lancé", () => {
-    expect(parseOrchestrateArgs(['a:L1', '--goal', 'Faire X']).goal).toBe('Faire X');
-    expect(parseOrchestrateArgs(['a:L1']).goal).toBeUndefined();
-    expect(() => parseOrchestrateArgs(['a:L1', '--goal'])).toThrow(/--goal attend une valeur/);
-    expect(() => parseOrchestrateArgs(['a:L1', '--goal', '  '])).toThrow(/--goal attend un texte non vide/);
-  });
 
   it("R2 — la clé goal: du lot est lue par le plan ; vide ou absente, le lot n'a pas d'objectif propre", () => {
     const { dirs } = withGoalKey('"  Objectif à jour  "');

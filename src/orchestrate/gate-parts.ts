@@ -17,7 +17,7 @@ export interface GatePart {
 /** `orchestrate.test` : une commande (comme avant) ou une liste de parties. */
 export type GateTest = string | GatePart[];
 
-export type Runner = (command: string) => Promise<{ code: number; output: string }>;
+type Runner = (command: string) => Promise<{ code: number; output: string }>;
 
 /** Le résultat d'une partie : ce que son lanceur a imprimé, d'où ses rouges sont lus. */
 export interface PartRan {
@@ -57,26 +57,6 @@ export function checkTestRelated(test: GateTest | undefined, related: string | u
   if (isParts(test)) throw bad('testRelated : refusé quand orchestrate.test est une liste de parties : le lot ne joue alors que la suite complète');
 }
 
-/**
- * `[npx ]vitest run[ options]` : l'unique forme dont la commande liée se dérive (L590, R13). Chaque option commence par `-` (`--reporter=dot`, `--maxWorkers=$N`) et n'a ni `;`, `|`, `&`, redirection ni accent grave
- * (`isComposedGate` écarte déjà `&&`, `||` et les parenthèses). Un mot sans tiret (`vitest run test/unit`, `--reporter dot`) est un filtre positionnel ou en passe pour un : rien n'est dérivé, car repris dans
- * `vitest related --run … {files}` il deviendrait un fichier « lié » de plus et la porte jouerait des tests que `orchestrate.test` écarte, absents de la ligne de base (revue du 05-11).
- */
-const VITEST_RUN = /^(npx\s+)?vitest\s+run((?:\s+-[^\s;|&<>`]+)*)$/;
-
-/**
- * La commande des tests liés aux fichiers modifiés (L590) : `orchestrate.testRelated` s'il est déclaré ; sinon, dérivée d'une `orchestrate.test` en chaîne simple `[npx ]vitest run[ options]` (options à tiret seulement)
- * (`[npx ]vitest related --run[ options] {files}`) ; null pour toute autre forme (parties, composée, `npm test`, un filtre positionnel `vitest run test/unit`…) : la porte joue alors la suite complète. `{files}` reste à remplacer (`withFiles`).
- */
-export function relatedCommand(test: GateTest | undefined, related: string | undefined): string | null {
-  if (related) return related;
-  if (test === undefined || isParts(test) || isComposedGate(test)) return null;
-  const m = VITEST_RUN.exec(test);
-  if (!m) return null;
-  const options = m[2]!.trim();
-  return `${m[1] ?? ''}vitest related --run${options ? ` ${options}` : ''} {files}`;
-}
-
 /** La commande liée avec ses fichiers : chacun protégé pour le shell, séparés par des espaces. */
 export const withFiles = (template: string, files: string[]): string => template.replaceAll('{files}', () => files.map(shellArg).join(' '));
 
@@ -112,14 +92,6 @@ export function gateUnnamed(ran: GateRan): boolean {
 /** Les rouges nommés de la porte du LOT, candidats au rejeu seul : vide dès que la porte a un échec sans test nommé (`gateUnnamed`), en chaîne comme en parties — rien n'excuse alors le lot. */
 export function redCandidates(ran: GateRan): string[] {
   return gateUnnamed(ran) ? [] : failedTests(ran.output);
-}
-
-/**
- * Les rouges nommés de la LIGNE DE BASE, candidats au rejeu seul : là, rejouer retire des excuses (un rouge de charge du départ ne doit pas excuser une vraie régression du lot), donc chaque partie est jugée pour elle-même :
- * une partie rouge sans test nommé au départ ne retient que ses propres rouges (aucun), les noms des autres parties sont rejoués par leur partie (`perPart`). Forme chaîne : comme avant (tout ou rien).
- */
-export function baselineCandidates(ran: GateRan): string[] {
-  return ran.parts ? failedTests(ran.output) : redCandidates(ran);
 }
 
 /** Par partie rouge, les noms de `names` qu'elle a imprimés et le verdict de `judge` sur eux seuls ; null (rien de prouvable) pour une partie sans `replay` ou à échec sans nom. */

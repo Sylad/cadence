@@ -18,7 +18,7 @@ export interface Partage {
 type Regle = { id?: unknown; tests?: unknown };
 
 /** Le lot jugé : son acceptation (`path`, lue en `a`), sa fiche, le texte de ses fichiers de tests et, s'il est donné, ce qui permet de voir la fiche partagée. */
-export interface Jugement {
+interface Jugement {
   repo: string;
   path: string;
   a: Acceptation;

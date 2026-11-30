@@ -1,9 +1,9 @@
-import { chmodSync, existsSync, lstatSync, readdirSync, statSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { execFile, execFileSync } from 'node:child_process';
+import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFile } from 'node:child_process';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import { readOrchestrateConfig } from '../config.js';
-import { gitCommonDir, gitRoot, hooksDir, indexLockPath } from '../git.js';
+import { gitCommonDir, gitRoot, hooksDir } from '../git.js';
 import { GATE_PRE_PUSH_MARK, hasRafPrePush, WAVE_PRE_PUSH_MARK } from '../hook.js';
 
 const MARK = WAVE_PRE_PUSH_MARK;
@@ -165,49 +165,6 @@ function removePlaywrightExclude(repo: string): void {
 }
 
 /**
- * Supprime les fichiers NON SUIVIS de `.playwright-mcp/` (jamais un fichier suivi) ; le dossier part quand il est vide.
- * Jamais de lien suivi : racine ou entrée qui est un lien symbolique n'est pas parcourue (l'entrée est retirée elle-même,
- * la racine reste), et une racine ou un ancêtre suivi par git n'est pas parcouru (`ls-files` renvoie alors le chemin lui-même).
- */
-export function cleanPlaywrightOutput(repo: string): void {
-  const root = gitRoot(repo);
-  if (!root) return;
-  const dir = join(root, PW_DIR);
-  let st;
-  try {
-    st = lstatSync(dir);
-  } catch {
-    return;
-  }
-  if (st.isSymbolicLink() || !st.isDirectory()) return;
-  let tracked: string[];
-  try {
-    tracked = execFileSync('git', ['ls-files', '-z', '--', PW_DIR], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
-  } catch {
-    return;
-  }
-  if (tracked.includes(PW_DIR)) return;
-  const keeps = (r: string) => tracked.some((t) => t === r || t.startsWith(`${r}/`) || r.startsWith(`${t}/`));
-  const walk = (d: string, rel: string): boolean => {
-    let empty = true;
-    for (const e of readdirSync(d, { withFileTypes: true })) {
-      const r = `${rel}/${e.name}`;
-      const full = join(d, e.name);
-      if (keeps(r)) {
-        // suivi, ou ancêtre d'un suivi : un dossier est parcouru pour ses entrées non suivies, un fichier ou un lien reste
-        if (e.isDirectory() && !tracked.includes(r)) walk(full, r);
-        empty = false;
-      } else if (lstatSync(full).isDirectory()) {
-        if (!walk(full, r)) empty = false;
-      } else rmSync(full, { force: true }); // fichier ou lien : retiré lui-même, jamais suivi
-    }
-    if (empty) rmSync(d, { recursive: true, force: true });
-    return empty;
-  };
-  walk(dir, PW_DIR);
-}
-
-/**
  * Pose le hook pre-push temporaire. Refus (raison) quand un autre hook pre-push existe : le remplacer
  * modifierait un fichier suivi (husky) ou sauterait une règle du projet. Un hook laissé par une vague
  * interrompue (même marque) est simplement remplacé. Un hook qui porte le bloc durable de `raf hook install` (L766 r1) est gardé tel quel.
@@ -296,7 +253,7 @@ export function guardPresent(repo: string): boolean {
 }
 
 /** Ce qui change quand une session pousse : la référence amont locale et les têtes du dépôt distant. */
-export interface Snapshot {
+interface Snapshot {
   head: string | null;
   /** `git status --porcelain` des fichiers suivis. */
   tracked: string[];
@@ -339,49 +296,6 @@ export async function snapshot(repo: string, opts: { remote?: boolean } = {}): P
   };
 }
 
-/**
- * Écart de la référence amont ou du dépôt distant depuis `before` : un push est parti.
- * La référence amont n'est comparée que si c'est la même branche amont des deux côtés : un `git checkout <sha>` (HEAD
- * détaché, plus d'amont) ou un changement de branche déplace le HEAD, pas origin (L214) ; le dépôt distant reste juge.
- */
-export function pushed(before: Snapshot, after: Snapshot): boolean {
-  if (before.upstreamRef !== null && before.upstreamRef === after.upstreamRef && before.upstream !== after.upstream) return true;
-  return before.remote !== null && after.remote !== null && before.remote !== after.remote;
-}
-
-/** Une branche du dépôt distant qui a bougé pendant une session : `from` null pour une branche créée. */
-export interface RemoteAdvance {
-  ref: string;
-  from: string | null;
-  to: string;
-}
-
-const heads = (remote: string): Map<string, string> => new Map(remote.split('\n').flatMap((l) => (/^[0-9a-f]{40}\t\S+$/.test(l) ? [[l.slice(41), l.slice(0, 40)] as const] : [])));
-
-/**
- * Les branches distantes qui ont avancé ou été créées entre `before` et `after` (L352). null quand le détail n'est pas lisible
- * (un `ls-remote` manquant), quand une branche a disparu ou quand rien n'a bougé sur le distant : seul un push qui ne fait
- * qu'avancer ou créer des branches peut être celui du lead.
- */
-export function remoteAdvances(before: Snapshot, after: Snapshot): RemoteAdvance[] | null {
-  if (before.remote === null || after.remote === null) return null;
-  const was = heads(before.remote);
-  const now = heads(after.remote);
-  if ([...was.keys()].some((ref) => !now.has(ref))) return null;
-  const moved = [...now].filter(([ref, sha]) => was.get(ref) !== sha).map(([ref, to]) => ({ ref, from: was.get(ref) ?? null, to }));
-  return moved.length > 0 ? moved : null;
-}
-
-/** Processus git en cours sur la machine ; null quand `ps` n'est pas lisible. */
-export function gitProcessRunning(): boolean | null {
-  try {
-    const out = execFileSync('ps', ['-A', '-o', 'comm='], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10_000 });
-    return out.split('\n').some((l) => l.trim() === 'git');
-  } catch {
-    return null;
-  }
-}
-
 /** Durée à la minute : « 12 min », « 5 h 10 min », « 2 j 3 h ». */
 export function longDuration(ms: number): string {
   const m = Math.max(0, Math.floor(ms / 60_000));
@@ -389,25 +303,4 @@ export function longDuration(ms: number): string {
   const h = Math.floor(m / 60);
   if (h < 24) return `${h} h ${String(m % 60).padStart(2, '0')} min`;
   return `${Math.floor(h / 24)} j ${h % 24} h`;
-}
-
-/**
- * Un `index.lock` dans `repo` (L385) : tout commit y échoue, dont celui du plan au démarrage d'un lot, et le plan resterait modifié pour le lot suivant.
- * Rend le refus (âge du verrou, processus git en cours ou non, commande pour le retirer), null s'il n'y en a pas. `gitRunning` : null = illisible.
- */
-export function indexLockRefusal(repo: string, now: Date, gitRunning: () => boolean | null): string | null {
-  let lock: string;
-  let mtime: Date;
-  try {
-    lock = indexLockPath(repo);
-    mtime = statSync(lock).mtime;
-  } catch {
-    return null;
-  }
-  const hhmm = `${String(mtime.getHours()).padStart(2, '0')}:${String(mtime.getMinutes()).padStart(2, '0')}`;
-  const seen = `.git/index.lock présent depuis ${hhmm} (${longDuration(now.getTime() - mtime.getTime())})`;
-  const running = gitRunning();
-  if (running === true) return `${seen}, un processus git tourne : attendre sa fin, puis relancer`;
-  const state = running === false ? 'aucun processus git en cours : verrou périmé' : 'processus git non vérifiable (ps illisible) : vérifier qu\'aucun ne tourne';
-  return `${seen}, ${state} ; le retirer avec \`rm ${lock}\` puis relancer`;
 }

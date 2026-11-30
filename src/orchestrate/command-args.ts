@@ -7,7 +7,7 @@ import { resumeCommand } from './table.js';
 /** Sessions simultanées, toutes vagues confondues (`--max-sessions`, ou CADENCE_MAX_SESSIONS). */
 export const DEFAULT_MAX_SESSIONS = 2;
 
-export interface Args {
+interface Args {
   /** Interne (L553) : posé par la reprise, jamais lu de la ligne de commande — les dépôts tenus par une autre vague vivante (la porteuse, par dépôt) où elle n'intègre que ; `execute` n'y prend ni verrou ni garde de push tant que cette vague les tient, et les prend à son compte dès qu'elle les libère (`WaveCtx.claimRepo`). */
   shared?: ReadonlyMap<string, { wave: string; pid: number }>;
   lots: { project?: string; lot: string; model?: AnyModel }[];
@@ -58,7 +58,7 @@ export interface Args {
 }
 
 /** `1500000`, `1.5M`, `800k`. */
-export function parseBudget(text: string): number {
+function parseBudget(text: string): number {
   const m = /^(\d+(?:[.,]\d+)?)\s*([kKmM]?)$/.exec(text.trim());
   if (!m) throw new RafError(`--budget invalide : ${text} (1500000, 1.5M, 800k)`);
   const n = Number(m[1].replace(',', '.')) * ({ '': 1, k: 1e3, m: 1e6 }[m[2].toLowerCase() as '' | 'k' | 'm']);
@@ -72,7 +72,7 @@ export function parseMaxSessions(text: string, what = '--max-sessions'): number 
 }
 
 // une vague (2026-10-04-1412) n'a ni « : » ni « / » : leur présence désigne un lot, quel que soit son motif (R-M7/ux-1)
-export const LOT_LIKE = /^(?:[\w.-]+(?:\/[\w.-]+)*:[\w.-][\w./-]*|[\w.-]+\/[\w./-]*|[A-Za-z]+\d+)(?:@[\w.-]+)?$/;
+const LOT_LIKE = /^(?:[\w.-]+(?:\/[\w.-]+)*:[\w.-][\w./-]*|[\w.-]+\/[\w./-]*|[A-Za-z]+\d+)(?:@[\w.-]+)?$/;
 
 function lotArg(text: string): { project?: string; lot: string; model?: AnyModel } {
   // le premier « : » sépare le projet du lot, un « @ » final le modèle ; le lot garde ses « / » (L120), le projet peut être un chemin depuis le dossier (`groupe/gamma`, projet imbriqué de lead tour --depth, L201)

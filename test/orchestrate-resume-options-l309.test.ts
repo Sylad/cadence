@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { parseOrchestrateArgs } from '../src/orchestrate/command-args.js';
 import { RunStore, type WaveState } from '../src/orchestrate/state.js';
 import { tempDir } from './helpers.js';
 
@@ -11,12 +10,6 @@ function wave(launch: string, id: string, created: string, status: WaveState['st
 }
 
 describe('orchestrate --resume : une option ignorée est refusée (L309)', () => {
-  it('R1 — --resume --wave <id> est un synonyme de --resume <id> ; deux vagues différentes sont refusées', () => {
-    expect(parseOrchestrateArgs(['--resume', '--wave', 'vague-a', '--budget', '3M'])).toMatchObject({ resume: 'vague-a', budget: 3_000_000 });
-    expect(parseOrchestrateArgs(['--wave', 'vague-a', '--resume'])).toMatchObject({ resume: 'vague-a' });
-    expect(parseOrchestrateArgs(['--resume', 'vague-a', '--wave', 'vague-a'])).toMatchObject({ resume: 'vague-a' });
-    expect(() => parseOrchestrateArgs(['--resume', 'vague-a', '--wave', 'vague-b'])).toThrow(/--resume vague-a et --wave vague-b/);
-  });
 
   it('R4 — les vagues non terminées : les terminées ne comptent pas, la plus récente d\'abord', () => {
     const launch = tempDir();

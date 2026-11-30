@@ -11,7 +11,7 @@ export interface NoTestGate {
 const NPM_PLACEHOLDER = /no test specified/i;
 
 /** La commande de test que le dépôt laisse deviner : `scripts.test` de package.json, pytest de pyproject.toml, pom.xml ; null sinon. */
-export function probableTestCommand(repo: string): string | null {
+function probableTestCommand(repo: string): string | null {
   const pkg = join(repo, 'package.json');
   if (existsSync(pkg)) {
     try {

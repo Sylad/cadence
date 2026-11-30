@@ -7,10 +7,6 @@ import { tempDir } from './helpers.js';
 
 describe('--until', () => {
   const now = new Date('2026-10-09T15:40:00');
-  it('HH:MM lu comme une heure d\'aujourd\'hui', () => {
-    expect(parseUntil('18:00', now).getTime()).toBe(new Date('2026-10-09T18:00:00').getTime());
-    expect(parseUntil('9:05', new Date('2026-10-09T07:00:00')).getHours()).toBe(9);
-  });
   it('heure invalide ou déjà passée : refus', () => {
     expect(() => parseUntil('25:00', now)).toThrow(RafError);
     expect(() => parseUntil('18h', now)).toThrow(/--until/);

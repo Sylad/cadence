@@ -1,11 +1,6 @@
 import { basename } from 'node:path';
-import { RafError } from '../plan.js';
-import { findProjects, isProject as isLeadProject } from '../lead.js';
-import { freeLine, readyFree } from '../ready-free.js';
 import { cadenceHome, expiredHolds, freeSlots, liveHolds, liveRuns, liveSlots, liveWaves, outsideSessions } from './registry.js';
 import { longDuration } from './guard.js';
-import { RunStore, type LotState } from './state.js';
-import { resumeCommand } from './table.js';
 import { DEFAULT_MAX_SESSIONS, parseMaxSessions } from './command-args.js';
 import { appliedCap, readLeadCap } from './plafond-lead.js';
 
@@ -26,11 +21,6 @@ export function configuredCap(env: Record<string, string | undefined>, flag?: nu
   } catch {
     return DEFAULT_MAX_SESSIONS;
   }
-}
-
-export function duration(ms: number): string {
-  const s = Math.round(ms / 1000);
-  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
 }
 
 /**
@@ -64,20 +54,4 @@ export function expiredHoldLines(now = new Date()): string[] {
     const age = Number.isFinite(since) ? `inscrite depuis ${longDuration(now.getTime() - since)}, ` : '';
     return `⚠ session du lead échue : ${h.label} (${age}échue depuis ${longDuration(now.getTime() - Date.parse(h.expires))}) — la reprendre (cadence lead hold ${h.label} --ttl <minutes>) ou l'arrêter (cadence lead release ${h.label})`;
   });
-}
-
-/** `--continue` (L252) : la ligne des lots prêts dont aucune ressource n'est prise par un lot en cours ni par une vague, sans les lots du premier tirage `drawn` ni les ressources qu'ils tiennent. Vide si aucun. */
-export function freeLines(launch: string, drawn: LotState[]): string[] {
-  const dirs = isLeadProject(launch) ? [launch] : findProjects(launch);
-  const free = readyFree(dirs, cadenceHome(), drawn);
-  const line = freeLine(dirs.filter((d) => free.has(d)).map((d) => ({ project: basename(d), free: free.get(d)! })), 60);
-  return line ? [line] : [];
-}
-
-/** La seule vague non terminée du dossier (L309) ; plusieurs : refus qui les liste, aucune : refus (jamais le choix silencieux de la plus récente). */
-export function singleUnfinished(launch: string): RunStore {
-  const open = RunStore.unfinished(launch);
-  if (open.length === 0) throw new RafError('aucune vague à reprendre dans ce dossier');
-  if (open.length > 1) throw new RafError(`plusieurs vagues non terminées dans ce dossier, laquelle reprendre ?\n${open.map((s) => `  ${s.id} (${s.readWave()?.status ?? 'illisible'}, lancée ${s.readWave()?.created ?? '?'})`).join('\n')}\nreprise : ${resumeCommand('<vague>')}`);
-  return open[0];
 }

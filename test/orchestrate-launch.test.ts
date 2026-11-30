@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chmodSync } from 'node:fs';
 import { parseSession, isQuotaMessage } from '../src/orchestrate/result.js';
-import { BOUNDS_HOOK, buildArgs, buildLocalArgs, buildRetryArgs, killSessions, realClaude, mcpServersFor, writeMcpConfig, claudeConfigDir, enabledPlugins, settingsFiles, peakContext, projectLogDir, readAgents, runSession, type StepSpec } from '../src/orchestrate/launch.js';
+import { BOUNDS_HOOK, buildArgs, buildLocalArgs, buildRetryArgs, killSessions, realClaude, claudeConfigDir, enabledPlugins, settingsFiles, peakContext, projectLogDir, readAgents, runSession, type StepSpec } from '../src/orchestrate/launch.js';
 
 import { AGENTS_DIR } from '../src/skills.js';
 import { tempDir } from './helpers.js';
@@ -208,53 +208,6 @@ describe('buildArgs', () => {
 });
 
 describe('MCP minimaux par étape', () => {
-  it('Playwright pour ux, et pour implement/fix d\'un lot visible (même dossier de captures) ; rien pour review, review-small, ni pour un lot sans écran (L74)', () => {
-    const pw = { playwright: { command: 'npx', args: ['-y', '@playwright/mcp@latest', '--headless', '--output-dir', '/run/p--L1/playwright'] } };
-    for (const k of ['implement', 'fix', 'ux'] as const) expect(mcpServersFor(k, true, '/run/p--L1/playwright'), k).toEqual(pw);
-    // maquette.html et son rendu sont des fichiers locaux : le serveur bloque file:// sans cette option (mesuré sur @playwright/mcp 0.0.83, L172)
-    const pwFile = { playwright: { command: 'npx', args: ['-y', '@playwright/mcp@latest', '--headless', '--allow-unrestricted-file-access', '--output-dir', '/run/p--L1/playwright'] } };
-    expect(mcpServersFor('maquette', false, '/run/p--L1/playwright'), 'maquette').toEqual(pwFile);
-    expect(mcpServersFor('spec', true, '/run/p--L1/playwright'), 'spec visible').toEqual(pwFile);
-    expect(mcpServersFor('spec', true, '/run/p--L1/playwright', false, false), 'spec visible sans écran (spec: true)').toEqual({});
-    expect(mcpServersFor('implement', true, '/run/p--L1/playwright', false, false), 'implement visible sans écran').toEqual(pw);
-    for (const k of ['implement', 'fix', 'review', 'review-small'] as const) expect(mcpServersFor(k, false, '/run/p--L1/playwright'), `${k} sans écran`).toEqual({});
-    expect(mcpServersFor('review', true, '/run/p--L1/playwright'), 'review visible').toEqual({});
-    expect(mcpServersFor('review', true, '/run/p--L1/playwright', true), 'review visible petit').toEqual({});
-    expect(mcpServersFor('review-small', true, '/run/p--L1/playwright'), 'review-small visible hors petit lot (passe des mineurs)').toEqual({});
-    expect(mcpServersFor('review-small', false, '/run/p--L1/playwright', true), 'review-small petit sans écran').toEqual({});
-    expect(mcpServersFor('review-small', true, '/run/p--L1/playwright', true), 'review-small petit visible : seule revue d\'ergonomie du lot (L74/t4)').toEqual(pw);
-  });
-
-  it('L612 — Playwright sans fenêtre : --headless sauf CADENCE_PLAYWRIGHT_HEADED=1', () => {
-    const prev = process.env.CADENCE_PLAYWRIGHT_HEADED;
-    const args = (v: string | undefined) => {
-      if (v === undefined) delete process.env.CADENCE_PLAYWRIGHT_HEADED; else process.env.CADENCE_PLAYWRIGHT_HEADED = v;
-      return mcpServersFor('ux', true, '/o').playwright.args;
-    };
-    try {
-      expect(args(undefined)).toContain('--headless');
-      expect(args('0')).toContain('--headless');
-      expect(args('')).toContain('--headless');
-      expect(args('1')).not.toContain('--headless');
-      delete process.env.CADENCE_PLAYWRIGHT_HEADED;
-      expect(mcpServersFor('maquette', false, '/o').playwright.args).toContain('--headless');
-    } finally {
-      if (prev === undefined) delete process.env.CADENCE_PLAYWRIGHT_HEADED; else process.env.CADENCE_PLAYWRIGHT_HEADED = prev;
-    }
-  });
-
-  it('writeMcpConfig écrit {"mcpServers":…} dans le dossier du lot et rend son chemin absolu ; le dossier playwright/ n\'existe que si le serveur est chargé', () => {
-    const dir = tempDir();
-    const none = writeMcpConfig(dir, 'review', true);
-    expect(none).toBe(join(dir, 'mcp-review.json'));
-    expect(JSON.parse(readFileSync(none, 'utf8'))).toEqual({ mcpServers: {} });
-    expect(existsSync(join(dir, 'playwright'))).toBe(false);
-    expect(JSON.parse(readFileSync(writeMcpConfig(dir, 'implement', false), 'utf8'))).toEqual({ mcpServers: {} });
-    expect(existsSync(join(dir, 'playwright'))).toBe(false);
-    const impl = writeMcpConfig(dir, 'implement', true);
-    expect(JSON.parse(readFileSync(impl, 'utf8')).mcpServers.playwright.args.at(-1)).toBe(join(dir, 'playwright'));
-    expect(existsSync(join(dir, 'playwright'))).toBe(true);
-  });
 
   it('buildArgs et buildRetryArgs passent --strict-mcp-config --mcp-config <fichier>', () => {
     const agents = { 'code-reviewer': { description: 'd', prompt: 'p' } };

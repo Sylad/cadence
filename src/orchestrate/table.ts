@@ -3,8 +3,6 @@ import { planLoader } from '../config.js';
 export { resumeCommand } from './geste.js';
 import { gitRoot, isAncestor } from '../git.js';
 import { repoWork } from '../repos.js';
-import { quotaReset } from './result.js';
-import { resumeCommand } from './geste.js';
 import type { LotState } from './state.js';
 
 export const LABEL: Record<LotState['status'], string> = {
@@ -25,7 +23,7 @@ export const LABEL: Record<LotState['status'], string> = {
  * Contrairement à `gitCommitsOf`, une lecture impossible LÈVE : plan du projet illisible ou qui ne connaît pas le lot, dépôt qui n'est plus un dépôt
  * git. « Aucun commit » et « commits illisibles » ne se confondent pas ici : la garde de `deliver --sha` refuse le second.
  */
-export function gitCommitsIn(l: LotState, repo: string): string[] {
+function gitCommitsIn(l: LotState, repo: string): string[] {
   const plan = planLoader(l.repo)();
   if (!plan.lots().some((x) => x.id === l.lot)) throw new Error(`le plan de ${l.repo} ne connaît pas le lot ${l.lot}`);
   const neighbour = l.repo === repo ? undefined : (l.repos ?? []).find((r) => r.path === repo);
@@ -56,7 +54,7 @@ function planOnlyCommit(l: LotState, repo: string, sha: string): boolean {
 }
 
 /** Ce que la garde de `deliver --sha` a établi sur les lots de la vague : ceux qui empêchent de livrer, et ceux dont on n'a pu vérifier les commits. */
-export interface WaveGuard {
+interface WaveGuard {
   blocking: LotState[];
   unreadable: LotState[];
 }
@@ -87,19 +85,4 @@ export function blockingLots(lots: LotState[], repo: string, sha: string, ancest
     else if (!readable) guard.unreadable.push(l);
   }
   return guard;
-}
-
-/** La commande qui répond à une question (L309) : `resumeCommand` avec `--answer`. */
-export function resumeAnswerHint(waveId: string, l: Pick<LotState, 'project' | 'lot'>): string {
-  return resumeCommand(waveId, '--answer', `${l.project}:${l.lot}`, '"…"');
-}
-
-const two = (n: number) => String(n).padStart(2, '0');
-
-/** Le message de quota lisible : sans l'horodatage brut après « | », avec l'heure de remise locale quand il la donne. */
-export function quotaText(message: string): string {
-  const reset = quotaReset(message);
-  const text = message.trim().replace(/\|\d{9,}\s*$/, '').trim();
-  if (!reset) return text;
-  return `${text} — remise le ${reset.getFullYear()}-${two(reset.getMonth() + 1)}-${two(reset.getDate())} à ${two(reset.getHours())}:${two(reset.getMinutes())}`;
 }

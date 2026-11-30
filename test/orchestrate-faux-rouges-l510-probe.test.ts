@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { testDurationMs, timeoutLimits } from '../src/orchestrate/baseline.js';
-import { redAlone, replayRed } from '../src/orchestrate/workers.js';
+import { replayRed } from '../src/orchestrate/workers.js';
 
 import { renderTestsSansCode, testsSansCode } from '../src/corrections-sans-code.js';
 
@@ -71,34 +71,6 @@ describe('L510 probe — replayRed tight', () => {
     const r = await replayRed(async () => ({ code: 0, output: 'PASS src/a.test.ts\n  ✓ lent (4500 ms)\n' }), 'jest {files}', ['Suite › lent'], suite);
     expect(r.unstable).toEqual(['Suite › lent']);
     expect(r.tight).toEqual([{ test: 'Suite › lent', ms: 4500, limit: 5000 }]);
-  });
-});
-
-describe('L510 probe — redAlone', () => {
-  const run = (code: number, out: string) => async () => ({ code, output: out });
-  it('même test deux fois dans names : retenu (ou non), jamais deux fois', async () => {
-    const r = await redAlone(run(1, ' FAIL  a.test.ts > t\n'), 'v {files}', ['a.test.ts > t', 'a.test.ts > t'], '');
-    expect(new Set(r).size).toBe(r.length);
-  });
-  it('un nom de test à apostrophe est passé protégé à la commande', async () => {
-    const cmds: string[] = [];
-    await redAlone(async (c) => { cmds.push(c); return { code: 1, output: '' }; }, 'v {files}', ["it's.test.ts > t"], '');
-    expect(cmds[0]).toBe("v 'it'\\''s.test.ts'");
-  });
-  it('un rejeu qui lève : l\'erreur remonte (l\'appelant la rattrape)', async () => {
-    await expect(redAlone(async () => { throw new Error('boom'); }, 'v {files}', ['a.test.ts > t'], '')).rejects.toThrow('boom');
-  });
-  it('jest : le test est rejoué par son fichier lu dans la sortie', async () => {
-    const cmds: string[] = [];
-    const out = 'FAIL src/a.test.ts\n  ● Suite › t\n';
-    const r = await redAlone(async (c) => { cmds.push(c); return { code: 1, output: 'FAIL src/a.test.ts\n  ● Suite › t\n' }; }, 'jest {files}', ['Suite › t'], out);
-    expect(cmds[0]).toBe('jest src/a.test.ts');
-    expect(r).toEqual(['Suite › t']);
-  });
-  it('« $& » dans le fichier ne se développe pas dans le gabarit', async () => {
-    const cmds: string[] = [];
-    await redAlone(async (c) => { cmds.push(c); return { code: 1, output: '' }; }, 'v {files}', ['a$&b.test.ts > t'], '');
-    expect(cmds[0]).toContain('a$&b.test.ts');
   });
 });
 

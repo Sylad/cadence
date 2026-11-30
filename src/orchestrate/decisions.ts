@@ -1,7 +1,7 @@
 import type { Lot } from '../plan.js';
 
 /** Une décision de l'humain relevée dans une note de lot : le lot qui la porte, la date de la note et son texte tel qu'écrit. */
-export interface Decision {
+interface Decision {
   lot: string;
   date: string;
   text: string;
@@ -36,14 +36,4 @@ export function humanDecisions(lot: Lot, parent?: Lot): Decision[] {
   return [parent, lot].flatMap((l) =>
     l ? l.notes.filter((n) => isDecision(n.text)).map((n) => ({ lot: l.id, date: n.date ?? '', text: n.text.length > MAX_TEXT ? `${n.text.slice(0, MAX_TEXT)} […]` : n.text })) : [],
   );
-}
-
-/** `{{decisions}}` des briefs d'écriture : les décisions et la règle qui en découle ; vide sans décision. */
-export function decisionsText(decisions: Decision[]): string {
-  if (!decisions.length) return '';
-  return [
-    'Decisions to respect (decisions of the human written in the notes of this lot and of its parent, with their date and wording as written):',
-    ...decisions.map((d) => `- ${d.date} (${d.lot}): ${d.text}`),
-    'An interpretation of the lot that departs from one of these decisions is not a choice: put it under "questions" and stop on that point, never under "choix".',
-  ].join('\n');
 }

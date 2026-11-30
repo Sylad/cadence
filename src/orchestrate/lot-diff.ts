@@ -1,8 +1,8 @@
-import { coversFile, hasPaths, resourcesTouching, type Resources } from '../resources.js';
-import { baseBranchOf, branchExists, git, gitFailure, tryGit } from './worktree.js';
+import { hasPaths, resourcesTouching, type Resources } from '../resources.js';
+import { baseBranchOf, branchExists, git, gitFailure } from './worktree.js';
 
 /** Le diff d'un lot (R6) : les fichiers de ses commits ; `failure` dit la cause d'un diff que git n'a pas pu lire (R12 : les fichiers sont alors vides). */
-export interface LotDiff {
+interface LotDiff {
   files: string[];
   failure: string | null;
 }
@@ -46,30 +46,4 @@ export function deducedResources(repo: string, branch: string, declared: Resourc
   const d = lotDiff(repo, branch);
   if (d.failure !== null) warn(d.failure);
   return [...resourcesTouching(declared, d.files).keys()];
-}
-
-/** Commits listés par fichier dans la note de conflit (R11) ; au-delà, « +N autre(s) ». */
-const CONFLICT_COMMITS = 3;
-
-/**
- * Le complément du message de conflit d'intégration (R11) : pour chaque ressource qu'un fichier en conflit couvre, « ; ressource « <nom> » : <fichier> modifié dans
- * <base> depuis le départ du lot par <sha7> <sujet>[, …] », avec les commits de la base qui ont touché ce fichier depuis le point de départ du lot (le merge-base
- * de la branche avec la base au moment du conflit, exact après un rebase rejoué), trois au plus puis « +N autre(s) ». Rien pour un fichier hors ressource,
- * sans commit de base, ou quand git ne rend rien.
- */
-export function conflictNotes(work: string, base: string, files: string[], declared: Resources): string {
-  if (files.length === 0 || !hasPaths(declared)) return '';
-  const start = tryGit(work, 'merge-base', 'HEAD', `refs/heads/${base}`);
-  if (!start) return '';
-  const notes: string[] = [];
-  for (const [name, paths] of declared.paths) {
-    for (const file of files.filter((f) => paths.some((p) => coversFile(p, f)))) {
-      const commits = (tryGit(work, 'log', '--format=%H %s', `${start}..refs/heads/${base}`, '--', file) ?? '').split('\n').filter(Boolean);
-      if (!commits.length) continue;
-      const more = commits.length - CONFLICT_COMMITS;
-      const shown = commits.slice(0, CONFLICT_COMMITS).map((c) => `${c.slice(0, 7)} ${c.slice(41)}`);
-      notes.push(` ; ressource « ${name} » : ${file} modifié dans ${base} depuis le départ du lot par ${shown.join(', ')}${more > 0 ? `, +${more} autre${more > 1 ? 's' : ''}` : ''}`);
-    }
-  }
-  return notes.join('');
 }

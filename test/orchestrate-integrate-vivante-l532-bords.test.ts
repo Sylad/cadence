@@ -3,9 +3,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tempDir } from './helpers.js';
 import { cadenceHome, registerWave } from '../src/orchestrate/registry.js';
-import { RunStore, type LotState } from '../src/orchestrate/state.js';
-import { waveReadsIntegrateQueue } from '../src/orchestrate/snapshot.js';
-import { adoptLeadReview, depositsOnly, integrationText, runsElsewhere } from '../src/orchestrate/integration-vivante.js';
+import { RunStore } from '../src/orchestrate/state.js';
+import { runsElsewhere } from '../src/orchestrate/integration-vivante.js';
 
 // L532 — bords : file vide/absente/doublon, options de reprise, prise d'une demande sans lot, lot déjà repris.
 const fileHome = process.env.CADENCE_HOME;
@@ -14,22 +13,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   process.env.CADENCE_HOME = fileHome;
-});
-
-const base = { integrate: [{ lot: 'L1' }], answers: [], lotBudgets: [], drop: [], budget: undefined as number | undefined, continue: false };
-
-describe('L532 bords — depositsOnly', () => {
-  it('vague vivante + --integrate seul → dépôt', () => expect(depositsOnly(base as never, true)).toBe(true));
-  it('vague non vivante → pas de dépôt', () => expect(depositsOnly(base as never, false)).toBe(false));
-  it('--integrate vide → pas de dépôt', () => expect(depositsOnly({ ...base, integrate: [] } as never, true)).toBe(false));
-  it('une cible --replay parmi plusieurs → pas de dépôt', () => expect(depositsOnly({ ...base, integrate: [{ lot: 'L1' }, { lot: 'L2', replay: true }] } as never, true)).toBe(false));
-  it('--budget 0 (zéro) compte comme une autre option', () => expect(depositsOnly({ ...base, budget: 0 } as never, true)).toBe(false));
-  it('--answer, --drop, lotBudgets, --continue → pas de dépôt', () => {
-    expect(depositsOnly({ ...base, answers: [{}] } as never, true)).toBe(false);
-    expect(depositsOnly({ ...base, drop: [{}] } as never, true)).toBe(false);
-    expect(depositsOnly({ ...base, lotBudgets: [{}] } as never, true)).toBe(false);
-    expect(depositsOnly({ ...base, continue: true } as never, true)).toBe(false);
-  });
 });
 
 describe('L532 bords — runsElsewhere', () => {
@@ -71,37 +54,5 @@ describe('L532 bords — file', () => {
     s.requestIntegrate('a:L1');
     expect(s.requestIntegrate('a:L2')).toBe(2);
     expect(readFileSync(join(s.dir, 'integrates.log'), 'utf8').trim().split('\n')).toHaveLength(2);
-  });
-});
-
-describe('L532 bords — snapshot', () => {
-  it('instantané présent mais state.js absent → false (la vague ne lit pas la file)', () => {
-    const dir = tempDir();
-    mkdirSync(join(dir, 'tool', 'bin'), { recursive: true });
-    writeFileSync(join(dir, 'tool', 'bin', 'cadence.js'), '');
-    expect(waveReadsIntegrateQueue(dir)).toBe(false);
-  });
-  it('state.js vide → false ; contenant integrates.log → true', () => {
-    const dir = tempDir();
-    mkdirSync(join(dir, 'tool', 'bin'), { recursive: true });
-    mkdirSync(join(dir, 'tool', 'dist', 'orchestrate'), { recursive: true });
-    writeFileSync(join(dir, 'tool', 'bin', 'cadence.js'), '');
-    writeFileSync(join(dir, 'tool', 'dist', 'orchestrate', 'state.js'), '');
-    expect(waveReadsIntegrateQueue(dir)).toBe(false);
-    writeFileSync(join(dir, 'tool', 'dist', 'orchestrate', 'state.js'), "x 'integrates.log' y");
-    expect(waveReadsIntegrateQueue(dir)).toBe(true);
-  });
-});
-
-describe('L532 bords — textes et adoption', () => {
-  it('integrationText sans revue du lead', () => expect(integrationText(null)).toBe('intégration reprise (--resume --integrate)'));
-  it('integrationText avec une tête plus courte que 7 caractères', () => expect(integrationText({ head: 'abc' })).toContain('abc'));
-  it('adoptLeadReview remplace des constats existants', () => {
-    const l = { next: 'review', constats: [{ x: 1 }], code: undefined } as unknown as LotState;
-    adoptLeadReview(l, { head: 'deadbeef', verdict: 'ok' });
-    expect(l.next).toBe('integrate');
-    expect(l.constats).toEqual([]);
-    expect(l.code?.head).toBe('deadbeef');
-    expect(l.verdict).toBe('ok');
   });
 });

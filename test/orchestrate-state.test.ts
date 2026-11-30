@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { RunStore, excludeState, newLot, type WaveState } from '../src/orchestrate/state.js';
+import { RunStore, newLot, type WaveState } from '../src/orchestrate/state.js';
 import { activeLock, releaseLock, takeLock } from '../src/orchestrate/lock.js';
-import { gitRepo, tempDir } from './helpers.js';
+import { tempDir } from './helpers.js';
 
 const wave = (id: string): WaveState => ({ id, created: '2026-10-04T14:12:00.000Z', cwd: '/x', budget: 2_000_000, consumed: 0, cacheRead: 0, status: 'running', pid: process.pid, lots: ['a:L1'] });
 
@@ -66,21 +66,6 @@ describe('RunStore', () => {
     expect(RunStore.last(dir)?.id).toBe('2026-10-04-1412');
     expect(RunStore.unfinished(dir)[0]?.id).toBe('2026-10-03-0900');
     expect(RunStore.last(tempDir())).toBeNull();
-  });
-});
-
-describe('.git/info/exclude', () => {
-  it('ajoute .cadence/runs/ une fois, dans un dépôt', () => {
-    const repo = gitRepo();
-    excludeState(repo);
-    excludeState(repo);
-    const text = readFileSync(join(repo, '.git/info/exclude'), 'utf8');
-    expect(text.match(/\.cadence\/runs\//g)).toHaveLength(1);
-  });
-  it('ne fait rien hors d\'un dépôt', () => {
-    const dir = tempDir();
-    excludeState(dir);
-    expect(existsSync(join(dir, '.git'))).toBe(false);
   });
 });
 

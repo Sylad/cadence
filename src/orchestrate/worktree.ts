@@ -9,7 +9,7 @@ import { cadenceHome, liveWaves } from './registry.js';
 import { git, gitFailure, tryGit } from './git.js';
 
 /** Un worktree par lot (L279) : nom du dossier de la vague où ils vivent, hors du dépôt du lead. */
-export const WORKTREES_DIR = 'worktrees';
+const WORKTREES_DIR = 'worktrees';
 
 /** Dossiers ignorés de sortie de build : jamais liés dans un worktree, une commande de tests qui y écrit toucherait le build du dépôt vivant. */
 const OUTPUT_DIRS = new Set(['dist', 'build', 'out', 'coverage', 'target', '.next', '.nuxt', '.output', '.angular', '.turbo', '.svelte-kit', '.parcel-cache']);
@@ -52,7 +52,7 @@ const withinRepo = (repo: string, path: string): boolean => {
 };
 
 /** Ce qu'il faut pour créer, retrouver ou retirer le worktree d'un lot. `lot` : « projet:lot », noté dans la config git de la branche. */
-export interface TreeSpec {
+interface TreeSpec {
   repo: string;
   dir: string;
   branch: string;
@@ -89,7 +89,7 @@ function registered(repo: string): Map<string, string | null> {
  * ils sont refaits vers la copie du worktree (absente au sha de départ : pas de lien). Les dossiers de portée `@x` sont parcourus,
  * pas les paquets. Ajoute chaque lien créé à `links`.
  */
-export function mirrorNodeModules(repo: string, dir: string, name: string, links: string[]): void {
+function mirrorNodeModules(repo: string, dir: string, name: string, links: string[]): void {
   const repoReal = realpathSync(repo);
   const workspaceCopy = (live: string): string | null => {
     let real: string;
@@ -132,7 +132,7 @@ export function mirrorNodeModules(repo: string, dir: string, name: string, links
  * build exclus) pour que les dépendances s'y trouvent. `--directory` ne descend pas dans un dossier ignoré, donc chaque entrée est le dossier ou
  * fichier ignoré le plus haut ; son parent doit exister dans le worktree (sinon rien où le relier). Rend les liens créés.
  */
-export function linkIgnored(repo: string, dir: string): string[] {
+function linkIgnored(repo: string, dir: string): string[] {
   return linkNames(repo, dir, ignoredDeps(repo));
 }
 
@@ -253,13 +253,8 @@ export function prepareTree(t: TreeSpec): { ok: true; reused: boolean } | { ok: 
   }
 }
 
-/** La cause d'un rendu après un rebase raté (L676) : l'âge d'avant le rebase (et la péremption L665 quand la branche passe le seuil), puis la cause du rebase ; la branche reste intacte. */
-export function rebaseRefusal(age: { behind: number; conflicts: string[] }, base: string, cause: string): string {
-  return `${staleRefusal(age) ?? stalenessText(age)}, et le rebase sur ${base} a échoué (${cause}) : branche laissée intacte`;
-}
-
 /** Au-delà de ce nombre de commits de la branche du dépôt absents de la branche gardée, la reprise est refusée (L665 : 68,2 min de mur perdues sur une branche à 6 conflits connus). */
-export const STALE_BASE_COMMITS = 100;
+const STALE_BASE_COMMITS = 100;
 
 /**
  * L'âge d'une branche gardée par rapport à la branche du dépôt (L665) : `behind`, les commits de `base` qu'elle n'a pas, et `conflicts`, les fichiers que
@@ -279,7 +274,7 @@ export function branchStaleness(repo: string, branch: string, base: string): { b
 }
 
 /** Les conflits ou l'âge d'une branche, dits pour le journal : « main a N commit(s) d'avance et K conflit(s) (fichiers) ». */
-export function stalenessText(age: { behind: number; conflicts: string[] }): string {
+function stalenessText(age: { behind: number; conflicts: string[] }): string {
   return `main a ${age.behind} commit(s) d'avance et ${age.conflicts.length} conflit(s)${age.conflicts.length ? ` (${age.conflicts.join(', ')})` : ''}`;
 }
 
@@ -348,7 +343,7 @@ export function trackedDirty(dir: string): string[] {
  * Fichiers non suivis et non ignorés d'un arbre (L279, correctif de revue) : `git worktree remove --force` les supprimerait. Les liens que cadence a posés
  * (dépendances ignorées reliées au dépôt) sont des liens symboliques : ils ne comptent pas.
  */
-export function untrackedFiles(dir: string): string[] {
+function untrackedFiles(dir: string): string[] {
   let out = '';
   try {
     out = execFileSync('git', ['status', '--porcelain', '--untracked-files=all'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -368,7 +363,7 @@ export function untrackedFiles(dir: string): string[] {
     });
 }
 
-export type Removal = { ok: true; abandoned: number } | { ok: false; unintegrated: number; dirty?: string[]; untracked?: string[] };
+type Removal = { ok: true; abandoned: number } | { ok: false; unintegrated: number; dirty?: string[]; untracked?: string[] };
 
 /**
  * Retire le worktree et la branche d'un lot (R12). Sans `abandon`, seul un lot dont tous les commits sont dans la branche du dépôt, à l'arbre propre (ni fichier suivi modifié, ni fichier non suivi non ignoré),
@@ -472,12 +467,3 @@ export const KEPT_TITLE = 'worktrees de lot conservés (cadence orchestrate --re
 
 /** Une ligne par worktree conservé (R19) : dépôt, lot, âge, commits non intégrés, chemin. */
 export const keptLine = (repoName: string, t: KeptTree, now = Date.now()): string => `  ${repoName} · ${t.lot} · ${ageText(now - t.created)} · ${t.unintegrated} commit(s) non intégré(s) · ${t.dir ?? `(worktree absent, branche ${t.branch})`}`;
-
-/**
- * Les lignes qui disent les worktrees de lot conservés (R19) : un titre puis une ligne par worktree ; aucune ligne quand il n'y en a pas. Source commune de
- * `cadence orchestrate --status`, du tableau de fin de vague et de `cadence lead tour`.
- */
-export function keptLines(repos: string[], now = Date.now()): string[] {
-  const rows = [...new Set(repos)].flatMap((repo) => keptTrees(repo).map((t) => keptLine(basename(repo), t, now)));
-  return rows.length ? [KEPT_TITLE, ...rows] : [];
-}

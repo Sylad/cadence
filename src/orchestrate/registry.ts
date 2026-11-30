@@ -18,7 +18,7 @@ export function cadenceHome(env: NodeJS.ProcessEnv = process.env): string {
   return env.CADENCE_HOME || join(env.HOME || homedir(), '.cadence', 'orchestrate');
 }
 
-export interface LiveWave {
+interface LiveWave {
   pid: number;
   wave: string;
   started: string;
@@ -69,7 +69,7 @@ export function liveWaves(home: string): LiveWave[] {
  * Les créneaux sont communs : deux plafonds différents ne peuvent pas être respectés tous les deux (une vague à 4 à côté d'une
  * vague à 3 portait le total à « 4/3 » et la vague à 3 attendait), le plus bas fait loi pour toutes.
  */
-export function commonCap(waves: LiveWave[], fallback: number): number {
+function commonCap(waves: LiveWave[], fallback: number): number {
   const caps = waves.map((w) => w.cap).filter((c): c is number => c !== undefined && Number.isFinite(c) && c >= 1);
   return caps.length ? Math.min(fallback, ...caps) : fallback;
 }
@@ -94,7 +94,7 @@ export function freeSlots(waves: LiveWave[], total: number, outside = 0): number
  * registre ne la voit pas. Le lead l'inscrit (`cadence lead hold`), elle compte dans les créneaux pris jusqu'à son
  * `release` ou, si le lead l'oublie, jusqu'à son échéance, qui la signale ensuite en ⚠ (`expiredHolds`).
  */
-export interface LeadHold {
+interface LeadHold {
   label: string;
   since: string;
   expires: string;
@@ -176,7 +176,7 @@ export function expiredHolds(home: string, now: Date): LeadHold[] {
  * v2 ne lit pas src/, il écrit lui-même ce format. Il compte quand son état est `en-cours` ET qu'un processus vivant tient son verrou
  * (`<run>.verrou`, pid et heure de démarrage) : le contrôle de l'état « interrompu » de `cadence run --liste` (L709).
  */
-export interface LiveRun {
+interface LiveRun {
   id: string;
   repo: string;
   /** Le lot du plan qu'il sert (`--lot`), écrit dans son état ; absent d'un run sans lot ou lancé par une version d'avant. */
@@ -278,7 +278,7 @@ export function liveSlots(home: string): OLock[] {
  * Ce qu'une session déjà vécue laisse derrière elle quand son lancement suivant (relance de mise en forme, relance après coupure)
  * est abandonné à l'attente d'un créneau : la sortie de cette session, ses jetons, son identifiant (L332).
  */
-export interface SlotAbandonedAfter {
+interface SlotAbandonedAfter {
   /** Session coupée (code 143, sortie vide) dont la relance en session neuve n'a pas eu lieu. */
   relaunched?: { sessionId: string; cause: string; stderr: string };
   /** Session sans `structured_output` dont la relance de mise en forme (`--resume`) n'a pas eu lieu. */

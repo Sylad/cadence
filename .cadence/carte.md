@@ -199,3 +199,9 @@
 - Décision : message clair plutôt que « outil inconnu » (la mesure de fin de R1 dans l'étude), selon la demande du lot ; `orchestrate` reste dans `COMMAND_TABLES` (il est routé, vers ce message).
 - Supprimés : les 73 fichiers de src/orchestrate/ sans déclaration vivante (mesure refaite au sha du lot, 8 359 lignes), les déclarations mortes des fichiers mixtes qui les importaient (seulement celles qui ne compilaient plus, puis les exports orphelins signalés par knip), 117 fichiers de test et les cas qui n'atteignaient que ce code. Les imports vivants passés par un ré-export supprimé (command.ts → status.ts, cycle.ts → cycle/plan-writes.ts, spec.ts → maquette-ecran.ts) visent la déclaration.
 - Mesure : test/declarations-vivantes.ts (API du compilateur, atteint depuis src/cli.ts, ré-exports suivis jusqu'à la déclaration) ; test/retrait-vagues-l850.test.ts : aucun fichier de src/orchestrate/ sans déclaration vivante. R2-R7 (L851-L856) restent : fichiers mixtes, gardes de vague, perf/corrections/inspect, docs et clé orchestrate:.
+
+## Retrait des vagues R2 : fichiers mixtes de src/orchestrate/ (L851, D-51)
+
+- Supprimées : les déclarations de vague des fichiers mixtes qu'aucun cas de test gardé n'atteint (80, ~460 lignes, fermeture sur le graphe, mesure refaite au sha du lot), les 140 cas qui n'atteignaient que du mort de src/orchestrate/ (11 fichiers vidés), puis le mot `export` des exports que knip signale sans src/orchestrate/*.ts en entrée (`indexLockPath` de src/git.ts, mort, supprimé).
+- Gardé pour R3 : le montage dont les cas mixtes ont besoin, figé par `GARDEES_POUR_R3` de test/retrait-vagues-l851.test.ts (cliquet : la liste ne fait que baisser). Les ré-exports `export {…} from` restent.
+- Preuve : couverture V8 de la suite avant/après, aucune fonction ni aucun bloc vivant ne perd son test. `knip.json` garde `src/orchestrate/*.ts` en entrée (config, lot à part) ; le test L851 mesure sur une copie sans cette entrée.

@@ -36,14 +36,6 @@ describe('liste de lanceurs : commandes et racines', () => {
     expect(planAcceptRuns(['cd frontend && a'], ['frontend/x.test.ts', 'y.test.ts'], true)).toEqual({ runs: [{ command: 'cd frontend && a', root: '' }], orphans: [] });
     expect(planAcceptRuns(['cd frontend && a'], ['y.test.ts'])).toEqual({ runs: [], orphans: ['y.test.ts'] });
   });
-
-  it('le brief donne toutes les commandes et leur racine', () => {
-    const t = acceptText({ fiche: 'f', maquette: 'm', acceptation: 'a.json', command: ['cd frontend && vt', 'cd backend && jest'] });
-    expect(t).toContain('`cd frontend && vt`');
-    expect(t).toContain('`cd backend && jest`');
-    expect(t).toMatch(/only the files listed under its root/);
-    expect(acceptText({ fiche: 'f', maquette: 'm', acceptation: 'a.json', command: 'vt' })).not.toMatch(/only the files listed under its root/);
-  });
 });
 
 describe('liste de lanceurs : cadence.yaml', () => {

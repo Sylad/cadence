@@ -7,7 +7,7 @@ import { join } from 'node:path';
 /** Nom du fichier du plafond du lead dans le foyer de cadence ; le collecteur de la bande (plugins/cadence-hud/hooks/collect.ts) lit le même. */
 export const LEAD_CAP_FILE = 'plafond-lead.json';
 
-export interface LeadCap {
+interface LeadCap {
   cap: number;
   since: string;
 }

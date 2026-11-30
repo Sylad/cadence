@@ -2,8 +2,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readOrchestrateConfig, type OrchestrateConfig } from '../src/config.js';
-import { gateLabel, gateReplayable, gateUnnamed, partCommand, redCandidates, replayGate, runGate, type GateRan, type GatePart } from '../src/orchestrate/gate-parts.js';
+import { gateLabel, gateReplayable, gateUnnamed, partCommand, replayGate, runGate, type GateRan, type GatePart } from '../src/orchestrate/gate-parts.js';
 import { tempDir } from './helpers.js';
+import { failedTests } from '../src/orchestrate/baseline.js';
 
 // L512 (fiche docs/specs/rejeu-porte-composee) : orchestrate.test en liste de parties [{ dir, run, replay? }] — lecture de la configuration (R1, R2), lancement, attribution et rejeu par partie (R3, R4, R5, R8), libellés des lecteurs (R9).
 
@@ -191,7 +192,8 @@ describe('L512 R8 — les parties se lancent toutes même si l\'une est rouge', 
     const f = fakeRun({ 'cd backend && npm test': ' FAIL  src/b.spec.ts > bug\n', 'cd frontend && npx vitest run': ' FAIL  src/x.spec.ts > charge\n' });
     const r = await runGate(f.run, [back, front]);
     expect(f.calls).toHaveLength(2);
-    expect(redCandidates(r)).toEqual(['src/b.spec.ts > bug', 'src/x.spec.ts > charge']);
+    expect(gateUnnamed(r)).toBe(false);
+    expect(failedTests(r.output)).toEqual(['src/b.spec.ts > bug', 'src/x.spec.ts > charge']);
   });
 });
 
@@ -215,15 +217,14 @@ describe('L512 R3 — une partie rouge sans test nommé garde la porte rouge (bl
     ['seuil de couverture', 'ERROR: Coverage for lines (50%) does not meet global threshold (80%)\n'],
     ['dossier introuvable', "sh: 1: cd: can't cd to backend\n"],
     ['fichier qui ne se charge pas', ' FAIL  src/a.spec.ts [ src/a.spec.ts ]\n'],
-  ])('R3 — backend rouge (%s) : aucun candidat au rejeu, rien n\'excuse la porte', (_, out) => {
+  ])('R3 — backend rouge (%s) : échec sans nom, rien n\'excuse la porte', (_, out) => {
     const ran: GateRan = { code: 1, output: '', parts: [{ part: back, code: 1, output: out }, unstable] };
     expect(gateUnnamed(ran)).toBe(true);
-    expect(redCandidates(ran)).toEqual([]);
   });
-  it('R3 — backend vert et frontend rouge nommé : les candidats sont ceux du frontend ; forme chaîne : hasUnnamedFailure comme avant', () => {
+  it('R3 — backend vert et frontend rouge nommé : les rouges nommés sont ceux du frontend ; forme chaîne : hasUnnamedFailure comme avant', () => {
     const ran: GateRan = { code: 1, output: `[backend]\nError: ignorée, la partie est verte\n\n[frontend]\n${unstable.output}`, parts: [{ part: back, code: 0, output: 'Error: ignorée, la partie est verte\n' }, unstable] };
     expect(gateUnnamed(ran)).toBe(false);
-    expect(redCandidates(ran)).toEqual(['src/x.spec.ts > charge']);
+    expect(failedTests(ran.output)).toEqual(['src/x.spec.ts > charge']);
     expect(gateUnnamed({ code: 1, output: 'Test suite failed to run\n' })).toBe(true);
     expect(gateUnnamed({ code: 1, output: 'Error: type error\n' })).toBe(false); // chaîne : inchangé, un échec sans nom non reconnu reste jugé par failedTests vide
   });

@@ -2,14 +2,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { sealAcceptation } from '../src/orchestrate/accept.js';
 import { REPO_LOCK } from '../src/orchestrate/lock.js';
-import { cadenceHome, registerWave, unregisterWave } from '../src/orchestrate/registry.js';
-import { newLot, RunStore, type WaveState } from '../src/orchestrate/state.js';
+import { cadenceHome } from '../src/orchestrate/registry.js';
+import { RunStore, type WaveState } from '../src/orchestrate/state.js';
 import { sharedStateDir } from '../src/state.js';
 import { git } from './orchestrate-harness.js';
 import { ecritAcceptation } from './accept-helpers.js';
 import { gitRepo, tempDir } from './helpers.js';
+import { etatDeLot, inscrireVague, retirerVague, sceller } from './montage-sans-vague.js';
 
 // L366 : les refus de `spec green` devant une vague (arrêtée ou vivante) parlent de spec green, pas du rescellé.
 
@@ -34,7 +34,7 @@ function cli(repo: string, ...argv: string[]) {
 function depot() {
   const repo = gitRepo();
   const a = ecritAcceptation(repo);
-  sealAcceptation(repo, a.json);
+  sceller(repo, a.json);
   git(repo, 'add', '--', a.json);
   git(repo, 'commit', '-q', '-m', 'test(L1): acceptation scellée', '--', a.json);
   cli(repo, 'init', '--project', 'demo');
@@ -51,7 +51,7 @@ function depot() {
 function vague(repo: string, status: WaveState['status']) {
   const store = RunStore.reserve(repo, WAVE)!;
   store.writeWave({ id: store.id, status, created: 'x', lots: ['ici:L1'] } as never);
-  store.writeLot({ ...newLot({ project: 'ici', repo, lot: 'L1', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false }), status: 'question' });
+  store.writeLot({ ...etatDeLot({ project: 'ici', repo, lot: 'L1', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false }), status: 'question' });
 }
 
 const vertDe = (repo: string, json: string) => JSON.parse(readFileSync(join(repo, json), 'utf8')).vert;
@@ -74,7 +74,7 @@ describe('spec green devant une vague non terminée (L366)', () => {
     const { repo, a } = depot();
     vague(repo, 'running' as never);
     writeFileSync(join(sharedStateDir(repo), REPO_LOCK), JSON.stringify({ pid: process.pid, wave: WAVE, started: 'x' }));
-    registerWave(cadenceHome(), { pid: process.pid, wave: WAVE, started: '2026-10-26T10:00:00Z', cwd: repo, repos: [repo] });
+    inscrireVague(cadenceHome(), { pid: process.pid, wave: WAVE, started: '2026-10-26T10:00:00Z', cwd: repo, repos: [repo] });
     try {
       const r = cli(repo, 'spec', 'green', 'L1');
       expect(r.code).toBe(2);
@@ -84,7 +84,7 @@ describe('spec green devant une vague non terminée (L366)', () => {
       expect(r.err).not.toMatch(/reseal|rescellé/);
       expect(vertDe(repo, a.json)).toBe(false);
     } finally {
-      unregisterWave(cadenceHome(), process.pid);
+      retirerVague(cadenceHome(), process.pid);
       rmSync(join(sharedStateDir(repo), REPO_LOCK), { force: true });
     }
   });

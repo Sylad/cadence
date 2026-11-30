@@ -5,8 +5,9 @@ import { join } from 'node:path';
 import { Plan } from '../src/plan.js';
 import { run } from '../src/cli.js';
 
-import { addHold, cadenceHome, expiredHolds, freeSlots, liveHolds, registerWave, releaseHold, unregisterWave } from '../src/orchestrate/registry.js';
+import { addHold, cadenceHome, expiredHolds, freeSlots, liveHolds, releaseHold } from '../src/orchestrate/registry.js';
 import { tempDir, testPackage } from './helpers.js';
+import { inscrireVague, retirerVague } from './montage-sans-vague.js';
 
 // L255 : les sessions lancées à la main par le lead comptent dans les créneaux libres (23-10 : 4 sessions pour un plafond de 3).
 // un registre neuf par test : les réservations d'un test ne comptent pas dans le suivant
@@ -141,7 +142,7 @@ describe('cadence lead hold / release (L255)', () => {
 
   it('R10 — lead tour compte les sessions du lead : 4 sessions pour un plafond de 3 ne se voient plus libres', async () => {
     const root = await project();
-    registerWave(cadenceHome(), { pid: process.ppid, wave: '2026-10-23-1000', started: '2026-10-23T10:00:00Z', cwd: root, repos: ['/x/a', '/x/b'], cap: 3 });
+    inscrireVague(cadenceHome(), { pid: process.ppid, wave: '2026-10-23-1000', started: '2026-10-23T10:00:00Z', cwd: root, repos: ['/x/a', '/x/b'], cap: 3 });
     const env = { CADENCE_MAX_SESSIONS: '3' };
     const before = await cad(root, env, T0, 'lead', 'tour');
     expect(before.out).toContain('créneaux libres : 1 sur 3');
@@ -150,7 +151,7 @@ describe('cadence lead hold / release (L255)', () => {
     expect(after.out).toContain('sessions du lead : 1 (correctif) · créneaux libres : 0 sur 3');
     await cad(root, env, T0, 'lead', 'release', 'correctif');
     expect((await cad(root, env, minutes(2), 'lead', 'tour')).out).toContain('créneaux libres : 1 sur 3');
-    unregisterWave(cadenceHome(), process.ppid);
+    retirerVague(cadenceHome(), process.ppid);
   });
 
   it('R11 — sans vague, une session du lead est soustraite de la ligne ; sans rien, la ligne (L416 R1) reste à plein', async () => {

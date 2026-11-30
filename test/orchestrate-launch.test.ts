@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chmodSync } from 'node:fs';
 import { parseSession, isQuotaMessage } from '../src/orchestrate/result.js';
-import { BOUNDS_HOOK, buildArgs, buildLocalArgs, buildRetryArgs, killSessions, realClaude, claudeConfigDir, enabledPlugins, settingsFiles, peakContext, projectLogDir, readAgents, runSession, type StepSpec } from '../src/orchestrate/launch.js';
+import { BOUNDS_HOOK, buildArgs, buildLocalArgs, buildRetryArgs, realClaude, claudeConfigDir, enabledPlugins, settingsFiles, projectLogDir, readAgents, runSession, type StepSpec } from '../src/orchestrate/launch.js';
 
 import { AGENTS_DIR } from '../src/skills.js';
 import { tempDir } from './helpers.js';
@@ -459,16 +459,6 @@ describe('revue coupée (code 143, sortie vide) : une relance en session neuve (
     expect(out.relaunched).toMatchObject({ sessionId: spec.sessionId, cause: 'code 143, sortie vide', stderr: 'Terminated' });
   });
 
-  it("R1 — une session tuée par killSessions (arrêt de la vague) n'est pas relancée : la neuve survivrait à l'orchestrateur", async () => {
-    const calls: string[][] = [];
-    const out = await runSession({ ...spec, agent: undefined }, { claude: async (args) => (calls.push(args), killSessions(), { ...cut, code: 137 }), agents: {} });
-    expect(calls).toHaveLength(1);
-    expect(out.kind).toBe('failed');
-    if (out.kind !== 'failed') return;
-    expect(out.relaunched).toBeUndefined();
-    expect(out.cut).toBeUndefined();
-  });
-
   it("R8 — la session neuve est annoncée à l'appelant (onRelaunch) AVANT son lancement : un signal pendant la relance la trouve déjà enregistrée", async () => {
     const events: string[] = [];
     const out = await runSession(
@@ -489,9 +479,8 @@ describe('revue coupée (code 143, sortie vide) : une relance en session neuve (
     expect(events).toEqual([`launch:${spec.sessionId}`, `relaunch:${fresh}`, `launch:${fresh}`]);
   });
 
-  it("R8 — pas de relance, pas d'annonce : une session tuée par killSessions ou en échec ordinaire n'appelle pas onRelaunch", async () => {
+  it("R8 — pas de relance, pas d'annonce : une session en échec ordinaire n'appelle pas onRelaunch", async () => {
     const seen: string[] = [];
-    await runSession({ ...spec, agent: undefined }, { claude: async () => (killSessions(), { ...cut, code: 137 }), agents: {}, onRelaunch: (id) => seen.push(id) });
     await runSession({ ...spec, agent: undefined }, { claude: async () => ({ code: 1, stdout: '', stderr: 'boom', timedOut: false }), agents: {}, onRelaunch: (id) => seen.push(id) });
     expect(seen).toEqual([]);
   });
@@ -555,16 +544,10 @@ describe('revue coupée (code 143, sortie vide) : une relance en session neuve (
   });
 });
 
-describe('pic de contexte', () => {
-  it('relu dans le journal .jsonl de la session', () => {
+describe('dossier des journaux de session', () => {
+  it('le chemin du répertoire est aplati sous <home>/projects', () => {
     const home = tempDir();
-    const dir = projectLogDir(home, '/home/a_b/projects/x');
-    expect(dir).toBe(join(home, 'projects', '-home-a-b-projects-x'));
-    mkdirSync(dir, { recursive: true });
-    const line = (i: number, c: number, r: number) => JSON.stringify({ type: 'assistant', message: { usage: { input_tokens: i, cache_creation_input_tokens: c, cache_read_input_tokens: r, output_tokens: 5 } } });
-    writeFileSync(join(dir, 'sess.jsonl'), [line(10, 100, 0), 'pas json', line(5, 20, 900), JSON.stringify({ type: 'user' })].join('\n'));
-    expect(peakContext(home, '/home/a_b/projects/x', 'sess')).toBe(925);
-    expect(peakContext(home, '/home/a_b/projects/x', 'absente')).toBeNull();
+    expect(projectLogDir(home, '/home/a_b/projects/x')).toBe(join(home, 'projects', '-home-a-b-projects-x'));
   });
 });
 
@@ -647,22 +630,6 @@ describe('realClaude : fin de session (L83)', () => {
     await new Promise((r) => setTimeout(r, 200));
     expect(alive(pid)).toBe(false);
   }, 20_000);
-
-  it("killSessions (interruption de la vague) tue l'orphelin marqué sans attendre le close de la session", async () => {
-    const dir = tempDir();
-    const pidFile = join(dir, 'server.pid');
-    const bin = join(dir, 'fake-claude.sh');
-    writeFileSync(bin, `#!/bin/sh\nsetsid sh -c 'nohup sh -c "echo \\$\\$ > \\"${pidFile}\\"; exec sleep 60" >/dev/null 2>&1 &'\nsleep 60\n`, { mode: 0o755 });
-    const session = realClaude(bin, process.env)([], { cwd: dir, env: {}, timeoutMs: 30_000 });
-    for (let i = 0; i < 100 && !(existsSync(pidFile) && readFileSync(pidFile, 'utf8').trim()); i++) await new Promise((r) => setTimeout(r, 50));
-    const pid = Number(readFileSync(pidFile, 'utf8').trim());
-    expect(alive(pid)).toBe(true);
-    killSessions();
-    // Attente bloquante : le `close` de la session ne peut pas passer, seul killSessions a pu tuer l'orphelin.
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300);
-    expect(alive(pid)).toBe(false);
-    await session;
-  }, 15_000);
 });
 
 describe('étape sur le modèle local (L146)', () => {

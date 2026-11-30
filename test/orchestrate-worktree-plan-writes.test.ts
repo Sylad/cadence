@@ -2,10 +2,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { join } from 'node:path';
 import { isPlanOnly, lotWork, unreviewedWork } from '../src/audit.js';
 import { freeSlots } from '../src/orchestrate/registry.js';
-import { prepareTree, lotBranch, lotTreeDir, planSeenFrom } from '../src/orchestrate/worktree.js';
+import { lotBranch, lotTreeDir } from '../src/orchestrate/worktree.js';
 import { Plan } from '../src/plan.js';
 import { commitFile, git } from './orchestrate-harness.js';
 import { setup } from './orchestrate-worktree-harness.js';
+import { brancheDeLot } from './montage-sans-vague.js';
 import { tempDir } from './helpers.js';
 
 // L279 — le plan n'est jamais écrit dans un worktree de lot (R21) et chaque écriture est gardée (R26) ; R2, R15, R16.
@@ -35,7 +36,7 @@ describe('R21 — le plan n\'est jamais écrit dans un worktree de lot', () => {
     const { repo } = setup([{ title: 'un' }]);
     const waveDir = tempDir();
     const t = { repo, dir: lotTreeDir(waveDir, 'a', 'L1'), branch: lotBranch('w', 'a', 'L1'), base: 'main', lot: 'a:L1' };
-    expect(prepareTree(t).ok).toBe(true);
+    brancheDeLot(t);
     commitFile(t.dir, 'x.txt', 'feat(L1): travail');
     // le programme écrit au plan du dépôt du lead (« plan: L1 … » cite le lot), puis le lot est rebasé dessus
     const p = Plan.load(join(repo, PLAN));
@@ -44,7 +45,7 @@ describe('R21 — le plan n\'est jamais écrit dans un worktree de lot', () => {
     git(repo, 'add', '--', PLAN);
     git(repo, 'commit', '-q', '-m', 'plan: L1 une note');
     git(t.dir, 'rebase', 'main');
-    const view = planSeenFrom(Plan.load(join(repo, PLAN)), repo, t.dir);
+    const view = Plan.load(join(t.dir, PLAN)); // le plan tel que le worktree le voit après le rebase
     const planCommit = git(t.dir, 'log', '--format=%H', '-1', '--grep=^plan: L1', 'HEAD');
     expect(isPlanOnly(planCommit, view, t.dir)).toBe(true);
     expect(lotWork(view, t.dir, 'L1').map((c) => c.subject)).toEqual(['feat(L1): travail']);

@@ -4,7 +4,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { declaredFor } from '../src/resources.js';
 import { deducedResources, lotDiff } from '../src/orchestrate/lot-diff.js';
-import { lotBranch, prepareTree } from '../src/orchestrate/worktree.js';
+import { lotBranch } from '../src/orchestrate/worktree.js';
+import { brancheDeLot } from './montage-sans-vague.js';
 import { gitRepo, tempDir } from './helpers.js';
 
 // L558 — ressources par chemins : le diff d'un lot (R6, R12) et les ressources qu'il déduit pour la file (R5, R7) et la ligne des lots prêts libres (R5, A3).
@@ -32,8 +33,7 @@ function repoWithTable(yaml = TABLE) {
   const branchOf = (lot: string, project = 'a') => lotBranch(WAVE, project, lot);
   const tree = (lot: string, files: string[] = [], project = 'a') => {
     const dir = join(parent, 'wt', `${project}--${lot}`);
-    const made = prepareTree({ repo, dir, branch: branchOf(lot, project), base: 'main', lot: `${project}:${lot}` });
-    expect(made.ok).toBe(true);
+    brancheDeLot({ repo, dir, branch: branchOf(lot, project), base: 'main', lot: `${project}:${lot}` });
     for (const f of files) {
       mkdirSync(dirname(join(dir, f)), { recursive: true });
       writeFileSync(join(dir, f), `${Math.random()}\n`);

@@ -1,8 +1,7 @@
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
-import { gitCommonDir, gitRoot } from '../git.js';
+import { join } from 'node:path';
 import { pidAlive } from '../state.js';
 import type { AnyModel, SessionKind, StepKind, StepModel } from './launch.js';
 import type { Screen } from '../plan.js';
@@ -259,27 +258,6 @@ export interface LotState {
 /** Avertissement d'un rapport du précheck local illisible : l'étape reste `ok`, le lot se replie sur Sonnet (L322, lu par `cadence perf` pour compter l'échec du local). */
 export const LOCAL_PRECHECK_UNREADABLE = 'contrôle préalable : rapport du modèle local illisible';
 export const PRECHECK_UNREADABLE = 'contrôle préalable illisible, implémentation lancée';
-
-interface NewLot {
-  project: string;
-  repo: string;
-  lot: string;
-  title: string;
-  goal?: string;
-  planGoal?: string;
-  visible: boolean;
-  small: boolean;
-  screen?: Screen;
-  specLot?: true;
-  revueLot?: true;
-  express?: true;
-  model: AnyModel;
-  readOnlyPlan: boolean;
-}
-
-export function newLot(o: NewLot): LotState {
-  return { ...o, status: 'queued', pass: 0, next: null, steps: [], constats: [], verdict: null, uxVerdict: null, questions: [], choix: [], answers: [], proposals: [], warnings: [], instables: undefined, delaisJustes: undefined, outcome: null };
-}
 
 /** Un lot fini ne travaille plus dans son dépôt : prêt, rendu ou échoué. */
 export const lotFinished = (l: Pick<LotState, 'status'>): boolean => l.status === 'ready' || l.status === 'handed-back' || l.status === 'failed';
@@ -564,25 +542,4 @@ export class RunStore {
   journal(line: string): void {
     appendFileSync(join(this.dir, 'journal.log'), `${new Date().toISOString()} ${line}\n`);
   }
-}
-
-/**
- * Ajoute `.cadence/runs/` (états de vague) et `.cadence/corrections.json` (cache de `cadence corrections`) à `.git/info/exclude`
- * quand le dossier de lancement est dans un dépôt : l'état ne salit jamais un arbre. Le reste de `.cadence/` (le plan, ses notes)
- * est versionné. L'ancienne ligne `/.cadence/`, écrite par une version précédente, est remplacée : elle cacherait aussi le plan.
- */
-export function excludeState(launchDir: string): void {
-  const root = gitRoot(launchDir);
-  if (!root) return;
-  const base = `/${relative(root, join(launchDir, '.cadence')).split('\\').join('/')}/`;
-  const wanted = [`${base}runs/`, `${base}corrections.json`];
-  const file = join(gitCommonDir(launchDir), 'info', 'exclude');
-  mkdirSync(join(gitCommonDir(launchDir), 'info'), { recursive: true });
-  const text = existsSync(file) ? readFileSync(file, 'utf8') : '';
-  const lines = text.split('\n');
-  const missing = wanted.filter((w) => !lines.includes(w));
-  if (!lines.includes(base) && missing.length === 0) return;
-  const kept = lines.filter((l) => l !== base);
-  const body = kept.join('\n');
-  writeFileSync(file, `${body}${body === '' || body.endsWith('\n') ? '' : '\n'}${missing.map((m) => `${m}\n`).join('')}`);
 }

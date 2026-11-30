@@ -37,7 +37,6 @@ describe('raf et cadence run lisent l argv avec la même table d options (revue 
   it('le module est publié avec le paquet (dist/cli/context.js et v2/dist l importent à l exécution)', () => {
     const files = (JSON.parse(source('package.json')) as { files: string[] }).files;
     expect(files).toEqual(expect.arrayContaining(['scripts/options-raf.mjs', 'scripts/options-raf.d.mts']));
-    expect(source('src/orchestrate/snapshot.ts')).toMatch(/'scripts\/options-raf\.mjs', 'scripts\/options-raf\.d\.mts'/);
     expect(readFileSync(join(testPackage(), 'scripts/options-raf.mjs'), 'utf8')).toMatch(/export const OPTIONS_RAF/);
   });
 });

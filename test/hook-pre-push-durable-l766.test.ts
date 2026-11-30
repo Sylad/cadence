@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { guardPresent, installPrePush, keepGateGuard, removePrePush } from '../src/orchestrate/guard.js';
+import { WAVE_PRE_PUSH_MARK } from '../src/hook.js';
 import { cleanupTempDirs, gitRepo, tempDir, testPackage } from './helpers.js';
 
 // L766, revue r1, constat 2 : la garde de revue au push ne tournait que là où une vague avait posé un hook pre-push. Sur maritime-atlas
@@ -104,21 +104,12 @@ describe('L766 r1 : raf hook install pose une garde pre-push durable, hors vague
     expect(orchestrated.stderr).toContain('push refusé pendant la vague w1');
   });
 
-  it('R18 — la vague reconnaît le bloc : elle ne refuse pas le dépôt, n\'écrit rien, le garde à la fin ; raf hook install remplace un hook de vague ou de porte sans doubler', () => {
-    const { dir, hooks } = maritimeLike();
-    raf(dir, 'hook', 'install');
-    const pre = join(hooks, 'pre-push');
-    const installed = readFileSync(pre, 'utf8');
-    expect(installPrePush(dir, 'w1')).toEqual({ ok: true });
-    expect(readFileSync(pre, 'utf8')).toBe(installed);
-    expect(guardPresent(dir)).toBe(true);
-    removePrePush(dir, 'w1');
-    keepGateGuard(dir);
-    expect(readFileSync(pre, 'utf8')).toBe(installed);
-
-    // Un dépôt sans hook où une vague a posé le sien : raf hook install le remplace par le bloc durable (un seul appel à raf hook pre-push).
+  it('R18 — raf hook install remplace un hook de vague laissé dans le dépôt, sans doubler (L852 : les vagues ne posent plus de hook)', () => {
+    // Un dépôt sans hook où une vague d'une version d'avant R3 a laissé le sien : raf hook install le remplace par le bloc durable
+    // (un seul appel à raf hook pre-push).
     const other = gitRepo(tempDir());
-    expect(installPrePush(other, 'w2')).toEqual({ ok: true });
+    mkdirSync(join(other, '.git/hooks'), { recursive: true });
+    writeFileSync(join(other, '.git/hooks/pre-push'), `#!/bin/sh\n${WAVE_PRE_PUSH_MARK}\n# wave: w2\nif command -v raf >/dev/null 2>&1; then raf hook pre-push "$@"; [ $? -ne 3 ] || exit 1; fi\nexit 0\n`);
     raf(other, 'hook', 'install');
     const text = readFileSync(join(other, '.git/hooks/pre-push'), 'utf8');
     expect(text.match(/raf hook pre-push/g)).toHaveLength(1);

@@ -4,11 +4,12 @@ import { join } from 'node:path';
 import { parse } from 'yaml';
 import { run } from '../src/cli.js';
 import { REPO_LOCK } from '../src/orchestrate/lock.js';
-import { cadenceHome, registerWave, unregisterWave } from '../src/orchestrate/registry.js';
-import { newLot, RunStore, type WaveState } from '../src/orchestrate/state.js';
+import { cadenceHome } from '../src/orchestrate/registry.js';
+import { RunStore, type WaveState } from '../src/orchestrate/state.js';
 import { sharedStateDir } from '../src/state.js';
 import { repoWithPlan } from './archive-helpers.js';
 import { gitRepo, tempDir } from './helpers.js';
+import { etatDeLot, inscrireVague, retirerVague } from './montage-sans-vague.js';
 
 // L400 — raf move <id> --before|--after <id> : réordonner un lot (ou une sous-tâche) dans le plan.
 
@@ -142,9 +143,9 @@ describe('raf move (L400)', () => {
     function vague(repo: string) {
       const store = RunStore.reserve(repo, WAVE)!;
       store.writeWave({ id: store.id, status: 'running', created: 'x', lots: ['ici:L1'] } as WaveState);
-      store.writeLot({ ...newLot({ project: 'ici', repo, lot: 'L1', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false }), status: 'question' });
+      store.writeLot({ ...etatDeLot({ project: 'ici', repo, lot: 'L1', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false }), status: 'question' });
       writeFileSync(join(sharedStateDir(repo), REPO_LOCK), JSON.stringify({ pid: process.pid, wave: WAVE, started: 'x' }));
-      registerWave(cadenceHome(), { pid: process.pid, wave: WAVE, started: '2026-10-28T10:00:00Z', cwd: repo, repos: [repo] });
+      inscrireVague(cadenceHome(), { pid: process.pid, wave: WAVE, started: '2026-10-28T10:00:00Z', cwd: repo, repos: [repo] });
     }
 
     it('une vague vivante qui tient le dépôt : refus qui la nomme, plan inchangé ; le verrou tombé, le déplacement passe', () => {
@@ -158,7 +159,7 @@ describe('raf move (L400)', () => {
         expect(r.err).toContain('attendre');
         expect(text(dir)).toBe(avant);
       } finally {
-        unregisterWave(cadenceHome(), process.pid);
+        retirerVague(cadenceHome(), process.pid);
         rmSync(join(sharedStateDir(dir), REPO_LOCK), { force: true });
       }
       expect(raf(dir, 'move', 'L1', '--after', 'L3').code).toBe(0);

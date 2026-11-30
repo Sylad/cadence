@@ -4,10 +4,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { REPO_LOCK } from '../src/orchestrate/lock.js';
-import { registerWave } from '../src/orchestrate/registry.js';
-import { newLot, RunStore, type LotState } from '../src/orchestrate/state.js';
+import { RunStore, type LotState } from '../src/orchestrate/state.js';
 import { sharedStateDir } from '../src/state.js';
 import { gitRepo, tempDir } from './helpers.js';
+import { etatDeLot, inscrireVague } from './montage-sans-vague.js';
 
 // L521 — bords de « raf done différé » : sous-dossier, répétition, lot inconnu, ordre des options, autres états, autre commande.
 
@@ -36,10 +36,10 @@ function vague(status: LotState['status']) {
   const launch = tempDir();
   const store = RunStore.reserve(launch, 'w9')!;
   store.writeWave({ id: 'w9', status: 'running', created: 'x', lots: ['demo:L1'] } as never);
-  store.writeLot({ ...newLot({ project: 'demo', repo: dir, lot: 'L1', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false }), status });
+  store.writeLot({ ...etatDeLot({ project: 'demo', repo: dir, lot: 'L1', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false }), status });
   mkdirSync(sharedStateDir(dir), { recursive: true });
   writeFileSync(join(sharedStateDir(dir), REPO_LOCK), JSON.stringify({ pid: process.pid, wave: 'w9', started: 'x' }));
-  registerWave(process.env.CADENCE_HOME!, { pid: process.pid, wave: 'w9', started: 'x', cwd: launch, repos: [dir] });
+  inscrireVague(process.env.CADENCE_HOME!, { pid: process.pid, wave: 'w9', started: 'x', cwd: launch, repos: [dir] });
   return dir;
 }
 const dirty = (dir: string) => execFileSync('git', ['-C', dir, 'status', '--porcelain'], { encoding: 'utf8' }).trim();

@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { sealAcceptation } from '../src/orchestrate/accept.js';
 import { git } from './orchestrate-harness.js';
 import { ecritAcceptation } from './accept-helpers.js';
 import { gitRepo, tempDir } from './helpers.js';
+import { sceller } from './montage-sans-vague.js';
 
 // Sonde L526 (issue #20) : les bords de `cadence spec green` sur un lot vert: true sans empreintes.
 
@@ -167,7 +167,7 @@ describe('spec green sans empreintes — bords (L526)', () => {
 
   it('lot vert déjà scellé mais test dérivé depuis : reste « déjà vert » (pas de rescellé silencieux)', () => {
     const { repo, a } = depot();
-    sealAcceptation(repo, a.json);
+    sceller(repo, a.json);
     commitPaths(repo, 'chore(L1): scellé', a.json);
     writeFileSync(join(repo, a.test), '// dérive\n');
     commitPaths(repo, 'test: dérive', a.test);

@@ -3,9 +3,10 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readOrchestrateConfig, readVerifyConfig } from '../src/config.js';
-import { newLot, RunStore, type LotState } from '../src/orchestrate/state.js';
+import { RunStore, type LotState } from '../src/orchestrate/state.js';
 import { verifyGate } from '../src/verify-gate.js';
 import { cleanupTempDirs, gitRepo, tempDir } from './helpers.js';
+import { etatDeLot } from './montage-sans-vague.js';
 
 afterEach(cleanupTempDirs);
 
@@ -30,7 +31,7 @@ function project(gateYaml = ''): { repo: string; sha: string } {
 function wave(launch: string, repo: string, head: string): void {
   const store = RunStore.reserve(launch, '2026-10-30-0830')!;
   store.writeWave({ created: '2026-10-30T08:30:00.000Z', lots: ['p:L9'] } as never);
-  const l = newLot({ project: 'p', repo, lot: 'L9', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false });
+  const l = etatDeLot({ project: 'p', repo, lot: 'L9', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false });
   const checks: LotState['checks'] = { head, tree: git(repo, 'rev-parse', `${head}^{tree}`), runs: [{ label: 'build', command: BUILD(), code: 0 }, { label: 'tests', command: TESTS(), code: 0 }] };
   store.writeLot({ ...l, status: 'ready', checks });
 }

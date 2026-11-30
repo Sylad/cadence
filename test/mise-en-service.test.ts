@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { afterAll, describe, expect, it } from 'vitest';
 import { checkAccepted, checkLotsDone, copiesDesVaguesNonFinies, direMod, direPurge, fingerprint, lanceursConnus, mettreEnService } from '../scripts/mise-en-service.mjs';
-import { takeSnapshot } from '../src/orchestrate/snapshot.js';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
@@ -243,26 +242,6 @@ describe('le code en service est une copie séparée du dépôt de travail (L195
     const shas = [first, ...enService(dir, root, binDir, ['b'])];
     expect(git(join(root, 'service'), 'rev-parse', 'HEAD')).toBe(shas[1]);
     expect(existsSync(join(root, 'releases', shas[0].slice(0, 12)))).toBe(true);
-  });
-
-  it("deux mises en service après le lancement d'une vague ne lui retirent pas ses dépendances (instantané lié au node_modules de la version)", () => {
-    const { dir, first } = workRepo();
-    const { root, binDir } = places();
-    // installation avec un vrai node_modules dans la version, comme `npm ci` : c'est lui que l'instantané vise
-    const installReal = (d: string) => {
-      install(d);
-      rmSync(join(d, 'node_modules'));
-      mkdirSync(join(d, 'node_modules'));
-      cpSync(join(REPO, 'node_modules', 'yaml'), join(d, 'node_modules', 'yaml'), { recursive: true });
-    };
-    mettreEnService({ repo: dir, rev: first, root, binDir, install: installReal });
-    const wave = tempDir();
-    const tool = takeSnapshot(wave, join(root, 'service'));
-    for (const n of ['b', 'c']) {
-      writeFileSync(join(dir, `${n}.txt`), n);
-      mettreEnService({ repo: dir, rev: commitAll(dir, `feat(L1): ${n}`, `${n}.txt`), root, binDir, install: installReal });
-    }
-    expect(existsSync(join(tool, 'node_modules', 'yaml', 'package.json'))).toBe(true);
   });
 
   it('L330 — garde la version servie et les 3 précédentes, retire les autres (worktree remove + prune)', () => {

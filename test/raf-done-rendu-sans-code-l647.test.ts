@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { newLot, RunStore, type LotState } from '../src/orchestrate/state.js';
+import { RunStore, type LotState } from '../src/orchestrate/state.js';
 import { git } from './orchestrate-harness.js';
 import { gitRepo, tempDir } from './helpers.js';
+import { etatDeLot } from './montage-sans-vague.js';
 
 // L647 — raf done d'un lot rendu par une vague dont les commits de travail ne sont pas sur la branche principale (06-11 : L646 clos par le lead
 // alors que son intégration venait d'être refusée, avec une porte verte qui ne portait pas son code).
@@ -27,7 +28,7 @@ function depot(status: LotState['status'] = 'handed-back', opts: { branch?: bool
   git(repo, 'commit', '-q', '-m', 'chore: plan');
   const store = RunStore.reserve(launch, 'w1')!;
   store.writeWave({ id: 'w1', status: 'done', created: 'x', lots: ['demo:L1'] } as never);
-  store.writeLot({ ...newLot({ project: 'demo', repo, lot: 'L1', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false }), status });
+  store.writeLot({ ...etatDeLot({ project: 'demo', repo, lot: 'L1', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false }), status });
   if (opts.branch !== false) {
     git(repo, 'switch', '-q', '-c', 'cadence/w1/demo--L1');
     writeFileSync(join(repo, 'code.ts'), 'export const x = 1;\n');

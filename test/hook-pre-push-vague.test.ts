@@ -3,14 +3,13 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { run } from '../src/cli.js';
-import { installPrePush, removePrePush } from '../src/orchestrate/guard.js';
 import { REPO_LOCK } from '../src/orchestrate/lock.js';
-import { registerWave } from '../src/orchestrate/registry.js';
 import { blockingLots } from '../src/orchestrate/table.js';
-import { newLot, RunStore, type LotState } from '../src/orchestrate/state.js';
+import { RunStore, type LotState } from '../src/orchestrate/state.js';
 import { sharedStateDir } from '../src/state.js';
 import { planLoader } from '../src/config.js';
 import { commit, gitRepo, tempDir } from './helpers.js';
+import { etatDeLot, inscrireVague } from './montage-sans-vague.js';
 
 const ZERO = '0'.repeat(40);
 
@@ -44,11 +43,11 @@ async function vague(statuses: Record<string, LotState['status']>) {
   store.writeWave({ id: 'w9', status: 'running', created: 'x', lots: Object.keys(statuses) } as never);
   for (const [key, status] of Object.entries(statuses)) {
     const [project, lot] = key.split(':');
-    store.writeLot({ ...newLot({ project, repo: dir, lot, title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false }), status });
+    store.writeLot({ ...etatDeLot({ project, repo: dir, lot, title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false }), status });
   }
   mkdirSync(sharedStateDir(dir), { recursive: true });
   writeFileSync(join(sharedStateDir(dir), REPO_LOCK), JSON.stringify({ pid: process.pid, wave: 'w9', started: 'x' }));
-  registerWave(home, { pid: process.pid, wave: 'w9', started: 'x', cwd: launch, repos: [dir] });
+  inscrireVague(home, { pid: process.pid, wave: 'w9', started: 'x', cwd: launch, repos: [dir] });
   return { dir, shas, home };
 }
 
@@ -112,7 +111,7 @@ describe('hook pre-push posé par la vague : un push qui emporte un lot pas prê
     commit(dir, 'plan: L2 démarré', '2026-10-28T10:00:00');
     const planOnly = sha(dir, 'HEAD');
     // ce que `shared.ts` note à la fin d'une session : tous les commits de sa plage, plan compris
-    const lot = (commits: string[]): LotState => ({ ...newLot({ project: 'ici', repo: dir, lot: 'L2', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false }), status: 'implementing', steps: [{ commits } as never] });
+    const lot = (commits: string[]): LotState => ({ ...etatDeLot({ project: 'ici', repo: dir, lot: 'L2', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false }), status: 'implementing', steps: [{ commits } as never] });
     const none = () => [];
     expect(blockingLots([lot([`${planOnly.slice(0, 7)} plan: L2 démarré`])], dir, planOnly, undefined, none).blocking).toEqual([]);
     // le code de L2 (B), lui, bloque toujours
@@ -209,15 +208,5 @@ describe('hook pre-push posé par la vague : un push qui emporte un lot pas prê
     process.env.CADENCE_HOME = tempDir();
     const r = await cli(dir, line(shas.C, shas.P), 'hook', 'pre-push');
     expect(r.code).toBe(0);
-  });
-
-  it('R10 — le hook posé par la vague appelle « raf hook pre-push » et ne refuse que sur le code 3, ses sessions restent refusées d\'abord', () => {
-    const dir = gitRepo();
-    expect(installPrePush(dir, 'w9').ok).toBe(true);
-    const text = readFileSync(join(dir, '.git/hooks/pre-push'), 'utf8');
-    removePrePush(dir, 'w9');
-    expect(text).toMatch(/raf hook pre-push "\$@"/);
-    expect(text).toMatch(/\[ \$\? -ne 3 \] \|\| exit 1/);
-    expect(text.indexOf('CADENCE_ORCHESTRATED')).toBeLessThan(text.indexOf('raf hook pre-push'));
   });
 });

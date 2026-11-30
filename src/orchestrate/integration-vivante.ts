@@ -1,7 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { planLoader } from '../config.js';
-import { cadenceHome, liveWaves } from './registry.js';
 import { leadReviewedHandBack } from './cycle/plan-writes.js';
 import { type LotState, type RunStore } from './state.js';
 import { lotTreeDir } from './worktree.js';
@@ -19,9 +18,4 @@ export function integrationHandBack(store: RunStore, l: LotState): { lead: LeadR
   const tree = lotTreeDir(store.dir, l.project, l.lot, l.repo);
   const lead = existsSync(join(tree, '.git')) ? leadReviewedHandBack(l, planLoader(tree)(), tree) : null;
   return lead ? { lead } : null;
-}
-
-/** La vague tourne dans un autre processus de ce dossier, et joue (« running ») : une reprise qui attend le dépôt (L443) est inscrite vivante sans rien jouer encore, elle ne lit pas la file. */
-export function runsElsewhere(store: RunStore, launch: string): boolean {
-  return store.readWave()?.status === 'running' && liveWaves(cadenceHome()).some((w) => w.wave === store.id && w.cwd === launch && w.pid !== process.pid);
 }

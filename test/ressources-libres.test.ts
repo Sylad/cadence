@@ -4,9 +4,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { run } from '../src/cli.js';
 import { Plan } from '../src/plan.js';
-import { cadenceHome, registerWave, unregisterWave } from '../src/orchestrate/registry.js';
+import { cadenceHome } from '../src/orchestrate/registry.js';
 import { RunStore } from '../src/orchestrate/state.js';
 import { tempDir } from './helpers.js';
+import { inscrireVague, retirerVague } from './montage-sans-vague.js';
 
 // le registre des vagues est propre à chaque test (comme dans orchestrate-command.test.ts)
 const fileHome = process.env.CADENCE_HOME;
@@ -46,8 +47,8 @@ function parentWith(projects: Record<string, L[]>, parentYaml = 'resources: [ban
 
 /** Une vague vivante (pid du parent de vitest) qui ne tient aucun dépôt : elle ouvre la ligne des créneaux libres, sans rien prendre. */
 const withIdleWave = <T>(cwd: string, body: () => Promise<T>): Promise<T> => {
-  registerWave(cadenceHome(), { pid: process.ppid, wave: 'vague-vide', started: '2026-10-23T09:00:00Z', cwd, repos: [], cap: 2 });
-  return body().finally(() => unregisterWave(cadenceHome(), process.ppid));
+  inscrireVague(cadenceHome(), { pid: process.ppid, wave: 'vague-vide', started: '2026-10-23T09:00:00Z', cwd, repos: [], cap: 2 });
+  return body().finally(() => retirerVague(cadenceHome(), process.ppid));
 };
 
 async function tour(dir: string, ...extra: string[]) {
@@ -79,12 +80,12 @@ describe('L252 — lead tour : les lots prêts dont les ressources sont libres',
     const store = RunStore.reserve(parent, '2026-10-23-0900')!;
     store.writeWave({ id: store.id, created: '2026-10-23T09:00:00Z', cwd: parent, budget: 1, consumed: 0, cacheRead: 0, status: 'running', pid: process.ppid, lots: ['alpha:L1'] });
     store.writeLot({ project: 'alpha', repo: dirs.alpha, lot: 'L1', title: 'Dans la vague', visible: false, small: true, status: 'running' } as never);
-    registerWave(cadenceHome(), { pid: process.ppid, wave: store.id, started: '2026-10-23T09:00:00Z', cwd: parent, repos: [dirs.alpha], cap: 2 });
+    inscrireVague(cadenceHome(), { pid: process.ppid, wave: store.id, started: '2026-10-23T09:00:00Z', cwd: parent, repos: [dirs.alpha], cap: 2 });
     try {
       const line = (await tour(parent)).out.split('\n').find((l) => l.startsWith(FREE))!;
       expect(line).toBe(`${FREE}alpha:L2 Libre · beta:L2 Beta passerelle (passerelle)`);
     } finally {
-      unregisterWave(cadenceHome(), process.ppid);
+      retirerVague(cadenceHome(), process.ppid);
     }
   });
 
@@ -93,11 +94,11 @@ describe('L252 — lead tour : les lots prêts dont les ressources sont libres',
     const store = RunStore.reserve(parent, '2026-10-23-0900')!;
     store.writeWave({ id: store.id, created: '2026-10-23T09:00:00Z', cwd: parent, budget: 1, consumed: 0, cacheRead: 0, status: 'running', pid: process.ppid, lots: ['alpha:L1'] });
     store.writeLot({ project: 'alpha', repo: dirs.alpha, lot: 'L1', title: 'Rendu', visible: false, small: true, status: 'handed-back' } as never);
-    registerWave(cadenceHome(), { pid: process.ppid, wave: store.id, started: '2026-10-23T09:00:00Z', cwd: parent, repos: [], cap: 2 });
+    inscrireVague(cadenceHome(), { pid: process.ppid, wave: store.id, started: '2026-10-23T09:00:00Z', cwd: parent, repos: [], cap: 2 });
     try {
       expect((await tour(parent)).out).toContain(`${FREE}alpha:L1 Rendu (banc) · beta:L1 Beta banc (banc)`);
     } finally {
-      unregisterWave(cadenceHome(), process.ppid);
+      retirerVague(cadenceHome(), process.ppid);
     }
   });
 
@@ -106,11 +107,11 @@ describe('L252 — lead tour : les lots prêts dont les ressources sont libres',
     const store = RunStore.reserve(parent, '2026-10-23-0900')!;
     store.writeWave({ id: store.id, created: '2026-10-23T09:00:00Z', cwd: parent, budget: 1, consumed: 0, cacheRead: 0, status: 'running', pid: process.ppid, lots: [] });
     writeFileSync(join(store.dir, 'alpha--L9.json'), '{ pas du json');
-    registerWave(cadenceHome(), { pid: process.ppid, wave: store.id, started: '2026-10-23T09:00:00Z', cwd: parent, repos: [dirs.alpha], cap: 2 });
+    inscrireVague(cadenceHome(), { pid: process.ppid, wave: store.id, started: '2026-10-23T09:00:00Z', cwd: parent, repos: [dirs.alpha], cap: 2 });
     try {
       expect((await tour(parent)).out).toContain(`${FREE}alpha:L1 Libre`);
     } finally {
-      unregisterWave(cadenceHome(), process.ppid);
+      retirerVague(cadenceHome(), process.ppid);
     }
   });
 
@@ -119,12 +120,12 @@ describe('L252 — lead tour : les lots prêts dont les ressources sont libres',
     const store = RunStore.reserve(parent, '2026-10-23-0900')!;
     store.writeWave({ id: store.id, created: '2026-10-23T09:00:00Z', cwd: parent, budget: 1, consumed: 0, cacheRead: 0, status: 'running', pid: process.ppid, lots: ['alpha:L1'] });
     store.writeLot({ project: 'alpha', repo: dirs.alpha, lot: 'L1', title: 'Dans la vague', visible: false, small: true, status: 'queued' } as never);
-    registerWave(cadenceHome(), { pid: process.ppid, wave: store.id, started: '2026-10-23T09:00:00Z', cwd: parent, repos: [dirs.alpha], cap: 2 });
+    inscrireVague(cadenceHome(), { pid: process.ppid, wave: store.id, started: '2026-10-23T09:00:00Z', cwd: parent, repos: [dirs.alpha], cap: 2 });
     try {
       const line = (await tour(parent)).out.split('\n').find((l) => l.startsWith(FREE))!;
       expect(line).toBe(`${FREE}alpha:L2 Libre`);
     } finally {
-      unregisterWave(cadenceHome(), process.ppid);
+      retirerVague(cadenceHome(), process.ppid);
     }
   });
 
@@ -179,7 +180,7 @@ describe('L252 — un lot de vague se reconnaît à son dépôt, pas au nom du p
     const store = RunStore.reserve(cwd, '2026-10-23-0900')!;
     store.writeWave({ id: store.id, created: '2026-10-23T09:00:00Z', cwd, budget: 1, consumed: 0, cacheRead: 0, status: 'running', pid: process.ppid, lots: [`${project}:${lot}`] });
     store.writeLot({ project, repo, lot, title: 'Dans la vague', visible: false, small: true, status: 'running' } as never);
-    registerWave(cadenceHome(), { pid: process.ppid, wave: store.id, started: '2026-10-23T09:00:00Z', cwd, repos: [repo], cap: 2 });
+    inscrireVague(cadenceHome(), { pid: process.ppid, wave: store.id, started: '2026-10-23T09:00:00Z', cwd, repos: [repo], cap: 2 });
   };
 
   it('R3 — projet imbriqué (depth: 2) : le lot d\'une vague --continue lancée depuis son dossier, enregistré sous le nom court, n\'est pas listé', async () => {
@@ -190,7 +191,7 @@ describe('L252 — un lot de vague se reconnaît à son dépôt, pas au nom du p
       expect(rows.map((r) => r.project)).toEqual(['grp/alpha']);
       expect(rows[0]!.free?.map((l) => l.id)).toEqual(['L2']);
     } finally {
-      unregisterWave(cadenceHome(), process.ppid);
+      retirerVague(cadenceHome(), process.ppid);
     }
   });
 
@@ -202,7 +203,7 @@ describe('L252 — un lot de vague se reconnaît à son dépôt, pas au nom du p
       const line = (await tour(parent)).out.split('\n').find((l) => l.startsWith(FREE))!;
       expect(line).toBe(`${FREE}alpha:L1 Premier · alpha:L2 Second`);
     } finally {
-      unregisterWave(cadenceHome(), process.ppid);
+      retirerVague(cadenceHome(), process.ppid);
     }
   });
 
@@ -213,7 +214,7 @@ describe('L252 — un lot de vague se reconnaît à son dépôt, pas au nom du p
       const line = (await tour(parent)).out.split('\n').find((l) => l.startsWith(FREE))!;
       expect(line).toBe(`${FREE}alpha:L2 Libre`);
     } finally {
-      unregisterWave(cadenceHome(), process.ppid);
+      retirerVague(cadenceHome(), process.ppid);
     }
   });
 });

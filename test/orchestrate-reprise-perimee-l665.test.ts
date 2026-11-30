@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { branchStaleness, lotBranch, lotTreeDir, prepareTree } from '../src/orchestrate/worktree.js';
+import { branchStaleness, lotBranch, lotTreeDir } from '../src/orchestrate/worktree.js';
 import { commitFile, git } from './orchestrate-harness.js';
 import { setup } from './orchestrate-worktree-harness.js';
+import { brancheDeLot } from './montage-sans-vague.js';
 import { tempDir } from './helpers.js';
 
 // L665 — reprise d'une branche périmée : refus au lancement, âge et conflits dans la ligne « branche reprise ».
@@ -19,8 +20,7 @@ afterEach(() => {
 function oldBranch(repo: string, file = 'w1-L1.txt', body = 'travail\n'): { branch: string; dir: string } {
   const dir = lotTreeDir(join(repo, '..', '.cadence-w1'), 'a', 'L1');
   const branch = lotBranch('w1', 'a', 'L1');
-  const made = prepareTree({ repo, dir, branch, base: 'main', lot: 'a:L1' });
-  if (!made.ok) throw new Error(made.cause);
+  brancheDeLot({ repo, dir, branch, base: 'main', lot: 'a:L1' });
   writeFileSync(join(dir, file), body);
   git(dir, 'add', '--', file);
   git(dir, 'commit', '-q', '-m', 'feat(L1): travail', '--', file);

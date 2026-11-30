@@ -4,10 +4,10 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { run } from '../src/cli.js';
 import { REPO_LOCK } from '../src/orchestrate/lock.js';
-import { registerWave } from '../src/orchestrate/registry.js';
-import { newLot, RunStore, type LotState } from '../src/orchestrate/state.js';
+import { RunStore, type LotState } from '../src/orchestrate/state.js';
 import { sharedStateDir } from '../src/state.js';
 import { commit, gitRepo, tempDir } from './helpers.js';
+import { etatDeLot, inscrireVague } from './montage-sans-vague.js';
 
 async function cli(dir: string, env: Record<string, string>, ...argv: string[]) {
   const out: string[] = [];
@@ -76,11 +76,11 @@ describe('garde-fous sous CADENCE_ORCHESTRATED', () => {
       store.writeWave({ id: 'w7', status: 'running', created: 'x', lots: Object.keys(statuses) } as never);
       for (const [key, status] of Object.entries(statuses)) {
         const [project, lot] = key.split(':');
-        store.writeLot({ ...newLot({ project, repo: project === 'ici' ? dir : join(launch, project), lot, title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false }), status });
+        store.writeLot({ ...etatDeLot({ project, repo: project === 'ici' ? dir : join(launch, project), lot, title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false }), status });
       }
       mkdirSync(sharedStateDir(dir), { recursive: true });
       writeFileSync(join(sharedStateDir(dir), REPO_LOCK), JSON.stringify({ pid: process.pid, wave: 'w7', started: 'x' }));
-      registerWave(home, { pid: process.pid, wave: 'w7', started: 'x', cwd: launch, repos: [dir] });
+      inscrireVague(home, { pid: process.pid, wave: 'w7', started: 'x', cwd: launch, repos: [dir] });
       saved = process.env.CADENCE_HOME;
       process.env.CADENCE_HOME = home;
       return dir;

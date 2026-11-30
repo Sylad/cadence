@@ -25,12 +25,6 @@ describe('L602 — bord : la page contre le code', () => {
     expect(page()).toContain('the 3 before it')
   })
 
-  it('L602 — l’exclusion git porte sur runs/ et corrections.json, comme dit', () => {
-    const st = read('src/orchestrate/state.ts')
-    expect(st).toContain('`${base}runs/`')
-    expect(st).toContain('`${base}corrections.json`')
-  })
-
   it('L602 — les clés annexes citées (testReplay, testRelated, docs.since, gate.host, gate.install, plan:) sont lues', () => {
     const cfg = read('src/config.ts')
     for (const k of ['testReplay', 'testRelated', 'host?', 'install?']) expect(cfg, k).toContain(k)

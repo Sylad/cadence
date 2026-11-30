@@ -2,7 +2,6 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameS
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { Tokens } from './result.js';
-import { processStart } from '../proc.js';
 import { gitCommonDir } from '../git.js';
 import { escapeRe } from '../plan-ids.js';
 import { lotFinished, lotKey, lotRepoPaths, RunStore, type LotState } from './state.js';
@@ -235,33 +234,6 @@ export function runNamedBy(label: string, runs: LiveRun[]): LiveRun | undefined 
 
 /** Les sessions qu'aucune vague ne porte et qui prennent un créneau : sessions du lead inscrites et runs vivants de `cadence run` (L710). Le `outside` de `freeSlots`. */
 export const outsideSessions = (home: string, now: Date): number => liveHolds(home, now).length + liveRuns(home).length;
-
-/** Inscrit la vague ; écarte au passage les entrées de processus morts (les `.tmp` d'une inscription en cours ne sont pas touchés). */
-export function registerWave(home: string, given: LiveWave): void {
-  const w: LiveWave = { ...given, start: given.start ?? processStart(given.pid) ?? undefined };
-  mkdirSync(wavesDir(home), { recursive: true });
-  for (const n of readdirSync(wavesDir(home))) {
-    if (!n.endsWith('.json')) continue;
-    const old = readWave(join(wavesDir(home), n));
-    if (!old || !holderAlive(old.pid, old.start)) rmSync(join(wavesDir(home), n), { force: true });
-  }
-  const file = join(wavesDir(home), `${w.pid}.json`);
-  writeFileSync(`${file}.tmp`, JSON.stringify(w));
-  renameSync(`${file}.tmp`, file);
-}
-
-/** Met à jour la liste des dépôts tenus par la vague (un dépôt libéré en cours de vague n'y figure plus) et, quand elle la donne, le nombre de lots qu'elle joue à la fois. */
-export function updateWaveRepos(home: string, pid: number, repos: string[], lanes?: number): void {
-  const file = join(wavesDir(home), `${pid}.json`);
-  const w = readWave(file);
-  if (!w) return;
-  writeFileSync(`${file}.tmp`, JSON.stringify({ ...w, repos, ...(lanes === undefined ? {} : { lanes }) }));
-  renameSync(`${file}.tmp`, file);
-}
-
-export function unregisterWave(home: string, pid: number): void {
-  rmSync(join(wavesDir(home), `${pid}.json`), { force: true });
-}
 
 /** Les sessions en cours en ce moment, toutes vagues confondues. */
 export function liveSlots(home: string): OLock[] {

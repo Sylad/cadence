@@ -37,16 +37,6 @@ export function slotsLine(cap = DEFAULT_MAX_SESSIONS, now = new Date(), setting 
   return { line: `vagues en cours : ${liveWaves(home).length} · sessions en cours : ${liveSlots(home).length + runs.length}${run}${lead} · créneaux libres : ${free} sur ${cap}${setting > cap ? ` (plafond du lead, réglage ${setting})` : ''}`, free };
 }
 
-/** Vagues vivantes (toutes, quel que soit leur dossier de départ), sessions du lead (L255), runs de `cadence run` (L710), créneaux libres et dépôts qu'elles tiennent. Rien sans vague, session du lead ni run. */
-export function liveLines(cap = DEFAULT_MAX_SESSIONS, now = new Date(), setting = cap): string[] {
-  const home = cadenceHome();
-  const waves = liveWaves(home);
-  if (waves.length === 0 && liveHolds(home, now).length === 0 && liveRuns(home).length === 0) return [];
-  const lines = [slotsLine(cap, now, setting).line];
-  for (const w of waves) lines.push(`  ${w.wave} (pid ${w.pid}, depuis ${w.started}) lancée depuis ${w.cwd} · plafond ${w.cap ?? '?'} · dépôts : ${w.repos.join(', ')}`);
-  return lines;
-}
-
 /** Une ligne ⚠ par session du lead dont le TTL est échu et qui n'a pas été rendue (L278) : vide sans session échue. */
 export function expiredHoldLines(now = new Date()): string[] {
   return expiredHolds(cadenceHome(), now).map((h) => {

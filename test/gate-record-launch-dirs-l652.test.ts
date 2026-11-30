@@ -4,8 +4,9 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { run } from '../src/cli.js';
 import { waveLaunchDirs } from '../src/gate-record.js';
-import { newLot, RunStore, type LotState } from '../src/orchestrate/state.js';
+import { RunStore, type LotState } from '../src/orchestrate/state.js';
 import { cleanupTempDirs, gitRepo, tempDir } from './helpers.js';
+import { etatDeLot } from './montage-sans-vague.js';
 
 afterEach(cleanupTempDirs);
 
@@ -70,7 +71,7 @@ describe('L652 — verify --gate lit une vague lancée à N niveaux au-dessus', 
     const runs: NonNullable<LotState['checks']>['runs'] = [{ label: 'build', command: BUILD(mark), code: 0 }, { label: 'tests', command: TESTS(mark), code: 0 }];
     const store = RunStore.reserve(launch, '2026-11-06-0900')!;
     store.writeWave({ created: '2026-11-06T09:00:00.000Z', lots: ['p:L9'] } as never);
-    const l = newLot({ project: 'p', repo, lot: 'L9', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false });
+    const l = etatDeLot({ project: 'p', repo, lot: 'L9', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false });
     store.writeLot({ ...l, status: 'ready', checks: { head: sha, tree: git(repo, 'rev-parse', `${sha}^{tree}`), runs } });
     let cwd = repo;
     if (cwdInside) {

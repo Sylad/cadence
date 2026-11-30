@@ -3,10 +3,10 @@ import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { Plan } from '../src/plan.js';
-import { lockViolations, sealAcceptation } from '../src/orchestrate/accept.js';
 import { git } from './orchestrate-harness.js';
-import { DIR, ecritAcceptation } from './accept-helpers.js';
+import { ecritAcceptation } from './accept-helpers.js';
 import { gitRepo, tempDir } from './helpers.js';
+import { sceller } from './montage-sans-vague.js';
 
 // L366 : un lot clos à la main (raf done) avec acceptation-<lot>.json à vert: false bloque les vagues suivantes du dépôt.
 // cadence spec green <lot> pose vert: true comme le cycle ; raf done refuse un lot à vert: false ; le dry-run le signale.
@@ -35,7 +35,7 @@ function cli(repo: string, env: Record<string, string>, ...argv: string[]) {
 function depot(o: { statut?: 'todo' | 'doing' | 'done'; accept?: string | string[]; vert?: boolean; parent?: string } = {}) {
   const repo = gitRepo(o.parent);
   const a = ecritAcceptation(repo);
-  sealAcceptation(repo, a.json);
+  sceller(repo, a.json);
   commitPaths(repo, 'test(L1): acceptation scellée', a.json);
   if (o.vert) {
     const doc = JSON.parse(readFileSync(join(repo, a.json), 'utf8'));
@@ -56,7 +56,7 @@ function depot(o: { statut?: 'todo' | 'doing' | 'done'; accept?: string | string
 const vertDe = (repo: string, json: string) => JSON.parse(readFileSync(join(repo, json), 'utf8')).vert;
 
 describe('cadence spec green <lot> : poser vert: true sur un lot clos à la main (L366)', () => {
-  it('R1 — la commande d\'acceptation verte pose vert: true et le commite en citant le lot, l\'arbre reste propre et le verrou muet', () => {
+  it('R1 — la commande d\'acceptation verte pose vert: true et le commite en citant le lot, l\'arbre reste propre', () => {
     const { repo, a } = depot({ accept: 'true' });
     const r = cli(repo, {}, 'spec', 'green', 'L1');
     expect(r.err).toBe('');
@@ -66,7 +66,6 @@ describe('cadence spec green <lot> : poser vert: true sur un lot clos à la main
     expect(git(repo, 'show', '--name-only', '--format=', 'HEAD').split('\n').filter(Boolean)).toEqual([a.json]);
     expect(git(repo, 'status', '--porcelain')).toBe('');
     expect(r.out).toContain(a.json);
-    expect(lockViolations(repo, DIR, git(repo, 'rev-parse', 'HEAD'))).toEqual([]);
   });
 
   it('R2 — la commande reçoit CADENCE_ACCEPTATION (chemin du fichier) et {acceptation} est substitué, comme dans le cycle', () => {
@@ -146,13 +145,13 @@ describe('cadence spec green <lot> : poser vert: true sur un lot clos à la main
     expect(vertDe(repo, a.json)).toBe(false);
   });
 
-  it('R17 — scénario de l\'issue #18 : tests mis au point après le commit rouge, spec green les rescelle (journal resceaux) et le verrou d\'un lot suivant est muet', () => {
+  it('R17 — scénario de l\'issue #18 : tests mis au point après le commit rouge, spec green les rescelle (journal resceaux) : les empreintes suivent les tests', () => {
     const { repo, a } = depot({ accept: 'true' });
     const test = JSON.parse(readFileSync(join(repo, a.json), 'utf8')).fichiers[0] as string;
     writeFileSync(join(repo, test), `${readFileSync(join(repo, test), 'utf8')}\n// mise au point\n`);
     commitPaths(repo, 'fix(L1): mise au point des tests', test);
-    const avant = git(repo, 'rev-parse', 'HEAD');
-    expect(lockViolations(repo, DIR, avant, { lot: 'L2', lotBase: avant }).join('\n')).toContain('premier commit fautif');
+    // le test ne correspond plus à son empreinte scellée : c'est ce qu'un verrou d'un lot suivant aurait refusé
+    expect(JSON.parse(readFileSync(join(repo, a.json), 'utf8')).empreintes[test]).not.toBe(git(repo, 'hash-object', '--', test).trim());
     const r = cli(repo, {}, 'spec', 'green', 'L1');
     expect(r.err).toBe('');
     expect(r.code).toBe(0);
@@ -162,8 +161,6 @@ describe('cadence spec green <lot> : poser vert: true sur un lot clos à la main
     expect(doc.resceaux).toHaveLength(1);
     expect(doc.resceaux[0]).toMatchObject({ test, apres: doc.empreintes[test] });
     expect(git(repo, 'show', '--name-only', '--format=', 'HEAD').split('\n').filter(Boolean)).toEqual([a.json]);
-    const head = git(repo, 'rev-parse', 'HEAD');
-    expect(lockViolations(repo, DIR, head, { lot: 'L2', lotBase: head })).toEqual([]);
   });
 
   /** Un hook commit-msg comme commitlint config-conventional : refuse un en-tête de plus de 100 caractères (header-max-length) et une ligne de corps de plus de 100 (body-max-line-length). */

@@ -4,7 +4,7 @@
 // Ce module ne change que le lieu du lancement et l'attribution des noms : les règles de verdict (deux rejeux, fichier vu dans la sortie, délai trop juste) restent celles de workers.ts.
 
 import { failedTests, hasUnnamedFailure } from './baseline.js';
-import { isComposedGate, redAlone, replayRed, shellArg, type TightTest } from './workers.js';
+import { isComposedGate, replayRed, type TightTest } from './workers.js';
 import { commandeDePartie, lirePorteTest } from '../../scripts/etapes-porte.mjs';
 
 /** Une partie de la porte : son dossier (relatif au dépôt), sa commande, et la commande de rejeu seul où `{files}` devient les fichiers rouges qu'elle a imprimés. */
@@ -33,7 +33,7 @@ export interface GateRan {
   parts?: PartRan[];
 }
 
-export const isParts = (t: GateTest | undefined): t is GatePart[] => Array.isArray(t);
+const isParts = (t: GateTest | undefined): t is GatePart[] => Array.isArray(t);
 
 /** Lecture de `orchestrate.test` (contrat A1) : la chaîne telle quelle, ou la liste des parties validées ; `bad` fabrique l'erreur de cadence.yaml. Même lecture que la porte de `cadence run` (scripts/etapes-porte.mjs, L786). */
 export function readGateTest(raw: unknown, bad: (what: string) => Error): GateTest {
@@ -56,9 +56,6 @@ export function checkTestRelated(test: GateTest | undefined, related: string | u
   if (!related.includes('{files}')) throw bad('testRelated : la commande doit contenir {files} (remplacé par les fichiers modifiés du lot)');
   if (isParts(test)) throw bad('testRelated : refusé quand orchestrate.test est une liste de parties : le lot ne joue alors que la suite complète');
 }
-
-/** La commande liée avec ses fichiers : chacun protégé pour le shell, séparés par des espaces. */
-export const withFiles = (template: string, files: string[]): string => template.replaceAll('{files}', () => files.map(shellArg).join(' '));
 
 /** Le libellé d'une porte (R9 b) : la chaîne telle quelle ; les parties « dir : run » jointes par « ; ». Sert aux messages, aux briefs, au CheckRun et à la clé de cache de la ligne de base. */
 export const gateLabel = (t: GateTest): string => (isParts(t) ? t.map((p) => `${p.dir} : ${p.run}`).join(' ; ') : t);
@@ -87,11 +84,6 @@ export async function runGate(run: Runner, test: GateTest): Promise<GateRan> {
 export function gateUnnamed(ran: GateRan): boolean {
   if (!ran.parts) return hasUnnamedFailure(ran.output);
   return ran.parts.some((p) => p.code !== 0 && (hasUnnamedFailure(p.output) || failedTests(p.output).length === 0));
-}
-
-/** Les rouges nommés de la porte du LOT, candidats au rejeu seul : vide dès que la porte a un échec sans test nommé (`gateUnnamed`), en chaîne comme en parties — rien n'excuse alors le lot. */
-export function redCandidates(ran: GateRan): string[] {
-  return gateUnnamed(ran) ? [] : failedTests(ran.output);
 }
 
 /** Par partie rouge, les noms de `names` qu'elle a imprimés et le verdict de `judge` sur eux seuls ; null (rien de prouvable) pour une partie sans `replay` ou à échec sans nom. */
@@ -125,14 +117,4 @@ export async function replayGate(run: Runner, replay: string | undefined, names:
   const unstable = everyPart(judged, names, (v, n) => v.unstable.includes(n));
   const tight = unstable.flatMap((n) => judged.map((j) => j.v?.tight.find((k) => k.test === n)).filter((k): k is TightTest => !!k).slice(0, 1));
   return { red: [...new Set(names)].filter((n) => !unstable.includes(n)), unstable, tight };
-}
-
-/**
- * Rouges seuls au sha de départ (L510, R6) : forme chaîne, `redAlone` tel quel ; parties, un nom n'est « déjà rouge » que si chaque partie qui l'a imprimé rouge dans le lot le nomme encore en échec à ses rejeux au départ.
- * `root` : le worktree du lot où la porte a tourné (L514) ; en parties, un fichier node --test de ce worktree est rejoué relatif au dossier de la partie, même hors de ce dossier (evatosorus : `frontend/` rejoue `../scripts/x.test.mjs`).
- */
-export async function redAloneGate(run: Runner, replay: string | undefined, names: string[], ran: GateRan, root?: string): Promise<string[]> {
-  if (!ran.parts) return redAlone(run, replay!, names, ran.output, root === undefined ? undefined : { root });
-  const judged = await perPart(ran.parts, names, (p, own) => redAlone((c) => run(partCommand(p.part, c)), p.part.replay!, own, p.output, root === undefined ? undefined : { root, dir: p.part.dir }));
-  return everyPart(judged, names, (v, n) => v.includes(n));
 }

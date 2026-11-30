@@ -4,11 +4,11 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { REPO_LOCK } from '../src/orchestrate/lock.js';
-import { registerWave } from '../src/orchestrate/registry.js';
-import { newLot, RunStore, type LotState } from '../src/orchestrate/state.js';
+import { RunStore, type LotState } from '../src/orchestrate/state.js';
 import { lotTreeDir } from '../src/orchestrate/worktree.js';
 import { sharedStateDir } from '../src/state.js';
 import { gitRepo, tempDir } from './helpers.js';
+import { etatDeLot, inscrireVague } from './montage-sans-vague.js';
 
 // L521 — raf done pendant qu'une session de vague tient l'arbre principal : l'écriture du plan est différée (refus), sinon le lot suivant est rendu « dépôt sale après implement » (01-11, avatar L57 après L56).
 
@@ -38,12 +38,12 @@ function vague(status: LotState['status'], opts: { worktree?: boolean; alive?: b
   const launch = tempDir();
   const store = RunStore.reserve(launch, 'w9')!;
   store.writeWave({ id: 'w9', status: 'running', created: 'x', lots: ['demo:L1'] } as never);
-  store.writeLot({ ...newLot({ project: 'demo', repo: dir, lot: 'L1', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false }), status });
+  store.writeLot({ ...etatDeLot({ project: 'demo', repo: dir, lot: 'L1', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false }), status });
   if (opts.worktree) mkdirSync(lotTreeDir(store.dir, 'demo', 'L1', dir), { recursive: true });
   mkdirSync(sharedStateDir(dir), { recursive: true });
   const pid = opts.alive === false ? 2 ** 22 + 12345 : process.pid;
   writeFileSync(join(sharedStateDir(dir), REPO_LOCK), JSON.stringify({ pid, wave: 'w9', started: 'x' }));
-  registerWave(process.env.CADENCE_HOME!, { pid: process.pid, wave: 'w9', started: 'x', cwd: launch, repos: [dir] });
+  inscrireVague(process.env.CADENCE_HOME!, { pid: process.pid, wave: 'w9', started: 'x', cwd: launch, repos: [dir] });
   return dir;
 }
 

@@ -11,7 +11,7 @@ export const REFUSED = 3;
 /** La marque du hook pre-push qu'une vague pose le temps de la vague (src/orchestrate/guard.ts). */
 export const WAVE_PRE_PUSH_MARK = '# cadence orchestrate — hook pre-push temporaire (retiré à la fin de la vague)';
 /** La marque du hook pre-push de la porte que la vague laisse derrière elle (L426). */
-export const GATE_PRE_PUSH_MARK = '# cadence — hook pre-push de la porte (L426) : refuse un push sans verdict vert de `cadence verify --gate`';
+const GATE_PRE_PUSH_MARK = '# cadence — hook pre-push de la porte (L426) : refuse un push sans verdict vert de `cadence verify --gate`';
 
 const BLOCKS = {
   'post-commit': `${BEGIN}\ncommand -v raf >/dev/null 2>&1 && raf hook post-commit || true\n${END}\n`,
@@ -32,9 +32,6 @@ fi
 ${END}
 `,
 };
-
-/** Un hook pre-push qui porte le bloc raf : il joue `raf hook pre-push` à chaque push, vague ou pas (L766 r1). */
-export const hasRafPrePush = (text: string): boolean => text.includes(BEGIN) && text.includes('raf hook pre-push');
 
 /**
  * Adds the raf blocks to post-commit, pre-commit and pre-push (L766 r1) without touching anything else already there.

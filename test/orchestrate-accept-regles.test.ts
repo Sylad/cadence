@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse, stringify } from 'yaml';
-import { checkAcceptation, parseAcceptation, redSha, sealAcceptation } from '../src/orchestrate/accept.js';
-
+import { parseAcceptation, redSha } from '../src/orchestrate/accept.js';
+import { reglesDuLotPourBrief } from '../src/orchestrate/accept-regles.js';
 import { gitRepo } from './helpers.js';
 import { git } from './orchestrate-harness.js';
+import { sceller } from './montage-sans-vague.js';
 
-// L552 (fiche accept-regles-du-lot, issue #25) : sur une fiche partagée par plusieurs lots, checkAcceptation n'exige que les tests des règles du lot.
+// L552 (fiche accept-regles-du-lot, issue #25) : sur une fiche partagée par plusieurs lots, les règles du lot sont celles de sa clé « regles », sinon celles
+// que ses commits spec/docs touchent ; null = toutes. L852 (retrait des vagues R3) : jugé par reglesDuLotPourBrief (audit, briefs en aval), la lecture vivante
+// des règles du lot ; le contrôle de l'étape accept (checkAcceptation, tests absents, clé « regles » invalide, noms des acceptations scellées voisines) est parti avec les vagues.
 
 const DIR = 'docs/specs/x';
 const FICHE = `${DIR}/fiche.yaml`;
@@ -33,7 +36,7 @@ const ecritTests = (repo: string, file: string, ids: string[]) => {
 const ecritAcc = (repo: string, lot: string, fichiers: string[], o: { scelle?: boolean; regles?: unknown; fiche?: string; nom?: string } = {}) => {
   const json = `${DIR}/${o.nom ?? `acceptation-${lot}.json`}`;
   writeFileSync(join(repo, json), JSON.stringify({ lot, fiche: o.fiche ?? FICHE, fichiers, vert: false, ...('regles' in o ? { regles: o.regles } : {}) }, null, 2));
-  if (o.scelle) sealAcceptation(repo, json);
+  if (o.scelle) sceller(repo, json);
   return json;
 };
 
@@ -61,141 +64,124 @@ const testsL1 = (repo: string, ids: string[], o: { regles?: unknown } = {}) => {
   commit(repo, 'test(L1): acceptation (rouge)', 'test/l1.test.ts', json);
   return json;
 };
-const verifie = (repo: string, json: string, c: typeof ctx | null = ctx) => checkAcceptation(repo, json, 'L1', FICHE, undefined, c ?? undefined);
-const manquants = (p: string[]) => p.filter((m) => m.includes('(nom prévu dans la fiche)')).map((m) => m.split(' ')[0]);
+/** Les règles du lot L1 (triées), ou null : toutes. */
+const regles = (repo: string, json: string): string[] | null => {
+  const s = reglesDuLotPourBrief({ repo, lot: 'L1', fiche: FICHE, acceptation: json, partage: ctx });
+  return s ? [...s].sort() : null;
+};
 
-describe('L552 R1/R2 — fiche partagée : seuls les tests des règles du lot', () => {
-  it('R1 — fiche partagée, lot qui amende 2 règles sur 5 : seuls leurs tests sont exigés', () => {
+describe('L552 R1/R2 — fiche partagée : seules les règles du lot', () => {
+  it('R1 — fiche partagée, lot qui amende 2 règles sur 5 : ces deux règles', () => {
     const repo = monde();
     amende(repo, 'spec(L1): règles 2 et 3 amendées', { R2: 'nouveau', R3: 'nouveau' });
-    expect(verifie(repo, testsL1(repo, ['R2', 'R3']))).toEqual([]);
-    rmSync(join(repo, 'test/l1.test.ts'));
-    const json = testsL1(repo, ['R3']);
-    expect(manquants(verifie(repo, json))).toEqual(['R2']);
+    expect(regles(repo, testsL1(repo, ['R3']))).toEqual(['R2', 'R3']);
   });
 
   it('R2 — un commit spec(<lot>) compte', () => {
     const repo = monde();
     amende(repo, 'spec(L1): R2', { R2: 'nouveau' });
-    expect(manquants(verifie(repo, testsL1(repo, ['R1'])))).toEqual(['R2']);
+    expect(regles(repo, testsL1(repo, ['R1']))).toEqual(['R2']);
   });
 
   it('R2 — un commit docs(<lot>) compte', () => {
     const repo = monde();
     amende(repo, 'docs(L1): réponse du lead sur R4', { R4: 'tranché' });
-    expect(manquants(verifie(repo, testsL1(repo, ['R1'])))).toEqual(['R4']);
+    expect(regles(repo, testsL1(repo, ['R1']))).toEqual(['R4']);
   });
 
   it('R2 — un commit test(<lot>) qui touche la fiche ne compte pas', () => {
     const repo = monde();
     amende(repo, 'spec(L1): R2', { R2: 'nouveau' });
     amende(repo, 'test(L1): fiche touchée au passage', { R3: 'nouveau' });
-    expect(verifie(repo, testsL1(repo, ['R2']))).toEqual([]);
+    expect(regles(repo, testsL1(repo, ['R2']))).toEqual(['R2']);
   });
 
   it('R2 — un commit d\'un autre lot ne compte pas (la portée est lue comme citedRefs)', () => {
     const repo = monde();
     amende(repo, 'spec(L1): R2', { R2: 'nouveau' });
     amende(repo, 'docs(L7): autre lot', { R3: 'nouveau' });
-    expect(verifie(repo, testsL1(repo, ['R2']))).toEqual([]);
+    expect(regles(repo, testsL1(repo, ['R2']))).toEqual(['R2']);
   });
 });
 
 describe('L552 R3/R5/R6 — ce qu\'est une règle du lot et le repli sûr', () => {
-  it('R3 — règle ajoutée : exigée', () => {
+  it('R3 — règle ajoutée : du lot', () => {
     const repo = monde();
     ecritFiche(repo, {}, [...IDS, 'R6']);
     commit(repo, 'spec(L1): R6 ajoutée', FICHE);
-    expect(manquants(verifie(repo, testsL1(repo, ['R1'])))).toEqual(['R6']);
+    expect(regles(repo, testsL1(repo, ['R1']))).toEqual(['R6']);
   });
 
-  it('R3 — règle modifiée dans un commit docs(<lot>) : exigée', () => {
+  it('R3 — règle modifiée dans un commit docs(<lot>) : du lot', () => {
     const repo = monde();
     amende(repo, 'docs(L1): R5 précisée', { R5: 'précisé' });
-    expect(manquants(verifie(repo, testsL1(repo, ['R1'])))).toEqual(['R5']);
+    expect(regles(repo, testsL1(repo, ['R1']))).toEqual(['R5']);
   });
 
-  it('R3 — règle inchangée ou reformatée seulement : non exigée', () => {
+  it('R3 — règle inchangée ou reformatée seulement : pas du lot', () => {
     const repo = monde();
     amende(repo, 'spec(L1): R2', { R2: 'nouveau' });
     ecritFiche(repo, { R2: 'nouveau' }, IDS, (y) => `# commentaire\n${y.replace(/^/gm, '').replace(/enonce: /g, 'enonce:   ')}`);
     commit(repo, 'spec(L1): mise en forme', FICHE);
-    expect(verifie(repo, testsL1(repo, ['R2']))).toEqual([]);
+    expect(regles(repo, testsL1(repo, ['R2']))).toEqual(['R2']);
   });
 
-  it('R3 — règles du lot réparties sur deux commits : union exigée', () => {
+  it('R3 — règles du lot réparties sur deux commits : leur union', () => {
     const repo = monde();
     amende(repo, 'spec(L1): R2', { R2: 'nouveau' });
     amende(repo, 'docs(L1): R3', { R3: 'nouveau' });
-    expect(manquants(verifie(repo, testsL1(repo, ['R1'])))).toEqual(['R2', 'R3']);
+    expect(regles(repo, testsL1(repo, ['R1']))).toEqual(['R2', 'R3']);
   });
 
-  it('R5 — aucun commit du lot sur la fiche partagée : toutes les règles exigées', () => {
+  it('R5 — aucun commit du lot sur la fiche partagée : toutes les règles', () => {
     const repo = monde();
-    expect(manquants(verifie(repo, testsL1(repo, ['R2'])))).toEqual(['R1', 'R3', 'R4', 'R5']);
+    expect(regles(repo, testsL1(repo, ['R2']))).toBeNull();
   });
 
-  it('R5 — historique de la fiche illisible : toutes les règles exigées', () => {
+  it('R5 — historique de la fiche illisible : toutes les règles', () => {
     const repo = monde();
     amende(repo, 'spec(L1): R2', { R2: 'nouveau' });
     const json = testsL1(repo, ['R2']);
     const premier = git(repo, 'rev-list', '--max-parents=0', 'HEAD').trim();
     rmSync(join(repo, '.git/objects', premier.slice(0, 2), premier.slice(2)));
-    expect(manquants(verifie(repo, json))).toEqual(['R1', 'R3', 'R4', 'R5']);
+    expect(regles(repo, json)).toBeNull();
   });
 
-  it('R6 — commits du lot sur la fiche sans règle touchée : toutes les règles exigées', () => {
+  it('R6 — commits du lot sur la fiche sans règle touchée : toutes les règles', () => {
     const repo = monde();
     ecritFiche(repo, {}, IDS, (y) => `# relu\n${y}`);
     commit(repo, 'spec(L1): commentaire', FICHE);
-    expect(manquants(verifie(repo, testsL1(repo, ['R2'])))).toEqual(['R1', 'R3', 'R4', 'R5']);
+    expect(regles(repo, testsL1(repo, ['R2']))).toBeNull();
   });
 });
 
 describe('L552 R4 — la clé « regles »', () => {
-  const attendu = 'docs/specs/x/acceptation-L1.json : clé « regles » : liste non vide d\'ids de règles de la fiche attendue';
-  const ecart = (valeur: unknown) => {
+  const avec = (valeur: unknown) => {
     const repo = monde();
     amende(repo, 'spec(L1): R2', { R2: 'nouveau' });
-    return verifie(repo, testsL1(repo, ['R2'], { regles: valeur }));
+    return regles(repo, testsL1(repo, ['R2'], { regles: valeur }));
   };
-  it('R4 — regles non tableau : écart nommé', () => {
-    expect(ecart('R2')).toEqual([attendu]);
-  });
-  it('R4 — regles vide : écart nommé', () => {
-    expect(ecart([])).toEqual([attendu]);
-  });
-  it('R4 — id inconnu : écart nommé', () => {
-    expect(ecart(['R2', 'R9'])).toEqual(['docs/specs/x/acceptation-L1.json : clé « regles » : règle « R9 » absente de la fiche']);
-  });
-  it('R4 — id non chaîne ou vide : écart nommé', () => {
-    expect(ecart([2])).toEqual([attendu]);
-    expect(ecart([''])).toEqual([attendu]);
+  it('R4 — regles qui n\'est pas une liste non vide d\'ids : ignorée, les commits du lot décident', () => {
+    expect(avec('R2')).toEqual(['R2']);
+    expect(avec([])).toEqual(['R2']);
+    expect(avec([2])).toEqual(['R2']);
+    expect(avec([''])).toEqual(['R2']);
   });
   it('R4 — une liste valide prime sur les commits, sur fiche partagée', () => {
-    const repo = monde();
-    amende(repo, 'spec(L1): R2', { R2: 'nouveau' });
-    expect(manquants(verifie(repo, testsL1(repo, ['R2'], { regles: ['R2', 'R4'] })))).toEqual(['R4']);
+    expect(avec(['R2', 'R4'])).toEqual(['R2', 'R4']);
   });
 });
 
-describe('L552 R7/R8/R12 — les autres acceptations de la fiche', () => {
-  it('R7 — nom présent dans l\'acceptation scellée d\'un autre lot : accepté', () => {
-    const repo = monde({ scelleL9: true });
-    expect(verifie(repo, testsL1(repo, ['R2']))).toEqual([]); // repli : toutes exigées, R1 R3 R4 R5 viennent de L9
-  });
-  it('R7 — nom présent dans une acceptation non scellée : toujours signalé', () => {
-    const repo = monde();
-    expect(manquants(verifie(repo, testsL1(repo, ['R2'])))).toEqual(['R1', 'R3', 'R4', 'R5']);
-  });
-  it('R7 — nom absent de partout : toujours signalé', () => {
-    const repo = monde({ scelleL9: true, testsL9: ['R1', 'R3', 'R4'] });
-    expect(manquants(verifie(repo, testsL1(repo, ['R2'])))).toEqual(['R5']);
-  });
+describe('L552 R8/R12 — les autres acceptations de la fiche', () => {
   it('R8 — autre acceptation non scellée sur la même fiche : la fiche est partagée', () => {
     const repo = monde();
     amende(repo, 'spec(L1): R2', { R2: 'nouveau' });
-    expect(verifie(repo, testsL1(repo, ['R2']))).toEqual([]);
+    expect(regles(repo, testsL1(repo, ['R2']))).toEqual(['R2']);
+  });
+  it('R8 — autre acceptation scellée sur la même fiche : la fiche est partagée aussi', () => {
+    const repo = monde({ scelleL9: true });
+    amende(repo, 'spec(L1): R2', { R2: 'nouveau' });
+    expect(regles(repo, testsL1(repo, ['R2']))).toEqual(['R2']);
   });
   it('R8 — autre acceptation sur une autre fiche : fiche non partagée', () => {
     const repo = monde();
@@ -203,7 +189,7 @@ describe('L552 R7/R8/R12 — les autres acceptations de la fiche', () => {
     writeFileSync(autre, JSON.stringify({ lot: 'L9', fiche: `${DIR}/autre.yaml`, fichiers: ['test/l9.test.ts'], vert: false }));
     commit(repo, 'test(L9): autre fiche', `${DIR}/acceptation-L9.json`);
     amende(repo, 'spec(L1): R2', { R2: 'nouveau' });
-    expect(manquants(verifie(repo, testsL1(repo, ['R2'])))).toEqual(['R1', 'R3', 'R4', 'R5']);
+    expect(regles(repo, testsL1(repo, ['R2']))).toBeNull();
   });
   it('R8 — la propre acceptation du lot ne partage pas la fiche', () => {
     const repo = gitRepo();
@@ -213,9 +199,10 @@ describe('L552 R7/R8/R12 — les autres acceptations de la fiche', () => {
     const json = ecritAcc(repo, 'L1', ['test/l1.test.ts']);
     const ancien = ecritAcc(repo, 'L1', ['test/l1.test.ts'], { nom: 'acceptation.json' });
     commit(repo, 'test(L1): rouge', 'test/l1.test.ts', json, ancien);
-    expect(manquants(verifie(repo, json))).toEqual(['R1', 'R3', 'R4', 'R5']);
+    amende(repo, 'spec(L1): R2', { R2: 'nouveau' });
+    expect(regles(repo, json)).toBeNull();
   });
-  it('R12 — acceptation voisine illisible : aucun écart pour le lot courant', () => {
+  it('R12 — acceptation voisine illisible : ignorée, la fiche reste partagée par L9', () => {
     const repo = monde();
     writeFileSync(join(repo, DIR, 'acceptation-L8.json'), '{ pas du json');
     const sansFichier = ecritAcc(repo, 'L7', ['test/disparu.test.ts'], { scelle: false });
@@ -223,17 +210,14 @@ describe('L552 R7/R8/R12 — les autres acceptations de la fiche', () => {
     writeFileSync(join(repo, sansFichier), JSON.stringify({ ...scellee, empreintes: { 'test/disparu.test.ts': 'abc' } }));
     commit(repo, 'test(L8): voisines', `${DIR}/acceptation-L8.json`, sansFichier);
     amende(repo, 'spec(L1): R2', { R2: 'nouveau' });
-    expect(verifie(repo, testsL1(repo, ['R2']))).toEqual([]);
-    expect(manquants(verifie(repo, testsL1(repo, ['R1'])))).toEqual(['R2']);
+    expect(regles(repo, testsL1(repo, ['R1']))).toEqual(['R2']);
   });
 });
 
-describe('L552 R9/R10/R11 — verrou, fiche seule, appelants', () => {
-  it('R9 — le scellé conserve la clé regles', () => {
+describe('L552 R9/R10 — lecture, verrou, fiche seule', () => {
+  it('R9 — la clé regles se lit avec l\'acceptation', () => {
     const repo = monde();
     const json = testsL1(repo, ['R2'], { regles: ['R2'] });
-    sealAcceptation(repo, json);
-    expect(JSON.parse(readFileSync(join(repo, json), 'utf8')).regles).toEqual(['R2']);
     expect((parseAcceptation(readFileSync(join(repo, json), 'utf8')) as { regles?: unknown }).regles).toEqual(['R2']);
   });
   it('R9 — la clé regles modifiée après le commit rouge change le commit rouge', () => {
@@ -245,23 +229,17 @@ describe('L552 R9/R10/R11 — verrou, fiche seule, appelants', () => {
     commit(repo, 'test(L1): regles changé', json);
     expect(redSha(repo, json)).not.toBe(rouge);
   });
-  it('R10 — fiche à un seul lot, sans regles : toutes les règles exigées comme avant', () => {
+  it('R10 — fiche à un seul lot, sans regles : toutes les règles', () => {
     const repo = gitRepo();
     ecritFiche(repo);
     commit(repo, 'spec(L1): fiche', FICHE);
-    const json = testsL1(repo, ['R2']);
-    expect(verifie(repo, json)).toEqual(checkAcceptation(repo, json, 'L1', FICHE));
-    expect(manquants(verifie(repo, json))).toEqual(['R1', 'R3', 'R4', 'R5']);
+    amende(repo, 'spec(L1): R2', { R2: 'nouveau' });
+    expect(regles(repo, testsL1(repo, ['R2']))).toBeNull();
   });
   it('R10 — fiche à un seul lot, regles déclarée : la liste est appliquée', () => {
     const repo = gitRepo();
     ecritFiche(repo);
     commit(repo, 'spec(L1): fiche', FICHE);
-    expect(manquants(verifie(repo, testsL1(repo, ['R2'], { regles: ['R2', 'R3'] })))).toEqual(['R3']);
-  });
-  it('R11 — sans la sixième entrée, la fiche est tenue pour non partagée', () => {
-    const repo = monde();
-    amende(repo, 'spec(L1): R2', { R2: 'nouveau' });
-    expect(manquants(verifie(repo, testsL1(repo, ['R2']), null))).toEqual(['R1', 'R3', 'R4', 'R5']);
+    expect(regles(repo, testsL1(repo, ['R2'], { regles: ['R2', 'R3'] }))).toEqual(['R2', 'R3']);
   });
 });

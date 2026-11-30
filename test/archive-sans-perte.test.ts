@@ -1,11 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { chmodSync, existsSync, readFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join } from 'node:path';
 import { run } from '../src/cli.js';
 import { mergeArchived } from '../src/archive.js';
 import { PLAN_LEGACY } from '../src/config.js';
 import { Plan } from '../src/plan.js';
-import { planFileSet } from '../src/orchestrate/worktree.js';
 import { fileIds, repoWithPlan } from './archive-helpers.js';
 import { gitRepo } from './helpers.js';
 
@@ -164,14 +163,6 @@ describe("L396 — constat 4 : l'archive ne va jamais sous docs/", () => {
 });
 
 describe('L396 — constats 3 et 7', () => {
-  it('S6 — planFileSet compte les fichiers d’année : une session qui les touche touche le plan', async () => {
-    const r = repoWithPlan();
-    await r.raf('archive');
-    const set = planFileSet(Plan.load(r.plan), r.dir);
-    expect(set.has('.cadence/raf.yaml')).toBe(true);
-    expect(set.has(relative(r.dir, r.archive('2025')))).toBe(true);
-    expect(set.has(relative(r.dir, r.archive('2026')))).toBe(true);
-  });
 
   it('S7 — mergeArchived : les archivés reprennent leur place par numéro, l’ordre du fichier actif ne bouge jamais', () => {
     const lot = (id: string) => ({ id }) as unknown as import('../src/plan.js').Lot;

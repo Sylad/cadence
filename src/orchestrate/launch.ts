@@ -271,12 +271,10 @@ export async function runSession(
   const sandbox = sandboxEnv(!!spec.prodAccess);
   const launch = (args: string[]) =>
     deps.claude(args, { local: spec.local, cwd: spec.cwd, unset: sandbox.unset, env: { CADENCE_ORCHESTRATED: spec.wave, ...(spec.testWorkers ? { [TEST_WORKERS_ENV]: String(spec.testWorkers) } : {}), ...NO_BACKGROUND_ENV, ...sandbox.set, ...(spec.tmpDir ? { TMPDIR: spec.tmpDir } : {}), ...(spec.nodeBin || spec.toolBin ? { PATH: [spec.toolBin, spec.nodeBin, process.env.PATH ?? ''].filter(Boolean).join(delimiter) } : {}) }, timeoutMs: spec.timeoutMs, extend: spec.extend, onSpawn: deps.onSpawn, lot: spec.lot });
-  const epoch = killEpoch;
   const out = await launch(spec.local ? buildLocalArgs(spec, deps.agents) : buildArgs(spec, deps.agents));
   const first = classify(out);
   if (spec.local) return first; // pas de relance de mise en forme : l'appelant se replie sur Sonnet
-  // Une session tuée par `killSessions` (arrêt de la vague) n'est pas une coupure à relancer : la neuve survivrait à l'orchestrateur.
-  if (first.kind === 'failed' && READ_ONLY.has(spec.kind) && isCut(out) && killEpoch === epoch) {
+  if (first.kind === 'failed' && READ_ONLY.has(spec.kind) && isCut(out)) {
     const relaunched: Relaunched = { sessionId: spec.sessionId, cause: `code ${out.code}, sortie vide`, stderr: out.stderr };
     const fresh = randomUUID();
     deps.onRelaunch?.(fresh); // l'appelant l'enregistre AVANT le lancement : un signal pendant la relance retrouve la session neuve
@@ -328,29 +326,6 @@ function classify(out: LaunchOutcome): SessionOutcome {
   return { kind: 'ok', result };
 }
 
-const live = new Set<number>();
-const trees = new Set<TreeTracker>();
-const marks = new Set<string>();
-/** Compte les arrêts de la vague (`killSessions`) : une session qui finit après un arrêt n'est pas relancée. */
-let killEpoch = 0;
-
-/** Tue les groupes de processus des sessions en cours (Ctrl-C, SIGTERM de l'orchestrateur). */
-export function killSessions(): void {
-  killEpoch++;
-  for (const pid of live) {
-    try {
-      process.kill(-pid, 'SIGKILL');
-    } catch {
-      // déjà mort
-    }
-  }
-  live.clear();
-  for (const t of trees) t.kill();
-  trees.clear();
-  for (const m of marks) killMarked(m);
-  marks.clear();
-}
-
 /**
  * Le prompt d'un `claude -p <prompt> …` (L559, issue #27) : il part sur stdin, jamais en argument. Un argument est plafonné à 128 Kio sous Linux
  * (MAX_ARG_STRLEN) et le brief d'un lot dont la fiche est grosse (~270 Ko) faisait échouer le `spawn` en E2BIG. `claude -p` sans prompt lit stdin.
@@ -385,18 +360,15 @@ export function realClaude(bin: string, base: NodeJS.ProcessEnv = process.env, l
       // Marque héritée par tous les descendants, même orphelins rattachés à init (un shell qui sort aussitôt après
       // `nohup srv &` échappe à tout relevé de l'arbre) : à la fin de la session, tout ce qui la porte est tué.
       const mark = randomUUID();
-      marks.add(mark);
       const inherited = { ...base };
       for (const v of opts.unset ?? []) delete inherited[v];
       const child = spawn(opts.local ? localBin : bin, finalArgs, { cwd: opts.cwd, env: { ...inherited, ...opts.env, [SESSION_MARK_VAR]: mark }, stdio: [prompt === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'], detached: true });
       const pid = child.pid;
       if (pid === undefined) {
-        marks.delete(mark);
         if (big.dir) rmSync(big.dir, { recursive: true, force: true });
         child.once('error', (e) => resolve({ code: 127, stdout: '', stderr: String(e.message), timedOut: false }));
         return;
       }
-      live.add(pid);
       if (prompt !== undefined) {
         // EPIPE : une session qui sort sans lire son stdin (échec au démarrage) a déjà son code et sa sortie ; l'écriture ratée n'a rien de plus à dire.
         child.stdin!.on('error', () => undefined);
@@ -406,7 +378,6 @@ export function realClaude(bin: string, base: NodeJS.ProcessEnv = process.env, l
       // groupe et survivait à la session (L83). L'arbre est suivi pendant toute la session ; la marque rattrape ce
       // qui a quitté l'arbre entre deux relevés.
       const tree = new TreeTracker(pid);
-      trees.add(tree);
       opts.onSpawn?.(pid);
       const out: Buffer[] = [];
       const err: Buffer[] = [];
@@ -436,7 +407,6 @@ export function realClaude(bin: string, base: NodeJS.ProcessEnv = process.env, l
       const reap = (): void => {
         tree.rootExited();
         tree.kill();
-        trees.delete(tree);
         killMarked(mark);
         try {
           process.kill(-pid, 'SIGKILL');
@@ -447,9 +417,7 @@ export function realClaude(bin: string, base: NodeJS.ProcessEnv = process.env, l
       child.once('exit', reap);
       child.once('close', (code, signal) => {
         clearTimeout(timer);
-        live.delete(pid);
         reap();
-        marks.delete(mark);
         if (big.dir) rmSync(big.dir, { recursive: true, force: true });
         resolve({ code: code ?? (signal ? 137 : 1), stdout: Buffer.concat(out).toString('utf8'), stderr: Buffer.concat(err).toString('utf8'), timedOut });
       });
@@ -459,24 +427,6 @@ export function realClaude(bin: string, base: NodeJS.ProcessEnv = process.env, l
 /** Dossier des journaux de sessions d'un répertoire : `<home>/projects/<chemin aplati>`. */
 export function projectLogDir(claudeHome: string, cwd: string): string {
   return join(claudeHome, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'));
-}
-
-/** Pic de contexte d'une session relu dans son journal (entrée + écriture + lecture de cache d'un tour) ; null si absent. */
-export function peakContext(claudeHome: string, cwd: string, sessionId: string): number | null {
-  const file = join(projectLogDir(claudeHome, cwd), `${sessionId}.jsonl`);
-  if (!existsSync(file)) return null;
-  let peak = 0;
-  for (const line of readFileSync(file, 'utf8').split('\n')) {
-    try {
-      const u = JSON.parse(line)?.message?.usage;
-      if (!u) continue;
-      const n = (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
-      if (n > peak) peak = n;
-    } catch {
-      // ligne partielle
-    }
-  }
-  return peak;
 }
 
 /**

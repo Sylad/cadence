@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { liveLines, slotsLine } from '../src/orchestrate/status.js';
+import { slotsLine } from '../src/orchestrate/status.js';
 import { both, dead, reap, writeRun } from './creneaux-libres-commun-l598.js';
 import { tempDir } from './helpers.js';
 
@@ -34,22 +34,20 @@ describe('L710 — les runs de cadence run comptent dans les créneaux', () => {
     expect(both(3, [], [], [{ etat: 'quota' }])).toEqual({ registre: 3, bande: 3 });
   });
 
-  it('R3 — la ligne compte le run dans les sessions en cours et le nomme ; --status la montre sans vague', () => {
+  it('R3 — la ligne compte le run dans les sessions en cours et le nomme', () => {
     withHome((home, dir) => {
       writeRun(home, dir, '20261112141141-1');
       writeRun(home, dir, '20261112141141-2', { pid: dead() });
       expect(slotsLine(3).line).toBe('vagues en cours : 0 · sessions en cours : 1 · runs cadence run : 1 (proj 20261112141141-1) · créneaux libres : 2 sur 3');
-      expect(liveLines(3)).toHaveLength(1);
       // l'inscription du run mort est écartée au passage
       expect(readdirSync(join(home, 'runs')).sort()).toEqual(['20261112141141-1.json']);
     });
   });
 
-  it('R4 — sans run vivant, rien ne change : --status se tait, lead tour dit 3 sur 3', () => {
+  it('R4 — sans run vivant, rien ne change : lead tour dit 3 sur 3', () => {
     withHome((home, dir) => {
       writeRun(home, dir, 'mort', { pid: dead() });
       expect(slotsLine(3).line).toBe('vagues en cours : 0 · sessions en cours : 0 · créneaux libres : 3 sur 3');
-      expect(liveLines(3)).toEqual([]);
       expect(existsSync(join(home, 'runs', 'mort.json'))).toBe(false);
     });
   });

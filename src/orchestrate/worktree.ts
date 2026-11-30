@@ -1,12 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, readdirSync, rmSync, symlinkSync, realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { cp, readdir, realpath, rm, symlink } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
-import type { Plan } from '../plan.js';
+import { basename, dirname, isAbsolute, join, relative } from 'node:path';
 import { lotSlug } from './state.js';
 import { cadenceHome, liveWaves } from './registry.js';
-import { git, gitFailure, tryGit } from './git.js';
+import { git, tryGit } from './git.js';
 
 /** Un worktree par lot (L279) : nom du dossier de la vague où ils vivent, hors du dépôt du lead. */
 const WORKTREES_DIR = 'worktrees';
@@ -14,19 +13,10 @@ const WORKTREES_DIR = 'worktrees';
 /** Dossiers ignorés de sortie de build : jamais liés dans un worktree, une commande de tests qui y écrit toucherait le build du dépôt vivant. */
 const OUTPUT_DIRS = new Set(['dist', 'build', 'out', 'coverage', 'target', '.next', '.nuxt', '.output', '.angular', '.turbo', '.svelte-kit', '.parcel-cache']);
 
-export { git, gitFailure, tryGit } from './git.js';
+export { git, gitFailure } from './git.js';
 
 /** Branche du lot : `cadence/<vague>/<projet>--<lot>` (R14), le même nom à la reprise. Le projet d'une vague lancée à la racine du dépôt s'appelle `.` : git refuse un composant de branche qui commence par un point, il devient `_`. */
 export const lotBranch = (wave: string, project: string, lot: string): string => `cadence/${wave}/${lotSlug(project, lot).replace(/^\./, '_')}`;
-
-/**
- * La forme ancienne du nom de branche d'un lot (L581, issue #38) : avant que le projet soit adressé `<org>/<repo>`, la branche était `cadence/<vague>/<repo>--<lot>`.
- * Rend `<repo>--<lot>` (dernier segment du projet), ou null quand le projet n'a pas de « / » : sa forme ancienne est la forme actuelle.
- */
-export const legacyLotSlug = (project: string, lot: string): string | null => {
-  const last = project.split('/').pop() as string;
-  return last === project ? null : lotSlug(last, lot);
-};
 
 /**
  * Dossier du worktree du lot : sous le dossier de la vague (R14). Une vague lancée depuis la racine du dépôt a son dossier DANS le dépôt : le worktree
@@ -51,15 +41,6 @@ const withinRepo = (repo: string, path: string): boolean => {
   return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
 };
 
-/** Ce qu'il faut pour créer, retrouver ou retirer le worktree d'un lot. `lot` : « projet:lot », noté dans la config git de la branche. */
-interface TreeSpec {
-  repo: string;
-  dir: string;
-  branch: string;
-  base: string;
-  lot?: string;
-}
-
 const config = (repo: string, branch: string, key: string): string | null => tryGit(repo, 'config', '--local', '--get', `branch.${branch}.cadence-${key}`) || null;
 
 /** La branche de départ du lot, notée dans la config git de sa branche à la création ; null si la branche n'est pas celle d'un worktree de cadence. */
@@ -80,60 +61,6 @@ function registered(repo: string): Map<string, string | null> {
     out.set(path, /^branch refs\/heads\/(.+)$/m.exec(block)?.[1] ?? null);
   }
   return out;
-}
-
-/**
- * Un `node_modules` dans un worktree : un vrai dossier dont chaque entrée est un lien vers celle du dépôt vivant, SAUF les liens
- * de workspace (npm, pnpm, yarn : `node_modules/@x/shared -> ../../packages/shared`) qui pointent vers du code du dépôt hors de tout
- * `node_modules`. Lier le dossier d'un bloc les ferait résoudre dans le dépôt vivant, donc exécuter le code du lot au lieu de celui du worktree ;
- * ils sont refaits vers la copie du worktree (absente au sha de départ : pas de lien). Les dossiers de portée `@x` sont parcourus,
- * pas les paquets. Ajoute chaque lien créé à `links`.
- */
-function mirrorNodeModules(repo: string, dir: string, name: string, links: string[]): void {
-  const repoReal = realpathSync(repo);
-  const workspaceCopy = (live: string): string | null => {
-    let real: string;
-    try {
-      real = realpathSync(live);
-    } catch {
-      return null; // lien mort dans le dépôt vivant : rien à refaire
-    }
-    const rel = relative(repoReal, real);
-    if (!rel || rel.startsWith('..') || isAbsolute(rel) || rel.split(sep).includes('node_modules')) return null;
-    return join(dir, rel);
-  };
-  const link = (target: string, at: string): void => {
-    symlinkSync(target, at);
-    links.push(at);
-  };
-  const mirror = (liveDir: string, to: string, scope: boolean): void => {
-    mkdirSync(to);
-    for (const e of readdirSync(liveDir, { withFileTypes: true })) {
-      const live = join(liveDir, e.name);
-      const at = join(to, e.name);
-      if (e.isSymbolicLink()) {
-        const copy = workspaceCopy(live);
-        if (copy) {
-          if (existsSync(copy)) link(copy, at);
-          continue;
-        }
-      } else if (!scope && e.isDirectory() && e.name.startsWith('@')) {
-        mirror(live, at, true);
-        continue;
-      }
-      link(live, at);
-    }
-  };
-  mirror(join(repo, name), join(dir, name), false);
-}
-
-/**
- * Relie dans le worktree `dir` les dossiers ignorés du dépôt vivant, de tout niveau (node_modules, .venv… ; `dist` et les autres sorties de
- * build exclus) pour que les dépendances s'y trouvent. `--directory` ne descend pas dans un dossier ignoré, donc chaque entrée est le dossier ou
- * fichier ignoré le plus haut ; son parent doit exister dans le worktree (sinon rien où le relier). Rend les liens créés.
- */
-function linkIgnored(repo: string, dir: string): string[] {
-  return linkNames(repo, dir, ignoredDeps(repo));
 }
 
 /** Les dossiers et fichiers ignorés du dépôt vivant les plus hauts, hors `.cadence` et sorties de build : ce que les worktrees relient et que `verify --gate` copie. */
@@ -195,64 +122,6 @@ async function relinkOutside(boundary: string, real: string, to: string): Promis
   }
 }
 
-function linkNames(repo: string, dir: string, names: readonly string[]): string[] {
-  const links: string[] = [];
-  for (const name of names) {
-    const to = join(dir, name);
-    if (existsSync(to) || !existsSync(dirname(to))) continue;
-    if (basename(name) === 'node_modules' && lstatSync(join(repo, name)).isDirectory()) {
-      mirrorNodeModules(repo, dir, name, links);
-      continue;
-    }
-    symlinkSync(join(repo, name), to);
-    links.push(to);
-  }
-  return links;
-}
-
-/**
- * Crée le worktree du lot sur sa branche propre, ou le retrouve (R11) : branche reconnue (la config git de cadence y est) avec son dossier → rejoué tel quel ;
- * dossier disparu → élagué et recréé sur la branche existante. Une branche du même nom qui n'est pas la nôtre est refusée sans y toucher (R5).
- * Un échec ne laisse ni dossier ni branche créés par cet appel.
- */
-export function prepareTree(t: TreeSpec): { ok: true; reused: boolean } | { ok: false; cause: string } {
-  const exists = branchSha(t.repo, t.branch) !== null;
-  if (exists && baseBranchOf(t.repo, t.branch) === null) return { ok: false, cause: `la branche ${t.branch} existe déjà et n'est pas un worktree de cadence` };
-  const alive = existsSync(join(t.dir, '.git')) && registered(t.repo).has(t.dir);
-  if (exists && alive) {
-    try {
-      linkIgnored(t.repo, t.dir);
-    } catch {
-      // liens de confort : le worktree repris reste utilisable
-    }
-    return { ok: true, reused: true };
-  }
-  const madeDir = !existsSync(t.dir);
-  try {
-    tryGit(t.repo, 'worktree', 'prune');
-    mkdirSync(dirname(t.dir), { recursive: true });
-    if (exists) git(t.repo, 'worktree', 'add', t.dir, t.branch);
-    else {
-      git(t.repo, 'worktree', 'add', '-b', t.branch, t.dir, t.base);
-      git(t.repo, 'config', '--local', `branch.${t.branch}.cadence-base`, t.base);
-      git(t.repo, 'config', '--local', `branch.${t.branch}.cadence-created`, String(Date.now()));
-      if (t.lot) git(t.repo, 'config', '--local', `branch.${t.branch}.cadence-lot`, t.lot);
-    }
-    linkIgnored(t.repo, t.dir);
-    return { ok: true, reused: exists };
-  } catch (e) {
-    const cause = gitFailure(e);
-    tryGit(t.repo, 'worktree', 'remove', '--force', t.dir);
-    if (madeDir && existsSync(t.dir) && lstatSync(t.dir).isDirectory()) rmSync(t.dir, { recursive: true, force: true });
-    tryGit(t.repo, 'worktree', 'prune');
-    if (!exists) {
-      tryGit(t.repo, 'branch', '-D', t.branch);
-      tryGit(t.repo, 'config', '--local', '--remove-section', `branch.${t.branch}`);
-    }
-    return { ok: false, cause };
-  }
-}
-
 /** Au-delà de ce nombre de commits de la branche du dépôt absents de la branche gardée, la reprise est refusée (L665 : 68,2 min de mur perdues sur une branche à 6 conflits connus). */
 const STALE_BASE_COMMITS = 100;
 
@@ -278,122 +147,15 @@ function stalenessText(age: { behind: number; conflicts: string[] }): string {
   return `main a ${age.behind} commit(s) d'avance et ${age.conflicts.length} conflit(s)${age.conflicts.length ? ` (${age.conflicts.join(', ')})` : ''}`;
 }
 
-/** Ce qui empêche la reprise sans rien tenter (L676 : avant tout rebase) : un fichier suivi modifié dans son worktree (R11), ou un de ses commits qui touche le plan. */
-export function blockingRefusal(repo: string, found: KeptTree, base: string, planFiles: ReadonlySet<string>): string | null {
-  const dirty = found.dir !== null && existsSync(join(found.dir, '.git')) ? trackedDirty(found.dir) : [];
-  if (dirty.length) return `son worktree porte des fichiers suivis modifiés (${dirty.join(', ')})`;
-  const touched = (tryGit(repo, 'log', '--name-only', '-z', '--format=', `refs/heads/${found.branch}`, '--not', `refs/heads/${base}`) ?? '').split('\0').find((f) => planFiles.has(f));
-  if (touched) return `un de ses commits modifie le plan (${touched})`;
-  return null;
-}
-
 /** Le refus d'une branche périmée (L665 : plus de `STALE_BASE_COMMITS` commits de retard, ou des conflits à la fusion à blanc), ou null ; le même texte pour la reprise, le `--dry-run` et le tour du lead. */
 export function staleRefusal(age: { behind: number; conflicts: string[] }): string | null {
   if (age.behind > STALE_BASE_COMMITS) return `${stalenessText(age)}, plus de ${STALE_BASE_COMMITS} commits d'avance : branche périmée`;
   return age.conflicts.length ? `${stalenessText(age)} : branche périmée` : null;
 }
 
-/**
- * Les branches gardées d'une vague passée qui portent le travail du lot sous l'une de ses formes (`slugs`) et ne sont pas intégrées (L581) : ce que le `--dry-run` dit d'une reprise.
- * Ne touche à rien. La plus récente d'abord. Les formes sont des `lotSlug` : le point initial du projet « . » y est lu comme `_`, ainsi que `lotBranch` le nomme dans la branche.
- */
-export function keptBranchesOfLot(repo: string, branch: string, slugs: readonly string[]): KeptTree[] {
-  const named = slugs.map((s) => s.replace(/^\./, '_'));
-  return keptTrees(repo)
-    .filter((t) => t.branch !== branch && named.includes(t.branch.split('/').slice(2).join('/')) && t.unintegrated > 0)
-    .sort((a, b) => b.created - a.created || (a.branch < b.branch ? 1 : -1));
-}
-
-/** Les fichiers du plan qu'une session ne doit pas toucher, relatifs au dépôt : le fichier de plan, la page Gantt, ce qui est généré avec (`plan.files`, les fichiers de `plan.onWrite`) et les fichiers d'année de l'archive (L396). */
-export function planFileSet(plan: Plan, repo: string): Set<string> {
-  const rel = relative(repo, plan.path);
-  return new Set([rel, join(dirname(rel), 'gantt.html'), ...plan.files, ...plan.produced, ...plan.archiveFiles().map((f) => relative(repo, f))]);
-}
-
-/** Les commits de la branche du lot déjà dans la branche du dépôt ? */
-export function integrated(repo: string, branch: string, base: string): boolean {
-  return tryGit(repo, 'merge-base', '--is-ancestor', `refs/heads/${branch}`, `refs/heads/${base}`) !== null;
-}
-
 /** Nombre de commits de la branche du lot qui ne sont pas dans la branche du dépôt. */
 export function unintegratedCommits(repo: string, branch: string, base: string): number {
   return Number(tryGit(repo, 'rev-list', '--count', `refs/heads/${branch}`, '--not', `refs/heads/${base}`) ?? 0);
-}
-
-/** Fichiers suivis modifiés d'un arbre (`git status --porcelain -z`, sans les fichiers non suivis). */
-export function trackedDirty(dir: string): string[] {
-  let out = '';
-  try {
-    // pas de trim : la première colonne d'un `status --porcelain` peut être une espace
-    out = execFileSync('git', ['status', '--porcelain', '-z', '--untracked-files=no'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  } catch {
-    // arbre illisible : rien de modifié connu
-  }
-  // -z : noms bruts, sans guillemets ni octal ; une renommée ou copiée (R, C) est suivie de son chemin d'origine, qu'on saute
-  const entries = out.split('\0').filter(Boolean);
-  const files: string[] = [];
-  for (let i = 0; i < entries.length; i++) {
-    files.push(entries[i].slice(3));
-    if (/[RC]/.test(entries[i].slice(0, 2))) i++;
-  }
-  return files;
-}
-
-/**
- * Fichiers non suivis et non ignorés d'un arbre (L279, correctif de revue) : `git worktree remove --force` les supprimerait. Les liens que cadence a posés
- * (dépendances ignorées reliées au dépôt) sont des liens symboliques : ils ne comptent pas.
- */
-function untrackedFiles(dir: string): string[] {
-  let out = '';
-  try {
-    out = execFileSync('git', ['status', '--porcelain', '--untracked-files=all'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  } catch {
-    // arbre illisible : rien de connu
-  }
-  return out
-    .split('\n')
-    .filter((l) => l.startsWith('?? '))
-    .map((l) => l.slice(3).replace(/^"|"$/g, ''))
-    .filter((f) => {
-      try {
-        return !lstatSync(join(dir, f)).isSymbolicLink();
-      } catch {
-        return true;
-      }
-    });
-}
-
-type Removal = { ok: true; abandoned: number } | { ok: false; unintegrated: number; dirty?: string[]; untracked?: string[] };
-
-/**
- * Retire le worktree et la branche d'un lot (R12). Sans `abandon`, seul un lot dont tous les commits sont dans la branche du dépôt, à l'arbre propre (ni fichier suivi modifié, ni fichier non suivi non ignoré),
- * est retiré ; la branche part alors par une suppression gardée par son sha (jamais `-D`). Avec `abandon` (commande explicite du lead, R20),
- * les commits non intégrés sont abandonnés. Les liens vers le dépôt vivant ne sont pas suivis : seul le lien est supprimé.
- */
-export function removeTree(t: TreeSpec, opts: { abandon?: boolean } = {}): Removal {
-  const sha = branchSha(t.repo, t.branch);
-  const unintegrated = sha ? unintegratedCommits(t.repo, t.branch, t.base) : 0;
-  if (!opts.abandon) {
-    if (unintegrated > 0) return { ok: false, unintegrated };
-    const dirty = existsSync(join(t.dir, '.git')) ? trackedDirty(t.dir) : [];
-    if (dirty.length) return { ok: false, unintegrated: 0, dirty };
-    const untracked = existsSync(join(t.dir, '.git')) ? untrackedFiles(t.dir) : [];
-    if (untracked.length) return { ok: false, unintegrated: 0, untracked };
-  }
-  if (existsSync(t.dir)) {
-    try {
-      git(t.repo, 'worktree', 'remove', '--force', t.dir);
-    } catch {
-      rmSync(t.dir, { recursive: true, force: true });
-    }
-  }
-  tryGit(t.repo, 'worktree', 'prune');
-  if (sha) {
-    if (opts.abandon && unintegrated > 0) git(t.repo, 'branch', '-D', t.branch);
-    else git(t.repo, 'update-ref', '-d', `refs/heads/${t.branch}`, sha);
-    tryGit(t.repo, 'config', '--local', '--remove-section', `branch.${t.branch}`);
-  }
-  return { ok: true, abandoned: opts.abandon ? unintegrated : 0 };
 }
 
 export interface KeptTree {
@@ -440,18 +202,6 @@ export function keptTrees(repo: string, opts: { includeActive?: boolean } = {}):
   }
   return opts.includeActive ? out : out.filter((t) => !t.active); // le worktree d'une vague vivante n'est pas « conservé » : il sert
 
-}
-
-/**
- * Le plan vu depuis un worktree (R21) : le même plan, avec le chemin du fichier correspondant sous `root` — pour les lectures d'historique
- * (lotWork, isPlanOnly, coveredTasks, unreviewedWork) qui rapportent le fichier de plan à la racine qu'on leur passe. Ne sert jamais à écrire.
- */
-export function planSeenFrom(plan: Plan, repo: string, root: string): Plan {
-  const under = (p: string): string => {
-    const rel = relative(repo, p);
-    return rel === '' || rel.startsWith('..') || isAbsolute(rel) ? p : join(root, rel);
-  };
-  return Object.create(plan, { path: { value: under(plan.path) }, configFile: { get: () => (plan.configFile === null ? null : under(plan.configFile)) } }) as Plan;
 }
 
 /** Âge lisible d'un worktree conservé : minutes, heures, puis jours. */

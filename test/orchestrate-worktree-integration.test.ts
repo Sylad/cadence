@@ -3,7 +3,6 @@ import { appendFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { git } from './orchestrate-harness.js';
 import { setup } from './orchestrate-worktree-harness.js';
-import { leadMoved } from '../src/orchestrate/cycle/plan-writes.js';
 import { diffFiles } from '../src/orchestrate/lot-diff.js';
 import { tempDir } from './helpers.js';
 
@@ -16,8 +15,8 @@ afterEach(() => {
   process.env.CADENCE_HOME = fileHome;
 });
 
-describe('L673 — le plan modifié du lead pendant l\'intégration ne la refuse pas', () => {
-  it('L673 — leadMoved : un fichier modifié toléré qui est dans le diff du lot reste un refus', () => {
+describe('L673 — le diff du lot ignore l\'arbre modifié du dépôt', () => {
+  it('L673 — diffFiles : seuls les fichiers des commits du lot, pas un fichier modifié non commité de la branche du dépôt', () => {
     const { repo } = setup();
     git(repo, 'checkout', '-q', '-b', 'lot');
     writeFileSync(join(repo, 'seal.json'), '{}\n');
@@ -26,9 +25,5 @@ describe('L673 — le plan modifié du lead pendant l\'intégration ne la refuse
     git(repo, 'checkout', '-q', 'main');
     appendFileSync(join(repo, 'base.txt'), 'sale\n');
     expect(diffFiles(repo, 'main', 'lot')).toEqual({ files: ['seal.json'], failure: null });
-    expect(leadMoved(repo, 'main', (f) => f === 'base.txt' && !diffFiles(repo, 'main', 'lot').files.includes(f))).toBeNull();
-    expect(leadMoved(repo, 'main', () => true)).toBeNull();
-    expect(leadMoved(repo, 'main', (f) => f !== 'base.txt')).toMatch(/arbre du dépôt modifié \(base\.txt\)/);
-    expect(leadMoved(repo, 'main')).toMatch(/arbre du dépôt modifié \(base\.txt\)/);
   });
 });

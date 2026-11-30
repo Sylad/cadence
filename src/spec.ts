@@ -6,7 +6,7 @@ import { maquetteEcranProblems } from './orchestrate/maquette-ecran.js';
 import { requiredStates, requiredStatesText, statesOf, type Language } from './language.js';
 
 /** Les largeurs de rendu d'une fiche (L170, spec etape-spec S2). */
-export const LARGEURS = [1440, 390];
+const LARGEURS = [1440, 390];
 
 const KEBAB = /^[a-z][a-z0-9-]*$/;
 const APPEL = /^(GET|POST|PUT|PATCH|DELETE) \/\S*$/;

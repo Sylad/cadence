@@ -3,8 +3,9 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { Plan } from '../src/plan.js';
 import { run } from '../src/cli.js';
-import { cadenceHome, registerWave, unregisterWave } from '../src/orchestrate/registry.js';
+import { cadenceHome } from '../src/orchestrate/registry.js';
 import { tempDir } from './helpers.js';
+import { inscrireVague, retirerVague } from './montage-sans-vague.js';
 
 // L416 : les créneaux libres se lisent toujours, et le release montre ce qu'il laisse (29-10 : plafond 3 pris pour 2, un créneau vide plus d'une heure).
 beforeEach(() => {
@@ -63,7 +64,7 @@ describe('L416 — créneaux toujours visibles', () => {
 
   it('R3 — le ⚠ dit « 1 créneau libre » au singulier, et se tait quand plus aucun créneau n\'est libre', async () => {
     const root = await project();
-    registerWave(cadenceHome(), { pid: process.ppid, wave: '2026-10-29-1000', started: '2026-10-29T10:00:00Z', cwd: root, repos: ['/x/a'], cap: 2 });
+    inscrireVague(cadenceHome(), { pid: process.ppid, wave: '2026-10-29-1000', started: '2026-10-29T10:00:00Z', cwd: root, repos: ['/x/a'], cap: 2 });
     await cad(root, {}, 'lead', 'hold', 'qa');
     await cad(root, {}, 'lead', 'hold', 'revue');
     const one = (await cad(root, {}, 'lead', 'release', 'qa')).out;
@@ -71,7 +72,7 @@ describe('L416 — créneaux toujours visibles', () => {
     expect(one).not.toContain('⚠');
     const two = (await cad(root, {}, 'lead', 'release', 'revue')).out;
     expect(two).toContain('⚠ 1 créneau libre sur 2 : ');
-    unregisterWave(cadenceHome(), process.ppid);
+    retirerVague(cadenceHome(), process.ppid);
   });
 
   it('R3 — rendre une session qui n\'est pas inscrite montre aussi les créneaux, et sort en 0', async () => {

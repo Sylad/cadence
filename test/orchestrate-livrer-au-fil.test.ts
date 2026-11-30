@@ -4,10 +4,10 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { run } from '../src/cli.js';
 import { REPO_LOCK } from '../src/orchestrate/lock.js';
-import { registerWave } from '../src/orchestrate/registry.js';
-import { newLot, RunStore, type LotState } from '../src/orchestrate/state.js';
+import { RunStore, type LotState } from '../src/orchestrate/state.js';
 import { lastDelivery, sharedStateDir } from '../src/state.js';
 import { commit, gitRepo, tempDir } from './helpers.js';
+import { etatDeLot, inscrireVague } from './montage-sans-vague.js';
 
 async function cli(dir: string, ...argv: string[]) {
   const out: string[] = [];
@@ -43,11 +43,11 @@ async function vague(statuses: Record<string, LotState['status']>, commits = tru
   store.writeWave({ id: 'w7', status: 'running', created: 'x', lots: Object.keys(statuses) } as never);
   for (const [key, status] of Object.entries(statuses)) {
     const [project, lot] = key.split(':');
-    store.writeLot({ ...newLot({ project, repo: dir, lot, title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false }), status });
+    store.writeLot({ ...etatDeLot({ project, repo: dir, lot, title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false }), status });
   }
   mkdirSync(sharedStateDir(dir), { recursive: true });
   writeFileSync(join(sharedStateDir(dir), REPO_LOCK), JSON.stringify({ pid: process.pid, wave: 'w7', started: 'x' }));
-  registerWave(home, { pid: process.pid, wave: 'w7', started: 'x', cwd: launch, repos: [dir] });
+  inscrireVague(home, { pid: process.pid, wave: 'w7', started: 'x', cwd: launch, repos: [dir] });
   return { dir, shas, home };
 }
 
@@ -72,7 +72,7 @@ describe('livrer au fil de l\'eau pendant une vague (L277)', () => {
     for (const l of lots) store.writeLot(l);
     mkdirSync(sharedStateDir(dir), { recursive: true });
     writeFileSync(join(sharedStateDir(dir), REPO_LOCK), JSON.stringify({ pid: process.pid, wave: id, started: 'x' }));
-    registerWave(home, { pid: process.pid, wave: id, started: 'x', cwd: launch, repos });
+    inscrireVague(home, { pid: process.pid, wave: id, started: 'x', cwd: launch, repos });
     saved = process.env.CADENCE_HOME;
     process.env.CADENCE_HOME = home;
   };
@@ -149,7 +149,7 @@ describe('livrer au fil de l\'eau pendant une vague (L277)', () => {
     const wt = join(tempDir(), 'wt');
     execFileSync('git', ['worktree', 'add', '-q', '--detach', wt], { cwd: dir });
     writeFileSync(join(wt, '.cadence', 'raf.yaml'), 'lots: [\n');
-    const lot = newLot({ project: 'ici', repo: wt, lot: 'L1', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false });
+    const lot = etatDeLot({ project: 'ici', repo: wt, lot: 'L1', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false });
     lot.status = 'implementing';
     attendre(dir, [lot]);
     const r = await cli(dir, 'deliver', '--dry-run', '--sha', 'HEAD');
@@ -179,7 +179,7 @@ describe('livrer au fil de l\'eau pendant une vague (L277)', () => {
     execFileSync('git', ['add', '.'], { cwd: dir });
     commit(dir, 'feat: sans citer le lot', '2026-10-23T10:00:00');
     const tete = sha(dir, 'HEAD');
-    const lot = newLot({ project: 'ici', repo: dir, lot: 'L1', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false });
+    const lot = etatDeLot({ project: 'ici', repo: dir, lot: 'L1', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false });
     lot.status = 'implementing';
     lot.steps = [{ commits: [`${tete.slice(0, 7)} feat: sans citer le lot`] } as never];
     attendre(dir, [lot]);
@@ -212,12 +212,12 @@ describe('livrer au fil de l\'eau pendant une vague (L277)', () => {
         commit(b, over.subject ?? 'feat(L1): N', '2026-10-23T10:00:00');
         tete = sha(b, 'HEAD');
       }
-      const lot = newLot({ project: 'ici', repo: a, lot: 'L1', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false });
+      const lot = etatDeLot({ project: 'ici', repo: a, lot: 'L1', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false });
       lot.status = over.status ?? 'implementing';
       lot.repos = [{ rel: '../b', path: b, ...(over.cite ? { cite: over.cite } : {}) }];
       lot.steps = over.steps ? over.steps(b, tete).map((c) => ({ commits: [c] }) as never) : [];
       // L2 travaille encore dans b, sans commit : sans lui la vague ne tiendrait plus b quand L1 est rendu ou échoué.
-      const autre = newLot({ project: 'ici', repo: a, lot: 'L2', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false });
+      const autre = etatDeLot({ project: 'ici', repo: a, lot: 'L2', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false });
       autre.status = 'implementing';
       autre.repos = [{ rel: '../b', path: b }];
       attendre(b, [lot, autre], [a, b]);
@@ -312,9 +312,9 @@ describe('livrer au fil de l\'eau pendant une vague (L277)', () => {
       execFileSync('git', ['remote', 'add', 'origin', origin], { cwd: dir });
       execFileSync('git', ['push', '-q', '-u', 'origin', 'main'], { cwd: dir, stdio: 'ignore' });
       const a = sha(dir, 'HEAD');
-      const one = newLot({ project: 'ici', repo: dir, lot: 'L1', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false });
+      const one = etatDeLot({ project: 'ici', repo: dir, lot: 'L1', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false });
       one.status = 'ready';
-      const two = newLot({ project: 'ici', repo: dir, lot: 'L2', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false });
+      const two = etatDeLot({ project: 'ici', repo: dir, lot: 'L2', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false });
       attendre(dir, [one, two]);
       const r = await cli(dir, 'deliver', '--sha', a, '--', 'chore: nouveautés horodatées');
       return { r, dir, a, head: sha(dir, 'HEAD'), journal: lastDelivery(sharedStateDir(dir)) };

@@ -62,9 +62,3 @@ function endsWithName(l: string, leaf: string): boolean {
   const bare = l.replace(DURATION_END, '').trimEnd();
   return bare.endsWith(leaf) && (bare.length === leaf.length || /[\s>›]/.test(bare[bare.length - leaf.length - 1]));
 }
-
-/** Échecs d'après le lot qui n'étaient pas rouges au départ (`nouveaux`) et ceux qui l'étaient déjà (`existants`). */
-export function compareBaseline(now: string[], base: string[]): { nouveaux: string[]; existants: string[] } {
-  const was = new Set(base);
-  return { nouveaux: now.filter((t) => !was.has(t)), existants: now.filter((t) => was.has(t)) };
-}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareBaseline, failedTests, hasUnnamedFailure } from '../src/orchestrate/baseline.js';
+import { failedTests, hasUnnamedFailure } from '../src/orchestrate/baseline.js';
 
 describe('failedTests : les tests en échec lus dans la sortie du lanceur', () => {
   it('vitest : une ligne FAIL par test, durées et couleurs écartées', () => {
@@ -60,13 +60,6 @@ describe('hasUnnamedFailure : vitest, fichier de test qui ne se charge pas', () 
     ' Test Files  2 failed (2)',
     '      Tests  1 failed (1)',
   ].join('\n');
-
-  it('un fichier qui échoue au chargement est un échec sans nom, jamais excusé par la ligne de base', () => {
-    expect(hasUnnamedFailure(real)).toBe(true);
-    // Comparée à elle-même, la sortie ne doit pas passer pour « que des échecs existants ».
-    const names = failedTests(real);
-    expect(compareBaseline(names, names).nouveaux).toEqual([]);
-  });
 
   it('le fichier en échec de chargement n\'est pas lu comme un test nommé', () => {
     expect(failedTests(real)).toEqual(['b.test.ts > suite > name']);

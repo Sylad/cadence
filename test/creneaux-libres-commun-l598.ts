@@ -2,10 +2,11 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from 'vitest';
-import { addHold, registerWave, updateWaveRepos } from '../src/orchestrate/registry.js';
+import { addHold } from '../src/orchestrate/registry.js';
 import { processStart } from '../src/proc.js';
 import { slotsLine } from '../src/orchestrate/status.js';
 import { tempDir } from './helpers.js';
+import { inscrireVague, majVague } from './montage-sans-vague.js';
 
 // Le mod est hors du typecheck de cadence (tsconfig.json) : ses modules sont chargés à l'exécution, par une URL que tsc ne suit pas.
 const { COLLECTOR, parseCollected } = (await import(new URL('../plugins/cadence-hud/hooks/collect.ts', import.meta.url).href)) as {
@@ -81,8 +82,8 @@ export function both(total: number, waves: Spec[], holds: { label: string; ttlMi
   waves.forEach((w, i) => {
     const pid = w.pid ?? living();
     const repos = Array.from({ length: w.repos }, (_, k) => join(cwd, `r${i}-${k}`));
-    registerWave(home, { pid, wave: `vague-${i}`, started: `2026-11-05T09:0${i}:00.000Z`, cwd, repos, cap: w.cap, start: w.start });
-    updateWaveRepos(home, pid, repos, w.lanes);
+    inscrireVague(home, { pid, wave: `vague-${i}`, started: `2026-11-05T09:0${i}:00.000Z`, cwd, repos, cap: w.cap, start: w.start });
+    majVague(home, pid, repos, w.lanes);
   });
   for (const h of holds) addHold(home, h.label, h.ttlMinutes, NOW);
   runs.forEach((r, i) => writeRun(home, root, `run-${i}`, r));

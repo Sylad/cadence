@@ -6,8 +6,9 @@ import { run } from '../src/cli.js';
 import { findProjects, readLeadChain, readLeadUx, tourLine, type TourRow } from '../src/lead.js';
 import { readPlans } from '../src/perf.js';
 import { sharedStateDir, stateDir, writeLock, writeNext } from '../src/state.js';
-import { cadenceHome, registerWave, unregisterWave } from '../src/orchestrate/registry.js';
-import { commit, gitRepo, tempDir } from './helpers.js';
+import { cadenceHome } from '../src/orchestrate/registry.js';
+import { commit, tempDir } from './helpers.js';
+import { inscrireVague, retirerVague } from './montage-sans-vague.js';
 
 async function cad(dir: string, ...argv: string[]) {
   return cadEnv(dir, {}, ...argv);
@@ -100,23 +101,23 @@ describe('cadence lead tour', () => {
   it('ajoute une ligne « créneaux libres » quand une vague tourne (L141) ; sans vague elle reste, à plein (L416 R1)', async () => {
     const { root } = await parent();
     expect((await cad(root, 'lead', 'tour')).out).toContain('vagues en cours : 0 · sessions en cours : 0 · créneaux libres : 2 sur 2');
-    registerWave(cadenceHome(), { pid: process.ppid, wave: '2026-10-09-1253', started: '2026-10-09T12:53:00Z', cwd: root, repos: ['/x/a'], cap: 2 });
+    inscrireVague(cadenceHome(), { pid: process.ppid, wave: '2026-10-09-1253', started: '2026-10-09T12:53:00Z', cwd: root, repos: ['/x/a'], cap: 2 });
     const { out } = await cad(root, 'lead', 'tour');
     expect(out.split('\n')[2]).toBe('vagues en cours : 1 · sessions en cours : 0 · créneaux libres : 1 sur 2');
     const json = JSON.parse((await cad(root, 'lead', 'tour', '--json')).out);
     expect(Array.isArray(json)).toBe(true);
-    unregisterWave(cadenceHome(), process.ppid);
+    retirerVague(cadenceHome(), process.ppid);
   });
 
   it('les créneaux libres suivent le plafond réglé par CADENCE_MAX_SESSIONS, pas un 2 en dur (L208)', async () => {
     const { root } = await parent();
-    registerWave(cadenceHome(), { pid: process.ppid, wave: '2026-10-09-1253', started: '2026-10-09T12:53:00Z', cwd: root, repos: ['/x/a'], cap: 3 });
+    inscrireVague(cadenceHome(), { pid: process.ppid, wave: '2026-10-09-1253', started: '2026-10-09T12:53:00Z', cwd: root, repos: ['/x/a'], cap: 3 });
     const { out } = await cadEnv(root, { CADENCE_MAX_SESSIONS: '3' }, 'lead', 'tour');
     expect(out.split('\n')[2]).toBe('vagues en cours : 1 · sessions en cours : 0 · créneaux libres : 2 sur 3');
     // un réglage invalide ne casse pas le tour : retour au défaut
     const bad = await cadEnv(root, { CADENCE_MAX_SESSIONS: 'abc' }, 'lead', 'tour');
     expect(bad.out.split('\n')[2]).toBe('vagues en cours : 1 · sessions en cours : 0 · créneaux libres : 1 sur 2');
-    unregisterWave(cadenceHome(), process.ppid);
+    retirerVague(cadenceHome(), process.ppid);
   });
 
   it('tronque les notes de clôture à 120 caractères', async () => {

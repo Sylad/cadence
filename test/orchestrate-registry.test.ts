@@ -1,27 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { cadenceHome, freeSlots, liveWaves, registerWave, unregisterWave } from '../src/orchestrate/registry.js';
+import { cadenceHome, freeSlots, liveWaves } from '../src/orchestrate/registry.js';
 import { tempDir } from './helpers.js';
+import { inscrireVague, retirerVague } from './montage-sans-vague.js';
 
 const wave = (over = {}) => ({ pid: process.pid, wave: 'w1', started: 'x', cwd: '/p', repos: ['/p/a'], ...over });
 
 describe('registre des vagues vivantes (L71)', () => {
   it('une vague enregistrée est listée, puis retirée', () => {
     const home = tempDir();
-    registerWave(home, wave());
+    inscrireVague(home, wave());
     expect(liveWaves(home)).toEqual([wave({ start: expect.any(String) })]);
-    unregisterWave(home, process.pid);
+    retirerVague(home, process.pid);
     expect(liveWaves(home)).toEqual([]);
   });
 
-  it("l'entrée d'un pid mort est ignorée (et écartée à l'enregistrement suivant)", () => {
+  it("l'entrée d'un pid mort est ignorée", () => {
     const home = tempDir();
     mkdirSync(join(home, 'waves'), { recursive: true });
     writeFileSync(join(home, 'waves/999999999.json'), JSON.stringify(wave({ pid: 999999999, wave: 'morte' })));
     expect(liveWaves(home)).toEqual([]);
-    registerWave(home, wave());
-    expect(existsSync(join(home, 'waves/999999999.json'))).toBe(false);
   });
 
   it('cadenceHome : CADENCE_HOME, sinon ~/.cadence', () => {
@@ -34,7 +33,7 @@ describe('identité du porteur : pid + heure de démarrage (L71/t3)', () => {
 
   it("une vague du registre dont le pid est réutilisé n'est plus vivante", () => {
     const home = tempDir();
-    registerWave(home, wave({ start: 'pas-la-meme-heure' }));
+    inscrireVague(home, wave({ start: 'pas-la-meme-heure' }));
     expect(liveWaves(home)).toEqual([]);
   });
 

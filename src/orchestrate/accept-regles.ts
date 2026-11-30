@@ -9,8 +9,8 @@ import { listAcceptations, parseAcceptation, sansEmpreinte, type Acceptation } f
 
 // Les règles dont un lot doit les tests sur une fiche partagée par plusieurs lots (L552, fiche accept-regles-du-lot, issue #25).
 
-/** Ce que `checkAcceptation` a besoin de savoir pour juger une fiche partagée : `dir` = `config.spec.dir`, `refsOf` = `plan.refs`. Sans lui, la fiche est tenue pour non partagée. */
-export interface Partage {
+/** Ce que `reglesDuLotPourBrief` a besoin de savoir pour juger une fiche partagée : `dir` = `config.spec.dir`, `refsOf` = `plan.refs`. Sans lui, la fiche est tenue pour non partagée. */
+interface Partage {
   dir: string;
   refsOf: (text: string) => Ref[];
 }
@@ -38,8 +38,6 @@ const gitOk = (repo: string, ...args: string[]): boolean => {
     return false;
   }
 };
-
-const hasName = (texts: string, name: string): boolean => texts.includes(name) || texts.includes(name.replace(/'/g, "\\'"));
 
 /** Le texte, au HEAD, des fichiers de tests d'une acceptation (R7) ; un fichier absent du HEAD n'en fournit pas les noms (R12). */
 function textesAuHead(repo: string, a: Acceptation): string {
@@ -110,37 +108,6 @@ function reglesDuLot(j: Pick<Jugement, 'repo' | 'lot' | 'fiche'>, refsOf: Partag
   return touchees.size ? touchees : null;
 }
 
-/** La clé « regles » (R4) : le message de l'écart quand elle n'est pas une liste non vide d'ids de règles de la fiche, sinon les ids. */
-function listeDeclaree(j: Jugement, ids: Set<string>): { ids: Set<string> } | { ecarts: string[] } {
-  const l = j.a.regles;
-  if (!Array.isArray(l) || l.length === 0 || l.some((i) => typeof i !== 'string' || !i)) return { ecarts: [`${j.path} : clé « regles » : liste non vide d'ids de règles de la fiche attendue`] };
-  const inconnues = [...new Set((l as string[]).filter((i) => !ids.has(i)))];
-  return inconnues.length ? { ecarts: inconnues.map((i) => `${j.path} : clé « regles » : règle « ${i} » absente de la fiche`) } : { ids: new Set(l as string[]) };
-}
-
-/** Les règles dont les tests sont exigés : null = toutes (R10, R5, R6) ; ou les écarts de la clé « regles » (R4). */
-function exigees(j: Jugement, regles: Regle[], partagee: boolean): { exiges: Set<string> | null } | { ecarts: string[] } {
-  if (j.a.regles !== undefined) {
-    const l = listeDeclaree(j, new Set(regles.flatMap((r) => (typeof r.id === 'string' ? [r.id] : []))));
-    return 'ecarts' in l ? l : { exiges: l.ids };
-  }
-  return { exiges: partagee && j.partage ? reglesDuLot(j, j.partage.refsOf) : null };
-}
-
-/**
- * Écarts de tests absents : les règles exigées sont celles de la clé « regles » (R4), sinon, sur fiche partagée, celles du lot (R1-R3, R5, R6), sinon toutes (R10) ;
- * un nom déjà présent dans une acceptation scellée voisine est accepté (R7).
- */
-export function testsAbsents(j: Jugement, regles: Regle[]): string[] {
-  const autres = j.partage ? voisines(j, j.partage.dir) : null;
-  const sel = exigees(j, regles, autres !== null);
-  if ('ecarts' in sel) return sel.ecarts;
-  const manque = (t: unknown): t is string => typeof t === 'string' && !hasName(j.texts, t) && !hasName(autres?.scellees ?? '', t);
-  return regles
-    .filter((r) => !sel.exiges || sel.exiges.has(String(r.id)))
-    .flatMap((r) => (Array.isArray(r.tests) ? r.tests : []).filter(manque).map((t) => `${r.id} : test « ${t} » (nom prévu dans la fiche) absent des fichiers listés`));
-}
-
 /** L'acceptation du lot lue dans l'arbre de travail, ou null si elle est absente ou illisible. */
 function lue(repo: string, path: string): Acceptation | null {
   try {
@@ -153,7 +120,7 @@ function lue(repo: string, path: string): Acceptation | null {
 
 /**
  * Les règles du lot pour les briefs en aval (L559, issue #27) : la clé « regles » de son acceptation si elle est une liste non vide d'ids, sinon, sur une fiche
- * que d'autres lots visent aussi, celles que ses commits `spec`/`docs` touchent ; null (toutes les règles) sinon, comme `testsAbsents`. Jamais d'écart : un brief
+ * que d'autres lots visent aussi, celles que ses commits `spec`/`docs` touchent ; null (toutes les règles) sinon. Jamais d'écart : un brief
  * garde toutes les règles plutôt que d'en perdre.
  */
 export function reglesDuLotPourBrief(o: { repo: string; lot: string; fiche: string; acceptation?: string; partage: Partage }): Set<string> | null {

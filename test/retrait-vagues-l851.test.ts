@@ -1,58 +1,27 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { mesurerDeclarations } from './declarations-vivantes.js';
 import { tempDir } from './helpers.js';
 
 // L851 (D-51, retrait des vagues R2, docs/etudes/retrait-vagues.md §4) : les fichiers mixtes de src/orchestrate/ perdent leurs déclarations
-// de vague, sauf celles qu'un cas de test mixte utilise encore comme montage (newLot, registerWave, sealAcceptation, prepareTree…) :
-// R3 (L852) réécrit ces cas sans vague, puis retire ces déclarations et cette liste.
+// de vague, sauf celles qu'un cas de test mixte utilisait encore comme montage (newLot, registerWave, sealAcceptation, prepareTree…).
+// L852 (R3) : ces cas sont réécrits sans vague (test/montage-sans-vague.ts) et ce montage est retiré ; la liste est vide.
 
 const RACINE = join(import.meta.dirname, '..');
 
 /**
- * Les déclarations de src/orchestrate/ que src/cli.ts n'atteint plus et qui restent, parce qu'un cas mixte (une fonction vivante testée sur un
- * montage de vague) s'en sert encore. Cliquet : la liste ne fait que baisser (R3), une déclaration de vague neuve ou oubliée la fait échouer.
+ * Les déclarations de src/orchestrate/ que src/cli.ts n'atteint plus. Cliquet : vide depuis R3 (L852, 110 noms dans 18 fichiers retirés) ;
+ * une déclaration de vague neuve ou oubliée le fait échouer.
  */
-const GARDEES_POUR_R3: Record<string, string[]> = {
-  'src/orchestrate/accept-regles.ts': ['hasName', 'listeDeclaree', 'exigees', 'testsAbsents'],
-  'src/orchestrate/accept.ts': [
-    'acceptationFile', 'resealedRouge', 'sealAcceptation', 'checkAcceptation', 'lotStartHead', 'ficheAmended', 'firstCommitTouching', 'lockViolations',
-    'ordinaryText', 'acceptText',
-  ],
-  'src/orchestrate/baseline.ts': ['compareBaseline'],
-  'src/orchestrate/cycle/plan-writes.ts': ['leadMoved'],
-  'src/orchestrate/decisions.ts': ['Decision', 'MAX_TEXT', 'WHO', 'DECIDED', 'isDecision', 'humanDecisions'],
-  'src/orchestrate/gate-parts.ts': ['withFiles', 'redCandidates', 'redAloneGate'],
-  'src/orchestrate/guard.ts': [
-    'MARK', 'GATE_MARK', 'gateHook', 'ours', 'waveLine', 'hook', 'hookPath', 'excludeLine', 'excludeFile', 'excludeMemo', 'ExcludeMemo', 'rememberExclude',
-    'readExcludeMemo', 'restoreExclude', 'addExclude', 'removeExclude', 'PW_DIR', 'PW_PATTERN', 'PW_MARK', 'addPlaywrightExclude', 'removePlaywrightExclude',
-    'installPrePush', 'removePrePush', 'keepGateGuard', 'canInstallPrePush', 'out', 'guardPresent', 'Snapshot', 'snapshot',
-  ],
-  'src/orchestrate/integrate.ts': ['repoBranch', 'patchId', 'advance'],
-  'src/orchestrate/integration-vivante.ts': ['runsElsewhere'],
-  'src/orchestrate/launch.ts': ['killSessions', 'peakContext'],
-  'src/orchestrate/maquette-ecran.ts': [
-    'isObj', 'list', 'states', 'hasTestid', 'hasSection', 'escapeHtml', 'ecranPage', 'missingEntries', 'copyCaptures', 'completeIndex',
-  ],
-  'src/orchestrate/partage.ts': [
-    'OtherTouched', 'citedFiles', 'IMPORT_SPEC', 'importedCode', 'risksOf', 'sealedAtRisk', 'sharedFiles', 'touchedByOthers', 'partageOf', 'partageBrief',
-    'partageLines',
-  ],
-  'src/orchestrate/registry.ts': ['registerWave', 'updateWaveRepos', 'unregisterWave'],
-  'src/orchestrate/snapshot.ts': ['BIN_ENTRIES', 'COPIED', 'toolDirOf', 'SnapshotRefusal', 'resolveModulesDir', 'takeSnapshot'],
-  'src/orchestrate/state.ts': ['NewLot', 'newLot', 'excludeState'],
-  'src/orchestrate/status.ts': ['liveLines'],
-  'src/orchestrate/workers.ts': ['redAlone'],
-  'src/orchestrate/worktree.ts': [
-    'legacyLotSlug', 'TreeSpec', 'mirrorNodeModules', 'linkIgnored', 'linkNames', 'prepareTree', 'blockingRefusal', 'keptBranchesOfLot', 'planFileSet',
-    'integrated', 'trackedDirty', 'untrackedFiles', 'Removal', 'removeTree', 'planSeenFrom',
-  ],
-};
+const GARDEES_POUR_R3: Record<string, string[]> = {};
 
-describe('retrait des vagues R2 (L851) : les fichiers mixtes de src/orchestrate/ ne gardent que du vivant et le montage de R3', () => {
-  it('les seules déclarations que src/cli.ts n\'atteint plus sont celles gardées pour R3 (les ré-exports `export { … } from` mis à part)', () => {
+/** Le montage des vagues retiré par R3 : plus aucun test ne l'importe (mesure de fin de R3, docs/etudes/retrait-vagues.md §4). */
+const MONTAGE_RETIRE = ['newLot', 'registerWave', 'sealAcceptation'];
+
+describe('retrait des vagues R2 et R3 (L851, L852) : src/orchestrate/ ne garde que du vivant', () => {
+  it('src/cli.ts atteint toutes les déclarations de src/orchestrate/ (les ré-exports `export { … } from` mis à part)', () => {
     const mortes = Object.fromEntries(
       mesurerDeclarations(RACINE)
         .filter((b) => b.fichier.startsWith('src/orchestrate/'))
@@ -60,6 +29,16 @@ describe('retrait des vagues R2 (L851) : les fichiers mixtes de src/orchestrate/
         .filter(([, n]) => n.length > 0),
     );
     expect(mortes).toEqual(GARDEES_POUR_R3);
+  });
+
+  it('R3 — aucun test n\'importe le montage des vagues (newLot, registerWave, sealAcceptation)', () => {
+    const fichiers = readdirSync(join(RACINE, 'test')).filter((f) => /\.(ts|mts|mjs)$/.test(f) && f !== 'retrait-vagues-l851.test.ts');
+    const importe = (texte: string, nom: string) => new RegExp(`import[^;]*\\b${nom}\\b[^;]*from`).test(texte);
+    const fautifs = fichiers.flatMap((f) => {
+      const texte = readFileSync(join(RACINE, 'test', f), 'utf8');
+      return MONTAGE_RETIRE.filter((n) => importe(texte, n)).map((n) => `${f}: ${n}`);
+    });
+    expect(fautifs).toEqual([]);
   });
 
   it('knip, src/orchestrate/ retiré des points d\'entrée : aucun export inutilisé dans src/orchestrate/ (mesure de fin de R2)', () => {

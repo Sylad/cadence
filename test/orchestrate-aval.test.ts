@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { acceptText } from '../src/orchestrate/accept.js';
 
 import { readAgents } from '../src/orchestrate/launch.js';
 import { AGENTS_DIR } from '../src/skills.js';
@@ -30,15 +29,5 @@ describe('docs', () => {
     const readme = docText();
     expect(readme).toContain('règle → test → vert');
     expect(readme).toContain('## Hypothèses');
-  });
-});
-
-describe('consignes propres à la partie back d\'une fiche', () => {
-  const rules = ['R1 — une règle'];
-
-  it('l\'étape accept d\'un lot mixte demande aussi les cas des règles back ; un lot à écran seul non', () => {
-    const base = { fiche: FICHE, maquette: 'docs/specs/prochain-match/maquette.html', acceptation: 'docs/specs/prochain-match/acceptation.json', command: 'npm run accept' };
-    expect(acceptText({ ...base, back: true })).toContain('The sheet also has a back part (`cas`, `contrats`, `donnees`): write the cases of its rules too');
-    expect(acceptText({ ...base })).not.toContain('The sheet also has a back part');
   });
 });

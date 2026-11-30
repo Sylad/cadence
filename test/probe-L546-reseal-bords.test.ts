@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { sealAcceptation, resealAcceptation } from '../src/orchestrate/accept.js';
+import { resealAcceptation } from '../src/orchestrate/accept.js';
 import { commitRefusal, resealCommitMessage } from '../src/plan-commit.js';
 import { run } from '../src/cli.js';
 import { gitRepo } from './helpers.js';
 import { git } from './orchestrate-harness.js';
 import { ecritAcceptation } from './accept-helpers.js';
+import { sceller } from './montage-sans-vague.js';
 
 // Sondes L546 : bords de `spec reseal` à plusieurs tests, du message de commit et de commitRefusal.
 
@@ -24,7 +25,7 @@ function lotScelle() {
   doc.fichiers.push(second);
   writeFileSync(join(repo, a.json), JSON.stringify(doc, null, 2));
   commitPaths(repo, 'test(L1): second fichier', second, a.json);
-  sealAcceptation(repo, a.json);
+  sceller(repo, a.json);
   commitPaths(repo, 'test(L1): acceptation scellée', a.json);
   return { repo, a, second };
 }

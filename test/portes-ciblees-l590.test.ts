@@ -4,9 +4,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { readOrchestrateConfig } from '../src/config.js';
 import { recordedGate } from '../src/gate-record.js';
-import { newLot, RunStore, type LotState } from '../src/orchestrate/state.js';
+import { RunStore, type LotState } from '../src/orchestrate/state.js';
 import { git } from './orchestrate-harness.js';
 import { cleanupTempDirs, tempDir } from './helpers.js';
+import { etatDeLot } from './montage-sans-vague.js';
 
 // L590 (fiche docs/specs/portes-intermediaires-ciblees) : la porte d'une écriture joue les tests liés au diff, la suite complète une fois à l'intégration.
 
@@ -50,7 +51,7 @@ describe('L590 R11 — verify --gate ne reprend jamais une porte ciblée', () =>
     const record = (runs: NonNullable<LotState['checks']>['runs']) => {
       const s = RunStore.reserve(launch, '2026-10-28-0830')!;
       s.writeWave({ created: '2026-10-28T08:30:00.000Z', lots: ['p:L9'] } as never);
-      s.writeLot({ ...newLot({ project: 'p', repo, lot: 'L9', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false }), status: 'ready', checks: { head: sha, tree: git(repo, 'rev-parse', `${sha}^{tree}`), runs } });
+      s.writeLot({ ...etatDeLot({ project: 'p', repo, lot: 'L9', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false }), status: 'ready', checks: { head: sha, tree: git(repo, 'rev-parse', `${sha}^{tree}`), runs } });
     };
     // une porte ciblée dont la commande serait par hasard celle de la porte : jamais reprise
     record([{ label: 'tests', command: 'npm test', code: 0, portee: 'ciblee' }]);

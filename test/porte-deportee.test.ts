@@ -5,10 +5,11 @@ import { join } from 'node:path';
 import { readOrchestrateConfig, readVerifyConfig } from '../src/config.js';
 import { verdictFor } from '../src/gate-verdict.js';
 import { lockfileFingerprint, openRemoteGate, shq } from '../src/remote-gate.js';
-import { newLot, RunStore, type LotState } from '../src/orchestrate/state.js';
+import { RunStore, type LotState } from '../src/orchestrate/state.js';
 import { verifyGate } from '../src/verify-gate.js';
 import { fakeRemote, type FakeRemote } from './fake-ssh.js';
-import { cleanupTempDirs, gitRepo, tempDir } from './helpers.js';
+import { cleanupTempDirs, tempDir } from './helpers.js';
+import { etatDeLot } from './montage-sans-vague.js';
 
 afterEach(cleanupTempDirs);
 
@@ -500,7 +501,7 @@ describe('L403 — gate.host seul n\'est pas gate.readsPlan (R11)', () => {
     const launch = tempDir();
     const store = RunStore.reserve(launch, '2026-10-30-0830')!;
     store.writeWave({ created: '2026-10-30T08:30:00.000Z', lots: ['p:L9'] } as never);
-    const l = newLot({ project: 'p', repo: p.repo, lot: 'L9', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false });
+    const l = etatDeLot({ project: 'p', repo: p.repo, lot: 'L9', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false });
     const checks: LotState['checks'] = { head: p.sha, tree: git(p.repo, 'rev-parse', `${p.sha}^{tree}`), runs: [{ label: 'tests', command: 'echo "tests $(pwd)" >> ' + p.mark, code: 0 }] };
     store.writeLot({ ...l, status: 'ready', checks });
     mkdirSync(join(p.repo, '.cadence'), { recursive: true });

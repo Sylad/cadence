@@ -4,7 +4,7 @@ import { join } from 'node:path';
 // @ts-expect-error gabarit .mjs livré tel quel, sans déclaration de types
 import { acceptationE2e, acceptationIgnored, acceptationOnly } from '../templates/acceptation-runner.mjs';
 import { tempDir } from './helpers.js';
-import { parseAcceptation, acceptText } from '../src/orchestrate/accept.js';
+import { parseAcceptation } from '../src/orchestrate/accept.js';
 
 // L173 (spec etape-spec, S5) : le gabarit que la config du lanceur de tests du projet importe (exclusion de config.test et de la CI, config dédiée).
 function projet(): string {
@@ -70,10 +70,9 @@ describe('gabarit acceptation-runner.mjs', () => {
     expect(acceptationE2e(projet())).toEqual([]);
   });
 
-  it('le programme lit la clé e2e et le brief accept demande de la poser', () => {
+  it('le programme lit la clé e2e', () => {
     const a = parseAcceptation(JSON.stringify({ lot: 'e', fiche: 'f', fichiers: ['x'], vert: false, e2e: true }));
     expect(a).toMatchObject({ e2e: true });
     expect(parseAcceptation(JSON.stringify({ lot: 'e', fiche: 'f', fichiers: ['x'], vert: false }))).not.toHaveProperty('e2e');
-    expect(acceptText({ fiche: 'f', maquette: 'm', acceptation: 'a.json', command: 'vt' })).toMatch(/"e2e": true/);
   });
 });

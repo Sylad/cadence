@@ -8,7 +8,7 @@ import { run as cadence } from '../src/cli.js';
 import { gitRepo, tempDir } from './helpers.js';
 import { git } from './orchestrate-harness.js';
 import { ecritAcceptation } from './accept-helpers.js';
-import { sealAcceptation } from '../src/orchestrate/accept.js';
+import { sceller } from './montage-sans-vague.js';
 
 // L343 — le message des commits de plan est réglable (plan.commit) et le dry-run le passe au hook commit-msg réel du dépôt (issue #15).
 
@@ -71,7 +71,7 @@ describe('R3 — le gabarit s\'applique à tous les commits de plan écrits par 
     writeFileSync(join(repo, 'cadence.yaml'), yaml('chore({lot}): {action}'));
     git(repo, 'add', '--', 'cadence.yaml', a.test, a.json, '.cadence');
     git(repo, 'commit', '-q', '-m', 'test(L1): base');
-    sealAcceptation(repo, a.json);
+    sceller(repo, a.json);
     git(repo, 'add', '--', a.json);
     git(repo, 'commit', '-q', '-m', 'test(L1): scellée');
     writeFileSync(join(repo, a.test), `${readFileSync(join(repo, a.test), 'utf8')}// corrigé\n`);

@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { lockViolations, sealAcceptation } from '../src/orchestrate/accept.js';
 import { git } from './orchestrate-harness.js';
-import { DIR, ecritAcceptation } from './accept-helpers.js';
+import { ecritAcceptation } from './accept-helpers.js';
 import { gitRepo, tempDir } from './helpers.js';
+import { sceller } from './montage-sans-vague.js';
 
 // L526 (issue #20) : un lot clos avec vert: true mais SANS empreintes (clos avant le scellement) : spec green rejoue l'acceptation et, verte, pose les empreintes.
 
@@ -36,7 +36,7 @@ function depot(accept: string, o: { extra?: string[]; scelle?: boolean } = {}) {
   const repo = gitRepo();
   const a = ecritAcceptation(repo, { vert: true, ...(o.extra ? { extra: o.extra } : {}) });
   if (o.scelle) {
-    sealAcceptation(repo, a.json);
+    sceller(repo, a.json);
     const doc = lire(repo, a.json);
     delete doc.empreintes[o.extra![0]!];
     writeFileSync(join(repo, a.json), `${JSON.stringify(doc, null, 2)}\n`);
@@ -52,7 +52,7 @@ function depot(accept: string, o: { extra?: string[]; scelle?: boolean } = {}) {
 }
 
 describe('cadence spec green sur un lot vert: true sans empreintes (L526, issue #20)', () => {
-  it('R1 — acceptation rejouée verte : les empreintes sont posées dans un commit du seul fichier qui cite le lot, vert reste true, sans entrée resceaux, verrou muet', () => {
+  it('R1 — acceptation rejouée verte : les empreintes sont posées dans un commit du seul fichier qui cite le lot, vert reste true, sans entrée resceaux', () => {
     const { repo, a } = depot('true');
     const r = cli(repo, 'spec', 'green', 'L1');
     expect(r.err).toBe('');
@@ -65,8 +65,6 @@ describe('cadence spec green sur un lot vert: true sans empreintes (L526, issue 
     expect(git(repo, 'show', '--name-only', '--format=', 'HEAD').split('\n').filter(Boolean)).toEqual([a.json]);
     expect(git(repo, 'status', '--porcelain')).toBe('');
     expect(r.out).toContain('empreintes posées');
-    const head = git(repo, 'rev-parse', 'HEAD');
-    expect(lockViolations(repo, DIR, head, { lot: 'L2', lotBase: head })).toEqual([]);
   });
 
   it('R2 — acceptation rejouée rouge : code 1, la sortie est montrée, fichier et HEAD inchangés, le message ne parle pas de « vert: false »', () => {
@@ -85,7 +83,7 @@ describe('cadence spec green sur un lot vert: true sans empreintes (L526, issue 
 
   it('R3 — lot vert ET scellé : toujours « déjà vert », la commande n\'est pas lancée, aucun commit', () => {
     const { repo, a } = depot('exit 9');
-    sealAcceptation(repo, a.json);
+    sceller(repo, a.json);
     commitPaths(repo, 'chore(L1): scellé', a.json);
     const avant = git(repo, 'rev-parse', 'HEAD');
     const r = cli(repo, 'spec', 'green', 'L1');

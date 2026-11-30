@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { RunStore, newLot, type WaveState } from '../src/orchestrate/state.js';
+import { RunStore, type WaveState } from '../src/orchestrate/state.js';
 import { activeLock, releaseLock, takeLock } from '../src/orchestrate/lock.js';
 import { tempDir } from './helpers.js';
+import { etatDeLot } from './montage-sans-vague.js';
 
 const wave = (id: string): WaveState => ({ id, created: '2026-10-04T14:12:00.000Z', cwd: '/x', budget: 2_000_000, consumed: 0, cacheRead: 0, status: 'running', pid: process.pid, lots: ['a:L1'] });
 
@@ -12,7 +13,7 @@ describe('RunStore', () => {
     const dir = tempDir();
     const store = new RunStore(dir, '2026-10-04-1412');
     store.writeWave(wave('2026-10-04-1412'));
-    const lot = newLot({ project: 'ol', repo: '/r', lot: 'L22', title: 't', visible: true, small: false, model: 'sonnet', readOnlyPlan: false });
+    const lot = etatDeLot({ project: 'ol', repo: '/r', lot: 'L22', title: 't', visible: true, small: false, model: 'sonnet', readOnlyPlan: false });
     store.writeLot(lot);
     store.writeLot({ ...lot, pass: 1 });
     const base = join(dir, '.cadence/runs/2026-10-04-1412');
@@ -20,14 +21,12 @@ describe('RunStore', () => {
     expect(store.readLot('ol', 'L22')?.pass).toBe(1);
     expect(store.readWave()?.budget).toBe(2_000_000);
     expect(store.lots().map((l) => l.lot)).toEqual(['L22']);
-    expect(lot.status).toBe('queued');
-    expect(lot.steps).toEqual([]);
   });
 
   it('L120 — un id de lot avec « / » donne un nom de fichier et de dossier sans « / » (« __ »)', () => {
     const dir = tempDir();
     const store = new RunStore(dir, 'w');
-    const lot = newLot({ project: 'maritime-atlas', repo: '/r', lot: 'Q4/accueil-4-ux12', title: 't', visible: false, small: false, model: 'sonnet', readOnlyPlan: true });
+    const lot = etatDeLot({ project: 'maritime-atlas', repo: '/r', lot: 'Q4/accueil-4-ux12', title: 't', visible: false, small: false, model: 'sonnet', readOnlyPlan: true });
     store.writeLot(lot);
     store.lotDir('maritime-atlas', 'Q4/accueil-4-ux12');
     expect(readdirSync(join(dir, '.cadence/runs/w')).sort()).toEqual(['maritime-atlas--Q4__accueil-4-ux12', 'maritime-atlas--Q4__accueil-4-ux12.json']);
@@ -37,14 +36,14 @@ describe('RunStore', () => {
 
   it('deux projets peuvent avoir chacun un L3', () => {
     const store = new RunStore(tempDir(), 'w');
-    for (const project of ['a', 'b']) store.writeLot(newLot({ project, repo: `/${project}`, lot: 'L3', title: '', visible: false, small: false, model: 'sonnet', readOnlyPlan: false }));
+    for (const project of ['a', 'b']) store.writeLot(etatDeLot({ project, repo: `/${project}`, lot: 'L3', title: '', visible: false, small: false, model: 'sonnet', readOnlyPlan: false }));
     expect(store.lots().map((l) => l.project).sort()).toEqual(['a', 'b']);
   });
 
   it('lots() suit l\'ordre de la vague, pas l\'ordre alphabétique des fichiers (L9 avant L10)', () => {
     const store = new RunStore(tempDir(), 'w');
     store.writeWave({ ...wave('w'), lots: ['a:L9', 'a:L10', 'a:L3', 'a:L12'] });
-    for (const lot of ['L10', 'L12', 'L3', 'L9']) store.writeLot(newLot({ project: 'a', repo: '/a', lot, title: '', visible: false, small: false, model: 'sonnet', readOnlyPlan: false }));
+    for (const lot of ['L10', 'L12', 'L3', 'L9']) store.writeLot(etatDeLot({ project: 'a', repo: '/a', lot, title: '', visible: false, small: false, model: 'sonnet', readOnlyPlan: false }));
     expect(store.lots().map((l) => l.lot)).toEqual(['L9', 'L10', 'L3', 'L12']);
   });
 

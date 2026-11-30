@@ -6,8 +6,6 @@ import { run } from '../src/cli.js';
 import { planLoader } from '../src/config.js';
 import { isProject } from '../src/lead.js';
 
-import { excludeState } from '../src/orchestrate/state.js';
-import { snapshot } from '../src/orchestrate/guard.js';
 import { Plan } from '../src/plan.js';
 import { isPlanOnly } from '../src/audit.js';
 import { changedFiles } from '../src/git.js';
@@ -264,22 +262,6 @@ describe('plan par défaut dans .cadence/ (L246)', () => {
     const r = raf(dir, ['lead', 'tour']);
     expect(r.out).toContain('aucun projet');
     expect(r.out).toContain('.cadence/raf.yaml');
-  });
-
-  it('R8 — snapshot : .cadence/runs/x ignoré, .cadence/raf.yaml modifié compté dans tracked', async () => {
-    const repo = gitRepo();
-    Plan.create(join(repo, '.cadence/raf.yaml'), 'p', 'L', '2026-10-01');
-    git(repo, 'add', '--', '.cadence/raf.yaml');
-    git(repo, 'commit', '-q', '-m', 'plan');
-    excludeState(repo);
-    mkdirSync(join(repo, '.cadence/runs'), { recursive: true });
-    writeFileSync(join(repo, '.cadence/runs/x'), 'état');
-    expect((await snapshot(repo, { remote: false })).tracked).toEqual([]);
-    expect((await snapshot(repo, { remote: false })).untracked).toEqual([]);
-    writeFileSync(join(repo, '.cadence/raf.yaml'), `${readFileSync(join(repo, '.cadence/raf.yaml'), 'utf8')}# modif\n`);
-    const s = await snapshot(repo, { remote: false });
-    expect(s.tracked).toHaveLength(1);
-    expect(s.tracked[0]).toContain('.cadence/raf.yaml');
   });
 
   it('R10 — le texte d\'aide de raf cite .cadence/raf.yaml comme plan par défaut', () => {

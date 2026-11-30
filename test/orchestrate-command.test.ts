@@ -4,14 +4,15 @@ import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { lotSlug } from '../src/orchestrate/state.js';
 
-import { cadenceHome, liveWaves, registerWave } from '../src/orchestrate/registry.js';
+import { cadenceHome, liveWaves } from '../src/orchestrate/registry.js';
 
 import { Plan } from '../src/plan.js';
 import { git } from './orchestrate-harness.js';
 import { removeDryRunBriefs, tempDir } from './helpers.js';
+import { inscrireVague } from './montage-sans-vague.js';
 
 // L150 — le registre des vagues et les créneaux sont propres à CHAQUE test : sous charge, un test qui échoue (ou est
-// interrompu par son délai) avant son unregisterWave() laissait sa vague vivante au suivant (« vagues en cours : 2 »).
+// interrompu par son délai) avant son retirerVague() laissait sa vague vivante au suivant (« vagues en cours : 2 »).
 const fileHome = process.env.CADENCE_HOME;
 beforeEach(() => {
   process.env.CADENCE_HOME = tempDir();
@@ -22,7 +23,7 @@ afterEach(() => {
 
 describe('registre des vagues isolé par test (L150)', () => {
   it('un test laisse une vague vivante…', () => {
-    registerWave(cadenceHome(), { pid: process.ppid, wave: 'laissee', started: '2026-10-09T12:00:00Z', cwd: '/x', repos: [], cap: 1 });
+    inscrireVague(cadenceHome(), { pid: process.ppid, wave: 'laissee', started: '2026-10-09T12:00:00Z', cwd: '/x', repos: [], cap: 1 });
     expect(liveWaves(cadenceHome())).toHaveLength(1);
   });
   it('…le suivant ne la voit pas', () => {

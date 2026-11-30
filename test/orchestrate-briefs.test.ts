@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { acceptText } from '../src/orchestrate/accept.js';
 import { docText } from './docs-text.js';
 
 const read = (p: string) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');
@@ -14,15 +13,6 @@ describe('gabarits', () => {
     const agent = read('../agents/acceptance-writer.md');
     expect(agent).toContain('cites the rule and the sentence of its statement');
     expect(agent).toContain('assert nothing beyond that sentence');
-  });
-
-  it('L233 — l\'agent acceptance-writer et le brief accept disent la même clause d\'une verte : une empreinte par fichier listé, sinon jamais scellée', () => {
-    const agent = read('../agents/acceptance-writer.md');
-    const out = acceptText({ fiche: 'docs/specs/x/fiche.yaml', maquette: 'docs/specs/x/maquette.html', acceptation: 'docs/specs/x/acceptation-L9.json', command: 'npm run accept' });
-    for (const text of [agent, out]) {
-      expect(text).toContain('`empreintes` lack one of the listed test files');
-      expect(text).toContain('was never sealed by the program (only the cycle sets `vert`, after the seal)');
-    }
   });
 
   it('R7 — agents/code-reviewer.md : assertion qui dépasse la fiche = constat majeur', () => {

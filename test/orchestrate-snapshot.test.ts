@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-
-import { spawnSync } from 'node:child_process';
-import { takeSnapshot } from '../src/orchestrate/snapshot.js';
 import { AGENTS_DIR } from '../src/skills.js';
 import { tempDir } from './helpers.js';
 
@@ -38,35 +35,6 @@ function fakeYaml(modules: string) {
   writeFileSync(join(modules, 'yaml/index.js'), 'module.exports = {};\n');
 }
 
-describe('(L61/t2) node_modules de l\'instantané : là où les dépendances se résolvent', () => {
-  it('installation npx ou locale : yaml vit hors du paquet, dans un node_modules parent → c\'est celui-là qui est lié', () => {
-    const outer = tempDir();
-    fakeYaml(join(outer, 'node_modules'));
-    const pkg = join(outer, 'node_modules/@sylad/cadence');
-    mkdirSync(join(pkg, 'bin'), { recursive: true });
-    writeFileSync(join(pkg, 'bin/cadence.js'), '// bin\n');
-    writeFileSync(join(pkg, 'package.json'), '{"name":"@sylad/cadence"}\n');
-    const tool = takeSnapshot(join(tempDir(), 'wave'), pkg);
-    expect(lstatSync(join(tool, 'node_modules')).isSymbolicLink()).toBe(true);
-    expect(realpathSync(join(tool, 'node_modules'))).toBe(realpathSync(join(outer, 'node_modules')));
-    expect(existsSync(join(tool, 'node_modules/yaml/package.json'))).toBe(true);
-  });
-});
-
-describe('(L61/t4) raf et cadence de l\'instantané', () => {
-  it('<vague>/tool/bin a des entrées exécutables raf et cadence qui lancent bin/*.js de la copie', () => {
-    const wave = join(tempDir(), 'wave');
-    const tool = takeSnapshot(wave, fakePackage());
-    for (const n of ['raf', 'cadence']) {
-      const r = spawnSync(join(tool, 'bin', n), ['commits', 'L1'], { encoding: 'utf8' });
-      expect(r.stdout.trim(), n).toBe(`${n}-copie commits L1`);
-    }
-    // l'entrée appelle la copie, pas le paquet d'origine
-    writeFileSync(join(tool, 'bin/raf.js'), "#!/usr/bin/env node\nconsole.log('modifiee');\n");
-    expect(spawnSync(join(tool, 'bin/raf'), [], { encoding: 'utf8' }).stdout.trim()).toBe('modifiee');
-  });
-});
-
 describe('L355 — hermétique à l\'environnement de la session qui lance la suite', () => {
   it('R1 — un paquet sans node_modules ne résout pas « yaml » même si le shell appelant pose NODE_PATH', () => {
     const lone = tempDir();
@@ -78,7 +46,7 @@ describe('L355 — hermétique à l\'environnement de la session qui lance la su
     const lone = tempDir();
     writeFileSync(join(lone, 'package.json'), '{"name":"x"}\n');
     // La résolution de Node elle-même (node_modules des dossiers parents, NODE_PATH, ~/.node_modules, ~/.node_libraries, <prefix>/lib/node),
-    // pas une relecture partielle : le fichier nommé est celui que resolveModulesDir (src/orchestrate/snapshot.ts) trouverait.
+    // pas une relecture partielle : le fichier nommé est celui que Node lui-même résoudrait.
     let found: string | undefined;
     try {
       found = createRequire(join(lone, 'package.json')).resolve('yaml');

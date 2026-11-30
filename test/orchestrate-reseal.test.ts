@@ -2,15 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { chmodSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { REPO_LOCK } from '../src/orchestrate/lock.js';
-import { cadenceHome, registerWave, unregisterWave } from '../src/orchestrate/registry.js';
+import { cadenceHome } from '../src/orchestrate/registry.js';
 import { sharedStateDir } from '../src/state.js';
-import { lockViolations, redSha, resealAcceptation, resealedRouge, sealAcceptation, setVert } from '../src/orchestrate/accept.js';
+import { redSha, resealAcceptation, setVert } from '../src/orchestrate/accept.js';
 import { run } from '../src/cli.js';
 import { DISALLOWED } from '../src/orchestrate/launch.js';
 import { gitRepo, tempDir } from './helpers.js';
-import { newLot, RunStore, type LotState, type WaveState } from '../src/orchestrate/state.js';
+import { RunStore, type LotState, type WaveState } from '../src/orchestrate/state.js';
 import { git } from './orchestrate-harness.js';
 import { DIR, ecritAcceptation } from './accept-helpers.js';
+import { etatDeLot, inscrireVague, retirerVague, sceller } from './montage-sans-vague.js';
 
 // L200 : un test d'acceptation scellé qui contredit la fiche du lot en cours se corrige par un chemin tracé (cadence spec reseal), le verrou gardant tout le reste.
 
@@ -19,12 +20,33 @@ const commitPaths = (repo: string, message: string, ...paths: string[]) => {
   git(repo, 'commit', '-q', '-m', message, '--', ...paths);
 };
 
+/**
+ * L852 : ce que le verrou des vagues (lockViolations, retiré) disait après un rescellé, relu directement : les fichiers de tests dont
+ * l'empreinte scellée ne correspond plus au fichier de l'arbre de travail, pour chaque acceptation du dossier des fiches. Vide : verrou muet.
+ */
+function ecartsAuxEmpreintes(repo: string): string[] {
+  const ecarts: string[] = [];
+  for (const json of git(repo, 'ls-files', '--', DIR).split('\n').filter((f) => /acceptation[^/]*\.json$/.test(f))) {
+    const doc = JSON.parse(readFileSync(join(repo, json), 'utf8')) as { empreintes?: Record<string, string> };
+    for (const [f, h] of Object.entries(doc.empreintes ?? {})) {
+      let now = '';
+      try {
+        now = git(repo, 'hash-object', '--', f);
+      } catch {
+        // fichier disparu : écart
+      }
+      if (now !== h) ecarts.push(f);
+    }
+  }
+  return ecarts;
+}
+
 /** Une vague (état écrit dans `launchDir/.cadence/runs/<id>`) dont chaque lot est dans le statut donné ; `repo` : le dépôt du projet du lot. */
 function vagueOuverte(launchDir: string, lots: { project: string; repo: string; lot: string; status: LotState['status'] }[], waveStatus: WaveState['status'] = 'interrupted', id = '2026-10-17-1720') {
   const store = RunStore.reserve(launchDir, id)!;
   store.writeWave({ id: store.id, status: waveStatus, created: 'x', lots: lots.map((l) => `${l.project}:${l.lot}`) } as never);
   for (const l of lots) {
-    store.writeLot({ ...newLot({ project: l.project, repo: l.repo, lot: l.lot, title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false }), status: l.status });
+    store.writeLot({ ...etatDeLot({ project: l.project, repo: l.repo, lot: l.lot, title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false }), status: l.status });
   }
 }
 
@@ -38,7 +60,7 @@ function lotScelle(opts: { vert?: boolean; parent?: string } = {}) {
   doc.fichiers.push(second);
   writeFileSync(join(repo, a.json), JSON.stringify(doc, null, 2));
   commitPaths(repo, 'test(L1): second fichier', second, a.json);
-  sealAcceptation(repo, a.json);
+  sceller(repo, a.json);
   commitPaths(repo, 'test(L1): acceptation scellée', a.json);
   if (opts.vert) {
     setVert(repo, a.json);
@@ -62,18 +84,17 @@ describe('resealAcceptation : refaire l’empreinte d’un seul test, la fiche i
     expect(r.resceles).toEqual([{ test: a.test, avant: avant.empreintes[a.test], apres: apres.empreintes[a.test] }]);
   });
 
-  it('après le commit du rescellé, le verrou est de nouveau muet ; il garde le reste (un autre test modifié reste un écart)', () => {
+  it('après le commit du rescellé, les empreintes suivent les tests ; un autre test modifié reste un écart', () => {
     const { repo, a, second } = lotScelle();
-    const head = git(repo, 'rev-parse', 'HEAD').trim();
     writeFileSync(join(repo, a.test), `${readFileSync(join(repo, a.test), 'utf8')}// corrigé\n`);
-    expect(lockViolations(repo, DIR, head).join('\n')).toContain(a.test); // avant : verrou total
+    expect(ecartsAuxEmpreintes(repo)).toEqual([a.test]); // avant : le test corrigé est un écart
     resealAcceptation(repo, a.json, a.test, 'contredit la fiche', '2026-10-12');
     commitPaths(repo, 'test(L1): acceptation rescellée', a.json, a.test);
     const rescelle = git(repo, 'rev-parse', 'HEAD').trim();
     expect(redSha(repo, a.json)).toBe(rescelle);
-    expect(lockViolations(repo, DIR, rescelle)).toEqual([]);
+    expect(ecartsAuxEmpreintes(repo)).toEqual([]);
     writeFileSync(join(repo, second), 'modifié\n');
-    expect(lockViolations(repo, DIR, rescelle).join('\n')).toContain(second);
+    expect(ecartsAuxEmpreintes(repo)).toEqual([second]);
   });
 
   it('refuse un test qui n’est pas listé, une raison vide, un test inchangé', () => {
@@ -99,38 +120,15 @@ describe('resealAcceptation : refaire l’empreinte d’un seul test, la fiche i
     expect(() => resealAcceptation(repo, a.json, a.test, 'x', '2026-10-12')).toThrow(new RegExp(second.replace(/\./g, '\\.')));
   });
 
-  it('à la reprise, l’ancre du commit rouge suit un rescellé commité, mais pas une réécriture ordinaire', () => {
-    const { repo, a } = lotScelle();
-    const ancre = redSha(repo, a.json)!;
-    expect(resealedRouge(repo, a.json, ancre)).toBeNull(); // rien n'a bougé
-    writeFileSync(join(repo, a.test), `${readFileSync(join(repo, a.test), 'utf8')}// corrigé\n`);
-    resealAcceptation(repo, a.json, a.test, 'contredit la fiche', '2026-10-12');
-    commitPaths(repo, 'test(L1): acceptation rescellée', a.json, a.test);
-    const rescelle = git(repo, 'rev-parse', 'HEAD').trim();
-    expect(lockViolations(repo, DIR, rescelle, { rouge: { [a.json]: ancre } }).join('\n')).toContain('réécrit depuis son commit rouge'); // l'ancre périmée
-    expect(resealedRouge(repo, a.json, ancre)).toBe(rescelle);
-    expect(lockViolations(repo, DIR, rescelle, { rouge: { [a.json]: rescelle } })).toEqual([]);
-  });
-
-  it('un rescellé fait par une session de la vague n’est pas adopté, celui du lead (hors de toute session) l’est', () => {
+  it('le commit rouge suit un rescellé commité', () => {
     const { repo, a } = lotScelle();
     const ancre = redSha(repo, a.json)!;
     writeFileSync(join(repo, a.test), `${readFileSync(join(repo, a.test), 'utf8')}// corrigé\n`);
     resealAcceptation(repo, a.json, a.test, 'contredit la fiche', '2026-10-12');
     commitPaths(repo, 'test(L1): acceptation rescellée', a.json, a.test);
     const rescelle = git(repo, 'rev-parse', 'HEAD').trim();
-    expect(resealedRouge(repo, a.json, ancre, (sha) => sha === rescelle)).toBeNull();
-    expect(resealedRouge(repo, a.json, ancre, () => false)).toBe(rescelle);
-  });
-
-  it('une réécriture d’acceptation.json sans journal de rescellé n’est pas adoptée comme nouvelle ancre', () => {
-    const { repo, a } = lotScelle();
-    const ancre = redSha(repo, a.json)!;
-    const doc = JSON.parse(readFileSync(join(repo, a.json), 'utf8'));
-    doc.empreintes[a.test] = 'forgé';
-    writeFileSync(join(repo, a.json), JSON.stringify(doc, null, 2));
-    commitPaths(repo, 'réécriture par une session', a.json);
-    expect(resealedRouge(repo, a.json, ancre)).toBeNull();
+    expect(rescelle).not.toBe(ancre);
+    expect(redSha(repo, a.json)).toBe(rescelle);
   });
 
   it('refuse une acceptation non scellée', () => {
@@ -166,7 +164,7 @@ describe('cadence spec reseal <lot> <test> --reason', () => {
     expect(git(repo, 'log', '-2', '--format=%s').split('\n')[1]).toMatch(/^test\(L1\): acceptation rescellée/);
     expect(git(repo, 'status', '--porcelain').trim()).toBe('');
     expect(readFileSync(join(repo, '.cadence/raf.yaml'), 'utf8')).toContain('le test contredit la fiche');
-    expect(lockViolations(repo, DIR, git(repo, 'rev-parse', 'HEAD').trim())).toEqual([]);
+    expect(ecartsAuxEmpreintes(repo)).toEqual([]);
   });
 
   it('L346 — avec plan.onWrite, le fichier produit part dans le commit de la note du lot', () => {
@@ -207,7 +205,7 @@ describe('cadence spec reseal <lot> <test> --reason', () => {
     expect(r.out).toMatch(/rescellé/);
     expect(r.out).toMatch(/note à ajouter/);
     expect(git(repo, 'log', '-1', '--format=%s').trim()).toMatch(/^test\(L1\): acceptation rescellée/);
-    expect(lockViolations(repo, DIR, git(repo, 'rev-parse', 'HEAD').trim())).toEqual([]);
+    expect(ecartsAuxEmpreintes(repo)).toEqual([]);
   });
 
   it('exige --reason, un lot en cours, et refuse pendant une vague orchestrée', () => {
@@ -370,10 +368,10 @@ describe('cadence spec reseal <lot> <test> --reason', () => {
     function vivante(launchDir: string, repo: string, id: string, lots: { lot: string; status: LotState['status'] }[]) {
       vagueOuverte(launchDir, lots.map((l) => ({ project: 'ici', repo, ...l })), 'running' as never, id);
       writeFileSync(join(sharedStateDir(repo), REPO_LOCK), JSON.stringify({ pid: process.pid, wave: id, started: 'x' }));
-      registerWave(cadenceHome(), { pid: process.pid, wave: id, started: '2026-10-17T17:20:00Z', cwd: launchDir, repos: [repo] });
+      inscrireVague(cadenceHome(), { pid: process.pid, wave: id, started: '2026-10-17T17:20:00Z', cwd: launchDir, repos: [repo] });
     }
     const finVivante = (repo: string) => {
-      unregisterWave(cadenceHome(), process.pid);
+      retirerVague(cadenceHome(), process.pid);
       rmSync(join(sharedStateDir(repo), REPO_LOCK), { force: true });
     };
 
@@ -493,7 +491,7 @@ describe('cadence spec reseal d’un lot livré (L212)', () => {
     expect(doc.resceaux[0]).toMatchObject({ test: a.test, raison: 'onglet lu à « blank » en CI', date: '2026-10-13', porteur: 'L2' });
     expect(readFileSync(join(repo, '.cadence/raf.yaml'), 'utf8')).toContain('onglet lu à « blank » en CI');
     expect(git(repo, 'status', '--porcelain').trim()).toBe('');
-    expect(lockViolations(repo, DIR, git(repo, 'rev-parse', 'HEAD').trim())).toEqual([]);
+    expect(ecartsAuxEmpreintes(repo)).toEqual([]);
   });
 
   // L238 : le chemin --porteur, la configuration réelle de l'incident (L172 porteur d'un rescellé de L160 livré).
@@ -611,7 +609,7 @@ describe('rescellé atomique et interdit aux sessions', () => {
   it('un commit refusé (hook pre-commit) restaure acceptation.json et le test, sans index à moitié prêt, et lève une erreur lisible', () => {
     const repo = gitRepo();
     const a = ecritAcceptation(repo);
-    sealAcceptation(repo, a.json);
+    sceller(repo, a.json);
     commitPaths(repo, 'test(L1): acceptation scellée', a.json);
     const cli = (...argv: string[]) => {
       const err: string[] = [];
@@ -697,7 +695,7 @@ describe('cadence spec reseal avec une fiche amendée dans le lot (L217)', () =>
     expect(journal(repo, a.json)[0]!.ficheAmendee).toBe(sha);
     expect(r.out).toContain(`fiche amendée en ${sha}`);
     expect(git(repo, 'status', '--porcelain').trim()).toBe('');
-    expect(lockViolations(repo, DIR, git(repo, 'rev-parse', 'HEAD').trim())).toEqual([]);
+    expect(ecartsAuxEmpreintes(repo)).toEqual([]);
   });
 
   it('R1 — l’entrée de resceaux garde avant/apres du test et le journal précédent', () => {
@@ -844,7 +842,7 @@ describe('cadence spec reseal avec une fiche amendée dans le lot (L217)', () =>
     expect(j[1]!.ficheAmendee).toBeUndefined();
   });
 
-  it('R7 — resealedRouge adopte le commit d’un rescellé à fiche amendée', () => {
+  it('R7 — le commit rouge suit un rescellé à fiche amendée', () => {
     const { repo, a } = lot();
     const ancre = redSha(repo, a.json)!;
     amende(repo, a.fiche, 'feat(L1): fiche');
@@ -852,7 +850,7 @@ describe('cadence spec reseal avec une fiche amendée dans le lot (L217)', () =>
     cli(repo, {}, 'spec', 'reseal', 'L1', a.test, '--reason', 'x');
     const rescelle = redSha(repo, a.json)!;
     expect(rescelle).not.toBe(ancre);
-    expect(resealedRouge(repo, a.json, ancre)).toBe(rescelle);
+    expect(git(repo, 'show', '--name-only', '--format=', rescelle).split('\n')).toContain(a.json); // le commit du rescellé
   });
 
   it('R8 — commit « feat(L1/t1): fiche » reconnu comme citant L1', () => {
@@ -1157,7 +1155,7 @@ describe('cadence spec reseal <lot> <test> <test>… (L546, issue #23)', () => {
     expect(r.out).toContain(a.test);
     expect(r.out).toContain(second);
     expect(git(repo, 'status', '--porcelain').trim()).toBe('');
-    expect(lockViolations(repo, DIR, git(repo, 'rev-parse', 'HEAD').trim())).toEqual([]);
+    expect(ecartsAuxEmpreintes(repo)).toEqual([]);
   });
 
   it('R2 — le sujet est court et fixe, les chemins et la raison vont dans le corps, une ligne chacun', () => {
@@ -1204,7 +1202,7 @@ describe('cadence spec reseal <lot> <test> <test>… (L546, issue #23)', () => {
     expect(cli(repo, 'spec', 'reseal', 'L1', a.test, second, '--reason', 'x', '--porteur', 'L2').code).toBe(0);
     const doc = JSON.parse(readFileSync(join(repo, a.json), 'utf8'));
     expect(doc.empreintes[third]).toBe(git(repo, 'hash-object', third).trim());
-    expect(lockViolations(repo, DIR, git(repo, 'rev-parse', 'HEAD').trim())).toEqual([]);
+    expect(ecartsAuxEmpreintes(repo)).toEqual([]);
   });
 
   it('R4 — un des deux tests inchangé, non listé ou nommé deux fois : refus entier (ou entrée unique), acceptation.json intacte', () => {
@@ -1295,7 +1293,7 @@ describe('cadence spec reseal d’un lot livré, fiche amendée par un lot aband
       expect(entree).toMatchObject({ test: a.test, porteur: 'L2', ficheAmendee: sha });
       expect(entree!.amendements).toEqual([{ sha, lot: 'L3', etat, raison: `lot L3 ${mot} : son commit de la fiche est publié et ne se réécrit pas, la fiche vivante fait foi` }]);
       expect(git(repo, 'log', '-2', '--format=%b')).toContain(`commits de la fiche admis (lot clos) :\n- ${sha} (lot L3, ${mot})`);
-      expect(lockViolations(repo, DIR, git(repo, 'rev-parse', 'HEAD').trim())).toEqual([]);
+      expect(ecartsAuxEmpreintes(repo)).toEqual([]);
     });
   }
 
@@ -1491,7 +1489,7 @@ describe('cadence spec reseal : un commit de la fiche acquitté par raf ignore e
     expect(git(repo, 'log', '-2', '--format=%b')).toContain(`commits de la fiche admis (raf ignore) :\n- ${sha}`);
     // La fiche vivante fait foi : rien n'est défait.
     expect(readFileSync(join(repo, a.fiche), 'utf8')).toBe(ficheAvant);
-    expect(lockViolations(repo, DIR, git(repo, 'rev-parse', 'HEAD').trim())).toEqual([]);
+    expect(ecartsAuxEmpreintes(repo)).toEqual([]);
   });
 
   it('commit d’un lot absent du plan, acquitté : admis de même', () => {

@@ -14,7 +14,7 @@ import { checkTestRelated, checkTestReplay, readGateTest, type GateTest } from '
 import { readLanguage, type Language } from './language.js';
 import { booleanKey, isObject, list, readYamlFile, readYamlKey } from './yaml-keys.js';
 import { lireReferences, type References } from '../scripts/references.mjs';
-import { clePorte, inconnuesDePorte, PORTE_KEYS } from '../scripts/cle-porte.mjs';
+import { clePorte, inconnuesDePorte, PORTE_KEYS, REFUS_DEUX_CLES } from '../scripts/cle-porte.mjs';
 import { FIELDS, Plan, RafError, readIdPattern, STATUSES, type Field, type PlanFormat, type PlanSettings, type Status } from './plan.js';
 
 interface PlanConfig {
@@ -281,10 +281,11 @@ export function readVerifyConfig(file: string): VerifyConfig {
   return { inPlace: v.inPlace };
 }
 
-/** La clé de la porte dans un cadence.yaml lu : `porte`, sinon son ancien nom `orchestrate` (L855) ; scripts/cle-porte.mjs fait le même choix pour cadence run. */
-function porteKey(file: string): { cle: 'porte' | 'orchestrate'; o: unknown; deux: boolean } {
+/** La clé de la porte dans un cadence.yaml lu : `porte`, sinon son ancien nom `orchestrate` (L855) ; les deux à la fois : refusé (revue r1, M1) ; scripts/cle-porte.mjs fait le même choix pour cadence run. */
+function porteKey(file: string): { cle: 'porte' | 'orchestrate'; o: unknown } {
   const { cle, valeur, deux } = clePorte({ porte: readYamlKey(file, 'porte'), orchestrate: readYamlKey(file, 'orchestrate') });
-  return { cle, o: valeur, deux };
+  if (deux) throw new RafError(`${file} : ${REFUS_DEUX_CLES}`); // revue L855 r1 (M1) : jamais la perte silencieuse de test/build
+  return { cle, o: valeur };
 }
 
 /** Où va l'avertissement d'une clé `porte:` (ou `orchestrate:`) à migrer : le `err` du CLI qui lit cadence.yaml, une fois par fichier et par commande ; rien hors du CLI. */
@@ -296,14 +297,13 @@ export function setConfigNotice(fn: ((line: string) => void) | null): void {
 }
 
 /**
- * Ce que la lecture de la porte de `file` a à dire (L855, Q5 : avertir, pas refuser) : l'ancien nom `orchestrate:`, les deux clés à la fois, les clés inconnues
- * (ignorées), dont `spec.render` (ne servait qu'aux vagues). Une ligne au plus ; vide quand il n'y a rien à dire, ou que la clé n'est pas un objet (la lecture le refuse).
+ * Ce que la lecture de la porte de `file` a à dire (L855, Q5 : avertir, pas refuser) : l'ancien nom `orchestrate:`, les clés inconnues
+ * (ignorées), dont `spec.render` (ne servait qu'aux vagues) ; les deux clés à la fois : refusé, comme readPorteConfig (porteKey, revue r1, M1). Une ligne au plus ; vide quand il n'y a rien à dire, ou que la clé n'est pas un objet (la lecture le refuse).
  */
 export function porteWarnings(file: string): string[] {
-  const { cle, o, deux } = porteKey(file);
+  const { cle, o } = porteKey(file);
   const inconnues = isObject(o) ? inconnuesDePorte(o).map((k) => `${cle}.${k}`) : [];
   const ignorees = inconnues.length ? `clé(s) inconnue(s), ignorée(s) : ${inconnues.join(', ')} (connues : ${PORTE_KEYS.join(', ')})` : '';
-  if (deux) return [`⚠ ${file} : porte: et orchestrate: (son ancien nom) sont là toutes deux — orchestrate: est ignorée, la retirer${ignorees ? ` ; ${ignorees}` : ''}`];
   if (!isObject(o)) return [];
   if (cle === 'orchestrate') return [`⚠ ${file} : orchestrate: est l'ancien nom de porte: (L855)${ignorees ? ` ; ${ignorees}` : ''} — cadence migrate la renomme${ignorees ? ' et retire ces clés' : ''}`];
   return ignorees ? [`⚠ ${file} : ${ignorees} — les retirer de porte:`] : [];

@@ -41,8 +41,8 @@ describe('rejeu seul : la façon de filtrer un test, déclarée ou déduite (L84
     expect(rejeuDeLaCommande('npm run e2e', undefined, d).raison).toMatch(/lanceur non reconnu/);
   });
   it('rien à déduire : commande composée ou lanceur inconnu, la raison le dit et nomme la déclaration', () => {
-    expect(rejeuDeLaCommande('cd front && npx vitest run', undefined, '/x').raison).toMatch(/enchaîne plusieurs commandes : déclarer orchestrate\.testReplay/);
-    expect(rejeuDeLaCommande('make check', undefined, '/x').raison).toMatch(/« make check » : lanceur non reconnu .* déclarer orchestrate\.testReplay/);
+    expect(rejeuDeLaCommande('cd front && npx vitest run', undefined, '/x').raison).toMatch(/enchaîne plusieurs commandes : déclarer porte\.testReplay/);
+    expect(rejeuDeLaCommande('make check', undefined, '/x').raison).toMatch(/« make check » : lanceur non reconnu .* déclarer porte\.testReplay/);
     expect(rejeuDeLaCommande('a && b', 'x {files}', '/x').raison).toMatch(/commande composée : testReplay ne vaut que pour un lanceur unique/);
   });
   it('déclaré : testReplay ({files}) pour une porte en chaîne, le replay de chaque partie dans son dossier, la déduction pour une partie sans replay', () => {

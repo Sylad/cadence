@@ -92,6 +92,8 @@ function readsBack(text: string, root: string): string | null {
 
 /** Le texte de cadence.yaml avec `key` posée à `value` (le reste du fichier est gardé tel quel : seules les lignes de la clé changent) ; null quand la clé a déjà cette valeur. */
 export function setKey(text: string, key: string, value: Document): string | null {
+  const autreNom = porteSousAutreNom(text, key); // revue L855 r1 (M1) : le projet est sauté, la raison dite
+  if (autreNom) throw new RafError(autreNom);
   const doc = parseDocument(text);
   if (doc.errors.length > 0) throw new RafError(doc.errors[0]!.message.split('\n')[0]!);
   const baseline = doc.toString({ lineWidth: 0 });
@@ -262,6 +264,24 @@ export function configSet(parent: string, key: string, valueText: string, opts: 
   }
   lines.push(`${done} fait${done > 1 ? 's' : ''}${opts.dryRun ? ' (simulation, rien écrit)' : ''}, ${skipped} sauté${skipped > 1 ? 's' : ''}${stopped ? ', arrêt sur un projet' : ''}`);
   return { lines, code: stopped ? 1 : 0 };
+}
+
+/**
+ * Revue L855 r1 (M1) : une clé de la porte posée sous le nom que le fichier ne lit pas. `porte.<clé>` sur un dépôt non migré (`orchestrate:` seule) créait
+ * `porte:` à côté, qui l'emportait et laissait la porte sans test ni build, commité ; `orchestrate.<clé>` à côté de `porte:` créerait
+ * l'ancien nom à côté du nouveau (refusé à la lecture). Sans aucune des deux, l'ancien nom se pose encore (il se lit, avec un avertissement).
+ * `setKey` lève cette raison : configSet saute le projet (« la clé ne se pose pas dans ce cadence.yaml (…) »). La raison de sauter le projet, ou null quand la clé ne touche pas la porte ou se pose sous le nom lu. Le texte relu est valide (vérifié avant).
+ */
+export function porteSousAutreNom(before: string, key: string): string | null {
+  const [tete, ...reste] = key.split('.');
+  if (tete !== 'porte' && tete !== 'orchestrate') return null;
+  const { cle } = clePorte(parse(before));
+  const suite = reste.length ? `.${reste.join('.')}` : '';
+  if (tete === 'porte' && cle === 'orchestrate') {
+    return `la porte de ce projet est encore sous son ancien nom orchestrate: : poser ${key} créerait porte: à côté, qui l'emporterait et laisserait la porte sans orchestrate.test ni orchestrate.build — lancer d'abord cadence migrate dans ce projet (il renomme orchestrate: en porte:), puis reposer ${key}`;
+  }
+  if (tete === 'orchestrate' && cle === 'porte' && parse(before)?.porte != null) return `orchestrate: est l'ancien nom de porte: (L855) : poser porte${suite}`;
+  return null;
 }
 
 /** Où est le plan et est-il en lecture seule, d'après le texte de config modifié. */

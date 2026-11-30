@@ -13,7 +13,7 @@ sujet:
       - "la part des hypothèses de fiche contredites en revue (jumeau cité par la note du 16-10) : aucun champ ne la porte aujourd'hui, voir R11"
 # Décision que permet chaque indicateur (note L225 du 16-10 : « justifier chaque indicateur par la décision qu'il permet de prendre »).
 # Tokens par lot selon l'estimate : l'estimate est-elle calibrée ? (un lot de 0,5 qui coûte comme un lot de 1 : redécouper ou recaler l'estimate, donc les budgets de L78).
-# Part des tokens de revue : la revue pèse-t-elle trop face à l'écriture ? (alors alléger : seuil du lot léger, orchestrate.review.threshold).
+# Part des tokens de revue : la revue pèse-t-elle trop face à l'écriture ? (alors alléger : seuil du petit lot relu sur Sonnet, review.smallLines).
 # Délai création → done : la file de lots s'allonge-t-elle ? (alors goulot de priorisation avant d'ajouter des lots).
 # Délai done → livraison : livre-t-on assez souvent ? (alors livrer par lots plus petits).
 # Durée de mur par étape : quelle étape est lente ? (alors timeouts, effort demandé ou modèle de cette étape).

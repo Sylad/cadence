@@ -30,7 +30,7 @@ describe('documentation unique de cadence-hud (L604)', () => {
     ['la chute des segments par priorité', 'quota windows go last'],
     ['les commandes d\'arrière-plan arrêtées par TaskStop', 'TaskStop'],
     ['le sous-agent synchrone', 'backgroundEndsWithFinalResponse'],
-    ['l\'étape marquée en cours dont le processus est mort', '✝'],
+    // revue L855 r1 (M2) : « ✝ » (étape de vague au processus mort) est parti avec la table des vagues de la bande
     ['les seuils de couleur de la consommation', '60 % and 85 %'],
     ['la vérification du plugin', 'claude plugin validate'],
   ])('R4 — le détail du README d\'avant vit dans la page de docs : %s', (_nom, mot) => {

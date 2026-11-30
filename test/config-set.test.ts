@@ -119,13 +119,15 @@ describe('cadence config set --all (L342)', () => {
 
   it('R6 — une valeur que le chargeur de config refuse arrête le passage avant toute écriture', () => {
     const parent = tempDir();
-    const a = project(parent, 'alpha', { 'cadence.yaml': COMMENTED });
-    const b = project(parent, 'beta', { 'cadence.yaml': COMMENTED });
+    // revue L855 r1 : porte.* ne se pose que sur un dépôt migré (porte:) ; sous orchestrate:, le projet est sauté (test/config-set-porte-l855-r1.test.ts)
+    const MIGRE = COMMENTED.replace('orchestrate:', 'porte:');
+    const a = project(parent, 'alpha', { 'cadence.yaml': MIGRE });
+    const b = project(parent, 'beta', { 'cadence.yaml': MIGRE });
     const r = cadence(parent, 'config', 'set', 'porte.prodAccess', 'oui', '--all'); // L855 : une clé de vague (orchestrate.worktrees) n'est plus refusée, seulement ignorée
     expect(r.code).toBe(1);
     expect(r.out).toMatch(/alpha.*arrêt/);
     expect(r.out).toMatch(/non traités? : beta/);
-    expect(readFileSync(join(a, 'cadence.yaml'), 'utf8')).toBe(COMMENTED);
+    expect(readFileSync(join(a, 'cadence.yaml'), 'utf8')).toBe(MIGRE);
     expect(git(b, 'rev-list', '--count', 'HEAD').trim()).toBe('1');
   });
 

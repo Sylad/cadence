@@ -284,7 +284,7 @@ const DECISIONS = {
   precheck: 'le précheck livre peu de « oui » : le restreindre ou le confier au modèle local',
   ux: 'la revue d\'ergonomie coûte plus d\'un tour : renforcer la maquette',
   tokens: 'l\'estimate est mal calibrée : redécouper le lot ou recaler l\'estimate et les budgets',
-  reviewShare: 'la revue pèse trop face à l\'écriture : alléger (seuil du lot léger, orchestrate.review.threshold)',
+  reviewShare: 'la revue pèse trop face à l\'écriture : alléger (seuil du petit lot relu sur Sonnet, review.smallLines)',
   createdToDone: 'la file de lots s\'allonge : chercher le goulot de priorisation avant d\'ajouter des lots',
   doneToDelivered: 'on livre trop rarement : livrer par lots plus petits',
   cost: 'le modèle ou l\'effort d\'une étape est-il juste ? changer le modèle de cette étape',

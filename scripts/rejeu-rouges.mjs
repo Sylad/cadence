@@ -76,12 +76,12 @@ function cibleDeclaree(nom, sortie, gabarit) {
 export function rejeuDeLaCommande(run, declare, dossier, partie) {
   const dans = (c) => (partie ? commandeDePartie(partie, c) : c);
   if (declare) {
-    if (!partie && composee(run)) return { raison: `orchestrate.test est une commande composée : testReplay ne vaut que pour un lanceur unique (L354)` };
+    if (!partie && composee(run)) return { raison: `porte.test est une commande composée : testReplay ne vaut que pour un lanceur unique (L354)` };
     return { forme: `${declare} (déclaré)`, cible: (nom, sortie) => { const c = cibleDeclaree(nom, sortie, declare); return c && { ...c, commande: dans(c.commande) }; } };
   }
-  if (composee(run)) return { raison: `« ${run} » enchaîne plusieurs commandes : déclarer orchestrate.testReplay (ou le replay de la partie) avec {files}` };
+  if (composee(run)) return { raison: `« ${run} » enchaîne plusieurs commandes : déclarer porte.testReplay (ou le replay de la partie) avec {files}` };
   const lance = lanceur(run, dossier);
-  if (!lance) return { raison: `« ${run} » : lanceur non reconnu (vitest, jest, pytest, dotnet test, ou un script npm qui en lance un) ; déclarer orchestrate.testReplay (ou le replay de la partie) avec {files}` };
+  if (!lance) return { raison: `« ${run} » : lanceur non reconnu (vitest, jest, pytest, dotnet test, ou un script npm qui en lance un) ; déclarer porte.testReplay (ou le replay de la partie) avec {files}` };
   return { forme: `${lance.nom}, déduit de « ${run} »`, cible: (nom, sortie) => { const c = cibleDeduite(nom, sortie, lance); return c && { ...c, commande: dans(c.commande), filtre: c.filtre ?? true }; } };
 }
 

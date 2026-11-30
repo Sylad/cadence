@@ -24,7 +24,7 @@ import { environnementPerime, ignorerPerime, lignesPerime } from '../../../scrip
 import { commandesDeRegeneration, regenerer, retirerRegenerations, TRAILER_REGENERATION } from './regenerer.js';
 import { avecRefusCadence, commandesNommees, interditsDuRun, leverPourCadence } from '../../../scripts/commandes-du-brief.mjs'; // L792, L840 : commandes cadence permises
 import { jouerPorte, ligneTestsTouches, quelleSuite } from './porte-run.js'; // L786, L838 : la porte jouée, son verdict et sa mesure
-import { clePorte as cleLue, lireEtapes } from '../../../scripts/etapes-porte.mjs'; // L786 (revue r1, M1) : mêmes étapes que verify --gate ; L855 : porte: ou orchestrate:
+import { clePorte as cleLue, lireEtapes, REFUS_DEUX_CLES } from '../../../scripts/etapes-porte.mjs'; // L786 (revue r1, M1) : mêmes étapes que verify --gate ; L855 : porte: ou orchestrate:
 import { etapeAnalyse } from '../../../scripts/analyse.mjs'; // L801 : l'étape analyse de la porte, cliquet par outil
 import { avecMesure, lignesSensibles, type Sensible } from './rejeu.js'; // L842 : rouges rejoués seuls avant correction, commits des corrections
 import { etapeTests, lirePorteRapide as lireTestsTouches, type PorteRapide } from '../../../scripts/porte-rapide.mjs'; // L838 : run.fastGate, les tests touchés seulement
@@ -143,14 +143,14 @@ function copierDeps(repo: string, wt: string): void {
 }
 
 const cadenceYaml = (repo: string) => (existsSync(join(repo, 'cadence.yaml')) ? parse(readFileSync(join(repo, 'cadence.yaml'), 'utf8')) as { porte?: object; orchestrate?: object; analyse?: unknown; run?: unknown } | null : null);
-const cfg = (repo: string): { cle: string; o: { prodAccess?: boolean } } => { const c = cleLue(cadenceYaml(repo)); return { cle: c.cle, o: (c.valeur ?? {}) as { prodAccess?: boolean } }; }; // L855 : porte: (ou orchestrate:) et le nom lu
+const cfg = (repo: string): { cle: string; o: { prodAccess?: boolean }; deux: boolean } => { const c = cleLue(cadenceYaml(repo)); return { cle: c.cle, o: (c.valeur ?? {}) as { prodAccess?: boolean }, deux: c.deux }; }; // L855 : porte: (ou orchestrate:), le nom lu ; deux : refus (r1, M1)
 /** L786 (revue r1, M1) : les étapes de verify --gate (scripts/etapes-porte.mjs : build puis test, en chaîne ou en parties) ; `refus` : cadence.yaml que
  * verify --gate refuserait, rien n'est joué ni noté. L801 : l'analyse (clé analyse:, scripts/analyse.mjs) après le build, avant les tests, contre `cible`. */
 function etapesDeCadenceYaml(repo: string, cible = 'main'): { commandes: string[]; tests: string[]; rapide?: PorteRapide | null; refus?: string } {
-  const { cle, o } = cfg(repo), p = lireEtapes(o), a = etapeAnalyse(cadenceYaml(repo)?.analyse, cible);
+  const { cle, o, deux } = cfg(repo), p: ReturnType<typeof lireEtapes> = deux ? { refus: REFUS_DEUX_CLES } : lireEtapes(o), a = etapeAnalyse(cadenceYaml(repo)?.analyse, cible);
   let rapide: PorteRapide | null = null, r: string | undefined; // L838 : run.fastGate mal formé, rien n'est joué (comme une porte que verify --gate refuserait)
   try { rapide = lireTestsTouches(cadenceYaml(repo)?.run, o, 'cadence.yaml'); } catch (x) { r = (x as Error).message; }
-  if (p.refus !== undefined || a.refus !== undefined || r !== undefined) return { commandes: [], tests: [], refus: p.refus !== undefined ? `${cle}.${p.refus}` : a.refus ?? r };
+  if (p.refus !== undefined || a.refus !== undefined || r !== undefined) return { commandes: [], tests: [], refus: p.refus !== undefined ? (deux ? p.refus : `${cle}.${p.refus}`) : a.refus ?? r };
   const [build, ...reste] = p.etapes, avant = build?.nom === 'build' ? build.commandes : [], tests = (avant.length ? reste : p.etapes).flatMap((x) => x.commandes);
   return { commandes: [...avant, ...a.commandes, ...tests], tests, rapide };
 }

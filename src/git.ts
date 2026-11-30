@@ -107,14 +107,14 @@ export function syncIndexWithHead(cwd: string, file: string): void {
 }
 
 /**
- * Fichiers modifiés par un commit, relatifs à la racine du dépôt (noms accentués ou à espaces compris). `withoutDeleted` écarte ceux que
- * le commit supprime (`--diff-filter=d`) : un fichier supprimé n'est plus du code à tester.
+ * Fichiers modifiés par un commit, relatifs à la racine du dépôt (noms accentués ou à espaces compris), supprimés compris.
+ * Revue L855 r1 : l'option withoutDeleted (sans appelant depuis le retrait de la porte « code sans test » des vagues) est retirée.
  */
-export function changedFiles(cwd: string, sha: string, opts: { withoutDeleted?: boolean } = {}): string[] {
-  const known = opts.withoutDeleted ? undefined : filesCache.get(`${cwd}\0${sha}`);
+export function changedFiles(cwd: string, sha: string): string[] {
+  const known = filesCache.get(`${cwd}\0${sha}`);
   if (known) return known;
   // -z : noms séparés par NUL, jamais échappés ; quotepath=off en plus pour les sorties qui citeraient quand même.
-  return git(cwd, ['-c', 'core.quotepath=off', 'diff-tree', '--root', '--no-commit-id', '--name-only', '-r', '-z', ...(opts.withoutDeleted ? ['--diff-filter=d'] : []), sha]).split('\0').filter(Boolean);
+  return git(cwd, ['-c', 'core.quotepath=off', 'diff-tree', '--root', '--no-commit-id', '--name-only', '-r', '-z', sha]).split('\0').filter(Boolean);
 }
 
 /** Lignes ajoutées ou retirées d'un commit, par fichier (`git diff-tree -p -U0`) : le texte sans le `+`/`-`, les en-têtes de fichier écartés ; un changement de mode ou de contenu binaire, sans ligne, y laisse son en-tête git (jamais une ligne inerte). */

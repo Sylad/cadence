@@ -10,13 +10,20 @@ const estObjet = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /**
  * La clé de la porte d'un cadence.yaml lu (`doc`, le document parsé) : `porte` quand elle est là (ou qu'aucune des deux n'y est), sinon l'ancien nom
- * `orchestrate`. `valeur` : ce qu'elle porte ; `deux` : les deux clés sont là (`porte:` l'emporte, `orchestrate:` est ignorée).
+ * `orchestrate`. `valeur` : ce qu'elle porte ; `deux` : les deux clés sont là (la lecture de la porte le refuse, REFUS_DEUX_CLES ; `cle` dit alors `porte`).
  */
 export function clePorte(doc) {
   const d = estObjet(doc) ? doc : {};
   if (d.porte != null || d.orchestrate == null) return { cle: 'porte', valeur: d.porte ?? undefined, deux: d.porte != null && d.orchestrate != null };
   return { cle: 'orchestrate', valeur: d.orchestrate, deux: false };
 }
+
+/**
+ * Revue L855 r1 (M1) : `porte:` et `orchestrate:` ensemble. Choisir l'une perdait en silence ce que l'autre portait (le cas du rapport : `porte: { prodAccess }`
+ * posé à côté d'`orchestrate: { test, build }` laissait la porte sans test ni build) : la lecture refuse, verify --gate comme la porte de cadence run.
+ */
+export const REFUS_DEUX_CLES = 'porte: et orchestrate: (son ancien nom) sont là toutes deux : la porte est refusée plutôt que de perdre en silence les clés de l\'une '
+  + '(test, build…) — fusionner à la main sous porte:, puis retirer orchestrate:';
 
 /** La porte d'un cadence.yaml donné en texte (`porte:`, sinon `orchestrate:`) ; cadence run la lit ainsi (v2/src/run/rejeu.ts). Texte illisible : lève. */
 export const cleDuTexte = (texte) => clePorte(parse(texte));
@@ -118,7 +125,7 @@ export function migrerPorte(texte) {
   const doc = relire(texte);
   if (doc === undefined && texte.trim() !== '') return { refus: 'cadence.yaml illisible : rien à migrer avant de le corriger' };
   const { cle, valeur, deux } = clePorte(doc);
-  if (deux) return { refus: 'cadence.yaml porte à la fois porte: et orchestrate: (son ancien nom) : fusionner à la main sous porte:, puis retirer orchestrate:' };
+  if (deux) return { refus: `cadence.yaml : ${REFUS_DEUX_CLES}` };
   if (cle !== 'orchestrate') return { texte, renommee: false, retirees: [] };
   const lignes = texte.split('\n');
   const i = lignes.findIndex((l) => /^orchestrate\s*:/.test(l));

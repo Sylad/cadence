@@ -4,7 +4,7 @@
 // à test en parties (warhammer40k), un run ne jouait que le build, et depuis L786 son vert valait verdict au push sans qu'aucun test ait tourné.
 // JavaScript sans dépendance, comme scripts/verdicts-porte.mjs : src et v2 l'importent hors de leur rootDir.
 import { isAbsolute, posix } from 'node:path';
-export { clePorte } from './cle-porte.mjs'; // L855 : la clé porte: (ou son ancien nom orchestrate:) que ces étapes lisent, pour cadence run
+export { clePorte, REFUS_DEUX_CLES } from './cle-porte.mjs'; // L855 : la clé porte: (ou son ancien nom orchestrate:) que ces étapes lisent, pour cadence run
 
 const CLES_PARTIE = ['dir', 'run', 'replay'];
 

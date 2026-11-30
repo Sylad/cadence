@@ -134,11 +134,10 @@ describe('clé porte: (L855, Q5) : l\'ancien nom se lit, une clé inconnue avert
     expect(readPorteConfig(yaml(`orchestrate:\n${BLOC}`))).toEqual(neuve);
   });
 
-  it('les deux clés : porte: l\'emporte, orchestrate: est ignorée et l\'avertissement le dit', () => {
+  it('les deux clés : refusées à la lecture (revue r1, M1 : porte: l\'emportait et orchestrate.build se perdait en silence)', () => {
     const f = yaml('porte:\n  test: neuve\norchestrate:\n  test: ancienne\n  build: ancien\n');
-    expect(readPorteConfig(f)).toMatchObject({ test: 'neuve' });
-    expect(readPorteConfig(f).build).toBeUndefined();
-    expect(porteWarnings(f)).toEqual([`⚠ ${f} : porte: et orchestrate: (son ancien nom) sont là toutes deux — orchestrate: est ignorée, la retirer`]);
+    expect(() => readPorteConfig(f)).toThrow(`${f} : porte: et orchestrate: (son ancien nom) sont là toutes deux : la porte est refusée`);
+    expect(() => porteWarnings(f)).toThrow('sont là toutes deux');
   });
 
   it('une clé inconnue (de vague ou inventée) et spec.render : ignorées, jamais refusées ; l\'avertissement les nomme toutes', () => {
@@ -308,7 +307,7 @@ describe('cadence migrate : orchestrate: renommée porte:, clés de vague retir�
 
   it('refus, rien n\'est écrit : les deux clés, orchestrate: sur une ligne, illisible ; porte: seule ou aucune clé : rien à faire', async () => {
     for (const [texte, motif] of [
-      ['porte:\n  test: a\norchestrate:\n  test: b\n', /à la fois porte: et orchestrate:/],
+      ['porte:\n  test: a\norchestrate:\n  test: b\n', /porte: et orchestrate: \(son ancien nom\) sont là toutes deux/],
       ['orchestrate: { test: npm test, precheck: false }\n', /pas écrite en bloc/],
       ['orchestrate:\n  test: [\n', /illisible/],
     ] as const) {

@@ -80,7 +80,7 @@ export function lirePorteRapide(run, orchestrate, fichier) {
     const o = v === true ? {} : v;
     controler(o);
     const command = o.command == null ? commandeDerivee(orchestrate?.test) : o.command.trim();
-    if (!command) throw new Error('run.fastGate.command : à déclarer (elle ne se dérive que d\'un orchestrate.test « [npx ]vitest run[ options] »), par exemple « npx jest --findRelatedTests {files} »');
+    if (!command) throw new Error('run.fastGate.command : à déclarer (elle ne se dérive que d\'un porte.test « [npx ]vitest run[ options] »), par exemple « npx jest --findRelatedTests {files} »');
     return { command, dir: dossier(o.dir), full: [...TOUJOURS_COMPLETE, ...(o.full ?? []).map((p) => p.trim())] };
   } catch (e) {
     throw new Error(`${fichier} : ${e.message}`);

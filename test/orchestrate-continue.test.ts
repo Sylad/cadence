@@ -1,24 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { RafError } from '../src/plan.js';
-import { decisionPending, parsePriority, parseUntil, priorityRank, readPriority } from '../src/orchestrate/continue.js';
+import { decisionPending, priorityRank, readPriority } from '../src/orchestrate/continue.js';
 import { tempDir } from './helpers.js';
 
-describe('--until', () => {
-  const now = new Date('2026-10-09T15:40:00');
-  it('heure invalide ou déjà passée : refus', () => {
-    expect(() => parseUntil('25:00', now)).toThrow(RafError);
-    expect(() => parseUntil('18h', now)).toThrow(/--until/);
-    expect(() => parseUntil('15:40', now)).toThrow(/déjà passée/);
-  });
-});
-
 describe('priorité', () => {
-  it('--priority : liste séparée par des virgules', () => {
-    expect(parsePriority('cadence, maritime')).toEqual(['cadence', 'maritime']);
-    expect(() => parsePriority(' , ')).toThrow(RafError);
-  });
   it('lue dans le cadence.yaml du dossier parent (clé priority)', () => {
     const parent = tempDir();
     expect(readPriority(parent)).toEqual([]);

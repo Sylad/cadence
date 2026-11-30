@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { lotSlug } from '../src/orchestrate/state.js';
 
-import { parseOrchestrateArgs } from '../src/orchestrate/command-args.js';
 import { cadenceHome, liveWaves, registerWave } from '../src/orchestrate/registry.js';
 
 import { Plan } from '../src/plan.js';
@@ -59,12 +58,6 @@ function parentWith(projects: Record<string, { title: string; estimate?: number;
 
 describe('arguments', () => {
   it('L201 — le projet d\'un lot peut être un chemin (projet imbriqué de lead tour --depth) : groupe/gamma:L1', () => {
-    expect(parseOrchestrateArgs(['groupe/gamma:L1', 'groupe/gamma:Q4/x-1@haiku', 'a/b/c:L2']).lots).toEqual([
-      { project: 'groupe/gamma', lot: 'L1', model: undefined },
-      { project: 'groupe/gamma', lot: 'Q4/x-1', model: 'haiku' },
-      { project: 'a/b/c', lot: 'L2', model: undefined },
-    ]);
-    expect(parseOrchestrateArgs(['--resume', 'groupe/gamma:L1']).lots).toEqual([{ project: 'groupe/gamma', lot: 'L1', model: undefined }]);
     expect(lotSlug('groupe/gamma', 'L1')).toBe('groupe__gamma--L1');
   });
 });

@@ -6,7 +6,6 @@ import { cadenceHome, registerWave, unregisterWave } from '../src/orchestrate/re
 import { sharedStateDir } from '../src/state.js';
 import { lockViolations, redSha, resealAcceptation, resealedRouge, sealAcceptation, setVert } from '../src/orchestrate/accept.js';
 import { run } from '../src/cli.js';
-import { parseOrchestrateArgs } from '../src/orchestrate/command-args.js';
 import { DISALLOWED } from '../src/orchestrate/launch.js';
 import { gitRepo, tempDir } from './helpers.js';
 import { newLot, RunStore, type LotState, type WaveState } from '../src/orchestrate/state.js';
@@ -280,7 +279,6 @@ describe('cadence spec reseal <lot> <test> --reason', () => {
       const r = reseal(repo, a.test);
       const printed = /&& (cadence orchestrate [^\n]*)/.exec(r.err)![1];
       expect(printed).toBe('cadence orchestrate --resume --wave suite2 --drop ici:L1');
-      expect(parseOrchestrateArgs(printed.replace('cadence orchestrate ', '').split(' '))).toMatchObject({ resume: 'suite2', lots: [], drop: [{ project: 'ici', lot: 'L1' }] });
     });
 
     it('cite TOUTES les vagues en cause avec UNE commande par vague (un --drop par lot), depuis le dossier de lancement de chacune', () => {

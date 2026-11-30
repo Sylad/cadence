@@ -22,10 +22,6 @@ const GARDEES_POUR_R3: Record<string, string[]> = {
     'ordinaryText', 'acceptText',
   ],
   'src/orchestrate/baseline.ts': ['compareBaseline'],
-  'src/orchestrate/command-args.ts': [
-    'Args', 'parseBudget', 'LOT_LIKE', 'lotArg', 'lotBudgetArg', 'asksAnotherAction', 'launchesWave', 'SINCE_FOLLOW', 'BOOLEAN_FLAGS', 'parseOrchestrateArgs',
-  ],
-  'src/orchestrate/continue.ts': ['parseUntil', 'parsePriority'],
   'src/orchestrate/cycle/plan-writes.ts': ['leadMoved'],
   'src/orchestrate/decisions.ts': ['Decision', 'MAX_TEXT', 'WHO', 'DECIDED', 'isDecision', 'humanDecisions'],
   'src/orchestrate/gate-parts.ts': ['withFiles', 'redCandidates', 'redAloneGate'],

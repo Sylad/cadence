@@ -4,23 +4,6 @@ import { type OrchestrateConfig } from '../config.js';
 import { RafError, type Lot } from '../plan.js';
 import { readYamlKey } from '../yaml-keys.js';
 
-/** `--until 18:00` : l'heure d'aujourd'hui (date de `now`) à partir de laquelle la vague ne tire plus de lot. */
-export function parseUntil(text: string, now: Date): Date {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(text.trim());
-  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) throw new RafError(`--until invalide : ${text} (HH:MM, ex. 18:00)`);
-  const at = new Date(now);
-  at.setHours(Number(m[1]), Number(m[2]), 0, 0);
-  if (at.getTime() <= now.getTime()) throw new RafError(`--until ${text} : heure déjà passée aujourd'hui`);
-  return at;
-}
-
-/** `--priority cadence,maritime` : noms de projets, du plus prioritaire au moins prioritaire. */
-export function parsePriority(text: string): string[] {
-  const names = text.split(',').map((n) => n.trim()).filter(Boolean);
-  if (names.length === 0) throw new RafError(`--priority invalide : ${text} (noms de projets séparés par des virgules)`);
-  return names;
-}
-
 /** Clé `priority:` du cadence.yaml du dossier de lancement (le dossier parent des projets) ; absente : aucune priorité déclarée. */
 export function readPriority(launchDir: string): string[] {
   const file = join(launchDir, 'cadence.yaml');

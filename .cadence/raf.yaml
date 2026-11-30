@@ -4598,7 +4598,9 @@ lots:
       - { date: 2026-11-30, text: "30-11 (run de L852) : docs/config.md ligne 12 dit encore que cadence ajoute runs/ et corrections.json à .git/info/exclude ; comportement disparu avec les vagues, à réécrire en R7" }
       - { date: 2026-11-30, text: "30-11 (revue de L853) : R7 réécrit aussi docs/raf.md:66,250, docs/deliver.md:259-290 et skills/deliver/SKILL.md:37 (gardes retirées par L853) ; R7 retire le cas « livrable jusqu'à » de test/concepts-doc-limites-l460" }
       - { date: 2026-11-30, text: "L974 : docs/config.md:108 (run.regenerate) doit renvoyer vers plan.generated (docs/raf.md) ; deliver --sha couvert par le même prédicat mais sans test L974" }
+      - { date: 2026-11-30, text: "demain : run de correction (3 majeurs, tmp/lead/revue-L856.md), re-revue, porte, push L978+L856, banc, 3.0.0" }
     started: 2026-11-30
+    review: { date: 2026-11-30, verdict: "not compliant: 3 major — éval orchestrate-id-avec-slash exige orchestrate ; pages au présent sur orchestrate.* ; test L974 deliver --sha annoncé absent (tmp/lead/revue-L856.md)", commit: e821ae2824fbe51554b511f61589a5168e431bf0 }
   - id: L857
     title: "cadence run : vérifier ou installer les dépendances du worktree contre le lockfile avant la porte (vécu codex L98 le 25-11 : node_modules du 20-11, antérieur à L94, eslint et tsc absents, porte rouge et une passe de correction perdue). Mesure : aucune porte rouge due à une dépendance absente."
     status: dropped

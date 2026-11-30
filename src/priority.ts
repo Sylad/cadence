@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
 import { Document, isScalar, isSeq, parseDocument, type Node, type Scalar } from 'yaml';
 import { findProjects, readDepth } from './lead.js';
-import { priorityRank, readPriority } from './orchestrate/continue.js';
+import { priorityRank, readPriority } from './tirage.js';
 import { RafError } from './plan.js';
 import { setKey } from './config-set.js';
 

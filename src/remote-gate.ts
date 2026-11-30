@@ -6,7 +6,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { onTermination } from './proc.js';
-import { git, gitFailure, ignoredDeps, isCopiedDep } from './orchestrate/worktree.js';
+import { git, gitFailure, ignoredDeps, isCopiedDep } from './porte/worktree.js';
 
 /** Les lockfiles que l'empreinte couvre, à tout niveau du dépôt (R18). */
 const LOCKFILES = ['package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock', 'poetry.lock', 'uv.lock', 'Pipfile.lock', 'Cargo.lock', 'go.sum'];

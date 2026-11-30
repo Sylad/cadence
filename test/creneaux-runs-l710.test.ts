@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { slotsLine } from '../src/orchestrate/status.js';
+import { slotsLine } from '../src/registre/status.js';
 import { both, dead, reap, writeRun } from './creneaux-libres-commun-l598.js';
 import { tempDir } from './helpers.js';
 

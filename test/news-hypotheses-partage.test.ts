@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { hypothesesOf } from '../src/audit.js';
 import { run } from '../src/cli.js';
-import * as accept from '../src/orchestrate/accept.js';
+import * as accept from '../src/acceptation/accept.js';
 import { gitRepo } from './helpers.js';
 import { git } from './orchestrate-harness.js';
 

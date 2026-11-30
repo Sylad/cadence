@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { run } from '../src/cli.js';
-import { KILLED_GESTURE } from '../src/orchestrate/geste.js';
+import { KILLED_GESTURE } from '../src/geste.js';
 import { growthRatio } from './helpers.js';
 
 // L556 — le hook « retour → geste » : le refus d'une commande cadence/raf revient avec le geste exact, et un rappel contre la boucle d'attente.
@@ -25,11 +25,11 @@ const OPT = "raf: Unknown option '--bogus'";
 const silent = { code: 0, out: '', err: '' };
 
 describe('L556 — la table des gestes (R4)', () => {
-  it('R4 — la table est exportée par src/orchestrate/geste.ts et la commande claude-hook l’importe : aucun littéral « --resume --wave » dans le module du hook', () => {
+  it('R4 — la table est exportée par src/geste.ts (L855 : sortie de src/orchestrate/) et la commande claude-hook l’importe : aucun littéral « --resume --wave » dans le module du hook', () => {
     const hookSource = readFileSync(new URL('../src/claude-hook.ts', import.meta.url), 'utf8');
-    expect(hookSource).toMatch(/from '\.\/orchestrate\/geste\.js'/);
+    expect(hookSource).toMatch(/from '\.\/geste\.js'/);
     expect(hookSource).not.toContain('--resume --wave');
-    expect(readFileSync(new URL('../src/orchestrate/geste.ts', import.meta.url), 'utf8')).toMatch(/export function refusalGestures/);
+    expect(readFileSync(new URL('../src/geste.ts', import.meta.url), 'utf8')).toMatch(/export function refusalGestures/);
   });
 });
 
@@ -192,12 +192,14 @@ describe('L556 — la forme de la sortie du hook (R12)', () => {
     expect(event((await retour(failure(CMD, OPT))).out)).toBe('PostToolUseFailure');
     expect(event((await hook('attente', JSON.stringify({ hook_event_name: 'PreToolUse', tool_input: { command: 'while pgrep -f x; do :; done' } }))).out)).toBe('PreToolUse');
   });
-  it('R12 — le rappel cite Monitor, cadence orchestrate --status et la notification de fin, sans citer sleep comme solution', async () => {
+  it('R12 — le rappel cite Monitor, cadence run --liste (L855 : plus cadence orchestrate --status, coupé) et la notification de fin, sans citer sleep comme solution', async () => {
     const r = await hook('attente', JSON.stringify({ hook_event_name: 'PreToolUse', tool_input: { command: 'while pgrep -f x; do sleep 5; done' } }));
     const text = context(r.out);
     expect(text.startsWith('rappel :')).toBe(true);
     expect(text).toContain('Monitor');
-    expect(text).toContain('cadence orchestrate --status');
+    expect(text).toContain('cadence run --liste');
+    expect(text).not.toContain('orchestrate');
+    expect(text).not.toContain('vague');
     expect(text).toContain('notification de fin');
     expect(text).not.toContain('sleep');
   });

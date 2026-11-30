@@ -15,6 +15,7 @@ const lot = (id: string, status: 'todo' | 'doing' = 'todo', extra: Partial<TourL
 const row = (project: string, lots: TourLot[]) => ({ project, doing: [], drift: [], notes: [], next: null, repo: [], progress: { done: 0, doing: 1, todo: 1, added7: 0 }, lots })
 const TOUR = [row('cadence', [lot('L401', 'doing'), lot('L401/1', 'doing', { parent: 'L401' }), lot('L401/2', 'todo', { parent: 'L401' }), lot('L402', 'todo', { after: ['L400', 'L401'] })]), row('ol', [lot('L80')])]
 
+/** Une vague telle que la rendait le collecteur d'avant L855 (retrait des vagues R6) : le mod ne la lit plus, les cas qui la passent le prouvent. */
 const WAVE: Wave = {
   id: 'w1', pid: 1, cwd: '/p', cap: 2, started: '2026-10-07T19:03:10.939Z', status: 'running', live: true, budget: 1_000_000, consumed: 1,
   lots: [{ project: 'ol', repo: '/p/ol', lot: 'L80', title: 't', status: 'reviewing', pass: 0, model: 'sonnet', next: null, steps: 1, step: null }],
@@ -23,7 +24,7 @@ const WAVE: Wave = {
 type Cadence = { exitCode: number; stdout: string }
 
 /** Monte le mod comme une session, avec un moteur simulé : état en mémoire, panneaux ouverts, processus pilotés par le test. */
-const session = async ($: Parameters<TestBody>[0], on: On, setup: { tour?: () => Cadence | Promise<Cadence>; waves?: Wave[]; ended?: Wave[]; stamps?: () => string; deliveries?: () => string; last?: () => string; perf?: () => Cadence; refuse?: string; kv?: [string, unknown][]; raf?: (argv: string[], cwd: string | undefined) => { exitCode: number; stderr: string }; priority?: (argv: string[], cwd: string | undefined) => { exitCode: number; stdout: string; stderr: string }; banc?: string[]; /** la réponse de `git rev-parse --is-inside-work-tree` (L687) ; absente, un dépôt */ git?: (argv: string[]) => { exitCode: number; stdout: string; stderr: string } } = {}) => {
+const session = async ($: Parameters<TestBody>[0], on: On, setup: { tour?: () => Cadence | Promise<Cadence>; /** les vagues que rendrait un collecteur d'avant L855 (`waves`, `ended`) */ waves?: Wave[]; stamps?: () => string; deliveries?: () => string; last?: () => string; perf?: () => Cadence; refuse?: string; kv?: [string, unknown][]; raf?: (argv: string[], cwd: string | undefined) => { exitCode: number; stderr: string }; priority?: (argv: string[], cwd: string | undefined) => { exitCode: number; stdout: string; stderr: string }; banc?: string[]; /** la réponse de `git rev-parse --is-inside-work-tree` (L687) ; absente, un dépôt */ git?: (argv: string[]) => { exitCode: number; stdout: string; stderr: string } } = {}) => {
   const store = new Map<string, { value: unknown; version: number }>()
   const open = new Set<string>()
   const opened: unknown[] = []
@@ -82,7 +83,7 @@ const session = async ($: Parameters<TestBody>[0], on: On, setup: { tour?: () =>
     if (argv[3] === LAST_DELIVERIES) return { value: { exitCode: 0, stdout: (setup.last ?? (() => '[]'))(), stderr: '' } } as never
     if (argv[3] === DELIVERIES) return { value: { exitCode: 0, stdout: (setup.deliveries ?? (() => '[]'))(), stderr: '' } } as never
     if (argv[3] === PLAN_STAMPS) return { value: { exitCode: 0, stdout: stamps.current(), stderr: '' } } as never
-    return { value: { exitCode: 0, stdout: JSON.stringify({ waves: waves.current, ended: setup.ended ?? [], holds: [], cap: 2 }), stderr: '' } } as never
+    return { value: { exitCode: 0, stdout: JSON.stringify({ waves: waves.current, ended: waves.current.map(w => ({ ...w, live: false })), holds: [], cap: 2 }), stderr: '' } } as never
   })
   await $.session.start({ cwd: '/x', surface: 'terminal', isInteractive: true } as never)
   await settle()
@@ -166,7 +167,7 @@ const session = async ($: Parameters<TestBody>[0], on: On, setup: { tour?: () =>
     await fresh.unmount()
     return text
   }
-  return { rafs, priorities, gestures, notice, kv, press, pressKey, store, open, opened, runs, tours, perfs, tour, stamps, waves, hud, advance, draw, projectBoxes }
+  return { rafs, priorities, gestures, notice, kv, press, pressKey, store, open, opened, runs, tours, perfs, tour, stamps, hud, advance, draw, projectBoxes }
 }
 
 const CLOSE_HELP = '/hud lots pour fermer'
@@ -297,13 +298,6 @@ test('R4 — le panneau dessine un bloc par projet, ses lots en arbre et les aft
   expect(d.text).toContain(CLOSE_HELP)
 })
 
-test('R5 — l’état de la vague l’emporte sur celui du plan, dans le panneau', async ($, on) => {
-  const s = await session($, on, { waves: [WAVE] })
-  await s.hud('lots')
-  await settle()
-  expect((await s.draw()).text).toContain('⟳ relit')
-})
-
 test('R8 — les lots n’ont pas de bouton (leur région Client réordonne), seuls les noms de projet se replient (L409, L402)', async ($, on) => {
   const s = await session($, on)
   await s.hud('lots')
@@ -368,28 +362,11 @@ test('R17 — le panneau coupe l’arbre à la hauteur du corps : « … +N lots
   expect(d.text).toContain(CLOSE_HELP)
 })
 
-test('R13 — dossier de la vague retenu avant celui de la session', async ($, on) => {
-  const s = await session($, on, { waves: [WAVE] })
-  await s.hud('lots')
-  await settle()
-  expect(s.tours()[0]).toEqual(['cadence', 'lead', 'tour', '/p', '--json'])
-})
-
-test('R13 — sans vague, le dossier de la session', async ($, on) => {
+test('R13 — le dossier de la session', async ($, on) => {
   const s = await session($, on)
   await s.hud('lots')
   await settle()
   expect(s.tours()[0]).toEqual(['cadence', 'lead', 'tour', '/x', '--json'])
-})
-
-test('R12 — transition de vague : relecture', async ($, on) => {
-  const s = await session($, on, { waves: [WAVE] })
-  await s.hud('lots')
-  await settle()
-  const before = s.tours().length
-  s.waves.current = [{ ...WAVE, lots: WAVE.lots.map(l => ({ ...l, status: 'ready' })) }]
-  await s.advance(5_000)
-  expect(s.tours().length).toBe(before + 1)
 })
 
 test('R12 — plan modifié : relecture avant la minute', async ($, on) => {
@@ -1147,26 +1124,13 @@ test('R23 — L410 : le contrôle « même parent » porte sur la ligne visée �
 
 // ── L412 : « ce qui attend une décision », en tête du panneau ───────────────────────────────────────────────────────
 
-const ASKING: Wave = { ...WAVE, lots: [{ ...WAVE.lots[0]!, lot: 'L80', status: 'question', questions: ['Quel format ?'] }] }
-
-test('L412 R13 — une question de session s’affiche en tête du panneau, avant l’arbre ; sa vague vit : la commande --answer (orchestrate la dépose dans la file de la vague, L407) y est, pas d’attente de la fin de la vague', async ($, on) => {
-  const s = await session($, on, { waves: [ASKING] })
+test('L412 R14 — rien à décider : le bloc n’apparaît pas, même si un collecteur d’avant L855 rend une vague avec une question', async ($, on) => {
+  const s = await session($, on, { waves: [{ ...WAVE, lots: [{ ...WAVE.lots[0]!, lot: 'L80', status: 'question', questions: ['Quel format ?'] }] }] })
   await s.advance(5_000)
   await s.hud('lots')
-  const { texts } = await s.draw()
-  const at = (re: RegExp) => texts.findIndex(t => re.test(t))
-  expect(at(/Ce qui attend une décision \(1\)/)).toBeGreaterThan(-1)
-  expect(at(/\? ol:L80 .*Quel format \?/)).toBeGreaterThan(at(/Ce qui attend/))
-  expect(texts.join('\n')).not.toMatch(/fin de la vague/)
-  expect(texts[at(/\? ol:L80/) + 1]).toMatch(/--resume --wave .* --answer ol:L80/)
-  expect(at(/L401/)).toBeGreaterThan(at(/--answer ol:L80/)) // l'arbre vient après le bloc
-})
-
-test('L412 R14 — rien à décider : le bloc n’apparaît pas', async ($, on) => {
-  const s = await session($, on, { waves: [WAVE] })
-  await s.advance(5_000)
-  await s.hud('lots')
-  expect((await s.draw()).text).not.toMatch(/Ce qui attend/)
+  const { text } = await s.draw()
+  expect(text).not.toMatch(/Ce qui attend/)
+  expect(text).not.toMatch(/orchestrate|--answer|Quel format/)
 })
 
 test('L412 R15 — une livraison en échec se lit sur le journal des livraisons, panneau ouvert seulement', async ($, on) => {
@@ -1180,88 +1144,32 @@ test('L412 R15 — une livraison en échec se lit sur le journal des livraisons,
 })
 
 test('L412 R16 — le bloc ne prend jamais plus de la moitié du corps : l’arbre garde sa place', async ($, on) => {
-  // un projet hors du tableau du tour : le plan n'écarte pas ses questions (L412 R18), le plafond seul joue
-  const lots = Array.from({ length: 8 }, (_, i) => ({ ...WAVE.lots[0]!, project: 'maritime', lot: `Q${i}`, status: 'question', questions: ['q'] }))
-  const s = await session($, on, { waves: [{ ...WAVE, lots }] })
+  const failed = JSON.stringify(Array.from({ length: 8 }, (_, i) => ({ project: `p${i}`, day: '2026-10-29', sha: 'abc1234', reason: 'CI en échec' })))
+  const s = await session($, on, { deliveries: () => failed })
   await s.advance(5_000)
   await s.hud('lots')
+  await s.advance(5_000)
   const { text } = await s.draw(70, 12)
+  expect(text).toMatch(/Ce qui attend une décision \(8\)/)
   expect(text).toMatch(/… \+\d+ décisions? de plus/)
   expect(text).toMatch(/▾ cadence/)
 })
 
-test('L412 R17 — une question d’une vague finie attend dans le panneau pendant qu’une autre vague vit : lue dans `ended` du collecteur, hors de la bande', async ($, on) => {
-  const live: Wave = { ...WAVE, lots: [{ ...WAVE.lots[0]!, project: 'cadence', lot: 'L401', status: 'reviewing' }] }
-  const ended: Wave = { ...WAVE, id: 'fini', live: false, ended: '2026-10-07T18:00:00.000Z', lots: [{ ...WAVE.lots[0]!, lot: 'L80', status: 'question', questions: ['Encore ?'] }] }
-  const s = await session($, on, { waves: [live], ended: [ended] })
-  await s.advance(5_000)
-  await s.hud('lots')
-  const { text } = await s.draw()
-  expect(text).toMatch(/Ce qui attend une décision \(1\)/)
-  expect(text).toMatch(/\? ol:L80 .*Encore \?/)
-  expect(text).toMatch(/cd \/p && cadence orchestrate --resume --wave fini --answer ol:L80/)
-})
-
-test('L412 R18 — panneau monté : un verdict UX dont le lot est clos au plan (raf ux puis raf done) disparaît du bloc ; un lot encore ouvert y reste', async ($, on) => {
-  const lots = [
-    { ...WAVE.lots[0]!, lot: 'L80', status: 'ready', visible: true, uxVerdict: 'conforme' }, // ouvert dans TOUR (ol: L80)
-    { ...WAVE.lots[0]!, lot: 'L79', status: 'ready', visible: true, uxVerdict: 'conforme' }, // clos : absent de TOUR
-    { ...WAVE.lots[0]!, project: 'cadence', lot: 'L399', status: 'handed-back', outcome: 'budget atteint' }, // clos : absent de TOUR
+test('L855 — le bloc des décisions ne porte que les livraisons en échec : aucune ligne « orchestrate », aucune question ni verdict de vague, même rendus par un collecteur d’avant', async ($, on) => {
+  const failed = JSON.stringify([{ project: 'maritime', day: '2026-10-29', sha: 'abc1234', reason: 'CI en échec' }])
+  const old = [
+    { ...WAVE.lots[0]!, lot: 'L80', status: 'question', questions: ['Quel format ?'] },
+    { ...WAVE.lots[0]!, lot: 'L81', status: 'handed-back', outcome: 'revue non conforme' },
+    { ...WAVE.lots[0]!, lot: 'L82', status: 'ready', visible: true, uxVerdict: 'conforme' },
   ]
-  const s = await session($, on, { waves: [{ ...WAVE, lots }] })
+  const s = await session($, on, { deliveries: () => failed, waves: [{ ...WAVE, lots: old }] })
   await s.advance(5_000)
   await s.hud('lots')
-  const { text } = await s.draw()
-  expect(text).toMatch(/Ce qui attend une décision \(1\)/)
-  expect(text).toMatch(/◐ ol:L80 +verdict UX : conforme/)
-  expect(text).not.toMatch(/ol:L79|cadence:L399/)
-})
-
-test('L412 R23 — à 70 colonnes, la commande --answer d’un id long (vague finie), `cd` du dossier des vagues compris, se lit entière sur trois lignes du panneau, sans « … », chacune sauf la dernière finie par la continuation', async ($, on) => {
-  const lots = [{ ...WAVE.lots[0]!, project: 'maritime-atlas', lot: 'Q4/accueil-4-ux12', status: 'question', questions: ['Quel titre ?'] }]
-  const s = await session($, on, { waves: [{ ...WAVE, id: '2026-10-29-1650', cwd: '/home/sylvain_ladoire/projects/developpeur', live: false, lots }] })
   await s.advance(5_000)
-  await s.hud('lots')
-  const { texts } = await s.draw(70, 30)
-  const first = texts.findIndex(t => t === '   cd /home/sylvain_ladoire/projects/developpeur && cadence \\')
-  expect(first).toBeGreaterThan(-1)
-  expect(texts[first + 1]).toBe('   orchestrate --resume --wave 2026-10-29-1650 --answer \\')
-  expect(texts[first + 2]).toBe('   maritime-atlas:Q4/accueil-4-ux12 "…"')
-  expect(texts.some(t => /--answer caden…|--answer mari…/.test(t))).toBe(false)
-})
-
-// ── L413 : la frise du cycle sous le lot ──────────────────────────────────────────────────────────────────────────
-
-const CYCLE_TOUR = JSON.stringify([row('cadence', [lot('L401', 'doing'), lot('L402', 'doing')])])
-const cycleLot = (id: string): Wave['lots'][number] => ({
-  project: 'cadence', repo: '/p/cadence', lot: id, title: 't', status: 'reviewing', pass: 1, model: 'sonnet', next: null, steps: 3, step: null,
-  trail: [
-    { kind: 'implement', status: 'ok', started: '2026-10-07T19:00:00.000Z', ended: '2026-10-07T19:10:00.000Z' },
-    { kind: 'review', status: 'running', started: '2026-10-07T19:10:00.000Z' },
-  ],
-})
-const CYCLE_WAVE: Wave = { ...WAVE, lots: [cycleLot('L401'), cycleLot('L402')] }
-
-test('L413 R16 — le panneau monté dessine sous le lot de la vague sa frise : étapes faites avec leur durée, étape courante, étapes à venir, puis celles du plan', async ($, on) => {
-  const s = await session($, on, { waves: [CYCLE_WAVE], tour: () => ({ exitCode: 0, stdout: CYCLE_TOUR }) })
-  await s.hud('lots')
-  await settle()
-  const text = (await s.draw(160)).text
-  expect(text).toContain('✔ implement 10 min')
-  expect(text).toMatch(/▶ revue /)
-  expect(text).toContain('○ correction 1/3')
-  expect(text).toContain('○ revue posée')
-  expect(text).toContain('○ livré')
-})
-
-test('L413 R17 — la frise prend une rangée dans la région : un appui sur la frise d’un lot saisit ce lot, le lot du dessous commence deux rangées plus bas', async ($, on) => {
-  const s = await session($, on, { waves: [CYCLE_WAVE], tour: () => ({ exitCode: 0, stdout: CYCLE_TOUR }) })
-  await s.hud('lots')
-  await s.gestures(async ui => {
-    await ui.pointer(down(3)) // la frise de L402 (L401 : rangées 0–1, L402 : rangées 2–3)
-    await ui.pointer(up(0))
-  }, 'desktop', 4)
-  expect(s.rafs()).toEqual([['raf', 'move', 'L402', '--before', 'L401']])
+  const { texts, text } = await s.draw(100, 30)
+  expect(texts[texts.findIndex(t => /Ce qui attend une décision/.test(t))]).toBe('Ce qui attend une décision (1)')
+  expect(text).toMatch(/✖ maritime +livraison : abc1234 · CI en échec \(2026-10-29\)/)
+  expect(text).not.toMatch(/orchestrate|--answer|raf ux|verdict UX|Quel format|revue non conforme/)
 })
 
 // ── L414 : « lots en cours : budget et durée », en tête du panneau ──────────────────────────────────────────────────
@@ -1270,68 +1178,14 @@ const PERF = JSON.stringify({ lotMinutes: { '0.5': { current: 30, previous: null
 /** `since` : 53 minutes avant l'instant 0 de l'horloge simulée, que le panneau lit comme « maintenant » (à quelques secondes près). */
 const spending = (extra: Record<string, unknown>): Wave => ({ ...WAVE, lots: [{ ...WAVE.lots[0]!, lot: 'L80', status: 'implementing', budget: 750_000, consumed: 786_000, estimate: 0.5, since: new Date(-53 * 60_000).toISOString(), ...extra } as Wave['lots'][number]] })
 
-test('L414 R11 — le panneau montre, en tête et avant l’arbre, le lot en cours : tokens sur budget, temps écoulé, temps habituel de `cadence perf` et le signal du dépassement', async ($, on) => {
+test('L414 R13 — ni bloc des lots en cours, ni lecture de `cadence perf` ; L855 : même quand un collecteur d’avant rend une vague vivante en dépassement', async ($, on) => {
   const s = await session($, on, { waves: [spending({})], perf: () => ({ exitCode: 0, stdout: PERF }) })
   await s.advance(5_000)
   await s.hud('lots')
-  const { texts } = await s.draw()
-  const at = (re: RegExp) => texts.findIndex(t => re.test(t))
-  expect(at(/Lots en cours : budget et durée \(1\)/)).toBeGreaterThan(-1)
-  expect(texts[at(/ol:L80/)]).toMatch(/^⚠ ol:L80 {2}786k\/750k tokens dépassé · \d+ min \(habituel 30 min, dépassé\)$/)
-  expect(at(/ol:L80/)).toBeGreaterThan(at(/Lots en cours/))
-  expect(at(/L401/)).toBeGreaterThan(at(/ol:L80/))
-  expect(s.perfs()[0]).toEqual(['cadence', 'perf', '/p', '--json'])
-})
-
-test('L414 R12 — `cadence perf` absent ou en échec : le bloc reste, sans temps habituel (ni signal de temps)', async ($, on) => {
-  const s = await session($, on, { waves: [spending({ consumed: 100_000 })] })
-  await s.advance(5_000)
-  await s.hud('lots')
-  const { texts } = await s.draw()
-  expect(texts.find(t => /ol:L80/.test(t))).toMatch(/^▶ ol:L80 {2}100k\/750k tokens · \d+ min$/)
-})
-
-test('L414 R13 — sans vague vivante : ni bloc, ni lecture de `cadence perf`', async ($, on) => {
-  const s = await session($, on, { waves: [], perf: () => ({ exitCode: 0, stdout: PERF }) })
-  await s.advance(5_000)
-  await s.hud('lots')
-  expect((await s.draw()).text).not.toMatch(/Lots en cours/)
+  await s.advance(60_000)
+  const { text } = await s.draw()
+  expect(text).not.toMatch(/Lots en cours|ol:L80 .*tokens/)
   expect(s.perfs()).toEqual([])
-})
-
-test('L414 R14 — à 30 lignes, des décisions qui prennent toute leur moitié du corps : le lot en dépassement reste visible, titre et ligne ⚠, pris sur l’arbre', async ($, on) => {
-  // 15 lots rendus d'un projet hors du tableau du tour (le plan ne les écarte pas) : le bloc des décisions dépasse son plafond, la moitié du corps, et le remplit
-  const handed = Array.from({ length: 15 }, (_, i) => ({ ...WAVE.lots[0]!, project: 'maritime', lot: `H${i}`, status: 'handed-back', outcome: 'budget atteint' }))
-  const s = await session($, on, { waves: [{ ...spending({}), lots: [...spending({}).lots, ...handed] }], perf: () => ({ exitCode: 0, stdout: PERF }) })
-  await s.advance(5_000)
-  await s.hud('lots')
-  const { texts } = await s.draw(70, 30)
-  const at = (re: RegExp) => texts.findIndex(t => re.test(t))
-  expect(at(/… \+\d+ décisions? de plus/)).toBeGreaterThan(-1)
-  expect(at(/Lots en cours : budget et durée \(1\)/)).toBeGreaterThan(-1)
-  expect(texts[at(/ol:L80/)]).toMatch(/^⚠ ol:L80 {2}786k\/750k tokens dépassé · \d+ min \(habituel 30 min, dépassé\)$/)
-  expect(at(/L401/)).toBeGreaterThan(at(/ol:L80/))
-})
-
-test('L414 R15 — un corps de 6 lignes (le quart ne fait pas deux lignes) : le lot en dépassement reste visible ; replié en sa ligne ⚠ quand l’arbre a besoin de la place (L712), titre et ligne ⚠ sinon', async ($, on) => {
-  const over = await session($, on, { waves: [spending({})], perf: () => ({ exitCode: 0, stdout: PERF }) })
-  await over.advance(5_000)
-  await over.hud('lots')
-  const { texts } = await over.draw(70, 6)
-  expect(texts.find(t => /ol:L80/.test(t))).toMatch(/^⚠ ol:L80 {2}786k\/750k tokens dépassé/)
-  const tall = (await over.draw(70, 30)).texts
-  expect(tall.findIndex(t => /Lots en cours : budget et durée \(1\)/.test(t))).toBeGreaterThan(-1)
-  expect(tall.find(t => /ol:L80/.test(t))).toMatch(/^⚠ ol:L80 {2}786k\/750k tokens dépassé/)
-})
-
-test('L414 R16 — hors dépassement, un bloc qui n’a pas deux lignes de place n’apparaît pas : l’arbre garde le corps', async ($, on) => {
-  // sous le budget et sous le temps habituel (5 min pour 30 habituelles)
-  const s = await session($, on, { waves: [spending({ consumed: 100_000, since: new Date(-5 * 60_000).toISOString() })], perf: () => ({ exitCode: 0, stdout: PERF }) })
-  await s.advance(5_000)
-  await s.hud('lots')
-  const { text } = await s.draw(70, 6)
-  expect(text).not.toMatch(/Lots en cours|ol:L80/)
-  expect(text).toMatch(/L401/)
 })
 
 const LAST = JSON.stringify([
@@ -1341,7 +1195,7 @@ const LAST = JSON.stringify([
 const closedTour = JSON.stringify([{ ...TOUR[0], closed: [{ id: 'L390', finished: '1969-12-31' }, { id: 'L395', finished: '1970-01-01' }] }, { ...TOUR[1], closed: [{ id: 'L70', finished: '1969-12-01' }] }])
 
 test('L415 R12 — le panneau montre, sous les lots en cours, la dernière livraison de chaque projet : sha, âge, verte ou rouge, lots clos non livrés (rouge d’abord)', async ($, on) => {
-  const s = await session($, on, { waves: [], last: () => LAST, tour: () => ({ exitCode: 0, stdout: closedTour }) })
+  const s = await session($, on, { last: () => LAST, tour: () => ({ exitCode: 0, stdout: closedTour }) })
   await s.advance(5_000)
   await s.hud('lots')
   await s.advance(5_000)
@@ -1355,7 +1209,7 @@ test('L415 R12 — le panneau montre, sous les lots en cours, la dernière livra
 })
 
 test('L415 R13 — aucune livraison lue (aucun journal) : pas de bloc ; panneau fermé : le script n’est pas lancé', async ($, on) => {
-  const s = await session($, on, { waves: [] })
+  const s = await session($, on)
   await s.advance(5_000)
   expect(s.runs.filter(a => a[3] === LAST_DELIVERIES)).toEqual([])
   await s.hud('lots')
@@ -1366,7 +1220,7 @@ test('L415 R13 — aucune livraison lue (aucun journal) : pas de bloc ; panneau 
 
 test('L415 R14 — un corps de 12 lignes : le bloc se coupe à ce que la moitié du corps laisse, l’arbre garde le reste', async ($, on) => {
   const many = JSON.stringify(Array.from({ length: 6 }, (_, i) => ({ project: `p${i}`, day: '1970-01-01', sha: 'abcdef0', status: 'verte', green: '1970-01-01' })))
-  const s = await session($, on, { waves: [], last: () => many })
+  const s = await session($, on, { last: () => many })
   await s.advance(5_000)
   await s.hud('lots')
   await s.advance(5_000)
@@ -1630,91 +1484,24 @@ test('R8 — rendu monté (bureau), sous-lot ├ L594/2 : colonne id de largeur 
   expect(d.texts.find(t => t.includes('Un titre bien'))).toMatch(/…$/)
 })
 
-test('R8 — rendu monté (bureau), lignes « livrés » et « clos » dépliées : les ids des lots livrés ont la même colonne (minimum, sans largeur fixe) que les lots qui jouent, l’état aussi', async ($, on) => {
-  const s = await session($, on, { kv: [['lotsViews', { 'livres:cadence': true, 'clos:cadence': true }]], tour: CLOSED_TOUR, waves: [CLOSED_WAVE] })
-  await s.hud('lots')
-  const { boxes, states } = await idColumns($, 49)
-  expect(boxes.map(b => b.text).sort()).toEqual(['  L1', '  L8', '  L9'])
-  expect(boxes.filter(b => b.minWidth !== 4 || b.width !== undefined || b.flexShrink !== 0)).toEqual([])
-  expect(states.map(b => b.text).sort()).toEqual(['○ libre', '✔ clos', '✔ livré'])
-  expect(states.filter(b => b.minWidth !== 9 || b.width !== undefined || b.flexShrink !== 0)).toEqual([])
-})
-
-const waveOf = (...lots: [string, string, string][]): Wave => ({ ...WAVE, lots: lots.map(([id, status, title]) => ({ project: 'cadence', repo: '/p', lot: id, title, status, pass: 0, model: 'sonnet', next: null, steps: 1, step: null })) })
 const CLOSED_TOUR = () => ({ exitCode: 0, stdout: JSON.stringify([{ ...row('cadence', [lot('L1'), lot('L2')]), closed: [{ id: 'L9', finished: '2026-11-04', delivered: true }, { id: 'L8', finished: '2026-11-04' }] }]) })
-const CLOSED_WAVE = waveOf(['L2', 'ready', 'v2'], ['L9', 'ready', 'Livré en vague'], ['L8', 'ready', ''])
 
 test('R1 — seuls des lots livrés : message d’état vide', async ($, on) => {
   const only = () => ({ exitCode: 0, stdout: JSON.stringify([{ ...row('cadence', []), closed: [{ id: 'L9', finished: '2026-11-04', delivered: true }] }]) })
-  const s = await session($, on, { tour: only, waves: [waveOf(['L9', 'ready', 'x'])] })
+  const s = await session($, on, { tour: only })
   await s.hud('lots')
   expect((await s.draw()).text).toContain('Aucun lot non clos dans les projets de ce dossier.')
-})
-
-test('R7 — la ligne est un Button focalisable sur toute la ligne, ▸ compris ; repliée par défaut : aucune ligne de lot livré', async ($, on) => {
-  const s = await session($, on, { tour: CLOSED_TOUR, waves: [CLOSED_WAVE] })
-  await s.hud('lots')
-  const d = await s.draw()
-  expect(d.buttons.map(b => b.text)).toEqual(['▾ cadence', '▸ prêts : 1', '▸ livrés : 1', '▸ clos non livrés : 1'])
-  expect(d.text).not.toContain('Livré en vague')
-  expect(d.text).not.toContain('✔ livré')
-})
-
-test('R7 — activation : un lot par ligne avec « ✔ livré » ; seconde activation : repliée ; clés prets:/livres:/clos:<projet> dans lotsViews, aucune autre clé de stockage', async ($, on) => {
-  const s = await session($, on, { tour: CLOSED_TOUR, waves: [CLOSED_WAVE] })
-  await s.hud('lots')
-  await s.pressKey('livres:cadence')
-  const open = await s.draw()
-  expect(open.buttons.map(b => b.text)).toContain('▾ livrés : 1')
-  expect(open.texts.some(t => t.includes('L9'))).toBe(true)
-  expect(open.text).toContain('Livré en vague')
-  expect(open.text).toContain('✔ livré')
-  await s.pressKey('livres:cadence')
-  expect((await s.draw()).text).not.toContain('✔ livré')
-  await s.pressKey('prets:cadence')
-  await s.pressKey('clos:cadence')
-  const draw = await s.draw()
-  expect(draw.text).toContain('✔ prêt')
-  expect(draw.text).toContain('✔ clos')
-  expect(s.kv.get('lotsViews')).toEqual({ 'livres:cadence': false, 'prets:cadence': true, 'clos:cadence': true })
-  expect([...s.kv.keys()]).toEqual(['lotsViews'])
-})
-
-test('R7 — titre vide dans la vague : id et « ✔ clos » seuls', async ($, on) => {
-  const s = await session($, on, { tour: CLOSED_TOUR, waves: [CLOSED_WAVE], kv: [['lotsViews', { 'clos:cadence': true }]] })
-  await s.hud('lots')
-  const line = (await s.draw()).texts.find(t => t.includes('L8'))
-  expect(line?.replace(/\s+/g, ' ').trim()).toBe('L8')
-  expect((await s.draw()).text).toContain('✔ clos')
-})
-
-test('R10 — le panneau garde le dernier tableau entre deux relectures : lot « prêt » avant, « livré » après la relecture', async ($, on) => {
-  const closed = { current: false }
-  const tour = () => ({ exitCode: 0, stdout: JSON.stringify([{ ...row('cadence', closed.current ? [lot('L1')] : [lot('L1'), lot('L9')]), closed: closed.current ? [{ id: 'L9', finished: '2026-11-04', delivered: true }] : [] }]) })
-  const s = await session($, on, { tour, waves: [waveOf(['L9', 'ready', 'Vague L9'])] })
-  await s.hud('lots')
-  expect((await s.draw()).buttons.map(b => b.text)).toContain('▸ prêts : 1')
-  closed.current = true
-  await s.advance(60_000)
-  const after = await s.draw()
-  expect(after.buttons.map(b => b.text)).toContain('▸ livrés : 1')
-  expect(after.buttons.map(b => b.text)).not.toContain('▸ prêts : 1')
 })
 
 // ── L712 (D-20) : l'arbre des lots d'abord dans le partage de la hauteur ──
 
 const passage = (j: number) => JSON.stringify({ date: `2026-11-0${j}T09:00:00.000Z`, candidat: 'eq', bancs: ['1-a', '3-b', '6-c'], hebdo: false, vert: true, rouges: [] })
 const BANC5 = [3, 4, 5, 6, 7].map(passage)
-const WAVE_L712: Wave = {
-  id: 'w712', pid: 1, cwd: '/p', cap: 2, started: '1970-01-01T00:00:00.000Z', status: 'running', live: true, budget: 1_000_000, consumed: 1,
-  lots: [
-    { project: 'cadence', repo: '/p/cadence', lot: 'L401', title: 't', status: 'implementing', pass: 0, model: 'sonnet', next: null, steps: 1, step: null, since: '1970-01-01T00:00:00.000Z', consumed: 1000 },
-    { project: 'ol', repo: '/p/ol', lot: 'L80', title: 't', status: 'question', pass: 0, model: 'sonnet', next: null, steps: 1, step: null, questions: ['Quelle base ?'] },
-  ],
-} as Wave
-/** La répartition de la capture du 12-11 : décisions, dépenses, livraisons et un banc de 5 passages au-dessus de l'arbre. */
+/** Les livraisons en échec qui font le bloc des décisions (L855 : la question de vague de la capture est partie avec les vagues). */
+const FAILED_L712 = JSON.stringify(['ol', 'maritime', 'eywa', 'atlas'].map(project => ({ project, day: '1970-01-01', sha: 'abc1234', reason: 'CI en échec' })))
+/** La répartition de la capture du 12-11, sans vague (L855 : plus de bloc des dépenses) : décisions, livraisons et un banc de 5 passages au-dessus de l'arbre. */
 const crowded = async ($: Parameters<TestBody>[0], on: On, tour: unknown[] = TOUR) => {
-  const s = await session($, on, { waves: [WAVE_L712], last: () => LAST, banc: BANC5, tour: () => ({ exitCode: 0, stdout: JSON.stringify(tour) }) })
+  const s = await session($, on, { deliveries: () => FAILED_L712, last: () => LAST, banc: BANC5, tour: () => ({ exitCode: 0, stdout: JSON.stringify(tour) }) })
   await s.advance(5_000)
   await s.hud('lots')
   await s.advance(5_000)
@@ -1758,7 +1545,8 @@ test('L712 — les blocs cèdent dans l’ordre : le banc d’abord, puis les li
 test('L712 — un panneau trop petit pour un seul lot le dit, sans prétendre qu’il n’y a aucun lot', async ($, on) => {
   const s = await crowded($, on)
   const { text } = await s.draw(70, 3)
-  expect(text).toContain('Pas la place de montrer un lot (+3 lots en cours non affichés) : agrandir le panneau.')
+  // les lots en cours du plan : L401 et sa sous-tâche L401/1 (L855 : la question de vague de L80 n'en fait plus un troisième)
+  expect(text).toContain('Pas la place de montrer un lot (+2 lots en cours non affichés) : agrandir le panneau.')
   expect(text).not.toContain('Aucun lot non clos')
 })
 
@@ -1863,7 +1651,7 @@ for (const [verdict, banc, attendu] of [
   ['rouge', [...BANC5, rouge], /^Banc : 12-11 18:00 {2}court {2}✗ rouge : tokens, durée$/gm],
 ] as const)
   test(`L717 — 13 projets de 12 lots, 95 colonnes, aucun banc en cours, dernier passage ${verdict} : de 6 à 50 lignes, le verdict est dans le panneau, une seule ligne, tant que l’arbre a sa part`, async ($, on) => {
-    const s = await session($, on, { waves: [WAVE_L712], last: () => LAST, banc: [...banc], tour: () => ({ exitCode: 0, stdout: JSON.stringify(TREIZE(7, 12)) }) })
+    const s = await session($, on, { deliveries: () => FAILED_L712, last: () => LAST, banc: [...banc], tour: () => ({ exitCode: 0, stdout: JSON.stringify(TREIZE(7, 12)) }) })
     await s.advance(5_000)
     await s.hud('lots')
     await s.advance(5_000)
@@ -1882,7 +1670,7 @@ for (const [verdict, banc, attendu] of [
 for (const [nom, tour] of [['13 projets en cours', EN_COURS_13], ['TOUR', TOUR], ['TREIZE(7, 12)', TREIZE(7, 12)]] as const)
   test(`L717 — ${nom}, 95 colonnes, de 3 à 45 lignes : avec un banc, l’arbre cache autant de lots en cours que sans banc ; le verdict n’est là que si l’arbre a sa part`, async ($, on) => {
     const banc = [...BANC5]
-    const s = await session($, on, { waves: [WAVE_L712], last: () => LAST, banc, tour: () => ({ exitCode: 0, stdout: JSON.stringify(tour) }) })
+    const s = await session($, on, { deliveries: () => FAILED_L712, last: () => LAST, banc, tour: () => ({ exitCode: 0, stdout: JSON.stringify(tour) }) })
     await s.advance(5_000)
     await s.hud('lots')
     await s.advance(5_000)
@@ -1902,7 +1690,7 @@ for (const [nom, tour] of [['13 projets en cours', EN_COURS_13], ['TOUR', TOUR],
 
 test('L717 — 13 projets en cours, 95 colonnes : à 29 lignes aucun lot en cours caché, à 6 lignes un lot montré, avec le banc comme sans', async ($, on) => {
   const banc = [...BANC5]
-  const s = await session($, on, { waves: [WAVE_L712], last: () => LAST, banc, tour: () => ({ exitCode: 0, stdout: JSON.stringify(EN_COURS_13) }) })
+  const s = await session($, on, { deliveries: () => FAILED_L712, last: () => LAST, banc, tour: () => ({ exitCode: 0, stdout: JSON.stringify(EN_COURS_13) }) })
   await s.advance(5_000)
   await s.hud('lots')
   await s.advance(5_000)

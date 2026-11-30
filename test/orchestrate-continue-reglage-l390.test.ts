@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readOrchestrateConfig } from '../src/config.js';
-import { drawFilter } from '../src/orchestrate/continue.js';
+import { readPorteConfig } from '../src/config.js';
+import { drawFilter } from '../src/tirage.js';
 import { tempDir } from './helpers.js';
 
 describe('L390 — réglage de tirage par projet (orchestrate.continue)', () => {
@@ -17,7 +17,7 @@ describe('L390 — réglage de tirage par projet (orchestrate.continue)', () => 
   it('R8 — la configuration lit continue.maxEstimate et continue.exclude, et refuse le reste', () => {
     const dir = tempDir();
     const file = join(dir, 'cadence.yaml');
-    const read = (y: string) => { writeFileSync(file, y); return readOrchestrateConfig(file); };
+    const read = (y: string) => { writeFileSync(file, y); return readPorteConfig(file); };
     expect(read('orchestrate:\n  test: x\n').continue).toBeUndefined();
     expect(read('orchestrate:\n  continue: { maxEstimate: 0.5, exclude: [L1, " L2 "] }\n').continue).toEqual({ maxEstimate: 0.5, exclude: ['L1', 'L2'] });
     expect(read('orchestrate:\n  continue: { exclude: [L3] }\n').continue).toEqual({ exclude: ['L3'] });

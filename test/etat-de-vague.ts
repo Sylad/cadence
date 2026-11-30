@@ -3,9 +3,9 @@
 // déplacés ici, tels quels, pour les tests qui posent un état de vague sur disque (prouver qu'il est ignoré) ou un journal en fixture.
 import { join } from 'node:path';
 import type { Screen } from '../src/plan.js';
-import type { AnyModel, SessionKind } from '../src/orchestrate/launch.js';
-import type { Tokens } from '../src/orchestrate/result.js';
-import type { DecisionConstat } from '../src/orchestrate/state.js';
+import type { AnyModel, SessionKind } from '../src/session-claude/launch.js';
+import type { Tokens } from '../src/session-claude/result.js';
+import type { DecisionConstat } from '../src/decision-constat.js';
 
 /** Les étapes d'un lot : ses sessions, plus l'intégration à la branche du dépôt (L279, R14). */
 type StepKind = SessionKind | 'integrate';

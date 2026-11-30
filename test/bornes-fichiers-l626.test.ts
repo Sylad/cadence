@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { boundsText, declaredTests, readBounds, violations, type Bound } from '../src/bounds.js';
 import { claudeHookContext } from '../src/claude-hook.js';
-import { BOUNDS_HOOK } from '../src/orchestrate/launch.js';
+import { BOUNDS_HOOK } from '../src/session-claude/launch.js';
 import { RafError } from '../src/plan.js';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 

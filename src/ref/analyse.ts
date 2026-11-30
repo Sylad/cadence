@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PACKAGE_ROOT } from '../orchestrate/snapshot.js';
-import type { AgentDef, ClaudeFn, Model } from '../orchestrate/launch.js';
+import { PACKAGE_ROOT } from '../session-claude/snapshot.js';
+import type { AgentDef, ClaudeFn, Model } from '../session-claude/launch.js';
 import { RafError } from '../plan.js';
 import { add, type AddOptions } from './add.js';
 import { checkInventaire, readInventaire } from './check.js';
@@ -102,7 +102,6 @@ async function lireUne(c: Contexte, nom: Nom, model: Model): Promise<Lue> {
     schema: ANALYSE_SCHEMA,
     slug: c.slug,
     docDir: c.docDir,
-    configPath: c.o.configPath,
     claudeHome: c.o.claudeHome,
     claude: c.o.claude,
     agents: c.o.agents,

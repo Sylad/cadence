@@ -46,7 +46,7 @@ function depot(accept: string, o: { extra?: string[]; scelle?: boolean } = {}) {
   cli(repo, 'add', 'Lot un');
   cli(repo, 'start', 'L1');
   cli(repo, 'done', 'L1', '--force');
-  writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n  precheck: false\n  accept: ${JSON.stringify(accept)}\n`);
+  writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  accept: ${JSON.stringify(accept)}\n`);
   commitPaths(repo, 'plan: L1', '.cadence/raf.yaml', '.cadence/notes/.gitkeep', '.gitignore', 'cadence.yaml');
   return { repo, a };
 }
@@ -115,13 +115,13 @@ describe('cadence spec green sur un lot vert: true sans empreintes (L526, issue 
     expect(git(repo, 'rev-parse', 'HEAD')).toBe(avant);
   });
 
-  it('R6 — sans orchestrate.accept : refus qui nomme la clé, comme pour un lot rouge', () => {
+  it('R6 — sans porte.accept : refus qui nomme la clé, comme pour un lot rouge', () => {
     const { repo, a } = depot('true');
-    writeFileSync(join(repo, 'cadence.yaml'), 'orchestrate:\n  precheck: false\n');
+    writeFileSync(join(repo, 'cadence.yaml'), 'porte:\n');
     commitPaths(repo, 'chore: sans accept', 'cadence.yaml');
     const r = cli(repo, 'spec', 'green', 'L1');
     expect(r.code).toBe(2);
-    expect(r.err).toContain('orchestrate.accept');
+    expect(r.err).toContain('porte.accept');
     expect(lire(repo, a.json).empreintes).toBeUndefined();
   });
 });

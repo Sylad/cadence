@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { run } from '../src/cli.js';
 import { Plan } from '../src/plan.js';
-import { cadenceHome } from '../src/orchestrate/registry.js';
+import { cadenceHome } from '../src/registre/registry.js';
 import { VagueSurDisque } from './vague-sur-disque.js';
 import { reap, writeRun } from './creneaux-libres-commun-l598.js';
 import { tempDir } from './helpers.js';

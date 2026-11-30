@@ -2,7 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { afterAll, describe, expect, it } from 'vitest';
-import { buildArgs, readAgents } from '../src/orchestrate/launch.js';
+import { buildArgs, readAgents } from '../src/session-claude/launch.js';
 import { installAgents } from '../src/skills.js';
 import { collecter, estRatee, jetonsParModele, main, nomCourt, reponseDe } from '../scripts/jetons-agents.mjs';
 import { cleanupTempDirs, tempDir } from './helpers.js';

@@ -51,7 +51,6 @@ const EMPTY = {
   models: { byModel: {}, usdSeen: 0 },
   error: null,
   isHidden: false,
-  waves: [],
   leadHolds: [],
   liveRuns: [],
   shownRuns: [],
@@ -76,14 +75,14 @@ const band = async ($: { ui: { mount: (o: never) => Promise<unknown> } }, values
 // ── les fonctions ──────────────────────────────────────────────────────────────
 
 test('L802 — closeLine : « rien ne tourne » sans rien de vivant ; sinon nomme chaque source vivante, au singulier et au pluriel', () => {
-  const none = { session: false, waves: 0, runs: 0, agents: 0, commands: 0, holds: 0, bench: false }
+  const none = { session: false, runs: 0, agents: 0, commands: 0, holds: 0, bench: false }
   expect(closeLine(none)).toEqual({ text: '✓ rien ne tourne : tu peux fermer', live: false })
   expect(closeLine(none, 1).text).toBe("✓ rien ne tourne : tu peux fermer (1 cmd sans fin vue depuis plus d'une heure : /hud cmd)")
   expect(closeLine({ ...none, runs: 1 })).toEqual({ text: '▶ tourne encore : 1 run', live: true })
-  expect(closeLine({ session: true, waves: 2, runs: 2, agents: 3, commands: 1, holds: 2, bench: true }).text).toBe(
-    '▶ tourne encore : cette session · 2 vagues · 2 runs · 3 agents · 1 cmd · 2 sessions du lead · banc',
+  expect(closeLine({ session: true, runs: 2, agents: 3, commands: 1, holds: 2, bench: true }).text).toBe(
+    '▶ tourne encore : cette session · 2 runs · 3 agents · 1 cmd · 2 sessions du lead · banc',
   )
-  expect(closeLine({ ...none, agents: 1, holds: 1, waves: 1 }).text).toBe('▶ tourne encore : 1 vague · 1 agent · 1 session du lead')
+  expect(closeLine({ ...none, agents: 1, holds: 1 }).text).toBe('▶ tourne encore : 1 agent · 1 session du lead')
 })
 
 test('L802 — historyLine : les runs finis sur une ligne, groupés par état, un lot répété compté ; les vivants n’y sont jamais', () => {
@@ -105,15 +104,15 @@ test('L802 — holdAlive : vivante seulement si un agent qui travaille ou un run
 
 test('L802 — slotsLine dit l’écart quand le lead s’est borné sous le réglage ; rien quand ils sont égaux', () => {
   const runs = [{ id: 'r800', repo: '/d/maritime' }]
-  expect(slotsLine([], [], 3, runs, 5)).toBe('runs cadence run : 1 · créneaux libres : 2 sur 3 (plafond du lead, réglage 5)')
-  expect(slotsLine([], [], 3, runs, 3)).toBe('runs cadence run : 1 · créneaux libres : 2 sur 3')
-  expect(slotsLine([], [], 3, runs)).toBe('runs cadence run : 1 · créneaux libres : 2 sur 3')
+  expect(slotsLine([], 3, runs, 5)).toBe('runs cadence run : 1 · créneaux libres : 2 sur 3 (plafond du lead, réglage 5)')
+  expect(slotsLine([], 3, runs, 3)).toBe('runs cadence run : 1 · créneaux libres : 2 sur 3')
+  expect(slotsLine([], 3, runs)).toBe('runs cadence run : 1 · créneaux libres : 2 sur 3')
 })
 
 test('L802 — le collecteur rend le réglage à côté du plafond appliqué ; absent ou incohérent, il vaut le plafond', () => {
-  expect(parseCollected(JSON.stringify({ waves: [], cap: 3, capSetting: 5 }))).toMatchObject({ cap: 3, capSetting: 5 })
-  expect(parseCollected(JSON.stringify({ waves: [], cap: 3 }))).toMatchObject({ cap: 3, capSetting: 3 })
-  expect(parseCollected(JSON.stringify({ waves: [], cap: 3, capSetting: 2 }))).toMatchObject({ cap: 3, capSetting: 3 })
+  expect(parseCollected(JSON.stringify({ cap: 3, capSetting: 5 }))).toMatchObject({ cap: 3, capSetting: 5 })
+  expect(parseCollected(JSON.stringify({ cap: 3 }))).toMatchObject({ cap: 3, capSetting: 3 })
+  expect(parseCollected(JSON.stringify({ cap: 3, capSetting: 2 }))).toMatchObject({ cap: 3, capSetting: 3 })
 })
 
 // ── la bande, état par état ────────────────────────────────────────────────────
@@ -158,10 +157,12 @@ test('L802 — la session qui travaille compte : « cette session »', async ($,
   expect(t).toContain('▶ tourne encore : cette session')
 })
 
-test('L802 — une vague vivante, une session du lead non échue, le banc en cours : chacun retient la fermeture', async ($, on) => {
+test('L802 — une session du lead non échue, le banc en cours : chacun retient la fermeture ; L855 : une vague restée dans l’état d’un mod d’avant ne retient rien', async ($, on) => {
+  // `waves` n'est plus un atome du mod : une valeur laissée là par un mod d'avant le retrait n'est pas lue
   seed(on, { ...EMPTY, waves: [WAVE], leadHolds: [LIVE_HOLD], enCours: { run: 'b', debut: '2026-11-20T17:45:00.000Z', candidat: 'eq', reference: 'A', bancs_total: 3, banc: '1', repetition: 1, phase: 'candidat', phase_debut: '2026-11-20T17:46:00.000Z', termines: 0 } })
-  const { t } = await band($, {})
-  expect(t).toContain('▶ tourne encore : 1 vague · 1 session du lead · banc')
+  const { t, all } = await band($, {})
+  expect(t).toContain('▶ tourne encore : 1 session du lead · banc')
+  expect(all).not.toMatch(/vague|2026-11-20-1700/)
 })
 
 test('L802 — les agents : seul le nombre de ceux qui travaillent s’affiche, et il retient la fermeture', async ($, on) => {

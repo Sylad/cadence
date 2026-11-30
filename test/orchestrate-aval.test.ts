@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 
-import { readAgents } from '../src/orchestrate/launch.js';
+import { readAgents } from '../src/session-claude/launch.js';
 import { AGENTS_DIR } from '../src/skills.js';
 import { docText } from './docs-text.js';
 

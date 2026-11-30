@@ -15,7 +15,7 @@ const band = (bodyColumns: number) =>
     props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 12, bodyColumns, scroll: { offset: 0, bodyRows: 12 }, view: {} },
   }) as const
 const NOW = Date.parse('2026-11-13T08:30:00.000Z')
-const EMPTY = { commands: [], commandOwners: {}, agents: { running: 0, names: [] }, models: { byModel: {}, usdSeen: 0 }, error: null, isHidden: false, waves: [], leadHolds: [], liveRuns: [], shownRuns: [], slotCap: 3 }
+const EMPTY = { commands: [], commandOwners: {}, agents: { running: 0, names: [] }, models: { byModel: {}, usdSeen: 0 }, error: null, isHidden: false, leadHolds: [], liveRuns: [], shownRuns: [], slotCap: 3 }
 /** Treize projets, comme le dossier de Sylvain le 13-11, tels que le panneau les lit ; le premier a un lot en cours. */
 const ROWS = Array.from({ length: 13 }, (_, i) => ({
   project: i === 0 ? 'cadence' : `projet-${i}`,

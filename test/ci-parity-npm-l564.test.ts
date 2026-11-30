@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ciParityGaps } from '../src/orchestrate/ci-parity.js';
+import { ciParityGaps } from '../src/porte/ci-parity.js';
 import { git } from './orchestrate-harness.js';
 import { tempDir } from './helpers.js';
 

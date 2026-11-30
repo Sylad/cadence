@@ -1,6 +1,6 @@
 // Comptes de `cadence perf` tirés des constats et des tests des lots rendus : tests instables sous charge (L354) et constats de revue écartés par L622 et L646 (L638).
 
-import type { DecisionConstat } from './orchestrate/state.js';
+import type { DecisionConstat } from './decision-constat.js';
 
 /** Tests « instables sous charge » des lots rendus d'une fenêtre (L354) : lots qui en portent et tests distincts par lot, additionnés. */
 export interface InstableCounts {

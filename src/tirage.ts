@@ -1,8 +1,8 @@
 
 import { join } from 'node:path';
-import { type OrchestrateConfig } from '../config.js';
-import { RafError, type Lot } from '../plan.js';
-import { readYamlKey } from '../yaml-keys.js';
+import { type PorteConfig } from './config.js';
+import { RafError, type Lot } from './plan.js';
+import { readYamlKey } from './yaml-keys.js';
 
 /** Clé `priority:` du cadence.yaml du dossier de lancement (le dossier parent des projets) ; absente : aucune priorité déclarée. */
 export function readPriority(launchDir: string): string[] {
@@ -30,7 +30,7 @@ function nonDrawable(lot: Pick<Lot, 'title' | 'notes'>): boolean {
 }
 
 /** Pourquoi le réglage `orchestrate.continue` du projet (et le marqueur « non tirable ») écarte ce lot du tirage, ou null quand il reste tirable (L390). */
-export function drawFilter(lot: Pick<Lot, 'id' | 'title' | 'notes' | 'estimate'>, setting: OrchestrateConfig['continue']): string | null {
+export function drawFilter(lot: Pick<Lot, 'id' | 'title' | 'notes' | 'estimate'>, setting: PorteConfig['continue']): string | null {
   if (setting?.exclude?.includes(lot.id)) return 'listé dans continue.exclude';
   if (nonDrawable(lot)) return 'marqué « non tirable »';
   if (setting?.maxEstimate !== undefined && lot.estimate !== undefined && lot.estimate > setting.maxEstimate) return `estimate ${lot.estimate} > continue.maxEstimate ${setting.maxEstimate}`;

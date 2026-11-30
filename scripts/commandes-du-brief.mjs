@@ -19,7 +19,7 @@ import { lotDuPlan } from './nouveautes-du-run.mjs';
 /** Les outils de bin/cadence.js hors `spec` (ses verbes autres que check|qa sont refusés par le hook) ; une session de run n'en lance aucun, sauf ceux
  * d'OUTILS_PERMIS dans les limites du hook. */
 export const OUTILS_CADENCE = ['run', 'sondes', 'analyse', 'ecriture', 'raf', 'news', 'session', 'deliver', 'verify', 'eval', 'skills', 'orchestrate', 'lead', 'suivant', 'corrections', 'perf',
-  'cost', 'inspect', 'ref', 'config', 'release', 'local', 'claude-hook'];
+  'cost', 'inspect', 'ref', 'config', 'release', 'local', 'claude-hook', 'migrate'];
 const SPEC_DU_LEAD = ['green', 'reseal'];
 /** L840 : les outils de cadence qu'une session de run peut lancer, options bornées par le hook (cadence-permise.mjs). */
 export const OUTILS_PERMIS = ['analyse'];
@@ -27,7 +27,7 @@ export const OUTILS_PERMIS = ['analyse'];
 export const DOC_ANALYSE = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'analyse.md');
 const OPTIONS_ANALYSE = new Set(['--help', '-h', '--init']), OPTIONS_ANALYSE_VALEUR = new Set(['--contre', '--outil']);
 
-/** orchestrate.spec.dir (défaut docs/specs, comme src/config.ts) ; une valeur que src/config.ts refuserait garde le défaut. */
+/** porte.spec.dir (ancien orchestrate.spec.dir) (défaut docs/specs, comme src/config.ts) ; une valeur que src/config.ts refuserait garde le défaut. */
 function dossierSpecs(o) {
   const d = typeof o.spec?.dir === 'string' ? o.spec.dir.trim().replace(/\/+$/, '') : '';
   return d && !isAbsolute(d) && !d.split(/[\\/]/).includes('..') ? d : 'docs/specs';
@@ -50,16 +50,16 @@ export function lotAFiches(repo, lot) {
 
 /**
  * Le paragraphe du brief (`texte`, vide quand ni la demande, ni le dépôt, ni le lot du plan n'ont de fiches) et s'il nomme `cadence spec check` (`nommeSpec`).
- * `orchestrate` : la clé de cadence.yaml du worktree du run, déjà lue ; `lot` : le lot du plan du run, s'il en a un. L840 : suivi du paragraphe sur
+ * `{ cle, valeur }` : la clé de la porte du cadence.yaml du worktree du run, déjà lue (clePorte, L855 : `porte:` ou son ancien nom `orchestrate:`) ; `lot` : le lot du plan du run, s'il en a un. L840 : suivi du paragraphe sur
  * `cadence analyse` (consigneAnalyse) ; `analyse` : le brief la nomme ; `pieces` : celles du run, docs/analyse.md ajoutée quand la demande ou le lot la cite.
  */
-export function commandesNommees(repo, orchestrate, demande, lot, pieces = []) {
+export function commandesNommees(repo, { cle = 'porte', valeur } = {}, demande, lot, pieces = []) {
   const a = consigneAnalyse(repo, demande, lot, analyseDeclaree(repo)); // L840
   const analyse = { analyse: a.nomme, pieces: a.piece && !pieces.includes(a.piece) ? [...pieces, a.piece] : pieces };
-  const spec = verificationsSpec(repo, orchestrate, demande, lot);
+  const spec = verificationsSpec(repo, valeur, demande, lot, cle);
   return { texte: `${spec.texte}${a.texte}`, nommeSpec: spec.nommeSpec, ...analyse };
 }
-function verificationsSpec(repo, orchestrate, demande, lot) {
+function verificationsSpec(repo, orchestrate, demande, lot, cle) {
   const o = orchestrate ?? {}, dir = dossierSpecs(o), n = fichesPresentes(repo, dir);
   if (!n && !demandeToucheFiches(demande) && !lotAFiches(repo, lot)) return { texte: '', nommeSpec: false };
   const lignes = [
@@ -68,9 +68,9 @@ function verificationsSpec(repo, orchestrate, demande, lot) {
     + `Toutes : \`for f in ${dir}/*/fiche.yaml; do cadence spec check "$f"; done\`. C'est la seule commande \`cadence\` permise dans cette session.`,
   ];
   const etapes = lireEtapes(o);
-  for (const e of etapes.etapes ?? []) lignes.push(`- ${e.nom === 'build' ? 'Build (orchestrate.build)' : 'Tests (orchestrate.test)'} : ${code(e.commandes)}.`);
+  for (const e of etapes.etapes ?? []) lignes.push(`- ${e.nom === 'build' ? `Build (${cle}.build)` : `Tests (${cle}.test)`} : ${code(e.commandes)}.`);
   const accept = (typeof o.accept === 'string' ? [o.accept] : Array.isArray(o.accept) ? o.accept : []).filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim());
-  if (accept.length) lignes.push(`- Tests d'acceptation (orchestrate.accept) : ${code(accept)} ; ils ne lancent que les tests listés par \`CADENCE_ACCEPTATION\` `
+  if (accept.length) lignes.push(`- Tests d'acceptation (${cle}.accept) : ${code(accept)} ; ils ne lancent que les tests listés par \`CADENCE_ACCEPTATION\` `
     + `(chemin de \`${dir}/<écran>/acceptation-<lot>.json\`, aussi substitué à \`{acceptation}\`).`);
   const tete = 'Vérifications du projet (lues dans cadence.yaml) : lance-les toi-même et fie-toi à leur sortie, jamais à une relecture des règles '
     + '(code, historique git) ; ne dis pas qu\'une fiche est valide tant que `cadence spec check` ne l\'a pas dit.';

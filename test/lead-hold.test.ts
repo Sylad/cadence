@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { Plan } from '../src/plan.js';
 import { run } from '../src/cli.js';
 
-import { addHold, cadenceHome, expiredHolds, freeSlots, liveHolds, releaseHold } from '../src/orchestrate/registry.js';
+import { addHold, cadenceHome, expiredHolds, freeSlots, liveHolds, releaseHold } from '../src/registre/registry.js';
 import { tempDir, testPackage } from './helpers.js';
 
 // L255 : les sessions lancées à la main par le lead comptent dans les créneaux libres (23-10 : 4 sessions pour un plafond de 3).

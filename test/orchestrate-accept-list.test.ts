@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readOrchestrateConfig } from '../src/config.js';
-import { acceptCommands, isAcceptList, acceptRoot, planAcceptRuns } from '../src/orchestrate/accept.js';
+import { readPorteConfig } from '../src/config.js';
+import { acceptCommands, isAcceptList, acceptRoot, planAcceptRuns } from '../src/acceptation/accept.js';
 
 // @ts-expect-error gabarit .mjs livré tel quel, sans déclaration de types
 import { acceptationOnly } from '../templates/acceptation-runner.mjs';
@@ -42,7 +42,7 @@ describe('liste de lanceurs : cadence.yaml', () => {
   const read = (yaml: string) => {
     const dir = tempDir();
     writeFileSync(join(dir, 'cadence.yaml'), yaml);
-    return readOrchestrateConfig(join(dir, 'cadence.yaml'));
+    return readPorteConfig(join(dir, 'cadence.yaml'));
   };
   it('lit une liste de commandes, rognées', () => {
     expect(read('orchestrate:\n  accept:\n    - cd frontend && npx vitest run \n    - cd backend && npx jest\n').accept).toEqual(['cd frontend && npx vitest run', 'cd backend && npx jest']);

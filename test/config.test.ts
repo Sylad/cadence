@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { run } from '../src/cli.js';
-import { readNewsConfig, readOrchestrateConfig, readPlanConfig, readSessionConfig } from '../src/config.js';
+import { readNewsConfig, readPorteConfig, readPlanConfig, readSessionConfig } from '../src/config.js';
 import { parseDeliverConfig } from '../src/deliver.js';
 import { Plan } from '../src/plan.js';
 import { commit, gitRepo, tempDir } from './helpers.js';
@@ -412,41 +412,15 @@ describe('readNewsConfig', () => {
   });
 });
 
-describe('orchestrate.precheck: local (L146)', () => {
-  const read = (yaml: string) => {
-    const dir = tempDir();
-    writeFileSync(join(dir, 'cadence.yaml'), yaml);
-    return readOrchestrateConfig(join(dir, 'cadence.yaml'));
-  };
-  it('orchestrate.fiche (L188) : vrai par défaut, un booléen seulement, effort.fiche accepté', () => {
-    expect(read('orchestrate: {}\n').fiche).toBe(true);
-    expect(read('orchestrate:\n  fiche: false\n').fiche).toBe(false);
-    expect(() => read('orchestrate:\n  fiche: oui\n')).toThrow(/fiche : true ou false attendu/);
-    expect(read('orchestrate:\n  effort:\n    fiche: low\n').effort.fiche).toBe('low');
-    expect(read('orchestrate: {}\n').effort.fiche).toBe('medium');
-  });
-
-  it('défaut : contrôle sur Sonnet, pas local', () => {
-    expect(read('orchestrate: {}\n')).toMatchObject({ precheck: true, precheckLocal: false });
-  });
-  it('local : le contrôle reste actif et passe sur le modèle local', () => {
-    expect(read('orchestrate:\n  precheck: local\n')).toMatchObject({ precheck: true, precheckLocal: true });
-  });
-  it('false coupe le contrôle ; une autre valeur est refusée', () => {
-    expect(read('orchestrate:\n  precheck: false\n')).toMatchObject({ precheck: false, precheckLocal: false });
-    expect(() => read('orchestrate:\n  precheck: gpu\n')).toThrow(/precheck : true, false ou local attendu/);
-  });
-});
-
 describe('orchestrate.prodAccess (L168)', () => {
   const read = (yaml: string) => {
     const dir = tempDir();
     writeFileSync(join(dir, 'cadence.yaml'), yaml);
-    return readOrchestrateConfig(join(dir, 'cadence.yaml'));
+    return readPorteConfig(join(dir, 'cadence.yaml'));
   };
   it('défaut : coupé ; true le lève ; autre chose est refusé', () => {
     expect(read('orchestrate: {}\n').prodAccess).toBe(false);
-    expect(readOrchestrateConfig(join(tempDir(), 'absent.yaml')).prodAccess).toBe(false);
+    expect(readPorteConfig(join(tempDir(), 'absent.yaml')).prodAccess).toBe(false);
     expect(read('orchestrate:\n  prodAccess: true\n').prodAccess).toBe(true);
     expect(read('orchestrate:\n  prodAccess: false\n').prodAccess).toBe(false);
     expect(() => read('orchestrate:\n  prodAccess: oui\n')).toThrow(/prodAccess : true ou false attendu/);

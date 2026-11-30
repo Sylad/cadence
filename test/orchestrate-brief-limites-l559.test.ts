@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
-import { realClaude, buildArgs, buildLocalArgs, buildRetryArgs, type StepSpec } from '../src/orchestrate/launch.js';
-import { reglesDuLotPourBrief } from '../src/orchestrate/accept-regles.js';
+import { realClaude, buildArgs, buildLocalArgs, buildRetryArgs, type StepSpec } from '../src/session-claude/launch.js';
+import { reglesDuLotPourBrief } from '../src/acceptation/accept-regles.js';
 
 import { gitRepo, tempDir } from './helpers.js';
 import { git } from './orchestrate-harness.js';

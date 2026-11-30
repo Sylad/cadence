@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, unlinkSync
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { isNode, isScalar, parse, parseDocument, type Document } from 'yaml';
-import { defaultPlan, readDocsConfig, readHookConfig, readMigrateConfig, readNewsConfig, readOrchestrateConfig, readPlanConfig, readReferencesConfig, readSessionConfig } from './config.js';
+import { defaultPlan, readDocsConfig, readHookConfig, readMigrateConfig, readNewsConfig, readPorteConfig, readPlanConfig, readReferencesConfig, readSessionConfig } from './config.js';
 import { readBounds } from './bounds.js';
 import { readPerfConfig } from './perf-config.js';
 import type { Day } from './dates.js';
@@ -16,9 +16,10 @@ import { lirePorteRapide } from '../scripts/porte-rapide.mjs';
 import { lireAnalyse } from '../scripts/analyse.mjs';
 import { lireEcriture } from '../scripts/ecriture.mjs';
 import { lireRevue } from '../scripts/revue-conseillee.mjs';
-import { readYamlKey } from './yaml-keys.js';
+import { readYamlFile, readYamlKey } from './yaml-keys.js';
+import { clePorte } from '../scripts/cle-porte.mjs';
 import { readMemoryIndexMax } from './memory-index.js';
-import { readPriority } from './orchestrate/continue.js';
+import { readPriority } from './tirage.js';
 import { Plan, RafError, type PlanSettings } from './plan.js';
 
 const KEY = /^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*$/;
@@ -42,13 +43,13 @@ export function validateConfig(file: string, root: string): void {
   readHookConfig(file);
   readPerfConfig(file);
   readSessionConfig(file);
-  readOrchestrateConfig(file);
+  readPorteConfig(file);
   readDocsConfig(file);
   readBounds(file);
   readEvalEntries(file); // revue L755 : une clé evals mal formée couperait la porte de raf done en silence
   readReferencesConfig(file);
   try { lireRegeneration(readYamlKey(file, 'run'), file); } catch (e) { throw new RafError((e as Error).message); } // L781 : run.regenerate, le code de cadence run
-  try { lirePorteRapide(readYamlKey(file, 'run'), readYamlKey(file, 'orchestrate'), file); } catch (e) { throw new RafError((e as Error).message); } // L838 : run.fastGate, le code de cadence run
+  try { lirePorteRapide(readYamlKey(file, 'run'), clePorte(readYamlFile(file)).valeur, file); } catch (e) { throw new RafError((e as Error).message); } // L838 : run.fastGate, le code de cadence run
   try { lireAnalyse(readYamlKey(file, 'analyse'), file); } catch (e) { throw new RafError((e as Error).message); } // L801 : analyse, le code de la porte de cadence run
   try { lireEcriture(readYamlKey(file, 'ecriture'), file); } catch (e) { throw new RafError((e as Error).message); } // L803 : ecriture, le code de cadence ecriture
   try { lireRevue(readYamlKey(file, 'review'), file); } catch (e) { throw new RafError((e as Error).message); } // L976 : review, le calcul de la revue conseillée
@@ -146,7 +147,7 @@ const commentOf = (line: string) => /(^|\s)#.*$/.exec(line)?.[0].trim() ?? '';
  * Un projet que la commande ne peut pas traiter sans risque est sauté et dit pourquoi ; une config qui ne se relit pas arrête le passage.
  */
 export function configSet(parent: string, key: string, valueText: string, opts: { dryRun?: boolean; depth: number }, today: Day): ConfigSetResult {
-  if (!KEY.test(key)) throw new RafError(`clé invalide : « ${key} » (segments de lettres, chiffres, - ou _ séparés par des points : orchestrate.escalation)`);
+  if (!KEY.test(key)) throw new RafError(`clé invalide : « ${key} » (segments de lettres, chiffres, - ou _ séparés par des points : porte.test)`);
   if (valueText.trim() === '') throw new RafError('valeur vide : cadence config set <clé> <valeur> --all');
   const value = parseDocument(valueText);
   if (value.errors.length > 0 || value.contents == null) throw new RafError(`valeur illisible en YAML : ${valueText} — ${value.errors[0]?.message.split('\n')[0] ?? 'vide'}`);

@@ -131,10 +131,10 @@ describe('hook pre-push, revue : un commit de plan seul qui cite des lots ouvert
 });
 
 describe('hook pre-push, porte : un commit de plan seul au-dessus d\'un sha à porte verte reprend son verdict (L786)', () => {
-  /** Dépôt dont la porte est déclarée (`orchestrate.test`), plan.onWrite qui écrit public/plan.json ; `readsPlan` en option. Le sha `vert` a un verdict vert. */
+  /** Dépôt dont la porte est déclarée (`porte.test`), plan.onWrite qui écrit public/plan.json ; `readsPlan` en option. Le sha `vert` a un verdict vert. */
   function project(readsPlan = false) {
     const dir = gitRepo();
-    const config = `orchestrate:\n  test: "true"\n${readsPlan ? '  gate: { readsPlan: true }\n' : ''}plan:\n  path: .cadence/raf.yaml\n  onWrite: { command: 'true', files: [public/plan.json] }\n`;
+    const config = `porte:\n  test: "true"\n${readsPlan ? '  gate: { readsPlan: true }\n' : ''}plan:\n  path: .cadence/raf.yaml\n  onWrite: { command: 'true', files: [public/plan.json] }\n`;
     const base = change(dir, { 'cadence.yaml': config, 'src/a.ts': '0\n' }, 'init');
     const vert = change(dir, { 'src/a.ts': '1\n' }, 'feat: travail intégré par cadence run');
     recordVerdict(dir, vert, 0, new Date('2026-11-19T10:00:00'));
@@ -163,7 +163,7 @@ describe('hook pre-push, porte : un commit de plan seul au-dessus d\'un sha à p
 
   it('R8 — un commit qui touche cadence.yaml n\'hérite pas : la porte est exigée', async () => {
     const { dir, base } = project();
-    const p = change(dir, { 'cadence.yaml': 'orchestrate:\n  test: "false"\n', ...demande(1) }, 'plan: porte changée');
+    const p = change(dir, { 'cadence.yaml': 'porte:\n  test: "false"\n', ...demande(1) }, 'plan: porte changée');
     const r = await prePush(dir, push(p, base));
     expect(r.code).toBe(3);
     expect(r.err).toContain('aucun verdict de la porte pour ce sha');
@@ -221,7 +221,7 @@ describe('hook pre-push, porte : un commit de plan seul au-dessus d\'un sha à p
   it('R10 (revue r1, m1) — plan.onWrite.files lu au sha jugé : une sortie déclarée dans l\'arbre courant seulement n\'hérite pas du verdict', async () => {
     const { dir, base } = project();
     // cadence.yaml de l'arbre (non commité) déclare src/a.ts comme sortie de plan.onWrite ; le sha vert ne le déclarait pas.
-    writeFileSync(join(dir, 'cadence.yaml'), 'orchestrate:\n  test: "true"\nplan:\n  path: .cadence/raf.yaml\n  onWrite: { command: \'true\', files: [public/plan.json, src/a.ts] }\n');
+    writeFileSync(join(dir, 'cadence.yaml'), 'porte:\n  test: "true"\nplan:\n  path: .cadence/raf.yaml\n  onWrite: { command: \'true\', files: [public/plan.json, src/a.ts] }\n');
     git(dir, 'add', 'src/a.ts');
     const p = change(dir, { 'src/a.ts': '2\n' }, 'plan: régénéré');
     const r = await prePush(dir, push(p, base));
@@ -232,7 +232,7 @@ describe('hook pre-push, porte : un commit de plan seul au-dessus d\'un sha à p
   it('R11 (revue r1, m1) — la sortie déclarée au sha jugé hérite toujours, même quand l\'arbre courant ne la déclare plus', async () => {
     const { dir, base } = project();
     const p = change(dir, { 'public/plan.json': '{"lots":[]}\n' }, 'plan: régénéré');
-    writeFileSync(join(dir, 'cadence.yaml'), 'orchestrate:\n  test: "true"\nplan:\n  path: .cadence/raf.yaml\n');
+    writeFileSync(join(dir, 'cadence.yaml'), 'porte:\n  test: "true"\nplan:\n  path: .cadence/raf.yaml\n');
     const r = await prePush(dir, push(p, base));
     expect(r.err).toBe('');
     expect(r.code).toBe(0);

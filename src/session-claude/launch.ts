@@ -7,8 +7,8 @@ import { parse } from 'yaml';
 import type { Effort } from '../config.js';
 import { RafError } from '../plan.js';
 import { sandboxEnv } from './sandbox.js';
-import { SlotAbandoned } from './registry.js';
-import { TEST_WORKERS_ENV } from './workers.js';
+import { SlotAbandoned } from '../registre/registry.js';
+import { TEST_WORKERS_ENV } from '../porte/workers.js';
 import { killMarked, SESSION_MARK_VAR, TreeTracker } from '../proc.js';
 import { isQuotaMessage, lacksStructuredOutput, parseSession, salvageUsage, sumTokens, tokensOf, type SessionResult, type Tokens } from './result.js';
 

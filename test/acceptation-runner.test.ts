@@ -4,7 +4,7 @@ import { join } from 'node:path';
 // @ts-expect-error gabarit .mjs livré tel quel, sans déclaration de types
 import { acceptationE2e, acceptationIgnored, acceptationOnly } from '../templates/acceptation-runner.mjs';
 import { tempDir } from './helpers.js';
-import { parseAcceptation } from '../src/orchestrate/accept.js';
+import { parseAcceptation } from '../src/acceptation/accept.js';
 
 // L173 (spec etape-spec, S5) : le gabarit que la config du lanceur de tests du projet importe (exclusion de config.test et de la CI, config dédiée).
 function projet(): string {

@@ -1,7 +1,7 @@
 // deliver, verify (et sa porte --gate) et local : la livraison du projet (L488, sorti de cli.ts).
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { readDocsConfig, readOrchestrateConfig, readPlanConfig, readVerifyConfig } from '../config.js';
+import { readDocsConfig, readPorteConfig, readPlanConfig, readVerifyConfig } from '../config.js';
 import { type Day } from '../dates.js';
 import { blockProblem } from '../deliver-blocks.js';
 import { deliver, type DeliveredCtx, parseDeliverConfig, realDeps } from '../deliver.js';
@@ -56,7 +56,7 @@ async function verifyGateCommand(values: { sha?: string; project?: string; retry
   const configPath = resolve(io.cwd, values.config ?? join(top, 'cadence.yaml'));
   const sha = resolveCommit(top, values.sha);
   if (!sha) throw new RafError(`verify --gate : --sha ${values.sha} : commit introuvable dans ${top}`);
-  return verifyGate({ repo: top, sha, config: readOrchestrateConfig(configPath), verify: readVerifyConfig(configPath), now: io.now, out: io.out });
+  return verifyGate({ repo: top, sha, config: readPorteConfig(configPath), verify: readVerifyConfig(configPath), now: io.now, out: io.out });
 }
 
 /**

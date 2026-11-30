@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { checkLinks } from '../scripts/check-links.mjs'
-import { cadenceHome } from '../src/orchestrate/registry.js'
+import { cadenceHome } from '../src/registre/registry.js'
+import { PORTE_KEYS } from '../scripts/cle-porte.mjs'
 
 // L602 (E6 + E14 de docs/etudes/ensemble-2026-11.md) : docs/config.md liste les dossiers d'état et réunit les endroits où une porte se déclare.
 const root = join(import.meta.dirname, '..')
@@ -52,9 +53,9 @@ describe('L602 — où cadence écrit', () => {
 describe('L602 — où une porte se déclare', () => {
   const gates = () => rows(page(), GATES_TITLE)
 
-  it('L602 — le tableau compte treize portes (evals : revue L755 ; analyse : L801), chacune avec son endroit et ce qu’elle refuse', () => {
+  it('L602 — le tableau compte huit portes (evals : revue L755 ; analyse : L801 ; L855 : les cinq portes des vagues retirées), chacune avec son endroit et ce qu’elle refuse', () => {
     const g = gates()
-    expect(g).toHaveLength(13)
+    expect(g).toHaveLength(8)
     for (const r of g) {
       expect(r, r[0]).toHaveLength(4)
       expect(['plan', 'cadence.yaml'], r[0]).toContain(r[2])
@@ -64,11 +65,10 @@ describe('L602 — où une porte se déclare', () => {
 
   it('L602 — chaque clé citée par le tableau est lue par le code', () => {
     const cfg = read('src/config.ts')
-    const orchKeys = cfg.match(/const ORCH_KEYS = \[([^\]]*)\]/)![1]
     const plan = read('src/plan.ts')
     for (const r of gates()) {
       const key = r[1].match(/`([^`]+)`/)![1]
-      if (key.startsWith('orchestrate.')) expect(orchKeys, key).toContain(`'${key.slice('orchestrate.'.length)}'`)
+      if (key.startsWith('porte.')) expect(PORTE_KEYS, key).toContain(key.slice('porte.'.length))
       else if (key === 'bounds') expect(read('src/bounds.ts')).toContain("readYamlKey(file, 'bounds')")
       else if (key === 'evals') expect(read('src/lot-evals.ts')).toContain("readYamlKey(file, 'evals')")
       else if (key === 'analyse') expect(read('src/config-set.ts')).toContain("readYamlKey(file, 'analyse')")
@@ -77,15 +77,15 @@ describe('L602 — où une porte se déclare', () => {
     }
   })
 
-  it('L602 — les portes de revue et d’UX sont au plan, les onze autres dans cadence.yaml (analyse : L801)', () => {
+  it('L602 — les portes de revue et d’UX sont au plan, les six autres dans cadence.yaml (analyse : L801 ; L855)', () => {
     const where = gates().map((r) => r[2])
     expect(where.filter((w) => w === 'plan')).toHaveLength(2)
-    expect(where.filter((w) => w === 'cadence.yaml')).toHaveLength(11)
+    expect(where.filter((w) => w === 'cadence.yaml')).toHaveLength(6)
   })
 
   it('L602 — la page dit où la porte se joue : gate.host et verify.inPlace', () => {
     const sec = page().slice(page().indexOf(GATES_TITLE))
-    expect(sec).toContain('orchestrate.gate.host')
+    expect(sec).toContain('porte.gate.host')
     expect(sec).toContain('verify.inPlace')
     expect(read('src/config.ts')).toContain("k !== 'inPlace'")
   })

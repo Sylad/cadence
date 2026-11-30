@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { readAgents } from '../src/orchestrate/launch.js';
+import { readAgents } from '../src/session-claude/launch.js';
 import { LECTURE_PAGES_MAX } from '../src/ref/analyse.js';
 import { readJsonLines, tempDir } from './helpers.js';
 import { stubTools, writePdf, type FixturePage } from './ref-fixture.js';

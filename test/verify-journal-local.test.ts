@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { headSha } from '../src/git.js';
-import { REPO_LOCK } from '../src/orchestrate/lock.js';
+import { REPO_LOCK } from '../src/porte/lock.js';
 import { appendFailedDelivery, sharedStateDir } from '../src/state.js';
 import { cleanupTempDirs, commit, gitRepo, tempDir } from './helpers.js';
 

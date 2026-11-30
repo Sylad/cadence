@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { readOrchestrateConfig } from '../src/config.js';
+import { readPorteConfig } from '../src/config.js';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 
 afterEach(cleanupTempDirs);
@@ -11,7 +11,7 @@ describe('L639 — lecture de gate.overflow dans un vrai cadence.yaml (R12, R13)
   const read = (gate: string) => {
     const file = join(tempDir(), 'cadence.yaml');
     writeFileSync(file, `orchestrate:\n  test: npx vitest run\n  gate:\n${gate}`);
-    return () => readOrchestrateConfig(file);
+    return () => readPorteConfig(file);
   };
   const MSG = 'orchestrate.gate.overflow : destination ssh attendue (une chaîne sans espace, ne commençant pas par « - »)';
 

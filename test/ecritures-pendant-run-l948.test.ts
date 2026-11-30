@@ -6,7 +6,7 @@ import { COMMAND_TABLES, run } from '../src/cli.js';
 import { writesPlan } from '../src/cli/attente-commands.js';
 import { HELD_DIR, holdRepo, readPending } from '../src/repo-held.js';
 import { processStart } from '../src/proc.js';
-import { activeLock, REPO_LOCK } from '../src/orchestrate/lock.js';
+import { activeLock, REPO_LOCK } from '../src/porte/lock.js';
 import { sharedStateDir } from '../src/state.js';
 import { PLAN_LEGACY } from '../src/config.js';
 import { gitRepo, tempDir } from './helpers.js';

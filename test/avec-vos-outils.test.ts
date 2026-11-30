@@ -6,7 +6,7 @@ import { parse } from 'yaml';
 import { changelogSectionOf } from './changelog-section.js';
 import { tempDir } from './helpers.js';
 import { checkLinks, CHECKED } from '../scripts/check-links.mjs';
-import { readOrchestrateConfig, readPlanConfig } from '../src/config.js';
+import { readPorteConfig, readPlanConfig } from '../src/config.js';
 import { planCommitProblem } from '../src/plan-commit.js';
 
 // L363 — « cadence avec vos outils » : pour une équipe déjà outillée (tracker, HANDOFF.md, ADR, convention de commits).
@@ -85,7 +85,7 @@ describe('cadence avec vos outils (L363)', () => {
         expect(plan, b).not.toBeNull();
         if (doc.plan.commit) expect(planCommitProblem(doc.plan.commit), b).toBeNull();
       }
-      if (doc.orchestrate) expect(() => readOrchestrateConfig(f), b).not.toThrow();
+      if (doc.orchestrate) expect(() => readPorteConfig(f), b).not.toThrow();
     }
     expect(yaml.some((b) => parse(b).plan?.commit)).toBe(true);
     expect(yaml.some((b) => parse(b).docs?.sync)).toBe(true);

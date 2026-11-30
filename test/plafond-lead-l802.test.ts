@@ -3,9 +3,9 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
-import { cadenceHome } from '../src/orchestrate/registry.js';
-import { appliedCap, LEAD_CAP_FILE, readLeadCap, writeLeadCap } from '../src/orchestrate/plafond-lead.js';
-import { shownCap, slotsLine } from '../src/orchestrate/status.js';
+import { cadenceHome } from '../src/registre/registry.js';
+import { appliedCap, LEAD_CAP_FILE, readLeadCap, writeLeadCap } from '../src/registre/plafond-lead.js';
+import { shownCap, slotsLine } from '../src/registre/status.js';
 import { tempDir } from './helpers.js';
 
 // Le mod est hors du typecheck de cadence (tsconfig.json) : son module est chargé à l'exécution, par une URL que tsc ne suit pas.

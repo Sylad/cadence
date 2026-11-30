@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { REPO_LOCK } from '../src/orchestrate/lock.js';
+import { REPO_LOCK } from '../src/porte/lock.js';
 import { sharedStateDir } from '../src/state.js';
-import { redSha, resealAcceptation, setVert } from '../src/orchestrate/accept.js';
+import { redSha, resealAcceptation, setVert } from '../src/acceptation/accept.js';
 import { run } from '../src/cli.js';
-import { DISALLOWED } from '../src/orchestrate/launch.js';
+import { DISALLOWED } from '../src/session-claude/launch.js';
 import { gitRepo, tempDir } from './helpers.js';
 import { type LotState, type WaveState } from './etat-de-vague.js';
 import { VagueSurDisque } from './vague-sur-disque.js';

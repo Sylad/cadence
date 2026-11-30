@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cadenceHome, freeSlots } from '../src/orchestrate/registry.js';
+import { cadenceHome, freeSlots } from '../src/registre/registry.js';
 
 // L853 (retrait des vagues R4) : le registre des vagues vivantes (liveWaves, L71) et leur part des créneaux (L141, L395) sont retirés ;
 // leurs cas (vague listée puis retirée, pid mort, pid réutilisé, vagues qui s'additionnent, plafond commun) partent avec eux.

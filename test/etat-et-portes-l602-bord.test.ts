@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { PORTE_KEYS } from '../scripts/cle-porte.mjs'
 
 // L602 (E6 + E14) : les faits que docs/config.md avance, rejoués contre le code et les pages qu'elle cite.
 const root = join(import.meta.dirname, '..')
@@ -33,17 +34,11 @@ describe('L602 — bord : la page contre le code', () => {
     expect(read('src/cli/lot-commands.ts')).toContain('docs-ok')
   })
 
-  it('L602 — « on by default » : precheck, maquette, fiche sont vrais sans cadence.yaml, probe ne l’est pas', () => {
-    const cfg = read('src/config.ts')
-    expect(cfg).toMatch(/\{ precheck: true, maquette: true,[^}]*fiche: true/)
-    expect(cfg).not.toMatch(/\{ precheck: true[^}]*probe: true/)
-    const row = (n: string) => page().split('\n').find((l) => l.startsWith(`| ${n} |`)) ?? ''
-    for (const n of ['Pre-check', 'Mockup', 'Back-end sheet']) expect(row(n), n).toContain('on by default')
-    expect(row('Edge-case probe')).not.toContain('on by default')
-  })
-
-  it('L602 — une clé de porte inconnue du code reste refusée : la page ne cite aucune clé orchestrate hors ORCH_KEYS', () => {
-    const orch = read('src/config.ts').match(/const ORCH_KEYS = \[([^\]]*)\]/)![1]
-    for (const m of page().matchAll(/`orchestrate\.([a-zA-Z]+)/g)) expect(orch, m[1]).toContain(`'${m[1]}'`)
+  it('L602, L855 — la page ne cite aucune clé de porte que le code ne lit pas : chaque `porte.<clé>` est dans PORTE_KEYS, aucune `orchestrate.<clé>` dans le tableau des portes', () => {
+    const cites = [...page().matchAll(/`porte\.([a-zA-Z]+)/g)].map((m) => m[1])
+    expect(cites.length).toBeGreaterThan(2)
+    for (const k of cites) expect(PORTE_KEYS, k).toContain(k)
+    const section = page().slice(page().indexOf('## Where a gate is declared'), page().indexOf('## The gate key'))
+    expect(section).not.toMatch(/`orchestrate\./)
   })
 })

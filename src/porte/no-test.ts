@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readOrchestrateConfig, type OrchestrateConfig } from '../config.js';
+import { readPorteConfig, type PorteConfig } from '../config.js';
 
 /** Un projet sans `orchestrate.test` (L327) : `probable` est la commande que ses fichiers laissent deviner, ou null. */
 export interface NoTestGate {
@@ -29,9 +29,9 @@ function probableTestCommand(repo: string): string | null {
 
 /** Le projet n'a pas de `orchestrate.test` : ce qu'on en dit, ou null quand il en a un. Un cadence.yaml illisible ne se signale pas ici (il a déjà sa propre erreur). */
 export function noTestGate(repo: string): NoTestGate | null {
-  let test: OrchestrateConfig['test'];
+  let test: PorteConfig['test'];
   try {
-    test = readOrchestrateConfig(join(repo, 'cadence.yaml')).test;
+    test = readPorteConfig(join(repo, 'cadence.yaml')).test;
   } catch {
     return null;
   }
@@ -40,6 +40,6 @@ export function noTestGate(repo: string): NoTestGate | null {
 
 /** La phrase du signalement, sans le nom du projet. */
 export function noTestText(g: NoTestGate): string {
-  const probable = g.probable ? ` · commande probable : ${g.probable} (à déclarer en orchestrate.test)` : '';
-  return `porte de tests absente : orchestrate.test n'est pas déclaré, la vague ne lancera pas la suite (seule la revue le fera si elle le décide)${probable}`;
+  const probable = g.probable ? ` · commande probable : ${g.probable} (à déclarer en porte.test)` : '';
+  return `porte de tests absente : porte.test n'est pas déclaré, ni cadence run ni verify --gate ne lanceront la suite${probable}`;
 }

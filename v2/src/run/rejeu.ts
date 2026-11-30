@@ -4,7 +4,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parse } from 'yaml';
+import { cleDuTexte } from '../../../scripts/cle-porte.mjs'; // L855 : porte: (ou son ancien nom orchestrate:)
 import { lignesARelire } from '../../../scripts/analyse.mjs';
 import { jouerRejeu, rejeuDeCommandeJouee, rejeuxDesTests, rejouerRouges } from '../../../scripts/rejeu-rouges.mjs';
 export { avecMesure } from '../../../scripts/passes-porte-rouge.mjs'; // les commits d'une correction, écrits à côté de la mesure qui les lit
@@ -20,7 +20,7 @@ export const lignesSensibles = (liste: Sensible[] = []) => liste.map(ligneSensib
 
 /** Les rejeux des commandes de test, lus dans le cadence.yaml du worktree (celui du commit jugé, comme la porte, L764). */
 function rejeux(cwd: string) {
-  try { return rejeuxDesTests((parse(readFileSync(join(cwd, 'cadence.yaml'), 'utf8')) as { orchestrate?: unknown } | null)?.orchestrate, cwd); } catch { return new Map(); }
+  try { return rejeuxDesTests(cleDuTexte(readFileSync(join(cwd, 'cadence.yaml'), 'utf8')).valeur, cwd); } catch { return new Map(); }
 }
 
 /** Les rouges d'une commande de test rejoués seuls ; `vert` : il n'en reste aucun ; `dit` : ce que la sortie rendue à la session ajoute. */

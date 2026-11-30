@@ -1,17 +1,17 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { readOrchestrateConfig, type OrchestrateConfig } from '../src/config.js';
-import { gateLabel, gateReplayable, gateUnnamed, partCommand, replayGate, runGate, type GateRan, type GatePart } from '../src/orchestrate/gate-parts.js';
+import { readPorteConfig, type PorteConfig } from '../src/config.js';
+import { gateLabel, gateReplayable, gateUnnamed, partCommand, replayGate, runGate, type GateRan, type GatePart } from '../src/porte/gate-parts.js';
 import { tempDir } from './helpers.js';
-import { failedTests } from '../src/orchestrate/baseline.js';
+import { failedTests } from '../src/porte/baseline.js';
 
 // L512 (fiche docs/specs/rejeu-porte-composee) : orchestrate.test en liste de parties [{ dir, run, replay? }] — lecture de la configuration (R1, R2), lancement, attribution et rejeu par partie (R3, R4, R5, R8), libellés des lecteurs (R9).
 
 const read = (yaml: string) => {
   const f = join(tempDir(), 'cadence.yaml');
   writeFileSync(f, yaml);
-  return readOrchestrateConfig(f);
+  return readPorteConfig(f);
 };
 const PARTS = 'orchestrate:\n  test:\n    - { dir: backend, run: npm test }\n    - { dir: frontend, run: "npx vitest run", replay: "npx vitest run {files}" }\n';
 
@@ -69,7 +69,7 @@ describe('L512 R2 — orchestrate.test en liste de parties { dir, run, replay? }
     expect(() => read('orchestrate:\n  test:\n    - { dir: front, run: a, replay: 3 }\n')).toThrow(/le replay de la partie « front »/);
   });
   it('R2 — testReplay en chaîne avec une liste : refusé (le rejeu se déclare par partie)', () => {
-    expect(() => read(`${PARTS}  testReplay: "npx vitest run {files}"\n`)).toThrow(/testReplay : refusé quand orchestrate\.test est une liste de parties : déclarer replay dans chaque partie/);
+    expect(() => read(`${PARTS}  testReplay: "npx vitest run {files}"\n`)).toThrow(/orchestrate\.testReplay : refusé quand test est une liste de parties : déclarer replay dans chaque partie/);
   });
   it('R2 — partie non objet ou clé inconnue dans une partie : refusé avec son message', () => {
     expect(() => read('orchestrate:\n  test:\n    - npm test\n')).toThrow(/chaque partie doit être un objet \{ dir, run, replay\? \}/);
@@ -203,7 +203,7 @@ describe('L512 R9 — les lecteurs de orchestrate.test affichent la liste par pa
     expect(gateLabel('npm test')).toBe('npm test');
   });
   it('R9 — command.ts et gate-place : une liste non vide compte comme une porte déclarée (vérité de `config.test`)', () => {
-    const c = read(PARTS) as OrchestrateConfig;
+    const c = read(PARTS) as PorteConfig;
     expect(Boolean(c.test || c.build)).toBe(true);
     expect(gateReplayable(c.test, c.testReplay)).toBe(true);
     expect(gateReplayable([back], undefined)).toBe(false);

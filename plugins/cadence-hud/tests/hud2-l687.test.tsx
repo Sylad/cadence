@@ -45,20 +45,20 @@ test('L687 — un run se lit en quatre colonnes : dépôt:lot, état, détail (m
 })
 
 test('L687 — le collecteur rend les runs à montrer ; une entrée étrange est sautée, les champs absents prennent leur défaut', () => {
-  const out = parseCollected(JSON.stringify({ waves: [], shownRuns: [RUN, { id: 3 }, null, { id: 'x', etat: 'integre', vu: RUN.vu }] }))
+  const out = parseCollected(JSON.stringify({ shownRuns: [RUN, { id: 3 }, null, { id: 'x', etat: 'integre', vu: RUN.vu }] }))
   expect(out.shownRuns).toEqual([RUN, { id: 'x', etat: 'integre', vu: RUN.vu, repo: '', lot: null, role: null, titre: '' }])
   expect(parseCollected('{}').shownRuns).toEqual([])
 })
 
 test('L687 — la ligne des créneaux compte les runs sans les nommer : chacun a sa ligne, la ligne ne la répète pas', () => {
-  expect(slotsLine([], [], 3, [{ id: RUN.id, repo: RUN.repo }])).toBe('runs cadence run : 1 · créneaux libres : 2 sur 3')
+  expect(slotsLine([], 3, [{ id: RUN.id, repo: RUN.repo }])).toBe('runs cadence run : 1 · créneaux libres : 2 sur 3')
 })
 
 const seed = (on: On, values: Record<string, unknown>) => {
   mock.env(on, {})
   on('state.get', (_$, e, next) => (e.plugin === PLUGIN && e.key in values ? { value: { value: values[e.key], version: 1 } } : next(e)))
 }
-const EMPTY = { commands: [], commandOwners: {}, agents: { running: 0, names: [] }, models: { byModel: {}, usdSeen: 0 }, error: null, isHidden: false, waves: [], leadHolds: [], liveRuns: [], slotCap: 3 }
+const EMPTY = { commands: [], commandOwners: {}, agents: { running: 0, names: [] }, models: { byModel: {}, usdSeen: 0 }, error: null, isHidden: false, leadHolds: [], liveRuns: [], slotCap: 3 }
 const BANC = [{ date: '2026-11-08T09:00:00.000Z', vert: true, hebdo: true, bancs: ['1', '3', '6'], rouges: [], candidat: 'eq-legere' }]
 
 const texts = async (ui: { findAll: (q: { type: 'Text' }) => Promise<{ text?: string }[]> }) => (await ui.findAll({ type: 'Text' })).map(t => t.text ?? '').join('\n')

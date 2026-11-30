@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { isAcceptationFile, findAcceptation, redSha } from '../src/orchestrate/accept.js';
+import { isAcceptationFile, findAcceptation, redSha } from '../src/acceptation/accept.js';
 import { gitRepo } from './helpers.js';
 import { git } from './orchestrate-harness.js';
 import { DIR, ecritAcceptation } from './accept-helpers.js';

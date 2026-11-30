@@ -3,13 +3,13 @@ import { dirtyPaths } from '../git.js';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join, posix, relative, resolve } from 'node:path';
-import { readOrchestrateConfig, readPlanConfig } from '../config.js';
+import { readPorteConfig, readPlanConfig } from '../config.js';
 import { type Day } from '../dates.js';
 import { commitRefusal, PLAN_ACTIONS, planCommitMessage, resealCommitMessage } from '../plan-commit.js';
 import { gitRoot } from '../git.js';
 import { Plan, RafError } from '../plan.js';
 import { localHolding } from '../repo-busy.js';
-import { findAcceptation, modeSpecGreen, parseAcceptation, resealAcceptation, resealForGreen, runAcceptation, setVert } from '../orchestrate/accept.js';
+import { findAcceptation, modeSpecGreen, parseAcceptation, resealAcceptation, resealForGreen, runAcceptation, setVert } from '../acceptation/accept.js';
 import { checkFiche, deriveQa, readFiche, summary } from '../spec.js';
 import { readLanguage } from '../language.js';
 import { type Ctx, type EarlyCtx, type Io } from './context.js';
@@ -29,8 +29,8 @@ function specGreen(args: string[], ctx: { root: string; loadPlan: () => Plan; co
   const lot = plan.lot(lotId);
   if (lot.status === 'todo') throw new RafError(`${lotId} n'est pas commencé (todo) : il n'a rien livré dont l'acceptation puisse passer au vert`);
   const repo = gitRoot(ctx.root) ?? ctx.root;
-  const config = readOrchestrateConfig(ctx.configPath);
-  if (!config.accept) throw new RafError(`orchestrate.accept absent de ${ctx.configPath} : sans la commande dédiée, il n'y a rien à lancer pour ${lotId}`);
+  const config = readPorteConfig(ctx.configPath);
+  if (!config.accept) throw new RafError(`porte.accept absent de ${ctx.configPath} : sans la commande dédiée, il n'y a rien à lancer pour ${lotId}`);
   const json = findAcceptation(repo, config.spec.dir, lotId);
   if (!json) throw new RafError(`${lotId} : aucune acceptation sous ${config.spec.dir} (le lot n'a pas passé l'étape accept)`);
   const doc = parseAcceptation(readFileSync(join(repo, json), 'utf8'));
@@ -44,7 +44,7 @@ function specGreen(args: string[], ctx: { root: string; loadPlan: () => Plan; co
   const dirty = git(repo, ['status', '--porcelain', '-z', '--', ...doc.fichiers]).split('\0').filter(Boolean).map((l) => l.slice(3));
   if (dirty.length) throw new RafError(`${lotId} : test(s) listé(s) modifié(s) sans être commités : ${dirty.join(', ')} — les commiter (en citant ${lotId}) avant de poser vert: true`);
   const { runs, orphans } = runAcceptation(repo, json, config.accept);
-  if (orphans.length) throw new RafError(`fichiers listés dans ${json} sous la racine d'aucune commande de orchestrate.accept : ${orphans.join(', ')}`);
+  if (orphans.length) throw new RafError(`fichiers listés dans ${json} sous la racine d'aucune commande de porte.accept : ${orphans.join(', ')}`);
   const failed = runs.filter((r) => r.code !== 0);
   if (failed.length) {
     io.err(`${lotId} : tests d'acceptation encore rouges (${failed.map((r) => `${r.command}, code ${r.code}`).join(' ; ')}), ${json} ${mode.reste}`);
@@ -94,7 +94,7 @@ function specReseal(args: string[], reason: string | undefined, porteur: string 
   const plan = ctx.loadPlan();
   const lot = plan.lot(lotId);
   const repo = gitRoot(ctx.root) ?? ctx.root;
-  const dir = readOrchestrateConfig(ctx.configPath).spec.dir;
+  const dir = readPorteConfig(ctx.configPath).spec.dir;
   const json = findAcceptation(repo, dir, lotId);
   // Un lot livré (acceptation verte) se rescelle pour un test instable dont le contrat ne change pas : le lot en cours qui porte la correction est nommé (--porteur) et cité dans le commit.
   const livre = lot.status !== 'doing' && !!json && ((a) => typeof a !== 'string' && a.vert)(parseAcceptation(readFileSync(join(repo, json), 'utf8')));

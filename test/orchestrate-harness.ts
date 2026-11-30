@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { ClaudeFn, LaunchOpts } from '../src/orchestrate/launch.js';
+import type { ClaudeFn, LaunchOpts } from '../src/session-claude/launch.js';
 
 const sample = JSON.parse(readFileSync(new URL('./fixtures/claude-result.sample.json', import.meta.url), 'utf8'));
 

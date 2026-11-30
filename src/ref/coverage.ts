@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import type { Io } from '../cli/context.js';
 import { RafError, type Lot, type Plan } from '../plan.js';
-import { isProgramNote } from '../orchestrate/decisions.js';
+import { isProgramNote } from '../notes-programme.js';
 import { fichesDuDossier } from '../spec.js';
 import { checkInventaire, readInventaire, TYPES } from './check.js';
 

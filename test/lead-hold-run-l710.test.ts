@@ -2,8 +2,8 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
-import { liveRuns, runNamedBy } from '../src/orchestrate/registry.js';
-import { slotsLine } from '../src/orchestrate/status.js';
+import { liveRuns, runNamedBy } from '../src/registre/registry.js';
+import { slotsLine } from '../src/registre/status.js';
 import { dead, reap, writeRun } from './creneaux-libres-commun-l598.js';
 import { tempDir } from './helpers.js';
 

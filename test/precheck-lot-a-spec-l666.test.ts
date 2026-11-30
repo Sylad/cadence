@@ -16,6 +16,6 @@ describe('L666 — le precheck d\'un lot à étape de spec', () => {
     expect(plat('docs/orchestrate-cycle.md')).toMatch(/spec step[^.]*pre-check|pre-check[^.]*spec step/i);
     expect(plat('docs/concepts.md')).toMatch(/spec step[^.]*precheck|precheck[^.]*spec step/i);
     expect(plat('CHANGELOG.md')).toMatch(/L666[^\n]*spec step/);
-    expect(plat('src/orchestrate/state.ts')).not.toContain('jamais à une reprise ni à une correction');
+    expect(plat('src/decision-constat.ts')).not.toContain('jamais à une reprise ni à une correction');
   });
 });

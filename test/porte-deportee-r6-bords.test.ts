@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readOrchestrateConfig, readVerifyConfig } from '../src/config.js';
+import { readPorteConfig, readVerifyConfig } from '../src/config.js';
 import { verdictFor } from '../src/gate-verdict.js';
 
 import { verifyGate } from '../src/verify-gate.js';
@@ -33,7 +33,7 @@ const marks = (p: Proj) => (existsSync(p.mark) ? readFileSync(p.mark, 'utf8').sp
 async function gate(p: Proj) {
   const lines: string[] = [];
   const cfg = join(p.repo, 'cadence.yaml');
-  const code = await verifyGate({ repo: p.repo, sha: p.sha, config: readOrchestrateConfig(cfg), verify: readVerifyConfig(cfg), env: p.remote.env, out: (l) => lines.push(l) });
+  const code = await verifyGate({ repo: p.repo, sha: p.sha, config: readPorteConfig(cfg), verify: readVerifyConfig(cfg), env: p.remote.env, out: (l) => lines.push(l) });
   return { code, text: lines.join('\n'), lines };
 }
 const HOST = '  gate:\n    host: machine\n    install: mkdir -p node_modules\n';

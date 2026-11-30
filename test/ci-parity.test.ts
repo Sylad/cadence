@@ -3,9 +3,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { Plan } from '../src/plan.js';
-import { ciParityGaps, ciParityText } from '../src/orchestrate/ci-parity.js';
+import { ciParityGaps, ciParityText } from '../src/porte/ci-parity.js';
 
-import { readOrchestrateConfig, readVerifyConfig } from '../src/config.js';
+import { readPorteConfig, readVerifyConfig } from '../src/config.js';
 import { verifyGate } from '../src/verify-gate.js';
 import { git } from './orchestrate-harness.js';
 import { tempDir } from './helpers.js';
@@ -111,8 +111,8 @@ describe('parité porte ↔ CI (L499)', () => {
     const text = ciParityText({ command: 'npx playwright test', workflow: 'ci.yml' });
     expect(text).toContain('npx playwright test');
     expect(text).toContain('ci.yml');
-    expect(text).toContain('orchestrate.test');
-    expect(text).toContain('orchestrate.build');
+    expect(text).toContain('porte.test');
+    expect(text).toContain('porte.build');
   });
 
   const E2E = { '.github/workflows/ci.yml': WF('      - run: npx playwright test\n') };
@@ -121,7 +121,7 @@ describe('parité porte ↔ CI (L499)', () => {
     const repo = project(E2E, 'orchestrate:\n  test: "true"\nverify:\n  inPlace: false\n');
     const cfg = join(repo, 'cadence.yaml');
     const lines: string[] = [];
-    const code = await verifyGate({ repo, sha: git(repo, 'rev-parse', 'HEAD'), config: readOrchestrateConfig(cfg), verify: readVerifyConfig(cfg), out: (l) => lines.push(l) });
+    const code = await verifyGate({ repo, sha: git(repo, 'rev-parse', 'HEAD'), config: readPorteConfig(cfg), verify: readVerifyConfig(cfg), out: (l) => lines.push(l) });
     expect(code).toBe(0);
     const at = lines.findIndex((l) => l.includes('npx playwright test'));
     expect(at).toBeGreaterThanOrEqual(0);

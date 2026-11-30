@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { failedTests, hasUnnamedFailure } from '../src/orchestrate/baseline.js';
+import { failedTests, hasUnnamedFailure } from '../src/porte/baseline.js';
 
 describe('failedTests : les tests en échec lus dans la sortie du lanceur', () => {
   it('vitest : une ligne FAIL par test, durées et couleurs écartées', () => {

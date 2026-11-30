@@ -2,18 +2,18 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { OrchestrateConfig, VerifyConfig } from './config.js';
+import type { PorteConfig, VerifyConfig } from './config.js';
 import { recordVerdict } from './gate-verdict.js';
 import { onTermination } from './proc.js';
 import { sharedStateDir } from './state.js';
 import { holdRepo, namedFiles, uncommittedFiles } from './repo-held.js';
-import { activeLock, REPO_LOCK } from './orchestrate/lock.js';
-import { failedTests, hasUnnamedFailure, unloadedSuites } from './orchestrate/baseline.js';
-import { TEST_WORKERS_ENV, testWorkersFrom } from './orchestrate/workers.js';
-import { configuredCap } from './orchestrate/status.js';
-import { gateLabel, gateReplayable, gateUnnamed, replayGate, runGate, type GateTest } from './orchestrate/gate-parts.js';
-import { copyDeps, git, gitFailure, ignoredDeps, isCopiedDep } from './orchestrate/worktree.js';
-import { reportCiParity } from './orchestrate/ci-parity.js';
+import { activeLock, REPO_LOCK } from './porte/lock.js';
+import { failedTests, hasUnnamedFailure, unloadedSuites } from './porte/baseline.js';
+import { TEST_WORKERS_ENV, testWorkersFrom } from './porte/workers.js';
+import { configuredCap } from './registre/status.js';
+import { gateLabel, gateReplayable, gateUnnamed, replayGate, runGate, type GateTest } from './porte/gate-parts.js';
+import { copyDeps, git, gitFailure, ignoredDeps, isCopiedDep } from './porte/worktree.js';
+import { reportCiParity } from './porte/ci-parity.js';
 import { tryRemote } from './verify-gate-remote.js';
 import { GATE_TIMEOUT_MS, type Ran } from './remote-gate.js';
 import { environnementPerime, ignorerPerime, lignesPerime } from '../scripts/environnement-porte.mjs';
@@ -82,7 +82,7 @@ export interface GateCtx {
   /** Racine du dépôt vivant : ses dépendances non suivies (node_modules, .venv) sont copiées dans le worktree (`copyDeps`). */
   repo: string;
   sha: string;
-  config: OrchestrateConfig;
+  config: PorteConfig;
   /** Clé `verify:` de cadence.yaml (L389) : où jouer la porte (défaut : `{}`, au mieux selon l'état de l'arbre principal). */
   verify?: VerifyConfig;
   out: (line: string) => void;
@@ -164,7 +164,7 @@ export async function verifyGate(ctx: GateCtx): Promise<number> {
  * `cmd` est le libellé de l'étape ; `gate` ce qui est joué : pour des parties (L512), chacune dans son dossier.
  * Les étapes et leur ordre viennent de scripts/etapes-porte.mjs, la même lecture que la porte de `cadence run` (L786, revue r1 M1).
  */
-function gateSteps(config: OrchestrateConfig): Step[] {
+function gateSteps(config: PorteConfig): Step[] {
   return (lireEtapes(config).etapes ?? []).map((e) => ({ name: e.nom, cmd: e.nom === 'tests' ? gateLabel(e.porte) : (e.porte as string), gate: e.porte }));
 }
 
@@ -178,7 +178,7 @@ function liveWaveOf(repo: string): string | null {
 }
 
 /** Les dépendances non suivies copiées dans la copie jetable : `orchestrate.worktreeDeps` (celles absentes de l'arbre principal sont dites), sinon les node_modules et le .venv. */
-async function copyGateDeps(repo: string, dir: string, config: OrchestrateConfig): Promise<{ copied: string[]; missing: string[] }> {
+async function copyGateDeps(repo: string, dir: string, config: PorteConfig): Promise<{ copied: string[]; missing: string[] }> {
   if (!config.worktreeDeps) {
     // Seules les dépendances sont copiées ; les autres dossiers ignorés (données, .env) ne sont ni copiés ni reliés (L455) : un lien rendrait à un test qui compare des chemins par realpath l'arbre principal.
     return { copied: await copyDeps(repo, dir, ignoredDeps(repo).filter(isCopiedDep)), missing: [] };
@@ -194,7 +194,7 @@ async function playGate(ctx: GateCtx): Promise<number> {
   const base = ctx.env ?? process.env;
   const env = { ...base, [TEST_WORKERS_ENV]: String(testWorkersFrom(base, ctx.cores ?? availableParallelism(), configuredCap(base))) };
   if (allSteps.length === 0) {
-    out('verify --gate : ni orchestrate.test ni orchestrate.build déclarés dans cadence.yaml — rien à rejouer');
+    out('verify --gate : ni porte.test ni porte.build déclarés dans cadence.yaml — rien à rejouer');
     return 2;
   }
   // L499 : ce que la CI joue et que la porte ne joue pas, dit avant le verdict.
@@ -281,7 +281,7 @@ async function playGate(ctx: GateCtx): Promise<number> {
  */
 type Step = { name: string; cmd: string; gate: GateTest };
 
-async function runSteps(steps: Step[], exec: (cmd: string) => Promise<Ran>, out: (line: string) => void, config: OrchestrateConfig, short: string): Promise<{ code: number; summary: string }> {
+async function runSteps(steps: Step[], exec: (cmd: string) => Promise<Ran>, out: (line: string) => void, config: PorteConfig, short: string): Promise<{ code: number; summary: string }> {
   let red = 0;
   for (const step of steps) {
     const r = await runGate(exec, step.gate);
@@ -315,7 +315,7 @@ async function runSteps(steps: Step[], exec: (cmd: string) => Promise<Ran>, out:
     for (const n of still) out(`  - ${n}`);
     for (const n of unloaded) out(`  - ${n} (ne se charge pas)`);
     // Un rejeu a eu lieu : dire lequel, pour qu'un rejeu en échec pour une autre raison qu'un vrai rouge (commande cassée, aucun test exécuté) ne passe pas pour une confirmation du rouge.
-    if (replays.length) out(`  rejeu seul (orchestrate.testReplay) : ${replays.length} rejeu(x), dernier code ${replays[replays.length - 1]} — ${names.length - still.length} test(s) confirmé(s) vert(s) sur ${names.length} ; un rejeu en échec ou sans test exécuté ne prouve rien`);
+    if (replays.length) out(`  rejeu seul (porte.testReplay) : ${replays.length} rejeu(x), dernier code ${replays[replays.length - 1]} — ${names.length - still.length} test(s) confirmé(s) vert(s) sur ${names.length} ; un rejeu en échec ou sans test exécuté ne prouve rien`);
     if (unstable.length) {
       out(`  ${unstable.length} autre(s) test(s) rouge(s) sous charge, verts rejoués seuls (instables sous charge) :`);
       for (const n of unstable) out(`    - ${n}`);

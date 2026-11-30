@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { VagueSurDisque } from './vague-sur-disque.js';
-import { baseBranchOf, keptTrees, unintegratedCommits } from '../src/orchestrate/worktree.js';
+import { baseBranchOf, keptTrees, unintegratedCommits } from '../src/porte/worktree.js';
 import { lotBranch, lotTreeDir } from './etat-de-vague.js';
 import { brancheDeLot } from './montage-sans-vague.js';
 import { git } from './orchestrate-harness.js';

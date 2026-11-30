@@ -1,18 +1,18 @@
 import { atom, read, update } from 'claude-code'
 import type { ClientProps, ElementConstructor, EngineInterface, Register, RenderChildren, ThemeKey, Timer } from 'claude-code'
 
-import type { AgentsSummary, CommandInfo, LeadHold, LiveRun, LotsNotice, ModelsSummary, ShownRun, Usage, Wave, WaveLot } from '../types'
+import type { AgentsSummary, CommandInfo, LeadHold, LiveRun, LotsNotice, ModelsSummary, ShownRun, Usage, Wave } from '../types'
 import { BANC_READER, CONTEXT_WRITER, COLLECTOR, QUOTA_WRITER, DEFAULT_CAP, DELIVERIES, LAST_DELIVERIES, LAUNCH_FOLDER, PLAN_STAMPS, parseCollected } from './collect'
 import { bancDetail, bancLine, enCoursLine, readBanc, readEnCours } from './banc'
 import { buildDecisions, decisionsOf, parseDeliveries } from './decisions'
 import { buildDeliveries, deliveriesHeight, deliveriesOf, parseLastDeliveries } from './deliveries'
-import { buildSpend, parseTypical, spendHeight, spendOf } from './spend'
-import { ago, attributeTurn, bar, closeLine, colorOfLot, colorOfPercent, commandLabel, commandsText, commonProject, endedCommands, endedOwners, fit, expiredHolds, expiredHoldText, fitSegments, historyLine, holdAlive, holdText, isInside, k, launchFolder, limitLabel, isWaveShown, liveHolds, lotCells, lotCounts, modelsText, notifiedEnd, parseAmbiguous, RESET_BACK, colorOfRun, isRunLive, runCells, RUNS_SHOWN, shortModel, slotsLine, splitCommands, staleHoldText, startedCommand, stoppedTask, tourDue, tourFolder, trackCommand, untilReset, waveSignature, wavePercent, waveSessions, waveStatusFr, withoutIds } from './format'
+import { buildSpend, spendHeight, spendOf } from './spend'
+import { attributeTurn, bar, closeLine, colorOfLot, colorOfPercent, commandLabel, commandsText, endedCommands, endedOwners, fit, expiredHolds, expiredHoldText, fitSegments, historyLine, holdAlive, holdText, isInside, k, launchFolder, limitLabel, liveHolds, modelsText, notifiedEnd, parseAmbiguous, RESET_BACK, colorOfRun, isRunLive, runCells, RUNS_SHOWN, shortModel, slotsLine, splitCommands, staleHoldText, startedCommand, stoppedTask, tourDue, trackCommand, untilReset, withoutIds } from './format'
 
 import { lotRow } from './lot-row'
 import { CEDENT, lignesDuBloc, partage } from './partage'
 import type { Bloc } from './partage'
-import { besoinArbre, buildPanel, ellipsize, horsVue, foldText, foldWave, isFolded, moreKey, moreText, movedText, parseLotsBoard, parseMoveAsk, parseProjectMoveAsk, parseToggleAsk, planMove, priorityArgv, projectDetail, projectProgress, projectDir, projectsOf, rankerOf, readTime, refusalReason, stampsSignature, waveLotsOf } from './lots'
+import { besoinArbre, buildPanel, ellipsize, horsVue, isFolded, moreKey, moreText, movedText, parseLotsBoard, parseMoveAsk, parseProjectMoveAsk, parseToggleAsk, planMove, priorityArgv, projectDetail, projectProgress, projectDir, projectsOf, rankerOf, readTime, refusalReason, stampsSignature, waveLotsOf } from './lots'
 import type { PanelLot } from './lots'
 
 const PLUGIN = 'cadence-hud'
@@ -32,8 +32,11 @@ const commands = atom({ plugin: 'cadence-hud', key: 'commands' } as const, [])
 const owners = atom({ plugin: 'cadence-hud', key: 'commandOwners' } as const, {})
 const info = atom({ plugin: 'cadence-hud', key: 'commandInfo' } as const, {})
 const models = atom({ plugin: 'cadence-hud', key: 'models' } as const, { byModel: {}, usdSeen: 0 })
-const waves = atom({ plugin: 'cadence-hud', key: 'waves' } as const, [])
-const endedWaves = atom({ plugin: 'cadence-hud', key: 'endedWaves' } as const, [])
+/**
+ * L855 (retrait des vagues R6) : le collecteur ne lit plus les vagues (aucune ne tourne depuis L850). La bande n'en montre plus ; le panneau des lots garde, pour
+ * l'instant, ses entrées de vague (lots en cours de vague, dépense par lot de vague), qu'il reçoit vides.
+ */
+const AUCUNE_VAGUE: readonly Wave[] = []
 const leadHolds = atom({ plugin: 'cadence-hud', key: 'leadHolds' } as const, [])
 const liveRuns = atom({ plugin: 'cadence-hud', key: 'liveRuns' } as const, [])
 /** Les runs de cadence run à montrer avec leur état (L687). */
@@ -114,28 +117,6 @@ const onlyBooleans = (v: Record<string, unknown>): Record<string, boolean> => Ob
 /** Garde le dernier mot du panneau sur un déplacement (fait, sans effet, ou refusé avec sa raison) : il s'affiche sous le titre. */
 const say = ($: EngineInterface, text: string, kind: LotsNotice['kind']): Promise<void> => update($, lotsNotice, () => ({ text, kind }) satisfies LotsNotice).then(() => undefined)
 
-/**
- * Le dossier interrogé par `cadence lead tour` (L547) : le dossier à `priority:` qui englobe le cwd de la première vague (vivante, sinon la dernière finie), à défaut ce cwd ;
- * sans vague, le dossier de la session. `cache` retient la réponse du résolveur par cwd (un échec n'est pas retenu).
- */
-const tourDir = async ($: EngineInterface, waves: readonly Wave[], sessionCwd: string | undefined, cache: Map<string, Promise<string>>): Promise<string | null> => {
-  const cwd = waves[0]?.cwd
-  if (!cwd) return tourFolder(waves, sessionCwd)
-  const known = cache.get(cwd)
-  if (known) return known
-  // la promesse est retenue avant l'await : des lectures concurrentes du même cwd partagent un seul python3
-  const asking = (async () => {
-    const r = await $.process.run(['python3', '-I', '-c', LAUNCH_FOLDER, cwd], { timeoutMs: 4_000 }).catch(() => undefined)
-    if (!r || r.exitCode !== 0) {
-      cache.delete(cwd)
-      return cwd
-    }
-    return launchFolder(r.stdout, cwd)
-  })()
-  cache.set(cwd, asking)
-  return asking
-}
-
 export const register: Register = on => {
   let timer: Timer | undefined
   let isRefreshing = false
@@ -153,8 +134,6 @@ export const register: Register = on => {
   let boardGen = 0
   // Une relecture demandée pendant qu'une autre est en vol : à relancer à la fin de celle-ci
   let tourAgain = false
-  // L547 : par cwd de vague, le dossier à priority: qui l'englobe (un seul python3 par dossier) ; vidé au démarrage de la session
-  const waveFolders = new Map<string, Promise<string>>()
 
   on('session.start', async ($, e, next) => {
     // Le dossier du tableau est celui de lancement, pas le dossier courant du shell : un cd du lead dans un sous-projet
@@ -165,7 +144,6 @@ export const register: Register = on => {
       sessionCwd = r && r.exitCode === 0 ? launchFolder(r.stdout, e.cwd) : e.cwd
     }
     tourSignature = undefined
-    waveFolders.clear()
     // Une session démarre sans commande d'arrière-plan ; un rechargement à chaud du mod aussi (il refait session.start) :
     // le compte repart de zéro plutôt que de garder des identifiants dont la fin ne reviendra jamais (vu 08-10 : « 3 cmd »).
     await update($, commands, () => [])
@@ -226,17 +204,15 @@ export const register: Register = on => {
           names: live.map(a => a.name ?? a.type),
         }
 
-        let found: Wave[] = []
         let foundHolds: LeadHold[] = []
         let foundRuns: LiveRun[] = []
         let foundShown: ShownRun[] = []
         let foundCap = DEFAULT_CAP
         let foundSetting = DEFAULT_CAP
-        let foundEnded: Wave[] = []
         let problem: string | null = null
         if (collected.exitCode === 0) {
           try {
-            ;({ waves: found, holds: foundHolds, runs: foundRuns, shownRuns: foundShown, cap: foundCap, capSetting: foundSetting, ended: foundEnded } = parseCollected(collected.stdout))
+            ;({ holds: foundHolds, runs: foundRuns, shownRuns: foundShown, cap: foundCap, capSetting: foundSetting } = parseCollected(collected.stdout))
           } catch (err) {
             problem = `collecteur illisible : ${String(err).slice(0, 60)}`
           }
@@ -262,8 +238,6 @@ export const register: Register = on => {
         }
         await update($, usage, () => nextUsage)
         await update($, agents, () => summary)
-        await update($, waves, () => found)
-        await update($, endedWaves, () => foundEnded)
         await update($, leadHolds, () => foundHolds)
         await update($, liveRuns, () => foundRuns)
         await update($, shownRuns, () => foundShown)
@@ -274,10 +248,10 @@ export const register: Register = on => {
         await update($, slotSetting, () => foundSetting)
         await update($, error, () => problem)
         await update($, now, () => at)
-        // L719 : le tour (plusieurs secondes par appel) ne nourrit que le panneau des lots et le repli des lots clos des vagues de la bande (L609) :
-        // panneau fermé et aucune vague dans la bande, il n'est pas lancé ; l'ouverture du panneau le relit tout de suite (readTourNow).
-        if (open || found.length > 0) void refreshProjects(found, at)
-        void refreshDeliveries(found)
+        // L719 : le tour (plusieurs secondes par appel) ne nourrit que le panneau des lots : panneau fermé, il n'est pas lancé ; l'ouverture du panneau le relit
+        // tout de suite (readTourNow). L855 : plus de vague dans la bande, plus de repli de ses lots clos (L609) à nourrir.
+        if (open) void refreshProjects(at)
+        void refreshDeliveries()
         // le banc de cadence 2 (Task 16) : un fichier lu, aucune commande cadence ; une sortie illisible garde les passages d'avant
         const bench = await $.process.run(['python3', '-I', '-c', BANC_READER], { timeoutMs: 4_000 }).catch(() => undefined)
         if (bench?.exitCode === 0) {
@@ -295,8 +269,8 @@ export const register: Register = on => {
 
     // Les livraisons (L412, L415) : lues tant que le panneau des lots est ouvert, à chaque rafraîchissement (quelques `stat` par projet) : les échecs pour « ce qui attend une décision »,
     // la dernière de chaque projet pour son bloc ; un journal illisible n'en montre aucune.
-    const refreshDeliveries = async (found: Wave[]) => {
-      const folder = await tourDir($, found, sessionCwd, waveFolders)
+    const refreshDeliveries = async () => {
+      const folder = sessionCwd ?? null
       if (!folder || !(await isLotsOpen($))) return
       const [failed, latest] = await Promise.all([
         $.process.run(['python3', '-I', '-c', DELIVERIES, folder], { timeoutMs: 4_000 }).then(r => (r.exitCode === 0 ? parseDeliveries(r.stdout) : []), () => []),
@@ -310,11 +284,11 @@ export const register: Register = on => {
     // ou qu'une vague est dans la bande (L719). Il nourrit le panneau des lots (L401) et, dans la bande, seulement le repli des lots que le plan dit clos (L609) ;
     // l'avancement des projets n'est plus dans la bande (D-1). Hors de refresh() (un `cadence` lent ne retarde pas la bande) et sans effet sur `error` :
     // cadence absent = pas de tableau, les lots des vagues restent ouverts. Tant que le panneau est ouvert, la date de modification des plans fait aussi relire.
-    const refreshProjects = async (found: Wave[], at: number) => {
-      const folder = await tourDir($, found, sessionCwd, waveFolders)
+    const refreshProjects = async (at: number) => {
+      const folder = sessionCwd ?? null
       if (isTouring || !folder) return
       const stamps = (await isLotsOpen($)) ? await $.process.run(['python3', '-I', '-c', PLAN_STAMPS, folder], { timeoutMs: 4_000 }).then(r => (r.exitCode === 0 ? stampsSignature(r.stdout) : ''), () => '') : ''
-      const signature = stamps ? `${waveSignature(found)}#${stamps}` : waveSignature(found)
+      const signature = stamps
       if (isTouring || !tourDue(tourSignature, tourAt, signature, at)) return
       isTouring = true
       tourSignature = signature
@@ -328,14 +302,7 @@ export const register: Register = on => {
         await update($, lotsFailed, () => false)
         await update($, lotsAt, () => at)
         boardGen = gen
-        // le temps habituel d'un lot (L414) ne sert qu'aux lots en cours : sans vague vivante, pas de lecture ; une lecture qui échoue garde la précédente.
-        // Il se lit dans le cwd de la vague vivante, où elle écrit son journal (`<cwd>/.cadence/runs`), pas dans le dossier du tour (L547) :
-        // le dossier à `priority:` au-dessus n'a pas forcément de journal, et le sien serait celui d'autres vagues.
-        const journal = found.find(w => w.live)?.cwd
-        if (journal) {
-          const perf = await $.process.run(['cadence', 'perf', journal, '--json'], { timeoutMs: 20_000 }).catch(() => null)
-          if (perf && perf.exitCode === 0) await update($, lotsTypical, () => parseTypical(perf.stdout))
-        }
+        // L855 : le temps habituel d'un lot (L414) se lisait dans le journal de la vague vivante ; sans vague, il n'est plus lu (le panneau n'a plus de lot de vague en cours).
       } catch {
         // cadence absent, sortie illisible, délai dépassé : la bande et le panneau gardent le dernier tableau lu.
         // Le délai (20 s) peut tomber après le déchargement du module (rechargement du mod, fin de session) : l'état n'est plus à lui,
@@ -357,8 +324,7 @@ export const register: Register = on => {
         tourAgain = true
         return
       }
-      const [found, at] = await Promise.all([read($, waves), $.clock.now()])
-      await refreshProjects(found, at)
+      await refreshProjects(await $.clock.now())
     }
 
     timer?.cancel()
@@ -469,19 +435,17 @@ export const register: Register = on => {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey || (await read($, isHidden))) return next(e)
 
-    const [u, a, cmds, cmdInfo, m, allWaves, problem, at, allHolds, runs, cap, board, bench, running, allShownRuns, paneOpen, setting] = await Promise.all([
+    const [u, a, cmds, cmdInfo, m, problem, at, allHolds, runs, cap, bench, running, allShownRuns, paneOpen, setting] = await Promise.all([
       read($, usage),
       read($, agents),
       read($, commands),
       read($, info),
       read($, models),
-      read($, waves),
       read($, error),
       read($, now),
       read($, leadHolds),
       read($, liveRuns),
       read($, slotCap),
-      read($, lotsBoard),
       read($, banc),
       read($, enCours),
       read($, shownRuns),
@@ -494,10 +458,9 @@ export const register: Register = on => {
     // des projets, panneau ouvert ou fermé : il est dans le panneau, à côté de chaque projet de l'ordre des projets.
     const benchLine = paneOpen ? null : bancLine(bench, at)
     const runningLine = enCoursLine(running, at)
-    const w = allWaves.filter(wave => isWaveShown(wave, at))
     const holds = liveHolds(allHolds, at)
     const lateHolds = expiredHolds(allHolds, at)
-    if (u === null && w.length === 0 && problem === null && holds.length === 0 && runs.length === 0 && allShownRuns.length === 0 && lateHolds.length === 0 && !benchLine && !runningLine) return next(e)
+    if (u === null && problem === null && holds.length === 0 && runs.length === 0 && allShownRuns.length === 0 && lateHolds.length === 0 && !benchLine && !runningLine) return next(e)
 
     const ambiguous = parseAmbiguous(await $.env.get('CADENCE_HUD_AMBIGUOUS'))
     const { Box, Text } = $.ui.resolve(e)
@@ -633,120 +596,6 @@ export const register: Register = on => {
       </Text>
     )
 
-    const waveRows = w.map(wave => {
-      const percent = wavePercent(wave)
-      if (!wave.live) {
-        const project = commonProject(wave)
-        // L601 : « prêt » est l'état de la vague ; un lot que le plan dit clos se compte comme dans la vague vivante et le panneau (L609), pas « prêt »
-        const { open, livres, clos } = foldWave(board, wave.lots)
-        const summary = [open.length > 0 ? lotCounts({ ...wave, lots: open }) : '', foldText(livres, clos)].filter(Boolean).join(' · ')
-        return (
-          <Text key={`wave-${wave.id}`} color="subtle" wrap="truncate-end">
-            ⟳ {project ? `${project} · ` : ''}
-            {wave.id} {waveStatusFr(wave.status)} {ago(wave.ended, at)}
-            {summary && (
-              <Text color="subtle">
-                {sep}
-                {summary}
-              </Text>
-            )}
-          </Text>
-        )
-      }
-      const sessions = waveSessions(wave)
-      const project = commonProject(wave)
-      const label = (lot: WaveLot) => (project ? lot.lot : `${lot.project}:${lot.lot}`)
-      // L609 : le plan l'emporte sur la vague (même critère que le panneau des lots) : un lot clos au plan n'est plus une ligne, il se compte
-      const { open, livres, clos } = foldWave(board, wave.lots)
-      const active = open.filter(l => l.status !== 'queued')
-      const queued = open.filter(l => l.status === 'queued')
-      const cells = active.map(lot => {
-        const c = lotCells(lot, at)
-        return { lot, label: label(lot), status: c.status, detail: c.detail }
-      })
-      const lotWidth = Math.max(0, ...cells.map(c => c.label.length))
-      const statusWidth = Math.max(0, ...cells.map(c => c.status.length), queued.length > 0 ? 'en attente'.length : 0)
-      const detailWidth = Math.max(0, ...cells.map(c => c.detail.length))
-      const titleWidth = Math.max(0, width - 2 - lotWidth - 2 - statusWidth - (detailWidth > 0 ? detailWidth + 2 : 0) - 2)
-
-      return (
-        <Box key={`wave-${wave.id}`} flexDirection="column">
-          <Text wrap="truncate-end">
-            <Text color="claude" bold>
-              ⟳ {project ? `${project} · ` : ''}
-              {wave.id} {waveStatusFr(wave.status)}
-            </Text>
-            {sep}
-            <Text dimColor>budget </Text>
-            <Text color={colorOfPercent(percent)} bold>
-              {bar(percent)} {pct(percent)}
-            </Text>
-            <Text dimColor>
-              {' '}
-              {k(wave.consumed)}/{k(wave.budget)}
-            </Text>
-            {sep}
-            <Text dimColor>
-              {sessions} session{sessions > 1 ? 's' : ''}
-              {wave.cap ? `/${wave.cap}` : ''}
-            </Text>
-          </Text>
-          {/* L592 (R8) : les colonnes id, état et détail ont une largeur MINIMALE (minWidth), celle du plus long texte en cellules, jamais une largeur fixe : la Box est mesurée en cellules
-              de la métrique monospace de la surface, or la police de l'app de bureau est proportionnelle — « L584 » y débordait de ses 4 cellules et truncate-end le rendait « L5… »
-              (capture de Sylvain du 04-11). Avec un minimum, la Box grandit de la fraction qui manque au lieu de couper l'id ; sur le terminal (monospace) rien ne change */}
-          {cells.map(c => (
-            <Box key={`${c.lot.project}:${c.lot.lot}`} flexDirection="row">
-              <Box minWidth={2 + lotWidth} paddingLeft={2} flexShrink={0}>
-                <Text wrap="truncate-end" bold color={c.lot.status === 'question' || c.lot.status === 'failed' ? colorOfLot(c.lot.status) : 'text'}>
-                  {c.label}
-                </Text>
-              </Box>
-              <Box minWidth={2 + statusWidth} paddingLeft={2} flexShrink={0}>
-                <Text wrap="truncate-end" color={colorOfLot(c.lot.status)} bold={c.lot.status === 'question'}>
-                  {c.status}
-                </Text>
-              </Box>
-              {detailWidth > 0 && (
-                <Box minWidth={2 + detailWidth} paddingLeft={2} flexShrink={0}>
-                  <Text wrap="truncate-end" dimColor={c.lot.status !== 'question'} color={c.lot.status === 'question' ? 'warning' : undefined}>
-                    {c.detail}
-                  </Text>
-                </Box>
-              )}
-              <Box flexGrow={1} flexShrink={1} width={titleWidth + 2} paddingLeft={2}>
-                <Text wrap="truncate-end" color="subtle">
-                  {c.lot.title}
-                </Text>
-              </Box>
-            </Box>
-          ))}
-          {queued.length > 0 && (
-            <Box flexDirection="row">
-              <Box width={2 + lotWidth} flexShrink={0} />
-              <Box minWidth={2 + statusWidth} paddingLeft={2} flexShrink={0}>
-                <Text wrap="truncate-end" color="subtle">
-                  en attente
-                </Text>
-              </Box>
-              {detailWidth > 0 && <Box width={2 + detailWidth} flexShrink={0} />}
-              <Box flexGrow={1} flexShrink={1} width={titleWidth + 2} paddingLeft={2}>
-                <Text wrap="wrap" color="subtle">
-                  {queued.map(label).join(' · ')}
-                </Text>
-              </Box>
-            </Box>
-          )}
-          {livres + clos > 0 && (
-            <Box paddingLeft={2}>
-              <Text wrap="truncate-end" color="subtle">
-                {foldText(livres, clos)}
-              </Text>
-            </Box>
-          )}
-        </Box>
-      )
-    })
-
     // L687 (D-1) : une ligne par run de cadence run, alignée comme les lots d'une vague : dépôt:lot, état, détail (modèle et durée ; coût), titre de la demande.
     // L802 (D-30) : seuls les runs VIVANTS ont leur ligne (RUNS_SHOWN au plus puis « … +N runs ») ; les finis (intégrés, interrompus, en attente d'un geste)
     // passent sur une ligne grise d'historique, sous la réponse à « puis-je fermer ? », au lieu d'être listés à égalité.
@@ -791,9 +640,9 @@ export const register: Register = on => {
       </Box>
     )
 
-    // comme `cadence orchestrate --status` : la ligne des créneaux (sur le plafond appliqué, L802), puis une ligne par session que le lead a inscrite.
+    // comme `cadence lead tour` : la ligne des créneaux (sur le plafond appliqué, L802), puis une ligne par session que le lead a inscrite.
     // Une session échue que rien de vivant ne porte (L802) n'est plus une alerte rouge parmi le travail en cours : elle descend, grise, dans l'historique.
-    const slots = slotsLine(w, holds, cap, runs, setting)
+    const slots = slotsLine(holds, cap, runs, setting)
     const aliveLate = lateHolds.filter(hold => holdAlive(hold, a.names, allShownRuns))
     const staleLate = lateHolds.filter(hold => !holdAlive(hold, a.names, allShownRuns))
     const leadRows = (slots || aliveLate.length > 0) && (
@@ -821,7 +670,7 @@ export const register: Register = on => {
     // tenus par un processus, les sous-agents qui travaillent, les commandes d'arrière-plan en cours, les sessions du lead non échues, le banc en cours.
     const { live: liveCmdIds, stale: staleCmdIds } = splitCommands(cmds, cmdInfo, at)
     const verdict = closeLine(
-      { session: e.props.isWorking, waves: w.filter(wave => wave.live).length, runs: liveShown.length, agents: a.running, commands: liveCmdIds.length, holds: holds.length, bench: !!runningLine },
+      { session: e.props.isWorking, runs: liveShown.length, agents: a.running, commands: liveCmdIds.length, holds: holds.length, bench: !!runningLine },
       staleCmdIds.length,
     )
     const history = historyLine(allShownRuns, at)
@@ -829,7 +678,6 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column">
         {contextRow}
-        {waveRows}
         {runRows}
         {leadRows}
         {/* L716 : le passage en cours est vivant, comme les runs */}
@@ -874,7 +722,7 @@ export const register: Register = on => {
   // tableau lu : tant qu'il est périmé (un `raf move` a réussi, la relecture commencée après lui n'est pas finie — `cadence lead tour` prend plusieurs secondes), on ne juge pas « déjà » : raf tranche.
   on('ui.message', async ($, e, next) => {
     if (e.requestId !== LOTS_PANE) return next(e)
-    const [board, allWaves, at] = await Promise.all([read($, lotsBoard), read($, waves), read($, now)])
+    const [board, at] = await Promise.all([read($, lotsBoard), read($, now)])
     // la bascule des sous-lots d'un lot (L411), postée par la région parce que c'est elle qui reçoit le pointeur et le clavier de ses lignes
     const toggle = parseToggleAsk(e.data, board?.rows ?? [])
     if (toggle) {
@@ -885,7 +733,7 @@ export const register: Register = on => {
     const projectAsk = parseProjectMoveAsk(e.data, board?.rows ?? [])
     if (projectAsk) {
       if (isMoving) return {}
-      const folder = await tourDir($, allWaves, sessionCwd, waveFolders)
+      const folder = sessionCwd ?? null
       if (!folder) {
         await say($, 'dossier des plans inconnu : rien n\'a été déplacé', 'refused')
         return {}
@@ -908,7 +756,7 @@ export const register: Register = on => {
     const ask = parseMoveAsk(e.data)
     const project = board?.rows.find(r => r.project === ask?.project && !r.error)
     if (!ask || !board || !project || isMoving) return {}
-    const plan = planMove(project.lots ?? [], ask, rankerOf(project, waveLotsOf(allWaves, at)), boardGen !== moveGen)
+    const plan = planMove(project.lots ?? [], ask, rankerOf(project, waveLotsOf(AUCUNE_VAGUE, at)), boardGen !== moveGen)
     if (!plan) return {}
     if (plan.kind === 'refused') {
       await say($, plan.reason, 'refused')
@@ -918,7 +766,7 @@ export const register: Register = on => {
       await say($, plan.text, 'unchanged')
       return {}
     }
-    const folder = await tourDir($, allWaves, sessionCwd, waveFolders)
+    const folder = sessionCwd ?? null
     if (!folder) {
       await say($, 'dossier des plans inconnu : rien n\'a été déplacé', 'refused')
       return {}
@@ -942,7 +790,7 @@ export const register: Register = on => {
 
   // Le panneau des lots (L401) : lecture seule, l'arbre des lots non clos de chaque projet du dossier (lead tour --json).
   on('ui.render', { component: 'Pane', requestId: LOTS_PANE }, async ($, e) => {
-    const [board, failed, readAt, allWaves, ended, at, folds, views, notice, deliveries, typical, latest, bench, runsNow] = await Promise.all([read($, lotsBoard), read($, lotsFailed), read($, lotsAt), read($, waves), read($, endedWaves), read($, now), read($, lotsFolds), read($, lotsViews), read($, lotsNotice), read($, lotsDeliveries), read($, lotsTypical), read($, lotsLast), read($, banc), read($, shownRuns)])
+    const [board, failed, readAt, at, folds, views, notice, deliveries, typical, latest, bench, runsNow] = await Promise.all([read($, lotsBoard), read($, lotsFailed), read($, lotsAt), read($, now), read($, lotsFolds), read($, lotsViews), read($, lotsNotice), read($, lotsDeliveries), read($, lotsTypical), read($, lotsLast), read($, banc), read($, shownRuns)])
     const table = $.ui.resolve(e)
     const { Box, Text, Button } = table
     // les surfaces sans région Client (mobile, éditeur) dessinent les lots sans les réordonner
@@ -967,12 +815,11 @@ export const register: Register = on => {
       </Text>
     )
 
-    // « ce qui attend une décision » (L412) : au plus la moitié du corps ; les vagues finies viennent d'`endedWaves` (la bande et l'arbre ne lisent que `waves`),
-    // le tableau lu écarte les décisions dont le lot est clos au plan
+    // « ce qui attend une décision » (L412) : au plus la moitié du corps ; L855 : les livraisons en échec seules (les décisions de vague sont parties avec elles)
     const bodyRows = e.props.scroll.bodyRows
-    const decisions = buildDecisions(decisionsOf(allWaves, deliveries, ended, board), columns, Math.max(3, Math.floor(bodyRows / 2)))
+    const decisions = buildDecisions(decisionsOf(deliveries), columns, Math.max(3, Math.floor(bodyRows / 2)))
     // « lots en cours : budget et durée » (L414), sous les décisions : au plus le quart du corps, décisions et dépenses ensemble au plus la moitié ; un lot en dépassement garde ses deux lignes (spendHeight)
-    const spendRows = spendOf(allWaves, typical, at)
+    const spendRows = spendOf(AUCUNE_VAGUE, typical, at)
     const spend = buildSpend(spendRows, columns, spendHeight(spendRows, bodyRows, decisions.lines.length))
     // « dernière livraison par projet » (L415), sous les dépenses : ce que décisions et dépenses laissent de la moitié du corps
     const deliveryRows = deliveriesOf(latest, board, at)
@@ -988,7 +835,7 @@ export const register: Register = on => {
     // se replient en une ligne, puis cèdent cette ligne, dans cet ordre
     // L687 : les lots que joue un run vivant de cadence run (le dossier de son dépôt fait le projet, comme pour une vague)
     const runLots = runsNow.filter(r => isRunLive(r) && r.lot).map(r => ({ project: r.repo.split('/').filter(Boolean).pop() ?? '', lot: r.lot!, state: r.role === 'attente' ? 'quota' : 'en-cours' }))
-    const panelInput = board && !board.outdated ? { rows: board.rows, columns, waves: waveLotsOf(allWaves, at), folds, views, now: at, runs: runLots } : undefined
+    const panelInput = board && !board.outdated ? { rows: board.rows, columns, waves: waveLotsOf(AUCUNE_VAGUE, at), folds, views, now: at, runs: runLots } : undefined
     const treeNeed = panelInput ? besoinArbre(panelInput, bodyRows) : 1
     const tailles = { decisions: decisions.lines.length, depenses: spend.lines.length, livraisons: shipped.lines.length, banc: benchLines.length }
     const planchers = { depenses: spend.lines.some(l => l.tone === 'warning') ? 1 : 0 }

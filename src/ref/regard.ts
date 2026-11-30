@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PACKAGE_ROOT } from '../orchestrate/snapshot.js';
-import type { Model } from '../orchestrate/launch.js';
+import { PACKAGE_ROOT } from '../session-claude/snapshot.js';
+import type { Model } from '../session-claude/launch.js';
 import type { Decision, Item } from './diff.js';
 import { decodePng, encodePng, type Raster } from './png.js';
 import { sessionDeRef, type SessionRef } from './session.js';
@@ -61,6 +61,8 @@ const POSE = (e: Obj): string => JSON.stringify(Object.fromEntries(Object.entrie
 interface RegardOptions extends Omit<SessionRef, 'agent' | 'brief' | 'schema' | 'model' | 'echec'> {
   seuls: Item[];
   model: Model;
+  /** Le cadence.yaml que le brief cite (`ref measure … --config`). */
+  configPath: string;
 }
 
 type ResultatRegard = { kind: 'ok'; decisions: (Decision | undefined)[]; tokens: number; session: string; questions: string[] } | { kind: 'quota'; message: string };

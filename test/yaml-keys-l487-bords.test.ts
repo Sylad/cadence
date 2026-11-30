@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readHookConfig, readMigrateConfig, readNewsConfig, readOrchestrateConfig, readReferencesConfig, readSessionConfig, readVerifyConfig, readDocsConfig, readPlanConfig } from '../src/config.js';
+import { readHookConfig, readMigrateConfig, readNewsConfig, readPorteConfig, readReferencesConfig, readSessionConfig, readVerifyConfig, readDocsConfig, readPlanConfig } from '../src/config.js';
 import { readPerfConfig } from '../src/perf-config.js';
 import { findLeadDir, readDepth } from '../src/lead.js';
-import { readPriority } from '../src/orchestrate/continue.js';
+import { readPriority } from '../src/tirage.js';
 import { readResources } from '../src/resources.js';
 import { RafError } from '../src/plan.js';
 import { tempDir } from './helpers.js';
@@ -51,10 +51,10 @@ describe('L487 — bords des appelants de readYamlKey / readYamlFile', () => {
   }
 
   it('orchestrate : fichier absent, vide ou liste rend les défauts', () => {
-    const a = readOrchestrateConfig(yamlIn().file);
-    expect(readOrchestrateConfig(yamlIn('').file)).toEqual(a);
-    expect(readOrchestrateConfig(yamlIn('- x\n').file)).toEqual(a);
-    expect(a.timeouts.work).toBe(45 * 60_000);
+    const a = readPorteConfig(yamlIn().file);
+    expect(readPorteConfig(yamlIn('').file)).toEqual(a);
+    expect(readPorteConfig(yamlIn('- x\n').file)).toEqual(a);
+    expect(a).toEqual({ prodAccess: false, spec: { dir: 'docs/specs' } });
   });
 
   it('docs : fichier absent/vide/liste → sync vide ; illisible → RafError', () => {

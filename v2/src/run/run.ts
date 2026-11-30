@@ -23,7 +23,7 @@ import { environnementPerime, ignorerPerime, lignesPerime } from '../../../scrip
 import { commandesDeRegeneration, regenerer, retirerRegenerations, TRAILER_REGENERATION } from './regenerer.js';
 import { avecRefusCadence, commandesNommees, interditsDuRun, leverPourCadence } from '../../../scripts/commandes-du-brief.mjs'; // L792, L840 : commandes cadence permises
 import { jouerPorte, ligneTestsTouches, quelleSuite } from './porte-run.js'; // L786, L838 : la porte jouée, son verdict et sa mesure
-import { lireEtapes } from '../../../scripts/etapes-porte.mjs'; // L786 (revue r1, M1) : mêmes étapes que verify --gate
+import { clePorte as cleLue, lireEtapes } from '../../../scripts/etapes-porte.mjs'; // L786 (revue r1, M1) : mêmes étapes que verify --gate ; L855 : porte: ou orchestrate:
 import { etapeAnalyse } from '../../../scripts/analyse.mjs'; // L801 : l'étape analyse de la porte, cliquet par outil
 import { avecMesure, lignesSensibles, type Sensible } from './rejeu.js'; // L842 : rouges rejoués seuls avant correction, commits des corrections
 import { etapeTests, lirePorteRapide as lireTestsTouches, type PorteRapide } from '../../../scripts/porte-rapide.mjs'; // L838 : run.fastGate, les tests touchés seulement
@@ -139,15 +139,15 @@ function copierDeps(repo: string, wt: string): void {
   }
 }
 
-const cadenceYaml = (repo: string) => (existsSync(join(repo, 'cadence.yaml')) ? parse(readFileSync(join(repo, 'cadence.yaml'), 'utf8')) as { orchestrate?: object; analyse?: unknown; run?: unknown } | null : null);
-const orchestrate = (repo: string): { prodAccess?: boolean } => cadenceYaml(repo)?.orchestrate ?? {};
+const cadenceYaml = (repo: string) => (existsSync(join(repo, 'cadence.yaml')) ? parse(readFileSync(join(repo, 'cadence.yaml'), 'utf8')) as { porte?: object; orchestrate?: object; analyse?: unknown; run?: unknown } | null : null);
+const cfg = (repo: string): { cle: string; o: { prodAccess?: boolean } } => { const c = cleLue(cadenceYaml(repo)); return { cle: c.cle, o: (c.valeur ?? {}) as { prodAccess?: boolean } }; }; // L855 : porte: (ou orchestrate:) et le nom lu
 /** L786 (revue r1, M1) : les étapes de verify --gate (scripts/etapes-porte.mjs : build puis test, en chaîne ou en parties) ; `refus` : cadence.yaml que
  * verify --gate refuserait, rien n'est joué ni noté. L801 : l'analyse (clé analyse:, scripts/analyse.mjs) après le build, avant les tests, contre `cible`. */
 function etapesDeCadenceYaml(repo: string, cible = 'main'): { commandes: string[]; tests: string[]; rapide?: PorteRapide | null; refus?: string } {
-  const p = lireEtapes(orchestrate(repo)), a = etapeAnalyse(cadenceYaml(repo)?.analyse, cible);
+  const { cle, o } = cfg(repo), p = lireEtapes(o), a = etapeAnalyse(cadenceYaml(repo)?.analyse, cible);
   let rapide: PorteRapide | null = null, r: string | undefined; // L838 : run.fastGate mal formé, rien n'est joué (comme une porte que verify --gate refuserait)
-  try { rapide = lireTestsTouches(cadenceYaml(repo)?.run, orchestrate(repo), 'cadence.yaml'); } catch (x) { r = (x as Error).message; }
-  if (p.refus !== undefined || a.refus !== undefined || r !== undefined) return { commandes: [], tests: [], refus: p.refus !== undefined ? `orchestrate.${p.refus}` : a.refus ?? r };
+  try { rapide = lireTestsTouches(cadenceYaml(repo)?.run, o, 'cadence.yaml'); } catch (x) { r = (x as Error).message; }
+  if (p.refus !== undefined || a.refus !== undefined || r !== undefined) return { commandes: [], tests: [], refus: p.refus !== undefined ? `${cle}.${p.refus}` : a.refus ?? r };
   const [build, ...reste] = p.etapes, avant = build?.nom === 'build' ? build.commandes : [], tests = (avant.length ? reste : p.etapes).flatMap((x) => x.commandes);
   return { commandes: [...avant, ...a.commandes, ...tests], tests, rapide };
 }
@@ -184,7 +184,7 @@ function session(e: Etat, prompt: string, o: Opts, neuve = false, sujet?: string
   if (!neuve) retirerRegenerations(e.worktree, e.id, e.base); // L781 (revue r1, M2) : la session ne travaille jamais par-dessus la régénération (rien pendant un rebase en cours)
   const exec = o.exec ?? creerExecuteur('claude', 4 * 3600_000);
   // L699 : le modèle est celui du lancement, gardé dans l'état (une reprise par --reponse ne le change pas) ; un état d'avant L699 n'en a pas : opus.
-  // orchestrate.prodAccess (comme les vagues de la v1) : sans lui, ni kubectl, ni helm, ni KUBECONFIG ; avec lui, la session joue le banc du projet ; L808 (revue r1) : jamais la garde de lecture d'un bras de banc (CADENCE_LECTURE_BORNEE, _ZONES), un run lit ses pièces hors du worktree
+  // porte.prodAccess (ancien orchestrate.prodAccess, comme les vagues de la v1) : sans lui, ni kubectl, ni helm, ni KUBECONFIG ; avec lui, la session joue le banc du projet ; L808 (revue r1) : jamais la garde de lecture d'un bras de banc (CADENCE_LECTURE_BORNEE, _ZONES), un run lit ses pièces hors du worktree
   const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !LIEN_HOTE.test(k) && !/^CADENCE_(RUN_JOURNAL|RUN_ID|LECTURE_BORNEE|LECTURE_ZONES)$/.test(k))), CADENCE_CLONE: e.worktree, CADENCE_PIECES: JSON.stringify(e.pieces), CADENCE_BANC_RACINE: dossierRuns(e.repo), ...(e.acces_cluster ? {} : { KUBECONFIG: '/dev/null' }) };
   const coupes = e.acces_cluster ? OUTILS_INTERDITS.filter((x) => !/kubectl|helm/.test(x)) : OUTILS_INTERDITS;
   const interdits = [...interditsDuRun(coupes, { specCheck: e.spec_check }), ...OUTILS_DU_LEAD]; // L840 : cadence analyse permise ; L792 : cadence spec check aussi quand le brief la nomme ; L936 : les outils du lead coupés
@@ -370,7 +370,7 @@ function suite(e: Etat, o: Opts): Etat {
   const arretSansCommande = () => {
     const refus = etapesDeCadenceYaml(e.worktree).refus; // L786 (revue r1, M1) : une porte que verify --gate refuserait n'est pas jouée à moitié
     e.etat = 'sans-porte';
-    e.detail = `${refus ? `cadence.yaml du run : ${refus}` : 'cadence.yaml du run ne déclare ni orchestrate.test, ni orchestrate.build, ni analyse'} : relance avec --sans-porte pour intégrer quand même`;
+    e.detail = `${refus ? `cadence.yaml du run : ${refus}` : 'cadence.yaml du run ne déclare ni porte.test, ni porte.build, ni analyse'} : relance avec --sans-porte pour intégrer quand même`;
     return fin(e, o);
   };
   if (!commandesDeCadenceYaml(e.worktree).length && !o.sansPorte) return arretSansCommande();
@@ -496,11 +496,11 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   mkdirSync(runs, { recursive: true });
   git(repo, 'worktree', 'add', '-q', '-b', `cadence/run-${id}`, worktree, 'HEAD');
   copierDeps(repo, worktree);
-  const nommees = commandesNommees(worktree, orchestrate(worktree), a.demande, a.lot, a.pieces ?? []); // L792, L840 (docs/analyse.md jointe si citée) : lues au commit du run
+  const nommees = commandesNommees(worktree, cleLue(cadenceYaml(worktree)), a.demande, a.lot, a.pieces ?? []); // L792, L840 (docs/analyse.md jointe si citée) : lues au commit du run
   const aig = aiguiller(a.demande, worktree, nommees.pieces, a.complet);
   const visible = lotVisible(worktree, a.lot); // L794 : visible: true ou screen dans le plan du run
   const e: Etat = { id, repo, branche: `cadence/run-${id}`, cible, base: git(worktree, 'rev-parse', 'HEAD'), worktree, fichier: join(runs, `${basename(repo)}-${id}.json`),
-    demande: a.demande, pieces: aig.pieces.map((p) => chemin(worktree, p)), taille: a.taille ?? 'fonction', mode: aig.mode, modele, acces_cluster: orchestrate(worktree).prodAccess === true, registre: a.registre, ...(a.lot ? { lot: a.lot } : {}),
+    demande: a.demande, pieces: aig.pieces.map((p) => chemin(worktree, p)), taille: a.taille ?? 'fonction', mode: aig.mode, modele, acces_cluster: cfg(worktree).o.prodAccess === true, registre: a.registre, ...(a.lot ? { lot: a.lot } : {}),
     ...(nommees.nommeSpec ? { spec_check: true } : {}), ...(visible ? { lot_visible: true } : {}),
     modele_raison: depart.raison, ...(depart.correctionRevue ? { correction_revue: true } : {}), ...(depart.correctionsAvant ? { corrections_avant: depart.correctionsAvant } : {}),
     ...(depart.revue ? { revue: depart.revue } : {}), ...(a.journal ? { journal: a.journal } : {}), session: crypto.randomUUID(), cout_usd: 0, etat: 'en-cours', detail: '', debut: new Date().toISOString() };

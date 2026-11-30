@@ -1,6 +1,6 @@
 import { basename } from 'node:path';
 import { cadenceHome, expiredHolds, freeSlots, liveHolds, liveRuns, outsideSessions } from './registry.js';
-import { longDuration } from './guard.js';
+import { longDuration } from '../duree.js';
 import { DEFAULT_MAX_SESSIONS, parseMaxSessions } from './command-args.js';
 import { appliedCap, readLeadCap } from './plafond-lead.js';
 

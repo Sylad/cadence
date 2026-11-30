@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { readOrchestrateConfig } from '../config.js';
-import { enabledPlugins, journalTokens, runSession, settingsFiles, type AgentDef, type ClaudeFn, type Model } from '../orchestrate/launch.js';
-import { sumTokens } from '../orchestrate/result.js';
+import { enabledPlugins, journalTokens, runSession, settingsFiles, type AgentDef, type ClaudeFn, type Model } from '../session-claude/launch.js';
+import { sumTokens } from '../session-claude/result.js';
 import { RafError } from '../plan.js';
 
 export interface SessionRef {
@@ -13,7 +12,6 @@ export interface SessionRef {
   slug: string;
   /** Le dossier du document : répertoire de travail et seul dossier ajouté à la session. */
   docDir: string;
-  configPath: string;
   /** Dossier de Claude Code : le journal d'une session coupée y est relu pour compter ses jetons. */
   claudeHome: string;
   claude: ClaudeFn;
@@ -31,22 +29,27 @@ type ResultatSession = { kind: 'ok'; structured: unknown; tokens: number; sessio
  * avec les jetons comptés comme le budget d'orchestrate : ceux de la session coupée (son journal) s'ajoutent à ceux de la relance.
  * Un échec est une `RafError` (code 2), un quota un résultat.
  */
+/**
+ * Réglages d'une session de `ref` : ceux que les défauts de l'ancienne clé `orchestrate:` lui donnaient (revue en effort high, mode auto, 45 min). L855 : les clés
+ * de vague `effort`, `permissionMode` et `timeouts` ne font plus partie de la porte (inconnues, ignorées) ; `ref` garde ces valeurs.
+ */
+const REF_EFFORT = 'high', REF_PERMISSION_MODE = 'auto', REF_TIMEOUT_MS = 45 * 60_000;
+
 export async function sessionDeRef(o: SessionRef): Promise<ResultatSession> {
-  const config = readOrchestrateConfig(o.configPath);
   const outcome = await runSession(
     {
       kind: 'ref',
       sessionId: randomUUID(),
       brief: o.brief,
       model: o.model,
-      effort: config.effort.review,
+      effort: REF_EFFORT,
       schema: o.schema,
       agent: o.agent,
       cwd: o.docDir,
       wave: `ref-${o.slug}`,
-      permissionMode: config.permissionMode,
+      permissionMode: REF_PERMISSION_MODE,
       addDirs: [o.docDir],
-      timeoutMs: config.timeouts.work,
+      timeoutMs: REF_TIMEOUT_MS,
       disablePlugins: enabledPlugins(settingsFiles(o.claudeHome, o.docDir)), // comme une étape de vague (L398)
     },
     { claude: o.claude, agents: o.agents, onRelaunch: o.onRelaunch },

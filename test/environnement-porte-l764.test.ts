@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readOrchestrateConfig, readVerifyConfig } from '../src/config.js';
+import { readPorteConfig, readVerifyConfig } from '../src/config.js';
 import { verifyGate } from '../src/verify-gate.js';
 import { ecartsLockfile, environnementPerime, satisfait } from '../scripts/environnement-porte.mjs';
 import { cleanupTempDirs, gitRepo, tempDir } from './helpers.js';
@@ -145,7 +145,7 @@ function depotPerime(yaml = 'orchestrate:\n  test: "true"\n'): { repo: string; s
 async function gate(repo: string, sha: string, env: Record<string, string | undefined>) {
   const lines: string[] = [];
   const f = join(repo, 'cadence.yaml');
-  const code = await verifyGate({ repo, sha, config: readOrchestrateConfig(f), verify: readVerifyConfig(f), out: (l) => lines.push(l), env });
+  const code = await verifyGate({ repo, sha, config: readPorteConfig(f), verify: readVerifyConfig(f), out: (l) => lines.push(l), env });
   return { code, text: lines.join('\n') };
 }
 

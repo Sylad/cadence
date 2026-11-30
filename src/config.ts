@@ -5,16 +5,16 @@ import { isDay, type Day } from './dates.js';
 import type { ArticleRule } from './articles.js';
 import type { DocSyncRule } from './docsync.js';
 import { readGate } from './gate-config.js';
-import { DEFAULT_TEST_PATTERNS, type TestGateConfig } from './testgate.js';
 import { readExtras, readRequirePlanned } from './plan-extras.js';
 import { readQaSettings } from './qa-keys.js';
 import { planCommitProblem } from './plan-commit.js';
 import { checkGenerated, readOnWrite } from './config-onwrite.js';
 import { parseStates } from './plan-states.js';
-import { checkTestRelated, checkTestReplay, readGateTest, type GateTest } from './orchestrate/gate-parts.js';
+import { checkTestRelated, checkTestReplay, readGateTest, type GateTest } from './porte/gate-parts.js';
 import { readLanguage, type Language } from './language.js';
 import { booleanKey, isObject, list, readYamlFile, readYamlKey } from './yaml-keys.js';
 import { lireReferences, type References } from '../scripts/references.mjs';
+import { clePorte, inconnuesDePorte, PORTE_KEYS } from '../scripts/cle-porte.mjs';
 import { FIELDS, Plan, RafError, readIdPattern, STATUSES, type Field, type PlanFormat, type PlanSettings, type Status } from './plan.js';
 
 interface PlanConfig {
@@ -192,28 +192,28 @@ export function readSessionConfig(file: string): SessionConfig {
   return config;
 }
 
-export interface OrchestrateConfig {
-  /** Plan en lecture seule : commande (sh, racine du dépôt) qui démarre un lot ; `{lot}` y est remplacé. */
-  start?: string;
-  /** Commande qui note le verdict de la revue de code ; `{lot}` et `{verdict}` y sont remplacés. */
+/**
+ * Clé `porte:` de cadence.yaml (L855, D-51 : retrait des vagues R6, Q5 du compte pro) : ce que lisent encore la porte (`cadence verify --gate`, `cadence run`),
+ * l'acceptation (`spec green`, `spec reseal`), le pre-push et le tirage de `cadence suivant`. Elle s'appelait `orchestrate:` : l'ancien nom se lit encore,
+ * avec un avertissement, jusqu'à `cadence migrate` qui la renomme. Les clés qui ne servaient qu'aux vagues sont inconnues : avertissement, jamais refus.
+ */
+export interface PorteConfig {
+  /** Commande qui note le verdict de la revue de code d'un plan en lecture seule ; `{lot}` et `{verdict}` y sont remplacés (lue par le pre-push, L766). */
   verdict?: string;
-  /** Commande de tests du projet, lancée par l'orchestrateur après une implémentation ou une correction ; ou la liste de ses parties `{ dir, run, replay? }` (L512), chacune jouée dans son dossier, chaque rouge attribué à la partie qui l'a imprimé. */
+  /** Commande de tests du projet (porte de `cadence run` et de `verify --gate`) ; ou la liste de ses parties `{ dir, run, replay? }` (L512), chacune jouée dans son dossier, chaque rouge attribué à la partie qui l'a imprimé. */
   test?: GateTest;
   /**
    * Commande de rejeu seul d'un test rouge de la porte (L354), où `{files}` est remplacé par les fichiers des tests rouges. Absente : aucun rejeu, un rouge est compté tel quel
    * et rien n'est tenu pour instable (cadence ne devine pas comment rejouer un fichier sur le lanceur du projet, une porte composée comprise).
    */
   testReplay?: string;
-  /**
-   * Commande des tests liés aux fichiers modifiés du lot (L590), où `{files}` est remplacé par ces fichiers : jouée à la place de `orchestrate.test` après chaque écriture (implement, fix, sonde) ;
-   * la suite complète n'est jouée qu'à l'intégration. Absente : dérivée de `orchestrate.test` quand c'est `[npx ]vitest run[ options]`, sinon la suite complète est jouée à chaque porte, comme avant.
-   */
+  /** Commande des tests liés aux fichiers modifiés (L590), où `{files}` est remplacé par ces fichiers ; la porte rapide de `cadence run` (`run.fastGate`) la dérive de `test` sinon. */
   testRelated?: string;
-  /** Commande de build du projet, lancée par l'orchestrateur après les tests, et dont le résultat est passé au relecteur. */
+  /** Commande de build du projet, jouée par la porte avant les tests. */
   build?: string;
   /**
    * Dépendances non suivies à copier dans le worktree jetable de `cadence verify --gate` (L348, L389), chemins relatifs au dépôt (`node_modules`, `.venv`, `front/node_modules`…).
-   * Absente : pour `verify --gate`, les `node_modules` de tout niveau et le `.venv` sont copiés ; les autres dossiers ignorés sont reliés, comme pour les worktrees de vague.
+   * Absente : pour `verify --gate`, les `node_modules` de tout niveau et le `.venv` sont copiés ; les autres dossiers ignorés sont reliés.
    */
   worktreeDeps?: string[];
   /**
@@ -241,85 +241,25 @@ export interface OrchestrateConfig {
     maxParallel?: number;
   };
   /**
-   * Commande dédiée de l'étape accept (L173, spec etape-spec S5) : ne lance QUE les tests d'acceptation du lot (config du lanceur
-   * `*.acceptation.config.*` qui lit `CADENCE_ACCEPTATION`, chemin de l'acceptation-<lot>.json du lot, aussi substitué à `{acceptation}`).
-   * Une LISTE de commandes (L189, spec etape-spec-back B4) pour un projet à plusieurs lanceurs (front Vitest, back Jest) : chacune ne prend que les
-   * fichiers listés sous sa racine (le dossier de son `cd <dossier> &&` initial, sinon le dépôt), `CADENCE_ACCEPTATION_ROOT` la lui donne.
-   * Absente : l'étape accept n'a pas lieu (un lot avec fiche passe de spec à implement).
+   * Commande dédiée des tests d'acceptation d'un lot (L173), jouée par `cadence spec green` et `spec reseal` (config du lanceur `*.acceptation.config.*` qui lit
+   * `CADENCE_ACCEPTATION`, chemin de l'acceptation-<lot>.json du lot, aussi substitué à `{acceptation}`). Une LISTE de commandes (L189) pour un projet à plusieurs
+   * lanceurs (front Vitest, back Jest) : chacune ne prend que les fichiers listés sous sa racine (le dossier de son `cd <dossier> &&` initial, sinon le dépôt).
    */
   accept?: string | string[];
-  /**
-   * Comment voir l'application pour une revue UX : une URL, une commande de lancement, ou les deux. Avec les deux, c'est
-   * l'orchestrateur qui lance la commande (depuis la racine du dépôt) et attend l'URL, `timeout` secondes (300 par défaut).
-   */
-  ux?: { url?: string; command?: string; timeout?: number };
-  /**
-   * Porte « code modifié sans test » (L287), avant la revue : le diff du lot touche du code (`code`, hors `except`) sans aucun fichier de
-   * test (`tests`) → une passe de correction directe, sans session de revue. Une seule fois par lot. Absente : pas de porte.
-   */
-  testGate?: TestGateConfig;
-  /** Contrôle préalable « livrable déjà présent ? » avant la première écriture d'un lot sans commit qui cite un constat ou un lot, ou a une étape de spec (L666) (défaut : vrai). */
-  precheck: boolean;
-  /** Revue UX de la maquette (L172, spec etape-spec S4) entre spec et accept ; `maquette: false` la saute (défaut : vrai). */
-  maquette: boolean;
-  /** Nombre de revues de la maquette par lot (L230), entier ≥ 1 ; c'est aussi le plafond de sessions `spec` d'un lot à écran (défaut : 3). */
-  maquetteReviews: number;
-  /** Revue de la fiche back (L188, spec etape-spec-back B3) entre spec et accept par `code-reviewer` en mode fiche ; `fiche: false` la saute (défaut : vrai). */
-  fiche: boolean;
-  /** `precheck: local` (L146) : le contrôle préalable part sur `claude-local` (Ollama de Big-Blue) ; Sonnet reste le repli. */
-  precheckLocal: boolean;
-  /** Sonde de cas limites (L497) entre l'écriture et la revue : une session Sonnet neuve cherche à casser le lot par des tests aux bornes. Absente ou `false` : rien ne change. */
-  probe?: boolean;
-  /**
-   * Les sessions de vague ont accès à la production (L168) ? Défaut : non, elles partent sans kubeconfig
-   * (`KUBECONFIG=/dev/null`) ni jeton de prod. `true` lève la restriction pour ce projet.
-   */
+  /** Les sessions de `cadence run` ont accès à la production (L168) ? Défaut : non, elles partent sans kubeconfig (`KUBECONFIG=/dev/null`) ni jeton de prod. */
   prodAccess: boolean;
+  /** `spec.dir` : dossier des fiches d'écran du projet, relatif à la racine du dépôt (défaut `docs/specs`, un sous-dossier par écran ; acceptations, audit, `raf coverage`). */
+  spec: { dir: string };
   /**
-   * Un worktree par lot (L279) : deux lots indépendants d'un même dépôt jouent en parallèle, chacun dans son worktree, intégrés un par un à la
-   * branche du dépôt. Défaut : non (une file par dépôt, lots à la suite dans le dépôt).
-   */
-  worktrees: boolean;
-  /**
-   * Étape spec (L169, spec etape-spec) : `dir` = dossier des specs d'écran du projet cible, relatif à la racine du dépôt
-   * (défaut `docs/specs`, un sous-dossier par écran) ; `render` = commande de rendu des maquettes, donnée à la session de l'étape spec (L171).
-   */
-  spec: { dir: string; render?: string };
-  /**
-   * Revue proportionnée à la taille du lot (L108) : un lot dont l'estimate est ≤ `threshold` jours reçoit une seule revue
-   * (modèle `light`), sans passe des mineurs ; les autres, la chaîne complète (modèle `full`). Un bloquant ou un majeur sur
-   * un lot léger déclenche quand même une correction puis une revue `full`.
-   */
-  /** `light` et `full` : un alias (haiku, sonnet, opus) ou un nom de modèle libre, passé tel quel à `claude --model` (L345). */
-  review: { threshold: number; light: string; full: string };
-  /**
-   * Escalade de modèle (L337) : quand la revue reste non conforme après les passes prévues (ou que les tests restent rouges), la vague joue UNE correction puis UNE revue neuve
-   * avec ce modèle avant de rendre le lot. `model` est passé tel quel à `claude --model` (pas de liste fermée : le compte n'a pas forcément tous les modèles). Absent : pas d'escalade.
-   */
-  escalation?: { model: string };
-  /**
-   * Prélèvement de budget à la dernière passe (L584) : quand un lot dont la revue converge, ou dont la correction joue la réponse du lead (L741), n'a plus de quoi payer « correction + revue courte », la vague relève son budget du manque,
-   * dans la limite de ce plafond (tokens comptés, cumulé sur le lot). `0` désactive : le lot est rendu « correction non jouée (budget) » comme avant (défaut : 300000).
-   */
-  budgetTopUp: number;
-  /**
-   * Réglage du tirage de `--continue` pour ce projet (L390) : `maxEstimate` (en jours) écarte les lots dont l'estimate le dépasse, `exclude` écarte les lots listés (leurs numéros).
-   * Ne touche que le tirage : un lot donné sur la ligne de commande se joue quoi qu'il en soit. Absent : tout lot prêt est tirable.
+   * Réglage du tirage de `cadence suivant` pour ce projet (L390) : `maxEstimate` (en jours) écarte les lots dont l'estimate le dépasse, `exclude` écarte les lots listés (leurs numéros).
+   * Absent : tout lot prêt est tirable.
    */
   continue?: { maxEstimate?: number; exclude?: string[] };
-  /** Niveau d'effort (`claude -p --effort`) de chaque passe (L137). `default` : pas de `--effort`, le niveau de la session. `review` vaut aussi pour `review-small`. */
-  effort: Record<EffortStep, Effort>;
-  permissionMode: string;
-  addDirs: string[];
-  /** Millisecondes. */
-  timeouts: { work: number; review: number };
   language?: Language; // clé `language:` à la racine de cadence.yaml (L791) : langue des fichiers écrits dans le projet ; absente, le comportement d'avant
 }
 
-const EFFORTS = ['default', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
-export type Effort = (typeof EFFORTS)[number];
-const EFFORT_STEPS = ['precheck', 'spec', 'maquette', 'fiche', 'accept', 'implement', 'probe', 'fix', 'review', 'ux'] as const;
-export type EffortStep = (typeof EFFORT_STEPS)[number];
+/** Niveau d'effort d'une session (`claude -p --effort`) ; `default` : pas de `--effort`, le niveau de la session. */
+export type Effort = 'default' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
 /** Clé `verify:` de cadence.yaml (L389). */
 export interface VerifyConfig {
@@ -341,38 +281,49 @@ export function readVerifyConfig(file: string): VerifyConfig {
   return { inPlace: v.inPlace };
 }
 
-const REVIEW_KEYS = ['threshold', 'light', 'full'];
+/** La clé de la porte dans un cadence.yaml lu : `porte`, sinon son ancien nom `orchestrate` (L855) ; scripts/cle-porte.mjs fait le même choix pour cadence run. */
+function porteKey(file: string): { cle: 'porte' | 'orchestrate'; o: unknown; deux: boolean } {
+  const { cle, valeur, deux } = clePorte({ porte: readYamlKey(file, 'porte'), orchestrate: readYamlKey(file, 'orchestrate') });
+  return { cle, o: valeur, deux };
+}
 
-const ORCH_KEYS = ['start', 'verdict', 'test', 'testReplay', 'testRelated', 'build', 'worktreeDeps', 'gate', 'accept', 'maquette', 'maquetteReviews', 'fiche', 'ux', 'precheck', 'probe', 'prodAccess', 'worktrees', 'testGate', 'spec', 'review', 'escalation', 'budgetTopUp', 'continue', 'effort', 'permissionMode', 'addDirs', 'timeouts'];
+/** Où va l'avertissement d'une clé `porte:` (ou `orchestrate:`) à migrer : le `err` du CLI qui lit cadence.yaml, une fois par fichier et par commande ; rien hors du CLI. */
+let porteNotice: ((line: string) => void) | null = null;
+const porteNoticed = new Set<string>();
+export function setConfigNotice(fn: ((line: string) => void) | null): void {
+  porteNotice = fn;
+  porteNoticed.clear();
+}
 
-/** Un entier d'au moins `min`, sinon l'erreur donnée. */
-const integerAtLeast = (v: unknown, min: number, error: RafError): number => {
-  if (typeof v !== 'number' || !Number.isInteger(v) || v < min) throw error;
-  return v;
-};
+/**
+ * Ce que la lecture de la porte de `file` a à dire (L855, Q5 : avertir, pas refuser) : l'ancien nom `orchestrate:`, les deux clés à la fois, les clés inconnues
+ * (ignorées), dont `spec.render` (ne servait qu'aux vagues). Une ligne au plus ; vide quand il n'y a rien à dire, ou que la clé n'est pas un objet (la lecture le refuse).
+ */
+export function porteWarnings(file: string): string[] {
+  const { cle, o, deux } = porteKey(file);
+  const inconnues = isObject(o) ? inconnuesDePorte(o).map((k) => `${cle}.${k}`) : [];
+  const ignorees = inconnues.length ? `clé(s) inconnue(s), ignorée(s) : ${inconnues.join(', ')} (connues : ${PORTE_KEYS.join(', ')})` : '';
+  if (deux) return [`⚠ ${file} : porte: et orchestrate: (son ancien nom) sont là toutes deux — orchestrate: est ignorée, la retirer${ignorees ? ` ; ${ignorees}` : ''}`];
+  if (!isObject(o)) return [];
+  if (cle === 'orchestrate') return [`⚠ ${file} : orchestrate: est l'ancien nom de porte: (L855)${ignorees ? ` ; ${ignorees}` : ''} — cadence migrate la renomme${ignorees ? ' et retire ces clés' : ''}`];
+  return ignorees ? [`⚠ ${file} : ${ignorees} — les retirer de porte:`] : [];
+}
 
-/** Clé `orchestrate:` de cadence.yaml. Absente : les défauts (auto, 45 min d'implémentation, 25 min de revue). */
-export function readOrchestrateConfig(file: string): OrchestrateConfig {
-  const config: OrchestrateConfig = { precheck: true, maquette: true, maquetteReviews: 3, budgetTopUp: 300_000, fiche: true, precheckLocal: false, prodAccess: false, worktrees: false, spec: { dir: 'docs/specs' }, review: { threshold: 0.25, light: 'sonnet', full: 'opus' }, effort: { precheck: 'low', spec: 'medium', maquette: 'high', fiche: 'medium', accept: 'medium', implement: 'medium', probe: 'medium', fix: 'medium', review: 'high', ux: 'high' }, permissionMode: 'auto', addDirs: [], timeouts: { work: 45 * 60_000, review: 25 * 60_000 } };
+/** Clé `porte:` de cadence.yaml (ou son ancien nom `orchestrate:`, L855). Absente : les défauts. Une clé inconnue est ignorée et dite (`porteWarnings`) sur le `err` du CLI. */
+export function readPorteConfig(file: string): PorteConfig {
+  const config: PorteConfig = { prodAccess: false, spec: { dir: 'docs/specs' } };
   if (readLanguage(file)) config.language = readLanguage(file);
-  const o = readYamlKey(file, 'orchestrate');
+  const { cle, o } = porteKey(file);
+  if (porteNotice) for (const l of porteWarnings(file)) if (!porteNoticed.has(l)) { porteNoticed.add(l); porteNotice(l); }
   if (o == null) return config;
-  const bad = (what: string) => new RafError(`${file} : orchestrate.${what}`);
-  const checkUxUrl = (url: string) => {
-    try {
-      new URL(url);
-    } catch {
-      throw bad(`ux.url : URL invalide (reçu « ${url} »)`);
-    }
-  };
-  if (!isObject(o)) throw new RafError(`${file} : orchestrate doit être un objet`);
-  for (const k of Object.keys(o)) if (!ORCH_KEYS.includes(k)) throw bad(`${k} inconnu (attendu : ${ORCH_KEYS.join(', ')})`);
+  const bad = (what: string) => new RafError(`${file} : ${cle}.${what}`);
+  if (!isObject(o)) throw new RafError(`${file} : ${cle} doit être un objet`);
   if (o.accept != null && Array.isArray(o.accept)) {
     if (!o.accept.length || o.accept.some((x) => typeof x !== 'string' || !x.trim())) throw bad('accept : commande non vide attendue (chaîne ou liste de commandes non vides)');
     config.accept = o.accept.map((x: string) => x.trim());
   }
   if (o.test != null) config.test = readGateTest(o.test, bad);
-  for (const k of ['start', 'verdict', 'testReplay', 'testRelated', 'build', 'accept'] as const) {
+  for (const k of ['verdict', 'testReplay', 'testRelated', 'build', 'accept'] as const) {
     if (k === 'accept' && Array.isArray(o.accept)) continue;
     if (o[k] == null) continue;
     if (typeof o[k] !== 'string' || !(o[k] as string).trim()) throw bad(`${k} : commande non vide attendue`);
@@ -386,127 +337,35 @@ export function readOrchestrateConfig(file: string): OrchestrateConfig {
     config.worktreeDeps = deps.map((x: string) => x.trim().replace(/\/$/, ''));
   }
   if (o.gate != null) config.gate = readGate(o.gate, bad);
-  if (o.maquetteReviews != null) config.maquetteReviews = integerAtLeast(o.maquetteReviews, 1, bad('maquetteReviews : entier supérieur ou égal à 1 attendu'));
-  if (o.budgetTopUp != null) config.budgetTopUp = integerAtLeast(o.budgetTopUp, 0, bad('budgetTopUp : entier de tokens supérieur ou égal à 0 attendu (0 désactive le prélèvement)'));
-  for (const k of ['maquette', 'fiche', 'probe', 'prodAccess'] as const) if (o[k] != null) config[k] = booleanKey(o[k], bad(`${k} : true ou false attendu`));
-  if (o.precheck != null) {
-    if (typeof o.precheck !== 'boolean' && o.precheck !== 'local') throw bad('precheck : true, false ou local attendu');
-    config.precheck = o.precheck !== false;
-    config.precheckLocal = o.precheck === 'local';
-  }
-  if (o.worktrees != null) {
-    if (typeof o.worktrees !== 'boolean') throw bad('worktrees doit être true ou false');
-    config.worktrees = o.worktrees;
-  }
-  if (o.testGate != null && o.testGate !== false) {
-    const g = o.testGate;
-    if (!isObject(g)) throw bad('testGate doit être false ou un objet { code, tests, except, threshold }');
-    for (const k of Object.keys(g)) if (!['code', 'tests', 'except', 'threshold'].includes(k)) throw bad(`testGate.${k} inconnu (attendu : code, tests, except, threshold)`);
-    const patterns = (key: 'code' | 'tests' | 'except', fallback: string[] | null): string[] => {
-      if (g[key] == null) {
-        if (fallback) return fallback;
-        throw bad(`testGate.${key} : au moins un motif de chemin attendu`);
-      }
-      const v = list(g[key]);
-      if (v.some((x) => !x.trim()) || (key !== 'except' && !v.length)) throw bad(`testGate.${key} : motifs de chemin non vides attendus`);
-      return v.map((x) => x.trim());
-    };
-    const threshold = g.threshold ?? 1;
-    if (typeof threshold !== 'number' || !Number.isInteger(threshold) || threshold < 1) throw bad('testGate.threshold : entier supérieur ou égal à 1 attendu');
-    config.testGate = { code: patterns('code', null), tests: patterns('tests', DEFAULT_TEST_PATTERNS), except: patterns('except', []), threshold };
-  }
+  if (o.prodAccess != null) config.prodAccess = booleanKey(o.prodAccess, bad('prodAccess : true ou false attendu'));
   if (o.spec != null) {
-    if (!isObject(o.spec)) throw bad('spec doit être un objet { dir, render }');
-    for (const k of Object.keys(o.spec)) if (k !== 'dir' && k !== 'render') throw bad(`spec.${k} inconnu (attendu : dir, render)`);
+    if (!isObject(o.spec)) throw bad('spec doit être un objet { dir }');
     if (o.spec.dir != null) {
       const raw = typeof o.spec.dir === 'string' ? o.spec.dir.trim().replace(/\/+$/, '') : '';
       const d = raw === '' ? '' : posix.normalize(raw).replace(/\/+$/, '');
       if (d === '' || isAbsolute(d) || d.split(/[\\/]/).includes('..')) throw bad('spec.dir : chemin relatif non vide au dépôt attendu, sans « .. »');
       config.spec.dir = d;
     }
-    if (o.spec.render != null) {
-      if (typeof o.spec.render !== 'string' || !o.spec.render.trim()) throw bad('spec.render : commande non vide attendue');
-      config.spec.render = o.spec.render.trim();
-    }
   }
-  if (o.review != null) {
-    if (!isObject(o.review)) throw bad('review doit être un objet { threshold, light, full }');
-    for (const k of Object.keys(o.review)) if (!REVIEW_KEYS.includes(k)) throw bad(`review.${k} inconnu (attendu : ${REVIEW_KEYS.join(', ')})`);
-    const t = o.review.threshold;
-    if (t != null) {
-      if (typeof t !== 'number' || !(t >= 0)) throw bad('review.threshold : nombre de jours positif ou nul attendu');
-      config.review.threshold = t;
-    }
-    for (const k of ['light', 'full'] as const) {
-      const m = o.review[k];
-      if (m == null) continue;
-      if (typeof m !== 'string' || !m.trim()) throw bad(`review.${k} : nom de modèle non vide attendu (haiku, sonnet, opus ou un nom passé tel quel à claude --model)`);
-      config.review[k] = m.trim();
-    }
-  }
-  if (o.escalation != null) {
-    if (!isObject(o.escalation)) throw bad('escalation doit être un objet { model }');
-    for (const k of Object.keys(o.escalation)) if (k !== 'model') throw bad(`escalation.${k} inconnu (attendu : model)`);
-    const m = o.escalation.model;
-    if (typeof m !== 'string' || !m.trim()) throw bad('escalation.model : nom de modèle non vide attendu (passé tel quel à claude --model)');
-    config.escalation = { model: m.trim() };
-  }
-  if (o.continue != null) {
-    if (!isObject(o.continue)) throw bad('continue doit être un objet { maxEstimate, exclude }');
-    for (const k of Object.keys(o.continue)) if (!['maxEstimate', 'exclude'].includes(k)) throw bad(`continue.${k} inconnu (attendu : maxEstimate, exclude)`);
-    const { maxEstimate, exclude } = o.continue;
-    const setting: NonNullable<OrchestrateConfig['continue']> = {};
-    if (maxEstimate != null) {
-      if (typeof maxEstimate !== 'number' || !(maxEstimate > 0)) throw bad('continue.maxEstimate : nombre de jours strictement positif attendu');
-      setting.maxEstimate = maxEstimate;
-    }
-    if (exclude != null) {
-      if (!Array.isArray(exclude) || exclude.some((x) => typeof x !== 'string' || !x.trim())) throw bad('continue.exclude : liste de numéros de lots non vides attendue (ex. [L12, L40])');
-      setting.exclude = exclude.map((x: string) => x.trim());
-    }
-    config.continue = setting;
-  }
-  if (o.effort != null) {
-    if (!isObject(o.effort)) throw bad('effort doit être un objet { precheck, spec, maquette, fiche, accept, implement, probe, fix, review, ux }');
-    for (const [k, v] of Object.entries(o.effort)) {
-      if (!(EFFORT_STEPS as readonly string[]).includes(k)) throw bad(`effort.${k} inconnu (attendu : ${EFFORT_STEPS.join(', ')})`);
-      if (!EFFORTS.includes(v as Effort)) throw bad(`effort.${k} : ${EFFORTS.join(', ')} attendu`);
-      config.effort[k as EffortStep] = v as Effort;
-    }
-  }
-  if (o.ux != null) {
-    if (typeof o.ux === 'string' && o.ux.trim()) {
-      const u = o.ux.trim();
-      if (/^https?:\/\//.test(u)) checkUxUrl(u);
-      config.ux = /^https?:\/\//.test(u) ? { url: u } : { command: u };
-    }
-    else if (isObject(o.ux) && (o.ux.url != null || o.ux.command != null)) {
-      for (const k of Object.keys(o.ux)) if (k !== 'url' && k !== 'command' && k !== 'timeout') throw bad(`ux.${k} inconnu (attendu : url, command, timeout)`);
-      config.ux = {};
-      for (const k of ['url', 'command'] as const) if (o.ux[k] != null) config.ux[k] = String(o.ux[k]);
-      if (config.ux.url != null && !/^https?:\/\//.test(config.ux.url)) throw bad(`ux.url : une URL http(s) attendue (reçu « ${config.ux.url} »)`);
-      if (config.ux.url != null) checkUxUrl(config.ux.url);
-      if (o.ux.timeout != null) {
-        if (config.ux.url == null || config.ux.command == null) throw bad('ux.timeout : réservé à la forme { command ET url } (le programme n\'attend la réponse que quand il lance l\'application)');
-        if (typeof o.ux.timeout !== 'number' || !(o.ux.timeout > 0)) throw bad('ux.timeout : nombre de secondes positif attendu');
-        config.ux.timeout = o.ux.timeout;
-      }
-    } else throw bad('ux : une URL, une commande, ou { url, command }');
-  }
-  if (o.permissionMode != null) {
-    if (typeof o.permissionMode !== 'string' || !o.permissionMode.trim()) throw bad('permissionMode : texte non vide attendu');
-    config.permissionMode = o.permissionMode.trim();
-  }
-  if (o.addDirs != null) config.addDirs = list(o.addDirs);
-  if (o.timeouts != null) {
-    if (!isObject(o.timeouts)) throw bad('timeouts doit être un objet { implement, review } (minutes)');
-    for (const [k, v] of Object.entries(o.timeouts)) {
-      if (k !== 'implement' && k !== 'review') throw bad(`timeouts.${k} inconnu (attendu : implement, review)`);
-      if (typeof v !== 'number' || !(v > 0)) throw bad(`timeouts.${k} : nombre de minutes positif attendu`);
-      config.timeouts[k === 'implement' ? 'work' : 'review'] = v * 60_000;
-    }
-  }
+  if (o.continue != null) config.continue = readContinue(o.continue, bad);
   return config;
+}
+
+/** `porte.continue` (L390) : `{ maxEstimate, exclude }`, toute autre clé refusée (c'est une clé connue, son contenu se vérifie). */
+function readContinue(c: unknown, bad: (what: string) => RafError): NonNullable<PorteConfig['continue']> {
+  if (!isObject(c)) throw bad('continue doit être un objet { maxEstimate, exclude }');
+  for (const k of Object.keys(c)) if (!['maxEstimate', 'exclude'].includes(k)) throw bad(`continue.${k} inconnu (attendu : maxEstimate, exclude)`);
+  const { maxEstimate, exclude } = c;
+  const setting: NonNullable<PorteConfig['continue']> = {};
+  if (maxEstimate != null) {
+    if (typeof maxEstimate !== 'number' || !(maxEstimate > 0)) throw bad('continue.maxEstimate : nombre de jours strictement positif attendu');
+    setting.maxEstimate = maxEstimate;
+  }
+  if (exclude != null) {
+    if (!Array.isArray(exclude) || exclude.some((x) => typeof x !== 'string' || !x.trim())) throw bad('continue.exclude : liste de numéros de lots non vides attendue (ex. [L12, L40])');
+    setting.exclude = exclude.map((x: string) => x.trim());
+  }
+  return setting;
 }
 
 interface DocsConfig {

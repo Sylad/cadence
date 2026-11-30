@@ -133,9 +133,6 @@ describe('R4 — le durcissement est limité au gabarit implement.md', () => {
     for (const f of fichiers) expect(count(readFileSync(`${dir}/${f}`, 'utf8')), f).toBe(f === 'implement.md' ? retenues.length : 0);
   });
 
-  it('R4 — [L543] est absent de src/testgate.ts', () => {
-    expect(count(read('../src/testgate.ts'))).toBe(0);
-  });
 });
 
 describe('R5 — le protocole de mesure sur deux fenêtres', () => {

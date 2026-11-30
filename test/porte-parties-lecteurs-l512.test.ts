@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { readOrchestrateConfig, readVerifyConfig } from '../src/config.js';
+import { readPorteConfig, readVerifyConfig } from '../src/config.js';
 
 import { verifyGate } from '../src/verify-gate.js';
 import { fakeRemote } from './fake-ssh.js';
@@ -32,7 +32,7 @@ function gateProject(s: { backend: string; frontend: string }, extra = ''): { re
 async function gate(repo: string, sha: string, env?: Record<string, string | undefined>) {
   const out: string[] = [];
   const cfg = join(repo, 'cadence.yaml');
-  const code = await verifyGate({ repo, sha, config: readOrchestrateConfig(cfg), verify: readVerifyConfig(cfg), out: (l) => out.push(l), ...(env ? { env } : {}) });
+  const code = await verifyGate({ repo, sha, config: readPorteConfig(cfg), verify: readVerifyConfig(cfg), out: (l) => out.push(l), ...(env ? { env } : {}) });
   return { code, text: out.join('\n') };
 }
 const FRONT_RED = (log: string) => `echo "$PWD $@" >> ${log}; if [ -n "$1" ]; then echo " ✓ $@ (1 test)"; exit 0; fi; echo " FAIL  src/x.spec.ts > charge"; exit 1`;

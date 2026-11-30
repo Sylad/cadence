@@ -767,7 +767,7 @@ export class Plan {
       const entry = doc.createNode({ date: today, reason: why }) as YAMLMap;
       entry.flow = true;
       doc.set(ref, entry);
-      if (!existsSync(file)) doc.commentBefore = ' Écarts docs.sync acquittés (raf docs-ok) pour un plan tenu par un autre outil, lu par raf check et cadence orchestrate.';
+      if (!existsSync(file)) doc.commentBefore = ' Écarts docs.sync acquittés (raf docs-ok) pour un plan tenu par un autre outil, lu par raf check.';
       writeUnlessDry(file, doc.toString({ lineWidth: 0 }));
       return;
     }

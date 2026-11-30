@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
 import { Plan } from '../src/plan.js';
 import { processStart } from '../src/proc.js';
-import { REPO_LOCK, takeLock } from '../src/orchestrate/lock.js';
+import { REPO_LOCK, takeLock } from '../src/porte/lock.js';
 import { sharedStateDir, writeLock } from '../src/state.js';
 import { bootId } from '../scripts/verrou-banc.mjs';
 import { dead, reap, writeRun } from './creneaux-libres-commun-l598.js';

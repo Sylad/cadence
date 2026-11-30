@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { realClaude } from '../src/orchestrate/launch.js';
+import { realClaude } from '../src/session-claude/launch.js';
 import { tempDir } from './helpers.js';
 
 describe('L298 — délai des étapes d’écriture', () => {

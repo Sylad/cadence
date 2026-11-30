@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { readAgents } from '../src/orchestrate/launch.js';
+import { readAgents } from '../src/session-claude/launch.js';
 import { checkInventaire } from '../src/ref/check.js';
 import { decodePng } from '../src/ref/png.js';
 import { readJsonLines, tempDir } from './helpers.js';

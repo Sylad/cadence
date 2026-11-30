@@ -6,7 +6,7 @@ import { installHook } from '../hook.js';
 import { holderHere } from '../repo-held.js';
 import { Plan, RafError } from '../plan.js';
 import { AGENTS_DIR, installAgents, installSkills, SKILLS_DIR } from '../skills.js';
-import { applyMigration, describeMigration, planMigration, unhandledError } from '../migrate.js';
+import { applyMigration, applyPorteMigration, describeMigration, hasPlan, planMigration, porteMigration, unhandledError } from '../migrate.js';
 import { type Ctx, type EarlyCtx } from './context.js';
 
 /** Ajoute `line` au .gitignore de `root` s'il n'y est pas déjà (avec ou sans `/` initial ou final). Rend vrai si écrit. */
@@ -53,16 +53,8 @@ export function cmdSkills(c: Ctx): number | Promise<number> {
   return 0;
 }
 
-/** Déplacer le plan ne lit pas le plan : pas d'avertissement « ancien emplacement » (L284). */
-export function cmdMigrate(c: EarlyCtx): number {
-  const { rest, values, io, root } = c;
-  if (rest.length > 0) throw new RafError('usage : raf migrate [--dry-run]');
-  const migration = planMigration(root);
-  // --dry-run décrit ce qui serait fait avant de refuser ; sans lui, un refus n'annonce rien de fait.
-  if (values['dry-run'] || migration.unhandled.length === 0) for (const l of describeMigration(migration, !!values['dry-run'])) io.out(l);
-  if (migration.unhandled.length > 0) throw unhandledError(migration);
-  if (values['dry-run']) return 0;
-  // L948 : migrate déplace le plan ; sur une branche tenue par un programme, ce déplacement ne se met pas en attente (il ne se joue pas à blanc).
+/** L948 : migrate déplace le plan (L855 : et réécrit cadence.yaml) ; sur une branche tenue par un programme, ce déplacement ne se met pas en attente (il ne se joue pas à blanc). */
+function refuseHeldBranch(root: string): void {
   let h;
   try {
     h = holderHere(root);
@@ -70,6 +62,24 @@ export function cmdMigrate(c: EarlyCtx): number {
     h = null; // hors d'un dépôt git : rien ne peut le tenir
   }
   if (h) throw new RafError(`migrate refusé : la branche ${h.branch} est tenue par ${h.label} (pid ${h.pid}) — il déplacerait le plan qu'elle lit ; relancer raf migrate après sa fin (cadence run --liste)`);
-  applyMigration(root, migration);
+}
+
+/**
+ * Déplacer le plan ne lit pas le plan : pas d'avertissement « ancien emplacement » (L284). L855 : `cadence migrate` (ou `raf migrate`) renomme aussi la clé
+ * `orchestrate:` de cadence.yaml en `porte:` et retire les clés qui ne servaient qu'aux vagues ; un dépôt sans plan ne migre que cette clé.
+ */
+export function cmdMigrate(c: EarlyCtx): number {
+  const { rest, values, io, root } = c;
+  if (rest.length > 0) throw new RafError('usage : cadence migrate [--dry-run]');
+  const porte = porteMigration(root);
+  const migration = porte && !hasPlan(root) ? null : planMigration(root);
+  const unhandled = migration?.unhandled.length ?? 0;
+  // --dry-run décrit ce qui serait fait avant de refuser ; sans lui, un refus n'annonce rien de fait.
+  if (values['dry-run'] || unhandled === 0) for (const l of describeMigration(migration, !!values['dry-run'], porte)) io.out(l);
+  if (migration && unhandled > 0) throw unhandledError(migration);
+  if (values['dry-run']) return 0;
+  refuseHeldBranch(root);
+  if (migration) applyMigration(root, migration);
+  if (porte) applyPorteMigration(root);
   return 0;
 }

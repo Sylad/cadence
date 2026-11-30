@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { Plan } from '../src/plan.js';
 import { idsInText, lotIds } from '../src/ref/coverage.js';
-import { readAgents } from '../src/orchestrate/launch.js';
+import { readAgents } from '../src/session-claude/launch.js';
 import { AGENTS_DIR } from '../src/skills.js';
 import { tempDir } from './helpers.js';
 

@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { parse, stringify } from 'yaml';
 import { nommerFichiers, PLAN_EN_ATTENTE } from '../scripts/arbre-non-commite.mjs';
 import { gitCommonDir, PROGRAM_COMMIT_VAR, tryGit } from './git.js';
-import { holderAlive } from './orchestrate/lock.js';
+import { holderAlive } from './porte/lock.js';
 import { RafError } from './plan.js';
 import { withPlanLock } from './plan-lock.js';
 import { processStart } from './proc.js';

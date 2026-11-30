@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { run } from '../src/cli.js';
-import { readOrchestrateConfig, readVerifyConfig } from '../src/config.js';
+import { readPorteConfig, readVerifyConfig } from '../src/config.js';
 import { holdRepo, PENDING_PLAN, readPending, uncommittedFiles } from '../src/repo-held.js';
 import { Plan } from '../src/plan.js';
 import { verifyGate } from '../src/verify-gate.js';
@@ -151,7 +151,7 @@ describe('L722 (3) : au démarrage d un run ou d une porte, les fichiers non com
     const gate = async (yaml: string) => {
       writeFileSync(join(dir, 'cadence.yaml'), yaml);
       const lines: string[] = [];
-      const code = await verifyGate({ repo: dir, sha, config: readOrchestrateConfig(join(dir, 'cadence.yaml')), verify: readVerifyConfig(join(dir, 'cadence.yaml')), out: (l) => lines.push(l) });
+      const code = await verifyGate({ repo: dir, sha, config: readPorteConfig(join(dir, 'cadence.yaml')), verify: readVerifyConfig(join(dir, 'cadence.yaml')), out: (l) => lines.push(l) });
       return { code, text: lines.join('\n') };
     };
     const named = /l'arbre principal a des modifications non commitées ou des fichiers non suivis \(hors plan en attente\) : (cadence\.yaml, )?dossier-2\.0\.4\.md/;

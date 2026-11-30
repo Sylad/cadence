@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { PORTE_KEYS } from '../scripts/cle-porte.mjs';
 
 // L603, bords : les faits que la section « Languages » affirme se lisent dans le dépôt réel.
 const root = join(import.meta.dirname, '..');
@@ -20,7 +21,7 @@ describe('langues-surface L603 — bords', () => {
       expect(langues, nom).toContain('`' + nom + '`');
       if (chemin) expect(existsSync(join(root, chemin)), chemin).toBe(true);
     }
-    expect(read('src/orchestrate/accept.ts')).toContain('acceptation-<lot>.json');
+    expect(read('src/acceptation/accept.ts')).toContain('acceptation-<lot>.json');
     for (const f of ['templates/fiche.yaml', 'templates/fiche-back.yaml', 'templates/inventaire.json']) {
       expect(existsSync(join(root, f)), f).toBe(true);
       expect(langues, f).toContain(f.split('/')[1]);
@@ -32,16 +33,11 @@ describe('langues-surface L603 — bords', () => {
     }
   });
 
-  it('B3 — les clés françaises sont celles de ORCH_KEYS, et seulement elles (aucune autre clé en français non listée)', () => {
-    const m = /const ORCH_KEYS = \[([^\]]*)\]/.exec(read('src/config.ts'));
-    const cles = [...(m?.[1] ?? '').matchAll(/'([^']+)'/g)].map((x) => x[1]);
-    expect(cles.length).toBeGreaterThan(20);
-    for (const k of ['maquette', 'maquetteReviews', 'fiche']) expect(cles).toContain(k);
-    const anglais = new Set(cles.filter((k) => !/maquette|fiche/i.test(k)));
-    const attendu = cles.filter((k) => /maquette|fiche/i.test(k)).sort();
-    expect(attendu).toEqual(['fiche', 'maquette', 'maquetteReviews']);
-    expect(anglais.size + attendu.length).toBe(cles.length);
-    for (const k of attendu) expect(langues, k).toContain('`' + k + '`');
+  it('B3 (L855) — aucune clé de porte: n\'est en français : les clés françaises d\'orchestrate: (maquette, maquetteReviews, fiche) sont parties avec les vagues, la section le dit', () => {
+    expect(PORTE_KEYS.filter((k) => /maquette|fiche/i.test(k))).toEqual([]);
+    expect(PORTE_KEYS.length).toBeGreaterThan(5);
+    for (const k of ['maquette', 'maquetteReviews', 'fiche']) expect(langues, k).toContain('`' + k + '`');
+    expect(langues).toMatch(/left with the waves/);
   });
 
   it('B4 — les options françaises listées sont déclarées comme options du CLI, pas seulement citées', () => {

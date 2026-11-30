@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readOrchestrateConfig, readVerifyConfig } from '../src/config.js';
+import { readPorteConfig, readVerifyConfig } from '../src/config.js';
 import { verdictFor } from '../src/gate-verdict.js';
 import { lockfileFingerprint, openRemoteGate, shq } from '../src/remote-gate.js';
 import { verifyGate } from '../src/verify-gate.js';
@@ -56,7 +56,7 @@ function nextSha(p: Proj, file = 'valeur.txt'): string {
 async function gate(p: Proj, sha = p.sha, over: { env?: Record<string, string | undefined>; timeoutMs?: number; cores?: number } = {}) {
   const lines: string[] = [];
   const cfg = join(p.repo, 'cadence.yaml');
-  const code = await verifyGate({ repo: p.repo, sha, config: readOrchestrateConfig(cfg), verify: readVerifyConfig(cfg), env: { ...p.remote.env, ...over.env }, timeoutMs: over.timeoutMs, cores: over.cores, out: (l) => lines.push(l) });
+  const code = await verifyGate({ repo: p.repo, sha, config: readPorteConfig(cfg), verify: readVerifyConfig(cfg), env: { ...p.remote.env, ...over.env }, timeoutMs: over.timeoutMs, cores: over.cores, out: (l) => lines.push(l) });
   return { code, text: lines.join('\n'), lines };
 }
 

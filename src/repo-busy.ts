@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { activeLock, REPO_LOCK, type OLock } from './orchestrate/lock.js';
+import { activeLock, REPO_LOCK, type OLock } from './porte/lock.js';
 import { sharedStateDir } from './state.js';
 import { heldRefusal, localLotOf } from './local-task.js';
 import { RafError } from './plan.js';

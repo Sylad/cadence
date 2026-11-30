@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { claudeConfigDir } from '../src/orchestrate/launch.js';
+import { claudeConfigDir } from '../src/session-claude/launch.js';
 
 import * as clean from '../src/clean.js';
 import * as state from '../src/state.js';
@@ -41,7 +41,7 @@ describe('L485 — fonctions retirées', () => {
     expect(restes).toEqual([]);
   });
   it('plus de recopie `join(homedir(), \'.claude\')` hors de launch.ts', () => {
-    const restes = fichiers('src').filter((f) => f.endsWith('.ts') && !f.endsWith('orchestrate/launch.ts') && /CLAUDE_CONFIG_DIR\s*\|\|/.test(lire(f)));
+    const restes = fichiers('src').filter((f) => f.endsWith('.ts') && !f.endsWith('session-claude/launch.ts') && /CLAUDE_CONFIG_DIR\s*\|\|/.test(lire(f)));
     expect(restes).toEqual([]);
   });
 });

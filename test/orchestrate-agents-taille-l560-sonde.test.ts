@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildArgs, buildRetryArgs, buildLocalArgs, readAgents, PLAYWRIGHT_TOOLS, type StepSpec } from '../src/orchestrate/launch.js';
+import { buildArgs, buildRetryArgs, buildLocalArgs, readAgents, PLAYWRIGHT_TOOLS, type StepSpec } from '../src/session-claude/launch.js';
 import { AGENTS_DIR } from '../src/skills.js';
 
 const base = {

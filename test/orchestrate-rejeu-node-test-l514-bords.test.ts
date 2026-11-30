@@ -2,8 +2,8 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { failedTests, nodeTestFiles, nodeTestRan } from '../src/orchestrate/baseline.js';
-import { replayRed } from '../src/orchestrate/workers.js';
+import { failedTests, nodeTestFiles, nodeTestRan } from '../src/porte/baseline.js';
+import { replayRed } from '../src/porte/workers.js';
 import { tempDir } from './helpers.js';
 
 const tap = (cwd: string, ...files: string[]): { code: number; output: string } => {

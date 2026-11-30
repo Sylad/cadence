@@ -4,7 +4,6 @@ import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
 
-import { readOrchestrateConfig } from '../src/config.js';
 
 import { AGENTS_DIR, installAgents } from '../src/skills.js';
 import { changelogSectionOf } from './changelog-section.js';
@@ -145,10 +144,6 @@ describe('R9/R10/R11 — le spec-writer', () => {
 });
 
 describe('R12/R13/R14/R15 — budgets, indicateur, installation, documentation', () => {
-  it('R12 — maquetteReviews absent : plafond 3', () => {
-    expect(readOrchestrateConfig('/nope').maquetteReviews).toBe(3);
-  });
-
   const perf = async (r: string) => {
     const out: string[] = [];
     await runVague(['perf', '--json'], { cwd: r, env: { RAF_TODAY: '2026-10-16' }, out: (l) => out.push(l), err: () => {}, now: () => new Date('2026-10-16T10:00:00') });

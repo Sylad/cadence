@@ -1,7 +1,7 @@
 // Les portes : raf ux / raf review, et les trois hooks git (pre-commit, post-commit, pre-push) (L488, sorti de cli.ts).
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { readHookConfig, readOrchestrateConfig } from '../config.js';
+import { readHookConfig, readPorteConfig } from '../config.js';
 import { repoShas, resolveLotRepos } from '../repos.js';
 import { exemptPlanOnly, isPlanOnly, lotWork, ownFiles } from '../audit.js';
 import { type Day } from '../dates.js';
@@ -203,9 +203,9 @@ function prePush(io: Io, { root, remoteName, configPath, planFile, review }: Pre
     return 0;
   }
   // La porte du projet (L426) : une config illisible ne gêne pas un push.
-  let config: ReturnType<typeof readOrchestrateConfig> | null = null;
+  let config: ReturnType<typeof readPorteConfig> | null = null;
   try {
-    config = readOrchestrateConfig(configPath);
+    config = readPorteConfig(configPath);
   } catch {
     // Config illisible : ni porte ni clé de verdict.
   }
@@ -227,7 +227,7 @@ function prePush(io: Io, { root, remoteName, configPath, planFile, review }: Pre
  * reprend le verdict du sha dessous. Un test qui lit un autre fichier de `.cadence/` (`docs-ok.yaml`) le déclare aussi (revue r1, m2). Avec `readsPlan`, le plan et
  * le registre des demandes (`.cadence/demandes/*.json`, L920) héritent encore, seuls ou ensemble (`planVerdict`).
  */
-function gateSide(config: ReturnType<typeof readOrchestrateConfig> | null, refs: PlanSideRefs): PlanSideRefs | undefined {
+function gateSide(config: ReturnType<typeof readPorteConfig> | null, refs: PlanSideRefs): PlanSideRefs | undefined {
   return config?.gate?.readsPlan ? undefined : refs;
 }
 

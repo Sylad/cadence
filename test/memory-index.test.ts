@@ -5,7 +5,7 @@ import { chmodSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync,
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { SKILLS_DIR } from '../src/skills.js';
-import { projectLogDir } from '../src/orchestrate/launch.js';
+import { projectLogDir } from '../src/session-claude/launch.js';
 import { cleanupTempDirs, commit, gitRepo, tempDir } from './helpers.js';
 
 afterAll(cleanupTempDirs);

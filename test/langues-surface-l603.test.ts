@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { PORTE_KEYS } from '../scripts/cle-porte.mjs';
 import { checkLinks } from '../scripts/check-links.mjs';
 
 // L603 (E9 + E11 de docs/etudes/ensemble-2026-11.md) : la convention des langues est écrite,
@@ -35,11 +36,11 @@ describe('la surface du compte pro : langues et comptes (L603)', () => {
     expect(langues).toMatch(/no alias/i);
   });
 
-  it('R4 — chaque option française de la section existe dans la table des options du CLI, chaque clé dans src/config.ts', () => {
+  it('R4 — chaque option française de la section existe dans la table des options du CLI ; les clés maquette, maquetteReviews, fiche sont parties avec les vagues (L855)', () => {
     const context = read('scripts/options-raf.mjs'); // revue L748 : la table de src/cli/context.ts, partagée avec cadence run
     for (const o of ['quoi', 'largeur', 'seuil', 'porteur', 'sans-rendu', 'cache-sous-causes']) expect(context, o).toMatch(new RegExp(`'${o}'|\\b${o}:`));
-    const config = read('src/config.ts');
-    for (const k of ['maquette', 'maquetteReviews', 'fiche']) expect(config, k).toContain(k);
+    for (const k of ['maquette', 'maquetteReviews', 'fiche']) expect(PORTE_KEYS, k).not.toContain(k);
+    expect(langues).toContain('`porte`');
   });
 
   const skillsGaranti = stabilite.slice(stabilite.indexOf('names of the skills'), stabilite.indexOf('**and of the agents**'));

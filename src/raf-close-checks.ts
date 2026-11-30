@@ -1,6 +1,6 @@
-import { readOrchestrateConfig } from './config.js';
+import { readPorteConfig } from './config.js';
 import { gitRoot } from './git.js';
-import { redAcceptations } from './orchestrate/accept.js';
+import { redAcceptations } from './acceptation/accept.js';
 import { evalRefusal, filesOfCommits, readEvalEntries } from './lot-evals.js';
 import { type Plan, RafError } from './plan.js';
 import { lotWork } from './audit.js';
@@ -13,7 +13,7 @@ export function refuseRedAcceptation(root: string, configPath: string, lotId: st
   const repo = gitRoot(root) ?? root;
   let dir: string | null = null;
   try {
-    dir = readOrchestrateConfig(configPath).spec.dir;
+    dir = readPorteConfig(configPath).spec.dir;
   } catch {
     // un cadence.yaml illisible ne doit pas empêcher de clore un lot : `cadence check` en parle
   }

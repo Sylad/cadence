@@ -66,7 +66,7 @@ function depotYaml(yaml: string, dossiers: string[] = []): string {
 
 describe('revue r1 de L786 (M1) : la porte du run joue les étapes de verify --gate, test en parties compris', () => {
   it('test en parties rouge + build vert (warhammer40k) : la partie est jouée, aucun verdict vert n\'est noté', () => {
-    const repo = depotYaml('orchestrate:\n  test:\n    - dir: x\n      run: "false"\n  build: "true"\n', ['x']), { out } = io();
+    const repo = depotYaml('porte:\n  test:\n    - dir: x\n      run: "false"\n  build: "true"\n', ['x']), { out } = io();
     const e = executerRun({ repo, demande: 'Fais-le', lot: 'L9', exec: fauxClaude([commite('fait.txt')]), out });
     expect(e.etat).toBe('porte-rouge');
     expect(e.detail).toContain('$ cd x && false');
@@ -76,7 +76,7 @@ describe('revue r1 de L786 (M1) : la porte du run joue les étapes de verify --g
 
   it('build puis chaque partie, dans son dossier et dans l\'ordre de verify --gate : verte, le sha intégré a son verdict vert', () => {
     const trace = join(depot(), '..', 'trace.txt');
-    const repo = depotYaml(`orchestrate:\n  test:\n    - dir: front\n      run: "test -f ../fait.txt && echo front >> ${trace}"\n    - dir: back\n      run: "pwd | grep -q /back$ && echo back >> ${trace}"\n  build: "echo build >> ${trace}"\n`, ['front', 'back']), { out } = io();
+    const repo = depotYaml(`porte:\n  test:\n    - dir: front\n      run: "test -f ../fait.txt && echo front >> ${trace}"\n    - dir: back\n      run: "pwd | grep -q /back$ && echo back >> ${trace}"\n  build: "echo build >> ${trace}"\n`, ['front', 'back']), { out } = io();
     const e = executerRun({ repo, demande: 'Fais-le', lot: 'L9', exec: fauxClaude([commite('fait.txt')]), out });
     expect(e.etat).toBe('integre');
     expect(readFileSync(trace, 'utf8').split('\n').filter(Boolean)).toEqual(['build', 'front', 'back']);
@@ -84,10 +84,10 @@ describe('revue r1 de L786 (M1) : la porte du run joue les étapes de verify --g
   });
 
   it('une partie que verify --gate refuserait (dir hors du dépôt) : rien n\'est joué à moitié, aucun verdict, le run le dit', () => {
-    const repo = depotYaml('orchestrate:\n  test:\n    - dir: ../x\n      run: "true"\n  build: "true"\n'), { out } = io();
+    const repo = depotYaml('porte:\n  test:\n    - dir: ../x\n      run: "true"\n  build: "true"\n'), { out } = io();
     const e = executerRun({ repo, demande: 'Fais-le', lot: 'L9', exec: fauxClaude([commite('fait.txt')]), out });
     expect(e.etat).toBe('sans-porte');
-    expect(e.detail).toContain('orchestrate.test : dir invalide « ../x »');
+    expect(e.detail).toContain('porte.test : dir invalide « ../x »');
     expect(verdictPour(repo, git(e.worktree, 'rev-parse', 'HEAD'))).toBeNull();
   });
 });
@@ -144,7 +144,7 @@ describe('revue r1 de L786 (m5) : la cible avance pendant la porte, seul le sha 
     const repo = depot(), compte = join(repo, '..', 'porte.compte');
     // Pendant la première porte, un autre commit arrive sur main (comme un autre run qui s'intègre) ; la seconde porte ne fait rien de plus.
     // L796 : il change cadence.yaml (la porte), donc pas disjoint du run : rebase et porte rejouée ; un commit disjoint ne rejoue plus la porte (run-disjoint-l796).
-    writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n  test: test -f fait.txt && echo x >> ${compte} && (test "$(wc -l < ${compte})" -gt 1 || (cd ${repo} && echo '# autre' >> cadence.yaml && git add cadence.yaml && git ${ID.join(' ')} commit -qm autre))\n`);
+    writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test: test -f fait.txt && echo x >> ${compte} && (test "$(wc -l < ${compte})" -gt 1 || (cd ${repo} && echo '# autre' >> cadence.yaml && git add cadence.yaml && git ${ID.join(' ')} commit -qm autre))\n`);
     git(repo, 'add', '.'); git(repo, ...ID, 'commit', '-qm', 'porte');
     const { l, out } = io();
     const e = executerRun({ repo, demande: 'Fais-le', lot: 'L9', exec: fauxClaude([commite('fait.txt')]), out });

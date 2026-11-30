@@ -1,7 +1,7 @@
 import { isAbsolute } from 'node:path';
-import type { OrchestrateConfig } from './config.js';
+import type { PorteConfig } from './config.js';
 
-type Gate = NonNullable<OrchestrateConfig['gate']>;
+type Gate = NonNullable<PorteConfig['gate']>;
 
 /** Un chemin de test relatif au dépôt, sans « .. » (`gate.readsPlan`). */
 const relativeTest = (x: unknown): x is string => typeof x === 'string' && !!x.trim() && !isAbsolute(x) && !x.split(/[\\/]/).includes('..');

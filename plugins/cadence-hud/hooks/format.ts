@@ -1,6 +1,6 @@
 import type { ThemeKey } from 'claude-code'
 
-import type { CommandInfo, LeadHold, LiveRun, ModelsSummary, ShownRun, Wave, WaveLot } from '../types'
+import type { CommandInfo, LeadHold, LiveRun, ModelsSummary, ShownRun, Wave } from '../types'
 
 /** Couleur d'un taux d'occupation (contexte, fenêtre, budget) : vert, puis orange, puis rouge. */
 export const colorOfPercent = (percent: number | undefined, warn = 60, bad = 85): ThemeKey =>
@@ -76,91 +76,6 @@ const STATUS_FR: Record<string, string> = {
 
 export const lotStatusFr = (status: string): string => STATUS_FR[status] ?? status
 
-/** Les trois colonnes d'un lot : "L75" · "corrige" · "fix@sonnet 3 min +1 ✝ · p2". */
-export const lotCells = (lot: WaveLot, now: number): { lot: string; status: string; detail: string } => {
-  const detail: string[] = []
-  if (lot.step) {
-    const since = Date.parse(lot.step.started)
-    const age = Number.isFinite(since) ? ` ${duration(now - since)}` : ''
-    const dead = lot.step.alive ? '' : ' ✝'
-    const sub = lot.step.sub > 0 ? ` +${lot.step.sub}` : ''
-    detail.push(`${lot.step.kind}@${lot.step.model}${age}${sub}${dead}`)
-  } else if (lot.gate) {
-    // La porte du programme (build, tests) tourne sans session : « → implement » serait faux (L395)
-    const since = Date.parse(lot.gate.started)
-    detail.push(`porte@${lot.gate.label}${Number.isFinite(since) ? ` ${duration(now - since)}` : ''}`)
-  } else if (lot.next && lot.status !== 'ready') {
-    detail.push(`→ ${lot.next}`)
-  }
-  if (lot.pass > 0) detail.push(`p${lot.pass}`)
-  return { lot: lot.lot, status: lotStatusFr(lot.status), detail: detail.join(' · ') }
-}
-
-/** "L75 corrige · fix@sonnet 3 min" — les cellules sur une ligne. */
-export const lotText = (lot: WaveLot, now: number): string => {
-  const c = lotCells(lot, now)
-  return [`${c.lot} ${c.status}`, c.detail].filter(Boolean).join(' · ')
-}
-
-/** Le projet commun à tous les lots d'une vague, ou null s'ils en ont plusieurs. */
-export const commonProject = (wave: Wave): string | null => {
-  const projects = new Set(wave.lots.map(l => l.project))
-  return projects.size === 1 ? [...projects][0]! : null
-}
-
-export const wavePercent = (wave: Wave): number | undefined =>
-  wave.budget && wave.consumed !== undefined ? Math.round((100 * wave.consumed) / wave.budget) : undefined
-
-export const waveSessions = (wave: Wave): number => wave.lots.filter(l => l.step?.alive).length
-
-export const waveStatusFr = (status: string | undefined): string => {
-  switch (status) {
-    case 'running':
-      return 'en cours'
-    case 'suspended-budget':
-      return 'suspendue (budget)'
-    case 'suspended-quota':
-      return 'suspendue (quota)'
-    case 'done':
-      return 'terminée'
-    case 'interrupted':
-      return 'interrompue'
-    default:
-      return status ?? '?'
-  }
-}
-
-/** Tronque à `width` caractères, avec trois points ASCII (« … » est de largeur ambiguë, que cells() ne couvre pas). */
-export const fit = (text: string, width: number): string =>
-  width <= 2 ? '' : text.length <= width ? text : `${text.slice(0, Math.max(0, width - 3))}...`
-
-const STATUS_PLURAL_FR: Record<string, string> = {
-  queued: 'en attente',
-  question: 'questions',
-  ready: 'prêts',
-  'handed-back': 'rendus',
-  failed: 'échecs',
-  suspended: 'suspendus',
-}
-
-/** Le bilan des lots d'une vague : "3 prêts · 1 échec · 3 suspendus", dans l'ordre prêt, échec, rendu, question, suspendu, reste. */
-export const lotCounts = (wave: Wave): string => {
-  const order = ['ready', 'failed', 'handed-back', 'question', 'suspended']
-  const counts = new Map<string, number>()
-  for (const lot of wave.lots) counts.set(lot.status, (counts.get(lot.status) ?? 0) + 1)
-  const statuses = [...counts.keys()].sort((a, b) => {
-    const ia = order.indexOf(a)
-    const ib = order.indexOf(b)
-    return (ia === -1 ? order.length : ia) - (ib === -1 ? order.length : ib) || a.localeCompare(b)
-  })
-  return statuses
-    .map(s => {
-      const n = counts.get(s)!
-      return `${n} ${n > 1 ? (STATUS_PLURAL_FR[s] ?? lotStatusFr(s)) : lotStatusFr(s)}`
-    })
-    .join(' · ')
-}
-
 /** "il y a 12 min" depuis une date ISO, ou vide si inconnue. */
 export const ago = (iso: string | undefined, now: number): string => {
   if (!iso) return ''
@@ -168,6 +83,10 @@ export const ago = (iso: string | undefined, now: number): string => {
   if (!Number.isFinite(t)) return ''
   return `il y a ${duration(Math.max(0, now - t))}`
 }
+
+/** Tronque à `width` caractères, avec trois points ASCII (« … » est de largeur ambiguë, que cells() ne couvre pas). */
+export const fit = (text: string, width: number): string =>
+  width <= 2 ? '' : text.length <= width ? text : `${text.slice(0, Math.max(0, width - 3))}...`
 
 /** Le nom court d'un identifiant de modèle : `claude-fable-5-1` → `fable`, `claude-sonnet-5-5` → `sonnet`, autre → l'identifiant. */
 export const shortModel = (id: string): string => {
@@ -395,16 +314,9 @@ export const progressBar = (done: number, total: number, cellCount = 10): string
 export const colorOfDone = (done: number, total: number): ThemeKey =>
   total <= 0 ? 'subtle' : (done / total) * 100 < 33 ? 'error' : (done / total) * 100 < 66 ? 'warning' : 'success'
 
-/** Ce qui change à une transition de vague : l'état de chaque lot de chaque vague (pas le budget consommé, qui bouge sans cesse). */
-export const waveSignature = (waves: readonly Wave[]): string =>
-  waves.map(w => `${w.id}:${w.status ?? ''}:${w.lots.map(l => `${l.project}:${l.lot}=${l.status}/${l.step?.kind ?? ''}/${l.gate?.label ?? ''}/${l.pass}`).join(',')}`).join('|')
-
 /** Vrai quand le tableau doit être relu : jamais lu, vague passée à une autre étape, ou une minute écoulée. */
 export const tourDue = (lastSignature: string | undefined, lastAt: number, signature: string, now: number): boolean =>
   lastSignature === undefined || signature !== lastSignature || now - lastAt >= TOUR_REFRESH_MS
-
-/** Le dossier interrogé par `cadence lead tour` : celui d'où la vague a été lancée, sinon celui de la session ; null s'il n'y en a aucun. Un dossier parent de projets donne une ligne par projet, un projet sans sous-projet sa propre ligne. */
-export const tourFolder = (waves: readonly Wave[], sessionCwd: string | undefined): string | null => waves[0]?.cwd || sessionCwd || null
 
 /**
  * Lit la sortie du résolveur de dossier de lancement : le cwd lui-même ou l'un de ses ancêtres ; toute autre sortie
@@ -427,37 +339,24 @@ export const liveHolds = (holds: readonly LeadHold[], now: number): LeadHold[] =
 export const expiredHolds = (holds: readonly LeadHold[], now: number): LeadHold[] => holds.filter(h => Date.parse(h.expires) <= now)
 
 /**
- * Les créneaux que le lead peut encore donner, comme `cadence orchestrate --status` (`freeSlots` du registre) : le plafond moins, pour chaque
- * vague vivante, le plus petit du plafond commun (le plus bas des plafonds connus, `cap` sinon) et de ce qu'elle tient — un créneau par lot
- * qui tient une session claude en mode worktree (`lanes` : ni un lot réglé, ni un lot en attente, ni un lot en porte), un par dépôt tenu sans `lanes` —, moins les sessions
- * qu'aucune vague ne porte (`outside` : sessions du lead et runs vivants de `cadence run`, L710).
- * Une vague sans plafond (absent ou `null`, comme le rend le collecteur) est bornée par `cap` au lieu du plafond commun.
- * C'est la formule du registre (`freeSlots` de src/orchestrate/registry.ts, dite en mots dans docs/concepts.md, « Slots and holds »), réécrite ici parce que la bande
- * ne dépend pas de la CLI ; test/creneaux-libres-contrat-l598.test.ts les joue sur le même registre. Modifier l'une, c'est modifier l'autre.
+ * Les créneaux que le lead peut encore donner : le plafond moins les sessions en cours, sessions du lead et runs vivants de `cadence run` (`outside`, L710), jamais
+ * moins de zéro. C'est la formule du registre (`freeSlots` de src/registre/registry.ts, dite en mots dans docs/concepts.md, « Slots and holds »), réécrite ici parce
+ * que la bande ne dépend pas de la CLI ; test/creneaux-libres-contrat-l598.test.ts les joue sur le même registre. Modifier l'une, c'est modifier l'autre.
+ * L855 (retrait des vagues R6) : les vagues n'y comptent plus (le collecteur ne lit plus `waves/`), comme dans le registre depuis L853.
  */
-export const freeSlots = (waves: readonly Wave[], cap: number, outside: number): number => {
-  const live = waves.filter(w => w.live)
-  const caps = live.map(w => w.cap).filter((c): c is number => typeof c === 'number' && Number.isFinite(c) && c >= 1)
-  const common = Math.min(cap, ...caps)
-  return Math.max(0, cap - live.reduce((n, w) => n + Math.min(w.cap != null ? common : cap, w.lanes ?? w.repos ?? 0), 0) - outside)
-}
-
-/** Les lots des vagues vivantes en porte de tests ou de build : aucune session claude, donc aucun créneau (`lanes` les écarte) ; la bande les nomme pour que les créneaux libres ne se lisent pas comme une machine au repos pendant que le programme joue build et tests. */
-export const gatedLots = (waves: readonly Wave[]): string[] => waves.filter(w => w.live).flatMap(w => w.lots.filter(l => l.gate).map(l => l.lot))
+export const freeSlots = (cap: number, outside: number): number => Math.max(0, cap - outside)
 
 /**
- * « runs cadence run : 1 · sessions du lead : 1 · créneaux libres : 1 sur 3 · 2 en porte : L514 L473 » (sans segment à zéro, sans le dernier sans lot en porte) ;
- * null sans vague vivante, session du lead ni run (L710) : rien à dire. Les runs ne sont plus nommés ici (L687) : chacun a sa ligne au-dessus (runRows), la ligne ne les répète pas.
+ * « runs cadence run : 1 · sessions du lead : 1 · créneaux libres : 1 sur 3 » (sans segment à zéro) ; null sans session du lead ni run (L710) : rien à dire.
+ * Les runs ne sont plus nommés ici (L687) : chacun a sa ligne au-dessus (runRows), la ligne ne les répète pas. L855 : plus de lots de vague « en porte ».
  */
-export const slotsLine = (waves: readonly Wave[], holds: readonly LeadHold[], cap: number, runs: readonly LiveRun[] = [], setting = cap): string | null => {
-  if (!waves.some(w => w.live) && holds.length === 0 && runs.length === 0) return null
+export const slotsLine = (holds: readonly LeadHold[], cap: number, runs: readonly LiveRun[] = [], setting = cap): string | null => {
+  if (holds.length === 0 && runs.length === 0) return null
   const run = runs.length > 0 ? `runs cadence run : ${runs.length} · ` : ''
   const lead = holds.length > 0 ? `sessions du lead : ${holds.length} · ` : ''
-  const gated = gatedLots(waves)
-  const porte = gated.length > 0 ? ` · ${gated.length} en porte : ${gated.join(' ')}` : ''
   // L802 (D-30) : les créneaux se comptent sur le plafond appliqué ; quand le lead s'est borné sous le réglage, la ligne le dit
   const plafond = setting > cap ? ` (plafond du lead, réglage ${setting})` : ''
-  return `${run}${lead}créneaux libres : ${freeSlots(waves, cap, holds.length + runs.length)} sur ${cap}${plafond}${porte}`
+  return `${run}${lead}créneaux libres : ${freeSlots(cap, holds.length + runs.length)} sur ${cap}${plafond}`
 }
 
 /** « correctif-L12  depuis 4 min · reste 56 min » : l'étiquette, l'âge (omis si la date est illisible) et le TTL restant. */
@@ -474,7 +373,7 @@ export const expiredHoldText = (hold: LeadHold, now: number): string => {
   return `⚠ session du lead échue : ${hold.label}  ${age}échue depuis ${duration(now - Date.parse(hold.expires))}`
 }
 
-/** `word` est cité dans `label` comme un mot entier (le `cites` de src/orchestrate/registry.ts) : « run-L32 » cite L32, « L320 » non. */
+/** `word` est cité dans `label` comme un mot entier (le `cites` de src/registre/registry.ts) : « run-L32 » cite L32, « L320 » non. */
 const cites = (label: string, word: string): boolean =>
   word !== '' && new RegExp(`(^|[^A-Za-z0-9])${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^A-Za-z0-9])`).test(label)
 
@@ -585,18 +484,17 @@ export const historyLine = (runs: readonly ShownRun[], now: number): string | nu
 }
 
 /** Ce qui tourne à l'instant (L802, D-30) : ce que la ligne « puis-je fermer ? » compte. */
-export type Running = { session: boolean; waves: number; runs: number; agents: number; commands: number; holds: number; bench: boolean }
+export type Running = { session: boolean; runs: number; agents: number; commands: number; holds: number; bench: boolean }
 
 /**
  * La réponse à « puis-je fermer ? » (L802, D-30) : « ✓ rien ne tourne : tu peux fermer », ou « ▶ tourne encore : 1 run · 2 agents · … » qui nomme ce qui vit.
- * Seul le vivant compte : un run fini, une vague finie, une commande sans fin vue depuis plus d'une heure, une réservation échue sans session ne retiennent pas.
+ * Seul le vivant compte (L855 : plus de vague, retirées) : un run fini, une commande sans fin vue depuis plus d'une heure, une réservation échue sans session ne retiennent pas.
  * `staleCommands` : les commandes sans fin vue, dites en clair à côté de « rien ne tourne » (on ne les sait ni vivantes ni mortes).
  */
 export const closeLine = (r: Running, staleCommands = 0): { text: string; live: boolean } => {
   const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`
   const parts = [
     r.session ? 'cette session' : '',
-    r.waves > 0 ? plural(r.waves, 'vague', 'vagues') : '',
     r.runs > 0 ? plural(r.runs, 'run', 'runs') : '',
     r.agents > 0 ? plural(r.agents, 'agent', 'agents') : '',
     r.commands > 0 ? `${r.commands} cmd` : '',

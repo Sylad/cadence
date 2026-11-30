@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { realClaude, buildArgs, type StepSpec } from '../src/orchestrate/launch.js';
+import { realClaude, buildArgs, type StepSpec } from '../src/session-claude/launch.js';
 import { tempDir } from './helpers.js';
 
 // L567 — bords : EPIPE sur l'écriture du brief (stdin non lu), répété, vide, sortie en échec ; délais du lot cohérents avec la config.

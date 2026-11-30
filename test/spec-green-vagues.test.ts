@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { REPO_LOCK } from '../src/orchestrate/lock.js';
+import { REPO_LOCK } from '../src/porte/lock.js';
 import { type WaveState } from './etat-de-vague.js';
 import { VagueSurDisque } from './vague-sur-disque.js';
 import { sharedStateDir } from '../src/state.js';

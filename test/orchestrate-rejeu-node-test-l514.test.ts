@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { failedTests, nodeTestFiles, nodeTestRan } from '../src/orchestrate/baseline.js';
-import { replayRed } from '../src/orchestrate/workers.js';
+import { failedTests, nodeTestFiles, nodeTestRan } from '../src/porte/baseline.js';
+import { replayRed } from '../src/porte/workers.js';
 
 const red = (n: number, title: string, loc: string | null, indent = ''): string =>
   [`${indent}not ok ${n} - ${title}`, `${indent}  ---`, `${indent}  duration_ms: 1.5`, `${indent}  type: 'test'`, ...(loc ? [`${indent}  location: '${loc}'`] : []), `${indent}  failureType: 'testCodeFailure'`, `${indent}  ...`].join('\n');

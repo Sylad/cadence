@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import { sandboxEnv, PROD_VARS } from '../src/orchestrate/sandbox.js';
-import { realClaude, runSession, type StepSpec } from '../src/orchestrate/launch.js';
+import { sandboxEnv, PROD_VARS } from '../src/session-claude/sandbox.js';
+import { realClaude, runSession, type StepSpec } from '../src/session-claude/launch.js';
 import { tempDir } from './helpers.js';
 import { docText } from './docs-text.js';
 

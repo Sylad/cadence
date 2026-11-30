@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { Plan } from '../src/plan.js';
 import { run } from '../src/cli.js';
-import { cadenceHome } from '../src/orchestrate/registry.js';
+import { cadenceHome } from '../src/registre/registry.js';
 import { tempDir } from './helpers.js';
 
 // L416 : les créneaux libres se lisent toujours, et le release montre ce qu'il laisse (29-10 : plafond 3 pris pour 2, un créneau vide plus d'une heure).

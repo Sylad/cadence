@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
-import { readOrchestrateConfig } from '../src/config.js';
+import { readPorteConfig } from '../src/config.js';
 import { readLanguage, requiredStates, templateName } from '../src/language.js';
 
 import { checkFiche, deriveQa } from '../src/spec.js';
@@ -38,12 +38,12 @@ describe('L791 — la clé language: de cadence.yaml', () => {
   it('absente : undefined, comme avant ; fr et en lus ; toute autre valeur refusée', () => {
     const dir = tempDir();
     expect(readLanguage(cadenceYaml(dir, 'plan: .cadence/raf.yaml\n'))).toBeUndefined();
-    expect(readOrchestrateConfig(join(dir, 'cadence.yaml')).language).toBeUndefined();
+    expect(readPorteConfig(join(dir, 'cadence.yaml')).language).toBeUndefined();
     expect(readLanguage(cadenceYaml(dir, 'language: en\n'))).toBe('en');
-    expect(readOrchestrateConfig(join(dir, 'cadence.yaml')).language).toBe('en');
+    expect(readPorteConfig(join(dir, 'cadence.yaml')).language).toBe('en');
     expect(readLanguage(cadenceYaml(dir, 'language: fr\n'))).toBe('fr');
     expect(() => readLanguage(cadenceYaml(dir, 'language: de\n'))).toThrow(/language : fr ou en attendu/);
-    expect(() => readOrchestrateConfig(cadenceYaml(dir, 'language: english\n'))).toThrow(/language/);
+    expect(() => readPorteConfig(cadenceYaml(dir, 'language: english\n'))).toThrow(/language/);
   });
 });
 

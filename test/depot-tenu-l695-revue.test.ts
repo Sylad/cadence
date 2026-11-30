@@ -6,7 +6,7 @@ import { run } from '../src/cli.js';
 import { commitPaths } from '../src/git.js';
 import { processStart } from '../src/proc.js';
 import { applyPending, commitRefusal, deferPlanWrite, holdRepo, HELD_DIR, PENDING_PLAN, readPending, repoHolders } from '../src/repo-held.js';
-import { readOrchestrateConfig, readVerifyConfig } from '../src/config.js';
+import { readPorteConfig, readVerifyConfig } from '../src/config.js';
 import { verifyGate } from '../src/verify-gate.js';
 import { executerRun } from '../v2/src/run/run.js';
 import type { Executeur } from '../v2/src/bench/bras.js';
@@ -165,7 +165,7 @@ describe('L695 r1, majeur 3 : verify --gate en place tient la branche pendant la
     return { repo, sha: spawnSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).stdout.trim() };
   }
   const gate = (repo: string, sha: string) =>
-    verifyGate({ repo, sha, config: readOrchestrateConfig(join(repo, 'cadence.yaml')), verify: readVerifyConfig(join(repo, 'cadence.yaml')), out: () => {} });
+    verifyGate({ repo, sha, config: readPorteConfig(join(repo, 'cadence.yaml')), verify: readVerifyConfig(join(repo, 'cadence.yaml')), out: () => {} });
 
   it.each([['verte', 0, 'true'], ['rouge', 1, 'false']] as const)('porte %s : tenue pendant, rendue après', async (_, code, last) => {
     const seen = join(tempDir(), 'vu.txt');
@@ -183,8 +183,8 @@ describe('L695 r1, majeur 3 : verify --gate en place tient la branche pendant la
     const { repo, sha } = gateRepo('exec sleep 30');
     const c = child(
       `import { verifyGate } from ${src('src/verify-gate.ts')};\n` +
-        `import { readOrchestrateConfig, readVerifyConfig } from ${src('src/config.ts')};\n` +
-        `process.exitCode = await verifyGate({ repo: ${JSON.stringify(repo)}, sha: ${JSON.stringify(sha)}, config: readOrchestrateConfig(${JSON.stringify(join(repo, 'cadence.yaml'))}), verify: readVerifyConfig(${JSON.stringify(join(repo, 'cadence.yaml'))}), out: () => {} });\n`,
+        `import { readPorteConfig, readVerifyConfig } from ${src('src/config.ts')};\n` +
+        `process.exitCode = await verifyGate({ repo: ${JSON.stringify(repo)}, sha: ${JSON.stringify(sha)}, config: readPorteConfig(${JSON.stringify(join(repo, 'cadence.yaml'))}), verify: readVerifyConfig(${JSON.stringify(join(repo, 'cadence.yaml'))}), out: () => {} });\n`,
     );
     const dir = join(repo, '.git', 'cadence', HELD_DIR);
     try {

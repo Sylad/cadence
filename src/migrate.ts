@@ -5,6 +5,7 @@ import { docSyncSet } from './docsync.js';
 import { PLAN_DEFAULT, PLAN_LEGACY, readMigrateConfig } from './config.js';
 import { gitRoot, isTracked } from './git.js';
 import { RafError } from './plan.js';
+import { migrerPorte } from '../scripts/cle-porte.mjs';
 
 /** L'historique n'est pas un lecteur : journaux de commits, journaux ndjson et fichiers d'exécution de `.cadence/`. */
 const HISTORY = ['**/CHANGELOG*', '**/*.ndjson', '.cadence/**'];
@@ -83,6 +84,26 @@ function candidates(root: string): string[] {
   return files;
 }
 
+/** Le dépôt a-t-il un plan, à l'ancien emplacement ou au nouveau ? */
+export const hasPlan = (root: string): boolean => existsSync(join(root, PLAN_LEGACY)) || existsSync(join(root, PLAN_DEFAULT));
+
+/** La clé de la porte à migrer (L855) : `{ retirees }` quand `orchestrate:` est à renommer `porte:` (avec les clés de vague qu'elle perd), null quand il n'y a rien à faire ; refus nommé sinon. */
+export function porteMigration(root: string): { retirees: string[] } | null {
+  const file = join(root, 'cadence.yaml');
+  if (!existsSync(file)) return null;
+  const m = migrerPorte(readFileSync(file, 'utf8'));
+  if (m.refus !== undefined) throw new RafError(`migration refusée, aucun fichier modifié : ${m.refus}`);
+  return m.renommee ? { retirees: m.retirees } : null;
+}
+
+/** Renomme `orchestrate:` en `porte:` dans le cadence.yaml de `root` et retire ses clés de vague (le texte relu au moment d'écrire : la migration du plan a pu le toucher). */
+export function applyPorteMigration(root: string): void {
+  const file = join(root, 'cadence.yaml');
+  const m = migrerPorte(readFileSync(file, 'utf8'));
+  if (m.refus !== undefined) throw new RafError(`migration de cadence.yaml refusée : ${m.refus}`);
+  if (m.renommee) writeFileSync(file, m.texte);
+}
+
 /** Ce que la migration ferait, sans rien modifier. Rejouable : un plan déjà déplacé ne laisse que les lecteurs restants. */
 export function planMigration(root: string): Migration {
   const hasLegacy = existsSync(join(root, PLAN_LEGACY));
@@ -136,11 +157,21 @@ export function planMigration(root: string): Migration {
   return result;
 }
 
-/** La sortie lisible de la migration (aussi pour --dry-run) : le déplacement, chaque fichier touché, ce qui est épargné. */
-export function describeMigration(m: Migration, dryRun: boolean): string[] {
+/** Les lignes de la clé de la porte renommée (L855) : le renommage, puis les clés retirées. */
+const porteLines = (p: { retirees: string[] }): string[] => [
+  'cadence.yaml : orchestrate: renommée porte:',
+  ...(p.retirees.length ? [`  clés retirées (ne servaient qu'aux vagues) : ${p.retirees.join(', ')}`] : []),
+];
+
+/**
+ * La sortie lisible de la migration (aussi pour --dry-run) : le déplacement, chaque fichier touché, ce qui est épargné, puis la clé `orchestrate:` renommée (L855).
+ * `m` null : le dépôt n'a pas de plan, seule la clé est migrée.
+ */
+export function describeMigration(m: Migration | null, dryRun: boolean, porte: { retirees: string[] } | null = null): string[] {
   const out: string[] = [];
   if (dryRun) out.push('raf migrate --dry-run : rien n\'est modifié');
-  if (!m.move && m.readers.length === 0) out.push(`rien à migrer : le plan est déjà à ${PLAN_DEFAULT} et aucun lecteur ne cite ${PLAN_LEGACY}`);
+  if (!m) return porte ? [...out, ...porteLines(porte)] : out;
+  if (!m.move && m.readers.length === 0 && !porte) out.push(`rien à migrer : le plan est déjà à ${PLAN_DEFAULT} et aucun lecteur ne cite ${PLAN_LEGACY}`);
   out.push(m.move ? `plan : ${m.move} ${PLAN_LEGACY} ${PLAN_DEFAULT}` : `plan : déjà à ${PLAN_DEFAULT}`);
   if (m.readers.length === 0) out.push('lecteurs : rien à mettre à jour');
   else {
@@ -152,7 +183,7 @@ export function describeMigration(m: Migration, dryRun: boolean): string[] {
     out.push(`laissés tels quels (migrate.keep) : ${m.kept.length} fichiers`);
     for (const f of m.kept) out.push(`  ${f}`);
   }
-  return out;
+  return porte ? [...out, ...porteLines(porte)] : out;
 }
 
 /** Le refus : un lecteur reste non traité. */

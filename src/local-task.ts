@@ -1,7 +1,7 @@
 import { basename, join } from 'node:path';
 import type { Day } from './dates.js';
-import { REPO_LOCK, activeLock, lockOverdue, releaseLock, takeLock, type OLock } from './orchestrate/lock.js';
-import { longDuration } from './orchestrate/guard.js';
+import { REPO_LOCK, activeLock, lockOverdue, releaseLock, takeLock, type OLock } from './porte/lock.js';
+import { longDuration } from './duree.js';
 import { Plan, RafError } from './plan.js';
 import { tryGit } from './git.js';
 import { sharedStateDir } from './state.js';
@@ -95,7 +95,7 @@ export async function finishLocal(repo: string, lotId: string, d: LocalDeps): Pr
     return 1;
   }
   if (code !== 0) {
-    d.err(`${lotId} : la porte n'a rien rejoué (orchestrate.build / orchestrate.test absents ?) — le dépôt reste verrouillé`);
+    d.err(`${lotId} : la porte n'a rien rejoué (porte.build / porte.test absents ?) — le dépôt reste verrouillé`);
     return 2;
   }
   releaseLock(lockFile(repo), held.pid);

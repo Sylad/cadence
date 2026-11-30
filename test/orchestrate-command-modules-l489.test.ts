@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseMaxSessions } from '../src/orchestrate/command-args.js';
+import { parseMaxSessions } from '../src/registre/command-args.js';
 
 describe('L489 — command.ts découpé : chaque règle déplacée se teste dans son module', () => {
 

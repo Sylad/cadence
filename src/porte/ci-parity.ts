@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { isAbsolute, join, posix } from 'node:path';
 import { parse } from 'yaml';
-import { readOrchestrateConfig } from '../config.js';
+import { readPorteConfig } from '../config.js';
 import { isObject } from '../yaml-keys.js';
 import type { GateTest } from './gate-parts.js';
 
@@ -218,7 +218,7 @@ export function ciParityGaps(repo: string): CiGap[] {
   let test: GateTest | undefined;
   let build: string | undefined;
   try {
-    ({ test, build } = readOrchestrateConfig(join(repo, 'cadence.yaml')));
+    ({ test, build } = readPorteConfig(join(repo, 'cadence.yaml')));
   } catch {
     return [];
   }
@@ -247,7 +247,7 @@ export function ciParityGaps(repo: string): CiGap[] {
 
 /** La phrase du signalement, sans le nom du projet. */
 export function ciParityText(g: CiGap): string {
-  return `parité porte ↔ CI : la CI (${g.workflow}) joue « ${g.command} », que orchestrate.test et orchestrate.build ne jouent pas — une porte verte ne dit rien de ce test, il ne rougira qu'à la CI`;
+  return `parité porte ↔ CI : la CI (${g.workflow}) joue « ${g.command} », que porte.test et porte.build ne jouent pas — une porte verte ne dit rien de ce test, il ne rougira qu'à la CI`;
 }
 
 

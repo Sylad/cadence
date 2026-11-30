@@ -3,15 +3,15 @@
 // la ligne « tirables, ressources libres ») et y ajoute ce que le tour ne tranche pas — créneaux, dépôts tenus (run, tâche locale, livraison, porte, banc), lots en cours sans run ni commit.
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { planLoader, readOrchestrateConfig } from './config.js';
+import { planLoader, readPorteConfig } from './config.js';
 import { gitRoot } from './git.js';
 import type { Day } from './dates.js';
 import { leadTourEntries, TITLE_MAX, truncate, type TourEntry } from './lead.js';
 import type { FreeLot } from './ready-free.js';
 import type { Lot, Plan } from './plan.js';
 import { isRecurring } from './recurring.js';
-import { decisionPending, drawFilter } from './orchestrate/continue.js';
-import { cadenceHome, freeSlots, liveRuns, outsideSessions } from './orchestrate/registry.js';
+import { decisionPending, drawFilter } from './tirage.js';
+import { cadenceHome, freeSlots, liveRuns, outsideSessions } from './registre/registry.js';
 import { repoHolders } from './repo-held.js';
 import { localHolding } from './repo-busy.js';
 import { localLotOf } from './local-task.js';
@@ -64,7 +64,7 @@ function repoHeldReason(dir: string, env: NodeJS.ProcessEnv, home = cadenceHome(
 /** Le réglage de tirage du projet (`orchestrate.continue`, L390) ; cadence.yaml illisible ou absent : aucun. */
 function drawSetting(dir: string) {
   try {
-    return readOrchestrateConfig(join(gitRoot(dir) ?? dir, 'cadence.yaml')).continue;
+    return readPorteConfig(join(gitRoot(dir) ?? dir, 'cadence.yaml')).continue;
   } catch {
     return undefined;
   }

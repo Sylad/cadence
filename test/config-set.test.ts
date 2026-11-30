@@ -121,7 +121,7 @@ describe('cadence config set --all (L342)', () => {
     const parent = tempDir();
     const a = project(parent, 'alpha', { 'cadence.yaml': COMMENTED });
     const b = project(parent, 'beta', { 'cadence.yaml': COMMENTED });
-    const r = cadence(parent, 'config', 'set', 'orchestrate.worktrees', 'oui', '--all');
+    const r = cadence(parent, 'config', 'set', 'porte.prodAccess', 'oui', '--all'); // L855 : une clé de vague (orchestrate.worktrees) n'est plus refusée, seulement ignorée
     expect(r.code).toBe(1);
     expect(r.out).toMatch(/alpha.*arrêt/);
     expect(r.out).toMatch(/non traités? : beta/);

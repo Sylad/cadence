@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { testWorkers, testWorkersFrom, TEST_WORKERS_ENV } from '../src/orchestrate/workers.js';
+import { testWorkers, testWorkersFrom, TEST_WORKERS_ENV } from '../src/porte/workers.js';
 
 describe('L350 R1 — la part de la machine de chaque session', () => {
   it('R1 — CADENCE_TEST_WORKERS = max(1, cœurs ÷ plafond de sessions) : 32 cœurs et plafond 4 donnent 8', () => {

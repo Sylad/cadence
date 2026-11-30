@@ -10,17 +10,17 @@ import { commitCount, lastActivity, lockStatus } from './session.js';
 import { isObject, readYamlFile, readYamlKey } from './yaml-keys.js';
 import { isOpen, RafError, type Lot } from './plan.js';
 import { isRecurring } from './recurring.js';
-import { priorityRank, readPriority } from './orchestrate/continue.js';
+import { priorityRank, readPriority } from './tirage.js';
 import { readNext, sharedStateDir, stateDir } from './state.js';
 import { freeLine, readyFree, type FreeLot } from './ready-free.js';
-import { cadenceHome } from './orchestrate/registry.js';
+import { cadenceHome } from './registre/registry.js';
 import { startedElsewhere, withStarted } from './started-elsewhere.js';
 import { staleNotes, staleText } from './stale-notes.js';
-import { ciGapsField, ciParityText, type CiGap } from './orchestrate/ci-parity.js';
-import { noTestGate, noTestText, type NoTestGate } from './orchestrate/no-test.js';
+import { ciGapsField, ciParityText, type CiGap } from './porte/ci-parity.js';
+import { noTestGate, noTestText, type NoTestGate } from './porte/no-test.js';
 import { unpublishedField, unpublishedLine, type Unpublished } from './unpublished.js';
 import { reviewAdviceField, type ReviewAdvice } from './review-advice.js';
-import { KEPT_TITLE, UNDECIDED_BRANCH_HOURS, ageText, branchStaleness, keptLine, keptTrees, staleRefusal, type KeptTree } from './orchestrate/worktree.js';
+import { KEPT_TITLE, UNDECIDED_BRANCH_HOURS, ageText, branchStaleness, keptLine, keptTrees, staleRefusal, type KeptTree } from './porte/worktree.js';
 
 /** Le bloc `lead:` du cadence.yaml du dossier parent (absent = `undefined`) ; un `lead` qui n'est pas une table est refusé en nommant `key`. */
 function readLeadBlock(parent: string, key: string, expected: string): { file: string; block: Record<string, unknown> } | undefined {
@@ -364,20 +364,24 @@ export function tourUnpublishedLines(rows: TourRow[]): string[] {
 }
 
 /**
- * Une ligne ⚠ par branche de lot gardée qui porte des commits non intégrés, créée il y a plus de `UNDECIDED_BRANCH_HOURS` h (L676). Les gestes ne sont proposés que s'ils valent :
- * reprendre (relancer le lot ; le geste « intégrer », lu dans l'état de la vague, est retiré avec les vagues, L854) ; la reprise d'une branche périmée dit qu'elle tente d'abord un rebase
- * (L665, L676), et sinon rend le lot sans session : la ligne propose alors de rebaser à la main ou de retirer la branche. Une date de création absente (0) n'en marque aucune ; un lot que la config git ne nomme pas
- * (`cadence-lot` absent : `lot` est le nom de la branche) n'a aucun geste.
+ * Une ligne ⚠ par branche de lot gardée qui porte des commits non intégrés, créée il y a plus de `UNDECIDED_BRANCH_HOURS` h (L676). Ces branches viennent des vagues d'avant leur
+ * retrait (L850) : L855 ne propose plus `cadence orchestrate` (coupé), mais des gestes qui marchent — reprendre ses commits à la main (`git cherry-pick <base>..<branche>`, la péremption
+ * dite quand la branche l'est, L665) ou relancer le lot (`cadence run "<demande>" --lot <lot>`), puis la retirer (`git worktree remove`, `git branch -D`). Une date de création absente (0)
+ * n'en marque aucune ; un lot que la config git ne nomme pas (`cadence-lot` absent : `lot` est le nom de la branche) n'a que « intégrer ou retirer à la main ».
  */
 export function tourStaleBranchLines(rows: TourRow[], now = Date.now()): string[] {
   return rows.flatMap((r) => (r.worktrees ?? []).filter((t) => t.unintegrated > 0 && t.created > 0 && now - t.created > UNDECIDED_BRANCH_HOURS * 3600_000).map((t) => {
     const head = `⚠ ${r.project} · ${t.lot} · branche créée il y a ${ageText(now - t.created)}, toujours non intégrée (${t.unintegrated} commit(s) non intégré(s))`;
     if (!t.lot.includes(':')) return `${head} · lot non identifié (config git sans cadence-lot) : intégrer ou retirer la branche ${t.branch} à la main`;
     const g = r.branchGestures?.[t.branch];
-    const resume = g?.stale ? [`reprendre : cadence orchestrate ${t.lot} (${g.stale} ; la vague tente d'abord un rebase, et rend le lot sans session s'il échoue : alors rebaser à la main ou retirer la branche, cadence orchestrate --remove-worktree ${t.lot} --abandon-commits)`] : [`reprendre : cadence orchestrate ${t.lot}`];
-    return [head, ...resume].join(' · ');
+    const lot = t.lot.slice(t.lot.indexOf(':') + 1);
+    const pick = `reprendre ses commits : git cherry-pick ${t.base}..${t.branch}${g?.stale ? ` (${g.stale} : conflits à résoudre à la main)` : ''}`;
+    return [head, `branche d'une vague d'avant le retrait (L850)`, pick, `ou relancer le lot : cadence run "<demande>" --lot ${lot}`, `puis la retirer : ${removeGesture(t)}`].join(' · ');
   }));
 }
+
+/** Retirer une branche de lot gardée et son worktree s'il existe encore (L855) : les commandes git, `cadence orchestrate --remove-worktree` étant coupé. */
+const removeGesture = (t: KeptTree): string => `${t.dir && t.dirExists ? `git worktree remove ${t.dir} && ` : ''}git branch -D ${t.branch}`;
 
 const DRIFT_SHOWN = 2;
 

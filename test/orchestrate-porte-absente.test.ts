@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { Plan } from '../src/plan.js';
-import { noTestGate, noTestText } from '../src/orchestrate/no-test.js';
+import { noTestGate, noTestText } from '../src/porte/no-test.js';
 import { git } from './orchestrate-harness.js';
 import { tempDir } from './helpers.js';
 
@@ -75,11 +75,9 @@ describe('porte de tests absente : signalée par le tour et le dry-run (L327)', 
     expect(noTestGate(dirs.a)).toBeNull();
   });
 
-  it('R6 — la phrase dit que la vague ne lancera pas la suite et que seule la revue le fera si elle le décide, avec la commande probable', () => {
+  it('R6 — la phrase dit que ni cadence run ni verify --gate ne lanceront la suite (L855 : plus de vague), avec la commande probable', () => {
     const avec = noTestText({ probable: 'npm test' });
-    expect(avec).toContain('orchestrate.test');
-    expect(avec).toContain('la vague ne lancera pas la suite');
-    expect(avec).toContain('seule la revue le fera si elle le décide');
+    expect(avec).toBe('porte de tests absente : porte.test n\'est pas déclaré, ni cadence run ni verify --gate ne lanceront la suite · commande probable : npm test (à déclarer en porte.test)');
     expect(avec).toContain('commande probable : npm test');
     expect(noTestText({ probable: null })).not.toContain('commande probable');
   });

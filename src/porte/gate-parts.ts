@@ -46,15 +46,15 @@ export function readGateTest(raw: unknown, bad: (what: string) => Error): GateTe
 export function checkTestReplay(test: GateTest | undefined, replay: string | undefined, bad: (what: string) => Error): void {
   if (!replay) return;
   if (!replay.includes('{files}')) throw bad('testReplay : la commande doit contenir {files} (remplacé par les fichiers des tests rouges)');
-  if (isParts(test)) throw bad('testReplay : refusé quand orchestrate.test est une liste de parties : déclarer replay dans chaque partie');
-  if (test && isComposedGate(test)) throw bad('testReplay : refusé quand orchestrate.test est une porte composée (&&, ||, sous-shell) : le rejeu seul ne vaut que pour un lanceur unique');
+  if (isParts(test)) throw bad('testReplay : refusé quand test est une liste de parties : déclarer replay dans chaque partie');
+  if (test && isComposedGate(test)) throw bad('testReplay : refusé quand test est une porte composée (&&, ||, sous-shell) : le rejeu seul ne vaut que pour un lanceur unique');
 }
 
 /** `orchestrate.testRelated` face à `orchestrate.test` (L590) : `{files}` exigé ; refusé avec une liste de parties (les fichiers n'atteindraient qu'une partie) ; accepté avec une porte composée, la commande liée étant alors la seule jouée en ciblé. */
 export function checkTestRelated(test: GateTest | undefined, related: string | undefined, bad: (what: string) => Error): void {
   if (!related) return;
   if (!related.includes('{files}')) throw bad('testRelated : la commande doit contenir {files} (remplacé par les fichiers modifiés du lot)');
-  if (isParts(test)) throw bad('testRelated : refusé quand orchestrate.test est une liste de parties : le lot ne joue alors que la suite complète');
+  if (isParts(test)) throw bad('testRelated : refusé quand test est une liste de parties : le lot ne joue alors que la suite complète');
 }
 
 /** Le libellé d'une porte (R9 b) : la chaîne telle quelle ; les parties « dir : run » jointes par « ; ». Sert aux messages, aux briefs, au CheckRun et à la clé de cache de la ligne de base. */

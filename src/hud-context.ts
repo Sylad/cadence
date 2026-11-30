@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync, unlinkSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
-import { cadenceHome } from './orchestrate/registry.js';
+import { cadenceHome } from './registre/registry.js';
 
 /** Au-delà, le chiffre écrit par la bande est trop vieux pour guider un arrêt (la bande le rafraîchit toutes les 5 s). */
 const HUD_CONTEXT_MAX_AGE_MS = 120_000;

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chmodSync } from 'node:fs';
-import { parseSession, isQuotaMessage } from '../src/orchestrate/result.js';
-import { BOUNDS_HOOK, buildArgs, buildLocalArgs, buildRetryArgs, realClaude, claudeConfigDir, enabledPlugins, settingsFiles, projectLogDir, readAgents, runSession, type StepSpec } from '../src/orchestrate/launch.js';
+import { parseSession, isQuotaMessage } from '../src/session-claude/result.js';
+import { BOUNDS_HOOK, buildArgs, buildLocalArgs, buildRetryArgs, realClaude, claudeConfigDir, enabledPlugins, settingsFiles, projectLogDir, readAgents, runSession, type StepSpec } from '../src/session-claude/launch.js';
 
 import { AGENTS_DIR } from '../src/skills.js';
 import { tempDir } from './helpers.js';

@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { ollamaClassifier, ollamaSousClassifier } from '../src/corrections.js';
-import { buildArgs, buildRetryArgs, FORMAT_RETRY_PROMPT, type StepSpec } from '../src/orchestrate/launch.js';
-import { activeLock } from '../src/orchestrate/lock.js';
+import { buildArgs, buildRetryArgs, FORMAT_RETRY_PROMPT, type StepSpec } from '../src/session-claude/launch.js';
+import { activeLock } from '../src/porte/lock.js';
 
 import { readLock } from '../src/state.js';
 

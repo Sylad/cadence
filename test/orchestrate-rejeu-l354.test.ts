@@ -2,8 +2,8 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { replayFile, replayRanFile, shellArg } from '../src/orchestrate/workers.js';
-import { readOrchestrateConfig } from '../src/config.js';
+import { replayFile, replayRanFile, shellArg } from '../src/porte/workers.js';
+import { readPorteConfig } from '../src/config.js';
 import { tempDir } from './helpers.js';
 
 describe('L354 R4 — avec orchestrate.testReplay, un test rouge de la porte est rejoué seul avant d\'être compté', () => {
@@ -35,7 +35,7 @@ describe('L354 R2 — la clé orchestrate.testReplay', () => {
   const read = (yaml: string) => {
     const f = join(tempDir(), 'cadence.yaml');
     writeFileSync(f, yaml);
-    return readOrchestrateConfig(f);
+    return readPorteConfig(f);
   };
   it('R2 — lue telle quelle quand elle contient {files}', () => {
     expect(read('orchestrate:\n  testReplay: "npx vitest run --maxWorkers=$CADENCE_TEST_WORKERS --minWorkers=1 {files}"\n').testReplay).toBe('npx vitest run --maxWorkers=$CADENCE_TEST_WORKERS --minWorkers=1 {files}');

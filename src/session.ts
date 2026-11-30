@@ -10,7 +10,7 @@ import { staleNoteLines, staleNotes, staleText } from './stale-notes.js';
 import { windowLines } from './plan-window.js';
 import { quickwinLines, quickwins } from './quickwins.js';
 import { unpublished, unpublishedLine } from './unpublished.js';
-import { cadenceHome } from './orchestrate/registry.js';
+import { cadenceHome } from './registre/registry.js';
 import { startedElsewhere, withStarted } from './started-elsewhere.js';
 import { lockAlive, readLock, readNext, readSessionMark, writeSessionMark } from './state.js';
 

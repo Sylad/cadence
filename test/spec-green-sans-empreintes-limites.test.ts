@@ -43,7 +43,7 @@ function depot(o: { vert?: boolean; extra?: string[]; yaml?: string; mute?: (rep
   cli(repo, 'add', 'Lot un');
   cli(repo, 'start', 'L1');
   cli(repo, 'done', 'L1', '--force');
-  writeFileSync(join(repo, 'cadence.yaml'), o.yaml ?? 'orchestrate:\n  precheck: false\n  accept: "true"\n');
+  writeFileSync(join(repo, 'cadence.yaml'), o.yaml ?? 'porte:\n  accept: "true"\n');
   commitPaths(repo, 'plan: L1', '.cadence/raf.yaml', '.cadence/notes/.gitkeep', '.gitignore', 'cadence.yaml');
   return { repo, a };
 }
@@ -148,7 +148,7 @@ describe('spec green sans empreintes — bords (L526)', () => {
   });
 
   it('gabarit plan.commit du projet : le sujet cite le lot et porte l\'action « empreintes »', () => {
-    const { repo } = depot({ yaml: 'orchestrate:\n  precheck: false\n  accept: "true"\nplan:\n  commit: "ci({lot}): {action}"\n' });
+    const { repo } = depot({ yaml: 'porte:\n  accept: "true"\nplan:\n  commit: "ci({lot}): {action}"\n' });
     const r = cli(repo, 'spec', 'green', 'L1');
     expect(r.code).toBe(0);
     expect(git(repo, 'log', '-1', '--format=%s')).toBe('ci(L1): empreintes de l\'acceptation posées par cadence spec green');
@@ -178,7 +178,7 @@ describe('spec green sans empreintes — bords (L526)', () => {
   });
 
   it('acceptation rouge sur un lot vert sans empreintes : la sortie du test est donnée et le fichier reste identique octet pour octet', () => {
-    const { repo, a } = depot({ yaml: 'orchestrate:\n  precheck: false\n  accept: "echo ROUGE; exit 1"\n' });
+    const { repo, a } = depot({ yaml: 'porte:\n  accept: "echo ROUGE; exit 1"\n' });
     const avant = readFileSync(join(repo, a.json), 'utf8');
     const r = cli(repo, 'spec', 'green', 'L1');
     expect(r.code).toBe(1);

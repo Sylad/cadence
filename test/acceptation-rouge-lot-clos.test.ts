@@ -48,7 +48,7 @@ function depot(o: { statut?: 'todo' | 'doing' | 'done'; accept?: string | string
   const statut = o.statut ?? 'done';
   if (statut !== 'todo') cli(repo, {}, 'start', 'L1');
   if (statut === 'done') cli(repo, {}, 'done', 'L1', '--force');
-  if (o.accept !== undefined) writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n  precheck: false\n  accept: ${JSON.stringify(o.accept)}\n`);
+  if (o.accept !== undefined) writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  accept: ${JSON.stringify(o.accept)}\n`);
   commitPaths(repo, 'plan: L1', '.cadence/raf.yaml', '.cadence/notes/.gitkeep', '.gitignore', ...(o.accept !== undefined ? ['cadence.yaml'] : []));
   return { repo, a };
 }
@@ -98,11 +98,11 @@ describe('cadence spec green <lot> : poser vert: true sur un lot clos à la main
     expect(git(repo, 'rev-parse', 'HEAD')).toBe(before);
   });
 
-  it('R5 — sans orchestrate.accept au cadence.yaml : refus qui nomme la clé', () => {
+  it('R5 — sans porte.accept au cadence.yaml : refus qui nomme la clé', () => {
     const { repo, a } = depot();
     const r = cli(repo, {}, 'spec', 'green', 'L1');
     expect(r.code).toBe(2);
-    expect(r.err).toContain('orchestrate.accept');
+    expect(r.err).toContain('porte.accept');
     expect(vertDe(repo, a.json)).toBe(false);
   });
 
@@ -196,7 +196,7 @@ describe('cadence spec green <lot> : poser vert: true sur un lot clos à la main
 
   it('R19 — avec un gabarit plan.commit au cadence.yaml, le sujet vient du gabarit (comme tout commit écrit par cadence) et la liste reste dans le corps', () => {
     const { repo, a } = depot({ accept: 'true' });
-    writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n  precheck: false\n  accept: "true"\nplan:\n  commit: "ci({lot}): {action}"\n`);
+    writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  accept: "true"\nplan:\n  commit: "ci({lot}): {action}"\n`);
     commitPaths(repo, 'chore: gabarit', 'cadence.yaml');
     const test = depotMisAuPoint(repo, a);
     hookLongueur(repo);

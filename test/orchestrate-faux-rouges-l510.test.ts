@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { replayRed } from '../src/orchestrate/workers.js';
-import { timeoutLimits } from '../src/orchestrate/baseline.js';
+import { replayRed } from '../src/porte/workers.js';
+import { timeoutLimits } from '../src/porte/baseline.js';
 
 const SUITE = ' FAIL  test/a.test.ts > plan-data\nError: Test timed out in 30000ms.\n FAIL  test/b.test.ts > autre\nAssertionError: x\n';
 

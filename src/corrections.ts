@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { RafError } from './plan.js';
 import { failIfNull, ollamaChat, type OllamaOpts } from './ollama.js';
-import type { DecisionConstat } from './orchestrate/state.js';
+import type { DecisionConstat } from './decision-constat.js';
 
 /** Les causes d'une passe de correction (L165), dans l'ordre où le rapport les liste. */
 export const CAUSES = ['spec-floue', 'regle-inventee', 'derive-architecture', 'donnees-sql', 'bug-code', 'test-manquant', 'faux-constat'] as const;

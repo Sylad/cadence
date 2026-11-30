@@ -10,6 +10,8 @@ import { tempDir } from './helpers.js';
 // L852 (R3) : ces cas sont réécrits sans vague (test/montage-sans-vague.ts) et ce montage est retiré ; la liste est vide.
 
 const RACINE = join(import.meta.dirname, '..');
+/** L855 (R6) : src/orchestrate/ n'existe plus ; ce qui en est sorti (mêmes fichiers, déplacés) garde la mesure. */
+const SORTI = /^src\/(porte|acceptation|registre|session-claude)\/|^src\/(tirage|notes-programme|geste|duree|decision-constat)\.ts$/;
 
 /**
  * Les déclarations de src/orchestrate/ que src/cli.ts n'atteint plus. Cliquet : vide depuis R3 (L852, 110 noms dans 18 fichiers retirés) ;
@@ -21,10 +23,10 @@ const GARDEES_POUR_R3: Record<string, string[]> = {};
 const MONTAGE_RETIRE = ['newLot', 'registerWave', 'sealAcceptation'];
 
 describe('retrait des vagues R2 et R3 (L851, L852) : src/orchestrate/ ne garde que du vivant', () => {
-  it('src/cli.ts atteint toutes les déclarations de src/orchestrate/ (les ré-exports `export { … } from` mis à part)', () => {
+  it('src/cli.ts atteint toutes les déclarations sorties de src/orchestrate/ (L855 ; les ré-exports `export { … } from` mis à part)', () => {
     const mortes = Object.fromEntries(
       mesurerDeclarations(RACINE)
-        .filter((b) => b.fichier.startsWith('src/orchestrate/'))
+        .filter((b) => SORTI.test(b.fichier))
         .map((b) => [b.fichier, b.nomsMorts.filter((n) => n !== 'ExportDeclaration')] as const)
         .filter(([, n]) => n.length > 0),
     );
@@ -41,7 +43,7 @@ describe('retrait des vagues R2 et R3 (L851, L852) : src/orchestrate/ ne garde q
     expect(fautifs).toEqual([]);
   });
 
-  it('knip, src/orchestrate/ retiré des points d\'entrée : aucun export inutilisé dans src/orchestrate/ (mesure de fin de R2)', () => {
+  it('knip, src/orchestrate/ retiré des points d\'entrée : aucun export inutilisé dans le code sorti de src/orchestrate/ (mesure de fin de R2, L855)', () => {
     // knip.json garde src/orchestrate/*.ts en entrée (L462) : ses exports n'y sont jamais jugés. La mesure se joue sur une copie sans cette entrée.
     const config = JSON.parse(readFileSync(join(RACINE, 'knip.json'), 'utf8')) as { entry: string[] };
     config.entry = config.entry.filter((e) => e !== 'src/orchestrate/*.ts');
@@ -51,7 +53,7 @@ describe('retrait des vagues R2 et R3 (L851, L852) : src/orchestrate/ ne garde q
     expect([0, 1], r.stderr).toContain(r.status);
     const json = JSON.parse(r.stdout) as { issues: { file: string; exports: { name: string }[]; types: { name: string }[] }[] };
     const inutiles = json.issues
-      .filter((i) => i.file.startsWith('src/orchestrate/'))
+      .filter((i) => SORTI.test(i.file))
       .flatMap((i) => [...i.exports, ...i.types].map((e) => `${i.file}: ${e.name}`));
     expect(inutiles).toEqual([]);
   });

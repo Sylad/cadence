@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readOrchestrateConfig } from '../src/config.js';
+import { readPorteConfig } from '../src/config.js';
 
 
 import { tempDir } from './helpers.js';
@@ -22,26 +22,8 @@ function configFile(yaml: string): string {
 
 describe('sonde de cas limites (L497)', () => {
 
-  it('R2 — probe: true est lu, une autre valeur est refusée avec le message exact', () => {
-    const file = configFile('orchestrate:\n  probe: true\n');
-    expect(readOrchestrateConfig(file).probe).toBe(true);
-    for (const bad of ['"oui"', '1', '"true"', '[]', '{}']) {
-      const f = configFile(`orchestrate:\n  probe: ${bad}\n`);
-      expect(() => readOrchestrateConfig(f), bad).toThrow(`${f} : orchestrate.probe : true ou false attendu`);
-    }
-    expect(readOrchestrateConfig(configFile('orchestrate:\n  precheck: true\n')).probe).toBeUndefined();
-    expect(readOrchestrateConfig(configFile('orchestrate:\n  probe:\n')).probe).toBeUndefined(); // clé vide = absente, comme les autres clés
-  });
-
   it('R2 — le cadence.yaml de cadence se lit avec la clé orchestrate.probe (posée à true par le lead après la mise en service)', () => {
-    expect(() => readOrchestrateConfig(join(root, 'cadence.yaml'))).not.toThrow();
-  });
-
-  it('R2 — effort.probe vaut medium par défaut et se règle comme les autres étapes', () => {
-    expect(readOrchestrateConfig('/nope').effort.probe).toBe('medium');
-    expect(readOrchestrateConfig(configFile('orchestrate:\n  effort: { probe: high }\n')).effort.probe).toBe('high');
-    const f = configFile('orchestrate:\n  effort: { probe: enorme }\n');
-    expect(() => readOrchestrateConfig(f)).toThrow('effort.probe');
+    expect(() => readPorteConfig(join(root, 'cadence.yaml'))).not.toThrow();
   });
 
   it('R7 — cadence corrections lit une passe fix issue de la sonde (texte « sonde de cas limites : ») et la classe sans erreur', () => {

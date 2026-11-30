@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { testDurationMs, timeoutLimits } from '../src/orchestrate/baseline.js';
-import { replayRed } from '../src/orchestrate/workers.js';
+import { testDurationMs, timeoutLimits } from '../src/porte/baseline.js';
+import { replayRed } from '../src/porte/workers.js';
 
 import { renderTestsSansCode, testsSansCode } from '../src/corrections-sans-code.js';
 

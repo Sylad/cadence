@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readOrchestrateConfig, readVerifyConfig } from '../src/config.js';
+import { readPorteConfig, readVerifyConfig } from '../src/config.js';
 import { verifyGate } from '../src/verify-gate.js';
 import { fakeRemote } from './fake-ssh.js';
 import { cleanupTempDirs, tempDir } from './helpers.js';
@@ -31,7 +31,7 @@ function projet(gateYaml: string, test: string) {
 async function porte(p: ReturnType<typeof projet>) {
   const lines: string[] = [];
   const cfg = join(p.repo, 'cadence.yaml');
-  const code = await verifyGate({ repo: p.repo, sha: p.sha, config: readOrchestrateConfig(cfg), verify: readVerifyConfig(cfg), env: p.remote.env, out: (l) => lines.push(l) });
+  const code = await verifyGate({ repo: p.repo, sha: p.sha, config: readPorteConfig(cfg), verify: readVerifyConfig(cfg), env: p.remote.env, out: (l) => lines.push(l) });
   return { code, text: lines.join('\n') };
 }
 

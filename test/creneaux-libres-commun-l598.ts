@@ -2,25 +2,25 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from 'vitest';
-import { addHold } from '../src/orchestrate/registry.js';
+import { addHold } from '../src/registre/registry.js';
 import { processStart } from '../src/proc.js';
-import { slotsLine } from '../src/orchestrate/status.js';
+import { slotsLine } from '../src/registre/status.js';
 import { tempDir } from './helpers.js';
 
 // Le mod est hors du typecheck de cadence (tsconfig.json) : ses modules sont chargés à l'exécution, par une URL que tsc ne suit pas.
 const { COLLECTOR, parseCollected } = (await import(new URL('../plugins/cadence-hud/hooks/collect.ts', import.meta.url).href)) as {
   COLLECTOR: string;
-  parseCollected: (stdout: string) => { waves: unknown[]; holds: { expires: string }[]; runs: unknown[]; cap: number };
+  parseCollected: (stdout: string) => { holds: { expires: string }[]; runs: unknown[]; cap: number };
 };
 const hud = (await import(new URL('../plugins/cadence-hud/hooks/format.ts', import.meta.url).href)) as {
-  freeSlots: (waves: unknown[], cap: number, leadSessions: number) => number;
+  freeSlots: (cap: number, outside: number) => number;
   liveHolds: (holds: { expires: string }[], now: number) => unknown[];
 };
 
 // L598 (E1) : un seul calcul des créneaux libres. Le registre (`freeSlots`, lu par `orchestrate --status` et `lead tour`) et la bande
 // (`freeSlots` de format.ts, nourrie par le collecteur Python) sont deux implémentations ; ce contrat les joue sur le MÊME registre :
 // la prochaine divergence est une porte rouge, pas un constat du lead. L853 (retrait des vagues R4) : le registre ne compte plus de vague
-// (créneaux = plafond − lead hold − cadence run) ; la bande les lit encore (ses panneaux de vague partent en R6) : le contrat se joue sans vague.
+// (créneaux = plafond − lead hold − cadence run) ; L855 (R6) : la bande non plus (son collecteur ne lit plus les vagues).
 
 const NOW = new Date('2026-11-05T10:00:00Z');
 const children: ChildProcess[] = [];
@@ -78,7 +78,7 @@ export function both(total: number, holds: { label: string; ttlMinutes: number }
     const run = spawnSync('python3', ['-I', '-c', COLLECTOR], { encoding: 'utf8', cwd, env: { ...process.env, CADENCE_HOME: home, CADENCE_MAX_SESSIONS: String(total) } });
     expect(run.status).toBe(0);
     const c = parseCollected(run.stdout);
-    const bande = hud.freeSlots(c.waves, total, hud.liveHolds(c.holds, NOW.getTime()).length + c.runs.length);
+    const bande = hud.freeSlots(total, hud.liveHolds(c.holds, NOW.getTime()).length + c.runs.length);
     return { registre, bande };
   } finally {
     delete process.env.CADENCE_HOME;

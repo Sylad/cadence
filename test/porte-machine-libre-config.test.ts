@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readOrchestrateConfig } from '../src/config.js';
+import { readPorteConfig } from '../src/config.js';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 
 afterEach(cleanupTempDirs);
@@ -11,7 +11,7 @@ function cfg(gateYaml: string) {
   const dir = tempDir();
   const file = join(dir, 'cadence.yaml');
   writeFileSync(file, `orchestrate:\n  test: npx vitest run\n  gate:\n${gateYaml}`);
-  return () => readOrchestrateConfig(file);
+  return () => readPorteConfig(file);
 }
 
 describe('L639 — orchestrate.gate.overflow (lecture de la config)', () => {

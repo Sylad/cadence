@@ -4,10 +4,10 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFil
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { readOrchestrateConfig, readVerifyConfig } from '../src/config.js';
-import { copyDeps } from '../src/orchestrate/worktree.js';
+import { readPorteConfig, readVerifyConfig } from '../src/config.js';
+import { copyDeps } from '../src/porte/worktree.js';
 import { verifyGate } from '../src/verify-gate.js';
-import { REPO_LOCK } from '../src/orchestrate/lock.js';
+import { REPO_LOCK } from '../src/porte/lock.js';
 import { sharedStateDir } from '../src/state.js';
 import { cleanupTempDirs, gitRepo, isRunning, tempDir } from './helpers.js';
 
@@ -32,7 +32,7 @@ function project(yaml: string, inPlace = false): { repo: string; sha: string } {
 
 async function gate(repo: string, sha: string) {
   const lines: string[] = [];
-  const code = await verifyGate({ repo, sha, config: readOrchestrateConfig(join(repo, 'cadence.yaml')), verify: readVerifyConfig(join(repo, 'cadence.yaml')), out: (l) => lines.push(l) });
+  const code = await verifyGate({ repo, sha, config: readPorteConfig(join(repo, 'cadence.yaml')), verify: readVerifyConfig(join(repo, 'cadence.yaml')), out: (l) => lines.push(l) });
   return { code, text: lines.join('\n') };
 }
 
@@ -41,12 +41,12 @@ const leftovers = (repo: string) => git(repo, 'worktree', 'list', '--porcelain')
 describe('orchestrate.worktreeDeps (L348)', () => {
   it('liste de chemins relatifs, lue dans cadence.yaml', () => {
     const { repo } = project('orchestrate:\n  worktreeDeps: [node_modules, .venv, front/node_modules]\n');
-    expect(readOrchestrateConfig(join(repo, 'cadence.yaml')).worktreeDeps).toEqual(['node_modules', '.venv', 'front/node_modules']);
+    expect(readPorteConfig(join(repo, 'cadence.yaml')).worktreeDeps).toEqual(['node_modules', '.venv', 'front/node_modules']);
   });
 
   it.each([['absolu', '[/usr/lib]'], ['qui sort du dépôt', '[../autre]'], ['vide', "['']"], ['pas une liste', 'node_modules']])('refuse un chemin %s', (_, v) => {
     const { repo } = project(`orchestrate:\n  worktreeDeps: ${v}\n`);
-    expect(() => readOrchestrateConfig(join(repo, 'cadence.yaml'))).toThrow(/worktreeDeps/);
+    expect(() => readPorteConfig(join(repo, 'cadence.yaml'))).toThrow(/worktreeDeps/);
   });
 });
 
@@ -160,7 +160,7 @@ describe('verifyGate : la porte rejouée au sha dans un worktree jetable (L348)'
     const { repo, sha } = project('orchestrate:\n  worktrees: true\n');
     const r = await gate(repo, sha);
     expect(r.code).toBe(2);
-    expect(r.text).toContain('orchestrate.test');
+    expect(r.text).toContain('ni porte.test ni porte.build'); // L855 : la clé s'appelle porte:
   });
 
   it('un sha inconnu : code 2, aucun worktree laissé', async () => {
@@ -176,7 +176,7 @@ describe('verifyGate : délai, noms des suites, signal (L348)', () => {
     // Une suite de 10 min pour un délai de 300 ms : revenir dans le délai du test (30 s) prouve la coupure, sans chronomètre (L686).
     const { repo, sha } = project('orchestrate:\n  test: "sleep 600"\n');
     const lines: string[] = [];
-    const code = await verifyGate({ repo, sha, config: readOrchestrateConfig(join(repo, 'cadence.yaml')), verify: readVerifyConfig(join(repo, 'cadence.yaml')), out: (l) => lines.push(l), timeoutMs: 300 });
+    const code = await verifyGate({ repo, sha, config: readPorteConfig(join(repo, 'cadence.yaml')), verify: readVerifyConfig(join(repo, 'cadence.yaml')), out: (l) => lines.push(l), timeoutMs: 300 });
     expect(code).toBe(1);
     expect(lines.join('\n')).toContain('code 124');
     expect(lines.join('\n')).toContain('délai dépassé');
@@ -196,7 +196,7 @@ describe('verifyGate : délai, noms des suites, signal (L348)', () => {
   it('une commande qui laisse un processus en arrière-plan : il est tué à la fin de la commande', async () => {
     const pidFile = join(tempDir(), 'bg.pid');
     const { repo, sha } = project(`orchestrate:\n  test: "sleep 30 >/dev/null 2>&1 & echo $! > ${pidFile}"\n`);
-    const code = await verifyGate({ repo, sha, config: readOrchestrateConfig(join(repo, 'cadence.yaml')), verify: readVerifyConfig(join(repo, 'cadence.yaml')), out: () => {} });
+    const code = await verifyGate({ repo, sha, config: readPorteConfig(join(repo, 'cadence.yaml')), verify: readVerifyConfig(join(repo, 'cadence.yaml')), out: () => {} });
     expect(code).toBe(0);
     const pid = Number(readFileSync(pidFile, 'utf8'));
     const alive = () => {
@@ -218,8 +218,8 @@ describe('verifyGate : délai, noms des suites, signal (L348)', () => {
     writeFileSync(
       probe,
       `import { verifyGate } from ${JSON.stringify(join(process.cwd(), 'src/verify-gate.ts'))};\n` +
-        `import { readOrchestrateConfig, readVerifyConfig } from ${JSON.stringify(join(process.cwd(), 'src/config.ts'))};\n` +
-        `process.exitCode = await verifyGate({ repo: ${JSON.stringify(repo)}, sha: ${JSON.stringify(sha)}, config: readOrchestrateConfig(${JSON.stringify(join(repo, 'cadence.yaml'))}), verify: readVerifyConfig(${JSON.stringify(join(repo, 'cadence.yaml'))}), out: (l) => console.log(l) });\n`,
+        `import { readPorteConfig, readVerifyConfig } from ${JSON.stringify(join(process.cwd(), 'src/config.ts'))};\n` +
+        `process.exitCode = await verifyGate({ repo: ${JSON.stringify(repo)}, sha: ${JSON.stringify(sha)}, config: readPorteConfig(${JSON.stringify(join(repo, 'cadence.yaml'))}), verify: readVerifyConfig(${JSON.stringify(join(repo, 'cadence.yaml'))}), out: (l) => console.log(l) });\n`,
     );
     const child = spawn(join(process.cwd(), 'node_modules/.bin/vite-node'), [probe], { detached: true, stdio: ['ignore', 'pipe', 'ignore'] });
     let said = '';
@@ -385,7 +385,7 @@ describe('verify --gate applique orchestrate.testReplay comme la porte des vague
   };
   const gateIn = async (repo: string, sha: string, env: Record<string, string | undefined>, cores = 16) => {
     const lines: string[] = [];
-    const code = await verifyGate({ repo, sha, config: readOrchestrateConfig(join(repo, 'cadence.yaml')), verify: readVerifyConfig(join(repo, 'cadence.yaml')), out: (l) => lines.push(l), env: { PATH: process.env.PATH, ...env }, cores });
+    const code = await verifyGate({ repo, sha, config: readPorteConfig(join(repo, 'cadence.yaml')), verify: readVerifyConfig(join(repo, 'cadence.yaml')), out: (l) => lines.push(l), env: { PATH: process.env.PATH, ...env }, cores });
     return { code, text: lines.join('\n') };
   };
 

@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import type { Tokens } from './result.js';
+import type { Tokens } from '../session-claude/result.js';
 import { escapeRe } from '../plan-ids.js';
-import { holderAlive } from './lock.js';
+import { holderAlive } from '../porte/lock.js';
 
 /**
  * Le registre commun à tous les dossiers de l'utilisateur : les sessions lancées à la main par le lead (`holds/<étiquette>.json`, L255) et

@@ -299,7 +299,7 @@ export const rankerOf = (row: LotsRow, waves: readonly PanelWaveLot[]): ((lot: T
 /** Le retrait de la ligne d'un lot d'une ligne repliée dépliée : celui d'un lot du premier niveau. */
 const REST_LEAD = '  '
 
-/** Un lot est clos au plan si une ligne `closed` de son projet porte son id (L609) : le critère du panneau (restGroups) et de la bande (foldWave), un seul. */
+/** Un lot est clos au plan si une ligne `closed` de son projet porte son id (L609) : le critère du panneau (restGroups) ; L855 : la bande n'a plus de lots de vague à replier. */
 export const estClos = (closed: LotsRow['closed'], id: string): boolean => (closed ?? []).some(c => c.id === id)
 
 type RestGroup = { group: FoldGroup; items: { id: string; title: string }[] }
@@ -318,27 +318,6 @@ const restGroups = (r: LotsRow, waves: readonly PanelWaveLot[]): RestGroup[] => 
   const of = (delivered: boolean) => closed.filter(w => shut.get(w.lot) === delivered).map(w => ({ id: w.lot, title: w.title ?? '' }))
   const groups: Record<FoldGroup, RestGroup['items']> = { prets, livres: of(true), clos: of(false) }
   return FOLD_ORDER.filter(g => groups[g].length > 0).map(g => ({ group: g, items: groups[g] }))
-}
-
-/** Le compteur des lots clos au plan d'une vague, sous la bande ou au bout de sa ligne finie (L601) : « livrés : 3 · clos non livrés : 1 » ; vide quand aucun lot n'est clos. */
-export const foldText = (livres: number, clos: number): string =>
-  [livres > 0 ? `livrés : ${livres}` : '', clos > 0 ? `clos non livrés : ${clos}` : ''].filter(Boolean).join(' · ')
-
-/**
- * Les lots d'une vague vivante pour la bande (L609) : `open`, ceux que le plan ne dit pas clos, dans l'ordre de la vague ; `livres` et `clos`, le compte de ceux qu'il dit clos avec et sans `delivered`.
- * Sans tableau lu (`null`) ou d'un cadence trop ancien (`outdated`, `closed` n'y dit rien des lots), tous les lots restent ouverts ; un projet absent du tableau garde les siens.
- */
-export const foldWave = <T extends { project: string; lot: string }>(board: LotsBoard | null, lots: readonly T[]): { open: T[]; livres: number; clos: number } => {
-  const open: T[] = []
-  let livres = 0
-  let clos = 0
-  for (const l of lots) {
-    const closed = board && !board.outdated ? board.rows.find(r => !r.error && sameProject(r.project, l.project))?.closed : undefined
-    if (!estClos(closed, l.lot)) open.push(l)
-    else if (closed?.some(c => c.id === l.lot && c.delivered === true)) livres++
-    else clos++
-  }
-  return { open, livres, clos }
 }
 
 /** Ce que le panneau dessine : le tableau lu, la largeur et la hauteur du corps, les vagues et les choix de la personne. */

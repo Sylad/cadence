@@ -16,7 +16,7 @@ const SELF_CHECK = section('Self-check before handing back');
 const EMPLACEMENTS = {
   'brief implement': LIMITS,
   'auto-vérification avant rendu': SELF_CHECK,
-  'porte locale': read('../src/testgate.ts'),
+  'porte locale': '', // L855 : src/testgate.ts (porte « code modifié sans test » des vagues, clé testGate) est retiré : le marqueur n'y est plus nulle part
   fiche: read('../templates/orchestrate/spec-back.md'),
 } as const;
 const designe = /Maillon dominant\s*:?\*{0,2}\s*(?:le\s+)?\*{0,2}(brief implement|auto-vérification avant rendu|porte locale|fiche|aucun)/i.exec(mesure.replace(/\*\*/g, ''))?.[1]?.toLowerCase() as keyof typeof EMPLACEMENTS | 'aucun' | undefined;

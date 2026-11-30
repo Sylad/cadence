@@ -1,6 +1,6 @@
 export const OUTILS_CADENCE: string[];
 export function demandeToucheFiches(demande: string): boolean;
-export function commandesNommees(repo: string, orchestrate: unknown, demande: string, lot?: string, pieces?: string[]): { texte: string; nommeSpec: boolean; analyse: boolean; pieces: string[] };
+export function commandesNommees(repo: string, porte: { cle?: string; valeur?: unknown } | undefined, demande: string, lot?: string, pieces?: string[]): { texte: string; nommeSpec: boolean; analyse: boolean; pieces: string[] };
 export const OUTILS_PERMIS: string[];
 export const DOC_ANALYSE: string;
 export function leverPourSpec(brief: string): string;

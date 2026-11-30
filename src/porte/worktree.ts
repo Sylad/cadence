@@ -171,7 +171,8 @@ export function ageText(ms: number): string {
 /** Au-delà de ce nombre d'heures, une branche de lot gardée avec des commits non intégrés attend une décision : le tour du lead la marque ⚠ (L676). */
 export const UNDECIDED_BRANCH_HOURS = 48;
 
-export const KEPT_TITLE = 'worktrees de lot conservés (cadence orchestrate --remove-worktree <projet>:<lot> pour les retirer) :';
+/** L855 : ces worktrees viennent des vagues d'avant leur retrait (L850) ; `cadence orchestrate --remove-worktree` est coupé, git les retire. */
+export const KEPT_TITLE = 'worktrees de lot conservés, d\'avant le retrait des vagues (git worktree remove <chemin> puis git branch -D <branche> pour les retirer) :';
 
 /** Une ligne par worktree conservé (R19) : dépôt, lot, âge, commits non intégrés, chemin. */
 export const keptLine = (repoName: string, t: KeptTree, now = Date.now()): string => `  ${repoName} · ${t.lot} · ${ageText(now - t.created)} · ${t.unintegrated} commit(s) non intégré(s) · ${t.dir ?? `(worktree absent, branche ${t.branch})`}`;

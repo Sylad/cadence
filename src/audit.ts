@@ -5,10 +5,10 @@ import type { Day } from './dates.js';
 import { parse } from 'yaml';
 import { changedFiles, fileAt, isAncestor, preloadChangedFiles, readCommits, type Commit } from './git.js';
 import { citedRefs, linkCommits, scopeOf, type Linked } from './link.js';
-import { PLAN_DEFAULT, PLAN_LEGACY, readDocsConfig, readNewsConfig, readOrchestrateConfig } from './config.js';
+import { PLAN_DEFAULT, PLAN_LEGACY, readDocsConfig, readNewsConfig, readPorteConfig } from './config.js';
 import { ficheHypotheses } from './spec.js';
-import { findAcceptation } from './orchestrate/accept.js';
-import { reglesDuLotPourBrief } from './orchestrate/accept-regles.js';
+import { findAcceptation } from './acceptation/accept.js';
+import { reglesDuLotPourBrief } from './acceptation/accept-regles.js';
 import { gapMessage, lotDocSyncGaps } from './docsync.js';
 import { type Entry, loadEntries, newsIssues, PUBLIC_TITLE_DEFAULT, publicTitleTooLong, reusedNewsTitle } from './news.js';
 import { isRecurring } from './recurring.js';
@@ -253,7 +253,7 @@ export function audit(plan: Plan, root: string, newsDir: string, today: Day, opt
 export function hypothesesOf(root: string, configFile: string, refsOf?: (text: string) => Ref[]): Map<string, string[]> {
   let dir = 'docs/specs';
   try {
-    dir = readOrchestrateConfig(configFile).spec.dir;
+    dir = readPorteConfig(configFile).spec.dir;
   } catch {
     // dossier par défaut
   }

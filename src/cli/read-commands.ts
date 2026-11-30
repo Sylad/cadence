@@ -1,7 +1,7 @@
 // Les commandes qui lisent le plan et l'historique : commits, show, list, now, check, gantt, news (L488, sorti de cli.ts).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { readOrchestrateConfig } from '../config.js';
+import { readPorteConfig } from '../config.js';
 import { repoSections } from '../repos.js';
 import { lotJson, lotLines } from '../lot-lines.js';
 import { audit, closableLines, gateWaiting, hypothesesOf, lotWork, nextUp, planCommits, workByLot } from '../audit.js';
@@ -18,7 +18,7 @@ import { quickwinLines, quickwins, readMax } from '../quickwins.js';
 import { schedule } from '../schedule.js';
 import { coverageCommand } from '../ref/coverage.js';
 import { lotReviewAdvice, reviewAdviceLine } from '../review-advice.js';
-import { cadenceHome } from '../orchestrate/registry.js';
+import { cadenceHome } from '../registre/registry.js';
 import { startedElsewhere, withStarted } from '../started-elsewhere.js';
 import { type Ctx, type Io, knownLot, planFileIn } from './context.js';
 
@@ -256,5 +256,5 @@ export function cmdNews(c: Ctx): number {
 /** cadence ref coverage lit le plan (les lots faits qui citent les éléments) : il passe après le choix du plan, les autres ref n'y touchent pas (L367). */
 export function cmdRef(c: Ctx): number | Promise<number> {
   const { rest, io, root, configPath, loadPlan } = c;
-  return coverageCommand(rest.slice(1), loadPlan, io, { repo: root, specDir: readOrchestrateConfig(configPath).spec.dir });
+  return coverageCommand(rest.slice(1), loadPlan, io, { repo: root, specDir: readPorteConfig(configPath).spec.dir });
 }

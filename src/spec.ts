@@ -2,7 +2,7 @@ import { parse } from 'yaml';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { RafError } from './plan.js';
-import { maquetteEcranProblems } from './orchestrate/maquette-ecran.js';
+import { maquetteEcranProblems } from './acceptation/maquette-ecran.js';
 import { requiredStates, requiredStatesText, statesOf, type Language } from './language.js';
 
 /** Les largeurs de rendu d'une fiche (L170, spec etape-spec S2). */

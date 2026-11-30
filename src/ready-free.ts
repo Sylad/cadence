@@ -4,7 +4,7 @@ import { planLoader } from './config.js';
 import { gitRoot } from './git.js';
 import { findProjects, readDepth } from './lead.js';
 import type { Lot } from './plan.js';
-import { decisionPending } from './orchestrate/continue.js';
+import { decisionPending } from './tirage.js';
 import { readResources } from './resources.js';
 import { startedElsewhere, withStarted } from './started-elsewhere.js';
 

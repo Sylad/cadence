@@ -1,8 +1,11 @@
 import { writeReport } from './bounds.js';
-import { KILLED_GESTURE, MAX_GESTURES, refusalGestures } from './orchestrate/geste.js';
+import { KILLED_GESTURE, MAX_GESTURES, refusalGestures } from './geste.js';
 
-/** Le rappel de la commande `attente` (L556) : une boucle d'attente sur un processus ne remplace ni la notification de fin ni le journal de la vague. */
-const WAIT_REMINDER = "rappel : pas de boucle d'attente sur un processus (while/until + pgrep -f) : lancer la commande en tâche de fond et attendre sa notification de fin, suivre le journal de la vague avec Monitor, lire l'état avec cadence orchestrate --status.";
+/**
+ * Le rappel de la commande `attente` (L556) : une boucle d'attente sur un processus ne remplace ni la notification de fin ni le journal suivi. L855 (retrait des vagues R6) :
+ * le journal de la vague et `cadence orchestrate --status` (coupé) en sont retirés ; un run se suit par `cadence run --liste`.
+ */
+const WAIT_REMINDER = "rappel : pas de boucle d'attente sur un processus (while/until + pgrep -f) : lancer la commande en tâche de fond et attendre sa notification de fin, suivre son journal avec Monitor, lire l'état d'un run avec cadence run --liste.";
 
 /** Les mots qui comptent pour une boucle d'attente : l'ouverture (while, until), le do qui la ferme, et pgrep. */
 const LOOP_WORDS = /\b(?:while|until|do|pgrep)\b/g;

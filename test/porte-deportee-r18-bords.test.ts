@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import { readOrchestrateConfig, readVerifyConfig } from '../src/config.js';
+import { readPorteConfig, readVerifyConfig } from '../src/config.js';
 import { lockfileFingerprint } from '../src/remote-gate.js';
 import { verifyGate } from '../src/verify-gate.js';
 import { fakeRemote } from './fake-ssh.js';
@@ -37,7 +37,7 @@ const marks = (p: Proj) => (existsSync(p.mark) ? readFileSync(p.mark, 'utf8').sp
 async function gate(p: Proj, env: Record<string, string | undefined> = {}, sha = p.sha) {
   const lines: string[] = [];
   const cfg = join(p.repo, 'cadence.yaml');
-  const code = await verifyGate({ repo: p.repo, sha, config: readOrchestrateConfig(cfg), verify: readVerifyConfig(cfg), env: { ...p.remote.env, ...env }, out: (l) => lines.push(l) });
+  const code = await verifyGate({ repo: p.repo, sha, config: readPorteConfig(cfg), verify: readVerifyConfig(cfg), env: { ...p.remote.env, ...env }, out: (l) => lines.push(l) });
   return { code, text: lines.join('\n'), lines };
 }
 const HOST = '  gate:\n    host: machine\n    install: mkdir -p node_modules\n';

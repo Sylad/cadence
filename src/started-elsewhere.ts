@@ -2,7 +2,7 @@
 // `cadence run --lot` sert un lot que personne n'a démarré. Le tour, raf next et les ressources libres le voient pourtant en cours : sinon le lead
 // relancerait le lot pendant son propre run, ou un lot qui partage sa ressource `uses:`.
 import { resolve } from 'node:path';
-import { liveRuns } from './orchestrate/registry.js';
+import { liveRuns } from './registre/registry.js';
 import type { Lot } from './plan.js';
 import { readPending } from './repo-held.js';
 

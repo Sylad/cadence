@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { activeLock, releaseLock, takeLock } from '../src/orchestrate/lock.js';
+import { activeLock, releaseLock, takeLock } from '../src/porte/lock.js';
 import { tempDir } from './helpers.js';
 
 // L854 (retrait des vagues R5) : RunStore et ses cas sont retirés (plus aucun lecteur de .cadence/runs dans src/) ; restent les verrous.

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { Plan } from '../src/plan.js';
 import { sharedStateDir } from '../src/state.js';
-import { REPO_LOCK, activeLock, takeLock } from '../src/orchestrate/lock.js';
+import { REPO_LOCK, activeLock, takeLock } from '../src/porte/lock.js';
 
 import { finishLocal, localWave, startLocal, type LocalDeps } from '../src/local-task.js';
 import { commit, gitRepo } from './helpers.js';

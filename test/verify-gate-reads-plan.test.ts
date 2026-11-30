@@ -2,7 +2,7 @@
 // validée par cadence.yaml jusqu'à R6 (Q5) : ses cas de validation sont gardés ici.
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readOrchestrateConfig } from '../src/config.js';
+import { readPorteConfig } from '../src/config.js';
 import { tempDir } from './helpers.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanupTempDirs } from './helpers.js';
@@ -27,7 +27,7 @@ function project(gateYaml: string): string {
   writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n  test: echo tests\n${gateYaml}`);
   return repo;
 }
-const cfgOf = (repo: string) => readOrchestrateConfig(join(repo, 'cadence.yaml'));
+const cfgOf = (repo: string) => readPorteConfig(join(repo, 'cadence.yaml'));
 
 describe('orchestrate.gate.readsPlan : validation de cadence.yaml (L450, L566)', () => {
   it('valeurs refusées : liste vide, chemin absolu ou avec « .., texte, clé inconnue sous gate', () => {

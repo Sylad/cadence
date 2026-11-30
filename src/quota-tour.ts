@@ -2,8 +2,8 @@
 // Doc officielle lue le 11-11 : la status line reçoit rate_limits.seven_day (used_percentage, resets_at), sans détail par modèle ; la limite hebdo bloque tous les modèles.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { holderAlive } from './orchestrate/lock.js';
-import { cadenceHome } from './orchestrate/registry.js';
+import { holderAlive } from './porte/lock.js';
+import { cadenceHome } from './registre/registry.js';
 
 /** Fichier que la bande écrit dans CADENCE_HOME à chaque rafraîchissement : { percent, resetsAt, at }. */
 export const QUOTA_FILE = 'hud-quota.json';

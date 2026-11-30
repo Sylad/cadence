@@ -1,91 +1,27 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { Tokens } from './result.js';
-import { gitCommonDir } from '../git.js';
 import { escapeRe } from '../plan-ids.js';
-import { lotFinished, lotKey, lotRepoPaths, RunStore, type LotState } from './state.js';
-import { activeLock, holderAlive, type OLock } from './lock.js';
+import { holderAlive } from './lock.js';
 
 /**
- * État commun à toutes les vagues de l'utilisateur, quel que soit le dossier d'où elles partent : le registre
- * des vagues vivantes (`waves/<pid>.json`), les créneaux de sessions simultanées (`slots/slot-<n>.lock`) et les
- * sessions lancées à la main par le lead (`holds/<étiquette>.json`, L255).
+ * Le registre commun à tous les dossiers de l'utilisateur : les sessions lancées à la main par le lead (`holds/<étiquette>.json`, L255) et
+ * les runs de `cadence run` vivants (`runs/<id>.json`, L710). Depuis le retrait des vagues (L853, R4), plus rien ne lit `waves/` ni `slots/`.
  * Les verrous de DÉPÔT restent dans le dépôt (`.git/cadence/orchestrate.lock`).
  */
 export function cadenceHome(env: NodeJS.ProcessEnv = process.env): string {
   return env.CADENCE_HOME || join(env.HOME || homedir(), '.cadence', 'orchestrate');
 }
 
-interface LiveWave {
-  pid: number;
-  wave: string;
-  started: string;
-  cwd: string;
-  repos: string[];
-  /** Plafond de sessions simultanées que cette vague s'applique (`--max-sessions`). */
-  cap?: number;
-  /** Lots que la vague peut jouer à la fois (L279) : un par dépôt, ou un par lot quand les lots d'un dépôt jouent chacun dans leur worktree. Absent : le nombre de dépôts. */
-  lanes?: number;
-  /** Heure de démarrage du processus : avec le pid, l'identité de la vague (un pid se réutilise). */
-  start?: string;
-}
-
-const wavesDir = (home: string) => join(home, 'waves');
-const slotsDir = (home: string) => join(home, 'slots');
-
-function readWave(file: string): LiveWave | null {
-  try {
-    const raw = JSON.parse(readFileSync(file, 'utf8'));
-    const w: LiveWave = { pid: Number(raw.pid), wave: String(raw.wave), started: String(raw.started), cwd: String(raw.cwd), repos: Array.isArray(raw.repos) ? raw.repos.map(String) : [] };
-    if (raw.cap !== undefined) w.cap = Number(raw.cap);
-    if (raw.lanes !== undefined) w.lanes = Number(raw.lanes);
-    if (raw.start !== undefined) w.start = String(raw.start);
-    return w;
-  } catch {
-    return null;
-  }
-}
-
-/** Les vagues dont le processus vit encore. */
-export function liveWaves(home: string): LiveWave[] {
-  let names: string[];
-  try {
-    names = readdirSync(wavesDir(home)).filter((n) => n.endsWith('.json'));
-  } catch {
-    return [];
-  }
-  const out: LiveWave[] = [];
-  for (const n of names) {
-    const w = readWave(join(wavesDir(home), n));
-    if (w && holderAlive(w.pid, w.start)) out.push(w);
-  }
-  return out.sort((a, b) => a.started.localeCompare(b.started));
-}
-
 /**
- * Le plafond que TOUTES les vagues vivantes appliquent (L395) : le plus bas des plafonds connus, `fallback` si aucune n'en déclare.
- * Les créneaux sont communs : deux plafonds différents ne peuvent pas être respectés tous les deux (une vague à 4 à côté d'une
- * vague à 3 portait le total à « 4/3 » et la vague à 3 attendait), le plus bas fait loi pour toutes.
+ * Les créneaux que le lead peut encore donner à des sous-agents (L853, retrait des vagues R4) : le plafond `total` moins les sessions `outside`
+ * (sessions du lead inscrites, `liveHolds`, et runs de `cadence run` vivants, `liveRuns`, L710), jamais négatif.
+ * LA formule, dite en mots dans docs/concepts.md (« Slots and holds ») ; test/creneaux-libres-contrat-l598.test.ts la joue avec la bande du lead
+ * (`freeSlots` de plugins/cadence-hud/hooks/format.ts) sur le même registre.
  */
-function commonCap(waves: LiveWave[], fallback: number): number {
-  const caps = waves.map((w) => w.cap).filter((c): c is number => c !== undefined && Number.isFinite(c) && c >= 1);
-  return caps.length ? Math.min(fallback, ...caps) : fallback;
-}
-
-/**
- * Les créneaux que le lead peut encore donner à des sous-agents : `total` moins, pour chaque vague vivante, le
- * plus petit du plafond commun (`commonCap`) et du nombre de lots qu'elle joue à la fois — un par dépôt qu'elle tient encore, un par lot pour des lots en worktrees (ses pas prennent un créneau et le
- * rendent entre deux étapes : les sessions vivantes à l'instant ne disent pas ce que la vague va reprendre).
- * Une vague sans plafond connu est bornée par `total` au lieu du plafond commun. `outside` : les sessions qu'aucune vague ne porte, sessions du lead
- * inscrites (`liveHolds`) et runs de `cadence run` vivants (`liveRuns`, L710).
- * LA formule, dite en mots dans docs/concepts.md (« Slots and holds ») : la bande du lead (`freeSlots` de plugins/cadence-hud/hooks/format.ts) en
- * est la seconde implémentation, sans la CLI, et test/creneaux-libres-contrat-l598.test.ts les joue sur le même registre. Modifier l'une, c'est modifier l'autre.
- */
-export function freeSlots(waves: LiveWave[], total: number, outside = 0): number {
-  const common = commonCap(waves, total);
-  const held = waves.reduce((n, w) => n + Math.min(w.cap !== undefined ? common : total, w.lanes ?? w.repos.length), 0);
-  return Math.max(0, total - held - outside);
+export function freeSlots(total: number, outside = 0): number {
+  return Math.max(0, total - outside);
 }
 
 /**
@@ -235,17 +171,6 @@ export function runNamedBy(label: string, runs: LiveRun[]): LiveRun | undefined 
 /** Les sessions qu'aucune vague ne porte et qui prennent un créneau : sessions du lead inscrites et runs vivants de `cadence run` (L710). Le `outside` de `freeSlots`. */
 export const outsideSessions = (home: string, now: Date): number => liveHolds(home, now).length + liveRuns(home).length;
 
-/** Les sessions en cours en ce moment, toutes vagues confondues. */
-export function liveSlots(home: string): OLock[] {
-  let names: string[];
-  try {
-    names = readdirSync(slotsDir(home)).filter((n) => /^slot-\d+\.lock$/.test(n));
-  } catch {
-    return [];
-  }
-  return names.map((n) => activeLock(join(slotsDir(home), n))).filter((l): l is OLock => l !== null);
-}
-
 /**
  * Ce qu'une session déjà vécue laisse derrière elle quand son lancement suivant (relance de mise en forme, relance après coupure)
  * est abandonné à l'attente d'un créneau : la sortie de cette session, ses jetons, son identifiant (L332).
@@ -264,75 +189,4 @@ export class SlotAbandoned extends Error {
   constructor(readonly reason: string) {
     super(`attente de créneau abandonnée : ${reason}`);
   }
-}
-
-/** .git commun du dépôt `dir` (partagé par ses worktrees), chemin réel (un lien symbolique vers le dépôt désigne le même) ; null si `dir` n'est pas un dépôt. */
-const commonDir = (dir: string): string | null => {
-  try {
-    return realpathSync(gitCommonDir(dir));
-  } catch {
-    return null;
-  }
-};
-
-/** Lots de la vague `pid` qui travaillent dans `repo` (ou l'un de ses worktrees), finis ou non ; null si l'état de la vague est illisible. */
-export function waveLotsIn(home: string, pid: number, repo: string): LotState[] | null {
-  try {
-    const w = liveWaves(home).find((x) => x.pid === pid);
-    const store = w && RunStore.find(w.cwd, w.wave);
-    if (!store) return null;
-    const mine = commonDir(repo);
-    return store.lots().filter((l) => lotRepoPaths(l).some((r) => r === repo || (mine !== null && commonDir(r) === mine)));
-  } catch {
-    return null;
-  }
-}
-
-/** Lots de la vague `pid` qui travaillent encore dans `repo` (en cours, en file ou suspendus) ; null si l'état de la vague est illisible. */
-export function openLotsIn(home: string, pid: number, repo: string): string[] | null {
-  return waveLotsIn(home, pid, repo)?.filter((l) => !lotFinished(l)).map((l) => lotKey(l.project, l.lot)) ?? null;
-}
-
-/** Une vague non terminée qui garde ouvert un lot encore en cours au plan du dépôt (L238). */
-export interface OpenWave {
-  wave: string;
-  /** Dossier d'où la vague a été lancée : celui où `--resume` la retrouve. */
-  launchDir: string;
-  /** Le processus de la vague tourne encore (elle n'est pas suspendue : on attend sa fin). */
-  live: boolean;
-  /** Pid du processus de la vague, quand elle est vivante. */
-  pid?: number;
-  lots: { key: string; status: string }[];
-  /** Les autres lots du dépôt que la vague garde ouverts sans être en cours au plan (en file, todo...) : le `--resume` les relancerait, ils reprendraient le verrou — la commande les retire aussi. */
-  others: { key: string; status: string }[];
-}
-
-/**
- * Vagues non terminées (`done` exclu : interrompues, suspendues, ou vivantes) lancées depuis `launchDir` qui gardent ouvert (état non terminal : question, suspendu, en file, en cours...)
- * au moins un lot DU MÊME DÉPÔT que `repo` pour lequel `doing(lot)` est vrai (L238, `doing` : le lot est encore en cours au plan de ce dépôt). Un `--resume` rejouera ces lots sur ce dépôt :
- * un rescellé commité entre-temps leur serait rendu comme « premier commit fautif ». Un lot livré au plan (vieille vague abandonnée) ou absent du plan ne compte jamais.
- * Le dépôt d'un lot est celui de son projet (`lot.repo`), pas ses dépôts voisins : l'id d'un lot est propre au plan de son projet.
- */
-export function openWavesIn(launchDir: string, repo: string, doing: (lot: LotState) => boolean, live: LiveWave[] = []): OpenWave[] {
-  const base = RunStore.runsDir(launchDir);
-  if (!existsSync(base)) return [];
-  const mine = commonDir(repo);
-  const out: OpenWave[] = [];
-  for (const id of readdirSync(base).sort()) {
-    try {
-      const store = RunStore.find(launchDir, id);
-      if (!store || store.readWave()?.status === 'done') continue;
-      const open = store
-        .lots()
-        .filter((l) => !lotFinished(l) && (l.repo === repo || (mine !== null && commonDir(l.repo) === mine)))
-        .map((l) => ({ in: doing(l), key: lotKey(l.project, l.lot), status: l.status }));
-      const lots = open.filter((l) => l.in).map(({ key, status }) => ({ key, status }));
-      const others = open.filter((l) => !l.in).map(({ key, status }) => ({ key, status }));
-      const alive = live.find((w) => w.wave === id && w.cwd === launchDir);
-      if (lots.length) out.push({ wave: id, launchDir, live: !!alive, ...(alive ? { pid: alive.pid } : {}), lots, others });
-    } catch {
-      // état illisible : une vague qu'on ne sait pas lire ne bloque pas un rescellé du lead
-    }
-  }
-  return out;
 }

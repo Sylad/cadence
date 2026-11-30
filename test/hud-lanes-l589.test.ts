@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { inscrireVague, majVague } from './montage-sans-vague.js';
+import { processStart } from '../src/proc.js';
 
 // Le mod est hors du typecheck de cadence (tsconfig.json) : son module est chargé à l'exécution, par une URL que tsc ne suit pas.
 const { COLLECTOR } = (await import(new URL('../plugins/cadence-hud/hooks/collect.ts', import.meta.url).href)) as { COLLECTOR: string };
@@ -11,6 +11,8 @@ const { COLLECTOR } = (await import(new URL('../plugins/cadence-hud/hooks/collec
 // L589 : le collecteur Python joué pour de vrai, contre un registre écrit par le vrai `registry.ts` — `lanes` est le seul lien entre
 // ce que `cadence orchestrate --status` compte (un créneau par lot joué en worktree) et ce que la bande affiche ; sans lui, la bande
 // retombe sur les dépôts tenus et affiche « 2 libres » quand --status dit 0 sur 3 (04-11).
+// L853 (retrait des vagues R4) : plus rien dans src/ n'écrit ni ne lit `waves/` ; la bande les lit encore jusqu'à R6 (ses panneaux de vague) :
+// le test écrit l'entrée au format que l'ancien registre posait ({ pid, wave, started, cwd, repos, cap, lanes?, start }).
 
 type Out = { waves: { id: string; repos: number; lanes: number | null }[] };
 function collect(lanes: number | undefined): Out['waves'][number] {
@@ -21,9 +23,8 @@ function collect(lanes: number | undefined): Out['waves'][number] {
     const dir = join(cwd, '.cadence', 'runs', 'vague');
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'wave.json'), JSON.stringify({ id: 'vague', status: 'implementing' }));
-    // inscrite par le registre lui-même, pas par un JSON écrit à la main : une clé renommée dans registry.ts rougit ce test
-    inscrireVague(home, { pid: process.pid, wave: 'vague', started: '2026-11-04T12:00:00.000Z', cwd, repos: [cwd], cap: 3 });
-    majVague(home, process.pid, [cwd], lanes);
+    mkdirSync(join(home, 'waves'), { recursive: true });
+    writeFileSync(join(home, 'waves', `${process.pid}.json`), JSON.stringify({ pid: process.pid, wave: 'vague', started: '2026-11-04T12:00:00.000Z', cwd, repos: [cwd], cap: 3, ...(lanes === undefined ? {} : { lanes }), start: processStart(process.pid) ?? undefined }));
     const run = spawnSync('python3', ['-I', '-c', COLLECTOR], { encoding: 'utf8', cwd, env: { ...process.env, CADENCE_HOME: home } });
     expect(run.status).toBe(0);
     const wave = (JSON.parse(run.stdout) as Out).waves[0];

@@ -19,14 +19,13 @@ import { dossierTemp } from './temp.js';
 const MAINTENANT = new Date('2026-11-27T07:01:00Z');
 
 describe('avant de lancer : ce qui tourne, tous dépôts, et la charge', () => {
-  it('une vague d\'orchestrate vivante compte (pid vivant, même heure de démarrage) ; une vague morte, non', () => {
+  it('L853 (retrait des vagues R4) : un reste de vague d\'orchestrate au registre, même de pid vivant, ne compte plus', () => {
     const h = dossierTemp('creneaux-l911-');
     mkdirSync(join(h, 'waves'), { recursive: true });
     writeFileSync(join(h, 'waves', 'vivante.json'), JSON.stringify({ pid: process.pid, start: debutProcessus(process.pid), wave: 'w-27-11', repos: ['/p/maritime-atlas', '/p/ol-companion'] }));
-    writeFileSync(join(h, 'waves', 'morte.json'), JSON.stringify({ pid: 2 ** 22 + 9, wave: 'w-morte', repos: [] }));
     const o = occupants(h, MAINTENANT);
-    expect(o.vagues).toEqual([{ wave: 'w-27-11', repos: ['/p/maritime-atlas', '/p/ol-companion'] }]);
-    expect(refusCharge(o)).toMatch(/lead charge la machine : vague orchestrate w-27-11 \(maritime-atlas, ol-companion\)\..*--attendre/);
+    expect(o).toEqual({ runs: [], sessions: [] });
+    expect(refusCharge(o)).toBeNull();
   });
   it('seuil : cœurs ÷ 2, remplaçable par CADENCE_BANC_CHARGE_MAX ; refus de départ au-delà seulement', () => {
     expect(seuilCharge(32, {})).toBe(16);

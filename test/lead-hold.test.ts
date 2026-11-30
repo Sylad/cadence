@@ -7,7 +7,6 @@ import { run } from '../src/cli.js';
 
 import { addHold, cadenceHome, expiredHolds, freeSlots, liveHolds, releaseHold } from '../src/orchestrate/registry.js';
 import { tempDir, testPackage } from './helpers.js';
-import { inscrireVague, retirerVague } from './montage-sans-vague.js';
 
 // L255 : les sessions lancées à la main par le lead comptent dans les créneaux libres (23-10 : 4 sessions pour un plafond de 3).
 // un registre neuf par test : les réservations d'un test ne comptent pas dans le suivant
@@ -91,12 +90,10 @@ describe('registre des sessions externes du lead (L255)', () => {
     expect(releaseHold(home, '../évadé/ L1')).toBe(true);
   });
 
-  it('R6 — freeSlots soustrait une session du lead par créneau pris (4 sessions pour un plafond de 3)', () => {
-    const wave = { pid: 1, wave: 'w', started: 'x', cwd: '/p', repos: ['/p/a', '/p/b'], cap: 3 };
-    expect(freeSlots([wave], 3)).toBe(1);
-    expect(freeSlots([wave], 3, 1)).toBe(0);
-    expect(freeSlots([wave], 3, 2)).toBe(0); // jamais négatif
-    expect(freeSlots([], 3, 2)).toBe(1);
+  it('R6 — freeSlots soustrait une session du lead par créneau pris (4 sessions pour un plafond de 3 ; sans vague depuis L853)', () => {
+    expect(freeSlots(3, 2)).toBe(1);
+    expect(freeSlots(3, 3)).toBe(0);
+    expect(freeSlots(3, 4)).toBe(0); // jamais négatif
   });
 });
 
@@ -140,18 +137,18 @@ describe('cadence lead hold / release (L255)', () => {
     expect(liveHolds(cadenceHome(), T0)).toEqual([]);
   });
 
-  it('R10 — lead tour compte les sessions du lead : 4 sessions pour un plafond de 3 ne se voient plus libres', async () => {
+  it('R10 — lead tour compte les sessions du lead : 4 sessions pour un plafond de 3 ne se voient plus libres (L853 : deux sessions tiennent la place de l\'ancienne vague)', async () => {
     const root = await project();
-    inscrireVague(cadenceHome(), { pid: process.ppid, wave: '2026-10-23-1000', started: '2026-10-23T10:00:00Z', cwd: root, repos: ['/x/a', '/x/b'], cap: 3 });
     const env = { CADENCE_MAX_SESSIONS: '3' };
+    await cad(root, env, T0, 'lead', 'hold', 'revue-a');
+    await cad(root, env, T0, 'lead', 'hold', 'revue-b');
     const before = await cad(root, env, T0, 'lead', 'tour');
     expect(before.out).toContain('créneaux libres : 1 sur 3');
     await cad(root, env, T0, 'lead', 'hold', 'correctif');
     const after = await cad(root, env, minutes(1), 'lead', 'tour');
-    expect(after.out).toContain('sessions du lead : 1 (correctif) · créneaux libres : 0 sur 3');
+    expect(after.out).toContain('sessions du lead : 3 (correctif, revue-a, revue-b) · créneaux libres : 0 sur 3');
     await cad(root, env, T0, 'lead', 'release', 'correctif');
     expect((await cad(root, env, minutes(2), 'lead', 'tour')).out).toContain('créneaux libres : 1 sur 3');
-    retirerVague(cadenceHome(), process.ppid);
   });
 
   it('R11 — sans vague, une session du lead est soustraite de la ligne ; sans rien, la ligne (L416 R1) reste à plein', async () => {

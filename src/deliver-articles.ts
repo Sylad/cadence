@@ -49,7 +49,7 @@ export function refreshArticles(ctx: DeliveredCtx, ids: string[], sha: string): 
     if (touched.length && wasDirty) {
       state = 'plan déjà modifié avant la livraison, non commité : à commiter avec vos modifications';
     } else if (touched.length) {
-      const message = planCommitMessage(ctx.planCommit, { lot: touched.join(', '), action: r.opened.length ? PLAN_ACTIONS.articleOpened : PLAN_ACTIONS.articleNoted, wave: ctx.waveId });
+      const message = planCommitMessage(ctx.planCommit, { lot: touched.join(', '), action: r.opened.length ? PLAN_ACTIONS.articleOpened : PLAN_ACTIONS.articleNoted });
       try {
         state = `plan commité ${commitPaths(ctx.root, [planFile, ...dirtyPaths(ctx.root, plan.produced)], message)}`;
       } catch (e) {

@@ -111,7 +111,10 @@ describe('L460 — limites de docs/concepts.md', () => {
   it('les chaînes françaises citées (créneaux libres, livrable jusqu’à) sont celles que le programme imprime', () => {
     const md = read('docs/concepts.md')
     const cli = readdirSync(join(root, 'src'), { recursive: true }).map(String).filter((f) => f.endsWith('.ts')).map((f) => read(`src/${f}`)).join('\n')
-    for (const s of ['créneaux libres', "livrable jusqu'à"]) {
+    // L853 (retrait des vagues R4) : « livrable jusqu'à » (tableau de la vague, table.ts) n'est plus imprimé ; docs/concepts.md le cite encore
+    // jusqu'à sa réécriture en R7 (L856), qui retire aussi ce cas : seule la doc est vérifiée pour lui d'ici là.
+    expect(md).toContain("livrable jusqu'à")
+    for (const s of ['créneaux libres']) {
       expect(md, s).toContain(s)
       expect(cli, s).toContain(s)
     }

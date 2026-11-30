@@ -1,5 +1,5 @@
 import { basename } from 'node:path';
-import { cadenceHome, expiredHolds, freeSlots, liveHolds, liveRuns, liveSlots, liveWaves, outsideSessions } from './registry.js';
+import { cadenceHome, expiredHolds, freeSlots, liveHolds, liveRuns, outsideSessions } from './registry.js';
 import { longDuration } from './guard.js';
 import { DEFAULT_MAX_SESSIONS, parseMaxSessions } from './command-args.js';
 import { appliedCap, readLeadCap } from './plafond-lead.js';
@@ -24,17 +24,19 @@ export function configuredCap(env: Record<string, string | undefined>, flag?: nu
 }
 
 /**
- * La ligne des créneaux (L141, L255) et leur nombre libre : toujours, même sans vague ni session du lead (L416 : « libres : 3 sur 3 » se lit, il ne se déduit pas d'une absence de ligne).
+ * La ligne des créneaux (L141, L255) et leur nombre libre : toujours, même sans session du lead (L416 : « libres : 3 sur 3 » se lit, il ne se déduit pas d'une absence de ligne).
  * L710 (issue #55) : les runs vivants de `cadence run` comptent dans les sessions en cours et dans les créneaux pris, et la ligne les nomme.
+ * L853 (retrait des vagues R4) : créneaux = plafond − `lead hold` − `cadence run` ; le texte reste celui d'avant hors vague, « vagues en cours : 0 » compris
+ * (lu par le skill lead et la bande ; il change avec les surfaces garanties, en 3.0.0).
  */
 export function slotsLine(cap = DEFAULT_MAX_SESSIONS, now = new Date(), setting = cap): { line: string; free: number } {
   const home = cadenceHome();
   const holds = liveHolds(home, now);
   const runs = liveRuns(home);
-  const free = freeSlots(liveWaves(home), cap, outsideSessions(home, now)); // la somme des vagues, pas une copie : une source ajoutée là s'affiche ici
+  const free = freeSlots(cap, outsideSessions(home, now)); // la formule, pas une copie : une source ajoutée là s'affiche ici
   const run = runs.length ? ` · runs cadence run : ${runs.length} (${runs.map((r) => `${basename(r.repo)} ${r.id}`).join(', ')})` : '';
   const lead = holds.length ? ` · sessions du lead : ${holds.length} (${holds.map((h) => h.label).join(', ')})` : '';
-  return { line: `vagues en cours : ${liveWaves(home).length} · sessions en cours : ${liveSlots(home).length + runs.length}${run}${lead} · créneaux libres : ${free} sur ${cap}${setting > cap ? ` (plafond du lead, réglage ${setting})` : ''}`, free };
+  return { line: `vagues en cours : 0 · sessions en cours : ${runs.length}${run}${lead} · créneaux libres : ${free} sur ${cap}${setting > cap ? ` (plafond du lead, réglage ${setting})` : ''}`, free };
 }
 
 /** Une ligne ⚠ par session du lead dont le TTL est échu et qui n'a pas été rendue (L278) : vide sans session échue. */

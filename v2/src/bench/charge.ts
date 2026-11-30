@@ -5,10 +5,10 @@
 import { cpus, homedir, loadavg } from 'node:os';
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { occupantVivant, vivant } from '../verrou.js';
+import { occupantVivant } from '../verrou.js';
 
-/** `vagues` (L911) : vagues de `cadence orchestrate` vivantes (waves/<pid>.json = { pid, wave, repos, start }, registerWave de src/orchestrate/registry.ts). */
-export interface Occupants { runs: { id: string; repo: string; lot?: string }[]; sessions: { label: string; expires: string }[]; vagues?: { wave: string; repos: string[] }[] }
+/** L853 (retrait des vagues R4) : les vagues d'orchestrate (`waves/<pid>.json`, L911) ne sont plus lues, aucune ne peut plus tourner depuis L850. */
+export interface Occupants { runs: { id: string; repo: string; lot?: string }[]; sessions: { label: string; expires: string }[] }
 /** `malgre_charge` : les occupants nommés au départ quand --malgre-charge a forcé le banc.
  * L911 : `pic`, la plus haute charge à 1 min lue pendant le passage (départ, relevés de chaque minute, fin) ; `seuil`, la charge au-delà de laquelle
  * les temps ne se mesurent plus (`seuilCharge`). */
@@ -34,17 +34,11 @@ export function occupants(home: string, maintenant: Date): Occupants {
     const h = json(join(home, 'holds', n));
     return h && typeof h.label === 'string' && Date.parse(String(h.expires)) > maintenant.getTime() ? [{ label: h.label, expires: String(h.expires) }] : [];
   });
-  const vagues = lister(join(home, 'waves')).flatMap((n) => {
-    const w = json(join(home, 'waves', n));
-    return w && Number.isInteger(w.pid) && vivant(Number(w.pid), typeof w.start === 'string' ? w.start : undefined)
-      ? [{ wave: String(w.wave), repos: Array.isArray(w.repos) ? w.repos.map(String) : [] }] : [];
-  });
-  return { runs, sessions, ...(vagues.length && { vagues }) };
+  return { runs, sessions };
 }
 
 export const nommer = (o: Occupants): string[] => [...o.runs.map((r) => `cadence run ${r.id} (${r.lot ? `lot ${r.lot}, ` : ''}${basename(r.repo)})`),
-  ...o.sessions.map((s) => `session du lead « ${s.label} » (jusqu'à ${s.expires})`),
-  ...(o.vagues ?? []).map((v) => `vague orchestrate ${v.wave}${v.repos.length ? ` (${v.repos.map((r) => basename(r)).join(', ')})` : ''}`)];
+  ...o.sessions.map((s) => `session du lead « ${s.label} » (jusqu'à ${s.expires})`)];
 
 /** Le refus de `bench mecanique` quand le lead charge la machine, ou null. */
 export const refusCharge = (o: Occupants): string | null => (nommer(o).length === 0 ? null

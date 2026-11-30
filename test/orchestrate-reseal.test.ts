@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { chmodSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { REPO_LOCK } from '../src/orchestrate/lock.js';
-import { cadenceHome } from '../src/orchestrate/registry.js';
 import { sharedStateDir } from '../src/state.js';
 import { redSha, resealAcceptation, setVert } from '../src/orchestrate/accept.js';
 import { run } from '../src/cli.js';
@@ -11,7 +10,7 @@ import { gitRepo, tempDir } from './helpers.js';
 import { RunStore, type LotState, type WaveState } from '../src/orchestrate/state.js';
 import { git } from './orchestrate-harness.js';
 import { DIR, ecritAcceptation } from './accept-helpers.js';
-import { etatDeLot, inscrireVague, retirerVague, sceller } from './montage-sans-vague.js';
+import { etatDeLot, sceller } from './montage-sans-vague.js';
 
 // L200 : un test d'acceptation scellé qui contredit la fiche du lot en cours se corrige par un chemin tracé (cadence spec reseal), le verrou gardant tout le reste.
 
@@ -218,228 +217,28 @@ describe('cadence spec reseal <lot> <test> --reason', () => {
     expect(cli(todo.repo, {}, 'spec', 'reseal', 'L1', todo.a.test, '--reason', 'x').err).toMatch(/pas en cours/);
   });
 
-  it('refuse tant qu’une vague tient le verrou du dépôt (le lot suivant de la file travaille sur la même branche)', () => {
+  // L853 (retrait des vagues R4) : seule une tâche locale du lead (L519) refuse encore le rescellé ; les refus d'une vague qui tient le verrou ou garde un lot
+  // du dépôt ouvert (L238 : vague arrêtée ou vivante, commande de --drop, dossier de lancement, plusieurs vagues, même dépôt sous un autre chemin) sont retirés.
+  it('refuse tant qu’une tâche locale tient le dépôt (le lead le modifie lui-même), sans rien commiter', () => {
     const { repo, a } = avecPlan();
     writeFileSync(join(repo, a.test), 'autre\n');
-    writeFileSync(join(sharedStateDir(repo), REPO_LOCK), JSON.stringify({ pid: process.pid, wave: 'w9', started: 'x' }));
+    writeFileSync(join(sharedStateDir(repo), REPO_LOCK), JSON.stringify({ pid: process.pid, wave: 'local:L2', started: 'x' }));
     const r = cli(repo, {}, 'spec', 'reseal', 'L1', a.test, '--reason', 'x');
     expect(r.code).toBe(2);
-    expect(r.err).toContain('vague w9 (vivante, pid ');
-    expect(r.err).toContain('à attendre');
+    expect(r.err).toContain('spec reseal : ');
+    expect(r.err).toContain('une tâche locale du lead y est en cours (L2');
     expect(git(repo, 'log', '-1', '--format=%s').trim()).toBe('plan: L1');
   });
 
-  // L238 : ol-companion L172 — reseal accepté pendant une vague suspendue (question en attente), puis --resume --answer rendait le lot avec le rescellé pour « premier commit fautif ».
-  // Règle : refus dès qu'une vague non terminée garde ouvert un lot DE CE DÉPÔT encore en cours au plan (le lot rescellé ou un autre) ; un lot livré au plan ou absent ne bloque jamais.
-  describe('vague non terminée qui garde un lot du dépôt ouvert (L238)', () => {
-    const WAVE = '2026-10-17-1720';
-    /** Un second lot en cours au plan du dépôt (L2), commité. */
-    function avecPlanDeuxLots(parent?: string, deuxieme: 'doing' | 'done' = 'doing') {
-      const s = lotScelle({ parent });
-      cli(s.repo, {}, 'init', '--project', 'demo');
-      cli(s.repo, {}, 'add', 'Lot un');
-      cli(s.repo, {}, 'add', 'Lot deux');
-      cli(s.repo, {}, 'start', 'L1');
-      cli(s.repo, {}, 'start', 'L2');
-      if (deuxieme === 'done') cli(s.repo, {}, 'done', 'L2', '--force');
-      commitPaths(s.repo, 'plan: L1 L2', '.cadence/raf.yaml', '.gitignore');
-      writeFileSync(join(s.repo, s.a.test), `${readFileSync(join(s.repo, s.a.test), 'utf8')}// corrigé\n`);
-      return s;
-    }
-    const corrige = (repo: string, test: string) => writeFileSync(join(repo, test), `${readFileSync(join(repo, test), 'utf8')}// corrigé\n`);
-    const reseal = (repo: string, test: string) => cli(repo, {}, 'spec', 'reseal', 'L1', test, '--reason', 'x');
-    const sujet = (repo: string) => git(repo, 'log', '-1', '--format=%s').trim();
-
-    it('refuse un lot de ce dépôt en question dans une vague arrêtée, cite la vague, son dossier de lancement et la commande exacte, et ne commite rien', () => {
-      const { repo, a } = avecPlan();
-      corrige(repo, a.test);
-      vagueOuverte(repo, [{ project: 'ici', repo, lot: 'L1', status: 'question' }]);
-      const r = reseal(repo, a.test);
-      expect(r.code).toBe(2);
-      expect(r.err).toContain(`vague ${WAVE} (arrêtée, lancée depuis ${repo}) : ici:L1 (question)`);
-      expect(r.err).toContain(`cd ${repo} && cadence orchestrate --resume --wave ${WAVE} --drop ici:L1`);
-      expect(sujet(repo)).toBe('plan: L1');
-    });
-
-    it('refuse aussi pour un AUTRE lot du dépôt encore en cours au plan : le verrou rend tous les lots ouverts, pas seulement celui du rescellé', () => {
-      const { repo, a } = avecPlanDeuxLots();
-      vagueOuverte(repo, [{ project: 'ici', repo, lot: 'L2', status: 'question' }]);
-      const r = reseal(repo, a.test);
-      expect(r.code).toBe(2);
-      expect(r.err).toContain(`cd ${repo} && cadence orchestrate --resume --wave ${WAVE} --drop ici:L2`);
-      expect(sujet(repo)).toBe('plan: L1 L2');
-    });
-
-    it('L309 — la commande à lancer désigne la vague par --wave : un id qui ressemble à un lot (suite2) n\'est pas lu comme un lot à lancer', () => {
-      const { repo, a } = avecPlan();
-      corrige(repo, a.test);
-      vagueOuverte(repo, [{ project: 'ici', repo, lot: 'L1', status: 'question' }], 'interrupted', 'suite2');
-      const r = reseal(repo, a.test);
-      const printed = /&& (cadence orchestrate [^\n]*)/.exec(r.err)![1];
-      expect(printed).toBe('cadence orchestrate --resume --wave suite2 --drop ici:L1');
-    });
-
-    it('cite TOUTES les vagues en cause avec UNE commande par vague (un --drop par lot), depuis le dossier de lancement de chacune', () => {
-      const parent = tempDir();
-      const { repo, a } = avecPlanDeuxLots(parent);
-      vagueOuverte(parent, [{ project: 'ici', repo, lot: 'L1', status: 'question' }, { project: 'ici', repo, lot: 'L2', status: 'suspended' }], 'interrupted', '2026-10-17-1000');
-      vagueOuverte(repo, [{ project: 'ici', repo, lot: 'L2', status: 'queued' }], 'interrupted', '2026-10-17-1100');
-      const r = reseal(repo, a.test);
-      expect(r.code).toBe(2);
-      expect(r.err).toContain(`cd ${parent} && cadence orchestrate --resume --wave 2026-10-17-1000 --drop ici:L1 --drop ici:L2`);
-      expect(r.err).toContain(`cd ${repo} && cadence orchestrate --resume --wave 2026-10-17-1100 --drop ici:L2`);
-      expect(r.err.match(/cadence orchestrate --resume --wave 2026-10-17-1000/g)).toHaveLength(1);
-      expect(sujet(repo)).toBe('plan: L1 L2');
-    });
-
-    it('un lot en file (todo au plan) du même dépôt dans la vague arrêtée est retiré aussi dans la commande : sinon le --resume le relancerait et il reprendrait le verrou', () => {
-      const parent = tempDir();
-      const { repo, a } = avecPlan('doing', parent);
-      cli(repo, {}, 'add', 'Lot deux');
-      commitPaths(repo, 'plan: L2', '.cadence/raf.yaml', '.gitignore');
-      corrige(repo, a.test);
-      vagueOuverte(parent, [{ project: 'ici', repo, lot: 'L1', status: 'question' }, { project: 'ici', repo, lot: 'L2', status: 'queued' }]);
-      const r = reseal(repo, a.test);
-      expect(r.code).toBe(2);
-      expect(r.err).toContain(`cd ${parent} && cadence orchestrate --resume --wave ${WAVE} --drop ici:L1 --drop ici:L2`);
-      expect(r.err).toContain('ici:L2 (queued, pas en cours au plan)');
-      expect(sujet(repo)).toBe('plan: L2');
-    });
-
-    it('la commande est exécutable telle quelle : chemin à espaces entre apostrophes', () => {
-      const parent = join(tempDir(), 'mes projets');
-      mkdirSync(parent);
-      const { repo, a } = avecPlan('doing', parent);
-      corrige(repo, a.test);
-      vagueOuverte(parent, [{ project: 'ici', repo, lot: 'L1', status: 'question' }]);
-      expect(reseal(repo, a.test).err).toContain(`cd '${parent}' && cadence orchestrate --resume --wave ${WAVE} --drop ici:L1`);
-    });
-
-    it('trouve une vague lancée depuis un dossier au-dessus du dépôt (le cas réel : le dossier parent des projets), le dossier de lancement figure dans le message', () => {
-      const parent = tempDir();
-      const { repo, a } = avecPlan('doing', parent);
-      corrige(repo, a.test);
-      vagueOuverte(parent, [{ project: 'ici', repo, lot: 'L1', status: 'question' }]);
-      const r = reseal(repo, a.test);
-      expect(r.code).toBe(2);
-      expect(r.err).toContain(`cd ${parent} && cadence orchestrate --resume --wave ${WAVE} --drop ici:L1`);
-      expect(sujet(repo)).toBe('plan: L1');
-    });
-
-    it('accepte quand le lot ouvert de la vague arrêtée est d’un autre dépôt, même s’il porte le même id (les ids sont propres à chaque plan)', () => {
-      const { repo, a } = avecPlan();
-      corrige(repo, a.test);
-      vagueOuverte(repo, [{ project: 'ailleurs', repo: gitRepo(), lot: 'L1', status: 'question' }]);
-      const r = reseal(repo, a.test);
-      expect(r.err).toBe('');
-      expect(r.code).toBe(0);
-    });
-
-    it('accepte quand les lots du dépôt sont finis dans la vague arrêtée (prêts), l’état non terminal d’un autre dépôt ne comptant pas', () => {
-      const { repo, a } = avecPlan();
-      corrige(repo, a.test);
-      vagueOuverte(repo, [{ project: 'ici', repo, lot: 'L1', status: 'ready' }, { project: 'ailleurs', repo: gitRepo(), lot: 'L2', status: 'question' }]);
-      const r = reseal(repo, a.test);
-      expect(r.err).toBe('');
-      expect(r.code).toBe(0);
-    });
-
-    it('accepte une vieille vague interrompue dont les lots ouverts sont livrés (done) ou absents du plan du dépôt : seuls les lots encore en cours au plan comptent', () => {
-      const { repo, a } = avecPlanDeuxLots(undefined, 'done');
-      vagueOuverte(repo, [
-        { project: 'ici', repo, lot: 'L2', status: 'suspended' }, // done au plan
-        { project: 'ici', repo, lot: 'L43', status: 'question' }, // absent du plan
-      ]);
-      const r = reseal(repo, a.test);
-      expect(r.err).toBe('');
-      expect(r.code).toBe(0);
-    });
-
-    it('accepte quand la vague est terminée (done), même si un lot y est resté en question', () => {
-      const { repo, a } = avecPlan();
-      corrige(repo, a.test);
-      vagueOuverte(repo, [{ project: 'ici', repo, lot: 'L1', status: 'question' }], 'done');
-      const r = reseal(repo, a.test);
-      expect(r.err).toBe('');
-      expect(r.code).toBe(0);
-    });
-
-    /** Une vague vivante comme l'orchestrateur la produit : inscrite au registre ET tenant le verrou du dépôt tant qu'un de ses lots n'est pas fini (command.ts : takeLock au départ, libéré quand tous sont finis). */
-    function vivante(launchDir: string, repo: string, id: string, lots: { lot: string; status: LotState['status'] }[]) {
-      vagueOuverte(launchDir, lots.map((l) => ({ project: 'ici', repo, ...l })), 'running' as never, id);
-      writeFileSync(join(sharedStateDir(repo), REPO_LOCK), JSON.stringify({ pid: process.pid, wave: id, started: 'x' }));
-      inscrireVague(cadenceHome(), { pid: process.pid, wave: id, started: '2026-10-17T17:20:00Z', cwd: launchDir, repos: [repo] });
-    }
-    const finVivante = (repo: string) => {
-      retirerVague(cadenceHome(), process.pid);
-      rmSync(join(sharedStateDir(repo), REPO_LOCK), { force: true });
-    };
-
-    it('une vague VIVANTE qui tient le verrou avec un lot en question : refus, la vague est dite à attendre (ni suspendue, ni --resume)', () => {
-      const { repo, a } = avecPlan();
-      corrige(repo, a.test);
-      vivante(repo, repo, WAVE, [{ lot: 'L1', status: 'question' }]);
-      try {
-        const r = reseal(repo, a.test);
-        expect(r.code).toBe(2);
-        expect(r.err).toContain(`vague ${WAVE} (vivante, pid ${process.pid}, lancée depuis ${repo}) : ici:L1 (question)`);
-        expect(r.err).toContain(`vague ${WAVE} : orchestration en cours, à attendre`);
-        expect(r.err).not.toMatch(/suspendue|\(arrêtée|--resume|cd /);
-        expect(sujet(repo)).toBe('plan: L1');
-      } finally {
-        finVivante(repo);
-      }
-    });
-
-    it('vague vivante qui tient le verrou ET vague arrêtée du dépôt : UN seul message, la vivante à attendre, l’arrêtée avec son dossier et sa commande', () => {
-      const parent = tempDir();
-      const { repo, a } = avecPlanDeuxLots(parent);
-      vagueOuverte(parent, [{ project: 'ici', repo, lot: 'L1', status: 'question' }], 'interrupted', '2026-10-17-1000');
-      vivante(parent, repo, '2026-10-17-1100', [{ lot: 'L2', status: 'question' }]);
-      try {
-        const r = reseal(repo, a.test);
-        expect(r.code).toBe(2);
-        expect(r.err).toContain('2 vagues non terminées gardent');
-        expect(r.err).toContain(`vague 2026-10-17-1100 (vivante, pid ${process.pid}, lancée depuis ${parent}) : ici:L2 (question)`);
-        expect(r.err).toContain('vague 2026-10-17-1100 : orchestration en cours, à attendre');
-        expect(r.err).toContain(`vague 2026-10-17-1000 (arrêtée, lancée depuis ${parent}) : ici:L1 (question)`);
-        expect(r.err).toContain(`cd ${parent} && cadence orchestrate --resume --wave 2026-10-17-1000 --drop ici:L1`);
-        expect(r.err).not.toContain('--resume --wave 2026-10-17-1100');
-        expect(sujet(repo)).toBe('plan: L1 L2');
-      } finally {
-        finVivante(repo);
-      }
-    });
-
-    it('la vague qui tient le verrou est nommée même quand ses lots ne sont pas en cours au plan', () => {
-      const { repo, a } = avecPlanDeuxLots(undefined, 'done');
-      vivante(repo, repo, WAVE, [{ lot: 'L2', status: 'implementing' }]); // L2 est livré au plan : seul le verrou motive le refus
-      try {
-        const r = reseal(repo, a.test);
-        expect(r.code).toBe(2);
-        expect(r.err).toContain(`vague ${WAVE} (vivante, pid ${process.pid}, lancée depuis ${repo}) : ici:L2 (ouvert)`);
-        expect(r.err).toContain(`vague ${WAVE} : orchestration en cours, à attendre`);
-      } finally {
-        finVivante(repo);
-      }
-    });
-
-    it('reconnaît le même dépôt sous un autre chemin (worktree, lien symbolique) : sans la comparaison des .git communs, le refus tombait', () => {
-      const { repo, a } = avecPlan();
-      corrige(repo, a.test);
-      const worktree = join(tempDir(), 'wt');
-      git(repo, 'worktree', 'add', '-q', '-b', 'wt', worktree);
-      const lien = join(tempDir(), 'lien');
-      symlinkSync(repo, lien);
-      for (const [nom, autre] of [['worktree', worktree], ['lien symbolique', lien]] as const) {
-        vagueOuverte(repo, [{ project: 'ici', repo: autre, lot: 'L1', status: 'question' }], 'interrupted', `2026-10-17-${nom === 'worktree' ? '1000' : '1100'}`);
-      }
-      const r = reseal(repo, a.test);
-      expect(r.code).toBe(2);
-      expect(r.err).toContain('2 vagues non terminées gardent');
-      expect(r.err).toContain('--resume --wave 2026-10-17-1000 --drop ici:L1');
-      expect(r.err).toContain('--resume --wave 2026-10-17-1100 --drop ici:L1');
-    });
+  it('L853 — reste d’une vague (verrou à porteur vivant, lot en question dans une vague arrêtée) : le rescellé ne la lit plus et passe', () => {
+    const { repo, a } = avecPlan();
+    writeFileSync(join(repo, a.test), `${readFileSync(join(repo, a.test), 'utf8')}// corrigé\n`);
+    writeFileSync(join(sharedStateDir(repo), REPO_LOCK), JSON.stringify({ pid: process.pid, wave: 'w9', started: 'x' }));
+    vagueOuverte(repo, [{ project: 'ici', repo, lot: 'L1', status: 'question' }]);
+    const r = cli(repo, {}, 'spec', 'reseal', 'L1', a.test, '--reason', 'x');
+    expect(r.err).toBe('');
+    expect(r.code).toBe(0);
+    expect(git(repo, 'log', '--format=%s').trim()).toMatch(/^test\(L1\): acceptation rescellée/m);
   });
 
   it('le commit de la note du plan refusé (commit-msg) : erreur lisible qui dit que le rescellé a eu lieu et que la note reste à commiter', () => {
@@ -495,45 +294,7 @@ describe('cadence spec reseal d’un lot livré (L212)', () => {
   });
 
   // L238 : le chemin --porteur, la configuration réelle de l'incident (L172 porteur d'un rescellé de L160 livré).
-  describe('avec une vague non terminée du dépôt (L238)', () => {
-    const vague = (repo: string, lots: { lot: string; status: LotState['status'] }[]) => vagueOuverte(repo, lots.map((l) => ({ project: 'ici', repo, ...l })));
-    /** L1 livré, L2 porteur et L3 en cours au plan. */
-    function livreTroisLots() {
-      const s = livre();
-      cli(s.repo, {}, 'add', 'Lot trois');
-      cli(s.repo, {}, 'start', 'L3');
-      commitPaths(s.repo, 'plan: L3', '.cadence/raf.yaml');
-      return s;
-    }
-    const reseal = (repo: string, test: string) => cli(repo, {}, 'spec', 'reseal', 'L1', test, '--reason', 'x', '--porteur', 'L2');
-
-    it('refuse un lot livré dont un AUTRE lot du dépôt (ni le livré ni le porteur) reste ouvert dans une vague arrêtée', () => {
-      const { repo, a } = livreTroisLots();
-      vague(repo, [{ lot: 'L3', status: 'question' }]);
-      const r = reseal(repo, a.test);
-      expect(r.code).toBe(2);
-      expect(r.err).toContain(`cd ${repo} && cadence orchestrate --resume --wave 2026-10-17-1720 --drop ici:L3`);
-      expect(git(repo, 'log', '-1', '--format=%s').trim()).toBe('plan: L3');
-    });
-
-    it('refuse aussi quand c’est le lot porteur qui reste ouvert dans la vague arrêtée', () => {
-      const { repo, a } = livre();
-      vague(repo, [{ lot: 'L2', status: 'suspended' }]);
-      const r = reseal(repo, a.test);
-      expect(r.code).toBe(2);
-      expect(r.err).toContain('--drop ici:L2');
-      expect(git(repo, 'log', '-1', '--format=%s').trim()).toBe('plan: L1 L2');
-    });
-
-    it('accepte quand la vague arrêtée ne garde ouvert que le lot livré (done au plan, ancienne vague abandonnée)', () => {
-      const { repo, a } = livre();
-      vague(repo, [{ lot: 'L1', status: 'question' }]);
-      const r = reseal(repo, a.test);
-      expect(r.err).toBe('');
-      expect(r.code).toBe(0);
-      expect(git(repo, 'log', '-2', '--format=%s').split('\n')[1]).toMatch(/^test\(L2\): acceptation rescellée du lot livré L1/);
-    });
-  });
+  // L853 : les cas « avec une vague non terminée du dépôt (L238) » (autre lot ou porteur ouvert dans une vague arrêtée) sont retirés avec la garde de vague.
 
   it('exige le lot porteur, en cours et distinct du lot livré', () => {
     const { repo, a } = livre();

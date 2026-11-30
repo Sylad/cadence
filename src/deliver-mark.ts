@@ -36,7 +36,7 @@ export function markDelivered(ctx: DeliveredCtx, ids: string[], sha: string): vo
     let state = 'plan modifié, à commiter';
     if (wasDirty) state = 'plan déjà modifié avant la livraison, non commité : à commiter avec vos modifications';
     else {
-      const message = planCommitMessage(ctx.planCommit, { lot: marked.join(', '), action: PLAN_ACTIONS.delivered, wave: ctx.waveId });
+      const message = planCommitMessage(ctx.planCommit, { lot: marked.join(', '), action: PLAN_ACTIONS.delivered });
       try {
         state = `plan commité ${commitPaths(ctx.root, dirtyPaths(ctx.root, [...held, ...plan.produced]), message)}`;
       } catch (e) {

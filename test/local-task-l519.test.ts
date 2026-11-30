@@ -70,10 +70,10 @@ describe('L519 R6 — cadence local start verrouille le dépôt comme une vague'
     expect(existsSync(lockFile(dir))).toBe(false);
   });
 
-  it('R6 — une vague vivante qui tient le dépôt fait refuser la tâche, le verrou de la vague reste intact', async () => {
+  it('R6 — un autre porteur vivant du verrou fait refuser la tâche (L853 : message neutre, plus de vague), son verrou reste intact', async () => {
     const dir = await repoWith(['--local']);
     expect(takeLock(lockFile(dir), { pid: process.pid, wave: 'w9', started: 'x' }).ok).toBe(true);
-    expect(() => startLocal(dir, plan(dir), 'L1', deps({ pid: process.ppid }))).toThrow(/orchestration y est déjà en cours \(w9/);
+    expect(() => startLocal(dir, plan(dir), 'L1', deps({ pid: process.ppid }))).toThrow(`verrou du dépôt tenu par w9 (pid ${process.pid})`);
     expect(activeLock(lockFile(dir))?.wave).toBe('w9');
     expect(plan(dir).lot('L1').status).toBe('todo');
   });

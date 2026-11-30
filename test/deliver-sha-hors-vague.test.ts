@@ -183,15 +183,7 @@ describe('deliver --sha hors vague : lots ni done ni prêts (L474)', () => {
     expect(r.code).toBe(0);
   });
 
-  it('R6 — pendant une vague, la garde de la vague (cli) décide : deliver ne rejoue pas celle-ci', async () => {
-    const { dir, planFile } = repo();
-    work(dir, 'feat(L1): un', 'a.txt');
-    push(dir);
-    const plan = Plan.load(planFile);
-    plan.setStatus('L1', 'doing', '2026-09-28');
-    plan.save();
-    expect((await run(dir, planFile, { duringWave: true })).code).toBe(0);
-  });
+  // L853 (retrait des vagues R4) : R6 (pendant une vague, la garde de la vague décidait) est retiré avec duringWave ; la garde des lots s'applique toujours.
 
   it('R7 — sans plan, ou pour un commit qui cite un lot que le plan ne connaît pas, rien ne bloque', async () => {
     const { dir, planFile } = repo();

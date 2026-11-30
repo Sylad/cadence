@@ -22,7 +22,7 @@ describe('L502 — le pipe qui masque le code de sortie', () => {
   it.each([
     'cadence verify 2>&1 | tail -20',
     'raf done L1 | head',
-    'cadence orchestrate a:L1 | grep -v x',
+    'cadence spec green L1 | grep -v x', // L853 : était « cadence orchestrate a:L1 », retiré (L850), qui n'est plus une commande lue
     'git push origin main | tail -3',
     'git -C ../x push | tail',
     'npm test | grep fail',

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { Plan } from '../src/plan.js';
 import { tourRow } from '../src/lead.js';
-import { lotHold, readyFree } from '../src/ready-free.js';
+import { readyFree } from '../src/ready-free.js';
 import { holdRepo, PENDING_PLAN, readPending } from '../src/repo-held.js';
 import { executerRun } from '../v2/src/run/run.js';
 import type { Executeur } from '../v2/src/bench/bras.js';
@@ -74,8 +74,6 @@ describe('L779 r1 : un lot dont le start attend, ou qui sert un cadence run viva
       vu.avantB = freeIds(dir); // le start en attente suffit, avant même le run B
       const exec: Executeur = (_args, o) => {
         vu.pendantB = freeIds(dir);
-        vu.holdL1 = lotHold(dir, { id: 'L1', uses: ['banc'] }, home());
-        vu.holdL2 = lotHold(dir, { id: 'L2', uses: ['banc'] }, home());
         vu.tour = tourRow(dir, '2026-11-24');
         vu.next = raf(dir, 'now');
         return fini('feat(L2): travail du run', o);
@@ -87,8 +85,8 @@ describe('L779 r1 : un lot dont le start attend, ou qui sert un cadence run viva
     }
     expect(vu.avantB).toEqual(['L3']);
     expect(vu.pendantB).toEqual(['L3']);
-    expect(vu.holdL1).toEqual({ resource: 'banc' });
-    expect(vu.holdL2).toEqual({ running: true });
+    // L853 (R4) : lotHold (le motif d'un lot tenu, lu par le tirage d'une vague) est retiré ; « L1 tenu par le banc, L2 en cours » reste prouvé
+    // par pendantB (ni L1 ni L2 tirables), tour.doing (L2 en cours) et tour.next (L1, en attente du banc).
     const tour = vu.tour as ReturnType<typeof tourRow>;
     expect(tour.doing.map((d) => d.id)).toEqual(['L2']);
     expect(tour.next?.id).toBe('L1');

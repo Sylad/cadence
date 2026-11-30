@@ -4,7 +4,6 @@ import { PLAN_ACTIONS } from '../plan-commit.js';
 import { printUncommittedPlan } from '../plan-uncommitted.js';
 import { parseWindow, proposeWindows } from '../plan-window.js';
 import { RafError } from '../plan.js';
-import { warnIntegrating, warnWaveWorking } from '../repo-busy.js';
 import type { Ctx } from './context.js';
 
 const USAGE = 'usage : raf plan <lot> AAAA-MM-JJ..AAAA-MM-JJ | raf plan <lot> --clear | raf plan --propose [--per-day n] [--from AAAA-MM-JJ] [--apply]';
@@ -27,14 +26,12 @@ export function cmdPlan(c: Ctx): number | Promise<number> {
 
 /** raf plan <lot> J1..J2 | --clear. */
 function setWindow(c: Ctx): number {
-  const { rest, values, io, root, loadPlan } = c;
+  const { rest, values, io, loadPlan } = c;
   const window = values.clear ? null : parseWindow(rest[1]!);
   const plan = loadPlan();
   plan.setPlanned(rest[0]!, window);
   plan.save();
   io.out(`${rest[0]} → ${window ? `prévu ${window.from}..${window.to}` : 'fenêtre prévue retirée'}`);
-  warnIntegrating(root, io.err);
-  warnWaveWorking(root, io.env, io.err);
   return 0;
 }
 
@@ -60,7 +57,5 @@ function propose(c: Ctx): number {
   plan.save();
   io.out(`${proposals.length} fenêtre(s) posée(s)`);
   printUncommittedPlan(io.out, plan, root, proposals[0]!.id, planConfig?.commit, PLAN_ACTIONS.planned(proposals.length));
-  warnIntegrating(root, io.err);
-  warnWaveWorking(root, io.env, io.err);
   return 0;
 }

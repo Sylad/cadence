@@ -1,6 +1,6 @@
 // L931 (D-44) : `cadence suivant`, l'orchestrateur minimal. Sans modèle et sans rien lancer, il dit depuis un dossier parent le prochain
 // `projet:lot` à lancer, ou « rien » avec la raison. Il ne recalcule ni l'ordre ni les lots tirables : il lit le tour (`leadTourEntries`,
-// la ligne « tirables, ressources libres ») et y ajoute ce que le tour ne tranche pas — créneaux, dépôts tenus (run, vague, livraison, porte, banc), lots en cours sans run ni commit.
+// la ligne « tirables, ressources libres ») et y ajoute ce que le tour ne tranche pas — créneaux, dépôts tenus (run, tâche locale, livraison, porte, banc), lots en cours sans run ni commit.
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { planLoader, readOrchestrateConfig } from './config.js';
@@ -11,9 +11,10 @@ import type { FreeLot } from './ready-free.js';
 import type { Lot, Plan } from './plan.js';
 import { isRecurring } from './recurring.js';
 import { decisionPending, drawFilter } from './orchestrate/continue.js';
-import { cadenceHome, freeSlots, liveRuns, liveWaves, outsideSessions } from './orchestrate/registry.js';
+import { cadenceHome, freeSlots, liveRuns, outsideSessions } from './orchestrate/registry.js';
 import { repoHolders } from './repo-held.js';
-import { waveHolding } from './repo-busy.js';
+import { localHolding } from './repo-busy.js';
+import { localLotOf } from './local-task.js';
 import { startedElsewhere } from './started-elsewhere.js';
 import { lockStatus } from './session.js';
 import { sharedStateDir } from './state.js';
@@ -45,16 +46,14 @@ interface Suivant {
 /** Le banc de cadence en cours sur ce dépôt : seul un dépôt qui porte un v2 construit est benché (comme `tourBancLines`) ; le verrou du passage se lit comme v2 le pose (scripts/verrou-banc.mjs). */
 const benchHolding = (root: string, env: NodeJS.ProcessEnv): boolean => existsSync(join(root, 'v2', 'bin', 'cadence2.js')) && passageEnCours(racineBanc(env)) !== null;
 
-/** Pourquoi le dépôt de `dir` est tenu, ou null : un run par dépôt (cadence run vivant), une vague qui y joue, une livraison (verrou de cadence deliver, comme la colonne du tour),
+/** Pourquoi le dépôt de `dir` est tenu, ou null : un run par dépôt (cadence run vivant), une tâche locale du lead (L519), une livraison (verrou de cadence deliver, comme la colonne du tour),
  * une porte (publication, verify --gate), un banc. */
 function repoHeldReason(dir: string, env: NodeJS.ProcessEnv, home = cadenceHome()): string | null {
   const root = gitRoot(dir) ?? resolve(dir);
   const run = liveRuns(home).find((r) => resolve(r.repo) === resolve(root));
   if (run) return `cadence run ${run.id}${run.lot ? ` (${run.lot})` : ''} vivant`;
-  try {
-    const wave = waveHolding(root);
-    if (wave) return `vague ${wave.wave} en cours`;
-  } catch { /* verrou illisible : la vague se dit dans son tour */ }
+  const local = localHolding(root);
+  if (local) return `tâche locale ${localLotOf(local.wave)} en cours (pid ${local.pid})`;
   if (lockStatus(sharedStateDir(root))?.live) return 'livraison en cours (cadence deliver)';
   const holder = repoHolders(root, false).find((h) => h.kind !== 'run');
   if (holder) return `tenu par ${holder.label} depuis ${holder.since.slice(11, 16)}`;
@@ -120,7 +119,7 @@ function workByLotId(plan: Plan, root: string): Map<string, unknown[]> {
  */
 export function suivant(parent: string, today: Day, o: { cap: number; env: NodeJS.ProcessEnv; now: Date; depth?: number; entries?: TourEntry[] }): Suivant {
   const home = cadenceHome();
-  const free = freeSlots(liveWaves(home), o.cap, outsideSessions(home, o.now));
+  const free = freeSlots(o.cap, outsideSessions(home, o.now));
   const slots = { free, cap: o.cap };
   const entries = o.entries ?? leadTourEntries(parent, today, undefined, o.depth);
   if (!entries.some((e) => e.dir)) return { next: null, reason: `aucun projet sous ${parent}`, slots, skipped: [], waiting: [] };

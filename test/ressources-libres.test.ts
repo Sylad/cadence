@@ -6,16 +6,17 @@ import { run } from '../src/cli.js';
 import { Plan } from '../src/plan.js';
 import { cadenceHome } from '../src/orchestrate/registry.js';
 import { RunStore } from '../src/orchestrate/state.js';
+import { reap, writeRun } from './creneaux-libres-commun-l598.js';
 import { tempDir } from './helpers.js';
-import { inscrireVague, retirerVague } from './montage-sans-vague.js';
 
-// le registre des vagues est propre à chaque test (comme dans orchestrate-command.test.ts)
+// le registre (runs de cadence run) est propre à chaque test (comme dans orchestrate-command.test.ts)
 const fileHome = process.env.CADENCE_HOME;
 beforeEach(() => {
   process.env.CADENCE_HOME = tempDir();
 });
 afterEach(() => {
   process.env.CADENCE_HOME = fileHome;
+  reap();
 });
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: 'ignore' });
@@ -45,12 +46,6 @@ function parentWith(projects: Record<string, L[]>, parentYaml = 'resources: [ban
   return { parent, dirs };
 }
 
-/** Une vague vivante (pid du parent de vitest) qui ne tient aucun dépôt : elle ouvre la ligne des créneaux libres, sans rien prendre. */
-const withIdleWave = <T>(cwd: string, body: () => Promise<T>): Promise<T> => {
-  inscrireVague(cadenceHome(), { pid: process.ppid, wave: 'vague-vide', started: '2026-10-23T09:00:00Z', cwd, repos: [], cap: 2 });
-  return body().finally(() => retirerVague(cadenceHome(), process.ppid));
-};
-
 async function tour(dir: string, ...extra: string[]) {
   const out: string[] = [];
   const code = await run(['lead', 'tour', ...extra], { cwd: dir, env: { RAF_TODAY: '2026-10-23' }, out: (l) => out.push(l), err: () => {}, now: () => new Date('2026-10-23T09:00:00') });
@@ -65,68 +60,39 @@ describe('L252 — lead tour : les lots prêts dont les ressources sont libres',
       alpha: [{ title: 'Banc en cours', uses: ['banc'], doing: true }, { title: 'Autre banc', uses: ['banc'] }, { title: 'Sans ressource' }, { title: 'Passerelle', uses: ['passerelle'] }],
       beta: [{ title: 'Beta banc', uses: ['banc'] }, { title: 'Beta libre' }],
     });
-    const line = (await withIdleWave(parent, () => tour(parent))).out.split('\n').find((l) => l.startsWith(FREE))!;
+    const line = (await tour(parent)).out.split('\n').find((l) => l.startsWith(FREE))!;
     expect(line).toBe(`${FREE}alpha:L3 Sans ressource · alpha:L4 Passerelle (passerelle) · beta:L2 Beta libre`);
   });
 
   it('R2 — sans lot doing, tous les prêts sont libres et la ressource est indiquée', async () => {
     const { parent } = parentWith({ alpha: [{ title: 'A', uses: ['banc'] }], beta: [{ title: 'B', uses: ['banc'] }] });
-    const line = (await withIdleWave(parent, () => tour(parent))).out.split('\n').find((l) => l.startsWith(FREE))!;
+    const line = (await tour(parent)).out.split('\n').find((l) => l.startsWith(FREE))!;
     expect(line).toBe(`${FREE}alpha:L1 A (banc) · beta:L1 B (banc)`);
   });
 
-  it('R3 — une vague en cours qui tient banc l\'écarte aussi, ses propres lots ne sont pas listés', async () => {
-    const { parent, dirs } = parentWith({ alpha: [{ title: 'Dans la vague', uses: ['banc'] }, { title: 'Libre' }], beta: [{ title: 'Beta banc', uses: ['banc'] }, { title: 'Beta passerelle', uses: ['passerelle'] }] });
+  // L853 (retrait des vagues R4) : plus aucune vague vivante ne tient de ressource ni de lot ; les cas R3 de vague (vague qui tient banc, lot fini,
+  // état illisible, lot sans uses:) deviennent ceux d'un cadence run vivant (--lot, L779), seul à porter encore un lot hors du plan, et d'un reste de vague ignoré.
+  it('R3 — un cadence run vivant qui sert un lot tenant banc l\'écarte aussi, son propre lot n\'est pas listé', async () => {
+    const { parent } = parentWith({ proj: [{ title: 'Dans le run', uses: ['banc'] }, { title: 'Libre' }], beta: [{ title: 'Beta banc', uses: ['banc'] }, { title: 'Beta passerelle', uses: ['passerelle'] }] });
+    writeRun(cadenceHome(), parent, 'run-1', { lot: 'L1' });
+    const line = (await tour(parent)).out.split('\n').find((l) => l.startsWith(FREE))!;
+    expect(line).toBe(`${FREE}beta:L2 Beta passerelle (passerelle) · proj:L2 Libre`);
+  });
+
+  it('R3 — un run fini (état qui n\'est plus en-cours) ne tient plus sa ressource', async () => {
+    const { parent } = parentWith({ proj: [{ title: 'Rendu', uses: ['banc'] }], beta: [{ title: 'Beta banc', uses: ['banc'] }] });
+    writeRun(cadenceHome(), parent, 'run-1', { lot: 'L1', etat: 'integre' });
+    expect((await tour(parent)).out).toContain(`${FREE}beta:L1 Beta banc (banc) · proj:L1 Rendu (banc)`);
+  });
+
+  it('L853 — reste d\'une vague vivante qui tenait banc : elle ne tient plus rien, tous les prêts sont libres', async () => {
+    const { parent, dirs } = parentWith({ alpha: [{ title: 'Dans la vague', uses: ['banc'] }, { title: 'Libre' }], beta: [{ title: 'Beta banc', uses: ['banc'] }] });
     const store = RunStore.reserve(parent, '2026-10-23-0900')!;
     store.writeWave({ id: store.id, created: '2026-10-23T09:00:00Z', cwd: parent, budget: 1, consumed: 0, cacheRead: 0, status: 'running', pid: process.ppid, lots: ['alpha:L1'] });
     store.writeLot({ project: 'alpha', repo: dirs.alpha, lot: 'L1', title: 'Dans la vague', visible: false, small: true, status: 'running' } as never);
-    inscrireVague(cadenceHome(), { pid: process.ppid, wave: store.id, started: '2026-10-23T09:00:00Z', cwd: parent, repos: [dirs.alpha], cap: 2 });
-    try {
-      const line = (await tour(parent)).out.split('\n').find((l) => l.startsWith(FREE))!;
-      expect(line).toBe(`${FREE}alpha:L2 Libre · beta:L2 Beta passerelle (passerelle)`);
-    } finally {
-      retirerVague(cadenceHome(), process.ppid);
-    }
-  });
-
-  it('R3 — une vague dont le lot est fini ne tient plus sa ressource', async () => {
-    const { parent, dirs } = parentWith({ alpha: [{ title: 'Rendu', uses: ['banc'] }], beta: [{ title: 'Beta banc', uses: ['banc'] }] });
-    const store = RunStore.reserve(parent, '2026-10-23-0900')!;
-    store.writeWave({ id: store.id, created: '2026-10-23T09:00:00Z', cwd: parent, budget: 1, consumed: 0, cacheRead: 0, status: 'running', pid: process.ppid, lots: ['alpha:L1'] });
-    store.writeLot({ project: 'alpha', repo: dirs.alpha, lot: 'L1', title: 'Rendu', visible: false, small: true, status: 'handed-back' } as never);
-    inscrireVague(cadenceHome(), { pid: process.ppid, wave: store.id, started: '2026-10-23T09:00:00Z', cwd: parent, repos: [], cap: 2 });
-    try {
-      expect((await tour(parent)).out).toContain(`${FREE}alpha:L1 Rendu (banc) · beta:L1 Beta banc (banc)`);
-    } finally {
-      retirerVague(cadenceHome(), process.ppid);
-    }
-  });
-
-  it('R3 — un état de vague illisible ne casse pas le tour : la ligne reste donnée', async () => {
-    const { parent, dirs } = parentWith({ alpha: [{ title: 'Libre' }] });
-    const store = RunStore.reserve(parent, '2026-10-23-0900')!;
-    store.writeWave({ id: store.id, created: '2026-10-23T09:00:00Z', cwd: parent, budget: 1, consumed: 0, cacheRead: 0, status: 'running', pid: process.ppid, lots: [] });
-    writeFileSync(join(store.dir, 'alpha--L9.json'), '{ pas du json');
-    inscrireVague(cadenceHome(), { pid: process.ppid, wave: store.id, started: '2026-10-23T09:00:00Z', cwd: parent, repos: [dirs.alpha], cap: 2 });
-    try {
-      expect((await tour(parent)).out).toContain(`${FREE}alpha:L1 Libre`);
-    } finally {
-      retirerVague(cadenceHome(), process.ppid);
-    }
-  });
-
-  it('R3 — un lot sans uses: d\'une vague vivante n\'est pas proposé comme libre', async () => {
-    const { parent, dirs } = parentWith({ alpha: [{ title: 'Dans la vague' }, { title: 'Libre' }] });
-    const store = RunStore.reserve(parent, '2026-10-23-0900')!;
-    store.writeWave({ id: store.id, created: '2026-10-23T09:00:00Z', cwd: parent, budget: 1, consumed: 0, cacheRead: 0, status: 'running', pid: process.ppid, lots: ['alpha:L1'] });
-    store.writeLot({ project: 'alpha', repo: dirs.alpha, lot: 'L1', title: 'Dans la vague', visible: false, small: true, status: 'queued' } as never);
-    inscrireVague(cadenceHome(), { pid: process.ppid, wave: store.id, started: '2026-10-23T09:00:00Z', cwd: parent, repos: [dirs.alpha], cap: 2 });
-    try {
-      const line = (await tour(parent)).out.split('\n').find((l) => l.startsWith(FREE))!;
-      expect(line).toBe(`${FREE}alpha:L2 Libre`);
-    } finally {
-      retirerVague(cadenceHome(), process.ppid);
-    }
+    mkdirSync(join(cadenceHome(), 'waves'), { recursive: true });
+    writeFileSync(join(cadenceHome(), 'waves', `${process.ppid}.json`), JSON.stringify({ pid: process.ppid, wave: store.id, started: '2026-10-23T09:00:00Z', cwd: parent, repos: [dirs.alpha], cap: 2 }));
+    expect((await tour(parent)).out).toContain(`${FREE}alpha:L1 Dans la vague (banc) · alpha:L2 Libre · beta:L1 Beta banc (banc)`);
   });
 
   it('R8 — la ligne est bornée à 3 lots par projet, avec « +K » ; le --json garde tous les lots', async () => {
@@ -134,7 +100,7 @@ describe('L252 — lead tour : les lots prêts dont les ressources sont libres',
       alpha: ['A', 'B', 'C', 'D', 'E'].map((title) => ({ title })),
       beta: [{ title: 'Seul' }],
     });
-    const line = (await withIdleWave(parent, () => tour(parent))).out.split('\n').find((l) => l.startsWith(FREE))!;
+    const line = (await tour(parent)).out.split('\n').find((l) => l.startsWith(FREE))!;
     expect(line).toBe(`${FREE}alpha:L1 A · alpha:L2 B · alpha:L3 C · alpha +2 · beta:L1 Seul`);
     const rows = JSON.parse((await tour(parent, '--json')).out);
     expect(rows.find((r: { project: string }) => r.project === 'alpha').free).toHaveLength(5);
@@ -142,7 +108,7 @@ describe('L252 — lead tour : les lots prêts dont les ressources sont libres',
 
   it('R4 — aucun lot prêt libre : pas de ligne ; un lot « à décider » n\'est pas listé', async () => {
     const { parent } = parentWith({ alpha: [{ title: 'Banc en cours', uses: ['banc'], doing: true }, { title: 'Autre', uses: ['banc'] }, { title: 'Choix (à décider avec Sylvain)' }] });
-    expect((await withIdleWave(parent, () => tour(parent))).out).not.toContain(FREE);
+    expect((await tour(parent)).out).not.toContain(FREE);
   });
 
   it('R5 — --json : chaque projet porte ses lots prêts libres (free), absent quand il n\'en a pas', async () => {
@@ -169,53 +135,27 @@ describe('L252 — lead tour : les lots prêts dont les ressources sont libres',
 
   it('R6 — un plan sans uses: : la liste des prêts est celle de « prochain », rien de caché', async () => {
     const { parent } = parentWith({ alpha: [{ title: 'Un' }, { title: 'Deux' }, { title: 'Suite', after: ['L1'] }] });
-    const line = (await withIdleWave(parent, () => tour(parent))).out.split('\n').find((l) => l.startsWith(FREE))!;
+    const line = (await tour(parent)).out.split('\n').find((l) => l.startsWith(FREE))!;
     expect(line).toBe(`${FREE}alpha:L1 Un · alpha:L2 Deux`);
   });
 });
 
-describe('L252 — un lot de vague se reconnaît à son dépôt, pas au nom du projet', () => {
-  /** Une vague vivante dont le lot `lot` est dans `repo`, enregistré sous le nom de projet `project`, lancée depuis `cwd`. */
-  const waveHolding = (cwd: string, project: string, repo: string, lot = 'L1') => {
-    const store = RunStore.reserve(cwd, '2026-10-23-0900')!;
-    store.writeWave({ id: store.id, created: '2026-10-23T09:00:00Z', cwd, budget: 1, consumed: 0, cacheRead: 0, status: 'running', pid: process.ppid, lots: [`${project}:${lot}`] });
-    store.writeLot({ project, repo, lot, title: 'Dans la vague', visible: false, small: true, status: 'running' } as never);
-    inscrireVague(cadenceHome(), { pid: process.ppid, wave: store.id, started: '2026-10-23T09:00:00Z', cwd, repos: [repo], cap: 2 });
-  };
-
-  it('R3 — projet imbriqué (depth: 2) : le lot d\'une vague --continue lancée depuis son dossier, enregistré sous le nom court, n\'est pas listé', async () => {
-    const { parent, dirs } = parentWith({ 'grp/alpha': [{ title: 'Dans la vague' }, { title: 'Libre' }] }, 'resources: [banc]\ndepth: 2\n');
-    waveHolding(join(parent, 'grp'), 'alpha', dirs['grp/alpha']!);
-    try {
-      const rows = JSON.parse((await tour(parent, '--json')).out) as { project: string; free?: { id: string }[] }[];
-      expect(rows.map((r) => r.project)).toEqual(['grp/alpha']);
-      expect(rows[0]!.free?.map((l) => l.id)).toEqual(['L2']);
-    } finally {
-      retirerVague(cadenceHome(), process.ppid);
-    }
+describe('L252 — un lot démarré hors du plan se reconnaît à son dépôt, pas au nom du projet (L853 : run vivant au lieu de vague)', () => {
+  it('R3 — le run d\'un autre dossier, qui sert un projet de même nom dans un autre dépôt, ne retire pas le lot de même id', async () => {
+    const { parent } = parentWith({ proj: [{ title: 'Premier' }, { title: 'Second' }] });
+    const other = parentWith({ proj: [{ title: 'Autre dépôt' }] });
+    writeRun(cadenceHome(), other.parent, 'run-1', { lot: 'L1' });
+    const line = (await tour(parent)).out.split('\n').find((l) => l.startsWith(FREE))!;
+    expect(line).toBe(`${FREE}proj:L1 Premier · proj:L2 Second`);
   });
 
-  it('R3 — la vague d\'un autre dossier, qui joue un projet de même nom dans un autre dépôt, ne retire pas le lot de même id', async () => {
-    const { parent } = parentWith({ alpha: [{ title: 'Premier' }, { title: 'Second' }] });
-    const other = parentWith({ alpha: [{ title: 'Autre dépôt' }] });
-    waveHolding(other.parent, 'alpha', other.dirs.alpha!);
-    try {
-      const line = (await tour(parent)).out.split('\n').find((l) => l.startsWith(FREE))!;
-      expect(line).toBe(`${FREE}alpha:L1 Premier · alpha:L2 Second`);
-    } finally {
-      retirerVague(cadenceHome(), process.ppid);
-    }
-  });
-
-  it('R3 — la vague d\'un autre dossier qui joue ce dépôt retire son lot, quel que soit le nom sous lequel elle le cite', async () => {
-    const { parent, dirs } = parentWith({ alpha: [{ title: 'Dans la vague' }, { title: 'Libre' }] });
-    waveHolding(tempDir(), 'sous-un-autre-nom', dirs.alpha!);
-    try {
-      const line = (await tour(parent)).out.split('\n').find((l) => l.startsWith(FREE))!;
-      expect(line).toBe(`${FREE}alpha:L2 Libre`);
-    } finally {
-      retirerVague(cadenceHome(), process.ppid);
-    }
+  it('R3 — le run de ce dépôt retire son lot, d\'où qu\'on lance le tour', async () => {
+    const { parent, dirs } = parentWith({ proj: [{ title: 'Dans le run' }, { title: 'Libre' }] });
+    writeRun(cadenceHome(), parent, 'run-1', { lot: 'L1' });
+    const line = (await tour(parent)).out.split('\n').find((l) => l.startsWith(FREE))!;
+    expect(line).toBe(`${FREE}proj:L2 Libre`);
+    const fromProject = (await tour(dirs.proj!)).out.split('\n').find((l) => l.startsWith(FREE));
+    expect(fromProject ?? '').not.toContain('proj:L1');
   });
 });
 

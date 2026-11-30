@@ -36,24 +36,8 @@ const forbidden = (p: string): boolean => p.startsWith('/') || p.split('/').incl
 /** Le chemin couvre le fichier de ce nom et tout fichier dessous, segment par segment (R3 : « src/a » ne couvre pas « src/ab.ts »). */
 export const coversFile = (path: string, file: string): boolean => file === path || file.startsWith(`${path}/`);
 
-/** Au moins une ressource déclarée porte un chemin : sinon rien n'est déduit d'un diff et aucun diff n'est lu (R1). */
+/** Au moins une ressource déclarée porte un chemin : sinon aucun chemin n'est cherché dans un texte (R1, L671). */
 export const hasPaths = (r: Resources): boolean => [...r.paths.values()].some((p) => p.length > 0);
-
-/** Les ressources dont un chemin couvre un des `files` (R5 : un fichier sous deux ressources en tient deux), avec le premier chemin et fichier qui les touchent. */
-export function resourcesTouching(r: Resources, files: Iterable<string>): Map<string, { path: string; file: string }> {
-  const out = new Map<string, { path: string; file: string }>();
-  const list = [...files];
-  for (const [name, paths] of r.paths) {
-    for (const path of paths) {
-      const file = list.find((f) => coversFile(path, f));
-      if (file !== undefined) {
-        out.set(name, { path, file });
-        break;
-      }
-    }
-  }
-  return out;
-}
 
 /**
  * Un mot d'un texte : une suite de lettres, chiffres, « . », « _ », « - », « * » et « / » ; « :114 », une virgule ou une parenthèse le terminent. Un chemin

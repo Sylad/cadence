@@ -4,7 +4,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { cp, readdir, realpath, rm, symlink } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative } from 'node:path';
 import { lotSlug } from './state.js';
-import { cadenceHome, liveWaves } from './registry.js';
+import { cadenceHome } from './registry.js';
 import { git, tryGit } from './git.js';
 
 /** Un worktree par lot (L279) : nom du dossier de la vague où ils vivent, hors du dépôt du lead. */
@@ -45,11 +45,6 @@ const config = (repo: string, branch: string, key: string): string | null => try
 
 /** La branche de départ du lot, notée dans la config git de sa branche à la création ; null si la branche n'est pas celle d'un worktree de cadence. */
 export const baseBranchOf = (repo: string, branch: string): string | null => config(repo, branch, 'base');
-
-/** La branche existe dans le dépôt (marquée ou non comme worktree de cadence). */
-export const branchExists = (repo: string, branch: string): boolean => branchSha(repo, branch) !== null;
-
-const branchSha = (repo: string, branch: string): string | null => tryGit(repo, 'rev-parse', '--verify', '-q', `refs/heads/${branch}^{commit}`);
 
 /** Les worktrees enregistrés par git : chemin → branche (null en HEAD détaché). */
 function registered(repo: string): Map<string, string | null> {
@@ -170,16 +165,13 @@ export interface KeptTree {
   /** Instant de création (ms). */
   created: number;
   unintegrated: number;
-  /** Vrai quand une vague vivante (registre des vagues) joue encore ce lot : le worktree n'est pas « conservé » mais en service. */
-  active: boolean;
 }
 
 /**
  * Les worktrees de lot que le dépôt garde (R19) : toute branche `cadence/*` reconnue (la config git de cadence y est). Rien n'est stocké ailleurs :
  * un worktree retiré a perdu sa branche, un worktree conservé reste listé tant que personne ne le retire (R20).
  */
-export function keptTrees(repo: string, opts: { includeActive?: boolean } = {}): KeptTree[] {
-  const live = new Set(liveWaves(cadenceHome()).map((w) => w.wave));
+export function keptTrees(repo: string): KeptTree[] {
   const trees = registered(repo);
   const dirOf = new Map([...trees].filter(([, b]) => b).map(([p, b]) => [b as string, p]));
   const branches = (tryGit(repo, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/cadence/') ?? '').split('\n').filter(Boolean);
@@ -197,11 +189,9 @@ export function keptTrees(repo: string, opts: { includeActive?: boolean } = {}):
       dirExists: dir !== null && existsSync(dir),
       created: Number(config(repo, branch, 'created') ?? 0),
       unintegrated: unintegratedCommits(repo, branch, base),
-      active: live.has(branch.split('/')[1] ?? ''),
     });
   }
-  return opts.includeActive ? out : out.filter((t) => !t.active); // le worktree d'une vague vivante n'est pas « conservé » : il sert
-
+  return out;
 }
 
 /** Âge lisible d'un worktree conservé : minutes, heures, puis jours. */

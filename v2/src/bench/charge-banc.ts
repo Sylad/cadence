@@ -40,7 +40,7 @@ function optionAttendre(reste: string[]): number | null | string {
 
 /**
  * L762, L911 : `--malgre-charge` et `--attendre [min]` d'un passage de niveau `niveau`. Le banc mécanique ne part pas sous la charge (runs, sessions du lead,
- * vagues d'orchestrate, charge > cœurs ÷ 2) : refus, attente avec --attendre, ou départ forcé avec --malgre-charge (occupants nommés, notés au rapport).
+ * charge > cœurs ÷ 2 ; plus les vagues d'orchestrate depuis L853) : refus, attente avec --attendre, ou départ forcé avec --malgre-charge (occupants nommés, notés au rapport).
  */
 export async function avantLeBanc(reste: string[], niveau: string | undefined, io: Io, m: Machine): Promise<{ refus: string } | { malgreCharge?: string[] }> {
   const forcer = reste.includes('--malgre-charge'), attendreMin = optionAttendre(reste);

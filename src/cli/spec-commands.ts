@@ -2,65 +2,19 @@
 import { dirtyPaths } from '../git.js';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { dirname, join, posix, relative, resolve } from 'node:path';
+import { join, posix, relative, resolve } from 'node:path';
 import { readOrchestrateConfig, readPlanConfig } from '../config.js';
 import { type Day } from '../dates.js';
 import { commitRefusal, PLAN_ACTIONS, planCommitMessage, resealCommitMessage } from '../plan-commit.js';
 import { gitRoot } from '../git.js';
 import { Plan, RafError } from '../plan.js';
-import { waveHolding } from '../repo-busy.js';
-import { cadenceHome, liveWaves, openLotsIn, type OpenWave, openWavesIn } from '../orchestrate/registry.js';
-import { resumeCommand } from '../orchestrate/table.js';
+import { localHolding } from '../repo-busy.js';
 import { findAcceptation, modeSpecGreen, parseAcceptation, resealAcceptation, resealForGreen, runAcceptation, setVert } from '../orchestrate/accept.js';
 import { checkFiche, deriveQa, readFiche, summary } from '../spec.js';
 import { readLanguage } from '../language.js';
 import { type Ctx, type EarlyCtx, type Io } from './context.js';
 
 const git = (cwd: string, args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-
-/** Chemin à coller dans un shell : entre apostrophes dès qu'il contient autre chose que des caractères sûrs. */
-const shellPath = (p: string): string => (/^[\w@%+=:,./-]+$/.test(p) ? p : `'${p.replace(/'/g, "'\\''")}'`);
-
-/** Le refus de `spec reseal` devant des vagues non terminées (L238) : chaque vague (vivante ou arrêtée), son dossier de lancement, ses lots, et pour chaque vague arrêtée UNE commande à lancer telle quelle (un `--drop` par lot ouvert du dépôt, y compris ceux en file qui ne sont pas en cours au plan : `--resume` relance toute la vague avec les lots non retirés, et un lot en file reprendrait le verrou, L239). */
-function openWavesRefusal(open: OpenWave[], command: 'spec reseal' | 'spec green'): string {
-  const lines = open.map((w) => {
-    const where = [w.live ? 'vivante' : 'arrêtée', ...(w.live && w.pid !== undefined ? [`pid ${w.pid}`] : []), ...(w.launchDir ? [`lancée depuis ${w.launchDir}`] : [])].join(', ');
-    return `  - vague ${w.wave} (${where}) : ${w.lots.length ? [...w.lots.map((l) => `${l.key} (${l.status})`), ...w.others.map((l) => `${l.key} (${l.status}, pas en cours au plan)`)].join(', ') : 'lots illisibles'}`;
-  });
-  const how = open.map((w) =>
-    w.live
-      ? `  vague ${w.wave} : orchestration en cours, à attendre (le verrou du dépôt tombe dès que tous ses lots y sont prêts ou rendus)`
-      : `  cd ${shellPath(w.launchDir)} && ${resumeCommand(w.wave, ...[...w.lots, ...w.others].flatMap((l) => ['--drop', l.key]))}`,
-  );
-  return [
-    `${command} : refusé — ${open.length > 1 ? `${open.length} vagues non terminées gardent` : 'une vague non terminée garde'} ouvert au moins un lot en cours de ce dépôt (${command === 'spec green' ? 'le commit de spec green posé' : 'un rescellé commité'} maintenant lui serait rendu comme « premier commit fautif » à la reprise de la vague) :`,
-    ...lines,
-    `Marche à suivre : clore chacun de ces lots dans sa vague (attendre les vivantes, retirer les lots des arrêtées), puis relancer ${command === 'spec green' ? 'spec green' : 'le rescellé'} :`,
-    ...how,
-  ].join('\n');
-}
-
-/**
- * Les vagues non terminées qui gardent ouvert un lot de `repo` encore en cours au plan (L238). Une vague range son état dans le dossier d'où elle a été lancée (`RunStore.runsDir(cwd)`),
- * souvent un dossier PARENT du dépôt (le dossier des projets) : on remonte donc de la racine du plan jusqu'à la racine du disque.
- */
-function unfinishedWaves(root: string, repo: string, plan: Plan): OpenWave[] {
-  const launchDirs = new Set<string>();
-  for (let d = resolve(root); !launchDirs.has(d); d = dirname(d)) launchDirs.add(d);
-  launchDirs.add(repo);
-  const doing = new Set(plan.lots().filter((l) => l.status === 'doing').map((l) => l.id));
-  const alive = liveWaves(cadenceHome());
-  return [...launchDirs].flatMap((dir) => openWavesIn(dir, repo, (l) => doing.has(l.lot), alive));
-}
-
-/** La vague qui tient le verrou du dépôt rejoint la liste des vagues en cause, même quand l'état de ses lots ne dit rien (illisible, ou lots absents du plan) : le refus est unique et la nomme toujours. */
-function withHolder(open: OpenWave[], holder: { wave: string; pid: number }, repo: string): OpenWave[] {
-  const known = open.find((w) => w.wave === holder.wave);
-  if (known) return open.map((w) => (w === known ? { ...w, live: true, pid: holder.pid } : w));
-  const reg = liveWaves(cadenceHome()).find((w) => w.pid === holder.pid);
-  const keys = openLotsIn(cadenceHome(), holder.pid, repo) ?? [];
-  return [{ wave: holder.wave, launchDir: reg?.cwd ?? '', live: true, pid: holder.pid, lots: keys.map((key) => ({ key, status: 'ouvert' })), others: [] }, ...open];
-}
 
 /**
  * `cadence spec green <lot>` (L366) : un lot mené ou clos à la main (raf done) dont l'acceptation est restée à `vert: false` bloque toutes les vagues suivantes du dépôt.
@@ -69,7 +23,7 @@ function withHolder(open: OpenWave[], holder: { wave: string; pid: number }, rep
 function specGreen(args: string[], ctx: { root: string; loadPlan: () => Plan; configPath: string; today: Day }, io: Io): number {
   if (args.length !== 1) throw new RafError('usage : cadence spec green <lot>');
   if (io.env.CADENCE_ORCHESTRATED) throw new RafError(`spec green refusé pendant une vague orchestrée (${io.env.CADENCE_ORCHESTRATED}) : c'est le travail du lead, hors session`);
-  refuseWhileWaveHolds(ctx, 'spec green');
+  localHolding(ctx.root, 'spec green'); // une tâche locale du lead (L519) tient le dépôt : refusé, avec le geste qui la finit
   const lotId = args[0]!;
   const plan = ctx.loadPlan();
   const lot = plan.lot(lotId);
@@ -87,8 +41,6 @@ function specGreen(args: string[], ctx: { root: string; loadPlan: () => Plan; co
     io.out(`${lotId} : ${json} est déjà vert, rien à faire`);
     return 0;
   }
-  const open = unfinishedWaves(ctx.root, repo, plan);
-  if (open.length) throw new RafError(openWavesRefusal(open, 'spec green'));
   const dirty = git(repo, ['status', '--porcelain', '-z', '--', ...doc.fichiers]).split('\0').filter(Boolean).map((l) => l.slice(3));
   if (dirty.length) throw new RafError(`${lotId} : test(s) listé(s) modifié(s) sans être commités : ${dirty.join(', ')} — les commiter (en citant ${lotId}) avant de poser vert: true`);
   const { runs, orphans } = runAcceptation(repo, json, config.accept);
@@ -129,23 +81,6 @@ function specGreen(args: string[], ctx: { root: string; loadPlan: () => Plan; co
   return 0;
 }
 
-/** Un commit du lead en pleine passe ferait signaler au lot suivant un écart qui n'est pas le sien : tant qu'une vague tient le verrou du dépôt, `spec reseal` et `spec green` refusent. */
-function refuseWhileWaveHolds(ctx: { root: string; loadPlan: () => Plan }, command: 'spec reseal' | 'spec green'): void {
-  // Comme `deliver` : la vague tient le verrou du dépôt tant qu'un de ses lots y travaille (état illisible : on refuse).
-  // Le refus est UN message : la vague vivante qui tient le verrou (à attendre) et les vagues arrêtées du dépôt, avec leurs dossiers et leurs commandes (L238).
-  const orchestrating = waveHolding(ctx.root, command);
-  if (orchestrating) {
-    const repo = gitRoot(ctx.root) ?? ctx.root;
-    let open: OpenWave[] = [];
-    try {
-      open = unfinishedWaves(ctx.root, repo, ctx.loadPlan());
-    } catch {
-      // plan illisible : le verrou seul motive le refus, la vague qui le tient est nommée
-    }
-    throw new RafError(openWavesRefusal(withHolder(open, orchestrating, repo), command));
-  }
-}
-
 /**
  * `cadence spec reseal <lot> <test>… --reason texte` (L200) : le chemin du lead quand un test d'acceptation scellé du lot EN COURS contredit la fiche.
  * Les tests (un ou plusieurs, L546) sont corrigés dans l'arbre de travail (fiche inchangée, ou amendée et commitée par des commits du lot, L217) ; la commande refait l'empreinte des seuls tests nommés, journalise la raison dans
@@ -154,7 +89,7 @@ function refuseWhileWaveHolds(ctx: { root: string; loadPlan: () => Plan }, comma
 function specReseal(args: string[], reason: string | undefined, porteur: string | undefined, ctx: { root: string; loadPlan: () => Plan; configPath: string; today: Day }, io: Io): number {
   if (args.length < 2 || !reason?.trim()) throw new RafError('usage : cadence spec reseal <lot> <test>… --reason "pourquoi le test contredit la fiche" [--porteur <lot en cours>, pour un lot livré]');
   if (io.env.CADENCE_ORCHESTRATED) throw new RafError(`spec reseal refusé pendant une vague orchestrée (${io.env.CADENCE_ORCHESTRATED}) : c'est le travail du lead, hors session`);
-  refuseWhileWaveHolds(ctx, 'spec reseal');
+  localHolding(ctx.root, 'spec reseal');
   const [lotId, ...tests] = args as [string, ...string[]];
   const plan = ctx.loadPlan();
   const lot = plan.lot(lotId);
@@ -173,10 +108,6 @@ function specReseal(args: string[], reason: string | undefined, porteur: string 
   }
   const cite = livre ? (porteur as string) : lotId;
   if (!json) throw new RafError(`${lotId} : aucune acceptation sous ${dir} (le lot n'a pas passé l'étape accept)`);
-  // Une vague non terminée (arrêtée sur une question ou le quota) garde ouverts des lots que son `--resume` rejouera : un rescellé commité entre-temps serait rendu à l'un d'eux comme « premier commit fautif » (L238).
-  // Le verrou du rescellé couvre tous les lots ouverts du dépôt, pas seulement le porteur : on refuse dès qu'un lot DE CE DÉPÔT, encore en cours au plan, reste ouvert dans une vague non terminée.
-  const open = unfinishedWaves(ctx.root, repo, plan);
-  if (open.length) throw new RafError(openWavesRefusal(open, 'spec reseal'));
   const norms = [...new Set(tests.map((t) => posix.normalize(t)))];
   const before = { json: readFileSync(join(repo, json), 'utf8'), tests: norms.map((n) => ({ norm: n, text: existsSync(join(repo, n)) ? readFileSync(join(repo, n), 'utf8') : '' })) };
   let r: ReturnType<typeof resealAcceptation>;

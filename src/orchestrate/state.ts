@@ -259,11 +259,6 @@ export interface LotState {
 export const LOCAL_PRECHECK_UNREADABLE = 'contrôle préalable : rapport du modèle local illisible';
 export const PRECHECK_UNREADABLE = 'contrôle préalable illisible, implémentation lancée';
 
-/** Un lot fini ne travaille plus dans son dépôt : prêt, rendu ou échoué. */
-export const lotFinished = (l: Pick<LotState, 'status'>): boolean => l.status === 'ready' || l.status === 'handed-back' || l.status === 'failed';
-
-/** Tous les dépôts où les sessions du lot travaillent : celui du projet, puis ses voisins. */
-export const lotRepoPaths = (l: Pick<LotState, 'repo' | 'repos'>): string[] => [l.repo, ...(l.repos ?? []).map((r) => r.path)];
 export const lotKey = (project: string, lot: string) => `${project}:${lot}`;
 /** Nom de dossier d'un lot dans la vague : le « / » d'un id de sous-tâche (`Q4/accueil-4-ux12`) ou d'un projet imbriqué (`groupe/gamma`) devient « __ » ; sans « / » le nom est inchangé. */
 /** Racine des TMPDIR de session : `os.tmpdir()`, ou `/tmp` quand celui-ci est trop long pour laisser 60 caractères sous la limite de 107 des sockets Unix. */

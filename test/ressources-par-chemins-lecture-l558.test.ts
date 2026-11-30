@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { RafError } from '../src/plan.js';
-import { coversFile, hasPaths, normalizePath, readResources, resourcesTouching } from '../src/resources.js';
+import { coversFile, hasPaths, normalizePath, readResources } from '../src/resources.js';
 import { gitRepo, tempDir } from './helpers.js';
 
 // L558 — ressources par chemins (docs/specs/ressources-par-chemins/fiche.yaml) : lecture de `resources:` en table, normalisation et validation des chemins, messages de A1.
@@ -130,12 +130,7 @@ describe('R3 — normalisation et couverture d\'un chemin', () => {
     expect(readResources(root).paths.get('a')).toEqual(['src/x.ts', 'src/y.ts']);
   });
 
-  it('R3 — resourcesTouching : une ressource par fichier couvert, avec le chemin et le fichier', () => {
-    const { root } = declared(TABLE);
-    const r = readResources(root);
-    expect(resourcesTouching(r, ['README.md'])).toEqual(new Map());
-    expect(resourcesTouching(r, ['README.md', 'src/orchestrate/cycle/sh.ts'])).toEqual(new Map([['cycle-ts', { path: 'src/orchestrate/cycle', file: 'src/orchestrate/cycle/sh.ts' }]]));
-  });
+  // L853 (retrait des vagues R4) : resourcesTouching (les ressources qu'un diff de branche de vague touchait) est retirée avec son seul lecteur, deducedResources.
 });
 
 describe('R4 — une table mal formée est une erreur de lecture', () => {
@@ -198,7 +193,7 @@ describe('R4 — une table mal formée est une erreur de lecture', () => {
     const r = readResources(root);
     expect(r.paths.get('a')).toEqual(['src/x.ts']);
     expect(r.paths.get('b')).toEqual(['src']);
-    expect([...resourcesTouching(r, ['src/x.ts']).keys()]).toEqual(['a', 'b']);
+    expect([...r.paths].filter(([, paths]) => paths.some((p) => coversFile(p, 'src/x.ts'))).map(([name]) => name)).toEqual(['a', 'b']);
   });
 
   it('R4 — nom de table « Cycle TS » : erreur au texte exact de A1', () => {

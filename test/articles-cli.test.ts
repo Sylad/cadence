@@ -106,7 +106,7 @@ describe('deliver : le script du projet écrit le plan', () => {
   });
 });
 
-describe('deliver pendant une vague (L388) : le plan écrit pour l\'article est commité', () => {
+describe('deliver (L388, L420) : le plan écrit pour l\'article est commité', () => {
   /** Un dépôt avec une livraison de départ faite et un commit `feat(L1)` poussé, prêt à être livré par `deliverOnce`. */
   async function prete(): Promise<{ dir: string; base: Parameters<typeof deliver>[0]; deps: DeliverDeps; out: string[] }> {
     const dir = pushed();
@@ -126,19 +126,10 @@ describe('deliver pendant une vague (L388) : le plan écrit pour l\'article est 
   const status = (dir: string) => execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' }).trim();
   const subject = (dir: string) => execFileSync('git', ['log', '-1', '--format=%s'], { cwd: dir, encoding: 'utf8' }).trim();
 
-  it('R1 — vague qui tient le dépôt : le lot de l\'article ouvert est commité, l\'arbre reste propre', async () => {
-    const { dir, base, deps, out } = await prete();
-    expect(await deliver({ ...base, duringWave: true, waveId: '2026-10-27-1950' }, deps)).toBe(0);
-    expect(status(dir)).toBe('');
-    expect(subject(dir)).toBe('plan: L2 article à rafraîchir ouvert (orchestrate 2026-10-27-1950)');
-    expect(out.join('\n')).toContain('article à rafraîchir : L2');
-    expect(out.join('\n')).not.toContain('à commiter');
-  });
-
-  it('R2 — le message du commit suit le gabarit plan.commit du projet', async () => {
+  it('R2 — le message du commit suit le gabarit plan.commit du projet ; sans vague (L853), le segment {vague} entre crochets tombe', async () => {
     const { dir, base, deps } = await prete();
-    expect(await deliver({ ...base, duringWave: true, waveId: 'W9', planCommit: 'chore({lot}): {action} [{vague}]' }, deps)).toBe(0);
-    expect(subject(dir)).toBe('chore(L2): article à rafraîchir ouvert [W9]');
+    expect(await deliver({ ...base, planCommit: 'chore({lot}): {action} [{vague}]' }, deps)).toBe(0);
+    expect(subject(dir)).toBe('chore(L2): article à rafraîchir ouvert');
   });
 
   it('R3 — hors vague (livreur lancé à la main, L420) : le lot de l\'article est commité aussi, sans « orchestrate », l\'arbre reste propre', async () => {
@@ -175,7 +166,7 @@ describe('deliver pendant une vague (L388) : le plan écrit pour l\'article est 
     writeFileSync(p, `${readFileSync(p, 'utf8')}# note du lead\n`);
     const head = subject(dir);
     const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).trim(); // --sha : l'arbre sale ne refuse pas la livraison
-    expect(await deliver({ ...base, plan: Plan.load(p), sha, duringWave: true, waveId: 'W9' }, deps)).toBe(0);
+    expect(await deliver({ ...base, plan: Plan.load(p), sha }, deps)).toBe(0);
     expect(subject(dir)).toBe(head);
     expect(status(dir)).toBe('M .cadence/raf.yaml');
     expect(out.join('\n')).toContain('plan déjà modifié avant la livraison');
@@ -185,7 +176,7 @@ describe('deliver pendant une vague (L388) : le plan écrit pour l\'article est 
     const { dir, base, deps } = await prete();
     const planPath = join(dir, '.cadence/raf.yaml');
     const onWrite = { command: 'cp .cadence/raf.yaml docs-plan.yaml', files: ['docs-plan.yaml'], cwd: dir };
-    expect(await deliver({ ...base, plan: Plan.load(planPath, { onWrite }), duringWave: true, waveId: 'W9' }, deps)).toBe(0);
+    expect(await deliver({ ...base, plan: Plan.load(planPath, { onWrite }) }, deps)).toBe(0);
     expect(status(dir)).toBe('');
     expect(execFileSync('git', ['show', '--stat', '--format=', 'HEAD'], { cwd: dir, encoding: 'utf8' })).toContain('docs-plan.yaml');
   });
@@ -201,7 +192,7 @@ describe('deliver pendant une vague (L388) : le plan écrit pour l\'article est 
     const head = subject(dir);
     const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).trim(); // --sha : l'arbre sale ne refuse pas la livraison
     const onWrite = { command: 'cp .cadence/raf.yaml docs-plan.yaml', files: ['docs-plan.yaml'], cwd: dir };
-    expect(await deliver({ ...base, plan: Plan.load(planPath, { onWrite }), sha, duringWave: true, waveId: 'W9' }, deps)).toBe(0);
+    expect(await deliver({ ...base, plan: Plan.load(planPath, { onWrite }), sha }, deps)).toBe(0);
     expect(subject(dir)).toBe(head);
     expect(status(dir)).toContain('docs-plan.yaml');
     expect(out.join('\n')).toContain('plan déjà modifié avant la livraison');
@@ -212,8 +203,8 @@ describe('deliver pendant une vague (L388) : le plan écrit pour l\'article est 
     write(dir, 'brouillon-du-lead.txt', 'à ne pas commiter\n'); // non suivi
     writeFileSync(join(dir, 'src/a.ts'), 'x modifié'); // suivi, modifié
     const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).trim(); // --sha : l'arbre sale ne refuse pas la livraison
-    expect(await deliver({ ...base, sha, duringWave: true, waveId: 'W9' }, deps)).toBe(0);
-    expect(subject(dir)).toBe('plan: L2 article à rafraîchir ouvert (orchestrate W9)');
+    expect(await deliver({ ...base, sha }, deps)).toBe(0);
+    expect(subject(dir)).toBe('plan: L2 article à rafraîchir ouvert');
     expect(execFileSync('git', ['show', '--name-only', '--format=', 'HEAD'], { cwd: dir, encoding: 'utf8' }).trim()).toBe('.cadence/raf.yaml');
     expect(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' }).trimEnd().split('\n').sort()).toEqual([' M src/a.ts', '?? brouillon-du-lead.txt']);
     expect(readFileSync(join(dir, 'brouillon-du-lead.txt'), 'utf8')).toBe('à ne pas commiter\n');
@@ -223,7 +214,7 @@ describe('deliver pendant une vague (L388) : le plan écrit pour l\'article est 
   it('R5 — commit refusé (hook commit-msg) : le plan reste écrit, la livraison reste verte et le dit', async () => {
     const { dir, base, deps, out } = await prete();
     writeFileSync(join(dir, '.git/hooks/commit-msg'), '#!/bin/sh\necho refusé >&2\nexit 1\n', { mode: 0o755 });
-    expect(await deliver({ ...base, duringWave: true, waveId: 'W9' }, deps)).toBe(0);
+    expect(await deliver({ ...base }, deps)).toBe(0);
     expect(status(dir)).toBe('M .cadence/raf.yaml');
     expect(out.join('\n')).toContain('commit du plan refusé');
   });

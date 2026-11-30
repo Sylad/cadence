@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
+import { KILLED_GESTURE } from '../src/orchestrate/geste.js';
 import { growthRatio } from './helpers.js';
 
 // L556 — sonde des bords du hook « retour → geste » (R3, R5, R7, R9, R13, R14) : écrite sans lire les tests du lot, sur la forme réelle des refus.
@@ -12,7 +13,9 @@ async function hook(sub: string, stdin: string) {
 const post = (command: string, stdout: string, extra: Record<string, unknown> = {}) => JSON.stringify({ hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command }, tool_response: { stdout, stderr: '' }, ...extra });
 const failure = (command: string, error: string, extra: Record<string, unknown> = {}) => JSON.stringify({ hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', tool_input: { command }, error, ...extra });
 const gestes = (out: string): string[] => (JSON.parse(out) as { hookSpecificOutput: { additionalContext: string } }).hookSpecificOutput.additionalContext.split('\n').slice(1);
-const REFUS = 'cadence : une orchestration y est déjà en cours (w1, pid 4)';
+// L853 (retrait des vagues R4) : les refus de cadence orchestrate et leurs gestes de reprise sont retirés ; le refus porteur des bords génériques est l'option inconnue,
+// et « cadence orchestrate » (retiré, code 2) n'est plus une commande lue : ses cas de forme réelle (R1, R6, R8) et de reprise au 137 partent avec lui.
+const REFUS = "raf: Unknown option '--bogus'";
 
 describe('L556 sonde — R3 : les segments cadence/raf', () => {
   it('R3 — « git commit -m "x; cadence verify" » : un « ; » dans des guillemets ne fait pas un segment cadence — aucune sortie attendue', async () => {
@@ -23,12 +26,12 @@ describe('L556 sonde — R3 : les segments cadence/raf', () => {
     const r = await hook('retour', post('FOO="a b" cadence verify', REFUS));
     expect(r.out).not.toBe('');
   });
-  it('R3 — commande multi-ligne « echo a\\ncadence orchestrate a:L1 » : segment après retour à la ligne reconnu', async () => {
-    const r = await hook('retour', post('echo a\ncadence orchestrate a:L1', REFUS));
+  it('R3 — commande multi-ligne « echo a\\ncadence deliver » : segment après retour à la ligne reconnu', async () => {
+    const r = await hook('retour', post('echo a\ncadence deliver', REFUS));
     expect(gestes(r.out)).toHaveLength(1);
   });
-  it('R3 — « cadence orchestrate a:L1 2>&1 | tail -5 » : reconnu', async () => {
-    const r = await hook('retour', post('cadence orchestrate a:L1 2>&1 | tail -5', REFUS));
+  it('R3 — « cadence deliver 2>&1 | tail -5 » : reconnu', async () => {
+    const r = await hook('retour', post('cadence deliver 2>&1 | tail -5', REFUS));
     expect(gestes(r.out)).toHaveLength(1);
   });
   it('R3 — commande vide, espaces seuls ou « && » seul avec un refus : aucune sortie, code 0', async () => {
@@ -41,18 +44,16 @@ describe('L556 sonde — R3 : les segments cadence/raf', () => {
 
 describe('L556 sonde — R5 : le code 137', () => {
   it('R5 — PostToolUseFailure avec tool_response: null et error « Exit code 137 » : le geste est rendu (null lu comme absent)', async () => {
-    const r = await hook('retour', failure('cadence orchestrate a:L1 --wave w9', 'Exit code 137', { tool_response: null }));
-    expect(gestes(r.out)).toEqual(['cadence orchestrate --resume --wave w9']);
+    const r = await hook('retour', failure('cadence deliver', 'Exit code 137', { tool_response: null }));
+    expect(gestes(r.out)).toEqual([KILLED_GESTURE]);
   });
   it('R5 — tool_response: null avec un refus connu dans error : le geste est rendu', async () => {
-    const r = await hook('retour', failure('cadence orchestrate a:L1', REFUS, { tool_response: null }));
+    const r = await hook('retour', failure('cadence deliver', REFUS, { tool_response: null }));
     expect(r.out).not.toBe('');
   });
-  it('R5 — « --wave=w9 » (forme avec égal) : la reprise nomme w9 ; « --wave » en dernier mot : <vague>', async () => {
+  it('R5 — « cadence orchestrate a:L1 --wave=w9 » tué (137) : la relance en tâche de fond, jamais une reprise de vague (L853)', async () => {
     const a = await hook('retour', failure('cadence orchestrate a:L1 --wave=w9', 'Exit code 137'));
-    expect(gestes(a.out)[0]).toContain('--wave w9');
-    const b = await hook('retour', failure('cadence orchestrate a:L1 --wave', 'Exit code 137'));
-    expect(gestes(b.out)[0]).toContain('<vague>');
+    expect(gestes(a.out)).toEqual([KILLED_GESTURE]);
   });
   it('R5 — exit_code 138 ou 1 (réponse de l’outil), commande cadence : aucune sortie', async () => {
     for (const code of [138, 1, 0]) {
@@ -78,37 +79,9 @@ describe('L556 sonde — R7 : l’option inconnue', () => {
     expect(gestes(r.out)[0]).toContain('-x');
   });
   it('R7 — fin de ligne CRLF : le nom de l’option est lu sans \\r', async () => {
-    const r = await hook('retour', failure('cadence orchestrate a:L1', 'orchestrate : option inconnue : --bogus\r\n'));
+    const r = await hook('retour', failure('raf add x --jour 1', 'raf: option inconnue : --bogus\r\n'));
     expect(gestes(r.out)[0]).toContain('--bogus');
     expect(gestes(r.out)[0]).not.toContain('\r');
-  });
-});
-
-describe('L556 sonde — forme réelle des refus (R1, R6, R8)', () => {
-  it('R1 — « orchestrate : a:L1 : lot déjà dans la vague w1 » (préfixe réel) : le geste nomme a:L1', async () => {
-    const r = await hook('retour', failure('cadence orchestrate a:L1', 'orchestrate : a:L1 : lot déjà dans la vague w1'));
-    expect(gestes(r.out)[0]).toContain('a:L1');
-  });
-  it('R1 — « orchestrate : a:L1 : le budget restant … ne tient pas le budget du lot » (préfixe réel) : le geste nomme a:L1', async () => {
-    const r = await hook('retour', failure('cadence orchestrate a:L1', 'orchestrate : a:L1 : le budget restant de la vague (1 tokens) ne tient pas le budget du lot (2)'));
-    expect(gestes(r.out)[0]).toContain('cadence orchestrate a:L1');
-  });
-  it('R1 — « la vague w1 tourne encore (pid 7, verrou de depot) » avec fin CRLF : id de vague propre', async () => {
-    const r = await hook('retour', failure('cadence orchestrate --resume', 'orchestrate : la vague w1 tourne encore (pid 7, verrou de depot)\r\n'));
-    expect(gestes(r.out)[0]).toContain('--wave w1');
-    expect(gestes(r.out)[0]).not.toContain('\r');
-  });
-  it('R1 — refus réel de local-task (« — attendre sa fin ») : un geste, la vague w1 nommée', async () => {
-    const r = await hook('retour', failure('cadence local start L1', 'depot : une orchestration y est déjà en cours (w1, pid 9) — attendre sa fin'));
-    expect(gestes(r.out)).toHaveLength(1);
-    expect(gestes(r.out)[0]).toContain('w1');
-  });
-  it('R1 — « a:L1 : lot déjà … » sur deux lots différents : deux gestes nommant chacun son lot', async () => {
-    const r = await hook('retour', failure('cadence orchestrate --add a:L1 a:L2', 'a:L1 : lot déjà dans la vague w1\na:L2 : lot déjà dans la vague w1'));
-    const g = gestes(r.out);
-    expect(g).toHaveLength(2);
-    expect(g[0]).toContain('a:L1');
-    expect(g[1]).toContain('a:L2');
   });
 });
 
@@ -157,24 +130,24 @@ describe('L556 sonde — R13 : la boucle d’attente', () => {
 });
 
 describe('L556 sonde — R14 : plafond et doublons', () => {
-  const vagues = (n: number) => Array.from({ length: n }, (_, i) => `la vague w${i} tourne encore (pid ${i})`).join('\n');
+  const options = (n: number) => Array.from({ length: n }, (_, i) => `raf: Unknown option '--o${i}'`).join('\n');
   it('R14 — cinq refus distincts plus « Exit code 137 » : cinq gestes au plus', async () => {
-    const r = await hook('retour', failure('cadence orchestrate a:L1', `${vagues(5)}\nExit code 137`));
+    const r = await hook('retour', failure('cadence deliver', `${options(5)}\nExit code 137`));
     expect(gestes(r.out)).toHaveLength(5);
   });
-  it('R14 — même vague avec des pid différents : un seul geste', async () => {
-    const r = await hook('retour', failure('cadence orchestrate a:L1', 'la vague w1 tourne encore (pid 1)\nla vague w1 tourne encore (pid 2)'));
+  it('R14 — même option avec une suite différente : un seul geste', async () => {
+    const r = await hook('retour', failure('cadence deliver', "raf: Unknown option '--a'. To specify…\nraf: Unknown option '--a'"));
     expect(gestes(r.out)).toHaveLength(1);
   });
   it('R14 — le même refus dans error et dans tool_response : un seul geste', async () => {
     const r = await hook('retour', JSON.stringify({ tool_input: { command: 'cadence verify' }, error: REFUS, tool_response: { stdout: REFUS, stderr: REFUS } }));
     expect(gestes(r.out)).toHaveLength(1);
   });
-  it('R14 — l’ordre suit la sortie : budget puis « déjà en cours »', async () => {
-    const r = await hook('retour', failure('cadence orchestrate a:L1', `a:L1 : le budget restant (1) ne tient pas le budget du lot (2)\n${REFUS}`));
+  it('R14 — l’ordre suit la sortie : --zz puis --bogus', async () => {
+    const r = await hook('retour', failure('cadence deliver', `raf: option inconnue : --zz\n${REFUS}`));
     const g = gestes(r.out);
-    expect(g[0]).toContain('cadence orchestrate a:L1');
-    expect(g[1]).toContain('w1');
+    expect(g[0]).toContain('--zz');
+    expect(g[1]).toContain('--bogus');
   });
 });
 

@@ -5,14 +5,10 @@ import { gitRoot } from './git.js';
 import { findProjects, readDepth } from './lead.js';
 import type { Lot } from './plan.js';
 import { decisionPending } from './orchestrate/continue.js';
-import { deducedResources } from './orchestrate/lot-diff.js';
-import { liveWaves } from './orchestrate/registry.js';
-import { declaredFor, readResources } from './resources.js';
+import { readResources } from './resources.js';
 import { startedElsewhere, withStarted } from './started-elsewhere.js';
-import { lotFinished, RunStore, type LotState } from './orchestrate/state.js';
-import { lotBranch } from './orchestrate/worktree.js';
 
-/** Un lot tirable (à faire, sans dépendance ouverte : « prêt » est l'état d'un lot de vague, L601) dont aucune ressource n'est prise (L252) ; `uses` n'est écrit que si le lot en porte. */
+/** Un lot tirable (à faire, sans dépendance ouverte, L601) dont aucune ressource n'est prise (L252) ; `uses` n'est écrit que si le lot en porte. */
 export interface FreeLot {
   id: string;
   title: string;
@@ -22,10 +18,7 @@ export interface FreeLot {
 /** Le dépôt d'un projet : sa racine git, ou son chemin absolu hors de git. */
 const repoOf = (dir: string): string => gitRoot(dir) ?? resolve(dir);
 
-/**
- * Un lot se reconnaît à son dépôt et à son id, pas au nom du projet : une vague lancée depuis un autre dossier l'enregistre sous `basename(dir)`
- * (le tour d'un dossier parent le nomme par son chemin, `grp/alpha`), et deux projets de même nom de deux dossiers sont deux dépôts.
- */
+/** Un lot se reconnaît à son dépôt et à son id, pas au nom du projet : deux projets de même nom de deux dossiers sont deux dépôts. */
 const lotAt = (repo: string, lot: string): string => `${repo}:${lot}`;
 
 /**
@@ -49,34 +42,9 @@ const plansOf = (dir: string): Lot[] => planLoader(repoOf(dir))().lots();
 /** Le plan, avec en cours les lots démarrés hors du plan (revue L779 r1 : start en attente, --lot d'un cadence run vivant de `home`). */
 const startedPlansOf = (dir: string, home: string): Lot[] => withStarted(plansOf(dir), startedElsewhere(repoOf(dir), home));
 
-/** Un lot qu'une vague tient : son dépôt et son id suffisent à le reconnaître et à retrouver ses `uses:`. */
-type Held = Pick<LotState, 'repo' | 'lot'>;
-
-/** Les lots non finis de chaque vague vivante de `home` ; une vague à l'état illisible n'en tient aucun (elle ne tient alors aucune ressource connue). */
-function liveLots(home: string): { wave: string; lots: LotState[] }[] {
-  return liveWaves(home).flatMap((w) => {
-    try {
-      return [{ wave: w.wave, lots: RunStore.find(w.cwd, w.wave)?.lots().filter((l) => !lotFinished(l)) ?? [] }];
-    } catch {
-      return [];
-    }
-  });
-}
-
-/** Les ressources à chemins que les diffs des lots `live` d'une vague déduisent (L558, R5) ; un cadence.yaml illisible ne déduit rien (sa ligne de tour le dit). */
-function deducedByWave(wave: string, live: LotState[]): string[] {
-  return live.flatMap((l) => {
-    try {
-      return deducedResources(l.repo, lotBranch(wave, l.project, l.lot), declaredFor(l.repo));
-    } catch {
-      return [];
-    }
-  });
-}
-
 /**
  * Ce que tient le plan de `dir` : les ressources de ses lots `doing`, et (revue L779 r1) ses lots démarrés hors du plan — start en attente, --lot d'un
- * cadence run vivant —, en cours eux aussi et à ne pas proposer, même au tirage d'une vague (`lotHold`). Un plan illisible ne tient aucune ressource connue.
+ * cadence run vivant —, en cours eux aussi et à ne pas proposer. Un plan illisible ne tient aucune ressource connue.
  */
 function heldByPlan(dir: string, home: string): { uses: string[]; started: string[] } {
   const repo = repoOf(dir);
@@ -91,11 +59,10 @@ function heldByPlan(dir: string, home: string): { uses: string[]; started: strin
 
 /**
  * Les ressources prises à cet instant : celles des lots `doing` des projets `dirs` et de ceux qui partagent leurs ressources (`sharingProjects` : lancé depuis l'un d'eux,
- * on voit aussi les autres), celles des lots non finis des vagues vivantes (un lot de vague n'est `doing` dans le plan qu'une fois sa session partie ; avec, L558 R5,
- * celles que le diff de leur branche de worktree déduit des ressources à chemins, relu à chaque appel, un diff illisible ne déduisant rien, R12)
- * et celles des lots `held` (le tirage d'une vague qui part). Avec leurs lots (`dépôt:lot`, voir `lotAt`), qui ne sont pas à proposer.
+ * on voit aussi les autres). Avec leurs lots démarrés hors du plan (`dépôt:lot`, voir `lotAt`), qui ne sont pas à proposer. Depuis le retrait des vagues (L853, R4),
+ * plus aucune vague vivante ni tirage de vague n'y ajoute ses lots.
  */
-function taken(dirs: string[], home: string, held: Held[]): { resources: Set<string>; running: Set<string> } {
+function taken(dirs: string[], home: string): { resources: Set<string>; running: Set<string> } {
   const resources = new Set<string>();
   const running = new Set<string>();
   for (const dir of new Set([...dirs, ...dirs.flatMap(sharingProjects)])) {
@@ -103,39 +70,16 @@ function taken(dirs: string[], home: string, held: Held[]): { resources: Set<str
     for (const r of own.uses) resources.add(r);
     for (const l of own.started) running.add(l);
   }
-  for (const { wave, lots } of liveLots(home)) {
-    held = [...held, ...lots];
-    for (const r of deducedByWave(wave, lots)) resources.add(r);
-  }
-  for (const s of held) {
-    running.add(lotAt(repoOf(s.repo), s.lot));
-    try {
-      for (const r of plansOf(s.repo).find((l) => l.id === s.lot)?.uses ?? []) resources.add(r);
-    } catch {
-      // plan illisible : aucune ressource connue
-    }
-  }
   return { resources, running };
 }
 
 /**
- * Pourquoi ce lot du projet `dir` ne peut pas partir (L498) : une vague vivante le joue déjà ou il est démarré hors du plan — start en attente, --lot d'un cadence run vivant, revue L779 r1 (`running`), ou une de ses ressources `uses:` est tenue (`resource`, la première) ; `{}` quand rien ne le retient.
- * Même lecture des ressources prises que `readyFree` ; `held` : les lots que la vague qui tire vient déjà de prendre.
- */
-export function lotHold(dir: string, lot: Pick<Lot, 'id' | 'uses'>, home: string, held: Held[] = []): { running?: true; resource?: string } {
-  const { resources, running } = taken([dir], home, held);
-  if (running.has(lotAt(repoOf(dir), lot.id))) return { running: true };
-  const resource = (lot.uses ?? []).find((r) => resources.has(r));
-  return resource ? { resource } : {};
-}
-
-/**
- * Pour chaque dossier de projet de `dirs`, ses lots tirables (comme `nextUp`, hors « à décider » et hors lots d'une vague vivante) dont aucune ressource
- * n'est prise par un lot `doing` d'un des projets (ou de ceux qui partagent leurs ressources, voir `sharingProjects`) ni par une vague vivante de `home` ni par les lots `held` d'une vague qui part. Un lot sans `uses:` n'en tient aucune : il est libre.
+ * Pour chaque dossier de projet de `dirs`, ses lots tirables (comme `nextUp`, hors « à décider » et hors lots démarrés hors du plan) dont aucune ressource
+ * n'est prise par un lot `doing` d'un des projets (ou de ceux qui partagent leurs ressources, voir `sharingProjects`). Un lot sans `uses:` n'en tient aucune : il est libre.
  * Les projets sans lot libre n'ont pas d'entrée (clé : le dossier) ; un plan illisible est sauté.
  */
-export function readyFree(dirs: string[], home: string, held: Held[] = []): Map<string, FreeLot[]> {
-  const { resources, running } = taken(dirs, home, held);
+export function readyFree(dirs: string[], home: string): Map<string, FreeLot[]> {
+  const { resources, running } = taken(dirs, home);
   const out = new Map<string, FreeLot[]>();
   for (const dir of dirs) {
     let ready: Lot[];

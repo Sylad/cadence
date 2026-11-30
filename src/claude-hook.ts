@@ -1,5 +1,5 @@
 import { writeReport } from './bounds.js';
-import { killedGesture, MAX_GESTURES, refusalGestures } from './orchestrate/geste.js';
+import { KILLED_GESTURE, MAX_GESTURES, refusalGestures } from './orchestrate/geste.js';
 
 /** Le rappel de la commande `attente` (L556) : une boucle d'attente sur un processus ne remplace ni la notification de fin ni le journal de la vague. */
 const WAIT_REMINDER = "rappel : pas de boucle d'attente sur un processus (while/until + pgrep -f) : lancer la commande en tâche de fond et attendre sa notification de fin, suivre le journal de la vague avec Monitor, lire l'état avec cadence orchestrate --status.";
@@ -59,10 +59,9 @@ function cadenceArgs(segment: string): string[] | null {
 /** Les commandes de raf qui écrivent le plan et peuvent refuser (R16). */
 const RAF_REFUSING = new Set(['add', 'start', 'done', 'review', 'ux', 'docs-ok']);
 
-/** Vrai pour un segment qui PEUT refuser (R16) : cadence orchestrate hors --status et --dry-run, cadence deliver, verify, local, spec reseal|green, raf add|start|done|review|ux|docs-ok. Une commande de lecture (raf show, list, now, cadence lead tour, orchestrate --status, session start) peut citer un refus dans un titre ou une note : sa sortie n'est pas lue. */
+/** Vrai pour un segment qui PEUT refuser (R16) : cadence deliver, verify, local, spec reseal|green, raf add|start|done|review|ux|docs-ok. Une commande de lecture (raf show, list, now, cadence lead tour, session start) peut citer un refus dans un titre ou une note : sa sortie n'est pas lue. */
 function canRefuse([program, sub, ...rest]: string[]): boolean {
   if (program === 'raf') return RAF_REFUSING.has(sub ?? '');
-  if (sub === 'orchestrate') return !rest.some((w) => w === '--status' || w === '--dry-run');
   if (sub === 'spec') return rest[0] === 'reseal' || rest[0] === 'green';
   return sub === 'deliver' || sub === 'verify' || sub === 'local';
 }
@@ -83,21 +82,12 @@ function killed(input: Record<string, unknown>): boolean {
   return code === 137 || /Exit code 137(?!\d)/.test(asText(input.error));
 }
 
-/** Le geste du 137 : la reprise de la vague d'un `cadence orchestrate` (son `--wave`, ou `--wave=`), sinon la relance en tâche de fond. */
-function killedGestureOf(segments: string[][]): string {
-  const orchestrate = segments.find((a) => a[0] === 'cadence' && a[1] === 'orchestrate');
-  const at = orchestrate?.findIndex((w) => w === '--wave' || w.startsWith('--wave=')) ?? -1;
-  const word = orchestrate?.[at];
-  const wave = word === '--wave' ? orchestrate?.[at + 1] : word?.slice('--wave='.length);
-  return killedGesture(orchestrate !== undefined, wave && !wave.startsWith('-') ? wave : undefined);
-}
-
 /** Les gestes d'une commande cadence/raf : ceux des refus de sa sortie quand un segment peut refuser (R16), puis celui du 137 ; rien quand la commande n'a aucun segment cadence/raf. */
 function returnGestures(data: Record<string, unknown>, command: string): string[] {
   const segments = splitSegments(command).map(cadenceArgs).filter((a): a is string[] => a !== null);
   if (!segments.length) return [];
   const gestures = segments.some(canRefuse) ? refusalGestures(outputOf(data)) : [];
-  return killed(data) && gestures.length < MAX_GESTURES ? [...gestures, killedGestureOf(segments)] : gestures;
+  return killed(data) && gestures.length < MAX_GESTURES ? [...gestures, KILLED_GESTURE] : gestures;
 }
 
 /** Les étages `a | b` (ou `a |& b`) de chaque pipeline de la commande (`&&`, `||`, `;`, retour à la ligne les séparent), hors guillemets. Un retour à la ligne ou un `\\` en fin de ligne après le `|` ne coupe pas le pipeline. */

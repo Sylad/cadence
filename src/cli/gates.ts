@@ -10,7 +10,7 @@ import { printUncommittedPlan } from '../plan-uncommitted.js';
 import { isFixCommit, docsOkReason, staleDocCitations, touchesSource } from '../doc-follow.js';
 import { matchesHead, readCommits, stage, stagedFiles, syncIndexWithHead } from '../git.js';
 import { installHook, pendingCommitMessage, REFUSED } from '../hook.js';
-import { gateRefusal, pushRefusal, UNGATED_ENV } from '../push-guard.js';
+import { gateRefusal, UNGATED_ENV } from '../push-guard.js';
 import { reviewRefusal, UNREVIEWED_ENV, type ReviewGuard } from '../push-review.js';
 import type { PlanSideRefs } from '../plan-side.js';
 import { citedRefs } from '../link.js';
@@ -18,10 +18,7 @@ import { loadEntries } from '../news.js';
 import { Plan, RafError } from '../plan.js';
 import { dueLine, isRecurring } from '../recurring.js';
 import { TITLE_MAX, truncate } from '../lead.js';
-import { waveHolding } from '../repo-busy.js';
 import { commitRefusal, readPending } from '../repo-held.js';
-import { cadenceHome, waveLotsIn } from '../orchestrate/registry.js';
-import { localLotOf } from '../local-task.js';
 import { type Ctx, type Io, parseCli, planFileIn, touchedLot } from './context.js';
 
 const GATES = {
@@ -184,11 +181,10 @@ function postCommit(load: (() => Plan) | null, newsDir: string, root: string, to
 }
 
 /**
- * `raf hook pre-push` (L405), appelé par le hook que la vague pose : refuse (code 3) un push qui emporte un commit d'un lot pas prêt de la vague vivante
- * du dépôt, ou dont un lot pas prêt a des commits illisibles (la garde de `deliver --sha`). Puis (L426), quand le projet déclare une porte, refuse un push dont
- * le sha de tête n'a pas de verdict vert de `cadence verify --gate` (`CADENCE_PUSH_UNGATED=1` passe outre, et le dit) ; un commit qui ne change que le plan reprend le verdict de son parent (L432). Sans vague qui tient le dépôt, ou avec un état de vague illisible
- * (avertissement), la première garde ne gêne jamais un push ; une config illisible laisse passer la seconde. Enfin (L766), refuse un push qui emporte un commit de lot
- * sans verdict de revue postérieur (`reviewRefusal`, `CADENCE_PUSH_UNREVIEWED=1` passe outre) ; une panne de cette garde laisse passer le push, en le disant.
+ * `raf hook pre-push` (L405) : quand le projet déclare une porte (L426), refuse (code 3) un push dont le sha de tête n'a pas de verdict vert de `cadence verify --gate`
+ * (`CADENCE_PUSH_UNGATED=1` passe outre, et le dit) ; un commit qui ne change que le plan reprend le verdict de son parent (L432). Une config illisible laisse passer.
+ * Puis (L766), refuse un push qui emporte un commit de lot sans verdict de revue postérieur (`reviewRefusal`, `CADENCE_PUSH_UNREVIEWED=1` passe outre) ; une panne
+ * de cette garde laisse passer le push, en le disant. La garde des lots d'une vague vivante (`pushRefusal`) est retirée avec les vagues (L853, R4).
  */
 /** Ce que lit le hook pre-push : le dépôt, le distant reçu en argument, la config, le plan (relatif à la racine) et de quoi charger le plan pour la garde de revue (L766). */
 interface PrePushArgs {
@@ -206,21 +202,7 @@ function prePush(io: Io, { root, remoteName, configPath, planFile, review }: Pre
   } catch {
     return 0;
   }
-  const holding = waveHolding(root);
-  // Une tâche locale du lead (L519) tient le dépôt comme une vague, mais n'a pas de lots de vague : rien à vérifier pour la première garde, et pas de faux « état illisible ».
-  if (holding && !localLotOf(holding.wave)) {
-    const lots = waveLotsIn(cadenceHome(), holding.pid, root);
-    if (lots === null) {
-      io.err(`raf: vague ${holding.wave} : état illisible, push non vérifié`);
-    } else {
-      const refusal = pushRefusal(root, holding.wave, lots, input, remoteName || undefined);
-      if (refusal) {
-        io.err(`raf: ${refusal}`);
-        return REFUSED;
-      }
-    }
-  }
-  // La porte du projet (L426) : une config illisible ne gêne pas un push, comme un état de vague illisible.
+  // La porte du projet (L426) : une config illisible ne gêne pas un push.
   let config: ReturnType<typeof readOrchestrateConfig> | null = null;
   try {
     config = readOrchestrateConfig(configPath);

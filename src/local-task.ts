@@ -6,10 +6,10 @@ import { Plan, RafError } from './plan.js';
 import { tryGit } from './git.js';
 import { sharedStateDir } from './state.js';
 
-/** Nom de « vague » sous lequel la tâche locale d'un lot tient le verrou du dépôt : les refus des vagues le citent tel quel. */
+/** Nom sous lequel la tâche locale d'un lot tient le verrou du dépôt (champ `wave` du verrou, hérité des vagues). */
 export const localWave = (lot: string): string => `local:${lot}`;
 
-/** Le lot d'un verrou de tâche locale (`local:<lot>`), null pour le verrou d'une vague. */
+/** Le lot d'un verrou de tâche locale (`local:<lot>`), null pour un autre porteur. */
 export const localLotOf = (wave: string): string | null => (wave.startsWith('local:') ? wave.slice('local:'.length) : null);
 
 /** Durée annoncée (minutes) d'une tâche locale sans `--ttl` : celle de `lead hold` — de quoi finir une retouche, pas de quoi oublier le dépôt verrouillé toute la journée. */
@@ -32,19 +32,22 @@ export interface LocalDeps {
 
 const lockFile = (repo: string): string => join(sharedStateDir(repo), REPO_LOCK);
 
-/** Le refus qu'un verrou tenu oppose à une tâche locale ou à une vague : une tâche locale est nommée comme telle, avec sa sortie. */
+/**
+ * Le refus qu'un verrou tenu oppose : une tâche locale est nommée comme telle, avec sa sortie. Depuis le retrait des vagues (L853, R4) aucune vague ne pose plus ce verrou ;
+ * un autre porteur (verrou d'avant, d'une version antérieure) est nommé par ce qu'il écrit, sans le dire orchestration.
+ */
 export function heldRefusal(repo: string, held: OLock): string {
   const local = localLotOf(held.wave);
   if (local) return `${repoName(repo)} : une tâche locale du lead y est en cours (${local}, depuis ${held.started}) — la finir (cadence local done ${local}) ou l'abandonner (cadence local abort ${local})`;
-  return `${repoName(repo)} : une orchestration y est déjà en cours (${held.wave}, pid ${held.pid})`;
+  return `${repoName(repo)} : verrou du dépôt tenu par ${held.wave} (pid ${held.pid})`;
 }
 
 /**
- * `cadence local start <lot>` : le lead va modifier lui-même ce dépôt pour un lot marqué `local`. Le dépôt est verrouillé comme par une vague (aucune vague n'y démarre,
- * `--add` y est refusé par le même contrôle de dépôt) et le lot passe à `doing`. Le verrou est DÉCLARÉ (`until`) : le shell qui lance la commande meurt à la fin de l'appel de l'outil
+ * `cadence local start <lot>` : le lead va modifier lui-même ce dépôt pour un lot marqué `local`. Le dépôt est verrouillé (`deliver`, `raf move`,
+ * `spec reseal` et `spec green` y sont refusés, L853) et le lot passe à `doing`. Le verrou est DÉCLARÉ (`until`) : le shell qui lance la commande meurt à la fin de l'appel de l'outil
  * Bash et la session du lead (Claude desktop) n'a pas de nom de processus stable — aucun processus ne le porte, il tient jusqu'à `local done` ou `local abort`, et au TTL échu il se
  * signale (⚠) au lieu de tomber. Refus (`RafError`, rien n'est verrouillé ni écrit ; si l'écriture du plan échoue, le verrou pris est relâché) : lot inconnu, non marqué local, déjà
- * fini, une orchestration ou une autre tâche locale qui tient le dépôt, un autre lot du dépôt en cours.
+ * fini, un autre porteur ou une autre tâche locale qui tient le dépôt, un autre lot du dépôt en cours.
  */
 export function startLocal(repo: string, plan: Plan, lotId: string, d: Pick<LocalDeps, 'pid' | 'today' | 'now' | 'ttlMinutes' | 'deferStart'>): string | null {
   const lot = plan.lots().find((l) => l.id === lotId);
@@ -73,7 +76,7 @@ export function startLocal(repo: string, plan: Plan, lotId: string, d: Pick<Loca
   return null;
 }
 
-/** Le verrou de la tâche locale de `lotId` s'il tient le dépôt ; `RafError` sinon (dépôt libre, vague, ou tâche d'un autre lot). */
+/** Le verrou de la tâche locale de `lotId` s'il tient le dépôt ; `RafError` sinon (dépôt libre, autre porteur, ou tâche d'un autre lot). */
 function localHeld(repo: string, lotId: string): OLock {
   const held = activeLock(lockFile(repo));
   if (!held || held.wave !== localWave(lotId)) throw new RafError(`aucune tâche locale en cours pour ${lotId} (cadence local start ${lotId})`);
@@ -154,6 +157,6 @@ export async function localCommand(rest: string[], ttl: string | undefined, c: {
   }
   const deferred = startLocal(c.repo, c.loadPlan(), lot, deps);
   if (deferred) c.out(deferred);
-  c.out(`${lot} : dépôt verrouillé (tâche locale, ${minutes ?? LOCAL_TTL_MINUTES} min annoncées) — aucune vague n'y démarre, le verrou tient jusqu'à cadence local done ${lot} (ou local abort ${lot}) ; au-delà du délai il se signale en ⚠`);
+  c.out(`${lot} : dépôt verrouillé (tâche locale, ${minutes ?? LOCAL_TTL_MINUTES} min annoncées) — le verrou tient jusqu'à cadence local done ${lot} (ou local abort ${lot}) ; au-delà du délai il se signale en ⚠`);
   return 0;
 }

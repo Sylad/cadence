@@ -529,42 +529,7 @@ describe('deliver : script du projet (L2)', () => {
       expect(lastDelivery(stateDir(dir))).toBe(declared);
     });
 
-    it('pendant une vague, sans déclaration : le journal garde le sha de départ et un avertissement le dit', async () => {
-      const { dir, target } = await livraisonDeL1();
-      const { deps } = fakeDeps({ exec: () => (avance(dir, 'chore: nouveautés horodatées'), 0) });
-      const { c, out, err } = ctx(dir, { config: SCRIPT, sha: target, duringWave: true });
-      expect(await deliver(c, deps)).toBe(0);
-      expect(lastDelivery(stateDir(dir))).toBe(target);
-      expect(out.join('\n')).not.toContain('tête déplacée');
-      expect(err.join('\n')).toContain(`la tête a avancé pendant la livraison ; sans sha déclaré par le script (CADENCE_DEPLOYED_FILE), le journal garde ${target.slice(0, 7)}`);
-    });
-
-    it('pendant une vague, tête immobile : ni avertissement ni changement', async () => {
-      const { dir, target } = await livraisonDeL1();
-      const { c, out, err } = ctx(dir, { config: SCRIPT, sha: target, duringWave: true });
-      expect(await deliver(c, fakeDeps().deps)).toBe(0);
-      expect(lastDelivery(stateDir(dir))).toBe(target);
-      expect(err.join('\n')).not.toContain('la tête a avancé');
-      expect(out.join('\n')).not.toContain('tête déplacée');
-    });
-
-    it('pendant une vague, avec déclaration : le sha déclaré est journalisé et nommé', async () => {
-      const { dir, target } = await livraisonDeL1();
-      let declared = '';
-      const { deps } = fakeDeps({
-        exec: (_cmd, env) => {
-          declared = avance(dir, 'chore: nouveautés horodatées');
-          writeFileSync(env.CADENCE_DEPLOYED_FILE, declared);
-          avance(dir, 'feat(L2): lot pas prêt');
-          return 0;
-        },
-      });
-      const { c, out, err } = ctx(dir, { config: SCRIPT, sha: target, duringWave: true });
-      expect(await deliver(c, deps)).toBe(0);
-      expect(lastDelivery(stateDir(dir))).toBe(declared);
-      expect(out.join('\n')).toContain(`✓ livré : ${declared.slice(0, 7)} (sha déclaré par le script)`);
-      expect(err.join('\n')).not.toContain('la tête a avancé');
-    });
+    // L853 (retrait des vagues R4) : les trois cas « pendant une vague » (duringWave) sont retirés avec le champ ; hors vague, la tête déplacée et le sha déclaré sont couverts ci-dessus.
   });
 
   it('simulation : montre la commande complète, n’exécute rien', async () => {

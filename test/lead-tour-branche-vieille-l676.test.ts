@@ -5,7 +5,7 @@ import type { KeptTree } from '../src/orchestrate/worktree.js';
 // L676 : le tour du lead marque ⚠ toute branche de lot non intégrée depuis plus de 48 h, avec les gestes intégrer ou reprendre.
 const NOW = Date.parse('2026-11-07T12:00:00Z');
 const H = 3600_000;
-const tree = (over: Partial<KeptTree>): KeptTree => ({ lot: 'maritime:B6', wave: '2026-11-01-0800', branch: 'cadence/2026-11-01-0800/maritime--B6', base: 'main', dir: '/x/B6', dirExists: true, created: NOW - 50 * H, unintegrated: 3, active: false, ...over });
+const tree = (over: Partial<KeptTree>): KeptTree => ({ lot: 'maritime:B6', wave: '2026-11-01-0800', branch: 'cadence/2026-11-01-0800/maritime--B6', base: 'main', dir: '/x/B6', dirExists: true, created: NOW - 50 * H, unintegrated: 3, ...over });
 const rows = (...worktrees: KeptTree[]): TourRow[] => [{ project: 'maritime', worktrees } as TourRow];
 const withGestures = (branchGestures: TourRow['branchGestures'], ...worktrees: KeptTree[]): TourRow[] => [{ project: 'maritime', worktrees, branchGestures } as TourRow];
 

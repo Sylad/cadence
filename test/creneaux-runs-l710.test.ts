@@ -24,14 +24,14 @@ function withHome<T>(f: (home: string, dir: string) => T): T {
 
 describe('L710 — les runs de cadence run comptent dans les créneaux', () => {
   it('R1 — un run vivant prend un créneau, du registre comme de la bande', () => {
-    expect(both(3, [], [], [{}])).toEqual({ registre: 2, bande: 2 });
-    expect(both(3, [{ cap: 3, lanes: 1, repos: 1 }], [{ label: 'qa', ttlMinutes: 30 }], [{}])).toEqual({ registre: 0, bande: 0 });
+    expect(both(3, [], [{}])).toEqual({ registre: 2, bande: 2 });
+    expect(both(3, [{ label: 'qa', ttlMinutes: 30 }], [{}, {}])).toEqual({ registre: 0, bande: 0 });
   });
 
   it('R2 — un run au pid mort, ou fini (ou en quota) avec son processus encore là, ne prend rien', () => {
-    expect(both(3, [], [], [{ pid: dead() }])).toEqual({ registre: 3, bande: 3 });
-    expect(both(3, [], [], [{ etat: 'integre' }])).toEqual({ registre: 3, bande: 3 });
-    expect(both(3, [], [], [{ etat: 'quota' }])).toEqual({ registre: 3, bande: 3 });
+    expect(both(3, [], [{ pid: dead() }])).toEqual({ registre: 3, bande: 3 });
+    expect(both(3, [], [{ etat: 'integre' }])).toEqual({ registre: 3, bande: 3 });
+    expect(both(3, [], [{ etat: 'quota' }])).toEqual({ registre: 3, bande: 3 });
   });
 
   it('R3 — la ligne compte le run dans les sessions en cours et le nomme', () => {

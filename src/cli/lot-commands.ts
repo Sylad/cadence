@@ -14,7 +14,7 @@ import { loadEntries } from '../news.js';
 import { addLot } from '../cli-add.js';
 import { declaredFor } from '../resources.js';
 import { type Lot, RafError, type Screen, SCREENS, type Status } from '../plan.js';
-import { refuseDoneInMainTree, warnIntegrating, warnWaveWorking, waveHolding } from '../repo-busy.js';
+import { localHolding } from '../repo-busy.js';
 import { type Ctx, knownLot, touchedLot } from './context.js';
 
 /** raf add "titre" : ajoute un lot ou une sous-tâche. */
@@ -25,8 +25,6 @@ export function cmdAdd(c: Ctx): number | Promise<number> {
   const id = addLot(plan, values, rest.join(' '), today, { refuseLongTitle, declared: declaredFor(root) });
   plan.save();
   io.out(id);
-  warnIntegrating(root, io.err);
-  warnWaveWorking(root, io.env, io.err);
   return 0;
 }
 
@@ -35,7 +33,6 @@ export function cmdSetStatus(c: Ctx): number | Promise<number> {
   const { rest, values, io, today, root, configPath, planConfig, loadPlan, newsDir, refuseLongTitle, need, command } = c;
   need(1, `${command} <id>`);
   const plan = loadPlan();
-  refuseDoneInMainTree(root, io.env, { command, lot: rest[0], now: values.now, known: plan.lots().map((l) => l.id) });
   const status: Status = command === 'start' ? 'doing' : command === 'done' ? 'done' : 'dropped';
   // Le titre public part au site : un titre au-delà de la limite déclarée y ferait échouer le build.
   if (status === 'done' && !rest[0].includes('/')) {
@@ -59,10 +56,6 @@ export function cmdSetStatus(c: Ctx): number | Promise<number> {
   plan.save();
   io.out(`${rest[0]} → ${status}`);
   delivery.forEach((line) => io.out(line));
-  if (status === 'done') {
-    warnIntegrating(root, io.err);
-    warnWaveWorking(root, io.env, io.err);
-  }
   touchedLot(plan, rest[0], values.verbose, io);
   if (status === 'done' && !rest[0].includes('/')) {
     const lot = plan.lot(rest[0]);
@@ -113,13 +106,11 @@ export function cmdTodo(c: Ctx): number | Promise<number> {
 
 /** raf note <id> "texte". */
 export function cmdNote(c: Ctx): number | Promise<number> {
-  const { rest, values, io, today, root, loadPlan, need } = c;
+  const { rest, values, io, today, loadPlan, need } = c;
   need(2, 'note <id> "texte"');
   const plan = loadPlan();
   plan.note(rest[0], rest.slice(1).join(' '), today);
   plan.save();
-  warnIntegrating(root, io.err);
-  warnWaveWorking(root, io.env, io.err);
   touchedLot(plan, rest[0], values.verbose, io);
   return 0;
 }
@@ -162,10 +153,8 @@ export function cmdMove(c: Ctx): number | Promise<number> {
   const place = values.before !== undefined && values.after === undefined ? 'before' : values.after !== undefined && values.before === undefined ? 'after' : null;
   if (rest.length !== 1 || !place) throw new RafError('usage : raf move <id> --before <id> | raf move <id> --after <id>');
   const plan = loadPlan();
-  plan.move(rest[0], place, values[place]!); // en mémoire : les refus de la commande (plan en lecture seule, parent, archive) passent avant celui de la vague
-  // Un lot de la vague s'appuie sur l'ordre du plan qu'il a lu : le réordonner sous ses pieds est refusé tant que la vague tient le dépôt.
-  const holding = waveHolding(root, 'move');
-  if (holding) throw new RafError(`move : orchestration en cours (vague ${holding.wave}, pid ${holding.pid}) — attendre que les lots de ce dépôt soient finis (le verrou tombe dès que tous sont prêts ou rendus), puis relancer`);
+  plan.move(rest[0], place, values[place]!); // en mémoire : les refus de la commande (plan en lecture seule, parent, archive) passent avant celui de la tâche locale
+  localHolding(root, 'move'); // une tâche locale du lead (L519) tient le dépôt : refusé, avec le geste qui la finit
   plan.save();
   touchedLot(plan, rest[0], values.verbose, io);
   return 0;

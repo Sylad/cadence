@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { REPO_LOCK } from '../src/orchestrate/lock.js';
 import { sharedStateDir } from '../src/state.js';
-import { waveHolding } from '../src/repo-busy.js';
+import { localHolding } from '../src/repo-busy.js';
 import { gitRepo, tempDir } from './helpers.js';
 
 // L525 (bords) — le refus d'une tâche locale doit être le même partout où le verrou du dépôt est lu.
@@ -85,14 +85,14 @@ describe('bords du refus de tâche locale (L525)', () => {
     expect(JSON.parse(readFileSync(lockPath, 'utf8')).wave).toBe('local:L1');
   });
 
-  it('waveHolding sans nom de commande rend toujours le verrou local (autres appelants)', async () => {
+  it('localHolding sans nom de commande rend toujours le verrou local (autres appelants)', async () => {
     const dir = await avecTacheLocale();
-    expect(waveHolding(dir)?.wave).toBe('local:L1');
-    expect(() => waveHolding(dir, '')).not.toThrow();
+    expect(localHolding(dir)?.wave).toBe('local:L1');
+    expect(() => localHolding(dir, '')).not.toThrow();
   });
 
-  it('waveHolding : dépôt sans verrou → null même avec un nom de commande', () => {
-    expect(waveHolding(gitRepo(), 'deliver')).toBeNull();
+  it('localHolding : dépôt sans verrou → null même avec un nom de commande', () => {
+    expect(localHolding(gitRepo(), 'deliver')).toBeNull();
   });
 
   it('deliver --sha avec une vague "local:L1" : le refus ne conseille pas --sha', async () => {

@@ -88,15 +88,7 @@ export interface DeliverCtx {
   dryRun: boolean;
   /** Commit à livrer (toute révision git) ; HEAD par défaut. */
   sha?: string;
-  /**
-   * Livraison au fil de l'eau (L277) : une vague tient le dépôt, des lots y commitent encore. La tête peut avancer pendant le script
-   * sans que cadence sache de qui est le commit : on ne devine pas, le journal garde le sha de départ (avec un avertissement) sauf si
-   * le script déclare ce qu'il a déployé (CADENCE_DEPLOYED_FILE).
-   */
-  duringWave?: boolean;
-  /** Identifiant de la vague qui tient le dépôt (cité par le commit du plan écrit pour un article, L388). */
-  waveId?: string;
-  /** Gabarit `plan.commit` du projet (L343) : le message du commit du plan écrit pour un article pendant une vague. */
+  /** Gabarit `plan.commit` du projet (L343) : le message du commit du plan écrit pour un article ou pour le marquage livré. */
   planCommit?: string;
   /** Bloc livré (`--block`, L469) : seuls les lots cités par un commit qui touche ses chemins sont marqués livrés ; absent : tous les lots de la plage. */
   block?: string;
@@ -384,10 +376,9 @@ export async function deliver(ctx: DeliverCtx, deps: DeliverDeps): Promise<numbe
   if (dirty && !config.allowDirty) return refuse(`${dirty} fichier(s) suivi(s) modifié(s) : commiter et pousser d'abord`);
   if (dirty) err(`deliver : ${dirty} fichier(s) suivi(s) modifié(s) : non livré(s), seul ${sha.slice(0, 7)} l'est (allowDirty)`);
   if (!onRemote(ctx.root, sha)) return refuse(`${sha.slice(0, 7)} non poussé : la CI n'a rien construit (git push)`);
-  // Hors vague, un sha choisi emporte les commits de TOUS les lots sous lui (« L49 seul » a livré L50 et L51 non relus, 30-10) : on les nomme, avec leur état.
-  // Pendant une vague, la garde de la vague (cli, `blockingLots`) en tient lieu.
+  // Un sha choisi emporte les commits de TOUS les lots sous lui (« L49 seul » a livré L50 et L51 non relus, 30-10) : on les nomme, avec leur état.
   let undelivered: { id: string; state: string }[] = [];
-  if (ctx.sha !== undefined && !ctx.duringWave && ctx.plan) {
+  if (ctx.sha !== undefined && ctx.plan) {
     const last = previousDelivery(ctx);
     const from = last && isAncestor(ctx.root, last, sha) ? last : null;
     const lots = deliveryLots(ctx.plan, ctx.root, sha, from);
@@ -491,21 +482,16 @@ export async function deliver(ctx: DeliverCtx, deps: DeliverDeps): Promise<numbe
     const failed = await verifyAll(ctx, deps, sha, env, step);
     if (failed) return fail(failed.message, 'verification', failed.tail);
 
-    // Ce qui est journalisé : le sha que le script déclare (CADENCE_DEPLOYED_FILE) l'emporte. Sans déclaration, hors vague, un script qui a commité
-    // pendant la livraison (horodatage d'une entrée Nouveautés) a livré la nouvelle tête ; pendant une vague on ne devine plus qui a commité
-    // (le script, un lot en cours, un commit de plan) : le journal garde le sha de départ et l'avertissement le dit.
+    // Ce qui est journalisé : le sha que le script déclare (CADENCE_DEPLOYED_FILE) l'emporte. Sans déclaration, un script qui a commité
+    // pendant la livraison (horodatage d'une entrée Nouveautés) a livré la nouvelle tête.
     let final = sha;
     let how: 'sha' | 'declared' | 'moved' = 'sha';
     if (declared !== null && declared !== sha) {
       final = declared;
       how = 'declared';
-    } else if (declared === null && script !== null) {
+    } else if (declared === null && script !== null && atHead) {
       const head = headSha(ctx.root);
-      if (ctx.duringWave) {
-        if (head !== null && head !== head0) {
-          err(`deliver : la tête a avancé pendant la livraison ; sans sha déclaré par le script (CADENCE_DEPLOYED_FILE), le journal garde ${env.CADENCE_SHORT}`);
-        }
-      } else if (atHead && head !== null && head !== sha && isAncestor(ctx.root, sha, head)) {
+      if (head !== null && head !== sha && isAncestor(ctx.root, sha, head)) {
         final = head;
         how = 'moved';
       }
@@ -596,7 +582,7 @@ async function verifyAll(
 }
 
 /** Ce qu'il faut pour annoncer les lots livrés et rafraîchir leur article : deliver, et `cadence verify` quand il inscrit une ligne verte (L435). */
-export type DeliveredCtx = Pick<DeliverCtx, 'root' | 'plan' | 'today' | 'articles' | 'publicTitle' | 'planCommit' | 'waveId' | 'block' | 'out' | 'err'> & { config?: Pick<DeliverConfig, 'blocks'>; planAt?: (sha: string) => Plan | null; deferMark?: (ids: string[], sha: string) => string | null; deferArticles?: (ids: string[], sha: string) => string | null }; // planAt : le plan au sha livré (L765, voir deliveredIds) ; deferMark, deferArticles : le marquage livré et le lot de l'article mis en attente quand le dépôt est tenu, null pour les écrire (revues L893 r1, r2)
+export type DeliveredCtx = Pick<DeliverCtx, 'root' | 'plan' | 'today' | 'articles' | 'publicTitle' | 'planCommit' | 'block' | 'out' | 'err'> & { config?: Pick<DeliverConfig, 'blocks'>; planAt?: (sha: string) => Plan | null; deferMark?: (ids: string[], sha: string) => string | null; deferArticles?: (ids: string[], sha: string) => string | null }; // planAt : le plan au sha livré (L765, voir deliveredIds) ; deferMark, deferArticles : le marquage livré et le lot de l'article mis en attente quand le dépôt est tenu, null pour les écrire (revues L893 r1, r2)
 
 /**
  * Ce qui suit la ligne verte du journal, depuis la livraison verte précédente `prev` (celle d'AVANT la ligne écrite) : les lots cités

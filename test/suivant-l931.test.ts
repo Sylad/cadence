@@ -205,14 +205,20 @@ describe('L931 — cadence suivant', () => {
     expect(s.waiting).toEqual([]);
   });
 
-  it('M3 — un dépôt tenu par une vague est sauté', async () => {
+  it('M3 — un dépôt tenu par une tâche locale est sauté ; un reste de verrou de vague ne tient plus rien (L853)', async () => {
     const p = parentWith('priority:\n  - alpha\n  - beta\n');
     const alpha = await project(p, 'alpha', [{ title: 'Lot alpha' }]);
     await project(p, 'beta', [{ title: 'Lot beta' }]);
-    expect(takeLock(join(sharedStateDir(alpha), REPO_LOCK), { pid: process.pid, wave: 'vague-x', started: '2026-11-27T09:00:00.000Z' }).ok).toBe(true);
+    const verrou = join(sharedStateDir(alpha), REPO_LOCK);
+    expect(takeLock(verrou, { pid: process.pid, wave: 'local:L1', started: '2026-11-27T09:00:00.000Z' }).ok).toBe(true);
     const { s } = await suivant(p);
     expect(s.next).toMatchObject({ project: 'beta' });
-    expect(s.skipped).toEqual([{ project: 'alpha', reason: 'dépôt tenu : vague vague-x en cours' }]);
+    expect(s.skipped).toEqual([{ project: 'alpha', reason: `dépôt tenu : tâche locale L1 en cours (pid ${process.pid})` }]);
+    rmSync(verrou);
+    expect(takeLock(verrou, { pid: process.pid, wave: 'vague-x', started: '2026-11-27T09:00:00.000Z' }).ok).toBe(true);
+    const reste = await suivant(p);
+    expect(reste.s.next).toMatchObject({ project: 'alpha' });
+    expect(reste.s.skipped).toEqual([]);
   });
 
   it('M2 — un dépôt dont cadence deliver tient le verrou de livraison est sauté ; un verrou de pid mort ne tient rien', async () => {

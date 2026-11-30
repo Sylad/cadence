@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { join } from 'node:path';
 import { isPlanOnly, lotWork, unreviewedWork } from '../src/audit.js';
-import { freeSlots } from '../src/orchestrate/registry.js';
 import { lotBranch, lotTreeDir } from '../src/orchestrate/worktree.js';
 import { Plan } from '../src/plan.js';
 import { commitFile, git } from './orchestrate-harness.js';
@@ -23,13 +22,7 @@ const PLAN = '.cadence/raf.yaml';
  * jamais échoue toujours. */
 const ATTENTE_R16_MS = 90_000, DELAI_R16_MS = 120_000;
 
-describe('L433 — un lot fini ne garde plus de créneau', () => {
-  it('L433 — freeSlots : une vague à 0 lot à jouer ne retient aucun créneau (3 sur 3 libres), à 1 lot elle en retient un', () => {
-    const w = (lanes: number) => ({ pid: 1, wave: 'w', started: 's', cwd: '.', repos: ['a'], cap: 3, lanes });
-    expect(freeSlots([w(0)], 3)).toBe(3);
-    expect(freeSlots([w(1)], 3)).toBe(2);
-  });
-});
+// L853 (retrait des vagues R4) : « L433 — un lot fini ne garde plus de créneau » (freeSlots d'une vague à 0 ou 1 lot) est retiré avec la part des vagues dans les créneaux.
 
 describe('R21 — le plan n\'est jamais écrit dans un worktree de lot', () => {
   it('R21 — un commit de plan venu de la branche du dépôt par le rebase : isPlanOnly le reconnaît depuis le worktree, lotWork et unreviewedWork ne le comptent pas', () => {

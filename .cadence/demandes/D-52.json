@@ -1,0 +1,21 @@
+{
+ "id": "D-52",
+ "texte": "ok",
+ "date": "2026-11-30",
+ "etat": "ouverte",
+ "preuve": "",
+ "precisions": [
+  {
+   "date": "2026-11-30",
+   "texte": "Réponse à la proposition du lead du 30-11 16 h 12 (coût sur 120 h : banc 29 %, revues 16 %, session du lead 16 %, runs 37 %) : 1) banc complet seulement avant une publication, banc court ciblé sinon ; 2) revue sur Sonnet pour un petit lot, Opus pour le reste ; 3) session du lead allégée (règles ponctuelles du CLAUDE.md vers scripts ou skills à la demande). Points 1 et 2 : lots cadence. Point 3 : D-43 du registre parent."
+  },
+  {
+   "date": "2026-11-30",
+   "texte": "« on suit tes propositions » ; point 2 appliqué tout de suite à la main par le lead (regles/rituels-lead.md, revue Sonnet pour un petit lot) en attendant le lot qui l'automatise"
+  }
+ ],
+ "lots": [
+  "L975",
+  "L976"
+ ]
+}

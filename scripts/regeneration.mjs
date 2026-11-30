@@ -4,8 +4,8 @@
 // (v2/src/run/regenerer.ts) et par la validation de cadence.yaml (src/config.ts, readRunConfig) : un fichier que l'une accepte, l'autre l'accepte.
 // JavaScript sans dépendance, comme scripts/references.mjs : src et v2 l'importent hors de leur rootDir. Il lit la valeur déjà analysée (pas de yaml ici).
 
-const FORME = 'run: { purgeAfterDays: <jours>, worktreeOutside: <true|false>, regenerate: [{ command: <commande>, dir: <dossier du dépôt> }], fastGate: <true|{ command, dir, full }>, session: { parentClaudeMd, userClaudeMd, keepAgents, keepSkills, keepMcpServers } }';
-const CLES_RUN = ['purgeAfterDays', 'worktreeOutside', 'regenerate', 'fastGate', 'session']; // les clés de run: lues ailleurs : v2/src/run/purger.ts, v2/src/socle.ts ; fastGate : scripts/porte-rapide.mjs (L838) ; session : ici (L936), lue par v2/src/socle.ts
+const FORME = 'run: { purgeAfterDays: <jours>, worktreeOutside: <true|false>, regenerate: [{ command: <commande>, dir: <dossier du dépôt> }], fastGate: <true|{ command, dir, full }>, union: [<motif de chemin>], session: { parentClaudeMd, userClaudeMd, keepAgents, keepSkills, keepMcpServers } }';
+const CLES_RUN = ['purgeAfterDays', 'worktreeOutside', 'regenerate', 'fastGate', 'union', 'session']; // les clés de run: lues ailleurs : v2/src/run/purger.ts, v2/src/socle.ts ; fastGate : scripts/porte-rapide.mjs (L838) ; session : ici (L936), lue par v2/src/socle.ts ; union : ici (L970), lue par v2/src/run/union.ts
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const texte = (v) => typeof v === 'string' && v.trim() !== '';
 
@@ -28,6 +28,7 @@ export function lireRegeneration(valeur, fichier) {
     if (!estObjet(valeur)) throw new Error(`run doit être un objet ${FORME}`);
     for (const k of Object.keys(valeur)) if (!CLES_RUN.includes(k)) throw new Error(`run.${k} inconnu (attendu : ${CLES_RUN.join(', ')})`);
     sessionRun(valeur.session);
+    unionRun(valeur.union);
     const r = valeur.regenerate;
     if (r == null) return [];
     if (!Array.isArray(r) || r.length === 0) throw new Error('run.regenerate : liste non vide de { command, dir } attendue');
@@ -74,6 +75,34 @@ export function lireSessionRun(valeur, fichier) {
   try {
     if (valeur != null && !estObjet(valeur)) throw new Error(`run doit être un objet ${FORME}`);
     return sessionRun(valeur?.session);
+  } catch (e) {
+    throw new Error(`${fichier} : ${e.message}`);
+  }
+}
+
+// L970 (D-51) : les fichiers où chaque lot ajoute ses lignes à la fin, fusionnés par union (`merge=union`) au rebase de cadence run : deux lots qui y
+// ajoutent chacun une ligne ne se disputent plus le fichier (32 passes « résolution du conflit au rebase » sur 273 runs du compte pro, 28 sur la carte,
+// 12 sur RELEASE_NOTES.md). Ceux de tous les projets, plus ceux que le projet déclare sous `run.union`. Jamais CHANGELOG.md : il a ses sections (L568).
+export const FICHIERS_UNION = ['.cadence/carte.md', 'RELEASE_NOTES.md'];
+
+/** Un motif de .gitattributes sans espace ni guillemet (git les citerait autrement), ni négation, ni commentaire, ni sortie par « .. ». */
+function motifUnion(v, ou) {
+  if (typeof v !== 'string' || !/^[^\s!#"\\][^\s"\\]*$/.test(v)) throw new Error(`${ou} : motif de chemin attendu, sans espace, guillemet ni « \\ », ne commençant ni par « ! » ni par « # » (reçu « ${String(v)} »)`);
+  if (v.split('/').includes('..')) throw new Error(`${ou} : « ${v} » sort du dépôt (motif relatif au dépôt attendu, sans « .. »)`);
+  if (/^CHANGELOG\.md$/i.test(v.split('/').at(-1))) throw new Error(`${ou} : « ${v} » : CHANGELOG.md n'est jamais fusionné par union, il a ses sections (L568, docs/orchestrate-worktrees.md)`);
+  return v;
+}
+function unionRun(u) {
+  if (u == null) return [];
+  if (!Array.isArray(u)) throw new Error('run.union : liste de motifs de chemin attendue');
+  return u.map((v, i) => motifUnion(v, `run.union[${i}]`));
+}
+
+/** `valeur` : ce que le YAML donne sous `run:`. Rend FICHIERS_UNION puis les motifs de `run.union`, sans doublon ; une forme mal formée lève une Error `fichier : …`. */
+export function lireUnion(valeur, fichier) {
+  try {
+    if (valeur != null && !estObjet(valeur)) throw new Error(`run doit être un objet ${FORME}`);
+    return [...new Set([...FICHIERS_UNION, ...unionRun(valeur?.union)])];
   } catch (e) {
     throw new Error(`${fichier} : ${e.message}`);
   }

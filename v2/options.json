@@ -46,6 +46,7 @@
     "cadence2 env CADENCE_RUN_JOURNAL": "docs/v2/2026-11-09-cadence-run.md",
     "cadence2 env CADENCE_RUN_ID": "docs/v2/2026-11-09-cadence-run.md",
     "cadence2 env CADENCE_INTEGRATION_ATTENTE_MS": "docs/v2/2026-11-09-cadence-run.md",
+    "cadence2 env XDG_CONFIG_HOME": "docs/config.md",
     "cadence2 --json": "docs/v2/2026-11-09-cadence-run.md",
     "cadence2 --help": "docs/v2/2026-11-09-cadence-run.md",
     "cadence2 argv": "docs/v2/2026-11-09-cadence-run.md",

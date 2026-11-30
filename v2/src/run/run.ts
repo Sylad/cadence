@@ -30,6 +30,7 @@ import { etapeTests, lirePorteRapide as lireTestsTouches, type PorteRapide } fro
 import { consigneNouveautes, entreesQuiCitent, ligneNouveautes, lotVisible } from '../../../scripts/nouveautes-du-run.mjs'; // L794 : entrée Nouveautés d'un lot visible
 import { avancerSurDerives, commiterStart, lignesDerives } from './derives.js'; // L923 : un fichier dérivé du plan n'empêche plus l'intégration ; L796 (3)
 import { gitAvecReessai, sousVerrouIntegration } from './integration.js'; // L865 : intégration sérialisée par dépôt, verrou git réessayé
+import { argsUnion, attributsUnion } from './union.js'; // L970 : carte, notes de version et run.union fusionnés par union au rebase
 import { debutProcessus, inscrireCreneau, occupantVivant, prendreVerrou, rendreVerrou, roleVerrou } from '../verrou.js';
 
 /** D-15 : le run reprend une minute après l'heure de remise à zéro annoncée, relit son état au plus tard toutes les 10 min (une reprise par --reponse arrête
@@ -240,7 +241,8 @@ const rebaseEnCours = (wt: string) => ['rebase-merge', 'rebase-apply'].some((d) 
 const fichiersGit = (cwd: string, ...a: string[]) => essaiGit(cwd, ...a, '-z').stdout.split('\0').filter(Boolean);
 const consigneConflit = (e: Etat, fichiers: string[]) => `Le rebase de ta branche sur ${e.cible}, qui a avancé pendant ton travail, est en conflit sur : ${fichiers.join(', ')}.\n`
   + `Le rebase est en cours dans ${e.worktree}. Résous chaque conflit en gardant les deux intentions (le travail de ${e.cible} et le tien), git add, puis `
-  + `\`GIT_EDITOR=true git rebase --continue\`, jusqu'à la fin du rebase, sans --skip ni --abort. Ne commite rien d'autre, ${CONSIGNE_FINI}.`;
+  + `\`GIT_EDITOR=true git -c core.attributesFile='${attributsUnion(e.worktree)}' rebase --continue\` (L970 : garde la fusion par union des fichiers où chaque lot `
+  + `ajoute ses lignes), jusqu'à la fin du rebase, sans --skip ni --abort. Ne commite rien d'autre, ${CONSIGNE_FINI}.`;
 
 const SUJET_CONFLIT = 'résolution du conflit au rebase';
 // L724 : même modèle pour la correction après porte rouge : son « fini » ne remplace pas le rapport du travail ; la porte rouge, ce que la session en
@@ -293,7 +295,7 @@ function rebaser(e: Etat, o: Opts, cible: string): Etat | null {
   const coupe = e.conflits?.at(-1);
   if (coupe && coupe.resolu === undefined) coupe.resolu = false; // L724 : le conflit de la résolution coupée n'est pas résolu ; le rebase rejoué ouvre le sien
   retirerRegenerations(e.worktree, e.id, e.base); // L781 : rejouée après le rebase, sur la cible à jour (sans conflit sur un fichier généré)
-  if (essaiGit(e.worktree, 'rebase', '-q', cible).status === 0) return null;
+  if (essaiGit(e.worktree, ...argsUnion(e.worktree), 'rebase', '-q', cible).status === 0) return null; // L970 : sans conflit sur un fichier où chacun ajoute à la fin
   const fichiers = fichiersGit(e.worktree, 'diff', '--name-only', '--diff-filter=U');
   const c: Conflit = { cible: e.cible, sur: cible, fichiers };
   e.conflits = [...(e.conflits ?? []), c]; sauver(e);

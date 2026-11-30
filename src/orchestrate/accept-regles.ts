@@ -5,11 +5,11 @@ import { join, posix } from 'node:path';
 import { parse } from 'yaml';
 import { citedRefs } from '../link.js';
 import type { Ref } from '../plan.js';
-import { listAcceptations, parseAcceptation, sansEmpreinte, type Acceptation } from './accept.js';
+import { listAcceptations, parseAcceptation, type Acceptation } from './accept.js';
 
 // Les règles dont un lot doit les tests sur une fiche partagée par plusieurs lots (L552, fiche accept-regles-du-lot, issue #25).
 
-/** Ce que `reglesDuLotPourBrief` a besoin de savoir pour juger une fiche partagée : `dir` = `config.spec.dir`, `refsOf` = `plan.refs`. Sans lui, la fiche est tenue pour non partagée. */
+/** Ce que `reglesDuLotPourBrief` a besoin de savoir pour juger une fiche partagée : `dir` = `config.spec.dir` (où chercher les acceptations voisines), `refsOf` = `plan.refs` (lire les lots cités par un commit). */
 interface Partage {
   dir: string;
   refsOf: (text: string) => Ref[];
@@ -17,15 +17,12 @@ interface Partage {
 
 type Regle = { id?: unknown; tests?: unknown };
 
-/** Le lot jugé : son acceptation (`path`, lue en `a`), sa fiche, le texte de ses fichiers de tests et, s'il est donné, ce qui permet de voir la fiche partagée. */
+/** Le lot jugé : le chemin de son acceptation (`path`, vide sans acceptation), son id et sa fiche. */
 interface Jugement {
   repo: string;
   path: string;
-  a: Acceptation;
   lot: string;
   fiche: string;
-  texts: string;
-  partage?: Partage;
 }
 
 const git = (repo: string, ...args: string[]): string => execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
@@ -39,19 +36,6 @@ const gitOk = (repo: string, ...args: string[]): boolean => {
   }
 };
 
-/** Le texte, au HEAD, des fichiers de tests d'une acceptation (R7) ; un fichier absent du HEAD n'en fournit pas les noms (R12). */
-function textesAuHead(repo: string, a: Acceptation): string {
-  let out = '';
-  for (const f of a.fichiers) {
-    try {
-      out += `${git(repo, 'show', `HEAD:${posix.normalize(f)}`)}\n`;
-    } catch {
-      // fichier absent du HEAD
-    }
-  }
-  return out;
-}
-
 /** L'acceptation lue au HEAD, ou null si elle y est illisible (R12). */
 function auHead(repo: string, path: string): Acceptation | null {
   try {
@@ -62,16 +46,12 @@ function auHead(repo: string, path: string): Acceptation | null {
   }
 }
 
-/**
- * Les autres acceptations lisibles au HEAD de `dir` qui visent la même fiche (R8) : null si aucune (fiche non partagée) ; sinon le texte des fichiers de tests
- * de celles qui sont scellées (R7 : une empreinte par fichier listé, le contenu n'est pas comparé).
- */
-function voisines(j: Pick<Jugement, 'repo' | 'path' | 'lot' | 'fiche'>, dir: string): { scellees: string } | null {
-  const autres = listAcceptations(j.repo, dir)
+/** Vrai quand une autre acceptation lisible au HEAD de `dir`, d'un autre lot, vise la même fiche (R8, chemins normalisés) : la fiche est partagée. */
+function partagee(j: Jugement, dir: string): boolean {
+  return listAcceptations(j.repo, dir)
     .filter((p) => p !== j.path)
     .map((p) => auHead(j.repo, p))
-    .filter((o): o is Acceptation => o !== null && o.lot !== j.lot && posix.normalize(o.fiche) === posix.normalize(j.fiche));
-  return autres.length ? { scellees: autres.filter((o) => sansEmpreinte(o).length === 0).map((o) => textesAuHead(j.repo, o)).join('') } : null;
+    .some((o) => o !== null && o.lot !== j.lot && posix.normalize(o.fiche) === posix.normalize(j.fiche));
 }
 
 /** Les règles d'une fiche à une révision, par id ; vide quand la fiche n'y existe pas. Lève si elle y est illisible. */
@@ -82,7 +62,7 @@ function reglesA(repo: string, rev: string, fiche: string): Map<string, unknown>
 }
 
 /** Les commits de sujet `spec` ou `docs` qui citent le lot (`citedRefs`) et ont touché la fiche (R2) ; les `test(<lot>)` et autres types ne comptent pas. */
-function commitsDuLot(j: Pick<Jugement, 'repo' | 'lot' | 'fiche'>, refsOf: Partage['refsOf']): string[] {
+function commitsDuLot(j: Omit<Jugement, 'path'>, refsOf: Partage['refsOf']): string[] {
   const out: string[] = [];
   for (const entree of git(j.repo, 'log', '--format=%H%x1f%s%x1f%b%x1e', '--', j.fiche).split('\x1e')) {
     const [sha, subject = '', body = ''] = entree.trim().split('\x1f');
@@ -95,7 +75,7 @@ function commitsDuLot(j: Pick<Jugement, 'repo' | 'lot' | 'fiche'>, refsOf: Parta
  * Les règles du lot sur une fiche partagée, sans liste déclarée (R3) : celles qu'ajoutent ou modifient (objet YAML différent, mise en forme indifférente) ses commits.
  * Null (toutes les règles) quand aucun commit du lot ne touche une règle, ou que l'historique est illisible (R5, R6).
  */
-function reglesDuLot(j: Pick<Jugement, 'repo' | 'lot' | 'fiche'>, refsOf: Partage['refsOf']): Set<string> | null {
+function reglesDuLot(j: Omit<Jugement, 'path'>, refsOf: Partage['refsOf']): Set<string> | null {
   const touchees = new Set<string>();
   try {
     for (const sha of commitsDuLot(j, refsOf)) {
@@ -124,8 +104,8 @@ function lue(repo: string, path: string): Acceptation | null {
  * garde toutes les règles plutôt que d'en perdre.
  */
 export function reglesDuLotPourBrief(o: { repo: string; lot: string; fiche: string; acceptation?: string; partage: Partage }): Set<string> | null {
-  const j = { repo: o.repo, path: o.acceptation ?? '', lot: o.lot, fiche: o.fiche };
+  const j: Jugement = { repo: o.repo, path: o.acceptation ?? '', lot: o.lot, fiche: o.fiche };
   const a = o.acceptation ? lue(o.repo, o.acceptation) : null;
   if (Array.isArray(a?.regles) && a.regles.length > 0 && a.regles.every((i) => typeof i === 'string' && i)) return new Set(a.regles as string[]);
-  return voisines(j, o.partage.dir) ? reglesDuLot(j, o.partage.refsOf) : null;
+  return partagee(j, o.partage.dir) ? reglesDuLot(j, o.partage.refsOf) : null;
 }

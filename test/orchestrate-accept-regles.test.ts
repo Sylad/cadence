@@ -41,11 +41,11 @@ const ecritAcc = (repo: string, lot: string, fichiers: string[], o: { scelle?: b
 };
 
 /** L9 a écrit la fiche (5 règles) et son acceptation (non scellée, tous les noms) ; rien du lot L1 encore. */
-function monde(o: { scelleL9?: boolean; testsL9?: string[] } = {}): string {
+function monde(o: { scelleL9?: boolean; testsL9?: string[]; fiche9?: string } = {}): string {
   const repo = gitRepo();
   ecritFiche(repo);
   ecritTests(repo, 'test/l9.test.ts', o.testsL9 ?? IDS);
-  const j9 = ecritAcc(repo, 'L9', ['test/l9.test.ts'], { scelle: o.scelleL9 });
+  const j9 = ecritAcc(repo, 'L9', ['test/l9.test.ts'], { scelle: o.scelleL9, fiche: o.fiche9 });
   commit(repo, 'spec(L9): fiche', FICHE);
   commit(repo, 'test(L9): acceptation (rouge)', 'test/l9.test.ts', j9);
   return repo;
@@ -65,8 +65,8 @@ const testsL1 = (repo: string, ids: string[], o: { regles?: unknown } = {}) => {
   return json;
 };
 /** Les règles du lot L1 (triées), ou null : toutes. */
-const regles = (repo: string, json: string): string[] | null => {
-  const s = reglesDuLotPourBrief({ repo, lot: 'L1', fiche: FICHE, acceptation: json, partage: ctx });
+const regles = (repo: string, json: string, partage = ctx): string[] | null => {
+  const s = reglesDuLotPourBrief({ repo, lot: 'L1', fiche: FICHE, acceptation: json, partage });
   return s ? [...s].sort() : null;
 };
 
@@ -241,5 +241,76 @@ describe('L552 R9/R10 — lecture, verrou, fiche seule', () => {
     ecritFiche(repo);
     commit(repo, 'spec(L1): fiche', FICHE);
     expect(regles(repo, testsL1(repo, ['R2'], { regles: ['R2', 'R3'] }))).toEqual(['R2', 'R3']);
+  });
+});
+
+// L852 (revue r1) : les bords de l'ancienne sonde orchestrate-accept-regles-bords, réécrits sur reglesDuLotPourBrief. Chaque cas échoue quand on retire la branche
+// qu'il couvre (mutation nommée dans le cas).
+describe('L552 R2 — bords du sujet des commits du lot', () => {
+  it('R2 bord — sujet « docs(L1)!: » (rupture) compte (mutation : « !? » retiré du motif)', () => {
+    const repo = monde();
+    amende(repo, 'docs(L1)!: R2', { R2: 'nouveau' });
+    expect(regles(repo, testsL1(repo, ['R2']))).toEqual(['R2']);
+  });
+  it('R2 bord — sujet sans portée « spec: … L1 » : le lot est lu dans le message entier (mutation : portée obligatoire)', () => {
+    const repo = monde();
+    amende(repo, 'spec: fiche amendée pour L1', { R2: 'nouveau' });
+    expect(regles(repo, testsL1(repo, ['R2']))).toEqual(['R2']);
+  });
+  it('R2 bord — portée multiple spec(L1,L2) compte pour L1 (mutation : portée sans virgule)', () => {
+    const repo = monde();
+    amende(repo, 'spec(L1,L2): R2', { R2: 'nouveau' });
+    expect(regles(repo, testsL1(repo, ['R2']))).toEqual(['R2']);
+  });
+  it('R2 bord — feat(L1) et fix(L1) qui touchent la fiche ne comptent pas : toutes les règles (mutation : tout type compte)', () => {
+    const repo = monde();
+    amende(repo, 'feat(L1): R2', { R2: 'nouveau' });
+    amende(repo, 'fix(L1): R3', { R3: 'nouveau' });
+    expect(regles(repo, testsL1(repo, ['R2']))).toBeNull();
+  });
+});
+
+describe('L552 R3 — bords de la comparaison des règles', () => {
+  it('R3 bord — la même règle amendée deux fois par le lot ne compte qu\'une fois', () => {
+    const repo = monde();
+    amende(repo, 'spec(L1): R2 v1', { R2: 'un' });
+    amende(repo, 'docs(L1): R2 v2', { R2: 'deux' });
+    expect(regles(repo, testsL1(repo, []))).toEqual(['R2']);
+  });
+  it('R3 bord — règle amendée puis remise à son texte d\'origine : chaque commit du lot compte (mutation : écart global avant/après le lot)', () => {
+    const repo = monde();
+    amende(repo, 'spec(L1): R2 v1', { R2: 'un' });
+    amende(repo, 'docs(L1): R2 rétablie', { R2: 'énoncé' });
+    expect(regles(repo, testsL1(repo, []))).toEqual(['R2']);
+  });
+});
+
+describe('L552 R8/R12 — bords des acceptations voisines', () => {
+  it('R8 bord — la fiche du voisin écrite « ./docs/specs/x/fiche.yaml » désigne la même fiche (mutation : sans posix.normalize)', () => {
+    const repo = monde({ fiche9: `./${FICHE}` });
+    amende(repo, 'spec(L1): R2', { R2: 'nouveau' });
+    expect(regles(repo, testsL1(repo, ['R2']))).toEqual(['R2']);
+  });
+  it('R8 bord — un second fichier d\'acceptation du même lot (acceptation-L1-bis.json) ne partage pas la fiche (mutation : lot non comparé)', () => {
+    const repo = monde();
+    git(repo, 'rm', '-q', '--', `${DIR}/acceptation-L9.json`);
+    git(repo, 'commit', '-q', '-m', 'chore: retire L9');
+    ecritTests(repo, 'test/l1b.test.ts', ['R1']);
+    const bis = ecritAcc(repo, 'L1', ['test/l1b.test.ts'], { nom: 'acceptation-L1-bis.json' });
+    commit(repo, 'test(L1): bis', 'test/l1b.test.ts', bis);
+    amende(repo, 'spec(L1): R2', { R2: 'nouveau' });
+    expect(regles(repo, testsL1(repo, ['R2']))).toBeNull();
+  });
+  it('R8 bord — spec.dir absent du dépôt : pas de plantage, fiche non partagée, toutes les règles (mutation : non partagée jugée partagée)', () => {
+    const repo = monde();
+    amende(repo, 'spec(L1): R2', { R2: 'nouveau' });
+    expect(regles(repo, testsL1(repo, ['R2']), { dir: 'nulle/part', refsOf })).toBeNull();
+  });
+  it('R12 bord — voisin dont la clé fiche n\'est pas une chaîne : sauté, la fiche reste partagée par L9 (mutation : fiche non vérifiée par parseAcceptation)', () => {
+    const repo = monde();
+    writeFileSync(join(repo, DIR, 'acceptation-L8.json'), JSON.stringify({ lot: 'L8', fiche: 3, fichiers: ['test/l8.test.ts'], vert: false }));
+    commit(repo, 'test(L8): bizarre', `${DIR}/acceptation-L8.json`);
+    amende(repo, 'spec(L1): R2', { R2: 'nouveau' });
+    expect(regles(repo, testsL1(repo, ['R2']))).toEqual(['R2']);
   });
 });

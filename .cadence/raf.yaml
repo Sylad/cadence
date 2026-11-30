@@ -4847,6 +4847,8 @@ lots:
     estimate: 1
     after: [ L874 ]
     created: 2026-11-26
+    notes:
+      - { date: 2026-11-30, text: "30-11, veille #78 rattrapée : CR-Bench (arXiv 2603.11078) — pousser un relecteur à trouver plus monte le rappel de 5,7 points et fait chuter le rapport signal/bruit de 5,11 à 1,95 ; Quickchat : le vérificateur du mode max contrôle qu'un défaut est réel, pas qu'il vient de la PR. Appui direct à « défaut préexistant = lot à part, ne bloque pas »." }
   - id: L892
     title: "Plusieurs lots en même temps dans un dépôt (D-38) : la skill lead interdit encore deux sessions dans un même dépôt (« Never two subagents in the same repository ») et le lead applique « un run maritime à la fois », alors que cadence run a déjà un worktree par lot. Le tour propose deux lots d'un même dépôt quand les fichiers qu'ils toucheront ne se recoupent pas (fichiers prévus par le plan ou par une lecture rapide), et le lead les lance ensemble ; un conflit à l'intégration reste rendu par refus-integration. Après L865 (#76, index.lock). Mesure : lots livrés par jour sur maritime et cadence avant et après, et nombre de refus-integration par conflit (cible : ≤ 1 sur 10 paires)."
     status: todo
@@ -5401,16 +5403,21 @@ lots:
     status: todo
     estimate: 1
     created: 2026-11-30
+    notes:
+      - { date: 2026-11-30, text: "30-11, lead (D-51, simplifier) : d'abord la variante sans session neuve — ajouter au brief du code-reviewer existant une liste « exigence par exigence + chemins et types d'entrée voisins traités par du code semblable : tenu / non tenu / pas de preuve, fichier:ligne ». Mesurer au banc sur des lots à omission plantée (chemin voisin laissé, type d'entrée oublié) : omissions qui passent avec et sans, faux signalements, temps. Session distincte seulement si la variante du brief ne gagne rien." }
   - id: L969
     title: "Mesurer la précision (bruit) des relecteurs dans la revue mensuelle D-30, avec un bras « filtre indépendant » (veille #78, D-50 : /code-review précision 7-16 % selon OpenCodeReview) — mesure : part des remarques fondées, coût"
     status: todo
     estimate: 1
     created: 2026-11-30
+    notes:
+      - { date: 2026-11-30, text: "30-11, lead : à jouer dans la mesure du témoin D-46 (mêmes lots, même relevé) plutôt qu'en banc séparé ; relever par relecteur : défauts réels, remarques sans défaut, défauts préexistants signalés comme bloquants (lien L891), coût." }
   - id: L970
     title: "Conflits de rebase sur les fichiers où chaque lot ajoute à la fin (.cadence/carte.md, RELEASE_NOTES) : fusion par union ou un fichier par lot (avis pro D-30 du 30-11 : 32 runs sur 273 avec une passe de résolution, 28 sur carte.md, 12 sur RELEASE_NOTES) — mesure : 0 passe « résolution du conflit au rebase » sur ces fichiers"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-11-30
+    started: 2026-11-30
   - id: L971
     title: "Seuil de coût avant l'escalade vers Fable (avis pro D-30 du 30-11 : 21 runs escaladés = 26 % de la dépense pour 8 % des runs ; L213 286 $ en 7 runs) : au-delà d'un plafond par lot, rendre au lead au lieu d'escalader — mesure : part de la dépense en escalade, lots rendus"
     status: todo

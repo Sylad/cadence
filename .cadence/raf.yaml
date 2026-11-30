@@ -5477,6 +5477,7 @@ lots:
     started: 2026-11-30
     tasks:
       - { id: t1, title: "Banc après L975 : (1) docs/v2/banc.md dit de relancer v2/systeme/installer.sh (sudo) après un changement d'unité — l'unité installée lance encore « bench complet » chaque samedi ; (2) la doc dit que la porte d'un lot lance le banc ciblé, rien ne l'appelle : brancher ou corriger la doc ; (3) le banc ciblé ignore les scripts/ de la racine que cadence run importe ; (4) un ciblé à 1 répétition plus un bench court suffisent à publier : vérifier contre « banc complet avant publication » (revue L975, tmp/lead/revue-L975.md)", status: todo }
+    review: { date: 2026-11-30, verdict: "conforme (Opus : publication exige le banc complet vert sur l'empreinte, un banc par version tient, 6bd10613 corrige un vrai défaut sans affaiblir le cliquet ; 021c1fe2 reprend la base de qualité de main après rebase ; suites en L975/t1)", commit: 021c1fe2c5bb57221c13ea50cef90b61cd9db44c }
   - id: L976
     title: "Revue de code proportionnée à la taille du lot (D-52, 30-11 : revues 16 % du quota, toutes sur Opus, même un lot de 2 $). Petit lot (moins de 100 lignes de diff, pas d'écran, pas de v2/) : code-reviewer sur Sonnet ; sinon Opus. lead tour ou la fin de cadence run dit le modèle conseillé. Mesure : coût des revues en baisse, aucun défaut vu en prod sur un petit lot qu'une revue Opus aurait attrapé."
     status: doing

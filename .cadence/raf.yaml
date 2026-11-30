@@ -5468,14 +5468,16 @@ lots:
     finished: 2026-11-30
   - id: L975
     title: "Banc complet seulement avant une publication, banc court ciblé sinon (D-52, 30-11 : le banc a pris 29 % du quota sur 120 h, 570 $ sur 1 950 $). Banc complet déclenché par la porte de publication seule ; le reste du temps, banc court limité aux séquences que touche le diff de v2/. Mesure : coût du banc divisé par deux sur une semaine, aucune régression publiée que le banc complet hebdo aurait vue."
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-11-30
+    started: 2026-11-30
   - id: L976
     title: "Revue de code proportionnée à la taille du lot (D-52, 30-11 : revues 16 % du quota, toutes sur Opus, même un lot de 2 $). Petit lot (moins de 100 lignes de diff, pas d'écran, pas de v2/) : code-reviewer sur Sonnet ; sinon Opus. lead tour ou la fin de cadence run dit le modèle conseillé. Mesure : coût des revues en baisse, aucun défaut vu en prod sur un petit lot qu'une revue Opus aurait attrapé."
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-11-30
+    started: 2026-11-30
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

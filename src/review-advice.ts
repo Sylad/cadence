@@ -1,25 +1,45 @@
-// Revue conseillée dans le tour du lead (L976, D-52) : pour chaque lot en cours dont des commits attendent la revue de code (aucun verdict, ou des
-// commits après le commit relu), le modèle conseillé et sa raison, du même calcul que la fin de `cadence run` (scripts/revue-conseillee.mjs).
-import { unreviewedCommits } from './audit.js';
+// Revue conseillée (L976, D-52) : pour un lot dont des commits attendent la revue de code (aucun verdict, ou des commits après le commit relu), le modèle
+// conseillé et sa raison (scripts/revue-conseillee.mjs). Revue r1 : UNE fonction, `lotReviewAdvice`, mesure les commits non revus du lot (unreviewedCommits,
+// ceux que compte la porte de `raf done`) ; `cadence lead tour` la lit pour chaque lot en cours, la fin de `cadence run` par `raf commits <lot> --revue`
+// (v2/src/run/run.ts). Avant, le run mesurait ses propres commits et le tour ceux du lot depuis la dernière revue : deux conseils différents pour un lot.
+import { relative } from 'node:path';
+import { configRel, unreviewedCommits } from './audit.js';
+import { planSideAt } from './plan-side.js';
 import type { Plan } from './plan.js';
 import { ligneRevue, revueConseillee, type RevueConseillee } from '../scripts/revue-conseillee.mjs';
 
 export interface ReviewAdvice { lot: string; commits: number; advice: RevueConseillee }
 
-/** Le champ `reviewAdvice` d'une ligne du tour pour les lots `doing` ; absent quand aucun n'attend de revue. Une clé `review:` mal formée ne casse pas le tour. */
-export function reviewAdviceField(plan: Plan, root: string, doing: string[]): { reviewAdvice?: ReviewAdvice[] } {
-  const out: ReviewAdvice[] = [];
-  for (const lot of doing) {
-    const commits = unreviewedCommits(plan, root, lot).map((c) => c.sha);
-    if (!commits.length) continue;
-    let advice: RevueConseillee | null = null;
-    try { advice = revueConseillee(root, { lot, commits }); } catch { /* review: mal formée : raf check la refuse, le tour continue */ }
-    if (advice) out.push({ lot, commits: commits.length, advice });
+/**
+ * Le conseil pour le lot `lotId` : ses commits non revus (du plus récent au plus ancien), mesurés en un seul diff net ; un lot visible ou avec un écran part
+ * sur Opus ; les fichiers du plan (`planSideAt` au dernier de ces commits : le plan, `.cadence/`, `plan.onWrite.files`, `plan.generated`) ne comptent pas.
+ * null : aucun commit n'attend, git illisible, ou une clé `review:` mal formée (raf check la refuse ; le tour et le run continuent sans conseil).
+ */
+export function lotReviewAdvice(plan: Plan, root: string, lotId: string): ReviewAdvice | null {
+  const commits = unreviewedCommits(plan, root, lotId).map((c) => c.sha);
+  if (!commits.length) return null;
+  const lot = plan.lots().find((l) => l.id === lotId);
+  const side = planSideAt(root, commits[0]!, { planFile: relative(root, plan.path), config: configRel(plan, root) });
+  try {
+    const advice = revueConseillee(root, { commits, visible: !!(lot?.visible || lot?.screen), plan: side });
+    return advice ? { lot: lotId, commits: commits.length, advice } : null;
+  } catch {
+    return null;
   }
+}
+
+/** Le champ `reviewAdvice` d'une ligne du tour pour les lots `doing` ; absent quand aucun n'attend de revue. */
+export function reviewAdviceField(plan: Plan, root: string, doing: string[]): { reviewAdvice?: ReviewAdvice[] } {
+  const out = doing.flatMap((lot) => lotReviewAdvice(plan, root, lot) ?? []);
   return out.length ? { reviewAdvice: out } : {};
 }
 
+const nCommits = (n: number) => `${n} commit${n > 1 ? 's' : ''}`;
+
+/** Ce qu'imprime `raf commits <lot> --revue`, lu par la fin de `cadence run` : « revue conseillée : sonnet — 42 lignes, pas d'écran (3 commits non revus) ». */
+export const reviewAdviceLine = (a: ReviewAdvice) => `${ligneRevue(a.advice)} (${nCommits(a.commits)} non revu${a.commits > 1 ? 's' : ''})`;
+
 /** Une ligne par lot en attente de revue : « revue en attente · cadence:L976 (3 commits) · revue conseillée : sonnet — 42 lignes, pas d'écran ». */
 export function tourReviewLines(rows: { project: string; reviewAdvice?: ReviewAdvice[] }[]): string[] {
-  return rows.flatMap((r) => (r.reviewAdvice ?? []).map((a) => `revue en attente · ${r.project}:${a.lot} (${a.commits} commit${a.commits > 1 ? 's' : ''}) · ${ligneRevue(a.advice)}`));
+  return rows.flatMap((r) => (r.reviewAdvice ?? []).map((a) => `revue en attente · ${r.project}:${a.lot} (${nCommits(a.commits)}) · ${ligneRevue(a.advice)}`));
 }

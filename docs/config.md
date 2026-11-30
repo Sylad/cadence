@@ -217,10 +217,13 @@ with the key at fault. The bench does not take these cuts.
 ## Review model: `review`
 
 The model of the code review follows the size of the lot (L976, D-52: on 120 h the reviews took 16 % of the quota, all on Opus, even for a
-lot of 2 $). A lot is **small** when its diff counts fewer than `smallLines` lines (added plus removed, over the commits to review), it has no
-screen (not `visible`, no `screen:` in the plan) and none of its counted files is under a path of `fullPaths`: its review runs on Sonnet;
-any other lot on Opus. Tests (`*.test.*`, `*.spec.*`, `test_*.py`, `*Test.java`, folders `test/`, `tests/`, `__tests__/`, `spec/`) and
-generated files (the plan, `.cadence/`, the paths of `plan.generated`, `changelog.d/`) are not counted.
+lot of 2 $). A lot is **small** when its diff counts fewer than `smallLines` lines, it has no screen (not `visible`, no `screen:` in the
+plan) and none of its counted files is under a path of `fullPaths`: its review runs on Sonnet; any other lot on Opus. The lines are those of
+the **net** diff of the lot's commits not yet reviewed (those `raf done` would refuse): one `git diff -M` from the parent of the oldest to
+the newest, on the files they touch, added plus removed — a fix that rewrites the lines of its feat counts them once, a pure `git mv` counts 0
+(a renamed file is sensitive when either of its paths is under `fullPaths`). Tests (`*.test.*`, `*.spec.*`, `test_*.py`, `*Test.java`,
+folders `test/`, `tests/`, `__tests__/`, `spec/`), `changelog.d/` and the plan's files (the plan, `.cadence/`, `plan.onWrite.files`,
+`plan.generated`: the definition of the push gate) are not counted.
 
 ```yaml
 review:
@@ -228,8 +231,9 @@ review:
   fullPaths: [v2/]     # default: none; a counted file under one of them is a full review (cadence: the run engine)
 ```
 
-The end of an integrated `cadence run` prints `revue conseillée : sonnet — 42 lignes, pas d'écran` (last line of the `detail` of the `integre` state), and
-[`cadence lead tour`](lead.md#lead-tour) prints the same advice for each lot in progress whose commits wait for a review. A malformed key is
+The end of an integrated `cadence run` prints `revue conseillée : sonnet — 42 lignes, pas d'écran (2 commits non revus)` (last line of the `detail`
+of the `integre` state, read from `raf commits <lot> --revue`), and [`cadence lead tour`](lead.md#lead-tour) prints the same advice for each lot in
+progress whose commits wait for a review: one function, the same commits. A malformed key is
 refused when `cadence.yaml` is validated (`raf check`, `cadence config set`); the run and the tour then give no advice. This key is not
 `orchestrate.review`, which sets the review of an orchestrated wave.
 

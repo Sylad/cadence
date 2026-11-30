@@ -55,6 +55,7 @@ export declare const OPTIONS_RAF: {
   readonly rename: { readonly type: 'string'; readonly multiple: true };
   readonly ignored: { readonly type: 'boolean' };
   readonly notes: { readonly type: 'boolean' };
+  readonly revue: { readonly type: 'boolean' };
   readonly json: { readonly type: 'boolean' };
   readonly verbose: { readonly type: 'boolean' };
   readonly classify: { readonly type: 'boolean' };

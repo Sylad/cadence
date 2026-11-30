@@ -69,7 +69,7 @@ Une seule aide : « raf --help », « cadence --help » et « cadence help » im
   raf review enable     revue de code obligatoire avant « done » pour les lots qui ont des commits
   raf review <id> "verdict" enregistre la revue de code du lot (agent code-reviewer)
   raf show <id> [--notes]   le lot : statut, dates, after, titre public, visible et verdict ux (lot visible), notes datées, commits comptés ; --notes : les notes seules
-  raf commits <id>      les commits du lot que compte la porte de revue de code, du plus ancien au plus récent
+  raf commits <id>      les commits du lot que compte la porte de revue de code, du plus ancien au plus récent ; --revue : le modèle conseillé pour relire ses commits non revus (L976), la ligne de lead tour et de la fin de cadence run
   raf now               ce qui est en cours, la suite, les derniers terminés
   raf quickwins [--by champ] [--max j]   les gains rapides prêts (estimation ≤ 0,25 j, ou ⚡), groupés par un champ d'extension déclaré (plan.extras) ; à part, les prêts sans estimation
   raf list [--status todo|doing|done|dropped] [--json]   les lots, une ligne chacun ; --json : un tableau JSON des lots (clés du fichier du plan, champs d'extension sous extras)

@@ -58,6 +58,8 @@ export const OPTIONS_RAF = Object.freeze({
     rename: { type: 'string', multiple: true },
     ignored: { type: 'boolean' },
     notes: { type: 'boolean' },
+    // L976 (revue r1) : raf commits <lot> --revue, le conseil de revue des commits non revus du lot (lu par la fin de cadence run).
+    revue: { type: 'boolean' },
     json: { type: 'boolean' },
     verbose: { type: 'boolean' },
     classify: { type: 'boolean' },

@@ -17,11 +17,8 @@ function formatDuPlan(repo) {
   const cfg = existsSync(join(repo, 'cadence.yaml')) ? parse(readFileSync(join(repo, 'cadence.yaml'), 'utf8')) ?? {} : {};
   const p = typeof cfg.plan === 'object' && cfg.plan !== null ? cfg.plan : {};
   const nomme = typeof cfg.plan === 'string' ? cfg.plan : typeof p.path === 'string' ? p.path : undefined;
-  return { chemin: nomme ?? '.cadence/raf.yaml', lots: typeof p.lots === 'string' ? p.lots : 'lots', cles: (champ) => [champ, ...liste(p.fields?.[champ])] };
+  return { fichier: join(repo, nomme ?? '.cadence/raf.yaml'), lots: typeof p.lots === 'string' ? p.lots : 'lots', cles: (champ) => [champ, ...liste(p.fields?.[champ])] };
 }
-
-/** Le chemin du plan, relatif au dépôt (L976 : scripts/revue-conseillee.mjs ne compte pas ses lignes). */
-export const cheminDuPlan = (repo) => formatDuPlan(repo).chemin;
 
 /**
  * Le lot `lot` du plan du dépôt (sous-tâche comprise), ou undefined. Un plan au format mappé (`plan.lots`, `plan.fields.<champ>` : les clés du projet)
@@ -32,8 +29,7 @@ export function lotDuPlan(repo, lot) {
   try {
     const f = formatDuPlan(repo);
     const champ = (l, nom) => f.cles(nom).map((k) => l?.[k]).find((v) => v !== undefined);
-    const fichier = join(repo, f.chemin);
-    const lots = (existsSync(fichier) ? parse(readFileSync(fichier, 'utf8'))?.[f.lots] : undefined) ?? [];
+    const lots = (existsSync(f.fichier) ? parse(readFileSync(f.fichier, 'utf8'))?.[f.lots] : undefined) ?? [];
     const tous = (Array.isArray(lots) ? lots : []).flatMap((l) => [l, ...(Array.isArray(l?.tasks) ? l.tasks : [])]);
     const trouve = tous.find((l) => String(champ(l, 'id')) === lot);
     return trouve ? { ...trouve, id: lot, visible: champ(trouve, 'visible'), screen: champ(trouve, 'screen'), spec: champ(trouve, 'spec') } : undefined;

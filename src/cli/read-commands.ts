@@ -17,6 +17,7 @@ import { dueLine, recurringByDue } from '../recurring.js';
 import { quickwinLines, quickwins, readMax } from '../quickwins.js';
 import { schedule } from '../schedule.js';
 import { coverageCommand } from '../ref/coverage.js';
+import { lotReviewAdvice, reviewAdviceLine } from '../review-advice.js';
 import { cadenceHome } from '../orchestrate/registry.js';
 import { startedElsewhere, withStarted } from '../started-elsewhere.js';
 import { type Ctx, type Io, knownLot, planFileIn } from './context.js';
@@ -128,14 +129,16 @@ function news(
 
 /** raf commits <lot> : les commits que compte la porte de revue. */
 export function cmdCommits(c: Ctx): number | Promise<number> {
-  const { rest, io, root, loadPlan, need } = c;
+  const { rest, values, io, root, loadPlan, need } = c;
   need(1, 'commits <lot>');
   const plan = loadPlan();
   const id = rest[0];
   knownLot(plan, id, 'les commits se listent par lot, pas par sous-tâche');
+  // L976 (revue r1) : --revue, le conseil de revue des commits non revus du lot, le calcul du tour ; la fin de cadence run l'imprime. Rien quand rien n'attend.
+  const advice = values.revue ? lotReviewAdvice(plan, root, id) : null;
   // Une lecture : le même ensemble que « raf done » et « raf check », plan en lecture seule compris.
-  for (const c of lotWork(plan, root, id).reverse()) io.out(short(c));
-  for (const line of repoSections(plan, root, plan.lot(id))) io.out(line);
+  const lines = values.revue ? (advice ? [reviewAdviceLine(advice)] : []) : [...lotWork(plan, root, id).reverse().map(short), ...repoSections(plan, root, plan.lot(id))];
+  for (const line of lines) io.out(line);
   return 0;
 }
 

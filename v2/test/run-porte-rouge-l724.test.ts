@@ -28,12 +28,12 @@ describe('cadence run : correction après porte rouge (L724)', () => {
     expect(etat.rapport).toBe(RAPPORT); // le « fini » de la correction ne le remplace pas
     expect(etat.corrections).toEqual([{ rouge: '$ test -f fait.txt\n', message: CORRECTION, verte: true, commits: 1, fichiers: ['fait.txt'] }]); // L842 : ce que la correction a commité
     expect(etat.messages).toEqual([{ texte: RAPPORT, tour: 1, marque: true }, { texte: CORRECTION, tour: 1, sujet: 'correction après porte rouge' }]);
-    expect(etat.detail).toBe(`porte rouge ($ test -f fait.txt) corrigée par la session, porte verte ensuite ; la session : ${CORRECTION}\nrevue conseillée : sonnet — 2 lignes, pas d'écran`); // L976 : la revue conseillée clôt le détail
+    expect(etat.detail).toBe(`porte rouge ($ test -f fait.txt) corrigée par la session, porte verte ensuite ; la session : ${CORRECTION}`);
     const lignes = [
       `session, rapport : ${RAPPORT}`,
       'porte rouge : reprise de la session pour corriger :\n$ test -f fait.txt',
       `session, correction après porte rouge, fin (ne remplace pas le rapport du travail) : ${CORRECTION}`,
-      etat.detail.split('\n')[0], // la correction, dite pendant le run (la revue conseillée, L976, n'est dite qu'à la fin)
+      etat.detail,
       `cadence run ${e.id} : integre (main = ${e.integre})`,
     ];
     const positions = lignes.map((x) => journal.indexOf(x));

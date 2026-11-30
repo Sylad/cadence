@@ -19,7 +19,7 @@ import { planSideAt } from './plan-side.js';
 import { escapeRe, isOpen, type Lot, type Plan, type Ref, type Verdict } from './plan.js';
 
 /** Chemin de la configuration lue, relatif à la racine : celui de --config, sinon cadence.yaml. */
-function configRel(plan: Plan, root: string): string {
+export function configRel(plan: Plan, root: string): string {
   return plan.configFile ? relative(root, plan.configFile) : 'cadence.yaml';
 }
 

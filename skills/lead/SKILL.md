@@ -266,10 +266,12 @@ A `retour → geste :` or `rappel :` line that the cadence plugin's hook adds to
    point 2. For a lot delegated by hand:
 0b. For a lot delegated by hand, `raf check` or the `dérive` column reporting `documentation en retard` is handled **before** the review: hand the lot to the `doc-keeper` agent (a fresh subagent; the absolute path of the project and the lot id; it updates the documents, or only lists them if you say read-only). Read the `docs.articles` key of the project's `cadence.yaml` yourself and put its entries (`repo`, `file`, and the absolute path of that repository, `repo` being relative to the project) in the brief, with read access to that repository for the subagent: the agent examines a document outside the repository only if the brief names it, and with no entry (the key is absent by default) you name none. A proposed lot it returns for a document outside the repository (`docs.articles`) is yours to decide: it never writes to that plan. Add a line `Report file: <absolute path>` (outside the repository) to the brief: it answers in 15 lines at most and writes its full report there (L452); read the file only to apply a document it only listed.
 1. The `code-reviewer` agent, as a fresh subagent, reviews the lot, **on the model the lot's size calls for** (L976): a small lot —
-   under `review.smallLines` lines of diff (100 by default), tests and generated files (the plan, `.cadence/`, `plan.generated`,
-   `changelog.d/`) left out, no screen (not `visible`), no file under `review.fullPaths` — is reviewed on Sonnet; any other on Opus.
-   Do not count yourself: the end of `cadence run` prints `revue conseillée : sonnet — 42 lignes, pas d'écran`, and `cadence lead tour`
-   prints the same advice for every lot in progress whose commits wait for a review; pass that model to the agent. Give it
+   under `review.smallLines` lines of net diff (100 by default) over its commits not yet reviewed, tests, `changelog.d/` and the plan's
+   files (the plan, `.cadence/`, `plan.onWrite.files`, `plan.generated`) left out, no screen (not `visible`, no `screen:`), no file under
+   `review.fullPaths` — is reviewed on Sonnet; any other on Opus. Do not count yourself: the end of `cadence run` prints
+   `revue conseillée : sonnet — 42 lignes, pas d'écran (2 commits non revus)`, `cadence lead tour` and `raf commits <lot> --revue` the
+   same advice — one computation over the same commits; pass that model to the agent. No advice printed (malformed `review:` key, git
+   unreadable): Opus. Give it
    the absolute path of the project and the lot id, **not** the author's report: it reads the diff
    itself from the commits that cite the lot, runs the checks, and returns real defects only,
    ranked, with what it could not verify and a one-line verdict.

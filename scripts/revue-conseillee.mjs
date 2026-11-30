@@ -1,14 +1,14 @@
 // Revue de code proportionnée à la taille du lot (L976, D-52). Vécu : sur 120 h, les revues ont pris 16 % du quota, toutes sur Opus, même pour un lot
-// de 2 $. Règle (appliquée à la main par le lead avant ce lot) : un petit lot — moins de `review.smallLines` lignes de diff (ajoutées + retirées) hors
-// tests et fichiers générés (le plan, `.cadence/`, `plan.generated`, `changelog.d/`), aucun écran (lot visible du plan), aucun fichier compté sous un
-// chemin de `review.fullPaths` — se relit sur Sonnet ; sinon Opus. Un seul calcul, lu par la fin de `cadence run` (v2/src/run/run.ts) et par
-// `cadence lead tour` (src/lead.ts) ; validé avec cadence.yaml (src/config-set.ts). Rien de propre à un dépôt : les chemins sensibles viennent du projet.
-// JavaScript sans dépendance de build, comme scripts/nouveautes-du-run.mjs : src et v2 l'importent hors de leur rootDir.
+// de 2 $. Règle (appliquée à la main par le lead avant ce lot) : un petit lot — moins de `review.smallLines` lignes de diff NET (ajoutées + retirées, un seul
+// diff de la base du lot à son dernier commit, renommages détectés) hors tests, `changelog.d/` et fichiers du plan, aucun écran (lot visible du plan), aucun
+// fichier compté sous un chemin de `review.fullPaths` — se relit sur Sonnet ; sinon Opus. La formule, sans lecture du plan : src/review-advice.ts lui donne
+// les commits non revus du lot, son écran et les fichiers du plan (planSideAt) ; `cadence lead tour` et la fin de `cadence run` (par `raf commits --revue`)
+// passent par lui seul (revue r1 de L976). Validée avec cadence.yaml (src/config-set.ts). Rien de propre à un dépôt : les chemins sensibles viennent du projet.
+// JavaScript sans dépendance de build, comme scripts/nouveautes-du-run.mjs : src l'importe hors de son rootDir.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
-import { cheminDuPlan, lotVisible } from './nouveautes-du-run.mjs';
 
 /** Le seuil de lignes par défaut : 100 lignes et plus, la revue passe sur Opus. */
 export const LIGNES_DEFAUT = 100;
@@ -48,50 +48,57 @@ export function lireRevue(valeur, fichier) {
 }
 
 const yamlDu = (repo) => { try { return existsSync(join(repo, 'cadence.yaml')) ? parse(readFileSync(join(repo, 'cadence.yaml'), 'utf8')) ?? {} : {}; } catch { return {}; } };
-const liste = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]).filter(texte).map(normal);
 
-/** Un fichier de test (JS/TS, Python, Java, Kotlin, .NET), ou sous un dossier de tests : il ne compte pas. */
+/** Un fichier de test (JS/TS, Python, Java, Kotlin, .NET), ou sous un dossier de tests, ou un fragment `changelog.d/` (L679) : il ne compte jamais. */
 const TESTS = [/\.(?:test|spec)\.[cm]?[jt]sx?$/, /(?:^|\/)test_[^/]*\.py$/, /_test\.(?:py|go)$/, /Tests?\.(?:java|kt|cs)$/, /(?:^|\/)(?:test|tests|__tests__|spec)\//];
+const horsCompte = (f) => TESTS.some((re) => re.test(f)) || sous(f, 'changelog.d');
+
+const git = (cwd, ...a) => spawnSync('git', ['-c', 'core.quotePath=false', '--literal-pathspecs', ...a], { cwd, encoding: 'utf8', maxBuffer: 64 << 20 });
+/** L'arbre vide de git : la base d'un lot dont le premier commit est la racine du dépôt. */
+const ARBRE_VIDE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 
 /**
- * Ce qui ne compte pas dans les lignes du lot, pour le dépôt `repo` : les tests, le plan (`plan` de cadence.yaml) et `.cadence/`, les chemins de
- * `plan.generated` (L974), les fragments `changelog.d/` (L679). Rend un prédicat sur un chemin relatif au dépôt.
+ * Le diff NET des commits `commits` (shas, du plus récent au plus ancien, l'ordre de `git log`) : un seul `git diff -M` de la base (parent du plus ancien)
+ * au plus récent, limité aux fichiers que ces commits touchent (un commit d'un autre lot glissé entre eux sur d'autres fichiers ne compte pas). Un correctif
+ * qui réécrit les lignes du feat les compte une fois ; un `git mv` pur vaut 0 ligne. Rend une entrée par fichier : `fichier` (chemin d'arrivée), `avant`
+ * (chemin de départ d'un renommage), `lignes` (ajoutées + retirées, binaire à 0) ; null : git illisible.
  */
-export function exclusDuCompte(repo) {
-  const cfg = yamlDu(repo);
-  const generes = ['.cadence', 'changelog.d', normal(cheminDuPlan(repo)), ...liste(estObjet(cfg.plan) ? cfg.plan.generated : undefined)];
-  return (f) => TESTS.some((re) => re.test(f)) || generes.some((g) => sous(f, g));
-}
-
-const git = (cwd, ...a) => spawnSync('git', ['-c', 'core.quotePath=false', ...a], { cwd, encoding: 'utf8', maxBuffer: 64 << 20 });
-
-/** Lignes ajoutées + retirées par fichier sur les commits `commits` (fusions sans diff, binaires à 0), ou null : git illisible. */
-export function lignesParFichier(repo, commits) {
-  if (!commits.length) return new Map();
-  const r = git(repo, 'show', '--numstat', '--format=', '--no-renames', ...commits);
+export function diffNet(repo, commits) {
+  if (!commits.length) return [];
+  const touches = git(repo, 'show', '--name-only', '--format=', '--no-renames', '-z', ...commits);
+  if (touches.status !== 0) return null;
+  const fichiers = [...new Set(touches.stdout.split('\0').map((f) => f.trim()).filter(Boolean))];
+  if (!fichiers.length) return [];
+  const parent = git(repo, 'rev-parse', '--verify', '-q', `${commits.at(-1)}^`);
+  const base = parent.status === 0 ? parent.stdout.trim() : ARBRE_VIDE;
+  const r = git(repo, 'diff', '--numstat', '-z', '-M', base, commits[0], '--', ...fichiers);
   if (r.status !== 0) return null;
-  const m = new Map();
   const n = (v) => (/^\d+$/.test(v) ? Number(v) : 0); // « - » : un binaire
-  for (const l of r.stdout.split('\n')) {
-    const [plus, moins, ...chemin] = l.split('\t');
-    if (chemin.length) m.set(chemin.join('\t'), (m.get(chemin.join('\t')) ?? 0) + n(plus) + n(moins));
+  const morceaux = r.stdout.split('\0'), out = [];
+  for (let i = 0; i < morceaux.length; i++) {
+    const [plus, moins, chemin] = morceaux[i].split('\t');
+    if (moins === undefined) continue;
+    // -z : « plus\tmoins\tchemin » ; un renommage « plus\tmoins\t », puis le chemin de départ et celui d'arrivée en deux champs
+    if (chemin) out.push({ fichier: chemin, lignes: n(plus) + n(moins) });
+    else { out.push({ avant: morceaux[i + 1], fichier: morceaux[i + 2], lignes: n(plus) + n(moins) }); i += 2; }
   }
-  return m;
+  return out;
 }
 
 /**
- * Le modèle conseillé pour relire le lot `lot` du dépôt `repo` dont le travail est `commits` (shas) : { modele: 'sonnet' | 'opus', raison, lignes,
- * visible, sensibles }. `visible` : le lot est visible au plan (lu dans le plan quand il n'est pas donné). null : git illisible.
+ * Le modèle conseillé pour relire le travail `commits` (shas, du plus récent au plus ancien) du dépôt `repo` : { modele: 'sonnet' | 'opus', raison, lignes,
+ * visible, sensibles }. `visible` : le lot est visible ou a un écran ; `plan` : prédicat des fichiers du plan (src/plan-side.ts planSideAt), hors du compte
+ * comme les tests et `changelog.d/`. Un fichier renommé est jugé à son chemin d'arrivée, et sensible si l'un de ses deux chemins est sous `review.fullPaths`.
+ * null : git illisible ; une clé `review:` mal formée lève (lireRevue).
  */
-export function revueConseillee(repo, { lot, commits, visible }) {
+export function revueConseillee(repo, { commits, visible, plan = () => false }) {
   const cfg = lireRevue(yamlDu(repo).review, 'cadence.yaml');
-  const parFichier = lignesParFichier(repo, commits);
-  if (!parFichier) return null;
-  const exclu = exclusDuCompte(repo);
-  const comptes = [...parFichier].filter(([f]) => !exclu(f));
-  const lignes = comptes.reduce((s, [, n]) => s + n, 0);
-  const ecran = visible ?? lotVisible(repo, lot);
-  const sensibles = comptes.map(([f]) => f).filter((f) => cfg.fullPaths.some((p) => sous(f, p))).sort();
+  const diff = diffNet(repo, commits);
+  if (!diff) return null;
+  const comptes = diff.filter((d) => !horsCompte(d.fichier) && !plan(d.fichier));
+  const lignes = comptes.reduce((s, d) => s + d.lignes, 0);
+  const ecran = !!visible;
+  const sensibles = [...new Set(comptes.flatMap((d) => [d.fichier, ...(d.avant ? [d.avant] : [])]).filter((f) => cfg.fullPaths.some((p) => sous(f, p))))].sort();
   const nombre = `${lignes} ligne${lignes > 1 ? 's' : ''}`;
   if (lignes < cfg.smallLines && !ecran && !sensibles.length) return { modele: 'sonnet', raison: `${nombre}, pas d'écran`, lignes, visible: false, sensibles };
   const pourquoi = [
@@ -104,20 +111,3 @@ export function revueConseillee(repo, { lot, commits, visible }) {
 
 /** La ligne imprimée : « revue conseillée : sonnet — 42 lignes, pas d'écran ». */
 export const ligneRevue = (c) => `revue conseillée : ${c.modele} — ${c.raison}`;
-
-/**
- * La ligne de fin d'un run intégré (v2/src/run/run.ts, au détail de l'état integre) : le conseil pour les commits de `depuis` (la cible vue à l'avance
- * rapide) à la tête du worktree `worktree`, fusions exclues ; `visible` : lu dans le plan au lancement du run. Rien sans commit, git illisible, ou une clé
- * `review:` mal formée (la validation de cadence.yaml la refuse ; l'intégration n'en dépend pas).
- */
-export function revueDuRun(worktree, depuis, { lot, visible = false } = {}) {
-  const r = depuis ? git(worktree, 'rev-list', '--no-merges', `${depuis}..HEAD`) : null;
-  const commits = r?.status === 0 ? r.stdout.split('\n').filter(Boolean) : [];
-  if (!commits.length) return [];
-  try {
-    const c = revueConseillee(worktree, { lot, commits, visible });
-    return c ? [ligneRevue(c)] : [];
-  } catch {
-    return [];
-  }
-}

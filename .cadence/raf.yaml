@@ -5447,9 +5447,10 @@ lots:
     finished: 2026-11-30
   - id: L971
     title: "Seuil de coût avant l'escalade vers Fable (avis pro D-30 du 30-11 : 21 runs escaladés = 26 % de la dépense pour 8 % des runs ; L213 286 $ en 7 runs) : au-delà d'un plafond par lot, rendre au lead au lieu d'escalader — mesure : part de la dépense en escalade, lots rendus"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-11-30
+    started: 2026-11-30
   - id: L972
     title: "Une version stable de cadence par semaine au lieu d'une par jour (avis pro D-30 du 30-11 : 22 versions du 10 au 29-11) : canal stable hebdo pour le compte pro, correctifs bloquants à part — mesure : montées par semaine côté pro, incidents dus à une version"
     status: todo
@@ -5474,6 +5475,8 @@ lots:
     estimate: 1
     created: 2026-11-30
     started: 2026-11-30
+    tasks:
+      - { id: t1, title: "Banc après L975 : (1) docs/v2/banc.md dit de relancer v2/systeme/installer.sh (sudo) après un changement d'unité — l'unité installée lance encore « bench complet » chaque samedi ; (2) la doc dit que la porte d'un lot lance le banc ciblé, rien ne l'appelle : brancher ou corriger la doc ; (3) le banc ciblé ignore les scripts/ de la racine que cadence run importe ; (4) un ciblé à 1 répétition plus un bench court suffisent à publier : vérifier contre « banc complet avant publication » (revue L975, tmp/lead/revue-L975.md)", status: todo }
   - id: L976
     title: "Revue de code proportionnée à la taille du lot (D-52, 30-11 : revues 16 % du quota, toutes sur Opus, même un lot de 2 $). Petit lot (moins de 100 lignes de diff, pas d'écran, pas de v2/) : code-reviewer sur Sonnet ; sinon Opus. lead tour ou la fin de cadence run dit le modèle conseillé. Mesure : coût des revues en baisse, aucun défaut vu en prod sur un petit lot qu'une revue Opus aurait attrapé."
     status: doing
@@ -5481,6 +5484,11 @@ lots:
     created: 2026-11-30
     started: 2026-11-30
     review: { date: 2026-11-30, verdict: "non conforme : 2 majeurs (compte en somme de commits, correctif et renommage gonflés — run et tour mesurent des commits différents), 2 mineurs (planSide sans plan.onWrite.files, skill sans screen:)", commit: 387af715b4bf94c3735b5cd0bf5ff1e734a2d66f }
+  - id: L977
+    title: "Rebase et base de qualité : un lot qui abaisse qualite-baseline.json (qualite:cliquet) puis est rebasé sur un main qui a figé une autre valeur garde sa valeur d'avant et rend la porte rouge (vécu 30-11 deux fois : L976 387af715 et L975 91e0e754, src/perf.ts 756 au lieu de 757 après L854). Mécanisme : à l'intégration (cadence run, rebase), fusionner qualite-baseline.json clé par clé en gardant le max des deux côtés pour les clés que le lot ne touche pas, ou recalculer la base après rebase. Mesure : portes rouges « Qualité : mesure empire » dues à un rebase, cible 0."
+    status: todo
+    estimate: 1
+    created: 2026-11-30
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

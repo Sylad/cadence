@@ -4538,9 +4538,10 @@ lots:
       - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : contrôleur unique des tests de texte de doc : sans défaut vécu précis ; à rouvrir par raf todo si le problème est vécu" }
   - id: L850
     title: "Retrait des vagues R1 : couper cadence orchestrate et supprimer les fichiers « vagues seulement » (docs/etudes/retrait-vagues.md §4 ; réponse du compte pro du 25-11, validée par Sylvain)"
-    status: todo
+    status: doing
     estimate: 0.5
     created: 2026-11-25
+    started: 2026-11-30
   - id: L851
     title: "Retrait des vagues R2, après R1 : retirer les déclarations de vague des 31 fichiers mixtes et élaguer les cas pilote (docs/etudes/retrait-vagues.md §4, mesure de fin au tableau)"
     status: todo

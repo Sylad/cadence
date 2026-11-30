@@ -4576,6 +4576,7 @@ lots:
     estimate: 0.5
     created: 2026-11-25
     started: 2026-11-30
+    review: { date: 2026-11-30, verdict: "non conforme : 2 majeurs (inspect affiche 0 pour n/d, branche non testée — aide perf qui promet jetons et part de revue)", commit: d52326232d50e5a85ab16efcb073aade3ab1844b }
   - id: L855
     title: "Retrait des vagues R6, après R4 : extraire le vivant hors de src/orchestrate/ puis supprimer le dossier ; renommer la clé orchestrate: en porte: avec cadence migrate, avertir (pas refuser) sur les clés inconnues (Q5 du pro) (docs/etudes/retrait-vagues.md §4, mesure de fin au tableau)"
     status: todo

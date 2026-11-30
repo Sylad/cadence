@@ -121,7 +121,7 @@ describe('parité porte ↔ CI (L499)', () => {
     const repo = project(E2E, 'orchestrate:\n  test: "true"\nverify:\n  inPlace: false\n');
     const cfg = join(repo, 'cadence.yaml');
     const lines: string[] = [];
-    const code = await verifyGate({ repo, sha: git(repo, 'rev-parse', 'HEAD'), config: readOrchestrateConfig(cfg), verify: readVerifyConfig(cfg), planFile: '.cadence/raf.yaml', out: (l) => lines.push(l) });
+    const code = await verifyGate({ repo, sha: git(repo, 'rev-parse', 'HEAD'), config: readOrchestrateConfig(cfg), verify: readVerifyConfig(cfg), out: (l) => lines.push(l) });
     expect(code).toBe(0);
     const at = lines.findIndex((l) => l.includes('npx playwright test'));
     expect(at).toBeGreaterThanOrEqual(0);

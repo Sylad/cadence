@@ -5,11 +5,9 @@ import { join } from 'node:path';
 import { readOrchestrateConfig, readVerifyConfig } from '../src/config.js';
 import { verdictFor } from '../src/gate-verdict.js';
 import { lockfileFingerprint, openRemoteGate, shq } from '../src/remote-gate.js';
-import { RunStore, type LotState } from '../src/orchestrate/state.js';
 import { verifyGate } from '../src/verify-gate.js';
 import { fakeRemote, type FakeRemote } from './fake-ssh.js';
 import { cleanupTempDirs, tempDir } from './helpers.js';
-import { etatDeLot } from './montage-sans-vague.js';
 
 afterEach(cleanupTempDirs);
 
@@ -490,66 +488,5 @@ describe('L403 — pas de nom de machine ni de dépôt dans le code (R12, R14)',
     await gate(p);
     expect(readdirSync(join(p.remote.home, '.cadence-gate'))).toEqual(['mon-projet']);
     expect(readdirSync(join(p.remote.home, '.cadence-gate', 'mon-projet')).sort()).toEqual(['deps', 'repo.git', 'wt']);
-  });
-});
-
-describe('L403 — gate.host seul n\'est pas gate.readsPlan (R11)', () => {
-  const PLAN = '.cadence/raf.yaml';
-
-  /** Une vague qui a joué la porte au sha `head` de `repo`, puis un commit de plan seul au-dessus. */
-  function waved(p: Proj): { launch: string; top: string } {
-    const launch = tempDir();
-    const store = RunStore.reserve(launch, '2026-10-30-0830')!;
-    store.writeWave({ created: '2026-10-30T08:30:00.000Z', lots: ['p:L9'] } as never);
-    const l = etatDeLot({ project: 'p', repo: p.repo, lot: 'L9', title: 't', visible: false, small: false, model: 'sonnet' as never, readOnlyPlan: false });
-    const checks: LotState['checks'] = { head: p.sha, tree: git(p.repo, 'rev-parse', `${p.sha}^{tree}`), runs: [{ label: 'tests', command: 'echo "tests $(pwd)" >> ' + p.mark, code: 0 }] };
-    store.writeLot({ ...l, status: 'ready', checks });
-    mkdirSync(join(p.repo, '.cadence'), { recursive: true });
-    appendFileSync(join(p.repo, PLAN), 'raf done\n');
-    git(p.repo, 'add', PLAN);
-    git(p.repo, 'commit', '-qm', 'raf done');
-    return { launch, top: git(p.repo, 'rev-parse', 'HEAD') };
-  }
-
-  async function gateWithPlan(p: Proj, launch: string, top: string) {
-    const lines: string[] = [];
-    const cfg = join(p.repo, 'cadence.yaml');
-    await verifyGate({ repo: p.repo, sha: top, config: readOrchestrateConfig(cfg), verify: readVerifyConfig(cfg), launchDirs: [launch], planFile: PLAN, env: p.remote.env, out: (l) => lines.push(l) });
-    return lines.join('\n');
-  }
-
-  const yamlOf = (gate: string) => `  test: echo "tests $(pwd)" >> {MARK}\n  gate:\n${gate}`;
-
-  it('R11 — gate: {host} seul : les commits de plan seuls reprennent encore le verdict', async () => {
-    const p = project(yamlOf('    host: machine\n'));
-    const { launch, top } = waved(p);
-    const text = await gateWithPlan(p, launch, top);
-    expect(text).toContain('verdict repris');
-    expect(p.remote.commands()).toEqual([]);
-  });
-
-  it('R11 — gate: {host} seul : la sortie ne contient pas le message readsPlan', async () => {
-    const p = project(yamlOf('    host: machine\n'));
-    p.remote.down();
-    const { top } = waved(p);
-    const text = await gateWithPlan(p, tempDir(), top); // aucune vague : le verdict est rejoué
-    expect(text).toContain('verdict rejoué');
-    expect(text).not.toContain('orchestrate.gate.readsPlan');
-  });
-
-  it('R11 — gate: {host, readsPlan: true} : la reprise est coupée et le message est présent', async () => {
-    const p = project(yamlOf('    host: machine\n    readsPlan: true\n'));
-    p.remote.down();
-    const { launch, top } = waved(p);
-    const text = await gateWithPlan(p, launch, top);
-    expect(text).not.toContain('verdict repris');
-    expect(text).toContain('orchestrate.gate.readsPlan');
-  });
-
-  it('R11 — gate: {readsPlan: false} : config.gate non posé, comportement d\'avant', async () => {
-    const p = project(yamlOf('    readsPlan: false\n'));
-    expect(readOrchestrateConfig(join(p.repo, 'cadence.yaml')).gate).toBeUndefined();
-    const { launch, top } = waved(p);
-    expect(await gateWithPlan(p, launch, top)).toContain('verdict repris');
   });
 });

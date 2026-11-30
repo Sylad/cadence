@@ -1,14 +1,13 @@
 // deliver, verify (et sa porte --gate) et local : la livraison du projet (L488, sorti de cli.ts).
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { defaultPlan, readDocsConfig, readOrchestrateConfig, readPlanConfig, readVerifyConfig } from '../config.js';
+import { readDocsConfig, readOrchestrateConfig, readPlanConfig, readVerifyConfig } from '../config.js';
 import { type Day } from '../dates.js';
 import { blockProblem } from '../deliver-blocks.js';
 import { deliver, type DeliveredCtx, parseDeliverConfig, realDeps } from '../deliver.js';
 import { constat, readDeployed, realConstatDeps } from '../deliver-constat.js';
 import { planAtSha } from '../deliver-lots.js';
 import { defaultTarget, realCheckDeps, verifyCommand } from '../verify.js';
-import { waveLaunchDirs } from '../gate-record.js';
 import { verifyGate } from '../verify-gate.js';
 import { gitRoot, resolveCommit } from '../git.js';
 import { loadEntries } from '../news.js';
@@ -16,7 +15,7 @@ import { type Lot, Plan, RafError } from '../plan.js';
 import { localHolding } from '../repo-busy.js';
 import { localCommand } from '../local-task.js';
 import { sharedStateDir } from '../state.js';
-import { type Ctx, type EarlyCtx, type Io, planFileIn } from './context.js';
+import { type Ctx, type EarlyCtx, type Io } from './context.js';
 import { deferredMark, deferredStart } from './attente-commands.js';
 import { markDelivered } from '../deliver-mark.js';
 import { refreshArticles } from '../deliver-articles.js';
@@ -57,15 +56,7 @@ async function verifyGateCommand(values: { sha?: string; project?: string; retry
   const configPath = resolve(io.cwd, values.config ?? join(top, 'cadence.yaml'));
   const sha = resolveCommit(top, values.sha);
   if (!sha) throw new RafError(`verify --gate : --sha ${values.sha} : commit introuvable dans ${top}`);
-  // Le plan du projet (L444) : les commits qui ne changent que lui au-dessus du sha reprennent la porte du sha dessous. Illisible, il n'est pas cherché : la porte se rejoue.
-  let planFile: string | undefined;
-  try {
-    const configured = readPlanConfig(configPath, top)?.path;
-    planFile = planFileIn(top, configured !== undefined ? resolve(top, configured) : defaultPlan(top).path);
-  } catch {
-    planFile = undefined;
-  }
-  return verifyGate({ repo: top, sha, config: readOrchestrateConfig(configPath), verify: readVerifyConfig(configPath), launchDirs: waveLaunchDirs(io.cwd, top), planFile, now: io.now, out: io.out });
+  return verifyGate({ repo: top, sha, config: readOrchestrateConfig(configPath), verify: readVerifyConfig(configPath), now: io.now, out: io.out });
 }
 
 /**

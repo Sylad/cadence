@@ -3,7 +3,6 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { OrchestrateConfig, VerifyConfig } from './config.js';
-import type { RecordedGate } from './gate-record.js';
 import { recordVerdict } from './gate-verdict.js';
 import { onTermination } from './proc.js';
 import { sharedStateDir } from './state.js';
@@ -16,7 +15,6 @@ import { gateLabel, gateReplayable, gateUnnamed, replayGate, runGate, type GateT
 import { copyDeps, git, gitFailure, ignoredDeps, isCopiedDep } from './orchestrate/worktree.js';
 import { reportCiParity } from './orchestrate/ci-parity.js';
 import { tryRemote } from './verify-gate-remote.js';
-import { gateBasis } from './verify-gate-plan.js';
 import { GATE_TIMEOUT_MS, type Ran } from './remote-gate.js';
 import { environnementPerime, ignorerPerime, lignesPerime } from '../scripts/environnement-porte.mjs';
 import { lireEtapes } from '../scripts/etapes-porte.mjs'; // L786 (revue r1, M1) : mêmes étapes que la porte de cadence run
@@ -88,10 +86,6 @@ export interface GateCtx {
   /** Clé `verify:` de cadence.yaml (L389) : où jouer la porte (défaut : `{}`, au mieux selon l'état de l'arbre principal). */
   verify?: VerifyConfig;
   out: (line: string) => void;
-  /** Dossiers où chercher l'état des vagues (`.cadence/runs`, L397) dont la porte peut être reprise au lieu d'être rejouée (défaut : aucun, la porte est toujours rejouée). */
-  launchDirs?: string[];
-  /** Le plan du projet, relatif à la racine du dépôt (L444) : les commits qui ne changent que lui au-dessus du sha ne sont pas un autre contenu, la porte du sha dessous vaut, sauf si `orchestrate.gate.readsPlan` déclare qu'un test le lit (L450). */
-  planFile?: string;
   /** Délai de chaque commande (défaut : 30 min). */
   timeoutMs?: number;
   /** Environnement des commandes et réglages lus pour la part de la machine (défaut : celui du processus). */
@@ -148,8 +142,7 @@ function mainTreeMoved(repo: string, sha: string): string | null {
  * Une ligne `parité porte ↔ CI` (L499) vient d'abord quand la CI joue un test que la porte ne joue pas ; la première ligne qui suit dit où la porte a tourné ; en place, HEAD et `git status` sont relus après les étapes et, si l'arbre a bougé (HEAD avancé, status sale), la sortie dit ce qui a changé, que le verdict n'est pas celui du sha et sort en code 2, rouge ou vert ; la ligne « vert » / « rouge » n'est alors pas écrite. Les deux commandes sont rejouées même si la première est rouge : le compte rendu est entier.
  * Chaque commande reçoit `CADENCE_TEST_WORKERS` comme dans la porte d'une vague (L350, L387) : la valeur de l'environnement de l'appelant si c'est un entier positif, sinon cœurs ÷ plafond de sessions (`CADENCE_MAX_SESSIONS`, 2 par défaut) ;
  * sans elle le rejeu `--maxWorkers=$CADENCE_TEST_WORKERS` de `orchestrate.testReplay` sortirait en erreur et ne prouverait rien.
- * La porte déjà jouée par le programme au même sha n'est pas rejouée (L397) : si l'état d'une vague (`ctx.launchDirs`) porte des contrôles enregistrés AU sha, sur un arbre identique, verts et couvrant chaque commande actuelle,
- * leur verdict est repris et la ligne du lieu le dit (vague, lot) ; sinon la porte est rejouée et la ligne qui suit celle du lieu en donne la raison.
+ * La porte est toujours jouée : la reprise du verdict d'une vague au même sha (L397, L444, L450, L566) est retirée avec les vagues (L854).
  * Le verdict (0 ou 1, pas 2) est noté par sha dans l'état partagé du dépôt (`gate-verdict.ts`, L426) : le hook pre-push refuse un push dont le sha n'a pas de verdict vert.
  * Le worktree est retiré dans tous les cas. 0 vert, 1 rouge (avec les tests en échec), 2 rien à rejouer, worktree impossible ou environnement périmé (L764, rien joué).
  */
@@ -167,21 +160,8 @@ export async function verifyGate(ctx: GateCtx): Promise<number> {
   return code;
 }
 
-/** La porte déjà jouée par une vague au même arbre (L397) : son verdict est repris, rien n'est rejoué. */
-function reuseRecorded(f: RecordedGate, steps: { name: string; cmd: string }[], sha: string, out: (line: string) => void): number {
-  const short = sha.slice(0, 7);
-  const where = f.checked === sha ? 'au même sha' : `au sha ${f.checked.slice(0, 7)}, sous les seuls commits de plan de ${short}`;
-  out(`verify --gate ${short} : verdict repris de la porte de la vague ${f.wave} (lot ${f.lot} : contrôles du programme ${where}, arbre ${f.tree.slice(0, 7)} identique) — rien rejoué`);
-  for (const step of steps) {
-    const run = f.runs.find((r) => r.label === (step.name === 'build' ? 'build' : 'tests') && r.command === step.cmd)!;
-    out(`✓ ${step.name} (${step.cmd}) — enregistré par la vague${run.instables?.length ? `, ${run.instables.length} test(s) instable(s) sous charge, verts rejoués seuls` : ''}`);
-  }
-  out(`verify --gate ${short} : vert`);
-  return 0;
-}
-
 /**
- * `cmd` est le libellé (celui du CheckRun d'une vague, pour reprendre son verdict) ; `gate` ce qui est joué : pour des parties (L512), chacune dans son dossier.
+ * `cmd` est le libellé de l'étape ; `gate` ce qui est joué : pour des parties (L512), chacune dans son dossier.
  * Les étapes et leur ordre viennent de scripts/etapes-porte.mjs, la même lecture que la porte de `cadence run` (L786, revue r1 M1).
  */
 function gateSteps(config: OrchestrateConfig): Step[] {
@@ -217,14 +197,11 @@ async function playGate(ctx: GateCtx): Promise<number> {
     out('verify --gate : ni orchestrate.test ni orchestrate.build déclarés dans cadence.yaml — rien à rejouer');
     return 2;
   }
-  const { recorded, steps, replayReason: reasonOf } = gateBasis(ctx, allSteps, out);
-  // L499 : ce que la CI joue et que la porte ne joue pas, dit avant le verdict, repris ou rejoué.
+  // L499 : ce que la CI joue et que la porte ne joue pas, dit avant le verdict.
   reportCiParity(repo, out);
-  if ('found' in recorded) return reuseRecorded(recorded.found, allSteps, sha, out);
-  const replayReason = reasonOf(recorded.reason);
   const obstacle = mainTreeObstacle(repo, sha);
   const mode = ctx.verify?.inPlace;
-  const remote = await tryRemote(ctx, short, replayReason, (exec, emit) => runSteps(steps, exec, emit, config, short));
+  const remote = await tryRemote(ctx, short, (exec, emit) => runSteps(allSteps, exec, emit, config, short));
   if (remote !== null) return remote;
   if (mode === true && obstacle) {
     out(`verify --gate : verify.inPlace demande l'arbre principal, mais ${obstacle} — rien n'est joué`);
@@ -236,7 +213,6 @@ async function playGate(ctx: GateCtx): Promise<number> {
   if (inPlace) {
     out(`verify --gate ${short} : porte jouée dans l'arbre principal ${repo} (propre, au sha)`);
     if (stale(repo, short, env, out)) return 2;
-    out(replayReason);
     const group: { pgid?: number } = {};
     // L695 : un commit du lead sur la branche pendant la porte la rendrait non probante (06-11, porte de release) : le pre-commit le refuse tant qu'elle tourne.
     const unhold = holdRepo(repo, 'porte', `cadence verify --gate ${short}`);
@@ -245,7 +221,7 @@ async function playGate(ctx: GateCtx): Promise<number> {
       if (group.pgid !== undefined) killGroup(group.pgid);
     });
     try {
-      const { code, summary } = await runSteps(steps, (cmd) => sh(cmd, repo, ctx.timeoutMs ?? GATE_TIMEOUT_MS, group, env), ctx.out, config, short);
+      const { code, summary } = await runSteps(allSteps, (cmd) => sh(cmd, repo, ctx.timeoutMs ?? GATE_TIMEOUT_MS, group, env), ctx.out, config, short);
       // Une vague intègre ses lots par fast-forward dans cet arbre et y commite son plan : s'il a bougé pendant la porte, les commandes ont lu un mélange de commits.
       const moved = mainTreeMoved(repo, sha);
       if (moved === null) {
@@ -289,9 +265,8 @@ async function playGate(ctx: GateCtx): Promise<number> {
     // L722 : sans verify.inPlace: false ni vague vivante, `why` les nomme déjà ; sinon la ligne qui suit.
     if (why !== obstacle) sayDirty(repo, short, out);
     if (stale(dir, short, env, out, repo)) return 2;
-    out(replayReason);
     if (missing.length) out(`dépendances déclarées absentes de l'arbre principal, non copiées : ${missing.join(', ')}`);
-    const done = await runSteps(steps, (cmd) => sh(cmd, dir, ctx.timeoutMs ?? GATE_TIMEOUT_MS, group, env), out, config, short);
+    const done = await runSteps(allSteps, (cmd) => sh(cmd, dir, ctx.timeoutMs ?? GATE_TIMEOUT_MS, group, env), out, config, short);
     out(done.summary);
     return done.code;
   } finally {

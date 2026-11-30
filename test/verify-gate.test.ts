@@ -694,14 +694,13 @@ describe('verifyGate : où la porte tourne (L389)', () => {
   });
 });
 
-describe('aide de cadence verify --gate (L397)', () => {
-  it('L397 — l\'aide dit que la porte enregistrée par la vague est reprise (même sha, arbre identique), rejouée sinon', async () => {
+describe('aide de cadence verify --gate (L397, L854)', () => {
+  it('L854 — l\'aide ne promet plus de reprendre la porte d\'une vague : la porte est jouée au sha', async () => {
     const lines: string[] = [];
     const io = { cwd: tempDir(), env: {}, out: (l: string) => lines.push(l), err: (l: string) => lines.push(l), now: () => new Date() };
     expect(await run(['help'], io)).toBe(0);
     const aide = lines.join('\n').split('\n').find((l) => /^\s*cadence verify --gate/.test(l));
-    expect(aide, 'ligne d\'aide de verify --gate').toMatch(/reprend|repris/);
-    expect(aide).toContain('arbre identique');
-    expect(aide).toContain('verdict rejoué');
+    expect(aide, 'ligne d\'aide de verify --gate').toContain('jouée au sha');
+    expect(aide).not.toMatch(/vague|repris|verdict rejoué/);
   });
 });

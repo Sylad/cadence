@@ -8,7 +8,7 @@ import type { GateCtx } from './verify-gate.js';
  * Rend le code de la porte, ou null quand elle doit être jouée en local : pas d'hôte, `verify.inPlace: true` qui impose l'arbre principal (R9), hôte injoignable, push ou cache impossible (R4, R5, jamais un rouge),
  * ou connexion perdue pendant une commande (R6, la porte entière est rejouée en local). Un autre code non nul d'une commande reste son verdict (R8). Le worktree distant est retiré dans tous les cas, au signal compris (R10, R19).
  */
-export async function tryRemote(ctx: GateCtx, short: string, replayReason: string, play: (exec: (cmd: string) => Promise<Ran>, emit: (line: string) => void) => Promise<{ code: number; summary: string }>): Promise<number | null> {
+export async function tryRemote(ctx: GateCtx, short: string, play: (exec: (cmd: string) => Promise<Ran>, emit: (line: string) => void) => Promise<{ code: number; summary: string }>): Promise<number | null> {
   const { repo, sha, config, out } = ctx;
   const { host, install, refs } = config.gate ?? {};
   if (!host) return null;
@@ -30,7 +30,7 @@ export async function tryRemote(ctx: GateCtx, short: string, replayReason: strin
   const gate = opened.gate;
   out(`verify --gate ${short} : porte jouée sur l'hôte ${host} (sha ${short}, ${gate.cache})`);
   // Les lignes des étapes sont tenues jusqu'au bout : une connexion perdue en cours de porte la fait rejouer en local, les ✓ de l'hôte ne seraient pas ceux du verdict.
-  const lines: string[] = [replayReason];
+  const lines: string[] = [];
   try {
     const { code, summary } = await play(async (cmd) => {
       const r = await gate.run(cmd, timeout);

@@ -5418,6 +5418,7 @@ lots:
     estimate: 1
     created: 2026-11-30
     started: 2026-11-30
+    review: { date: 2026-11-30, verdict: "non conforme : M1 RELEASE_NOTES.md fusionné par union par défaut → une entrée de lot part sous une version publiée sans conflit (scripts/regeneration.mjs:86) ; m1 aucune ligne de journal quand l'union garde deux versions d'une même ligne ; rapport tmp/lead/revue-L970.md", commit: 19c26f288d0171d5d30816b56ab599e622d6318f }
   - id: L971
     title: "Seuil de coût avant l'escalade vers Fable (avis pro D-30 du 30-11 : 21 runs escaladés = 26 % de la dépense pour 8 % des runs ; L213 286 $ en 7 runs) : au-delà d'un plafond par lot, rendre au lead au lieu d'escalader — mesure : part de la dépense en escalade, lots rendus"
     status: todo

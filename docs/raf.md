@@ -191,7 +191,9 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   same way (L910, issue #74: a `D-<n>.json` left untracked made the fast-forward of the next run fail), their files alone
   (`{lot}`: their D-n; default `plan: D-4 registre des demandes écrit depuis le plan en attente`); an entry the lead had
   already modified without committing it is written but not taken. A plan the lead had already modified without
-  committing it is not taken either: the writes are applied and the last line says the plan is left to commit with them.
+  committing it is not taken either: the writes are applied and, when a played write changed it, the last line says the
+  plan is modified and left to commit with them (L954: writes that only touch the register, committed, leave that plan as it
+  was, and the last line says « chacune commitée »).
   A commit refused by a hook of the project stops the application after that write: it stays in the tree, to commit,
   the writes after it stay pending, and the last line names the refused commit.
 - `raf attente` lists the pending writes; `raf attente appliquer` plays them in order (refused while they are held). The

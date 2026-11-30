@@ -4554,18 +4554,20 @@ lots:
     finished: 2026-11-30
   - id: L852
     title: "Retrait des vagues R3, après R2 : réécrire les 892 cas de test mixtes sans montage de vague (docs/etudes/retrait-vagues.md §4, mesure de fin au tableau)"
-    status: doing
+    status: done
     estimate: 0.5
     created: 2026-11-25
     started: 2026-11-30
-    review: { date: 2026-11-30, verdict: "non conforme (tmp/lead/revue-L852.md) : 1 majeur, bords vivants de reglesDuLotPourBrief sans test ; 2 mineurs (calcul mort dans accept-regles.ts, 7 fichiers de test et non 8)", commit: 3051e9d2af98db7c379a919f21b1b8b9b2718fc8 }
+    review: { date: 2026-11-30, verdict: "conforme (re-revue tmp/lead/revue-L852.md : constats 1 à 3 levés, mutations rejouées)", commit: f44567af1477786c0e4490e69d55ad72d42ea1ae }
+    finished: 2026-11-30
   - id: L853
     title: "Retrait des vagues R4, après R3 : gardes de vague du second ordre (deliver, pre-push, spec reseal/green, raf done, lead tour…) ; créneaux = plafond − lead hold − cadence run, la ligne de lead tour suffit (Q2 du pro) (docs/etudes/retrait-vagues.md §4, mesure de fin au tableau)"
-    status: todo
+    status: doing
     estimate: 0.5
     created: 2026-11-25
     notes:
       - { date: 2026-11-30, text: "30-11 (revue de L852) : v2/src/bench/charge.ts:10 cite registerWave (supprimée) ; peakContext de src/orchestrate/state.ts:49 sans lecteur ni écrivain (pour R5)" }
+    started: 2026-11-30
   - id: L854
     title: "Retrait des vagues R5, après R4 : rebrancher cadence-inspector et l'en-tête perf (perf, corrections, inspect) sur les journaux de cadence run (Q4 du pro) (docs/etudes/retrait-vagues.md §4, mesure de fin au tableau)"
     status: todo

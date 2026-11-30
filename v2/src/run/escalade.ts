@@ -10,13 +10,14 @@ import { parseArgs } from 'node:util';
 import { parse } from 'yaml';
 import { PLAN_EN_ATTENTE } from '../../../scripts/arbre-non-commite.mjs';
 import { OPTIONS_RAF } from '../../../scripts/options-raf.mjs';
+import { departAuPlafond, type Plafond } from '../../../scripts/plafond-escalade.mjs'; // L971 : plafond de coût du lot avant Fable
 
 export const PASSE_FABLE = 3;
 export const REVUES_FABLE = 2;
 /** `en_attente` : lue dans le plan en attente au lancement, pas encore appliquée au plan (L748). */
 export interface Revue { date: string; verdict: string; commit?: string | null; en_attente?: boolean }
 /** Ce que l'état d'un run garde pour l'aiguillage (sous-ensemble de Etat, run.ts). */
-export interface RunDuLot { id: string; repo: string; lot?: string; etat: string; debut?: string; corrections?: unknown[]; correction_revue?: boolean; revue?: Revue }
+export interface RunDuLot { id: string; repo: string; lot?: string; etat: string; debut?: string; corrections?: unknown[]; correction_revue?: boolean; revue?: Revue; cout_usd?: number }
 /** Une session du run : ce qu'elle a fait, sur quel modèle, et pourquoi ce modèle. L756 (issue #61) : `id_modele`, l'identifiant exact que la session
  * a dit utiliser (system/init de sa sortie, ex. claude-fable-5-2), jamais l'alias demandé ; absent tant qu'elle n'a rien rendu, ou si sa sortie ne le dit pas. */
 export interface Passe { quoi: string; modele: string; raison: string; id_modele?: string }
@@ -93,13 +94,14 @@ export function revueApresIntegre(runs: RunDuLot[], revue?: Revue): boolean {
   return !runs.some((r) => (r.debut ?? '') <= integre && r.revue && cle(r.revue) === cle(revue));
 }
 
-export interface Depart { modele: string; raison: string; correctionRevue: boolean; correctionsAvant: number; revue?: Revue }
+/** L971 : `plafond`, l'escalade refusée au plafond de coût du lot ; `rendu` : modèle par défaut, le run ne lance aucune session (scripts/plafond-escalade.mjs). */
+export interface Depart { modele: string; raison: string; correctionRevue: boolean; correctionsAvant: number; revue?: Revue; plafond?: Plafond; rendu?: boolean }
 /**
  * Le modèle de la première session. `choisi` : celui de --modele, de CADENCE_RUN_MODELE ou du défaut, avec sa source. Sans lot, rien ne se compte.
  * Un run relancé sur une revue non conforme postérieure au dernier run intégré du lot est une passe de correction (après revue) ; à la 3e, ou dès deux
- * revues non conformes, Fable.
+ * revues non conformes, Fable — sauf au plafond de coût du lot (L971, `plafond` : run.escalationCostCap ; null : aucun).
  */
-export function modeleDeDepart(choisi: { modele: string; raison: string }, lot: string | undefined, runs: RunDuLot[], plan: RevuesDuPlan): Depart {
+export function modeleDeDepart(choisi: { modele: string; raison: string }, lot: string | undefined, runs: RunDuLot[], plan: RevuesDuPlan, plafond: number | null = null): Depart {
   if (!lot) return { ...choisi, correctionRevue: false, correctionsAvant: 0 };
   const revue = plan.revue && nonConforme(plan.revue.verdict) ? plan.revue : undefined;
   const correctionRevue = revueApresIntegre(runs, revue);
@@ -107,11 +109,13 @@ export function modeleDeDepart(choisi: { modele: string; raison: string }, lot: 
   const revues = revuesNonConformes(runs, revue, plan.precedentes);
   const d = { correctionRevue, correctionsAvant: avant, ...(revue ? { revue } : {}) };
   if (choisi.modele === 'fable') return { ...choisi, ...d };
-  if (revues.length >= REVUES_FABLE) return { modele: 'fable', raison: `${revues.length} revues non conformes du lot ${lot} (${revues.map((r) => `${r.date}${r.en_attente ? ' en attente' : ''}`).join(', ')})`, ...d };
-  if (correctionRevue && avant + 1 >= PASSE_FABLE) return { modele: 'fable', raison: `${avant + 1}e passe de correction du lot ${lot}`, ...d };
-  const plusDe = plan.erreur ? ` ; revues non comptées : ${plan.erreur}` : '';
-  return { ...choisi, raison: `${choisi.raison}${plusDe}`, ...d };
+  const escalade = revues.length >= REVUES_FABLE ? `${revues.length} revues non conformes du lot ${lot} (${revues.map((r) => `${r.date}${r.en_attente ? ' en attente' : ''}`).join(', ')})`
+    : correctionRevue && avant + 1 >= PASSE_FABLE ? `${avant + 1}e passe de correction du lot ${lot}` : null;
+  return departAuPlafond(choisi, escalade, d, { plafond, runs, erreur: plan.erreur });
 }
+/** Le départ d'un run du lot `lot` : ses runs précédents (états de `dossier`) et la revue du plan (raf `raf`) ; sans lot, rien ne se compte. */
+export const departDuLot = (choisi: { modele: string; raison: string }, lot: string | undefined, l: { dossier: string; repo: string; id: string; raf: string; plafond: number | null }) =>
+  modeleDeDepart(choisi, lot, lot ? runsDuLot(l.dossier, l.repo, lot, l.id) : [], lot ? revueDuPlan(l.repo, lot, l.raf) : {}, l.plafond);
 
 /** Le numéro, parmi les passes de correction du lot, de la dernière correction de porte rouge ouverte (ou de la correction après revue s'il n'y en a pas). */
 export const numeroCorrection = (e: { corrections_avant?: number; correction_revue?: boolean; corrections?: unknown[] }) =>

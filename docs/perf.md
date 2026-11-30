@@ -44,7 +44,7 @@ current window, with at least 10 classified passes) is flagged by a `⚠` even w
 - **Review findings set aside by L622 and L646** (L638). Under the section « Revues : constats écartés », for the current window: `constats de revue écartés par L622 et L646 : n sur m (p % ; précédente q %)`, then one line per wave `<wave> : n sur m (p %)`. A minor that repeats one the previous review had noted (L646) is kept as `ecarte-deja-note`: it is read in `constatsRevue` and counted in `n` with `ecarte-inchange` (L649: a reworded repeat is recognised by file and line, or file and `classe`). Each review step of a lot now keeps `constatsRevue` in its state: for every finding of the report its `texte`, `gravite`, `rang` (the rank L622 read the mark with: a narrowed lot counts the mark from rank 2) and `decision` (`compte`, `ecarte-inchange` = a major marked `inchange: true` set aside by L622, or `ecarte-hors-regle` = an out-of-rule probe expectation, L625). The rate counts `ecarte-inchange` and `ecarte-deja-note` over all kept findings of the rendered lots; steps written before L638 keep nothing and are not counted, and nothing is printed without a kept finding. In `--json`: `ecartes` (`{ current, previous }`, each `{ constats, ecartes, taux, vagues: [{ wave, constats, ecartes, taux }] }`, `taux` null without finding). A high rate does not say which rule played: read `decision` in the findings of the steps, `ecarte-inchange` for L622 (a mark that sets aside more than a reviewer would), `ecarte-deja-note` for L646 (minors repeated, which is the intended effect of L649).
 - **`--since date`** is an ISO date that ignores everything before that day in both windows (a wave created before that day is not read, even if its lots end after it); a window starting before it is *truncated* (its per-day rates divide by the days covered, no `⚠`).
   It is **not** the instant of `cadence corrections --since` (waves created strictly after).
-- **`--json`** prints one object `{ since, today, windows: { current, previous }, throughput, corrections, interventions, precheck, escalations, instables, ecartes, sources, tokens, lotMinutes, delays, durations, cost, quality, orphans, warnings }`; every indicator carries
+- **`--json`** prints one object `{ since, today, windows: { current, previous }, throughput, corrections, interventions, precheck, escalations, instables, ecartes, sources, tokens, lotMinutes, delays, durations, cost, quality, orphans, warnings, escaladeRuns }`; every indicator carries
   `{ current, previous, change, warn, twin, lots, note }` (`twin`: the path of its quality twin, e.g. `throughput.escaped`). Same values as the text.
 
 ## Lots made by `cadence run` (L795)
@@ -57,7 +57,7 @@ A folder is refused only when it has neither wave journal nor run state.
 
 - **One lot, one journal.** All finished runs of a lot make one lot journal, dated by the end of its last run. Its status is that of
   the last run: `integre` → ready, `porte-rouge`, `sans-commit`, `conflit`, `sans-porte`, `refus-integration`, `environnement-perime` →
-  handed back, `echec` → failed (a run closed by `--clore` from another state is handed back).
+  handed back, `plafond-cout` (L971) → handed back, `echec` → failed (a run closed by `--clore` from another state is handed back).
 - **A lot made both ways is counted once.** When the lot also has a wave journal, its runs are added to the latest one (their steps,
   their passes, the implement session) and that journal keeps its status when it was finished: a lot handed back by the wave and then
   finished by a run stays a handed-back lot, as `lots rendus terminés à la main` expects.
@@ -78,6 +78,13 @@ A folder is refused only when it has neither wave journal nor run state.
   for a lot made by run only; the `estimate` class still exists in `lotMinutes`. Nor does it record a pre-check, a model escalation,
   flaky tests or discarded review findings: when no wave journal is read, `precheck.verdicts`, `precheck.cost`, `escalations`,
   `instables` and `ecartes` are `null` in `--json` (not measured, never `0`) and their lines are not printed (L854).
+- **Escalation to Fable** (L971). Under « Escalade vers Fable (cadence run, L971) », for the current window (runs dated by their end):
+  `part de la dépense en escalade : 26 % (74.00 $ sur 285.00 $ ; 21 runs escaladés sur 260)` — the `cout_usd` of the runs where a
+  session played Fable for a reason of L726 (3rd correction pass, two non-compliant reviews; never `--modele`, `CADENCE_RUN_MODELE`
+  or the Opus limit) over the spending of all runs — then `lots rendus au lead pour plafond de coût (run.escalationCostCap) : n`, the
+  lots with a run stopped by the cap ([docs/config.md](config.md#cost-cap-before-fable-runescalationcostcap)). The cost is per run, not
+  per session: a run that switched to Fable mid-way counts whole. Nothing is printed without a run in the window; in `--json`:
+  `escaladeRuns: { current, previous }`, each `{ runs, depense, escalades, depenseEscalade, part, lotsPlafond }` or `null`.
 - **Sources.** Under `Débit`, when runs were read: `sources des lots rendus : vague n · cadence run m · les deux k` (current window,
   then the previous one); in `--json`, `sources: { current, previous }`, each `{ vague, run, both }`. It tells a slower flow from
   bigger lots made another way.

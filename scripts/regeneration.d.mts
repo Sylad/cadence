@@ -4,3 +4,5 @@ export interface SessionRun { parentClaudeMd: boolean; userClaudeMd: boolean; ke
 export function lireSessionRun(valeur: unknown, fichier: string): SessionRun;
 export const FICHIERS_UNION: string[];
 export function lireUnion(valeur: unknown, fichier: string): string[];
+export const PLAFOND_ESCALADE_DEFAUT: number;
+export function lirePlafondEscalade(valeur: unknown, fichier: string): number | null;

@@ -4,8 +4,8 @@
 // (v2/src/run/regenerer.ts) et par la validation de cadence.yaml (src/config.ts, readRunConfig) : un fichier que l'une accepte, l'autre l'accepte.
 // JavaScript sans dépendance, comme scripts/references.mjs : src et v2 l'importent hors de leur rootDir. Il lit la valeur déjà analysée (pas de yaml ici).
 
-const FORME = 'run: { purgeAfterDays: <jours>, worktreeOutside: <true|false>, regenerate: [{ command: <commande>, dir: <dossier du dépôt> }], fastGate: <true|{ command, dir, full }>, union: [<motif de chemin>], session: { parentClaudeMd, userClaudeMd, keepAgents, keepSkills, keepMcpServers } }';
-const CLES_RUN = ['purgeAfterDays', 'worktreeOutside', 'regenerate', 'fastGate', 'union', 'session']; // les clés de run: lues ailleurs : v2/src/run/purger.ts, v2/src/socle.ts ; fastGate : scripts/porte-rapide.mjs (L838) ; session : ici (L936), lue par v2/src/socle.ts ; union : ici (L970), lue par v2/src/run/union.ts
+const FORME = 'run: { purgeAfterDays: <jours>, worktreeOutside: <true|false>, regenerate: [{ command: <commande>, dir: <dossier du dépôt> }], fastGate: <true|{ command, dir, full }>, union: [<motif de chemin>], escalationCostCap: <dollars|false>, session: { parentClaudeMd, userClaudeMd, keepAgents, keepSkills, keepMcpServers } }';
+const CLES_RUN = ['purgeAfterDays', 'worktreeOutside', 'regenerate', 'fastGate', 'union', 'escalationCostCap', 'session']; // les clés de run: lues ailleurs : v2/src/run/purger.ts, v2/src/socle.ts ; fastGate : scripts/porte-rapide.mjs (L838) ; session : ici (L936), lue par v2/src/socle.ts ; union : ici (L970), lue par v2/src/run/union.ts ; escalationCostCap : ici (L971), lue par v2/src/run/plafond.ts
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const texte = (v) => typeof v === 'string' && v.trim() !== '';
 
@@ -29,6 +29,7 @@ export function lireRegeneration(valeur, fichier) {
     for (const k of Object.keys(valeur)) if (!CLES_RUN.includes(k)) throw new Error(`run.${k} inconnu (attendu : ${CLES_RUN.join(', ')})`);
     sessionRun(valeur.session);
     unionRun(valeur.union);
+    plafondRun(valeur.escalationCostCap);
     const r = valeur.regenerate;
     if (r == null) return [];
     if (!Array.isArray(r) || r.length === 0) throw new Error('run.regenerate : liste non vide de { command, dir } attendue');
@@ -105,6 +106,28 @@ export function lireUnion(valeur, fichier) {
   try {
     if (valeur != null && !estObjet(valeur)) throw new Error(`run doit être un objet ${FORME}`);
     return [...new Set([...FICHIERS_UNION, ...unionRun(valeur?.union)])];
+  } catch (e) {
+    throw new Error(`${fichier} : ${e.message}`);
+  }
+}
+
+// L971 (avis du compte pro, revue D-30 du 30-11) : au-delà de ce coût cumulé par lot (tous ses runs, en dollars de Claude Code), cadence run n'escalade
+// plus vers Fable (L726). Vécu : 21 runs escaladés = 26 % de la dépense pour 8 % des runs ; L213 du pro, 286 $ en 7 runs. Défaut 40 $ : un lot coûte
+// 1,5 à 5 $ en médiane (docs/etudes/2026-11-25-temps-lot-prod-et-tests.md), le plafond n'arrête que ceux qui ont déjà coûté dix fois plus. `false` : aucun plafond.
+export const PLAFOND_ESCALADE_DEFAUT = 40;
+function plafondRun(v) {
+  if (v == null) return PLAFOND_ESCALADE_DEFAUT;
+  if (v === false) return null;
+  if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0) throw new Error(`run.escalationCostCap : un montant en dollars, plus grand que 0, ou false (aucun plafond) attendu (reçu « ${String(v)} »)`);
+  return v;
+}
+
+/** `valeur` : ce que le YAML donne sous `run:`. Rend le plafond de coût d'un lot avant l'escalade vers Fable, en dollars (défaut sans la clé), null pour `false` ;
+ * une forme mal formée lève une Error `fichier : …`. */
+export function lirePlafondEscalade(valeur, fichier) {
+  try {
+    if (valeur != null && !estObjet(valeur)) throw new Error(`run doit être un objet ${FORME}`);
+    return plafondRun(valeur?.escalationCostCap);
   } catch (e) {
     throw new Error(`${fichier} : ${e.message}`);
   }

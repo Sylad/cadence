@@ -11,7 +11,8 @@ import { parse } from 'yaml';
 import { argsClaude, creerExecuteur, libererReglages, lire, OUTILS_INTERDITS, type Executeur } from '../bench/bras.js';
 import { ajouterSession, claudeVide } from '../bench/environnement.js';
 import { aiguiller, BRAS_COMPLET, BRAS_LEGER, chemin, modeleRun, referencesDuDepot } from './aiguillage.js';
-import { lignePasses, modeleDeDepart, modeleDit, numeroCorrection, PASSE_FABLE, revueDuPlan, runsDuLot, type Passe, type Revue } from './escalade.js';
+import { departDuLot, lignePasses, modeleDit, numeroCorrection, PASSE_FABLE, runsDuLot, type Passe, type Revue } from './escalade.js';
+import { champsDepart, correctionAuPlafond, plafondDuDepot, renduAuLancement, rougeARepondre, type Plafond } from '../../../scripts/plafond-escalade.mjs'; // L971 : plafond de coût du lot avant Fable
 import { heureLocale, nomLimite, reconnaitreQuota, type Quota } from './quota.js';
 import { causeSession } from '../trace.js';
 import { arreterGroupe, dansGroupe, dormir, type AvecGroupe } from '../processus.js';
@@ -46,7 +47,7 @@ export interface Conflit { cible: string; sur: string; fichiers: string[]; resol
  * `verte` : la porte rejouée après la correction, absente tant qu'elle n'a pas été rejouée. L842 : `commits` et `fichiers`, ce que ses sessions ont commité
  * (la mesure des passes « porte rouge » sans commit de code, scripts/passes-porte-rouge.mjs). */
 export interface Correction { rouge: string; message?: string; verte?: boolean; commits?: number; fichiers?: string[] }
-export type EtatRun = 'en-cours' | 'interrompu' | 'attente' | 'quota' | 'sans-commit' | 'echec' | 'conflit' | 'porte-rouge' | 'environnement-perime' | 'sans-porte' | 'refus-integration' | 'integre';
+export type EtatRun = 'en-cours' | 'interrompu' | 'attente' | 'quota' | 'sans-commit' | 'echec' | 'conflit' | 'porte-rouge' | 'environnement-perime' | 'sans-porte' | 'refus-integration' | 'integre' | 'plafond-cout';
 /** `rapport`, `rapport_tour`, `rapport_sans_marqueur`, `messages` : ../rapport.ts (EtatRapport, issues #57 et #58). */
 export interface Etat extends EtatRapport, AvecGroupe { id: string; repo: string; branche: string; cible: string; base: string; worktree: string; fichier: string; demande: string;
   pieces: string[]; taille: string; mode: 'complet' | 'leger'; modele?: string; acces_cluster: boolean; registre?: string; lot?: string; session: string; cout_usd: number;
@@ -54,6 +55,8 @@ export interface Etat extends EtatRapport, AvecGroupe { id: string; repo: string
   /** L726 (escalade.ts) : pourquoi `modele` ; le run est une correction après revue (un run du lot déjà intégré) ; passes de correction du lot avant ce run ;
    * revue non conforme du plan au lancement ; chaque session jouée, son modèle et pourquoi. */
   modele_raison?: string; correction_revue?: boolean; corrections_avant?: number; revue?: Revue; passes?: Passe[];
+  /** L971 (plafond.ts) : run.escalationCostCap lu au lancement (null : aucun) ; `plafond` : l'escalade refusée parce que le coût cumulé du lot l'atteignait. */
+  plafond_escalade?: number | null; plafond?: Plafond;
   /** L745 (clore.ts) : la tête du worktree à la fin d'un run non intégré (archivée par --clore, lue par --liste quand la branche est retirée) ; `clos` : posé par
    * --clore, avec ses archives et ce qui est resté (worktree non propre, branche) ; `force` : un état clos avant la 5e passe, sans preuve d'intégration. */
   tete?: string; /** Revue L764 r1 (M3) : la porte lue au commit du run quand elle diffère de celle de la cible, reprise au détail de l'état integre. */
@@ -250,18 +253,15 @@ const SUJET_CONFLIT = 'résolution du conflit au rebase';
 // dit et la porte rejouée ensuite sont AJOUTÉS à l'état (`corrections`) et au journal.
 const SUJET_CORRECTION = 'correction après porte rouge';
 /** Ouvre une correction ; une correction encore en attente de sa porte (reprise par --reponse) a été suivie d'une porte rouge : elle n'a pas rendu la porte verte.
- * L726 : à la 3e passe de correction du lot (celles des runs précédents du lot comprises), la session passe sur fable, la même session. */
-function ouvrirCorrection(e: Etat, rouge: string, out: (l: string) => void): void {
+ * L726 : à la 3e passe de correction du lot (celles des runs précédents du lot comprises), la session passe sur fable, la même session.
+ * L971 : sauf au-delà du plafond de coût du lot : le run ne relance pas la session (état plafond-cout, rend vrai) ; une réponse du lead (`parLead`) continue
+ * sans escalade, sur le modèle actuel. */
+function ouvrirCorrection(e: Etat, rouge: string, out: (l: string) => void, parLead = false): boolean {
   const c = e.corrections?.at(-1);
   if (c && c.verte === undefined) c.verte = false;
-  e.corrections = [...(e.corrections ?? []), { rouge }];
-  const n = numeroCorrection(e);
-  if (n >= PASSE_FABLE && e.modele !== 'fable') {
-    e.modele = 'fable';
-    e.modele_raison = `${n}e passe de correction${e.lot ? ` du lot ${e.lot}` : ''}`;
-    out(`${e.modele_raison} : bascule sur fable, même session`);
-  }
+  const rendu = correctionAuPlafond(e, rouge, out, { numero: numeroCorrection(e) + 1, passe: PASSE_FABLE, parLead, runs: () => (e.lot ? runsDuLot(dirname(e.fichier), e.repo, e.lot, e.id) : []) });
   sauver(e);
+  return rendu;
 }
 /** L726 : ce que fait une session, pour la ligne des modèles du rapport. */
 function quoiPasse(e: Etat, neuve: boolean, sujet?: string): string {
@@ -396,8 +396,8 @@ function suite(e: Etat, o: Opts): Etat {
       }
       // L781 (revue r1, m3) : un échec de régénération a sa propre correction, il ne prend pas celle de la porte
       if ((g && !g.ok ? rougesRegeneration++ : rouges++) === 1) { if (attendue) attendue.verte = false; e.etat = 'porte-rouge'; e.detail = p.sortie; return fin(e, o); }
+      if (ouvrirCorrection(e, p.sortie, o.out)) return fin(e, o); // L971 : plafond de coût du lot, la session n'est pas relancée sur Fable
       o.out(`porte rouge : reprise de la session pour corriger :\n${p.sortie}`);
-      ouvrirCorrection(e, p.sortie, o.out);
       if (!session(e, `La porte ${quelleSuite(e)} est rouge après ton travail :\n${p.sortie}\nCorrige la cause (sans affaiblir aucun test), commite, ${CONSIGNE_FINI}.`, o, false, SUJET_CORRECTION)) return fin(e, o);
     }
     let refus = integrer(e, br, cible, o.out), rejouer = false;
@@ -485,13 +485,14 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   if (a.registre && a.registre !== 'humaine') entreeCommitee(repo, a.registre);
   const id = a.id ?? nouvelIdRun();
   if (!ID_RUN.test(id)) throw new Error(`cadence run : id de run mal formé : ${id}`);
+  const runs = dossierRuns(repo), worktree = cheminWorktree(repo, runs, `${basename(repo)}-${id}`); // L705 (C1) : hors du dépôt avec run.worktreeOutside (run.session validé aussi, L936) ; état, verrou, journal dans runs
+  // L726 : Opus par défaut, Fable à la 3e passe de correction du lot ou après deux revues non conformes (runs précédents du lot, revue du plan au lancement) ;
+  // L971 : pas au-delà du plafond de coût du lot (run.escalationCostCap, refusé mal formé avant tout), le run est alors rendu au lead sans session
+  const plafond = plafondDuDepot(repo), depart = departDuLot({ modele: choisi, raison: a.modele ? a.modeleRaison ?? '--modele' : 'par défaut' }, a.lot, { dossier: runs, repo, id, raf: a.raf ?? RAF, plafond });
+  if (depart.rendu) return renduAuLancement({ id, repo, cible, base: git(repo, 'rev-parse', 'HEAD'), worktree, fichier: join(runs, `${basename(repo)}-${id}.json`), demande: a.demande, lot: a.lot, journal: a.journal }, depart, { sauver, out: a.out });
   if (a.lot) commiterStart(repo, a.lot, id, a.out); // L796 (3) : avant le worktree, qui part du commit
   // L722 : D-1.json modifié à la main pendant un run (13-11) a fait refuser l'intégration ; ce qui n'est pas commité au départ est nommé (lu avant le worktree).
   const sales = fichiersNonCommites(repo) ?? [];
-  const runs = dossierRuns(repo), worktree = cheminWorktree(repo, runs, `${basename(repo)}-${id}`); // L705 (C1) : hors du dépôt avec run.worktreeOutside (run.session validé aussi, L936) ; état, verrou, journal dans runs
-  // L726 : Opus par défaut, Fable à la 3e passe de correction du lot ou après deux revues non conformes (runs précédents du lot, revue du plan au lancement)
-  const depart = modeleDeDepart({ modele: choisi, raison: a.modele ? a.modeleRaison ?? '--modele' : 'par défaut' }, a.lot,
-    a.lot ? runsDuLot(runs, repo, a.lot, id) : [], a.lot ? revueDuPlan(repo, a.lot, a.raf ?? RAF) : {});
   const modele = depart.modele;
   mkdirSync(runs, { recursive: true });
   git(repo, 'worktree', 'add', '-q', '-b', `cadence/run-${id}`, worktree, 'HEAD');
@@ -502,8 +503,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   const e: Etat = { id, repo, branche: `cadence/run-${id}`, cible, base: git(worktree, 'rev-parse', 'HEAD'), worktree, fichier: join(runs, `${basename(repo)}-${id}.json`),
     demande: a.demande, pieces: aig.pieces.map((p) => chemin(worktree, p)), taille: a.taille ?? 'fonction', mode: aig.mode, modele, acces_cluster: cfg(worktree).o.prodAccess === true, registre: a.registre, ...(a.lot ? { lot: a.lot } : {}),
     ...(nommees.nommeSpec ? { spec_check: true } : {}), ...(visible ? { lot_visible: true } : {}),
-    modele_raison: depart.raison, ...(depart.correctionRevue ? { correction_revue: true } : {}), ...(depart.correctionsAvant ? { corrections_avant: depart.correctionsAvant } : {}),
-    ...(depart.revue ? { revue: depart.revue } : {}), ...(a.journal ? { journal: a.journal } : {}), session: crypto.randomUUID(), cout_usd: 0, etat: 'en-cours', detail: '', debut: new Date().toISOString() };
+    ...champsDepart(depart, plafond), ...(a.journal ? { journal: a.journal } : {}), session: crypto.randomUUID(), cout_usd: 0, etat: 'en-cours', detail: '', debut: new Date().toISOString() };
   sauver(e);
   verrouiller(e);
   a.out(`cadence run ${id} : session ${modeleDit(modele, depart.raison)} en mode ${aig.mode} (${aig.raison}) dans ${worktree}${aig.migration ? ` ; cadence.yaml : ${aig.migration}` : ''}`);
@@ -530,7 +530,9 @@ export function repondreRun(id: string, repo: string, reponse: string, o: Opts):
     if (e.etat === 'integre') throw new Error(`cadence run : ${id} est déjà intégré`);
     // Revue L745 (M2) : un run clos n'a plus sa branche ; la session partirait pour rien et réécrirait son état
     if (e.clos) throw new Error(`cadence run : ${id} est clos (--clore) le ${e.clos.date.slice(0, 10)} : sa branche est retirée, son travail archivé (cadence run --archives), rien à reprendre ; une suite : cadence run "<demande>"`);
-    if (e.etat === 'porte-rouge') ouvrirCorrection(e, e.detail, o.out); // L724 : la réponse du lead à une porte rouge est une correction, pas le travail
+    // L724 : la réponse du lead à une porte rouge est une correction ; L971 : de même au plafond de coût, sans escalade
+    const rouge = rougeARepondre(e);
+    if (rouge !== undefined) ouvrirCorrection(e, rouge, o.out, true);
     e.etat = 'en-cours'; delete e.quota; sauver(e); // L709 : un run interrompu reprend la même session (son id est dans l'état dès le lancement), même worktree
     return attendreQuota(tenu(e, o, () => (session(e, `${coupe}Réponse de Sylvain : ${reponse}`, o, false, sujetEnCours(e)) ? suite(e, o) : fin(e, o))), o);
   } finally { rendreVerrou(fichierVerrou(f)); }

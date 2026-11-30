@@ -189,6 +189,31 @@ les deux versions gardées sans conflit, fichiers : … — à relire (L970) »)
 fragment instead. A pattern with a space, a quote, `..`, or starting with `!` or `#`, is refused by `cadence run` and by the gate that
 validates `cadence.yaml`.
 
+## Cost cap before Fable: `run.escalationCostCap`
+
+`cadence run` moves a lot to Fable on its own at the 3rd correction pass or after two non-compliant reviews (L726). On the pro account
+on 30-11, 21 escalated runs made 26 % of the spending for 8 % of the runs, and one lot cost 286 $ in 7 runs. Above a cap on the cost of
+the lot, summed over **all its runs** (the `cout_usd` of every run state of the lot in `.cadence-run/`, the current run included),
+the run no longer escalates (L971):
+
+```yaml
+run:
+  escalationCostCap: 40     # dollars, the default; false: no cap
+```
+
+- **At launch**, with the default model: no session, no worktree, no branch. The run ends in state `plafond-cout`, and its line says
+  the cumulated cost, the cap and the refused escalation (« plafond de coût du lot L12 atteint (L971) : 52.10 $ cumulés sur 6 runs ≥
+  40.00 $ (run.escalationCostCap) : escalade vers Fable refusée (2 revues non conformes du lot L12 (…)) ; aucune session lancée »).
+  The lead decides: `--modele opus` (no escalation) or `--modele fable` (an explicit choice is never refused), or a higher cap.
+  With an explicit `--modele opus`, the run plays on Opus and its launch line says the escalation was not made.
+- **During a run**, at the 3rd red-gate correction: the session is not resumed on Fable; the run ends in `plafond-cout`, worktree kept,
+  with the red gate in its detail. `cadence run --reponse <id> "<instruction>"` resumes the correction on the current model.
+- Under the cap, the escalation happens as before. A lot with no past run costs 0 $ and is never blocked. The default, 40 $, is about
+  ten times the median cost of a lot (1.5 to 5 $ per project, study of 25-11 in `docs/etudes/2026-11-25-temps-lot-prod-et-tests.md`). A value that is not
+  a positive number or `false` is refused by `cadence run` before its worktree and by the gate that validates `cadence.yaml`.
+
+`cadence perf` gives the share of the spending in escalation and the lots handed back for the cap ([docs/perf.md](perf.md)).
+
 ## Session base of a run: `run.session`
 
 Each session of `cadence run` keeps from the user's Claude Code configuration only what a run uses (L936). By default its `--settings`

@@ -33,6 +33,8 @@
     "scripts/references.d.mts",
     "scripts/regeneration.mjs",
     "scripts/regeneration.d.mts",
+    "scripts/plafond-escalade.mjs",
+    "scripts/plafond-escalade.d.mts",
     "scripts/analyse.mjs",
     "scripts/analyse.d.mts",
     "scripts/ecriture.mjs",

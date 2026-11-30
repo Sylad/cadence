@@ -811,7 +811,7 @@ describe('cadence perf — sortie, erreurs, lecture seule', () => {
     const r = await cad(c.root, '--json');
     expect(r.out).toHaveLength(1);
     const data = JSON.parse(r.out[0]!);
-    expect(Object.keys(data)).toEqual(['since', 'today', 'windows', 'throughput', 'corrections', 'interventions', 'precheck', 'escalations', 'instables', 'ecartes', 'tokens', 'lotMinutes', 'delays', 'durations', 'cost', 'quality', 'orphans', 'warnings']);
+    expect(Object.keys(data)).toEqual(['since', 'today', 'windows', 'throughput', 'corrections', 'interventions', 'precheck', 'escalations', 'instables', 'ecartes', 'tokens', 'lotMinutes', 'delays', 'durations', 'cost', 'quality', 'orphans', 'warnings', 'escaladeRuns']); // L971 : escaladeRuns, posée par readPerf après le calcul
     expect(data.today).toBe(TODAY);
   });
 

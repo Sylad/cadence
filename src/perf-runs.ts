@@ -22,10 +22,13 @@ interface RunState {
   /** La revue non conforme du plan au lancement d'un run de correction (L726) : son verdict est le constat de la passe `revue`. */
   revue?: { verdict?: string };
   corrections?: unknown[];
-  passes?: { quoi?: string; modele?: string }[];
+  passes?: { quoi?: string; modele?: string; raison?: string }[];
+  modele_raison?: string;
   /** Chaque porte jouée, son issue et sa durée (L838), lues par `cadence inspect`. */
   portes?: { ok: boolean; duree_s: number }[];
   lot_visible?: boolean;
+  /** L971 : l'escalade vers Fable refusée au plafond de coût du lot ; `au_lancement` : aucune session lancée. */
+  plafond?: { au_lancement?: boolean };
   clos?: { date?: string };
   /** Fin du run : la date de dernière écriture du fichier (le run écrit son état final en dernier, `sauver` de `fin`) ; absente pour un run clos, que --clore a réécrit plus tard. */
   fin?: string;
@@ -48,6 +51,7 @@ const STATUS: Record<string, string> = {
   'sans-porte': 'handed-back',
   'refus-integration': 'handed-back',
   'environnement-perime': 'handed-back',
+  'plafond-cout': 'handed-back',
   echec: 'failed',
 };
 /** Les fins où la session a commité un travail (la porte l'a jugé, ou l'intégration l'a tenté) : l'équivalent d'une étape implement aboutie. */
@@ -157,7 +161,7 @@ function runJournal(project: string, lot: string, states: RunState[], planLot?: 
   if (visible && planLot?.ux) steps.push({ n: steps.length + 1, kind: 'ux', status: 'ok' });
   return {
     wave: RUN_WAVE, waveCreated: runs[0].debut, waveReadable: true, decisions: [], project, lot, visible, small: false,
-    status: statusOf(runs.at(-1)!)!, steps, implemented: runs.some((s) => IMPLEMENTED.has(s.etat)), passes: runs.flatMap((s) => runPasses(s, project, lot, visible)),
+    status: statusOf(runs.at(-1)!)!, steps, implemented: runs.some((s) => IMPLEMENTED.has(s.etat) || (s.etat === 'plafond-cout' && !s.plafond?.au_lancement)), passes: runs.flatMap((s) => runPasses(s, project, lot, visible)),
   };
 }
 

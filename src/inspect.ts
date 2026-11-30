@@ -111,6 +111,7 @@ const RENDUS: Record<string, { cause: string; level: Level }> = {
   'sans-commit': { cause: 'run sans commit', level: 'commit' },
   'sans-porte': { cause: 'run sans porte', level: 'porte' },
   'environnement-perime': { cause: 'environnement périmé', level: null },
+  'plafond-cout': { cause: 'plafond de coût du lot (L971)', level: null },
   echec: { cause: 'échec du run', level: null },
 };
 
@@ -124,7 +125,7 @@ const runDay = (s: ProjectRun): string | null => {
   const t = endOf(s);
   return t === null ? null : toDay(new Date(t));
 };
-const FINIS = new Set(['integre', 'porte-rouge', 'sans-commit', 'conflit', 'sans-porte', 'refus-integration', 'environnement-perime', 'echec']);
+const FINIS = new Set(['integre', 'porte-rouge', 'sans-commit', 'conflit', 'sans-porte', 'refus-integration', 'environnement-perime', 'plafond-cout', 'echec']);
 
 /** Les pertes d'un run fini : ses portes rouges, puis sa fin quand elle n'est pas une intégration (le temps du run, que le lead doit reprendre), ou sa correction après revue. */
 function lossesOfRun(lot: string, s: ProjectRun, minutes: number): Loss[] {

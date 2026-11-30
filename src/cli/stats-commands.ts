@@ -12,6 +12,7 @@ import { readRunStates, runJournals, runsBetween } from '../perf-runs.js';
 import { renderInspection } from '../inspect.js';
 import { inspectFolder } from '../inspect-read.js';
 import { readPerf } from '../perf-read.js';
+import { escaladeLines } from '../perf-escalade.js';
 import { readPerfSettings, type PerfConfig } from '../perf-config.js';
 import { estimateRollout, readRollout, renderRolloutCost, rolloutPrice, rolloutWarnings } from '../cost-estimate.js';
 import { type Io } from './context.js';
@@ -88,7 +89,7 @@ export function perf(rest: string[], values: { since?: string; json?: boolean },
     const parent = resolve(io.cwd, rest[0] ?? '.');
     const result = read(parent, today, values.since, io.err);
     if (values.json) io.out(JSON.stringify(result, null, 2));
-    else for (const l of renderPerf(result)) io.out(l);
+    else for (const l of [...renderPerf(result), ...escaladeLines(result.escaladeRuns)]) io.out(l); // L971 : la mesure de l'escalade vers Fable, à la fin
     return 0;
   } catch (e) {
     if (!(e instanceof RafError)) throw e;

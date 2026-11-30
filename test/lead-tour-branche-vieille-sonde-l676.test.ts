@@ -32,7 +32,7 @@ function repoWithBranch(opts: { lot?: string; createdMsAgo: number; commits: num
 }
 
 describe('lead tour — branche vieille, données réelles (L676)', () => {
-  it('R2 — une vraie branche de lot de 3 j avec 2 commits : le tour lit ses worktrees et marque ⚠ avec les deux gestes', () => {
+  it('R2 — une vraie branche de lot de 3 j avec 2 commits : le tour lit ses worktrees et marque ⚠ avec le geste reprendre', () => {
     const dir = repoWithBranch({ lot: 'demo:L1', createdMsAgo: 72 * H, commits: 2 });
     const lines = tourStaleBranchLines([tourRow(dir, '2026-11-07')], Date.now());
     expect(lines).toHaveLength(1);
@@ -48,21 +48,15 @@ describe('lead tour — branche vieille, données réelles (L676)', () => {
     const dir = repoWithBranch({ lot: 'demo:L1', createdMsAgo: 47 * H, commits: 1 });
     expect(tourStaleBranchLines([tourRow(dir, '2026-11-07')], Date.now())).toEqual([]);
   });
-  it('R2 — une vraie branche à 3 j dont le lot est rendu à l\'intégration dans sa vague : le ⚠ propose --integrate', () => {
-    const dir = repoWithBranch({ lot: 'demo:L1', createdMsAgo: 72 * H, commits: 1 });
-    const store = new RunStore(dir, '2026-11-01-0800');
-    store.writeLot({ project: 'demo', lot: 'L1', repo: dir, status: 'handed-back', next: 'integrate' } as never);
-    const [line] = tourStaleBranchLines([tourRow(dir, '2026-11-07')], Date.now());
-    expect(line).toContain('intégrer : cadence orchestrate --resume --wave 2026-11-01-0800 --integrate demo:L1');
-  });
-  it('R2 — vague lancée du dossier parent (son état sous <parent>/.cadence/runs, pas sous le dépôt) : le ⚠ propose --integrate', () => {
+  it('L854 — un état de vague qui rend le lot à l\'intégration (dans le dépôt ou le dossier parent) ne fait plus proposer --integrate', () => {
     const parent = tempDir();
     const dir = repoWithBranch({ lot: 'demo:L1', createdMsAgo: 72 * H, commits: 1, parent });
-    new RunStore(parent, '2026-11-01-0800').writeLot({ project: 'demo', lot: 'L1', repo: dir, status: 'handed-back', next: 'integrate' } as never);
+    for (const launch of [dir, parent]) new RunStore(launch, '2026-11-01-0800').writeLot({ project: 'demo', lot: 'L1', repo: dir, status: 'handed-back', next: 'integrate' } as never);
     const row = tourRow(dir, '2026-11-07');
-    expect(row.branchGestures?.['cadence/2026-11-01-0800/demo--L1']?.integrable).toBe(true);
+    expect(row.branchGestures?.['cadence/2026-11-01-0800/demo--L1']).toEqual({ stale: null });
     const [line] = tourStaleBranchLines([row], Date.now());
-    expect(line).toContain('intégrer : cadence orchestrate --resume --wave 2026-11-01-0800 --integrate demo:L1');
+    expect(line).not.toContain('--integrate');
+    expect(line).toContain('reprendre : cadence orchestrate demo:L1');
   });
   it('R2 — une vraie branche à 3 j en conflit avec main : la ligne dit la péremption et que la reprise rebase puis rend le lot si le rebase échoue', () => {
     const dir = repoWithBranch({ lot: 'demo:L1', createdMsAgo: 72 * H, commits: 1 });

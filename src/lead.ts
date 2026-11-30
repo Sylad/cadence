@@ -20,8 +20,6 @@ import { ciGapsField, ciParityText, type CiGap } from './orchestrate/ci-parity.j
 import { noTestGate, noTestText, type NoTestGate } from './orchestrate/no-test.js';
 import { unpublishedField, unpublishedLine, type Unpublished } from './unpublished.js';
 import { KEPT_TITLE, UNDECIDED_BRANCH_HOURS, ageText, branchStaleness, keptLine, keptTrees, staleRefusal, type KeptTree } from './orchestrate/worktree.js';
-import { RunStore } from './orchestrate/state.js';
-import { integrationHandBack } from './orchestrate/integration-vivante.js';
 
 /** Le bloc `lead:` du cadence.yaml du dossier parent (absent = `undefined`) ; un `lead` qui n'est pas une table est refusé en nommant `key`. */
 function readLeadBlock(parent: string, key: string, expected: string): { file: string; block: Record<string, unknown> } | undefined {
@@ -219,44 +217,17 @@ export function findProjects(parent: string, depth = 1): string[] {
   return found.sort();
 }
 
-/** Ce que le lead peut faire d'une branche gardée : `integrable` (le lot est rendu à l'intégration, ou corrigé et revu conforme : `--integrate` l'accepte) et `stale` (la péremption de la branche, L665 : la reprise tente d'abord un rebase, L676 ; null quand la branche n'est pas périmée). */
+/** Ce que le lead peut faire d'une branche gardée : `stale` (la péremption de la branche, L665 : la reprise tente d'abord un rebase, L676 ; null quand la branche n'est pas périmée).
+ * Le geste « intégrer », lu dans l'état de la vague, est retiré avec les vagues (L854). */
 export interface BranchGestures {
-  integrable: boolean;
   stale: string | null;
 }
 
-/**
- * Le dossier d'où la vague de la branche a été lancée (celui qui porte `.cadence/runs/<vague>`), ou null : une vague se lance du dépôt ou d'un dossier parent (L676). Le chemin du worktree
- * le dit quand il vit sous `<lancement>/.cadence/runs/<vague>/` ; sinon le dépôt et ses dossiers parents, du plus proche au plus loin.
- */
-function waveLaunchDir(root: string, t: Pick<KeptTree, 'wave' | 'dir'>): string | null {
-  const marker = `${sep}.cadence${sep}runs${sep}${t.wave}${sep}`;
-  const fromTree = t.dir && t.dir.includes(marker) ? [t.dir.slice(0, t.dir.indexOf(marker))] : [];
-  const up: string[] = [];
-  for (let d = root; up.length < 4; d = dirname(d)) {
-    up.push(d);
-    if (dirname(d) === d) break;
-  }
-  return [...fromTree, ...up].find((d) => existsSync(join(RunStore.runsDir(d), t.wave))) ?? null;
-}
-
-/** Les gestes de chaque branche gardée qui porte des commits non intégrés, lus sans rien écrire : l'état du lot dans sa vague, et l'âge de la branche (même seuil que `staleRefusal`). */
+/** Les gestes de chaque branche gardée qui porte des commits non intégrés, lus sans rien écrire : l'âge de la branche (même seuil que `staleRefusal`). */
 function branchGestures(root: string, trees: KeptTree[]): { branchGestures?: Record<string, BranchGestures> } {
   const out: Record<string, BranchGestures> = {};
   for (const t of trees.filter((x) => x.unintegrated > 0 && x.created > 0 && Date.now() - x.created > UNDECIDED_BRANCH_HOURS * 3600_000)) {
-    const age = branchStaleness(root, t.branch, t.base);
-    const stale = staleRefusal(age);
-    const [project, lot] = t.lot.split(':');
-    let integrable = false;
-    const launch = waveLaunchDir(root, t);
-    if (lot && launch) {
-      try {
-        const store = new RunStore(launch, t.wave);
-        const state = store.readLot(project, lot);
-        integrable = !!state && !!integrationHandBack(store, state);
-      } catch { /* état de vague illisible : aucun geste d'intégration proposé */ }
-    }
-    out[t.branch] = { integrable, stale };
+    out[t.branch] = { stale: staleRefusal(branchStaleness(root, t.branch, t.base)) };
   }
   return Object.keys(out).length ? { branchGestures: out } : {};
 }
@@ -390,7 +361,7 @@ export function tourUnpublishedLines(rows: TourRow[]): string[] {
 
 /**
  * Une ligne ⚠ par branche de lot gardée qui porte des commits non intégrés, créée il y a plus de `UNDECIDED_BRANCH_HOURS` h (L676). Les gestes ne sont proposés que s'ils valent :
- * intégrer (`--resume --wave <vague> --integrate`) quand le lot est rendu à l'intégration ou revu conforme (`branchGestures`), reprendre (relancer le lot) ; la reprise d'une branche périmée dit qu'elle tente d'abord un rebase
+ * reprendre (relancer le lot ; le geste « intégrer », lu dans l'état de la vague, est retiré avec les vagues, L854) ; la reprise d'une branche périmée dit qu'elle tente d'abord un rebase
  * (L665, L676), et sinon rend le lot sans session : la ligne propose alors de rebaser à la main ou de retirer la branche. Une date de création absente (0) n'en marque aucune ; un lot que la config git ne nomme pas
  * (`cadence-lot` absent : `lot` est le nom de la branche) n'a aucun geste.
  */
@@ -399,9 +370,8 @@ export function tourStaleBranchLines(rows: TourRow[], now = Date.now()): string[
     const head = `⚠ ${r.project} · ${t.lot} · branche créée il y a ${ageText(now - t.created)}, toujours non intégrée (${t.unintegrated} commit(s) non intégré(s))`;
     if (!t.lot.includes(':')) return `${head} · lot non identifié (config git sans cadence-lot) : intégrer ou retirer la branche ${t.branch} à la main`;
     const g = r.branchGestures?.[t.branch];
-    const integrate = g?.integrable ? [`intégrer : cadence orchestrate --resume --wave ${t.wave} --integrate ${t.lot}`] : [];
     const resume = g?.stale ? [`reprendre : cadence orchestrate ${t.lot} (${g.stale} ; la vague tente d'abord un rebase, et rend le lot sans session s'il échoue : alors rebaser à la main ou retirer la branche, cadence orchestrate --remove-worktree ${t.lot} --abandon-commits)`] : [`reprendre : cadence orchestrate ${t.lot}`];
-    return [head, ...integrate, ...resume].join(' · ');
+    return [head, ...resume].join(' · ');
   }));
 }
 

@@ -46,7 +46,6 @@ export interface StepState {
   started: string;
   ended?: string;
   tokens?: Tokens;
-  peakContext?: number | null;
   headBefore?: string;
   /** La réponse du lead était dans le brief de cette session (L406 : elle vaut raison d'une correction sans commit). */
   answered?: boolean;

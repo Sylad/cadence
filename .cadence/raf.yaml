@@ -4591,7 +4591,7 @@ lots:
     finished: 2026-11-30
   - id: L856
     title: "Retrait des vagues R7, après R5 et R6 : docs porte.md et acceptation.md ; garder ux-reviewer (maquette et conformité), retirer acceptance-writer, spec-writer, precheck-reader (Q3 du pro) ; publier en 3.0.0 (docs/etudes/retrait-vagues.md §4, mesure de fin au tableau)"
-    status: doing
+    status: done
     estimate: 0.5
     created: 2026-11-25
     notes:
@@ -4600,7 +4600,8 @@ lots:
       - { date: 2026-11-30, text: "L974 : docs/config.md:108 (run.regenerate) doit renvoyer vers plan.generated (docs/raf.md) ; deliver --sha couvert par le même prédicat mais sans test L974" }
       - { date: 2026-11-30, text: "demain : run de correction (3 majeurs, tmp/lead/revue-L856.md), re-revue, porte, push L978+L856, banc, 3.0.0" }
     started: 2026-11-30
-    review: { date: 2026-12-01, verdict: "conforme après r1 (7505d316) : 2 mineurs en suite — rapport tmp/lead/revue-L856.md", commit: 7505d316e8b044a85edec06a185a221dd156c7f7 }
+    review: { date: 2026-12-01, verdict: "conforme (lead) : aa3937fc, description du skill deliver ; 3 cas d'éval verts, porte verte", commit: aa3937fca949b8518a1ae79558fed47a07dcd499 }
+    finished: 2026-12-01
   - id: L857
     title: "cadence run : vérifier ou installer les dépendances du worktree contre le lockfile avant la porte (vécu codex L98 le 25-11 : node_modules du 20-11, antérieur à L94, eslint et tsc absents, porte rouge et une passe de correction perdue). Mesure : aucune porte rouge due à une dépendance absente."
     status: dropped
@@ -4873,12 +4874,13 @@ lots:
       - { date: 2026-11-26, text: "26-11 : maquette C (notifications) VALIDÉE par Sylvain (« Validée »). Pièces : ~/projects/developpeur/maquettes/cadence-L890/maquette-C.html et criteres.md (C1-C8). Après L888 (même pane)." }
   - id: L891
     title: "Revue UX de conformité qui converge : séparer « constat ou régression du lot » (bloque) de « défaut préexistant découvert » (proposé en lot à part, ne bloque pas), comme le code-reviewer. Vécu compte pro 26-11 : un lot d'écran à sa 4e revue de conformité, chaque tour trouvant un majeur antérieur au lot (« existing behaviour, not caused by <commits> »), ~1 h perdue par tour. Mesure : revues de conformité par lot visible (cible ≤ 2) et défauts préexistants versés en lots au lieu de bloquer."
-    status: todo
+    status: doing
     estimate: 1
     after: [ L874 ]
     created: 2026-11-26
     notes:
       - { date: 2026-11-30, text: "30-11, veille #78 rattrapée : CR-Bench (arXiv 2603.11078) — pousser un relecteur à trouver plus monte le rappel de 5,7 points et fait chuter le rapport signal/bruit de 5,11 à 1,95 ; Quickchat : le vérificateur du mode max contrôle qu'un défaut est réel, pas qu'il vient de la PR. Appui direct à « défaut préexistant = lot à part, ne bloque pas »." }
+    started: 2026-12-01
   - id: L892
     title: "Plusieurs lots en même temps dans un dépôt (D-38) : la skill lead interdit encore deux sessions dans un même dépôt (« Never two subagents in the same repository ») et le lead applique « un run maritime à la fois », alors que cadence run a déjà un worktree par lot. Le tour propose deux lots d'un même dépôt quand les fichiers qu'ils toucheront ne se recoupent pas (fichiers prévus par le plan ou par une lecture rapide), et le lead les lance ensemble ; un conflit à l'intégration reste rendu par refus-integration. Après L865 (#76, index.lock). Mesure : lots livrés par jour sur maritime et cadence avant et après, et nombre de refus-integration par conflit (cible : ≤ 1 sur 10 paires)."
     status: todo
@@ -5467,15 +5469,19 @@ lots:
     finished: 2026-11-30
   - id: L972
     title: "Une version stable de cadence par semaine au lieu d'une par jour (avis pro D-30 du 30-11 : 22 versions du 10 au 29-11) : canal stable hebdo pour le compte pro, correctifs bloquants à part — mesure : montées par semaine côté pro, incidents dus à une version"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-11-30
+    started: 2026-12-01
   - id: L973
     title: "cadence perf lancé dans un dépôt dit « aucun plan sous … » et rend n/d partout (avis pro D-30 du 30-11, non vérifié côté pro) : reproduire puis lire le plan du dépôt courant — mesure : perf utile dans chaque dépôt pro"
     status: doing
     estimate: 1
     created: 2026-11-30
     started: 2026-12-01
+    review: { date: 2026-12-01, verdict: "conforme : test rouge sans correctif (10/11), sortie du dossier parent identique — rapport tmp/lead/revue-L973.md", commit: null }
+    notes:
+      - { date: 2026-12-01, text: "revue : l'ordre dépôt puis dossier du cache des causes (perf-read.ts:76-77) n'a pas de test" }
   - id: L974
     title: "Pre-push : un commit qui ne touche que des fichiers générés après le verdict (Nouveautés et plan régénérés : frontend/public/nouveautes-data, plan-data, ou les chemins déclarés comme générés) ne doit pas compter comme un commit de lot sans revue. Vécu 2 fois le 30-11 sur finance (L203 f880ddb, L204 87cfa8b) : push refusé, verdict à reposer à la main. Mesure : plus aucun refus de push sur un commit de fichiers générés seuls."
     status: done
@@ -5508,6 +5514,9 @@ lots:
     estimate: 1
     created: 2026-11-30
     started: 2026-12-01
+    review: { date: 2026-12-01, verdict: "conforme : 1 mineur en suite (clé retirée par main sur un fichier touché, faux rouge, jamais vert à tort) — rapport tmp/lead/revue-L977.md", commit: null }
+    tasks:
+      - { id: t1, title: "qualite-fusion : une clé d'un fichier existant que main a retirée (0) reste à la valeur du lot, d'où un faux rouge « base remonte 0 → 3 » ; plafonner à main[cle] ?? 0 quand ref.existe (scripts/qualite-fusion.mjs:22), avec un test", status: todo }
   - id: L978
     title: "Garde de push : un article multi-dépôt « L<n> <projet> » est jugé sur le L<n> du dépôt courant, pas sur celui du projet cité"
     status: done

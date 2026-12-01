@@ -90,9 +90,13 @@ export const argsClaude = (d: DefBras, clone: string, interdits = OUTILS_INTERDI
  * `zones` (L808) : en séquence, les règles de fuites de l'étape (reglesEtape), que le hook applique en plus de celles du banc.
  * Un bras `aiguillage` prend le brief et les réglages choisis par l'aiguillage, mais garde son nom et le modèle déclaré dans bras.yaml (L736). */
 export interface Garde { pieces: string[]; racine: string; zones?: { autorises: string[]; certains: string[] } }
-export function lancerBras(b: Banc, d: DefBras, clone: string, exec: Executeur, horloge = () => new Date(), garde: Garde = { pieces: [], racine: '' }, reprise?: Releve): Mesure {
+/** Le bras tel qu'il est lancé : aiguillage (brief, réglages, pièces), puis garde minimale (L967). L986 : le sceau d'une étape de séquence se prend sur ces réglages-là. */
+export function brasLance(b: Banc, d: DefBras, clone: string, garde: Garde): { d: DefBras; garde: Garde } {
   if (d.aiguillage) { const a = aiguiller(lireDemande(b), clone, garde.pieces.map((p) => relative(clone, p))); d = { ...a.bras, nom: d.nom, modele: d.modele, ...(d.suite ? { suite: d.suite } : {}) }; garde = { ...garde, pieces: a.pieces.map((p) => join(clone, p)) }; }
-  d = reglagesAuBanc(d); // L967
+  return { d: reglagesAuBanc(d), garde };
+}
+export function lancerBras(b: Banc, d: DefBras, clone: string, exec: Executeur, horloge = () => new Date(), garde: Garde = { pieces: [], racine: '' }, reprise?: Releve): Mesure {
+  ({ d, garde } = brasLance(b, d, clone, garde));
   const question = `${clone}.question.md`;
   const texte = readFileSync(d.brief, 'utf8').replaceAll('{{DEMANDE}}', lireDemande(b)).replaceAll('{{BASE}}', b.base).replaceAll('{{TAILLE}}', b.taille === 'retouche' ? 'retouche' : 'fonction'); // taille fixée par le gardien ; banc court sans retouche : fonction
   const brief = texte.replaceAll('{{CLONE}}', clone).replaceAll('{{QUESTION}}', question);

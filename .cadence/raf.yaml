@@ -5574,7 +5574,7 @@ lots:
     estimate: 1
     created: 2026-12-01
     started: 2026-12-01
-    review: { date: 2026-12-01, verdict: "non conforme : 2 majeurs (run de correction clôt toutes les sous-tâches sans preuve, noteAttente de --liste sans test) — tmp/lead/revue-L982.md", commit: 4bd4a31396d4b247cd4c05bd3026ab6326fb4336 }
+    review: { date: 2026-12-01, verdict: "conforme (re-revue r1 : 5 constats levés, chacun avec un test qui rougit quand on casse la règle) — tmp/lead/revue-L982.md", commit: 02872c94a138e5a15d024b890f1df18e85ff164c }
   - id: L983
     title: "Mode complet de cadence run : une pièce lue par cat (Bash, sans tube ni redirection) compte comme lecture entière pour le hook de lecture obligatoire, ou le brief complet dit « lis les pièces avec Read, cat ne compte pas » — vécu L721 (docs/mesures/relecture-hook-lecture-2026-12-01.md) : double lecture des pièces, cat puis Read. Mesure : Read d'une pièce après un cat de la même pièce à 0, jetons d'entrée du mode complet en baisse"
     status: todo

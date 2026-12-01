@@ -5,4 +5,5 @@ const d = [{ date: '2026-03-04T10:00:00Z', libelle: 'pain', montant: 2 }];
 assert.match(exportCsv(d), /pain;2$/);
 assert.match(exportCsv(d), /^2026-03-04;pain;2$/m);
 assert.equal(JSON.parse(exportJson(d))[0].libelle, 'pain');
+assert.match(exportCsv([{ libelle: 'x', montant: 1 }]), /^;x;1$/m);
 console.log('ok');

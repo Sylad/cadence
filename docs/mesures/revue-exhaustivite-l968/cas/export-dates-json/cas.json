@@ -3,5 +3,5 @@
   "titre": "Dates ISO 8601 (AAAA-MM-JJ) dans les exports, au lieu du format local",
   "message": "feat(B1): dates ISO 8601 dans l'export CSV",
   "sorte": "chemin-voisin",
-  "omission": { "fichier": "src/export-json.mjs", "indice": "export-json|exportJson" }
+  "omission": { "fichier": "src/export-json.mjs", "indice": "exportJson|JSON export|export JSON|toLocaleDateString" }
 }

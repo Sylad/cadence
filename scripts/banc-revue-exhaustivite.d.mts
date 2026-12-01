@@ -36,3 +36,5 @@ export function verdictDe(rapport: string): string;
 export function noter(cas: Cas, rapport: string): Note;
 export function resumer(resultats: Resultat[]): string;
 export function main(argv: string[]): string;
+export function planDuCas(cas: Cas): string;
+export function guillemets(s: string): string;

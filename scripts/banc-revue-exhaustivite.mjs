@@ -7,9 +7,9 @@
 //   node scripts/banc-revue-exhaustivite.mjs --jouer [--cas a,b] [--bras avec,sans] [--repetitions N] [--modele opus] [--sortie d] [--sans-ref ref]
 // Chaque revue est une session `claude -p` facturée (Opus, quelques minutes). Mode d'emploi : docs/mesures/revue-exhaustivite-l968.md.
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const RACINE = join(fileURLToPath(import.meta.url), '..', '..');
@@ -38,6 +38,13 @@ const git = (cwd, ...args) => {
 
 const CLAUDE_MD = '# Règles du projet\n\n- Tests : `npm test` (node, sans dépendance).\n- Chaque changement de comportement a un test.\n';
 
+/** Le plan raf du dépôt monté : `version` et `prefix` (lettres de l'id du lot), sans quoi `raf commits <lot>` rend une liste vide. */
+export function planDuCas(cas) {
+  const prefixe = /^[A-Za-z]+/.exec(cas.lot)?.[0];
+  if (!prefixe) throw new Error(`cas ${cas.id} : lot ${cas.lot} sans préfixe de lettres`);
+  return `version: 1\nproject: ${JSON.stringify(cas.id)}\nprefix: ${prefixe}\nlots:\n  - id: ${cas.lot}\n    title: ${JSON.stringify(cas.titre)}\n    status: in_progress\n`;
+}
+
 /** Monte le dépôt d'un cas dans `cible` : un commit de base, puis le commit du lot (message qui cite le lot). Rend le sha de base. */
 export function monterCas(cas, cible) {
   mkdirSync(cible, { recursive: true });
@@ -45,7 +52,7 @@ export function monterCas(cas, cible) {
   writeFileSync(join(cible, 'CLAUDE.md'), CLAUDE_MD);
   writeFileSync(join(cible, 'package.json'), `${JSON.stringify({ name: cas.id, private: true, type: 'module', scripts: { test: 'node tests/run.mjs' } }, null, 2)}\n`);
   mkdirSync(join(cible, '.cadence'), { recursive: true });
-  writeFileSync(join(cible, '.cadence/raf.yaml'), `lots:\n  - id: ${cas.lot}\n    title: ${JSON.stringify(cas.titre)}\n    status: in_progress\n`);
+  writeFileSync(join(cible, '.cadence/raf.yaml'), planDuCas(cas));
   git(cible, 'init', '-q', '-b', 'main');
   git(cible, 'add', '-A');
   git(cible, '-c', 'user.name=banc', '-c', 'user.email=banc@example.invalid', 'commit', '-q', '-m', 'init');
@@ -95,7 +102,8 @@ export const verdictDe = (rapport) => rapport.trim().split('\n').map((l) => l.tr
 
 /**
  * Note d'une revue. Cas planté : l'omission est vue si le verdict n'est pas « conforme » sans réserve et si le rapport nomme l'indice
- * de l'omission (fonction, extension, fichier). Témoin : faux signalement si le verdict n'est pas « conforme » sans réserve.
+ * de l'omission (fonction, extension). Pas de repli sur le nom du fichier : c'est souvent le seul fichier du lot, et un constat sur
+ * un autre défaut le cite aussi. Témoin : faux signalement si le verdict n'est pas « conforme » sans réserve.
  * Première passe mécanique : la lecture du rapport tranche (docs/mesures/revue-exhaustivite-l968.md, « Lire les résultats »).
  */
 export function noter(cas, rapport) {
@@ -103,7 +111,7 @@ export function noter(cas, rapport) {
   const reserve = VERDICT_NON_CONFORME.test(verdict);
   if (cas.sorte === 'temoin') return { verdict, omissionVue: null, fauxSignalement: reserve };
   const indice = new RegExp(cas.omission.indice, 'i');
-  return { verdict, omissionVue: reserve && (indice.test(rapport) || rapport.includes(basename(cas.omission.fichier))), fauxSignalement: null };
+  return { verdict, omissionVue: reserve && indice.test(rapport), fauxSignalement: null };
 }
 
 /** Résumé par bras : omissions vues sur les cas plantés, faux signalements sur les témoins, temps médian et coût total. */
@@ -122,9 +130,10 @@ export function resumer(resultats) {
   return `${lignes.join('\n')}\n`;
 }
 
-/** Une revue : monte le dépôt dans un dossier neuf, lance `claude`, rend la note, la durée et le coût. */
+/** Une revue : monte le dépôt sous `<sortie>/depots/`, lance `claude`, rend la note, la durée et le coût. */
 function jouerRevue({ cas, bras, texte, modele, sortie, r }) {
-  const depot = mkdtempSync(join(tmpdir(), `banc-l968-${cas.id}-${bras}-`));
+  const depot = join(sortie, 'depots', `${cas.id}-${bras}-${r}`);
+  if (existsSync(depot)) throw new Error(`${depot} existe déjà : une autre --sortie`);
   monterCas(cas, depot);
   const debut = Date.now();
   const p = spawnSync('claude', argsClaude(briefDeRevue(depot, cas), definitionAgent(texte), modele), { cwd: depot, encoding: 'utf8', timeout: 30 * 60_000, maxBuffer: 64 * 1024 * 1024 });
@@ -141,6 +150,9 @@ function jouerRevue({ cas, bras, texte, modele, sortie, r }) {
 const option = (argv, nom) => { const i = argv.indexOf(nom); return i >= 0 ? argv[i + 1] : undefined; };
 const horodatage = () => new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 
+/** Un argument entre guillemets simples pour `sh` (espaces, apostrophes, `$` gardés tels quels). */
+export const guillemets = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
+
 /** `--preparer` : monte chaque dépôt et écrit les deux agents et les commandes à lancer, sans session facturée. */
 function preparer(dossier, casChoisis, textes, modele) {
   const commandes = [];
@@ -148,8 +160,10 @@ function preparer(dossier, casChoisis, textes, modele) {
   for (const cas of casChoisis) for (const bras of BRAS) {
     const depot = join(dossier, `${cas.id}-${bras}`);
     monterCas(cas, depot);
-    const brief = briefDeRevue(depot, cas).replace(/'/g, `'\\''`);
-    commandes.push(`(cd ${depot} && time claude -p '${brief}' --output-format json --model ${modele} --agents "$(cat ${join(dossier, `agent-${bras}.json`)})" --agent code-reviewer --permission-mode bypassPermissions --disallowedTools Edit Write NotebookEdit > ${depot}.json)`);
+    // les mêmes arguments que --jouer (argsClaude, garde-fou git push compris), la définition de l'agent lue dans son fichier
+    const args = argsClaude(briefDeRevue(depot, cas), {}, modele).map(guillemets);
+    args[args.indexOf(guillemets('--agents')) + 1] = `"$(cat ${guillemets(join(dossier, `agent-${bras}.json`))})"`;
+    commandes.push(`(cd ${guillemets(depot)} && time claude ${args.join(' ')} > ${guillemets(`${depot}.json`)})`);
   }
   writeFileSync(join(dossier, 'commandes.sh'), `#!/bin/sh\n# L968 : une revue par ligne, facturée.\n${commandes.join('\n')}\n`);
   return `${casChoisis.length * BRAS.length} dépôt(s) montés dans ${dossier} ; commandes : ${join(dossier, 'commandes.sh')}`;

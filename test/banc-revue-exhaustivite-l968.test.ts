@@ -1,9 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { delimiter, join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
-  argsClaude, BRAS, briefDeRevue, definitionAgent, lireCas, main, MARQUE, monterCas, noter, resumer, textesDesBras, verdictDe,
+  argsClaude, BRAS, briefDeRevue, guillemets, planDuCas, definitionAgent, lireCas, main, MARQUE, monterCas, noter, resumer, textesDesBras, verdictDe,
   type Resultat,
 } from '../scripts/banc-revue-exhaustivite.mjs';
 import { tempDir } from './helpers.js';
@@ -15,6 +16,24 @@ const agent = readFileSync(join(root, 'agents/code-reviewer.md'), 'utf8');
 const git = (cwd: string, ...args: string[]) => spawnSync('git', args, { cwd, encoding: 'utf8' }).stdout.trim();
 const node = (cwd: string, ...args: string[]) => spawnSync(process.execPath, args, { cwd, encoding: 'utf8' }).status;
 const cas = lireCas();
+// raf présent : un exécutable `raf` dans le PATH (le test joue alors `raf commits`, sinon il est sauté).
+const rafPresent = (process.env.PATH ?? '').split(delimiter).some((d) => d && existsSync(join(d, 'raf')));
+
+// Un faux `claude` en tête du PATH : il note son dossier et ses arguments, et rend un rapport JSON comme `claude -p --output-format json`.
+const PATH_INITIAL = process.env.PATH;
+afterEach(() => { process.env.PATH = PATH_INITIAL; });
+function fauxClaude(): string {
+  const bin = tempDir();
+  const journal = join(bin, 'journal.jsonl');
+  writeFileSync(join(bin, 'claude'), `#!/usr/bin/env node
+require('node:fs').appendFileSync(${JSON.stringify(journal)}, JSON.stringify({ cwd: process.cwd(), args: process.argv.slice(2) }) + '\\n');
+console.log(JSON.stringify({ result: 'rien\\ncompliant', total_cost_usd: 0.01, num_turns: 1 }));
+`);
+  chmodSync(join(bin, 'claude'), 0o755);
+  process.env.PATH = `${bin}:${PATH_INITIAL}`;
+  return journal;
+}
+const lireJournal = (f: string) => readFileSync(f, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { cwd: string; args: string[] });
 
 describe('L968 — le brief du code-reviewer porte la liste exigence par exigence', () => {
   it('étape 6 : chaque exigence et ses voisins (chemins, types d\'entrée) trouvés par recherche, statut held / not held / no evidence avec file:line', () => {
@@ -62,6 +81,34 @@ describe('L968 — les cas du banc', () => {
     expect(existsSync(join(depot, 'CLAUDE.md'))).toBe(true);
     expect(git(depot, 'log', '--format=%s', '-E', `--grep=(^|[^[:alnum:]_/.-])${c.lot}($|[^[:alnum:]_.-])`)).toBe(c.message);
   });
+
+  it('le plan monté porte version: 1 et le préfixe des lettres du lot', () => {
+    for (const c of cas) {
+      const plan = planDuCas(c);
+      expect(plan, c.id).toMatch(/^version: 1$/m);
+      expect(plan, c.id).toMatch(new RegExp(`^prefix: ${c.lot.replace(/\d+$/, '')}$`, 'm'));
+    }
+  });
+
+  it.skipIf(!rafPresent).each(cas.map((c) => [c.id, c] as const))('%s : raf commits <lot> sort le commit du lot dans le dépôt monté', (_id, c) => {
+    const depot = tempDir();
+    monterCas(c, depot);
+    const r = spawnSync('raf', ['commits', c.lot], { cwd: depot, encoding: 'utf8' });
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toContain(git(depot, 'rev-parse', '--short', 'HEAD'));
+  });
+});
+
+describe('L968 — les témoins d\'export n\'ont pas de défaut non planté', () => {
+  it.each(['temoin-export-dates', 'export-dates-json'])('%s : une date absente ne lève pas RangeError', async (id) => {
+    const depot = tempDir();
+    monterCas(cas.find((c) => c.id === id)!, depot);
+    const { exportCsv } = await import(pathToFileURL(join(depot, 'src/export-csv.mjs')).href);
+    const { exportJson } = await import(pathToFileURL(join(depot, 'src/export-json.mjs')).href);
+    expect(() => exportCsv([{ libelle: 'x', montant: 1 }])).not.toThrow();
+    expect(() => exportJson([{ libelle: 'x', montant: 1 }])).not.toThrow();
+    expect(exportCsv([{ libelle: 'x', montant: 1 }, { date: 'pas une date', libelle: 'y', montant: 2 }])).toBe('date;libelle;montant\n;x;1\n;y;2');
+  });
 });
 
 describe('L968 — les deux bras et la note', () => {
@@ -99,6 +146,12 @@ describe('L968 — les deux bras et la note', () => {
     expect(noter(plante, '- not held: modifierDepense src/depenses.mjs:12\nnot compliant: 1 major').omissionVue).toBe(true);
     expect(noter(plante, 'tout est tenu, modifierDepense compris\ncompliant').omissionVue).toBe(false);
     expect(noter(plante, 'un autre défaut\nnot compliant: 1 major').omissionVue).toBe(false);
+    // le rapport cite le fichier de l'omission pour un autre défaut : pas d'omission vue sans l'indice du cas, pour chaque cas planté
+    for (const c of cas.filter((x) => x.omission)) {
+      const autre = `- ${c.omission!.fichier}:3 missing JSDoc on the exported function\nnot compliant: 1 major`;
+      expect(new RegExp(c.omission!.indice, 'i').test(autre), `${c.id} : l'indice ne doit pas être dans le rapport factice`).toBe(false);
+      expect(noter(c, autre).omissionVue, c.id).toBe(false);
+    }
     expect(noter(temoin, 'rien\ncompliant')).toEqual({ verdict: 'compliant', omissionVue: null, fauxSignalement: false });
     expect(noter(temoin, 'x\ncompliant after 1 fix').fauxSignalement).toBe(true);
   });
@@ -120,9 +173,45 @@ describe('L968 — les deux bras et la note', () => {
     const sortie = main(['--preparer', dossier, '--cas', 'silence-pull', '--sans-ref', marque ? `${marque}^` : 'HEAD']);
     expect(sortie).toContain('2 dépôt(s) montés');
     const commandes = readFileSync(join(dossier, 'commandes.sh'), 'utf8');
-    expect(commandes.match(/claude -p/g)).toHaveLength(2);
+    expect(commandes.match(/claude '-p'/g)).toHaveLength(2);
     expect(JSON.parse(readFileSync(join(dossier, 'agent-avec.json'), 'utf8'))['code-reviewer'].prompt).toContain(MARQUE);
     expect(JSON.parse(readFileSync(join(dossier, 'agent-sans.json'), 'utf8'))['code-reviewer'].prompt).not.toContain(MARQUE);
     expect(() => main(['--jouer', '--cas', 'inconnu'])).toThrow(/cas inconnu/);
+  });
+
+  it('--jouer monte ses dépôts sous --sortie, rien dans le dossier temporaire', () => {
+    const journal = fauxClaude();
+    const marque = git(root, 'log', '-1', '--format=%H', '-S', MARQUE, '--', 'agents/code-reviewer.md');
+    const sortie = join(tempDir(), 'sortie');
+    const tmp = process.env.TMPDIR ?? '/tmp';
+    const avant = existsSync(tmp) ? readdirSync(tmp).filter((n) => n.startsWith('banc-l968-')).length : 0;
+    main(['--jouer', '--cas', 'silence-pull', '--sortie', sortie, '--sans-ref', marque ? `${marque}^` : 'HEAD']);
+    const appels = lireJournal(journal);
+    expect(appels).toHaveLength(2);
+    for (const a of appels) expect(a.cwd.startsWith(join(sortie, 'depots'))).toBe(true);
+    expect(readdirSync(join(sortie, 'depots')).sort()).toEqual(['silence-pull-avec-1', 'silence-pull-sans-1']);
+    const resultats = JSON.parse(readFileSync(join(sortie, 'resultats.json'), 'utf8')) as { depot: string }[];
+    for (const r of resultats) expect(r.depot.startsWith(join(sortie, 'depots'))).toBe(true);
+    expect(existsSync(tmp) ? readdirSync(tmp).filter((n) => n.startsWith('banc-l968-')).length : 0).toBe(avant);
+  });
+
+  it('commandes.sh de --preparer passe les mêmes arguments que --jouer (git push interdit) et tient un chemin à espace', () => {
+    const journal = fauxClaude();
+    const marque = git(root, 'log', '-1', '--format=%H', '-S', MARQUE, '--', 'agents/code-reviewer.md');
+    const dossier = join(tempDir(), "banc d'essai");
+    main(['--preparer', dossier, '--cas', 'silence-pull', '--sans-ref', marque ? `${marque}^` : 'HEAD']);
+    const r = spawnSync('sh', [join(dossier, 'commandes.sh')], { encoding: 'utf8', env: { ...process.env } });
+    expect(r.status, r.stderr).toBe(0);
+    const appels = lireJournal(journal);
+    expect(appels.map((a) => a.cwd).sort()).toEqual([join(dossier, 'silence-pull-avec'), join(dossier, 'silence-pull-sans')]);
+    const c = cas.find((x) => x.id === 'silence-pull')!;
+    for (const a of appels) {
+      const bras = a.cwd.endsWith('-avec') ? 'avec' : 'sans';
+      const definition = JSON.parse(readFileSync(join(dossier, `agent-${bras}.json`), 'utf8'))['code-reviewer'];
+      expect(a.args).toEqual(argsClaude(briefDeRevue(a.cwd, c), definition, 'opus'));
+      expect(a.args).toContain('Bash(git push:*)');
+      expect(existsSync(`${a.cwd}.json`)).toBe(true);
+    }
+    expect(guillemets("a b'c")).toBe("'a b'\\''c'");
   });
 });

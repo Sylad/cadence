@@ -1,8 +1,9 @@
 // L982 : la fin d'un cadence run et le plan en attente. Vécu 01-12 10 h 30 : le run L608 rend main, « raf done L972 » mis en attente échoue (sous-tâche
 // L972/t1 encore ouverte, alors que le run de correction de L972 l'avait faite) ; les quatre écritures suivantes restent en attente et la fin du run ne le
 // dit qu'au milieu du journal, avant « rapport marqué » : le lead découvre le plan non à jour au moment de pousser.
-// Deux choses ici : un run qui traite une sous-tâche la clôt en s'intégrant (lue au lancement, close par `raf attente appliquer --sous-taches`), et ce
-// que l'attente laisse est dit APRÈS la ligne de fin, gardé dans l'état (`attente_restee`) et rappelé par `cadence run --liste`.
+// Deux choses ici : un run qui fait une sous-tâche la clôt en s'intégrant (citée par la demande ou par un commit du run, close par
+// `raf attente appliquer --sous-taches`), et ce que l'attente laisse est dit APRÈS la ligne de fin, gardé dans l'état (`attente_restee`) et rappelé par
+// `cadence run --liste`.
 // JavaScript sans dépendance, comme scripts/plafond-escalade.mjs : v2 l'importe hors de son rootDir (le budget de lignes de v2/src, R29, garde la colle seule).
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -27,21 +28,35 @@ export function sousTachesOuvertes(repo, lot, raf = RAF) {
   }
 }
 
-/**
- * Les sous-tâches que le run traite, parmi les ouvertes au lancement : celles que la demande cite (`L972/t1`) ; sans citation, toutes pour un run de
- * correction après revue (les sous-tâches ouvertes d'un lot revu non conforme sont les écarts de la revue, que la correction règle), aucune sinon.
- */
-export function sousTachesTraitees(ouvertes, demande, correctionRevue) {
-  const citees = ouvertes.filter((id) => new RegExp(`(?<![\\w/])${echappe(id)}(?![\\w/])`).test(demande));
-  if (citees.length) return citees;
-  return correctionRevue ? ouvertes : [];
+/** Les sous-tâches de `ouvertes` que `texte` cite (`L972/t1`), jamais lues dans un autre identifiant (`L972/t10`, `L19/t1`). */
+export function sousTachesCitees(ouvertes, texte) {
+  return ouvertes.filter((id) => new RegExp(`(?<![\\w/])${echappe(id)}(?![\\w/])`).test(texte));
 }
 
-/** Au lancement d'un run du lot `lot` : les champs d'état (`sous_taches`) et la ligne qui les nomme, vides quand le run n'en traite aucune. */
+/**
+ * Au lancement d'un run du lot `lot` : les sous-tâches que la demande cite (`sous_taches`, closes quand le run s'intègre), la ligne qui les nomme, et la
+ * consigne du brief qui nomme les ouvertes et demande de citer dans le commit celle que le run fait. Revue L982 r1 (M1) : une sous-tâche ni citée par
+ * la demande ni par un commit du run reste ouverte, même pour une correction après revue (le run ne prouve pas l'avoir traitée).
+ */
 export function sousTachesDuRun(a) {
-  const ids = a.lot ? sousTachesTraitees(sousTachesOuvertes(a.repo, a.lot, a.raf), a.demande, a.correctionRevue) : [];
-  if (!ids.length) return { champs: {}, lignes: [] };
-  return { champs: { sous_taches: ids }, lignes: [`cadence run ${a.id} : sous-tâche(s) traitée(s), closes quand le run s'intègre (L982) : ${ids.join(', ')}`] };
+  const ouvertes = a.lot ? sousTachesOuvertes(a.repo, a.lot, a.raf) : [];
+  const ids = sousTachesCitees(ouvertes, a.demande);
+  const consigne = ouvertes.length ? `Sous-tâches ouvertes du lot : ${ouvertes.join(', ')}. Cite l'id de chacune que tu fais dans le message du commit qui la fait `
+    + `(par exemple fix(${a.lot}): … (${ouvertes[0]})) : le run la clôt en s'intégrant ; une sous-tâche que ni la demande ni un commit ne cite reste ouverte.\n\n` : '';
+  if (!ids.length) return { champs: {}, lignes: [], consigne };
+  return { champs: { sous_taches: ids }, lignes: [`cadence run ${a.id} : sous-tâche(s) citée(s) par la demande, closes quand le run s'intègre (L982) : ${ids.join(', ')}`], consigne };
+}
+
+/**
+ * À l'intégration : `e.sous_taches` complété des sous-tâches ouvertes du lot que citent les commits du run (`depuis..HEAD` dans son worktree, rebasé sur
+ * `depuis` : ses seuls commits, jamais ceux du lead ni d'un autre run).
+ */
+export function sousTachesDesCommits(e, depuis, raf = RAF) {
+  if (!e.lot) return;
+  const log = spawnSync('git', ['log', '--format=%B', `${depuis}..HEAD`], { cwd: e.worktree, encoding: 'utf8' });
+  const citees = log.status === 0 ? sousTachesCitees(sousTachesOuvertes(e.repo, e.lot, raf), log.stdout) : [];
+  const ids = [...new Set([...(e.sous_taches ?? []), ...citees])];
+  if (ids.length) e.sous_taches = ids;
 }
 
 /**

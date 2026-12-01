@@ -29,7 +29,7 @@ import { etapeAnalyse } from '../../../scripts/analyse.mjs'; // L801 : l'étape 
 import { avecMesure, lignesSensibles, type Sensible } from './rejeu.js'; // L842 : rouges rejoués seuls avant correction, commits des corrections
 import { etapeTests, lirePorteRapide as lireTestsTouches, type PorteRapide } from '../../../scripts/porte-rapide.mjs'; // L838 : run.fastGate, les tests touchés seulement
 import { consigneNouveautes, entreesQuiCitent, ligneNouveautes, lotVisible } from '../../../scripts/nouveautes-du-run.mjs'; // L794 : entrée Nouveautés d'un lot visible
-import { appliquerAttente, sousTachesDuRun, type EtatAttente } from '../../../scripts/attente-fin-run.mjs'; // L982 : sous_taches et attente_restee de l'état
+import { appliquerAttente, sousTachesDesCommits, sousTachesDuRun, type EtatAttente } from '../../../scripts/attente-fin-run.mjs'; // L982 : sous_taches et attente_restee de l'état
 import { avancerSurDerives, commiterStart, lignesDerives } from './derives.js'; // L923 : un fichier dérivé du plan n'empêche plus l'intégration ; L796 (3)
 import { gitAvecReessai, sousVerrouIntegration } from './integration.js'; // L865 : intégration sérialisée par dépôt, verrou git réessayé
 import { argsUnion, attributsUnion, ligneUnion, unionsARelire } from './union.js'; // L970 : carte, notes de version et run.union fusionnés par union au rebase
@@ -97,7 +97,7 @@ const fichierTenu = (repo: string) => join(resolve(repo, git(repo, 'rev-parse', 
 function tenir(e: Etat): void {
   const f = fichierTenu(e.repo);
   mkdirSync(dirname(f), { recursive: true });
-  writeFileSync(f, JSON.stringify({ pid: process.pid, start: debutProcessus(process.pid), kind: 'run', label: `cadence run ${e.id}`, branch: e.cible, since: new Date().toISOString(), worktree: e.worktree }));
+  writeFileSync(f, JSON.stringify({ pid: process.pid, start: debutProcessus(process.pid), kind: 'run', label: `cadence run ${e.id}`, branch: e.cible, since: new Date().toISOString(), worktree: e.worktree, ...(e.lot ? { lot: e.lot } : {}) }));
 }
 /**
  * Joue le run en tenant la branche : une exception (un git qui échoue, l'exécuteur qui lève) finit le run en échec et rend le dépôt comme les autres fins.
@@ -405,7 +405,7 @@ function suite(e: Etat, o: Opts): Etat {
       cible = a.sur; refus = integrer(e, br, cible, o.out);
     }
     if (rejouer) continue;
-    if (!refus) break;
+    if (!refus) { sousTachesDesCommits(e, cible, o.raf); break; } // L982 r1 : les sous-tâches que citent ses commits, closes en rendant le dépôt
     if (!refus.avance || rebase === REBASES_MAX) {
       e.etat = 'refus-integration'; e.detail = refus.avance ? `${e.cible} a encore avancé après ${REBASES_MAX} rebases : ${refus.raison}` : refus.raison; return fin(e, o);
     }
@@ -489,7 +489,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   // L722 : D-1.json modifié à la main pendant un run (13-11) a fait refuser l'intégration ; ce qui n'est pas commité au départ est nommé (lu avant le worktree).
   const sales = fichiersNonCommites(repo) ?? [];
   const modele = depart.modele;
-  const sousTaches = sousTachesDuRun({ id, repo, lot: a.lot, demande: a.demande, correctionRevue: depart.correctionRevue, raf: a.raf }); // L982
+  const sousTaches = sousTachesDuRun({ id, repo, lot: a.lot, demande: a.demande, raf: a.raf }); // L982
   mkdirSync(runs, { recursive: true });
   git(repo, 'worktree', 'add', '-q', '-b', `cadence/run-${id}`, worktree, 'HEAD');
   copierDeps(repo, worktree);
@@ -507,7 +507,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   if (sales.length) a.out(`cadence run ${id} : l'arbre principal a des modifications non commitées (hors plan en attente) : ${nommerFichiers(sales)} — le run part de `
     + `${e.base.slice(0, 7)} sans elles ; les commiter sur ${cible} pendant le run est refusé pour un fichier que le run touche (L796), et un fichier que le run change aussi fera échouer l'intégration`);
   const nouveautes = a.lot && visible ? consigneNouveautes(a.lot, { maintenant: (a.maintenant ?? (() => new Date()))(), regenere: aRegenerer(worktree) }) : '';
-  const demande = `${a.demande}\n\n${a.lot ? `Lot du plan : ${a.lot}. Cite-le dans chaque message de commit, selon les conventions de commit du dépôt (par exemple feat(${a.lot}): …).\n\n` : ''}${nommees.texte}${nouveautes}`
+  const demande = `${a.demande}\n\n${a.lot ? `Lot du plan : ${a.lot}. Cite-le dans chaque message de commit, selon les conventions de commit du dépôt (par exemple feat(${a.lot}): …).\n\n` : ''}${sousTaches.consigne}${nommees.texte}${nouveautes}`
     + preparerRegistre(worktree, a.registre, { demande: a.demande, lot: a.lot, run: id }); // L701 : la demande de l'humain seule entre au registre
   const brut = readFileSync(aig.bras.brief, 'utf8');
   const brief = briefEnvoye(brut, a.registre, { specCheck: nommees.nommeSpec, analyse: nommees.analyse }).replaceAll('{{DEMANDE}}', demande).replaceAll('{{CLONE}}', worktree)

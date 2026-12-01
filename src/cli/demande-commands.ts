@@ -38,6 +38,12 @@ function targetOf(argv: string[]): { at: number; id: string } | null {
   return cmd?.value === 'demande' && id && id.value !== 'new' && isId(id.value) ? { at: id.index, id: id.value } : null;
 }
 
+/** Revue L982 r1 (m3) : une écriture qui vise le D-n réservé par un `raf demande new` resté en échec avant elle attend qu'il passe (sinon elle viserait la demande d'un autre). */
+export const retainedByFailedNew = (w: PendingWrite, avant: PendingWrite): boolean => {
+  const id = reservedBy(avant);
+  return id !== null && targetOf(w.argv)?.id === id;
+};
+
 /** Revue L841 r1 : les numéros réservés qu'une application de l'attente a dû renuméroter (réservé → créé), relevés par carryRenumbered. */
 const renumbered = new Map<string, string>();
 

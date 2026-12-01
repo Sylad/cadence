@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { run } from '../src/cli.js';
 import { Plan } from '../src/plan.js';
 import { applyPending, holdRepo, PENDING_PLAN, readPending } from '../src/repo-held.js';
 import { executerRun } from '../v2/src/run/run.js';
-import { sousTachesTraitees } from '../scripts/attente-fin-run.mjs';
+import { sousTachesCitees } from '../scripts/attente-fin-run.mjs';
+import { cmdRun } from '../v2/src/run/cli.js';
+import { retainedByFailedNew } from '../src/cli/demande-commands.js';
 import type { Executeur } from '../v2/src/bench/bras.js';
 import { gitRepo, tempDir, testPackage } from './helpers.js';
 
@@ -131,17 +133,19 @@ describe('L982 : une écriture en attente qui échoue ne retient plus les suivan
 });
 
 describe('L982 : la fin du run', () => {
-  const execPour = (dir: string): Executeur => (_args, o) => {
+  const briefs: string[] = [];
+  const execPour = (dir: string, message: string): Executeur => (args, o) => {
+    briefs.push(args.join('\n'));
     writeFileSync(join(o.cwd, 'fait.txt'), 'ok');
     spawnSync('git', ['add', 'fait.txt'], { cwd: o.cwd });
-    spawnSync('git', ['commit', '-qm', 'fix(L1): écart de la revue corrigé'], { cwd: o.cwd });
+    spawnSync('git', ['commit', '-qm', message], { cwd: o.cwd });
     // Pendant le run, le lead a mis son done (et la suite) en attente : un autre programme tenait main (vécu : le run L608).
     attenteDuVecu(dir);
     return { stdout: sortie('s1'), code: 0 };
   };
-  const lancer = (dir: string, demande: string) => {
+  const lancer = (dir: string, demande: string, message = 'fix(L1): écart de la revue corrigé') => {
     const lignes: string[] = [];
-    const e = executerRun({ repo: dir, demande, lot: 'L1', exec: execPour(dir), out: (l) => lignes.push(l), raf: RAF_JS(), attendre: null });
+    const e = executerRun({ repo: dir, demande, lot: 'L1', exec: execPour(dir, message), out: (l) => lignes.push(l), raf: RAF_JS(), attendre: null });
     return { e, lignes };
   };
 
@@ -150,7 +154,7 @@ describe('L982 : la fin du run', () => {
     const { e, lignes } = lancer(dir, 'Corrige L1/t1, l écart de la revue');
     expect(e.etat, lignes.join('\n')).toBe('integre');
     expect(e.sous_taches).toEqual(['L1/t1']);
-    expect(lignes.join('\n')).toMatch(/sous-tâche\(s\) traitée\(s\), closes quand le run s'intègre \(L982\) : L1\/t1/);
+    expect(lignes.join('\n')).toMatch(/sous-tâche\(s\) citée\(s\) par la demande, closes quand le run s'intègre \(L982\) : L1\/t1/);
     expect(lot(dir, 'L1').tasks[0]!.status).toBe('done');
     expect(lot(dir, 'L1').status).toBe('done');
     expect(lot(dir, 'L3').title).toBe('Friction du push');
@@ -177,20 +181,113 @@ describe('L982 : la fin du run', () => {
     // Les écritures qui suivaient l'échec sont passées.
     expect(lot(dir, 'L3').title).toBe('Friction du push');
     expect(readPending(dir).map((w) => w.argv)).toEqual([['done', 'L1']]);
+    // Non citée (ni par la demande ni par un commit du run) : la sous-tâche reste ouverte (revue L982 r1, M1).
+    expect(lot(dir, 'L1').tasks[0]!.status).toBe('todo');
+  });
+
+  it('revue L982 r1 (M2) : --liste rappelle l attente restée tant qu elle est là, plus une fois appliquée', async () => {
+    const dir = project();
+    const { e } = lancer(dir, 'Corrige un détail');
+    const liste = async () => {
+      const l: string[] = [];
+      expect(await cmdRun(['--liste'], { cwd: dir, env: {}, out: (x) => l.push(x), err: () => {}, now: () => new Date() })).toBe(0);
+      return l.join('\n');
+    };
+    expect(await liste()).toContain(`  · plan en attente non appliqué à la fin : ${e.attente_restee} (raf attente)`);
+    expect(e.attente_restee).toMatch(/1 restée\(s\) en attente \(échec de raf done L1\)/);
+    expect(raf(dir, 'done', 'L1/t1').code).toBe(0);
+    expect(raf(dir, 'attente', 'appliquer').code).toBe(0);
+    expect(await liste()).not.toContain('plan en attente non appliqué');
+  });
+
+  it('revue L982 r1 (M1) : une sous-tâche citée par un commit du run est close en s intégrant ; le brief nomme les ouvertes', () => {
+    const dir = project();
+    raf(dir, 'add', 'suite mineure', '--parent', 'L1');
+    git(dir, 'commit', '-qam', 'chore: plan');
+    briefs.length = 0;
+    const { e, lignes } = lancer(dir, 'Corrige le bloquant de la revue', 'fix(L1): bloquant de la revue corrigé (L1/t1)');
+    expect(e.etat, lignes.join('\n')).toBe('integre');
+    expect(briefs[0]).toContain('Sous-tâches ouvertes du lot : L1/t1, L1/t2. Cite l\'id de chacune que tu fais dans le message du commit');
+    expect(e.sous_taches).toEqual(['L1/t1']);
+    expect(lot(dir, 'L1').tasks.map((t) => t.status)).toEqual(['done', 'todo']);
+    // L1/t2 non citée reste ouverte : le done du lead reste en attente, dit à la fin du run.
+    expect(readPending(dir).map((w) => w.argv)).toEqual([['done', 'L1']]);
+    expect(lignes.join('\n')).toMatch(/raf done L1 : sous-tâches encore ouvertes : L1\/t2/);
   });
 });
 
-describe('L982 : les sous-tâches qu un run traite', () => {
-  const ouvertes = ['L9/t1', 'L9/t2'];
-  it('celles que la demande cite, quel que soit le run', () => {
-    expect(sousTachesTraitees(ouvertes, 'Corrige L9/t2 (revue r1)', false)).toEqual(['L9/t2']);
-    expect(sousTachesTraitees(ouvertes, 'Corrige L9/t2 et L9/t1', true)).toEqual(['L9/t1', 'L9/t2']);
+describe('revue L982 r1 : les dépendances et l essai à la mise en attente', () => {
+  const w = (...argv: string[]) => ({ date: '2026-12-01T10:00:00.000Z', tenu: 'porte', argv });
+
+  it('(m3) une écriture qui vise le D-n d un demande new resté en échec reste retenue derrière lui, puis passe après lui', () => {
+    const dir = gitRepo(tempDir());
+    mkdirSync(join(dir, '.cadence'), { recursive: true });
+    writeFileSync(join(dir, PENDING_PLAN), stringify([w('demande', 'new', '--id', 'D-4', '--jour', '2026-12-01', '--', 'texte'), w('demande', 'D-4', 'lot', 'L9'), w('add', 'X')]));
+    const joue: string[] = [];
+    let essais = 0;
+    const out: string[] = [];
+    // new échoue à la 1re passe, passe à la 2e : D-4 lot n'est jamais joué avant lui.
+    const code = applyPending(dir, (a) => (joue.push(a.slice(0, 2).join(' ')), a[1] === 'new' && essais++ === 0 ? { echec: 'registre illisible' } : 0), (l) => out.push(l), { retained: retainedByFailedNew });
+    expect(code).toBe(0);
+    expect(joue).toEqual(['demande new', 'add X', 'demande new', 'demande D-4']);
+    // Toujours en échec : les deux restent, dans l'ordre, et la retenue est dite.
+    writeFileSync(join(dir, PENDING_PLAN), stringify([w('demande', 'new', '--id', 'D-4', '--jour', '2026-12-01', '--', 'texte'), w('demande', 'D-4', 'lot', 'L9'), w('demande', 'D-3', 'lot', 'L9')]));
+    joue.length = 0;
+    out.length = 0;
+    expect(applyPending(dir, (a) => (joue.push(a.slice(0, 2).join(' ')), a[1] === 'new' ? { echec: 'registre illisible' } : 0), (l) => out.push(l), { retained: retainedByFailedNew })).toBe(1);
+    expect(joue).toEqual(['demande new', 'demande D-3', 'demande new']); // 2e passe : new rejoué seul, D-4 toujours retenue
+    expect(readPending(dir).map((x) => x.argv.slice(0, 2))).toEqual([['demande', 'new'], ['demande', 'D-4']]);
+    expect(out.join('\n')).toMatch(/2 restée\(s\) en attente \(échec de raf demande new .*; retenue de raf demande D-4 lot L9\)/);
+    expect(out.join('\n')).toMatch(/^ {2}raf demande D-4 lot L9 : retenue derrière raf demande new --id D-4/m);
   });
-  it('sans citation : toutes pour une correction après revue, aucune sinon', () => {
-    expect(sousTachesTraitees(ouvertes, 'Corrige les écarts de la revue', true)).toEqual(ouvertes);
-    expect(sousTachesTraitees(ouvertes, 'Travail du lot', false)).toEqual([]);
+
+  it('(m4) l essai de la mise en attente joue par passes, comme l application', () => {
+    const dir = project();
+    expect(raf(dir, 'add', 'détail', '--parent', 'L2').code).toBe(0);
+    git(dir, 'commit', '-qam', 'chore: plan');
+    const unhold = holdRepo(dir, 'porte', 'cadence verify --gate abc1234');
+    try {
+      expect(raf(dir, 'done', 'L2').code).toBe(2); // sous-tâche ouverte : refusé à l'entrée
+      writeFileSync(join(dir, PENDING_PLAN), stringify([w('done', 'L2'), w('done', 'L2/t1')]));
+      // todo L2 ne passe qu'après done L2, joué à la 2e passe (après done L2/t1) : accepté.
+      const r = raf(dir, 'todo', 'L2');
+      expect(r.code, r.err).toBe(0);
+      expect(r.out).toMatch(/mis en attente : raf todo L2/);
+    } finally {
+      unhold();
+    }
+    expect(raf(dir, 'attente', 'appliquer').code).toBe(0);
+    expect(lot(dir, 'L2').status).toBe('todo');
+  });
+
+  it('(note 5) le done du lot que porte le run qui tient le dépôt est accepté malgré une sous-tâche ouverte ; sous une porte, refusé', () => {
+    const dir = project();
+    const unhold = holdRepo(dir, 'run', 'cadence run R1');
+    try {
+      const tenu = join(dir, '.git/cadence/tenu');
+      const f = join(tenu, readdirSync(tenu).find((x) => x.startsWith('run-'))!);
+      writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, 'utf8')), lot: 'L2' }));
+      expect(raf(dir, 'done', 'L1').code).toBe(2); // L1 n'est pas le lot du run
+      writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, 'utf8')), lot: 'L1' }));
+      const r = raf(dir, 'done', 'L1');
+      expect(r.code, r.err).toBe(0);
+      expect(r.out).toMatch(/mis en attente : raf done L1/);
+      expect(r.out).toMatch(/cadence run R1 porte L1 : L1\/t1 est close s'il s'intègre en la citant/);
+    } finally {
+      unhold();
+    }
+    expect(readPending(dir).map((x) => x.argv)).toEqual([['done', 'L1']]);
+  });
+});
+
+describe('L982 : les sous-tâches qu un run clôt', () => {
+  const ouvertes = ['L9/t1', 'L9/t2'];
+  it('celles que le texte (demande, messages des commits) cite, et elles seules', () => {
+    expect(sousTachesCitees(ouvertes, 'Corrige L9/t2 (revue r1)')).toEqual(['L9/t2']);
+    expect(sousTachesCitees(ouvertes, 'Corrige L9/t2 et L9/t1')).toEqual(['L9/t1', 'L9/t2']);
+    expect(sousTachesCitees(ouvertes, 'fix(L9): corrige les écarts de la revue')).toEqual([]);
   });
   it('une citation ne se lit pas dans un autre identifiant', () => {
-    expect(sousTachesTraitees(['L9/t1'], 'voir L9/t10 et L19/t1', false)).toEqual([]);
+    expect(sousTachesCitees(['L9/t1'], 'voir L9/t10 et L19/t1')).toEqual([]);
   });
 });

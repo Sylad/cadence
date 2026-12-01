@@ -201,12 +201,19 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   The last lines name each write left pending with raf's refusal and the command that settles it (`raf done L972/t1`
   for an open subtask), then `raf attente appliquer`. `cadence run` prints them after its end line, starting with
   `⚠ plan en attente`, keeps them in its state (`attente_restee`) and `cadence run --liste` repeats them while the pending
-  file is there.
-- A run that treats a subtask closes it when it integrates (L982): the open subtasks of its `--lot` that the request
-  cites (`L972/t1`), or, when it cites none, all of them for a correction after a non-conforming review. They are read at
-  launch (the launch line names them) and closed by `raf attente appliquer --sous-taches L972/t1` (internal option,
-  refused elsewhere) before the pending writes, each its own plan commit; one already closed is dropped with a line.
-  While another program still holds the branch, they go to its pending writes instead. Appending and applying take the same lock
+  file is there. A write that targets the `D-n` reserved by a `raf demande new` still failing before it is held behind
+  it (review L982 r1): it is not played until the `new` passes, and its line says which write holds it. The check made
+  when a write is deferred plays the pending writes in passes too, as the application does: a write refused there
+  would also stay pending at the application.
+- A run closes, when it integrates, the open subtasks of its `--lot` that it cites (L982, review r1): in the request
+  (`L972/t1`, named on the launch line) or in the message of one of its own commits. The brief lists the open subtasks
+  and asks to cite the id of each one done in its commit; a subtask cited nowhere stays open, even for a correction
+  after a review (nothing shows the run did it). They are closed by `raf attente appliquer --sous-taches L972/t1`
+  (internal option, refused elsewhere) before the pending writes, each its own plan commit; one already closed is
+  dropped with a line. While another program still holds the branch, they go to its pending writes instead.
+  `raf done <lot>`, deferred while a run of that same lot holds the branch, is accepted despite open subtasks (the run
+  file names its lot): the line says which ones the run must cite; if it does not, the `done` stays pending and the end
+  of the run says so. Under a gate or a run of another lot, it is still refused on entry (code 2). Appending and applying take the same lock
   (`<git-common-dir>/cadence/plan-en-attente.lock`, the plan lock's rules): a write deferred during an application
   waits for it instead of being erased, and two applications never play the same write twice.
 

@@ -21,8 +21,11 @@ const PENDING_LOCK = 'plan-en-attente.lock';
 /** Les écritures mises en attente sur une branche tenue, telles que les messages les nomment (L893 : toute écriture du plan, drop, todo, status… comprises). */
 const DEFERRED_WRITES = 'les écritures de raf (add, note, start, done, drop, todo, status, review, ux, demande…)';
 
-/** `worktree` (L796) : le worktree d'un cadence run ; le run ne tient alors que les fichiers qu'il y touche. Sans lui (porte dans l'arbre principal), toute la branche. */
-export interface Holder { pid: number; start?: string; kind: string; label: string; branch: string; since: string; worktree?: string }
+/**
+ * `worktree` (L796) : le worktree d'un cadence run ; le run ne tient alors que les fichiers qu'il y touche. Sans lui (porte dans l'arbre principal), toute la branche.
+ * `lot` (revue L982 r1) : le lot du run, dont il clôt en s'intégrant les sous-tâches citées.
+ */
+export interface Holder { pid: number; start?: string; kind: string; label: string; branch: string; since: string; worktree?: string; lot?: string }
 export interface PendingWrite { date: string; tenu: string; argv: string[] }
 
 const heldDir = (root: string) => join(sharedStateDir(root), HELD_DIR);
@@ -174,33 +177,52 @@ interface PendingFailure { echec: string }
 
 type PendingPlay = (argv: string[], later: PendingWrite[]) => number | string | PendingFailure;
 
+/** Revue L982 r1 (m3) : `w` dépend-elle de `avant`, restée en échec plus tôt dans la passe (un `raf demande D-n …` derrière le `demande new` qui réserve D-n) ? */
+type PendingRetained = (w: PendingWrite, avant: PendingWrite) => boolean;
+
 /**
  * L982 : joue `all` par passes ; chaque passe rejoue les écritures que la précédente a laissées en échec, tant qu'elle en fait passer une. Rend le
- * nombre jouées, ce qui reste (échouées, et celles d'après un arrêt), l'erreur de chaque échouée et la raison d'un arrêt (commit refusé).
+ * nombre jouées, ce qui reste (échouées, retenues, et celles d'après un arrêt), l'erreur de chaque échouée, la raison d'un arrêt (commit refusé) et, pour
+ * chaque retenue, l'échouée qui la retient : elle n'est pas jouée tant que celle-ci n'est pas passée. Partagé avec l'essai de la mise en attente (m4).
  */
-function playUntilStuck(all: PendingWrite[], raf: PendingPlay): { done: number; queue: PendingWrite[]; failed: Map<PendingWrite, string>; stop: string | null } {
-  const failed = new Map<PendingWrite, string>();
+export function playUntilStuck(all: PendingWrite[], raf: PendingPlay, retained: PendingRetained = () => false):
+  { done: number; queue: PendingWrite[]; failed: Map<PendingWrite, string>; held: Map<PendingWrite, PendingWrite>; stop: string | null } {
+  const failed = new Map<PendingWrite, string>(), held = new Map<PendingWrite, PendingWrite>();
   const state = { done: 0, stop: null as string | null };
   let queue = all, progress = true;
   while (queue.length && progress && state.stop === null) {
     const before = state.done;
-    queue = playPass(queue, raf, failed, state);
+    queue = playPass(queue, raf, { failed, held, retained }, state);
     progress = state.done > before;
   }
-  return { done: state.done, queue, failed, stop: state.stop };
+  return { done: state.done, queue, failed, held, stop: state.stop };
 }
 
-/** Une passe : rend les écritures à garder (échouées, puis toutes celles d'après un arrêt). */
-function playPass(queue: PendingWrite[], raf: PendingPlay, failed: Map<PendingWrite, string>, state: { done: number; stop: string | null }): PendingWrite[] {
+interface PassMemo { failed: Map<PendingWrite, string>; held: Map<PendingWrite, PendingWrite>; retained: PendingRetained }
+
+/** Revue L982 r1 (m3) : `w` dépend-elle d'une restée en échec plus tôt dans la passe (`kept`) ? Le note dans `m.held`. */
+function heldBehind(w: PendingWrite, kept: PendingWrite[], m: PassMemo): boolean {
+  const by = kept.find((f) => !m.held.has(f) && m.failed.has(f) && m.retained(w, f));
+  if (by) m.held.set(w, by);
+  else m.held.delete(w);
+  return by !== undefined;
+}
+
+/** L'erreur d'une écriture jouée qui échoue (`{ echec }` ou un code non nul) ; null quand elle passe (0, ou jouée avec une raison d'arrêt). */
+const failureOf = (r: number | string | PendingFailure): string | null => (typeof r === 'object' ? r.echec : typeof r === 'number' && r !== 0 ? `code ${r}` : null);
+
+/** Une passe : rend les écritures à garder (échouées, retenues derrière une échouée, puis toutes celles d'après un arrêt), dans leur ordre. */
+function playPass(queue: PendingWrite[], raf: PendingPlay, m: PassMemo, state: { done: number; stop: string | null }): PendingWrite[] {
   const next: PendingWrite[] = [];
   for (const [i, w] of queue.entries()) {
-    const r = state.stop === null ? raf(w.argv, queue.slice(i + 1)) : null;
-    if (r === null || typeof r === 'object' || (typeof r === 'number' && r !== 0)) {
-      if (r !== null) failed.set(w, typeof r === 'object' ? r.echec : `code ${r}`);
+    const r = state.stop === null && !heldBehind(w, next, m) ? raf(w.argv, queue.slice(i + 1)) : null;
+    const echec = r === null ? null : failureOf(r);
+    if (r === null || echec !== null) {
+      if (echec !== null) m.failed.set(w, echec);
       next.push(w);
       continue;
     }
-    failed.delete(w);
+    m.failed.delete(w);
     state.done++;
     if (typeof r === 'string') state.stop = r;
   }
@@ -211,31 +233,42 @@ function playPass(queue: PendingWrite[], raf: PendingPlay, failed: Map<PendingWr
  * Joue les écritures en attente dans l'ordre. L982 : une écriture qui échoue ne retient plus celles qui la suivent (vécu 01-12 : `raf done L972` refusé
  * pour une sous-tâche ouverte a gardé en attente les quatre écritures d'après, sans que la fin du run le dise) ; elle reste en attente, et elle est rejouée
  * une fois les autres passées, tant qu'une passe en fait passer au moins une (une écriture qui dépend d'une suivante passe ainsi à la passe d'après).
+ * Revue L982 r1 (m3) : `retained` dit qu'une écriture dépend d'une restée en échec avant elle ; elle n'est pas jouée et reste derrière elle.
  * `first` : des écritures à jouer avant l'attente (les sous-tâches qu'un run de correction clôt), gardées en attente si elles échouent.
  * `raf` reçoit aussi les écritures qui suivent : il peut les réécrire (revue L841 r1 : celles qui visent un D-n réservé puis renuméroté), et la réécriture
  * reste dans l'attente si l'une échoue. Il rend 0, un code ou `{ echec }` quand l'écriture échoue ; une raison (chaîne) quand elle est jouée mais que la
  * suite doit attendre (L894 : son commit de plan refusé) : elle est retirée de l'attente, les suivantes y restent sans être jouées. `doneNote` dit ce que
- * deviennent les écritures jouées ; sans elle, la ligne n'en dit rien (L954).
+ * deviennent les écritures jouées ; sans elle, la ligne n'en dit rien (L954). Ces trois-là sont les options `o`.
  */
 export function applyPending(root: string, raf: PendingPlay, out: (l: string) => void,
-  doneNote: () => string = () => '', first: PendingWrite[] = []): number {
+  o: { doneNote?: () => string; first?: PendingWrite[]; retained?: PendingRetained } = {}): number {
   const { done, left, halt, failed } = withPendingLock(root, () => {
-    const all = [...first, ...readPending(root)];
-    const played = playUntilStuck(all, raf);
+    const all = [...(o.first ?? []), ...readPending(root)];
+    const played = playUntilStuck(all, raf, o.retained);
     const rest = all.filter((w) => played.queue.includes(w));
     if (rest.length === 0) rmSync(pendingFile(root), { force: true });
     else writePending(root, rest);
-    return { done: played.done, left: rest, halt: played.stop, failed: rest.flatMap((w) => (played.failed.has(w) ? [{ w, why: played.failed.get(w)! }] : [])) };
+    return { done: played.done, left: rest, halt: played.stop, failed: leftWhy(rest, played) };
   });
   if (done === 0 && left.length === 0) {
     out('rien en attente (déjà appliqué)');
     return 0;
   }
-  const why = [halt, ...failed.map((f) => `échec de raf ${f.w.argv.join(' ')}`)].filter(Boolean).join(' ; ');
-  out(`plan en attente : ${done} écriture(s) appliquée(s)${left.length ? `, ${left.length} restée(s) en attente (${why})` : ''}${done ? note(doneNote()) : ''}`);
+  const why = [halt, ...failed.map((f) => `${f.held ? 'retenue' : 'échec'} de raf ${f.w.argv.join(' ')}`)].filter(Boolean).join(' ; ');
+  out(`plan en attente : ${done} écriture(s) appliquée(s)${left.length ? `, ${left.length} restée(s) en attente (${why})` : ''}${done ? note(o.doneNote?.() ?? '') : ''}`);
   for (const f of failed) out(`  raf ${f.w.argv.join(' ')} : ${f.why}`);
   if (failed.length) out(`  à régler, puis raf attente appliquer (raf attente les liste ; ${failed.length > 1 ? 'elles restent' : 'elle reste'} en attente jusque-là)`);
   return left.length ? 1 : 0;
+}
+
+/** Les restées qui ont une raison : leur erreur, ou l'échouée qui les retient (revue L982 r1, m3) ; pas celles d'après un arrêt, que l'arrêt dit. */
+function leftWhy(rest: PendingWrite[], played: { failed: Map<PendingWrite, string>; held: Map<PendingWrite, PendingWrite> }): { w: PendingWrite; why: string; held: boolean }[] {
+  return rest.flatMap((w): { w: PendingWrite; why: string; held: boolean }[] => {
+    const by = played.held.get(w);
+    if (by) return [{ w, why: `retenue derrière raf ${by.argv.join(' ')}, restée en échec, dont elle dépend`, held: true }];
+    const e = played.failed.get(w);
+    return e === undefined ? [] : [{ w, why: e, held: false }];
+  });
 }
 
 const note = (s: string) => (s ? ` — ${s}` : '');

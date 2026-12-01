@@ -5429,10 +5429,12 @@ lots:
     review: { date: 2026-12-01, verdict: "non conforme : 2 majeurs (branche sans /proc non testée, refus du chemin L923 avancerSurDerives qui ne nomme pas le verrou) — rapport tmp/lead/revue-L966.md", commit: null }
   - id: L967
     title: "Banc : la référence A a lancé « find / -name axe.min.js » (banc mécanique du 30-11 08:34, 7-ol-companion-L160) ; fuite « / » certaine → banc ROUGE alors que cadence-run n'avait aucune fuite, publication 2.0.22 bloquée et 30 min de banc à rejouer. Le hook des bras refuse une recherche qui part de / ou de ~ (find, rg, grep -r, ls -R) avec le chemin à utiliser, comme pour les écritures hors clone. Mesure : aucun banc rouge pour une recherche de la référence hors de son clone"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-11-30
     started: 2026-12-01
+    review: { date: 2026-12-01, verdict: "conforme (tmp/lead/revue-L967.md : 7 variantes testées, aucun faux refus, budgets R29 justifiés)", commit: 35ff7581ab5a2b04beb1130e92488e94f6e5dc48 }
+    finished: 2026-12-01
   - id: L968
     title: "Revue d'exhaustivité par une session distincte, exigence par exigence avec les chemins voisins (veille #78, D-50 : E2EDevBench 27,9 % d'exigences ignorées, FrontierCode 2.0 exhaustivité 19,2 %) — à mesurer au banc : exigences oubliées avec/sans, coût en temps"
     status: doing
@@ -5473,6 +5475,9 @@ lots:
     estimate: 1
     created: 2026-11-30
     started: 2026-12-01
+    review: { date: 2026-12-01, verdict: "non conforme : 1 majeur — release stable --reason refuse le retour à une ancienne stable (tag stable/v<x.y.z> déjà posé, src/release-stable.ts:52), promis par docs/canaux.md ; tmp/lead/revue-L972.md", commit: null }
+    tasks:
+      - { id: t1, title: "release stable --reason : permettre le retour à une ancienne stable (tag stable/v<x.y.z> déjà posé), avec son test", status: todo }
   - id: L973
     title: "cadence perf lancé dans un dépôt dit « aucun plan sous … » et rend n/d partout (avis pro D-30 du 30-11, non vérifié côté pro) : reproduire puis lire le plan du dépôt courant — mesure : perf utile dans chaque dépôt pro"
     status: doing

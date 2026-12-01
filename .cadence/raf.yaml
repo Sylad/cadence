@@ -5463,6 +5463,9 @@ lots:
     created: 2026-11-30
     notes:
       - { date: 2026-11-30, text: "30-11, lead : à jouer dans la mesure du témoin D-46 (mêmes lots, même relevé) plutôt qu'en banc séparé ; relever par relecteur : défauts réels, remarques sans défaut, défauts préexistants signalés comme bloquants (lien L891), coût." }
+    review: { date: 2026-12-01, verdict: "conforme (2 notes mineures : filtre en bypassPermissions avec Bash, précision et précision filtrée sur des bases différentes) — tmp/lead/revue-L969.md", commit: 7c5f08c6f8a57048228fa69a8e44f4ec3d23d5c7 }
+    tasks:
+      - { id: t1, title: "Banc L969 : le filtre indépendant tourne sans bypassPermissions (ou Bash en lecture seule), et la précision filtrée se compare sur les mêmes constats que la précision brute — revue L969", status: todo }
   - id: L970
     title: "Conflits de rebase sur les fichiers où chaque lot ajoute à la fin (.cadence/carte.md, RELEASE_NOTES) : fusion par union ou un fichier par lot (avis pro D-30 du 30-11 : 32 runs sur 273 avec une passe de résolution, 28 sur carte.md, 12 sur RELEASE_NOTES) — mesure : 0 passe « résolution du conflit au rebase » sur ces fichiers"
     status: done

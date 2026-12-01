@@ -5639,11 +5639,19 @@ lots:
     finished: 2026-12-01
   - id: L988
     title: "Banc rouge à tort : fuite certaine « / » tirée d'un motif /** cité dans le texte d'un heredoc donné à python3 - (pré-vol de la 3.0.0, 01-12, aether-b68-court étape 2, bras cadence-run) — un texte lu par un interprète non shell ne développe aucun motif : ni fuite certaine ni à vérifier"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-12-01
     started: 2026-12-01
-    review: { date: 2026-12-01, verdict: "non conforme : 0 bloquant, 3 majeurs (M1 glob hors ligne PARCOURT rétrogradé à vérifier, M2 regex quadratique 17 s sur 150 Ko, M3 docs/v2/banc.md:305) — rapport tmp/lead/revue-L988.md", commit: ff5943fde720144e23049dbce1389cb8f9e5934f }
+    review: { date: 2026-12-01, verdict: "conforme : 0 bloquant, 0 majeur, 2 mineurs (carte.md:303 dépassée, cas /home/* absent du test du hook) — tmp/lead/revue-L988-2.md", commit: 71bc50ed70fe36932641967e793d1cf97c0b7129 }
+    tasks:
+      - { id: t1, title: "Mineurs de la revue 2 : .cadence/carte.md:303 décrit encore la règle retirée ; v2/test/lecture-obligatoire.test.ts:463 sans le cas /home/* dans une variable", status: todo }
+    finished: 2026-12-01
+  - id: L989
+    title: "Hook de lecture : un composant de 20 000 « *a » fait planter lecture.mjs:210 (Stack overflow, ancien code aussi) — mesuré par la revue 2 de L988 le 01-12 ; attendu : refus ou passage en moins de 1 s, jamais un plantage"
+    status: todo
+    estimate: 1
+    created: 2026-12-01
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

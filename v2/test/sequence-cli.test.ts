@@ -8,6 +8,8 @@ import { PUBLIE, statut } from '../src/bench/verdict.js';
 import type { Executeur } from '../src/bench/bras.js';
 import { run } from '../src/cli.js';
 import { sequence, type Dep } from '../src/sequence/cli.js';
+import { passageSequences } from '../src/sequence/passage.js';
+import { systemiqueSequence } from '../src/bench/prevol.js';
 import { ioTest } from './cli.test.js';
 import { dossierTemp } from './temp.js';
 
@@ -197,5 +199,25 @@ describe('la commande de séquence proposée au refus de la garde produit une s�
     const r = racinePublication(), { exec } = faux(r);
     expect(await sequence(['s1', '--repetitions', '2'], ioTest({ BENCH_ROOT: r, HOME: r }), dep(r, exec))).toBe(0);
     expect(publiable(r)).toBe(false);
+  });
+});
+
+describe('L987 : pré-vol d\'une séquence (option prevol de passageSequences)', () => {
+  const opt = (r: string, exec: Executeur) => ({ racine: r, id: 's1', ref: 'A', cand: 'sequence-v2', juge: 'opus', exec, maintenant: new Date('2026-11-09T10:00:00Z'), empreinte: 'e1',
+    home: r, out: () => {}, pret: () => null, jscpd: ['node', join(r, 'jscpd.cjs')], horloge: () => new Date('2026-11-09T10:00:00Z'), prevol: 1 });
+  it('ne joue que les premières étapes, sans juges ni ligne d\'historique, sous un run « -prevol » ; rien de systémique', () => {
+    const r = racine(), { exec, vu } = faux(r); let juges = 0;
+    const compte: Executeur = (a, o) => { if (/dans (\S+\.json)/.test(a[a.indexOf('-p') + 1])) juges++; return exec(a, o); };
+    const [res] = passageSequences(opt(r, compte), 1);
+    expect(vu.etapes).toEqual(['1/2', '1/2']);
+    expect([juges, res.jugement]).toEqual([0, null]);
+    expect(res.run).toMatch(/-e1-prevol$/);
+    expect(existsSync(join(r, 'historique.jsonl'))).toBe(false);
+    expect(systemiqueSequence(res)).toEqual([]);
+  });
+  it('un bras qui ne livre rien dès la première étape : rouge systémique', () => {
+    const r = racine(), { exec } = faux(r, () => true);
+    const [res] = passageSequences(opt(r, exec), 1);
+    expect(systemiqueSequence(res)).toEqual([expect.stringMatching(/^séquence s1 étape 1, bras sequence-v2 en échec : /)]);
   });
 });

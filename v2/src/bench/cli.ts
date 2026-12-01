@@ -99,7 +99,8 @@ export function horlogeAPas(depart: string | Date, pas_ms: number): () => Date {
 type OptPassage = { racine: string; numeros?: string[]; ref: string; cand: string; hebdo: boolean; juge: string; repetitions?: number; garderClones?: boolean;
   exec: Executeur; prep: typeof preparer; maintenant: Date; empreinte: string; home: string; out: (l: string) => void; eclair?: boolean;
   niveau?: Niveau; enfants?: Enfants; depot?: string; bruitCompte?: boolean; version?: () => string; horloge?: () => Date;
-  charge?: () => number[]; malgreCharge?: string[]; reglagesCharge?: ReglagesCharge }; // reglagesCharge (L911) : cœurs, seuil et relevé, remplacés par les tests ; charge (L762) : load average, remplacé par les tests ; malgreCharge : occupants nommés quand --malgre-charge a forcé le banc ; version (L742) : claude --version ; horloge (L751) : début et fin des bras joués en ligne (duree_s, « temps total ») ; les deux remplacées par les tests
+  charge?: () => number[]; malgreCharge?: string[]; reglagesCharge?: ReglagesCharge;
+  /** L987 : passage du pré-vol du banc complet (`prevol.ts`) : nommé `<run>-prevol`, sans ligne d'historique ; il rend ses résultats. */ prevol?: boolean }; // reglagesCharge (L911) : cœurs, seuil et relevé, remplacés par les tests ; charge (L762) : load average, remplacé par les tests ; malgreCharge : occupants nommés quand --malgre-charge a forcé le banc ; version (L742) : claude --version ; horloge (L751) : début et fin des bras joués en ligne (duree_s, « temps total ») ; les deux remplacées par les tests
 
 /** Un banc (une répétition) à jouer, sérialisable pour un processus enfant. `joues` (L737) : passages antérieurs de ce banc, pour alterner l'ordre des bras. */
 export type Tache = { racine: string; dirRun: string; run: string; ref: string; cand: string; N: number; juge: string; garderClones: boolean;
@@ -111,7 +112,7 @@ const idTache = (t: Tache) => (t.N > 1 ? `${t.bid}#${t.k}` : t.bid);
 
 const enEchec = (bras: string, banc: string, quand: string, echec: string): Mesure => ({ bras, banc, debut: quand, fin: quand, duree_s: 0, tokens: 0, cout_usd: 0, questions: 0, questions_texte: [], sessions: [], echec });
 
-export async function passage(o: OptPassage): Promise<Verdict & { eclair_ok?: boolean }> {
+export async function passage(o: OptPassage): Promise<Verdict & { eclair_ok?: boolean; resultats?: ResultatBanc[] }> {
   const liberer = verrouiller(o.racine);
   try { return await passageVerrouille(o); } finally { try { rmSync(join(o.racine, 'en-cours.json'), { force: true }); } finally { liberer(); } }
 }
@@ -245,9 +246,15 @@ export function lirePassages(racine: string): PassageLu[] {
   });
 }
 
-async function passageVerrouille(o: OptPassage): Promise<Verdict & { eclair_ok?: boolean }> {
+/** Le suffixe du nom d'un passage : correctif L738, `-bruit` (compté, banc complet) ou `-bruit-main` pour A contre A ; L987, `-prevol` pour le pré-vol. */
+const suffixePassage = (o: OptPassage): string => {
+  if (o.niveau === 'bruit') return o.bruitCompte ? SUFFIXE_BRUIT_COMPTE : SUFFIXE_BRUIT_MAIN;
+  return o.prevol ? '-prevol' : '';
+};
+
+async function passageVerrouille(o: OptPassage): Promise<Verdict & { eclair_ok?: boolean; resultats?: ResultatBanc[] }> {
   const { jour: date, hhmm } = parisJour(o.maintenant); // nom du passage à l'heure de Paris, comme statut
-  const id = `${date}-${hhmm}-${o.empreinte}${o.niveau === 'bruit' ? (o.bruitCompte ? SUFFIXE_BRUIT_COMPTE : SUFFIXE_BRUIT_MAIN) : ''}`; // correctif L738 : seul le banc complet compte
+  const id = `${date}-${hhmm}-${o.empreinte}${suffixePassage(o)}`;
   const dirRun = join(o.racine, 'runs', id);
   const bras = brasDuPassage(o.racine, o.ref, o.cand);
   for (const n of [o.ref, o.cand]) if (!bras[n]) throw new Error(`bras « ${n} » absent de ${o.racine}/bras.yaml`);
@@ -299,6 +306,7 @@ async function passageVerrouille(o: OptPassage): Promise<Verdict & { eclair_ok?:
     if (!o.bruitCompte) o.out('bruit lancé à la main : mesure montrée, non comptée pour le seuil de temps (seules comptent les paires du banc complet)');
     return { ...v, vert: ecarts.every((x) => x !== null) };
   }
+  if (o.prevol) return { ...v, resultats: res }; // L987 : le pré-vol ne juge que les rouges systémiques, la garde ne le voit pas
   appendFileSync(join(o.racine, 'historique.jsonl'), `${ligneHistorique(v, { date: o.maintenant.toISOString(), empreinte: o.empreinte,
     candidat: o.cand, reference: o.ref, modele_candidat: bras[o.cand].modele, bancs: res.map((r) => r.banc), hebdo: o.hebdo, frais: new Set(res.filter((r) => r.frais).map((r) => banBase(r.banc))).size,
     ...(e && { eclair_ok: e.ok }), ...(o.niveau && { niveau: o.niveau }), ...(o.malgreCharge && { malgre_charge: true }), ...marque, duree_s, modeles_exacts: modelesExacts(env) })}\n`);

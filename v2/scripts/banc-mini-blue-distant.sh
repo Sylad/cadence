@@ -90,7 +90,7 @@ lance() {
   touch "$JOB/debut"; sleep 1
   echo "banc-mini-blue : cadence ${SHA:0:8} (empreinte $EMPREINTE) / node $(node --version) / $(claude --version 2>/dev/null || echo 'claude absent')"
   if [ -n "$COMMANDE" ]; then (cd "$C" && BENCH_ROOT=$R bash -c "$COMMANDE") 2>&1 | tee "$JOB/run.log"; rc=${PIPESTATUS[0]}
-  else (cd "$C" && BENCH_ROOT=$R node v2/bin/cadence2.js bench "${BENCH_ARGS[@]}") 2>&1 | tee "$JOB/run.log"; rc=${PIPESTATUS[0]}; fi
+  else (cd "$C" && CADENCE_BANC_LANCE=${LANCE:-} BENCH_ROOT=$R node v2/bin/cadence2.js bench "${BENCH_ARGS[@]}") 2>&1 | tee "$JOB/run.log"; rc=${PIPESTATUS[0]}; fi
 
   # 4. retour : rapports et passages nés pendant le banc, lignes d'historique ajoutées, trace du banc complet
   local T; T=$(mktemp -d)
@@ -100,6 +100,7 @@ lance() {
     | tar -cf - --null --exclude=node_modules --exclude=.git -T - | tar -xf - -C "$T")
   [ -f "$R/historique.jsonl" ] && tail -n +"$((HISTORIQUE_LIGNES + 1))" "$R/historique.jsonl" > "$T/historique-nouveau.jsonl"
   [ -f "$R/complet-refus.txt" ] && cp "$R/complet-refus.txt" "$T/"
+  [ "$R/premier-rouge.jsonl" -nt "$JOB/debut" ] && tail -n 1 "$R/premier-rouge.jsonl" > "$T/premier-rouge-nouveau.jsonl"   # L987 : la ligne de ce banc complet
   cp "$JOB/run.log" "$T/"
   printf 'rc=%s\n' "$rc" > "$T/fin.txt"
   tar -czf "$JOB/retour.tar.gz" -C "$T" . && rm -rf "$T"

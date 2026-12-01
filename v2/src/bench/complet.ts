@@ -1,15 +1,23 @@
 // L730 (D-22) : le banc complet, court avec juges puis chaque séquence, cadence-run contre A ; ses rouges lèvent les alertes de la garde.
 // L975 (D-52) : il ne tourne plus le samedi ; seule la porte de publication le demande (verifier-publication, cadence release), une fois par version de v2.
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Io } from '../cli.js';
 import { sequence } from '../sequence/cli.js';
 import { chargerSequence } from '../sequence/sequence.js';
 import { racineBanc, sequencesDe } from './banc.js';
-import { bench, bruitDuSamedi, numerosARemesurer, REPO } from './cli.js';
+import { chargerBras } from './bras.js';
+import { bench, bruitDuSamedi, empreinte, numerosARemesurer, REPO } from './cli.js';
+import { COURT, ligneOrdre, ordreParRouges } from './ordre.js';
+import { prevol } from './prevol.js';
 import { construireV2, distPerime, effacerRefus, ENV_CONSTRUIT, nonCommite, noterRefus, relancerV2 } from './refus-complet.js';
-import { PUBLIE } from './verdict.js';
+import { parisJour, PUBLIE, resteAJouer } from './verdict.js';
 
-export const USAGE_COMPLET = 'usage : cadence2 bench complet [--sequences id1,id2] [--juge modèle]';
+export const USAGE_COMPLET = 'usage : cadence2 bench complet [--sequences id1,id2] [--juge modèle] [--tout]';
+/** L987 : posée sur la relance après construction (L804), l'heure du lancement du banc : le délai du premier rouge part de là, pas de la relance. */
+export const ENV_LANCE = 'CADENCE_BANC_LANCE';
+/** L987 : un objet par banc complet, le délai entre son lancement et son premier rouge (ou sa fin verte), sous la racine du banc. */
+export const FICHIER_DELAIS = 'premier-rouge.jsonl';
 
 export { sequencesDe } from './banc.js'; // L975 : la garde (cli.ts) les lit aussi
 
@@ -20,8 +28,11 @@ export type Construction = {
 };
 export const CONSTRUCTION: Construction = { repo: REPO, perime: distPerime, nonCommite, construire: construireV2, relancer: relancerV2 };
 
-/** `verifier` (L943) : charge chaque séquence avant tout bras (chemins introuvables ou d'un autre utilisateur refusés) ; absent, rien n'est vérifié. */
-type Deps = { bench: typeof bench; sequence: typeof sequence; bruit: typeof bruitDuSamedi; construction?: Construction; verifier?: (racine: string, id: string) => unknown };
+/** `verifier` (L943) : charge chaque séquence avant tout bras (chemins introuvables ou d'un autre utilisateur refusés) ; absent, rien n'est vérifié.
+ * L987 : `prevol`, le pré-vol (null s'il passe, sinon sa cause) ; `empreinte`, celle du code mesuré, pour la reprise : absents, ni pré-vol ni reprise. */
+type Deps = { bench: typeof bench; sequence: typeof sequence; bruit: typeof bruitDuSamedi; construction?: Construction; verifier?: (racine: string, id: string) => unknown;
+  prevol?: (parties: string[], io: Io) => Promise<string | null>; empreinte?: () => string };
+const DEPS: Deps = { bench, sequence, bruit: bruitDuSamedi, construction: CONSTRUCTION, verifier: chargerSequence, prevol: (p, io) => prevol(p, io), empreinte: () => empreinte(REPO) };
 
 /**
  * `cadence2 bench complet` : d'abord, s'il y en a, les bancs du court à remesurer (L738 : `bench bruit`, A contre A sans juge, sur chaque banc bruité ou
@@ -34,8 +45,11 @@ type Deps = { bench: typeof bench; sequence: typeof sequence; bruit: typeof brui
  * restantes ne se jouent pas ; une ligne « SAUTÉ — » les nomme avec la cause ; `statut` tourne quand même (alerte au journal).
  * L804 : un v2/dist périmé est construit (`npm run build`), puis le banc se relance sur le dist neuf ; tout refus (code 2) ou toute erreur laisse sa cause
  * dans `complet-refus.txt`, que `bench statut` montre en ⚠ (hook de démarrage, tour du lead) jusqu'au prochain banc complet qui mesure.
+ * L987 (D-53) : seul ce que la garde n'a pas encore vert sur l'empreinte se joue (`resteAJouer` ; `--tout` rejoue tout), ce qui rougit le plus
+ * souvent d'abord (`ordreParRouges`), après un pré-vol (`prevol.ts`) dont un rouge systémique refuse le banc (code 2) ; le délai du premier rouge
+ * va dans `premier-rouge.jsonl`.
  */
-export async function complet(args: string[], io: Io, d: Deps = { bench, sequence, bruit: bruitDuSamedi, construction: CONSTRUCTION, verifier: chargerSequence }): Promise<number> {
+export async function complet(args: string[], io: Io, d: Deps = DEPS): Promise<number> {
   const racine = racineBanc(io.env), erreurs: string[] = [];
   const suivi: Io = { ...io, err: (l) => { erreurs.push(l); io.err(l); } };
   const refuser = (cause: string) => { noterRefus(racine, io.now(), cause); return 2; };
@@ -66,7 +80,7 @@ export async function construireAvant({ sous, args, io, suivi, racine, c, refuse
   const echec = c.construire(c.repo);
   if (echec) { suivi.err(`bench ${sous} refusé : la construction de v2 (npm run build) a échoué : ${echec}`); return refuser(); }
   io.out(`banc ${sous} : v2 construit, relance sur le dist neuf`);
-  return c.relancer(c.repo, ['bench', sous, ...args], { ...io.env, [ENV_CONSTRUIT]: '1' }, (cause) => { noterRefus(racine, io.now(), cause); });
+  return c.relancer(c.repo, ['bench', sous, ...args], { ...io.env, [ENV_CONSTRUIT]: '1', [ENV_LANCE]: io.env[ENV_LANCE] ?? io.now().toISOString() }, (cause) => { noterRefus(racine, io.now(), cause); });
 }
 
 /** L943 : une séquence que cette machine ne peut pas jouer est refusée avant le court, pas après deux heures de bras ; la cause, sinon null. */
@@ -77,7 +91,8 @@ function sequenceInvalide(ids: string[], d: Deps, racine: string): string | null
   return null;
 }
 
-async function mesurer(args: string[], io: Io, d: Deps, racine: string): Promise<number> {
+/** Les séquences et les bras du banc, ou le code d'un usage faux ou d'un refus (L943 : une séquence que cette machine ne peut pas jouer). */
+function optionsComplet(args: string[], io: Io, d: Deps, racine: string): { ids: string[]; bras: string[] } | number {
   const choix = args.indexOf('--sequences') >= 0 ? args[args.indexOf('--sequences') + 1] : undefined;
   const juge = args.indexOf('--juge') >= 0 ? args[args.indexOf('--juge') + 1] : undefined;
   if ((args.includes('--sequences') && !choix) || (args.includes('--juge') && !juge)) { io.err(USAGE_COMPLET); return 2; }
@@ -85,29 +100,91 @@ async function mesurer(args: string[], io: Io, d: Deps, racine: string): Promise
   if (ids.length === 0) { io.err(`bench complet refusé : aucune séquence sous ${join(racine, 'sequences')}`); return 2; }
   const invalide = sequenceInvalide(ids, d, racine);
   if (invalide) { io.err(`bench complet refusé, aucun bras lancé : ${invalide}`); return 2; }
-  const bras = ['--candidat', PUBLIE.candidat, '--reference', PUBLIE.reference, ...(juge ? ['--juge', juge] : [])];
-  io.out(`banc complet : court, puis séquence(s) ${ids.join(', ')} (${PUBLIE.candidat} contre ${PUBLIE.reference})`);
+  return { ids, bras: ['--candidat', PUBLIE.candidat, '--reference', PUBLIE.reference, ...(juge ? ['--juge', juge] : [])] };
+}
+
+async function mesurer(args: string[], io: Io, d: Deps, racine: string): Promise<number> {
+  const o = optionsComplet(args, io, d, racine);
+  if (typeof o === 'number') return o;
+  const hist = existsSync(join(racine, 'historique.jsonl')) ? readFileSync(join(racine, 'historique.jsonl'), 'utf8').split('\n') : [];
+  const emp = d.empreinte?.() ?? 'inconnue';
+  const parties = aJouer({ hist, ids: o.ids, tout: args.includes('--tout'), emp, racine, io });
+  if (!parties.length) { await d.bench(['statut'], io); return 0; }
+  const frequences = ordreParRouges(hist, parties), ordre = frequences.map((f) => f.partie);
+  io.out(`banc complet : ${ordre.map((p) => (p === COURT ? 'court' : `séquence ${p}`)).join(', ')} (${PUBLIE.candidat} contre ${PUBLIE.reference})`);
+  io.out(ligneOrdre(frequences));
+  const delai = chrono(racine, io, emp);
+  const avorte = d.prevol ? await d.prevol(ordre, io) : null;
+  if (avorte) { delai(avorte); return 2; }
+  effacerRefus(racine); // le banc mesure : l'ancien refus n'est plus d'actualité
+  const cause = await jouerJusquAuRouge(ordre, o.bras, io, d, racine);
+  if (cause === 2) return 2;
+  delai(cause);
+  await d.bench(['statut'], io);
+  return cause ? 1 : 0;
+}
+
+/**
+ * L987 : les parties du banc complet à jouer (COURT, ids des séquences). Sans `--tout`, celles que la garde n'a pas encore vertes sur l'empreinte
+ * du code mesuré (`resteAJouer`) : après un correctif qui ne change pas l'empreinte, seule la partie rouge (et ce que L985 a sauté) se rejoue.
+ */
+function aJouer({ hist, ids, tout, emp, racine, io }: { hist: string[]; ids: string[]; tout: boolean; emp: string; racine: string; io: Io }): string[] {
+  if (tout || emp === 'inconnue') return [COURT, ...ids];
+  let modeles: Record<string, string> = {};
+  try { modeles = Object.fromEntries(Object.values(chargerBras(racine)).map((b) => [b.nom, b.modele])); } catch { /* bras.yaml illisible : rien n'est repris */ }
+  const r = resteAJouer(hist, emp, modeles, ids), parties = [...(r.court ? [COURT] : []), ...r.sequences];
+  const repris = [...(r.court ? [] : ['court']), ...ids.filter((id) => !r.sequences.includes(id)).map((id) => `séquence ${id}`)];
+  if (!parties.length) io.out(`banc complet : rien à rejouer, la garde a déjà le banc complet vert de l'empreinte ${emp} (--tout pour tout rejouer)`);
+  else if (repris.length) io.out(`REPRIS — banc complet de l'empreinte ${emp} : déjà vert pour la garde, non rejoué : ${repris.join(', ')} ; seule la partie rouge ou non jouée se joue (--tout pour tout rejouer)`);
+  return parties;
+}
+
+/** Une partie du banc complet : la cause de son rouge, null si elle est verte, 2 si le court est refusé. L738 : les bancs du court à remesurer
+ * (A contre A) se jouent juste avant le court, où qu'il soit dans l'ordre (L987). */
+async function jouerPartie(p: string, bras: string[], io: Io, d: Deps, racine: string): Promise<string | null | 2> {
+  if (p !== COURT) {
+    const code = await d.sequence([p, '--repetitions', '2', ...bras, '--arret-au-rouge'], io);
+    return code === 0 ? null : `séquence ${p} ${code === 2 ? 'refusée' : 'rouge'}`;
+  }
   const bruit = numerosARemesurer(racine, io.now());
   if (bruit.length) await d.bruit(bruit, io); // correctif L738 : seul ce passage compte pour le bruit, pas `bench bruit` à la main
   const court = await d.bench(['court', ...bras], io);
   if (court === 2) return 2;
-  effacerRefus(racine); // le banc mesure : l'ancien refus n'est plus d'actualité
-  const rouge = await sequencesJusquAuRouge(court, ids, bras, io, d);
-  await d.bench(['statut'], io);
-  return rouge ? 1 : 0;
+  return court === 0 ? null : `court ${court === 3 ? 'non mesurable' : 'rouge'}`;
 }
 
 /**
- * L985 : chaque séquence, tant que le verdict du banc complet peut encore être vert (court vert, séquences précédentes vertes) ; au premier
- * rouge définitif, les séquences restantes ne se jouent pas et une ligne « SAUTÉ — » les nomme avec la cause. Vrai si le banc est rouge.
+ * L985 : chaque partie, tant que le verdict du banc complet peut encore être vert ; au premier rouge définitif, les parties restantes ne se jouent
+ * pas et une ligne « SAUTÉ — » les nomme avec la cause. La cause du rouge, null si tout est vert, 2 si le court est refusé.
  */
-async function sequencesJusquAuRouge(court: number, ids: string[], bras: string[], io: Io, d: Deps): Promise<boolean> {
-  let cause = court === 0 ? null : `court ${court === 3 ? 'non mesurable' : 'rouge'}`, k = 0;
-  for (; k < ids.length && !cause; k++) {
-    const code = await d.sequence([ids[k], '--repetitions', '2', ...bras, '--arret-au-rouge'], io);
-    if (code !== 0) cause = `séquence ${ids[k]} ${code === 2 ? 'refusée' : 'rouge'}`;
+async function jouerJusquAuRouge(ordre: string[], bras: string[], io: Io, d: Deps, racine: string): Promise<string | null | 2> {
+  for (let k = 0; k < ordre.length; k++) {
+    const cause = await jouerPartie(ordre[k], bras, io, d, racine);
+    if (cause === null) continue;
+    if (cause !== 2) sautees(ordre.slice(k + 1), cause, io);
+    return cause;
   }
-  const reste = ids.slice(k), s = reste.length > 1 ? 's' : '';
-  if (cause && reste.length) io.out(`SAUTÉ — banc complet arrêté, verdict définitivement rouge (${cause}) : séquence${s} non jouée${s} : ${reste.join(', ')}`);
-  return cause !== null;
+  return null;
+}
+
+/** L985 : la ligne « SAUTÉ — » des parties non jouées après un rouge définitif, ou rien. */
+function sautees(reste: string[], cause: string, io: Io): void {
+  if (!reste.length) return;
+  const s = reste.length > 1 ? 's' : '';
+  const quoi = reste.includes(COURT) ? `partie${s} non jouée${s} : ${reste.map((p) => (p === COURT ? 'court' : p)).join(', ')}` : `séquence${s} non jouée${s} : ${reste.join(', ')}`;
+  io.out(`SAUTÉ — banc complet arrêté, verdict définitivement rouge (${cause}) : ${quoi}`);
+}
+
+/**
+ * L987 : la mesure du lot, le délai entre le lancement du banc complet (ENV_LANCE si posée par la relance L804, sinon maintenant) et son premier
+ * rouge connu, c'est-à-dire écrit dans sa sortie (ligne « ROUGE — » ou « SAUTÉ — », que `banc-mini-blue.sh attendre` remonte au lead en moins
+ * de 2 min). Rendu par une ligne « PREMIER ROUGE — » et une ligne de FICHIER_DELAIS ; un banc vert y note sa durée, sans rouge.
+ */
+function chrono(racine: string, io: Io, emp: string): (cause: string | null) => void {
+  const lance = new Date(io.env[ENV_LANCE] ?? io.now().toISOString()), t0 = Number.isNaN(lance.getTime()) ? io.now() : lance;
+  return (cause) => {
+    const fin = io.now(), minutes = Math.round((fin.getTime() - t0.getTime()) / 60_000);
+    if (cause) io.out(`PREMIER ROUGE — ${minutes} min après le lancement du banc complet (${parisJour(t0).hhmm.replace(/(\d\d)$/, ' h $1')}) : ${cause}`);
+    appendFileSync(join(racine, FICHIER_DELAIS), `${JSON.stringify({ lancement: t0.toISOString(), [cause ? 'premier_rouge' : 'fin_verte']: fin.toISOString(), minutes, cause, empreinte: emp })}\n`);
+  };
 }

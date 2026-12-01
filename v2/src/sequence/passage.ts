@@ -30,7 +30,8 @@ export interface ResultatSequence { run: string; sequence: string; clones: Recor
   /** R36 : réglages utilisateur changés depuis le début du passage, recontrôlés avant les juges. R35 : nombre de sorties attendues déclarées. */ reglages_utilisateur?: string[]; sorties_attendues?: number }
 type Opt = { racine: string; id: string; ref: string; cand: string; juge: string; exec: Executeur; maintenant: Date; empreinte: string; home: string; out: (l: string) => void;
   repetition?: number; repetitions?: number; prep?: typeof preparer; pret?: (b: Record<string, DefBras>) => string | null; jscpd?: string[]; delaiMs?: number; garderClones?: boolean; tirage?: () => number; horloge?: () => Date;
-  /** L985 : lu après chaque répétition ; vrai, les répétitions restantes ne se jouent pas (le banc complet, dès que le run ne peut plus être vert). */ arreter?: () => boolean }; // horloge : celle de la durée des bras, fixée par les tests (le « temps total » ne juge pas la charge de la machine)
+  /** L985 : lu après chaque répétition ; vrai, les répétitions restantes ne se jouent pas (le banc complet, dès que le run ne peut plus être vert). */ arreter?: () => boolean;
+  /** L987 : pré-vol du banc complet : seules les `prevol` premières étapes, sans juges, run `<run>-prevol`. */ prevol?: number }; // horloge : celle de la durée des bras, fixée par les tests (le « temps total » ne juge pas la charge de la machine)
 interface Ctx { o: Opt; s: Sequence; bras: Record<string, DefBras>; run: string; dir: string; debut: string; delai: number;
   noms: string[]; clones: Record<string, string>; prec: Record<string, Statuts>; reglages: Record<string, string>; sessions?: Record<string, Releve> } // sessions : dernier relevé de la dernière session de chaque bras (L690, L703)
 
@@ -253,7 +254,10 @@ function demandesDuJuge(s: Sequence): string {
     + `${caches.join('\n')}\n`;
 }
 
-const runId = (o: Opt) => { const p = parisJour(o.maintenant); return `${p.jour}-${p.hhmm}-${o.empreinte}`; };
+/** L987 : les étapes que joue le passage : toutes, ou les `prevol` premières au pré-vol du banc complet. */
+const etapesJouees = (o: Opt, s: Sequence): Etape[] => (o.prevol ? s.etapes.slice(0, o.prevol) : s.etapes);
+
+const runId = (o: Opt) => { const p = parisJour(o.maintenant); return `${p.jour}-${p.hhmm}-${o.empreinte}${o.prevol ? '-prevol' : ''}`; };
 
 function passer(o: Opt, bras: Record<string, DefBras>, s: Sequence): ResultatSequence {
   const run = runId(o);
@@ -268,13 +272,13 @@ function passer(o: Opt, bras: Record<string, DefBras>, s: Sequence): ResultatSeq
   try {
     const base: Record<string, Base> = {};
     for (const b of noms) { base[b] = preparerBras(x, b); heads[b] = etatGit(x.clones[b]).head; }
-    for (const e of s.etapes) {
+    for (const e of etapesJouees(o, s)) {
       const ordre = e.k % 2 ? [o.ref, o.cand] : [o.cand, o.ref];
       for (const b of ordre) etapes[b].push(jouerEtape(x, e, b));
     }
     signaler(x, s.etapes.length, 'juges', s.etapes.length);
     const avantJuges = reglagesChanges(x), dernier = bancEtape(s, s.etapes[s.etapes.length - 1], heads[noms[0]]);
-    const jugement = juger(dernier, x.clones, join(o.racine, 'eval', run, s.id, sous), o.juge, o.exec, tirage, demandesDuJuge(s), s.sorties);
+    const jugement = o.prevol ? null : juger(dernier, x.clones, join(o.racine, 'eval', run, s.id, sous), o.juge, o.exec, tirage, demandesDuJuge(s), s.sorties);
     const reglages_utilisateur = [...new Set([...avantJuges, ...reglagesChanges(x)])], clones = Object.fromEntries(noms.map((b) => [nomClone(x, b), b])); // M3 : avant ET après les juges
     const res: ResultatSequence = { run, sequence: s.id, clones, base, etapes, jugement, reglages_utilisateur, sorties_attendues: s.sorties.length };
     writeFileSync(join(dir, 'resultat.json'), JSON.stringify(res, null, 2));

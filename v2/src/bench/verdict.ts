@@ -375,6 +375,20 @@ export const GARDE_DEPUIS = '2026-11-15T00:00:00+01:00';
 export type Publie = { candidat: string; reference: string; sequences?: string[] };
 
 /**
+ * Banc complet (C-1 pour chacun) : le DERNIER passage court de l'empreinte couvrant 1, 3 et 7 est vert, mesure un vrai candidat avec le modèle
+ * du bras.yaml courant, et aucun passage court rouge de cette empreinte (éclair compris) ne le suit ; pour CHAQUE id de séquence de l'empreinte
+ * (R30), toutes les lignes de son dernier run (répétitions) et toutes celles qui suivent sont vertes et réelles, même candidat et modèle.
+ * L987 : lu aussi par `resteAJouer`, pour que la reprise du banc complet n'admette que ce que la garde admet.
+ */
+function completDeLEmpreinte(h: Ligne[], empreinte: string, reel: (m: Ligne | undefined) => m is Ligne) {
+  const miennes = h.filter((x) => x.empreinte === empreinte);
+  const courts = miennes.filter((x) => x.type !== 'sequence' && !x.niveau); // un banc micro ou mécanique ne compte pas ici
+  const i = courts.map(couvreCourt).lastIndexOf(true);
+  const m = courts[i], seqs = miennes.filter((x) => x.type === 'sequence');
+  return { courtOk: reel(m) && !courts.slice(i).some((x) => !x.vert || x.eclair_ok === false), m, seqs };
+}
+
+/**
  * Garde de publication en quatre règles (L730, D-22 ; tableau dans docs/v2/banc.md, « Garde en quatre règles », section « Garde proportionnée »). Seule fonction qui porte ces règles :
  * (1) une alerte naît de chaque passage rouge du banc complet, cadence-run contre A : le banc court, ou une séquence identifiée par son id ;
  *     seulement à partir de GARDE_DEPUIS (les rouges d'avant sont déjà arbitrés) ;
@@ -388,15 +402,9 @@ export type Publie = { candidat: string; reference: string; sequences?: string[]
  *     une fois par version de v2 ; le reste du temps, le banc ciblé (`bench cible`) ne joue que les séquences que touche le diff de v2/.
  */
 function gardeEnQuatreRegles(h: Ligne[], empreinte: string, reel: (m: Ligne | undefined) => m is Ligne, publie?: Publie) {
-  const miennes = h.filter((x) => x.empreinte === empreinte);
-  // Banc complet (C-1 pour chacun) : le DERNIER passage court de l'empreinte couvrant 1, 3 et 7 est vert, mesure un vrai candidat avec le modèle
-  // du bras.yaml courant, et aucun passage court rouge de cette empreinte (éclair compris) ne le suit ; pour CHAQUE id de séquence de l'empreinte
-  // (R30), toutes les lignes de son dernier run (répétitions) et toutes celles qui suivent sont vertes et réelles, même candidat et modèle.
-  const courts = miennes.filter((x) => x.type !== 'sequence' && !x.niveau); // un banc micro ou mécanique ne compte pas ici
-  const i = courts.map(couvreCourt).lastIndexOf(true);
-  const m = courts[i], seqs = miennes.filter((x) => x.type === 'sequence');
+  const { courtOk, m, seqs } = completDeLEmpreinte(h, empreinte, reel);
   // L975 : toutes les séquences attendues (celles de la racine) ont un run sur l'empreinte : un `bench complet --sequences X` ne publie pas seul.
-  const completOk = reel(m) && !courts.slice(i).some((x) => !x.vert || x.eclair_ok === false)
+  const completOk = courtOk
     && (publie?.sequences ?? []).every((id) => seqs.some((s) => (s.sequence ?? '') === id))
     && seqOk(seqs, (s) => reel(s) && s.vert && s.candidat === m.candidat && s.modele_candidat === m.modele_candidat);
   // (1) chaque rouge du banc complet ; (2) rejoué : un court vert et réel écrit après lui, ou un run complet et vert de la MÊME séquence écrit après
@@ -426,16 +434,11 @@ const quoi = (x: Ligne) => (x.type === 'sequence' ? `séquence ${x.sequence ?? '
  * séquences de la racine, que le banc complet de l'empreinte doit toutes avoir jouées pour publier.
  */
 export function statut(historique: string[], maintenant: Date, empreinte: string, modeles: Record<string, string> = {}, publie?: Publie) {
-  const lues = historique.flatMap((l) => { // une ligne illisible ou sans date valide est sautée, jamais levée
-    try { const x = JSON.parse(l) as Ligne; return typeof x?.date === 'string' && !Number.isNaN(Date.parse(x.date)) ? [x] : []; } catch { return []; }
-  });
-  const h = lues.filter((x) => !x.non_mesurable?.length); // L733 : un passage non mesurable n'est ni vert ni rouge pour la garde
+  const { lues, h } = lireHistorique(historique);
   const sam = samediCourant(maintenant);
   const depuisSamedi = h.filter((x) => parisJour(new Date(x.date)).jour >= sam);
   const dernier = lues.at(-1);
-  const reel = (m: Ligne | undefined): m is Ligne => m !== undefined && typeof m.reference === 'string' && m.candidat !== m.reference
-    && typeof m.modele_candidat === 'string' && modeles[m.candidat ?? ''] === m.modele_candidat
-    && (!publie || (m.candidat === publie.candidat && m.reference === publie.reference));
+  const reel = passageReel(modeles, publie);
   const { enAttente, publication_ok } = gardeEnQuatreRegles(h, empreinte, reel, publie);
   const rouge = enAttente.at(-1);
   const autres = [...new Set(enAttente.slice(0, -1).map(quoi))].filter((q) => !rouge || q !== quoi(rouge));
@@ -451,4 +454,30 @@ export function statut(historique: string[], maintenant: Date, empreinte: string
     publication_ok,
     frais_semaine: somme(depuisSamedi.map((x) => x.frais ?? 0)),
   };
+}
+
+/** Les lignes lisibles de l'historique (une ligne illisible ou sans date valide est sautée, jamais levée), et `h`, sans les passages non mesurables
+ * (L733 : ni verts ni rouges pour la garde). */
+function lireHistorique(historique: string[]): { lues: Ligne[]; h: Ligne[] } {
+  const lues = historique.flatMap((l) => {
+    try { const x = JSON.parse(l) as Ligne; return typeof x?.date === 'string' && !Number.isNaN(Date.parse(x.date)) ? [x] : []; } catch { return []; }
+  });
+  return { lues, h: lues.filter((x) => !x.non_mesurable?.length) };
+}
+
+/** Un vrai passage pour la garde : référence distincte du candidat, modèle du candidat égal à celui du bras.yaml courant, bras publiés. */
+const passageReel = (modeles: Record<string, string>, publie?: Publie) => (m: Ligne | undefined): m is Ligne => m !== undefined && typeof m.reference === 'string' && m.candidat !== m.reference
+  && typeof m.modele_candidat === 'string' && modeles[m.candidat ?? ''] === m.modele_candidat
+  && (!publie || (m.candidat === publie.candidat && m.reference === publie.reference));
+
+/**
+ * L987 (D-53) : ce que le banc complet de `empreinte` doit encore jouer pour que la garde publie (règle 4, même lecture que `gardeEnQuatreRegles`) :
+ * le court s'il n'y est pas vert, et chaque séquence de `ids` sans run vert sur l'empreinte (rouge, sautée par L985, jamais jouée). Après un correctif
+ * qui ne change pas l'empreinte (machine, réseau, séquence de la racine, bras.yaml…), seule cette partie se rejoue ; un correctif de v2 change
+ * l'empreinte, et tout est à jouer.
+ */
+export function resteAJouer(historique: string[], empreinte: string, modeles: Record<string, string>, ids: string[]): { court: boolean; sequences: string[] } {
+  const reel = passageReel(modeles, PUBLIE), { courtOk, seqs } = completDeLEmpreinte(lireHistorique(historique).h, empreinte, reel);
+  const verte = (id: string) => seqOk(seqs.filter((s) => (s.sequence ?? '') === id), (s) => reel(s) && s.vert);
+  return { court: !courtOk, sequences: ids.filter((id) => !verte(id)) };
 }

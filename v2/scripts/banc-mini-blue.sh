@@ -217,6 +217,7 @@ lance() {
   {
     q NOM_JOB "$JOB"; q SHA "$SHA"; q EMPREINTE "$EMP"; q DEPOT_BB "$DEPOT"; q RACINE_BB "$RACINE"; q COMMANDE "$COMMANDE"; q SANS_CONSTRUCTION "$SANS"
     q HISTORIQUE_LIGNES "$( [ -f "$RACINE/historique.jsonl" ] && wc -l < "$RACINE/historique.jsonl" || echo 0)"
+    q LANCE "$(date -u +%Y-%m-%dT%H:%M:%SZ)"   # L987 : le délai du premier rouge part d'ici, pas du départ du banc là-bas (copie, npm ci, build)
     [ -z "${BANC_MB_BASE:-}" ] || q BASE "$BANC_MB_BASE"
     printf 'BENCH_ARGS=('; for a in "$@"; do printf '%q ' "$a"; done; printf ')\n'
   } > "$L/envoi/args.sh"
@@ -294,6 +295,7 @@ recup_job() { # recup_job <job> <ligne etat=fini …> <ligne derniere=…>
   [ -d "$T/x/rapports" ] && cp -r --update=none "$T/x/rapports/." "$RACINE/rapports/"
   [ -d "$T/x/runs" ] && cp -r --update=none "$T/x/runs/." "$RACINE/runs/"
   [ -s "$T/x/historique-nouveau.jsonl" ] && n=$(inserer_historique "$RACINE/historique.jsonl" "$T/x/historique-nouveau.jsonl")
+  [ -s "$T/x/premier-rouge-nouveau.jsonl" ] && cat "$T/x/premier-rouge-nouveau.jsonl" >> "$RACINE/premier-rouge.jsonl"   # L987 : délai du premier rouge
   # un banc complet là-bas dit l'état de la trace de refus (L804) : posée s'il n'a pas mesuré, retirée s'il a mesuré
   [ "$complet" = 0 ] || {
     if [ -f "$T/x/complet-refus.txt" ]; then cp "$T/x/complet-refus.txt" "$RACINE/"; else rm -f "$RACINE/complet-refus.txt"; fi; }

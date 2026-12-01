@@ -272,3 +272,9 @@
 - Docs : docs/porte.md (porte, `prodAccess` et PROD_VARS) et docs/acceptation.md (tests d'acceptation) remplacent les pages orchestrate-* ; les autres pages décrivent `cadence run`. Agents acceptance-writer, spec-writer, precheck-reader, skill orchestrate, templates/orchestrate et SVG de vague retirés. `raf done --now` : option inconnue.
 - Messages « dans une session de run » / « le dépôt est tenu (…) » ; INIT_CONFIG_KEYS (src/audit.ts) accepte `porte`. Fragment changelog.d/L856.md : version majeure 3.0.0, `cadence migrate` ; rien publié.
 - Dettes : knip.json garde `src/orchestrate/*.ts` (qualite refuse une config dans un lot de code) ; panneau des lots de cadence-hud garde son code de vague ; cadence.yaml de ce dépôt garde `orchestrate:` jusqu'à `cadence migrate` après publication.
+
+## cadence run : index.lock orphelin à l'intégration (L966, revue r1)
+
+- Workflow : à l'avance rapide (`gitAvecReessai`), un `index.lock` vide, de plus de 2 min, qu'aucun git vivant ne tient est retiré une fois (ligne « orphelin retiré … (L966) »), la commande rejouée ; tout autre verrou est réessayé (L865) puis nommé dans le refus avec `rm '<chemin>'` et la reprise.
+- Décision revue r1 : la boucle de réessai vit dans `scripts/verrou-git-orphelin.mjs` (`reessayerSurVerrou`), `integration.ts` ne garde que la colle (budget R29 : run +1 au lieu de +14). Le chemin L923 (`avancerSurDerives`) reçoit le code et le stderr de git, plus un booléen : son refus nomme le verrou comme l'autre chemin.
+- Sans `/proc` : `[-1]`, verrou gardé « tenu par un git peut-être vivant ». Un processus parti entre deux lectures de /proc (ENOENT) ne tient rien ; un dossier courant illisible (autre erreur) compte vivant.

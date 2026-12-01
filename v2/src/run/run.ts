@@ -330,12 +330,12 @@ function avancer(e: Etat, br: string, cible: string, out: (l: string) => void): 
     const locales = fichiersNonCommites(e.repo) ?? [], dossiers = locales.filter((f) => f.endsWith('/'));
     const sales = fichiersGit(e.repo, 'diff', '--name-only', cible, br).filter((t) => locales.includes(t) || (dossiers.some((d) => t.startsWith(d)) && existsSync(join(e.repo, t))));
     // L923 : des fichiers dérivés du plan seuls sont régénérés après l'avance rapide ; tout autre fichier garde le refus de L723
-    if (sales.length) return avancerSurDerives(e.repo, sales, { avancer: () => gitAvecReessai(e.repo, ['merge', '-q', '--ff-only', br], out).status === 0, aAvance: () => git(e.repo, 'rev-parse', e.cible) !== cible,
+    if (sales.length) return avancerSurDerives(e.repo, sales, { avancer: () => gitAvecReessai(e.repo, ['merge', '-q', '--ff-only', br], out, undefined, e.id), aAvance: () => git(e.repo, 'rev-parse', e.cible) !== cible,
       dire: (l) => { e.derives = l; }, refus: () => ({ avance: false, raison: `modifications non commitées dans l'arbre principal (${e.repo}) sur des fichiers que le run modifie aussi : ${nommerFichiers(sales)}. `
       + `Commite-les ou mets-les de côté, puis : cadence run --reponse ${e.id} "intègre"` }) });
   }
-  // L865 : un index.lock ou une ref verrouillée par un autre processus (le lead qui commite) est réessayé avant de rendre le lot
-  const m = gitAvecReessai(e.repo, actuelle === e.cible ? ['merge', '-q', '--ff-only', br] : ['fetch', '-q', '.', `${br}:${e.cible}`], out);
+  // L865 : un index.lock ou une ref verrouillée par un autre processus (le lead qui commite) est réessayé avant de rendre le lot ; L966 : un index.lock orphelin est retiré, un verrou laissé nommé avec la reprise
+  const m = gitAvecReessai(e.repo, actuelle === e.cible ? ['merge', '-q', '--ff-only', br] : ['fetch', '-q', '.', `${br}:${e.cible}`], out, undefined, e.id);
   return m.status === 0 ? null : { avance: git(e.repo, 'rev-parse', e.cible) !== cible, raison: `${m.stderr}`.trim() || 'avance rapide impossible' };
 }
 

@@ -70,6 +70,8 @@
     "scripts/rejeu-rouges.d.mts",
     "scripts/passes-porte-rouge.mjs",
     "scripts/passes-porte-rouge.d.mts",
+    "scripts/verrou-git-orphelin.mjs",
+    "scripts/verrou-git-orphelin.d.mts",
     ".claude-plugin",
     "README.md",
     "NOTICE",

@@ -2,7 +2,7 @@
 // (frontend/public/plan-data/plan.json, `plan.onWrite.files`), le run change le même fichier, et l'intégration était refusée après 40 min
 // (geste du lead : checkout du fichier puis --reponse). Le fichier dérivé est traité comme le plan : régénéré à l'intégration, pas un conflit.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { executerRun } from '../src/run/run.js';
@@ -80,5 +80,20 @@ describe('cadence run : fichier dérivé du plan modifié dans l\'arbre principa
     expect(e.etat).toBe('integre');
     expect(lire(repo, DERIVE)).toBe('L1 todo\nL2 todo\nbuild du run\n');
     expect(e.detail).toMatch(/plan\.onWrite en échec après l'avance rapide \(.*code 1\) — le fichier est celui du run ; le régénérer/);
+  });
+});
+
+describe('L966 (revue, M2) : un verrou git laissé sur le chemin des fichiers dérivés du plan (L923)', () => {
+  it('index.lock récent pendant le raf start : refus qui nomme le verrou, son rm et la reprise, contenus de l\'arbre gardés', () => {
+    const repo = depotAvecDerive(), lock = join(repo, '.git', 'index.lock');
+    const e = executerRun({ repo, demande: 'x', exec: session(() => { ecrirePlan(repo, plan('todo', 'doing')); writeFileSync(lock, ''); }), out: () => {} });
+    expect(e.etat).toBe('refus-integration');
+    expect(existsSync(lock)).toBe(true);
+    expect(e.detail).toContain(`verrou git ${lock} laissé (récent de`);
+    expect(e.detail).toContain(`rm '${lock}'`);
+    expect(e.detail).toContain(`cadence run --reponse ${e.id} "intègre"`);
+    expect(e.detail).not.toMatch(/avance rapide impossible/);
+    expect(lire(repo, DERIVE)).toBe('L1 todo\nL2 doing\n'); // le dérivé de l'arbre remis tel quel
+    expect(git(repo, 'log', '--format=%s', '-1')).toBe('plan');
   });
 });

@@ -65,8 +65,10 @@ function restaurer(repo: string, avant: Map<string, Buffer | null>): void {
 }
 
 export interface Refus { avance: boolean; raison: string }
-/** `avancer` : l'avance rapide, vraie si elle a réussi ; `aAvance` : la cible a bougé ; `refus` : celui de L723 ; `dire` : la ligne du détail. */
-export interface AvanceSurDerives { avancer: () => boolean; aAvance: () => boolean; refus: () => Refus; dire: (ligne: string) => void }
+/** `avancer` : l'avance rapide (code et stderr de git, L966) ; `aAvance` : la cible a bougé ; `refus` : celui de L723 ; `dire` : la ligne du détail. */
+export interface AvanceSurDerives {
+  avancer: () => { status: number | null; stderr: string }; aAvance: () => boolean; refus: () => Refus; dire: (ligne: string) => void;
+}
 
 /**
  * L923 : `sales`, les fichiers non commités de l'arbre principal que le run modifie aussi. S'ils ne sont pas tous dérivés du plan (ou sans `plan.onWrite.command`),
@@ -78,7 +80,8 @@ export function avancerSurDerives(repo: string, sales: string[], o: AvanceSurDer
   if (!d.commande || !sales.every((f) => d.fichiers.includes(f))) return o.refus();
   const avant = garder(repo, sales);
   remettre(repo, sales);
-  if (!o.avancer()) { restaurer(repo, avant); return { avance: o.aAvance(), raison: 'avance rapide impossible' }; }
+  const m = o.avancer();
+  if (m.status !== 0) { restaurer(repo, avant); return { avance: o.aAvance(), raison: m.stderr.trim() || 'avance rapide impossible' }; }
   const r = regenererDerives(repo, d.commande), debut = `fichier dérivé du plan modifié dans l'arbre principal et par le run (${sales.join(', ')})`;
   o.dire(r.ok ? `${debut} : régénéré par plan.onWrite après l'avance rapide (L923)`
     : `${debut} : plan.onWrite en échec après l'avance rapide (${r.raison}) — le fichier est celui du run ; le régénérer (une écriture du plan par raf) (L923)`);

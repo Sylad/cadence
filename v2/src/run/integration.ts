@@ -3,8 +3,10 @@
 // avec une porte verte, 4 fois sur 8 pendant L773. L'intégration (lecture de l'arbre principal, avance rapide, retrait du worktree) passe donc sous un verrou
 // par dépôt, dans le dossier git commun (le même pour tous les worktrees) ; un verrou laissé par un mort ne tient rien (../verrou.ts). Un verrou git laissé par
 // un autre outil (le lead qui commite son plan) est réessayé quelques fois avant de rendre le lot.
+// L966 (vécu 30-11 : L965 rendu refus-integration) : un index.lock orphelin est retiré, un autre verrou git laissé nommé dans le refus avec son rm.
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { isAbsolute, join } from 'node:path';
+import { reessayerSurVerrou } from '../../../scripts/verrou-git-orphelin.mjs';
 import { dormir } from '../processus.js';
 import { prendreVerrou, rendreVerrou } from '../verrou.js';
 
@@ -44,13 +46,9 @@ export function sousVerrouIntegration<T>(repo: string, id: string, out: (l: stri
   try { return faire(); } finally { rendreVerrou(f); }
 }
 
-/** Une commande git de l'arbre principal, rejouée quand elle échoue sur un verrou git posé par un autre processus (au plus ESSAIS_VERROU_GIT fois). */
-export function gitAvecReessai(cwd: string, args: string[], out: (l: string) => void, attendre: (ms: number) => void = dormir): SpawnSyncReturns<string> {
-  let r = spawnSync('git', args, { cwd, encoding: 'utf8' });
-  for (let essai = 1; r.status !== 0 && VERROU_GIT.test(`${r.stderr}`) && essai <= ESSAIS_VERROU_GIT; essai++) {
-    out(`git ${args[0]} : verrou git d'un autre processus (${`${r.stderr}`.trim().split('\n')[0]}), nouvel essai ${essai}/${ESSAIS_VERROU_GIT} (L865)`);
-    attendre(PAUSE_VERROU_GIT_MS);
-    r = spawnSync('git', args, { cwd, encoding: 'utf8' });
-  }
-  return r;
+/** Une commande git de l'arbre principal, rejouée quand elle échoue sur un verrou git posé par un autre processus (au plus ESSAIS_VERROU_GIT fois). L966 : un
+ * index.lock orphelin est retiré, un verrou laissé nommé dans stderr avec la reprise du run `id` (la boucle vit dans scripts/verrou-git-orphelin.mjs). */
+export function gitAvecReessai(cwd: string, args: string[], out: (l: string) => void, attendre: (ms: number) => void = dormir, id?: string): SpawnSyncReturns<string> {
+  const o = { cwd, commande: args[0], out, attendre, essais: ESSAIS_VERROU_GIT, pause: PAUSE_VERROU_GIT_MS, motif: VERROU_GIT, id };
+  return reessayerSurVerrou(() => spawnSync('git', args, { cwd, encoding: 'utf8' }), o);
 }

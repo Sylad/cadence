@@ -5637,6 +5637,13 @@ lots:
     started: 2026-12-01
     review: { date: 2026-12-01, verdict: "compliant après correction 22d3eac6 : tests du pré-vol réel et du délai rapatrié ajoutés, tests ciblés 138/138, qualité rien n'empire (tmp/lead/revue-L987.md)", commit: 1b23a0c65e32a0d919aed38753594cd18a71a84c }
     finished: 2026-12-01
+  - id: L988
+    title: "Banc rouge à tort : fuite certaine « / » tirée d'un motif /** cité dans le texte d'un heredoc donné à python3 - (pré-vol de la 3.0.0, 01-12, aether-b68-court étape 2, bras cadence-run) — un texte lu par un interprète non shell ne développe aucun motif : ni fuite certaine ni à vérifier"
+    status: doing
+    estimate: 1
+    created: 2026-12-01
+    started: 2026-12-01
+    review: { date: 2026-12-01, verdict: "non conforme : 0 bloquant, 3 majeurs (M1 glob hors ligne PARCOURT rétrogradé à vérifier, M2 regex quadratique 17 s sur 150 Ko, M3 docs/v2/banc.md:305) — rapport tmp/lead/revue-L988.md", commit: ff5943fde720144e23049dbce1389cb8f9e5934f }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

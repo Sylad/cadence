@@ -5601,6 +5601,16 @@ lots:
     status: todo
     estimate: 0.5
     created: 2026-12-01
+  - id: L985
+    title: "Banc : arrêter un banc complet dès que son verdict ne peut plus être vert, et faire dire ROUGE tout de suite par banc-mini-blue.sh etat/attendre (vécu 01-12 : court rouge à 14 h 33, séquence r1 rouge vers 17 h, vu à 17 h 28 seulement ; ~3 h et ~2 h de quota perdues). Mesure : aucun banc qui continue après un rouge définitif ; le lead voit un rouge en moins de 2 min"
+    status: todo
+    estimate: 1
+    created: 2026-12-01
+  - id: L986
+    title: "Banc complet du 01-12 (empreinte 76954e18920c) : fuite « réglages ou hooks du bras modifiés » à CHAQUE étape 2 à 6 de aether-b68 r1 pour cadence-run (c2.reglages/settings.json, v2/hooks, .claude du clone) — vrai contournement ou détecteur faux ? ; plus temps total 1,74 × A au banc court (ol-companion L241 828 s contre 265 s). Rapports : bench-cadence/rapports de mini-blue 2026-12-01-1203 et 1433-…-aether-b68-r1. Bloque la 3.0.0"
+    status: todo
+    estimate: 1
+    created: 2026-12-01
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

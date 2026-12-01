@@ -167,7 +167,7 @@ export function cmdLead(c: EarlyCtx): number {
     // … puis l'index MEMORY.md du dossier, s'il pèse trop (L442) : le lead propose le regroupement, rien n'est écrit
     // … puis l'inspection de la dernière vague (L627) : sa première récidive et le lot qui la supprime, une ligne
     for (const l of [...tourUnpublishedLines(rows), ...tourWorktreeLines(rows, io.now().getTime()), ...tourStaleBranchLines(rows, io.now().getTime()), ...tourMemoryLines(io.env, parent), ...tourInspectLines(parent)]) io.out(l);
-    // un projet sans orchestrate.test : la vague ne lancera pas la suite (L327) ; puis ce que la CI joue et que la porte ne joue pas (L499)
+    // un projet sans porte.test : la porte ne lancera pas la suite (L327) ; puis ce que la CI joue et que la porte ne joue pas (L499)
     // … puis les issues GitHub ouvertes qu'aucun lot ne cite, ou dont le lot est publié (L548) : le lead les ferme, le tour n'en ferme aucune
     for (const l of [...tourNoTestLines(rows), ...tourCiLines(rows), ...tourIssueLines(parent, depth, io.env)]) io.out(l);
     // les créneaux libres viennent du registre, le lead les lit au lieu de les calculer (L141)

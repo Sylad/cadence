@@ -12,7 +12,7 @@ const row = (project: string, lots: TourLot[]): LotsRow => ({ project, lots })
 /** La capture du 12-11 : cadence a L679 en cours ; au-dessus de l'arbre, 3 lignes de décisions, 2 de dépenses, 3 de livraisons et le banc (titre et 5 passages). */
 const CAPTURE = { decisions: 3, depenses: 2, livraisons: 3, banc: 6 }
 const BOARD = [row('cadence', [lot('L679', 'doing'), lot('L680'), lot('L681')]), row('ol', [lot('L80')])]
-const input = (rows: LotsRow[] = BOARD) => ({ rows, columns: 70, waves: [], now: 0 })
+const input = (rows: LotsRow[] = BOARD) => ({ rows, columns: 70 })
 const lotsOf = (rows: LotsRow[], height: number) => buildPanel({ ...input(rows), height }).lines.filter(l => l.kind === 'lot').map(l => (l as { id: string }).id)
 
 test('L712 — la répartition de la capture : avant L712 l’arbre n’avait plus de quoi montrer un lot', () => {

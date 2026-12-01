@@ -250,7 +250,7 @@ export function audit(plan: Plan, root: string, newsDir: string, today: Day, opt
 }
 
 /**
- * Hypothèses des fiches, dans le dossier de `orchestrate.spec.dir` ; une configuration d'orchestrate illisible n'empêche pas le contrôle : dossier par défaut.
+ * Hypothèses des fiches, dans le dossier de `porte.spec.dir` ; une configuration de la porte illisible n'empêche pas le contrôle : dossier par défaut.
  * Avec `refsOf` (L570, issue #33), celles que le lot ajoute ou modifie sur une fiche partagée — la clé « regles » de son acceptation, sinon ses commits spec/docs,
  * comme pour l'étape accept et les briefs — ; sans lui, ou quand rien ne restreint, la fiche entière.
  */

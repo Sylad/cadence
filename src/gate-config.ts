@@ -54,7 +54,7 @@ const READERS: Record<string, (v: unknown, bad: Bad) => unknown> = {
 /**
  * Clé `porte.gate` de cadence.yaml : `readsPlan` (L450), `host`, `overflow` (L639), `install` (L403), `refs` (L617) et `maxParallel` (L624). Rend undefined quand elle ne déclare rien d'actif (`readsPlan: false` seul) ;
  * `host`, `overflow` ou `install` seuls posent la clé sans `readsPlan` : déclarer l'hôte ne vaut pas déclarer que des tests lisent le plan (R11).
- * `bad` fabrique l'erreur de config préfixée (`cadence.yaml : orchestrate.<what>`).
+ * `bad` fabrique l'erreur de config préfixée (`cadence.yaml : porte.<what>`).
  */
 export function readGate(raw: unknown, bad: Bad): Gate | undefined {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw bad('gate : objet attendu (gate: { readsPlan: true })');

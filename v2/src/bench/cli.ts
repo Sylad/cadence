@@ -221,7 +221,7 @@ export async function enParallele<T, R>(taches: T[], n: number, jouer: (t: T) =>
 
 /**
  * L734 (vécu du 15-11, banc 1 : 28 findBy expirés sous la charge des 3 bancs, 68/68 au calme) : une suite rouge d'un bras est rejouée seule, après la fin
- * de tous les bancs du passage, comme orchestrate.testReplay ; le rejeu compte, la mesure sous charge reste dans `rejoue`. Le clone est archivé ensuite.
+ * de tous les bancs du passage, comme porte.testReplay ; le rejeu compte, la mesure sous charge reste dans `rejoue`. Le clone est archivé ensuite.
  */
 export function rejouerSuites(joues: Joue[], racine: string, garderClones: boolean, out: (l: string) => void): void {
   for (const { r, rejeu } of joues) for (const [n, { clone, base }] of Object.entries(rejeu?.bras ?? {})) {

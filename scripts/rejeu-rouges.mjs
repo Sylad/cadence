@@ -1,7 +1,7 @@
 // Rejeu seul des tests rouges de la porte d'un `cadence run`, avant toute correction (L842, D-33). L'étude du 25-11
 // (docs/etudes/2026-11-25-temps-lot-prod-et-tests.md, §5 P3) : 22 des 54 corrections « porte rouge » venaient de tests sensibles à la charge de la
 // machine. Chaque test rouge est rejoué SEUL (la même commande, filtrée sur ce test) ; vert seul, il est « sensible à la charge » et ne coûte aucune passe.
-// La façon de filtrer se déclare (orchestrate.testReplay, le replay d'une partie : {files}, comme les vagues, L354) ou se déduit du lanceur
+// La façon de filtrer se déclare (porte.testReplay, le replay d'une partie : {files}, comme les vagues, L354) ou se déduit du lanceur
 // (vitest, jest, pytest, dotnet test, directement ou par un script npm) ; sinon rien n'est rejoué et la porte le dit.
 // JavaScript sans dépendance, comme scripts/etapes-porte.mjs : v2 l'importe hors de son rootDir.
 import { spawnSync } from 'node:child_process';
@@ -99,7 +99,7 @@ export function rejeuxDesTests(orchestrate, racine) {
 
 /**
  * Le rejeu d'une commande jouée par la porte (`rejeux` : rejeuxDesTests). Revue L838 (M1) : la porte rapide (run.fastGate) joue `porte-rapide.mjs --jouer
- * <liée> --sinon <suite>` ; ses rouges se rejouent seuls par le rejeu de la suite qu'elle remplace — orchestrate.test, ou la partie dont le dossier est celui
+ * <liée> --sinon <suite>` ; ses rouges se rejouent seuls par le rejeu de la suite qu'elle remplace — porte.test, ou la partie dont le dossier est celui
  * de la commande liée (« cd <dir> && … ») — comme ceux de la porte complète. undefined : commande inconnue de la porte.
  */
 export function rejeuDeCommandeJouee(rejeux, commande) {

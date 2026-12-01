@@ -89,7 +89,7 @@ describe('porte du mod cadence-hud (L417)', () => {
     expect(r.output).toContain('tsc');
   });
 
-  // La porte réelle : vitest exclut plugins/**, c'est ce test qui fait jouer le mod à la vague (cadence.yaml : orchestrate.test).
+  // La porte réelle : vitest exclut plugins/**, c'est ce test qui fait jouer le mod à la vague (cadence.yaml : porte.test).
   // Sur un runner de CI (CI posée : GitHub, où claude manque déjà, ou le rejeu de cadence release, HOME vide, L698 r1), les types générés du mod
   // vivent dans ~/.claude/mods de l'utilisateur, hors d'atteinte : la porte réelle se joue sur le poste, là où elle tournait déjà.
   const claudeDisponible = spawnSync('claude', ['--version'], { stdio: 'ignore' }).status === 0 && !process.env.CI;

@@ -1,9 +1,9 @@
 import type { ThemeKey } from 'claude-code'
 
-import type { LotsBoard, LotsRow, MoveAsk, TourLot, Wave } from '../types'
+import type { LotsBoard, LotsRow, MoveAsk, TourLot } from '../types'
 import { cycleOf, cycleSegments } from './cycle'
-import type { CycleInput, CycleSeg } from './cycle'
-import { colorOfDone, colorOfLot, isWaveShown, lotStatusFr, progressBar } from './format'
+import type { CycleSeg } from './cycle'
+import { colorOfDone, progressBar } from './format'
 
 // ── L401 : le panneau des lots (/hud lots) — lecture de `cadence lead tour --json`, arbre et mise en page ───────────
 
@@ -146,12 +146,9 @@ export const lotTree = (lots: readonly TourLot[]): LotNode[] => {
   return top
 }
 
-/** Les états de vague où le lot est travaillé (ou attend la personne) : implémentation, revue, correction, question, prêt, rendu. */
-const WORKED_IN_WAVE = new Set(['implementing', 'reviewing', 'fixing', 'question', 'ready', 'handed-back'])
-
-/** Le rang d'un lot dans son projet (L410) : 0 en cours (doing, ou travaillé dans une vague), 1 prêt (à faire, aucun after: ouvert), 2 le reste. */
-export const lotRank = (lot: TourLot, openIds: ReadonlySet<string>, waveStatus?: string): 0 | 1 | 2 => {
-  if (lot.status === 'doing' || (waveStatus !== undefined && WORKED_IN_WAVE.has(waveStatus))) return 0
+/** Le rang d'un lot dans son projet (L410) : 0 en cours (doing), 1 prêt (à faire, aucun after: ouvert), 2 le reste. */
+export const lotRank = (lot: TourLot, openIds: ReadonlySet<string>): 0 | 1 | 2 => {
+  if (lot.status === 'doing') return 0
   return isTask(lot) || !lot.after.some(id => openIds.has(id)) ? 1 : 2
 }
 
@@ -181,17 +178,14 @@ export const flattenTree = (nodes: readonly LotNode[], isOpen: (lot: TourLot) =>
     ...(isOpen(n.lot) ? flattenTree(n.children, isOpen, depth + 1) : []),
   ])
 
-const WAVE_GLYPH: Record<string, string> = { queued: '…', question: '?', ready: '✔', 'handed-back': '↩', failed: '✖', suspended: '⏸' }
-
 export type LotState = { text: string; color: ThemeKey }
 
-/** L'état d'un lot en mots, glyphe et couleur : celui de la vague s'il y en a un (mots et couleurs de la bande), sinon celui du plan (un lot doing sans vague est « en sommeil »). Une sous-tâche n'a que son statut. `openIds` : les lots non clos du projet. */
-export const lotState = (lot: TourLot, openIds: ReadonlySet<string>, waveStatus?: string, runState?: string): LotState => {
+/** L'état d'un lot en mots, glyphe et couleur : celui de son run vivant s'il en a un, sinon celui du plan (un lot doing sans run est « en sommeil »). Une sous-tâche n'a que son statut. `openIds` : les lots non clos du projet. */
+export const lotState = (lot: TourLot, openIds: ReadonlySet<string>, runState?: string): LotState => {
   if (isTask(lot)) return lot.status === 'doing' ? { text: '▶ en cours', color: 'claude' } : { text: '○ à faire', color: 'text' }
-  if (waveStatus !== undefined) return { text: `${WAVE_GLYPH[waveStatus] ?? '⟳'} ${lotStatusFr(waveStatus)}`, color: colorOfLot(waveStatus) }
   // L687 : un lot qu'un run de cadence run vivant joue n'est pas en sommeil ; il dit son run, dans ses mots (« ⟳ run », « ⏸ run en quota »)
   if (runState !== undefined) return runState === 'quota' ? { text: '⏸ run en quota', color: 'warning' } : { text: '⟳ run', color: 'claude' }
-  // doing au plan sans session de vague : rien ne tourne (L659), « en cours » serait faux
+  // doing au plan sans run : rien ne tourne (L659), « en cours » serait faux
   if (lot.status === 'doing') return { text: '◌ en sommeil', color: 'subtle' }
   return lot.after.some(id => openIds.has(id)) ? { text: '⊘ bloqué', color: 'subtle' } : { text: '○ libre', color: 'text' }
 }
@@ -236,16 +230,6 @@ export const subsText = (count: number): string => `${count} sous-lot${count > 1
 /** Le texte du bouton du reste d'un projet : « + N lots » replié, « moins » déplié. */
 export const moreText = (hidden: number, expanded: boolean): string => (expanded ? 'moins' : `+ ${hidden} lot${hidden > 1 ? 's' : ''}`)
 
-/** Les trois lignes repliées d'un projet : lots ouverts que la vague dit prêts, lots livrés, lots clos non livrés (L592). */
-export type FoldGroup = 'prets' | 'livres' | 'clos'
-
-const FOLD_LABEL: Record<FoldGroup, string> = { prets: 'prêts', livres: 'livrés', clos: 'clos non livrés' }
-const FOLD_STATE: Record<FoldGroup, string> = { prets: '✔ prêt', livres: '✔ livré', clos: '✔ clos' }
-const FOLD_ORDER: FoldGroup[] = ['prets', 'livres', 'clos']
-
-/** La clé du choix « cette ligne repliée est dépliée » dans les états du panneau (vrai = déplié) ; par projet, un même id pouvant se trouver dans deux. */
-export const foldKey = (group: FoldGroup, project: string): string => `${group}:${project}`
-
 export type PanelLine =
   | { kind: 'project'; name: string; count: number; error?: string; /** lots en cours (hors sous-tâches) */ doing: number; /** absent d'un projet illisible, qui ne se replie pas */ folded?: boolean }
   | {
@@ -266,72 +250,32 @@ export type PanelLine =
       stateWidth: number
       /** Présent quand le lot a des sous-lots : sa bascule (clé de ses états), leur nombre (`count`, les directs, affiché), tous ses descendants (`total`, ce que cache le lot replié) et s'ils sont montrés. */
       subs?: { key: string; count: number; total: number; open: boolean }
-      /** La frise du cycle du lot (L413), sur une ligne sous lui : présente pour un lot de vague ou tenu en cours par le plan, absente sinon. */
+      /** La frise du cycle du lot (L413), sur une ligne sous lui : présente pour un lot que le plan tient en cours, revue posée, absente sinon. */
       cycle?: CycleSeg[]
     }
   /** Le bouton « + N lots » / « moins » du reste d'un projet de plus de LOTS_PER_PROJECT lots : `hidden`, les lots du premier niveau du reste (le N affiché) ; `behind`, tous les lots du reste, sous-lots compris (ce que le bouton cache tant qu'il est replié). */
   | { kind: 'more'; project: string; hidden: number; behind: number; expanded: boolean }
-  /** Une ligne repliée (L592) : « prêts : 4 », « livrés : 11 » ou « clos non livrés : 3 », bouton de clé `key` (foldKey) ; `count`, les lots qu'elle replie. */
-  | { kind: 'fold'; project: string; group: FoldGroup; key: string; text: string; count: number; expanded: boolean }
-  /** Un lot d'une ligne repliée dépliée : la ligne de lot telle que lotRow la dessine, sans frise ni after:. */
-  | { kind: 'folded'; row: PanelLot }
 
 export type Panel = { lines: PanelLine[]; /** lots non affichés faute de hauteur */ more: number; /** ceux d'entre eux qui sont en cours (L712) : la ligne horsVue les nomme */ enCours: number }
 
-/** La vague d'un lot : le projet de la vague est le nom du dossier du projet du tour (« apps/ol » ↔ « ol »). */
-const sameProject = (row: string, wave: string): boolean => row === wave || row.split('/').pop() === wave
+/** Le lot d'un run : le projet du run est le nom du dossier du projet du tour (« apps/ol » ↔ « ol »). */
+const sameProject = (row: string, run: string): boolean => row === run || row.split('/').pop() === run
 
-/** Un lot d'une vague, tel que le panneau en a besoin : son projet, son id, l'état de la vague et ce dont la frise de son cycle a besoin (L413). */
-export type PanelWaveLot = { project: string; lot: string; /** Le titre que la vague porte (collect.ts) ; '' quand elle n'en donne pas. */ title?: string } & CycleInput
-
-/** Les lots des vagues affichées à `at` (isWaveShown), les vagues vivantes d'abord : l'état que le panneau prête à un lot est celui de la première vague qui le porte. */
-export const waveLotsOf = (waves: readonly Wave[], at: number): PanelWaveLot[] => {
-  const shown = waves.filter(w => isWaveShown(w, at))
-  return [...shown.filter(w => w.live), ...shown.filter(w => !w.live)].flatMap(w => w.lots.map(l => ({ project: l.project, lot: l.lot, title: l.title, status: l.status, pass: l.pass, next: l.next, gate: l.gate ?? null, trail: l.trail ?? [] })))
-}
-
-/** Le rang d'affichage (L410) des lots d'un projet lu, celui que buildPanel applique : en cours, prêts, le reste, d'après le plan et l'état des vagues. */
-export const rankerOf = (row: LotsRow, waves: readonly PanelWaveLot[]): ((lot: TourLot) => 0 | 1 | 2) => {
+/** Le rang d'affichage (L410) des lots d'un projet lu, celui que buildPanel applique : en cours, prêts, le reste, d'après le plan. */
+export const rankerOf = (row: LotsRow): ((lot: TourLot) => 0 | 1 | 2) => {
   const open = new Set((row.lots ?? []).map(l => l.id))
-  return lot => lotRank(lot, open, waves.find(w => w.lot === lot.id && sameProject(row.project, w.project))?.status)
+  return lot => lotRank(lot, open)
 }
 
-/** Le retrait de la ligne d'un lot d'une ligne repliée dépliée : celui d'un lot du premier niveau. */
-const REST_LEAD = '  '
-
-/** Un lot est clos au plan si une ligne `closed` de son projet porte son id (L609) : le critère du panneau (restGroups) ; L855 : la bande n'a plus de lots de vague à replier. */
-export const estClos = (closed: LotsRow['closed'], id: string): boolean => (closed ?? []).some(c => c.id === id)
-
-type RestGroup = { group: FoldGroup; items: { id: string; title: string }[] }
-
-/**
- * Les lots que le projet replie (L592), dans l'ordre prêts, livrés, clos non livrés ; un groupe vide n'existe pas. Prêt : un lot ouvert au plan, hors sous-tâche, sans sous-lot, que la vague dit `ready` (titre du plan) ;
- * livré ou clos : un lot d'une vague affichée dont l'id est dans `closed` du projet (titre de la vague, `''` s'il n'en a pas), « livré » quand le plan le dit `delivered`. Le plan l'emporte sur la vague.
- */
-const restGroups = (r: LotsRow, waves: readonly PanelWaveLot[]): RestGroup[] => {
-  const open = r.lots ?? []
-  const waveOf = (id: string) => waves.find(w => w.lot === id && sameProject(r.project, w.project))
-  const prets = open.filter(l => !isTask(l) && l.parent === undefined && waveOf(l.id)?.status === 'ready' && !open.some(o => o.parent === l.id)).map(l => ({ id: l.id, title: l.title }))
-  const shut = new Map((r.closed ?? []).map(c => [c.id, c.delivered === true]))
-  // un même lot peut figurer dans deux vagues : la première (les vivantes d'abord, waveLotsOf) donne le titre
-  const closed = waves.filter((w, i) => sameProject(r.project, w.project) && estClos(r.closed, w.lot) && waves.findIndex(o => o.lot === w.lot && sameProject(r.project, o.project)) === i)
-  const of = (delivered: boolean) => closed.filter(w => shut.get(w.lot) === delivered).map(w => ({ id: w.lot, title: w.title ?? '' }))
-  const groups: Record<FoldGroup, RestGroup['items']> = { prets, livres: of(true), clos: of(false) }
-  return FOLD_ORDER.filter(g => groups[g].length > 0).map(g => ({ group: g, items: groups[g] }))
-}
-
-/** Ce que le panneau dessine : le tableau lu, la largeur et la hauteur du corps, les vagues et les choix de la personne. */
+/** Ce que le panneau dessine : le tableau lu, la largeur et la hauteur du corps et les choix de la personne. */
 export type PanelInput = {
   rows: readonly LotsRow[]
   columns: number
   height: number
-  waves: readonly PanelWaveLot[]
   /** Le choix de la personne par projet (vrai = replié) ; absent, le défaut de isFolded. */
   folds?: Readonly<Record<string, boolean>>
   /** Les dépliages choisis (moreKey, openKey ; vrai = déplié) ; absent, tout est replié. */
   views?: Readonly<Record<string, boolean>>
-  /** L'heure (ms) à laquelle les durées de la frise sont calculées ; absent, maintenant. */
-  now?: number
   /** Les lots joués par un run vivant de `cadence run` (L687) : le dossier de son dépôt, le lot et son état (`quota` quand il attend la remise à zéro). */
   runs?: readonly { project: string; lot: string; state: string }[]
 }
@@ -340,7 +284,7 @@ export type PanelInput = {
 type Meta = {
   /** L'indice de la ligne de son projet (le sien, pour une ligne de projet). */
   head: number
-  /** La ligne sans laquelle elle ne se montre pas : le lot parent d'un sous-lot, la ligne repliée qu'un lot déplie. */
+  /** La ligne sans laquelle elle ne se montre pas : le lot parent d'un sous-lot. */
   up?: number
   /** Elle passe avant les autres quand la hauteur manque : un lot du groupe « en cours » (L410), un projet replié qui a des lots en cours, un projet illisible. */
   prio: boolean
@@ -355,23 +299,19 @@ const lotsOf = (nodes: readonly LotNode[]): TourLot[] => nodes.flatMap(n => [n.l
 
 /** Les lignes du panneau dans l'ordre d'affichage, avant toute coupe, avec ce que la coupe en sait (`meta`, même indice). */
 const panelLines = (input: Omit<PanelInput, 'height'>): { lines: Ligne[]; meta: Meta[] } => {
-  const { rows, columns, waves } = input
-  const now = input.now ?? Date.now()
+  const { rows, columns } = input
   const folds = input.folds ?? {}
   const views = input.views ?? {}
   const narrow = columns < NARROW_BODY
-  type Block = { project: LotsRow; tree: LotNode[]; rankOf: (lot: TourLot) => 0 | 1 | 2; flat: FlatLot[]; hidden: number; behind: number; open: Set<string>; folded: boolean; ranks: Map<TourLot, number>; rest: RestGroup[] }
+  type Block = { project: LotsRow; tree: LotNode[]; rankOf: (lot: TourLot) => 0 | 1 | 2; flat: FlatLot[]; hidden: number; behind: number; open: Set<string>; folded: boolean; ranks: Map<TourLot, number> }
   const blocks: Block[] = rows
     .filter(r => r.error || (r.lots && r.lots.length > 0))
     .map(r => {
-      const rankOf = rankerOf(r, waves)
-      const rest = restGroups(r, waves)
-      const prets = new Set(rest.find(g => g.group === 'prets')?.items.map(i => i.id))
-      const tree = sortTree(lotTree((r.lots ?? []).filter(l => !prets.has(l.id))), rankOf)
+      const rankOf = rankerOf(r)
+      const tree = sortTree(lotTree(r.lots ?? []), rankOf)
       const { flat, hidden, behind } = visibleLots(r.project, tree, views)
-      return { project: r, tree, rankOf, flat, hidden, behind, open: new Set((r.lots ?? []).map(l => l.id)), folded: !r.error && isFolded(r.project, r.lots ?? [], folds), ranks: displayRanks(r.lots ?? [], rankOf), rest }
+      return { project: r, tree, rankOf, flat, hidden, behind, open: new Set((r.lots ?? []).map(l => l.id)), folded: !r.error && isFolded(r.project, r.lots ?? [], folds), ranks: displayRanks(r.lots ?? [], rankOf) }
     })
-  const expandedRest = (b: Block) => b.rest.filter(g => views[foldKey(g.group, b.project.project)] === true)
   const baseLead = (f: FlatLot) => (f.depth === 0 ? '  ' : `  ${'  '.repeat(f.depth - 1)}${f.branch} `)
   const isOpen = (b: Block, f: FlatLot) => views[openKey(b.project.project, f.lot.id)] === true
   // un lot à sous-lots porte sa bascule (▸ replié, ▾ déplié) dans la dernière cellule de son retrait, collée à l'id à tous les niveaux (au premier : « ␣▸L401 », sous la colonne du glyphe du projet)
@@ -382,10 +322,9 @@ const panelLines = (input: Omit<PanelInput, 'height'>): { lines: Ligne[]; meta: 
     return `${lead.slice(0, -1)}${glyph}`
   }
   const shown = blocks.filter(b => !b.folded)
-  const idWidth = Math.max(0, ...shown.flatMap(b => [...b.flat.map(f => leadOf(b, f).length + f.lot.id.length), ...expandedRest(b).flatMap(g => g.items.map(i => REST_LEAD.length + i.id.length))]))
-  const stateOf = (b: Block, f: FlatLot) =>
-    lotState(f.lot, b.open, waves.find(w => w.lot === f.lot.id && sameProject(b.project.project, w.project))?.status, input.runs?.find(r => r.lot === f.lot.id && sameProject(b.project.project, r.project))?.state)
-  const stateWidth = Math.max(0, ...shown.flatMap(b => [...b.flat.map(f => stateOf(b, f).text.length), ...expandedRest(b).map(g => FOLD_STATE[g.group].length)]))
+  const idWidth = Math.max(0, ...shown.flatMap(b => b.flat.map(f => leadOf(b, f).length + f.lot.id.length)))
+  const stateOf = (b: Block, f: FlatLot) => lotState(f.lot, b.open, input.runs?.find(r => r.lot === f.lot.id && sameProject(b.project.project, r.project))?.state)
+  const stateWidth = Math.max(0, ...shown.flatMap(b => b.flat.map(f => stateOf(b, f).text.length)))
 
   const lines: Ligne[] = []
   const meta: Meta[] = []
@@ -411,9 +350,8 @@ const panelLines = (input: Omit<PanelInput, 'height'>): { lines: Ligne[]; meta: 
       const afterOwnLine = narrow && after.length > 0
       const subs = f.children > 0 ? { key: openKey(b.project.project, f.lot.id), count: f.children, total: f.descendants, open: isOpen(b, f) } : undefined
       const room = columns - idWidth - 2 - stateWidth - 2 - (afterText && !narrow ? afterText.length + 2 : 0) - (subs ? subsText(subs.count).length + 2 : 0)
-      // la frise (L413) : les lots de vague, ceux que le plan tient en cours ; jamais une sous-tâche. Elle tient sous le titre : le corps moins le retrait de l'id
-      const wave = waves.find(w => w.lot === f.lot.id && sameProject(b.project.project, w.project))
-      const cycle = isTask(f.lot) ? [] : cycleSegments(cycleOf(wave, { reviewed: f.lot.reviewed === true, doing: f.lot.status === 'doing' }, now), columns - idWidth - 2)
+      // la frise (L413) : les lots que le plan tient en cours ; jamais une sous-tâche. Elle tient sous le titre : le corps moins le retrait de l'id
+      const cycle = isTask(f.lot) ? [] : cycleSegments(cycleOf({ reviewed: f.lot.reviewed === true, doing: f.lot.status === 'doing' }), columns - idWidth - 2)
       lines.push({
         kind: 'lot', id: f.lot.id, lead: leadOf(b, f), title: ellipsize(f.lot.title, Math.max(1, room)), state: stateOf(b, f), after, afterOwnLine, group: groupOf(f.lot), rank: b.ranks.get(f.lot)!, idWidth, stateWidth, ...(subs ? { subs } : {}), ...(cycle.length > 0 ? { cycle } : {}), height: (afterOwnLine ? 2 : 1) + (cycle.length > 0 ? 1 : 0),
       })
@@ -427,28 +365,14 @@ const panelLines = (input: Omit<PanelInput, 'height'>): { lines: Ligne[]; meta: 
       lines.push({ kind: 'more', project: b.project.project, hidden: b.hidden, behind: b.behind, expanded, height: 1 })
       meta.push({ head, prio: false, enCours: expanded ? 0 : lotsOf(b.tree.slice(LOTS_PER_PROJECT)).filter(l => b.rankOf(l) === 0).length })
     }
-    for (const g of b.rest) {
-      const key = foldKey(g.group, b.project.project)
-      const expanded = views[key] === true
-      const fold = lines.length
-      lines.push({ kind: 'fold', project: b.project.project, group: g.group, key, text: `${FOLD_LABEL[g.group]} : ${g.items.length}`, count: g.items.length, expanded, height: 1 })
-      meta.push({ head, prio: false, enCours: 0 })
-      if (!expanded) continue
-      const room = Math.max(1, columns - idWidth - 2 - stateWidth - 2)
-      for (const i of g.items) {
-        const state: LotState = { text: FOLD_STATE[g.group], color: 'subtle' }
-        lines.push({ kind: 'folded', row: { kind: 'lot', id: i.id, lead: REST_LEAD, title: ellipsize(i.title, room), state, after: [], afterOwnLine: false, group: '', rank: 2, idWidth, stateWidth }, height: 1 })
-        meta.push({ head, up: fold, prio: false, enCours: 0 })
-      }
-    }
   }
   return { lines, meta }
 }
 
 /** Les lots qu'une ligne cache et qu'aucune autre ligne ne porte : les descendants d'un lot replié (à toute profondeur), le reste d'un projet derrière un bouton replié. */
-const hides = (l: PanelLine): number => (l.kind === 'lot' ? (l.subs && !l.subs.open ? l.subs.total : 0) : l.kind === 'more' && !l.expanded ? l.behind : l.kind === 'fold' && !l.expanded ? l.count : 0)
+const hides = (l: PanelLine): number => (l.kind === 'lot' ? (l.subs && !l.subs.open ? l.subs.total : 0) : l.kind === 'more' && !l.expanded ? l.behind : 0)
 
-/** Les lignes à ajouter à `pris` pour montrer la ligne `i` : elle, ses parents (sous-lot, lot d'une ligne repliée dépliée) et le nom de son projet. */
+/** Les lignes à ajouter à `pris` pour montrer la ligne `i` : elle, ses parents (sous-lot) et le nom de son projet. */
 const chaine = (meta: readonly Meta[], pris: ReadonlySet<number>, i: number): number[] => {
   const out: number[] = []
   for (let at: number | undefined = i; at !== undefined && !pris.has(at); at = meta[at]!.up) out.push(at)
@@ -458,7 +382,7 @@ const chaine = (meta: readonly Meta[], pris: ReadonlySet<number>, i: number): nu
 
 /**
  * La coupe « en cours d'abord » (L712), dans `budget` lignes : chaque ligne prioritaire (Meta.prio), dans l'ordre d'affichage et avec le nom de son projet, avant toute autre ligne de n'importe quel projet ;
- * puis les lignes repliées (L592) des projets montrés, puis, seulement si toutes ont tenu, le reste dans l'ordre, tant qu'il tient. Un nom de projet sans aucune de ses lignes n'apprend rien ; un bouton « + N lots » suit un lot gardé de son projet. `seulPrio` : s'arrêter après les prioritaires.
+ * puis, seulement si toutes ont tenu, le reste dans l'ordre, tant qu'il tient. Un nom de projet sans aucune de ses lignes n'apprend rien ; un bouton « + N lots » suit un lot gardé de son projet. `seulPrio` : s'arrêter après les prioritaires.
  */
 const enCoursDAbord = (lines: readonly Ligne[], meta: readonly Meta[], budget: number, seulPrio = false): { pris: Set<number>; used: number } => {
   const pris = new Set<number>()
@@ -473,8 +397,6 @@ const enCoursDAbord = (lines: readonly Ligne[], meta: readonly Meta[], budget: n
   meta.forEach((m, i) => m.prio && prendre(i))
   // tant qu'une ligne prioritaire manque, aucune autre ne prend la place, pas même une ligne plus courte qui tiendrait
   if (seulPrio || meta.some((m, i) => m.prio && !pris.has(i))) return { pris, used }
-  // les lignes repliées prêts, livrés, clos (L592) d'un projet montré gardent leur place avant ses autres lots : elles comptent ce qu'elles replient
-  lines.forEach((l, i) => l.kind === 'fold' && pris.has(meta[i]!.head) && prendre(i))
   lines.forEach((l, i) => {
     if (pris.has(i) || (l.kind === 'project' && !l.folded && !l.error)) return
     if (l.kind === 'more' && !lines.some((o, j) => o.kind === 'lot' && pris.has(j) && meta[j]!.head === meta[i]!.head)) return
@@ -488,8 +410,8 @@ const enCoursHors = (meta: readonly Meta[], montrees: ReadonlySet<number>): numb
 
 /**
  * Les lignes du panneau pour `columns` colonnes de corps et `height` lignes de corps : le titre et le pied en prennent deux ; si l'arbre est plus haut, une ligne de plus dit ce qui manque (horsVue).
- * Les premières lignes restent tant qu'elles montrent tous les lots en cours : un projet replié placé après la coupure garde sa ligne, de même que le bouton « + N lots » / « moins » et les lignes
- * repliées prêts, livrés, clos (L592) du projet que la coupure traverse. Sinon (L712), chaque lot en cours de chaque projet garde sa ligne, avec le nom de son projet, avant tout autre lot (enCoursDAbord).
+ * Les premières lignes restent tant qu'elles montrent tous les lots en cours : un projet replié placé après la coupure garde sa ligne, de même que le bouton « + N lots » / « moins »
+ * du projet que la coupure traverse. Sinon (L712), chaque lot en cours de chaque projet garde sa ligne, avec le nom de son projet, avant tout autre lot (enCoursDAbord).
  * `more` compte les lots non affichés, `enCours` ceux d'entre eux qui sont en cours.
  */
 export const buildPanel = (input: PanelInput): Panel => {
@@ -501,34 +423,34 @@ export const buildPanel = (input: PanelInput): Panel => {
   if (total <= room) return { lines: strip(lines), more: 0, enCours: 0 }
   const isFoldedLine = (l: PanelLine) => l.kind === 'project' && !!l.folded
   const tail = (from: number) => lines.slice(from).filter(isFoldedLine) // les projets repliés après la coupure gardent leur ligne
-  // les lignes qui gardent leur place quand la coupure traverse un projet, jamais coupées avec ses lots : le bouton « + N lots » / « moins » (après un lot gardé) et les lignes repliées prêts, livrés, clos (L592) ; les lots d'une ligne dépliée, eux, sont coupés
+  // la ligne qui garde sa place quand la coupure traverse un projet, jamais coupée avec ses lots : le bouton « + N lots » / « moins » (après un lot gardé)
   const reserved = (n: number) => {
     const last = lines[n - 1]
     const rest = lines.slice(n)
     const end = rest.findIndex(l => l.kind === 'project')
-    return !last ? [] : (end < 0 ? rest : rest.slice(0, end)).filter(l => l.kind === 'fold' || (l.kind === 'more' && last.kind === 'lot'))
+    return !last ? [] : (end < 0 ? rest : rest.slice(0, end)).filter(l => l.kind === 'more' && last.kind === 'lot')
   }
   const cost = (n: number) => lines.slice(0, n).reduce((s, l) => s + l.height, 0) + reserved(n).length + tail(n).length
   let kept = 0
   while (kept < lines.length && cost(kept + 1) <= room - 1) kept++
-  while (kept > 0 && (cost(kept) > room - 1 || (lines[kept - 1]!.kind === 'project' && !isFoldedLine(lines[kept - 1]!) && reserved(kept).length === 0))) kept-- // un nom de projet sans aucun de ses lots ni de ses lignes repliées n'apprend rien
+  while (kept > 0 && (cost(kept) > room - 1 || (lines[kept - 1]!.kind === 'project' && !isFoldedLine(lines[kept - 1]!) && reserved(kept).length === 0))) kept-- // un nom de projet sans aucun de ses lots n'apprend rien
   const keptBack = reserved(kept)
   const shownLines = [...lines.slice(0, kept), ...keptBack, ...tail(kept)]
   // des projets repliés plus nombreux que la place : on garde ce qui tient avec le pied, les lots des lignes retirées passent dans « … +N »
   const fits = shownLines.slice(0, Math.max(0, room - 1))
   const dropped = shownLines.slice(fits.length)
-  const droppedLots = dropped.reduce((n, l) => n + (l.kind === 'project' ? l.count : l.kind === 'fold' ? hides(l) : 0), 0)
-  // un bouton ou une ligne repliée coupés avec leur projet cachaient des lots qu'aucune ligne ne compte, sous-lots compris : ils passent dans « … +N » comme les autres
-  const cutButtons = lines.slice(kept).filter(l => (l.kind === 'more' || l.kind === 'fold') && !keptBack.includes(l)).reduce((n, l) => n + hides(l), 0)
-  // un lot replié que la coupure retire emporte ses descendants à toute profondeur, qui ne sont plus des lignes : ils passent dans « … +N » avec lui ; de même les lots d'une ligne repliée dépliée
-  const cutLots = lines.slice(kept).reduce((n, l) => n + (l.kind === 'lot' ? 1 + hides(l) : l.kind === 'folded' ? 1 : 0), 0)
+  const droppedLots = dropped.reduce((n, l) => n + (l.kind === 'project' ? l.count : 0), 0)
+  // un bouton coupé avec son projet cachait des lots qu'aucune ligne ne compte, sous-lots compris : ils passent dans « … +N » comme les autres
+  const cutButtons = lines.slice(kept).filter(l => l.kind === 'more' && !keptBack.includes(l)).reduce((n, l) => n + hides(l), 0)
+  // un lot replié que la coupure retire emporte ses descendants à toute profondeur, qui ne sont plus des lignes : ils passent dans « … +N » avec lui
+  const cutLots = lines.slice(kept).reduce((n, l) => n + (l.kind === 'lot' ? 1 + hides(l) : 0), 0)
   const montrees = new Set(fits.map(l => lines.indexOf(l)))
   if (meta.every((m, i) => !m.prio || montrees.has(i))) return { lines: strip(fits), more: cutLots + droppedLots + cutButtons, enCours: enCoursHors(meta, montrees) }
 
   // la coupe laisserait un lot en cours sans ligne (L712, D-20) : les lots en cours d'abord, puis le reste ; ce qui manque est compté
   const { pris } = enCoursDAbord(lines, meta, room - 1)
   const absents = lines.filter((_, i) => !pris.has(i))
-  const more = absents.reduce((n, l) => n + (l.kind === 'lot' ? 1 + hides(l) : l.kind === 'folded' ? 1 : l.kind === 'project' ? (l.folded ? l.count : 0) : hides(l)), 0)
+  const more = absents.reduce((n, l) => n + (l.kind === 'lot' ? 1 + hides(l) : l.kind === 'project' ? (l.folded ? l.count : 0) : hides(l)), 0)
   return { lines: strip(lines.filter((_, i) => pris.has(i))), more, enCours: enCoursHors(meta, pris) }
 }
 

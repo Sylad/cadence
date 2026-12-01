@@ -46,7 +46,7 @@ export const hasPaths = (r: Resources): boolean => [...r.paths.values()].some((p
  */
 const WORD = /[\w./*-]+/g;
 
-/** Les « . » de fin d'un mot retirés (« docs/orchestrate.md. ») — en boucle, pas par « /\.+$/ », qui revient sur chaque point quand ils ne finissent pas le mot. */
+/** Les « . » de fin d'un mot retirés (« docs/porte.md. ») — en boucle, pas par « /\.+$/ », qui revient sur chaque point quand ils ne finissent pas le mot. */
 const trimDots = (w: string): string => {
   let end = w.length;
   while (end > 0 && w.charCodeAt(end - 1) === 46) end--;

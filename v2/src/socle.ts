@@ -2,7 +2,7 @@
 // sessions le 12-11 (même page, « Coupes appliquées ») : C2, C3 et C4 sont des réglages passés par --settings, actifs dans chaque run ; C1 (worktree hors
 // de l'arborescence du dépôt) est une option du dépôt (`run.worktreeOutside` de cadence.yaml), désactivée par défaut. Depuis L936, le CLAUDE.md des
 // dossiers au-dessus du dépôt est exclu par défaut (`claudeMdExcludes`, `run.session.parentClaudeMd`) quel que soit l'emplacement du worktree : la sécurité
-// d'un run ne repose pas sur lui, mais sur `orchestrate.prodAccess` (sans lui : ni kubectl, ni helm, ni KUBECONFIG). Le banc ne prend aucune de ces coupes.
+// d'un run ne repose pas sur lui, mais sur `porte.prodAccess` (sans lui : ni kubectl, ni helm, ni KUBECONFIG). Le banc ne prend aucune de ces coupes.
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -115,7 +115,7 @@ export function coupesSession(worktree: string, env: NodeJS.ProcessEnv, pluginsG
     ...(skills.length ? { skillOverrides: Object.fromEntries(skills.map((n) => [n, 'off'])) } : {}), ...(mcp.length ? { deniedMcpServers: mcp.map((serverName) => ({ serverName })) } : {}) };
 }
 
-/** Une commande de la porte (`orchestrate.test`, `orchestrate.build`) a 30 min au plus ; c'est aussi le plafond du timeout d'un Bash de la session (L763). */
+/** Une commande de la porte (`porte.test`, `porte.build`) a 30 min au plus ; c'est aussi le plafond du timeout d'un Bash de la session (L763). */
 export const PORTE_MS = 30 * 60_000;
 /** Dossier des hooks (v2/hooks), depuis src/ comme depuis dist/. */
 export const HOOKS = join(import.meta.dirname, '..', 'hooks');

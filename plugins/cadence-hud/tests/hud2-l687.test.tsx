@@ -115,7 +115,7 @@ test('L687 — dans le panneau, un lot doing joué par un run vivant n’est plu
   const lot = (id: string, status: 'todo' | 'doing'): TourLot => ({ id, title: `Titre ${id}`, status, after: [] })
   const rows = [{ project: 'cadence', doing: [], drift: [], notes: [], next: null, repo: [], progress: { done: 0, doing: 2, todo: 0, added7: 0 }, lots: [lot('L687', 'doing'), lot('L688', 'doing')] }]
   const states = (runs: { project: string; lot: string; state: string }[]) =>
-    buildPanel({ rows, columns: 80, height: 20, waves: [], runs, now: NOW }).lines.flatMap(l => (l.kind === 'lot' ? [`${l.id} ${l.state.text}`] : []))
+    buildPanel({ rows, columns: 80, height: 20, runs }).lines.flatMap(l => (l.kind === 'lot' ? [`${l.id} ${l.state.text}`] : []))
   expect(states([])).toEqual(['L687 ◌ en sommeil', 'L688 ◌ en sommeil'])
   expect(states([{ project: 'cadence', lot: 'L687', state: 'en-cours' }])).toEqual(['L687 ⟳ run', 'L688 ◌ en sommeil'])
   expect(states([{ project: 'cadence', lot: 'L687', state: 'quota' }])).toEqual(['L687 ⏸ run en quota', 'L688 ◌ en sommeil'])

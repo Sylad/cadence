@@ -12,7 +12,7 @@ import { attributeTurn, bar, closeLine, colorOfLot, colorOfPercent, commandLabel
 import { lotRow } from './lot-row'
 import { CEDENT, lignesDuBloc, partage } from './partage'
 import type { Bloc } from './partage'
-import { besoinArbre, buildPanel, ellipsize, horsVue, isFolded, moreKey, moreText, movedText, parseLotsBoard, parseMoveAsk, parseProjectMoveAsk, parseToggleAsk, planMove, priorityArgv, projectDetail, projectProgress, projectDir, projectsOf, rankerOf, readTime, refusalReason, stampsSignature, waveLotsOf } from './lots'
+import { besoinArbre, buildPanel, ellipsize, horsVue, isFolded, moreKey, moreText, movedText, parseLotsBoard, parseMoveAsk, parseProjectMoveAsk, parseToggleAsk, planMove, priorityArgv, projectDetail, projectProgress, projectDir, projectsOf, rankerOf, readTime, refusalReason, stampsSignature } from './lots'
 import type { PanelLot } from './lots'
 
 const PLUGIN = 'cadence-hud'
@@ -103,7 +103,7 @@ const toggleFold = async ($: EngineInterface, project: string): Promise<boolean 
   return folded
 }
 
-/** Déplie ce qui est replié et inversement (clé de moreKey, openKey ou foldKey) ; le choix est gardé. */
+/** Déplie ce qui est replié et inversement (clé de moreKey ou openKey) ; le choix est gardé. */
 const toggleView = async ($: EngineInterface, key: string): Promise<void> => {
   const current = await read($, lotsViews)
   const next = { ...current, [key]: !current[key] }
@@ -722,7 +722,7 @@ export const register: Register = on => {
   // tableau lu : tant qu'il est périmé (un `raf move` a réussi, la relecture commencée après lui n'est pas finie — `cadence lead tour` prend plusieurs secondes), on ne juge pas « déjà » : raf tranche.
   on('ui.message', async ($, e, next) => {
     if (e.requestId !== LOTS_PANE) return next(e)
-    const [board, at] = await Promise.all([read($, lotsBoard), read($, now)])
+    const board = await read($, lotsBoard)
     // la bascule des sous-lots d'un lot (L411), postée par la région parce que c'est elle qui reçoit le pointeur et le clavier de ses lignes
     const toggle = parseToggleAsk(e.data, board?.rows ?? [])
     if (toggle) {
@@ -756,7 +756,7 @@ export const register: Register = on => {
     const ask = parseMoveAsk(e.data)
     const project = board?.rows.find(r => r.project === ask?.project && !r.error)
     if (!ask || !board || !project || isMoving) return {}
-    const plan = planMove(project.lots ?? [], ask, rankerOf(project, waveLotsOf(AUCUNE_VAGUE, at)), boardGen !== moveGen)
+    const plan = planMove(project.lots ?? [], ask, rankerOf(project), boardGen !== moveGen)
     if (!plan) return {}
     if (plan.kind === 'refused') {
       await say($, plan.reason, 'refused')
@@ -835,7 +835,7 @@ export const register: Register = on => {
     // se replient en une ligne, puis cèdent cette ligne, dans cet ordre
     // L687 : les lots que joue un run vivant de cadence run (le dossier de son dépôt fait le projet, comme pour une vague)
     const runLots = runsNow.filter(r => isRunLive(r) && r.lot).map(r => ({ project: r.repo.split('/').filter(Boolean).pop() ?? '', lot: r.lot!, state: r.role === 'attente' ? 'quota' : 'en-cours' }))
-    const panelInput = board && !board.outdated ? { rows: board.rows, columns, waves: waveLotsOf(AUCUNE_VAGUE, at), folds, views, now: at, runs: runLots } : undefined
+    const panelInput = board && !board.outdated ? { rows: board.rows, columns, folds, views, runs: runLots } : undefined
     const treeNeed = panelInput ? besoinArbre(panelInput, bodyRows) : 1
     const tailles = { decisions: decisions.lines.length, depenses: spend.lines.length, livraisons: shipped.lines.length, banc: benchLines.length }
     const planchers = { depenses: spend.lines.some(l => l.tone === 'warning') ? 1 : 0 }
@@ -947,21 +947,6 @@ export const register: Register = on => {
                 </Button>
               </Box>,
             )
-            return
-          }
-          // les lignes repliées (L592) : un Button sur toute la ligne, comme « + N lots » ; la clé est celle que le panneau a construite (foldKey), elle ne passe pas par parseToggleAsk
-          if (line.kind === 'fold') {
-            rows.push(
-              <Box key={`f${i}`} paddingLeft={2}>
-                <Button key={line.key} plain onPress={() => void toggleView($, line.key)}>
-                  {`${line.expanded ? '▾' : '▸'} ${line.text}`}
-                </Button>
-              </Box>,
-            )
-            return
-          }
-          if (line.kind === 'folded') {
-            rows.push(lotRow(table, line.row, `d${i}`))
             return
           }
           runProject = line.name

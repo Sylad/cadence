@@ -17,7 +17,7 @@ type Effort = 'default' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 /** Les étapes qui sont une session de claude. */
 export type SessionKind = 'implement' | 'fix' | 'review' | 'ux' | 'review-small' | 'precheck' | 'spec' | 'accept' | 'maquette' | 'fiche' | 'probe';
 export type Model = 'sonnet' | 'opus' | 'haiku';
-/** Un nom de modèle libre (L337, L345) : l'escalade, `@<modèle>` d'un lot et `orchestrate.review` passent le nom tel quel à `claude --model`, sans liste fermée. */
+/** Un nom de modèle libre (L337, L345) : l'escalade et `@<modèle>` d'un lot passent le nom tel quel à `claude --model`, sans liste fermée. */
 export type AnyModel = Model | (string & {});
 
 export interface StepSpec {

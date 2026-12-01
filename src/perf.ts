@@ -348,7 +348,7 @@ function causeWindow(passes: { pass: JournalPass; day: Day }[], w: Window, cache
   return { top, classified, unclassified, withoutFindings, unclassifiedShare: withFindings === 0 ? null : unclassified / withFindings, byReview, ...(bugCode ? { bugCode } : {}) };
 }
 
-/** La sorte d'étape sous laquelle la hausse se compte : `review` et `review-small` ne font qu'une (la taille du lot choisit l'une ou l'autre, `orchestrate.review.threshold` : le passage de l'une à l'autre n'est pas une hausse). */
+/** La sorte d'étape sous laquelle la hausse se compte : `review` et `review-small` ne font qu'une (la taille du lot choisissait l'une ou l'autre, d'après le seuil de revue des vagues d'avant 3.0.0 : le passage de l'une à l'autre n'est pas une hausse). */
 const carrierKind = (kind: string): string => (kind === 'review-small' ? 'review' : kind);
 
 /** L'étape qui porte la hausse (L312) : la sorte d'étape dont la moyenne des jetons par lot monte le plus ; null sans hausse nette du total par lot, ou sans lot dans l'une des fenêtres. */

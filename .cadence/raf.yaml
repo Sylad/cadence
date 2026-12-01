@@ -5430,11 +5430,13 @@ lots:
     created: 2026-11-30
   - id: L968
     title: "Revue d'exhaustivité par une session distincte, exigence par exigence avec les chemins voisins (veille #78, D-50 : E2EDevBench 27,9 % d'exigences ignorées, FrontierCode 2.0 exhaustivité 19,2 %) — à mesurer au banc : exigences oubliées avec/sans, coût en temps"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-11-30
     notes:
       - { date: 2026-11-30, text: "30-11, lead (D-51, simplifier) : d'abord la variante sans session neuve — ajouter au brief du code-reviewer existant une liste « exigence par exigence + chemins et types d'entrée voisins traités par du code semblable : tenu / non tenu / pas de preuve, fichier:ligne ». Mesurer au banc sur des lots à omission plantée (chemin voisin laissé, type d'entrée oublié) : omissions qui passent avec et sans, faux signalements, temps. Session distincte seulement si la variante du brief ne gagne rien." }
+    started: 2026-12-01
+    review: { date: 2026-12-01, verdict: "non conforme : 2 majeurs sur le banc (raf commits vide dans les dépôts montés, note sans indice dans 4 cas plantés sur 5) — rapport tmp/lead/revue-L968.md", commit: null }
   - id: L969
     title: "Mesurer la précision (bruit) des relecteurs dans la revue mensuelle D-30, avec un bras « filtre indépendant » (veille #78, D-50 : /code-review précision 7-16 % selon OpenCodeReview) — mesure : part des remarques fondées, coût"
     status: todo

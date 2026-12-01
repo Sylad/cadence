@@ -5660,6 +5660,11 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-01
+  - id: L991
+    title: "raf : régénérer le plan publié (plan.json des projets qui en ont un) après TOUTE écriture du plan (add, public, note, review, ux), pas seulement done — vécu 01-12 ol-companion : raf add puis raf public L276, porte rouge 2 fois (titre public absent, puis plan.json périmé), 2 relances de porte ; mesure : portes rouges « plan.json n'est pas à jour » sur 2 semaines (cible 0)"
+    status: todo
+    estimate: 1
+    created: 2026-12-01
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

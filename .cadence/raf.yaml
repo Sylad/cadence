@@ -3796,6 +3796,9 @@ lots:
     status: todo
     estimate: 0.5
     created: 2026-11-16
+    review: { date: 2026-12-01, verdict: "non-conforme revue 01-12 de dark-blue/L759 (2bff4137) : 2 majeurs — 19 fiches existantes hors cadence refusées sans chemin de montée (compte pro compris), mesure du lot absente ; 4 suites proposées — tmp/lead/revue-L759.md", commit: 5108f4a8a76d44eb7b7a4128ff2869d4fe1df313 }
+    notes:
+      - { date: 2026-12-01, text: "01-12 22 h 05 : branche dark-blue/L759 non conforme, gardée hors de main ; correction à lancer SUR la branche après la 3.0.0 (montée des fiches anciennes en avertissement d'abord, mesure calculée, test spec qa)" }
   - id: L760
     title: "La clé references: de cadence.yaml a deux lecteurs incompatibles : cadence run (aiguiller) attend une liste de { mots, docs }, cadence ref (readReferencesConfig, src/config.ts) attend { dir } — un même cadence.yaml ne peut servir les deux ; vu 16-11 par expertise-gis L5"
     status: done

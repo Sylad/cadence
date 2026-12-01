@@ -383,12 +383,17 @@ interface DeliveryLot {
   /** done, prêt (revue de code couvrant ses commits) ou abandonné : se livre. Sinon : bloque. */
   blocking: boolean;
   state: string;
+  /**
+   * L747 : lot ouvert d'un plan en lecture seule sans revue (ni champ de revue lu, ni `raf review` possible), livré parce que ses commits
+   * sont sous le sha : son outil ne le dit « terminé » qu'à la livraison et n'a pas d'état « prêt ». Sa relecture n'est pas vérifiée par cadence.
+   */
+  unchecked?: true;
 }
 
 /**
  * Les lots dont les commits de travail sont dans l'histoire de `sha` après `base` (toute l'histoire sans `base`), avec leur état de livraison (L474, hors vague) :
  * `done` et abandonné ne bloquent pas ; un lot « prêt » (son verdict de revue, conforme, couvre tous ses commits) non plus ; un lot à faire ou en cours, non relu
- * ou relu avant des commits postérieurs, bloque. Un commit qui cite un lot que le plan ne connaît pas (clos et archivé, ou inconnu) n'en fait pas un lot.
+ * ou relu avant des commits postérieurs, bloque — sauf dans un plan en lecture seule sans revue (L747), où il se livre, marqué `unchecked`. Un commit qui cite un lot que le plan ne connaît pas (clos et archivé, ou inconnu) n'en fait pas un lot.
  */
 export function deliveryLots(plan: Plan, root: string, sha: string, base: string | null): DeliveryLot[] {
   const inRange = planCommits(plan, root, { range: base ? `${base}..${sha}` : sha });
@@ -396,23 +401,22 @@ export function deliveryLots(plan: Plan, root: string, sha: string, base: string
   // L805 : la même règle que le hook pre-push (L784) — un commit qui ne touche que le plan, `.cadence/` (registre des demandes) et les sorties de `plan.onWrite`
   // n'est pas du travail du lot qu'il cite (vécu ol 22-11 : « plan(L269): … » bloquait la livraison de L262).
   const work = (commits: Commit[]) => workCommits(plan, root, commits).filter((c) => !isPlanSideOnly(c.sha, plan, root));
-  const lots: DeliveryLot[] = [];
-  for (const l of plan.lots()) {
-    if (!work(byLot.get(l.id) ?? []).length) continue;
-    const entry = (blocking: boolean, state: string) => lots.push({ id: l.id, title: l.title, blocking, state });
-    if (l.status === 'done') entry(false, 'terminé');
-    else if (l.status === 'dropped') entry(false, 'abandonné');
-    else {
-      // Couverture jugée sur les commits du lot jusqu'à `sha` seulement : un `fix` posé au-dessus du sha livré n'est pas livré.
-      const late = l.review ? unreviewed(plan, root, l.id, l.review, lotCommits(plan, root, l.id)).filter((c) => isAncestor(root, c.sha, sha) && !isPlanSideOnly(c.sha, plan, root)).length : 0;
-      const state = l.status === 'todo' ? 'à faire' : 'en cours';
-      // Prêt = revue CONFORME couvrant les commits (côté vague, un lot n'est ready qu'après une revue conforme).
-      if (l.review && late === 0 && !isNonConformingVerdict(l.review.verdict)) entry(false, 'prêt');
-      else if (l.review && late === 0) entry(true, `${state}, relu non conforme`);
-      else entry(true, `${state}, ${l.review ? `relu avant ${late} commit(s)` : 'non relu'}`);
-    }
-  }
-  return lots;
+  return plan.lots().filter((l) => work(byLot.get(l.id) ?? []).length > 0).map((l) => ({ id: l.id, title: l.title, ...deliveryState(plan, root, l, sha) }));
+}
+
+/** L'état de livraison d'un lot qui a du travail sous `sha` (cf. deliveryLots). */
+function deliveryState(plan: Plan, root: string, l: Lot, sha: string): Omit<DeliveryLot, 'id' | 'title'> {
+  if (l.status === 'done') return { blocking: false, state: 'terminé' };
+  if (l.status === 'dropped') return { blocking: false, state: 'abandonné' };
+  const state = l.status === 'todo' ? 'à faire' : 'en cours';
+  // L747 : un plan tenu par un autre outil n'a pas de champ de revue et ne dit un lot « terminé » qu'à sa livraison ; ses commits sous le sha le livrent.
+  // Un plan natif garde la garde entière : sans revue conforme couvrant ses commits, le lot bloque.
+  if (!l.review) return plan.readonly ? { blocking: false, state: `${state}, plan en lecture seule sans revue : livré avec ses commits`, unchecked: true } : { blocking: true, state: `${state}, non relu` };
+  // Couverture jugée sur les commits du lot jusqu'à `sha` seulement : un `fix` posé au-dessus du sha livré n'est pas livré.
+  const late = unreviewed(plan, root, l.id, l.review, lotCommits(plan, root, l.id)).filter((c) => isAncestor(root, c.sha, sha) && !isPlanSideOnly(c.sha, plan, root)).length;
+  if (late > 0) return { blocking: true, state: `${state}, relu avant ${late} commit(s)` };
+  // Prêt = revue CONFORME couvrant les commits (côté vague, un lot n'est ready qu'après une revue conforme).
+  return isNonConformingVerdict(l.review.verdict) ? { blocking: true, state: `${state}, relu non conforme` } : { blocking: false, state: 'prêt' };
 }
 
 /** Nombre de commits d'un lot que sa revue de code ne couvre pas — ce que `raf done` refuse quand la porte est active. */

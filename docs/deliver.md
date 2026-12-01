@@ -255,6 +255,12 @@ when it is `done` or dropped, or **ready**: its code review verdict is compliant
 refusal (exit 2, before anything runs) names each such lot with its state. `--dry-run` prints every lot of the interval with its state (`terminé`, `prêt`,
 `abandonné`, `en cours, non relu`, `à faire, non relu`, `en cours, relu avant N commit(s)`, `en cours, relu non conforme`) after the same refusal checks, and refuses the same way when one blocks. A plain `cadence deliver` (HEAD) does not run this check; a commit that cites a lot the plan does not know (archived, unknown) makes no lot.
 
+**A read-only plan (L747).** A plan kept by another tool (`plan.fields` in `cadence.yaml`) has no review field and only calls a lot done once it is
+delivered, so none of its lots can be « ready ». There, an open lot (to do or in progress) with no review is not held back: its commits under `<sha>`
+deliver it, state `en cours, plan en lecture seule sans revue : livré avec ses commits`, and the delivery prints « Plan en lecture seule, sans champ
+de revue : <lots> livré(s) avec leurs commits sous <sha>, relecture non vérifiée par cadence ». Lots whose commits are only above `<sha>` are not named.
+A native plan keeps the full guard above (16-11, maritime E-A2: delivered by the project script, then `deliver --constat`).
+
 **While a wave ran** (until 3.0.0), `cadence orchestrate` held the repository and `--sha` had its own guard (L277); both left with the waves
 (L853). Push the sha alone first (`git push origin <sha>:main`).
 

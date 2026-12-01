@@ -355,6 +355,18 @@ function describeSimulation(ctx: DeliverCtx, sha: string, env: Record<string, st
   out(`  Variables : ${Object.entries(env).map(([k, v]) => `${k}=${v}`).join(' ')}`);
 }
 
+/** Lots bloquants d'un `--sha` : il emporte les commits de TOUS les lots sous lui (« L49 seul » a livré L50 et L51 non relus, 30-10) ; la simulation les nomme, avec leur état ; ceux qu'un plan en lecture seule laisse passer sans revue sont dits (L747). */
+function shaLots(ctx: DeliverCtx, sha: string): { id: string; state: string }[] {
+  if (ctx.sha === undefined || !ctx.plan) return [];
+  const last = previousDelivery(ctx), from = last && isAncestor(ctx.root, last, sha) ? last : null;
+  const lots = deliveryLots(ctx.plan, ctx.root, sha, from);
+  const listed = lots.length ? lots.map((l) => `  ${l.id} « ${l.title} » — ${l.state}`) : ['  (aucun)'];
+  if (ctx.dryRun) for (const line of [`Lots de l'intervalle ${from ? `${from.slice(0, 7)}..` : 'jusqu\'à '}${sha.slice(0, 7)} :`, ...listed]) ctx.out(line);
+  const blocking = lots.filter((l) => l.blocking), unchecked = lots.filter((l) => l.unchecked).map((l) => l.id).join(', ');
+  if (unchecked && !blocking.length && !ctx.dryRun) ctx.out(`Plan en lecture seule, sans champ de revue : ${unchecked} livré(s) avec leurs commits sous ${sha.slice(0, 7)}, relecture non vérifiée par cadence`);
+  return blocking;
+}
+
 /** Livre HEAD. 0 livré, 1 étape en échec, 2 refus avant d'agir. */
 export async function deliver(ctx: DeliverCtx, deps: DeliverDeps): Promise<number> {
   const { config, out, err } = ctx;
@@ -376,20 +388,8 @@ export async function deliver(ctx: DeliverCtx, deps: DeliverDeps): Promise<numbe
   if (dirty && !config.allowDirty) return refuse(`${dirty} fichier(s) suivi(s) modifié(s) : commiter et pousser d'abord`);
   if (dirty) err(`deliver : ${dirty} fichier(s) suivi(s) modifié(s) : non livré(s), seul ${sha.slice(0, 7)} l'est (allowDirty)`);
   if (!onRemote(ctx.root, sha)) return refuse(`${sha.slice(0, 7)} non poussé : la CI n'a rien construit (git push)`);
-  // Un sha choisi emporte les commits de TOUS les lots sous lui (« L49 seul » a livré L50 et L51 non relus, 30-10) : on les nomme, avec leur état.
-  let undelivered: { id: string; state: string }[] = [];
-  if (ctx.sha !== undefined && ctx.plan) {
-    const last = previousDelivery(ctx);
-    const from = last && isAncestor(ctx.root, last, sha) ? last : null;
-    const lots = deliveryLots(ctx.plan, ctx.root, sha, from);
-    if (ctx.dryRun) {
-      out(`Lots de l'intervalle ${from ? `${from.slice(0, 7)}..` : 'jusqu\'à '}${sha.slice(0, 7)} :`);
-      if (lots.length === 0) out('  (aucun)');
-      for (const l of lots) out(`  ${l.id} « ${l.title} » — ${l.state}`);
-    }
-    undelivered = lots.filter((l) => l.blocking);
-    if (undelivered.length && !ctx.dryRun) return refuse(guardMessage(sha, undelivered));
-  }
+  const undelivered = shaLots(ctx, sha);
+  if (undelivered.length && !ctx.dryRun) return refuse(guardMessage(sha, undelivered));
   const lock = readLock(ctx.state);
   if (lock && lockAlive(lock)) {
     return refuse(

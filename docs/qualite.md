@@ -137,9 +137,16 @@ baseline (`--init` refuses as soon as `main` has a baseline: from then on `--ecr
 The refusal itself says so: when the start of the lot has no baseline, the list of measures that got worse ends with
 that command.
 
-**Integration of a lot that lowers the baseline** (L538): when a run's lot is rebased on a `main` that changed the baseline too, the
-conflict on `qualite-baseline.json` is resolved by the program, commit by commit, as `main`'s baseline plus the lot's own difference (never below 0),
-after applying the rule above to the commit (`--migrer`'s: no existing file's key up, no total up, every new file credited by its source, read from the commits with `git show`). No manual rebase is needed.
+**Integration of a lot rebased on `main`** (L977): a lot often locks gains it did not make (`--ecrire` writes every key that went
+down, `main`'s unlocked gains included); when `main` then changes that file again and keeps its own value, git keeps the lot's line at the
+rebase and the gate hands the lot back for code it never touched (30-11, L976 and L975: `src/perf.ts` 756 in the lot, 757 in `main`).
+`node scripts/qualite-fusion.mjs --contre main` rewrites the baseline key by key against the start's (after a rebase, `main`'s tip),
+without measuring: a key of a file the lot does not touch (its net diff since the start, as `--contre` reads it) takes `main`'s value (absent
+there: removed), a key of a file it touches keeps the lot's value but never above `main`'s, and a key of a new file keeps the lot's. A key at 0
+is removed; nothing else changes, so a real step back (a measure above `main`'s value, or above what the lot locked on its own files) stays
+red at the gate. A config lot (L824) keeps its baseline, the exact measure of its tip. `cadence.yaml` declares the command under
+`run.regenerate`, so `cadence run` plays it before each gate, hence after each rebase, and commits what it changes. Measuring again after the
+rebase would also cover a file both sides touched, at the cost of a second measure per gate; the key-by-key merge covers both cases seen.
 
 The baseline is also the project's list of cleanups: each cleanup lot is measured by what it removes from it.
 

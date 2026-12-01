@@ -3,19 +3,19 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node
 import { dirname, join, relative, resolve } from 'node:path';
 import { dirtyContents } from './git.js';
 import { initialContent } from './plan-init.js';
-import { dryLoaded, playingDry, writeUnlessDry } from './plan-dry.js';
+import { dryLoaded, playingDry } from './plan-dry.js';
 import { assertFilesUnchanged, assertPlanUnchanged, withPlanLock } from './plan-lock.js';
 import { ON_WRITE_TIMEOUT_MS, failureMessage, noticeHookFiles } from './plan-onwrite.js';
 import { Document, isMap, isSeq, parseDocument, YAMLMap, YAMLSeq } from 'yaml';
-import { isDay, toDay, type Day } from './dates.js';
+import { toDay, type Day } from './dates.js';
 import { DEFAULT_ESTIMATE, normalizeLot } from './plan-read.js';
-import { foreignLots } from './plan-foreign.js';
-import { currentState, defaultState, rebase, stateProblems, transitionProblem, type StateModel } from './plan-states.js';
-import { DOCS_OK_FILE, readDocsOkFile } from './docs-ok-file.js';
-import { checkedExtras, withExtras, type ExtraDecls } from './plan-extras.js';
+import { ForeignPlan } from './plan-foreign.js';
+import { NativeReader, type NativeHost } from './plan-native.js';
+import { currentState, defaultState, rebase, transitionProblem, type StateModel } from './plan-states.js';
+import { checkedExtras } from './plan-extras.js';
 import { lotRef, putFlowKey, putPlanned, refuseUnplanned, type PlannedWindow } from './plan-window.js';
-import { DOTTED, escapeRe, extractRefs, idRefs, indentedSeq, pickId, type Ref } from './plan-ids.js';
-import { ARCHIVE_DIR, PLACE_KEY, archiveFiles, archiveLots, archiveYear, mergeArchived, newArchiveDoc, readArchive, reopenArchived, selectArchivable, type Kept } from './archive.js';
+import { indentedSeq, pickId, type Ref } from './plan-ids.js';
+import { ARCHIVE_DIR, PLACE_KEY, archiveLots, archiveYear, newArchiveDoc, readArchive, reopenArchived, selectArchivable, type Kept } from './archive.js';
 
 /** Où va un avertissement de `save()` (la commande a réussi mais quelque chose cloche) : stderr, ou le `err` du CLI qui a lancé l'écriture. */
 let notice: (line: string) => void = (line) => void process.stderr.write(`${line}\n`);
@@ -23,116 +23,6 @@ export function setPlanNotice(fn: (line: string) => void): void {
   notice = fn;
 }
 
-export const STATUSES = ['todo', 'doing', 'done', 'dropped'] as const;
-export type Status = (typeof STATUSES)[number];
-
-export interface Note {
-  date: Day;
-  text: string;
-}
-
-export interface Verdict {
-  date: Day;
-  verdict: string;
-  /**
-   * Revue de code : sha du dernier commit compté du lot au moment du verdict, null s'il n'y en avait
-   * aucun. Absent d'un verdict écrit à la main : rien ne dit ce qui a été relu, rien n'est contrôlé.
-   */
-  commit?: string | null;
-  /**
-   * Revue de code d'un lot qui travaille aussi dans des dépôts voisins (`repos:`) : pour chacun, clé = chemin déclaré par
-   * le lot, sha du dernier commit du lot lu dans ce dépôt (null s'il n'y en avait aucun). Absent sans dépôt voisin.
-   */
-  repos?: Record<string, string | null>;
-  /**
-   * Verdict reporté au sha intégré (L279, D5) : l'intégration d'un lot en worktree a rebasé ses commits sans changer son diff (même patch-id) ; `de` est le sha relu
-   * avant le rebase, `vers` le dernier commit de travail intégré — celui que porte `commit`. Écrit par le seul programme, purement informatif : la porte
-   * de `raf done` ne le lit pas.
-   */
-  reporte?: { de: string; vers: string; patchId: string };
-}
-
-export interface Task {
-  id: string;
-  title: string;
-  status: Status;
-}
-
-export interface Lot {
-  id: string;
-  /** Lot parent d'un sous-lot à plat (clé `parent:` d'un plan natif — id hors préfixe compris —, ou clé mappée `parent` d'un plan tenu par un autre outil) ; absent sur un lot de premier niveau. */
-  parent?: string;
-  title: string;
-  status: Status;
-  /** État détaillé du projet (clé `state:`, L463, `plan.states`) ; absent sans déclaration ou pour un lot écrit avant elle. */
-  state?: string;
-  /** Livraison du lot (clé `delivered: { date, sha }`, L469) : le jour et le sha de la livraison verte qui le contient ; absente tant que le lot n'est pas livré — « terminé » et « livré » sont deux faits. */
-  delivered?: { date: Day; sha: string };
-  /** État d'avant le blocage (clé `state_before:`) : celui où `raf status <lot> --back` revient. */
-  stateBefore?: string;
-  estimate: number; unestimated?: true; // unestimated : aucune estimation lisible (absente, nulle, pas un nombre) : `estimate` vaut 1 par défaut (L467, `raf quickwins` les liste à part)
-  quickwin: boolean;
-  /** Changement visible par l'utilisateur : une entrée Nouveautés est attendue à la livraison. */
-  visible: boolean;
-  /** Écran que le lot crée ou change (L169, étape spec) : exige `visible`. Absent = pas d'étape spec. */
-  screen?: Screen;
-  /** Le lot change un comportement (étape spec back) : posé à la planification, jamais déduit du titre. Absent = pas de spec. */
-  spec?: true; revue?: true; // revue : `spec: revue` (L650), spec vraie d'un lot dont le sujet est la revue ; la vague borne ses passes de fix à MAX_PASSES
-  local?: true; // lot du lead (L519, `raf add --local`) : fait à la main, `cadence local start` verrouille le dépôt comme une vague ; absent = lot de vague
-  /** Titre public du lot, en langage du public (pages Nouveautés et Plan) ; absent = pas de titre public. */
-  public?: string;
-  /** Objectif du lot (clé `goal:`, L258) : remplace le titre comme objectif des briefs d'orchestrate quand le titre est périmé ; absent = le titre. */
-  goal?: string;
-  /** Périodicité en jours : le lot est récurrent, il reste `todo` et se refait (`raf did`). */
-  every?: number;
-  /** Dernier passage d'un lot récurrent ; absent = jamais fait. */
-  last?: Day;
-  after: string[];
-  /** Ressources partagées que le lot occupe (clé `uses:`, L251) ; absente sans clé, ou si la clé est mal formée (remontée par check). */
-  uses?: string[];
-  /** Fenêtre prévue (clé `planned: { from, to }`, L466) ; absente sans clé, ou si la clé est mal formée (remontée par check). Un sous-lot sans fenêtre propre hérite de celle de son parent (`windowOf`). */
-  planned?: PlannedWindow;
-  created?: Day;
-  started?: Day;
-  finished?: Day;
-  notes: Note[];
-  tasks: Task[];
-  /** Dépôts voisins où le lot travaille (clé de lot `repos:`), chemins relatifs au dossier du projet ; vide : le dépôt du projet seul. */
-  repos?: LotRepoDecl[];
-  /** Revue d'ergonomie enregistrée par `raf ux`. */
-  ux?: Verdict;
-  /** Revue de code enregistrée par `raf review`. */
-  review?: Verdict;
-  /** Écart `docs.sync` acquitté et motivé par `raf docs-ok` (L317) : le lot n'est plus compté en retard de documentation. Absent = aucun acquittement. */
-  docsOk?: { date: Day; reason: string };
-  /** Condition de tirage (L219) : pas avant `count` lots done portant le critère. Absente sans champ `gate`. */
-  gate?: Gate;
-  /** Champs d'extension déclarés par `plan.extras` (L464) que le lot porte ou reçoit par défaut ; absent quand aucun. */
-  extras?: Record<string, string>;
-  /** Champs écrits à la main illisibles (dates mal formées…), remontés par check. */
-  problems: string[];
-}
-
-/**
- * Un dépôt voisin déclaré par un lot : son chemin, et pour un voisin partagé entre projets une chaîne `cite` que les commits
- * du lot doivent contenir en plus de l'id du lot (sous-chaîne, sans tenir compte de la casse, sujet et corps).
- */
-export interface LotRepoDecl {
-  path: string;
-  cite?: string;
-}
-
-/** Condition de tirage d'un lot : `count` lots done portant `spec: true` ou `screen: page`. Mal formée (`invalid`), elle n'est jamais remplie. */
-export type Gate = { count: number; criterion: 'spec' | 'screen'; invalid?: undefined } | { invalid: true };
-
-
-export class RafError extends Error {}
-
-/** Un nom de ressource partagée (L251) : un mot de lettres minuscules, chiffres, « - » et « _ ». */
-export const RESOURCE_NAME = /^[a-z0-9_-]+$/;
-export const RESOURCES_BAD_LIST = 'doit être une liste de noms de ressources';
-
-export const invalidResource = (name: string) => `ressource invalide : ${name === '' ? '(vide)' : name} (lettres minuscules, chiffres, - et _)`;
 
 /** Les noms de ressources de `--uses` ou de `raf uses` : chacun valide (`RafError` sinon), sans doublon, dans l'ordre donné. */
 function cleanUses(names: string[]): string[] {
@@ -143,59 +33,9 @@ function cleanUses(names: string[]): string[] {
 const trueFlags = (flags: Record<string, boolean | undefined>): Record<string, true> => Object.fromEntries(Object.entries(flags).filter(([, on]) => on).map(([k]) => [k, true])); // les drapeaux vrais, chacun à `true` : les absents et les faux ne s'écrivent pas
 
 export { escapeRe, extractRefs, readIdPattern, type Ref } from './plan-ids.js';
+export * from './plan-types.js';
+import { RafError, RESOURCE_NAME, SCREENS, invalidResource, type Lot, type LotRepoDecl, type PlanReader, type PlanSettings, type Screen, type Status, type Verdict } from './plan-types.js';
 
-export const FIELDS = ['id', 'title', 'status', 'estimate', 'quickwin', 'visible', 'screen', 'spec', 'public', 'every', 'last', 'after', 'created', 'started', 'finished', 'notes', 'repos', 'parent', 'gate', 'goal'] as const;
-/** Nature de l'écran d'un lot visible : nouvelle page, nouveau composant, parcours modifié. */
-export const SCREENS = ['page', 'component', 'journey'] as const;
-export type Screen = (typeof SCREENS)[number];
-export type Field = (typeof FIELDS)[number];
-
-/**
- * Plan tenu par un autre outil, lu sans le migrer (cadence.yaml : plan.lots, fields, statuses,
- * estimates). Un tel plan est en lecture seule : raf ne sait pas l'écrire dans son format.
- */
-export interface PlanFormat {
-  /** Clé racine qui porte la liste. */
-  lots: string;
-  /** Champ de raf → clés du fichier, la première présente l'emporte. */
-  fields: Partial<Record<Field, string[]>>;
-  /** État du fichier → statut de raf. */
-  statuses: Record<string, Status>;
-  /** Libellé d'effort du fichier → jours ; puis (L530) les états du fichier (clés de `statuses`) d'un lot livré hors de `cadence deliver`. */
-  estimates: Record<string, number>; deliveredStatuses?: string[];
-}
-
-/** Réglages venus de cadence.yaml ; ceux du plan lui-même l'emportent quand il les porte. */
-export interface PlanSettings {
-  project?: string;
-  since?: Day;
-  ignore?: string[];
-  /** Fichiers tenus avec le plan (journal…), relatifs à la racine : les toucher n'est pas travailler à un lot. */
-  files?: string[];
-  /**
-   * `plan.onWrite` (L346) : commande lancée à la racine du dépôt (`cwd`, le dossier de cadence.yaml) après chaque écriture du plan, et fichiers qu'elle produit.
-   * Ils sont tenus avec le plan (mêmes règles que `files`) et commités avec lui. Un échec de la commande refuse l'écriture (`onFailure: refuse`, le défaut) ou la laisse passer avec un avertissement (`warn`, L471).
-   */
-  onWrite?: { command: string; files: string[]; cwd: string; timeoutMs?: number; onFailure?: 'refuse' | 'warn' };
-  /** Fichier d'attendus QA (clé `qa.expectations` de cadence.yaml) : tenu avec le plan, docs/qa/expectations.md par défaut. */
-  qaExpectations?: string;
-  /** Paramètre ou chemin du jeu de données « pires cas » du produit (clé `qa.worstData` de cadence.yaml, L534) : absent, les briefs d'écran n'en parlent pas. */
-  qaWorstData?: string;
-  format?: PlanFormat;
-  /** États détaillés du projet (`plan.states`, L463) ; jamais avec `format`. */
-  states?: StateModel;
-  /** `plan.extras` (L464) : les champs d'extension d'un lot. Jamais avec `format` (plan en lecture seule). */
-  extras?: ExtraDecls;
-  /**
-   * `plan.idPattern` (L465) : expression régulière (sans ancres) des identifiants libres d'un plan natif (`AB-1.2`, `X3.4`). Elle s'ajoute à `<préfixe>\d+` :
-   * `raf add --id` la valide, et la reconnaissance des ids dans les messages de commit la suit (sous-ids `LOT/slug` compris).
-   */
-  idPattern?: string;
-  /** `plan.requirePlanned` (L466) : `raf add` refuse un lot sans fenêtre prévue (propre ou héritée de son parent) ; un lot récurrent en est exempt. Jamais avec `format`. */
-  requirePlanned?: boolean;
-  /** Fichier de configuration effectivement lu (--config), absolu ; cadence.yaml à la racine par défaut. */
-  config?: string;
-}
 
 export function isOpen(status: Status): boolean {
   return status === 'todo' || status === 'doing';
@@ -210,34 +50,38 @@ interface Acknowledged {
 }
 
 export class Plan {
+  /** La lecture (L606) : le plan de raf, ou un plan tenu par un autre outil (`plan.lots`, `fields`… de cadence.yaml), choisie une fois ici. */
+  private readonly reader: PlanReader;
+  /** false quand le fichier écrit à la main met les « - » en colonne de la clé parente. */
+  private readonly indentSeq: boolean;
+
   private constructor(
     readonly path: string,
     private readonly doc: Document,
-    /** false quand le fichier écrit à la main met les « - » en colonne de la clé parente. */
-    private readonly indentSeq: boolean,
-    private readonly settings: PlanSettings = {},
     /** Le plan tel qu'il était sur le disque à la dernière lecture ou écriture de cet objet (L468) : `save()` refuse d'écraser un plan qui a changé depuis. */
-    private onDisk = '',
-  ) {}
-
-  /** Un plan lu dans un autre format ne change pas : sa lecture et le motif de ses références sont gardés. */
-  private foreign?: { lots: Lot[]; refs: RegExp | null; tasks: Set<string>; ids: Set<string> };
-
-  /**
-   * Un plan en lecture seule dont `fields` ne déclare pas de champ `public` n'a pas de titre public à poser ni à lire,
-   * sauf si l'outil écrit déjà la clé `public` sous son propre nom sur un lot.
-   */
-  get hasPublicField(): boolean {
-    return !this.settings.format || !!this.settings.format.fields.public || this.read().lots.some((l) => l.public !== undefined);
+    private onDisk: string,
+    private readonly settings: PlanSettings = {},
+  ) {
+    this.indentSeq = indentedSeq(onDisk);
+    const host: NativeHost = {
+      prefix: () => this.prefix,
+      archiveDir: this.archiveDir,
+      archived: () => this.loadArchives().flatMap((a) => archiveLots(a.doc).toJSON() as Record<string, unknown>[]),
+      lotNode: (id) => this.lotNode(id),
+    };
+    this.reader = settings.format ? new ForeignPlan(path, doc, settings.format, settings.config) : new NativeReader(doc, settings, host);
   }
 
-  /** Un plan en lecture seule porte `visible` seulement si cadence.yaml le mappe (`plan.fields.visible`) ou si un lot l'écrit déjà sous ce nom. */
+  get hasPublicField(): boolean {
+    return this.reader.hasPublicField;
+  }
+
   get hasVisibleField(): boolean {
-    return !this.settings.format || !!this.settings.format.fields.visible || this.read().lots.some((l) => l.visible);
+    return this.reader.hasVisibleField;
   }
 
   get readonly(): boolean {
-    return !!this.settings.format;
+    return this.reader.readonly;
   }
 
   private writable(): void {
@@ -260,15 +104,7 @@ export class Plan {
     const doc = parseDocument(text);
     if (doc.errors.length > 0) throw new RafError(`${path} : ${doc.errors[0].message}`);
     if (!isMap(doc.contents)) throw new RafError(`${path} : la racine doit être un objet`);
-    if (settings.format) {
-      const key = settings.format.lots;
-      if (!isSeq(doc.get(key))) throw new RafError(`${path} : la clé « ${key} » doit porter la liste des lots (cadence.yaml : plan.lots)`);
-      return new Plan(path, doc, true, settings, text);
-    }
-    const lots = doc.get('lots');
-    if (!isSeq(lots)) doc.set('lots', doc.createNode([]));
-    else lots.flow = false; // « lots: [] » écrit par init : passer en style bloc
-    return new Plan(path, doc, indentedSeq(text), settings, text);
+    return new Plan(path, doc, text, settings);
   }
 
   /** Le plan tel qu'il est maintenant sur le disque (un script a pu l'écrire depuis la lecture), mêmes réglages ; dans un jeu à blanc, le plan gardé en mémoire (revue L893 r2). */
@@ -412,7 +248,7 @@ export class Plan {
 
   /** Fichiers tenus avec le plan, relatifs à la racine du dépôt (le fichier d'acquittement docs-ok d'un plan en lecture seule en est un, L386). */
   get files(): string[] {
-    return [...(this.settings.files ?? []), ...(this.readonly && this.settings.config ? [DOCS_OK_FILE] : [])];
+    return [...(this.settings.files ?? []), ...this.reader.heldFiles()];
   }
 
   /** Fichiers que produit `plan.onWrite` (L346), relatifs à la racine du dépôt : à commiter avec le plan, même s'ils n'étaient pas encore suivis. */
@@ -431,38 +267,8 @@ export class Plan {
     return [...new Set([...this.files, ...this.produced, this.qaExpectations, ...this.archiveFiles().map((f) => this.shown(f))])];
   }
 
-  /**
-   * Références citées par un texte. Format de raf : préfixe et numéro (`L3`, `L3/t1`). Autre format :
-   * les identifiants du plan eux-mêmes, quelle que soit leur forme (`E-A2`, `NC2.4`, `B33/t1-fusion`).
-   */
-  readonly refs = (text: string): Ref[] => {
-    if (!this.settings.format) return this.settings.idPattern === undefined ? extractRefs(text, this.prefix) : idRefs(text, this.prefix, this.settings.idPattern);
-    const { refs, tasks, ids } = this.read();
-    if (!refs) return [];
-    return [...text.matchAll(refs)].flatMap((m): Ref[] => {
-      if (!m[2]) return [{ lot: m[1] }];
-      if (tasks.has(`${m[1]}/${m[2]}`)) return [{ lot: m[1], task: m[2] }];
-      // « B33/E-A2 » : deux lots séparés par une barre, pas une sous-tâche.
-      return ids.has(m[2]) ? [{ lot: m[1] }, { lot: m[2] }] : [{ lot: m[1] }];
-    });
-  };
-
-  private read(): NonNullable<Plan['foreign']> {
-    if (!this.foreign) {
-      const raw = (this.doc.get(this.settings.format!.lots) as YAMLSeq).toJSON() as Record<string, unknown>[];
-      const lots = foreignLots(raw, this.settings.format!);
-      const ids = lots.map((l) => l.id).sort((a, b) => b.length - a.length);
-      this.foreign = {
-        lots,
-        ids: new Set(ids),
-        tasks: new Set(lots.flatMap((l) => l.tasks.map((t) => `${l.id}/${t.id}`))),
-        refs: ids.length
-          ? new RegExp(`(?<![\\w/.-])(${ids.map(escapeRe).join('|')})(?:/([\\w-]+(?:\\.[\\w-]+)*))?(?![\\w-]|${DOTTED})`, 'g')
-          : null,
-      };
-    }
-    return this.foreign;
-  }
+  /** Références citées par un texte : `L3`, `L3/t1` dans un plan de raf, les identifiants du plan eux-mêmes dans un plan lu (`E-A2`, `B33/t1-fusion`). */
+  readonly refs = (text: string): Ref[] => this.reader.refs(text);
 
   /** Date d'activation de la revue UX obligatoire des lots visibles ; absente = règle inactive. */
   get uxSince(): Day | undefined {
@@ -517,23 +323,8 @@ export class Plan {
     this.lotNode(lotId).set(key, node);
   }
 
-  /** Chemin du fichier d'acquittement docs-ok d'un plan en lecture seule : `.cadence/docs-ok.yaml` à côté du cadence.yaml lu (L386) ; null sans cadence.yaml. */
-  private get docsOkFile(): string | null {
-    return this.settings.config ? join(dirname(this.settings.config), DOCS_OK_FILE) : null;
-  }
-
   lots(): Lot[] {
-    if (this.settings.format) {
-      const ack = readDocsOkFile(this.docsOkFile);
-      return this.read().lots.map((l) => (l.docsOk || !ack[l.id] ? l : { ...l, docsOk: ack[l.id] }));
-    }
-    // L396 : l'archive est un détail de stockage — les lots archivés reprennent leur place parmi ceux du fichier actif, comme un seul plan.
-    const archived = this.loadArchives().flatMap((a) => archiveLots(a.doc).toJSON() as Record<string, unknown>[]);
-    const read = (r: Record<string, unknown>) => withExtras(normalizeLot(r), r, this.settings.extras);
-    const places = new Map(archived.flatMap((r) => (typeof r[PLACE_KEY] === 'string' || r[PLACE_KEY] === null ? [[String(r.id), (r[PLACE_KEY] as string | null) ?? ''] as const] : [])));
-    const lots = mergeArchived(archived.map(read), this.activeRaw().map(read), places);
-    const model = this.settings.states;
-    return model ? lots.map((l) => ({ ...l, problems: [...l.problems, ...stateProblems(model, l)] })) : lots;
+    return this.reader.lots();
   }
 
   /** Les états détaillés déclarés (`plan.states`), ou undefined. */
@@ -549,12 +340,7 @@ export class Plan {
 
   /** Les entrées du fichier du plan telles qu'écrites (clés du fichier, sous la clé `plan.lots` d'un plan d'un autre format), sans l'archive : ce que `raf import` traduit. */
   rawEntries(): Record<string, unknown>[] {
-    return (this.doc.get(this.settings.format?.lots ?? 'lots') as YAMLSeq).toJSON() as Record<string, unknown>[];
-  }
-
-  /** Les lots du fichier du plan seul : ce que `raf archive` peut déplacer. */
-  private activeRaw(): Record<string, unknown>[] {
-    return (this.doc.get('lots') as YAMLSeq).toJSON() as Record<string, unknown>[];
+    return this.reader.rawEntries();
   }
 
   /** Dossier des lots archivés (L396), à côté du plan : `.cadence/archive/` pour `.cadence/raf.yaml`. */
@@ -569,7 +355,7 @@ export class Plan {
 
   /** Fichiers `<année>.yaml` de l'archive, absolus ; vide pour un plan en lecture seule (son outil tient son propre historique). */
   archiveFiles(): string[] {
-    return this.readonly ? [] : archiveFiles(this.archiveDir);
+    return this.reader.archiveFiles();
   }
 
   /** Un fichier d'année chargé ; `dirty` quand un de ses lots a été touché ou ajouté depuis la lecture : `save()` le réécrit. */
@@ -636,7 +422,7 @@ export class Plan {
    */
   archive(today: Day, opts: { before?: Day; dryRun?: boolean; blocked?: (lot: Lot) => string | null } = {}): { moved: { lot: Lot; file: string }[]; kept: Kept[] } {
     this.writable();
-    const { move, kept } = selectArchivable(this.activeRaw().map((r) => normalizeLot(r)), opts.before, opts.blocked);
+    const { move, kept } = selectArchivable(this.rawEntries().map((r) => normalizeLot(r)), opts.before, opts.blocked);
     const files = (lot: Lot) => join(this.archiveDir, `${archiveYear(lot, today)}.yaml`);
     const result = { moved: move.map((lot) => ({ lot, file: files(lot) })), kept };
     if (opts.dryRun || move.length === 0) return result;
@@ -756,24 +542,7 @@ export class Plan {
     if (ref.includes('/')) throw new RafError(`docs-ok se pose sur un lot, pas sur une sous-tâche : ${ref}`);
     const why = reason.trim();
     if (!why) throw new RafError('docs-ok exige une raison : raf docs-ok <lot> --reason "pourquoi la documentation reste telle quelle"');
-    if (this.readonly) {
-      // Le plan est tenu par un autre outil : l'acquittement va dans un fichier de cadence, le plan n'est pas touché (L386).
-      const file = this.docsOkFile;
-      if (!file) throw new RafError(`plan en lecture seule : ${this.path} est tenu par un autre outil — pas de cadence.yaml lu, donc pas de ${DOCS_OK_FILE} où acquitter`);
-      if (!this.lots().some((l) => l.id === ref)) throw new RafError(`lot inconnu : ${ref}`);
-      const doc = existsSync(file) ? parseDocument(readFileSync(file, 'utf8')) : new Document({});
-      if (doc.errors.length > 0) throw new RafError(`${file} : ${doc.errors[0].message}`);
-      if (!isMap(doc.contents)) doc.contents = doc.createNode({}) as YAMLMap;
-      const entry = doc.createNode({ date: today, reason: why }) as YAMLMap;
-      entry.flow = true;
-      doc.set(ref, entry);
-      if (!existsSync(file)) doc.commentBefore = ' Écarts docs.sync acquittés (raf docs-ok) pour un plan tenu par un autre outil, lu par raf check.';
-      writeUnlessDry(file, doc.toString({ lineWidth: 0 }));
-      return;
-    }
-    const node = this.doc.createNode({ date: today, reason: why }) as YAMLMap;
-    node.flow = true;
-    this.lotNode(ref).set('docs_ok', node);
+    this.reader.acknowledgeDocs(ref, why, today);
   }
 
   /** Remplace les ressources partagées d'un lot de tout statut (clé `uses:` en flow, avant `created:`) ; sans nom, retire la clé. Jamais sur une sous-tâche. */

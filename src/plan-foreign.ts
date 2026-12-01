@@ -1,5 +1,12 @@
-import { FIELDS, RafError, STATUSES, type Field, type Lot, type PlanFormat } from './plan.js';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { Document, isMap, isSeq, parseDocument, type YAMLMap, type YAMLSeq } from 'yaml';
+import type { Day } from './dates.js';
+import { DOCS_OK_FILE, readDocsOkFile } from './docs-ok-file.js';
+import { writeUnlessDry } from './plan-dry.js';
+import { DOTTED, escapeRe, type Ref } from './plan-ids.js';
 import { normalizeLot } from './plan-read.js';
+import { RafError, type Field, type Lot, type PlanFormat, type PlanReader } from './plan-types.js';
 
 /** Une entrée lue : le lot, son parent (clé mappée `parent`) et, par champ de raf, la clé du fichier qui l'a fournie (la première présente et non nulle). */
 interface ForeignEntry {
@@ -76,7 +83,7 @@ export function readForeignEntry(r: Record<string, unknown>, i: number, format: 
 }
 
 /** Lit une liste écrite dans un autre format : champs traduits, entrées à parent repliées en sous-tâches. */
-export function foreignLots(raw: Record<string, unknown>[], format: PlanFormat): Lot[] {
+function foreignLots(raw: Record<string, unknown>[], format: PlanFormat): Lot[] {
   const entries = raw.map((r, i) => readForeignEntry(r, i, format));
   const top = new Map(entries.filter((e) => !e.parent).map((e) => [e.lot.id, e.lot]));
   const lots: Lot[] = [];
@@ -90,4 +97,95 @@ export function foreignLots(raw: Record<string, unknown>[], format: PlanFormat):
     }
   }
   return lots;
+}
+
+/**
+ * Un plan tenu par un autre outil, lu sans le migrer (L606) : sa lecture et le motif de ses références sont calculés une fois — le plan
+ * ne change pas sous raf, qui ne l'écrit jamais. Seul l'acquittement docs-ok s'écrit, dans un fichier de cadence (L386).
+ */
+export class ForeignPlan implements PlanReader {
+  readonly readonly = true;
+  private read?: { lots: Lot[]; refs: RegExp | null; tasks: Set<string>; ids: Set<string> };
+  /** `.cadence/docs-ok.yaml` à côté du cadence.yaml lu (L386) ; null sans cadence.yaml. */
+  private readonly docsOkFile: string | null;
+
+  constructor(
+    private readonly path: string,
+    private readonly doc: Document,
+    private readonly format: PlanFormat,
+    config: string | undefined,
+  ) {
+    if (!isSeq(doc.get(format.lots))) throw new RafError(`${path} : la clé « ${format.lots} » doit porter la liste des lots (cadence.yaml : plan.lots)`);
+    this.docsOkFile = config ? join(dirname(config), DOCS_OK_FILE) : null;
+  }
+
+  /** Sans champ `public` déclaré dans `fields`, pas de titre public à poser ni à lire, sauf si l'outil écrit déjà la clé `public` sur un lot. */
+  get hasPublicField(): boolean {
+    return !!this.format.fields.public || this.parsed().lots.some((l) => l.public !== undefined);
+  }
+
+  /** `visible` seulement si cadence.yaml le mappe (`plan.fields.visible`) ou si un lot l'écrit déjà sous ce nom. */
+  get hasVisibleField(): boolean {
+    return !!this.format.fields.visible || this.parsed().lots.some((l) => l.visible);
+  }
+
+  lots(): Lot[] {
+    const ack = readDocsOkFile(this.docsOkFile);
+    return this.parsed().lots.map((l) => (l.docsOk || !ack[l.id] ? l : { ...l, docsOk: ack[l.id] }));
+  }
+
+  /** Les identifiants du plan eux-mêmes, quelle que soit leur forme (`E-A2`, `NC2.4`, `B33/t1-fusion`). */
+  refs(text: string): Ref[] {
+    const { refs, tasks, ids } = this.parsed();
+    if (!refs) return [];
+    return [...text.matchAll(refs)].flatMap((m): Ref[] => {
+      if (!m[2]) return [{ lot: m[1] }];
+      if (tasks.has(`${m[1]}/${m[2]}`)) return [{ lot: m[1], task: m[2] }];
+      // « B33/E-A2 » : deux lots séparés par une barre, pas une sous-tâche.
+      return ids.has(m[2]) ? [{ lot: m[1] }, { lot: m[2] }] : [{ lot: m[1] }];
+    });
+  }
+
+  rawEntries(): Record<string, unknown>[] {
+    return (this.doc.get(this.format.lots) as YAMLSeq).toJSON() as Record<string, unknown>[];
+  }
+
+  archiveFiles(): string[] {
+    return [];
+  }
+
+  heldFiles(): string[] {
+    return this.docsOkFile ? [DOCS_OK_FILE] : [];
+  }
+
+  /** L'acquittement va dans le fichier docs-ok de cadence, le plan n'est pas touché (L386). */
+  acknowledgeDocs(ref: string, reason: string, today: Day): void {
+    const file = this.docsOkFile;
+    if (!file) throw new RafError(`plan en lecture seule : ${this.path} est tenu par un autre outil — pas de cadence.yaml lu, donc pas de ${DOCS_OK_FILE} où acquitter`);
+    if (!this.lots().some((l) => l.id === ref)) throw new RafError(`lot inconnu : ${ref}`);
+    const doc = existsSync(file) ? parseDocument(readFileSync(file, 'utf8')) : new Document({});
+    if (doc.errors.length > 0) throw new RafError(`${file} : ${doc.errors[0].message}`);
+    if (!isMap(doc.contents)) doc.contents = doc.createNode({}) as YAMLMap;
+    const entry = doc.createNode({ date: today, reason }) as YAMLMap;
+    entry.flow = true;
+    doc.set(ref, entry);
+    if (!existsSync(file)) doc.commentBefore = ' Écarts docs.sync acquittés (raf docs-ok) pour un plan tenu par un autre outil, lu par raf check.';
+    writeUnlessDry(file, doc.toString({ lineWidth: 0 }));
+  }
+
+  private parsed(): NonNullable<ForeignPlan['read']> {
+    if (!this.read) {
+      const lots = foreignLots(this.rawEntries(), this.format);
+      const ids = lots.map((l) => l.id).sort((a, b) => b.length - a.length);
+      this.read = {
+        lots,
+        ids: new Set(ids),
+        tasks: new Set(lots.flatMap((l) => l.tasks.map((t) => `${l.id}/${t.id}`))),
+        refs: ids.length
+          ? new RegExp(`(?<![\\w/.-])(${ids.map(escapeRe).join('|')})(?:/([\\w-]+(?:\\.[\\w-]+)*))?(?![\\w-]|${DOTTED})`, 'g')
+          : null,
+      };
+    }
+    return this.read;
+  }
 }

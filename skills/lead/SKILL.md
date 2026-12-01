@@ -118,6 +118,14 @@ the sheet by the `code-reviewer`; the hypotheses of the sheet are relayed to the
 sheet by **another** run than the one that codes, committed red (`docs/acceptation.md` of the package); after the code the
 `ux-reviewer` checks the running app against the mockup (conformity mode).
 
+**A UX review that converges (L891).** In conformity mode and in the UX step of a visible lot, the `ux-reviewer` sorts each
+finding: of the lot (its commits, its mockup or its sheet) or pre-existing (already there at the lot's base, untouched by the
+lot). Only the findings of the lot go to the fix run and make the verdict. A pre-existing blocking or major defect never sends
+the lot back: add it as a lot of its own (`raf add`, the line under `Pre-existing:` of the reply), never as a fix of this lot.
+Give the reviewer the lot id and its base sha, so it can tell the two apart. The verdict line names the rank of the review
+(`conformity review 2`): record it as is with `raf ux`, so the plan shows how many reviews each visible lot took (target: 2 at
+most). A third review is a sign to read the findings yourself: a sheet or a mockup at fault goes to the human.
+
 **A sealed acceptance test that contradicts the sheet** (a run hands it back, or its question says its own test is wrong) is the lead's, never a session's: correct the test in the working tree (the sheet is left as it is; if it was amended, **commit it first, citing the lot**, L217), then `cadence spec reseal <lot> <test> [<test> …] --reason "why it contradicts the sheet"` (several tests in one command, issue #23: all or nothing, one commit, the reason in `resceaux` and in a note of the lot); for a **delivered** lot whose contract does not change, add `--porteur <the lot in progress that carries the fix>` (L212). **A lot closed by hand and left at `vert: false`** is not a reseal: `cadence spec green <lot>` (L366) runs `porte.accept` and, green, sets `vert: true` and seals the tests; red, nothing changes; `raf done` refuses such a lot without `--force`. Both are refused in a session (`CADENCE_ORCHESTRATED`) and while a local task holds the repository.
 
 Minor findings and proposed sub-tasks of a review: adding them to the plan is the lead's decision. A minor

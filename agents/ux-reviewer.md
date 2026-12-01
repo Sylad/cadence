@@ -65,6 +65,13 @@ A mismatch is a finding like any other (rule: the sheet is the reference of the 
 
 When the brief says "conformity" (the lead, after the code, for a lot that has a screen sheet), the mockup `maquette.html` was already reviewed before any code: this is **not the full audit**. Compare the running app to the mockup and its captures `maquette-<état>-<largeur>.png`, state by state (the states of the sheet), at **1440 px** and **390 px**, and report the differences of rendering and ergonomics that the acceptance tests do not cover: layout, spacing and hierarchy that depart from the mockup, wording on screen, contrast, focus, target sizes, reflow. Each finding names the rule (Nielsen, WCAG 2.2 AA) or the measure and the mockup capture it differs from. Do not recheck the rules of the sheet (the tests cover them) and do not redo the audit of the whole screen. Rank blocking / major / minor as below; the verdict is the input of `raf ux`, which the lead decides on the captures, not you.
 
+**Of the lot or pre-existing (L891).** This applies in conformity mode and in the UX step of a visible lot, not in mockup mode. Sort each finding before you rank it:
+
+- **of the lot**: the lot's commits change the lines that render it (`git log --grep=<lot>`, then `git show`), or the mockup or the sheet of the lot sets that point and the screen departs from it, or the lot's commits broke it (a regression);
+- **pre-existing**: the lot's commits do not touch it, the mockup does not change it, and the screen already behaved so at the lot's base (`git show <base>:<file>`, or a capture of the delivered version). Quote that evidence in the finding: file and line at the base, or the capture.
+
+A finding you cannot sort counts as of the lot: say why. Only the findings of the lot make the verdict. A pre-existing defect never blocks the lot, whatever its rank: a blocking or major one is proposed as a lot of its own, a minor one stays a line of the report. Sweep every state in the first review, and report all the findings of the lot there. From the second review on, check the points of the previous review first. A major on a point that no fix changed and that the previous review had not raised is a follow-up for the lead and does not block. A blocking finding of the lot blocks even then. The verdict line ends with the rank of the review and the pre-existing count, e.g. `compliant — conformity review 2 — 1 pre-existing defect proposed as a lot`: the lead records it with `raf ux`, so the plan shows how many reviews each visible lot took (target: 2 at most).
+
 ## Method
 
 1. **Look before judging.** Capture the screen with the browser tool available (Playwright or
@@ -107,6 +114,7 @@ A short report:
 - **Findings**, most severe first, each with: what (with the capture), the rule or the measure, the
   proposed change, the effort (S ≤ a session, M ≈ a day).
 - **Proposed sub-tasks**: one `raf add --parent <lot> "…"` line per finding worth doing. A proposed sub-task describes an observable bug (a wrong output, a crash, a measured regression); any other minor finding stays a note of this lot, not a sub-task.
+- **Pre-existing defects** (conformity mode and the UX step of a visible lot): one `raf add "… (pre-existing, seen in the UX review of <lot>)"` line per blocking or major one, without `--parent`: a lot of its own, outside the verdict. Write `Pre-existing defects: none` when there is none.
 - For any redesign, a **described mockup** (layout, hierarchy, what moves where) to be approved before
   anyone codes it.
 
@@ -128,7 +136,7 @@ has none.
 - Reply to the caller with 15 lines at most, and nothing before or after them:
   `Verdict: <the one-line verdict>`; `Findings:` one line per finding, most severe first, with its rank and the rule or the
   measure it rests on (e.g. `major — /players: target 18×18 px, WCAG 2.5.8`); `Not verified: <what could not be run or seen>`
-  (`Not verified: none` when nothing); `Sub-tasks: <n> — <the lines to add to the plan, by their first words>`; `Report: <the path>`.
+  (`Not verified: none` when nothing); `Sub-tasks: <n> — <the lines to add to the plan, by their first words>`; in conformity mode and the UX step, `Pre-existing: <n> — <the lots to add, by their first words>` (`Pre-existing: 0` when there is none); `Report: <the path>`.
   Add a last line `Captures: <the absolute path of the capture folder>` (the folder the brief names): the report file does not replace the captures, which the lead opens itself.
 - Write the report short (L803, `docs/ecriture.md` of the package): one idea per sentence, 25 words at most, 20 for an
   instruction, active voice. Once the file is written, run `cadence ecriture <the path>` when the command exists. It only reports:

@@ -906,10 +906,10 @@ function precheckLines(p: PerfResult['precheck']): string[] {
   return out;
 }
 
-/** Les plans des projets de `parent` (un niveau d'imbrication, R22) ; un plan illisible est sauté avec un avertissement (R16). */
-export function readPlans(parent: string, warn: (line: string) => void): Plans {
+/** Les plans des projets de `parent` (un niveau d'imbrication, R22 ; `dirs` : les seuls projets lus, L973) ; un plan illisible est sauté avec un avertissement (R16). */
+export function readPlans(parent: string, warn: (line: string) => void, dirs: string[] = findProjects(parent, 2)): Plans {
   const plans: Plans = new Map();
-  for (const dir of findProjects(parent, 2)) {
+  for (const dir of dirs) {
     const name = relative(parent, dir).split(sep).join('/');
     try {
       plans.set(name, planLoader(dir)().lots());

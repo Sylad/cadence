@@ -66,7 +66,7 @@ export function lire(e: { stdout: string; code: number; erreur?: string }): { se
   return { session, tokens, cout: fin.total_cost_usd ?? 0, resultat: travail.result ?? '', messages, echec: causes.length ? causes.join(', ') : null };
 }
 const HOOKS = join(import.meta.dirname, '..', '..', 'hooks');
-/** L967 : garde minimale d'un bras du banc sans réglages propres (la référence A, cadence run en mode léger) : le hook recherche-bornee.mjs refuse une recherche
+/** L967 : garde minimale d'un bras du banc sans réglages propres (la référence A, cadence run en mode léger) : le hook lecture-obligatoire.mjs --recherche refuse une recherche
  * qui part de « / » ou de ~ (banc mécanique du 30-11 : `find / -name axe.min.js` de A, fuite certaine, banc rouge). Les deux bras ont ainsi au moins cette garde. */
 export const REGLAGES_BANC = join(import.meta.dirname, '..', '..', 'briefs', 'settings-banc.json');
 export const reglagesAuBanc = (d: DefBras): DefBras => (d.settings ? d : { ...d, settings: REGLAGES_BANC });

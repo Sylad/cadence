@@ -8,7 +8,7 @@ import { dossierTemp } from './temp.js';
 // L967 : banc mécanique du 30-11 08:34 (7-ol-companion-L160), la référence A lance `find / -name axe.min.js` : fuite « / » certaine, banc rouge,
 // publication 2.0.22 bloquée. Les hooks des bras du banc refusent une recherche qui part de / ou de ~, en nommant le clone où chercher.
 const HOOKS = join(import.meta.dirname, '..', 'hooks');
-const REFERENCE = join(HOOKS, 'recherche-bornee.mjs'), CANDIDAT = join(HOOKS, 'lecture-obligatoire.mjs');
+const HOOK = join(HOOKS, 'lecture-obligatoire.mjs'), REFERENCE = ['--recherche'], CANDIDAT: string[] = []; // référence : mode --recherche de settings-banc.json
 
 function monde() {
   const r = dossierTemp('recherche-bornee-');
@@ -19,8 +19,8 @@ function monde() {
 type Monde = ReturnType<typeof monde>;
 const envRef = (m: Monde) => ({ CADENCE_CLONE: m.clone, HOME: m.home });
 const envCand = (m: Monde) => ({ CADENCE_CLONE: m.clone, CADENCE_PIECES: '[]', CADENCE_BANC_RACINE: join(m.home, 'bench-cadence'), CADENCE_LECTURE_BORNEE: '7-b', HOME: m.home });
-function hook(script: string, tool_name: string, tool_input: object, env: Record<string, string>, cwd: string) {
-  const p = spawnSync('node', [script], { input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name, tool_input, cwd }), encoding: 'utf8', env: { PATH: process.env.PATH, ...env } });
+function hook(mode: readonly string[], tool_name: string, tool_input: object, env: Record<string, string>, cwd: string) {
+  const p = spawnSync('node', [HOOK, ...mode], { input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name, tool_input, cwd }), encoding: 'utf8', env: { PATH: process.env.PATH, ...env } });
   return { code: p.status ?? -1, stdout: p.stdout, stderr: p.stderr };
 }
 
@@ -28,7 +28,7 @@ const COMMANDES = (depart: string) => [`find ${depart} -name axe.min.js`, `find 
   `grep -r axe ${depart}`, `grep -rn "axe.min" ${depart} --include=*.js`, `ls -R ${depart}`, `ls -laR ${depart}`, `fd axe.min.js ${depart}`, `fdfind axe ${depart}`];
 
 describe('L967 : recherche qui part de / ou de ~, refusée par les hooks des bras du banc', () => {
-  for (const [nom, script, env] of [['référence (recherche-bornee.mjs)', REFERENCE, envRef], ['candidat (lecture-obligatoire.mjs)', CANDIDAT, envCand]] as const) {
+  for (const [nom, script, env] of [['référence (lecture-obligatoire.mjs --recherche)', REFERENCE, envRef], ['candidat (lecture-obligatoire.mjs)', CANDIDAT, envCand]] as const) {
     describe(nom, () => {
       for (const depart of ['/', '~', '~/', '$HOME', 'parent de ~']) {
         it(`refusée depuis ${depart}, le message dit de chercher dans le clone`, () => {
@@ -77,6 +77,6 @@ describe('L967 : recherche qui part de / ou de ~, refusée par les hooks des bra
     expect(reglagesAuBanc({ nom: 'A', modele: 'opus', brief: '/b.md' }).settings).toBe(REGLAGES_BANC);
     expect(reglagesAuBanc({ nom: 'C', modele: 'opus', brief: '/b.md', settings: '/s.json' }).settings).toBe('/s.json');
     const j = JSON.parse(readFileSync(REGLAGES_BANC, 'utf8'));
-    expect(j.hooks.PreToolUse).toEqual([{ matcher: 'Bash|Glob|Grep', hooks: [{ type: 'command', command: 'node "{{HOOKS}}/recherche-bornee.mjs" || exit 2', timeout: 30 }] }]);
+    expect(j.hooks.PreToolUse).toEqual([{ matcher: 'Bash|Glob|Grep', hooks: [{ type: 'command', command: 'node "{{HOOKS}}/lecture-obligatoire.mjs" --recherche || exit 2', timeout: 30 }] }]);
   });
 });

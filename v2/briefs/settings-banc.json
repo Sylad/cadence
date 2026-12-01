@@ -3,7 +3,7 @@
     "PreToolUse": [
       {
         "matcher": "Bash|Glob|Grep",
-        "hooks": [{ "type": "command", "command": "node \"{{HOOKS}}/recherche-bornee.mjs\" || exit 2", "timeout": 30 }]
+        "hooks": [{ "type": "command", "command": "node \"{{HOOKS}}/lecture-obligatoire.mjs\" --recherche || exit 2", "timeout": 30 }]
       }
     ]
   }

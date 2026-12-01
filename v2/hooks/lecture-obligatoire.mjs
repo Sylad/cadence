@@ -78,6 +78,14 @@ export function lectureHorsClone(e, env) {
   return null;
 }
 
+/** L967 : mode `--recherche` (v2/briefs/settings-banc.json), garde d'un bras du banc sans réglages propres (la référence A, cadence run en mode léger) :
+ * seule une recherche qui part de / ou de ~ est refusée (rechercheHorsClone). Fermé : CADENCE_CLONE ou HOME absent = refus. */
+export function deciderRecherche(e, env) {
+  if (!['Bash', 'Glob', 'Grep'].includes(e?.tool_name)) return null;
+  if (!env.CADENCE_CLONE || !env.HOME) return 'Appel refusé : CADENCE_CLONE ou HOME absent, les limites du bras sont introuvables.';
+  return rechercheHorsClone(e.tool_name, e.tool_input, e.cwd, env.CADENCE_CLONE, env.HOME);
+}
+
 /** Décision pour une entrée de hook : null (permis) ou la raison du refus. */
 export function decider(e, env) {
   const bash = e?.tool_name === 'Bash', cwd = e?.cwd ?? process.cwd();
@@ -119,7 +127,7 @@ function refuser(raison) {
 
 if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname)) {
   let raison;
-  try { raison = decider(JSON.parse(readFileSync(0, 'utf8')), process.env); } catch (err) { raison = `hook en erreur : ${err?.message ?? err}`; }
+  try { raison = (process.argv.includes('--recherche') ? deciderRecherche : decider)(JSON.parse(readFileSync(0, 'utf8')), process.env); } catch (err) { raison = `hook en erreur : ${err?.message ?? err}`; }
   if (raison) refuser(raison);
   process.exit(0);
 }

@@ -128,9 +128,9 @@ describe('lancerBras', () => {
     // L715 : banc lancé depuis une session cadence run, qui a sa propre garde dans l'environnement ; le bras sans réglages n'en hérite pas
     vi.stubEnv('CADENCE_CLONE', '/parent'); vi.stubEnv('CADENCE_PIECES', '[]'); vi.stubEnv('CADENCE_BANC_RACINE', '/runs'); vi.stubEnv('CADENCE_LECTURE_BORNEE', 'x'); vi.stubEnv('CADENCE_LECTURE_ZONES', '{}');
     try { lancerBras(b, { nom: 'A', modele: 'opus', brief }, clone, (args, o) => { sans.push({ args, env: o.env }); return { stdout: json('s', 1, 0), code: 0 }; }); } finally { vi.unstubAllEnvs(); }
-    // L967 : le bras sans réglages reçoit la garde minimale du banc (recherche-bornee.mjs), avec SA garde, jamais celle héritée
+    // L967 : le bras sans réglages reçoit la garde minimale du banc (lecture-obligatoire.mjs --recherche), avec SA garde, jamais celle héritée
     expect(sans[0].args[sans[0].args.indexOf('--settings') + 1]).toBe(cheminReglages(clone));
-    expect(JSON.parse(readFileSync(cheminReglages(clone), 'utf8')).hooks.PreToolUse[0].hooks[0].command).toBe(`node "${join(import.meta.dirname, '..', 'hooks', 'recherche-bornee.mjs')}" || exit 2`);
+    expect(JSON.parse(readFileSync(cheminReglages(clone), 'utf8')).hooks.PreToolUse[0].hooks[0].command).toBe(`node "${join(import.meta.dirname, '..', 'hooks', 'lecture-obligatoire.mjs')}" --recherche || exit 2`);
     expect(sans[0].env).toMatchObject({ CADENCE_CLONE: clone, CADENCE_PIECES: '[]', CADENCE_BANC_RACINE: '', CADENCE_LECTURE_BORNEE: b.id });
     expect(sans[0].env.CADENCE_LECTURE_ZONES).toBeUndefined();
   });

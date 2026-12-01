@@ -176,9 +176,12 @@ describe('budget de lignes de v2/src (cause C4 de l\'échec du 07-11, R29)', () 
   // côtés que l'union garde deux fois dite « à relire » au journal (unionsARelire), sans ligne tassée.
   // L971 : run 1715 (+10), deliver 39 (-10, module absent de src/, total du noyau inchangé) : le plafond de coût du lot avant l'escalade vers Fable
   // branché dans escalade.ts, run.ts et clore.ts ; le calcul et les lignes vivent dans scripts/plafond-escalade.mjs, sans ligne tassée.
-  it('les totaux sont ceux de R29 : noyau 3000, mesure 3188 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975)', () => {
+  // L967 : hooks 513 (+28), deliver 11 (-28, module absent de src/, total du noyau inchangé) ; bench 2417 (+5), mesure 3193 : la référence A et cadence run
+  // en mode léger reçoivent au banc la garde minimale (reglagesAuBanc, settings-banc.json), le mode --recherche de lecture-obligatoire.mjs qui refuse une
+  // recherche partant de / ou de ~ (rechercheHorsClone, partagée avec le hook du candidat), sans ligne tassée.
+  it('les totaux sont ceux de R29 : noyau 3000, mesure 3193 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967)', () => {
     expect(Object.keys(budget).sort()).toEqual(['mesure', 'noyau']);
-    expect([budget.noyau.total, budget.mesure.total]).toEqual([3000, 3188]);
+    expect([budget.noyau.total, budget.mesure.total]).toEqual([3000, 3193]);
   });
   for (const [nom, g] of Object.entries(budget)) {
     it(`groupe ${nom} : la somme des budgets ne dépasse pas ${g.total}`, () =>

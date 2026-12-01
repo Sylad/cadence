@@ -5477,7 +5477,7 @@ lots:
     estimate: 1
     created: 2026-11-30
     started: 2026-12-01
-    review: { date: 2026-12-01, verdict: "non conforme : 1 majeur — release stable --reason refuse le retour à une ancienne stable (tag stable/v<x.y.z> déjà posé, src/release-stable.ts:52), promis par docs/canaux.md ; tmp/lead/revue-L972.md", commit: null }
+    review: { date: 2026-12-01, verdict: "conforme après r1 (tmp/lead/revue-L972.md : retour à une ancienne stable avec --reason, tests R10/R11 rouges sans le correctif)", commit: b5c5800e2f152aeb67f375cbdf1b6227ba1cd7b0 }
     tasks:
       - { id: t1, title: "release stable --reason : permettre le retour à une ancienne stable (tag stable/v<x.y.z> déjà posé), avec son test", status: todo }
   - id: L973

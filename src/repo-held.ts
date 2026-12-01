@@ -142,6 +142,17 @@ function withPendingLock<T>(root: string, fn: () => T): T {
 
 const PENDING_HEADER = `# Écritures du plan et du registre des demandes mises en attente pendant que le dépôt était tenu (L695, L722) : \`raf attente appliquer\` les joue dans l'ordre.\n`;
 
+/** Écrit l'attente (sous le verrou de l'appelant) et l'exclut de git : le fichier n'est jamais vu par git status ni par une porte. */
+function writePending(root: string, all: PendingWrite[]): void {
+  writeFileSync(pendingFile(root), `${PENDING_HEADER}${stringify(all)}`);
+  const exclude = join(gitCommonDir(root), 'info', 'exclude');
+  const line = `/${PENDING_PLAN}`;
+  if (!existsSync(exclude) || !readFileSync(exclude, 'utf8').split('\n').includes(line)) {
+    mkdirSync(dirname(exclude), { recursive: true });
+    appendFileSync(exclude, `${existsSync(exclude) && !readFileSync(exclude, 'utf8').endsWith('\n') ? '\n' : ''}${line}\n`);
+  }
+}
+
 /**
  * Met une écriture de `raf` en attente ; rend la ligne qui le dit. `argv` peut se lire sur l'attente déjà là, sous le même verrou (L841 : le D-n
  * réservé par `raf demande new` ne peut pas être pris deux fois par deux mises en attente concurrentes).
@@ -152,50 +163,78 @@ export function deferPlanWrite(root: string, h: Holder, argvOf: string[] | ((pen
     const pending = readPending(root);
     argv = typeof argvOf === 'function' ? argvOf(pending) : argvOf;
     const next = [...pending, { date: now.toISOString(), tenu: h.label, argv }];
-    writeFileSync(pendingFile(root), `${PENDING_HEADER}${stringify(next)}`);
+    writePending(root, next);
     return next;
   });
-  const exclude = join(gitCommonDir(root), 'info', 'exclude');
-  const line = `/${PENDING_PLAN}`;
-  if (!existsSync(exclude) || !readFileSync(exclude, 'utf8').split('\n').includes(line)) {
-    mkdirSync(dirname(exclude), { recursive: true });
-    appendFileSync(exclude, `${existsSync(exclude) && !readFileSync(exclude, 'utf8').endsWith('\n') ? '\n' : ''}${line}\n`);
-  }
   return `mis en attente : raf ${argv.join(' ')} — la branche ${h.branch} est tenue par ${h.label} (pid ${h.pid}) ; écrit dans ${PENDING_PLAN}, ${applier(h)} (${all.length} en attente)`;
 }
 
+/** L982 : une écriture jouée qui échoue, et ce que raf en a dit (sa ligne d'erreur, sans le « raf: » de tête). */
+interface PendingFailure { echec: string }
+
+type PendingPlay = (argv: string[], later: PendingWrite[]) => number | string | PendingFailure;
+
 /**
- * Joue les écritures en attente dans l'ordre ; la première qui échoue et les suivantes restent en attente. `raf` reçoit aussi les écritures qui suivent :
- * il peut les réécrire (revue L841 r1 : celles qui visent un D-n réservé puis renuméroté), et la réécriture reste dans l'attente si l'une échoue.
- * L894 : `raf` rend une raison (chaîne) quand l'écriture est jouée mais que la suite doit attendre (son commit de plan refusé) : elle est retirée de l'attente,
- * les suivantes y restent. `doneNote` dit ce que deviennent les écritures jouées ; sans elle, la ligne n'en dit rien (L954 : le défaut « le plan est modifié,
- * à commiter » était faux quand l'attente n'avait écrit que le registre, déjà commité).
+ * L982 : joue `all` par passes ; chaque passe rejoue les écritures que la précédente a laissées en échec, tant qu'elle en fait passer une. Rend le
+ * nombre jouées, ce qui reste (échouées, et celles d'après un arrêt), l'erreur de chaque échouée et la raison d'un arrêt (commit refusé).
  */
-export function applyPending(root: string, raf: (argv: string[], later: PendingWrite[]) => number | string, out: (l: string) => void,
-  doneNote: () => string = () => ''): number {
-  const { done, left, halt } = withPendingLock(root, () => {
-    const all = readPending(root);
-    let n = 0, stop: string | null = null;
-    for (const w of all) {
-      const r = raf(w.argv, all.slice(n + 1));
-      if (typeof r === 'number' && r !== 0) break;
-      n++;
-      if (typeof r === 'string') {
-        stop = r;
-        break;
-      }
+function playUntilStuck(all: PendingWrite[], raf: PendingPlay): { done: number; queue: PendingWrite[]; failed: Map<PendingWrite, string>; stop: string | null } {
+  const failed = new Map<PendingWrite, string>();
+  const state = { done: 0, stop: null as string | null };
+  let queue = all, progress = true;
+  while (queue.length && progress && state.stop === null) {
+    const before = state.done;
+    queue = playPass(queue, raf, failed, state);
+    progress = state.done > before;
+  }
+  return { done: state.done, queue, failed, stop: state.stop };
+}
+
+/** Une passe : rend les écritures à garder (échouées, puis toutes celles d'après un arrêt). */
+function playPass(queue: PendingWrite[], raf: PendingPlay, failed: Map<PendingWrite, string>, state: { done: number; stop: string | null }): PendingWrite[] {
+  const next: PendingWrite[] = [];
+  for (const [i, w] of queue.entries()) {
+    const r = state.stop === null ? raf(w.argv, queue.slice(i + 1)) : null;
+    if (r === null || typeof r === 'object' || (typeof r === 'number' && r !== 0)) {
+      if (r !== null) failed.set(w, typeof r === 'object' ? r.echec : `code ${r}`);
+      next.push(w);
+      continue;
     }
-    const rest = all.slice(n);
+    failed.delete(w);
+    state.done++;
+    if (typeof r === 'string') state.stop = r;
+  }
+  return next;
+}
+
+/**
+ * Joue les écritures en attente dans l'ordre. L982 : une écriture qui échoue ne retient plus celles qui la suivent (vécu 01-12 : `raf done L972` refusé
+ * pour une sous-tâche ouverte a gardé en attente les quatre écritures d'après, sans que la fin du run le dise) ; elle reste en attente, et elle est rejouée
+ * une fois les autres passées, tant qu'une passe en fait passer au moins une (une écriture qui dépend d'une suivante passe ainsi à la passe d'après).
+ * `first` : des écritures à jouer avant l'attente (les sous-tâches qu'un run de correction clôt), gardées en attente si elles échouent.
+ * `raf` reçoit aussi les écritures qui suivent : il peut les réécrire (revue L841 r1 : celles qui visent un D-n réservé puis renuméroté), et la réécriture
+ * reste dans l'attente si l'une échoue. Il rend 0, un code ou `{ echec }` quand l'écriture échoue ; une raison (chaîne) quand elle est jouée mais que la
+ * suite doit attendre (L894 : son commit de plan refusé) : elle est retirée de l'attente, les suivantes y restent sans être jouées. `doneNote` dit ce que
+ * deviennent les écritures jouées ; sans elle, la ligne n'en dit rien (L954).
+ */
+export function applyPending(root: string, raf: PendingPlay, out: (l: string) => void,
+  doneNote: () => string = () => '', first: PendingWrite[] = []): number {
+  const { done, left, halt, failed } = withPendingLock(root, () => {
+    const all = [...first, ...readPending(root)];
+    const played = playUntilStuck(all, raf);
+    const rest = all.filter((w) => played.queue.includes(w));
     if (rest.length === 0) rmSync(pendingFile(root), { force: true });
-    else writeFileSync(pendingFile(root), `${PENDING_HEADER}${stringify(rest)}`);
-    return { done: n, left: rest, halt: stop };
+    else writePending(root, rest);
+    return { done: played.done, left: rest, halt: played.stop, failed: rest.flatMap((w) => (played.failed.has(w) ? [{ w, why: played.failed.get(w)! }] : [])) };
   });
   if (done === 0 && left.length === 0) {
     out('rien en attente (déjà appliqué)');
     return 0;
   }
-  const why = halt ?? `échec de raf ${left[0]?.argv.join(' ')}`;
+  const why = [halt, ...failed.map((f) => `échec de raf ${f.w.argv.join(' ')}`)].filter(Boolean).join(' ; ');
   out(`plan en attente : ${done} écriture(s) appliquée(s)${left.length ? `, ${left.length} restée(s) en attente (${why})` : ''}${done ? note(doneNote()) : ''}`);
+  for (const f of failed) out(`  raf ${f.w.argv.join(' ')} : ${f.why}`);
+  if (failed.length) out(`  à régler, puis raf attente appliquer (raf attente les liste ; ${failed.length > 1 ? 'elles restent' : 'elle reste'} en attente jusque-là)`);
   return left.length ? 1 : 0;
 }
 

@@ -6,7 +6,8 @@ import { reviewedAt, seenArgs } from './gates.js';
 import { dirname } from 'node:path';
 import { ARCHIVE_DIR } from '../archive.js';
 import { applyPending, deferPlanWrite, type Holder, holderHere, PENDING_PLAN, type PendingWrite, readPending, retainingFiles, retains } from '../repo-held.js';
-import { type Plan, RafError, setPlanNotice } from '../plan.js';
+import { isOpen, type Plan, RafError, setPlanNotice } from '../plan.js';
+import type { Status } from '../plan-types.js';
 import { playedDry } from '../plan-dry.js';
 import { buildCtx, type EarlyCtx, type Io, planFileIn } from './context.js';
 
@@ -78,6 +79,22 @@ function staleStart(argv: string[], c: EarlyCtx): string | null {
   return null;
 }
 
+/**
+ * L982 : un `raf done <lot>/<tâche>` dont la sous-tâche est déjà close (par le lead, ou par un autre run de correction) n'a plus d'objet ; joué, il
+ * échouerait (« déjà done ») et resterait en attente. Rend la ligne qui l'écarte, ou null quand il est à jouer.
+ */
+function staleTaskDone(argv: string[], c: EarlyCtx): string | null {
+  const [lot, task] = argv[0] === 'done' && argv[1] ? argv[1].split('/') : [];
+  if (!lot || !task) return null;
+  let status: Status | undefined;
+  try {
+    status = buildCtx({ ...c, command: 'done', io: { ...c.io, notice: () => {}, err: () => {} } }).loadPlan().lots().find((l) => l.id === lot)?.tasks.find((t) => t.id === task)?.status;
+  } catch {
+    return null;
+  }
+  return status !== undefined && !isOpen(status) ? `raf done ${argv[1]} sans objet : la sous-tâche est déjà ${status} — retiré du plan en attente` : null;
+}
+
 /** Le gabarit `plan.commit` du projet, ou undefined (le message par défaut) ; un cadence.yaml illisible ne bloque pas l'application. */
 function planCommitTemplate(c: EarlyCtx): string | undefined {
   try {
@@ -101,26 +118,30 @@ function freshPlan(c: EarlyCtx): Plan | null {
  * L910 : les entrées du registre qu'elles créent ou modifient sont commitées ; L894 : chaque écriture jouée est commitée aussitôt, plan et registre, au message
  * habituel de raf — un commit refusé arrête l'application là, les suivantes restent en attente.
  */
-function apply(c: EarlyCtx, run: Run): number {
+function apply(c: EarlyCtx, run: Run, first: PendingWrite[] = []): number {
   const commits = writeCommitter(c.root, () => freshPlan(c), planCommitTemplate(c));
   applying = true;
   registryCommittedNext(true);
   try {
     return applyPending(c.root, (argv, later) => {
-      const stale = staleStart(argv, c);
+      const stale = staleStart(argv, c) ?? staleTaskDone(argv, c);
       if (stale) {
         c.io.out(stale);
         return 0;
       }
       const before = commits.before();
-      const code = run(argv, c.io);
+      // L982 : l'erreur de l'écriture est gardée pour la ligne de fin, qui la dit avec l'écriture restée en attente.
+      const errs: string[] = [];
+      const code = run(argv, { ...c.io, err: (l) => errs.push(l) });
       // Revue L841 r1 : un new renuméroté emmène les écritures en attente qui visaient son D-n réservé.
       for (const l of carryRenumbered(later)) c.io.out(l);
-      if (code !== 0) return typeof code === 'number' ? code : 1;
+      // Les avertissements (cadence.yaml à migrer…) ne sont pas l'échec : la ligne « raf: » du refus seule, quand il y en a une.
+      const refus = errs.some((l) => l.startsWith('raf: ')) ? errs.filter((l) => l.startsWith('raf: ')) : errs;
+      if (code !== 0) return { echec: refus.map((l) => l.replace(/^raf: /, '')).join(' ; ') || `code ${typeof code === 'number' ? code : 1}` };
       const { lines, halt } = commits.commit(argv, before);
       for (const l of lines) c.io.out(l);
       return halt ?? 0;
-    }, c.io.out, () => commits.leadDirt ?? 'chacune commitée');
+    }, c.io.out, () => commits.leadDirt ?? 'chacune commitée', first);
   } finally {
     registryCommittedNext(false);
     applying = false;
@@ -129,9 +150,9 @@ function apply(c: EarlyCtx, run: Run): number {
 
 /**
  * Revue L893 r1 (M2) : l'écriture est jouée à blanc, après celles déjà en attente et dans leur ordre, sur le plan gardé en mémoire (rien n'est
- * sauvé). Refusée là, elle l'est tout de suite : jouée plus tard, elle échouerait et retiendrait toutes les écritures qui la suivent
- * (« 0 écriture(s) appliquée(s), 3 restée(s) en attente »). Une écriture déjà en attente qui échoue arrête le jeu (l'attente est déjà bloquée par elle) ;
- * un start sans objet est sauté, comme à l'application ; le registre des demandes (raf demande) a son propre contrôle.
+ * sauvé). Refusée là, elle l'est tout de suite : jouée plus tard, elle échouerait et resterait en attente. Une écriture déjà en attente qui échoue est
+ * sautée, comme à l'application depuis L982 (elle ne retient plus les suivantes) ; un start sans objet aussi ; le registre des demandes (raf demande) a
+ * son propre contrôle.
  */
 function checkPlayed(argv: string[], c: EarlyCtx, run: Run): void {
   const errs: string[] = [];
@@ -146,7 +167,7 @@ function checkPlayed(argv: string[], c: EarlyCtx, run: Run): void {
     playedDry(() => {
       for (const w of readPending(c.root)) {
         if (w.argv[0] === 'demande' || staleStart(w.argv, quiet)) continue;
-        if (played(w.argv) !== 0) break;
+        played(w.argv); // L982 : un échec ne retient plus les suivantes, à l'application comme ici
       }
       errs.length = 0;
       const code = played(argv);
@@ -179,6 +200,9 @@ function refuseInternalOptions(command: string, c: EarlyCtx): void {
   // L910 : --lot et --precision n'appartiennent qu'à raf demande new ; ailleurs, une option inconnue (raf add --lot serait sinon ignoré en silence).
   for (const k of ['lot', 'precision'] as const) {
     if (c.values[k] !== undefined && !(command === 'demande' && c.rest[0] === 'new')) throw new RafError(`option inconnue : --${k} (seul raf demande new la lit) — raf ${command} ne la lit pas`);
+  }
+  if (c.values['sous-taches'] !== undefined && !(command === 'attente' && c.rest[0] === 'appliquer')) {
+    throw new RafError('--sous-taches est réservé à raf attente appliquer : un cadence run de correction intégré y nomme les sous-tâches qu\'il clôt (L982)');
   }
   if (applying) return;
   if (c.values.vu !== undefined || c.values['vu-depot']) throw new RafError('--vu et --vu-depot sont réservés au plan en attente : la mise en attente d\'une revue les écrit, raf attente appliquer les lit');
@@ -263,11 +287,27 @@ export function cmdAttente(c: EarlyCtx, run: Run): number {
     for (const w of all) io.out(`${w.date.slice(0, 16).replace('T', ' ')}  raf ${w.argv.join(' ')}  (tenu par ${w.tenu})`);
     return 0;
   }
+  const first = tasksClosed(c);
   const holder = holderHere(root);
-  if (holder && retainedBy(holder, commandsOf(all), c)) throw new RafError(`attente appliquer refusé : la branche ${holder.branch} est encore tenue par ${holder.label} (pid ${holder.pid}) — il l'appliquera en rendant le dépôt`);
-  if (all.length === 0) {
+  if (holder && retainedBy(holder, [...commandsOf(all), ...commandsOf(first)], c)) {
+    // L982 : les sous-tâches closes par un run passent dans l'attente du programme qui tient le dépôt, plutôt que d'être perdues avec le refus.
+    for (const w of first) io.out(deferPlanWrite(root, holder, w.argv, io.now()));
+    throw new RafError(`attente appliquer refusé : la branche ${holder.branch} est encore tenue par ${holder.label} (pid ${holder.pid}) — il l'appliquera en rendant le dépôt`);
+  }
+  if (all.length === 0 && first.length === 0) {
     io.out('rien en attente');
     return 0;
   }
-  return apply(c, run);
+  return apply(c, run, first);
+}
+
+/** L982 : `--sous-taches L1/t1,L1/t2` (écrit par cadence run seul), les `raf done` des sous-tâches traitées par un run de correction intégré. */
+function tasksClosed(c: EarlyCtx): PendingWrite[] {
+  const v = c.values['sous-taches'];
+  if (v === undefined) return [];
+  const ids = String(v).split(',').map((s) => s.trim()).filter(Boolean);
+  const bad = ids.find((id) => !/^[^/\s]+\/[^/\s]+$/.test(id));
+  if (bad !== undefined || ids.length === 0) throw new RafError(`--sous-taches attend <lot>/<tâche>[,…] : ${bad ?? 'liste vide'}`);
+  const date = c.io.now().toISOString();
+  return ids.map((id) => ({ date, tenu: 'cadence run (sous-tâche traitée)', argv: ['done', id] }));
 }

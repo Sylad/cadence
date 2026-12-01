@@ -194,7 +194,19 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   A commit refused by a hook of the project stops the application after that write: it stays in the tree, to commit,
   the writes after it stay pending, and the last line names the refused commit.
 - `raf attente` lists the pending writes; `raf attente appliquer` plays them in order (refused while they are held). The
-  pre-push guard counts a pending `raf review` as noted (L893, L862): the push of a reviewed sha is not refused during a gate. A write that fails stays pending with the ones after it. Appending and applying take the same lock
+  pre-push guard counts a pending `raf review` as noted (L893, L862): the push of a reviewed sha is not refused during a gate.
+  A write that fails stays pending, but no longer holds back the ones after it (L982, 01-12: a refused `raf done L972`
+  kept four writes pending, and the end of the run did not say so): they are played, then the failed one is played again
+  while a pass lets at least one through (a `done` that waits for a `done <lot>/<task>` behind it passes on the next pass).
+  The last lines name each write left pending with raf's refusal and the command that settles it (`raf done L972/t1`
+  for an open subtask), then `raf attente appliquer`. `cadence run` prints them after its end line, starting with
+  `⚠ plan en attente`, keeps them in its state (`attente_restee`) and `cadence run --liste` repeats them while the pending
+  file is there.
+- A run that treats a subtask closes it when it integrates (L982): the open subtasks of its `--lot` that the request
+  cites (`L972/t1`), or, when it cites none, all of them for a correction after a non-conforming review. They are read at
+  launch (the launch line names them) and closed by `raf attente appliquer --sous-taches L972/t1` (internal option,
+  refused elsewhere) before the pending writes, each its own plan commit; one already closed is dropped with a line.
+  While another program still holds the branch, they go to its pending writes instead. Appending and applying take the same lock
   (`<git-common-dir>/cadence/plan-en-attente.lock`, the plan lock's rules): a write deferred during an application
   waits for it instead of being erased, and two applications never play the same write twice.
 

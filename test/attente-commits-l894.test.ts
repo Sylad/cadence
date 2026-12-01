@@ -71,7 +71,8 @@ describe('L894 : chaque écriture appliquée depuis l attente devient son propre
     expect(git(dir, 'show', '--name-only', '--format=', 'HEAD')).toBe('.cadence/raf.yaml');
   });
 
-  it('une écriture qui échoue arrête l application : les précédentes sont commitées, elle et les suivantes restent en attente, et c est dit', () => {
+  // L982 : une écriture qui échoue n'arrête plus l'application ; elle seule reste en attente.
+  it('une écriture qui échoue reste en attente, et c est dit ; les autres sont jouées et commitées chacune', () => {
     const dir = project();
     writeFileSync(join(dir, PENDING_PLAN), stringify([
       { date: '2026-11-29T14:00:00.000Z', tenu: 'porte', argv: ['note', 'L2', 'première'] },
@@ -81,9 +82,9 @@ describe('L894 : chaque écriture appliquée depuis l attente devient son propre
     const avant = head(dir);
     const r = raf(dir, 'attente', 'appliquer');
     expect(r.code).toBe(1);
-    expect(subjects(dir, avant)).toEqual(['plan: L2 note ajoutée']);
-    expect(r.out).toMatch(/1 écriture\(s\) appliquée\(s\), 2 restée\(s\) en attente \(échec de raf note L99 lot inconnu\)/);
-    expect(readPending(dir).map((w) => w.argv[0])).toEqual(['note', 'add']);
+    expect(subjects(dir, avant)).toEqual(['plan: L2 note ajoutée', 'plan: L3 ajouté']);
+    expect(r.out).toMatch(/2 écriture\(s\) appliquée\(s\), 1 restée\(s\) en attente \(échec de raf note L99 lot inconnu\)/);
+    expect(readPending(dir).map((w) => w.argv)).toEqual([['note', 'L99', 'lot inconnu']]);
     expect(planDirt(dir)).toBe('');
   });
 

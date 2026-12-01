@@ -643,7 +643,8 @@ export class Plan {
     if (status === 'done') {
       const open = lot.tasks.filter((t) => isOpen(t.status)).map((t) => `${lotId}/${t.id}`);
       if (open.length > 0 && !opts.force) {
-        throw new RafError(`sous-tâches encore ouvertes : ${open.join(', ')} (--force pour passer outre)`);
+        // L982 : la commande qui le règle, pour la fin d'un run qui la dit après un done mis en attente
+        throw new RafError(`sous-tâches encore ouvertes : ${open.join(', ')} — chacune faite : ${open.map((t) => `raf done ${t}`).join(', ')} (--force pour passer outre)`);
       }
       if (this.uxSince && lot.visible && !lot.ux && !opts.force) {
         throw new RafError(`${lotId} est visible : revue UX attendue avant done — raf ux ${lotId} "verdict" (--force pour passer outre)`);

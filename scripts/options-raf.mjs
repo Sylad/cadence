@@ -89,5 +89,7 @@ export const OPTIONS_RAF = Object.freeze({
     marquer: { type: 'string' },
     // Interne (revue L893 r2, M3) : les lots livrés dont l'article à rafraîchir attend de même, rejoué par raf attente appliquer (avec --sha et --jour).
     articles: { type: 'string' },
+    // Interne (L982) : les sous-tâches qu'un run de correction intégré a traitées, closes par raf attente appliquer avant l'attente (cadence run seul l'écrit).
+    'sous-taches': { type: 'string' },
     help: { type: 'boolean', short: 'h' },
 });

@@ -36,6 +36,8 @@
     "scripts/regeneration.d.mts",
     "scripts/plafond-escalade.mjs",
     "scripts/plafond-escalade.d.mts",
+    "scripts/attente-fin-run.mjs",
+    "scripts/attente-fin-run.d.mts",
     "scripts/analyse.mjs",
     "scripts/analyse.d.mts",
     "scripts/ecriture.mjs",

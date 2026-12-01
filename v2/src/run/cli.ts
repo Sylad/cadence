@@ -12,6 +12,7 @@ import { origineRapport } from '../rapport.js';
 import { causeListe, identite, veiller } from '../trace.js';
 import { noteBloquee, SEUIL_INACTIF_MIN } from '../inactif.js';
 import { ligneCreneau, type Suivant } from './creneau.js';
+import { noteAttente } from '../../../scripts/attente-fin-run.mjs';
 
 /** D-15 : ce que --liste dit d'un run en quota (L952 : une lecture rejetée dit sa raison) ; D-18 : une reprise seule seulement si un processus vivant attend, sinon l'attente est arrêtée. */
 const quotaListe = (e: Etat, q: Quota, l = nomLimite(q.limite), p = q.reprise ? occupantRun(e.fichier) : null) => (!q.reprise ? (q.raison ? `${l}, ${q.raison} : reprendre : cadence run --reponse ${e.id} "reprends"` : `${l}, heure de reprise illisible : cadence run --reponse`)
@@ -66,7 +67,8 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
         const vu = etatVu(e), interrompu = vu === 'interrompu', l = etatListe(e);
         const notes = [e.etat === 'quota' && e.quota ? quotaListe(e, e.quota) : '', e.rapport_tour ? origineRapport(e) : '',
           vu === 'en-cours' ? noteBloquee(e, occupantRun(e.fichier)?.pid, { seuilMin, env: io.env }) : '',
-          e.nouveautes?.manquante ? `Nouveautés manquante (lot visible ${e.lot})` : ''].filter(Boolean); // L794
+          e.nouveautes?.manquante ? `Nouveautés manquante (lot visible ${e.lot})` : '',
+          noteAttente(e)].filter(Boolean); // L794, L982
         out(`${e.id}  ${l.etat}${interrompu ? ` (reprendre : cadence run --reponse ${e.id} "reprends")` : ''}  ${e.demande.split('\n')[0].slice(0, 80)}`
           + `${notes.map((n) => `  · ${n}`).join('')}${interrompu ? causeListe(e.journal) : ''}`);
         if (l.absents) out(`    commits absents de la cible : ${l.absents} — ${e.cible} ; clore en archivant son travail : cadence run --clore ${e.id}`);

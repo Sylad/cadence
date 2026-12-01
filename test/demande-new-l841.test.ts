@@ -167,7 +167,7 @@ describe('L841 : raf demande new sur une branche tenue par un programme', () => 
     expect(readPending(dir)).toEqual([]);
   });
 
-  it('renumérotée, ses écritures restées en attente derrière un échec visent déjà le nouveau numéro', () => {
+  it('renumérotée, ses écritures jouées après un échec (L982 : plus retenues par lui) visent le nouveau numéro', () => {
     const dir = project();
     const unhold = holdRepo(dir, 'porte', 'porte');
     try {
@@ -178,10 +178,10 @@ describe('L841 : raf demande new sur une branche tenue par un programme', () => 
       unhold();
     }
     writeFileSync(join(dir, DIR, 'D-4.json'), `${JSON.stringify({ id: 'D-4', texte: 'demande du run', etat: 'ouverte' }, null, 1)}\n`);
-    // D-1 devient illisible : sa précision échoue et retient ce qui la suit.
+    // D-1 devient illisible : sa précision échoue et reste en attente ; L982 : celle qui suit passe, et vise déjà le nouveau numéro.
     writeFileSync(join(dir, DIR, 'D-1.json'), '{');
     expect(raf(dir, '2026-11-25', 'attente', 'appliquer').code).toBe(1);
-    expect(readPending(dir).map((w) => w.argv)).toEqual([['demande', 'D-1', 'precision', 'sur une entrée existante'], ['demande', 'D-5', 'lot', 'L9']]);
+    expect(readPending(dir).map((w) => w.argv)).toEqual([['demande', 'D-1', 'precision', 'sur une entrée existante']]);
     writeFileSync(join(dir, DIR, 'D-1.json'), `${JSON.stringify({ id: 'D-1', texte: 'demande 1', etat: 'ouverte' }, null, 1)}\n`);
     expect(raf(dir, '2026-11-25', 'attente', 'appliquer').code).toBe(0);
     expect(entry(dir, 'D-4').lots).toBeUndefined();

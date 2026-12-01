@@ -154,7 +154,8 @@ describe('L695 : dépôt tenu par un programme', () => {
     expect(planText(dir)).toMatch(/Après/);
   });
 
-  it('une écriture en attente qui échoue reste en attente avec les suivantes', () => {
+  // L982 : l'écriture qui échoue reste en attente, les suivantes passent (avant L982, elles restaient derrière elle).
+  it('une écriture en attente qui échoue reste en attente, sans retenir les suivantes', () => {
     const { dir } = project();
     // L893 : une note sur un lot inconnu est refusée avant la mise en attente ; l'échec vient ici d'une attente écrite telle quelle.
     writeFileSync(join(dir, PENDING_PLAN), stringify([
@@ -163,7 +164,8 @@ describe('L695 : dépôt tenu par un programme', () => {
     ]));
     const r = raf(dir, 'attente', 'appliquer');
     expect(r.code).toBe(1);
-    expect(r.out).toMatch(/0 écriture\(s\) appliquée\(s\), 2 restée\(s\) en attente \(échec de raf note L99 lot inconnu\)/);
-    expect(readPending(dir)).toHaveLength(2);
+    expect(r.out).toMatch(/1 écriture\(s\) appliquée\(s\), 1 restée\(s\) en attente \(échec de raf note L99 lot inconnu\)/);
+    expect(readPending(dir).map((w) => w.argv)).toEqual([['note', 'L99', 'lot inconnu']]);
+    expect(planText(dir)).toMatch(/ensuite/);
   });
 });

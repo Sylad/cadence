@@ -80,5 +80,6 @@ export declare const OPTIONS_RAF: {
   readonly precision: { readonly type: 'string'; readonly multiple: true };
   readonly marquer: { readonly type: 'string' };
   readonly articles: { readonly type: 'string' };
+  readonly 'sous-taches': { readonly type: 'string' };
   readonly help: { readonly type: 'boolean'; readonly short: 'h' };
 };

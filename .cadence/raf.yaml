@@ -5551,11 +5551,12 @@ lots:
     finished: 2026-12-01
   - id: L979
     title: "Filtre docs-sans-orchestrate (L856) : retirer was/were/had qui laissent passer des phrases au présent (test/docs-sans-orchestrate-l856.test.ts:49), viser aussi orchestrator et wave ; réécrire docs/perf.md:43 et les 4 mentions (reference-analyst.md:3, qa-reviewer.md:52, ux-reviewer.md:148, cadence-hud.md:179). Mesure : le test rougit sur ces lignes avant correction"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-12-01
     review: { date: 2026-12-01, verdict: "conforme (re-revue r1 : 3 constats levés, filtre L856 cassé dans les deux sens) — tmp/lead/revue-L979.md", commit: 6d6811c07ab9d1e4ddd7d0f86a715ed2d1dc26e4 }
     started: 2026-12-01
+    finished: 2026-12-01
   - id: L980
     title: "Dettes du retrait des vagues (L856, après la 3.0.0) : entrée src/orchestrate/*.ts de knip.json (lot config: true, L586), code de vague du panneau des lots de cadence-hud, 11 commentaires orchestrate.<clé> dans src/, v2/src/, scripts/. Mesure : grep orchestrate. vide hors historique, knip sans entrée morte"
     status: todo

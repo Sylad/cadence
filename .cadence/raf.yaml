@@ -5607,7 +5607,7 @@ lots:
     estimate: 0.5
     created: 2026-12-01
     started: 2026-12-01
-    review: { date: 2026-12-01, verdict: "not compliant: 1 blocking — la commande proposée (npm run service -- v2.0.22) est refusée par la porte des lots non clos ; registre injoignable = 18 s par tour (tmp/lead/revue-L984.md)", commit: 2480c48ae944741fc3a303959657bc600311c701 }
+    review: { date: 2026-12-01, verdict: "not compliant: 2 majeurs — preuve « tag annoté » contournable, tag léger vérifié par version et non par commit (tmp/lead/revue-L984-2.md)", commit: 830798ad8bfc9534df4b2a0f833ff39c6d152680 }
   - id: L985
     title: "Banc : arrêter un banc complet dès que son verdict ne peut plus être vert, et faire dire ROUGE tout de suite par banc-mini-blue.sh etat/attendre (vécu 01-12 : court rouge à 14 h 33, séquence r1 rouge vers 17 h, vu à 17 h 28 seulement ; ~3 h et ~2 h de quota perdues). Mesure : aucun banc qui continue après un rouge définitif ; le lead voit un rouge en moins de 2 min"
     status: done

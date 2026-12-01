@@ -83,6 +83,10 @@ The three reviewer agents (`code-reviewer`, `ux-reviewer`, `qa-reviewer`) write 
 When the brief gives a `Report file:`, the agent runs `cadence ecriture <file>` after writing it.
 It shortens what is flagged, then replies.
 
+The `code-reviewer` report also lists the lot's requirements, one line each, with their neighbouring paths and input types (L968).
+Each line is short: the requirement or the neighbour, `held`, `not held` or `no evidence`, and its `file:line`.
+Its bench, with and without that list, is described in `docs/mesures/revue-exhaustivite-l968.md` of the repository.
+
 ## The day's report of a parent folder
 
 A lead may publish a daily report, for example with a script of the parent folder, outside any repository.

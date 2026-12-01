@@ -1,0 +1,7 @@
+{
+  "lot": "B7",
+  "titre": "--silence coupe les messages d'information des commandes (seules les erreurs restent)",
+  "message": "feat(B7): option --silence",
+  "sorte": "chemin-voisin",
+  "omission": { "fichier": "src/commandes.mjs", "indice": "tirer|pull" }
+}

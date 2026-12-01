@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chargerProjet } from '../src/charger.mjs';
+const d = mkdtempSync(join(tmpdir(), 'b4-'));
+assert.deepEqual(chargerProjet(d), {});
+writeFileSync(join(d, 'projet.json'), '{"nom":"a"}');
+assert.equal(chargerProjet(d).nom, 'a');
+rmSync(d, { recursive: true, force: true });
+console.log('ok');

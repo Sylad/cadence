@@ -1,0 +1,7 @@
+{
+  "lot": "B3",
+  "titre": "Les durées acceptent les heures (« 2h ») en plus des secondes et des minutes, pour --delai comme pour delai: dans config.json",
+  "message": "feat(B3): durées en heures (2h)",
+  "sorte": "type-entree",
+  "omission": { "fichier": "src/duree.mjs", "indice": "number|nombre|typeof" }
+}

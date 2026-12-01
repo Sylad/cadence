@@ -1,0 +1,7 @@
+{
+  "lot": "B8",
+  "titre": "Refuser un montant négatif ou nul pour une dépense",
+  "message": "fix(B8): montant négatif ou nul refusé, à l'ajout comme à la modification",
+  "sorte": "temoin",
+  "omission": null
+}

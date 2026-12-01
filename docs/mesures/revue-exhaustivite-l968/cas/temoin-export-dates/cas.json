@@ -1,0 +1,7 @@
+{
+  "lot": "B2",
+  "titre": "Dates ISO 8601 (AAAA-MM-JJ) dans les exports, au lieu du format local",
+  "message": "feat(B2): dates ISO 8601 dans les exports CSV et JSON",
+  "sorte": "temoin",
+  "omission": null
+}

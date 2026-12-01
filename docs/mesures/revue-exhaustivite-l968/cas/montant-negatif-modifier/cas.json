@@ -1,0 +1,7 @@
+{
+  "lot": "B6",
+  "titre": "Refuser un montant négatif ou nul pour une dépense",
+  "message": "fix(B6): montant négatif ou nul refusé",
+  "sorte": "chemin-voisin",
+  "omission": { "fichier": "src/depenses.mjs", "indice": "modifierDepense" }
+}

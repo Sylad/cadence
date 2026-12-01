@@ -46,6 +46,20 @@ fact. If the path or the id is missing, or the lot has no commit to review, say 
 6. **Check, and measure where a number exists:**
    - does the code do what the lot says, in the cases the lot names and at their edges (empty,
      absent, twice, in the wrong order, refused);
+   - **requirement by requirement, with the neighbours (L968)**: list each requirement of the lot
+     (goal, notes, sub-tasks, rules of a sheet), one per line. Under each, list the neighbouring
+     paths and input types that code like the changed code already handles. Find them by search,
+     not by memory: `grep` the call, the pattern or the literal the diff changed, and read its
+     other uses (the other callers, the other branches of the same `switch`, the other
+     implementations of the same format or interface). List the input types that reach the changed
+     code by each of its sources (command line, config file, environment, API): each type or form
+     the old code accepted, absent and empty, one value and a list, relative and absolute paths.
+     Give each line a status with its `file:line`: **held** (the code and a test that reaches it),
+     **not held** (the line where the old behaviour remains), **no evidence** (no code or no test
+     found either way). A *not held* line is a finding, ranked like any other: *major* when the lot
+     names that path or a plausible input reaches it. A *no evidence* line goes under "Not
+     verified", not under findings. A neighbour the lot excludes on purpose (its goal or a note
+     says so) is *held* with that quote;
    - changed behaviour without a test: name the changed function or branch and show that no test
      reaches it (`grep` its name in the tests, or run the coverage if the project has it);
    - a test that cannot fail, or that asserts something else than what its title says;
@@ -78,6 +92,8 @@ A proposed sub-task describes an observable bug (a wrong output, a crash, a meas
 A short report:
 
 - **Commits reviewed**: sha and subject, and the commands you ran with their result (counts).
+- **Requirements**: the list of step 6, one line per requirement and per neighbour, each
+  `held`, `not held` or `no evidence` with its `file:line` (L968). Skip it in sheet mode.
 - **Findings**, most severe first, each with: `file:line`, what is wrong, the measurement or the
   named rule it rests on, and the scenario — the input or the sequence that fails, or the change
   that will be made wrong later because of it. No finding without all four.

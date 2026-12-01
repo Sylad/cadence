@@ -169,6 +169,8 @@ alpha · en cours L1 (1 commit, silencieux 4j) · dérive 1 (✗ L2 a 1 commit(s
 beta · en cours rien · dérive aucune · notes : aucune · prochain T2 Second · dépôt propre
 ```
 
+Before the project lines, one line on the cadence the `PATH` launches (L984): the copy in service (`npm run service`, [fonctionnement](fonctionnement.md#3-putting-cadence-itself-in-service)) against the npm `latest` dist-tag, asked at every tour. Behind: `⚠ cadence en service 2.0.18, en retard sur la dernière publiée 2.0.22 — mettre à jour : cd <cadence repository> && git fetch --tags && npm run service -- v2.0.22`; up to date: `cadence en service 2.0.22 = dernière publiée`; ahead or registry silent: one line without ⚠ that says so. Without a copy in service, an npm global install is compared (`npm install -g …@<latest>`); from a working repository, no line.
+
 The commit count of a lot in progress is the one of `raf commits`: plan commits (`plan: L1 démarré` and the like, which touch only plan files) are left out, so a lot just started reads `L1 (0 commit)` (L379).
 
 | Column | Content |

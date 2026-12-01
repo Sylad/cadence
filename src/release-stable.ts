@@ -35,7 +35,7 @@ function stepTag(version: string, steps: StableStep[]): string {
   return passages === 0 ? `${PREFIX}${version}` : `${PREFIX}${version}-retour${passages + 1}`;
 }
 
-function compareVersions(a: string, b: string): number {
+export function compareVersions(a: string, b: string): number {
   const pa = a.split('.').map(Number);
   const pb = b.split('.').map(Number);
   for (let i = 0; i < 3; i++) if (pa[i] !== pb[i]) return pa[i] - pb[i];

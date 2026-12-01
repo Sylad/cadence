@@ -1,0 +1,155 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { run } from '../src/cli.js';
+import { Plan } from '../src/plan.js';
+import { forgetRegistry, serviceVersionLines } from '../src/service-version.js';
+import { commit, gitRepo, tempDir } from './helpers.js';
+
+// L984 : vécu 01-12, le cadence du PATH (copie en service, L195) resté en 2.0.18 alors que 2.0.22 était publiée.
+// lead tour et session start comparent la version en service au dist-tag latest et disent ⚠ avec la commande de mise à jour.
+
+const registre = vi.hoisted(() => ({ tags: null as Record<string, string> | null, appels: 0 }));
+vi.mock('../src/release-stable.js', async (orig) => ({
+  ...(await orig<typeof import('../src/release-stable.js')>()),
+  distTags: () => {
+    registre.appels++;
+    return registre.tags;
+  },
+}));
+
+const PKG = '@sylad/cadence';
+const tags = (latest: string | null) => () => (latest ? { latest, stable: '2.0.10' } : null);
+
+/** Une racine de service comme `npm run service` la pose : `service` → `releases/<sha12>`, worktree détaché du dépôt de cadence. */
+function service(version: string): { root: string; repo: string } {
+  const repo = gitRepo();
+  writeFileSync(join(repo, 'package.json'), JSON.stringify({ name: PKG, version }));
+  execFileSync('git', ['add', 'package.json'], { cwd: repo });
+  commit(repo, 'chore: version');
+  const root = tempDir();
+  const dir = join(root, 'releases', 'abc123def456');
+  mkdirSync(join(root, 'releases'));
+  execFileSync('git', ['worktree', 'add', '-q', '--detach', dir], { cwd: repo });
+  symlinkSync(dir, join(root, 'service'));
+  return { root, repo: realpathSync(repo) };
+}
+
+describe('serviceVersionLines (L984)', () => {
+  it('copie en service en retard : ⚠, les deux versions et la commande qui la met à jour depuis le dépôt de cadence', () => {
+    const { root, repo } = service('2.0.18');
+    expect(serviceVersionLines({ CADENCE_SERVICE_ROOT: root }, tags('2.0.22'))).toEqual([
+      `⚠ cadence en service 2.0.18, en retard sur la dernière publiée 2.0.22 — mettre à jour : cd ${repo} && git fetch --tags && npm run service -- v2.0.22`,
+    ]);
+  });
+  it('à jour : une ligne sans ⚠ (la vérification se lit à chaque tour)', () => {
+    const { root } = service('2.0.22');
+    expect(serviceVersionLines({ CADENCE_SERVICE_ROOT: root }, tags('2.0.22'))).toEqual(['cadence en service 2.0.22 = dernière publiée']);
+  });
+  it('en avance (version pas encore publiée) : pas de ⚠', () => {
+    const { root } = service('2.0.23');
+    expect(serviceVersionLines({ CADENCE_SERVICE_ROOT: root }, tags('2.0.22'))).toEqual(['cadence en service 2.0.23, plus récente que la dernière publiée (2.0.22)']);
+  });
+  it('2.0.9 contre 2.0.10 : comparaison numérique, pas alphabétique', () => {
+    const { root } = service('2.0.9');
+    expect(serviceVersionLines({ CADENCE_SERVICE_ROOT: root }, tags('2.0.10'))[0]).toMatch(/^⚠ cadence en service 2\.0\.9, en retard sur la dernière publiée 2\.0\.10/);
+  });
+  it('registre muet : la ligne le dit, elle ne prétend pas la copie à jour', () => {
+    const { root } = service('2.0.18');
+    expect(serviceVersionLines({ CADENCE_SERVICE_ROOT: root }, tags(null))).toEqual([`cadence en service 2.0.18 · dernière publiée inconnue (le registre n'a pas répondu à npm view ${PKG} dist-tags)`]);
+  });
+  it('copie hors dépôt git : la commande reste donnée, à jouer dans le dépôt de cadence', () => {
+    const root = tempDir();
+    const dir = join(root, 'releases', 'x');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: PKG, version: '2.0.18' }));
+    symlinkSync(dir, join(root, 'service'));
+    expect(serviceVersionLines({ CADENCE_SERVICE_ROOT: root }, tags('2.0.22'))[0]).toMatch(/— mettre à jour : git fetch --tags && npm run service -- v2\.0\.22 \(dans le dépôt de cadence\)$/);
+  });
+  it('copie au package.json illisible : ⚠, version lancée inconnue', () => {
+    const root = tempDir();
+    mkdirSync(join(root, 'releases', 'x'), { recursive: true });
+    symlinkSync(join(root, 'releases', 'x'), join(root, 'service'));
+    expect(serviceVersionLines({ CADENCE_SERVICE_ROOT: root }, tags('2.0.22'))[0]).toMatch(/^⚠ copie de cadence en service illisible .*package\.json\) : version lancée inconnue$/);
+  });
+  it('sans copie en service, installation npm globale en retard : ⚠ et npm install -g', () => {
+    const own = join(tempDir(), 'lib', 'node_modules', '@sylad', 'cadence');
+    mkdirSync(own, { recursive: true });
+    writeFileSync(join(own, 'package.json'), JSON.stringify({ name: PKG, version: '2.0.18' }));
+    expect(serviceVersionLines({ CADENCE_SERVICE_ROOT: tempDir() }, tags('2.0.22'), own)).toEqual([
+      `⚠ cadence installé (npm) 2.0.18, en retard sur la dernière publiée 2.0.22 — mettre à jour : npm install -g ${PKG}@2.0.22`,
+    ]);
+  });
+  it('sans copie en service, depuis un dépôt de travail : rien (rien n\'y est en service), et le registre n\'est pas interrogé', () => {
+    let asked = false;
+    expect(serviceVersionLines({ CADENCE_SERVICE_ROOT: tempDir() }, () => ((asked = true), null), gitRepo())).toEqual([]);
+    expect(asked).toBe(false);
+  });
+});
+
+async function cad(cwd: string, env: NodeJS.ProcessEnv, ...argv: string[]): Promise<string> {
+  const out: string[] = [];
+  await run(argv, { cwd, env: { RAF_TODAY: '2026-12-01', ...env }, out: (l) => out.push(l), err: () => {}, now: () => new Date('2026-12-01T09:00:00') });
+  return out.join('\n');
+}
+
+function projet(parent: string, nom?: string): string {
+  const dir = nom ? join(parent, nom) : gitRepo(parent);
+  if (nom) {
+    mkdirSync(dir);
+    for (const args of [['init', '-q', '-b', 'main'], ['config', 'user.email', 'test@example.com'], ['config', 'user.name', 'Test'], ['config', 'commit.gpgsign', 'false']]) execFileSync('git', args, { cwd: dir });
+  }
+  const plan = Plan.create(join(dir, '.cadence/raf.yaml'), nom ?? 'depot', 'L', '2026-11-01');
+  plan.add('Un lot', '2026-11-01');
+  plan.save();
+  execFileSync('git', ['add', '.'], { cwd: dir });
+  commit(dir, 'plan: init');
+  return dir;
+}
+
+describe('lead tour et session start disent la version en service (L984)', () => {
+  beforeEach(() => {
+    registre.tags = { latest: '2.0.22' };
+    registre.appels = 0;
+    forgetRegistry();
+  });
+  it('lead tour : la ligne ⚠ avant les lignes de projets', async () => {
+    const parent = tempDir();
+    projet(parent);
+    const { root, repo } = service('2.0.18');
+    const lines = (await cad(parent, { CADENCE_SERVICE_ROOT: root }, 'lead', 'tour')).split('\n');
+    const i = lines.findIndex((l) => l.startsWith('⚠ cadence en service'));
+    expect(lines[i]).toBe(`⚠ cadence en service 2.0.18, en retard sur la dernière publiée 2.0.22 — mettre à jour : cd ${repo} && git fetch --tags && npm run service -- v2.0.22`);
+    expect(lines.findIndex((l) => l.startsWith('depot · '))).toBeGreaterThan(i);
+  });
+  it('lead tour à jour : la ligne sans ⚠', async () => {
+    const parent = tempDir();
+    projet(parent);
+    const { root } = service('2.0.22');
+    expect((await cad(parent, { CADENCE_SERVICE_ROOT: root }, 'lead', 'tour')).split('\n')).toContain('cadence en service 2.0.22 = dernière publiée');
+  });
+  it('session start : une section « Version de cadence » en tête du rapport', async () => {
+    const parent = tempDir();
+    const dir = projet(parent);
+    const { root } = service('2.0.18');
+    const out = await cad(dir, { CADENCE_SERVICE_ROOT: root }, 'session', 'start');
+    expect(out).toMatch(/— reprise du 2026-12-01\n\nVersion de cadence\n {2}⚠ cadence en service 2\.0\.18, en retard sur la dernière publiée 2\.0\.22 — mettre à jour : /);
+  });
+  it('session start --all : le registre n\'est interrogé qu\'une fois pour tous les projets', async () => {
+    const parent = tempDir();
+    projet(parent);
+    projet(parent, 'b');
+    const { root } = service('2.0.18');
+    const out = await cad(parent, { CADENCE_SERVICE_ROOT: root }, 'session', 'start', '--all');
+    expect(out.match(/⚠ cadence en service 2\.0\.18/g)).toHaveLength(2);
+    expect(registre.appels).toBe(1);
+  });
+  it('sans copie en service (racine vide) : rien, et pas d\'appel au registre', async () => {
+    const parent = tempDir();
+    projet(parent);
+    const out = await cad(parent, { CADENCE_SERVICE_ROOT: tempDir() }, 'lead', 'tour');
+    expect(out).not.toContain('cadence en service');
+    expect(registre.appels).toBe(0);
+  });
+});

@@ -17,6 +17,7 @@ import { perfHeader } from '../perf.js';
 import { tourInspectLines } from '../inspect-read.js';
 import { tourQuotaLines } from '../quota-tour.js';
 import { tourBancLines } from '../bench-tour.js';
+import { serviceVersionLines } from '../service-version.js';
 import { tourReviewLines } from '../review-advice.js';
 import { readPerf } from '../perf-read.js';
 import { suivant, suivantLine, suivantLines } from '../suivant.js';
@@ -159,12 +160,7 @@ export function cmdLead(c: EarlyCtx): number {
   if (values.json) io.out(JSON.stringify(rows, null, 2));
   else if (rows.length === 0) io.out(`aucun projet sous ${parent} (.cadence/raf.yaml, docs/plan/raf.yaml ou cadence.yaml avec plan:)`);
   else {
-    // L'en-tête perf (L227) : un ⚠ par ligne avant les projets ; un dossier que perf ne lit pas n'en donne pas, et ses avertissements ne sont pas repris.
-    try {
-      for (const l of perfHeader(readPerf(parent, today, undefined, () => {}))) io.out(l);
-    } catch {
-      // aucun plan ni état de run, grille de prix mal formée, journaux ou plans illisibles : le tour ne change pas
-    }
+    for (const l of [...tourPerfLines(parent, today), ...serviceVersionLines(io.env)]) io.out(l);
     for (const r of rows) io.out(tourLine(r));
     // les lots en service que la publication n'a pas encore pris (L571) : le lead joue cadence release, le tour n'en publie aucun
     // … puis les worktrees de lot que des vagues ont conservés : aucun n'est oublié en silence (L279, R19)
@@ -194,6 +190,18 @@ export function cmdLead(c: EarlyCtx): number {
     for (const l of [...tourReviewLines(rows), ...tourSettingsLines(parent)]) io.out(l);
   }
   return 0;
+}
+
+/**
+ * L'en-tête du tour, avant les projets : l'en-tête perf (L227), un ⚠ par ligne ; un dossier que perf ne lit pas n'en donne pas, et ses
+ * avertissements ne sont pas repris. Suivi, dans cmdLead, de la version de cadence lancée contre la dernière publiée (L984).
+ */
+function tourPerfLines(parent: string, today: Day): string[] {
+  try {
+    return perfHeader(readPerf(parent, today, undefined, () => {}));
+  } catch {
+    return []; // aucun plan ni état de run, grille de prix mal formée, journaux ou plans illisibles : le tour ne change pas
+  }
 }
 
 /**

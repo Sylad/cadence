@@ -14,3 +14,6 @@ afterAll(cleanupTempDirs);
 // Le registre des vagues et les créneaux de sessions (L71) sont communs à tout l'utilisateur : jamais ceux de la
 // vraie machine, où une vague peut tourner.
 process.env.CADENCE_HOME = tempDir();
+
+// L984 : la version en service se lit sous ~/.local/share/cadence ; une racine vide, ni la vraie copie ni le registre npm.
+process.env.CADENCE_SERVICE_ROOT = tempDir();

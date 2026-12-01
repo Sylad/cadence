@@ -28,6 +28,8 @@ export interface SessionCtx {
   out: (line: string) => void;
   /** Commande du projet (cadence.yaml : session.start / session.close) dont la sortie complète le rapport. */
   facts?: string;
+  /** La ligne de version de cadence (L984) : la version en service contre la dernière publiée. */
+  version?: string[];
   /** Lignes de `cadence verify` rejouée à la reprise (déjà calculées : la reprise reste synchrone). */
   effects?: string[];
   /** Motifs de fichiers de travail à proposer au nettoyage de clôture (cadence.yaml : session.clean). */
@@ -104,6 +106,11 @@ function section(out: (l: string) => void, title: string, lines: string[]): void
   for (const l of lines) out(`  ${l}`);
 }
 
+/** La section « Version de cadence » de la reprise (L984), quand la commande l'a calculée. */
+function versionSection(ctx: SessionCtx): void {
+  section(ctx.out, 'Version de cadence', ctx.version ?? []);
+}
+
 /** Dernière activité d'un lot : dernier commit, dernière note ou démarrage. */
 export function lastActivity(lot: Lot, commits: Commit[]): Day | undefined {
   const days = [commits[0]?.day, lot.started, ...lot.notes.map((n) => n.date)].filter((d): d is Day => !!d);
@@ -135,6 +142,7 @@ export function sessionStart(ctx: SessionCtx, opts: { since: string; idle: numbe
   const lots = plan.lots();
   const all = linkCommits(lots, planCommits(plan, ctx.root), plan.refs);
   out(`${plan.project} — reprise du ${today}`);
+  versionSection(ctx);
 
   const next = readNext(ctx.state);
   if (next) section(out, `Notes de la dernière clôture (${next.date})`, staleNoteLines(next.lines, lots).map((l) => `- ${l}`));

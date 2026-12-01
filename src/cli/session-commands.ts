@@ -10,6 +10,7 @@ import { closeMemoryLines } from '../memory-index.js';
 import { findLeadDir, findProjects, readLeadContextThreshold } from '../lead.js';
 import { readHudContext } from '../hud-context.js';
 import { sessionClose, type SessionCtx, sessionStart } from '../session.js';
+import { serviceVersionLines } from '../service-version.js';
 import { clearNext, readNext, sharedStateDir, stateDir, writeNext } from '../state.js';
 import { type Ctx, type EarlyCtx, type Io } from './context.js';
 
@@ -132,6 +133,8 @@ export function cmdSession(c: Ctx): number | Promise<number> {
   const clean = rest[0] === 'close' && sconf.clean ? { patterns: sconf.clean, days: sconf.cleanDays } : undefined;
   const sctx: SessionCtx = { plan: loadPlan(), root, newsDir, state: stateDir(root), shared: sharedStateDir(root), today, now: io.now(), out: io.out, facts, clean, memory: closeMemoryLines(io.env, io.cwd, configPath) };
   if (rest[0] !== 'start') return session(rest, sctx, values);
+  // L984 : la reprise dit aussi la version de cadence lancée contre la dernière publiée
+  sctx.version = serviceVersionLines(io.env);
   // La reprise rejoue les vérifications d'effet (un essai, borné) : un effet rouge d'hier se lit avec les faits du matin.
   const effects = morningEffects(configPath, root);
   if (effects === null) return session(rest, sctx, values);

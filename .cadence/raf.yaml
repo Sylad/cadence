@@ -5554,6 +5554,7 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-01
+    review: { date: 2026-12-01, verdict: "non conforme : 1 majeur (cadence-hud.md:177 dit que le panneau lit encore les journaux de vague pour « prêts », faux depuis L855) ; 2 mineurs — rapport tmp/lead/revue-L979.md", commit: 4189f5da7bf2a525e6e94125bf803eeef505b2f7 }
   - id: L980
     title: "Dettes du retrait des vagues (L856, après la 3.0.0) : entrée src/orchestrate/*.ts de knip.json (lot config: true, L586), code de vague du panneau des lots de cadence-hud, 11 commentaires orchestrate.<clé> dans src/, v2/src/, scripts/. Mesure : grep orchestrate. vide hors historique, knip sans entrée morte"
     status: todo

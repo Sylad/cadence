@@ -5458,7 +5458,7 @@ lots:
     review: { date: 2026-12-01, verdict: "conforme après r1 (6ed5a35b) : 2 mineurs en note — rapport tmp/lead/revue-L968.md", commit: 6ed5a35bc7686cf10d9646ba7afc9fc5da579612 }
   - id: L969
     title: "Mesurer la précision (bruit) des relecteurs dans la revue mensuelle D-30, avec un bras « filtre indépendant » (veille #78, D-50 : /code-review précision 7-16 % selon OpenCodeReview) — mesure : part des remarques fondées, coût"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-11-30
     notes:
@@ -5466,6 +5466,8 @@ lots:
     review: { date: 2026-12-01, verdict: "conforme (2 notes mineures : filtre en bypassPermissions avec Bash, précision et précision filtrée sur des bases différentes) — tmp/lead/revue-L969.md", commit: 7c5f08c6f8a57048228fa69a8e44f4ec3d23d5c7 }
     tasks:
       - { id: t1, title: "Banc L969 : le filtre indépendant tourne sans bypassPermissions (ou Bash en lecture seule), et la précision filtrée se compare sur les mêmes constats que la précision brute — revue L969", status: todo }
+    started: 2026-12-01
+    finished: 2026-12-01
   - id: L970
     title: "Conflits de rebase sur les fichiers où chaque lot ajoute à la fin (.cadence/carte.md, RELEASE_NOTES) : fusion par union ou un fichier par lot (avis pro D-30 du 30-11 : 32 runs sur 273 avec une passe de résolution, 28 sur carte.md, 12 sur RELEASE_NOTES) — mesure : 0 passe « résolution du conflit au rebase » sur ces fichiers"
     status: done

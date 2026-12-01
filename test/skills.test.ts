@@ -281,7 +281,7 @@ describe('skills install', () => {
     expect(step4).toContain('The script loads `playwright` from a package already on the machine');
     expect(step4).toContain('the directory `CADENCE_PLAYWRIGHT` names when that variable is set');
     expect(step4).toContain('the app repository\'s own `node_modules/playwright` when the app depends on it');
-    expect(step4).toContain('the package of the Playwright MCP server the wave started (`ps -eo args` shows `<dir>/node_modules/.bin/playwright-mcp`: load `<dir>/node_modules/playwright`)');
+    expect(step4).toContain('the package of the Playwright MCP server running on the machine (`ps -eo args` shows `<dir>/node_modules/.bin/playwright-mcp`: load `<dir>/node_modules/playwright`)');
     expect(step4).toContain('the newest `~/.npm/_npx/*/node_modules/playwright`');
   });
 

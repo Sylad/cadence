@@ -45,7 +45,7 @@ function sentences(text: string): string[] {
 }
 
 const docsDir = join(root, 'docs');
-const PAST = /until 3\.0\.0|before 3\.0\.0|in 3\.0\.0|since 3\.0\.0|removed|retired|former|\bold\b|used to|\bwas\b|\bwere\b|\bhad\b|left with|no longer/i;
+const PAST = /until 3\.0\.0|before 3\.0\.0|in 3\.0\.0|since 3\.0\.0|removed|retired|former|\bold\b|used to|left with|no longer/i;
 
 /** Ce qu'une phrase ne cite qu'au passé ; le nom renvoyé dit pourquoi. */
 function citations(s: string): string[] {
@@ -53,6 +53,10 @@ function citations(s: string): string[] {
   if (/cadence orchestrate\b/.test(s)) found.push('cadence orchestrate');
   if (/\borchestrate --[a-z]/.test(s)) found.push('orchestrate --<option>');
   if (/`orchestrate`/.test(s)) found.push('`orchestrate`');
+  // l'orchestrateur des vagues (« the orchestrator », « the orchestrated `ux` step ») ; `cadence suivant`, « minimal orchestrator », reste
+  if (/(?<!minimal )\borchestrat(?:or|ed)\b/i.test(s)) found.push('orchestrator');
+  // une vague qui agit (« a wave holds the repository », « the server the wave started ») ; ses journaux, encore lus, ne sont pas visés
+  if (/\b(?:a|the) wave (?:holds|keeps|starts|started|launches|launched|runs|writes|plays|says|asks|hands)\b/i.test(s)) found.push('wave');
   // `orchestrate.<clé>` : sauf dans une phrase qui parle du renommage en `porte` (l'ancien nom est encore lu, L855)
   if (/\borchestrate\.[a-zA-Z<]/.test(s) && !/\bporte\b|porte[.:]/.test(s)) found.push('orchestrate.<clé>');
   for (const m of s.matchAll(/(?:docs\/)?(orchestrate[\w-]*\.md)/g)) {
@@ -88,6 +92,15 @@ describe('pages sans vague au présent (L856)', () => {
     expect(citations('`orchestrate.escalation.model` sets it')).toEqual(['orchestrate.<clé>']);
     expect(citations('`orchestrate.<key>` is skipped in a project that has `porte:`')).toEqual([]);
     expect(citations('like `precheck-reader`')).toEqual(['precheck-reader']);
+    // L979 : « was », « were », « had » ne prouvent pas le passé (perf.md : « …declares `orchestrate.testReplay`…: they were neither counted »)
+    const present = 'Only for a project that declares `orchestrate.testReplay`: they were neither counted nor corrected.';
+    expect(citations(present).length > 0 && !PAST.test(present)).toBe(true);
+    expect(citations('Used by `cadence ref analyse` and by the orchestrator, not by hand.')).toEqual(['orchestrator']);
+    expect(citations('Without a `Report file:` line (the orchestrated `ux` step), …')).toEqual(['orchestrator']);
+    expect(citations('`cadence suivant` is the minimal orchestrator')).toEqual([]);
+    expect(citations('nothing moves: a wave holds the repository')).toEqual(['wave']);
+    expect(citations('the Playwright MCP server the wave started')).toEqual(['wave']);
+    expect(citations('a wave journal is read')).toEqual([]);
     for (const s of ['Until 3.0.0 `cadence orchestrate` chained the steps.', 'The waves of `cadence orchestrate` were removed.']) {
       expect(citations(s).length > 0 && !PAST.test(s)).toBe(false);
     }

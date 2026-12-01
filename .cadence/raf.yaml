@@ -5630,11 +5630,12 @@ lots:
     finished: 2026-12-01
   - id: L987
     title: "Banc rouge : ne plus perdre des heures (D-53). Vécu 01-12 : banc complet lancé à 12 h 03, rouge dès 14 h 33 (banc court) puis sur une fuite systématique dès l'étape 2 de la séquence, vu à 17 h 28, puis diagnostic et rebanc complet de ~5 h : la 3.0.0 glisse d'un jour. Mécanismes : (1) pré-vol de ~20 min avant tout banc complet — 2 étapes de chaque séquence et 1 cas court, détecteurs de fuite compris — qui arrête tout au premier rouge systémique ; (2) ordre du banc : ce qui rougit le plus souvent d'abord ; (3) après un correctif, rejouer seulement la partie rouge (banc ciblé) quand la garde l'admet ; (4) L985 (arrêt au rouge définitif, rouge visible en moins de 2 min). Mesure : délai entre le lancement d'un banc et le premier rouge connu du lead ; heures de banc par publication"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-12-01
     started: 2026-12-01
-    review: { date: 2026-12-01, verdict: "conforme sur le fond (garde de publication intacte) mais 2 majeurs : pré-vol réel du court sans test, mesure du délai rapatriée de mini-blue sans test (tmp/lead/revue-L987.md)", commit: a81de34cd707f9fb9f2564d0cd35058ddfa094ca }
+    review: { date: 2026-12-01, verdict: "compliant après correction 22d3eac6 : tests du pré-vol réel et du délai rapatrié ajoutés, tests ciblés 138/138, qualité rien n'empire (tmp/lead/revue-L987.md)", commit: 1b23a0c65e32a0d919aed38753594cd18a71a84c }
+    finished: 2026-12-01
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

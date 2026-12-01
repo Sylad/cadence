@@ -3466,9 +3466,10 @@ lots:
     finished: 2026-11-13
   - id: L721
     title: "Veille #50 : Claude Code 2.1.317 a retiré le raccourci « fichier inchangé » de Read (une relecture renvoie tout le contenu) — remesurer le hook de lecture intégrale du mode complet de cadence run (mesuré le 08-11) sur la version actuelle : utile, inutile ou plus cher ? Et évaluer permissions.denyInsteadOfPrompting pour les runs sans surveillance"
-    status: todo
+    status: doing
     estimate: 0.25
     created: 2026-11-13
+    started: 2026-12-01
   - id: L722
     title: "Écritures du lead dans l'arbre principal pendant qu'un programme le tient : 2 pertes le 13-11 — dossier 2.0.4 écrit pendant un verify --gate (verdict non probant, porte rejouée) ; D-1.json modifié à la main pendant un cadence run (refus-integration du correctif HUD, 36 min de run à réintégrer). Étendre la mise en attente de raf (plan-en-attente) au registre .cadence/demandes/ (une commande pour ajouter une précision ou changer l'état d'une demande, mise en attente quand le dépôt est tenu), et signaler toute autre écriture non commitée du lead au moment où un run ou une porte démarre ; mesure : 0 refus d'intégration ni porte non probante causés par le lead"
     status: done

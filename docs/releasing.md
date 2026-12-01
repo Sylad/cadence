@@ -5,6 +5,7 @@
 A version exists in three places and is published in two; a release does all of it, in this order.
 `cadence release patch|minor|major [--dry-run]` (L341) prepares step 1 and prints steps 2 to 6 in order; it publishes nothing.
 Between the version commit and the gate it also prints a **provisional local tag** `v<version>` (L508), see step 2.
+The publication moves the npm dist-tag `latest` only; the `stable` channel moves once a week with `cadence release stable <x.y.z>` (L972, [release channels](canaux.md)).
 
 1. Bump `version` in `package.json` (then `npm install` to refresh `package-lock.json`),
    `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`, and write the version's section of

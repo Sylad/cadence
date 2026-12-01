@@ -317,6 +317,12 @@ function steps(p: Planned, files: string[], branch: string): string[] {
   return out.map((s, i) => `  ${i + 1}. ${s}`);
 }
 
+/** L972 : la publication avance latest seul ; le canal stable (une version par semaine) se règle à part, par sa commande. */
+function canalNote(p: Planned): string[] {
+  if (p.isPrivate || p.packageName === '') return [];
+  return [`la publication avance le dist-tag latest seul ; le canal stable, s'il est tenu, avance à part : cadence release stable ${p.version} (une fois par semaine, après le banc du samedi ; un correctif bloquant avec --reason)`];
+}
+
 /**
  * Refonte du 07-11 : une version 2.x ne se prépare qu'avec un banc vert sur l'empreinte de v2 (cadence2 bench verifier-publication).
  * 10-11 (décision de Sylvain) : le dernier passage seul ne distingue pas deux bras identiques (banc court A contre A rouge à ×2,2) ;
@@ -418,6 +424,7 @@ export function release(rest: string[], dryRun: boolean, root: string, today: Da
 
   out('étapes du lead, dans l\'ordre (la commande n\'en joue aucune ; chacune se lit par son code de sortie : jamais de pipe (`| tail`, `| grep`) derrière une commande dont le code de sortie compte, il lui substitue celui du filtre) :');
   for (const s of steps(p, files, branch)) out(s);
+  canalNote(p).forEach((l) => out(l));
   // les lots de la version qui citent une issue GitHub (L548) : le lead ferme, une fois la publication vérifiée ; la commande n'en ferme aucune
   releaseIssueLines(root, p.body, p.version).forEach((l) => out(l));
   return ready ? 0 : 1;

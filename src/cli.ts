@@ -20,6 +20,7 @@ import { cmdEval } from './cli/eval-commands.js';
 import { claudeHook } from './claude-hook.js';
 import { refCommand } from './ref/command.js';
 import { release } from './release.js';
+import { canalLine, distTags, releaseStable } from './release-stable.js';
 import { buildCtx, parseCli, type Ctx, type EarlyCtx, type Io } from './cli/context.js';
 
 export type { Io } from './cli/context.js';
@@ -104,6 +105,8 @@ Une seule aide : « raf --help », « cadence --help » et « cadence help » im
   cadence ref coverage <inventaire.json>   couverture d'un document de référence, sans modèle : les éléments qu'aucun lot fait ne couvre (lot qui cite l'id) et qu'aucune exclusion écrite avec sa raison (clé « exclusions » de l'inventaire) ne justifie, une ligne ✗ chacun ; code 1 s'il en reste, 0 sinon, 2 pour un appel mal formé ou un fichier qui n'est pas un inventaire valide
   cadence ref eval <attendu.json | dossier> <lecture.json | dossier> [--json]   note une lecture contre l'inventaire attendu (vérité connue) : rappel et précision par type, faux lu (éléments sûrs et faux), pièges trouvés, tokens par page (usage.tokens de la lecture) ; lecture d'un autre document refusée (code 2) ; sur dossiers, un cas par sous-dossier (attendu.json / lecture.json)
   cadence ref corpus <dossier> [--sans-rendu]   écrit le corpus synthétique à vérité connue (7 pièges : texte ambigu levé par une figure, figure qui contredit, table en image, gabarit BUFR, contrôle translucide, page Proposal, scan bruité) : par cas document.html et attendu.json, puis document.pdf et page-<n>.png (1700×2200) rendus par Playwright (CADENCE_PLAYWRIGHT = dossier du paquet) ; dossier existant ou Playwright introuvable : code 2
+  cadence release stable <x.y.z> [--reason "<correctif bloquant>"]   avance le canal stable (dist-tag npm) sur une version publiée, une fois par semaine après le banc du samedi (refus à moins de 6 jours de la précédente ou en arrière, sauf correctif avec sa raison) ; n'écrit rien, imprime le tag stable/v<x.y.z> et le npm dist-tag add du lead (L972, docs/canaux.md)
+  cadence --version --canal   la version installée et son canal npm (stable, latest ou hors canal), lu au registre
   cadence release patch|minor|major [--dry-run]   prépare le commit de version (package.json, package-lock.json, plugin.json, marketplace.json, CHANGELOG.md, qui assemble les fragments de changelog.d/ s'il existe et les retire) sans commiter ni publier ; écrit les formes manquantes de docs/whats-new.md (L753) et les vérifie, imprime les étapes du lead : refus sur un arbre sale, un [Unreleased] vide sans fragment, un fragment mal formé ou une version déjà taguée
   cadence verify [--retry s] [--sha rév]   rejoue deliver.verify hors livraison : 0 vert (et, au sha de la dernière livraison rouge, l’inscrit au journal des livraisons), 1 effet rouge, 2 rien à vérifier
   cadence verify --gate --sha rév [--project dossier]   porte du projet (porte.build puis porte.test), jouée au sha dans l'arbre principal s'il est propre au sha, sinon dans un worktree jetable aux dépendances copiées (porte.worktreeDeps), puis le retire : 0 vert, 1 rouge avec les tests en échec, 2 rien à rejouer ; le verdict (0 ou 1) est noté par sha et le hook pre-push refuse un push dont le sha n'a pas de verdict vert (CADENCE_PUSH_UNGATED=1 passe outre)
@@ -128,9 +131,9 @@ export const ORCHESTRATE_RETIRE =
   '(une demande, une session, porte, intégration ; cadence run --help), les runs en cours se suivent avec cadence run --liste ' +
   'et les créneaux libres avec cadence lead tour.';
 
-/** La version du paquet (`package.json` est à côté de `src/` comme de `dist/`). */
-function packageVersion(): string {
-  return (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version;
+/** Le nom et la version du paquet (`package.json` est à côté de `src/` comme de `dist/`). */
+function ownPackage(): { name: string; version: string } {
+  return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { name: string; version: string };
 }
 
 export function run(argv: string[], io: Io): number | Promise<number> {
@@ -139,7 +142,9 @@ export function run(argv: string[], io: Io): number | Promise<number> {
   try {
     // Comme `cadence --version` (L376) : en premier argument seulement, ailleurs c'est une option comme une autre.
     if (argv[0] === '--version' || argv[0] === '-v') {
-      io.out(packageVersion());
+      const own = ownPackage();
+      // L972 : « --version --canal » demande au registre sur quel canal (stable, latest) est la version installée.
+      io.out(argv[1] === '--canal' ? canalLine(own.version, own.name, distTags(own.name, io.env)) : own.version);
       return 0;
     }
     // L850 (D-51, retrait des vagues R1) : la commande est coupée ; tous ses modes répondent par ce qui la remplace.
@@ -177,7 +182,10 @@ const BEFORE_PLAN: Record<string, (c: EarlyCtx) => number | Promise<number> | nu
   cost: (c) => cost(c.rest, c.values, c.io),
   ref: (c) => (c.rest[0] === 'coverage' ? null : refCommand(c.rest, c.values, c.root, c.io)),
   // Prépare le commit de version : écrit les fichiers de version, ne commite ni ne publie rien (L341).
-  release: (c) => release(c.rest, !!c.values['dry-run'], c.root, c.today, c.io.out),
+  // L972 : « release stable <x.y.z> » avance le canal stable (une fois par semaine, ou un correctif avec --reason) ; n'écrit rien.
+  release: (c) => (c.rest[0] === 'stable'
+    ? releaseStable(c.rest, c.values.reason as string | undefined, c.root, c.today, c.io.out)
+    : release(c.rest, !!c.values['dry-run'], c.root, c.today, c.io.out)),
   migrate: cmdMigrate,
   // Le hook du plugin « retour → geste » (L556) : sort toujours en 0, avant toute lecture du plan.
   'claude-hook': (c) => claudeHook(c.rest[0], () => (c.io.stdin ? c.io.stdin() : readFileSync(0, 'utf8')), c.io.out),

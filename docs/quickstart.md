@@ -39,6 +39,8 @@ npm install -g @sylad/cadence
 cadence --version
 ```
 
+This follows `latest`, up to one version a day. To upgrade once a week, install `@sylad/cadence@stable` instead ([release channels](canaux.md)).
+
 If npm answers `EACCES: permission denied, mkdir '/usr/lib/node_modules/@sylad'`, your Node belongs to the system.
 Give npm a folder of your own, then install again:
 

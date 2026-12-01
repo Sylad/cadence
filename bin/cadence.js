@@ -31,7 +31,8 @@ if (tool === 'run') {
 } else if (['news', 'session', 'deliver', 'verify', 'eval', 'skills', 'orchestrate', 'lead', 'suivant', 'corrections', 'perf', 'cost', 'inspect', 'spec', 'ref', 'config', 'release', 'local', 'claude-hook', 'migrate'].includes(tool)) {
   process.exitCode = await run([tool, ...args], io);
 } else if (tool === '--version' || tool === '-v') {
-  process.exitCode = await run([tool], io);
+  // L972 : « cadence --version --canal » dit aussi le canal npm (stable, latest).
+  process.exitCode = await run([tool, ...args], io);
 } else if (!tool || ['help', '--help', '-h'].includes(tool)) {
   // Une seule aide : celle de src/cli.ts, la même que « raf --help » (L597).
   process.exitCode = await run(['help'], io);

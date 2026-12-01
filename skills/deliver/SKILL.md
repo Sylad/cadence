@@ -1,6 +1,6 @@
 ---
 name: deliver
-description: Deliver the pushed HEAD of a repository that uses cadence — wait for its CI run, run the configured deploy commands, then VERIFY THE EFFECT with the configured checks. A delivery is only done when its checks pass. Triggers — "/deliver", "ship it", "deploy", "livre", "mets en prod".
+description: Deliver the pushed HEAD of a repository that uses cadence — wait for its CI run, run the configured deploy commands, then VERIFY THE EFFECT with the configured checks. A delivery is only done when its checks pass. Also the reference for the `deliver:` key of `cadence.yaml`: load it first to answer what `cadence deliver` does (or refuses) without that key, and how to declare a delivery script the project already has (`deliver: script: ./livrer.sh`). Triggers — "/deliver", "ship it", "deploy", "livre", "mets en prod", "cadence deliver", "deliver:", "livrer.sh".
 ---
 
 # Deliver — a delivery is proven by its effect

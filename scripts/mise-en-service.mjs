@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // Mise en service (L195) : le `raf` et le `cadence` du PATH vivent dans une copie séparée du dépôt de travail
 // (un worktree git détaché, construit là), mise à jour par le lead après revue, jamais par une session de vague.
-//   node scripts/mise-en-service.mjs <sha> [--root dossier] [--bin-dir dossier] [--repo dépôt] [--mod-dir dossier]
+//   node scripts/mise-en-service.mjs <sha | v<x.y.z>> [--root dossier] [--bin-dir dossier] [--repo dépôt] [--mod-dir dossier]
 // <root>/releases/<sha12> : un worktree détaché par version mise en service ; <root>/service : lien vers la version en cours ;
 // <bin-dir>/raf et <bin-dir>/cadence : liens vers <root>/service/bin/*.js.
 // <mod-dir> (défaut ~/.claude/mods/cadence-hud) : copie locale du mod cadence-hud, recopiée depuis plugins/cadence-hud de la version (L419).
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -141,6 +141,52 @@ export function checkLotsDone(repo, sha, served) {
   }
 }
 
+/** Tag d'une version publiée : `v<x.y.z>`, préversion admise. */
+const RELEASE_TAG = /^v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/;
+
+/** Le registre npm connaît-il `<name>@<version>` ? `npm view <name>@<version> version --json`, 10 s au plus ; sans réponse : non. */
+function npmPublished(name, version) {
+  const r = spawnSync('npm', ['view', `${name}@${version}`, 'version', '--json'], { encoding: 'utf8', timeout: 10_000 });
+  if (r.status !== 0 || !r.stdout) return false;
+  try {
+    return JSON.parse(r.stdout) === version;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * L984 : `<rev>` est-il le tag d'une version PUBLIÉE ? Un tag `v<x.y.z>` du dépôt dont le package.json porte <x.y.z>, publié selon le
+ * tag annoté de release ou, à défaut, le registre npm (`isPublished(name, version)`, injectable). Rend `{ version, ref, proof }` ou null.
+ * Une version publiée a déjà passé les gardes de publication : la porte des lots ne lui est pas rejouée (un sha quelconque la garde).
+ */
+export function versionPubliee(repo, rev, isPublished = npmPublished) {
+  const m = RELEASE_TAG.exec(rev);
+  if (!m) return null;
+  const ref = `refs/tags/${rev}`;
+  if (!gitOk(repo, 'rev-parse', '--verify', '--quiet', ref)) return null;
+  let pkg;
+  try {
+    pkg = JSON.parse(git(repo, 'show', `${ref}:package.json`));
+  } catch {
+    return null;
+  }
+  if (!pkg || pkg.version !== m[1] || typeof pkg.name !== 'string') return null;
+  if (git(repo, 'cat-file', '-t', ref) === 'tag') return { version: m[1], ref, proof: 'tag annoté' };
+  return isPublished(pkg.name, m[1]) ? { version: m[1], ref, proof: 'registre npm' } : null;
+}
+
+/** Les gardes d'entrée : un ancêtre de HEAD, et la porte des lots sauf pour le tag d'une version publiée (L984). Rend le sha et la version publiée ou null. */
+function porte(repo, rev, root, isPublished) {
+  const published = versionPubliee(repo, rev, isPublished);
+  const sha = checkAccepted(repo, published ? published.ref : rev);
+  if (published) return { sha, published };
+  const served = servedSha(root);
+  const servedFull = served && existsSync(join(root, 'releases', served)) ? git(join(root, 'releases', served), 'rev-parse', 'HEAD') : undefined;
+  checkLotsDone(repo, sha, servedFull);
+  return { sha, published: null };
+}
+
 function replaceLink(target, link) {
   mkdirSync(dirname(link), { recursive: true });
   const tmp = `${link}.tmp-${process.pid}`;
@@ -151,14 +197,12 @@ function replaceLink(target, link) {
 
 /**
  * Construit <sha> dans <root>/releases/<sha12> puis bascule <root>/service et les liens du bin-dir.
+ * Un tag `v<x.y.z>` publié (voir `versionPubliee`) passe sans la porte des lots (L984) ; tout autre rev la passe.
  * Met aussi à jour la copie locale du mod cadence-hud (`modDir`, L419). `install(dir)` (défaut : npm ci sans scripts puis tsc) est injectable pour les tests, comme `syncMod(source, modDir)`, `inUse(releases)` (copies à ne pas
  * retirer) et `launchDirs` (dossiers de lancement dont on lit les vagues non terminées, voir `copiesDesVaguesNonFinies`).
  */
-export function mettreEnService({ repo, rev, root = defaultRoot(), binDir = defaultBinDir(), install = installAndBuild, inUse = copiesUtilisees, launchDirs = lanceursConnus(repo), modDir = defaultModDir(), syncMod = rsyncMod }) {
-  const sha = checkAccepted(repo, rev);
-  const served = servedSha(root);
-  const servedFull = served && existsSync(join(root, 'releases', served)) ? git(join(root, 'releases', served), 'rev-parse', 'HEAD') : undefined;
-  checkLotsDone(repo, sha, servedFull);
+export function mettreEnService({ repo, rev, root = defaultRoot(), binDir = defaultBinDir(), install = installAndBuild, inUse = copiesUtilisees, launchDirs = lanceursConnus(repo), modDir = defaultModDir(), syncMod = rsyncMod, isPublished = npmPublished }) {
+  const { sha, published } = porte(repo, rev, root, isPublished);
 
   const releases = join(root, 'releases');
   const dir = join(releases, sha.slice(0, 12));
@@ -191,7 +235,7 @@ export function mettreEnService({ repo, rev, root = defaultRoot(), binDir = defa
   } catch (e) {
     purge = { removed: 0, kept: 0, freedBytes: 0, error: e instanceof Error ? e.message : String(e) };
   }
-  return { sha, dir, fingerprint: fingerprint(dir), purge, mod: mettreAJourMod({ dir, modDir, syncMod }) };
+  return { sha, dir, fingerprint: fingerprint(dir), purge, mod: mettreAJourMod({ dir, modDir, syncMod }), published };
 }
 
 const real = (path) => {
@@ -426,11 +470,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const repo = opt('--repo') ?? process.cwd();
   const [rev] = args;
   if (!rev) {
-    console.error('usage : node scripts/mise-en-service.mjs <sha> [--root dossier] [--bin-dir dossier] [--repo dépôt] [--mod-dir dossier]');
+    console.error('usage : node scripts/mise-en-service.mjs <sha | v<x.y.z> publiée> [--root dossier] [--bin-dir dossier] [--repo dépôt] [--mod-dir dossier]');
     process.exit(2);
   }
   try {
     const r = mettreEnService({ repo, rev, ...(root && { root: resolve(root) }), ...(binDir && { binDir: resolve(binDir) }), ...(modDir && { modDir: resolve(modDir) }) });
+    if (r.published) console.log(`version publiée ${r.published.version} (${r.published.proof}) : porte des lots non rejouée, ses gardes de publication sont passées`);
     console.log(`en service : ${r.sha.slice(0, 7)} dans ${r.dir}\nempreinte : ${r.fingerprint}`);
     (r.mod.error ? console.error : console.log)(direMod(r.mod));
     (r.purge.error ? console.error : console.log)(direPurge(r.purge)); // une purge ratée : avertissement sur stderr, code de sortie 0 (la version est en service)

@@ -1,23 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { Plan } from '../src/plan.js';
-import { forgetRegistry, serviceVersionLines } from '../src/service-version.js';
+import { compareSemver, forgetRegistry, REGISTRY_CACHE_FILE, serviceVersionLines } from '../src/service-version.js';
 import { commit, gitRepo, tempDir } from './helpers.js';
 
 // L984 : vécu 01-12, le cadence du PATH (copie en service, L195) resté en 2.0.18 alors que 2.0.22 était publiée.
 // lead tour et session start comparent la version en service au dist-tag latest et disent ⚠ avec la commande de mise à jour.
 
-const registre = vi.hoisted(() => ({ tags: null as Record<string, string> | null, appels: 0 }));
-vi.mock('../src/release-stable.js', async (orig) => ({
-  ...(await orig<typeof import('../src/release-stable.js')>()),
-  distTags: () => {
-    registre.appels++;
-    return registre.tags;
-  },
-}));
+const registre = vi.hoisted(() => ({ tags: null as Record<string, string> | null, appels: 0, delais: [] as (number | undefined)[], reel: false }));
+vi.mock('../src/release-stable.js', async (orig) => {
+  const vrai = await orig<typeof import('../src/release-stable.js')>();
+  return {
+    ...vrai,
+    distTags: (pkg: string, env: NodeJS.ProcessEnv, timeoutMs?: number) => {
+      registre.appels++;
+      registre.delais.push(timeoutMs);
+      return registre.reel ? vrai.distTags(pkg, env, timeoutMs) : registre.tags;
+    },
+  };
+});
 
 const PKG = '@sylad/cadence';
 const tags = (latest: string | null) => () => (latest ? { latest, stable: '2.0.10' } : null);
@@ -151,5 +155,87 @@ describe('lead tour et session start disent la version en service (L984)', () =>
     const out = await cad(parent, { CADENCE_SERVICE_ROOT: tempDir() }, 'lead', 'tour');
     expect(out).not.toContain('cadence en service');
     expect(registre.appels).toBe(0);
+  });
+});
+
+describe('registre : délai court et cache disque daté (revue L984, 2)', () => {
+  beforeEach(() => {
+    registre.tags = { latest: '2.0.22' };
+    registre.appels = 0;
+    registre.delais = [];
+    registre.reel = false;
+    forgetRegistry();
+  });
+  it('la question au registre porte un délai de 3 s au plus', () => {
+    const { root } = service('2.0.18');
+    serviceVersionLines({ CADENCE_SERVICE_ROOT: root });
+    expect(registre.delais).toHaveLength(1);
+    expect(registre.delais[0]).toBeLessThanOrEqual(3_000);
+  });
+  it('registre qui ne répond pas (npm qui pend) : la ligne arrive en moins de 5 s et dit le registre muet', () => {
+    registre.reel = true;
+    const { root } = service('2.0.18');
+    const bin = tempDir();
+    writeFileSync(join(bin, 'npm'), '#!/bin/sh\nexec sleep 30\n');
+    chmodSync(join(bin, 'npm'), 0o755);
+    const t0 = Date.now();
+    const lines = serviceVersionLines({ CADENCE_SERVICE_ROOT: root, PATH: `${bin}:/usr/bin:/bin` });
+    expect(Date.now() - t0).toBeLessThan(5_000);
+    expect(lines[0]).toMatch(/dernière publiée inconnue/);
+    expect(existsSync(join(root, REGISTRY_CACHE_FILE))).toBe(false); // une absence de réponse n'est pas gardée
+  }, 15_000);
+  it('une réponse est gardée une heure sur disque : la commande suivante ne repose pas la question', () => {
+    const { root } = service('2.0.18');
+    expect(serviceVersionLines({ CADENCE_SERVICE_ROOT: root })[0]).toMatch(/^⚠ .* 2\.0\.22/);
+    expect(registre.appels).toBe(1);
+    const cache = JSON.parse(readFileSync(join(root, REGISTRY_CACHE_FILE), 'utf8')) as Record<string, { tags: Record<string, string>; at: string }>;
+    expect(cache[PKG].tags.latest).toBe('2.0.22');
+    expect(Math.abs(Date.parse(cache[PKG].at) - Date.now())).toBeLessThan(60_000);
+    forgetRegistry(); // nouvelle commande
+    registre.tags = { latest: '2.0.23' };
+    expect(serviceVersionLines({ CADENCE_SERVICE_ROOT: root })[0]).toMatch(/dernière publiée 2\.0\.22/);
+    expect(registre.appels).toBe(1);
+  });
+  it('cache de plus d\'une heure : la question est reposée et le cache réécrit', () => {
+    const { root } = service('2.0.18');
+    const vieux = new Date(Date.now() - 61 * 60 * 1000).toISOString();
+    writeFileSync(join(root, REGISTRY_CACHE_FILE), JSON.stringify({ [PKG]: { tags: { latest: '2.0.20' }, at: vieux } }));
+    registre.tags = { latest: '2.0.23' };
+    expect(serviceVersionLines({ CADENCE_SERVICE_ROOT: root })[0]).toMatch(/dernière publiée 2\.0\.23/);
+    expect(registre.appels).toBe(1);
+    const cache = JSON.parse(readFileSync(join(root, REGISTRY_CACHE_FILE), 'utf8')) as Record<string, { tags: Record<string, string>; at: string }>;
+    expect(cache[PKG].tags.latest).toBe('2.0.23');
+    expect(cache[PKG].at).not.toBe(vieux);
+  });
+  it('cache de moins d\'une heure : lu sans question ; cache illisible : question posée', () => {
+    const { root } = service('2.0.18');
+    writeFileSync(join(root, REGISTRY_CACHE_FILE), JSON.stringify({ [PKG]: { tags: { latest: '2.0.20' }, at: new Date(Date.now() - 59 * 60 * 1000).toISOString() } }));
+    expect(serviceVersionLines({ CADENCE_SERVICE_ROOT: root })[0]).toMatch(/dernière publiée 2\.0\.20/);
+    expect(registre.appels).toBe(0);
+    forgetRegistry();
+    writeFileSync(join(root, REGISTRY_CACHE_FILE), '{pas du json');
+    expect(serviceVersionLines({ CADENCE_SERVICE_ROOT: root })[0]).toMatch(/dernière publiée 2\.0\.22/);
+    expect(registre.appels).toBe(1);
+  });
+});
+
+describe('préversions : comparaison semver (revue L984, 3)', () => {
+  it('3.0.0-rc.1 en service, 3.0.0 publiée : ⚠ en retard', () => {
+    const { root } = service('3.0.0-rc.1');
+    expect(serviceVersionLines({ CADENCE_SERVICE_ROOT: root }, tags('3.0.0'))[0]).toMatch(/^⚠ cadence en service 3\.0\.0-rc\.1, en retard sur la dernière publiée 3\.0\.0 — /);
+  });
+  it('ordre semver : préversion avant la version, identifiants numériques par valeur, build ignoré, hors semver non comparable', () => {
+    expect(compareSemver('3.0.0-rc.1', '3.0.0')).toBeLessThan(0);
+    expect(compareSemver('3.0.0', '3.0.0-rc.1')).toBeGreaterThan(0);
+    expect(compareSemver('3.0.0-rc.2', '3.0.0-rc.10')).toBeLessThan(0);
+    expect(compareSemver('3.0.0-alpha', '3.0.0-alpha.1')).toBeLessThan(0);
+    expect(compareSemver('3.0.0-1', '3.0.0-alpha')).toBeLessThan(0);
+    expect(compareSemver('3.0.0-rc.1', '2.9.9')).toBeGreaterThan(0);
+    expect(compareSemver('2.0.22+build.5', '2.0.22')).toBe(0);
+    expect(compareSemver('2.0.x', '2.0.22')).toBeNull();
+  });
+  it('version hors semver : ni en retard ni à jour, dit non comparable', () => {
+    const { root } = service('dev');
+    expect(serviceVersionLines({ CADENCE_SERVICE_ROOT: root }, tags('2.0.22'))).toEqual(['cadence en service dev · dernière publiée 2.0.22 : versions non comparables (hors semver)']);
   });
 });

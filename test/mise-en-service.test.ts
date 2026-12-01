@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { afterAll, describe, expect, it } from 'vitest';
-import { checkAccepted, checkLotsDone, copiesDesVaguesNonFinies, direMod, direPurge, fingerprint, lanceursConnus, mettreEnService } from '../scripts/mise-en-service.mjs';
+import { checkAccepted, checkLotsDone, copiesDesVaguesNonFinies, direMod, direPurge, fingerprint, lanceursConnus, mettreEnService, versionPubliee } from '../scripts/mise-en-service.mjs';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
@@ -170,6 +170,63 @@ describe('le code en service est une copie séparée du dépôt de travail (L195
     expect(() => mettreEnService({ repo: dir, rev: 'HEAD', root, binDir, install })).toThrow(/L2 \(doing\)/);
     expect(git(join(root, 'service'), 'rev-parse', 'HEAD')).toBe(accepted); // le service n'a pas bougé
     expect(first).toBeTruthy();
+  });
+
+  describe('L984 — un tag v<x.y.z> publié passe sans la porte des lots, un sha quelconque la passe toujours', () => {
+    const version = (JSON.parse(readFileSync(join(REPO, 'package.json'), 'utf8')) as { version: string }).version;
+    const nom = (JSON.parse(readFileSync(join(REPO, 'package.json'), 'utf8')) as { name: string }).name;
+    /** Une copie en service (« 2.0.18 »), puis un commit d'un lot non clos et le tag de release posé dessus (comme v2.0.22 sur L968…). */
+    const publieAvecLotsOuverts = (annote = false) => {
+      const { dir, first } = workRepo({ L1: 'done', L2: 'doing', L3: 'todo' });
+      const { root, binDir } = places();
+      mettreEnService({ repo: dir, rev: first, root, binDir, install });
+      writeFileSync(join(dir, 'a.txt'), 'a');
+      commitAll(dir, 'feat(L2): en cours', 'a.txt');
+      writeFileSync(join(dir, 'b.txt'), 'b');
+      const release = commitAll(dir, 'fix(L3): à faire', 'b.txt');
+      if (annote) git(dir, 'tag', '-a', `v${version}`, '-m', `release ${version}`);
+      else git(dir, 'tag', `v${version}`);
+      return { dir, root, binDir, first, release };
+    };
+
+    it('tag publié au registre, lots non clos dessous : accepté, la version du tag est en service', () => {
+      const { dir, root, binDir, release } = publieAvecLotsOuverts();
+      const demandes: string[] = [];
+      const r = mettreEnService({ repo: dir, rev: `v${version}`, root, binDir, install, isPublished: (n, v) => (demandes.push(`${n}@${v}`), true) });
+      expect(demandes).toEqual([`${nom}@${version}`]);
+      expect(r.published).toEqual({ version, ref: `refs/tags/v${version}`, proof: 'registre npm' });
+      expect(git(join(root, 'service'), 'rev-parse', 'HEAD')).toBe(release);
+    });
+
+    it('tag annoté de release : accepté sans interroger le registre', () => {
+      const { dir, root, binDir, release } = publieAvecLotsOuverts(true);
+      const r = mettreEnService({ repo: dir, rev: `v${version}`, root, binDir, install, isPublished: () => { throw new Error('registre interrogé'); } });
+      expect(r.published?.proof).toBe('tag annoté');
+      expect(git(join(root, 'service'), 'rev-parse', 'HEAD')).toBe(release);
+    });
+
+    it('le même commit donné par son sha (non publié) : toujours refusé par la porte des lots', () => {
+      const { dir, root, binDir, first, release } = publieAvecLotsOuverts();
+      expect(() => mettreEnService({ repo: dir, rev: release, root, binDir, install, isPublished: () => true })).toThrow(/L2 \(doing\), L3 \(todo\)|L3 \(todo\), L2 \(doing\)/);
+      expect(git(join(root, 'service'), 'rev-parse', 'HEAD')).toBe(first);
+    });
+
+    it('tag léger que le registre ne connaît pas : refusé par la porte des lots', () => {
+      const { dir, root, binDir, first } = publieAvecLotsOuverts();
+      expect(() => mettreEnService({ repo: dir, rev: `v${version}`, root, binDir, install, isPublished: () => false })).toThrow(/mise en service refusée : lot non accepté/);
+      expect(git(join(root, 'service'), 'rev-parse', 'HEAD')).toBe(first);
+    });
+
+    it('versionPubliee : un tag dont le package.json ne porte pas la version, un nom hors forme ou une branche ne sont pas des versions publiées', () => {
+      const { dir } = workRepo();
+      git(dir, 'tag', '-a', 'v0.0.1', '-m', 'faux');
+      expect(versionPubliee(dir, 'v0.0.1', () => true)).toBeNull();
+      git(dir, 'tag', '-a', 'release', '-m', 'x');
+      expect(versionPubliee(dir, 'release', () => true)).toBeNull();
+      git(dir, 'branch', `v${version}`);
+      expect(versionPubliee(dir, `v${version}`, () => true)).toBeNull();
+      expect(versionPubliee(dir, 'HEAD', () => true)).toBeNull();
+    });
   });
 
   it("un lot abandonné (dropped) dont chaque commit est annulé par un git revert sous le sha ne bloque plus (L207)", () => {

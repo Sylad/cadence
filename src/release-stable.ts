@@ -35,7 +35,7 @@ function stepTag(version: string, steps: StableStep[]): string {
   return passages === 0 ? `${PREFIX}${version}` : `${PREFIX}${version}-retour${passages + 1}`;
 }
 
-export function compareVersions(a: string, b: string): number {
+function compareVersions(a: string, b: string): number {
   const pa = a.split('.').map(Number);
   const pb = b.split('.').map(Number);
   for (let i = 0; i < 3; i++) if (pa[i] !== pb[i]) return pa[i] - pb[i];
@@ -106,9 +106,9 @@ export function canalLine(version: string, pkg: string, tags: Record<string, str
   return `${version} — hors canal (stable : ${stable ?? 'aucune'}, latest : ${latest ?? '?'})`;
 }
 
-/** Les dist-tags du paquet au registre (`npm view <paquet> dist-tags --json`), null sans réponse lisible en 15 s. */
-export function distTags(pkg: string, env: NodeJS.ProcessEnv): Record<string, string> | null {
-  const r = spawnSync('npm', ['view', pkg, 'dist-tags', '--json'], { env, encoding: 'utf8', timeout: 15_000 });
+/** Les dist-tags du paquet au registre (`npm view <paquet> dist-tags --json`), null sans réponse lisible en `timeoutMs` (15 s par défaut). */
+export function distTags(pkg: string, env: NodeJS.ProcessEnv, timeoutMs = 15_000): Record<string, string> | null {
+  const r = spawnSync('npm', ['view', pkg, 'dist-tags', '--json'], { env, encoding: 'utf8', timeout: timeoutMs });
   if (r.status !== 0 || !r.stdout) return null;
   try {
     const parsed = JSON.parse(r.stdout) as unknown;

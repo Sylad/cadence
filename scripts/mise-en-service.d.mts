@@ -21,6 +21,13 @@ export function defaultBinDir(): string;
 export function checkAccepted(repo: string, rev: string): string;
 export function checkLotsDone(repo: string, sha: string, served?: string): void;
 export function fingerprint(dir: string): string;
+export interface Published {
+  version: string;
+  /** `refs/tags/v<x.y.z>`. */
+  ref: string;
+  proof: 'tag annoté' | 'registre npm';
+}
+export function versionPubliee(repo: string, rev: string, isPublished?: (name: string, version: string) => boolean): Published | null;
 export function mettreEnService(opts: {
   repo: string;
   rev: string;
@@ -31,4 +38,5 @@ export function mettreEnService(opts: {
   launchDirs?: string[];
   modDir?: string;
   syncMod?: (source: string, modDir: string) => void;
-}): { sha: string; dir: string; fingerprint: string; purge: Purge; mod: ModUpdate };
+  isPublished?: (name: string, version: string) => boolean;
+}): { sha: string; dir: string; fingerprint: string; purge: Purge; mod: ModUpdate; published: Published | null };

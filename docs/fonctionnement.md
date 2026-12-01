@@ -64,10 +64,14 @@ sha whose cited lots are not `done`, so a run cannot put unreviewed code in serv
 working repository, `npm run build` is a typecheck only. A `dropped` lot whose every commit is undone
 by a `git revert` under the sha no longer blocks. The command keeps the copy in service and the 3 put in service before it (rollback), removes the older ones unless a live process still uses one, and says what it purged (number of copies, space freed). It also synchronises `plugins/cadence-hud` of the new copy into the local `cadence-hud` mod (`~/.claude/mods/cadence-hud`, `.claude-plugin/types` left alone), so the mod Claude Code loads is never an older release.
 
-Since `npm run service` refuses a sha with open lots under it, the copy does not follow the releases by itself
-(lived on 01-12: 2.0.18 in service, 2.0.22 published). `cadence lead tour` and `cadence session start` therefore
-compare the version in service with the npm `latest` dist-tag at every call and say ⚠ when it is behind, with the
-command to run: `cd <cadence repository> && git fetch --tags && npm run service -- v<latest>` (L984).
+Since `npm run service` refuses a sha with open lots under it, the copy did not follow the releases by itself
+(lived on 01-12: 2.0.18 in service, 2.0.22 published). A tag `v<x.y.z>` of a **published** version skips that gate:
+its `package.json` carries that version and it is published (annotated release tag, or the npm registry knows the
+version), so it already passed the publication guards; any other sha still goes through it (L984). `cadence lead tour`
+and `cadence session start` compare the version in service with the npm `latest` dist-tag (semver, prereleases
+included) and say ⚠ when it is behind, with the command to run: `cd <cadence repository> && git fetch --tags && npm run
+service -- v<latest>`. The registry is asked with a 3 s timeout and its answer kept one hour in
+`~/.local/share/cadence/registre-dist-tags.json`, so an unreachable registry costs 3 s at most.
 
 Until 3.0.0 a third program, the waves of `cadence orchestrate`, chained the steps of several lots in many sessions,
 each with a token budget; it was removed (L850-L856), and its budgets with it.

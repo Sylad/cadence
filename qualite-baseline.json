@@ -83,7 +83,7 @@
   "eslint|scripts/lot-de-config.mjs|sonarjs/slow-regex": 1,
   "eslint|scripts/lot-de-config.mjs|sonarjs/slow-regex|total": 1,
   "eslint|scripts/mise-en-service.mjs|complexity": 2,
-  "eslint|scripts/mise-en-service.mjs|complexity|total": 37,
+  "eslint|scripts/mise-en-service.mjs|complexity|total": 36,
   "eslint|scripts/mise-en-service.mjs|sonarjs/cognitive-complexity": 2,
   "eslint|scripts/mise-en-service.mjs|sonarjs/cognitive-complexity|total": 40,
   "eslint|scripts/mise-en-service.mjs|sonarjs/no-invariant-returns": 1,

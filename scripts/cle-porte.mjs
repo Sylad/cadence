@@ -1,5 +1,5 @@
 // La clé de la porte dans cadence.yaml (L855, D-51 : retrait des vagues R6, Q5 du compte pro). Elle s'appelait `orchestrate:` ; elle s'appelle `porte:`.
-// Partagé par src/config.ts (verify --gate, spec green, pre-push, cadence suivant…), la porte de cadence run (v2/src/run/run.ts, qui ne lit pas src/) et
+// Partagé par src/porte-config.ts (verify --gate, spec green, pre-push, cadence suivant…), la porte de cadence run (v2/src/run/run.ts, qui ne lit pas src/) et
 // `cadence migrate` (src/migrate.ts), qui renomme la clé dans le texte et retire les clés qui ne servaient qu'aux vagues, commentaires du fichier gardés.
 import { parse } from 'yaml';
 

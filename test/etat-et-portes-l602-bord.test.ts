@@ -27,10 +27,11 @@ describe('L602 — bord : la page contre le code', () => {
   })
 
   it('L602 — les clés annexes citées (testReplay, testRelated, docs.since, gate.host, gate.install, plan:) sont lues', () => {
-    const cfg = read('src/config.ts')
-    for (const k of ['testReplay', 'testRelated', 'host?', 'install?']) expect(cfg, k).toContain(k)
-    expect(cfg).toContain("const DOCS_KEYS = ['sync', 'since'")
-    expect(cfg).toMatch(/`plan:`/)
+    // L608 : chaque famille de clés est lue par son module (porte, docs, plan)
+    const porte = read('src/porte-config.ts')
+    for (const k of ['testReplay', 'testRelated', 'host?', 'install?']) expect(porte, k).toContain(k)
+    expect(read('src/docs-config.ts')).toContain("const DOCS_KEYS = ['sync', 'since'")
+    expect(read('src/plan-config.ts')).toMatch(/`plan:`/)
     expect(read('src/cli/lot-commands.ts')).toContain('docs-ok')
   })
 

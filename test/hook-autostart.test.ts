@@ -3,7 +3,7 @@ import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { readHookConfig } from '../src/config.js';
+import { readHookConfig } from '../src/hook-config.js';
 import { messageFromArgv } from '../src/hook.js';
 import { gitRepo, tempDir } from './helpers.js';
 

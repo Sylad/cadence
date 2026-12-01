@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { run } from '../src/cli.js';
-import { readPlanConfig } from '../src/config.js';
+import { readPlanConfig } from '../src/plan-config.js';
 import { parseDeliverConfig } from '../src/deliver.js';
 import { Plan } from '../src/plan.js';
 import { tempDir } from './helpers.js';

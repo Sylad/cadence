@@ -1,4 +1,4 @@
-// Les étapes de la porte complète d'un projet (L786, revue r1 M1) : une seule définition pour `cadence verify --gate` (src/verify-gate.ts, src/config.ts)
+// Les étapes de la porte complète d'un projet (L786, revue r1 M1) : une seule définition pour `cadence verify --gate` (src/verify-gate.ts, src/porte-config.ts)
 // et la porte de `cadence run` (v2/src/run/run.ts). `porte.build`, puis `porte.test` (les tests lisent ce que le build produit), le test en
 // chaîne ou en parties (L512 : chaque partie dans son dossier, `cd <dir> && <run>`). Le 19-11, la porte du run ne gardait que `test` en chaîne : sur un projet
 // à test en parties (warhammer40k), un run ne jouait que le build, et depuis L786 son vert valait verdict au push sans qu'aucun test ait tourné.
@@ -43,7 +43,7 @@ function lirePartie(item, vus) {
 
 /**
  * Lecture de `porte.test` (contrat A1 de L512) : `{ porte }` — la chaîne sans ses blancs, ou la liste des parties validées — ou `{ refus }`, ce qui
- * est refusé (src/config.ts en fait l'erreur de cadence.yaml ; la porte d'un run ne joue alors rien et ne note aucun verdict).
+ * est refusé (src/porte-config.ts en fait l'erreur de cadence.yaml ; la porte d'un run ne joue alors rien et ne note aucun verdict).
  */
 export function lirePorteTest(brut) {
   if (typeof brut === 'string') return brut.trim() ? { porte: brut.trim() } : { refus: 'test : commande non vide attendue' };
@@ -62,7 +62,7 @@ export function lirePorteTest(brut) {
 export const commandeDePartie = (partie, commande = partie.run) => `cd ${argShell(partie.dir)} && ${commande}`;
 
 /**
- * Les étapes de la porte lues dans la clé `orchestrate` de cadence.yaml (brute ou déjà lue par src/config.ts) : `{ etapes }`, chacune
+ * Les étapes de la porte lues dans la clé `orchestrate` de cadence.yaml (brute ou déjà lue par src/porte-config.ts) : `{ etapes }`, chacune
  * `{ nom: 'build' | 'tests', porte, commandes }` (`porte` : la chaîne ou les parties ; `commandes` : ce que le shell joue, une par partie), dans l'ordre de
  * `verify --gate` ; ou `{ refus }` quand `build` ou `test` est refusé.
  */

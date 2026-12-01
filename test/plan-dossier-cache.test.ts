@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { run } from '../src/cli.js';
-import { planLoader } from '../src/config.js';
+import { planLoader } from '../src/plan-config.js';
 import { isProject } from '../src/lead.js';
 
 import { Plan } from '../src/plan.js';

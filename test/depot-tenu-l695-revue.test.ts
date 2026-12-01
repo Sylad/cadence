@@ -6,7 +6,8 @@ import { run } from '../src/cli.js';
 import { commitPaths } from '../src/git.js';
 import { processStart } from '../src/proc.js';
 import { applyPending, commitRefusal, deferPlanWrite, holdRepo, HELD_DIR, PENDING_PLAN, readPending, repoHolders } from '../src/repo-held.js';
-import { readPorteConfig, readVerifyConfig } from '../src/config.js';
+import { readPorteConfig } from '../src/porte-config.js';
+import { readVerifyConfig } from '../src/verify-config.js';
 import { verifyGate } from '../src/verify-gate.js';
 import { executerRun } from '../v2/src/run/run.js';
 import type { Executeur } from '../v2/src/bench/bras.js';
@@ -183,7 +184,8 @@ describe('L695 r1, majeur 3 : verify --gate en place tient la branche pendant la
     const { repo, sha } = gateRepo('exec sleep 30');
     const c = child(
       `import { verifyGate } from ${src('src/verify-gate.ts')};\n` +
-        `import { readPorteConfig, readVerifyConfig } from ${src('src/config.ts')};\n` +
+        `import { readPorteConfig } from ${src('src/porte-config.ts')};\n` +
+        `import { readVerifyConfig } from ${src('src/verify-config.ts')};\n` +
         `process.exitCode = await verifyGate({ repo: ${JSON.stringify(repo)}, sha: ${JSON.stringify(sha)}, config: readPorteConfig(${JSON.stringify(join(repo, 'cadence.yaml'))}), verify: readVerifyConfig(${JSON.stringify(join(repo, 'cadence.yaml'))}), out: () => {} });\n`,
     );
     const dir = join(repo, '.git', 'cadence', HELD_DIR);

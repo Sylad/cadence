@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
-import { readHookConfig } from '../src/config.js';
+import { readHookConfig } from '../src/hook-config.js';
 import { changedIdentifiers, docsOkReason, staleCitations, touchedLines } from '../src/doc-follow.js';
 import { gitRepo, tempDir } from './helpers.js';
 

@@ -1,5 +1,5 @@
 import { isAbsolute } from 'node:path';
-import type { PorteConfig } from './config.js';
+import type { PorteConfig } from './porte-config.js';
 
 type Gate = NonNullable<PorteConfig['gate']>;
 

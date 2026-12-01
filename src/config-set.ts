@@ -3,7 +3,14 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, unlinkSync
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { isNode, isScalar, parse, parseDocument, type Document } from 'yaml';
-import { defaultPlan, readDocsConfig, readHookConfig, readMigrateConfig, readNewsConfig, readPorteConfig, readPlanConfig, readReferencesConfig, readSessionConfig } from './config.js';
+import { defaultPlan, readPlanConfig } from './plan-config.js';
+import { readDocsConfig } from './docs-config.js';
+import { readHookConfig } from './hook-config.js';
+import { readMigrateConfig } from './migrate-config.js';
+import { readNewsConfig } from './news-config.js';
+import { readPorteConfig } from './porte-config.js';
+import { readReferencesConfig } from './references-config.js';
+import { readSessionConfig } from './session-config.js';
 import { readBounds } from './bounds.js';
 import { readPerfConfig } from './perf-config.js';
 import type { Day } from './dates.js';

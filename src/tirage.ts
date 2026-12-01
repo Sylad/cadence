@@ -1,6 +1,6 @@
 
 import { join } from 'node:path';
-import { type PorteConfig } from './config.js';
+import { type PorteConfig } from './porte-config.js';
 import { RafError, type Lot } from './plan.js';
 import { readYamlKey } from './yaml-keys.js';
 

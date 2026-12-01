@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readPlanConfig } from '../src/config.js';
+import { readPlanConfig } from '../src/plan-config.js';
 import { leadTour, tourRow } from '../src/lead.js';
 import { gitRepo } from './helpers.js';
 

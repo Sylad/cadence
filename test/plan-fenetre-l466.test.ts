@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { run } from '../src/cli.js';
-import { readPlanConfig } from '../src/config.js';
+import { readPlanConfig } from '../src/plan-config.js';
 import { configSet } from '../src/config-set.js';
 import { Plan } from '../src/plan.js';
 import { normalizeLot } from '../src/plan-read.js';

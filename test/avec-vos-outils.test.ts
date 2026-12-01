@@ -6,7 +6,8 @@ import { parse } from 'yaml';
 import { changelogSectionOf } from './changelog-section.js';
 import { tempDir } from './helpers.js';
 import { checkLinks, CHECKED } from '../scripts/check-links.mjs';
-import { readPorteConfig, readPlanConfig } from '../src/config.js';
+import { readPorteConfig } from '../src/porte-config.js';
+import { readPlanConfig } from '../src/plan-config.js';
 import { planCommitProblem } from '../src/plan-commit.js';
 
 // L363 — « cadence avec vos outils » : pour une équipe déjà outillée (tracker, HANDOFF.md, ADR, convention de commits).

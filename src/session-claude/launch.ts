@@ -4,13 +4,15 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { homedir, tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { parse } from 'yaml';
-import type { Effort } from '../config.js';
 import { RafError } from '../plan.js';
 import { sandboxEnv } from './sandbox.js';
 import { SlotAbandoned } from '../registre/registry.js';
 import { TEST_WORKERS_ENV } from '../porte/workers.js';
 import { killMarked, SESSION_MARK_VAR, TreeTracker } from '../proc.js';
 import { isQuotaMessage, lacksStructuredOutput, parseSession, salvageUsage, sumTokens, tokensOf, type SessionResult, type Tokens } from './result.js';
+
+/** Niveau d'effort d'une session (`claude -p --effort`) ; `default` : pas de `--effort`, le niveau de la session. */
+type Effort = 'default' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
 /** Les étapes qui sont une session de claude. */
 export type SessionKind = 'implement' | 'fix' | 'review' | 'ux' | 'review-small' | 'precheck' | 'spec' | 'accept' | 'maquette' | 'fiche' | 'probe';

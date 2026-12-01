@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative, sep } from 'node:path';
 import { audit, gateWaiting, nextUp, planCommits, workByLot } from './audit.js';
-import { PLAN_DEFAULT, PLAN_LEGACY, planLoader, readPlanConfig } from './config.js';
+import { PLAN_DEFAULT, PLAN_LEGACY, planLoader, readPlanConfig } from './plan-config.js';
 import { diffDays, type Day } from './dates.js';
 import { localRepoNotes } from './local-task.js';
 import { gitRoot, repoStatus } from './git.js';

@@ -4,7 +4,7 @@ import { basename, relative, sep } from 'node:path';
 import { isDay } from './dates.js';
 import { inspectRuns, parseRetakes, runDays, tourSummary, type Inspection, type PlanLot, type Retake } from './inspect.js';
 import { readRunStates } from './perf-runs.js';
-import { planLoader } from './config.js';
+import { planLoader } from './plan-config.js';
 import { findProjects, isProject } from './lead.js';
 import { RafError } from './plan.js';
 

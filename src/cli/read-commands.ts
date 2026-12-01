@@ -1,7 +1,7 @@
 // Les commandes qui lisent le plan et l'historique : commits, show, list, now, check, gantt, news (L488, sorti de cli.ts).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { readPorteConfig } from '../config.js';
+import { readPorteConfig } from '../porte-config.js';
 import { repoSections } from '../repos.js';
 import { lotJson, lotLines } from '../lot-lines.js';
 import { audit, closableLines, gateWaiting, hypothesesOf, lotWork, nextUp, planCommits, workByLot } from '../audit.js';

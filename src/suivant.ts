@@ -3,7 +3,8 @@
 // la ligne « tirables, ressources libres ») et y ajoute ce que le tour ne tranche pas — créneaux, dépôts tenus (run, tâche locale, livraison, porte, banc), lots en cours sans run ni commit.
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { planLoader, readPorteConfig } from './config.js';
+import { planLoader } from './plan-config.js';
+import { readPorteConfig } from './porte-config.js';
 import { gitRoot } from './git.js';
 import type { Day } from './dates.js';
 import { leadTourEntries, TITLE_MAX, truncate, type TourEntry } from './lead.js';

@@ -7,7 +7,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { porteSousAutreNom } from '../src/config-set.js';
-import { porteWarnings, readPorteConfig } from '../src/config.js';
+import { porteWarnings, readPorteConfig } from '../src/porte-config.js';
 import { REFUS_DEUX_CLES } from '../scripts/cle-porte.mjs';
 import { tempDir } from './helpers.js';
 

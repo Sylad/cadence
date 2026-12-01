@@ -64,7 +64,7 @@ describe('L602 — où une porte se déclare', () => {
   })
 
   it('L602 — chaque clé citée par le tableau est lue par le code', () => {
-    const cfg = read('src/config.ts')
+    const cfg = read('src/docs-config.ts') // L608 : la clé docs: est lue par son module
     const plan = read('src/plan.ts')
     for (const r of gates()) {
       const key = r[1].match(/`([^`]+)`/)![1]
@@ -87,7 +87,7 @@ describe('L602 — où une porte se déclare', () => {
     const sec = page().slice(page().indexOf(GATES_TITLE))
     expect(sec).toContain('porte.gate.host')
     expect(sec).toContain('verify.inPlace')
-    expect(read('src/config.ts')).toContain("k !== 'inPlace'")
+    expect(read('src/verify-config.ts')).toContain("k !== 'inPlace'") // L608 : verify: lue par son module
   })
 })
 

@@ -1,4 +1,4 @@
-// La clé `references:` de cadence.yaml, lue par ses deux commandes avec le même code (L760) : `cadence ref` y prend `dir` (src/config.ts,
+// La clé `references:` de cadence.yaml, lue par ses deux commandes avec le même code (L760) : `cadence ref` y prend `dir` (src/references-config.ts,
 // readReferencesConfig) et `cadence run` y prend `run`, la liste de { mots, docs } de son aiguillage (v2/src/run/aiguillage.ts). Avant L760, chacune
 // attendait sa propre forme (un objet { dir } pour l'une, une liste pour l'autre) : un même cadence.yaml ne pouvait servir les deux (vu le 16-11).
 // JavaScript sans dépendance, comme scripts/options-raf.mjs : src et v2 l'importent hors de leur rootDir. Il lit la valeur déjà analysée (pas de yaml ici).

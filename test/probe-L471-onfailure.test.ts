@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { readPlanConfig } from '../src/config.js';
+import { readPlanConfig } from '../src/plan-config.js';
 import { failureMessage } from '../src/plan-onwrite.js';
 import { gitRepo, tempDir, NO_BACKGROUND_GIT } from './helpers.js';
 

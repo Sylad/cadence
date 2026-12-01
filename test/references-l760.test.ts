@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
-import { readReferencesConfig } from '../src/config.js';
+import { readReferencesConfig } from '../src/references-config.js';
 import { validateConfig } from '../src/config-set.js';
 import { RafError } from '../src/plan.js';
 import { aiguiller, BRAS_COMPLET } from '../v2/src/run/aiguillage.js';

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { check } from '../src/check.js';
 import { linkCommits } from '../src/link.js';
-import { readPlanConfig } from '../src/config.js';
+import { readPlanConfig } from '../src/plan-config.js';
 import { Plan } from '../src/plan.js';
 import { gitRepo } from './helpers.js';
 import { docText } from './docs-text.js';

@@ -2,7 +2,7 @@
 import { relative, resolve } from 'node:path';
 import { refuseRedAcceptation, refuseUnevaluatedPlugin } from '../raf-close-checks.js';
 import { statusCommand } from '../raf-status.js';
-import { PLAN_LEGACY } from '../config.js';
+import { PLAN_LEGACY } from '../plan-config.js';
 import { audit, isNonConformingVerdict, lotWork, planCommits, unreviewedWork } from '../audit.js';
 import { short } from '../check.js';
 import { isDay } from '../dates.js';

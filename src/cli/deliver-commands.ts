@@ -1,7 +1,10 @@
 // deliver, verify (et sa porte --gate) et local : la livraison du projet (L488, sorti de cli.ts).
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { readDocsConfig, readPorteConfig, readPlanConfig, readVerifyConfig } from '../config.js';
+import { readDocsConfig } from '../docs-config.js';
+import { readPorteConfig } from '../porte-config.js';
+import { readPlanConfig } from '../plan-config.js';
+import { readVerifyConfig } from '../verify-config.js';
 import { type Day } from '../dates.js';
 import { blockProblem } from '../deliver-blocks.js';
 import { deliver, type DeliveredCtx, parseDeliverConfig, realDeps } from '../deliver.js';

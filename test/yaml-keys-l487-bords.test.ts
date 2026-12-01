@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readHookConfig, readMigrateConfig, readNewsConfig, readPorteConfig, readReferencesConfig, readSessionConfig, readVerifyConfig, readDocsConfig, readPlanConfig } from '../src/config.js';
+import { readHookConfig } from '../src/hook-config.js';
+import { readMigrateConfig } from '../src/migrate-config.js';
+import { readNewsConfig } from '../src/news-config.js';
+import { readPorteConfig } from '../src/porte-config.js';
+import { readReferencesConfig } from '../src/references-config.js';
+import { readSessionConfig } from '../src/session-config.js';
+import { readVerifyConfig } from '../src/verify-config.js';
+import { readDocsConfig } from '../src/docs-config.js';
+import { readPlanConfig } from '../src/plan-config.js';
 import { readPerfConfig } from '../src/perf-config.js';
 import { findLeadDir, readDepth } from '../src/lead.js';
 import { readPriority } from '../src/tirage.js';

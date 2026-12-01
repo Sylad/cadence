@@ -4,7 +4,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFil
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { readPorteConfig, readVerifyConfig } from '../src/config.js';
+import { readPorteConfig } from '../src/porte-config.js';
+import { readVerifyConfig } from '../src/verify-config.js';
 import { copyDeps } from '../src/porte/worktree.js';
 import { verifyGate } from '../src/verify-gate.js';
 import { REPO_LOCK } from '../src/porte/lock.js';
@@ -212,7 +213,8 @@ describe('verifyGate : délai, noms des suites, signal (L348)', () => {
     writeFileSync(
       probe,
       `import { verifyGate } from ${JSON.stringify(join(process.cwd(), 'src/verify-gate.ts'))};\n` +
-        `import { readPorteConfig, readVerifyConfig } from ${JSON.stringify(join(process.cwd(), 'src/config.ts'))};\n` +
+        `import { readPorteConfig } from ${JSON.stringify(join(process.cwd(), 'src/porte-config.ts'))};\n` +
+        `import { readVerifyConfig } from ${JSON.stringify(join(process.cwd(), 'src/verify-config.ts'))};\n` +
         `process.exitCode = await verifyGate({ repo: ${JSON.stringify(repo)}, sha: ${JSON.stringify(sha)}, config: readPorteConfig(${JSON.stringify(join(repo, 'cadence.yaml'))}), verify: readVerifyConfig(${JSON.stringify(join(repo, 'cadence.yaml'))}), out: (l) => console.log(l) });\n`,
     );
     const child = spawn(join(process.cwd(), 'node_modules/.bin/vite-node'), [probe], { detached: true, stdio: ['ignore', 'pipe', 'ignore'] });

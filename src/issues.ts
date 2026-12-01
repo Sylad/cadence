@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { planLoader } from './config.js';
+import { planLoader } from './plan-config.js';
 import { gitRoot } from './git.js';
 import { TITLE_MAX, truncate } from './lead.js';
 import type { Lot } from './plan.js';

@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
-import { readPorteConfig } from '../src/config.js';
+import { readPorteConfig } from '../src/porte-config.js';
 import { readLanguage, requiredStates, templateName } from '../src/language.js';
 
 import { checkFiche, deriveQa } from '../src/spec.js';

@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { run } from '../src/cli.js';
-import { PLAN_LEGACY } from '../src/config.js';
+import { PLAN_LEGACY } from '../src/plan-config.js';
 import { gitRepo } from './helpers.js';
 
 // Sonde L470 — les bords de raf export et raf events.

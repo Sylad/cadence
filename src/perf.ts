@@ -1,5 +1,5 @@
 import { join, relative, sep } from 'node:path';
-import { planLoader } from './config.js';
+import { planLoader } from './plan-config.js';
 import type { PriceGrid } from './perf-config.js';
 import { euros, stepEuros } from './cost.js';
 import { bugCodeOf, CAUSES, isReview as isReviewKind, sousCausesRanked, type BugCode, type Cause, type Classification, type Journal, type JournalPass, type JournalStep, type SousClassification } from './corrections.js';

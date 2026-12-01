@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { planCommits, workByLot } from './audit.js';
 import { linkCommits } from './link.js';
-import { planLoader } from './config.js';
+import { planLoader } from './plan-config.js';
 import { gitRoot, latestVersionTag } from './git.js';
 import type { Plan } from './plan.js';
 

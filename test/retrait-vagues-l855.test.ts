@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
-import { PLAN_LEGACY, porteWarnings, readPorteConfig, setConfigNotice } from '../src/config.js';
+import { PLAN_LEGACY } from '../src/plan-config.js';
+import { porteWarnings, readPorteConfig, setConfigNotice } from '../src/porte-config.js';
 import { tourRow, tourStaleBranchLines, tourWorktreeLines } from '../src/lead.js';
 import { clePorte, cleDuTexte, inconnuesDePorte, migrerPorte, PORTE_KEYS } from '../scripts/cle-porte.mjs';
 import { commandesNommees } from '../scripts/commandes-du-brief.mjs';
@@ -221,7 +222,7 @@ describe('clé porte: (L855, Q5) : l\'ancien nom se lit, une clé inconnue avert
     expect(brief({ orchestrate: { build: 'npx tsc' } })).toContain('- Build (orchestrate.build) : `npx tsc`.');
   });
 
-  it('clePorte et cleDuTexte (la lecture de cadence run, v2) : même choix que src/config.ts', () => {
+  it('clePorte et cleDuTexte (la lecture de cadence run, v2) : même choix que src/porte-config.ts', () => {
     expect(clePorte({ porte: { test: 'a' }, orchestrate: { test: 'b' } })).toEqual({ cle: 'porte', valeur: { test: 'a' }, deux: true });
     expect(clePorte({ orchestrate: { test: 'b' } })).toEqual({ cle: 'orchestrate', valeur: { test: 'b' }, deux: false });
     expect(clePorte({ plan: {} })).toEqual({ cle: 'porte', valeur: undefined, deux: false });

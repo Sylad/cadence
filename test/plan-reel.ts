@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { planLoader } from '../src/config.js';
+import { planLoader } from '../src/plan-config.js';
 import type { Lot } from '../src/plan.js';
 
 /**

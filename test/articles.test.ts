@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { readDocsConfig } from '../src/config.js';
+import { readDocsConfig } from '../src/docs-config.js';
 import { articleHeadings, articleSections, openArticleLots } from '../src/articles.js';
 import { deliver, parseDeliverConfig, type DeliverDeps } from '../src/deliver.js';
 import { headSha } from '../src/git.js';

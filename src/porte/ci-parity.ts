@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { isAbsolute, join, posix } from 'node:path';
 import { parse } from 'yaml';
-import { readPorteConfig } from '../config.js';
+import { readPorteConfig } from '../porte-config.js';
 import { isObject } from '../yaml-keys.js';
 import type { GateTest } from './gate-parts.js';
 

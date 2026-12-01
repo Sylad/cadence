@@ -3,7 +3,7 @@ import { chmodSync, existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { run } from '../src/cli.js';
 import { mergeArchived } from '../src/archive.js';
-import { PLAN_LEGACY } from '../src/config.js';
+import { PLAN_LEGACY } from '../src/plan-config.js';
 import { Plan } from '../src/plan.js';
 import { fileIds, repoWithPlan } from './archive-helpers.js';
 import { gitRepo } from './helpers.js';

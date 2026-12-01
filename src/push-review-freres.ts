@@ -3,7 +3,8 @@
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
-import { planFileLoader, planLoader, readPorteConfig } from './config.js';
+import { planFileLoader, planLoader } from './plan-config.js';
+import { readPorteConfig } from './porte-config.js';
 import { toDay } from './dates.js';
 import { fileAt, gitRoot, isAncestor, tryGit, type Commit } from './git.js';
 import { isProject } from './lead.js';

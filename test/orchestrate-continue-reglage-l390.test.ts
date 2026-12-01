@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readPorteConfig } from '../src/config.js';
+import { readPorteConfig } from '../src/porte-config.js';
 import { drawFilter } from '../src/tirage.js';
 import { tempDir } from './helpers.js';
 

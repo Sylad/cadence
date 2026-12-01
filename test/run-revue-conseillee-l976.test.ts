@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { executerRun, type Etat } from '../v2/src/run/run.js';
 import { depot, fauxClaude, git, io } from '../v2/test/run-outils.js';
-import { planLoader } from '../src/config.js';
+import { planLoader } from '../src/plan-config.js';
 import { tourRow } from '../src/lead.js';
 import { lotReviewAdvice, reviewAdviceLine, tourReviewLines } from '../src/review-advice.js';
 import { testPackage } from './helpers.js';

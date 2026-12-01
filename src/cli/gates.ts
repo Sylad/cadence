@@ -1,7 +1,8 @@
 // Les portes : raf ux / raf review, et les trois hooks git (pre-commit, post-commit, pre-push) (L488, sorti de cli.ts).
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { readHookConfig, readPorteConfig } from '../config.js';
+import { readHookConfig } from '../hook-config.js';
+import { readPorteConfig } from '../porte-config.js';
 import { repoShas, resolveLotRepos } from '../repos.js';
 import { exemptPlanOnly, isPlanOnly, lotWork, ownFiles } from '../audit.js';
 import { type Day } from '../dates.js';

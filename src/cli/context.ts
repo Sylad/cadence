@@ -2,7 +2,8 @@
 import { parseArgs } from 'node:util';
 import { OPTIONS_RAF } from '../../scripts/options-raf.mjs';
 import { dirname, join, relative, resolve } from 'node:path';
-import { defaultPlan, PLAN_DEFAULT, PLAN_LEGACY, readNewsConfig, readPlanConfig } from '../config.js';
+import { defaultPlan, PLAN_DEFAULT, PLAN_LEGACY, readPlanConfig } from '../plan-config.js';
+import { readNewsConfig } from '../news-config.js';
 import type { Day } from '../dates.js';
 import { shellQuote } from '../deliver.js';
 import { gitCommonDir, gitRoot, isTracked } from '../git.js';

@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { readPorteConfig, type PorteConfig } from '../src/config.js';
+import { readPorteConfig, type PorteConfig } from '../src/porte-config.js';
 import { gateLabel, gateReplayable, gateUnnamed, partCommand, replayGate, runGate, type GateRan, type GatePart } from '../src/porte/gate-parts.js';
 import { tempDir } from './helpers.js';
 import { failedTests } from '../src/porte/baseline.js';

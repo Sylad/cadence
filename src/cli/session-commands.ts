@@ -1,7 +1,7 @@
 // session start|close|next|context, et leur variante --all (L488, sorti de cli.ts).
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { readSessionConfig } from '../config.js';
+import { readSessionConfig } from '../session-config.js';
 import { parseDeliverConfig } from '../deliver.js';
 import { defaultTarget, effectLines, realCheckDeps } from '../verify.js';
 import { gitRoot } from '../git.js';

@@ -5,7 +5,8 @@ import { run } from '../src/cli.js';
 import { Plan } from '../src/plan.js';
 import { ciParityGaps, ciParityText } from '../src/porte/ci-parity.js';
 
-import { readPorteConfig, readVerifyConfig } from '../src/config.js';
+import { readPorteConfig } from '../src/porte-config.js';
+import { readVerifyConfig } from '../src/verify-config.js';
 import { verifyGate } from '../src/verify-gate.js';
 import { git } from './orchestrate-harness.js';
 import { tempDir } from './helpers.js';

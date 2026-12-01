@@ -27,7 +27,7 @@ export const OUTILS_PERMIS = ['analyse'];
 export const DOC_ANALYSE = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'analyse.md');
 const OPTIONS_ANALYSE = new Set(['--help', '-h', '--init']), OPTIONS_ANALYSE_VALEUR = new Set(['--contre', '--outil']);
 
-/** porte.spec.dir (ancien orchestrate.spec.dir) (défaut docs/specs, comme src/config.ts) ; une valeur que src/config.ts refuserait garde le défaut. */
+/** porte.spec.dir (ancien orchestrate.spec.dir) (défaut docs/specs, comme src/porte-config.ts) ; une valeur que src/porte-config.ts refuserait garde le défaut. */
 function dossierSpecs(o) {
   const d = typeof o.spec?.dir === 'string' ? o.spec.dir.trim().replace(/\/+$/, '') : '';
   return d && !isAbsolute(d) && !d.split(/[\\/]/).includes('..') ? d : 'docs/specs';

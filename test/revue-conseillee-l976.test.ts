@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { diffNet, ligneRevue, lireRevue, revueConseillee } from '../scripts/revue-conseillee.mjs';
 import { lotReviewAdvice, reviewAdviceLine, tourReviewLines } from '../src/review-advice.js';
-import { planLoader } from '../src/config.js';
+import { planLoader } from '../src/plan-config.js';
 import { validateConfig } from '../src/config-set.js';
 import { tourRow } from '../src/lead.js';
 import { tempDir } from './helpers.js';

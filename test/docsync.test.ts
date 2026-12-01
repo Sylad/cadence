@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { run } from '../src/cli.js';
-import { readDocsConfig } from '../src/config.js';
+import { readDocsConfig } from '../src/docs-config.js';
 import { docSyncMatcher } from '../src/docsync.js';
 
 import { commit, gitRepo, tempDir } from './helpers.js';

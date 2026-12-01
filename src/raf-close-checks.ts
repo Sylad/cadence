@@ -1,4 +1,4 @@
-import { readPorteConfig } from './config.js';
+import { readPorteConfig } from './porte-config.js';
 import { gitRoot } from './git.js';
 import { redAcceptations } from './acceptation/accept.js';
 import { evalRefusal, filesOfCommits, readEvalEntries } from './lot-evals.js';

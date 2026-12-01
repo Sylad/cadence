@@ -1,6 +1,6 @@
 import { dirname, resolve } from 'node:path';
 import { nextUp } from './audit.js';
-import { planLoader } from './config.js';
+import { planLoader } from './plan-config.js';
 import { gitRoot } from './git.js';
 import { findProjects, readDepth } from './lead.js';
 import type { Lot } from './plan.js';

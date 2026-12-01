@@ -1,7 +1,7 @@
 // La clé `run.regenerate` de cadence.yaml (L781, revue r1) : les commandes de régénération que `cadence run` joue avant sa porte, déclarées par le
 // projet, jamais devinées d'un nom de script (la 1re version lisait `scripts.news` du package.json racine : warhammer40k et cinq autres dépôts, qui
 // déclarent `news` dans frontend/, n'avaient rien ; un projet dont `news` fait autre chose l'aurait vu joué). Lue avec le même code par cadence run
-// (v2/src/run/regenerer.ts) et par la validation de cadence.yaml (src/config.ts, readRunConfig) : un fichier que l'une accepte, l'autre l'accepte.
+// (v2/src/run/regenerer.ts) et par la validation de cadence.yaml (src/config-set.ts, validateConfig) : un fichier que l'une accepte, l'autre l'accepte.
 // JavaScript sans dépendance, comme scripts/references.mjs : src et v2 l'importent hors de leur rootDir. Il lit la valeur déjà analysée (pas de yaml ici).
 
 const FORME = 'run: { purgeAfterDays: <jours>, worktreeOutside: <true|false>, regenerate: [{ command: <commande>, dir: <dossier du dépôt> }], fastGate: <true|{ command, dir, full }>, union: [<motif de chemin>], escalationCostCap: <dollars|false>, session: { parentClaudeMd, userClaudeMd, keepAgents, keepSkills, keepMcpServers } }';

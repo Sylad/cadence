@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { Document, parseDocument } from 'yaml';
-import { PLAN_DEFAULT } from '../config.js';
+import { PLAN_DEFAULT } from '../plan-config.js';
 import { initialContent } from '../plan-init.js';
 import { foreignEntries, nativeEntries, readingDiff, roundTripDiff, type Renames } from '../plan-import.js';
 import { appendEvents, missingEvents, readJournal, readJournalConfig, statesById } from '../plan-journal.js';

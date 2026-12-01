@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { readPlanConfig } from '../src/config.js';
+import { readPlanConfig } from '../src/plan-config.js';
 import { gitRepo } from './helpers.js';
 
 // L464 × L463 — un plan qui déclare à la fois des états détaillés (`plan.states`) et des champs d'extension (`plan.extras`) se lit, s'écrit et se garde.

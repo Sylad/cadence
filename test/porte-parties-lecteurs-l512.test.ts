@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { readPorteConfig, readVerifyConfig } from '../src/config.js';
+import { readPorteConfig } from '../src/porte-config.js';
+import { readVerifyConfig } from '../src/verify-config.js';
 
 import { verifyGate } from '../src/verify-gate.js';
 import { fakeRemote } from './fake-ssh.js';

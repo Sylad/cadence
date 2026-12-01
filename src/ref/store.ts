@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { readReferencesConfig } from '../config.js';
+import { readReferencesConfig } from '../references-config.js';
 import { gitRoot } from '../git.js';
 import { RafError } from '../plan.js';
 import type { Figure, Unresolved } from './figures.js';

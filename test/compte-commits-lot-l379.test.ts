@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { planCommits, workByLot } from '../src/audit.js';
-import { planLoader } from '../src/config.js';
+import { planLoader } from '../src/plan-config.js';
 import { linkCommits } from '../src/link.js';
 import { commit, gitRepo } from './helpers.js';
 

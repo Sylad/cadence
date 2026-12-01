@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSy
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { run } from '../src/cli.js';
-import { planLoader } from '../src/config.js';
+import { planLoader } from '../src/plan-config.js';
 import { readPerfConfig, readPerfSettings } from '../src/perf-config.js';
 import { stepEuros } from '../src/cost.js';
 import { measure, readCache, type Classification } from '../src/corrections.js';

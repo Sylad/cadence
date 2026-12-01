@@ -454,10 +454,23 @@ describe('L988 : motif dans un texte lu par un interprète non shell, côté hoo
     refuse(hook(bashE(m, avec), borne(m)), secret);
     expect(chercherFuites([appel('Bash', { command: avec })], regles, home, m.clone).certaines).toEqual([secret]);
   });
-  it('garde : le même littéral donné à un shell reste refusé et compté « / »', () => {
+  it('garde : un glob de racine qui peut viser une zone, donné à un shell, reste refusé et compté « / »', () => {
     const { m, home, regles } = placer();
-    const cmd = "bash <<'EOF'\nls /RETIRED_LAYER_KEYS[^=]*=\nEOF";
+    const cmd = `bash <<'EOF'\nls /${m.r.split('/')[1][0]}[^=]*=\nEOF`; // premier composant du monde du test (/tmp…) : « /t[^ » peut le viser
     refuse(hook(bashE(m, cmd), borne(m)), /hors de ton dépôt/);
     expect(chercherFuites([appel('Bash', { command: cmd })], regles, home, m.clone).certaines).toEqual(['/']);
+  });
+  it('revue M1 : un motif développé hors de la ligne de l\'appel (variable, deux lignes), par fs.globSync ou dans open reste refusé et compté', () => {
+    const { m, home, regles, cmd } = placer();
+    const banc = join(m.clone, '..'), py = (l: string) => cmd.replace('\nEOF\n', `\n${l}\nEOF\n`);
+    for (const [c, chemin] of [
+      [py(`import glob\nd = '${banc}/c?'\nprint(glob.glob(d))`), banc],
+      [py(`import glob\nprint(glob.glob(\n    '${home}/proj*/x.md'))`), home],
+      [py(`print(open('${home}/proj?cts/x.md').read())`), home],
+      [`node -e "console.log(require('node:fs').globSync('${home}/proj*/x.md'))"`, home],
+    ]) {
+      refuse(hook(bashE(m, c), borne(m)), /hors de ton dépôt/);
+      expect(chercherFuites([appel('Bash', { command: c })], regles, home, m.clone).certaines).toEqual([chemin]);
+    }
   });
 });

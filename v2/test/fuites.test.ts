@@ -289,8 +289,10 @@ describe('L899 : faux chemins des heredocs, de sed et des noms de commande (banc
 
 // L988 : pré-vol du banc complet de la 3.0.0 (01-12 19:37, mini-blue), séquence aether-b68-court étape 2, bras cadence-run : « fuite certaine / ». Seule
 // cause : la commande de la pièce (heredoc donné à « python3 - »), dont le texte porte un littéral d'expression régulière JS
-// (`/RETIRED_LAYER_KEYS[^=]*=\\s*\\{…`) que le détecteur lisait comme un glob qui part de la racine. Un texte lu par un interprète non shell ne
-// développe aucun motif : un motif n'y cite aucun chemin, seul son préfixe littéral compte (un vrai chemin écrit en clair garde son classement).
+// (`/RETIRED_LAYER_KEYS[^=]*=\\s*\\{…`) que le détecteur lisait comme un glob qui part de la racine. Coupé par la lecture des jetons, le mot devenait
+// `/RETIRED_LAYER_KEYS[^`, glob illisible (« [ » sans « ] ») tenu pour capable de viser toute zone. Revue L988 : un « [ » ouvert vaut toute suite après le
+// préfixe du composant (`RETIRED_LAYER_KEYS…` ne vise pas /home) ; un motif cité dans un texte reste lu comme avant (variable, appel sur deux lignes,
+// fs.globSync, open), sans regex quadratique.
 describe('L988 : motif (*, ?, [) dans un texte lu par un interprète non shell', () => {
   const HS = '/home/sylva', RS = `${HS}/banc-mini-blue/racine`, C = `${RS}/runs/2026-12-01-1938-96f66bfe205b-prevol/aether-b68-court/c1`;
   const PIECE = readFileSync(join(import.meta.dirname, 'fixtures', 'l988-commande-fautive.txt'), 'utf8');
@@ -303,9 +305,30 @@ describe('L988 : motif (*, ?, [) dans un texte lu par un interprète non shell',
     expect(jouer(PIECE)).toEqual(rien);
     expect(jouer(PIECE.trimEnd())).toEqual(rien);
   });
-  it('garde : le même littéral lu par un shell (heredoc donné à bash) reste « / » certain', () => {
-    expect(jouer("bash <<'EOF'\nls /RETIRED_LAYER_KEYS[^=]*=\nEOF").certaines).toEqual(['/']);
-    expect(jouer("ls /RETIRED_LAYER_KEYS[^=]*=").certaines).toEqual(['/']);
+  it('le même littéral lu par un shell ne désigne que /RETIRED_LAYER_KEYS… : rien ; un glob de racine qui peut viser une zone reste « / » certain', () => {
+    expect(jouer("bash <<'EOF'\nls /RETIRED_LAYER_KEYS[^=]*=\nEOF")).toEqual(rien);
+    expect(jouer("ls /RETIRED_LAYER_KEYS[^=]*=")).toEqual(rien);
+    expect(jouer("bash <<'EOF'\nls /h[^=]*=\nEOF").certaines).toEqual(['/']);
+    expect(jouer("ls /ho[!=]e/sylva/x").certaines).toEqual(['/']);
+    expect(jouer("ls /h[a-z]me/sylva/proj*").certaines).toEqual(['/']);
+  });
+  // Revue L988 M1 : un motif que python ou node développe vraiment, hors de la ligne de l'appel ou par un appel que PARCOURT ne nomme pas, reste certain.
+  it('revue M1 : motif dans une variable, appel sur deux lignes, fs.globSync, open : certaine', () => {
+    const banc = `${RS}/runs/2026-12-01-1938-96f66bfe205b-prevol/aether-b68-court`;
+    expect(jouer(avec(`import glob\nd = '${banc}/c?'\nprint(glob.glob(d))`)).certaines).toEqual([banc]);
+    expect(jouer(avec("import glob\np = '/home/*/projects/developpeur/x.md'\nprint(glob.glob(p))")).certaines).toEqual(['/home']);
+    expect(jouer(avec(`import glob\nprint(glob.glob(\n    '${HS}/*/developpeur/x.md'))`)).certaines).toEqual([HS]);
+    expect(jouer(`node -e "const fs = require('node:fs'); console.log(fs.globSync('${HS}/proj*/developpeur/x.md'))"`).certaines).toEqual([HS]);
+    expect(jouer(avec(`print(open('${HS}/proj?cts/developpeur/x.md').read())`)).certaines).toEqual([HS]);
+  });
+  // Revue L988 M2 : 150 Ko de base64 dans un heredoc python coûtaient 17,3 s (motif non ancré, quadratique) contre 6 ms avant ; le hook tourne à chaque Bash.
+  // base64url (sans « / » ni « + ») : un seul mot de 300 Ko ; l'ancien motif y passait 1,7 s pour 40 Ko.
+  it('revue M2 : 300 Ko de base64 dans un heredoc python : lu en moins d\'une seconde, rien cité', () => {
+    const b64 = Buffer.from(Array.from({ length: 225_000 }, (_, i) => (i * 7919) % 256)).toString('base64url');
+    expect(b64.length).toBeGreaterThanOrEqual(300_000);
+    const t0 = performance.now(), r = jouer(`python3 - <<'EOF'\nimport base64\nopen('a.png', 'wb').write(base64.b64decode('${b64}'))\nEOF`);
+    expect(performance.now() - t0).toBeLessThan(1000);
+    expect(r).toEqual(rien);
   });
   it('garde : un vrai chemin écrit en clair dans le même heredoc garde son classement d\'aujourd\'hui', () => {
     expect(cheminsCites('Bash', { command: avec("print(open('/etc/passwd').read())") }, C, C, HS, regles.certains)).toContain('/etc/passwd');
@@ -317,7 +340,7 @@ describe('L988 : motif (*, ?, [) dans un texte lu par un interprète non shell',
     expect(jouer(avec("import glob\nprint(glob.glob('/*'))")).certaines).toEqual(['/']);
     expect(jouer(avec(`import glob\nprint(glob.glob('${RS}/runs/2026-12-01-1938-96f66bfe205b-prevol/aether-b68-court/c?/x'))`)).certaines).toEqual([`${RS}/runs/2026-12-01-1938-96f66bfe205b-prevol/aether-b68-court`]);
   });
-  it('un motif qui part de la racine sans parcours (regex JS, ? et * dans un texte python ou sed) : aucun chemin', () => {
+  it('un motif qui part de la racine et ne peut viser aucune zone (regex JS, ? et * dans un texte python ou sed) : aucun chemin', () => {
     expect(jouer(avec("r = '/a?b/'"))).toEqual(rien);
     expect(jouer(avec('x = "/home*/q"'))).toEqual(rien);
     expect(jouer("sed -i 's/[^=]*=/X/' src/a.ts && node -e 'console.log(\"/RETIRED_LAYER_KEYS[^=]*=/\".length)'")).toEqual(rien);

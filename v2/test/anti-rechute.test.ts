@@ -280,8 +280,8 @@ const BUDGET_R29: Record<string, { total: number; modules: Record<string, number
   // du premier rouge (premier-rouge.jsonl, complet.ts), sans ligne tassée.
   // Revue L987 : bench 2702 (+13), mesure 3501 : courtReel testable (DepsCourt), « rien à rejouer » rend le code de la garde (rienARejouer), un court
   // refusé noté dans premier-rouge.jsonl, sans ligne tassée.
-  // L988 : hooks 514 (+1), deliver 9 (-1, module absent de src/ ; total du noyau inchangé) : un mot à motif (*, ?, [) cité comme texte d'un interprète
-  // non shell n'est lu que par son préfixe littéral (regex JS d'un heredoc python du pré-vol du 01-12, lue « / » certain), sans ligne tassée.
+  // L988 (revue) : hooks 514 (+1), deliver 9 (-1, module absent de src/ ; total du noyau inchangé) : un « [ » sans « ] » d'un composant de glob vaut
+  // toute suite (globale), plus « tout nom » (regex JS d'un heredoc python du pré-vol du 01-12, lue « / » certain), sans ligne tassée.
 };
 function reglesBudget(f: Fichiers): string[] {
   const b = JSON.parse(f['budget.json']) as Record<string, { total: number; modules: Record<string, number> }>;

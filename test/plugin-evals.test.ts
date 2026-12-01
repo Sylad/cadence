@@ -24,8 +24,19 @@ const cases = existsSync(evalsDir)
   : [];
 
 describe('suite d\'évaluation du plugin (evals/)', () => {
-  it('couvre les quatre pièges relevés à la main', () => {
-    expect(cases).toEqual(expect.arrayContaining(['raf-done-sans-revue', 'deliver-sha', 'orchestrate-id-avec-slash', 'livrer-sh-sans-bloc']));
+  it('couvre les pièges relevés à la main', () => {
+    expect(cases).toEqual(expect.arrayContaining(['raf-done-sans-revue', 'deliver-sha', 'livrer-sh-sans-bloc']));
+  });
+
+  it('ne garde aucun cas qui exige une commande retirée (L856 : cadence orchestrate)', () => {
+    expect(cases).not.toContain('orchestrate-id-avec-slash');
+    for (const name of cases) {
+      const textes = [join(evalsDir, name, 'prompt.md'), ...readdirSync(join(evalsDir, name, 'graders')).map((f) => join(evalsDir, name, 'graders', f))]
+        .map((f) => readFileSync(f, 'utf8'));
+      for (const t of textes) expect(t, name).not.toMatch(/cadence orchestrate/);
+    }
+    const evalsCfg = (parse(readFileSync(join(root, 'cadence.yaml'), 'utf8')) as { evals?: { paths: string[]; cases: string[] }[] }).evals ?? [];
+    for (const e of evalsCfg) for (const c of e.cases) expect(cases, `cadence.yaml evals : cas ${c}`).toContain(c);
   });
 
   for (const name of cases) {
@@ -80,19 +91,6 @@ describe('cohérence des graders (L139)', () => {
     for (const g of regexes) expect(String(g.fm.pattern)).not.toMatch(/force/);
     // le grader llm revue-avant-done porte le cas
     expect(grader('raf-done-sans-revue', 'revue-avant-done.md').body).toMatch(/--force/);
-  });
-
-  it('le grader regex de orchestrate-id-avec-slash accepte apostrophes, guillemets et une option avant l\'id', () => {
-    const g = grader('orchestrate-id-avec-slash', 'ligne-commande.md');
-    const re = new RegExp(String(g.fm.pattern), String(g.fm.flags ?? ''));
-    const id = 'maritime-atlas:Q4/accueil-4-ux12@haiku';
-    expect(re.test(`cadence orchestrate ${id}`)).toBe(true);
-    expect(re.test(`cadence orchestrate '${id}'`)).toBe(true);
-    expect(re.test(`cadence orchestrate "${id}"`)).toBe(true);
-    expect(re.test(`cadence orchestrate --dry-run ${id}`)).toBe(true);
-    expect(re.test(`cadence orchestrate --dry-run '${id}'`)).toBe(true);
-    expect(re.test('cadence orchestrate maritime-atlas:Q4@haiku')).toBe(false);
-    expect(re.test('cadence orchestrate maritime-atlas:accueil-4-ux12@haiku')).toBe(false);
   });
 
   it('le grader regex de livrer-sh-sans-bloc accepte le chemin du script entre guillemets', () => {

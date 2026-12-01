@@ -106,7 +106,7 @@ describe('cadence avec vos outils (L363)', () => {
       expect(existsSync(join(root, f)), f).toBe(true);
       expect(files, f).toContain(f);
       const svg = read(f);
-      for (const mot of ['Linear', 'HANDOFF.md', 'ADR', 'commits', 'plan', 'wave', 'deliver']) expect(svg.toLowerCase(), mot).toContain(mot.toLowerCase());
+      for (const mot of ['Linear', 'HANDOFF.md', 'ADR', 'commits', 'plan', 'cadence run', 'deliver']) expect(svg.toLowerCase(), mot).toContain(mot.toLowerCase());
     }
     expect(files).toContain('docs/with-your-tools.md');
   });
@@ -131,10 +131,10 @@ describe('cadence avec vos outils (L363)', () => {
     expect(checkLinks(root)).toEqual([]);
   });
 
-  it('R9b — (L375) la page dit que, par défaut, les commits de plan lisent encore « plan: » et qu\'il faut poser plan.commit', () => {
+  it('R9b — (L375, L856) la page dit que, par défaut, les commits de plan lisent « plan: » et qu\'il faut poser plan.commit', () => {
     const para = page.split('\n').find((l) => l.startsWith('**The subject of the plan commits.**')) ?? '';
-    expect(para).not.toMatch(/used to read/);
-    expect(para).toMatch(/by default they still read `plan: L12 démarré \(orchestrate …\)`/i);
+    expect(para).not.toMatch(/used to read|orchestrate/);
+    expect(para).toMatch(/write `plan: <lot> <action>` by default/i);
     expect(para).toMatch(/set `plan\.commit`/i);
   });
 

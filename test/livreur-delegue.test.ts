@@ -214,8 +214,8 @@ describe('agent livreur (L439)', () => {
     expect(body).toMatch(/no second attempt after a refusal \(`raf done`, `pre-push` hook exit 3, `cadence deliver`\)/)
   })
 
-  it('R11 — agents/livreur.md commite le plan aussitôt si raf done avertit d\'une intégration en cours', () => {
-    expect(section('The chain')).toMatch(/« intégration en cours »: commit the plan at once, with no other write in the tree/)
+  it('R11 — agents/livreur.md ne cite plus l\'avertissement « intégration en cours », retiré avec les vagues (L853, L856)', () => {
+    expect(body).not.toContain('intégration en cours')
   })
 
   it('R12 — agents/livreur.md interdit raf review et toute modification de code', () => {

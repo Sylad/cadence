@@ -9,7 +9,7 @@ its rollout and the known rules of how a Claude session is billed. No model is c
 cadence cost <rollout.json|yaml> [--config cadence.yaml] [--json]
 ```
 
-The price comes from the rollout (`prices`) or from the grid `perf.prices` of `cadence.yaml` ([perf](perf.md)), the grid `cadence perf` and `orchestrate` price their steps with (L704), the one of the current folder
+The price comes from the rollout (`prices`) or from the grid `perf.prices` of `cadence.yaml` ([perf](perf.md)), the grid `cadence perf` prices its steps with (as the waves did until 3.0.0, L704), the one of the current folder
 or the one `--config` names, under the rollout's `model`; `perf.currency` is written after the amounts. Exit 1, with the reason on stderr and
 nothing on stdout, for an unreadable file, a malformed rollout (an unknown key, a negative number, a share above 1…) or a model with no price.
 

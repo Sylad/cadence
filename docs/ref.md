@@ -314,7 +314,7 @@ three misses and **2.8 times the tokens** (63 250 per page against 22 375), with
 
 **Single reading (default).** One fresh session of `reference-analyst`, on `--model` (default `sonnet`), writes `lectures/a.json`; the program reads the file itself (below). The `lectures/b.json` and `inventaire.json` of an earlier `--double` pass are removed first: they would not match the new `a.json`.
 
-**Two readings (`--double`).** Two fresh sessions of the [`reference-analyst`](../agents/reference-analyst.md) agent (`claude -p`, the review effort and the permission mode of `orchestrate` in `cadence.yaml`, a working directory that is the
+**Two readings (`--double`).** Two fresh sessions of the [`reference-analyst`](../agents/reference-analyst.md) agent (`claude -p`, effort `high` and permission mode `auto`, the defaults the former `orchestrate:` key gave it, a working directory that is the
 document folder) run together: reading **A** on `--model` (default `sonnet`), reading **B** on `--model-b` (default `opus`: another model decorrelates the errors, hypothesis H1). Each agent looks at every rendered page whole,
 then every zone at full resolution, measures with `cadence ref measure`, copies every text verbatim, links every figure to the passages that cite it (`confirme`, `precise`, `contredit`), writes what the document does not show as a `silence`,
 marks `incertain` (with its cause) what it cannot read for sure, and writes **`<references.dir>/<slug>/lectures/a.json`** (resp. `b.json`): a reading (`genre: "lecture"`) in the format of
@@ -323,7 +323,7 @@ and the agent is told never to open another file of `lectures/`. The sessions ne
 
 **The program does not trust the reports.** For each reading it reads the file itself: it must exist (the ones of an earlier run, `a.json`, `b.json` and `inventaire.json`, are removed before the sessions start), pass `ref check`, be a `lecture`
 and carry the `slug` and `sha256` of the document that was read, never another (a reading of two versions mixed is refused). It then writes **`usage`** into each reading, `{ tokens, modele, session }`, `tokens` being the input, cache-write
-and output tokens of the session (the count of the orchestrate budget; cache reads are left out), which the agent never writes.
+and output tokens of the session (the count the budget of the former waves used; cache reads are left out), which the agent never writes.
 
 **Reconciliation.** [`ref diff`](#cadence-ref-diff-lecture-ajson-lecture-bjson---out-inventairejson---seuil-30) pairs the two readings. More than 30 % of unpaired elements (`--seuil`, in percent): no reconciliation, exit 1, the question to the lead
 (the two readings stay in `lectures/`, `cadence ref diff` compares them again). Otherwise:
@@ -345,7 +345,7 @@ earlier `add` of the same document rendered stay on disk but are **not** read, s
 has 30 pages or fewer, else the pages an earlier `add` rendered). More than 20 pages to read is refused before any session (exit 2, the count and the command `cadence ref analyse <document> --slug <slug> --sections 3-12`), and so is a large document with no
 `--sections` and no page rendered. Splitting into several pairs of readings is not done here.
 
-A session cut by a signal and started again is counted in full: its tokens (read back from its Claude Code journal, as `orchestrate` does) are added to those of the fresh one, and the half-written reading of the cut session is removed before the fresh one starts.
+A session cut by a signal and started again is counted in full: its tokens (read back from its Claude Code journal, as the waves did until 3.0.0) are added to those of the fresh one, and the half-written reading of the cut session is removed before the fresh one starts.
 
 ```
 $ cadence ref analyse norme.pdf --sections 4-9 --double
@@ -402,8 +402,8 @@ An element is **covered** when a lot **done** quotes its id and its sheet does n
 "exclusions": [{ "id": "exemple#texte-7", "raison": "décor du document, pas du produit" }]
 ```
 
-A line `<id> : <reason>` in `sujet.perimetre.hors_perimetre` of the sheet of a lot (`docs/specs/<sujet>/fiche.yaml`, `sujet.lot`) is how the spec-writer justifies an element it
-does not take: that lot does not cover it, it stays a gap until the lead writes its exclusion or another done lot quotes it. (A justification written
+A line `<id> : <reason>` in `sujet.perimetre.hors_perimetre` of the sheet of a lot (`docs/specs/<sujet>/fiche.yaml`, `sujet.lot`) is how a sheet justifies an element it
+does not take (until 3.0.0 the spec-writer of a wave wrote it): that lot does not cover it, it stays a gap until the lead writes its exclusion or another done lot quotes it. (A justification written
 only in the report, or in a sheet with no back part, is not read: the lead removes the id from the lot or writes the exclusion.)
 
 `exclusions` is a key of the root of the file (`ref check` ignores it, as it ignores any unknown key). An exclusion without a
@@ -414,7 +414,7 @@ replaces** (`references.dir` is outside the repository): before it removes or re
 longer exists is then listed by this command).
 
 Exit codes: **0** every element is covered (`couverture complète : N éléments (n par un lot fait, k exclus avec leur raison)`), **1** at
-least one is not (the `✗` lines, then the count, **on the standard output**), **2** wrong call, unreadable file, a file that does not pass `ref check` or no plan. It launches no model and no system tool, reads the plan like `raf` does (`cadence.yaml` `plan:`) and the sheets under `orchestrate.spec.dir`, and writes nothing.
+least one is not (the `✗` lines, then the count, **on the standard output**), **2** wrong call, unreadable file, a file that does not pass `ref check` or no plan. It launches no model and no system tool, reads the plan like `raf` does (`cadence.yaml` `plan:`) and the sheets under `porte.spec.dir`, and writes nothing.
 
 ### Planning the coverage: the `reference-planner` agent
 
@@ -424,12 +424,11 @@ service, never « missing information »), what each depends on, the elements it
 no lot and writes no file; the lead creates the lots (`raf add "… exemple#texte-3 …"`) and writes the exclusions. Run
 `cadence ref coverage` again until it exits 0.
 
-### Briefs of a wave
+### Briefs of a wave (until 3.0.0)
 
-When the title, the goal or a note of a lot quotes ids of an inventory, `cadence orchestrate` puts them in two briefs (and in `--dry-run`): the
-**spec-writer** takes each into its sheet (the field, rule or state that shows it quotes the id in its `source`) and **justifies each element it does not
-take** (`<id> : <reason>` under « choix » of its report, and in `perimetre.hors_perimetre` when the sheet has a back part); the **ux-reviewer**
-checks each of them on the finished screen and reports a missing or different one as a finding naming its id. A small visible lot has no `ux` pass: its single `review-small` pass carries the same instruction and checks the ids on the finished screen. A lot that quotes no id has the same briefs as before.
+Until 3.0.0, when the title, the goal or a note of a lot quoted ids of an inventory, `cadence orchestrate` put them in two briefs: the
+**spec-writer** took each into its sheet and justified each element it did not take, and the **ux-reviewer** checked each of them on the
+finished screen. Those briefs left with the waves (L856): the lead now quotes the ids in the request of the `cadence run` and in the review brief.
 
 ## `cadence ref corpus <dossier> [--sans-rendu]`
 

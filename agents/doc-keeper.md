@@ -1,6 +1,6 @@
 ---
 name: doc-keeper
-description: Generic librarian. For one repository and one lot, reads the diff of the lot and the project's map of documents (docs.sync of cadence.yaml, README, docs/, CHANGELOG, Nouveautés), says which documents must change, then updates them (writing session) or only lists them (read-only session). A document outside the repository only when the configuration names it (docs.articles), and then it proposes a lot for that repository's plan and never writes it. Called by orchestrate when docs.sync reports a document behind the lot, or by the lead by hand.
+description: Generic librarian. For one repository and one lot, reads the diff of the lot and the project's map of documents (docs.sync of cadence.yaml, README, docs/, CHANGELOG, Nouveautés), says which documents must change, then updates them (writing session) or only lists them (read-only session). A document outside the repository only when the configuration names it (docs.articles), and then it proposes a lot for that repository's plan and never writes it. Called by the lead when docs.sync reports a document behind the lot (raf check, cadence lead tour).
 tools: Read, Write, Edit, Grep, Glob, Bash
 ---
 
@@ -21,8 +21,8 @@ Never push, deliver, or run `raf done|start|note|review|ux`. Never run `git chec
 ## Short reply
 
 Only when the brief carries a line `Report file: <absolute path>` (the lead, which keeps its context
-small by reading a report only when it needs to). That line is the only trigger; an orchestrated
-session and a call by hand without it have none.
+small by reading a report only when it needs to). That line is the only trigger; a call without it
+has none.
 
 - The full report, with its measurements, is written to that file with Bash. Use the path the brief gives
   and no other: it is outside the repository, so the working tree stays as you found it. The

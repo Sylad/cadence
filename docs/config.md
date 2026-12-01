@@ -140,7 +140,7 @@ during the run, the test step plays only the tests touched by the diff of the lo
 
 ```yaml
 run:
-  fastGate: true                               # derived from orchestrate.test « [npx ]vitest run[ options] » : vitest related --run [options] {files}
+  fastGate: true                               # derived from porte.test « [npx ]vitest run[ options] » : vitest related --run [options] {files}
   # or
   fastGate:
     command: npx jest --findRelatedTests {files} # any launcher that takes the touched files; {files} is required
@@ -265,7 +265,7 @@ The end of an integrated `cadence run` prints `revue conseillée : sonnet — 42
 of the `integre` state, read from `raf commits <lot> --revue`), and [`cadence lead tour`](lead.md#lead-tour) prints the same advice for each lot in
 progress whose commits wait for a review: one function, the same commits. A malformed key is
 refused when `cadence.yaml` is validated (`raf check`, `cadence config set`); the run and the tour then give no advice. This key is not
-`orchestrate.review`, which sets the review of an orchestrated wave.
+the former `orchestrate.review`, which set the review of a wave until 3.0.0.
 
 ## Short writing: `ecriture:`
 
@@ -279,10 +279,9 @@ Some projects require every comment, test name and documentation line in English
 `fr` or `en`; L791, issue #67) sets the language of the files cadence writes **into the project**. Without the key, or with `fr`,
 nothing changes. With `language: en`:
 
-- the step `accept` hands the session `templates/acceptation-runner.en.mjs`, the English runner template it copies into the project
-  (e.g. `tests/acceptation-runner.mjs`), with the same code and no French comment;
-- the step `spec` hands `templates/fiche.en.yaml` and `templates/fiche-back.en.yaml`, and the briefs of the spec writer and of the
-  acceptance writer ask for English rules, labels, planned test names (`R1 — empty state: …`) and test comments;
+- the package carries English templates: `templates/acceptation-runner.en.mjs` (the runner to copy into the project, e.g.
+  `tests/acceptation-runner.mjs`, same code, no French comment), `templates/fiche.en.yaml` and `templates/fiche-back.en.yaml`
+  (English rules, labels and planned test names, `R1 — empty state: …`); until 3.0.0 the `accept` and `spec` steps of a wave handed them;
 - the states of a screen sheet are `empty`, `loading`, `error` (all three required by `cadence spec check`) and `loaded`, so the sections
   of the mockup are `#etat-empty`… and `masque` belongs to a rule of the `empty` state; `cadence spec qa` reads the same names.
 

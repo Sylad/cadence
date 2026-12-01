@@ -180,9 +180,9 @@ the command is part of the identity, so pointing it at another ruleset is refuse
 ## Where it runs
 
 - **The gate of `cadence run`**: with an `analyse:` key, the gate plays `node <cadence>/scripts/analyse.mjs --contre <target>`
-  after `orchestrate.build` and before `orchestrate.test`; a red analysis goes back to the same session like any red gate,
+  after `porte.build` and before `porte.test`; a red analysis goes back to the same session like any red gate,
   with the violations named. A project with only `analyse:` and no build or test still has a gate. `cadence verify --gate`
-  and the waves of `cadence orchestrate` do not play it yet.
+  does not play it yet (nor did the waves, removed in 3.0.0).
 - **In the session of a `cadence run`** (L840): the session may run `cadence analyse` itself — without option, `--init`,
   `--contre <ref>`, `--outil <name>`, `--help` — so that an adoption lot no longer stops on a question; `--ecrire`, `--migrer`
   and every other cadence or raf command stay with the lead (hook `v2/hooks/cadence-permise.mjs`, which reads a redirection

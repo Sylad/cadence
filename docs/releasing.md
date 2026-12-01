@@ -39,7 +39,7 @@ Between the version commit and the gate it also prints a **provisional local tag
    `prepare` through `npm pack --dry-run`). Red: the release is refused with the step, its command and the end of its output, nothing written;
    the clone is removed either way. The lead no longer plays a clone step by hand. `.github/workflows/tests.yml` does the same on every
    push to `main`, from a fresh checkout.
-   With `orchestrate.gate.host` ([remote-gate.md](remote-gate.md)) the gate is played on another machine that receives only the commit
+   With `porte.gate.host` ([remote-gate.md](remote-gate.md)) the gate is played on another machine that receives only the commit
    (`refs/cadence-gate/<sha>`), so that host does not see the provisional tag and a test reading the latest tag passes there without checking
    anything; the command's fresh-clone replay, which does carry the tag, catches it.
 3. Run the plugin evaluation, `node scripts/eval-plugin.mjs npm run eval:plugin -- --trust-plugin` (billed, see [Evaluating the plugin](#evaluating-the-plugin-before-a-release)),
@@ -79,8 +79,8 @@ It computes the next `x.y.z` from `package.json` and writes it, **only the versi
 `package-lock.json` (the root and `packages[""]`), `.claude-plugin/plugin.json` and the `.claude-plugin/marketplace.json`
 plugin that carries the name of `plugin.json` (the other plugins of the marketplace keep their own version); a file that does
 not exist is skipped. In `CHANGELOG.md` the `## [Unreleased]` section becomes `## [x.y.z] - <date>` and **an empty
-`## [Unreleased]` is kept above it** (without it, the `CHANGELOG.md` union of the worktree mode of `cadence orchestrate`, L314,
-has nowhere to put the next lots' entries). In a repository that has a `changelog.d/` folder, cadence's own included, the section
+`## [Unreleased]` is kept above it** (without it, the `CHANGELOG.md` union of the worktree mode of the waves, L314 until 3.0.0,
+had nowhere to put the next lots' entries). In a repository that has a `changelog.d/` folder, cadence's own included, the section
 also gathers the **fragments** of that folder and the version commit removes them, see [CHANGELOG fragments](#changelog-fragments).
 
 ### CHANGELOG fragments
@@ -231,9 +231,8 @@ once with the long paragraph inserted at the wrong place of `docs/whats-new.md`.
 `evals/` holds an evaluation suite for the plugin itself, run by `claude plugin eval` (Claude Code 2.1.263 and later). Each case is
 a folder with a `prompt.md` and `graders/*.md`, and replays a trap found by hand: `raf-done-sans-revue` (`raf done` refused on a lot whose
 commits have no code review, with no `--force` to get round it), `deliver-sha` (`git push origin <sha>:main` then
-`cadence deliver --sha <sha>` for a pushed commit that is not `HEAD`), `orchestrate-id-avec-slash` (`maritime-atlas:Q4/accueil-4-ux12@haiku`
-keeps its `/`) and `livrer-sh-sans-bloc` (a `./livrer.sh` without a `deliver:` block in `cadence.yaml` is not
-run by `cadence deliver`). Every case also runs a **baseline without the plugin**, so the report gives the score of each arm and the
+`cadence deliver --sha <sha>` for a pushed commit that is not `HEAD`) and `livrer-sh-sans-bloc` (a `./livrer.sh` without a `deliver:` block in `cadence.yaml` is not
+run by `cadence deliver`); `orchestrate-id-avec-slash` was removed with the waves in 3.0.0 (L856). Every case also runs a **baseline without the plugin**, so the report gives the score of each arm and the
 difference: a trap the baseline already avoids proves nothing about the plugin. The cases are read-only questions (tools `Read`, `Glob`, `Grep`,
 `Skill`, no scaffold script), each graded by a regular expression and by a model-judged criterion.
 

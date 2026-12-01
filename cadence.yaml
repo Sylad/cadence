@@ -121,8 +121,6 @@ evals:
   # docs/concepts.md : citée par skills/lead, elle donne la réponse attendue par deliver-sha (git push origin <sha>:main && cadence deliver --sha <sha>).
   - paths: [skills/deliver/**, skills/lead/**, agents/livreur.md, docs/deliver.md, docs/lead.md, docs/skills.md, docs/concepts.md]
     cases: [deliver-sha, livrer-sh-sans-bloc]
-  - paths: [skills/orchestrate/**, skills/lead/**, docs/orchestrate.md, docs/lead.md, docs/skills.md]
-    cases: [orchestrate-id-avec-slash]
   - paths: [skills/session-start/**, skills/session-close/**, skills/lead/**, skills/deliver/**, agents/livreur.md, agents/code-reviewer.md, docs/raf.md, docs/lead.md, docs/skills.md]
     cases: [raf-done-sans-revue]
 

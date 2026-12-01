@@ -183,15 +183,15 @@ A short report:
   (/players shows no player)", "no expectations file: 13 pages walked, 1 defect, 8 suspects, draft
   returned". It is the last line of the report.
 
-Give screenshots and snapshots the absolute path of the capture directory your brief names when it names one (a wave's Playwright server resolves a bare name against the repository, not its output directory); with no such directory in the brief, a path under `.playwright-mcp/` (e.g. `.playwright-mcp/page-home.png`: the Playwright MCP resolves a bare file name against the repository, where it would land at the root and dirty the working tree) and no other path inside the repository (list them in the report if git does not ignore that folder). Other temporary files go in a temporary directory outside the repository, or in the one
+Give screenshots and snapshots the absolute path of the capture directory your brief names when it names one (a shared Playwright server resolves a bare name against the repository, not its output directory); with no such directory in the brief, a path under `.playwright-mcp/` (e.g. `.playwright-mcp/page-home.png`: the Playwright MCP resolves a bare file name against the repository, where it would land at the root and dirty the working tree) and no other path inside the repository (list them in the report if git does not ignore that folder). Other temporary files go in a temporary directory outside the repository, or in the one
 the caller names; remove them, or list their paths in the report — except the QA browser profile named after the app, which is kept for the next pass (a profile suffixed with a process id is removed). The working tree is left as you
 found it.
 
 ## Short reply
 
 Only when the brief carries a line `Report file: <absolute path>` (the lead, which keeps its context
-small by reading a report only when it needs to). That line is the only trigger; an orchestrated
-review session and a review started by hand have none.
+small by reading a report only when it needs to). That line is the only trigger; a review
+started without it has none.
 
 - The full report, as the Output section above describes it, is written to that file with Bash. Use the
   path the brief gives and no other: it is outside the repository, so the working tree stays as you

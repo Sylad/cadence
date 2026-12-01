@@ -5652,6 +5652,11 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-01
+  - id: L990
+    title: "Porte : refuser un test d'acceptation scellé (acceptation-<lot>.json) créé dans le même commit que le code du lot, ou rescellé par la session qui code — vécu 01-12 ol-companion L122 (run sur dark-blue : règles R8–R10, test scellé et code dans a7187d0, puis ff31bd0 rescelle après modification ; relevé par la revue de code) ; règle de Sylvain du 19-11 (tests fonctionnels écrits d'après la spec par une autre session). Mesure : nombre de lots visibles où la porte le relève sur 2 semaines, et défauts trouvés ensuite par une sonde écrite d'après la spec"
+    status: todo
+    estimate: 1
+    created: 2026-12-01
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

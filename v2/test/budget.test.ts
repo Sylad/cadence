@@ -190,6 +190,8 @@ describe('budget de lignes de v2/src (cause C4 de l\'échec du 07-11, R29)', () 
   // du premier rouge (premier-rouge.jsonl, complet.ts), sans ligne tassée.
   // Revue L987 : bench 2702 (+13), mesure 3501 : courtReel testable (DepsCourt, prevol.ts), « rien à rejouer » rend le code de la garde de publication
   // (rienARejouer, complet.ts), un court refusé noté dans premier-rouge.jsonl, sans ligne tassée.
+  // L988 : hooks 514 (+1), deliver 9 (-1, module absent de src/, total du noyau inchangé) : un mot à motif (*, ?, [) cité comme texte d'un interprète non
+  // shell n'est lu que par son préfixe littéral (regex JS d'un heredoc python du pré-vol du 01-12, lue « / » certain), sans ligne tassée.
   it('les totaux sont ceux de R29 : noyau 3000, mesure 3501 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987)', () => {
     expect(Object.keys(budget).sort()).toEqual(['mesure', 'noyau']);
     expect([budget.noyau.total, budget.mesure.total]).toEqual([3000, 3501]);

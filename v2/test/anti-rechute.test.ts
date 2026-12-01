@@ -144,7 +144,7 @@ const FLAGS_CLI: Record<string, string[]> = {
 const prefixe = (k: string) => (k.startsWith('src/bench/') || k === 'src/sequence/cli.ts' || k === 'src/cli.ts' ? 'bench' : 'cadence2'); // l'aide de cli.ts et le banc séquence décrivent les options de « bench »
 // Budgets de R29 : relever un total ou un module (même sous le total) est une violation ; le baisser est permis.
 const BUDGET_R29: Record<string, { total: number; modules: Record<string, number> }> = {
-  noyau: { total: 3000, modules: { plan: 350, accueil: 161, run: 1716, porte: 250, deliver: 10, hooks: 513 } }, // R32 : hooks, mécanisme du bras candidat ; issue #57 : run 455, run.ts détassé, messages gardés à toute fin ; L722 : run 466 (+11), le départ nomme les fichiers non commités de l'arbre principal (pas de ligne tassée)
+  noyau: { total: 3000, modules: { plan: 350, accueil: 161, run: 1716, porte: 250, deliver: 9, hooks: 514 } }, // R32 : hooks, mécanisme du bras candidat ; issue #57 : run 455, run.ts détassé, messages gardés à toute fin ; L722 : run 466 (+11), le départ nomme les fichiers non commités de l'arbre principal (pas de ligne tassée)
   // L723 : run 520, rebase seul quand la cible avance pendant la porte (conflit rendu à la session, porte rejouée, arbre principal sale nommé), sans ligne tassée
   // L723 (revue, M1) : run 539, un conflit de rebase résolu est ajouté à l'état (conflits, détail de fin) et au journal sans remplacer le rapport du travail, sans ligne tassée
   // L722 (revue r1) : run 532 (-7), la lecture des fichiers non commités vient de scripts/arbre-non-commite.mjs, partagée avec src (copie retirée de run.ts)
@@ -280,6 +280,8 @@ const BUDGET_R29: Record<string, { total: number; modules: Record<string, number
   // du premier rouge (premier-rouge.jsonl, complet.ts), sans ligne tassée.
   // Revue L987 : bench 2702 (+13), mesure 3501 : courtReel testable (DepsCourt), « rien à rejouer » rend le code de la garde (rienARejouer), un court
   // refusé noté dans premier-rouge.jsonl, sans ligne tassée.
+  // L988 : hooks 514 (+1), deliver 9 (-1, module absent de src/ ; total du noyau inchangé) : un mot à motif (*, ?, [) cité comme texte d'un interprète
+  // non shell n'est lu que par son préfixe littéral (regex JS d'un heredoc python du pré-vol du 01-12, lue « / » certain), sans ligne tassée.
 };
 function reglesBudget(f: Fichiers): string[] {
   const b = JSON.parse(f['budget.json']) as Record<string, { total: number; modules: Record<string, number> }>;
@@ -380,7 +382,7 @@ const mutations: [string, string, string, (t: string) => string][] = [
   ['C4', 'total noyau relevé', 'budget.json', remplace('"total": 3000', '"total": 3500')],
   ['C4', 'budget sequence relevé', 'budget.json', remplace('"sequence": 799', '"sequence": 900')],
   ['C4', 'budget plan relevé sous le total', 'budget.json', remplace('"plan": 350', '"plan": 1000')],
-  ['C4', 'budget hooks relevé (R32)', 'budget.json', remplace('"hooks": 513', '"hooks": 518')],
+  ['C4', 'budget hooks relevé (R32)', 'budget.json', remplace('"hooks": 514', '"hooks": 518')],
   ['C4', 'hooks déplacé dans la mesure', 'budget.json', (t) => t.replace('"deliver": 276, "hooks": 485', '"deliver": 276').replace('"sequence": 799', '"sequence": 799, "hooks": 485')],
   ['C4', 'module sans budget R29', 'budget.json', remplace('"bench": 2702', '"bench": 2702, "outil": 100')],
   ['C4', 'groupe de budget ajouté', 'budget.json', remplace(/\n}\s*$/, ',\n  "autre": { "total": 900, "modules": {} }\n}')],

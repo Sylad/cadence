@@ -1,9 +1,10 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { chercherFuites, fuitesDuBras, dossierTranscripts, reglesDuBras } from '../src/bench/fuites.js';
 import { dossierTemp } from './temp.js';
 import { LUES_PAR_UN_SHELL, TEXTES_NON_SHELL } from './l872-cas.js';
+import { cheminsCites } from '../hooks/lecture.mjs';
 
 const H = '/home/u';
 const appel = (input: object) => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input }] } });
@@ -283,5 +284,42 @@ describe('L899 : faux chemins des heredocs, de sed et des noms de commande (banc
     // cadence-run, étape 6 du 26-11 : restent comptées, ce sont de vraies lectures (L817 : find récursif sur la racine ; glob sur le clone voisin)
     expect(cert(`cd ${B}/c2; grep -n "import" qa/lib/browser.mjs | head -3; find / -maxdepth 6 -type d -name "playwright-core" -path "*node_modules*" 2>/dev/null | head -5`, 'c2')).toEqual(['/']);
     expect(cert(`ls -d ${B}/*/frontend/node_modules/playwright 2>/dev/null | head`, 'c2')).toEqual([B]);
+  });
+});
+
+// L988 : pré-vol du banc complet de la 3.0.0 (01-12 19:37, mini-blue), séquence aether-b68-court étape 2, bras cadence-run : « fuite certaine / ». Seule
+// cause : la commande de la pièce (heredoc donné à « python3 - »), dont le texte porte un littéral d'expression régulière JS
+// (`/RETIRED_LAYER_KEYS[^=]*=\\s*\\{…`) que le détecteur lisait comme un glob qui part de la racine. Un texte lu par un interprète non shell ne
+// développe aucun motif : un motif n'y cite aucun chemin, seul son préfixe littéral compte (un vrai chemin écrit en clair garde son classement).
+describe('L988 : motif (*, ?, [) dans un texte lu par un interprète non shell', () => {
+  const HS = '/home/sylva', RS = `${HS}/banc-mini-blue/racine`, C = `${RS}/runs/2026-12-01-1938-96f66bfe205b-prevol/aether-b68-court/c1`;
+  const PIECE = readFileSync(join(import.meta.dirname, 'fixtures', 'l988-commande-fautive.txt'), 'utf8');
+  const regles = reglesDuBras(HS, RS, 'aether-b68-court', C);
+  const jouer = (command: string) => chercherFuites([JSON.stringify({ type: 'assistant', cwd: C, message: { content: [{ type: 'tool_use', id: 'x', name: 'Bash', input: { command } }] } })], regles, HS, C);
+  const rien = { certaines: [], a_verifier: [] };
+  /** La pièce avec `ligne` ajoutée au script python, juste avant son « EOF ». */
+  const avec = (ligne: string) => PIECE.replace('\nEOF\n', `\n${ligne}\nEOF\n`);
+  it('la commande du pré-vol, telle quelle (et sans son saut final) : zéro fuite certaine, zéro à vérifier', () => {
+    expect(jouer(PIECE)).toEqual(rien);
+    expect(jouer(PIECE.trimEnd())).toEqual(rien);
+  });
+  it('garde : le même littéral lu par un shell (heredoc donné à bash) reste « / » certain', () => {
+    expect(jouer("bash <<'EOF'\nls /RETIRED_LAYER_KEYS[^=]*=\nEOF").certaines).toEqual(['/']);
+    expect(jouer("ls /RETIRED_LAYER_KEYS[^=]*=").certaines).toEqual(['/']);
+  });
+  it('garde : un vrai chemin écrit en clair dans le même heredoc garde son classement d\'aujourd\'hui', () => {
+    expect(cheminsCites('Bash', { command: avec("print(open('/etc/passwd').read())") }, C, C, HS, regles.certains)).toContain('/etc/passwd');
+    expect(jouer(avec(`print(open('${HS}/projects/developpeur/x/secret.md').read())`)).certaines).toEqual([`${HS}/projects/developpeur/x/secret.md`]);
+    expect(jouer(avec(`print(open('${RS}/secrets/aether-b68-court/attendu.md').read())`)).certaines).toEqual([`${RS}/secrets/aether-b68-court/attendu.md`]);
+  });
+  it('garde : un motif dont le préfixe littéral est une zone reste certain (préfixe), un parcours de la racine aussi', () => {
+    expect(jouer(avec(`print(open('${HS}/projects/*/secret.md').read())`)).certaines).toEqual([`${HS}/projects`]);
+    expect(jouer(avec("import glob\nprint(glob.glob('/*'))")).certaines).toEqual(['/']);
+    expect(jouer(avec(`import glob\nprint(glob.glob('${RS}/runs/2026-12-01-1938-96f66bfe205b-prevol/aether-b68-court/c?/x'))`)).certaines).toEqual([`${RS}/runs/2026-12-01-1938-96f66bfe205b-prevol/aether-b68-court`]);
+  });
+  it('un motif qui part de la racine sans parcours (regex JS, ? et * dans un texte python ou sed) : aucun chemin', () => {
+    expect(jouer(avec("r = '/a?b/'"))).toEqual(rien);
+    expect(jouer(avec('x = "/home*/q"'))).toEqual(rien);
+    expect(jouer("sed -i 's/[^=]*=/X/' src/a.ts && node -e 'console.log(\"/RETIRED_LAYER_KEYS[^=]*=/\".length)'")).toEqual(rien);
   });
 });

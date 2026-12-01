@@ -253,14 +253,15 @@ const GARDE = /globstar|\bzsh\b|recursive\s*=\s*True|\|\s*(ba|da|k)?sh\b|\bsyste
 const BARRE = /\/\**(?![\w.~$/*-])/g;
 /** L899 : spécificateur d'import TS ou JS cité comme texte (`from '../../services/x'`) : un nom de module, pas un fichier que la commande ouvre. */
 const IMPORT = /(?<=\bfrom\s+|\bimport\s*\(\s*|\brequire\s*\(\s*)(['"])[^'"\n]*\1/g;
-/** L899 : « '/' » seul dans une ligne qui parcourt des dossiers (os.walk('/'), glob('/*'), Path('/').iterdir()) reste lu. */
+/** L899 : « '/' » seul dans une ligne qui parcourt des dossiers (os.walk('/'), glob('/*'), Path('/').iterdir()) reste lu ; L988 : ailleurs, un mot à motif (*, ?, [) cité comme texte n'est lu que par son préfixe littéral (regex JS « /K[^=]*= » : rien). */
 const PARCOURT = /\b(walk|listdir|scandir|iterdir|r?glob|iglob|readdirSync|readdir|opendir|chdir|Path)\s*\(/;
 const ligneDe = (t, i) => t.slice(t.lastIndexOf('\n', i - 1) + 1, (t.indexOf('\n', i) + 1 || t.length + 1) - 1);
 function sansCommentaires(t) {
   if (GARDE.test(t)) return t;
   const dans = cites(t), blanc = (m) => ' '.repeat(m.length);
   return t.replace(COMMENTAIRE, (m, _q, i) => (dans[i] ? blanc(m) : m)).replace(IMPORT, (m, _q, i) => (dans[i] ? blanc(m) : m))
-    .replace(BARRE, (m, i) => (dans[i] && !(/['"]/.test(t[i - 1] ?? '') && t[i - 1] === t[i + m.length] && PARCOURT.test(ligneDe(t, i))) ? blanc(m) : m));
+    .replace(BARRE, (m, i) => (dans[i] && !(/['"]/.test(t[i - 1] ?? '') && t[i - 1] === t[i + m.length] && PARCOURT.test(ligneDe(t, i))) ? blanc(m) : m))
+    .replace(/[^\s'"`&<>(){}=;|]*[*?[][^\s'"`&<>(){}=;|]*/g, (m, i) => (dans[i] && !PARCOURT.test(ligneDe(t, i)) ? m.replace(/(^|\/)[^/]*[*?[].*$/, blanc) : m));
 }
 
 /** Chemins absolus (globs gardés) que LIT un appel d'outil : ses champs de chemin (file_path, path, notebook_path ; le motif d'un Glob, depuis son

@@ -1,0 +1,34 @@
+cd /home/sylva/banc-mini-blue/racine/runs/2026-12-01-1938-96f66bfe205b-prevol/aether-b68-court/c1/frontend; python3 - <<'EOF'
+p='src/app/models/display-profile.model.ts'; s=open(p).read()
+anchor="/** Clés d'un groupe livré et de ses sous-sections (ordre du menu). */"
+s=s.replace(anchor,"""/**
+ * D-2 (01/12/2026) — couches sans ligne de menu propre, hébergées dans la ligne d'une autre
+ * (clé → ligne hôte) ; miroir de `RETIRED_LAYER_KEYS` de l'API, qui les écarte des profils
+ * enregistrés avant leur retrait. Ce ne sont pas des sous-couches (`SUB_LAYER_PARENT`) : elles
+ * gardent leur couche GeoServer et leurs validités propres.
+ *  - `pressureCentresData` : rendu « suivis » des centres de pression, sous-case « Centres de
+ *    pression » de la ligne Pression (les centres vont avec les isobares — remarque de Sylvain).
+ */
+export const HOSTED_LAYER_KEYS: Readonly<Record<string, string>> = {
+  pressureCentresData: 'pressureMsl',
+};
+
+"""+anchor,1)
+open(p,'w').write(s)
+p='src/app/models/display-profile.model.spec.ts'; s=open(p).read()
+s=s.replace("const rasterMenu = Object.keys(RASTER_LAYERS).filter((k) => !SUB_LAYER_KEYS.includes(k));","const rasterMenu = Object.keys(RASTER_LAYERS).filter((k) => !SUB_LAYER_KEYS.includes(k) && !(k in HOSTED_LAYER_KEYS));",1)
+s=s.replace("    expect(new Set(MENU_LAYER_KEYS).size).toBe(MENU_LAYER_KEYS.length);\n  });","""    expect(new Set(MENU_LAYER_KEYS).size).toBe(MENU_LAYER_KEYS.length);
+    // D-2 — une couche hébergée n'a pas de ligne à elle, et sa ligne hôte est bien au menu.
+    for (const [k, host] of Object.entries(HOSTED_LAYER_KEYS)) { expect(MENU_LAYER_KEYS).not.toContain(k); expect(MENU_LAYER_KEYS).toContain(host); }
+  });
+
+  it('D-2 — les couches hébergées sont exactement les clés retirées de l’API', () => {
+    const p = join(__dirname, '..', '..', '..', '..', 'services', 'api', 'src', 'display-profiles', 'catalog.ts');
+    if (!existsSync(p)) return;
+    const block = /RETIRED_LAYER_KEYS[^=]*=\\s*\\{([^}]*)\\}/.exec(readFileSync(p, 'utf8'))?.[1] ?? '';
+    const api = Object.fromEntries([...block.matchAll(/(\\w+):\\s*'(\\w+)'/g)].map((m) => [m[1], m[2]]));
+    expect(api).toEqual(HOSTED_LAYER_KEYS);
+  });""",1)
+open(p,'w').write(s)
+EOF
+sed -n 1,20p src/app/models/display-profile.model.spec.ts | grep -n import

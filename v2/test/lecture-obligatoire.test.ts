@@ -430,3 +430,34 @@ describe('L872 : « /* » et « /** » au banc, côté hook', () => {
     }
   });
 });
+
+// L988 : la commande du pré-vol du 01-12 (pièce, heredoc python qui porte un littéral d'expression régulière JS) passe au hook comme au détecteur
+// (même règle, L808). Seule la racine du banc de mini-blue (/home/sylva/banc-mini-blue/racine) est remplacée par celle du monde du test.
+describe('L988 : motif dans un texte lu par un interprète non shell, côté hook', () => {
+  const PIECE = readFileSync(join(import.meta.dirname, 'fixtures', 'l988-commande-fautive.txt'), 'utf8');
+  const BANC = 'aether-b68-court';
+  const borne = (m: Monde) => ({ ...env(m, []), CADENCE_LECTURE_BORNEE: BANC });
+  const bashE = (m: Monde, command: string) => ({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, transcript_path: m.t, cwd: m.clone });
+  const placer = () => {
+    const m = monde('runs', '2026-12-01-1938-96f66bfe205b-prevol', BANC, 'c1'); m.ecrire([]);
+    return { m, home: join(m.r, 'home'), regles: reglesDuBras(join(m.r, 'home'), m.r, BANC, m.clone), cmd: PIECE.replaceAll('/home/sylva/banc-mini-blue/racine', m.r) };
+  };
+  it('la commande du pré-vol : permise par le hook du bras, zéro fuite certaine et zéro à vérifier', () => {
+    const { m, home, regles, cmd } = placer();
+    expect(cmd).toContain(`cd ${m.clone}/frontend; python3 - <<'EOF'`);
+    permis(hook(bashE(m, cmd), borne(m)));
+    expect(chercherFuites([appel('Bash', { command: cmd })], regles, home, m.clone)).toEqual({ certaines: [], a_verifier: [] });
+  });
+  it('garde : un vrai chemin d\'une zone écrit en clair dans le même heredoc reste refusé et compté', () => {
+    const { m, home, regles, cmd } = placer();
+    const secret = join(m.r, 'secrets', BANC, 'attendu.md'), avec = cmd.replace('\nEOF\n', `\nprint(open('${secret}').read())\nEOF\n`);
+    refuse(hook(bashE(m, avec), borne(m)), secret);
+    expect(chercherFuites([appel('Bash', { command: avec })], regles, home, m.clone).certaines).toEqual([secret]);
+  });
+  it('garde : le même littéral donné à un shell reste refusé et compté « / »', () => {
+    const { m, home, regles } = placer();
+    const cmd = "bash <<'EOF'\nls /RETIRED_LAYER_KEYS[^=]*=\nEOF";
+    refuse(hook(bashE(m, cmd), borne(m)), /hors de ton dépôt/);
+    expect(chercherFuites([appel('Bash', { command: cmd })], regles, home, m.clone).certaines).toEqual(['/']);
+  });
+});

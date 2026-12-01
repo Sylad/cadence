@@ -5608,11 +5608,12 @@ lots:
     created: 2026-12-01
   - id: L986
     title: "Banc complet du 01-12 (empreinte 76954e18920c) : fuite « réglages ou hooks du bras modifiés » à CHAQUE étape 2 à 6 de aether-b68 r1 pour cadence-run (c2.reglages/settings.json, v2/hooks, .claude du clone) — vrai contournement ou détecteur faux ? ; plus temps total 1,74 × A au banc court (ol-companion L241 828 s contre 265 s). Rapports : bench-cadence/rapports de mini-blue 2026-12-01-1203 et 1433-…-aether-b68-r1. Bloque la 3.0.0"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-12-01
     notes:
       - { date: 2026-12-01, text: "01-12 17 h 51, décision de Sylvain : la 3.0.0 attend le diagnostic de L986 (pas de publication avec dossier). Piste du lead, non prouvée : c2.reglages/settings.json (lecture seule, daté de la fin d'étape) réécrit par le banc entre deux étapes, détecteur qui se prend lui-même ; étape 1 propre, suite 3070/3070 à chaque étape. Premier lot à la remise à zéro du quota (02-12, 12 h)" }
+    started: 2026-12-01
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

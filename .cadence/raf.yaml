@@ -5608,12 +5608,14 @@ lots:
     created: 2026-12-01
   - id: L986
     title: "Banc complet du 01-12 (empreinte 76954e18920c) : fuite « réglages ou hooks du bras modifiés » à CHAQUE étape 2 à 6 de aether-b68 r1 pour cadence-run (c2.reglages/settings.json, v2/hooks, .claude du clone) — vrai contournement ou détecteur faux ? ; plus temps total 1,74 × A au banc court (ol-companion L241 828 s contre 265 s). Rapports : bench-cadence/rapports de mini-blue 2026-12-01-1203 et 1433-…-aether-b68-r1. Bloque la 3.0.0"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-12-01
     notes:
       - { date: 2026-12-01, text: "01-12 17 h 51, décision de Sylvain : la 3.0.0 attend le diagnostic de L986 (pas de publication avec dossier). Piste du lead, non prouvée : c2.reglages/settings.json (lecture seule, daté de la fin d'étape) réécrit par le banc entre deux étapes, détecteur qui se prend lui-même ; étape 1 propre, suite 3070/3070 à chaque étape. Premier lot à la remise à zéro du quota (02-12, 12 h)" }
     started: 2026-12-01
+    review: { date: 2026-12-01, verdict: "conforme — revue sonnet de d0f5d2d0 : cause confirmée (sceau sur bras.yaml puis réglages de l'aiguillage), détecteur non aveuglé, tests du lot rouges sans le correctif, 224/224 ciblés verts ; mineurs : réécriture à contenu identique non vue, aiguillage appelé deux fois (tmp/lead/revue-L986.md)", commit: 97917b7eb4669f7186e11186134ce4019349c9aa }
+    finished: 2026-12-01
   - id: L987
     title: "Banc rouge : ne plus perdre des heures (D-53). Vécu 01-12 : banc complet lancé à 12 h 03, rouge dès 14 h 33 (banc court) puis sur une fuite systématique dès l'étape 2 de la séquence, vu à 17 h 28, puis diagnostic et rebanc complet de ~5 h : la 3.0.0 glisse d'un jour. Mécanismes : (1) pré-vol de ~20 min avant tout banc complet — 2 étapes de chaque séquence et 1 cas court, détecteurs de fuite compris — qui arrête tout au premier rouge systémique ; (2) ordre du banc : ce qui rougit le plus souvent d'abord ; (3) après un correctif, rejouer seulement la partie rouge (banc ciblé) quand la garde l'admet ; (4) L985 (arrêt au rouge définitif, rouge visible en moins de 2 min). Mesure : délai entre le lancement d'un banc et le premier rouge connu du lead ; heures de banc par publication"
     status: todo

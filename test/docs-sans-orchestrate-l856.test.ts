@@ -45,7 +45,7 @@ function sentences(text: string): string[] {
 }
 
 const docsDir = join(root, 'docs');
-const PAST = /until 3\.0\.0|before 3\.0\.0|in 3\.0\.0|since 3\.0\.0|removed|retired|former|\bold\b|used to|left with|no longer/i;
+const PAST = /until 3\.0\.0|before 3\.0\.0|in 3\.0\.0|since 3\.0\.0|removed|retired|former|\bold\b|used to|left with|no longer|\bany ?more\b/i;
 
 /** Ce qu'une phrase ne cite qu'au passé ; le nom renvoyé dit pourquoi. */
 function citations(s: string): string[] {
@@ -56,7 +56,9 @@ function citations(s: string): string[] {
   // l'orchestrateur des vagues (« the orchestrator », « the orchestrated `ux` step ») ; `cadence suivant`, « minimal orchestrator », reste
   if (/(?<!minimal )\borchestrat(?:or|ed)\b/i.test(s)) found.push('orchestrator');
   // une vague qui agit (« a wave holds the repository », « the server the wave started ») ; ses journaux, encore lus, ne sont pas visés
-  if (/\b(?:a|the) wave (?:holds|keeps|starts|started|launches|launched|runs|writes|plays|says|asks|hands)\b/i.test(s)) found.push('wave');
+  if (/\b(?:a|the) wave (?:holds|keeps|starts|started|launches|launched|runs|writes|plays|says|asks|hands|lays|renders)\b/i.test(s)) found.push('wave');
+  // L979 r1 : la vague comme cadre ou acteur d'aujourd'hui (« ready in a wave », « wave or not », « cited everywhere (deliver, the wave) »)
+  if (/\bin a wave\b|\bwave or not\b|,\s*(?:and |or )?(?:a|the) waves?\)/i.test(s)) found.push('wave');
   // `orchestrate.<clé>` : sauf dans une phrase qui parle du renommage en `porte` (l'ancien nom est encore lu, L855)
   if (/\borchestrate\.[a-zA-Z<]/.test(s) && !/\bporte\b|porte[.:]/.test(s)) found.push('orchestrate.<clé>');
   for (const m of s.matchAll(/(?:docs\/)?(orchestrate[\w-]*\.md)/g)) {
@@ -101,6 +103,22 @@ describe('pages sans vague au présent (L856)', () => {
     expect(citations('nothing moves: a wave holds the repository')).toEqual(['wave']);
     expect(citations('the Playwright MCP server the wave started')).toEqual(['wave']);
     expect(citations('a wave journal is read')).toEqual([]);
+    // L979 r1 : les tournures que la liste de verbes ratait (revue r1, constat 3), au présent puis au passé
+    for (const [present, past] of [
+      ['a lot with an open gap does not end ready in a wave.', 'until 3.0.0 a lot with an open gap did not end ready in a wave.'],
+      ['those in progress first (`doing`, or in a wave being implemented, reviewed or ready)', 'until 3.0.0 a lot in a wave took the wave\'s state'],
+      ['the untracked symbolic links a wave lays in its worktree are not counted.', 'the waves laid some in their worktree until 3.0.0.'],
+      ['so declare the file to have it cited everywhere (deliver, the wave).', 'a `pre-push` left by a wave of an older version is replaced.'],
+      ['calls `raf hook pre-push` on every push, wave or not;', 'since no program commits in a wave any more.'],
+      ['a wave renders every brief from the copy of the tool frozen when it is created', 'a wave rendered every brief from the copy of the tool frozen when it was created'],
+    ]) {
+      expect(citations(present).length > 0 && !PAST.test(present), present).toBe(true);
+      expect(citations(past).length > 0 && !PAST.test(past), past).toBe(false);
+    }
+    // l'historique encore lu n'est pas visé : ses journaux, ses dossiers, la liste des sources d'une commande
+    for (const s of ['reads, from the folder (default: the current one), the wave journals', 'measures how often a wave has to correct itself', 'the creation date of the wave, not the start of a lot']) {
+      expect(citations(s), s).toEqual([]);
+    }
     for (const s of ['Until 3.0.0 `cadence orchestrate` chained the steps.', 'The waves of `cadence orchestrate` were removed.']) {
       expect(citations(s).length > 0 && !PAST.test(s)).toBe(false);
     }

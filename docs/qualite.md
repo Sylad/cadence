@@ -102,7 +102,7 @@ anything, and the ratchet closes them:
   touches only config files, tests (`test/`, `*.test.*`, `*.spec.*`) and the usual bookkeeping (`qualite-baseline.json`,
   `CHANGELOG.md`, `docs/`, `.cadence/`, and in `changelog.d/` its own fragment only: `changelog.d/<lot>.md`, or `<lot>` with
   `/` written `__` — L770); any other file is refused by name, the fragment of another lot or `changelog.d/README.md` included — committed, modified or new and not ignored,
-  a rename counted on both of its paths; the untracked symbolic links a wave lays in its worktree are not counted. Every other measure of the ratchet (findings, directives, the baseline that cannot go up) still judges it.
+  a rename counted on both of its paths; untracked symbolic links are not counted (the waves laid some in their worktree until 3.0.0). Every other measure of the ratchet (findings, directives, the baseline that cannot go up) still judges it.
   **At the integration gate** (L613) the branch carries no lot name, so the config lots are recognised by their commits instead:
   a changed config is accepted when every commit since the start that touches it cites, in its scope (`feat(L586): …`,
   `feat(L1,L2): …`), only lots the plan at the start declares `config: true`. A config that one commit of a code lot (or of an

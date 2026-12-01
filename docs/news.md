@@ -155,7 +155,7 @@ A commit of type `refactor` (`refactor(L7): …`, no `!`) is left out of that re
 
 In a lot that holds such a refactor, the correction commits written after it (`fix`, `test`, `chore`, `style`, no `!`, no `BREAKING CHANGE:` footer) are left out too (L542) when their diff only touches test files, comments (`//`, `/* … */`, JSDoc ` * …` lines), blank lines and one-line `import … from` lines, or only adds or removes `export` before a declaration: the lot's whole diff then changes no command, key, output or public export. A fix that changes any other line of a source file, a fix written before the refactor, a `feat`, or a lot with no refactor commit is still read; an import split over several lines, or a ` * …;` line (a multiplication), counts as code (the safe side).
 
-A gap is closed by writing the document, or **acknowledged** when the documents really stay true: `raf docs-ok <lot> --reason "why"` (L317; the reason is required) writes a dated `docs_ok:` key on the lot, which `raf check` and `cadence lead tour` both read. There is no silent third way: a lot with an open gap does not end ready in a wave.
+A gap is closed by writing the document, or **acknowledged** when the documents really stay true: `raf docs-ok <lot> --reason "why"` (L317; the reason is required) writes a dated `docs_ok:` key on the lot, which `raf check` and `cadence lead tour` both read. There is no silent third way: until 3.0.0 a lot with an open gap did not end ready in a wave, and today `raf check` and the tour keep showing the gap until it is closed or acknowledged.
 
 ### The librarian: `doc-keeper`
 

@@ -5424,6 +5424,7 @@ lots:
     estimate: 1
     created: 2026-11-30
     started: 2026-12-01
+    review: { date: 2026-12-01, verdict: "non conforme : 2 majeurs (branche sans /proc non testée, refus du chemin L923 avancerSurDerives qui ne nomme pas le verrou) — rapport tmp/lead/revue-L966.md", commit: null }
   - id: L967
     title: "Banc : la référence A a lancé « find / -name axe.min.js » (banc mécanique du 30-11 08:34, 7-ol-companion-L160) ; fuite « / » certaine → banc ROUGE alors que cadence-run n'avait aucune fuite, publication 2.0.22 bloquée et 30 min de banc à rejouer. Le hook des bras refuse une recherche qui part de / ou de ~ (find, rg, grep -r, ls -R) avec le chemin à utiliser, comme pour les écritures hors clone. Mesure : aucun banc rouge pour une recherche de la référence hors de son clone"
     status: todo

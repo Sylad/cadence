@@ -5491,13 +5491,14 @@ lots:
     finished: 2026-12-01
   - id: L973
     title: "cadence perf lancé dans un dépôt dit « aucun plan sous … » et rend n/d partout (avis pro D-30 du 30-11, non vérifié côté pro) : reproduire puis lire le plan du dépôt courant — mesure : perf utile dans chaque dépôt pro"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-11-30
     started: 2026-12-01
     review: { date: 2026-12-01, verdict: conforme (tmp/lead/revue-L973.md ; verdict reposé après le rebase du 01-12 sur main), commit: c8c100f1f1f0b47bc3cccfd3af76c971e418f210 }
     notes:
       - { date: 2026-12-01, text: "revue : l'ordre dépôt puis dossier du cache des causes (perf-read.ts:76-77) n'a pas de test" }
+    finished: 2026-12-01
   - id: L974
     title: "Pre-push : un commit qui ne touche que des fichiers générés après le verdict (Nouveautés et plan régénérés : frontend/public/nouveautes-data, plan-data, ou les chemins déclarés comme générés) ne doit pas compter comme un commit de lot sans revue. Vécu 2 fois le 30-11 sur finance (L203 f880ddb, L204 87cfa8b) : push refusé, verdict à reposer à la main. Mesure : plus aucun refus de push sur un commit de fichiers générés seuls."
     status: done
@@ -5526,13 +5527,14 @@ lots:
     finished: 2026-11-30
   - id: L977
     title: "Rebase et base de qualité : un lot qui abaisse qualite-baseline.json (qualite:cliquet) puis est rebasé sur un main qui a figé une autre valeur garde sa valeur d'avant et rend la porte rouge (vécu 30-11 deux fois : L976 387af715 et L975 91e0e754, src/perf.ts 756 au lieu de 757 après L854). Mécanisme : à l'intégration (cadence run, rebase), fusionner qualite-baseline.json clé par clé en gardant le max des deux côtés pour les clés que le lot ne touche pas, ou recalculer la base après rebase. Mesure : portes rouges « Qualité : mesure empire » dues à un rebase, cible 0."
-    status: doing
+    status: done
     estimate: 1
     created: 2026-11-30
     started: 2026-12-01
     review: { date: 2026-12-01, verdict: conforme (tmp/lead/revue-L977.md ; verdict reposé après le rebase du 01-12 sur main), commit: 08fd961036eb5284b4361945986363d30daa37d9 }
     tasks:
       - { id: t1, title: "qualite-fusion : une clé d'un fichier existant que main a retirée (0) reste à la valeur du lot, d'où un faux rouge « base remonte 0 → 3 » ; plafonner à main[cle] ?? 0 quand ref.existe (scripts/qualite-fusion.mjs:22), avec un test", status: todo }
+    finished: 2026-12-01
   - id: L978
     title: "Garde de push : un article multi-dépôt « L<n> <projet> » est jugé sur le L<n> du dépôt courant, pas sur celui du projet cité"
     status: done

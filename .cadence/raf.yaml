@@ -5603,11 +5603,12 @@ lots:
       - { date: 2026-12-01, text: "01-12 12 h 40 : revue conforme après 1 correction (doc), garde du cat non trompable (33 commandes) ; branche dark-blue/L983 (b7309948) gardée hors main jusqu'à la 3.0.0 (touche v2/), puis correction doc et intégration" }
   - id: L984
     title: "Copie en service périmée sans alerte : vécu 01-12, le cadence et le raf du PATH de Big-Blue (~/.local/share/cadence/service, mise en service L195) étaient restés en 2.0.18 depuis le 24-11 alors que 2.0.22 était publiée ; tous les runs et gestes du lead tournaient sans L923 (refus-integration de warhammer L141 sur plan.json, 34 min de run rendu). npm run service refuse tout sha qui a des lots non clos dessous (L968, L945…), donc la copie ne suit jamais. Avec le retrait des vagues (3.0.0), la copie figée n'a plus d'objet : la retirer (le PATH prend le paquet npm publié, comme le compte pro), ou lead tour et session start disent ⚠ quand la version en service est en retard sur la dernière publiée. Mesure : version lancée = dernière publiée, à chaque tour"
-    status: doing
+    status: done
     estimate: 0.5
     created: 2026-12-01
     started: 2026-12-01
-    review: { date: 2026-12-01, verdict: "not compliant: 2 majeurs — preuve « tag annoté » contournable, tag léger vérifié par version et non par commit (tmp/lead/revue-L984-2.md)", commit: 830798ad8bfc9534df4b2a0f833ff39c6d152680 }
+    review: { date: 2026-12-01, verdict: "compliant (3e revue, tmp/lead/revue-L984-3.md) : majeurs de la revue 2 réglés, 66/66 tests ciblés, qualité rien n'empire", commit: 5ab9e55e7fbfc97b91524fb682714a22ed907576 }
+    finished: 2026-12-01
   - id: L985
     title: "Banc : arrêter un banc complet dès que son verdict ne peut plus être vert, et faire dire ROUGE tout de suite par banc-mini-blue.sh etat/attendre (vécu 01-12 : court rouge à 14 h 33, séquence r1 rouge vers 17 h, vu à 17 h 28 seulement ; ~3 h et ~2 h de quota perdues). Mesure : aucun banc qui continue après un rouge définitif ; le lead voit un rouge en moins de 2 min"
     status: done

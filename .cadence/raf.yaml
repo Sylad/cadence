@@ -5501,9 +5501,10 @@ lots:
     finished: 2026-11-30
   - id: L977
     title: "Rebase et base de qualité : un lot qui abaisse qualite-baseline.json (qualite:cliquet) puis est rebasé sur un main qui a figé une autre valeur garde sa valeur d'avant et rend la porte rouge (vécu 30-11 deux fois : L976 387af715 et L975 91e0e754, src/perf.ts 756 au lieu de 757 après L854). Mécanisme : à l'intégration (cadence run, rebase), fusionner qualite-baseline.json clé par clé en gardant le max des deux côtés pour les clés que le lot ne touche pas, ou recalculer la base après rebase. Mesure : portes rouges « Qualité : mesure empire » dues à un rebase, cible 0."
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-11-30
+    started: 2026-12-01
   - id: L978
     title: "Garde de push : un article multi-dépôt « L<n> <projet> » est jugé sur le L<n> du dépôt courant, pas sur celui du projet cité"
     status: done

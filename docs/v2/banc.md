@@ -80,6 +80,18 @@ Règle du bilan, rouge par rouge (critère d'un passage) : temps sous la charge 
 
 Ce qu'on mesure pour savoir si la règle marche : le nombre de bancs mécaniques rouges en temps dont la charge de départ dépasse le nombre de cœurs, et le nombre de passages forcés (`malgre_charge` dans `historique.jsonl`) ; cible : aucun banc perdu par la charge.
 
+## Arrêt au premier rouge définitif (L985)
+
+Vécu du 01-12 : sur mini-blue, le court du banc complet est rouge à 14 h 33, la séquence suivante joue jusqu'à sa répétition 1 rouge vers 17 h, et personne ne le voit avant 17 h 28 ; le banc est arrêté à la main. « On perd des heures et des heures pour rien. »
+
+- **La règle.** La garde (`gardeEnQuatreRegles`, règle 4) ne publie qu'avec le dernier court de l'empreinte vert et, pour chaque séquence, toutes les répétitions de son dernier run vertes (`seqOk`). Dans un banc complet, qui ne joue le court qu'une fois et chaque séquence en un run : un court rouge ou non mesurable (code 1 ou 3), une répétition rouge ou non terminée, une séquence refusée (code 2) rendent son verdict définitivement rouge.
+- **Ce qui s'arrête.** Dès ce rouge, `bench complet` ne lance plus rien : ni les répétitions restantes de la séquence (il la lance avec `--arret-au-rouge`), ni les séquences suivantes. Une ligne « SAUTÉ — » le dit, dans la sortie du banc (`run.log` sur mini-blue) : `SAUTÉ — séquence s1 : répétition 2/2 non jouée, la répétition 1 est rouge : le run ne peut plus être vert`, puis `SAUTÉ — banc complet arrêté, verdict définitivement rouge (court rouge) : séquences non jouées : s1, s2`. `statut` tourne quand même (alerte de la garde) ; code 1.
+- **Ce que ça coûte.** Une séquence jamais jouée sur l'empreinte devra l'être au prochain banc complet, comme toutes les autres : un court rouge par bruit, rejoué vert seul, ne publie donc plus sans les séquences. Le banc complet suit une version corrigée, qui change d'empreinte et rejoue tout de toute façon.
+- **Hors du banc complet**, `bench sequence` joue toujours toutes ses répétitions, sauf avec `--arret-au-rouge` ; le banc ciblé est inchangé (une répétition par séquence).
+- **Le voir.** `banc-mini-blue.sh etat` et `attendre` montrent la ligne rouge dès qu'elle est écrite (section « Banc sur mini-blue »).
+
+Mesure : aucun banc complet qui continue après un rouge définitif (dans `run.log`, aucune ligne de séquence après une ligne « SAUTÉ — banc complet arrêté ») ; le lead voit un rouge en moins de 2 min (sondage d'`attendre` chaque minute). Tests : `v2/test/garde-proportionnee-l730.test.ts` (un court rouge ne lance aucune séquence), `v2/test/sequence-cli.test.ts` (`--arret-au-rouge`), `v2/test/banc-mini-blue-rouge-l985.test.ts` (`etat` affiche la ligne ROUGE, `attendre` sort 7).
+
 ## Banc complet seulement avant une publication (L975)
 
 Vécu du 30-11 (demande D-52) : sur 120 h, le banc a pris 29 % du quota (570 $ sur 1 950 $) : le banc complet du samedi, plus un banc mécanique (136 à 162 $ le passage, D-45) à chaque changement de v2 et avant chaque publication. Décision de Sylvain du 30-11 (« on suit tes propositions ») : banc complet seulement avant une publication, banc court ciblé sinon.
@@ -233,7 +245,7 @@ La racine est `~/bench-cadence` (ou `$BENCH_ROOT`).
 | `cadence2 bench court` | bancs 1, 3 et 7 l'un après l'autre (`--paralleles` > 1 refusé), avec juges : la première moitié du banc complet |
 | `cadence2 bench bruit [--bancs 3,7]` | passage A contre A (`A` et son jumeau `A-bis`), sans juge, un banc après l'autre, sur les bancs donnés ou, sans `--bancs`, ceux du court à remesurer (L738) ; n'écrit pas dans l'historique de la garde ; code 0 si chaque banc a mesuré son écart (ou rien à remesurer), 1 sinon, 2 si refusé |
 | `cadence2 bench cible [--depuis ref] [--liste] [--juge m]` | le banc ciblé (L975) : les séquences que touche le diff de v2/ depuis `ref` (défaut : la dernière publication), une répétition chacune, `cadence-run` contre `A` ; `--liste` les nomme sans les jouer ; un v2/dist périmé est construit d'abord, comme au banc complet ; code 0 rien à mesurer ou tout vert, 1 une séquence rouge, 2 refusé |
-| `cadence2 bench complet [--sequences id1,id2] [--juge m]` | le banc complet, avant une publication seulement (L730, L975 ; `--sequences` seul ne publie pas, la garde exige toutes les séquences) : d'abord `bruit` sur les bancs à remesurer s'il y en a (L738), puis `court`, puis chaque séquence de `~/bench-cadence/sequences/` (ou celles de `--sequences`) en deux répétitions, `cadence-run` contre `A`, puis `statut` ; un court rouge n'arrête pas les séquences, un court refusé (code 2) arrête tout ; code 0 seulement si tout est vert |
+| `cadence2 bench complet [--sequences id1,id2] [--juge m]` | le banc complet, avant une publication seulement (L730, L975 ; `--sequences` seul ne publie pas, la garde exige toutes les séquences) : d'abord `bruit` sur les bancs à remesurer s'il y en a (L738), puis `court`, puis chaque séquence de `~/bench-cadence/sequences/` (ou celles de `--sequences`) en deux répétitions, `cadence-run` contre `A`, puis `statut` ; il s'arrête dès que son verdict ne peut plus être vert (L985, section « Arrêt au premier rouge définitif »), un court refusé (code 2) arrête tout ; code 0 seulement si tout est vert |
 | `cadence2 bench hebdo` | tous les bancs, avec juges, l'un après l'autre (plus de 5 h le 13-11) ; le samedi ne le lance plus |
 | `cadence2 bench lancer --bancs 1,4` | les bancs choisis |
 | `cadence2 bench statut` | dernier passage, publication permise ou non (avec la commande du banc complet si elle est refusée, L975), lignes ⚠ : alerte du banc complet (bancs rouges à rejouer et leurs commandes), banc complet ou ciblé non joué, aucun banc frais ; toujours code 0 |
@@ -301,8 +313,8 @@ Vécu du 26-11 (D-39, D-40) : le banc court a duré 2 h sous la charge de Big-Bl
 
 ```bash
 v2/scripts/banc-mini-blue.sh lance court        # ou complet, mecanique, sequence <id> …, les arguments de cadence2 bench
-v2/scripts/banc-mini-blue.sh attendre &         # en arrière-plan : à la fin, ramène les rapports
-v2/scripts/banc-mini-blue.sh etat               # en cours, fini rc=…, interrompu ; dernière ligne du banc
+v2/scripts/banc-mini-blue.sh attendre &         # en arrière-plan : à la fin, ramène les rapports ; sort 7 dès un rouge définitif (L985)
+v2/scripts/banc-mini-blue.sh etat               # en cours, fini rc=…, interrompu ; dernière ligne du banc, puis ses lignes ROUGE / SAUTÉ
 v2/scripts/banc-mini-blue.sh recup              # ramène les bancs finis, sans attendre
 ```
 
@@ -312,6 +324,8 @@ v2/scripts/banc-mini-blue.sh recup              # ramène les bancs finis, sans 
 - **Un seul banc à la fois** sur mini-blue (code 3 sinon). **Injoignable n'est jamais fini** : si mini-blue ne répond pas, l'état du banc est inconnu ; `lance` refuse (code 5, un second banc réinitialiserait la copie sous le premier), `recup` le dit et rend 5, `attendre` réessaie à chaque sondage et rend 6 après `BANC_MB_ESSAIS` échecs de suite (défaut 15). Un `lance` dont l'envoi échoue (mini-blue éteint) rend 5 et ne laisse aucun job local. Un job que mini-blue ne connaît pas (script absent là-bas, rc 127, et non ssh en échec, rc 255) n'est pas « injoignable » : `lance`, `recup` et `attendre` l'écartent avec un message (retiré s'il n'avait jamais fini son envoi, marqué absent sinon). Le banc mécanique y garde son refus sous charge (L762), qui lit les `cadence run` de mini-blue.
 - **Repli** : le banc local, inchangé (`cadence2 bench …`, minuteur du samedi).
 - Variables : `MINI_BLUE_HOTE` (`utilisateur@hôte` ; sinon la première ligne de `~/.config/cadence/mini-blue-hote` ; aucun défaut, code 2 sans l'un ni l'autre), `MINI_BLUE_ECHANGE_WSL` (dossier d'échange vu du WSL, défaut `/mnt/c/Users/<utilisateur de MINI_BLUE_HOTE>/mini-blue-banc`), `MINI_BLUE_DISTRO`, `BANC_MB_BASE` (dossier de travail là-bas), `BANC_MB_JOBS` (état local, défaut `~/.cache/cadence/banc-mini-blue`) ; `BANC_MB_TRANSPORT=local` joue tout sur la même machine, sans ssh (tests). `--commande "<cmd>"` remplace le banc par une commande (fumée sans modèle).
+
+- **Un rouge se voit dès qu'il est écrit (L985).** `etat` montre, sous la dernière ligne, chaque ligne « ROUGE — … » ou « SAUTÉ — … » déjà écrite dans `run.log` (préfixe ⚠), avec le chemin du rapport là-bas, et le chemin ici une fois ramené. `attendre` rend la main avec le code 7 dès qu'un rouge neuf paraît, banc fini ou non : le lead le voit au sondage suivant (une minute). Relancé, `attendre` ne s'arrête plus sur un rouge déjà montré (noté dans `rouges-vus` du job), attend la fin, ramène le banc et rend encore 7 : un banc ramené avec une ligne rouge sort toujours non nul. Un job lancé avant L985 garde l'ancien script distant : ses rouges ne se voient qu'au rapatriement.
 
 Mesure attendue : banc court ≤ 35 min, 0 h de dépôt cadence tenu par un banc en semaine. Test : `v2/test/banc-mini-blue-l901.test.ts` (lancement détaché, copie figée malgré un commit pendant le banc, rapatriement, échec rendu avec son code, stash exclu, historique inséré à sa date, mini-blue injoignable, trace d'un banc complet arrêté).
 

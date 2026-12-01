@@ -27,7 +27,11 @@ type Deps = { bench: typeof bench; sequence: typeof sequence; bruit: typeof brui
  * `cadence2 bench complet` : d'abord, s'il y en a, les bancs du court à remesurer (L738 : `bench bruit`, A contre A sans juge, sur chaque banc bruité ou
  * dont le bruit expire dans les 7 jours, le seul passage A contre A compté pour le seuil ; joué avant le court pour que son verdict lise un bruit frais, et hors du code de retour), puis le banc court (1, 3 et 7, avec juges, en série), puis chaque séquence (`--sequences`, défaut toutes celles de la racine),
  * deux répétitions, cadence-run contre A ; puis `statut`, dont les lignes ⚠ portent une alerte au journal. 0 si tout est vert, 2 si le court est refusé
- * (les séquences le seraient aussi), 1 sinon. Un court rouge n'arrête pas les séquences : le banc complet mesure tout.
+ * (les séquences le seraient aussi), 1 sinon.
+ * L985 (vécu du 01-12 : court rouge à 14 h 33, séquences jouées jusqu'à 17 h 28) : le banc s'arrête dès que son verdict ne peut plus être vert.
+ * La garde (verdict.ts, gardeEnQuatreRegles) exige le dernier court vert et, pour chaque séquence, toutes les répétitions de son dernier run vertes :
+ * un court rouge ou non mesurable, une répétition rouge, une séquence refusée rendent ce banc définitivement rouge. Les répétitions et séquences
+ * restantes ne se jouent pas ; une ligne « SAUTÉ — » les nomme avec la cause ; `statut` tourne quand même (alerte au journal).
  * L804 : un v2/dist périmé est construit (`npm run build`), puis le banc se relance sur le dist neuf ; tout refus (code 2) ou toute erreur laisse sa cause
  * dans `complet-refus.txt`, que `bench statut` montre en ⚠ (hook de démarrage, tour du lead) jusqu'au prochain banc complet qui mesure.
  */
@@ -85,10 +89,25 @@ async function mesurer(args: string[], io: Io, d: Deps, racine: string): Promise
   io.out(`banc complet : court, puis séquence(s) ${ids.join(', ')} (${PUBLIE.candidat} contre ${PUBLIE.reference})`);
   const bruit = numerosARemesurer(racine, io.now());
   if (bruit.length) await d.bruit(bruit, io); // correctif L738 : seul ce passage compte pour le bruit, pas `bench bruit` à la main
-  const codes = [await d.bench(['court', ...bras], io)];
-  if (codes[0] === 2) return 2;
+  const court = await d.bench(['court', ...bras], io);
+  if (court === 2) return 2;
   effacerRefus(racine); // le banc mesure : l'ancien refus n'est plus d'actualité
-  for (const id of ids) codes.push(await d.sequence([id, '--repetitions', '2', ...bras], io));
+  const rouge = await sequencesJusquAuRouge(court, ids, bras, io, d);
   await d.bench(['statut'], io);
-  return codes.every((c) => c === 0) ? 0 : 1;
+  return rouge ? 1 : 0;
+}
+
+/**
+ * L985 : chaque séquence, tant que le verdict du banc complet peut encore être vert (court vert, séquences précédentes vertes) ; au premier
+ * rouge définitif, les séquences restantes ne se jouent pas et une ligne « SAUTÉ — » les nomme avec la cause. Vrai si le banc est rouge.
+ */
+async function sequencesJusquAuRouge(court: number, ids: string[], bras: string[], io: Io, d: Deps): Promise<boolean> {
+  let cause = court === 0 ? null : `court ${court === 3 ? 'non mesurable' : 'rouge'}`, k = 0;
+  for (; k < ids.length && !cause; k++) {
+    const code = await d.sequence([ids[k], '--repetitions', '2', ...bras, '--arret-au-rouge'], io);
+    if (code !== 0) cause = `séquence ${ids[k]} ${code === 2 ? 'refusée' : 'rouge'}`;
+  }
+  const reste = ids.slice(k), s = reste.length > 1 ? 's' : '';
+  if (cause && reste.length) io.out(`SAUTÉ — banc complet arrêté, verdict définitivement rouge (${cause}) : séquence${s} non jouée${s} : ${reste.join(', ')}`);
+  return cause !== null;
 }

@@ -183,9 +183,11 @@ describe('budget de lignes de v2/src (cause C4 de l\'échec du 07-11, R29)', () 
   // un verrou laissé nommé avec son rm et la reprise, chemin L923 compris ; la détection et la boucle de réessai vivent dans scripts/verrou-git-orphelin.mjs.
   // L986 : bench 2421 (+4), mesure 3197 : brasLance (bras.ts), le bras tel qu'il est lancé (aiguillage puis garde L967), partagé par lancerBras et le sceau
   // d'une étape de séquence (faux contournement aux étapes légères du bras cadence-run, banc complet du 01-12), sans ligne tassée.
-  it('les totaux sont ceux de R29 : noyau 3000, mesure 3197 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986)', () => {
+  // L985 : bench 2440 (+19), sequence 795 (+19), mesure 3235 : le banc complet s'arrête au premier rouge définitif (sequencesJusquAuRouge, complet.ts) et la
+  // séquence avec --arret-au-rouge ne joue plus les répétitions qui suivent un rouge (arretAuRouge, sautees, repetition), lignes « SAUTÉ — », sans ligne tassée.
+  it('les totaux sont ceux de R29 : noyau 3000, mesure 3235 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985)', () => {
     expect(Object.keys(budget).sort()).toEqual(['mesure', 'noyau']);
-    expect([budget.noyau.total, budget.mesure.total]).toEqual([3000, 3197]);
+    expect([budget.noyau.total, budget.mesure.total]).toEqual([3000, 3235]);
   });
   for (const [nom, g] of Object.entries(budget)) {
     it(`groupe ${nom} : la somme des budgets ne dépasse pas ${g.total}`, () =>

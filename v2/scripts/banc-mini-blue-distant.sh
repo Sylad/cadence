@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Partie WSL de banc-mini-blue.sh (L901) ; copiée dans le dossier de chaque banc lancé, c'est cette copie qui tourne.
 #   banc-mini-blue-distant.sh lance <dossier-job>   copie figée de cadence, référentiel et sources, puis le banc ; écrit retour.tar.gz et fin.txt
-#   banc-mini-blue-distant.sh etat <dossier-job>    deux lignes : etat=en cours|fini rc=…|interrompu|jamais lancé, puis derniere=…
+#   banc-mini-blue-distant.sh etat <dossier-job>    etat=en cours|fini rc=…|interrompu|jamais lancé, puis derniere=…, puis une ligne rouge=…
+#                                                   par ligne « ROUGE — » ou « SAUTÉ — » de run.log (L985 : un rouge se voit dès qu'il est écrit)
 # Tout vit sous $BASE (défaut ~/banc-mini-blue) : cadence/ (la copie), racine/ (BENCH_ROOT du banc), sources/ (miroirs des sources).
 set -uo pipefail
 export PATH=$HOME/.local/bin:$PATH
@@ -115,6 +116,7 @@ etat() {
   [ -n "$derniere" ] || derniere=$(sed -n 3p "$JOB/fin.txt" 2>/dev/null)   # arrêté avant le banc : la cause écrite par fin()
   [ -n "$derniere" ] || derniere=$(tail -1 "$JOB/distant.log" 2>/dev/null)
   echo "derniere=$derniere"
+  grep -E '^(ROUGE|SAUTÉ) — ' "$JOB/run.log" 2>/dev/null | sed 's/^/rouge=/' || true
 }
 
 case ${1:-} in

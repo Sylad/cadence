@@ -146,6 +146,22 @@ describe('cadence2 bench sequence : passage', () => {
       expect(statut(readFileSync(join(r, 'historique.jsonl'), 'utf8').split('\n'), new Date('2026-11-09T12:00:00Z'), 'e1', { A: 'opus', 'sequence-v2': 'sonnet' }).publication_ok).toBe(false);
     }
   });
+  it('L985 : --arret-au-rouge (banc complet) : une répétition rouge, rendue ou levée, et les suivantes ne se jouent pas ; SAUTÉ dit lesquelles et pourquoi', async () => {
+    const r = racine(), { exec, vu } = faux(r, () => true), io = ioTest({ BENCH_ROOT: r, HOME: r });
+    expect(await sequence(['s1', '--repetitions', '3', '--arret-au-rouge'], io, dep(r, exec))).toBe(1);
+    expect(histo(r).map((l) => [l.repetition, l.repetitions, l.vert])).toEqual([[1, 3, false]]);
+    expect(new Set(vu.reps)).toEqual(new Set([1]));
+    expect(io.sortie).toContain('SAUTÉ — séquence s1 : répétitions 2 à 3/3 non jouées, la répétition 1 est rouge : le run ne peut plus être vert');
+    const r2 = racine(), f2 = faux(r2); let appels = 0;
+    const prep: typeof preparer = (...a) => { if (++appels === 1) throw new Error('disque plein'); return preparer(...a); };
+    const io2 = ioTest({ BENCH_ROOT: r2, HOME: r2 });
+    expect(await sequence(['s1', '--repetitions', '2', '--arret-au-rouge'], io2, { ...dep(r2, f2.exec), prep })).toBe(1);
+    expect(histo(r2).map((l) => [l.repetition, l.vert])).toEqual([[1, false]]);
+    expect(io2.sortie).toContain('SAUTÉ — séquence s1 : répétition 2/2 non jouée, la répétition 1 est rouge : le run ne peut plus être vert');
+    const r3 = racine(), f3 = faux(r3), io3 = ioTest({ BENCH_ROOT: r3, HOME: r3 }); // tout vert : rien de sauté
+    expect(await sequence(['s1', '--repetitions', '2', '--arret-au-rouge'], io3, dep(r3, f3.exec))).toBe(0);
+    expect(histo(r3)).toHaveLength(2); expect(io3.sortie.join('\n')).not.toMatch(/SAUTÉ/);
+  });
   it('le rapport dit sa répétition (« Répétition 2/2 »), un fichier par répétition', async () => {
     const r = racine(), { exec } = faux(r);
     await sequence(['s1', '--repetitions', '2'], ioTest({ BENCH_ROOT: r, HOME: r }), dep(r, exec));

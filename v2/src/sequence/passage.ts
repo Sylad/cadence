@@ -29,7 +29,8 @@ export interface Base { suite: { passes: number; total: number }; build_ok: bool
 export interface ResultatSequence { run: string; sequence: string; clones: Record<string, string>; base: Record<string, Base>; etapes: Record<string, MesureEtape[]>; jugement: Jugement | null;
   /** R36 : réglages utilisateur changés depuis le début du passage, recontrôlés avant les juges. R35 : nombre de sorties attendues déclarées. */ reglages_utilisateur?: string[]; sorties_attendues?: number }
 type Opt = { racine: string; id: string; ref: string; cand: string; juge: string; exec: Executeur; maintenant: Date; empreinte: string; home: string; out: (l: string) => void;
-  repetition?: number; repetitions?: number; prep?: typeof preparer; pret?: (b: Record<string, DefBras>) => string | null; jscpd?: string[]; delaiMs?: number; garderClones?: boolean; tirage?: () => number; horloge?: () => Date }; // horloge : celle de la durée des bras, fixée par les tests (le « temps total » ne juge pas la charge de la machine)
+  repetition?: number; repetitions?: number; prep?: typeof preparer; pret?: (b: Record<string, DefBras>) => string | null; jscpd?: string[]; delaiMs?: number; garderClones?: boolean; tirage?: () => number; horloge?: () => Date;
+  /** L985 : lu après chaque répétition ; vrai, les répétitions restantes ne se jouent pas (le banc complet, dès que le run ne peut plus être vert). */ arreter?: () => boolean }; // horloge : celle de la durée des bras, fixée par les tests (le « temps total » ne juge pas la charge de la machine)
 interface Ctx { o: Opt; s: Sequence; bras: Record<string, DefBras>; run: string; dir: string; debut: string; delai: number;
   noms: string[]; clones: Record<string, string>; prec: Record<string, Statuts>; reglages: Record<string, string>; sessions?: Record<string, Releve> } // sessions : dernier relevé de la dernière session de chaque bras (L690, L703)
 
@@ -95,14 +96,18 @@ export function passageSequences(o: Opt, n: number, apres?: (r: ResultatSequence
   try {
     const s = chargerSequence(o.racine, o.id);
     const rs: ResultatSequence[] = [];
-    for (let k = 1; k <= n; k++) {
-      try { const r = passer({ ...o, repetition: k, repetitions: n }, bras, s); rs.push(r); apres?.(r, k); } // `echec` : la répétition qui lève est notée rouge, les suivantes sont jouées
-      catch (e) { if (!echec) throw e; echec(e instanceof Error ? e.message : String(e), k, runId(o), e instanceof RepetitionInterrompue ? e.etapes : {}); }
-    }
+    for (let k = 1; k <= n && !(k > 1 && o.arreter?.()); k++) repetition({ o, k, n, bras, s, rs }, apres, echec); // L985 : `arreter`, lu après chaque répétition
     return rs;
   } finally {
     try { rmSync(join(o.racine, 'en-cours.json'), { force: true }); } finally { liberer(); }
   }
+}
+
+/** Une répétition : `apres` à sa fin ; si elle lève, `echec` la note rouge (les suivantes sont jouées, sauf `arreter`), sans `echec` l'erreur remonte. */
+function repetition({ o, k, n, bras, s, rs }: { o: Opt; k: number; n: number; bras: Record<string, DefBras>; s: Sequence; rs: ResultatSequence[] },
+  apres?: (r: ResultatSequence, repetition: number) => void, echec?: (message: string, repetition: number, run: string, etapes: Record<string, MesureEtape[]>) => void): void {
+  try { const r = passer({ ...o, repetition: k, repetitions: n }, bras, s); rs.push(r); apres?.(r, k); }
+  catch (e) { if (!echec) throw e; echec(e instanceof Error ? e.message : String(e), k, runId(o), e instanceof RepetitionInterrompue ? e.etapes : {}); }
 }
 
 /** R36 : empreinte de ~/.claude/CLAUDE.md, de ses @imports (récursifs, relatifs au fichier qui importe) et des settings*.json ; absent = « - ». */

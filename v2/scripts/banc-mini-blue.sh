@@ -7,11 +7,15 @@
 #       ex. lance court · lance complet · lance mecanique · lance sequence aether-b68 --repetitions 2 --candidat cadence-run --reference A
 #       rend la main tout de suite ; --commande : fumée sans modèle (<cmd> au lieu du banc, BENCH_ROOT posé) ;
 #       --sans-construction : ni npm ci ni build de v2 là-bas (tests)
-#   banc-mini-blue.sh etat               une ligne par banc lancé : en cours, fini rc=…, interrompu, injoignable ; sa dernière ligne
+#   banc-mini-blue.sh etat               une ligne par banc lancé : en cours, fini rc=…, interrompu, injoignable ; sa dernière ligne,
+#                                        puis chaque ligne « ROUGE — » ou « SAUTÉ — » déjà écrite (⚠, avec le chemin du rapport ; L985)
 #   banc-mini-blue.sh recup              ramène chaque banc fini dans la racine locale (rapports/, runs/, historique.jsonl à sa date)
-#   banc-mini-blue.sh attendre [<job>]   attend la fin des bancs en cours (sondage chaque minute), puis recup ; à lancer en arrière-plan
+#   banc-mini-blue.sh attendre [<job>]   attend la fin des bancs en cours (sondage chaque minute), puis recup ; à lancer en arrière-plan ;
+#                                        sort (7) dès qu'un rouge définitif paraît, sans attendre la fin du banc (L985)
 # Codes : 3 un banc tourne déjà ; 5 mini-blue injoignable, état d'un banc inconnu ou envoi impossible (lance refuse, recup le dit) ;
 # 6 attendre : mini-blue injoignable à BANC_MB_ESSAIS sondages de suite (défaut 15). Injoignable n'est jamais pris pour fini.
+# 7 attendre : rouge définitif (ligne « ROUGE — » ou « SAUTÉ — » de run.log) : neuf pendant le banc (relancer attendre pour ramener ses
+# rapports à la fin : un rouge déjà montré n'arrête plus), ou porté par un banc ramené.
 # Hôte : MINI_BLUE_HOTE, sinon la première ligne de ~/.config/cadence/mini-blue-hote ; aucun défaut (code 2 sans l'un ni l'autre).
 #
 # Copie figée : le commit HEAD du dépôt (git bundle), jamais l'arbre de travail ; l'empreinte de v2/ est celle de ce commit, et le dépôt
@@ -44,7 +48,7 @@ else
   esac
 fi
 
-usage() { sed -n '5,14p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '5,18p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 # --- transport : ssh + scp vers le WSL de mini-blue, ou la même machine (tests) ---
 # En transport local, « mini-blue injoignable » = dossier d'échange absent : chaque geste rend alors 255, comme ssh.
@@ -133,7 +137,17 @@ referentiel() { # chemins relatifs à la racine du banc
   if [ -d "$RACINE/rapports" ]; then (cd "$RACINE" && find rapports -maxdepth 1 -name '*.json'); fi
 }
 
-etat_job() { distant "$ECH_WSL/$1/banc-mini-blue-distant.sh" etat "$ECH_WSL/$1"; } # etat=… puis derniere=…
+etat_job() { distant "$ECH_WSL/$1/banc-mini-blue-distant.sh" etat "$ECH_WSL/$1"; } # etat=…, derniere=…, puis rouge=… (L985)
+# L985 : montrer_rouges : lit des lignes rouge=… sur l'entrée, écrit « ⚠ <ligne> », avec le rapport ici quand il a été ramené
+montrer_rouges() {
+  local l f
+  while IFS= read -r l; do
+    [[ $l == rouge=* ]] || continue; l=${l#rouge=}
+    f=$(grep -oE '/rapports/[^[:space:]]+\.md' <<<"$l" | tail -1) || true
+    if [ -n "$f" ] && [ -f "$RACINE$f" ]; then echo "    ⚠ $l (ici : $RACINE$f)"; else echo "    ⚠ $l"; fi
+  done
+  return 0
+}
 # sonde <job> : pose ETAT (etat=… puis derniere=…) ; 0 lu, 2 mini-blue injoignable, 3 job absent là-bas (script introuvable : rc 127)
 sonde() {
   local rc=0; ETAT=$(etat_job "$1" 2>/dev/null) || rc=$?
@@ -231,11 +245,11 @@ etat() {
     if [ "$(sed -n 1p "$JOBS/$j/recupere" 2>/dev/null)" = rc=absent ]; then echo "JOB $j etat=absent de mini-blue, ignoré"; continue; fi
     if [ -f "$JOBS/$j/recupere" ]; then # déjà ramené : l'état local suffit, sans aller-retour
       echo "JOB $j etat=fini $(sed -n 1p "$JOBS/$j/recupere") recupere=oui"
-      echo "    $(sed -n 's/^rapport=//p' "$JOBS/$j/recupere" | head -1)"; continue
+      echo "    $(sed -n 's/^rapport=//p' "$JOBS/$j/recupere" | head -1)"; montrer_rouges < "$JOBS/$j/recupere"; continue
     fi
     c=0; sonde "$j" || c=$?
     case $c in
-      0) echo "JOB $j $(sed -n 1p <<<"$ETAT") recupere=non"; echo "    $(sed -n 2p <<<"$ETAT")" ;;
+      0) echo "JOB $j $(sed -n 1p <<<"$ETAT") recupere=non"; echo "    $(sed -n 2p <<<"$ETAT")"; montrer_rouges <<<"$ETAT" ;;
       3) echo "JOB $j etat=absent de mini-blue (envoi interrompu ou dossier effacé) recupere=non : le prochain lance ou recup l'écarte" ;;
       *) echo "JOB $j etat=injoignable recupere=non" ;;
     esac
@@ -284,12 +298,15 @@ recup_job() { # recup_job <job> <ligne etat=fini …> <ligne derniere=…>
   [ "$complet" = 0 ] || {
     if [ -f "$T/x/complet-refus.txt" ]; then cp "$T/x/complet-refus.txt" "$RACINE/"; else rm -f "$RACINE/complet-refus.txt"; fi; }
   rc=$(sed -n 's/^rc=//p' "$T/x/fin.txt" 2>/dev/null)
-  { echo "rc=$rc"; echo "historique=$n"; for f in $(cd "$T/x" && find rapports -type f -name '*.md' 2>/dev/null | sort); do echo "rapport=$RACINE/$f"; done; } > "$JOBS/$j/recupere"
+  { echo "rc=$rc"; echo "historique=$n"; for f in $(cd "$T/x" && find rapports -type f -name '*.md' 2>/dev/null | sort); do echo "rapport=$RACINE/$f"; done
+    grep -E '^(ROUGE|SAUTÉ) — ' "$T/x/run.log" 2>/dev/null | sed 's/^/rouge=/' || true; } > "$JOBS/$j/recupere"
   echo "== $j : fini rc=$rc ; $n ligne(s) d'historique ajoutée(s) ; rapports :"
   sed -n 's/^rapport=/   /p' "$JOBS/$j/recupere"
   grep -v '^[[:space:]]*$' "$T/x/run.log" 2>/dev/null | tail -3 | sed 's/^/   | /' || true
+  if grep -q '^rouge=' "$JOBS/$j/recupere"; then RAMENES_ROUGES=1; echo "   rouge(s) :"; montrer_rouges < "$JOBS/$j/recupere"; fi
   rm -rf "$T"
 }
+RAMENES_ROUGES=0
 
 recup() {
   local j c vus=0 inj=0
@@ -306,16 +323,30 @@ recup() {
   [ "$inj" = 0 ] || exit 5
 }
 
+# L985 : rouges_neufs <job> : écrit les lignes rouge=… de $ETAT pas encore montrées pour ce job, et les note comme vues ; 0 s'il y en a
+rouges_neufs() {
+  local vus=$JOBS/$1/rouges-vus tous neufs
+  tous=$(grep '^rouge=' <<<"$ETAT") || return 1
+  if [ -f "$vus" ]; then neufs=$(grep -vxF -f "$vus" <<<"$tous") || return 1; else neufs=$tous; fi
+  printf '%s\n' "$neufs" >> "$vus"
+  echo "banc-mini-blue : ROUGE définitif sur $1 :"; montrer_rouges <<<"$neufs"
+}
+
 attendre() {
-  local filtre=${1:-} j encore c rates=0 inj
+  local filtre=${1:-} j encore c rates=0 inj rouge
   while :; do
-    encore=0; inj=
+    encore=0; inj=; rouge=
     for j in $(ls "$JOBS" 2>/dev/null); do
       [ -z "$filtre" ] || [ "$j" = "$filtre" ] || continue
       [ ! -f "$JOBS/$j/recupere" ] || continue
       c=0; en_cours "$j" || c=$?
-      case $c in 0) encore=1 ;; 2) encore=1; inj="$inj $j" ;; 3) oublier "$j" ;; esac
+      case $c in 0) encore=1; if rouges_neufs "$j"; then rouge="$rouge $j"; fi ;; 2) encore=1; inj="$inj $j" ;; 3) oublier "$j" ;; esac
     done
+    # L985 (vécu du 01-12 : court rouge à 14 h 33, vu à 17 h 28) : un rouge définitif rend la main tout de suite, le banc fini ou non
+    if [ -n "$rouge" ]; then
+      echo "banc-mini-blue : rouge définitif sur$rouge : le banc complet s'arrête de lui-même ; ses rapports se ramènent à la fin (banc-mini-blue.sh attendre, un rouge déjà montré ne l'arrête plus)" >&2
+      exit 7
+    fi
     # injoignable : état inconnu, on réessaie ; jamais pris pour fini (revue L901 : coupure Wi-Fi, mise en veille de mini-blue)
     if [ -n "$inj" ]; then
       rates=$((rates + 1))
@@ -326,6 +357,7 @@ attendre() {
     sleep "$PAS"
   done
   recup
+  [ "$RAMENES_ROUGES" = 0 ] || exit 7
 }
 
 case ${1:-} in

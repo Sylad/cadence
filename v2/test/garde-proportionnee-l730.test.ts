@@ -242,7 +242,7 @@ describe('cadence2 bench complet : le banc de la publication (L730, L975)', () =
     expect(sequencesDe(r)).toEqual(['s1', 's2']);
     expect(await complet([], ioTest({ BENCH_ROOT: r, HOME: r }), d)).toBe(0);
     const bras = ['--candidat', 'cadence-run', '--reference', 'A'];
-    expect(appels).toEqual([['bench', 'court', ...bras], ['sequence', 's1', '--repetitions', '2', ...bras], ['sequence', 's2', '--repetitions', '2', ...bras], ['bench', 'statut']]);
+    expect(appels).toEqual([['bench', 'court', ...bras], ['sequence', 's1', '--repetitions', '2', ...bras, '--arret-au-rouge'], ['sequence', 's2', '--repetitions', '2', ...bras, '--arret-au-rouge'], ['bench', 'statut']]);
   });
   it('--sequences choisit les séquences, --juge passe au court et aux séquences', async () => {
     const { appels, d } = faux();
@@ -250,15 +250,37 @@ describe('cadence2 bench complet : le banc de la publication (L730, L975)', () =
     expect(appels.slice(0, 2).map((a) => a.slice(0, 2))).toEqual([['bench', 'court'], ['sequence', 'x']]);
     expect(appels[1]).toEqual(expect.arrayContaining(['--juge', 'sonnet']));
   });
-  it('un court rouge n\'arrête pas les séquences (code 1) ; un court refusé arrête tout (code 2) ; sans séquence ou option sans valeur : code 2', async () => {
+  it('L985 : un court rouge arrête le banc, aucune séquence lancée, statut joué (code 1) ; un court refusé arrête tout (code 2) ; sans séquence ou option sans valeur : code 2', async () => {
     const rouge = faux({ court: 1 });
     expect(await complet([], ioTest({ BENCH_ROOT: avecSequences('s1'), HOME: '/x' }), rouge.d)).toBe(1);
-    expect(rouge.appels.map((a) => a[0])).toEqual(['bench', 'sequence', 'bench']);
+    expect(rouge.appels.map((a) => a.slice(0, 2))).toEqual([['bench', 'court'], ['bench', 'statut']]);
     const refus = faux({ court: 2 });
     expect(await complet([], ioTest({ BENCH_ROOT: avecSequences('s1'), HOME: '/x' }), refus.d)).toBe(2);
     expect(refus.appels).toHaveLength(1);
     expect(await complet([], ioTest({ BENCH_ROOT: avecSequences(), HOME: '/x' }), faux().d)).toBe(2);
     expect(await complet(['--sequences'], ioTest({ BENCH_ROOT: avecSequences('s1'), HOME: '/x' }), faux().d)).toBe(2);
     expect(await complet([], ioTest({ BENCH_ROOT: avecSequences('s1'), HOME: '/x' }), faux({ seq: 1 }).d)).toBe(1);
+  });
+
+  it('L985 : un court rouge ou non mesurable ne lance aucune séquence ; la ligne SAUTÉ nomme les séquences non jouées et la cause', async () => {
+    for (const [code, mot] of [[1, 'court rouge'], [3, 'court non mesurable']] as const) {
+      const f = faux({ court: code }), io = ioTest({ BENCH_ROOT: avecSequences('s1', 's2'), HOME: '/x' });
+      expect(await complet([], io, f.d)).toBe(1);
+      expect(f.appels.filter((a) => a[0] === 'sequence')).toEqual([]);
+      expect(io.sortie).toContain(`SAUTÉ — banc complet arrêté, verdict définitivement rouge (${mot}) : séquences non jouées : s1, s2`);
+    }
+  });
+  it('L985 : une séquence rouge (ou refusée) arrête le banc : les suivantes ne se jouent pas, statut joué, code 1 ; la dernière rouge : rien de sauté', async () => {
+    for (const [seq, mot] of [[1, 'rouge'], [2, 'refusée']] as const) {
+      const f = faux({ seq }), io = ioTest({ BENCH_ROOT: avecSequences('s1', 's2', 's3'), HOME: '/x' });
+      expect(await complet([], io, f.d)).toBe(1);
+      expect(f.appels.map((a) => a.slice(0, 2))).toEqual([['bench', 'court'], ['sequence', 's1'], ['bench', 'statut']]);
+      expect(io.sortie).toContain(`SAUTÉ — banc complet arrêté, verdict définitivement rouge (séquence s1 ${mot}) : séquences non jouées : s2, s3`);
+    }
+    const derniere = { appels: [] as string[][] }, io = ioTest({ BENCH_ROOT: avecSequences('s1', 's2'), HOME: '/x' });
+    expect(await complet([], io, { bench: async (a: string[]) => { derniere.appels.push(['bench', ...a]); return 0; },
+      sequence: async (a: string[]) => { derniere.appels.push(['sequence', ...a]); return a[0] === 's2' ? 1 : 0; } })).toBe(1);
+    expect(derniere.appels.map((a) => a.slice(0, 2))).toEqual([['bench', 'court'], ['sequence', 's1'], ['sequence', 's2'], ['bench', 'statut']]);
+    expect(io.sortie.join('\n')).not.toMatch(/SAUTÉ/);
   });
 });

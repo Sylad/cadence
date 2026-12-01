@@ -3698,10 +3698,14 @@ lots:
     created: 2026-11-16
   - id: L747
     title: "deliver --sha refuse à tort un lot d'un plan en lecture seule sans champ de revue (maritime : un lot n'y est « terminé » qu'à la livraison, jamais « prêt ») — vécu 16-11 sur E-A2, livré par le script du projet puis --constat"
-    status: doing
+    status: done
     estimate: 0.25
     created: 2026-11-16
     started: 2026-12-01
+    review: { date: 2026-12-01, verdict: compliant (tmp/lead/revue-L747.md), commit: 4bfff1730da45268a92f1ab5cfd954f7fd0a4ed6 }
+    tasks:
+      - { id: t1, title: "deliver --sha : imprimer la ligne « livré(s) … relecture non vérifiée » après la réussite (src/deliver.ts:366), pas avant le verrou et le script (revue L747)", status: todo }
+    finished: 2026-12-01
   - id: L748
     title: "escalade Fable (L726) manquée : une revue non conforme écrite en attente (plan-en-attente.yaml, main tenue par un autre run) n'est pas vue au lancement du run de correction, donc deux revues non conformes ne comptent que pour une — vécu 16-11 sur L745 (3e passe jouée par Opus)"
     status: done

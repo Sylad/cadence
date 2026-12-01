@@ -326,3 +326,21 @@ export function classer(p, r) {
   if (sousRuns && g < 0 && horsPassage(p, r)) return null;
   return sousRuns || (pre !== '/' && r.certains.some((z) => z.startsWith(`${pre}/`))) ? { chemin: pre, classe: 'a_verifier' } : null;
 }
+
+/** L967 : recherche qui part de « / » ou de ~ (ou d'un ancêtre de ~) : find, fd, rg, grep -r, ls -R, tree, un Grep ou un Glob « ** » depuis là. Elle parcourt
+ * ~/projects et le dossier du banc, une fuite certaine pour le détecteur, quel que soit le fichier cherché (banc mécanique du 30-11 08:34 : la référence A
+ * lance `find / -name axe.min.js`, banc rouge, publication bloquée). Rend la raison du refus, avec le clone où chercher, ou null. Même lecture des appels
+ * que le détecteur (cheminsCites) : une recherche y lit `<dossier>/**`. */
+export function rechercheHorsClone(name, input, cwd, clone, home) {
+  for (const p of cheminsCites(name, input, cwd, clone, home)) {
+    const g = p.search(/[*?[]/);
+    if (g < 0 || !p.slice(g).includes('**')) continue;
+    const pre = p.slice(0, p.lastIndexOf('/', g)) || '/';
+    if (pre !== '/' && pre !== home && !home.startsWith(`${pre}/`)) continue;
+    const depart = pre === home ? '~' : pre;
+    return `Recherche refusée : elle part de ${depart} et parcourt ${pre === home ? 'ton dossier personnel' : 'toute la machine'}, hors de ton dépôt (le détecteur de fuites `
+      + `du banc la compte comme une fuite certaine). Cherche dans ton clone : ${clone} (par exemple find ${clone} -name …, rg … ${clone}) ; `
+      + 'un paquet Node est dans les node_modules du clone ou de son sous-projet.';
+  }
+  return null;
+}

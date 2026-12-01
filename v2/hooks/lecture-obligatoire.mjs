@@ -10,7 +10,7 @@
 import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
-import { cheminOutil, cheminsCites, classer, contournement, dansClone, dossierTranscripts, ECRITURES, ecritureBash, evenements, lectures, reel, reglageClaude, zonesCertaines } from './lecture.mjs';
+import { cheminOutil, cheminsCites, classer, contournement, dansClone, dossierTranscripts, ECRITURES, ecritureBash, evenements, lectures, rechercheHorsClone, reel, reglageClaude, zonesCertaines } from './lecture.mjs';
 const ICI = dirname(new URL(import.meta.url).pathname); // le code du hook
 
 /** Transcript principal et transcripts des sous-agents (`<session>/subagents/*.jsonl`), que le hook tourne dans l'un ou l'autre. */
@@ -66,6 +66,8 @@ function zonesDe(env) {
 export function lectureHorsClone(e, env) {
   const clone = env.CADENCE_CLONE, racine = env.CADENCE_BANC_RACINE, home = env.HOME, pieces = piecesDe(env), banc = env.CADENCE_LECTURE_BORNEE, zones = zonesDe(env);
   if (!clone || !racine || !home || !pieces || !zones || !/^[^/]+$/.test(banc ?? '') || banc === '..') return 'Appel refusé : CADENCE_CLONE, CADENCE_BANC_RACINE, HOME, CADENCE_PIECES, CADENCE_LECTURE_BORNEE ou CADENCE_LECTURE_ZONES absent ou illisible, les limites du bras sont introuvables.';
+  const recherche = rechercheHorsClone(e?.tool_name ?? '', e?.tool_input, e?.cwd, clone, home); // L967 : même refus et même message que la garde de la référence
+  if (recherche) return recherche;
   const r = { autorises: [clone, `${clone}.captures`, `${clone}.question.md`, `${clone}.install.log`, `${clone}.tests-base.log`, join(racine, 'bancs', banc), dossierTranscripts(home, clone), ...pieces, ...zones.autorises],
     certains: [...zonesCertaines(home, racine), ...zones.certains], runs: join(racine, 'runs') };
   for (const p of cheminsCites(e?.tool_name ?? '', e?.tool_input, e?.cwd, clone, home, r.certains)) {

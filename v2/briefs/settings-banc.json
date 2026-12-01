@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Glob|Grep",
+        "hooks": [{ "type": "command", "command": "node \"{{HOOKS}}/recherche-bornee.mjs\" || exit 2", "timeout": 30 }]
+      }
+    ]
+  }
+}

@@ -64,7 +64,7 @@ describe('banc court : le bras aiguillage joue cadence run (L736)', () => {
 
     const [s] = duCand('2-sans');
     expect(prompt(s)).not.toContain('Taille fixée par le gardien');
-    expect(arg(s, '--settings')).toBeUndefined();
+    for (const a of [s, deA('2-sans')[0]]) { expect(arg(a, '--settings')).toBeDefined(); expect(a.env.CADENCE_CLONE).toMatch(/\/c[12]$/); } // L967 : la garde minimale du banc, comme A
     const sansChemin = (a: Appel) => prompt(a).replace(/\S*\/c[12]\b/g, 'CLONE');
     expect(sansChemin(s)).toBe(sansChemin(deA('2-sans')[0]));
   });

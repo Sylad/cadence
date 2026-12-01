@@ -66,6 +66,10 @@ export function lire(e: { stdout: string; code: number; erreur?: string }): { se
   return { session, tokens, cout: fin.total_cost_usd ?? 0, resultat: travail.result ?? '', messages, echec: causes.length ? causes.join(', ') : null };
 }
 const HOOKS = join(import.meta.dirname, '..', '..', 'hooks');
+/** L967 : garde minimale d'un bras du banc sans réglages propres (la référence A, cadence run en mode léger) : le hook recherche-bornee.mjs refuse une recherche
+ * qui part de « / » ou de ~ (banc mécanique du 30-11 : `find / -name axe.min.js` de A, fuite certaine, banc rouge). Les deux bras ont ainsi au moins cette garde. */
+export const REGLAGES_BANC = join(import.meta.dirname, '..', '..', 'briefs', 'settings-banc.json');
+export const reglagesAuBanc = (d: DefBras): DefBras => (d.settings ? d : { ...d, settings: REGLAGES_BANC });
 export const cheminReglages = (clone: string) => join(`${clone}.reglages`, 'settings.json');
 export const libererReglages = (clone: string) => { if (existsSync(`${clone}.reglages`)) chmodSync(`${clone}.reglages`, 0o700); }; // avant réécriture ou effacement
 /** Réglages du run, à côté du clone, en lecture seule (dossier 0500, fichier 0400) ; `{{HOOKS}}` devient le chemin absolu de v2/hooks. `supplement` (L705, cadence run seul) : clés ajoutées à celles du bras ; sans lui, le fichier du bras tel quel (banc). */
@@ -88,6 +92,7 @@ export const argsClaude = (d: DefBras, clone: string, interdits = OUTILS_INTERDI
 export interface Garde { pieces: string[]; racine: string; zones?: { autorises: string[]; certains: string[] } }
 export function lancerBras(b: Banc, d: DefBras, clone: string, exec: Executeur, horloge = () => new Date(), garde: Garde = { pieces: [], racine: '' }, reprise?: Releve): Mesure {
   if (d.aiguillage) { const a = aiguiller(lireDemande(b), clone, garde.pieces.map((p) => relative(clone, p))); d = { ...a.bras, nom: d.nom, modele: d.modele, ...(d.suite ? { suite: d.suite } : {}) }; garde = { ...garde, pieces: a.pieces.map((p) => join(clone, p)) }; }
+  d = reglagesAuBanc(d); // L967
   const question = `${clone}.question.md`;
   const texte = readFileSync(d.brief, 'utf8').replaceAll('{{DEMANDE}}', lireDemande(b)).replaceAll('{{BASE}}', b.base).replaceAll('{{TAILLE}}', b.taille === 'retouche' ? 'retouche' : 'fonction'); // taille fixée par le gardien ; banc court sans retouche : fonction
   const brief = texte.replaceAll('{{CLONE}}', clone).replaceAll('{{QUESTION}}', question);

@@ -5470,9 +5470,10 @@ lots:
     created: 2026-11-30
   - id: L973
     title: "cadence perf lancé dans un dépôt dit « aucun plan sous … » et rend n/d partout (avis pro D-30 du 30-11, non vérifié côté pro) : reproduire puis lire le plan du dépôt courant — mesure : perf utile dans chaque dépôt pro"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-11-30
+    started: 2026-12-01
   - id: L974
     title: "Pre-push : un commit qui ne touche que des fichiers générés après le verdict (Nouveautés et plan régénérés : frontend/public/nouveautes-data, plan-data, ou les chemins déclarés comme générés) ne doit pas compter comme un commit de lot sans revue. Vécu 2 fois le 30-11 sur finance (L203 f880ddb, L204 87cfa8b) : push refusé, verdict à reposer à la main. Mesure : plus aucun refus de push sur un commit de fichiers générés seuls."
     status: done

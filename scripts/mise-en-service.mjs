@@ -144,47 +144,64 @@ export function checkLotsDone(repo, sha, served) {
 /** Tag d'une version publiée : `v<x.y.z>`, préversion admise. */
 const RELEASE_TAG = /^v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/;
 
-/** Le registre npm connaît-il `<name>@<version>` ? `npm view <name>@<version> version --json`, 10 s au plus ; sans réponse : non. */
-function npmPublished(name, version) {
-  const r = spawnSync('npm', ['view', `${name}@${version}`, 'version', '--json'], { encoding: 'utf8', timeout: 10_000 });
-  if (r.status !== 0 || !r.stdout) return false;
+/**
+ * Le commit que le registre npm donne pour `<name>@<version>` : `npm view <name>@<version> gitHead --json`, 10 s au plus.
+ * Rend `{ gitHead }` (sha complet) ou `{ raison }` : version inconnue du registre, version publiée sans gitHead, registre injoignable.
+ */
+function npmGitHead(name, version) {
+  const r = spawnSync('npm', ['view', `${name}@${version}`, 'gitHead', '--json'], { encoding: 'utf8', timeout: 10_000 });
+  if (r.status !== 0) return { raison: /"E404"/.test(r.stdout) ? `le registre npm ne connaît pas ${name}@${version}` : 'registre npm injoignable' };
   try {
-    return JSON.parse(r.stdout) === version;
+    return { gitHead: JSON.parse(r.stdout) };
   } catch {
-    return false;
+    return {}; // publiée sans gitHead : npm n'imprime rien
   }
 }
 
 /**
- * L984 : `<rev>` est-il le tag d'une version PUBLIÉE ? Un tag `v<x.y.z>` du dépôt dont le package.json porte <x.y.z>, publié selon le
- * tag annoté de release ou, à défaut, le registre npm (`isPublished(name, version)`, injectable). Rend `{ version, ref, proof }` ou null.
+ * L984 : `<rev>` est-il le tag d'une version PUBLIÉE ? Un tag `v<x.y.z>` du dépôt dont le package.json porte <x.y.z> et qui pointe
+ * EXACTEMENT le commit publié : le sha du tag égale le gitHead que le registre npm donne pour `<nom>@<x.y.z>` (`gitHeadPublie(name, version)`,
+ * injectable, rend `{ gitHead }` ou `{ raison }`). Un tag annoté ne prouve rien (les releases posent un tag léger), un tag déplacé sur un autre
+ * commit non plus. Rend null (pas un tag de version), `{ version, ref, proof }` (publiée) ou `{ version, ref, refus }` (tag de version sans
+ * preuve : registre injoignable, gitHead absent ou différent — la porte des lots s'applique, `refus` dit pourquoi).
  * Une version publiée a déjà passé les gardes de publication : la porte des lots ne lui est pas rejouée (un sha quelconque la garde).
  */
-export function versionPubliee(repo, rev, isPublished = npmPublished) {
+export function versionPubliee(repo, rev, gitHeadPublie = npmGitHead) {
   const m = RELEASE_TAG.exec(rev);
   if (!m) return null;
   const ref = `refs/tags/${rev}`;
   if (!gitOk(repo, 'rev-parse', '--verify', '--quiet', ref)) return null;
   let pkg;
+  let sha;
   try {
     pkg = JSON.parse(git(repo, 'show', `${ref}:package.json`));
+    sha = git(repo, 'rev-parse', '--verify', `${ref}^{commit}`);
   } catch {
     return null;
   }
   if (!pkg || pkg.version !== m[1] || typeof pkg.name !== 'string') return null;
-  if (git(repo, 'cat-file', '-t', ref) === 'tag') return { version: m[1], ref, proof: 'tag annoté' };
-  return isPublished(pkg.name, m[1]) ? { version: m[1], ref, proof: 'registre npm' } : null;
+  const { gitHead, raison } = gitHeadPublie(pkg.name, m[1]);
+  if (gitHead === sha) return { version: m[1], ref, proof: 'registre npm' };
+  const ecart = /^[0-9a-f]{40}$/.test(gitHead)
+    ? `le tag ${rev} pointe ${sha.slice(0, 7)}, le registre npm donne ${gitHead.slice(0, 7)} pour ${pkg.name}@${m[1]}`
+    : `le registre npm ne donne pas de gitHead pour ${pkg.name}@${m[1]}`;
+  return { version: m[1], ref, refus: raison || ecart };
 }
 
-/** Les gardes d'entrée : un ancêtre de HEAD, et la porte des lots sauf pour le tag d'une version publiée (L984). Rend le sha et la version publiée ou null. */
-function porte(repo, rev, root, isPublished) {
-  const published = versionPubliee(repo, rev, isPublished);
-  const sha = checkAccepted(repo, published ? published.ref : rev);
-  if (published) return { sha, published };
+/** Les gardes d'entrée : un ancêtre de HEAD, et la porte des lots sauf pour le tag d'une version publiée (L984). Rend le sha, la version publiée ou null, et `refus` quand un tag de version n'a pas eu l'exception. */
+function porte(repo, rev, root, gitHeadPublie) {
+  const tag = versionPubliee(repo, rev, gitHeadPublie);
+  const sha = checkAccepted(repo, tag ? tag.ref : rev);
+  if (tag?.proof) return { sha, published: tag };
   const served = servedSha(root);
   const servedFull = served && existsSync(join(root, 'releases', served)) ? git(join(root, 'releases', served), 'rev-parse', 'HEAD') : undefined;
-  checkLotsDone(repo, sha, servedFull);
-  return { sha, published: null };
+  const refus = tag ? `exception « version publiée » non appliquée à v${tag.version} : ${tag.refus} ; la porte des lots s'applique` : undefined;
+  try {
+    checkLotsDone(repo, sha, servedFull);
+  } catch (e) {
+    throw new Error([e.message, refus].filter(Boolean).join('\n'));
+  }
+  return { sha, published: null, refus };
 }
 
 function replaceLink(target, link) {
@@ -197,12 +214,12 @@ function replaceLink(target, link) {
 
 /**
  * Construit <sha> dans <root>/releases/<sha12> puis bascule <root>/service et les liens du bin-dir.
- * Un tag `v<x.y.z>` publié (voir `versionPubliee`) passe sans la porte des lots (L984) ; tout autre rev la passe.
+ * Un tag `v<x.y.z>` qui pointe le commit publié (voir `versionPubliee`) passe sans la porte des lots (L984) ; tout autre rev la passe.
  * Met aussi à jour la copie locale du mod cadence-hud (`modDir`, L419). `install(dir)` (défaut : npm ci sans scripts puis tsc) est injectable pour les tests, comme `syncMod(source, modDir)`, `inUse(releases)` (copies à ne pas
  * retirer) et `launchDirs` (dossiers de lancement dont on lit les vagues non terminées, voir `copiesDesVaguesNonFinies`).
  */
-export function mettreEnService({ repo, rev, root = defaultRoot(), binDir = defaultBinDir(), install = installAndBuild, inUse = copiesUtilisees, launchDirs = lanceursConnus(repo), modDir = defaultModDir(), syncMod = rsyncMod, isPublished = npmPublished }) {
-  const { sha, published } = porte(repo, rev, root, isPublished);
+export function mettreEnService({ repo, rev, root = defaultRoot(), binDir = defaultBinDir(), install = installAndBuild, inUse = copiesUtilisees, launchDirs = lanceursConnus(repo), modDir = defaultModDir(), syncMod = rsyncMod, gitHeadPublie = npmGitHead }) {
+  const { sha, published, refus } = porte(repo, rev, root, gitHeadPublie);
 
   const releases = join(root, 'releases');
   const dir = join(releases, sha.slice(0, 12));
@@ -235,7 +252,7 @@ export function mettreEnService({ repo, rev, root = defaultRoot(), binDir = defa
   } catch (e) {
     purge = { removed: 0, kept: 0, freedBytes: 0, error: e instanceof Error ? e.message : String(e) };
   }
-  return { sha, dir, fingerprint: fingerprint(dir), purge, mod: mettreAJourMod({ dir, modDir, syncMod }), published };
+  return { sha, dir, fingerprint: fingerprint(dir), purge, mod: mettreAJourMod({ dir, modDir, syncMod }), published, refus };
 }
 
 const real = (path) => {
@@ -476,6 +493,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   try {
     const r = mettreEnService({ repo, rev, ...(root && { root: resolve(root) }), ...(binDir && { binDir: resolve(binDir) }), ...(modDir && { modDir: resolve(modDir) }) });
     if (r.published) console.log(`version publiée ${r.published.version} (${r.published.proof}) : porte des lots non rejouée, ses gardes de publication sont passées`);
+    if (r.refus) console.log(r.refus);
     console.log(`en service : ${r.sha.slice(0, 7)} dans ${r.dir}\nempreinte : ${r.fingerprint}`);
     (r.mod.error ? console.error : console.log)(direMod(r.mod));
     (r.purge.error ? console.error : console.log)(direPurge(r.purge)); // une purge ratée : avertissement sur stderr, code de sortie 0 (la version est en service)

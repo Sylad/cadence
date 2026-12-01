@@ -66,8 +66,10 @@ by a `git revert` under the sha no longer blocks. The command keeps the copy in 
 
 Since `npm run service` refuses a sha with open lots under it, the copy did not follow the releases by itself
 (lived on 01-12: 2.0.18 in service, 2.0.22 published). A tag `v<x.y.z>` of a **published** version skips that gate:
-its `package.json` carries that version and it is published (annotated release tag, or the npm registry knows the
-version), so it already passed the publication guards; any other sha still goes through it (L984). `cadence lead tour`
+its `package.json` carries that version and the tag points exactly at the published commit (its sha equals the
+`gitHead` of `npm view <name>@<x.y.z> gitHead`), so it already passed the publication guards; any other sha still goes
+through it. An annotated tag proves nothing, nor does a tag moved to another commit; registry unreachable or without
+`gitHead`: no exception, the gate applies and the message says why (L984). `cadence lead tour`
 and `cadence session start` compare the version in service with the npm `latest` dist-tag (semver, prereleases
 included) and say ⚠ when it is behind, with the command to run: `cd <cadence repository> && git fetch --tags && npm run
 service -- v<latest>`. The registry is asked with a 3 s timeout and its answer kept one hour in

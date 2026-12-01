@@ -188,44 +188,87 @@ describe('le code en service est une copie séparée du dépôt de travail (L195
       else git(dir, 'tag', `v${version}`);
       return { dir, root, binDir, first, release };
     };
+    /** Registre simulé : `<nom>@<version>` y est publié depuis le commit `gitHead`. */
+    const registre = (gitHead: string, demandes: string[] = []) => (n: string, v: string) => (demandes.push(`${n}@${v}`), { gitHead });
+    const REFUS = /mise en service refusée : lot non accepté[^\n]*\nexception « version publiée » non appliquée à v[^\n]* ; la porte des lots s'applique/;
 
-    it('tag publié au registre, lots non clos dessous : accepté, la version du tag est en service', () => {
+    it('vrai tag (léger) au commit que le registre donne, lots non clos dessous : accepté, la version du tag est en service', () => {
       const { dir, root, binDir, release } = publieAvecLotsOuverts();
       const demandes: string[] = [];
-      const r = mettreEnService({ repo: dir, rev: `v${version}`, root, binDir, install, isPublished: (n, v) => (demandes.push(`${n}@${v}`), true) });
+      const r = mettreEnService({ repo: dir, rev: `v${version}`, root, binDir, install, gitHeadPublie: registre(release, demandes) });
       expect(demandes).toEqual([`${nom}@${version}`]);
       expect(r.published).toEqual({ version, ref: `refs/tags/v${version}`, proof: 'registre npm' });
+      expect(r.refus).toBeUndefined();
       expect(git(join(root, 'service'), 'rev-parse', 'HEAD')).toBe(release);
     });
 
-    it('tag annoté de release : accepté sans interroger le registre', () => {
+    it("tag annoté d'une version que le registre ne connaît pas : refusé par la porte des lots (un tag annoté ne prouve aucune publication)", () => {
+      const { dir, root, binDir, first } = publieAvecLotsOuverts(true);
+      const inconnu = () => ({ raison: `le registre npm ne connaît pas ${nom}@${version}` });
+      expect(() => mettreEnService({ repo: dir, rev: `v${version}`, root, binDir, install, gitHeadPublie: inconnu })).toThrow(REFUS);
+      expect(() => mettreEnService({ repo: dir, rev: `v${version}`, root, binDir, install, gitHeadPublie: inconnu })).toThrow(/le registre npm ne connaît pas/);
+      expect(git(join(root, 'service'), 'rev-parse', 'HEAD')).toBe(first);
+    });
+
+    it('tag annoté au commit publié : accepté par le registre, comme un tag léger (le sha comparé est celui du commit)', () => {
       const { dir, root, binDir, release } = publieAvecLotsOuverts(true);
-      const r = mettreEnService({ repo: dir, rev: `v${version}`, root, binDir, install, isPublished: () => { throw new Error('registre interrogé'); } });
-      expect(r.published?.proof).toBe('tag annoté');
+      const r = mettreEnService({ repo: dir, rev: `v${version}`, root, binDir, install, gitHeadPublie: registre(release) });
+      expect(r.published?.proof).toBe('registre npm');
       expect(git(join(root, 'service'), 'rev-parse', 'HEAD')).toBe(release);
     });
 
-    it('le même commit donné par son sha (non publié) : toujours refusé par la porte des lots', () => {
+    it('tag léger déplacé sur un autre commit que celui publié (même version dans package.json) : refusé par la porte des lots', () => {
       const { dir, root, binDir, first, release } = publieAvecLotsOuverts();
-      expect(() => mettreEnService({ repo: dir, rev: release, root, binDir, install, isPublished: () => true })).toThrow(/L2 \(doing\), L3 \(todo\)|L3 \(todo\), L2 \(doing\)/);
+      writeFileSync(join(dir, 'c.txt'), 'c');
+      const apres = commitAll(dir, 'feat(L2): après la release, non revu', 'c.txt');
+      git(dir, 'tag', '-f', `v${version}`, apres);
+      expect(versionPubliee(dir, `v${version}`, registre(release))).toEqual({
+        version,
+        ref: `refs/tags/v${version}`,
+        refus: `le tag v${version} pointe ${apres.slice(0, 7)}, le registre npm donne ${release.slice(0, 7)} pour ${nom}@${version}`,
+      });
+      expect(() => mettreEnService({ repo: dir, rev: `v${version}`, root, binDir, install, gitHeadPublie: registre(release) })).toThrow(REFUS);
+      expect(() => mettreEnService({ repo: dir, rev: `v${version}`, root, binDir, install, gitHeadPublie: registre(release) })).toThrow(new RegExp(`pointe ${apres.slice(0, 7)}, le registre npm donne ${release.slice(0, 7)}`));
       expect(git(join(root, 'service'), 'rev-parse', 'HEAD')).toBe(first);
     });
 
-    it('tag léger que le registre ne connaît pas : refusé par la porte des lots', () => {
+    it('le même commit donné par son sha (non publié) : toujours refusé par la porte des lots, sans interroger le registre', () => {
+      const { dir, root, binDir, first, release } = publieAvecLotsOuverts();
+      const demandes: string[] = [];
+      expect(() => mettreEnService({ repo: dir, rev: release, root, binDir, install, gitHeadPublie: registre(release, demandes) })).toThrow(/L2 \(doing\), L3 \(todo\)|L3 \(todo\), L2 \(doing\)/);
+      expect(demandes).toEqual([]);
+      expect(git(join(root, 'service'), 'rev-parse', 'HEAD')).toBe(first);
+    });
+
+    it.each([
+      ['registre injoignable', () => ({ raison: 'registre npm injoignable' }), /registre npm injoignable/],
+      ['version publiée sans gitHead', () => ({}), /le registre npm ne donne pas de gitHead pour/],
+      ["gitHead qui n'est pas un sha complet", () => ({ gitHead: 'abc1234' }), /le registre npm ne donne pas de gitHead pour/],
+    ])("%s : pas d'exception, la porte des lots s'applique et le message le dit", (_nom, gitHeadPublie, raison) => {
       const { dir, root, binDir, first } = publieAvecLotsOuverts();
-      expect(() => mettreEnService({ repo: dir, rev: `v${version}`, root, binDir, install, isPublished: () => false })).toThrow(/mise en service refusée : lot non accepté/);
+      expect(() => mettreEnService({ repo: dir, rev: `v${version}`, root, binDir, install, gitHeadPublie })).toThrow(REFUS);
+      expect(() => mettreEnService({ repo: dir, rev: `v${version}`, root, binDir, install, gitHeadPublie })).toThrow(raison);
       expect(git(join(root, 'service'), 'rev-parse', 'HEAD')).toBe(first);
     });
 
-    it('versionPubliee : un tag dont le package.json ne porte pas la version, un nom hors forme ou une branche ne sont pas des versions publiées', () => {
-      const { dir } = workRepo();
+    it("tag de version sans preuve mais lots tous clos : la porte des lots passe, le résultat dit que l'exception n'a pas joué", () => {
+      const { dir } = workRepo({ L1: 'done' });
+      const { root, binDir } = places();
+      git(dir, 'tag', `v${version}`);
+      const r = mettreEnService({ repo: dir, rev: `v${version}`, root, binDir, install, gitHeadPublie: () => ({ raison: 'registre npm injoignable' }) });
+      expect(r.published).toBeNull();
+      expect(r.refus).toBe(`exception « version publiée » non appliquée à v${version} : registre npm injoignable ; la porte des lots s'applique`);
+    });
+
+    it('versionPubliee : un tag dont le package.json ne porte pas la version, un nom hors forme ou une branche ne sont pas des tags de version', () => {
+      const { dir, first } = workRepo();
       git(dir, 'tag', '-a', 'v0.0.1', '-m', 'faux');
-      expect(versionPubliee(dir, 'v0.0.1', () => true)).toBeNull();
+      expect(versionPubliee(dir, 'v0.0.1', registre(first))).toBeNull();
       git(dir, 'tag', '-a', 'release', '-m', 'x');
-      expect(versionPubliee(dir, 'release', () => true)).toBeNull();
+      expect(versionPubliee(dir, 'release', registre(first))).toBeNull();
       git(dir, 'branch', `v${version}`);
-      expect(versionPubliee(dir, `v${version}`, () => true)).toBeNull();
-      expect(versionPubliee(dir, 'HEAD', () => true)).toBeNull();
+      expect(versionPubliee(dir, `v${version}`, registre(first))).toBeNull();
+      expect(versionPubliee(dir, 'HEAD', registre(first))).toBeNull();
     });
   });
 

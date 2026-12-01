@@ -25,9 +25,18 @@ export interface Published {
   version: string;
   /** `refs/tags/v<x.y.z>`. */
   ref: string;
-  proof: 'tag annoté' | 'registre npm';
+  proof: 'registre npm';
 }
-export function versionPubliee(repo: string, rev: string, isPublished?: (name: string, version: string) => boolean): Published | null;
+/** Un tag de version sans preuve de publication : la porte des lots s'applique, `refus` dit pourquoi. */
+export interface NonPubliee {
+  version: string;
+  ref: string;
+  refus: string;
+  proof?: undefined;
+}
+/** Ce que le registre donne pour `<name>@<version>` : le commit publié, ou la raison de son absence. */
+export type GitHeadPublie = (name: string, version: string) => { gitHead?: string; raison?: string };
+export function versionPubliee(repo: string, rev: string, gitHeadPublie?: GitHeadPublie): Published | NonPubliee | null;
 export function mettreEnService(opts: {
   repo: string;
   rev: string;
@@ -38,5 +47,5 @@ export function mettreEnService(opts: {
   launchDirs?: string[];
   modDir?: string;
   syncMod?: (source: string, modDir: string) => void;
-  isPublished?: (name: string, version: string) => boolean;
-}): { sha: string; dir: string; fingerprint: string; purge: Purge; mod: ModUpdate; published: Published | null };
+  gitHeadPublie?: GitHeadPublie;
+}): { sha: string; dir: string; fingerprint: string; purge: Purge; mod: ModUpdate; published: Published | null; refus?: string };

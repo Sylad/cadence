@@ -4,7 +4,7 @@ import { join, relative } from 'node:path';
 import { readHookConfig } from '../hook-config.js';
 import { readPorteConfig } from '../porte-config.js';
 import { repoShas, resolveLotRepos } from '../repos.js';
-import { exemptPlanOnly, isPlanOnly, lotWork, ownFiles } from '../audit.js';
+import { exemptPlanOnly, isPlanOnly, lotRunWork, lotWork, ownFiles } from '../audit.js';
 import { type Day } from '../dates.js';
 import { PLAN_ACTIONS } from '../plan-commit.js';
 import { printUncommittedPlan } from '../plan-uncommitted.js';
@@ -35,7 +35,9 @@ export function reviewedAt(plan: Plan, root: string, lotId: string): ReviewedAt 
   // Les dépôts voisins du lot : un dépôt qu'on ne peut pas lire ferait enregistrer un verdict sur un sha non lu.
   const neighbours = plan.readonly || lotId.includes('/') ? undefined : resolveLotRepos(root, plan.lots().find((l) => l.id === lotId) ?? {});
   if (neighbours?.problems.length) throw new RafError(`${neighbours.problems.join(' ; ')} — la revue de code relit aussi les dépôts du lot`);
-  return { commit: plan.readonly ? null : (lotWork(plan, root, lotId)[0]?.sha ?? null), ...(neighbours?.repos.length ? { repos: repoShas(plan, neighbours.repos, lotId) } : {}) };
+  // L981 : tapée pendant le run du lot, avant son intégration, la revue relit la branche du run : son dernier commit du lot, pas celui de main.
+  const commit = plan.readonly ? null : ((lotRunWork(plan, root, lotId)[0] ?? lotWork(plan, root, lotId)[0])?.sha ?? null);
+  return { commit, ...(neighbours?.repos.length ? { repos: repoShas(plan, neighbours.repos, lotId) } : {}) };
 }
 
 /** Les refus d'usage de `raf ux|review`, joués aussi avant la mise en attente (L725) : une ligne sans lot ou sans verdict bloquerait celles qui la suivent. */
@@ -216,7 +218,7 @@ function prePush(io: Io, { root, remoteName, configPath, planFile, review }: Pre
   if (!review.load) return 0;
   let unreviewed: string | null = null;
   try {
-    unreviewed = reviewRefusal({ ...review, plan: withPendingReviews(review.load(), root), verdictCommand: config?.verdict }, input, remoteName || undefined);
+    unreviewed = reviewRefusal({ ...review, plan: withPendingReviews(review.load(), root, io), verdictCommand: config?.verdict }, input, remoteName || undefined);
   } catch (e) {
     io.err(`raf: revue de code au push non vérifiée : ${(e as Error).message}`);
   }
@@ -292,19 +294,22 @@ function seenOf(vu: string, depots: string[] = []): ReviewedAt {
 
 /**
  * L893 (absorbe L862) : un `raf review` mis en attente (porte en cours, ou run qui touche le plan) compte pour la garde du push : il est joué en mémoire
- * sur le plan lu, avec ce qu'il a relu (`--vu`), jamais sauvé. Une revue en attente illisible ou refusée par le plan ne compte pas.
+ * sur le plan lu, avec ce qu'il a relu (`--vu`), jamais sauvé. Une revue en attente illisible ou refusée par le plan ne compte pas, et une ligne le dit (L981).
  */
-function withPendingReviews(plan: Plan, root: string): Plan {
+function withPendingReviews(plan: Plan, root: string, io: Io): Plan {
   for (const w of readPending(root)) {
-    if (w.argv[0] !== 'review' || w.argv[1] === 'enable') continue;
+    // L981 : la commande est la première positionnelle (une option tapée avant elle, `raf --verbose review …`, ne cache plus la revue).
+    if (!w.argv.includes('review')) continue;
     try {
       const { values, positionals } = parseCli(w.argv);
-      const [, lot, ...words] = positionals;
-      if (!lot || values.vu === undefined) continue;
+      const [command, lot, ...words] = positionals;
+      if (command !== 'review' || lot === 'enable') continue;
+      if (!lot || values.vu === undefined) throw new RafError('sans lot ou sans --vu');
       const seen = seenOf(values.vu, values['vu-depot']);
       plan.recordReview(lot, words.join(' '), w.date.slice(0, 10) as Day, seen.commit, seen.repos);
-    } catch {
-      // Une écriture en attente que le plan refuse : raf attente appliquer le dira.
+    } catch (e) {
+      // L981 : jamais en silence — le refus qui suit nommerait le lot « sans verdict » sans dire que sa revue en attente n'a pas pu compter.
+      io.err(`raf: revue en attente non comptée au push : raf ${w.argv.join(' ')} — ${(e as Error).message}`);
     }
   }
   return plan;

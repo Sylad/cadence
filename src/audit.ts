@@ -19,6 +19,7 @@ import { resourceIssues } from './resources.js';
 import { windowIssues } from './plan-window.js';
 import { isFragmentPath } from './changelog-fragments.js';
 import { planSideAt } from './plan-side.js';
+import { rebasedCopy, runBranchCommits } from './review-copy.js';
 import { escapeRe, isOpen, type Lot, type Plan, type Ref, type Verdict } from './plan.js';
 
 /** Chemin de la configuration lue, relatif à la racine : celui de --config, sinon cadence.yaml. */
@@ -310,6 +311,12 @@ export function lotWork(plan: Plan, root: string, lotId: string): Commit[] {
   return workCommits(plan, root, lotCommits(plan, root, lotId));
 }
 
+/** L981 : les commits de travail du lot qu'un cadence run qui tient la branche a faits dans son worktree, pas encore intégrés (du plus récent au plus ancien). */
+export function lotRunWork(plan: Plan, root: string, lotId: string): Commit[] {
+  const commits = runBranchCommits(root, (range) => planCommits(plan, root, { range }));
+  return workCommits(plan, root, linkCommits(plan.lots(), commits, plan.refs).byLot.get(lotId) ?? []);
+}
+
 /**
  * Sous-tâches encore ouvertes d'un lot que citent ses commits de travail (`feat(L3/t2)`), avec le plus récent des commits qui
  * les citent (L82) : le travail est fait, il ne reste que le plan à tenir. Un commit qui ne cite que le lot ne couvre rien.
@@ -345,7 +352,9 @@ function unreviewed(plan: Plan, root: string, review: Verdict | undefined, linke
   if (!review) return workCommits(plan, root, linked);
   const reviewed = review.commit;
   if (reviewed === undefined) return [];
-  const at = reviewed === null ? -1 : linked.findIndex((c) => c.sha === reviewed);
+  // L981 : une revue tapée avant l'intégration du run du lot a relu un commit que le rebase a recopié : sa copie (même diff) se rattache à elle.
+  const copy = reviewed === null ? null : rebasedCopy(root, reviewed, linked.map((c) => c.sha));
+  const at = copy === null ? -1 : linked.findIndex((c) => c.sha === copy);
   // Seuls les commits postérieurs sont examinés : un lot relu à son dernier commit ne coûte aucun appel git.
   return workCommits(plan, root, at < 0 ? linked : linked.slice(0, at));
 }

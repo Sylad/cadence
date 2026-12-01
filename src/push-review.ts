@@ -3,6 +3,7 @@ import { basename } from 'node:path';
 import { isPlanSideOnly, workCommits } from './audit.js';
 import { isAncestor, readCommits, tryGit, type Commit } from './git.js';
 import { linkCommits } from './link.js';
+import { rebasedCopy } from './review-copy.js';
 import type { Lot, Plan } from './plan.js';
 import { mainCheckout, openSibling, planHistory, siblingRefs, verdictAdded, verdictKey, verdictNotes, type Sibling } from './push-review-freres.js';
 
@@ -47,10 +48,16 @@ type Judge = (lot: Lot, c: Commit, tip: string) => boolean;
  */
 function reviewJudge(g: ReviewGuard, key: string | null): Judge {
   if (!g.plan.readonly) {
-    return (lot, c) => {
+    const copies = new Map<string, string | null>();
+    return (lot, c, tip) => {
       const at = lot.review?.commit;
       if (!lot.review || at === null) return false;
-      return at === undefined || isAncestor(g.root, c.sha, at);
+      if (at === undefined || isAncestor(g.root, c.sha, at)) return true;
+      // L981 : relu sur la branche de son run avant l'intégration, le commit a été recopié par le rebase ; sa copie (même diff) dans la tête poussée vaut.
+      const key = `${lot.id} ${at} ${tip}`;
+      if (!copies.has(key)) copies.set(key, isAncestor(g.root, at, tip) ? null : rebasedCopy(g.root, at, lotShas(g, lot.id, at, tip)));
+      const copy = copies.get(key)!;
+      return copy !== null && isAncestor(g.root, c.sha, copy);
     };
   }
   const now = verdictNotes(g.plan, key);
@@ -65,6 +72,12 @@ function reviewJudge(g: ReviewGuard, key: string | null): Judge {
     return planCommits(c.sha, [...new Set([tip, head ?? tip])]).some((p) => verdictAdded(notesAt(`${p}^`), notesAt(p), lot.id));
   };
   return Object.assign(judge, { dispose });
+}
+
+/** Les commits du lot dans l'histoire de `tip` que le commit relu `at` n'a pas (du plus récent au plus ancien) : où chercher la copie rebasée de `at`. */
+function lotShas(g: ReviewGuard, lotId: string, at: string, tip: string): string[] {
+  const commits = readCommits(g.root, { range: [tip, `^${at}`] });
+  return (linkCommits(g.plan.lots(), commits, g.plan.refs).byLot.get(lotId) ?? []).map((c) => c.sha);
 }
 
 /** Le geste qui note le verdict d'un lot : `raf review` ou la commande `porte.verdict` du projet. */

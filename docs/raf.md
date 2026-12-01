@@ -195,6 +195,12 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   the writes after it stay pending, and the last line names the refused commit.
 - `raf attente` lists the pending writes; `raf attente appliquer` plays them in order (refused while they are held). The
   pre-push guard counts a pending `raf review` as noted (L893, L862): the push of a reviewed sha is not refused during a gate.
+  A pending review it cannot count (no `--vu`, refused by the plan) is said on stderr before the refusal, never skipped silently (L981).
+- A review typed while a `cadence run` holds the branch, before that run integrates the lot (L981, 01-12: L966, L967, L972
+  reviewed, the push still refused « sans verdict »): the code reviewed is on the run's branch, not yet on main, so the review
+  records the lot's last commit there (`--vu <sha>` of the run's branch), not `aucun`. The rebase of the integration copies that
+  commit under another sha; the pre-push guard and `raf done` take the copy with the same diff (`git patch-id`) as reviewed.
+  A commit of the lot made after the review, or a copy whose diff changed in the rebase, stays to review.
   A write that fails stays pending, but no longer holds back the ones after it (L982, 01-12: a refused `raf done L972`
   kept four writes pending, and the end of the run did not say so): they are played, then the failed one is played again
   while a pass lets at least one through (a `done` that waits for a `done <lot>/<task>` behind it passes on the next pass).

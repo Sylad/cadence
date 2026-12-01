@@ -295,24 +295,53 @@ function seenOf(vu: string, depots: string[] = []): ReviewedAt {
 /**
  * L893 (absorbe L862) : un `raf review` mis en attente (porte en cours, ou run qui touche le plan) compte pour la garde du push : il est joué en mémoire
  * sur le plan lu, avec ce qu'il a relu (`--vu`), jamais sauvé. Une revue en attente illisible ou refusée par le plan ne compte pas, et une ligne le dit (L981).
+ * Revue r1 : une attente abîmée ferme la garde, jamais ne l'ouvre — un fichier illisible ou une écriture dont `argv` n'est pas une liste de mots n'ajoute
+ * aucun verdict (avant, l'erreur sortait de la garde, et une panne de la garde laisse passer le push).
  */
 function withPendingReviews(plan: Plan, root: string, io: Io): Plan {
-  for (const w of readPending(root)) {
+  const pending = pendingWrites(root, io);
+  for (const w of pending) {
+    const argv = wordList((w ?? {}) as { argv?: unknown }, io);
     // L981 : la commande est la première positionnelle (une option tapée avant elle, `raf --verbose review …`, ne cache plus la revue).
-    if (!w.argv.includes('review')) continue;
+    if (!argv?.includes('review')) continue;
     try {
-      const { values, positionals } = parseCli(w.argv);
-      const [command, lot, ...words] = positionals;
-      if (command !== 'review' || lot === 'enable') continue;
-      if (!lot || values.vu === undefined) throw new RafError('sans lot ou sans --vu');
-      const seen = seenOf(values.vu, values['vu-depot']);
-      plan.recordReview(lot, words.join(' '), w.date.slice(0, 10) as Day, seen.commit, seen.repos);
+      const review = pendingReview(argv, (w as { date?: unknown }).date);
+      if (review) plan.recordReview(review.lot, review.verdict, review.day, review.seen.commit, review.seen.repos);
     } catch (e) {
       // L981 : jamais en silence — le refus qui suit nommerait le lot « sans verdict » sans dire que sa revue en attente n'a pas pu compter.
-      io.err(`raf: revue en attente non comptée au push : raf ${w.argv.join(' ')} — ${(e as Error).message}`);
+      io.err(`raf: revue en attente non comptée au push : raf ${argv.join(' ')} — ${(e as Error).message}`);
     }
   }
   return plan;
+}
+
+/** Les écritures en attente ; un fichier illisible, ou qui n'est pas une liste, n'en donne aucune et le dit (revue r1 : la garde reste fermée). */
+function pendingWrites(root: string, io: Io): unknown[] {
+  try {
+    const read: unknown = readPending(root);
+    if (Array.isArray(read)) return read;
+    throw new Error("ce n'est pas une liste d'écritures");
+  } catch (e) {
+    io.err(`raf: écritures en attente illisibles, aucune revue en attente comptée au push — ${(e as Error).message}`);
+    return [];
+  }
+}
+
+/** L'`argv` d'une écriture en attente s'il est une liste de mots ; sinon null, dit quand il ressemble à une revue (revue r1 : `argv: review …` en chaîne). */
+function wordList(w: { argv?: unknown }, io: Io): string[] | null {
+  if (Array.isArray(w.argv) && w.argv.every((a) => typeof a === 'string')) return w.argv as string[];
+  if (JSON.stringify(w.argv ?? null).includes('review')) io.err(`raf: revue en attente non comptée au push : argv illisible (${JSON.stringify(w.argv)})`);
+  return null;
+}
+
+/** La revue que porte une écriture en attente (null pour `review enable` ou une autre commande) ; lève quand elle ne peut pas compter. */
+function pendingReview(argv: string[], date: unknown): { lot: string; verdict: string; day: Day; seen: ReviewedAt } | null {
+  const { values, positionals } = parseCli(argv);
+  const [command, lot, ...words] = positionals;
+  if (command !== 'review' || lot === 'enable') return null;
+  if (!lot || typeof values.vu !== 'string') throw new RafError('sans lot ou sans --vu');
+  if (typeof date !== 'string') throw new RafError('sans date');
+  return { lot, verdict: words.join(' '), day: date.slice(0, 10) as Day, seen: seenOf(values.vu, values['vu-depot']) };
 }
 
 /** raf ux|review : active la porte, ou note le verdict d'un lot. */

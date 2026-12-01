@@ -198,9 +198,13 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   A pending review it cannot count (no `--vu`, refused by the plan) is said on stderr before the refusal, never skipped silently (L981).
 - A review typed while a `cadence run` holds the branch, before that run integrates the lot (L981, 01-12: L966, L967, L972
   reviewed, the push still refused « sans verdict »): the code reviewed is on the run's branch, not yet on main, so the review
-  records the lot's last commit there (`--vu <sha>` of the run's branch), not `aucun`. The rebase of the integration copies that
-  commit under another sha; the pre-push guard and `raf done` take the copy with the same diff (`git patch-id`) as reviewed.
-  A commit of the lot made after the review, or a copy whose diff changed in the rebase, stays to review.
+  records the lot's last commit there (`--vu <sha>` of the run's branch), not `aucun`. The rebase of the integration copies its
+  commits under other shas; the pre-push guard and `raf done` take as reviewed each copy with the same diff (`git patch-id`) as a
+  reviewed commit of the lot. Every commit of the lot is checked, not only the last: one whose diff changed in the rebase (a conflict
+  resolved in the first of two commits), made after the review, or committed on main during the run stays to review.
+- The pre-push guard counts only a compliant verdict, like `raf done`: a « non conforme » verdict, noted or pending, covers no
+  commit, and the refusal says « relu non conforme ». A damaged pending file (unreadable YAML, an `argv` that is not a list)
+  adds no verdict and is said on stderr: it closes the guard, never opens it (L981 r1).
   A write that fails stays pending, but no longer holds back the ones after it (L982, 01-12: a refused `raf done L972`
   kept four writes pending, and the end of the run did not say so): they are played, then the failed one is played again
   while a pass lets at least one through (a `done` that waits for a `done <lot>/<task>` behind it passes on the next pass).

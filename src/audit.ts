@@ -3,7 +3,7 @@ import { dirname, join, relative } from 'node:path';
 import { check } from './check.js';
 import type { Day } from './dates.js';
 import { parse } from 'yaml';
-import { changedFiles, fileAt, isAncestor, preloadChangedFiles, readCommits, type Commit } from './git.js';
+import { changedFiles, fileAt, isAncestor, preloadChangedFiles, readCommits, tryGit, type Commit } from './git.js';
 import { citedRefs, linkCommits, scopeOf, type Linked } from './link.js';
 import { PLAN_DEFAULT, PLAN_LEGACY } from './plan-config.js';
 import { readDocsConfig } from './docs-config.js';
@@ -19,7 +19,7 @@ import { resourceIssues } from './resources.js';
 import { windowIssues } from './plan-window.js';
 import { isFragmentPath } from './changelog-fragments.js';
 import { planSideAt } from './plan-side.js';
-import { rebasedCopy, runBranchCommits } from './review-copy.js';
+import { rebasedCopies, runBranchCommits } from './review-copy.js';
 import { escapeRe, isOpen, type Lot, type Plan, type Ref, type Verdict } from './plan.js';
 
 /** Chemin de la configuration lue, relatif à la racine : celui de --config, sinon cadence.yaml. */
@@ -348,15 +348,27 @@ export function coveredTasks(plan: Plan, root: string, lotId: string, neighbourW
  * (écrit à la main) ; sinon ceux qui suivent le commit relu — tous quand il n'y en avait aucun, ou
  * quand il n'est plus parmi ceux du lot (historique réécrit) : la revue ne se rattache alors à rien.
  */
-function unreviewed(plan: Plan, root: string, review: Verdict | undefined, linked: Commit[]): Commit[] {
+function unreviewed(plan: Plan, root: string, lotId: string, review: Verdict | undefined, linked: Commit[]): Commit[] {
   if (!review) return workCommits(plan, root, linked);
   const reviewed = review.commit;
   if (reviewed === undefined) return [];
-  // L981 : une revue tapée avant l'intégration du run du lot a relu un commit que le rebase a recopié : sa copie (même diff) se rattache à elle.
-  const copy = reviewed === null ? null : rebasedCopy(root, reviewed, linked.map((c) => c.sha));
-  const at = copy === null ? -1 : linked.findIndex((c) => c.sha === copy);
+  const at = reviewed === null ? -1 : linked.findIndex((c) => c.sha === reviewed);
   // Seuls les commits postérieurs sont examinés : un lot relu à son dernier commit ne coûte aucun appel git.
-  return workCommits(plan, root, at < 0 ? linked : linked.slice(0, at));
+  if (at >= 0 || reviewed === null || tryGit(root, ['cat-file', '-e', `${reviewed}^{commit}`]) === null) return workCommits(plan, root, at < 0 ? linked : linked.slice(0, at));
+  const covered = rebasedReview(plan, root, lotId, reviewed, linked);
+  return workCommits(plan, root, linked.filter((c) => !covered.has(c.sha)));
+}
+
+/**
+ * L981, revue r1 : les commits de `linked` (histoire de HEAD) qu'une revue arrêtée à `reviewed`, absent de cette histoire, couvre : ses ancêtres, et la
+ * copie rebasée de chaque commit relu du lot (`rebasedCopies`, un commit par commit). Un commit du lot changé au rebase, ou arrivé sur main pendant le
+ * run, n'est la copie d'aucun commit relu : il reste à relire.
+ */
+function rebasedReview(plan: Plan, root: string, lotId: string, reviewed: string, linked: Commit[]): Set<string> {
+  const notBelow = new Set((tryGit(root, ['rev-list', 'HEAD', `^${reviewed}`]) ?? '').split('\n').filter(Boolean));
+  const side = (linkCommits(plan.lots(), readCommits(root, { range: [reviewed, '^HEAD'] }), plan.refs).byLot.get(lotId) ?? []).map((c) => c.sha);
+  const copies = rebasedCopies(root, side, linked.filter((c) => notBelow.has(c.sha)).map((c) => c.sha));
+  return new Set(linked.filter((c) => !notBelow.has(c.sha) || copies.has(c.sha)).map((c) => c.sha));
 }
 
 /** Un texte de verdict de revue COMMENCE par « non conforme » / « not compliant » (ponctuation et guillemets d'ouverture admis ; le mot « conforme » dedans ne compte pas) ; « conforme après 1 correction » reste conforme, même s'il cite la formule plus loin (L660). */
@@ -392,7 +404,7 @@ export function deliveryLots(plan: Plan, root: string, sha: string, base: string
     else if (l.status === 'dropped') entry(false, 'abandonné');
     else {
       // Couverture jugée sur les commits du lot jusqu'à `sha` seulement : un `fix` posé au-dessus du sha livré n'est pas livré.
-      const late = l.review ? unreviewed(plan, root, l.review, lotCommits(plan, root, l.id)).filter((c) => isAncestor(root, c.sha, sha) && !isPlanSideOnly(c.sha, plan, root)).length : 0;
+      const late = l.review ? unreviewed(plan, root, l.id, l.review, lotCommits(plan, root, l.id)).filter((c) => isAncestor(root, c.sha, sha) && !isPlanSideOnly(c.sha, plan, root)).length : 0;
       const state = l.status === 'todo' ? 'à faire' : 'en cours';
       // Prêt = revue CONFORME couvrant les commits (côté vague, un lot n'est ready qu'après une revue conforme).
       if (l.review && late === 0 && !isNonConformingVerdict(l.review.verdict)) entry(false, 'prêt');
@@ -411,7 +423,7 @@ export function unreviewedWork(plan: Plan, root: string, lotId: string): number 
 /** Les commits du lot que sa revue de code ne couvre pas encore (ceux que `unreviewedWork` compte) : ce que mesure la revue conseillée du tour (L976). */
 export function unreviewedCommits(plan: Plan, root: string, lotId: string): Commit[] {
   const lot = plan.lots().find((l) => l.id === lotId);
-  return lot ? unreviewed(plan, root, lot.review, lotCommits(plan, root, lotId)) : [];
+  return lot ? unreviewed(plan, root, lotId, lot.review, lotCommits(plan, root, lotId)) : [];
 }
 
 /**
@@ -439,7 +451,7 @@ function reviewIssues(plan: Plan, root: string, byLot: Map<string, Commit[]>): {
   return plan
     .lots()
     .filter((l) => l.status === 'done' && (!l.finished || l.finished > since))
-    .map((l) => ({ id: l.id, reviewed: !!l.review, commits: unreviewed(plan, root, l.review, byLot.get(l.id) ?? []).length }))
+    .map((l) => ({ id: l.id, reviewed: !!l.review, commits: unreviewed(plan, root, l.id, l.review, byLot.get(l.id) ?? []).length }))
     .filter((l) => l.commits > 0)
     .map((l) => ({
       message: l.reviewed

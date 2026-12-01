@@ -1,6 +1,6 @@
 // L981 : la revue de code d'un lot tapée pendant que son cadence run tient la branche, avant qu'il s'intègre. Le code relu est sur la branche du run,
-// pas encore sur main : la revue fige le dernier commit du lot sur cette branche ; le rebase de l'intégration le recopie sous un autre sha, que la
-// revue couvre tant que son diff est le même (`git patch-id`, comme `git cherry`).
+// pas encore sur main : la revue fige le dernier commit du lot sur cette branche ; le rebase de l'intégration recopie les commits du lot sous d'autres sha,
+// que la revue couvre chacun tant que son diff est le même (`git patch-id`, comme `git cherry`).
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { tryGit, type Commit } from './git.js';
@@ -27,15 +27,29 @@ function patchIds(root: string, shas: string[]): Map<string, string> {
 }
 
 /**
- * La copie de `reviewed` parmi `candidates` (du plus récent au plus ancien) : le premier de même diff, `reviewed` lui-même s'il y est ; null quand
- * le commit relu n'est plus dans le dépôt ou qu'aucun candidat n'a son diff (contenu changé au rebase : il est à relire).
+ * Revue r1 : les commits de `candidates` qui sont la copie rebasée d'un commit relu (`reviewedSide` : les commits du lot dans l'histoire du commit relu,
+ * hors de celle de la tête jugée), à diff égal (`git patch-id`, comme `git cherry`). CHAQUE commit du lot est jugé, pas seulement le dernier : un conflit
+ * résolu dans le premier de deux commits change son diff, il reste à relire. Un commit qui n'a pas de copie relue — fait après la revue, commité sur main
+ * pendant le run, de fusion (pas de patch-id) — reste à relire. Chaque commit relu ne couvre qu'une copie.
  */
-export function rebasedCopy(root: string, reviewed: string, candidates: string[]): string | null {
-  if (candidates.includes(reviewed)) return reviewed;
-  if (!candidates.length || tryGit(root, ['cat-file', '-e', `${reviewed}^{commit}`]) === null) return null;
-  const ids = patchIds(root, [reviewed, ...candidates]);
-  const want = ids.get(reviewed);
-  return want === undefined ? null : (candidates.find((c) => ids.get(c) === want) ?? null);
+export function rebasedCopies(root: string, reviewedSide: string[], candidates: string[]): Set<string> {
+  const covered = new Set<string>();
+  if (!reviewedSide.length || !candidates.length) return covered;
+  const ids = patchIds(root, [...new Set([...reviewedSide, ...candidates])]);
+  const left = new Map<string, number>();
+  for (const sha of reviewedSide) {
+    const id = ids.get(sha);
+    if (id !== undefined) left.set(id, (left.get(id) ?? 0) + 1);
+  }
+  for (const sha of candidates) {
+    const id = ids.get(sha);
+    const n = id === undefined ? 0 : (left.get(id) ?? 0);
+    if (n > 0) {
+      left.set(id!, n - 1);
+      covered.add(sha);
+    }
+  }
+  return covered;
 }
 
 /**

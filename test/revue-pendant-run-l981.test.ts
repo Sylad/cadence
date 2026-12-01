@@ -153,3 +153,136 @@ describe('L981 : le pre-push lit chaque revue en attente, et dit celle qu il ne 
     }
   });
 });
+
+// Revue r1 : les trous que la revue a mesurés (copie jugée sur son seul dernier commit, « non conforme » en attente qui ouvre le push, attente abîmée,
+// commit du lot fait sur main pendant le run).
+/** Ajoute au run de L1 un second commit (un autre fichier) : le premier commit du lot n'est plus le dernier. */
+function secondCommit(wt: string): void {
+  writeFileSync(join(wt, 'b.txt'), 'second commit du run\n');
+  git(wt, 'add', 'b.txt');
+  git(wt, 'commit', '-qm', 'feat(L1): second commit du run');
+}
+
+/** L'intégration avec un conflit sur le PREMIER commit du lot (code.txt créé des deux côtés), résolu en y ajoutant du code que la revue n'a pas lu. */
+function integrateWithConflict(dir: string, wt: string): void {
+  writeFileSync(join(dir, 'code.txt'), 'version du lead\n');
+  git(dir, 'add', 'code.txt');
+  git(dir, 'commit', '-qm', 'docs: le lead crée code.txt pendant le run');
+  git(wt, 'checkout', '--', '.cadence/raf.yaml');
+  expect(git(wt, 'rebase', '-q', 'main').status).not.toBe(0);
+  writeFileSync(join(wt, 'code.txt'), 'travail du run\nCODE NON RELU\n');
+  git(wt, 'add', 'code.txt');
+  expect(spawnSync('git', ['rebase', '--continue'], { cwd: wt, encoding: 'utf8', env: { ...process.env, GIT_EDITOR: 'true' } }).status).toBe(0);
+  expect(git(dir, 'merge', '-q', '--ff-only', 'cadence/run-1').status).toBe(0);
+}
+
+const pendingFile = (dir: string) => join(dir, '.cadence/plan-en-attente.yaml');
+
+describe('L981 r1 : chaque commit du lot rebasé doit être la copie d un commit relu', () => {
+  it('conflit résolu dans le 1er de 2 commits : le push est refusé et nomme ce commit, raf done aussi', () => {
+    const { dir, wt, release } = runOfL1();
+    secondCommit(wt);
+    raf(dir, 'review', 'L1', 'conforme');
+    integrateWithConflict(dir, wt);
+    const premier = git(dir, 'log', '--format=%H', '-n1', '--grep', 'travail du run').stdout.trim();
+    const second = sha(dir);
+    try {
+      const refus = push(dir, second);
+      expect(refus.code).not.toBe(0);
+      expect(refus.err).toMatch(new RegExp(`push refusé .*L1 \\(${premier.slice(0, 7)}\\)`));
+      expect(refus.err).not.toContain(second.slice(0, 7) + ',');
+    } finally {
+      release();
+    }
+    expect(raf(dir, 'attente', 'appliquer').code).toBe(0);
+    expect(raf(dir, 'done', 'L1').code).not.toBe(0);
+  });
+
+  it('sans conflit, les 2 commits rebasés sont couverts : push et raf done passent', () => {
+    const { dir, wt, release } = runOfL1();
+    secondCommit(wt);
+    raf(dir, 'review', 'L1', 'conforme');
+    integrate(dir, wt);
+    try {
+      const ok = push(dir, sha(dir));
+      expect(ok.code, ok.err).toBe(0);
+    } finally {
+      release();
+    }
+    expect(raf(dir, 'attente', 'appliquer').code).toBe(0);
+    const done = raf(dir, 'done', 'L1');
+    expect(done.code, `${done.out}\n${done.err}`).toBe(0);
+  });
+
+  it('un fix(L1) commité sur main pendant le run n est pas relu : push et raf done refusés', () => {
+    const { dir, wt, release } = runOfL1();
+    raf(dir, 'review', 'L1', 'conforme');
+    writeFileSync(join(dir, 'main.txt'), 'fait sur main\n');
+    git(dir, 'add', 'main.txt');
+    git(dir, 'commit', '-qm', 'fix(L1): fait sur main pendant le run');
+    const surMain = sha(dir);
+    integrate(dir, wt);
+    try {
+      const refus = push(dir, sha(dir));
+      expect(refus.code).not.toBe(0);
+      expect(refus.err).toMatch(new RegExp(`push refusé .*L1 \\(${surMain.slice(0, 7)}\\)`));
+    } finally {
+      release();
+    }
+    expect(raf(dir, 'attente', 'appliquer').code).toBe(0);
+    expect(raf(dir, 'done', 'L1').code).not.toBe(0);
+  });
+});
+
+describe('L981 r1 : un verdict non conforme ne couvre rien au push', () => {
+  it('en attente pendant le run, puis noté : le push est refusé et le dit', () => {
+    const { dir, wt, release } = runOfL1();
+    raf(dir, 'review', 'L1', 'non conforme: 1 bloquant');
+    integrate(dir, wt);
+    try {
+      const refus = push(dir, sha(dir));
+      expect(refus.code).not.toBe(0);
+      expect(refus.err).toMatch(/push refusé .*L1 \([0-9a-f]{7} ; relu non conforme\)/);
+    } finally {
+      release();
+    }
+    expect(raf(dir, 'attente', 'appliquer').code).toBe(0);
+    expect(push(dir, sha(dir)).code).not.toBe(0);
+  });
+
+  it('en attente pendant une porte (--vu = tête) : non conforme refusé, conforme accepté', () => {
+    const { dir, wt, release } = runOfL1();
+    try {
+      integrate(dir, wt);
+      const at = (verdict: string) => writeFileSync(pendingFile(dir), `- date: 2026-11-29T11:00:00.000Z\n  tenu: cadence verify --gate\n  argv: [review, L1, "${verdict}", --vu, ${sha(dir)}]\n`);
+      at('non conforme: 2 majeurs');
+      expect(push(dir, sha(dir)).code).not.toBe(0);
+      at('conforme');
+      const ok = push(dir, sha(dir));
+      expect(ok.code, ok.err).toBe(0);
+    } finally {
+      release();
+    }
+  });
+});
+
+describe('L981 r1 : une attente abîmée ferme la garde', () => {
+  it('argv en chaîne, ou fichier illisible : le push est refusé, avec une ligne qui le dit', () => {
+    const { dir, wt, release } = runOfL1();
+    try {
+      integrate(dir, wt);
+      writeFileSync(pendingFile(dir), `- date: 2026-11-29T11:00:00.000Z\n  tenu: cadence run 1\n  argv: review L1 conforme --vu ${sha(dir)}\n`);
+      const chaine = push(dir, sha(dir));
+      expect(chaine.code).not.toBe(0);
+      expect(chaine.err).toMatch(/revue en attente non comptée au push : argv illisible/);
+      expect(chaine.err).toMatch(/push refusé .*L1/);
+      writeFileSync(pendingFile(dir), `- date: 2026-11-29T11:00:00.000Z\n  argv: [review, L1, conforme, --vu, ${sha(dir)}\n  : : [\n`);
+      const illisible = push(dir, sha(dir));
+      expect(illisible.code).not.toBe(0);
+      expect(illisible.err).toMatch(/écritures en attente illisibles/);
+      expect(illisible.err).toMatch(/push refusé .*L1/);
+    } finally {
+      release();
+    }
+  });
+});

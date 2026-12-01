@@ -109,7 +109,7 @@ async function mesurer(args: string[], io: Io, d: Deps, racine: string): Promise
   const hist = existsSync(join(racine, 'historique.jsonl')) ? readFileSync(join(racine, 'historique.jsonl'), 'utf8').split('\n') : [];
   const emp = d.empreinte?.() ?? 'inconnue';
   const parties = aJouer({ hist, ids: o.ids, tout: args.includes('--tout'), emp, racine, io });
-  if (!parties.length) { await d.bench(['statut'], io); return 0; }
+  if (!parties.length) return rienARejouer(io, d);
   const frequences = ordreParRouges(hist, parties), ordre = frequences.map((f) => f.partie);
   io.out(`banc complet : ${ordre.map((p) => (p === COURT ? 'court' : `séquence ${p}`)).join(', ')} (${PUBLIE.candidat} contre ${PUBLIE.reference})`);
   io.out(ligneOrdre(frequences));
@@ -118,8 +118,8 @@ async function mesurer(args: string[], io: Io, d: Deps, racine: string): Promise
   if (avorte) { delai(avorte); return 2; }
   effacerRefus(racine); // le banc mesure : l'ancien refus n'est plus d'actualité
   const cause = await jouerJusquAuRouge(ordre, o.bras, io, d, racine);
+  delai(cause === 2 ? 'court refusé' : cause); // revue L987 : un court refusé est aussi le premier rouge de ce banc
   if (cause === 2) return 2;
-  delai(cause);
   await d.bench(['statut'], io);
   return cause ? 1 : 0;
 }
@@ -134,9 +134,18 @@ function aJouer({ hist, ids, tout, emp, racine, io }: { hist: string[]; ids: str
   try { modeles = Object.fromEntries(Object.values(chargerBras(racine)).map((b) => [b.nom, b.modele])); } catch { /* bras.yaml illisible : rien n'est repris */ }
   const r = resteAJouer(hist, emp, modeles, ids), parties = [...(r.court ? [COURT] : []), ...r.sequences];
   const repris = [...(r.court ? [] : ['court']), ...ids.filter((id) => !r.sequences.includes(id)).map((id) => `séquence ${id}`)];
-  if (!parties.length) io.out(`banc complet : rien à rejouer, la garde a déjà le banc complet vert de l'empreinte ${emp} (--tout pour tout rejouer)`);
+  if (!parties.length) io.out(`banc complet : rien à rejouer, le banc complet de l'empreinte ${emp} est déjà vert (--tout pour tout rejouer)`);
   else if (repris.length) io.out(`REPRIS — banc complet de l'empreinte ${emp} : déjà vert pour la garde, non rejoué : ${repris.join(', ')} ; seule la partie rouge ou non jouée se joue (--tout pour tout rejouer)`);
   return parties;
+}
+
+/** Revue L987 : rien à rejouer d'après la reprise ; le code est celui de la garde de publication (`verifier-publication`), jamais 0 quand elle
+ * refuse (une règle que la reprise ne lit pas, un bras.yaml illisible). */
+async function rienARejouer(io: Io, d: Deps): Promise<number> {
+  await d.bench(['statut'], io);
+  const garde = await d.bench(['verifier-publication'], io);
+  if (garde !== 0) io.err('bench complet : rien rejoué d\'après la reprise, mais la garde de publication refuse : relancer avec --tout');
+  return garde === 0 ? 0 : 1;
 }
 
 /** Une partie du banc complet : la cause de son rouge, null si elle est verte, 2 si le court est refusé. L738 : les bancs du court à remesurer

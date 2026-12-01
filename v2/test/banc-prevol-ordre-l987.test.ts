@@ -1,11 +1,14 @@
 // L987 (D-53, banc rouge du 01-12 : « on perd des heures ») : pré-vol avant le banc complet, ordre du banc par fréquence de rouge, reprise de la
 // seule partie que la garde n'a pas verte sur l'empreinte, et délai du premier rouge rendu visible (premier-rouge.jsonl, ligne PREMIER ROUGE).
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { complet, FICHIER_DELAIS } from '../src/bench/complet.js';
 import { COURT, FENETRE_ORDRE, frequences, ligneOrdre, ordreParRouges } from '../src/bench/ordre.js';
-import { prevol, systemiqueBanc, systemiqueSequence, type JouerPrevol } from '../src/bench/prevol.js';
+import type { Executeur } from '../src/bench/bras.js';
+import { preparer } from '../src/bench/preparer.js';
+import { courtReel, prevol, systemiqueBanc, systemiqueSequence, type JouerPrevol } from '../src/bench/prevol.js';
 import { resteAJouer, type ResultatBanc } from '../src/bench/verdict.js';
 import type { ResultatSequence } from '../src/sequence/passage.js';
 import { ioTest } from './cli.test.js';
@@ -113,10 +116,10 @@ describe('bench complet avec pré-vol, ordre, reprise et délai du premier rouge
     if (hist.length) writeFileSync(join(r, 'historique.jsonl'), `${hist.join('\n')}\n`);
     return r;
   };
-  const deps = (o: { prevol?: string | null; seq?: Record<string, number>; court?: number } = {}) => {
+  const deps = (o: { prevol?: string | null; seq?: Record<string, number>; court?: number; garde?: number } = {}) => {
     const appels: string[] = [];
     return { appels, d: {
-      bench: async (a: string[]) => { appels.push(a[0]); return a[0] === 'court' ? o.court ?? 0 : 0; },
+      bench: async (a: string[]) => { appels.push(a[0]); return a[0] === 'court' ? o.court ?? 0 : a[0] === 'verifier-publication' ? o.garde ?? 0 : 0; },
       sequence: async (a: string[]) => { appels.push(a[0]); return o.seq?.[a[0]] ?? 0; },
       bruit: async () => 0,
       prevol: async (p: string[]) => { appels.push(`prevol ${p.join(',')}`); return o.prevol ?? null; },
@@ -152,8 +155,8 @@ describe('bench complet avec pré-vol, ordre, reprise et délai du premier rouge
     expect(b.appels).toEqual([`prevol s2,${COURT},s1`, 's2', 'court', 's1', 'statut']);
     const c = deps(), vert = ioTest({ BENCH_ROOT: racine([l(), seq('s1')], 's1'), HOME: '/x' });
     expect(await complet([], vert, c.d)).toBe(0);
-    expect(c.appels).toEqual(['statut']);
-    expect(vert.sortie[0]).toMatch(/^banc complet : rien à rejouer, la garde a déjà le banc complet vert de l'empreinte e1/);
+    expect(c.appels).toEqual(['statut', 'verifier-publication']);
+    expect(vert.sortie[0]).toMatch(/^banc complet : rien à rejouer, le banc complet de l'empreinte e1 est déjà vert/);
   });
   it('un rouge arrête le banc où qu\'il soit dans l\'ordre ; SAUTÉ nomme le court quand il reste à jouer ; PREMIER ROUGE dit la cause', async () => {
     const f = deps({ seq: { s2: 1 } }), io = ioTest({ BENCH_ROOT: racine([seq('s2', { vert: false, empreinte: 'e0' })], 's1', 's2'), HOME: '/x' });
@@ -161,5 +164,65 @@ describe('bench complet avec pré-vol, ordre, reprise et délai du premier rouge
     expect(f.appels).toEqual([`prevol s2,${COURT},s1`, 's2', 'statut']);
     expect(io.sortie).toContain('SAUTÉ — banc complet arrêté, verdict définitivement rouge (séquence s2 rouge) : parties non jouées : court, s1');
     expect(io.sortie).toContain('PREMIER ROUGE — 0 min après le lancement du banc complet (11 h 00) : séquence s2 rouge');
+  });
+  it('revue L987 : rien à rejouer, mais la garde de publication refuse : code 1, jamais 0, et la ligne dit de tout rejouer', async () => {
+    const f = deps({ garde: 1 }), io = ioTest({ BENCH_ROOT: racine([l(), seq('s1')], 's1'), HOME: '/x' });
+    expect(await complet([], io, f.d)).toBe(1);
+    expect(f.appels).toEqual(['statut', 'verifier-publication']);
+    expect(io.erreurs).toEqual(['bench complet : rien rejoué d\'après la reprise, mais la garde de publication refuse : relancer avec --tout']);
+  });
+  it('revue L987 : un court refusé (code 2) est le premier rouge du banc, noté dans premier-rouge.jsonl', async () => {
+    const r = racine([], 's1'), f = deps({ court: 2 }), io = ioTest({ BENCH_ROOT: r, HOME: r });
+    expect(await complet([], io, f.d)).toBe(2);
+    expect(f.appels).toEqual([`prevol ${COURT},s1`, 'court']);
+    expect(io.sortie).toContain('PREMIER ROUGE — 0 min après le lancement du banc complet (11 h 00) : court refusé');
+    expect(delais(r)).toEqual([expect.objectContaining({ cause: 'court refusé', premier_rouge: '2026-11-09T10:00:00.000Z' })]);
+  });
+});
+
+// Revue L987 : le banc du court réellement joué par le pré-vol (courtReel → passage avec `prevol`), bras simulés, préparation et suite réelles.
+describe('pré-vol réel du banc court : résultats rendus, aucune ligne d\'historique (revue L987)', () => {
+  const git = (cwd: string, ...a: string[]) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, encoding: 'utf8' }).trim();
+  const BRIEF = join(import.meta.dirname, '..', 'briefs', 'bras-A.md');
+  const racine = () => {
+    const r = dossierTemp('prevol-reel-l987-'), src = join(r, 'source');
+    mkdirSync(src); git(src, 'init', '-q', '-b', 'main'); writeFileSync(join(src, 'a.txt'), 'a'); git(src, 'add', '.'); git(src, 'commit', '-qm', 'base');
+    mkdirSync(join(r, 'bancs', '1-a'), { recursive: true }); mkdirSync(join(r, 'secrets', '1-a'), { recursive: true });
+    writeFileSync(join(r, 'bancs', '1-a', 'banc.yaml'), `projet: p\nsource: ${src}\nbase: ${git(src, 'rev-parse', 'HEAD')}\ninstall: "true"\ntests: "true"\ntaille: fonction\n`);
+    writeFileSync(join(r, 'bancs', '1-a', 'demande.md'), 'd');
+    writeFileSync(join(r, 'bras.yaml'), `A:\n  modele: opus\n  brief: ${BRIEF}\ncadence-run:\n  modele: opus\n  brief: ${BRIEF}\n`);
+    writeFileSync(join(r, 'historique.jsonl'), `${l()}\n`);
+    return r;
+  };
+  const sortie = JSON.stringify({ session_id: 's', total_cost_usd: 0, modelUsage: {} });
+  /** Un bras qui livre un fichier, ou (`livre` faux) qui ne commite rien : bras en échec ou sans livrable, rouge systémique. */
+  const bras = (livre: boolean): Executeur => (_a, o) => {
+    if (livre) { writeFileSync(join(o.cwd, 'fait.ts'), 'x'); git(o.cwd, 'add', '-A'); git(o.cwd, 'commit', '-qm', 'bras'); }
+    return { stdout: sortie, code: 0 };
+  };
+  const jouer = async (livre: boolean) => {
+    const r = racine(), sessions: string[] = [], io = ioTest({ BENCH_ROOT: r, HOME: r });
+    const exec: Executeur = (a, o) => { sessions.push(o.cwd); return bras(livre)(a, o); };
+    const rouges = await courtReel(io, { exec, prep: preparer, pret: () => null, empreinte: () => 'e1' });
+    return { r, rouges, sessions };
+  };
+
+  it('un bras qui ne livre rien : le pré-vol rougit (passage rend ses resultats) ; ni ligne d\'historique ni rapport compté, run « -prevol »', async () => {
+    const { r, rouges, sessions } = await jouer(false);
+    expect(sessions).toHaveLength(2); // deux bras, aucun juge
+    expect(rouges.length).toBeGreaterThan(0);
+    expect(rouges.every((x) => x.startsWith('banc 1-a, bras '))).toBe(true);
+    expect(readFileSync(join(r, 'historique.jsonl'), 'utf8')).toBe(`${l()}\n`); // aucune ligne micro -prevol pour la garde ni pour l'ordre
+    expect(readdirSync(join(r, 'runs'))).toEqual(['2026-11-09-1100-e1-prevol']);
+  }, 60_000);
+  it('deux bras qui livrent : aucun rouge systémique, et toujours aucune ligne d\'historique', async () => {
+    const { r, rouges } = await jouer(true);
+    expect(rouges).toEqual([]);
+    expect(readFileSync(join(r, 'historique.jsonl'), 'utf8')).toBe(`${l()}\n`);
+  }, 60_000);
+  it('un refus « prêt à passer » est un rouge, sans bras lancé', async () => {
+    const r = racine(), io = ioTest({ BENCH_ROOT: r, HOME: r });
+    const exec: Executeur = () => { throw new Error('jamais lancé'); };
+    expect(await courtReel(io, { exec, prep: preparer, pret: () => 'v2/dist périmé', empreinte: () => 'e1' })).toEqual(['banc 1 refusé : v2/dist périmé']);
   });
 });

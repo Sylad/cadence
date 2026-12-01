@@ -7,7 +7,7 @@ import type { Io } from '../cli.js';
 import type { ResultatSequence } from '../sequence/passage.js';
 import { passageSequences } from '../sequence/passage.js';
 import { racineBanc } from './banc.js';
-import { chargerBras, executeurClaude } from './bras.js';
+import { chargerBras, executeurClaude, type DefBras, type Executeur } from './bras.js';
 import { nombreCoeurs, seuilCharge } from './charge.js';
 import { depotMesure, empreinte, passage, pretAPasser, REPO } from './cli.js';
 import { COURT } from './ordre.js';
@@ -44,13 +44,17 @@ export type JouerPrevol = { court: (io: Io) => Promise<string[]>; sequence: (id:
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e)).split('\n')[0];
 
+/** Ce que joue le banc du court réel, remplacé par les tests (revue L987) : bras, préparation des clones, contrôle « prêt à passer », empreinte. */
+export type DepsCourt = { exec: Executeur; prep: typeof preparer; pret: (racine: string, bras: Record<string, DefBras>) => string | null; empreinte: () => string };
+const COURT_REEL: DepsCourt = { exec: executeurClaude, prep: preparer, pret: (racine, bras) => pretAPasser(REPO, bras, racine), empreinte: () => empreinte(REPO) };
+
 /** Le banc BANC_PREVOL, sans juge ni ligne d'historique (`prevol` de passage), après le même contrôle « prêt à passer » que `bench`. */
-async function courtReel(io: Io): Promise<string[]> {
+export async function courtReel(io: Io, d: DepsCourt = COURT_REEL): Promise<string[]> {
   const racine = racineBanc(io.env), bras = chargerBras(racine), { candidat: cand, reference: ref } = PUBLIE;
-  const refus = pretAPasser(REPO, { [ref]: bras[ref], [cand]: bras[cand] }, racine);
+  const refus = d.pret(racine, { [ref]: bras[ref], [cand]: bras[cand] });
   if (refus) return [`banc ${BANC_PREVOL} refusé : ${refus}`];
-  const v = await passage({ racine, numeros: [BANC_PREVOL], niveau: 'micro', prevol: true, ref, cand, hebdo: false, juge: 'opus', exec: executeurClaude, prep: preparer,
-    maintenant: io.now(), empreinte: empreinte(REPO), home: io.env.HOME ?? '', out: io.out, depot: depotMesure(REPO), reglagesCharge: { seuil: seuilCharge(nombreCoeurs(), io.env) } });
+  const v = await passage({ racine, numeros: [BANC_PREVOL], niveau: 'micro', prevol: true, ref, cand, hebdo: false, juge: 'opus', exec: d.exec, prep: d.prep,
+    maintenant: io.now(), empreinte: d.empreinte(), home: io.env.HOME ?? '', out: io.out, depot: depotMesure(REPO), reglagesCharge: { seuil: seuilCharge(nombreCoeurs(), io.env) } });
   return (v.resultats ?? []).flatMap(systemiqueBanc);
 }
 

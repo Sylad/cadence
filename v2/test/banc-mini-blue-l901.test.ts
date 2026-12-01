@@ -268,6 +268,28 @@ describe('banc détaché sur mini-blue (L901)', () => {
     expect(cause).toMatch(/banc complet sur mini-blue .* arrêté avant de mesurer, rc=94 : npm ci racine/);
   });
 
+  it('revue L987 : l’heure de lance (LANCE) arrive au banc là-bas, et sa ligne de premier-rouge.jsonl revient une fois, ajoutée aux locales', () => {
+    const { depot, racine, sh } = banc('l901-premier-rouge-');
+    writeFileSync(join(racine, 'premier-rouge.jsonl'), '{"locale":1}\n');
+    // « là-bas », le banc écrit la ligne de son délai à partir de CADENCE_BANC_LANCE, comme complet.ts (chrono)
+    const ecrit = 'test -n "$CADENCE_BANC_LANCE" || exit 5; echo "{\\"vieux\\":1}" >> "$BENCH_ROOT/premier-rouge.jsonl"; printf \'{"lancement":"%s","cause":"court rouge"}\\n\' "$CADENCE_BANC_LANCE" >> "$BENCH_ROOT/premier-rouge.jsonl"';
+    const avant = Date.now();
+    expect(sh('lance', '--depot', depot, '--sans-construction', '--commande', ecrit, 'complet').status).toBe(0);
+    expect(sh('attendre').stdout).toContain('fini rc=0');
+    const lignes = readFileSync(join(racine, 'premier-rouge.jsonl'), 'utf8').trim().split('\n').map((x) => JSON.parse(x) as { lancement?: string; cause?: string });
+    expect(lignes).toHaveLength(2); // la locale, puis la dernière de là-bas seulement
+    expect(lignes[0]).toEqual({ locale: 1 });
+    expect(lignes[1].cause).toBe('court rouge');
+    expect(lignes[1].lancement).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+    const lance = Date.parse(lignes[1].lancement ?? '');
+    expect(lance).toBeGreaterThanOrEqual(Math.floor(avant / 1000) * 1000); // l'heure de lance ici, pas une valeur vide ou figée
+    expect(lance).toBeLessThanOrEqual(Date.now());
+    // un banc suivant qui n'écrit pas de ligne : rien ne revient (l'ancienne ligne de là-bas, antérieure à son début, reste là-bas)
+    expect(sh('lance', '--depot', depot, '--sans-construction', '--commande', 'echo vert', 'complet').status).toBe(0);
+    expect(sh('attendre').stdout).toContain('fini rc=0');
+    expect(readFileSync(join(racine, 'premier-rouge.jsonl'), 'utf8').trim().split('\n')).toHaveLength(2);
+  });
+
   it('le dossier d’échange vu du WSL suit l’utilisateur de MINI_BLUE_HOTE, ou MINI_BLUE_ECHANGE_WSL', () => {
     const src = readFileSync(SCRIPT, 'utf8');
     expect(src).not.toMatch(/\/Users\/sylva\b/);

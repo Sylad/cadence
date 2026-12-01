@@ -188,9 +188,11 @@ describe('budget de lignes de v2/src (cause C4 de l\'échec du 07-11, R29)', () 
   // L987 (D-53) : bench 2689 (+249), sequence 799 (+4), mesure 3488 : pré-vol du banc complet (prevol.ts : rouges systémiques, banc 1 et deux étapes de
   // chaque séquence), ordre par fréquence de rouge (ordre.ts), reprise de la seule partie que la garde n'a pas verte (resteAJouer, verdict.ts) et délai
   // du premier rouge (premier-rouge.jsonl, complet.ts), sans ligne tassée.
-  it('les totaux sont ceux de R29 : noyau 3000, mesure 3488 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987)', () => {
+  // Revue L987 : bench 2702 (+13), mesure 3501 : courtReel testable (DepsCourt, prevol.ts), « rien à rejouer » rend le code de la garde de publication
+  // (rienARejouer, complet.ts), un court refusé noté dans premier-rouge.jsonl, sans ligne tassée.
+  it('les totaux sont ceux de R29 : noyau 3000, mesure 3501 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987)', () => {
     expect(Object.keys(budget).sort()).toEqual(['mesure', 'noyau']);
-    expect([budget.noyau.total, budget.mesure.total]).toEqual([3000, 3488]);
+    expect([budget.noyau.total, budget.mesure.total]).toEqual([3000, 3501]);
   });
   for (const [nom, g] of Object.entries(budget)) {
     it(`groupe ${nom} : la somme des budgets ne dépasse pas ${g.total}`, () =>

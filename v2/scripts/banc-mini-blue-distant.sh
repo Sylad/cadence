@@ -89,7 +89,7 @@ lance() {
   # 3. le banc ; tout ce qu'il écrit après ce repère revient à Big-Blue
   touch "$JOB/debut"; sleep 1
   echo "banc-mini-blue : cadence ${SHA:0:8} (empreinte $EMPREINTE) / node $(node --version) / $(claude --version 2>/dev/null || echo 'claude absent')"
-  if [ -n "$COMMANDE" ]; then (cd "$C" && BENCH_ROOT=$R bash -c "$COMMANDE") 2>&1 | tee "$JOB/run.log"; rc=${PIPESTATUS[0]}
+  if [ -n "$COMMANDE" ]; then (cd "$C" && CADENCE_BANC_LANCE=${LANCE:-} BENCH_ROOT=$R bash -c "$COMMANDE") 2>&1 | tee "$JOB/run.log"; rc=${PIPESTATUS[0]}
   else (cd "$C" && CADENCE_BANC_LANCE=${LANCE:-} BENCH_ROOT=$R node v2/bin/cadence2.js bench "${BENCH_ARGS[@]}") 2>&1 | tee "$JOB/run.log"; rc=${PIPESTATUS[0]}; fi
 
   # 4. retour : rapports et passages nés pendant le banc, lignes d'historique ajoutées, trace du banc complet

@@ -5568,7 +5568,7 @@ lots:
     status: doing
     estimate: 1
     created: 2026-12-01
-    review: { date: 2026-12-01, verdict: "non conforme : 2 majeurs (copie rebasée jugée sur son seul dernier commit, non conforme en attente ouvre le push), 2 mineurs — tmp/lead/revue-L981.md", commit: 56cdd8e39c8f6186e19c06ef058fa0f126e11570 }
+    review: { date: 2026-12-01, verdict: "conforme (re-revue r1 : 4 constats levés, sondes cassées dans les deux sens, aucune régression) — tmp/lead/revue-L981.md", commit: 6a35b0a57a91bf55a052006a0e64d44fb05d5173 }
     started: 2026-12-01
   - id: L982
     title: "Écritures en attente bloquées en silence : vécu 01-12 10 h 30, le run L608 rend main, mais « raf done L972 » échoue (sous-tâche L972/t1 encore ouverte, alors que le run de correction l'avait faite) ; les 4 écritures suivantes (review et done de L891, raf add) restent en attente, le run affiche « rapport marqué » sans le dire au lead, qui découvre le plan non à jour au moment de pousser. Une écriture qui échoue ne bloque pas les suivantes, et l'échec est imprimé à la fin du run avec la commande qui le règle ; un run de correction qui traite une sous-tâche la clôt. Mesure : aucune écriture en attente restée après la fin d'un run"

@@ -55,8 +55,11 @@ release stable : 2.0.22 → 2.0.25
 - **A blocking fix moves apart.** `--reason "<incident>"` lifts the 6-day rule. The reason goes into the tag's message, so the history of
   `stable` says why it moved out of rhythm (`git tag -n9 --list 'stable/*'`). The same option allows a move back to an older version
   after an incident; without it, a version older than or equal to the current stable is refused.
+- **Back to a previous stable.** When the stable of the week breaks the work account, `--reason` moves `stable` back to the one
+  before, although its tag `stable/v<x.y.z>` exists: the move gets the tag `stable/v<x.y.z>-retour<n>` (n-th passage of that version),
+  so the history keeps both moves and the week counts from the return. The current stable itself is refused.
 - **Only a published version.** The version needs its tag `v<x.y.z>`, so it went through [`cadence release`](releasing.md#cadence-release).
-  A version already on stable is refused.
+  A version already on stable is refused without `--reason`.
 - **The tag does not publish.** `stable/v*` is outside the `v*` pattern of the publish workflow: pushing it runs nothing.
 - **The dist-tag is set by the lead's npm account.** Trusted publishing (OIDC) only publishes; `npm dist-tag add` needs an npm login
   with the right to the package (and its second factor).

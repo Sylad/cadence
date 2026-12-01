@@ -94,10 +94,50 @@ describe('L972 — cadence release stable', () => {
     const dir = project();
     stableTag(dir, '1.3.0', '2026-11-20');
     expect(cadence(dir, ['release', 'stable', '1.9.0']).err).toContain("v1.9.0 n'est pas un tag du dépôt");
-    expect(cadence(dir, ['release', 'stable', '1.3.0', '--reason', 'x']).err).toContain('déjà passée sur stable');
+    expect(cadence(dir, ['release', 'stable', '1.3.0', '--reason', 'x']).err).toContain('1.3.0 est déjà la stable en cours');
     expect(cadence(dir, ['release', 'stable']).err).toContain('usage : cadence release stable <x.y.z>');
     expect(cadence(dir, ['release', 'stable', 'v1.4.0']).err).toContain('usage : cadence release stable <x.y.z>');
     expect(cadence(dir, ['release', 'stable', '1.4.0', '--reason', '  ']).err).toContain('--reason vide');
+  });
+
+  it('R10 (revue r1) — retour à une ancienne stable dont le tag est posé : refusé sans raison, permis avec, sous un tag de retour', () => {
+    const dir = project();
+    stableTag(dir, '1.2.0', '2026-11-21');
+    stableTag(dir, '1.3.0', '2026-11-28');
+    const sans = cadence(dir, ['release', 'stable', '1.2.0']);
+    expect(sans.code).toBe(2);
+    expect(sans.err).toContain('déjà passée sur stable (tag stable/v1.2.0)');
+    expect(sans.err).toContain('--reason');
+    const avec = cadence(dir, ['release', 'stable', '1.2.0', '--reason', '1.3.0 casse cadence run']);
+    expect(avec.err).toBe('');
+    expect(avec.code).toBe(0);
+    expect(avec.out).toContain('release stable : 1.3.0 → 1.2.0 (correctif : 1.3.0 casse cadence run)');
+    expect(avec.out).toContain('git tag -a stable/v1.2.0-retour2 -m "stable: 1.2.0 — correctif : 1.3.0 casse cadence run" v1.2.0');
+    expect(avec.out).toContain('git push origin stable/v1.2.0-retour2');
+    expect(avec.out).toContain(`npm dist-tag add ${PKG}@1.2.0 stable`);
+  });
+
+  it('R11 (revue r1) — le tag de retour compte : 1.2.0 redevient la stable en cours, même posé le jour de 1.3.0', () => {
+    const dir = project();
+    stableTag(dir, '1.2.0', '2026-11-21');
+    stableTag(dir, '1.3.0', '2026-12-05');
+    execFileSync('git', ['tag', '-a', 'stable/v1.2.0-retour2', '-m', 'stable: 1.2.0 — correctif : x', 'v1.2.0'], {
+      cwd: dir, env: { ...process.env, GIT_COMMITTER_DATE: '2026-12-05T20:00:00' },
+    });
+    const r = cadence(dir, ['release', 'stable', '1.4.0', '--reason', '1.4.0 corrige 1.3.0']);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('release stable : 1.2.0 → 1.4.0');
+    expect(r.out).toContain('git tag -a stable/v1.4.0 ');
+    const encore = cadence(dir, ['release', 'stable', '1.2.0', '--reason', 'x']);
+    expect(encore.code).toBe(2);
+    expect(encore.err).toContain('1.2.0 est déjà la stable en cours');
+    const troisieme = cadence(dir, ['release', 'stable', '1.3.0', '--reason', 'retour sur 1.3.0']);
+    expect(troisieme.code).toBe(0);
+    expect(troisieme.out).toContain('git tag -a stable/v1.3.0-retour2 ');
+    execFileSync('git', ['tag', '-a', 'stable/v1.3.0-retour2', '-m', 'r', 'v1.3.0'], {
+      cwd: dir, env: { ...process.env, GIT_COMMITTER_DATE: '2026-12-05T21:00:00' },
+    });
+    expect(cadence(dir, ['release', 'stable', '1.2.0', '--reason', 'encore']).out).toContain('git tag -a stable/v1.2.0-retour3 ');
   });
 
   it('R7 — cadence release patch dit que la publication avance latest seul, et comment avancer stable', () => {

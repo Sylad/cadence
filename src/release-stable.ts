@@ -13,17 +13,26 @@ import { addDays, diffDays, type Day } from './dates.js';
 const STABLE_GAP_DAYS = 6;
 const PREFIX = 'stable/v';
 
-interface StableStep { version: string; day: Day; tag: string }
+interface StableStep { version: string; day: Day; at: number; tag: string }
 
-/** Les avances de `stable` connues du dépôt (tags `stable/v<x.y.z>`), la plus récente en premier. */
+/**
+ * Les avances de `stable` connues du dépôt, la plus récente en premier : `stable/v<x.y.z>` pour le premier passage d'une version,
+ * `stable/v<x.y.z>-retour<n>` pour son n-ième (retour après incident, revue r1). L'ordre suit l'heure du tag, la version départage.
+ */
 function stableSteps(root: string): StableStep[] {
-  const lines = git(root, ['for-each-ref', 'refs/tags/stable/', '--format=%(refname:short) %(creatordate:short)']).split('\n');
+  const lines = git(root, ['for-each-ref', 'refs/tags/stable/', '--format=%(refname:short) %(creatordate:short) %(creatordate:unix)']).split('\n');
   const steps: StableStep[] = [];
   for (const l of lines) {
-    const m = /^stable\/v(\d+\.\d+\.\d+) (\d{4}-\d{2}-\d{2})$/.exec(l.trim());
-    if (m) steps.push({ version: m[1], day: m[2], tag: `${PREFIX}${m[1]}` });
+    const m = /^(stable\/v(\d+\.\d+\.\d+)(?:-retour\d+)?) (\d{4}-\d{2}-\d{2}) (\d+)$/.exec(l.trim());
+    if (m) steps.push({ version: m[2], day: m[3], at: Number(m[4]), tag: m[1] });
   }
-  return steps.sort((a, b) => (a.day === b.day ? compareVersions(b.version, a.version) : b.day.localeCompare(a.day)));
+  return steps.sort((a, b) => (a.at === b.at ? compareVersions(b.version, a.version) : b.at - a.at));
+}
+
+/** Le tag de la nouvelle avance : `stable/v<x.y.z>` au premier passage, sinon `stable/v<x.y.z>-retour<n>` (n = rang du passage). */
+function stepTag(version: string, steps: StableStep[]): string {
+  const passages = steps.filter((s) => s.version === version).length;
+  return passages === 0 ? `${PREFIX}${version}` : `${PREFIX}${version}-retour${passages + 1}`;
 }
 
 function compareVersions(a: string, b: string): number {
@@ -42,29 +51,37 @@ function weeklyRefusal(version: string, last: StableStep | undefined, today: Day
   return `stable a avancé le ${last.day} (${last.version}), il y a ${gap} j — une avance par semaine, prochaine à partir du ${addDays(last.day, STABLE_GAP_DAYS)} après le banc du samedi ; un correctif bloquant passe à part : --reason "<incident>"`;
 }
 
-/** La version demandée et la raison, vérifiées ; lève sur une forme invalide, une raison vide, une version sans tag ou déjà stable. */
-function stableRequest(rest: string[], reason: string | undefined, root: string): { version: string; why: string | undefined } {
+/**
+ * La version demandée et la raison, vérifiées ; lève sur une forme invalide, une raison vide, une version sans tag, la stable en cours,
+ * ou, sans raison, une version déjà passée sur stable (avec raison : le retour à une ancienne stable après incident, revue r1).
+ */
+function stableRequest(rest: string[], reason: string | undefined, root: string, steps: StableStep[]): { version: string; why: string | undefined } {
   const version = rest[1];
   if (rest.length !== 2 || !version || !/^\d+\.\d+\.\d+$/.test(version)) throw new RafError('usage : cadence release stable <x.y.z> [--reason "<correctif bloquant>"]');
   const why = reason?.trim();
   if (reason !== undefined && !why) throw new RafError('release stable : --reason vide — dire quel incident bloquant ce correctif corrige');
   if (!tagExists(root, `v${version}`)) throw new RafError(`release stable : v${version} n'est pas un tag du dépôt — seule une version publiée par cadence release passe sur stable (git fetch --tags si elle l'est)`);
-  if (tagExists(root, `${PREFIX}${version}`)) throw new RafError(`release stable : ${version} est déjà passée sur stable (tag ${PREFIX}${version})`);
+  const current = steps[0];
+  if (current?.version === version) throw new RafError(`release stable : ${version} est déjà la stable en cours (tag ${current.tag}) — rien à avancer`);
+  const before = steps.find((s) => s.version === version);
+  if (before && !why) throw new RafError(`release stable : ${version} est déjà passée sur stable (tag ${before.tag}) — y revenir après un incident est un correctif : --reason "<incident>"`);
   return { version, why };
 }
 
 /**
  * `cadence release stable <x.y.z> [--reason "<correctif bloquant>"]` : vérifie que la version publiée peut passer sur le canal stable
  * et imprime les étapes du lead ; n'écrit rien, ne publie rien. Sans raison, refus à moins de 6 jours de l'avance précédente ou
- * pour une version qui n'est pas plus récente que la stable en cours.
+ * pour une version qui n'est pas plus récente que la stable en cours ou déjà passée sur stable ; avec raison, le retour à une ancienne
+ * stable est permis sous le tag `stable/v<x.y.z>-retour<n>`.
  */
 export function releaseStable(rest: string[], reason: string | undefined, root: string, today: Day, out: (l: string) => void): number {
-  const { version, why } = stableRequest(rest, reason, root);
-  const last = stableSteps(root)[0];
+  const steps = stableSteps(root);
+  const { version, why } = stableRequest(rest, reason, root, steps);
+  const last = steps[0];
   const refusal = why ? null : weeklyRefusal(version, last, today);
   if (refusal) throw new RafError(`release stable : ${refusal}`);
   const pkg = (JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { name?: string }).name ?? '<paquet>';
-  const tag = `${PREFIX}${version}`;
+  const tag = stepTag(version, steps);
   const message = why ? `stable: ${version} — correctif : ${why}` : `stable: ${version} — avance de la semaine, après le banc du samedi`;
   out(`release stable : ${last ? last.version : '(aucune)'} → ${version}${why ? ` (correctif : ${why})` : ''}`);
   out(`  latest garde son rythme (chaque cadence release) ; stable passe à ${version}${last ? `, ${diffDays(last.day, today)} j après ${last.version}` : ', première avance'}`);

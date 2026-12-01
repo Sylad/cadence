@@ -278,3 +278,9 @@
 - Workflow : à l'avance rapide (`gitAvecReessai`), un `index.lock` vide, de plus de 2 min, qu'aucun git vivant ne tient est retiré une fois (ligne « orphelin retiré … (L966) »), la commande rejouée ; tout autre verrou est réessayé (L865) puis nommé dans le refus avec `rm '<chemin>'` et la reprise.
 - Décision revue r1 : la boucle de réessai vit dans `scripts/verrou-git-orphelin.mjs` (`reessayerSurVerrou`), `integration.ts` ne garde que la colle (budget R29 : run +1 au lieu de +14). Le chemin L923 (`avancerSurDerives`) reçoit le code et le stderr de git, plus un booléen : son refus nomme le verrou comme l'autre chemin.
 - Sans `/proc` : `[-1]`, verrou gardé « tenu par un git peut-être vivant ». Un processus parti entre deux lectures de /proc (ENOENT) ne tient rien ; un dossier courant illisible (autre erreur) compte vivant.
+
+## Canal stable npm (L972, D-30)
+
+- Écran `cadence release stable <x.y.z> [--reason "<incident>"]` : vérifie la règle et imprime les 4 étapes du lead (tag annoté, push, `npm dist-tag add … stable`, `npm view`), n'écrit rien. `cadence --version --canal` dit le canal de la version installée (registre npm). Doc : docs/canaux.md.
+- Règle : sans raison, 6 jours au moins depuis la précédente avance, version plus récente, jamais déjà passée sur stable ; la stable en cours est toujours refusée.
+- Décision revue r1 : le retour à une ancienne stable (tag `stable/v<x.y.z>` déjà posé) passe avec `--reason`, sous le tag `stable/v<x.y.z>-retour<n>` (n = rang du passage) ; la stable en cours est la plus récente des avances à l'heure du tag (`creatordate:unix`), plus au jour près, pour qu'un retour posé le jour même compte. Tests R10, R11 de test/release-stable-l972.test.ts.

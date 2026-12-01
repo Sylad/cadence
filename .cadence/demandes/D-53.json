@@ -1,11 +1,11 @@
 {
- "id": "D-53",
- "texte": "je pense que tu peux prévoir aussi un lot pour ne plus perdre autant de temps quand un lot est rouge, on perd des heures et des heures pour rien",
- "date": "2026-12-01",
- "etat": "ouverte",
- "preuve": null,
- "lots": [
-  "L987"
- ],
- "precisions": []
+  "id": "D-53",
+  "texte": "je pense que tu peux prévoir aussi un lot pour ne plus perdre autant de temps quand un lot est rouge, on perd des heures et des heures pour rien",
+  "date": "2026-12-01",
+  "etat": "livrée",
+  "preuve": "L987 intégré, revu conforme (tmp/lead/revue-L987.md), poussé dans main f74b91f7 le 01-12",
+  "lots": [
+    "L987"
+  ],
+  "precisions": []
 }

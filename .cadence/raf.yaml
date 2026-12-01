@@ -5584,6 +5584,11 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-01
+  - id: L984
+    title: "Copie en service périmée sans alerte : vécu 01-12, le cadence et le raf du PATH de Big-Blue (~/.local/share/cadence/service, mise en service L195) étaient restés en 2.0.18 depuis le 24-11 alors que 2.0.22 était publiée ; tous les runs et gestes du lead tournaient sans L923 (refus-integration de warhammer L141 sur plan.json, 34 min de run rendu). npm run service refuse tout sha qui a des lots non clos dessous (L968, L945…), donc la copie ne suit jamais. Avec le retrait des vagues (3.0.0), la copie figée n'a plus d'objet : la retirer (le PATH prend le paquet npm publié, comme le compte pro), ou lead tour et session start disent ⚠ quand la version en service est en retard sur la dernière publiée. Mesure : version lancée = dernière publiée, à chaque tour"
+    status: todo
+    estimate: 0.5
+    created: 2026-12-01
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

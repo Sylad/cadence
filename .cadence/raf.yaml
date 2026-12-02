@@ -4033,6 +4033,7 @@ lots:
     estimate: 0.5
     created: 2026-11-19
     started: 2026-12-02
+    review: { date: 2026-12-02, verdict: "non conforme — revue 02-12 (tmp/lead/revue-cadence-L787.md) : M1 livrée→ouverte remise sans sa preuve ; m1 texte d'origine non protégé ; m2 JSON illisible ; m3 entrée supprimée", commit: 560104c7f5a9f344d405371e62102ea6c6f580d3 }
   - id: L788
     title: "Lots visibles : fiche d'états avant le code (D-29) — pour un lot visible, cadence run fait écrire d'abord une fiche courte (chaque état de l'écran × chaque largeur 320/390/840/1440/paysage, la règle d'interface qui s'applique, ce qui ne doit pas changer), en tire les sondes d'acceptation avant le code (comme spec: true), et la fait relire avant de coder ; mesure sur une semaine : passes par lot visible (UXW-11 : 5, LAYER-FIND1 : 2+ le 19-11) et défauts UX trouvés après le code ; essai sur UXW-12, UXW-13, TYPO-1 ; retiré sans gain ; précision de Sylvain : ne pas ralentir comme cadence V1, la spec sert à moins de maintenance — fiche par ÉCRAN réutilisée par les lots, pas une fiche neuve par lot ; au-dessus, une charte d interface PAR PROJET (principes, palette, composants, motifs d interaction) que chaque spec d écran cite et ne contredit pas — maritime a docs/charte-graphique.md, les autres projets n en ont pas ; les tests fonctionnels (sondes d acceptation) sont écrits d après la spec par une AUTRE session que celle qui code, en parallèle du code — mesure aussi le temps total et le coût par lot visible"
     status: dropped

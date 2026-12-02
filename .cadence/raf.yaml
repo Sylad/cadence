@@ -4892,7 +4892,7 @@ lots:
     started: 2026-12-02
     review: { date: 2026-12-02, verdict: "conforme après 1 correction — majeur src/lead.ts:426 : QA_KO attrape « 0 bloquant » ; 2 mineurs (décisions du registre absentes de A2, lecture du banc en échec affichée « Rien ne bloque ») ; capture réelle du panneau non faite", commit: 4fc1d9a5ad61d657abed66f377fc11c5e4b9de91 }
     tasks:
-      - { id: t1, title: "QA rouge à tort : « 0 bloquant » et « aucun bloquant » doivent rester verts (src/lead.ts:426) ; lecture du banc en échec ≠ « Rien ne bloque » (A8)", status: todo }
+      - { id: t1, title: "QA rouge à tort : « 0 bloquant » et « aucun bloquant » doivent rester verts (src/lead.ts:426) ; lecture du banc en échec ≠ « Rien ne bloque » (A8)", status: done }
   - id: L889
     title: "Panneau cadence, partie B : onglet registre — demandes ouvertes par projet, leur lot et leur preuve (D-37). Maquette d'abord, validée par Sylvain avant le code (L875). Mesure : Sylvain ne demande plus « où en est D-n »."
     status: todo

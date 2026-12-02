@@ -71,8 +71,14 @@ porte:
     - { dir: frontend, run: "npx vitest run", replay: "npx vitest run --maxWorkers=$CADENCE_TEST_WORKERS {files}" }
 ```
 
-- **Each command gets its share of the machine (L350).** `CADENCE_TEST_WORKERS` is cores ÷ session cap (at least 1); a
-  positive integer already in the environment wins. It is set for every command of the gate.
+- **Each command gets its share of the machine (L350), as much as the load leaves (L812).** `CADENCE_TEST_WORKERS` is the
+  full share, cores ÷ session cap (at least 1), lowered to the cores the load leaves free (cores − 1-min load average), and
+  never below a quarter of the full share (rounded up). On 32 cores with 2 sessions: 16 at a load of 6, 12 at 20, 4 at 79.
+  A positive integer already in the environment wins and the load is not read. It is set for every command of a local gate
+  (`cadence run`, `cadence verify --gate`), which writes it first with its reason:
+  `porte du run : CADENCE_TEST_WORKERS=4 — charge 79 sur 32 cœurs, 0 cœur(s) libre(s) : le plancher, … (L812)`.
+  A gate on `gate.host` computes its share from the host's cores. Cadence's own test timeouts follow the load too
+  (`delaiSousCharge`, `scripts/workers-charge.mjs`): 30 s on a free machine, times load ÷ cores, up to 4 times.
 
 ## Before and around the gate
 

@@ -3,9 +3,9 @@ import { appendFileSync, chmodSync, cpSync, existsSync, lstatSync, mkdirSync, re
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checkAccepted, checkLotsDone, copiesDesVaguesNonFinies, direMod, direPurge, fingerprint, lanceursConnus, mettreEnService, versionPubliee } from '../scripts/mise-en-service.mjs';
-import { cleanupTempDirs, tempDir } from './helpers.js';
+import { cleanupTempDirs, delaiSousCharge, tempDir } from './helpers.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 afterAll(cleanupTempDirs);
@@ -65,13 +65,17 @@ function workRepo(statuses: Record<string, string> = { L1: 'done' }) {
  * et l'échec remontait en « Unhandled Rejection : [vitest-worker]: Timeout calling "onTaskUpdate" », le fichier perdant son rapport.
  */
 let distCompile: string | undefined;
+const compiler = (dir: string) => {
+  const out = join(tempDir(), 'dist');
+  execFileSync(join(REPO, 'node_modules/.bin/tsc'), ['-p', join(dir, 'tsconfig.build.json'), '--outDir', out], { cwd: dir, stdio: 'pipe' });
+  return out;
+};
+// L812 : la compilation unique se fait avant les tests, sous son propre délai : sinon le premier test qui installe la paie dans le sien (un test rejoué
+// seul ou filtré aussi), et sous charge elle seule prend des dizaines de secondes. Les sources sont celles du dépôt, que workRepo copie.
+beforeAll(() => { distCompile = compiler(REPO); }, delaiSousCharge(180_000));
 const install = (dir: string) => {
   symlinkSync(join(REPO, 'node_modules'), join(dir, 'node_modules'), 'dir');
-  if (!distCompile) {
-    const out = join(tempDir(), 'dist');
-    execFileSync(join(REPO, 'node_modules/.bin/tsc'), ['-p', join(dir, 'tsconfig.build.json'), '--outDir', out], { cwd: dir, stdio: 'pipe' });
-    distCompile = out;
-  }
+  distCompile ??= compiler(dir);
   cpSync(distCompile, join(dir, 'dist'), { recursive: true });
 };
 
@@ -121,7 +125,7 @@ describe('le code en service est une copie séparée du dépôt de travail (L195
     expect(fingerprint(join(root, 'service'))).toBe(before);
     expect(readFileSync(join(root, 'service', 'bin', 'raf.js'), 'utf8')).not.toContain('non revu');
     expect(readFileSync(join(root, 'service', 'dist', 'dates.js'), 'utf8')).not.toContain('nonRevu');
-  }, 180_000);
+  }, delaiSousCharge(180_000));
 
   it("npm ci (réinstallation des dépendances) dans le dépôt de travail ne touche pas non plus au service", () => {
     const { dir, first } = workRepo();
@@ -354,7 +358,7 @@ describe('le code en service est une copie séparée du dépôt de travail (L195
     const listed = git(dir, 'worktree', 'list', '--porcelain');
     expect(listed).not.toContain(shas[0].slice(0, 12));
     expect(listed).toContain(shas[2].slice(0, 12));
-  }, 120_000);
+  }, delaiSousCharge(120_000));
 
   it("L330 — la rétention suit l'ordre de mise en service, pas la date de l'installation ni l'âge", () => {
     const { dir, first } = workRepo();
@@ -368,7 +372,7 @@ describe('le code en service est une copie séparée du dépôt de travail (L195
     const present = (sha: string) => existsSync(join(root, 'releases', sha.slice(0, 12)));
     // ordre : b, c, d, a (retour), e -> gardées : e, a, d, c ; b retirée
     expect([shas[0], shas[1], shas[2], shas[3], e].map(present)).toEqual([true, false, true, true, true]);
-  }, 120_000);
+  }, delaiSousCharge(120_000));
 
   it('L330 — une copie vieille de plusieurs semaines mais dans les 4 dernières mises en service reste', () => {
     const { dir, first } = workRepo();
@@ -378,7 +382,7 @@ describe('le code en service est une copie séparée du dépôt de travail (L195
     utimesSync(join(root, 'releases', first.slice(0, 12), '.mise-en-service-ok'), longAgo, longAgo);
     enService(dir, root, binDir, ['b', 'c']);
     expect(existsSync(join(root, 'releases', first.slice(0, 12)))).toBe(true);
-  }, 120_000);
+  }, delaiSousCharge(120_000));
 
   it("L330 — jamais une copie qu'un processus vivant utilise : son cwd, ou son script en argument", async () => {
     const { dir, first } = workRepo();
@@ -404,7 +408,7 @@ describe('le code en service est une copie séparée du dépôt de travail (L195
       cwdUser.kill();
       scriptUser.kill();
     }
-  }, 120_000);
+  }, delaiSousCharge(120_000));
 
   it("L330 — une vague vivante garde sa copie : son processus tourne sur tool/bin/cadence.js, dont node_modules renvoie à la copie", async () => {
     const { dir, first } = workRepo();
@@ -428,7 +432,7 @@ describe('le code en service est une copie séparée du dépôt de travail (L195
     } finally {
       wave.kill();
     }
-  }, 120_000);
+  }, delaiSousCharge(120_000));
 
   it("L330 — jamais une copie qu'un processus vivant utilise, même quand la racine passe par un lien symbolique", async () => {
     const { dir, first } = workRepo();
@@ -450,7 +454,7 @@ describe('le code en service est une copie séparée du dépôt de travail (L195
     } finally {
       user.kill();
     }
-  }, 120_000);
+  }, delaiSousCharge(120_000));
 
   /** Attend que le processus lancé soit observable par la purge (/proc) : sous charge, 100 ms ne suffisent pas à ce que le fils ait fait son chdir/exec. */
   const observable = async (ok: () => boolean) => {
@@ -501,7 +505,7 @@ describe('le code en service est une copie séparée du dépôt de travail (L195
     writeFileSync(join(launch, '.cadence/runs/suspendue/wave.json'), JSON.stringify({ id: 'suspendue', status: 'done' }));
     enService(dir, root, binDir, ['h'], { launchDirs });
     expect(existsSync(copieA)).toBe(false);
-  }, 180_000);
+  }, delaiSousCharge(180_000));
 
   it("L330 — copiesDesVaguesNonFinies : interrompue, suspendue et wave.json illisible comptent, terminée et dossier sans wave.json non ; lien pendu lu sans planter", () => {
     const { root } = places();
@@ -540,7 +544,7 @@ describe('le code en service est une copie séparée du dépôt de travail (L195
     expect(direPurge(r.purge)).toMatch(/^avertissement : purge des anciennes copies interrompue \(EACCES.*la nouvelle version est en service/);
     expect(readlinkSync(join(root, 'service'))).toBe(r.dir);
     expect(r.fingerprint).toMatch(/^[0-9a-f]{64}$/);
-  }, 120_000);
+  }, delaiSousCharge(120_000));
 
   it.skipIf(process.getuid?.() === 0)("L330 — la ligne de commande : une copie illisible à la purge (EACCES) donne un avertissement sur stderr, l'empreinte, le code de sortie 0 et le lien service basculé", async () => {
     const { dir, first } = workRepo();
@@ -564,7 +568,7 @@ describe('le code en service est une copie séparée du dépôt de travail (L195
     } finally {
       chmodSync(oldest, 0o755);
     }
-  }, 180_000);
+  }, delaiSousCharge(180_000));
 
   it('L330 — la purge est dite : n copies retirées, place libérée, copies gardées parce qu\'utilisées', () => {
     const { dir, first } = workRepo();
@@ -579,7 +583,7 @@ describe('le code en service est une copie séparée du dépôt de travail (L195
     expect(direPurge(r.purge)).toMatch(/^purge : 1 copie retirée, \d/);
     expect(direPurge({ removed: 0, kept: 0, freedBytes: 0 })).toBe('purge : aucune copie retirée');
     expect(direPurge({ removed: 2, kept: 1, freedBytes: 2.5 * 1024 ** 3 })).toBe('purge : 2 copies retirées, 2,5 Go libérés ; 1 gardée, un processus ou une vague non terminée l\'utilise encore');
-  }, 120_000);
+  }, delaiSousCharge(120_000));
 
   it('checkLotsDone ne regarde que les commits au-dessus du sha déjà en service (le seul sha, au premier service)', () => {
     const { dir, first } = workRepo({ L1: 'done', L0: 'doing' });
@@ -613,7 +617,7 @@ describe('le code en service est une copie séparée du dépôt de travail (L195
     expect(existsSync(join(root, 'service', 'dist', 'cli.js'))).toBe(true);
     expect(existsSync(join(root, 'service', 'node_modules'))).toBe(true);
     expect(execFileSync(join(binDir, 'cadence'), ['--version'], { encoding: 'utf8' }).trim()).toMatch(/^\d+/);
-  }, 120_000);
+  }, delaiSousCharge(120_000));
 });
 
 /** Dépôt de travail qui porte le mod : plugins/cadence-hud avec un fichier de hooks et un .claude-plugin/plugin.json. */
@@ -640,7 +644,7 @@ describe('L419 — la mise en service met aussi à jour la copie locale du mod c
     expect(readFileSync(join(modDir, '.claude-plugin/plugin.json'), 'utf8')).toContain('cadence-hud');
     expect(existsSync(join(modDir, 'hooks/retire.ts'))).toBe(false);
     expect(r.mod).toEqual({ updated: true, dir: modDir });
-  }, 120_000);
+  }, delaiSousCharge(120_000));
 
   it('R2 — .claude-plugin/types, généré par Claude Code dans la copie, est laissé en place', () => {
     const { dir, sha } = repoAvecMod('// v2\n');
@@ -650,7 +654,7 @@ describe('L419 — la mise en service met aussi à jour la copie locale du mod c
     writeFileSync(join(modDir, '.claude-plugin/types/index.d.ts'), 'généré');
     mettreEnService({ repo: dir, rev: sha, root, binDir, install, modDir });
     expect(readFileSync(join(modDir, '.claude-plugin/types/index.d.ts'), 'utf8')).toBe('généré');
-  }, 120_000);
+  }, delaiSousCharge(120_000));
 
   it("R3 — la source est la version mise en service, pas le dépôt de travail", () => {
     const { dir, sha } = repoAvecMod('// accepté\n');
@@ -660,7 +664,7 @@ describe('L419 — la mise en service met aussi à jour la copie locale du mod c
     writeFileSync(join(dir, 'plugins/cadence-hud/hooks/lots.ts'), '// non revu\n'); // modifié, pas commité
     mettreEnService({ repo: dir, rev: sha, root, binDir, install, modDir });
     expect(readFileSync(join(modDir, 'hooks/lots.ts'), 'utf8')).toBe('// accepté\n');
-  }, 120_000);
+  }, delaiSousCharge(120_000));
 
   it("R4 — sans copie locale du mod (dossier absent), rien n'est créé et la mise en service réussit en le disant", () => {
     const { dir, sha } = repoAvecMod('// v2\n');
@@ -670,7 +674,7 @@ describe('L419 — la mise en service met aussi à jour la copie locale du mod c
     expect(existsSync(modDir)).toBe(false);
     expect(r.mod).toEqual({ updated: false, dir: modDir, reason: 'absente' });
     expect(direMod(r.mod)).toBe(`mod cadence-hud : copie locale absente (${modDir}), non mise à jour`);
-  }, 120_000);
+  }, delaiSousCharge(120_000));
 
   it("R5 — un échec de la synchronisation est un avertissement : la version reste en service", () => {
     const { dir, sha } = repoAvecMod('// v2\n');
@@ -681,7 +685,7 @@ describe('L419 — la mise en service met aussi à jour la copie locale du mod c
     expect(r.mod).toMatchObject({ updated: false, error: expect.stringContaining('boom') });
     expect(direMod(r.mod)).toMatch(/^avertissement : mod cadence-hud non mis à jour \(.*boom.*\)/);
     expect(readlinkSync(join(root, 'service'))).toBe(r.dir);
-  }, 120_000);
+  }, delaiSousCharge(120_000));
 
   it("R6 — une version sans plugins/cadence-hud ne touche pas à la copie du mod", () => {
     const { dir, first } = workRepo();
@@ -692,7 +696,7 @@ describe('L419 — la mise en service met aussi à jour la copie locale du mod c
     const r = mettreEnService({ repo: dir, rev: first, root, binDir, install, modDir });
     expect(existsSync(join(modDir, 'garde.txt'))).toBe(true);
     expect(r.mod).toMatchObject({ updated: false, reason: 'sans source' });
-  }, 120_000);
+  }, delaiSousCharge(120_000));
 
   it("R7 — la ligne de commande dit la mise à jour du mod et accepte --mod-dir", async () => {
     const { dir, sha } = repoAvecMod('// v2\n');
@@ -706,5 +710,5 @@ describe('L419 — la mise en service met aussi à jour la copie locale du mod c
     expect(r.status, r.stderr).toBe(0);
     expect(r.stdout).toContain(`mod cadence-hud : copie locale mise à jour (${modDir})`);
     expect(readFileSync(join(modDir, 'hooks/lots.ts'), 'utf8')).toBe('// v2\n');
-  }, 120_000);
+  }, delaiSousCharge(120_000));
 });

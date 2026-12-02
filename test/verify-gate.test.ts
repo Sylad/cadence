@@ -379,9 +379,10 @@ describe('verify --gate applique orchestrate.testReplay comme la porte des vague
     git(repo, 'commit', '-q', '-m', 'gate');
     return { repo, sha: git(repo, 'rev-parse', 'HEAD').trim() };
   };
-  const gateIn = async (repo: string, sha: string, env: Record<string, string | undefined>, cores = 16) => {
+  // L812 : charge nulle par défaut, la part ne dépend pas de la machine qui joue la suite.
+  const gateIn = async (repo: string, sha: string, env: Record<string, string | undefined>, cores = 16, load = 0) => {
     const lines: string[] = [];
-    const code = await verifyGate({ repo, sha, config: readPorteConfig(join(repo, 'cadence.yaml')), verify: readVerifyConfig(join(repo, 'cadence.yaml')), out: (l) => lines.push(l), env: { PATH: process.env.PATH, ...env }, cores });
+    const code = await verifyGate({ repo, sha, config: readPorteConfig(join(repo, 'cadence.yaml')), verify: readVerifyConfig(join(repo, 'cadence.yaml')), out: (l) => lines.push(l), env: { PATH: process.env.PATH, ...env }, cores, load });
     return { code, text: lines.join('\n') };
   };
 
@@ -402,6 +403,15 @@ describe('verify --gate applique orchestrate.testReplay comme la porte des vague
     const { repo, sha } = project('orchestrate:\n  test: "echo w=$CADENCE_TEST_WORKERS; exit 1"\n');
     const r = await gateIn(repo, sha, { CADENCE_TEST_WORKERS: '3' }, 32);
     expect(r.text).toContain('| w=3');
+  });
+
+  it('L812 — machine chargée (79 pour 32 cœurs) : la porte locale descend au plancher et le dit avant les étapes', async () => {
+    const { repo, sha } = project('orchestrate:\n  test: "echo w=$CADENCE_TEST_WORKERS; exit 1"\n');
+    const r = await gateIn(repo, sha, {}, 32, 79);
+    expect(r.text).toContain('| w=4');
+    expect(r.text).toContain(`verify --gate ${sha.slice(0, 7)} : CADENCE_TEST_WORKERS=4 — charge 79 sur 32 cœurs, 0 cœur(s) libre(s) : le plancher, un quart de la part pleine (16 = 32 ÷ 2 sessions) (L812)`);
+    const libre = await gateIn(repo, sha, {}, 32, 20);
+    expect(libre.text).toContain('| w=12');
   });
 
   it('R2 — un rejeu qui ne confirme rien le dit : un rejeu a eu lieu, son code, et ce qu\'il n\'a pas prouvé', async () => {

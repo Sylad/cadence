@@ -33,7 +33,8 @@ describe('L579 — isRunning, bords', () => {
     const exe = join(dir, 'x) Z 1 (y');
     copyFileSync(realpathSync(execFileSync('which', ['sleep'], { encoding: 'utf8' }).trim()), exe);
     chmodSync(exe, 0o755);
-    const child = spawn(exe, ['5'], { stdio: 'ignore' });
+    // L812 : 60 s et non 5 : sous charge (56 pour 12 cœurs le 02-12), l'attente du comm qui suit a duré plus que 5 s et le sleep était fini (zombie, faux) ; tué au finally.
+    const child = spawn(exe, ['60'], { stdio: 'ignore' });
     try {
       await new Promise((r) => child.once('spawn', r));
       // Attente d'événement : le comm bascule sur le nom du binaire une fois l'exec fait.

@@ -72,6 +72,8 @@
     "scripts/rouges-porte.d.mts",
     "scripts/rejeu-rouges.mjs",
     "scripts/rejeu-rouges.d.mts",
+    "scripts/workers-charge.mjs",
+    "scripts/workers-charge.d.mts",
     "scripts/passes-porte-rouge.mjs",
     "scripts/passes-porte-rouge.d.mts",
     "scripts/verrou-git-orphelin.mjs",

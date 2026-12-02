@@ -54,7 +54,7 @@ describe('L567 — les délais relevés par le lot tiennent dans leurs bornes', 
   const lire = (f: string) => readFileSync(join(process.cwd(), 'test', f), 'utf8');
   it('L195 : trois commandes npm asynchrones sans maxBuffer dépassé (sortie silencieuse) et délai explicite', () => {
     const src = lire('mise-en-service.test.ts');
-    expect(src).toContain('}, 180_000);');
+    expect(src).toContain('}, delaiSousCharge(180_000));'); // L812 : délai dérivé de la charge
     expect(src).not.toMatch(/execFileSync\('npm', \['run', '--silent', '(build|prepare)'\]/);
   });
 });

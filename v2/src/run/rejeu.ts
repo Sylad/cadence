@@ -7,12 +7,11 @@ import { join } from 'node:path';
 import { cleDuTexte } from '../../../scripts/cle-porte.mjs'; // L855 : porte: (ou son ancien nom orchestrate:)
 import { lignesARelire } from '../../../scripts/analyse.mjs';
 import { jouerRejeu, rejeuDeCommandeJouee, rejeuxDesTests, rejouerRouges } from '../../../scripts/rejeu-rouges.mjs';
+import { ligneWorkers, workersDeLaMachine, type WorkersPorte } from '../../../scripts/workers-charge.mjs'; // L812 : les workers de la porte selon la charge
 export { avecMesure } from '../../../scripts/passes-porte-rouge.mjs'; // les commits d'une correction, écrits à côté de la mesure qui les lit
 
-/** Un test rouge dans la suite de la porte, vert rejoué seul. */
-export interface Sensible { test: string; ms: number; commande: string }
-/** Le run qui joue sa porte : son worktree et les tests sensibles déjà notés. */
-type Joueur = { worktree: string; sensibles_charge?: Sensible[] };
+export interface Sensible { test: string; ms: number; commande: string } // un test rouge dans la suite de la porte, vert rejoué seul
+type Joueur = { worktree: string; sensibles_charge?: Sensible[] }; // le run qui joue sa porte : son worktree et les tests sensibles déjà notés
 
 export const ligneSensible = (x: Sensible) =>
   `test sensible à la charge : ${x.test} — rouge dans la suite, vert rejoué seul (${(x.ms / 1000).toFixed(1)} s) : compté vert, aucune correction pour lui (L842)`;
@@ -39,21 +38,22 @@ function rejeuSeul(e: Joueur, c: string, sortie: string, out: (l: string) => voi
 }
 
 /** Une commande de la porte ; en échec (pas un délai dépassé), ses rouges sont rejoués seuls d'abord. `ok` : verte, ou rouge de tests sensibles seulement. */
-function jouerCommande(c: string, e: Joueur, out: (l: string) => void, ms: number): { ok: boolean; sortie: string; stdout: string } {
-  const r = spawnSync('bash', ['-c', c], { cwd: e.worktree, encoding: 'utf8', timeout: ms, maxBuffer: 64 << 20 });
+function jouerCommande(c: string, e: Joueur, out: (l: string) => void, ms: number, workers: number): { ok: boolean; sortie: string; stdout: string } {
+  const r = spawnSync('bash', ['-c', c], { cwd: e.worktree, env: { ...process.env, CADENCE_TEST_WORKERS: String(workers) }, encoding: 'utf8', timeout: ms, maxBuffer: 64 << 20 });
   const stdout = r.stdout ?? '', tout = `${stdout}${r.stderr ?? ''}`;
   if (r.status === 0) return { ok: true, sortie: '', stdout };
   const seul = r.status === null ? { vert: false, dit: '' } : rejeuSeul(e, c, tout, out);
   return { ok: seul.vert, sortie: `$ ${c}\n${tout.slice(-4000)}${r.error ? `\n${r.error.message}` : ''}${seul.dit}`, stdout };
 }
 
-/** Les commandes de la porte jusqu'à la première rouge (`p`) ; `dites` : ce que l'analyse d'une porte verte dit à relire (L801, scripts/analyse.mjs) ; `excuses` (revue
+/** Les commandes de la porte jusqu'à la première rouge (`p`), chacune avec CADENCE_TEST_WORKERS selon la charge de la machine lue au départ (L812, `workers`, dit en une ligne) ; `dites` : ce que l'analyse d'une porte verte dit à relire (L801, scripts/analyse.mjs) ; `excuses` (revue
  * L842, B1) : pourquoi ne noter aucun verdict au sha — un rouge excusé ne vaut pas une suite verte, seule verify --gate en décide (le hook pre-push l'exigera). */
-export function jouerCommandes(cmds: string[], e: Joueur, out: (l: string) => void, ms: number): { p: { ok: boolean; sortie: string }; dites: string[]; excuses: string[] } {
+export function jouerCommandes(cmds: string[], e: Joueur, out: (l: string) => void, ms: number, workers: WorkersPorte = workersDeLaMachine(process.env)): { p: { ok: boolean; sortie: string }; dites: string[]; excuses: string[] } {
   const dites: string[] = [], avant = e.sensibles_charge?.length ?? 0;
+  if (cmds.length) out(ligneWorkers('porte du run', workers));
   const excuses = () => ((e.sensibles_charge?.length ?? 0) > avant ? ['des rouges de la suite ont été excusés, verts rejoués seuls (L842)'] : []);
   for (const c of cmds) {
-    const r = jouerCommande(c, e, out, ms);
+    const r = jouerCommande(c, e, out, ms, workers.workers);
     if (!r.ok) return { p: { ok: false, sortie: r.sortie }, dites, excuses: excuses() };
     dites.push(...lignesARelire(r.stdout));
   }

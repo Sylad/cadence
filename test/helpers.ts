@@ -8,6 +8,9 @@ import { assertInside, removeTree } from './tmp-hygiene.js';
 
 const created: string[] = [];
 
+// L812 : délai d'un test lourd dérivé de la charge de la machine (scripts/workers-charge.mjs), le même calcul que testTimeout de vitest.config.ts.
+export { delaiSousCharge } from '../scripts/workers-charge.mjs';
+
 /** Dossier temporaire du test, supprimé à la fin du fichier de test (voir setup-env.ts). */
 export function tempDir(): string {
   const dir = mkdtempSync(join(tmpdir(), 'cadence-'));

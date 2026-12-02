@@ -5678,6 +5678,8 @@ lots:
     started: 2026-12-02
     notes:
       - { date: 2026-12-02, text: "02-12 7 h 35, Sylvain : la 3.0.0 attend L992 (« Non, attends L992 ») ; après L992 : rejuger les 4 rapports courts sans rejouer, puis décider de la publication." }
+      - { date: 2026-12-02, text: "02-12, revue : un bruit ≥ 2 rend tout le temps total indicatif (6 rapports réels sur 17) et cache un vrai écart à l'étape comptée dans 2 cas : 01-12 r1 (2,70×) et 22-11 11:30 r2 (1,78×). Le banc, lui, garde ses bancs fiables bloquants. « comme au banc » de banc.md est inexact." }
+    review: { date: 2026-12-02, verdict: "conforme, 2 mineurs : un bruit ≥ 2 rend tout le temps total indicatif (plus large que le banc, qui garde ses bancs fiables bloquants) ; --rejuger lit la valeur d'une autre option comme un rapport (tmp/lead/revue-L992.md)", commit: b7a732b27dec13f41c1cfdb058b0a4b9e27d8775 }
   - id: L993
     title: "Banc : recette de capture du globe WebGL sans tête sur mini-blue pour les bras (les deux bras y perdent 190 à 710 s par étape à faire marcher Playwright, 02-12, tmp/lead/diag-banc-3.0.0.md). Mesure : temps « app + Playwright » par étape avant et après"
     status: todo

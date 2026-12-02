@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Hook PreToolUse du bras candidat « sequence-v2 » (lecture obligatoire, spec banc séquence §5 ; R30-R32). Refuse une écriture dans le clone
-// (Edit|Write|MultiEdit|NotebookEdit, ou Bash qui écrit : ecritureBash) tant qu'une pièce n'est pas COUVERTE par des Read réussis
+// (Edit|Write|MultiEdit|NotebookEdit, ou Bash qui écrit : ecritureBash) tant qu'une pièce n'est pas COUVERTE par des Read réussis ou un cat entier (L983)
 // (hooks/lecture.mjs), sous-agents compris. Liste par l'environnement fixé au lancement : CADENCE_CLONE, CADENCE_PIECES (JSON), CADENCE_BANC_RACINE.
 // Refuse toujours : réglages de Claude Code, dossier du banc hors du clone, code de ce hook. Fermé : absence, illisible ou exception = refus.
 // L808 : au banc (CADENCE_LECTURE_BORNEE = id du banc, posé par lancerBras, jamais par cadence run), refuse aussi tout appel (Read, Glob, Grep, Bash, écritures)
@@ -11,6 +11,7 @@ import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, s
 import { dirname, join, resolve } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import { cheminOutil, cheminsCites, classer, contournement, dansClone, dossierTranscripts, ECRITURES, ecritureBash, evenements, lectures, rechercheHorsClone, reel, reglageClaude, zonesCertaines } from './lecture.mjs';
+import { suiviCats } from '../../scripts/lecture-cat.mjs';
 const ICI = dirname(new URL(import.meta.url).pathname); // le code du hook
 
 /** Transcript principal et transcripts des sous-agents (`<session>/subagents/*.jsonl`), que le hook tourne dans l'un ou l'autre. */
@@ -36,13 +37,13 @@ function lignes(fichier, filtres, f) {
   } finally { closeSync(fd); }
 }
 
-/** Pièces pas encore couvertes par des Read réussis, d'après les transcripts. */
+/** Pièces pas encore couvertes par des Read réussis (ou, L983, par un `cat <pièce>` seul qui l'a rendue entière : scripts/lecture-cat.mjs), d'après les transcripts. */
 export function nonLues(pieces, fichiers) {
-  const appels = [], ok = new Set();
-  for (const t of fichiers) lignes(t, ['"Read"', '"tool_use_id"'], (l) => {
-    const e = evenements(l); appels.push(...e.appels.filter((a) => a.name === 'Read')); for (const r of e.resultats) if (!r.erreur) ok.add(r.id);
+  const appels = [], ok = new Set(), cats = suiviCats();
+  for (const t of fichiers) lignes(t, ['"Read"', '"Bash"', '"tool_use_id"'], (l) => {
+    const e = evenements(l); cats.ligne(l, e.appels); appels.push(...e.appels.filter((a) => a.name === 'Read')); for (const r of e.resultats) if (!r.erreur) ok.add(r.id);
   });
-  return [...lectures(appels, ok, pieces)].filter(([, v]) => !v.entiere).map(([p]) => p);
+  return [...lectures([...appels, ...cats.commeRead()], ok, pieces)].filter(([, v]) => !v.entiere).map(([p]) => p);
 }
 
 /** L808 : pièces du bras (CADENCE_PIECES), ou null si la liste est absente ou illisible. */
@@ -115,7 +116,7 @@ export function decider(e, env) {
   const manque = nonLues(pieces, e.transcript_path ? transcripts(e.transcript_path) : []);
   if (!manque.length) return null;
   return `Lis d'abord en entier (outil Read ; texte long : offset/limit jusqu'à la dernière ligne ; PDF : pages jusqu'à la dernière) : ${manque.join(', ')}. `
-    + 'Ces pièces et documents de référence doivent être lus avant d\'écrire dans le dépôt.';
+    + 'Ces pièces et documents de référence doivent être lus avant d\'écrire dans le dépôt ; un `cat <pièce>` seul, sans tube ni redirection, compte aussi s\'il rend la pièce entière.';
 }
 
 function refuser(raison) {

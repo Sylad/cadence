@@ -73,3 +73,9 @@ commandes `cadence` et `raf`.
 3. `denyInsteadOfPrompting` : non adopté (aucun effet en `bypassPermissions`).
 4. Le refus inexpliqué (1 sur 2 sessions Opus, 0 sur 4 en reproduction) n'appelle pas de lot tant qu'il ne revient pas dans les journaux
    de runs.
+
+## Suite (L983)
+
+La piste 2 est prise côté hook : un `cat <pièce>` seul dont la sortie rendue est la pièce entière couvre la pièce (`scripts/lecture-cat.mjs`,
+lu par `v2/hooks/lecture-obligatoire.mjs`), pour le hook comme pour la mesure `lectureReferences`. Mesure à relever aux prochains runs complets : Read d'une pièce
+après un `cat` de la même pièce (attendu : 0) et jetons d'entrée cumulés.

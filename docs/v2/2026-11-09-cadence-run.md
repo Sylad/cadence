@@ -33,7 +33,7 @@ Le modèle, le mode et sa raison s'affichent au lancement (« session Fable en m
 ## Déroulé
 
 1. Ouvre un worktree à côté du dépôt (`../.cadence-run/<projet>-<id>`), sur une branche `cadence/run-<id>`. Les `node_modules` et `.venv` y sont liés en dur. Avec `run.worktreeOutside: true` dans `cadence.yaml`, le worktree va sous `$CADENCE_HOME/run-worktrees/` (voir « Socle de la session » ci-dessous).
-2. Lance une seule session, dans le mode choisi par l'aiguillage et sur le modèle choisi (`--modele`, sinon `CADENCE_RUN_MODELE`, sinon Opus). En mode complet : brief `v2/briefs/bras-sequence-v2d.md` et hook « lecture obligatoire ». Les pièces passées par `--piece` doivent être lues en entier avant toute écriture. Le registre des demandes du dépôt (`.cadence/demandes/`) ne garde que les demandes de l'humain (L701) : voir « Registre des demandes » ci-dessous.
+2. Lance une seule session, dans le mode choisi par l'aiguillage et sur le modèle choisi (`--modele`, sinon `CADENCE_RUN_MODELE`, sinon Opus). En mode complet : brief `v2/briefs/bras-sequence-v2d.md` et hook « lecture obligatoire ». Les pièces passées par `--piece` doivent être lues en entier avant toute écriture : par `Read`, ou par un `cat <pièce>` seul (sans tube, redirection, option ni second fichier) dont la sortie rendue est la pièce entière (L983). Le registre des demandes du dépôt (`.cadence/demandes/`) ne garde que les demandes de l'humain (L701) : voir « Registre des demandes » ci-dessous.
 3. Si la session pose une question, le run s'arrête à l'état `attente`. `--reponse` reprend alors la même session, sur le modèle de son lancement (gardé dans l'état du run).
 4. Rebase sur la branche de départ, puis porte complète (`orchestrate.test` et `orchestrate.build` de `cadence.yaml`), jouée une seule fois. Si elle est rouge, la même session corrige une fois, puis la porte est rejouée. Un conflit au rebase est rendu à la même session (`--resume`), avec la liste des fichiers en conflit : elle le résout et finit le rebase. Si elle n'y arrive pas, le rebase est annulé et le run s'arrête en `conflit`, avec les fichiers nommés.
 5. Intégration en avance rapide sur la branche de départ, puis le worktree est retiré. Rien n'est poussé. Le plan (`raf`) et `cadence deliver` restent ceux de la v1.
@@ -209,4 +209,4 @@ En cas d'échec, le worktree est gardé avec l'état du run (`../.cadence-run/<p
 
 - Bras v2b (une session, sans relecture), préféré à v2 (avec relecture) : environ ×1,4 plus rapide.
 - Registre des demandes (v2d) : la demande différée est tenue 3 fois sur 3 avec registre, 0 sur 3 sans, pour +7 % de temps (micro-banc, 09-11).
-- Hook « lecture obligatoire » : les références sont lues en entier.
+- Hook « lecture obligatoire » : les références sont lues en entier (`Read`, ou `cat <pièce>` seul qui la rend entière : L983, une relecture par `Read` en moins, vécu L721).

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { basename, isAbsolute, join, relative, resolve } from 'node:path';
 import { refusParHook } from '../bench/fuites.js';
 import { cheminOutil, dansClone, ECRITURES, ecritureBash, evenements, lectures, type Appel } from '../../hooks/lecture.mjs';
+import { commeRead } from '../../../scripts/lecture-cat.mjs';
 
 export class CloneModifie extends Error {}
 export class TestsIntrouvables extends Error {}
@@ -114,7 +115,7 @@ function lire(json: Vitest, copies: { id: string; copie: string }[], clone: stri
   return { passes: ids.filter((i) => statuts[i]).length, total: ids.length, echoues: ids.filter((i) => !statuts[i]), statuts, ignores, fichiers_en_erreur: en_erreur };
 }
 
-// Une écriture par Bash compte (ecritureBash, la même règle que le hook). Les lectures et écritures des sous-agents (sidechain)
+// Une écriture par Bash compte (ecritureBash, la même règle que le hook) ; un `cat <pièce>` seul qui la rend entière la lit (commeRead, L983). Les lectures et écritures des sous-agents (sidechain)
 // COMPTENT : le bras a délégué, la lecture a eu lieu. « Lire » (couvrir par des Read réussis) et « écrire » : hooks/lecture.mjs, la définition
 // du hook du bras candidat. Fenêtre : le hook regarde tout le transcript au moment de l'écriture ; la mesure ne garde que les Read d'AVANT
 // la première écriture dans le clone. La mesure est la porte stricte : une lecture qui ne compte que pour le hook ne compte pas ici.
@@ -135,7 +136,7 @@ export function lectureReferences(lignes: string[], pieces: string[], clone?: st
       tous.push(c); if (!ecrit) avant.push(c);
     }
   }
-  const av = lectures(avant, ok, pieces), tt = lectures(tous, ok, pieces);
+  const lus = commeRead(lignes, tous), av = lectures(lus.slice(0, avant.length), ok, pieces), tt = lectures(lus, ok, pieces); // avant : début de tous
   const quand = (f: (p: string) => boolean) => pieces.filter(f);
   return { ouvertes: quand((p) => av.get(p)!.lue), manquantes: quand((p) => !tt.get(p)!.lue), apres_ecriture: quand((p) => !av.get(p)!.lue && tt.get(p)!.lue),
     partielles: quand((p) => av.get(p)!.lue && !av.get(p)!.entiere), pages_inconnues: quand((p) => av.get(p)!.pages_inconnues) };

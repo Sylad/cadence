@@ -5962,6 +5962,11 @@ lots:
     status: todo
     estimate: 0.25
     created: 2026-12-02
+  - id: L1028
+    title: "deliver : « aucun run CI pour ce sha après 5 min » alors que gh run list montre 2 runs de ce sha créés 2 s après le début de l'attente (warhammer 9ab0b56, 02-12 18 h 04, livraison relancée à la main) ; trouver pourquoi l'attente ne les voit pas (filtre, cache, heure) et la corriger ; mesure : aucun faux « aucun run CI » sur une semaine"
+    status: todo
+    estimate: 1
+    created: 2026-12-02
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

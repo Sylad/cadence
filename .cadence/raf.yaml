@@ -5852,9 +5852,10 @@ lots:
     finished: 2026-12-02
   - id: L1013
     title: "Mesure de vitesse en vrai Chrome (D-53 du registre parent, vidéo « 30 règles », 02-12) : une commande qui joue, dans le Chrome à écran d'une machine déclarée (CDP, ex. mini-blue), les pages du fichier d'attentes QA avec CPU ralenti 4× et réseau 4G, relève LCP, INP (interaction scriptée) et CLS, les compare à un budget par page dans cadence.yaml et à la mesure précédente, et peut servir de vérification de livraison ; jamais dans un Chromium sans tête (règle : la perf ne se juge pas dans Playwright headless). Mesure : nombre de régressions de vitesse vues avant la prod au lieu d'après, sur 2 semaines"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-12-02
+    started: 2026-12-02
   - id: L1014
     title: "Banc : bras témoin « Claude Code vanilla » face à cadence run (D-55 parent, 02-12) — claude -p seul, sans plugin ni skill, CLAUDE.md court, sur la même SÉQUENCE de lots d'un projet ; mesure des 5 besoins (demandes tenues, références lues, régressions, cohérence, sérieux) ; toute partie de cadence que le vanilla égale sur son besoin devient candidate au retrait"
     status: todo

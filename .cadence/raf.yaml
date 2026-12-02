@@ -4888,6 +4888,7 @@ lots:
     created: 2026-11-26
     notes:
       - { date: 2026-11-26, text: "26-11 11 h 26 : maquette A (chaîne 6 étapes + « À toi ») VALIDÉE par Sylvain (« Validée, code-la »). Pièces : ~/projects/developpeur/maquettes/cadence-L888/maquette-A.html et criteres.md (A1-A9, écrits par le lead d'après la maquette). Code : plugins/cadence-hud, pane ouvert par /hud panneau, réutilise cycle.ts (L413) et decisions.ts (L412). À lancer en cadence run --complet dès la fin du banc complet (aucun run dans cadence pendant un banc). B et C : lots suivants." }
+      - { date: 2026-12-02, text: "02-12 16 h 45 — partie A lancée sur dark-blue (6 jours de retard : oubli du lead après le banc) ; pièces maquette-A.html et criteres.md" }
   - id: L889
     title: "Panneau cadence, partie B : onglet registre — demandes ouvertes par projet, leur lot et leur preuve (D-37). Maquette d'abord, validée par Sylvain avant le code (L875). Mesure : Sylvain ne demande plus « où en est D-n »."
     status: todo
@@ -5881,6 +5882,12 @@ lots:
     title: "Lecture obligatoire : les images citées par une pièce comptent (constat de Sylvain du 02-12 : « 90 % du temps la doc était pas lue, tronquée, les images ignorées »). Aujourd'hui le hook (v2/hooks/lecture.mjs) exige la pièce en entier, ses pages de PDF et les images données comme pièces, mais pas les figures qu'un document Markdown ou HTML cite (![…](fig.png)) : un .md lu en entier passe sans ses figures. Ajouter ces images à la liste exigée, test avec une norme à figures ; mesure : pièces et figures lues avant le code au banc séquence"
     status: todo
     estimate: 1
+    created: 2026-12-02
+  - id: L1018
+    title: "Un lot « à lancer dès <événement> » ne s'oublie plus : vécu 02-12, L888 (maquette validée par Sylvain le 26-11, « à lancer dès la fin du banc complet ») est resté 6 jours en todo. Une clé apres: <événement|lot> au plan, et lead tour signale le lot dès que l'événement est passé (banc fini, lot done). Mesure : aucun lot validé par l'humain qui attend plus d'un jour après son événement"
+    status: todo
+    estimate: 1
+    quickwin: true
     created: 2026-12-02
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }

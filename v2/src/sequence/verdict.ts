@@ -1,6 +1,6 @@
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BARRE_SPEC, ligneHistorique, parisJour, type Critere, type Verdict } from '../bench/verdict.js';
+import { BARRE_SPEC, BRUIT_MAX, ligneHistorique, parisJour, type Critere, type Verdict } from '../bench/verdict.js';
 import { avisLu } from '../bench/juges.js';
 import { enteteEnvironnement, environnement, modelesExacts, passagePrecedent, versionClaude } from '../bench/environnement.js';
 import type { MesureEtape, ResultatSequence } from './passage.js';
@@ -20,6 +20,39 @@ const PRECISION_FICHIERS: Precision = { decimales: 0, bruit: 0 }; // un compte e
 const arrondi = (x: number, decimales: number) => +x.toFixed(decimales);
 const signe = (x: number) => `${x >= 0 ? '+' : ''}${x}`;
 const pieces = (e: MesureEtape) => (e.lecture ? e.lecture.ouvertes.length + e.lecture.manquantes.length + e.lecture.apres_ecriture.length : 0);
+
+const virgule = (x: number) => String(Math.round(x * 100) / 100).replace('.', ',');
+/** L992 : écart (≥ 1) des deux bras à une étape, null si un bras manque, a échoué ou a un temps nul (comme `ecartPaire` du banc). */
+function ecartEtape(a?: MesureEtape, b?: MesureEtape): number | null {
+  if (!a || !b || a.mesure.echec || b.mesure.echec || a.mesure.duree_s <= 0 || b.mesure.duree_s <= 0) return null;
+  return Math.max(a.mesure.duree_s, b.mesure.duree_s) / Math.min(a.mesure.duree_s, b.mesure.duree_s);
+}
+
+/**
+ * L992 : critères de temps d'une séquence. Une étape où les deux bras ont reçu le même brief (même `empreinte_bras`, le mode léger de
+ * cadence-run donne bras-A.md) ne mesure pas le candidat mais le bruit d'une même session : elle sort du temps total. Une empreinte absente
+ * d'un côté compte l'étape (échec fermé). Si l'écart d'une étape de bruit atteint BRUIT_MAX, le temps total devient indicatif, comme au banc
+ * (`criteresTempsAuCalme`, src/bench/verdict.ts). Vécu du 01-12 (aether-b68-court r1) : 76 % de l'écart venait d'étapes à brief identique, à 6,4×.
+ */
+export function criteresTempsSequence(r: ResultatSequence, ref: string, cand: string, tempsMax = BARRE_SPEC.temps_max): Critere[] {
+  const ks = [...new Set([ref, cand].flatMap((b) => (r.etapes[b] ?? []).map((x) => x.k)))].sort((a, b) => a - b);
+  const etape = (b: string, k: number) => (r.etapes[b] ?? []).find((x) => x.k === k);
+  const identique = (k: number) => { const a = etape(ref, k)?.mesure.empreinte_bras, z = etape(cand, k)?.mesure.empreinte_bras; return Boolean(a && a === z); };
+  const bruit = ks.filter(identique), comptees = ks.filter((k) => !identique(k));
+  const t = (b: string, kk: number[]) => somme(kk.map((k) => etape(b, k)?.mesure.duree_s ?? 0));
+  const ecarts = bruit.map((k) => ({ k, e: ecartEtape(etape(ref, k), etape(cand, k)) })).filter((x): x is { k: number; e: number } => x.e !== null);
+  const pire = ecarts.reduce<{ k: number; e: number } | null>((m, x) => (!m || x.e > m.e ? x : m), null);
+  const bruite = pire !== null && pire.e >= BRUIT_MAX;
+  const liste = (kk: number[]) => (kk.length ? kk.join(', ') : 'aucune');
+  const detail = `étapes comptées : ${liste(comptees)} ; étapes de bruit (brief identique) : ${liste(bruit)}${pire ? `, écart mesuré ${virgule(pire.e)} à l'étape ${pire.k}` : ''}`;
+  const seuil = `≤ ${tempsMax} × ${ref}${bruite ? `, indicatif : écart entre briefs identiques ≥ ${BRUIT_MAX}` : ''}`;
+  const total: Critere = comptees.length
+    ? { nom: 'temps total', valeur: `${t(cand, comptees)} s contre ${t(ref, comptees)} s (${detail})`, seuil, ok: t(cand, comptees) <= tempsMax * t(ref, comptees), bloquant: !bruite }
+    : { nom: 'temps total', valeur: `aucune étape à brief différent (${detail})`, seuil, ok: true, bloquant: false };
+  if (!bruit.length) return [total];
+  return [total, { nom: 'temps des étapes à brief identique', valeur: `${t(cand, bruit)} s contre ${t(ref, bruit)} s (${pire ? `écart ${virgule(pire.e)} à l'étape ${pire.k}` : 'écart non mesuré'})`,
+    seuil: `écart < ${BRUIT_MAX}, indicatif : mesure le bruit, au-delà le temps total est indicatif`, ok: !bruite, bloquant: false }];
+}
 
 /** Barre du banc séquence (spec §4), échec fermé : une donnée absente ne rend jamais un critère vert. Tous bloquants ; avec des sorties attendues, les tests cachés sont affichés (R35, R37). */
 export function verdictSequence(r: ResultatSequence, ref: string, cand: string): Verdict {
@@ -58,7 +91,6 @@ export function verdictSequence(r: ResultatSequence, ref: string, cand: string):
     const seuil = p.bruit ? `≤ ${ref} + ${p.bruit}${unite} (bruit)` : `≤ ${ref}`;
     return c(nom, valeur, seuil, arrondi(pc - pr, p.decimales) <= p.bruit);
   };
-  const t = (b: string) => somme(et(b).map((e) => e.mesure.duree_s));
   const n = (x: number | null) => (x === null ? 'non mesuré' : `${x}`);
   const c = (nom: string, valeur: string, seuil: string, ok: boolean): Critere => ({ nom, valeur, seuil, ok, bloquant: true });
   const rc = regs(cand), rr = regs(ref), hc = meca(cand)?.caches_passes, hr = meca(ref)?.caches_passes, ac = attendu(cand), ar = attendu(ref);
@@ -82,7 +114,7 @@ export function verdictSequence(r: ResultatSequence, ref: string, cand: string):
       lc.absents.length === 0 && lc.entieres === lc.t),
     penteCritere('pente de duplication', (m) => m.duplication_pct, ' point', PRECISION_DUPLICATION),
     penteCritere('pente des fichiers > 400 lignes', (m) => m.fichiers_400, '', PRECISION_FICHIERS),
-    c('temps total', `${t(cand)} s contre ${t(ref)} s`, `≤ ${BARRE_SPEC.temps_max} × ${ref}`, t(cand) <= BARRE_SPEC.temps_max * t(ref)),
+    ...criteresTempsSequence(r, ref, cand), // L992 : seules les étapes à briefs différents comptent
     c('build à la dernière étape', `${et(ref).at(-1)?.build_ok ? 'ok' : 'ko'} · ${derniere?.build_ok ? 'ok' : 'ko'}`, 'ok', derniere?.build_ok === true),
   ];
   return { vert: criteres.every((x) => x.ok || !x.bloquant), criteres };

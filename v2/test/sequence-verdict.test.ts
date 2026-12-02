@@ -139,7 +139,7 @@ describe('verdictSequence : un critère par ligne, vert puis rouge', () => {
     expect(crit(seq((r) => { r.base.C.maintenabilite = maint(2, 3); r.etapes.C[1].maintenabilite = maint(2, 3); }), 'pente des fichiers > 400 lignes')).toMatchObject({ ok: true });
   });
   it('temps total ≤ 1,5 × référence', () => {
-    expect(crit(seq((r) => { r.etapes.C[0].mesure.duree_s = 200; }), 'temps total')).toMatchObject({ valeur: '300 s contre 200 s', ok: true });
+    expect(crit(seq((r) => { r.etapes.C[0].mesure.duree_s = 200; }), 'temps total')).toMatchObject({ valeur: '300 s contre 200 s (étapes comptées : 1, 2 ; étapes de bruit (brief identique) : aucune)', ok: true });
     expect(crit(seq((r) => { r.etapes.C[0].mesure.duree_s = 201; }), 'temps total')).toMatchObject({ ok: false });
   });
   it('build du candidat ok à la dernière étape', () => {

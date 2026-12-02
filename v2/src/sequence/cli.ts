@@ -6,8 +6,10 @@ import type { Io } from '../cli.js';
 import type { preparer } from '../bench/preparer.js';
 import { passageSequences } from './passage.js';
 import { conclureSequence, echecRepetition } from './verdict.js';
+import { rejuger } from './rejuger.js';
 
 export const USAGE_SEQUENCE = 'usage : cadence2 bench sequence <id> [--candidat c] [--reference r] [--repetitions N] [--juge modèle] [--arret-au-rouge]';
+export const USAGE_REJUGER = 'usage : cadence2 bench sequence --rejuger <rapport.json>… [--candidat c] [--reference r] [--md]';
 const REFUS = /^(séquence refusée|un passage est déjà en cours|bras «)/;
 const REPO = new URL('../../../', import.meta.url).pathname;
 
@@ -31,6 +33,17 @@ export type Dep = { version?: string; exec?: Executeur; prep?: typeof preparer; 
  * vert (verdict.ts, seqOk : toutes ses répétitions vertes), et une ligne « SAUTÉ — » dit lesquelles et pourquoi.
  */
 export async function sequence(args: string[], io: Io, dep: Dep = {}): Promise<number> {
+  return args.includes('--rejuger') ? rejugerCli(args, io) : passer(args, io, dep);
+}
+
+/** L992 : `bench sequence --rejuger <rapport.json>…` rejuge des rapports écrits, sans rien rejouer ni écrire (rejuger.ts) ; code 2 sans fichier. */
+function rejugerCli(args: string[], io: Io): number {
+  const fichiers = args.filter((a, i) => !a.startsWith('--') && !['--candidat', '--reference'].includes(args[i - 1] ?? ''));
+  if (!fichiers.length) { io.err(USAGE_REJUGER); return 2; }
+  return rejuger(fichiers, { ref: option(args, 'reference') ?? 'A', cand: option(args, 'candidat'), md: args.includes('--md') }, racineBanc(io.env), io.out, io.err);
+}
+
+async function passer(args: string[], io: Io, dep: Dep): Promise<number> {
   const [id] = args, rep = option(args, 'repetitions'), ref = option(args, 'reference') ?? 'A', cand = option(args, 'candidat') ?? 'sequence-v2';
   const n = rep === undefined ? 1 : /^[1-9]\d*$/.test(rep) ? Number(rep) : 0;
   if (!id || id.startsWith('--') || n === 0) { io.err(USAGE_SEQUENCE + (n === 0 ? ' (--repetitions : entier ≥ 1)' : '')); return 2; }

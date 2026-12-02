@@ -5942,6 +5942,7 @@ lots:
     notes:
       - { date: 2026-12-02, text: "02-12 18 h — D-59 (Sylvain) : la disponibilité des machines (charge, température, Big-Blue comprise) décide chaque lancement ; le plafond fixe n'est plus qu'un garde-fou" }
     started: 2026-12-02
+    review: { date: 2026-12-02, verdict: "conforme après 2 corrections — majeurs : v2/src/run/creneau.ts:47-50 la ligne de fin d'un run ignore next.machine ; src/lancement.ts:17 seuil mémoire sans test (mutation 8→7 survit) ; mineurs : lancement.ts:128 ordre des systèmes, :97 cadence.yaml parent illisible fait dire « attendre » sans clé", commit: 42bbb4cc712a50b0e954325ed99e28afbb6cc653 }
   - id: L1023
     title: "Copie du run à jour des dépendances (étude L1019 § 6, 13 passes : 9 node_modules, 2 dist/, 2 .termes-prives) : npm ci dans le worktree quand le verrou diffère de celui de l'installation, et fichiers ignorés nommés de L789 ; mesure : zéro porte rouge pour fichier absent ou rapport JSON illisible"
     status: todo

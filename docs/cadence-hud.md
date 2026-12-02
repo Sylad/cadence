@@ -86,7 +86,7 @@ Install it as a plugin from the same marketplace:
 `/hud` hides or shows the band. `/hud cmd` lists the background commands being counted (id, tool,
 origin `session` or `agent <id>`, age, name; `(sans fin vue)` on the ones above). `/hud lots` opens or closes the lots panel;
 `/hud lots <project>` folds or unfolds that project in the panel. `/hud projets` no longer folds anything (the band has no project list since D-1, after L716):
-it says the progress is in the lots panel. `/hud machines` opens or closes the [machines panel](#the-machines-panel-hud-machines-l996). Any other argument answers `argument inconnu : … (attendu : cmd, lots, machines)` and leaves the band as it is.
+it says the progress is in the lots panel. `/hud machines` opens or closes the [machines panel](#the-machines-panel-hud-machines-l996). `/hud panneau` opens or closes the [cadence panel](#the-cadence-panel-hud-panneau-l888). Any other argument answers `argument inconnu : … (attendu : cmd, lots, machines, panneau)` and leaves the band as it is.
 
 ### The cells of the band
 
@@ -261,6 +261,67 @@ Take the **before** figure on working days before the panel was installed and th
 hours (`--depuis` and `--jusqu` make the denominator; without them, the span between the first and the last call seen). `--json` gives the same figures for a
 note. A command that matches several kinds counts once, for the first (`recup`, then `liste`, then `tail`). Expected: the total per hour goes down; the panel
 does not replace `recup` of a finished bench, so that line may stay.
+
+### The cadence panel (`/hud panneau`, L888)
+
+A pane beside the conversation (desktop app; the terminal draws it too) that answers « where is X » and « is it done » at a glance, without asking the lead.
+Five sections, in this order, each with its count; a section with nothing says so in one line, and a source that cannot be read says
+`⚠ lecture impossible : <source> (<error>)` on every section it feeds — never an empty section that reads as « nothing ».
+
+```
+Cadence                                ◷ 11 h 25 · 2 créneaux pris sur 3
+À toi · 2
+╭ ✋ Poser le verdict UX · maritime UXW-41 ─────────╮
+│ En attente depuis 11 h 05    [Valider] [Commenter] │
+╰────────────────────────────────────────────────────╯
+╭ ✋ Décider de L122 · ol-companion ────────────────╮
+│ Garder la carte hors ligne (à décider)             │
+│ En attente depuis le 22-11   [Valider] [Commenter] │
+╰────────────────────────────────────────────────────╯
+En cours · 1 lot
+UXW-41 · maritime                       12,78 $ · 3 h 30
+  ✓ Run   ✓ Porte   ⟳ Code   ⟳ UX   ◌ Livraison   ◌ QA
+Attend : 2 revues (passe 2) depuis 11 h 05 · livrable 7108df7
+Bloquants · 1
+⚗ Banc en cours · cadence
+Retient 2.0.19 et 15 lots · juge · lancé à 10 h 40
+En fond · 2
+◎ Veille outils · édition 2 en cours
+◎ Boîte du compte pro · rien de nouveau
+Livré aujourd'hui · 2
+✓ L103 · codex · QA conforme
+✓ L264 · warhammer · QA à faire
+```
+
+- **Header**: the time of the last reading and the slots taken on the applied cap, as the band reads them from the registry (live `cadence run`s and the
+  lead's sessions not yet expired, `cadence lead plafond`).
+- **À toi** comes first: each decision that waits for the person, framed with a hand (never the colour alone) with its project, its lot and since when.
+  A run's question (state `attente`), a run handed back (failure, conflict, red gate…), the UX verdict of a visible lot once its run is integrated (only
+  while `lead.ux` of the folder's `cadence.yaml` is `human`, the default), a failed delivery (the journal of `cadence deliver`, L412), a lot « à décider »
+  (title or note, as the draw rule of the tour). Its buttons put a draft in the prompt box (`Verdict UX de UXW-41 (maritime) : conforme`…): nothing is sent
+  or run without the person. With nothing waiting, one line: `✋ Rien ne t'attend`. The decisions of the requests registry are lot L889 (tab B).
+- **En cours**: one line per live lot — a lot that a `cadence run` of the last 7 days played (or a live one) and that the plan does not call delivered:
+  id, project, the cost of all its runs and the time since its first run; then its chain over the 6 steps **Run, Porte, Code, UX, Livraison, QA**,
+  each with an icon and a word: `✓ fait`, `⟳ en cours` on the accent background, `◌ à venir`, `▲ rouge`, `⊘ sans objet` struck through (the UX of a lot
+  that is not visible, the delivery and QA of a project without a delivery journal). Under it, what it waits for, since when and the deliverable sha
+  (the integrated sha of its last integrated run). The run and the gate come from the run's state; the reviews from the plan (`raf review`, `raf ux`: a
+  non-compliant verdict stays red until a correction run started that day or later); code review and UX verdict run together once the run is integrated;
+  the delivery from the plan (`delivered:`) and the delivery journal; the QA from the lot's latest note that starts with `QA` (`raf note L84 "QA conforme"`,
+  `QA : 2 bloquants` — « non conforme » or « bloquant » makes it red).
+- **Bloquants**: the bench in progress (`en-cours.json`), else the last bench run if red, with what it holds back (its candidate version and the lots closed
+  since the last version tag, `unpublished` of the tour) and its start time.
+- **En fond**: what runs in the background, in secondary text: the `fond:` list under `hud:` of the nearest `cadence.yaml`, same form as `machines:`
+  (`- { name: Veille outils, command: "…" }`, `- { name: Boîte, file: ~/…/etat.txt }`); the last line of each output is shown, a failure says why.
+  Without the key: `Aucune source déclarée (clé hud.fond de cadence.yaml)`.
+- **Livré aujourd'hui**: the lots the plan says delivered today, with their QA (`QA conforme`, `QA non conforme`, `QA à faire`).
+
+Read only while the panel is open: every 5 s like the band, the states of `cadence run` (`.cadence-run/` of the session's projects folder and of its parent,
+and the folder of each registered run; a run closed by `--clore` or untouched for 7 days and not held is left out) and the delivery journals;
+`cadence lead tour --json` at most once a minute or when a plan changes (it now carries, per open lot, `review` and `ux` with their outcome, `visible`,
+`decide` and `qa`, and per closed lot `deliveredOn`, `qa` and `visible`); the `hud.fond` sources every 30 s. Closed, nothing is read. Nothing in the mod
+names a folder, a project or a person. Tested by `tests/cadence-pane.test.tsx` (one test per criterion A1-A9 of the validated mock-up, mounted in the mod),
+`tests/cadence.test.ts` (the chain, the live lots, what a lot waits for), `test/run-states-l888.test.ts` (the reader on real state files) and
+`test/lead-tour-chaine-l888.test.ts` (the tour fields).
 
 ### Banc (cadence 2)
 

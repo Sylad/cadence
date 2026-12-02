@@ -144,7 +144,7 @@ describe('L718 — cadence deliver --constat', () => {
     // le panneau : verte, au sha constaté, et le jour de la dernière verte couvre les lots clos jusqu'à aujourd'hui
     expect(panel(dir)).toMatchObject({ status: 'verte', sha: head, green: TODAY });
     // le compte du panneau, tiré du tour : L1 n'est plus clos non livré
-    expect(tourRow(dir, TODAY).closed).toEqual([{ id: 'L1', finished: '2026-11-12', delivered: true }]);
+    expect(tourRow(dir, TODAY).closed).toEqual([{ id: 'L1', finished: '2026-11-12', delivered: true, deliveredOn: TODAY }]); // L888 : le jour de la livraison
     expect(undelivered(dir)).toEqual([]);
   });
 

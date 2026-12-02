@@ -11,6 +11,7 @@ import { attributeTurn, bar, closeLine, colorOfLot, colorOfPercent, commandLabel
 
 import { lotRow } from './lot-row'
 import { hudArgument, registerMachines } from './machines-pane'
+import { registerCadence } from './cadence-pane'
 import { CEDENT, lignesDuBloc, partage } from './partage'
 import type { Bloc } from './partage'
 import { besoinArbre, buildPanel, ellipsize, horsVue, isFolded, moreKey, moreText, movedText, parseLotsBoard, parseMoveAsk, parseProjectMoveAsk, parseToggleAsk, planMove, priorityArgv, projectDetail, projectProgress, projectDir, projectsOf, rankerOf, readTime, refusalReason, stampsSignature } from './lots'
@@ -80,11 +81,7 @@ const endCommand = async ($: Parameters<typeof read>[0], ended: string): Promise
 }
 
 /** Le panneau des lots est ouvert (ni ouvert seul, ni deviné : le moteur le dit) ; une liste illisible vaut fermé. */
-const isLotsOpen = ($: EngineInterface): Promise<boolean> =>
-  $.ui.panes().then(
-    list => list.some(p => p.id === LOTS_PANE),
-    () => false,
-  )
+const isLotsOpen = ($: EngineInterface): Promise<boolean> => $.ui.panes().then(list => list.some(p => p.id === LOTS_PANE), () => false)
 
 /** Le dossier est-il dans un dépôt git (L687) : vrai, faux (git répond qu'il n'y en a pas), null quand git n'a pas pu répondre (absent, délai). */
 const isGitRepo = ($: EngineInterface, dir: string): Promise<boolean | null> =>
@@ -120,6 +117,7 @@ const say = ($: EngineInterface, text: string, kind: LotsNotice['kind']): Promis
 
 export const register: Register = on => {
   registerMachines(on) // L996 : le panneau des machines (/hud machines)
+  registerCadence(on) // L888 : le panneau cadence (/hud panneau, son propre hook de commande, qui passe la main pour tout autre argument)
   let timer: Timer | undefined
   let isRefreshing = false
   let isTouring = false
@@ -158,7 +156,7 @@ export const register: Register = on => {
     if (isRecord(keptViews)) await update($, lotsViews, () => onlyBooleans(keptViews))
     await $.command.register({
       name: 'hud',
-      description: 'Affiche ou masque la bande cadence-hud ; « /hud cmd » liste les commandes d\'arrière-plan comptées, « /hud lots » ouvre ou ferme le panneau des lots, « /hud lots <projet> » y replie ou déplie un projet, « /hud machines » ouvre ou ferme le panneau des machines',
+      description: 'Affiche ou masque la bande cadence-hud ; « /hud cmd » liste les commandes d\'arrière-plan comptées, « /hud lots » ouvre ou ferme le panneau des lots, « /hud lots <projet> » y replie ou déplie un projet, « /hud machines » ouvre ou ferme le panneau des machines, « /hud panneau » ouvre ou ferme le panneau cadence (ce qui t\'attend, la chaîne des lots en cours)',
     })
 
     const refresh = async () => {
@@ -167,11 +165,7 @@ export const register: Register = on => {
       try {
         const [u, collected, at] = await Promise.all([
           $.session.usage().catch(() => null),
-          $.process.run(['python3', '-I', '-c', COLLECTOR], { timeoutMs: 4_000 }).catch(err => ({
-            exitCode: -1,
-            stdout: '',
-            stderr: String(err),
-          })),
+          $.process.run(['python3', '-I', '-c', COLLECTOR], { timeoutMs: 4_000 }).catch(err => ({ exitCode: -1, stdout: '', stderr: String(err) })),
           $.clock.now(),
         ])
         // Les propriétaires puis la liste des agents sont lus APRÈS l'attente du collecteur (jusqu'à 4 s), dans cet ordre :
@@ -428,7 +422,7 @@ export const register: Register = on => {
       return { text: 'panneau des lots ouvert (/hud lots pour le fermer).' }
     }
     // un argument inconnu ne bascule pas la bande : se tromper d'argument ne doit pas la faire disparaître sans un mot
-    if (arg !== '') return { text: `argument inconnu : ${fit(arg, 40)} (attendu : cmd, lots, machines)` }
+    if (arg !== '') return { text: `argument inconnu : ${fit(arg, 40)} (attendu : cmd, lots, machines, panneau)` }
     const hidden = !(await read($, isHidden))
     await update($, isHidden, () => hidden)
 

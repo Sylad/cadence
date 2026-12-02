@@ -1,4 +1,5 @@
 import type { FailedDelivery } from '../types'
+import { runStateFr } from './format'
 import { ellipsize } from './lots'
 
 // ── L412 : « ce qui attend une décision », en tête du panneau des lots ───────────────────────────────────────────
@@ -43,3 +44,59 @@ export const buildDecisions = (decisions: readonly Decision[], columns: number, 
   const more = all.length - kept.length
   return { lines: [title, ...kept, { text: ellipsize(`… +${more} décisions de plus`, columns), tone: 'subtle' }], more }
 }
+
+// ── L888 : « À toi », en tête du panneau cadence (`/hud panneau`) : chaque décision qui attend la personne ─────────────────────
+
+/** Un bouton d'une décision : il pose `prompt` en brouillon dans la saisie (rien n'est envoyé ni lancé sans la personne). */
+export type AToiAction = { key: string; label: string; prompt: string }
+/** Une décision qui attend la personne : ce qu'il y a à faire, le projet et le lot, depuis quand (ISO ou jour), le détail, ses boutons. */
+export type AToi = { kind: 'question' | 'rendu' | 'ux' | 'livraison' | 'decider'; text: string; project: string; lot: string | null; since: string | null; detail: string | null; actions: AToiAction[] }
+
+/** Ce qu'il faut savoir pour dresser « À toi » : le panneau le tire des runs, du plan et du journal des livraisons. */
+export type AToiInput = {
+  /** Les runs qui attendent une réponse (état attente) : un par lot, le dernier. */
+  questions: readonly { project: string; lot: string; run: string; question: string | null; since: string }[]
+  /** Les runs rendus (ni intégrés ni vivants : échec, conflit, porte rouge…) : un par lot, le dernier. */
+  rendus: readonly { project: string; lot: string; run: string; etat: string; detail: string; since: string }[]
+  /** Les lots visibles dont le verdict UX attend la personne (`lead.ux: human`, le défaut). */
+  ux: readonly { project: string; lot: string; since: string | null }[]
+  /** Les livraisons en échec (journal de cadence deliver). */
+  failed: readonly FailedDelivery[]
+  /** Les lots « à décider » du plan. */
+  decider: readonly { project: string; lot: string; title: string; since: string | null }[]
+}
+
+const who = (lot: string | null, project: string): string => (lot ? `${lot} (${project})` : project)
+
+/**
+ * « À toi » : les questions de run d'abord (un run attend), puis les runs rendus, les verdicts UX, les livraisons en échec (decisionsOf, L412) et les lots à décider.
+ * Chaque décision a ses boutons, qui posent un brouillon dans la saisie : la personne relit et envoie.
+ */
+export const aToiOf = (input: AToiInput): AToi[] => [
+  ...input.questions.map((q): AToi => ({
+    kind: 'question', text: 'Répondre à la question du run', project: q.project, lot: q.lot, since: q.since, detail: q.question,
+    actions: [{ key: `repondre:${q.project}:${q.lot}`, label: 'Répondre', prompt: `Réponse à la question du run ${q.run} de ${who(q.lot, q.project)} : ` }],
+  })),
+  ...input.rendus.map((r): AToi => ({
+    kind: 'rendu', text: `Décider de la suite du run (${runStateFr(r.etat)})`, project: r.project, lot: r.lot, since: r.since, detail: r.detail || null,
+    actions: [{ key: `suite:${r.project}:${r.lot}`, label: 'Décider', prompt: `Le run ${r.run} de ${who(r.lot, r.project)} est rendu (${runStateFr(r.etat)}) : ` }],
+  })),
+  ...input.ux.map((u): AToi => ({
+    kind: 'ux', text: 'Poser le verdict UX', project: u.project, lot: u.lot, since: u.since, detail: null,
+    actions: [
+      { key: `ux-valider:${u.project}:${u.lot}`, label: 'Valider', prompt: `Verdict UX de ${who(u.lot, u.project)} : conforme` },
+      { key: `ux-commenter:${u.project}:${u.lot}`, label: 'Commenter', prompt: `Verdict UX de ${who(u.lot, u.project)} : non conforme — ` },
+    ],
+  })),
+  ...decisionsOf(input.failed).map((d, i): AToi => ({
+    kind: 'livraison', text: 'Livraison en échec', project: d.project, lot: null, since: input.failed[i]!.day, detail: d.text,
+    actions: [{ key: `livraison:${d.project}`, label: 'Décider', prompt: `La livraison de ${d.project} a échoué (${d.text}) : ` }],
+  })),
+  ...input.decider.map((d): AToi => ({
+    kind: 'decider', text: `Décider de ${d.lot}`, project: d.project, lot: d.lot, since: d.since, detail: d.title,
+    actions: [
+      { key: `decider-valider:${d.project}:${d.lot}`, label: 'Valider', prompt: `${who(d.lot, d.project)} : je valide.` },
+      { key: `decider-commenter:${d.project}:${d.lot}`, label: 'Commenter', prompt: `${who(d.lot, d.project)} : ` },
+    ],
+  })),
+]

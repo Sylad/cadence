@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative, sep } from 'node:path';
-import { audit, gateWaiting, nextUp, planCommits, workByLot } from './audit.js';
+import { audit, gateWaiting, isNonConformingVerdict, nextUp, planCommits, workByLot } from './audit.js';
 import { PLAN_DEFAULT, PLAN_LEGACY, planLoader, readPlanConfig } from './plan-config.js';
 import { diffDays, type Day } from './dates.js';
 import { localRepoNotes } from './local-task.js';
@@ -10,7 +10,7 @@ import { commitCount, lastActivity, lockStatus } from './session.js';
 import { isObject, readYamlFile, readYamlKey } from './yaml-keys.js';
 import { isOpen, RafError, type Lot } from './plan.js';
 import { isRecurring } from './recurring.js';
-import { priorityRank, readPriority } from './tirage.js';
+import { decisionPending, priorityRank, readPriority } from './tirage.js';
 import { readNext, sharedStateDir, stateDir } from './state.js';
 import { freeLine, readyFree, type FreeLot } from './ready-free.js';
 import { cadenceHome } from './registre/registry.js';
@@ -134,6 +134,37 @@ export interface TourLot {
   parent?: string;
   /** La revue de code du lot est posée au plan (`raf review`, L413) : l'étape « revue posée » de la frise du panneau ; absent sans revue et d'une sous-tâche. */
   reviewed?: true;
+  /** L888 : le jour et l'issue de la revue de code (`ok` faux : verdict non conforme), pour la chaîne du panneau cadence ; absent sans revue. */
+  review?: Issue;
+  /** L888 : le verdict UX du lot (`raf ux`), même forme ; absent sans verdict. */
+  ux?: Issue;
+  /** L888 : le lot est visible (verdict UX attendu) ; absent sinon. */
+  visible?: true;
+  /** L888 : le lot attend une décision humaine (« à décider », titre ou note, comme le tirage) ; `since` : la dernière note qui le dit, sinon la création. */
+  decide?: { since?: Day };
+  /** L888 : la dernière note de QA du lot (note qui commence par « QA »), `ok` faux quand elle dit non conforme ou bloquant ; absent sans. */
+  qa?: Issue;
+}
+
+/** L888 : l'issue d'une revue, d'un verdict UX ou d'une QA : son jour, conforme ou non. */
+export interface Issue { date: Day; ok: boolean }
+
+/** Une note de QA : son texte commence par « QA » (« QA conforme : … », « QA L84 : 2 bloquants ») ; la plus récente fait foi. */
+const QA_NOTE = /^\s*QA\b/;
+const QA_KO = /non[\s-]*conforme|not\s+compliant|bloquant|blocking/i;
+
+/** L888 : les champs du panneau cadence pour un lot de premier niveau (revue, UX, visible, décision, QA) ; chacun absent quand le plan ne dit rien. */
+function chainFields(l: Lot): Pick<TourLot, 'review' | 'ux' | 'visible' | 'decide' | 'qa'> {
+  const qa = l.notes.filter((n) => QA_NOTE.test(n.text)).at(-1);
+  const decideNote = l.notes.filter((n) => /à décider/i.test(n.text)).at(-1);
+  const since = decideNote?.date ?? l.created;
+  return {
+    ...(l.review ? { review: { date: l.review.date, ok: !isNonConformingVerdict(l.review.verdict) } } : {}),
+    ...(l.ux ? { ux: { date: l.ux.date, ok: !isNonConformingVerdict(l.ux.verdict) } } : {}),
+    ...(l.visible ? { visible: true as const } : {}),
+    ...(decisionPending(l) ? { decide: since ? { since } : {} } : {}),
+    ...(qa ? { qa: { date: qa.date, ok: !QA_KO.test(qa.text) } } : {}),
+  };
 }
 
 export interface TourRow {
@@ -154,7 +185,7 @@ export interface TourRow {
   /** Lots non clos hors récurrents, sous-tâches ouvertes de ces lots comprises (L401) ; absent d'une ligne en erreur. */
   lots?: TourLot[];
   /** Lots clos (`done`, hors lots à échéance `every`) avec leur jour de clôture (L415) : le panneau des lots en tire les lots clos non livrés ; absent sans lot clos daté. */
-  closed?: { id: string; finished: Day; /** Le plan dit le lot livré (`delivered:`, ou un état de `plan.deliveredStatuses` d'un plan tenu par un autre outil, L530) ; absent sinon. */ delivered?: true }[];
+  closed?: { id: string; finished: Day; /** Le plan dit le lot livré (`delivered:`, ou un état de `plan.deliveredStatuses` d'un plan tenu par un autre outil, L530) ; absent sinon. */ delivered?: true; /** L888 : le jour de la livraison (`delivered.date`) ; absent sans. */ deliveredOn?: Day; /** L888 : la dernière note de QA (chainFields). */ qa?: Issue; /** L888 : le lot est visible. */ visible?: true }[];
   /** « non commité », « non poussé », « livraison en cours » ; vide quand le dépôt est propre. */
   repo: string[];
   /** Worktrees de lot conservés par une vague (L279, R19) ; absent quand il n'y en a aucun. */
@@ -178,7 +209,7 @@ function openLots(lots: Lot[]): TourLot[] {
   return lots
     .filter((l) => isOpen(l.status) && !isRecurring(l))
     .flatMap((l): TourLot[] => [
-      { id: l.id, title: l.title, status: l.status as 'todo' | 'doing', after: l.after, ...(l.parent ? { parent: l.parent } : {}), ...(l.review ? { reviewed: true as const } : {}) },
+      { id: l.id, title: l.title, status: l.status as 'todo' | 'doing', after: l.after, ...(l.parent ? { parent: l.parent } : {}), ...(l.review ? { reviewed: true as const } : {}), ...chainFields(l) },
       ...l.tasks.filter((t) => isOpen(t.status)).map((t): TourLot => ({ id: `${l.id}/${t.id}`, title: t.title, status: t.status as 'todo' | 'doing', after: [], parent: l.id })),
     ]);
 }
@@ -266,7 +297,10 @@ export function tourRow(dir: string, today: Day, idle = TOUR_IDLE, name = basena
       added7: counted.filter((l) => l.created !== undefined && diffDays(l.created, today) >= 0 && diffDays(l.created, today) < ADDED_DAYS).length,
     };
     row.lots = openLots(lots);
-    const closed = lots.filter((l) => l.status === 'done' && l.every === undefined && l.finished !== undefined).map((l) => ({ id: l.id, finished: l.finished!, ...(l.delivered ? { delivered: true as const } : {}) }));
+    const closed = lots.filter((l) => l.status === 'done' && l.every === undefined && l.finished !== undefined).map((l) => {
+      const { qa, visible } = chainFields(l);
+      return { id: l.id, finished: l.finished!, ...(l.delivered ? { delivered: true as const } : {}), ...(l.delivered?.date ? { deliveredOn: l.delivered.date } : {}), ...(qa ? { qa } : {}), ...(visible ? { visible } : {}) };
+    });
     if (closed.length) row.closed = closed;
     const waiting = gateWaiting(lots, blocked).map((g) => g.lot.id);
     if (waiting.length) row.waiting = waiting;

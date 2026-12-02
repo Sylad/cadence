@@ -148,10 +148,67 @@ export type Project = {
 }
 
 /** Un lot non clos de `cadence lead tour --json` (L401) ou, dans un plan natif, une sous-tâche non close (`<lot>/<n>`, `parent` = le lot, jamais d'`after`). */
-export type TourLot = { id: string; title: string; status: 'todo' | 'doing'; after: string[]; parent?: string; /** La revue de code du lot est posée au plan (L413) ; absent sans revue ou d'un cadence plus ancien. */ reviewed?: true }
+export type TourLot = { id: string; title: string; status: 'todo' | 'doing'; after: string[]; parent?: string; /** La revue de code du lot est posée au plan (L413) ; absent sans revue ou d'un cadence plus ancien. */ reviewed?: true } & ChainFields
+
+/** L888 : l'issue d'une revue, d'un verdict UX ou d'une QA posés au plan : le jour, conforme ou non. */
+export type Issue = { date: string; ok: boolean }
+
+/** L888 : ce que `cadence lead tour --json` dit d'un lot pour la chaîne du panneau cadence ; chaque champ absent quand le plan ne dit rien (ou d'un cadence plus ancien). */
+export type ChainFields = { review?: Issue; ux?: Issue; visible?: true; /** « à décider » (titre ou note) : depuis la dernière note qui le dit, sinon la création. */ decide?: { since?: string }; qa?: Issue }
+
+/** L888 : un lot clos du tour. */
+export type ClosedLot = { id: string; finished: string; /** Le plan dit le lot livré hors de cadence deliver (L530) ; absent sinon. */ delivered?: true; /** L888 : le jour de la livraison. */ deliveredOn?: string; qa?: Issue; visible?: true }
+
+/** L888 : un état de `cadence run` lu par RUN_STATES pour le panneau cadence (`/hud panneau`). `live` : un processus vivant tient son verrou ; `role` : le sien (`session`, `attente`). */
+export type RunEtat = {
+  id: string
+  repo: string
+  lot: string | null
+  etat: string
+  live: boolean
+  role: string | null
+  debut: string | null
+  modele: string | null
+  /** Coût du run en dollars (0 sans). */
+  cout: number
+  /** Le sha court de la cible après intégration (`integre` de l'état) ; null avant. */
+  integre: string | null
+  /** L'issue de chaque porte jouée, dans l'ordre. */
+  portes: boolean[]
+  /** Le run est une correction après revue. */
+  correction: boolean
+  /** Le lot est visible d'après l'état du run ; null quand l'état ne le dit pas. */
+  visible: boolean | null
+  /** La question posée (état `attente`) ; null sinon. */
+  question: string | null
+  /** La première ligne du détail de l'état. */
+  detail: string
+  /** L'heure de reprise d'un run qui attend le quota. */
+  reprise: string | null
+  /** La dernière écriture de l'état (ISO). */
+  vu: string
+}
+
+/** L888 : une source de la section « En fond » (clé `hud.fond` de cadence.yaml) lue : sa dernière ligne, ou l'erreur de lecture. */
+export type FondView = { name: string; text: string | null; error: string | null }
+
+/** L888 : une lecture, ou l'erreur qui l'a empêchée (A8 : une source illisible se dit sur sa section). */
+export type Lu<T> = { ok: true; value: T } | { ok: false; error: string }
+
+/** L888 : ce que le panneau cadence a lu. `null` : pas encore lu. */
+export type CadenceBoard = {
+  /** Heure (ms) de la dernière lecture. */
+  at: number
+  runs: Lu<{ runs: RunEtat[]; leadUx: 'human' | 'lead' }> | null
+  tour: Lu<LotsBoard> | null
+  failed: Lu<FailedDelivery[]> | null
+  last: Lu<LastDelivery[]> | null
+  /** null : aucune clé `hud.fond` déclarée ; sinon le fichier qui la porte et chaque source lue. */
+  fond: { config: string; sources: FondView[] } | null
+}
 
 /** Une ligne du tour pour le panneau des lots : le projet, l'erreur du tour s'il n'a pas pu être lu, ses lots non clos. */
-export type LotsRow = { project: string; error?: string; lots?: TourLot[]; /** Lots clos et leur jour de clôture (L415) ; absent d'un cadence plus ancien ou sans lot clos daté. */ closed?: { id: string; finished: string; /** Le plan dit le lot livré hors de cadence deliver (L530) ; absent sinon. */ delivered?: true }[]; /** L'avancement du projet (L481), que le panneau des lots écrit à côté du projet (D-1) ; absent d'un cadence plus ancien. */ progress?: Project['progress']; /** Ids des lots en cours (L481), pour les chiffres de l'avancement. */ doing?: { id: string }[] }
+export type LotsRow = { project: string; error?: string; lots?: TourLot[]; /** Lots clos et leur jour de clôture (L415) ; absent d'un cadence plus ancien ou sans lot clos daté. */ closed?: ClosedLot[]; /** L888 : les lots clos depuis le dernier tag de version (`unpublished` du tour) ; absent quand rien n'attend. */ unpublished?: { tag: string; lots: string[] }; /** L'avancement du projet (L481), que le panneau des lots écrit à côté du projet (D-1) ; absent d'un cadence plus ancien. */ progress?: Project['progress']; /** Ids des lots en cours (L481), pour les chiffres de l'avancement. */ doing?: { id: string }[] }
 
 /** Ce que le panneau a lu : les lignes du tour, et si cadence est trop ancien pour porter `lots`. */
 export type LotsBoard = { rows: LotsRow[]; outdated: boolean }
@@ -222,6 +279,8 @@ declare module 'claude-code' {
       lotsAt: number
       /** L996 : le panneau des machines (`/hud machines`) : la dernière lecture des autres machines ; null avant la première. */
       machinesBoard: MachinesBoard | null
+      /** L888 : le panneau cadence (`/hud panneau`) : la dernière lecture de ses sources ; null avant la première. */
+      cadenceBoard: CadenceBoard | null
       error: string | null
       isHidden: boolean
       now: number

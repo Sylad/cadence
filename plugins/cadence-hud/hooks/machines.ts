@@ -107,10 +107,17 @@ const machineEntries = (lines: string[]): Record<string, string>[] => {
 export const parseMachinesConfig = (text: string): MachinesConfig | null => {
   const block = hudBlock(text)
   if (!block) return null
+  const { local, lists } = hudLists(block)
+  const machines = (lists.get('machines') ?? []).flatMap(machineEntries).map(toSource).filter((m): m is MachineSource => m !== null)
+  return { local, machines }
+}
+
+/** Les listes du bloc `hud:` par clé (`machines`, `fond`…), chacune ses lignes, et la valeur de `local`. */
+const hudLists = (block: string[]): { local: string | null; lists: Map<string, string[][]> } => {
   const child = block.length > 0 ? indentOf(block[0]!) : 0
   let local: string | null = null
   let list: string[] | null = null
-  const lists: string[][] = []
+  const lists = new Map<string, string[][]>()
   for (const line of block) {
     const key = indentOf(line) === child && !line.trim().startsWith('-') ? keyOf(line) : null
     if (key === null) {
@@ -118,11 +125,20 @@ export const parseMachinesConfig = (text: string): MachinesConfig | null => {
       continue
     }
     if (key.name === 'local') local = key.value || null
-    list = key.name === 'machines' ? [] : null
-    if (list) lists.push(list)
+    list = []
+    lists.set(key.name, [...(lists.get(key.name) ?? []), list])
   }
-  const machines = lists.flatMap(machineEntries).map(toSource).filter((m): m is MachineSource => m !== null)
-  return { local, machines }
+  return { local, lists }
+}
+
+/**
+ * L888 : la liste `hud.fond` d'un cadence.yaml, les sources de la section « En fond » du panneau cadence (routines, veille, boîte…) : chacune `name` et `command`
+ * (lancée par `sh -c`) ou `file` (lu tel quel), même forme que `hud.machines` ; le panneau en montre la dernière ligne. null sans clé `hud.fond`.
+ */
+export const parseFondConfig = (text: string): MachineSource[] | null => {
+  const block = hudBlock(text)
+  const lists = block ? hudLists(block).lists.get('fond') : undefined
+  return lists ? lists.flatMap(machineEntries).map(toSource).filter((m): m is MachineSource => m !== null) : null
 }
 
 /** Le début d'un run d'après son id (`AAAAMMJJhhmmss-pid`, heure UTC, nouvelIdRun de v2/src/run/run.ts) ; null pour un id d'une autre forme. */

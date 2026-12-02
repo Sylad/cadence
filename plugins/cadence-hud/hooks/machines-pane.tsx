@@ -29,17 +29,21 @@ function isOpen($: EngineInterface): Promise<boolean> {
 
 const parentOf = (dir: string): string => dir.replace(/\/[^/]*\/?$/, '') || '/'
 
-/** Le cadence.yaml le plus proche du dossier (lui compris, puis ses parents) qui déclare la clé `hud:` ; null sans. */
-export const findConfig = async (readFile: (path: string) => Promise<string>, cwd: string): Promise<{ path: string; config: MachinesConfig } | null> => {
+/** Le cadence.yaml le plus proche du dossier (lui compris, puis ses parents) que `parse` lit (par défaut : qui déclare la clé `hud:`) ; null sans. */
+export const findConfig = async <T = MachinesConfig>(
+  readFile: (path: string) => Promise<string>,
+  cwd: string,
+  parse: (text: string) => T | null = parseMachinesConfig as unknown as (text: string) => T | null,
+): Promise<{ path: string; config: T } | null> => {
   for (let dir = cwd; ; dir = parentOf(dir)) {
     const path = `${dir === '/' ? '' : dir}/cadence.yaml`
-    const config = await readFile(path).then(parseMachinesConfig, () => null)
+    const config = await readFile(path).then(parse, () => null)
     if (config) return { path, config }
     if (dir === '/' || dir === '') return null
   }
 }
 
-const lastLine = (text: string): string => text.trim().split('\n').pop()?.trim() ?? ''
+export const lastLine = (text: string): string => text.trim().split('\n').pop()?.trim() ?? ''
 
 /** Le message d'une erreur, sans le « Error: » de String(err). */
 const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err))
@@ -51,32 +55,39 @@ const withListe = (view: MachineView, text: string): MachineView => {
 }
 
 /**
- * Lit une autre machine : sa commande (`sh -c`, 20 s au plus) ou son fichier (`~/` est le dossier personnel ; la lecture date du fichier, pas de l'appel).
- * Chaque échec a sa ligne : la commande sortie en erreur (injoignable), celle qui ne rend rien dans le délai (process.run rejette alors, et quand
- * `sh` ne se lance pas), le fichier absent ou illisible, une sortie qui n'est pas celle de `--liste`.
+ * Lit une source déclarée dans cadence.yaml : sa commande (`sh -c`, 20 s au plus) ou son fichier (`~/` est le dossier personnel ; la lecture date du fichier, pas de l'appel).
+ * Chaque échec a son texte : la commande sortie en erreur (injoignable), celle qui ne rend rien dans le délai (process.run rejette alors, et quand
+ * `sh` ne se lance pas), le fichier absent ou illisible. L888 : la section « En fond » du panneau cadence lit ses sources de même.
  */
-export async function readMachine($: EngineInterface, src: MachineSource, at: number, home: string): Promise<MachineView> {
-  const view: MachineView = { name: src.name, local: false, runs: [], agents: [], readAt: at, error: null }
+export async function readSource($: EngineInterface, src: MachineSource, at: number, home: string): Promise<{ text: string; readAt: number } | { error: string; readAt: number | null }> {
   if (src.command) {
     let r: { exitCode: number; stdout: string; stderr: string }
     try {
       r = await $.process.run(['sh', '-c', src.command], { timeoutMs: COMMAND_TIMEOUT_MS })
     } catch (err) {
-      return { ...view, error: `pas de réponse en ${COMMAND_TIMEOUT_MS / 1000} s (délai dépassé ou commande non lancée) : ${lastLine(messageOf(err)).slice(0, 160)}` }
+      return { error: `pas de réponse en ${COMMAND_TIMEOUT_MS / 1000} s (délai dépassé ou commande non lancée) : ${lastLine(messageOf(err)).slice(0, 160)}`, readAt: at }
     }
-    if (r.exitCode !== 0) return { ...view, error: `injoignable (code ${r.exitCode}) : ${lastLine(r.stderr) || lastLine(r.stdout)}` }
-    return withListe(view, r.stdout)
+    if (r.exitCode !== 0) return { error: `injoignable (code ${r.exitCode}) : ${lastLine(r.stderr) || lastLine(r.stdout)}`, readAt: at }
+    return { text: r.stdout, readAt: at }
   }
   const path = (src.file ?? '').replace(/^~(?=\/)/, home)
   try {
     const [stat, text] = await Promise.all([$.fs.stat(path), $.fs.read(path)])
-    return withListe({ ...view, readAt: stat.mtimeMs }, text)
+    return { text: text as string, readAt: stat.mtimeMs }
   } catch (err) {
     const message = messageOf(err)
     // fs.stat et fs.read rejettent « … failed: ENOENT » pour un chemin absent
-    if (/ENOENT/.test(message)) return { ...view, readAt: null, error: `fichier absent : ${path}` }
-    return { ...view, readAt: null, error: `fichier illisible : ${path} (${message.slice(0, 160)})` }
+    if (/ENOENT/.test(message)) return { error: `fichier absent : ${path}`, readAt: null }
+    return { error: `fichier illisible : ${path} (${message.slice(0, 160)})`, readAt: null }
   }
+}
+
+/** Lit une autre machine (readSource) : ses runs, ou « sortie illisible » quand la sortie n'est pas celle de `--liste` (listeOf). */
+export async function readMachine($: EngineInterface, src: MachineSource, at: number, home: string): Promise<MachineView> {
+  const view: MachineView = { name: src.name, local: false, runs: [], agents: [], readAt: at, error: null }
+  const read = await readSource($, src, at, home)
+  if ('error' in read) return { ...view, readAt: read.readAt, error: read.error }
+  return withListe({ ...view, readAt: read.readAt }, read.text)
 }
 
 async function hostname($: EngineInterface): Promise<string> {

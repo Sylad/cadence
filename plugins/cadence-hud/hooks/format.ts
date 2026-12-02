@@ -409,6 +409,9 @@ const RUN_STATE_FR: Record<string, string> = {
   integre: 'intégré',
 }
 
+/** L888 : l'état d'un run en mots (« porte rouge », « intégré ») ; un état inconnu tel quel. */
+export const runStateFr = (etat: string): string => RUN_STATE_FR[etat] ?? etat
+
 /** Couleur de l'état d'un run : il joue (accent), il est intégré (vert), il attend un geste (orange) ou il a échoué (rouge). */
 export const colorOfRun = (run: Pick<ShownRun, 'etat'>): ThemeKey => {
   switch (run.etat) {

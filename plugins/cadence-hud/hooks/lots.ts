@@ -1,6 +1,6 @@
 import type { ThemeKey } from 'claude-code'
 
-import type { LotsBoard, LotsRow, MoveAsk, TourLot } from '../types'
+import type { Issue, LotsBoard, LotsRow, MoveAsk, TourLot } from '../types'
 import { cycleOf, cycleSegments } from './cycle'
 import type { CycleSeg } from './cycle'
 import { colorOfDone, progressBar } from './format'
@@ -13,6 +13,11 @@ export const NARROW_BODY = 60
 const isProgress = (p: unknown): p is NonNullable<LotsRow['progress']> =>
   typeof p === 'object' && p !== null && ['done', 'doing', 'todo', 'added7'].every(k => Number.isFinite((p as Record<string, unknown>)[k]))
 
+/** L888 : une issue de revue, de verdict UX ou de QA lisible. */
+const isIssue = (v: unknown): v is Issue => typeof v === 'object' && v !== null && typeof (v as Issue).date === 'string' && typeof (v as Issue).ok === 'boolean'
+const isUnpublished = (v: unknown): v is { tag: string; lots: string[] } =>
+  typeof v === 'object' && v !== null && typeof (v as { tag?: unknown }).tag === 'string' && Array.isArray((v as { lots?: unknown }).lots) && (v as { lots: unknown[] }).lots.every(x => typeof x === 'string')
+
 /** Lit la sortie de `cadence lead tour --json` pour le panneau : toutes les lignes, celles en erreur comprises. `outdated` : aucune ligne lisible ne porte `lots` (cadence plus ancien que le mod) ; une ligne en erreur n'en a jamais et ne le dit donc pas. */
 export const parseLotsBoard = (stdout: string): LotsBoard => {
   const raw: unknown = JSON.parse(stdout)
@@ -23,7 +28,9 @@ export const parseLotsBoard = (stdout: string): LotsBoard => {
       ...(typeof r.error === 'string' && r.error ? { error: r.error } : {}),
       ...(isProgress(r.progress) ? { progress: r.progress } : {}),
       ...(Array.isArray(r.doing) ? { doing: r.doing.filter((d): d is { id: string } => typeof d?.id === 'string').map(d => ({ id: d.id })) } : {}),
-      ...(Array.isArray(r.closed) ? { closed: r.closed.filter((c): c is { id: string; finished: string; delivered?: unknown } => typeof c?.id === 'string' && typeof c?.finished === 'string').map(c => ({ id: c.id, finished: c.finished, ...(c.delivered === true ? { delivered: true as const } : {}) })) } : {}),
+      ...(Array.isArray(r.closed) ? { closed: r.closed.filter((c): c is { id: string; finished: string; delivered?: unknown; deliveredOn?: unknown; qa?: unknown; visible?: unknown } => typeof c?.id === 'string' && typeof c?.finished === 'string').map(c => ({ id: c.id, finished: c.finished, ...(c.delivered === true ? { delivered: true as const } : {}), ...(typeof c.deliveredOn === 'string' ? { deliveredOn: c.deliveredOn } : {}), ...(isIssue(c.qa) ? { qa: c.qa } : {}), ...(c.visible === true ? { visible: true as const } : {}) })) } : {}),
+      // L888 : les lots clos non publiés (bloquants du panneau cadence : ce que retient un banc)
+      ...(isUnpublished(r.unpublished) ? { unpublished: { tag: r.unpublished.tag, lots: r.unpublished.lots } } : {}),
       ...(Array.isArray(r.lots) ? { lots: r.lots.filter((l): l is TourLot => typeof l?.id === 'string').map(l => ({ ...l, after: Array.isArray(l.after) ? l.after : [] })) } : {}),
     }))
   const readable = rows.filter(r => !r.error)

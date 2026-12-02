@@ -191,7 +191,7 @@ test('R16 — le panneau n’est jamais ouvert de lui-même', async ($, on) => {
 
 test('R16 — argument inconnu : la réponse cite lots', async ($, on) => {
   const s = await session($, on)
-  expect((await s.hud('lot')).text).toBe('argument inconnu : lot (attendu : cmd, lots, machines)')
+  expect((await s.hud('lot')).text).toBe('argument inconnu : lot (attendu : cmd, lots, machines, panneau)')
   expect(s.opened).toEqual([])
 })
 

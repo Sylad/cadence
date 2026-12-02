@@ -90,7 +90,7 @@ describe('revue posée dans lots de cadence lead tour --json (L413)', () => {
     const review = '    review: { date: 2026-10-29, verdict: "conforme" }\n';
     const dir = nativeProject(lot('L1', 'doing', review + `    tasks:\n${task(1, 'doing')}`) + lot('L2', 'doing'));
     expect(tourRow(dir, '2026-10-29').lots).toEqual([
-      { id: 'L1', title: 'Titre L1', status: 'doing', after: [], reviewed: true },
+      { id: 'L1', title: 'Titre L1', status: 'doing', after: [], reviewed: true, review: { date: '2026-10-29', ok: true } }, // L888 : l'issue de la revue
       { id: 'L1/1', title: 'Tâche 1', status: 'doing', after: [], parent: 'L1' },
       { id: 'L2', title: 'Titre L2', status: 'doing', after: [] },
     ]);
@@ -129,11 +129,11 @@ describe('champ closed de cadence lead tour --json (L415)', () => {
     const two = '  - { id: T1, titre: A, etat: deploye, livre_le: 2026-10-20 }\n  - { id: T2, titre: B, etat: valide, livre_le: 2026-10-22 }\n';
 
     it('R1 — plan.deliveredStatuses : un lot dans un de ces états du plan est marqué delivered dans closed, un autre état clos non', () => {
-      expect(tourRow(foreign('\n  deliveredStatuses: deploye', two), '2026-10-30').closed).toEqual([{ id: 'T1', finished: '2026-10-20', delivered: true }, { id: 'T2', finished: '2026-10-22' }]);
+      expect(tourRow(foreign('\n  deliveredStatuses: deploye', two), '2026-10-30').closed).toEqual([{ id: 'T1', finished: '2026-10-20', delivered: true, deliveredOn: '2026-10-20' }, { id: 'T2', finished: '2026-10-22' }]); // L888 : deliveredOn
     });
 
     it('R1 — une liste d’états livre chacun d’eux ; sans plan.deliveredStatuses rien n’est marqué', () => {
-      expect(tourRow(foreign('\n  deliveredStatuses: [deploye, valide]', two), '2026-10-30').closed).toEqual([{ id: 'T1', finished: '2026-10-20', delivered: true }, { id: 'T2', finished: '2026-10-22', delivered: true }]);
+      expect(tourRow(foreign('\n  deliveredStatuses: [deploye, valide]', two), '2026-10-30').closed).toEqual([{ id: 'T1', finished: '2026-10-20', delivered: true, deliveredOn: '2026-10-20' }, { id: 'T2', finished: '2026-10-22', delivered: true, deliveredOn: '2026-10-22' }]);
       expect(tourRow(foreign('', two), '2026-10-30').closed).toEqual([{ id: 'T1', finished: '2026-10-20' }, { id: 'T2', finished: '2026-10-22' }]);
     });
 
@@ -146,7 +146,7 @@ describe('champ closed de cadence lead tour --json (L415)', () => {
       const dir = foreign('\n  deliveredStatuses: [prevu, deploye]', '  - { id: T1, titre: A, etat: prevu }\n');
       expect(tourRow(dir, '2026-10-30').closed).toBeUndefined();
       const natif = nativeProject(done('L1', '2026-10-20', '    delivered: { date: 2026-10-21, sha: abcdef1 }\n') + done('L2', '2026-10-22'));
-      expect(tourRow(natif, '2026-10-30').closed).toEqual([{ id: 'L1', finished: '2026-10-20', delivered: true }, { id: 'L2', finished: '2026-10-22' }]);
+      expect(tourRow(natif, '2026-10-30').closed).toEqual([{ id: 'L1', finished: '2026-10-20', delivered: true, deliveredOn: '2026-10-21' }, { id: 'L2', finished: '2026-10-22' }]);
     });
   });
 });

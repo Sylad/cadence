@@ -164,7 +164,7 @@ test('L996/t2 — « aucun run » (seul ou après une ligne # dépôt) reste « 
   expect(ok.split('\n').filter(l => l.includes('aucun run à montrer')).length).toBe(2)
 })
 
-test('L996 — un argument inconnu de /hud le dit et nomme cmd, lots et machines', async ($, on) => {
+test('L996 — un argument inconnu de /hud le dit et nomme cmd, lots, machines et panneau (L888)', async ($, on) => {
   const s = await session($, on)
-  expect((await s.hud('machine')).text).toBe('argument inconnu : machine (attendu : cmd, lots, machines)')
+  expect((await s.hud('machine')).text).toBe('argument inconnu : machine (attendu : cmd, lots, machines, panneau)')
 })

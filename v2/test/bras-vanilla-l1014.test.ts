@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Banc } from '../src/bench/banc.js';
 import { chargerBras, fichiersBras, lancerBras, REGLAGES_BANC, type Executeur } from '../src/bench/bras.js';
-import { argsVanilla, ecartsIsolation, executeurIsole, ISOLATION } from '../src/bench/vanilla.js';
+import { argsVanilla, ecartsIsolation, executeurIsole } from '../src/bench/vanilla.js';
 import { passageSequence } from '../src/sequence/passage.js';
 import { dossierTemp } from './temp.js';
 
@@ -74,11 +74,13 @@ describe('lancerBras, bras vanilla (L1014)', () => {
     expect(m).toMatchObject({ bras: 'V', echec: null, sessions: ['v1'], tokens: 1000, cout_usd: 0.5 });
     expect(m.claude?.modeles).toEqual(['claude-opus-5-5']);
     const a = appels[0].args;
-    expect(a.join('\0')).toContain(ISOLATION.join('\0'));
+    // revue L1014 (mineur) : la liste écrite en toutes lettres, pas ISOLATION elle-même : retirer une option (--strict-mcp-config…) rend ce test rouge
+    expect(a.join('\0')).toContain(['--setting-sources', '', '--disable-slash-commands', '--strict-mcp-config', '--include-hook-events'].join('\0'));
     expect(valeur(a, '--setting-sources')).toBe('');
     const md = valeur(a, '--append-system-prompt');
     expect(md).toContain('# aether'); expect(md).toContain('`npm test`'); expect(md).not.toContain('{{');
-    expect(JSON.parse(valeur(a, '--settings'))).toEqual({ effortLevel: 'high', env: { CLAUDE_CODE_MAX_OUTPUT_TOKENS: '64000' } }); // ni greffon, ni hook, ni permission
+    // ni greffon, ni hook, ni permission ; les mods de CLAUDE_CODE_PLUGIN_DIRS coupés (revue L1014, bloquant)
+    expect(JSON.parse(valeur(a, '--settings'))).toEqual({ effortLevel: 'high', env: { CLAUDE_CODE_MAX_OUTPUT_TOKENS: '64000', CLAUDE_CODE_PLUGIN_DIRS: '' } });
     expect(a.filter((x) => x === '--settings')).toHaveLength(1); // jamais settings-banc.json (garde de lecture : un hook)
     expect(Object.keys(appels[0].env).filter((k) => /^CADENCE_(CLONE|PIECES|BANC_RACINE|LECTURE_\w+)$/.test(k))).toEqual([]); // garde du hook : aucun hook
     const p = valeur(a, '-p');

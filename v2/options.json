@@ -25,6 +25,7 @@
     "bench --setting-sources": "docs/v2/banc.md",
     "bench --disable-slash-commands": "docs/v2/banc.md",
     "bench --strict-mcp-config": "docs/v2/banc.md",
+    "bench --include-hook-events": "docs/v2/banc.md",
     "bench --append-system-prompt": "docs/v2/banc.md",
     "bench env CLAUDE_CONFIG_DIR": "docs/v2/banc.md",
     "bench --malgre-charge": "docs/v2/banc.md",

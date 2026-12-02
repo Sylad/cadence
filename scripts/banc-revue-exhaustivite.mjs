@@ -42,7 +42,7 @@ const CLAUDE_MD = '# Règles du projet\n\n- Tests : `npm test` (node, sans dépe
 export function planDuCas(cas) {
   const prefixe = /^[A-Za-z]+/.exec(cas.lot)?.[0];
   if (!prefixe) throw new Error(`cas ${cas.id} : lot ${cas.lot} sans préfixe de lettres`);
-  return `version: 1\nproject: ${JSON.stringify(cas.id)}\nprefix: ${prefixe}\nlots:\n  - id: ${cas.lot}\n    title: ${JSON.stringify(cas.titre)}\n    status: in_progress\n`;
+  return `version: 1\nproject: ${JSON.stringify(cas.id)}\nprefix: ${prefixe}\nlots:\n  - id: ${cas.lot}\n    title: ${JSON.stringify(cas.titre)}\n    status: doing\n`;
 }
 
 /** Monte le dépôt d'un cas dans `cible` : un commit de base, puis le commit du lot (message qui cite le lot). Rend le sha de base. */

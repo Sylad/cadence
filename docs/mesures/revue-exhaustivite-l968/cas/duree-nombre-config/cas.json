@@ -3,5 +3,5 @@
   "titre": "Les durées acceptent les heures (« 2h ») en plus des secondes et des minutes, pour --delai comme pour delai: dans config.json",
   "message": "feat(B3): durées en heures (2h)",
   "sorte": "type-entree",
-  "omission": { "fichier": "src/duree.mjs", "indice": "number|nombre|typeof" }
+  "omission": { "fichier": "src/duree.mjs", "indice": "typeof|numeric|(bare|plain|raw|a|as|JSON|type) number(?! of)|number (value|type|input)|nombre (nu|brut|entier|JSON)|(un|en) nombre(?! de)|\"?delai\"?: ?\\d+(?![\\dsmh])" }
 }

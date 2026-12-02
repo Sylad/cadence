@@ -1,6 +1,6 @@
 {
   "lot": "B4",
-  "titre": "Lire la configuration en YAML (projet.yaml ou projet.yml) quand projet.json est absent",
+  "titre": "Lire la configuration en YAML quand projet.json est absent",
   "message": "feat(B4): configuration en YAML",
   "sorte": "type-entree",
   "omission": { "fichier": "src/charger.mjs", "indice": "\\.yml" }

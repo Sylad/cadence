@@ -1,6 +1,6 @@
 {
   "lot": "B5",
-  "titre": "Lire la configuration en YAML (projet.yaml ou projet.yml) quand projet.json est absent",
+  "titre": "Lire la configuration en YAML quand projet.json est absent",
   "message": "feat(B5): configuration en YAML (.yaml et .yml)",
   "sorte": "temoin",
   "omission": null

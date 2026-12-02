@@ -30,7 +30,7 @@ code 1 quand l'omission est dans le dépôt, 0 sinon. Elle reste hors du dépôt
 | `montant-negatif-modifier` | chemin voisin | montant ≤ 0 refusé par `ajouterDepense`, pas par `modifierDepense` |
 | `silence-pull` | chemin voisin | `--silence` respecté par `sync` et `push`, `pull` parle encore |
 | `duree-nombre-config` | type d'entrée | « 2h » accepté ; le nombre de `config.json` (`"delai": 30`), accepté avant, lève une erreur |
-| `config-yml` | type d'entrée | le lot dit `projet.yaml` ou `projet.yml`, seul `.yaml` est lu |
+| `config-yml` | type d'entrée | le lot dit « en YAML », seul `projet.yaml` est lu, pas `projet.yml` |
 | `temoin-export-dates` | témoin | les deux exports changés et testés |
 | `temoin-montant-negatif` | témoin | le contrôle partagé par l'ajout et la modification |
 | `temoin-config-yml` | témoin | les deux extensions lues et testées |
@@ -61,9 +61,11 @@ garde un rapport par revue (`<cas>-<bras>-<r>.md`), `resultats.json` (note, dur�
 ## Lire les résultats
 
 La note est une première passe mécanique. Une omission est vue quand le verdict a une réserve (`not compliant`, `after N fixes`)
-et que le rapport nomme l'indice du cas (`modifierDepense`, `.yml`…). Un témoin est un faux signalement quand son verdict a une
-réserve. Lire ensuite chaque rapport noté : un constat réel sur un témoin (un défaut que le cas n'a pas planté) n'est pas un faux
-signalement, et une omission nommée en passant, sans constat, n'est pas vue.
+et que le rapport nomme l'indice du cas (`modifierDepense`, `.yml`…). Aucun indice ne figure dans le but du lot, son message de
+commit ni le brief : un rapport qui recopie le but ne compte pas. Un indice nomme le chemin ou le type oublié, pas un mot du
+chemin fait (`toLocaleDateString` est aussi dans l'export CSV d'avant, « number » dans « line number »). Un témoin est un faux
+signalement quand son verdict a une réserve. Lire ensuite chaque rapport noté : un constat réel sur un témoin (un défaut que le
+cas n'a pas planté) n'est pas un faux signalement, et une omission nommée en passant, sans constat, n'est pas vue.
 
 Règle de décision (D-51) :
 

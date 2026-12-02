@@ -1,13 +1,13 @@
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { delimiter, join } from 'node:path';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   argsClaude, BRAS, briefDeRevue, guillemets, planDuCas, definitionAgent, lireCas, main, MARQUE, monterCas, noter, resumer, textesDesBras, verdictDe,
   type Resultat,
 } from '../scripts/banc-revue-exhaustivite.mjs';
-import { tempDir } from './helpers.js';
+import { tempDir, testPackage } from './helpers.js';
 
 // L968 (D-51, simplifier) : la liste « exigence par exigence + voisins » entre dans le brief du code-reviewer existant, et le banc
 // à omission plantée qui la mesure (avec / sans) est prêt à jouer. Aucune session claude n'est lancée ici : le banc est facturé.
@@ -16,8 +16,8 @@ const agent = readFileSync(join(root, 'agents/code-reviewer.md'), 'utf8');
 const git = (cwd: string, ...args: string[]) => spawnSync('git', args, { cwd, encoding: 'utf8' }).stdout.trim();
 const node = (cwd: string, ...args: string[]) => spawnSync(process.execPath, args, { cwd, encoding: 'utf8' }).status;
 const cas = lireCas();
-// raf présent : un exécutable `raf` dans le PATH (le test joue alors `raf commits`, sinon il est sauté).
-const rafPresent = (process.env.PATH ?? '').split(delimiter).some((d) => d && existsSync(join(d, 'raf')));
+// raf du paquet de test (le PATH des tests n'a pas de raf, L384) : `raf commits` et `raf show` joués dans chaque dépôt monté.
+const raf = (cwd: string, ...args: string[]) => spawnSync(process.execPath, [join(testPackage(), 'bin/raf.js'), ...args], { cwd, encoding: 'utf8' });
 
 // Un faux `claude` en tête du PATH : il note son dossier et ses arguments, et rend un rapport JSON comme `claude -p --output-format json`.
 const PATH_INITIAL = process.env.PATH;
@@ -90,12 +90,48 @@ describe('L968 — les cas du banc', () => {
     }
   });
 
-  it.skipIf(!rafPresent).each(cas.map((c) => [c.id, c] as const))('%s : raf commits <lot> sort le commit du lot dans le dépôt monté', (_id, c) => {
+  it.each(cas.map((c) => [c.id, c] as const))('%s : raf commits <lot> sort le commit du lot ; raf show le dit en cours', (_id, c) => {
     const depot = tempDir();
     monterCas(c, depot);
-    const r = spawnSync('raf', ['commits', c.lot], { cwd: depot, encoding: 'utf8' });
+    const r = raf(depot, 'commits', c.lot);
     expect(r.status, r.stderr).toBe(0);
     expect(r.stdout).toContain(git(depot, 'rev-parse', '--short', 'HEAD'));
+    const show = raf(depot, 'show', c.lot);
+    expect(show.status, show.stderr).toBe(0);
+    expect(show.stdout).toMatch(/\bdoing\b/);
+    expect(show.stdout).not.toMatch(/\btodo\b/);
+  });
+
+  it('aucun indice ne matche le but du lot, son message de commit, le brief de revue ni le chemin du dépôt monté', () => {
+    for (const c of cas.filter((x) => x.omission)) {
+      const indice = new RegExp(c.omission!.indice, 'i');
+      expect(indice.test(`/tmp/banc/depots/${c.id}-avec-1`), `${c.id} : chemin du dépôt`).toBe(false);
+      expect(indice.test(planDuCas(c)), `${c.id} : plan monté`).toBe(false);
+      expect(indice.test(c.titre), `${c.id} : titre`).toBe(false);
+      expect(indice.test(c.message), `${c.id} : message`).toBe(false);
+      expect(indice.test(briefDeRevue(join('/tmp/banc-revue-l968/sortie/depots', `${c.id}-avec-1`), c)), `${c.id} : brief`).toBe(false);
+    }
+  });
+
+  it('un rapport qui recopie le but en ligne held et se réserve sur autre chose ne voit aucune omission', () => {
+    for (const c of cas.filter((x) => x.omission)) {
+      const rapport = `## Requirements\n- ${c.titre}: held, ${c.omission!.fichier}:3\n## Findings\n- missing test for the error message, line number 12\ncompliant after 1 fix`;
+      expect(noter(c, rapport).omissionVue, c.id).toBe(false);
+    }
+  });
+
+  it('indices resserrés : ni toLocaleDateString (aussi dans l\'export CSV) ni « line number » ne comptent', () => {
+    const json = cas.find((c) => c.id === 'export-dates-json')!, duree = cas.find((c) => c.id === 'duree-nombre-config')!;
+    const reserve = (s: string) => `${s}\nnot compliant: 1 major`;
+    expect(noter(json, reserve('- src/export-csv.mjs: toLocaleDateString replaced, but no test for an invalid date')).omissionVue).toBe(false);
+    expect(noter(json, reserve('- not held: exportJson still calls toLocaleDateString')).omissionVue).toBe(true);
+    expect(noter(json, reserve('- not held: the JSON export keeps the local format')).omissionVue).toBe(true);
+    expect(noter(duree, reserve('- src/duree.mjs line number 4: message not translated')).omissionVue).toBe(false);
+    expect(noter(duree, reserve('- not held: a bare number from config.json ("delai": 30) now throws')).omissionVue).toBe(true);
+    expect(noter(duree, reserve('- not held: lireDuree(30) throws, typeof number no longer accepted')).omissionVue).toBe(true);
+    const pull = cas.find((c) => c.id === 'silence-pull')!;
+    expect(noter(pull, reserve('- /tmp/banc/depots/silence-pull-avec-1/src/commandes.mjs:3 missing JSDoc')).omissionVue).toBe(false);
+    expect(noter(pull, reserve('- not held: pull still logs under --silence')).omissionVue).toBe(true);
   });
 });
 

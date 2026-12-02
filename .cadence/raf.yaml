@@ -5732,6 +5732,7 @@ lots:
       - { id: t2, title: "Sortie en code 0 sans run ni « aucun run » : afficher « sortie illisible », pas « aucun run à montrer »", status: todo }
     notes:
       - { date: 2026-12-02, text: "02-12 10 h 08 : revue de code de dark-blue/L996 2b186753 non conforme sans bloquant (1 majeur : chemins délai dépassé et fichier absent non testés ; 2 mineurs), rapport tmp/lead/revue-L996.md ; plugin 411 tests verts. À intégrer après L1001, puis correction t1/t2." }
+    review: { date: 2026-12-02, verdict: "02-12 11 h : 2e revue conforme (85927250 ; t1 majeur corrigé, t2 corrigé pour son cas ; restent en note : boucle multi-dépôts de la doc muette sur un échec, minuterie du panneau perdue au rechargement ; tmp/lead/revue-L996-2.md).", commit: 85927250cc4c1550bdfea419b98f2af0cc69bb79 }
   - id: L997
     title: "cadence migrate : sur un dépôt dont le plan est déjà à .cadence/raf.yaml, ne pas refuser la migration pour des « lecteurs non traités » qui lisent le plan d'AUTRES dépôts (vécu 02-12 cluster-sante : tableau.py lit docs/plan/taches.yaml de maritime, test_tableau.sh en fabrique un) — le renommage orchestrate: → porte: ne déplace aucun plan, il ne devrait pas dépendre des lecteurs ; mesure : cluster-sante migre sans migrate.keep"
     status: todo

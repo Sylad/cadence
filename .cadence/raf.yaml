@@ -5773,6 +5773,11 @@ lots:
     status: todo
     estimate: 0.25
     created: 2026-12-02
+  - id: L1005
+    title: "Escalade Fable (L726) sur un plan en lecture seule : maritime UXW-4 a eu 2 revues non conformes (notées par scripts/raf.py note, pas raf review) et sa 3e passe a tourné en Opus le 02-12 ; le lead a dû passer --modele fable à la 4e. Attendu : cadence run compte les passes de correction intégrées du lot (runs --lot relancés), sans dépendre de raf review. Mesure : la 3e passe d'un lot de plan en lecture seule part en Fable d'office."
+    status: todo
+    estimate: 0.25
+    created: 2026-12-02
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

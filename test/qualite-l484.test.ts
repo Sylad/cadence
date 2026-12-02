@@ -1,7 +1,7 @@
-import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { lancer } from './helpers.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 
@@ -15,8 +15,9 @@ const FICHIERS = [
 interface Probleme { file: string; exports?: unknown[]; types?: unknown[] }
 
 describe('L484 — A2 : « export » retiré des symboles de src/ref/ et test/ jamais importés', () => {
-  it('A2 — knip ne trouve plus aucun export ni type inutilisé dans les fichiers nettoyés', () => {
-    const r = spawnSync(process.execPath, ['node_modules/knip/bin/knip.js', '--reporter', 'json'], { cwd: REPO, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  // L1001 : knip sur tout le dépôt, en asynchrone (lancer) pour ne pas bloquer le worker au-delà des 60 s de onTaskUpdate sous charge
+  it('A2 — knip ne trouve plus aucun export ni type inutilisé dans les fichiers nettoyés', async () => {
+    const r = await lancer(process.execPath, ['node_modules/knip/bin/knip.js', '--reporter', 'json'], REPO);
     const issues = (JSON.parse(r.stdout) as { issues: Probleme[] }).issues;
     const restes = issues.filter((i) => FICHIERS.includes(i.file) && ((i.exports?.length ?? 0) + (i.types?.length ?? 0)) > 0);
     expect(restes.map((i) => i.file)).toEqual([]);

@@ -1,12 +1,29 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { addDays, toDay } from '../src/dates.js';
 import { readStat } from '../src/proc.js';
 import { assertInside, removeTree } from './tmp-hygiene.js';
 
 const created: string[] = [];
+
+/**
+ * spawnSync sans bloquer le worker (L1001) : même retour (status, stdout, stderr), sans rejet sur un code non nul. Pour une commande longue sur tout le
+ * dépôt (knip, scripts/qualite.mjs) : sous la charge d'une porte elle dépasse 60 s, et vitest, qui n'attend que 60 s la réponse à onTaskUpdate (birpc),
+ * perdait le rapport du fichier en « Unhandled Error » (même cause que L480, L567).
+ */
+export function lancer(commande: string, args: string[], cwd: string): Promise<{ status: number | null; stdout: string; stderr: string }> {
+  return new Promise((resolve, reject) => {
+    const p = spawn(commande, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '';
+    let stderr = '';
+    p.stdout.setEncoding('utf8').on('data', (d: string) => { stdout += d; });
+    p.stderr.setEncoding('utf8').on('data', (d: string) => { stderr += d; });
+    p.on('error', reject);
+    p.on('close', (status) => resolve({ status, stdout, stderr }));
+  });
+}
 
 /** Dossier temporaire du test, supprimé à la fin du fichier de test (voir setup-env.ts). */
 export function tempDir(): string {

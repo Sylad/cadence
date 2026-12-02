@@ -1,9 +1,8 @@
-import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { mesurerDeclarations } from './declarations-vivantes.js';
-import { tempDir } from './helpers.js';
+import { lancer, tempDir } from './helpers.js';
 
 // L851 (D-51, retrait des vagues R2, docs/etudes/retrait-vagues.md §4) : les fichiers mixtes de src/orchestrate/ perdent leurs déclarations
 // de vague, sauf celles qu'un cas de test mixte utilisait encore comme montage (newLot, registerWave, sealAcceptation, prepareTree…).
@@ -43,13 +42,14 @@ describe('retrait des vagues R2 et R3 (L851, L852) : src/orchestrate/ ne garde q
     expect(fautifs).toEqual([]);
   });
 
-  it('knip, src/orchestrate/ retiré des points d\'entrée : aucun export inutilisé dans le code sorti de src/orchestrate/ (mesure de fin de R2, L855)', () => {
+  it('knip, src/orchestrate/ retiré des points d\'entrée : aucun export inutilisé dans le code sorti de src/orchestrate/ (mesure de fin de R2, L855)', async () => {
     // knip.json garde src/orchestrate/*.ts en entrée (L462) : ses exports n'y sont jamais jugés. La mesure se joue sur une copie sans cette entrée.
     const config = JSON.parse(readFileSync(join(RACINE, 'knip.json'), 'utf8')) as { entry: string[] };
     config.entry = config.entry.filter((e) => e !== 'src/orchestrate/*.ts');
     const chemin = join(tempDir(), 'knip.json');
     writeFileSync(chemin, JSON.stringify(config));
-    const r = spawnSync(process.execPath, [join(RACINE, 'node_modules/knip/bin/knip.js'), '--config', chemin, '--reporter', 'json', '--include', 'exports,types'], { cwd: RACINE, encoding: 'utf8' });
+    // L1001 : knip sur tout le dépôt, en asynchrone (lancer) pour ne pas bloquer le worker au-delà des 60 s de onTaskUpdate sous charge
+    const r = await lancer(process.execPath, [join(RACINE, 'node_modules/knip/bin/knip.js'), '--config', chemin, '--reporter', 'json', '--include', 'exports,types'], RACINE);
     expect([0, 1], r.stderr).toContain(r.status);
     const json = JSON.parse(r.stdout) as { issues: { file: string; exports: { name: string }[]; types: { name: string }[] }[] };
     const inutiles = json.issues

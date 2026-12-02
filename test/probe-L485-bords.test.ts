@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -7,6 +7,7 @@ import { claudeConfigDir } from '../src/session-claude/launch.js';
 
 import * as clean from '../src/clean.js';
 import * as state from '../src/state.js';
+import { lancer } from './helpers.js';
 
 // probe(L485) : bords du retrait de staleFiles / readFailedDeliveries et de l'alignement de claudeConfigDir
 const root = join(__dirname, '..');
@@ -49,8 +50,10 @@ describe('L485 — fonctions retirées', () => {
 describe('L485 — cliquet', () => {
   // le clone de la CI (actions/checkout) n'a pas de branche locale main : la base est alors origin/main, comme tests.yml
   const base = ['main', 'origin/main'].find((ref) => spawnSync('git', ['rev-parse', '--verify', '--quiet', ref], { cwd: root }).status === 0);
-  it.skipIf(!base)('node scripts/qualite.mjs --contre main passe', () => {
-    const r = execFileSync('node', ['scripts/qualite.mjs', '--contre', base!], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-    expect(r).toBeTypeOf('string');
+  // L1001 : en asynchrone (lancer, test/helpers.ts). ESLint, knip et jscpd sur tout le dépôt prennent 51 s sous la charge d'une porte ; un execFileSync bloquait le worker plus de
+  // 60 s, vitest perdait la réponse à onTaskUpdate (birpc) et la porte tombait en « Unhandled Error » sans test rouge (même cause que L480, L567)
+  it.skipIf(!base)('node scripts/qualite.mjs --contre main passe', async () => {
+    const r = await lancer('node', ['scripts/qualite.mjs', '--contre', base!], root);
+    expect(r.status, r.stderr || r.stdout).toBe(0);
   }, 300000);
 });

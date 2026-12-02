@@ -5865,11 +5865,12 @@ lots:
     finished: 2026-12-02
   - id: L1014
     title: "Banc : bras témoin « Claude Code vanilla » face à cadence run (D-55 parent, 02-12) — claude -p seul, sans plugin ni skill, CLAUDE.md court, sur la même SÉQUENCE de lots d'un projet ; mesure des 5 besoins (demandes tenues, références lues, régressions, cohérence, sérieux) ; toute partie de cadence que le vanilla égale sur son besoin devient candidate au retrait"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-12-02
     notes:
       - { date: 2026-12-02, text: "02-12 14 h 30, précision après la question de Sylvain (« qu'est-ce qu'on compare ? ») : même modèle des deux côtés ; ce qui diffère, c'est ce qui entoure l'appel (registre, plan, lecture forcée des références, porte, revues séparées). Le coût du vanilla est le travail que Sylvain ferait à la main : demande plus détaillée, rappels, allers-retours. Donc 3 bras : A cadence run avec la demande brute ; B vanilla avec la MÊME demande brute ; C vanilla avec une demande enrichie comme Sylvain l'écrirait sans cadence (critères, rappel des demandes passées). Mesure principale : défauts restants trouvés par une sonde écrite d'après la spec (chaque défaut = un aller-retour de Sylvain), demandes « au passage » tenues sur la séquence, plus temps machine et coût. Résultat lisible en « allers-retours de Sylvain pour arriver au même niveau »." }
+    started: 2026-12-02
   - id: L1015
     title: "Où part le temps du mode complet : décomposer les 495 s contre 183 s de l'étape 1 (banc 01-12, aether-b68-court r1) par poste — lecture des pièces, registre, brief, code, porte — depuis les transcripts, sans rejouer ; puis retirer ou alléger chaque poste qui ne sert pas les sorties gagnées (5/8 contre 3/8). Question de Sylvain du 02-12"
     status: doing
@@ -5907,6 +5908,11 @@ lots:
     started: 2026-12-02
   - id: L1020
     title: "cadence suivant ne voit pas les runs lancés sur mini-blue ou dark-blue : le 02-12 à 16 h 55 il propose « cadence:L1015 en cours sans run ni commit : à reprendre » alors que L1015 tourne sur mini-blue depuis 16 h 49 — lire l'état des runs distants (mini-blue-recup / dark-blue.sh, ou un fichier d'état posé au lancement) ; mesure : aucun lot distant proposé à reprendre"
+    status: todo
+    estimate: 0.5
+    created: 2026-12-02
+  - id: L1021
+    title: "Captures Playwright qui expirent à 30 s sur mini-blue : 62 s perdus sur 495 à l'étape 1 du banc du 01-12 (étude L1015), sur les deux bras, 9 sessions c1 et 8 c2 depuis le 01-12 — trouver la cause (polices, réseau, page qui ne se stabilise pas) et la supprimer ; mesure : 0 capture expirée sur un banc court"
     status: todo
     estimate: 0.5
     created: 2026-12-02

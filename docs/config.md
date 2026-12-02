@@ -290,3 +290,11 @@ The keys of the sheets (`ecran`, `regles`, `enonce`…) stay as they are: they a
 screen (`message`, the mockup) keep the language of the product, since a test asserts them exactly. The plan, the reports to the lead and
 the messages cadence prints keep their language. Any other value is refused by `cadence spec check`, `cadence run` and the gate that
 validates `cadence.yaml`.
+
+## Page speed in a real Chrome: `vitesse:`
+
+`vitesse:` (L1013) declares what `cadence vitesse` measures: the CDP endpoint of a Chrome with a screen (`cdp`), the app (`base`), the
+pages with their budget and their scripted interaction (`pages`, otherwise the routes of the QA expectations file), the slowdown (`cpu`,
+default 4; `reseau`, default `4g`), the default budget (`budget`, LCP 2 500 ms, INP 200 ms, CLS 0.1) and the `tolerance` over the previous
+measure. Nothing machine-specific is in the code: without the key the command refuses, and it never falls back to a headless browser.
+A wrong value is refused naming the key, by the command and by the gate that validates `cadence.yaml`. Detail: [vitesse](vitesse.md).

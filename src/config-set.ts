@@ -23,6 +23,7 @@ import { lirePorteRapide } from '../scripts/porte-rapide.mjs';
 import { lireAnalyse } from '../scripts/analyse.mjs';
 import { lireEcriture } from '../scripts/ecriture.mjs';
 import { lireRevue } from '../scripts/revue-conseillee.mjs';
+import { lireVitesse } from '../scripts/vitesse.mjs';
 import { readYamlFile, readYamlKey } from './yaml-keys.js';
 import { clePorte } from '../scripts/cle-porte.mjs';
 import { readMemoryIndexMax } from './memory-index.js';
@@ -60,6 +61,7 @@ export function validateConfig(file: string, root: string): void {
   try { lireAnalyse(readYamlKey(file, 'analyse'), file); } catch (e) { throw new RafError((e as Error).message); } // L801 : analyse, le code de la porte de cadence run
   try { lireEcriture(readYamlKey(file, 'ecriture'), file); } catch (e) { throw new RafError((e as Error).message); } // L803 : ecriture, le code de cadence ecriture
   try { lireRevue(readYamlKey(file, 'review'), file); } catch (e) { throw new RafError((e as Error).message); } // L976 : review, le calcul de la revue conseillée
+  try { lireVitesse(readYamlKey(file, 'vitesse'), file); } catch (e) { throw new RafError((e as Error).message); } // L1013 : vitesse, la clé de cadence vitesse
   readMigrateConfig(file);
   readMemoryIndexMax(file);
   readLeadUx(dirname(file));

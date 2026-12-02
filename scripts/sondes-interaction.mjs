@@ -34,16 +34,23 @@ export function lireParcours(texte, route) {
     if (titre) { dedans = titre[1].replace(/`/g, '') === route; continue; }
     const m = /^\s*(?:[-*]\s+)?parcours:\s*(.+?)\s*→\s*(.+)$/.exec(brute);
     if (!dedans || !m) continue;
-    const etapes = m[2].split(';').map((e) => e.trim().replace(/`/g, '')).filter(Boolean).map((e) => {
-      const p = ETAPE.exec(e);
-      if (!p) throw new Error(`parcours « ${m[1]} » : étape illisible « ${e} » (attendu : cliquer <sélecteur> [×N], touche <touche>, attendre <ms>)`);
-      if (p[1] === 'cliquer') return { type: 'cliquer', sel: p[2], n: p[3] ? Number(p[3]) : 1 };
-      if (p[1] === 'attendre') return { type: 'attendre', ms: Number(p[2]) || 0 };
-      return { type: 'touche', touche: p[2] };
-    });
-    out.push({ nom: m[1], etapes });
+    out.push({ nom: m[1], etapes: lireEtapes(m[2], `parcours « ${m[1]} »`) });
   }
   return out;
+}
+
+/**
+ * Les étapes d'un parcours, `<étape> ; <étape> …` : `cliquer <sélecteur CSS> [×N]`, `touche <touche>`, `attendre <ms>`. Une étape inconnue lève une
+ * erreur qui commence par `ou`. Lue aussi par `cadence vitesse` (L1013) pour l'interaction déclarée d'une page.
+ */
+export function lireEtapes(texte, ou) {
+  return texte.split(';').map((e) => e.trim().replace(/`/g, '')).filter(Boolean).map((e) => {
+    const p = ETAPE.exec(e);
+    if (!p) throw new Error(`${ou} : étape illisible « ${e} » (attendu : cliquer <sélecteur> [×N], touche <touche>, attendre <ms>)`);
+    if (p[1] === 'cliquer') return { type: 'cliquer', sel: p[2], n: p[3] ? Number(p[3]) : 1 };
+    if (p[1] === 'attendre') return { type: 'attendre', ms: Number(p[2]) || 0 };
+    return { type: 'touche', touche: p[2] };
+  });
 }
 
 /**

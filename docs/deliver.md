@@ -17,6 +17,7 @@ deliver:
     - url: https://app.example.com/version.txt
       contains: "${SHORT}"
     - command: kubectl rollout status deploy/app --timeout=60s
+    - command: cadence vitesse   # page speed in a real Chrome, within budget (docs/vitesse.md)
   verifyTimeout: 300
   deployTimeout: 1800     # seconds, per deploy command
 ```

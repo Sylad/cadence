@@ -26,6 +26,10 @@ if (tool === 'run') {
   // Écriture courte contrôlée (L803, D-31) : un script sans dépendance, comme l'analyse ; il signale les phrases longues, passives ou à point-virgule.
   const ecriture = await import('../scripts/ecriture.mjs');
   process.exitCode = await ecriture.main(args, io);
+} else if (tool === 'vitesse') {
+  // Mesure de vitesse en vrai Chrome joint par CDP (L1013) : un script sans dépendance, comme les sondes ; jamais de Chromium sans tête.
+  const vitesse = await import('../scripts/vitesse.mjs');
+  process.exitCode = await vitesse.main(args, io);
 } else if (tool === 'raf') {
   process.exitCode = await run(args, io);
 } else if (['news', 'session', 'deliver', 'verify', 'eval', 'skills', 'orchestrate', 'lead', 'suivant', 'corrections', 'perf', 'cost', 'inspect', 'spec', 'ref', 'config', 'release', 'local', 'claude-hook', 'migrate'].includes(tool)) {

@@ -1,4 +1,5 @@
 import { nextUp } from './audit.js';
+import type { Day } from './dates.js';
 import { type Lot, Plan, RafError } from './plan.js';
 
 /** Estimation (jours) au plus de laquelle un lot prêt est un gain rapide sans drapeau `quickwin:` (L467) ; `raf quickwins --max` la change. */
@@ -27,14 +28,14 @@ export function readMax(text: string | undefined): number {
 /**
  * Les gains rapides du plan (L467) : les lots prêts (`nextUp` : à faire, `after` clos, condition de tirage tenue, ni récurrents ni en cours)
  * dont l'estimation tient dans `max` (`declared` : les champs d'extension déclarés, `by` doit en être un) ou qui portent `quickwin:`, groupés par le champ d'extension `by` (valeurs triées, les lots sans valeur à la fin),
- * et à part les prêts sans estimation. Sans `by`, un seul groupe.
+ * et à part les prêts sans estimation. Sans `by`, un seul groupe. `today` : le jour du tirage (RAF_TODAY), qui juge les `apres:` datés (L1018).
  */
-export function quickwins(plan: Plan, opts: { by?: string; max?: number; declared?: string[] } = {}): Quickwins {
-  const { by, max = QUICKWIN_MAX, declared = [] } = opts;
+export function quickwins(plan: Plan, opts: { by?: string; max?: number; declared?: string[]; today?: Day } = {}): Quickwins {
+  const { by, max = QUICKWIN_MAX, declared = [], today } = opts;
   if (by !== undefined && !declared.includes(by)) {
     throw new RafError(declared.length === 0 ? `${by} : aucun champ d'extension déclaré (cadence.yaml : plan.extras)` : `${by} : champ d'extension non déclaré (${declared.join(', ')})`);
   }
-  const { ready } = nextUp(plan.lots());
+  const { ready } = nextUp(plan.lots(), today);
   const quick = ready.filter((l) => l.quickwin || (!l.unestimated && l.estimate <= max));
   const unestimated = ready.filter((l) => l.unestimated && !l.quickwin);
   if (by === undefined) return { groups: quick.length ? [{ lots: quick }] : [], unestimated };

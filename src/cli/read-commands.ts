@@ -249,9 +249,9 @@ export function cmdNow(c: Ctx): number {
 
 /** raf quickwins [--by champ] [--max jours] : les gains rapides prêts, groupés par un champ d'extension, et les prêts non estimés (L467). */
 export function cmdQuickwins(c: Ctx): number {
-  const { values, io, loadPlan, planConfig } = c;
+  const { values, io, loadPlan, planConfig, today } = c;
   const declared = Object.keys(planConfig?.settings.extras ?? {});
-  for (const l of quickwinLines(quickwins(loadPlan(), { by: values.by, max: readMax(values.max), declared }), values.by)) io.out(l);
+  for (const l of quickwinLines(quickwins(loadPlan(), { by: values.by, max: readMax(values.max), declared, today }), values.by)) io.out(l);
   return 0;
 }
 

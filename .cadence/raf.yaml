@@ -5989,6 +5989,11 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-02
+  - id: L1030
+    title: "Porte et tests des relecteurs hors de la machine du lead (D-61 parent, 02-12) : Big-Blue est restée > 95 °C presque toute la journée alors que les runs étaient délégués ; la charge venait des portes complètes (verify --gate, vitest entier), des builds et des tests joués par les relecteurs en local. verify --gate --sha (et les tests ciblés d'une revue) joués sur la machine que désigne la clé lancement:, comme cadence run, avec le verdict rapatrié. Mesure : minutes de la machine du lead au-dessus du seuil de température par jour, durée de la porte, lots livrés par jour."
+    status: todo
+    estimate: 1
+    created: 2026-12-02
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

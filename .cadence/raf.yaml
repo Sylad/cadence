@@ -5796,6 +5796,11 @@ lots:
     status: todo
     estimate: 0.25
     created: 2026-12-02
+  - id: L1006
+    title: "cadence sondes à 390 px : 0 contrôle balayé sur claude-code-codex (code 4) — la passe se dit faite sans rien mesurer (QA L84-L85, 02-12, tmp/lead/qa-codex-L84-L85.md, tmp/qa-L84-L85/). Mesure : à 390, au moins les contrôles visibles de l'en-tête et du menu sont balayés, ou la passe est marquée partielle (code 3)"
+    status: todo
+    estimate: 0.25
+    created: 2026-12-02
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

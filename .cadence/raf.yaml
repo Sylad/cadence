@@ -4731,11 +4731,12 @@ lots:
       - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : tics d'IA dans le ux-reviewer : ajout sans gain mesuré ; à rouvrir par raf todo si le problème est vécu" }
   - id: L870
     title: "Failles connues (D-32 du registre parent) : corriger les failles critiques et hautes des dépendances relevées le 25-11 (Dependabot 6 critiques 4 hautes ; npm audit racine 2/4 et v2 2/1, rien en production), production d'abord ; npm audit fix sans --force, toute montée majeure une par une avec ses tests ; les alertes Dependabot ouvertes du dépôt comme liste de contrôle. Mesure : 0 critique, hautes en baisse au relevé suivant (scripts/releve-securite.py)"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-11-25
     started: 2026-12-02
-    review: { date: 2026-12-02, verdict: "conforme — 0 bloquant, npm audit 0 critique/0 haute, 3 notes mineures (tmp/lead/revue-L870.md)", commit: null }
+    review: { date: 2026-12-02, verdict: "conforme — re-noté par le lead après cherry-pick sur main le 02-12 à 08:51 (commit unique, contenu identique au sha revu) (tmp/lead/revue-L870.md)", commit: fd5c8d00a89075675f95ecd4a534815c45868d9e }
+    finished: 2026-12-02
   - id: L871
     title: "Tests instables repérés sans modèle : à partir des résultats des portes déjà journalisés (cadence run, verify --gate, vagues), lister chaque semaine les tests qui passent puis échouent sur le même arbre (même sha ou même empreinte), avec leur taux ; ligne ⚠ dans cadence lead tour. Vécu 25-11 : test_page.sh de cluster-sante échouait au hasard depuis avant L7 (PORT_SERVEUR sous set -e), découvert par chance ; une porte rouge ne dit pas si c'est le code ou un test instable. Idée vue dans les modèles de tâches planifiées de l'app Claude (« Suivi des tests instables »), reprise ici sans modèle donc sans jeton. Mesure : nombre de tests instables connus, et portes rouges rejouées vertes sans changement de code (cible : en baisse)"
     status: dropped
@@ -5587,7 +5588,7 @@ lots:
     estimate: 1
     uses: [ cycle-ts ]
     created: 2026-12-01
-    review: { date: 2026-12-01, verdict: "conforme — revue sonnet de af4b8401 (rebasé sur 6f40aeb6) : rien de vivant retiré, commentaires exacts, tsc et 56 tests verts ; mineur : entrée src/orchestrate/*.ts restée dans knip.json (lot config) ; branche gardée hors main jusqu'à la 3.0.0 (tmp/lead/revue-L980.md)", commit: null }
+    review: { date: 2026-12-02, verdict: "conforme — re-noté par le lead après cherry-pick sur main le 02-12 à 08:51 (commit unique, contenu identique au sha revu) ; t1 knip.json ouverte (tmp/lead/revue-L980.md)", commit: a63186d04ffbe7d373d68160b19db05e36aaf96c }
     tasks:
       - { id: t1, title: "Lot config: true : retirer l'entrée src/orchestrate/*.ts de knip.json (hint « no matches », revue L980)", status: todo }
   - id: L981
@@ -5663,11 +5664,12 @@ lots:
     finished: 2026-12-01
   - id: L989
     title: "Hook de lecture : un composant de 20 000 « *a » fait planter lecture.mjs:210 (Stack overflow, ancien code aussi) — mesuré par la revue 2 de L988 le 01-12 ; attendu : refus ou passage en moins de 1 s, jamais un plantage"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-12-01
     started: 2026-12-02
-    review: { date: 2026-12-02, verdict: conforme — tmp/lead/revue-L989.md, commit: null }
+    review: { date: 2026-12-02, verdict: "conforme — re-noté par le lead après cherry-pick sur main le 02-12 à 08:51 (commit unique, contenu identique au sha revu) (tmp/lead/revue-L989.md)", commit: 1161b682da9bbfc1f0c17b44409b8a98ef84097c }
+    finished: 2026-12-02
   - id: L990
     title: "Porte : refuser un test d'acceptation scellé (acceptation-<lot>.json) créé dans le même commit que le code du lot, ou rescellé par la session qui code — vécu 01-12 ol-companion L122 (run sur dark-blue : règles R8–R10, test scellé et code dans a7187d0, puis ff31bd0 rescelle après modification ; relevé par la revue de code) ; règle de Sylvain du 19-11 (tests fonctionnels écrits d'après la spec par une autre session). Mesure : nombre de lots visibles où la porte le relève sur 2 semaines, et défauts trouvés ensuite par une sonde écrite d'après la spec"
     status: todo
@@ -5708,10 +5710,12 @@ lots:
     created: 2026-12-02
   - id: L995
     title: "Banc, suite de L992 (décision de Sylvain du 02-12 à 8 h : publier la 3.0.0, corriger la règle après) : un bruit ≥ 2 aux étapes à brief identique ne doit écarter QUE ces étapes, jamais rendre indicatif le temps des étapes à briefs différents (aujourd'hui verdict.ts:47-51 neutralise tout le temps total ; 2 vrais écarts cachés sur 17 rapports réels : 01-12 r1 2,70×, 22-11 11:30 r2 1,78× ; tmp/lead/revue-L992.md). Corriger aussi « comme au banc » dans docs/v2/banc.md et changelog.d/L992.md, et --rejuger qui lit la valeur d'une autre option comme un rapport (cli.ts:41). Mesure : rejugement des 17 rapports, ces 2 cas redeviennent rouges sur le temps."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-02
-    review: { date: 2026-12-02, verdict: "conforme — tmp/lead/revue-L995.md : 17 rapports rejugés, 01-12 r1 et 22-11 11:30 r2 redeviennent rouges sur le temps ; note : L992 cachait 3 rapports sur 17 et non 2 (aussi 25-11 21:47 r1, 1,66×), doc et fragment à corriger", commit: null }
+    review: { date: 2026-12-02, verdict: "conforme — re-noté par le lead après cherry-pick sur main le 02-12 à 08:51 (commit unique, contenu identique au sha revu) ; note : 3 rapports cachés sur 17, pas 2 (tmp/lead/revue-L995.md)", commit: aa9a280b8619b906972f1b12138d7211531beba3 }
+    started: 2026-12-02
+    finished: 2026-12-02
   - id: L996
     title: "Panneau (mod Claude Code) qui montre en direct les runs cadence et les agents des 3 machines (Big-Blue, mini-blue, dark-blue) : état, lot, durée, question en attente ; idée tirée de la vidéo de Melvynx sur les mods (02-12). Coût ~30 min. Mesure : appels de suivi du lead par heure (recup, --liste, tail) avant et après."
     status: todo
@@ -5719,6 +5723,11 @@ lots:
     created: 2026-12-02
   - id: L997
     title: "cadence migrate : sur un dépôt dont le plan est déjà à .cadence/raf.yaml, ne pas refuser la migration pour des « lecteurs non traités » qui lisent le plan d'AUTRES dépôts (vécu 02-12 cluster-sante : tableau.py lit docs/plan/taches.yaml de maritime, test_tableau.sh en fabrique un) — le renommage orchestrate: → porte: ne déplace aucun plan, il ne devrait pas dépendre des lecteurs ; mesure : cluster-sante migre sans migrate.keep"
+    status: todo
+    estimate: 1
+    created: 2026-12-02
+  - id: L998
+    title: "Suite de L995 : la doc (docs/v2/banc.md) et changelog.d/L995.md disent « 2 rapports cachés sur 17 » ; c'est 3 (aussi 25-11 21:47 r1, 1,66×, revue L995). Mesure : grep « 3 » rapports dans les deux fichiers, rejugement inchangé"
     status: todo
     estimate: 1
     created: 2026-12-02

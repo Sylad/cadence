@@ -4732,6 +4732,7 @@ lots:
     estimate: 1
     created: 2026-11-25
     started: 2026-12-02
+    review: { date: 2026-12-02, verdict: "conforme — 0 bloquant, npm audit 0 critique/0 haute, 3 notes mineures (tmp/lead/revue-L870.md)", commit: null }
   - id: L871
     title: "Tests instables repérés sans modèle : à partir des résultats des portes déjà journalisés (cadence run, verify --gate, vagues), lister chaque semaine les tests qui passent puis échouent sur le même arbre (même sha ou même empreinte), avec leur taux ; ligne ⚠ dans cadence lead tour. Vécu 25-11 : test_page.sh de cluster-sante échouait au hasard depuis avant L7 (PORT_SERVEUR sous set -e), découvert par chance ; une porte rouge ne dit pas si c'est le code ou un test instable. Idée vue dans les modèles de tâches planifiées de l'app Claude (« Suivi des tests instables »), reprise ici sans modèle donc sans jeton. Mesure : nombre de tests instables connus, et portes rouges rejouées vertes sans changement de code (cible : en baisse)"
     status: dropped
@@ -5655,9 +5656,10 @@ lots:
     finished: 2026-12-01
   - id: L989
     title: "Hook de lecture : un composant de 20 000 « *a » fait planter lecture.mjs:210 (Stack overflow, ancien code aussi) — mesuré par la revue 2 de L988 le 01-12 ; attendu : refus ou passage en moins de 1 s, jamais un plantage"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-12-01
+    started: 2026-12-02
   - id: L990
     title: "Porte : refuser un test d'acceptation scellé (acceptation-<lot>.json) créé dans le même commit que le code du lot, ou rescellé par la session qui code — vécu 01-12 ol-companion L122 (run sur dark-blue : règles R8–R10, test scellé et code dans a7187d0, puis ff31bd0 rescelle après modification ; relevé par la revue de code) ; règle de Sylvain du 19-11 (tests fonctionnels écrits d'après la spec par une autre session). Mesure : nombre de lots visibles où la porte le relève sur 2 semaines, et défauts trouvés ensuite par une sonde écrite d'après la spec"
     status: todo

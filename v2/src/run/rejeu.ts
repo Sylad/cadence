@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { cleDuTexte } from '../../../scripts/cle-porte.mjs'; // L855 : porte: (ou son ancien nom orchestrate:)
 import { lignesARelire } from '../../../scripts/analyse.mjs';
 import { jouerRejeu, rejeuDeCommandeJouee, rejeuxDesTests, rejouerRouges } from '../../../scripts/rejeu-rouges.mjs';
-import { ligneWorkers, workersDeLaMachine, type WorkersPorte } from '../../../scripts/workers-charge.mjs'; // L812 : les workers de la porte selon la charge
+import { delaiSelonWorkers, ligneWorkers, workersDeLaMachine, type WorkersPorte } from '../../../scripts/workers-charge.mjs'; // L812 : les workers de la porte selon la charge
 export { avecMesure } from '../../../scripts/passes-porte-rouge.mjs'; // les commits d'une correction, écrits à côté de la mesure qui les lit
 
 export interface Sensible { test: string; ms: number; commande: string } // un test rouge dans la suite de la porte, vert rejoué seul
@@ -46,14 +46,16 @@ function jouerCommande(c: string, e: Joueur, out: (l: string) => void, ms: numbe
   return { ok: seul.vert, sortie: `$ ${c}\n${tout.slice(-4000)}${r.error ? `\n${r.error.message}` : ''}${seul.dit}`, stdout };
 }
 
-/** Les commandes de la porte jusqu'à la première rouge (`p`), chacune avec CADENCE_TEST_WORKERS selon la charge de la machine lue au départ (L812, `workers`, dit en une ligne) ; `dites` : ce que l'analyse d'une porte verte dit à relire (L801, scripts/analyse.mjs) ; `excuses` (revue
+/** Les commandes de la porte jusqu'à la première rouge (`p`), chacune avec CADENCE_TEST_WORKERS selon la charge de la machine lue au départ (L812, `workers`, dit en une ligne)
+ * et un délai `ms` (celui de la part pleine) allongé d'autant que les workers sont réduits, quatre fois au plus (L812/t1, `delaiSelonWorkers`) ; `dites` : ce que l'analyse d'une porte verte dit à relire (L801, scripts/analyse.mjs) ; `excuses` (revue
  * L842, B1) : pourquoi ne noter aucun verdict au sha — un rouge excusé ne vaut pas une suite verte, seule verify --gate en décide (le hook pre-push l'exigera). */
 export function jouerCommandes(cmds: string[], e: Joueur, out: (l: string) => void, ms: number, workers: WorkersPorte = workersDeLaMachine(process.env)): { p: { ok: boolean; sortie: string }; dites: string[]; excuses: string[] } {
   const dites: string[] = [], avant = e.sensibles_charge?.length ?? 0;
-  if (cmds.length) out(ligneWorkers('porte du run', workers));
+  const delai = delaiSelonWorkers(ms, workers);
+  if (cmds.length) out(ligneWorkers('porte du run', workers, delai));
   const excuses = () => ((e.sensibles_charge?.length ?? 0) > avant ? ['des rouges de la suite ont été excusés, verts rejoués seuls (L842)'] : []);
   for (const c of cmds) {
-    const r = jouerCommande(c, e, out, ms, workers.workers);
+    const r = jouerCommande(c, e, out, delai, workers.workers);
     if (!r.ok) return { p: { ok: false, sortie: r.sortie }, dites, excuses: excuses() };
     dites.push(...lignesARelire(r.stdout));
   }

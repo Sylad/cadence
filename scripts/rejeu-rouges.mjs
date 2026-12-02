@@ -6,10 +6,11 @@
 // JavaScript sans dépendance, comme scripts/etapes-porte.mjs : v2 l'importe hors de son rootDir.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { availableParallelism } from 'node:os';
+import { availableParallelism, loadavg } from 'node:os';
 import { join } from 'node:path';
 import { commandeDePartie, lirePorteTest } from './etapes-porte.mjs';
 import { lirePorteJouee } from './porte-rapide.mjs';
+import { workersSelonCharge } from './workers-charge.mjs';
 import { failedTests, hasUnnamedFailure, isComposedGate, jestTestFiles, NO_TEST_RAN, nodeTestFiles, nodeTestRan, replayFile, replayRanFile, shellArg, stripAnsi } from './rouges-porte.mjs';
 
 /** Au-delà de ce nombre de rouges dans une commande, rien n'est rejoué : la charge fait rougir quelques tests, pas une suite entière. */
@@ -158,12 +159,11 @@ function prouveVert(r, nom, c) {
   return c.fichier ? replayRanFile(sortie, c.fichier) : true;
 }
 
-const entierPositif = (v) => (/^\d+$/.test(v?.trim() ?? '') && Number(v) >= 1 ? Number(v) : null);
-/** `CADENCE_TEST_WORKERS` du rejeu, comme verify --gate (L387) : celui de l'environnement s'il est un entier positif, sinon cœurs ÷ CADENCE_MAX_SESSIONS (2 par
- * défaut) ; un testReplay qui écrit `--maxWorkers=$CADENCE_TEST_WORKERS` (celui de cadence) ne sort pas en erreur dans un run. */
-export function envRejeu(env, coeurs = availableParallelism()) {
-  const part = entierPositif(env.CADENCE_TEST_WORKERS) ?? Math.max(1, Math.floor(coeurs / (entierPositif(env.CADENCE_MAX_SESSIONS) ?? 2)));
-  return { ...env, CADENCE_TEST_WORKERS: String(part) };
+/** `CADENCE_TEST_WORKERS` du rejeu, comme la porte locale (L387, L812) : celui de l'environnement s'il est un entier positif, sinon la part de la machine
+ * (cœurs ÷ CADENCE_MAX_SESSIONS, 2 par défaut) ramenée aux cœurs que la charge laisse libres — le calcul de scripts/workers-charge.mjs (L812/t1) ; un
+ * testReplay qui écrit `--maxWorkers=$CADENCE_TEST_WORKERS` (celui de cadence) ne sort pas en erreur dans un run. */
+export function envRejeu(env, coeurs = availableParallelism(), charge = loadavg()[0]) {
+  return { ...env, CADENCE_TEST_WORKERS: String(workersSelonCharge({ env, coeurs, charge }).workers) };
 }
 
 /** Joue une commande de rejeu dans `cwd` ; son code, sa sortie et sa durée. */

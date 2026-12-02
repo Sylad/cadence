@@ -409,7 +409,7 @@ describe('verify --gate applique orchestrate.testReplay comme la porte des vague
     const { repo, sha } = project('orchestrate:\n  test: "echo w=$CADENCE_TEST_WORKERS; exit 1"\n');
     const r = await gateIn(repo, sha, {}, 32, 79);
     expect(r.text).toContain('| w=4');
-    expect(r.text).toContain(`verify --gate ${sha.slice(0, 7)} : CADENCE_TEST_WORKERS=4 — charge 79 sur 32 cœurs, 0 cœur(s) libre(s) : le plancher, un quart de la part pleine (16 = 32 ÷ 2 sessions) (L812)`);
+    expect(r.text).toContain(`verify --gate ${sha.slice(0, 7)} : CADENCE_TEST_WORKERS=4 — charge 79 sur 32 cœurs, 0 cœur(s) libre(s) : le plancher, un quart de la part pleine (16 = 32 ÷ 2 sessions) ; délai de chaque commande 120 min (L812)`);
     const libre = await gateIn(repo, sha, {}, 32, 20);
     expect(libre.text).toContain('| w=12');
   });

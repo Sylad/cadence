@@ -8,7 +8,7 @@ export function rejeuxDesTests(orchestrate: unknown, racine: string): Map<string
 export function rejeuDeCommandeJouee(rejeux: Map<string, Rejeu>, commande: string): Rejeu | undefined;
 export function testsReussis(sortie: string): number;
 export function rougesDotnet(sortie: string): string[];
-export function envRejeu(env: NodeJS.ProcessEnv, coeurs?: number): NodeJS.ProcessEnv;
+export function envRejeu(env: NodeJS.ProcessEnv, coeurs?: number, charge?: number): NodeJS.ProcessEnv;
 export interface Joue { code: number; sortie: string; ms: number }
 export function jouerRejeu(commande: string, cwd: string): Joue;
 export interface Rejoue { sensibles: { test: string; ms: number }[]; rouges: string[]; raison?: string }

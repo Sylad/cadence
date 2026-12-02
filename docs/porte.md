@@ -76,7 +76,10 @@ porte:
   never below a quarter of the full share (rounded up). On 32 cores with 2 sessions: 16 at a load of 6, 12 at 20, 4 at 79.
   A positive integer already in the environment wins and the load is not read. It is set for every command of a local gate
   (`cadence run`, `cadence verify --gate`), which writes it first with its reason:
-  `porte du run : CADENCE_TEST_WORKERS=4 — charge 79 sur 32 cœurs, 0 cœur(s) libre(s) : le plancher, … (L812)`.
+  `porte du run : CADENCE_TEST_WORKERS=4 — charge 79 sur 32 cœurs, 0 cœur(s) libre(s) : le plancher, … ; délai de chaque commande 120 min (L812)`.
+  Fewer workers, more time (L812/t1): each command's 30 min (`PORTE_MS`, `GATE_TIMEOUT_MS`) is for the full share and is
+  multiplied by full share ÷ workers, up to 4 times — 120 min at the floor (the suite took 33 min at 4 workers on 23-11).
+  The single replay of a red test gets the same number (`envRejeu`); one calculation serves every gate.
   A gate on `gate.host` computes its share from the host's cores. Cadence's own test timeouts follow the load too
   (`delaiSousCharge`, `scripts/workers-charge.mjs`): 30 s on a free machine, times load ÷ cores, up to 4 times.
 

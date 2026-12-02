@@ -2,6 +2,7 @@
 
 import { jestTestFiles, nodeTestFiles, nodeTestRan, testDurationMs, timeoutLimits } from './baseline.js';
 import { NO_TEST_RAN, replayFile, replayRanFile, shellArg } from '../../scripts/rouges-porte.mjs';
+import { entierPositif, partDeLaMachine } from '../../scripts/workers-charge.mjs'; // L812/t1 : un seul calcul de la part de la machine
 
 // L842 : le fichier d'un rouge, la preuve qu'un rejeu l'a joué et la porte composée vivent dans scripts/rouges-porte.mjs, partagés avec la porte de `cadence run`.
 export { isComposedGate, replayFile, replayRanFile, shellArg } from '../../scripts/rouges-porte.mjs';
@@ -9,18 +10,14 @@ export { isComposedGate, replayFile, replayRanFile, shellArg } from '../../scrip
 /** Variable posée dans l'environnement des sessions et de la porte : le nombre de workers que leurs lanceurs de tests ont le droit d'ouvrir. */
 export const TEST_WORKERS_ENV = 'CADENCE_TEST_WORKERS';
 
-/** Cœurs ÷ plafond de sessions, arrondi vers le bas, jamais moins de 1 (cœurs inconnus ou plafond absurde compris). */
+/** Cœurs ÷ plafond de sessions, arrondi vers le bas, jamais moins de 1 : le calcul de scripts/workers-charge.mjs, un seul pour toutes les portes (L812/t1). */
 export function testWorkers(cores: number, cap: number): number {
-  const c = Number.isFinite(cores) ? cores : 0;
-  const k = Number.isFinite(cap) && cap >= 1 ? cap : 1;
-  return Math.max(1, Math.floor(c / k));
+  return partDeLaMachine(cores, cap);
 }
 
 /** La part d'une vague : la valeur CADENCE_TEST_WORKERS de l'environnement du lanceur quand c'est un entier positif (réglage de l'humain), sinon le calcul. */
 export function testWorkersFrom(env: Record<string, string | undefined>, cores: number, cap: number): number {
-  const set = env[TEST_WORKERS_ENV]?.trim();
-  if (set && /^\d+$/.test(set) && Number(set) >= 1) return Number(set);
-  return testWorkers(cores, cap);
+  return entierPositif(env[TEST_WORKERS_ENV]) ?? testWorkers(cores, cap);
 }
 
 /**

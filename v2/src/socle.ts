@@ -9,6 +9,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { parse } from 'yaml';
 import { lireSessionRun, type SessionRun } from '../../scripts/regeneration.mjs';
 import { dossierCadence } from './verrou.js';
+import { delaiMaxSelonWorkers } from '../../scripts/workers-charge.mjs'; // L812/t1 : le délai d'une porte au plancher de workers
 
 /** Les plugins que la session garde : cadence (ses skills, son hook de bornes) et playwright (voir l'écran). */
 export const PLUGINS_GARDES = ['cadence', 'playwright'];
@@ -115,8 +116,10 @@ export function coupesSession(worktree: string, env: NodeJS.ProcessEnv, pluginsG
     ...(skills.length ? { skillOverrides: Object.fromEntries(skills.map((n) => [n, 'off'])) } : {}), ...(mcp.length ? { deniedMcpServers: mcp.map((serverName) => ({ serverName })) } : {}) };
 }
 
-/** Une commande de la porte (`porte.test`, `porte.build`) a 30 min au plus ; c'est aussi le plafond du timeout d'un Bash de la session (L763). */
+/** Une commande de la porte (`porte.test`, `porte.build`) a 30 min à la part pleine des workers ; moins de workers sous charge, jusqu'à quatre fois plus (L812/t1, `delaiSelonWorkers`). */
 export const PORTE_MS = 30 * 60_000;
+/** Plafond du timeout d'un Bash de la session (L763) : le délai le plus long d'une commande de la porte, celle-ci jouée au plancher de workers (L812/t1). */
+export const BASH_MAX_MS = delaiMaxSelonWorkers(PORTE_MS);
 /** Dossier des hooks (v2/hooks), depuis src/ comme depuis dist/. */
 export const HOOKS = join(import.meta.dirname, '..', 'hooks');
 
@@ -129,7 +132,7 @@ export const HOOKS = join(import.meta.dirname, '..', 'hooks');
 function premierPlan(bras?: string): { hooks: Record<string, unknown[]>; env: Record<string, string> } {
   const duBras = (bras ? (JSON.parse(readFileSync(bras, 'utf8').replaceAll('{{HOOKS}}', JSON.stringify(HOOKS).slice(1, -1))) as { hooks?: Record<string, unknown[]> }).hooks : undefined) ?? {};
   const hook = { matcher: 'Bash', hooks: [{ type: 'command', command: `node "${join(HOOKS, 'premier-plan.mjs')}"`, timeout: 10 }] };
-  return { hooks: { ...duBras, PreToolUse: [...(duBras.PreToolUse ?? []), hook] }, env: { BASH_MAX_TIMEOUT_MS: String(PORTE_MS) } };
+  return { hooks: { ...duBras, PreToolUse: [...(duBras.PreToolUse ?? []), hook] }, env: { BASH_MAX_TIMEOUT_MS: String(BASH_MAX_MS) } };
 }
 
 /** C1 : `run.worktreeOutside: true` dans le cadence.yaml du dépôt (une autre valeur que true ou false est refusée avant toute création) met le worktree sous

@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cmdRun } from '../src/run/cli.js';
 import { executerRun, type Etat } from '../src/run/run.js';
 import { noteBloquee, sessionBloquee, type Proc } from '../src/inactif.js';
-import { HOOKS, PORTE_MS } from '../src/socle.js';
+import { BASH_MAX_MS, HOOKS } from '../src/socle.js';
 import { debutProcessus } from '../src/verrou.js';
 import { attendre, commite, depot, fauxClaude } from './run-outils.js';
 import { dossierTemp } from './temp.js';
@@ -22,11 +22,11 @@ const reglagesLus = (args: string[]) => JSON.parse(readFileSync(args[args.indexO
 
 describe('L763 (1) : le hook refuse run_in_background dans une session de cadence run', () => {
   it('Bash avec run_in_background : refus (code 2) et message qui dit de jouer au premier plan, timeout à la hauteur de la commande, porte comprise', () => {
-    const r = jouerHook(`node "${HOOK}"`, bash({ run_in_background: true, timeout: 600000 }), { BASH_MAX_TIMEOUT_MS: String(PORTE_MS) });
+    const r = jouerHook(`node "${HOOK}"`, bash({ run_in_background: true, timeout: 600000 }), { BASH_MAX_TIMEOUT_MS: String(BASH_MAX_MS) });
     expect(r.status).toBe(2);
     expect(r.stderr).toMatch(/au premier plan, sans run_in_background, avec un timeout en millisecondes à la hauteur/);
     expect(r.stderr).toMatch(/porte du dépôt comprise/);
-    expect(r.stderr).toContain(`jusqu'à ${PORTE_MS} ms`);
+    expect(r.stderr).toContain(`jusqu'à ${BASH_MAX_MS} ms`);
     expect(r.stderr).toContain('issue #63');
   });
 
@@ -44,7 +44,7 @@ describe('L763 (1) : le hook refuse run_in_background dans une session de cadenc
       let r: Reglages | undefined;
       const e = executerRun({ repo: depot(), demande: 'Crée fait.txt', exec: fauxClaude([(cwd, a) => { r = reglagesLus(a); commite('fait.txt')(cwd); }]), out: () => {} });
       expect(e.etat).toBe('integre');
-      expect(r!.env).toEqual({ BASH_MAX_TIMEOUT_MS: String(PORTE_MS) });
+      expect(r!.env).toEqual({ BASH_MAX_TIMEOUT_MS: String(BASH_MAX_MS) });
       expect(r!.hooks.PreToolUse).toEqual([{ matcher: 'Bash', hooks: [{ type: 'command', command: `node "${HOOK}"`, timeout: 10 }] },
         { matcher: 'Bash', hooks: [{ type: 'command', command: `node "${join(HOOKS, 'cadence-permise.mjs')}"`, timeout: 10 }] }]); // L840
       const commande = r!.hooks.PreToolUse[0].hooks[0].command;

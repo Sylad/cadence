@@ -11,7 +11,7 @@ import { holdRepo, namedFiles, uncommittedFiles } from './repo-held.js';
 import { activeLock, REPO_LOCK } from './porte/lock.js';
 import { failedTests, hasUnnamedFailure, unloadedSuites } from './porte/baseline.js';
 import { TEST_WORKERS_ENV } from './porte/workers.js';
-import { ligneWorkers, workersSelonCharge } from '../scripts/workers-charge.mjs'; // L812 : les workers d'une porte locale selon la charge de la machine
+import { delaiSelonWorkers, ligneWorkers, workersSelonCharge } from '../scripts/workers-charge.mjs'; // L812 : les workers d'une porte locale selon la charge de la machine
 import { configuredCap } from './registre/status.js';
 import { gateLabel, gateReplayable, gateUnnamed, replayGate, runGate, type GateTest } from './porte/gate-parts.js';
 import { copyDeps, git, gitFailure, ignoredDeps, isCopiedDep } from './porte/worktree.js';
@@ -145,6 +145,7 @@ function mainTreeMoved(repo: string, sha: string): string | null {
  * sinon les `node_modules` de tout niveau et le `.venv` ; les autres dossiers ignorés (données, `.env`) sont absents de la copie, L455 ; la copie est asynchrone pour que Ctrl-C la coupe). `verify.inPlace` impose l'un (`true`, refus si l'arbre n'est pas propre au sha) ou l'autre (`false`).
  * Une ligne `parité porte ↔ CI` (L499) vient d'abord quand la CI joue un test que la porte ne joue pas ; la première ligne qui suit dit où la porte a tourné ; en place, HEAD et `git status` sont relus après les étapes et, si l'arbre a bougé (HEAD avancé, status sale), la sortie dit ce qui a changé, que le verdict n'est pas celui du sha et sort en code 2, rouge ou vert ; la ligne « vert » / « rouge » n'est alors pas écrite. Les deux commandes sont rejouées même si la première est rouge : le compte rendu est entier.
  * Chaque commande reçoit `CADENCE_TEST_WORKERS` (L350, L387) : la valeur de l'environnement de l'appelant si c'est un entier positif, sinon cœurs ÷ plafond de sessions (`CADENCE_MAX_SESSIONS`, 2 par défaut) ramené aux cœurs que la charge laisse libres, un quart de cette part au moins (L812, scripts/workers-charge.mjs, dit en une ligne avant les étapes) ;
+ * le délai de chaque commande (GATE_TIMEOUT_MS pour la part pleine) est allongé d'autant, quatre fois au plus (L812/t1) ;
  * sans elle le rejeu `--maxWorkers=$CADENCE_TEST_WORKERS` de `porte.testReplay` sortirait en erreur et ne prouverait rien.
  * La porte est toujours jouée : la reprise du verdict d'une vague au même sha (L397, L444, L450, L566) est retirée avec les vagues (L854).
  * Le verdict (0 ou 1, pas 2) est noté par sha dans l'état partagé du dépôt (`gate-verdict.ts`, L426) : le hook pre-push refuse un push dont le sha n'a pas de verdict vert.
@@ -196,15 +197,17 @@ async function copyGateDeps(repo: string, dir: string, config: PorteConfig): Pro
  * charge laisse libres, la valeur de l'appelant l'emporte. `ready(cwd, from)` : faux si l'environnement du dossier est périmé (L764, dit par `stale`), sinon
  * la ligne des workers est dite, juste avant les étapes. Une porte sur l'hôte calcule la sienne (R13).
  */
-function localGate(ctx: GateCtx, base: Record<string, string | undefined>, short: string): { env: Record<string, string | undefined>; ready: (cwd: string, from?: string) => boolean } {
+function localGate(ctx: GateCtx, base: Record<string, string | undefined>, short: string): { env: Record<string, string | undefined>; timeoutMs: number; ready: (cwd: string, from?: string) => boolean } {
   const workers = workersSelonCharge({ env: { ...base, CADENCE_MAX_SESSIONS: String(configuredCap(base)) }, coeurs: ctx.cores ?? availableParallelism(), charge: ctx.load ?? loadavg()[0] });
   const env = { ...base, [TEST_WORKERS_ENV]: String(workers.workers) };
+  // L812/t1 : moins de workers, plus de temps ; GATE_TIMEOUT_MS vaut pour la part pleine (un délai passé par l'appelant reste le sien)
+  const timeoutMs = ctx.timeoutMs ?? delaiSelonWorkers(GATE_TIMEOUT_MS, workers);
   const ready = (cwd: string, from?: string): boolean => {
     if (stale(cwd, short, env, ctx.out, from)) return false;
-    ctx.out(ligneWorkers(`verify --gate ${short}`, workers));
+    ctx.out(ligneWorkers(`verify --gate ${short}`, workers, timeoutMs));
     return true;
   };
-  return { env, ready };
+  return { env, timeoutMs, ready };
 }
 
 async function playGate(ctx: GateCtx): Promise<number> {
@@ -212,7 +215,7 @@ async function playGate(ctx: GateCtx): Promise<number> {
   const allSteps = gateSteps(config);
   const short = sha.slice(0, 7);
   const base = ctx.env ?? process.env;
-  const { env, ready } = localGate(ctx, base, short);
+  const { env, timeoutMs, ready } = localGate(ctx, base, short);
   if (allSteps.length === 0) {
     out('verify --gate : ni porte.test ni porte.build déclarés dans cadence.yaml — rien à rejouer');
     return 2;
@@ -241,7 +244,7 @@ async function playGate(ctx: GateCtx): Promise<number> {
       if (group.pgid !== undefined) killGroup(group.pgid);
     });
     try {
-      const { code, summary } = await runSteps(allSteps, (cmd) => sh(cmd, repo, ctx.timeoutMs ?? GATE_TIMEOUT_MS, group, env), ctx.out, config, short);
+      const { code, summary } = await runSteps(allSteps, (cmd) => sh(cmd, repo, timeoutMs, group, env), ctx.out, config, short);
       // Une vague intègre ses lots par fast-forward dans cet arbre et y commite son plan : s'il a bougé pendant la porte, les commandes ont lu un mélange de commits.
       const moved = mainTreeMoved(repo, sha);
       if (moved === null) {
@@ -286,7 +289,7 @@ async function playGate(ctx: GateCtx): Promise<number> {
     if (why !== obstacle) sayDirty(repo, short, out);
     if (!ready(dir, repo)) return 2;
     if (missing.length) out(`dépendances déclarées absentes de l'arbre principal, non copiées : ${missing.join(', ')}`);
-    const done = await runSteps(allSteps, (cmd) => sh(cmd, dir, ctx.timeoutMs ?? GATE_TIMEOUT_MS, group, env), out, config, short);
+    const done = await runSteps(allSteps, (cmd) => sh(cmd, dir, timeoutMs, group, env), out, config, short);
     out(done.summary);
     return done.code;
   } finally {

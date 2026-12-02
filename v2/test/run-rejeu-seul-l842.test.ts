@@ -53,10 +53,11 @@ describe('rejeu seul : la façon de filtrer un test, déclarée ou déduite (L84
     expect(cible(parties.get('cd back && npm test')!, 'src/a.spec.ts')?.commande).toBe('cd back && npx jest src/a.spec.ts');
     expect(cible(parties.get('cd front && npx vitest run')!, 'b.test.ts > s > c')?.commande).toBe('cd front && npx vitest run b.test.ts');
   });
-  it('CADENCE_TEST_WORKERS du rejeu : celui de l\'environnement, sinon cœurs ÷ CADENCE_MAX_SESSIONS (2 par défaut)', () => {
-    expect(envRejeu({ CADENCE_TEST_WORKERS: '3' }, 32).CADENCE_TEST_WORKERS).toBe('3');
-    expect(envRejeu({}, 32).CADENCE_TEST_WORKERS).toBe('16');
-    expect(envRejeu({ CADENCE_TEST_WORKERS: 'x', CADENCE_MAX_SESSIONS: '4' }, 32).CADENCE_TEST_WORKERS).toBe('8');
+  it('CADENCE_TEST_WORKERS du rejeu : celui de l\'environnement, sinon cœurs ÷ CADENCE_MAX_SESSIONS (2 par défaut) ramené à la charge (L812/t1)', () => {
+    expect(envRejeu({ CADENCE_TEST_WORKERS: '3' }, 32, 0).CADENCE_TEST_WORKERS).toBe('3');
+    expect(envRejeu({}, 32, 0).CADENCE_TEST_WORKERS).toBe('16');
+    expect(envRejeu({ CADENCE_TEST_WORKERS: 'x', CADENCE_MAX_SESSIONS: '4' }, 32, 0).CADENCE_TEST_WORKERS).toBe('8');
+    expect(envRejeu({}, 32, 79).CADENCE_TEST_WORKERS).toBe('4'); // L812/t1 : sous charge, le plancher de la porte, le même calcul
   });
 });
 

@@ -3,8 +3,9 @@
 // La cause et l'issue (commit ou non) viennent d'un classement relu à la main, un fichier JSON clé → { cause, commit, aussi?, note? } ; une passe absente
 // du classement est « à classer ». L'issue lue est recoupée : le compte de commits de L842 quand l'état l'a, sinon un sha cité par la session et présent dans son dépôt.
 //   node scripts/passes-sans-commit.mjs [--runs <dossier .cadence-run>] [--classement <fichier JSON>] [--json]
+// Sans --runs : le .cadence-run voisin du dépôt principal du script, quel que soit le dossier courant ; aucun état trouvé = erreur, code 2.
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lireEtats } from './passes-porte-rouge.mjs';
@@ -78,15 +79,32 @@ export function rendre(r) {
     ...(r.aClasser.length ? [`À classer :\n${r.aClasser.join('\n')}`] : [])].join('\n');
 }
 
+/**
+ * Le dossier des états par défaut (revue de L1019 : plus celui du dossier courant) : le `.cadence-run` voisin du dépôt principal qui contient `ici` (le dossier du
+ * script), là où `cadence run` écrit (`dossierRuns`, v2/src/run/run.ts) — le même depuis ce dépôt ou depuis le worktree d'un run ; hors git, voisin du dossier parent de `ici`.
+ */
+export function dossierParDefaut(ici) {
+  let principal = resolve(ici, '..');
+  try { principal = dirname(execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: ici, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()); } catch { /* pas un dépôt git */ }
+  return join(dirname(principal), '.cadence-run');
+}
+
+/** Les états du dossier ; aucun (dossier absent, aucun état lisible) est une erreur qui nomme le dossier, jamais « 0 passes ». */
+function etatsDe(dossier) {
+  const etats = lireEtats(dossier);
+  if (etats.length) return etats;
+  throw new Error(`aucun état de cadence run dans ${dossier} (${existsSync(dossier) ? 'aucun état de run lisible' : 'dossier absent'}) — donner le dossier .cadence-run des états : --runs <dossier>`);
+}
+
 function principal(argv) {
   const ici = dirname(fileURLToPath(import.meta.url));
-  const o = { runs: join(dirname(process.cwd()), '.cadence-run'), classement: join(ici, '..', 'docs', 'etudes', 'passes-sans-commit-2026-12-02.json') };
+  const o = { runs: dossierParDefaut(ici), classement: join(ici, '..', 'docs', 'etudes', 'passes-sans-commit-2026-12-02.json') };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--json') o.json = true;
     else if (argv[i] === '--runs' || argv[i] === '--classement') o[argv[i].slice(2)] = argv[++i];
     else throw new Error(`option inconnue : ${argv[i]} (attendu : --runs <dossier>, --classement <fichier>, --json)`);
   }
-  const r = compter(passesDesEtats(lireEtats(resolve(o.runs))), JSON.parse(readFileSync(resolve(o.classement), 'utf8')));
+  const r = compter(passesDesEtats(etatsDe(resolve(o.runs))), JSON.parse(readFileSync(resolve(o.classement), 'utf8')));
   return o.json ? JSON.stringify(r, null, 2) : rendre(r);
 }
 

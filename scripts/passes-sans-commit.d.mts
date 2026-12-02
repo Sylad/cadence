@@ -12,3 +12,4 @@ export interface Compte {
 }
 export function compter(passes: PasseDePorte[], classement: Record<string, Classe>, present?: (repo: string, sha: string) => boolean): Compte;
 export function rendre(r: Compte): string;
+export function dossierParDefaut(ici: string): string;

@@ -3,7 +3,7 @@
 // Lit les états des runs (`.cadence-run/*.json`, à côté des dépôts) : chaque correction après porte rouge porte, depuis L842, les commits et les fichiers de ses
 // sessions ; une correction d'avant n'a pas ces champs et compte « non mesurée ». Les tests sensibles à la charge (verts rejoués seuls, sans passe) sont comptés à part.
 //   node scripts/passes-porte-rouge.mjs [--runs <dossier .cadence-run>] [--depuis <date ISO>] [--json]
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,10 +26,28 @@ export function lireEtats(dossier, depuis) {
 
 const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
-/** Ajoute à la correction `c` ce que le worktree `cwd` a commité depuis `avant` (cumulé sur ses sessions : reprise après quota, --reponse). */
+const lignes = (texte) => texte.split('\n').filter(Boolean);
+
+/** La clé de patch de chaque commit de `revs` : son patch-id, ou pour un commit sans diff (vide, fusion) son auteur, sa date d'auteur et son sujet, que garde un rebase. */
+function clesDePatch(cwd, revs) {
+  const cles = new Map(lignes(git(cwd, 'log', '--format=%H%x00%an%x00%ae%x00%at%x00%s', ...revs)).map((l) => [l.slice(0, l.indexOf('\0')), `sans-diff:${l.slice(l.indexOf('\0') + 1)}`]));
+  if (!cles.size) return cles;
+  const patchs = execFileSync('git', ['patch-id', '--stable'], { cwd, encoding: 'utf8', input: execFileSync('git', ['log', '-p', '--no-merges', '--format=commit %H', ...revs], { cwd, encoding: 'utf8', maxBuffer: 256 << 20 }) });
+  for (const l of lignes(patchs)) { const [id, sha] = l.split(' '); cles.set(sha, id); }
+  return cles;
+}
+
+/**
+ * Ajoute à la correction `c` ce que le worktree `cwd` a commité depuis `avant` (cumulé sur ses sessions : reprise après quota, --reponse).
+ * Revue de L1019 : pas `avant..HEAD`, qui compte après un rebase les commits du lot réécrits et ceux de la cible repris (L906 porte-2 : 6 comptés, 0 faits).
+ * Un commit neuf est dans HEAD, ni dans `avant` ni dans une autre branche (la cible), et sa clé de patch n'est celle d'aucun commit sorti de la branche.
+ */
 function cumuler(c, cwd, avant) {
-  c.commits = (c.commits ?? 0) + Number(git(cwd, 'rev-list', '--count', `${avant}..HEAD`));
-  const fichiers = git(cwd, 'log', '--format=', '--name-only', `${avant}..HEAD`).split('\n').filter(Boolean);
+  const branche = spawnSync('git', ['symbolic-ref', '-q', '--short', 'HEAD'], { cwd, encoding: 'utf8' }).stdout.trim();
+  const sortis = new Set(clesDePatch(cwd, [avant, '^HEAD']).values());
+  const neufs = [...clesDePatch(cwd, ['HEAD', `^${avant}`, '--not', ...(branche ? [`--exclude=${branche}`] : []), '--branches', '--remotes', '--tags'])].filter(([, cle]) => !sortis.has(cle)).map(([sha]) => sha);
+  c.commits = (c.commits ?? 0) + neufs.length;
+  const fichiers = neufs.length ? lignes(git(cwd, 'log', '--no-walk=unsorted', '--format=', '--name-only', ...neufs)) : [];
   c.fichiers = [...new Set([...(c.fichiers ?? []), ...fichiers])].sort();
 }
 

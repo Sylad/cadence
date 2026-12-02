@@ -24,7 +24,9 @@ Lot L1019, étape 1. Question de Sylvain (02-12, 16 h 57) : « qu'est-ce qui ren
   Le classement est dans [passes-sans-commit-2026-12-02.json](passes-sans-commit-2026-12-02.json), avec la clé de `cadence corrections` (`run:<id>/porte-<n>`).
 - **Commande** : `node scripts/passes-sans-commit.mjs --runs ~/projects/developpeur/.cadence-run` (`--json` pour les comptes). Elle refait le tableau,
   liste les passes nouvelles « à classer » et recoupe l'issue classée avec l'état. Le recoupement lit le compte de L842 quand il existe, sinon un sha
-  cité par la session et présent dans son dépôt (`git cat-file`). Tests : `test/passes-sans-commit-l1019.test.ts`.
+  cité par la session et présent dans son dépôt (`git cat-file`). Sans `--runs`, le script lit le `.cadence-run` voisin de son dépôt principal, quel que
+  soit le dossier courant ; s'il ne trouve aucun état, il le dit et sort en code 2 (jamais « 0 passes »). Tests : `test/passes-sans-commit-l1019.test.ts`,
+  `test/commits-neufs-l1019.test.ts`.
 - **Limites** : la cause s'appuie sur le diagnostic écrit par la session, recoupé avec la sortie rouge, sans rejeu (consigne : aucun run rejoué).
   Une seule personne a classé, sans seconde relecture. Le recoupement trouve **4 écarts**, tous expliqués (§ 4).
 
@@ -53,7 +55,9 @@ sur une porte rouge « charge » : L765 rend « la suite tourne encore en arriè
 
 - `run:20261123101430-3083373/porte-2` et `/porte-4` (L808) : la session cite ses commits rebasés et intégrés, pas un commit neuf.
 - `run:20261202104758-1905240/porte-2` (L906) : L842 compte **6 commits**, mais la session n'en a fait aucun. Ce sont les commits du lot réécrits par le
-  rebase (`rev-list avant..HEAD` après un rebase). La mesure de L842 surcompte donc après un rebase.
+  rebase (`rev-list avant..HEAD` après un rebase). La mesure de L842 surcompte donc après un rebase. Corrigé à la revue de L1019 pour les corrections
+  à venir (patch-id, § 6, lot 5). L'état déjà écrit de L906 garde son 6 : sur les états du 02-12, `cadence corrections` dit encore 2 sur 13 mesurées,
+  le classement en compte 3 (23 %).
 - `run:20261125155118-637991/porte-1` (L262) : la session cite le dernier commit du lot, déjà fait.
 
 ## 5. Pourquoi le rejeu seul de L842 n'a pas évité les passes « charge »
@@ -85,5 +89,7 @@ Lots proposés, du plus au moins de passes servies :
    l'erreur, à workers réduits. Mesure : passes L1001-like.
 3. **Rejeu seul différé quand la charge est haute** (`service-version-l984`, 3 passes) : attendre que la charge redescende sous un seuil, ou rejouer deux fois.
 4. **Commande de porte tuée par un signal relancée une fois** (6 plantages natifs) : au niveau de la porte du run. L851 l'avait posé dans `scripts/qualite.mjs` (d3758f92), puis l'a retiré (299fea53) : la raison de ce retrait est à relire avant le lot.
-5. **Compte de commits de L842 sans les commits rebasés** (§ 4, L906) : compter les patch-id neufs, pas `avant..HEAD`.
+5. **Compte de commits de L842 sans les commits rebasés** (§ 4, L906) : compter les patch-id neufs, pas `avant..HEAD`. **Fait à la revue de L1019** :
+   un commit neuf est dans HEAD, ni dans la tête d'avant la session ni dans une autre branche (la cible), et son patch-id (pour un commit vide : auteur,
+   date, sujet) n'est celui d'aucun commit sorti de la branche (`avecMesure`, `scripts/passes-porte-rouge.mjs`).
 6. **`testReplay` déclaré dans maritime-atlas et claude-code-codex** (2 lanceurs non reconnus) : de la configuration propre à chaque projet.

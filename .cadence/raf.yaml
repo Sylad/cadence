@@ -5805,9 +5805,12 @@ lots:
     created: 2026-12-02
   - id: L1007
     title: "Commit de plan d'un run : le sujet nomme le lot (« plan: L812 terminé ») quand seule une sous-tâche est passée à done — fait croire le lot clos (vécu 02-12, 435ab3bd ; cause touchedLots, src/cli/attente-commit.ts:38). Mesure : sujet « plan: L812/t1 terminé » dans ce cas, test"
-    status: todo
+    status: done
     estimate: 0.1
     created: 2026-12-02
+    review: { date: 2026-12-02, verdict: "02-12 12 h 34, relu par le lead : conforme (65a4d1ef ; sous-tâches comparées à part, le lot nommé seulement s'il change lui-même ; test l1007 vert ; note mineure : une sous-tâche retirée n'est pas nommée, seul un changement ou un ajout l'est).", commit: 65a4d1efe4bfef47c220396a643f15a23afc1225 }
+    started: 2026-12-02
+    finished: 2026-12-02
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

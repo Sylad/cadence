@@ -3,7 +3,7 @@
 // « livrée » avant la revue, sans rien en ligne. À l'intégration (v2/src/registre.ts, registreAIntegrer), l'état changé est remis en un commit du run.
 // JavaScript sans dépendance, comme scripts/verrou-git-orphelin.mjs : v2 l'importe hors de son rootDir (le budget de lignes de v2/src, R29, garde la colle seule).
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const DOSSIER = '.cadence/demandes';
@@ -49,12 +49,34 @@ function remettreUne(wt, f, statut, depuis, e) {
   const avant = spawnSync('git', ['show', `${depuis}:${f}`], { cwd: wt, encoding: 'utf8' });
   const id = f.replace(/^.*\/(D-\d+)\.json$/, '$1');
   const apres = statut === 'D' ? null : lireJson(readFileSync(join(wt, f), 'utf8'));
-  if (!apres) return avant.status === 0 ? restaurer(wt, f, avant.stdout, statut === 'D' ? `${id} supprimée → restaurée` : `${id} illisible → version de base remise`) : null;
-  const vieux = avant.status === 0 ? lireJson(avant.stdout) : entreeDuRun(apres, e);
+  if (!apres && avant.status === 0) return restaurer(wt, f, avant.stdout, statut === 'D' ? `${id} supprimée → restaurée` : `${id} illisible → version de base remise`);
+  // revue L787-r2 (n2) : l'entrée neuve du run, sans version de base, est réécrite depuis la demande que le run garde dans son état
+  if (!apres) return statut !== 'D' && id === idDuRun(wt, e) ? restaurer(wt, f, `${JSON.stringify(inscrite(id, e), null, 1)}\n`, `${id} illisible → réécrite depuis la demande du run`) : null;
+  const vieux = avant.status === 0 ? lireJson(avant.stdout) : entreeDuRun(apres, e, id === idDuRun(wt, e));
   const dits = vieux ? [...remettreEtat(apres, vieux, e.id), ...(garderTexte(apres, vieux, e.id) ? ['texte d\'origine remis'] : [])] : [];
   if (!dits.length) return null;
   writeFileSync(join(wt, f), `${JSON.stringify(apres, null, 1)}\n`);
-  return `${apres.id || id} ${dits.join(' et ')}`;
+  return `${id} ${dits.join(' et ')}`; // revue L787-r2 (n1) : le fichier touché, pas l'id qu'il porte
+}
+
+/** L'id de l'entrée inscrite par --demande-humaine : celui qui suivait le plus grand de la base du run (src/registre.ts, preparerRegistre), null sinon. */
+function idDuRun(wt, e) {
+  if (e.registre !== 'humaine' || typeof e.demande !== 'string' || !e.base) return null;
+  const r = spawnSync('git', ['ls-tree', '--name-only', e.base, '--', `${DOSSIER}/`], { cwd: wt, encoding: 'utf8' });
+  const n = (r.stdout ?? '').split('\n').map((l) => /\/D-(\d+)\.json$/.exec(l)?.[1]).filter(Boolean).map(Number);
+  return `D-${Math.max(0, ...n) + 1}`;
+}
+/** L'entrée telle que preparerRegistre l'a écrite pour ce run. */
+const inscrite = (id, e) => ({ id, texte: e.demande, date: (e.debut ?? new Date().toISOString()).slice(0, 10), etat: 'ouverte', preuve: '', lots: e.lot ? [e.lot] : [], runs: [e.id] });
+
+/** Revue L787-r2 (n1) : une entrée neuve qui porte l'id d'une autre entrée présente (D-1 copiée en D-9 puis supprimée, D-1 restaurée) est une copie :
+ *  elle est retirée, et le rapport nomme son fichier. Rend l'id copié, ou null. */
+function copieDe(wt, f, statut) {
+  if (statut !== 'A') return null;
+  let j;
+  try { j = lireJson(readFileSync(join(wt, f), 'utf8')); } catch { return null; }
+  const id = f.replace(/^.*\/(D-\d+)\.json$/, '$1');
+  return j && typeof j.id === 'string' && j.id !== id && /^D-\d+$/.test(j.id) && existsSync(join(wt, DOSSIER, `${j.id}.json`)) ? j.id : null;
 }
 
 /** Revue L787 (m2, m3) : une entrée supprimée ou illisible revient telle que la base l'a commitée. */
@@ -65,8 +87,8 @@ function restaurer(wt, f, base, dit) {
 }
 
 /** Une entrée neuve se compare à l'entrée que le run a inscrite (preparerRegistre) : « ouverte », preuve vide, et le texte de la demande pour la sienne. */
-const entreeDuRun = (apres, e) => {
-  const duRun = e.registre === 'humaine' && typeof e.demande === 'string' && Array.isArray(apres.runs) && apres.runs.includes(e.id);
+const entreeDuRun = (apres, e, sienne) => {
+  const duRun = e.registre === 'humaine' && typeof e.demande === 'string' && (sienne || (Array.isArray(apres.runs) && apres.runs.includes(e.id)));
   return { etat: 'ouverte', preuve: '', ...(duRun ? { texte: e.demande } : {}) };
 };
 
@@ -96,8 +118,13 @@ export function remettreEtats(e, depuis, out) {
   // --no-renames : une entrée renommée se lit supprimée (restaurée) et ajoutée ; D : une entrée supprimée par la session est restaurée (revue L787, m3)
   const changes = execFileSync('git', ['diff', '--name-status', '--no-renames', '--diff-filter=AMD', depuis, 'HEAD', '--', DOSSIER], { cwd: e.worktree, encoding: 'utf8' })
     .trim().split('\n').map((l) => l.split('\t')).filter(([, f]) => /\/D-\d+\.json$/.test(f ?? ''));
-  const remises = changes.flatMap(([statut, f]) => {
-    const dit = remettreUne(e.worktree, f, statut, depuis, e);
+  // les copies se jugent après les autres : l'entrée qu'elles copient est alors restaurée
+  const estCopie = (statut, f) => statut === 'A' && (() => { const j = lireJson(readFileSync(join(e.worktree, f), 'utf8')); return j && j.id !== f.replace(/^.*\/(D-\d+)\.json$/, '$1'); })();
+  const ordre = [...changes.filter(([s, f]) => !estCopie(s, f)), ...changes.filter(([s, f]) => estCopie(s, f))];
+  const remises = ordre.flatMap(([statut, f]) => {
+    const copie = copieDe(e.worktree, f, statut);
+    if (copie) rmSync(join(e.worktree, f));
+    const dit = copie ? `${f.replace(/^.*\/(D-\d+)\.json$/, '$1')} copie de ${copie} (id en double) → retirée` : remettreUne(e.worktree, f, statut, depuis, e);
     return dit ? [{ f, statut, dit }] : [];
   });
   if (!remises.length) return null;

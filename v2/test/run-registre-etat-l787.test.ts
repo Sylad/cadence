@@ -144,6 +144,31 @@ describe('cadence run : une session ne change pas l\'état d\'une demande du reg
     expect(eh.detail).toMatch(/D-1 supprimée → restaurée/);
   });
 
+  // Revue L787-r2 (n1) : D-1 copiée en D-9 puis supprimée : D-1 restaurée, la copie à id en double retirée, et le rapport nomme D-9, pas D-1.
+  it('--demande-humaine : une entrée copiée sous un autre nom puis supprimée est restaurée, la copie à id en double retirée et nommée au rapport', () => {
+    const h = depotAvecRegistre(), base = readFileSync(D(h, 'D-1'), 'utf8');
+    const renomme = session((cwd) => { writeFileSync(D(cwd, 'D-9'), readFileSync(D(cwd, 'D-1'), 'utf8')); rmSync(D(cwd, 'D-1')); });
+    const e = executerRun({ repo: h, demande: 'il faudra un bouton', lot: 'L9', registre: 'humaine', exec: fauxClaude([renomme]), out: () => {} });
+    expect(e.etat).toBe('integre');
+    expect(readFileSync(D(h, 'D-1'), 'utf8')).toBe(base);
+    expect(existsSync(D(h, 'D-9'))).toBe(false);
+    expect(git(h, 'ls-files', '.cadence/demandes').split('\n').sort()).toEqual(['D-1', 'D-2', 'D-4', 'D-5'].map((i) => `.cadence/demandes/${i}.json`));
+    expect(e.detail).toMatch(/D-1 supprimée → restaurée, D-9 copie de D-1 \(id en double\) → retirée — /);
+    expect(e.detail).not.toMatch(/D-1 preuve remise/);
+    expect(sujets(h)[0]).toBe(`chore(L9): remet l'état de D-1, D-9 au registre des demandes (cadence run ${e.id})`);
+  });
+
+  // Revue L787-r2 (n2) : l'entrée inscrite par le run n'a pas de version de base ; illisible, elle est réécrite depuis la demande gardée dans l'état du run.
+  it('--demande-humaine : l\'entrée du run rendue illisible par la session est réécrite depuis la demande, et le rapport le dit', () => {
+    const repo = depotAvecRegistre();
+    const casse = session((cwd) => writeFileSync(D(cwd, 'D-5'), '{ "id": "D-5", etat: livrée'));
+    const e = executerRun({ repo, demande: 'il faudra un bouton', lot: 'L9', registre: 'humaine', exec: fauxClaude([casse]), out: () => {} });
+    expect(e.etat).toBe('integre');
+    expect(entree(repo, 'D-5')).toEqual({ id: 'D-5', texte: 'il faudra un bouton', date: e.debut.slice(0, 10), etat: 'ouverte', preuve: '', lots: ['L9'], runs: [e.id] });
+    expect(e.detail).toMatch(/état remis au registre des demandes : D-5 illisible → réécrite depuis la demande du run — /);
+    expect(sujets(repo)[0]).toBe(`chore(L9): remet l'état de D-5 au registre des demandes (cadence run ${e.id})`);
+  });
+
   it('commit de remise refusé (hook du dépôt) : la session est reprise pour remettre l\'état elle-même ; sans quoi rien n\'est intégré', () => {
     const avecHook = () => {
       const repo = depotAvecRegistre(), hook = join(repo, '.git', 'hooks', 'commit-msg');

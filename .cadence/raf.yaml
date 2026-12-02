@@ -4249,7 +4249,7 @@ lots:
     started: 2026-12-02
     review: { date: 2026-12-02, verdict: "non conforme (1 correction) — tmp/lead/revue-L812.md : le plancher de 4 workers sous la charge visée peut dépasser la limite de 30 min de la porte (PORTE_MS, GATE_TIMEOUT_MS ; mesure du 25-11 : 33 min à 4 workers, charge 72-76) ; mineur : part de la machine calculée à 3 endroits", commit: null }
     tasks:
-      - { id: t1, title: "Suite de L812 : porte sous charge — plancher de workers et limite de 30 min (PORTE_MS, GATE_TIMEOUT_MS) cohérents, test qui les compare ; un seul calcul de la part de la machine (src/porte/workers.ts, scripts/rejeu-rouges.mjs, scripts/workers-charge.mjs) ; tmp/lead/revue-L812.md", status: todo }
+      - { id: t1, title: "Suite de L812 : porte sous charge — plancher de workers et limite de 30 min (PORTE_MS, GATE_TIMEOUT_MS) cohérents, test qui les compare ; un seul calcul de la part de la machine (src/porte/workers.ts, scripts/rejeu-rouges.mjs, scripts/workers-charge.mjs) ; tmp/lead/revue-L812.md", status: done }
   - id: L813
     title: "Banc : critère écrit avant le passage (idée reprise d'ECC, banc du 23-11, bilans/2026-11-23/banc-ECC.md du dossier parent). Chaque banc qui juge un mécanisme a une fiche pré-enregistrée (hypothèse, seuil, nombre de répétitions) avant d'être joué, et un verdict « non concluant : il faudrait N paires » calculé depuis bruitParBanc quand l'effet est sous le détectable. Aujourd'hui ni pré-enregistrement ni effet détectable (vérifié par grep). Mesure : décisions de mécanisme renversées ensuite (cible 0)."
     status: dropped

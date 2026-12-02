@@ -5870,6 +5870,8 @@ lots:
     estimate: 1
     quickwin: true
     created: 2026-12-02
+    notes:
+      - { date: 2026-12-02, text: "02-12 16 h 31 — contrainte de Sylvain : « quand je te demandais de lire une doc, 90 % du temps elle était soit pas lue, tronquée, les images ignorées ». La lecture complète forcée (hook) et la lecture des images ne sont PAS des postes à couper : L1015 cherche le temps ailleurs (brief, registre, porte), ou une lecture complète plus rapide." }
   - id: L1016
     title: "Connaissances par projet pour les runs (idée de Sylvain du 02-12, inspirée de la mémoire de Hermes) : les runs tournent sans mémoire (autoMemoryEnabled: false, socle.ts) et les pièges vécus d'un projet restent dans la mémoire du lead (713 fiches) ; essayer un fichier court par dépôt (.cadence/connaissances.md, ≤ 2 k jetons) que la revue de chaque lot enrichit d'un piège vécu et que le run lit. Mesure au banc séquence aether-b68 (6 lots d'un même projet) : régressions et sorties attendues avec contre sans, coût en jetons ; retiré sans gain"
     status: todo

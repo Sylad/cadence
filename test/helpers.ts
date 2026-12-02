@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { addDays, toDay } from '../src/dates.js';
 import { readStat } from '../src/proc.js';
 import { assertInside, removeTree } from './tmp-hygiene.js';
@@ -10,6 +11,44 @@ const created: string[] = [];
 
 // L812 : délai d'un test lourd dérivé de la charge de la machine (scripts/workers-charge.mjs), le même calcul que testTimeout de vitest.config.ts.
 export { delaiSousCharge } from '../scripts/workers-charge.mjs';
+
+/**
+ * Le délai d'un test qui lance les vrais ESLint, knip et jscpd (scripts/qualite.mjs), compté en mesures (L1000). Une mesure est du CPU pur :
+ * ≈ 1,7 s seule, 10 à 13 s sous une charge de 32 à 48 sur 20 cœurs, jusqu'à 36 s sous 60 à 83 (4 suites et la suite e2e d'un autre projet).
+ * Le temps de ces tests ne dépend que de leur nombre de mesures : 40 s par mesure, au-dessus de la pire mesurée, plutôt qu'un délai global relevé.
+ * Il remplace, pour ces seuls tests, le délai de delaiSousCharge posé par setup-env.ts (L812) : un délai propre au test l'emporte sur vi.setConfig,
+ * et celui-ci est déjà calé sur la pire charge mesurée ; le multiplier encore par la charge ne ferait que gonfler le délai.
+ */
+export const PAR_MESURE_QUALITE_MS = 40_000;
+
+const QUALITE = fileURLToPath(new URL('../scripts/qualite.mjs', import.meta.url));
+
+/**
+ * Un processus attendu sans bloquer le worker (L1000), au lieu de spawnSync : le runner de vitest arme 60 s pour la réponse à son appel
+ * « onTaskUpdate », lue seulement quand la boucle d'événements tourne ; un test synchrone de plus de 60 s (mesures réelles sous charge) le faisait
+ * expirer (« Timeout calling "onTaskUpdate" », erreur non gérée qui rougit la porte sans nommer de test). Rend le code et les sorties, comme spawnSync.
+ */
+export function lancer(commande: string, args: string[], opts: { cwd?: string; env?: NodeJS.ProcessEnv } = {}): Promise<{ status: number | null; stdout: string; stderr: string }> {
+  return new Promise((fini, echec) => {
+    const p = spawn(commande, args, { ...opts, stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '';
+    let stderr = '';
+    p.stdout.setEncoding('utf8').on('data', (d: string) => { stdout += d; });
+    p.stderr.setEncoding('utf8').on('data', (d: string) => { stderr += d; });
+    p.on('error', echec);
+    p.on('close', (status) => fini({ status, stdout, stderr }));
+  });
+}
+
+/** `node scripts/qualite.mjs <args>` dans `dir`, attendu sans bloquer le worker (voir lancer). */
+export const qualiteCli = (dir: string, args: string[], env?: NodeJS.ProcessEnv) => lancer(process.execPath, [QUALITE, ...args], { cwd: dir, env });
+
+/** La mesure de `dir` (mesurer de scripts/qualite.mjs), prise dans un processus fils pour ne pas bloquer le worker (voir lancer). */
+export async function mesurerHors(dir: string): Promise<Record<string, number>> {
+  const r = await lancer(process.execPath, ['--input-type=module', '-e', `import { mesurer } from ${JSON.stringify(pathToFileURL(QUALITE).href)}; process.stdout.write(JSON.stringify(mesurer(process.cwd())));`], { cwd: dir });
+  if (r.status !== 0) throw new Error(`mesurer a échoué (code ${r.status}) : ${r.stderr}`);
+  return JSON.parse(r.stdout) as Record<string, number>;
+}
 
 /** Dossier temporaire du test, supprimé à la fin du fichier de test (voir setup-env.ts). */
 export function tempDir(): string {

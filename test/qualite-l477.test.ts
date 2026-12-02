@@ -3,8 +3,8 @@ import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlin
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
-import { appliquer, BASELINE, comparer, comparerMigration, creerLien, lireRef, mesurer, type Mesure } from '../scripts/qualite.mjs';
-import { cleanupTempDirs, tempDir } from './helpers.js';
+import { appliquer, BASELINE, comparer, comparerMigration, creerLien, lireRef, type Mesure } from '../scripts/qualite.mjs';
+import { cleanupTempDirs, mesurerHors, PAR_MESURE_QUALITE_MS, qualiteCli, tempDir } from './helpers.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 afterAll(cleanupTempDirs);
@@ -527,12 +527,15 @@ describe('L477 — --migrer et la porte', () => {
 
 /** Un dépôt git réel : tout ce qui touche git (lireRef, git show, fichier non suivi, renommage, CLI). */
 describe('L477 — dépôt réel', () => {
-  const qualite = (dir: string, ...args: string[]) => spawnSync(process.execPath, [join(REPO, 'scripts/qualite.mjs'), ...args], { cwd: dir, encoding: 'utf8' });
+  // L1000 : ces tests lancent les vrais outils ; leur délai est compté en mesures (helpers.ts), R6 en faisait 5 et dépassait 30 s sous charge
+  const PAR_MESURE_MS = PAR_MESURE_QUALITE_MS;
+  // L1000 : la CLI et la mesure tournent dans des processus attendus sans bloquer le worker (helpers.ts, lancer)
+  const qualite = (dir: string, ...args: string[]) => qualiteCli(dir, args);
   const git = (dir: string, ...a: string[]) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: dir, encoding: 'utf8' });
   const fonction = (nom: string, n: number, depart = 0) => `export function ${nom}(): number {\n  let x = 0;\n${lignes(n, depart)}\n  return x;\n}\n`;
 
   /** Un projet avec les vrais ESLint, knip, jscpd ; src/gros.ts (1000 lignes) est le fichier à découper, src/cli.ts l'importe. */
-  function projet(avecBase = true) {
+  async function projet(avecBase = true) {
     const dir = tempDir();
     mkdirSync(join(dir, 'src'));
     for (const f of ['eslint.config.mjs', 'knip.json']) cpSync(join(REPO, f), join(dir, f));
@@ -547,7 +550,7 @@ describe('L477 — dépôt réel', () => {
       'src/b.ts': `export const b = (): number => 1;\n${copie}\n`,
     });
     git(dir, 'init', '-q', '-b', 'main');
-    if (avecBase) expect(qualite(dir, '--init').stderr).toBe('');
+    if (avecBase) expect((await qualite(dir, '--init')).stderr).toBe('');
     git(dir, 'add', 'src', '.jscpd.json', 'eslint.config.mjs', 'knip.json', 'package.json', ...(avecBase ? [BASELINE] : []));
     git(dir, 'commit', '-q', '-m', 'départ');
     git(dir, 'switch', '-q', '-c', 'lot');
@@ -559,7 +562,7 @@ describe('L477 — dépôt réel', () => {
     ecrire(dir, { 'src/cli.ts': readFileSync(join(dir, 'src/cli.ts'), 'utf8').replace("import { b }", "import { a2 } from './a2.js';\nimport { b }").replace('console.log(a(), b());', 'console.log(a(), a2(), b());') });
   };
 
-  it('R1 — une fonction qui grossit de 18 à 19 sous la pire du fichier est refusée par la porte sur un dépôt réel', () => {
+  it('R1 — une fonction qui grossit de 18 à 19 sous la pire du fichier est refusée par la porte sur un dépôt réel', { timeout: 2 * PAR_MESURE_MS }, async () => {
     const dir = tempDir();
     mkdirSync(join(dir, 'src'));
     for (const f of ['eslint.config.mjs', 'knip.json']) cpSync(join(REPO, f), join(dir, f));
@@ -569,62 +572,57 @@ describe('L477 — dépôt réel', () => {
     const fn = (nom: string, n: number) => `export function ${nom}(v: number): number {\n  let x = 0;\n${branches(n)}\n  return x;\n}\n`;
     const ecrireFns = (n3: number) => ecrire(dir, { 'src/cli.ts': `import { f1, f2, f3 } from './f.js';\nconsole.log(f1(1), f2(1), f3(1));\n`, 'src/f.ts': `${fn('f1', 30)}${fn('f2', 20)}${fn('f3', n3)}` });
     ecrireFns(18);
-    expect(qualite(dir, '--init').status).toBe(0);
+    expect((await qualite(dir, '--init')).status).toBe(0);
     ecrireFns(19);
-    const r = qualite(dir);
+    const r = await qualite(dir);
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('complexity|total');
   });
 
-  // L1000 : chaque mesure lance ESLint, knip et jscpd, en CPU pur (≈ 1,7 s seule). Sous une charge de 32 à 48 sur 20 cœurs, une mesure prend 10 à 13 s :
-  // R6 en faisait 5 (49 à 58 s, au-delà des 30 s de testTimeout), il en fait 3 (27 à 40 s sur 20 passes). Le temps de ce test ne dépend que du nombre
-  // de mesures : son délai est compté en mesures (20 s chacune, 1,5 fois la pire mesurée), pas relevé pour toute la suite.
-  const PAR_MESURE_MS = 20_000;
-
   // L1000 : la porte avant --migrer, --migrer et la porte après jugent le même arbre de src/ (seule la base change) : une mesure pour les trois, comme la CLI
   // (appliquer avec lireRef) ; le chemin CLI de « --migrer --contre main » sur ce découpage est joué par R14 (fichier neuf non suivi).
-  it('R6 — gros.ts coupé en gros.ts et a2.ts (lignes copiées de gros.ts) : --migrer accepte, la porte est verte ; un a2.ts réécrit est refusé', { timeout: 3 * PAR_MESURE_MS }, () => {
-    const { dir } = projet();
+  it('R6 — gros.ts coupé en gros.ts et a2.ts (lignes copiées de gros.ts) : --migrer accepte, la porte est verte ; un a2.ts réécrit est refusé', { timeout: 3 * PAR_MESURE_MS }, async () => {
+    const { dir } = await projet();
     decoupe(dir);
     const juger = (mode: 'verifier' | 'migrer', mesure: Mesure) => appliquer(dir, mode, mesure, lireRef(dir, 'main'));
-    const coupe = mesurer(dir);
+    const coupe = await mesurerHors(dir);
     expect(juger('verifier', coupe).code).toBe(1);
     expect(juger('migrer', coupe).code).toBe(0);
     expect(juger('verifier', coupe).code).toBe(0);
     ecrire(dir, { 'src/a2.ts': `export function a2(): number {\n  let x = 0;\n${lignes(550, 90000, 'z')}\n  return x;\n}\n` });
-    const refus = juger('verifier', mesurer(dir));
+    const refus = juger('verifier', await mesurerHors(dir));
     expect(refus.code).toBe(1);
     expect(refus.texte).toContain('src/a2.ts');
   });
 
-  it('R14 — fichier neuf non suivi par git : lié, l\'index du lot reste inchangé', () => {
-    const { dir } = projet();
+  it('R14 — fichier neuf non suivi par git : lié, l\'index du lot reste inchangé', { timeout: 2 * PAR_MESURE_MS }, async () => {
+    const { dir } = await projet();
     decoupe(dir);
     const avant = git(dir, 'status', '--porcelain').stdout;
     const index = git(dir, 'ls-files', '-s').stdout;
     expect(git(dir, 'ls-files', '--others', '--exclude-standard').stdout).toContain('src/a2.ts');
-    expect(qualite(dir, '--migrer', '--contre', 'main').status).toBe(0);
+    expect((await qualite(dir, '--migrer', '--contre', 'main')).status).toBe(0);
     expect(git(dir, 'ls-files', '-s').stdout).toBe(index);
     expect(git(dir, 'status', '--porcelain').stdout.replace(` M ${BASELINE}\n`, '')).toBe(avant);
   });
 
-  it('R14 — fichier renommé (git mv) : lié à son ancien chemin', () => {
-    const { dir } = projet();
+  it('R14 — fichier renommé (git mv) : lié à son ancien chemin', { timeout: 2 * PAR_MESURE_MS }, async () => {
+    const { dir } = await projet();
     git(dir, 'mv', 'src/gros.ts', 'src/gros2.ts');
     renameSync(join(dir, 'src/cli.ts'), join(dir, 'src/cli.ts'));
     ecrire(dir, { 'src/cli.ts': readFileSync(join(dir, 'src/cli.ts'), 'utf8').replace('./gros.js', './gros2.js') });
-    expect(qualite(dir, '--migrer', '--contre', 'main').status).toBe(0);
+    expect((await qualite(dir, '--migrer', '--contre', 'main')).status).toBe(0);
     expect(Object.keys(JSON.parse(lire(dir))).some((k) => k.includes('src/gros2.ts'))).toBe(true);
   });
 
-  it('R16 — clone superficiel sans merge-base : code 2, rien n\'est écrit', () => {
-    const { dir } = projet();
+  it('R16 — clone superficiel sans merge-base : code 2, rien n\'est écrit', { timeout: PAR_MESURE_MS }, async () => {
+    const { dir } = await projet();
     const avant = lire(dir);
     git(dir, 'switch', '-q', '--orphan', 'etranger');
     ecrire(dir, { 'x.txt': 'x', [BASELINE]: avant });
     git(dir, 'add', 'x.txt');
     git(dir, 'commit', '-q', '-m', 'sans parenté');
-    const r = qualite(dir, '--migrer', '--contre', 'main');
+    const r = await qualite(dir, '--migrer', '--contre', 'main');
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('main');
     expect(lire(dir)).toBe(avant);
@@ -638,62 +636,62 @@ describe('L477 — dépôt réel', () => {
     writeFileSync(join(bin, 'git'), `#!/bin/sh\ncase "$*" in *'${motif}'*) ${action};; esac\nexec ${vrai} "$@"\n`, { mode: 0o755 });
     return { ...process.env, PATH: `${bin}:${process.env.PATH}` };
   }
-  const migrerAvec = (dir: string, env: NodeJS.ProcessEnv) => spawnSync(process.execPath, [join(REPO, 'scripts/qualite.mjs'), '--migrer', '--contre', 'main'], { cwd: dir, encoding: 'utf8', env });
+  const migrerAvec = (dir: string, env: NodeJS.ProcessEnv) => qualiteCli(dir, ['--migrer', '--contre', 'main'], env);
 
-  it('R16 — git show en échec pour une source : code 2, message nommant le fichier et la référence, base intacte', () => {
-    const { dir } = projet();
+  it('R16 — git show en échec pour une source : code 2, message nommant le fichier et la référence, base intacte', { timeout: 2 * PAR_MESURE_MS }, async () => {
+    const { dir } = await projet();
     decoupe(dir);
     const avant = lire(dir);
-    const r = migrerAvec(dir, gitQuiEchoue(':src/'));
+    const r = await migrerAvec(dir, gitQuiEchoue(':src/'));
     expect(r.status).toBe(2);
     expect(r.stderr).toMatch(/le contenu de src\/\S+ au point de départ main est illisible/);
     expect(r.stderr).not.toContain('fichier neuf');
     expect(lire(dir)).toBe(avant);
   });
 
-  it('R16 — l\'arbre du départ illisible (ls-tree en échec) : code 2 nommant le fichier et la référence, jamais un fichier du départ pris pour neuf', () => {
-    const { dir } = projet();
+  it('R16 — l\'arbre du départ illisible (ls-tree en échec) : code 2 nommant le fichier et la référence, jamais un fichier du départ pris pour neuf', { timeout: 2 * PAR_MESURE_MS }, async () => {
+    const { dir } = await projet();
     decoupe(dir);
     const avant = lire(dir);
-    const r = migrerAvec(dir, gitQuiEchoue('ls-tree -z'));
+    const r = await migrerAvec(dir, gitQuiEchoue('ls-tree -z'));
     expect(r.status).toBe(2);
     expect(r.stderr).toMatch(/src\/\S+ au point de départ main est illisible/);
     expect(r.stderr).not.toContain('fichier neuf');
     expect(lire(dir)).toBe(avant);
   });
 
-  it('R16 — git absent ou délai dépassé : code 2, aucun fichier neuf refusé', () => {
-    const { dir } = projet();
+  it('R16 — git absent ou délai dépassé : code 2, aucun fichier neuf refusé', { timeout: 2 * PAR_MESURE_MS }, async () => {
+    const { dir } = await projet();
     decoupe(dir);
     const avant = lire(dir);
     // git absent : le merge-base échoue avant toute lecture de fichier, le message nomme la référence
-    const absent = migrerAvec(dir, { ...process.env, PATH: '/nonexistent' });
+    const absent = await migrerAvec(dir, { ...process.env, PATH: '/nonexistent' });
     expect(absent.status).toBe(2);
     expect(absent.stderr).toContain('« main »');
     expect(absent.stderr).not.toContain('Cannot read properties');
     expect(absent.stderr).not.toContain('fichier neuf');
     // git bloqué sur le contenu d'une source : le délai (QUALITE_GIT_DELAI_MS, 60 s par défaut) le coupe, le message nomme le fichier et la référence
-    const bloque = migrerAvec(dir, { ...gitQuiEchoue(':src/', 'sleep 20'), QUALITE_GIT_DELAI_MS: '300' });
+    const bloque = await migrerAvec(dir, { ...gitQuiEchoue(':src/', 'sleep 20'), QUALITE_GIT_DELAI_MS: '300' });
     expect(bloque.status).toBe(2);
     expect(bloque.stderr).toMatch(/le contenu de src\/\S+ au point de départ main est illisible/);
     expect(bloque.stderr).not.toContain('fichier neuf');
     expect(lire(dir)).toBe(avant);
   });
 
-  it('R17 — --migrer sans qualite-baseline.json au départ (lot qui amorce la base avec --init) : code 1, la base n\'est pas touchée', () => {
-    const { dir } = projet(false);
-    expect(qualite(dir, '--init', '--contre', 'main').status).toBe(0);
+  it('R17 — --migrer sans qualite-baseline.json au départ (lot qui amorce la base avec --init) : code 1, la base n\'est pas touchée', { timeout: 2 * PAR_MESURE_MS }, async () => {
+    const { dir } = await projet(false);
+    expect((await qualite(dir, '--init', '--contre', 'main')).status).toBe(0);
     const base = lire(dir);
     decoupe(dir);
-    const r = qualite(dir, '--migrer', '--contre', 'main');
+    const r = await qualite(dir, '--migrer', '--contre', 'main');
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('--init');
     expect(lire(dir)).toBe(base);
     expect(existsSync(join(dir, BASELINE))).toBe(true);
   });
 
-  it('R13 — lireRef rend le contenu d\'un fichier du départ, null pour un fichier absent', () => {
-    const { dir } = projet();
+  it('R13 — lireRef rend le contenu d\'un fichier du départ, null pour un fichier absent', { timeout: PAR_MESURE_MS }, async () => {
+    const { dir } = await projet();
     expect(lireRef(dir, 'main').contenu?.('src/b.ts')).toContain('export const b');
     expect(lireRef(dir, 'main').contenu?.('src/jamais.ts')).toBeNull();
   });

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { appliquer, BASELINE, comparer, lireDirectives, lireEslint, lireJscpd, lireKnip, lireRef } from '../scripts/qualite.mjs';
-import { cleanupTempDirs, tempDir } from './helpers.js';
+import { cleanupTempDirs, mesurerHors, PAR_MESURE_QUALITE_MS, qualiteCli, tempDir } from './helpers.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 afterAll(cleanupTempDirs);
@@ -182,7 +182,7 @@ describe('L462 — la base ne peut pas remonter par rapport au point de départ 
     expect(() => lireRef(dir, 'inconnue')).toThrow(/introuvable/);
   });
 
-  it('R9 — le CLI avec --contre échoue (code 1) quand la base du lot dépasse celle du départ', () => {
+  it('R9 — le CLI avec --contre échoue (code 1) quand la base du lot dépasse celle du départ', { timeout: 3 * PAR_MESURE_QUALITE_MS }, async () => {
     const dir = tempDir();
     const git = (...a: string[]) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: dir, encoding: 'utf8' });
     git('init', '-q', '-b', 'main');
@@ -200,14 +200,14 @@ describe('L462 — la base ne peut pas remonter par rapport au point de départ 
     git('switch', '-q', '-c', 'lot');
     // src/cli.ts est une entrée de knip : c'est un fichier que personne n'importe qui est du code mort
     writeFileSync(join(dir, 'src/mort.ts'), `${corps}\nexport const mort = 1;\n`);
-    const qualite = (...args: string[]) => spawnSync(process.execPath, [join(REPO, 'scripts/qualite.mjs'), ...args], { cwd: dir, encoding: 'utf8' });
-    const d = qualite('--contre', 'main');
+    const qualite = (...args: string[]) => qualiteCli(dir, args);
+    const d = await qualite('--contre', 'main');
     expect(d.stderr).toContain('knip|src/mort.ts|files');
     expect(d.status).toBe(1);
     // la « réparation » : réécrire la base à la mesure du lot
     rmSync(join(dir, BASELINE));
-    expect(qualite('--init').status).toBe(0);
-    const triche = qualite('--contre', 'main');
+    expect((await qualite('--init')).status).toBe(0);
+    const triche = await qualite('--contre', 'main');
     expect(triche.status).toBe(1);
     expect(triche.stderr).toContain('remonte');
   });
@@ -228,40 +228,44 @@ describe('L462 — parcours réel dans un dépôt jetable (vrais ESLint, knip, j
     writeFileSync(join(dir, 'src/gros.ts'), gros(450));
     return dir;
   }
-  const qualite = (dir: string, ...args: string[]) => spawnSync(process.execPath, [join(REPO, 'scripts/qualite.mjs'), ...args], { cwd: dir, encoding: 'utf8' });
+  // L1000 : la CLI et la mesure tournent dans des processus attendus sans bloquer le worker (helpers.ts, lancer)
+  const qualite = (dir: string, ...args: string[]) => qualiteCli(dir, args);
 
-  it('R8 — un fichier de 452 lignes est figé par --init, passe ensuite, échoue s\'il grossit, et passe s\'il maigrit', () => {
+  // L1000 : chaque mesure lance les vrais outils (délai compté en mesures, helpers.ts). R8 en faisait 6 pour 3 arbres de src/ (450, 500 et 410 lignes) et
+  // dépassait 30 s sous charge : une mesure par arbre, jugée par appliquer comme la CLI ; la CLI joue la porte qui refuse (code et message sur stderr).
+  it('R8 — un fichier de 452 lignes est figé par --init, passe ensuite, échoue s\'il grossit, et passe s\'il maigrit', { timeout: 3 * PAR_MESURE_QUALITE_MS }, async () => {
     const dir = projet();
-    expect(qualite(dir).status).toBe(2);
-    const init = qualite(dir, '--init');
-    expect(init.status).toBe(0);
+    const m450 = await mesurerHors(dir);
+    expect(appliquer(dir, 'verifier', m450).code).toBe(2);
+    expect(appliquer(dir, 'init', m450).code).toBe(0);
     const base = JSON.parse(readFileSync(join(dir, BASELINE), 'utf8'));
     expect(base['eslint|src/gros.ts|max-lines']).toBe(1);
     expect(base['eslint|src/gros.ts|max-lines|total']).toBeGreaterThan(400);
-    expect(qualite(dir).status).toBe(0);
+    expect(appliquer(dir, 'verifier', m450).code).toBe(0);
 
     writeFileSync(join(dir, 'src/gros.ts'), gros(500));
-    const pire = qualite(dir);
+    const pire = await qualite(dir);
     expect(pire.status).toBe(1);
     expect(pire.stderr).toContain('src/gros.ts|max-lines|total');
 
     writeFileSync(join(dir, 'src/gros.ts'), gros(410));
-    expect(qualite(dir).status).toBe(0);
-    expect(qualite(dir, '--ecrire').status).toBe(0);
+    const m410 = await mesurerHors(dir);
+    expect(appliquer(dir, 'verifier', m410).code).toBe(0);
+    expect(appliquer(dir, 'ecrire', m410).code).toBe(0);
     expect(JSON.parse(readFileSync(join(dir, BASELINE), 'utf8'))['eslint|src/gros.ts|max-lines|total']).toBeLessThan(base['eslint|src/gros.ts|max-lines|total']);
   });
 
-  it('R8 — un export jamais importé (code mort pour knip) est détecté puis refusé, et un outil qui plante ne passe pas pour « zéro défaut »', () => {
+  it('R8 — un export jamais importé (code mort pour knip) est détecté puis refusé, et un outil qui plante ne passe pas pour « zéro défaut »', { timeout: 3 * PAR_MESURE_QUALITE_MS }, async () => {
     const dir = projet();
     writeFileSync(join(dir, 'src/gros.ts'), gros(3));
-    expect(qualite(dir, '--init').status).toBe(0);
+    expect((await qualite(dir, '--init')).status).toBe(0);
     writeFileSync(join(dir, 'src/gros.ts'), `${gros(3)}export const mort = 1;\n`);
-    const r = qualite(dir);
+    const r = await qualite(dir);
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('knip|src/gros.ts|exports');
 
     writeFileSync(join(dir, 'eslint.config.mjs'), 'export default [{ rules: { "pas-une-regle": "error" } }, ];\nthrow new Error("config cassée");\n');
-    const casse = qualite(dir);
+    const casse = await qualite(dir);
     expect(casse.status).toBe(2);
     expect(casse.stderr).toContain('eslint');
     expect(existsSync(join(dir, 'src'))).toBe(true);
@@ -329,10 +333,10 @@ describe('L462 — le cliquet ne se contourne ni par une directive ni par un seu
     expect(r.texte).toContain('eslint.config.mjs (supprimé)');
   });
 
-  it('R11 — parcours réel : un eslint.config.js aux seuils relevés, ajouté à côté du .mjs, ne fait pas sortir la porte à 0 sur un code qui grossit', () => {
+  it('R11 — parcours réel : un eslint.config.js aux seuils relevés, ajouté à côté du .mjs, ne fait pas sortir la porte à 0 sur un code qui grossit', { timeout: 3 * PAR_MESURE_QUALITE_MS }, async () => {
     const dir = tempDir();
     const git = (...a: string[]) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: dir, encoding: 'utf8' });
-    const qualite = (...args: string[]) => spawnSync(process.execPath, [join(REPO, 'scripts/qualite.mjs'), ...args], { cwd: dir, encoding: 'utf8' });
+    const qualite = (...args: string[]) => qualiteCli(dir, args);
     const gros = (n: number) => `export function f(): number {\n  let x = 0;\n${Array.from({ length: n }, (_, i) => `  x += ${i};`).join('\n')}\n  return x;\n}\n`;
     git('init', '-q', '-b', 'main');
     mkdirSync(join(dir, 'src'));
@@ -342,15 +346,15 @@ describe('L462 — le cliquet ne se contourne ni par une directive ni par un seu
     writeFileSync(join(dir, 'package.json'), '{"name":"p","type":"module"}\n');
     writeFileSync(join(dir, 'src/cli.ts'), "import { f } from './gros.js';\nconsole.log(f());\n");
     writeFileSync(join(dir, 'src/gros.ts'), gros(450));
-    expect(qualite('--init').status).toBe(0);
+    expect((await qualite('--init')).status).toBe(0);
     git('add', 'src', '.jscpd.json', 'eslint.config.mjs', 'knip.json', 'package.json', BASELINE);
     git('commit', '-q', '-m', 'départ');
     git('switch', '-q', '-c', 'lot');
     writeFileSync(join(dir, 'src/gros.ts'), gros(900));
-    expect(qualite('--contre', 'main').status).toBe(1);
+    expect((await qualite('--contre', 'main')).status).toBe(1);
     // la triche : ESLint 9 charge eslint.config.js avant eslint.config.mjs ; sans le refus, la mesure retombe à zéro
     writeFileSync(join(dir, 'eslint.config.js'), "export default [{ files: ['src/**/*.ts'], rules: {} }];\n");
-    const r = qualite('--contre', 'main');
+    const r = await qualite('--contre', 'main');
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('eslint.config.js (nouveau)');
   });
@@ -372,7 +376,7 @@ describe('L462 — le cliquet ne se contourne ni par une directive ni par un seu
     expect(comparer(m, lireDirectives(dir, perimetres)).pires.map((p) => p.cle)).toEqual(['directive|src/b.ts|eslint-disable']);
   });
 
-  it('R11 — en dépôt réel, les périmètres sont ceux des outils : une directive dans test/ ou dans un fichier que .jscpd.json ignore n\'est pas comptée pour ESLint ni jscpd', () => {
+  it('R11 — en dépôt réel, les périmètres sont ceux des outils : une directive dans test/ ou dans un fichier que .jscpd.json ignore n\'est pas comptée pour ESLint ni jscpd', { timeout: PAR_MESURE_QUALITE_MS }, async () => {
     const dir = tempDir();
     mkdirSync(join(dir, 'src'));
     mkdirSync(join(dir, 'test'));
@@ -385,8 +389,8 @@ describe('L462 — le cliquet ne se contourne ni par une directive ni par un seu
     writeFileSync(join(dir, 'src/cli.ts'), `import { f } from './gros.js';\n// jscpd:ignore-start\nconsole.log(f());\n// jscpd:ignore-end\n${corps}\n`);
     writeFileSync(join(dir, 'src/gros.ts'), '/** @public */\nexport const f = (): number => 1;\n');
     writeFileSync(join(dir, 'test/x.test.ts'), '/* eslint-disable */\n// jscpd:ignore-start\n/** @internal */\nexport const t = 1;\n');
-    const qualite = (...args: string[]) => spawnSync(process.execPath, [join(REPO, 'scripts/qualite.mjs'), ...args], { cwd: dir, encoding: 'utf8' });
-    expect(qualite('--init').status).toBe(0);
+    const qualite = (...args: string[]) => qualiteCli(dir, args);
+    expect((await qualite('--init')).status).toBe(0);
     const base = JSON.parse(readFileSync(join(dir, BASELINE), 'utf8'));
     const directives = Object.keys(base).filter((k) => k.startsWith('directive|'));
     expect(directives).toEqual(['directive|src/cli.ts|jscpd-ignore', 'directive|src/gros.ts|knip-tag', 'directive|test/x.test.ts|knip-tag']);
@@ -402,7 +406,7 @@ describe('L462 — le cliquet ne se contourne ni par une directive ni par un seu
     expect(lire(dir)).toEqual({ a: 9 });
   });
 
-  it('R11 — parcours réel : un /* eslint-disable */ ajouté en tête d\'un fichier trop gros ne fait plus baisser la mesure', () => {
+  it('R11 — parcours réel : un /* eslint-disable */ ajouté en tête d\'un fichier trop gros ne fait plus baisser la mesure', { timeout: 2 * PAR_MESURE_QUALITE_MS }, async () => {
     const dir = tempDir();
     mkdirSync(join(dir, 'src'));
     for (const f of ['eslint.config.mjs', 'knip.json']) cpSync(join(REPO, f), join(dir, f));
@@ -413,10 +417,10 @@ describe('L462 — le cliquet ne se contourne ni par une directive ni par un seu
     const gros = (tete: string) => `${tete}export function f(): number {\n  let x = 0;\n${corps}\n  return x;\n}\n`;
     writeFileSync(join(dir, 'src/cli.ts'), "import { f } from './gros.js';\nconsole.log(f());\n");
     writeFileSync(join(dir, 'src/gros.ts'), gros(''));
-    const qualite = (...args: string[]) => spawnSync(process.execPath, [join(REPO, 'scripts/qualite.mjs'), ...args], { cwd: dir, encoding: 'utf8' });
-    expect(qualite('--init').status).toBe(0);
+    const qualite = (...args: string[]) => qualiteCli(dir, args);
+    expect((await qualite('--init')).status).toBe(0);
     writeFileSync(join(dir, 'src/gros.ts'), gros('/* eslint-disable */\n'));
-    const r = qualite();
+    const r = await qualite();
     expect(r.status).toBe(1);
     expect(r.stderr).toMatch(/directive\|src\/gros\.ts\|eslint-disable|eslint\|src\/gros\.ts\|analyse/);
   });

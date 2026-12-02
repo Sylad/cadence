@@ -1,4 +1,4 @@
-import { afterAll, vi } from 'vitest';
+import { afterAll, afterEach, vi } from 'vitest';
 import { cleanupTempDirs, delaiSousCharge, tempDir } from './helpers.js';
 import { retirerVariablesSession } from './variables-session.js';
 
@@ -12,6 +12,12 @@ retirerVariablesSession();
 // (jusqu'à 4, lus au début de chaque fichier). Le 23-11, à 65-79 pour 32 cœurs, L563 R13 dépassait 30 s dans la porte, vert rejoué seul.
 // Ici et non dans vitest.config.ts : la config de vitest est gardée par le cliquet de qualité (knip la lit), un lot ne la change pas.
 vi.setConfig({ testTimeout: delaiSousCharge(30_000), hookTimeout: delaiSousCharge(30_000) });
+
+// L1000 : le runner de vitest (3 comme 4) ne rend pas la main aux macrotâches entre deux tests synchrones ; la réponse à son appel « onTaskUpdate »
+// (délai de 60 s, armé dans le worker) n'est lue qu'au premier retour à la boucle d'événements. Une suite de tests synchrones de plus de
+// 60 s en tout (les vrais ESLint, knip et jscpd de qualite-l462 sous charge) le faisait expirer : « Timeout calling "onTaskUpdate" », erreur
+// non gérée qui rougit la porte sans nommer de test. Rendre la main après chaque test borne l'attente à la durée d'un seul test.
+afterEach(() => new Promise<void>((fini) => setImmediate(fini)));
 
 // Les dossiers créés par tempDir() ne survivent pas à leur fichier de test (L45).
 afterAll(cleanupTempDirs);

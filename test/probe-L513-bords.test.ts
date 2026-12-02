@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { PACK_SANS_PREPARE } from './npm-pack.js';
 
 // probe(L513) : bords du lot agents-design-jetons-grille-tics, hors test/agents-design-jetons-grille-tics.test.ts
 const root = join(__dirname, '..');
@@ -23,7 +24,7 @@ describe('R12 — NOTICE et attribution', () => {
     expect(notice).not.toMatch(/request of lot/i);
   });
   it('R12 — NOTICE est dans le paquet npm (npm pack --dry-run)', () => {
-    const r = spawnSync('npm', ['pack', '--dry-run', '--ignore-scripts'], { cwd: root, encoding: 'utf8' });
+    const r = spawnSync('npm', PACK_SANS_PREPARE, { cwd: root, encoding: 'utf8' });
     expect(r.stdout + r.stderr).toMatch(/NOTICE/);
   });
   it('R12 — NOTICE n’apparaît qu’une fois dans files de package.json', () => {

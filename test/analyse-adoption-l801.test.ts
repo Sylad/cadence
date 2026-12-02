@@ -7,7 +7,7 @@ import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from '
 import { dirname, join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { lireDirectives, main, SCRIPT } from '../scripts/analyse.mjs';
-import { cleanupTempDirs, tempDir } from './helpers.js';
+import { cleanupTempDirs, lancer, tempDir } from './helpers.js';
 
 afterAll(cleanupTempDirs);
 
@@ -170,12 +170,14 @@ exec ${JSON.stringify(vraiNpx)} "$@"
 }
 
 describe('L801 r2 M1\' — la recette TypeScript de docs/analyse.md passe sa porte, dans un lot ordinaire d\'un projet sans plan natif', () => {
-  it('npm i -D, config, clé analyse:, --init, commit avec la ligne d\'adoption, puis la commande de la porte : code 0, bases neuves dites', { timeout: 300_000 }, () => {
+  it('npm i -D, config, clé analyse:, --init, commit avec la ligne d\'adoption, puis la commande de la porte : code 0, bases neuves dites', { timeout: 300_000 }, async () => {
     const blocs = recette();
     expect(blocs.map(([l]) => l)).toEqual(['sh', 'js', 'yaml', 'sh']);
     const r = tempDir();
     const env = { ...process.env, PATH: `${fauxNpm()}:${process.env.PATH}`, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
-    const sh = (texte: string) => spawnSync('bash', ['-e', '-o', 'pipefail', '-c', texte], { cwd: r, encoding: 'utf8', env });
+    // L1000 : attendu sans bloquer le worker (helpers.ts, lancer) : ce test dure plus de 60 s sous charge, et un bloc synchrone aussi long fait
+    // expirer l'appel « onTaskUpdate » de vitest (erreur non gérée qui rougit la porte sans nommer de test)
+    const sh = (texte: string) => lancer('bash', ['-e', '-o', 'pipefail', '-c', texte], { cwd: r, env });
     // le projet avant l'adoption : du TypeScript avec une erreur de type et une violation ESLint, un plan tenu par un autre outil
     git(r, 'init', '-q', '-b', 'main');
     mkdirSync(join(r, 'src'));
@@ -188,11 +190,11 @@ describe('L801 r2 M1\' — la recette TypeScript de docs/analyse.md passe sa por
     git(r, 'checkout', '-qb', 'cadence/run-20261121-adoption');
     // la recette, bloc par bloc, telle qu'écrite
     const [[, installer], [, config], [, cle], [, figer]] = blocs;
-    const i = sh(installer);
+    const i = await sh(installer);
     expect(i.status, i.stderr).toBe(0);
     writeFileSync(join(r, /^\/\/ (\S+)\n/.exec(config)![1]), config);
     writeFileSync(join(r, 'cadence.yaml'), `${readFileSync(join(r, 'cadence.yaml'), 'utf8')}${cle}`);
-    const f = sh(figer);
+    const f = await sh(figer);
     expect(f.status, `${f.stdout}\n${f.stderr}`).toBe(0);
     // le lot a touché le manifeste et son verrou, et la porte (dernière commande du bloc) le laisse passer en disant les deux bases neuves
     expect(git(r, 'diff', '--name-only', 'main', 'HEAD').split('\n').sort()).toEqual(['.cadence/analyse/eslint.json', '.cadence/analyse/tsc.json', 'cadence.yaml', 'eslint.config.mjs', 'package-lock.json', 'package.json']);
@@ -203,19 +205,19 @@ describe('L801 r2 M1\' — la recette TypeScript de docs/analyse.md passe sa por
     // la même recette sans la ligne d'adoption : refusée, et le refus dit la ligne à écrire
     const adopte = git(r, 'rev-parse', 'HEAD');
     git(r, 'commit', '-q', '--amend', '-m', 'chore: adopt eslint and tsc');
-    const sans = sh('npx cadence analyse --contre main');
+    const sans = await sh('npx cadence analyse --contre main');
     expect(sans.status).toBe(1);
     expect(sans.stderr).toContain('« Analyse-adoption: eslint, tsc » dans le message d\'un commit du lot');
     // le lot suivant ajoute une dépendance : package.json n'est pas une config figée, il passe ; une erreur de type de plus, non
     git(r, 'reset', '-q', '--hard', adopte); git(r, 'checkout', '-q', 'main'); git(r, 'merge', '-q', '--ff-only', adopte); git(r, 'checkout', '-qb', 'cadence/run-20261122-suite');
     writeFileSync(join(r, 'package.json'), readFileSync(join(r, 'package.json'), 'utf8').replace('"devDependencies": {', '"dependencies": { "yaml": "^2.0.0" },\n  "devDependencies": {'));
     git(r, 'commit', '-qam', 'feat: une dépendance');
-    const suite = sh('npx cadence analyse --contre main');
+    const suite = await sh('npx cadence analyse --contre main');
     expect(suite.status, `${suite.stdout}\n${suite.stderr}`).toBe(0);
     expect(suite.stdout).not.toContain('ligne de base neuve');
     writeFileSync(join(r, 'src/b.ts'), 'export const b: string = 1;\n');
     git(r, 'add', '-A');
-    const pire = sh('npx cadence analyse --contre main --outil tsc');
+    const pire = await sh('npx cadence analyse --contre main --outil tsc');
     expect(pire.status).toBe(1);
     expect(pire.stderr).toContain('src/b.ts|TS2322 : 0 → 1');
     execFileSync('rm', [join(r, 'src/b.ts')]); git(r, 'add', '-A');
@@ -226,17 +228,17 @@ describe('L801 r2 M1\' — la recette TypeScript de docs/analyse.md passe sa por
     writeFileSync(join(r, 'scripts/x.ts'), 'export const x = 1;\n');
     writeFileSync(join(r, 'tsconfig.json'), readFileSync(join(r, 'tsconfig.json'), 'utf8').replace('"include": ["src"]', '"include": ["src", "scripts"]'));
     git(r, 'add', '-A'); git(r, 'commit', '-qm', 'feat: scripts typés');
-    const fige = sh('npx cadence analyse --contre main');
+    const fige = await sh('npx cadence analyse --contre main');
     expect(fige.status).toBe(1);
     expect(fige.stderr).toContain('tsconfig.json (modifié) diffère(nt) de main');
     expect(fige.stderr).toContain('ce dépôt n\'a pas de plan natif : la config d\'un outil s\'y change par la ligne « Analyse-config: tsc »');
     git(r, 'commit', '-q', '--amend', '-m', 'feat: scripts typés', '-m', 'Analyse-config: tsc');
-    const declare = sh('npx cadence analyse --contre main');
+    const declare = await sh('npx cadence analyse --contre main');
     expect(declare.status, `${declare.stdout}\n${declare.stderr}`).toBe(0);
     expect(declare.stdout).toMatch(/^analyse : config changée : tsc — tsconfig\.json \(modifié\) — changement déclaré par le commit [0-9a-f]{7,} \(Analyse-config: tsc\)$/m);
     writeFileSync(join(r, 'scripts/y.ts'), 'export const y: string = 2;\n');
     git(r, 'add', '-A');
-    const juge = sh('npx cadence analyse --contre main --outil tsc');
+    const juge = await sh('npx cadence analyse --contre main --outil tsc');
     expect(juge.status).toBe(1);
     expect(juge.stderr).toContain('scripts/y.ts|TS2322 : 0 → 1');
 
@@ -245,16 +247,16 @@ describe('L801 r2 M1\' — la recette TypeScript de docs/analyse.md passe sa por
     git(r, 'reset', '-q', '--hard', adopte); git(r, 'checkout', '-q', 'main'); git(r, 'reset', '-q', '--hard', 'HEAD~1'); git(r, 'checkout', '-q', 'cadence/run-20261121-adoption');
     writeFileSync(join(r, '.cadence/analyse/tsc.json'), JSON.stringify({ 'src/a.ts|TS2322': 40, 'src/futur.ts|TS2322': 30 }));
     git(r, 'commit', '-qam', 'chore: de la place');
-    const gonflee = sh('npx cadence analyse --contre main');
+    const gonflee = await sh('npx cadence analyse --contre main');
     expect(gonflee.status).toBe(1);
     expect(gonflee.stderr).toContain('tsc (.cadence/analyse/tsc.json) : ligne de base neuve (absente de main');
     expect(gonflee.stderr).toContain('src/a.ts|TS2322 : 40 → 1');
     expect(gonflee.stderr).toContain('src/futur.ts|TS2322 : 30 → 0');
     expect(gonflee.stdout).toContain('eslint (.cadence/analyse/eslint.json) : rien n\'empire');
-    expect(sh('npx cadence analyse --init --outil tsc --contre main').status).toBe(0);
+    expect((await sh('npx cadence analyse --init --outil tsc --contre main')).status).toBe(0);
     expect(JSON.parse(readFileSync(join(r, '.cadence/analyse/tsc.json'), 'utf8'))).toEqual({ 'src/a.ts|TS2322': 1 });
     git(r, 'commit', '-qam', 'chore: la mesure');
-    expect(sh('npx cadence analyse --contre main').status).toBe(0);
+    expect((await sh('npx cadence analyse --contre main')).status).toBe(0);
   });
 });
 

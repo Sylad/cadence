@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { PACK_SANS_PREPARE } from './npm-pack.js';
 
 // 2.0.1 publiée sans v2/briefs/bras-A.md : tout cadence run en mode léger plantait chez un utilisateur npm.
 // Ce que cadence run lit à l'exécution doit être dans le paquet, et la mise en service doit compiler v2/ comme prepare.
@@ -10,7 +11,7 @@ const lire = (f: string) => readFileSync(join(root, f), 'utf8');
 
 describe('paquet : tout ce que cadence run lit est publié', () => {
   const publies = (): string[] => {
-    const sortie = execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    const sortie = execFileSync('npm', [...PACK_SANS_PREPARE, '--json'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
     const j = JSON.parse(sortie) as { files: { path: string }[] }[] | Record<string, { files: { path: string }[] }>; // npm 10 : un tableau ; npm 11 : un objet par paquet
     return (Array.isArray(j) ? j[0] : Object.values(j)[0]).files.map((f) => f.path);
   };

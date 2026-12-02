@@ -4247,9 +4247,10 @@ lots:
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L691 (tests instables sous charge, même famille) — titre d'origine : Tests instables sous la charge de la suite complète en clone neuf : ressources-titre-bords-l671 R1 (rapport de croissance) et porte-mod R5 (mod cadence-hud, 120 s), rouges une fois chacun aux releases 2.0.1/2.0.2, verts seuls" }
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L843 (tests à l'horloge murale rougissent sous charge, même cause) — titre d'origine : (D-33, étude docs/etudes/2026-11-25-temps-lot-prod-et-tests.md §5 P4) Garde contre les tests à l'horloge murale : le cliquet d'analyse refuse dans un test neuf un performance.now()/Date.now() comparé à une borne absolue ; reprise des 13 tests cadence cités. Mesure : rouges « charge » par semaine → 0" }
     started: 2026-12-02
-    review: { date: 2026-12-02, verdict: "non conforme (1 correction) — tmp/lead/revue-L812.md : le plancher de 4 workers sous la charge visée peut dépasser la limite de 30 min de la porte (PORTE_MS, GATE_TIMEOUT_MS ; mesure du 25-11 : 33 min à 4 workers, charge 72-76) ; mineur : part de la machine calculée à 3 endroits", commit: null }
+    review: { date: 2026-12-02, verdict: "02-12 11 h 51 : 2e revue conforme après 1 correctif (349af677, 02f2a987 ; constats de la 1re revue corrigés, contre-épreuve rouge ; reste : docs/v2/2026-11-09-cadence-run.md:165 dit BASH_MAX_TIMEOUT_MS 30 min, le code pose 120 min → L812/t2 ; note : le délai selon la charge de verify --gate n'est couvert par aucun test ; tmp/lead/revue-L812-2.md).", commit: 02f2a9879d0b51718467d12b7e3239a81a78485b }
     tasks:
       - { id: t1, title: "Suite de L812 : porte sous charge — plancher de workers et limite de 30 min (PORTE_MS, GATE_TIMEOUT_MS) cohérents, test qui les compare ; un seul calcul de la part de la machine (src/porte/workers.ts, scripts/rejeu-rouges.mjs, scripts/workers-charge.mjs) ; tmp/lead/revue-L812.md", status: done }
+      - { id: t2, title: "Doc : docs/v2/2026-11-09-cadence-run.md:165 dit BASH_MAX_TIMEOUT_MS = 30 min, le code pose 120 min (4 × PORTE_MS) — revue-L812-2.md", status: todo }
   - id: L813
     title: "Banc : critère écrit avant le passage (idée reprise d'ECC, banc du 23-11, bilans/2026-11-23/banc-ECC.md du dossier parent). Chaque banc qui juge un mécanisme a une fiche pré-enregistrée (hypothèse, seuil, nombre de répétitions) avant d'être joué, et un verdict « non concluant : il faudrait N paires » calculé depuis bruitParBanc quand l'effet est sous le détectable. Aujourd'hui ni pré-enregistrement ni effet détectable (vérifié par grep). Mesure : décisions de mécanisme renversées ensuite (cible 0)."
     status: dropped
@@ -5800,6 +5801,11 @@ lots:
     title: "cadence sondes à 390 px : 0 contrôle balayé sur claude-code-codex (code 4) — la passe se dit faite sans rien mesurer (QA L84-L85, 02-12, tmp/lead/qa-codex-L84-L85.md, tmp/qa-L84-L85/). Mesure : à 390, au moins les contrôles visibles de l'en-tête et du menu sont balayés, ou la passe est marquée partielle (code 3)"
     status: todo
     estimate: 0.25
+    created: 2026-12-02
+  - id: L1007
+    title: "Commit de plan d'un run : le sujet nomme le lot (« plan: L812 terminé ») quand seule une sous-tâche est passée à done — fait croire le lot clos (vécu 02-12, 435ab3bd ; cause touchedLots, src/cli/attente-commit.ts:38). Mesure : sujet « plan: L812/t1 terminé » dans ce cas, test"
+    status: todo
+    estimate: 0.1
     created: 2026-12-02
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }

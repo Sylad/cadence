@@ -5857,7 +5857,7 @@ lots:
     estimate: 1
     created: 2026-12-02
     started: 2026-12-02
-    review: { date: 2026-12-02, verdict: "non conforme r1 — majeur : coupure CDP après /json/version non rattrapée (vitesse-cdp.mjs:473, vitesse.mjs:285), code 1 lu comme budget dépassé ; 3 mineurs (close WebSocket, qa.expectations, sans-tête par UA seul). Correction lancée sur dark-blue (tmp/lead/revue-cadence-L1013.md)", commit: 3d9d116f6310fce1808fb45774270d2199ed71ee }
+    review: { date: 2026-12-02, verdict: "conforme r2 — code 2 sur Chrome perdu (test rouge sans le correctif, 5/35), close WebSocket, qa.expectations partagé, sans-tête à deux signaux ; 6f891283 justifié (sleep uutils) ; 42 ciblés, tsc 0 (tmp/lead/revue-cadence-L1013-r2.md)", commit: 6f89128378be68c5975b9c315ddf0f767456cf0a }
   - id: L1014
     title: "Banc : bras témoin « Claude Code vanilla » face à cadence run (D-55 parent, 02-12) — claude -p seul, sans plugin ni skill, CLAUDE.md court, sur la même SÉQUENCE de lots d'un projet ; mesure des 5 besoins (demandes tenues, références lues, régressions, cohérence, sérieux) ; toute partie de cadence que le vanilla égale sur son besoin devient candidate au retrait"
     status: todo

@@ -7,7 +7,7 @@ import { RafError } from '../plan.js';
 import { issueLines } from '../issues.js';
 import { configSet } from '../config-set.js';
 import { movePriority } from '../priority.js';
-import { findProjects, isProject, leadTour, leadTourEntries, readDepth, tourCiLines, tourFreeLine, tourLine, tourNoTestLines, tourSettingsLines, tourStaleBranchLines, tourUnpublishedLines, tourWorktreeLines } from '../lead.js';
+import { findProjects, isProject, leadTour, leadTourEntries, readDepth, tourCiLines, tourFreeLines, tourLine, tourNoTestLines, tourSettingsLines, tourStaleBranchLines, tourUnpublishedLines, tourWorktreeLines } from '../lead.js';
 import { tourMemoryLines } from '../memory-index.js';
 import { localOverdueLines } from '../local-task.js';
 import { longDuration } from '../duree.js';
@@ -87,8 +87,7 @@ function leadHold(rest: string[], ttl: string | undefined, io: Io, today: Day): 
     const { cap, setting } = shownCap(io.env);
     const { line, free } = slotsLine(cap, io.now(), setting);
     io.out(line);
-    const ready = tourFreeLine(leadTour(resolve(io.cwd), today));
-    if (ready) io.out(ready);
+    for (const l of tourFreeLines(leadTour(resolve(io.cwd), today))) io.out(l); // L1018 : et le lot en tête qui attend, à lancer dans le créneau rendu
     if (free > 0) io.out(`⚠ ${free} ${free === 1 ? 'créneau libre' : 'créneaux libres'} sur ${cap} : lancer un lot prêt ou une session, un créneau vide ne sert à rien`);
     return 0;
   }
@@ -175,8 +174,8 @@ export function cmdLead(c: EarlyCtx): number {
     const { cap, setting } = shownCap(io.env);
     io.out(slotsLine(cap, io.now(), setting).line);
     // en face des créneaux libres, les lots prêts dont aucune ressource n'est prise (L252)
-    const free = tourFreeLine(rows);
-    if (free) io.out(free);
+    // … et les lots en tête des tirables qui attendent depuis plus d'un jour (L1018) : validés par l'humain ou leur événement apres: passé
+    for (const l of tourFreeLines(rows)) io.out(l);
     // une session du lead dont le TTL est échu (L278) : rien ne l'arrête, le tour la signale (hors --json, comme les créneaux)
     // … et une tâche locale (L519) au-delà de son délai : le dépôt reste verrouillé, le tour le dit au lieu de le libérer en silence
     // … puis la jauge hebdo publiée par la bande cadence-hud (⚠ au-delà de 80 %) et les runs de cadence run en quota avec leur reprise (L700, D-15)

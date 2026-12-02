@@ -1,4 +1,5 @@
 // Les types et constantes du plan, sans la classe qui l'écrit (L606) : `plan.ts` les ré-exporte, les lectures (`plan-native.ts`, `plan-foreign.ts`) les importent d'ici.
+import type { Apres } from './apres.js';
 import type { Day } from './dates.js';
 import type { ExtraDecls } from './plan-extras.js';
 import type { Ref } from './plan-ids.js';
@@ -70,6 +71,8 @@ export interface Lot {
   /** Dernier passage d'un lot récurrent ; absent = jamais fait. */
   last?: Day;
   after: string[];
+  /** Événement après lequel le lot est à lancer (clé `apres:`, L1018) : un lot du plan clos ou une date passée ; tant qu'il ne l'est pas, le lot n'est pas tirable, ensuite il passe en tête des tirables. Absent sans clé. */
+  apres?: Apres;
   /** Ressources partagées que le lot occupe (clé `uses:`, L251) ; absente sans clé, ou si la clé est mal formée (remontée par check). */
   uses?: string[];
   /** Fenêtre prévue (clé `planned: { from, to }`, L466) ; absente sans clé, ou si la clé est mal formée (remontée par check). Un sous-lot sans fenêtre propre hérite de celle de son parent (`windowOf`). */

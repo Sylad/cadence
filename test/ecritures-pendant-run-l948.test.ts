@@ -196,7 +196,7 @@ describe('L948 (3) : raf migrate est refusé sur une branche tenue (il déplace 
 const RANGEES: Record<string, string> = {
   // écrivent le plan ou le registre : writesPlan les met en attente (vérifié plus bas)
   add: 'attente', note: 'attente', start: 'attente', done: 'attente', drop: 'attente', todo: 'attente', did: 'attente', title: 'attente',
-  uses: 'attente', move: 'attente', public: 'attente', screen: 'attente', estimate: 'attente', visible: 'attente', ignore: 'attente',
+  uses: 'attente', move: 'attente', public: 'attente', apres: 'attente', screen: 'attente', estimate: 'attente', visible: 'attente', ignore: 'attente',
   'docs-ok': 'attente', review: 'attente', ux: 'attente', demande: 'attente', status: 'attente', archive: 'attente', plan: 'attente', spec: 'attente',
   // écrivent le plan par leur propre chemin
   local: 'start mis en attente (L948, testé plus haut)',

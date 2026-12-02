@@ -8,6 +8,7 @@ import { assertFilesUnchanged, assertPlanUnchanged, withPlanLock } from './plan-
 import { ON_WRITE_TIMEOUT_MS, failureMessage, noticeHookFiles } from './plan-onwrite.js';
 import { Document, isMap, isSeq, parseDocument, YAMLMap, YAMLSeq } from 'yaml';
 import { toDay, type Day } from './dates.js';
+import { putApres } from './apres.js';
 import { DEFAULT_ESTIMATE, normalizeLot } from './plan-read.js';
 import { ForeignPlan } from './plan-foreign.js';
 import { NativeReader, type NativeHost } from './plan-native.js';
@@ -551,10 +552,7 @@ export class Plan {
     if (ref.includes('/')) throw new RafError(`uses se pose sur un lot, pas sur une sous-tâche : ${ref}`);
     const node = this.lotNode(ref);
     const uses = cleanUses(names);
-    if (uses.length === 0) {
-      node.delete('uses');
-      return;
-    }
+    if (uses.length === 0) return void node.delete('uses');
     putFlowKey(this.doc, node, 'uses', uses);
   }
 
@@ -801,10 +799,7 @@ export class Plan {
     this.writable();
     if (ref.includes('/')) throw new RafError(`le titre public se pose sur un lot, pas une sous-tâche : ${ref}`);
     const node = this.lotNode(ref);
-    if (text === null) {
-      node.delete('public');
-      return;
-    }
+    if (text === null) return void node.delete('public');
     const value = cleanPublic(text);
     if (node.has('public')) {
       node.set('public', value);
@@ -812,6 +807,12 @@ export class Plan {
     }
     const at = node.items.findIndex((p) => String((p.key as { value?: unknown })?.value ?? p.key) === 'title');
     node.items.splice(at + 1, 0, this.doc.createPair('public', value));
+  }
+
+  /** Pose, remplace ou retire (null) le `apres:` d'un lot existant (L1018, `putApres`). */
+  setApres(ref: string, event: string | null): void {
+    this.writable();
+    putApres(this.doc, () => this.lotNode(ref), ref, event, this.lots());
   }
 
   /** Pose, remplace (nature) ou retire (null) le `screen:` d'un lot existant ; exige `visible`, comme `add`. */

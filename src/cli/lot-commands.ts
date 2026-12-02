@@ -172,6 +172,18 @@ export function cmdPublic(c: Ctx): number | Promise<number> {
   return 0;
 }
 
+/** raf apres <id> <lot|AAAA-MM-JJ> | <id> --clear (L1018) : le lot n'est tirable qu'une fois l'événement passé, puis passe en tête des tirables. */
+export function cmdApres(c: Ctx): number | Promise<number> {
+  const { rest, values, io, loadPlan, need } = c;
+  need(values.clear ? 1 : 2, 'apres <id> <lot|AAAA-MM-JJ> | apres <id> --clear');
+  if (rest.length > (values.clear ? 1 : 2)) throw new RafError('usage : raf apres <id> <lot|AAAA-MM-JJ> | raf apres <id> --clear');
+  const plan = loadPlan();
+  plan.setApres(rest[0], values.clear ? null : rest[1]);
+  plan.save();
+  touchedLot(plan, rest[0], values.verbose, io);
+  return 0;
+}
+
 /** raf screen <id> page|component|journey|none. */
 export function cmdScreen(c: Ctx): number | Promise<number> {
   const { rest, loadPlan, need } = c;

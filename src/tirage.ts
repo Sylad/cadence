@@ -1,7 +1,7 @@
 
 import { join } from 'node:path';
 import { type PorteConfig } from './porte-config.js';
-import { RafError, type Lot } from './plan.js';
+import { RafError, type Lot } from './plan-types.js';
 import { readYamlKey } from './yaml-keys.js';
 
 /** Clé `priority:` du cadence.yaml du dossier de lancement (le dossier parent des projets) ; absente : aucune priorité déclarée. */

@@ -73,10 +73,17 @@ export function check(lots: Lot[], linked: Linked, today: Day, idleDays = 7, pla
     for (const d of lot.after) {
       if (!ids.has(d)) issues.push({ kind: 'bad-dependency', message: `${lot.id} dépend de ${d}, absent du plan` });
     }
+    issues.push(...apresIssues(lot, ids));
   }
 
   for (const cycle of findCycles(lots)) issues.push({ kind: 'cycle', message: `dépendances circulaires : ${cycle.join(' → ')}` });
   return issues;
+}
+
+/** L1018 : un `apres:` qui nomme un lot absent n'est jamais passé, le lot ne serait jamais tiré. */
+function apresIssues(lot: Lot, ids: Set<string>): Issue[] {
+  const a = lot.apres;
+  return a && 'lot' in a && !ids.has(a.lot) ? [{ kind: 'bad-dependency', message: `${lot.id} est à lancer après ${a.lot}, ni lot du plan ni date AAAA-MM-JJ` }] : [];
 }
 
 function findCycles(lots: Lot[]): string[][] {

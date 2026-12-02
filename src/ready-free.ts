@@ -3,6 +3,7 @@ import { nextUp } from './audit.js';
 import { planLoader } from './plan-config.js';
 import { gitRoot } from './git.js';
 import { findProjects, readDepth } from './lead.js';
+import type { Day } from './dates.js';
 import type { Lot } from './plan.js';
 import { decisionPending } from './tirage.js';
 import { readResources } from './resources.js';
@@ -74,17 +75,17 @@ function taken(dirs: string[], home: string): { resources: Set<string>; running:
 }
 
 /**
- * Pour chaque dossier de projet de `dirs`, ses lots tirables (comme `nextUp`, hors « à décider » et hors lots démarrés hors du plan) dont aucune ressource
+ * Pour chaque dossier de projet de `dirs`, ses lots tirables dans l'ordre du tirage (comme `nextUp` : en tête les lots validés par l'humain ou à `apres:` passé, L1018, hors « à décider » et hors lots démarrés hors du plan) dont aucune ressource
  * n'est prise par un lot `doing` d'un des projets (ou de ceux qui partagent leurs ressources, voir `sharingProjects`). Un lot sans `uses:` n'en tient aucune : il est libre.
  * Les projets sans lot libre n'ont pas d'entrée (clé : le dossier) ; un plan illisible est sauté.
  */
-export function readyFree(dirs: string[], home: string): Map<string, FreeLot[]> {
+export function readyFree(dirs: string[], home: string, today?: Day): Map<string, FreeLot[]> {
   const { resources, running } = taken(dirs, home);
   const out = new Map<string, FreeLot[]>();
   for (const dir of dirs) {
     let ready: Lot[];
     try {
-      ready = nextUp(startedPlansOf(dir, home)).ready;
+      ready = nextUp(startedPlansOf(dir, home), today).ready;
     } catch {
       continue;
     }

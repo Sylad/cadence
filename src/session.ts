@@ -151,7 +151,7 @@ export function sessionStart(ctx: SessionCtx, opts: { since: string; idle: numbe
   if (lock) out(`\n${lock.line}`);
 
   // Revue L779 r1 : un lot dont le start attend, ou que sert un cadence run vivant, est en cours.
-  const { doing, ready, blocked } = nextUp(withStarted(lots, startedElsewhere(ctx.root, cadenceHome())));
+  const { doing, ready, blocked } = nextUp(withStarted(lots, startedElsewhere(ctx.root, cadenceHome())), ctx.today);
   const work = workByLot(plan, ctx.root, all, doing.map((l) => l.id));
   out('\nEn cours');
   if (doing.length === 0) out('  (rien)');

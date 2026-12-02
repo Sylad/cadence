@@ -3,7 +3,7 @@ import { isDay, toDay, type Day } from './dates.js';
 import { gitRoot } from './git.js';
 import { RafError, setPlanNotice } from './plan.js';
 import { setConfigNotice } from './porte-config.js';
-import { cmdAdd, cmdArchive, cmdDid, cmdDocsOk, cmdEstimate, cmdIgnore, cmdMove, cmdNote, cmdPublic, cmdScreen, cmdSetStatus, cmdStatus, cmdTitle, cmdTodo, cmdUses, cmdVisible } from './cli/lot-commands.js';
+import { cmdAdd, cmdArchive, cmdDid, cmdDocsOk, cmdEstimate, cmdIgnore, cmdMove, cmdNote, cmdApres, cmdPublic, cmdScreen, cmdSetStatus, cmdStatus, cmdTitle, cmdTodo, cmdUses, cmdVisible } from './cli/lot-commands.js';
 import { cmdImport } from './cli/import-commands.js';
 import { cmdPlan } from './cli/plan-commands.js';
 import { cmdCheck, cmdCommits, cmdEvents, cmdExport, cmdGantt, cmdList, cmdNews, cmdNow, cmdQuickwins, cmdRef, cmdShow } from './cli/read-commands.js';
@@ -34,6 +34,7 @@ Une seule aide : « raf --help », « cadence --help » et « cadence help » im
   raf add "titre" [--estimate j] [--quickwin] [--visible [--screen page|component|journey]] [--spec] [--local] [--public "titre public"] [--every jours] [--after L2,L4] [--uses banc,passerelle] [--planned AAAA-MM-JJ..AAAA-MM-JJ] [--set champ=valeur]… [--parent L3] [--id AB-1.2 [--under AB-1]]
   raf estimate <id> <jours>   remplace l'estimation d'un lot existant (archivé compris) ; --id pose un identifiant libre conforme à plan.idPattern (cadence.yaml), --under en fait un sous-lot à plat (parent: AB-1, hors préfixe), --parent une sous-tâche
   raf public <id> "titre public" | --clear   titre du lot dans le langage du public (pages Nouveautés et Plan)
+  raf apres <id> <lot|AAAA-MM-JJ> | <id> --clear   pose, remplace ou retire apres: (L1018) : le lot n'est tirable qu'une fois l'événement passé (lot clos, date atteinte), puis il passe en tête des tirables (raf now, lead tour, lead release, cadence suivant), comme un lot qu'une note dit « validé par » l'humain ; lead tour signale en ⚠ celui qui attend plus d'un jour
   raf screen <id> page|component|journey|none   pose, remplace ou retire screen: d'un lot visible existant (seule la valeur page adopte l'étape spec d'orchestrate)
   raf visible <id> on|off   pose ou retire visible: d'un lot existant (changement visible : entrée Nouveautés et étape UX d'orchestrate) ; off est refusé tant que le lot a un screen:
   raf spec <id> on|off   pose ou retire spec: d'un lot existant (le lot change un comportement : étape spec back d'orchestrate)
@@ -90,7 +91,7 @@ Une seule aide : « raf --help », « cadence --help » et « cadence help » im
   raf hook install      (pre-commit et post-commit ; cadence.yaml hook.autostart: warn|refuse|start ; hook.docs: warn|refuse, un fix( qui change un identifiant cité par la doc sans la toucher ; le pre-commit refuse un commit sur une branche tenue par un programme, voir raf attente ; dans un pre-commit maison le bloc raf va en tête, une réinstallation l'y déplace)
   cadence orchestrate   retiré (L850, retrait des vagues) : tous ses modes répondent code 2 ; un lot se fait avec cadence run "<demande>" --lot <lot>, les runs se suivent avec cadence run --liste, les créneaux libres dans le tableau du lead (lead tour)
   cadence lead tour [dossier] [--idle 3] [--depth n] [--json]   le tableau du lead, sans modèle (et, sous les lignes, ⚠ N lots done depuis le dernier tag v<x.y.z> quand des lots en service ne sont pas publiés) : une ligne par sous-dossier qui a un plan, ou la ligne du dossier seul s'il est lui-même un projet (en cours, dérive, notes de clôture, prochain lot tirable, dépôt), précédées de l'en-tête perf : une ligne par ⚠ de cadence perf, rien si tout est stable
-  cadence suivant [dossier] [--depth n] [--json]   l'orchestrateur minimal (L931), sans modèle et sans rien lancer : le prochain projet:lot à lancer depuis le dossier parent, ou « rien » avec la raison ; ordre priority: du cadence.yaml du dossier (sinon celui du tour), créneaux libres du registre (0 : rien), dépôt tenu sauté (cadence run vivant, tâche locale, livraison, porte, banc), un lot en cours sans run ni commit avant un lot neuf (run fini ou commits : en revue, jamais relancé), puis les tirables aux ressources libres hors « à décider » et porte.continue (exclude, maxEstimate, « non tirable ») ; code 0 un lot, 1 rien ; lead tour en donne la ligne « prochain dans l'ordre »
+  cadence suivant [dossier] [--depth n] [--json]   l'orchestrateur minimal (L931), sans modèle et sans rien lancer : le prochain projet:lot à lancer depuis le dossier parent, ou « rien » avec la raison ; ordre priority: du cadence.yaml du dossier (sinon celui du tour), créneaux libres du registre (0 : rien), dépôt tenu sauté (cadence run vivant, tâche locale, livraison, porte, banc), un lot en cours sans run ni commit avant un lot neuf (run fini ou commits : en revue, jamais relancé), puis un lot en tête (validé par l'humain ou son apres: passé, L1018), puis les tirables aux ressources libres hors « à décider » et porte.continue (exclude, maxEstimate, « non tirable ») ; code 0 un lot, 1 rien ; lead tour en donne la ligne « prochain dans l'ordre »
   cadence lead priority <projet> --before|--after <projet> [dossier] [--depth n]   range un projet dans la liste priority: du cadence.yaml du dossier (ordre du tour, de cadence suivant et du panneau des lots), commentaires gardés ; ne commite pas
   cadence lead hold <étiquette> [--ttl minutes] | lead release <étiquette>   déclare (60 min par défaut), puis rend, une session lancée à la main par le lead : elle est soustraite des créneaux libres de lead tour et de la bande cadence-hud ; au TTL échu, lead tour la signale en ⚠ jusqu'au release
   cadence lead plafond [<n> | aucun]   le plafond que le lead s'applique sous CADENCE_MAX_SESSIONS (rythme du quota…) : les créneaux de la bande cadence-hud et de lead tour se comptent sur lui ; jamais au-dessus du réglage ; sans argument, le plafond appliqué
@@ -214,6 +215,7 @@ const WITH_PLAN: Record<string, (c: Ctx) => number | Promise<number>> = {
   import: cmdImport,
   move: cmdMove,
   public: cmdPublic,
+  apres: cmdApres,
   screen: cmdScreen,
   estimate: cmdEstimate,
   visible: cmdVisible,

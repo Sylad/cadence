@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { readPorteConfig } from '../porte-config.js';
 import { repoSections } from '../repos.js';
 import { lotJson, lotLines } from '../lot-lines.js';
+import { apresWaiting } from '../apres.js';
 import { audit, closableLines, gateWaiting, hypothesesOf, lotWork, nextUp, planCommits, workByLot } from '../audit.js';
 import { short } from '../check.js';
 import { type Day, isCalendarDay, toDay } from '../dates.js';
@@ -30,12 +31,25 @@ function describe(l: Lot, commits: number, startedBy?: string): string {
   return `${l.quickwin ? '⚡ ' : ''}${l.id}  ${l.title}  (${bits.join(', ')})`;
 }
 
+/** Les lots bloqués de « À suivre » : dépendances ouvertes, événement `apres:` à venir (L1018), condition de tirage ; une ligne par cause, aucune sans lot. */
+function waitingLines(lots: Lot[], blocked: Lot[], today: Day): string[] {
+  const gated = gateWaiting(lots, blocked);
+  const byApres = apresWaiting(lots, blocked, today);
+  const byDeps = blocked.filter((l) => !gated.some((g) => g.lot === l) && !byApres.some((w) => w.lot === l));
+  const list = (items: { lot: Lot; text: string }[]) => items.map((g) => `${g.lot.id} (${g.text})`).join(', ');
+  return [
+    ...(byDeps.length ? [`  en attente de dépendances : ${byDeps.map((l) => l.id).join(', ')}`] : []),
+    ...(byApres.length ? [`  à lancer après : ${list(byApres)}`] : []),
+    ...(gated.length ? [`  en attente de condition de tirage : ${list(gated)}`] : []),
+  ];
+}
+
 function now(plan: Plan, root: string, newsDir: string, today: Day, io: Io): number {
   const lots = plan.lots();
   const linked = linkCommits(lots, planCommits(plan, root), plan.refs);
   // Revue L779 r1 : un lot dont le start attend (branche tenue), ou que sert un cadence run vivant, est en cours, pas « à suivre ».
   const started = startedElsewhere(root, cadenceHome());
-  const { doing, ready, blocked } = nextUp(withStarted(lots, started));
+  const { doing, ready, blocked } = nextUp(withStarted(lots, started), today);
   const work = workByLot(plan, root, linked, [...doing, ...ready.slice(0, 5)].map((l) => l.id));
   const count = (id: string) => work.get(id)?.length ?? 0;
   io.out(`${plan.project} — ${today}`);
@@ -48,10 +62,7 @@ function now(plan: Plan, root: string, newsDir: string, today: Day, io: Io): num
   if (ready.length === 0) io.out('  (rien de prêt)');
   for (const l of ready.slice(0, 5)) io.out(`  ${describe(l, count(l.id))}`);
   if (ready.length > 5) io.out(`  … et ${ready.length - 5} autre(s)`);
-  const gated = gateWaiting(lots, blocked);
-  const byDeps = blocked.filter((l) => !gated.some((g) => g.lot === l));
-  if (byDeps.length) io.out(`  en attente de dépendances : ${byDeps.map((l) => l.id).join(', ')}`);
-  if (gated.length) io.out(`  en attente de condition de tirage : ${gated.map((g) => `${g.lot.id} (${g.text})`).join(', ')}`);
+  for (const l of waitingLines(lots, blocked, today)) io.out(l);
 
   const closable = closableLines(lots, plan.readonly);
   if (closable.length) io.out(`\nSous-tâches toutes fermées\n${closable.map((l) => `  ${l}`).join('\n')}`);

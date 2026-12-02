@@ -31,6 +31,8 @@ interface NextLot {
   title: string;
   kind: 'en cours' | 'neuf';
   dir: string;
+  /** L1018 : lot neuf en tête des tirables (validé par l'humain, ou son événement `apres:` passé), et pourquoi ; absent sinon. */
+  head?: string;
 }
 
 interface Suivant {
@@ -115,7 +117,8 @@ function workByLotId(plan: Plan, root: string): Map<string, unknown[]> {
 /**
  * Le prochain `projet:lot` à lancer depuis `parent`, sans rien lancer ni écrire au plan. Ordre : celui du tour (`priority:` du cadence.yaml du dossier,
  * puis alphabétique). Créneaux libres du registre à 0 : rien. Un dépôt tenu est sauté. Un lot en cours sans run (vivant ou fini) ni commit, dans l'ordre des projets,
- * passe avant tout lot neuf ; sinon le premier lot de la ligne « tirables, ressources libres » que le réglage de tirage du projet n'écarte pas.
+ * passe avant tout lot neuf ; puis un lot en tête des tirables (L1018 : validé par l'humain, ou son événement `apres:` passé), dans l'ordre des projets ; sinon le premier lot
+ * de la ligne « tirables, ressources libres » que le réglage de tirage du projet n'écarte pas.
  * `entries` : le tour déjà calculé (lead tour l'a), sinon il est lu ici.
  */
 export function suivant(parent: string, today: Day, o: { cap: number; env: NodeJS.ProcessEnv; now: Date; depth?: number; entries?: TourEntry[] }): Suivant {
@@ -127,18 +130,26 @@ export function suivant(parent: string, today: Day, o: { cap: number; env: NodeJ
   if (free <= 0) return { next: null, reason: `créneaux pleins, ${free} libre sur ${o.cap}`, slots, skipped: [], waiting: [] };
   const { open, skipped } = openRepos(entries, o.env, home);
   const waiting: Suivant['waiting'] = [];
-  const pick = (x: OpenRepo, l: Pick<Lot, 'id' | 'title'>, kind: NextLot['kind']): Suivant => ({ next: { project: x.project, lot: l.id, title: l.title, kind, dir: x.dir }, slots, skipped, waiting });
+  const pick = (x: OpenRepo, l: Pick<Lot, 'id' | 'title'>, kind: NextLot['kind'], head?: string): Suivant => ({ next: { project: x.project, lot: l.id, title: l.title, kind, dir: x.dir, ...(head ? { head } : {}) }, slots, skipped, waiting });
   for (const x of open) {
     const d = doingLots(x, home);
     waiting.push(...d.waiting.map((w) => ({ project: x.project, ...w })));
     if (d.resume[0]) return pick(x, d.resume[0], 'en cours');
   }
-  for (const x of open) {
+  const drawable = (x: OpenRepo): FreeLot[] => {
     const byId = new Map(x.plan.lots().map((l) => [l.id, l]));
-    const ready = x.free.find((f) => {
+    return x.free.filter((f) => {
       const lot = byId.get(f.id);
       return lot && !excluded(lot, x.setting);
     });
+  };
+  // L1018 : un lot en tête des tirables (validé par l'humain, ou son apres: passé) passe avant les lots neufs de tous les projets, dans l'ordre du tour
+  for (const x of open) {
+    const ready = drawable(x).find((f) => x.head.has(f.id));
+    if (ready) return pick(x, ready, 'neuf', x.head.get(ready.id));
+  }
+  for (const x of open) {
+    const ready = drawable(x)[0];
     if (ready) return pick(x, ready, 'neuf');
   }
   return { next: null, reason: skipped.length ? 'aucun lot tirable aux ressources libres dans un dépôt libre' : 'aucun lot tirable aux ressources libres', slots, skipped, waiting };
@@ -150,6 +161,8 @@ interface OpenRepo {
   dir: string;
   plan: Plan;
   free: FreeLot[];
+  /** L1018 : les lots en tête des tirables du projet (`TourRow.head`), id → pourquoi. */
+  head: Map<string, string>;
   setting: ReturnType<typeof drawSetting>;
 }
 
@@ -166,7 +179,7 @@ function openRepos(entries: TourEntry[], env: NodeJS.ProcessEnv, home: string): 
     }
     try {
       if (row.error) throw new Error(row.error);
-      open.push({ project: row.project, dir, plan: planLoader(gitRoot(dir) ?? dir)(), free: row.free ?? [], setting: drawSetting(dir) });
+      open.push({ project: row.project, dir, plan: planLoader(gitRoot(dir) ?? dir)(), free: row.free ?? [], head: new Map((row.head ?? []).map((h) => [h.id, h.why])), setting: drawSetting(dir) });
     } catch (err) {
       skipped.push({ project: row.project, reason: `plan illisible : ${(err as Error).message.split('\n')[0]}` });
     }
@@ -177,13 +190,13 @@ function openRepos(entries: TourEntry[], env: NodeJS.ProcessEnv, home: string): 
 /** La ligne du tour (L931) : « prochain dans l'ordre : projet:lot titre (en cours sans run ni commit : à reprendre) », ou « rien (raison) ». */
 export function suivantLine(s: Suivant): string {
   if (!s.next) return `prochain dans l'ordre : rien (${s.reason})`;
-  return `prochain dans l'ordre : ${s.next.project}:${s.next.lot} ${truncate(s.next.title, TITLE_MAX)}${s.next.kind === 'en cours' ? ' (en cours sans run ni commit : à reprendre)' : ''}`;
+  return `prochain dans l'ordre : ${s.next.project}:${s.next.lot} ${truncate(s.next.title, TITLE_MAX)}${s.next.kind === 'en cours' ? ' (en cours sans run ni commit : à reprendre)' : s.next.head ? ` (en tête : ${s.next.head})` : ''}`;
 }
 
 /** La sortie texte de `cadence suivant` : le lot ou « rien », puis une ligne par projet sauté et par lot en cours qui attend sa revue. */
 export function suivantLines(s: Suivant): string[] {
   const head = s.next
-    ? `${s.next.project}:${s.next.lot} · ${truncate(s.next.title, TITLE_MAX)} · ${s.next.kind === 'en cours' ? 'en cours sans run ni commit : à reprendre' : 'neuf'} · créneaux libres ${s.slots.free} sur ${s.slots.cap}`
+    ? `${s.next.project}:${s.next.lot} · ${truncate(s.next.title, TITLE_MAX)} · ${s.next.kind === 'en cours' ? 'en cours sans run ni commit : à reprendre' : s.next.head ? `neuf, en tête : ${s.next.head}` : 'neuf'} · créneaux libres ${s.slots.free} sur ${s.slots.cap}`
     : `rien : ${s.reason} · créneaux libres ${s.slots.free} sur ${s.slots.cap}`;
   return [head, ...s.skipped.map((k) => `  sauté ${k.project} : ${k.reason}`), ...s.waiting.map((w) => `  pas à relancer ${w.project}:${w.reason}`)];
 }

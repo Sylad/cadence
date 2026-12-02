@@ -12,7 +12,7 @@ type Entry = Record<string, unknown>;
 /** Les clés qu'un lot natif lit ou écrit : une clé du fichier d'origine qui les porte sans être mappée dessus changerait de sens (ou serait lue de travers), l'import la refuse. */
 /** La clé où l'import note, par champ, la clé et la forme que le fichier d'origine lui donnait quand le retour ne les retrouverait pas seul (second alias, horodatage, texte de note, nombre). */
 const ORIGIN = 'origin';
-const RESERVED = new Set<string>([...FIELDS, 'state', 'state_before', 'delivered', 'uses', 'planned', 'local', 'ux', 'review', 'docs_ok', 'tasks', PLACE_KEY, 'estimate_label', ORIGIN]);
+const RESERVED = new Set<string>([...FIELDS, 'apres', 'state', 'state_before', 'delivered', 'uses', 'planned', 'local', 'ux', 'review', 'docs_ok', 'tasks', PLACE_KEY, 'estimate_label', ORIGIN]);
 /** Les champs recopiés tels quels (la valeur du fichier d'origine fait foi). */
 const VERBATIM: Field[] = ['quickwin', 'visible', 'screen', 'spec', 'public', 'every', 'repos', 'gate', 'goal'];
 const DAYS: Field[] = ['last', 'created', 'started', 'finished'];

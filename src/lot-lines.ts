@@ -1,3 +1,4 @@
+import { apresText } from './apres.js';
 import { gateProgress, gateText } from './audit.js';
 import type { Lot, Plan } from './plan.js';
 import { formatWindow, windowOf } from './plan-window.js';
@@ -20,6 +21,7 @@ function headLines(lot: Lot, lots: Lot[]): string[] {
   if (dates.length) lines.push(dates.map(([k, d]) => `${k} : ${d}`).join('  '));
   if (lot.delivered) lines.push(`livré : ${lot.delivered.date} ${lot.delivered.sha.slice(0, 7)}`);
   if (lot.after.length) lines.push(`after : ${lot.after.join(', ')}`);
+  if (lot.apres) lines.push(`apres : ${apresText(lot.apres)}`); // L1018
   const planned = windowOf(lots, lot);
   if (planned) lines.push(`prévu : ${formatWindow(planned)}`);
   if (lot.public) lines.push(`public : ${lot.public}`);
@@ -43,6 +45,7 @@ function flagLines(lot: Lot): string[] {
  * Les noms exportés sont ceux que garantit docs/stabilite.md : renommer un champ du type interne `Lot` ne les change pas.
  */
 export function lotJson(lot: Lot): Record<string, unknown> {
-  const { docsOk, stateBefore, problems: _problems, unestimated: _unestimated, ...rest } = lot;
-  return { ...rest, ...(docsOk ? { docs_ok: docsOk } : {}), ...(stateBefore ? { state_before: stateBefore } : {}) };
+  const { docsOk, stateBefore, apres, problems: _problems, unestimated: _unestimated, ...rest } = lot;
+  // L1018 : apres tel que le plan l'écrit (un id de lot ou une date), pas sa forme lue
+  return { ...rest, ...(apres && !('invalid' in apres) ? { apres: apresText(apres) } : {}), ...(docsOk ? { docs_ok: docsOk } : {}), ...(stateBefore ? { state_before: stateBefore } : {}) };
 }

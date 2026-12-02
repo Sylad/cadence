@@ -11,6 +11,7 @@ import { isObject, readYamlFile, readYamlKey } from './yaml-keys.js';
 import { isOpen, RafError, type Lot } from './plan.js';
 import { isRecurring } from './recurring.js';
 import { decisionPending, priorityRank, readPriority } from './tirage.js';
+import { apresWaiting, HEAD_WAIT_DAYS, headOf, headWait } from './apres.js';
 import { readNext, sharedStateDir, stateDir } from './state.js';
 import { freeLine, readyFree, type FreeLot } from './ready-free.js';
 import { cadenceHome } from './registre/registry.js';
@@ -176,7 +177,9 @@ export interface TourRow {
   notes: string[];
   /** Lots déjà finis que les notes de clôture citent (« L217 done le 24-10 », L347) ; absent quand aucune note n'est périmée. */
   staleNotes?: string[];
-  next: { id: string; title: string } | null;
+  next: { id: string; title: string; /** L1018 : le lot passe en tête des tirables (validé par l'humain, ou son `apres:` passé) ; absent sinon. */ head?: string } | null;
+  /** L1018 : les lots prêts en tête des tirables (validés par l'humain ou dont l'événement `apres:` est passé), dans l'ordre du tirage, avec depuis quand et combien de jours ils attendent ; absent quand aucun. */
+  head?: { id: string; title: string; why: string; since?: Day; days: number }[];
   /** Lots en attente d'une condition de tirage (L219) ; absent quand aucun lot n'en porte. */
   waiting?: string[];
   /** Lots prêts dont aucune ressource (`uses:`) n'est prise par un lot en cours ni par une vague (L252) ; absent quand aucun n'est libre. */
@@ -266,6 +269,18 @@ function branchGestures(root: string, trees: KeptTree[]): { branchGestures?: Rec
   return Object.keys(out).length ? { branchGestures: out } : {};
 }
 
+/** L1018 : le prochain lot (en tête quand il l'est) et les lots en tête des tirables, dans l'ordre du tirage (`ready` de nextUp). */
+function headFields(lots: Lot[], ready: Lot[], today: Day): Pick<TourRow, 'next' | 'head'> {
+  const byId = new Map(lots.map((l) => [l.id, l]));
+  const head = ready.flatMap((l) => {
+    const h = headOf(l, byId, today);
+    return h ? [{ id: l.id, title: l.title, why: h.why, ...(h.since ? { since: h.since } : {}), days: headWait(h, today) }] : [];
+  });
+  const first = ready[0];
+  if (!first) return { next: null, ...(head.length ? { head } : {}) };
+  return { next: { id: first.id, title: first.title, ...(head[0]?.id === first.id ? { head: head[0].why } : {}) }, ...(head.length ? { head } : {}) };
+}
+
 /** Les faits de `cadence session start` pour un projet, sous forme de données ; lecture seule. */
 export function tourRow(dir: string, today: Day, idle = TOUR_IDLE, name = basename(dir)): TourRow {
   const row = empty(name);
@@ -275,7 +290,7 @@ export function tourRow(dir: string, today: Day, idle = TOUR_IDLE, name = basena
     const lots = plan.lots();
     const all = linkCommits(lots, planCommits(plan, root), plan.refs);
     // Revue L779 r1 : un lot dont le start attend, ou que sert un cadence run vivant, est en cours, pas « suivant ».
-    const { doing, ready, blocked } = nextUp(withStarted(lots, startedElsewhere(root, cadenceHome())));
+    const { doing, ready, blocked } = nextUp(withStarted(lots, startedElsewhere(root, cadenceHome())), today);
     const work = workByLot(plan, root, all, doing.map((l) => l.id));
 
     row.doing = doing.map((l) => {
@@ -302,9 +317,9 @@ export function tourRow(dir: string, today: Day, idle = TOUR_IDLE, name = basena
       return { id: l.id, finished: l.finished!, ...(l.delivered ? { delivered: true as const } : {}), ...(l.delivered?.date ? { deliveredOn: l.delivered.date } : {}), ...(qa ? { qa } : {}), ...(visible ? { visible } : {}) };
     });
     if (closed.length) row.closed = closed;
-    const waiting = gateWaiting(lots, blocked).map((g) => g.lot.id);
+    const waiting = [...gateWaiting(lots, blocked), ...apresWaiting(lots, blocked, today)].map((g) => g.lot.id);
     if (waiting.length) row.waiting = waiting;
-    row.next = ready[0] ? { id: ready[0].id, title: ready[0].title } : null;
+    Object.assign(row, headFields(lots, ready, today));
 
     const s = repoStatus(root);
     if (s.dirty || s.untracked) row.repo.push('non commité');
@@ -355,25 +370,40 @@ export function leadTourEntries(parent: string, today: Day, idle = TOUR_IDLE, de
   // --depth l'emporte sur la clé `depth:` ; une clé invalide se signale et laisse un seul niveau
   const levels = depth ?? attempt(() => readDepth(parent), 1);
   const dirs = findProjects(parent, levels);
-  if (dirs.length === 0 && isProject(parent)) return [...problems, ...withFree([{ dir: parent, row: tourRow(parent, today, idle) }])];
+  if (dirs.length === 0 && isProject(parent)) return [...problems, ...withFree([{ dir: parent, row: tourRow(parent, today, idle) }], today)];
   // un projet imbriqué est nommé par son chemin depuis le dossier : unique, et adressable par `orchestrate <projet>:<lot>` lancé d'ici ; la priorité et l'ordre alphabétique lisent le nom du dossier, comme orchestrate --continue
   const rows = dirs.map((dir) => ({ dir, key: basename(dir), row: tourRow(dir, today, idle, relative(parent, dir).split(sep).join('/')) }));
   const priority = attempt(() => readPriority(parent), [] as string[]);
-  const sorted = withFree(rows.sort((a, b) => priorityRank(a.key, priority) - priorityRank(b.key, priority) || a.key.localeCompare(b.key) || a.row.project.localeCompare(b.row.project)));
+  const sorted = withFree(rows.sort((a, b) => priorityRank(a.key, priority) - priorityRank(b.key, priority) || a.key.localeCompare(b.key) || a.row.project.localeCompare(b.row.project)), today);
   return [...problems, ...sorted];
 }
 
 /** Joint à chaque ligne ses lots prêts aux ressources libres (L252), calculés sur tous les projets du tour : ce qu'un projet tient en retire aux autres. */
-function withFree(rows: { dir: string; row: TourRow }[]): TourEntry[] {
+function withFree(rows: { dir: string; row: TourRow }[], today: Day): TourEntry[] {
   const ok = rows.filter((x) => !x.row.error);
-  const free = readyFree(ok.map((x) => x.dir), cadenceHome());
+  const free = readyFree(ok.map((x) => x.dir), cadenceHome(), today);
   for (const x of ok) if (free.has(x.dir)) x.row.free = free.get(x.dir);
   return rows.map((x) => ({ dir: x.dir, row: x.row }));
 }
 
 /** La ligne « tirables, ressources libres » du tour, ou null quand aucun lot tirable n'est libre. */
-export function tourFreeLine(rows: TourRow[]): string | null {
+function tourFreeLine(rows: TourRow[]): string | null {
   return freeLine(rows.filter((r) => r.free).map((r) => ({ project: r.project, free: r.free! })), TITLE_MAX);
+}
+
+/**
+ * L1018 : un ⚠ par lot en tête des tirables (validé par l'humain, ou son événement `apres:` passé) qui attend depuis plus de HEAD_WAIT_DAYS jour :
+ * il est déjà le premier tiré (prochain, ligne « tirables », cadence suivant), la ligne dit qu'il attend et pourquoi. Un lot « à décider » n'est jamais en tête (`headOf`).
+ */
+function tourHeadLines(rows: TourRow[]): string[] {
+  return rows.flatMap((r) => (r.head ?? []).filter((h) => h.days > HEAD_WAIT_DAYS).map((h) =>
+    `⚠ ${r.project} · ${h.id} en tête des tirables, attend depuis ${h.days} j (${h.why}) : ${truncate(h.title, TITLE_MAX)}`));
+}
+
+/** La ligne « tirables, ressources libres » (quand un lot tirable est libre) puis les ⚠ des lots en tête qui attendent (L1018) : lead tour et lead release. */
+export function tourFreeLines(rows: TourRow[]): string[] {
+  const free = tourFreeLine(rows);
+  return [...(free ? [free] : []), ...tourHeadLines(rows)];
 }
 
 /** Les worktrees de lot conservés du tour (L279, R19) : un titre puis une ligne chacun — dépôt, lot, âge, commits non intégrés, chemin ; rien quand il n'y en a pas. */
@@ -427,6 +457,6 @@ export function tourLine(r: TourRow): string {
     ? `${r.drift.length} (${r.drift.slice(0, DRIFT_SHOWN).join(' ; ')}${r.drift.length > DRIFT_SHOWN ? ' ; …' : ''})`
     : 'aucune';
   const notes = r.notes.length ? `${truncate(r.notes.join(' / '), NOTES_MAX)}${r.staleNotes ? ` ${staleText(r.staleNotes)}` : ''}` : 'aucune';
-  const next = r.next ? `${r.next.id} ${truncate(r.next.title, TITLE_MAX)}` : 'aucun';
+  const next = r.next ? `${r.next.id} ${truncate(r.next.title, TITLE_MAX)}${r.next.head ? ` (en tête : ${r.next.head})` : ''}` : 'aucun';
   return [r.project, `en cours ${doing}`, `dérive ${drift}`, `notes : ${notes}`, `prochain ${next}`, ...(r.waiting?.length ? [`attend ${r.waiting.join(', ')}`] : []), `dépôt ${r.repo.length ? r.repo.join(', ') : 'propre'}`].join(' · ');
 }

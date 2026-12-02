@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { check } from './check.js';
-import type { Day } from './dates.js';
+import { toDay, type Day } from './dates.js';
+import { apresState, headOf, type Head } from './apres.js';
 import { parse } from 'yaml';
 import { changedFiles, fileAt, isAncestor, preloadChangedFiles, readCommits, tryGit, type Commit } from './git.js';
 import { citedRefs, linkCommits, scopeOf, type Linked } from './link.js';
@@ -503,15 +504,29 @@ export function closableLines(all: Lot[], readonly: boolean): string[] {
     });
 }
 
-/** Ce qui vient ensuite : lots en cours, puis lots prêts (dépendances closes), gains rapides d'abord. */
-export function nextUp(all: Lot[]): { doing: Lot[]; ready: Lot[]; blocked: Lot[] } {
+/**
+ * Ce qui vient ensuite : lots en cours, puis lots prêts (dépendances closes, condition de tirage tenue, événement `apres:` passé).
+ * L1018 : en tête des prêts, ceux que l'humain a validés ou dont l'événement `apres:` est passé, le plus ancien d'abord (`headOf`) ; puis les gains rapides.
+ * `today` juge un `apres:` daté (le jour local à défaut).
+ */
+export function nextUp(all: Lot[], today: Day = toDay(new Date())): { doing: Lot[]; ready: Lot[]; blocked: Lot[] } {
   // Les lots récurrents ont leur propre section (raf now) : ils ne sont ni « en cours » ni « à suivre ».
   const lots = all.filter((l) => !isRecurring(l));
   const byId = new Map(lots.map((l) => [l.id, l]));
   const doing = lots.filter((l) => l.status === 'doing');
+  const head = new Map<Lot, Head | null>();
   const ready = lots
-    .filter((l) => l.status === 'todo' && l.after.every((d) => !byId.has(d) || !isOpen(byId.get(d)!.status)) && (gateProgress(all, l)?.met ?? true))
-    .sort((a, b) => Number(b.quickwin) - Number(a.quickwin));
+    .filter((l) => l.status === 'todo' && l.after.every((d) => !byId.has(d) || !isOpen(byId.get(d)!.status)) && (gateProgress(all, l)?.met ?? true) && (apresState(l, byId, today)?.passed ?? true))
+    .map((l) => (head.set(l, headOf(l, byId, today)), l))
+    .sort((a, b) => headRank(head.get(a)!, head.get(b)!) || Number(b.quickwin) - Number(a.quickwin));
   const blocked = lots.filter((l) => l.status === 'todo' && !ready.includes(l));
   return { doing, ready, blocked };
+}
+
+/** Rang de tirage L1018 : un lot en tête passe avant les autres ; entre deux en tête, le plus ancien (`since`, un non daté après les datés). */
+function headRank(a: Head | null, b: Head | null): number {
+  if (!a || !b) return Number(!!b) - Number(!!a);
+  if (a.since === b.since) return 0;
+  if (!a.since || !b.since) return a.since ? -1 : 1;
+  return a.since < b.since ? -1 : 1;
 }

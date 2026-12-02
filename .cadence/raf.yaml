@@ -5672,7 +5672,7 @@ lots:
     created: 2026-12-01
   - id: L992
     title: "Banc : le temps total d'une séquence ne compte que les étapes où les briefs des bras diffèrent ; les paires à brief identique (mode léger = bras-A.md) mesurent le bruit, et un écart ≥ BRUIT_MAX y rend le temps indicatif, comme verdict.ts le fait pour les bancs. Vécu 02-12 : banc complet de la 3.0.0 rouge sur le seul temps (2097 s contre 791 s), dont 76 % sur deux étapes à brief identique ; rapport cadence-run/A de 0,73× à 6,4× à brief identique sur 4 passages (tmp/lead/diag-banc-3.0.0.md). Mesure courte : rejuger sans rejouer les 4 rapports courts — le 01-12 devient bruité (temps indicatif), le 28-11 r2 reste rouge sur son étape 1 (603 contre 232 s)"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-12-02
     started: 2026-12-02
@@ -5680,6 +5680,7 @@ lots:
       - { date: 2026-12-02, text: "02-12 7 h 35, Sylvain : la 3.0.0 attend L992 (« Non, attends L992 ») ; après L992 : rejuger les 4 rapports courts sans rejouer, puis décider de la publication." }
       - { date: 2026-12-02, text: "02-12, revue : un bruit ≥ 2 rend tout le temps total indicatif (6 rapports réels sur 17) et cache un vrai écart à l'étape comptée dans 2 cas : 01-12 r1 (2,70×) et 22-11 11:30 r2 (1,78×). Le banc, lui, garde ses bancs fiables bloquants. « comme au banc » de banc.md est inexact." }
     review: { date: 2026-12-02, verdict: "conforme, 2 mineurs : un bruit ≥ 2 rend tout le temps total indicatif (plus large que le banc, qui garde ses bancs fiables bloquants) ; --rejuger lit la valeur d'une autre option comme un rapport (tmp/lead/revue-L992.md)", commit: b7a732b27dec13f41c1cfdb058b0a4b9e27d8775 }
+    finished: 2026-12-02
   - id: L993
     title: "Banc : recette de capture du globe WebGL sans tête sur mini-blue pour les bras (les deux bras y perdent 190 à 710 s par étape à faire marcher Playwright, 02-12, tmp/lead/diag-banc-3.0.0.md). Mesure : temps « app + Playwright » par étape avant et après"
     status: todo
@@ -5687,6 +5688,11 @@ lots:
     created: 2026-12-02
   - id: L994
     title: "Monter vitest 4 et eslint-plugin-sonarjs 4 (lot de config) : fermer les 6 alertes modérées @vitest/mocker restantes après L870, retirer les overrides tinypool et minimatch (revue L870, 02-12)"
+    status: todo
+    estimate: 1
+    created: 2026-12-02
+  - id: L995
+    title: "Banc, suite de L992 (décision de Sylvain du 02-12 à 8 h : publier la 3.0.0, corriger la règle après) : un bruit ≥ 2 aux étapes à brief identique ne doit écarter QUE ces étapes, jamais rendre indicatif le temps des étapes à briefs différents (aujourd'hui verdict.ts:47-51 neutralise tout le temps total ; 2 vrais écarts cachés sur 17 rapports réels : 01-12 r1 2,70×, 22-11 11:30 r2 1,78× ; tmp/lead/revue-L992.md). Corriger aussi « comme au banc » dans docs/v2/banc.md et changelog.d/L992.md, et --rejuger qui lit la valeur d'une autre option comme un rapport (cli.ts:41). Mesure : rejugement des 17 rapports, ces 2 cas redeviennent rouges sur le temps."
     status: todo
     estimate: 1
     created: 2026-12-02

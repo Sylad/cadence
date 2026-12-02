@@ -5896,12 +5896,13 @@ lots:
     created: 2026-12-02
   - id: L1018
     title: "Un lot « à lancer dès <événement> » ne s'oublie plus : vécu 02-12, L888 (maquette validée par Sylvain le 26-11, « à lancer dès la fin du banc complet ») est resté 6 jours en todo. Une clé apres: <événement|lot> au plan, et lead tour signale le lot dès que l'événement est passé (banc fini, lot done). Mesure : aucun lot validé par l'humain qui attend plus d'un jour après son événement"
-    status: todo
+    status: doing
     estimate: 1
     quickwin: true
     created: 2026-12-02
     notes:
       - { date: 2026-12-02, text: "02-12 16 h 46 — précision de Sylvain : rien n'est perdu (registre + plan), c'est l'ordre de tirage qui a manqué. Le lot doit PASSER EN TÊTE des tirables (lead tour, lead release, --continue) quand l'humain l'a validé ou que son événement apres: est passé — pas seulement être signalé. Lié à D-48 (130 lots ouverts)." }
+    started: 2026-12-02
   - id: L1019
     title: "Passes de correction à vide : 121 passes sur 230 (53 %) lancées sur une porte rouge sans revue se terminent SANS changement de code (cadence corrections --classify, 02-12, 546 lots) — avant de relancer une passe sur tests rouges, rejouer les seuls tests rouges ; s'ils passent, porte verte sans passe (test instable inscrit) ; mesure : part des passes sans commit < 10 % et temps de run médian sur une semaine"
     status: doing

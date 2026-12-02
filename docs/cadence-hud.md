@@ -222,8 +222,8 @@ mini-blue  ·  1 run vivant  ·  lu il y a 20 s
   ▶  aether:L12  en cours  depuis 30 min  carte des pressions
   ✓  cadence:L989  intégré  lancé il y a 1 h 10  retouche de la page d'accueil
 
-portable  ·  périmé : lu il y a 2 h 05
-  ✗ fichier illisible : /home/s/partage/runs-portable.txt (…)
+portable
+  ✗ fichier absent : /home/s/partage/runs-portable.txt
 ```
 
 Per machine, a bold header (its name, the live runs, the runs waiting on a question, for this machine the subagents of the session that work, and for the others
@@ -234,10 +234,14 @@ in state `attente`) and the session's agents: no extra call. **The others** are 
 is closed (closing it by its cross stops the timer too). Their runs come from the text of `cadence run --liste`: the id (its start time, UTC), the first word of
 the state, the request and its `  · ` notes; the lot is the one the request cites (`Lot L996 …`, or the id that opens it). A question of another machine shows
 as `question en attente (texte sur la machine)`: `--liste` does not print its text. Shown: the live runs first (running, or waiting for the quota with a process),
-then those waiting for a gesture started less than 7 days ago, then the integrated ones started less than 2 h ago; 6 per machine, then `… +N runs`. A command
-that fails says `✗ injoignable (code 255) : <its last line>`; a reading older than 10 min (a file nobody rewrites) turns the header orange, `périmé`.
+then those waiting for a gesture started less than 7 days ago, then the integrated ones started less than 2 h ago; 6 per machine, then `… +N runs`.
+A reading that fails always has its own red line under an orange header, never an empty machine (L996/t1, t2): a command that exits non-zero says
+`✗ injoignable (code 255) : <its last line>`; one still running after 20 s (or that cannot start) says `✗ pas de réponse en 20 s (délai dépassé ou commande
+non lancée) : <the error>`; a missing file `✗ fichier absent : <path>`, an unreadable one `✗ fichier illisible : <path> (<the error>)`; an output (exit code 0,
+or a file) with no run and no `aucun run` line — empty, an ssh banner, `cadence: command not found` — says `✗ sortie illisible : <its last line>`, not
+`aucun run à montrer`, which only `aucun run` gives. A reading older than 10 min (a file nobody rewrites) turns the header orange, `périmé`.
 Tested by `tests/machines.test.ts` (the collector on recorded `--liste` outputs), `tests/machines-pane.test.ts` (the panel mounted, 30 s cadence, closed
-panel) and `test/hud-machines-liste-l996.test.ts` (the parser on the output of the real `cmdRun --liste`, the collector's question).
+panel, each reading failure) and `test/hud-machines-liste-l996.test.ts` (the parser on the output of the real `cmdRun --liste`, the collector's question).
 
 **Measure (L996): follow-up calls of the lead per hour.** Before the panel, the lead follows the other machines by hand: `banc-mini-blue.sh recup|etat|attendre`,
 `cadence run --liste` (often through ssh) and `tail` of a run's journal. `scripts/suivi-lead.mjs` counts those calls (Bash and Monitor, the lead's own; a subagent's

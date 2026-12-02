@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On, Timer } from 'claude-code'
 
 import type { MachinesBoard, MachinesConfig, MachineSource, MachineView } from '../types'
-import { localRuns, machineLines, parseListe, parseMachinesConfig } from './machines'
+import { listeOf, localRuns, machineLines, parseMachinesConfig } from './machines'
 
 // L996 : le panneau des machines. Un mod n'a qu'un module de hooks, et un événement sans filtre ne s'y inscrit qu'une fois : register.tsx inscrit le dessin
 // du panneau (registerMachines) et son `/hud` appelle toggleMachines pour l'argument `machines`. La machine locale se dessine avec ce que la bande lit déjà toutes les 5 s (runs du collecteur, agents de la session) ;
@@ -41,20 +41,41 @@ export const findConfig = async (readFile: (path: string) => Promise<string>, cw
 
 const lastLine = (text: string): string => text.trim().split('\n').pop()?.trim() ?? ''
 
-/** Lit une autre machine : sa commande (`sh -c`, 20 s au plus) ou son fichier (`~/` est le dossier personnel ; la lecture date du fichier, pas de l'appel). */
+/** Le message d'une erreur, sans le « Error: » de String(err). */
+const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err))
+
+/** La vue d'une machine dont la sortie (code 0 ou fichier) est lue : ses runs, ou « sortie illisible » quand elle n'est pas celle de `--liste` (listeOf). */
+const withListe = (view: MachineView, text: string): MachineView => {
+  const runs = listeOf(text)
+  return runs ? { ...view, runs } : { ...view, error: `sortie illisible : ${lastLine(text).slice(0, 80) || 'sortie vide'}` }
+}
+
+/**
+ * Lit une autre machine : sa commande (`sh -c`, 20 s au plus) ou son fichier (`~/` est le dossier personnel ; la lecture date du fichier, pas de l'appel).
+ * Chaque échec a sa ligne : la commande sortie en erreur (injoignable), celle qui ne rend rien dans le délai (process.run rejette alors, et quand
+ * `sh` ne se lance pas), le fichier absent ou illisible, une sortie qui n'est pas celle de `--liste`.
+ */
 export async function readMachine($: EngineInterface, src: MachineSource, at: number, home: string): Promise<MachineView> {
   const view: MachineView = { name: src.name, local: false, runs: [], agents: [], readAt: at, error: null }
   if (src.command) {
-    const r = await $.process.run(['sh', '-c', src.command], { timeoutMs: COMMAND_TIMEOUT_MS }).catch((err: unknown) => ({ exitCode: -1, stdout: '', stderr: String(err) }))
+    let r: { exitCode: number; stdout: string; stderr: string }
+    try {
+      r = await $.process.run(['sh', '-c', src.command], { timeoutMs: COMMAND_TIMEOUT_MS })
+    } catch (err) {
+      return { ...view, error: `pas de réponse en ${COMMAND_TIMEOUT_MS / 1000} s (délai dépassé ou commande non lancée) : ${lastLine(messageOf(err)).slice(0, 160)}` }
+    }
     if (r.exitCode !== 0) return { ...view, error: `injoignable (code ${r.exitCode}) : ${lastLine(r.stderr) || lastLine(r.stdout)}` }
-    return { ...view, runs: parseListe(r.stdout) }
+    return withListe(view, r.stdout)
   }
   const path = (src.file ?? '').replace(/^~(?=\/)/, home)
   try {
     const [stat, text] = await Promise.all([$.fs.stat(path), $.fs.read(path)])
-    return { ...view, runs: parseListe(text), readAt: stat.mtimeMs }
+    return withListe({ ...view, readAt: stat.mtimeMs }, text)
   } catch (err) {
-    return { ...view, readAt: null, error: `fichier illisible : ${path} (${String(err).slice(0, 80)})` }
+    const message = messageOf(err)
+    // fs.stat et fs.read rejettent « … failed: ENOENT » pour un chemin absent
+    if (/ENOENT/.test(message)) return { ...view, readAt: null, error: `fichier absent : ${path}` }
+    return { ...view, readAt: null, error: `fichier illisible : ${path} (${message.slice(0, 160)})` }
   }
 }
 

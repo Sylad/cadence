@@ -191,6 +191,17 @@ export const parseListe = (stdout: string): MachineRun[] => {
   return runs
 }
 
+/**
+ * La sortie d'une autre machine lue comme `--liste` : ses runs, ou null quand elle n'en a aucun sans dire « aucun run » (sortie vide, bannière,
+ * erreur écrite en code 0, `--liste` d'une autre forme). Le panneau dit alors « sortie illisible » : un échec se voit, il ne ressemble jamais
+ * à une machine où rien ne tourne (L996/t2).
+ */
+export const listeOf = (text: string): MachineRun[] | null => {
+  const runs = parseListe(text)
+  if (runs.length > 0 || text.split(/\r?\n/).some(l => l.trim() === 'aucun run')) return runs
+  return null
+}
+
 /** Les runs que la bande lit sur cette machine (collecteur, L687) dans la forme du panneau : la question en attente y a son texte. */
 export const localRuns = (shown: ShownRun[]): MachineRun[] =>
   shown.map(r => {

@@ -25,7 +25,7 @@ const MINI_BLUE = '20261202083000-77  en-cours  Lot L12 (aether) : carte des pre
 const PORTABLE = '# pro\n20261202084000-5  en-cours  Lot P4 : facture\n'
 const SHOWN = [{ id: '20261202083140-1503460', repo: '/srv/dev/cadence', lot: 'L996', etat: 'attente', role: null, debut: '2026-12-02T08:31:40.000Z', titre: 'Lot L996 (cadence) : panneau', vu: '2026-12-02T08:59:00Z', question: 'Quel nom pour la machine du compte pro ?' }]
 
-const session = async ($: Parameters<TestBody>[0], on: On, setup: { ssh?: { exitCode: number; stdout: string; stderr: string } } = {}) => {
+const session = async ($: Parameters<TestBody>[0], on: On, setup: { ssh?: { exitCode: number; stdout: string; stderr: string } | Error; portable?: string | Error } = {}) => {
   const store = new Map<string, { value: unknown; version: number }>()
   const open = new Set<string>()
   const runs: string[][] = []
@@ -45,10 +45,16 @@ const session = async ($: Parameters<TestBody>[0], on: On, setup: { ssh?: { exit
   on('fs.read', (_$, e) => {
     const path = (e as unknown as { path: string }).path
     if (path === '/srv/dev/cadence.yaml') return { value: YAML } as never
-    if (path === '/home/s/partage/runs.txt') return { value: PORTABLE } as never
+    if (path === '/home/s/partage/runs.txt') {
+      if (setup.portable instanceof Error) return { deny: setup.portable.message } as never
+      return { value: setup.portable ?? PORTABLE } as never
+    }
     throw new Error(`ENOENT ${path}`)
   })
-  on('fs.stat', () => ({ value: { kind: 'file', size: 10, mtimeMs: NOW - 60_000, isLink: false } }) as never)
+  on('fs.stat', () => {
+    if (setup.portable instanceof Error) return { deny: setup.portable.message } as never
+    return { value: { kind: 'file', size: 10, mtimeMs: NOW - 60_000, isLink: false } } as never
+  })
   on('ui.open', (_$, e) => {
     open.add(e.id)
     return { value: { isPlaced: true } } as never
@@ -61,7 +67,11 @@ const session = async ($: Parameters<TestBody>[0], on: On, setup: { ssh?: { exit
   on('process.run', (_$, e) => {
     const argv = (e as unknown as { argv: string[] }).argv
     runs.push(argv)
-    if (argv[0] === 'sh') return { value: setup.ssh ?? { exitCode: 0, stdout: MINI_BLUE, stderr: '' } } as never
+    if (argv[0] === 'sh') {
+      // process.run rejette une commande encore en vie au bout de son timeoutMs (ou qui ne se lance pas) : le refus d'un hook fait rejeter l'appel de même
+      if (setup.ssh instanceof Error) return { deny: setup.ssh.message } as never
+      return { value: setup.ssh ?? { exitCode: 0, stdout: MINI_BLUE, stderr: '' } } as never
+    }
     if (argv[3] === COLLECTOR) return { value: { exitCode: 0, stdout: JSON.stringify({ holds: [], runs: [], shownRuns: SHOWN, cap: 2, capSetting: 2 }), stderr: '' } } as never
     return { value: { exitCode: 1, stdout: '', stderr: '' } } as never
   })
@@ -112,6 +122,46 @@ test('L996 — relu toutes les 30 s panneau ouvert, plus rien une fois fermé ; 
   expect((await s.hud('machines')).text).toBe('panneau des machines fermé.')
   await s.advance(120_000)
   expect(s.ssh().length).toBe(2)
+})
+
+test('L996/t1 — une commande qui dépasse son délai et un fichier d\'état absent ont chacun leur ligne d\'erreur, jamais « aucun run à montrer »', async ($, on) => {
+  const s = await session($, on, {
+    ssh: new Error('timed out after 20000 ms'),
+    portable: new Error('fs.stat x failed: ENOENT'),
+  })
+  await s.hud('machines')
+  const text = await s.draw()
+  expect(text).toMatch(/✗ pas de réponse en 20 s \(délai dépassé ou commande non lancée\) : .*timed out after 20000 ms/)
+  expect(text).not.toContain('injoignable (code -1)')
+  expect(text).toContain('✗ fichier absent : /home/s/partage/runs.txt')
+  // l'en-tête d'une machine en erreur ne compte pas de runs, et aucune machine ne dit « aucun run à montrer » (Big-Blue a sa question)
+  expect(text).toContain('mini-blue  ·  lu il y a 0 s')
+  expect(text.split('\n').filter(l => l.includes('aucun run à montrer')).length).toBe(0)
+})
+
+test('L996/t1 — un fichier d\'état présent mais illisible (droits) dit « fichier illisible », pas « absent »', async ($, on) => {
+  const s = await session($, on, { portable: new Error('fs.read x failed: EACCES') })
+  await s.hud('machines')
+  const text = await s.draw()
+  expect(text).toMatch(/✗ fichier illisible : \/home\/s\/partage\/runs\.txt \(.*failed: EACCES\)/)
+  expect(text).not.toContain('fichier absent')
+})
+
+test('L996/t2 — une sortie en code 0 sans run ni « aucun run » est « sortie illisible », pas une machine où rien ne tourne ; « aucun run » reste « aucun run à montrer »', async ($, on) => {
+  const s = await session($, on, { ssh: { exitCode: 0, stdout: 'Welcome to Ubuntu\nbash: cadence: command not found\n', stderr: '' }, portable: '' })
+  await s.hud('machines')
+  const text = await s.draw()
+  expect(text).toContain('✗ sortie illisible : bash: cadence: command not found')
+  expect(text).toContain('✗ sortie illisible : sortie vide')
+  expect(text).not.toContain('aucun run à montrer')
+})
+
+test('L996/t2 — « aucun run » (seul ou après une ligne # dépôt) reste « aucun run à montrer », sans erreur', async ($, on) => {
+  const s = await session($, on, { ssh: { exitCode: 0, stdout: 'aucun run\n', stderr: '' }, portable: '# pro\naucun run\n' })
+  await s.hud('machines')
+  const ok = await s.draw()
+  expect(ok).not.toContain('sortie illisible')
+  expect(ok.split('\n').filter(l => l.includes('aucun run à montrer')).length).toBe(2)
 })
 
 test('L996 — un argument inconnu de /hud le dit et nomme cmd, lots et machines', async ($, on) => {

@@ -2,7 +2,7 @@ import { expect } from 'claude-code/testing'
 import { test } from './kit'
 
 import { findConfig } from '../hooks/machines-pane'
-import { DONE_KEPT_MS, localRuns, lotOfDemande, machineLines, parseListe, parseMachinesConfig, runsToShow, RUNS_PER_MACHINE, STALE_MS, startOfId } from '../hooks/machines'
+import { DONE_KEPT_MS, listeOf, localRuns, lotOfDemande, machineLines, parseListe, parseMachinesConfig, runsToShow, RUNS_PER_MACHINE, STALE_MS, startOfId } from '../hooks/machines'
 import type { MachineRun, MachineView, ShownRun } from '../types'
 
 // L996 : le collecteur du panneau des machines. Les sorties ci-dessous sont celles de `cadence run --liste` (cmdRun de v2/src/run/cli.ts) :
@@ -62,6 +62,16 @@ test('L996 R3 — « aucun run », une sortie vide, une ligne étrangère (banni
   expect(parseListe('Welcome to Ubuntu\nfatal: not a git repository\n20261202  en-cours  id trop court\n')).toEqual([])
   // une ligne en retrait avant tout run n'est rattachée à rien
   expect(parseListe('    commits absents de la cible : 1\n')).toEqual([])
+})
+
+test('L996/t2 — listeOf : « aucun run » (seul, ou par dépôt après # <dépôt>) est une liste vide ; une sortie sans run ni « aucun run » est illisible (null)', () => {
+  expect(listeOf('aucun run\n')).toEqual([])
+  expect(listeOf('# cadence\naucun run\n# ol\naucun run\n')).toEqual([])
+  expect(listeOf(LISTE_MINI_BLUE)).toHaveLength(parseListe(LISTE_MINI_BLUE).length)
+  expect(listeOf('')).toBeNull()
+  expect(listeOf('Welcome to Ubuntu\nbash: cadence: command not found\n')).toBeNull()
+  // « aucun run » dans une phrase n'est pas la ligne de --liste
+  expect(listeOf('erreur : aucun run lisible\n')).toBeNull()
 })
 
 test('L996 R4 — le début vient de l’id (UTC) ; un id d’une autre forme n’en a pas', () => {

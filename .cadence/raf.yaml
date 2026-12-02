@@ -5910,6 +5910,8 @@ lots:
       - { date: 2026-12-02, text: "02-12 16 h 57 — question de Sylvain : « qu'est-ce qui rend des tests instables si le code ne change pas ? » Le chiffre 121/230 dit seulement « passe sans commit », pas « test instable » : étape 1 = classer ces 121 passes par cause réelle depuis les journaux (test qui repasse seul ; timeout sous charge de la suite complète, L691 ; fichier ignoré absent de la copie jetable, L789 ; port ou processus déjà pris ; date/heure ; réseau ; session qui abandonne sans corriger un vrai bug), puis seulement le mécanisme qui sert la cause dominante." }
     started: 2026-12-02
     review: { date: 2026-12-02, verdict: "conforme après 2 corrections — 2 majeurs : surcompte L842 après rebase sans lot, docs/corrections.md non suivie — tmp/lead/revue-cadence-L1019.md", commit: 57d4455f4d205875e5fcfbb67bf2f870f2b03e36 }
+    tasks:
+      - { id: t1, title: "Compte de commits de L842 faussé après un rebase (L906 porte-2 : 6 comptés pour 0 faits) : compter les patch-id neufs, pas avant..HEAD ; test", status: todo }
   - id: L1020
     title: "cadence suivant ne voit pas les runs lancés sur mini-blue ou dark-blue : le 02-12 à 16 h 55 il propose « cadence:L1015 en cours sans run ni commit : à reprendre » alors que L1015 tourne sur mini-blue depuis 16 h 49 — lire l'état des runs distants (mini-blue-recup / dark-blue.sh, ou un fichier d'état posé au lancement) ; mesure : aucun lot distant proposé à reprendre"
     status: todo

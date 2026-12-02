@@ -5909,7 +5909,7 @@ lots:
     notes:
       - { date: 2026-12-02, text: "02-12 16 h 46 — précision de Sylvain : rien n'est perdu (registre + plan), c'est l'ordre de tirage qui a manqué. Le lot doit PASSER EN TÊTE des tirables (lead tour, lead release, --continue) quand l'humain l'a validé ou que son événement apres: est passé — pas seulement être signalé. Lié à D-48 (130 lots ouverts)." }
     started: 2026-12-02
-    review: { date: 2026-12-02, verdict: "conforme après 2 corrections — tests manquants : apres: vers un lot inconnu (src/apres.ts:42), lignes d'attente de raf now et lead tour (src/cli/read-commands.ts:35-45, src/lead.ts:320) ; mineur : quickwins.ts:37 sans today ; cadence eval L1018 à jouer", commit: 4fe169ffc2faf63b1ac021f1bd2101ce746c66b8 }
+    review: { date: 2026-12-02, verdict: "conforme après correction (vérifié par le lead) — tests de l'apres: inconnu (mutation « inconnu = passé » : 3 rouges) et des lignes d'attente, quickwins suit RAF_TODAY ; 31/31 verts", commit: abf82a71723a07abd81dadfd8b1988d9bab94b09 }
   - id: L1019
     title: "Passes de correction à vide : 121 passes sur 230 (53 %) lancées sur une porte rouge sans revue se terminent SANS changement de code (cadence corrections --classify, 02-12, 546 lots) — avant de relancer une passe sur tests rouges, rejouer les seuls tests rouges ; s'ils passent, porte verte sans passe (test instable inscrit) ; mesure : part des passes sans commit < 10 % et temps de run médian sur une semaine"
     status: doing

@@ -5483,16 +5483,17 @@ lots:
     finished: 2026-12-01
   - id: L968
     title: "Revue d'exhaustivité par une session distincte, exigence par exigence avec les chemins voisins (veille #78, D-50 : E2EDevBench 27,9 % d'exigences ignorées, FrontierCode 2.0 exhaustivité 19,2 %) — à mesurer au banc : exigences oubliées avec/sans, coût en temps"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-11-30
     notes:
       - { date: 2026-11-30, text: "30-11, lead (D-51, simplifier) : d'abord la variante sans session neuve — ajouter au brief du code-reviewer existant une liste « exigence par exigence + chemins et types d'entrée voisins traités par du code semblable : tenu / non tenu / pas de preuve, fichier:ligne ». Mesurer au banc sur des lots à omission plantée (chemin voisin laissé, type d'entrée oublié) : omissions qui passent avec et sans, faux signalements, temps. Session distincte seulement si la variante du brief ne gagne rien." }
     started: 2026-12-01
-    review: { date: 2026-12-02, verdict: "conforme après 1 correction : 1 majeur (indice de config-yml dans le titre, faux « vu » pour le bras avec), 3 mineurs — rapport tmp/lead/revue-cadence-L968-r2.md", commit: 6ed5a35bc7686cf10d9646ba7afc9fc5da579612 }
+    review: { date: 2026-12-02, verdict: "conforme r3 (1 mineur noté : indice de duree-nombre-config encore large sur numeric/typeof/« data number ») — tmp/lead/revue-cadence-L968-r3.md", commit: 2b4752b9adfe19637c4c3b2aac6904a496caa736 }
     tasks:
       - { id: t1, title: "banc L968 : indice de config-yml hors du titre du lot, et test qu'aucun indice ne matche titre ni message", status: done }
       - { id: t2, title: "banc L968 : le test raf commits appelle bin/raf.js du paquet de test au lieu de sauter ; status in_progress → statut raf valide ; indices toLocaleDateString et number resserrés", status: done }
+    finished: 2026-12-02
   - id: L969
     title: "Mesurer la précision (bruit) des relecteurs dans la revue mensuelle D-30, avec un bras « filtre indépendant » (veille #78, D-50 : /code-review précision 7-16 % selon OpenCodeReview) — mesure : part des remarques fondées, coût"
     status: done

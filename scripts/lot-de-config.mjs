@@ -32,8 +32,11 @@ export function lotsDeConfig(config) {
 // (plan, CHANGELOG, docs) ; dans changelog.d/, SON fragment seulement (L679, L770) : changelog.d/<id>.md, ou changelog.d/<id en « __ »>.md pour un id à « / »
 const estTest = (f) => /^tests?\//.test(f) || /\.(test|spec)\.[cm]?[jt]sx?$/.test(f);
 const estComptabilite = (f) => f === 'CHANGELOG.md' || f.startsWith('.cadence/') || f.startsWith('docs/');
+// Monter un outil est un lot de config (L1001) : son package.json et son package-lock.json bougent avec lui, à la racine comme dans un sous-dossier (v2/).
+// Un lot de code reste jugé par le jeu de chaque cliquet (package.json#scripts… pour scripts/qualite.mjs) : cette exemption ne vaut que pour un lot de config.
+const estPaquet = (f) => /(^|\/)package(-lock)?\.json$/.test(f);
 const fragmentDe = (ids, f) => ids.some((id) => f === `changelog.d/${id}.md` || f === `changelog.d/${id.split('/').join('__')}.md`);
-const horsConfig = (ids, config) => (f) => !config(f) && !estTest(f) && !estComptabilite(f) && !fragmentDe(ids, f);
+const horsConfig = (ids, config) => (f) => !config(f) && !estPaquet(f) && !estTest(f) && !estComptabilite(f) && !fragmentDe(ids, f);
 
 export const lireSiPresent = (racine, f) => (existsSync(join(racine, f)) ? readFileSync(join(racine, f), 'utf8') : null);
 const etat = (depart, actuel) => (depart === null ? 'nouveau' : actuel === null ? 'supprimé' : 'modifié');

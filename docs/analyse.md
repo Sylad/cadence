@@ -125,8 +125,9 @@ printed by the gate (« analyse : ligne de base neuve : tsc (.cadence/analyse/ts
   tool, except a file a tool of the start already declares. The lot is otherwise free: it installs the tool (`package.json`
   and its lockfile, `pom.xml`, `pyproject.toml`), fixes code, and needs no plan at all — a project whose plan is kept by
   another tool (`plan:` of `cadence.yaml`) adopts the same way.
-- **A `config: true` lot** of a native plan, as for any change of identity (rule 4); it touches only configs, baselines
-  and tests, so it cannot install anything: use it to rename a tool or change a threshold, not to adopt.
+- **A `config: true` lot** of a native plan, as for any change of identity (rule 4); it touches only configs, baselines,
+  tests and `package.json`/`package-lock.json` (root or subfolder, L1001: it may raise a tool's version), but no code:
+  use it to rename a tool, raise it or change a threshold, not to adopt.
 
 **An adoption is a pure addition.** Nothing the start of the lot judged loses its judge: removing or changing an existing
 entry stays refused with or without the declaration, so renaming `tsc` to `tsc2` (« tsc (supprimé) »), a new `command` or a

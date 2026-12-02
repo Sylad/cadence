@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { configChangee } from '../scripts/lot-de-config.mjs';
 import { appliquer, BASELINE, lireRef } from '../scripts/qualite.mjs';
 import { cleanupTempDirs, gitRepo } from './helpers.js';
 
@@ -162,5 +163,79 @@ describe('L586 — un lot de config déclaré (config: true) échappe au refus d
     ecrire('.cadence/raf.yaml', PLAN('    config: true\n'));
     ecrire('vitest.workspace.ts', 'b');
     expect(verifier().code).toBe(1);
+  });
+});
+
+describe('L1001 — monter un outil : package.json et package-lock.json (racine et sous-dossier) dans un lot de config, pas dans un lot de code', () => {
+  const PAQUETS = ['package.json', 'package-lock.json', 'v2/package.json', 'v2/package-lock.json'];
+  const paquet = (scripts: string) => JSON.stringify({ name: 'p', scripts: { test: scripts }, devDependencies: { vitest: '^4.0.0' } });
+
+  it('lot config: true — la config, les package.json et les package-lock.json, racine et v2/, sont acceptés', () => {
+    const { verifier, ecrire } = depot('    config: true\n');
+    ecrire('vitest.workspace.ts', 'b');
+    for (const f of PAQUETS) ecrire(f, f.endsWith('lock.json') ? '{"lockfileVersion":3}' : paquet('vitest run'));
+    expect(verifier().code).toBe(0);
+  });
+
+  it('lot config: true — chaque fichier de paquet seul, déjà commité, est accepté', () => {
+    for (const f of PAQUETS) {
+      const { verifier, ecrire, git } = depot('    config: true\n');
+      ecrire(f, '{"lockfileVersion":3}');
+      git('add', '-A');
+      git('commit', '-qm', 'feat(L1): monte vitest');
+      expect(verifier().code, f).toBe(0);
+    }
+  });
+
+  it('lot config: true — un paquet ne couvre pas le code : src/ reste refusé et nommé, pas les paquets', () => {
+    const { verifier, ecrire } = depot('    config: true\n');
+    for (const f of PAQUETS) ecrire(f, '{}');
+    ecrire('src/code.ts', 'x');
+    ecrire('v2/src/code.ts', 'x');
+    const r = verifier();
+    expect(r.code).toBe(1);
+    const nommes = r.texte.split(' : ')[0];
+    expect(nommes).toBe('src/code.ts, v2/src/code.ts');
+  });
+
+  it('porte d\'un run (sans nom de lot) — les commits du lot de config peuvent porter paquets et lock, racine et v2/', () => {
+    const { verifier, ecrire, git } = depot('    config: true\n', 'travail');
+    ecrire('vitest.workspace.ts', 'b');
+    for (const f of PAQUETS) ecrire(f, '{}');
+    git('add', '-A');
+    git('commit', '-qm', 'feat(L1): monte vitest');
+    expect(verifier().code).toBe(0);
+  });
+
+  it('lot de code — un package.json qui change ce que les outils lisent (scripts) est refusé, lock compris', () => {
+    const { dir, verifier, ecrire, git } = depot('    config: true\n', 'cadence/v/p--L2');
+    git('checkout', '-q', 'main');
+    ecrire('package.json', paquet('vitest run'));
+    git('add', '-A');
+    git('commit', '-qm', 'paquet');
+    git('checkout', '-q', 'cadence/v/p--L2');
+    git('merge', '-q', 'main');
+    ecrire('package.json', paquet('vitest run --bail 1'));
+    ecrire('package-lock.json', '{"lockfileVersion":3}');
+    const r = verifier();
+    expect(r.code, dir).toBe(1);
+    expect(r.texte).toContain('package.json#scripts (modifié)');
+  });
+
+  it('lot de code — porte d\'un run : un commit de lot de code sur un paquet jugé reste refusé, racine et v2/', () => {
+    // le jeu d'un cliquet qui juge les paquets (racine et v2/) : la règle L586 ne les exempte que pour un lot de config
+    const jeu = { actif: true, changees: () => PAQUETS.map((f) => `${f} (modifié)`), estConfig: () => false, raison: 'r' };
+    const ref = (sujet: string) => ({
+      config: () => null, base: {}, nom: 'main', lotsConfig: new Set(['L1']),
+      commits: () => [{ sujet, fichiers: PAQUETS }], touches: () => PAQUETS,
+    });
+    const code = configChangee('.', ref('feat(L2): monte vitest'), jeu);
+    expect(code?.code).toBe(1);
+    for (const f of PAQUETS) expect(code?.texte).toContain(`${f} (modifié)`);
+    expect(configChangee('.', ref('feat(L1): monte vitest'), jeu)).toBeNull();
+    // sur la branche d'un lot de code (pas de lotConfig), même refus
+    expect(configChangee('.', { ...ref('feat(L2): x'), lotConfig: undefined }, jeu)?.code).toBe(1);
+    // sur la branche du lot de config, accepté
+    expect(configChangee('.', { ...ref('feat(L1): x'), lotConfig: 'L1' }, jeu)).toBeNull();
   });
 });

@@ -99,7 +99,8 @@ anything, and the ratchet closes them:
   those files, otherwise a threshold or `vitest.workspace.ts` could never be delivered. The declaration is read from the plan
   **at the start of the lot** (`.cadence/raf.yaml`, else `docs/plan/raf.yaml`; the lot is found from its branch
   `cadence/<wave>/<project>--<lot>`), so a lot cannot exempt itself, and it applies to that lot only. In exchange the lot
-  touches only config files, tests (`test/`, `*.test.*`, `*.spec.*`) and the usual bookkeeping (`qualite-baseline.json`,
+  touches only config files, `package.json` and `package-lock.json` at the root or in a subfolder (`v2/`: raising a tool moves
+  its lockfile — L1001; a code lot is still judged on the `package.json` keys above), tests (`test/`, `*.test.*`, `*.spec.*`) and the usual bookkeeping (`qualite-baseline.json`,
   `CHANGELOG.md`, `docs/`, `.cadence/`, and in `changelog.d/` its own fragment only: `changelog.d/<lot>.md`, or `<lot>` with
   `/` written `__` — L770); any other file is refused by name, the fragment of another lot or `changelog.d/README.md` included — committed, modified or new and not ignored,
   a rename counted on both of its paths; untracked symbolic links are not counted (the waves laid some in their worktree until 3.0.0). Every other measure of the ratchet (findings, directives, the baseline that cannot go up) still judges it.

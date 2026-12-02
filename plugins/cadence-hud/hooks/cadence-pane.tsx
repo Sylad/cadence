@@ -30,6 +30,7 @@ const liveRuns = atom({ plugin: 'cadence-hud', key: 'liveRuns' } as const, [])
 const slotCap = atom({ plugin: 'cadence-hud', key: 'slotCap' } as const, 2)
 const banc = atom({ plugin: 'cadence-hud', key: 'banc' } as const, null)
 const enCours = atom({ plugin: 'cadence-hud', key: 'enCours' } as const, null)
+const bancErreur = atom({ plugin: 'cadence-hud', key: 'bancErreur' } as const, null)
 const now = atom({ plugin: 'cadence-hud', key: 'now' } as const, 0)
 
 let timer: Timer | undefined
@@ -325,9 +326,9 @@ export function registerCadence(on: On): void {
   // `/hud panneau` : ce hook passe la main à celui de la bande (register.tsx) pour tout autre argument
   on('command.run', { command: 'hud' }, async ($, e, next) => (e.args.trim() === 'panneau' ? toggleCadence($) : next(e)))
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const [b, holds, runs, cap, passages, running, at] = await Promise.all([read($, board), read($, leadHolds), read($, liveRuns), read($, slotCap), read($, banc), read($, enCours), read($, now)])
+    const [b, holds, runs, cap, passages, running, bancError, at] = await Promise.all([read($, board), read($, leadHolds), read($, liveRuns), read($, slotCap), read($, banc), read($, enCours), read($, bancErreur), read($, now)])
     const clock = b?.at ?? at
-    const view = buildCadence({ board: b, slots: { taken: runs.length + liveHolds(holds as LeadHold[], clock).length, cap }, banc: passages, enCours: running, now: clock })
+    const view = buildCadence({ board: b, slots: { taken: runs.length + liveHolds(holds as LeadHold[], clock).length, cap }, banc: passages, bancError, enCours: running, now: clock })
     const el = $.ui.resolve(e)
     if (e.props.placement === 'widget') {
       const { Text } = el

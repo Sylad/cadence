@@ -235,6 +235,8 @@ declare module 'claude-code' {
       banc: BancPassage[] | null
       /** Le passage du banc en cours (`en-cours.json`) ; null quand aucun ne tourne. */
       enCours: EnCours | null
+      /** L888/t1 (A8) : pourquoi la dernière lecture du banc a échoué (code non nul, délai, sortie illisible) ; null quand elle a réussi. */
+      bancErreur: string | null
       usage: Usage | null
       agents: AgentsSummary
       /** Identifiants des commandes d'arrière-plan (Bash, Monitor) en cours, sous-agents compris. */

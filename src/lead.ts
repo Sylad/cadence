@@ -143,7 +143,7 @@ export interface TourLot {
   visible?: true;
   /** L888 : le lot attend une décision humaine (« à décider », titre ou note, comme le tirage) ; `since` : la dernière note qui le dit, sinon la création. */
   decide?: { since?: Day };
-  /** L888 : la dernière note de QA du lot (note qui commence par « QA »), `ok` faux quand elle dit non conforme ou bloquant ; absent sans. */
+  /** L888 : la dernière note de QA du lot (note qui commence par « QA »), `ok` faux quand elle dit non conforme ou un bloquant (pas « 0 bloquant » ni « aucun bloquant », L888/t1) ; absent sans. */
   qa?: Issue;
 }
 
@@ -152,7 +152,14 @@ export interface Issue { date: Day; ok: boolean }
 
 /** Une note de QA : son texte commence par « QA » (« QA conforme : … », « QA L84 : 2 bloquants ») ; la plus récente fait foi. */
 const QA_NOTE = /^\s*QA\b/;
-const QA_KO = /non[\s-]*conforme|not\s+compliant|bloquant|blocking/i;
+/** L888/t1 : un bloquant nié ou compté zéro (« 0 bloquant », « aucun point bloquant », « non bloquant », « no blocking ») ne rend pas la QA ko : on l'efface avant de chercher. */
+const BLOCKER = String.raw`(?:bloquants?|blocking|blockers?)`;
+const QA_NO_BLOCKER = [
+  new RegExp(String.raw`\b(?:0|z[ée]ro|aucune?|sans|pas de)\s+(?:\p{L}+\s+)?${BLOCKER}`, 'giu'),
+  new RegExp(String.raw`\b(?:non|no)[\s-]+${BLOCKER}`, 'giu'),
+];
+const QA_KO = /non[\s-]*conforme|not\s+compliant|bloquant|blocking|blocker/i;
+const qaOk = (text: string): boolean => !QA_KO.test(QA_NO_BLOCKER.reduce((t, re) => t.replace(re, ' '), text));
 
 /** L888 : les champs du panneau cadence pour un lot de premier niveau (revue, UX, visible, décision, QA) ; chacun absent quand le plan ne dit rien. */
 function chainFields(l: Lot): Pick<TourLot, 'review' | 'ux' | 'visible' | 'decide' | 'qa'> {
@@ -164,7 +171,7 @@ function chainFields(l: Lot): Pick<TourLot, 'review' | 'ux' | 'visible' | 'decid
     ...(l.ux ? { ux: { date: l.ux.date, ok: !isNonConformingVerdict(l.ux.verdict) } } : {}),
     ...(l.visible ? { visible: true as const } : {}),
     ...(decisionPending(l) ? { decide: since ? { since } : {} } : {}),
-    ...(qa ? { qa: { date: qa.date, ok: !QA_KO.test(qa.text) } } : {}),
+    ...(qa ? { qa: { date: qa.date, ok: qaOk(qa.text) } } : {}),
   };
 }
 

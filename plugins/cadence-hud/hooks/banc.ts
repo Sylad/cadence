@@ -1,6 +1,7 @@
-import type { ThemeKey } from 'claude-code'
+import type { EngineInterface, ThemeKey } from 'claude-code'
 
-import type { BancPassage, EnCours } from '../types'
+import type { BancPassage, EnCours, Lu } from '../types'
+import { BANC_READER } from './collect'
 
 // ── Task 16 (cadence 2) : l'état du banc, lu de `historique.jsonl` (une ligne par passage, `ligneHistorique` de v2/src/bench/verdict.ts) ──
 
@@ -100,3 +101,18 @@ export const bancDetail = (passages: BancPassage[]): string[] =>
       const { jjmm, heure } = parisJour(new Date(p.date))
       return `${jjmm} ${heure}  ${sorte(p)}  ${p.vert ? '✓ vert' : `✗ rouge${p.rouges.length ? ` : ${p.rouges.join(', ')}` : ''}`}`
     })
+
+const lastOf = (text: string): string => text.trim().split('\n').pop()?.trim() ?? ''
+
+/** Lit le banc de cadence 2 (BANC_READER) ; L888/t1 (A8) : un échec (code non nul, délai, sortie illisible) rend sa raison, que « Bloquants » du panneau cadence
+ *  dit au lieu de « Rien ne bloque ». */
+export async function readBench($: EngineInterface): Promise<Lu<{ passages: BancPassage[] | null; running: EnCours | null }>> {
+  try {
+    const r = await $.process.run(['python3', '-I', '-c', BANC_READER], { timeoutMs: 4_000 })
+    const why = lastOf(r.stderr).slice(0, 120)
+    if (r.exitCode !== 0) return { ok: false, error: `code ${r.exitCode}${why ? ` : ${why}` : ''}` }
+    return { ok: true, value: { passages: readBanc(r.stdout), running: readEnCours(r.stdout) } }
+  } catch (err) {
+    return { ok: false, error: lastOf(err instanceof Error ? err.message : String(err)).slice(0, 120) || 'sans réponse' }
+  }
+}

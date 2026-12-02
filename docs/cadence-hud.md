@@ -307,9 +307,10 @@ Livré aujourd'hui · 2
   (the integrated sha of its last integrated run). The run and the gate come from the run's state; the reviews from the plan (`raf review`, `raf ux`: a
   non-compliant verdict stays red until a correction run started that day or later); code review and UX verdict run together once the run is integrated;
   the delivery from the plan (`delivered:`) and the delivery journal; the QA from the lot's latest note that starts with `QA` (`raf note L84 "QA conforme"`,
-  `QA : 2 bloquants` — « non conforme » or « bloquant » makes it red).
+  `QA : 2 bloquants` — « non conforme » or a « bloquant » makes it red; « 0 bloquant », « aucun bloquant », « non bloquant » do not, L888/t1).
 - **Bloquants**: the bench in progress (`en-cours.json`), else the last bench run if red, with what it holds back (its candidate version and the lots closed
-  since the last version tag, `unpublished` of the tour) and its start time.
+  since the last version tag, `unpublished` of the tour) and its start time. When the bench cannot be read (non-zero exit, 4 s timeout, unreadable
+  output), the section says `lecture impossible : banc (…)` instead of `Rien ne bloque` (L888/t1).
 - **En fond**: what runs in the background, in secondary text: the `fond:` list under `hud:` of the nearest `cadence.yaml`, same form as `machines:`
   (`- { name: Veille outils, command: "…" }`, `- { name: Boîte, file: ~/…/etat.txt }`); the last line of each output is shown, a failure says why.
   Without the key: `Aucune source déclarée (clé hud.fond de cadence.yaml)`.

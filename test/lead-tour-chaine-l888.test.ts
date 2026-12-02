@@ -60,6 +60,27 @@ describe('lead tour --json : champs de la chaîne du panneau cadence (L888)', ()
     expect(byId(dir, 'L3').qa).toBeUndefined();
   });
 
+  it('QA (L888/t1) : « 0 bloquant », « aucun bloquant », « non bloquant » restent conformes (notes réelles de finance-tracker) ; un bloquant compté ou nu reste ko', () => {
+    const notes = [
+      // notes réelles de finance-tracker/.cadence/raf.yaml (revue de L888, constat 1)
+      'QA prod 28-10 (0672868) : conforme, 0 bloquant',
+      'QA de prod 22-10 … : 0 bloquant, 0 non bloquant',
+      'QA 16-10 : … 10/24 sous-lignes tronquées',
+      'QA : aucun bloquant',
+      'QA : aucun point bloquant, 2 remarques',
+      'QA: 0 blocking, no blocking issue',
+      // ko
+      'QA : 1 bloquant, 0 non bloquant',
+      'QA : 10 bloquants sur /budget',
+      'QA : bloquant sur /joueurs',
+      'QA : aucun bloquant mais non conforme sur /export',
+      'QA: 2 blocking issues',
+      'QA non conforme bloquant',
+    ];
+    const dir = nativeProject(notes.map((text, i) => lot(`L${i + 1}`, 'doing', `    notes:\n      - { date: 2026-12-02, text: "${text}" }\n`)).join(''));
+    expect(notes.map((_, i) => byId(dir, `L${i + 1}`).qa?.ok)).toEqual([true, true, true, true, true, true, false, false, false, false, false, false]);
+  });
+
   it('lots clos : jour de livraison, QA et visible portés quand le plan les dit, absents sinon', () => {
     const dir = nativeProject(
       lot('L1', 'done', '    finished: 2026-12-02\n    visible: true\n    delivered: { date: 2026-12-02, sha: abc1234 }\n    notes:\n      - { date: 2026-12-02, text: "QA conforme" }\n') +

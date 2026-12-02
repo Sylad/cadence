@@ -48,6 +48,8 @@ type Setup = {
   failed?: Out
   last?: Out
   bench?: { h: string[] | null; c: string | null }
+  /** La réponse du lecteur du banc quand ce n'est pas une lecture réussie (code non nul, délai, sortie illisible). */
+  benchOut?: Out
   yaml?: string | null
   fondCommand?: Out
   fondFile?: string | Error
@@ -119,7 +121,7 @@ const session = async ($: Parameters<TestBody>[0], on: On, setup: Setup = {}) =>
       const c = setup.collector ?? { holds: [{ label: 'revue', since: at(10, 0), expires: at(12, 0) }, { label: 'vieille', since: at(6, 0), expires: at(7, 0) }], runs: [{ id: '3', repo: '/srv/p/cadence' }], cap: 3 }
       return answer(ok({ holds: c.holds, runs: c.runs, shownRuns: [], cap: c.cap, capSetting: c.cap }))
     }
-    if (code === BANC_READER) return answer(ok(setup.bench ?? { h: null, c: JSON.stringify(EN_COURS) }))
+    if (code === BANC_READER) return answer(setup.benchOut ?? ok(setup.bench ?? { h: null, c: JSON.stringify(EN_COURS) }))
     return answer({ exitCode: 1, stdout: '', stderr: '' })
   })
   await $.session.start({ cwd: '/srv/p', surface: 'desktop', isInteractive: true } as never)
@@ -338,6 +340,34 @@ test('A8 — une source illisible se dit sur sa section : états de run, tour, j
   expect(tourErr.some(i => i > idx("Livré aujourd'hui · 0"))).toBe(true)
   expect(tourErr.some(i => i > idx('Bloquants · 1') && i < idx('En fond · 1'))).toBe(true)
 })
+
+/** L888/t1 (A8) : le lecteur du banc échoue ; « Bloquants » le dit entre son titre et « En fond », jamais « Rien ne bloque » ; relu sans faute, l'erreur s'efface. */
+const bancIllisible = async ($: Parameters<TestBody>[0], on: On, benchOut: Out, said: RegExp) => {
+  const setup: Setup = { benchOut }
+  const s = await session($, on, setup)
+  await s.hud('panneau')
+  const texts = await s.draw()
+  expect(texts).not.toContain('Rien ne bloque')
+  const err = texts.findIndex(x => said.test(x))
+  expect(texts.indexOf('Bloquants · 0')).toBeGreaterThan(-1)
+  expect(err).toBeGreaterThan(texts.indexOf('Bloquants · 0'))
+  expect(err).toBeLessThan(texts.findIndex(x => x.startsWith('En fond ·')))
+  setup.benchOut = undefined
+  setup.bench = { h: [JSON.stringify({ date: at(8, 0), candidat: '2.0.19', bancs: [], vert: true, rouges: [] })], c: null }
+  await s.advance(5_000)
+  const again = await s.draw()
+  expect(again.some(x => x.includes('lecture impossible : banc'))).toBe(false)
+  expect(again).toContain('Rien ne bloque')
+}
+
+test('A8 (L888/t1) — lecteur du banc en échec (code non nul) : « Bloquants » le dit, pas « Rien ne bloque »', ($, on) =>
+  bancIllisible($, on, { exitCode: 1, stdout: '', stderr: 'Traceback\nPermissionError: historique.jsonl\n' }, /^⚠ lecture impossible : banc \(code 1 : PermissionError: historique\.jsonl\)$/))
+
+test('A8 (L888/t1) — lecteur du banc hors délai : « Bloquants » le dit, pas « Rien ne bloque »', ($, on) =>
+  bancIllisible($, on, new Error('timed out after 4000 ms'), /^⚠ lecture impossible : banc \(.*timed out after 4000 ms\)$/))
+
+test('A8 (L888/t1) — sortie du banc illisible : « Bloquants » le dit, pas « Rien ne bloque »', ($, on) =>
+  bancIllisible($, on, { exitCode: 0, stdout: '{"h": 3}', stderr: '' }, /^⚠ lecture impossible : banc \(historique du banc : sortie illisible\)$/))
 
 test('A9 — lu toutes les 5 s panneau ouvert ; aucune lecture panneau fermé ; le tour au plus toutes les minutes', async ($, on) => {
   const s = await session($, on)

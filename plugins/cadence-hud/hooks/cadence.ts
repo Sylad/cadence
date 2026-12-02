@@ -290,6 +290,8 @@ export type CadenceInput = {
   /** Les créneaux pris et le plafond appliqué, lus du registre comme lead tour (runs vivants, sessions du lead, plafond-lead.json) par le collecteur de la bande. */
   slots: { taken: number; cap: number }
   banc: BancPassage[] | null
+  /** L888/t1 (A8) : pourquoi la dernière lecture du banc a échoué ; null (ou absent) quand elle a réussi. */
+  bancError?: string | null
   enCours: EnCours | null
   now: number
 }
@@ -392,7 +394,7 @@ export const buildCadence = (input: CadenceInput): CadenceView => {
     header: board ? `${heure(board.at)} · ${taken} créneau${taken > 1 ? 'x' : ''} pris sur ${input.slots.cap}` : null,
     aToi: { items: aToiOf(aToiInputOf(chains, runsRead?.leadUx ?? 'human', board, tour)), errors: only(errors.runs, errors.tour, errors.failed) },
     enCours: { items: chains.map(({ v, chain }) => lotView(v, chain, now)), errors: only(errors.runs, errors.tour, errors.last) },
-    bloquants: { items: bloquantsOf(input, rows), errors: only(errors.tour) },
+    bloquants: { items: bloquantsOf(input, rows), errors: only(input.bancError ? impossible('banc', input.bancError) : null, errors.tour) },
     fond: fondOf(board?.fond),
     livres: { items: livresOf(rows, now), errors: only(errors.tour) },
   }

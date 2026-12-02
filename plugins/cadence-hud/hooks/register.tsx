@@ -2,8 +2,8 @@ import { atom, read, update } from 'claude-code'
 import type { ClientProps, ElementConstructor, EngineInterface, Register, RenderChildren, ThemeKey, Timer } from 'claude-code'
 
 import type { AgentsSummary, CommandInfo, LeadHold, LiveRun, LotsNotice, ModelsSummary, ShownRun, Usage, Wave } from '../types'
-import { BANC_READER, CONTEXT_WRITER, COLLECTOR, QUOTA_WRITER, DEFAULT_CAP, DELIVERIES, LAST_DELIVERIES, LAUNCH_FOLDER, PLAN_STAMPS, parseCollected } from './collect'
-import { bancDetail, bancLine, enCoursLine, readBanc, readEnCours } from './banc'
+import { CONTEXT_WRITER, COLLECTOR, QUOTA_WRITER, DEFAULT_CAP, DELIVERIES, LAST_DELIVERIES, LAUNCH_FOLDER, PLAN_STAMPS, parseCollected } from './collect'
+import { bancDetail, bancLine, enCoursLine, readBench } from './banc'
 import { buildDecisions, decisionsOf, parseDeliveries } from './decisions'
 import { buildDeliveries, deliveriesHeight, deliveriesOf, parseLastDeliveries } from './deliveries'
 import { buildSpend, spendHeight, spendOf } from './spend'
@@ -62,6 +62,7 @@ const lotsAt = atom({ plugin: 'cadence-hud', key: 'lotsAt' } as const, 0)
 const error = atom({ plugin: 'cadence-hud', key: 'error' } as const, null)
 const banc = atom({ plugin: 'cadence-hud', key: 'banc' } as const, null)
 const enCours = atom({ plugin: 'cadence-hud', key: 'enCours' } as const, null)
+const bancErreur = atom({ plugin: 'cadence-hud', key: 'bancErreur' } as const, null)
 const isHidden = atom({ plugin: 'cadence-hud', key: 'isHidden' } as const, false)
 const now = atom({ plugin: 'cadence-hud', key: 'now' } as const, 0)
 
@@ -248,16 +249,13 @@ export const register: Register = on => {
         // tout de suite (readTourNow). L855 : plus de vague dans la bande, plus de repli de ses lots clos (L609) à nourrir.
         if (open) void refreshProjects(at)
         void refreshDeliveries()
-        // le banc de cadence 2 (Task 16) : un fichier lu, aucune commande cadence ; une sortie illisible garde les passages d'avant
-        const bench = await $.process.run(['python3', '-I', '-c', BANC_READER], { timeoutMs: 4_000 }).catch(() => undefined)
-        if (bench?.exitCode === 0) {
-          try {
-            const passages = readBanc(bench.stdout)
-            const running = readEnCours(bench.stdout)
-            await update($, banc, () => passages)
-            await update($, enCours, () => running)
-          } catch {}
+        // le banc de cadence 2 (Task 16) : un fichier lu, aucune commande cadence ; une lecture en échec garde les passages d'avant et dit pourquoi (bancErreur, L888/t1)
+        const bench = await readBench($)
+        if (bench.ok) {
+          await update($, banc, () => bench.value.passages)
+          await update($, enCours, () => bench.value.running)
         }
+        await update($, bancErreur, () => (bench.ok ? null : bench.error))
       } finally {
         isRefreshing = false
       }

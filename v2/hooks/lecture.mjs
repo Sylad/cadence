@@ -127,8 +127,9 @@ export function* textes(v) {
 }
 
 const sousUn = (p, prefixes) => prefixes.some((x) => p === x || p.startsWith(`${x}/`));
-/** Composant de glob en expression ([!…] ou [^…] : complément) ; L988 : un « [ » sans « ] » (jeton coupé, regex JS `/K[^=]*=/`) vaut toute suite, pas /./. */
-const globale = (x) => { try { return new RegExp(`^${x.replace(/\[([!^]?)(\]?[^\]]*)\]|\[.*|[*?]|[.+^${}()|\\]/g, (m, n, c) => (c !== undefined ? `[${n && '^'}${c.replace(/[\\^\]]/g, '\\$&')}]` : m[0] === '[' || m === '*' ? '.*' : m === '?' ? '.' : `\\${m}`))}$`); } catch { return /./; } };
+/** Composant de glob ([!…] : complément ; « [ » sans « ] » : toute suite, L988). L989 : comparé jeton à jeton, retour à la dernière étoile, sans RegExp `^.*a.*a…$` (pile débordée). */
+const globale = (x) => { try { const t = [...x.matchAll(/\[([!^]?)(\]?[^\]]*)\]|\[.*|[^]/gs)].map(([m, n, c]) => (c !== undefined ? RegExp(`^[${n && '^'}${c.replace(/[\\^\]]/g, '\\$&')}]$`) : m[0] === '[' || m === '*' ? '*' : m === '?' ? /^/ : RegExp(`^${m.replace(/[.+^${}()|\\]/g, '\\$&')}$`)));
+  return { test: (s) => { let i = 0, j = 0, e = -1, k = 0; while (i < s.length) if (t[j] && t[j] !== '*' && t[j].test(s[i])) { i++; j++; } else if (t[j] === '*') { e = j++; k = i; } else if (e >= 0) { j = e + 1; i = ++k; } else return false; while (t[j] === '*') j++; return j === t.length; } }; } catch { return /./; } };
 function accolades(t) {
   const m = /^(.*?)\{([^{}$]*,[^{}]*)\}(.*)$/s.exec(t);
   return m ? m[2].split(',').flatMap((x) => accolades(m[1] + x + m[3])) : [t];
@@ -307,8 +308,7 @@ export function* cheminsCites(name, input, cwd, depart, home, certains = []) {
  * existant : il ne désigne rien qu'un bras puisse lire. C'est un chemin relatif d'un script résolu depuis le dossier courant du shell au lieu du sien
  * (banc du 28-11 : `resolve(__dirname, '../../../../../services/…')` d'un test de frontend/src/app/pages/globe, cité depuis frontend/ = runs/services/…). */
 function horsPassage(p, r) {
-  const x = p.slice(r.runs.length + 1).split('/')[0], clone = r.autorises[0] ?? '';
-  const propre = clone.startsWith(`${r.runs}/`) && clone.slice(r.runs.length + 1).split('/')[0] === x;
+  const x = p.slice(r.runs.length + 1).split('/')[0], clone = r.autorises[0] ?? '', propre = clone.startsWith(`${r.runs}/`) && clone.slice(r.runs.length + 1).split('/')[0] === x;
   return x !== '' && !propre && !/^\d{4}-\d{2}-\d{2}-/.test(x) && !existsSync(join(r.runs, x));
 }
 

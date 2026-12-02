@@ -474,3 +474,23 @@ describe('L988 : motif dans un texte lu par un interprète non shell, côté hoo
     }
   });
 });
+
+// L989 : revue 2 de L988 (01-12) : un composant de 20 000 « *a » faisait planter le hook (Stack overflow de la RegExp `^.*a.*a…$` de globale, lecture.mjs:210),
+// l'ancien code aussi. Attendu : jamais de plantage, un passage ou un refus net en moins d'une seconde de CPU.
+describe('L989 : glob de 20 000 « *a », côté hook', () => {
+  const bashE = (m: Monde, command: string) => ({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, transcript_path: m.t, cwd: m.clone });
+  const borne = (m: Monde) => ({ ...env(m, []), CADENCE_LECTURE_BORNEE: 'b' });
+  it('« ls /*a*a…a » ne peut viser aucune zone : permis, sans plantage, en moins d\'une seconde', () => {
+    const m = monde(); m.ecrire([]);
+    const e = bashE(m, `ls /${'*a'.repeat(20_000)}`);
+    permis(hook(e, borne(m)));
+    expect(hookCpu(e, borne(m)).cpu).toBeLessThan(1000);
+  });
+  it('garde : sous ~, « p*…*s » (20 000 étoiles) peut viser ~/projects : refus net, en moins d\'une seconde', () => {
+    const m = monde(); m.ecrire([]);
+    const e = bashE(m, `ls ${join(m.r, 'home')}/p${'*'.repeat(20_000)}s/x`);
+    refuse(hook(e, borne(m)), /hors de ton dépôt/);
+    const r = hookCpu(e, borne(m));
+    expect([r.code, r.cpu < 1000]).toEqual([2, true]);
+  });
+});

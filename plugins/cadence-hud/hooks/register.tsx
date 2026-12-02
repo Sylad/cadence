@@ -10,6 +10,7 @@ import { buildSpend, spendHeight, spendOf } from './spend'
 import { attributeTurn, bar, closeLine, colorOfLot, colorOfPercent, commandLabel, commandsText, endedCommands, endedOwners, fit, expiredHolds, expiredHoldText, fitSegments, historyLine, holdAlive, holdText, isInside, k, launchFolder, limitLabel, liveHolds, modelsText, notifiedEnd, parseAmbiguous, RESET_BACK, colorOfRun, isRunLive, runCells, RUNS_SHOWN, shortModel, slotsLine, splitCommands, staleHoldText, startedCommand, stoppedTask, tourDue, trackCommand, untilReset, withoutIds } from './format'
 
 import { lotRow } from './lot-row'
+import { hudArgument, registerMachines } from './machines-pane'
 import { CEDENT, lignesDuBloc, partage } from './partage'
 import type { Bloc } from './partage'
 import { besoinArbre, buildPanel, ellipsize, horsVue, isFolded, moreKey, moreText, movedText, parseLotsBoard, parseMoveAsk, parseProjectMoveAsk, parseToggleAsk, planMove, priorityArgv, projectDetail, projectProgress, projectDir, projectsOf, rankerOf, readTime, refusalReason, stampsSignature } from './lots'
@@ -118,6 +119,7 @@ const onlyBooleans = (v: Record<string, unknown>): Record<string, boolean> => Ob
 const say = ($: EngineInterface, text: string, kind: LotsNotice['kind']): Promise<void> => update($, lotsNotice, () => ({ text, kind }) satisfies LotsNotice).then(() => undefined)
 
 export const register: Register = on => {
+  registerMachines(on) // L996 : le panneau des machines (/hud machines)
   let timer: Timer | undefined
   let isRefreshing = false
   let isTouring = false
@@ -156,7 +158,7 @@ export const register: Register = on => {
     if (isRecord(keptViews)) await update($, lotsViews, () => onlyBooleans(keptViews))
     await $.command.register({
       name: 'hud',
-      description: 'Affiche ou masque la bande cadence-hud ; « /hud cmd » liste les commandes d\'arrière-plan comptées, « /hud lots » ouvre ou ferme le panneau des lots, « /hud lots <projet> » y replie ou déplie un projet',
+      description: 'Affiche ou masque la bande cadence-hud ; « /hud cmd » liste les commandes d\'arrière-plan comptées, « /hud lots » ouvre ou ferme le panneau des lots, « /hud lots <projet> » y replie ou déplie un projet, « /hud machines » ouvre ou ferme le panneau des machines',
     })
 
     const refresh = async () => {
@@ -395,8 +397,9 @@ export const register: Register = on => {
       const [ids, i, o, at] = await Promise.all([read($, commands), read($, info), read($, owners), $.clock.now()])
       return { text: commandsText(ids, i, o, at) }
     }
-    // D-1, suite de L716 : la bande ne montre plus l'avancement des projets, il n'y a plus de liste à replier ; l'ancien argument dit où il est passé
-    if (arg === 'projets') return { text: "l'avancement des projets est dans le panneau des lots, à côté de chaque projet de l'ordre des projets (/hud lots)." }
+    // `projets` (l'ancien argument, D-1 suite de L716) et `machines` (L996) : machines-pane.tsx
+    const other = await hudArgument($, arg)
+    if (other) return other
     if (arg.startsWith('lots ')) {
       const project = arg.slice(5).trim()
       if (!(await read($, lotsBoard))) {
@@ -425,7 +428,7 @@ export const register: Register = on => {
       return { text: 'panneau des lots ouvert (/hud lots pour le fermer).' }
     }
     // un argument inconnu ne bascule pas la bande : se tromper d'argument ne doit pas la faire disparaître sans un mot
-    if (arg !== '') return { text: `argument inconnu : ${fit(arg, 40)} (attendu : cmd, lots)` }
+    if (arg !== '') return { text: `argument inconnu : ${fit(arg, 40)} (attendu : cmd, lots, machines)` }
     const hidden = !(await read($, isHidden))
     await update($, isHidden, () => hidden)
 

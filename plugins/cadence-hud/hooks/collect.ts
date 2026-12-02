@@ -101,6 +101,8 @@ for d in run_dirs:
             'etat': etat, 'role': lock.get('role') if held else None, 'debut': e.get('debut'), 'modele': e.get('modele'),
             'cout': e.get('cout_usd') if isinstance(e.get('cout_usd'), (int, float)) else None,
             'titre': str(e.get('demande') or '').strip().split('\\n')[0][:240], 'reprise': q.get('reprise'),
+            # L996 : la question posée (état attente : son texte est le detail de l'état, run.ts), pour le panneau des machines
+            'question': str(e.get('detail') or '')[:600] if etat == 'attente' else None,
             'vu': datetime.datetime.fromtimestamp(m, datetime.timezone.utc).isoformat(), '_held': held, '_m': m,
         })
 shown.sort(key=lambda x: (not x['_held'], -x['_m']))
@@ -136,7 +138,7 @@ export const parseCollected = (stdout: string): Collected => {
   )
   const shownRuns = (Array.isArray(obj.shownRuns) ? obj.shownRuns : []).filter(
     (r): r is ShownRun => typeof r === 'object' && r !== null && typeof (r as ShownRun).id === 'string' && typeof (r as ShownRun).etat === 'string' && typeof (r as ShownRun).vu === 'string',
-  ).map(r => ({ ...r, repo: typeof r.repo === 'string' ? r.repo : '', lot: typeof r.lot === 'string' ? r.lot : null, role: typeof r.role === 'string' ? r.role : null, titre: typeof r.titre === 'string' ? r.titre : '' }))
+  ).map(r => ({ ...r, repo: typeof r.repo === 'string' ? r.repo : '', lot: typeof r.lot === 'string' ? r.lot : null, role: typeof r.role === 'string' ? r.role : null, titre: typeof r.titre === 'string' ? r.titre : '', ...(typeof r.question === 'string' ? { question: r.question } : {}) }))
   const cap = typeof obj.cap === 'number' && Number.isInteger(obj.cap) && obj.cap >= 1 ? obj.cap : DEFAULT_CAP
   const capSetting = typeof obj.capSetting === 'number' && Number.isInteger(obj.capSetting) && obj.capSetting >= cap ? obj.capSetting : cap
   return { holds, runs, shownRuns, cap, capSetting }

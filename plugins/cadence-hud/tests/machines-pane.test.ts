@@ -1,0 +1,120 @@
+import type { On } from 'claude-code'
+import { expect, mock } from 'claude-code/testing'
+import type { Mounted, TestBody } from 'claude-code/testing'
+import { test } from './kit'
+
+import { COLLECTOR } from '../hooks/collect'
+
+// L996 : le panneau des machines monté dans le mod : `/hud machines` l'ouvre, lit la clé hud: du cadence.yaml, lance la commande de chaque autre machine
+// (et relit son fichier), puis dessine cette machine (runs du collecteur, agents) et les autres ; fermé, il ne relit plus rien.
+
+declare function setTimeout(fn: () => void, ms?: number): unknown
+const settle = () => new Promise<void>(resolve => setTimeout(() => resolve(), 50))
+
+const NOW = Date.UTC(2026, 11, 2, 9, 0, 0)
+const YAML = [
+  'priority: [cadence]',
+  'hud:',
+  '  local: Big-Blue',
+  '  machines:',
+  "    - { name: mini-blue, command: \"ssh mini-blue-wsl 'cd ~/dev/cadence && cadence run --liste'\" }",
+  '    - name: portable',
+  '      file: ~/partage/runs.txt',
+].join('\n')
+const MINI_BLUE = '20261202083000-77  en-cours  Lot L12 (aether) : carte des pressions\n20261202070000-78  attente  Lot L13 : export\n'
+const PORTABLE = '# pro\n20261202084000-5  en-cours  Lot P4 : facture\n'
+const SHOWN = [{ id: '20261202083140-1503460', repo: '/srv/dev/cadence', lot: 'L996', etat: 'attente', role: null, debut: '2026-12-02T08:31:40.000Z', titre: 'Lot L996 (cadence) : panneau', vu: '2026-12-02T08:59:00Z', question: 'Quel nom pour la machine du compte pro ?' }]
+
+const session = async ($: Parameters<TestBody>[0], on: On, setup: { ssh?: { exitCode: number; stdout: string; stderr: string } } = {}) => {
+  const store = new Map<string, { value: unknown; version: number }>()
+  const open = new Set<string>()
+  const runs: string[][] = []
+  const clock = mock.clock(on, { now: NOW } as never)
+  on('state.get', (_$, e) => ({ value: store.get(e.key) ?? { value: undefined, version: 0 } }) as never)
+  on('state.set', (_$, e) => {
+    const version = (store.get(e.key)?.version ?? 0) + 1
+    store.set(e.key, { value: e.value, version })
+    return { value: { isSet: true, version } } as never
+  })
+  on('store.get', () => ({ value: undefined }) as never)
+  on('command.register', () => ({ value: {} }) as never)
+  on('session.start', (_$, e) => ({ cwd: e.cwd }) as never)
+  on('session.cwd', () => ({ value: '/srv/dev/cadence' }) as never)
+  on('env.get', (_$, e) => ({ value: (e as unknown as { name: string }).name === 'HOME' ? '/home/s' : undefined }) as never)
+  on('agent.list', () => ({ value: [{ id: 'a1', name: 'revue', type: 'general', status: 'running' }] }) as never)
+  on('fs.read', (_$, e) => {
+    const path = (e as unknown as { path: string }).path
+    if (path === '/srv/dev/cadence.yaml') return { value: YAML } as never
+    if (path === '/home/s/partage/runs.txt') return { value: PORTABLE } as never
+    throw new Error(`ENOENT ${path}`)
+  })
+  on('fs.stat', () => ({ value: { kind: 'file', size: 10, mtimeMs: NOW - 60_000, isLink: false } }) as never)
+  on('ui.open', (_$, e) => {
+    open.add(e.id)
+    return { value: { isPlaced: true } } as never
+  })
+  on('ui.close', (_$, e) => {
+    open.delete(e.id)
+    return { value: undefined } as never
+  })
+  on('ui.panes', () => ({ value: [...open].map(id => ({ id, title: id, isShown: true, isFocused: false, isPlaced: true })) }) as never)
+  on('process.run', (_$, e) => {
+    const argv = (e as unknown as { argv: string[] }).argv
+    runs.push(argv)
+    if (argv[0] === 'sh') return { value: setup.ssh ?? { exitCode: 0, stdout: MINI_BLUE, stderr: '' } } as never
+    if (argv[3] === COLLECTOR) return { value: { exitCode: 0, stdout: JSON.stringify({ holds: [], runs: [], shownRuns: SHOWN, cap: 2, capSetting: 2 }), stderr: '' } } as never
+    return { value: { exitCode: 1, stdout: '', stderr: '' } } as never
+  })
+  await $.session.start({ cwd: '/srv/dev/cadence', surface: 'terminal', isInteractive: true } as never)
+  await settle()
+  const hud = async (args: string) => {
+    const answer = await $.command.run({ command: 'hud', args, presentation: { columns: 140, isFullscreen: true } } as never)
+    await settle()
+    return answer
+  }
+  const draw = async () => {
+    const ui = (await $.ui.mount({ plugin: 'cadence-hud', surface: 'terminal', component: 'Pane', requestId: 'machines', props: { title: 'Machines', isFocused: false, bodyColumns: 120, placement: 'dock', scroll: { offset: 0, bodyRows: 30 }, view: {} } } as never)) as Mounted<'terminal', 'Pane'>
+    await ui.drawn()
+    const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text ?? '')
+    await ui.unmount()
+    return texts.join('\n')
+  }
+  const advance = async (ms: number) => {
+    await clock.advance(ms)
+    await settle()
+  }
+  return { hud, draw, advance, ssh: () => runs.filter(a => a[0] === 'sh') }
+}
+
+test('L996 — /hud machines ouvre le panneau : cette machine (question en attente, agents), mini-blue par sa commande, le portable par son fichier', async ($, on) => {
+  const s = await session($, on)
+  expect(s.ssh()).toEqual([]) // panneau fermé : aucune commande vers les autres machines
+  expect((await s.hud('machines')).text).toBe('panneau des machines ouvert (/hud machines pour le fermer).')
+  expect(s.ssh()).toEqual([['sh', '-c', "ssh mini-blue-wsl 'cd ~/dev/cadence && cadence run --liste'"]])
+  const text = await s.draw()
+  expect(text).toContain('Big-Blue (ici)  ·  0 run vivant · 1 question · ⚙ 1 agent : revue')
+  expect(text).toContain('?  cadence:L996  question  lancé il y a 28 min  « Quel nom pour la machine du compte pro ? »')
+  expect(text).toContain('mini-blue  ·  1 run vivant · 1 question  ·  lu il y a 0 s')
+  expect(text).toContain('▶  L12  en cours  depuis 30 min  carte des pressions')
+  expect(text).toContain('portable  ·  1 run vivant  ·  lu il y a 1 min')
+  expect(text).toContain('▶  pro:P4  en cours  depuis 20 min  facture')
+  expect(text).toContain('machines de /srv/dev/cadence.yaml (clé hud.machines)')
+})
+
+test('L996 — relu toutes les 30 s panneau ouvert, plus rien une fois fermé ; une machine injoignable dit son erreur', async ($, on) => {
+  const s = await session($, on, { ssh: { exitCode: 255, stdout: '', stderr: 'ssh: connect to host mini-blue-wsl port 22: No route to host\n' } })
+  await s.hud('machines')
+  expect(await s.draw()).toContain('✗ injoignable (code 255) : ssh: connect to host mini-blue-wsl port 22: No route to host')
+  await s.advance(10_000)
+  expect(s.ssh().length).toBe(1)
+  await s.advance(25_000)
+  expect(s.ssh().length).toBe(2)
+  expect((await s.hud('machines')).text).toBe('panneau des machines fermé.')
+  await s.advance(120_000)
+  expect(s.ssh().length).toBe(2)
+})
+
+test('L996 — un argument inconnu de /hud le dit et nomme cmd, lots et machines', async ($, on) => {
+  const s = await session($, on)
+  expect((await s.hud('machine')).text).toBe('argument inconnu : machine (attendu : cmd, lots, machines)')
+})

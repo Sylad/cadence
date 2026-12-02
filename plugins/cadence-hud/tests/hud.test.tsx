@@ -966,7 +966,7 @@ test('R16 — argument inconnu : la réponse cite lots (/hud avec un argument in
   mock.clock(on)
   for (const args of ['cmds', 'list', 'CMD']) {
     const unknown = await $.command.run({ command: 'hud', args } as never)
-    expect(unknown.text).toBe(`argument inconnu : ${args} (attendu : cmd, lots)`)
+    expect(unknown.text).toBe(`argument inconnu : ${args} (attendu : cmd, lots, machines)`)
   }
   // rien n'a basculé : le premier « /hud » nu masque la bande, le second la réaffiche
   expect((await $.command.run({ command: 'hud', args: '' } as never)).text).toMatch(/masquée/)

@@ -17,7 +17,7 @@
     {
       "name": "cadence-hud",
       "description": "A status band above the Claude Code prompt: context, 5 h / 7 d quota windows, cost per model, agents and background commands of the session, the running cadence run runs and the free slots, plus a read-only lots panel (`/hud lots`). Works without the cadence CLI, except the lots panel (with the plan progress of each project), which needs `cadence` on the PATH.",
-      "version": "0.8.7",
+      "version": "0.9.0",
       "source": "./plugins/cadence-hud",
       "author": {
         "name": "Sylvain Ladoire"

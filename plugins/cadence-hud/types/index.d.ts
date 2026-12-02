@@ -120,7 +120,24 @@ export type ShownRun = {
   reprise?: string | null
   /** La dernière écriture de l'état (ISO). */
   vu: string
+  /** L996 : la question que la session a posée (état `attente`, le `detail` de son état) ; absente sinon ou d'un collecteur plus ancien. */
+  question?: string | null
 }
+
+/** L996 : une autre machine de la clé `hud.machines` de cadence.yaml : son nom et la commande qui rend son `cadence run --liste`, ou le fichier qui le garde. */
+export type MachineSource = { name: string; command?: string; file?: string }
+
+/** L996 : la clé `hud:` de cadence.yaml : le nom de cette machine (`local`, sinon le nom d'hôte) et les autres. */
+export type MachinesConfig = { local: string | null; machines: MachineSource[] }
+
+/** L996 : un run d'une machine, lu de `cadence run --liste` (autre machine) ou du collecteur (celle-ci). `since` : son début (ms), de son état ou de son id. */
+export type MachineRun = { id: string; repo: string | null; lot: string | null; etat: string; live: boolean; since: number | null; titre: string; question: string | null; notes: string[] }
+
+/** L996 : ce que le panneau des machines montre d'une machine : ses runs, les agents de cette session (machine locale), l'heure de la lecture (ms), l'erreur. */
+export type MachineView = { name: string; local: boolean; runs: MachineRun[]; agents: string[]; readAt: number | null; error: string | null }
+
+/** L996 : la dernière lecture des autres machines (le cadence.yaml qui les déclare, chacune lue) ; la machine locale est lue au dessin. */
+export type MachinesBoard = { config: string | null; local: string; remote: MachineView[] }
 
 /** Une ligne de `cadence lead tour --json` (L149) : ce que la bande en garde pour dessiner l'avancement d'un plan. */
 export type Project = {
@@ -203,6 +220,8 @@ declare module 'claude-code' {
       lotsTypical: Record<string, number>
       /** Heure (ms) de la dernière lecture réussie du panneau des lots. */
       lotsAt: number
+      /** L996 : le panneau des machines (`/hud machines`) : la dernière lecture des autres machines ; null avant la première. */
+      machinesBoard: MachinesBoard | null
       error: string | null
       isHidden: boolean
       now: number

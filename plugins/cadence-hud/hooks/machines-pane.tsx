@@ -1,0 +1,147 @@
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface, On, Timer } from 'claude-code'
+
+import type { MachinesBoard, MachinesConfig, MachineSource, MachineView } from '../types'
+import { localRuns, machineLines, parseListe, parseMachinesConfig } from './machines'
+
+// L996 : le panneau des machines. Un mod n'a qu'un module de hooks, et un événement sans filtre ne s'y inscrit qu'une fois : register.tsx inscrit le dessin
+// du panneau (registerMachines) et son `/hud` appelle toggleMachines pour l'argument `machines`. La machine locale se dessine avec ce que la bande lit déjà toutes les 5 s (runs du collecteur, agents de la session) ;
+// les autres sont lues par la commande ou le fichier que déclare la clé `hud.machines` de cadence.yaml, toutes les 30 s et seulement panneau ouvert.
+
+const PANE = 'machines'
+const TICK_MS = 5_000
+/** Les autres machines sont relues au plus toutes les 30 s (une commande ssh par machine). */
+export const REMOTE_MS = 30_000
+const COMMAND_TIMEOUT_MS = 20_000
+
+const board = atom({ plugin: 'cadence-hud', key: 'machinesBoard' } as const, null)
+// les atomes que la bande écrit (register.tsx), lus ici sous la même clé
+const shownRuns = atom({ plugin: 'cadence-hud', key: 'shownRuns' } as const, [])
+const agents = atom({ plugin: 'cadence-hud', key: 'agents' } as const, { running: 0, names: [] })
+const now = atom({ plugin: 'cadence-hud', key: 'now' } as const, 0)
+
+function isOpen($: EngineInterface): Promise<boolean> {
+  return $.ui.panes().then(
+    list => list.some(p => p.id === PANE),
+    () => false,
+  )
+}
+
+const parentOf = (dir: string): string => dir.replace(/\/[^/]*\/?$/, '') || '/'
+
+/** Le cadence.yaml le plus proche du dossier (lui compris, puis ses parents) qui déclare la clé `hud:` ; null sans. */
+export const findConfig = async (readFile: (path: string) => Promise<string>, cwd: string): Promise<{ path: string; config: MachinesConfig } | null> => {
+  for (let dir = cwd; ; dir = parentOf(dir)) {
+    const path = `${dir === '/' ? '' : dir}/cadence.yaml`
+    const config = await readFile(path).then(parseMachinesConfig, () => null)
+    if (config) return { path, config }
+    if (dir === '/' || dir === '') return null
+  }
+}
+
+const lastLine = (text: string): string => text.trim().split('\n').pop()?.trim() ?? ''
+
+/** Lit une autre machine : sa commande (`sh -c`, 20 s au plus) ou son fichier (`~/` est le dossier personnel ; la lecture date du fichier, pas de l'appel). */
+export async function readMachine($: EngineInterface, src: MachineSource, at: number, home: string): Promise<MachineView> {
+  const view: MachineView = { name: src.name, local: false, runs: [], agents: [], readAt: at, error: null }
+  if (src.command) {
+    const r = await $.process.run(['sh', '-c', src.command], { timeoutMs: COMMAND_TIMEOUT_MS }).catch((err: unknown) => ({ exitCode: -1, stdout: '', stderr: String(err) }))
+    if (r.exitCode !== 0) return { ...view, error: `injoignable (code ${r.exitCode}) : ${lastLine(r.stderr) || lastLine(r.stdout)}` }
+    return { ...view, runs: parseListe(r.stdout) }
+  }
+  const path = (src.file ?? '').replace(/^~(?=\/)/, home)
+  try {
+    const [stat, text] = await Promise.all([$.fs.stat(path), $.fs.read(path)])
+    return { ...view, runs: parseListe(text), readAt: stat.mtimeMs }
+  } catch (err) {
+    return { ...view, readAt: null, error: `fichier illisible : ${path} (${String(err).slice(0, 80)})` }
+  }
+}
+
+async function hostname($: EngineInterface): Promise<string> {
+  const r = await $.process.run(['hostname'], { timeoutMs: 4_000 }).catch(() => undefined)
+  return (r?.exitCode === 0 && r.stdout.trim()) || 'cette machine'
+}
+
+/** Relit la clé `hud:` et les autres machines, l'une à côté de l'autre. */
+async function readBoard($: EngineInterface, at: number): Promise<MachinesBoard> {
+  const cwd = await $.session.cwd()
+  const found = await findConfig(path => $.fs.read(path) as Promise<string>, cwd)
+  const home = (await $.env.get('HOME')) ?? ''
+  const remote = await Promise.all((found?.config.machines ?? []).map(src => readMachine($, src, at, home)))
+  return { config: found?.path ?? null, local: found?.config.local ?? (await hostname($)), remote }
+}
+
+let timer: Timer | undefined
+let busy = false
+let readAt = 0
+
+/** Relit les autres machines (au plus toutes les REMOTE_MS, sauf `force`) tant que le panneau est ouvert ; fermé (par sa croix aussi), le minuteur s'arrête. */
+async function refresh($: EngineInterface, force: boolean): Promise<void> {
+  if (!(await isOpen($))) {
+    timer?.cancel()
+    timer = undefined
+    return
+  }
+  const at = await $.clock.now()
+  if (busy || (!force && at - readAt < REMOTE_MS)) return
+  busy = true
+  readAt = at
+  try {
+    const next = await readBoard($, at)
+    // le délai d'une commande peut tomber après le déchargement du module : l'écriture est alors refusée, il n'y a plus rien à dire
+    await update($, board, () => next).catch(() => undefined)
+  } finally {
+    busy = false
+  }
+}
+
+/** `/hud machines` (appelé par le `/hud` de la bande) : ouvre le panneau et lance sa lecture, ou le ferme. Le minuteur ne vit que panneau ouvert. */
+export async function toggleMachines($: EngineInterface): Promise<{ text: string }> {
+  if (await isOpen($)) {
+    await $.ui.close({ id: PANE })
+    timer?.cancel()
+    timer = undefined
+    return { text: 'panneau des machines fermé.' }
+  }
+  const opened = await $.ui.open({ id: PANE, title: 'Machines' })
+  if (!opened.isPlaced) return { text: `panneau des machines non placé : ${opened.reason}` }
+  timer?.cancel()
+  timer = $.clock.every(TICK_MS, () => void refresh($, false))
+  void refresh($, true)
+  return { text: 'panneau des machines ouvert (/hud machines pour le fermer).' }
+}
+
+/**
+ * Les arguments de `/hud` que la bande délègue (une branche de moins dans son hook) : `machines` ouvre ou ferme ce panneau ; `projets`, l'ancien argument
+ * (D-1, suite de L716 : la bande ne montre plus l'avancement des projets, il n'y a plus de liste à replier), dit où il est passé. null pour tout autre.
+ */
+export async function hudArgument($: EngineInterface, arg: string): Promise<{ text: string } | null> {
+  if (arg === 'machines') return toggleMachines($)
+  if (arg === 'projets') return { text: "l'avancement des projets est dans le panneau des lots, à côté de chaque projet de l'ordre des projets (/hud lots)." }
+  return null
+}
+
+/** Inscrit le dessin du panneau des machines (appelé par `register`, register.tsx : un mod n'a qu'un module de hooks). */
+export function registerMachines(on: On): void {
+  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    const [b, runs, a, at] = await Promise.all([read($, board), read($, shownRuns), read($, agents), read($, now)])
+    const { Box, Text } = $.ui.resolve(e)
+    const columns = Math.max(20, e.props.bodyColumns)
+    const local: MachineView = { name: b?.local ?? 'cette machine', local: true, runs: localRuns(runs), agents: a.names, readAt: null, error: null }
+    const lines = [local, ...(b?.remote ?? [])].flatMap(v => [...machineLines(v, at, columns), { text: '', tone: 'text' as const }])
+    const foot = b === null ? 'lecture des autres machines…' : b.config ? `machines de ${b.config} (clé hud.machines) · /hud machines pour fermer` : 'aucune clé hud: dans un cadence.yaml du dossier ou de ses parents : cette machine seule · /hud machines pour fermer'
+    return (
+      <Box flexDirection="column">
+        {lines.map((l, i) => (
+          <Text key={`m-${i}`} color={l.tone} bold={l.bold} wrap="truncate-end">
+            {l.text || ' '}
+          </Text>
+        ))}
+        <Text key="foot" dimColor wrap="truncate-end">
+          {foot}
+        </Text>
+      </Box>
+    )
+  })
+}

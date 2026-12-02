@@ -86,7 +86,7 @@ Install it as a plugin from the same marketplace:
 `/hud` hides or shows the band. `/hud cmd` lists the background commands being counted (id, tool,
 origin `session` or `agent <id>`, age, name; `(sans fin vue)` on the ones above). `/hud lots` opens or closes the lots panel;
 `/hud lots <project>` folds or unfolds that project in the panel. `/hud projets` no longer folds anything (the band has no project list since D-1, after L716):
-it says the progress is in the lots panel. Any other argument answers `argument inconnu : … (attendu : cmd, lots)` and leaves the band as it is.
+it says the progress is in the lots panel. `/hud machines` opens or closes the [machines panel](#the-machines-panel-hud-machines-l996). Any other argument answers `argument inconnu : … (attendu : cmd, lots, machines)` and leaves the band as it is.
 
 ### The cells of the band
 
@@ -195,6 +195,68 @@ Before the first reading the panel says `Lecture des plans…`; if `cadence lead
 **What is waiting for a decision (L412).** Above the tree, a block `Ce qui attend une décision (N)` gathers what the person has to settle; it exists only when there is something to settle. Since the waves were retired (L855) it holds the failed deliveries only: `✖ project  livraison : <short sha> · <reason> (<day>)` in red (7 characters: deliver writes the full 40-character sha in the log). The block never takes more than half of the body (3 lines at least): past that, the first decisions that fit, then `… +N décisions de plus`. Failed deliveries come from the `DELIVERIES` script (collect.ts, python3), run at every 5 s refresh **while the panel is open**: for the folder and each direct sub-folder whose `.git` is a directory, the last line of `.git/cadence/deliveries-failed.log`, unless `deliveries.log` was modified after it (a green delivery clears the failure; file modification times decide, the day on the line cannot order two writes of the same day). The plan decides: the panel's board (read from `cadence lead tour --json`) drops any decision whose lot is no longer open in a project the tour read, so a UX verdict recorded then `raf done`, or a handed-back lot taken over and closed, disappears at the next plan read; a project missing from the board, in error or without lots keeps its decisions. The questions, handed-back lots and UX verdicts of the waves are gone with them: a `cadence run` that asks a question says it on its own line of the band and in `cadence run --liste`.
 
 The data is the `lots` field of `cadence lead tour --json` ([lead tour](lead.md#lead-tour)), read together with its `progress` (same call, same folder). While the panel is open, the modification date of each plan (`.cadence/raf.yaml` and `cadence.yaml` of the folder and of its direct sub-folders) is read every 5 s, one `stat` each: a changed plan, like a wave transition, triggers a new reading before the minute is over. Cost of the `lots` field (R18, measured on 2026-10-28 with `cadence lead tour --json` on the parent folder of ten projects, three passes each): before L401 (cadence 1.19.1, no `lots`) 8.0 / 9.1 / 7.3 s and 86 KB of output; after (the L401 code) 7.5 / 7.0 / 8.4 s and 188 KB (192,503 bytes). The output more than doubles in size but the duration stays in the same order, under the 20 s refresh delay of the band, so the rule holds.
+
+### The machines panel (`/hud machines`, L996)
+
+One pane, live, for the `cadence run`s of every machine the lead works with: this one and the others declared in `cadence.yaml`. Nothing in the
+mod names a machine or a folder: the list is the `hud:` key of the nearest `cadence.yaml` that declares it, from the session's folder up through
+its parents (the projects folder with `priority:`, typically), so the same mod serves another account with other machines.
+
+```yaml
+hud:
+  local: Big-Blue          # name of this machine in the panel; without it, its hostname
+  machines:
+    # a command whose output is `cadence run --liste`, run with `sh -c` (20 s at most); a `# <repository>` line names the repository of the runs after it
+    - name: mini-blue
+      command: "ssh mini-blue-wsl 'for d in ~/dev/projets/*/; do echo \"# $(basename $d)\"; (cd $d && cadence run --liste); done'"
+    # or a file holding that output, written by the machine itself (cron, a shared folder); its age is the file's modification date
+    - { name: portable, file: ~/partage/runs-portable.txt }
+```
+
+```
+Big-Blue (ici)  ·  1 run vivant · 1 question · ⚙ 2 agents : revue, sonde
+  ▶  cadence:L996  en cours  depuis 28 min  un panneau des machines
+  ?  ol:L7  question  lancé il y a 1 h 00  « Faut-il garder le format A4 ? »
+
+mini-blue  ·  1 run vivant  ·  lu il y a 20 s
+  ▶  aether:L12  en cours  depuis 30 min  carte des pressions
+  ✓  cadence:L989  intégré  lancé il y a 1 h 10  retouche de la page d'accueil
+
+portable  ·  périmé : lu il y a 2 h 05
+  ✗ fichier illisible : /home/s/partage/runs-portable.txt (…)
+```
+
+Per machine, a bold header (its name, the live runs, the runs waiting on a question, for this machine the subagents of the session that work, and for the others
+the age of the reading), then one line per run: state glyph (`▶` live, `?` question, `·` waiting for a gesture, `✓` integrated), `repository:lot` (the run id
+without a lot), its state in the words of the band, how long it has been running (`depuis`) or since it started (`lancé il y a`), then the request, or for a
+question its first line. **This machine** is what the band already reads every 5 s (the collector's runs, L687, which now carries the question text of a run
+in state `attente`) and the session's agents: no extra call. **The others** are read when the panel opens, then every 30 s while it is open, and never while it
+is closed (closing it by its cross stops the timer too). Their runs come from the text of `cadence run --liste`: the id (its start time, UTC), the first word of
+the state, the request and its `  · ` notes; the lot is the one the request cites (`Lot L996 …`, or the id that opens it). A question of another machine shows
+as `question en attente (texte sur la machine)`: `--liste` does not print its text. Shown: the live runs first (running, or waiting for the quota with a process),
+then those waiting for a gesture started less than 7 days ago, then the integrated ones started less than 2 h ago; 6 per machine, then `… +N runs`. A command
+that fails says `✗ injoignable (code 255) : <its last line>`; a reading older than 10 min (a file nobody rewrites) turns the header orange, `périmé`.
+Tested by `tests/machines.test.ts` (the collector on recorded `--liste` outputs), `tests/machines-pane.test.ts` (the panel mounted, 30 s cadence, closed
+panel) and `test/hud-machines-liste-l996.test.ts` (the parser on the output of the real `cmdRun --liste`, the collector's question).
+
+**Measure (L996): follow-up calls of the lead per hour.** Before the panel, the lead follows the other machines by hand: `banc-mini-blue.sh recup|etat|attendre`,
+`cadence run --liste` (often through ssh) and `tail` of a run's journal. `scripts/suivi-lead.mjs` counts those calls (Bash and Monitor, the lead's own; a subagent's
+are left out) in the transcripts of the lead's session, the `.jsonl` files of its folder under `~/.claude/projects/` (the figures below are an example of the
+output, not a measure):
+
+```
+node scripts/suivi-lead.mjs ~/.claude/projects/<folder of the lead's session> --depuis 2026-12-01T08:00 --jusqu 2026-12-01T18:00
+appels de suivi du lead : 2026-12-01T08:00:00.000Z → 2026-12-01T18:00:00.000Z (10 h)
+  recup     9  0.9 / h
+  liste    31  3.1 / h
+  tail     14  1.4 / h
+  total    54  5.4 / h
+```
+
+Take the **before** figure on working days before the panel was installed and the **after** one on as many working days with the panel open, over the same
+hours (`--depuis` and `--jusqu` make the denominator; without them, the span between the first and the last call seen). `--json` gives the same figures for a
+note. A command that matches several kinds counts once, for the first (`recup`, then `liste`, then `tail`). Expected: the total per hour goes down; the panel
+does not replace `recup` of a finished bench, so that line may stay.
 
 ### Banc (cadence 2)
 

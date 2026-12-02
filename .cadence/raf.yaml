@@ -5919,6 +5919,11 @@ lots:
     status: todo
     estimate: 0.5
     created: 2026-12-02
+  - id: L1022
+    title: "Répartir les runs selon la charge des machines (D-58 parent) : la charge est la 1re cause des portes rouges sans défaut (26 % des passes, étude L1019) ; le 02-12 à 17 h 30 Big-Blue était à 24,6/32, mini-blue à 23,6/20 et dark-blue à 7,3/24. Hôtes et seuils déclarés en configuration locale (rien de propre à notre dossier dans le code) ; cadence suivant et le lancement choisissent l'hôte le moins chargé par cœur, attendent si tous dépassent leur seuil, et comptent les runs distants (avec L1020). Mesure : passes « charge » par semaine (scripts/passes-sans-commit.mjs) divisées par 2"
+    status: todo
+    estimate: 1
+    created: 2026-12-02
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

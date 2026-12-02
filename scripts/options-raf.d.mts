@@ -42,6 +42,7 @@ export declare const OPTIONS_RAF: {
   readonly output: { readonly type: 'string'; readonly short: 'o' };
   readonly config: { readonly type: 'string' };
   readonly 'dry-run': { readonly type: 'boolean' };
+  readonly strict: { readonly type: 'boolean' };
   readonly sha: { readonly type: 'string' };
   readonly block: { readonly type: 'string' };
   readonly constat: { readonly type: 'boolean' };

@@ -45,6 +45,8 @@ export const OPTIONS_RAF = Object.freeze({
     output: { type: 'string', short: 'o' },
     config: { type: 'string' },
     'dry-run': { type: 'boolean' },
+    // L999 : cadence migrate --strict refuse tant qu'un test du projet lit la clé orchestrate (ancien nom de porte).
+    strict: { type: 'boolean' },
     sha: { type: 'string' },
     block: { type: 'string' },
     constat: { type: 'boolean' },

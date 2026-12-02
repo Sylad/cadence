@@ -6,7 +6,8 @@ import { installHook } from '../hook.js';
 import { holderHere } from '../repo-held.js';
 import { Plan, RafError } from '../plan.js';
 import { AGENTS_DIR, installAgents, installSkills, SKILLS_DIR } from '../skills.js';
-import { applyMigration, applyPorteMigration, describeMigration, hasPlan, planMigration, porteMigration, unhandledError } from '../migrate.js';
+import { applyMigration, applyPorteMigration, candidates, describeMigration, hasPlan, planMigration, porteMigration } from '../migrate.js';
+import { migrationRefusal, porteReaders, porteReadersWarning } from '../migrate-lecteurs-porte.js';
 import { type Ctx, type EarlyCtx } from './context.js';
 
 /** Ajoute `line` au .gitignore de `root` s'il n'y est pas déjà (avec ou sans `/` initial ou final). Rend vrai si écrit. */
@@ -70,13 +71,16 @@ function refuseHeldBranch(root: string): void {
  */
 export function cmdMigrate(c: EarlyCtx): number {
   const { rest, values, io, root } = c;
-  if (rest.length > 0) throw new RafError('usage : cadence migrate [--dry-run]');
+  if (rest.length > 0) throw new RafError('usage : cadence migrate [--dry-run] [--strict]');
   const porte = porteMigration(root);
   const migration = porte && !hasPlan(root) ? null : planMigration(root);
-  const unhandled = migration?.unhandled.length ?? 0;
+  // L999 : les tests du projet qui lisent encore la clé orchestrate rougiraient après le renommage : nommés (avertissement), refus avec --strict.
+  const readers = porte ? porteReaders(root, candidates(root)) : [];
+  const refusal = migrationRefusal(migration, readers, !!values.strict);
   // --dry-run décrit ce qui serait fait avant de refuser ; sans lui, un refus n'annonce rien de fait.
-  if (values['dry-run'] || unhandled === 0) for (const l of describeMigration(migration, !!values['dry-run'], porte)) io.out(l);
-  if (migration && unhandled > 0) throw unhandledError(migration);
+  if (values['dry-run'] || !refusal) for (const l of describeMigration(migration, !!values['dry-run'], porte)) io.out(l);
+  if (!values.strict) for (const l of porteReadersWarning(readers)) io.err(l);
+  if (refusal) throw refusal;
   if (values['dry-run']) return 0;
   refuseHeldBranch(root);
   if (migration) applyMigration(root, migration);

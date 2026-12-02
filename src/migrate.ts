@@ -57,7 +57,7 @@ interface Unhandled {
   text: string;
 }
 
-interface Migration {
+export interface Migration {
   /** `git mv`, `mv`, ou null quand le plan n'est pas à l'ancien emplacement. */
   move: 'git mv' | 'mv' | null;
   readers: Reader[];
@@ -67,7 +67,7 @@ interface Migration {
 }
 
 /** Les fichiers à lire : ceux que git suit, ou tout le dossier (sans .git ni node_modules) hors d'un dépôt. */
-function candidates(root: string): string[] {
+export function candidates(root: string): string[] {
   if (gitRoot(root) === root) {
     return execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 30 })
       .split('\0')

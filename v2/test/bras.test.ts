@@ -37,6 +37,7 @@ describe('lancerBras', () => {
     expect(a[a.indexOf('--model') + 1]).toBe('opus');
     expect(appels[0].env.KUBECONFIG).toBe('/nonexistent');
     expect(appels[0].env.GH_TOKEN).toBe('');
+    expect(appels[0].env.NODEVICE_SELECT).toBe('1'); // L1021 : la capture Playwright n'attend pas l'affichage
   });
 
   it('une question : réponse du banc, reprise de la même session, question comptée ; le relevé cumulé de la reprise compté une fois (L703)', () => {
@@ -153,7 +154,7 @@ describe('lancerBras', () => {
 
   it('environnement neutre : pas de kube, pas de jeton, pas de prod maritime', () => {
     const e = environnementNeutre({ HOME: '/h', KUBECONFIG: '/h/.kube/config', GH_TOKEN: 'x', GITHUB_TOKEN: 'y', SSH_AUTH_SOCK: '/s' });
-    expect(e).toMatchObject({ HOME: '/h', KUBECONFIG: '/nonexistent', GH_TOKEN: '', GITHUB_TOKEN: '', GH_CONFIG_DIR: '/nonexistent', SSH_AUTH_SOCK: '', AETHERWX_URL: 'http://127.0.0.1:9' });
+    expect(e).toMatchObject({ HOME: '/h', KUBECONFIG: '/nonexistent', GH_TOKEN: '', GITHUB_TOKEN: '', GH_CONFIG_DIR: '/nonexistent', SSH_AUTH_SOCK: '', AETHERWX_URL: 'http://127.0.0.1:9', NODEVICE_SELECT: '1' }); // L1021
 
     // L715 : la garde d'une session cadence run parente n'est pas transmise
     const g = environnementNeutre({ HOME: '/h', CADENCE_CLONE: '/parent', CADENCE_PIECES: '[]', CADENCE_BANC_RACINE: '/runs', CADENCE_LECTURE_BORNEE: 'b', CADENCE_HOME: '/ch' });

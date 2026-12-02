@@ -83,6 +83,7 @@ describe('lancerBras, bras vanilla (L1014)', () => {
     expect(JSON.parse(valeur(a, '--settings'))).toEqual({ effortLevel: 'high', env: { CLAUDE_CODE_MAX_OUTPUT_TOKENS: '64000', CLAUDE_CODE_PLUGIN_DIRS: '' } });
     expect(a.filter((x) => x === '--settings')).toHaveLength(1); // jamais settings-banc.json (garde de lecture : un hook)
     expect(Object.keys(appels[0].env).filter((k) => /^CADENCE_(CLONE|PIECES|BANC_RACINE|LECTURE_\w+)$/.test(k))).toEqual([]); // garde du hook : aucun hook
+    expect(appels[0].env.NODEVICE_SELECT).toBe('1'); // L1021 : même environnement de capture que les autres bras
     const p = valeur(a, '-p');
     expect(p).toContain('Ajoute un séparateur.'); expect(p).toContain(clone);
     expect(readFileSync(BRIEF_V, 'utf8')).not.toMatch(/cadence|\braf\b|CLAUDE\.md/); // le brief ne parle pas de l'outillage absent

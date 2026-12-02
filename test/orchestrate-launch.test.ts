@@ -299,6 +299,7 @@ describe('runSession (lanceur injecté)', () => {
     };
     await runSession({ ...spec, kind: 'implement', agent: undefined }, { claude, agents: {} });
     expect(calls[0].env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS).toBe('1');
+    expect(calls[0].env.NODEVICE_SELECT).toBe('1'); // L1021 : la capture Playwright n'attend pas l'affichage (WSLg)
     const i = calls[0].args.indexOf('--disallowedTools');
     expect(calls[0].args.slice(i + 1)).toContain('Monitor');
     expect(buildLocalArgs({ ...spec, agent: undefined }, {})).toContain('Monitor');

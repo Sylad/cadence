@@ -90,6 +90,7 @@ describe('cadence run', () => {
     expect(prompt).toMatch(/Lot du plan : L51\. Cite-le dans chaque message de commit/);
     expect(appels[0].args[appels[0].args.indexOf('--disallowedTools') + 1]).toMatch(/Bash\(kubectl:\*\)/);
     expect(appels[0].env.KUBECONFIG).toBe('/dev/null');
+    expect(appels[0].env.NODEVICE_SELECT).toBe('1'); // L1021 : la capture Playwright n'attend pas l'affichage
   });
 
   it('orchestrate.prodAccess: true : kubectl et helm permis, KUBECONFIG gardé (banc du projet)', () => {

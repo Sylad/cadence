@@ -139,7 +139,9 @@ et donc `empreinte_bras`.
 - **Captures Playwright tombées au bout de 30 s (62 s ici).** `page.screenshot` sur une page `file://` reste bloqué
   sur cette machine, alors que `chrome --headless --screenshot` répond en 0,5 s (#43). Les deux bras le subissent.
   C'est à corriger dans l'environnement du banc (Playwright, polices WSL), pas dans le brief. À vérifier avant de
-  comparer de nouveau les temps.
+  comparer de nouveau les temps. *Suite (L1021) : la cause est l'affichage de WSLg, ouvert par la couche Vulkan de Mesa
+  `device_select`, et non les polices ; `NODEVICE_SELECT=1` est posé pour les sessions du banc, de `cadence run` et
+  d'orchestrate ([mesure du 02-12](../mesures/captures-playwright-2026-12-02.md)).*
 - **« La suite COMPLÈTE du projet ».** La session a passé environ 9 s à lire la CI pour savoir ce que cela couvre,
   puis a lancé en fond des suites de services dont elle n'a jamais lu le résultat (environ 9 s). Donner la commande
   dans le brief (la porte de `cadence.yaml` pour `cadence run`, `tests` du banc) gagnerait ces 18 s. Mais cela

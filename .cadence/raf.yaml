@@ -5739,18 +5739,22 @@ lots:
     created: 2026-12-02
   - id: L998
     title: "Suite de L995 : la doc (docs/v2/banc.md) et changelog.d/L995.md disent « 2 rapports cachés sur 17 » ; c'est 3 (aussi 25-11 21:47 r1, 1,66×, revue L995). Mesure : grep « 3 » rapports dans les deux fichiers, rejugement inchangé"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-02
     review: { date: 2026-12-02, verdict: "conforme (relu par le lead : 2 lignes de doc, 3 rapports sur 17 et le cas du 25-11 21:47 r1 ; porte rouge de mini-blue sans lien avec le diff)", commit: d45252dabb20ee3f0e1bd42536c38cdf0614758e }
+    started: 2026-12-02
+    finished: 2026-12-02
   - id: L999
     title: "cadence migrate : un test du projet qui lit orchestrate dans cadence.yaml rougit après la migration (vécu le 02-12 sur blue-fleet, expertise-gis, finance-tracker, jobmail : 4 portes rouges au push de la migration). Attendu : migrate repère ces lecteurs (grep orchestrate dans les tests) et les nomme, ou refuse comme pour les lecteurs du plan. Mesure : migrate sur une copie de blue-fleet d'avant le 02-12 nomme frontend/src/deliver.test.ts"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-02
     notes:
       - { date: 2026-12-02, text: "02-12 10 h 31 : revue de code de dark-blue/L999 48708451 conforme (5 mineurs : faux positifs des commentaires sous --strict, isTestFile en double avec docsync, docs/raf.md sans --strict), tmp/lead/revue-L999.md — à intégrer après L1001 puis raf review à re-noter sur le sha intégré" }
     review: { date: 2026-12-02, verdict: conforme (re-noté sur le sha intégré 7593f429 ; 5 mineurs → L1004) ; tmp/lead/revue-L999.md, commit: 7593f429bfce69782c921bf5d96695e1252ca383 }
+    started: 2026-12-02
+    finished: 2026-12-02
   - id: L1000
     title: "Test instable sous charge : test/qualite-l477.test.ts R6 (« gros.ts coupé en gros.ts et a2.ts ») rouge à la porte du plan le 02-12 à 09 h 30, charge de Big-Blue 41-63 (4 runs), vert seul en 11 s. Il a bloqué le push d'un commit de plan seul. Attendu : marge de temps adaptée ou test rejoué (porte.testReplay) ; mesure : la porte passe 3 fois sous la même charge"
     status: todo

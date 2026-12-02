@@ -4,5 +4,5 @@
   "project": ["src/**/*.ts", "scripts/*.mjs", "bin/*.js", "test/**/*.ts"],
   "ignore": ["plugins/**", "scripts/*.d.mts"],
   "ignoreBinaries": ["claude"],
-  "ignoreDependencies": ["jscpd"]
+  "ignoreDependencies": ["jscpd", "vite-node"]
 }

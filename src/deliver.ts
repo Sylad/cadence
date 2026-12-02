@@ -7,7 +7,7 @@ import { onTermination, readProcs, SIGNAL_GRACE_MS, SIGNAL_PENDING_MS, TreeTrack
 import type { Day } from './dates.js';
 import { deliveryLots } from './audit.js';
 import { headSha, isAncestor, onRemote, repoStatus, resolveCommit } from './git.js';
-import { planOnlySince, pollGithubCi, stamped, stepJournal } from './deliver-ci.js';
+import { ghRuns, planOnlySince, pollGithubCi, stamped, stepJournal } from './deliver-ci.js';
 import { refreshArticles } from './deliver-articles.js';
 import { markDelivered } from './deliver-mark.js';
 import { deliveredIds, deliveredLots } from './deliver-lots.js';
@@ -61,8 +61,8 @@ export interface DeliverDeps {
   exec: (cmd: string, env: Record<string, string>, timeoutMs: number) => number | Promise<number>;
   /** Dernières lignes de sortie (stdout et stderr) de la dernière commande lancée par `exec`, vides si elle n'a rien écrit ; absent : la raison d'un échec ne les porte pas. */
   lastOutput?: () => string[];
-  /** Runs de la CI pour ce sha ; lève une erreur au message utile (stderr de gh). */
-  gh: (sha: string) => GhRun[];
+  /** Runs de la CI pour ce sha, même finis avant deliver (`ghRuns`, repli sur `branch`) ; lève une erreur au message utile (stderr de gh). */
+  gh: (sha: string, branch?: string) => GhRun[];
   /** Précondition de `ci: github` : message d'erreur si gh est absent ou non authentifié, null sinon. */
   ghReady: () => string | null;
   /** `timeoutMs` : délai de la requête (20 s par défaut). */
@@ -299,7 +299,7 @@ export function realDeps(
           next();
         });
       }),
-    gh: (sha) => JSON.parse(gh(['run', 'list', '--commit', sha, '--json', 'name,status,conclusion'])),
+    gh: (sha, branch) => ghRuns(gh, sha, branch),
     ghReady: () => {
       try {
         gh(['auth', 'status']);
@@ -518,7 +518,7 @@ async function waitCi(ctx: DeliverCtx, deps: DeliverDeps, sha: string, env: Reco
     const code = await deps.exec(ci.command, env, ciTimeout * 1000);
     return code === 0 ? null : `CI en échec (${codeText(code)}) : ${ci.command}`;
   }
-  return pollGithubCi(ctx, deps, sha);
+  return pollGithubCi(ctx, deps, sha, env.CADENCE_BRANCH);
 }
 
 /** Un essai d'une vérification : cause de l'échec, ou null. Partagé par deliver et `cadence verify`. */

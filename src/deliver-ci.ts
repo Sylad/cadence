@@ -30,7 +30,25 @@ export function planOnlySince(ctx: DeliverCtx, sha: string): string | null {
   }
 }
 
+/** Runs lus par le repli de `ghRuns` : les derniers de la branche, assez pour couvrir une rafale de pushs. */
+const GH_FALLBACK_LIMIT = 100;
+
+/**
+ * Runs du sha. L1028 : le filtre par commit de l'API (`gh run list --commit`, `actions/runs?head_sha=`) a rendu 0 run alors
+ * que les runs du sha existaient, verts (warhammer 9ab0b56, 02-12) ; quand il rend [], on relit les derniers runs de la
+ * branche (du dépôt sans branche connue) et on filtre le headSha soi-même.
+ */
+export function ghRuns(gh: (args: string[]) => string, sha: string, branch?: string): GhRun[] {
+  const byCommit = JSON.parse(gh(['run', 'list', '--commit', sha, '--json', 'name,status,conclusion'])) as GhRun[];
+  if (byCommit.length > 0) return byCommit;
+  const args = ['run', 'list', ...(branch ? ['--branch', branch] : []), '--limit', String(GH_FALLBACK_LIMIT), '--json', 'headSha,name,status,conclusion'];
+  const recent = JSON.parse(gh(args)) as (GhRun & { headSha: string })[];
+  return recent.filter((r) => r.headSha === sha).map(({ name, status, conclusion }) => ({ name, status, conclusion }));
+}
+
 interface PollState {
+  /** Branche du sha s'il est la tête, sinon vide : celle du repli de `ghRuns`. */
+  branch: string;
   summary: string;
   failingSince: number | null;
 }
@@ -40,7 +58,7 @@ function pollOnce(ctx: DeliverCtx, deps: DeliverDeps, sha: string, start: number
   let runs: GhRun[] = [];
   let error: string | null = null;
   try {
-    runs = deps.gh(sha);
+    runs = deps.gh(sha, state.branch);
     state.failingSince = null;
   } catch (e) {
     // Erreur passagère (réseau, quota d'API) : on réessaie ; persistante, on abandonne avec sa cause.
@@ -65,12 +83,12 @@ function pollOnce(ctx: DeliverCtx, deps: DeliverDeps, sha: string, start: number
   return bad.length ? `CI en échec : ${bad.map((r) => `${r.name} (${r.conclusion})`).join(', ')}` : null;
 }
 
-/** Message d'échec, ou null quand les runs GitHub du sha sont tous verts. */
-export async function pollGithubCi(ctx: DeliverCtx, deps: DeliverDeps, sha: string): Promise<string | null> {
+/** Message d'échec, ou null quand les runs GitHub du sha sont tous verts. `branch` : celle du sha s'il est la tête, sinon vide. */
+export async function pollGithubCi(ctx: DeliverCtx, deps: DeliverDeps, sha: string, branch = ''): Promise<string | null> {
   const { ciTimeout } = ctx.config;
   ctx.out(stamped(deps, `→ CI : attente des runs GitHub de ${sha.slice(0, 7)}`));
   const start = deps.now();
-  const state: PollState = { summary: '', failingSince: null };
+  const state: PollState = { branch, summary: '', failingSince: null };
   for (;;) {
     const verdict = pollOnce(ctx, deps, sha, start, state);
     if (verdict !== undefined) return verdict;

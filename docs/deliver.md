@@ -130,8 +130,11 @@ cadence deliver              # 0 delivered and verified · 1 a step failed · 2 
   terminal: `ssh`, `sudo` or `pinentry` can prompt on `/dev/tty`, and Ctrl-C or
   closing the terminal stops the running command together with cadence (within
   the limits above).
-- **CI** `github`: polls `gh run list --commit <sha>` every 15 s; no run after
-  5 minutes is a failure (you probably pushed another commit than the one you
+- **CI** `github`: polls `gh run list --commit <sha>` every 15 s; when that
+  filter returns no run (it did for green runs, L1028), reads the last 100 runs
+  of the delivered branch (of the repository for a sha that is not the head)
+  and keeps those whose `headSha` is the sha. Runs finished before deliver
+  started count. No run after 5 minutes is a failure (you probably pushed another commit than the one you
   deliver); every run must end `success`, `skipped` or `neutral`. `gh` errors
   are retried, and reported with their cause after 5 minutes.
 - **CI not waited for on a plan-only sha** (L516): with `ci: github` or a CI command (no `deliver.script`, which

@@ -5,7 +5,7 @@ import { existsSync, readdirSync } from 'node:fs';
 type Projet = { test: Record<string, any> };
 
 async function projets(): Promise<Projet[]> {
-  return (await import('../vitest.workspace.js')).default as unknown as Projet[];
+  return (await import('../vitest.config.js')).default.test!.projects as unknown as Projet[];
 }
 
 describe('probe L630 — la famille verify* dans « lourds »', () => {

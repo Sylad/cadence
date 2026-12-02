@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { verdictPour } from '../../scripts/verdicts-porte.mjs';
 import { jouerRejeu, envRejeu, rejeuDeLaCommande, rejeuxDesTests, rejouerRouges, rougesDotnet, testsReussis, type Joue, type Rejeu } from '../../scripts/rejeu-rouges.mjs';
 import { fichierDeCode, lireEtats, mesurer, rendre } from '../../scripts/passes-porte-rouge.mjs';
@@ -100,9 +100,17 @@ describe('rejeu seul : la preuve du vert et les rouges jamais rejoués (L842)', 
   });
 });
 
+/**
+ * L994 : les variables par lesquelles vitest ≥ 4.1 (std-env 4, `isAgent`) se sait lancé par un agent de code (Claude Code, Codex, Cursor…). Il prend alors
+ * le reporter « agent » : pas de ligne pour un fichier vert, pas de couleur, même avec FORCE_COLOR. La suite de cadence tourne sous un agent (porte d'un
+ * cadence run) comme sans (CI) : les vitest imbriqués de ces tests jouent sans elles, pour juger la même sortie partout.
+ */
+const VARIABLES_AGENT = ['AI_AGENT', 'CLAUDECODE', 'CLAUDE_CODE', 'REPL_ID', 'GEMINI_CLI', 'CODEX_SANDBOX', 'CODEX_THREAD_ID', 'OPENCODE', 'AUGMENT_AGENT',
+  'GOOSE_PROVIDER', 'JUNIE_DATA', 'JUNIE_SHIM_PATH', 'COPILOT_AGENT', 'COPILOT_CLI', 'CURSOR_AGENT'];
 /** L913 : l'environnement d'un vitest imbriqué, coloré ou non. CI=true (la CI, le rejeu de `cadence release`) force la couleur ; NO_COLOR l'emporte. */
 function envCouleur(couleur: boolean): NodeJS.ProcessEnv {
   const { FORCE_COLOR: _f, NO_COLOR: _n, ...env } = process.env;
+  for (const v of VARIABLES_AGENT) delete env[v];
   return couleur ? { ...env, FORCE_COLOR: '1' } : { ...env, NO_COLOR: '1' };
 }
 /** Un dossier où un vrai vitest tourne, avec le node_modules de cadence. */
@@ -119,6 +127,10 @@ function sortieVitest(args: string[], cwd: string, env: NodeJS.ProcessEnv): stri
 }
 
 describe('rejeu seul avec un vrai vitest (L842)', () => {
+  // le rejeu (jouerRejeu) hérite de process.env : sans les variables d'agent, comme la suite (envCouleur)
+  beforeEach(() => { for (const v of VARIABLES_AGENT) vi.stubEnv(v, undefined); });
+  afterEach(() => vi.unstubAllEnvs());
+
   it('un test rouge dans la suite et vert seul est sensible ; un vrai rouge le reste ; un rouge dû au test précédent du fichier le reste (revue L842, M1)', () => {
     const d = dossierVitest('rejeu-vitest-'), sansCouleur = envCouleur(false); // L913 : sans couleur, même sous CI=true
     const entete = `import { existsSync, writeFileSync } from 'node:fs';\nimport { describe, expect, it } from 'vitest';\n`;
@@ -169,6 +181,21 @@ it('vide au depart', () => expect(cache).toHaveLength(0));\n`);
     expect(failCharge.some((l) => /\u001b\[/.test(l) && !/a\.test\.ts > s > charge/.test(l))).toBe(true);
     expect(brut.j).toEqual({ sensibles: ['a.test.ts > s > charge (lente)'], rouges: ['b.test.ts > s > vrai'] });
     expect(colore.j).toEqual(brut.j);
+  }, 60_000);
+
+  // L994, écart constaté et laissé à un lot de code : sous un agent, le reporter « agent » de vitest ≥ 4.1 n'écrit pas la ligne du fichier rejoué vert ;
+  // replayRanFile (scripts/rouges-porte.mjs) ne la trouve pas et le rejeu ne prouve jamais le vert (le rouge reste rouge : jamais un faux vert).
+  // it.fails : ce test passera au rouge le jour où le rejeu saura lire cette sortie, pour qu'on retire ce marqueur.
+  it.fails('sous un agent (AI_AGENT, vitest ≥ 4.1), un rouge vert seul est reconnu sensible', () => {
+    vi.stubEnv('AI_AGENT', 'claude-code');
+    const d = dossierVitest('rejeu-agent-');
+    writeFileSync(join(d, 'a.test.ts'), `import { existsSync, writeFileSync } from 'node:fs';\nimport { describe, expect, it } from 'vitest';\ndescribe('s', () => {
+  it('charge (lente)', () => { const vu = existsSync('vu'); writeFileSync('vu', ''); expect(vu).toBe(true); });
+});\n`);
+    const suite = sortieVitest(['run'], d, { ...process.env, NO_COLOR: '1' });
+    expect(suite).toMatch(/FAIL\s+a\.test\.ts > s > charge \(lente\)/);
+    const j = rejouerRouges(suite, rejeuDeLaCommande('npx vitest run', undefined, d), (c) => jouerRejeu(c, d));
+    expect(j.sensibles.map((s) => s.test)).toEqual(['a.test.ts > s > charge (lente)']);
   }, 60_000);
 });
 

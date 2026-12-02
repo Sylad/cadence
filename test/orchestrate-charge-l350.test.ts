@@ -29,23 +29,18 @@ describe('L350 R7 — la suite de cadence respecte la part de machine', () => {
     else process.env[TEST_WORKERS_ENV] = value;
     vi.resetModules();
     try {
-      return ((await import('../vitest.config.js')).default as { test: { poolOptions: { forks?: { minForks?: number; maxForks?: number }; threads?: { minThreads?: number; maxThreads?: number } } } }).test.poolOptions;
+      const config = (await import('../vitest.config.js')).default as { test: { maxWorkers?: number; projects: { test: { name: string; maxWorkers?: number } }[] } };
+      return { racine: config.test.maxWorkers, principal: config.test.projects.find((p) => p.test.name === 'principal')!.test.maxWorkers };
     } finally {
       if (saved === undefined) delete process.env[TEST_WORKERS_ENV];
       else process.env[TEST_WORKERS_ENV] = saved;
     }
   };
-  it('R7 — vitest.config.ts borne les workers à CADENCE_TEST_WORKERS (forks et threads)', async () => {
-    const pool = await load('3');
-    expect(pool.forks?.maxForks).toBe(3);
-    expect(pool.threads?.maxThreads).toBe(3);
-    // vitest refuse de démarrer quand le minimum de son pool dépasse le maximum (« minThreads and maxThreads must not conflict »)
-    expect(pool.forks!.minForks!).toBeLessThanOrEqual(3);
-    expect(pool.threads!.minThreads!).toBeLessThanOrEqual(3);
+  // L994 (vitest 4) : maxWorkers remplace poolOptions.{forks,threads}.{min,max}* (un seul réglage pour tous les pools, sans minimum qui puisse le contredire)
+  it('R7 — vitest.config.ts borne les workers à CADENCE_TEST_WORKERS (la racine et le projet « principal »)', async () => {
+    expect(await load('3')).toEqual({ racine: 3, principal: 3 });
   });
   it('R7 — sans la variable, ou avec une valeur invalide, le défaut de vitest reste', async () => {
-    expect((await load(undefined)).forks?.maxForks).toBeUndefined();
-    expect((await load('0')).forks?.maxForks).toBeUndefined();
-    expect((await load('abc')).threads?.maxThreads).toBeUndefined();
+    for (const v of [undefined, '0', 'abc']) expect(await load(v)).toEqual({ racine: undefined, principal: undefined });
   });
 });

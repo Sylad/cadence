@@ -15,11 +15,11 @@ const MOD = ['test/porte-mod.test.ts'];
 const TOUS = [...LOURDS, ...MOD, ...SIGNAL];
 
 async function projets(): Promise<Projet[]> {
-  return (await import('../vitest.workspace.js')).default as unknown as Projet[];
+  return (await import('../vitest.config.js')).default.test!.projects as unknown as Projet[];
 }
 const nom = (p: Projet) => p.test.name as string;
 
-describe('L583 — vitest.workspace.ts : deux projets, les lourds joués après les autres dans un seul fork', () => {
+describe('L583 — les projets de vitest.config.ts (vitest.workspace.ts jusqu\'à vitest 3, L994) : deux projets, les lourds joués après les autres dans un seul fork', () => {
   it('R1 — le workspace a deux projets, « principal » et « lourds »', async () => {
     expect((await projets()).map(nom)).toEqual(['principal', 'lourds']);
   });
@@ -32,10 +32,12 @@ describe('L583 — vitest.workspace.ts : deux projets, les lourds joués après 
 
   it('R3 — « lourds » tourne dans un seul fork, après les autres projets', async () => {
     const [principal, lourds] = (await projets()) as Projet[];
-    expect(lourds.test.poolOptions.forks.singleFork).toBe(true);
+    // L994 (vitest 4) : maxWorkers 1 et isolate false remplacent poolOptions.forks.singleFork ; sequence.groupOrder joue « lourds » après « principal »
+    expect(lourds.test.maxWorkers).toBe(1);
+    expect(lourds.test.isolate).toBe(false);
     expect(lourds.test.pool).toBe('forks');
-    // vitest 2 joue les projets multi-forks d'abord, puis les fichiers d'un projet à singleFork l'un après l'autre : « principal » ne doit pas l'être.
-    expect(principal.test.poolOptions?.forks?.singleFork).toBeFalsy();
+    expect(lourds.test.sequence.groupOrder).toBeGreaterThan(principal.test.sequence?.groupOrder ?? 0);
+    expect(principal.test.maxWorkers).not.toBe(1);
   });
 
   it('R4 — « principal » ne joue pas les lourds, et chaque test de la suite est joué par un projet et un seul', async () => {

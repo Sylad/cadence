@@ -23,7 +23,7 @@ export function environnementVuParLaSuite(config: string, test: string): Record<
     const sortie = join(dir, 'env.json'), conf = join(dir, 'vitest.sonde.config.ts');
     writeFileSync(conf, [
       `import base from ${JSON.stringify(config)};`,
-      'const { globalSetup: _g, include: _i, exclude: _e, poolOptions: _p, ...test } = base.test;',
+      'const { globalSetup: _g, include: _i, exclude: _e, maxWorkers: _w, projects: _p, ...test } = base.test;',
       `export default { esbuild: base.esbuild, test: { ...test, root: ${JSON.stringify(join(config, '..'))}, include: [${JSON.stringify(test)}] } };`,
     ].join('\n'));
     const herite = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('VITEST')));

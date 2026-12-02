@@ -4029,14 +4029,15 @@ lots:
     finished: 2026-11-19
   - id: L787
     title: "cadence run : une session ne change jamais l'état d'une demande du registre (livrée, vérifiée) — c'est le geste du lead après livraison ; à l'intégration, un changement d'état écrit par la session est refusé ou remis, et dit dans le rapport. Vécu 3 fois le 19-11 (maritime D-7 et D-3, codex D-2 passées « livrée » avant revue et sans rien en ligne)"
-    status: doing
+    status: done
     estimate: 0.5
     created: 2026-11-19
     started: 2026-12-02
-    review: { date: 2026-12-02, verdict: "conforme (r2) — M1, m1, m2, m3 corrigés, 4 tests neufs rouges sans correctif, 20 verts, tsc propre ; 2 mineurs en sous-lots. Rapport tmp/lead/revue-cadence-L787-r2.md", commit: 7002e14aa5fd50d03fe8cd3202384afa1d2f1662 }
+    review: { date: 2026-12-02, verdict: "conforme (r3, revue du lead) — t1 : copie à id en double retirée, rapport nomme le fichier ; t2 : entrée neuve illisible réécrite depuis la demande du run (idDuRun limité à ce cas, e34a0dae) ; tests par cas dans run-registre-etat-l787", commit: e34a0dae7c5a83c7562592debda8ebe4322b8f63 }
     tasks:
-      - { id: t1, title: "cadence run --demande-humaine : le renommage laisse une copie à id en double, mal nommée au rapport", status: todo }
-      - { id: t2, title: "cadence run --demande-humaine : le run intègre son entrée rendue illisible sans la réécrire", status: todo }
+      - { id: t1, title: "cadence run --demande-humaine : le renommage laisse une copie à id en double, mal nommée au rapport", status: done }
+      - { id: t2, title: "cadence run --demande-humaine : le run intègre son entrée rendue illisible sans la réécrire", status: done }
+    finished: 2026-12-02
   - id: L788
     title: "Lots visibles : fiche d'états avant le code (D-29) — pour un lot visible, cadence run fait écrire d'abord une fiche courte (chaque état de l'écran × chaque largeur 320/390/840/1440/paysage, la règle d'interface qui s'applique, ce qui ne doit pas changer), en tire les sondes d'acceptation avant le code (comme spec: true), et la fait relire avant de coder ; mesure sur une semaine : passes par lot visible (UXW-11 : 5, LAYER-FIND1 : 2+ le 19-11) et défauts UX trouvés après le code ; essai sur UXW-12, UXW-13, TYPO-1 ; retiré sans gain ; précision de Sylvain : ne pas ralentir comme cadence V1, la spec sert à moins de maintenance — fiche par ÉCRAN réutilisée par les lots, pas une fiche neuve par lot ; au-dessus, une charte d interface PAR PROJET (principes, palette, composants, motifs d interaction) que chaque spec d écran cite et ne contredit pas — maritime a docs/charte-graphique.md, les autres projets n en ont pas ; les tests fonctionnels (sondes d acceptation) sont écrits d après la spec par une AUTRE session que celle qui code, en parallèle du code — mesure aussi le temps total et le coût par lot visible"
     status: dropped

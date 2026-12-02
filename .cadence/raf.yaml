@@ -5873,13 +5873,16 @@ lots:
     started: 2026-12-02
   - id: L1015
     title: "Où part le temps du mode complet : décomposer les 495 s contre 183 s de l'étape 1 (banc 01-12, aether-b68-court r1) par poste — lecture des pièces, registre, brief, code, porte — depuis les transcripts, sans rejouer ; puis retirer ou alléger chaque poste qui ne sert pas les sorties gagnées (5/8 contre 3/8). Question de Sylvain du 02-12"
-    status: doing
+    status: done
     estimate: 1
     quickwin: true
     created: 2026-12-02
     notes:
       - { date: 2026-12-02, text: "02-12 16 h 31 — contrainte de Sylvain : « quand je te demandais de lire une doc, 90 % du temps elle était soit pas lue, tronquée, les images ignorées ». La lecture complète forcée (hook) et la lecture des images ne sont PAS des postes à couper : L1015 cherche le temps ailleurs (brief, registre, porte), ou une lecture complète plus rapide." }
+      - { date: 2026-12-02, text: "02-12 revue : à corriger dans l'étude au passage — lignes ↳ hors de leur ligne mère (refus #2, inventaire CI), porte 13,5 + 39,6 = 53,1 et non 45,9, pertes 84 s soit 17 %, « effort medium » non sourcé ; verdict 1 sur n = 1 (une étape, une répétition) à confirmer au banc du 05-12" }
     started: 2026-12-02
+    review: { date: 2026-12-02, verdict: "conforme, 4 notes mineures sur l'étude (lignes ↳ du tableau, porte 53,1 ≠ 45,9, 84 s / 17 %, effort medium sans source, une seule étape et une seule répétition) — tmp/lead/revue-cadence-L1015.md", commit: a4ebb72b4870a744758ce0567eadb7035dd83ad7 }
+    finished: 2026-12-02
   - id: L1016
     title: "Connaissances par projet pour les runs (idée de Sylvain du 02-12, inspirée de la mémoire de Hermes) : les runs tournent sans mémoire (autoMemoryEnabled: false, socle.ts) et les pièges vécus d'un projet restent dans la mémoire du lead (713 fiches) ; essayer un fichier court par dépôt (.cadence/connaissances.md, ≤ 2 k jetons) que la revue de chaque lot enrichit d'un piège vécu et que le run lit. Mesure au banc séquence aether-b68 (6 lots d'un même projet) : régressions et sorties attendues avec contre sans, coût en jetons ; retiré sans gain"
     status: todo

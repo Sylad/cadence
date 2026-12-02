@@ -320,3 +320,8 @@
 - Workflow : le hook de lecture obligatoire (v2/hooks/lecture-obligatoire.mjs) et la mesure `lectureReferences` du banc comptent une pièce lue par `cat <pièce>` seul (Bash sans tube, redirection, option, glob, variable ni second fichier ; relatif seulement avec le `cwd` de l'appel) quand la sortie rendue à la session est la pièce entière. Sortie tronquée ou `<persisted-output>`, résultat en erreur, PDF ou image : ne comptent pas. Règle unique dans scripts/lecture-cat.mjs.
 - Écrans : la consigne de lecture du brief v2d (celle qui porte `{{A_LIRE}}`) et le message de refus du hook le disent ; docs/v2/banc.md et docs/v2/2026-11-09-cadence-run.md aussi (L983/t1).
 - Décision au rebase : la branche d'avant la 3.0.0 ne se rebasait plus ; le patch est réappliqué sur main en gardant tout v2/ de main. Budgets R29 : hooks 515 (+1), deliver 8 (-1, module vide, noyau toujours 3000), sequence 904 (+1), mesure 3606.
+
+## Banc v2 : bras témoin « Claude Code vanilla » (L1014, D-55), réappliqué sur main après L983
+
+- Bras déclaré dans `bras.yaml` (`vanilla: true`, `claude_md:`) : `claude -p` avec `--setting-sources ""`, `--disable-slash-commands`, `--strict-mcp-config`, CLAUDE.md court par `--append-system-prompt`, seules clés de coût de l'utilisateur par `--settings` en ligne (v2/src/bench/vanilla.ts). Isolation lue dans le `system/init` et les `hook_started` de chaque session : sinon bras en échec. Le bras A ne change pas. Doc : docs/v2/banc.md ; test v2/test/bras-vanilla-l1014.test.ts.
+- Rebase (patch 6884f25a sur main avec L983) : les deux relèvements de budget s'additionnent — noyau de main (deliver 8, hooks 515), mesure bench 2770 (+68) et sequence 904, total 3674 (3606 + 68) ; mutation C4 « total mesure relevé » 3674 → 3681.

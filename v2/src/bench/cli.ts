@@ -10,7 +10,7 @@ import { chargerBanc, listerBancs, piecesBanc, racineBanc, sequencesDe, type Ban
 import { bootId, fichierPassage, tenantVivant } from '../../../scripts/verrou-banc.mjs'; // revue L931 : même lecture du verrou que cadence suivant
 import { lignesCharge, nombreCoeurs, seuilCharge } from './charge.js';
 import { avantLeBanc, suivreCharge, type Machine, type ReglagesCharge } from './charge-banc.js';
-import { chargerBras, executeurClaude, lancerBras, libererReglages, type DefBras, type Executeur, type Mesure } from './bras.js';
+import { chargerBras, executeurClaude, fichiersBras, lancerBras, libererReglages, type DefBras, type Executeur, type Mesure } from './bras.js';
 import { enteteEnvironnement, environnement, ligneComparaison, modelesExacts, passagePrecedent, versionClaude, type Environnement } from './environnement.js';
 import { fuitesDuBras, trierFuitesReference } from './fuites.js';
 import { etatGit, juger, travailNonLivre, type Jugement } from './juges.js';
@@ -46,7 +46,7 @@ export function pretAPasser(repo: string, bras: Record<string, DefBras>, racine 
   const sale = nonCommite(repo) ?? distPerime(repo);
   if (sale) return sale;
   const briefs = join(repo, 'v2', 'briefs') + '/';
-  for (const d of Object.values(bras)) for (const f of [d.brief, ...(d.settings ? [d.settings] : [])])
+  for (const d of Object.values(bras)) for (const f of fichiersBras(d))
     if (!resolve(racine, f).startsWith(briefs)) return `brief ou réglages du bras ${d.nom} hors de ${briefs} : ${f}`;
   return null;
 }

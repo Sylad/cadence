@@ -21,9 +21,9 @@ export interface Juges { alias: string; modeles: string[]; autres_modeles?: stri
 
 /** Variables d'environnement qui changent le coût ou le comportement d'une session (liste fermée : les autres CLAUDE_* sont des identifiants
  * de session, de compte ou de socket, qui changeraient à chaque passage). Les clés et jetons n'y sont jamais. */
-const SUIVIES = /^(CLAUDE_CODE_EFFORT_LEVEL|CLAUDE_EFFORT|CLAUDE_CODE_DISABLE_\w+|CLAUDE_CODE_MAX_OUTPUT_TOKENS|CLAUDE_CODE_AUTO_COMPACT_WINDOW|CLAUDE_AUTOCOMPACT_PCT_OVERRIDE|CLAUDE_CODE_SUBAGENT_MODEL|CLAUDE_CODE_EXPERIMENTAL_\w+|CLAUDE_CODE_SIMPLE|CLAUDE_CONFIG_DIR|MAX_THINKING_TOKENS|DISABLE_\w+|ANTHROPIC_MODEL|ANTHROPIC_DEFAULT_\w+_MODEL|ANTHROPIC_SMALL_FAST_MODEL|ANTHROPIC_BASE_URL)$/;
+export const SUIVIES = /^(CLAUDE_CODE_EFFORT_LEVEL|CLAUDE_EFFORT|CLAUDE_CODE_DISABLE_\w+|CLAUDE_CODE_MAX_OUTPUT_TOKENS|CLAUDE_CODE_AUTO_COMPACT_WINDOW|CLAUDE_AUTOCOMPACT_PCT_OVERRIDE|CLAUDE_CODE_SUBAGENT_MODEL|CLAUDE_CODE_EXPERIMENTAL_\w+|CLAUDE_CODE_SIMPLE|CLAUDE_CONFIG_DIR|MAX_THINKING_TOKENS|DISABLE_\w+|ANTHROPIC_MODEL|ANTHROPIC_DEFAULT_\w+_MODEL|ANTHROPIC_SMALL_FAST_MODEL|ANTHROPIC_BASE_URL)$/;
 /** Clés des fichiers de réglages qui changent le coût ou le comportement (plus leur bloc `env`, filtré par SUIVIES). */
-const CLES = ['effortLevel', 'model', 'fastMode', 'alwaysThinkingEnabled'];
+export const CLES = ['effortLevel', 'model', 'fastMode', 'alwaysThinkingEnabled'];
 /** Toujours écrits, même absents, pour que l'absence se lise (demande de Sylvain du 16-11). */
 const ATTENDUES = ['CLAUDE_CODE_DISABLE_AGENT_PROGRESS_SUMMARIES'];
 

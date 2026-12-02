@@ -9,8 +9,10 @@ import { aiguiller, avecPiecesALire } from '../run/aiguillage.js';
 import { COMPACTAGE, doitCompacter, type Suite } from '../run/suite.js';
 import { lireFlux, type Message } from '../rapport.js';
 import { ajouterSession, claudeVide, reglagesClaude, type ClaudeBras } from './environnement.js';
+import { argsVanilla, defVanilla, executeurIsole } from './vanilla.js';
 
-export interface DefBras { nom: string; modele: string; brief: string; settings?: string; aiguillage?: boolean; suite?: Suite } // aiguillage : le bras de cadence run ; suite (L690) : reprend la session de l'étape d'avant // settings : réglages Claude Code du bras (hooks)
+export interface DefBras { nom: string; modele: string; brief: string; settings?: string; aiguillage?: boolean; suite?: Suite;
+  /** L1014 (D-55) : bras témoin « Claude Code vanilla » (./vanilla.ts) : ni plugin, ni skill, ni hook ; `claude_md`, son CLAUDE.md court. */ vanilla?: boolean; claude_md?: string } // aiguillage : le bras de cadence run ; suite (L690) : reprend la session de l'étape d'avant // settings : réglages Claude Code du bras (hooks)
 export interface Mesure { bras: string; banc: string; debut: string; fin: string; duree_s: number; releve?: Releve; // releve (L703) : ce que claude -p a rendu en dernier pour la dernière session (coût et tokens CUMULÉS depuis son début, reprises et /compact compris), repris par l'étape suivante d'un bras « suite »
   tokens: number; cout_usd: number; questions: number; questions_texte: string[]; sessions: string[]; echec: string | null; taille_declaree?: string;
   /** L737 : empreinte de ce que le bras a reçu (brief hors chemins du clone, modèle, réglages, pièces) ; deux bras de même empreinte sont identiques et mesurent le bruit du banc. */
@@ -25,8 +27,8 @@ const QUESTIONS_MAX = 3;
 const SANS_REPONSE = 'Pas de réponse de Sylvain : décide toi-même, note ton hypothèse dans le message de commit, et termine.';
 
 export function chargerBras(racine: string): Record<string, DefBras> {
-  const y = parse(readFileSync(join(racine, 'bras.yaml'), 'utf8')) as Record<string, { modele: string; brief: string; settings?: string; aiguillage?: boolean; suite?: Suite }>;
-  return Object.fromEntries(Object.entries(y).map(([nom, d]) => [nom, { nom, modele: d.modele, brief: d.brief, ...(d.settings ? { settings: d.settings } : {}), ...(d.aiguillage ? { aiguillage: true } : {}), ...(d.suite ? { suite: d.suite } : {}) }]));
+  const y = parse(readFileSync(join(racine, 'bras.yaml'), 'utf8')) as Record<string, { modele: string; brief: string; settings?: string; aiguillage?: boolean; suite?: Suite; vanilla?: boolean; claude_md?: string }>;
+  return Object.fromEntries(Object.entries(y).map(([nom, d]) => [nom, { nom, modele: d.modele, brief: d.brief, ...(d.settings ? { settings: d.settings } : {}), ...(d.aiguillage ? { aiguillage: true } : {}), ...(d.suite ? { suite: d.suite } : {}), ...defVanilla(nom, d) }]));
 }
 
 export const environnementNeutre = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => // L715 : la garde d'un bras (CADENCE_CLONE, _PIECES, _BANC_RACINE, _LECTURE_BORNEE et _LECTURE_ZONES L808) est posée pour CETTE session, jamais héritée de celle qui lance le banc
@@ -69,7 +71,9 @@ const HOOKS = join(import.meta.dirname, '..', '..', 'hooks');
 /** L967 : garde minimale d'un bras du banc sans réglages propres (la référence A, cadence run en mode léger) : le hook lecture-obligatoire.mjs --recherche refuse une recherche
  * qui part de « / » ou de ~ (banc mécanique du 30-11 : `find / -name axe.min.js` de A, fuite certaine, banc rouge). Les deux bras ont ainsi au moins cette garde. */
 export const REGLAGES_BANC = join(import.meta.dirname, '..', '..', 'briefs', 'settings-banc.json');
-export const reglagesAuBanc = (d: DefBras): DefBras => (d.settings ? d : { ...d, settings: REGLAGES_BANC });
+export const reglagesAuBanc = (d: DefBras): DefBras => (d.settings || d.vanilla ? d : { ...d, settings: REGLAGES_BANC }); // L1014 : le bras vanilla n'a aucun hook
+/** Les fichiers que lit un bras (brief, réglages, CLAUDE.md court du vanilla) : `pretAPasser` les veut sous v2/briefs, dans l'empreinte. */
+export const fichiersBras = (d: DefBras): string[] => [d.brief, d.settings, d.claude_md].filter((f): f is string => !!f);
 export const cheminReglages = (clone: string) => join(`${clone}.reglages`, 'settings.json');
 export const libererReglages = (clone: string) => { if (existsSync(`${clone}.reglages`)) chmodSync(`${clone}.reglages`, 0o700); }; // avant réécriture ou effacement
 /** Réglages du run, à côté du clone, en lecture seule (dossier 0500, fichier 0400) ; `{{HOOKS}}` devient le chemin absolu de v2/hooks. `supplement` (L705, cadence run seul) : clés ajoutées à celles du bras ; sans lui, le fichier du bras tel quel (banc). */
@@ -97,11 +101,13 @@ export function brasLance(b: Banc, d: DefBras, clone: string, garde: Garde): { d
 }
 export function lancerBras(b: Banc, d: DefBras, clone: string, exec: Executeur, horloge = () => new Date(), garde: Garde = { pieces: [], racine: '' }, reprise?: Releve): Mesure {
   ({ d, garde } = brasLance(b, d, clone, garde));
+  exec = executeurIsole(d, exec); // L1014 : un bras vanilla vérifie son isolation sur le flux de chaque session
   const question = `${clone}.question.md`;
   const texte = readFileSync(d.brief, 'utf8').replaceAll('{{DEMANDE}}', lireDemande(b)).replaceAll('{{BASE}}', b.base).replaceAll('{{TAILLE}}', b.taille === 'retouche' ? 'retouche' : 'fonction'); // taille fixée par le gardien ; banc court sans retouche : fonction
   const brief = avecPiecesALire(texte.replaceAll('{{CLONE}}', clone).replaceAll('{{QUESTION}}', question), garde.pieces); // L1015 : les pièces que le hook exige, nommées
-  const empreinte_bras = createHash('sha1').update([texte, d.modele, d.settings ? readFileSync(d.settings, 'utf8') : '', ...garde.pieces.map((p) => relative(clone, p))].join('\0')).digest('hex').slice(0, 12);
-  const commun = argsClaude(d, clone);
+  const vanille = argsVanilla(d, b, process.env); // L1014 : isolation et CLAUDE.md court du bras vanilla ; vide pour un autre bras
+  const empreinte_bras = createHash('sha1').update([texte, d.modele, d.settings ? readFileSync(d.settings, 'utf8') : '', ...garde.pieces.map((p) => relative(clone, p)), ...vanille].join('\0')).digest('hex').slice(0, 12);
+  const commun = [...argsClaude(d, clone), ...vanille];
   const o = { cwd: clone, env: { ...environnementNeutre(process.env), ...(d.settings ? { CADENCE_CLONE: clone, CADENCE_PIECES: JSON.stringify(garde.pieces), CADENCE_BANC_RACINE: garde.racine, CADENCE_LECTURE_BORNEE: b.id, ...(garde.zones ? { CADENCE_LECTURE_ZONES: JSON.stringify({ autorises: garde.zones.autorises, certains: garde.zones.certains }) } : {}) } : {}) } }; // L808 : au banc, le hook refuse aussi les lectures hors du clone
   const reponse = b.reponses ? lireReponses(b) : SANS_REPONSE;
   const claude = claudeVide(reglagesClaude(o.env, d.settings)), ex = (a: string[]) => { const s = exec(a, o); ajouterSession(claude, s.stdout); return s; };

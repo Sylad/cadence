@@ -5635,7 +5635,7 @@ lots:
     estimate: 1
     created: 2026-12-01
     tasks:
-      - { id: t1, title: "Doc : docs/v2/banc.md (l. 274, 280) et docs/v2/2026-11-09-cadence-run.md (l. 36, 208) disent qu'un cat seul qui rend la pièce entière compte comme lecture (hook et mesure) — revue L983, tmp/lead/revue-L983.md", status: todo }
+      - { id: t1, title: "Doc : docs/v2/banc.md (l. 274, 280) et docs/v2/2026-11-09-cadence-run.md (l. 36, 208) disent qu'un cat seul qui rend la pièce entière compte comme lecture (hook et mesure) — revue L983, tmp/lead/revue-L983.md", status: done }
     notes:
       - { date: 2026-12-01, text: "01-12 12 h 40 : revue conforme après 1 correction (doc), garde du cat non trompable (33 commandes) ; branche dark-blue/L983 (b7309948) gardée hors main jusqu'à la 3.0.0 (touche v2/), puis correction doc et intégration" }
       - { date: 2026-12-02, text: "02-12 17 h 55 : 3.0.0 publiée ; rebase de dark-blue/L983 sur main en conflit dans v2/ (bras-sequence-v2d.md, budget.json, anti-rechute et budget.test.ts) — à reprendre par un run qui rebase et résout, branche gardée" }

@@ -31,12 +31,17 @@ function projet(d: string, o: { lock?: Record<string, string>; installe?: Record
   return d;
 }
 
-/** Un faux `node` seul sur un PATH, qui répond `version` à --version. */
+/**
+ * Un faux `node` sur un PATH, qui répond `version` à --version, et (L906) un faux `npm` devant le vrai : `npm ci` refait node_modules d'après
+ * package-lock.json comme le vrai (dossier retiré puis réécrit) ; chaque appel est noté dans `npm.log` du dossier du PATH.
+ */
 function pathNode(version: string): Record<string, string | undefined> {
   const bin = join(tempDir(), 'bin');
   mkdirSync(bin);
   writeFileSync(join(bin, 'node'), `#!/bin/sh\necho ${version}\n`);
+  writeFileSync(join(bin, 'npm'), `#!/bin/sh\necho "$PWD $*" >> ${join(bin, 'npm.log')}\nrm -rf node_modules && mkdir node_modules && cp package-lock.json node_modules/.package-lock.json\n`);
   chmodSync(join(bin, 'node'), 0o755);
+  chmodSync(join(bin, 'npm'), 0o755);
   return { ...process.env, PATH: `${bin}:/usr/bin:/bin` };
 }
 
@@ -151,19 +156,20 @@ async function gate(repo: string, sha: string, env: Record<string, string | unde
 }
 
 describe('verify --gate : environnement périmé détecté avant de jouer', () => {
-  it('dans l\'arbre principal : rien n\'est joué, code 2 (pas un verdict), chaque problème avec sa remise à niveau', async () => {
+  // L906 : node_modules en retard est remis à niveau par la porte (npm ci) ; le Node du PATH hors de engines.node reste rendu.
+  it('dans l\'arbre principal : npm ci joué, le Node reste périmé : rien n\'est joué, code 2 (pas un verdict), sa remise à niveau dite', async () => {
     const { repo, sha } = depotPerime();
     const r = await gate(repo, sha, pathNode('v22.22.3'));
     expect(r.code).toBe(2);
+    expect(r.text).toMatch(new RegExp(`node_modules en retard sur \\./package-lock\\.json \\(1 écart\\(s\\)\\) : npm ci joué dans ${repo} \\(\\d+,\\d s\\)`));
     expect(r.text).toContain(`verify --gate ${sha.slice(0, 7)} : environnement périmé, rien n'est joué`);
-    expect(r.text).toContain('tailwindcss 3.4.17 installé, 4.1.0 au lockfile');
-    expect(r.text).toContain(`remise à niveau : cd ${repo} && npm ci`);
+    expect(r.text).not.toContain('tailwindcss 3.4.17 installé, 4.1.0 au lockfile');
     expect(r.text).toContain('le Node du PATH de la porte est v22.22.3, package.json (engines.node) demande >=24');
     expect(r.text).not.toMatch(/✓|✗/);
   });
 
   // Revue L764 r1 (M2) : la remise à niveau nommait la copie, retirée à la fin de la porte ; la copie reprend les node_modules de l'arbre principal.
-  it('dans une copie jetable : lu dans la copie, la remise à niveau nomme l\'arbre principal (la copie est retirée)', async () => {
+  it('dans une copie jetable : npm ci joué dans la copie, la remise à niveau de Node nomme l\'arbre principal (la copie est retirée)', async () => {
     const { repo } = depotPerime('orchestrate:\n  test: "true"\nverify:\n  inPlace: false\n');
     writeFileSync(join(repo, '.nvmrc'), '24\n');
     git(repo, 'add', '.nvmrc');
@@ -171,12 +177,12 @@ describe('verify --gate : environnement périmé détecté avant de jouer', () =
     const r = await gate(repo, git(repo, 'rev-parse', 'HEAD'), pathNode('v22.22.3'));
     expect(r.code).toBe(2);
     expect(r.text).toContain('porte jouée dans une copie jetable');
-    expect(r.text).toContain(`remise à niveau : cd ${repo} && npm ci`);
+    expect(r.text).toMatch(/npm ci joué dans .*cadence-verify-/);
     expect(r.text).toContain(`remise à niveau : cd ${repo} && nvm install 24`);
     expect(r.text).not.toMatch(/remise à niveau : .*cadence-verify-/);
   });
 
-  it('copie jetable, arbre principal à un autre commit dont le lockfile diffère : aucune remise à niveau possible, CADENCE_PORTE_ENV=jouer dit', async () => {
+  it('copie jetable, arbre principal à un autre commit dont le lockfile diffère : npm ci joué dans la copie au lockfile du sha, la porte joue', async () => {
     const { repo, sha: avant } = depotPerime();
     writeFileSync(join(repo, 'node_modules', '.package-lock.json'), lockfile({ tailwindcss: '4.1.0' })); // à jour pour HEAD
     writeFileSync(join(repo, 'package-lock.json'), lockfile({ tailwindcss: '4.2.0' }));
@@ -184,12 +190,10 @@ describe('verify --gate : environnement périmé détecté avant de jouer', () =
     const sha = git(repo, 'rev-parse', 'HEAD');
     git(repo, 'checkout', '-q', avant);
     const r = await gate(repo, sha, pathNode('v24.1.0'));
-    expect(r.code).toBe(2);
+    expect(r.code).toBe(0);
     expect(r.text).toContain('porte jouée dans une copie jetable');
-    expect(r.text).toContain('tailwindcss 4.1.0 installé, 4.2.0 au lockfile');
-    expect(r.text).toContain(`remise à niveau : aucune possible depuis l'arbre principal ${repo}`);
-    expect(r.text).toContain('CADENCE_PORTE_ENV=jouer');
-    expect(r.text).not.toMatch(/remise à niveau : .*cadence-verify-/);
+    expect(r.text).toMatch(/npm ci joué dans .*cadence-verify-/);
+    expect(r.text).toContain(`verify --gate ${sha.slice(0, 7)} : vert`);
   });
 
   it('CADENCE_PORTE_ENV=jouer : la porte joue quand même et dit qu\'un rouge peut venir de l\'environnement', async () => {
@@ -206,5 +210,6 @@ describe('verify --gate : environnement périmé détecté avant de jouer', () =
     const r = await gate(repo, sha, pathNode('v24.1.0'));
     expect(r.code).toBe(0);
     expect(r.text).not.toContain('périmé');
+    expect(r.text).not.toContain('npm ci');
   });
 });

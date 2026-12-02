@@ -232,7 +232,7 @@ function perimesLockfile(racine, dirs, arbre) {
     const e = ecartsLockfile(d), nom = nomRelatif(racine, d);
     if (!e.length) continue;
     const dits = e.slice(0, NOMMES).join(' ; ') + (e.length > NOMMES ? ` ; et ${e.length - NOMMES} autre(s)` : '');
-    problemes.push({ probleme: `${nom}/node_modules n'est pas à jour de ${nom}/package-lock.json (${e.length} écart(s) : ${dits})`, remede: remiseLockfile(racine, arbre, d) });
+    problemes.push({ probleme: `${nom}/node_modules n'est pas à jour de ${nom}/package-lock.json (${e.length} écart(s) : ${dits})`, remede: remiseLockfile(racine, arbre, d), dossier: d, ecarts: e.length });
   }
   return problemes;
 }
@@ -261,6 +261,55 @@ function perimesNode(racine, dirs, env, node, arbre) {
   const v = node === undefined ? nodeDuPath(env) : node;
   if (v === null) return [{ probleme: `aucun node sur le PATH de la porte, alors que ${exigences.map((x) => `${x.ou} demande ${x.voulu}`).join(', ')}`, remede: `${exigences[0].installer}, ${RELANCER}` }];
   return exigences.filter((x) => x.juge(v) === false).map((x) => ({ probleme: `le Node du PATH de la porte est ${v}, ${x.ou} demande ${x.voulu}`, remede: `${x.installer}, ${RELANCER}` }));
+}
+
+// --- L906 : la remise à niveau de node_modules jouée par la porte elle-même ---
+// Le 26-11 sur maritime, un run rendu environnement-perime (489 écarts dans services/api, lot qui ne touchait que le frontend) et le verify --gate du lead
+// refusé pareil : la remise à niveau était connue (npm ci du dossier), la porte la demandait à l'humain. Elle la joue désormais elle-même, lockfile seul
+// (un Node hors de .nvmrc ou engines.node reste rendu : la porte ne change pas le Node de la session), et ne rend la main que si npm ci échoue.
+
+/** Délai d'un npm ci joué par la porte. */
+const DELAI_NPM_CI_MS = 15 * 60_000;
+/** Lignes de la fin de la sortie d'un npm ci en échec, gardées dans la cause. */
+const FIN_SORTIE = 8;
+
+/** `npm ci` dans `dossier` avec l'environnement de la porte : { code, sortie } (code 127 quand npm n'a pas pu être lancé, 124 au délai). */
+function npmCi(dossier, env) {
+  const r = spawnSync('npm', ['ci'], { cwd: dossier, env, encoding: 'utf8', timeout: DELAI_NPM_CI_MS, maxBuffer: 64 * 1024 * 1024 });
+  if (r.error?.code === 'ETIMEDOUT') return { code: 124, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}\ndélai dépassé (${DELAI_NPM_CI_MS / 60_000} min)` };
+  if (r.error) return { code: 127, sortie: r.error.message };
+  return { code: r.status ?? 1, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}` };
+}
+
+const secondes = (ms) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
+
+/**
+ * L'environnement de la porte, remis à niveau d'abord : `npm ci` joué dans chaque dossier dont node_modules est en retard sur package-lock.json, puis
+ * l'environnement relu. Rend { problemes, remis, lignes } : `problemes`, ce qui reste périmé (rendu comme avant par lignesPerime), avec, si un npm ci a
+ * échoué, sa cause (code et fin de sortie) en tête ; `remis`, les npm ci réussis ({ dossier, ecarts, ms }) ; `lignes`, ce que la porte en dit, préfixé par `qui`,
+ * avec le temps ajouté, chacune passée aussi à `out` quand il est donné. Un dossier à jour ne voit jamais npm ci. `env`, `node`, `arbre` : comme
+ * environnementPerime ; `lancer` (tests) remplace `npmCi`.
+ */
+export function remettreANiveau({ qui, racine, env = process.env, node, arbre = racine, out = () => {}, lancer = npmCi }) {
+  const o = { arbre }, avant = environnementPerime(racine, env, node, o);
+  const retard = avant.filter((p) => p.dossier);
+  if (!retard.length) return { problemes: avant, remis: [], lignes: [] };
+  const remis = [], lignes = [], dire = (l) => { lignes.push(l); out(l); };
+  for (const p of retard) {
+    const nom = nomRelatif(racine, p.dossier), debut = Date.now(), r = lancer(p.dossier, env), ms = Date.now() - debut;
+    if (r.code !== 0) {
+      const fin = r.sortie.trimEnd().split('\n').slice(-FIN_SORTIE).map((l) => `      | ${l}`).join('\n');
+      const cause = { probleme: `npm ci a échoué dans ${nom} (code ${r.code}, ${secondes(ms)}), joué par la porte parce que ${p.probleme}${fin ? ` :\n${fin}` : ''}`, remede: p.remede };
+      dire(`${qui} : npm ci en échec dans ${nom} (code ${r.code}, ${secondes(ms)}) — la porte n'est pas jouée`);
+      // node_modules a pu être vidé par l'échec : il n'est pas relu ; les dossiers non tentés et le Node restent dits.
+      return { problemes: [cause, ...avant.filter((x) => x !== p && !remis.some((m) => m.dossier === x.dossier))], remis, lignes };
+    }
+    remis.push({ dossier: p.dossier, ecarts: p.ecarts, ms });
+    dire(`${qui} : ${nom}/node_modules en retard sur ${nom}/package-lock.json (${p.ecarts} écart(s)) : npm ci joué dans ${p.dossier} (${secondes(ms)})`);
+  }
+  const total = remis.reduce((a, m) => a + m.ms, 0);
+  if (remis.length > 1) dire(`${qui} : remise à niveau, temps ajouté à la porte : ${secondes(total)}`);
+  return { problemes: environnementPerime(racine, env, node, o), remis, lignes };
 }
 
 /** Les lignes qui disent l'environnement périmé et sa remise à niveau, préfixées par `qui` (« verify --gate abc1234 », « porte du run »). */

@@ -1,7 +1,7 @@
 // L764 : la porte d'un cadence run (1) lisait cadence.yaml dans le dépôt principal, si bien qu'un run qui corrigeait sa propre commande de porte restait rouge ;
 // (2) jouait sur un environnement périmé (node_modules en retard sur package-lock.json, Node du PATH hors de .nvmrc / engines.node) et demandait à la session de
 // « corriger » un rouge qui n'était pas le sien.
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { executerRun, repondreRun, type Etat } from '../src/run/run.js';
@@ -47,7 +47,7 @@ describe('cadence run : porte lue au commit du run (L764 c)', () => {
   });
 });
 
-describe('cadence run : environnement périmé avant la porte (L764 a)', () => {
+describe('cadence run : environnement périmé avant la porte (L764 a, L906)', () => {
   /** Dépôt dont package-lock.json demande tailwindcss 4.1.0 alors que node_modules (lié dans le worktree) a 3.4.17. */
   function depotPerime(): string {
     const repo = depot('test -f fait.txt');
@@ -56,28 +56,57 @@ describe('cadence run : environnement périmé avant la porte (L764 a)', () => {
     writeFileSync(join(repo, 'node_modules', '.package-lock.json'), lockfile('3.4.17'));
     return repo;
   }
+  /** L906 : `f` joué avec un faux npm devant le PATH (`npm ci` note son dossier, puis refait node_modules d'après package-lock.json comme le vrai, ou échoue). */
+  function avecNpm<T>(echec: boolean, f: (appels: () => string[]) => T): T {
+    const bin = join(dossierTemp('npm-'), 'bin'), log = join(bin, 'npm.log');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'npm'), `#!/bin/sh\necho "$PWD $*" >> ${log}\n${echec ? 'echo "npm error ERESOLVE could not resolve"\nexit 1' : 'rm -rf node_modules && mkdir node_modules && cp package-lock.json node_modules/.package-lock.json'}\n`);
+    chmodSync(join(bin, 'npm'), 0o755);
+    const avant = process.env.PATH;
+    process.env.PATH = `${bin}:${avant}`;
+    try { return f(() => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [])); } finally { process.env.PATH = avant; }
+  }
 
-  it('rien n\'est joué, aucune correction demandée à la session : état environnement-perime, la remise à niveau et la reprise dites', () => {
-    const repo = depotPerime(), { l, out } = io(), appels: unknown[] = [];
-    const e = executerRun({ repo, demande: 'x', exec: fauxClaude([commite('fait.txt')], appels as never), out });
-    const etat = relire(e);
-    expect(etat.etat).toBe('environnement-perime');
-    expect(appels).toHaveLength(1);
-    expect(etat.corrections).toBeUndefined();
-    expect(etat.detail).toContain('porte du run : environnement périmé, rien n\'est joué');
-    expect(etat.detail).toContain('tailwindcss 3.4.17 installé, 4.1.0 au lockfile');
-    expect(etat.detail).toContain(`remise à niveau : cd ${e.worktree} && npm ci`);
-    expect(etat.detail).toContain(`cadence run --reponse ${e.id} "environnement remis à niveau"`);
-    expect(l.join('\n')).toContain(`cadence run ${e.id} : environnement-perime`);
+  it('L906 : node_modules en retard, npm ci joué dans le worktree puis la porte : intégré, l\'arbre principal intact', () => {
+    const repo = depotPerime(), { l, out } = io();
+    avecNpm(false, (appels) => {
+      const e = executerRun({ repo, demande: 'x', exec: fauxClaude([commite('fait.txt')]), out });
+      expect(relire(e).etat).toBe('integre');
+      expect(appels()).toEqual([`${e.worktree} ci`]);
+      expect(l.join('\n')).toMatch(new RegExp(`porte du run : \\./node_modules en retard sur \\./package-lock\\.json \\(1 écart\\(s\\)\\) : npm ci joué dans ${e.worktree} \\(\\d+,\\d s\\)`));
+      expect(readFileSync(join(repo, 'node_modules', '.package-lock.json'), 'utf8')).toBe(lockfile('3.4.17')); // node_modules lié en dur : npm ci retire, il n'écrit pas dedans
+    });
   });
 
-  it('remis à niveau puis --reponse : la porte est jouée et le run intégré', () => {
+  it('L906 : npm ci en échec : rien n\'est joué, aucune correction demandée à la session, état environnement-perime avec la cause et la reprise', () => {
+    const repo = depotPerime(), { l, out } = io(), appels: unknown[] = [];
+    avecNpm(true, () => {
+      const e = executerRun({ repo, demande: 'x', exec: fauxClaude([commite('fait.txt')], appels as never), out });
+      const etat = relire(e);
+      expect(etat.etat).toBe('environnement-perime');
+      expect(appels).toHaveLength(1);
+      expect(etat.corrections).toBeUndefined();
+      expect(etat.detail).toContain('porte du run : environnement périmé, rien n\'est joué');
+      expect(etat.detail).toContain('npm ci a échoué dans . (code 1');
+      expect(etat.detail).toContain('tailwindcss 3.4.17 installé, 4.1.0 au lockfile');
+      expect(etat.detail).toContain('| npm error ERESOLVE could not resolve');
+      expect(etat.detail).toContain(`remise à niveau : cd ${e.worktree} && npm ci`);
+      expect(etat.detail).toContain(`cadence run --reponse ${e.id} "environnement remis à niveau"`);
+      expect(l.join('\n')).toContain(`cadence run ${e.id} : environnement-perime`);
+    });
+  });
+
+  it('npm ci en échec, remis à niveau à la main puis --reponse : la porte est jouée et le run intégré, sans npm ci de plus', () => {
     const repo = depotPerime(), exec = fauxClaude([commite('fait.txt'), () => {}]);
-    const e1 = executerRun({ repo, demande: 'x', exec, out: () => {} });
-    expect(e1.etat).toBe('environnement-perime');
-    writeFileSync(join(e1.worktree, 'node_modules', '.package-lock.json'), lockfile('4.1.0'));
-    const e2 = repondreRun(e1.id, repo, 'environnement remis à niveau', { exec, out: () => {} });
-    expect(relire(e2).etat).toBe('integre');
+    avecNpm(true, (appels) => {
+      const e1 = executerRun({ repo, demande: 'x', exec, out: () => {} });
+      expect(e1.etat).toBe('environnement-perime');
+      mkdirSync(join(e1.worktree, 'node_modules'), { recursive: true });
+      writeFileSync(join(e1.worktree, 'node_modules', '.package-lock.json'), lockfile('4.1.0'));
+      const e2 = repondreRun(e1.id, repo, 'environnement remis à niveau', { exec, out: () => {} });
+      expect(relire(e2).etat).toBe('integre');
+      expect(appels()).toHaveLength(1);
+    });
   });
 });
 

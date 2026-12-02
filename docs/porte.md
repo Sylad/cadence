@@ -85,9 +85,11 @@ porte:
 
 ## Before and around the gate
 
-- **A stale environment is said before the gate (L764).** A `node_modules` behind its `package-lock.json`, or a Node on
-  the `PATH` outside `.nvmrc` / `engines.node`: nothing is played (code 2) and the fix is printed;
-  `CADENCE_PORTE_ENV=jouer` plays it anyway.
+- **A stale environment is said before the gate (L764).** A Node on the `PATH` outside `.nvmrc` / `engines.node`:
+  nothing is played (code 2) and the fix is printed; `CADENCE_PORTE_ENV=jouer` plays it anyway.
+- **A `node_modules` behind its `package-lock.json` is fixed by the gate (L906).** It runs `npm ci` in that folder,
+  says the time added, then plays; it hands back only when `npm ci` fails, with its cause
+  ([deliver](deliver.md#verify---gate-replay-the-projects-gate-at-a-sha-l348)). An up-to-date folder never sees `npm ci`.
 - **A test the CI plays and the gate does not (L499).** `cadence verify --gate` and `lead tour` read
   `.github/workflows/` and print `parité porte ↔ CI : la CI (<workflow>) joue « <command> », que porte.test et
   porte.build ne jouent pas`: a green gate says nothing about that test.

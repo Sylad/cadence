@@ -20,7 +20,7 @@ import { CONSIGNE_FINI, garderRapport, origineRapport, type EtatRapport } from '
 import { cheminWorktree, HOOKS, OUTILS_DU_LEAD, reglagesRun } from '../socle.js';
 import { briefRegistre, entreeCommitee, preparerRegistre, registreOuvert, registreTouche } from '../registre.js';
 import { fichiersNonCommites, nommerFichiers } from '../../../scripts/arbre-non-commite.mjs'; // L722 : même lecture que src/repo-held.ts
-import { environnementPerime, ignorerPerime, lignesPerime } from '../../../scripts/environnement-porte.mjs'; // L764 : même lecture que src/verify-gate.ts
+import { ignorerPerime, lignesPerime, remettreANiveau } from '../../../scripts/environnement-porte.mjs'; // L764 : même lecture que src/verify-gate.ts
 import { commandesDeRegeneration, regenerer, retirerRegenerations, TRAILER_REGENERATION } from './regenerer.js';
 import { avecRefusCadence, commandesNommees, interditsDuRun, leverPourCadence } from '../../../scripts/commandes-du-brief.mjs'; // L792, L840 : commandes cadence permises
 import { jouerPorte, ligneTestsTouches, quelleSuite } from './porte-run.js'; // L786, L838 : la porte jouée, son verdict et sa mesure
@@ -164,10 +164,10 @@ function commandesDuRun(e: Etat, out: (l: string) => void): string[] {
   e.porte_rapide = t.ciblee ? t.ligne : undefined;
   return [...cmds.slice(0, cmds.length - tests.length), ...t.commandes];
 }
-/** L764 : l'environnement du worktree avant la porte (node_modules en retard sur package-lock.json, Node du PATH hors de .nvmrc ou engines.node) ; la sortie
- * à rendre quand il est périmé, null sinon (ou CADENCE_PORTE_ENV=jouer, dit dans le journal). */
+/** L764 : l'environnement du worktree avant la porte (node_modules en retard sur package-lock.json, remis à niveau par npm ci depuis L906 ; Node du PATH hors de
+ * .nvmrc ou engines.node) ; la sortie à rendre quand il reste périmé (npm ci en échec, Node), null sinon (ou CADENCE_PORTE_ENV=jouer, dit dans le journal). */
 function perime(e: Etat, out: (l: string) => void): string | null {
-  const p = environnementPerime(e.worktree, process.env);
+  const p = remettreANiveau({ qui: 'porte du run', racine: e.worktree, env: process.env, out }).problemes; // L906 : npm ci joué ici, seul son échec est rendu
   if (!p.length) return null;
   const lignes = lignesPerime('porte du run', p);
   if (ignorerPerime(process.env)) { out(['porte du run : environnement périmé, porte jouée quand même (CADENCE_PORTE_ENV=jouer) — un rouge peut venir de lui :', ...lignes.slice(1, -1)].join('\n')); return null; }

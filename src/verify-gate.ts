@@ -18,7 +18,7 @@ import { copyDeps, git, gitFailure, ignoredDeps, isCopiedDep } from './porte/wor
 import { reportCiParity } from './porte/ci-parity.js';
 import { tryRemote } from './verify-gate-remote.js';
 import { GATE_TIMEOUT_MS, type Ran } from './remote-gate.js';
-import { environnementPerime, ignorerPerime, lignesPerime } from '../scripts/environnement-porte.mjs';
+import { ignorerPerime, lignesPerime, remettreANiveau } from '../scripts/environnement-porte.mjs';
 import { lireEtapes } from '../scripts/etapes-porte.mjs'; // L786 (revue r1, M1) : mêmes étapes que la porte de cadence run
 
 /** Lignes de la fin de la sortie montrées quand aucun test n'est identifiable dans une sortie rouge. */
@@ -26,12 +26,15 @@ const TAIL_LINES = 10;
 
 /**
  * L764 : l'environnement où la porte va jouer (`dir`), lu avant de la jouer : node_modules en retard sur package-lock.json, Node du PATH hors de .nvmrc ou engines.node.
- * Périmé, la porte n'est pas jouée (code 2, pas un verdict) et la sortie dit la remise à niveau ; `CADENCE_PORTE_ENV=jouer` la joue quand même, avec ces lignes.
+ * L906 : node_modules en retard, `npm ci` est joué dans le dossier (la copie jetable quand la porte y joue), la sortie le dit avec son temps, puis la porte joue.
+ * Encore périmé (npm ci en échec, dit avec sa cause ; Node hors des versions demandées), la porte n'est pas jouée (code 2, pas un verdict) et la sortie dit la remise à niveau ;
+ * `CADENCE_PORTE_ENV=jouer` la joue quand même, avec ces lignes.
  * Rend true quand la porte ne doit pas jouer. `repo` : l'arbre principal quand `dir` est une copie jetable (retirée à la fin) : les remises à niveau le nomment
  * (revue L764 r1, M2), ou disent qu'aucune n'est possible quand son package-lock.json n'est pas celui du sha.
  */
 function stale(dir: string, short: string, env: Record<string, string | undefined>, out: (line: string) => void, repo = dir): boolean {
-  const problems = environnementPerime(dir, env, undefined, { arbre: repo });
+  // L906 : un node_modules en retard sur son package-lock.json est remis à niveau ici (npm ci du dossier, dans `dir`) ; seul un échec de npm ci est rendu.
+  const problems = remettreANiveau({ qui: `verify --gate ${short}`, racine: dir, env, arbre: repo, out }).problemes;
   if (!problems.length) return false;
   const lines = lignesPerime(`verify --gate ${short}`, problems);
   if (ignorerPerime(env)) {

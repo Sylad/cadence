@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlin
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
-import { appliquer, BASELINE, comparer, comparerMigration, creerLien, lireRef, type Mesure } from '../scripts/qualite.mjs';
+import { appliquer, BASELINE, comparer, comparerMigration, creerLien, lireRef, mesurer, type Mesure } from '../scripts/qualite.mjs';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
@@ -576,16 +576,25 @@ describe('L477 — dépôt réel', () => {
     expect(r.stderr).toContain('complexity|total');
   });
 
-  it('R6 — gros.ts coupé en gros.ts et a2.ts (lignes copiées de gros.ts) : --migrer accepte, la porte est verte ; un a2.ts réécrit est refusé', () => {
+  // L1000 : chaque mesure lance ESLint, knip et jscpd, en CPU pur (≈ 1,7 s seule). Sous une charge de 32 à 48 sur 20 cœurs, une mesure prend 10 à 13 s :
+  // R6 en faisait 5 (49 à 58 s, au-delà des 30 s de testTimeout), il en fait 3 (27 à 40 s sur 20 passes). Le temps de ce test ne dépend que du nombre
+  // de mesures : son délai est compté en mesures (20 s chacune, 1,5 fois la pire mesurée), pas relevé pour toute la suite.
+  const PAR_MESURE_MS = 20_000;
+
+  // L1000 : la porte avant --migrer, --migrer et la porte après jugent le même arbre de src/ (seule la base change) : une mesure pour les trois, comme la CLI
+  // (appliquer avec lireRef) ; le chemin CLI de « --migrer --contre main » sur ce découpage est joué par R14 (fichier neuf non suivi).
+  it('R6 — gros.ts coupé en gros.ts et a2.ts (lignes copiées de gros.ts) : --migrer accepte, la porte est verte ; un a2.ts réécrit est refusé', { timeout: 3 * PAR_MESURE_MS }, () => {
     const { dir } = projet();
     decoupe(dir);
-    expect(qualite(dir, '--contre', 'main').status).toBe(1);
-    expect(qualite(dir, '--migrer', '--contre', 'main').status).toBe(0);
-    expect(qualite(dir, '--contre', 'main').status).toBe(0);
+    const juger = (mode: 'verifier' | 'migrer', mesure: Mesure) => appliquer(dir, mode, mesure, lireRef(dir, 'main'));
+    const coupe = mesurer(dir);
+    expect(juger('verifier', coupe).code).toBe(1);
+    expect(juger('migrer', coupe).code).toBe(0);
+    expect(juger('verifier', coupe).code).toBe(0);
     ecrire(dir, { 'src/a2.ts': `export function a2(): number {\n  let x = 0;\n${lignes(550, 90000, 'z')}\n  return x;\n}\n` });
-    const refus = qualite(dir, '--contre', 'main');
-    expect(refus.status).toBe(1);
-    expect(refus.stderr).toContain('src/a2.ts');
+    const refus = juger('verifier', mesurer(dir));
+    expect(refus.code).toBe(1);
+    expect(refus.texte).toContain('src/a2.ts');
   });
 
   it('R14 — fichier neuf non suivi par git : lié, l\'index du lot reste inchangé', () => {

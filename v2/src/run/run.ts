@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { argsClaude, creerExecuteur, libererReglages, lire, OUTILS_INTERDITS, type Executeur } from '../bench/bras.js';
 import { ajouterSession, claudeVide } from '../bench/environnement.js';
-import { aiguiller, BRAS_COMPLET, BRAS_LEGER, chemin, modeleRun, referencesDuDepot } from './aiguillage.js';
+import { aiguiller, avecPiecesALire, BRAS_COMPLET, BRAS_LEGER, chemin, modeleRun, referencesDuDepot } from './aiguillage.js';
 import { departDuLot, lignePasses, modeleDit, numeroCorrection, PASSE_FABLE, runsDuLot, type Passe, type Revue } from './escalade.js';
 import { champsDepart, correctionAuPlafond, plafondDuDepot, renduAuLancement, rougeARepondre, type Plafond } from '../../../scripts/plafond-escalade.mjs'; // L971 : plafond de coût du lot avant Fable
 import { heureLocale, nomLimite, reconnaitreQuota, type Quota } from './quota.js';
@@ -510,8 +510,8 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   const demande = `${a.demande}\n\n${a.lot ? `Lot du plan : ${a.lot}. Cite-le dans chaque message de commit, selon les conventions de commit du dépôt (par exemple feat(${a.lot}): …).\n\n` : ''}${sousTaches.consigne}${nommees.texte}${nouveautes}`
     + preparerRegistre(worktree, a.registre, { demande: a.demande, lot: a.lot, run: id }); // L701 : la demande de l'humain seule entre au registre
   const brut = readFileSync(aig.bras.brief, 'utf8');
-  const brief = briefEnvoye(brut, a.registre, { specCheck: nommees.nommeSpec, analyse: nommees.analyse }).replaceAll('{{DEMANDE}}', demande).replaceAll('{{CLONE}}', worktree)
-    .replaceAll('{{QUESTION}}', `${worktree}.question.md`).replaceAll('{{BASE}}', e.base).replaceAll('{{TAILLE}}', e.taille);
+  const brief = avecPiecesALire(briefEnvoye(brut, a.registre, { specCheck: nommees.nommeSpec, analyse: nommees.analyse }).replaceAll('{{DEMANDE}}', demande).replaceAll('{{CLONE}}', worktree)
+    .replaceAll('{{QUESTION}}', `${worktree}.question.md`).replaceAll('{{BASE}}', e.base).replaceAll('{{TAILLE}}', e.taille), e.pieces); // L1015 : les pièces que le hook exige, nommées dans le brief
   const o = { exec: a.exec, out: a.out, sansPorte: a.sansPorte, raf: a.raf, maintenant: a.maintenant, attendre: a.attendre };
   try { return attendreQuota(tenu(e, o, () => (session(e, brief, o, true) ? suite(e, o) : fin(e, o))), o); } finally { rendreVerrou(fichierVerrou(e.fichier)); }
 }

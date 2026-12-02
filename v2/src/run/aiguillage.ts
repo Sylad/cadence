@@ -30,6 +30,11 @@ const contient = (texte: string, mot: string) => new RegExp(`(^|[^\\p{L}\\p{N}])
 export const referencesDuDepot = (repo: string, f = join(repo, 'cadence.yaml')): ReturnType<typeof lireReferences> =>
   lireReferences(existsSync(f) ? (parse(readFileSync(f, 'utf8')) as { references?: unknown } | null)?.references : undefined, 'cadence.yaml');
 
+/** L1015 : le brief complet nomme les pièces et les documents de référence que le hook exige (chemins absolus), au lieu de les laisser découvrir par
+ * un refus : au banc du 01-12, 9 premières étapes sur 12 écrivaient le registre avant la norme ajoutée par l'aiguillage, refusées par le hook
+ * (docs/etudes/temps-mode-complet-2026-12-02.md). Sans pièce, la marque s'efface. */
+export const avecPiecesALire = (brief: string, pieces: string[]): string =>
+  brief.replaceAll('{{A_LIRE}}', pieces.length ? ` ; ici : ${pieces.map((p) => `\`${p}\``).join(', ')}` : '');
 /** `pieces` : relatives au dépôt. Rend les pièces à lire (données d'abord, puis documents des références trouvées, existants). */
 export function aiguiller(demande: string, repo: string, pieces: string[], forcer = false): Aiguillage {
   const refs = referencesDuDepot(repo);

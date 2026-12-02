@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { parse } from 'yaml';
 import { lireDemande, lireReponses, type Banc } from './banc.js';
-import { aiguiller } from '../run/aiguillage.js';
+import { aiguiller, avecPiecesALire } from '../run/aiguillage.js';
 import { COMPACTAGE, doitCompacter, type Suite } from '../run/suite.js';
 import { lireFlux, type Message } from '../rapport.js';
 import { ajouterSession, claudeVide, reglagesClaude, type ClaudeBras } from './environnement.js';
@@ -99,7 +99,7 @@ export function lancerBras(b: Banc, d: DefBras, clone: string, exec: Executeur, 
   ({ d, garde } = brasLance(b, d, clone, garde));
   const question = `${clone}.question.md`;
   const texte = readFileSync(d.brief, 'utf8').replaceAll('{{DEMANDE}}', lireDemande(b)).replaceAll('{{BASE}}', b.base).replaceAll('{{TAILLE}}', b.taille === 'retouche' ? 'retouche' : 'fonction'); // taille fixée par le gardien ; banc court sans retouche : fonction
-  const brief = texte.replaceAll('{{CLONE}}', clone).replaceAll('{{QUESTION}}', question);
+  const brief = avecPiecesALire(texte.replaceAll('{{CLONE}}', clone).replaceAll('{{QUESTION}}', question), garde.pieces); // L1015 : les pièces que le hook exige, nommées
   const empreinte_bras = createHash('sha1').update([texte, d.modele, d.settings ? readFileSync(d.settings, 'utf8') : '', ...garde.pieces.map((p) => relative(clone, p))].join('\0')).digest('hex').slice(0, 12);
   const commun = argsClaude(d, clone);
   const o = { cwd: clone, env: { ...environnementNeutre(process.env), ...(d.settings ? { CADENCE_CLONE: clone, CADENCE_PIECES: JSON.stringify(garde.pieces), CADENCE_BANC_RACINE: garde.racine, CADENCE_LECTURE_BORNEE: b.id, ...(garde.zones ? { CADENCE_LECTURE_ZONES: JSON.stringify({ autorises: garde.zones.autorises, certains: garde.zones.certains }) } : {}) } : {}) } }; // L808 : au banc, le hook refuse aussi les lectures hors du clone

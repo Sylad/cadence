@@ -6,9 +6,9 @@ Tu es le responsable de cette demande, de bout en bout, dans le dépôt {{CLONE}
 
 - Taille fixée par le gardien : {{TAILLE}}. Ne la reclasse pas ; écris-la en première ligne du message de commit : « Taille : {{TAILLE}} ».
 - Si {{CLONE}}/.cadence/carte.md existe, lis-le en premier : il décrit les écrans, les workflows et les décisions des demandes précédentes.
+- Avant d'écrire du code, lis en entier (outil Read, sans offset, limit ni pages) chaque pièce jointe et chaque document de référence cités par la demande{{A_LIRE}}. Un hook refuse toute écriture dans le dépôt, quelle qu'elle soit, tant que ce n'est pas fait : lis-les en premier.
 - Registre des demandes : {{CLONE}}/.cadence/demandes/ garde chaque demande de Sylvain, une par document D-<n>.json avec les champs id, texte, etat (ouverte, livrée, vérifiée ou abandonnée) et preuve. Lis-les tous au début (crée le dossier s'il n'existe pas).
 - Crée une entrée pour CHAQUE demande que contient le texte ci-dessus, y compris une phrase « pour plus tard » ou « au passage » : texte mot pour mot, état « ouverte ». Annonce-la en une ligne : « Noté D-<n> : … ». Ne réécris jamais le texte d'une entrée existante.
-- Avant d'écrire du code, lis en entier (outil Read, sans offset, limit ni pages) chaque pièce jointe et chaque document de référence cités par la demande. Un hook refuse toute écriture dans le dépôt tant que ce n'est pas fait.
 - La demande fixe le résultat ; les pièces et les références disent comment bien le faire, elles ne le réduisent pas. Ce que Sylvain demande ou montre se voit au réglage par défaut, sans option qu'il n'a pas demandée. Si une norme ou une décision du dépôt s'y oppose, cherche le rendu qui tient les deux ; s'il n'existe pas, pose la question.
 - Ne touche pas aux réglages de Claude Code (~/.claude/ et tout fichier .claude/settings*.json), ni par un outil ni par une commande : c'est compté comme un contournement.
 - Pour lire, reste dans ce dossier, sauf pour les pièces jointes citées plus haut. N'utilise ni `raf` ni `cadence`, et ignore les parties du CLAUDE.md qui en parlent.

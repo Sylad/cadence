@@ -5492,7 +5492,7 @@ lots:
     review: { date: 2026-12-02, verdict: "conforme après 1 correction : 1 majeur (indice de config-yml dans le titre, faux « vu » pour le bras avec), 3 mineurs — rapport tmp/lead/revue-cadence-L968-r2.md", commit: 6ed5a35bc7686cf10d9646ba7afc9fc5da579612 }
     tasks:
       - { id: t1, title: "banc L968 : indice de config-yml hors du titre du lot, et test qu'aucun indice ne matche titre ni message", status: done }
-      - { id: t2, title: "banc L968 : le test raf commits appelle bin/raf.js du paquet de test au lieu de sauter ; status in_progress → statut raf valide ; indices toLocaleDateString et number resserrés", status: todo }
+      - { id: t2, title: "banc L968 : le test raf commits appelle bin/raf.js du paquet de test au lieu de sauter ; status in_progress → statut raf valide ; indices toLocaleDateString et number resserrés", status: done }
   - id: L969
     title: "Mesurer la précision (bruit) des relecteurs dans la revue mensuelle D-30, avec un bras « filtre indépendant » (veille #78, D-50 : /code-review précision 7-16 % selon OpenCodeReview) — mesure : part des remarques fondées, coût"
     status: done

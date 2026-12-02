@@ -4239,13 +4239,14 @@ lots:
     finished: 2026-11-24
   - id: L812
     title: "La porte de cadence rougit sous charge sans changement de code : le 23-11, le run L808 a été rendu 2 fois, Big-Blue étant à une charge de 65 à 79 avec 5 runs. Tests en cause : L563 R13 (dépasse 30 s), mise-en-service L330 (dépasse 120 s), L624 R1 (course). Rejoués seuls, ils sont verts (97/97). Attendu : la porte d'un cadence run règle CADENCE_TEST_WORKERS d'après la charge, ou ces tests tiennent sous charge ; mesure : aucun rendu porte-rouge de cadence dû à un délai sur une semaine. Même famille qu'avatar L68."
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-11-23
     notes:
       - { date: 2026-11-23, text: "Précision du lead (23-11) : couvrir les portes de TOUS les dépôts — cadence verify --gate et cadence run adaptent les workers de test à la charge de la machine ; 3 occurrences le 23-11 (avatar, cadence, codex). En attendant : CADENCE_TEST_WORKERS=4." }
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L691 (tests instables sous charge, même famille) — titre d'origine : Tests instables sous la charge de la suite complète en clone neuf : ressources-titre-bords-l671 R1 (rapport de croissance) et porte-mod R5 (mod cadence-hud, 120 s), rouges une fois chacun aux releases 2.0.1/2.0.2, verts seuls" }
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L843 (tests à l'horloge murale rougissent sous charge, même cause) — titre d'origine : (D-33, étude docs/etudes/2026-11-25-temps-lot-prod-et-tests.md §5 P4) Garde contre les tests à l'horloge murale : le cliquet d'analyse refuse dans un test neuf un performance.now()/Date.now() comparé à une borne absolue ; reprise des 13 tests cadence cités. Mesure : rouges « charge » par semaine → 0" }
+    started: 2026-12-02
   - id: L813
     title: "Banc : critère écrit avant le passage (idée reprise d'ECC, banc du 23-11, bilans/2026-11-23/banc-ECC.md du dossier parent). Chaque banc qui juge un mécanisme a une fiche pré-enregistrée (hypothèse, seuil, nombre de répétitions) avant d'être joué, et un verdict « non concluant : il faudrait N paires » calculé depuis bruitParBanc quand l'effet est sous le détectable. Aujourd'hui ni pré-enregistrement ni effet détectable (vérifié par grep). Mesure : décisions de mécanisme renversées ensuite (cible 0)."
     status: dropped

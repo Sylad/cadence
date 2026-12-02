@@ -5707,13 +5707,15 @@ lots:
   - id: L994
     title: "Monter vitest 4 et eslint-plugin-sonarjs 4 (lot de config) : fermer les 6 alertes modérées @vitest/mocker restantes après L870, retirer les overrides tinypool et minimatch (revue L870, 02-12)"
     config: true
-    status: doing
+    status: done
     estimate: 1
     created: 2026-12-02
     started: 2026-12-02
     notes:
       - { date: 2026-12-02, text: "02-12 09 h 50 : run 20261202080350-2738032 rendu (porte qualité) — montée faite (3 commits, worktree gardé), bloquée par L586 : un lot config: true ne peut pas toucher les locks. Choix du lead : option A, lot préalable L1001, puis déclarer L994 config: true et rejouer la porte sur ses commits. Aussi L1002 (rejeu sous vitest 4.1) et L1003 (« lourds » sautés sous vitest 3 ?)." }
       - { date: 2026-12-02, text: "02-12 10 h 50 : option A validée par Sylvain (« on suit tes recommandation, donc A ») ; L1001 intégré à la main (edbdae29, porte rouge seulement par des timeouts vitest sous charge 40-60, à rejouer avant le push) ; L994 déclaré config: true." }
+    review: { date: 2026-12-02, verdict: "02-12 11 h 08 : revue conforme (4571ec4e, f05c07df, db67d213, d79ce28d) ; seul constat, rejeu des rouges sous le reporter agent de vitest 4.1, déjà au plan en L1002 ; npm ci à faire dans l'arbre principal quand L868 le libère (tmp/lead/revue-L994.md).", commit: d79ce28d57701220e821eb21da902fc9ac728890 }
+    finished: 2026-12-02
   - id: L995
     title: "Banc, suite de L992 (décision de Sylvain du 02-12 à 8 h : publier la 3.0.0, corriger la règle après) : un bruit ≥ 2 aux étapes à brief identique ne doit écarter QUE ces étapes, jamais rendre indicatif le temps des étapes à briefs différents (aujourd'hui verdict.ts:47-51 neutralise tout le temps total ; 2 vrais écarts cachés sur 17 rapports réels : 01-12 r1 2,70×, 22-11 11:30 r2 1,78× ; tmp/lead/revue-L992.md). Corriger aussi « comme au banc » dans docs/v2/banc.md et changelog.d/L992.md, et --rejuger qui lit la valeur d'une autre option comme un rapport (cli.ts:41). Mesure : rejugement des 17 rapports, ces 2 cas redeviennent rouges sur le temps."
     status: done

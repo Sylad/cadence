@@ -1,5 +1,5 @@
-import { execFileSync, spawn } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -28,13 +28,14 @@ describe('L579 — isRunning, bords', () => {
     expect(isRunning(4_194_300)).toBe(false);
   });
   it('commande dont le nom contient « ) » et des espaces : vivant, pas confondu avec un zombie', async () => {
-    // `exec -a` ne change que argv[0] : le champ comm de /proc/<pid>/stat reste le nom de l'exécutable. On copie donc le binaire sous ce nom.
+    // `exec -a` ne change que argv[0] : le champ comm de /proc/<pid>/stat est le nom du fichier exécuté. On exécute donc un lien sous ce nom.
+    // L1013 : un lien vers node, plus une copie de `sleep` : le `sleep` de uutils (coreutils en Rust) est un binaire multi-appel qui choisit
+    // son outil sur son nom ; copié sous « x) Z 1 (y » il sortait aussitôt (« unknown program »), vivant ou zombie selon la charge.
     const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), 'l579-comm-'));
     const exe = join(dir, 'x) Z 1 (y');
-    copyFileSync(realpathSync(execFileSync('which', ['sleep'], { encoding: 'utf8' }).trim()), exe);
-    chmodSync(exe, 0o755);
-    // L812 : 60 s et non 5 : sous charge (56 pour 12 cœurs le 02-12), l'attente du comm qui suit a duré plus que 5 s et le sleep était fini (zombie, faux) ; tué au finally.
-    const child = spawn(exe, ['60'], { stdio: 'ignore' });
+    symlinkSync(process.execPath, exe);
+    // L812 : 60 s et non 5 : sous charge (56 pour 12 cœurs le 02-12), l'attente du comm qui suit a duré plus que 5 s et le processus était fini (zombie, faux) ; tué au finally.
+    const child = spawn(exe, ['-e', 'setTimeout(() => {}, 60_000)'], { stdio: 'ignore' });
     try {
       await new Promise((r) => child.once('spawn', r));
       // Attente d'événement : le comm bascule sur le nom du binaire une fois l'exec fait.

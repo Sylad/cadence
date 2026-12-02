@@ -1,26 +1,15 @@
 import { existsSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
+import { causeEchec, DELAI_REGENERATION_MS, motifEchec } from '../scripts/derives-du-plan.mjs';
 import { dirtyContents } from './git.js';
 
-/** Délai de la commande `plan.onWrite` : une republication du plan, pas un build. */
-export const ON_WRITE_TIMEOUT_MS = 120_000;
-
-/**
- * La raison d'un échec de `plan.onWrite` en une ligne (L429) : la première ligne « Error: … » de la sortie d'erreur (un script Node qui jette
- * imprime d'abord le fichier, le code fautif et un caret, puis le motif, puis la pile : garder la fin de la pile cachait le motif) ; sans
- * ligne de ce genre, la première ligne non vide de la sortie d'erreur, puis de la sortie standard. Les lignes de pile (« at … ») et la
- * bannière « Node.js v… » ne sont jamais la raison.
- */
-function failureReason(stderr: string | null, stdout: string | null): string {
-  const lines = (text: string | null) => (text ?? '').split('\n').map((l) => l.trim()).filter((l) => l && !/^at\s/.test(l) && !/^Node\.js v\d/.test(l));
-  const err = lines(stderr);
-  return err.find((l) => /^(?:\w+)?Error\b/.test(l)) ?? err[0] ?? lines(stdout)[0] ?? '';
-}
+/** Délai de la commande `plan.onWrite` : une republication du plan, pas un build (le même que `plan.regenerate`, scripts/derives-du-plan.mjs). */
+export const ON_WRITE_TIMEOUT_MS = DELAI_REGENERATION_MS;
 
 /** Le constat d'un `plan.onWrite` en échec (L346, L471), sans la suite que lui donne `onFailure` : la commande, la cause (délai, démarrage, code) et le motif. */
 export function failureMessage(command: string, r: { error?: Error; status: number | null; signal: string | null; stderr: string | null; stdout: string | null }, limitMs: number, key = 'plan.onWrite'): string {
-  const why = r.error ? (r.error as NodeJS.ErrnoException).code === 'ETIMEDOUT' ? `délai de ${limitMs / 1000} s dépassé` : r.error.message : `code ${r.status ?? r.signal}`;
-  const tail = failureReason(r.stderr, r.stdout);
+  const why = causeEchec(r, limitMs);
+  const tail = motifEchec(r.stderr, r.stdout);
   return `${key} en échec (${command}, ${why})${tail ? ` : ${tail}` : ''}`;
 }
 

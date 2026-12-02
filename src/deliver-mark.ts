@@ -1,7 +1,7 @@
 import { relative } from 'node:path';
-import { commitPaths, dirtyPaths } from './git.js';
+import { commitPaths } from './git.js';
 import { PLAN_ACTIONS, planCommitMessage } from './plan-commit.js';
-import { commitCommand, planWithDerived } from './plan-derived.js';
+import { alreadyDirtyState, commitCommand, committedState, dirtyBefore, planWithDerived } from './plan-derived.js';
 import type { DeliveredCtx } from './deliver.js';
 
 /**
@@ -11,7 +11,8 @@ import type { DeliveredCtx } from './deliver.js';
  * (lot ou sous-tâche) par la plage de la livraison ; le plan est relu ici, le script du projet a pu fermer des lots depuis le départ.
  * Un lot ouvert, déjà livré, ou dont `plan.transitions` refuse l'état livré n'est pas marqué. Plan en lecture seule : rien n'est écrit.
  * Une erreur n'en est pas une pour la livraison, déjà faite : elle est dite, jamais levée. Le plan ou ces fichiers déjà modifiés avant
- * l'écriture (le lead y a des modifications que ce commit emporterait) : marqué, non commité, et le message dit la commande qui le commite avec ses dérivés.
+ * l'écriture (le lead y a des modifications que ce commit emporterait, y compris un fichier sous `plan.generated`) : marqué, non commité, le message nomme
+ * ces fichiers et dit la commande qui le commite avec ses dérivés. Commité : la ligne nomme les dérivés qui partent avec le plan.
  */
 export function markDelivered(ctx: DeliveredCtx, ids: string[], sha: string): void {
   if (!ctx.plan || ctx.plan.readonly || ids.length === 0) return;
@@ -32,16 +33,16 @@ export function markDelivered(ctx: DeliveredCtx, ids: string[], sha: string): vo
       return;
     }
     const held = [...new Set([...plan.holdingFiles(marked), plan.path])].map((f) => relative(ctx.root, f));
-    const wasDirty = dirtyPaths(ctx.root, [...held, ...plan.files, ...plan.produced]).length > 0; // L868 : plan.files (un journal) peut porter des modifications du lead
+    const before = dirtyBefore(ctx.root, plan, held); // L868 : un journal de plan.files, un fichier sous plan.generated peuvent porter des modifications du lead
     plan.save();
     // L868 : plan.regenerate rejoué, les fichiers dérivés modifiés (plan.files, plan.onWrite, plan.generated) partent avec le plan ou sont dans la commande proposée
     const files = planWithDerived(ctx.root, plan, held, (l) => ctx.err(`deliver : ${l}`));
     const message = planCommitMessage(ctx.planCommit, { lot: marked.join(', '), action: PLAN_ACTIONS.delivered });
     let state: string;
-    if (wasDirty) state = `plan déjà modifié avant la livraison, non commité : à commiter avec vos modifications — ${commitCommand(files, message)}`;
+    if (before.length) state = alreadyDirtyState(before, files, message);
     else {
       try {
-        state = `plan commité ${commitPaths(ctx.root, files, message)}`;
+        state = committedState(commitPaths(ctx.root, files, message), files, held);
       } catch (e) {
         ctx.err(`deliver : lots livrés non marqués : commit du plan refusé (${(e as Error).message}) — delivered: écrit dans le plan, à commiter : ${commitCommand(files, message)}`);
         return;

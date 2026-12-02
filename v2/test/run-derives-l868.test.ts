@@ -1,6 +1,6 @@
 // L868 : vécu 25-11 sur ol-companion L121 (refus-integration « modifications non commitées … que le run modifie aussi » pour
 // frontend/public/plan-data/plan.json, régénéré par raf start dans l'arbre principal ; une relance à la main). Le fichier dérivé peut être déclaré
-// par plan.files ou plan.generated (un dossier : les Nouveautés), avec plan.regenerate, la commande qui le régénère : comme ceux de plan.onWrite (L923),
+// par plan.generated (un fichier, ou un dossier : les Nouveautés), avec plan.regenerate, la commande qui le régénère : comme ceux de plan.onWrite (L923),
 // il est remis, l'avance rapide jouée, puis régénéré depuis le plan de l'arbre. Mesure : aucun refus d'intégration dû à un fichier dérivé du plan.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -21,7 +21,7 @@ function ecrirePlan(repo: string, texte: string): void {
   writeFileSync(join(repo, '.cadence', 'raf.yaml'), texte);
   execFileSync('sh', ['-c', REGEN], { cwd: repo });
 }
-function depotAvecDerives(cle = `  files: [${COPIE}]\n  generated: [public/nouveautes-data]\n  regenerate: "${REGEN}"\n`): string {
+function depotAvecDerives(cle = `  generated: [${COPIE}, public/nouveautes-data]\n  regenerate: "${REGEN}"\n`): string {
   const repo = depot();
   writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n  test: test -f fait.txt\nplan:\n${cle}`);
   ecrirePlan(repo, plan('todo', 'todo'));
@@ -39,7 +39,7 @@ const session = (avant?: (cwd: string) => void) => (args: string[], o: { cwd: st
 };
 const lire = (repo: string, f: string) => readFileSync(join(repo, f), 'utf8');
 
-describe('cadence run : fichier dérivé de plan.files ou plan.generated, régénéré par plan.regenerate (L868)', () => {
+describe('cadence run : fichier dérivé de plan.generated, régénéré par plan.regenerate (L868)', () => {
   it('raf start pendant le run, copie publiée et Nouveautés régénérées dans l\'arbre : intégré, les dérivés suivent le plan de l\'arbre', () => {
     const repo = depotAvecDerives();
     const e = executerRun({ repo, demande: 'x', exec: session(() => ecrirePlan(repo, plan('todo', 'doing'))), out: () => {} });
@@ -66,6 +66,20 @@ describe('cadence run : fichier dérivé de plan.files ou plan.generated, régé
     expect(e.etat).toBe('integre');
     expect(git(repo, 'show', '--name-only', '--format=%s', 'HEAD~1').split('\n').filter(Boolean)).toEqual(['plan: L1 démarré', '.cadence/raf.yaml', NOUVEAUTES, COPIE]);
     expect(git(repo, 'status', '--porcelain')).toBe('');
+  });
+
+  it('revue L868 (1) : un journal de plan.files modifié par le lead et par le run, plan.regenerate déclaré : refus de L723, la ligne du lead reste', () => {
+    const repo = depotAvecDerives(`  files: [docs/journal.ndjson]\n  generated: [public/nouveautes-data]\n  regenerate: "${REGEN}"\n`);
+    mkdirSync(join(repo, 'docs'), { recursive: true });
+    writeFileSync(join(repo, 'docs/journal.ndjson'), 'l0\n');
+    git(repo, 'add', '-A'); git(repo, ...ID, 'commit', '-qm', 'journal');
+    const e = executerRun({ repo, demande: 'x', out: () => {}, exec: session((cwd) => {
+      writeFileSync(join(repo, 'docs/journal.ndjson'), 'l0\nligne du lead\n'); // le lead écrit au journal, sans commiter
+      writeFileSync(join(cwd, 'docs/journal.ndjson'), 'l0\nligne du run\n');
+    }) });
+    expect(e.etat).toBe('refus-integration');
+    expect(e.detail).toContain('docs/journal.ndjson');
+    expect(lire(repo, 'docs/journal.ndjson')).toBe('l0\nligne du lead\n');
   });
 
   it('plan.files sans commande qui le régénère : refus de L723 inchangé', () => {

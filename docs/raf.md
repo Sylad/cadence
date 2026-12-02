@@ -568,12 +568,15 @@ plan:
 - `cadence deliver` runs it after writing `delivered:` (and after opening or noting an article lot), then commits the plan with every derived file git
   sees modified or new: `plan.files`, the outputs of `plan.onWrite`, and what lies under `plan.generated`. Lived on 02-12 (ol-companion L278): the plan
   marked delivered left `plan-data/plan.json` and `nouveautes-data/*.json` stale, the lead's plan commit forgot them and the gate turned red twice.
-- When deliver does not commit (the plan, `plan.files` or a `plan.onWrite` file was already modified, or the commit is refused), its line ends
-  with the command that commits them together: `… à commiter avec vos modifications — git add -- .cadence/raf.yaml <derived files> && git commit -m '…' -- …`.
+- The line names what leaves with the plan: `(plan commité <sha7> avec <derived files>)`.
+- When deliver does not commit (the plan or any derived file, a file under `plan.generated` included, was already modified or new before it wrote the
+  plan, or the commit is refused), nothing is committed and its line names the files you had already changed, then ends with the command that commits
+  everything together: `… à commiter avec vos modifications (<your files>) — git add -- .cadence/raf.yaml <derived files> && git commit -m '…' -- …`.
 - A failing command is said on stderr, `deliver : plan.regenerate en échec (<command>, code 1) : <reason> — fichiers dérivés du plan laissés tels quels,
   à régénérer avant le commit du plan`; the delivery and the plan commit go on.
 - `cadence run` replays it at integration, after `plan.onWrite`, when the only uncommitted files of the main tree that the run also changes are
-  derived files ([cadence run](v2/2026-11-09-cadence-run.md)).
+  produced by a command (`plan.onWrite.files`, `plan.generated`) ([cadence run](v2/2026-11-09-cadence-run.md)). A file of `plan.files` alone (a journal)
+  keeps the refusal: no command rebuilds it, and resetting it would drop the lines you added without committing.
 - `raf` never runs it (`plan.onWrite` is the command of every write), but the commit command that `raf done`, `raf ux`, `raf review` print includes
   the derived files git sees modified, `plan.generated` ones included.
 - Anything but a non-empty text is refused when `cadence.yaml` is read: `plan.regenerate doit être une commande`.

@@ -1,10 +1,9 @@
 // L868 : les fichiers dérivés du plan (sa copie publiée, les Nouveautés) suivent le plan partout où cadence le commite ou propose de le commiter.
 // Vécu 02-12 (ol-companion L278) : après `cadence deliver`, le plan marqué livré laissait frontend/public/plan-data/plan.json et
 // frontend/public/nouveautes-data/*.json périmés, le commit de plan du lead les oubliait et sa porte rougissait deux fois (plan-data, nouveautes-data).
-import { spawnSync } from 'node:child_process';
+import { rejouer } from '../scripts/derives-du-plan.mjs';
 import { dirtyPaths, git } from './git.js';
 import { playingDry } from './plan-dry.js';
-import { ON_WRITE_TIMEOUT_MS, failureMessage } from './plan-onwrite.js';
 import type { Plan } from './plan.js';
 
 /** Les chemins dérivés du plan qu'un projet déclare, relatifs à la racine du dépôt : `plan.files`, les sorties de `plan.onWrite`, `plan.generated` (dossiers compris). */
@@ -22,8 +21,8 @@ export function dirtyDerived(root: string, plan: Plan): string[] {
 function regenerateDerived(root: string, plan: Plan): string | null {
   const command = plan.settings.regenerate;
   if (!command || playingDry()) return null;
-  const r = spawnSync('sh', ['-c', command], { cwd: root, encoding: 'utf8', timeout: ON_WRITE_TIMEOUT_MS, stdio: ['ignore', 'pipe', 'pipe'] });
-  return !r.error && r.status === 0 ? null : failureMessage(command, r, ON_WRITE_TIMEOUT_MS, 'plan.regenerate');
+  const failed = rejouer(root, command);
+  return failed ? `plan.regenerate en échec (${failed})` : null;
 }
 
 /**
@@ -34,6 +33,25 @@ export function planWithDerived(root: string, plan: Plan, held: string[], err: (
   const failed = regenerateDerived(root, plan);
   if (failed) err(`${failed} — fichiers dérivés du plan laissés tels quels, à régénérer avant le commit du plan`);
   return [...new Set([...dirtyPaths(root, held), ...dirtyDerived(root, plan)])];
+}
+
+/**
+ * Revue L868 (2) : ce que git voit déjà modifié ou non suivi avant que cadence écrive le plan, parmi le plan et ses fichiers tenus (`held`) et tous ses dérivés
+ * (`plan.files`, `plan.onWrite`, chaque fichier sous un dossier de `plan.generated`) : des modifications du lead, qu'un commit de cadence emporterait sans les nommer.
+ */
+export function dirtyBefore(root: string, plan: Plan, held: string[]): string[] {
+  return [...new Set([...dirtyPaths(root, [...held, ...plan.files, ...plan.produced]), ...dirtyDerived(root, plan)])].sort();
+}
+
+/** L'état d'un commit de plan fait par cadence : son sha, puis les fichiers autres que le plan (`held`) qui partent avec lui, nommés (revue L868, 2). */
+export function committedState(sha: string, files: string[], held: string[]): string {
+  const others = files.filter((f) => !held.includes(f));
+  return `plan commité ${sha}${others.length ? ` avec ${others.join(', ')}` : ''}`;
+}
+
+/** L'état quand le plan ou un dérivé était déjà modifié (`before`) : rien de commité, les fichiers du lead nommés, la commande qui commite le tout. */
+export function alreadyDirtyState(before: string[], files: string[], message: string): string {
+  return `plan déjà modifié avant la livraison, non commité : à commiter avec vos modifications (${before.join(', ')}) — ${commitCommand([...new Set([...files, ...before])].sort(), message)}`;
 }
 
 const quote = (t: string) => (/^[\w./-]+$/.test(t) ? t : `'${t.replaceAll("'", "'\\''")}'`);

@@ -2,28 +2,17 @@
 // frontend/public/plan-data/plan.json chez warhammer) dans l'arbre principal d'un run. Vécu 27-11 (warhammer L133) : `raf start` les régénère dans l'arbre
 // principal, le run les change aussi (un build qui republie le plan), et l'intégration était refusée après 40 min pour un fichier que le plan suffit à reproduire.
 // Le commit au lancement d'un `raf start` laissé non commité (L796) vit ici aussi : il emporte désormais ces fichiers avec le plan.
-// L868 : la lecture des dérivés déclarés (plan.onWrite, plan.files, plan.generated, plan.regenerate) vit dans scripts/derives-du-plan.mjs.
+// L868 : la lecture des dérivés déclarés (plan.onWrite, plan.generated, plan.regenerate) et le lanceur de leurs commandes vivent dans scripts/derives-du-plan.mjs,
+// partagés avec raf et cadence deliver. Un fichier de plan.files seul (un journal) n'en est pas un : le refus de L723 le protège (revue L868, 1).
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parse } from 'yaml';
 import { fichiersNonCommites } from '../../../scripts/arbre-non-commite.mjs';
-import { derivesDuPlan, estDerive } from '../../../scripts/derives-du-plan.mjs';
+import { derivesDuPlan, estDerive, rejouer } from '../../../scripts/derives-du-plan.mjs';
 
-/** Délai de `plan.onWrite` : le même que celui de raf (src/plan-onwrite.ts, ON_WRITE_TIMEOUT_MS), une republication du plan, pas un build. */
-const DELAI_MS = 120_000;
 const essaiGit = (cwd: string, ...a: string[]) => spawnSync('git', a, { cwd, encoding: 'utf8' });
 const suivi = (repo: string, f: string) => essaiGit(repo, 'cat-file', '-e', `HEAD:${f}`).status === 0;
-
-/** Rejoue une commande de régénération dans `repo` (sa racine, comme raf) : les fichiers dérivés suivent le plan de l'arbre. La raison d'un échec en une ligne. */
-export function regenererDerives(repo: string, commande: string): { ok: true } | { ok: false; raison: string } {
-  const r = spawnSync('sh', ['-c', commande], { cwd: repo, encoding: 'utf8', timeout: DELAI_MS, stdio: ['ignore', 'pipe', 'pipe'] });
-  if (!r.error && r.status === 0) return { ok: true };
-  const delai = (r.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT';
-  const pourquoi = r.error ? (delai ? `délai de ${DELAI_MS / 1000} s dépassé` : r.error.message) : `code ${r.status ?? r.signal}`;
-  const ligne = `${r.stderr ?? ''}\n${r.stdout ?? ''}`.split('\n').map((l) => l.trim()).find(Boolean);
-  return { ok: false, raison: `${commande}, ${pourquoi}${ligne ? ` : ${ligne}` : ''}` };
-}
 
 /** Le contenu de chaque fichier de `repo` (null : absent), pour le remettre tel quel si l'avance rapide échoue. */
 const garder = (repo: string, fichiers: string[]) => new Map(fichiers.map((f) => [f, existsSync(join(repo, f)) ? readFileSync(join(repo, f)) : null] as const));
@@ -57,9 +46,8 @@ export function avancerSurDerives(repo: string, sales: string[], o: AvanceSurDer
   const m = o.avancer();
   if (m.status !== 0) { restaurer(repo, avant); return { avance: o.aAvance(), raison: m.stderr.trim() || 'avance rapide impossible' }; }
   const debut = `fichier dérivé du plan modifié dans l'arbre principal et par le run (${sales.join(', ')})`;
-  const echec = d.commandes.map((c) => ({ ...c, r: regenererDerives(repo, c.commande) })).find((c) => !c.r.ok);
-  const raison = echec && !echec.r.ok ? echec.r.raison : '';
-  o.dire(echec ? `${debut} : ${echec.cle} en échec après l'avance rapide (${raison}) — le fichier est celui du run ; le régénérer (une écriture du plan par raf) (L923)`
+  const echec = d.commandes.map((c) => ({ ...c, raison: rejouer(repo, c.commande) })).find((c) => c.raison);
+  o.dire(echec ? `${debut} : ${echec.cle} en échec après l'avance rapide (${echec.raison}) — le fichier est celui du run ; le régénérer (une écriture du plan par raf) (L923)`
     : `${debut} : régénéré par ${d.commandes.map((c) => c.cle).join(' puis ')} après l'avance rapide (L923)`);
   return null;
 }

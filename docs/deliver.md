@@ -193,9 +193,11 @@ after the `plan.regenerate` command, L868: see [raf.md](raf.md#regenerate-the-de
 - A lot still `todo` or `doing` is never marked, even when cited by its sub-tasks; a lot that already has `delivered:` is not delivered again.
 - If `plan.transitions` forbids `doneState → deliveredState`, the lot is left as it is (neither `delivered:` nor state) and
   `deliver : L1 non marqué livré : transition termine → livre refusée par plan.transitions` goes to the error output; the delivery stays green.
-- If the plan, an archive file to write or a `plan.onWrite` file was already modified before the marking, `delivered:` is written but not
-  committed, and the line says `plan déjà modifié avant la livraison, non commité : à commiter avec vos modifications — git add -- … && git commit -m … -- …`,
-  the command that commits the plan with its derived files (L868); a refused commit ends with the same command.
+- If the plan, an archive file to write or a derived file (`plan.files`, `plan.onWrite`, anything under `plan.generated`) was already modified or new
+  before the marking, `delivered:` is written but not committed, and the line names those files:
+  `plan déjà modifié avant la livraison, non commité : à commiter avec vos modifications (<files>) — git add -- … && git commit -m … -- …`,
+  the command that commits the plan with its derived files (L868); a refused commit ends with the same command. When it commits, the line names the
+  derived files that leave with the plan: `(plan commité <sha7> avec <files>)`.
 - A write or commit error prints `deliver : lots livrés non marqués : <cause>`; the delivery already done stays green (exit code 0).
 - A read-only plan (kept by another tool) is never written: only the lots in progress are announced, as before. `--dry-run`, a first delivery, or a previous delivery outside the history of the sha mark nothing.
 

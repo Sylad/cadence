@@ -48,6 +48,21 @@ describe('cadence deliver : fichiers dérivés du plan régénérés et commité
     expect(lire(f.dir, COPIE)).toBe(lire(f.dir, '.cadence/raf.yaml'));
     expect(lire(f.dir, NOUVEAUTES)).toBe(lire(f.dir, '.cadence/raf.yaml'));
     expect(sh(f.dir, 'status', '--porcelain')).toBe('');
+    // revue L868 (2) : la ligne nomme ce qui part avec le plan
+    expect(f.out.join('\n')).toMatch(new RegExp(`\\(plan commité [0-9a-f]+ avec ${NOUVEAUTES}, ${COPIE}\\)`));
+  });
+
+  it('revue L868 (2) : un fichier du lead non suivi sous plan.generated avant la livraison reste hors de tout commit, et la ligne le nomme', async () => {
+    const f = await livrable();
+    const tip = head(f);
+    write(f.dir, 'public/nouveautes-data/brouillon-du-lead.json', '{"lead": true}\n');
+    expect(await go(f)).toBe(0);
+    expect(head(f)).toBe(tip);
+    expect(planOf(f).lot('L1').delivered?.date).toBe(DAY);
+    expect(sh(f.dir, 'ls-files', 'public/nouveautes-data')).not.toContain('brouillon-du-lead.json');
+    expect(lire(f.dir, 'public/nouveautes-data/brouillon-du-lead.json')).toBe('{"lead": true}\n');
+    const ligne = f.out.find((l) => l.startsWith('lots marqués livrés : L1')) ?? '';
+    expect(ligne).toContain('plan déjà modifié avant la livraison, non commité : à commiter avec vos modifications (public/nouveautes-data/brouillon-du-lead.json) — git add -- ');
   });
 
   it('plan déjà modifié avant la livraison : rien de commité, la commande proposée inclut les dérivés régénérés', async () => {
@@ -61,7 +76,7 @@ describe('cadence deliver : fichiers dérivés du plan régénérés et commité
     expect(await go(f, { exec })).toBe(0);
     expect(head(f)).toBe(tip);
     const ligne = f.out.find((l) => l.startsWith('lots marqués livrés : L1'));
-    expect(ligne).toContain('plan déjà modifié avant la livraison, non commité : à commiter avec vos modifications — '
+    expect(ligne).toContain('plan déjà modifié avant la livraison, non commité : à commiter avec vos modifications (.cadence/raf.yaml) — '
       + `git add -- .cadence/raf.yaml ${NOUVEAUTES} ${COPIE} && git commit -m 'plan: L1 marqué livré' -- .cadence/raf.yaml ${NOUVEAUTES} ${COPIE}`);
     expect(lire(f.dir, COPIE)).toBe(lire(f.dir, '.cadence/raf.yaml'));
   });

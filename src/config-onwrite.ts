@@ -1,5 +1,6 @@
 import { existsSync, statSync } from 'node:fs';
-import { isAbsolute, posix, resolve } from 'node:path';
+import { resolve } from 'node:path';
+import { cheminDuDepot, horsDuDepot, lireDerives } from '../scripts/derives-du-plan.mjs';
 import { isObject, list } from './yaml-keys.js';
 import type { PlanSettings, RafError } from './plan.js';
 
@@ -12,8 +13,8 @@ export function readOnWrite(v: unknown, cwd: string, bad: (what: string) => RafE
   for (const k of Object.keys(v)) if (!ON_WRITE_KEYS.includes(k)) throw bad(`onWrite.${k} inconnu (attendu : ${ON_WRITE_KEYS.join(', ')})`);
   if (typeof v.command !== 'string' || v.command.trim() === '') throw bad('onWrite.command doit être une commande');
   const files = list(v.files).map((f) => {
-    const rel = posix.normalize(f.trim().replace(/\\/g, '/'));
-    if (rel === '.' || rel === '..' || rel.startsWith('../') || isAbsolute(rel)) throw bad(`onWrite.files « ${f} » est hors du dépôt`);
+    const rel = repoPath(f);
+    if (horsDuDepot(rel)) throw bad(`onWrite.files « ${f} » est hors du dépôt`);
     if (existsSync(resolve(cwd, rel)) && statSync(resolve(cwd, rel)).isDirectory()) throw bad(`onWrite.files « ${f} » est un dossier (déclarer les fichiers produits, pas leur dossier)`);
     return rel;
   });
@@ -32,8 +33,7 @@ function checkGenerated(v: unknown, bad: (what: string) => RafError): Record<str
   if (v == null) return {};
   if (typeof v !== 'string' && !(Array.isArray(v) && v.every((f) => typeof f === 'string'))) throw bad('generated doit être une liste de chemins');
   for (const f of Array.isArray(v) ? v : [v]) {
-    const rel = repoPath(f);
-    if (rel === '.' || rel === '..' || rel.startsWith('../') || isAbsolute(rel)) throw bad(`generated « ${f} » est hors du dépôt ou en est la racine`);
+    if (horsDuDepot(repoPath(f))) throw bad(`generated « ${f} » est hors du dépôt ou en est la racine`);
   }
   return {};
 }
@@ -44,15 +44,10 @@ function checkGenerated(v: unknown, bad: (what: string) => RafError): Record<str
  */
 export function readDerived(p: Record<string, unknown>, bad: (what: string) => RafError): Pick<PlanSettings, 'generated' | 'regenerate'> {
   checkGenerated(p.generated, bad);
-  const out: Pick<PlanSettings, 'generated' | 'regenerate'> = p.generated == null ? {} : { generated: list(p.generated).map(repoPath) };
-  if (p.regenerate == null) return out;
-  if (typeof p.regenerate !== 'string' || p.regenerate.trim() === '') throw bad('regenerate doit être une commande');
-  return { ...out, regenerate: p.regenerate };
+  if (p.regenerate != null && (typeof p.regenerate !== 'string' || p.regenerate.trim() === '')) throw bad('regenerate doit être une commande');
+  const d = lireDerives(p);
+  return { ...(p.generated == null ? {} : { generated: d.generes }), ...(p.regenerate == null ? {} : { regenerate: String(p.regenerate) }) };
 }
 
-/** Un chemin relatif au dépôt normalisé : séparateurs « / », « ./ » et « / » finaux retirés (« . » pour la racine). */
-export function repoPath(f: string): string {
-  let rel = posix.normalize(f.trim().replace(/\\/g, '/'));
-  while (rel.length > 1 && rel.endsWith('/')) rel = rel.slice(0, -1);
-  return rel;
-}
+/** Un chemin relatif au dépôt normalisé (« / » finaux retirés) : la règle de scripts/derives-du-plan.mjs, la même pour raf et cadence run (revue L868, 4). */
+const repoPath = cheminDuDepot;

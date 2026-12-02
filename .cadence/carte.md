@@ -334,6 +334,12 @@
 - Décisions : le plafond (CADENCE_MAX_SESSIONS) reste le garde-fou, vérifié avant ; les sondes ne sont lues que s'il y a un lot à lancer (suivant) ou un créneau libre (release). Aucune machine, sondes en échec, sortie illisible ou clé mal formée : `rien : attendre, …` (code 1), jamais de machine devinée ; `lead release` dit `attendre : …` sans le ⚠ du créneau vide. Sans clé : rien ne change. Les runs distants ne sont pas encore comptés (L1020).
 - Écrans : `proj:L12 · titre · neuf · créneaux libres 2 sur 3 · sur mini`, puis `  machine <id> : processeur N % · N Go libres · N °C — retenue|possible|écartée : …` ; `--json` : `next.machine`, `machine`. Doc : docs/lead.md#where-to-launch-the-lancement-key. Tests : test/lancement-machines-l1022.test.ts (mutations des trois seuils, du départage, des seuils par machine, de l'ordre plafond/sondes, du ⚠ tuées).
 
+## Où lancer, revue r1 (L1022)
+
+- La ligne de fin d'un run intégré (v2/src/run/creneau.ts, lead.chain: on) porte `· sur <machine>` quand `cadence suivant --json` rend `next.machine`, avant « — à lancer par le lead ».
+- Mémoire : celle du premier nom de `systemes` présent dans les systèmes de la machine (ordre de `systemes`, pas de la sonde). Seuil mémoire par défaut tenu par R4b (mutation 8 → 7 tuée).
+- Décision : un cadence.yaml illisible en chemin n'est une erreur (« attendre ») que si son texte a une ligne `lancement:` en tête de ligne ; sinon il est passé comme un fichier sans clé (on continue vers les parents). Tests : R4b, R4c, R10b de test/lancement-machines-l1022.test.ts, dernier cas de v2/test/run-creneau-libre-l927.test.ts.
+
 ## Tirage : lot validé par l'humain ou apres: passé en tête (L1018, revue r1)
 
 - Workflow : `nextUp(lots, today)` met en tête des prêts le lot qu'une note dit « validé par » l'humain ou dont l'`apres:` (lot clos, date atteinte) est passé, le plus ancien d'abord ; lu par lead tour, lead release, cadence suivant, raf now, raf quickwins et session start (ces deux derniers reçoivent `today`, donc RAF_TODAY, depuis la revue).

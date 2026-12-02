@@ -2,7 +2,7 @@
 // décide chaque lancement ; le plafond de sessions (CADENCE_MAX_SESSIONS) reste un garde-fou. Rien ici ne nomme une machine ni une source :
 // la clé `lancement:` du cadence.yaml du dossier du lead (ou d'un de ses parents) donne la commande des sondes, les machines et les seuils.
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { isObject, readYamlFile } from './yaml-keys.js';
 
@@ -89,20 +89,30 @@ function lireLancement(file: string, v: unknown): Lancement {
 
 /**
  * La clé `lancement:` du cadence.yaml le plus proche qui la déclare, depuis `start` en remontant les parents (comme `hud:`) ; null sans clé.
- * Une clé mal formée, ou un cadence.yaml illisible en chemin, rend `{ file, erreur }` : la disponibilité est alors inconnue, jamais devinée.
+ * Une clé mal formée, ou un cadence.yaml illisible qui l'écrit, rend `{ file, erreur }` : la disponibilité est alors inconnue, jamais devinée.
  */
 function trouverLancement(start: string): Lancement | { file: string; erreur: string } | null {
   for (let dir = resolve(start); ; dir = dirname(dir)) {
     const file = join(dir, 'cadence.yaml');
-    if (existsSync(file)) {
-      try {
-        const doc = readYamlFile(file);
-        if (isObject(doc) && 'lancement' in doc) return lireLancement(file, doc.lancement);
-      } catch (e) {
-        return { file, erreur: (e as Error).message };
-      }
-    }
+    const lu = existsSync(file) ? lancementDe(file) : null;
+    if (lu) return lu;
     if (dirname(dir) === dir) return null;
+  }
+}
+
+/** La clé `lancement:` d'un cadence.yaml, null sans elle. Illisible : erreur seulement si son texte a une ligne `lancement:`, sinon passé comme un fichier sans clé. */
+function lancementDe(file: string): Lancement | { file: string; erreur: string } | null {
+  let doc: unknown;
+  try {
+    doc = readYamlFile(file);
+  } catch (e) {
+    return /^lancement\s*:/m.test(readFileSync(file, 'utf8')) ? { file, erreur: (e as Error).message } : null;
+  }
+  if (!isObject(doc) || !('lancement' in doc)) return null;
+  try {
+    return lireLancement(file, doc.lancement);
+  } catch (e) {
+    return { file, erreur: (e as Error).message };
   }
 }
 
@@ -125,7 +135,8 @@ function juger(m: Record<string, unknown>, id: string, systemesDesRuns: string[]
   // une machine sans `systems` est son propre système (une sonde simple : une entrée par machine)
   const plate = !Array.isArray(m.systems);
   const systemes = (plate ? [m] : (m.systems as unknown[])).filter(isObject);
-  const desRuns = plate ? m : systemes.find((s) => typeof s.os === 'string' && systemesDesRuns.includes(s.os));
+  // le premier nom de `systemes` présent dans la sortie, quel que soit l'ordre de la sonde
+  const desRuns = plate ? m : systemesDesRuns.map((os) => systemes.find((s) => s.os === os)).find((s) => s !== undefined);
   const vide: Machine = { id, processeur: null, memoireLibreGo: null, temperature: null, raisons: [] };
   if (!desRuns) return { ...vide, raisons: [`aucun système ${systemesDesRuns.join(' ni ')} dans les sondes`] };
   if (desRuns.up === false) return { ...vide, raisons: [`système ${typeof desRuns.os === 'string' ? desRuns.os : 'des runs'} injoignable`] };

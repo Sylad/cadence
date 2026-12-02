@@ -79,4 +79,14 @@ describe('créneau libre à la fin d\'un run intégré (L927)', () => {
     writeFileSync(join(dirname(repo), 'cadence.yaml'), 'priority: [projet]\n');
     expect(ligneCreneau(repo, { suivant: reponse(null, 'x'), maintenant: new Date(2026, 10, 29, 15, 52) })).toBe('créneau libre à 15:52 (lead.chain: on, L927) : rien à tirer (x)');
   });
+
+  it('L1022 : la machine retenue par cadence suivant (next.machine) est nommée ; sans elle, la ligne d\'avant', () => {
+    const repo = depot();
+    writeFileSync(join(dirname(repo), 'cadence.yaml'), 'priority: [projet]\n');
+    const avec = ligneCreneau(repo, { suivant: reponse({ project: 'projet', lot: 'L2', title: 'Suite', kind: 'neuf', dir: repo, machine: 'petite' }) });
+    expect(avec).toMatch(/: prochain tirable projet:L2 « Suite » · sur petite — à lancer par le lead : cadence run --fond --lot L2 "<brief>"$/);
+    const sans = ligneCreneau(repo, { suivant: reponse({ project: 'projet', lot: 'L2', title: 'Suite', kind: 'neuf', dir: repo }) });
+    expect(sans).toMatch(/: prochain tirable projet:L2 « Suite » — à lancer/);
+    expect(sans).not.toContain(' sur ');
+  });
 });

@@ -10,7 +10,7 @@ import { parse } from 'yaml';
 
 /** Ce que `cadence suivant <parent> --json` a rendu : code 0 un lot, 1 rien ; autre chose est une erreur. */
 export type Suivant = (parent: string) => { code: number | null; sortie: string };
-interface Reponse { next: { project: string; lot: string; title: string; kind: string; dir: string } | null; reason?: string; slots?: { free: number; cap: number } }
+interface Reponse { next: { project: string; lot: string; title: string; kind: string; dir: string; machine?: string } | null; reason?: string; slots?: { free: number; cap: number } }
 
 export const CADENCE = fileURLToPath(new URL('../../../bin/cadence.js', import.meta.url));
 /** Le vrai `cadence suivant`, borné à une minute (le tour lit les plans de tous les projets). */
@@ -47,5 +47,5 @@ export function ligneCreneau(repo: string, o: { suivant?: Suivant; maintenant?: 
   if (!s.next) return `${tete} : rien à tirer (${s.reason ?? 'raison non dite'})`;
   const n = s.next, ailleurs = resolve(n.dir) === resolve(repo) ? '' : ` (dépôt ${n.dir})`;
   const reprise = n.kind === 'en cours' ? ', en cours sans run ni commit : à reprendre' : '';
-  return `${tete} : prochain tirable ${n.project}:${n.lot} « ${n.title} »${ailleurs}${reprise} — à lancer par le lead : cadence run --fond --lot ${n.lot} "<brief>"`;
+  return `${tete} : prochain tirable ${n.project}:${n.lot} « ${n.title} »${ailleurs}${reprise}${n.machine ? ` · sur ${n.machine}` : ''} — à lancer par le lead : cadence run --fond --lot ${n.lot} "<brief>"`;
 }

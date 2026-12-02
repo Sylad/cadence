@@ -90,6 +90,27 @@ describe('L1022 — jugement des sondes', () => {
     expect(r.machines.map((m) => m.raisons)).toEqual([['processeur non mesuré'], ['mémoire libre non mesurée'], ['système wsl injoignable'], ['absente des sondes']]);
   });
 
+  it('R4b — seuil mémoire par défaut : 8 Go (clé lancement: sans seuils), écartée à 7,9, gardée à 8', () => {
+    const p = tempDir();
+    writeFileSync(join(p, 'cadence.yaml'), 'lancement:\n  sondes: cat sondes.json\n');
+    const at = (go: number) => {
+      writeFileSync(join(p, 'sondes.json'), JSON.stringify({ machines: [machine('a', sys('linux', { cpu: 5, memGo: go }))] }));
+      return disponibilite(p, {});
+    };
+    expect(at(7.9)?.choix).toBeNull();
+    expect(at(7.9)?.machines[0]!.raisons).toEqual(['8 Go libres < 8']);
+    expect(at(8)?.choix).toBe('a');
+  });
+
+  it('R4c — mémoire lue dans l\'ordre de systemes, pas dans l\'ordre de la sonde', () => {
+    const json = { machines: [machine('a', sys('linux', { cpu: 5, memGo: 2 }), sys('wsl', { cpu: 5, memGo: 50 }))] };
+    expect(jugerSondes(json, cfg({ systemes: ['wsl', 'linux'] })).choix).toBe('a');
+    expect(jugerSondes(json, cfg({ systemes: ['linux', 'wsl'] })).choix).toBeNull();
+    // le second nom de systemes sert quand le premier est absent
+    const seul = { machines: [machine('a', sys('linux', { cpu: 5, memGo: 50 }))] };
+    expect(jugerSondes(seul, cfg({ systemes: ['wsl', 'linux'] })).choix).toBe('a');
+  });
+
   it('R6 — seuils par machine, systèmes des runs réglables, machine sans systems (sonde simple), égalité : l\'ordre déclaré', () => {
     const json = { machines: [machine('a', sys('linux', { cpu: 50, memGo: 50 })), machine('b', sys('linux', { cpu: 60, memGo: 50 }))] };
     expect(jugerSondes(json, cfg({ machines: [{ id: 'a', seuils: { processeur: 40 } }, { id: 'b' }] })).choix).toBe('b');
@@ -169,6 +190,26 @@ describe('L1022 — cadence suivant nomme la machine', () => {
     const bas = join(haut, 'lead');
     mkdirSync(bas);
     expect(disponibilite(bas, {})?.choix).toBe('petite');
+  });
+
+  it('R10b — un cadence.yaml illisible sans clé lancement: est passé ; illisible avec la clé : inconnue, attendre', () => {
+    const haut = tempDir();
+    writeFileSync(join(haut, 'cadence.yaml'), CLE);
+    writeFileSync(join(haut, 'sondes.json'), JSON.stringify(FLOTTE));
+    const bas = join(haut, 'lead');
+    mkdirSync(bas);
+    writeFileSync(join(bas, 'cadence.yaml'), 'priority: [proj\n');
+    expect(disponibilite(bas, {})?.choix).toBe('petite');
+    // seul et illisible sans la clé : aucune clé, rien ne change
+    const seul = tempDir();
+    writeFileSync(join(seul, 'cadence.yaml'), 'priority: [proj\n');
+    expect(disponibilite(seul, {})).toBeNull();
+    // illisible et la clé y est écrite : on ne sait pas, on attend
+    writeFileSync(join(bas, 'cadence.yaml'), 'priority: [proj\nlancement:\n  sondes: cat sondes.json\n');
+    const d = disponibilite(bas, {});
+    expect(d?.choix).toBeNull();
+    expect(d?.file).toBe(join(bas, 'cadence.yaml'));
+    expect(d?.erreur).toMatch(/illisible/);
   });
 
   it('R11 — plafond plein : rien, et les sondes ne sont pas lues (le plafond reste le garde-fou, avant elles)', async () => {

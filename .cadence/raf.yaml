@@ -5871,13 +5871,14 @@ lots:
     finished: 2026-12-02
   - id: L1014
     title: "Banc : bras témoin « Claude Code vanilla » face à cadence run (D-55 parent, 02-12) — claude -p seul, sans plugin ni skill, CLAUDE.md court, sur la même SÉQUENCE de lots d'un projet ; mesure des 5 besoins (demandes tenues, références lues, régressions, cohérence, sérieux) ; toute partie de cadence que le vanilla égale sur son besoin devient candidate au retrait"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-12-02
     notes:
       - { date: 2026-12-02, text: "02-12 14 h 30, précision après la question de Sylvain (« qu'est-ce qu'on compare ? ») : même modèle des deux côtés ; ce qui diffère, c'est ce qui entoure l'appel (registre, plan, lecture forcée des références, porte, revues séparées). Le coût du vanilla est le travail que Sylvain ferait à la main : demande plus détaillée, rappels, allers-retours. Donc 3 bras : A cadence run avec la demande brute ; B vanilla avec la MÊME demande brute ; C vanilla avec une demande enrichie comme Sylvain l'écrirait sans cadence (critères, rappel des demandes passées). Mesure principale : défauts restants trouvés par une sonde écrite d'après la spec (chaque défaut = un aller-retour de Sylvain), demandes « au passage » tenues sur la séquence, plus temps machine et coût. Résultat lisible en « allers-retours de Sylvain pour arriver au même niveau »." }
     started: 2026-12-02
-    review: { date: 2026-12-02, verdict: "non conforme — bloquant : vanilla.ts:11 ISOLATION laisse charger les mods de ~/.claude/mods (cadence-hud, discord-idle, avec hooks) : sur Big-Blue aucune session vanilla n'est comptée ; majeur : sans --include-hook-events la preuve d'isolation ne voit que SessionStart (vanilla.ts:36,48) ; mineur : --strict-mcp-config sans test", commit: ccb6cad57770f3bca8213c08acd2cdbdd7c5dbda }
+    review: { date: 2026-12-02, verdict: "conforme après 1 correction (73b96f30) : CLAUDE_CODE_PLUGIN_DIRS vidé par --settings, --include-hook-events, test de --strict-mcp-config ; mutation SANS_MODS tuée par la sonde réelle", commit: 73b96f30d523fa82ce5c14c2001413a3c82c2dab }
+    finished: 2026-12-02
   - id: L1015
     title: "Où part le temps du mode complet : décomposer les 495 s contre 183 s de l'étape 1 (banc 01-12, aether-b68-court r1) par poste — lecture des pièces, registre, brief, code, porte — depuis les transcripts, sans rejouer ; puis retirer ou alléger chaque poste qui ne sert pas les sorties gagnées (5/8 contre 3/8). Question de Sylvain du 02-12"
     status: done
@@ -5936,13 +5937,14 @@ lots:
     started: 2026-12-02
   - id: L1022
     title: "Répartir les runs selon la charge des machines (D-58 parent) : la charge est la 1re cause des portes rouges sans défaut (26 % des passes, étude L1019) ; le 02-12 à 17 h 30 Big-Blue était à 24,6/32, mini-blue à 23,6/20 et dark-blue à 7,3/24. Hôtes et seuils déclarés en configuration locale (rien de propre à notre dossier dans le code) ; cadence suivant et le lancement choisissent l'hôte le moins chargé par cœur, attendent si tous dépassent leur seuil, et comptent les runs distants (avec L1020). Mesure : passes « charge » par semaine (scripts/passes-sans-commit.mjs) divisées par 2"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-12-02
     notes:
       - { date: 2026-12-02, text: "02-12 18 h — D-59 (Sylvain) : la disponibilité des machines (charge, température, Big-Blue comprise) décide chaque lancement ; le plafond fixe n'est plus qu'un garde-fou" }
     started: 2026-12-02
-    review: { date: 2026-12-02, verdict: "conforme après 2 corrections — majeurs : v2/src/run/creneau.ts:47-50 la ligne de fin d'un run ignore next.machine ; src/lancement.ts:17 seuil mémoire sans test (mutation 8→7 survit) ; mineurs : lancement.ts:128 ordre des systèmes, :97 cadence.yaml parent illisible fait dire « attendre » sans clé", commit: 42bbb4cc712a50b0e954325ed99e28afbb6cc653 }
+    review: { date: 2026-12-02, verdict: "conforme après 1 correction (ade9e5ee) : 4 constats traités, mutation de l'ordre des systèmes tuée (R4c)", commit: ade9e5eea5aece2d5365e939952ff38a74186f9f }
+    finished: 2026-12-02
   - id: L1023
     title: "Copie du run à jour des dépendances (étude L1019 § 6, 13 passes : 9 node_modules, 2 dist/, 2 .termes-prives) : npm ci dans le worktree quand le verrou diffère de celui de l'installation, et fichiers ignorés nommés de L789 ; mesure : zéro porte rouge pour fichier absent ou rapport JSON illisible"
     status: todo

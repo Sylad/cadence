@@ -1,16 +1,17 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
-import { porteDuMod, typesDuMod } from '../scripts/porte-mod.mjs';
+import { porteDuMod, typesDuMod, versionDesTypes } from '../scripts/porte-mod.mjs';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 afterAll(cleanupTempDirs);
 
 /** Un mod de test : son dossier et le dossier des mods que Claude Code a chargés (~/.claude/mods). */
-function decor({ typesDuMod: chargé = true, typesLocaux = false } = {}) {
+function decor({ typesDuMod: chargé = true, typesLocaux = false, versionChargée = '', versionLocale = '' } = {}) {
+  const entête = (v: string) => (v ? `// Written by Claude Code ${v}.\n// Claude Code function hooks\n` : '');
   const racine = tempDir();
   const dir = join(racine, 'plugins', 'cadence-hud');
   const mods = join(racine, 'mods');
@@ -19,11 +20,15 @@ function decor({ typesDuMod: chargé = true, typesLocaux = false } = {}) {
   if (chargé) {
     mkdirSync(join(mods, 'cadence-hud', '.claude-plugin', 'types', 'claude-code'), { recursive: true });
     writeFileSync(join(mods, 'cadence-hud', '.claude-plugin', 'types', 'tsconfig.json'), '{}');
-    writeFileSync(join(mods, 'cadence-hud', '.claude-plugin', 'types', 'claude-code', 'index.d.ts'), '');
+    writeFileSync(join(mods, 'cadence-hud', '.claude-plugin', 'types', 'claude-code', 'index.d.ts'), entête(versionChargée));
   }
   if (typesLocaux) {
     mkdirSync(join(dir, '.claude-plugin', 'types'), { recursive: true });
     writeFileSync(join(dir, '.claude-plugin', 'types', 'tsconfig.json'), '{"local":true}');
+    if (versionLocale) {
+      mkdirSync(join(dir, '.claude-plugin', 'types', 'claude-code'), { recursive: true });
+      writeFileSync(join(dir, '.claude-plugin', 'types', 'claude-code', 'index.d.ts'), entête(versionLocale));
+    }
   }
   return { dir, mods };
 }
@@ -61,6 +66,27 @@ describe('porte du mod cadence-hud (L417)', () => {
   it('R2 — des types déjà là ne sont pas écrasés', () => {
     const { dir, mods } = decor({ typesLocaux: true });
     expect(typesDuMod({ dir, mods })).toBe('présents');
+  });
+
+  it('R2 (L888) — des types locaux écrits par une version plus ancienne que ceux du mod chargé sont remplacés', () => {
+    const { dir, mods } = decor({ typesLocaux: true, versionLocale: '2.1.98', versionChargée: '2.1.332' });
+    expect(typesDuMod({ dir, mods })).toBe('rafraîchis');
+    expect(versionDesTypes(join(dir, '.claude-plugin', 'types'))).toBe('2.1.332');
+    expect(readFileSync(join(dir, '.claude-plugin', 'types', 'tsconfig.json'), 'utf8')).toBe('{}');
+  });
+
+  it('R2 (L888) — des types locaux de même version ou plus récents, ou sans version lisible, restent', () => {
+    for (const [versionLocale, versionChargée] of [['2.1.332', '2.1.332'], ['2.1.334', '2.1.332'], ['', '2.1.332'], ['2.1.300', '']]) {
+      const { dir, mods } = decor({ typesLocaux: true, versionLocale, versionChargée });
+      expect(typesDuMod({ dir, mods })).toBe('présents');
+      expect(readFileSync(join(dir, '.claude-plugin', 'types', 'tsconfig.json'), 'utf8')).toBe('{"local":true}');
+    }
+  });
+
+  it('R2 (L888) — la sortie de la porte nomme la version de Claude Code qui a écrit les types', () => {
+    const { dir, mods } = decor({ versionChargée: '2.1.332' });
+    const r = porteDuMod({ dir, mods, run: lanceur().run });
+    expect(r.output).toContain('types du mod (copiés) : écrits par Claude Code 2.1.332');
   });
 
   it('R3 — sans types générés nulle part, la porte est rouge et le dit, jamais un tsc sauté', () => {

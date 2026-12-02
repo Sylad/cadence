@@ -5768,9 +5768,12 @@ lots:
     finished: 2026-12-02
   - id: L1000
     title: "Test instable sous charge : test/qualite-l477.test.ts R6 (« gros.ts coupé en gros.ts et a2.ts ») rouge à la porte du plan le 02-12 à 09 h 30, charge de Big-Blue 41-63 (4 runs), vert seul en 11 s. Il a bloqué le push d'un commit de plan seul. Attendu : marge de temps adaptée ou test rejoué (porte.testReplay) ; mesure : la porte passe 3 fois sous la même charge"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-02
+    review: { date: 2026-12-02, verdict: "conforme (cadence:code-reviewer, tmp/lead/revue-L1000.md) après les 2 corrections faites par le run du 02-12 : reprise sur main (74c407ba, 9e0e44ad), changelog.d/L1000.md (0b764e9c) ; R6 40/40 sous charge, knip et suite complète verts", commit: 0b764e9c87a7bb29756cd2ebd16bba4c9ef8184d }
+    started: 2026-12-02
+    finished: 2026-12-02
   - id: L1001
     title: "Lot de config qui monte un outil : la règle L586 (lot-de-config.mjs) accepte package.json et package-lock.json (racine et sous-dossier) dans un lot config: true, et les refuse toujours dans un lot de code. Vécu 02-12 : L994 (vitest 4, sonarjs 4) bloqué — ni lot de config seul ni lot de code seul ne peuvent monter un outil. Mesure : test L586 (lock accepté en config, refusé en code) ; porte de L994 verte sur ses 3 commits sans changement."
     status: done

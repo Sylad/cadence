@@ -21,6 +21,7 @@ import { serviceVersionLines } from '../service-version.js';
 import { tourReviewLines } from '../review-advice.js';
 import { readPerf } from '../perf-read.js';
 import { suivant, suivantLine, suivantLines } from '../suivant.js';
+import { disponibilite, machineLines, raisonAttente } from '../lancement.js';
 import { type EarlyCtx, type Io } from './context.js';
 import { expiredHoldLines, shownCap, slotsLine } from '../registre/status.js';
 
@@ -75,6 +76,18 @@ function refuseLiveRun(label: string): void {
   throw new RafError(`« ${label} » nomme le cadence run vivant ${run.id}${run.lot ? ` (lot ${run.lot})` : ''} de ${basename(run.repo)} : il se compte déjà dans les créneaux, le tenir aussi le compterait deux fois ; pour une autre session, une étiquette qui ne cite ${named}`);
 }
 
+/**
+ * Ce que dit un créneau rendu libre : la machine où lancer (L1022, D-59 : d'après les sondes de la clé lancement:), puis le ⚠ du créneau vide (L416).
+ * Aucune machine sous ses seuils : « attendre », et pas de ⚠ qui presse de lancer. Aucun créneau libre : rien, les sondes ne sont pas lues.
+ */
+function freeSlotLines(free: number, cap: number, io: Io): string[] {
+  if (free <= 0) return [];
+  const d = disponibilite(io.cwd, io.env);
+  const machine = d ? [d.choix ? `lancer sur : ${d.choix}` : `attendre : ${raisonAttente(d)}`, ...machineLines(d)] : [];
+  if (d && !d.choix) return machine;
+  return [...machine, `⚠ ${free} ${free === 1 ? 'créneau libre' : 'créneaux libres'} sur ${cap} : lancer un lot prêt ou une session, un créneau vide ne sert à rien`];
+}
+
 /** `cadence lead hold <étiquette> [--ttl minutes]` / `lead release <étiquette>` (L255) : inscrit, ou rend, une session lancée à la main par le lead, qui compte dans les créneaux libres. */
 function leadHold(rest: string[], ttl: string | undefined, io: Io, today: Day): number {
   const [verb, label] = rest;
@@ -88,7 +101,7 @@ function leadHold(rest: string[], ttl: string | undefined, io: Io, today: Day): 
     const { line, free } = slotsLine(cap, io.now(), setting);
     io.out(line);
     for (const l of tourFreeLines(leadTour(resolve(io.cwd), today))) io.out(l); // L1018 : et le lot en tête qui attend, à lancer dans le créneau rendu
-    if (free > 0) io.out(`⚠ ${free} ${free === 1 ? 'créneau libre' : 'créneaux libres'} sur ${cap} : lancer un lot prêt ou une session, un créneau vide ne sert à rien`);
+    for (const l of freeSlotLines(free, cap, io)) io.out(l);
     return 0;
   }
   // le nom de fichier encode l'étiquette (6 octets par lettre accentuée) : au-delà, le système de fichiers refuse (ENAMETOOLONG)

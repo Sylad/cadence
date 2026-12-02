@@ -23,6 +23,7 @@ import { lastRunByLot } from './perf-runs.js';
 import { linkCommits } from './link.js';
 import { planCommits, workCommits } from './audit.js';
 import { passageEnCours, racineBanc } from '../scripts/verrou-banc.mjs';
+import { disponibilite, machineLines, raisonAttente, type Disponibilite } from './lancement.js';
 
 /** Le lot rendu : `en cours` (doing au plan, sans run ni commit : à reprendre) passe avant `neuf` (tirable, ressources libres). */
 interface NextLot {
@@ -33,6 +34,8 @@ interface NextLot {
   dir: string;
   /** L1018 : lot neuf en tête des tirables (validé par l'humain, ou son événement `apres:` passé), et pourquoi ; absent sinon. */
   head?: string;
+  /** L1022 : la machine où le lancer, retenue par les sondes de la clé `lancement:` ; absente sans la clé. */
+  machine?: string;
 }
 
 interface Suivant {
@@ -44,6 +47,8 @@ interface Suivant {
   skipped: { project: string; reason: string }[];
   /** Lots en cours qui ne sont pas à relancer (run fini, commits : en revue ou en livraison), avec leur raison (« attend la revue… »). */
   waiting: { project: string; lot: string; reason: string }[];
+  /** L1022 : la disponibilité des machines lue pour le lot rendu (clé `lancement:`) ; absente sans la clé ou sans lot à lancer. */
+  machine?: Disponibilite;
 }
 
 /** Le banc de cadence en cours sur ce dépôt : seul un dépôt qui porte un v2 construit est benché (comme `tourBancLines`) ; le verrou du passage se lit comme v2 le pose (scripts/verrou-banc.mjs). */
@@ -119,9 +124,21 @@ function workByLotId(plan: Plan, root: string): Map<string, unknown[]> {
  * puis alphabétique). Créneaux libres du registre à 0 : rien. Un dépôt tenu est sauté. Un lot en cours sans run (vivant ou fini) ni commit, dans l'ordre des projets,
  * passe avant tout lot neuf ; puis un lot en tête des tirables (L1018 : validé par l'humain, ou son événement `apres:` passé), dans l'ordre des projets ; sinon le premier lot
  * de la ligne « tirables, ressources libres » que le réglage de tirage du projet n'écarte pas.
- * `entries` : le tour déjà calculé (lead tour l'a), sinon il est lu ici.
+ * `entries` : le tour déjà calculé (lead tour l'a), sinon il est lu ici. Avec la clé `lancement:` (L1022), le lot trouvé porte la machine retenue par les sondes ;
+ * aucune machine sous ses seuils, ou sondes illisibles : rien, « attendre ».
  */
 export function suivant(parent: string, today: Day, o: { cap: number; env: NodeJS.ProcessEnv; now: Date; depth?: number; entries?: TourEntry[] }): Suivant {
+  const s = prochainLot(parent, today, o);
+  // L1022 (D-59) : la disponibilité des machines décide le lancement, après le plafond (garde-fou) ; les sondes ne sont lues que s'il y a un lot à lancer
+  if (!s.next) return s;
+  const d = disponibilite(parent, o.env);
+  if (!d) return s;
+  if (d.choix) return { ...s, next: { ...s.next, machine: d.choix }, machine: d };
+  return { ...s, next: null, reason: `attendre, ${raisonAttente(d)} (${s.next.project}:${s.next.lot} attend)`, machine: d };
+}
+
+/** Le prochain lot dans l'ordre, sans regarder les machines (le calcul de L931 et L1018). */
+function prochainLot(parent: string, today: Day, o: { cap: number; env: NodeJS.ProcessEnv; now: Date; depth?: number; entries?: TourEntry[] }): Suivant {
   const home = cadenceHome();
   const free = freeSlots(o.cap, outsideSessions(home, o.now));
   const slots = { free, cap: o.cap };
@@ -190,7 +207,7 @@ function openRepos(entries: TourEntry[], env: NodeJS.ProcessEnv, home: string): 
 /** La ligne du tour (L931) : « prochain dans l'ordre : projet:lot titre (en cours sans run ni commit : à reprendre) », ou « rien (raison) ». */
 export function suivantLine(s: Suivant): string {
   if (!s.next) return `prochain dans l'ordre : rien (${s.reason})`;
-  return `prochain dans l'ordre : ${s.next.project}:${s.next.lot} ${truncate(s.next.title, TITLE_MAX)}${s.next.kind === 'en cours' ? ' (en cours sans run ni commit : à reprendre)' : s.next.head ? ` (en tête : ${s.next.head})` : ''}`;
+  return `prochain dans l'ordre : ${s.next.project}:${s.next.lot} ${truncate(s.next.title, TITLE_MAX)}${s.next.kind === 'en cours' ? ' (en cours sans run ni commit : à reprendre)' : s.next.head ? ` (en tête : ${s.next.head})` : ''}${s.next.machine ? ` · sur ${s.next.machine}` : ''}`;
 }
 
 /** La sortie texte de `cadence suivant` : le lot ou « rien », puis une ligne par projet sauté et par lot en cours qui attend sa revue. */
@@ -198,5 +215,5 @@ export function suivantLines(s: Suivant): string[] {
   const head = s.next
     ? `${s.next.project}:${s.next.lot} · ${truncate(s.next.title, TITLE_MAX)} · ${s.next.kind === 'en cours' ? 'en cours sans run ni commit : à reprendre' : s.next.head ? `neuf, en tête : ${s.next.head}` : 'neuf'} · créneaux libres ${s.slots.free} sur ${s.slots.cap}`
     : `rien : ${s.reason} · créneaux libres ${s.slots.free} sur ${s.slots.cap}`;
-  return [head, ...s.skipped.map((k) => `  sauté ${k.project} : ${k.reason}`), ...s.waiting.map((w) => `  pas à relancer ${w.project}:${w.reason}`)];
+  return [s.next?.machine ? `${head} · sur ${s.next.machine}` : head, ...(s.machine ? machineLines(s.machine) : []), ...s.skipped.map((k) => `  sauté ${k.project} : ${k.reason}`), ...s.waiting.map((w) => `  pas à relancer ${w.project}:${w.reason}`)];
 }

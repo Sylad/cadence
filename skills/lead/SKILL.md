@@ -167,7 +167,7 @@ Once the human has given the **first choice and the order** (the lots, and the p
 run hands back integrated, it chains, in this order, one project at a time: the review (section 3), re-verify it yourself (section 3, point 2),
 `raf done` (a read-only plan: the project's own command; a `visible` lot first waits for the human's UX verdict, `raf ux` (the lead's own where the UX-verdict setting below hands it over), and is neither closed nor delivered without it — the chain goes on with the other lots), push, deliver (section 4: push the lot's sha with `git push origin <sha>:main`, then `cadence deliver --sha <sha>`, never a HEAD that holds the unreviewed code of another lot), the `qa-reviewer` check that
 section asks for; then it starts the next run, in the declared priority — `cadence suivant` names the next drawable lot
-of the plan — and the limits of section « Limits that always apply » still hold. A lot that was not
+of the plan, and with a `lancement:` key the machine to launch it on (`· sur <machine>`; `attendre` when every machine is above its thresholds: wait, do not force a machine) — and the limits of section « Limits that always apply » still hold. A lot that was not
 handed back integrated (refused, review not compliant after the correction passes, red delivery, blocking QA finding) is
 not chained over: it is reported, and the chain goes on with the lots that do not depend on it.
 

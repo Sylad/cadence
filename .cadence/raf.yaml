@@ -5845,6 +5845,11 @@ lots:
     started: 2026-12-02
     review: { date: 2026-12-02, verdict: "conforme — revue du lead : diff de cadence.yaml relu (porte relue identique, 5 clés de vague retirées, aucun test ne lit orchestrate du dépôt), test L855 vert sur la copie figée", commit: 86c9efae69ae43f2fd20f7aa0c4677d45d3c91d0 }
     finished: 2026-12-02
+  - id: L1013
+    title: "Mesure de vitesse en vrai Chrome (D-53 du registre parent, vidéo « 30 règles », 02-12) : une commande qui joue, dans le Chrome à écran d'une machine déclarée (CDP, ex. mini-blue), les pages du fichier d'attentes QA avec CPU ralenti 4× et réseau 4G, relève LCP, INP (interaction scriptée) et CLS, les compare à un budget par page dans cadence.yaml et à la mesure précédente, et peut servir de vérification de livraison ; jamais dans un Chromium sans tête (règle : la perf ne se juge pas dans Playwright headless). Mesure : nombre de régressions de vitesse vues avant la prod au lieu d'après, sur 2 semaines"
+    status: todo
+    estimate: 1
+    created: 2026-12-02
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

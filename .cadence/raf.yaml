@@ -5928,9 +5928,10 @@ lots:
     created: 2026-12-02
   - id: L1021
     title: "Captures Playwright qui expirent à 30 s sur mini-blue : 62 s perdus sur 495 à l'étape 1 du banc du 01-12 (étude L1015), sur les deux bras, 9 sessions c1 et 8 c2 depuis le 01-12 — trouver la cause (polices, réseau, page qui ne se stabilise pas) et la supprimer ; mesure : 0 capture expirée sur un banc court"
-    status: todo
+    status: doing
     estimate: 0.5
     created: 2026-12-02
+    started: 2026-12-02
   - id: L1022
     title: "Répartir les runs selon la charge des machines (D-58 parent) : la charge est la 1re cause des portes rouges sans défaut (26 % des passes, étude L1019) ; le 02-12 à 17 h 30 Big-Blue était à 24,6/32, mini-blue à 23,6/20 et dark-blue à 7,3/24. Hôtes et seuils déclarés en configuration locale (rien de propre à notre dossier dans le code) ; cadence suivant et le lancement choisissent l'hôte le moins chargé par cœur, attendent si tous dépassent leur seuil, et comptent les runs distants (avec L1020). Mesure : passes « charge » par semaine (scripts/passes-sans-commit.mjs) divisées par 2"
     status: doing

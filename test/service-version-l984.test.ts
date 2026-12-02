@@ -180,9 +180,11 @@ describe('registre : délai court et cache disque daté (revue L984, 2)', () => 
     const bin = tempDir();
     writeFileSync(join(bin, 'npm'), '#!/bin/sh\nexec sleep 30\n');
     chmodSync(join(bin, 'npm'), 0o755);
-    const t0 = Date.now();
+    // horloge monotone : sous la charge de la suite, l'horloge murale de WSL saute de +2,5 à +2,8 s toutes les ~32 s (relevé L1013, 02-12),
+    // et Date.now() voyait 5,7 s quand vitest en mesurait 3,05 pour tout le test
+    const t0 = performance.now();
     const lines = serviceVersionLines({ CADENCE_SERVICE_ROOT: root, PATH: `${bin}:/usr/bin:/bin` });
-    expect(Date.now() - t0).toBeLessThan(3_000 + delaiSousCharge(2_000));
+    expect(performance.now() - t0).toBeLessThan(3_000 + delaiSousCharge(2_000));
     expect(lines[0]).toMatch(/dernière publiée inconnue/);
     expect(existsSync(join(root, REGISTRY_CACHE_FILE))).toBe(false); // une absence de réponse n'est pas gardée
   }, 15_000);

@@ -1,0 +1,13 @@
+{
+  "id": "D-54",
+  "texte": "j'aimerais que l'on prévoit aussi une tache de nettoyage, formatage, organisation du code, pour avoir une appli avec des sources propres, organisées, sans traces des échec précédents",
+  "date": "2026-12-02",
+  "etat": "ouverte",
+  "preuve": "",
+  "precisions": [
+    "2026-12-02 19 h 41 — Sylvain : « je parlais pour cadence bien sur ». Lecture du lead : le code ne garde que ce qui sert ; les échecs restent racontés dans docs/etudes (leçons), plus dans les sources. Retirer une commande encore documentée (orchestrate, vagues…) casse le compte pro : version majeure annoncée."
+  ],
+  "lots": [
+    "L1029"
+  ]
+}

@@ -5984,6 +5984,11 @@ lots:
     review: { date: 2026-12-02, verdict: "conforme (52942e18) : repli sur les runs de la branche avec headSha strict, aucune fenêtre de création, mutations tuées (repli 3/5, filtre 4/5) ; 2 mineurs", commit: 52942e181747749f122d3b98dbd51140acbdca99 }
     tasks:
       - { id: t1, title: "ghRuns : 2e repli sans --branch quand --branch rend 0 (filtre de l'API du même type que head_sha, revue du 02-12)", status: todo }
+  - id: L1029
+    title: "Nettoyage et organisation des sources (D-54, 02-12) : inventaire mesuré d'abord — code mort (knip, commandes réellement appelées dans les journaux du compte perso et du pro), reste de la V1 dans src/ (139 fichiers, 2 Mo) face à v2/src, doublons, fichiers hors bornes de qualite-baseline.json, formatage non uniforme, tmp/ et scripts jetables suivis — puis un plan de sous-lots, chacun sans changement de comportement observable, suite complète verte et mesure avant/après (fichiers, lignes, complexité, temps de la porte). Les échecs restent en leçons dans docs/etudes, plus dans le code. Une commande documentée qu'on retire = version majeure annoncée au compte pro."
+    status: todo
+    estimate: 1
+    created: 2026-12-02
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

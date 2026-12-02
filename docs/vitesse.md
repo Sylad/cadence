@@ -30,7 +30,7 @@ vitesse:
 ```
 
 - **Pages.** Without `pages`, the command plays the routes of the QA expectations file (`docs/qa/expectations.md`, or `qa.expectations`,
-  see [news](news.md)): every `## /route` title, without `## *` and without a route that has a parameter (`/fixtures/:id`). A route may also
+  see [news](news.md), read by the same code as the rest of cadence: trimmed, empty means absent, a path outside the repository is refused): every `## /route` title, without `## *` and without a route that has a parameter (`/fixtures/:id`). A route may also
   be a full `http(s)://` address.
 - **Interaction.** INP needs an interaction. It is declared per page with the steps of the interaction probes
   ([sondes-interaction](sondes-interaction.md#journeys-of-a-project)): `cliquer <CSS selector> [×N]`, `touche <key>`, `attendre <ms>`,
@@ -71,7 +71,7 @@ cadence vitesse [--cdp http://host:9222] [--route /path] [--json] [--sans-garder
 | 0 | every page measured, within budget, no regression |
 | 1 | a breach of budget or a regression |
 | 3 | no breach, but something was not measured: a page that did not load, no LCP entry, a declared interaction that found nothing |
-| 2 | refused: no `vitesse:` key or a wrong one, no Chrome reachable by CDP, a headless Chrome, no page |
+| 2 | refused: no `vitesse:` key or a wrong one, no Chrome reachable by CDP, a headless Chrome, no page; or measure impossible: the Chrome was lost during the measure (a tab that no longer opens, its WebSocket closed, a CDP command that failed): no page is judged and nothing is kept |
 
 `--json` prints the whole report (conditions, values, budgets, previous values, breaches, what was not measured) instead of the lines.
 
@@ -91,7 +91,19 @@ Start Chrome on a machine with a screen with `--remote-debugging-port=9222` (and
 reachable from where cadence runs, for instance with an ssh tunnel: `ssh -N -L 9222:127.0.0.1:9222 <machine>`. The Chrome must be able
 to reach `base` itself: a `localhost` app on the cadence machine is not the Chrome machine's `localhost`.
 
+## What « headless » means here
+
+Before any measure, the command reads two signals and refuses (code 2) when either one says headless:
+
+- the user agent, in `/json/version` and in a fresh tab (`navigator.userAgent`): `HeadlessChrome`;
+- the screen and the window, read in that tab: `screen.width × screen.height` or `window.outerWidth × window.outerHeight` of 0 × 0
+  (`le Chrome de … tourne sans tête (écran de 0 × 0)`), which a headless Chrome shows even when `--user-agent` hides its agent.
+
+`navigator.webdriver` is not read: a Chrome with a screen driven by CDP or by an automation tool has it too. A headless Chrome that both
+forges its agent and emulates a screen and a window of real size is not detected.
+
 ## Tests
 
 `test/vitesse-l1013.test.ts` covers the key, the computation of the metrics, the budget, the comparison and the command against a fake
-CDP (a fake `fetch` for `/json/*` and a fake WebSocket): no test needs a real Chrome, and none starts a browser.
+CDP (a fake `fetch` for `/json/*` and a fake WebSocket), including a Chrome that stops answering after `/json/version`, a WebSocket that
+closes during the measure, and a headless Chrome seen only by its screen or window: no test needs a real Chrome, and none starts a browser.

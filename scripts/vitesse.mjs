@@ -225,15 +225,21 @@ export function codeSortie(rapport) {
 
 export const AIDE = 'usage : cadence vitesse [--cdp http://hôte:9222] [--route /chemin] [--json] [--sans-garder]';
 
-/** Les pages déclarées sous vitesse.pages, sinon les routes du fichier d'attendus QA (`qa.expectations`, docs/qa/expectations.md par défaut). */
-function pagesDe(config, doc, cwd) {
+/**
+ * Les pages déclarées sous vitesse.pages, sinon les routes du fichier d'attendus QA : `qa.expectations` lu par `lireQa` (readQaSettings de
+ * src/qa-keys.ts : rogné, vide vaut absent, hors du dépôt refusé), docs/qa/expectations.md par défaut.
+ */
+function pagesDe(config, doc, cwd, lireQa) {
   if (config.pages) return config.pages;
-  const attendus = join(cwd, doc?.qa?.expectations ?? 'docs/qa/expectations.md');
+  const attendus = join(cwd, lireQa(doc?.qa, join(cwd, 'cadence.yaml'), cwd).qaExpectations ?? 'docs/qa/expectations.md');
   return existsSync(attendus) ? routesDesAttendus(readFileSync(attendus, 'utf8')).map((route) => ({ route, budget: {} })) : [];
 }
 
-/** La configuration de la commande : la clé vitesse: de cadence.yaml, --cdp par-dessus ; les pages déclarées, sinon celles du fichier d'attendus QA. */
-export async function preparer(argv, cwd) {
+/**
+ * La configuration de la commande : la clé vitesse: de cadence.yaml, --cdp par-dessus ; les pages déclarées, sinon celles du fichier d'attendus QA.
+ * `lireQa` : la lecture de la clé qa: (readQaSettings de src/qa-keys.ts, compilé dans dist/qa-keys.js).
+ */
+export async function preparer(argv, cwd, lireQa) {
   const { values } = parseArgs({ args: argv, options: { cdp: { type: 'string' }, route: { type: 'string' }, json: { type: 'boolean' }, 'sans-garder': { type: 'boolean' } } });
   const { parse } = await import('yaml');
   const y = join(cwd, 'cadence.yaml');
@@ -243,7 +249,7 @@ export async function preparer(argv, cwd) {
   if (values.cdp != null && !url(values.cdp)) throw new Refus(`--cdp : une adresse http(s) attendue, reçu « ${values.cdp} »`);
   const cdp = values.cdp ?? config.cdp;
   if (!cdp) throw new Refus('aucun point CDP : vitesse.cdp de cadence.yaml ou --cdp (ex. http://127.0.0.1:9222)');
-  const pages = pagesDe(config, doc, cwd).filter((p) => !values.route || p.route === values.route);
+  const pages = pagesDe(config, doc, cwd, lireQa).filter((p) => !values.route || p.route === values.route);
   if (!pages.length) throw new Refus(values.route ? `--route ${values.route} : page non déclarée` : 'aucune page : vitesse.pages de cadence.yaml, ou des sections ## /route dans le fichier d\'attendus QA');
   if (pages.some((p) => p.route.startsWith('/')) && !config.base) throw new Refus('vitesse.base manque : l\'adresse de l\'app à laquelle les routes sont jointes (ex. http://localhost:5173)');
   return { config: { ...config, cdp }, pages, json: !!values.json, garder: !values['sans-garder'] };
@@ -269,20 +275,30 @@ export async function mesurerTout(p, precedente, mesurer) {
 
 /**
  * `cadence vitesse` : 0 dans le budget, 1 dépassement ou régression, 3 passe partielle, 2 refus (clé absente ou fausse, aucun Chrome CDP joignable,
- * Chrome sans tête) — sans jamais lancer de navigateur. `io.fetch` et `io.WebSocket` remplacent le transport (tests) ; `io.now` date la mesure.
+ * Chrome sans tête) ou mesure impossible (Chrome perdu pendant la mesure : rien n'est jugé ni gardé) — sans jamais lancer de navigateur.
+ * `io.fetch` et `io.WebSocket` remplacent le transport (tests) ; `io.lireQa` la lecture de la clé qa: (à défaut, celle de dist/qa-keys.js) ;
+ * `io.now` date la mesure.
  */
 export async function main(argv, io) {
   const t = { fetch: io.fetch ?? globalThis.fetch, WebSocket: io.WebSocket ?? globalThis.WebSocket };
   let p, chrome;
   try {
-    p = await preparer(argv, io.cwd);
-    chrome = await joindreChrome(p.config.cdp, t.fetch);
+    const lireQa = io.lireQa ?? (await import('../dist/qa-keys.js')).readQaSettings;
+    p = await preparer(argv, io.cwd, lireQa);
+    chrome = await joindreChrome(p.config.cdp, t);
   } catch (e) {
     io.err(e instanceof Refus ? `vitesse : ${e.message}` : `vitesse : ${e.message} (${AIDE})`);
     return 2;
   }
   const precedente = lirePrecedente(io.cwd);
-  const mesure = await mesurerTout(p, precedente, (url, o) => mesurerDansOnglet(p.config.cdp, url, o, t));
+  let mesure;
+  try {
+    mesure = await mesurerTout(p, precedente, (url, o) => mesurerDansOnglet(p.config.cdp, url, o, t));
+  } catch (e) {
+    // code 2, jamais 1 : en vérification de livraison, 1 se lit « dépassement de budget »
+    io.err(`vitesse : mesure impossible : ${e instanceof Error ? e.message : String(e)} ; aucune page jugée, rien de gardé`);
+    return 2;
+  }
   const date = (io.now?.() ?? new Date()).toISOString();
   const rapport = { date, cdp: p.config.cdp, navigateur: chrome.navigateur, ...mesure, garde: p.garder };
   if (p.garder) {

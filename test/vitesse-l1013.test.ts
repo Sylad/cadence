@@ -6,7 +6,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 import {
   aGarder, BUDGET, clsDe, codeSortie, FICHIER_MESURES, formater, inpDe, juger, lcpDe, lireVitesse, main, routesDesAttendus, valeurDistincte, valeurLue,
 } from '../scripts/vitesse.mjs';
-import { jouer, mesurerPage, RESEAU_4G, type Cdp } from '../scripts/vitesse-cdp.mjs';
+import { connecter, jouer, mesurerPage, RESEAU_4G, type Cdp } from '../scripts/vitesse-cdp.mjs';
+import { readQaSettings } from '../src/qa-keys.js';
 import { validateConfig } from '../src/config-set.js';
 import { run } from '../src/cli.js';
 import { cleanupTempDirs, tempDir } from './helpers.js';
@@ -121,8 +122,11 @@ type Releve = { lcp: number[]; decalages: Array<{ valeur: number; debut: number;
 
 /** Une page simulée : ce que rend l'observateur avant puis après l'interaction, et les éléments visibles par sélecteur. */
 interface PageSimulee { avant: Releve; apres?: Releve; cibles?: Record<string, number>; navErreur?: string }
+/** Ce que la sonde « sans tête » lit dans l'onglet : agent de la page, écran et fenêtre (0 × 0 : pas d'écran). */
+interface Navigateur { agent: string; ecran: [number, number]; fenetre: [number, number] }
+const A_ECRAN: Navigateur = { agent: 'Mozilla/5.0 Chrome/131.0.0.0 Safari/537.36', ecran: [1920, 1080], fenetre: [1280, 800] };
 
-function fauxCdp(page: PageSimulee): Cdp & { appels: Appel[] } {
+function fauxCdp(page: PageSimulee, navigateur: Navigateur = A_ECRAN): Cdp & { appels: Appel[] } {
   const appels: Appel[] = [];
   let releves = 0;
   return {
@@ -132,6 +136,7 @@ function fauxCdp(page: PageSimulee): Cdp & { appels: Appel[] } {
       if (method === 'Page.navigate') return page.navErreur ? { errorText: page.navErreur } : { frameId: 'f' };
       if (method !== 'Runtime.evaluate') return {};
       const ex = String(params.expression);
+      if (ex.includes('outerWidth')) return { result: { value: navigateur } };
       if (ex.includes('__cadenceVitesse')) return { result: { value: JSON.stringify(releves++ === 0 ? page.avant : page.apres ?? page.avant) } };
       const sel = Object.keys(page.cibles ?? {}).find((s) => ex.includes(JSON.stringify(s)));
       const n = sel ? page.cibles![sel]! : 0;
@@ -184,33 +189,65 @@ describe('la mesure d\'une page par CDP (faux CDP)', () => {
   });
 });
 
+describe('la session CDP (connecter)', () => {
+  it('une fermeture de la WebSocket rejette les commandes et les attentes en cours, puis les suivantes', async () => {
+    let ws!: { emettre: (t: string, e: object) => void };
+    class Muette {
+      ecouteurs: Record<string, Array<(e: object) => void>> = {};
+      constructor() { ws = this; queueMicrotask(() => this.emettre('open', {})); }
+      addEventListener(t: string, f: (e: object) => void) { (this.ecouteurs[t] ??= []).push(f); }
+      emettre(t: string, e: object) { for (const f of this.ecouteurs[t] ?? []) f(e); }
+      send() {}
+      close() {}
+    }
+    const cdp = connecter('ws://faux/1', Muette);
+    const commande = cdp.send('Page.navigate', { url: 'http://app/' });
+    const evenement = cdp.attendre('Page.loadEventFired', 60_000);
+    await Promise.resolve();
+    await Promise.resolve();
+    ws.emettre('close', { code: 1006 });
+    await expect(commande).rejects.toThrow('WebSocket ws://faux/1 fermée (code 1006)');
+    await expect(evenement).rejects.toThrow('fermée');
+    await expect(cdp.send('Runtime.evaluate')).rejects.toThrow('fermée');
+  });
+});
+
 // ── la commande, contre un faux Chrome ──────────────────────────────────────────────────────────────────────────────────────────
 
+/** Les pannes d'un faux Chrome : `onglets` onglets ouverts avant que /json/* ne réponde plus (Chrome coupé), `coupeSur` la méthode CDP sur laquelle la WebSocket se ferme. */
+interface Pannes { onglets?: number; coupeSur?: string; navigateur?: Navigateur }
+
 /** Un faux Chrome : /json/version, /json/new, /json/close, et une WebSocket par onglet qui répond comme `fauxCdp` sur la page simulée de l'URL. */
-function fauxChrome(pages: Record<string, PageSimulee>, agent = 'Mozilla/5.0 Chrome/131.0.0.0 Safari/537.36') {
+function fauxChrome(pages: Record<string, PageSimulee>, agent = 'Mozilla/5.0 Chrome/131.0.0.0 Safari/537.36', pannes: Pannes = {}) {
   const urls: string[] = [];
+  let onglets = 0;
   const fetch = async (url: string) => {
     urls.push(url);
     if (url.endsWith('/json/version')) return { ok: true, status: 200, json: async () => ({ Browser: 'Chrome/131.0.6778.86', 'User-Agent': agent }) };
-    if (url.includes('/json/new')) return { ok: true, status: 200, json: async () => ({ id: `t${urls.length}`, webSocketDebuggerUrl: `ws://faux/${urls.length}` }) };
+    if (pannes.onglets != null && onglets >= pannes.onglets) throw new TypeError('fetch failed', { cause: new Error('connect ECONNREFUSED 127.0.0.1:9222') });
+    if (url.includes('/json/new')) { onglets++; return { ok: true, status: 200, json: async () => ({ id: `t${urls.length}`, webSocketDebuggerUrl: `ws://faux/${urls.length}` }) }; }
     return { ok: true, status: 200, json: async () => ({}) };
   };
   class FausseWs {
-    private ecouteurs: Record<string, Array<(e: { data?: string }) => void>> = {};
+    private ecouteurs: Record<string, Array<(e: { data?: string; code?: number }) => void>> = {};
     private cdp: ReturnType<typeof fauxCdp> | null = null;
+    private fermee = false;
     constructor() { queueMicrotask(() => this.emettre('open', {})); }
-    addEventListener(type: string, f: (e: { data?: string }) => void) { (this.ecouteurs[type] ??= []).push(f); }
-    private emettre(type: string, e: { data?: string }) { for (const f of this.ecouteurs[type] ?? []) f(e); }
+    addEventListener(type: string, f: (e: { data?: string; code?: number }) => void) { (this.ecouteurs[type] ??= []).push(f); }
+    private emettre(type: string, e: { data?: string; code?: number }) { for (const f of this.ecouteurs[type] ?? []) f(e); }
     send(texte: string) {
+      if (this.fermee) throw new Error('WebSocket is not open');
       const { id, method, params } = JSON.parse(texte) as { id: number; method: string; params: Record<string, unknown> };
+      // Chrome se ferme : la socket tombe sans répondre à la commande en cours
+      if (method === pannes.coupeSur) { this.fermee = true; queueMicrotask(() => this.emettre('close', { code: 1006 })); return; }
       if (method === 'Page.navigate') this.cdp = fauxCdp(pages[String(params.url)] ?? { avant: { lcp: [], decalages: [], evenements: [] }, navErreur: 'net::ERR_NAME_NOT_RESOLVED' });
-      const cdp = this.cdp ?? fauxCdp({ avant: { lcp: [], decalages: [], evenements: [] } });
+      const cdp = this.cdp ?? fauxCdp({ avant: { lcp: [], decalages: [], evenements: [] } }, pannes.navigateur);
       void cdp.send(method, params).then((result) => {
         this.emettre('message', { data: JSON.stringify({ id, result }) });
         if (method === 'Page.navigate' && !result.errorText) queueMicrotask(() => this.emettre('message', { data: JSON.stringify({ method: 'Page.loadEventFired', params: {} }) }));
       });
     }
-    close() {}
+    close() { if (!this.fermee) { this.fermee = true; queueMicrotask(() => this.emettre('close', { code: 1000 })); } }
   }
   return { fetch, WebSocket: FausseWs, urls };
 }
@@ -225,7 +262,7 @@ function projet(yaml: string, attendus?: string) {
 async function vitesse(cwd: string, chrome: Partial<ReturnType<typeof fauxChrome>>, ...argv: string[]) {
   const out: string[] = [];
   const err: string[] = [];
-  const code = await main(argv, { cwd, out: (l) => out.push(l), err: (l) => err.push(l), fetch: chrome.fetch, WebSocket: chrome.WebSocket, now: () => new Date('2026-12-02T15:00:00Z') });
+  const code = await main(argv, { cwd, out: (l) => out.push(l), err: (l) => err.push(l), fetch: chrome.fetch, WebSocket: chrome.WebSocket, lireQa: readQaSettings, now: () => new Date('2026-12-02T15:00:00Z') });
   return { code, out: out.join('\n'), err: err.join('\n') };
 }
 
@@ -295,6 +332,51 @@ describe('cadence vitesse', () => {
     expect(JSON.parse(r.out).pages.map((p: { url: string }) => p.url)).toEqual(['http://app.test/', 'http://app.test/joueurs']);
     const seule = await vitesse(dir, chrome, '--sans-garder', '--route', '/joueurs', '--json');
     expect(JSON.parse(seule.out).pages).toHaveLength(1);
+  });
+
+  it('refuse un Chrome sans tête que son agent ne trahit pas : écran ou fenêtre de 0 × 0 lus dans un onglet', async () => {
+    const sansEcran = await vitesse(projet(YAML), fauxChrome({}, undefined, { navigateur: { ...A_ECRAN, ecran: [0, 0] } }));
+    expect(sansEcran.code).toBe(2);
+    expect(sansEcran.err).toContain('tourne sans tête (écran de 0 × 0)');
+    const sansFenetre = await vitesse(projet(YAML), fauxChrome({}, undefined, { navigateur: { ...A_ECRAN, fenetre: [0, 0] } }));
+    expect(sansFenetre.err).toContain('tourne sans tête (fenêtre de 0 × 0)');
+    const agentDePage = await vitesse(projet(YAML), fauxChrome({}, undefined, { navigateur: { ...A_ECRAN, agent: 'Mozilla/5.0 HeadlessChrome/131.0.0.0' } }));
+    expect(agentDePage.err).toContain('tourne sans tête');
+    expect(sansEcran.out + sansFenetre.out + agentDePage.out).toBe('');
+  });
+
+  it('Chrome qui se coupe après /json/version : mesure impossible, code 2 (pas 1, qui se lirait en dépassement de budget)', async () => {
+    for (const onglets of [0, 1]) { // 0 : coupé avant l'onglet de la sonde ; 1 : coupé avant l'onglet de la première page
+      const dir = projet(YAML);
+      const r = await vitesse(dir, fauxChrome({ 'http://app.test/': RAPIDE, 'http://app.test/map': CARTE }, undefined, { onglets }));
+      expect(r.code).toBe(2);
+      expect(r.err).toContain('ECONNREFUSED');
+      expect(r.err).toMatch(onglets ? /mesure impossible : http:\/\/app\.test\/ : / : /aucune mesure/);
+      expect(r.out).toBe('');
+      expect(existsSync(join(dir, FICHIER_MESURES))).toBe(false);
+    }
+  });
+
+  it('WebSocket fermée pendant la mesure (Chrome fermé) : les commandes en attente échouent, code 2', async () => {
+    const r = await vitesse(projet(YAML), fauxChrome({ 'http://app.test/': RAPIDE }, undefined, { coupeSur: 'Page.navigate' }));
+    expect(r.code).toBe(2);
+    expect(r.err).toContain('mesure impossible : http://app.test/ : ');
+    expect(r.err).toContain('fermée');
+  });
+
+  it('qa.expectations est lu comme src/qa-keys.ts le lit : rogné, et vide vaut absent', async () => {
+    const base = 'vitesse:\n  cdp: http://127.0.0.1:9222\n  base: http://app.test\n  repos: 0\n';
+    const chrome = fauxChrome({ 'http://app.test/': RAPIDE, 'http://app.test/autre': RAPIDE, 'http://app.test/joueurs': RAPIDE });
+    const rogne = projet(`${base}qa:\n  expectations: "  docs/autres.md  "\n`);
+    mkdirSync(join(rogne, 'docs'), { recursive: true });
+    writeFileSync(join(rogne, 'docs/autres.md'), '## /autre\n');
+    const r1 = await vitesse(rogne, chrome, '--sans-garder', '--json');
+    expect(r1.err).toBe('');
+    expect(JSON.parse(r1.out).pages.map((p: { route: string }) => p.route)).toEqual(['/autre']);
+    const vide = projet(`${base}qa:\n  expectations: "  "\n`, '## /joueurs\n');
+    const r2 = await vitesse(vide, chrome, '--sans-garder', '--json');
+    expect(r2.err).toBe('');
+    expect(JSON.parse(r2.out).pages.map((p: { route: string }) => p.route)).toEqual(['/joueurs']);
   });
 
   it('figure dans l\'aide de cadence', async () => {

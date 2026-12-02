@@ -41,6 +41,8 @@ export function valeurLue(m: Metrique, v: number | null): string;
 export function valeurDistincte(m: Metrique, v: number, autre: number): string;
 export function formater(rapport: Rapport): string;
 export function codeSortie(rapport: Pick<Mesure, 'bilan'>): 0 | 1 | 3;
-export function preparer(argv: string[], cwd: string): Promise<Preparee>;
+/** La lecture de la clé qa: de cadence.yaml : readQaSettings de src/qa-keys.ts. */
+export type LireQa = (qa: unknown, file: string, workRoot?: string) => { qaExpectations?: string };
+export function preparer(argv: string[], cwd: string, lireQa: LireQa): Promise<Preparee>;
 export function mesurerTout(p: Preparee, precedente: Gardee | null, mesurer: (url: string, o: OptionsMesure) => Promise<Releve>): Promise<Mesure>;
-export function main(argv: string[], io: { cwd: string; out: (l: string) => void; err: (l: string) => void; fetch?: FetchLike; WebSocket?: unknown; now?: () => Date }): Promise<number>;
+export function main(argv: string[], io: { cwd: string; out: (l: string) => void; err: (l: string) => void; fetch?: FetchLike; WebSocket?: unknown; lireQa?: LireQa; now?: () => Date }): Promise<number>;

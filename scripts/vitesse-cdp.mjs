@@ -1,6 +1,7 @@
 // Mesure de vitesse en vrai Chrome (L1013, D-53) : la partie Chrome DevTools Protocol de `cadence vitesse`.
 // On se branche sur un Chrome à écran déjà lancé (`--remote-debugging-port`), déclaré par `vitesse.cdp` de cadence.yaml. Jamais de repli sur un
-// Chromium sans tête : un point CDP injoignable, ou un Chrome dont l'agent dit « HeadlessChrome », est refusé (la perf ne se juge pas en headless).
+// Chromium sans tête : un point CDP injoignable, ou un Chrome sans tête (agent « HeadlessChrome », ou écran ou fenêtre de 0 × 0 lus dans un
+// onglet), est refusé (la perf ne se juge pas en headless). Un Chrome perdu pendant la mesure lève `MesureImpossible` : rien n'est jugé.
 // Le transport (fetch, WebSocket) est passé par l'appelant : les tests jouent un faux CDP, aucun test n'exige un vrai Chrome.
 
 /**
@@ -32,6 +33,8 @@ const cause = (e) => (e instanceof Error ? (e.cause instanceof Error ? `${e.mess
 
 /** Une erreur de refus : `cadence vitesse` sort en 2 avec ce message, sans rien mesurer. */
 export class Refus extends Error {}
+/** Le Chrome perdu pendant la mesure (onglet qui ne s'ouvre plus, WebSocket fermée, commande CDP en échec) : `cadence vitesse` sort en 2, rien n'est jugé ni gardé. */
+export class MesureImpossible extends Error {}
 
 async function lireJson(fetchFn, url, init) {
   const r = await fetchFn(url, { ...init, signal: AbortSignal.timeout(5000) });
@@ -40,21 +43,59 @@ async function lireJson(fetchFn, url, init) {
 }
 
 /**
- * Le Chrome derrière `point` (`/json/version`) : `{ navigateur, agent }`. Refus (classe `Refus`) s'il ne répond pas ou s'il tourne sans tête :
- * on ne se rabat jamais sur un autre navigateur.
+ * Ce que l'onglet dit de son navigateur : l'agent de la page, l'écran et la fenêtre. Un Chrome sans tête qui masque son agent (`--user-agent`)
+ * se voit encore à un écran ou une fenêtre de 0 × 0. `navigator.webdriver` n'est pas lu : un Chrome à écran piloté par CDP ou par un outil
+ * d'automatisation l'a aussi à vrai.
  */
-export async function joindreChrome(point, fetchFn) {
+export const SONDE = '({ agent: navigator.userAgent, ecran: [screen.width, screen.height], fenetre: [window.outerWidth, window.outerHeight] })';
+
+/** La raison de juger « sans tête » ce que rend `SONDE` (et l'agent de /json/version), null pour un Chrome à écran. */
+export function sansTete(agent, n) {
+  if (/Headless/i.test(agent) || /Headless/i.test(String(n?.agent ?? ''))) return /Headless/i.test(agent) ? agent : String(n.agent);
+  const nul = (d) => !Array.isArray(d) || !(d[0] > 0 && d[1] > 0);
+  const dims = (d) => (Array.isArray(d) ? `${d[0]} × ${d[1]}` : 'inconnu');
+  if (nul(n?.ecran)) return `écran de ${dims(n?.ecran)}`;
+  if (nul(n?.fenetre)) return `fenêtre de ${dims(n?.fenetre)}`;
+  return null;
+}
+
+/** Lit `SONDE` dans un onglet neuf, fermé ensuite. */
+async function sonder(point, t) {
+  const onglet = await ouvrirOnglet(point, t.fetch);
+  const cdp = connecter(onglet.ws, t.WebSocket);
+  try {
+    return await evaluer(cdp, SONDE);
+  } finally {
+    cdp.fermer();
+    await fermerOnglet(point, onglet.id, t.fetch);
+  }
+}
+
+/**
+ * Le Chrome derrière `point` (`/json/version`, puis `SONDE` dans un onglet) : `{ navigateur, agent }`. Refus (classe `Refus`) s'il ne répond pas
+ * ou s'il tourne sans tête : on ne se rabat jamais sur un autre navigateur. `t` : le transport `{ fetch, WebSocket }`.
+ */
+export async function joindreChrome(point, t) {
   let v;
   try {
-    v = await lireJson(fetchFn, `${sansBarre(point)}/json/version`);
+    v = await lireJson(t.fetch, `${sansBarre(point)}/json/version`);
   } catch (e) {
     throw new Refus(`aucun Chrome joignable par CDP à ${point} (${cause(e)}) : lancez un Chrome à écran avec --remote-debugging-port, ou ouvrez le tunnel vers sa machine ; aucune mesure, jamais de repli sur un Chromium sans tête`);
   }
   const agent = String(v?.['User-Agent'] ?? '');
-  if (/Headless/i.test(agent) || /Headless/i.test(String(v?.Browser ?? ''))) {
-    throw new Refus(`le Chrome de ${point} tourne sans tête (${v?.Browser ?? agent}) : la vitesse ne se mesure que dans un Chrome à écran ; aucune mesure`);
+  const navigateur = String(v?.Browser ?? 'Chrome');
+  if (/Headless/i.test(navigateur)) throw new Refus(`le Chrome de ${point} tourne sans tête (${navigateur}) : la vitesse ne se mesure que dans un Chrome à écran ; aucune mesure`);
+  let n = null;
+  if (!/Headless/i.test(agent)) {
+    try {
+      n = await sonder(point, t);
+    } catch (e) {
+      throw new Refus(`le Chrome de ${point} a répondu à /json/version mais pas dans un onglet (${cause(e)}) : aucune mesure`);
+    }
   }
-  return { navigateur: String(v?.Browser ?? 'Chrome'), agent };
+  const raison = sansTete(agent, n);
+  if (raison) throw new Refus(`le Chrome de ${point} tourne sans tête (${raison}) : la vitesse ne se mesure que dans un Chrome à écran ; aucune mesure`);
+  return { navigateur, agent };
 }
 
 /** Un onglet neuf (`/json/new`, en PUT comme l'exige Chrome 111+) : `{ id, ws }`. */
@@ -69,12 +110,23 @@ export async function fermerOnglet(point, id, fetchFn) {
   try { await fetchFn(`${sansBarre(point)}/json/close/${id}`, { signal: AbortSignal.timeout(5000) }); } catch { /* déjà fermé */ }
 }
 
-/** Une session CDP sur une WebSocket : `send(méthode, params)`, `attendre(événement, ms)`, `fermer()`. */
+/**
+ * Une session CDP sur une WebSocket : `send(méthode, params)`, `attendre(événement, ms)`, `fermer()`. Une fermeture de la socket (Chrome fermé,
+ * onglet fermé) rejette les commandes et les attentes en cours, puis toutes les suivantes : rien ne pend.
+ */
 export function connecter(url, WebSocketCtor) {
   const ws = new WebSocketCtor(url);
   let n = 0;
+  let coupure = null;
   const enCours = new Map();
   const guetteurs = [];
+  const couper = (message) => {
+    if (coupure) return;
+    coupure = new Error(message);
+    for (const { ko } of enCours.values()) ko(coupure);
+    enCours.clear();
+    for (const g of guetteurs.splice(0)) g.ko(coupure);
+  };
   ws.addEventListener('message', (m) => {
     const d = JSON.parse(String(m.data));
     if (d.id && enCours.has(d.id)) {
@@ -85,16 +137,29 @@ export function connecter(url, WebSocketCtor) {
     }
     for (const g of guetteurs.filter((x) => x.evenement === d.method)) { guetteurs.splice(guetteurs.indexOf(g), 1); g.ok(d.params ?? {}); }
   });
-  const ouverte = new Promise((ok, ko) => { ws.addEventListener('open', ok); ws.addEventListener('error', () => ko(new Error(`WebSocket ${url} injoignable`))); });
+  const ouverte = new Promise((ok, ko) => {
+    ws.addEventListener('open', ok);
+    ws.addEventListener('error', () => { ko(new Error(`WebSocket ${url} injoignable`)); couper(`WebSocket ${url} en erreur`); });
+    ws.addEventListener('close', (e) => {
+      couper(`WebSocket ${url} fermée${e?.code ? ` (code ${e.code})` : ''} : Chrome ou l'onglet s'est fermé`);
+      ko(coupure);
+    });
+  });
+  ouverte.catch(() => {}); // lue par send ; sans send, une socket jamais ouverte n'est pas une promesse rejetée orpheline
   return {
     async send(method, params = {}) {
       await ouverte;
+      if (coupure) throw coupure;
       const id = ++n;
-      return new Promise((ok, ko) => { enCours.set(id, { ok, ko }); ws.send(JSON.stringify({ id, method, params })); });
+      return new Promise((ok, ko) => {
+        enCours.set(id, { ok, ko });
+        try { ws.send(JSON.stringify({ id, method, params })); } catch (e) { enCours.delete(id); ko(e); }
+      });
     },
     attendre(evenement, ms) {
+      if (coupure) return Promise.reject(coupure);
       return new Promise((ok, ko) => {
-        const g = { evenement, ok: (p) => { clearTimeout(t); ok(p); } };
+        const g = { evenement, ok: (p) => { clearTimeout(t); ok(p); }, ko: (e) => { clearTimeout(t); ko(e); } };
         const t = setTimeout(() => { guetteurs.splice(guetteurs.indexOf(g), 1); ko(new Error(`${evenement} non reçu en ${ms} ms`)); }, ms);
         guetteurs.push(g);
       });
@@ -161,8 +226,9 @@ export async function mesurerPage(cdp, url, o, pause = attendre) {
   await cdp.send('Runtime.enable');
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: OBSERVATEUR });
   const charge = cdp.attendre('Page.loadEventFired', o.charge);
+  charge.catch(() => {}); // attendue plus bas ; si la navigation lève avant (socket fermée), son rejet n'est pas orphelin
   const nav = await cdp.send('Page.navigate', { url });
-  if (nav.errorText) { charge.catch(() => {}); return { erreur: `navigation refusée : ${nav.errorText}` }; }
+  if (nav.errorText) return { erreur: `navigation refusée : ${nav.errorText}` };
   try { await charge; } catch (e) { return { erreur: `page non chargée : ${cause(e)}` }; }
   await pause(o.repos);
   const avant = JSON.parse((await evaluer(cdp, RELEVE)) ?? 'null');
@@ -173,14 +239,22 @@ export async function mesurerPage(cdp, url, o, pause = attendre) {
   return { lcp: avant.lcp, decalages: apres.decalages, evenements: apres.evenements, manques };
 }
 
-/** Ouvre un onglet, mesure, ferme l'onglet (le ralentissement est propre à l'onglet : il part avec lui). */
+/**
+ * Ouvre un onglet, mesure, ferme l'onglet (le ralentissement est propre à l'onglet : il part avec lui). Une page qui ne se charge pas est un
+ * relevé `{ erreur }` (passe partielle) ; un Chrome perdu (onglet refusé, socket fermée, commande en échec) lève `MesureImpossible`.
+ */
 export async function mesurerDansOnglet(point, url, o, t) {
-  const onglet = await ouvrirOnglet(point, t.fetch);
+  let onglet;
+  try {
+    onglet = await ouvrirOnglet(point, t.fetch);
+  } catch (e) {
+    throw new MesureImpossible(`${url} : aucun onglet ouvert par ${point} (${cause(e)})`);
+  }
   const cdp = connecter(onglet.ws, t.WebSocket);
   try {
     return await mesurerPage(cdp, url, o);
   } catch (e) {
-    return { erreur: cause(e) };
+    throw new MesureImpossible(`${url} : ${cause(e)}`);
   } finally {
     cdp.fermer();
     await fermerOnglet(point, onglet.id, t.fetch);

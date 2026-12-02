@@ -20,8 +20,11 @@ export interface Transport { fetch: FetchLike; WebSocket: unknown }
 export const RESEAU_4G: Readonly<{ offline: false; latency: number; downloadThroughput: number; uploadThroughput: number; connectionType: string }>;
 export const OBSERVATEUR: string;
 export class Refus extends Error {}
+export class MesureImpossible extends Error {}
+export const SONDE: string;
+export function sansTete(agent: string, n: { agent?: string; ecran?: number[]; fenetre?: number[] } | null): string | null;
 export function sansBarre(adresse: string): string;
-export function joindreChrome(point: string, fetchFn: FetchLike): Promise<{ navigateur: string; agent: string }>;
+export function joindreChrome(point: string, t: Transport): Promise<{ navigateur: string; agent: string }>;
 export function ouvrirOnglet(point: string, fetchFn: FetchLike): Promise<{ id: string; ws: string }>;
 export function fermerOnglet(point: string, id: string, fetchFn: FetchLike): Promise<void>;
 export function connecter(url: string, WebSocketCtor: unknown): Cdp;

@@ -5710,6 +5710,8 @@ lots:
     estimate: 1
     created: 2026-12-02
     started: 2026-12-02
+    notes:
+      - { date: 2026-12-02, text: "02-12 09 h 50 : run 20261202080350-2738032 rendu (porte qualité) — montée faite (3 commits, worktree gardé), bloquée par L586 : un lot config: true ne peut pas toucher les locks. Choix du lead : option A, lot préalable L1001, puis déclarer L994 config: true et rejouer la porte sur ses commits. Aussi L1002 (rejeu sous vitest 4.1) et L1003 (« lourds » sautés sous vitest 3 ?)." }
   - id: L995
     title: "Banc, suite de L992 (décision de Sylvain du 02-12 à 8 h : publier la 3.0.0, corriger la règle après) : un bruit ≥ 2 aux étapes à brief identique ne doit écarter QUE ces étapes, jamais rendre indicatif le temps des étapes à briefs différents (aujourd'hui verdict.ts:47-51 neutralise tout le temps total ; 2 vrais écarts cachés sur 17 rapports réels : 01-12 r1 2,70×, 22-11 11:30 r2 1,78× ; tmp/lead/revue-L992.md). Corriger aussi « comme au banc » dans docs/v2/banc.md et changelog.d/L992.md, et --rejuger qui lit la valeur d'une autre option comme un rapport (cli.ts:41). Mesure : rejugement des 17 rapports, ces 2 cas redeviennent rouges sur le temps."
     status: done
@@ -5742,6 +5744,21 @@ lots:
     title: "Test instable sous charge : test/qualite-l477.test.ts R6 (« gros.ts coupé en gros.ts et a2.ts ») rouge à la porte du plan le 02-12 à 09 h 30, charge de Big-Blue 41-63 (4 runs), vert seul en 11 s. Il a bloqué le push d'un commit de plan seul. Attendu : marge de temps adaptée ou test rejoué (porte.testReplay) ; mesure : la porte passe 3 fois sous la même charge"
     status: todo
     estimate: 1
+    created: 2026-12-02
+  - id: L1001
+    title: "Lot de config qui monte un outil : la règle L586 (lot-de-config.mjs) accepte package.json et package-lock.json (racine et sous-dossier) dans un lot config: true, et les refuse toujours dans un lot de code. Vécu 02-12 : L994 (vitest 4, sonarjs 4) bloqué — ni lot de config seul ni lot de code seul ne peuvent monter un outil. Mesure : test L586 (lock accepté en config, refusé en code) ; porte de L994 verte sur ses 3 commits sans changement."
+    status: todo
+    estimate: 1
+    created: 2026-12-02
+  - id: L1002
+    title: "Rejeu des rouges sous vitest ≥ 4.1 : le reporter « agent » (AI_AGENT, CLAUDECODE posés dans cadence run) n'écrit pas de ligne pour un fichier vert, donc rejeu-rouges.mjs / replayRanFile ne prouve jamais un vert. Vécu 02-12 (L994, it.fails dans v2/test/run-rejeu-seul-l842.test.ts). Mesure : un test sensible à la charge rejoué vert seul est reconnu vert sous vitest 4.1 ; l'it.fails passe en it."
+    status: todo
+    estimate: 0.5
+    created: 2026-12-02
+  - id: L1003
+    title: "Vérifier si la porte de main a sauté les 16 fichiers du projet vitest « lourds » depuis L870 (vitest 3, vitest.workspace.ts : la suite d'avant la montée compte 554 fichiers, tous « principal »). Vécu 02-12 (rapport du run L994). Mesure : nombre de fichiers joués par la porte = nombre de fichiers de test déclarés, contrôlé par un test."
+    status: todo
+    estimate: 0.25
     created: 2026-12-02
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }

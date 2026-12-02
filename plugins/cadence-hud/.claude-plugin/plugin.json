@@ -1,6 +1,6 @@
 {
   "name": "cadence-hud",
-  "version": "0.8.6",
+  "version": "0.8.7",
   "author": { "name": "Sylvain Ladoire" },
   "description": "Bande au-dessus du prompt : contexte, fenêtres 5 h / 7 j, coût, consommation par modèle, agents et commandes de la session, runs cadence run en cours et créneaux libres",
   "types": "./types/index.d.ts"

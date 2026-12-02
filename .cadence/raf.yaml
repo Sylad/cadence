@@ -5745,6 +5745,8 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-02
+    notes:
+      - { date: 2026-12-02, text: "02-12 10 h 31 : revue de code de dark-blue/L999 48708451 conforme (5 mineurs : faux positifs des commentaires sous --strict, isTestFile en double avec docsync, docs/raf.md sans --strict), tmp/lead/revue-L999.md — à intégrer après L1001 puis raf review à re-noter sur le sha intégré" }
   - id: L1000
     title: "Test instable sous charge : test/qualite-l477.test.ts R6 (« gros.ts coupé en gros.ts et a2.ts ») rouge à la porte du plan le 02-12 à 09 h 30, charge de Big-Blue 41-63 (4 runs), vert seul en 11 s. Il a bloqué le push d'un commit de plan seul. Attendu : marge de temps adaptée ou test rejoué (porte.testReplay) ; mesure : la porte passe 3 fois sous la même charge"
     status: todo
@@ -5763,6 +5765,11 @@ lots:
     created: 2026-12-02
   - id: L1003
     title: "Vérifier si la porte de main a sauté les 16 fichiers du projet vitest « lourds » depuis L870 (vitest 3, vitest.workspace.ts : la suite d'avant la montée compte 554 fichiers, tous « principal »). Vécu 02-12 (rapport du run L994). Mesure : nombre de fichiers joués par la porte = nombre de fichiers de test déclarés, contrôlé par un test."
+    status: todo
+    estimate: 0.25
+    created: 2026-12-02
+  - id: L1004
+    title: "migrate --strict : ignorer les lignes de commentaire quand il cherche les tests qui lisent orchestrate (faux positifs), et isTestFile partagé avec docsync au lieu d'être en double ; docs/raf.md documente --strict (suite de L999, revue du 02-12 tmp/lead/revue-L999.md)"
     status: todo
     estimate: 0.25
     created: 2026-12-02

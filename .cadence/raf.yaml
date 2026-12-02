@@ -4890,6 +4890,9 @@ lots:
       - { date: 2026-11-26, text: "26-11 11 h 26 : maquette A (chaîne 6 étapes + « À toi ») VALIDÉE par Sylvain (« Validée, code-la »). Pièces : ~/projects/developpeur/maquettes/cadence-L888/maquette-A.html et criteres.md (A1-A9, écrits par le lead d'après la maquette). Code : plugins/cadence-hud, pane ouvert par /hud panneau, réutilise cycle.ts (L413) et decisions.ts (L412). À lancer en cadence run --complet dès la fin du banc complet (aucun run dans cadence pendant un banc). B et C : lots suivants." }
       - { date: 2026-12-02, text: "02-12 16 h 45 — partie A lancée sur dark-blue (6 jours de retard : oubli du lead après le banc) ; pièces maquette-A.html et criteres.md" }
     started: 2026-12-02
+    review: { date: 2026-12-02, verdict: "conforme après 1 correction — majeur src/lead.ts:426 : QA_KO attrape « 0 bloquant » ; 2 mineurs (décisions du registre absentes de A2, lecture du banc en échec affichée « Rien ne bloque ») ; capture réelle du panneau non faite", commit: 4fc1d9a5ad61d657abed66f377fc11c5e4b9de91 }
+    tasks:
+      - { id: t1, title: "QA rouge à tort : « 0 bloquant » et « aucun bloquant » doivent rester verts (src/lead.ts:426) ; lecture du banc en échec ≠ « Rien ne bloque » (A8)", status: todo }
   - id: L889
     title: "Panneau cadence, partie B : onglet registre — demandes ouvertes par projet, leur lot et leur preuve (D-37). Maquette d'abord, validée par Sylvain avant le code (L875). Mesure : Sylvain ne demande plus « où en est D-n »."
     status: todo
@@ -5932,6 +5935,8 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-02
+    notes:
+      - { date: 2026-12-02, text: "02-12 18 h — D-59 (Sylvain) : la disponibilité des machines (charge, température, Big-Blue comprise) décide chaque lancement ; le plafond fixe n'est plus qu'un garde-fou" }
   - id: L1023
     title: "Copie du run à jour des dépendances (étude L1019 § 6, 13 passes : 9 node_modules, 2 dist/, 2 .termes-prives) : npm ci dans le worktree quand le verrou diffère de celui de l'installation, et fichiers ignorés nommés de L789 ; mesure : zéro porte rouge pour fichier absent ou rapport JSON illisible"
     status: todo

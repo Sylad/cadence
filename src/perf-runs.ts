@@ -21,7 +21,8 @@ interface RunState {
   correction_revue?: boolean;
   /** La revue non conforme du plan au lancement d'un run de correction (L726) : son verdict est le constat de la passe `revue`. */
   revue?: { verdict?: string };
-  corrections?: unknown[];
+  /** Chaque correction après porte rouge ; `commits` : ce que ses sessions ont commité (L842), absent d'une correction d'avant. */
+  corrections?: { commits?: unknown }[];
   passes?: { quoi?: string; modele?: string; raison?: string }[];
   modele_raison?: string;
   /** Chaque porte jouée, son issue et sa durée (L838), lues par `cadence inspect`. */
@@ -142,8 +143,10 @@ const runStep = (s: RunState, n: number): CostedStep => ({
  * (des tests rouges, comme la passe fix d'une porte rouge des vagues).
  */
 function runPasses(s: RunState, project: string, lot: string, visible: boolean): JournalPass[] {
-  const pass = (k: string, findings: string[] = []): JournalPass => ({ key: `${RUN_PASS}${s.id}/${k}`, project, lot, visible, findings, commits: [], ...(s.fin ? { fixEnded: s.fin } : {}), ...(findings.length ? { reviewKind: 'review' } : {}) });
-  const gates = Array.isArray(s.corrections) ? s.corrections.map((_, i) => pass(`porte-${i + 1}`)) : [];
+  const pass = (k: string, findings: string[] = [], commits: string[] = []): JournalPass => ({ key: `${RUN_PASS}${s.id}/${k}`, project, lot, visible, findings, commits, ...(s.fin ? { fixEnded: s.fin } : {}), ...(findings.length ? { reviewKind: 'review' } : {}) });
+  // L1019 : les commits d'une correction de porte sont ceux que L842 compte ; sans compte (correction d'avant L842), la passe est non mesurée, jamais « sans commit »
+  const gate = (c: { commits?: unknown }, i: number): JournalPass => (typeof c?.commits === 'number' ? pass(`porte-${i + 1}`, [], c.commits > 0 ? [`${c.commits} commit(s) de la correction (L842)`] : []) : { ...pass(`porte-${i + 1}`), nonMesure: true });
+  const gates = Array.isArray(s.corrections) ? s.corrections.map(gate) : [];
   const verdict = typeof s.revue?.verdict === 'string' && s.revue.verdict.trim() ? [s.revue.verdict.trim()] : [];
   return [...(s.correction_revue ? [pass('revue', verdict)] : []), ...gates];
 }

@@ -2,15 +2,20 @@
 
 import type { FixPass } from './corrections.js';
 
-/** Passes lancées sur des tests rouges (sans constat de revue) et, parmi elles, celles terminées sans commit : la session a rendu sa passe sans changer le code. */
+/**
+ * Passes lancées sur des tests rouges (sans constat de revue) et, parmi elles, celles terminées sans commit : la session a rendu sa passe sans changer le code.
+ * L1019 : une passe sans compte de commits (correction de porte d'avant L842) est `nonMesurees`, hors de `sansCode` ; la clé n'apparaît que s'il y en a.
+ */
 interface TestsSansCode {
   passes: number;
   sansCode: number;
+  nonMesurees?: number;
 }
 
 export function testsSansCode(passes: FixPass[]): TestsSansCode {
   const onTests = passes.filter((p) => p.findings.length === 0);
-  return { passes: onTests.length, sansCode: onTests.filter((p) => p.commits.length === 0).length };
+  const nonMesurees = onTests.filter((p) => p.nonMesure).length;
+  return { passes: onTests.length, sansCode: onTests.filter((p) => !p.nonMesure && p.commits.length === 0).length, ...(nonMesurees ? { nonMesurees } : {}) };
 }
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n < 2 ? one : many}`;
@@ -18,5 +23,9 @@ const plural = (n: number, one: string, many: string): string => `${n} ${n < 2 ?
 /** La ligne du rapport lisible, vide sans passe de ce genre. À part de `renderReport` : le relevé de référence du 10-10 reproduit ce rapport mot pour mot. */
 export function renderTestsSansCode(t: TestsSansCode): string[] {
   if (t.passes === 0) return [];
-  return [`${plural(t.passes, 'passe lancée', 'passes lancées')} sur des tests, ${plural(t.sansCode, 'terminée', 'terminées')} sans changement de code (${Math.round((100 * t.sansCode) / t.passes)} %, passes sans commit).`, ''];
+  const lancees = plural(t.passes, 'passe lancée', 'passes lancées');
+  if (!t.nonMesurees) return [`${lancees} sur des tests, ${plural(t.sansCode, 'terminée', 'terminées')} sans changement de code (${Math.round((100 * t.sansCode) / t.passes)} %, passes sans commit).`, ''];
+  const mesurees = t.passes - t.nonMesurees;
+  const part = mesurees ? `${plural(t.sansCode, 'terminée', 'terminées')} sans changement de code sur ${plural(mesurees, 'mesurée', 'mesurées')} (${Math.round((100 * t.sansCode) / mesurees)} %, passes sans commit)` : 'aucune mesurée';
+  return [`${lancees} sur des tests, ${part} ; ${plural(t.nonMesurees, 'non mesurée', 'non mesurées')} (corrections d'avant L842, sans compte de commits).`, ''];
 }

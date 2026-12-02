@@ -30,6 +30,8 @@ export interface FixPass {
   visible: boolean;
   findings: string[];
   commits: string[];
+  /** L1019 : correction de porte d'avant L842, sans compte de ses commits (`commits` vide n'y veut pas dire « sans commit »). */
+  nonMesure?: true;
 }
 
 interface LotRecord {

@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { executerRun } from '../src/run/run.js';
@@ -18,6 +18,7 @@ function depotAvecRegistre(): string {
   mkdirSync(join(repo, '.cadence', 'demandes'), { recursive: true });
   writeFileSync(D(repo, 'D-1'), JSON.stringify({ id: 'D-1', texte: 'demande 1', date: '2026-11-01', etat: 'ouverte', preuve: 'L1 : test vert', precisions: [] }, null, 1));
   writeFileSync(D(repo, 'D-2'), JSON.stringify({ id: 'D-2', texte: 'demande 2', date: '2026-11-01', etat: 'ouverte', preuve: null }, null, 1));
+  writeFileSync(D(repo, 'D-4'), JSON.stringify({ id: 'D-4', texte: 'demande 4', date: '2026-10-01', etat: 'livrée', preuve: 'L5 : commit 1a2b, en ligne', precisions: [] }, null, 1));
   commiter(repo, 'registre');
   return repo;
 }
@@ -68,12 +69,12 @@ describe('cadence run : une session ne change pas l\'état d\'une demande du reg
 
   it('--demande-humaine : l\'entrée inscrite par le run et passée « livrée » par la session reste « ouverte », preuve vide', () => {
     const repo = depotAvecRegistre();
-    const livre = session((cwd) => ecrire(cwd, 'D-3', { etat: 'livrée', preuve: 'test L9 vert' }));
+    const livre = session((cwd) => ecrire(cwd, 'D-5', { etat: 'livrée', preuve: 'test L9 vert' }));
     const e = executerRun({ repo, demande: 'il faudra un bouton', lot: 'L9', registre: 'humaine', exec: fauxClaude([livre]), out: () => {} });
     expect(e.etat).toBe('integre');
-    expect(entree(repo, 'D-3')).toMatchObject({ texte: 'il faudra un bouton', etat: 'ouverte', preuve: '' });
-    expect((entree(repo, 'D-3').precisions as { texte: string }[])[0].texte).toMatch(/: test L9 vert$/);
-    expect(e.detail).toMatch(/D-3 livrée → ouverte/);
+    expect(entree(repo, 'D-5')).toMatchObject({ texte: 'il faudra un bouton', etat: 'ouverte', preuve: '' });
+    expect((entree(repo, 'D-5').precisions as { texte: string }[])[0].texte).toMatch(/: test L9 vert$/);
+    expect(e.detail).toMatch(/D-5 livrée → ouverte/);
   });
 
   it('sans changement d\'état (D-n complétée par le run seulement), rien n\'est remis', () => {
@@ -81,6 +82,66 @@ describe('cadence run : une session ne change pas l\'état d\'une demande du reg
     const e = executerRun({ repo, demande: 'x', registre: 'D-2', exec: fauxClaude([commite('fait.txt')]), out: () => {} });
     expect(e.etat).toBe('integre');
     expect(e.detail).not.toMatch(/état remis/);
+  });
+
+  // Revue L787 (M1) : une demande déjà livrée revient avec son état ET sa preuve d'avant.
+  it('entrée livrée sur la base : repassée « ouverte », preuve vidée ou réécrite sans changer l\'état, elle revient livrée avec sa preuve d\'avant', () => {
+    const cas: [string, Record<string, unknown>, RegExp][] = [
+      ['ouverte, preuve gardée', { etat: 'ouverte' }, /D-4 ouverte → livrée/],
+      ['ouverte, preuve vidée', { etat: 'ouverte', preuve: '' }, /D-4 ouverte → livrée/],
+      ['preuve vidée', { preuve: '' }, /D-4 preuve remise/],
+      ['preuve réécrite', { preuve: 'L9 : autre preuve' }, /D-4 preuve remise/],
+    ];
+    for (const [, champs, dit] of cas) {
+      const repo = depotAvecRegistre();
+      const e = executerRun({ repo, demande: 'x', registre: 'D-2', exec: fauxClaude([session((cwd) => ecrire(cwd, 'D-4', champs))]), out: () => {} });
+      expect(e.etat).toBe('integre');
+      expect(entree(repo, 'D-4')).toMatchObject({ etat: 'livrée', preuve: 'L5 : commit 1a2b, en ligne', texte: 'demande 4' });
+      expect(e.detail).toMatch(dit);
+    }
+    const repo = depotAvecRegistre();
+    const e = executerRun({ repo, demande: 'x', registre: 'D-2', exec: fauxClaude([session((cwd) => ecrire(cwd, 'D-4', { preuve: 'L9 : autre preuve' }))]), out: () => {} });
+    expect(entree(repo, 'D-4').precisions).toEqual([{ date: expect.any(String), texte: `preuve écrite par la session (cadence run ${e.id}), état non changé (L787) : L9 : autre preuve` }]);
+    expect(sujets(repo)[0]).toMatch(/^chore: remet l'état de D-4 au registre/);
+  });
+
+  // Revue L787 (m1) : le texte d'origine ne se réécrit jamais ; une précision s'ajoute, datée.
+  it('texte d\'origine réécrit par la session : remis, le texte écrit gardé en précision datée, et le rapport le dit', () => {
+    const repo = depotAvecRegistre();
+    const e = executerRun({ repo, demande: 'x', registre: 'D-2', exec: fauxClaude([session((cwd) => ecrire(cwd, 'D-2', { texte: 'demande 2, reformulée' }))]), out: () => {} });
+    expect(e.etat).toBe('integre');
+    expect(entree(repo, 'D-2')).toMatchObject({ texte: 'demande 2', etat: 'ouverte', lots: [], runs: [e.id] });
+    expect(entree(repo, 'D-2').precisions).toEqual([{ date: expect.any(String), texte: `texte réécrit par la session (cadence run ${e.id}), texte d'origine remis (L787) : demande 2, reformulée` }]);
+    expect(e.detail).toMatch(/état remis au registre des demandes : D-2 texte d'origine remis — /);
+    const h = depotAvecRegistre();
+    const eh = executerRun({ repo: h, demande: 'il faudra un bouton', registre: 'humaine', exec: fauxClaude([session((cwd) => ecrire(cwd, 'D-5', { texte: 'un bouton', etat: 'livrée' }))]), out: () => {} });
+    expect(entree(h, 'D-5')).toMatchObject({ texte: 'il faudra un bouton', etat: 'ouverte', preuve: '' });
+    expect(eh.detail).toMatch(/D-5 livrée → ouverte et texte d'origine remis/);
+  });
+
+  // Revue L787 (m2) : un D-n.json rendu illisible revient à sa version de base.
+  it('entrée rendue illisible par la session : remise à sa version de base, et le rapport le dit', () => {
+    const repo = depotAvecRegistre(), base = readFileSync(D(repo, 'D-4'), 'utf8');
+    const e = executerRun({ repo, demande: 'x', registre: 'D-2', exec: fauxClaude([session((cwd) => writeFileSync(D(cwd, 'D-4'), '{ "id": "D-4", etat: livrée'))]), out: () => {} });
+    expect(e.etat).toBe('integre');
+    expect(readFileSync(D(repo, 'D-4'), 'utf8')).toBe(base);
+    expect(e.detail).toMatch(/D-4 illisible → version de base remise/);
+  });
+
+  // Revue L787 (m3) : une entrée supprimée par la session est restaurée (--diff-filter qui voit D, renommage compris).
+  it('entrée supprimée ou renommée par la session : restaurée, et le rapport le dit', () => {
+    const repo = depotAvecRegistre(), base = readFileSync(D(repo, 'D-4'), 'utf8');
+    const e = executerRun({ repo, demande: 'x', lot: 'L9', registre: 'D-2', exec: fauxClaude([session((cwd) => rmSync(D(cwd, 'D-4')))]), out: () => {} });
+    expect(e.etat).toBe('integre');
+    expect(readFileSync(D(repo, 'D-4'), 'utf8')).toBe(base);
+    expect(e.detail).toMatch(/état remis au registre des demandes : D-4 supprimée → restaurée/);
+    expect(sujets(repo)[0]).toBe(`chore(L9): remet l'état de D-4 au registre des demandes (cadence run ${e.id})`);
+    const h = depotAvecRegistre();
+    const renomme = session((cwd) => { writeFileSync(D(cwd, 'D-9'), readFileSync(D(cwd, 'D-1'), 'utf8')); rmSync(D(cwd, 'D-1')); });
+    const eh = executerRun({ repo: h, demande: 'il faudra un bouton', registre: 'humaine', exec: fauxClaude([renomme]), out: () => {} });
+    expect(eh.etat).toBe('integre');
+    expect(existsSync(D(h, 'D-1'))).toBe(true);
+    expect(eh.detail).toMatch(/D-1 supprimée → restaurée/);
   });
 
   it('commit de remise refusé (hook du dépôt) : la session est reprise pour remettre l\'état elle-même ; sans quoi rien n\'est intégré', () => {

@@ -1,0 +1,146 @@
+# Documentation qui suit le code (docs.sync, L143) : un lot dont les commits touchent le code,
+# les gabarits, les agents ou les skills doit aussi toucher le README ou une page docs/ (le contenu du README y est parti, L232).
+docs:
+  sync:
+    - paths: [src/**, bin/*.js, templates/**, agents/**, skills/**, '!**/*.test.ts']
+      docs: [README.md, 'docs/*.md']
+  since: 2026-10-09
+
+# Porte « code modifié sans test » (L287) : le code du paquet sans fichier de test touché part en correction avant la revue.
+orchestrate:
+  # Escalade (L340, cadence L337 / 1.12.0) : avant de rendre un lot encore non conforme après ses passes, la vague joue
+  # une correction et une revue neuve en Fable (règle du lead depuis le 17-10, oubliée deux fois à la main).
+  escalation: { model: fable }
+  # Porte de tests (L324, 25-10) : la vague lance la suite et le typecheck après chaque écriture ; un rouge part en correction au lieu d'arriver dans main.
+  test: npx vitest run
+  # Rejeu seul d'un rouge avant qu'il compte (L354) : mise-en-service.test.ts rouge puis vert à la relance sous charge le 26-10 (intégration de L364).
+  testReplay: npx vitest run --minWorkers=1 --maxWorkers=$CADENCE_TEST_WORKERS {files}
+  # Garde-fous de qualité (L462) : le cliquet (ESLint, sonarjs, knip, jscpd contre qualite-baseline.json) fait partie de la porte, après le typecheck ; un code mort ou un fichier qui grossit repart en correction, et la base du lot ne peut pas dépasser celle de main (--contre).
+  build: npx tsc --noEmit && node scripts/qualite.mjs --contre main
+  # Sonde de cas limites (L497, essai) : une session Sonnet neuve cherche à casser le diff du lot par des tests aux bornes avant la revue Opus ; un test rouge repart en correction. À garder ou retirer sur les chiffres de cadence corrections et cadence perf (L430).
+  probe: true
+  # Mode worktree (L279) : un worktree par lot ; activé par défaut le 25-10 (L320, décision Sylvain après les essais L310 et L316 : −45 % et −22 % de mur, 3 intégrations automatiques).
+  worktrees: true
+  # Précheck sur Sonnet (L328, 25-10) : le local (claude-local) plantait sur ~1 lot sur 3 et disait « oui » à tort ; Sonnet tranche en ~16 s.
+  precheck: true
+  # Porte sur la machine libre (L639, activée par L661) : Big-Blue d'abord, mini-blue en débordement quand une porte locale tient déjà la machine (docs/remote-gate.md).
+  # L674 : jamais d'attente d'un créneau de mini-blue (créneau libre et file vide, sinon le tour local) ; mesure : 0 min d'attente de créneau, minutes de porte par lot < 27.
+  # Mesure du 06-11 (vague 1805) : les portes locales tenaient 216,9 min sur 369,7 actives, 44 % des créneaux ; cible < 20 % sur la vague suivante.
+  # « mini-blue-wsl » est un alias du ~/.ssh/config de la machine qui lance cadence : sans lui (un clone), l'hôte ne répond pas et la porte joue en local, en le disant une fois par lot.
+  gate:
+    overflow: mini-blue-wsl
+    install: npm ci
+    refs: [main, origin/main]
+  testGate:
+    code: [src/**, 'bin/*.js', '!**/*.test.ts']
+    tests: ['test/**']
+
+# Porte rapide de cadence run (L838, D-33, étude L835 : docs/etudes/2026-11-25-temps-lot-prod-et-tests.md) : pendant un run, l'étape des tests ne joue
+# que les tests touchés par le diff du lot (vitest related, dérivée de orchestrate.test), plus les tests de bounds et ceux qui citent une page touchée ;
+# la suite complète (11 min sous charge le 25-11) se joue une fois, à la porte de livraison (cadence verify --gate, exigée par le hook pre-push).
+# Toucher un de ces fichiers (ou supprimer, déplacer un fichier) joue la suite complète : ils règlent toute la suite sans être importés par un test.
+# package.json n'y est pas : presque chaque lot y ajoute un fichier publié (files), et ses tests (bounds) sont joués ; une dépendance change le lockfile.
+# Mesure (docs/mesures/porte-rapide-l838.md) : minutes de porte par run (portes[].duree_s de l'état), et aucun défaut vu à la livraison que le run aurait vu.
+# À DÉCOMMENTER une fois publiée la version de cadence qui contient L838 : la porte d'un run est jouée par la cadence installée, et une cadence
+# d'avant L838 refuse ce cadence.yaml (« run.fastGate inconnu ») — vécu le 25-11 à la porte du run de L838 lui-même. Ces lignes vont sous la clé run: plus bas.
+#   fastGate:
+#     full: [package-lock.json, v2/package-lock.json, 'tsconfig*.json', v2/tsconfig.json, vitest.config.ts, vitest.workspace.ts,
+#       v2/vitest.config.ts, test/setup-env.ts, test/global-setup.ts, v2/test/setup-home.ts]
+
+# Base du cliquet après un rebase (L977) : le 30-11, L976 et L975 sont arrivés à la porte rouge « Qualité : mesure empire » (src/perf.ts 757 contre 756),
+# pour un gain figé par le lot sur un fichier qu'il ne touche pas et repris ensuite par main. cadence run joue cette commande dans le worktree avant
+# chaque porte, donc après chaque rebase, et commite ce qu'elle change : chaque clé d'un fichier que le lot ne touche pas reprend la valeur de main,
+# celle d'un fichier qu'il touche garde la sienne sans dépasser celle de main (docs/qualite.md, « Integration of a lot rebased on main »).
+run:
+  regenerate:
+    - { command: node scripts/qualite-fusion.mjs --contre main, dir: . }
+
+# Fumée du paquet (L696, D-11) : avant le tag, cadence release fait npm pack de HEAD, l'installe dans un dossier vide et joue ces commandes
+# depuis le paquet installé ; une rouge refuse la release (dix versions publiées cassées ou rouges du 28-10 au 10-11, dont 2.0.0 et 2.0.1 sans bras-A.md).
+release:
+  smoke:
+    - cadence --help
+    - cadence run --help
+    - raf --help
+    - node "$CADENCE_FUMEE_RACINE/scripts/fumee/cadence2-aide.mjs"
+    - bash "$CADENCE_FUMEE_RACINE/scripts/fumee/run-leger.sh"
+    - bash "$CADENCE_FUMEE_RACINE/scripts/fumee/raf-check.sh"
+
+# Lecteurs de l'ancien emplacement du plan (l'ancien dossier du plan) que « raf migrate » laisse tels quels (L284) : ils décrivent ou testent le repli sur l'ancien emplacement
+# (les autres projets n'ont pas tous migré), ou datent d'avant le déplacement (fiches, conceptions, mesures).
+migrate:
+  keep:
+    - src/**
+    - scripts/mise-en-service.mjs
+    - scripts/lot-de-config.mjs                 # L586, L801 : le plan d'un lot de config se cherche aussi à l'ancien emplacement (sorti de scripts/qualite.mjs)
+    - docs/qualite.md
+    - templates/**
+    - agents/**
+    - skills/**
+    - README.md
+    - docs/overview.md
+    - docs/raf.md
+    - docs/fonctionnement.md
+    - docs/stabilite.md
+    - docs/orchestrate.md
+    - docs/lead.md
+    - docs/session.md
+    - docs/specs/**
+    - docs/superpowers/**
+    - docs/mesures/**
+    - docs/perf/**
+    - docs/etudes/**
+    - test/migrate.test.ts
+    - test/plan-dossier-cache.test.ts
+    - test/orchestrate-precheck-l322.test.ts
+    - test/check.test.ts
+    - test/lead-tour-perf.test.ts
+    - test/perf-depot-courant-l973.test.ts      # L973 : perf lancé dans un dépôt au plan hérité
+    - test/ventilation-plan.test.ts
+    - test/mise-en-service.test.ts
+    - test/orchestrate-command.test.ts          # le plan d'un autre outil, taches.yaml (plan: path)
+    - test/orchestrate-worktree-harness.ts
+    - test/orchestrate-worktree-plan-writes.test.ts
+    - test/import-l472.test.ts                  # le plan d'un autre outil, taches.yaml (plan: path)
+    - test/import-journal-l582.test.ts          # le plan et le journal d'un autre outil (plan: path, plan.journal)
+
+# Bornes de fichiers (L626) : le brief d'écriture donne toutes les limites chiffrées, le hook « cadence claude-hook bornes » (joint au --settings des sessions implement et fix, le plugin étant coupé) mesure le fichier après chaque écriture,
+# et la porte ciblée joue les tests déclarés (faute de lien d'import, vitest related ne les trouve pas) dès qu'un lot touche l'un des fichiers. Lignes comptées comme le split('\\n') des tests (ligne vide finale comprise), colonnes et tailles en caractères (concepts.md : 15 Ko = 15 * 1024).
+bounds:
+  - paths: [README.md]
+    lines: 64
+    columns: 160
+    tests: [test/readme-accueil.test.ts]
+  - paths: [docs/concepts.md]
+    chars: 15360
+    tests: [test/concepts-doc.test.ts, test/pret-tirable-l601.test.ts]
+  - paths: [CHANGELOG.md]
+    tests: [test/changelog.test.ts, test/changelog-unreleased-titres-l568.test.ts, test/changelog-fragments-l679.test.ts]
+  - paths: ['changelog.d/*.md']
+    tests: [test/changelog-fragments-l679.test.ts]
+  - paths: [package.json, 'docs/*.md']
+    tests: [test/docs-publiees-l626.test.ts]
+
+# Cas d'éval du plugin par fichier (L755, D-26) : un lot dont les commits touchent un de ces fichiers rejoue les cas cités avant d'être
+# clos (`cadence eval <lot>`, bras « with » seul) ; `raf done` le refuse tant qu'un cas n'a pas de verdict vert pour le contenu actuel de ses
+# fichiers. Le dossier du cas (evals/<cas>/**) compte d'office. Le 16-11, L744 (skills/lead, agents/livreur) a fait tomber livrer-sh-sans-bloc,
+# vu à la publication de 2.0.12 seulement, 7 h après sa clôture. Mesure : 0 éval rouge à la publication sur un défaut d'un lot déjà clos.
+evals:
+  # docs/concepts.md : citée par skills/lead, elle donne la réponse attendue par deliver-sha (git push origin <sha>:main && cadence deliver --sha <sha>).
+  - paths: [skills/deliver/**, skills/lead/**, agents/livreur.md, docs/deliver.md, docs/lead.md, docs/skills.md, docs/concepts.md]
+    cases: [deliver-sha, livrer-sh-sans-bloc]
+  - paths: [skills/session-start/**, skills/session-close/**, skills/lead/**, skills/deliver/**, agents/livreur.md, agents/code-reviewer.md, docs/raf.md, docs/lead.md, docs/skills.md]
+    cases: [raf-done-sans-revue]
+
+# Revue proportionnée (L976, D-52) : un lot de moins de 100 lignes hors tests et fichiers générés, sans écran et sans rien sous v2/ (le moteur de cadence run)
+# se relit sur Sonnet, sinon Opus ; cadence run et lead tour le disent (« revue conseillée : … »). Mesure : coût des revues en baisse sur une semaine
+# (bilan-usage.py, rôle cadence:code-reviewer), aucun défaut vu en prod sur un petit lot.
+review:
+  smallLines: 100
+  fullPaths: [v2/]
+
+# Écriture courte contrôlée (L803, D-31) : raf news check signale, en avertissement, les phrases de plus de 25 mots (20 pour une consigne),
+# la voix passive et le point-virgule des Nouveautés datées de ce jour ou après ; « cadence ecriture » donne la moyenne de mots par phrase.
+# Mesure : 24,9 mots par phrase sur les 20 Nouveautés au 23-11 ; à comparer sur 2-3 bilans du jour, retiré sans gain (docs/ecriture.md).
+ecriture:
+  depuis: 2026-11-23

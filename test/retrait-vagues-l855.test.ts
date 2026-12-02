@@ -237,7 +237,7 @@ describe('clé porte: (L855, Q5) : l\'ancien nom se lit, une clé inconnue avert
 
 describe('cadence migrate : orchestrate: renommée porte:, clés de vague retirées, commentaires gardés (L855)', () => {
   it('le cadence.yaml de cadence : renommé, ses 5 clés de vague retirées avec leurs commentaires, la porte relue identique, le reste du texte intact', () => {
-    const avant = lire('cadence.yaml');
+    const avant = lire('test/fixtures/cadence-yaml-avant-migration-3.0.0.yaml'); // copie figée du cadence.yaml de cadence avant sa migration (L1012)
     const m = migrerPorte(avant);
     expect(m.refus).toBeUndefined();
     expect(m.renommee).toBe(true);

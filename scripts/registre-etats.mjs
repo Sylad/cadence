@@ -52,7 +52,7 @@ function remettreUne(wt, f, statut, depuis, e) {
   if (!apres && avant.status === 0) return restaurer(wt, f, avant.stdout, statut === 'D' ? `${id} supprimée → restaurée` : `${id} illisible → version de base remise`);
   // revue L787-r2 (n2) : l'entrée neuve du run, sans version de base, est réécrite depuis la demande que le run garde dans son état
   if (!apres) return statut !== 'D' && id === idDuRun(wt, e) ? restaurer(wt, f, `${JSON.stringify(inscrite(id, e), null, 1)}\n`, `${id} illisible → réécrite depuis la demande du run`) : null;
-  const vieux = avant.status === 0 ? lireJson(avant.stdout) : entreeDuRun(apres, e, id === idDuRun(wt, e));
+  const vieux = avant.status === 0 ? lireJson(avant.stdout) : entreeDuRun(apres, e);
   const dits = vieux ? [...remettreEtat(apres, vieux, e.id), ...(garderTexte(apres, vieux, e.id) ? ['texte d\'origine remis'] : [])] : [];
   if (!dits.length) return null;
   writeFileSync(join(wt, f), `${JSON.stringify(apres, null, 1)}\n`);
@@ -87,8 +87,8 @@ function restaurer(wt, f, base, dit) {
 }
 
 /** Une entrée neuve se compare à l'entrée que le run a inscrite (preparerRegistre) : « ouverte », preuve vide, et le texte de la demande pour la sienne. */
-const entreeDuRun = (apres, e, sienne) => {
-  const duRun = e.registre === 'humaine' && typeof e.demande === 'string' && (sienne || (Array.isArray(apres.runs) && apres.runs.includes(e.id)));
+const entreeDuRun = (apres, e) => {
+  const duRun = e.registre === 'humaine' && typeof e.demande === 'string' && Array.isArray(apres.runs) && apres.runs.includes(e.id);
   return { etat: 'ouverte', preuve: '', ...(duRun ? { texte: e.demande } : {}) };
 };
 

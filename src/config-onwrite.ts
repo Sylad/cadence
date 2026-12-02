@@ -28,7 +28,7 @@ export function readOnWrite(v: unknown, cwd: string, bad: (what: string) => RafE
  * posé après le verdict de revue, il ne fait pas refuser le push. Chemins relatifs au dépôt, jamais hors de lui ni la racine ; un dossier couvre tout son contenu.
  * Ici, seulement validée à la lecture de cadence.yaml (rend `{}`, aucun réglage) : la clé est lue dans le cadence.yaml du commit jugé (src/plan-side.ts).
  */
-export function checkGenerated(v: unknown, bad: (what: string) => RafError): Record<string, never> {
+function checkGenerated(v: unknown, bad: (what: string) => RafError): Record<string, never> {
   if (v == null) return {};
   if (typeof v !== 'string' && !(Array.isArray(v) && v.every((f) => typeof f === 'string'))) throw bad('generated doit être une liste de chemins');
   for (const f of Array.isArray(v) ? v : [v]) {
@@ -36,6 +36,18 @@ export function checkGenerated(v: unknown, bad: (what: string) => RafError): Rec
     if (rel === '.' || rel === '..' || rel.startsWith('../') || isAbsolute(rel)) throw bad(`generated « ${f} » est hors du dépôt ou en est la racine`);
   }
   return {};
+}
+
+/**
+ * L868 : `plan.generated`, gardé dans les réglages (`cadence deliver` commite avec le plan ceux que git voit modifiés), et `plan.regenerate`, la commande qui
+ * régénère les fichiers dérivés du plan (`plan.files`, `plan.generated`) quand cadence écrit le plan hors de raf (`cadence deliver`) ou l'intègre (`cadence run`).
+ */
+export function readDerived(p: Record<string, unknown>, bad: (what: string) => RafError): Pick<PlanSettings, 'generated' | 'regenerate'> {
+  checkGenerated(p.generated, bad);
+  const out: Pick<PlanSettings, 'generated' | 'regenerate'> = p.generated == null ? {} : { generated: list(p.generated).map(repoPath) };
+  if (p.regenerate == null) return out;
+  if (typeof p.regenerate !== 'string' || p.regenerate.trim() === '') throw bad('regenerate doit être une commande');
+  return { ...out, regenerate: p.regenerate };
 }
 
 /** Un chemin relatif au dépôt normalisé : séparateurs « / », « ./ » et « / » finaux retirés (« . » pour la racine). */

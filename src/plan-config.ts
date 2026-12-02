@@ -4,7 +4,7 @@ import { isDay } from './dates.js';
 import { readExtras, readRequirePlanned } from './plan-extras.js';
 import { readQaSettings } from './qa-keys.js';
 import { planCommitProblem } from './plan-commit.js';
-import { checkGenerated, readOnWrite } from './config-onwrite.js';
+import { readDerived, readOnWrite } from './config-onwrite.js';
 import { parseStates } from './plan-states.js';
 import { isObject, list, readYamlFile } from './yaml-keys.js';
 import { FIELDS, Plan, RafError, readIdPattern, STATUSES, type Field, type PlanFormat, type PlanSettings, type Status } from './plan.js';
@@ -19,7 +19,7 @@ interface PlanConfig {
   settings: PlanSettings;
 }
 
-const KEYS = ['path', 'project', 'since', 'ignore', 'files', 'lots', 'fields', 'statuses', 'estimates', 'deliveredStatuses', 'add', 'onWrite', 'commit', 'states', 'transitions', 'doneState', 'deliveredState', 'blockedState', 'extras', 'idPattern', 'requirePlanned', 'journal', 'generated'];
+const KEYS = ['path', 'project', 'since', 'ignore', 'files', 'lots', 'fields', 'statuses', 'estimates', 'deliveredStatuses', 'add', 'onWrite', 'commit', 'states', 'transitions', 'doneState', 'deliveredState', 'blockedState', 'extras', 'idPattern', 'requirePlanned', 'journal', 'generated', 'regenerate'];
 const FORMAT_KEYS = ['lots', 'fields', 'statuses', 'estimates', 'deliveredStatuses'];
 
 
@@ -50,7 +50,7 @@ export function readPlanConfig(file: string, root?: string): PlanConfig | null {
   if (p.files != null) settings.files = list(p.files);
   if (p.onWrite != null) settings.onWrite = readOnWrite(p.onWrite, root ?? dirname(resolve(file)), bad);
   if (FORMAT_KEYS.some((k) => p[k] != null)) settings.format = parseFormat(p, bad);
-  Object.assign(settings, parseStates(p, bad, settings.format !== undefined), readExtras(p.extras, !!settings.format, bad), readIdPattern(p.idPattern, bad), readRequirePlanned(p.requirePlanned, settings.format !== undefined, bad), checkGenerated(p.generated, bad));
+  Object.assign(settings, parseStates(p, bad, settings.format !== undefined), readExtras(p.extras, !!settings.format, bad), readIdPattern(p.idPattern, bad), readRequirePlanned(p.requirePlanned, settings.format !== undefined, bad), readDerived(p, bad));
   if (p.path != null && String(p.path).trim() === '') throw bad('path est vide');
   if (p.add != null && (typeof p.add !== 'string' || !p.add.includes('{title}'))) throw bad('add doit être une commande qui contient {title}');
   if (p.commit != null) {

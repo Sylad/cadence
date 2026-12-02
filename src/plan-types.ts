@@ -165,6 +165,10 @@ export interface PlanSettings {
   idPattern?: string;
   /** `plan.requirePlanned` (L466) : `raf add` refuse un lot sans fenêtre prévue (propre ou héritée de son parent) ; un lot récurrent en est exempt. Jamais avec `format`. */
   requirePlanned?: boolean;
+  /** `plan.generated` (L974) : fichiers ou dossiers régénérés hors du code d'un lot (Nouveautés, copie publiée du plan), relatifs à la racine du dépôt. */
+  generated?: string[];
+  /** `plan.regenerate` (L868) : la commande, lancée à la racine du dépôt, qui régénère les fichiers dérivés du plan (`files`, `generated`). */
+  regenerate?: string;
   /** Fichier de configuration effectivement lu (--config), absolu ; cadence.yaml à la racine par défaut. */
   config?: string;
 }

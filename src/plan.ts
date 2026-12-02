@@ -60,7 +60,7 @@ export class Plan {
     private readonly doc: Document,
     /** Le plan tel qu'il était sur le disque à la dernière lecture ou écriture de cet objet (L468) : `save()` refuse d'écraser un plan qui a changé depuis. */
     private onDisk: string,
-    private readonly settings: PlanSettings = {},
+    readonly settings: PlanSettings = {},
   ) {
     this.indentSeq = indentedSeq(onDisk);
     const host: NativeHost = {

@@ -186,14 +186,16 @@ after the green line and the usual `livré : L1, L2 — raf done si l'effet est 
 commit cites nothing) and has no `delivered:` yet receives `delivered: { date: <today>, sha: <delivered sha> }`. With `plan.deliveredState`, a lot in `doneState` (or in the
 default done state when it has no `state:`) moves to it; a lot in another done state keeps its state. It prints
 `lots marqués livrés : L1, L2 — delivered: <day> <sha7> (plan commité <sha7>)` and commits the plan, every archive file it changed
-(`.cadence/archive/<year>.yaml`) and the files `plan.onWrite` produces, so the tree stays clean.
+(`.cadence/archive/<year>.yaml`), the files `plan.onWrite` produces and the derived files git sees modified (`plan.files`, `plan.generated`,
+after the `plan.regenerate` command, L868: see [raf.md](raf.md#regenerate-the-derived-files-planregenerate-l868)), so the tree stays clean.
 
 - The plan is read again just before: a lot the project script closed during the delivery is seen and marked, and what the script committed is kept.
 - A lot still `todo` or `doing` is never marked, even when cited by its sub-tasks; a lot that already has `delivered:` is not delivered again.
 - If `plan.transitions` forbids `doneState → deliveredState`, the lot is left as it is (neither `delivered:` nor state) and
   `deliver : L1 non marqué livré : transition termine → livre refusée par plan.transitions` goes to the error output; the delivery stays green.
 - If the plan, an archive file to write or a `plan.onWrite` file was already modified before the marking, `delivered:` is written but not
-  committed, and the line says `plan déjà modifié avant la livraison, non commité : à commiter avec vos modifications`.
+  committed, and the line says `plan déjà modifié avant la livraison, non commité : à commiter avec vos modifications — git add -- … && git commit -m … -- …`,
+  the command that commits the plan with its derived files (L868); a refused commit ends with the same command.
 - A write or commit error prints `deliver : lots livrés non marqués : <cause>`; the delivery already done stays green (exit code 0).
 - A read-only plan (kept by another tool) is never written: only the lots in progress are announced, as before. `--dry-run`, a first delivery, or a previous delivery outside the history of the sha mark nothing.
 

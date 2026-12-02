@@ -2,46 +2,20 @@
 // frontend/public/plan-data/plan.json chez warhammer) dans l'arbre principal d'un run. Vécu 27-11 (warhammer L133) : `raf start` les régénère dans l'arbre
 // principal, le run les change aussi (un build qui republie le plan), et l'intégration était refusée après 40 min pour un fichier que le plan suffit à reproduire.
 // Le commit au lancement d'un `raf start` laissé non commité (L796) vit ici aussi : il emporte désormais ces fichiers avec le plan.
+// L868 : la lecture des dérivés déclarés (plan.onWrite, plan.files, plan.generated, plan.regenerate) vit dans scripts/derives-du-plan.mjs.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, posix } from 'node:path';
+import { dirname, join } from 'node:path';
 import { parse } from 'yaml';
 import { fichiersNonCommites } from '../../../scripts/arbre-non-commite.mjs';
+import { derivesDuPlan, estDerive } from '../../../scripts/derives-du-plan.mjs';
 
 /** Délai de `plan.onWrite` : le même que celui de raf (src/plan-onwrite.ts, ON_WRITE_TIMEOUT_MS), une republication du plan, pas un build. */
 const DELAI_MS = 120_000;
 const essaiGit = (cwd: string, ...a: string[]) => spawnSync('git', a, { cwd, encoding: 'utf8' });
 const suivi = (repo: string, f: string) => essaiGit(repo, 'cat-file', '-e', `HEAD:${f}`).status === 0;
 
-interface ClePlan { path?: unknown; commit?: unknown; onWrite?: { command?: unknown; files?: unknown } }
-export interface DerivesDuPlan { plan: string; commit: string; commande?: string; fichiers: string[] }
-
-/** La clé `plan` du cadence.yaml de l'arbre de `repo` ; vide sans fichier, sans clé ou illisible. */
-function clePlan(repo: string): ClePlan {
-  try {
-    const conf = existsSync(join(repo, 'cadence.yaml')) ? parse(readFileSync(join(repo, 'cadence.yaml'), 'utf8')) as { plan?: ClePlan } | null : null;
-    return conf?.plan ?? {};
-  } catch {
-    return {};
-  }
-}
-const texte = (v: unknown) => (typeof v === 'string' && v.trim() ? v : undefined);
-
-/** Les chemins de `plan.onWrite.files` normalisés comme src/config-onwrite.ts ; un chemin hors du dépôt est écarté. */
-function fichiersDeclares(brut: unknown): string[] {
-  const liste = Array.isArray(brut) ? brut : [brut];
-  return liste.filter((f): f is string => !!texte(f)).map((f) => posix.normalize(f.trim().replace(/\\/g, '/')))
-    .filter((f) => f !== '.' && f !== '..' && !f.startsWith('../') && !isAbsolute(f));
-}
-
-/** Le plan, le modèle de son commit, la commande et les fichiers de `plan.onWrite`, lus dans le cadence.yaml de l'arbre de `repo`. */
-export function derivesDuPlan(repo: string): DerivesDuPlan {
-  const p = clePlan(repo), plan = texte(p.path)?.trim() ?? '.cadence/raf.yaml', commande = texte(p.onWrite?.command);
-  const fichiers = fichiersDeclares(p.onWrite?.files).filter((f) => f !== plan);
-  return { plan, commit: texte(p.commit) ?? 'plan: {lot} {action}', ...(commande ? { commande } : {}), fichiers };
-}
-
-/** Rejoue `plan.onWrite` dans `repo` (sa racine, comme raf) : les fichiers dérivés suivent le plan de l'arbre. La raison d'un échec en une ligne. */
+/** Rejoue une commande de régénération dans `repo` (sa racine, comme raf) : les fichiers dérivés suivent le plan de l'arbre. La raison d'un échec en une ligne. */
 export function regenererDerives(repo: string, commande: string): { ok: true } | { ok: false; raison: string } {
   const r = spawnSync('sh', ['-c', commande], { cwd: repo, encoding: 'utf8', timeout: DELAI_MS, stdio: ['ignore', 'pipe', 'pipe'] });
   if (!r.error && r.status === 0) return { ok: true };
@@ -71,20 +45,22 @@ export interface AvanceSurDerives {
 }
 
 /**
- * L923 : `sales`, les fichiers non commités de l'arbre principal que le run modifie aussi. S'ils ne sont pas tous dérivés du plan (ou sans `plan.onWrite.command`),
- * le refus de L723. Sinon ils sont remis au commit de la cible, l'avance rapide est jouée, puis `plan.onWrite` les régénère depuis le plan de l'arbre : le fichier
- * final suit le plan, comme après un `raf start`. Une avance rapide refusée remet leurs contenus tels quels. Null : intégré.
+ * L923 : `sales`, les fichiers non commités de l'arbre principal que le run modifie aussi. S'ils ne sont pas tous dérivés du plan (ou sans commande qui les régénère),
+ * le refus de L723. Sinon ils sont remis au commit de la cible, l'avance rapide est jouée, puis `plan.onWrite` et `plan.regenerate` (L868) les régénèrent depuis le plan
+ * de l'arbre : le fichier final suit le plan, comme après un `raf start`. Une avance rapide refusée remet leurs contenus tels quels. Null : intégré.
  */
 export function avancerSurDerives(repo: string, sales: string[], o: AvanceSurDerives): Refus | null {
   const d = derivesDuPlan(repo);
-  if (!d.commande || !sales.every((f) => d.fichiers.includes(f))) return o.refus();
+  if (!d.commandes.length || !sales.every((f) => estDerive(d, f))) return o.refus();
   const avant = garder(repo, sales);
   remettre(repo, sales);
   const m = o.avancer();
   if (m.status !== 0) { restaurer(repo, avant); return { avance: o.aAvance(), raison: m.stderr.trim() || 'avance rapide impossible' }; }
-  const r = regenererDerives(repo, d.commande), debut = `fichier dérivé du plan modifié dans l'arbre principal et par le run (${sales.join(', ')})`;
-  o.dire(r.ok ? `${debut} : régénéré par plan.onWrite après l'avance rapide (L923)`
-    : `${debut} : plan.onWrite en échec après l'avance rapide (${r.raison}) — le fichier est celui du run ; le régénérer (une écriture du plan par raf) (L923)`);
+  const debut = `fichier dérivé du plan modifié dans l'arbre principal et par le run (${sales.join(', ')})`;
+  const echec = d.commandes.map((c) => ({ ...c, r: regenererDerives(repo, c.commande) })).find((c) => !c.r.ok);
+  const raison = echec && !echec.r.ok ? echec.r.raison : '';
+  o.dire(echec ? `${debut} : ${echec.cle} en échec après l'avance rapide (${raison}) — le fichier est celui du run ; le régénérer (une écriture du plan par raf) (L923)`
+    : `${debut} : régénéré par ${d.commandes.map((c) => c.cle).join(' puis ')} après l'avance rapide (L923)`);
   return null;
 }
 /** La ligne du détail de fin d'un run intégré malgré des fichiers dérivés du plan modifiés dans l'arbre principal. */
@@ -111,7 +87,7 @@ function startSeul(repo: string, plan: string, lot: string): boolean {
 export function commiterStart(repo: string, lot: string, id: string, out: (l: string) => void): void {
   const d = derivesDuPlan(repo), sales = fichiersNonCommites(repo) ?? [];
   if (!sales.includes(d.plan) || !startSeul(repo, d.plan, lot)) return;
-  const derives = d.fichiers.filter((f) => sales.includes(f) && suivi(repo, f));
+  const derives = sales.filter((f) => estDerive(d, f) && suivi(repo, f));
   const titre = d.commit.replaceAll('{lot}', lot).replaceAll('{action}', 'démarré').replaceAll('{vague}', `run ${id}`);
   const r = essaiGit(repo, 'commit', '-q', '-m', titre, '-m', `raf start ${lot} laissé non commité au lancement de cadence run ${id} : commité par le run (L796).`, '--', d.plan, ...derives);
   const sha = essaiGit(repo, 'rev-parse', '--short', 'HEAD').stdout.trim(), cause = `${r.stderr}${r.stdout}`.trim().split('\n').at(-1) || `code ${r.status}`;

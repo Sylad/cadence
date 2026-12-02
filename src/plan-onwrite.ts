@@ -18,10 +18,10 @@ function failureReason(stderr: string | null, stdout: string | null): string {
 }
 
 /** Le constat d'un `plan.onWrite` en échec (L346, L471), sans la suite que lui donne `onFailure` : la commande, la cause (délai, démarrage, code) et le motif. */
-export function failureMessage(command: string, r: { error?: Error; status: number | null; signal: string | null; stderr: string | null; stdout: string | null }, limitMs: number): string {
+export function failureMessage(command: string, r: { error?: Error; status: number | null; signal: string | null; stderr: string | null; stdout: string | null }, limitMs: number, key = 'plan.onWrite'): string {
   const why = r.error ? (r.error as NodeJS.ErrnoException).code === 'ETIMEDOUT' ? `délai de ${limitMs / 1000} s dépassé` : r.error.message : `code ${r.status ?? r.signal}`;
   const tail = failureReason(r.stderr, r.stdout);
-  return `plan.onWrite en échec (${command}, ${why})${tail ? ` : ${tail}` : ''}`;
+  return `${key} en échec (${command}, ${why})${tail ? ` : ${tail}` : ''}`;
 }
 
 /**

@@ -2,6 +2,7 @@ import { relative } from 'node:path';
 import { openArticleLots } from './articles.js';
 import { commitPaths, dirtyPaths } from './git.js';
 import { PLAN_ACTIONS, planCommitMessage } from './plan-commit.js';
+import { commitCommand, planWithDerived } from './plan-derived.js';
 import type { DeliveredCtx } from './deliver.js';
 import type { Plan } from './plan.js';
 
@@ -18,6 +19,21 @@ function saved(ctx: DeliveredCtx, plan: Plan, touched: string[], ids: string[], 
 }
 
 /**
+ * Le plan où l'article vient d'être ouvert ou noté, commité avec ses fichiers dérivés (L868, après `plan.regenerate`) ; déjà modifié avant (`wasDirty`)
+ * ou commit refusé : la commande qui les commite ensemble. Rend l'état dit entre parenthèses.
+ */
+function committed(ctx: DeliveredCtx, plan: Plan, o: { planFile: string; wasDirty: boolean; lot: string; opened: boolean }): string {
+  const files = planWithDerived(ctx.root, plan, [o.planFile], (l) => ctx.err(`deliver : ${l}`));
+  const message = planCommitMessage(ctx.planCommit, { lot: o.lot, action: o.opened ? PLAN_ACTIONS.articleOpened : PLAN_ACTIONS.articleNoted });
+  if (o.wasDirty) return `plan déjà modifié avant la livraison, non commité : à commiter avec vos modifications — ${commitCommand(files, message)}`;
+  try {
+    return `plan commité ${commitPaths(ctx.root, files, message)}`;
+  } catch (e) {
+    return `commit du plan refusé (${(e as Error).message}), plan modifié, à commiter — ${commitCommand(files, message)}`;
+  }
+}
+
+/**
  * Livraison verte (L144) : les lots livrés dont le titre est public changent ce que les articles externes racontent, on ouvre
  * donc le lot qui les rafraîchit. Le plan est commité (L388 pendant une vague, L420 aussi hors vague : le livreur lancé à la main le laissait modifié) avec les fichiers que produit `plan.onWrite`, avec
  * le gabarit `plan.commit` (sans la vague hors vague), pour ne pas laisser le plan modifié dans l'arbre — sauf si le plan ou ces fichiers l'étaient
@@ -30,7 +46,7 @@ export function refreshArticles(ctx: DeliveredCtx, ids: string[], sha: string): 
     // Relu : le script du projet a pu fermer des lots ou commiter le plan depuis le départ de la livraison, save() ne doit pas l'écraser.
     const plan = ctx.plan.reloaded();
     const planFile = relative(ctx.root, plan.path);
-    const held = [planFile, ...plan.produced];
+    const held = [planFile, ...plan.files, ...plan.produced];
     const wasDirty = dirtyPaths(ctx.root, held).length > 0;
     const wanted = new Set(ids);
     const r = openArticleLots({
@@ -45,17 +61,7 @@ export function refreshArticles(ctx: DeliveredCtx, ids: string[], sha: string): 
     const touched = [...r.opened, ...r.noted];
     if (!saved(ctx, plan, touched, ids, sha)) return;
     for (const w of r.warnings) ctx.err(`deliver : ${w}`);
-    let state = 'plan modifié, à commiter';
-    if (touched.length && wasDirty) {
-      state = 'plan déjà modifié avant la livraison, non commité : à commiter avec vos modifications';
-    } else if (touched.length) {
-      const message = planCommitMessage(ctx.planCommit, { lot: touched.join(', '), action: r.opened.length ? PLAN_ACTIONS.articleOpened : PLAN_ACTIONS.articleNoted });
-      try {
-        state = `plan commité ${commitPaths(ctx.root, [planFile, ...dirtyPaths(ctx.root, plan.produced)], message)}`;
-      } catch (e) {
-        state = `commit du plan refusé (${(e as Error).message}), plan modifié, à commiter`;
-      }
-    }
+    const state = touched.length ? committed(ctx, plan, { planFile, wasDirty, lot: touched.join(', '), opened: r.opened.length > 0 }) : '';
     for (const id of r.opened) ctx.out(`article à rafraîchir : ${id} « ${plan.lot(id).title} » ouvert (${state}) — à jouer avec cadence run`);
     for (const id of r.noted) ctx.out(`article à rafraîchir : ${id} déjà ouvert, titres livrés ajoutés en note (${state})`);
     for (const m of r.manual) ctx.out(`article à rafraîchir : ${m}`);

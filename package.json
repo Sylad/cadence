@@ -26,6 +26,8 @@
     "scripts/qualite.d.mts",
     "scripts/arbre-non-commite.mjs",
     "scripts/arbre-non-commite.d.mts",
+    "scripts/derives-du-plan.mjs",
+    "scripts/derives-du-plan.d.mts",
     "scripts/environnement-porte.mjs",
     "scripts/environnement-porte.d.mts",
     "scripts/options-raf.mjs",

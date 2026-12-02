@@ -1,15 +1,17 @@
 import { relative } from 'node:path';
 import { commitPaths, dirtyPaths } from './git.js';
 import { PLAN_ACTIONS, planCommitMessage } from './plan-commit.js';
+import { commitCommand, planWithDerived } from './plan-derived.js';
 import type { DeliveredCtx } from './deliver.js';
 
 /**
  * Livré ≠ terminé (L469) : les lots terminés cités par les commits de la livraison reçoivent `delivered: { date, sha }` (et l'état
- * `plan.deliveredState`), le plan est commité avec les fichiers d'archive modifiés et ceux de `plan.onWrite`. `ids` : les lots cités
+ * `plan.deliveredState`), le plan est commité avec les fichiers d'archive modifiés et ses fichiers dérivés (L868 : `plan.onWrite`, `plan.files`,
+ * `plan.generated`, après `plan.regenerate`). `ids` : les lots cités
  * (lot ou sous-tâche) par la plage de la livraison ; le plan est relu ici, le script du projet a pu fermer des lots depuis le départ.
  * Un lot ouvert, déjà livré, ou dont `plan.transitions` refuse l'état livré n'est pas marqué. Plan en lecture seule : rien n'est écrit.
  * Une erreur n'en est pas une pour la livraison, déjà faite : elle est dite, jamais levée. Le plan ou ces fichiers déjà modifiés avant
- * l'écriture (le lead y a des modifications que ce commit emporterait) : marqué, non commité, et le message le dit.
+ * l'écriture (le lead y a des modifications que ce commit emporterait) : marqué, non commité, et le message dit la commande qui le commite avec ses dérivés.
  */
 export function markDelivered(ctx: DeliveredCtx, ids: string[], sha: string): void {
   if (!ctx.plan || ctx.plan.readonly || ids.length === 0) return;
@@ -30,17 +32,18 @@ export function markDelivered(ctx: DeliveredCtx, ids: string[], sha: string): vo
       return;
     }
     const held = [...new Set([...plan.holdingFiles(marked), plan.path])].map((f) => relative(ctx.root, f));
-    const files = [...held, ...plan.produced];
-    const wasDirty = dirtyPaths(ctx.root, files).length > 0;
+    const wasDirty = dirtyPaths(ctx.root, [...held, ...plan.files, ...plan.produced]).length > 0; // L868 : plan.files (un journal) peut porter des modifications du lead
     plan.save();
-    let state = 'plan modifié, à commiter';
-    if (wasDirty) state = 'plan déjà modifié avant la livraison, non commité : à commiter avec vos modifications';
+    // L868 : plan.regenerate rejoué, les fichiers dérivés modifiés (plan.files, plan.onWrite, plan.generated) partent avec le plan ou sont dans la commande proposée
+    const files = planWithDerived(ctx.root, plan, held, (l) => ctx.err(`deliver : ${l}`));
+    const message = planCommitMessage(ctx.planCommit, { lot: marked.join(', '), action: PLAN_ACTIONS.delivered });
+    let state: string;
+    if (wasDirty) state = `plan déjà modifié avant la livraison, non commité : à commiter avec vos modifications — ${commitCommand(files, message)}`;
     else {
-      const message = planCommitMessage(ctx.planCommit, { lot: marked.join(', '), action: PLAN_ACTIONS.delivered });
       try {
-        state = `plan commité ${commitPaths(ctx.root, dirtyPaths(ctx.root, [...held, ...plan.produced]), message)}`;
+        state = `plan commité ${commitPaths(ctx.root, files, message)}`;
       } catch (e) {
-        ctx.err(`deliver : lots livrés non marqués : commit du plan refusé (${(e as Error).message}) — delivered: écrit dans le plan, à commiter`);
+        ctx.err(`deliver : lots livrés non marqués : commit du plan refusé (${(e as Error).message}) — delivered: écrit dans le plan, à commiter : ${commitCommand(files, message)}`);
         return;
       }
     }

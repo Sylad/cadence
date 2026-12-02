@@ -4727,9 +4727,10 @@ lots:
       - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : tics d'IA dans le ux-reviewer : ajout sans gain mesuré ; à rouvrir par raf todo si le problème est vécu" }
   - id: L870
     title: "Failles connues (D-32 du registre parent) : corriger les failles critiques et hautes des dépendances relevées le 25-11 (Dependabot 6 critiques 4 hautes ; npm audit racine 2/4 et v2 2/1, rien en production), production d'abord ; npm audit fix sans --force, toute montée majeure une par une avec ses tests ; les alertes Dependabot ouvertes du dépôt comme liste de contrôle. Mesure : 0 critique, hautes en baisse au relevé suivant (scripts/releve-securite.py)"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-11-25
+    started: 2026-12-02
   - id: L871
     title: "Tests instables repérés sans modèle : à partir des résultats des portes déjà journalisés (cadence run, verify --gate, vagues), lister chaque semaine les tests qui passent puis échouent sur le même arbre (même sha ou même empreinte), avec leur taux ; ligne ⚠ dans cadence lead tour. Vécu 25-11 : test_page.sh de cluster-sante échouait au hasard depuis avant L7 (PORT_SERVEUR sous set -e), découvert par chance ; une porte rouge ne dit pas si c'est le code ou un test instable. Idée vue dans les modèles de tâches planifiées de l'app Claude (« Suivi des tests instables »), reprise ici sans modèle donc sans jeton. Mesure : nombre de tests instables connus, et portes rouges rejouées vertes sans changement de code (cible : en baisse)"
     status: dropped
@@ -5010,7 +5011,7 @@ lots:
     finished: 2026-11-26
   - id: L906
     title: "Environnement périmé : remettre à niveau tout seul au lieu de rendre la main. Quand la porte (cadence run, verify --gate) trouve un node_modules en retard sur son package-lock, elle lance elle-même la remise à niveau qu'elle imprime déjà (npm ci dans le dossier concerné, sans réseau douteux : lockfile seul), puis joue la porte ; elle ne rend la main que si npm ci échoue. Vécu 26-11, deux fois dans la même heure sur maritime : le run SEC-D32/maplibre6 rendu « environnement-perime » (services/api, 489 écarts, lot qui ne touchait que le frontend) et verify --gate du lead refusé pour la même raison dans l'arbre principal — ~20 min de livraison perdues avant l'arrêt de 20 h. Mesure : aucun run ni verify rendu pour un environnement périmé que npm ci répare."
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-11-26
     notes:
@@ -5020,6 +5021,7 @@ lots:
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L867 (node_modules périmés du dossier de run (2 occurrences le 25-11)) — titre d'origine : node_modules d'un dossier de travail de cadence run périmés : le run codex L20 du 25-11 a trouvé un frontend/node_modules du 20-11, d'avant les dépendances eslint/typescript ajoutées par L94 — tsc et eslint ne se lançaient pas, porte rouge, une passe de correction perdue (npm ci à la main). Attendu : au départ du run, si le fichier de verrou des dépendances a changé depuis l'installation liée, réinstaller (ou lier celles de l'arbre principal à jour) ; mesure : aucune porte rouge due à des dépendances périmées" }
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L908 (suite de L907, contrôle d'environnement) — titre d'origine : Contrôle d'environnement de la porte (suite de L907, notes de revue du 26-11) : ne lire que les package-lock suivis par git (un dossier ignoré, ex. une copie dans tmp/, bloque la porte en code 2), arrêter la résolution Node à la racine du dépôt (~/projects/developpeur/node_modules masque un retard), relire sur disque les dépendances directes des membres de workspaces npm. Mesure : aucun blocage de porte par un dossier non suivi, aucun retard masqué par un node_modules parent." }
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L942 (lien node_modules imbriqué créé par la préparation du worktree) — titre d'origine : cadence run : la préparation du worktree pose un lien frontend/node_modules/node_modules vers les node_modules du dépôt principal ; la résolution de Node y charge une seconde copie d'@angular/core → 9 fichiers vitest rouges à la porte de maritime UXW-49 (28-11), contournés côté projet par resolve.dedupe. Lier les dépendances sans créer de node_modules imbriqué. Mesure : aucune porte rouge due à une double copie de paquet après la correction." }
+    started: 2026-12-02
   - id: L907
     title: "Contrôle d'environnement de la porte : il n'a pas vu frontend/node_modules de maritime en retard (maplibre-gl 5.24.0 installé, 6.19.0 au package-lock) alors qu'il a vu services/api ; la porte a donc tourné et rendu des rouges trompeurs (« version installée : 6.4.1 ou plus », spec qui ne se charge pas). Vécu 26-11, verify --gate fbc8dd08. Comparer chaque package-lock du dépôt à son node_modules (version installée de chaque dépendance directe au moins). Mesure : aucun rouge de porte dû à un node_modules en retard non signalé."
     status: done

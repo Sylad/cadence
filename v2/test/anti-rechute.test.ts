@@ -163,7 +163,7 @@ const BUDGET_R29: Record<string, { total: number; modules: Record<string, number
   // L745 (5e passe, changement de conception) : run 845 (-1), --clore archive chaque tête du run sous refs/cadence/archive/ avant de retirer quoi que ce soit, --liste
   // ne fait qu'afficher (merge-base --is-ancestor), cadence run --archives ; patch-id, tableau de reconnaissance et --force retirés, sans ligne tassée
   // L748 : run 881 (+36), escalade.ts lit aussi les revues du lot mises en attente (.cadence/plan-en-attente.yaml), sans ligne tassée
-  mesure: { total: 3596, modules: { bench: 2702, sequence: 894 } }, // L689 : bench relevé de 800 à 984 plutôt que tassé (décision de Sylvain du 13-11) ; issue #57 : 998, bras.ts détassé, erreur nommée
+  mesure: { total: 3605, modules: { bench: 2702, sequence: 903 } }, // L689 : bench relevé de 800 à 984 plutôt que tassé (décision de Sylvain du 13-11) ; issue #57 : 998, bras.ts détassé, erreur nommée
   // L730 (D-22) : bench 1080, garde proportionnée (banc mécanique avant publication, alerte du banc complet du samedi) et complet.ts, sans ligne tassée
   // L730 (revue) : bench 1090, l'alerte ne tombe que sur un banc complet vert qui rejoue chaque rouge en attente (même séquence)
   // L730 (revue 2) : bench 1100, la garde en quatre règles (le banc rouge rejoué sur l'empreinte à publier, refus nommant les bancs à rejouer)
@@ -284,6 +284,8 @@ const BUDGET_R29: Record<string, { total: number; modules: Record<string, number
   // toute suite (globale), plus « tout nom » (regex JS d'un heredoc python du pré-vol du 01-12, lue « / » certain), sans ligne tassée.
   // L992 : sequence 894 (+95), mesure 3596 : le temps total d'une séquence ne compte que les étapes à briefs différents (criteresTempsSequence,
   // empreinte_bras ; bruit des étapes à brief identique, indicatif au-delà de BRUIT_MAX) et `bench sequence --rejuger` (rejuger.ts), sans ligne tassée.
+  // L995 : sequence 903 (+9), mesure 3605 : le bruit des étapes à brief identique n'écarte que ces étapes (temps total toujours bloquant) et
+  // `--rejuger` lit ses arguments strictement (option inconnue ou sans valeur : usage, code 2), boucle détassée, sans ligne tassée.
 };
 function reglesBudget(f: Fichiers): string[] {
   const b = JSON.parse(f['budget.json']) as Record<string, { total: number; modules: Record<string, number> }>;
@@ -380,12 +382,12 @@ const mutations: [string, string, string, (t: string) => string][] = [
   ['C2', "modele: 'sonnet'", 'src/bench/bras.ts', ajout("const d = { modele: 'sonnet' };")],
   ['C3', 'trois portes', 'src/bench/banc.ts', ajout('porte(1);\ngate(2);\nverifyAll(3);')],
   ['C3', 'budget porte 400', 'budget.json', remplace('"porte": 250', '"porte": 400')],
-  ['C4', 'total mesure relevé', 'budget.json', remplace('"total": 3596', '"total": 3600')],
+  ['C4', 'total mesure relevé', 'budget.json', remplace('"total": 3605', '"total": 3610')],
   ['C4', 'total noyau relevé', 'budget.json', remplace('"total": 3000', '"total": 3500')],
-  ['C4', 'budget sequence relevé', 'budget.json', remplace('"sequence": 894', '"sequence": 900')],
+  ['C4', 'budget sequence relevé', 'budget.json', remplace('"sequence": 903', '"sequence": 910')],
   ['C4', 'budget plan relevé sous le total', 'budget.json', remplace('"plan": 350', '"plan": 1000')],
   ['C4', 'budget hooks relevé (R32)', 'budget.json', remplace('"hooks": 514', '"hooks": 518')],
-  ['C4', 'hooks déplacé dans la mesure', 'budget.json', (t) => t.replace('"deliver": 276, "hooks": 485', '"deliver": 276').replace('"sequence": 894', '"sequence": 894, "hooks": 485')],
+  ['C4', 'hooks déplacé dans la mesure', 'budget.json', (t) => t.replace('"deliver": 276, "hooks": 485', '"deliver": 276').replace('"sequence": 903', '"sequence": 903, "hooks": 485')],
   ['C4', 'module sans budget R29', 'budget.json', remplace('"bench": 2702', '"bench": 2702, "outil": 100')],
   ['C4', 'groupe de budget ajouté', 'budget.json', remplace(/\n}\s*$/, ',\n  "autre": { "total": 900, "modules": {} }\n}')],
   ['C4', "option(reste,'zzz') sans entrée", 'src/bench/cli.ts', remplace("option(reste, 'taille')", "option(reste, 'zzz')")],

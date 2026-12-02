@@ -9,7 +9,7 @@ import { ioTest } from './cli.test.js';
 import { dossierTemp } from './temp.js';
 
 // L992 : le temps total d'une séquence ne compte que les étapes où les briefs des deux bras diffèrent (empreinte_bras) ;
-// les étapes à brief identique mesurent le bruit, et un écart ≥ BRUIT_MAX (2) y rend le temps total indicatif.
+// les étapes à brief identique mesurent le bruit. L995 : un écart ≥ BRUIT_MAX (2) n'y rend indicatif que leur critère, le temps total reste bloquant.
 
 const maint = () => ({ duplication_pct: 2, plus_gros: [], fichiers_400: 1 });
 const etape = (k: number, duree_s: number, empreinte_bras?: string): MesureEtape => ({
@@ -44,14 +44,12 @@ describe('L992 : temps total d\'une séquence à étapes mêlées (briefs égaux
   it('un écart réel sur une étape comptée reste ROUGE quand le bruit est sous BRUIT_MAX', () => {
     expect(temps(seq([[1, 100, 200, 'a1', 'c1'], [2, 100, 150, 'm', 'm']]))['temps total']).toMatchObject({ ok: false, bloquant: true });
   });
-  it('un écart ≥ BRUIT_MAX à une étape de bruit rend le temps total indicatif (non bloquant), et le seuil le dit', () => {
+  it('L995 : un écart ≥ BRUIT_MAX à une étape de bruit ne rend indicatif que le critère des étapes de bruit, le temps total reste bloquant', () => {
     const t = temps(seq([[1, 100, 200, 'a1', 'c1'], [2, 100, 200, 'm', 'm']]));
-    expect(t['temps total']).toMatchObject({ ok: false, bloquant: false, seuil: '≤ 1.5 × A, indicatif : écart entre briefs identiques ≥ 2' });
+    expect(t['temps total']).toMatchObject({ ok: false, bloquant: true, seuil: '≤ 1.5 × A' });
     expect(t['temps des étapes à brief identique']).toMatchObject({ ok: false, bloquant: false });
     // dans les deux sens : la référence peut être la plus lente à brief identique
-    expect(temps(seq([[1, 100, 200, 'a1', 'c1'], [2, 500, 100, 'm', 'm']]))['temps total'].bloquant).toBe(false);
-    // juste sous le seuil : toujours bloquant
-    expect(temps(seq([[1, 100, 200, 'a1', 'c1'], [2, 100, 199, 'm', 'm']]))['temps total'].bloquant).toBe(true);
+    expect(temps(seq([[1, 100, 200, 'a1', 'c1'], [2, 500, 100, 'm', 'm']]))['temps total'].bloquant).toBe(true);
   });
   it('le temps d\'une étape de bruit ne peut ni faire rougir ni faire passer le temps total', () => {
     expect(temps(seq([[1, 100, 100, 'a1', 'c1'], [2, 100, 190, 'm', 'm']]))['temps total']).toMatchObject({ valeur: expect.stringMatching(/^100 s contre 100 s/), ok: true });
@@ -71,10 +69,10 @@ describe('L992 : temps total d\'une séquence à étapes mêlées (briefs égaux
     expect(temps(r)['temps total']).toMatchObject({ ok: true, bloquant: true });
     expect(temps(r)['temps des étapes à brief identique'].valeur).toContain('écart non mesuré');
   });
-  it('rapport du 01-12 (r1) : temps indicatif, la séquence n\'est plus rouge sur le temps', () => {
+  it('rapport du 01-12 (r1) : L995, ROUGE sur son étape comptée (495 contre 183 s, 2,70×) malgré un bruit de 6,38', () => {
     const t = temps(seq(DU_01_12));
-    expect(t['temps total']).toMatchObject({ valeur: expect.stringContaining('495 s contre 183 s (étapes comptées : 1 ; étapes de bruit (brief identique) : 2, 3, écart mesuré 6,38 à l\'étape 3)'), ok: false, bloquant: false });
-    expect(rouges(seq(DU_01_12))).toEqual([]);
+    expect(t['temps total']).toMatchObject({ valeur: expect.stringContaining('495 s contre 183 s (étapes comptées : 1 ; étapes de bruit (brief identique) : 2, 3, écart mesuré 6,38 à l\'étape 3)'), ok: false, bloquant: true });
+    expect(rouges(seq(DU_01_12))).toEqual(['temps total']);
   });
   it('rapport du 28-11 20:06 (r2) : reste ROUGE sur son étape 1 (603 contre 232 s), bruit à 1,79 sous le seuil', () => {
     expect(temps(seq(DU_28_11_R2))['temps total']).toMatchObject({ valeur: expect.stringContaining('603 s contre 232 s (étapes comptées : 1 ; étapes de bruit (brief identique) : 2, 3, écart mesuré 1,79 à l\'étape 3)'), ok: false, bloquant: true });
@@ -95,18 +93,18 @@ describe('L992 : bench sequence --rejuger, sans rien rejouer', () => {
   it('rejuge chaque rapport (nom relatif à rapports/ ou chemin absolu), dit le verdict d\'avant et d\'après, et n\'écrit rien', async () => {
     const r = racine(), io = ioTest({ BENCH_ROOT: r, HOME: r });
     const code = await sequence(['--rejuger', 'p1-aether-b68-court-r1.json', join(r, 'rapports', 'p2-aether-b68-court-r2.json')], io);
-    expect(code).toBe(1); // le second reste rouge
-    expect(io.sortie[0]).toBe('p1-aether-b68-court-r1.json : ROUGE au passage, VERT rejugé (cadence-run contre A, L992)');
-    expect(io.sortie.join('\n')).toMatch(/temps total : 495 s contre 183 s .* \| en dessous \(indicatif\) \(au passage : ROUGE\)/);
-    expect(io.sortie.join('\n')).toContain('p2-aether-b68-court-r2.json : ROUGE au passage, ROUGE rejugé (cadence-run contre A, L992) ; rouges : temps total');
+    expect(code).toBe(1);
+    expect(io.sortie[0]).toBe('p1-aether-b68-court-r1.json : ROUGE au passage, ROUGE rejugé (cadence-run contre A, L995) ; rouges : temps total');
+    expect(io.sortie.join('\n')).toMatch(/temps total : 495 s contre 183 s .* \| ROUGE/);
+    expect(io.sortie.join('\n')).toContain('p2-aether-b68-court-r2.json : ROUGE au passage, ROUGE rejugé (cadence-run contre A, L995) ; rouges : temps total');
     expect(io.sortie.join('\n')).toMatch(/temps total : 603 s contre 232 s .* \| ROUGE/);
     expect(readdirSync(r).sort()).toEqual(['rapports']); // ni historique.jsonl ni rapport neuf
     expect(readdirSync(join(r, 'rapports'))).toHaveLength(2);
   });
   it('--md affiche le rapport complet rejugé ; un rapport illisible ou sans les bras : code 2 ; sans fichier : usage', async () => {
     const r = racine(), io = ioTest({ BENCH_ROOT: r, HOME: r });
-    expect(await sequence(['--rejuger', 'p1-aether-b68-court-r1.json', '--md'], io)).toBe(0);
-    expect(io.sortie.join('\n')).toMatch(/# Séquence aether-b68-court rejugement — cadence-run contre A — VERT/);
+    expect(await sequence(['--rejuger', 'p1-aether-b68-court-r1.json', '--md'], io)).toBe(1);
+    expect(io.sortie.join('\n')).toMatch(/# Séquence aether-b68-court rejugement — cadence-run contre A — ROUGE/);
     const e = ioTest({ BENCH_ROOT: r, HOME: r });
     expect(await sequence(['--rejuger', 'absent.json'], e)).toBe(2);
     expect(await sequence(['--rejuger', 'p1-aether-b68-court-r1.json', '--reference', 'Z'], e)).toBe(2);

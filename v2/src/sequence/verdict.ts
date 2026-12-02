@@ -31,8 +31,8 @@ function ecartEtape(a?: MesureEtape, b?: MesureEtape): number | null {
 /**
  * L992 : critères de temps d'une séquence. Une étape où les deux bras ont reçu le même brief (même `empreinte_bras`, le mode léger de
  * cadence-run donne bras-A.md) ne mesure pas le candidat mais le bruit d'une même session : elle sort du temps total. Une empreinte absente
- * d'un côté compte l'étape (échec fermé). Si l'écart d'une étape de bruit atteint BRUIT_MAX, le temps total devient indicatif, comme au banc
- * (`criteresTempsAuCalme`, src/bench/verdict.ts). Vécu du 01-12 (aether-b68-court r1) : 76 % de l'écart venait d'étapes à brief identique, à 6,4×.
+ * d'un côté compte l'étape (échec fermé). L995 : un écart ≥ BRUIT_MAX n'écarte que ces étapes, le temps total reste bloquant, comme le banc
+ * garde bloquants ses bancs fiables (`criteresTempsAuCalme`, src/bench/verdict.ts) ; en L992 il cachait un vrai écart (01-12 r1 : 2,70×).
  */
 export function criteresTempsSequence(r: ResultatSequence, ref: string, cand: string, tempsMax = BARRE_SPEC.temps_max): Critere[] {
   const ks = [...new Set([ref, cand].flatMap((b) => (r.etapes[b] ?? []).map((x) => x.k)))].sort((a, b) => a - b);
@@ -45,13 +45,13 @@ export function criteresTempsSequence(r: ResultatSequence, ref: string, cand: st
   const bruite = pire !== null && pire.e >= BRUIT_MAX;
   const liste = (kk: number[]) => (kk.length ? kk.join(', ') : 'aucune');
   const detail = `étapes comptées : ${liste(comptees)} ; étapes de bruit (brief identique) : ${liste(bruit)}${pire ? `, écart mesuré ${virgule(pire.e)} à l'étape ${pire.k}` : ''}`;
-  const seuil = `≤ ${tempsMax} × ${ref}${bruite ? `, indicatif : écart entre briefs identiques ≥ ${BRUIT_MAX}` : ''}`;
+  const seuil = `≤ ${tempsMax} × ${ref}`;
   const total: Critere = comptees.length
-    ? { nom: 'temps total', valeur: `${t(cand, comptees)} s contre ${t(ref, comptees)} s (${detail})`, seuil, ok: t(cand, comptees) <= tempsMax * t(ref, comptees), bloquant: !bruite }
+    ? { nom: 'temps total', valeur: `${t(cand, comptees)} s contre ${t(ref, comptees)} s (${detail})`, seuil, ok: t(cand, comptees) <= tempsMax * t(ref, comptees), bloquant: true }
     : { nom: 'temps total', valeur: `aucune étape à brief différent (${detail})`, seuil, ok: true, bloquant: false };
   if (!bruit.length) return [total];
   return [total, { nom: 'temps des étapes à brief identique', valeur: `${t(cand, bruit)} s contre ${t(ref, bruit)} s (${pire ? `écart ${virgule(pire.e)} à l'étape ${pire.k}` : 'écart non mesuré'})`,
-    seuil: `écart < ${BRUIT_MAX}, indicatif : mesure le bruit, au-delà le temps total est indicatif`, ok: !bruite, bloquant: false }];
+    seuil: `écart < ${BRUIT_MAX}, indicatif : mesure le bruit, hors du temps total`, ok: !bruite, bloquant: false }];
 }
 
 /** Barre du banc séquence (spec §4), échec fermé : une donnée absente ne rend jamais un critère vert. Tous bloquants ; avec des sorties attendues, les tests cachés sont affichés (R35, R37). */

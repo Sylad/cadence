@@ -194,9 +194,11 @@ describe('budget de lignes de v2/src (cause C4 de l\'échec du 07-11, R29)', () 
   // suite (globale), plus « tout nom » (regex JS d'un heredoc python du pré-vol du 01-12, lue « / » certain), sans ligne tassée.
   // L992 : sequence 894 (+95), mesure 3596 : le temps total d'une séquence ne compte que les étapes à briefs différents (criteresTempsSequence,
   // empreinte_bras ; bruit des étapes à brief identique, indicatif au-delà de BRUIT_MAX) et `bench sequence --rejuger` (rejuger.ts), sans ligne tassée.
-  it('les totaux sont ceux de R29 : noyau 3000, mesure 3596 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987, L992)', () => {
+  // L995 : sequence 903 (+9), mesure 3605 : le bruit des étapes à brief identique n'écarte que ces étapes (temps total toujours bloquant) et
+  // `--rejuger` lit ses arguments strictement (option inconnue ou sans valeur : usage, code 2), boucle détassée, sans ligne tassée.
+  it('les totaux sont ceux de R29 : noyau 3000, mesure 3605 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987, L992, L995)', () => {
     expect(Object.keys(budget).sort()).toEqual(['mesure', 'noyau']);
-    expect([budget.noyau.total, budget.mesure.total]).toEqual([3000, 3596]);
+    expect([budget.noyau.total, budget.mesure.total]).toEqual([3000, 3605]);
   });
   for (const [nom, g] of Object.entries(budget)) {
     it(`groupe ${nom} : la somme des budgets ne dépasse pas ${g.total}`, () =>

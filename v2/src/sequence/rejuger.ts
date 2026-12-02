@@ -40,9 +40,9 @@ export function rejuger(fichiers: string[], o: Bras, racine: string, out: (l: st
     const chemin = isAbsolute(f) ? f : join(racine, 'rapports', f), x = lire(chemin, o);
     if (typeof x === 'string') { err(`rejugement : ${x}`); return 2; }
     const r = x.lu.resultat!, v = verdictSequence(r, o.ref, x.cand);
-    out(`${basename(chemin)} : ${titre(x.lu.verdict)} au passage, ${titre(v)} rejugé (${x.cand} contre ${o.ref}, L992)${rougesDe(v)}`);
+    out(`${basename(chemin)} : ${titre(x.lu.verdict)} au passage, ${titre(v)} rejugé (${x.cand} contre ${o.ref}, L995)${rougesDe(v)}`);
     criteresLus(x.lu.verdict, v).forEach((l) => out(l));
-    if (o.md) out(rapportSequence(r, o.ref, x.cand, v, { date: 'rejugement', empreinte: `${basename(chemin)} rejugé (L992)` }));
+    if (o.md) out(rapportSequence(r, o.ref, x.cand, v, { date: 'rejugement', empreinte: `${basename(chemin)} rejugé (L995)` }));
     if (!v.vert) code = 1;
   }
   return code;

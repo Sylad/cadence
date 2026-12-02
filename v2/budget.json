@@ -1,4 +1,4 @@
 {
   "noyau": { "total": 3000, "modules": { "plan": 350, "accueil": 161, "run": 1716, "porte": 250, "deliver": 9, "hooks": 514 } },
-  "mesure": { "total": 3596, "modules": { "bench": 2702, "sequence": 894 } }
+  "mesure": { "total": 3605, "modules": { "bench": 2702, "sequence": 903 } }
 }

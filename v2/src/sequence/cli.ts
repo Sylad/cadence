@@ -36,11 +36,20 @@ export async function sequence(args: string[], io: Io, dep: Dep = {}): Promise<n
   return args.includes('--rejuger') ? rejugerCli(args, io) : passer(args, io, dep);
 }
 
-/** L992 : `bench sequence --rejuger <rapport.json>…` rejuge des rapports écrits, sans rien rejouer ni écrire (rejuger.ts) ; code 2 sans fichier. */
+/** L992 : `bench sequence --rejuger <rapport.json>…` rejuge des rapports écrits, sans rien rejouer ni écrire (rejuger.ts). L995 : lecture stricte,
+ * une option inconnue (dont la valeur passait pour un rapport) ou --candidat/--reference sans valeur donne l'usage ; code 2, comme sans fichier. */
 function rejugerCli(args: string[], io: Io): number {
-  const fichiers = args.filter((a, i) => !a.startsWith('--') && !['--candidat', '--reference'].includes(args[i - 1] ?? ''));
-  if (!fichiers.length) { io.err(USAGE_REJUGER); return 2; }
-  return rejuger(fichiers, { ref: option(args, 'reference') ?? 'A', cand: option(args, 'candidat'), md: args.includes('--md') }, racineBanc(io.env), io.out, io.err);
+  const fichiers: string[] = [], v: Record<string, string> = {}, usage = (pourquoi = '') => { io.err(USAGE_REJUGER + pourquoi); return 2; };
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!, suite = args[i + 1];
+    if (a === '--candidat' || a === '--reference') {
+      if (suite === undefined || suite.startsWith('--')) return usage(` (${a} sans valeur)`);
+      v[a] = suite; i++;
+    } else if (a.startsWith('--') && a !== '--rejuger' && a !== '--md') return usage(` (option inconnue : ${a})`);
+    else if (!a.startsWith('--')) fichiers.push(a);
+  }
+  if (!fichiers.length) return usage();
+  return rejuger(fichiers, { ref: v['--reference'] ?? 'A', cand: v['--candidat'], md: args.includes('--md') }, racineBanc(io.env), io.out, io.err);
 }
 
 async function passer(args: string[], io: Io, dep: Dep): Promise<number> {

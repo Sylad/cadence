@@ -5910,7 +5910,7 @@ lots:
     notes:
       - { date: 2026-12-02, text: "02-12 16 h 57 — question de Sylvain : « qu'est-ce qui rend des tests instables si le code ne change pas ? » Le chiffre 121/230 dit seulement « passe sans commit », pas « test instable » : étape 1 = classer ces 121 passes par cause réelle depuis les journaux (test qui repasse seul ; timeout sous charge de la suite complète, L691 ; fichier ignoré absent de la copie jetable, L789 ; port ou processus déjà pris ; date/heure ; réseau ; session qui abandonne sans corriger un vrai bug), puis seulement le mécanisme qui sert la cause dominante." }
     started: 2026-12-02
-    review: { date: 2026-12-02, verdict: "conforme après 2 corrections — 2 majeurs : surcompte L842 après rebase sans lot, docs/corrections.md non suivie — tmp/lead/revue-cadence-L1019.md", commit: 57d4455f4d205875e5fcfbb67bf2f870f2b03e36 }
+    review: { date: 2026-12-02, verdict: "conforme après correction — commits comptés par patch-id (5 tests rouges en mutation, 17/17 verts), doc corrections.md:39 à jour ; remèdes au plan L1023-L1027 ; reste en cours jusqu'à la mesure < 10 % sur une semaine", commit: b7970cd2af789366d7dcef203d15951bcc0883ce }
     tasks:
       - { id: t1, title: "Compte de commits de L842 faussé après un rebase (L906 porte-2 : 6 comptés pour 0 faits) : compter les patch-id neufs, pas avant..HEAD ; test", status: todo }
       - { id: t2, title: "docs/corrections.md : décrire la ligne « N mesurées » et la clé nonMesurees du --json ; scripts/passes-sans-commit.mjs : dossier par défaut indépendant du dossier courant, erreur si aucun état trouvé", status: todo }

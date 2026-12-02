@@ -71,7 +71,7 @@ describe('cadence run et le registre des demandes (L701)', () => {
     expect(demandes(repo)).toEqual(['D-1.json', 'D-2.json']);
   });
 
-  it('--registre D-n : une entrée neuve créée par la session est refusée en porte (reprise une fois, sinon porte-rouge) ; D-n et les états des autres passent', () => {
+  it('--registre D-n : une entrée neuve créée par la session est refusée en porte (reprise une fois, sinon porte-rouge) ; un état changé est remis (L787)', () => {
     const repo = depotAvecRegistre(), appels: { args: string[]; env: NodeJS.ProcessEnv }[] = [];
     const ecrit = (cwd: string) => { writeFileSync(join(cwd, '.cadence', 'demandes', 'D-3.json'), '{"id":"D-3"}'); commiteTout(cwd); };
     const retire = (cwd: string) => { git(cwd, 'rm', '-q', '.cadence/demandes/D-3.json'); git(cwd, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'retire D-3'); };
@@ -87,7 +87,7 @@ describe('cadence run et le registre des demandes (L701)', () => {
     const r3 = depotAvecRegistre();
     const livre = (cwd: string) => { writeFileSync(join(cwd, '.cadence', 'demandes', 'D-1.json'), '{"id":"D-1","texte":"demande 1","etat":"livrée"}'); commiteTout(cwd); };
     expect(executerRun({ repo: r3, demande: 'x', registre: 'D-2', exec: fauxClaude([livre]), out: () => {} }).etat).toBe('integre');
-    expect(entree(r3, 'D-1')).toMatchObject({ etat: 'livrée' });
+    expect(entree(r3, 'D-1')).toMatchObject({ etat: 'ouverte' }); // L787 : l'état est le geste du lead après la livraison (test/run-registre-etat-l787.test.ts)
   });
 
   it('--registre D-n inconnu : refusé avant toute création', () => {

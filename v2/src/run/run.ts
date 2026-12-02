@@ -18,7 +18,7 @@ import { causeSession } from '../trace.js';
 import { arreterGroupe, dansGroupe, dormir, type AvecGroupe } from '../processus.js';
 import { CONSIGNE_FINI, garderRapport, origineRapport, type EtatRapport } from '../rapport.js';
 import { cheminWorktree, HOOKS, OUTILS_DU_LEAD, reglagesRun } from '../socle.js';
-import { briefRegistre, entreeCommitee, preparerRegistre, registreOuvert, registreTouche } from '../registre.js';
+import { briefRegistre, entreeCommitee, lignesEtatsRemis, preparerRegistre, registreAIntegrer, registreOuvert } from '../registre.js';
 import { fichiersNonCommites, nommerFichiers } from '../../../scripts/arbre-non-commite.mjs'; // L722 : même lecture que src/repo-held.ts
 import { ignorerPerime, lignesPerime, remettreANiveau } from '../../../scripts/environnement-porte.mjs'; // L764 : même lecture que src/verify-gate.ts
 import { commandesDeRegeneration, regenerer, retirerRegenerations, TRAILER_REGENERATION } from './regenerer.js';
@@ -73,7 +73,7 @@ export interface Etat extends EtatRapport, AvecGroupe, EtatAttente { id: string;
    * `plan_seul` : les commits arrivés ne touchent que le plan ou le registre, la porte n'est pas rejouée ; sinon elle l'est sur le sha rebasé (revue r1, M1). */
   cible_avancee?: { sur: string; commits: number; fichiers: string[]; porte: string; plan_seul?: boolean }[];
   /** L923 : des fichiers dérivés du plan modifiés dans l'arbre principal et par le run, régénérés par plan.onWrite après l'avance rapide (la ligne du détail). */
-  derives?: string;
+  derives?: string; /** L787 : les états du registre changés par la session et remis par le run (../registre.ts, remettreEtats), dits au rapport. */ etats_remis?: string[];
   /** Revue L970 (m1) : chaque rebase dont l'union a gardé les deux versions d'une même ligne (union.ts, ligneUnion), à relire. */
   unions?: string[];
   clos?: { date: string; cible: string; tete: string; integre?: boolean; archives?: string[]; restes?: string[]; force?: true } }
@@ -377,7 +377,7 @@ function suite(e: Etat, o: Opts): Etat {
     for (let rouges = 0, rougesRegeneration = 0; ;) {
       const cmds = commandesDuRun(e, o.out); // L764 : relue à chaque essai, au commit qui sera intégré (après le rebase, après la correction)
       if (!cmds.length && !o.sansPorte) return arretSansCommande();
-      const r = registreTouche(e.worktree, e.registre, cible); // L701 : sans option, rien au registre ; --registre D-n, aucune entrée neuve
+      const r = registreAIntegrer(e, cible, o.out); // L701 : sans option, rien au registre ; --registre D-n, aucune entrée neuve ; L787 : un état changé est remis
       const vieux = r ? null : perime(e, o.out);
       if (vieux) { e.etat = 'environnement-perime'; e.detail = vieux; return fin(e, o); } // L764 : pas de rouge trompeur, pas de correction demandée à la session
       const g = r ? null : regenererRun(e, o.out); // L781 : avant la porte, qui juge le commit intégré, données générées comprises
@@ -416,7 +416,7 @@ function suite(e: Etat, o: Opts): Etat {
   const regenere = regenerations(e);
   // L723 : intégré, mais une fusion écrite par la session est à relire ; L724 : de même pour une correction après porte rouge
   e.detail = [...(e.porte_changee ? [`${e.porte_changee} — à relire : la porte qui a jugé le run est la sienne`] : []), ...(e.analyse_dite ?? []).map((l) => `${l} — à relire`), ...ligneTestsTouches(e),
-    ...lignesSensibles(e.sensibles_charge), ...(e.cible_avancee ?? []).map((a) => cibleAvancee(e, a)), ...lignesDerives(e),
+    ...lignesSensibles(e.sensibles_charge), ...(e.cible_avancee ?? []).map((a) => cibleAvancee(e, a)), ...lignesDerives(e), ...lignesEtatsRemis(e),
     ...(e.conflits ?? []).filter((c) => c.resolu).map((c) => conflitResolu(e, c)), ...(e.unions ?? []), ...(e.corrections ?? []).filter((c) => c.verte).map(correctionFaite),
     ...(regenere.length ? [`fichiers générés régénérés par le run avant la porte (run.regenerate, L781) : commit ${regenere.join(', ')}`] : []), ...revueDuLot(e, o)].join('\n');
   const registre = registreOuvert(e.worktree);

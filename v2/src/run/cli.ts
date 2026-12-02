@@ -35,7 +35,7 @@ export const AIDE_RUN = `  cadence run "<demande>" [--piece chemin]… [--lot L1
                                          plus de run.purgeAfterDays jours (cadence.yaml, ${PURGE_JOURS_DEFAUT} par défaut), worktree absent ; --dry-run liste sans retirer (L767)
   cadence run --help | -h                cette aide, sans rien créer
   registre (L701) : sans --demande-humaine ni --registre D-n, la demande est une consigne du lead : rien n'est inscrit au registre (.cadence/demandes/)
-           --demande-humaine l'inscrit (texte mot pour mot, D-<n> suivant) ; --registre D-n rattache le run à cette entrée existante
+           --demande-humaine l'inscrit (texte mot pour mot, D-<n> suivant) ; --registre D-n rattache le run à cette entrée existante ; la session n'en change jamais l'état, remis s'il l'est (L787)
   --modele : le modèle de la session, opus par défaut ; sans l'option, la variable CADENCE_RUN_MODELE ; un run repris par --reponse garde le sien
            L726 : fable d'office à la 3e passe de correction du lot (--lot : runs du lot relancés après intégration, corrections de porte rouge) ou après
            deux revues non conformes (revue du plan au lancement) ; la ligne de lancement et la fin du run disent le modèle de chaque passe et pourquoi

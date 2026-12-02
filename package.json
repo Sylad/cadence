@@ -78,6 +78,8 @@
     "scripts/passes-porte-rouge.d.mts",
     "scripts/verrou-git-orphelin.mjs",
     "scripts/verrou-git-orphelin.d.mts",
+    "scripts/registre-etats.mjs",
+    "scripts/registre-etats.d.mts",
     ".claude-plugin",
     "README.md",
     "NOTICE",

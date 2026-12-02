@@ -5932,11 +5932,12 @@ lots:
     created: 2026-12-02
   - id: L1022
     title: "Répartir les runs selon la charge des machines (D-58 parent) : la charge est la 1re cause des portes rouges sans défaut (26 % des passes, étude L1019) ; le 02-12 à 17 h 30 Big-Blue était à 24,6/32, mini-blue à 23,6/20 et dark-blue à 7,3/24. Hôtes et seuils déclarés en configuration locale (rien de propre à notre dossier dans le code) ; cadence suivant et le lancement choisissent l'hôte le moins chargé par cœur, attendent si tous dépassent leur seuil, et comptent les runs distants (avec L1020). Mesure : passes « charge » par semaine (scripts/passes-sans-commit.mjs) divisées par 2"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-12-02
     notes:
       - { date: 2026-12-02, text: "02-12 18 h — D-59 (Sylvain) : la disponibilité des machines (charge, température, Big-Blue comprise) décide chaque lancement ; le plafond fixe n'est plus qu'un garde-fou" }
+    started: 2026-12-02
   - id: L1023
     title: "Copie du run à jour des dépendances (étude L1019 § 6, 13 passes : 9 node_modules, 2 dist/, 2 .termes-prives) : npm ci dans le worktree quand le verrou diffère de celui de l'installation, et fichiers ignorés nommés de L789 ; mesure : zéro porte rouge pour fichier absent ou rapport JSON illisible"
     status: todo

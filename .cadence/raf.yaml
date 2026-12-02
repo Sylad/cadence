@@ -5022,7 +5022,7 @@ lots:
     finished: 2026-11-26
   - id: L906
     title: "Environnement périmé : remettre à niveau tout seul au lieu de rendre la main. Quand la porte (cadence run, verify --gate) trouve un node_modules en retard sur son package-lock, elle lance elle-même la remise à niveau qu'elle imprime déjà (npm ci dans le dossier concerné, sans réseau douteux : lockfile seul), puis joue la porte ; elle ne rend la main que si npm ci échoue. Vécu 26-11, deux fois dans la même heure sur maritime : le run SEC-D32/maplibre6 rendu « environnement-perime » (services/api, 489 écarts, lot qui ne touchait que le frontend) et verify --gate du lead refusé pour la même raison dans l'arbre principal — ~20 min de livraison perdues avant l'arrêt de 20 h. Mesure : aucun run ni verify rendu pour un environnement périmé que npm ci répare."
-    status: doing
+    status: done
     estimate: 1
     created: 2026-11-26
     notes:
@@ -5038,6 +5038,7 @@ lots:
     tasks:
       - { id: t1, title: "Suite de L906 (M1) : un npm ci en échec ne doit pas vider le node_modules en place (installer à côté puis échanger, ou garder l'ancien) — tmp/lead/revue-L906.md", status: done }
       - { id: t2, title: "Suite de L906 (M2) : npm ci ne se lance pas dans des dossiers ignorés par git — tmp/lead/revue-L906.md", status: done }
+    finished: 2026-12-02
   - id: L907
     title: "Contrôle d'environnement de la porte : il n'a pas vu frontend/node_modules de maritime en retard (maplibre-gl 5.24.0 installé, 6.19.0 au package-lock) alors qu'il a vu services/api ; la porte a donc tourné et rendu des rouges trompeurs (« version installée : 6.4.1 ou plus », spec qui ne se charge pas). Vécu 26-11, verify --gate fbc8dd08. Comparer chaque package-lock du dépôt à son node_modules (version installée de chaque dépendance directe au moins). Mesure : aucun rouge de porte dû à un node_modules en retard non signalé."
     status: done

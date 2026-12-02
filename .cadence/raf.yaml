@@ -5669,9 +5669,12 @@ lots:
     created: 2026-12-01
   - id: L992
     title: "Banc : le temps total d'une séquence ne compte que les étapes où les briefs des bras diffèrent ; les paires à brief identique (mode léger = bras-A.md) mesurent le bruit, et un écart ≥ BRUIT_MAX y rend le temps indicatif, comme verdict.ts le fait pour les bancs. Vécu 02-12 : banc complet de la 3.0.0 rouge sur le seul temps (2097 s contre 791 s), dont 76 % sur deux étapes à brief identique ; rapport cadence-run/A de 0,73× à 6,4× à brief identique sur 4 passages (tmp/lead/diag-banc-3.0.0.md). Mesure courte : rejuger sans rejouer les 4 rapports courts — le 01-12 devient bruité (temps indicatif), le 28-11 r2 reste rouge sur son étape 1 (603 contre 232 s)"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-12-02
+    started: 2026-12-02
+    notes:
+      - { date: 2026-12-02, text: "02-12 7 h 35, Sylvain : la 3.0.0 attend L992 (« Non, attends L992 ») ; après L992 : rejuger les 4 rapports courts sans rejouer, puis décider de la publication." }
   - id: L993
     title: "Banc : recette de capture du globe WebGL sans tête sur mini-blue pour les bras (les deux bras y perdent 190 à 710 s par étape à faire marcher Playwright, 02-12, tmp/lead/diag-banc-3.0.0.md). Mesure : temps « app + Playwright » par étape avant et après"
     status: todo

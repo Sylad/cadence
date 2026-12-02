@@ -3,8 +3,8 @@
 // Node 22.22.3 ; la porte d'un cadence run hérite du PATH figé de la session du lead). Une seule lecture pour `cadence verify --gate` (src/verify-gate.ts)
 // et la porte d'un `cadence run` (v2/src/run/run.ts). JavaScript sans dépendance, comme arbre-non-commite.mjs ; sa déclaration est environnement-porte.d.mts.
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync } from 'node:fs';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 
 /** La variable qui fait jouer la porte malgré un environnement périmé (un faux positif ne bloque jamais une porte). */
 export const JOUER_QUAND_MEME = 'CADENCE_PORTE_ENV';
@@ -23,8 +23,38 @@ const lireJson = (f) => {
   }
 };
 
-/** La racine et tous ses sous-dossiers, hors dépendances, dossiers cachés et dossiers de cadence. */
+const saute = (nom) => SAUTES.has(nom) || nom.startsWith('.');
+
+/**
+ * L906/t2 (revue L906, M2 ; note de L908) : dans un dépôt git dont `racine` est la racine, les dossiers des package-lock.json que git suit ou ne
+ * fait pas ignorer (un `tmp/copie/` ignoré n'est pas dans le périmètre de la porte : jamais lu, jamais de npm ci) ; null hors d'un dépôt git.
+ */
+function dossiersSuivis(racine) {
+  const git = (...a) => spawnSync('git', a, { cwd: racine, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const top = git('rev-parse', '--show-toplevel');
+  if (top.status !== 0) return null;
+  let memeRacine = false;
+  try {
+    memeRacine = realpathSync(top.stdout.trim()) === realpathSync(racine);
+  } catch {
+    return null;
+  }
+  if (!memeRacine) return null;
+  const r = git('ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', '*package-lock.json');
+  if (r.status !== 0) return null;
+  const vus = new Set([racine]);
+  for (const f of r.stdout.split('\0').filter(Boolean)) {
+    const parties = f.split('/');
+    if (basename(f) !== 'package-lock.json' || parties.slice(0, -1).some(saute)) continue;
+    vus.add(join(racine, ...parties.slice(0, -1)));
+  }
+  return [...vus];
+}
+
+/** La racine et ses sous-dossiers, hors dépendances, dossiers cachés et dossiers de cadence ; dans un dépôt git, ceux de ses package-lock.json non ignorés. */
 function dossiers(racine) {
+  const suivis = dossiersSuivis(racine);
+  if (suivis) return suivis;
   const vus = [racine];
   const descendre = (d) => {
     let entrees;
@@ -34,7 +64,7 @@ function dossiers(racine) {
       return;
     }
     for (const x of entrees) {
-      if (!x.isDirectory() || SAUTES.has(x.name) || x.name.startsWith('.')) continue;
+      if (!x.isDirectory() || saute(x.name)) continue;
       vus.push(join(d, x.name));
       descendre(join(d, x.name));
     }
@@ -273,7 +303,7 @@ const DELAI_NPM_CI_MS = 15 * 60_000;
 /** Lignes de la fin de la sortie d'un npm ci en échec, gardées dans la cause. */
 const FIN_SORTIE = 8;
 
-/** `npm ci` dans `dossier` avec l'environnement de la porte : { code, sortie } (code 127 quand npm n'a pas pu être lancé, 124 au délai). */
+/** `npm ci` dans `dossier` avec l'environnement de la porte : { code, sortie } (code 127 quand npm n'a pas pu être lancé, 124 au délai ; 126 quand node_modules n'a pas pu être mis de côté). */
 function npmCi(dossier, env) {
   const r = spawnSync('npm', ['ci'], { cwd: dossier, env, encoding: 'utf8', timeout: DELAI_NPM_CI_MS, maxBuffer: 64 * 1024 * 1024 });
   if (r.error?.code === 'ETIMEDOUT') return { code: 124, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}\ndélai dépassé (${DELAI_NPM_CI_MS / 60_000} min)` };
@@ -283,6 +313,43 @@ function npmCi(dossier, env) {
 
 const secondes = (ms) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
 
+/** Où le node_modules d'un dossier attend la fin du npm ci joué par la porte (caché : jamais parcouru par `dossiers`). */
+export const MIS_DE_COTE = '.node_modules.avant-npm-ci';
+
+/**
+ * L906/t1 (revue L906, M1) : npm ci vide node_modules avant d'installer ; en échec (réseau coupé, registre sans jeton, délai), l'arbre du lead restait
+ * sans dépendances. Le node_modules en place est donc mis de côté (renommé dans le même dossier, sans copie), npm ci installe à neuf, puis : réussi,
+ * l'ancien est retiré ; en échec, l'installation partielle est retirée et l'ancien remis en place, utilisable comme avant la porte.
+ */
+function aCoteDeLAncien(dossier, f) {
+  const nm = join(dossier, 'node_modules'), ancien = join(dossier, MIS_DE_COTE);
+  try {
+    rmSync(ancien, { recursive: true, force: true });
+    renameSync(nm, ancien);
+  } catch (e) {
+    return { code: 126, sortie: `${nm} n'a pas pu être mis de côté (${e.message}) : npm ci n'est pas joué, pour ne pas le vider` };
+  }
+  let r = { code: 1, sortie: 'npm ci interrompu' };
+  try {
+    r = f();
+    return r;
+  } finally {
+    if (r.code === 0) rmSync(ancien, { recursive: true, force: true });
+    else {
+      rmSync(nm, { recursive: true, force: true });
+      renameSync(ancien, nm);
+    }
+  }
+}
+
+/** Un node_modules mis de côté par un npm ci que la porte n'a pas vu finir (processus tué) : remis en place, l'installation inachevée retirée. */
+function reprendreLesAnciens(dirs) {
+  for (const d of dirs.filter((x) => existsSync(join(x, MIS_DE_COTE)))) {
+    rmSync(join(d, 'node_modules'), { recursive: true, force: true });
+    renameSync(join(d, MIS_DE_COTE), join(d, 'node_modules'));
+  }
+}
+
 /**
  * L'environnement de la porte, remis à niveau d'abord : `npm ci` joué dans chaque dossier dont node_modules est en retard sur package-lock.json, puis
  * l'environnement relu. Rend { problemes, remis, lignes } : `problemes`, ce qui reste périmé (rendu comme avant par lignesPerime), avec, si un npm ci a
@@ -291,17 +358,18 @@ const secondes = (ms) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
  * environnementPerime ; `lancer` (tests) remplace `npmCi`.
  */
 export function remettreANiveau({ qui, racine, env = process.env, node, arbre = racine, out = () => {}, lancer = npmCi }) {
+  reprendreLesAnciens(dossiers(racine));
   const o = { arbre }, avant = environnementPerime(racine, env, node, o);
   const retard = avant.filter((p) => p.dossier);
   if (!retard.length) return { problemes: avant, remis: [], lignes: [] };
   const remis = [], lignes = [], dire = (l) => { lignes.push(l); out(l); };
   for (const p of retard) {
-    const nom = nomRelatif(racine, p.dossier), debut = Date.now(), r = lancer(p.dossier, env), ms = Date.now() - debut;
+    const nom = nomRelatif(racine, p.dossier), debut = Date.now(), r = aCoteDeLAncien(p.dossier, () => lancer(p.dossier, env)), ms = Date.now() - debut;
     if (r.code !== 0) {
       const fin = r.sortie.trimEnd().split('\n').slice(-FIN_SORTIE).map((l) => `      | ${l}`).join('\n');
       const cause = { probleme: `npm ci a échoué dans ${nom} (code ${r.code}, ${secondes(ms)}), joué par la porte parce que ${p.probleme}${fin ? ` :\n${fin}` : ''}`, remede: p.remede };
-      dire(`${qui} : npm ci en échec dans ${nom} (code ${r.code}, ${secondes(ms)}) — la porte n'est pas jouée`);
-      // node_modules a pu être vidé par l'échec : il n'est pas relu ; les dossiers non tentés et le Node restent dits.
+      dire(`${qui} : npm ci en échec dans ${nom} (code ${r.code}, ${secondes(ms)}), son node_modules d'avant remis en place — la porte n'est pas jouée`);
+      // node_modules est celui d'avant (toujours en retard) : il n'est pas relu ; les dossiers non tentés et le Node restent dits.
       return { problemes: [cause, ...avant.filter((x) => x !== p && !remis.some((m) => m.dossier === x.dossier))], remis, lignes };
     }
     remis.push({ dossier: p.dossier, ecarts: p.ecarts, ms });

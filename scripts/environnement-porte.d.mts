@@ -5,6 +5,8 @@ export interface Remis { dossier: string; ecarts: number; ms: number }
 export function remettreANiveau(o: { qui: string; racine: string; env?: Record<string, string | undefined>; node?: string | null; arbre?: string; out?: (ligne: string) => void;
   lancer?: (dossier: string, env: Record<string, string | undefined>) => { code: number; sortie: string } }): { problemes: Perime[]; remis: Remis[]; lignes: string[] };
 export const JOUER_QUAND_MEME: string;
+/** L906/t1 : le nom, dans le dossier, du node_modules mis de côté pendant le npm ci de la porte. */
+export const MIS_DE_COTE: string;
 export function ecartsLockfile(dossier: string): string[];
 export function satisfait(version: string, plage: string): boolean | null;
 export function nodeDuPath(env?: Record<string, string | undefined>): string | null;

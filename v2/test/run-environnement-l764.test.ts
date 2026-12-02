@@ -1,7 +1,7 @@
 // L764 : la porte d'un cadence run (1) lisait cadence.yaml dans le dépôt principal, si bien qu'un run qui corrigeait sa propre commande de porte restait rouge ;
 // (2) jouait sur un environnement périmé (node_modules en retard sur package-lock.json, Node du PATH hors de .nvmrc / engines.node) et demandait à la session de
 // « corriger » un rouge qui n'était pas le sien.
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { executerRun, repondreRun, type Etat } from '../src/run/run.js';
@@ -9,7 +9,7 @@ import { commite, depot, fauxClaude, git, io } from './run-outils.js';
 import { dossierTemp } from './temp.js';
 
 const relire = (e: Etat) => JSON.parse(readFileSync(e.fichier, 'utf8')) as Etat;
-const lockfile = (v: string) => JSON.stringify({ lockfileVersion: 3, packages: { '': { name: 'x' }, 'node_modules/tailwindcss': { version: v } } });
+const lockfile = (v: string, nom = 'tailwindcss') => JSON.stringify({ lockfileVersion: 3, packages: { '': { name: 'x' }, [`node_modules/${nom}`]: { version: v } } });
 /** Écrit cadence.yaml (porte `porte`) dans le worktree et le commite. */
 const changePorte = (porte: string) => (cwd: string) => {
   writeFileSync(join(cwd, 'cadence.yaml'), `orchestrate:\n  test: ${porte}\n`);
@@ -60,7 +60,7 @@ describe('cadence run : environnement périmé avant la porte (L764 a, L906)', (
   function avecNpm<T>(echec: boolean, f: (appels: () => string[]) => T): T {
     const bin = join(dossierTemp('npm-'), 'bin'), log = join(bin, 'npm.log');
     mkdirSync(bin);
-    writeFileSync(join(bin, 'npm'), `#!/bin/sh\necho "$PWD $*" >> ${log}\n${echec ? 'echo "npm error ERESOLVE could not resolve"\nexit 1' : 'rm -rf node_modules && mkdir node_modules && cp package-lock.json node_modules/.package-lock.json'}\n`);
+    writeFileSync(join(bin, 'npm'), `#!/bin/sh\necho "$PWD $*" >> ${log}\n${echec ? 'rm -rf node_modules && mkdir node_modules && touch node_modules/partiel\necho "npm error ERESOLVE could not resolve"\nexit 1' : 'rm -rf node_modules && mkdir node_modules && cp package-lock.json node_modules/.package-lock.json'}\n`);
     chmodSync(join(bin, 'npm'), 0o755);
     const avant = process.env.PATH;
     process.env.PATH = `${bin}:${avant}`;
@@ -93,6 +93,38 @@ describe('cadence run : environnement périmé avant la porte (L764 a, L906)', (
       expect(etat.detail).toContain(`remise à niveau : cd ${e.worktree} && npm ci`);
       expect(etat.detail).toContain(`cadence run --reponse ${e.id} "environnement remis à niveau"`);
       expect(l.join('\n')).toContain(`cadence run ${e.id} : environnement-perime`);
+      // L906/t1 : le node_modules du worktree est celui d'avant (lié à l'arbre principal), l'installation partielle retirée ; l'arbre principal intact
+      expect(readFileSync(join(e.worktree, 'node_modules', 'dep', 'index.js'), 'utf8')).toBe('x');
+      expect(existsSync(join(e.worktree, 'node_modules', 'partiel'))).toBe(false);
+      expect(readFileSync(join(repo, 'node_modules', '.package-lock.json'), 'utf8')).toBe(lockfile('3.4.17'));
+      expect(readFileSync(join(repo, 'node_modules', 'dep', 'index.js'), 'utf8')).toBe('x');
+    });
+  });
+
+  it('vécu 02-12 (run L868) : vitest 4 arrive dans la cible pendant le run (racine et v2/) ; après le rebase, npm ci dans les deux dossiers du worktree, et le run passe seul', () => {
+    const repo = depot('test -f fait.txt');
+    mkdirSync(join(repo, 'v2', 'node_modules'), { recursive: true });
+    for (const d of [repo, join(repo, 'v2')]) {
+      writeFileSync(join(d, 'package-lock.json'), lockfile('3.2.4', 'vitest'));
+      writeFileSync(join(d, 'node_modules', '.package-lock.json'), lockfile('3.2.4', 'vitest'));
+    }
+    git(repo, 'add', '-A'); git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'vitest 3');
+    /** Le lead intègre vitest 4 dans la cible pendant la session du run, puis remet son arbre à niveau (npm ci : fichiers neufs, pas réécrits en place). */
+    const vitest4 = () => {
+      for (const d of [repo, join(repo, 'v2')]) {
+        writeFileSync(join(d, 'package-lock.json'), lockfile('4.1.12', 'vitest'));
+        rmSync(join(d, 'node_modules', '.package-lock.json'));
+        writeFileSync(join(d, 'node_modules', '.package-lock.json'), lockfile('4.1.12', 'vitest'));
+      }
+      git(repo, 'add', '-A'); git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'vitest 4 (L994)');
+    };
+    const { l, out } = io(), appels: unknown[] = [];
+    avecNpm(false, (npm) => {
+      const e = executerRun({ repo, demande: 'x', exec: fauxClaude([(cwd) => { commite('fait.txt')(cwd); vitest4(); }], appels as never), out });
+      expect(relire(e).etat).toBe('integre');
+      expect(appels).toHaveLength(1); // aucune session de correction, aucune reprise demandée
+      expect(npm().sort()).toEqual([`${e.worktree} ci`, `${join(e.worktree, 'v2')} ci`].sort());
+      expect(l.join('\n')).not.toContain('environnement-perime');
     });
   });
 
@@ -101,7 +133,8 @@ describe('cadence run : environnement périmé avant la porte (L764 a, L906)', (
     avecNpm(true, (appels) => {
       const e1 = executerRun({ repo, demande: 'x', exec, out: () => {} });
       expect(e1.etat).toBe('environnement-perime');
-      mkdirSync(join(e1.worktree, 'node_modules'), { recursive: true });
+      rmSync(join(e1.worktree, 'node_modules'), { recursive: true }); // npm ci à la main : node_modules refait, sans écrire dans les fichiers liés à l'arbre principal
+      mkdirSync(join(e1.worktree, 'node_modules'));
       writeFileSync(join(e1.worktree, 'node_modules', '.package-lock.json'), lockfile('4.1.0'));
       const e2 = repondreRun(e1.id, repo, 'environnement remis à niveau', { exec, out: () => {} });
       expect(relire(e2).etat).toBe('integre');

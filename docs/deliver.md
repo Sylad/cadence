@@ -499,10 +499,12 @@ verify --gate 6b0d9aa : services/api/node_modules en retard sur services/api/pac
 
 A folder that is up to date never sees `npm ci`; with several stale folders a last line gives the total time added. Only the lockfile is fixed this way: a Node outside (b) is still handed back (the gate does not change the Node of the session). The gate hands back only when `npm ci` fails (15 min at most): its folder, exit code, the end of its output and the gaps read before it are the first problem of the list below.
 
+A failed `npm ci` never leaves a folder without its dependencies (L906/t1): `npm ci` empties `node_modules` before installing, so the gate first sets the folder's `node_modules` aside (renamed to `.node_modules.avant-npm-ci` in the same folder, no copy), lets `npm ci` install afresh, then drops the old one when it succeeds, or removes the partial install and puts the old one back when it fails — the lead's tree stays usable, as stale as before the gate. A set-aside folder left by a killed gate is put back at the next gate. Only the folders of a `package-lock.json` that git tracks or does not ignore are read (L906/t2, note of L908): a copy under an ignored `tmp/` is outside the gate, never read, never `npm ci`'d.
+
 When the environment is still stale (a failed `npm ci`, a Node outside (b)), nothing is played and the exit code is 2 (not a verdict, nothing recorded for the pre-push hook):
 
 ```
-verify --gate 6b0d9aa : npm ci en échec dans frontend (code 1, 3,4 s) — la porte n'est pas jouée
+verify --gate 6b0d9aa : npm ci en échec dans frontend (code 1, 3,4 s), son node_modules d'avant remis en place — la porte n'est pas jouée
 verify --gate 6b0d9aa : environnement périmé, rien n'est joué (ses rouges seraient trompeurs) :
   - npm ci a échoué dans frontend (code 1, 3,4 s), joué par la porte parce que frontend/node_modules n'est pas à jour de frontend/package-lock.json (1 écart(s) : tailwindcss 3.4.17 installé, 4.1.0 au lockfile) :
       | npm error code ERESOLVE

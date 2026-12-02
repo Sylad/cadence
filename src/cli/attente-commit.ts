@@ -33,11 +33,24 @@ function planContent(repo: string | null, plan: Plan | null): string {
   return JSON.stringify(planDirt(repo, plan).map((f) => [f, existsSync(join(repo, f)) ? readFileSync(join(repo, f), 'utf8') : null]));
 }
 
-const lotsOf = (plan: Plan | null) => new Map((plan?.lots() ?? []).map((l) => [l.id, JSON.stringify(l)]));
+/** Chaque lot sérialisé sans ses sous-tâches, et chaque sous-tâche à part (clé `<lot>\0<tâche>`, un id de lot pouvant contenir « / »). */
+function lotsOf(plan: Plan | null): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const { tasks, ...lot } of plan?.lots() ?? []) {
+    out.set(lot.id, JSON.stringify(lot));
+    for (const t of tasks ?? []) out.set(`${lot.id}\0${t.id}`, JSON.stringify(t));
+  }
+  return out;
+}
 
-/** Les lots qu'une écriture a créés ou changés ; à défaut, l'argument qu'elle vise (`raf note L3 …` → L3), ou sa commande. */
+/**
+ * Les lots et sous-tâches qu'une écriture a créés ou changés ; à défaut, l'argument qu'elle vise (`raf note L3 …` → L3), ou sa commande.
+ * L1007 : le lot n'est nommé que s'il change lui-même (il couvre alors ses sous-tâches) ; une sous-tâche seule passée à done donne
+ * « L812/t1 terminé », plus « L812 terminé », qui faisait croire le lot clos (vécu 02-12, 435ab3bd).
+ */
 function touchedLots(before: Map<string, string>, after: Map<string, string>, argv: string[]): string {
-  const ids = [...after].filter(([id, l]) => before.get(id) !== l).map(([id]) => id);
+  const changed = new Set([...after].filter(([id, l]) => before.get(id) !== l).map(([id]) => id));
+  const ids = [...changed].filter((id) => !id.includes('\0') || !changed.has(id.slice(0, id.indexOf('\0')))).map((id) => id.replace('\0', '/'));
   if (ids.length) return ids.length > 3 ? `${ids.slice(0, 3).join(', ')}…` : ids.join(', ');
   return argv[1] && !argv[1].startsWith('-') ? argv[1] : (argv[0] ?? 'plan');
 }

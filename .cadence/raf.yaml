@@ -4239,7 +4239,7 @@ lots:
     finished: 2026-11-24
   - id: L812
     title: "La porte de cadence rougit sous charge sans changement de code : le 23-11, le run L808 a été rendu 2 fois, Big-Blue étant à une charge de 65 à 79 avec 5 runs. Tests en cause : L563 R13 (dépasse 30 s), mise-en-service L330 (dépasse 120 s), L624 R1 (course). Rejoués seuls, ils sont verts (97/97). Attendu : la porte d'un cadence run règle CADENCE_TEST_WORKERS d'après la charge, ou ces tests tiennent sous charge ; mesure : aucun rendu porte-rouge de cadence dû à un délai sur une semaine. Même famille qu'avatar L68."
-    status: doing
+    status: done
     estimate: 1
     created: 2026-11-23
     notes:
@@ -4251,6 +4251,7 @@ lots:
     tasks:
       - { id: t1, title: "Suite de L812 : porte sous charge — plancher de workers et limite de 30 min (PORTE_MS, GATE_TIMEOUT_MS) cohérents, test qui les compare ; un seul calcul de la part de la machine (src/porte/workers.ts, scripts/rejeu-rouges.mjs, scripts/workers-charge.mjs) ; tmp/lead/revue-L812.md", status: done }
       - { id: t2, title: "Doc : docs/v2/2026-11-09-cadence-run.md:165 dit BASH_MAX_TIMEOUT_MS = 30 min, le code pose 120 min (4 × PORTE_MS) — revue-L812-2.md", status: done }
+    finished: 2026-12-02
   - id: L813
     title: "Banc : critère écrit avant le passage (idée reprise d'ECC, banc du 23-11, bilans/2026-11-23/banc-ECC.md du dossier parent). Chaque banc qui juge un mécanisme a une fiche pré-enregistrée (hypothèse, seuil, nombre de répétitions) avant d'être joué, et un verdict « non concluant : il faudrait N paires » calculé depuis bruitParBanc quand l'effet est sous le détectable. Aujourd'hui ni pré-enregistrement ni effet détectable (vérifié par grep). Mesure : décisions de mécanisme renversées ensuite (cible 0)."
     status: dropped

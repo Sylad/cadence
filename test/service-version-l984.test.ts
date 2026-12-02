@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { Plan } from '../src/plan.js';
 import { compareSemver, forgetRegistry, REGISTRY_CACHE_FILE, serviceVersionLines } from '../src/service-version.js';
-import { commit, gitRepo, tempDir } from './helpers.js';
+import { commit, delaiSousCharge, gitRepo, tempDir } from './helpers.js';
 
 // L984 : vécu 01-12, le cadence du PATH (copie en service, L195) resté en 2.0.18 alors que 2.0.22 était publiée.
 // lead tour et session start comparent la version en service au dist-tag latest et disent ⚠ avec la commande de mise à jour.
@@ -172,7 +172,9 @@ describe('registre : délai court et cache disque daté (revue L984, 2)', () => 
     expect(registre.delais).toHaveLength(1);
     expect(registre.delais[0]).toBeLessThanOrEqual(3_000);
   });
-  it('registre qui ne répond pas (npm qui pend) : la ligne arrive en moins de 5 s et dit le registre muet', () => {
+  // 3 s : le délai de la question au registre ; 2 s : la marge des processus lancés (git, npm), qui suit la charge de la machine (L812) :
+  // 5 s sur une machine libre, 6,1 s mesurées sous une charge de 47 pour 32 cœurs ; un npm attendu sans délai (15 s par défaut, 30 s ici) reste rouge.
+  it('registre qui ne répond pas (npm qui pend) : la ligne arrive en 3 s et la marge des processus (5 s sur machine libre), et dit le registre muet', () => {
     registre.reel = true;
     const { root } = service('2.0.18');
     const bin = tempDir();
@@ -180,7 +182,7 @@ describe('registre : délai court et cache disque daté (revue L984, 2)', () => 
     chmodSync(join(bin, 'npm'), 0o755);
     const t0 = Date.now();
     const lines = serviceVersionLines({ CADENCE_SERVICE_ROOT: root, PATH: `${bin}:/usr/bin:/bin` });
-    expect(Date.now() - t0).toBeLessThan(5_000);
+    expect(Date.now() - t0).toBeLessThan(3_000 + delaiSousCharge(2_000));
     expect(lines[0]).toMatch(/dernière publiée inconnue/);
     expect(existsSync(join(root, REGISTRY_CACHE_FILE))).toBe(false); // une absence de réponse n'est pas gardée
   }, 15_000);

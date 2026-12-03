@@ -29,6 +29,80 @@ describe('L1032 — relevé des appels réels', () => {
     expect(commandesDe('git commit -m "fix: x\nraf add y" && git commit -m \'a\nraf done L1\'')).toEqual([]);
   });
 
+  // Revue r1 (corrections-L1032.md : constat 2 Claude, constats 1 et 2 Codex) : découpe fidèle à bash, de gauche à droite.
+  it('textes cités lus de gauche à droite : une apostrophe entre guillemets, des guillemets entre apostrophes', () => {
+    expect(commandesDe("raf note L1 \"l'essai\" && raf done L1 && git commit -m 'fin'")).toEqual(['raf note', 'raf done']);
+    expect(commandesDe("git commit -m 'il dit \"raf add\"' && raf now")).toEqual(['raf now']);
+    expect(commandesDe("echo $'l\\'a' ; raf list")).toEqual(['raf list']);
+    expect(commandesDe('echo "a \\" raf add" ; raf check')).toEqual(['raf check']);
+    expect(commandesDe("echo l\\'a ; raf gantt")).toEqual(['raf gantt']);
+  });
+
+  it('substitutions $(…) et `…` jouées, même entre guillemets ; $((…)) n est pas une commande', () => {
+    expect(commandesDe('echo "$(raf did L5)"')).toEqual(['raf did']);
+    expect(commandesDe('echo "x $(echo "$(raf show L1)")"')).toEqual(['raf show']);
+    expect(commandesDe('n=`raf list --json`')).toEqual(['raf list']);
+    expect(commandesDe('echo "`raf now`"')).toEqual(['raf now']);
+    expect(commandesDe('echo $((1 + 2)) ; raf check')).toEqual(['raf check']);
+    expect(commandesDe("echo '$(raf did L5)'")).toEqual([]);
+  });
+
+  it('commentaires : # en début de mot coupe jusqu à la fin de la ligne ; ailleurs il reste un caractère', () => {
+    expect(commandesDe('raf list # diagnostic ; raf did L5')).toEqual(['raf list']);
+    expect(commandesDe('# raf did L5\nraf now')).toEqual(['raf now']);
+    expect(commandesDe('echo a#b ; raf check')).toEqual(['raf check']);
+    expect(commandesDe('echo "# x" ; raf gantt')).toEqual(['raf gantt']);
+  });
+
+  it('séparateurs : && || ; | |& & saut de ligne ( ) ; une redirection 2>&1 ou &> ne coupe pas', () => {
+    expect(commandesDe('raf list & raf now')).toEqual(['raf list', 'raf now']);
+    expect(commandesDe('raf list |& raf now')).toEqual(['raf list', 'raf now']);
+    expect(commandesDe('(cd x && raf now)')).toEqual(['raf now']);
+    expect(commandesDe('(raf list; raf check) | head')).toEqual(['raf list', 'raf check']);
+    expect(commandesDe('raf list 2>&1 | tail -3 ; raf now &>/dev/null')).toEqual(['raf list', 'raf now']);
+    expect(commandesDe('>/tmp/x raf events')).toEqual(['raf events']);
+    expect(commandesDe('{ raf list; raf now; } > f')).toEqual(['raf list', 'raf now']);
+  });
+
+  it('court-circuit : true || X et false && X ne lancent pas X ; X || Y compte les deux', () => {
+    expect(commandesDe('true || raf did L5')).toEqual([]);
+    expect(commandesDe(': || raf did L5')).toEqual([]);
+    expect(commandesDe('false && raf did L5 || raf now')).toEqual(['raf now']);
+    expect(commandesDe('true || raf did L5 && raf now')).toEqual(['raf now']);
+    expect(commandesDe('raf check || raf did L5')).toEqual(['raf check', 'raf did']);
+    expect(commandesDe('true && raf did L5')).toEqual(['raf did']);
+  });
+
+  it('mots-clés et préfixes : do then if elif else while until ! { ; timeout N, xargs, sudo, env, nice, nohup, bash -c', () => {
+    expect(commandesDe('for l in L1; do raf done $l; done')).toEqual(['raf done']);
+    expect(commandesDe('if raf check; then raf now; elif raf list; then :; else raf gantt; fi')).toEqual(['raf check', 'raf now', 'raf list', 'raf gantt']);
+    expect(commandesDe('while ! raf check; do sleep 1; done')).toEqual(['raf check']);
+    expect(commandesDe('timeout 60 cadence run L1')).toEqual(['cadence run']);
+    expect(commandesDe('timeout -k 5 --signal=KILL 60s raf now')).toEqual(['raf now']);
+    expect(commandesDe('ls | xargs -n1 -I{} raf done {}')).toEqual(['raf done']);
+    expect(commandesDe('xargs -P 4 -n 1 raf show < ids')).toEqual(['raf show']);
+    expect(commandesDe('sudo -u sylad raf now')).toEqual(['raf now']);
+    expect(commandesDe('env -u X A=1 nice -n 5 nohup raf list')).toEqual(['raf list']);
+    expect(commandesDe("bash -c 'raf now && raf check'")).toEqual(['raf now', 'raf check']);
+    expect(commandesDe('for n in a b; do timeout 900 node $M/pkg/bin/cadence.js ref analyse $M/docs-lus/$n.pdf > /tmp/$n.txt 2>&1; done'))
+      .toEqual(['cadence ref analyse']);
+    expect(commandesDe('node --import=/x/h.mjs -r y /p/bin/cadence.js vitesse --url http://x')).toEqual(['cadence vitesse']);
+    expect(commandesDe('timeout 60')).toEqual([]);
+  });
+
+  it('alias : cadence raf X compte comme raf X (bin/cadence.js), cadence raf seul comme raf', () => {
+    expect(commandesDe('cadence raf export')).toEqual(['raf export']);
+    expect(commandesDe('npx cadence raf hook pre-push')).toEqual(['raf hook pre-push']);
+    expect(commandesDe('cadence raf')).toEqual(['raf']);
+    expect(commandeDe('cadence rafale')).toBe('cadence rafale');
+  });
+
+  it('heredoc dans une substitution entre guillemets : son corps ne compte pas, la suite oui', () => {
+    expect(commandesDe('git commit -m "$(cat <<\'EOF\'\nfeat(L1): raf add\nraf done L1\nEOF\n)" && raf now')).toEqual(['raf now']);
+    expect(commandesDe('cat <<-FIN\n\traf add x\n\tFIN\nraf list')).toEqual(['raf list']);
+    expect(commandesDe('cat <<<"raf add x" ; raf check')).toEqual(['raf check']);
+  });
+
   it('releverDossier et rendre : appels, sessions, projets, sous-agents, dernier appel, une colonne par compte, documentées jamais appelées', () => {
     const perso = tempDir();
     const pro = tempDir();

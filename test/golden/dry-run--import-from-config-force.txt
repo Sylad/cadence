@@ -1,0 +1,5 @@
+$ raf import --from-config --dry-run --force
+code: 0
+== stdout
+2 lots vérifiés, sans perte — rien n'est écrit (--dry-run)
+ids libres : déclarer plan.idPattern dans le cadence.yaml du plan natif pour que raf reconnaisse ces identifiants dans les messages de commit

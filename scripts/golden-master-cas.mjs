@@ -222,8 +222,11 @@ const ECRITURES = [
 const DRY_RUNS = [
   cadence('dry-run--release-patch', ['release', 'patch', '--dry-run']),
   cadence('dry-run--release-stable', ['release', 'stable', '1.2.3']),
-  raf('dry-run--import-from-config', ['import', '--from-config', '--dry-run']),
-  raf('dry-run--import-to-config', ['import', '--to-config', '--dry-run']),
+  raf('dry-run--import-sans-plan-externe', ['import', '--from-config', '--dry-run']),
+  // Projet configuré (plan tenu par un autre outil, journal déclaré) : les cas atteignent les gardes `--dry-run` d'écriture du plan et du journal.
+  raf('dry-run--import-from-config', ['import', '--from-config', '--dry-run', '--out', '.cadence/importe.yaml'], { avant: planExterne }),
+  raf('dry-run--import-from-config-force', ['import', '--from-config', '--dry-run', '--force'], { avant: planExterne }),
+  raf('dry-run--import-to-config', ['import', '--to-config', '--dry-run', '--force'], { avant: planExterne }),
   cadence('dry-run--deliver', ['deliver', '--dry-run']),
   cadence('dry-run--eval', ['eval', 'L1', '--dry-run']),
 ];
@@ -232,6 +235,35 @@ const DRY_RUNS = [
 function planHerite(dir, git) {
   mkdirSync(join(dir, 'docs', 'plan'), { recursive: true });
   git('mv', '.cadence/raf.yaml', 'docs/plan/raf.yaml');
+}
+
+/** Un plan tenu par un autre outil (cadence.yaml : plan.path, lots, fields, statuses, estimates, journal), à côté du plan natif de la fixture. */
+function planExterne(dir) {
+  const plan = `plan:
+  path: docs/plan/taches.yaml
+  lots: taches
+  fields:
+    id: [ident]
+    title: [titre]
+    status: [etat]
+    estimate: [effort]
+    created: [cree_le]
+    started: [demarre_le]
+  statuses:
+    todo: [a_faire]
+    doing: [code]
+    done: [termine]
+    dropped: [caduc]
+  estimates: { S: 0.25, M: 0.5 }
+  journal:
+    path: docs/plan/journal.ndjson
+    types: { created: cree, started: demarre, state: etat, note: note, closed: ferme, delivered: livre }
+`;
+  writeFileSync(join(dir, 'cadence.yaml'), CADENCE_YAML + plan);
+  mkdirSync(join(dir, 'docs', 'plan'), { recursive: true });
+  writeFileSync(join(dir, 'docs', 'plan', 'taches.yaml'),
+    'taches:\n  - ident: AB-1\n    titre: Premier lot\n    etat: code\n    effort: S\n    cree_le: 2026-11-01\n    demarre_le: 2026-11-02\n  - ident: AB-2\n    titre: Autre\n    etat: a_faire\n    effort: M\n');
+  writeFileSync(join(dir, 'docs', 'plan', 'journal.ndjson'), `${JSON.stringify({ at: '2026-11-01T00:00:00+00:00', task: 'AB-1', type: 'cree', message: 'Premier lot' })}\n`);
 }
 
 /** La porte sous l'ancienne clé orchestrate: (avant cadence migrate). */

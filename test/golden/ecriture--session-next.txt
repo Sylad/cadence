@@ -3,3 +3,7 @@ code: 0
 == stdout
 1 ligne enregistrée pour la prochaine ouverture
   - reprendre L1
+== hors de l'arbre suivi
+--- neuf : .git/cadence/next.md
+# 2026-12-01
+- reprendre L1

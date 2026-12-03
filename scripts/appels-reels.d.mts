@@ -1,5 +1,5 @@
 export interface Releve { appels: number; sessions: number; projets: number; dernier: string }
-export function sansTextes(commande: string): string;
+export function commandesSimples(commande: string): string[][];
 export function commandeDe(segment: string): string | null;
 export function commandesDe(commande: string): string[];
 export function releverDossier(dossier: string): Record<string, Releve>;

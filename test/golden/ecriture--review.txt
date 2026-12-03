@@ -12,7 +12,7 @@ index <sha>..<sha> 100644
      started: 2026-12-01
      notes:
        - { date: 2026-12-01, text: première note }
-+    review: { date: 2026-12-01, verdict: conforme, commit: <sha> }
++    review: { date: 2026-12-01, verdict: conforme, commit: <commit 3> }
    - id: L2
      title: Second lot
      status: todo

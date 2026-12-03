@@ -54,21 +54,21 @@ code: 0
       "day": "2026-12-01",
       "type": "commit",
       "lot": "L1",
-      "sha": "<sha>",
+      "sha": "<commit 3>",
       "subject": "feat(L1): premier travail"
     },
     {
       "day": "2026-12-01",
       "type": "commit",
       "lot": "L3",
-      "sha": "<sha>",
+      "sha": "<commit 4>",
       "subject": "feat(L3): travail livré"
     },
     {
       "day": "2026-12-01",
       "type": "commit",
       "lot": "L3",
-      "sha": "<sha>",
+      "sha": "<commit 5>",
       "subject": "plan: L3 clos, fiche, inventaire, nouveautés"
     },
     {

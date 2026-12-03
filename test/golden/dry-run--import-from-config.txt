@@ -1,4 +1,5 @@
-$ raf import --from-config --dry-run
-code: 2
-== stderr
-raf: rien à importer : cadence.yaml ne décrit pas de plan tenu par un autre outil (plan.lots, plan.fields, plan.statuses ou plan.estimates)
+$ raf import --from-config --dry-run --out .cadence/importe.yaml
+code: 0
+== stdout
+2 lots vérifiés, sans perte — rien n'est écrit (--dry-run)
+ids libres : déclarer plan.idPattern dans le cadence.yaml du plan natif pour que raf reconnaisse ces identifiants dans les messages de commit

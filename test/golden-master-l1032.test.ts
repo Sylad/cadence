@@ -1,10 +1,12 @@
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CAS, CITATIONS_HORS_COMMANDE, COMMANDES_DOCUMENTEES } from '../scripts/golden-master-cas.mjs';
-import { INSTANT, bilanRejeu, construirePaquet, ecarts, jouer, lireGolden, main, normaliser } from '../scripts/golden-master.mjs';
-import { delaiSousCharge, tempDir } from './helpers.js';
+import {
+  INSTANT, OUTILS, bilanRejeu, cheminReduit, construirePaquet, ecarts, ecartsHorsArbre, etiquettesCommits, jouer, lireGolden, main, normaliser, optionsNode, photographier,
+} from '../scripts/golden-master.mjs';
+import { delaiSousCharge, gitRepo, tempDir } from './helpers.js';
 
 // L1032 (sous-lot a du nettoyage L1029, docs/etudes/nettoyage-L1029.md §3.2 a) : le golden master des commandes documentées, enregistré dans
 // test/golden/ par `node scripts/golden-master.mjs --enregistrer`, rejoué ici sur le code courant. Un écart voulu se réenregistre et se relit au diff.
@@ -86,9 +88,78 @@ describe('L1032 — golden master des commandes documentées', () => {
   it('R6 — l environnement est figé : date du plan, horloge de Node, aucune variable de l appelant', () => {
     expect(joues['lecture--now']).toContain(`projet-golden — ${INSTANT.slice(0, 10)}`);
     expect(joues['ecriture--news-new']).toContain('2026-12-01');
-    expect(joues['lecture--session-context']).toContain('<RACINE>/home/.cadence/hud-context absent');
+    expect(joues['lecture--session-context']).toContain('<HOME>/.cadence/hud-context absent');
     expect(Object.values(joues).join('\n')).not.toContain(racine);
   });
+
+  // Revue r1 (corrections-L1032.md, constats 1 Claude, 3 et 4 Codex) : ce qu'un cas écrit hors de l'arbre suivi, et qui sont ses commits.
+  it('R7 — écritures hors de l arbre suivi enregistrées : .git/hooks, .git/cadence, HOME/.cadence ; une lecture n en montre aucune', () => {
+    const hook = joues['ecriture--hook-install'];
+    for (const h of ['pre-push', 'post-commit', 'pre-commit']) expect(hook, h).toContain(`--- neuf : .git/hooks/${h} (exécutable)`);
+    expect(hook).toContain('raf hook pre-push "$@"');
+    expect(joues['ecriture--session-next']).toMatch(/--- neuf : \.git\/cadence\/next\.md\n# 2026-12-01\n- reprendre L1/);
+    expect(joues['ecriture--lead-hold']).toMatch(/--- neuf : HOME\/\.cadence\/holds\/[^\n]+\n[^\n]*essai/);
+    for (const n of ['lecture--list', 'lecture--lead-tour', 'lecture--now']) expect(joues[n], n).not.toMatch(/== hors de l'arbre suivi|== refs/);
+  });
+
+  it('R8 — identité des commits : chaque sha devient le commit qu il nomme, l auteur et le parent sont enregistrés', () => {
+    expect(joues['lecture--events-json']).toMatch(/"sha": "<commit \d+>",\n\s+"subject": "feat\(L1\): premier travail"/);
+    const l1 = /"sha": "(<commit \d+>)",\n\s+"subject": "feat\(L1\)/.exec(joues['lecture--events-json'])![1];
+    const l3 = /"sha": "(<commit \d+>)",\n\s+"subject": "feat\(L3\)/.exec(joues['lecture--events-json'])![1];
+    expect(l1).not.toBe(l3);
+    expect(joues['ecriture--config-set']).toMatch(/== commits\ncommit <commit \d+> \(parent <commit \d+>\) : chore\(L7\): cadence\.yaml — hook\.docs = warn\nauteur : Golden <golden@exemple\.invalid> · commit : Golden <golden@exemple\.invalid>/);
+    expect(joues['ecriture--config-set']).toMatch(/✓ projet · L7 · hook\.docs = warn · commit <commit \d+>/);
+  });
+
+  it('R9 — chaque cas a son HOME : rejoué dans l ordre inverse, le golden master est le même (lead hold avant lead tour)', async () => {
+    const inverse = await jouer({ pkg: paquet, ordre: 'inverse' });
+    expect(ecarts(joues, inverse)).toEqual([]);
+    expect(joues['lecture--lead-tour']).not.toContain('essai');
+  }, delaiSousCharge(120_000));
+
+  it('R10 — import --dry-run sur un projet configuré atteint les gardes d écriture et n écrit rien', () => {
+    expect(joues['dry-run--import-from-config']).toMatch(/code: 0\n== stdout\n\d+ lots vérifiés, sans perte — rien n'est écrit \(--dry-run\)/);
+    expect(joues['dry-run--import-from-config-force']).toMatch(/code: 0\n== stdout\n\d+ lots vérifiés, sans perte — rien n'est écrit/);
+    expect(joues['dry-run--import-to-config']).toMatch(/code: 0\n== stdout\n\d+ lots à écrire au format d'origine — rien n'est écrit \(--dry-run\)\ndocs\/plan\/journal\.ndjson : \d+ événements? à ajouter — rien n'est écrit/);
+    for (const n of ['dry-run--import-from-config', 'dry-run--import-from-config-force', 'dry-run--import-to-config']) expect(joues[n], n).not.toMatch(/== diff|== fichiers neufs|== hors de/);
+  });
+
+  it('R11 — le rejeu tombe sur chaque mutation que la revue r1 laissait passer', async () => {
+    const copie = join(tempDir(), 'paquet-mute');
+    cpSync(paquet, copie, { recursive: true, verbatimSymlinks: true });
+    const muter = (fichier: string, avant: string, apres: string) => {
+      const f = join(copie, 'dist', fichier);
+      const texte = readFileSync(f, 'utf8');
+      expect(texte, `${fichier} : ${avant}`).toContain(avant);
+      writeFileSync(f, texte.replace(avant, apres));
+    };
+    muter('hook.js', "const push = installBlock(cwd, 'pre-push');", "const push = { path: '', changed: false, moved: false };");
+    muter('state.js', "writeFileSync(join(dir, 'next.md'),", "void (join(dir, 'next.md'),");
+    muter('cli/lead-commands.js', 'addHold(cadenceHome(), label, minutes, io.now());', 'void 0;');
+    muter('plan-events.js', 'sha: c.sha', 'sha: ([...byLot].flatMap(([, l]) => l).find((x) => x.sha !== c.sha) ?? c).sha');
+    muter('config-set.js', 'const sha = commitPaths(', "process.env.GIT_AUTHOR_NAME = 'Autre'; const sha = commitPaths(");
+    muter('cli/import-commands.js', "const dryRun = !!values['dry-run'];\n    if (!dryRun) {\n        mkdirSync", "const dryRun = !!values['dry-run'];\n    if (true) {\n        mkdirSync");
+    const noms = ['ecriture--hook-install', 'ecriture--session-next', 'ecriture--lead-hold', 'lecture--events-json', 'ecriture--config-set', 'dry-run--import-from-config'];
+    const mute = await jouer({ pkg: copie, noms });
+    expect(Object.keys(mute).sort()).toEqual([...noms].sort());
+    for (const n of noms) expect(ecarts({ [n]: joues[n] }, { [n]: mute[n] }), n).toHaveLength(1);
+    expect(mute['ecriture--hook-install']).not.toContain('.git/hooks/pre-push');
+    expect(mute['ecriture--config-set']).toContain('auteur : Autre <golden@exemple.invalid>');
+  }, delaiSousCharge(120_000));
+
+  it('R12 — rejeu filtré des aides : un changement de l aide générale reste un écart (lecture--aide rejouée avec elles)', async () => {
+    const copie = join(tempDir(), 'paquet-aide');
+    cpSync(paquet, copie, { recursive: true, verbatimSymlinks: true });
+    const cli = join(copie, 'dist', 'cli.js');
+    writeFileSync(cli, readFileSync(cli, 'utf8').replace('une méthode de travail qui vit dans le dépôt', 'une méthode de travail mutée'));
+    const sortie: string[] = [];
+    const io = { out: (l: string) => sortie.push(l), err: (l: string) => sortie.push(l) };
+    expect(await main(['--rejouer', '--paquet', copie, '--cas', 'aide--cadence-lead-hold'], io)).toBe(1);
+    expect(sortie.join('\n')).toMatch(/lecture--aide : ligne \d+\n {2}attendu : cadence — une méthode de travail qui vit[^\n]*\n {2}obtenu {2}: cadence — une méthode de travail mutée/);
+    sortie.length = 0;
+    expect(await main(['--rejouer', '--paquet', paquet, '--cas', 'aide--cadence-lead-hold'], io)).toBe(0);
+    expect(sortie.join('\n')).toContain('sans écart : 2 cas');
+  }, delaiSousCharge(60_000));
 });
 
 describe('L1032 — comparaison, normalisation et usage du script', () => {
@@ -135,5 +206,80 @@ describe('L1032 — comparaison, normalisation et usage du script', () => {
     const lancer = (env: NodeJS.ProcessEnv) => execFileSync(process.execPath, [`--import=${horloge}`, '-e', code], { env, encoding: 'utf8' }).trim();
     expect(lancer({ ...process.env, GOLDEN_INSTANT: '2030-05-06T07:08:00Z' })).toBe('2030-05-06T07:08 2030 1970-01-01T00:00:00.000Z');
     expect(lancer({ ...process.env, GOLDEN_INSTANT: '' }).slice(0, 4)).toBe(String(new Date().getUTCFullYear()));
+  });
+
+  // Une barre oblique inverse n'est pas essayée : le chargeur ESM de Node refuse tout module dont le chemin en contient une (ce script compris).
+  it('NODE_OPTIONS : l horloge se charge depuis un chemin qui contient une espace, un guillemet, # ou %', () => {
+    for (const nom of ['work tree', 'un "x" et y', "l'a #1 %20"]) {
+      const dir = join(tempDir(), nom);
+      mkdirSync(dir);
+      const horloge = join(dir, 'horloge.mjs');
+      copyFileSync(join(racine, 'scripts', 'golden-master-horloge.mjs'), horloge);
+      const env = { ...process.env, NODE_OPTIONS: optionsNode(horloge), GOLDEN_INSTANT: '2030-05-06T07:08:00Z' };
+      expect(execFileSync(process.execPath, ['-e', 'console.log(new Date().getUTCFullYear())'], { env, encoding: 'utf8' }).trim(), nom).toBe('2030');
+    }
+  });
+
+  it('PATH réduit : un outil absent du PATH de l appelant est un refus nommé ; la doc de mesure nomme chaque outil lié', () => {
+    const bin = tempDir();
+    for (const o of OUTILS.filter((o) => o !== 'uname' && o !== 'node')) {
+      writeFileSync(join(bin, o), '#!/bin/sh\n');
+      chmodSync(join(bin, o), 0o755);
+    }
+    expect(() => cheminReduit(tempDir(), bin)).toThrow(/outil introuvable dans le PATH : uname/);
+    writeFileSync(join(bin, 'uname'), '#!/bin/sh\n');
+    chmodSync(join(bin, 'uname'), 0o755);
+    expect(readdirSync(cheminReduit(tempDir(), bin)).sort()).toEqual([...OUTILS].sort());
+    const doc = readFileSync(join(racine, 'docs', 'mesures', 'golden-master-l1032.md'), 'utf8');
+    for (const o of OUTILS) expect(doc, o).toContain(`\`${o}\``);
+    expect(doc).not.toMatch(/réduit à node, git et sh/);
+  });
+
+  it('hors de l arbre : refs, hooks, .git/cadence, HOME, fichiers ignorés ; neuf, modifié, retiré ; avec les commits nommés', () => {
+    const projet = gitRepo();
+    const home = tempDir();
+    const g = (...a: string[]) => execFileSync('git', a, { cwd: projet, encoding: 'utf8' }).trim();
+    writeFileSync(join(projet, '.gitignore'), 'cache/\n');
+    writeFileSync(join(projet, 'a.txt'), 'a\n');
+    g('add', '-A');
+    g('commit', '-qm', 'premier');
+    writeFileSync(join(projet, 'a.txt'), 'b\n');
+    g('commit', '-qam', 'second');
+    mkdirSync(join(home, '.cadence'));
+    writeFileSync(join(home, '.cadence', 'garde.json'), '{}\n');
+    writeFileSync(join(home, '.cadence', 'retire.json'), '{}\n');
+    const zones = { projet, home };
+    const avant = photographier(zones);
+    expect(ecartsHorsArbre(avant, photographier(zones))).toBe('');
+    g('tag', 'v1', 'HEAD~1');
+    writeFileSync(join(projet, '.git', 'hooks', 'pre-push'), '#!/bin/sh\nexit 0\n');
+    chmodSync(join(projet, '.git', 'hooks', 'pre-push'), 0o755);
+    mkdirSync(join(projet, '.git', 'cadence'));
+    writeFileSync(join(projet, '.git', 'cadence', 'next.md'), '# 2026-12-01\n');
+    writeFileSync(join(home, '.cadence', 'garde.json'), '{"x":1}\n');
+    execFileSync('rm', [join(home, '.cadence', 'retire.json')]);
+    mkdirSync(join(projet, 'cache'));
+    writeFileSync(join(projet, 'cache', 'c.txt'), 'ignoré\n');
+    const texte = ecartsHorsArbre(avant, photographier(zones));
+    const commits = etiquettesCommits(projet, process.env);
+    expect(commits.map(([, l]) => l)).toEqual(['<commit 1>', '<commit 2>']);
+    const n = normaliser(texte, { racine: '/nulle-part', pkg: '/nulle-part/p', commits });
+    expect(n).toContain('== refs\n+ refs/tags/v1 <commit 1>');
+    expect(n).not.toContain('refs/heads/main');
+    expect(n).toContain('--- neuf : .git/hooks/pre-push (exécutable)\n#!/bin/sh\nexit 0');
+    expect(n).toContain('--- neuf : .git/cadence/next.md\n# 2026-12-01');
+    expect(n).toContain('--- modifié : HOME/.cadence/garde.json\n{"x":1}');
+    expect(n).toContain('--- retiré : HOME/.cadence/retire.json');
+    expect(n).toContain('--- neuf : projet ignoré/cache/c.txt\nignoré');
+    expect(n).not.toContain('garde.json\n{}');
+  });
+
+  it('normaliser : un sha de commit connu devient son étiquette (abrégé ou entier), un autre hexadécimal reste <sha>', () => {
+    const a = '1111111111111111111111111111111111111111';
+    const b = '2222222aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    const ctx = { racine: '/r', pkg: '/r/p', commits: [[a, '<commit 1>'], [b, '<commit 2>']] as [string, string][] };
+    expect(normaliser(`${a} 2222222 abcdef0 2222222aaaa`, ctx)).toBe('<commit 1> <commit 2> <sha> <commit 2>');
+    expect(normaliser('{"since":"2026-12-01T10:00:01.063Z","at":"2026-12-01T11:00:00.999+01:00"} 2026-12-01T09:00Z 10:00:05', ctx))
+      .toBe('{"since":"2026-12-01T10:00:<ss.mmm>Z","at":"2026-12-01T11:00:<ss.mmm>+01:00"} 2026-12-01T09:00Z 10:00:05');
   });
 });

@@ -13,7 +13,7 @@ Récurrent
   L5  Lot récurrent — prochain dans 7 j
 
 Écarts (raf check)
-  ✗ commit sans lot : <sha> chore: init
+  ✗ commit sans lot : <commit 1> chore: init
   ✗ 2026-11-30-un-ecran.md sans capture (ou « nocapture: raison »)
   ✗ L1 : documentation en retard — src/travail.ts sans toucher README.md (docs.sync)
 
@@ -24,3 +24,6 @@ Propositions
   1. L1  Premier lot — en cours
   2. L2  Second lot — prêt
   3. L6  Écran visible — prêt
+== hors de l'arbre suivi
+--- neuf : .git/cadence/session.json
+{"kind":"start","at":"2026-12-01T10:00:<ss.mmm>Z"}

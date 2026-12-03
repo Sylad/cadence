@@ -7,10 +7,10 @@ Commits de la période (depuis 2026-12-01 00:00)
   L3 — 2 commit(s) : plan: L3 clos, fiche, inventaire, nouveautés ; feat(L3): travail livré
   L1 — 1 commit(s) : feat(L1): premier travail
   1 commit(s) sans lot :
-    <sha> chore: init
+    <commit 1> chore: init
 
 Écarts (raf check)
-  ✗ commit sans lot : <sha> chore: init
+  ✗ commit sans lot : <commit 1> chore: init
   ✗ 2026-11-30-un-ecran.md sans capture (ou « nocapture: raison »)
   ✗ L1 : documentation en retard — src/travail.ts sans toucher README.md (docs.sync)
 

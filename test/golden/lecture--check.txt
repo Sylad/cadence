@@ -1,7 +1,7 @@
 $ raf check
 code: 1
 == stdout
-✗ commit sans lot : <sha> chore: init
+✗ commit sans lot : <commit 1> chore: init
 ✗ 2026-11-30-un-ecran.md sans capture (ou « nocapture: raison »)
 ✗ L1 : documentation en retard — src/travail.ts sans toucher README.md (docs.sync)
 3 écart(s)

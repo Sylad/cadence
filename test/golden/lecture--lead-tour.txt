@@ -1,7 +1,7 @@
 $ cadence lead tour   (depuis le dossier du projet)
 code: 0
 == stdout
-projet · en cours L1 (1 commit) · dérive 3 (✗ commit sans lot : <sha> chore: init ; ✗ 2026-11-30-un-ecran.md sans capture (ou « nocapture: raison ») ; …) · notes : aucune · prochain L2 Second lot · dépôt propre
+projet · en cours L1 (1 commit) · dérive 3 (✗ commit sans lot : <commit 1> chore: init ; ✗ 2026-11-30-un-ecran.md sans capture (ou « nocapture: raison ») ; …) · notes : aucune · prochain L2 Second lot · dépôt propre
 vagues en cours : 0 · sessions en cours : 0 · créneaux libres : 2 sur 2
 tirables, ressources libres : projet:L2 Second lot · projet:L6 Écran visible
 quota hebdo : inconnu (la bande cadence-hud ne l'a pas publié)

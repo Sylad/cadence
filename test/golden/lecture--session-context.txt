@@ -1,4 +1,4 @@
 $ cadence session context
 code: 2
 == stderr
-raf: session context : contexte illisible — <RACINE>/home/.cadence/hud-context absent (le mod cadence-hud est-il chargé ?) ; à traiter comme au seuil
+raf: session context : contexte illisible — <HOME>/.cadence/hud-context absent (le mod cadence-hud est-il chargé ?) ; à traiter comme au seuil

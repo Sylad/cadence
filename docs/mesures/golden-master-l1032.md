@@ -20,23 +20,45 @@ La suite le rejoue : `test/golden-master-l1032.test.ts` (R1). Un écart voulu se
 hors du dépôt et copie les `files` de `package.json`. La commande tourne dans une copie neuve d'un dépôt-fixture : six
 lots, des commits de lot, une fiche d'écran, un inventaire, une entrée Nouveautés et un fragment de changelog.
 
-**Ce qui est figé.** `HOME`, `TZ=UTC`, `LANG`, `RAF_TODAY`, les dates git et l'horloge de Node
-(`scripts/golden-master-horloge.mjs`, chargé par `NODE_OPTIONS`). Le `PATH` est réduit à node, git et sh, sans
-claude ni npm. Aucune variable de l'appelant ne passe.
+**Chaque cas a son HOME.** `HOME` (et `CADENCE_HOME` dedans), `TMPDIR` et `CADENCE_SERVICE_ROOT` sont copiés pour
+chaque cas depuis ceux de la fixture. `lead hold` n'écrit donc jamais là où `lead tour` lit : le résultat ne dépend
+pas de l'ordre des cas. La preuve est rejouée par la suite : tous les cas, joués à l'envers, donnent le même golden
+master (test R9 ; avant, trois écarts sur `lead tour` et `suivant`).
 
-**Ce qui est normalisé.** Les chemins, les sha, les durées et le numéro de version du paquet : une publication ne
-rompt pas le golden master.
+**Ce qui est figé.** `TZ=UTC`, `LANG`, `RAF_TODAY`, les dates git et l'horloge de Node
+(`scripts/golden-master-horloge.mjs`, chargé par `NODE_OPTIONS` sous la forme d'une URL `file://` : le chemin du
+dépôt peut contenir une espace, un guillemet, `#` ou `%`). Aucune variable de l'appelant ne passe. Le `PATH` ne
+contient que des liens vers 21 outils, pris dans le `PATH` de l'appelant : `node`, `git`, `sh`, `bash`, `env`, `cat`,
+`sed`, `grep`, `ls`, `mkdir`, `rm`, `cp`, `mv`, `date`, `uname`, `head`, `tail`, `tr`, `dirname`, `basename`, `wc`. Ni
+claude ni npm. Un outil introuvable arrête le script (code 2, outil nommé) : sans lui, la sortie dépendrait de la
+machine.
 
-**Ce qui est enregistré.** Pour chaque cas : la commande, le code, stdout, stderr. Pour une écriture : les commits
-créés, le diff depuis la base et les fichiers neufs. Un fichier neuf de plus de 60 lignes n'est gardé que par son
-nombre de lignes et son empreinte. Une sortie égale à l'aide générale renvoie à `lecture--aide.txt`.
+**Ce qui est normalisé.** Les chemins (`<HOME>`, `<TMP>`, `<SERVICE>` du cas, `<RACINE>`, `<PAQUET>`), les durées et
+le numéro de version du paquet : une publication ne rompt pas le golden master. Un sha de commit, entier ou abrégé,
+devient `<commit N>`, N étant sa génération dans le dépôt du cas (départagée par le sujet : `<commit N.2>`). Un sha
+qui nommerait un autre commit change donc d'étiquette. Les autres hexadécimaux (blobs du diff) restent `<sha>`. Les
+secondes et millisecondes d'un instant écrit à la milliseconde sont masquées : l'horloge figée avance avec le temps
+réel.
+
+**Ce qui est enregistré.** Pour chaque cas : la commande, le code, stdout, stderr. Pour une écriture :
+
+- les commits créés, chacun avec son étiquette, son parent, son auteur et son committer, son sujet et son corps ;
+- le diff depuis la base et les fichiers neufs non suivis ;
+- ce que le cas écrit hors de l'arbre suivi. Les refs ajoutées, retirées ou déplacées (branches, tags,
+  `refs/cadence/…`). Les fichiers neufs, modifiés ou retirés de `.git` (hooks avec leur bit exécutable,
+  `.git/cadence/`, config ; ni objets, ni index, ni journaux), de `HOME`, de la racine de service, et les fichiers
+  du projet ignorés par `.gitignore`.
+
+Un fichier de plus de 60 lignes n'est gardé que par son nombre de lignes et son empreinte. Une sortie égale à l'aide
+générale renvoie à `lecture--aide.txt`. Un rejeu filtré (`--cas aide--`) qui joue un tel renvoi rejoue aussi
+`lecture--aide` et le compare : un changement du texte de l'aide reste un écart.
 
 | Famille | Cas | Contenu |
 |---|---|---|
 | `aide--*`, `refus--*` | 109 + 109 | `--help` et une option inconnue pour chacune des 109 commandes citées par `README.md` et `docs/*.md` |
 | `lecture--*` | 56 | `show`, `list`, `check`, `now`, `gantt`, `export`, `events`, `commits`, `quickwins`, `news list/check`, `spec check/qa`, `ref check/coverage`, `lead tour`, `suivant`, `perf`, `inspect`, `session`, `run --liste`… |
 | `ecriture--*` | 53 | `add`, `start`, `done`, `drop`, `todo`, `note`, `move`, `archive`, `ignore`, `docs-ok`, `estimate`, `title`, `public`, `visible`, `screen`, `spec on/off`, `apres`, `plan`, `did`, `review`, `ux`, `demande new`, `hook install`, `migrate` (dont plan hérité et clé `orchestrate:`), `config set`, `news new/stamp/build`, `skills install`… |
-| `dry-run--*` | 6 | `release patch --dry-run`, `release stable`, `import --from-config/--to-config --dry-run`, `deliver --dry-run`, `eval --dry-run` |
+| `dry-run--*` | 8 | `release patch --dry-run`, `release stable`, `deliver --dry-run`, `eval --dry-run`, `import --dry-run` sans plan externe, puis trois fois sur un projet configuré |
 
 Les cas vivent dans `scripts/golden-master-cas.mjs`. Les 109 commandes ne sont pas recopiées : elles sont relues dans
 la doc à chaque jeu, par le grep de l'étude. Une commande ajoutée à la doc ajoute donc ses deux cas, et le rejeu les
@@ -46,13 +68,23 @@ signale « joué, jamais enregistré » jusqu'au réenregistrement.
 navigateur ou d'une CI. Ils n'ont ici que leur aide, leur refus d'usage et leur refus sans configuration. Leurs tests
 couvrent le reste.
 
-**Avant / après.** Avant : 0 commande couverte (sonde de l'étude : 44 commandes). Après : 333 cas, dont les
-109 commandes documentées. Durée : 9,8 s pour un rejeu, compilation comprise, sur 12 cœurs à charge 5,6. Le test de la
-suite dure environ 12 s. Preuve : deux enregistrements successifs identiques (`diff -r` vide), puis trois rejeux sans
-écart.
+Les trois cas `import --dry-run` sur un projet configuré (plan tenu par un autre outil, journal déclaré) atteignent
+les gardes d'écriture : `--from-config` vers un fichier absent, `--from-config --force` sur le plan natif existant,
+`--to-config --force` avec son journal. Un `--dry-run` qui écrirait quand même fait un écart.
+
+**Avant / après.** Avant : 0 commande couverte (sonde de l'étude : 44 commandes). Après : 335 cas, dont les
+109 commandes documentées. Durée : 10 s pour un rejeu, compilation comprise. Preuve : deux enregistrements successifs
+identiques (`diff -r` vide), puis le rejeu à l'envers sans écart.
+
+**Mutations rejouées (revue r1).** Sur une copie du paquet, chacune fait un écart dans son cas (test R11) :
+`raf hook install` sans pre-push, `writeNext` muet, `lead hold` qui n'écrit plus, `raf events --json` qui donne le
+sha d'un autre commit, un commit de `config set` sous un autre auteur, `import --from-config --dry-run` qui écrit.
 
 Les fichiers du golden master citent l'ancien chemin du plan (cas de `cadence migrate`, aide). Ils sont déclarés sous
-`migrate.keep` de `cadence.yaml`, comme les autres fichiers qui le citent sans le lire.
+`migrate.keep` de `cadence.yaml`, comme les autres fichiers qui le citent sans le lire. Effet : sur ce dépôt,
+`cadence migrate --dry-run` liste ces fichiers sous « laissés tels quels (migrate.keep) ». Décision : ne pas les
+exclure de ce bilan. Le bilan dit vrai (ils citent l'ancien chemin et migrate les laisse), le code du CLI ne change
+pas, et les retirer de `migrate.keep` ferait réécrire par `cadence migrate` les sorties enregistrées.
 
 **Limites.** Un message qui vient de git peut changer avec la version de git. Une sortie qui comparerait la date de
 modification d'un fichier à l'horloge figée dériverait avec le temps : aucun cas n'en montre aujourd'hui.
@@ -66,15 +98,39 @@ joue donc sur la machine du lead, un dossier `projects` par compte :
 node scripts/appels-reels.mjs ~/.claude/projects <dossier projects du compte pro> > /tmp/appels.md
 ```
 
-Le script lit les `*.jsonl`, sous-agents compris, et garde les commandes de l'outil Bash. Il les coupe en segments
-(`&&`, `||`, `;`, `|`, saut de ligne, `$(`) et compte chaque segment qui lance `cadence` ou `raf`, rapporté à sa
-commande documentée. Les textes cités et les corps de heredoc sont retirés avant, pour qu'un message de commit ne
-compte pas. Il rend une ligne par commande : appels (total, puis par compte), sessions, projets, dernier appel. Il
-liste ensuite les commandes documentées jamais appelées. `--json` donne les mêmes chiffres. Test :
-`test/appels-reels-l1032.test.ts`.
+Le script lit les `*.jsonl`, sous-agents compris, et garde les commandes de l'outil Bash. Il lit chaque commande
+comme bash, de gauche à droite :
 
-Limite : un appel fait par un hook, un skill hors Bash ou un script ne passe pas par l'outil Bash et n'est pas compté.
-La colonne « appelants » de l'étude (§2.3) reste à lire avec ce relevé.
+- textes cités (`'…'`, `"…"`, `$'…'`) et échappements : une apostrophe entre guillemets reste du texte ;
+- commentaires, corps de heredoc (`<<MOT`, `<<-MOT`, aussi dans une substitution) ;
+- substitutions `$(…)` et `` `…` `` jouées, même entre guillemets ; `$((…))` n'est pas une commande ;
+- séparateurs `&&`, `||`, `;`, `|`, `|&`, `&`, saut de ligne, `( … )`, `{ …; }` ; une redirection (`2>&1`, `&>`)
+  ne coupe pas ;
+- `true || X` et `false && X` : bash ne lance pas X, il n'est pas compté.
+
+Puis il saute les mots-clés (`do`, `then`, `if`, `elif`, `else`, `while`, `until`, `!`) et les lanceurs (`timeout N`,
+`xargs`, `sudo`, `env`, `nice`, `nohup`, `npx`, `npm exec`, `node` et leurs options), et lit le script de
+`bash -c '…'`. `cadence raf X` compte comme `raf X` (même lanceur, `bin/cadence.js`). Chaque commande qui lance
+`cadence` ou `raf` est rapportée à sa commande documentée. Il rend une ligne par commande : appels (total, puis par
+compte), sessions, projets, dernier appel. Il liste ensuite les commandes documentées jamais appelées. `--json` donne
+les mêmes chiffres. Test : `test/appels-reels-l1032.test.ts`, dont l'exemple réel de la revue
+(`for n in …; do timeout 900 node …/cadence.js ref analyse …; done` → `cadence ref analyse`).
+
+Limites : un appel fait par un hook, un skill hors Bash ou un script ne passe pas par l'outil Bash et n'est pas compté.
+Ni variables, ni alias, ni `eval` ne sont développés. La colonne « appelants » de l'étude (§2.3) reste à lire avec ce
+relevé.
+
+**Mesure de la découpe (revue r1).** Ancienne découpe contre nouvelle, sur le même journal :
+
+| Journal | appels comptés | `cadence spec check` | `cadence vitesse` | `cadence ref analyse` |
+|---|---|---|---|---|
+| perso, relevé de la revue (14 Go) | 37 445 → à rejouer | 639 → à rejouer | 0 → à rejouer (1 appel réel lu à la main) | 0 → à rejouer (1 appel réel lu à la main) |
+| `~/.claude/projects` de la machine des runs (3 Mo, 71 projets) | 57 → 101 | 17 → 58 | 0 → 0 | 0 → 0 |
+
+Le journal perso n'est pas sur la machine des runs : la ligne perso se rejoue chez le lead. Sur le journal des runs,
+les appels gagnés sont des `cadence spec check` dans des boucles `for … do` et après un heredoc ; aucun n'y appelle
+`vitesse` ni `ref analyse`. La note de L1040 du 03-12 (10 h 10) range `cadence vitesse` et `cadence ref analyse`
+parmi les commandes jamais tapées. Elle vient de l'ancienne découpe : à refaire avec ce script avant toute décision.
 
 **Résultat : à coller ici par le lead**, avant toute décision de retrait (L1040 retire une commande peu mentionnée
 seulement si ce relevé montre 0 appel réel).

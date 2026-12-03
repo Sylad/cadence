@@ -2,3 +2,27 @@ $ raf hook install
 code: 0
 == stdout
 hook installé : <RACINE>/cas/ecriture--hook-install/projet/.git/hooks/post-commit
+== hors de l'arbre suivi
+--- neuf : .git/hooks/post-commit (exécutable)
+#!/bin/sh
+# >>> raf (cadence)
+command -v raf >/dev/null 2>&1 && raf hook post-commit || true
+# <<< raf (cadence)
+--- neuf : .git/hooks/pre-commit (exécutable)
+#!/bin/sh
+# >>> raf (cadence)
+if command -v raf >/dev/null 2>&1; then raf hook pre-commit; [ $? -ne 3 ] || exit 1; fi
+# <<< raf (cadence)
+--- neuf : .git/hooks/pre-push (exécutable)
+#!/bin/sh
+# >>> raf (cadence)
+if [ -n "$CADENCE_ORCHESTRATED" ]; then echo "cadence : push refusé pendant la vague $CADENCE_ORCHESTRATED (le lead pousse)" >&2; exit 1; fi
+if command -v raf >/dev/null 2>&1; then
+  raf_push_input=$(cat)
+  printf '%s\n' "$raf_push_input" | raf hook pre-push "$@"
+  [ $? -ne 3 ] || exit 1
+  exec 0<<raf_push_input_end
+$raf_push_input
+raf_push_input_end
+fi
+# <<< raf (cadence)

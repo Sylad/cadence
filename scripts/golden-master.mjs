@@ -1,22 +1,24 @@
 // Golden master des commandes documentées (L1032, sous-lot a du nettoyage L1029, docs/etudes/nettoyage-L1029.md §3.2 a).
 // Usage : node scripts/golden-master.mjs --enregistrer | --rejouer [--paquet <dossier>] [--golden <dossier>] [--cas <préfixe>]
 // Chaque cas joue une commande de cadence ou de raf d'un paquet jetable (src/ et v2/src compilés hors du dépôt) dans une copie neuve d'un
-// dépôt-fixture, avec un environnement figé : HOME, TZ, LANG, RAF_TODAY, dates git, horloge de Node, PATH réduit (node, git, sh ; ni claude ni npm).
-// Sortie, code, et pour une écriture le plan écrit et les commits créés, sont normalisés (chemins, sha, durées), un fichier par cas dans test/golden/.
+// dépôt-fixture, avec un environnement figé : HOME propre au cas, TZ, LANG, RAF_TODAY, dates git, horloge de Node, PATH réduit aux OUTILS (ni claude ni npm).
+// Sortie, code, commits créés (étiquetés, auteur, parent), diff, et ce que le cas écrit hors de l'arbre suivi (.git hors objets, refs, HOME, fichiers
+// ignorés) sont normalisés (chemins, sha de commit → <commit N>, durées), un fichier par cas dans test/golden/.
 // --rejouer compare sans rien écrire : code 0 sans écart, 1 avec écarts (un bloc par cas), 2 pour un usage ou un paquet faux.
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
-import { delimiter, dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { delimiter, dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CAS, preparerFixture } from './golden-master-cas.mjs';
 
 const DEPOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const GOLDEN = join(DEPOT, 'test', 'golden');
 /** L'instant figé de chaque cas : RAF_TODAY, dates git, et l'horloge de Node (scripts/golden-master-horloge.mjs) part de là. */
 export const INSTANT = '2026-12-01T10:00:00Z';
-const OUTILS = ['node', 'git', 'sh', 'bash', 'env', 'cat', 'sed', 'grep', 'ls', 'mkdir', 'rm', 'cp', 'mv', 'date', 'uname', 'head', 'tail', 'tr', 'dirname', 'basename', 'wc'];
+/** Les outils du PATH réduit (liés depuis le PATH de l'appelant) : docs/mesures/golden-master-l1032.md les nomme tous. */
+export const OUTILS = ['node', 'git', 'sh', 'bash', 'env', 'cat', 'sed', 'grep', 'ls', 'mkdir', 'rm', 'cp', 'mv', 'date', 'uname', 'head', 'tail', 'tr', 'dirname', 'basename', 'wc'];
 const DELAI_CAS = 60_000;
 const LIGNES_NEUF = 60;
 const PARALLELES = Math.max(1, Math.min(8, Math.floor(availableParallelism() / 2)));
@@ -35,19 +37,28 @@ export function construirePaquet(dans) {
   return pkg;
 }
 
-/** PATH réduit : des liens vers les seuls outils nommés, trouvés dans le PATH de l'appelant. */
-function cheminReduit(dans) {
+/** Une erreur d'usage ou d'environnement : `main` la dit et rend 2. */
+class ErreurGolden extends Error {}
+
+/** PATH réduit : des liens vers les seuls OUTILS, trouvés dans le PATH de l'appelant ; un outil absent est un refus (la sortie dépendrait de la machine). */
+export function cheminReduit(dans, chemin = process.env.PATH ?? '') {
   const bin = join(dans, 'bin');
+  const dossiers = chemin.split(delimiter).filter(Boolean);
+  const trouves = OUTILS.map((outil) => [outil, outil === 'node' ? process.execPath : dossiers.map((d) => join(d, outil)).find((p) => existsSync(p))]);
+  const absents = trouves.filter(([, t]) => !t).map(([o]) => o);
+  if (absents.length > 0) throw new ErreurGolden(`outil introuvable dans le PATH : ${absents.join(', ')} (le golden master lie ${OUTILS.join(', ')})`);
   mkdirSync(bin, { recursive: true });
-  const dossiers = (process.env.PATH ?? '').split(delimiter).filter(Boolean);
-  for (const outil of OUTILS) {
-    const trouve = outil === 'node' ? process.execPath : dossiers.map((d) => join(d, outil)).find((p) => existsSync(p));
-    if (trouve) symlinkSync(trouve, join(bin, outil));
-  }
+  for (const [outil, trouve] of trouves) symlinkSync(trouve, join(bin, outil));
   return bin;
 }
 
-/** L'environnement d'un cas : rien de celui de l'appelant (ni CADENCE_*, ni GIT_*), seulement ce qui est figé ici. */
+/**
+ * `--import` de NODE_OPTIONS par l'URL file:// du module : NODE_OPTIONS coupe aux espaces hors guillemets, et Node lit `--import` comme une URL ;
+ * l'URL encode espaces, guillemets, `#` et `%` : le chemin du dépôt peut les contenir (une barre oblique inverse, jamais : Node la refuse partout).
+ */
+export const optionsNode = (module) => `--import=${pathToFileURL(module).href}`;
+
+/** L'environnement de la fixture : rien de celui de l'appelant (ni CADENCE_*, ni GIT_*), seulement ce qui est figé ici ; chaque cas en reçoit une copie à lui. */
 function environnement(racine, bin) {
   const home = join(racine, 'home');
   return {
@@ -65,10 +76,25 @@ function environnement(racine, bin) {
     GIT_CONFIG_NOSYSTEM: '1',
     CADENCE_HOME: join(home, '.cadence'),
     CADENCE_SERVICE_ROOT: join(racine, 'service'),
-    NODE_OPTIONS: `--import=${join(DEPOT, 'scripts', 'golden-master-horloge.mjs')}`,
+    NODE_OPTIONS: optionsNode(join(DEPOT, 'scripts', 'golden-master-horloge.mjs')),
     GOLDEN_INSTANT: INSTANT,
     NODE_DISABLE_COMPILE_CACHE: '1',
   };
+}
+
+/**
+ * L'environnement d'un cas : HOME (CADENCE_HOME dedans), TMPDIR et CADENCE_SERVICE_ROOT à lui, copiés de ceux de la fixture. Un cas n'écrit jamais
+ * là où un autre lit (`lead hold` et `lead tour`) : le golden master ne dépend pas de l'ordre des cas.
+ */
+function environnementDuCas(ctx, nom) {
+  const dossier = join(ctx.racine, 'env', nom);
+  const home = join(dossier, 'home');
+  const service = join(dossier, 'service');
+  cpSync(ctx.env.HOME, home, { recursive: true });
+  if (existsSync(ctx.env.CADENCE_SERVICE_ROOT)) cpSync(ctx.env.CADENCE_SERVICE_ROOT, service, { recursive: true });
+  const env = { ...ctx.env, HOME: home, CADENCE_HOME: join(home, '.cadence'), TMPDIR: join(dossier, 'tmp'), CADENCE_SERVICE_ROOT: service };
+  for (const d of [env.TMPDIR, service]) mkdirSync(d, { recursive: true });
+  return { dossier, env, chemins: [[home, '<HOME>'], [env.TMPDIR, '<TMP>'], [service, '<SERVICE>']] };
 }
 
 const git = (cwd, env, ...args) => execFileSync('git', args, { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -87,27 +113,127 @@ function construireFixture(racine, env, pkg) {
 /**
  * Chemins, sha, durées et version du paquet remplacés : il ne reste que ce qui ne dépend ni de la machine, ni de l'instant, ni du numéro de version
  * (une publication change la version sans changer de comportement ; sans ce remplacement, chaque commit de version romprait le golden master).
+ * `chemins` : [chemin, étiquette] du cas (HOME…), remplacés avant la racine. `commits` : [sha, étiquette] (etiquettesCommits) ; un sha, entier ou
+ * abrégé, d'un commit connu devient son étiquette (un sha d'un autre commit est un écart), tout autre hexadécimal de 7 à 40 chiffres `<sha>`.
+ * Les secondes et millisecondes d'un instant ISO écrit à la milliseconde sont masquées (`10:00:<ss.mmm>Z`).
  */
-export function normaliser(texte, { racine, pkg, version }) {
-  const sansVersion = version ? texte.split(version).join('<version>') : texte;
-  return sansVersion
-    .split(pkg).join('<PAQUET>')
+export function normaliser(texte, { racine, pkg, version, chemins = [], commits = [] }) {
+  let t = version ? texte.split(version).join('<version>') : texte;
+  t = t.split(pkg).join('<PAQUET>');
+  for (const [chemin, etiquette] of chemins) t = t.split(chemin).join(etiquette);
+  return t
     .split(racine).join('<RACINE>')
     .split(DEPOT).join('<DEPOT>')
-    .replace(/\b[0-9a-f]{7,40}\b/g, '<sha>')
+    .replace(/\b[0-9a-f]{7,40}\b/g, (h) => commits.find(([sha]) => sha.startsWith(h))?.[1] ?? '<sha>')
+    // L'horloge figée avance avec le temps réel (golden-master-horloge.mjs) : un instant écrit à la milliseconde (holds…) garde sa minute.
+    .replace(/(\d{4}-\d\d-\d\dT\d\d:\d\d):\d\d\.\d{3}(Z|[+-]\d\d:\d\d)/g, '$1:<ss.mmm>$2')
     .replace(/(?<![\w.,])\d+(?:[.,]\d+)? ?(?:ms|s)(?![\w'’])/g, '<durée>');
 }
 
-/** Un fichier neuf : son texte entier, ou au-delà de LIGNES_NEUF lignes (skills copiés…) son nombre de lignes et une empreinte de son contenu. */
-function fichierNeuf(chemin, texte) {
+const empreinte = (texte) => createHash('sha256').update(texte).digest('base64url').slice(0, 22);
+
+/** Un fichier neuf (ou modifié) : son texte entier, ou au-delà de LIGNES_NEUF lignes (skills copiés…) son nombre de lignes et une empreinte de son contenu. */
+function fichierNeuf(chemin, texte, { genre = 'neuf', marque = '' } = {}) {
   const lignes = texte.trimEnd().split('\n');
-  if (lignes.length <= LIGNES_NEUF) return `--- neuf : ${chemin}\n${texte.trimEnd()}`;
-  return `--- neuf : ${chemin} (${lignes.length} lignes, empreinte ${createHash('sha256').update(texte).digest('base64url').slice(0, 22)})`;
+  if (lignes.length <= LIGNES_NEUF) return `--- ${genre} : ${chemin}${marque}\n${texte.trimEnd()}`;
+  return `--- ${genre} : ${chemin}${marque} (${lignes.length} lignes, empreinte ${empreinte(texte)})`;
 }
 
-/** Ce que le cas a laissé dans le dépôt : commits créés, diff depuis la base (commité ou non), fichiers neufs non suivis. */
+/** Ce qui, dans .git, n'est pas lu ici : les objets et l'index (les commits et le diff le disent), les refs (lues par for-each-ref), les journaux. */
+const GIT_NON_LU = new Set(['objects', 'index', 'logs', 'refs', 'packed-refs', 'COMMIT_EDITMSG', 'ORIG_HEAD', 'FETCH_HEAD']);
+
+/** Les fichiers sous `dir` : { chemin relatif → { texte, exec } } ; un lien vaut sa cible, un fichier binaire son empreinte. */
+function fichiersSous(dir, garder = () => true) {
+  const out = {};
+  const parcourir = (d) => {
+    if (!existsSync(d)) return;
+    for (const n of readdirSync(d)) {
+      const p = join(d, n);
+      const rel = relative(dir, p);
+      if (!garder(rel)) continue;
+      const st = lstatSync(p);
+      if (st.isDirectory()) parcourir(p);
+      else if (st.isSymbolicLink()) out[rel] = { texte: `-> ${readlinkSync(p)}`, exec: false };
+      else {
+        const brut = readFileSync(p);
+        out[rel] = { texte: brut.includes(0) ? `(binaire, empreinte ${empreinte(brut)})` : brut.toString('utf8'), exec: (st.mode & 0o111) !== 0 };
+      }
+    }
+  };
+  parcourir(dir);
+  return out;
+}
+
+/**
+ * Ce qu'un cas peut écrire hors de l'arbre suivi : les refs (branches, tags, refs/cadence), `.git` hors objets, index et journaux (hooks, .git/cadence,
+ * config), HOME (CADENCE_HOME, holds, skills installés), la racine de service, et les fichiers du projet ignorés par .gitignore.
+ */
+export function photographier({ projet, home, service, env = process.env }) {
+  const fichiers = {};
+  const ajouter = (prefixe, liste) => Object.entries(liste).forEach(([rel, f]) => (fichiers[`${prefixe}${rel}`] = f));
+  ajouter('.git/', fichiersSous(join(projet, '.git'), (rel) => !GIT_NON_LU.has(rel.split('/')[0])));
+  if (home) ajouter('HOME/', fichiersSous(home));
+  if (service) ajouter('SERVICE/', fichiersSous(service));
+  const ignores = git(projet, env, 'ls-files', '--others', '--ignored', '--exclude-standard').split('\n').filter(Boolean);
+  ajouter('projet ignoré/', fichiersSous(projet, (rel) => ignores.some((f) => f === rel || f.startsWith(`${rel}/`))));
+  const refs = {};
+  for (const l of git(projet, env, 'for-each-ref', '--format=%(refname) %(objectname) %(*objectname)').split('\n').filter(Boolean)) {
+    const [nom, objet, pele] = l.split(' ');
+    refs[nom] = pele ? `${objet} ^${pele}` : objet;
+  }
+  return { fichiers, refs };
+}
+
+/** Les écarts entre deux photographies : refs ajoutées (+), retirées (-), déplacées (~) ; fichiers neufs, modifiés (mode compris), retirés. */
+export function ecartsHorsArbre(avant, apres) {
+  const refs = [...new Set([...Object.keys(avant.refs), ...Object.keys(apres.refs)])].sort().flatMap((r) => {
+    const [a, b] = [avant.refs[r], apres.refs[r]];
+    if (a === b) return [];
+    if (a === undefined) return [`+ ${r} ${b}`];
+    return b === undefined ? [`- ${r} ${a}`] : [`~ ${r} ${a} → ${b}`];
+  });
+  const fichiers = [...new Set([...Object.keys(avant.fichiers), ...Object.keys(apres.fichiers)])].sort().flatMap((f) => {
+    const [a, b] = [avant.fichiers[f], apres.fichiers[f]];
+    if (!b) return [`--- retiré : ${f}`];
+    if (a && a.texte === b.texte && a.exec === b.exec) return [];
+    return [fichierNeuf(f, b.texte, { genre: a ? 'modifié' : 'neuf', marque: b.exec ? ' (exécutable)' : '' })];
+  });
+  return [refs.length > 0 && `== refs\n${refs.join('\n')}`, fichiers.length > 0 && `== hors de l'arbre suivi\n${fichiers.join('\n')}`].filter(Boolean).join('\n');
+}
+
+/**
+ * Les commits du dépôt (refs et reflog), chacun étiqueté `<commit N>` par sa génération (1 + celle de son parent le plus haut) ; des commits de même
+ * génération sont départagés par leur sujet (`<commit N.2>`…). L'étiquette ne dépend ni des dates ni du contenu : elle survit à un changement de la
+ * fixture, mais un sha qui nomme un autre commit change d'étiquette. Rend [[sha, étiquette]], par génération.
+ */
+export function etiquettesCommits(projet, env = process.env) {
+  let journal;
+  try {
+    journal = git(projet, env, 'log', '--all', '--reflog', '--format=%H%x09%P%x09%s');
+  } catch {
+    return [];
+  }
+  const commits = new Map(journal.split('\n').filter(Boolean).map((l) => {
+    const [sha, parents, ...sujet] = l.split('\t');
+    return [sha, { parents: parents.split(' ').filter(Boolean), sujet: sujet.join('\t') }];
+  }));
+  const generations = new Map();
+  const generation = (sha) => {
+    if (!generations.has(sha)) generations.set(sha, 1 + Math.max(0, ...(commits.get(sha)?.parents ?? []).filter((p) => commits.has(p)).map(generation)));
+    return generations.get(sha);
+  };
+  const tries = [...commits.keys()].sort((a, b) => generation(a) - generation(b) || commits.get(a).sujet.localeCompare(commits.get(b).sujet) || a.localeCompare(b));
+  return tries.map((sha, i) => {
+    const g = generation(sha);
+    const rang = tries.slice(0, i).filter((s) => generation(s) === g).length;
+    return [sha, `<commit ${g}${rang > 0 ? `.${rang + 1}` : ''}>`];
+  });
+}
+
+/** Ce que le cas a laissé dans le dépôt : commits créés (étiquette, parent, auteur, sujet, corps), diff depuis la base (commité ou non), fichiers neufs non suivis. */
 function etatGit(cwd, env) {
-  const commits = git(cwd, env, 'log', '--reverse', '--format=commit: %s%n%b', 'golden-base..HEAD').trim();
+  const format = 'commit %H (parent %P) : %s%nauteur : %an <%ae> · commit : %cn <%ce>%n%b';
+  const commits = git(cwd, env, 'log', '--reverse', `--format=${format}`, 'golden-base..HEAD').trim();
   const diff = git(cwd, env, 'diff', 'golden-base', '--', '.').trim();
   const neufs = git(cwd, env, 'ls-files', '--others', '--exclude-standard').trim().split('\n').filter(Boolean);
   const textes = neufs.map((f) => fichierNeuf(f, readFileSync(join(cwd, f), 'utf8')));
@@ -147,18 +273,28 @@ function lancer(cmd, args, options) {
   });
 }
 
-/** Joue un cas dans une copie neuve de la fixture ; rend son texte normalisé. La sortie égale à l'aide générale est remplacée par un renvoi. */
+const RENVOI_AIDE = '== stdout : l\'aide générale (lecture--aide.txt)';
+
+/**
+ * Joue un cas dans une copie neuve de la fixture, avec son propre HOME ; rend son texte normalisé : sortie, code, puis ce qu'il a laissé dans le dépôt
+ * et hors de l'arbre suivi. La sortie égale à l'aide générale est remplacée par un renvoi.
+ */
 async function jouerCas(cas, ctx) {
   const { dossier, projet } = copierFixture(cas, ctx);
+  const cadre = environnementDuCas(ctx, cas.nom);
+  const zones = { projet, home: cadre.env.HOME, service: cadre.env.CADENCE_SERVICE_ROOT, env: cadre.env };
+  const avant = photographier(zones);
   const bin = join(ctx.pkg, 'bin', `${cas.outil}.js`);
-  const r = await lancer(process.execPath, [bin, ...cas.args], { cwd: cas.dans === 'dossier' ? dossier : projet, env: ctx.env });
+  const r = await lancer(process.execPath, [bin, ...cas.args], { cwd: cas.dans === 'dossier' ? dossier : projet, env: cadre.env });
+  const etat = [etatGit(projet, cadre.env), ecartsHorsArbre(avant, photographier(zones))].filter(Boolean).join('\n');
+  const n = { ...ctx, chemins: cadre.chemins, commits: etiquettesCommits(projet, cadre.env) };
   const lignes = [`$ ${cas.outil} ${enLigne(cas.args)}${cas.dans === 'dossier' ? '   (depuis le dossier du projet)' : ''}`, `code: ${r.status ?? r.signal}`];
-  const stdout = normaliser(r.stdout.trimEnd(), ctx);
-  if (stdout) lignes.push(ctx.aide !== undefined && stdout === ctx.aide ? '== stdout : l\'aide générale (lecture--aide.txt)' : `== stdout\n${stdout}`);
-  if (r.stderr) lignes.push(`== stderr\n${normaliser(r.stderr.trimEnd(), ctx)}`);
-  const etat = etatGit(projet, ctx.env);
-  if (etat) lignes.push(normaliser(etat, ctx));
+  const stdout = normaliser(r.stdout.trimEnd(), n);
+  if (stdout) lignes.push(ctx.aide !== undefined && stdout === ctx.aide ? RENVOI_AIDE : `== stdout\n${stdout}`);
+  if (r.stderr) lignes.push(`== stderr\n${normaliser(r.stderr.trimEnd(), n)}`);
+  if (etat) lignes.push(normaliser(etat, n));
   rmSync(dossier, { recursive: true, force: true });
+  rmSync(cadre.dossier, { recursive: true, force: true });
   return `${lignes.join('\n').split('\n').map((l) => l.trimEnd()).join('\n')}\n`;
 }
 
@@ -182,8 +318,11 @@ async function aideGenerale(ctx) {
   return normaliser(r.stdout.trimEnd(), ctx);
 }
 
-/** Joue les cas (tous, ou ceux dont le nom commence par `filtre`) ; rend { nom → texte }. */
-export async function jouer({ pkg, filtre, paralleles = PARALLELES } = {}) {
+/**
+ * Joue les cas (tous, ceux dont le nom commence par `filtre`, ou ceux de `noms`), dans l'ordre de CAS ou à l'envers (`ordre: 'inverse'`) ; rend
+ * { nom → texte }. Un cas joué qui renvoie à l'aide générale emporte `lecture--aide` : un rejeu filtré compare aussi le texte de l'aide.
+ */
+export async function jouer({ pkg, filtre, noms, ordre, paralleles = PARALLELES } = {}) {
   const racine = mkdtempSync(join(tmpdir(), 'golden-'));
   try {
     const paquet = pkg ?? construirePaquet(racine);
@@ -192,9 +331,11 @@ export async function jouer({ pkg, filtre, paralleles = PARALLELES } = {}) {
     const version = JSON.parse(readFileSync(join(paquet, 'package.json'), 'utf8')).version;
     const ctx = { racine, pkg: paquet, version, env, fixture: construireFixture(racine, env, paquet) };
     ctx.aide = await aideGenerale(ctx);
-    const choisis = CAS.filter((c) => !filtre || c.nom.startsWith(filtre));
+    const choisis = CAS.filter((c) => (!filtre || c.nom.startsWith(filtre)) && (!noms || noms.includes(c.nom)));
+    if (ordre === 'inverse') choisis.reverse();
     const sorties = await jouerTous(choisis.filter((c) => c.nom !== 'lecture--aide'), ctx, paralleles);
-    if (choisis.some((c) => c.nom === 'lecture--aide')) sorties['lecture--aide'] = await jouerCas({ ...choisis.find((c) => c.nom === 'lecture--aide') }, { ...ctx, aide: undefined });
+    if (choisis.some((c) => c.nom === 'lecture--aide') || Object.values(sorties).some((t) => t.includes(RENVOI_AIDE)))
+      sorties['lecture--aide'] = await jouerCas(CAS.find((c) => c.nom === 'lecture--aide'), { ...ctx, aide: undefined });
     return sorties;
   } finally {
     rmSync(racine, { recursive: true, force: true });
@@ -268,14 +409,21 @@ export async function main(args, io = { out: console.log, err: console.error }) 
     return 2;
   }
   const debut = Date.now();
-  const sorties = await jouer({ pkg: o.pkg, filtre: o.filtre });
+  let sorties;
+  try {
+    sorties = await jouer({ pkg: o.pkg, filtre: o.filtre });
+  } catch (e) {
+    if (!(e instanceof ErreurGolden)) throw e;
+    io.err(`golden-master : ${e.message}`);
+    return 2;
+  }
   const duree = `${((Date.now() - debut) / 1000).toFixed(1)} s`;
   if (o.mode === 'enregistrer') {
     enregistrer(sorties, o.golden);
     io.out(`golden master enregistré : ${Object.keys(sorties).length} cas dans ${o.golden} (${duree})`);
     return 0;
   }
-  const attendu = Object.fromEntries(Object.entries(lireGolden(o.golden)).filter(([n]) => !o.filtre || n.startsWith(o.filtre)));
+  const attendu = Object.fromEntries(Object.entries(lireGolden(o.golden)).filter(([n]) => !o.filtre || n.startsWith(o.filtre) || n in sorties));
   const { code, texte } = bilanRejeu(attendu, sorties, duree);
   io.out(texte);
   return code;

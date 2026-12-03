@@ -1,10 +1,11 @@
 $ cadence config set hook.docs warn --all   (depuis le dossier du projet)
 code: 0
 == stdout
-✓ projet · L7 · hook.docs = warn · commit <sha>
+✓ projet · L7 · hook.docs = warn · commit <commit 6>
 1 fait, 0 sauté
 == commits
-commit: chore(L7): cadence.yaml — hook.docs = warn
+commit <commit 6> (parent <commit 5>) : chore(L7): cadence.yaml — hook.docs = warn
+auteur : Golden <golden@exemple.invalid> · commit : Golden <golden@exemple.invalid>
 == diff
 diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
 index <sha>..<sha> 100644
@@ -30,3 +31,5 @@ index <sha>..<sha> 100644
    build: node -e "process.exit(0)"
 +hook:
 +  docs: warn
+== refs
+~ refs/heads/main <commit 5> → <commit 6>

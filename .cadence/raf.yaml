@@ -3791,6 +3791,8 @@ lots:
     status: todo
     estimate: 1
     created: 2026-11-16
+    notes:
+      - { date: 2026-12-03, text: "03-12 : question posée par Codex à Sylvain (relecture de cadence, 02-12) — « si je retirais la moitié des mécanismes de cadence, la qualité du code livré diminuerait-elle réellement ? ». C'est la question que ce lot doit trancher, mécanisme par mécanisme, sur des lots réels ; un mécanisme sans perte mesurée est retiré (règle besoin/mécanisme de Sylvain)." }
   - id: L759
     title: "D-27 (2/2) : chaque fiche (spec: true) et chaque jeu de tests d'acceptation porte au moins un critère négatif (ce qui ne doit PAS arriver), refus de la fiche sinon ; mesure : part des lots dont un défaut échappé aurait été pris par un critère négatif (idée de l'article « harness agentique », 12-11)"
     status: todo

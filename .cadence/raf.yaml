@@ -6182,6 +6182,21 @@ lots:
     status: todo
     estimate: 0.25
     created: 2026-12-03
+  - id: L1056
+    title: "Plafond mémoire configurable des runs et des portes (retour du compte pro 03-12 : un mutant du test de mutation de canopy-charts a pris 12 Go et fait tomber le PC, OOM WSL 24 Go ; leur parade systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0, timeout par mutant). Mesure : 0 chute de machine par un run ou une porte"
+    status: todo
+    estimate: 0.5
+    created: 2026-12-03
+  - id: L1057
+    title: "Run « environnement-perime » détecté avant de dépenser (retour du compte pro 03-12 : ~25 $ perdus sur map-ui L199 par un environnement périmé dans le run) — vérifier dépendances et environnement au lancement, refuser tôt avec le geste. Mesure : 0 run rendu environnement-perime après plus de 1 $"
+    status: todo
+    estimate: 0.5
+    created: 2026-12-03
+  - id: L1058
+    title: 'cadence run --reponse <id> "…" --fond a bloqué au premier plan une fois (retour du compte pro 03-12) — reproduire, détacher toujours avec --fond, test. Mesure : la commande rend la main en moins de 5 s'
+    status: todo
+    estimate: 0.25
+    created: 2026-12-03
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

@@ -80,7 +80,21 @@ function yamlResolvedFrom(dir: string): string | undefined {
 }
 
 /**
- * Premier dossier de `candidates` où la racine privée de la suite peut vivre : il existe, et « yaml » ne s'y résout pas.
+ * Première entrée `.git` (dossier, même vide, ou fichier) de `dir` ou d'un de ses dossiers parents, ou undefined. scanStale (src/clean.ts) tient
+ * tout ce qui est sous une telle entrée pour un dépôt qu'il ne peut pas lire : vécu le 03-12, un /tmp/.git vide, point de montage laissé par un bac
+ * à sable avec /tmp/.codex, /tmp/.agents et /tmp/.aws, a donné 23 rouges dans clean, clean-io et session.
+ */
+function gitEntryAbove(dir: string): string | undefined {
+  for (let d = resolve(dir); ; d = dirname(d)) {
+    const entry = join(d, '.git');
+    if (existsSync(entry)) return entry;
+    if (dirname(d) === d) return undefined;
+  }
+}
+
+/**
+ * Premier dossier de `candidates` où la racine privée de la suite peut vivre : il existe, « yaml » ne s'y résout pas, et ni lui ni un de ses
+ * parents n'a d'entrée `.git` (gitEntryAbove).
  * Node remonte les dossiers parents en cherchant node_modules : un TMPDIR sous un dossier qui a node_modules/yaml fait résoudre « yaml »
  * depuis tout paquet jetable et donne exactement les trois rouges « yaml introuvable » de orchestrate-snapshot vus en session de vague le 26-10
  * (reproduit hors vague, seul mécanisme qui donne cette signature : docs/mesures/orchestrate-snapshot-session-2026-10-26.md). Le TMPDIR
@@ -97,10 +111,13 @@ export function pickRootBase(candidates: string[]): string {
       continue; // absent : sauté
     }
     const found = yamlResolvedFrom(dir);
-    if (found === undefined) return dir;
-    seen.push(`${dir} (« yaml » s'y résout : ${found})`);
+    const git = gitEntryAbove(dir);
+    if (found === undefined && git === undefined) return dir;
+    seen.push(found !== undefined ? `${dir} (« yaml » s'y résout : ${found})` : `${dir} (sous une entrée .git : ${git})`);
   }
-  throw new Error(`Aucun dossier temporaire d'où « yaml » ne se résout pas : les tests « yaml introuvable » seraient faussés. Écartés : ${seen.join(' ; ') || 'aucun dossier existant'}.`);
+  throw new Error(
+    `Aucun dossier temporaire propre : d'où « yaml » se résout, les tests « yaml introuvable » seraient faussés ; sous une entrée .git, les tests du nettoyage (scanStale). Écartés : ${seen.join(' ; ') || 'aucun dossier existant'}.`,
+  );
 }
 
 /** Préfixe des racines privées de la suite, et fichier qui y note le pid du run qui l'a créée. */

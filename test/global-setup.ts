@@ -43,7 +43,7 @@ export default function setup(): () => void {
   for (const n of GIT_REPO_VARS) delete process.env[n];
   const nodePath = process.env.NODE_PATH;
   delete process.env.NODE_PATH;
-  // L360 : un TMPDIR sous un dossier qui a node_modules/yaml donne les trois rouges « yaml introuvable » du 26-10 (reproduit hors vague, docs/mesures/orchestrate-snapshot-session-2026-10-26.md) : écarté. Sans candidat propre, la suite refuse de partir.
+  // L360 : un TMPDIR sous un dossier qui a node_modules/yaml donne les trois rouges « yaml introuvable » du 26-10 (reproduit hors vague, docs/mesures/orchestrate-snapshot-session-2026-10-26.md) : écarté. L1032 : un TMPDIR sous une entrée .git (un /tmp/.git vide, le 03-12) aussi. Sans candidat propre, la suite refuse de partir.
   const realTmp = pickRootBase([...new Set([tmpdir(), '/tmp', '/var/tmp'])]);
   // Un run précédent interrompu (Ctrl-C, kill, OOM) a laissé sa racine : on le dit, une ligne, puis on la supprime.
   const stale = removeStaleRoots(realTmp);

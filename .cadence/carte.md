@@ -381,3 +381,4 @@
 - Un dossier jetable par cas : `<racine>/cas-<nom>/{travail/projet, env/}` ; `../x` depuis le dossier parent → `dossier du cas/x` dans SON golden (test R15, deux ordres).
 - Horloge : pas de 10 min (`PAS_HORLOGE` = 10 × `DELAI_CAS`, `GOLDEN_PAS` dans l'env des cas, `PAS_DEFAUT` identique).
 - Relevé : filet textuel (`citeeTextuellement`) sous la lecture bash ; colonne `appel` (`analysé` / `textuel`, textuels en fin de tableau). Perso du 03-12 (lisible ici, 14 Go) : 42 161 analysés, 24 099 textuels, 0 jamais appelée (18 en r2) ; `tmp/lead/appels-reels-perso-r3.md` du dossier parent.
+- Porte du 03-12 (23 rouges scanStale) : un `/tmp/.git` vide (point de montage d'un bac à sable, avec `/tmp/.codex`, `.agents`, `.aws`, 11:51:19) faisait tenir tout /tmp pour un dépôt illisible. `pickRootBase` (test/tmp-hygiene.ts) écarte désormais un TMPDIR sous une entrée `.git` (dossier ou fichier) et passe au candidat suivant (/var/tmp) ; test R6 de test/tmp-hygiene.test.ts.

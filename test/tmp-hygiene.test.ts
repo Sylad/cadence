@@ -322,6 +322,25 @@ describe('L360 — la racine temporaire ne dépend pas de l\'endroit où TMPDIR 
     expect(out.trim()).toBe(clean);
   });
 
+  // L1032 (porte du 03-12) : un /tmp/.git vide (point de montage laissé par un bac à sable) faisait croire à scanStale que tout /tmp était
+  // dans un dépôt git : 23 rouges dans clean, clean-io et session. Un candidat sous une entrée .git (dossier ou fichier) est écarté.
+  it('R6 — un candidat sous une entrée .git (dossier vide ou fichier, à lui ou à un parent) est écarté et nommé ; sans .git il est gardé', () => {
+    for (const entree of ['dossier', 'fichier'] as const) {
+      const sale = tempDir();
+      if (entree === 'dossier') mkdirSync(join(sale, '.git'));
+      else writeFileSync(join(sale, '.git'), 'gitdir: /nulle-part\n');
+      const dessous = join(sale, 'sous', 'tmp');
+      mkdirSync(dessous, { recursive: true });
+      const propre = tempDir();
+      expect(pickRootBase([sale, dessous, propre]), entree).toBe(propre);
+      expect(() => pickRootBase([dessous]), entree).toThrow(new RegExp(`\\.git.*${join(sale, '.git').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+    }
+    const propre = tempDir();
+    mkdirSync(join(propre, 'git'));
+    writeFileSync(join(propre, '.gitignore'), 'x\n');
+    expect(pickRootBase([propre])).toBe(propre);
+  });
+
   it('R4 — un candidat absent est sauté', () => {
     const clean = tempDir();
     expect(pickRootBase([join(clean, 'absent'), clean])).toBe(clean);

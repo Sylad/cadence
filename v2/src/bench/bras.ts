@@ -44,7 +44,7 @@ export const executeurClaude: Executeur = creerExecuteur();
 
 /** Le tour du rapport (`travail`, ../rapport.ts, issue #58) décide de la session, de l'échec et du résultat ; un tour ouvert après lui n'en décide plus (issue #57).
  * Coût et jetons : ceux du dernier result, cumulés depuis le début de la session. `messages` : chaque message sans appel d'outil, avec son tour. */
-export function lire(e: { stdout: string; code: number; erreur?: string }): { session: string; tokens: number; cout: number; echec: string | null; resultat: string; messages: Message[] } {
+export function lire(e: { stdout: string; code: number; erreur?: string }): { session: string; tokens: number; cout: number; echec: string | null; resultat: string; messages: Message[]; statut?: number | null } {
   const { travail, fin, messages, apres } = lireFlux(e.stdout);
   const arret = e.erreur ?? `code ${e.code}`;
   // Sans result : la session s'est arrêtée avant la fin de son tour (délai, signal) ; ce qu'elle a dit est dans `messages`, l'appelant le garde (issue #57).
@@ -65,7 +65,7 @@ export function lire(e: { stdout: string; code: number; erreur?: string }): { se
   }
   // Le code de sortie est celui du dernier tour : il ne compte que si le travail n'a pas fini, ou si aucun tour n'a commencé après lui.
   if (e.code !== 0 && (!travailFini || !apres)) causes.push(`code ${e.code}${e.erreur ? ` (${e.erreur})` : ''}`);
-  return { session, tokens, cout: fin.total_cost_usd ?? 0, resultat: travail.result ?? '', messages, echec: causes.length ? causes.join(', ') : null };
+  return { session, tokens, cout: fin.total_cost_usd ?? 0, resultat: travail.result ?? '', messages, echec: causes.length ? causes.join(', ') : null, statut: travail.api_error_status }; // statut : L1050 r2
 }
 const HOOKS = join(import.meta.dirname, '..', '..', 'hooks');
 /** L967 : garde minimale d'un bras du banc sans réglages propres (la référence A, cadence run en mode léger) : le hook lecture-obligatoire.mjs --recherche refuse une recherche

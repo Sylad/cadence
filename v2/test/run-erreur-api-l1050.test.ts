@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -18,24 +18,30 @@ const assistant = (id: string, text: string) => ligne({ type: 'assistant', messa
 const resultat = (session: string, result: string, erreur: boolean) => ligne({ type: 'result', subtype: 'success', is_error: erreur, session_id: session, total_cost_usd: 0.5, result });
 const valeur = (args: string[], nom: string) => (args.includes(nom) ? args[args.indexOf(nom) + 1] : undefined);
 
-type Tour = 'erreur' | 'travail' | { erreur: string };
-/** Un faux claude en stream-json : chaque appel joue un tour. `erreur` : la session écrit fait.txt sans le commiter puis s'arrête sur l'erreur d'API (code 1) ;
- * `travail` : elle commite et rend son rapport marqué. */
+/** `erreur` : texte du result en erreur ; `statut` : api_error_status du result (L1050 r2) ; `diagnostic` : le dernier message de l'assistant (par défaut le texte
+ * de l'erreur) ; `succes` : le result n'est pas en erreur (is_error faux), seul le code de sortie l'est. */
+type Tour = 'erreur' | 'travail' | { erreur: string; statut?: number; diagnostic?: string; succes?: true };
+/** Un faux claude en stream-json : chaque appel joue un tour. `erreur` : la session commite avant.txt (au 1er appel seulement), écrit nc.txt sans le commiter,
+ * puis s'arrête sur l'erreur d'API (code 1) ; `travail` : elle note ce qu'elle trouve en reprenant (nc.txt, commits de avant.txt), commite et rend son rapport marqué. */
 function lancer(tours: Tour[]) {
-  const repo = depot(), { l, out } = io(), h = horloge('2026-12-03T15:12:00Z'), appels: string[][] = [];
+  const repo = depot(), { l, out } = io(), h = horloge('2026-12-03T15:12:00Z'), appels: string[][] = [], trouve: { nc: string | null; avant: number }[] = [];
   const exec: Executeur = (args, o) => {
     appels.push(args);
     const id = valeur(args, '--session-id') ?? valeur(args, '--resume') ?? '?', t = tours[appels.length - 1];
     if (t === 'travail') {
+      const nc = join(o.cwd!, 'nc.txt');
+      trouve.push({ nc: existsSync(nc) ? readFileSync(nc, 'utf8') : null, avant: git(o.cwd!, 'log', '--oneline').split('\n').filter((x) => x.endsWith('ajoute avant.txt')).length });
       commite('fait.txt')(o.cwd!);
       return { stdout: [assistant(`m${appels.length}`, `${MARQUEUR}\nfait.txt commité.`), resultat(id, 'fini', false)].join('\n'), code: 0 };
     }
-    writeFileSync(join(o.cwd!, 'fait.txt'), 'en cours');
-    const texte = typeof t === 'object' ? t.erreur : NO_RESPONSE;
-    return { stdout: [assistant(`m${appels.length}`, 'J\'écris fait.txt.'), assistant(`e${appels.length}`, texte), resultat(id, texte, true)].join('\n'), code: 1 };
+    if (appels.length === 1) commite('avant.txt')(o.cwd!); // un commit fait avant l'erreur (vécu L277 r2)
+    writeFileSync(join(o.cwd!, 'nc.txt'), `écrit au tour ${appels.length}, non commité`); // du travail non commité (vécu L1034)
+    const x = typeof t === 'object' ? t : { erreur: NO_RESPONSE };
+    const fin = ligne({ type: 'result', subtype: 'success', is_error: !x.succes, session_id: id, total_cost_usd: 0.5, result: x.erreur, ...(x.statut ? { api_error_status: x.statut } : {}) });
+    return { stdout: [assistant(`m${appels.length}`, 'J\'écris nc.txt.'), assistant(`e${appels.length}`, x.diagnostic ?? x.erreur), fin].join('\n'), code: 1 };
   };
   const e = executerRun({ repo, demande: 'Crée fait.txt', exec, out, maintenant: h.maintenant, attendre: h.attendre });
-  return { repo, e, etat: JSON.parse(readFileSync(e.fichier, 'utf8')) as Etat, journal: l.join('\n'), appels, attentes: h.attentes };
+  return { repo, e, etat: JSON.parse(readFileSync(e.fichier, 'utf8')) as Etat, journal: l.join('\n'), appels, attentes: h.attentes, trouve };
 }
 
 describe('cadence run : erreur d\'API passagère (L1050)', () => {
@@ -58,6 +64,9 @@ describe('cadence run : erreur d\'API passagère (L1050)', () => {
     expect(r.etat.detail).toContain(dit); // la fin intégrée le redit, là où le lead lit le run
     expect(r.etat.passes?.map((p) => p.quoi)).toEqual(['travail', 'reprise']);
     expect(git(r.repo, 'log', '--oneline', '-1')).toMatch(/ajoute fait.txt/);
+    // revue r2 (Codex 5) : la reprise trouve le travail de la 1re passe tel quel : le fichier non commité intact, le commit déjà fait, une seule fois
+    expect(r.trouve).toEqual([{ nc: 'écrit au tour 1, non commité', avant: 1 }]);
+    expect(git(r.repo, 'log', '--oneline').split('\n').filter((x) => x.endsWith('ajoute avant.txt'))).toHaveLength(1);
   });
 
   it('deux erreurs puis réussite : deux reprises, la seconde après 5 min, intégré', () => {
@@ -91,5 +100,52 @@ describe('cadence run : erreur d\'API passagère (L1050)', () => {
       expect(erreurApiPassagere(`session s : erreur (« ${t} »), code 1`)).toBe(t);
     for (const t of ['API Error: 400 {"type":"invalid_request_error"}', 'API Error: 401 authentication_error', 'error_max_turns', 'No response from API dans la doc'])
       expect(erreurApiPassagere(t)).toBeNull();
+  });
+
+  it('revue r2 (Codex 1) : « Connection lost mid-response » (coupure ECONNRESET) est passagère : la même session est reprise', () => {
+    for (const t of ['API Error: Connection lost mid-response', 'Connection lost mid-response'])
+      expect(erreurApiPassagere(`session s : erreur (« ${t} »), code 1`)).toBe(t);
+    const r = lancer([{ erreur: 'API Error: Connection lost mid-response' }, 'travail']);
+    expect(r.e.etat).toBe('integre');
+    expect(r.etat.reprises_api?.map((x) => x.erreur)).toEqual(['API Error: Connection lost mid-response']);
+  });
+
+  it('revue r2 (Codex 2) : une surcharge 529 dite par api_error_status, texte du result vide et diagnostic dans un événement assistant, est reprise', () => {
+    const diag = 'API Error: 529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}';
+    const r = lancer([{ erreur: '', statut: 529, diagnostic: diag }, 'travail']);
+    expect(r.e.etat).toBe('integre');
+    expect(r.appels).toHaveLength(2);
+    expect(r.etat.reprises_api?.map((x) => x.erreur)).toEqual(['API Error: 529']);
+  });
+
+  it('revue r2 (Codex 2) : le statut décide d\'abord : 429, 500, 502, 503, 504, 529 passagers ; 400, 401, 403 jamais, quel que soit le texte', () => {
+    for (const s of [429, 500, 502, 503, 504, 529]) expect(erreurApiPassagere('session s : erreur, code 1', s)).toBe(`API Error: ${s}`);
+    expect(erreurApiPassagere('session s : erreur (« API Error: 503 Service Unavailable »), code 1', 503)).toBe('API Error: 503 Service Unavailable');
+    for (const s of [400, 401, 403]) {
+      expect(erreurApiPassagere('session s : erreur (« API Error: No response from API »), code 1', s)).toBeNull();
+      expect(erreurApiPassagere(`session s : erreur (« API Error: ${s} {"message":"upstream overloaded"} »), code 1`, s)).toBeNull();
+    }
+    const r = lancer([{ erreur: 'API Error: 400 {"type":"invalid_request_error","message":"model overloaded"}', statut: 400 }, 'travail']);
+    expect(r.e.etat).toBe('echec');
+    expect(r.appels).toHaveLength(1);
+    expect(r.etat.reprises_api).toBeUndefined();
+  });
+
+  it('revue r2 (Codex 3) : sans statut, une 4xx dont le corps parle de surcharge n\'est pas passagère', () => {
+    expect(erreurApiPassagere('session s : erreur (« API Error: 400 {"message":"upstream overloaded"} »), code 1')).toBeNull();
+    expect(erreurApiPassagere('session s : erreur (« API Error: Overloaded »), code 1')).toBe('API Error: Overloaded');
+  });
+
+  it('revue r2 (Claude 3) : l\'erreur est cherchée dans le diagnostic de l\'échec, jamais dans le texte final du modèle', () => {
+    // un rapport qui cite « API Error: 503 », result non en erreur, seul le code de sortie l'est : échec ordinaire, aucune reprise
+    const rapport = 'J\'ai corrigé le cas « API Error: 503 » dans reprise-api.mjs.';
+    const r = lancer([{ erreur: rapport, succes: true }, 'travail']);
+    expect(r.e.etat).toBe('echec');
+    expect(r.appels).toHaveLength(1);
+    expect(r.etat.reprises_api).toBeUndefined();
+    expect(r.etat.detail).not.toContain('API Error');
+    // le même texte, porté par le result en erreur (donc cité dans le diagnostic), est repris
+    const d = lancer([{ erreur: 'API Error: 503 Service Unavailable' }, 'travail']);
+    expect(d.e.etat).toBe('integre');
   });
 });

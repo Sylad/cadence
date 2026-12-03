@@ -6,8 +6,9 @@ interface EnReprise extends EtatApi { session: string; etat: string; detail: str
 interface SortieReprise { out: (l: string) => void; maintenant?: () => Date; attendre?: ((ms: number) => void) | null; dormir: (ms: number) => unknown; heure: (iso: string) => string; fini: string }
 export const REPRISES_API_MAX: number;
 export const ATTENTES_API_MS: readonly number[];
-export function erreurApiPassagere(texte: string): string | null;
+export const STATUTS_PASSAGERS: readonly number[];
+export function erreurApiPassagere(diagnostic: string, statut?: number | null): string | null;
 export function ligneRepriseApi(r: RepriseApi, heure: (iso: string) => string): string;
 export function lignesReprisesApi(e: EtatApi, heure: (iso: string) => string): string[];
 export function consigneRepriseApi(erreur: string, fini: string): string;
-export function echecOuReprise<E extends EnReprise>(e: E, r: { echec: string | null; resultat: string }, o: SortieReprise, sauver: (e: E) => unknown, relancer: (consigne: string) => boolean): boolean;
+export function echecOuReprise<E extends EnReprise>(e: E, r: { echec: string | null; statut?: number | null }, o: SortieReprise, sauver: (e: E) => unknown, relancer: (consigne: string) => boolean): boolean;

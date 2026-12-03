@@ -19,7 +19,7 @@ export const marque = (texte: string) => texte.trimStart().split('\n')[0].trimEn
  * `marque` : il commence par MARQUEUR ; `apres` : il vient après le rapport (dans son tour ou un tour suivant), il ne le remplace pas (issue #57) ;
  * `sujet` : la session ne faisait pas le travail demandé mais autre chose (L723 : « résolution du conflit au rebase »). */
 export interface Message { texte: string; tour: number; marque?: true; apres?: true; sujet?: string }
-export type Evenement = { type?: string; result?: string; session_id?: string; total_cost_usd?: number; is_error?: boolean; subtype?: string; task_id?: string;
+export type Evenement = { type?: string; result?: string; session_id?: string; total_cost_usd?: number; is_error?: boolean; subtype?: string; task_id?: string; api_error_status?: number | null;
   modelUsage?: Record<string, Record<string, number>>; message?: { id?: string; content?: unknown } };
 type Bloc = { type?: string; text?: string };
 /** `travail` : le result du tour du rapport (il décide de l'état) ; `fin` : le dernier result (coût et jetons, cumulés depuis le début de la session) ;

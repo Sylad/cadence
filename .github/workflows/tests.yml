@@ -81,14 +81,17 @@ jobs:
 
       # Garde-fous de qualité (L462) : rien ne doit empirer par rapport à qualite-baseline.json, et la base ne peut pas dépasser celle du départ (docs/qualite.md).
       # Le départ est le DERNIER ÉTAT VÉRIFIÉ (L822, issue #72) : le dernier commit de cette branche, ancêtre strict de HEAD, dont un run de ce workflow a été
-      # vert. Ni origin/main (sur un push à main, c'est le commit poussé : la base comparée à elle-même), ni github.event.before : un run annulé par la
-      # concurrence ci-dessus ou rouge laisse sa pointe non vérifiée, et le push suivant, comparé à elle, laisserait passer une base relevée par elle ; un force
-      # push n'a plus de before. Replis quand l'API ne rend aucun run vert ancêtre de HEAD (panne, branche neuve, historique réécrit) : la branche par défaut
-      # pour une autre branche ; pour la branche par défaut, le dernier tag v* d'avant HEAD (une version publiée), sinon le parent ; sans parent, la base seule.
+      # vert. Ni origin/main (sur un push à main, c'est le commit poussé : la base comparée à elle-même), ni d'abord github.event.before : un run annulé par la
+      # concurrence ci-dessus ou rouge laisse sa pointe non vérifiée, et le push suivant, comparé à elle, laisserait passer une base relevée par elle.
+      # Replis quand l'API ne rend aucun run vert ancêtre de HEAD (panne, branche neuve, historique réécrit) : la branche par défaut pour une autre branche ;
+      # pour la branche par défaut, la plage poussée (github.event.before, s'il est un ancêtre strict de HEAD), sinon le parent ; sans parent, la base seule.
+      # Plus le dernier tag v* (L1051) : sa plage portait des centaines de commits et des lots config: true que son plan ne déclarait pas encore.
+      # La plage, quelle qu'elle soit, est jugée avec la règle de la porte (docs/qualite.md, L1051) : chaque commit avec le plan qu'avait la porte de son lot.
       - name: Qualité du code (cliquet)
         env:
           DEFAUT: ${{ github.event.repository.default_branch }}
           GH_TOKEN: ${{ github.token }}
+          POUSSE_AVANT: ${{ github.event.before }}
         run: |
           TETE=$(git rev-parse HEAD)
           AVANT=""
@@ -97,10 +100,11 @@ jobs:
           done
           if [ -z "$AVANT" ]; then
             if [ "$TETE" != "$(git rev-parse "origin/$DEFAUT")" ]; then AVANT="origin/$DEFAUT"
-            else AVANT=$(git describe --tags --abbrev=0 --match 'v*' HEAD~1 2>/dev/null || git rev-parse --verify --quiet HEAD~1 || true); fi
+            elif [ -n "$POUSSE_AVANT" ] && [ "$POUSSE_AVANT" != "$TETE" ] && git merge-base --is-ancestor "$POUSSE_AVANT" HEAD 2>/dev/null; then AVANT=$POUSSE_AVANT; echo "Plage poussée : $AVANT..$TETE"
+            else AVANT=$(git rev-parse --verify --quiet HEAD~1 || true); fi
           fi
           echo "Cliquet contre ${AVANT:-la base seule, sans commit plus ancien}"
-          npm run qualite -- ${AVANT:+--contre "$AVANT"}
+          npm run qualite -- ${AVANT:+--contre "$AVANT" --plage}
       - run: npm test
 
       # La suite est jouée une fois par version de Node, par `npm test` ci-dessus (L834). L'étape suivante contrôle le paquet que

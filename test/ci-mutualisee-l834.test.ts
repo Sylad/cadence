@@ -33,7 +33,7 @@ describe('CI tests mutualisée (L834)', () => {
     expect(pkg.scripts.prepublishOnly).toBe('npm run typecheck && npm run qualite && npm test');
     const at = (s: string) => commandes.indexOf(s);
     expect(at('run: npm run typecheck')).toBeGreaterThan(0);
-    expect(at('npm run qualite -- ${AVANT:+--contre "$AVANT"}')).toBeGreaterThan(at('run: npm run typecheck')); // L822 : contre le commit d'avant le push
+    expect(at('npm run qualite -- ${AVANT:+--contre "$AVANT" --plage}')).toBeGreaterThan(at('run: npm run typecheck')); // L822 : contre le dernier état vérifié ; L1051 : la plage jugée lot par lot
     expect(at('run: npm test')).toBeGreaterThan(at('npm run qualite'));
     expect(at('- name: Paquet sous npm publish --dry-run')).toBeGreaterThan(at('run: npm test'));
   });

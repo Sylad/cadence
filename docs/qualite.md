@@ -109,6 +109,16 @@ anything, and the ratchet closes them:
   `feat(L1,L2): …`), only lots the plan at the start declares `config: true`. A config that one commit of a code lot (or of an
   unknown lot, or with no scope) also touches, or that is modified without a commit, stays refused; a commit of a config lot that touches
   code is refused by file name, like on the lot's own branch; such a commit writes only the fragment of a lot its scope cites.
+  **A pushed range** (L1051, the CI only: `--contre <start> --plage`): the range holds the lead's plan commits and several lots,
+  each of which passed its own gate, so it is judged lot by lot. Each commit sees the plan its lot's gate saw. The first one sees the plan at
+  the start; a commit whose scope cites no lot (`plan: L5 ajouté, config: true`, the lead's) and that touches the plan makes the
+  commits after it see the plan of its own tree. A commit that cites a lot changes nothing to what it sees, so a lot still cannot
+  exempt itself, not even in an earlier commit of its own. When the range also holds other lots, a code file that a config lot
+  touched and then put back as it was (its content before its first commit equals the one after its last) is not counted, even if
+  another lot changed that file in the range; and what each run of consecutive config-lot commits raised in the baseline (its last
+  commit's baseline minus the one before its first, key by key) is credited to the start, its gate having checked it against the
+  exact measure. Any other rise, a code lot's included, stays refused. Without `--plage` (the gates) none of this applies: the plan is
+  read at the start only, and a code commit in the range closes the way to a rise (L824).
   **The lot is judged on its net diff** (L826): a file counts only if it still differs from the start (`git diff` from the
   merge-base, plus new untracked files). A commit that puts a doc or code file back as it was at the start (a revert, a
   `fix(L1): …` that undoes it) is enough, with no squash; the refusal names only the files of the net diff.
@@ -163,8 +173,11 @@ The baseline is also the project's list of cleanups: each cleanup lot is measure
   arrives (`cancel-in-progress`), so a push A that raises the baseline, cancelled, then a clean push B compared to A's tip passed; a red run followed
   by a clean push passed the same way, and a force push has no `before`. The start is the last commit of the branch, a strict ancestor of HEAD, whose
   run of this workflow succeeded (`gh api …/actions/workflows/tests.yml/runs?branch=…&status=success`, `permissions: actions: read`). When the API
-  gives none (outage, new branch, rewritten history): the default branch for another branch; for the default branch, the last `v*` tag before HEAD
-  (a published version), else the parent; no parent: the baseline alone. `test/qualite-ci-avant-l822.test.ts` plays the step as written, with a fake `gh`.
+  gives none (outage, new branch, rewritten history): the default branch for another branch; for the default branch, the pushed range
+  (`github.event.before`, when it is a strict ancestor of HEAD), else the parent; no parent: the baseline alone. The last `v*` tag is no longer
+  used (L1051): its range held hundreds of commits and config lots its plan did not declare yet, and main stayed red. Whatever its length, the
+  range is judged with `--plage`, lot by lot with the rule of their gates (config lots above). `test/qualite-ci-avant-l822.test.ts` and `test/qualite-ci-config-l1051.test.ts` play the
+  step as written, with a fake `gh`.
 - **A stale `origin/main`** (L645): `--contre origin/<branch>` refuses with « origin/main est en retard de N commits sur main » when the local branch has commits `origin/<branch>` lacks, before measuring: the merge-base would be older than the start of the lot. Without a local branch of that name (the CI) nothing is checked. The « cliquet contre origin/main » test (`probe-L539-bords`) then compares to `main`, as the gate does (`refDepartLot`).
 
 ## Recipe for another project

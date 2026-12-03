@@ -6,7 +6,7 @@ import { existsSync, globSync, lstatSync, mkdtempSync, readdirSync, readFileSync
 import { tmpdir } from 'node:os';
 import { basename, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { configChangee, differences, ecartsALaMesure, fichiersDifferents, lireSiPresent, lotDeConfigQuiMonte, lotsDeConfig } from './lot-de-config.mjs';
+import { configChangee, declarationsEnChemin, differences, ecartsALaMesure, fichiersDifferents, haussesDeConfig, lireSiPresent, lotDeConfigQuiMonte, lotsDeConfig } from './lot-de-config.mjs';
 
 export const BASELINE = 'qualite-baseline.json';
 
@@ -284,7 +284,7 @@ export function mesurer(racine) {
 }
 
 /** Le point de départ du lot : au merge-base de HEAD et de `ref`, la ligne de base (null si elle n'y existait pas encore), `existe(chemin)` (vrai pour un fichier qui y était, erreur si git ne rend pas l'arbre), `contenu(chemin)` (son contenu, null s'il n'y était pas, erreur si git échoue) et `config(chemin)` (son contenu, null s'il n'y était pas). */
-export function lireRef(racine, ref) {
+export function lireRef(racine, ref, { plage = false } = {}) {
   const git = (...args) => spawnSync('git', args, { cwd: racine, encoding: 'utf8' });
   const mb = git('merge-base', 'HEAD', ref);
   if (mb.status !== 0) throw new Error(`référence « ${ref} » introuvable (git merge-base HEAD ${ref}) : ${mb.stderr?.trim() || mb.error?.message || 'pas de dépôt git ?'}`);
@@ -315,10 +315,13 @@ export function lireRef(racine, ref) {
     ...git('ls-files', '-z', '--others', '--exclude-standard').stdout.split('\0').filter(Boolean).filter(nonSymbolique),
   ])];
   // les commits du lot depuis son départ, avec les fichiers de chacun : la porte d'intégration n'a pas de branche de lot, elle juge la config à ses commits
-  const commits = () => git('log', '--no-renames', '--name-only', '--format=%x01%s', '-z', `${sha}..HEAD`).stdout.split('\x01').slice(1).map((b) => {
-    const [sujet, ...fichiers] = b.split(/\n|\0/);
-    return { sujet, fichiers: fichiers.filter(Boolean) };
-  });
+  // `plage` (CI, L1051) : chacun avec les lots `config: true` du plan qu'il voit (declarationsEnChemin), ceux du départ ou ceux qu'un commit de plan d'avant lui a déclarés
+  const contenuA = (commit, chemin) => { const r = git('show', `${commit}:${chemin}`); return r.status === 0 ? r.stdout : null; };
+  const annoter = (liste) => (plage ? declarationsEnChemin(liste, lots, contenuA) : liste);
+  const commits = () => annoter(git('log', '--topo-order', '--no-renames', '--name-only', '--format=%x01%H %s', '-z', `${sha}..HEAD`).stdout.split('\x01').slice(1).map((b) => {
+    const [tete, ...fichiers] = b.split(/\n|\0/);
+    return { sha: tete.slice(0, tete.indexOf(' ')), sujet: tete.slice(tete.indexOf(' ') + 1), fichiers: fichiers.filter(Boolean) };
+  }));
   // ce qui n'est pas commité (modifié depuis HEAD, ou neuf et non ignoré, hors liens symboliques) : un lot de config ne monte la base que sur un sommet commité (L824)
   const nonCommites = () => [...new Set([
     ...git('diff', '--name-only', '--no-renames', '-z', 'HEAD').stdout.split('\0').filter(Boolean),
@@ -326,7 +329,7 @@ export function lireRef(racine, ref) {
   ])];
   const lots = lotsDeConfig(config);
   const slug = /--([^/]+)$/.exec(git('branch', '--show-current').stdout.trim())?.[1];
-  return { nom: `${ref} (${sha.slice(0, 7)})`, base: show.status === 0 ? JSON.parse(show.stdout) : null, existe, contenu, config, fichiers, touches, commits, nonCommites, lotsConfig: lots, lotConfig: (slug && [...lots].find((id) => id.split('/').join('__') === slug)) || undefined };
+  return { nom: `${ref} (${sha.slice(0, 7)})`, base: show.status === 0 ? JSON.parse(show.stdout) : null, existe, contenu, config, fichiers, touches, commits, contenuA, nonCommites, plage, lotsConfig: lots, lotConfig: (slug && [...lots].find((id) => id.split('/').join('__') === slug)) || undefined };
 }
 
 // Les seuils et les exclusions des trois outils : les relever ferait baisser la mesure sans corriger le code. Tout ce que les
@@ -432,9 +435,12 @@ export const refDepartLot = (racine, branche = 'main') => {
 /** La base du lot contre celle du départ : refus (code 1) si elle monte, null sinon. Une clé d'un fichier neuf qui ne mesure plus rien sort du jugement, les autres sont jugées à leur valeur (`baseJugee`). */
 function baseRemonte(racine, base, mesure, ref) {
   if (!ref?.base) return null;
+  // une plage mêlée (CI, L1051) : la base du départ créditée de ce que ses lots de config ont monté, un fichier d'avant leur passage « existait »
+  const hausses = haussesDeConfig(ref, BASELINE);
+  const depuisConfig = (chemin) => hausses?.avant.some((c) => ref.contenuA(c, chemin) !== null) ?? false;
   const vus = new Map(); // un ls-tree par fichier, pas un par passage
-  const existe = (chemin) => vus.get(chemin) ?? (vus.set(chemin, existeAuDepart(ref)(chemin)), vus.get(chemin));
-  const remonte = remontees(ref.base, base, mesure, existe, lienDe(racine, ref));
+  const existe = (chemin) => vus.get(chemin) ?? (vus.set(chemin, existeAuDepart(ref)(chemin) || depuisConfig(chemin)), vus.get(chemin));
+  const remonte = remontees(hausses?.depart ?? ref.base, base, mesure, existe, lienDe(racine, ref));
   return !remonte.length ? null : { code: 1, texte: `${BASELINE} remonte par rapport à ${ref.nom} (elle ne peut que baisser : corriger le code, pas la base) :\n${remonte.map(ligne).join('\n')}` };
 }
 
@@ -536,13 +542,16 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const i = args.indexOf('--contre');
   const ref = i >= 0 ? args.splice(i, 2)[1] : null;
+  // --plage (L1051, la CI) : `--contre` est le départ d'une plage poussée où le lead déclare et intègre des lots, chacun passé par sa porte (docs/qualite.md)
+  const p = args.indexOf('--plage');
+  const plage = p >= 0 && Boolean(args.splice(p, 1));
   const arg = args[0];
   const mode = { '--init': 'init', '--ecrire': 'ecrire', '--migrer': 'migrer' }[arg ?? ''];
-  if ((arg && !mode) || args.length > 1 || (i >= 0 && !ref)) { console.error('usage : node scripts/qualite.mjs [--init | --ecrire | --migrer] [--contre <ref>]'); process.exit(2); }
+  if ((arg && !mode) || args.length > 1 || (i >= 0 && !ref) || (plage && (!ref || mode))) { console.error('usage : node scripts/qualite.mjs [--init | --ecrire | --migrer] [--contre <ref>] | --contre <ref> --plage'); process.exit(2); }
   try {
     const retard = ref ? retardSurBranche(process.cwd(), ref) : null;
     if (retard) { console.error(retard.texte); process.exit(retard.code); }
-    const { code, texte } = appliquer(process.cwd(), mode ?? 'verifier', undefined, ref ? lireRef(process.cwd(), ref) : null);
+    const { code, texte } = appliquer(process.cwd(), mode ?? 'verifier', undefined, ref ? lireRef(process.cwd(), ref, { plage }) : null);
     (code ? console.error : console.log)(texte);
     process.exit(code);
   } catch (e) {

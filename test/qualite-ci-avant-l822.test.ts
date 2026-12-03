@@ -1,77 +1,22 @@
 // L822 (issue #72, côté CI de cadence) : tests.yml lançait `npm run qualite -- --contre origin/main` ; sur un push à main, origin/main EST le commit
 // poussé, le départ de scripts/qualite.mjs était HEAD et la base était comparée à elle-même : une mesure empirée, commitée avec sa base relevée à la main,
 // passait. Le commit d'avant le push (github.event.before, r0) ne suffisait pas (revue r1) : un run annulé par cancel-in-progress ou rouge laisse sa pointe
-// non vérifiée, et un force push n'a plus de before. L'étape compare au dernier commit dont un run a été vert (API GitHub, ici un faux `gh`), sinon au
-// dernier tag v*. Ce test joue le bloc `run: |` de l'étape telle qu'écrite dans tests.yml, `npm run qualite --` remplacé par un lanceur qui appelle le vrai
+// non vérifiée, et un force push n'a plus de before. L'étape compare au dernier commit dont un run a été vert (API GitHub, ici un faux `gh`) ; à défaut,
+// sur la branche par défaut, à la plage poussée (before, s'il est un ancêtre de HEAD) puis au parent — plus au dernier tag v* depuis L1051. Ce test joue le bloc `run: |` de l'étape telle qu'écrite dans tests.yml, `npm run qualite --` remplacé par un lanceur qui appelle le vrai
 // cliquet (retardSurBranche, lireRef, appliquer) sur une mesure donnée : ESLint, knip et jscpd ne tournent pas dans un dépôt jetable.
-import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { BASELINE, serialiser } from '../scripts/qualite.mjs';
-import { cleanupTempDirs, gitRepo, tempDir } from './helpers.js';
+import { contre, etape, jouer, WF } from './cliquet-ci.js';
+import { cleanupTempDirs, gitRepo } from './helpers.js';
 
 afterAll(cleanupTempDirs);
 
-const RACINE = join(import.meta.dirname, '..');
-const WF = readFileSync(join(RACINE, '.github/workflows/tests.yml'), 'utf8');
 const ZEROS = '0'.repeat(40);
 const DEPART = { 'eslint|src/a.ts|regle': 2, 'eslint|src/a.ts|regle|total': 2 };
 const PIRE = { 'eslint|src/a.ts|regle': 3, 'eslint|src/a.ts|regle|total': 3 };
-
-/** L'étape « Qualité du code (cliquet) » de tests.yml : son bloc d'env et son bloc `run: |`. */
-function etape(): { texte: string; script: string } {
-  const debut = WF.indexOf('- name: Qualité du code (cliquet)');
-  expect(debut, 'étape du cliquet dans tests.yml').toBeGreaterThan(0);
-  const texte = WF.slice(debut, WF.indexOf('\n      - ', debut + 1));
-  const bloc = /^ {8}run: \|\n((?: {10}.*\n?)+)/m.exec(texte);
-  expect(bloc, 'bloc run: | du cliquet').not.toBeNull();
-  return { texte, script: bloc![1].split('\n').map((l) => l.slice(10)).join('\n') };
-}
-
-/** Le lanceur : la ligne de commande de scripts/qualite.mjs, la mesure lue dans QUALITE_TEST_MESURE au lieu des outils. */
-const LANCEUR = `import { appliquer, lireRef, retardSurBranche } from ${JSON.stringify(join(RACINE, 'scripts/qualite.mjs'))};
-const args = process.argv.slice(2);
-const i = args.indexOf('--contre');
-const ref = i >= 0 ? args[i + 1] : null;
-console.log('contre=' + (ref ?? 'aucun'));
-const retard = ref ? retardSurBranche(process.cwd(), ref) : null;
-if (retard) { console.error(retard.texte); process.exit(retard.code); }
-const { code, texte } = appliquer(process.cwd(), 'verifier', JSON.parse(process.env.QUALITE_TEST_MESURE), ref ? lireRef(process.cwd(), ref) : null);
-(code ? console.error : console.log)(texte);
-process.exit(code);
-`;
-const lanceur = (() => { const f = join(tempDir(), 'lanceur.mjs'); writeFileSync(f, LANCEUR); return f; })();
-
-/** Un faux `gh` : note ses arguments, rend les sha de FAUX_GH_VERTS (un par ligne, comme `--jq '.workflow_runs[].head_sha'`), ou échoue si FAUX_GH_PANNE. */
-const binGh = (() => {
-  const bin = join(tempDir(), 'bin');
-  mkdirSync(bin);
-  writeFileSync(join(bin, 'gh'), '#!/bin/sh\necho "$@" >> "$FAUX_GH_LOG"\n[ -n "$FAUX_GH_PANNE" ] && { echo "HTTP 503" >&2; exit 1; }\nprintf \'%s\\n\' $FAUX_GH_VERTS\n');
-  chmodSync(join(bin, 'gh'), 0o755);
-  return bin;
-})();
-
-/** Joue l'étape dans `dir` comme la CI (bash -e) : `verts` les sha des runs verts rendus par l'API (récents d'abord), 'panne' si l'API échoue ; la mesure du sommet est `mesure`. */
-function jouer(dir: string, verts: string[] | 'panne', mesure: Record<string, number>, branche = 'main') {
-  const { script } = etape();
-  expect(script).toContain('npm run qualite -- ');
-  const log = join(tempDir(), 'gh.log');
-  const p = spawnSync('bash', ['-e', '-c', script.replace('npm run qualite --', `node ${JSON.stringify(lanceur)}`)], {
-    cwd: dir, encoding: 'utf8',
-    env: {
-      ...process.env, PATH: `${binGh}:${process.env.PATH}`, DEFAUT: 'main', GH_TOKEN: 'x', GITHUB_REPOSITORY: 'Sylad/cadence', GITHUB_REF_NAME: branche,
-      FAUX_GH_LOG: log, FAUX_GH_VERTS: verts === 'panne' ? '' : verts.join(' '), FAUX_GH_PANNE: verts === 'panne' ? '1' : '', QUALITE_TEST_MESURE: JSON.stringify(mesure),
-    },
-  });
-  let appels = '';
-  try { appels = readFileSync(log, 'utf8'); } catch { /* gh jamais appelé */ }
-  return { code: p.status, sortie: `${p.stdout}${p.stderr}`, appels };
-}
-
-/** Le vrai cliquet contre une référence donnée, hors workflow : ce qu'aurait rendu l'étape d'avant (r0 : github.event.before, ou HEAD~1). */
-const contre = (dir: string, ref: string, mesure: Record<string, number>) =>
-  spawnSync('node', [lanceur, '--contre', ref], { cwd: dir, encoding: 'utf8', env: { ...process.env, QUALITE_TEST_MESURE: JSON.stringify(mesure) } }).status;
 
 /** main : src/a.ts et sa base DEPART ; origin/main suit main. `pousser` commit puis avance origin/main, comme après un push. */
 function depot() {
@@ -143,16 +88,33 @@ describe('L822 — le cliquet de la CI compare au dernier état vérifié', () =
     expect(r.sortie).toContain(`contre=${d.avant}`);
   });
 
-  it('force push à main, API en panne : le dernier tag v* d\'avant HEAD, rouge', () => {
+  it('API en panne (L1051) : la plage poussée (before), plus le dernier tag v* ; rouge quand un de ses commits relève la base', () => {
     const d = depot();
     d.git('tag', 'v1.0.0');
-    d.commit('A\' : empire et relève', empireEtReleve);
-    d.pousser('B\' : propre', { 'README.md': 'x\n' });
-    const r = jouer(d.dir, 'panne', PIRE);
+    d.pousser('X : ancien', { 'README.md': 'ancien\n' });
+    const avant = d.git('rev-parse', 'HEAD');
+    d.commit('A : empire et relève', empireEtReleve);
+    d.pousser('B : propre', { 'README.md': 'x\n' });
+    const r = jouer(d.dir, 'panne', PIRE, 'main', avant);
     expect(r.code).toBe(1);
     expect(r.sortie).toContain('HTTP 503'); // la panne se lit dans le journal, elle n'arrête pas l'étape
-    expect(r.sortie).toContain('contre=v1.0.0');
-    expect(r.sortie).toContain('remonte par rapport à v1.0.0');
+    expect(r.sortie).toContain(`Plage poussée : ${avant}..`);
+    expect(r.sortie).toContain(`contre=${avant}`);
+    expect(r.sortie).not.toContain('contre=v1.0.0');
+    expect(r.sortie).toContain('remonte par rapport à');
+  });
+
+  it('API en panne, force push (before hors de l\'historique) ou branche neuve (before à zéro) : le parent', () => {
+    const d = depot();
+    const ancien = d.pousser('X : ancien', { 'README.md': 'ancien\n' });
+    d.git('reset', '-q', '--hard', d.avant);
+    const parent = d.pousser('A\' : propre', { 'README.md': 'a\n' });
+    d.pousser('B\' : propre', { 'README.md': 'b\n' });
+    for (const avant of [ancien, ZEROS, '']) {
+      const r = jouer(d.dir, 'panne', DEPART, 'main', avant);
+      expect(r.code, avant).toBe(0);
+      expect(r.sortie, avant).toContain(`contre=${parent}`);
+    }
   });
 
   it('HEAD déjà vert (run relancé à la main) ou tagué : jamais comparé à lui-même', () => {
@@ -162,7 +124,7 @@ describe('L822 — le cliquet de la CI compare au dernier état vérifié', () =
     d.git('tag', 'v2.0.0');
     const r = jouer(d.dir, 'panne', PIRE);
     expect(r.code).toBe(1);
-    expect(r.sortie).toContain(`contre=${d.avant}`); // ni tag d'avant HEAD ni run vert : le parent
+    expect(r.sortie).toContain(`contre=${d.avant}`); // ni before ni run vert : le parent, jamais le tag de HEAD
   });
 
   it('pas de faux refus : un push propre passe, et une mesure empirée sans base relevée reste rouge', () => {
@@ -197,10 +159,12 @@ describe('L822 — le cliquet de la CI compare au dernier état vérifié', () =
     expect(r.sortie).toContain('contre=aucun');
   });
 
-  it('le workflow : plus de --contre origin/main ni de before, le jeton et le droit de lire les runs, historique et tags complets', () => {
+  it('le workflow : plus de --contre origin/main ni de tag v*, before en repli seulement (L1051), le jeton et le droit de lire les runs, historique et tags complets', () => {
     const { texte } = etape();
     expect(texte).not.toMatch(/--contre origin\/main/);
-    expect(texte).not.toContain('github.event.before');
+    expect(texte).toContain('POUSSE_AVANT: ${{ github.event.before }}');
+    expect(texte).not.toMatch(/git describe --tags/);
+    expect(etape().script.indexOf('POUSSE_AVANT')).toBeGreaterThan(etape().script.indexOf('Dernier run vert')); // le dernier run vert d'abord
     expect(texte).toContain('GH_TOKEN: ${{ github.token }}');
     expect(texte).toContain('github.event.repository.default_branch');
     expect(WF).toMatch(/^permissions:\n(?: {2}.*\n)*? {2}actions: read/m);

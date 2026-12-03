@@ -44,9 +44,25 @@ const etat = (depart, actuel) => (depart === null ? 'nouveau' : actuel === null 
 // les libellés « fichier (nouveau|supprimé|modifié) » des couples (nom, départ, actuel) qui diffèrent
 export const differences = (couples) => couples.filter(([, depart, actuel]) => depart !== actuel).map(([nom, depart, actuel]) => `${nom} (${etat(depart, actuel)})`);
 
-// Les commits dont le scope (`feat(L1,L2): …`) ne cite que des lots déclarés de config au plan du départ : à la porte d'intégration, qui ne porte pas le nom d'un lot, c'est eux qui portent la config
+// Les commits dont le scope (`feat(L1,L2): …`) ne cite que des lots déclarés de config au plan d'avant eux : à la porte d'intégration, qui ne porte pas le nom d'un lot, c'est eux qui portent la config
 const lotsCites = (c) => /^[^(:]*\(([^)]+)\)/.exec(c.sujet)?.[1].split(',').map((i) => i.trim()) ?? [];
-const estDeConfig = (c, ref) => lotsCites(c).length > 0 && lotsCites(c).every((id) => ref.lotsConfig?.has(id));
+const estDeConfig = (c, ref) => lotsCites(c).length > 0 && lotsCites(c).every((id) => (c.lotsConfig ?? ref.lotsConfig)?.has(id));
+
+/**
+ * L1051 : les lots `config: true` que voit chaque commit de l'intervalle (`c.lotsConfig`), du plus ancien au plus récent. Le premier voit le plan du départ ;
+ * un commit qui ne cite aucun lot (`plan: …`, celui du lead) et touche un plan fait voir aux suivants le plan de SON arbre (`planA(sha, fichier)`). Un commit
+ * qui cite un lot ne change rien à ce qu'il voit : un lot ne se déclare toujours pas exempté. À la porte d'un lot, l'intervalle ne porte que ses commits et
+ * chacun voit le plan du départ ; à la CI, qui juge une plage poussée où le lead déclare puis intègre un lot de config, chaque commit est jugé avec le plan
+ * qu'avait la porte de son lot. `commits` est dans l'ordre de `git log` (récents d'abord) ; rendu annoté, dans le même ordre.
+ */
+export function declarationsEnChemin(commits, depart, planA) {
+  let vus = depart;
+  for (const c of [...commits].reverse()) {
+    c.lotsConfig = vus;
+    if (c.sha && !lotsCites(c).length && c.fichiers.some((f) => PLANS.includes(f))) vus = lotsDeConfig((f) => planA(c.sha, f));
+  }
+  return commits;
+}
 
 // Les fichiers qui diffèrent réellement du départ (L826) : `ref.touches()` (git diff du départ à l'arbre, et fichiers neufs non ignorés). Un fichier qu'un
 // commit a changé puis qu'un autre a ramené à son état de départ n'y est pas : un lot se juge à ce qu'il laisse, pas à son chemin.
@@ -56,6 +72,20 @@ function diffNet(ref) {
   return (f) => {
     if (!net) net = new Set(ref.touches?.() ?? []);
     return net.has(f);
+  };
+}
+
+// L1051 : ce que le lot d'un commit laisse dans un fichier, quand la plage porte aussi d'autres lots (la CI juge une plage poussée, pas un lot) : le diff net
+// de la plage y garde un fichier que le lot a changé puis rendu tel quel, si un autre lot l'a changé ailleurs dans la plage. Le lot le laisse quand son
+// contenu d'avant le premier commit du lot qui le touche diffère de celui de son dernier (`ref.contenuA`). Seul dans la plage (sa porte), le diff net suffit.
+function laisseParSonLot(c, commits, ref) {
+  const cle = lotsCites(c).join(',');
+  const siens = commits.filter((d) => lotsCites(d).join(',') === cle);
+  const seul = commits.every((d) => siens.includes(d) || d.fichiers.every((f) => f.startsWith('.cadence/')));
+  if (!ref.plage || seul || !ref.contenuA || siens.some((d) => !d.sha)) return () => true;
+  return (f) => {
+    const touchants = siens.filter((d) => d.fichiers.includes(f)); // récents d'abord
+    return ref.contenuA(`${touchants.at(-1).sha}^`, f) !== ref.contenuA(touchants[0].sha, f);
   };
 }
 
@@ -82,7 +112,7 @@ export function configChangee(racine, ref, jeu) {
   const changees = jeu.changees().filter((libelle) => !deLotsDeConfig(libelle, commits, ref));
   // jugé sur le diff NET depuis le départ (L826) : un fichier hors config qu'un commit de correction a ramené à son état de départ ne compte plus
   const net = diffNet(ref);
-  const hors = commits.filter((c) => estDeConfig(c, ref)).flatMap((c) => c.fichiers.filter(horsConfig(lotsCites(c), jeu.estConfig)).filter(net));
+  const hors = commits.filter((c) => estDeConfig(c, ref)).flatMap((c) => c.fichiers.filter(horsConfig(lotsCites(c), jeu.estConfig)).filter(net).filter(laisseParSonLot(c, commits, ref)));
   if (hors.length) return { code: 1, texte: `${[...new Set(hors)].join(', ')} : un lot déclaré « config: true » au plan ne touche que les fichiers de config et leurs tests (le reste est du code : un autre lot).` };
   if (!changees.length) return null;
   return { code: 1, texte: `${changees.join(', ')} diffère(nt) de ${ref.nom} : ${jeu.raison}.` };
@@ -111,6 +141,44 @@ export function lotDeConfigQuiMonte(ref, baseline) {
   if (!commits.length || !commits.every((c) => estDeConfig(c, ref))) return null;
   if (!ref.nonCommites || ref.nonCommites().some((f) => f !== baseline)) return null;
   return [...new Set(commits.flatMap(lotsCites))].join(', ');
+}
+
+/**
+ * L1051 : ce que les lots de config d'une plage mêlée (la CI juge une plage poussée, lots de code compris) ont monté dans la base `baseline`. Chaque suite
+ * de commits consécutifs de lots `config: true` (hors commits de plan) est un passage : sa hausse, clé par clé, est la base de son dernier commit moins celle
+ * d'avant son premier. La porte de ce lot l'a jugée (base à la mesure EXACTE de son sommet, L824) ; la CI ne remesure pas l'arbre de chaque commit et la
+ * reprend telle quelle. Rend `{ depart, avant }` : la base du départ créditée de ces hausses, et les commits d'avant chaque passage (un fichier qui y était
+ * « existait » pour la hausse que le passage lui donne). Null quand rien ne monte ainsi, ou quand la plage n'est pas mêlée (lotDeConfigQuiMonte la juge).
+ */
+export function haussesDeConfig(ref, baseline) {
+  if (!ref?.plage || !ref.base || ref.lotConfig || !ref.contenuA || lotDeConfigQuiMonte(ref, baseline)) return null;
+  const depart = { ...ref.base };
+  const avant = [];
+  for (const passage of passagesDeConfig(ref).filter((p) => p.some((c) => c.fichiers.includes(baseline)))) {
+    const a = baseA(ref, `${passage[0].sha}^`, baseline);
+    const b = baseA(ref, passage.at(-1).sha, baseline);
+    for (const [cle, n] of Object.entries(b)) depart[cle] = (depart[cle] ?? 0) + Math.max(0, n - (a[cle] ?? 0));
+    avant.push(`${passage[0].sha}^`);
+  }
+  return avant.length ? { depart, avant } : null;
+}
+
+// la base au commit `commit` ({} si elle n'y est pas ou ne se lit pas)
+function baseA(ref, commit, baseline) {
+  try { return JSON.parse(ref.contenuA(commit, baseline) ?? '{}'); } catch { return {}; }
+}
+
+// les suites de commits consécutifs de lots de config (du plus ancien au plus récent, commits de plan sautés), chacune dans l'ordre
+function passagesDeConfig(ref) {
+  const passages = [];
+  let courant = null;
+  for (const c of [...(ref.commits?.() ?? [])].reverse()) {
+    if (c.fichiers.every((f) => f.startsWith('.cadence/'))) continue;
+    if (!c.sha || !estDeConfig(c, ref)) { courant = null; continue; }
+    if (!courant) { courant = []; passages.push(courant); }
+    courant.push(c);
+  }
+  return passages;
 }
 
 /** Les clés où la base diffère de la mesure (présente d'un seul côté, ou d'une autre valeur) : vide quand la base EST la mesure, clé par clé. */

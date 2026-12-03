@@ -1,19 +1,23 @@
 {
- "id": "D-54",
- "texte": "j'aimerais que l'on prévoit aussi une tache de nettoyage, formatage, organisation du code, pour avoir une appli avec des sources propres, organisées, sans traces des échec précédents",
- "date": "2026-12-02",
- "etat": "ouverte",
- "preuve": "",
- "precisions": [
-  "2026-12-02 19 h 41 — Sylvain : « je parlais pour cadence bien sur ». Lecture du lead : le code ne garde que ce qui sert ; les échecs restent racontés dans docs/etudes (leçons), plus dans les sources. Retirer une commande encore documentée (orchestrate, vagues…) casse le compte pro : version majeure annoncée.",
-  {
-   "date": "2026-12-03",
-   "texte": "03-12 09 h 30, décision de Sylvain sur la §4 de l'étude L1029 : « on retire ce qui n'est plus utilisé, il faut avoir un code propre » → L1040 (4.0.0), après L1032 (relevé des appels réels) ; sous-lots L1032-L1039."
-  }
- ],
- "lots": [
-  "L1029",
-  "L1032",
-  "L1040"
- ]
+  "id": "D-54",
+  "texte": "j'aimerais que l'on prévoit aussi une tache de nettoyage, formatage, organisation du code, pour avoir une appli avec des sources propres, organisées, sans traces des échec précédents",
+  "date": "2026-12-02",
+  "etat": "ouverte",
+  "preuve": "",
+  "precisions": [
+    "2026-12-02 19 h 41 — Sylvain : « je parlais pour cadence bien sur ». Lecture du lead : le code ne garde que ce qui sert ; les échecs restent racontés dans docs/etudes (leçons), plus dans les sources. Retirer une commande encore documentée (orchestrate, vagues…) casse le compte pro : version majeure annoncée.",
+    {
+      "date": "2026-12-03",
+      "texte": "03-12 09 h 30, décision de Sylvain sur la §4 de l'étude L1029 : « on retire ce qui n'est plus utilisé, il faut avoir un code propre » → L1040 (4.0.0), après L1032 (relevé des appels réels) ; sous-lots L1032-L1039."
+    },
+    {
+      "date": "2026-12-03T20:13",
+      "texte": "Sylvain : « franchement je trouve ca trop gros d'incrémenter le numéro de version majeur pour juste du nettoyage de code, sans nouvelles grosse évolution fonctionnelle, je préférais qu'on nettoie tout, on reparte d'une base propre avant toute version majeur » → pas de 4.0.0 pour le nettoyage ; L1040 devient une dépréciation en 3.x, retrait reporté à la prochaine majeure fonctionnelle (note au plan)."
+    }
+  ],
+  "lots": [
+    "L1029",
+    "L1032",
+    "L1040"
+  ]
 }

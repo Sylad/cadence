@@ -63,13 +63,15 @@ describe('L1042 — cadence run refuse au lancement une pièce illisible', () =>
     expect(existsSync(join(dirname(r), '.cadence-run'))).toBe(false);
   });
 
-  it('pièces valides — fichier, dossier non vide, glob qui trouve : le run lance et intègre comme avant, pièce passée telle quelle au hook', async () => {
-    const cas: [string, (repo: string) => void, (repo: string) => string][] = [
-      ['docs/norme.md', (repo) => { mkdirSync(join(repo, 'docs')); writeFileSync(join(repo, 'docs', 'norme.md'), '# n'); git(repo, 'add', '.'); git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'norme'); }, () => 'docs/norme.md'],
-      ['dossier', (repo) => { const d = join(dirname(repo), 'captures'); mkdirSync(d); writeFileSync(join(d, 'a.webp'), 'x'); }, (repo) => join(dirname(repo), 'captures')],
-      ['glob', (repo) => { const d = join(dirname(repo), 'cadence-L1032'); mkdirSync(d); writeFileSync(join(d, 'capture.webp'), 'x'); }, (repo) => `${join(dirname(repo), 'cadence-L1032')}/*`],
+  // L1042 r2 : la pièce n'est plus passée telle quelle — relative, elle l'est en chemin de l'arbre principal (avant : du worktree) ; dossier et glob, en leurs
+  // fichiers (avant : le chemin du dossier ou le motif, que le hook ne pouvait jamais voir lu ; v2/test/run-pieces-l1042-r2.test.ts le prouve avec le vrai hook).
+  it('pièces valides — fichier, dossier non vide, glob qui trouve : le run lance et intègre comme avant, leurs fichiers passés au hook', async () => {
+    const cas: [string, (repo: string) => void, (repo: string) => string, (repo: string) => string][] = [
+      ['docs/norme.md', (repo) => { mkdirSync(join(repo, 'docs')); writeFileSync(join(repo, 'docs', 'norme.md'), '# n'); git(repo, 'add', '.'); git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'norme'); }, () => 'docs/norme.md', (repo) => join(repo, 'docs', 'norme.md')],
+      ['dossier', (repo) => { const d = join(dirname(repo), 'captures'); mkdirSync(d); writeFileSync(join(d, 'a.webp'), 'x'); }, (repo) => join(dirname(repo), 'captures'), (repo) => join(dirname(repo), 'captures', 'a.webp')],
+      ['glob', (repo) => { const d = join(dirname(repo), 'cadence-L1032'); mkdirSync(d); writeFileSync(join(d, 'capture.webp'), 'x'); }, (repo) => `${join(dirname(repo), 'cadence-L1032')}/*`, (repo) => join(dirname(repo), 'cadence-L1032', 'capture.webp')],
     ];
-    for (const [, prepare, piece] of cas) {
+    for (const [, prepare, piece, fichier] of cas) {
       const repo = depot(); prepare(repo);
       const io = ioTest(repo), appels: { args: string[]; env: NodeJS.ProcessEnv }[] = [], p = piece(repo);
       const code = await cmdRun(['travaille', '--piece', p], io, fauxClaude([commite('fait.txt')], appels));
@@ -78,7 +80,7 @@ describe('L1042 — cadence run refuse au lancement une pièce illisible', () =>
       expect(appels).toHaveLength(1);
       const e = etats(repo)[0] as Etat;
       expect(JSON.parse(readFileSync(e.fichier, 'utf8')).etat).toBe('integre');
-      expect(JSON.parse(appels[0].env.CADENCE_PIECES!)[0]).toBe(p.startsWith('/') ? p : join(e.worktree, p));
+      expect(JSON.parse(appels[0].env.CADENCE_PIECES!)).toEqual([fichier(repo)]);
     }
   });
 });

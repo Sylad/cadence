@@ -72,11 +72,12 @@ describe('L1015 — le brief complet nomme les pièces et références que le ho
     expect(leger).not.toContain('{{');
   });
 
-  it('cadence run : le brief envoyé nomme la pièce du run, dans le worktree', () => {
+  // L1042 r2 : une pièce relative se lit dans l'arbre principal, d'où part le run (avant : dans le worktree, où un fichier non suivi manquait)
+  it('cadence run : le brief envoyé nomme la pièce du run, dans l\'arbre principal', () => {
     const repo = depot(), appels: { args: string[]; env: NodeJS.ProcessEnv }[] = [];
-    const e = executerRun({ repo, demande: 'Crée fait.txt', pieces: ['cadence.yaml'], registre: 'humaine', exec: fauxClaude([commite('fait.txt')], appels), out: () => {} });
+    executerRun({ repo, demande: 'Crée fait.txt', pieces: ['cadence.yaml'], registre: 'humaine', exec: fauxClaude([commite('fait.txt')], appels), out: () => {} });
     const p = appels[0].args[appels[0].args.indexOf('-p') + 1];
-    expect(p.split('\n').find((x) => LECTURE.test(x))).toContain(`; ici : \`${join(e.worktree, 'cadence.yaml')}\``);
+    expect(p.split('\n').find((x) => LECTURE.test(x))).toContain(`; ici : \`${join(repo, 'cadence.yaml')}\``);
     expect(p).not.toContain('{{');
   });
 });

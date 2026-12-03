@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { parse } from 'yaml';
 import type { DefBras } from '../bench/bras.js';
 import { lireReferences } from '../../../scripts/references.mjs';
-import { refuserPiecesIllisibles as refuserPieces } from '../../../scripts/pieces-run.mjs';
+import { piecesALire } from '../../../scripts/pieces-run.mjs';
 
 const BRIEFS = join(import.meta.dirname, '..', '..', 'briefs');
 export const BRAS_COMPLET: DefBras = { nom: 'sequence-v2d', modele: 'opus', brief: join(BRIEFS, 'bras-sequence-v2d.md'), settings: join(BRIEFS, 'settings-sequence-v2.json') };
@@ -24,8 +24,8 @@ export interface Aiguillage { mode: 'complet' | 'leger'; bras: DefBras; pieces: 
 
 /** Chemin d'une pièce ou d'une référence : relatif au dépôt, absolu, ou sous ~ (une base de connaissance hors du dépôt). */
 export const chemin = (repo: string, p: string): string => resolve(repo, p.replace(/^~(?=\/|$)/, homedir()));
-/** L1042 : pièce introuvable, dossier vide ou glob sans fichier refusés au lancement (règle dans scripts/pieces-run.mjs) ; `repo` : racine des pièces relatives. */
-export const refuserPiecesIllisibles = (repo: string, pieces: string[] = []): void => refuserPieces(pieces, (p) => chemin(repo, p));
+/** L1042 : fichiers des pièces (dossier et glob développés), en chemins absolus de l'arbre principal `repo` ; pièce illisible refusée (scripts/pieces-run.mjs). */
+export const piecesDuRun = (repo: string, pieces: string[] = []): string[] => piecesALire(pieces, (p) => chemin(repo, p));
 const plat = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const contient = (texte: string, mot: string) => new RegExp(`(^|[^\\p{L}\\p{N}])${plat(mot).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\p{N}])`, 'u').test(texte);
 

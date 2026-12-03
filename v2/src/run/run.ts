@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { argsClaude, creerExecuteur, libererReglages, lire, OUTILS_INTERDITS, type Executeur } from '../bench/bras.js';
 import { ajouterSession, claudeVide } from '../bench/environnement.js';
-import { aiguiller, avecPiecesALire, refuserPiecesIllisibles, BRAS_COMPLET, BRAS_LEGER, chemin, modeleRun, referencesDuDepot } from './aiguillage.js';
+import { aiguiller, avecPiecesALire, piecesDuRun, BRAS_COMPLET, BRAS_LEGER, chemin, modeleRun, referencesDuDepot } from './aiguillage.js';
 import { departDuLot, lignePasses, modeleDit, numeroCorrection, PASSE_FABLE, runsDuLot, type Passe, type Revue } from './escalade.js';
 import { champsDepart, correctionAuPlafond, plafondDuDepot, renduAuLancement, rougeARepondre, type Plafond } from '../../../scripts/plafond-escalade.mjs'; // L971 : plafond de coût du lot avant Fable
 import { heureLocale, nomLimite, reconnaitreQuota, type Quota } from './quota.js';
@@ -477,7 +477,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   out: (l: string) => void; sansPorte?: boolean; raf?: string; maintenant?: () => Date; attendre?: ((ms: number) => void) | null; journal?: string }): Etat {
   const choisi = modeleRun(a.modele); // avant le worktree : un modèle inconnu ne crée rien, une entrée --registre absente non plus
   const repo = git(a.repo, 'rev-parse', '--show-toplevel'), cible = git(repo, 'rev-parse', '--abbrev-ref', 'HEAD');
-  referencesDuDepot(repo); refuserPiecesIllisibles(repo, a.pieces); // L760 : references: mal formée refusée avant le worktree, comme un modèle inconnu ; L1042 : une pièce illisible aussi
+  referencesDuDepot(repo); const pieces = piecesDuRun(repo, a.pieces); // L760 : references: mal formée refusée avant le worktree, comme un modèle inconnu ; L1042 : une pièce illisible aussi, les autres en chemins absolus de l'arbre principal (ce que la session lit), dossier et glob développés en leurs fichiers (le hook ne compte qu'un chemin exact)
   if (a.registre && a.registre !== 'humaine') entreeCommitee(repo, a.registre);
   const id = a.id ?? nouvelIdRun();
   if (!ID_RUN.test(id)) throw new Error(`cadence run : id de run mal formé : ${id}`);
@@ -494,7 +494,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   mkdirSync(runs, { recursive: true });
   git(repo, 'worktree', 'add', '-q', '-b', `cadence/run-${id}`, worktree, 'HEAD');
   copierDeps(repo, worktree);
-  const nommees = commandesNommees(worktree, cleLue(cadenceYaml(worktree)), a.demande, a.lot, a.pieces ?? []); // L792, L840 (docs/analyse.md jointe si citée) : lues au commit du run
+  const nommees = commandesNommees(worktree, cleLue(cadenceYaml(worktree)), a.demande, a.lot, pieces); // L792, L840 (docs/analyse.md jointe si citée) : lues au commit du run
   const aig = aiguiller(a.demande, worktree, nommees.pieces, a.complet);
   const visible = lotVisible(worktree, a.lot); // L794 : visible: true ou screen dans le plan du run
   const e: Etat = { id, repo, branche: `cadence/run-${id}`, cible, base: git(worktree, 'rev-parse', 'HEAD'), worktree, fichier: join(runs, `${basename(repo)}-${id}.json`),

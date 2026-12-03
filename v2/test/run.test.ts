@@ -20,7 +20,7 @@ describe('cadence run', () => {
     expect(args[args.indexOf('-p') + 1]).toMatch(/^Crée fait.txt[\s\S]*Registre des demandes/);
     expect(args).toContain('--settings');
     expect(env.CADENCE_CLONE).toBe(e.worktree);
-    expect(JSON.parse(env.CADENCE_PIECES ?? '[]')).toEqual([join(e.worktree, 'cadence.yaml')]);
+    expect(JSON.parse(env.CADENCE_PIECES ?? '[]')).toEqual([join(repo, 'cadence.yaml')]); // L1042 r2 : pièce relative lue dans l'arbre principal (avant : le worktree)
     expect(l.join('\n')).toMatch(/D-1 ouverte : pour plus tard : un export/);
   });
 

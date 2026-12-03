@@ -1,0 +1,23 @@
+$ raf drop L2 --reason "plus utile"
+code: 0
+== stdout
+L2 → dropped
+== diff
+diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
+index <sha>..<sha> 100644
+--- a/.cadence/raf.yaml
++++ b/.cadence/raf.yaml
+@@ -16,9 +16,12 @@ lots:
+       - { date: 2026-12-01, text: première note }
+   - id: L2
+     title: Second lot
+-    status: todo
++    status: dropped
+     estimate: 0.25
+     created: 2026-12-01
++    finished: 2026-12-01
++    notes:
++      - { date: 2026-12-01, text: "abandonné : plus utile" }
+   - id: L3
+     title: Lot livré
+     status: done

@@ -1,0 +1,14 @@
+$ raf screen L6 component
+code: 0
+== diff
+diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
+index <sha>..<sha> 100644
+--- a/.cadence/raf.yaml
++++ b/.cadence/raf.yaml
+@@ -45,5 +45,5 @@ lots:
+     status: todo
+     estimate: 1
+     visible: true
+-    screen: page
++    screen: component
+     created: 2026-12-01

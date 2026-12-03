@@ -1,0 +1,41 @@
+$ cadence corrections   (depuis le dossier du projet)
+code: 0
+== stdout
+**0 lots** passés par une session d'écriture, **0 passes de correction** : — des lots ont eu au moins une correction, — au moins deux.
+
+### Par cause
+
+| Cause | Passes | Part |
+|---|---|---|
+| spec floue ou critère absent | 0 | — |
+| règle de gestion inventée | 0 | — |
+| dérive d'architecture | 0 | — |
+| données / SQL | 0 | — |
+| bug de code | 0 | — |
+| test manquant | 0 | — |
+| faux constat de revue | 0 | — |
+
+### Par cause et par projet (passes)
+
+| Projet | spec floue ou critère absent | règle de gestion inventée | dérive d'architecture | données / SQL | bug de code | test manquant | faux constat de revue | Total |
+|---|---|---|---|---|---|---|---|---|
+
+### Lots avec correction
+
+| Projet | Lots | ≥ 1 correction | ≥ 2 corrections | Passes |
+|---|---|---|---|---|
+| **Total** | 0 | 0 (—) | 0 (—) | 0 |
+
+### Lots visibles et non visibles
+
+| Lots | Lots | ≥ 1 correction | ≥ 2 corrections | Passes |
+|---|---|---|---|---|
+| visibles | 0 | 0 (—) | 0 (—) | 0 |
+| non visibles | 0 | 0 (—) | 0 (—) | 0 |
+
+### Par cause et par visibilité (passes)
+
+| Lots | Lots | Passes | spec floue ou critère absent | règle de gestion inventée | dérive d'architecture | données / SQL | bug de code | test manquant | faux constat de revue | Spec floue, règle inventée ou test manquant |
+|---|---|---|---|---|---|---|---|---|---|---|
+| visibles | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 (—) |
+| non visibles | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 (—) |

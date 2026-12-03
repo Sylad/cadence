@@ -1,0 +1,5 @@
+$ cadence news check
+code: 1
+== stdout
+✗ 2026-11-30-un-ecran.md sans capture (ou « nocapture: raison »)
+1 écart(s)

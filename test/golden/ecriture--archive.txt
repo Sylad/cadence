@@ -1,0 +1,38 @@
+$ raf archive
+code: 0
+== stdout
+archivé dans .cadence/archive/2026.yaml : L3
+plan non commité : raf ne commite jamais (voulu, ce n'est pas un réglage), à commiter :
+  git add -- .cadence/raf.yaml .cadence/archive/2026.yaml && git commit -m 'plan: L3 1 lot(s) archivé(s)' -- .cadence/raf.yaml .cadence/archive/2026.yaml
+== diff
+diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
+index <sha>..<sha> 100644
+--- a/.cadence/raf.yaml
++++ b/.cadence/raf.yaml
+@@ -19,13 +19,6 @@ lots:
+     status: todo
+     estimate: 0.25
+     created: 2026-12-01
+-  - id: L3
+-    title: Lot livré
+-    status: done
+-    estimate: 0.5
+-    created: 2026-12-01
+-    started: 2026-12-01
+-    finished: 2026-12-01
+   - id: L4
+     title: Lot qui attend
+     status: todo
+== fichiers neufs
+--- neuf : .cadence/archive/2026.yaml
+# Lots terminés ou abandonnés de 2026, déplacés du fichier du plan par « raf archive ». Lecture seule pour les sessions : ne pas l'ouvrir, « raf show <id> » lit un lot archivé.
+
+version: 1
+lots:
+  - id: L3
+    title: Lot livré
+    status: done
+    estimate: 0.5
+    created: 2026-12-01
+    started: 2026-12-01
+    finished: 2026-12-01

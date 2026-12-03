@@ -1,0 +1,24 @@
+$ cadence suivant --json   (depuis le dossier du projet)
+code: 0
+== stdout
+{
+  "next": {
+    "project": "projet",
+    "lot": "L2",
+    "title": "Second lot",
+    "kind": "neuf",
+    "dir": "<RACINE>/cas/lecture--suivant-json/projet"
+  },
+  "slots": {
+    "free": 2,
+    "cap": 2
+  },
+  "skipped": [],
+  "waiting": [
+    {
+      "project": "projet",
+      "lot": "L1",
+      "reason": "L1 attend la revue (1 commit, sans run)"
+    }
+  ]
+}

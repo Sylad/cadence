@@ -1,0 +1,4 @@
+$ cadence spec check docs/specs/ecran-golden/fiche.yaml
+code: 0
+== stdout
+fiche valide : 5 champs, 2 règles (1 hypothèses), 2 actions

@@ -1,0 +1,4 @@
+$ raf show L99
+code: 2
+== stderr
+raf: lot inconnu : L99

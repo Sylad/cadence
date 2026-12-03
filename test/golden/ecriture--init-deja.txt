@@ -1,0 +1,4 @@
+$ raf init
+code: 2
+== stderr
+raf: <RACINE>/cas/ecriture--init-deja/projet/.cadence/raf.yaml existe déjà

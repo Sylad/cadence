@@ -1,0 +1,4 @@
+$ raf add
+code: 2
+== stderr
+raf: usage : raf add "titre"

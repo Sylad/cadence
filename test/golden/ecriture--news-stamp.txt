@@ -1,0 +1,4 @@
+$ cadence news stamp
+code: 0
+== stdout
+✓ toutes les entrées ont une heure de création

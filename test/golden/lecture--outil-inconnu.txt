@@ -1,0 +1,4 @@
+$ cadence inexistant
+code: 2
+== stderr
+cadence : outil inconnu : inexistant (cadence --help)

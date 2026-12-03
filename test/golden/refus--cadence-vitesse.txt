@@ -1,0 +1,4 @@
+$ cadence vitesse --golden-option-inconnue
+code: 2
+== stderr
+vitesse : Unknown option '--golden-option-inconnue' (usage : cadence vitesse [--cdp http://hôte:9222] [--route /chemin] [--json] [--sans-garder])

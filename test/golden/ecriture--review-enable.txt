@@ -1,0 +1,17 @@
+$ raf review enable
+code: 0
+== stdout
+revue de code obligatoire pour les lots à commits à partir du 2026-12-01
+== diff
+diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
+index <sha>..<sha> 100644
+--- a/.cadence/raf.yaml
++++ b/.cadence/raf.yaml
+@@ -5,6 +5,7 @@ version: 1
+ project: "projet-golden"
+ prefix: L
+ since: 2026-12-01 # raf check ignore les commits antérieurs à l'adoption
++reviewSince: 2026-12-01
+ lots:
+   - id: L1
+     title: Premier lot

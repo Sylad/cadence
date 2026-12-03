@@ -1,0 +1,4 @@
+$ cadence local start L1
+code: 2
+== stderr
+raf: L1 n'est pas marqué local : le lead ne modifie pas lui-même le dépôt pour un lot qui n'est pas local (raf add --local pour en créer un)

@@ -1,0 +1,9 @@
+$ raf list
+code: 0
+== stdout
+L1     doing    Premier lot
+L2     todo     Second lot
+L3     done     Lot livré
+L4     todo     Lot qui attend
+L5     doing    Lot récurrent
+L6     todo     Écran visible

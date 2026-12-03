@@ -1,0 +1,33 @@
+$ raf move L4 --before L1
+code: 0
+== diff
+diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
+index <sha>..<sha> 100644
+--- a/.cadence/raf.yaml
++++ b/.cadence/raf.yaml
+@@ -6,6 +6,12 @@ project: "projet-golden"
+ prefix: L
+ since: 2026-12-01 # raf check ignore les commits antérieurs à l'adoption
+ lots:
++  - id: L4
++    title: Lot qui attend
++    status: todo
++    estimate: 1
++    after: [ L2 ]
++    created: 2026-12-01
+   - id: L1
+     title: Premier lot
+     status: doing
+@@ -26,12 +32,6 @@ lots:
+     created: 2026-12-01
+     started: 2026-12-01
+     finished: 2026-12-01
+-  - id: L4
+-    title: Lot qui attend
+-    status: todo
+-    estimate: 1
+-    after: [ L2 ]
+-    created: 2026-12-01
+   - id: L5
+     title: Lot récurrent
+     status: doing

@@ -1,0 +1,3 @@
+$ cadence help --golden-option-inconnue
+code: 0
+== stdout : l'aide générale (lecture--aide.txt)

@@ -1,0 +1,3 @@
+$ cadence claude-hook pipe --help
+code: 0
+== stdout : l'aide générale (lecture--aide.txt)

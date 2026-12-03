@@ -1,0 +1,4 @@
+$ raf demande
+code: 0
+== stdout
+aucune demande ouverte (0 entrée(s) dans .cadence/demandes)

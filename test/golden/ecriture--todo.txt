@@ -1,0 +1,24 @@
+$ raf todo L5
+code: 0
+== stdout
+L5 → todo
+== diff
+diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
+index <sha>..<sha> 100644
+--- a/.cadence/raf.yaml
++++ b/.cadence/raf.yaml
+@@ -34,11 +34,12 @@ lots:
+     created: 2026-12-01
+   - id: L5
+     title: Lot récurrent
+-    status: doing
++    status: todo
+     estimate: 1
+     every: 7
+     created: 2026-12-01
+-    started: 2026-12-01
++    notes:
++      - { date: 2026-12-01, text: remis en attente }
+   - id: L6
+     title: Écran visible
+     public: Un écran pour tous

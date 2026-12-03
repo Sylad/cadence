@@ -1,0 +1,16 @@
+$ raf estimate L2 2
+code: 0
+== diff
+diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
+index <sha>..<sha> 100644
+--- a/.cadence/raf.yaml
++++ b/.cadence/raf.yaml
+@@ -17,7 +17,7 @@ lots:
+   - id: L2
+     title: Second lot
+     status: todo
+-    estimate: 0.25
++    estimate: 2
+     created: 2026-12-01
+   - id: L3
+     title: Lot livré

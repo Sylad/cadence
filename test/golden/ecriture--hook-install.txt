@@ -1,0 +1,4 @@
+$ raf hook install
+code: 0
+== stdout
+hook installé : <RACINE>/cas/ecriture--hook-install/projet/.git/hooks/post-commit

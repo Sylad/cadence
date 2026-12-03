@@ -1,0 +1,26 @@
+$ raf done L1 --force
+code: 0
+== stdout
+L1 → done
+plan non commité : raf ne commite jamais (voulu, ce n'est pas un réglage), à commiter :
+  git add -- .cadence/raf.yaml && git commit -m 'plan: L1 terminé' -- .cadence/raf.yaml
+== diff
+diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
+index <sha>..<sha> 100644
+--- a/.cadence/raf.yaml
++++ b/.cadence/raf.yaml
+@@ -8,12 +8,13 @@ since: 2026-12-01 # raf check ignore les commits antérieurs à l'adoption
+ lots:
+   - id: L1
+     title: Premier lot
+-    status: doing
++    status: done
+     estimate: 1
+     created: 2026-12-01
+     started: 2026-12-01
+     notes:
+       - { date: 2026-12-01, text: première note }
++    finished: 2026-12-01
+   - id: L2
+     title: Second lot
+     status: todo

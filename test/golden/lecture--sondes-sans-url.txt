@@ -1,0 +1,4 @@
+$ cadence sondes
+code: 2
+== stderr
+sondes : usage : cadence sondes <url> [--largeur 1440] [--hauteur 900] [--seuil 1] [--max 30] [--par-liste 3] [--attente 1000] [--charge 5000] [--repos 3000] [--attendus docs/qa/expectations.md] [--route /chemin] [--sans-balayage] [--json fichier] [--captures dossier]

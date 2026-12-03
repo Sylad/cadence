@@ -1,0 +1,5 @@
+$ raf list --status doing
+code: 0
+== stdout
+L1     doing    Premier lot
+L5     doing    Lot récurrent

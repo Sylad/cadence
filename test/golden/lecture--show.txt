@@ -1,0 +1,9 @@
+$ raf show L1
+code: 0
+== stdout
+L1  doing  Premier lot
+créé : 2026-12-01  démarré : 2026-12-01
+notes :
+  2026-12-01  première note
+commits (1) :
+  <sha> feat(L1): premier travail

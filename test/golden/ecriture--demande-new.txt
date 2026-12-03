@@ -1,0 +1,17 @@
+$ raf demande new "Une demande" --lot L1
+code: 0
+== stdout
+Noté D-1 : Une demande (lot L1) — .cadence/demandes/D-1.json créé, à commiter
+== fichiers neufs
+--- neuf : .cadence/demandes/D-1.json
+{
+ "id": "D-1",
+ "texte": "Une demande",
+ "date": "2026-12-01",
+ "etat": "ouverte",
+ "preuve": null,
+ "lots": [
+  "L1"
+ ],
+ "precisions": []
+}

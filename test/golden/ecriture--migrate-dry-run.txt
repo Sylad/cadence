@@ -1,0 +1,6 @@
+$ cadence migrate --dry-run
+code: 0
+== stdout
+raf migrate --dry-run : rien n'est modifié
+plan : git mv docs/plan/raf.yaml .cadence/raf.yaml
+lecteurs : rien à mettre à jour

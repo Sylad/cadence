@@ -1,0 +1,38 @@
+$ cadence perf   (depuis le dossier du projet)
+code: 0
+== stdout
+cadence perf · aujourd'hui 2026-12-01
+fenêtre courante : 2026-11-25 → 2026-12-01 (7 j)
+fenêtre précédente : 2026-11-18 → 2026-11-24 (7 j)
+
+Débit
+  prêts : n/d (précédente n/d) · défauts échappés : n/d (précédente n/d) — aucune note QA reconnue : convention à fixer (L227)
+  rendus par jour : n/d (précédente n/d) · défauts échappés : n/d (précédente n/d) — aucune note QA reconnue : convention à fixer (L227)
+  livrés : 1 (précédente n/d) · défauts échappés : n/d (précédente n/d) — aucune note QA reconnue : convention à fixer (L227) · livraisons rouges : 0 (précédente 0)
+  part des rendus sur budget : n/d (précédente n/d) · défauts échappés : n/d (précédente n/d) — aucune note QA reconnue : convention à fixer (L227)
+  défauts échappés : n/d (précédente n/d) · constats QA bloquants : n/d (précédente n/d) — aucune note QA reconnue : convention à fixer (L227) · aucune note QA reconnue : convention à fixer (L227)
+
+Passes de correction
+  médiane de passes de correction par lot : n/d (précédente n/d) · part conforme du premier coup : n/d (précédente n/d)
+  part des lots à au moins 2 passes : n/d (précédente n/d) · part conforme du premier coup : n/d (précédente n/d)
+  part conforme du premier coup : n/d (précédente n/d)
+  causes dominantes (0 passes classées) : aucune · non classé : n/d · sans revue (tests rouges) : 0
+
+Interventions du lead
+  lots rendus terminés à la main : n/d (précédente n/d) · défauts échappés : n/d (précédente n/d) — aucune note QA reconnue : convention à fixer (L227)
+  sessions ux par lot visible : n/d (précédente n/d) · défauts échappés : n/d (précédente n/d) — aucune note QA reconnue : convention à fixer (L227)
+  part des lots visibles revus par une étape ux : n/d (précédente n/d)
+  lots rendus au lead puis terminés à la main : n/d (précédente n/d)
+
+Contrôle préalable
+  part de « oui » du précheck : n/d (précédente n/d)
+
+Tokens, délais et durées (médianes par lot ou par étape)
+  part des tokens de revue : n/d (précédente n/d) · part conforme du premier coup : n/d (précédente n/d)
+  délai création → done : 0 j (précédente n/d) · part conforme du premier coup : n/d (précédente n/d)
+  délai done → livraison : n/d (précédente n/d) · part conforme du premier coup : n/d (précédente n/d)
+  coût par lot livré : n/d (précédente n/d) · part conforme du premier coup : n/d (précédente n/d) · aucune grille de prix
+
+1 lot(s) livré(s) sans journal
+== stderr
+perf : aucune grille de prix (cadence.yaml perf.prices), coût n/d

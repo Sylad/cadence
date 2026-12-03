@@ -1,0 +1,4 @@
+$ cadence analyse
+code: 2
+== stderr
+analyse : cadence.yaml ne déclare aucun outil (clé analyse:, docs/analyse.md)

@@ -1,0 +1,4 @@
+$ raf status
+code: 2
+== stderr
+raf: aucun état déclaré : cadence.yaml plan.states

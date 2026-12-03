@@ -1,0 +1,89 @@
+$ cadence lead tour --json   (depuis le dossier du projet)
+code: 0
+== stdout
+[
+  {
+    "project": "projet",
+    "doing": [
+      {
+        "id": "L1",
+        "commits": 1
+      }
+    ],
+    "drift": [
+      "✗ commit sans lot : <sha> chore: init",
+      "✗ 2026-11-30-un-ecran.md sans capture (ou « nocapture: raison »)",
+      "✗ L1 : documentation en retard — src/travail.ts sans toucher README.md (docs.sync)"
+    ],
+    "notes": [],
+    "next": {
+      "id": "L2",
+      "title": "Second lot"
+    },
+    "progress": {
+      "done": 1,
+      "doing": 1,
+      "todo": 3,
+      "added7": 5
+    },
+    "repo": [],
+    "lots": [
+      {
+        "id": "L1",
+        "title": "Premier lot",
+        "status": "doing",
+        "after": []
+      },
+      {
+        "id": "L2",
+        "title": "Second lot",
+        "status": "todo",
+        "after": []
+      },
+      {
+        "id": "L4",
+        "title": "Lot qui attend",
+        "status": "todo",
+        "after": [
+          "L2"
+        ]
+      },
+      {
+        "id": "L6",
+        "title": "Écran visible",
+        "status": "todo",
+        "after": [],
+        "visible": true
+      }
+    ],
+    "closed": [
+      {
+        "id": "L3",
+        "finished": "2026-12-01"
+      }
+    ],
+    "reviewAdvice": [
+      {
+        "lot": "L1",
+        "commits": 1,
+        "advice": {
+          "modele": "sonnet",
+          "raison": "1 ligne, pas d'écran",
+          "lignes": 1,
+          "visible": false,
+          "sensibles": []
+        }
+      }
+    ],
+    "free": [
+      {
+        "id": "L2",
+        "title": "Second lot"
+      },
+      {
+        "id": "L6",
+        "title": "Écran visible"
+      }
+    ]
+  }
+]

@@ -1,0 +1,3 @@
+$ raf hook pre-commit --help
+code: 0
+== stdout : l'aide générale (lecture--aide.txt)

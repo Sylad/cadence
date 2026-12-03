@@ -1,0 +1,4 @@
+$ cadence ref check docs/inventaire.json
+code: 0
+== stdout
+inventaire valide : 11 éléments (ecran: 1, composant: 1, etat: 1, texte: 1, jeton: 1, table: 1, gabarit: 1, schema: 1, lien: 1, statut: 1, silence: 1)

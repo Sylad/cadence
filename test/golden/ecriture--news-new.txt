@@ -1,0 +1,16 @@
+$ cadence news new L1
+code: 0
+== stdout
+<RACINE>/cas/ecriture--news-new/projet/docs/nouveautes/2026-12-01-premier-lot.md
+== fichiers neufs
+--- neuf : docs/nouveautes/2026-12-01-premier-lot.md
+---
+title: Premier lot
+date: 2026-12-01
+created: 2026-12-01T10:00+00:00
+lots: [L1]
+captures: []
+# une capture peut dire ce qu'elle montre : captures: [{ file: captures/x.png, alt: "texte alternatif" }]
+# nocapture: raison, quand une capture n'a pas de sens
+---
+Ce qui change pour l'utilisateur.

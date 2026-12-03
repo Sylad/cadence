@@ -1,0 +1,97 @@
+$ raf export --json
+code: 0
+== stdout
+{
+  "schema": 1,
+  "project": "projet-golden",
+  "prefix": "L",
+  "since": "2026-12-01",
+  "lots": [
+    {
+      "id": "L1",
+      "title": "Premier lot",
+      "status": "doing",
+      "estimate": 1,
+      "quickwin": false,
+      "visible": false,
+      "after": [],
+      "created": "2026-12-01",
+      "started": "2026-12-01",
+      "notes": [
+        {
+          "date": "2026-12-01",
+          "text": "première note"
+        }
+      ],
+      "tasks": []
+    },
+    {
+      "id": "L2",
+      "title": "Second lot",
+      "status": "todo",
+      "estimate": 0.25,
+      "quickwin": false,
+      "visible": false,
+      "after": [],
+      "created": "2026-12-01",
+      "notes": [],
+      "tasks": []
+    },
+    {
+      "id": "L3",
+      "title": "Lot livré",
+      "status": "done",
+      "estimate": 0.5,
+      "quickwin": false,
+      "visible": false,
+      "after": [],
+      "created": "2026-12-01",
+      "started": "2026-12-01",
+      "finished": "2026-12-01",
+      "notes": [],
+      "tasks": []
+    },
+    {
+      "id": "L4",
+      "title": "Lot qui attend",
+      "status": "todo",
+      "estimate": 1,
+      "quickwin": false,
+      "visible": false,
+      "after": [
+        "L2"
+      ],
+      "created": "2026-12-01",
+      "notes": [],
+      "tasks": []
+    },
+    {
+      "id": "L5",
+      "title": "Lot récurrent",
+      "status": "doing",
+      "estimate": 1,
+      "quickwin": false,
+      "visible": false,
+      "every": 7,
+      "after": [],
+      "created": "2026-12-01",
+      "started": "2026-12-01",
+      "notes": [],
+      "tasks": []
+    },
+    {
+      "id": "L6",
+      "title": "Écran visible",
+      "status": "todo",
+      "estimate": 1,
+      "quickwin": false,
+      "visible": true,
+      "screen": "page",
+      "public": "Un écran pour tous",
+      "after": [],
+      "created": "2026-12-01",
+      "notes": [],
+      "tasks": []
+    }
+  ]
+}

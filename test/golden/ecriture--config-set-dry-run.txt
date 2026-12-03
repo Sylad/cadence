@@ -1,0 +1,5 @@
+$ cadence config set hook.docs warn --all --dry-run   (depuis le dossier du projet)
+code: 0
+== stdout
++ projet · serait fait : hook.docs = warn, lot de config créé et démarré dans .cadence/raf.yaml, commit de cadence.yaml et .cadence/raf.yaml
+1 fait (simulation, rien écrit), 0 sauté

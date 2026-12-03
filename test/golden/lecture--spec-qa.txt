@@ -1,0 +1,8 @@
+$ cadence spec qa docs/specs/ecran-golden/fiche.yaml
+code: 0
+== stdout
+## /mon-ecran
+- shows: Titre de la page
+- shows: Liste des éléments — unless Sans élément, l'écran affiche le message d'état vide à la place de la liste
+- never: "Impossible de charger les éléments."
+- api: /api/elements — may be empty when Sans élément, l'écran affiche le message d'état vide à la place de la liste

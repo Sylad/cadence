@@ -1,0 +1,4 @@
+$ cadence vitesse
+code: 2
+== stderr
+vitesse : aucune clé vitesse: dans cadence.yaml : déclarez au moins vitesse.cdp et vitesse.base (docs/vitesse.md)

@@ -1,0 +1,4 @@
+$ cadence deliver --dry-run
+code: 2
+== stderr
+raf: <RACINE>/cas/dry-run--deliver/projet/cadence.yaml : clé deliver absente

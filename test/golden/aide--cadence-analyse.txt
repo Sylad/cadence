@@ -1,0 +1,4 @@
+$ cadence analyse --help
+code: 2
+== stderr
+analyse : usage : cadence analyse [--init | --ecrire | --migrer] [--contre <ref>] [--outil <nom>] (clé analyse: de cadence.yaml, docs/analyse.md)

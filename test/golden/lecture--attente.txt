@@ -1,0 +1,4 @@
+$ raf attente
+code: 0
+== stdout
+rien en attente (.cadence/plan-en-attente.yaml absent)

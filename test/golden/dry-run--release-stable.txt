@@ -1,0 +1,4 @@
+$ cadence release stable 1.2.3
+code: 2
+== stderr
+raf: release stable : v1.2.3 n'est pas un tag du dépôt — seule une version publiée par cadence release passe sur stable (git fetch --tags si elle l'est)

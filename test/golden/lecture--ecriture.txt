@@ -1,0 +1,4 @@
+$ cadence ecriture README.md
+code: 0
+== stdout
+Autres fichiers : 1 fichier, 0 phrases, 0 mots, moyenne 0 mots par phrase, 0 au-delà du seuil, 0 passive, 0 point-virgule

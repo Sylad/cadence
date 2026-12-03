@@ -1,0 +1,86 @@
+$ raf events --json
+code: 0
+== stdout
+{
+  "schema": 1,
+  "project": "projet-golden",
+  "events": [
+    {
+      "day": "2026-12-01",
+      "type": "cree",
+      "lot": "L1"
+    },
+    {
+      "day": "2026-12-01",
+      "type": "cree",
+      "lot": "L2"
+    },
+    {
+      "day": "2026-12-01",
+      "type": "cree",
+      "lot": "L3"
+    },
+    {
+      "day": "2026-12-01",
+      "type": "cree",
+      "lot": "L4"
+    },
+    {
+      "day": "2026-12-01",
+      "type": "cree",
+      "lot": "L5"
+    },
+    {
+      "day": "2026-12-01",
+      "type": "cree",
+      "lot": "L6"
+    },
+    {
+      "day": "2026-12-01",
+      "type": "demarre",
+      "lot": "L1"
+    },
+    {
+      "day": "2026-12-01",
+      "type": "demarre",
+      "lot": "L3"
+    },
+    {
+      "day": "2026-12-01",
+      "type": "demarre",
+      "lot": "L5"
+    },
+    {
+      "day": "2026-12-01",
+      "type": "commit",
+      "lot": "L1",
+      "sha": "<sha>",
+      "subject": "feat(L1): premier travail"
+    },
+    {
+      "day": "2026-12-01",
+      "type": "commit",
+      "lot": "L3",
+      "sha": "<sha>",
+      "subject": "feat(L3): travail livré"
+    },
+    {
+      "day": "2026-12-01",
+      "type": "commit",
+      "lot": "L3",
+      "sha": "<sha>",
+      "subject": "plan: L3 clos, fiche, inventaire, nouveautés"
+    },
+    {
+      "day": "2026-12-01",
+      "type": "note",
+      "lot": "L1",
+      "text": "première note"
+    },
+    {
+      "day": "2026-12-01",
+      "type": "termine",
+      "lot": "L3"
+    }
+  ]
+}

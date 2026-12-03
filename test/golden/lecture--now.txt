@@ -1,0 +1,20 @@
+$ raf now
+code: 0
+== stdout
+projet-golden — 2026-12-01
+
+En cours
+  L1  Premier lot  (1 j, 1 commit(s))
+
+À suivre
+  L2  Second lot  (0.25 j)
+  L6  Écran visible  (1 j)
+  en attente de dépendances : L4
+
+Récurrent
+  L5  Lot récurrent  (tous les 7 j, prochain dans 7 j)
+
+Terminés récemment
+  L3  Lot livré  (2026-12-01)
+
+3 écart(s) entre le plan et l'historique — raf check

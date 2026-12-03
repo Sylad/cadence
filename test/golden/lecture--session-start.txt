@@ -1,0 +1,26 @@
+$ cadence session start
+code: 0
+== stdout
+projet-golden — reprise du 2026-12-01
+
+En cours
+  L1  Premier lot  (1 commit, dernière activité 2026-12-01)
+
+Gains rapides (raf quickwins)
+  L2  Second lot  (0.25 j)
+
+Récurrent
+  L5  Lot récurrent — prochain dans 7 j
+
+Écarts (raf check)
+  ✗ commit sans lot : <sha> chore: init
+  ✗ 2026-11-30-un-ecran.md sans capture (ou « nocapture: raison »)
+  ✗ L1 : documentation en retard — src/travail.ts sans toucher README.md (docs.sync)
+
+Dépôt
+  branche main, pas de branche amont
+
+Propositions
+  1. L1  Premier lot — en cours
+  2. L2  Second lot — prêt
+  3. L6  Écran visible — prêt

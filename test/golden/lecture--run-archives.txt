@@ -1,0 +1,4 @@
+$ cadence run --archives
+code: 0
+== stdout
+aucune archive

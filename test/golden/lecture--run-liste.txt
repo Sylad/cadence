@@ -1,0 +1,4 @@
+$ cadence run --liste
+code: 0
+== stdout
+aucun run

@@ -1,0 +1,15 @@
+$ raf spec L1 on
+code: 0
+== diff
+diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
+index <sha>..<sha> 100644
+--- a/.cadence/raf.yaml
++++ b/.cadence/raf.yaml
+@@ -10,6 +10,7 @@ lots:
+     title: Premier lot
+     status: doing
+     estimate: 1
++    spec: true
+     created: 2026-12-01
+     started: 2026-12-01
+     notes:

@@ -1,0 +1,19 @@
+$ raf add "Gain rapide" --quickwin
+code: 0
+== stdout
+L7
+== diff
+diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
+index <sha>..<sha> 100644
+--- a/.cadence/raf.yaml
++++ b/.cadence/raf.yaml
+@@ -47,3 +47,9 @@ lots:
+     visible: true
+     screen: page
+     created: 2026-12-01
++  - id: L7
++    title: Gain rapide
++    status: todo
++    estimate: 1
++    quickwin: true
++    created: 2026-12-01

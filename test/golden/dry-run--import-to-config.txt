@@ -1,0 +1,4 @@
+$ raf import --to-config --dry-run
+code: 2
+== stderr
+raf: rien à importer : cadence.yaml ne décrit pas de plan tenu par un autre outil (plan.lots, plan.fields, plan.statuses ou plan.estimates)

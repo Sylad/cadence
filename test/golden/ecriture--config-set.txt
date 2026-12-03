@@ -1,0 +1,32 @@
+$ cadence config set hook.docs warn --all   (depuis le dossier du projet)
+code: 0
+== stdout
+✓ projet · L7 · hook.docs = warn · commit <sha>
+1 fait, 0 sauté
+== commits
+commit: chore(L7): cadence.yaml — hook.docs = warn
+== diff
+diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
+index <sha>..<sha> 100644
+--- a/.cadence/raf.yaml
++++ b/.cadence/raf.yaml
+@@ -47,3 +47,9 @@ lots:
+     visible: true
+     screen: page
+     created: 2026-12-01
++  - id: L7
++    title: "config cadence.yaml : hook.docs = warn"
++    status: doing
++    estimate: 0.05
++    created: 2026-12-01
++    started: 2026-12-01
+diff --git a/cadence.yaml b/cadence.yaml
+index <sha>..<sha> 100644
+--- a/cadence.yaml
++++ b/cadence.yaml
+@@ -5,3 +5,5 @@ docs:
+ porte:
+   test: node -e "process.exit(0)"
+   build: node -e "process.exit(0)"
++hook:
++  docs: warn

@@ -1,0 +1,15 @@
+$ raf public L1 "Titre public"
+code: 0
+== diff
+diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
+index <sha>..<sha> 100644
+--- a/.cadence/raf.yaml
++++ b/.cadence/raf.yaml
+@@ -8,6 +8,7 @@ since: 2026-12-01 # raf check ignore les commits antérieurs à l'adoption
+ lots:
+   - id: L1
+     title: Premier lot
++    public: Titre public
+     status: doing
+     estimate: 1
+     created: 2026-12-01

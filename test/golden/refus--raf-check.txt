@@ -1,0 +1,4 @@
+$ raf check --golden-option-inconnue
+code: 2
+== stderr
+raf: Unknown option '--golden-option-inconnue'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- "--golden-option-inconnue" (un texte qui commence par « - » se passe après « -- »)

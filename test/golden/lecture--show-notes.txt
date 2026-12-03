@@ -1,0 +1,4 @@
+$ raf show L1 --notes
+code: 0
+== stdout
+2026-12-01  première note

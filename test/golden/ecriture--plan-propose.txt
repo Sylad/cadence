@@ -1,0 +1,7 @@
+$ raf plan --propose
+code: 0
+== stdout
+L2  2026-12-01..2026-12-01  Second lot
+L4  2026-12-01..2026-12-02  Lot qui attend
+L6  2026-12-02..2026-12-03  Écran visible
+3 lot(s) proposé(s) — raf plan --propose --apply les écrit

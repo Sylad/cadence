@@ -1,0 +1,17 @@
+$ raf docs-ok L1 --reason "rien à documenter"
+code: 0
+== stdout
+L1 : écart docs.sync acquitté
+== diff
+diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
+index <sha>..<sha> 100644
+--- a/.cadence/raf.yaml
++++ b/.cadence/raf.yaml
+@@ -14,6 +14,7 @@ lots:
+     started: 2026-12-01
+     notes:
+       - { date: 2026-12-01, text: première note }
++    docs_ok: { date: 2026-12-01, reason: rien à documenter }
+   - id: L2
+     title: Second lot
+     status: todo

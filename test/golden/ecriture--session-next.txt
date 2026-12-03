@@ -1,0 +1,5 @@
+$ cadence session next "reprendre L1"
+code: 0
+== stdout
+1 ligne enregistrée pour la prochaine ouverture
+  - reprendre L1

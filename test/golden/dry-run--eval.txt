@@ -1,0 +1,4 @@
+$ cadence eval L1 --dry-run
+code: 0
+== stdout
+cadence eval : cadence.yaml n'a pas de clé evals (quels cas d'éval couvrent quels fichiers) — rien à rejouer

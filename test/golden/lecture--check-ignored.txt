@@ -1,0 +1,4 @@
+$ raf check --ignored
+code: 0
+== stdout
+aucun commit acquitté

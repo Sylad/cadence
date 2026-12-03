@@ -1,0 +1,4 @@
+$ raf archive --dry-run
+code: 0
+== stdout
+à archiver dans .cadence/archive/2026.yaml : L3

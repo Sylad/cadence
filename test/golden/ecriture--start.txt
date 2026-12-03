@@ -1,0 +1,21 @@
+$ raf start L2
+code: 0
+== stdout
+L2 → doing
+== diff
+diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
+index <sha>..<sha> 100644
+--- a/.cadence/raf.yaml
++++ b/.cadence/raf.yaml
+@@ -16,9 +16,10 @@ lots:
+       - { date: 2026-12-01, text: première note }
+   - id: L2
+     title: Second lot
+-    status: todo
++    status: doing
+     estimate: 0.25
+     created: 2026-12-01
++    started: 2026-12-01
+   - id: L3
+     title: Lot livré
+     status: done

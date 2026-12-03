@@ -1,0 +1,5 @@
+$ cadence suivant   (depuis le dossier du projet)
+code: 0
+== stdout
+projet:L2 · Second lot · neuf · créneaux libres 2 sur 2
+  pas à relancer projet:L1 attend la revue (1 commit, sans run)

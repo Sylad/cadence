@@ -1,0 +1,21 @@
+$ raf title L2 "Second lot renommé"
+code: 0
+== diff
+diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
+index <sha>..<sha> 100644
+--- a/.cadence/raf.yaml
++++ b/.cadence/raf.yaml
+@@ -15,10 +15,12 @@ lots:
+     notes:
+       - { date: 2026-12-01, text: première note }
+   - id: L2
+-    title: Second lot
++    title: Second lot renommé
+     status: todo
+     estimate: 0.25
+     created: 2026-12-01
++    notes:
++      - { date: 2026-12-01, text: "titre remplacé : « Second lot »" }
+   - id: L3
+     title: Lot livré
+     status: done

@@ -1,0 +1,4 @@
+$ raf visible L6 off
+code: 2
+== stderr
+raf: L6 a screen: page — retirer d'abord screen: (raf screen L6 none), un écran est un changement visible

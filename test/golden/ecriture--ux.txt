@@ -1,0 +1,15 @@
+$ raf ux L6 conforme
+code: 0
+== stdout
+plan non commité : raf ne commite jamais (voulu, ce n'est pas un réglage), à commiter :
+  git add -- .cadence/raf.yaml && git commit -m 'plan: L6 verdict UX enregistré' -- .cadence/raf.yaml
+== diff
+diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
+index <sha>..<sha> 100644
+--- a/.cadence/raf.yaml
++++ b/.cadence/raf.yaml
+@@ -47,3 +47,4 @@ lots:
+     visible: true
+     screen: page
+     created: 2026-12-01
++    ux: { date: 2026-12-01, verdict: conforme }

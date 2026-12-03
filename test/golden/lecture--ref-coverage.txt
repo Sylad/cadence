@@ -1,0 +1,15 @@
+$ cadence ref coverage docs/inventaire.json
+code: 1
+== stdout
+✗ exemple#ecran-1 (ecran p.1 zone 0,0,1700,2200) : aucun lot, aucune exclusion écrite
+✗ exemple#composant-1 (composant p.1 zone 120,600,240,64 « Valider ») : aucun lot, aucune exclusion écrite
+✗ exemple#etat-1 (etat p.2 zone 120,600,240,64 « vide ») : aucun lot, aucune exclusion écrite
+✗ exemple#texte-1 (texte p.1 zone 140,612,120,28 « Valider ») : aucun lot, aucune exclusion écrite
+✗ exemple#jeton-1 (jeton p.1 zone 120,600,240,64 « #c81e28 ») : aucun lot, aucune exclusion écrite
+✗ exemple#table-1 (table p.3 zone 100,400,1500,300) : aucun lot, aucune exclusion écrite
+✗ exemple#gabarit-1 (gabarit p.4 zone 100,300,1500,500 « message d'observation ») : aucun lot, aucune exclusion écrite
+✗ exemple#schema-1 (schema p.5 zone 100,300,1500,900) : aucun lot, aucune exclusion écrite
+✗ exemple#lien-1 (lien p.5 zone 100,300,1500,900 « Figure 1 — chaîne de mesure ») : aucun lot, aucune exclusion écrite
+✗ exemple#statut-1 (statut p.1 zone 1400,20,200,40 « Proposal ») : aucun lot, aucune exclusion écrite
+✗ exemple#silence-1 (silence p.2 « Que voit l'utilisateur quand le serveur ne répond pas ? ») : aucun lot, aucune exclusion écrite
+11 élément(s) sans lot fait ni exclusion écrite sur 11

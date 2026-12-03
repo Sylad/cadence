@@ -1,0 +1,4 @@
+$ raf quickwins
+code: 0
+== stdout
+  L2  Second lot  (0.25 j)

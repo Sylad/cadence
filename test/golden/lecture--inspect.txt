@@ -1,0 +1,4 @@
+$ cadence inspect   (depuis le dossier du projet)
+code: 1
+== stderr
+raf: inspect : aucun run fini de cadence run sous <RACINE>/cas/lecture--inspect

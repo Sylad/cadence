@@ -1,0 +1,17 @@
+$ raf events
+code: 0
+== stdout
+2026-12-01  cree  L1
+2026-12-01  cree  L2
+2026-12-01  cree  L3
+2026-12-01  cree  L4
+2026-12-01  cree  L5
+2026-12-01  cree  L6
+2026-12-01  demarre  L1
+2026-12-01  demarre  L3
+2026-12-01  demarre  L5
+2026-12-01  commit  L1  <sha> feat(L1): premier travail
+2026-12-01  commit  L3  <sha> feat(L3): travail livré
+2026-12-01  commit  L3  <sha> plan: L3 clos, fiche, inventaire, nouveautés
+2026-12-01  note  L1  première note
+2026-12-01  termine  L3

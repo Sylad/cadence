@@ -1,0 +1,18 @@
+$ raf review L1 conforme
+code: 0
+== stdout
+plan non commité : raf ne commite jamais (voulu, ce n'est pas un réglage), à commiter :
+  git add -- .cadence/raf.yaml && git commit -m 'plan: L1 revue de code enregistrée' -- .cadence/raf.yaml
+== diff
+diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
+index <sha>..<sha> 100644
+--- a/.cadence/raf.yaml
++++ b/.cadence/raf.yaml
+@@ -14,6 +14,7 @@ lots:
+     started: 2026-12-01
+     notes:
+       - { date: 2026-12-01, text: première note }
++    review: { date: 2026-12-01, verdict: conforme, commit: <sha> }
+   - id: L2
+     title: Second lot
+     status: todo

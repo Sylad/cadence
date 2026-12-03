@@ -1,0 +1,4 @@
+$ cadence vitesse --help
+code: 2
+== stderr
+vitesse : Unknown option '--help' (usage : cadence vitesse [--cdp http://hôte:9222] [--route /chemin] [--json] [--sans-garder])

@@ -1,0 +1,8 @@
+$ cadence ecriture --help
+code: 0
+== stdout
+cadence ecriture [chemin…] [--nouveautes] [--dir docs/nouveautes] [--jour J | --depuis J] [--seuil n] [--seuil-consigne n] [--json | --resume] [--strict]
+  Signale, sans rien réécrire, les phrases longues (plus de 25 mots, 20 pour une consigne), la voix passive et le point-virgule, et donne la moyenne
+  de mots par phrase. Sans chemin : les entrées Nouveautés du dépôt. Un chemin : fichier ou dossier (.md, .txt, .json), un rapport de revue par exemple.
+  --jour / --depuis gardent les fichiers dont le front matter date de ce jour (ou après) ; --resume n'écrit que les lignes de bilan ; --json pour un script ;
+  --strict sort en 1 s'il y a un signal. Réglages : clé ecriture: de cadence.yaml (docs/ecriture.md).

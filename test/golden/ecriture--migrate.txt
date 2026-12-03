@@ -1,0 +1,6 @@
+$ raf migrate
+code: 0
+== stdout
+rien à migrer : le plan est déjà à .cadence/raf.yaml et aucun lecteur ne cite docs/plan/raf.yaml
+plan : déjà à .cadence/raf.yaml
+lecteurs : rien à mettre à jour

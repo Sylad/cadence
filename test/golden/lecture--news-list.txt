@@ -1,0 +1,4 @@
+$ cadence news list
+code: 0
+== stdout
+2026-11-30  Un écran pour tous  (L6)

@@ -1,0 +1,4 @@
+$ cadence lead plafond
+code: 0
+== stdout
+plafond du lead : aucun · créneaux sur 2 (réglage CADENCE_MAX_SESSIONS)

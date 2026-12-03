@@ -1,0 +1,18 @@
+$ raf add "Nouveau lot" --estimate 0.5
+code: 0
+== stdout
+L7
+== diff
+diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
+index <sha>..<sha> 100644
+--- a/.cadence/raf.yaml
++++ b/.cadence/raf.yaml
+@@ -47,3 +47,8 @@ lots:
+     visible: true
+     screen: page
+     created: 2026-12-01
++  - id: L7
++    title: Nouveau lot
++    status: todo
++    estimate: 0.5
++    created: 2026-12-01

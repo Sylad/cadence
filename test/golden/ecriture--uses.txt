@@ -1,0 +1,2 @@
+$ raf uses L2
+code: 0

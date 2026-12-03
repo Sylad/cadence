@@ -1,0 +1,10 @@
+$ cadence migrate
+code: 0
+== stdout
+plan : git mv docs/plan/raf.yaml .cadence/raf.yaml
+lecteurs : rien à mettre à jour
+== diff
+diff --git a/docs/plan/raf.yaml b/.cadence/raf.yaml
+similarity index 100%
+rename from docs/plan/raf.yaml
+rename to .cadence/raf.yaml

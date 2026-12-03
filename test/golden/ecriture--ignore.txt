@@ -1,0 +1,15 @@
+$ raf ignore "chore: init" --reason "commit de départ"
+code: 0
+== stdout
+chore: init acquitté
+== diff
+diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
+index <sha>..<sha> 100644
+--- a/.cadence/raf.yaml
++++ b/.cadence/raf.yaml
+@@ -47,3 +47,5 @@ lots:
+     visible: true
+     screen: page
+     created: 2026-12-01
++acknowledged:
++  - { subject: "chore: init", date: 2026-12-01, reason: commit de départ }

@@ -1,0 +1,4 @@
+$ raf --version
+code: 0
+== stdout
+<version>

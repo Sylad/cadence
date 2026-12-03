@@ -73,11 +73,9 @@ migrate:
     - docs/raf.md
     - docs/fonctionnement.md
     - docs/stabilite.md
-    - docs/orchestrate.md
     - docs/lead.md
     - docs/session.md
     - docs/specs/**
-    - docs/superpowers/**
     - docs/mesures/**
     - docs/perf/**
     - docs/etudes/**
@@ -85,7 +83,6 @@ migrate:
     - test/golden/**                            # L1032 : sorties enregistrées (aide, cadence migrate) qui citent l'ancien chemin sans le lire
     - test/migrate.test.ts
     - test/plan-dossier-cache.test.ts
-    - test/orchestrate-precheck-l322.test.ts
     - test/check.test.ts
     - test/lead-tour-perf.test.ts
     - test/perf-depot-courant-l973.test.ts      # L973 : perf lancé dans un dépôt au plan hérité

@@ -7,7 +7,7 @@ import { checkFiche } from '../src/spec.js';
 import { tempDir } from './helpers.js';
 
 const root = join(import.meta.dirname, '..');
-const exemple = join(root, 'docs', 'superpowers', 'specs', '2026-10-10-etape-spec-fiche-exemple.yaml');
+const exemple = join(root, 'docs', 'etudes', 'superpowers', 'specs', '2026-10-10-etape-spec-fiche-exemple.yaml');
 const fiche = () => parse(readFileSync(exemple, 'utf8')) as any;
 
 function cadence(dir: string, ...argv: string[]) {
@@ -182,14 +182,14 @@ describe('gabarit templates/fiche.yaml', () => {
 
   it('ne renvoie qu\'à des références livrées avec le paquet (README), pas à docs/', () => {
     const t = readFileSync(join(root, 'templates', 'fiche.yaml'), 'utf8');
-    expect(t).not.toMatch(/docs\/superpowers/);
+    expect(t).not.toMatch(/superpowers/);
     expect(t).not.toMatch(/dans le même dossier/);
     expect(t).toMatch(/README/);
   });
 });
 
 describe('design de l\'étape spec : la clé masque (note de revue L166)', () => {
-  const design = readFileSync(join(root, 'docs', 'superpowers', 'specs', '2026-10-10-etape-spec-design.md'), 'utf8');
+  const design = readFileSync(join(root, 'docs', 'etudes', 'superpowers', 'specs', '2026-10-10-etape-spec-design.md'), 'utf8');
   it('figure au tableau du format de la fiche et dans la liste des invariants', () => {
     const regles = design.split('\n').find((l) => l.startsWith('| `regles[]`')) ?? '';
     expect(regles).toMatch(/`masque`/);

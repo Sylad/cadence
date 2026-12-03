@@ -13,7 +13,7 @@ Consigne de Sylvain, le 11-10 : « même pour la partie back il faut spécifier 
 la partie visuelle, mais reste la spec, les cas d'utilisation, les règles de gestion à respecter ».
 
 L'étape spec de 1.1.0 ne s'ouvre que pour un lot qui déclare `screen:`. Or les lots qui se corrigent le plus
-sont ailleurs : dans la mesure de départ ([`docs/mesures/corrections-2026-10-10.md`](../../mesures/corrections-2026-10-10.md)),
+sont ailleurs : dans la mesure de départ ([`docs/mesures/corrections-2026-10-10.md`](../../../mesures/corrections-2026-10-10.md)),
 les **208 lots non visibles** ont **65 %** (135) d'au moins une passe de correction et **29 %** (61) d'au
 moins deux, pour 208 passes, contre 45 % et 25 % pour les 55 lots visibles. Même mécanisme que sur un écran :
 les cas d'usage, les cas d'erreur et les règles sont découverts **pendant** le code ; l'implémenteur les
@@ -223,7 +223,7 @@ Un lot back n'a pas d'entrée Nouveautés (il n'est pas `visible`). Ses hypothè
 L176 (étape spec d'un écran) reste ce qu'il est : lots à écran, référence les lots visibles. La mesure du back
 est **séparée** et ne conclut qu'à partir de **8 lots** back avec fiche.
 
-**Référence : les lots non visibles** de [`corrections-2026-10-10.md`](../../mesures/corrections-2026-10-10.md),
+**Référence : les lots non visibles** de [`corrections-2026-10-10.md`](../../../mesures/corrections-2026-10-10.md),
 tableau « Lots visibles et non visibles ». Recalculée à partir du document : 263 lots − 55 visibles = **208** ;
 160 − 25 = **135** avec au moins une correction (135 / 208 = 64,9 %, soit 65 %) ; 75 − 14 = **61** avec au moins
 deux (61 / 208 = 29,3 %, soit 29 %) ; 253 − 45 = 208 passes, une par lot en moyenne. Rejouée sur les journaux

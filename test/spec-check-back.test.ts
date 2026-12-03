@@ -8,7 +8,7 @@ import { tempDir } from './helpers.js';
 
 // cadence spec check, partie back (L187, spec etape-spec-back B2) : sujet, cas, règles, contrats, données.
 const root = join(import.meta.dirname, '..');
-const specs = join(root, 'docs', 'superpowers', 'specs');
+const specs = join(root, 'docs', 'etudes', 'superpowers', 'specs');
 const exempleBack = join(specs, '2026-10-11-etape-spec-back-fiche-exemple.yaml');
 const exempleEcran = join(specs, '2026-10-10-etape-spec-fiche-exemple.yaml');
 const gabarit = join(root, 'templates', 'fiche-back.yaml');
@@ -405,7 +405,7 @@ describe('gabarit templates/fiche-back.yaml', () => {
     const t = readFileSync(gabarit, 'utf8');
     expect(t).toMatch(/^#/);
     expect(t).toMatch(/README/);
-    expect(t).not.toMatch(/docs\/superpowers/);
+    expect(t).not.toMatch(/superpowers/);
     expect(cadence(tempDir(), 'spec', 'check', gabarit).code).toBe(0);
   });
 

@@ -1,6 +1,6 @@
 # Mesure de l'étape spec back contre les lots non visibles (L190, B5)
 
-Relevé du 2026-10-16, journaux `.cadence/runs` de `~/projects/developpeur`, vagues du 2026-10-15-1120 au 2026-10-16-1800. Critère : [`2026-10-11-etape-spec-back-design.md`](../superpowers/specs/2026-10-11-etape-spec-back-design.md), section « Mesure : critère de réussite », contre la référence des **lots non visibles** de [`corrections-2026-10-10.md`](corrections-2026-10-10.md) (208 lots, 135 avec au moins une correction soit 65 %, 61 avec au moins deux soit 29 %, 208 passes).
+Relevé du 2026-10-16, journaux `.cadence/runs` de `~/projects/developpeur`, vagues du 2026-10-15-1120 au 2026-10-16-1800. Critère : [`2026-10-11-etape-spec-back-design.md`](../etudes/superpowers/specs/2026-10-11-etape-spec-back-design.md), section « Mesure : critère de réussite », contre la référence des **lots non visibles** de [`corrections-2026-10-10.md`](corrections-2026-10-10.md) (208 lots, 135 avec au moins une correction soit 65 %, 61 avec au moins deux soit 29 %, 208 passes).
 
 **Conclusion : avec 10 lots (le seuil de 8 est passé, c'est un verdict, non une note), le critère n'est atteint sur aucune des deux lignes, et l'étape coûte environ 2,5 fois plus de tokens que les passes de correction de ces lots. Ces chiffres ne justifient pas de généraliser l'étape back ; la spec veut que le seuil (« tout lot qui change un comportement ») soit resserré avant d'abandonner l'étape : c'est la décision du lead.**
 

@@ -9,7 +9,7 @@ dans `cli.ts` ; `run` devient `number | Promise<number>` pour la seule commande 
 
 **Tech :** Node ≥ 20, TypeScript, vitest, `yaml` (seule dépendance).
 
-**Spec :** `docs/superpowers/specs/2026-09-28-session-deliver-design.md`
+**Spec :** `docs/etudes/superpowers/specs/2026-09-28-session-deliver-design.md`
 
 ## Global Constraints
 

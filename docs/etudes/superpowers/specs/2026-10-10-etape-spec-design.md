@@ -6,7 +6,7 @@ gardé par `test/etape-spec-fiche.test.ts`.
 
 ## But
 
-Mesure de départ ([`docs/mesures/corrections-2026-10-10.md`](../../mesures/corrections-2026-10-10.md),
+Mesure de départ ([`docs/mesures/corrections-2026-10-10.md`](../../../mesures/corrections-2026-10-10.md),
 263 lots) : 61 % des lots ont au moins une passe de correction, 29 % au moins deux ; 55 lots
 visibles : 45 % et 25 %. Causes : bug de code 51 %, test manquant 21 %, dérive d'architecture 13 %,
 spec floue ou critère absent 10 %, règle de gestion inventée 0 % (relevé à la main, ordre de grandeur).
@@ -190,7 +190,7 @@ fiche a des hypothèses.
 
 ## Mesure : critère de réussite
 
-Contre [`corrections-2026-10-10.md`](../../mesures/corrections-2026-10-10.md), même méthode
+Contre [`corrections-2026-10-10.md`](../../../mesures/corrections-2026-10-10.md), même méthode
 (`cadence corrections`, relevé des lots qui ont une fiche, classement par cause + relecture à la main).
 La mesure ne conclut qu'à partir de **8 lots** avec fiche (un écran d'essai n'est qu'un test de
 fonctionnement, sans valeur statistique) :
@@ -207,7 +207,7 @@ de vague, présentés à côté des corrections évitées. Si les corrections ba
 l'étape dépasse celui des passes évitées, la conclusion le dit. Sous la barre de 8 lots, le résultat
 est une note, non un verdict. Si le critère n'est pas atteint, le seuil (`screen:`) est resserré avant
 d'abandonner l'étape : c'est fait le 13-10 (L209), le seuil est `screen: page` seul, et **la prochaine mesure porte sur 8 lots `screen: page`**, même critère, mêmes quatre lignes, coût comparé à nouveau ; les lots `component` et `journey` n'y comptent pas. La cible de la 3e ligne (≤ 8 %, la moitié de la référence de 16 %, comme la ligne 2) a été fixée par le lead
-le 12-10, avant la mesure ; la mesure est dans [`etape-spec-2026-10-12.md`](../../mesures/etape-spec-2026-10-12.md).
+le 12-10, avant la mesure ; la mesure est dans [`etape-spec-2026-10-12.md`](../../../mesures/etape-spec-2026-10-12.md).
 
 Limite connue : la cause « règle de gestion inventée » vaut 0 % dans la référence, faute de constat
 classé ainsi ; la fiche la rend mesurable (les hypothèses sont écrites). La cible de la 3e ligne porte

@@ -365,3 +365,47 @@ réels du sous-lot a :
 Cette section est vide pour l'instant. Les sous-lots **d** et **e** y ajoutent une ligne par récit d'échec retiré
 d'un commentaire, quand aucune étude ni mesure ne le raconte déjà. La ligne donne le lot, la leçon, et le fichier où
 le commentaire vivait.
+
+## 6. Fait par le sous-lot b (L1033)
+
+Les retraits, chacun avec sa preuve d'inutilité. « Code » : `git grep -n <nom>` sur tout le dépôt (code, tests, CI,
+hooks, `package.json`, `cadence.yaml`, skills, agents). Seuls l'historique et les récits le citent encore : plan,
+archive, CHANGELOG publié, `docs/etudes/`. Le test `test/nettoyage-l1033.test.ts` empêche leur retour.
+
+| Retiré | Lignes | Preuve dans le code | Ce qui le remplace ou le raconte |
+|---|---|---|---|
+| `v2/scripts/migrer-bancs-essai.sh` | 63 | cité seulement par le plan n° 2 du banc ([superpowers/plans/2026-11-07-cadence-2-banc.md](superpowers/plans/2026-11-07-cadence-2-banc.md)) ; migration unique et idempotente du 08-11, qui lit `~/projects/developpeur/tmp/essai` et `~/.essai-cache-0711` | les bancs vivent sous `~/bench-cadence/bancs` ([docs/v2/banc.md](../v2/banc.md)) |
+| `v2/scripts/micro-banc.mjs` | 85 | cité par personne (le mot « micro-banc » ne reste que dans le plan et [docs/v2/2026-11-09-cadence-run.md](../v2/2026-11-09-cadence-run.md), comme mesure du 09-11) | `cadence2 bench micro` (L689, `v2/src/bench/cli.ts`, niveau `micro`) |
+| `v2/scripts/banc-parallele.sh` | 38 | cité seulement par `banc-parallele-bilan.py`, son bilan | bancs en parallèle de `cadence2 bench` (L689, `paralleles`) et `v2/scripts/banc-mini-blue.sh` |
+| `v2/scripts/banc-parallele-bilan.py` | 35 | cité seulement par `banc-parallele.sh` | idem |
+| `migrate.keep` : `docs/superpowers/**` | 1 | le dossier est déplacé ; `docs/etudes/**`, déjà dans la liste, couvre le nouvel emplacement | — |
+| `migrate.keep` : `docs/orchestrate.md` | 1 | aucun fichier suivi : page retirée par L856 (`e821ae28`, 30-11) | [porte.md](../porte.md), [acceptation.md](../acceptation.md) |
+| `migrate.keep` : `test/orchestrate-precheck-l322.test.ts` | 1 | aucun fichier suivi : test retiré par L856 (`e821ae28`) | — |
+
+**Déplacé.** `docs/superpowers/` (16 fichiers) devient [docs/etudes/superpowers/](superpowers/) par `git mv`. Les
+liens relatifs internes gagnent un niveau. On a réécrit les renvois de [ref.md](../ref.md), [spec.md](../spec.md),
+[raf.md](../raf.md), de deux mesures et de huit tests. Le CHANGELOG publié, le plan et l'archive gardent l'ancien
+chemin : ce sont des récits datés.
+
+**Journaux.** Le run n'a pas le droit de lire hors du dépôt. Les appels réels des quatre scripts dans les journaux
+des sessions restent à relever par le lead :
+`grep -lE 'micro-banc|banc-parallele|migrer-bancs-essai' ~/.claude/projects/*/*.jsonl`. Le relevé de L1032
+(`scripts/appels-reels.mjs`) ne compte que `cadence` et `raf`, pas ces scripts. Un appel après le 13-11 (L689) serait
+une raison de revenir sur le retrait (`git revert`).
+
+**Non fait : la partie config du sous-lot.** `knip.json` et `.jscpd.json` sont des configs de la porte qualité.
+`node scripts/qualite.mjs --contre main` refuse de les changer dans un lot qui n'est pas `config: true` au plan
+([qualite.md](../qualite.md)). Un lot de config, lui, ne peut pas supprimer de scripts. Il faut donc un lot
+`config: true` à part. Il est mesuré ici, prêt à faire :
+
+| Changement | Avant | Après (mesuré le 03-12 sur ce sha) |
+|---|---|---|
+| `knip.json` : retirer l'entrée `src/orchestrate/*.ts` (`git ls-files 'src/orchestrate*'` vide depuis L855) | `npx knip` : 0 constat | 0 constat, la mesure de la porte ne bouge pas |
+| `knip.json` : suffixe `!` sur `src/cli.ts`, `scripts/*.mjs`, `bin/*.js` (entrées) et `src/**/*.ts`, `scripts/*.mjs`, `bin/*.js` (projet) | `npx knip --production` : 1 (`yaml` « inutilisé », faux) | 1 fichier (`src/doc-readers.ts`), 129 exports et 13 types cités par les seuls tests, plus de faux `yaml` ; mode normal : 0 |
+| `.jscpd.json` : `"path"` reçoit `v2/src` | 0 doublon, 238 sources, 38 074 lignes | 0 doublon, 286 sources, 44 174 lignes |
+
+Les 129 exports de `knip --production` dépassent les 23 de `exports.mjs` (§2.2) : knip compte aussi les constantes
+et les aides exportées pour un test. Le sous-lot **c** les trie.
+
+*Avant/après* : fichiers suivis 1 861 → 1 857 (−4 ; les 16 fichiers déplacés comptent une fois) ; 221 lignes de
+scripts retirées ; 3 motifs de `migrate.keep` retirés ; golden master rejoué sans écart (335 cas).

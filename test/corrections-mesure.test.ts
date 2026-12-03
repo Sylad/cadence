@@ -47,7 +47,7 @@ describe('relevé de référence des corrections (L165)', () => {
     expect(doc).toContain(`de ${v.pct} % (${v.n} sur ${v.passes}) pour les lots visibles et de ${h.pct} % (${h.n} sur ${h.passes}) pour les autres, soit ${all.pct} % tous lots`);
     const readme = docText();
     expect(readme).toContain(`${v.pct} % of ${v.passes} passes against ${all.pct} % overall`);
-    const spec = readFileSync(join(root, 'docs', 'superpowers', 'specs', '2026-10-10-etape-spec-design.md'), 'utf8');
+    const spec = readFileSync(join(root, 'docs', 'etudes', 'superpowers', 'specs', '2026-10-10-etape-spec-design.md'), 'utf8');
     expect(spec).toContain(`| ${v.pct} % (${v.n} sur ${v.passes}, lots visibles) |`);
   });
 

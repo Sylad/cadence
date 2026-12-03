@@ -3,7 +3,7 @@
 # spec
 
 `cadence spec check <fiche.yaml>` checks a **sheet** (`fiche.yaml`, the machine-readable output of the spec step): a **screen sheet** (a lot with `screen:`), a **back-end sheet** (a lot that changes a behaviour without a screen) or a **mixed sheet** with both parts. The screen part is designed in
-[docs/superpowers/specs/2026-10-10-etape-spec-design.md](superpowers/specs/2026-10-10-etape-spec-design.md)). Start from the template
+[docs/etudes/superpowers/specs/2026-10-10-etape-spec-design.md](etudes/superpowers/specs/2026-10-10-etape-spec-design.md)). Start from the template
 [`templates/fiche.yaml`](../templates/fiche.yaml) (it passes the check as is), a worked example sits next to the design. It prints one
 `✗ …` line per violation and exits **0** when the sheet is valid, **1** with violations, **2** when the file is missing, is not YAML or the usage is wrong. 
 **Language of the sheet** (`language:` of `cadence.yaml`, L791, [docs/config.md](config.md#language-of-the-project-files-language)). Without the key, or with
@@ -26,7 +26,7 @@ The invariants:
 - `masque` (optional, only on a rule of state `vide`, `empty` with `language: en`) lists the fields the rule makes disappear: every id must be a field of the sheet and none may be one the rule shows in `champs`;
 - `actions[]` are numbered `A1`… in order, their `declencheur` is a field id (or `null` for the page load), their `appel` reads `VERB /path`, and the `regles` they carry exist.
 
-**Back-end sheet** (L187; design: [docs/superpowers/specs/2026-10-11-etape-spec-back-design.md](superpowers/specs/2026-10-11-etape-spec-back-design.md)). Start from [`templates/fiche-back.yaml`](../templates/fiche-back.yaml) (it passes the check as is); a worked example, a real lot of ol-companion, sits next to the design. The sheet has `sujet` instead of `ecran` (no `etats`, `champs`, mockup), and the same `regles`. The back-end invariants, one `✗ …` line each:
+**Back-end sheet** (L187; design: [docs/etudes/superpowers/specs/2026-10-11-etape-spec-back-design.md](etudes/superpowers/specs/2026-10-11-etape-spec-back-design.md)). Start from [`templates/fiche-back.yaml`](../templates/fiche-back.yaml) (it passes the check as is); a worked example, a real lot of ol-companion, sits next to the design. The sheet has `sujet` instead of `ecran` (no `etats`, `champs`, mockup), and the same `regles`. The back-end invariants, one `✗ …` line each:
 
 - `sujet` has `id` (kebab-case, the folder name `docs/specs/<id>/`), `titre`, `lot`, and a `perimetre` with `modules`, `endpoints` and `jobs` (lists of texts, at least one entry in the three) and an optional `hors_perimetre`;
 - `cas[]` are numbered `C1`, `C2`… with no gap, each with `titre`, `acteur`, `declencheur`, `preconditions`, `nominal` (a non-empty list of steps), `resultat`, and `alternatives` — a list of `{ si, alors, regles }`, each citing at least one existing rule — or `alternatives: []` with its reason in `sans_alternative`; every case is cited by at least one rule;
@@ -71,7 +71,7 @@ lot's news entry, and a human is asked only about a choice that is costly to und
 `cadence orchestrate` chained these steps (spec, mockup review, accept, implement, conformity) in sessions of their own,
 with the `spec-writer` and `acceptance-writer` agents; since their removal (L850-L856) the lead asks for each step in a
 `cadence run` of its own and has it reviewed (`docs/lead.md`). The design is in
-`docs/superpowers/specs/2026-10-10-etape-spec-design.md` (with an example sheet). Delivered: the sheet templates
+`docs/etudes/superpowers/specs/2026-10-10-etape-spec-design.md` (with an example sheet). Delivered: the sheet templates
 `templates/fiche.yaml` (screen) and `templates/fiche-back.yaml` (a lot without a screen: `sujet`, `cas`, `regles`, `contrats`,
 `donnees`), `cadence spec check` (the sheet's invariants), `cadence spec qa` (the screen's `docs/qa/expectations.md` section,
 derived from the sheet), and `cadence spec reseal|green` for the acceptance tests; see [spec](#spec) below.

@@ -6,7 +6,7 @@ A spec delivered as a PDF often keeps part of its information in images: screen 
 tables drawn as pictures, message templates, figures of a norm (WMO, ICAO…). `cadence ref`
 turns such a document into files a session can read without losing the pictures. The whole
 design is in
-[`docs/superpowers/specs/2026-10-23-ref-documents-de-reference-design.md`](superpowers/specs/2026-10-23-ref-documents-de-reference-design.md)
+[`docs/etudes/superpowers/specs/2026-10-23-ref-documents-de-reference-design.md`](etudes/superpowers/specs/2026-10-23-ref-documents-de-reference-design.md)
 (issue #14); this page describes what is delivered so far: **`cadence ref add`** (lot 1 of 10), **`cadence ref measure`** (lot 2 of 10) **`cadence ref check`** with the inventory schema (lot 3 of 10), **`cadence ref coverage`** (the coverage of the document by the lots of the plan), **`cadence ref eval`** (lot 4 of 10, with the synthetic corpus `cadence ref corpus`) **`cadence ref analyse`** (lot 5 of 10: the `reference-analyst` agent, one single reading) and **`cadence ref diff`** with the double reading (lot 6 of 10). **The series stops at lot 6**: the stopping point of the double reading (hypothesis H1) was not met, so lots 7 to 10 are dropped and the double reading stays an option, `--double` ([measurement and conclusion](mesures/ref-double-lecture-2026-10-25.md)).
 
 ## `cadence ref add <document.pdf> [--sections 3-5,9] [--slug name]`

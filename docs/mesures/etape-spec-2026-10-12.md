@@ -1,6 +1,6 @@
 # Mesure de l'étape spec contre les lots visibles (L176, S8)
 
-Relevé du 2026-10-12 (soir), journaux `.cadence/runs` de `~/projects/developpeur`, vagues jusqu'à 2026-10-12-1955. Critère : [`2026-10-10-etape-spec-design.md`](../superpowers/specs/2026-10-10-etape-spec-design.md), section « Mesure : critère de réussite », contre la référence des **lots visibles** de [`corrections-2026-10-10.md`](corrections-2026-10-10.md). La cible de la 3e ligne (≤ 8 %) a été fixée par le lead avant la mesure.
+Relevé du 2026-10-12 (soir), journaux `.cadence/runs` de `~/projects/developpeur`, vagues jusqu'à 2026-10-12-1955. Critère : [`2026-10-10-etape-spec-design.md`](../etudes/superpowers/specs/2026-10-10-etape-spec-design.md), section « Mesure : critère de réussite », contre la référence des **lots visibles** de [`corrections-2026-10-10.md`](corrections-2026-10-10.md). La cible de la 3e ligne (≤ 8 %) a été fixée par le lead avant la mesure.
 
 **Conclusion : le critère n'est atteint sur aucune des quatre lignes, et l'étape coûte plus de tokens qu'elle ne fait économiser de passes (aucune passe évitée). Ces chiffres ne justifient pas de généraliser l'étape ; la spec veut que le seuil (`screen:`) soit resserré avant d'abandonner l'étape : c'est la décision du lead.**
 

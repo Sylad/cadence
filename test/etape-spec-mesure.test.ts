@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 // L176 (S8) : la cible de la 3e ligne est fixée par le lead avant la mesure, et la note de conclusion rend un verdict par ligne.
 const ROOT = join(__dirname, '..');
-const spec = readFileSync(join(ROOT, 'docs', 'superpowers', 'specs', '2026-10-10-etape-spec-design.md'), 'utf8');
+const spec = readFileSync(join(ROOT, 'docs', 'etudes', 'superpowers', 'specs', '2026-10-10-etape-spec-design.md'), 'utf8');
 const NOTE = join(ROOT, 'docs', 'mesures', 'etape-spec-2026-10-12.md');
 const ligne = (md: string, debut: string) => md.split('\n').find((l) => l.startsWith(debut)) ?? '';
 

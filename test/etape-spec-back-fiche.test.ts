@@ -9,7 +9,7 @@ import { lotsDuPlanReel } from './plan-reel.js';
 // Design de l'étape spec des lots sans écran (back) : la fiche donnée en exemple doit respecter les invariants que le design énonce,
 // et le design doit dire des chiffres et des lots ce que le plan et la mesure de référence disent.
 const ROOT = join(__dirname, '..');
-const SPECS = join(ROOT, 'docs', 'superpowers', 'specs');
+const SPECS = join(ROOT, 'docs', 'etudes', 'superpowers', 'specs');
 const fiche = parse(readFileSync(join(SPECS, '2026-10-11-etape-spec-back-fiche-exemple.yaml'), 'utf8')) as any;
 const design = readFileSync(join(SPECS, '2026-10-11-etape-spec-back-design.md'), 'utf8');
 const mesure = readFileSync(join(ROOT, 'docs', 'mesures', 'corrections-2026-10-10.md'), 'utf8');

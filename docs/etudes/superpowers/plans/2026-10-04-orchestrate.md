@@ -1,6 +1,6 @@
 # orchestrate — plan d'implémentation (lot L3)
 
-Spec validée : `docs/superpowers/specs/2026-10-04-orchestrate-design.md` (commit 1ca5bc8), avec les
+Spec validée : `docs/etudes/superpowers/specs/2026-10-04-orchestrate-design.md` (commit 1ca5bc8), avec les
 amendements de Sylvain du 04-10 (notes du lot L3). Ce plan ne rouvre aucune question de design ; il
 ordonne le travail et fixe les choix de mise en œuvre que la spec laisse ouverts.
 

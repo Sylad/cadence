@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
 // L166 : la fiche d'écran donnée en exemple dans la spec de l'étape spec doit respecter les invariants que la spec énonce.
-const SPECS = join(__dirname, '..', 'docs', 'superpowers', 'specs');
+const SPECS = join(__dirname, '..', 'docs', 'etudes', 'superpowers', 'specs');
 const fiche = parse(readFileSync(join(SPECS, '2026-10-10-etape-spec-fiche-exemple.yaml'), 'utf8')) as any;
 const spec = readFileSync(join(SPECS, '2026-10-10-etape-spec-design.md'), 'utf8');
 

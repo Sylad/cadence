@@ -7,7 +7,7 @@ import { deriveQa } from '../src/spec.js';
 import { tempDir } from './helpers.js';
 
 const root = join(import.meta.dirname, '..');
-const exemple = join(root, 'docs', 'superpowers', 'specs', '2026-10-10-etape-spec-fiche-exemple.yaml');
+const exemple = join(root, 'docs', 'etudes', 'superpowers', 'specs', '2026-10-10-etape-spec-fiche-exemple.yaml');
 const fiche = () => parse(readFileSync(exemple, 'utf8')) as any;
 const lignes = (f: unknown) => deriveQa(f).split('\n');
 

@@ -4,4 +4,5 @@ code: 0
 session « essai » inscrite pour 60 min : elle compte dans les créneaux libres (cadence lead release « essai » à sa fin)
 == hors de l'arbre suivi
 --- neuf : HOME/.cadence/holds/essai.json
-{"label":"essai","since":"2026-12-01T10:00:<ss.mmm>Z","expires":"2026-12-01T11:00:<ss.mmm>Z"}
+{"label":"essai","since":"2026-12-01T10:00:00.000Z","expires":"2026-12-01T11:00:00.000Z"}
+\ sans saut de ligne final

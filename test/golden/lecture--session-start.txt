@@ -26,4 +26,4 @@ Propositions
   3. L6  Écran visible — prêt
 == hors de l'arbre suivi
 --- neuf : .git/cadence/session.json
-{"kind":"start","at":"2026-12-01T10:00:<ss.mmm>Z"}
+{"kind":"start","at":"2026-12-01T10:00:00.000Z"}

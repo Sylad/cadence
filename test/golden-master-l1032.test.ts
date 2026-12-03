@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CAS, CITATIONS_HORS_COMMANDE, COMMANDES_DOCUMENTEES } from '../scripts/golden-master-cas.mjs';
 import {
-  INSTANT, OUTILS, bilanRejeu, cheminReduit, construirePaquet, ecarts, ecartsHorsArbre, etiquettesCommits, jouer, lireGolden, main, normaliser, optionsNode, photographier,
+  INSTANT, OUTILS, SANS_SAUT_FINAL, bilanRejeu, blancsVisibles, cheminReduit, construirePaquet, ecarts, ecartsHorsArbre, etiquettesCommits, exact, jouer, lireGolden, main,
+  normaliser, optionsNode, photographier,
 } from '../scripts/golden-master.mjs';
 import { delaiSousCharge, gitRepo, tempDir } from './helpers.js';
 
@@ -107,7 +108,7 @@ describe('L1032 — golden master des commandes documentées', () => {
     const l1 = /"sha": "(<commit \d+>)",\n\s+"subject": "feat\(L1\)/.exec(joues['lecture--events-json'])![1];
     const l3 = /"sha": "(<commit \d+>)",\n\s+"subject": "feat\(L3\)/.exec(joues['lecture--events-json'])![1];
     expect(l1).not.toBe(l3);
-    expect(joues['ecriture--config-set']).toMatch(/== commits\ncommit <commit \d+> \(parent <commit \d+>\) : chore\(L7\): cadence\.yaml — hook\.docs = warn\nauteur : Golden <golden@exemple\.invalid> · commit : Golden <golden@exemple\.invalid>/);
+    expect(joues['ecriture--config-set']).toMatch(/== commits\ncommit <commit \d+> \(parent <commit \d+>\) : chore\(L7\): cadence\.yaml — hook\.docs = warn\nauteur : Golden <golden@exemple\.invalid> 2026-12-01T10:00:00Z · commit : Golden <golden@exemple\.invalid> 2026-12-01T10:00:00Z\n/);
     expect(joues['ecriture--config-set']).toMatch(/✓ projet · L7 · hook\.docs = warn · commit <commit \d+>/);
   });
 
@@ -144,7 +145,7 @@ describe('L1032 — golden master des commandes documentées', () => {
     expect(Object.keys(mute).sort()).toEqual([...noms].sort());
     for (const n of noms) expect(ecarts({ [n]: joues[n] }, { [n]: mute[n] }), n).toHaveLength(1);
     expect(mute['ecriture--hook-install']).not.toContain('.git/hooks/pre-push');
-    expect(mute['ecriture--config-set']).toContain('auteur : Autre <golden@exemple.invalid>');
+    expect(mute['ecriture--config-set']).toContain('auteur : Autre <golden@exemple.invalid> 2026-12-01T10:00:00Z');
   }, delaiSousCharge(120_000));
 
   it('R12 — rejeu filtré des aides : un changement de l aide générale reste un écart (lecture--aide rejouée avec elles)', async () => {
@@ -160,6 +161,51 @@ describe('L1032 — golden master des commandes documentées', () => {
     expect(await main(['--rejouer', '--paquet', paquet, '--cas', 'aide--cadence-lead-hold'], io)).toBe(0);
     expect(sortie.join('\n')).toContain('sans écart : 2 cas');
   }, delaiSousCharge(60_000));
+
+  // Revue r2 (corrections-L1032-r2.md : constats 2 et 4 Claude, 3 à 5 Codex) : ce que la photographie ou la normalisation laissait passer.
+  it('R13 — le rejeu tombe sur chaque mutation de la revue r2 : dossier parent, TMPDIR, nom accentué, échéance à la seconde, saut de ligne final, date de commit', async () => {
+    const copie = join(tempDir(), 'paquet-mute-r2');
+    cpSync(paquet, copie, { recursive: true, verbatimSymlinks: true });
+    const muter = (fichier: string, avant: string, apres: string) => {
+      const f = join(copie, 'dist', fichier);
+      const texte = readFileSync(f, 'utf8');
+      expect(texte, `${fichier} : ${avant}`).toContain(avant);
+      writeFileSync(f, texte.replace(avant, apres));
+    };
+    const ecrit = [
+      "const fs = process.getBuiltinModule('node:fs');",
+      "fs.writeFileSync('cache-suivant.json', '{}\\n');",
+      "fs.writeFileSync(process.env.TMPDIR + '/reste.json', '{}\\n');",
+      "fs.writeFileSync('projet/é \"x\".txt', 'accent\\n');",
+    ].join(' ');
+    muter('cli/lead-commands.js', 'export function cmdSuivant(c) {', `export function cmdSuivant(c) { ${ecrit}`);
+    muter('registre/registry.js', 'ttlMinutes * 60_000', 'ttlMinutes * 60_000 + 1000');
+    muter('state.js', ".join('\\n')}\\n`);", ".join('\\n')}`);");
+    muter('config-set.js', 'const sha = commitPaths(', "process.env.GIT_COMMITTER_DATE = '2026-12-01T10:00:01Z'; const sha = commitPaths(");
+    const noms = ['lecture--suivant', 'ecriture--lead-hold', 'ecriture--session-next', 'ecriture--config-set'];
+    const mute = await jouer({ pkg: copie, noms });
+    for (const n of noms) expect(ecarts({ [n]: joues[n] }, { [n]: mute[n] }), n).toHaveLength(1);
+    expect(joues['lecture--suivant']).not.toMatch(/dossier parent\/|TMP\/|fichiers neufs/);
+    expect(mute['lecture--suivant']).toContain('--- neuf : dossier parent/cache-suivant.json\n{}\n');
+    expect(mute['lecture--suivant']).toContain('--- neuf : TMP/reste.json\n{}\n');
+    expect(mute['lecture--suivant']).toContain('== fichiers neufs\n--- neuf : é "x".txt\naccent\n');
+    expect(joues['ecriture--lead-hold']).toContain(`{"label":"essai","since":"2026-12-01T10:00:00.000Z","expires":"2026-12-01T11:00:00.000Z"}\n${SANS_SAUT_FINAL}\n`);
+    expect(mute['ecriture--lead-hold']).toContain('"since":"2026-12-01T10:00:00.000Z","expires":"2026-12-01T11:00:01.000Z"');
+    expect(joues['ecriture--session-next']).toMatch(/- reprendre L1\n$/);
+    expect(mute['ecriture--session-next']).toContain(`- reprendre L1\n${SANS_SAUT_FINAL}\n`);
+    expect(mute['ecriture--config-set']).toContain('auteur : Golden <golden@exemple.invalid> 2026-12-01T10:00:00Z · commit : Golden <golden@exemple.invalid> 2026-12-01T10:00:01Z');
+  }, delaiSousCharge(120_000));
+
+  it('R14 — rien d effacé : la sortie garde ses lignes vides finales, aucun fichier enregistré n a de blanc en fin de ligne ni d instant masqué', () => {
+    expect(joues['lecture--corrections']).toMatch(/\n␤\n$/);
+    expect(joues['ecriture--news-build']).toMatch(/^␠␠$/m);
+    expect(joues['lecture--session-start']).toContain('{"kind":"start","at":"2026-12-01T10:00:00.000Z"}');
+    for (const [n, t] of Object.entries(joues)) {
+      expect(t, n).not.toMatch(/[ \t]$/m);
+      expect(t, n).not.toContain('<ss.mmm>');
+      expect(t.endsWith('\n') && !t.endsWith('\n\n'), n).toBe(true);
+    }
+  });
 });
 
 describe('L1032 — comparaison, normalisation et usage du script', () => {
@@ -206,6 +252,18 @@ describe('L1032 — comparaison, normalisation et usage du script', () => {
     const lancer = (env: NodeJS.ProcessEnv) => execFileSync(process.execPath, [`--import=${horloge}`, '-e', code], { env, encoding: 'utf8' }).trim();
     expect(lancer({ ...process.env, GOLDEN_INSTANT: '2030-05-06T07:08:00Z' })).toBe('2030-05-06T07:08 2030 1970-01-01T00:00:00.000Z');
     expect(lancer({ ...process.env, GOLDEN_INSTANT: '' }).slice(0, 4)).toBe(String(new Date().getUTCFullYear()));
+  });
+
+  // Revue r2 (constat 4 Codex) : l'horloge ne bouge pas pendant un cas, un instant écrit se compare donc à la milliseconde, sans masque.
+  it('horloge figée : exacte à la milliseconde tant que le pas (une minute, le délai d un cas) n est pas écoulé, puis elle avance par pas entiers', () => {
+    const horloge = join(racine, 'scripts', 'golden-master-horloge.mjs');
+    const code = 'const a = new Date().toISOString(); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 120); console.log(a, Date.now() - Date.parse(a))';
+    const lancer = (env: NodeJS.ProcessEnv) => execFileSync(process.execPath, [`--import=${horloge}`, '-e', code], { env, encoding: 'utf8' }).trim();
+    expect(lancer({ ...process.env, GOLDEN_INSTANT: '2030-05-06T07:08:00Z', GOLDEN_PAS: '' })).toBe('2030-05-06T07:08:00.000Z 0');
+    const [instant, ecoule] = lancer({ ...process.env, GOLDEN_INSTANT: '2030-05-06T07:08:00Z', GOLDEN_PAS: '40' }).split(' ');
+    expect(instant).toBe('2030-05-06T07:08:00.000Z');
+    expect(Number(ecoule)).toBeGreaterThanOrEqual(80);
+    expect(Number(ecoule) % 40).toBe(0);
   });
 
   // Une barre oblique inverse n'est pas essayée : le chargeur ESM de Node refuse tout module dont le chemin en contient une (ce script compris).
@@ -279,7 +337,64 @@ describe('L1032 — comparaison, normalisation et usage du script', () => {
     const b = '2222222aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
     const ctx = { racine: '/r', pkg: '/r/p', commits: [[a, '<commit 1>'], [b, '<commit 2>']] as [string, string][] };
     expect(normaliser(`${a} 2222222 abcdef0 2222222aaaa`, ctx)).toBe('<commit 1> <commit 2> <sha> <commit 2>');
-    expect(normaliser('{"since":"2026-12-01T10:00:01.063Z","at":"2026-12-01T11:00:00.999+01:00"} 2026-12-01T09:00Z 10:00:05', ctx))
-      .toBe('{"since":"2026-12-01T10:00:<ss.mmm>Z","at":"2026-12-01T11:00:<ss.mmm>+01:00"} 2026-12-01T09:00Z 10:00:05');
+    // Revue r2 : un instant n'est plus masqué (l'horloge figée ne bouge pas pendant un cas) ; trente secondes de plus restent trente secondes de plus.
+    const instants = '{"since":"2026-12-01T10:00:01.063Z","at":"2026-12-01T11:00:30.999+01:00"} 2026-12-01T09:00Z 10:00:05';
+    expect(normaliser(instants, ctx)).toBe(instants);
+  });
+
+  it('exact : saut de ligne final retiré, son absence dite, lignes vides finales visibles, texte vide dit ; blancsVisibles : fin de ligne seulement', () => {
+    expect(exact('a\nb\n')).toBe('a\nb');
+    expect(exact('a\nb')).toBe(`a\nb\n${SANS_SAUT_FINAL}`);
+    expect(exact('a\n\n\n')).toBe('a\n␤\n␤');
+    expect(exact('a\n\nb\n')).toBe('a\n\nb');
+    expect(exact('\n')).toBe('␤');
+    expect(exact('')).toBe('(vide)');
+    expect(new Set(['a\n', 'a', 'a\n\n', '', '\n'].map(exact)).size).toBe(5);
+    expect(blancsVisibles('a  \n b\t\nc d\n \n')).toBe('a␠␠\n b␉\nc d\n␠\n');
+  });
+
+  it('hors de l arbre, revue r2 : TMPDIR, dossier parent (projet exclu), noms ignorés avec accent ou guillemet, contenu d un tag annoté', () => {
+    const parent = tempDir();
+    const tmp = tempDir();
+    const projet = gitRepo(parent);
+    const env = { ...process.env, GIT_COMMITTER_DATE: INSTANT, GIT_AUTHOR_DATE: INSTANT };
+    const g = (...a: string[]) => execFileSync('git', a, { cwd: projet, env, encoding: 'utf8' }).trim();
+    writeFileSync(join(projet, '.gitignore'), 'cache/\n');
+    writeFileSync(join(projet, 'a.txt'), 'a\n');
+    g('add', '-A');
+    g('commit', '-qm', 'premier');
+    const zones = { projet, tmp, parent, env };
+    const avant = photographier(zones);
+    expect(ecartsHorsArbre(avant, photographier(zones))).toBe('');
+    writeFileSync(join(tmp, 'reste.json'), '{}\n');
+    writeFileSync(join(parent, 'cadence.yaml'), 'porte: {}\n');
+    writeFileSync(join(projet, 'suivi-non-ignore.txt'), 'x\n');
+    mkdirSync(join(projet, 'cache'));
+    for (const n of ['a.txt', 'é.txt', 'a"b.txt']) writeFileSync(join(projet, 'cache', n), `${n}\n`);
+    const ctx = { racine: '/nulle-part', pkg: '/nulle-part/p', commits: etiquettesCommits(projet, env) };
+    const texte = normaliser(ecartsHorsArbre(avant, photographier(zones)), ctx);
+    expect(texte).toContain('--- neuf : TMP/reste.json\n{}');
+    expect(texte).toContain('--- neuf : dossier parent/cadence.yaml\nporte: {}');
+    for (const n of ['a.txt', 'é.txt', 'a"b.txt']) expect(texte, n).toContain(`--- neuf : projet ignoré/cache/${n}\n${n}`);
+    expect(texte).not.toContain('suivi-non-ignore');
+    expect(texte).not.toContain('dossier parent/depot');
+    expect(ecartsHorsArbre(avant, photographier({ projet, env }))).not.toMatch(/TMP\/|dossier parent\//);
+
+    const tag = (message: string) => {
+      g('tag', '-f', '-a', 'v1', '-m', message);
+      return photographier(zones);
+    };
+    const un = tag('première publication');
+    const deux = tag('seconde publication');
+    const rendu = (apres: typeof un) => normaliser(ecartsHorsArbre(avant, apres), ctx);
+    expect(rendu(un)).toContain('+ refs/tags/v1 <sha> ^<commit 1>');
+    expect(rendu(un)).toMatch(/--- neuf : tag annoté\/refs\/tags\/v1\ncible : <commit 1> \(commit\)\ntagger : Test <test@example\.com> 2026-12-01T10:00:00Z\n\npremière publication\n/);
+    expect(rendu(un)).not.toBe(rendu(deux));
+    expect(normaliser(ecartsHorsArbre(un, deux), ctx)).toContain('--- modifié : tag annoté/refs/tags/v1\n');
+    const plusTard = { ...env, GIT_COMMITTER_DATE: '2026-12-01T10:00:30Z' };
+    execFileSync('git', ['tag', '-f', '-a', 'v1', '-m', 'seconde publication'], { cwd: projet, env: plusTard });
+    expect(rendu(photographier(zones))).toContain('2026-12-01T10:00:30Z\n\nseconde publication');
+    g('tag', '-f', 'v1');
+    expect(normaliser(ecartsHorsArbre(un, photographier(zones)), ctx)).toContain('--- retiré : tag annoté/refs/tags/v1');
   });
 });

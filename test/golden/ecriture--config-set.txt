@@ -5,7 +5,7 @@ code: 0
 1 fait, 0 sauté
 == commits
 commit <commit 6> (parent <commit 5>) : chore(L7): cadence.yaml — hook.docs = warn
-auteur : Golden <golden@exemple.invalid> · commit : Golden <golden@exemple.invalid>
+auteur : Golden <golden@exemple.invalid> 2026-12-01T10:00:00Z · commit : Golden <golden@exemple.invalid> 2026-12-01T10:00:00Z
 == diff
 diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
 index <sha>..<sha> 100644

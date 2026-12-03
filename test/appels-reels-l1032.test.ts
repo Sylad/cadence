@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { commandeDe, commandesDe, main, releverDossier, rendre } from '../scripts/appels-reels.mjs';
@@ -38,7 +38,7 @@ describe('L1032 — relevé des appels réels', () => {
     expect(commandesDe("echo l\\'a ; raf gantt")).toEqual(['raf gantt']);
   });
 
-  it('substitutions $(…) et `…` jouées, même entre guillemets ; $((…)) n est pas une commande', () => {
+  it('substitutions $(…) et `…` jouées, même entre guillemets ; $((…)) n est pas une commande ; entre apostrophes, echo n en joue aucune', () => {
     expect(commandesDe('echo "$(raf did L5)"')).toEqual(['raf did']);
     expect(commandesDe('echo "x $(echo "$(raf show L1)")"')).toEqual(['raf show']);
     expect(commandesDe('n=`raf list --json`')).toEqual(['raf list']);
@@ -64,13 +64,112 @@ describe('L1032 — relevé des appels réels', () => {
     expect(commandesDe('{ raf list; raf now; } > f')).toEqual(['raf list', 'raf now']);
   });
 
-  it('court-circuit : true || X et false && X ne lancent pas X ; X || Y compte les deux', () => {
-    expect(commandesDe('true || raf did L5')).toEqual([]);
-    expect(commandesDe(': || raf did L5')).toEqual([]);
-    expect(commandesDe('false && raf did L5 || raf now')).toEqual(['raf now']);
-    expect(commandesDe('true || raf did L5 && raf now')).toEqual(['raf now']);
+  // Revue r2 (corrections-L1032-r2.md) : dans le doute, le relevé compte. Plus aucune branche sautée (Codex 1 et 6, Claude 3) : un surcompte est
+  // sans risque, un faux zéro ferait retirer une commande utilisée.
+  it('aucune branche sautée : true || X, false && X et un groupe après false && comptent X', () => {
+    expect(commandesDe('true </dev/null/introuvable || raf export')).toEqual(['raf export']);
+    expect(commandesDe('true || raf did L5')).toEqual(['raf did']);
+    expect(commandesDe(': || raf did L5')).toEqual(['raf did']);
+    expect(commandesDe('false &&\n raf did L5')).toEqual(['raf did']);
+    expect(commandesDe('true ||\n raf did L5')).toEqual(['raf did']);
+    expect(commandesDe('false && { echo ignoré; raf export; }')).toEqual(['raf export']);
+    expect(commandesDe('false && raf did L5 || raf now')).toEqual(['raf did', 'raf now']);
     expect(commandesDe('raf check || raf did L5')).toEqual(['raf check', 'raf did']);
-    expect(commandesDe('true && raf did L5')).toEqual(['raf did']);
+  });
+
+  it('substitutions jouées où qu elles soient : calcul, heredoc non cité, cible de redirection, <<< ; un heredoc cité n en joue aucune', () => {
+    expect(commandesDe('echo $(( $(raf export --number) + 1 ))')).toEqual(['raf export']);
+    expect(commandesDe('echo $(( `raf export --number` + 1 ))')).toEqual(['raf export']);
+    expect(commandesDe('(( n = $(raf list | wc -l) )) ; raf now')).toEqual(['raf list', 'raf now']);
+    expect(commandesDe('cat <<EOF\ntotal : $(raf export)\nEOF')).toEqual(['raf export']);
+    expect(commandesDe('cat <<-EOF\n\tx `raf gantt`\n\tEOF\nraf now')).toEqual(['raf gantt', 'raf now']);
+    expect(commandesDe("cat <<'EOF'\n$(raf export)\nEOF")).toEqual([]);
+    expect(commandesDe('cat <<\\EOF\n$(raf export)\nEOF')).toEqual([]);
+    expect(commandesDe('cat <<EOF\n\\$(raf export)\nEOF')).toEqual([]);
+    expect(commandesDe('cat <"$(raf export)"')).toEqual(['raf export']);
+    expect(commandesDe('echo x > "$(raf now)" 2>> `raf list`')).toEqual(['raf now', 'raf list']);
+    expect(commandesDe('cat <<< "$(raf now)"')).toEqual(['raf now']);
+    expect(commandesDe('raf note L1 "$(cat <<EOF\n$(raf show L2)\nEOF\n)"')).toEqual(['raf show', 'raf note']);
+  });
+
+  it('calcul : << n y ouvre pas de heredoc (la suite est lue) ; $(( qui ne finit pas par )) est un sous-shell', () => {
+    expect(commandesDe('echo $((1 << 2))\nraf now\n2\nraf list')).toEqual(['raf now', 'raf list']);
+    expect(commandesDe('((x<<1)); raf now\n1\nraf list')).toEqual(['raf now', 'raf list']);
+    expect(commandesDe('for ((i=0;i<3;i++)); do raf show L$i; done')).toEqual(['raf show']);
+    expect(commandesDe('echo $((raf list) | wc -l)')).toEqual(['raf list']);
+    expect(commandesDe('((raf check) && (raf now))')).toEqual(['raf check', 'raf now']);
+  });
+
+  it('heredoc jamais fermé : dans le doute, sa suite est lue comme des commandes', () => {
+    expect(commandesDe('cat <<EOF\nraf now')).toEqual(['raf now']);
+    expect(commandesDe('cat <<EOF\ntexte\nEOF\nraf now')).toEqual(['raf now']);
+    expect(commandesDe('x=$(cat <<EOF) ; raf check\ncorps raf add\nEOF\nraf now')).toEqual(['raf check', 'raf now']);
+  });
+
+  it('lanceurs des deux relectures : time -p, watch, ssh, flock, find -exec, parallel, eval, setsid, exec', () => {
+    expect(commandesDe('time -p raf now')).toEqual(['raf now']);
+    expect(commandesDe('time raf list')).toEqual(['raf list']);
+    expect(commandesDe('watch -n 5 raf now')).toEqual(['raf now']);
+    expect(commandesDe("watch 'raf now | head'")).toEqual(['raf now']);
+    expect(commandesDe("ssh dark-blue 'cd x && cadence run L1'")).toEqual(['cadence run']);
+    expect(commandesDe('ssh -p 2222 -i ~/.ssh/cle sylad@dark-blue cadence lead tour')).toEqual(['cadence lead tour']);
+    expect(commandesDe('ssh dark-blue')).toEqual([]);
+    expect(commandesDe('flock /tmp/verrou raf now')).toEqual(['raf now']);
+    expect(commandesDe("flock -n -w 5 /tmp/verrou -c 'raf check && raf now'")).toEqual(['raf check', 'raf now']);
+    expect(commandesDe('find docs/specs -name fiche.yaml -exec cadence spec check {} \;')).toEqual(['cadence spec check']);
+    expect(commandesDe('find . -name "*.md" -exec grep -l raf {} + -execdir timeout 5 raf check \;')).toEqual(['raf check']);
+    expect(commandesDe('find . -name raf')).toEqual([]);
+    expect(commandesDe("parallel -j 4 'raf show {}' ::: L1 L2")).toEqual(['raf show']);
+    expect(commandesDe('parallel --colsep , raf show {1} ::: L1')).toEqual(['raf show']);
+    expect(commandesDe('eval "raf now"')).toEqual(['raf now']);
+    expect(commandesDe('eval raf list')).toEqual(['raf list']);
+    expect(commandesDe('setsid -f nohup raf now')).toEqual(['raf now']);
+    expect(commandesDe('exec -a x cadence run L1')).toEqual(['cadence run']);
+    expect(commandesDe('command -v raf')).toEqual([]);
+    expect(commandesDe('command raf now')).toEqual(['raf now']);
+  });
+
+  it('doute, chaîne de commande : lue chez une commande inconnue (bash -c, su -c, tmux), jamais chez une commande de texte ni chez cadence ou raf', () => {
+    expect(commandesDe("bash -lc 'raf now && raf inconnue'")).toEqual(['raf now', 'raf inconnue']);
+    expect(commandesDe('sh -c raf')).toEqual(['raf']);
+    expect(commandesDe("su - sylad -c 'cadence lead tour'")).toEqual(['cadence lead tour']);
+    expect(commandesDe("tmux new-session -d 'cadence run L1 --fond'")).toEqual(['cadence run']);
+    expect(commandesDe("tmux new-session -d 'cadence inconnue'")).toEqual([]);
+    expect(commandesDe('git commit -m "raf add y"')).toEqual([]);
+    expect(commandesDe('grep -rn "cadence run" docs | head')).toEqual([]);
+    expect(commandesDe('npx vitest run -t "raf add refuse"')).toEqual([]);
+    expect(commandesDe('raf note L1 "cadence run échoue"')).toEqual(['raf note']);
+    expect(commandesDe('cd "/x/mon cadence"')).toEqual([]);
+  });
+
+  it('doute, entrée d un shell : heredoc ou <<< lu comme un script ; chez cat ou git, du texte', () => {
+    expect(commandesDe("bash <<'EOF'\nraf now\nraf inconnue\nEOF")).toEqual(['raf now', 'raf inconnue']);
+    expect(commandesDe('ssh dark-blue <<EOF\ncadence run L1\nEOF')).toEqual(['cadence run']);
+    expect(commandesDe('sudo -u sylad bash -s <<EOF\nraf check\nEOF')).toEqual(['raf check']);
+    expect(commandesDe('bash <<< "raf list"')).toEqual(['raf list']);
+    expect(commandesDe("cat > script.sh <<'EOF'\nraf now\nEOF")).toEqual([]);
+    expect(commandesDe("python3 - <<'EOF'\nraf = 1\nEOF")).toEqual([]);
+    expect(commandesDe("node --input-type=module <<'EOF'\nraf('add')\nEOF")).toEqual([]);
+    expect(commandesDe("timeout 60 <<'EOF'\nraf now\nEOF")).toEqual(['raf now']);
+    expect(commandesDe('raf note L1 --stdin <<EOF\nraf done L2\nEOF')).toEqual(['raf note']);
+  });
+
+  it('doute, variables : valeur lisible, variable seule en commande (affectée plus tôt, ou nommée cadence / raf), lanceur inconnu, CLI par son fichier', () => {
+    expect(commandesDe('CMD="cadence run L1"')).toEqual(['cadence run']);
+    expect(commandesDe('msg="rien à lancer"; echo "$msg"')).toEqual([]);
+    expect(commandesDe('RAF=./bin/raf.js; $RAF add x')).toEqual(['raf add']);
+    expect(commandesDe('export C="node /x/bin/cadence.js"; ${C} lead tour')).toEqual(['cadence lead tour']);
+    expect(commandesDe('"$CADENCE" spec check f')).toEqual(['cadence spec check']);
+    expect(commandesDe('timeout 60 $RAF_BIN done L1')).toEqual(['raf done']);
+    expect(commandesDe('$RAFALE now ; $AUTRE spec check f')).toEqual([]);
+    expect(commandesDe('X=$(which raf); $X now')).toEqual([]);
+    expect(commandesDe('docker exec conteneur raf now')).toEqual(['raf now']);
+    expect(commandesDe('docker exec conteneur cadence raf list')).toEqual(['cadence raf', 'raf list']);
+    expect(commandesDe('cd cadence && ls bin/raf.js docs && rm -rf cadence')).toEqual([]);
+    expect(commandesDe('node dist/cli.js spec check f')).toEqual(['cadence spec check']);
+    expect(commandesDe('npx vite-node src/cli.ts lead tour')).toEqual(['cadence lead tour']);
+    expect(commandesDe('node dist/cli.js inconnue')).toEqual([]);
+    expect(commandesDe('node dist/autre.js spec check f')).toEqual([]);
   });
 
   it('mots-clés et préfixes : do then if elif else while until ! { ; timeout N, xargs, sudo, env, nice, nohup, bash -c', () => {
@@ -90,17 +189,51 @@ describe('L1032 — relevé des appels réels', () => {
     expect(commandesDe('timeout 60')).toEqual([]);
   });
 
-  it('alias : cadence raf X compte comme raf X (bin/cadence.js), cadence raf seul comme raf', () => {
-    expect(commandesDe('cadence raf export')).toEqual(['raf export']);
-    expect(commandesDe('npx cadence raf hook pre-push')).toEqual(['raf hook pre-push']);
-    expect(commandesDe('cadence raf')).toEqual(['raf']);
+  // Revue r2 (constat 1 Claude) : `cadence raf` est une commande documentée ; qui tape `cadence raf export` l'appelle, elle et `raf export`.
+  it('alias : cadence raf X compte cadence raf ET raf X ; cadence raf utilisée ne reste pas parmi les jamais appelées', () => {
+    expect(commandesDe('cadence raf export')).toEqual(['cadence raf', 'raf export']);
+    expect(commandesDe('npx cadence raf hook pre-push')).toEqual(['cadence raf', 'raf hook pre-push']);
+    expect(commandesDe('cadence raf')).toEqual(['cadence raf', 'raf']);
     expect(commandeDe('cadence rafale')).toBe('cadence rafale');
+    const d = tempDir();
+    mkdirSync(join(d, 'p'));
+    writeFileSync(join(d, 'p', 's.jsonl'), bash('cadence raf export'));
+    const avec = rendre({ perso: releverDossier(d) });
+    expect(avec).toContain('| `cadence raf` | 1 | 1 | 1 | 1 | 2026-12-01 | oui |');
+    expect(avec).toContain('| `raf export` | 1 | 1 | 1 | 1 | 2026-12-01 | oui |');
+    expect(/jamais appelées \(\d+\) : (.*)/.exec(avec)![1]).not.toMatch(/`cadence raf`|`raf export`/);
+    writeFileSync(join(d, 'p', 's.jsonl'), bash('raf export'));
+    expect(/jamais appelées \(\d+\) : (.*)/.exec(rendre({ perso: releverDossier(d) }))![1]).toContain('`cadence raf`');
+  });
+
+  it('jamais appelées : une commande dont une sous-commande documentée est appelée n y figure pas', () => {
+    const d = tempDir();
+    mkdirSync(join(d, 'p'));
+    writeFileSync(join(d, 'p', 's.jsonl'), bash('cadence spec check f'));
+    const jamais = /jamais appelées \(\d+\) : (.*)/.exec(rendre({ perso: releverDossier(d) }))![1].split(', ');
+    expect(jamais).not.toContain('`cadence spec`');
+    expect(jamais).not.toContain('`cadence spec check`');
+    expect(jamais).toContain('`cadence spec qa`');
+    expect(jamais).toContain('`cadence news`');
   });
 
   it('heredoc dans une substitution entre guillemets : son corps ne compte pas, la suite oui', () => {
     expect(commandesDe('git commit -m "$(cat <<\'EOF\'\nfeat(L1): raf add\nraf done L1\nEOF\n)" && raf now')).toEqual(['raf now']);
     expect(commandesDe('cat <<-FIN\n\traf add x\n\tFIN\nraf list')).toEqual(['raf list']);
     expect(commandesDe('cat <<<"raf add x" ; raf check')).toEqual(['raf check']);
+  });
+
+  it('règle de conception : écrite en tête des deux scripts et de la doc de mesure, qui liste ce qui reste hors du relevé', () => {
+    const lire = (f: string) => readFileSync(join(import.meta.dirname, '..', f), 'utf8');
+    for (const f of ['scripts/appels-reels.mjs', 'scripts/appels-reels-bash.mjs']) {
+      const tete = lire(f).split('\n').slice(0, 6).join('\n');
+      expect(tete, f).toMatch(/RÈGLE DE CONCEPTION : dans le doute, le relevé COMPTE\. Un surcompte est sans risque ; un faux zéro ferait retirer une commande utilisée\./);
+    }
+    const doc = lire('docs/mesures/golden-master-l1032.md');
+    expect(doc.split('\n').slice(0, 4).join(' ')).toMatch(/dans le doute, le relevé COMPTE\.\*\* Un surcompte est sans risque ; un faux zéro ferait retirer une commande utilisée/);
+    const hors = doc.slice(doc.indexOf('**Ce qui reste volontairement hors du relevé.**'), doc.indexOf('**Mesure.**'));
+    for (const forme of ['terminal', 'hook', 'npm run', '| bash', '$BIN spec check', 'alias', 'python -c']) expect(hors, forme).toContain(forme);
+    expect(doc).not.toMatch(/bash ne lance pas X, il n'est pas compté/);
   });
 
   it('releverDossier et rendre : appels, sessions, projets, sous-agents, dernier appel, une colonne par compte, documentées jamais appelées', () => {

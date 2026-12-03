@@ -1,249 +1,41 @@
 // Relevé des appels réels de cadence et de raf dans les journaux des sessions Claude Code (L1032, sous-lot a du nettoyage L1029, §2.3 et §3.2 a).
 // Usage : node scripts/appels-reels.mjs [<dossier projects>…] [--json]
 // Sans dossier : $CLAUDE_CONFIG_DIR/projects, sinon ~/.claude/projects. Un dossier par compte (perso, pro) : une colonne chacun.
-// Lit chaque <dossier>/<projet>/*.jsonl (sous-agents compris) et garde les commandes de l'outil Bash. Chaque commande est lue comme bash la lit, de
-// gauche à droite (commandesSimples) : textes cités ('…', "…", $'…'), échappements, commentaires, corps de heredoc ; substitutions $(…) et `…` jouées,
-// même entre guillemets ; séparateurs && || ; | |& & saut de ligne ( ) { } ; `true || X` et `false && X` ne lancent pas X. Puis les mots-clés
-// (do, then, if…) et les lanceurs (timeout N, xargs, sudo, env, nice, nohup, npx, node, bash -c…) sont sautés, et `cadence raf X` compte comme
-// `raf X`. Chaque commande qui lance cadence ou raf est rapportée à sa commande documentée (scripts/golden-master-cas.mjs). Lecture seule.
+//
+// RÈGLE DE CONCEPTION : dans le doute, le relevé COMPTE. Un surcompte est sans risque ; un faux zéro ferait retirer une commande utilisée.
+//
+// Lit chaque <dossier>/<projet>/*.jsonl (sous-agents compris) et garde les commandes de l'outil Bash, lues comme bash les lit
+// (scripts/appels-reels-bash.mjs) : aucune branche de && || ni d'un groupe n'est sautée, toute substitution est jouée. Sont comptés :
+// - sûr : la commande simple qui lance cadence ou raf, derrière ses mots-clés et ses lanceurs (timeout, xargs, sudo, env, npx, node, time -p,
+//   watch, ssh hôte, flock, parallel, eval, find -exec…) ; `cadence raf X` compte à la fois `cadence raf` et `raf X` ;
+// - dans le doute : toute chaîne de commande lisible passée à une commande qui n'est pas connue pour ne prendre que du texte (bash -c '…',
+//   ssh hôte '…', su -c, tmux…), le corps d'un heredoc ou d'un <<< donné à une telle commande, la valeur d'une variable, une commande lancée par
+//   une variable ($CADENCE run, RAF=… ; $RAF add), un mot cadence ou raf après un lanceur inconnu (docker exec c raf now), le CLI lancé par son
+//   fichier (node dist/cli.js). Hors d'un script de shell, le doute ne compte que les commandes documentées.
+// Chaque appel est rapporté à sa commande documentée (scripts/golden-master-cas.mjs). Lecture seule.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { commandesSimples, substitutionsDe } from './appels-reels-bash.mjs';
 import { COMMANDES_DOCUMENTEES } from './golden-master-cas.mjs';
+
+export { commandesSimples };
 
 const DOCUMENTEES = new Set(COMMANDES_DOCUMENTEES);
 const LANCEUR = /^(?:\S*\/)?(?:@sylad\/)?(cadence|raf)(?:\.js|@[\w.-]+)?$/;
-/** Ce qui finit un mot hors guillemets. */
-const METAS = new Set([' ', '\t', '\n', ';', '&', '|', '(', ')', '<', '>']);
-const STATUT_CONNU = { true: true, ':': true, false: false };
+/** Le CLI lancé par son fichier, sans le mot cadence (`node dist/cli.js`, `vite-node src/cli.ts`) : cadence, dans le doute. */
+const FICHIER_CLI = /(?:^|\/)(?:dist\/cli\.js|src\/cli\.ts)$/;
 
-/** Le texte d'une commande, lu de gauche à droite ; garde les heredocs ouverts sur la ligne en cours. */
-class Lecteur {
-  constructor(src) {
-    this.src = src;
-    this.i = 0;
-    this.heredocs = [];
-  }
-
-  voir(n = 0) {
-    return this.src[this.i + n] ?? '';
-  }
-
-  /** Le texte jusqu'à `car` (exclu), et `car` consommé ; tout le reste s'il n'y est pas. */
-  jusqua(car) {
-    const j = this.src.indexOf(car, this.i);
-    const texte = this.src.slice(this.i, j === -1 ? this.src.length : j);
-    this.i = j === -1 ? this.src.length : j + 1;
-    return texte;
-  }
-
-  /** Après un saut de ligne : les corps des heredocs ouverts sur la ligne, chacun jusqu'à sa ligne de fin (toute la suite s'il n'en a pas). */
-  corpsHeredocs() {
-    for (const { fin, tirets } of this.heredocs.splice(0)) {
-      while (this.i < this.src.length) {
-        const ligne = this.jusqua('\n');
-        if ((tirets ? ligne.replace(/^\t+/, '') : ligne).trim() === fin) break;
-      }
-    }
-  }
-
-  /** `$((…))` : de l'arithmétique, aucune commande ; `i` sur son premier `(`. */
-  arithmetique() {
-    let profondeur = 0;
-    do {
-      profondeur += { '(': 1, ')': -1 }[this.voir()] ?? 0;
-      this.i++;
-    } while (this.i < this.src.length && profondeur > 0);
-  }
-
-  /** Un mot sans substitution (cible de redirection, délimiteur de heredoc) : ses textes cités résolus. */
-  motBrut() {
-    while (this.voir() === ' ' || this.voir() === '\t') this.i++;
-    let mot = '';
-    while (this.i < this.src.length && !METAS.has(this.voir())) {
-      const c = this.voir();
-      this.i++;
-      if (c === "'" || c === '"') mot += this.jusqua(c);
-      else mot += c === '\\' ? this.src[this.i++] ?? '' : c;
-    }
-    return mot;
-  }
-}
-
-/** Les jetons hors guillemets, le plus long d'abord : [texte, action, longueur consommée avant l'action]. */
-const JETONS = [
-  ['\\', (l) => l.echappement(), 0],
-  ["$'", (l) => l.ansiC(), 2],
-  ['$(', (l) => l.ajouter(l.substitution()), 0],
-  ["'", (l) => l.ajouter(l.lx.jusqua("'")), 1],
-  ['"', (l) => l.guillemets(), 1],
-  ['`', (l) => l.ajouter(l.contre('`', '``')), 1],
-  ['&&', (l) => l.finElement('&&'), 2],
-  ['||', (l) => l.finElement('||'), 2],
-  ['|&', (l) => l.finCommande(), 2],
-  ['&>', (l) => l.redirection(), 0],
-  [';;', (l) => l.finElement(), 2],
-  ['\n', (l) => l.finLigne(), 1],
-  [';', (l) => l.finElement(), 1],
-  ['&', (l) => l.finElement(), 1],
-  ['|', (l) => l.finCommande(), 1],
-  ['(', (l) => l.contre(')', ''), 1],
-  [')', (l) => l.finCommande(), 1],
-  ['<', (l) => l.redirection(), 0],
-  ['>', (l) => l.redirection(), 0],
-  [' ', (l) => l.finMot(), 1],
-  ['\t', (l) => l.finMot(), 1],
-];
-
-/**
- * Une liste de commandes jusqu'à `fin` (`)` d'un `$(` ou d'un sous-shell, `` ` ``, ou la fin du texte). `sortie` : ses commandes lancées ; un élément
- * d'une liste `&&`/`||` que bash saute (après `true ||`, `false &&`) n'y entre pas, ses substitutions non plus.
- */
-class Liste {
-  constructor(lx, fin) {
-    Object.assign(this, { lx, fin, sortie: [], element: [], mots: [], mot: null, operateur: null, statut: null });
-  }
-
-  lire() {
-    while (this.lx.i < this.lx.src.length) {
-      if (this.fin && this.lx.voir() === this.fin) {
-        this.lx.i++;
-        break;
-      }
-      this.pas();
-    }
-    this.finElement();
-    return this.sortie;
-  }
-
-  pas() {
-    const jeton = JETONS.find(([t]) => this.lx.src.startsWith(t, this.lx.i));
-    if (jeton) {
-      this.lx.i += jeton[2];
-      return jeton[1](this);
-    }
-    if (this.lx.voir() === '#' && this.mot === null) return this.commentaire();
-    this.ajouter(this.lx.voir());
-    this.lx.i++;
-  }
-
-  /** `#` en début de mot : la suite de la ligne n'est pas lue, le saut de ligne reste (il finit l'élément). */
-  commentaire() {
-    const j = this.lx.src.indexOf('\n', this.lx.i);
-    this.lx.i = j === -1 ? this.lx.src.length : j;
-  }
-
-  ajouter(texte) {
-    this.mot = (this.mot ?? '') + texte;
-  }
-
-  finMot() {
-    if (this.mot !== null) this.mots.push(this.mot);
-    this.mot = null;
-  }
-
-  finCommande() {
-    this.finMot();
-    if (this.mots.length > 0) this.element.push(this.mots);
-    this.mots = [];
-  }
-
-  finElement(suivant = null) {
-    this.finCommande();
-    const saute = (this.operateur === '||' && this.statut === true) || (this.operateur === '&&' && this.statut === false);
-    if (!saute) {
-      this.sortie.push(...this.element);
-      const seule = this.element.length === 1 && this.element[0].length === 1;
-      this.statut = seule ? STATUT_CONNU[this.element[0][0]] ?? null : null;
-    }
-    this.element = [];
-    this.operateur = suivant;
-    if (suivant === null) this.statut = null;
-  }
-
-  finLigne() {
-    this.finElement();
-    this.lx.corpsHeredocs();
-  }
-
-  /** Une liste imbriquée jusqu'à `fin` : ses commandes vont à l'élément en cours ; rend `texte`, qui en tient lieu dans le mot. */
-  contre(fin, texte) {
-    if (fin === ')' && texte === '') this.finCommande();
-    this.element.push(...new Liste(this.lx, fin).lire());
-    return texte;
-  }
-
-  echappement() {
-    if (this.lx.voir(1) !== '\n') this.ajouter(this.lx.voir(1));
-    this.lx.i += 2;
-  }
-
-  ansiC() {
-    let j = this.lx.i;
-    while (j < this.lx.src.length && this.lx.src[j] !== "'") j += this.lx.src[j] === '\\' ? 2 : 1;
-    this.ajouter(this.lx.src.slice(this.lx.i, j));
-    this.lx.i = j + 1;
-  }
-
-  /** `$(…)` ou `$((…))` ; rend le texte qui en tient lieu dans le mot. */
-  substitution() {
-    if (this.lx.voir(2) === '(') {
-      this.lx.i += 1;
-      this.lx.arithmetique();
-      return '0';
-    }
-    this.lx.i += 2;
-    return this.contre(')', '$()');
-  }
-
-  /** Entre guillemets doubles : échappements, `$(…)` et `` `…` `` joués ; `i` après le guillemet ouvrant. */
-  guillemets() {
-    let texte = '';
-    while (this.lx.i < this.lx.src.length && this.lx.voir() !== '"') {
-      const c = this.lx.voir();
-      if (c === '$' && this.lx.voir(1) === '(') texte += this.substitution();
-      else if (c === '`') {
-        this.lx.i++;
-        this.contre('`', '');
-      } else {
-        texte += c === '\\' ? this.lx.voir(1) : c;
-        this.lx.i += c === '\\' ? 2 : 1;
-      }
-    }
-    this.lx.i++;
-    this.ajouter(texte);
-  }
-
-  /** Une redirection et sa cible (jamais une commande) ; un heredoc note son délimiteur ; `<(…)` et `>(…)` sont des substitutions. */
-  redirection() {
-    if (this.mot !== null && /^\d+$/.test(this.mot)) this.mot = null;
-    else this.finMot();
-    const lx = this.lx;
-    const op = /^(?:<<<|<<-|<<|&>>|&>|>>|>&|>\||<&|<>|<\(|>\(|<|>)/.exec(lx.src.slice(lx.i, lx.i + 3))[0];
-    lx.i += op.length;
-    if (op.endsWith('(')) return void this.contre(')', '$()');
-    const cible = lx.motBrut();
-    if (op === '<<' || op === '<<-') lx.heredocs.push({ fin: cible, tirets: op === '<<-' });
-  }
-}
-
-/**
- * Les commandes simples (listes de mots, textes cités résolus) qu'un texte bash lance, dans l'ordre où bash les lance : les substitutions d'une
- * commande avant elle. Ni variables, ni alias, ni `eval` ne sont développés : c'est une lecture du texte, pas une exécution.
- */
-export function commandesSimples(src) {
-  return new Liste(new Lecteur(src), null).lire();
-}
-
-/** Mots-clés et lanceurs sans option qui précèdent la commande lancée. */
-const MOTS_CLES = new Set(['if', 'then', 'elif', 'else', 'do', 'while', 'until', '!', '{', 'time', 'exec', 'command', 'builtin', 'nohup', 'setsid', 'coproc']);
+/** Mots-clés qui précèdent la commande lancée. */
+const MOTS_CLES = new Set(['if', 'then', 'elif', 'else', 'do', 'while', 'until', '!', '{', 'builtin', 'coproc', 'eval']);
 /** Une commande composée dont le premier mot ne lance rien (`for x in …`, `case`) : ses commandes sont ailleurs. */
 const SANS_COMMANDE = new Set(['for', 'case', 'select', 'function', 'fi', 'done', 'esac', '}', 'in']);
-/** Les lanceurs à options : les options qui prennent une valeur dans le mot suivant. */
+/** Les lanceurs : leurs options qui prennent une valeur dans le mot suivant ; après les options, la commande lancée. */
 const LANCEURS = {
   env: ['-u', '--unset', '-C', '--chdir'],
   sudo: ['-u', '-g', '-C', '-D', '-h', '-p', '-r', '-t', '-T', '-U', '--user', '--group', '--chdir', '--prompt'],
+  doas: ['-u', '-C'],
   timeout: ['-k', '-s', '--kill-after', '--signal'],
   xargs: ['-a', '-d', '-E', '-I', '-L', '-n', '-P', '-s', '--arg-file', '--delimiter', '--max-args', '--max-procs', '--max-lines', '--max-chars'],
   nice: ['-n', '--adjustment'],
@@ -251,12 +43,44 @@ const LANCEURS = {
   stdbuf: ['-i', '-o', '-e'],
   npx: ['-p', '--package', '-c', '--call'],
   node: ['-r', '--require', '--import', '--loader', '--experimental-loader', '-C', '--conditions', '--env-file', '--input-type', '-e', '--eval', '-p', '--print'],
+  time: ['-f', '--format', '-o', '--output'],
+  watch: ['-n', '--interval', '-q', '--equexit'],
+  ssh: ['-B', '-b', '-c', '-D', '-E', '-e', '-F', '-I', '-i', '-J', '-L', '-l', '-m', '-O', '-o', '-p', '-Q', '-R', '-S', '-W', '-w'],
+  flock: ['-w', '--timeout', '-E', '--conflict-exit-code'],
+  parallel: ['-j', '--jobs', '-N', '-n', '-a', '--arg-file', '-S', '--sshlogin', '--delay', '--timeout', '--colsep', '-I', '--retries', '--joblog', '--results'],
+  exec: ['-a'],
+  command: [],
+  nohup: [],
+  setsid: [],
 };
+/** Les mots qui suivent les options d'un lanceur sans être la commande : la durée de timeout, l'hôte de ssh, le verrou de flock. */
+const POSITIONNELS = { timeout: 1, ssh: 1, flock: 1 };
 const GESTIONNAIRES = ['npm', 'pnpm', 'yarn'];
 const SHELLS = ['bash', 'sh', 'zsh', 'dash'];
-const AFFECTATION = /^[A-Za-z_]\w*=/;
+/** Les actions de find qui lancent une commande. */
+const EXEC = new Set(['-exec', '-execdir', '-ok', '-okdir']);
+/**
+ * Les commandes connues pour ne prendre que du texte : leurs arguments et leurs heredocs ne sont pas lus comme des commandes (un message de commit,
+ * un motif de grep, du code JavaScript ou Python). Une commande absente de cette liste est lue : un oubli surcompte, il ne fait pas de faux zéro.
+ */
+const TEXTE = new Set([
+  'git', 'gh', 'echo', 'printf', 'cat', 'tee', 'grep', 'egrep', 'fgrep', 'rg', 'ag', 'sed', 'awk', 'jq', 'test', '[', '[[', 'read', 'curl',
+  'pgrep', 'pkill', 'ps', 'python', 'python3', 'vitest', 'jest',
+]);
+const AFFECTATION = /^([A-Za-z_]\w*)=/;
+const DECLARATIONS = new Set(['export', 'local', 'declare', 'readonly', 'typeset']);
+/** Un mot qui n'est qu'une variable : `$X`, `${X}`. */
+const VARIABLE = /^\$\{?([A-Za-z_]\w*)\}?$/;
+/** L'option qui donne sa commande à un lanceur en une chaîne : `-c`, `-lc`, `--command`. */
+const OPTION_COMMANDE = /^(?:-[A-Za-z]*c|--command)$/;
 
-/** L'indice du premier mot après les options de `mots[k]` (lanceur `base`), sa durée (timeout) et ses affectations (env). */
+/** Un mot qui en contient plusieurs pour bash (espace, tabulation, saut de ligne) : une chaîne de commande lisible. Relu, il se découpe : la lecture finit. */
+const SEPARE = /[ \t\n]/;
+
+const nomDe = (mot) => mot.slice(mot.lastIndexOf('/') + 1);
+const documentees = (commandes) => commandes.filter((c) => DOCUMENTEES.has(c));
+
+/** L'indice du premier mot après `mots[k]` (lanceur `base`) : ses options, ses mots positionnels, les affectations de env. */
 function apresLanceur(mots, k, base) {
   let j = k + 1;
   while (mots[j]?.startsWith('-') && mots[j] !== '-') {
@@ -264,62 +88,110 @@ function apresLanceur(mots, k, base) {
     if (o === '--') break;
     if (!o.includes('=') && (LANCEURS[base] ?? []).includes(o)) j++;
   }
-  if (base === 'timeout') j++;
+  j += POSITIONNELS[base] ?? 0;
   while (base === 'env' && AFFECTATION.test(mots[j] ?? '')) j++;
   return j;
 }
 
-/** `bash -c '…'` (aussi `-lc`, `-ec`) : les commandes de son script. */
-function scriptDeShell(mots, k) {
-  const c = mots.findIndex((o, j) => j > k && o.startsWith('-') && !o.startsWith('--') && o.includes('c'));
-  return c === -1 || mots[c + 1] === undefined ? [] : commandesDe(mots[c + 1]);
-}
-
-/** Le préfixe en `mots[k]` : l'indice du mot suivant, les commandes d'un `bash -c` (tableau), ou null si `mots[k]` est la commande lancée. */
+/** Le préfixe en `mots[k]` : l'indice du mot suivant, les commandes lancées par `find -exec` (tableau), ou null si `mots[k]` est la commande lancée. */
 function prefixe(mots, k) {
   const m = mots[k];
-  const base = m.slice(m.lastIndexOf('/') + 1);
+  const base = nomDe(m);
   if (AFFECTATION.test(m) || MOTS_CLES.has(m)) return k + 1;
+  if (base === 'find') return mots.flatMap((o, j) => (j > k && EXEC.has(o) ? lancees(mots.slice(j + 1)) : []));
+  if (base === 'command' && /^-[vV]/.test(mots[k + 1] ?? '')) return [];
   if (Object.hasOwn(LANCEURS, base)) return apresLanceur(mots, k, base);
   if (GESTIONNAIRES.includes(base) && ['exec', 'dlx', 'x'].includes(mots[k + 1])) return apresLanceur(mots, k + 1, base);
-  return SHELLS.includes(base) ? scriptDeShell(mots, k) : null;
+  return null;
 }
 
-/** Les commandes documentées que lance une commande simple : aucune, une, ou celles du script de `bash -c '…'`. */
+/** L'outil que lance un mot : cadence ou raf par son nom (chemin, .js, @version), ou, dans le doute seulement, le CLI par son fichier. */
+function outilDe(mot, doute) {
+  return LANCEUR.exec(mot)?.[1] ?? (doute && FICHIER_CLI.test(mot) ? 'cadence' : null);
+}
+
+/** « raf add », « cadence lead tour » (sous-commande documentée seulement), « cadence --version », ou l'outil seul. */
+function nommer(outil, [cmd, sous]) {
+  if (!cmd) return outil;
+  if (cmd.startsWith('-')) return `${outil} ${cmd}`;
+  return sous && DOCUMENTEES.has(`${outil} ${cmd} ${sous}`) ? `${outil} ${cmd} ${sous}` : `${outil} ${cmd}`;
+}
+
+/** Les commandes de mots qui commencent par le lanceur : une, ou deux pour l'alias `cadence raf X` (« cadence raf » et « raf X »), ou aucune. */
+function commandeDeMots(mots, doute = false) {
+  const outil = outilDe(mots[0] ?? '', doute);
+  if (!outil) return [];
+  if (outil === 'cadence' && mots[1] === 'raf') return ['cadence raf', nommer('raf', mots.slice(2))];
+  return [nommer(outil, mots.slice(1))];
+}
+
+/**
+ * Dans le doute, ce qu'une commande qui n'est ni cadence ni raf peut lancer : chaque argument qui se lit comme une chaîne de commande (il contient
+ * une espace, ou suit `-c`), et le premier mot cadence ou raf parmi ses arguments (lanceur inconnu). Hors d'un shell, seules les commandes
+ * documentées sont gardées : `cd cadence`, `ls bin/raf.js` ne comptent rien.
+ */
+function douteuses(mots) {
+  const shell = SHELLS.includes(nomDe(mots[0]));
+  const chaines = mots.flatMap((m, j) => (SEPARE.test(m) || OPTION_COMMANDE.test(mots[j - 1] ?? '') ? commandesDe(m) : []));
+  const nue = mots.map((_, j) => documentees(commandeDeMots(mots.slice(j), true))).find((c) => c.length > 0) ?? [];
+  return [...(shell ? chaines : documentees(chaines)), ...nue];
+}
+
+/** Les heredocs et `<<<` d'une commande : un script quand elle peut le lancer, sinon du texte dont bash ne joue que les substitutions. */
+function entreesLancees(mots, script) {
+  return (mots.entrees ?? []).flatMap((e) => {
+    if (script) return commandesDe(e.texte);
+    return e.cite ? [] : substitutionsDe(e.texte).flatMap(lancees);
+  });
+}
+
+/** Les commandes cadence/raf que lance une commande simple : sûres (elle est cadence ou raf, derrière ses préfixes), puis celles du doute. */
 function lancees(mots) {
+  const doute = [];
   let k = 0;
   for (;;) {
-    if (mots[k] === undefined || SANS_COMMANDE.has(mots[k])) return [];
+    const m = mots[k];
+    // Plus de mot : rien n'est lancé ici, sauf un lanceur resté sans commande (`ssh hôte <<EOF`), qui lance ses entrées ; node y lit du JavaScript.
+    if (m === undefined || SANS_COMMANDE.has(m)) return [...doute, ...entreesLancees(mots, m === undefined && k > 0 && !mots.some((o) => nomDe(o) === 'node'))];
+    if (AFFECTATION.test(m) && SEPARE.test(m)) doute.push(...documentees(commandesDe(m.slice(m.indexOf('=') + 1))));
     const suite = prefixe(mots, k);
-    if (Array.isArray(suite)) return suite;
+    if (Array.isArray(suite)) return [...doute, ...suite];
     if (suite === null) break;
     k = suite;
   }
-  const commande = commandeDeMots(mots.slice(k));
-  return commande ? [commande] : [];
+  const reste = mots.slice(k);
+  const sures = commandeDeMots(reste);
+  const texte = sures.length > 0 || TEXTE.has(nomDe(reste[0]));
+  return [...doute, ...entreesLancees(mots, !texte), ...sures, ...(texte ? [] : douteuses(reste))];
 }
 
-/** La commande documentée de mots qui commencent par le lanceur (« raf add », « cadence lead tour », « cadence --version »), ou null. */
-function commandeDeMots(mots) {
-  let outil = LANCEUR.exec(mots[0] ?? '')?.[1];
-  if (!outil) return null;
-  let args = mots.slice(1);
-  if (outil === 'cadence' && args[0] === 'raf') [outil, args] = ['raf', args.slice(1)];
-  const [cmd, sous] = args;
-  if (!cmd) return outil;
-  if (cmd.startsWith('-')) return `${outil} ${cmd}`;
-  if (sous && DOCUMENTEES.has(`${outil} ${cmd} ${sous}`)) return `${outil} ${cmd} ${sous}`;
-  return `${outil} ${cmd}`;
+/** Une variable seule devient sa valeur, affectée plus tôt dans le même texte, sinon l'outil que son nom dit (`$CADENCE`, `$RAF_BIN`). */
+function valeurDe(mot, vars) {
+  const nom = VARIABLE.exec(mot)?.[1];
+  if (!nom) return [mot];
+  const valeur = vars.get(nom);
+  if (valeur !== undefined && !valeur.includes('$')) return valeur.split(/\s+/).filter(Boolean);
+  if (/cadence/i.test(nom)) return ['cadence'];
+  return [/(?:^|_)raf(?:_|$)/i.test(nom) ? 'raf' : mot];
 }
 
-/** La commande documentée qu'une commande simple lance (« raf add », « cadence lead tour »), ou null. */
+/** Les mots d'une commande, variables seules remplacées ; note dans `vars` les affectations qui la précèdent (`X=…`, `export X=…`). */
+function developper(mots, vars) {
+  for (let j = DECLARATIONS.has(mots[0]) ? 1 : 0; AFFECTATION.test(mots[j] ?? ''); j++) vars.set(AFFECTATION.exec(mots[j])[1], mots[j].slice(mots[j].indexOf('=') + 1));
+  const developpes = mots.flatMap((m) => valeurDe(m, vars));
+  if (mots.entrees) developpes.entrees = mots.entrees;
+  return developpes;
+}
+
+/** La première commande cadence/raf qu'un texte bash lance (« raf add », « cadence lead tour »), ou null. */
 export function commandeDe(segment) {
   return commandesDe(segment)[0] ?? null;
 }
 
-/** Les commandes cadence/raf qu'une ligne de commande Bash lance, dans l'ordre où bash les lance. */
+/** Les commandes cadence/raf qu'un texte bash lance ou, dans le doute, peut lancer, dans l'ordre du texte. */
 export function commandesDe(commande) {
-  return commandesSimples(commande).flatMap(lancees);
+  const vars = new Map();
+  return commandesSimples(commande).flatMap((mots) => lancees(developper(mots, vars)));
 }
 
 /** Les commandes Bash d'une ligne de journal (assistant, tool_use Bash), avec l'horodatage et la session de la ligne. */
@@ -383,7 +255,8 @@ export function rendre(releves) {
       return `| \`${c}\` | ${total(c)} | ${noms.map((n) => releves[n][c]?.appels ?? 0).join(' | ')} | ${s('sessions')} | ${s('projets')} | ${dernier(c)} | ${DOCUMENTEES.has(c) ? 'oui' : 'non'} |`;
     }),
   ];
-  const jamais = COMMANDES_DOCUMENTEES.filter((c) => total(c) === 0);
+  // Une commande dont une sous-commande est appelée (`cadence spec` par `cadence spec check`) n'est pas « jamais appelée ».
+  const jamais = COMMANDES_DOCUMENTEES.filter((c) => total(c) === 0 && !commandes.some((a) => a.startsWith(`${c} `)));
   return `${lignes.join('\n')}\n\nCommandes documentées jamais appelées (${jamais.length}) : ${jamais.map((c) => `\`${c}\``).join(', ') || 'aucune'}\n`;
 }
 

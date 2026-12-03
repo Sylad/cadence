@@ -34,7 +34,7 @@ code { font-size: 13px; padding: 1px 4px; border-radius: 4px; background: var(--
   <h2>Un écran pour tous</h2>
   <p class="meta"><time datetime="2026-11-30">2026-11-30</time> · L6</p>
   <p>Un écran pour tous.</p>
-
+␠␠
 </article>
 </main>
 </body>

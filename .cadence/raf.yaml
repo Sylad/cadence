@@ -6197,6 +6197,13 @@ lots:
     status: todo
     estimate: 0.25
     created: 2026-12-03
+  - id: L1059
+    title: "Second relecteur externe optionnel (commande déclarée dans cadence.yaml) : relit en parallèle de la revue, sur le même brief, les lots visibles et la 1re passe des lots à logique d'états, jamais au-delà de la 2e passe ni sur un lot doc ou plan seul ; plafond de relectures par fenêtre glissante, au-delà la revue seule suffit (D-60 du lead)"
+    status: todo
+    estimate: 240
+    created: 2026-12-03
+    notes:
+      - { date: 2026-12-03, text: "Vécu 03-12 (essai D-60, ~45 relectures doubles, tableau du lead) : le second relecteur trouve seul des défauts réels sur les lots visibles (8 lots : mesure au toucher hors du centre, modes non ouverts, largeurs voisines) et en 1re passe de logique à états ; dès la 3e passe il fabrique des scénarios (tube nommé, police 40 px, opacity 0), 0 défaut réaliste retenu. Rien de propre à un outil dans le code : commande, sandbox et plafond dans la config locale. Critères : (1) lot visible ou 1re passe d'un lot à états → relecteur lancé avec le même brief, rapports séparés ; (2) 3e passe, lot doc/plan seul → pas lancé, la raison est écrite ; (3) plafond (défaut 8 par 5 h) atteint → clôture sur la revue seule, dit dans la sortie ; (4) indisponibilité ou limite d'usage du relecteur ne bloque jamais le lot. Mesure : défauts réels trouvés par le second relecteur seul par lot visible, et relectures par semaine (Sylvain repasse au petit forfait si ≤ ~40)." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

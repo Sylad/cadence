@@ -6013,7 +6013,7 @@ lots:
     estimate: 0.5
     created: 2026-12-03
     started: 2026-12-03
-    review: { date: 2026-12-03, verdict: "non conforme (r3) : Claude 1 bloquant (dates git 2.43/2.53 → 5 rouges sur Big-Blue) ; Codex 4 bloquants faux zéros (option avant, branche sautée, heredoc, case) + 2 majeurs golden (contenus confondus, dossier commun) ; corrections tmp/lead/essai-codex/L1032-r3/corrections-L1032-r3.md", commit: 7f3fb431c8100c0b66b9cbbe30cb377ce3451462 }
+    review: { date: 2026-12-03, verdict: "non conforme (03-12, r4 : Claude conforme, Codex non conforme) : écritures hors de l'arbre, index et contenu des commits, masque des sha, relevé hors Bash — tmp/lead/essai-codex/L1032-r4/corrections-L1032-r4.md ; écartés : r'af', binaires, TMPDIR symbolique, mémoire", commit: 71833ab5600de380618b4b018125671a2d72610e }
   - id: L1033
     title: L1029 — b. Fichiers jetables et configuration périmée (docs/etudes/nettoyage-L1029.md §3)
     status: todo

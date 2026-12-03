@@ -10,12 +10,12 @@ import { hostname } from 'node:os';
 export const REPRISES_API_MAX = 2;
 export const ATTENTES_API_MS = [60_000, 5 * 60_000];
 
-/** Les erreurs d'API qui passent : pas de réponse, connexion coupée (dont « Connection lost mid-response », ECONNRESET chez Claude Code 2.1.332), délai, erreur
+/** Les erreurs d'API qui passent : pas de réponse, connexion coupée (tout « Connection lost … » : « mid-response », ECONNRESET chez Claude Code 2.1.332, « before a response was produced », L1053), délai, erreur
  * serveur (5xx) ou surcharge. Une erreur 4xx (authentification, requête) n'en est pas une, même si son corps parle de surcharge (revue r2, Codex 3). */
-const PASSAGERE = /^(?!(?:API Error: )?4\d\d\b)(?:API Error: )?(?:No response from API|Connection error|Connection lost mid-response|Request timed out|(?:500|502|503|504|529)\b|[^\n»]*overloaded)/i;
+const PASSAGERE = /^(?!(?:API Error: )?4\d\d\b)(?:API Error: )?(?:No response from API|Connection error|Connection lost\b|Request timed out|(?:500|502|503|504|529)\b|[^\n»]*overloaded)/i;
 /** Revue r2 (Codex 2) : le statut HTTP du result (`api_error_status`) décide d'abord ; sans lui, le texte. */
 export const STATUTS_PASSAGERS = [429, 500, 502, 503, 504, 529];
-const LIGNES = /API Error:[^\n»]*|Connection lost mid-response[^\n»]*/gi;
+const LIGNES = /API Error:[^\n»]*|Connection lost[^\n»]*/gi;
 
 /**
  * La ligne « API Error: … » d'une erreur passagère, null sinon. `diagnostic` : le détail de l'échec de la session (`echec` de lire, ../v2/src/bench/bras.ts),
@@ -50,8 +50,8 @@ export const consigneRepriseApi = (erreur, fini) =>
  * journal, le run attend (`o.attendre`, `o.dormir` sans elle, aucune attente quand elle vaut null), puis `relancer` reprend la même session avec la consigne.
  * Sinon l'état passe à echec, le détail cite l'échec (et dit les reprises déjà faites). Rend ce que rend la session : vrai si le travail a fini.
  */
-export function echecOuReprise(e, r, o, sauver, relancer) {
-  const echec = r.echec ?? '', erreur = erreurApiPassagere(echec, r.statut ?? null), passe = e.passes?.length ?? 0, faites = reprisesDeSuite(e, passe);
+export function echecOuReprise(e, r, o, sauver, relancer) { // L1053 : `r.diagnostic`, l'échec sans le texte du modèle (session arrêtée sans result) ; l'erreur n'est cherchée que là
+  const echec = r.echec ?? '', erreur = erreurApiPassagere(r.diagnostic ?? echec, r.statut ?? null), passe = e.passes?.length ?? 0, faites = reprisesDeSuite(e, passe);
   if (!erreur || !e.session || faites >= REPRISES_API_MAX) {
     e.etat = 'echec';
     e.detail = erreur && faites ? `${echec} — erreur d'API encore là après ${faites} reprises de la même session (L1050)` : echec;

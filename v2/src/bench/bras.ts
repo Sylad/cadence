@@ -44,13 +44,13 @@ export const executeurClaude: Executeur = creerExecuteur();
 
 /** Le tour du rapport (`travail`, ../rapport.ts, issue #58) décide de la session, de l'échec et du résultat ; un tour ouvert après lui n'en décide plus (issue #57).
  * Coût et jetons : ceux du dernier result, cumulés depuis le début de la session. `messages` : chaque message sans appel d'outil, avec son tour. */
-export function lire(e: { stdout: string; code: number; erreur?: string }): { session: string; tokens: number; cout: number; echec: string | null; resultat: string; messages: Message[]; statut?: number | null } {
+export function lire(e: { stdout: string; code: number; erreur?: string }): { session: string; tokens: number; cout: number; echec: string | null; diagnostic?: string; resultat: string; messages: Message[]; statut?: number | null } {
   const { travail, fin, messages, apres } = lireFlux(e.stdout);
   const arret = e.erreur ?? `code ${e.code}`;
   // Sans result : la session s'est arrêtée avant la fin de son tour (délai, signal) ; ce qu'elle a dit est dans `messages`, l'appelant le garde (issue #57).
   if (!travail || !fin) {
-    const echec = messages.length ? `session arrêtée avant son result (${arret}) ; dernier message : ${messages.at(-1)!.texte.slice(-200)}` : `sortie illisible (${arret}) : ${e.stdout.slice(-200)}`;
-    return { session: '', tokens: 0, cout: 0, resultat: '', messages, echec };
+    const [diagnostic, suite] = messages.length ? [`session arrêtée avant son result (${arret})`, ` ; dernier message : ${messages.at(-1)!.texte.slice(-200)}`] : [`sortie illisible (${arret})`, ` : ${e.stdout.slice(-200)}`];
+    return { session: '', tokens: 0, cout: 0, resultat: '', messages, echec: diagnostic + suite, diagnostic }; // L1053 : `diagnostic`, sans le texte du modèle ni la sortie, seul lu pour une reprise d'API
   }
   const tokens = Object.values(fin.modelUsage ?? {}).reduce((n, u) =>
     n + (u.inputTokens ?? 0) + (u.outputTokens ?? 0) + (u.cacheReadInputTokens ?? 0) + (u.cacheCreationInputTokens ?? 0), 0);

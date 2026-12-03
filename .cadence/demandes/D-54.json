@@ -13,6 +13,10 @@
     {
       "date": "2026-12-03T20:13",
       "texte": "Sylvain : « franchement je trouve ca trop gros d'incrémenter le numéro de version majeur pour juste du nettoyage de code, sans nouvelles grosse évolution fonctionnelle, je préférais qu'on nettoie tout, on reparte d'une base propre avant toute version majeur » → pas de 4.0.0 pour le nettoyage ; L1040 devient une dépréciation en 3.x, retrait reporté à la prochaine majeure fonctionnelle (note au plan)."
+    },
+    {
+      "date": "2026-12-03T20:16",
+      "texte": "Sylvain : « on a déjà parler de ca, tu peux très bien faire une version 3.1.x et signaler à pro de revoir sa copie. Je me met à la place d'un gugus qui découvre cadence et s'interroge sur les versions: entre V1 et V2 grosse refonte, et entre V2, V3, V4 ? du nettoyage de code? c'est pas sérieux » → retrait en 3.1.0 (mineure), pro prévenu avant publication ; remplace la précision de 20 h 13."
     }
   ],
   "lots": [

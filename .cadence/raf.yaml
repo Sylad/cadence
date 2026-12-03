@@ -6175,6 +6175,7 @@ lots:
     created: 2026-12-03
     notes:
       - { date: 2026-12-03, text: "Étendu le 03-12 aux 2 mineurs de la revue de L1052 : scripts/pieces-run.mjs:72/96 le motif d/** renvoie aussi les dossiers, développés une 2e fois (compte par pièce gonflé dans le message de refus : dédoublonner) ; :71-76 un motif (lot/**/*.md) dont un sous-dossier est illisible l omet en silence (le dire, comme lot/**)" }
+      - { date: 2026-12-03, text: "03-12 19 h 34 : run sur mini-blue en echec, « API Error: No response from API » (0,54 $, aucun commit) — 7e coupure de la journée sur mini-blue ; à relancer le 04-12 sur Big-Blue ou dark-blue (L1055 vise cette reprise)" }
     started: 2026-12-03
   - id: L1055
     title: "cadence run : reprendre aussi « API Error: No response from API (waited 3m, then 10m on the retry) » (vécu 03-12 : 6 runs coupés sur mini-blue dans la journée, dont warhammer40k L282 à 19 h 24 après 0,34 $) — la session est reprise une fois comme une coupure passagère ; si elle récidive sur la même machine, le dire (réseau ou proxy de la machine) et proposer une autre machine. Mesure : 0 run en echec pour ce message"

@@ -5991,10 +5991,12 @@ lots:
       - { id: t1, title: "ghRuns : 2e repli sans --branch quand --branch rend 0 (filtre de l'API du même type que head_sha, revue du 02-12)", status: todo }
   - id: L1029
     title: "Nettoyage et organisation des sources (D-54, 02-12) : inventaire mesuré d'abord — code mort (knip, commandes réellement appelées dans les journaux du compte perso et du pro), reste de la V1 dans src/ (139 fichiers, 2 Mo) face à v2/src, doublons, fichiers hors bornes de qualite-baseline.json, formatage non uniforme, tmp/ et scripts jetables suivis — puis un plan de sous-lots, chacun sans changement de comportement observable, suite complète verte et mesure avant/après (fichiers, lignes, complexité, temps de la porte). Les échecs restent en leçons dans docs/etudes, plus dans le code. Une commande documentée qu'on retire = version majeure annoncée au compte pro."
-    status: doing
+    status: done
     estimate: 1
     created: 2026-12-02
     started: 2026-12-03
+    review: { date: 2026-12-03, verdict: "conforme — étude lue par le lead : verdict mesuré (knip 0, jscpd 0, 187/188 fichiers atteints), 8 sous-lots a-h inscrits L1032-L1039, aucune commande retirée ; §4 (4.0.0) à décider par Sylvain", commit: 2535d19b1d88e13d4c3566f159ecb607daeab1df }
+    finished: 2026-12-03
   - id: L1030
     title: "Porte et tests des relecteurs hors de la machine du lead (D-61 parent, 02-12) : Big-Blue est restée > 95 °C presque toute la journée alors que les runs étaient délégués ; la charge venait des portes complètes (verify --gate, vitest entier), des builds et des tests joués par les relecteurs en local. verify --gate --sha (et les tests ciblés d'une revue) joués sur la machine que désigne la clé lancement:, comme cadence run, avec le verdict rapatrié. Mesure : minutes de la machine du lead au-dessus du seuil de température par jour, durée de la porte, lots livrés par jour."
     status: todo
@@ -6004,6 +6006,53 @@ lots:
     title: "Commit de cadence.yaml produit par cadence migrate : le pre-push exige un verdict de porte pour ce sha (« aucun verdict de la porte pour ce sha »), donc une porte complète (Maven chez canopy-geoserver, compte pro, 03-12) pour un simple renommage de clé. migrate sait que son changement est mécanique : qu'il le prouve (même porte résolue avant/après, seuls cadence.yaml et ses lecteurs déclarés touchés) et pose un verdict hérité du sha parent vert, que pre-push accepte ; toute autre modification de cadence.yaml garde la porte. Mesure : 0 porte complète jouée pour un commit de migrate, et aucun push de config qui change réellement la porte sans porte."
     status: todo
     estimate: 1
+    created: 2026-12-03
+  - id: L1032
+    title: L1029 — a. Golden master des commandes documentées et relevé des appels réels (docs/etudes/nettoyage-L1029.md §3)
+    status: todo
+    estimate: 0.5
+    created: 2026-12-03
+  - id: L1033
+    title: L1029 — b. Fichiers jetables et configuration périmée (docs/etudes/nettoyage-L1029.md §3)
+    status: todo
+    estimate: 0.25
+    after: [ L1032 ]
+    created: 2026-12-03
+  - id: L1034
+    title: L1029 — c. Code mort réel (docs/etudes/nettoyage-L1029.md §3)
+    status: todo
+    estimate: 0.5
+    after: [ L1032 ]
+    created: 2026-12-03
+  - id: L1035
+    title: L1029 — d. Traces des vagues dans les noms (docs/etudes/nettoyage-L1029.md §3)
+    status: todo
+    estimate: 0.5
+    after: [ L1032 ]
+    created: 2026-12-03
+  - id: L1036
+    title: "L1029 — e. Commentaires : garder le pourquoi, retirer le récit (src/ puis v2/src + scripts/) (docs/etudes/nettoyage-L1029.md §3)"
+    status: todo
+    estimate: 1
+    after: [ L1032 ]
+    created: 2026-12-03
+  - id: L1037
+    title: L1029 — f. Organisation de src/ en dossiers (docs/etudes/nettoyage-L1029.md §3)
+    status: todo
+    estimate: 1
+    after: [ L1032 ]
+    created: 2026-12-03
+  - id: L1038
+    title: L1029 — g. cadence run sans le banc (docs/etudes/nettoyage-L1029.md §3)
+    status: todo
+    estimate: 0.5
+    after: [ L1032 ]
+    created: 2026-12-03
+  - id: L1039
+    title: L1029 — h. Longueur des lignes sous cliquet (docs/etudes/nettoyage-L1029.md §3)
+    status: todo
+    estimate: 0.25
+    after: [ L1032 ]
     created: 2026-12-03
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }

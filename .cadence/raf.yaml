@@ -6060,6 +6060,8 @@ lots:
     estimate: 1
     after: [ L1032 ]
     created: 2026-12-03
+    notes:
+      - { date: 2026-12-03, text: "03-12 09 h 32 : Sylvain valide une 4.0.0 courte publiée seule (« ok, garde L1040 tel quel ») ; seul L1040 est une rupture, L1032-L1039 sortent en corrective ou mineure ; grouper avec une autre rupture si elle se présente d'ici là." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

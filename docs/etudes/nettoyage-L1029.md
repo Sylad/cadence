@@ -407,5 +407,25 @@ une raison de revenir sur le retrait (`git revert`).
 Les 129 exports de `knip --production` dépassent les 23 de `exports.mjs` (§2.2) : knip compte aussi les constantes
 et les aides exportées pour un test. Le sous-lot **c** les trie.
 
+**Fait par L1045 (`config: true`), le 03-12, au sha `d11bc334`.** Les trois changements du tableau, et eux seuls. Mesures
+refaites avant et après, toutes égales à l'annonce :
+
+| Commande | Avant | Après |
+|---|---|---|
+| `npx knip --reporter json` | 0 fichier, 0 constat (code 0) | 0 fichier, 0 constat (code 0) |
+| `npx knip --production --reporter json` | 1 constat : `yaml` dans `package.json` (code 1) | `src/doc-readers.ts`, 129 exports, 13 types, aucune dépendance (code 1) |
+| `npx jscpd -c .jscpd.json` | 0 doublon, 238 sources, 38 074 lignes | 0 doublon, 286 sources, 44 174 lignes |
+
+Le `!` du `project` est nécessaire : avec `!` sur les seules entrées, `knip --production` rend 0 constat.
+`npx knip --production` sort en code 1 : ce mode n'est pas joué par la porte, qui lance `knip` sans option.
+
+**Écart à la mesure de §6, corrigé dans le même lot.** `perimetres()` de `scripts/qualite.mjs` lit les globs
+`project` de `knip.json` avec `globSync`, qui prend le `!` pour un caractère du nom. Sans correctif, le périmètre de
+la directive `knip-tag` tombe de 772 à 533 fichiers : ceux de `src/`, `scripts/` et `bin/` en sortent. Une balise
+`@public` mise dans `src/` n'est plus comptée. Le test R11 de `test/qualite-l462.test.ts` le prouve : il est rouge
+avec la seule config et vert avec le correctif. Le correctif retire le `!` final de chaque motif avant `globSync` :
+il fait une ligne, et le `!` en tête (négation) n'est pas touché. La ligne de base ne bouge pas, puisque sa seule clé
+`knip-tag` est dans `test/`.
+
 *Avant/après* : fichiers suivis 1 861 → 1 857 (−4 ; les 16 fichiers déplacés comptent une fois) ; 221 lignes de
 scripts retirées ; 3 motifs de `migrate.keep` retirés ; golden master rejoué sans écart (335 cas).

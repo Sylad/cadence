@@ -1,5 +1,5 @@
 {
-  "path": ["src", "scripts", "bin"],
+  "path": ["src", "scripts", "bin", "v2/src"],
   "format": ["typescript", "javascript"],
   "minLines": 8,
   "minTokens": 70,

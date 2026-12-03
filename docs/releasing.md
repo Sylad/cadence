@@ -91,9 +91,10 @@ Since L679 cadence's own lots never edit `## [Unreleased]` of `CHANGELOG.md`: ea
 `Security`), each followed by its entries. Two branches that edited `[Unreleased]` conflicted at every rebase (7 add-only
 conflicts and 13 replayed gates in the 2026-11-07-0800 wave, 80 min of 970); two branches that each add a file never do.
 `[Unreleased]` stays empty (`test/changelog-fragments-l679.test.ts` checks it) and a review fix edits the lot's fragment.
-If a release removed that fragment after the fix's branch started, the rebase stops on a modify/delete conflict and the
-integration hands the lot back naming the gesture: recreate `changelog.d/<lot>.md` with only what the fix changes, the
-earlier entry being published already (`test/release-commit-fragments-l679.test.ts`).
+If a release removed that fragment after the fix's branch started, the rebase stops on a modify/delete conflict, handed back
+to the run's session like any rebase conflict ([cadence run](v2/2026-11-09-cadence-run.md), L723); no message names the
+fragment. The gesture is written in `changelog.d/README.md`: recreate `changelog.d/<lot>.md` with only what the fix
+changes, the earlier entry being published already.
 
 `cadence release` reads every `*.md` of `changelog.d/` but `README.md` (the folder's instructions, which keep it alive after
 a release), groups the entries by section in that order, the most recent lot first within a section (`L711` before `L710`,

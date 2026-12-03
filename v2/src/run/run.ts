@@ -14,7 +14,7 @@ import { aiguiller, avecPiecesALire, refuserPiecesIllisibles, BRAS_COMPLET, BRAS
 import { departDuLot, lignePasses, modeleDit, numeroCorrection, PASSE_FABLE, runsDuLot, type Passe, type Revue } from './escalade.js';
 import { champsDepart, correctionAuPlafond, plafondDuDepot, renduAuLancement, rougeARepondre, type Plafond } from '../../../scripts/plafond-escalade.mjs'; // L971 : plafond de coût du lot avant Fable
 import { heureLocale, nomLimite, reconnaitreQuota, type Quota } from './quota.js';
-import { causeSession } from '../trace.js';
+import { causeSession } from '../trace.js'; import { echecOuReprise, lignesReprisesApi, type EtatApi } from '../../../scripts/reprise-api.mjs'; // L1050 : erreur d'API passagère, la même session reprise
 import { arreterGroupe, dansGroupe, dormir, type AvecGroupe } from '../processus.js';
 import { CONSIGNE_FINI, garderRapport, origineRapport, type EtatRapport } from '../rapport.js';
 import { cheminWorktree, HOOKS, OUTILS_DU_LEAD, reglagesRun } from '../socle.js';
@@ -50,7 +50,7 @@ export interface Conflit { cible: string; sur: string; fichiers: string[]; resol
 export interface Correction { rouge: string; message?: string; verte?: boolean; commits?: number; fichiers?: string[] }
 export type EtatRun = 'en-cours' | 'interrompu' | 'attente' | 'quota' | 'sans-commit' | 'echec' | 'conflit' | 'porte-rouge' | 'environnement-perime' | 'sans-porte' | 'refus-integration' | 'integre' | 'plafond-cout';
 /** `rapport`, `rapport_tour`, `rapport_sans_marqueur`, `messages` : ../rapport.ts (EtatRapport, issues #57 et #58). */
-export interface Etat extends EtatRapport, AvecGroupe, EtatAttente { id: string; repo: string; branche: string; cible: string; base: string; worktree: string; fichier: string; demande: string;
+export interface Etat extends EtatRapport, AvecGroupe, EtatAttente, EtatApi { id: string; repo: string; branche: string; cible: string; base: string; worktree: string; fichier: string; demande: string;
   pieces: string[]; taille: string; mode: 'complet' | 'leger'; modele?: string; acces_cluster: boolean; registre?: string; lot?: string; session: string; cout_usd: number;
   etat: EtatRun; detail: string; debut: string; integre?: string; quota?: Quota; journal?: string; conflits?: Conflit[]; corrections?: Correction[];
   /** L726 (escalade.ts) : pourquoi `modele` ; le run est une correction après revue (un run du lot déjà intégré) ; passes de correction du lot avant ce run ;
@@ -77,7 +77,8 @@ export interface Etat extends EtatRapport, AvecGroupe, EtatAttente { id: string;
   /** Revue L970 (m1) : chaque rebase dont l'union a gardé les deux versions d'une même ligne (union.ts, ligneUnion), à relire. */
   unions?: string[];
   clos?: { date: string; cible: string; tete: string; integre?: boolean; archives?: string[]; restes?: string[]; force?: true } }
-/** `maintenant` et `attendre` : l'horloge et l'attente du quota (D-15), simulées par les tests ; `attendre: null` rend la main sans attendre la remise à zéro. */
+/** `maintenant` et `attendre` : l'horloge et l'attente du quota (D-15), simulées par les tests ; `attendre: null` rend la main sans attendre la remise à zéro
+ * (L1050 : la reprise après une erreur d'API passagère se fait alors sans attente). */
 interface Opts { exec?: Executeur; out: (l: string) => void; sansPorte?: boolean; raf?: string; maintenant?: () => Date; attendre?: ((ms: number) => void) | null }
 
 const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -219,7 +220,7 @@ function session(e: Etat, prompt: string, o: Opts, neuve = false, sujet?: string
       + ` (« ${q.texte.split('\n')[0]} ») ; pour reprendre avant : cadence run --reponse ${e.id} "reprends" (refusé tant qu'un processus attend : cadence run --liste donne son pid)`;
     return false;
   }
-  if (r.echec) { e.etat = 'echec'; e.detail = r.echec; return false; }
+  if (r.echec) return echecOuReprise(e, r, { ...o, fini: CONSIGNE_FINI, heure: heureLocale, dormir }, sauver, (consigne) => session(e, consigne, o, false, sujet)); // L1050 : erreur d'API passagère, la même session reprise ; sinon echec
   sauver(e);
   return true;
 }
@@ -417,7 +418,7 @@ function suite(e: Etat, o: Opts): Etat {
   // L723 : intégré, mais une fusion écrite par la session est à relire ; L724 : de même pour une correction après porte rouge
   e.detail = [...(e.porte_changee ? [`${e.porte_changee} — à relire : la porte qui a jugé le run est la sienne`] : []), ...(e.analyse_dite ?? []).map((l) => `${l} — à relire`), ...ligneTestsTouches(e),
     ...lignesSensibles(e.sensibles_charge), ...(e.cible_avancee ?? []).map((a) => cibleAvancee(e, a)), ...lignesDerives(e), ...lignesEtatsRemis(e),
-    ...(e.conflits ?? []).filter((c) => c.resolu).map((c) => conflitResolu(e, c)), ...(e.unions ?? []), ...(e.corrections ?? []).filter((c) => c.verte).map(correctionFaite),
+    ...(e.conflits ?? []).filter((c) => c.resolu).map((c) => conflitResolu(e, c)), ...(e.unions ?? []), ...lignesReprisesApi(e, heureLocale), ...(e.corrections ?? []).filter((c) => c.verte).map(correctionFaite),
     ...(regenere.length ? [`fichiers générés régénérés par le run avant la porte (run.regenerate, L781) : commit ${regenere.join(', ')}`] : []), ...revueDuLot(e, o)].join('\n');
   const registre = registreOuvert(e.worktree);
   noterNouveautes(e);

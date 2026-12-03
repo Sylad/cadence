@@ -6033,6 +6033,7 @@ lots:
     after: [ L1032 ]
     created: 2026-12-03
     started: 2026-12-03
+    review: { date: 2026-12-03, verdict: "conforme (2e passe 3616607d) — lead : releasing.md dit ce que fait le code (conflit rendu à la session, geste écrit dans changelog.d/README.md), chiffres du §8 ceux de la base livrée, test nettoyage-l1034-docs ; 1re passe : revues Claude (1 majeur doc) et Codex (2 mineurs) toutes deux traitées ; porte verte sur 5761b8e8 (descendant)", commit: 3616607d29c254f337519fb2d81d647fbb247da8 }
   - id: L1035
     title: L1029 — d. Traces des vagues dans les noms (docs/etudes/nettoyage-L1029.md §3)
     status: todo
@@ -6137,9 +6138,10 @@ lots:
       - { date: 2026-12-03, text: "03-12 16 h 28 : 3e occurrence (maritime UXW-5h r2), les trois sur mini-blue (15:56, 16:12, 16:28 ; chacune 13 min d'attente), aucune sur Big-Blue ni dark-blue ; réseau de mini-blue sain après coup (ping api.anthropic.com 3/3, claude -p répond). La reprise doit aussi écrire dans l'état la machine et l'heure de l'erreur, pour qu'un lead voie une machine qui en accumule." }
   - id: L1051
     title: "CI de cadence ROUGE à chaque push depuis le 02-12 07 h 34 (dernier vert) : l'étape « Qualité du code (cliquet) » compare au tag de la dernière version (67c8de9e, release 3.0.0) et refuse knip.json, .jscpd.json, vitest.config.ts modifiés et vitest.workspace.ts supprimé — changements légitimes de lots config: true (L1045…) — alors que la porte locale compare à main et passe (parité porte ↔ CI cassée). Signalé par Codex (relecture de Sylvain, 02-12, commit d7b3538) puis vérifié par le lead le 03-12 sur f0376947. La CI doit juger chaque push contre son parent (ou la plage poussée) avec la même règle que la porte, une config changée par un lot config: true passant comme en local. Mesure : la CI de main redevient verte et le reste ; un test rejoue le cas d'un push qui contient un lot config: true."
-    status: todo
+    status: doing
     estimate: 0.5
     created: 2026-12-03
+    started: 2026-12-03
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

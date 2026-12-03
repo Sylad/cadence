@@ -6062,6 +6062,11 @@ lots:
     created: 2026-12-03
     notes:
       - { date: 2026-12-03, text: "03-12 09 h 32 : Sylvain valide une 4.0.0 courte publiée seule (« ok, garde L1040 tel quel ») ; seul L1040 est une rupture, L1032-L1039 sortent en corrective ou mineure ; grouper avec une autre rupture si elle se présente d'ici là." }
+  - id: L1041
+    title: "cadence release : le niveau suit le CHANGELOG — refuser patch quand les fragments en attente ont un « Added » (minor attendu) et refuser patch/minor quand ils ont un « Removed » ou une rupture d'une surface garantie de docs/stabilite.md (major attendu) ; --force-niveau <raison> pour passer outre, dit dans la note de version. Vécu 03-12 (Sylvain) : 2.0.0 → 2.0.22 tout en patch malgré 14 sections Added (cadence suivant, sondes, analyse…). Mesure : sur les 10 prochaines publications, 0 niveau en dessous de celui que dicte le CHANGELOG"
+    status: todo
+    estimate: 0.5
+    created: 2026-12-03
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

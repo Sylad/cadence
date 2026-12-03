@@ -4,30 +4,46 @@
 // Une montée d'outil (ESLint, sonarjs, knip, jscpd) faite plus tard par un autre lot de config peut faire différer cette mesure : viser alors ce lot-là.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ecartsALaMesure } from '../scripts/lot-de-config.mjs';
 import { BASELINE, lireRef } from '../scripts/qualite.mjs';
-import { PAR_MESURE_QUALITE_MS } from './helpers.js';
+import { lancer, PAR_MESURE_QUALITE_MS } from './helpers.js';
 
 const RACINE = join(import.meta.dirname, '..');
 const SOMMET_L994 = 'd79ce28d577';
 const worktrees = () => execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd: RACINE, encoding: 'utf8' });
+/**
+ * L1052 (porte rouge : délai de 120 s dépassé, rejoué seul compris) : ce test mesure deux fois le dépôt entier, pas un petit dépôt de test.
+ * Une telle mesure prend 11,5 s sur une machine libre (12 cœurs, 03-12), environ 7 fois les ≈ 1,7 s d'une mesure de PAR_MESURE_QUALITE_MS : son délai
+ * se compte donc en mesures du dépôt, chacune 7 mesures de petit dépôt. Elles sont prises dans un processus fils attendu sans bloquer le worker
+ * (même raison que mesurerHors, L1000 : un test synchrone de plus de 60 s fait expirer « onTaskUpdate »), l'une après l'autre (un seul git worktree à la fois).
+ */
+const PAR_MESURE_DU_DEPOT_MS = 7 * PAR_MESURE_QUALITE_MS;
+async function mesuresAuxCommits(commits: string[]): Promise<Record<string, number>[]> {
+  const code = `import { lireRef } from ${JSON.stringify(pathToFileURL(join(RACINE, 'scripts', 'qualite.mjs')).href)};
+const ref = lireRef(process.cwd(), ${JSON.stringify(`${SOMMET_L994}~4`)}, { plage: true });
+process.stdout.write(JSON.stringify(${JSON.stringify(commits)}.map((c) => ref.mesureA(c))));`;
+  const r = await lancer(process.execPath, ['--input-type=module', '-e', code], { cwd: RACINE });
+  if (r.status !== 0) throw new Error(`mesureA a échoué (code ${r.status}) : ${r.stderr}`);
+  return JSON.parse(r.stdout) as Record<string, number>[];
+}
 
 describe('L1051 r2 — le vrai lot de config de main, mesuré à son sommet', () => {
-  it('L994 : la base de son sommet est la mesure de son arbre ; le worktree jetable est retiré', () => {
+  it('L994 : la base de son sommet est la mesure de son arbre ; le worktree jetable est retiré', async () => {
     const present = spawnSync('git', ['cat-file', '-e', `${SOMMET_L994}^{commit}`], { cwd: RACINE }).status === 0;
     expect(present, `${SOMMET_L994} absent : clone superficiel ? (la CI clone avec fetch-depth: 0)`).toBe(true);
     const avant = worktrees();
     const ref = lireRef(RACINE, `${SOMMET_L994}~4`, { plage: true });
-    const mesure = ref.mesureA!(SOMMET_L994);
+    const [mesure, mesureAvant] = await mesuresAuxCommits([SOMMET_L994, `${SOMMET_L994}^`]);
     const base = JSON.parse(ref.contenuA!(SOMMET_L994, BASELINE)!);
     expect(Object.keys(mesure).length).toBeGreaterThan(500);
     expect(ecartsALaMesure(base, mesure)).toEqual([]);
     expect(worktrees()).toBe(avant);
     // l'autre côté : le commit d'avant (db67d213, base écrite avant le rebase sur main) n'est PAS sa mesure — register.tsx de L996 compte
-    const ecarts = ecartsALaMesure(JSON.parse(ref.contenuA!(`${SOMMET_L994}^`, BASELINE)!), ref.mesureA!(`${SOMMET_L994}^`));
+    const ecarts = ecartsALaMesure(JSON.parse(ref.contenuA!(`${SOMMET_L994}^`, BASELINE)!), mesureAvant);
     expect(ecarts.map((e) => e.cle)).toEqual(['eslint|plugins/cadence-hud/hooks/register.tsx|max-lines-per-function|total', 'eslint|plugins/cadence-hud/hooks/register.tsx|max-lines|total']);
-  }, 3 * PAR_MESURE_QUALITE_MS);
+  }, 3 * PAR_MESURE_DU_DEPOT_MS);
 
   it('un commit introuvable : erreur qui le nomme, aucun worktree laissé', () => {
     const avant = worktrees();

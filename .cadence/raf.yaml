@@ -6081,9 +6081,12 @@ lots:
     created: 2026-12-03
   - id: L1042
     title: "cadence run : refuser au lancement une pièce introuvable ou un motif qui ne désigne aucun fichier (dossier vide, glob non développé), au lieu d'armer le hook de lecture sur un chemin impossible. Vécu 03-12 L1032 : CADENCE_PIECES=[\".../cadence-L1032/*\"] sur un dossier vide, run bloqué en attente avant toute écriture (2,23 $ perdus). Mesure : 0 run rendu pour une pièce illisible"
-    status: todo
+    status: done
     estimate: 0.25
     created: 2026-12-03
+    review: { date: 2026-12-03, verdict: "conforme — 2e passe a68c20a4, relecture symétrique 03-12 : Claude conforme (2 mineurs : fichiers cachés/binaires d'un dossier développé, nombre de fichiers non borné), Codex non conforme pour 1 mineur (droits partiels, message brut) ; porte verte à f1c698b7 ; mineurs en lot de suite", commit: a68c20a4df96c9e9d9c97ddf07a676a62e848235 }
+    started: 2026-12-03
+    finished: 2026-12-03
   - id: L1043
     title: "Golden master (L1032) : les empreintes « contenu : » et du blob non indexé (scripts/golden-master.mjs:264) portent sur le contenu AVANT normalisation — une commande qui écrirait un chemin absolu ou la version du paquet dans un fichier suivi romprait le golden à chaque machine ou publication (relectures r5 de Claude et de Codex, 03-12). Mesure : un cas qui écrit le chemin du cas dans un fichier suivi reste stable entre deux racines temporaires."
     status: todo
@@ -6131,18 +6134,30 @@ lots:
     created: 2026-12-03
   - id: L1050
     title: "cadence run : une erreur d'API passagère (« API Error: No response from API (waited 3m, then 10m on the retry) ») tue le run en « echec » alors que le travail est là. Vécu 03-12 sur mini-blue, 2 fois en 2 h : L1034 (45 fichiers écrits non commités, perdus pour le run, repris à la main par le lead avec le diff en pièce) et L277 r2 (commit fait, la porte n'a jamais tourné). Le run doit reprendre la même session (--resume) une ou deux fois après une erreur de ce type, avec une attente, avant de rendre ; l'état dit les reprises. Mesure : sur une semaine, aucun run rendu en « echec » pour une erreur d'API passagère."
-    status: doing
+    status: done
     estimate: 0.5
     created: 2026-12-03
     started: 2026-12-03
     notes:
       - { date: 2026-12-03, text: "03-12 16 h 28 : 3e occurrence (maritime UXW-5h r2), les trois sur mini-blue (15:56, 16:12, 16:28 ; chacune 13 min d'attente), aucune sur Big-Blue ni dark-blue ; réseau de mini-blue sain après coup (ping api.anthropic.com 3/3, claude -p répond). La reprise doit aussi écrire dans l'état la machine et l'heure de l'erreur, pour qu'un lead voie une machine qui en accumule." }
+    review: { date: 2026-12-03, verdict: "conforme — 2e passe f1c698b7, relecture symétrique 03-12 : Claude conforme (1 mineur), Codex non conforme (variante « Connection lost before a response was produced » non reconnue ; diagnostic sans result qui reprend le texte du modèle après SIGTERM) ; cas vécu (No response from API) couvert ; porte verte à f1c698b7 ; variante et mineur en lot de suite", commit: f1c698b7687632ffaa3494e4838b7a1d7a3e8b5d }
+    finished: 2026-12-03
   - id: L1051
     title: "CI de cadence ROUGE à chaque push depuis le 02-12 07 h 34 (dernier vert) : l'étape « Qualité du code (cliquet) » compare au tag de la dernière version (67c8de9e, release 3.0.0) et refuse knip.json, .jscpd.json, vitest.config.ts modifiés et vitest.workspace.ts supprimé — changements légitimes de lots config: true (L1045…) — alors que la porte locale compare à main et passe (parité porte ↔ CI cassée). Signalé par Codex (relecture de Sylvain, 02-12, commit d7b3538) puis vérifié par le lead le 03-12 sur f0376947. La CI doit juger chaque push contre son parent (ou la plage poussée) avec la même règle que la porte, une config changée par un lot config: true passant comme en local. Mesure : la CI de main redevient verte et le reste ; un test rejoue le cas d'un push qui contient un lot config: true."
     status: doing
     estimate: 0.5
     created: 2026-12-03
     started: 2026-12-03
+  - id: L1052
+    title: "Suite L1042 : pièce dossier développée — écarter fichiers cachés (.git…) et binaires non lisibles par Read (zip, webm), borner le nombre de fichiers avec un message clair ; dossier listable mais entrées illisibles (chmod 600) et glob sur dossier illisible : message qui dit quoi faire (revues Claude et Codex de L1042 r2, 03-12)"
+    status: todo
+    estimate: 0.25
+    created: 2026-12-03
+  - id: L1053
+    title: "Suite L1050 : reprendre aussi « API Error: Connection lost before a response was produced » (ECONNRESET pendant la réflexion, Claude Code 2.1.332) — motif « Connection lost » entier ; diagnostic sans result (SIGTERM, délai) : ne pas y mêler le texte du modèle. Test par variante (revue Codex de L1050 r2, 03-12). Mesure : 0 run en echec pour une coupure passagère"
+    status: todo
+    estimate: 0.25
+    created: 2026-12-03
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

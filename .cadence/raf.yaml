@@ -6093,12 +6093,30 @@ lots:
       - { date: 2026-12-03, text: "03-12 Sylvain : découper selon le critère (livrables indépendants, critère ouvert), pas selon la taille — chaque lot a un coût fixe (porte, 2 relectures, livraison). Règle posée dans regles/rituels-lead.md du dossier parent ; cadence pourrait le signaler au raf start (fiche sans liste finie de cas, ou plusieurs livrables)." }
   - id: L1045
     title: "L1029 — b2. Config de la porte qualité (suite de L1033, mesurée dans docs/etudes/nettoyage-L1029.md §6) : knip.json sans l'entrée src/orchestrate/*.ts, suffixe ! sur les entrées et le projet (knip --production sans le faux yaml), .jscpd.json avec v2/src ; aucun autre changement"
-    status: doing
+    status: done
     config: true
     estimate: 1
     uses: [ cycle-ts ]
     created: 2026-12-03
     started: 2026-12-03
+    review: { date: 2026-12-03, verdict: "conforme à 2/3 : porte verte 2e233e92 (rouge du run = run-fond-journal-l773 instable sous charge, vert seul) ; Codex confirme le diagnostic du ! (perimetres() : 772 → 533 fichiers, R11 rouge) et les chiffres knip/jscpd ; le ! est reporté en deux lots (code perimetres() puis config), arbitrage du lead", commit: 2e233e9276cc42de9d7e431ce7ec8fa371901503 }
+    finished: 2026-12-03
+  - id: L1046
+    title: "Suite de L1045 (1/2, code) : perimetres() de scripts/qualite.mjs retire le ! final de chaque motif de knip.json avant globSync (aujourd'hui lu comme un caractère du nom : le périmètre knip-tag tomberait de 772 à 533 fichiers, R11 de test/qualite-l462.test.ts rouge) ; test qui rougit sans la correction. Mesuré par L1045 et confirmé par Codex le 03-12 (docs/etudes/nettoyage-L1029.md §7)."
+    status: todo
+    estimate: 0.25
+    created: 2026-12-03
+  - id: L1047
+    title: "Suite de L1045 (2/2, config: true, après le lot de code perimetres()) : suffixe ! sur les entrées et le projet de knip.json ; mesure attendue : npx knip --production rend src/doc-readers.ts, 129 exports et 13 types sans le faux yaml ; knip normal 0 constat ; R11 vert."
+    status: todo
+    config: true
+    estimate: 0.1
+    created: 2026-12-03
+  - id: L1048
+    title: "Test instable sous charge : v2/test/run-fond-journal-l773.test.ts (« deux runs --fond lancés dans la même seconde ») rouge à la porte de L1045 le 03-12 (« processus … tient son verrou » : --purger passe avant la fin d'un run de fond), rouge aussi au rejeu seul pendant la charge, vert seul ensuite (Big-Blue 92-97 °C). Attendre la fin réelle des runs (pid, verrou relâché) au lieu d'un délai ; mesure : 0 rouge de ce test sur 10 rejeux sous charge (stress-ng ou suite en parallèle)."
+    status: todo
+    estimate: 0.25
+    created: 2026-12-03
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

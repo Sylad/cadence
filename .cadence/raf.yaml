@@ -6009,11 +6009,12 @@ lots:
     created: 2026-12-03
   - id: L1032
     title: L1029 — a. Golden master des commandes documentées et relevé des appels réels (docs/etudes/nettoyage-L1029.md §3)
-    status: doing
+    status: done
     estimate: 0.5
     created: 2026-12-03
     started: 2026-12-03
-    review: { date: 2026-12-03, verdict: "non conforme (03-12, r4 : Claude conforme, Codex non conforme) : écritures hors de l'arbre, index et contenu des commits, masque des sha, relevé hors Bash — tmp/lead/essai-codex/L1032-r4/corrections-L1032-r4.md ; écartés : r'af', binaires, TMPDIR symbolique, mémoire", commit: 71833ab5600de380618b4b018125671a2d72610e }
+    review: { date: 2026-12-03, verdict: "conforme r5 (3aa2e04c) : 4 corrections r4 tenues (Claude et Codex), porte verte ; Codex M1 (plan.onWrite ajouté) et M2 (news build -o externe, non joué par le golden) écartés comme cas construits ; empreintes de contenu prises avant normalisation → lot de suite", commit: 3aa2e04c1ff8ccf155b536c0d936a26a747ef788 }
+    finished: 2026-12-03
   - id: L1033
     title: L1029 — b. Fichiers jetables et configuration périmée (docs/etudes/nettoyage-L1029.md §3)
     status: todo

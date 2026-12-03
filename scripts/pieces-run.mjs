@@ -4,39 +4,81 @@
 // 2e passe (revues Claude + Codex) : le hook ne compte que le Read d'un chemin exact ; un dossier (récursif) ou un motif est donc développé ICI en sa liste
 // de fichiers, seule transmise au hook (CADENCE_PIECES) et dite dans la ligne de lancement. Appelé par v2/src/run (aiguillage.ts), avant le worktree et
 // avant --fond. Hors de v2/src : le noyau est à son budget de lignes (v2/budget.json).
-import { accessSync, constants, existsSync, globSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+// Suite L1052 (revues Claude et Codex de L1042 r2) : un dossier développé écarte ses entrées cachées (.git…) et les binaires que Read ne lit pas (zip,
+// webm…) ; le total des fichiers à lire est borné (BORNE_FICHIERS) ; un dossier listable dont les entrées sont inaccessibles (droit x manquant, chmod 600)
+// et un motif qui passe par un dossier illisible sont refusés par un message qui dit quoi faire, au lieu d'une erreur brute ou de « aucun fichier ».
+import { accessSync, closeSync, constants, existsSync, globSync, openSync, readSync, readdirSync, statSync } from 'node:fs';
+import { dirname, extname, join } from 'node:path';
 
 class Illisible extends Error {}
 const QUOI_FAIRE = 'rétablir l\'accès (chmod, chown) ou retirer la pièce';
+/** Au-delà, la session passerait son budget à lire : la pièce doit nommer les fichiers utiles. */
+export const BORNE_FICHIERS = 50;
+/** Lus par Read bien que binaires (images, PDF). */
+const BINAIRES_LUS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.pdf']);
+/** Binaires que Read ne lit pas, reconnus à l'extension ; les autres le sont à un octet nul dans leurs 8 premiers Kio. */
+const BINAIRES = new Set(['.zip', '.gz', '.tgz', '.bz2', '.xz', '.7z', '.rar', '.tar', '.jar', '.webm', '.mp4', '.mov', '.mkv', '.avi', '.mp3', '.wav',
+  '.ogg', '.flac', '.m4a', '.woff', '.woff2', '.ttf', '.otf', '.ico', '.exe', '.dll', '.so', '.dylib', '.wasm', '.class', '.o', '.a', '.bin', '.sqlite', '.db']);
+
 /** Lève Illisible sur un accès refusé (EACCES, EPERM) ; laisse passer les autres erreurs. */
-function acces(f, lire) {
+function acces(f, lire, quoi = `${f} : %s) ; ${QUOI_FAIRE}`) {
   try { return lire(); } catch (e) {
-    if (e?.code === 'EACCES' || e?.code === 'EPERM') throw new Illisible(`illisible (${f} : ${e.code}) ; ${QUOI_FAIRE}`);
+    if (e?.code === 'EACCES' || e?.code === 'EPERM') throw new Illisible(`illisible (${quoi.replace('%s', e.code)}`);
     throw e;
   }
 }
 
-/** Fichiers sous `c` (fichier : lui-même ; dossier : tous ses fichiers, sous-dossiers compris, triés), chacun lisible ; `vus` : dossiers déjà parcourus (liens en boucle). */
-function fichiersSous(c, vus = new Set()) {
-  const s = statSync(c, { throwIfNoEntry: false });
-  if (!s) return [];
-  if (!s.isDirectory()) { acces(c, () => accessSync(c, constants.R_OK)); return [c]; }
-  if (vus.has(`${s.dev}:${s.ino}`)) return [];
+/** Vrai si Read ne sait pas lire `f` (binaire hors images et PDF) ; lit ses premiers octets, donc lève Illisible s'il est illisible. */
+function binaireNonLu(f) {
+  const ext = extname(f).toLowerCase();
+  if (BINAIRES_LUS.has(ext)) return false;
+  if (BINAIRES.has(ext)) return true;
+  const fd = acces(f, () => openSync(f, 'r'));
+  try { const b = Buffer.alloc(8192); return b.subarray(0, readSync(fd, b, 0, b.length, 0)).includes(0); } finally { closeSync(fd); }
+}
+
+/** Ajoute à `r.fichiers` les fichiers sous `c` (fichier : lui-même ; dossier : ses fichiers, sous-dossiers compris, triés, sans entrée cachée ni binaire
+ * non lu par Read, comptées dans `r.ecartes`), chacun lisible ; `vus` : dossiers déjà parcourus (liens en boucle) ; `dossier` : celui qui liste `c`. */
+function fichiersSous(c, r, vus = new Set(), dossier) {
+  const s = dossier
+    ? acces(c, () => statSync(c, { throwIfNoEntry: false }), `${dossier} : listable mais ses entrées sont inaccessibles, %s) ; chmod u+x ${dossier} ou retirer la pièce`)
+    : statSync(c, { throwIfNoEntry: false });
+  if (!s) return;
+  if (!s.isDirectory()) {
+    acces(c, () => accessSync(c, constants.R_OK));
+    if (dossier && binaireNonLu(c)) r.ecartes++; else r.fichiers.push(c);
+    return;
+  }
+  if (vus.has(`${s.dev}:${s.ino}`)) return;
   vus.add(`${s.dev}:${s.ino}`);
-  return acces(c, () => readdirSync(c)).sort().flatMap((e) => fichiersSous(join(c, e), vus));
+  for (const e of acces(c, () => readdirSync(c)).sort()) {
+    if (e.startsWith('.')) r.ecartes++; else fichiersSous(join(c, e), r, vus, c);
+  }
+}
+
+/** Partie fixe d'un motif : ses segments avant le premier qui contient un joker. */
+function prefixeFixe(motif) {
+  const s = motif.split('/'), i = s.findIndex((x) => /[*?[]/.test(x));
+  return s.slice(0, i).join('/') || '/';
 }
 
 /** Fichiers à lire pour la pièce de chemin absolu `c`, ou la raison du refus. Un motif (sans fichier de ce nom) : ses fichiers et ceux de ses dossiers. */
 export function fichiersDePiece(c) {
+  const r = { fichiers: [], ecartes: 0 };
+  const rien = (quoi) => r.ecartes ? `aucun fichier lisible par Read (${r.ecartes} écarté(s) : fichiers cachés ou binaires)` : quoi;
   try {
     if (/[*?[]/.test(c) && !existsSync(c)) {
-      const f = globSync(c).sort().flatMap((x) => fichiersSous(x));
-      return f.length ? { fichiers: f } : { raison: 'le motif ne désigne aucun fichier' };
+      const x = globSync(c).sort();
+      for (const m of x) fichiersSous(m, r, new Set(), dirname(m)); // ce que le motif trouve est filtré comme le contenu d'un dossier
+      if (!x.length) {
+        const d = prefixeFixe(c);
+        acces(d, () => existsSync(d) && accessSync(d, constants.R_OK | constants.X_OK), `${d} : %s) ; le motif ne peut rien y trouver : chmod u+rx ${d} ou retirer la pièce`);
+      }
+      return r.fichiers.length ? { fichiers: r.fichiers } : { raison: rien('le motif ne désigne aucun fichier') };
     }
     if (!statSync(c, { throwIfNoEntry: false })) return { raison: 'chemin introuvable' };
-    const f = fichiersSous(c);
-    return f.length ? { fichiers: f } : { raison: 'dossier vide' };
+    fichiersSous(c, r);
+    return r.fichiers.length ? { fichiers: r.fichiers } : { raison: rien('dossier vide') };
   } catch (e) {
     if (e instanceof Illisible) return { raison: e.message };
     throw e;
@@ -44,13 +86,17 @@ export function fichiersDePiece(c) {
 }
 
 /** Liste des fichiers que la session doit lire (sans doublon, dans l'ordre des pièces) ; lève sur la première pièce refusée, nommée telle que donnée,
- * et résolue (`resoudre` : chemin absolu de ce que la session lira) si elle diffère. */
+ * et résolue (`resoudre` : chemin absolu de ce que la session lira) si elle diffère, puis si le total dépasse BORNE_FICHIERS. */
 export function piecesALire(pieces, resoudre) {
-  const tous = [];
+  const tous = [], parPiece = [];
   for (const p of pieces) {
     const c = resoudre(p), r = fichiersDePiece(c);
     if (r.raison) throw new Error(`cadence run : pièce refusée : ${p}${c !== p ? ` (${c})` : ''} : ${r.raison} ; le hook de lecture attendrait une lecture impossible, rien n'est lancé`);
     for (const f of r.fichiers) if (!tous.includes(f)) tous.push(f);
+    parPiece.push(`${p} : ${r.fichiers.length}`);
+  }
+  if (tous.length > BORNE_FICHIERS) {
+    throw new Error(`cadence run : ${tous.length} fichiers à lire, plus que la borne de ${BORNE_FICHIERS} (${parPiece.join(', ')}) ; nommer les fichiers utiles, un sous-dossier ou un motif plus étroit, rien n'est lancé`);
   }
   return tous;
 }

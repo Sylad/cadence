@@ -6013,7 +6013,7 @@ lots:
     estimate: 0.5
     created: 2026-12-03
     started: 2026-12-03
-    review: { date: 2026-12-03, verdict: "non conforme (r2, 7643d847) — 13 constats r1 corrigés ; restent : relevé qui perd des appels (|| après redirection en échec, substitutions en calcul/heredoc/redirection, alias cadence raf classé jamais appelé) ; golden master aveugle au dossier parent des cas et au TMPDIR, noms Git échappés, normalisations trop larges (secondes, saut de ligne final, tags annotés, dates de commit)", commit: 7643d847c5d3ed58d0d8d468f76597bf63dafb02 }
+    review: { date: 2026-12-03, verdict: "non conforme (r3) : Claude 1 bloquant (dates git 2.43/2.53 → 5 rouges sur Big-Blue) ; Codex 4 bloquants faux zéros (option avant, branche sautée, heredoc, case) + 2 majeurs golden (contenus confondus, dossier commun) ; corrections tmp/lead/essai-codex/L1032-r3/corrections-L1032-r3.md", commit: 7f3fb431c8100c0b66b9cbbe30cb377ce3451462 }
   - id: L1033
     title: L1029 — b. Fichiers jetables et configuration périmée (docs/etudes/nettoyage-L1029.md §3)
     status: todo

@@ -1,0 +1,367 @@
+# Nettoyage et organisation des sources — inventaire mesuré et plan (L1029, D-54)
+
+Étude en lecture seule, au sha `6785c102` (3.0.0 + travaux en cours), le 03-12-2026. Aucun code, gabarit, agent ni
+test n'a changé. Ce document et ses scripts de mesure ([nettoyage-L1029/](nettoyage-L1029/)) sont le seul livrable.
+
+**Demande (D-54, 02-12, mot pour mot).** « j'aimerais que l'on prévoit aussi une tache de nettoyage, formatage,
+organisation du code, pour avoir une appli avec des sources propres, organisées, sans traces des échec précédents ».
+Précision du même jour : « je parlais pour cadence bien sur ». Lecture du lead : le code ne garde que ce qui sert. Les
+échecs restent racontés dans `docs/etudes`, plus dans les sources. Retirer une commande documentée casse le compte
+pro : c'est une version majeure annoncée.
+
+## Verdict
+
+- **`src/` n'est pas un reste mort de la V1.** `bin/cadence.js` envoie toutes les commandes à `dist/cli.js`
+  (`src/cli.ts`), sauf `run` qui va à `v2/dist/cli.js`. Sur 188 fichiers de `src/`, **187 sont atteints** depuis
+  `bin/`. Un seul, `src/doc-readers.ts` (124 lignes), n'est importé que par des tests. `v2/src` n'importe **aucun**
+  fichier de `src/` : les deux moitiés partagent 25 imports vers `scripts/*.mjs`.
+- **Le code mort est rare.** knip : 0 constat. jscpd : 0 bloc dupliqué au seuil de la porte, y compris sur `v2/src`.
+  Il reste 23 exports cités par les seuls tests, 3 exports cités par personne, 24 clés ESLint de variable, d'import
+  ou d'affectation inutiles, et 4 scripts de banc jetables.
+- **Les « traces des échecs » sont surtout dans les commentaires et les noms.** Le code compte 1 692 lignes de
+  commentaire qui citent un lot : 977 dans `src/`, 526 dans `v2/src` et 189 dans `scripts/`. Il reste 299 lignes
+  qui parlent de vagues ou d'`orchestrate`, 52 fichiers de test nommés `orchestrate-*` (5 189 lignes) et
+  269 tests nommés par un numéro de lot (`-lNNN`) au lieu de leur sujet.
+- **L'organisation est le vrai chantier.** `src/` met 133 fichiers à plat (21 `plan-*`, 8 `deliver-*`, 6 `perf-*`…).
+  `cadence run` tire tout le banc (`v2/src/bench`, `v2/src/sequence` : 25 fichiers, 3 653 lignes) par deux fichiers
+  seulement (`bench/bras.ts`, `bench/environnement.ts`, 273 lignes).
+- **Le formatage est déjà uniforme**, sauf la longueur des lignes. On compte 0 CRLF, 0 tabulation, 0 guillemet double
+  dans les imports et 0 fichier sans saut final. Il y a 1 348 lignes de plus de 160 colonnes dans `src/`, dont 545
+  lignes de commentaire seul.
+- **121 fichiers sont hors bornes** dans `qualite-baseline.json` (76 de `src/`). Les sous-lots ne visent pas ces
+  bornes : ils ne doivent pas les faire monter, et ils figent ce qui baisse.
+- **Le plan compte 8 sous-lots sans changement observable** (a à h). Le premier enregistre un golden master des
+  commandes documentées sur `main`. Chaque sous-lot suivant le rejoue. La sonde de faisabilité joue 44 commandes deux
+  fois : les sorties sont identiques, en 6,5 s.
+- **Aucun sous-lot ne retire de commande documentée.** La [section 4](#4-commandes-documentées-quun-sous-lot-retirerait)
+  liste ce qu'une 4.0.0 pourrait retirer. **Sylvain décide** ; ce sera annoncé au compte pro.
+
+## 1. Méthode et limites
+
+Toutes les mesures se rejouent depuis la racine du dépôt. Les scripts sont dans [nettoyage-L1029/](nettoyage-L1029/) :
+
+| Script | Ce qu'il mesure |
+|---|---|
+| `graphe.mjs` | graphe des imports statiques et dynamiques à chaîne littérale entre fichiers suivis par git ; `dist/` lu comme `src/`, `v2/dist/` comme `v2/src/` |
+| `v1.mjs` | pour `src/`, `v2/src/`, `scripts/` : fichiers atteints depuis `bin/cadence.js`, `bin/raf.js`, `v2/bin/cadence2.js`, ceux que seuls les tests atteignent, les autres (`DETAIL=1` les nomme) |
+| `v2run.mjs` | la part de `v2/src` que `cadence run` (`v2/src/run/cli.ts`) atteint |
+| `exports.mjs` | exports de `src/`, `v2/src/`, `scripts/` dont le nom (mot entier) n'apparaît que dans les tests, ou nulle part |
+| `commandes.sh` | mentions de chaque commande : commits, appelants du paquet, `v2/src`, pages de référence, plan |
+| `golden-sonde.sh` | sonde du golden master : 44 commandes jouées dans un dépôt-fixture figé |
+
+**Limite 1 : les commandes réellement appelées.** Le dépôt ne garde aucun journal d'usage. `.cadence/` ne suit que
+le plan, l'archive, la carte et les demandes. Les sessions des comptes perso et pro sont hors du dépôt, et cette étude
+n'avait pas le droit de lire hors du dépôt. La [section 2.3](#23-commandes-appelées) donne donc des **mentions**
+(commits, skills, hooks, code). Le sous-lot **a** ajoute le relevé des journaux, fait par le lead sur sa machine,
+avant toute décision de retrait.
+
+**Limite 2 : knip en mode production n'est pas configuré.** Aucune entrée de `knip.json` ne porte le suffixe `!`.
+Ainsi `npx knip --production` ne voit pas `src/doc-readers.ts`, que seuls des tests importent. Le graphe de `v1.mjs`
+comble ce manque.
+
+## 2. Inventaire
+
+### 2.1 Taille
+
+| Dossier | Fichiers de code | Lignes | Commande |
+|---|---|---|---|
+| `src/` | 188 (133 à la racine) | 28 249 | `node docs/etudes/nettoyage-L1029/v1.mjs` |
+| `v2/src/` | 48 | 6 148 | idem |
+| `scripts/` | 44 `.mjs` (+ 43 `.d.mts`, 2 `.sh`) | 8 528 | idem |
+| `test/` | 533 fichiers de code (562 suivis), 77 324 lignes | | `git ls-files test` |
+| `v2/test/` | 102 fichiers de code, 15 122 lignes | | `git ls-files v2/test` |
+| `docs/` | 294 fichiers | | `git ls-files docs \| wc -l` |
+
+Le dépôt suit 1 504 fichiers (`git ls-files | wc -l`) et compte 6 500 commits depuis le 28-09-2026.
+
+### 2.2 Code mort
+
+| Constat | Chiffre | Commande |
+|---|---|---|
+| knip (config de la porte) | 0 fichier, 0 export, 0 dépendance | `npx knip --reporter json` (5,0 s) |
+| knip production | 1 : `yaml` « inutilisé » dans `package.json` (faux : `v2` l'importe par son propre paquet) | `npx knip --production --include-entry-exports` |
+| `knip.json` périmé | l'entrée `src/orchestrate/*.ts` ne désigne plus rien (dossier supprimé par L855) | `git ls-files 'src/orchestrate*'` (vide) |
+| fichier de `src/` atteint par les seuls tests | 1 : `src/doc-readers.ts` (124 l.), lu par 4 tests L658/L672 | `DETAIL=1 node docs/etudes/nettoyage-L1029/v1.mjs` |
+| scripts que `bin/` n'atteint pas | 12. Onze sont des outils lancés à la main ou par `cadence.yaml`, la CI ou une doc (`qualite-fusion`, `mise-en-service`, `check-links`, `temps-d-un-lot`…), la douzième est `fumee/cadence2-aide.mjs` (`release.smoke`). Tous vivants. | idem, puis `git grep -l <nom>` |
+| exports cités par les seuls tests | 23 : `src/` 18, `v2/src` 2, `scripts/` 3. Exemples : `cost.ts:waveEuros`, `plan-commit.ts:commitMsgRefusal`, `bounds.ts:boundsText` | `DETAIL=1 node docs/etudes/nettoyage-L1029/exports.mjs` |
+| exports cités par personne | 3 : `commandes-du-brief.mjs:leverPourSpec`, `:cadenceHorsSpecCheck`, `lecture-cat.mjs:suiviCats` | idem |
+| clés ESLint « inutile » de la ligne de base | 24 occurrences : `no-unused-vars` 13 (10 fichiers) + `sonarjs/no-unused-vars` 6 + `sonarjs/unused-import` 4 + `no-dead-store` 1 | `grep -E 'unused\|dead-store' qualite-baseline.json` |
+| gains non figés | 13 mesures sous la ligne de base | `node scripts/qualite.mjs --contre main` |
+
+Ces constats sont des candidats. Un export « cité par les seuls tests » peut être une fonction gardée pour un test
+de règle. Le sous-lot **c** tranche chaque cas.
+
+### 2.3 Commandes appelées
+
+Mentions par commande (`bash docs/etudes/nettoyage-L1029/commandes.sh`). « appelants » compte les skills, agents,
+hooks, gabarits, le mod et la CI, c'est-à-dire ce qui appelle la commande chez le compte pro sans qu'il la tape.
+
+| Commande | commits | appelants | v2/src | docs | plan |
+|---|---|---|---|---|---|
+| run | 195 | 81 | 93 | 267 | 126 |
+| done / deliver / lead / ux / session | 59 / 29 / 26 / 15 / 4 | 27 / 35 / 60 / 25 / 22 | 1 / 1 / 1 / 0 / 2 | 87 / 63 / 65 / 36 / 45 | 28 / 18 / 11 / 3 / 3 |
+| check / spec / add / start / review | 60 / 43 / 31 / 25 / 25 | 3 / 6 / 9 / 8 / 13 | 0 / 2 / 3 / 11 / 4 | 78 / 57 / 78 / 31 / 47 | 3 / 4 / 20 / 11 / 15 |
+| perf / release / migrate / ref / show / now | 34 / 34 / 31 / 23 / 20 / 16 | 15 / 3 / 0 / 14 / 10 / 2 | 0 / 7 / 0 / 6 / 6 / 0 | 37 / 35 / 20 / 72 / 24 / 25 | 21 / 18 / 3 / 2 / 3 / 4 |
+| move / ignore / commits / hook / suivant / verify | 12 / 11 / 12 / 15 / 14 / 13 | 27 / 0 / 3 / 2 / 1 / 9 | 0 / 20 / 3 / 1 / 8 / 0 | 3 / 5 / 22 / 15 / 17 / 44 | 9 / 5 / 4 / 2 / 4 / 8 |
+| **peu mentionnées** : did, title, uses, plan, import, public, apres, visible, export, quickwins, eval, skills, sondes, vitesse, claude-hook | 1 à 3 | 0, sauf `claude-hook` (4, `hooks/hooks.json`) et `sondes` (3) | 0 à 6 | 2 à 15 | 0 à 2 |
+
+`cadence orchestrate` reste mentionné dans 2 lignes de `skills/lead/SKILL.md` (le récit du retrait) et dans
+33 lignes de doc. La commande ne fait plus que répondre code 2 en nommant `cadence run` (`src/cli.ts:151`).
+
+**Ce qui manque** : le relevé des appels réels dans les journaux des sessions Claude Code des deux comptes
+(`~/.claude/projects/*/*.jsonl`, commandes Bash qui commencent par `cadence` ou `raf`). Il est à faire par le lead,
+sur sa machine (sous-lot **a**). Sans lui, aucune commande « peu mentionnée » ne doit être retirée.
+
+### 2.4 Ce qui reste de la V1 face à `v2/src`
+
+| Constat | Chiffre | Commande |
+|---|---|---|
+| fichiers de `src/` atteints depuis `bin/` | 187 / 188 (28 125 l. sur 28 249) | `node docs/etudes/nettoyage-L1029/v1.mjs` |
+| imports de `v2/src` vers `src/` | 0 | `grep -rnE "from '(\.\./)+src/" v2/src` |
+| imports de `v2/src` vers `scripts/` | 25 (pont commun : porte, plafond, verdicts, rejeu) | `grep -rn "scripts/" v2/src \| grep import` |
+| fichiers de `v2/src` que `cadence run` atteint | 47 / 47 hors `cli.ts`, dont tout le banc : 25 fichiers de `bench/` et `sequence/`, 3 653 l. | `node docs/etudes/nettoyage-L1029/v2run.mjs` |
+| par où run tire le banc | `run/run.ts` → `bench/bras.ts` (`creerExecuteur`, `argsClaude`…) et `bench/environnement.ts` ; `run/cli.ts`, `run/aiguillage.ts` → types de `bench/bras.ts` | `git grep -n "from '../bench/" v2/src/run` |
+| `v2/bin/cadence2.js` (banc, séquence) | hors de `files` de `package.json` : outil du dépôt, non publié | `package.json` |
+| lignes qui parlent de vagues ou d'orchestrate | `src/` 201, `v2/src` 20, `scripts/` 78 ; `src/cli.ts` 20, `porte-config.ts` 11, `lead.ts` 11, `plan-commit.ts` 10 | `git grep -ciE 'orchestrat\|vague' -- src` |
+| compatibilité encore lue | clé `orchestrate:` lue avec avertissement (`porte-config.ts`, `migrate-lecteurs-porte.ts`) ; plan hérité `docs/plan/raf.yaml` ; dossier partagé des sessions `~/.cadence/orchestrate/` (`slots/`, `holds/`, `waiters/`, `hud-context/`, `hud-quota.json`, [config.md](../config.md)) | `git grep -n "orchestrate" -- src/porte-config.ts src/migrate*.ts src/hud-context.ts` |
+| tests nommés `orchestrate-*` | 52 fichiers, 5 189 lignes : ils testent du code vivant (`session-claude/snapshot.ts`…) sous l'ancien nom | `git ls-files test \| grep -i orchestr` |
+| fiches `docs/specs/orchestrate-*` | 3 (historique de spécification) | `git ls-files docs/specs \| grep orchestr` |
+
+La V1 au sens de « code qui ne sert plus » est déjà partie avec L850-L856 (`src/orchestrate/` supprimé, 11 404
+lignes de déclarations, [retrait-vagues.md](retrait-vagues.md)). Ce qui reste, ce sont ses **traces** : des noms, des
+commentaires, des alias de compatibilité et des tests au nom de la vague.
+
+### 2.5 Doublons
+
+| Constat | Chiffre | Commande |
+|---|---|---|
+| jscpd, seuil de la porte (8 l., 70 jetons), `src scripts bin` **et `v2/src`** | 0 bloc sur 281 sources, 42 691 lignes | `npx jscpd src scripts bin v2/src v2/bin --format typescript,javascript --min-lines 8 --min-tokens 70 --ignore '**/*.test.ts,**/*.d.mts' --reporters json --output <dossier>` |
+| jscpd, seuil bas (5 l., 50 jetons) | 3 blocs, 20 lignes (`bin`↔`bin` 7, `scripts`↔`scripts` 6, `src`↔`src` 10) | même commande, `--min-lines 5 --min-tokens 50` |
+| `.jscpd.json` | ne couvre pas `v2/src` (`"path": ["src", "scripts", "bin"]`) | `cat .jscpd.json` |
+| exports homonymes `src`↔`v2/src`, `src`↔`scripts` | 2 et 3 (`identite`, `run`, `CAUSES`, `agreger`, `rendre`) : des noms génériques, pas des copies | `git grep -hoE "export (async )?(function\|const\|class) \w+"` par dossier, puis `comm -12` |
+
+Il n'y a pas de doublon de code à retirer. Les doublons qu'on trouve sont **de notion** : `docs-ok`, `docs_ok` et
+`docsOk` pour la même clé, `express`, `light` et `small` pour le seuil de `quickwins` ([stabilite.md](../stabilite.md)).
+Ils touchent une surface documentée (section 4).
+
+### 2.6 Fichiers hors bornes (`qualite-baseline.json`)
+
+`node -e` sur `qualite-baseline.json` : 629 clés, **121 fichiers** (src 76, v2/src 21, scripts 16, plugins 7, test 1).
+
+| Règle | Fichiers | Dépassements | Somme mesurée |
+|---|---|---|---|
+| `complexity` | 67 | 97 | 2 671 |
+| `sonarjs/cognitive-complexity` | 64 | 98 | 3 190 |
+| `sonarjs/super-linear-regex` | 42 | 73 | 73 |
+| `max-params` | 16 | 21 | 141 |
+| `max-lines-per-function` | 8 | 13 | 2 602 |
+| `max-lines` | 5 | 5 | 3 246 (`src/perf.ts` 757, `src/plan.ts` 718, `src/deliver.ts` 469, `v2/src/run/run.ts` 430, `plugins/cadence-hud/hooks/register.tsx` 872) |
+
+Complexité cumulée (cyclomatique + cognitive) par dossier : `src/` 1 687 + 2 174, `v2/src` 706 + 724, `scripts/`
+36 + 61, `plugins/` 242 + 231. Fichiers les plus lourds : `src/spec.ts` 705, `register.tsx` 281,
+`v2/src/bench/cli.ts` 218, `src/deliver.ts` 207, `v2/src/run/run.ts` 200, `src/plan.ts` 180.
+
+Ramener ces fichiers sous les bornes, c'est réécrire des fonctions. Ce n'est pas du nettoyage sans changement
+observable, et chacun de ces fichiers est un lot à lui seul. Ce plan s'interdit de les faire monter, fige ce qui baisse,
+et laisse leur découpe à des lots dédiés, ouverts quand un lot de fonction y passe.
+
+### 2.7 Formatage
+
+Aucun formateur n'est configuré : ni Prettier, ni Biome, ni dprint, ni EditorConfig. Mesure par dossier (une boucle
+`grep`/`awk` sur `git ls-files <dossier>`, fichiers `.ts .tsx .mjs .js .mts`) :
+
+| Dossier | CRLF | tabulation en tête | espaces en fin | sans saut final | `from "…"` | lignes > 160 col. | > 200 col. |
+|---|---|---|---|---|---|---|---|
+| `src/` | 0 | 0 | 0 | 0 | 0 | 1 348 | 473 |
+| `v2/src/` | 0 | 0 | 0 | 0 | 0 | 630 | 186 |
+| `scripts/` | 0 | 0 | 0 | 0 | 0 | 388 | 111 |
+| `test/` | 0 | 0 | 1 fichier | 0 | 0 | 2 006 | 594 |
+| `v2/test/` | 0 | 0 | 0 | 0 | 0 | 1 019 | 193 |
+| `plugins/` | 0 | 0 | 0 | 0 | 0 | 499 | 134 |
+
+Dans `src/`, les lignes de plus de 160 colonnes se répartissent en 545 lignes de commentaire seul, 16 lignes de code
+avec un commentaire en fin et 787 lignes de code, surtout des messages et l'aide. La plus longue fait 947 colonnes
+(`src/cli.ts`, le texte de `HELP`). Le seul écart de format est donc la longueur. Reformater les 1 504 fichiers d'un
+coup produirait un diff qui entre en conflit avec chaque lot en cours, pour un gain de lecture faible. Le sous-lot
+**h** se limite à empêcher la longueur de croître et à replier les commentaires que les sous-lots touchent déjà.
+
+### 2.8 Fichiers jetables suivis par git
+
+| Fichier | Lignes | Dernier commit | Cité par | Verdict |
+|---|---|---|---|---|
+| `tmp/` | — | — | — | absent (`git ls-files \| grep tmp/` vide) |
+| `v2/scripts/migrer-bancs-essai.sh` | 63 | 08-11 | un plan de `docs/superpowers` | migration ponctuelle des bancs de l'essai du 07-11 (chemin `~/projects/developpeur/tmp/essai`) : jetable |
+| `v2/scripts/micro-banc.mjs` | 85 | 11-11 | personne | essai du 09-11 : jetable |
+| `v2/scripts/banc-parallele.sh` + `banc-parallele-bilan.py` | 38 + 35 | 09-11 | l'un l'autre | « banc rapide » du 09-11, remplacé par `banc-mini-blue.sh` : jetable |
+| `v2/scripts/banc-mini-blue*.{sh,ps1}`, `v2/systeme/*` | 505 | | tests L901, L941, L985, `scripts/suivi-lead.mjs` | vivant |
+| `docs/perf/ventilation.py` | 471 | 24-10 | `test/ventilation-plan.test.ts` | vivant (testé) |
+| `test/sondes-essais-r3-l778.ts` | | 18-11 | `test/sondes-interaction-l778.test.ts` | vivant (assistant de test) |
+| `docs/superpowers/` | 16 fichiers, 296 Ko | | plans et conceptions d'octobre-novembre | récit d'un ancien procédé : à ranger dans `docs/etudes/` |
+
+Commandes : `git ls-files | grep -iE '(^\|/)(tmp\|temp\|scratch\|old\|backup)(/\|$)\|\.(bak\|orig\|log\|tmp)$\|essai\|brouillon\|draft\|wip'`,
+puis `git grep -l <nom>` et `git log -1 -- <fichier>` pour chaque candidat.
+
+### 2.9 Organisation
+
+| Constat | Chiffre | Commande |
+|---|---|---|
+| fichiers à la racine de `src/` | 133 ; groupes par préfixe : `plan-` 21, `deliver-` 8, `perf-` 6, `verify-` 4, `release-` 4, `push-` 3, `news-` 3, `migrate-` 3, `corrections-` 3 | `ls src/*.ts \| sed -E 's/-.*//' \| sort \| uniq -c` |
+| tests nommés par lot (`-lNNN`) | 269 sur 593 | `git ls-files test \| grep -cE '\-l[0-9]+'` |
+| aide par commande | 19 des 25 outils répondent à `--help` par l'aide générale (même empreinte md5 que `cadence --help`) ; 4 refusent `--help` (`analyse`, `sondes`, `vitesse`, `orchestrate`, code 2) | sonde `golden-sonde.sh`, `md5sum aide-*.o` |
+| `v2/` paquet imbriqué | son propre `package.json` (privé), lockfile, `tsconfig.json`, `vitest.config.ts` | `ls v2` |
+
+### 2.10 Durée de la porte (mesure « avant »)
+
+Machine du lead, 20 cœurs, charge 0,55 au départ, le 03-12 à 09 h 04.
+
+| Étape | Durée | Résultat |
+|---|---|---|
+| `npx tsc --noEmit` | 7,3 s | code 0 |
+| `node scripts/qualite.mjs --contre main` | 19,3 s | « rien n'empire (625 mesures sous la ligne de base) », 13 mesures baissées |
+| `npx vitest run` | 306,7 s (RSS max 938 Mo) | 593 fichiers, 8 085 passés, 1 échec attendu, 10 sautés |
+
+## 3. Plan de sous-lots
+
+### 3.1 Règles communes
+
+- **Aucun changement observable.** Les sorties, codes de retour, fichiers écrits et clés lues restent identiques. Le
+  golden master (sous-lot **a**) le prouve sur les commandes documentées, et la suite complète le prouve sur le reste.
+- **Mesure avant/après** dans le message de commit et le fragment `changelog.d/` éventuel : fichiers et lignes
+  (`v1.mjs`), complexité (clés `|total` de `qualite-baseline.json`), durée de la porte (les trois étapes de 2.10, à
+  charge comparable), plus la mesure propre au sous-lot.
+- **Preuve de non-régression** : `npx tsc --noEmit && node scripts/qualite.mjs --contre main` vert (un fichier
+  déplacé passe par `--migrer`), `npx vitest run` vert, golden master rejoué sans écart.
+- **Les échecs restent racontés.** Un commentaire qui raconte un échec part dans le document de `docs/etudes/` (ou de
+  `docs/mesures/`) qui le raconte déjà. S'il n'en existe pas, on ajoute une ligne à
+  [nettoyage-L1029.md](nettoyage-L1029.md#5-leçons-déplacées-du-code). Aucun fichier de `docs/etudes` n'est supprimé.
+- **Un sous-lot par semaine de travail parallèle au plus** : a, b, c et d touchent peu de fichiers ; e et f touchent
+  beaucoup de fichiers et se lancent quand aucun run n'est en cours sur `src/`.
+
+### 3.2 Les sous-lots, dans l'ordre
+
+**a. Golden master des commandes documentées, et relevé des appels réels (0,5 j).**
+`test/golden/` + `scripts/golden-master.mjs --enregistrer | --rejouer`, construit sur la sonde `golden-sonde.sh`. On
+le joue dans un dépôt-fixture neuf avec `HOME`, `TZ=UTC`, `LANG`, `RAF_TODAY` et les dates git figés, et on
+normalise les chemins, SHA et durées. Il couvre :
+(1) `--help` et l'erreur d'usage de chacune des 68 commandes et sous-commandes citées par README et `docs/*.md`
+(`grep -ohE '\`(cadence|raf) [a-z-]+( [a-z-]+)?' README.md docs/*.md`) ;
+(2) les commandes de lecture sur un plan-fixture : `show`, `list`, `check`, `now`, `gantt`, `export`, `events`,
+`commits`, `quickwins`, `news list|check`, `spec check`, `ref check` ;
+(3) les écritures (`add`, `start`, `done`, `drop`, `note`, `move`, `archive`, `ignore`, `docs-ok`, `estimate`,
+`title`, `public`, `visible`, `screen`, `spec on|off`, `demande new`, `config set`, `migrate`) : sortie, plan écrit,
+commits créés ;
+(4) `--dry-run` quand il existe (`release`, `import`).
+`run`, `deliver`, `verify --gate`, `vitesse`, `sondes`, `eval` et `ref corpus` exigent Claude, le réseau, un
+navigateur ou une CI. Pour eux, le golden master couvre l'aide et les refus d'usage, et leurs tests actuels couvrent
+le reste.
+Le golden master est enregistré **sur `main`, avant tout autre sous-lot**, puis rejoué par un test de la suite.
+Le lead fait en plus le relevé des appels réels dans les journaux des deux comptes, hors dépôt, et l'écrit dans
+`docs/mesures/`.
+*Avant/après* : 0 → N commandes couvertes ; durée du test (sonde : 44 commandes en 6,5 s).
+*Preuve* : deux enregistrements successifs identiques (sonde : 44/44, `diff -rq` vide).
+
+**b. Fichiers jetables et configuration périmée (0,25 j).**
+Supprimer `v2/scripts/migrer-bancs-essai.sh`, `micro-banc.mjs`, `banc-parallele.sh` et `banc-parallele-bilan.py`
+(221 lignes). Leur histoire est déjà dans `docs/v2/` et `docs/superpowers/`. Retirer de `knip.json` l'entrée
+`src/orchestrate/*.ts`. Déclarer les entrées de production (suffixe `!`) pour que `knip --production` voie le code
+que seuls les tests atteignent. Ajouter `v2/src` à `.jscpd.json` (0 bloc aujourd'hui : rien ne monte).
+Déplacer `docs/superpowers/` vers `docs/etudes/superpowers/`, liens réécrits.
+*Avant/après* : fichiers suivis −4 ; constats de `knip --production` 1 → la vraie liste (≥ 1 :
+`doc-readers.ts`).
+*Preuve* : golden master, suite, `node scripts/check-links.mjs`.
+
+**c. Code mort réel (0,5 j).**
+Déplacer `src/doc-readers.ts` vers `test/` (c'est un assistant de test). Traiter un par un les 23 exports cités par
+les seuls tests : soit on garde la fonction en interne et on teste par l'appelant, soit on la retire avec son test
+quand elle n'a pas d'appelant de production (`waveEuros`, par exemple). Retirer les 3 exports cités par personne et
+les 24 occurrences ESLint de variable, d'import ou d'affectation inutiles. Figer les 13 gains (`npm run qualite:cliquet`).
+*Avant/après* : exports « tests seuls » 23 → 0, « personne » 3 → 0, clés `unused|dead-store` 24 → 0, `src/` 188 → 187
+fichiers.
+*Preuve* : golden master, suite ; `exports.mjs` et `v1.mjs` rejoués.
+
+**d. Traces des vagues dans les noms (0,5 j).**
+Renommer les 52 tests `orchestrate-*` d'après leur sujet. `git mv` garde l'historique. On met à jour `bounds[].tests`
+de `cadence.yaml` et les tests qui citent un nom de fichier de test. Renommer les identifiants internes qui disent
+« vague » ou « orchestrate » sans être lus de l'extérieur (`waveEuros` s'il reste, champs internes). On ne touche
+**pas** à la clé `orchestrate:`, au plan `docs/plan/raf.yaml`, au dossier `~/.cadence/orchestrate/` (partagé
+par les sessions et le mod `cadence-hud`) ni au message de `cadence orchestrate` : tous les quatre sont observables (section 4).
+*Avant/après* : `git ls-files test | grep -ci orchestr` 52 → 0 ; lignes `orchestrat|vague` de `src/` 201 → le seul
+code de compatibilité (cible ≤ 40).
+*Preuve* : golden master, suite ; `cadence.yaml` relu par `raf check` dans un clone.
+
+**e. Commentaires : garder le pourquoi, retirer le récit (1 j, en deux passes `src/` puis `v2/src` + `scripts/`).**
+Les 1 692 lignes de commentaire qui citent un lot racontent souvent ce qui a échoué avant la version actuelle. On
+garde la règle et sa raison (« délai 30 s : un test lance des dépôts git »), sans la date ni le récit. Le récit part
+dans l'étude ou la mesure qui le raconte déjà, citée par son lot. On ne touche à aucune ligne de code. Un diff qui
+contient autre chose que des commentaires est refusé : `git diff -w` filtré sur les commentaires doit être vide.
+*Avant/après* : commentaires citant un lot 977 / 526 / 189 → mesuré ; lignes de commentaire de plus de 160 colonnes
+545 → 0 dans les fichiers touchés ; lignes de `src/` 28 249 → mesuré.
+*Risque* : des tests lisent du texte source (garde des directives, citations de pages). Les jouer avant.
+*Preuve* : `tsc` (le JS émis doit rester identique : comparer `dist/` avant/après, sans les commentaires), suite,
+golden master.
+
+**f. Organisation de `src/` en dossiers (1 j).**
+Regrouper les 133 fichiers de la racine par domaine, en commençant par les préfixes déjà nets : `src/plan/` (21),
+`src/deliver/` (8), `src/perf/` (6), `src/release/` (4), `src/verify/` (4), `src/news/`, `src/migrate/`,
+`src/corrections/`, `src/push/`. `git mv` et imports réécrits, sans changer de contenu. La base de qualité est migrée
+par `node scripts/qualite.mjs --migrer --contre main`. `files` de `package.json` publie `dist`, qui suit
+automatiquement.
+*Avant/après* : fichiers à la racine de `src/` 133 → ≤ 45 ; durée de `tsc` 7,3 s (attendue égale).
+*Preuve* : golden master, suite, `npm pack` puis `cadence --help` installé (fumée `release.smoke`).
+
+**g. `cadence run` sans le banc (0,5 j).**
+Sortir de `v2/src/bench/` ce que `run` utilise vraiment, à savoir le lancement d'une session Claude (`bras.ts` :
+`creerExecuteur`, `argsClaude`, `libererReglages`, `lire`, `OUTILS_INTERDITS` ; `environnement.ts` : `ajouterSession`,
+`claudeVide`), et le mettre dans `v2/src/session/`. Le banc importe alors ce module, et non plus l'inverse.
+*Avant/après* : fichiers de `v2/src` que `run/cli.ts` atteint 47 → ≈ 22 (`v2run.mjs`) ; complexité de `bench/cli.ts`
+inchangée.
+*Preuve* : golden master (aide et refus de `cadence run`), suite `v2/test`, une fumée `run-leger.sh`.
+
+**h. Longueur des lignes sous cliquet (0,25 j).**
+Ajouter à `eslint.config.mjs` une règle `max-len` de 160 colonnes qui ignore chaînes, gabarits, URL et
+commentaires (ces derniers sont traités en **e**). L'existant entre dans la ligne de base (787 lignes de code dans
+`src/`), et le cliquet empêche d'en ajouter. Aucun reformatage de masse, aucun formateur ajouté : le reste du format
+est déjà uniforme (2.7).
+*Avant/après* : clés `max-len` 0 → leur mesure, puis seulement à la baisse.
+*Preuve* : `node scripts/qualite.mjs --contre main` (lot de config, `docs/qualite.md`), suite.
+
+**Pas proposé.** On ne renomme pas les 269 tests `-lNNN` : le numéro renvoie au lot qui porte la règle, et
+`bounds[].tests` les cite par nom. Le renommage coûte beaucoup pour un gain faible. On ne découpe pas non plus les
+121 fichiers hors bornes : ce sont des réécritures (voir 2.6). On ne réécrit pas l'aide par commande : c'est un
+changement visible, à faire dans un lot de fonction.
+
+### 3.3 Commandes `raf add`
+
+La session de cette étude n'avait pas le droit de lancer `raf`. Le lead ajoute les sous-lots tels quels :
+
+```sh
+raf add "L1029 — a. Golden master des commandes documentées (aide, refus, lectures, écritures sur un dépôt-fixture figé), enregistré sur main avant tout autre sous-lot ; relevé des appels réels dans les journaux des deux comptes (docs/etudes/nettoyage-L1029.md §3.2 a)" --estimate 0.5
+raf add "L1029 — b. Fichiers jetables et config périmée : 4 scripts de banc d'essai, entrée src/orchestrate de knip.json, knip --production configuré, v2/src dans .jscpd.json, docs/superpowers rangé dans docs/etudes (§3.2 b)" --estimate 0.25
+raf add "L1029 — c. Code mort réel : doc-readers.ts vers test/, 23 exports cités par les seuls tests, 3 par personne, 24 variables/imports inutiles, 13 gains figés (§3.2 c)" --estimate 0.5
+raf add "L1029 — d. Traces des vagues dans les noms : 52 tests orchestrate-* renommés d'après leur sujet, identifiants internes « vague » ; compatibilité observable intacte (§3.2 d)" --estimate 0.5
+raf add "L1029 — e. Commentaires : garder le pourquoi, le récit des échecs part dans docs/etudes ; diff de commentaires seulement, JS émis identique (§3.2 e)" --estimate 1
+raf add "L1029 — f. src/ rangé par domaine (plan, deliver, perf, release, verify…) : 133 fichiers à la racine → ≤ 45, git mv et qualite --migrer (§3.2 f)" --estimate 1
+raf add "L1029 — g. cadence run sans le banc : lancement de session sorti de v2/src/bench vers v2/src/session, run n'atteint plus le banc (§3.2 g)" --estimate 0.5
+raf add "L1029 — h. Longueur des lignes de code sous cliquet (max-len 160 hors chaînes et commentaires), sans reformatage de masse (§3.2 h)" --estimate 0.25
+```
+
+## 4. Commandes documentées qu'un sous-lot retirerait
+
+**Aucune dans les sous-lots a à h.** Les surfaces suivantes sont des traces des échecs passés. Les retirer est
+observable, donc ce serait une **4.0.0 annoncée au compte pro**. **Décision de Sylvain**, après le relevé des appels
+réels du sous-lot a :
+
+| Surface | Où elle est documentée | Ce que le retrait change | Avis |
+|---|---|---|---|
+| `cadence orchestrate` (ne fait plus que répondre code 2 en nommant `cadence run`) | [stabilite.md](../stabilite.md), [raf.md](../raf.md), [overview.md](../overview.md), [quickstart.md](../quickstart.md), skill `lead` | « outil inconnu » au lieu du message de remplacement ; le code 2 reste | à retirer en 4.0.0 |
+| la clé `orchestrate:` de `cadence.yaml`, lue avec avertissement | [stabilite.md](../stabilite.md), [config.md](../config.md), [quickstart.md](../quickstart.md) | un dépôt non migré perd sa porte ; `cadence migrate` doit être passé avant | à retirer en 4.0.0, après le relevé des dépôts du compte pro encore en `orchestrate:` |
+| le plan hérité `docs/plan/raf.yaml` | [stabilite.md](../stabilite.md), [raf.md](../raf.md) | un dépôt non migré ne trouve plus son plan | même condition |
+| `docs-ok` / `docs_ok` / `docsOk` ; `express` / `light` / `small` de `quickwins` | [stabilite.md](../stabilite.md) (expérimental) | un seul nom lu | mineure selon stabilite.md, mais à annoncer avec le reste |
+| commandes peu mentionnées : `did`, `title`, `uses`, `plan`, `import`, `public`, `visible`, `export`, `quickwins` | [raf.md](../raf.md) | la commande disparaît | **ne pas retirer** sans relevé des appels réels ; `export` et `import` ont un contrat de schéma |
+| le dossier `~/.cadence/orchestrate/` (créneaux, attentes, contexte et quota publiés par le mod `cadence-hud`) | [config.md](../config.md), [cadence-hud.md](../cadence-hud.md) | la CLI et le mod doivent changer ensemble ; `CADENCE_HOME` le remplace déjà | à renommer avec repli sur l'ancien dossier, dans une version du mod |
+
+## 5. Leçons déplacées du code
+
+Cette section est vide pour l'instant. Les sous-lots **d** et **e** y ajoutent une ligne par récit d'échec retiré
+d'un commentaire, quand aucune étude ni mesure ne le raconte déjà. La ligne donne le lot, la leçon, et le fichier où
+le commentaire vivait.

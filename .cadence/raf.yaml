@@ -6028,12 +6028,13 @@ lots:
     finished: 2026-12-03
   - id: L1034
     title: L1029 — c. Code mort réel (docs/etudes/nettoyage-L1029.md §3)
-    status: doing
+    status: done
     estimate: 0.5
     after: [ L1032 ]
     created: 2026-12-03
     started: 2026-12-03
     review: { date: 2026-12-03, verdict: "conforme (2e passe 3616607d) — lead : releasing.md dit ce que fait le code (conflit rendu à la session, geste écrit dans changelog.d/README.md), chiffres du §8 ceux de la base livrée, test nettoyage-l1034-docs ; 1re passe : revues Claude (1 majeur doc) et Codex (2 mineurs) toutes deux traitées ; porte verte sur 5761b8e8 (descendant)", commit: 3616607d29c254f337519fb2d81d647fbb247da8 }
+    finished: 2026-12-03
   - id: L1035
     title: L1029 — d. Traces des vagues dans les noms (docs/etudes/nettoyage-L1029.md §3)
     status: todo

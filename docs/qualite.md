@@ -116,8 +116,12 @@ anything, and the ratchet closes them:
   exempt itself, not even in an earlier commit of its own. When the range also holds other lots, a code file that a config lot
   touched and then put back as it was (its content before its first commit equals the one after its last) is not counted, even if
   another lot changed that file in the range; and what each run of consecutive config-lot commits raised in the baseline (its last
-  commit's baseline minus the one before its first, key by key) is credited to the start, its gate having checked it against the
-  exact measure. Any other rise, a code lot's included, stays refused. Without `--plage` (the gates) none of this applies: the plan is
+  commit's baseline minus the one before its first, key by key) is credited to the start, but only if each credited key equals the
+  exact measure of that last commit's tree (the rule L824 of its gate, replayed by the CI: the commit is checked out in a throwaway
+  worktree with the tools of the pushed tip, about 20 s per run that raises the baseline). A baseline raised by hand in a config lot's
+  commit, with no code or rule behind it, is refused, the key named `base → measure`; a measure that cannot be taken exits with code 2,
+  never a credit. A tool upgrade later in the range can make that old measure differ: the run is then refused, write its baseline again
+  in the lot that upgrades the tool. Any other rise, a code lot's included, stays refused. Without `--plage` (the gates) none of this applies: the plan is
   read at the start only, and a code commit in the range closes the way to a rise (L824).
   **The lot is judged on its net diff** (L826): a file counts only if it still differs from the start (`git diff` from the
   merge-base, plus new untracked files). A commit that puts a doc or code file back as it was at the start (a revert, a

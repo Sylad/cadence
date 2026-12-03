@@ -1,7 +1,9 @@
 // La règle des lots « config: true » (L586), commune aux cliquets de scripts/qualite.mjs et de scripts/analyse.mjs (L801) : un seuil, une exclusion ou
 // l'identité d'un outil ne se change pas dans un lot jugé par eux ; seul un lot que le plan du départ déclare `config: true` le peut, et il ne touche alors
 // que les configs. Chaque cliquet dit ce qu'il juge par un `jeu` (configChangee) ; la lecture du plan, des commits et des fichiers est ici, une seule fois.
-import { existsSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 // Les plans que cadence lit par défaut (un plan tenu par un autre outil, `plan:` de cadence.yaml, n'est pas cherché : le lot n'y est pas de config).
@@ -146,22 +148,34 @@ export function lotDeConfigQuiMonte(ref, baseline) {
 /**
  * L1051 : ce que les lots de config d'une plage mêlée (la CI juge une plage poussée, lots de code compris) ont monté dans la base `baseline`. Chaque suite
  * de commits consécutifs de lots `config: true` (hors commits de plan) est un passage : sa hausse, clé par clé, est la base de son dernier commit moins celle
- * d'avant son premier. La porte de ce lot l'a jugée (base à la mesure EXACTE de son sommet, L824) ; la CI ne remesure pas l'arbre de chaque commit et la
- * reprend telle quelle. Rend `{ depart, avant }` : la base du départ créditée de ces hausses, et les commits d'avant chaque passage (un fichier qui y était
- * « existait » pour la hausse que le passage lui donne). Null quand rien ne monte ainsi, ou quand la plage n'est pas mêlée (lotDeConfigQuiMonte la juge).
+ * d'avant son premier. Rend `{ depart, avant, ecarts }` : la base du départ créditée de ces hausses, les commits d'avant chaque passage (un fichier qui y
+ * était « existait » pour la hausse que le passage lui donne), et les clés créditées dont la base n'est pas la mesure EXACTE de l'arbre au sommet du passage
+ * (r2, règle L824 de la porte du lot : la CI la rejoue, `ref.mesureA` mesure l'arbre de ce commit ; une hausse écrite à la main sans code ne passe plus).
+ * Sans `ref.mesureA`, ou si la mesure échoue, l'erreur remonte (code 2) : une hausse jamais vérifiée n'est jamais créditée. Null quand rien ne monte ainsi,
+ * ou quand la plage n'est pas mêlée (lotDeConfigQuiMonte la juge).
  */
 export function haussesDeConfig(ref, baseline) {
   if (!ref?.plage || !ref.base || ref.lotConfig || !ref.contenuA || lotDeConfigQuiMonte(ref, baseline)) return null;
   const depart = { ...ref.base };
   const avant = [];
+  const ecarts = [];
   for (const passage of passagesDeConfig(ref).filter((p) => p.some((c) => c.fichiers.includes(baseline)))) {
     const a = baseA(ref, `${passage[0].sha}^`, baseline);
-    const b = baseA(ref, passage.at(-1).sha, baseline);
-    for (const [cle, n] of Object.entries(b)) depart[cle] = (depart[cle] ?? 0) + Math.max(0, n - (a[cle] ?? 0));
+    const sommet = passage.at(-1).sha;
+    const b = baseA(ref, sommet, baseline);
+    const creditees = Object.keys(b).filter((cle) => b[cle] > (a[cle] ?? 0));
+    for (const cle of creditees) depart[cle] = (depart[cle] ?? 0) + b[cle] - (a[cle] ?? 0);
     avant.push(`${passage[0].sha}^`);
+    if (!creditees.length) continue;
+    if (!ref.mesureA) throw new Error(`${baseline} : la hausse du lot de config ${lotsDuPassage(passage)} (${sommet.slice(0, 7)}) ne peut pas être comparée à la mesure de son sommet (aucun moyen de mesurer un commit) : elle n'est pas créditée.`);
+    const mesure = ref.mesureA(sommet);
+    const note = `lot de config ${lotsDuPassage(passage)} (${sommet.slice(0, 7)})`;
+    ecarts.push(...ecartsALaMesure(Object.fromEntries(creditees.map((c) => [c, b[c]])), Object.fromEntries(creditees.map((c) => [c, mesure[c]]).filter(([, n]) => n !== undefined))).map((e) => ({ ...e, note })));
   }
-  return avant.length ? { depart, avant } : null;
+  return avant.length ? { depart, avant, ecarts } : null;
 }
+
+const lotsDuPassage = (passage) => [...new Set(passage.flatMap(lotsCites))].join(', ');
 
 // la base au commit `commit` ({} si elle n'y est pas ou ne se lit pas)
 function baseA(ref, commit, baseline) {
@@ -184,3 +198,23 @@ function passagesDeConfig(ref) {
 /** Les clés où la base diffère de la mesure (présente d'un seul côté, ou d'une autre valeur) : vide quand la base EST la mesure, clé par clé. */
 export const ecartsALaMesure = (base, mesure) => [...new Set([...Object.keys(base), ...Object.keys(mesure)])].sort()
   .filter((cle) => base[cle] !== mesure[cle]).map((cle) => ({ cle, avant: base[cle] ?? 'absente', apres: mesure[cle] ?? 'absente' }));
+
+/**
+ * La mesure de l'arbre du commit `commit` (L1051 r2) : un worktree jetable détaché sur ce commit, les outils de `racine` (son node_modules, lien symbolique),
+ * puis `mesurer` (celle de scripts/qualite.mjs, passée par lireRef). Les outils sont ceux du sommet jugé, pas ceux du commit : une montée d'outil plus loin dans la plage peut faire différer la mesure (docs/qualite.md).
+ */
+export function mesurerAuCommit(racine, commit, mesurer) {
+  const dossier = mkdtempSync(join(tmpdir(), 'qualite-commit-'));
+  const arbre = join(dossier, 'arbre');
+  const git = (...args) => spawnSync('git', ['-c', 'core.hooksPath=/dev/null', ...args], { cwd: racine, encoding: 'utf8' });
+  try {
+    const ajout = git('worktree', 'add', '--detach', arbre, commit);
+    if (ajout.status !== 0) throw new Error(`Qualité : l'arbre du commit ${commit} ne s'extrait pas (git worktree add) : ${ajout.stderr?.trim() || ajout.error?.message}`);
+    if (existsSync(join(racine, 'node_modules'))) symlinkSync(join(racine, 'node_modules'), join(arbre, 'node_modules'), 'dir');
+    return mesurer(arbre);
+  } finally {
+    git('worktree', 'remove', '--force', arbre);
+    rmSync(dossier, { recursive: true, force: true });
+    git('worktree', 'prune');
+  }
+}

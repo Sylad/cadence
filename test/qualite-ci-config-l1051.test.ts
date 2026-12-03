@@ -55,18 +55,20 @@ describe('L1051 — la CI juge la plage poussée avec la règle « config: true 
     d.commit('plan: L5 ajouté, config: true', { '.cadence/raf.yaml': plan(lot('L2'), lot('L5', true)) });
     // le cas de L1045 : configs modifiées, vitest.workspace.ts supprimé, un fichier de code touché puis rendu tel quel, la base à la mesure du sommet
     d.commit('chore(L5): knip.json et vitest.workspace.ts, src/b.ts touché', { 'knip.json': '{"entry":["src/a.ts","src/b.ts"]}\n', 'vitest.workspace.ts': null, 'src/b.ts': 'export const b = 99;\n' });
-    d.commit('chore(L5): src/b.ts rendu, base à la mesure de la règle neuve', { 'src/b.ts': 'export const b = 2;\n', [BASELINE]: serialiser(REGLE_NEUVE) });
+    const sommet = d.commit('chore(L5): src/b.ts rendu, base à la mesure de la règle neuve', { 'src/b.ts': 'export const b = 2;\n', [BASELINE]: serialiser(REGLE_NEUVE) });
     d.commit('plan: L5 terminé', { '.cadence/raf.yaml': plan(lot('L2'), lot('L5', true)).replace('status: doing\n    config', 'status: done\n    config') });
     const avant = d.commit('fix(L2): du code après', { 'src/b.ts': 'export const b = 3;\n' });
     d.commit('plan: L2 revu', { '.cadence/raf.yaml': plan(lot('L2'), lot('L5', true)) });
 
-    const r = jouer(d.dir, [d.vert], REGLE_NEUVE);
+    // r2 : la hausse créditée est la mesure de l'arbre au sommet du lot de config (le dernier commit chore(L5), le commit de plan d'après sauté)
+    const r = jouer(d.dir, [d.vert], REGLE_NEUVE, 'main', '', { [sommet]: REGLE_NEUVE });
     expect(r.sortie).toContain(`contre=${d.vert} --plage`);
+    expect(r.sortie).toContain(`mesure au commit ${sommet}`);
     expect(r.code, r.sortie).toBe(0);
     // la porte (sans --plage) garde sa règle : le plan lu au départ seulement, ce départ ne déclare pas L5
     expect(contre(d.dir, d.vert, REGLE_NEUVE)).toBe(1);
     // API en panne : la plage du dernier push seulement, verte aussi
-    const p = jouer(d.dir, 'panne', REGLE_NEUVE, 'main', avant);
+    const p = jouer(d.dir, 'panne', REGLE_NEUVE, 'main', avant, { [sommet]: REGLE_NEUVE });
     expect(p.sortie).toContain(`contre=${avant}`);
     expect(p.code, p.sortie).toBe(0);
   });
@@ -103,12 +105,76 @@ describe('L1051 — la CI juge la plage poussée avec la règle « config: true 
 
     const base = depot();
     base.commit('plan: L5 ajouté, config: true', { '.cadence/raf.yaml': plan(lot('L2'), lot('L5', true)) });
-    base.commit('chore(L5): base à la mesure de la règle neuve', { 'knip.json': '{"entry":[]}\n', [BASELINE]: serialiser(REGLE_NEUVE) });
+    const config = base.commit('chore(L5): base à la mesure de la règle neuve', { 'knip.json': '{"entry":[]}\n', [BASELINE]: serialiser(REGLE_NEUVE) });
     base.commit('feat(L2): empire et relève', { 'src/a.ts': 'export const a = 2;\n', [BASELINE]: serialiser({ ...REGLE_NEUVE, ...PIRE }) });
-    const b = jouer(base.dir, [base.vert], { ...REGLE_NEUVE, ...PIRE });
+    const b = jouer(base.dir, [base.vert], { ...REGLE_NEUVE, ...PIRE }, 'main', '', { [config]: REGLE_NEUVE });
     expect(b.code).toBe(1);
     expect(b.sortie).toContain('remonte par rapport à');
     expect(b.sortie).toContain('eslint|src/a.ts|regle : 2 → 3');
     expect(b.sortie).not.toContain('eslint|src/a.ts|neuve :');
+  });
+
+  // r2 : la hausse de base d'un lot de config n'est créditée qu'à la mesure exacte de l'arbre à son sommet (règle L824 de sa porte), mesurée par la CI
+  const RELEVEE = { 'eslint|src/a.ts|regle': 7, 'eslint|src/a.ts|regle|total': 7 };
+  /** Le scénario de la relecture : un lot de code, puis un commit chore(L5) (lot config: true) qui relève la base de +5 sans aucun code. */
+  function releveSansCode() {
+    const d = depot();
+    d.commit('plan: L5 ajouté, config: true', { '.cadence/raf.yaml': plan(lot('L2'), lot('L5', true)) });
+    d.commit('feat(L2): du code', { 'src/b.ts': 'export const b = 2;\n' });
+    const chore = d.commit('chore(L5): base relevée', { [BASELINE]: serialiser(RELEVEE) });
+    return { d, chore };
+  }
+
+  it('un commit chore d\'un lot de config qui relève la base de +5 sans code : rouge, la clé nommée base → mesure à son sommet', () => {
+    const { d, chore } = releveSansCode();
+    // l'arbre au sommet du lot de config mesure DEPART (rien n'a changé dans le code ni dans les règles) : la base relevée n'est pas sa mesure
+    const r = jouer(d.dir, [d.vert], DEPART, 'main', '', { [chore]: DEPART });
+    expect(r.code, r.sortie).toBe(1);
+    expect(r.sortie).toContain(`mesure au commit ${chore}`);
+    expect(r.sortie).toContain(`lot de config L5 (${chore.slice(0, 7)})`);
+    expect(r.sortie).toContain('eslint|src/a.ts|regle : 7 → 2');
+    // l'autre côté : la même hausse, si l'arbre du sommet la mesure (une règle neuve), est créditée
+    const v = jouer(d.dir, [d.vert], RELEVEE, 'main', '', { [chore]: RELEVEE });
+    expect(v.code, v.sortie).toBe(0);
+  });
+
+  it('la mesure du sommet du lot de config au-dessus de la base créditée, ou sur une seule clé : rouge aussi (égalité, pas plafond)', () => {
+    const { d, chore } = releveSansCode();
+    const au = (n: number) => ({ 'eslint|src/a.ts|regle': n, 'eslint|src/a.ts|regle|total': 7 });
+    const haut = jouer(d.dir, [d.vert], RELEVEE, 'main', '', { [chore]: { 'eslint|src/a.ts|regle': 8, 'eslint|src/a.ts|regle|total': 8 } });
+    expect(haut.code, haut.sortie).toBe(1);
+    expect(haut.sortie).toContain('eslint|src/a.ts|regle : 7 → 8');
+    const une = jouer(d.dir, [d.vert], RELEVEE, 'main', '', { [chore]: au(6) });
+    expect(une.code, une.sortie).toBe(1);
+    expect(une.sortie).toContain('eslint|src/a.ts|regle : 7 → 6');
+    expect(une.sortie).not.toContain('regle|total : 7');
+  });
+
+  it('seules les clés créditées sont comparées : une clé que le lot de config ne relève pas peut différer de la mesure de son sommet', () => {
+    const d = depot();
+    d.commit('plan: L5 ajouté, config: true', { '.cadence/raf.yaml': plan(lot('L2'), lot('L5', true)) });
+    d.commit('feat(L2): du code', { 'src/b.ts': 'export const b = 2;\n' });
+    const chore = d.commit('chore(L5): règle neuve', { 'knip.json': '{"entry":[]}\n', [BASELINE]: serialiser(REGLE_NEUVE) });
+    // au sommet, regle mesure 1 (gain non figé, sous la base) : clé non créditée, pas comparée ; neuve est la mesure
+    const sommet = { ...REGLE_NEUVE, 'eslint|src/a.ts|regle': 1, 'eslint|src/a.ts|regle|total': 1 };
+    const r = jouer(d.dir, [d.vert], sommet, 'main', '', { [chore]: sommet });
+    expect(r.code, r.sortie).toBe(0);
+  });
+
+  it('une hausse de config que la CI ne peut pas mesurer n\'est jamais créditée : code 2, la cause dite', () => {
+    const { d } = releveSansCode();
+    const r = jouer(d.dir, [d.vert], RELEVEE, 'main', '', {});
+    expect(r.code, r.sortie).toBe(2);
+    expect(r.sortie).toContain('mesure impossible au commit');
+  });
+
+  it('une plage sans hausse de base d\'un lot de config ne mesure aucun commit', () => {
+    const d = depot();
+    d.commit('plan: L5 ajouté, config: true', { '.cadence/raf.yaml': plan(lot('L2'), lot('L5', true)) });
+    d.commit('feat(L2): du code', { 'src/b.ts': 'export const b = 2;\n' });
+    d.commit('chore(L5): knip.json seul', { 'knip.json': '{"entry":[]}\n' });
+    const r = jouer(d.dir, [d.vert], DEPART, 'main', '', {});
+    expect(r.code, r.sortie).toBe(0);
+    expect(r.sortie).not.toContain('mesure au commit');
   });
 });

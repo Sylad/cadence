@@ -6,7 +6,7 @@ import { existsSync, globSync, lstatSync, mkdtempSync, readdirSync, readFileSync
 import { tmpdir } from 'node:os';
 import { basename, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { configChangee, declarationsEnChemin, differences, ecartsALaMesure, fichiersDifferents, haussesDeConfig, lireSiPresent, lotDeConfigQuiMonte, lotsDeConfig } from './lot-de-config.mjs';
+import { configChangee, declarationsEnChemin, differences, ecartsALaMesure, fichiersDifferents, haussesDeConfig, lireSiPresent, lotDeConfigQuiMonte, lotsDeConfig, mesurerAuCommit } from './lot-de-config.mjs';
 
 export const BASELINE = 'qualite-baseline.json';
 
@@ -328,8 +328,10 @@ export function lireRef(racine, ref, { plage = false } = {}) {
     ...git('ls-files', '-z', '--others', '--exclude-standard').stdout.split('\0').filter(Boolean).filter(nonSymbolique),
   ])];
   const lots = lotsDeConfig(config);
+  // `plage` (r2) : la mesure de l'arbre d'un commit, pour la hausse de base d'un lot de config de la plage (haussesDeConfig)
+  const mesureA = plage ? (commit) => mesurerAuCommit(racine, commit, mesurer) : undefined;
   const slug = /--([^/]+)$/.exec(git('branch', '--show-current').stdout.trim())?.[1];
-  return { nom: `${ref} (${sha.slice(0, 7)})`, base: show.status === 0 ? JSON.parse(show.stdout) : null, existe, contenu, config, fichiers, touches, commits, contenuA, nonCommites, plage, lotsConfig: lots, lotConfig: (slug && [...lots].find((id) => id.split('/').join('__') === slug)) || undefined };
+  return { nom: `${ref} (${sha.slice(0, 7)})`, base: show.status === 0 ? JSON.parse(show.stdout) : null, existe, contenu, config, fichiers, touches, commits, contenuA, nonCommites, mesureA, plage, lotsConfig: lots, lotConfig: (slug && [...lots].find((id) => id.split('/').join('__') === slug)) || undefined };
 }
 
 // Les seuils et les exclusions des trois outils : les relever ferait baisser la mesure sans corriger le code. Tout ce que les
@@ -437,6 +439,8 @@ function baseRemonte(racine, base, mesure, ref) {
   if (!ref?.base) return null;
   // une plage mêlée (CI, L1051) : la base du départ créditée de ce que ses lots de config ont monté, un fichier d'avant leur passage « existait »
   const hausses = haussesDeConfig(ref, BASELINE);
+  // r2 : une hausse créditée est la mesure exacte de l'arbre au sommet de son lot de config (L824), sinon elle n'est qu'écrite dans la base
+  if (hausses?.ecarts.length) return { code: 1, texte: `${BASELINE} remonte par rapport à ${ref.nom} : un lot de config ne la relève qu'à la mesure EXACTE de son sommet (L824), mesurée ici dans l'arbre de ce commit ; ${hausses.ecarts.length} clé(s) créditée(s) en diffèrent (base → mesure) :\n${hausses.ecarts.map(ligne).join('\n')}` };
   const depuisConfig = (chemin) => hausses?.avant.some((c) => ref.contenuA(c, chemin) !== null) ?? false;
   const vus = new Map(); // un ls-tree par fichier, pas un par passage
   const existe = (chemin) => vus.get(chemin) ?? (vus.set(chemin, existeAuDepart(ref)(chemin) || depuisConfig(chemin)), vus.get(chemin));

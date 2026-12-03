@@ -28,9 +28,18 @@ const plage = args.includes('--plage');
 console.log('contre=' + (ref ?? 'aucun') + (plage ? ' --plage' : ''));
 const retard = ref ? retardSurBranche(process.cwd(), ref) : null;
 if (retard) { console.error(retard.texte); process.exit(retard.code); }
-const { code, texte } = appliquer(process.cwd(), 'verifier', JSON.parse(process.env.QUALITE_TEST_MESURE), ref ? lireRef(process.cwd(), ref, { plage }) : null);
-(code ? console.error : console.log)(texte);
-process.exit(code);
+try {
+  const r = ref ? lireRef(process.cwd(), ref, { plage }) : null;
+  // L1051 r2 : la mesure de l'arbre d'un commit (sommet d'un lot de config) lue dans QUALITE_TEST_MESURES_A, par sha ; un sha absent est une mesure qui échoue
+  const parSha = process.env.QUALITE_TEST_MESURES_A ? JSON.parse(process.env.QUALITE_TEST_MESURES_A) : null;
+  if (r && parSha) r.mesureA = (sha) => { if (!parSha[sha]) throw new Error('mesure impossible au commit ' + sha); console.log('mesure au commit ' + sha); return parSha[sha]; };
+  const { code, texte } = appliquer(process.cwd(), 'verifier', JSON.parse(process.env.QUALITE_TEST_MESURE), r);
+  (code ? console.error : console.log)(texte);
+  process.exit(code);
+} catch (e) {
+  console.error(e.message);
+  process.exit(2);
+}
 `;
 const lanceur = (() => { const f = join(tempDir(), 'lanceur.mjs'); writeFileSync(f, LANCEUR); return f; })();
 
@@ -43,8 +52,11 @@ const binGh = (() => {
   return bin;
 })();
 
-/** Joue l'étape dans `dir` comme la CI (bash -e) : `verts` les sha des runs verts rendus par l'API (récents d'abord), 'panne' si l'API échoue ; la mesure du sommet est `mesure`. */
-export function jouer(dir: string, verts: string[] | 'panne', mesure: Record<string, number>, branche = 'main', avant = '') {
+/**
+ * Joue l'étape dans `dir` comme la CI (bash -e) : `verts` les sha des runs verts rendus par l'API (récents d'abord), 'panne' si l'API échoue ; la mesure du sommet est `mesure`,
+ * celle de l'arbre d'un commit (sommet d'un lot de config, L1051 r2) est lue dans `mesuresA` par sha.
+ */
+export function jouer(dir: string, verts: string[] | 'panne', mesure: Record<string, number>, branche = 'main', avant = '', mesuresA: Record<string, Record<string, number>> = {}) {
   const { script } = etape();
   expect(script).toContain('npm run qualite -- ');
   const log = join(tempDir(), 'gh.log');
@@ -53,6 +65,7 @@ export function jouer(dir: string, verts: string[] | 'panne', mesure: Record<str
     env: {
       ...process.env, PATH: `${binGh}:${process.env.PATH}`, DEFAUT: 'main', GH_TOKEN: 'x', GITHUB_REPOSITORY: 'Sylad/cadence', GITHUB_REF_NAME: branche, POUSSE_AVANT: avant,
       FAUX_GH_LOG: log, FAUX_GH_VERTS: verts === 'panne' ? '' : verts.join(' '), FAUX_GH_PANNE: verts === 'panne' ? '1' : '', QUALITE_TEST_MESURE: JSON.stringify(mesure),
+      QUALITE_TEST_MESURES_A: JSON.stringify(mesuresA),
     },
   });
   let appels = '';

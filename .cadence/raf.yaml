@@ -6148,6 +6148,8 @@ lots:
     estimate: 0.5
     created: 2026-12-03
     started: 2026-12-03
+    notes:
+      - { date: 2026-12-03, text: "Revue symétrique 03-12 de a6ea8494 : le prochain push passe (Claude et Codex). Majeur convergent : en --plage, une hausse de base créditée à un lot de config (lot-de-config.mjs:153-164, qualite.mjs:457-462) n'est jamais comparée à la mesure → un commit chore(L…) relève la base de +5 sans code et la CI passe. 2e passe : exiger base = mesure sur les clés que haussesDeConfig crédite, avec un test. Non retenu : scénarios de plusieurs lots fautifs dans un même push, force-push sans vert ancêtre, fusion (aucune sur main)." }
   - id: L1052
     title: "Suite L1042 : pièce dossier développée — écarter fichiers cachés (.git…) et binaires non lisibles par Read (zip, webm), borner le nombre de fichiers avec un message clair ; dossier listable mais entrées illisibles (chmod 600) et glob sur dossier illisible : message qui dit quoi faire (revues Claude et Codex de L1042 r2, 03-12)"
     status: todo

@@ -5939,6 +5939,9 @@ lots:
     estimate: 0.5
     created: 2026-12-02
     started: 2026-12-02
+    review: { date: 2026-12-03, verdict: "conforme — tmp/lead/revue-cadence-L1021.md (cause mesurée : couche Mesa device_select qui attend WSLg ; 9/20 → 0/20 captures expirées)", commit: a20163520cf906bae41a6ebd6f38205d04429a92 }
+    notes:
+      - { date: 2026-12-03, text: "03-12 — revue conforme. À clore après le prochain banc court (mesure du lot : 0 capture expirée). Mineur : cadence ref corpus (src/ref/corpus-render.ts:46) lance chromium sans NODEVICE_SELECT : lancé à la main sur mini-blue, peut encore attendre WSLg." }
   - id: L1022
     title: "Répartir les runs selon la charge des machines (D-58 parent) : la charge est la 1re cause des portes rouges sans défaut (26 % des passes, étude L1019) ; le 02-12 à 17 h 30 Big-Blue était à 24,6/32, mini-blue à 23,6/20 et dark-blue à 7,3/24. Hôtes et seuils déclarés en configuration locale (rien de propre à notre dossier dans le code) ; cadence suivant et le lancement choisissent l'hôte le moins chargé par cœur, attendent si tous dépassent leur seuil, et comptent les runs distants (avec L1020). Mesure : passes « charge » par semaine (scripts/passes-sans-commit.mjs) divisées par 2"
     status: done

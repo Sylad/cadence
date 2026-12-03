@@ -6144,12 +6144,14 @@ lots:
     finished: 2026-12-03
   - id: L1051
     title: "CI de cadence ROUGE à chaque push depuis le 02-12 07 h 34 (dernier vert) : l'étape « Qualité du code (cliquet) » compare au tag de la dernière version (67c8de9e, release 3.0.0) et refuse knip.json, .jscpd.json, vitest.config.ts modifiés et vitest.workspace.ts supprimé — changements légitimes de lots config: true (L1045…) — alors que la porte locale compare à main et passe (parité porte ↔ CI cassée). Signalé par Codex (relecture de Sylvain, 02-12, commit d7b3538) puis vérifié par le lead le 03-12 sur f0376947. La CI doit juger chaque push contre son parent (ou la plage poussée) avec la même règle que la porte, une config changée par un lot config: true passant comme en local. Mesure : la CI de main redevient verte et le reste ; un test rejoue le cas d'un push qui contient un lot config: true."
-    status: doing
+    status: done
     estimate: 0.5
     created: 2026-12-03
     started: 2026-12-03
     notes:
       - { date: 2026-12-03, text: "Revue symétrique 03-12 de a6ea8494 : le prochain push passe (Claude et Codex). Majeur convergent : en --plage, une hausse de base créditée à un lot de config (lot-de-config.mjs:153-164, qualite.mjs:457-462) n'est jamais comparée à la mesure → un commit chore(L…) relève la base de +5 sans code et la CI passe. 2e passe : exiger base = mesure sur les clés que haussesDeConfig crédite, avec un test. Non retenu : scénarios de plusieurs lots fautifs dans un même push, force-push sans vert ancêtre, fusion (aucune sur main)." }
+    review: { date: 2026-12-03, verdict: "conforme — 2e passe ; Claude conforme (2 mineurs : remède de qualite.md:122-124 faux dans un cas rare, test qualite-ci-mesure-l1051 dépend de node_modules) ; Codex conforme (plage réelle 67c8de9e..b95d069c passe, scénario +5 refusé)", commit: b95d069c3212fc685419bc3e8321ed4bcc9a6e6d }
+    finished: 2026-12-03
   - id: L1052
     title: "Suite L1042 : pièce dossier développée — écarter fichiers cachés (.git…) et binaires non lisibles par Read (zip, webm), borner le nombre de fichiers avec un message clair ; dossier listable mais entrées illisibles (chmod 600) et glob sur dossier illisible : message qui dit quoi faire (revues Claude et Codex de L1042 r2, 03-12)"
     status: doing
@@ -6158,10 +6160,17 @@ lots:
     started: 2026-12-03
   - id: L1053
     title: "Suite L1050 : reprendre aussi « API Error: Connection lost before a response was produced » (ECONNRESET pendant la réflexion, Claude Code 2.1.332) — motif « Connection lost » entier ; diagnostic sans result (SIGTERM, délai) : ne pas y mêler le texte du modèle. Test par variante (revue Codex de L1050 r2, 03-12). Mesure : 0 run en echec pour une coupure passagère"
-    status: doing
+    status: done
     estimate: 0.25
     created: 2026-12-03
     started: 2026-12-03
+    review: { date: 2026-12-03, verdict: "conforme — Claude conforme ; Codex non conforme (400 dont le corps cite « Connection lost » après un ») arbitré conforme par le lead : scénario fabriqué, repris en lot suite", commit: b2edc7cd1e3b60e3bfa55c4605ef278848030960 }
+    finished: 2026-12-03
+  - id: L1054
+    title: "Suite L1053 (revues 03-12) : reprise-api.mjs exclut un 4xx explicite où qu il soit dans le diagnostic (corps 400 qui cite « Connection lost » après un », scénario Codex) ; test du chemin result is_error, pas seulement sans result"
+    status: todo
+    estimate: 0.25
+    created: 2026-12-03
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

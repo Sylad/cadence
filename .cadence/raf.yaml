@@ -6017,11 +6017,13 @@ lots:
     finished: 2026-12-03
   - id: L1033
     title: L1029 — b. Fichiers jetables et configuration périmée (docs/etudes/nettoyage-L1029.md §3)
-    status: doing
+    status: done
     estimate: 0.25
     after: [ L1032 ]
     created: 2026-12-03
     started: 2026-12-03
+    review: { date: 2026-12-03, verdict: "Revue symétrique 03-12 de 9a04fcb2 : porte verte (copie jetable), Claude conforme, Codex conforme (mutation : retour des 4 scripts → 4 cas rouges ; golden master 335 cas sans écart). Appels réels relevés par le lead : aucun lancement des scripts dans les journaux. Partie config sortie en L1045 (config: true).", commit: 9a04fcb2b065185ac4ec3ebd0b1c1496589a25ee }
+    finished: 2026-12-03
   - id: L1034
     title: L1029 — c. Code mort réel (docs/etudes/nettoyage-L1029.md §3)
     status: todo

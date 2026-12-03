@@ -6013,7 +6013,7 @@ lots:
     estimate: 0.5
     created: 2026-12-03
     started: 2026-12-03
-    review: { date: 2026-12-03, verdict: "non conforme — relectures Claude et Codex (tmp/lead/essai-codex/L1032-cadence/) : golden master aveugle aux écritures hors arbre suivi et aux identités de commit, cas dépendants de l'ordre (HOME partagé), cas import --dry-run sans effet ; relevé des appels qui sous-compte (citations, mots-clés shell, alias cadence raf) avec 2 faux zéros réels", commit: fe2280e51f9947bc872d074951122babbed64e16 }
+    review: { date: 2026-12-03, verdict: "non conforme (r2, 7643d847) — 13 constats r1 corrigés ; restent : relevé qui perd des appels (|| après redirection en échec, substitutions en calcul/heredoc/redirection, alias cadence raf classé jamais appelé) ; golden master aveugle au dossier parent des cas et au TMPDIR, noms Git échappés, normalisations trop larges (secondes, saut de ligne final, tags annotés, dates de commit)", commit: 7643d847c5d3ed58d0d8d468f76597bf63dafb02 }
   - id: L1033
     title: L1029 — b. Fichiers jetables et configuration périmée (docs/etudes/nettoyage-L1029.md §3)
     status: todo

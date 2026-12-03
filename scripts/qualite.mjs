@@ -265,8 +265,7 @@ function perimetres(racine, eslint, jscpd) {
   return {
     'eslint-disable': eslint.map((f) => chemin(racine, f.filePath)),
     'jscpd-ignore': sources.map((f) => chemin(racine, f)),
-    // le `!` final de knip marque un motif de production (`src/**/*.ts!`) : pour globSync, ce serait une lettre du nom
-    'knip-tag': globSync((knip.project ?? []).map((p) => p.replace(/!$/, '')), { cwd: racine, exclude: [...(knip.ignore ?? []), 'node_modules/**'] }).map((f) => f.split('\\').join('/')),
+    'knip-tag': globSync(knip.project ?? [], { cwd: racine, exclude: [...(knip.ignore ?? []), 'node_modules/**'] }).map((f) => f.split('\\').join('/')),
   };
 }
 

@@ -399,6 +399,5 @@
 
 ## Config de la porte qualité : knip.json et .jscpd.json (L1045, suite de L1033)
 
-- `knip.json` : l'entrée `src/orchestrate/*.ts` est retirée. Les entrées et le projet de production (`src/cli.ts`, `src/**/*.ts`, `scripts/*.mjs`, `bin/*.js`) portent le suffixe `!` ; ceux de `test/` ne l'ont pas. `.jscpd.json` couvre aussi `v2/src`.
-- Mesures (docs/etudes/nettoyage-L1029.md §6) : `knip` 0 → 0 ; `knip --production` passe de `yaml` (faux) à `src/doc-readers.ts`, 129 exports et 13 types cités par les seuls tests (à trier par le sous-lot c) ; jscpd 0 doublon, 238 → 286 sources.
-- Écart corrigé dans le lot : `perimetres()` de scripts/qualite.mjs passait les globs `project` à `globSync` avec le `!`, donc `src/`, `scripts/` et `bin/` sortaient du périmètre `knip-tag` (772 → 533 fichiers ; R11 de test/qualite-l462.test.ts rouge). Le `!` final est désormais retiré avant `globSync` ; le `!` en tête (négation) est gardé.
+- Fait : l'entrée `src/orchestrate/*.ts` est retirée de `knip.json` ; `.jscpd.json` couvre aussi `v2/src` (0 doublon, 238 → 286 sources). `knip` : 0 → 0.
+- Non livré : le suffixe `!` de production. `perimetres()` de scripts/qualite.mjs passerait le `!` à `globSync`, et `src/`, `scripts/` et `bin/` sortiraient du périmètre `knip-tag` (772 → 533 fichiers ; R11 de test/qualite-l462.test.ts rouge). Corriger qualite.mjs est du code, que la porte refuse dans un lot `config: true`. Décision : d'abord un lot de code pour `perimetres()`, puis un lot de config pour le `!` (docs/etudes/nettoyage-L1029.md §7).

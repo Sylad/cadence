@@ -5767,6 +5767,8 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-02
+    notes:
+      - { date: 2026-12-03, text: "03-12 09 h 01 — compte pro (boîte, 2026-12-02-cadence-3.0.0.md) : cas réels sur canopy-map-ui en montant en 3.0.0 — RELEASE_NOTES.md:622 (note de version qui cite docs/plans) et src/app/repo-format.spec.ts:9-10 (test qui vérifie que docs/plans/ n'existe PAS) ; contourné par migrate.keep. À reprendre comme cas de test du lot." }
   - id: L998
     title: "Suite de L995 : la doc (docs/v2/banc.md) et changelog.d/L995.md disent « 2 rapports cachés sur 17 » ; c'est 3 (aussi 25-11 21:47 r1, 1,66×, revue L995). Mesure : grep « 3 » rapports dans les deux fichiers, rejugement inchangé"
     status: done
@@ -5995,6 +5997,11 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-02
+  - id: L1031
+    title: "Commit de cadence.yaml produit par cadence migrate : le pre-push exige un verdict de porte pour ce sha (« aucun verdict de la porte pour ce sha »), donc une porte complète (Maven chez canopy-geoserver, compte pro, 03-12) pour un simple renommage de clé. migrate sait que son changement est mécanique : qu'il le prouve (même porte résolue avant/après, seuls cadence.yaml et ses lecteurs déclarés touchés) et pose un verdict hérité du sha parent vert, que pre-push accepte ; toute autre modification de cadence.yaml garde la porte. Mesure : 0 porte complète jouée pour un commit de migrate, et aucun push de config qui change réellement la porte sans porte."
+    status: todo
+    estimate: 1
+    created: 2026-12-03
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

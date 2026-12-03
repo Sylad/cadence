@@ -4,7 +4,8 @@
 //
 // RÈGLE DE CONCEPTION : dans le doute, le relevé COMPTE. Un surcompte est sans risque ; un faux zéro ferait retirer une commande utilisée.
 //
-// Lit chaque <dossier>/<projet>/*.jsonl (sous-agents compris) et garde les commandes de l'outil Bash, lues comme bash les lit
+// Lit chaque <dossier>/<projet>/*.jsonl (sous-agents compris) et garde le champ `command` de chaque tool_use (Bash, Monitor, tout outil qui
+// en porte un ; revue r4), lu comme bash le lit
 // (scripts/appels-reels-bash.mjs) : aucune branche de && || ni d'un groupe n'est sautée, toute substitution est jouée. Sont comptés :
 // - sûr : la commande simple qui lance cadence ou raf, derrière ses mots-clés et ses lanceurs (timeout, xargs, sudo, env, npx, node, time -p,
 //   watch, ssh hôte, flock, parallel, eval, find -exec…) ; `cadence raf X` compte à la fois `cadence raf` et `raf X` ;
@@ -198,8 +199,11 @@ export function commandesDe(commande) {
   return commandesSimples(commande).flatMap((mots) => lancees(developper(mots, vars)));
 }
 
-/** Les commandes Bash d'une ligne de journal (assistant, tool_use Bash) : { texte, date, session }. */
-function bashDeLigne(ligne) {
+/**
+ * Les commandes d'une ligne de journal : le champ `command` de chaque tool_use, quel que soit l'outil (Bash, Monitor, un outil MCP qui lance une
+ * commande ; revue r4 : 78 `cadence orchestrate` passaient par Monitor) : { texte, date, session }. Un tool_use sans ce champ ne compte rien.
+ */
+function commandesDeLigne(ligne) {
   let j;
   try {
     j = JSON.parse(ligne);
@@ -209,7 +213,7 @@ function bashDeLigne(ligne) {
   const contenu = j?.message?.content;
   if (!Array.isArray(contenu)) return [];
   return contenu
-    .filter((c) => c?.type === 'tool_use' && c.name === 'Bash' && typeof c.input?.command === 'string')
+    .filter((c) => c?.type === 'tool_use' && typeof c.input?.command === 'string')
     .map((c) => ({ texte: c.input.command, date: j.timestamp ?? '', session: j.sessionId ?? '' }));
 }
 
@@ -247,7 +251,7 @@ function compter(releve, a, projet) {
 function commandesBash(dossier) {
   return journaux(dossier).flatMap((f) => {
     const projet = basename(resolve(f, '..', ...(f.includes('/subagents/') ? ['..', '..'] : [])));
-    return readFileSync(f, 'utf8').split('\n').flatMap(bashDeLigne).map((b) => ({ ...b, projet }));
+    return readFileSync(f, 'utf8').split('\n').flatMap(commandesDeLigne).map((b) => ({ ...b, projet }));
   });
 }
 

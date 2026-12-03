@@ -2,9 +2,11 @@ $ raf add "Nouveau lot" --estimate 0.5
 code: 0
 == stdout
 L7
+== status
+ M .cadence/raf.yaml
 == diff
 diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
-index <sha>..<sha> 100644
+index <sha>..5c017f5 100644
 --- a/.cadence/raf.yaml
 +++ b/.cadence/raf.yaml
 @@ -47,3 +47,8 @@ lots:

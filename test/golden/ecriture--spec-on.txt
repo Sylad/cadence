@@ -1,8 +1,10 @@
 $ raf spec L1 on
 code: 0
+== status
+ M .cadence/raf.yaml
 == diff
 diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
-index <sha>..<sha> 100644
+index <sha>..a49a803 100644
 --- a/.cadence/raf.yaml
 +++ b/.cadence/raf.yaml
 @@ -10,6 +10,7 @@ lots:

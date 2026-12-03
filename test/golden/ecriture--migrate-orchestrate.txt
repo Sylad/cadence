@@ -4,6 +4,8 @@ code: 0
 plan : déjà à .cadence/raf.yaml
 lecteurs : rien à mettre à jour
 cadence.yaml : orchestrate: renommée porte:
+== status
+ M cadence.yaml
 == diff
 diff --git a/cadence.yaml b/cadence.yaml
 index <sha>..<sha> 100644

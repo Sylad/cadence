@@ -5,8 +5,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { CAS, CITATIONS_HORS_COMMANDE, COMMANDES_DOCUMENTEES } from '../scripts/golden-master-cas.mjs';
 import { PAS_DEFAUT } from '../scripts/golden-master-horloge.mjs';
 import {
-  DATE_GIT, DELAI_CAS, INSTANT, OUTILS, PAS_HORLOGE, SANS_SAUT_FINAL, VIDE, bilanRejeu, blancsVisibles, cheminReduit, construirePaquet, ecarts, ecartsHorsArbre,
-  etatGit, etiquettesCommits, exact, fichierNeuf, jouer, lireGolden, main, normaliser, optionsNode, photographier, rendu,
+  DATE_GIT, DELAI_CAS, HORS_DES_CAS, INSTANT, OUTILS, PAS_HORLOGE, SANS_SAUT_FINAL, VIDE, bilanEnregistrement, bilanRejeu, blancsVisibles, cheminReduit,
+  construirePaquet, ecarts, ecartsHorsArbre, etatGit, etiquettesCommits, exact, fichierNeuf, jouer, lireGolden, main, normaliser, objetsDuDepot, optionsNode,
+  photographier, rendu,
 } from '../scripts/golden-master.mjs';
 import { delaiSousCharge, gitRepo, tempDir } from './helpers.js';
 
@@ -109,7 +110,7 @@ describe('L1032 — golden master des commandes documentées', () => {
     const l1 = /"sha": "(<commit \d+>)",\n\s+"subject": "feat\(L1\)/.exec(joues['lecture--events-json'])![1];
     const l3 = /"sha": "(<commit \d+>)",\n\s+"subject": "feat\(L3\)/.exec(joues['lecture--events-json'])![1];
     expect(l1).not.toBe(l3);
-    expect(joues['ecriture--config-set']).toMatch(/== commits\ncommit <commit \d+> \(parent <commit \d+>\) : chore\(L7\): cadence\.yaml — hook\.docs = warn\nauteur : Golden <golden@exemple\.invalid> 2026-12-01T10:00:00\+0000 · commit : Golden <golden@exemple\.invalid> 2026-12-01T10:00:00\+0000\n/);
+    expect(joues['ecriture--config-set']).toMatch(/== commits\ncommit <commit \d+> \(parent <commit \d+>\) : chore\(L7\): cadence\.yaml — hook\.docs = warn\ncontenu : [\w-]{22}\nauteur : Golden <golden@exemple\.invalid> 2026-12-01T10:00:00\+0000 · commit : Golden <golden@exemple\.invalid> 2026-12-01T10:00:00\+0000\n/);
     expect(joues['ecriture--config-set']).toMatch(/✓ projet · L7 · hook\.docs = warn · commit <commit \d+>/);
   });
 
@@ -231,6 +232,42 @@ describe('L1032 — golden master des commandes documentées', () => {
     }
     expect(joues['lecture--suivant']).not.toContain('dossier du cas/');
   }, delaiSousCharge(120_000));
+
+  // Revue r4 (corrections-L1032-r4.md, constat 3 Codex) : env/ du cas n'est plus exclu en bloc, et toute écriture hors de la racine du cas (la
+  // racine commune des cas, la racine d'un autre cas, le paquet) est un écart, quel que soit l'ordre, jamais enregistrable.
+  it('R16 — écritures hors de l arbre visibles : ../env/cache.json dans le golden du cas, ../../cache-global.json et la racine d un autre cas en écart hors des cas', async () => {
+    const copie = join(tempDir(), 'paquet-mute-r4');
+    cpSync(paquet, copie, { recursive: true, verbatimSymlinks: true });
+    const muter = (fichier: string, avant: string, apres: string) => {
+      const f = join(copie, 'dist', fichier);
+      const texte = readFileSync(f, 'utf8');
+      expect(texte, `${fichier} : ${avant}`).toContain(avant);
+      writeFileSync(f, texte.replace(avant, apres));
+    };
+    const fs = "const fs = process.getBuiltinModule('node:fs');";
+    const ecrit = [
+      "fs.writeFileSync('../env/cache.json', '{}\\n');",
+      "fs.writeFileSync('../../cache-global.json', '{}\\n');",
+      "fs.mkdirSync('../../cas-lecture--lead-tour', { recursive: true }); fs.writeFileSync('../../cas-lecture--lead-tour/x.json', '{}\\n');",
+    ].join(' ');
+    muter('cli/lead-commands.js', 'export function cmdSuivant(c) {', `export function cmdSuivant(c) { ${fs} ${ecrit}`);
+    const noms = ['lecture--suivant', 'lecture--lead-tour'];
+    for (const ordre of [undefined, 'inverse'] as const) {
+      const mute = await jouer({ pkg: copie, noms, ordre, paralleles: 1 });
+      expect(mute['lecture--suivant'], ordre).toContain('--- neuf : dossier du cas/env/cache.json\n{}\n');
+      expect(mute[HORS_DES_CAS], ordre).toContain('<RACINE>/cache-global.json');
+      expect(mute[HORS_DES_CAS], ordre).toContain('cas-lecture--lead-tour/x.json');
+      const e = ecarts({ 'lecture--suivant': joues['lecture--suivant'], 'lecture--lead-tour': joues['lecture--lead-tour'] }, mute);
+      expect(e.find((l) => l.startsWith(HORS_DES_CAS)), ordre).toContain('cache-global.json');
+      expect(bilanEnregistrement(mute).code, ordre).toBe(1);
+    }
+    expect(joues[HORS_DES_CAS]).toBeUndefined();
+    expect(bilanEnregistrement(joues).code).toBe(0);
+    const sortie: string[] = [];
+    const io = { out: (l: string) => sortie.push(l), err: (l: string) => sortie.push(l) };
+    expect(await main(['--rejouer', '--paquet', copie, '--cas', 'lecture--suivant'], io)).toBe(1);
+    expect(sortie.join('\n')).toContain('cache-global.json');
+  }, delaiSousCharge(120_000));
 });
 
 describe('L1032 — comparaison, normalisation et usage du script', () => {
@@ -253,7 +290,10 @@ describe('L1032 — comparaison, normalisation et usage du script', () => {
   it('normaliser : chemins, sha, durées et version remplacés ; « s\'il », « 30 jours » et une version voisine intacts', () => {
     const ctx = { racine: '/tmp/golden-x', pkg: '/tmp/golden-x/paquet', version: '3.0.0' };
     expect(normaliser('/tmp/golden-x/paquet/bin et /tmp/golden-x/cas', ctx)).toBe('<PAQUET>/bin et <RACINE>/cas');
-    expect(normaliser('commit 0123abc et 0123456789abcdef0123456789abcdef01234567', ctx)).toBe('commit <sha> et <sha>');
+    // Revue r4 : un hexadécimal n'est masqué que s'il nomme un objet du dépôt du cas (`objets`).
+    const objets = ['0123abc000000000000000000000000000000000', '0123456789abcdef0123456789abcdef01234567'];
+    expect(normaliser('commit 0123abc et 0123456789abcdef0123456789abcdef01234567', { ...ctx, objets })).toBe('commit <sha> et <sha>');
+    expect(normaliser('commit 0123abc et 0123456789abcdef0123456789abcdef01234567', ctx)).toBe('commit 0123abc et 0123456789abcdef0123456789abcdef01234567');
     expect(normaliser('en 12 ms, puis 3,5 s et 7s', ctx)).toBe('en <durée>, puis <durée> et <durée>');
     expect(normaliser("code 1 s'il y a des écarts, 30 jours, abcdef", ctx)).toBe("code 1 s'il y a des écarts, 30 jours, abcdef");
     expect(normaliser('cadence 3.0.0 (fixture 1.2.3)', ctx)).toBe('cadence <version> (fixture 1.2.3)');
@@ -357,11 +397,72 @@ describe('L1032 — comparaison, normalisation et usage du script', () => {
     expect(n).not.toContain('garde.json\n{}');
   });
 
-  it('normaliser : un sha de commit connu devient son étiquette (abrégé ou entier), un autre hexadécimal reste <sha>', () => {
+  // Revue r4 (corrections-L1032-r4.md, constat 4 Codex) : l'index et le contenu de chaque commit sont enregistrés.
+  it('index et contenu des commits : MM a.txt apparaît ; deux historiques de même message mais de contenus différents se distinguent', () => {
+    const base = () => {
+      const projet = gitRepo();
+      const env = { ...process.env, GIT_COMMITTER_DATE: INSTANT, GIT_AUTHOR_DATE: INSTANT };
+      const g = (...a: string[]) => execFileSync('git', a, { cwd: projet, env, encoding: 'utf8' });
+      writeFileSync(join(projet, 'a.txt'), 'a\n');
+      g('add', '-A');
+      g('commit', '-qm', 'base');
+      g('tag', 'golden-base');
+      return { projet, env, g };
+    };
+    // Contenu distinct puis supprimé : même sujet, même diff final (vide), seul le contenu du premier commit diffère.
+    const historique = (contenu: string) => {
+      const { projet, env, g } = base();
+      writeFileSync(join(projet, 'x.txt'), contenu);
+      g('add', '-A');
+      g('commit', '-qm', 'ajoute x');
+      g('rm', '-q', 'x.txt');
+      g('commit', '-qm', 'retire x');
+      return etatGit(projet, env);
+    };
+    const [un, deux] = [historique('A\n'), historique('B\n')];
+    expect(un).not.toContain('== diff');
+    expect(un).toMatch(/: ajoute x\ncontenu : [\w-]{22}\n/);
+    expect(un).not.toBe(deux);
+    expect(historique('A\n')).toBe(un);
+    // b indexé, a rétabli dans l'arbre : aucun diff depuis la base, mais l'index diffère.
+    const { projet, env, g } = base();
+    const propre = etatGit(projet, env);
+    expect(propre).toBe('');
+    writeFileSync(join(projet, 'a.txt'), 'b\n');
+    g('add', 'a.txt');
+    writeFileSync(join(projet, 'a.txt'), 'a\n');
+    const indexe = etatGit(projet, env);
+    expect(indexe).toContain('== status\nMM a.txt');
+    expect(indexe).not.toContain('== diff');
+  });
+
+  // Revue r4 (corrections-L1032-r4.md, constat 5 Codex) : seuls les sha du dépôt du cas sont masqués ; un nombre hexadécimal écrit par la commande reste.
+  it('normaliser : un hexadécimal qui n est pas un objet du dépôt du cas reste tel quel ; un objet (abrégé ou entier) devient <sha>', () => {
+    const projet = gitRepo();
+    const g = (...a: string[]) => execFileSync('git', a, { cwd: projet, encoding: 'utf8' }).trim();
+    writeFileSync(join(projet, 'a.txt'), 'a\n');
+    g('add', '-A');
+    g('commit', '-qm', 'premier');
+    const blob = g('rev-parse', 'HEAD:a.txt');
+    const arbre = g('rev-parse', 'HEAD^{tree}');
+    const commit = g('rev-parse', 'HEAD');
+    const objets = objetsDuDepot(projet, process.env);
+    expect(objets).toEqual(expect.arrayContaining([blob, arbre, commit]));
+    const ctx = { racine: '/r', pkg: '/r/p', commits: etiquettesCommits(projet, process.env), objets };
+    expect(normaliser('count=1234567', ctx)).not.toBe(normaliser('count=2345678', ctx));
+    expect(normaliser('count=1234567 abcdef0 0123456789abcdef0123456789abcdef01234567', ctx)).toBe('count=1234567 abcdef0 0123456789abcdef0123456789abcdef01234567');
+    expect(normaliser(`index ${blob.slice(0, 7)}..${arbre.slice(0, 9)} ${blob}`, ctx)).toBe('index <sha>..<sha> <sha>');
+    expect(normaliser(`${commit.slice(0, 7)} ${commit}`, ctx)).toBe('<commit 1> <commit 1>');
+    // Sans objets connus, rien n'est masqué.
+    expect(normaliser(blob, { racine: '/r', pkg: '/r/p' })).toBe(blob);
+  });
+
+  it('normaliser : un sha de commit connu devient son étiquette (abrégé ou entier), un autre objet du dépôt <sha>, un hexadécimal étranger reste', () => {
     const a = '1111111111111111111111111111111111111111';
     const b = '2222222aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
-    const ctx = { racine: '/r', pkg: '/r/p', commits: [[a, '<commit 1>'], [b, '<commit 2>']] as [string, string][] };
-    expect(normaliser(`${a} 2222222 abcdef0 2222222aaaa`, ctx)).toBe('<commit 1> <commit 2> <sha> <commit 2>');
+    const objets = [a, b, 'abcdef0bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'];
+    const ctx = { racine: '/r', pkg: '/r/p', commits: [[a, '<commit 1>'], [b, '<commit 2>']] as [string, string][], objets };
+    expect(normaliser(`${a} 2222222 abcdef0 2222222aaaa abcdef1`, ctx)).toBe('<commit 1> <commit 2> <sha> <commit 2> abcdef1');
     // Revue r2 : un instant n'est plus masqué (l'horloge figée ne bouge pas pendant un cas) ; trente secondes de plus restent trente secondes de plus.
     const instants = '{"since":"2026-12-01T10:00:01.063Z","at":"2026-12-01T11:00:30.999+01:00"} 2026-12-01T09:00Z 10:00:05';
     expect(normaliser(instants, ctx)).toBe(instants);
@@ -470,7 +571,7 @@ describe('L1032 — comparaison, normalisation et usage du script', () => {
     writeFileSync(join(projet, 'suivi-non-ignore.txt'), 'x\n');
     mkdirSync(join(projet, 'cache'));
     for (const n of ['a.txt', 'é.txt', 'a"b.txt']) writeFileSync(join(projet, 'cache', n), `${n}\n`);
-    const ctx = { racine: '/nulle-part', pkg: '/nulle-part/p', commits: etiquettesCommits(projet, env) };
+    const ctx = { racine: '/nulle-part', pkg: '/nulle-part/p', commits: etiquettesCommits(projet, env), objets: [] as string[] };
     const texte = normaliser(ecartsHorsArbre(avant, photographier(zones)), ctx);
     expect(texte).toContain('--- neuf : TMP/reste.json\n{}');
     expect(texte).toContain('--- neuf : dossier parent/cadence.yaml\nporte: {}');
@@ -484,6 +585,7 @@ describe('L1032 — comparaison, normalisation et usage du script', () => {
       return photographier(zones);
     };
     const un = tag('première publication');
+    ctx.objets = objetsDuDepot(projet, env);
     const deux = tag('seconde publication');
     const rendu = (apres: typeof un) => normaliser(ecartsHorsArbre(avant, apres), ctx);
     expect(rendu(un)).toContain('+ refs/tags/v1 <sha> ^<commit 1>');

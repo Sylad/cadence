@@ -1,8 +1,10 @@
 $ raf public L6 --clear
 code: 0
+== status
+ M .cadence/raf.yaml
 == diff
 diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
-index <sha>..<sha> 100644
+index <sha>..419a451 100644
 --- a/.cadence/raf.yaml
 +++ b/.cadence/raf.yaml
 @@ -41,7 +41,6 @@ lots:

@@ -31,6 +31,16 @@ sont sous `env/`, copiés depuis ceux de la fixture. `lead hold` n'écrit donc j
 pas de l'ordre des cas. La preuve est rejouée par la suite : tous les cas, joués à l'envers, donnent le même golden
 master (test R9 ; avant, trois écarts sur `lead tour` et `suivant`).
 
+**Écrire hors de sa racine est un écart (revue r4).** Tout le dossier du cas est photographié, `env/` compris : un
+`../env/cache.json` écrit depuis `travail/` se voit dans son golden (`dossier du cas/env/cache.json`). Le harnais
+n'écrit rien dans le dossier du cas entre les deux photographies : rien n'en est exclu. Le reste de la racine commune
+(fixture, `HOME`, `TMPDIR` et service de la fixture, `PATH` réduit, racines des autres cas) et le paquet joué sont
+comparés avant et après tous les cas, et une racine de cas qui existe avant son cas a été écrite par un autre. Ces
+écritures (`../../cache-global.json`) font l'entrée `(écritures hors de la racine des cas)` : un écart au rejeu,
+jamais enregistrée (`--enregistrer` rend 1 et n'écrit rien). Les cas tournent en parallèle : l'entrée ne nomme pas le
+cas, `--cas <préfixe>` le retrouve. Limite : au-dessus de la racine commune (le `TMPDIR` de la machine, partagé avec
+d'autres processus), rien n'est surveillé ; il faudrait un bac à sable.
+
 **Ce qui est figé.** `TZ=UTC`, `LANG`, `RAF_TODAY`, les dates git et l'horloge de Node
 (`scripts/golden-master-horloge.mjs`, chargé par `NODE_OPTIONS` sous la forme d'une URL `file://` : le chemin du
 dépôt peut contenir une espace, un guillemet, `#` ou `%`). L'horloge rend l'instant figé, à la milliseconde, pendant
@@ -46,7 +56,10 @@ machine.
 **Ce qui est normalisé.** Les chemins (`<HOME>`, `<TMP>`, `<SERVICE>` du cas, `<RACINE>`, `<PAQUET>`), les durées et
 le numéro de version du paquet : une publication ne rompt pas le golden master. Un sha de commit, entier ou abrégé,
 devient `<commit N>`, N étant sa génération dans le dépôt du cas (départagée par le sujet : `<commit N.2>`). Un sha
-qui nommerait un autre commit change donc d'étiquette. Les autres hexadécimaux (blobs du diff) restent `<sha>`.
+qui nommerait un autre commit change donc d'étiquette. Un autre objet du dépôt du cas (arbre, blob, tag annoté, lus
+par `git cat-file --batch-all-objects`) devient `<sha>`. Tout autre hexadécimal reste tel quel (revue r4) :
+`count=1234567` et `count=2345678` ne se confondent plus. L'empreinte de blob d'un fichier modifié mais non indexé
+(`index <sha>..5c017f5`) n'est pas un objet du dépôt : elle reste, et ne dépend que du contenu.
 
 **Ce qui n'est ni effacé ni confondu (revues r2 et r3).** Rien d'autre n'est normalisé, et aucun contenu n'est rogné
 (sortie, fichier, commits, diff) :
@@ -65,8 +78,11 @@ qui nommerait un autre commit change donc d'étiquette. Les autres hexadécimaux
 
 **Ce qui est enregistré.** Pour chaque cas : la commande, le code, stdout, stderr. Pour une écriture :
 
-- les commits créés, chacun avec son étiquette, son parent, son auteur, son committer et leurs deux dates (figées),
-  son sujet et son corps ;
+- les commits créés, chacun avec son étiquette, son parent, l'empreinte du contenu de son arbre (`contenu : …`,
+  chemins, modes et blobs : un fichier ajouté puis retiré ne se confond pas avec un autre contenu), son auteur, son
+  committer et leurs deux dates (figées), son sujet et son corps ;
+- l'état de l'index et de l'arbre (`== status`, `git status --porcelain`, fichiers suivis) : `MM a.txt` dit un
+  contenu indexé que l'arbre a rétabli, que le diff depuis la base ne montre pas (revue r4) ;
 - le diff depuis la base et les fichiers neufs non suivis ;
 - ce que le cas écrit hors de l'arbre suivi, par différence entre une photographie d'avant et une d'après. Les refs
   ajoutées, retirées ou déplacées (branches, tags, `refs/cadence/…`). Le contenu de chaque tag annoté : cible,
@@ -106,6 +122,14 @@ les gardes d'écriture : `--from-config` vers un fichier absent, `--from-config 
 109 commandes documentées. Durée : 10 s pour un rejeu, compilation comprise. Preuve : deux enregistrements successifs
 identiques (`diff -r` vide), puis le rejeu à l'envers sans écart.
 
+**Mutations rejouées (revue r4).** Chacune fait tomber son test : `suivant` qui écrit `../env/cache.json`,
+`../../cache-global.json` et dans la racine d'un autre cas, dans les deux ordres (R16) ; un fichier de contenu `A` ou
+`B` ajouté puis retiré ; `b` indexé puis `a` rétabli dans l'arbre ; `count=1234567` contre `count=2345678`.
+Écartés à la revue r4 : `$(command -v r'af')` (forme fabriquée, jamais produite par une session ; le relevé propose, le
+lead décide des retraits), binaires `-diff` et fichiers non UTF-8 (aucune commande de cadence n'en écrit), `TMPDIR`
+par lien symbolique vers un dossier sous `.git` vide (environnement artificiel), mémoire du relevé sur 96 Mio
+synthétiques (journaux réels bien plus petits ; à revoir si le relevé échoue en vrai).
+
 **Mutations rejouées (revue r3).** Chacune fait tomber son test : un dossier parent commun aux cas (R15) ; `rendu`
 sans échappement des signes ; le diff rogné ; un binaire du diff sans taille ni empreinte ; une date de tag ou de
 commit hors du format explicite ; un pas d'horloge égal au délai d'un cas.
@@ -142,7 +166,9 @@ joue donc sur la machine du lead, un dossier `projects` par compte :
 node scripts/appels-reels.mjs ~/.claude/projects <dossier projects du compte pro> > /tmp/appels.md
 ```
 
-Le script lit les `*.jsonl`, sous-agents compris, et garde les commandes de l'outil Bash. Il lit chaque commande
+Le script lit les `*.jsonl`, sous-agents compris, et garde le champ `command` de chaque appel d'outil : Bash, mais
+aussi Monitor (78 vrais `cadence orchestrate` n'étaient lancés que par lui, revue r4) et tout outil qui en porte un.
+Un appel sans ce champ (Read, Grep) ne compte rien. Il lit chaque commande
 comme bash (`scripts/appels-reels-bash.mjs`), de gauche à droite : textes cités (`'…'`, `"…"`, `$'…'`),
 échappements, commentaires, séparateurs `&&`, `||`, `;`, `|`, `|&`, `&`, saut de ligne, `( … )`, `{ …; }`.
 
@@ -199,7 +225,7 @@ inconnue (`claude -p "raf add …"`) ; une variable comptée à son affectation 
 **Ce qui reste volontairement hors du relevé.** Pour ces formes, zéro au relevé ne prouve rien :
 
 - les commandes tapées par Sylvain dans un terminal : seuls les journaux des sessions Claude Code sont lus ;
-- un appel fait hors de l'outil Bash : un hook de Claude Code ou de git (`raf hook pre-commit`, `post-commit`,
+- un appel fait hors d'un outil de la session : un hook de Claude Code ou de git (`raf hook pre-commit`, `post-commit`,
   `pre-push`, `cadence claude-hook …` ne sont lancés que comme cela), un skill, la CI, un script (`npm run`,
   fichier `.sh`, Makefile) ;
 - un texte fabriqué puis donné à un shell : `echo "raf now" | bash`, un script écrit dans un fichier puis lancé ;

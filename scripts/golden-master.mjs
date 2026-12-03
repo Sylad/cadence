@@ -9,12 +9,14 @@
 // contenu, dates git dans un format explicite (le même pour toute version de git), secondes d'un instant gardées.
 // --rejouer compare sans rien écrire : code 0 sans écart, 1 avec écarts (un bloc par cas), 2 pour un usage ou un paquet faux.
 import { execFileSync, spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { delimiter, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CAS, preparerFixture } from './golden-master-cas.mjs';
+import { SANS_SAUT_FINAL, VIDE, binaire, blancsVisibles, echapper, empreinte, entreeDe, exact, fichierNeuf, memeEntree, rendu } from './golden-master-rendu.mjs';
+
+export { SANS_SAUT_FINAL, VIDE, binaire, blancsVisibles, echapper, exact, fichierNeuf, rendu };
 
 const DEPOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const GOLDEN = join(DEPOT, 'test', 'golden');
@@ -26,7 +28,6 @@ export const OUTILS = ['node', 'git', 'sh', 'bash', 'env', 'cat', 'sed', 'grep',
 export const DELAI_CAS = 60_000;
 /** Le pas de l'horloge figée (scripts/golden-master-horloge.mjs, `GOLDEN_PAS`) : dix fois le délai d'un cas. */
 export const PAS_HORLOGE = 10 * DELAI_CAS;
-const LIGNES_NEUF = 60;
 const PARALLELES = Math.max(1, Math.min(8, Math.floor(availableParallelism() / 2)));
 const USAGE = 'usage : node scripts/golden-master.mjs --enregistrer | --rejouer [--paquet <dossier>] [--golden <dossier>] [--cas <préfixe>]';
 
@@ -124,84 +125,19 @@ function construireFixture(racine, env, pkg) {
  * Chemins, sha, durées et version du paquet remplacés : il ne reste que ce qui ne dépend ni de la machine, ni du numéro de version
  * (une publication change la version sans changer de comportement ; sans ce remplacement, chaque commit de version romprait le golden master).
  * `chemins` : [chemin, étiquette] du cas (HOME…), remplacés avant la racine. `commits` : [sha, étiquette] (etiquettesCommits) ; un sha, entier ou
- * abrégé, d'un commit connu devient son étiquette (un sha d'un autre commit est un écart), tout autre hexadécimal de 7 à 40 chiffres `<sha>`.
+ * abrégé, d'un commit connu devient son étiquette (un sha d'un autre commit est un écart), celui d'un autre objet du dépôt du cas (`objets`,
+ * objetsDuDepot : arbre, blob, tag) `<sha>`. Tout autre hexadécimal reste tel quel (revue r4 : `count=1234567` n'est pas un sha).
  * Un instant n'est jamais masqué : l'horloge figée ne bouge pas pendant un cas, ses secondes et ses millisecondes sont celles qu'écrit la commande.
  */
-export function normaliser(texte, { racine, pkg, version, chemins = [], commits = [] }) {
+export function normaliser(texte, { racine, pkg, version, chemins = [], commits = [], objets = [] }) {
   let t = version ? texte.split(version).join('<version>') : texte;
   t = t.split(pkg).join('<PAQUET>');
   for (const [chemin, etiquette] of chemins) t = t.split(chemin).join(etiquette);
   return t
     .split(racine).join('<RACINE>')
     .split(DEPOT).join('<DEPOT>')
-    .replace(/\b[0-9a-f]{7,40}\b/g, (h) => commits.find(([sha]) => sha.startsWith(h))?.[1] ?? '<sha>')
+    .replace(/\b[0-9a-f]{7,40}\b/g, (h) => commits.find(([sha]) => sha.startsWith(h))?.[1] ?? (objets.some((o) => o.startsWith(h)) ? '<sha>' : h))
     .replace(/(?<![\w.,])\d+(?:[.,]\d+)? ?(?:ms|s)(?![\w'’])/g, '<durée>');
-}
-
-const empreinte = (texte) => createHash('sha256').update(texte).digest('base64url').slice(0, 22);
-
-/** Les signes du rendu : `␛` échappe chacun d'eux quand il est dans le contenu (`␛␤` est le caractère ␤ écrit par la commande, `␤` une ligne vide finale). */
-const SIGNES = /[␛␤␠␉␄]/g;
-/** `␄` ouvre une ligne qui n'est pas du contenu (le contenu l'écrit `␛␄`) : texte vide, absence du saut de ligne final. */
-export const VIDE = '␄ vide';
-export const SANS_SAUT_FINAL = '␄ sans saut de ligne final';
-
-/** Les signes du rendu présents dans le contenu, échappés : un contenu ne se confond jamais avec un signe. */
-export const echapper = (texte) => texte.replace(SIGNES, (c) => `␛${c}`);
-
-/**
- * Un texte tel qu'il est écrit, pour un bloc qui finit par son propre saut de ligne : le saut de ligne final est retiré (le bloc le remet), son
- * absence est dite (SANS_SAUT_FINAL), chaque ligne vide en fin de texte est rendue visible (`␤`), un texte vide est dit VIDE. Le texte reçu est déjà
- * échappé (rendu() le fait) : `␤` et `␄` n'y sont que des signes.
- */
-export function exact(texte) {
-  if (texte === '') return VIDE;
-  if (!texte.endsWith('\n')) return `${texte}\n${SANS_SAUT_FINAL}`;
-  if (texte === '\n') return '␤';
-  const corps = texte.slice(0, -1);
-  let fin = corps.length;
-  while (corps[fin - 1] === '\n') fin--;
-  return corps.slice(0, fin) + '\n␤'.repeat(corps.length - fin);
-}
-
-/** Les blancs de fin de ligne rendus visibles (`␠` espace, `␉` tabulation) : gardés sans laisser de blanc en fin de ligne dans test/golden/. */
-export function blancsVisibles(texte) {
-  const ligne = (l) => {
-    let fin = l.length;
-    while (l[fin - 1] === ' ' || l[fin - 1] === '\t') fin--;
-    return l.slice(0, fin) + [...l.slice(fin)].map((c) => (c === ' ' ? '␠' : '␉')).join('');
-  };
-  return texte.split('\n').map(ligne).join('\n');
-}
-
-/** Un contenu (sortie, fichier, diff, commits) rendu sans rien perdre ni confondre : signes échappés, blancs de fin de ligne visibles, fin exacte. */
-export const rendu = (texte) => exact(blancsVisibles(echapper(texte)));
-
-/** Un binaire : sa taille et l'empreinte de son CONTENU (deux binaires différents ne se confondent jamais, même de même taille). */
-export const binaire = (brut) => `binaire, ${brut.length} octets, empreinte ${empreinte(brut)}`;
-
-/** Ce qu'un fichier contient : { texte } (UTF-8), { binaire } (un octet nul), { lien } (sa cible) ; `exec` dit le bit exécutable. */
-function entreeDe(p) {
-  const st = lstatSync(p);
-  if (st.isSymbolicLink()) return { lien: readlinkSync(p), exec: false };
-  const brut = readFileSync(p);
-  return { ...(brut.includes(0) ? { binaire: binaire(brut) } : { texte: brut.toString('utf8') }), exec: (st.mode & 0o111) !== 0 };
-}
-
-const memeEntree = (a, b) => a.texte === b.texte && a.binaire === b.binaire && a.lien === b.lien && a.exec === b.exec;
-
-/**
- * Un fichier neuf (ou modifié) : son texte rendu (rendu()), ou au-delà de LIGNES_NEUF lignes rendues (skills copiés…) leur nombre et une empreinte du
- * contenu ; un binaire, sa taille et son empreinte ; un lien, sa cible. Ces deux derniers sur la ligne d'en-tête, hors du contenu.
- */
-export function fichierNeuf(chemin, entree, { genre = 'neuf', marque = '' } = {}) {
-  const tete = `--- ${genre} : ${chemin}${marque}`;
-  if (entree.lien !== undefined) return `${tete} (lien vers ${entree.lien})`;
-  if (entree.binaire !== undefined) return `${tete} (${entree.binaire})`;
-  const texte = rendu(entree.texte);
-  const lignes = texte.split('\n').length;
-  if (lignes <= LIGNES_NEUF) return `${tete}\n${texte}`;
-  return `${tete} (${lignes} lignes, empreinte ${empreinte(entree.texte)})`;
 }
 
 /** Ce qui, dans .git, n'est pas lu ici : les objets et l'index (les commits et le diff le disent), les refs (lues par for-each-ref), les journaux. */
@@ -235,7 +171,8 @@ const FORMAT_TAG = `cible : %(*objectname) (%(*objecttype))%0atagger : %(taggern
  * Ce qu'un cas peut écrire hors de l'arbre suivi : les refs (branches, tags, refs/cadence) et le contenu des tags annotés, `.git` hors objets, index
  * et journaux (hooks, .git/cadence, config), HOME (CADENCE_HOME, holds, skills installés), la racine de service, le TMPDIR du cas (`tmp`), le dossier
  * parent du projet (`parent`, d'où jouent lead tour, suivant, config set --all ; le projet lui-même est lu à part), le dossier jetable du cas au-dessus
- * (`cas.dossier`, hors du dossier parent et de `cas.exclus` : un `../x` écrit depuis le dossier parent), et les fichiers du projet ignorés par .gitignore.
+ * (`cas.dossier`, `env/` compris, hors des zones déjà nommées : un `../x` écrit depuis le dossier parent, `../env/x`), et les fichiers du projet
+ * ignorés par .gitignore. Le harnais n'écrit rien dans le dossier du cas entre les deux photographies : rien n'en est exclu.
  */
 export function photographier({ projet, home, service, tmp, parent, cas, env = process.env }) {
   const fichiers = {};
@@ -246,7 +183,7 @@ export function photographier({ projet, home, service, tmp, parent, cas, env = p
   if (tmp) ajouter('TMP/', fichiersSous(tmp));
   if (parent) ajouter('dossier parent/', fichiersSous(parent, (rel) => resolve(parent, rel) !== resolve(projet)));
   const dejaVus = [parent, home, service, tmp].filter(Boolean).map((d) => resolve(d));
-  if (cas) ajouter('dossier du cas/', fichiersSous(cas.dossier, (rel) => !dejaVus.includes(resolve(cas.dossier, rel)) && !cas.exclus.includes(resolve(cas.dossier, rel))));
+  if (cas) ajouter('dossier du cas/', fichiersSous(cas.dossier, (rel) => !dejaVus.includes(resolve(cas.dossier, rel))));
   const ignores = noms(projet, env, 'ls-files', '--others', '--ignored', '--exclude-standard');
   ajouter('projet ignoré/', fichiersSous(projet, (rel) => ignores.some((f) => f === rel || f.startsWith(`${rel}/`))));
   const refs = {};
@@ -306,14 +243,28 @@ export function etiquettesCommits(projet, env = process.env) {
   });
 }
 
+/** Les objets du dépôt (commits, arbres, blobs, tags, atteignables ou non) : sha entiers, les seuls que normaliser masque. */
+export function objetsDuDepot(projet, env = process.env) {
+  try {
+    return git(projet, env, 'cat-file', '--batch-all-objects', '--batch-check=%(objectname)').split('\n').filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
 /**
- * Ce que le cas a laissé dans le dépôt (`base` : la ref de départ) : commits créés (étiquette, parent, auteur, committer, leurs dates, sujet, corps),
- * diff depuis la base (commité ou non), puis chaque binaire changé par sa taille et l'empreinte de son contenu (le diff n'en donne que l'id de blob,
- * remplacé par `<sha>`), fichiers neufs non suivis. Tout est rendu par rendu() : rien de rogné.
+ * Ce que le cas a laissé dans le dépôt (`base` : la ref de départ) : commits créés (étiquette, parent, sujet, empreinte du CONTENU de leur arbre,
+ * auteur, committer, leurs dates, corps), état de l'index et de l'arbre (`git status --porcelain`, fichiers suivis : `MM a.txt`), diff depuis la
+ * base (commité ou non), puis chaque binaire changé par sa taille et l'empreinte de son contenu (le diff n'en donne que l'id de blob, remplacé par
+ * `<sha>`), fichiers neufs non suivis. Tout est rendu par rendu() : rien de rogné.
  */
 export function etatGit(cwd, env, base = 'golden-base') {
-  const format = 'commit %H (parent %P) : %s%nauteur : %an <%ae> %ad · commit : %cn <%ce> %cd%n%b';
-  const commits = git(cwd, env, 'log', '--reverse', `--date=format:${DATE_GIT}`, `--format=${format}`, `${base}..HEAD`);
+  const format = 'commit %H (parent %P) : %s%n%x00%T%nauteur : %an <%ae> %ad · commit : %cn <%ce> %cd%n%b';
+  // Le contenu d'un commit : l'empreinte de son arbre entier (chemins, modes, blobs), jamais le sha de l'arbre, que normaliser masquerait.
+  const contenu = (arbre) => `contenu : ${empreinte(git(cwd, env, 'ls-tree', '-r', '-z', '--full-tree', arbre))}`;
+  const commits = git(cwd, env, 'log', '--reverse', `--date=format:${DATE_GIT}`, `--format=${format}`, `${base}..HEAD`)
+    .replace(/\0([0-9a-f]+)$/gm, (_, arbre) => contenu(arbre)); // `%x00` : un corps de message ne contient pas d'octet nul
+  const status = git(cwd, env, 'status', '--porcelain=v1', '--untracked-files=no');
   const diff = git(cwd, env, 'diff', base, '--', '.');
   const binaires = git(cwd, env, 'diff', '--numstat', '--no-renames', '-z', base, '--', '.').split('\0').filter((l) => l.startsWith('-\t-\t')).map((l) => {
     const f = l.slice(4);
@@ -323,6 +274,7 @@ export function etatGit(cwd, env, base = 'golden-base') {
   const textes = neufs.map((f) => fichierNeuf(f, entreeDe(join(cwd, f))));
   return [
     commits && `== commits\n${rendu(commits)}`,
+    status && `== status\n${rendu(status)}`,
     diff && `== diff\n${[rendu(diff), ...binaires].join('\n')}`,
     textes.length > 0 && `== fichiers neufs\n${textes.join('\n')}`,
   ].filter(Boolean).join('\n');
@@ -375,16 +327,20 @@ const RENVOI_AIDE = '== stdout : l\'aide générale (lecture--aide.txt)';
  * le dépôt et hors de l'arbre suivi (photographié avant et après). La sortie égale à l'aide générale est remplacée par un renvoi.
  */
 async function jouerCas(cas, ctx) {
+  const racineCas = racineDuCas(ctx, cas.nom);
+  // La racine d'un cas n'existe pas avant lui : sinon un autre cas y a écrit (`../../cas-<nom>/x`), une écriture hors de SA racine.
+  if (existsSync(racineCas)) ctx.hors?.push(...Object.keys(fichiersSous(racineCas)).map((f) => `--- écrit avant le cas ${cas.nom} : ${relative(ctx.racine, join(racineCas, f))}`));
+  rmSync(racineCas, { recursive: true, force: true });
   const { dossier, projet } = copierFixture(cas, ctx);
   const cadre = environnementDuCas(ctx, cas.nom);
   const racine = racineDuCas(ctx, cas.nom);
   const zones = { projet, home: cadre.env.HOME, service: cadre.env.CADENCE_SERVICE_ROOT, tmp: cadre.env.TMPDIR, parent: dossier, env: cadre.env,
-    cas: { dossier: racine, exclus: [cadre.dossier] } };
+    cas: { dossier: racine } };
   const avant = photographier(zones);
   const bin = join(ctx.pkg, 'bin', `${cas.outil}.js`);
   const r = await lancer(process.execPath, [bin, ...cas.args], { cwd: cas.dans === 'dossier' ? dossier : projet, env: cadre.env });
   const etat = [etatGit(projet, cadre.env), ecartsHorsArbre(avant, photographier(zones))].filter(Boolean).join('\n');
-  const n = { ...ctx, chemins: cadre.chemins, commits: etiquettesCommits(projet, cadre.env) };
+  const n = { ...ctx, chemins: cadre.chemins, commits: etiquettesCommits(projet, cadre.env), objets: objetsDuDepot(projet, cadre.env) };
   const lignes = [`$ ${[cas.outil, ...cas.args.map(enMot)].join(' ')}${cas.dans === 'dossier' ? '   (depuis le dossier du projet)' : ''}`, `code: ${r.status ?? r.signal}`];
   const stdout = normaliser(r.stdout, n);
   if (stdout) lignes.push(ctx.aide !== undefined && stdout === ctx.aide ? RENVOI_AIDE : `== stdout\n${rendu(stdout)}`);
@@ -427,16 +383,29 @@ export async function jouer({ pkg, filtre, noms, ordre, paralleles = PARALLELES 
     const version = JSON.parse(readFileSync(join(paquet, 'package.json'), 'utf8')).version;
     const ctx = { racine, pkg: paquet, version, env, fixture: construireFixture(racine, env, paquet) };
     ctx.aide = await aideGenerale(ctx);
+    // Toute écriture hors de la racine d'un cas : la racine commune (fixture, HOME, TMPDIR et service de la fixture, PATH réduit, racines des cas,
+    // qui n'existent ni avant ni après) et le paquet. Comparée avant et après tous les cas : jamais attribuable sans doute à un cas joué en parallèle.
+    const surveillees = [[racine, '<RACINE>'], ...(pkg ? [[paquet, '<PAQUET>']] : [])];
+    const releve = () => Object.fromEntries(surveillees.flatMap(([d, e]) => Object.entries(fichiersSous(d)).map(([f, x]) => [`${e}/${f}`, x])));
+    const avant = releve();
+    ctx.hors = [];
     const choisis = CAS.filter((c) => (!filtre || c.nom.startsWith(filtre)) && (!noms || noms.includes(c.nom)));
     if (ordre === 'inverse') choisis.reverse();
     const sorties = await jouerTous(choisis.filter((c) => c.nom !== 'lecture--aide'), ctx, paralleles);
     if (choisis.some((c) => c.nom === 'lecture--aide') || Object.values(sorties).some((t) => t.includes(RENVOI_AIDE)))
       sorties['lecture--aide'] = await jouerCas(CAS.find((c) => c.nom === 'lecture--aide'), { ...ctx, aide: undefined });
+    const hors = [...ctx.hors, ...ecartsHorsArbre({ refs: {}, fichiers: avant }, { refs: {}, fichiers: releve() }).split('\n').slice(1)].filter(Boolean);
+    if (hors.length > 0) sorties[HORS_DES_CAS] = `${blancsVisibles(normaliser(hors.join('\n'), ctx))}\n`;
     return sorties;
   } finally {
     rmSync(racine, { recursive: true, force: true });
   }
 }
+
+/**
+ * La clé des écritures hors de la racine des cas (revue r4) : jamais enregistrée (bilanEnregistrement refuse), toujours un écart au rejeu, texte compris.
+ */
+export const HORS_DES_CAS = '(écritures hors de la racine des cas)';
 
 /** Les fichiers enregistrés : { nom → texte }. */
 export function lireGolden(dir = GOLDEN) {
@@ -450,6 +419,7 @@ export function ecarts(attendu, obtenu) {
   const out = [];
   for (const n of noms) {
     if (!(n in obtenu)) out.push(`${n} : enregistré, plus joué`);
+    else if (n === HORS_DES_CAS) out.push(`${n} : un cas a écrit hors de sa racine (cas joués en parallèle : rejouer avec --cas pour le trouver)\n${obtenu[n]}`);
     else if (!(n in attendu)) out.push(`${n} : joué, jamais enregistré`);
     else if (attendu[n] !== obtenu[n]) out.push(`${n} : ${premiereDifference(attendu[n], obtenu[n])}`);
   }
@@ -486,6 +456,12 @@ function enregistrer(sorties, dir) {
   for (const [nom, texte] of Object.entries(sorties)) writeFileSync(join(dir, `${nom}.txt`), texte);
 }
 
+/** Un enregistrement n'écrit rien quand un cas a écrit hors de sa racine : code 1 et ces écritures ; sinon code 0. */
+export function bilanEnregistrement(sorties) {
+  if (!(HORS_DES_CAS in sorties)) return { code: 0, texte: '' };
+  return { code: 1, texte: `golden master non enregistré : un cas a écrit hors de sa racine (rien n'est écrit dans test/golden/)\n${sorties[HORS_DES_CAS]}` };
+}
+
 /** Compare le rejoué à l'enregistré ; rend le code et le texte du bilan. */
 export function bilanRejeu(attendu, sorties, duree) {
   const e = ecarts(attendu, sorties);
@@ -515,6 +491,11 @@ export async function main(args, io = { out: console.log, err: console.error }) 
   }
   const duree = `${((Date.now() - debut) / 1000).toFixed(1)} s`;
   if (o.mode === 'enregistrer') {
+    const refus = bilanEnregistrement(sorties);
+    if (refus.code !== 0) {
+      io.err(refus.texte);
+      return refus.code;
+    }
     enregistrer(sorties, o.golden);
     io.out(`golden master enregistré : ${Object.keys(sorties).length} cas dans ${o.golden} (${duree})`);
     return 0;

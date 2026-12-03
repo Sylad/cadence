@@ -2,9 +2,11 @@ $ raf ignore "chore: init" --reason "commit de départ"
 code: 0
 == stdout
 chore: init acquitté
+== status
+ M .cadence/raf.yaml
 == diff
 diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
-index <sha>..<sha> 100644
+index <sha>..7409a9a 100644
 --- a/.cadence/raf.yaml
 +++ b/.cadence/raf.yaml
 @@ -47,3 +47,5 @@ lots:

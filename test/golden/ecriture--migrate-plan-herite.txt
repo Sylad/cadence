@@ -3,6 +3,8 @@ code: 0
 == stdout
 plan : git mv docs/plan/raf.yaml .cadence/raf.yaml
 lecteurs : rien à mettre à jour
+== status
+R  docs/plan/raf.yaml -> .cadence/raf.yaml
 == diff
 diff --git a/docs/plan/raf.yaml b/.cadence/raf.yaml
 similarity index 100%

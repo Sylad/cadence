@@ -10,7 +10,7 @@ export const DATE_GIT: string;
 export interface Entree { texte?: string; binaire?: string; lien?: string; exec: boolean }
 export interface Photographie { fichiers: Record<string, Entree>; refs: Record<string, string> }
 export function photographier(zones: {
-  projet: string; home?: string; service?: string; tmp?: string; parent?: string; cas?: { dossier: string; exclus: string[] }; env?: NodeJS.ProcessEnv;
+  projet: string; home?: string; service?: string; tmp?: string; parent?: string; cas?: { dossier: string }; env?: NodeJS.ProcessEnv;
 }): Photographie;
 export const VIDE: string;
 export const SANS_SAUT_FINAL: string;
@@ -23,7 +23,10 @@ export function fichierNeuf(chemin: string, entree: Entree, options?: { genre?: 
 export function etatGit(cwd: string, env: NodeJS.ProcessEnv, base?: string): string;
 export function ecartsHorsArbre(avant: Photographie, apres: Photographie): string;
 export function etiquettesCommits(projet: string, env?: NodeJS.ProcessEnv): [string, string][];
-export function normaliser(texte: string, ctx: { racine: string; pkg: string; version?: string; chemins?: [string, string][]; commits?: [string, string][] }): string;
+export function normaliser(texte: string, ctx: { racine: string; pkg: string; version?: string; chemins?: [string, string][]; commits?: [string, string][]; objets?: string[] }): string;
+export function objetsDuDepot(projet: string, env?: NodeJS.ProcessEnv): string[];
+export const HORS_DES_CAS: string;
+export function bilanEnregistrement(sorties: Record<string, string>): { code: number; texte: string };
 export function jouer(options?: { pkg?: string; filtre?: string; noms?: string[]; ordre?: 'inverse'; paralleles?: number }): Promise<Record<string, string>>;
 export function lireGolden(dir?: string): Record<string, string>;
 export function ecarts(attendu: Record<string, string>, obtenu: Record<string, string>): string[];

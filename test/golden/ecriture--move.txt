@@ -1,8 +1,10 @@
 $ raf move L4 --before L1
 code: 0
+== status
+ M .cadence/raf.yaml
 == diff
 diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
-index <sha>..<sha> 100644
+index <sha>..aafe369 100644
 --- a/.cadence/raf.yaml
 +++ b/.cadence/raf.yaml
 @@ -6,6 +6,12 @@ project: "projet-golden"

@@ -2,9 +2,11 @@ $ raf todo L5
 code: 0
 == stdout
 L5 → todo
+== status
+ M .cadence/raf.yaml
 == diff
 diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
-index <sha>..<sha> 100644
+index <sha>..1b7a196 100644
 --- a/.cadence/raf.yaml
 +++ b/.cadence/raf.yaml
 @@ -34,11 +34,12 @@ lots:

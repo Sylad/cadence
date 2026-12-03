@@ -382,3 +382,11 @@
 - Horloge : pas de 10 min (`PAS_HORLOGE` = 10 × `DELAI_CAS`, `GOLDEN_PAS` dans l'env des cas, `PAS_DEFAUT` identique).
 - Relevé : filet textuel (`citeeTextuellement`) sous la lecture bash ; colonne `appel` (`analysé` / `textuel`, textuels en fin de tableau). Perso du 03-12 (lisible ici, 14 Go) : 42 161 analysés, 24 099 textuels, 0 jamais appelée (18 en r2) ; `tmp/lead/appels-reels-perso-r3.md` du dossier parent.
 - Porte du 03-12 (23 rouges scanStale) : un `/tmp/.git` vide (point de montage d'un bac à sable, avec `/tmp/.codex`, `.agents`, `.aws`, 11:51:19) faisait tenir tout /tmp pour un dépôt illisible. `pickRootBase` (test/tmp-hygiene.ts) écarte désormais un TMPDIR sous une entrée `.git` (dossier ou fichier) et passe au candidat suivant (/var/tmp) ; test R6 de test/tmp-hygiene.test.ts.
+
+## Golden master et relevé des appels réels : revue r4 (L1032, 5e passe)
+
+- Tout le dossier du cas est photographié, `env/` compris (`cas.exclus` retiré : le harnais n'y écrit rien entre les photos). La racine commune et le paquet sont comparés avant/après tous les cas ; une racine de cas qui existe avant son cas a été écrite par un autre. Ces écritures font l'entrée `HORS_DES_CAS` « (écritures hors de la racine des cas) » : écart au rejeu, `--enregistrer` refuse (code 1, rien écrit, `bilanEnregistrement`). Limite : au-dessus de la racine commune (TMPDIR machine), rien n'est surveillé.
+- `etatGit` : `== status` (`git status --porcelain=v1 -uno` : `MM a.txt`) et, par commit, `contenu : <empreinte de ls-tree -r>` (marqueur `%x00%T`).
+- Masque : un hexadécimal n'est masqué que s'il nomme un commit (`<commit N>`) ou un objet du dépôt du cas (`objetsDuDepot`, `cat-file --batch-all-objects` → `<sha>`) ; `count=1234567` reste. L'empreinte de blob d'un fichier non indexé (`index <sha>..5c017f5`) reste brute (pas un objet, ne dépend que du contenu).
+- Relevé : le champ `command` de tout tool_use compte (Monitor compris) ; un tool_use sans ce champ ne compte rien.
+- 36 fichiers de test/golden réenregistrés une fois (status, contenu, empreinte de blob non indexé). Tests : R16, « index et contenu », « normaliser : hexadécimal étranger », tool_use non-Bash ; tests normaliser et R8 mis à jour. Écartés (r'af', binaires, TMPDIR symbolique, mémoire) : dits dans docs/mesures/golden-master-l1032.md.

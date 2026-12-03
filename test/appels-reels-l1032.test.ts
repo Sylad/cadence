@@ -309,6 +309,26 @@ describe('L1032 — relevé des appels réels', () => {
     expect(md).not.toMatch(/jamais appelées.*`raf add`/);
   });
 
+  // Revue r4 (corrections-L1032-r4.md, constat 1 Claude) : de vrais `cadence orchestrate` lancés par l'outil Monitor étaient ignorés. Le champ
+  // `command` de tout tool_use est lu, quel que soit l'outil ; un tool_use sans ce champ (Read, son chemin) ne compte rien.
+  it('tool_use non-Bash : la commande vue seulement sous Monitor compte, analysée et par le filet ; un chemin de Read ne compte pas', () => {
+    const outil = (name: string, input: Record<string, unknown>, sessionId = 's1') =>
+      JSON.stringify({ type: 'assistant', sessionId, timestamp: '2026-12-01T10:00:00Z', message: { content: [{ type: 'tool_use', name, input }] } });
+    const d = tempDir();
+    mkdirSync(join(d, 'p'));
+    writeFileSync(join(d, 'p', 's.jsonl'), [
+      outil('Monitor', { command: 'until raf now; do sleep 5; done', description: 'x' }),
+      outil('Monitor', { command: 'raf --json export' }, 's2'),
+      outil('Read', { file_path: '/x/raf gantt' }),
+      outil('Grep', { pattern: 'raf did' }),
+    ].join('\n'));
+    const r = releverDossier(d);
+    expect(r['raf now']).toEqual({ appels: 1, sessions: 1, projets: 1, dernier: '2026-12-01T10:00:00Z' });
+    expect(r['raf export']).toEqual({ appels: 1, sessions: 1, projets: 1, dernier: '2026-12-01T10:00:00Z', textuel: true });
+    expect(r['raf gantt']).toBeUndefined();
+    expect(r['raf did']).toBeUndefined();
+  });
+
   it('main : dossier introuvable ou option inconnue, code 2 ; --json lisible', () => {
     const err: string[] = [];
     const out: string[] = [];

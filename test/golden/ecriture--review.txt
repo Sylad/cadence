@@ -3,9 +3,11 @@ code: 0
 == stdout
 plan non commité : raf ne commite jamais (voulu, ce n'est pas un réglage), à commiter :
   git add -- .cadence/raf.yaml && git commit -m 'plan: L1 revue de code enregistrée' -- .cadence/raf.yaml
+== status
+ M .cadence/raf.yaml
 == diff
 diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
-index <sha>..<sha> 100644
+index <sha>..62b1987 100644
 --- a/.cadence/raf.yaml
 +++ b/.cadence/raf.yaml
 @@ -14,6 +14,7 @@ lots:

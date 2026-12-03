@@ -44,6 +44,8 @@
     "scripts/analyse.d.mts",
     "scripts/lecture-cat.mjs",
     "scripts/lecture-cat.d.mts",
+    "scripts/pieces-run.mjs",
+    "scripts/pieces-run.d.mts",
     "scripts/ecriture.mjs",
     "scripts/ecriture.d.mts",
     "scripts/lot-de-config.mjs",

@@ -1,12 +1,13 @@
 // Aiguillage de cadence run (10-11) : le brief complet ne gagne au banc que quand la demande a des références à lire
 // (normes, captures : AetherWX) ; sans elles, Claude seul fait aussi bien plus vite (banc court du 10-11).
 // La règle est mécanique : une pièce donnée, ou un mot de `references.run` de cadence.yaml dans la demande (lue par scripts/references.mjs, comme cadence ref : L760).
-import { existsSync, globSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parse } from 'yaml';
 import type { DefBras } from '../bench/bras.js';
 import { lireReferences } from '../../../scripts/references.mjs';
+import { refuserPiecesIllisibles as refuserPieces } from '../../../scripts/pieces-run.mjs';
 
 const BRIEFS = join(import.meta.dirname, '..', '..', 'briefs');
 export const BRAS_COMPLET: DefBras = { nom: 'sequence-v2d', modele: 'opus', brief: join(BRIEFS, 'bras-sequence-v2d.md'), settings: join(BRIEFS, 'settings-sequence-v2.json') };
@@ -23,24 +24,8 @@ export interface Aiguillage { mode: 'complet' | 'leger'; bras: DefBras; pieces: 
 
 /** Chemin d'une pièce ou d'une référence : relatif au dépôt, absolu, ou sous ~ (une base de connaissance hors du dépôt). */
 export const chemin = (repo: string, p: string): string => resolve(repo, p.replace(/^~(?=\/|$)/, homedir()));
-/** L1042 : une pièce que le hook de lecture ne pourra jamais voir lue est refusée au lancement, avant le worktree et avant --fond : chemin absent,
- * dossier vide, motif glob qui ne désigne aucun fichier. Vécu 03-12 (L1032) : `cadence-L1032/*` sur un dossier vide, run bloqué avant toute écriture.
- * Rend la raison, ou null pour une pièce valide (fichier, dossier non vide, glob qui trouve un fichier ; gardée telle quelle). */
-export function pieceIllisible(repo: string, p: string): string | null {
-  const c = chemin(repo, p);
-  if (/[*?[]/.test(c) && !existsSync(c)) return globSync(c).some((x) => statSync(x, { throwIfNoEntry: false })?.isFile()) ? null : 'le motif ne désigne aucun fichier';
-  const s = statSync(c, { throwIfNoEntry: false });
-  if (!s) return 'chemin introuvable';
-  return s.isDirectory() && !readdirSync(c).length ? 'dossier vide' : null;
-}
-/** Lève sur la première pièce illisible, en la nommant (telle que donnée, et résolue si elle diffère). `repo` : la racine du dépôt, d'où
- * se lisent les pièces relatives, comme au worktree. */
-export function refuserPiecesIllisibles(repo: string, pieces: string[] = []): void {
-  for (const p of pieces) {
-    const r = pieceIllisible(repo, p), c = chemin(repo, p);
-    if (r) throw new Error(`cadence run : pièce refusée : ${p}${c !== p ? ` (${c})` : ''} : ${r} ; le hook de lecture attendrait une lecture impossible, rien n'est lancé`);
-  }
-}
+/** L1042 : pièce introuvable, dossier vide ou glob sans fichier refusés au lancement (règle dans scripts/pieces-run.mjs) ; `repo` : racine des pièces relatives. */
+export const refuserPiecesIllisibles = (repo: string, pieces: string[] = []): void => refuserPieces(pieces, (p) => chemin(repo, p));
 const plat = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const contient = (texte: string, mot: string) => new RegExp(`(^|[^\\p{L}\\p{N}])${plat(mot).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\p{N}])`, 'u').test(texte);
 

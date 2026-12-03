@@ -4,8 +4,11 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { cheminReglages, libererReglages, type Executeur } from '../src/bench/bras.js';
 import { dossierTranscripts } from '../src/bench/fuites.js';
-import { empreinteUtilisateur, passageSequence } from '../src/sequence/passage.js';
+import { empreinteUtilisateur, passageSequences } from '../src/sequence/passage.js';
 import { dossierTemp } from './temp.js';
+
+/** Une seule répétition de la séquence. */
+const passageSequence = (o: Parameters<typeof passageSequences>[0]) => passageSequences(o, 1)[0];
 
 const sh = (cwd: string, cmd: string) => execFileSync('bash', ['-c', cmd], { cwd, encoding: 'utf8' });
 const GIT = 'git -c user.email=t@t -c user.name=t';

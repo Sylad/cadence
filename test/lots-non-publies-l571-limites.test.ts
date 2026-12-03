@@ -4,11 +4,13 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { latestVersionTag } from '../src/git.js';
-import { unpublished, unpublishedAt, unpublishedLine } from '../src/unpublished.js';
+import { unpublished, unpublishedLine } from '../src/unpublished.js';
 import { planLoader } from '../src/plan-config.js';
 import { commit, gitRepo, tempDir } from './helpers.js';
 
 const TODAY = '2026-11-04';
+/** Le calcul du tour sur le plan du dépôt `dir`. */
+const unpublishedAt = (dir: string) => unpublished(planLoader(dir)(), dir);
 
 async function cad(dir: string, ...argv: string[]) {
   const out: string[] = [];
@@ -133,10 +135,5 @@ describe('L571 limites — lots non publiés', () => {
     const dir = await repo();
     const lines = (await cad(dir, 'session', 'close')).out.split('\n');
     expect(lines[1]).toContain('⚠ 1 lot done depuis le dernier tag v1.0.0 (L2)');
-  });
-
-  it('unpublishedAt sur un dossier sans plan ni git : null, sans exception', () => {
-    expect(unpublishedAt(tempDir())).toBeNull();
-    expect(unpublishedAt('/nonexistent/zzz')).toBeNull();
   });
 });

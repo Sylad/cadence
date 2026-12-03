@@ -157,7 +157,8 @@ function measureContrast(r: Raster, z: Zone) {
   const ratios = texts.map((t) => contrastRatio(t.rgb, found.bg.rgb));
   const worst = ratios.indexOf(Math.min(...ratios));
   const ratio = ratios[worst]!;
-  const { part: _part, ...couleur } = texts[worst]!;
+  const { hex, rgb } = texts[worst]!;
+  const couleur: Color = { hex, rgb };
   const texte = repli ? { ...couleur, moyenne: true } : couleur;
   // les seuils se lisent sur le rapport non arrondi : 4,499 n'atteint pas 4,5
   return { texte, fond: found.bg, rapport: round2(ratio), aa: ratio >= 4.5, aaGrand: ratio >= 3, aaa: ratio >= 7 };

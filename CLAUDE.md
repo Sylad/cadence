@@ -1,6 +1,6 @@
 # cadence — bornes des fichiers
 
-Chaque fichier ci-dessous a une borne qu’une porte vérifie ; la dépasser coûte une porte entière. Les mêmes chiffres sont dans la clé `bounds` de `cadence.yaml` : le brief d'écriture les donne toutes, et le hook `cadence claude-hook bornes` (PostToolUse du greffon cadence, `hooks/hooks.json`) répond la ligne et la limite après chaque écriture.
+Chaque fichier ci-dessous a une borne qu’une porte vérifie ; la dépasser coûte une porte entière. Les mêmes chiffres sont dans la clé `bounds` de `cadence.yaml` ; le hook `cadence claude-hook bornes` (PostToolUse du greffon cadence, `hooks/hooks.json`) répond la ligne et la limite après chaque écriture.
 
 - `README.md` : 64 lignes et 160 colonnes au plus (hors lignes de balise `<…>`) ; le détail d'un changement va dans une page de `docs/`, le README ne reçoit qu'un lien. Test : `test/readme-accueil.test.ts`.
 - `docs/concepts.md` : 15 Ko au plus (15 360 caractères). Un renvoi vers une autre page sans ancre, plutôt qu'un paragraphe recopié.

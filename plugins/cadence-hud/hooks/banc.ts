@@ -82,7 +82,7 @@ export const sorte = (p: BancPassage): string => {
 }
 
 /** La ligne du banc dans la bande ; `null` sans historique (fichier absent) ou sans passage. Plus de banc du weekend exigé (L689, décision de Sylvain du 13-11). */
-export const bancLine = (passages: BancPassage[] | null, _now: number): { text: string; color: ThemeKey } | null => {
+export const bancLine = (passages: BancPassage[] | null): { text: string; color: ThemeKey } | null => {
   if (!passages) return null
   const last = passages.at(-1)
   if (last && !last.vert) {

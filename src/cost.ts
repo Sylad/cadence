@@ -27,35 +27,3 @@ export function stepEuros(step: CostStep, prices: PriceGrid): number | { missing
 
 /** Un montant, deux décimales et virgule : `4,80`, suivi de la monnaie de la grille si elle en déclare une (`4,80 €`) : aucun symbole n'est imposé (L578). */
 export const euros = (v: number, currency?: string): string => `${v.toFixed(2).replace('.', ',')}${currency ? ` ${currency}` : ''}`;
-
-/** Coût d'un lot : la somme de ses étapes ; null dès qu'une étape tourne sur un modèle sans prix dans la grille (un coût partiel serait pris pour le vrai). */
-export function sumEuros(steps: CostStep[], prices: PriceGrid): number | null {
-  let total = 0;
-  for (const s of steps) {
-    const e = stepEuros(s, prices);
-    if (typeof e !== 'number') return null;
-    total += e;
-  }
-  return total;
-}
-
-/** Les montants d'un ensemble de lots : `total` des lots chiffrés, `unknown` = nombre de lots dont un modèle n'a pas de prix. */
-export function waveEuros(perLot: (number | null)[]): { total: number; unknown: number } {
-  let total = 0;
-  let unknown = 0;
-  for (const e of perLot) {
-    if (e === null) unknown++;
-    else total += e;
-  }
-  return { total, unknown };
-}
-
-/** Les modèles sans prix d'un ensemble d'étapes, dans l'ordre où ils paraissent, chacun une fois (L578) : de quoi nommer ce qu'un `n/d` laisse hors coût. */
-export function missingModels(steps: CostStep[], prices: PriceGrid): string[] {
-  const names = new Set<string>();
-  for (const s of steps) {
-    const e = stepEuros(s, prices);
-    if (typeof e !== 'number') names.add(e.missing);
-  }
-  return [...names];
-}

@@ -188,11 +188,6 @@ function developper(mots, vars) {
   return developpes;
 }
 
-/** La première commande cadence/raf qu'un texte bash lance (« raf add », « cadence lead tour »), ou null. */
-export function commandeDe(segment) {
-  return commandesDe(segment)[0] ?? null;
-}
-
 /** Les commandes cadence/raf qu'un texte bash lance ou, dans le doute, peut lancer, dans l'ordre du texte. */
 export function commandesDe(commande) {
   const vars = new Map();

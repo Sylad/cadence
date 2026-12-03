@@ -74,11 +74,6 @@ function bancEtape(s: Sequence, e: Etape, base: string): Banc {
 const mesureVide = (bras: string, banc: string, echec: string, t = new Date().toISOString()): Mesure =>
   ({ bras, banc, debut: t, fin: t, duree_s: 0, tokens: 0, cout_usd: 0, questions: 0, questions_texte: [], sessions: [], echec });
 
-/** Passage d'une séquence : un clone par bras gardé d'une étape à l'autre, une session neuve par étape (sauf bras « suite », L690), mesures par étape, juges sur l'état final. */
-export function passageSequence(o: Opt): ResultatSequence {
-  return passageSequences(o, 1)[0];
-}
-
 /** Revue L756 : une répétition interrompue emporte les étapes déjà jouées (leurs mesures disent le modèle exact de chaque bras). */
 export class RepetitionInterrompue extends Error {
   readonly etapes: Record<string, MesureEtape[]>; // champ déclaré : les processus enfants chargent v2 en effaçant les types, sans propriété de paramètre

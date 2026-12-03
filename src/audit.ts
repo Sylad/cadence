@@ -5,7 +5,7 @@ import { toDay, type Day } from './dates.js';
 import { apresState, headOf, type Head } from './apres.js';
 import { parse } from 'yaml';
 import { changedFiles, fileAt, isAncestor, preloadChangedFiles, readCommits, tryGit, type Commit } from './git.js';
-import { citedRefs, linkCommits, scopeOf, type Linked } from './link.js';
+import { linkCommits, type Linked } from './link.js';
 import { PLAN_DEFAULT, PLAN_LEGACY } from './plan-config.js';
 import { readDocsConfig } from './docs-config.js';
 import { readNewsConfig } from './news-config.js';
@@ -21,7 +21,7 @@ import { windowIssues } from './plan-window.js';
 import { isFragmentPath } from './changelog-fragments.js';
 import { planSideAt } from './plan-side.js';
 import { rebasedCopies, runBranchCommits } from './review-copy.js';
-import { escapeRe, isOpen, type Lot, type Plan, type Ref, type Verdict } from './plan.js';
+import { isOpen, type Lot, type Plan, type Ref, type Verdict } from './plan.js';
 
 /** Chemin de la configuration lue, relatif à la racine : celui de --config, sinon cadence.yaml. */
 export function configRel(plan: Plan, root: string): string {
@@ -46,7 +46,8 @@ export function ownFiles(plan: Plan, root: string): Set<string> {
 function withoutPlanKey(text: string | null): string | null {
   if (text === null) return '{}';
   try {
-    const { plan: _plan, ...rest } = (parse(text) ?? {}) as Record<string, unknown>;
+    const rest = { ...(parse(text) ?? {}) } as Record<string, unknown>;
+    delete rest.plan;
     return JSON.stringify(rest, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => x.localeCompare(y))) : v));
   } catch {
     return null;
@@ -316,31 +317,6 @@ export function lotWork(plan: Plan, root: string, lotId: string): Commit[] {
 export function lotRunWork(plan: Plan, root: string, lotId: string): Commit[] {
   const commits = runBranchCommits(root, (range) => planCommits(plan, root, { range }));
   return workCommits(plan, root, linkCommits(plan.lots(), commits, plan.refs).byLot.get(lotId) ?? []);
-}
-
-/**
- * Sous-tâches encore ouvertes d'un lot que citent ses commits de travail (`feat(L3/t2)`), avec le plus récent des commits qui
- * les citent (L82) : le travail est fait, il ne reste que le plan à tenir. Un commit qui ne cite que le lot ne couvre rien.
- * `neighbourWork` : les commits du lot dans ses dépôts voisins (`repoWork`, L62), lus après ceux du projet (L156).
- */
-export function coveredTasks(plan: Plan, root: string, lotId: string, neighbourWork: Commit[] = []): { task: string; sha: string }[] {
-  const lot = plan.lots().find((l) => l.id === lotId);
-  if (!lot) return [];
-  const open = new Set(lot.tasks.filter((t) => isOpen(t.status)).map((t) => t.id));
-  const found = new Map<string, string>();
-  for (const c of [...lotWork(plan, root, lotId), ...neighbourWork]) {
-    const cited = citedRefs(c, plan.refs).filter((r) => r.lot === lotId && r.task);
-    // `fix(L3/t1,t2)` : le motif des références ne lit que la première sous-tâche d'une liste à virgule.
-    // Même texte que citedRefs : la portée quand elle cite des lots, sinon le message entier (le corps ne compte pas à côté d'une portée).
-    // Chaque élément de la liste est relu par plan.refs, comme `lot/élément` : seul ce que le plan lirait lui-même est retenu
-    // (`t4` n'est pas lu dans `t4-ux1` au format étranger), quel que soit le format du plan.
-    const scope = scopeOf(c.subject);
-    const text = scope !== null && plan.refs(scope).length > 0 ? scope : `${c.subject}\n${c.body}`;
-    const element = '[\\w-]+(?:\\.[\\w-]+)*';
-    const listed = cited.length > 0 ? [...text.matchAll(new RegExp(`(?<![\\w/.-])${escapeRe(lotId)}/(${element}(?:\\s*,\\s*(?:${escapeRe(lotId)}/)?${element})*)`, 'g'))].flatMap((m) => m[1].split(/\s*,\s*/)).map((e) => (e.startsWith(`${lotId}/`) ? e.slice(lotId.length + 1) : e)).flatMap((e) => plan.refs(`${lotId}/${e}`).filter((r) => r.lot === lotId && r.task).map((r) => r.task!)) : [];
-    for (const task of [...cited.map((r) => r.task!), ...listed]) if (open.has(task) && !found.has(task)) found.set(task, c.sha);
-  }
-  return lot.tasks.filter((t) => found.has(t.id)).map((t) => ({ task: t.id, sha: found.get(t.id)! }));
 }
 
 /**

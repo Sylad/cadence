@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { boundsText, declaredTests, readBounds, violations, type Bound } from '../src/bounds.js';
+import { readBounds, violations, type Bound } from '../src/bounds.js';
 import { claudeHookContext } from '../src/claude-hook.js';
 import { BOUNDS_HOOK } from '../src/session-claude/launch.js';
 import { RafError } from '../src/plan.js';
@@ -115,22 +115,6 @@ describe('L626 — mesure d’un fichier', () => {
   });
 });
 
-describe('L626 — niveau 2 : le brief d’implémentation', () => {
-  it('R4 — toutes les bornes chiffrées du dépôt, une ligne par motif avec ses limites, que le lot cite le fichier ou non', () => {
-    const t = boundsText([README, CONCEPTS, CHANGELOG, { paths: ['docs/*.md'], lines: 200, tests: [] }]);
-    expect(t).toContain('- `README.md`: 3 lines, 10 columns');
-    expect(t).toContain('- `docs/concepts.md`: 20 characters');
-    expect(t).toContain('- `docs/*.md`: 200 lines');
-    expect(t).not.toContain('CHANGELOG.md');
-    expect(t).toContain('A hook measures the file after each write');
-  });
-
-  it('R4 — aucune borne, ou aucune limite chiffrée (tests seuls) : brief inchangé, texte vide', () => {
-    expect(boundsText([])).toBe('');
-    expect(boundsText([CHANGELOG])).toBe('');
-  });
-});
-
 describe('L626 — niveau 3 : le hook après écriture et la porte', () => {
   const ecrit = (dir: string, file: string, extra: Record<string, unknown> = {}) => ({ hook_event_name: 'PostToolUse', tool_name: 'Write', cwd: dir, tool_input: { file_path: join(dir, file) }, ...extra });
   const yaml = 'bounds:\n  - paths: [README.md]\n    lines: 3\n';
@@ -164,13 +148,6 @@ describe('L626 — niveau 3 : le hook après écriture et la porte', () => {
     const h = hooks.find((x) => x.hooks.some((y) => y.command.includes('claude-hook bornes')));
     expect(h?.matcher).toBe('Write|Edit|MultiEdit');
     expect(h).toEqual(BOUNDS_HOOK);
-  });
-
-  it('R6 — la porte joue les tests déclarés pour les fichiers touchés, une fois chacun, sans en ajouter pour un fichier non lié', () => {
-    expect(declaredTests([README, CHANGELOG], ['README.md', 'src/a.ts'])).toEqual(['test/readme-accueil.test.ts']);
-    expect(declaredTests([README, CHANGELOG], ['CHANGELOG.md', 'package.json', 'test/changelog.test.ts'])).toEqual(['test/changelog.test.ts']);
-    expect(declaredTests([README, CHANGELOG], ['src/a.ts'])).toEqual([]);
-    expect(declaredTests([], ['README.md'])).toEqual([]);
   });
 
   it('R6 — les tests déclarés du dépôt existent', () => {

@@ -401,3 +401,10 @@
 
 - Fait : l'entrée `src/orchestrate/*.ts` est retirée de `knip.json` ; `.jscpd.json` couvre aussi `v2/src` (0 doublon, 238 → 286 sources). `knip` : 0 → 0.
 - Non livré : le suffixe `!` de production. `perimetres()` de scripts/qualite.mjs passerait le `!` à `globSync`, et `src/`, `scripts/` et `bin/` sortiraient du périmètre `knip-tag` (772 → 533 fichiers ; R11 de test/qualite-l462.test.ts rouge). Corriger qualite.mjs est du code, que la porte refuse dans un lot `config: true`. Décision : d'abord un lot de code pour `perimetres()`, puis un lot de config pour le `!` (docs/etudes/nettoyage-L1029.md §7).
+
+## Code mort réel (L1034, sous-lot c du nettoyage L1029)
+
+- Retirés, sans appelant de production (git grep sur code, tests, CI, hooks, skills, doc publiée) : `src/doc-readers.ts` et ses 4 tests (consignes de brief des vagues L658/L672), `coveredTasks`, `boundsText`, `declaredTests`, `publishedFragmentNote`, `sumEuros`, `waveEuros`, `missingModels`, `templateName`, `leadAnswerMessage`, `commitMsgHook`, `commitMsgRefusal`, `unpublishedAt`, `leverPourSpec`, `cadenceHorsSpecCheck` ; 24 variables/imports inutiles ; ligne de base figée (629 → 587 clés). Détail et mesures : docs/etudes/nettoyage-L1029.md §8.
+- Décision : `doc-readers.ts` supprimé plutôt que déplacé vers `test/` (aucun test ne s'en servait comme aide). La porte rapide de `cadence run` garde sa propre recherche des tests déclarés et des lecteurs de page (`scripts/porte-rapide.mjs`).
+- Décision : une aide d'une seule ligne (`commandeDe`, `phrasesDuBloc` via `analyser`, `staleCitations` via `citationsOf`, `passageSequence`, `testReussiJest`, `unpublishedAt`) vit dans le test ; 5 exports restent pour les tests, chacun avec sa raison (§8).
+- Doc corrigée : docs/config.md (bornes), docs/raf.md (action « réponse du lead »), CLAUDE.md : plus de consigne de brief annoncée.

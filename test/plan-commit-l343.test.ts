@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readPlanConfig } from '../src/plan-config.js';
-import { commitMsgHook, commitMsgRefusal, leadAnswerMessage, planCommitMessage } from '../src/plan-commit.js';
+import { planCommitMessage } from '../src/plan-commit.js';
 
 import { run as cadence } from '../src/cli.js';
 import { gitRepo, tempDir } from './helpers.js';
@@ -10,7 +10,7 @@ import { git } from './orchestrate-harness.js';
 import { ecritAcceptation } from './accept-helpers.js';
 import { sceller } from './montage-sans-vague.js';
 
-// L343 — le message des commits de plan est réglable (plan.commit) et le dry-run le passe au hook commit-msg réel du dépôt (issue #15).
+// L343 — le message des commits de plan est réglable (plan.commit) (issue #15).
 
 const yaml = (commit: string) => `plan:\n  commit: ${JSON.stringify(commit)}\n`;
 const config = (text: string) => {
@@ -18,17 +18,6 @@ const config = (text: string) => {
   writeFileSync(f, text);
   return () => readPlanConfig(f);
 };
-
-/** Un hook commit-msg qui refuse tout sujet commençant par « plan: » comme le fait commitlint config-conventional (type-enum). */
-function hookConventionnel(repo: string, via: 'defaut' | 'husky'): string {
-  const body = '#!/bin/sh\nif head -n1 "$1" | grep -q "^plan:"; then echo "✖   type must be one of [build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test] [type-enum]" >&2; exit 1; fi\n';
-  const dir = via === 'husky' ? join(repo, '.husky/_') : join(repo, '.git/hooks');
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'commit-msg'), body);
-  chmodSync(join(dir, 'commit-msg'), 0o755);
-  if (via === 'husky') git(repo, 'config', 'core.hooksPath', '.husky/_');
-  return join(dir, 'commit-msg');
-}
 
 describe('R1 — plan.commit : le gabarit est lu et validé', () => {
   it('R1 — absent, aucun gabarit ; posé, il est lu tel quel', () => {
@@ -77,41 +66,5 @@ describe('R3 — le gabarit s\'applique à tous les commits de plan écrits par 
     writeFileSync(join(repo, a.test), `${readFileSync(join(repo, a.test), 'utf8')}// corrigé\n`);
     expect(cli('spec', 'reseal', 'L1', a.test, '--reason', 'le test contredit la fiche')).toBe(0);
     expect(git(repo, 'log', '-1', '--format=%s')).toBe("chore(L1): test d'acceptation rescellé");
-  });
-});
-
-describe('R5 — un refus du hook ne laisse pas le plan indexé, et le message de la réponse du lead est conforme', () => {
-  it('R5 — le sujet de la réponse du lead commence en minuscule, comme l\'exige subject-case de config-conventional', () => {
-    expect(leadAnswerMessage(undefined, 'L1', ['R3'], 'w1')).toBe('docs(L1): règle R3 sourcée par la réponse du lead (orchestrate w1)');
-    expect(leadAnswerMessage(undefined, 'L1', ['R3', 'R5'], 'w1')).toBe('docs(L1): règles R3, R5 sourcées par la réponse du lead (orchestrate w1)');
-  });
-});
-
-describe('R4 — le dry-run passe chaque message au hook commit-msg réel du dépôt', () => {
-  it('R4 — le hook est trouvé par core.hooksPath (husky) comme dans .git/hooks, et absent sans hook', () => {
-    const none = gitRepo();
-    expect(commitMsgHook(none)).toBeNull();
-    const a = gitRepo();
-    expect(commitMsgHook(a)).toBeNull();
-    const path = hookConventionnel(a, 'defaut');
-    expect(commitMsgHook(a)).toBe(path);
-    const b = gitRepo();
-    expect(commitMsgHook(b)).toBeNull();
-    const husky = hookConventionnel(b, 'husky');
-    expect(commitMsgHook(b)).toBe(husky);
-  });
-  it('R4 — un message refusé rend ce que le hook a dit, un message accepté rend null', () => {
-    const repo = gitRepo();
-    hookConventionnel(repo, 'husky');
-    expect(commitMsgRefusal(repo, 'plan: L17 démarré (orchestrate w1)')).toContain('type-enum');
-    expect(commitMsgRefusal(repo, 'chore(L17): démarré')).toBeNull();
-  });
-});
-
-describe('R7 — le commit de la réponse du lead porte aussi le gabarit plan.commit : le conseil du dry-run (régler plan.commit) vaut pour lui', () => {
-  it('R7 — le gabarit fait le sujet, l\'action est « règle(s) … sourcée(s) par la réponse du lead » ; sans gabarit, le défaut docs(<lot>) est inchangé', () => {
-    expect(leadAnswerMessage('chore({lot}): {action}', 'L1', ['R3', 'R5'], 'w1')).toBe('chore(L1): règles R3, R5 sourcées par la réponse du lead');
-    expect(leadAnswerMessage('chore({lot}): {action} (orchestrate {vague})', 'L1', ['R3'], 'w1')).toBe('chore(L1): règle R3 sourcée par la réponse du lead (orchestrate w1)');
-    expect(leadAnswerMessage(undefined, 'L1', ['R3'], 'w1')).toBe('docs(L1): règle R3 sourcée par la réponse du lead (orchestrate w1)');
   });
 });

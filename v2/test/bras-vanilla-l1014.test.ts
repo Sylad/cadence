@@ -7,8 +7,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Banc } from '../src/bench/banc.js';
 import { chargerBras, fichiersBras, lancerBras, REGLAGES_BANC, type Executeur } from '../src/bench/bras.js';
 import { argsVanilla, ecartsIsolation, executeurIsole } from '../src/bench/vanilla.js';
-import { passageSequence } from '../src/sequence/passage.js';
+import { passageSequences } from '../src/sequence/passage.js';
 import { dossierTemp } from './temp.js';
+
+/** Une seule répétition de la séquence. */
+const passageSequence = (o: Parameters<typeof passageSequences>[0]) => passageSequences(o, 1)[0];
 
 const BRIEFS = join(import.meta.dirname, '..', 'briefs');
 const BRIEF_V = join(BRIEFS, 'bras-vanilla.md'), CLAUDE_MD = join(BRIEFS, 'claude-md-vanilla.md'), BRIEF_A = join(BRIEFS, 'bras-A.md');

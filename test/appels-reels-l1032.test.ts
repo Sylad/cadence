@@ -1,8 +1,11 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { citeeTextuellement, commandeDe, commandesDe, main, releverDossier, rendre } from '../scripts/appels-reels.mjs';
+import { citeeTextuellement, commandesDe, main, releverDossier, rendre } from '../scripts/appels-reels.mjs';
 import { tempDir } from './helpers.js';
+
+/** La première commande cadence/raf qu'un texte bash lance, ou null. */
+const commandeDe = (segment: string): string | null => commandesDe(segment)[0] ?? null;
 
 // L1032 : le relevé des appels réels de cadence et de raf dans les journaux des sessions Claude Code (docs/etudes/nettoyage-L1029.md §2.3, §3.2 a),
 // joué par le lead sur sa machine (docs/mesures/golden-master-l1032.md). Journaux-fixtures de la forme réelle : une ligne JSON par message.

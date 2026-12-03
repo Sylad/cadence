@@ -84,7 +84,6 @@ export function leverPourCadence(brief, { specCheck = false, analyse = false } =
   if (!ex.length) return brief;
   return brief.replaceAll("N'utilise ni `raf` ni `cadence`", `N'utilise ni \`raf\` ni \`cadence\` (${ex.length > 1 ? 'seules exceptions' : 'seule exception'} : ${ex.join(' ; ')})`);
 }
-export const leverPourSpec = (brief) => leverPourCadence(brief, { specCheck: true });
 
 /** cadence.yaml du dépôt déclare une clé analyse: ; illisible : non. */
 function analyseDeclaree(repo) {
@@ -233,5 +232,3 @@ export function cadenceHorsPermises(commande, cwd, { specCheck = false } = {}) {
   }
   return null;
 }
-/** L792 : la session dont le brief nomme `cadence spec check`. */
-export const cadenceHorsSpecCheck = (commande, cwd) => cadenceHorsPermises(commande, cwd, { specCheck: true });

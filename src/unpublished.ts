@@ -2,8 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { planCommits, workByLot } from './audit.js';
 import { linkCommits } from './link.js';
-import { planLoader } from './plan-config.js';
-import { gitRoot, latestVersionTag } from './git.js';
+import { latestVersionTag } from './git.js';
 import type { Plan } from './plan.js';
 
 /** Les lots clos (`done`) dont le travail est postérieur au dernier tag de version (L571) : en service, mais pas publiés. */
@@ -47,16 +46,6 @@ export function unpublished(plan: Plan, root: string): Unpublished | null {
 export function unpublishedField(plan: Plan, root: string): { unpublished?: Unpublished } {
   const pending = unpublished(plan, root);
   return pending ? { unpublished: pending } : {};
-}
-
-/** Le même calcul depuis un dossier de projet ; un plan illisible ou un dépôt sans git donne null (la ligne est un signal en plus, jamais une condition). */
-export function unpublishedAt(dir: string): Unpublished | null {
-  try {
-    const root = gitRoot(dir) ?? dir;
-    return unpublished(planLoader(root)(), root);
-  } catch {
-    return null;
-  }
 }
 
 /** La ligne ⚠ : combien de lots, depuis quel tag, et la commande à jouer. */

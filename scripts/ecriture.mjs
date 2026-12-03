@@ -168,8 +168,6 @@ function decouper(texte) {
   r.push(t.slice(debut).trim());
   return r.filter((p) => mots(p).length).map((brut) => ({ brut, texte: brut.replace(JETON, (_, i) => codes[Number(i)]) }));
 }
-/** Les phrases d'un bloc, telles qu'on les lit (le code en ligne rendu tel quel). */
-export const phrasesDuBloc = (texte) => decouper(texte).map((p) => p.texte);
 
 // ── les signaux ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 

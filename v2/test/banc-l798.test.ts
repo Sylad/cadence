@@ -6,9 +6,12 @@ import type { Executeur } from '../src/bench/bras.js';
 import { horlogeAPas, passage } from '../src/bench/cli.js';
 import { preparer as prep } from '../src/bench/preparer.js';
 import { dossierTranscripts, fuiteSansEffet, trierFuitesReference } from '../src/bench/fuites.js';
-import { etatTestJest, exclureTests, mesurerSansJuge, TESTS_HORS_COMPTE, testReussiJest } from '../src/bench/sans-juge.js';
+import { etatTestJest, exclureTests, mesurerSansJuge, TESTS_HORS_COMPTE } from '../src/bench/sans-juge.js';
 import { BARRE_SPEC, FUITES_SIGNALEES, rapport, verdictSansJuge, type ResultatBanc } from '../src/bench/verdict.js';
 import { dossierTemp } from './temp.js';
+
+/** Le test réussi dans le journal Jest (L798). */
+const testReussiJest = (...a: Parameters<typeof etatTestJest>): boolean => etatTestJest(...a) === 'réussi';
 
 // L798 : banc mécanique du 20-11 11:11 (rapport 2026-11-20-1111-5b216e39b20b) rouge sur deux critères sans lien avec le candidat.
 // (1) « 80 contre 81 » : seul écart au banc 3, jest 31 contre 32. Le test qui bascule n'est pas du bruit : il suit le chemin d'écriture choisi par le bras.

@@ -423,7 +423,11 @@ const enCoursHors = (meta: readonly Meta[], montrees: ReadonlySet<number>): numb
  */
 export const buildPanel = (input: PanelInput): Panel => {
   const { lines, meta } = panelLines(input)
-  const strip = (ls: readonly Ligne[]): PanelLine[] => ls.map(({ height: _h, ...l }) => l as PanelLine)
+  const strip = (ls: readonly Ligne[]): PanelLine[] => ls.map((x) => {
+    const l: Partial<Ligne> = { ...x }
+    delete l.height
+    return l as PanelLine
+  })
 
   const room = Math.max(1, input.height - 2)
   const total = lines.reduce((n, l) => n + l.height, 0)

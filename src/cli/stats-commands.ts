@@ -1,5 +1,5 @@
 // corrections et perf : les mesures du workflow, sans modèle ni écriture (L488, sorti de cli.ts).
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { join, resolve } from 'node:path';
 import { type Day } from '../dates.js';

@@ -10,35 +10,34 @@ const settle = () => new Promise<void>(resolve => setTimeout(() => resolve(), 50
 
 // 2026-11-09 est un lundi ; le samedi de la semaine du banc est le 07-11 (heure de Paris)
 const LUNDI = Date.parse('2026-11-09T10:00:00+01:00')
-const SAMEDI = Date.parse('2026-11-07T10:00:00+01:00')
 const ligne = (extra: Record<string, unknown> = {}) =>
   JSON.stringify({ date: '2026-11-08T09:00:00.000Z', empreinte: 'e1', candidat: 'eq-legere', bancs: ['1-ol-companion-L239', '3-cadence-L12', '6-maritime-L9'], hebdo: false, frais: 0, vert: true, rouges: [], ...extra })
 const hebdo = ligne({ date: '2026-11-07T08:00:00.000Z', hebdo: true, bancs: ['1-a', '2-b', '3-c', '4-d', '5-e', '6-f'] })
 
 test('banc — dernier passage vert : vert, date JJ-MM à Paris, « court » pour les bancs 1, 3, 6, candidat/A', () => {
-  expect(bancLine(parseBanc([hebdo, ligne()]), LUNDI)).toEqual({ text: 'banc ✓ 08-11 court · eq-legere/A', color: 'success' })
+  expect(bancLine(parseBanc([hebdo, ligne()]))).toEqual({ text: 'banc ✓ 08-11 court · eq-legere/A', color: 'success' })
 })
 
 test('banc — dernier passage rouge : ses trois premiers critères rouges', () => {
   const rouge = ligne({ vert: false, rouges: ['temps total', 'relecture aveugle', 'tests cachés', 'cohérence UI'] })
-  expect(bancLine(parseBanc([hebdo, rouge]), LUNDI)).toEqual({ text: 'banc ✗ 08-11 : temps total, relecture aveugle, tests cachés', color: 'error' })
+  expect(bancLine(parseBanc([hebdo, rouge]))).toEqual({ text: 'banc ✗ 08-11 : temps total, relecture aveugle, tests cachés', color: 'error' })
 })
 
 test('banc — plus de banc du weekend exigé (L689) : en semaine sans passage hebdo, le dernier passage seul', () => {
-  expect(bancLine(parseBanc([ligne()]), LUNDI)).toEqual({ text: 'banc ✓ 08-11 court · eq-legere/A', color: 'success' })
+  expect(bancLine(parseBanc([ligne()]))).toEqual({ text: 'banc ✓ 08-11 court · eq-legere/A', color: 'success' })
   const rouge = ligne({ vert: false, rouges: ['temps total'] })
-  expect(bancLine(parseBanc([rouge]), LUNDI)).toEqual({ text: 'banc ✗ 08-11 : temps total', color: 'error' })
+  expect(bancLine(parseBanc([rouge]))).toEqual({ text: 'banc ✗ 08-11 : temps total', color: 'error' })
   const vieux = ligne({ date: '2026-11-03T09:00:00.000Z', bancs: ['1-a'] })
-  expect(bancLine(parseBanc([vieux]), SAMEDI)).toEqual({ text: 'banc ✓ 03-11 éclair · eq-legere/A', color: 'success' })
+  expect(bancLine(parseBanc([vieux]))).toEqual({ text: 'banc ✓ 03-11 éclair · eq-legere/A', color: 'success' })
 })
 
 test('banc — un passage micro ou mécanique (champ niveau, L689) : sa sorte, même sur les bancs 1, 3 et 6', () => {
-  expect(bancLine(parseBanc([ligne({ niveau: 'mecanique', candidat: 'cadence-run' })]), LUNDI)?.text).toBe('banc ✓ 08-11 mécanique · cadence-run/A')
-  expect(bancLine(parseBanc([ligne({ niveau: 'micro', bancs: ['1-a'] })]), LUNDI)?.text).toBe('banc ✓ 08-11 micro · eq-legere/A')
+  expect(bancLine(parseBanc([ligne({ niveau: 'mecanique', candidat: 'cadence-run' })]))?.text).toBe('banc ✓ 08-11 mécanique · cadence-run/A')
+  expect(bancLine(parseBanc([ligne({ niveau: 'micro', bancs: ['1-a'] })]))?.text).toBe('banc ✓ 08-11 micro · eq-legere/A')
 })
 
 test('banc — sorte du passage : hebdo, éclair, N bancs', () => {
-  const sorte = (extra: Record<string, unknown>) => bancLine(parseBanc([hebdo, ligne(extra)]), LUNDI)?.text
+  const sorte = (extra: Record<string, unknown>) => bancLine(parseBanc([hebdo, ligne(extra)]))?.text
   expect(sorte({ hebdo: true, bancs: ['1-a', '2-b'] })).toBe('banc ✓ 08-11 hebdo · eq-legere/A')
   expect(sorte({ bancs: ['1-a'] })).toBe('banc ✓ 08-11 éclair · eq-legere/A')
   expect(sorte({ bancs: ['1-a', '2-b'] })).toBe('banc ✓ 08-11 2 bancs · eq-legere/A')
@@ -48,13 +47,13 @@ test('banc — sorte du passage : hebdo, éclair, N bancs', () => {
 
 test('banc — une ligne type sequence : sorte « séquence », dans la bande et le détail', () => {
   const seq = ligne({ type: 'sequence', bancs: ['1-aether-b68'] })
-  expect(bancLine(parseBanc([hebdo, seq]), LUNDI)?.text).toBe('banc ✓ 08-11 séquence · eq-legere/A')
+  expect(bancLine(parseBanc([hebdo, seq]))?.text).toBe('banc ✓ 08-11 séquence · eq-legere/A')
   expect(bancDetail(parseBanc([seq]))[0]).toMatch(/ séquence {2}✓ vert$/)
-  expect(bancLine(parseBanc([hebdo, ligne({ type: 'autre', bancs: ['1-a'] })]), LUNDI)?.text).toBe('banc ✓ 08-11 éclair · eq-legere/A')
+  expect(bancLine(parseBanc([hebdo, ligne({ type: 'autre', bancs: ['1-a'] })]))?.text).toBe('banc ✓ 08-11 éclair · eq-legere/A')
 })
 
 test('banc — répétitions (ids <banc>#k) : la sorte compte les bancs de base', () => {
-  const sorte = (bancs: string[]) => bancLine(parseBanc([hebdo, ligne({ bancs })]), LUNDI)?.text
+  const sorte = (bancs: string[]) => bancLine(parseBanc([hebdo, ligne({ bancs })]))?.text
   expect(sorte(['1-a#1', '1-a#2', '3-b#1', '3-b#2', '6-c#1', '6-c#2'])).toBe('banc ✓ 08-11 court · eq-legere/A')
   expect(sorte(['1-a#1', '1-a#2'])).toBe('banc ✓ 08-11 éclair · eq-legere/A')
   expect(sorte(['1-a#1', '1-a#2', '2-b#1', '2-b#2'])).toBe('banc ✓ 08-11 2 bancs · eq-legere/A')
@@ -62,15 +61,15 @@ test('banc — répétitions (ids <banc>#k) : la sorte compte les bancs de base'
 
 test('banc — contrôles éclair rouges (eclair_ok: false) : ✗ même si le verdict est vert', () => {
   const eclair = ligne({ bancs: ['1-a'], eclair_ok: false })
-  expect(bancLine(parseBanc([hebdo, eclair]), LUNDI)).toEqual({ text: 'banc ✗ 08-11 : contrôles éclair', color: 'error' })
+  expect(bancLine(parseBanc([hebdo, eclair]))).toEqual({ text: 'banc ✗ 08-11 : contrôles éclair', color: 'error' })
   expect(bancDetail(parseBanc([eclair]))).toEqual(['08-11 10:00  éclair  ✗ rouge : contrôles éclair'])
-  expect(bancLine(parseBanc([hebdo, ligne({ bancs: ['1-a'], eclair_ok: true })]), LUNDI)?.color).toBe('success')
+  expect(bancLine(parseBanc([hebdo, ligne({ bancs: ['1-a'], eclair_ok: true })]))?.color).toBe('success')
 })
 
 test('banc — lignes illisibles sautées, historique absent ou vide sans passage : aucune ligne', () => {
   expect(parseBanc(['', 'pas du json', '{"date":"x"}', '[1]', 'null', ligne()]).length).toBe(1)
-  expect(bancLine(null, LUNDI)).toBeNull()
-  expect(bancLine([], SAMEDI)).toBeNull()
+  expect(bancLine(null)).toBeNull()
+  expect(bancLine([])).toBeNull()
 })
 
 test('banc — le panneau : les 5 derniers passages, le plus récent d\'abord', () => {

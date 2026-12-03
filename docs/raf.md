@@ -379,7 +379,7 @@ plan:
 ```
 
 - `raf done <lot>`, `raf ux <lot> "verdict"` and `raf review <lot> "verdict"` (L509) do not commit the plan (raf never does, see below) but print the command that would — the plan and the files `plan.onWrite` regenerated, so a published `plan.json` is never left behind — with this template: `{action}` is `terminé` (`verdict UX enregistré` for `ux`, `revue de code enregistrée` for `review`) and, outside a wave, the parenthesised or bracketed group holding `{vague}` is dropped (`chore(L12): terminé`). Without a template: `plan: L12 terminé`.
-- `{lot}` is required (a commit must cite its lot); `{action}` is what was done (`démarré`, `revue de code enregistrée`, `revue de code notée`, `hypothèses de la fiche <sujet> notées`, `mineurs de la revue de <revue> notés`, `règles R1, R2 sourcées par la réponse du lead`, `index de la maquette complété depuis maquette_ecran`, `test d'acceptation rescellé`: the tests and the reason are in the commit body, never in the subject);
+- `{lot}` is required (a commit must cite its lot); `{action}` is what was done (`démarré`, `revue de code enregistrée`, `revue de code notée`, `hypothèses de la fiche <sujet> notées`, `mineurs de la revue de <revue> notés`, `index de la maquette complété depuis maquette_ecran`, `test d'acceptation rescellé`: the tests and the reason are in the commit body, never in the subject);
   `{vague}` was the wave id: still accepted, it is dropped with the parenthesised or square-bracketed group that holds it, since no program
   commits in a wave any more. A word between braces that is none of these, an empty template or one on several lines is refused when the config is read.
 - The template above gives `chore(L17): test d'acceptation rescellé` for a `spec reseal`.

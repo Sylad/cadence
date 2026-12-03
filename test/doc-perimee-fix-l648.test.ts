@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
 import { readHookConfig } from '../src/hook-config.js';
-import { changedIdentifiers, docsOkReason, staleCitations, touchedLines } from '../src/doc-follow.js';
+import { changedIdentifiers, citationsOf, docsOkReason, touchedLines } from '../src/doc-follow.js';
 import { gitRepo, tempDir } from './helpers.js';
 
 // L648 : un correctif qui change un identifiant doit toucher les lignes de doc et d'aide qui le citent, dans le même commit.
@@ -61,8 +61,9 @@ describe('L648 — identifiants changés par un diff', () => {
     const diff = '@@ -3 +3 @@ x\n-a\n+b\n@@ -10,0 +11,2 @@\n+c\n+d\n@@ -20,2 +22,0 @@\n-e\n-f\n';
     expect([...touchedLines(diff)]).toEqual([3, 11, 12]);
   });
-  it('R2 — staleCitations : une citation entre accents graves, pas le mot nu ; une option nue compte ; une ligne touchée est quitte', () => {
+  it('R2 — citations périmées : une citation entre accents graves, pas le mot nu ; une option nue compte ; une ligne touchée est quitte', () => {
     const lines = ['`oldName` ici', 'oldName nu', 'avec --block nom', 'sans rien'];
+    const staleCitations = (...a: Parameters<typeof citationsOf>) => citationsOf(...a).filter((c) => !c.touched);
     expect(staleCitations('d.md', lines, ['oldName', '--block'], new Set()).map((c) => [c.id, c.line])).toEqual([['oldName', 1], ['--block', 3]]);
     expect(staleCitations('d.md', lines, ['oldName', '--block'], new Set([1, 3]))).toEqual([]);
     expect(staleCitations('d.md', lines, ['oldName', '--block'], new Set(), true).map((c) => c.id)).toEqual(['--block']);

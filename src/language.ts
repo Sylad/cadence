@@ -43,6 +43,3 @@ export const requiredStatesText = (lang?: Language): string => {
   const [a, b, c] = requiredStates(lang);
   return `${a}, ${b} et ${c}`;
 };
-
-/** Le nom de fichier d'un gabarit du paquet dans la langue du projet : `fiche.yaml` → `fiche.en.yaml` en anglais, inchangé sinon. */
-export const templateName = (name: string, lang?: Language): string => (lang === 'en' ? name.replace(/(\.[^.]+)$/, '.en$1') : name);

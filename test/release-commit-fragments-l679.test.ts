@@ -6,7 +6,6 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { isReleaseOnly } from '../src/audit.js';
-import { publishedFragmentNote } from '../src/changelog-fragments.js';
 import { gitRepo } from './helpers.js';
 
 const GIT_ENV = { ...process.env, GIT_AUTHOR_DATE: '2026-09-28T10:00:00', GIT_COMMITTER_DATE: '2026-09-28T10:00:00' };
@@ -70,12 +69,5 @@ describe('L679 — le commit de version qui retire les fragments reste un commit
     expect(isReleaseOnly(commitFiles(dir, 'release: 0.2.0', { 'package.json': pkg('0.2.0'), 'changelog.d/L1.md': `${FRAGMENT}- autre (L1).\n` }), dir)).toBe(false);
     expect(isReleaseOnly(commitFiles(dir, 'release: 0.2.1', { 'package.json': pkg('0.2.1'), 'changelog.d/L2.md': FRAGMENT }), dir)).toBe(false);
     expect(isReleaseOnly(commitFiles(dir, 'release: 0.2.2', { 'package.json': pkg('0.2.2'), 'changelog.d/README.md': null }), dir)).toBe(false);
-  });
-});
-
-describe('L679 — suite de revue dont le fragment a été publié entre-temps', () => {
-
-  it('R5 — aucune note pour un fragment encore présent ni pour un autre fichier', () => {
-    expect(publishedFragmentNote(['changelog.d/L1.md', 'src/a.ts', 'changelog.d/README.md'], (f) => f === 'changelog.d/L1.md')).toBe('');
   });
 });

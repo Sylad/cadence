@@ -11,7 +11,6 @@ export const AIDE: string;
 export function lireEcriture(valeur: unknown, fichier: string): Reglages;
 export function blocs(texte: string): { ligne: number; texte: string }[];
 export function mots(phrase: string): string[];
-export function phrasesDuBloc(texte: string): string[];
 export function estConsigne(phrase: string): boolean;
 export function passif(phrase: string): string | null;
 export function signaux(phrase: string, reglages?: Reglages): Signal[];

@@ -5,7 +5,7 @@ import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
 import { readPorteConfig } from '../src/porte-config.js';
-import { readLanguage, requiredStates, templateName } from '../src/language.js';
+import { readLanguage, requiredStates } from '../src/language.js';
 
 import { checkFiche, deriveQa } from '../src/spec.js';
 import { git } from './orchestrate-harness.js';
@@ -49,9 +49,6 @@ describe('L791 — la clé language: de cadence.yaml', () => {
 
 describe('L791 — le gabarit du lanceur copié dans le projet', () => {
   it('en anglais : aucun commentaire ni message français ; en français : le gabarit d’avant', () => {
-    expect(templateName('acceptation-runner.mjs', 'en')).toBe('acceptation-runner.en.mjs');
-    expect(templateName('acceptation-runner.mjs')).toBe('acceptation-runner.mjs');
-    expect(templateName('acceptation-runner.mjs', 'fr')).toBe('acceptation-runner.mjs');
     const en = read('templates/acceptation-runner.en.mjs');
     const notes = comments(en);
     expect(notes.length).toBeGreaterThan(5);
@@ -87,7 +84,7 @@ describe('L791 — les consignes du spec-writer et de l’acceptance-writer', ()
 
   it('les gabarits de fiche anglais existent à côté des français et les agents disent quoi faire d’une langue nommée', () => {
     for (const f of ['fiche.yaml', 'fiche-back.yaml', 'acceptation-runner.mjs']) {
-      expect(existsSync(join(root, 'templates', templateName(f, 'en'))), f).toBe(true);
+      expect(existsSync(join(root, 'templates', f.replace(/(\.[^.]+)$/, '.en$1'))), f).toBe(true);
     }
     // L856 : les agents spec-writer et acceptance-writer sont retirés avec les vagues ; seuls les gabarits restent.
   });

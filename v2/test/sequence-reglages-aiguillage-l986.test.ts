@@ -7,8 +7,11 @@ import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cheminReglages, libererReglages, type Executeur } from '../src/bench/bras.js';
-import { passageSequence } from '../src/sequence/passage.js';
+import { passageSequences } from '../src/sequence/passage.js';
 import { dossierTemp } from './temp.js';
+
+/** Une seule répétition de la séquence. */
+const passageSequence = (o: Parameters<typeof passageSequences>[0]) => passageSequences(o, 1)[0];
 
 const sh = (cwd: string, cmd: string) => execFileSync('bash', ['-c', cmd], { cwd, encoding: 'utf8' });
 const GIT = 'git -c user.email=t@t -c user.name=t';

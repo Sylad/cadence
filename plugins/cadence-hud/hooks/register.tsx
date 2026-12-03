@@ -17,7 +17,6 @@ import type { Bloc } from './partage'
 import { besoinArbre, buildPanel, ellipsize, horsVue, isFolded, moreKey, moreText, movedText, parseLotsBoard, parseMoveAsk, parseProjectMoveAsk, parseToggleAsk, planMove, priorityArgv, projectDetail, projectProgress, projectDir, projectsOf, rankerOf, readTime, refusalReason, stampsSignature } from './lots'
 import type { PanelLot } from './lots'
 
-const PLUGIN = 'cadence-hud'
 /** Id du panneau des lots (`/hud lots`). */
 const LOTS_PANE = 'lots'
 /** Clé du `$.store` (gardé entre deux sessions) où le panneau des lots garde le repli choisi de chaque projet. */
@@ -451,7 +450,7 @@ export const register: Register = on => {
     // L716 : elle garde la ligne du banc en cours (vivante, comme les runs : le panneau ne la porte plus).
     // D-1, suite de L716 (règle de Sylvain du 13-11) : la bande ne montre que le travail en cours — runs, vagues, sessions, créneaux, banc en cours —, jamais l'avancement
     // des projets, panneau ouvert ou fermé : il est dans le panneau, à côté de chaque projet de l'ordre des projets.
-    const benchLine = paneOpen ? null : bancLine(bench, at)
+    const benchLine = paneOpen ? null : bancLine(bench)
     const runningLine = enCoursLine(running, at)
     const holds = liveHolds(allHolds, at)
     const lateHolds = expiredHolds(allHolds, at)

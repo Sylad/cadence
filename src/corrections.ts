@@ -133,7 +133,12 @@ export function runsOf(journals: Journal[]): Runs {
   for (const j of journals) {
     if (!j.implemented) continue;
     lots.push({ project: j.project, lot: j.lot, visible: j.visible, fixes: j.passes.length });
-    for (const { fixEnded: _ended, reviewKind: _kind, ...pass } of j.passes) passes.push(pass);
+    for (const p of j.passes) {
+      const pass = { ...p };
+      delete pass.fixEnded;
+      delete pass.reviewKind;
+      passes.push(pass);
+    }
   }
   return { lots, passes };
 }

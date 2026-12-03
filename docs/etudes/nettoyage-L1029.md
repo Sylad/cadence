@@ -435,3 +435,40 @@ périmètre, mais `knip --production` rend alors 0 constat : ce n'est pas une is
 2. puis un lot `config: true` ajoute le `!` aux entrées et au projet de `knip.json`.
 
 `npx knip --production` reste donc à 1 constat faux (`yaml`). Ce mode n'est pas joué par la porte.
+
+## 8. Fait par le sous-lot c (L1034)
+
+Le 03-12, depuis `9f72872c`. Chaque retrait est vérifié par `git grep -w <nom>` sur tout le dépôt (code, tests, CI,
+hooks, skills, agents, gabarits, doc publiée) ; seuls le plan, l'archive, le CHANGELOG publié et `docs/etudes/` le
+citent encore. Aucun changement observable : suite complète, tests du mod `cadence-hud` et golden master verts.
+
+| Constat | Commande | Avant | Après |
+|---|---|---|---|
+| exports cités par les seuls tests | `DETAIL=1 node docs/etudes/nettoyage-L1029/exports.mjs` | 24 | 5, gardés (ci-dessous) |
+| exports cités par personne | idem | 3 | 2, faux constats : `v2/hooks/` les importe, le script ne lit pas ce dossier |
+| fichiers de `src/` atteints par les seuls tests | `node docs/etudes/nettoyage-L1029/v1.mjs` | 1 (124 l.) | 0 ; `src/` 188 → 187 fichiers, 28 253 → 27 994 lignes |
+| occurrences `no-unused-vars`, `unused-import`, `no-dead-store` | `qualite-baseline.json` | 24 | 0 |
+| mesures de la ligne de base (gains figés) | `node scripts/qualite.mjs --ecrire` | 629 clés, 121 fichiers | 587 clés, 116 fichiers |
+| `npx knip` / `npx knip --production` | | 0 / 1 (`yaml`, faux) | 0 / 1 (`yaml`, faux) : le `!` attend L1046-L1047 |
+
+**Retirés avec leurs tests, sans appelant de production** : `src/doc-readers.ts` entier (L658, L672 : les consignes du
+brief des vagues ; la porte rapide de `cadence run` a sa propre recherche, `scripts/porte-rapide.mjs`), `coveredTasks`
+(L82), `boundsText` et `declaredTests` (L626, même remarque), `publishedFragmentNote` (L679), `sumEuros`, `waveEuros`,
+`missingModels` (L529, L578), `templateName` (L791), `leadAnswerMessage`, `commitMsgHook`, `commitMsgRefusal` (L343),
+`unpublishedAt` (L571). Le plan prévoyait de déplacer `doc-readers.ts` vers `test/` : aucun autre test ne s'en sert,
+il n'aurait plus testé que lui-même. La doc qui décrivait ces consignes ([config.md](../config.md#file-bounds-bounds),
+[raf.md](../raf.md), `CLAUDE.md`) est corrigée.
+
+**Retirés, cités par personne** : `leverPourSpec`, `cadenceHorsSpecCheck` (des raccourcis : les appelants passent
+`{ specCheck: true }`).
+
+**Devenus aides de test**, la fonction de production restant interne ou publique : `commandeDe`, `phrasesDuBloc`
+(lue par `analyser`), `staleCitations` (par `citationsOf`, exporté : le hook l'appelle par `docCitations`, et
+un test par l'appelant exigerait un dépôt git par cas), `testReussiJest`, `passageSequence`, `unpublishedAt`.
+
+**Gardés, exportés pour les tests** : `refDepartLot` (la référence des sondes du cliquet, [qualite.md](../qualite.md)),
+`delaiSousCharge` (délai de `test/setup-env.ts`), `changelogWithFragments` (cité par [releasing.md](../releasing.md)),
+`COMMAND_TABLES` (les tests d'aide et d'écritures comparent chaque commande routée), `forgetRegistry` (vide un cache du
+module entre deux commandes d'un même processus).
+
+**Non traité** : `no-unused-expressions` de `v2/src/sequence/mesures.ts`, une expression, pas une variable.

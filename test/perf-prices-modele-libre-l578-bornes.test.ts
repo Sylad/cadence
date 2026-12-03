@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { euros, missingModels, stepEuros, sumEuros } from '../src/cost.js';
+import { euros, stepEuros } from '../src/cost.js';
 import { readPerfConfig, readPerfSettings, type PriceGrid } from '../src/perf-config.js';
 
 import { validateConfig } from '../src/config-set.js';
@@ -35,7 +35,6 @@ describe('L578 bornes — stepEuros, nom de modèle quelconque', () => {
   });
   it('modèle sans prix mais sans aucun compteur : 0, pas « manquant »', () => {
     expect(stepEuros({ model: 'mystere' }, GRID)).toBe(0);
-    expect(missingModels([{ model: 'mystere' }], GRID)).toEqual([]);
   });
   it('la casse compte : Fable n\'est pas fable', () => {
     expect(stepEuros({ model: 'Fable', usage: use(1e6) }, GRID)).toEqual({ missing: 'Fable' });
@@ -46,18 +45,6 @@ describe('L578 bornes — stepEuros, nom de modèle quelconque', () => {
   });
   it('compteur seul (counted) chiffré au prix du modèle libre : 90 % écrits en cache (entrée × 2 sans cacheWrite, L704), 10 % sortie', () => {
     expect(stepEuros({ model: 'fable', counted: 1e6 }, GRID)).toBeCloseTo(0.9 * 20 + 0.1 * 20);
-  });
-  it('sumEuros : une étape sans prix parmi des chiffrées → null', () => {
-    expect(sumEuros([{ model: 'fable', usage: use(1e6) }, { model: 'zz', usage: use(1) }], GRID)).toBeNull();
-    expect(sumEuros([], GRID)).toBe(0);
-  });
-});
-
-describe('L578 bornes — missingModels', () => {
-  it('liste vide, doublons, ordre d\'apparition', () => {
-    expect(missingModels([], GRID)).toEqual([]);
-    const s = [{ model: 'b', usage: use(1) }, { model: 'a', usage: use(1) }, { model: 'b', usage: use(1) }, { model: 'fable', usage: use(1) }];
-    expect(missingModels(s, GRID)).toEqual(['b', 'a']);
   });
 });
 

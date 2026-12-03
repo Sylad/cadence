@@ -52,16 +52,13 @@ function cites(text: string, id: string, optionsOnly: boolean): boolean {
 }
 
 /** Les lignes `lines` (numérotées de 1) qui citent un des identifiants, marquées `touched` quand le diff les touche. `optionsOnly` : l'aide, où seules les options comptent. */
-function citationsOf(file: string, lines: string[], ids: string[], touched: Set<number>, optionsOnly = false): Citation[] {
+export function citationsOf(file: string, lines: string[], ids: string[], touched: Set<number>, optionsOnly = false): Citation[] {
   const out: Citation[] = [];
   lines.forEach((text, i) => {
     for (const id of ids) if (cites(text, id, optionsOnly)) out.push({ id, file, line: i + 1, text: text.trim(), touched: touched.has(i + 1) });
   });
   return out;
 }
-
-/** Les citations que `touched` ne contient pas : la doc qui ne suit pas. */
-export const staleCitations = (file: string, lines: string[], ids: string[], touched: Set<number>, optionsOnly = false): Citation[] => citationsOf(file, lines, ids, touched, optionsOnly).filter((c) => !c.touched);
 
 /** Les lignes du fichier que le diff `-U0` ajoute ou remplace (numéros du fichier nouveau). */
 export function touchedLines(diff: string): Set<number> {

@@ -110,7 +110,6 @@ export function etatTestJest(journal: string, fichier: string, nom: string): 'r�
   return vu ? 'réussi' : 'inconnu';
 }
 
-export const testReussiJest = (journal: string, fichier: string, nom: string): boolean => etatTestJest(journal, fichier, nom) === 'réussi';
 
 /** L798 : retire du compte d'un bras chaque test de `exclus` qu'il a réussi, et le nomme hors compte (réussi, raté ou inconnu) avec sa raison. */
 export function exclureTests(n: CompteCaches, journal: string, exclus: TestHorsCompte[]): CompteCaches {

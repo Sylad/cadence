@@ -6118,6 +6118,11 @@ lots:
     status: todo
     estimate: 0.25
     created: 2026-12-03
+  - id: L1049
+    title: "Où lancer (suite de D-58, L1022) : le 03-12 à 15 h 10, ou-lancer.sh a dit mini-blue « possible » (processeur 70 %, 84 °C) alors qu'elle portait déjà 3 runs ; le 4e (L1034) a fait monter la charge à 109 sur 20 cœurs en 15 min (portes simultanées) et le tableau de blue-fleet n'a plus pu la lire. Compter les runs vivants par machine (plafond déclaré, 3 pour mini-blue) et la charge moyenne sur 1 et 5 min, pas seulement le processeur instantané ; mesure : aucune machine au-dessus de 2× ses cœurs pendant une journée de runs."
+    status: todo
+    estimate: 0.25
+    created: 2026-12-03
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

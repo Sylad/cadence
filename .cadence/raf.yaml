@@ -6154,10 +6154,12 @@ lots:
     finished: 2026-12-03
   - id: L1052
     title: "Suite L1042 : pièce dossier développée — écarter fichiers cachés (.git…) et binaires non lisibles par Read (zip, webm), borner le nombre de fichiers avec un message clair ; dossier listable mais entrées illisibles (chmod 600) et glob sur dossier illisible : message qui dit quoi faire (revues Claude et Codex de L1042 r2, 03-12)"
-    status: doing
+    status: done
     estimate: 0.25
     created: 2026-12-03
     started: 2026-12-03
+    review: { date: 2026-12-03, verdict: "conforme — Claude conforme (2 mineurs : doublons de ** dans le compte par pièce, sous-dossier illisible omis en silence par un motif) ; Codex non conforme (tube nommé, zip chmod 000, sous-dossier 000 sous motif) arbitré conforme : tube et zip hors scénario réel, sous-dossier omis convergent mineur repris dans L1054", commit: 209bd81cd6ec5902a2319ca97228c1e8b75ac8ab }
+    finished: 2026-12-03
   - id: L1053
     title: "Suite L1050 : reprendre aussi « API Error: Connection lost before a response was produced » (ECONNRESET pendant la réflexion, Claude Code 2.1.332) — motif « Connection lost » entier ; diagnostic sans result (SIGTERM, délai) : ne pas y mêler le texte du modèle. Test par variante (revue Codex de L1050 r2, 03-12). Mesure : 0 run en echec pour une coupure passagère"
     status: done
@@ -6168,9 +6170,12 @@ lots:
     finished: 2026-12-03
   - id: L1054
     title: "Suite L1053 (revues 03-12) : reprise-api.mjs exclut un 4xx explicite où qu il soit dans le diagnostic (corps 400 qui cite « Connection lost » après un », scénario Codex) ; test du chemin result is_error, pas seulement sans result"
-    status: todo
+    status: doing
     estimate: 0.25
     created: 2026-12-03
+    notes:
+      - { date: 2026-12-03, text: "Étendu le 03-12 aux 2 mineurs de la revue de L1052 : scripts/pieces-run.mjs:72/96 le motif d/** renvoie aussi les dossiers, développés une 2e fois (compte par pièce gonflé dans le message de refus : dédoublonner) ; :71-76 un motif (lot/**/*.md) dont un sous-dossier est illisible l omet en silence (le dire, comme lot/**)" }
+    started: 2026-12-03
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import type { Io } from '../cli.js';
 import type { Executeur } from '../bench/bras.js';
-import { MODELES, modeleRun } from './aiguillage.js';
+import { MODELES, modeleRun, refuserPiecesIllisibles } from './aiguillage.js';
 import { etatVu, executerRun, nouvelIdRun, fichierRun, occupantRun, repondreRun, type Etat } from './run.js';
 import { heureLocale, nomLimite, type Quota } from './quota.js';
 import { archives, clore, etatListe } from './clore.js';
@@ -109,6 +109,7 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
     if (!mots.length || pieces.some((p) => !p) || (lot !== undefined && !lot) || registres.length > 1 || registres.includes('') || (taille && !['retouche', 'fonction'].includes(taille))) { io.err(`usage :\n${AIDE_RUN}`); return 2; }
     let modele: string; // L699 : l'option l'emporte sur la variable ; une valeur inconnue est refusée ici, avant le worktree et avant --fond
     try { modele = modeleRun(choix, io.env.CADENCE_RUN_MODELE); } catch (e) { io.err((e as Error).message); return 2; }
+    refuserPiecesIllisibles(execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: io.cwd, encoding: 'utf8' }).trim(), pieces); // L1042 : levée avant --fond (code 1), sinon un run --fond ne le dirait que dans son journal
     if (a.includes('--fond')) { // relancé détaché, sans --fond : vécu au pro le 10-11, une session de lot morte avec celle qui l'avait lancée
       const racine = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: io.cwd, encoding: 'utf8' }).trim(), d = join(dirname(racine), '.cadence-run'); mkdirSync(d, { recursive: true });
       // L773 (issue #64) : deux runs de la même seconde mêlaient leurs lignes dans fond-<heure>.log ; le journal porte l'id du run, choisi ici ('wx' : jamais partagé)

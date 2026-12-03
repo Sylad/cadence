@@ -30,6 +30,8 @@ La clé `references:` sert aussi `cadence ref` (`references.dir`) : une seule fo
 
 Le modèle, le mode et sa raison s'affichent au lancement (« session Fable en mode leger (…) »). Dans un vrai dépôt, la ligne « Taille » du brief complet, qui ne sert qu'au banc, est retirée : elle casserait un commitlint. Les mots se comparent sans accents ni casse, en mot entier. Un document ou une `--piece` peut être relatif au dépôt, absolu ou sous `~` : une base de connaissance hors du dépôt (par exemple `~/kb/dossiers/<dépôt>-<lot>.md`) se lit comme une pièce.
 
+**Une pièce illisible est refusée au lancement (L1042)**, avant le worktree et avant `--fond`, code non nul et message qui la nomme (telle que donnée et résolue) : chemin introuvable, dossier vide, motif glob qui ne désigne aucun fichier (un motif qui ne trouve que des dossiers compris). Une pièce valide (fichier, dossier non vide, motif qui trouve un fichier) est passée telle quelle, comme avant. Vécu 03-12 (L1032) : `--piece .../cadence-L1032/*` sur un dossier vide armait le hook de lecture sur une lecture impossible, et le run restait bloqué avant toute écriture. Test : `v2/test/run-pieces-l1042.test.ts`.
+
 ## Déroulé
 
 1. Ouvre un worktree à côté du dépôt (`../.cadence-run/<projet>-<id>`), sur une branche `cadence/run-<id>`. Les `node_modules` et `.venv` y sont liés en dur. Avec `run.worktreeOutside: true` dans `cadence.yaml`, le worktree va sous `$CADENCE_HOME/run-worktrees/` (voir « Socle de la session » ci-dessous).

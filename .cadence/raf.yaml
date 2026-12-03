@@ -6131,6 +6131,8 @@ lots:
     estimate: 0.5
     created: 2026-12-03
     started: 2026-12-03
+    notes:
+      - { date: 2026-12-03, text: "03-12 16 h 28 : 3e occurrence (maritime UXW-5h r2), les trois sur mini-blue (15:56, 16:12, 16:28 ; chacune 13 min d'attente), aucune sur Big-Blue ni dark-blue ; réseau de mini-blue sain après coup (ping api.anthropic.com 3/3, claude -p répond). La reprise doit aussi écrire dans l'état la machine et l'heure de l'erreur, pour qu'un lead voie une machine qui en accumule." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

@@ -5986,9 +5986,10 @@ lots:
       - { id: t1, title: "ghRuns : 2e repli sans --branch quand --branch rend 0 (filtre de l'API du même type que head_sha, revue du 02-12)", status: todo }
   - id: L1029
     title: "Nettoyage et organisation des sources (D-54, 02-12) : inventaire mesuré d'abord — code mort (knip, commandes réellement appelées dans les journaux du compte perso et du pro), reste de la V1 dans src/ (139 fichiers, 2 Mo) face à v2/src, doublons, fichiers hors bornes de qualite-baseline.json, formatage non uniforme, tmp/ et scripts jetables suivis — puis un plan de sous-lots, chacun sans changement de comportement observable, suite complète verte et mesure avant/après (fichiers, lignes, complexité, temps de la porte). Les échecs restent en leçons dans docs/etudes, plus dans le code. Une commande documentée qu'on retire = version majeure annoncée au compte pro."
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-12-02
+    started: 2026-12-03
   - id: L1030
     title: "Porte et tests des relecteurs hors de la machine du lead (D-61 parent, 02-12) : Big-Blue est restée > 95 °C presque toute la journée alors que les runs étaient délégués ; la charge venait des portes complètes (verify --gate, vitest entier), des builds et des tests joués par les relecteurs en local. verify --gate --sha (et les tests ciblés d'une revue) joués sur la machine que désigne la clé lancement:, comme cadence run, avec le verdict rapatrié. Mesure : minutes de la machine du lead au-dessus du seuil de température par jour, durée de la porte, lots livrés par jour."
     status: todo

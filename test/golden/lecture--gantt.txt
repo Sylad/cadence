@@ -1,6 +1,6 @@
 $ raf gantt
 code: 0
 == stdout
-<RACINE>/cas/lecture--gantt/projet/.cadence/gantt.html
+<RACINE>/cas-lecture--gantt/travail/projet/.cadence/gantt.html
 == fichiers neufs
 --- neuf : .cadence/gantt.html (142 lignes, empreinte jRcNGmCkTjGACxg9jBZGZA)

@@ -1,4 +1,4 @@
 $ cadence spec check docs/specs/absente/fiche.yaml
 code: 2
 == stderr
-raf: spec : fiche introuvable : <RACINE>/cas/lecture--spec-check-absente/projet/docs/specs/absente/fiche.yaml
+raf: spec : fiche introuvable : <RACINE>/cas-lecture--spec-check-absente/travail/projet/docs/specs/absente/fiche.yaml

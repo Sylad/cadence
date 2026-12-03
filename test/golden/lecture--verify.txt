@@ -1,4 +1,4 @@
 $ cadence verify
 code: 2
 == stderr
-raf: <RACINE>/cas/lecture--verify/projet/cadence.yaml : clé deliver absente
+raf: <RACINE>/cas-lecture--verify/travail/projet/cadence.yaml : clé deliver absente

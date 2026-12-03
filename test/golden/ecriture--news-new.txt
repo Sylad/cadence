@@ -1,7 +1,7 @@
 $ cadence news new L1
 code: 0
 == stdout
-<RACINE>/cas/ecriture--news-new/projet/docs/nouveautes/2026-12-01-premier-lot.md
+<RACINE>/cas-ecriture--news-new/travail/projet/docs/nouveautes/2026-12-01-premier-lot.md
 == fichiers neufs
 --- neuf : docs/nouveautes/2026-12-01-premier-lot.md
 ---

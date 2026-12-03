@@ -7,7 +7,7 @@ code: 0
     "lot": "L2",
     "title": "Second lot",
     "kind": "neuf",
-    "dir": "<RACINE>/cas/lecture--suivant-json/projet"
+    "dir": "<RACINE>/cas-lecture--suivant-json/travail/projet"
   },
   "slots": {
     "free": 2,

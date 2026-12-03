@@ -23,15 +23,21 @@ La suite le rejoue : `test/golden-master-l1032.test.ts` (R1). Un écart voulu se
 hors du dépôt et copie les `files` de `package.json`. La commande tourne dans une copie neuve d'un dépôt-fixture : six
 lots, des commits de lot, une fiche d'écran, un inventaire, une entrée Nouveautés et un fragment de changelog.
 
-**Chaque cas a son HOME.** `HOME` (et `CADENCE_HOME` dedans), `TMPDIR` et `CADENCE_SERVICE_ROOT` sont à lui, copiés
-depuis ceux de la fixture. `lead hold` n'écrit donc jamais là où `lead tour` lit : le résultat ne dépend
+**Chaque cas a son dossier.** Tout ce qu'il touche vit sous `<racine>/cas-<nom>/` : `travail/` (le dossier parent
+du projet, d'où jouent `lead tour`, `suivant`…), `travail/projet`, et `env/`. Un `../x` écrit depuis le dossier parent
+reste donc au cas : il se voit dans son golden (`dossier du cas/`) et ne change la sortie d'aucun autre cas, dans un
+ordre comme dans l'autre (test R15, revue r3). `HOME` (et `CADENCE_HOME` dedans), `TMPDIR` et `CADENCE_SERVICE_ROOT`
+sont sous `env/`, copiés depuis ceux de la fixture. `lead hold` n'écrit donc jamais là où `lead tour` lit : le résultat ne dépend
 pas de l'ordre des cas. La preuve est rejouée par la suite : tous les cas, joués à l'envers, donnent le même golden
 master (test R9 ; avant, trois écarts sur `lead tour` et `suivant`).
 
 **Ce qui est figé.** `TZ=UTC`, `LANG`, `RAF_TODAY`, les dates git et l'horloge de Node
 (`scripts/golden-master-horloge.mjs`, chargé par `NODE_OPTIONS` sous la forme d'une URL `file://` : le chemin du
 dépôt peut contenir une espace, un guillemet, `#` ou `%`). L'horloge rend l'instant figé, à la milliseconde, pendant
-toute la première minute du processus : c'est le délai d'un cas. Passé la minute, elle avance par minutes entières. Aucune variable de l'appelant ne passe. Le `PATH` ne
+tout son premier pas : 10 minutes (`GOLDEN_PAS`), dix fois le délai d'un cas (60 s). Un cas tué à son délai ne l'a
+donc jamais vue bouger (revue r3). Passé un pas, elle avance par pas entiers. Les dates git s'écrivent dans un format
+explicite, `%Y-%m-%dT%H:%M:%S%z` (`2026-12-01T10:00:00+0000`), le même pour toute version de git : le format ISO
+strict écrit `…Z` en git 2.53 et `…+00:00` en 2.43 (revue r3). Aucune variable de l'appelant ne passe. Le `PATH` ne
 contient que des liens vers 21 outils, pris dans le `PATH` de l'appelant : `node`, `git`, `sh`, `bash`, `env`, `cat`,
 `sed`, `grep`, `ls`, `mkdir`, `rm`, `cp`, `mv`, `date`, `uname`, `head`, `tail`, `tr`, `dirname`, `basename`, `wc`. Ni
 claude ni npm. Un outil introuvable arrête le script (code 2, outil nommé) : sans lui, la sortie dépendrait de la
@@ -42,14 +48,20 @@ le numéro de version du paquet : une publication ne rompt pas le golden master.
 devient `<commit N>`, N étant sa génération dans le dépôt du cas (départagée par le sujet : `<commit N.2>`). Un sha
 qui nommerait un autre commit change donc d'étiquette. Les autres hexadécimaux (blobs du diff) restent `<sha>`.
 
-**Ce qui n'est pas effacé (revue r2).** Rien d'autre n'est normalisé :
+**Ce qui n'est ni effacé ni confondu (revues r2 et r3).** Rien d'autre n'est normalisé, et aucun contenu n'est rogné
+(sortie, fichier, commits, diff) :
 
 - un instant garde ses secondes et ses millisecondes. Rien n'y dépend plus de l'horloge réelle : l'échéance de
   `lead hold` est `11:00:00.000Z`, une seconde de plus est un écart ;
-- un texte garde sa fin. Sans saut de ligne final, la ligne `\ sans saut de ligne final` le dit (sortie, fichier) ;
-  une ligne vide en fin de texte s'écrit `␤`, un texte vide `(vide)` ;
+- un texte garde sa fin. Sans saut de ligne final, la ligne `␄ sans saut de ligne final` le dit ; une ligne vide en
+  fin de texte s'écrit `␤`, un texte vide `␄ vide` ;
 - un blanc en fin de ligne s'écrit `␠` (espace) ou `␉` (tabulation) : il reste comparé, et `test/golden/` n'a aucun
-  blanc en fin de ligne.
+  blanc en fin de ligne. L'espace final de la dernière ligne d'un diff compte aussi ;
+- ces signes, écrits par la commande elle-même, sont échappés par `␛` (`␛␤`, `␛␠`, `␛␄`, `␛␛`) : `a` suivi d'une
+  ligne vide et `a` suivi d'une ligne `␤` ne se confondent plus ;
+- un binaire (suivi, neuf ou photographié) s'écrit par sa taille et l'empreinte de son contenu (`--- binaire : x.bin
+  (binaire, 4 octets, empreinte …)`), jamais par l'id de blob du diff, que la normalisation rend `<sha>`. Un lien
+  s'écrit `(lien vers <cible>)` sur sa ligne d'en-tête.
 
 **Ce qui est enregistré.** Pour chaque cas : la commande, le code, stdout, stderr. Pour une écriture :
 
@@ -61,7 +73,8 @@ qui nommerait un autre commit change donc d'étiquette. Les autres hexadécimaux
   tagger, date, message. Les fichiers neufs, modifiés ou retirés de `.git` (hooks avec leur bit exécutable,
   `.git/cadence/`, config ; ni objets, ni index, ni journaux), de `HOME`, de la racine de service, du `TMPDIR` du
   cas (`TMP/`), du dossier parent du projet (`dossier parent/` : `lead tour`, `suivant`, `perf`, `inspect`,
-  `corrections` et `config set --all` y jouent), et les fichiers du projet ignorés par `.gitignore`.
+  `corrections` et `config set --all` y jouent), du dossier du cas au-dessus (`dossier du cas/`), et les fichiers du
+  projet ignorés par `.gitignore`.
 
 Git rend les noms de fichiers sans échappement (`-z` pour les listes, `core.quotePath=false` pour le diff) : un
 fichier `cache/é.txt` ou `a"b.txt` est photographié sous son nom.
@@ -93,6 +106,10 @@ les gardes d'écriture : `--from-config` vers un fichier absent, `--from-config 
 109 commandes documentées. Durée : 10 s pour un rejeu, compilation comprise. Preuve : deux enregistrements successifs
 identiques (`diff -r` vide), puis le rejeu à l'envers sans écart.
 
+**Mutations rejouées (revue r3).** Chacune fait tomber son test : un dossier parent commun aux cas (R15) ; `rendu`
+sans échappement des signes ; le diff rogné ; un binaire du diff sans taille ni empreinte ; une date de tag ou de
+commit hors du format explicite ; un pas d'horloge égal au délai d'un cas.
+
 **Mutations rejouées (revue r2).** Chacune fait un écart (test R13, et le test « hors de l'arbre, revue r2 ») :
 `suivant` qui écrit un cache dans le dossier courant, un reste dans `TMPDIR` et un fichier au nom accentué dans le
 projet ; `lead hold` dont l'échéance gagne une seconde ; `session next` qui perd son saut de ligne final ; un commit
@@ -113,7 +130,8 @@ pas, et les retirer de `migrate.keep` ferait réécrire par `cadence migrate` le
 modification d'un fichier à l'horloge figée dériverait avec le temps : aucun cas n'en montre aujourd'hui. Une
 commande qui attendrait en boucle que l'horloge avance tournerait une minute, jusqu'au délai du cas : son code
 `SIGKILL` serait un écart. Un fichier écrit ailleurs que dans les zones photographiées (un chemin absolu hors du
-projet, de son dossier parent, de `HOME`, de `TMPDIR` et de la racine de service) n'est pas vu.
+projet, du dossier du cas, de `HOME`, de `TMPDIR` et de la racine de service) n'est pas vu. Le format explicite
+des dates est vérifié ici sur git 2.43 ; sur git 2.53 (dark-blue), non vérifié par la revue r3 (ssh refusé au run).
 
 ## Relevé des appels réels
 
@@ -160,8 +178,18 @@ commit ou la demande de `cadence run "…"` ne comptent pas. Une commande absent
 surcompte. Et hors du script d'un shell, le doute ne compte que les commandes documentées : `cd cadence` ou
 `ls bin/raf.js` ne comptent rien.
 
+**Filet textuel (revue r3).** La lecture bash ne suivra jamais toute la grammaire (`raf --json export`,
+`function f { raf now; }`, `$(which raf) now`, `X=$(which raf); $X now`, une variable réaffectée, un `case` dans une
+substitution, un commentaire dans un heredoc). Sous elle, un filet : une commande documentée sans appel analysé (ni
+sous-commande appelée) n'est « jamais appelée » que si AUCUNE commande Bash du journal qui contient `raf` ou
+`cadence` en mot entier ne contient aussi le dernier mot de sa sous-commande (`export`, `now`, `pre-push`) en mot
+entier. Sinon elle est comptée, une fois par commande Bash qui la cite, et marquée `textuel` dans la colonne `appel`
+(`analysé` : vue par la lecture bash dans au moins un compte). Le filet surcompte beaucoup (`cadence ref diff` : toute
+commande qui cite cadence et `diff`) : c'est voulu, il ne sert qu'à interdire un faux zéro.
+
 Chaque appel est rapporté à sa commande documentée. Le script rend une ligne par commande : appels (total, puis par
-compte), sessions, projets, dernier appel. Il liste ensuite les commandes documentées jamais appelées. `--json`
+compte), sessions, projets, dernier appel, documentée, appel (`analysé`, puis les `textuel` en fin de tableau). Il
+liste ensuite les commandes documentées jamais appelées. `--json`
 donne les mêmes chiffres. Test : `test/appels-reels-l1032.test.ts`, une forme par ligne, dont chaque forme citée par
 les deux relectures.
 
@@ -183,20 +211,21 @@ inconnue (`claude -p "raf add …"`) ; une variable comptée à son affectation 
 
 La colonne « appelants » de l'étude (§2.3) reste à lire avec ce relevé.
 
-**Mesure.** Découpe d'origine → revue r1 → revue r2, sur le même journal :
+**Mesure.** Découpe d'origine → revue r1 → revue r3 (lecture r2 et filet textuel), sur le journal perso :
 
-| Journal | appels comptés | `cadence spec check` | `cadence vitesse` | `cadence ref analyse` | `cadence raf` |
-|---|---|---|---|---|---|
-| perso (14 Go), relevé de la revue | 37 445 → 41 054 → à rejouer | 639 → 1 040 → à rejouer | 0 → 1 → à rejouer | 0 → 2 → à rejouer | 0 → 0 → à rejouer (51 appels lus par la relecture) |
-| `~/.claude/projects` de la machine des runs (152 Mo, 72 projets, le 03-12) | — → 102 → 103 | — → 59 → 59 | 0 → 0 → 0 | 0 → 0 → 0 | 0 → 0 → 0 |
+| Journal | appels analysés | appels textuels | `cadence spec check` | `cadence vitesse` | `cadence ref analyse` | `cadence raf` | jamais appelées |
+|---|---|---|---|---|---|---|---|
+| perso (14 Go, 2 068 projets, le 03-12 à 11 h 50) | 37 445 → 41 054 → 42 161 | — → — → 24 099 | 639 → 1 040 → 1 082 | 0 → 1 → 5 | 0 → 2 → 2 | 0 → 0 → 78 | — → 18 → 0 |
 
-**Le journal perso n'est pas lisible depuis la machine des runs** : son `~/.claude/projects` ne contient que les
-sessions des runs (152 Mo), pas les 14 Go du compte perso. La ligne perso garde donc les chiffres de la relecture
-r2 pour la découpe r1 (41 054 appels, 143 commandes, 47 s) et reste à rejouer chez le lead avec la découpe r2. Sur
-le journal des runs (le 03-12 au matin, plus court : 57 appels à la découpe d'origine, 101 à la r1), la découpe r2
-ajoute un appel, compté dans le doute : un `raf now` cité dans l'argument d'une
-fonction de shell. La note de L1040 du 03-12 (10 h 10) range `cadence vitesse` et `cadence ref analyse` parmi les
-commandes jamais tapées. Elle vient de la découpe d'origine : à refaire avec ce script avant toute décision.
+Relevé r3 complet : `tmp/lead/appels-reels-perso-r3.md` du dossier parent (le précédent : `appels-reels-perso-r2.md`,
+18 commandes jamais appelées). Sur les 18, sept sont désormais vues par la lecture bash (`cadence raf`, `raf export`,
+`raf events`, `raf hook pre-push`, `cadence lead plafond`, `cadence ref coverage`, `cadence claude-hook pipe`) et
+onze par le seul filet (`cadence ref diff`, `raf deliver`, `cadence news list`, `cadence claude-hook attente`,
+`raf apres`, `cadence orchestrate alpha`, `cadence orchestrate queue`, `raf review enable`, `raf ux enable`,
+`raf hook pre-commit`, `cadence news stamp`). Pour ces onze, le compte textuel ne dit pas qu'elles sont tapées : il dit
+seulement que le relevé ne peut pas prouver le contraire. Le journal perso est lisible depuis la machine des runs
+depuis le 03-12 (relevé en 77 s). La note de L1040 du 03-12 (10 h 10) range `cadence vitesse` et
+`cadence ref analyse` parmi les commandes jamais tapées : ce relevé les voit appelées (5 et 2).
 
 **Résultat : à coller ici par le lead**, avant toute décision de retrait (L1040 retire une commande peu mentionnée
 seulement si ce relevé montre 0 appel réel, et si elle n'est pas dans la liste « hors du relevé »).

@@ -373,3 +373,11 @@
 - Décision : rien d'effacé. Sortie et fichiers exacts : `\ sans saut de ligne final`, `␤` pour une ligne vide finale, `(vide)`, `␠` / `␉` pour un blanc de fin de ligne (comparé sans laisser de blanc dans test/golden/). 5 fichiers de test/golden changent.
 - Tests : R13 (mutations du paquet : cwd, TMPDIR, nom accentué, échéance +1 s, saut de ligne final, date de commit), R14, « hors de l'arbre, revue r2 », `exact`, horloge ; test/appels-reels-l1032.test.ts (une forme par ligne).
 - Non traité : `cadence migrate --dry-run` liste toujours les fichiers du golden sous migrate.keep (constat 7 Codex, décision r1 gardée). Le journal perso (14 Go) n'est pas sur la machine des runs : ligne perso à rejouer par le lead.
+
+## Golden master et relevé des appels réels : revue r3 (L1032, 4e passe)
+
+- Dates git écrites par `--date=format:%Y-%m-%dT%H:%M:%S%z` / `%(taggerdate:format:…)` (`DATE_GIT`) : `2026-12-01T10:00:00+0000` sur git 2.43 comme 2.53 (le format ISO strict différait : 5 rouges sur Big-Blue). Fuseau d'origine gardé (`+0100`).
+- Rendu sans trim ni confusion (`rendu` = échapper → blancs visibles → exact) pour stdout, stderr, commits, diff, fichiers : signes `␤ ␠ ␉ ␄` échappés par `␛` quand le contenu les écrit ; `␄ vide`, `␄ sans saut de ligne final`. Binaire (diff, neuf, photographié) : `(binaire, N octets, empreinte …)` sur l'en-tête, jamais l'id de blob ; lien : `(lien vers …)`.
+- Un dossier jetable par cas : `<racine>/cas-<nom>/{travail/projet, env/}` ; `../x` depuis le dossier parent → `dossier du cas/x` dans SON golden (test R15, deux ordres).
+- Horloge : pas de 10 min (`PAS_HORLOGE` = 10 × `DELAI_CAS`, `GOLDEN_PAS` dans l'env des cas, `PAS_DEFAUT` identique).
+- Relevé : filet textuel (`citeeTextuellement`) sous la lecture bash ; colonne `appel` (`analysé` / `textuel`, textuels en fin de tableau). Perso du 03-12 (lisible ici, 14 Go) : 42 161 analysés, 24 099 textuels, 0 jamais appelée (18 en r2) ; `tmp/lead/appels-reels-perso-r3.md` du dossier parent.

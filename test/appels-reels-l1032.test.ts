@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { commandeDe, commandesDe, main, releverDossier, rendre } from '../scripts/appels-reels.mjs';
+import { citeeTextuellement, commandeDe, commandesDe, main, releverDossier, rendre } from '../scripts/appels-reels.mjs';
 import { tempDir } from './helpers.js';
 
 // L1032 : le relevé des appels réels de cadence et de raf dans les journaux des sessions Claude Code (docs/etudes/nettoyage-L1029.md §2.3, §3.2 a),
@@ -162,7 +162,6 @@ describe('L1032 — relevé des appels réels', () => {
     expect(commandesDe('"$CADENCE" spec check f')).toEqual(['cadence spec check']);
     expect(commandesDe('timeout 60 $RAF_BIN done L1')).toEqual(['raf done']);
     expect(commandesDe('$RAFALE now ; $AUTRE spec check f')).toEqual([]);
-    expect(commandesDe('X=$(which raf); $X now')).toEqual([]);
     expect(commandesDe('docker exec conteneur raf now')).toEqual(['raf now']);
     expect(commandesDe('docker exec conteneur cadence raf list')).toEqual(['cadence raf', 'raf list']);
     expect(commandesDe('cd cadence && ls bin/raf.js docs && rm -rf cadence')).toEqual([]);
@@ -199,10 +198,15 @@ describe('L1032 — relevé des appels réels', () => {
     mkdirSync(join(d, 'p'));
     writeFileSync(join(d, 'p', 's.jsonl'), bash('cadence raf export'));
     const avec = rendre({ perso: releverDossier(d) });
-    expect(avec).toContain('| `cadence raf` | 1 | 1 | 1 | 1 | 2026-12-01 | oui |');
-    expect(avec).toContain('| `raf export` | 1 | 1 | 1 | 1 | 2026-12-01 | oui |');
+    expect(avec).toContain('| `cadence raf` | 1 | 1 | 1 | 1 | 2026-12-01 | oui | analysé |');
+    expect(avec).toContain('| `raf export` | 1 | 1 | 1 | 1 | 2026-12-01 | oui | analysé |');
     expect(/jamais appelées \(\d+\) : (.*)/.exec(avec)![1]).not.toMatch(/`cadence raf`|`raf export`/);
+    // Revue r3 (filet textuel) : `raf export` cite le mot raf, dernier mot de `cadence raf` : comptée, « textuel » ; `cadence lead tour` ne le cite pas.
     writeFileSync(join(d, 'p', 's.jsonl'), bash('raf export'));
+    const sans = rendre({ perso: releverDossier(d) });
+    expect(sans).toContain('| `cadence raf` | 1 | 1 | 1 | 1 | 2026-12-01 | oui | textuel |');
+    expect(/jamais appelées \(\d+\) : (.*)/.exec(sans)![1]).not.toContain('`cadence raf`');
+    writeFileSync(join(d, 'p', 's.jsonl'), bash('cadence lead tour'));
     expect(/jamais appelées \(\d+\) : (.*)/.exec(rendre({ perso: releverDossier(d) }))![1]).toContain('`cadence raf`');
   });
 
@@ -214,7 +218,56 @@ describe('L1032 — relevé des appels réels', () => {
     expect(jamais).not.toContain('`cadence spec`');
     expect(jamais).not.toContain('`cadence spec check`');
     expect(jamais).toContain('`cadence spec qa`');
-    expect(jamais).toContain('`cadence news`');
+    // Revue r3 : le filet compte `cadence news check` et `raf news check` (la commande cite cadence et check), donc `cadence news` n'y est plus.
+    expect(jamais).toContain('`cadence vitesse`');
+  });
+
+  // Revue r3 (corrections-L1032-r3.md, constats 1 à 4 Codex et 3 exemples Claude) : un filet textuel sous la lecture bash. Chaque forme que la
+  // lecture ne suit pas laisse sa commande hors des « jamais appelées », comptée « textuel ».
+  const jamaisDe = (md: string) => /jamais appelées \(\d+\) : (.*)/.exec(md)![1].split(', ');
+  const releveDe = (...commandes: string[]) => {
+    const d = tempDir();
+    mkdirSync(join(d, 'p'));
+    writeFileSync(join(d, 'p', 's.jsonl'), commandes.map((c, i) => bash(c, `s${i}`)).join('\n'));
+    return releverDossier(d);
+  };
+  const FORMES: [string, string][] = [
+    ['raf --json export', 'raf export'],
+    ['RAF=raf; false && RAF=echo; "$RAF" export', 'raf export'],
+    ['bash <<EOF\n# $(raf export)\nEOF', 'raf export'],
+    ['echo "$(case x in x) ;; esac; raf export)"', 'raf export'],
+    ['$(which raf) now', 'raf now'],
+    ['function f { raf now; }', 'raf now'],
+    ['X=$(which raf); $X now', 'raf now'],
+  ];
+
+  it.each(FORMES)('filet textuel : %s — %s n est pas « jamais appelée », comptée « textuel »', (forme, commande) => {
+    const r = releveDe(forme);
+    expect(r[commande]).toEqual({ appels: 1, sessions: 1, projets: 1, dernier: '2026-12-01T10:00:00Z', textuel: true });
+    const md = rendre({ perso: r });
+    expect(jamaisDe(md)).not.toContain(`\`${commande}\``);
+    expect(md).toContain(`| \`${commande}\` | 1 | 1 | 1 | 1 | 2026-12-01 | oui | textuel |`);
+  });
+
+  it('filet textuel : mots entiers seulement, outil exigé ; une commande analysée (ou sa sous-commande) n y passe pas', () => {
+    for (const ligne of ['rafale export', 'raf exporter', 'echo export', 'RAF export', 'cadence exportation'])
+      expect(citeeTextuellement(ligne, 'raf export'), ligne).toBe(false);
+    for (const ligne of ['raf --json export', 'bin/raf.js export', 'cadence x export', 'raf hook --pre-push'])
+      expect(citeeTextuellement(ligne, ligne.includes('pre-push') ? 'raf hook pre-push' : 'raf export'), ligne).toBe(true);
+    const sans = rendre({ perso: releveDe('rafale export', 'raf exporter', 'echo export') });
+    expect(jamaisDe(sans)).toContain('`raf export`');
+    expect(sans).not.toContain('| `raf export` |');
+    // `raf now` analysée : comptée une fois, « analysé » ; `cadence spec` a sa sous-commande appelée : pas de ligne textuelle pour elle.
+    const r = releveDe('raf now', 'cadence spec check f');
+    expect(r['raf now']).toEqual({ appels: 1, sessions: 1, projets: 1, dernier: '2026-12-01T10:00:00Z' });
+    expect(r['cadence spec']).toBeUndefined();
+    expect(r['cadence spec qa']).toBeUndefined();
+    // Analysée dans un compte, textuelle dans l'autre : « analysé ».
+    const md = rendre({ perso: releveDe('raf export'), pro: releveDe('raf --json export') });
+    expect(md).toContain('| `raf export` | 2 | 1 | 1 | 2 | 2 | 2026-12-01 | oui | analysé |');
+    // Une ligne textuelle, même plus appelée, vient après les analysées.
+    const tri = rendre({ perso: releveDe('raf now', 'raf --json export', 'raf --json export') });
+    expect(tri.indexOf('| `raf now` |')).toBeLessThan(tri.indexOf('| `raf export` | 2 |'));
   });
 
   it('heredoc dans une substitution entre guillemets : son corps ne compte pas, la suite oui', () => {
@@ -249,8 +302,8 @@ describe('L1032 — relevé des appels réels', () => {
     const r = releverDossier(perso);
     expect(r['raf add']).toEqual({ appels: 4, sessions: 3, projets: 2, dernier: '2026-12-02T08:00:00Z' });
     const md = rendre({ perso: r, pro: releverDossier(pro) });
-    expect(md).toContain('| `raf add` | 5 | 4 | 1 | 4 | 3 | 2026-12-02 | oui |');
-    expect(md).toContain('| `cadence lead tour` | 1 | 0 | 1 | 1 | 1 | 2026-12-01 | oui |');
+    expect(md).toContain('| `raf add` | 5 | 4 | 1 | 4 | 3 | 2026-12-02 | oui | analysé |');
+    expect(md).toContain('| `cadence lead tour` | 1 | 0 | 1 | 1 | 1 | 2026-12-01 | oui | analysé |');
     expect(md.indexOf('`raf add`')).toBeLessThan(md.indexOf('`cadence lead tour`'));
     expect(md).toMatch(/jamais appelées \(\d+\) : .*`raf did`/);
     expect(md).not.toMatch(/jamais appelées.*`raf add`/);

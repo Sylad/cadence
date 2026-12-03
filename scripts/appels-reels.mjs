@@ -13,6 +13,10 @@
 //   une variable ($CADENCE run, RAF=… ; $RAF add), un mot cadence ou raf après un lanceur inconnu (docker exec c raf now), le CLI lancé par son
 //   fichier (node dist/cli.js). Hors d'un script de shell, le doute ne compte que les commandes documentées.
 // Chaque appel est rapporté à sa commande documentée (scripts/golden-master-cas.mjs). Lecture seule.
+// FILET TEXTUEL (revue r3) : la lecture bash ne suit pas toute la grammaire (option avant la commande, fonction, `$(which raf) now`, variable
+// réaffectée…). Une commande documentée sans appel analysé n'est « jamais appelée » que si AUCUNE commande Bash du journal qui contient `raf` ou
+// `cadence` (mot entier) ne contient aussi le dernier mot de sa sous-commande (`export`, `now`, `pre-push`) en mot entier ; sinon elle est comptée,
+// « textuel » dans la colonne `appel` (« analysé » : vue par la lecture bash).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
@@ -194,8 +198,8 @@ export function commandesDe(commande) {
   return commandesSimples(commande).flatMap((mots) => lancees(developper(mots, vars)));
 }
 
-/** Les commandes Bash d'une ligne de journal (assistant, tool_use Bash), avec l'horodatage et la session de la ligne. */
-function appelsDeLigne(ligne) {
+/** Les commandes Bash d'une ligne de journal (assistant, tool_use Bash) : { texte, date, session }. */
+function bashDeLigne(ligne) {
   let j;
   try {
     j = JSON.parse(ligne);
@@ -206,7 +210,16 @@ function appelsDeLigne(ligne) {
   if (!Array.isArray(contenu)) return [];
   return contenu
     .filter((c) => c?.type === 'tool_use' && c.name === 'Bash' && typeof c.input?.command === 'string')
-    .flatMap((c) => commandesDe(c.input.command).map((commande) => ({ commande, date: j.timestamp ?? '', session: j.sessionId ?? '' })));
+    .map((c) => ({ texte: c.input.command, date: j.timestamp ?? '', session: j.sessionId ?? '' }));
+}
+
+/** Un mot entier : ni lettre, ni chiffre, ni `_` collé avant ou après (`raf` dans `bin/raf.js`, pas dans `rafale` ; `export` pas dans `exporter`). */
+const motEntier = (mot) => new RegExp(`(?<![\\p{L}\\p{N}_])${mot.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'u');
+const OUTIL_CITE = new RegExp(`${motEntier('raf').source}|${motEntier('cadence').source}`, 'u');
+
+/** Filet textuel : une commande Bash qui contient `raf` ou `cadence` en mot entier et le dernier mot de `commande` en mot entier. */
+export function citeeTextuellement(texte, commande) {
+  return OUTIL_CITE.test(texte) && motEntier(commande.split(' ').at(-1)).test(texte);
 }
 
 function journaux(dossier) {
@@ -230,29 +243,59 @@ function compter(releve, a, projet) {
   if (a.date > r.dernier) r.dernier = a.date;
 }
 
-/** Le relevé d'un dossier `projects` : { commande → { appels, sessions, projets, dernier } }. */
-export function releverDossier(dossier) {
-  const releve = {};
-  for (const f of journaux(dossier)) {
+/** Les commandes Bash des journaux d'un dossier `projects`, chacune avec son projet (celui de la session, pour un sous-agent). */
+function commandesBash(dossier) {
+  return journaux(dossier).flatMap((f) => {
     const projet = basename(resolve(f, '..', ...(f.includes('/subagents/') ? ['..', '..'] : [])));
-    for (const ligne of readFileSync(f, 'utf8').split('\n')) for (const a of appelsDeLigne(ligne)) compter(releve, a, projet);
-  }
-  return Object.fromEntries(Object.entries(releve).map(([c, r]) => [c, { ...r, sessions: r.sessions.size, projets: r.projets.size }]));
+    return readFileSync(f, 'utf8').split('\n').flatMap(bashDeLigne).map((b) => ({ ...b, projet }));
+  });
 }
 
-/** Le relevé en Markdown : une ligne par commande appelée (total, puis une colonne par dossier), puis les commandes documentées jamais appelées. */
+/** Le filet textuel : chaque commande documentée sans appel analysé (ni sous-commande appelée), comptée par les commandes Bash qui la citent. */
+function filetTextuel(analysees, citants) {
+  const textuel = {};
+  for (const c of COMMANDES_DOCUMENTEES) {
+    if (analysees.some((a) => a === c || a.startsWith(`${c} `))) continue;
+    for (const b of citants.filter((x) => citeeTextuellement(x.texte, c))) compter(textuel, { ...b, commande: c }, b.projet);
+  }
+  return textuel;
+}
+
+/**
+ * Le relevé d'un dossier `projects` : { commande → { appels, sessions, projets, dernier } } pour chaque appel analysé ; puis, par le filet textuel,
+ * chaque commande documentée sans appel analysé (ni sous-commande appelée) que cite une commande Bash du journal, comptée par ces commandes et
+ * marquée `textuel: true`.
+ */
+export function releverDossier(dossier) {
+  const releve = {};
+  const citants = [];
+  for (const b of commandesBash(dossier)) {
+    for (const commande of commandesDe(b.texte)) compter(releve, { ...b, commande }, b.projet);
+    if (OUTIL_CITE.test(b.texte)) citants.push(b);
+  }
+  const textuel = filetTextuel(Object.keys(releve), citants);
+  const fermer = (r, marque) => Object.entries(r).map(([c, x]) => [c, { ...x, sessions: x.sessions.size, projets: x.projets.size, ...marque }]);
+  return Object.fromEntries([...fermer(releve, {}), ...fermer(textuel, { textuel: true })]);
+}
+
+/**
+ * Le relevé en Markdown : une ligne par commande appelée (total, puis une colonne par dossier ; `appel` : « analysé » si un dossier l'a vue par la
+ * lecture bash, sinon « textuel », vue par le seul filet), puis les commandes documentées jamais appelées.
+ */
 export function rendre(releves) {
   const noms = Object.keys(releves);
   const commandes = [...new Set(noms.flatMap((n) => Object.keys(releves[n])))];
   const total = (c) => noms.reduce((s, n) => s + (releves[n][c]?.appels ?? 0), 0);
-  commandes.sort((a, b) => total(b) - total(a) || a.localeCompare(b));
+  // Les appels analysés d'abord, puis ceux du seul filet textuel : un compte textuel (surcompte assumé) ne passe pas devant un appel vu.
+  const textuel = (c) => noms.every((n) => !releves[n][c] || releves[n][c].textuel);
+  commandes.sort((a, b) => Number(textuel(a)) - Number(textuel(b)) || total(b) - total(a) || a.localeCompare(b));
   const dernier = (c) => noms.map((n) => releves[n][c]?.dernier ?? '').sort().at(-1).slice(0, 10);
   const lignes = [
-    `| Commande | appels | ${noms.map((n) => `\`${n}\``).join(' | ')} | sessions | projets | dernier appel | documentée |`,
-    `|---|---|${noms.map(() => '---|').join('')}---|---|---|---|`,
+    `| Commande | appels | ${noms.map((n) => `\`${n}\``).join(' | ')} | sessions | projets | dernier appel | documentée | appel |`,
+    `|---|---|${noms.map(() => '---|').join('')}---|---|---|---|---|`,
     ...commandes.map((c) => {
       const s = (k) => noms.reduce((x, n) => x + (releves[n][c]?.[k] ?? 0), 0);
-      return `| \`${c}\` | ${total(c)} | ${noms.map((n) => releves[n][c]?.appels ?? 0).join(' | ')} | ${s('sessions')} | ${s('projets')} | ${dernier(c)} | ${DOCUMENTEES.has(c) ? 'oui' : 'non'} |`;
+      return `| \`${c}\` | ${total(c)} | ${noms.map((n) => releves[n][c]?.appels ?? 0).join(' | ')} | ${s('sessions')} | ${s('projets')} | ${dernier(c)} | ${DOCUMENTEES.has(c) ? 'oui' : 'non'} | ${textuel(c) ? 'textuel' : 'analysé'} |`;
     }),
   ];
   // Une commande dont une sous-commande est appelée (`cadence spec` par `cadence spec check`) n'est pas « jamais appelée ».

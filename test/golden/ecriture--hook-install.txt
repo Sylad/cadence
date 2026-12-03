@@ -1,7 +1,7 @@
 $ raf hook install
 code: 0
 == stdout
-hook installé : <RACINE>/cas/ecriture--hook-install/projet/.git/hooks/post-commit
+hook installé : <RACINE>/cas-ecriture--hook-install/travail/projet/.git/hooks/post-commit
 == hors de l'arbre suivi
 --- neuf : .git/hooks/post-commit (exécutable)
 #!/bin/sh

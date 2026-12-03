@@ -2,8 +2,8 @@ $ cadence news build -o public/nouveautes
 code: 0
 == stdout
 ✗ 2026-11-30-un-ecran.md sans capture (ou « nocapture: raison »)
-<RACINE>/cas/ecriture--news-build/projet/public/nouveautes/nouveautes.json
-<RACINE>/cas/ecriture--news-build/projet/public/nouveautes/index.html
+<RACINE>/cas-ecriture--news-build/travail/projet/public/nouveautes/nouveautes.json
+<RACINE>/cas-ecriture--news-build/travail/projet/public/nouveautes/index.html
 == fichiers neufs
 --- neuf : public/nouveautes/index.html
 <!doctype html>

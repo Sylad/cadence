@@ -4,7 +4,7 @@ code: 2
 cadence run : option inconnue : --golden-option-inconnue
 usage :
   cadence run "<demande>" [--piece chemin]… [--lot L12] [--demande-humaine | --registre D-n] [--taille retouche|fonction] [--complet] [--modele opus|fable] [--sans-porte] [--fond]   une demande, une session (mode complet si références), porte, intégration
-  cadence run --reponse <id> "<texte>"   reprend un run en attente, en quota ou rendu, dans la même session
+  cadence run --reponse <id> "<texte>" [--fond]   reprend un run en attente, en quota ou rendu, dans la même session
   cadence run --liste [--inactif <min>]  les runs du dépôt et leur état ; « interrompu » : en-cours, processus mort (L709) : --reponse reprend la même session ;
                                          « session bloquée ? » (L763, issue #63) : session vivante sans commande en cours ni écriture depuis <min> minutes
                                          (15 par défaut), avec la commande de reprise ;

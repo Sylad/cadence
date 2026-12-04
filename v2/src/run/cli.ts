@@ -1,6 +1,6 @@
-import { existsSync, mkdirSync, openSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import type { Io } from '../cli.js';
 import type { Executeur } from '../bench/bras.js';
 import { MODELES, modeleRun, piecesDuRun } from './aiguillage.js';
@@ -13,13 +13,14 @@ import { causeListe, identite, veiller } from '../trace.js';
 import { noteBloquee, SEUIL_INACTIF_MIN } from '../inactif.js';
 import { ligneCreneau, type Suivant } from './creneau.js';
 import { noteAttente } from '../../../scripts/attente-fin-run.mjs';
+import { detacher, lireReponse, reprendreAuFond, type Reponse } from '../../../scripts/reponse-fond.mjs'; // L1058
 
 /** D-15 : ce que --liste dit d'un run en quota (L952 : une lecture rejetée dit sa raison) ; D-18 : une reprise seule seulement si un processus vivant attend, sinon l'attente est arrêtée. */
 const quotaListe = (e: Etat, q: Quota, l = nomLimite(q.limite), p = q.reprise ? occupantRun(e.fichier) : null) => (!q.reprise ? (q.raison ? `${l}, ${q.raison} : reprendre : cadence run --reponse ${e.id} "reprends"` : `${l}, heure de reprise illisible : cadence run --reponse`)
   : p ? `${l}, reprise seule après ${heureLocale(q.reprise)} (processus ${p.pid} en attente)` : `${l}, attente arrêtée (aucun processus n'attend ; reprise prévue ${heureLocale(q.reprise)}) : reprendre : cadence run --reponse ${e.id} "reprends"`);
 
 export const AIDE_RUN = `  cadence run "<demande>" [--piece chemin]… [--lot L12] [--demande-humaine | --registre D-n] [--taille retouche|fonction] [--complet] [--modele ${MODELES.join('|')}] [--sans-porte] [--fond]   une demande, une session (mode complet si références), porte, intégration
-  cadence run --reponse <id> "<texte>"   reprend un run en attente, en quota ou rendu, dans la même session
+  cadence run --reponse <id> "<texte>" [--fond]   reprend un run en attente, en quota ou rendu, dans la même session
   cadence run --liste [--inactif <min>]  les runs du dépôt et leur état ; « interrompu » : en-cours, processus mort (L709) : --reponse reprend la même session ;
                                          « session bloquée ? » (L763, issue #63) : session vivante sans commande en cours ni écriture depuis <min> minutes
                                          (${SEUIL_INACTIF_MIN} par défaut), avec la commande de reprise ;
@@ -51,6 +52,14 @@ function finRun(e: Etat, out: (l: string) => void, suivant?: Suivant): number {
   if (e.etat !== 'integre') return 1;
   try { const l = ligneCreneau(e.repo, { suivant }); if (l) out(l); } catch (x) { out(`créneau libre (L927) : prochain tirable non calculé (${(x as Error).message})`); }
   return 0;
+}
+
+/** `cadence run --reponse <id> "<texte>" [--fond]` ; une reprise --fond rend la main aussitôt (L1058) et reprend dans le journal du run. */
+function cmdReponse(rep: Reponse, io: Io, suivant?: Suivant): number {
+  if (!rep.id || !rep.texte) { io.err('usage : cadence run --reponse <id> "<texte>" [--fond]'); return 2; }
+  if (rep.fond) { const f = fichierRun(io.cwd, rep.id), r = reprendreAuFond(io.cwd, rep, f, occupantRun(f)?.pid); (r.code ? io.err : io.out)(r.ligne); return r.code; }
+  if (io.env.CADENCE_RUN_JOURNAL) io.out(identite()); // L711 : comme au lancement d'un run --fond
+  return finRun(repondreRun(rep.id, io.cwd, rep.texte, { out: io.out }), io.out, suivant);
 }
 
 /** `exec` : l'exécuteur de la session, pour les tests (claude par défaut) ; `suivant` : la lecture du prochain lot (L927, `cadence suivant` par défaut). */
@@ -88,10 +97,8 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
     }
     if (a[0] === '--archives') { for (const l of archives(io.cwd)) out(l); return 0; }
     if (a[0] === '--veilleur') return veiller(['run', ...a.slice(1)], io.env, io.cwd, out); // L711 : le parent d'un run --fond, lancé par --fond seul
-    if (a[0] === '--reponse') {
-      if (!a[1] || !a[2]) { io.err('usage : cadence run --reponse <id> "<texte>"'); return 2; }
-      return finRun(repondreRun(a[1], io.cwd, a.slice(2).join(' '), { out }), out, suivant);
-    }
+    const rep = lireReponse(a); // L1058 : --fond, avant ou après --reponse, détache la reprise ; il ne va jamais dans le texte de la réponse
+    if (rep) return cmdReponse(rep, io, suivant);
     const pieces: string[] = [], mots: string[] = [], registres: string[] = []; let taille: string | undefined, lot: string | undefined, choix: string | undefined, sansPorte = false, complet = false;
     for (let i = 0; i < a.length; i++) {
       if (a[i] === '--piece') pieces.push(a[++i]);
@@ -111,10 +118,7 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
     try { modele = modeleRun(choix, io.env.CADENCE_RUN_MODELE); } catch (e) { io.err((e as Error).message); return 2; }
     piecesDuRun(execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: io.cwd, encoding: 'utf8' }).trim(), pieces); // L1042 : levée avant --fond (code 1), sinon un run --fond ne le dirait que dans son journal
     if (a.includes('--fond')) { // relancé détaché, sans --fond : vécu au pro le 10-11, une session de lot morte avec celle qui l'avait lancée
-      const racine = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: io.cwd, encoding: 'utf8' }).trim(), d = join(dirname(racine), '.cadence-run'); mkdirSync(d, { recursive: true });
-      // L773 (issue #64) : deux runs de la même seconde mêlaient leurs lignes dans fond-<heure>.log ; le journal porte l'id du run, choisi ici ('wx' : jamais partagé)
-      const id = nouvelIdRun(), journal = join(d, `fond-${id}.log`), fd = openSync(journal, 'wx');
-      spawn(process.execPath, [...process.execArgv, process.argv[1], 'run', '--veilleur', ...a.filter((x) => x !== '--fond')], { cwd: io.cwd, detached: true, stdio: ['ignore', fd, fd], env: { ...process.env, CADENCE_RUN_JOURNAL: journal, CADENCE_RUN_ID: id } }).unref(); // L711 : un veilleur lance le run
+      const id = nouvelIdRun(), journal = detacher(io.cwd, a.filter((x) => x !== '--fond'), id, 'wx'); // L711 : un veilleur lance le run ; L773 : le journal porte l'id du run
       out(`cadence run ${id} lancé en arrière-plan ; journal : ${journal} ; état : cadence run --liste`);
       return 0;
     }

@@ -44,6 +44,8 @@
     "scripts/plafond-memoire.d.mts",
     "scripts/attente-fin-run.mjs",
     "scripts/attente-fin-run.d.mts",
+    "scripts/reponse-fond.mjs",
+    "scripts/reponse-fond.d.mts",
     "scripts/reprise-api.mjs",
     "scripts/reprise-api.d.mts",
     "scripts/analyse.mjs",

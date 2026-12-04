@@ -6294,6 +6294,9 @@ lots:
     estimate: 1
     created: 2026-12-04
     started: 2026-12-04
+    tasks:
+      - { id: t1, title: "perf.ts : 17 lignes > 160 colonnes restantes (max-len 281 → 0), sortir un module neuf (qualite.mjs --migrer), D-56 — revue du 04-12 tmp/lead/cad-L1065-claude.md", status: todo }
+    review: { date: 2026-12-04, verdict: "conforme (tmp/lead/cad-L1065-claude.md : AST des 87 fichiers comparés, aucun changement de comportement, max-len 9004 → 281 ; reste perf.ts en sous-tâche)", commit: c9a4e72bb4cc019230df3916401c9cdf2e529cc2 }
   - id: L1066
     title: "Sondes et revues d'écran (ux-reviewer, qa-reviewer, sondes d'après la spec) : jouer aussi avec barres de défilement classiques (Chromium lance --hide-scrollbars par défaut : ignoreDefaultArgs) — vécu maritime UXW-5n 04-12 : sonde du lot 52/52 verte, défaut réel (liste des sources à 8 px à 780×320, la barre de défilement décale la barre de temps de 10 px) vu seulement par la sonde de Codex avec barres. Mesure : défauts d'écran trouvés après livraison liés aux barres de défilement → 0"
     status: todo

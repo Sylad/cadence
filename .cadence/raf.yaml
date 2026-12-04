@@ -5642,6 +5642,7 @@ lots:
     notes:
       - { date: 2026-12-01, text: "01-12 12 h 40 : revue conforme après 1 correction (doc), garde du cat non trompable (33 commandes) ; branche dark-blue/L983 (b7309948) gardée hors main jusqu'à la 3.0.0 (touche v2/), puis correction doc et intégration" }
       - { date: 2026-12-02, text: "02-12 17 h 55 : 3.0.0 publiée ; rebase de dark-blue/L983 sur main en conflit dans v2/ (bras-sequence-v2d.md, budget.json, anti-rechute et budget.test.ts) — à reprendre par un run qui rebase et résout, branche gardée" }
+      - { date: 2026-12-04, text: "04-12 16 h 16 : revue conforme sur 6475ed1 ; reste t2 (tests sans espaces), à faire au run qui suit L1065" }
     started: 2026-12-02
     review: { date: 2026-12-04, verdict: "conforme (tmp/lead/cad-L983-claude.md : 20 commandes, seul cat <chemin> compte, 98/98)", commit: 6475ed1ad519879effbe2dd9f3b63bc3a9a1d4a1 }
   - id: L984
@@ -5987,6 +5988,7 @@ lots:
     notes:
       - { date: 2026-12-02, text: "02-12 18 h 17 — cause trouvée : l'API GitHub filtrée par commit (gh run list --commit <sha>, actions/runs?head_sha=…) rend 0 run, alors que les 2 runs de 9ab0b56cb18c… existent (headSha identique, branche main, event push, verts) ; gh run list sans filtre les montre. Remède : si --commit rend [], relire gh run list --branch <branche> --json headSha,… et filtrer le headSha soi-même." }
       - { date: 2026-12-02, text: "02-12 18 h 46, 2e vécu (warhammer 9ab0b56) : les 2 runs du sha existaient et étaient verts depuis 17 h 04 (gh api actions/runs les liste) ; cadence deliver lancé à 17 h 46 dit quand même « aucun run CI après 5 min ». Piste : deliver n'accepte que des runs vus par son filtre (head_sha), ou créés après son départ — un run déjà fini avant le lancement n'est jamais retenu. Contournement joué : scripts/deploy.sh du projet avec CADENCE_SHA, puis cadence deliver --constat 9ab0b56 (vert au 2e essai, après la synchro ArgoCD)." }
+      - { date: 2026-12-04, text: "04-12 16 h 16 : revue conforme sur 52942e1 ; reste t1 (repli sans --branch quand --branch rend 0), à faire au run qui suit L1065" }
     started: 2026-12-02
     review: { date: 2026-12-04, verdict: "conforme (tmp/lead/cad-L1028-claude.md : repli headSha sur 100 runs, sha résolu complet, 86/86)", commit: 52942e181747749f122d3b98dbd51140acbdca99 }
     tasks:

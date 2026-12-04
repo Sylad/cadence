@@ -6354,6 +6354,11 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-04
+  - id: L1073
+    title: "Runs délégués : la config validée par le run distant (cadence publiée 2.0.x sur dark-blue) peut être refusée par la porte du lead (cadence de dev 3.0 sur Big-Blue) — vécu 04-12 evatosorus L57 : porte.testReplay sur une porte composée accepté là-bas, refusé ici (code 2) à la livraison. Mesure : aucun refus de config à la porte du lead après un run distant vert"
+    status: todo
+    estimate: 1
+    created: 2026-12-04
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

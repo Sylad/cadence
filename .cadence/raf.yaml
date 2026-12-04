@@ -6207,10 +6207,12 @@ lots:
     review: { date: 2026-12-04, verdict: "non conforme r1 (04-12) : Claude conforme, Codex 2 majeurs reproduits (monorepo aux dépendances remontées non vérifié au lancement ; --reponse relance sans revérifier) retenus par le lead ; 3 mineurs — ../tmp/lead/essai-codex/cad-L1057/corrections-L1057-r1.md", commit: 1191609875a2a6094193f4b8d8277c1e38218955 }
   - id: L1058
     title: 'cadence run --reponse <id> "…" --fond a bloqué au premier plan une fois (retour du compte pro 03-12) — reproduire, détacher toujours avec --fond, test. Mesure : la commande rend la main en moins de 5 s'
-    status: doing
+    status: done
     estimate: 0.25
     created: 2026-12-03
     started: 2026-12-04
+    review: { date: 2026-12-04, verdict: "conforme (04-12, Claude Opus) : détachement tenu (detached, journal, unref), paquet complet, test rougit sans le code. Mineurs → L1060 ; refus d'un run tenu non testé ; deux --reponse --fond simultanés refusés seulement au journal", commit: 290523ece532580f646053ccd8461e1eaa0836f5 }
+    finished: 2026-12-04
   - id: L1059
     title: "Second relecteur externe optionnel (commande déclarée dans cadence.yaml) : relit en parallèle de la revue, sur le même brief, les lots visibles et la 1re passe des lots à logique d'états, jamais au-delà de la 2e passe ni sur un lot doc ou plan seul ; plafond de relectures par fenêtre glissante, au-delà la revue seule suffit (D-60 du lead)"
     status: todo
@@ -6218,6 +6220,11 @@ lots:
     created: 2026-12-03
     notes:
       - { date: 2026-12-03, text: "Vécu 03-12 (essai D-60, ~45 relectures doubles, tableau du lead) : le second relecteur trouve seul des défauts réels sur les lots visibles (8 lots : mesure au toucher hors du centre, modes non ouverts, largeurs voisines) et en 1re passe de logique à états ; dès la 3e passe il fabrique des scénarios (tube nommé, police 40 px, opacity 0), 0 défaut réaliste retenu. Rien de propre à un outil dans le code : commande, sandbox et plafond dans la config locale. Critères : (1) lot visible ou 1re passe d'un lot à états → relecteur lancé avec le même brief, rapports séparés ; (2) 3e passe, lot doc/plan seul → pas lancé, la raison est écrite ; (3) plafond (défaut 8 par 5 h) atteint → clôture sur la revue seule, dit dans la sortie ; (4) indisponibilité ou limite d'usage du relecteur ne bloque jamais le lot. Mesure : défauts réels trouvés par le second relecteur seul par lot visible, et relectures par semaine (Sylvain repasse au petit forfait si ≤ ~40)." }
+  - id: L1060
+    title: "cadence run --reponse --fond sur un run déjà intégré, clos ou refusé (L1057) répond « repris en arrière-plan », code 0, et le refus n'est qu'au journal (revue L1058, 04-12) : vérifier l'état AVANT de détacher et refuser au premier plan avec un code non nul ; tester aussi le refus d'un run tenu par un processus vivant. Mesure : 0 « repris » affiché pour un run qui ne reprend pas"
+    status: todo
+    estimate: 1
+    created: 2026-12-04
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

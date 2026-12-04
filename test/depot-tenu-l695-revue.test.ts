@@ -10,7 +10,7 @@ import { readPorteConfig } from '../src/porte/porte-config.js';
 import { readVerifyConfig } from '../src/verify/verify-config.js';
 import { verifyGate } from '../src/verify/verify-gate.js';
 import { executerRun } from '../v2/src/run/run.js';
-import type { Executeur } from '../v2/src/bench/bras.js';
+import type { Executeur } from '../v2/src/session/claude.js';
 import { gitRepo, isRunning, tempDir, testPackage } from './helpers.js';
 
 // L695, revue r1 (D-10) : majeurs 1 à 4 — verrou du run rendu dans tous les cas, programmes non refusés par le hook,

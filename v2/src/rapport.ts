@@ -1,6 +1,6 @@
 // Issue #57 : en --output-format json, claude -p ne rend que le message final du DERNIER tour. Une notification de tâche arrivée après
 // le rapport (un agent ou une commande de fond qui finit) ouvre un tour de plus, et sa réponse remplacerait le rapport dans le journal et l'état du run.
-// La session parle donc en stream-json (../bench/bras.ts, argsClaude) : chaque tour finit par un événement `result`. Le tour 1 est celui du prompt ; un tour
+// La session parle donc en stream-json (./session/claude.ts, argsClaude) : chaque tour finit par un événement `result`. Le tour 1 est celui du prompt ; un tour
 // suivant n'a pas été ouvert par le prompt (en vrai flux, après un événement system/task_notification, rien dans un message user :
 // test/fixtures/flux-notification-tardive-2.1.293.jsonl). Les tours se comptent donc sur les `result`, quel que soit le format de la notification.
 // Issue #58 : l'inverse. Le tour du prompt finit sur une ligne d'attente pendant que la suite tourne en fond ; la session reprend le travail aux tours

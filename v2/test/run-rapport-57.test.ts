@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { lire, type Executeur } from '../src/bench/bras.js';
+import { lire, type Executeur } from '../src/session/claude.js';
 import { garderRapport, lireFlux, MARQUEUR } from '../src/rapport.js';
 import { executerRun } from '../src/run/run.js';
 import { commite, depot, io } from './run-outils.js';

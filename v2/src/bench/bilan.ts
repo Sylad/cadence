@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Io } from '../cli.js';
+import type { Io } from '../io.js';
 import { chargeHaute, type Charge } from './charge.js';
 import { empreinteArbres } from './cli.js'; // appelé à l'exécution seulement : le cycle cli.ts ↔ bilan.ts est sans effet au chargement
 import { datePassage, parisJour, type ResultatBanc, type Verdict } from './verdict.js';

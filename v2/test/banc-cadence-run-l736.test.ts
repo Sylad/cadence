@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { piecesBanc, chargerBanc } from '../src/bench/banc.js';
-import type { Executeur } from '../src/bench/bras.js';
+import type { Executeur } from '../src/session/claude.js';
 import { passage } from '../src/bench/cli.js';
 import { dossierTemp } from './temp.js';
 

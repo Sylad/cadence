@@ -636,8 +636,8 @@ Le dossier de la synchronisation des docs s'appelle `src/docsync/` et non `src/d
 de `docs/*.md` et de `qualite-baseline.json` suivent les fichiers. Les récits datés restent tels quels :
 `docs/etudes`, `docs/mesures`, `docs/perf/`, `docs/v2`, `docs/whats-new.md`, `CHANGELOG.md`, `.cadence/`, un
 commentaire de `cadence.yaml` et `test/fixtures/`. La base de qualité est migrée par
-`node scripts/qualite.mjs --migrer --contre main` (585 mesures). Elle fige au passage des gains déjà acquis sur `main` : 16 clés baissent
-ou disparaissent (`verify-gate.ts`, `deliver-articles.ts`, `plan-commit.ts`, `v2/src/run/run.ts`, entre autres), et
+`node scripts/qualite.mjs --migrer --contre main` (585 mesures). Elle fige au passage des gains déjà acquis sur `main` : 14 clés baissent (8)
+ou disparaissent (6) (`verify-gate.ts`, `deliver-articles.ts`, `plan-commit.ts`, `v2/src/run/run.ts`, entre autres), et
 aucune ne monte.
 
 **Commentaires de plus de 160 colonnes** (mineur de la revue de L1036, §10). Les lignes de commentaire seul de `src/`

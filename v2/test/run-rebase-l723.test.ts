@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { Executeur } from '../src/bench/bras.js';
+import type { Executeur } from '../src/session/claude.js';
 import { executerRun, type Etat } from '../src/run/run.js';
 import { MARQUEUR } from '../src/rapport.js';
 import { commite, depot, fauxClaude, git, horloge, io, sortie } from './run-outils.js';

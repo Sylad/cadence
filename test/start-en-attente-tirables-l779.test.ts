@@ -8,7 +8,7 @@ import { tourRow } from '../src/lead/lead.js';
 import { readyFree } from '../src/plan/ready-free.js';
 import { holdRepo, PENDING_PLAN, readPending } from '../src/repo/repo-held.js';
 import { executerRun } from '../v2/src/run/run.js';
-import type { Executeur } from '../v2/src/bench/bras.js';
+import type { Executeur } from '../v2/src/session/claude.js';
 import { tempDir, testPackage } from './helpers.js';
 
 // Revue L779 r1 : `raf start` mis en attente laisse le lot todo dans le plan pendant son propre run. Le tour, raf next et le calcul des ressources

@@ -5,7 +5,8 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { lancerBras, type Executeur } from '../src/bench/bras.js';
+import { lancerBras } from '../src/bench/bras.js';
+import type { Executeur } from '../src/session/claude.js';
 import { BARRE_SPEC, ligneHistorique, rapport, statut, verdict, type ResultatBanc } from '../src/bench/verdict.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Banc } from '../src/bench/banc.js';
@@ -113,7 +114,8 @@ function reglesC3(f: Fichiers): string[] {
 // C4, mécanismes sans mesure : toute option lue (littéral --xxx, option(x,'xxx'), env, argv) est justifiée dans options.json
 // Flags des CLI claude et git, par fichier (liste exacte ; aucune autre valeur n'est tolérée).
 const FLAGS_CLI: Record<string, string[]> = {
-  'src/bench/bras.ts': ['output-format', 'verbose', 'model', 'permission-mode', 'disallowedTools', 'resume'], // --verbose : exigé par claude -p avec stream-json (issue #57)
+  'src/bench/bras.ts': ['resume'], // L1038 : les autres flags de claude -p vivent dans src/session/claude.ts (argsClaude)
+  'src/session/claude.ts': ['output-format', 'verbose', 'model', 'permission-mode', 'disallowedTools', 'settings'], // --verbose : exigé par claude -p avec stream-json (issue #57)
   'src/bench/juges.ts': ['output-format', 'verbose', 'model', 'permission-mode', 'disallowedTools', 'resume', 'porcelain'], // + git status --porcelain ; --verbose : stream-json des juges (revue L756, system/init)
   'src/bench/preparer.ts': ['no-hardlinks', 'format', 'is-ancestor', 'all', 'expire', 'prune', 'not'],
   'src/bench/ajouter.ts': ['format', 'reverse', 'grep', 'verify', 'name-only'],
@@ -144,7 +146,7 @@ const FLAGS_CLI: Record<string, string[]> = {
 const prefixe = (k: string) => (k.startsWith('src/bench/') || k === 'src/sequence/cli.ts' || k === 'src/cli.ts' ? 'bench' : 'cadence2'); // l'aide de cli.ts et le banc séquence décrivent les options de « bench »
 // Budgets de R29 : relever un total ou un module (même sous le total) est une violation ; le baisser est permis.
 const BUDGET_R29: Record<string, { total: number; modules: Record<string, number> }> = {
-  noyau: { total: 3000, modules: { plan: 350, accueil: 161, run: 1716, porte: 250, deliver: 8, hooks: 515 } }, // R32 : hooks, mécanisme du bras candidat ; issue #57 : run 455, run.ts détassé, messages gardés à toute fin ; L722 : run 466 (+11), le départ nomme les fichiers non commités de l'arbre principal (pas de ligne tassée)
+  noyau: { total: 3086, modules: { plan: 350, accueil: 161, run: 1716, porte: 250, deliver: 8, hooks: 515, session: 83 } }, // R32 : hooks, mécanisme du bras candidat ; issue #57 : run 455, run.ts détassé, messages gardés à toute fin ; L722 : run 466 (+11), le départ nomme les fichiers non commités de l'arbre principal (pas de ligne tassée)
   // L723 : run 520, rebase seul quand la cible avance pendant la porte (conflit rendu à la session, porte rejouée, arbre principal sale nommé), sans ligne tassée
   // L723 (revue, M1) : run 539, un conflit de rebase résolu est ajouté à l'état (conflits, détail de fin) et au journal sans remplacer le rapport du travail, sans ligne tassée
   // L722 (revue r1) : run 532 (-7), la lecture des fichiers non commités vient de scripts/arbre-non-commite.mjs, partagée avec src (copie retirée de run.ts)
@@ -163,7 +165,7 @@ const BUDGET_R29: Record<string, { total: number; modules: Record<string, number
   // L745 (5e passe, changement de conception) : run 845 (-1), --clore archive chaque tête du run sous refs/cadence/archive/ avant de retirer quoi que ce soit, --liste
   // ne fait qu'afficher (merge-base --is-ancestor), cadence run --archives ; patch-id, tableau de reconnaissance et --force retirés, sans ligne tassée
   // L748 : run 881 (+36), escalade.ts lit aussi les revues du lot mises en attente (.cadence/plan-en-attente.yaml), sans ligne tassée
-  mesure: { total: 3678, modules: { bench: 2774, sequence: 904 } }, // L689 : bench relevé de 800 à 984 plutôt que tassé (décision de Sylvain du 13-11) ; issue #57 : 998, bras.ts détassé, erreur nommée
+  mesure: { total: 3614, modules: { bench: 2710, sequence: 904 } }, // L689 : bench relevé de 800 à 984 plutôt que tassé (décision de Sylvain du 13-11) ; issue #57 : 998, bras.ts détassé, erreur nommée
   // L730 (D-22) : bench 1080, garde proportionnée (banc mécanique avant publication, alerte du banc complet du samedi) et complet.ts, sans ligne tassée
   // L730 (revue) : bench 1090, l'alerte ne tombe que sur un banc complet vert qui rejoue chaque rouge en attente (même séquence)
   // L730 (revue 2) : bench 1100, la garde en quatre règles (le banc rouge rejoué sur l'empreinte à publier, refus nommant les bancs à rejouer)
@@ -291,6 +293,8 @@ const BUDGET_R29: Record<string, { total: number; modules: Record<string, number
   // L1014 (D-55) : bench 2770 (+68), mesure 3674 (3606 de L983 + 68) : le bras témoin « Claude Code vanilla » (vanilla.ts : isolation de claude -p, CLAUDE.md court, clés de coût
   // des réglages utilisateur, isolation lue dans le system/init de chaque session ; defVanilla, fichiersBras), sans ligne tassée.
   // revue L1014 : bench 2774 (+4), mesure 3678 : SANS_MODS (les mods de CLAUDE_CODE_PLUGIN_DIRS coupés par --settings) et --include-hook-events, sans ligne tassée.
+  // L1038 : bench 2710 (-64), mesure 3614 ; noyau 3086 (+86), session 83 : le lancement d'une session claude -p sort de bench/ vers session/ (et Io vers io.ts),
+  // cadence run ne tire plus le banc (v2/test/run-sans-banc-l1038.test.ts), sans ligne tassée.
 };
 function reglesBudget(f: Fichiers): string[] {
   const b = JSON.parse(f['budget.json']) as Record<string, { total: number; modules: Record<string, number> }>;
@@ -387,13 +391,14 @@ const mutations: [string, string, string, (t: string) => string][] = [
   ['C2', "modele: 'sonnet'", 'src/bench/bras.ts', ajout("const d = { modele: 'sonnet' };")],
   ['C3', 'trois portes', 'src/bench/banc.ts', ajout('porte(1);\ngate(2);\nverifyAll(3);')],
   ['C3', 'budget porte 400', 'budget.json', remplace('"porte": 250', '"porte": 400')],
-  ['C4', 'total mesure relevé', 'budget.json', remplace('"total": 3678', '"total": 3685')],
-  ['C4', 'total noyau relevé', 'budget.json', remplace('"total": 3000', '"total": 3500')],
+  ['C4', 'total mesure relevé', 'budget.json', remplace('"total": 3614', '"total": 3621')],
+  ['C4', 'total noyau relevé', 'budget.json', remplace('"total": 3086', '"total": 3500')],
   ['C4', 'budget sequence relevé', 'budget.json', remplace('"sequence": 904', '"sequence": 911')],
   ['C4', 'budget plan relevé sous le total', 'budget.json', remplace('"plan": 350', '"plan": 1000')],
   ['C4', 'budget hooks relevé (R32)', 'budget.json', remplace('"hooks": 515', '"hooks": 519')],
+  ['C4', 'budget session relevé (L1038)', 'budget.json', remplace('"session": 83', '"session": 84')],
   ['C4', 'hooks déplacé dans la mesure', 'budget.json', (t) => t.replace('"deliver": 276, "hooks": 485', '"deliver": 276').replace('"sequence": 904', '"sequence": 904, "hooks": 485')],
-  ['C4', 'module sans budget R29', 'budget.json', remplace('"bench": 2774', '"bench": 2774, "outil": 100')],
+  ['C4', 'module sans budget R29', 'budget.json', remplace('"bench": 2710', '"bench": 2710, "outil": 100')],
   ['C4', 'groupe de budget ajouté', 'budget.json', remplace(/\n}\s*$/, ',\n  "autre": { "total": 900, "modules": {} }\n}')],
   ['C4', "option(reste,'zzz') sans entrée", 'src/bench/cli.ts', remplace("option(reste, 'taille')", "option(reste, 'zzz')")],
   ['C4', 'chemin options.json inexistant', 'options.json', remplace('"bench --juge": "docs/v2/2026-11-07-cadence-2-design.md"', '"bench --juge": "docs/v2/mesures/rien.md"')],

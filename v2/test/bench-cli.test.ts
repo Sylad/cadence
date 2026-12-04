@@ -2,11 +2,11 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, utimesSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { Executeur } from '../src/bench/bras.js';
+import type { Executeur } from '../src/session/claude.js';
 import { archiver, controlesEclair, empreinte, horlogeAPas, passage, pretAPasser } from '../src/bench/cli.js';
 import { statut } from '../src/bench/verdict.js';
 import { run } from '../src/cli.js';
-import { creerExecuteur } from '../src/bench/bras.js';
+import { creerExecuteur } from '../src/session/claude.js';
 import { dossierTemp } from './temp.js';
 
 const meca = { suite_ok: true, caches_passes: 1, caches_total: 1, mutations_tuees: 1, mutations_total: 1, attendu: 'oui', mutations: [] };

@@ -3,11 +3,12 @@
 // détecteurs de fuite compris. Il ne juge pas la qualité (deux étapes ne disent rien du verdict), seulement ce qui rend le banc complet rouge quoi
 // que fasse le candidat : un bras qui plante ou ne livre rien, une fuite, une suite ou une mesure en erreur, des réglages changés. Au premier de
 // ces rouges, tout s'arrête.
-import type { Io } from '../cli.js';
+import type { Io } from '../io.js';
 import type { ResultatSequence } from '../sequence/passage.js';
 import { passageSequences } from '../sequence/passage.js';
 import { racineBanc } from './banc.js';
-import { chargerBras, executeurClaude, type DefBras, type Executeur } from './bras.js';
+import { chargerBras, executeurClaude } from './bras.js';
+import type { DefBras, Executeur } from '../session/claude.js';
 import { nombreCoeurs, seuilCharge } from './charge.js';
 import { depotMesure, empreinte, passage, pretAPasser, REPO } from './cli.js';
 import { COURT } from './ordre.js';

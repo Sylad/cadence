@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cmdRun } from '../src/run/cli.js';
-import { creerExecuteur } from '../src/bench/bras.js';
+import { creerExecuteur } from '../src/session/claude.js';
 import { executerRun } from '../src/run/run.js';
 import { causeSession } from '../src/trace.js';
 import { attendre, depot, etats, fauxClaudeBin, vivant } from './run-outils.js';

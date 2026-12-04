@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { Executeur } from '../src/bench/bras.js';
+import type { Executeur } from '../src/session/claude.js';
 import { bancsALaFois, bench, commandeBanc, enParallele, horlogeAPas, passage, PARALLELES } from '../src/bench/cli.js';
 import { nomCache } from '../src/bench/sans-juge.js';
 import { PUBLIE, statut, verdictSansJuge, type ResultatBanc } from '../src/bench/verdict.js';

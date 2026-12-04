@@ -7,7 +7,7 @@ import { run } from '../src/cli.js';
 import { Plan } from '../src/plan/plan.js';
 import { holdRepo, PENDING_PLAN, readPending } from '../src/repo/repo-held.js';
 import { executerRun } from '../v2/src/run/run.js';
-import type { Executeur } from '../v2/src/bench/bras.js';
+import type { Executeur } from '../v2/src/session/claude.js';
 import { gitRepo, tempDir, testPackage } from './helpers.js';
 
 // L894 : appliquer le plan en attente commite chaque écriture à part, dans l'ordre, au message habituel de raf. Vécu 26-11 (compte pro) et 29-11 : cinq

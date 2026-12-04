@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { argsClaude } from '../src/bench/bras.js';
+import { argsClaude } from '../src/session/claude.js';
 import { BRAS_COMPLET, BRAS_LEGER } from '../src/run/aiguillage.js';
 import { executerRun } from '../src/run/run.js';
 import { BASH_MAX_MS, HOOKS, reglagesRun } from '../src/socle.js';

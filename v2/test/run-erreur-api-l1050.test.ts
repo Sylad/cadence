@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { Executeur } from '../src/bench/bras.js';
+import type { Executeur } from '../src/session/claude.js';
 import { MARQUEUR } from '../src/rapport.js';
 import { erreurApiPassagere } from '../../scripts/reprise-api.mjs';
 import { heureLocale } from '../src/run/quota.js';

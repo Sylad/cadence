@@ -1,8 +1,9 @@
-import { chargerBras, executeurClaude, type Executeur } from '../bench/bras.js';
+import { chargerBras, executeurClaude } from '../bench/bras.js';
+import type { Executeur } from '../session/claude.js';
 import { racineBanc } from '../bench/banc.js';
 import { versionClaude } from '../bench/environnement.js';
 import { empreinte } from '../bench/cli.js';
-import type { Io } from '../cli.js';
+import type { Io } from '../io.js';
 import type { preparer } from '../bench/preparer.js';
 import { passageSequences } from './passage.js';
 import { conclureSequence, echecRepetition } from './verdict.js';

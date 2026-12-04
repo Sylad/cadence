@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
+import { ajouter, claudeVide, type ClaudeBras } from '../session/environnement.js';
 
 /*
  * Ce qui change le coût ou le comportement d'un bras sans changer l'empreinte de v2 : une mise à jour de Claude Code, un alias de modèle qui
@@ -10,8 +11,6 @@ import { basename, join } from 'node:path';
  * suivis ; un rapport dont ces champs diffèrent de ceux du passage précédent le dit en tête, et `bench comparer` le dit pour deux rapports.
  */
 
-/** Ce que les sessions d'un bras ont dit d'elles-mêmes (system/init et modelUsage de chaque result) et les réglages qu'elles ont reçus. */
-export interface ClaudeBras { versions: string[]; modeles: string[]; autres_modeles: string[]; contexte_max: Record<string, number>; reglages: Record<string, string> }
 /** L'environnement d'un passage : `claude --version` au lancement, et pour chaque bras son alias de bras.yaml et ce que ses sessions ont dit.
  * Issue #61 : `juges`, l'alias passé aux juges (--juge) et ce que leurs sessions ont dit, absent sans juge. */
 export interface Environnement { claude_code: string; bras: Record<string, ClaudeBras & { alias: string }>; juges?: Juges }
@@ -48,23 +47,6 @@ export function reglagesClaude(env: NodeJS.ProcessEnv, reglagesBras?: string): R
   for (const v of ATTENDUES) if (!Object.keys(r).some((k) => k.endsWith(v))) r[`env ${v}`] = 'non posée';
   return r;
 }
-
-const ajouter = (l: string[], x: unknown) => { if (typeof x === 'string' && x && !l.includes(x)) l.push(x); };
-
-/** Ajoute à `c` ce qu'une session a écrit dans son flux stream-json : version et modèle (system/init), modèles facturés et contexte max (modelUsage). */
-export function ajouterSession(c: ClaudeBras, stdout: string): ClaudeBras {
-  for (const l of stdout.split('\n')) {
-    let e: { type?: string; subtype?: string; model?: unknown; claude_code_version?: unknown; modelUsage?: Record<string, { contextWindow?: unknown }> };
-    try { e = JSON.parse(l); } catch { continue; }
-    if (!e || typeof e !== 'object') continue;
-    if (e.type === 'system' && e.subtype === 'init') { ajouter(c.versions, e.claude_code_version); ajouter(c.modeles, e.model); }
-    for (const [m, u] of Object.entries(e.modelUsage ?? {})) { if (typeof u?.contextWindow === 'number') c.contexte_max[m] = u.contextWindow; if (!c.modeles.includes(m)) ajouter(c.autres_modeles, m); }
-  }
-  c.autres_modeles = c.autres_modeles.filter((m) => !c.modeles.includes(m)); // un init lu après le result de la même session
-  return c;
-}
-
-export const claudeVide = (reglages: Record<string, string> = {}): ClaudeBras => ({ versions: [], modeles: [], autres_modeles: [], contexte_max: {}, reglages });
 
 /** L'environnement d'un passage, à partir des mesures de chaque bras (tous bancs, répétitions et étapes). */
 export function environnement(claude_code: string, alias: Record<string, string>, mesures: { bras: string; claude?: ClaudeBras }[], juges?: { alias: string; jugements: ({ modeles_juge?: string[]; autres_modeles_juge?: string[] } | null | undefined)[] }): Environnement {

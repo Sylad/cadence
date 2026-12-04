@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { holdRepo, PENDING_PLAN, readPending, uncommittedFiles } from '../src/repo/repo-held.js';
 import { executerRun } from '../v2/src/run/run.js';
-import type { Executeur } from '../v2/src/bench/bras.js';
+import type { Executeur } from '../v2/src/session/claude.js';
 import { gitRepo, tempDir, testPackage } from './helpers.js';
 
 // L779 (issue #66 du compte pro) : pendant qu'un cadence run tient la branche, `raf note` allait au plan en attente mais `raf start` écrivait

@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { Executeur } from '../src/bench/bras.js';
+import type { Executeur } from '../src/session/claude.js';
 import { horlogeAPas, passage } from '../src/bench/cli.js';
 import { preparer as prep } from '../src/bench/preparer.js';
 import { dossierTranscripts, fuiteSansEffet, trierFuitesReference } from '../src/bench/fuites.js';

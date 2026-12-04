@@ -22,7 +22,7 @@ const LIGNES = /API Error:[^\n»]*|Connection lost[^\n»]*/gi;
 const QUATRE_CENTS = /API Error: 4\d\d\b/i;
 
 /**
- * La ligne « API Error: … » d'une erreur passagère, null sinon. `diagnostic` : le détail de l'échec de la session (`echec` de lire, ../v2/src/bench/bras.ts),
+ * La ligne « API Error: … » d'une erreur passagère, null sinon. `diagnostic` : le détail de l'échec de la session (`echec` de lire, ../v2/src/session/claude.ts),
  * jamais le texte final du modèle : un rapport qui cite « API Error: 503 » ne déclenche rien. `statut` : `api_error_status` du result ;
  * quand il est là, il décide seul (passager ou jamais), la ligne citée est celle du diagnostic qui le porte, sinon « API Error: <statut> ».
  */

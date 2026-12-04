@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { preparer } from '../src/bench/preparer.js';
 import { bench } from '../src/bench/cli.js';
 import { PUBLIE, statut } from '../src/bench/verdict.js';
-import type { Executeur } from '../src/bench/bras.js';
+import type { Executeur } from '../src/session/claude.js';
 import { run } from '../src/cli.js';
 import { sequence, type Dep } from '../src/sequence/cli.js';
 import { passageSequences } from '../src/sequence/passage.js';

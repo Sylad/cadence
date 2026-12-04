@@ -1,7 +1,7 @@
 // Un run ne laisse aucun processus vivant après sa fin (un `astro preview` lancé par une session survivait au run).
 // Le groupe de processus du run est l'ensemble des processus qui portent sa marque, la variable MARQUE=<id du run>, posée dans l'environnement du run pendant
 // qu'il joue : la session, la porte, et tout ce qu'elles lancent en héritent. Un groupe POSIX (pgid) ne suffit pas : l'enveloppe de la session la met déjà dans
-// son propre groupe (setsid, ./bench/bras.ts) et tue ce groupe au retour, et un serveur lancé en arrière-plan par la session (outil Bash d'arrière-plan,
+// son propre groupe (setsid, ./session/claude.ts) et tue ce groupe au retour, et un serveur lancé en arrière-plan par la session (outil Bash d'arrière-plan,
 // setsid, nohup) en sort ; l'environnement, lui, suit setsid et le double fork. Le run lui-même et ses ancêtres (le veilleur d'un run --fond, le lanceur) ne
 // sont jamais visés, ni un processus d'un autre run (une autre marque), ni un démon partagé que le run a démarré (DEMONS_PARTAGES), ni ce qui en descend.
 // L'environnement se lit dans /proc ; sans /proc (macOS), par `ps`, comme findMarked de src/proc.ts.

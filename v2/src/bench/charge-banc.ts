@@ -1,6 +1,6 @@
 // La charge de la machine autour d'un passage du banc — avant de lancer (refus ou attente) et pendant (pic, temps non mesurables).
 // Sous charge, le banc mécanique sort rouge sans aucune régression : à 23,6 sur 32 cœurs, « temps des retouches » 247 s contre 188.
-import type { Io } from '../cli.js';
+import type { Io } from '../io.js';
 import { chargeExterne, chargeHaute, chargeMachine, nombreCoeurs, nommer, occupants, refusCharge, refusChargeMachine, registreCreneaux, seuilCharge, type Charge } from './charge.js';
 
 /** Ce que `bench` lit de la machine avant de lancer, remplacé par les tests : charge (load average), cœurs, attente entre deux lectures. */

@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { parse } from 'yaml';
-import type { Io } from '../cli.js';
+import type { Io } from '../io.js';
 import { sequence } from '../sequence/cli.js';
 import { racineBanc, sequencesDe } from './banc.js';
 import { REPO } from './cli.js';

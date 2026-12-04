@@ -6,7 +6,7 @@ import { run } from '../src/cli.js';
 import { commitRefusal, HELD_DIR, repoHolders } from '../src/repo/repo-held.js';
 import { processStart } from '../src/proc.js';
 import { executerRun } from '../v2/src/run/run.js';
-import type { Executeur } from '../v2/src/bench/bras.js';
+import type { Executeur } from '../v2/src/session/claude.js';
 import { gitRepo, tempDir, testPackage } from './helpers.js';
 
 // L796 (issue #70 du compte pro) : cadence run tenait toute la branche ; le pre-commit refusait tout commit du lead sur main pendant 30 à 60 min,

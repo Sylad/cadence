@@ -6,7 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Banc } from '../src/bench/banc.js';
-import type { Executeur } from '../src/bench/bras.js';
+import type { Executeur } from '../src/session/claude.js';
 import { ecartsEnvironnement, enteteEnvironnement, environnement, modelesExacts } from '../src/bench/environnement.js';
 import { preparer } from '../src/bench/preparer.js';
 import { juger } from '../src/bench/juges.js';

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { lire, type Executeur } from '../src/bench/bras.js';
+import { lire, type Executeur } from '../src/session/claude.js';
 import { MARQUEUR } from '../src/rapport.js';
 import { erreurApiPassagere } from '../../scripts/reprise-api.mjs';
 import { executerRun, type Etat } from '../src/run/run.js';

@@ -201,9 +201,12 @@ describe('budget de lignes de v2/src (cause C4 de l\'échec du 07-11, R29)', () 
   // L1014 (D-55) : bench 2770 (+68), mesure 3674 (3606 de L983 + 68) : le bras témoin « Claude Code vanilla » (vanilla.ts : isolation de claude -p, CLAUDE.md court, clés de coût
   // des réglages utilisateur, isolation lue dans le system/init de chaque session ; defVanilla, fichiersBras), sans ligne tassée.
   // revue L1014 : bench 2774 (+4), mesure 3678 : SANS_MODS (les mods de CLAUDE_CODE_PLUGIN_DIRS coupés par --settings) et --include-hook-events, sans ligne tassée.
-  it('les totaux sont ceux de R29 : noyau 3000, mesure 3678 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987, L992, L995, L983, L1014, revue L1014)', () => {
+  // L1038 (sous-lot g du nettoyage L1029) : session 83, noyau 3086 (+86), bench 2710 (-64), mesure 3614 (-64) : le lancement d'une session claude -p
+  // (creerExecuteur, argsClaude, lire, ajouterSession…) sort de bench/ vers session/, et le type Io de cli.ts vers io.ts (3 lignes) : cadence run ne tire plus
+  // le banc. +22 lignes au total : en-tête de chaque fichier neuf, imports dédoublés (banc et séquence importent bench/ et session/), sans ligne tassée.
+  it('les totaux sont ceux de R29 : noyau 3086, mesure 3614 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987, L992, L995, L983, L1014, revue L1014, L1038)', () => {
     expect(Object.keys(budget).sort()).toEqual(['mesure', 'noyau']);
-    expect([budget.noyau.total, budget.mesure.total]).toEqual([3000, 3678]);
+    expect([budget.noyau.total, budget.mesure.total]).toEqual([3086, 3614]);
   });
   for (const [nom, g] of Object.entries(budget)) {
     it(`groupe ${nom} : la somme des budgets ne dépasse pas ${g.total}`, () =>

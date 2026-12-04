@@ -3,7 +3,7 @@ import { cible } from './bench/cible.js';
 import { complet } from './bench/complet.js';
 import { sequence } from './sequence/cli.js';
 import { AIDE_RUN, cmdRun } from './run/cli.js';
-export type Io = { cwd: string; env: NodeJS.ProcessEnv; out: (l: string) => void; err: (l: string) => void; now: () => Date };
+import type { Io } from './io.js';
 type Commande = (args: string[], io: Io) => Promise<number>;
 
 export const COMMANDES: Record<string, Commande> = {};

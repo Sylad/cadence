@@ -15,7 +15,8 @@ describe('ce que touche le diff de v2/ (L975)', () => {
   it('le code du candidat : v2/src/run/ et ce qu\'il importe, pas le code du banc seul', () => {
     const code = codeDuCandidat(REPO);
     expect(code.has('v2/src/run/run.ts')).toBe(true);
-    expect(code.has('v2/src/bench/bras.ts')).toBe(true); // importé par run.ts : un changement change le candidat
+    expect(code.has('v2/src/session/claude.ts')).toBe(true); // importé par run.ts : un changement change le candidat
+    expect(code.has('v2/src/bench/bras.ts')).toBe(false); // le banc importe session/, le run n'importe plus le banc (L1038)
     expect(code.has('v2/src/bench/cible.ts')).toBe(false);
     expect(code.has('v2/src/bench/verdict.ts')).toBe(false);
     expect(code.has('v2/src/sequence/passage.ts')).toBe(false);

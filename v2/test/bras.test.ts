@@ -2,7 +2,8 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { Banc } from '../src/bench/banc.js';
-import { chargerBras, cheminReglages, empreinteReglages, environnementNeutre, libererReglages, lancerBras, OUTILS_INTERDITS, type DefBras, type Executeur, type Releve } from '../src/bench/bras.js';
+import { chargerBras, empreinteReglages, environnementNeutre, lancerBras, type Releve } from '../src/bench/bras.js';
+import { cheminReglages, libererReglages, OUTILS_INTERDITS, type DefBras, type Executeur } from '../src/session/claude.js';
 import { dossierTemp } from './temp.js';
 
 function bancTest(reponses?: string): { b: Banc; clone: string } {

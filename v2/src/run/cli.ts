@@ -1,8 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import type { Io } from '../cli.js';
-import type { Executeur } from '../bench/bras.js';
+import type { Io } from '../io.js';
+import type { Executeur } from '../session/claude.js';
 import { MODELES, modeleRun, piecesDuRun } from './aiguillage.js';
 import { etatVu, executerRun, nouvelIdRun, fichierRun, occupantRun, repondreRun, type Etat } from './run.js';
 import { heureLocale, nomLimite, type Quota } from './quota.js';

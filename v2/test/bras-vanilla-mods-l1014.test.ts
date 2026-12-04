@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Banc } from '../src/bench/banc.js';
-import type { DefBras } from '../src/bench/bras.js';
+import type { DefBras } from '../src/session/claude.js';
 import { argsVanilla, ecartsIsolation, ISOLATION } from '../src/bench/vanilla.js';
 import { dossierTemp } from './temp.js';
 

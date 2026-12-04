@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parse } from 'yaml';
-import type { DefBras } from '../bench/bras.js';
+import type { DefBras } from '../session/claude.js';
 import { lireReferences } from '../../../scripts/references.mjs';
 import { piecesALire } from '../../../scripts/pieces-run.mjs';
 

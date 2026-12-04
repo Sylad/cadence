@@ -2,8 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { lireDemande, type Banc } from './banc.js';
-import { environnementNeutre, OUTILS_INTERDITS, type Executeur } from './bras.js';
-import { ajouterSession, claudeVide, type ClaudeBras } from './environnement.js';
+import { environnementNeutre } from './bras.js';
+import { OUTILS_INTERDITS, type Executeur } from '../session/claude.js';
+import { ajouterSession, claudeVide, type ClaudeBras } from '../session/environnement.js';
 
 /** R35 : sortie attendue cachée d'une séquence (étape k), jugée sur l'application de l'état final. */ export interface Sortie { k: number; sortie: string }
 export interface Meca { suite_ok: boolean; caches_passes: number; caches_total: number; mutations_tuees: number; mutations_total: number;

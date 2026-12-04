@@ -6,7 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { lireRegeneration, lireSessionRun } from '../../scripts/regeneration.mjs';
-import { argsClaude, OUTILS_INTERDITS } from '../src/bench/bras.js';
+import { argsClaude, OUTILS_INTERDITS } from '../src/session/claude.js';
 import { BRAS_LEGER } from '../src/run/aiguillage.js';
 import { executerRun } from '../src/run/run.js';
 import { coupesSession, OUTILS_DU_LEAD, reglagesRun } from '../src/socle.js';

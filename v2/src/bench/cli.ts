@@ -3,14 +3,15 @@ import { execFileSync, spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { Io } from '../cli.js';
+import type { Io } from '../io.js';
 import { ajouterBanc } from './ajouter.js';
 import { classerAuPassage, commandeBilan, lignesClassement } from './bilan.js';
 import { chargerBanc, listerBancs, piecesBanc, racineBanc, sequencesDe, type Banc } from './banc.js';
 import { bootId, fichierPassage, tenantVivant } from '../../../scripts/verrou-banc.mjs'; // même lecture du verrou que cadence suivant
 import { lignesCharge, nombreCoeurs, seuilCharge } from './charge.js';
 import { avantLeBanc, suivreCharge, type Machine, type ReglagesCharge } from './charge-banc.js';
-import { chargerBras, executeurClaude, fichiersBras, lancerBras, libererReglages, type DefBras, type Executeur, type Mesure } from './bras.js';
+import { chargerBras, executeurClaude, fichiersBras, lancerBras, type Mesure } from './bras.js';
+import { libererReglages, type DefBras, type Executeur } from '../session/claude.js';
 import { enteteEnvironnement, environnement, ligneComparaison, modelesExacts, passagePrecedent, versionClaude, type Environnement } from './environnement.js';
 import { fuitesDuBras, trierFuitesReference } from './fuites.js';
 import { etatGit, juger, travailNonLivre, type Jugement } from './juges.js';

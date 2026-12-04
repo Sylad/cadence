@@ -2,7 +2,7 @@
 // Il ne tourne pas à heure fixe : seule la porte de publication le demande (verifier-publication, cadence release), une fois par version de v2.
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Io } from '../cli.js';
+import type { Io } from '../io.js';
 import { sequence } from '../sequence/cli.js';
 import { chargerSequence } from '../sequence/sequence.js';
 import { racineBanc, sequencesDe } from './banc.js';

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { describe, expect, it } from 'vitest';
-import type { Executeur } from '../src/bench/bras.js';
+import type { Executeur } from '../src/session/claude.js';
 import { MARQUEUR } from '../src/rapport.js';
 import { echecOuReprise } from '../../scripts/reprise-api.mjs';
 import { heureLocale } from '../src/run/quota.js';

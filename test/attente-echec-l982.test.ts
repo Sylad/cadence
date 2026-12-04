@@ -10,7 +10,7 @@ import { executerRun } from '../v2/src/run/run.js';
 import { sousTachesCitees } from '../scripts/attente-fin-run.mjs';
 import { cmdRun } from '../v2/src/run/cli.js';
 import { retainedByFailedNew } from '../src/cli/demande-commands.js';
-import type { Executeur } from '../v2/src/bench/bras.js';
+import type { Executeur } from '../v2/src/session/claude.js';
 import { gitRepo, tempDir, testPackage } from './helpers.js';
 
 // L982 : vécu 01-12 10 h 30, le run L608 rend main, « raf done L972 » mis en attente échoue (sous-tâche L972/t1 encore ouverte, alors que le run de

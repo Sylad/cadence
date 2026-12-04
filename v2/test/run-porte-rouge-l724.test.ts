@@ -2,7 +2,7 @@
 // que le conflit de rebase, L723). Le rapport reste celui du travail ; la correction est ajoutée à l'état (`corrections`) et au journal.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { Executeur } from '../src/bench/bras.js';
+import type { Executeur } from '../src/session/claude.js';
 import { executerRun, repondreRun, type Etat } from '../src/run/run.js';
 import { MARQUEUR } from '../src/rapport.js';
 import { commite, depot, fauxClaude, horloge, io, sortie } from './run-outils.js';

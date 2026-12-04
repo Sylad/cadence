@@ -6,7 +6,7 @@ import { stringify } from 'yaml';
 import { run } from '../src/cli.js';
 import { commitRefusal, holdRepo, HELD_DIR, PENDING_PLAN, readPending, repoHolders } from '../src/repo/repo-held.js';
 import { executerRun } from '../v2/src/run/run.js';
-import type { Executeur } from '../v2/src/bench/bras.js';
+import type { Executeur } from '../v2/src/session/claude.js';
 import { gitRepo, tempDir, testPackage } from './helpers.js';
 
 // L695 (D-9, erreur 1 du relevé du 10-11) : le lead ne commite plus sur la branche qu'un programme tient ; son plan attend la fin du programme.

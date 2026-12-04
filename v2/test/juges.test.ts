@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Banc } from '../src/bench/banc.js';
-import type { Executeur } from '../src/bench/bras.js';
+import type { Executeur } from '../src/session/claude.js';
 import { anonymiser, avisLu, combiner, etatGit, juger, travailNonLivre, validerAveugle, validerMeca } from '../src/bench/juges.js';
 import { dossierTemp } from './temp.js';
 

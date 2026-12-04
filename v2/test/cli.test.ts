@@ -2,7 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { run, type Io } from '../src/cli.js';
+import { run } from '../src/cli.js';
+import type { Io } from '../src/io.js';
 import { cmdRun } from '../src/run/cli.js';
 import { dossierTemp } from './temp.js';
 

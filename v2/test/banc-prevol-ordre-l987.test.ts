@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { complet, FICHIER_DELAIS } from '../src/bench/complet.js';
 import { COURT, FENETRE_ORDRE, frequences, ligneOrdre, ordreParRouges } from '../src/bench/ordre.js';
-import type { Executeur } from '../src/bench/bras.js';
+import type { Executeur } from '../src/session/claude.js';
 import { preparer } from '../src/bench/preparer.js';
 import { courtReel, prevol, systemiqueBanc, systemiqueSequence, type JouerPrevol } from '../src/bench/prevol.js';
 import { resteAJouer, type ResultatBanc } from '../src/bench/verdict.js';

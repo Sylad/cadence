@@ -8,7 +8,7 @@ import { holdRepo, readPending } from '../src/repo/repo-held.js';
 import { lastDelivery } from '../src/session/state.js';
 import { edit, fx, planOf, ship } from './l469-fixture.js';
 import { executerRun } from '../v2/src/run/run.js';
-import type { Executeur } from '../v2/src/bench/bras.js';
+import type { Executeur } from '../v2/src/session/claude.js';
 import { gitRepo, tempDir, testPackage } from './helpers.js';
 
 // Revue L893 r1 : M1 — raf spec <id> on|off et le marquage livré de cadence deliver écrivaient le plan pendant une porte ; M2 — une écriture mise en

@@ -9,7 +9,7 @@ import { holdRepo, PENDING_PLAN, readPending, uncommittedFiles } from '../src/re
 import { Plan } from '../src/plan/plan.js';
 import { verifyGate } from '../src/verify/verify-gate.js';
 import { executerRun } from '../v2/src/run/run.js';
-import type { Executeur } from '../v2/src/bench/bras.js';
+import type { Executeur } from '../v2/src/session/claude.js';
 import { commit, gitRepo, tempDir, testPackage } from './helpers.js';
 
 // L722 : le lead écrivait dans l'arbre principal pendant qu'un programme le tenait (dossier 2.0.4 pendant une porte, D-1.json pendant un run, raf review

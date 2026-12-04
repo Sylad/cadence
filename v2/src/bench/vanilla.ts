@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { Banc } from './banc.js';
-import type { DefBras, Executeur } from './bras.js';
+import type { DefBras, Executeur } from '../session/claude.js';
 import { CLES, SUIVIES } from './environnement.js';
 
 /* Bras témoin « Claude Code vanilla », déclaré dans bras.yaml (`vanilla: true`, `claude_md:`) ; détail et essai : docs/v2/banc.md.

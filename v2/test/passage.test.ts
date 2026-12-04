@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { cheminReglages, libererReglages, type Executeur } from '../src/bench/bras.js';
+import { cheminReglages, libererReglages, type Executeur } from '../src/session/claude.js';
 import { dossierTranscripts } from '../src/bench/fuites.js';
 import { empreinteUtilisateur, passageSequences } from '../src/sequence/passage.js';
 import { dossierTemp } from './temp.js';

@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Executeur } from '../src/bench/bras.js';
+import type { Executeur } from '../src/session/claude.js';
 import { jouerCommandes } from '../src/run/rejeu.js';
 import { executerRun, repondreRun } from '../src/run/run.js';
 import { ligneSessionTuee, systemdUtilisateur, VARIABLE_PLAFOND } from '../../scripts/plafond-memoire.mjs';

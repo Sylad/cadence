@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { jouerCommandes } from '../src/run/rejeu.js';
-import { creerExecuteur } from '../src/bench/bras.js';
+import { creerExecuteur } from '../src/session/claude.js';
 import { executerRun } from '../src/run/run.js';
 import { systemdUtilisateur, VARIABLE_PLAFOND } from '../../scripts/plafond-memoire.mjs';
 import { depot, git, io } from './run-outils.js';

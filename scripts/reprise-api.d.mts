@@ -9,6 +9,7 @@ export const ATTENTES_API_MS: readonly number[];
 export const STATUTS_PASSAGERS: readonly number[];
 export function erreurApiPassagere(diagnostic: string, statut?: number | null): string | null;
 export function ligneRepriseApi(r: RepriseApi, heure: (iso: string) => string): string;
+export function ligneRecidive(r: RepriseApi, heure: (iso: string) => string): string;
 export function lignesReprisesApi(e: EtatApi, heure: (iso: string) => string): string[];
 export function consigneRepriseApi(erreur: string, fini: string): string;
 export function echecOuReprise<E extends EnReprise>(e: E, r: { echec: string | null; diagnostic?: string | null; statut?: number | null }, o: SortieReprise, sauver: (e: E) => unknown, relancer: (consigne: string) => boolean): boolean;

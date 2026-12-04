@@ -12,7 +12,7 @@ import { commite, depot, git, horloge, io } from './run-outils.js';
 // L1050 : le 03-12, trois runs rendus en « echec » sur mini-blue en 30 min par « API Error: No response from API (waited 3m, then 10m on the retry) », alors que
 // le travail était là (L1034 : 45 fichiers écrits, non commités). Le run reprend la même session (--resume) après une attente, deux fois au plus ; l'état dit
 // chaque reprise, la machine et l'heure de l'erreur ; au-delà, il rend comme avant.
-const NO_RESPONSE = 'API Error: No response from API (waited 3m, then 10m on the retry)';
+const NO_RESPONSE = 'API Error: No response from API (waited 3m, then 10m on the retry)', COUPURE = 'API Error: Connection lost mid-response';
 const ligne = (o: object) => JSON.stringify(o);
 const assistant = (id: string, text: string) => ligne({ type: 'assistant', message: { id, role: 'assistant', content: [{ type: 'text', text }] } });
 const resultat = (session: string, result: string, erreur: boolean) => ligne({ type: 'result', subtype: 'success', is_error: erreur, session_id: session, total_cost_usd: 0.5, result });
@@ -70,7 +70,7 @@ describe('cadence run : erreur d\'API passagère (L1050)', () => {
   });
 
   it('deux erreurs puis réussite : deux reprises, la seconde après 5 min, intégré', () => {
-    const r = lancer(['erreur', 'erreur', 'travail']);
+    const r = lancer(['erreur', { erreur: COUPURE }, 'travail']); // L1055 : un 2e « No response from API » n'est plus repris, la 2e erreur est une coupure
     expect(r.e.etat).toBe('integre');
     expect(r.attentes).toEqual([60_000, 300_000]);
     expect(r.etat.reprises_api?.map((x) => [x.essai, x.quand, x.passe])).toEqual([[1, '2026-12-03T15:12:00.000Z', 1], [2, '2026-12-03T15:13:00.000Z', 2]]);
@@ -79,11 +79,11 @@ describe('cadence run : erreur d\'API passagère (L1050)', () => {
   });
 
   it('au-delà de deux reprises : le run rend en échec comme avant, avec l\'erreur citée et les reprises dans l\'état', () => {
-    const r = lancer(['erreur', 'erreur', 'erreur', 'travail']);
+    const r = lancer([{ erreur: COUPURE }, { erreur: COUPURE }, { erreur: COUPURE }, 'travail']); // L1055 : « No response from API » n'est repris qu'une fois
     expect(r.e.etat).toBe('echec');
     expect(r.appels).toHaveLength(3);
     expect(r.etat.reprises_api).toHaveLength(2);
-    expect(r.etat.detail).toMatch(/^session .* : erreur \(« API Error: No response from API \(waited 3m, then 10m on the retry\) »\), code 1 — erreur d'API encore là après 2 reprises/);
+    expect(r.etat.detail).toMatch(/^session .* : erreur \(« API Error: Connection lost mid-response »\), code 1 — erreur d'API encore là après 2 reprises/);
     expect(r.journal).toMatch(/worktree gardé/);
   });
 

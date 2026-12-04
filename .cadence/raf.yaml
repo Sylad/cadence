@@ -6199,9 +6199,10 @@ lots:
     review: { date: 2026-12-04, verdict: "non conforme r2 : Codex 1 majeur retenu (dépassement au 1er rejeu non relu → porte verte si le 2e rejeu passe) ; Claude conforme ; 3e passe : corrections-L1056-r3.md", commit: d671a100b088ebdd8e84d01432c4b10ff264dbce }
   - id: L1057
     title: "Run « environnement-perime » détecté avant de dépenser (retour du compte pro 03-12 : ~25 $ perdus sur map-ui L199 par un environnement périmé dans le run) — vérifier dépendances et environnement au lancement, refuser tôt avec le geste. Mesure : 0 run rendu environnement-perime après plus de 1 $"
-    status: todo
+    status: doing
     estimate: 0.5
     created: 2026-12-03
+    started: 2026-12-04
   - id: L1058
     title: 'cadence run --reponse <id> "…" --fond a bloqué au premier plan une fois (retour du compte pro 03-12) — reproduire, détacher toujours avec --fond, test. Mesure : la commande rend la main en moins de 5 s'
     status: todo

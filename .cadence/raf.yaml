@@ -6086,6 +6086,10 @@ lots:
     started: 2026-12-04
     notes:
       - { date: 2026-12-04, text: "04-12 15 h : config: true posé par le lead (question du run sur mini-blue : la règle max-len de eslint.config.mjs change la configuration de qualité, un lot ne peut pas s'exempter lui-même)" }
+    review: { date: 2026-12-04, verdict: "conforme après 2 corrections (tmp/lead/cad-L1039-claude.md) : le cliquet laisse grossir une ligne longue existante (332 → 372 colonnes, vert) ; ignoreStrings ignore la ligne entière, la doc promet le contraire", commit: f74825ef750ca8d4a56eb807e407841ad4d7130d }
+    tasks:
+      - { id: t1, title: "Cliquet max-len : mesurer la longueur de chaque ligne retenue, une ligne existante qui s'allonge passe au rouge (revue L1039 : 332 → 372 colonnes restait vert)", status: todo }
+      - { id: t2, title: "max-len : ignoreStrings ignore la ligne entière (236 colonnes de code avec '-' sans alerte) — corriger la règle ou dire la limite dans changelog.d/L1039.md et docs/qualite.md", status: todo }
   - id: L1040
     title: "4.0.0 : retirer ce qui n'est plus utilisé (décision de Sylvain 03-12 : « on retire ce qui n'est plus utilisé, il faut avoir un code propre ») — cadence orchestrate, clé orchestrate:, plan hérité docs/plan/raf.yaml, alias docs-ok/docs_ok/docsOk et express/light/small, ~/.cadence/orchestrate renommé avec repli ; commandes raf peu mentionnées retirées seulement si le relevé de L1032 montre 0 appel réel. Prérequis : relevé des dépôts du compte pro encore en orchestrate:/docs/plan, cadence migrate pour eux, annonce au pro dans la boîte avant publication (docs/etudes/nettoyage-L1029.md §4)"
     status: todo
@@ -6278,6 +6282,11 @@ lots:
     title: "cadence-hud : écrire la fenêtre du quota dans hud-quota.json (champ window: seven_day), pour que les lecteurs (tableau du Xeneon, cluster-sante L20) ne la devinent pas d'après l'écart à la remise (vécu 04-12 : revue de L20, « fenêtre non précisée » dans les 5 h avant chaque remise). Mesure : le tableau lit window, aucune déduction"
     status: todo
     estimate: 0.1
+    created: 2026-12-04
+  - id: L1065
+    title: "D-56 : raccourcir les lignes de code trop longues de src/ (795 lignes > 160, dont 669 hors cliquet à cause d'ignoreStrings, revue L1039 du 04-12), par fichier, sans changer le comportement ; mesure : max-len du cliquet à 0"
+    status: todo
+    estimate: 1
     created: 2026-12-04
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }

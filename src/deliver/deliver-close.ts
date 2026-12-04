@@ -23,7 +23,8 @@ function groups(root: string, work: string[], blocks: Blocks | undefined): Group
   if (!blocks || Object.keys(blocks).length === 0) return [{ shas: work, valid: () => true }];
   const touched = new Map(work.map((sha) => [sha, blocksTouched(changedFiles(root, sha), blocks)]));
   const outside = work.filter((sha) => touched.get(sha)!.length === 0);
-  const perBlock = Object.keys(blocks).map((name): Group => ({ shas: work.filter((sha) => touched.get(sha)!.includes(name)), valid: (b) => b === undefined || b === name }));
+  const perBlock = Object.keys(blocks)
+    .map((name): Group => ({ shas: work.filter((sha) => touched.get(sha)!.includes(name)), valid: (b) => b === undefined || b === name }));
   const unblocked: Group = { shas: outside, valid: (b) => b === undefined };
   return [...perBlock, unblocked].filter((g) => g.shas.length > 0);
 }

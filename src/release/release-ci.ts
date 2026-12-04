@@ -23,7 +23,9 @@ const WORKFLOWS = '.github/workflows';
  * Une étape rejouée est une suite de commandes npm, jouées sans shell (argv) dans `dossier` du clone (son
  * working-directory), arrêtée au premier code non nul.
  */
-type EtapeCI = { nom: string; commandes: string[][]; dossier?: string; sautee?: undefined } | { nom: string; sautee: string; commandes?: undefined; dossier?: undefined };
+type EtapeCI =
+  | { nom: string; commandes: string[][]; dossier?: string; sautee?: undefined }
+  | { nom: string; sautee: string; commandes?: undefined; dossier?: undefined };
 interface WorkflowCI { fichier: string; etapes: EtapeCI[] }
 /** Le commit de version que la release écrira : ses fichiers calculés, plus ceux repris de l'arbre de travail (docs/whats-new.md). */
 interface CommitDeVersion { version: string; writes: Map<string, string>; removes?: string[]; copies: string[] }
@@ -189,7 +191,9 @@ function lirePaquet(dir: string): { scripts: Record<string, string>; workspaces:
   try {
     const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { scripts?: unknown; workspaces?: unknown };
     const scripts = isObject(pkg.scripts) ? Object.fromEntries(Object.entries(pkg.scripts).filter(([, v]) => typeof v === 'string')) as Record<string, string> : {};
-    const ws = Array.isArray(pkg.workspaces) ? pkg.workspaces : isObject(pkg.workspaces) && Array.isArray(pkg.workspaces.packages) ? pkg.workspaces.packages : [];
+    const ws = Array.isArray(pkg.workspaces)
+      ? pkg.workspaces
+      : isObject(pkg.workspaces) && Array.isArray(pkg.workspaces.packages) ? pkg.workspaces.packages : [];
     return { scripts, workspaces: ws.filter((w): w is string => typeof w === 'string') };
   } catch {
     return { scripts: {}, workspaces: [] };
@@ -203,12 +207,14 @@ function dossiersWorkspace(dir: string, motif: string): string[] {
   if (!etoile) return existsSync(join(dir, m, 'package.json')) ? [m] : [];
   const parent = m.slice(0, etoile.index);
   if (!existsSync(join(dir, parent))) return [];
-  return readdirSync(join(dir, parent), { withFileTypes: true }).filter((e) => e.isDirectory() && existsSync(join(dir, parent, e.name, 'package.json'))).map((e) => `${parent}/${e.name}`).sort();
+  return readdirSync(join(dir, parent), { withFileTypes: true })
+    .filter((e) => e.isDirectory() && existsSync(join(dir, parent, e.name, 'package.json'))).map((e) => `${parent}/${e.name}`).sort();
 }
 
 function paquetsNpm(dir: string): PaquetsNpm {
   const racine = lirePaquet(dir);
-  const workspaces = racine.workspaces.flatMap((w) => dossiersWorkspace(dir, w)).map((w): [string, Record<string, string>] => [w, lirePaquet(join(dir, w)).scripts]);
+  const workspaces = racine.workspaces.flatMap((w) => dossiersWorkspace(dir, w))
+    .map((w): [string, Record<string, string>] => [w, lirePaquet(join(dir, w)).scripts]);
   return { racine: racine.scripts, workspaces };
 }
 

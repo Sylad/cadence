@@ -29,7 +29,9 @@ export function readReleaseConfig(file: string): { smoke?: string[] } {
 /** Les bins de package.json, nom → fichier (un `bin` chaîne prend le nom du paquet, sans sa portée). */
 function binsDeclares(pkg: Record<string, any>): [string, string][] {
   const bin = pkg.bin;
-  const bins: [string, string][] = typeof bin === 'string' ? [[String(pkg.name ?? '').replace(/^@[^/]+\//, ''), bin]] : isObject(bin) ? Object.entries(bin).map(([n, f]) => [n, String(f)]) : [];
+  const bins: [string, string][] = typeof bin === 'string'
+    ? [[String(pkg.name ?? '').replace(/^@[^/]+\//, ''), bin]]
+    : isObject(bin) ? Object.entries(bin).map(([n, f]) => [n, String(f)]) : [];
   return bins.filter(([n]) => n);
 }
 

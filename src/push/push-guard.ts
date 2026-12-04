@@ -22,7 +22,9 @@ const PLAN_HOPS = 50;
  * autre chose que le plan ou un commit sans fichier n'héritent de rien.
  */
 function planVerdict(root: string, sha: string, planFile: string, side?: PlanSideRefs): GateVerdict | null {
-  const planOnly = (files: string[], rev: string) => (side ? files.length > 0 && files.every(planSideAt(root, rev, side)) : files.length > 0 && files.every((f) => f === planFile || isRequestFile(f)));
+  const planOnly = (files: string[], rev: string) => (side
+    ? files.length > 0 && files.every(planSideAt(root, rev, side))
+    : files.length > 0 && files.every((f) => f === planFile || isRequestFile(f)));
   const crossed: string[][] = [];
   let at = sha;
   for (let hop = 0; hop <= PLAN_HOPS; hop++) {

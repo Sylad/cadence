@@ -10,7 +10,10 @@ import type { GateCtx } from './verify-gate.js';
  * la porte entière est rejouée en local). Un autre code non nul d'une commande reste son verdict (R8). Le worktree distant est retiré dans tous les cas, au
  * signal compris (R10, R19).
  */
-export async function tryRemote(ctx: GateCtx, short: string, play: (exec: (cmd: string) => Promise<Ran>, emit: (line: string) => void) => Promise<{ code: number; summary: string }>): Promise<number | null> {
+export async function tryRemote(
+  ctx: GateCtx, short: string,
+  play: (exec: (cmd: string) => Promise<Ran>, emit: (line: string) => void) => Promise<{ code: number; summary: string }>,
+): Promise<number | null> {
   const { repo, sha, config, out } = ctx;
   const { host, install, refs } = config.gate ?? {};
   if (!host) return null;
@@ -24,7 +27,10 @@ export async function tryRemote(ctx: GateCtx, short: string, play: (exec: (cmd: 
   }
   const base = ctx.env ?? process.env;
   const timeout = ctx.timeoutMs ?? GATE_TIMEOUT_MS;
-  const opened = await openRemoteGate({ host, install, refs, repo, sha, depsFrom: repo, worktreeDeps: config.worktreeDeps, env: base, timeoutMs: timeout, workers: (cores) => testWorkersFrom(base, cores, configuredCap(base)) });
+  const opened = await openRemoteGate({
+    host, install, refs, repo, sha, depsFrom: repo, worktreeDeps: config.worktreeDeps, env: base, timeoutMs: timeout,
+    workers: (cores) => testWorkersFrom(base, cores, configuredCap(base)),
+  });
   if (!opened.ok) {
     out(opened.stage !== 'cache' ? `verify --gate : porte déportée indisponible sur ${host} (${opened.cause}) — repli sur la porte locale` : `verify --gate : cache de dépendances impossible sur ${host} (${opened.cause}) — repli sur la porte locale`);
     return null;

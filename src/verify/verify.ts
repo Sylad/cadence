@@ -22,7 +22,9 @@ function killGroup(pgid: number, sig: NodeJS.Signals): void {
  * aux commandes de deliver, qui gardent le groupe de premier plan et le tty.
  * `opts.quiet` : sortie des commandes non relayée ; `opts.spawnFn` : le lanceur, remplaçable par le test qui vérifie l'ordre d'inscription du relais.
  */
-export function execGroup(root: string, cmd: string, env: Record<string, string>, timeoutMs: number, opts: { quiet: boolean; spawnFn?: typeof spawn }): Promise<number> {
+export function execGroup(
+  root: string, cmd: string, env: Record<string, string>, timeoutMs: number, opts: { quiet: boolean; spawnFn?: typeof spawn },
+): Promise<number> {
   const { quiet, spawnFn = spawn } = opts;
   return new Promise((resolve) => {
     // Le relais (Ctrl-C, SIGTERM ou raccrochage reçu par cadence, relayé au groupe avant de sortir) est inscrit AVANT le

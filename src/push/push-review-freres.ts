@@ -56,7 +56,9 @@ export function verdictAdded(before: Verdicts, after: Verdicts, lot: string): bo
  * Les verdicts du plan `planFile` du dépôt `root` à une révision (un plan absent ou illisible n'en a aucun), lus dans
  * un dossier temporaire qu'efface `dispose`.
  */
-export function planHistory(root: string, planFile: string, loadAt: (path: string) => Plan, key: string | null): { at: (rev: string) => Verdicts; dispose: () => void } {
+export function planHistory(
+  root: string, planFile: string, loadAt: (path: string) => Plan, key: string | null,
+): { at: (rev: string) => Verdicts; dispose: () => void } {
   const dir = mkdtempSync(join(tmpdir(), 'cadence-push-review-'));
   const cache = new Map<string, Verdicts>();
   const at = (rev: string): Verdicts => {

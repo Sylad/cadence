@@ -116,7 +116,9 @@ const inGit = <T>(what: string, f: () => T): T => {
 
 /** Calcule tous les fichiers de la release SANS rien écrire : un refus laisse l'arbre intact. */
 /** Patch des autres plugins du marketplace dont le code a changé depuis v<current> sous la même version ; écrit leur plugin.json et le marketplace. */
-function bumpAutresPlugins(root: string, current: string, pluginName: string | null, writes: Map<string, string>, put: (file: string, text: string) => void): string[] {
+function bumpAutresPlugins(
+  root: string, current: string, pluginName: string | null, writes: Map<string, string>, put: (file: string, text: string) => void,
+): string[] {
   const autres: string[] = [];
   let market = writes.get(MARKETPLACE)!;
   for (const p of (JSON.parse(market) as Json).plugins as Json[]) {
@@ -129,7 +131,9 @@ function bumpAutresPlugins(root: string, current: string, pluginName: string | n
   return autres;
 }
 
-function bumpAutrePlugin(root: string, current: string, pluginName: string | null, p: Json): { fichier: string; texte: string; vIci: string; neuve: string } | null {
+function bumpAutrePlugin(
+  root: string, current: string, pluginName: string | null, p: Json,
+): { fichier: string; texte: string; vIci: string; neuve: string } | null {
   const src = typeof p.source === 'string' ? p.source.replace(/^\.\//, '').replace(/\/$/, '') : '';
   const fichier = `${src}/${PLUGIN}`;
   if (!src || p.name === pluginName || !existsSync(join(root, fichier))) return null;
@@ -279,7 +283,8 @@ function whatsNewIssues(text: string, version: string): string[] {
   // paragraphe long glissé avant l'introduction) dit que la version n'est pas à sa place.
   if (longAt >= 0) {
     const sectionEnd = lines.findIndex((l, i) => i > longAt && /^##\s/.test(l));
-    const intro = lines.findIndex((l, i) => i > longAt && (sectionEnd < 0 || i < sectionEnd) && l.trim() !== '' && lines[i - 1].trim() === '' && !LONG_PARAGRAPH.test(l));
+    const intro = lines.findIndex((l, i) => i > longAt && (sectionEnd < 0 || i < sectionEnd) && l.trim() !== ''
+      && lines[i - 1].trim() === '' && !LONG_PARAGRAPH.test(l));
     if (intro >= 0) issues.push(`${WHATS_NEW} : paragraphe long mal placé (avant le texte de la ligne ${intro + 1}, qui n’est pas un paragraphe de version) — le mettre après l’introduction de « Version by version »`);
   }
   // Le test « deux lignes » du dépôt lit toute la section « In two lines », jusqu'au prochain titre « ## », et toute ligne `- **x.y.z**` (deux-points ou non) :

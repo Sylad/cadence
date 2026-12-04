@@ -47,7 +47,8 @@ export function blocksTouched(files: string[], blocks: Blocks): string[] {
 const declaredBlocks = (config: { blocks?: Blocks }): string[] => Object.keys(config.blocks ?? {});
 
 /** Sha de la livraison précédente d'où part cette livraison : la ligne du bloc livré, ou celle de la livraison complète (`lastDeliveryFor`). */
-export const previousDelivery = (ctx: { state: string; block?: string; config: { blocks?: Blocks } }): string | null => lastDeliveryFor(ctx.state, ctx.block, declaredBlocks(ctx.config));
+export const previousDelivery = (ctx: { state: string; block?: string; config: { blocks?: Blocks } }): string | null =>
+  lastDeliveryFor(ctx.state, ctx.block, declaredBlocks(ctx.config));
 
 /** Pourquoi `--block` est refusé (bloc inconnu, ou aucun bloc déclaré) ; null quand le bloc est déclaré. */
 export function blockProblem(block: string, config: { blocks?: Blocks }): string | null {

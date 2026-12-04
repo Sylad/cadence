@@ -54,7 +54,9 @@ export interface TightTest {
  * Un test vert à un rejeu est `unstable` (et `tight` quand sa durée seul est près de son délai) ; rouge aux `REPLAYS` rejeux, ou sans fichier
  * désignable (rien à rejouer seul), il reste dans `red`.
  */
-export async function replayRed(run: (command: string) => Promise<{ code: number; output: string }>, template: string, names: string[], output: string): Promise<{ red: string[]; unstable: string[]; tight: TightTest[] }> {
+export async function replayRed(
+  run: (command: string) => Promise<{ code: number; output: string }>, template: string, names: string[], output: string,
+): Promise<{ red: string[]; unstable: string[]; tight: TightTest[] }> {
   const fileOf = fileResolver(output);
   let red = [...new Set(names)];
   const unstable: string[] = [];

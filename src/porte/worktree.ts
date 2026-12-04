@@ -31,7 +31,8 @@ function registered(repo: string): Map<string, string | null> {
  * worktrees relient et que `verify --gate` copie.
  */
 export function ignoredDeps(repo: string): string[] {
-  return git(repo, 'ls-files', '--others', '--ignored', '--exclude-standard', '--directory').split('\n').map((f) => f.replace(/\/$/, '')).filter((f) => f && !f.startsWith('.cadence') && !f.split('/').some((p) => OUTPUT_DIRS.has(p)));
+  return git(repo, 'ls-files', '--others', '--ignored', '--exclude-standard', '--directory').split('\n').map((f) => f.replace(/\/$/, ''))
+    .filter((f) => f && !f.startsWith('.cadence') && !f.split('/').some((p) => OUTPUT_DIRS.has(p)));
 }
 
 /**
@@ -189,4 +190,5 @@ export const UNDECIDED_BRANCH_HOURS = 48;
 export const KEPT_TITLE = 'worktrees de lot conservés, d\'avant le retrait des vagues (git worktree remove <chemin> puis git branch -D <branche> pour les retirer) :';
 
 /** Une ligne par worktree conservé (R19) : dépôt, lot, âge, commits non intégrés, chemin. */
-export const keptLine = (repoName: string, t: KeptTree, now = Date.now()): string => `  ${repoName} · ${t.lot} · ${ageText(now - t.created)} · ${t.unintegrated} commit(s) non intégré(s) · ${t.dir ?? `(worktree absent, branche ${t.branch})`}`;
+export const keptLine = (repoName: string, t: KeptTree, now = Date.now()): string =>
+  `  ${repoName} · ${t.lot} · ${ageText(now - t.created)} · ${t.unintegrated} commit(s) non intégré(s) · ${t.dir ?? `(worktree absent, branche ${t.branch})`}`;

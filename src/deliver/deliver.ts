@@ -115,8 +115,7 @@ const OUTPUT_KEPT = 8_192;
 /** Signaux que cadence écoute (proc.ts) : une racine qu'ils ont tuée laisse présager le même signal vers cadence. */
 const TERMINATION_SIGNALS = [constants.signals.SIGHUP, constants.signals.SIGINT, constants.signals.SIGTERM];
 /** Les lignes de la sortie ; une ligne réécrite par \r (barre de progression) ne garde que sa dernière image non vide. */
-const outputTail = (text: string): string[] =>
-  text.split('\n').flatMap((l) => l.split('\r').filter((f) => f.trim() !== '').slice(-1));
+const outputTail = (text: string): string[] => text.split('\n').flatMap((l) => l.split('\r').filter((f) => f.trim() !== '').slice(-1));
 
 const codeText = (code: number) => (code === TIMED_OUT ? 'délai dépassé' : `code ${code}`);
 
@@ -334,8 +333,7 @@ export function describeCheck(c: VerifyCheck, sha: string): string {
   return `GET ${substitute(c.url!, sha)} → ${c.status ?? 200}${c.contains === undefined ? '' : `, contient « ${substitute(c.contains, sha)} »`}`;
 }
 
-const guardMessage = (sha: string, lots: { id: string; state: string }[]) =>
-  `${sha.slice(0, 7)} contient des commits de lots ni terminés ni prêts : ${lots.map((l) => `${l.id} (${l.state})`).join(', ')} ; livrer un sha antérieur, ou relire ces lots (raf review) avant`;
+const guardMessage = (sha: string, lots: { id: string; state: string }[]) => `${sha.slice(0, 7)} contient des commits de lots ni terminés ni prêts : ${lots.map((l) => `${l.id} (${l.state})`).join(', ')} ; livrer un sha antérieur, ou relire ces lots (raf review) avant`;
 
 /** La simulation de `--dry-run` : ce que la livraison jouerait, sans rien exécuter. */
 function describeSimulation(ctx: DeliverCtx, sha: string, env: Record<string, string>, branch: string, script: string | null): void {
@@ -588,7 +586,9 @@ async function verifyAll(
 }
 
 /** Ce qu'il faut pour annoncer les lots livrés et rafraîchir leur article : deliver, et `cadence verify` quand il inscrit une ligne verte. */
-export type DeliveredCtx = Pick<DeliverCtx, 'root' | 'plan' | 'today' | 'articles' | 'publicTitle' | 'planCommit' | 'block' | 'out' | 'err'> & { config?: Pick<DeliverConfig, 'blocks'>; planAt?: (sha: string) => Plan | null; deferMark?: (ids: string[], sha: string) => string | null; deferArticles?: (ids: string[], sha: string) => string | null }; // planAt : le plan au sha livré (voir deliveredIds) ; deferMark, deferArticles : le marquage livré et le lot de l'article mis en attente quand le dépôt est tenu, null pour les écrire
+export type DeliveredCtx = Pick<DeliverCtx, 'root' | 'plan' | 'today' | 'articles' | 'publicTitle' | 'planCommit' | 'block' | 'out' | 'err'> & {
+  config?: Pick<DeliverConfig, 'blocks'>; planAt?: (sha: string) => Plan | null; deferMark?: (ids: string[], sha: string) => string | null;
+  deferArticles?: (ids: string[], sha: string) => string | null }; // planAt : le plan au sha livré (voir deliveredIds) ; deferMark, deferArticles : le marquage livré et le lot de l'article mis en attente quand le dépôt est tenu, null pour les écrire
 
 /**
  * Ce qui suit la ligne verte du journal, depuis la livraison verte précédente `prev` (celle d'AVANT la ligne écrite) : les lots cités

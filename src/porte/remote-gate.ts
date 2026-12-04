@@ -125,7 +125,9 @@ function ssh(c: SshCall): Promise<Ran> {
       ? setTimeout(() => {
           killGroup(pgid);
           liveSsh.delete(pgid);
-          resolveRan({ code: 124, output: `${text()}\ndélai dépassé (${(c.timeoutMs ?? 0) < 60_000 ? `${Math.round((c.timeoutMs ?? 0) / 1000)} s` : `${Math.round((c.timeoutMs ?? 0) / 60_000)} min`})` });
+          resolveRan({ code: 124, output: `${text()}\ndélai dépassé (${(c.timeoutMs ?? 0) < 60_000
+            ? `${Math.round((c.timeoutMs ?? 0) / 1000)} s`
+            : `${Math.round((c.timeoutMs ?? 0) / 60_000)} min`})` });
         }, c.timeoutMs)
       : undefined;
     child.once('close', (code) => {
@@ -278,7 +280,10 @@ async function pushSha(o: OpenOpts, w: Work): Promise<string | null> {
   });
   if (init.code !== 0) return `dépôt de travail impossible : ${causeOf(init)}`;
   const push = await new Promise<Ran>((res) => {
-    const child = spawn('git', ['push', '-q', '--no-verify', `${host}:${root}/repo.git`, `${o.sha}:refs/cadence-gate/${o.sha}`, ...refspecs], { cwd: o.repo, env: { ...env, GIT_SSH_COMMAND: `ssh -o BatchMode=yes -o ConnectTimeout=${CONNECT_S}`, GIT_TERMINAL_PROMPT: '0' }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+    const child = spawn('git', ['push', '-q', '--no-verify', `${host}:${root}/repo.git`, `${o.sha}:refs/cadence-gate/${o.sha}`, ...refspecs], {
+      cwd: o.repo, env: { ...env, GIT_SSH_COMMAND: `ssh -o BatchMode=yes -o ConnectTimeout=${CONNECT_S}`, GIT_TERMINAL_PROMPT: '0' },
+      stdio: ['ignore', 'pipe', 'pipe'], detached: true,
+    });
     // Le groupe du push (git et son ssh) est inscrit comme un ssh local : un SIGTERM ou SIGHUP reçu par cadence seul le tue aussi.
     const pgid = child.pid;
     if (pgid !== undefined) liveSsh.add(pgid);

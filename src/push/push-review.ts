@@ -58,7 +58,9 @@ function reviewJudge(g: ReviewGuard, key: string | null): Judge {
       // Relu sur la branche de son run avant l'intégration, le lot a été recopié par le rebase : chacun de ses commits dans la tête poussée doit
       // être la copie (même diff) d'un commit relu ; un commit d'ailleurs (main pendant le run) ou changé au rebase reste à relire.
       const key = `${lot.id} ${at} ${tip}`;
-      if (!copies.has(key)) copies.set(key, isAncestor(g.root, at, tip) ? new Set() : rebasedCopies(g.root, lotShas(g, lot.id, [at, `^${tip}`]), lotShas(g, lot.id, [tip, `^${at}`])));
+      if (!copies.has(key)) copies.set(key, isAncestor(g.root, at, tip)
+        ? new Set()
+        : rebasedCopies(g.root, lotShas(g, lot.id, [at, `^${tip}`]), lotShas(g, lot.id, [tip, `^${at}`])));
       return copies.get(key)!.has(c.sha);
     };
   }

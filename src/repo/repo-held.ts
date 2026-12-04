@@ -39,7 +39,9 @@ export function holdRepo(root: string, kind: string, label: string): () => void 
   if (!branch) return () => {};
   const file = join(heldDir(root), `${kind}-${process.pid}.json`);
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, JSON.stringify({ pid: process.pid, start: processStart(process.pid) ?? undefined, kind, label, branch, since: new Date().toISOString() } satisfies Holder));
+  writeFileSync(file, JSON.stringify({
+    pid: process.pid, start: processStart(process.pid) ?? undefined, kind, label, branch, since: new Date().toISOString(),
+  } satisfies Holder));
   return () => rmSync(file, { force: true });
 }
 
@@ -264,7 +266,9 @@ export function applyPending(root: string, raf: PendingPlay, out: (l: string) =>
 }
 
 /** Les restées qui ont une raison : leur erreur, ou l'échouée qui les retient ; pas celles d'après un arrêt, que l'arrêt dit. */
-function leftWhy(rest: PendingWrite[], played: { failed: Map<PendingWrite, string>; held: Map<PendingWrite, PendingWrite> }): { w: PendingWrite; why: string; held: boolean }[] {
+function leftWhy(
+  rest: PendingWrite[], played: { failed: Map<PendingWrite, string>; held: Map<PendingWrite, PendingWrite> },
+): { w: PendingWrite; why: string; held: boolean }[] {
   return rest.flatMap((w): { w: PendingWrite; why: string; held: boolean }[] => {
     const by = played.held.get(w);
     if (by) return [{ w, why: `retenue derrière raf ${by.argv.join(' ')}, restée en échec, dont elle dépend`, held: true }];

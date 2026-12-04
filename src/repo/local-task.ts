@@ -158,7 +158,10 @@ const repoName = (repo: string): string => repo.split('/').filter(Boolean).pop()
  * `cadence local start|done|abort <lot> [--ttl minutes]` : l'analyse de la commande, puis `startLocal`, `finishLocal`
  * ou `abortLocal` ; `gate(sha)` joue la porte du projet au sha.
  */
-export async function localCommand(rest: string[], ttl: string | undefined, c: { repo: string; loadPlan: () => Plan; gate: (sha: string) => Promise<number> } & Omit<LocalDeps, 'pid' | 'gate' | 'ttlMinutes'>): Promise<number> {
+export async function localCommand(
+  rest: string[], ttl: string | undefined,
+  c: { repo: string; loadPlan: () => Plan; gate: (sha: string) => Promise<number> } & Omit<LocalDeps, 'pid' | 'gate' | 'ttlMinutes'>,
+): Promise<number> {
   const usage = 'usage : cadence local start <lot> [--ttl minutes] | cadence local done <lot> | cadence local abort <lot>';
   if (rest.length !== 2 || (rest[0] !== 'start' && rest[0] !== 'done' && rest[0] !== 'abort')) throw new RafError(usage);
   const [sub, lot] = rest as ['start' | 'done' | 'abort', string];

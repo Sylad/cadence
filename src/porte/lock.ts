@@ -33,9 +33,12 @@ export const REPO_LOCK = 'orchestrate.lock';
 /** Un champ facultatif du verrou, tel qu'écrit ; absent : absent. */
 const optional = (v: unknown): string | undefined => (v === undefined ? undefined : String(v));
 
-const read = (file: string) => readLockJson<OLock>(file, (raw) => ({ pid: Number(raw.pid), wave: String(raw.wave), started: String(raw.started), start: optional(raw.start), until: optional(raw.until) }), { pid: 0, wave: '?', started: '?' });
+const read = (file: string) => readLockJson<OLock>(file, (raw) => ({
+  pid: Number(raw.pid), wave: String(raw.wave), started: String(raw.started), start: optional(raw.start), until: optional(raw.until),
+}), { pid: 0, wave: '?', started: '?' });
 
-const alive = (l: { pid: number; start?: string; until?: string; unreadable?: boolean; ageMs: number }) => (l.unreadable ? l.ageMs < 5_000 : l.until !== undefined || holderAlive(l.pid, l.start));
+const alive = (l: { pid: number; start?: string; until?: string; unreadable?: boolean; ageMs: number }) =>
+  (l.unreadable ? l.ageMs < 5_000 : l.until !== undefined || holderAlive(l.pid, l.start));
 
 /** Un verrou déclaré dont l'échéance est passée à `now` ; faux pour un verrou de processus (il n'a pas d'échéance). */
 export const lockOverdue = (l: OLock, now: Date): boolean => l.until !== undefined && Date.parse(l.until) <= now.getTime();

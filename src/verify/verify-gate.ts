@@ -71,7 +71,9 @@ function auPlafond(cmd: string, output: string, code: number | null, mem: Memoir
  * `group` reçoit le groupe en cours : le nettoyage d'un signal reçu par cadence le tue avant de retirer le worktree.
  * Sous le plafond `mem.max`, la commande joue dans un scope systemd (systemd-run, MemoryMax, sans swap) ; tuée au plafond, la sortie le dit.
  */
-function sh(cmd: string, cwd: string, o: { timeoutMs: number; group: { pgid?: number }; env: Record<string, string | undefined>; mem: Memoire }): Promise<Ran & { plafond?: true }> {
+function sh(
+  cmd: string, cwd: string, o: { timeoutMs: number; group: { pgid?: number }; env: Record<string, string | undefined>; mem: Memoire },
+): Promise<Ran & { plafond?: true }> {
   const { timeoutMs, group, env, mem } = o;
   const { argv: [bin, ...args], unite } = sousPlafond(mem.max, 'porte', ['sh', '-c', cmd], { sonde: mem.sonde });
   return new Promise((resolve) => {
@@ -235,8 +237,12 @@ async function copyGateDeps(repo: string, dir: string, config: PorteConfig): Pro
  * charge laisse libres, la valeur de l'appelant l'emporte. `ready(cwd, from)` : faux si l'environnement du dossier est périmé (dit par `stale`), sinon
  * la ligne des workers est dite, juste avant les étapes. Une porte sur l'hôte calcule la sienne (R13).
  */
-function localGate(ctx: GateCtx, base: Record<string, string | undefined>, short: string): { env: Record<string, string | undefined>; timeoutMs: number; ready: (cwd: string, from?: string) => boolean; mem: Memoire } {
-  const workers = workersSelonCharge({ env: { ...base, CADENCE_MAX_SESSIONS: String(configuredCap(base)) }, coeurs: ctx.cores ?? availableParallelism(), charge: ctx.load ?? loadavg()[0] });
+function localGate(
+  ctx: GateCtx, base: Record<string, string | undefined>, short: string,
+): { env: Record<string, string | undefined>; timeoutMs: number; ready: (cwd: string, from?: string) => boolean; mem: Memoire } {
+  const workers = workersSelonCharge({
+    env: { ...base, CADENCE_MAX_SESSIONS: String(configuredCap(base)) }, coeurs: ctx.cores ?? availableParallelism(), charge: ctx.load ?? loadavg()[0],
+  });
   const env = { ...base, [TEST_WORKERS_ENV]: String(workers.workers) };
   // Moins de workers, plus de temps ; GATE_TIMEOUT_MS vaut pour la part pleine (un délai passé par l'appelant reste le sien)
   const timeoutMs = ctx.timeoutMs ?? delaiSelonWorkers(GATE_TIMEOUT_MS, workers);
@@ -372,8 +378,11 @@ function suiviPlafond(run: (cmd: string) => Promise<Ran & { plafond?: true }>): 
  * Une étape dont une commande a été tuée au plafond mémoire (`plafond`) n'est jamais rejouée : elle reste rouge.
  * L'indicateur est relu après les rejeux (`runSteps`) ; un dépassement à n'importe quel rejeu laisse l'étape rouge, même si un rejeu suivant passe.
  */
-function replayableStep(step: Step, config: PorteConfig, r: Awaited<ReturnType<typeof runGate>>, failed: { names: string[]; unloaded: string[] }, plafond: boolean): boolean {
-  return !plafond && step.name === 'tests' && gateReplayable(step.gate, config.testReplay) && failed.names.length > 0 && failed.unloaded.length === 0 && !gateUnnamed(r);
+function replayableStep(
+  step: Step, config: PorteConfig, r: Awaited<ReturnType<typeof runGate>>, failed: { names: string[]; unloaded: string[] }, plafond: boolean,
+): boolean {
+  return !plafond && step.name === 'tests' && gateReplayable(step.gate, config.testReplay)
+    && failed.names.length > 0 && failed.unloaded.length === 0 && !gateUnnamed(r);
 }
 
 /** Sous une étape rouge : les tests verts rejoués seuls (instables sous charge) ; après un rejeu tué au plafond (`depasse`), ils n'excusent rien, dit. */
@@ -384,7 +393,9 @@ function direInstables(out: (line: string) => void, unstable: string[], depasse:
   for (const n of unstable) out(`    - ${n}`);
 }
 
-async function runSteps(steps: Step[], run: (cmd: string) => Promise<Ran & { plafond?: true }>, out: (line: string) => void, config: PorteConfig, short: string): Promise<{ code: number; summary: string }> {
+async function runSteps(
+  steps: Step[], run: (cmd: string) => Promise<Ran & { plafond?: true }>, out: (line: string) => void, config: PorteConfig, short: string,
+): Promise<{ code: number; summary: string }> {
   let red = 0;
   for (const step of steps) {
     // Une commande tuée au plafond mémoire sort rouge (`sh`, jamais 0) et l'étape n'est alors jamais rejouée ni excusée ; un rejeu tué au plafond reste rouge

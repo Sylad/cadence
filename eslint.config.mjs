@@ -25,6 +25,11 @@ export default tseslint.config(
       'max-depth': ['error', 4],
       'max-params': ['error', 5],
       complexity: ['error', 15],
+      // la longueur des lignes de code (docs/etudes/nettoyage-L1029.md §3.2 h) : chaînes, gabarits, URL, regex et
+      // commentaires n'en sont pas, l'existant est figé dans la ligne de base
+      'max-len': ['error', {
+        code: 160, ignoreStrings: true, ignoreTemplateLiterals: true, ignoreUrls: true, ignoreRegExpLiterals: true, ignoreComments: true,
+      }],
       'sonarjs/cognitive-complexity': ['error', 15],
       // le nommage (Checkstyle) : variables, fonctions et types seulement ; les propriétés suivent les formats externes (YAML, JSON, API)
       '@typescript-eslint/naming-convention': [

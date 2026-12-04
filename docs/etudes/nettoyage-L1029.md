@@ -664,3 +664,33 @@ avant et après le repli (102 fichiers). `npx tsc --noEmit` et `node scripts/qua
 comme `npx vitest run` (golden master compris) et la suite de `v2/`. `npm pack` a été installé dans un dossier
 jetable. Ses 187 modules de `dist/` s'y chargent tous, et `SKILLS_DIR`, `AGENTS_DIR`, `PACKAGE_ROOT` (avec
 `templates/`), `dist/config/qa-keys.js` et `v2/dist/cli.js` s'y résolvent.
+
+## 12. Fait par le sous-lot h (L1039)
+
+Le 04-12, depuis `0929f899`, lot de config (`config: true` au plan). `eslint.config.mjs` reçoit la règle `max-len` :
+160 colonnes, qui ignorent les chaînes, les gabarits, les URL, les regex et les commentaires (`ignoreStrings`,
+`ignoreTemplateLiterals`, `ignoreUrls`, `ignoreRegExpLiterals`, `ignoreComments`). Les commentaires ont été repliés en
+**e** et **f**, et une chaîne d'aide ou de message ne se coupe pas sans changer ce qu'elle affiche. La règle ne vise donc
+que le code. L'existant entre dans `qualite-baseline.json` par `npm run qualite:cliquet -- --contre main`, et le cliquet
+empêche d'en ajouter : un fichier ne peut plus gagner une ligne de code trop longue. Aucun reformatage, aucun
+formateur, aucune ligne de code touchée. Le tableau des outils de [docs/qualite.md](../qualite.md) cite la règle.
+
+| Mesure | Avant | Après |
+|---|---|---|
+| clés `max-len` de la base (fichiers) | 0 | 117 |
+| lignes de code de plus de 160 colonnes figées : `src/` / `v2/src` / `scripts/` / `plugins/` | — | 126 / 106 / 29 / 22 (283) |
+| clés de `qualite-baseline.json` | 593 | 827 (117 × 2 clés `max-len` et `max-len\|total`) |
+| `npx tsc --noEmit` (20 cœurs, charge ≈ 1) | 7,3 s (§2.10) | 6,7 s |
+| `node scripts/qualite.mjs --contre main` | 19,3 s (§2.10) | 20,8 s |
+
+**Écart avec les 795 lignes de §11.** §11 compte toute ligne de code de `src/` de plus de 160 caractères. La règle
+n'en retient que 126 : une ligne qui contient une chaîne, un gabarit, une URL ou une regex est ignorée par ESLint en
+entier, et la plupart des lignes longues de `src/` sont des messages et l'aide (§2.7). Ces lignes restent hors cliquet :
+les couper changerait le texte ou demanderait une concaténation, ce qui n'est pas du nettoyage.
+
+**Au passage**, `--ecrire` fige deux gains déjà acquis sur `main` (`src/porte/porte-config.ts` : `complexity|total`
+33 → 30, `sonarjs/cognitive-complexity|total` 42 → 36). Aucune autre clé ne change.
+
+**Preuve.** `node scripts/qualite.mjs --contre main` : « rien n'empire (827 mesures sous la ligne de base) ».
+`npx tsc --noEmit` vert. Les tests du cliquet et des lots de config (`test/qualite*`, `test/lot-de-config*`, `test/probe-L613*`,
+`test/analyse-*l801*`) passent avec la nouvelle config, et la porte joue la suite complète.

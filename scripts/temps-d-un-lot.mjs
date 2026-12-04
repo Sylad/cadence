@@ -86,7 +86,8 @@ const vide = () => Object.fromEntries(POSTES_SESSION.map((p) => [p, { ms: 0, n: 
 export function analyserSession(texte) {
   const { debut, fin, evenements, appels, messages, resultats } = lireTranscript(texte);
   const postes = vide();
-  const r = { dureeMs: 0, demarrageMs: 0, appels: appels.size, rejeuxTests: 0, rejeuxSuite: 0, suiteMs: 0, ciblesMs: 0, suiteSortie: 0, suiteContexte: 0, postes };
+  const r = { dureeMs: 0, demarrageMs: 0, appels: appels.size, rejeuxTests: 0, rejeuxSuite: 0, suiteMs: 0, ciblesMs: 0, suiteSortie: 0 };
+  Object.assign(r, { suiteContexte: 0, postes }); // même ordre des clés qu'avant le repli de la ligne
   if (!Number.isFinite(debut)) return r;
   let precedent = debut;
   let premier = true;
@@ -177,7 +178,8 @@ function lireTranscript(texte) {
     fin = Math.max(fin, t);
     for (const c of Array.isArray(d.message?.content) ? d.message.content : []) noterBloc({ appels, evenements, resultats }, d, t, c);
     const u = d.type === 'assistant' && d.message?.id ? d.message.usage : undefined;
-    if (u) messages.set(d.message.id, { sortie: nb(u.output_tokens), contexte: nb(u.input_tokens) + nb(u.cache_read_input_tokens) + nb(u.cache_creation_input_tokens) });
+    const contexte = u ? nb(u.input_tokens) + nb(u.cache_read_input_tokens) + nb(u.cache_creation_input_tokens) : 0;
+    if (u) messages.set(d.message.id, { sortie: nb(u.output_tokens), contexte });
   }
   evenements.sort((x, y) => x.t - y.t);
   return { debut, fin, evenements, appels, messages, resultats };
@@ -267,7 +269,8 @@ export function ventilerLot(etat, journalLot, transcripts) {
   const dernier = pas.at(-1);
   if (dernier && journalLot?.integre && journalLot.integre > Date.parse(dernier.ended)) ajouterTrou(r, 'intégration', journalLot.integre - Date.parse(dernier.ended));
   const coutPasses = coutDesPasses(pas);
-  return { ...r, coutPasses, passes: coutPasses.n, estimate: typeof etat.estimate === 'number' ? etat.estimate : null, lot: etat.lot, projet: etat.project, visible: etat.visible === true };
+  const estimate = typeof etat.estimate === 'number' ? etat.estimate : null;
+  return { ...r, coutPasses, passes: coutPasses.n, estimate, lot: etat.lot, projet: etat.project, visible: etat.visible === true };
 }
 
 /** Un trou entre deux pas : au poste du lot s'il tient en 30 min, sinon suspension ; un trou négatif ou nul ne compte pas. */
@@ -379,23 +382,39 @@ export function agreger(lots) {
   const lus = gardes.filter((l) => l.sessionsLues > 0);
   const session = vide();
   for (const l of lus) for (const p of POSTES_SESSION) for (const k of ['ms', 'n', 'sortie', 'contexte']) session[p][k] += l.session[p][k];
-  const tranches = {};
-  for (const l of gardes) (tranches[trancheEstimate(l.estimate)] ??= []).push(l);
+  const tranches = Object.groupBy(gardes, (l) => trancheEstimate(l.estimate));
+  const [deLus, deGardes] = [(f) => somme(lus.map(f)), (f) => somme(gardes.map(f))];
+  const rejeuxSuite = lus.map((l) => l.rejeuxSuiteSession);
+  const ecritures = gardes.map((l) => l.sessionsEcriture);
   return {
     lots: gardes.length,
     suspensionMin: somme(gardes.map((l) => l.suspensionMs)) / 60000,
-    murTotal,
-    jetonsTotal,
-    session,
+    murTotal, jetonsTotal, session,
     lotsLus: lus.length,
-    sessionsEcriture: somme(gardes.map((l) => l.sessionsEcriture)),
+    sessionsEcriture: somme(ecritures),
     sessionsEcritureNonAbouties: somme(gardes.map((l) => l.sessionsEcritureNonAbouties)),
     sessionsLues: somme(gardes.map((l) => l.sessionsLues)),
-    suite: { ms: somme(lus.map((l) => l.suiteMs)), cibleesMs: somme(lus.map((l) => l.ciblesMs)), sortie: somme(lus.map((l) => l.suiteSortie)), contexte: somme(lus.map((l) => l.suiteContexte)) },
-    coutPasse: { n: somme(gardes.map((l) => l.coutPasses.n)), ms: somme(gardes.map((l) => l.coutPasses.ms)), jetons: somme(gardes.map((l) => l.coutPasses.jetons)) },
-    rejeux: { session: somme(lus.map((l) => l.rejeuxSession)), suiteSession: somme(lus.map((l) => l.rejeuxSuiteSession)), moyenneSuiteParLot: moyenne(lus.map((l) => l.rejeuxSuiteSession)), medianeSuiteParLot: mediane(lus.map((l) => l.rejeuxSuiteSession)), porteVague: somme(gardes.map((l) => l.sessionsEcriture)), moyennePorteParLot: moyenne(gardes.map((l) => l.sessionsEcriture)) },
-    passes: { moins1: gardes.filter((l) => l.passes === 0).length, un: gardes.filter((l) => l.passes === 1).length, deuxOuPlus: gardes.filter((l) => l.passes >= 2).length },
-    parTranche: Object.fromEntries(Object.entries(tranches).map(([k, ls]) => [k, { lots: ls.length, parPosteMin: Object.fromEntries(POSTES_LOT.map((p) => [p, moyenne(ls.map((l) => l.mur[p])) / 60000])), parPosteJetons: Object.fromEntries(POSTES_LOT.map((p) => [p, moyenne(ls.map((l) => l.jetons[p]))])), murMoyenMin: moyenne(ls.map((l) => somme(Object.values(l.mur)))) / 60000, murMedianMin: mediane(ls.map((l) => somme(Object.values(l.mur)))) / 60000, jetonsMoyens: moyenne(ls.map((l) => somme(Object.values(l.jetons)))), passesMoyennes: moyenne(ls.map((l) => l.passes)), deuxOuPlus: ls.filter((l) => l.passes >= 2).length }])),
+    suite: { ms: deLus((l) => l.suiteMs), cibleesMs: deLus((l) => l.ciblesMs), sortie: deLus((l) => l.suiteSortie), contexte: deLus((l) => l.suiteContexte) },
+    coutPasse: { n: deGardes((l) => l.coutPasses.n), ms: deGardes((l) => l.coutPasses.ms), jetons: deGardes((l) => l.coutPasses.jetons) },
+    rejeux: {
+      session: deLus((l) => l.rejeuxSession), suiteSession: somme(rejeuxSuite), moyenneSuiteParLot: moyenne(rejeuxSuite),
+      medianeSuiteParLot: mediane(rejeuxSuite), porteVague: somme(ecritures), moyennePorteParLot: moyenne(ecritures),
+    },
+    passes: { moins1: compte(gardes, (l) => l.passes === 0), un: compte(gardes, (l) => l.passes === 1), deuxOuPlus: compte(gardes, (l) => l.passes >= 2) },
+    parTranche: Object.fromEntries(Object.entries(tranches).map(([k, ls]) => [k, resumeTranche(ls)])),
+  };
+}
+
+const compte = (ls, garde) => ls.filter(garde).length;
+
+/** Moyennes d'une tranche d'estimate : mur et jetons par poste, mur moyen et médian, passes. */
+function resumeTranche(ls) {
+  const murs = ls.map((l) => somme(Object.values(l.mur)));
+  return {
+    lots: ls.length, parPosteMin: Object.fromEntries(POSTES_LOT.map((p) => [p, moyenne(ls.map((l) => l.mur[p])) / 60000])),
+    parPosteJetons: Object.fromEntries(POSTES_LOT.map((p) => [p, moyenne(ls.map((l) => l.jetons[p]))])),
+    murMoyenMin: moyenne(murs) / 60000, murMedianMin: mediane(murs) / 60000, jetonsMoyens: moyenne(ls.map((l) => somme(Object.values(l.jetons)))),
+    passesMoyennes: moyenne(ls.map((l) => l.passes)), deuxOuPlus: compte(ls, (l) => l.passes >= 2),
   };
 }
 
@@ -421,15 +440,17 @@ export function rendre(a, corrections) {
   out.push(`${a.lots} lots avec une session d'écriture aboutie ; mur cumulé ${min(murTot)} min, ${k(somme(Object.values(a.jetonsTotal)))} jetons comptés (entrée, sortie, cache écrit ; hors cache lu) ; hors ${min(a.suspensionMin * 60000)} min de suspension (trous de plus de 30 min entre deux pas : question au lead, budget, nuit) ; ${a.sessionsEcritureNonAbouties} pas d'écriture non aboutis (failed, interrupted…) gardés dans le mur et les jetons du lot, hors vue de la session.`, '');
   out.push('| Poste (vue du lot) | Mur cumulé (min) | Part | Mur moyen par lot (min) | Jetons comptés | Part |', '|---|---|---|---|---|---|');
   const jTot = somme(Object.values(a.jetonsTotal));
-  for (const p of POSTES_LOT) out.push(`| ${p} | ${min(a.murTotal[p])} | ${pct(a.murTotal[p], murTot)} | ${min(a.murTotal[p] / Math.max(1, a.lots))} | ${k(a.jetonsTotal[p])} | ${pct(a.jetonsTotal[p], jTot)} |`);
+  for (const [p, mur, j] of POSTES_LOT.map((p) => [p, a.murTotal[p], a.jetonsTotal[p]])) {
+    out.push(`| ${p} | ${min(mur)} | ${pct(mur, murTot)} | ${min(mur / Math.max(1, a.lots))} | ${k(j)} | ${pct(j, jTot)} |`);
+  }
   const sTot = somme(POSTES_SESSION.map((p) => a.session[p].ms));
   out.push('', `Détail des sessions d'écriture (implement + fix) — ${a.sessionsLues} transcripts lus sur ${a.sessionsEcriture} sessions (${a.lotsLus} lots), ${min(sTot)} min :`, '');
   out.push('| Poste (vue de la session) | Mur (min) | Part | Appels d\'outil (démarrage : sessions) | Jetons de sortie | Contexte relu (k) |', '|---|---|---|---|---|---|');
-  for (const p of POSTES_SESSION) out.push(`| ${p} | ${min(a.session[p].ms)} | ${pct(a.session[p].ms, sTot)} | ${a.session[p].n} | ${a.session[p].sortie} | ${k(a.session[p].contexte)} |`);
+  for (const [p, x] of POSTES_SESSION.map((p) => [p, a.session[p]])) out.push(`| ${p} | ${min(x.ms)} | ${pct(x.ms, sTot)} | ${x.n} | ${x.sortie} | ${k(x.contexte)} |`);
   const r = a.rejeux;
-  out.push('', `Rejeux des tests : ${r.session} commandes de tests dans les sessions d'écriture, dont ${r.suiteSession} suites complètes (${r.moyenneSuiteParLot.toFixed(1).replace('.', ',')} par lot, médiane ${r.medianeSuiteParLot}) ; la porte de la vague rejoue la suite après chaque session d'écriture : ${r.porteVague} rejeux (${r.moyennePorteParLot.toFixed(1).replace('.', ',')} par lot).`);
-  const su = a.suite;
-  out.push('', `Suites complètes dans les sessions : ${min(su.ms)} min cumulées (${min(su.ms / Math.max(1, r.suiteSession))} min par rejeu, ${Math.round(su.sortie / Math.max(1, r.suiteSession))} jetons de sortie et ${k(su.contexte / Math.max(1, r.suiteSession))} de contexte relu par rejeu) contre ${min(su.cibleesMs)} min de tests ciblés.`);
+  out.push('', `Rejeux des tests : ${r.session} commandes de tests dans les sessions d'écriture, dont ${r.suiteSession} suites complètes (${dec(r.moyenneSuiteParLot)} par lot, médiane ${r.medianeSuiteParLot}) ; la porte de la vague rejoue la suite après chaque session d'écriture : ${r.porteVague} rejeux (${dec(r.moyennePorteParLot)} par lot).`);
+  const [su, nSuites] = [a.suite, Math.max(1, r.suiteSession)];
+  out.push('', `Suites complètes dans les sessions : ${min(su.ms)} min cumulées (${min(su.ms / nSuites)} min par rejeu, ${Math.round(su.sortie / nSuites)} jetons de sortie et ${k(su.contexte / nSuites)} de contexte relu par rejeu) contre ${min(su.cibleesMs)} min de tests ciblés.`);
   const cp = a.coutPasse;
   out.push('', `Coût d'une passe de correction (correction + porte + revue qui la suit) : ${min(cp.ms / Math.max(1, cp.n))} min et ${k(cp.jetons / Math.max(1, cp.n))} jetons comptés en moyenne sur ${cp.n} passes.`);
   out.push('', `Passes de correction par lot : 0 → ${a.passes.moins1} · 1 → ${a.passes.un} · ≥ 2 → ${a.passes.deuxOuPlus} (${pct(a.passes.deuxOuPlus, a.lots)}).`);

@@ -15,8 +15,24 @@ const isProgress = (p: unknown): p is NonNullable<LotsRow['progress']> =>
 
 /** L888 : une issue de revue, de verdict UX ou de QA lisible. */
 const isIssue = (v: unknown): v is Issue => typeof v === 'object' && v !== null && typeof (v as Issue).date === 'string' && typeof (v as Issue).ok === 'boolean'
+const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every(x => typeof x === 'string')
 const isUnpublished = (v: unknown): v is { tag: string; lots: string[] } =>
-  typeof v === 'object' && v !== null && typeof (v as { tag?: unknown }).tag === 'string' && Array.isArray((v as { lots?: unknown }).lots) && (v as { lots: unknown[] }).lots.every(x => typeof x === 'string')
+  typeof v === 'object' && v !== null && typeof (v as { tag?: unknown }).tag === 'string' && isStrings((v as { lots?: unknown }).lots)
+
+type RawClosed = { id: string; finished: string; delivered?: unknown; deliveredOn?: unknown; qa?: unknown; visible?: unknown }
+/** Les lots clos lisibles d'une ligne du tableau (id, date de fin), avec ce qu'ils disent de leur livraison, de leur QA et de leur visibilité. */
+const closedOf = (list: readonly unknown[]) =>
+  list
+    .filter((c): c is RawClosed => typeof (c as RawClosed | null | undefined)?.id === 'string' && typeof (c as RawClosed | null | undefined)?.finished === 'string')
+    .map(c => ({
+      id: c.id, finished: c.finished,
+      ...(c.delivered === true ? { delivered: true as const } : {}), ...(typeof c.deliveredOn === 'string' ? { deliveredOn: c.deliveredOn } : {}),
+      ...(isIssue(c.qa) ? { qa: c.qa } : {}), ...(c.visible === true ? { visible: true as const } : {}),
+    }))
+
+/** Les lots lisibles d'une ligne du tableau (un id), chacun avec sa liste after: (vide quand elle manque). */
+const lotsOfRow = (list: readonly unknown[]): TourLot[] =>
+  list.filter((l): l is TourLot => typeof (l as TourLot | null | undefined)?.id === 'string').map(l => ({ ...l, after: Array.isArray(l.after) ? l.after : [] }))
 
 /** Lit la sortie de `cadence lead tour --json` pour le panneau : toutes les lignes, celles en erreur comprises. `outdated` : aucune ligne lisible ne porte `lots` (cadence plus ancien que le mod) ; une ligne en erreur n'en a jamais et ne le dit donc pas. */
 export const parseLotsBoard = (stdout: string): LotsBoard => {
@@ -28,10 +44,10 @@ export const parseLotsBoard = (stdout: string): LotsBoard => {
       ...(typeof r.error === 'string' && r.error ? { error: r.error } : {}),
       ...(isProgress(r.progress) ? { progress: r.progress } : {}),
       ...(Array.isArray(r.doing) ? { doing: r.doing.filter((d): d is { id: string } => typeof d?.id === 'string').map(d => ({ id: d.id })) } : {}),
-      ...(Array.isArray(r.closed) ? { closed: r.closed.filter((c): c is { id: string; finished: string; delivered?: unknown; deliveredOn?: unknown; qa?: unknown; visible?: unknown } => typeof c?.id === 'string' && typeof c?.finished === 'string').map(c => ({ id: c.id, finished: c.finished, ...(c.delivered === true ? { delivered: true as const } : {}), ...(typeof c.deliveredOn === 'string' ? { deliveredOn: c.deliveredOn } : {}), ...(isIssue(c.qa) ? { qa: c.qa } : {}), ...(c.visible === true ? { visible: true as const } : {}) })) } : {}),
+      ...(Array.isArray(r.closed) ? { closed: closedOf(r.closed) } : {}),
       // L888 : les lots clos non publiés (bloquants du panneau cadence : ce que retient un banc)
       ...(isUnpublished(r.unpublished) ? { unpublished: { tag: r.unpublished.tag, lots: r.unpublished.lots } } : {}),
-      ...(Array.isArray(r.lots) ? { lots: r.lots.filter((l): l is TourLot => typeof l?.id === 'string').map(l => ({ ...l, after: Array.isArray(l.after) ? l.after : [] })) } : {}),
+      ...(Array.isArray(r.lots) ? { lots: lotsOfRow(r.lots) } : {}),
     }))
   const readable = rows.filter(r => !r.error)
   return { rows, outdated: readable.length > 0 && readable.every(r => r.lots === undefined) }
@@ -108,7 +124,8 @@ export const planMove = (lots: readonly TourLot[], ask: MoveAsk, rankOf: (lot: T
   const fromRank = ranks.get(lot)!
   const targetRank = ranks.get(target)!
   if (fromRank !== targetRank) {
-    return { kind: 'refused', reason: `${target.id} est ${GROUP_STATE[targetRank]} : ${isTask(lot) ? 'une sous-tâche' : 'un lot'} ${GROUP_STATE[fromRank]} se range parmi ${groupPlural(fromRank, isTask(lot) ? 'sous-tâches' : 'lots')}` }
+    const [unLot, desLots] = isTask(lot) ? ['une sous-tâche', 'sous-tâches'] : ['un lot', 'lots']
+    return { kind: 'refused', reason: `${target.id} est ${GROUP_STATE[targetRank]} : ${unLot} ${GROUP_STATE[fromRank]} se range parmi ${groupPlural(fromRank, desLots)}` }
   }
   const argv = ['raf', 'move', lot.id, `--${ask.place}`, target.id]
   if (stale) return { kind: 'move', argv }
@@ -119,7 +136,8 @@ export const planMove = (lots: readonly TourLot[], ask: MoveAsk, rankOf: (lot: T
 }
 
 /** La raison d'un refus d'une commande : la première ligne de son erreur, sans le préfixe « raf: » ; le code de sortie, avec `command`, si elle est vide. */
-export const refusalReason = (stderr: string, exitCode: number, command = 'raf move'): string => stderr.split('\n').map(l => l.trim()).find(l => l !== '')?.replace(/^raf\s*:\s*/, '') ?? `${command} : code ${exitCode}`
+export const refusalReason = (stderr: string, exitCode: number, command = 'raf move'): string =>
+  stderr.split('\n').map(l => l.trim()).find(l => l !== '')?.replace(/^raf\s*:\s*/, '') ?? `${command} : code ${exitCode}`
 
 /** Le dossier d'un projet du tour : le dossier interrogé lui-même quand le tour n'a qu'une ligne portant son nom (un projet sans sous-projet), sinon `<dossier>/<projet>` ; `raf` s'y lance. */
 export const projectDir = (folder: string, project: string, rows: readonly LotsRow[]): string =>
@@ -179,9 +197,10 @@ export type FlatLot = { lot: TourLot; depth: number; branch: '' | '├' | '└';
 export const descendantCount = (n: LotNode): number => n.children.reduce((s, c) => s + 1 + descendantCount(c), 0)
 
 /** L'arbre à plat, dans l'ordre d'affichage ; chaque sous-lot porte ├ (suivi d'un frère) ou └ (le dernier). `isOpen` : les sous-lots d'un lot ne sont mis à plat que s'il dit oui (tous, par défaut). */
+const branchOf = (depth: number, last: boolean): FlatLot['branch'] => (depth === 0 ? '' : last ? '└' : '├')
 export const flattenTree = (nodes: readonly LotNode[], isOpen: (lot: TourLot) => boolean = () => true, depth = 0): FlatLot[] =>
   nodes.flatMap((n, i) => [
-    { lot: n.lot, depth, branch: depth === 0 ? ('' as const) : i === nodes.length - 1 ? ('└' as const) : ('├' as const), children: n.children.length, descendants: descendantCount(n) },
+    { lot: n.lot, depth, branch: branchOf(depth, i === nodes.length - 1), children: n.children.length, descendants: descendantCount(n) },
     ...(isOpen(n.lot) ? flattenTree(n.children, isOpen, depth + 1) : []),
   ])
 
@@ -210,7 +229,8 @@ export const ellipsize = (text: string, max: number): string => (max <= 0 ? '' :
 export const FOLD_ABOVE = 20
 
 /** Le projet est-il replié : le choix de la personne (`folds`, vrai = replié) l'emporte sur le défaut (plus de FOLD_ABOVE lots ouverts). */
-export const isFolded = (project: string, lots: readonly TourLot[], folds: Readonly<Record<string, boolean>>): boolean => folds[project] ?? openCount(lots) > FOLD_ABOVE
+export const isFolded = (project: string, lots: readonly TourLot[], folds: Readonly<Record<string, boolean>>): boolean =>
+  folds[project] ?? openCount(lots) > FOLD_ABOVE
 
 /** Le nombre de lots du premier niveau qu'un projet montre tant que la personne n'a pas demandé le reste (L411). */
 export const LOTS_PER_PROJECT = 5
@@ -225,7 +245,8 @@ export const openKey = (project: string, id: string): string => `open:${project}
  * Les lignes visibles d'un projet : les LOTS_PER_PROJECT premiers lots du premier niveau (ou tous, si la personne a déplié le reste), et les sous-lots des seuls lots dépliés.
  * `hidden` : les lots du premier niveau que le plafond cache (le N du bouton) ; `behind` : tous les lots du reste, leurs sous-lots à toute profondeur compris (ce qu'un bouton replié cache vraiment).
  */
-const visibleLots = (project: string, tree: readonly LotNode[], views: Readonly<Record<string, boolean>>): { flat: FlatLot[]; hidden: number; behind: number } => ({
+type Visible = { flat: FlatLot[]; hidden: number; behind: number }
+const visibleLots = (project: string, tree: readonly LotNode[], views: Readonly<Record<string, boolean>>): Visible => ({
   flat: flattenTree(views[moreKey(project)] === true ? tree : tree.slice(0, LOTS_PER_PROJECT), lot => views[openKey(project, lot.id)] === true),
   hidden: Math.max(0, tree.length - LOTS_PER_PROJECT),
   behind: tree.slice(LOTS_PER_PROJECT).reduce((n, node) => n + 1 + descendantCount(node), 0),
@@ -310,14 +331,17 @@ const panelLines = (input: Omit<PanelInput, 'height'>): { lines: Ligne[]; meta: 
   const folds = input.folds ?? {}
   const views = input.views ?? {}
   const narrow = columns < NARROW_BODY
-  type Block = { project: LotsRow; tree: LotNode[]; rankOf: (lot: TourLot) => 0 | 1 | 2; flat: FlatLot[]; hidden: number; behind: number; open: Set<string>; folded: boolean; ranks: Map<TourLot, number> }
+  type Block = Visible & { project: LotsRow; tree: LotNode[]; rankOf: (lot: TourLot) => 0 | 1 | 2 }
+    & { open: Set<string>; folded: boolean; ranks: Map<TourLot, number> }
   const blocks: Block[] = rows
     .filter(r => r.error || (r.lots && r.lots.length > 0))
     .map(r => {
       const rankOf = rankerOf(r)
       const tree = sortTree(lotTree(r.lots ?? []), rankOf)
       const { flat, hidden, behind } = visibleLots(r.project, tree, views)
-      return { project: r, tree, rankOf, flat, hidden, behind, open: new Set((r.lots ?? []).map(l => l.id)), folded: !r.error && isFolded(r.project, r.lots ?? [], folds), ranks: displayRanks(r.lots ?? [], rankOf) }
+      const lots = r.lots ?? []
+      const folded = !r.error && isFolded(r.project, lots, folds)
+      return { project: r, tree, rankOf, flat, hidden, behind, open: new Set(lots.map(l => l.id)), folded, ranks: displayRanks(lots, rankOf) }
     })
   const baseLead = (f: FlatLot) => (f.depth === 0 ? '  ' : `  ${'  '.repeat(f.depth - 1)}${f.branch} `)
   const isOpen = (b: Block, f: FlatLot) => views[openKey(b.project.project, f.lot.id)] === true
@@ -330,7 +354,8 @@ const panelLines = (input: Omit<PanelInput, 'height'>): { lines: Ligne[]; meta: 
   }
   const shown = blocks.filter(b => !b.folded)
   const idWidth = Math.max(0, ...shown.flatMap(b => b.flat.map(f => leadOf(b, f).length + f.lot.id.length)))
-  const stateOf = (b: Block, f: FlatLot) => lotState(f.lot, b.open, input.runs?.find(r => r.lot === f.lot.id && sameProject(b.project.project, r.project))?.state)
+  const runOf = (b: Block, f: FlatLot) => input.runs?.find(r => r.lot === f.lot.id && sameProject(b.project.project, r.project))
+  const stateOf = (b: Block, f: FlatLot) => lotState(f.lot, b.open, runOf(b, f)?.state)
   const stateWidth = Math.max(0, ...shown.flatMap(b => b.flat.map(f => stateOf(b, f).text.length)))
 
   const lines: Ligne[] = []
@@ -360,11 +385,14 @@ const panelLines = (input: Omit<PanelInput, 'height'>): { lines: Ligne[]; meta: 
       // la frise (L413) : les lots que le plan tient en cours ; jamais une sous-tâche. Elle tient sous le titre : le corps moins le retrait de l'id
       const cycle = isTask(f.lot) ? [] : cycleSegments(cycleOf({ reviewed: f.lot.reviewed === true, doing: f.lot.status === 'doing' }), columns - idWidth - 2)
       lines.push({
-        kind: 'lot', id: f.lot.id, lead: leadOf(b, f), title: ellipsize(f.lot.title, Math.max(1, room)), state: stateOf(b, f), after, afterOwnLine, group: groupOf(f.lot), rank: b.ranks.get(f.lot)!, idWidth, stateWidth, ...(subs ? { subs } : {}), ...(cycle.length > 0 ? { cycle } : {}), height: (afterOwnLine ? 2 : 1) + (cycle.length > 0 ? 1 : 0),
+        kind: 'lot', id: f.lot.id, lead: leadOf(b, f), title: ellipsize(f.lot.title, Math.max(1, room)), state: stateOf(b, f), after, afterOwnLine,
+        group: groupOf(f.lot), rank: b.ranks.get(f.lot)!, idWidth, stateWidth, ...(subs ? { subs } : {}), ...(cycle.length > 0 ? { cycle } : {}),
+        height: (afterOwnLine ? 2 : 1) + (cycle.length > 0 ? 1 : 0),
       })
       // un lot replié cache ses descendants : leurs lots en cours manquent avec lui
       const caches = subs && !subs.open ? lotsOf(nodeOf.get(f.lot)?.children ?? []) : []
-      meta.push({ head, ...(f.depth > 0 ? { up: parents[f.depth - 1] } : {}), prio: b.ranks.get(f.lot) === 0, enCours: [f.lot, ...caches].filter(l => b.rankOf(l) === 0).length })
+      const enCours = [f.lot, ...caches].filter(l => b.rankOf(l) === 0).length
+      meta.push({ head, ...(f.depth > 0 ? { up: parents[f.depth - 1] } : {}), prio: b.ranks.get(f.lot) === 0, enCours })
       parents[f.depth] = lines.length - 1
     }
     if (b.hidden > 0) {
@@ -456,7 +484,8 @@ export const buildPanel = (input: PanelInput): Panel => {
   // un lot replié que la coupure retire emporte ses descendants à toute profondeur, qui ne sont plus des lignes : ils passent dans « … +N » avec lui
   const cutLots = lines.slice(kept).reduce((n, l) => n + (l.kind === 'lot' ? 1 + hides(l) : 0), 0)
   const montrees = new Set(fits.map(l => lines.indexOf(l)))
-  if (meta.every((m, i) => !m.prio || montrees.has(i))) return { lines: strip(fits), more: cutLots + droppedLots + cutButtons, enCours: enCoursHors(meta, montrees) }
+  const coupes = cutLots + droppedLots + cutButtons
+  if (meta.every((m, i) => !m.prio || montrees.has(i))) return { lines: strip(fits), more: coupes, enCours: enCoursHors(meta, montrees) }
 
   // la coupe laisserait un lot en cours sans ligne (L712, D-20) : les lots en cours d'abord, puis le reste ; ce qui manque est compté
   const { pris } = enCoursDAbord(lines, meta, room - 1)

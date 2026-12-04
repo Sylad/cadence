@@ -1,20 +1,25 @@
 import { atom, read, update } from 'claude-code'
-import type { ClientProps, ElementConstructor, EngineInterface, Register, RenderChildren, ThemeKey, Timer } from 'claude-code'
+import type { EngineInterface, Register, RenderChildren, Timer } from 'claude-code'
 
 import type { AgentsSummary, CommandInfo, LeadHold, LiveRun, LotsNotice, ModelsSummary, ShownRun, Usage, Wave } from '../types'
-import { CONTEXT_WRITER, COLLECTOR, QUOTA_WRITER, DEFAULT_CAP, DELIVERIES, LAST_DELIVERIES, LAUNCH_FOLDER, PLAN_STAMPS, parseCollected } from './collect'
+import { benchOf, clientOf, isGitRepo, isRecord, NOTICE_LOOK, onlyBooleans, planStamps, runLotsOf, shippedFolded } from './aides'
+import { CONTEXT_WRITER, COLLECTOR, QUOTA_WRITER, DEFAULT_CAP, DELIVERIES, LAST_DELIVERIES, LAUNCH_FOLDER, parseCollected } from './collect'
 import { bancDetail, bancLine, enCoursLine, readBench } from './banc'
 import { buildDecisions, decisionsOf, parseDeliveries } from './decisions'
 import { buildDeliveries, deliveriesHeight, deliveriesOf, parseLastDeliveries } from './deliveries'
 import { buildSpend, spendHeight, spendOf } from './spend'
-import { attributeTurn, bar, closeLine, colorOfLot, colorOfPercent, commandLabel, commandsText, endedCommands, endedOwners, fit, expiredHolds, expiredHoldText, fitSegments, historyLine, holdAlive, holdText, isInside, k, launchFolder, limitLabel, liveHolds, modelsText, notifiedEnd, parseAmbiguous, RESET_BACK, colorOfRun, isRunLive, runCells, RUNS_SHOWN, shortModel, slotsLine, splitCommands, staleHoldText, startedCommand, stoppedTask, tourDue, trackCommand, untilReset, withoutIds } from './format'
+import { attributeTurn, bar, closeLine, colorOfLot, colorOfPercent, commandLabel, commandsText, endedCommands, endedOwners, fit, expiredHolds,
+  expiredHoldText, fitSegments, historyLine, holdAlive, holdText, isInside, k, launchFolder, limitLabel, liveHolds, modelsText, notifiedEnd,
+  parseAmbiguous, RESET_BACK, colorOfRun, isRunLive, runCells, RUNS_SHOWN, shortModel, slotsLine, splitCommands, staleHoldText,
+  startedCommand, stoppedTask, tourDue, trackCommand, untilReset, withoutIds } from './format'
 
 import { lotRow } from './lot-row'
 import { hudArgument, registerMachines } from './machines-pane'
 import { registerCadence } from './cadence-pane'
 import { CEDENT, lignesDuBloc, partage } from './partage'
 import type { Bloc } from './partage'
-import { besoinArbre, buildPanel, ellipsize, horsVue, isFolded, moreKey, moreText, movedText, parseLotsBoard, parseMoveAsk, parseProjectMoveAsk, parseToggleAsk, planMove, priorityArgv, projectDetail, projectProgress, projectDir, projectsOf, rankerOf, readTime, refusalReason, stampsSignature } from './lots'
+import { besoinArbre, buildPanel, ellipsize, horsVue, isFolded, moreKey, moreText, movedText, parseLotsBoard, parseMoveAsk, parseProjectMoveAsk,
+  parseToggleAsk, planMove, priorityArgv, projectDetail, projectProgress, projectDir, projectsOf, rankerOf, readTime, refusalReason } from './lots'
 import type { PanelLot } from './lots'
 
 /** Id du panneau des lots (`/hud lots`). */
@@ -24,8 +29,6 @@ const FOLDS_KEY = 'lotsFolds'
 /** Clé du `$.store` où le panneau des lots garde les dépliages choisis (le reste d'un projet, les sous-lots d'un lot). */
 const VIEWS_KEY = 'lotsViews'
 const REFRESH_MS = 5_000
-/** Le dernier mot du panneau sur un déplacement, sous le titre : fait (vert), sans effet (le lot était déjà là, en couleur du texte), refusé (rouge). */
-const NOTICE_LOOK: Record<LotsNotice['kind'], { glyph: string; color: 'success' | 'text' | 'error' }> = { done: { glyph: '✔ ', color: 'success' }, unchanged: { glyph: '• ', color: 'text' }, refused: { glyph: '✖ ', color: 'error' } }
 
 const usage = atom({ plugin: 'cadence-hud', key: 'usage' } as const, null)
 const agents = atom({ plugin: 'cadence-hud', key: 'agents' } as const, { running: 0, names: [] })
@@ -83,13 +86,6 @@ const endCommand = async ($: Parameters<typeof read>[0], ended: string): Promise
 /** Le panneau des lots est ouvert (ni ouvert seul, ni deviné : le moteur le dit) ; une liste illisible vaut fermé. */
 const isLotsOpen = ($: EngineInterface): Promise<boolean> => $.ui.panes().then(list => list.some(p => p.id === LOTS_PANE), () => false)
 
-/** Le dossier est-il dans un dépôt git (L687) : vrai, faux (git répond qu'il n'y en a pas), null quand git n'a pas pu répondre (absent, délai). */
-const isGitRepo = ($: EngineInterface, dir: string): Promise<boolean | null> =>
-  $.process.run(['git', '-C', dir, 'rev-parse', '--is-inside-work-tree'], { timeoutMs: 4_000 }).then(
-    r => (r.exitCode === 0 ? r.stdout.trim() !== 'false' : /not a git repository/i.test(r.stderr) ? false : null),
-    () => null,
-  )
-
 /** Replie le projet s'il est déplié et inversement ; le choix est gardé. Renvoie le nouvel état (vrai = replié), `undefined` si le projet n'est pas dans le tableau lu. */
 const toggleFold = async ($: EngineInterface, project: string): Promise<boolean | undefined> => {
   const row = (await read($, lotsBoard))?.rows.find(r => r.project === project && !r.error)
@@ -109,11 +105,9 @@ const toggleView = async ($: EngineInterface, key: string): Promise<void> => {
   await $.store.set(VIEWS_KEY, next).catch(() => undefined) // accessoire : sans magasin, le choix vaut pour la session
 }
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
-const onlyBooleans = (v: Record<string, unknown>): Record<string, boolean> => Object.fromEntries(Object.entries(v).filter((e): e is [string, boolean] => typeof e[1] === 'boolean'))
-
 /** Garde le dernier mot du panneau sur un déplacement (fait, sans effet, ou refusé avec sa raison) : il s'affiche sous le titre. */
-const say = ($: EngineInterface, text: string, kind: LotsNotice['kind']): Promise<void> => update($, lotsNotice, () => ({ text, kind }) satisfies LotsNotice).then(() => undefined)
+const say = ($: EngineInterface, text: string, kind: LotsNotice['kind']): Promise<void> =>
+  update($, lotsNotice, () => ({ text, kind }) satisfies LotsNotice).then(() => undefined)
 
 export const register: Register = on => {
   registerMachines(on) // L996 : le panneau des machines (/hud machines)
@@ -280,7 +274,7 @@ export const register: Register = on => {
     const refreshProjects = async (at: number) => {
       const folder = sessionCwd ?? null
       if (isTouring || !folder) return
-      const stamps = (await isLotsOpen($)) ? await $.process.run(['python3', '-I', '-c', PLAN_STAMPS, folder], { timeoutMs: 4_000 }).then(r => (r.exitCode === 0 ? stampsSignature(r.stdout) : ''), () => '') : ''
+      const stamps = (await isLotsOpen($)) ? await planStamps($, folder) : ''
       const signature = stamps
       if (isTouring || !tourDue(tourSignature, tourAt, signature, at)) return
       isTouring = true
@@ -454,7 +448,8 @@ export const register: Register = on => {
     const runningLine = enCoursLine(running, at)
     const holds = liveHolds(allHolds, at)
     const lateHolds = expiredHolds(allHolds, at)
-    if (u === null && problem === null && holds.length === 0 && runs.length === 0 && allShownRuns.length === 0 && lateHolds.length === 0 && !benchLine && !runningLine) return next(e)
+    const rienAMontrer = u === null && problem === null && holds.length === 0 && runs.length === 0
+    if (rienAMontrer && allShownRuns.length === 0 && lateHolds.length === 0 && !benchLine && !runningLine) return next(e)
 
     const ambiguous = parseAmbiguous(await $.env.get('CADENCE_HUD_AMBIGUOUS'))
     const { Box, Text } = $.ui.resolve(e)
@@ -501,10 +496,8 @@ export const register: Register = on => {
             </Text>
           ),
         })
-        const reset = untilReset(l.resetsAt, at)
-        if (reset) {
-          segments.push({ key: `${l.kind}-reset`, text: ` ${reset}`, drop: 5, back: RESET_BACK, requires: l.kind, node: <Text key={`${l.kind}-reset`} dimColor> {reset}</Text> })
-        }
+        const [reset, key] = [untilReset(l.resetsAt, at), `${l.kind}-reset`]
+        if (reset) segments.push({ key, text: ` ${reset}`, drop: 5, back: RESET_BACK, requires: l.kind, node: <Text key={key} dimColor> {reset}</Text> })
       }
       if (u.usd !== undefined) {
         const usd = `$${u.usd.toFixed(2)}`
@@ -784,11 +777,14 @@ export const register: Register = on => {
 
   // Le panneau des lots (L401) : lecture seule, l'arbre des lots non clos de chaque projet du dossier (lead tour --json).
   on('ui.render', { component: 'Pane', requestId: LOTS_PANE }, async ($, e) => {
-    const [board, failed, readAt, at, folds, views, notice, deliveries, typical, latest, bench, runsNow] = await Promise.all([read($, lotsBoard), read($, lotsFailed), read($, lotsAt), read($, now), read($, lotsFolds), read($, lotsViews), read($, lotsNotice), read($, lotsDeliveries), read($, lotsTypical), read($, lotsLast), read($, banc), read($, shownRuns)])
+    const [board, failed, readAt, at, folds, views, notice, deliveries, typical, latest, bench, runsNow] = await Promise.all([
+      read($, lotsBoard), read($, lotsFailed), read($, lotsAt), read($, now), read($, lotsFolds), read($, lotsViews), read($, lotsNotice),
+      read($, lotsDeliveries), read($, lotsTypical), read($, lotsLast), read($, banc), read($, shownRuns),
+    ])
     const table = $.ui.resolve(e)
     const { Box, Text, Button } = table
     // les surfaces sans région Client (mobile, éditeur) dessinent les lots sans les réordonner
-    const Client: ElementConstructor<ClientProps> | undefined = e.surface === 'terminal' || e.surface === 'desktop' ? (table as { Client: ElementConstructor<ClientProps> }).Client : undefined
+    const Client = clientOf(table, e.surface)
     const columns = Math.max(20, e.props.bodyColumns)
     const header = (
       <Text key="header" wrap="truncate-end">
@@ -821,14 +817,12 @@ export const register: Register = on => {
     // les 5 derniers passages du banc de cadence 2 (Task 16), sous les livraisons, et le passage en cours avant eux ; rien sans historique
     // L716 : la ligne du passage en cours est dans la bande, qui ne cède pas sa place ; le panneau garde l'historique
     const benchDetail = bench && bench.length > 0 ? bancDetail(bench) : []
-    const benchLines: { text: string; color?: ThemeKey; bold?: boolean }[] = [
-      ...(benchDetail.length > 0 ? [{ text: `Banc : ${Math.min(5, bench!.length)} derniers passages`, bold: true }, ...benchDetail.map(l => ({ text: l, ...(l.includes('✗') ? { color: 'error' as const } : {}) }))] : []),
-    ]
+    const { lines: benchLines, folded: benchFolded } = benchOf(benchDetail, bench?.length ?? 0)
 
     // le partage de la hauteur (L712) : l'arbre des lots d'abord ; tant qu'il n'a pas de quoi montrer ses projets en cours, le banc, les livraisons, les dépenses puis les décisions
     // se replient en une ligne, puis cèdent cette ligne, dans cet ordre
     // L687 : les lots que joue un run vivant de cadence run (le dossier de son dépôt fait le projet, comme pour une vague)
-    const runLots = runsNow.filter(r => isRunLive(r) && r.lot).map(r => ({ project: r.repo.split('/').filter(Boolean).pop() ?? '', lot: r.lot!, state: r.role === 'attente' ? 'quota' : 'en-cours' }))
+    const runLots = runLotsOf(runsNow)
     const panelInput = board && !board.outdated ? { rows: board.rows, columns, folds, views, runs: runLots } : undefined
     const treeNeed = panelInput ? besoinArbre(panelInput, bodyRows) : 1
     const tailles = { decisions: decisions.lines.length, depenses: spend.lines.length, livraisons: shipped.lines.length, banc: benchLines.length }
@@ -845,8 +839,7 @@ export const register: Register = on => {
     const rouges = deliveryRows.filter(r => r.status === 'rouge').length
     const decisionLines = lignesDuBloc(decisions.lines, decisions.lines[0], share.decisions)
     const spendLines = lignesDuBloc(spend.lines, spend.lines.find(l => l.tone === 'warning') ?? spend.lines[0], share.depenses)
-    const shippedLines = lignesDuBloc(shipped.lines, shipped.lines[0] && (rouges > 0 ? { text: ellipsize(`${shipped.lines[0].text} · ✖ ${rouges} rouge${rouges > 1 ? 's' : ''}`, columns), tone: 'error' as const } : shipped.lines[0]), share.livraisons)
-    const benchFolded = benchDetail[0] !== undefined ? { text: `Banc : ${benchDetail[0]}`, bold: true, ...(benchDetail[0].includes('✗') ? { color: 'error' as const } : {}) } : undefined
+    const shippedLines = lignesDuBloc(shipped.lines, shippedFolded(shipped.lines[0], rouges, columns), share.livraisons)
     const benchShown = lignesDuBloc(benchLines, benchFolded, share.banc)
 
     const decisionBlock = decisionLines.length > 0 && (

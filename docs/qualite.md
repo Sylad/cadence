@@ -8,7 +8,7 @@ to apply to any project (each project does it in a lot of its own).
 
 | Tool | Question it answers | What it measures | Starting threshold |
 |---|---|---|---|
-| [ESLint](https://eslint.org) + [typescript-eslint](https://typescript-eslint.io) | Is this unit too big or too tangled to read? | `max-lines` (file), `max-lines-per-function`, `max-depth`, `max-params`, `complexity` (cyclomatic), `max-len` (code lines; strings, templates, URLs, regexes and comments excluded) | 400 lines per file, 80 per function, depth 4, 5 parameters, complexity 15, 160 columns |
+| [ESLint](https://eslint.org) + [typescript-eslint](https://typescript-eslint.io) | Is this unit too big or too tangled to read? | `max-lines` (file), `max-lines-per-function`, `max-depth`, `max-params`, `complexity` (cyclomatic), `cadence/max-len` (code length of a line: a string, template, regex or JSX text counts as its 2 delimiters, a comment as nothing, the rest of the line counts; one finding per column over the limit, so a long line that grows turns the ratchet red) | 400 lines per file, 80 per function, depth 4, 5 parameters, complexity 15, 160 columns |
 | [eslint-plugin-sonarjs](https://github.com/SonarSource/SonarJS) | Is it hard to *follow*? | `sonarjs/cognitive-complexity` (nesting weighs more than a flat `switch`) | 15 |
 | [knip](https://knip.dev) | Is something there that nobody uses? | unused files, exports, types, dependencies and binaries | none: any finding counts |
 | [jscpd](https://github.com/kucherenko/jscpd) | Was this block copied? | duplicated blocks across files | 8 lines and 70 tokens |

@@ -694,3 +694,24 @@ les couper changerait le texte ou demanderait une concaténation, ce qui n'est p
 **Preuve.** `node scripts/qualite.mjs --contre main` : « rien n'empire (827 mesures sous la ligne de base) ».
 `npx tsc --noEmit` vert. Les tests du cliquet et des lots de config (`test/qualite*`, `test/lot-de-config*`, `test/probe-L613*`,
 `test/analyse-*l801*`) passent avec la nouvelle config, et la porte joue la suite complète.
+
+**Correction après revue (L1039/t1, L1039/t2).** La revue a montré deux trous : `ignoreStrings` ignore la ligne
+**entière** dès qu'elle contient une chaîne (236 colonnes de code autour d'un `'-'` passaient), et le cliquet comptait
+les lignes longues d'un fichier sans leur longueur (une ligne figée passée de 332 à 372 colonnes restait verte).
+Le `max-len` d'ESLint est remplacé par une règle locale, `cadence/max-len`, écrite dans `eslint.config.mjs` (sous la garde
+des fichiers de config) : une chaîne, un gabarit, une regex ou un texte JSX compte pour ses 2 délimiteurs sur chaque ligne
+qu'il touche, un commentaire pour 0, tout le reste compte. Elle émet un message par colonne au-delà de 160 : la clé
+`eslint|fichier|cadence/max-len`, qui compte les messages, est l'excès de colonnes du fichier, et toute ligne longue qui
+s'allonge la fait monter. `scripts/qualite.mjs` (une entrée `MESURE`, que proposait la revue) n'est pas touché : c'est du
+code, qu'un lot `config: true` ne peut pas changer. Le prix : `npx eslint` à la main affiche une ligne par colonne de trop.
+
+| Mesure | Avec `ignoreStrings` | Avec `cadence/max-len` |
+|---|---|---|
+| lignes de code de plus de 160 colonnes figées : `src/` / `v2/src` / `scripts/` / `plugins/` | 126 / 106 / 29 / 22 (283) | 245 / 222 / 72 / 55 (594) |
+| fichiers (clés `…\|max-len` dans la base) | 117 | 167 |
+| colonnes de trop figées (somme des clés) | — | 22 760 |
+| clés de `qualite-baseline.json` | 827 | 927 |
+| `node scripts/qualite.mjs --contre main` | 20,8 s | 19,8 s |
+
+Tests : `test/qualite-longueur-l1039.test.ts` (la règle sous la vraie config : 236 colonnes avec `'-'` signalées, longues
+chaînes, gabarits, regex et commentaires tolérés, 332 → 372 colonnes rouge au cliquet).

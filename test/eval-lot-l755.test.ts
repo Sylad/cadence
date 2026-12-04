@@ -3,8 +3,8 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileS
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { casesFor, evalCommand, pathsOf, readEvalEntries, readEvalRecords, runLotEvals } from '../src/lot-evals.js';
-import { validateConfig } from '../src/config-set.js';
-import { RafError } from '../src/plan.js';
+import { validateConfig } from '../src/config/config-set.js';
+import { RafError } from '../src/plan/plan.js';
 import { git } from './session-harness.js';
 import { cleanupTempDirs, gitRepo, tempDir } from './helpers.js';
 
@@ -39,7 +39,7 @@ describe('la clé evals du dépôt cadence', () => {
   });
 
   it('un lot de code seul ne rejoue rien', () => {
-    expect(casesFor(entries, ['src/deliver.ts', 'test/deliver.test.ts'])).toEqual([]);
+    expect(casesFor(entries, ['src/deliver/deliver.ts', 'test/deliver.test.ts'])).toEqual([]);
   });
 
   it('changer la question ou un grader d\'un cas rejoue ce cas (son dossier compte d\'office)', () => {

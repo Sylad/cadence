@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { REPO_LOCK } from '../src/porte/lock.js';
-import { sharedStateDir } from '../src/state.js';
+import { sharedStateDir } from '../src/session/state.js';
 import { gitRepo, tempDir } from './helpers.js';
 
 // L525 — `deliver` et `raf move` pendant une tâche locale du lead (L519) : le refus nomme la tâche locale (heldRefusal), pas une vague « état illisible ».

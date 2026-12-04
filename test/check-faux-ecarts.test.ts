@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { audit } from '../src/audit.js';
-import { readPlanConfig } from '../src/plan-config.js';
-import { Plan } from '../src/plan.js';
+import { audit } from '../src/plan/audit.js';
+import { readPlanConfig } from '../src/plan/plan-config.js';
+import { Plan } from '../src/plan/plan.js';
 import { commit, gitRepo } from './helpers.js';
 
 const CONFIG = (fields: string) => `plan:

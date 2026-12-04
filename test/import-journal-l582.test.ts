@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'n
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { run } from '../src/cli.js';
-import { missingEvents, type JournalFormat } from '../src/plan-journal.js';
+import { missingEvents, type JournalFormat } from '../src/plan/plan-journal.js';
 import { gitRepo } from './helpers.js';
 
 // L582 (M10, §152) — `plan.journal` : le format du journal d'événements de l'autre outil, que `raf import --to-config` réécrit avec le plan.

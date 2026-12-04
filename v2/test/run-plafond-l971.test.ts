@@ -7,7 +7,7 @@ import { executerRun, repondreRun, type Etat } from '../src/run/run.js';
 import { modeleDeDepart, runsDuLot, type Revue, type RunDuLot } from '../src/run/escalade.js';
 import { coutDuLot, plafondDuDepot } from '../../scripts/plafond-escalade.mjs';
 import { etatListe } from '../src/run/clore.js';
-import { escaladeDesRuns, escaladeLines } from '../../src/perf-escalade.js';
+import { escaladeDesRuns, escaladeLines } from '../../src/perf/perf-escalade.js';
 import { commite, depot, fauxClaude, git, io } from './run-outils.js';
 import { dossierTemp } from './temp.js';
 

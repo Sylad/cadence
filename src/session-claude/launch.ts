@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { homedir, tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { parse } from 'yaml';
-import { RafError } from '../plan.js';
+import { RafError } from '../plan/plan.js';
 import { sandboxEnv } from './sandbox.js';
 import { SlotAbandoned } from '../registre/registry.js';
 import { TEST_WORKERS_ENV } from '../porte/workers.js';
@@ -147,7 +147,9 @@ function effortArgs(spec: StepSpec): string[] {
 const NO_BACKGROUND_ENV = { CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1' };
 
 /** Coupe la couche Vulkan de Mesa `device_select`, qui ouvre l'affichage (WSLg) au lancement du GPU de Chromium : sur mini-blue, les captures Playwright
- * expiraient tant que l'affichage ne répondait pas (docs/mesures/captures-playwright-2026-12-02.md ; même valeur que ENV_NAVIGATEUR de v2/src/bench/bras.ts). */
+ * expiraient tant que l'affichage ne répondait pas (docs/mesures/captures-playwright-2026-12-02.md ; même valeur que
+ * ENV_NAVIGATEUR de v2/src/bench/bras.ts).
+ */
 const NAVIGATEUR_ENV = { NODEVICE_SELECT: '1' };
 
 /** Dossier de Claude Code de l'utilisateur : `CLAUDE_CONFIG_DIR`, sinon `~/.claude` (le `HOME` de l'environnement donné : les tests en simulent un). */
@@ -155,12 +157,18 @@ export function claudeConfigDir(env: Record<string, string | undefined> = proces
   return env.CLAUDE_CONFIG_DIR || join(env.HOME || homedir(), '.claude');
 }
 
-/** Les fichiers de réglages dont les plugins activés comptent pour une session lancée dans `cwd` : celui de l'utilisateur (`claudeHome`, s'il est connu), ceux du projet et du dossier. */
+/**
+ * Les fichiers de réglages dont les plugins activés comptent pour une session lancée dans `cwd` : celui de
+ * l'utilisateur (`claudeHome`, s'il est connu), ceux du projet et du dossier.
+ */
 export function settingsFiles(claudeHome: string | undefined, cwd: string): string[] {
   return [...(claudeHome ? [join(claudeHome, 'settings.json')] : []), join(cwd, '.claude', 'settings.json'), join(cwd, '.claude', 'settings.local.json')];
 }
 
-/** Identifiants des plugins activés (`enabledPlugins: { "<id>": true }`) dans l'un des fichiers de réglages donnés ; un fichier absent ou illisible ne compte pas. */
+/**
+ * Identifiants des plugins activés (`enabledPlugins: { "<id>": true }`) dans l'un des fichiers de réglages donnés ; un
+ * fichier absent ou illisible ne compte pas.
+ */
 export function enabledPlugins(files: string[]): string[] {
   const ids = new Set<string>();
   for (const file of files) {
@@ -182,12 +190,13 @@ export function enabledPlugins(files: string[]): string[] {
 export const BOUNDS_HOOK = { matcher: 'Write|Edit|MultiEdit', hooks: [{ type: 'command', command: 'command -v cadence >/dev/null 2>&1 && cadence claude-hook bornes || true' }] };
 
 /**
- * `--settings` d'une session : un JSON qui ne porte que les plugins de l'utilisateur et du projet à `false` et, pour une étape qui écrit
- * les fichiers du lot, le hook de bornes (`BOUNDS_HOOK`). Un plugin désactivé n'enregistre
- * ni ses hooks (celui de démarrage de superpowers injecte 3,4 ko) ni ses skills : le contexte qu'une session, qui n'en appelle aucun, ne paie plus
- * (mesure : `docs/mesures/contexte-session-2026-10-28.md`). Rien d'autre n'est touché ni relayé : les réglages de l'utilisateur et du projet
- * s'appliquent avec leur précédence normale (`--settings` l'emporte sur un projet qui active le plugin, vérifié), ses hooks compris.
- * En argument, pas dans un fichier : des identifiants seulement (`nom@marketplace`, aucun secret), 1 000 plugins pèsent 50 ko sous la limite d'un argument Linux (128 ko).
+ * `--settings` d'une session : un JSON qui ne porte que les plugins de l'utilisateur et du projet à `false` et, pour
+ * une étape qui écrit les fichiers du lot, le hook de bornes (`BOUNDS_HOOK`). Un plugin désactivé n'enregistre ni ses
+ * hooks (celui de démarrage de superpowers injecte 3,4 ko) ni ses skills : le contexte qu'une session, qui n'en appelle
+ * aucun, ne paie plus (mesure : `docs/mesures/contexte-session-2026-10-28.md`). Rien d'autre n'est touché ni relayé :
+ * les réglages de l'utilisateur et du projet s'appliquent avec leur précédence normale (`--settings` l'emporte sur un
+ * projet qui active le plugin, vérifié), ses hooks compris. En argument, pas dans un fichier : des identifiants
+ * seulement (`nom@marketplace`, aucun secret), 1 000 plugins pèsent 50 ko sous la limite d'un argument Linux (128 ko).
  */
 const settingsArgs = (spec: StepSpec): string[] => {
   const settings: Record<string, unknown> = {};
@@ -196,7 +205,11 @@ const settingsArgs = (spec: StepSpec): string[] => {
   return Object.keys(settings).length ? ['--settings', JSON.stringify(settings)] : [];
 };
 
-/** Le corps commun d'une session `claude -p` et de sa relance : prompt, schéma, modèle, effort, agent restreint, puis (après `session`) mode de permission, dossiers, plugins désactivés, interdits et MCP. `session` : `--session-id <id>` ou `--resume <id>`. */
+/**
+ * Le corps commun d'une session `claude -p` et de sa relance : prompt, schéma, modèle, effort, agent restreint, puis
+ * (après `session`) mode de permission, dossiers, plugins désactivés, interdits et MCP. `session` : `--session-id <id>`
+ * ou `--resume <id>`.
+ */
 function claudeArgs(spec: StepSpec, agents: Record<string, AgentDef>, prompt: string, session: ['--session-id' | '--resume', string]): string[] {
   const args = ['-p', prompt, '--output-format', 'json', '--json-schema', JSON.stringify(spec.schema), '--model', spec.model, ...effortArgs(spec)];
   if (spec.agent) {
@@ -250,7 +263,10 @@ export function readAgents(dir: string): Record<string, AgentDef> {
   return out;
 }
 
-/** Une session coupée (signal, sortie vide) que `runSession` a relancée en session neuve : son identifiant (ses jetons sont à compter), la cause, sa sortie d'erreur. */
+/**
+ * Une session coupée (signal, sortie vide) que `runSession` a relancée en session neuve : son identifiant (ses jetons
+ * sont à compter), la cause, sa sortie d'erreur.
+ */
 interface Relaunched {
   sessionId: string;
   cause: string;
@@ -262,7 +278,11 @@ type SessionOutcome =
   | { kind: 'quota'; message: string; result?: SessionResult; tokens?: Tokens; sessionId?: string; firstStdout?: string; relaunched?: Relaunched }
   | { kind: 'failed'; cause: string; stdout: string; stderr: string; tokens?: Tokens; sessionId?: string; firstStdout?: string; relaunched?: Relaunched; /** Vrai quand la session a été coupée (signal, sortie vide), y compris après sa relance : ni un quota, ni un échec ordinaire. */ cut?: boolean };
 
-/** Étapes relancées à neuf après une coupure : celles en lecture seule, et `ref`, qui n'écrit que sa lecture (`lectures/a.json` ou `b.json`, le troisième regard n'écrit rien), que le programme valide ensuite (une étape d'écriture ordinaire a pu laisser un travail à moitié fait). */
+/**
+ * Étapes relancées à neuf après une coupure : celles en lecture seule, et `ref`, qui n'écrit que sa lecture
+ * (`lectures/a.json` ou `b.json`, le troisième regard n'écrit rien), que le programme valide ensuite (une étape
+ * d'écriture ordinaire a pu laisser un travail à moitié fait).
+ */
 const READ_ONLY: ReadonlySet<StepSpec['kind']> = new Set(['review', 'review-small', 'ux', 'precheck', 'maquette', 'fiche', 'ref']);
 
 /** Session tuée par un signal (code 128 + n : 143 SIGTERM, 137 SIGKILL…) sans rien écrire : la coupure, ni un quota (un message) ni un échec (une sortie). */
@@ -277,11 +297,12 @@ export const buildRetryArgs = (spec: StepSpec, sessionId: string, agents: Record
 /**
  * Lance une session et range son issue : ok, quota atteint, ou échec nommé (jamais de nouvel essai ici), à une
  * exception près : une session réussie qui finit en texte sans `structured_output` est relancée UNE fois, par
- * `--resume` de la même session, pour qu'elle rende son rapport au format demandé. Les jetons de la relance
- * s'ajoutent à ceux de la session ; toujours rien après elle, c'est l'échec habituel.
- * Seconde exception : une étape en lecture coupée par un signal sans rien écrire (code 143, sortie vide) est
- * relancée UNE fois à l'identique en session NEUVE (autre `--session-id`, jamais `--resume` : la coupée n'a rien à reprendre) ;
- * coupée de nouveau, elle rend un échec marqué `cut`. `onRelaunch` reçoit l'identifiant de la session neuve juste avant son lancement. Le quota, le délai et un code ordinaire ne sont jamais relancés.
+ * `--resume` de la même session, pour qu'elle rende son rapport au format demandé. Les jetons de la relance s'ajoutent
+ * à ceux de la session ; toujours rien après elle, c'est l'échec habituel. Seconde exception : une étape en lecture
+ * coupée par un signal sans rien écrire (code 143, sortie vide) est relancée UNE fois à l'identique en session NEUVE
+ * (autre `--session-id`, jamais `--resume` : la coupée n'a rien à reprendre) ; coupée de nouveau, elle rend un échec
+ * marqué `cut`. `onRelaunch` reçoit l'identifiant de la session neuve juste avant son lancement. Le quota, le délai et
+ * un code ordinaire ne sont jamais relancés.
  */
 export async function runSession(
   spec: StepSpec,
@@ -359,7 +380,10 @@ function promptOnStdin(args: string[], local: boolean | undefined): { args: stri
 /** Plus gros prompt gardé en `$1` de `claude-local` : sous MAX_ARG_STRLEN (128 Kio) avec de la marge. */
 const LOCAL_PROMPT_MAX_BYTES = 100_000;
 
-/** Brief d'une étape `claude-local` trop gros pour `$1` : écrit dans un fichier du dossier temporaire de la session, remplacé en `$1` par la consigne de le lire. */
+/**
+ * Brief d'une étape `claude-local` trop gros pour `$1` : écrit dans un fichier du dossier temporaire de la session,
+ * remplacé en `$1` par la consigne de le lire.
+ */
 function localBriefFile(args: string[], tmp: string | undefined): { args: string[]; dir?: string } {
   if (Buffer.byteLength(args[0] ?? '') <= LOCAL_PROMPT_MAX_BYTES) return { args };
   const dir = mkdtempSync(join(tmp || tmpdir(), 'cadence-brief-'));

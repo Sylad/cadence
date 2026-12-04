@@ -3,9 +3,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse, stringify } from 'yaml';
 import { run } from '../src/cli.js';
-import { parseEntry, newsIssues } from '../src/news.js';
+import { parseEntry, newsIssues } from '../src/news/news.js';
 import { ficheHypotheses } from '../src/spec.js';
-import type { Lot } from '../src/plan.js';
+import type { Lot } from '../src/plan/plan.js';
 import { gitRepo } from './helpers.js';
 import { EXEMPLE } from './spec-helpers.js';
 

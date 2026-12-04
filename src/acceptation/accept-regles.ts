@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { join, posix } from 'node:path';
 import { parse } from 'yaml';
-import { citedRefs } from '../link.js';
-import type { Ref } from '../plan.js';
+import { citedRefs } from '../plan/link.js';
+import type { Ref } from '../plan/plan.js';
 import { listAcceptations, parseAcceptation, type Acceptation } from './accept.js';
 
 // Les règles dont un lot doit les tests sur une fiche partagée par plusieurs lots (fiche accept-regles-du-lot, issue #25).
@@ -73,8 +73,9 @@ function commitsDuLot(j: Omit<Jugement, 'path'>, refsOf: Partage['refsOf']): str
 }
 
 /**
- * Les règles du lot sur une fiche partagée, sans liste déclarée (R3) : celles qu'ajoutent ou modifient (objet YAML différent, mise en forme indifférente) ses commits.
- * Null (toutes les règles) quand aucun commit du lot ne touche une règle, ou que l'historique est illisible (R5, R6).
+ * Les règles du lot sur une fiche partagée, sans liste déclarée (R3) : celles qu'ajoutent ou modifient (objet YAML
+ * différent, mise en forme indifférente) ses commits. Null (toutes les règles) quand aucun commit du lot ne touche une
+ * règle, ou que l'historique est illisible (R5, R6).
  */
 function reglesDuLot(j: Omit<Jugement, 'path'>, refsOf: Partage['refsOf']): Set<string> | null {
   const touchees = new Set<string>();

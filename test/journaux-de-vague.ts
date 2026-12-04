@@ -1,17 +1,17 @@
 // L854 (retrait des vagues R5) : `cadence perf` et `cadence corrections` ne lisent plus les journaux de vague, mais les états de `cadence run`. Le calcul
 // (computePerf, measure) reste indépendant de la source : ses tests montent leurs lots dans l'ancien format de journal de vague, que ce lecteur de
-// fixtures (l'ancien readJournals de src/corrections.ts, déplacé tel quel) change en journaux de lot. Il n'est lu par aucun code de src/.
+// fixtures (l'ancien readJournals de src/corrections/corrections.ts, déplacé tel quel) change en journaux de lot. Il n'est lu par aucun code de src/.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { isReview, type Journal, type JournalPass, runsOf, type StepUsage } from '../src/corrections.js';
-import { decisionsOf } from '../src/perf-constats.js';
+import { isReview, type Journal, type JournalPass, runsOf, type StepUsage } from '../src/corrections/corrections.js';
+import { decisionsOf } from '../src/perf/perf-constats.js';
 import { run } from '../src/cli.js';
 import { type Io, parseCli } from '../src/cli/context.js';
 import { correctionsOf, perf } from '../src/cli/stats-commands.js';
 import { toDay } from '../src/dates.js';
-import { perfOfJournals } from '../src/perf-read.js';
-import { RafError } from '../src/plan.js';
+import { perfOfJournals } from '../src/perf/perf-read.js';
+import { RafError } from '../src/plan/plan.js';
 import { LOCAL_PRECHECK_UNREADABLE, PRECHECK_UNREADABLE } from './etat-de-vague.js';
 
 interface RawStep {

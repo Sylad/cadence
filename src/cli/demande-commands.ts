@@ -7,8 +7,8 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { OPTIONS_RAF } from '../../scripts/options-raf.mjs';
 import { isDay } from '../dates.js';
-import { RafError } from '../plan.js';
-import { deferPlanWrite, type Holder, type PendingWrite, readPending } from '../repo-held.js';
+import { RafError } from '../plan/plan.js';
+import { deferPlanWrite, type Holder, type PendingWrite, readPending } from '../repo/repo-held.js';
 import type { EarlyCtx } from './context.js';
 
 const DEMANDES = join('.cadence', 'demandes');

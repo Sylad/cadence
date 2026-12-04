@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { run } from '../src/cli.js';
-import { workflowsCI } from '../src/release-ci.js';
+import { workflowsCI } from '../src/release/release-ci.js';
 import { cleanupTempDirs, commit, gitRepo, tempDir } from './helpers.js';
 
 // L698 (D-14, erreur 2 du relevé du 10-11, suite de L696) : 7 des 10 versions cassées l'ont été dans la CI de publication (publish.yml),

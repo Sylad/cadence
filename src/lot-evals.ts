@@ -5,11 +5,11 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { docSyncSet } from './docsync.js';
+import { docSyncSet } from './docsync/docsync.js';
 import { changedFiles, git, tryGit } from './git.js';
-import { RafError } from './plan.js';
-import { sharedStateDir } from './state.js';
-import { isObject, list, readYamlKey } from './yaml-keys.js';
+import { RafError } from './plan/plan.js';
+import { sharedStateDir } from './session/state.js';
+import { isObject, list, readYamlKey } from './config/yaml-keys.js';
 
 /** Une entrée de la clé `evals` : les cas d'éval du plugin que rejoue un lot dont un fichier correspond à `paths`. */
 interface EvalEntry {
@@ -137,8 +137,9 @@ export function evalRefusal(root: string, entries: EvalEntry[], lotId: string, f
 const EVAL_REPLAY = 'scripts/eval-plugin.mjs';
 
 /**
- * La commande qui rejoue un cas, bras « with » seul (le bras sans plugin ne dit rien d'une régression du plugin et double le coût), trois runs en parallèle :
- * celle de la publication (`npm run eval:plugin`, enveloppée par scripts/eval-plugin.mjs quand le dépôt l'a) quand package.json la déclare, `claude plugin eval .` sinon.
+ * La commande qui rejoue un cas, bras « with » seul (le bras sans plugin ne dit rien d'une régression du plugin et
+ * double le coût), trois runs en parallèle : celle de la publication (`npm run eval:plugin`, enveloppée par
+ * scripts/eval-plugin.mjs quand le dépôt l'a) quand package.json la déclare, `claude plugin eval .` sinon.
  */
 export function evalCommand(root: string, name: string, outDir: string): string[] {
   const pkg = join(root, 'package.json');

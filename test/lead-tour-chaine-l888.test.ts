@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { tourRow } from '../src/lead.js';
+import { tourRow } from '../src/lead/lead.js';
 import { gitRepo } from './helpers.js';
 
 // L888 : ce que `cadence lead tour --json` porte en plus pour la chaîne du panneau cadence (mod cadence-hud) : l'issue de la revue de code et du verdict UX,

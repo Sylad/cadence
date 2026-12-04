@@ -1,8 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { isAbsolute, join, posix } from 'node:path';
 import { parse } from 'yaml';
-import { readPorteConfig } from '../porte-config.js';
-import { isObject } from '../yaml-keys.js';
+import { readPorteConfig } from './porte-config.js';
+import { isObject } from '../config/yaml-keys.js';
 import type { GateTest } from './gate-parts.js';
 
 /** Une commande de test que la CI du dépôt joue et que la porte (`porte.test`, `porte.build`) ne joue pas. */
@@ -21,7 +21,10 @@ const TEST_RUNNER = /^((npm|pnpm|yarn) (run )?test(?![\w-])|(vitest|jest|mocha|p
 const TEST_SCRIPT = /^(npm|pnpm|yarn) run (test|e2e)\S*/;
 /** Les enveloppes d'un lanceur (écran virtuel, délai…), retirées avant la reconnaissance. */
 const WRAPPER = /^(xvfb-run|timeout|time|env|nice)(\s+-\S+)*(\s+\d+[smhd]?)?\s+/;
-/** Une redirection : vers un descripteur (`2>&1`, `>&2`, sans groupe) ou vers un fichier (`>out.log`, `&>`, `<in`), dont le groupe est vide quand la cible est le mot suivant (`> out.log`). */
+/**
+ * Une redirection : vers un descripteur (`2>&1`, `>&2`, sans groupe) ou vers un fichier (`>out.log`, `&>`, `<in`), dont
+ * le groupe est vide quand la cible est le mot suivant (`> out.log`).
+ */
 const REDIRECTION = /^(?:\d*>>?&\d+|(?:&>>?|\d*>>?|\d*<)(\S*))$/;
 
 /**
@@ -41,7 +44,10 @@ function skipConstruct(s: string, i: number): number {
   return i + 1;
 }
 
-/** L'indice juste après le `close` qui ferme ce qui s'ouvre avant `i`, en sautant les constructions `nested` (voir `skipConstruct`) ; la fin de `s` sans fermeture. */
+/**
+ * L'indice juste après le `close` qui ferme ce qui s'ouvre avant `i`, en sautant les constructions `nested` (voir
+ * `skipConstruct`) ; la fin de `s` sans fermeture.
+ */
 function scanUntil(s: string, i: number, close: string, nested: string[]): number {
   while (i < s.length) {
     if (s[i] === close) return i + 1;
@@ -66,7 +72,10 @@ function withoutEnvPrefix(command: string): string {
   return rest;
 }
 
-/** `command` sans ses variables d'environnement de tête, ses enveloppes (`xvfb-run`, `timeout`…) ni `npx`, répétés jusqu'à épuisement (`timeout 60 CI=1 npx vitest`). */
+/**
+ * `command` sans ses variables d'environnement de tête, ses enveloppes (`xvfb-run`, `timeout`…) ni `npx`, répétés
+ * jusqu'à épuisement (`timeout 60 CI=1 npx vitest`).
+ */
 function unwrap(command: string): string {
   let rest = command;
   for (let again = true; again; ) {
@@ -125,7 +134,11 @@ function segments(text: string): string[] {
   return lines.flatMap(splitLine);
 }
 
-/** Les commandes feuilles de `text`, `npm test` / `npm run x` (variables d'environnement et enveloppes devant comprises : `CI=true npm test`) remplacés par le script de package.json de `dir` (suivi à travers les `cd`, que la parenthèse fermante d'un sous-shell annule) quand il existe. */
+/**
+ * Les commandes feuilles de `text`, `npm test` / `npm run x` (variables d'environnement et enveloppes devant comprises
+ * : `CI=true npm test`) remplacés par le script de package.json de `dir` (suivi à travers les `cd`, que la parenthèse
+ * fermante d'un sous-shell annule) quand il existe.
+ */
 function leaves(repo: string, dir: string, text: string, depth = SCRIPT_DEPTH): string[] {
   let cwd = dir;
   const outer: string[] = [];
@@ -149,7 +162,10 @@ function leaves(repo: string, dir: string, text: string, depth = SCRIPT_DEPTH): 
   });
 }
 
-/** Les options de npm qui peuvent suivre le nom du script sans changer ce qu'il joue (`npm test --silent`) ; `--workspace` ou `--prefix` visent un autre package.json et restent hors de la liste. */
+/**
+ * Les options de npm qui peuvent suivre le nom du script sans changer ce qu'il joue (`npm test --silent`) ;
+ * `--workspace` ou `--prefix` visent un autre package.json et restent hors de la liste.
+ */
 const NPM_QUIET_OPTION = '(?:--silent(?:=true)?|--if-present|--quiet|--loglevel=silent|-s|-q)';
 
 /** Les options qui désignent une autre suite ou un autre projet : elles restent dans la clé, avec leur valeur. */
@@ -166,7 +182,11 @@ function withoutRedirections(words: string[]): string[] {
   return kept;
 }
 
-/** La clé de comparaison : sans variables d'environnement, `npx` ni redirections, coupée au premier argument qui commence par `-` (les autres options ne font pas une autre commande), mais gardant les options de `SUITE_OPTION` où qu'elles soient. */
+/**
+ * La clé de comparaison : sans variables d'environnement, `npx` ni redirections, coupée au premier argument qui
+ * commence par `-` (les autres options ne font pas une autre commande), mais gardant les options de `SUITE_OPTION` où
+ * qu'elles soient.
+ */
 function key(command: string): string {
   const rest = unwrap(command);
   const words = withoutRedirections(rest.replace(/^python3?\s+-m\s+pytest\b/, 'pytest').replace(/^mvn(\s+-\S+)*\s+/, 'mvn ').split(/\s+/));
@@ -184,7 +204,10 @@ function key(command: string): string {
 
 const isTest = (command: string): boolean => TEST_RUNNER.test(key(command)) || TEST_SCRIPT.test(key(command));
 
-/** Les commandes `run:` d'un workflow avec leur dossier de travail (étape, sinon défaut du job) ; vide si le fichier ne se lit pas ou n'a pas la forme attendue. */
+/**
+ * Les commandes `run:` d'un workflow avec leur dossier de travail (étape, sinon défaut du job) ; vide si le fichier ne
+ * se lit pas ou n'a pas la forme attendue.
+ */
 function workflowRuns(file: string): { run: string; dir: string }[] {
   let doc: unknown;
   try {

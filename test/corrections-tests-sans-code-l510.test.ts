@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 
-import { renderTestsSansCode, testsSansCode } from '../src/corrections-sans-code.js';
+import { renderTestsSansCode, testsSansCode } from '../src/corrections/corrections-sans-code.js';
 import { tempDir } from './helpers.js';
 import { runVague, runsDeVague } from './journaux-de-vague.js';
 

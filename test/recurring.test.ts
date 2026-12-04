@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { readPlanConfig } from '../src/plan-config.js';
-import { Plan } from '../src/plan.js';
-import { dueLine, dueDays, recurringByDue } from '../src/recurring.js';
-import { schedule } from '../src/schedule.js';
+import { readPlanConfig } from '../src/plan/plan-config.js';
+import { Plan } from '../src/plan/plan.js';
+import { dueLine, dueDays, recurringByDue } from '../src/plan/recurring.js';
+import { schedule } from '../src/plan/schedule.js';
 import { commit, gitRepo, tempDir } from './helpers.js';
 
 function raf(dir: string, today: string, ...argv: string[]) {

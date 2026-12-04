@@ -27,7 +27,7 @@ export const OUTILS_PERMIS = ['analyse'];
 export const DOC_ANALYSE = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'analyse.md');
 const OPTIONS_ANALYSE = new Set(['--help', '-h', '--init']), OPTIONS_ANALYSE_VALEUR = new Set(['--contre', '--outil']);
 
-/** porte.spec.dir (défaut docs/specs, comme src/porte-config.ts) ; une valeur que src/porte-config.ts refuserait garde le défaut. */
+/** porte.spec.dir (défaut docs/specs, comme src/porte/porte-config.ts) ; une valeur que src/porte/porte-config.ts refuserait garde le défaut. */
 function dossierSpecs(o) {
   const d = typeof o.spec?.dir === 'string' ? o.spec.dir.trim().replace(/\/+$/, '') : '';
   return d && !isAbsolute(d) && !d.split(/[\\/]/).includes('..') ? d : 'docs/specs';
@@ -115,12 +115,15 @@ export function consigneAnalyse(repo, demande, lot, declare) {
 }
 
 /** Les interdits de la session : `Bash(cadence:*)` remplacé par chaque outil de cadence sauf ceux d'OUTILS_PERMIS ; `spec` (fiches nommées au
- * brief, `specCheck`) : `cadence spec` permise sauf ses verbes du lead, le reste (`<lot> on|off`, qui écrit le plan) refusé par le hook ; sinon `cadence spec` interdite. */
+ * brief, `specCheck`) : `cadence spec` permise sauf ses verbes du lead, le reste (`<lot> on|off`, qui écrit le plan)
+ * refusé par le hook ; sinon `cadence spec` interdite.
+ */
 export const interditsDuRun = (interdits, { specCheck = false } = {}) => interdits.flatMap((x) => (x === 'Bash(cadence:*)'
   ? [...OUTILS_CADENCE.filter((t) => !OUTILS_PERMIS.includes(t)).map((t) => `Bash(cadence ${t}:*)`),
     ...(specCheck ? SPEC_DU_LEAD.map((v) => `Bash(cadence spec ${v}:*)`) : ['Bash(cadence spec:*)'])] : [x]));
 
-/** Les réglages de la session avec le hook PreToolUse qui refuse tout cadence ou raf hors `cadence analyse` bornée et, avec `specCheck`, `cadence spec check|qa`
+/**
+ * Les réglages de la session avec le hook PreToolUse qui refuse tout cadence ou raf hors `cadence analyse` bornée et, avec `specCheck`, `cadence spec check|qa`
  * (`hooks` : le dossier v2/hooks). */
 export const avecRefusCadence = (reglages, hooks, { specCheck = false } = {}) => ({ ...reglages, hooks: { ...reglages.hooks, PreToolUse: [...(reglages.hooks?.PreToolUse ?? []),
   { matcher: 'Bash', hooks: [{ type: 'command', command: `node "${join(hooks, 'cadence-permise.mjs')}"${specCheck ? ' --spec' : ''}`, timeout: 10 }] }] } });

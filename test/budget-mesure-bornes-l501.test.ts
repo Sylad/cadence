@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { percentile } from '../src/percentile.js';
+import { percentile } from '../src/perf/percentile.js';
 
 describe('percentile — bornes (L501)', () => {
   it('ne mute pas l’entrée', () => {

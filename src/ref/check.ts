@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { RafError } from '../plan.js';
+import { RafError } from '../plan/plan.js';
 
 type Obj = Record<string, unknown>;
 
@@ -10,7 +10,11 @@ const CATEGORIES = ['couleur', 'taille_police', 'espacement', 'rayon', 'opacite'
 const DIRECTIONS = ['de_vers', 'bidirectionnel'];
 const CONSTATS = ['confirme', 'precise', 'contredit'];
 
-/** Le vocabulaire fermé des rôles d'un `texte` et d'un `composant` : le rôle décide de l'identité et de la justesse d'un élément, donc il est écrit ici, une ligne par rôle (repris dans templates/inventaire.json et docs/ref.md). Fermée mais large : celle de la conception (titre, bouton, message_erreur…), celle du corpus et celle d'un écran réel. */
+/**
+ * Le vocabulaire fermé des rôles d'un `texte` et d'un `composant` : le rôle décide de l'identité et de la justesse d'un
+ * élément, donc il est écrit ici, une ligne par rôle (repris dans templates/inventaire.json et docs/ref.md). Fermée
+ * mais large : celle de la conception (titre, bouton, message_erreur…), celle du corpus et celle d'un écran réel.
+ */
 export const ROLES: Record<string, string> = {
   titre: "titre d'un document, d'une page ou d'une section",
   'titre-panneau': "titre d'un panneau ou d'une fenêtre d'interface",

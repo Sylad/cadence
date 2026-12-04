@@ -58,7 +58,7 @@ function controlerScalaires(v, ko) {
 
 /**
  * `valeur` : ce que le YAML donne sous `vitesse:`. Rend null sans la clé, sinon les réglages, défauts compris. Une forme mal formée lève une Error
- * qui commence par `fichier : vitesse` et nomme la clé fautive (la validation de cadence.yaml, src/config-set.ts, lit par ce même code).
+ * qui commence par `fichier : vitesse` et nomme la clé fautive (la validation de cadence.yaml, src/config/config-set.ts, lit par ce même code).
  */
 export function lireVitesse(valeur, fichier) {
   if (valeur == null) return null;
@@ -227,7 +227,7 @@ export const AIDE = 'usage : cadence vitesse [--cdp http://hôte:9222] [--route 
 
 /**
  * Les pages déclarées sous vitesse.pages, sinon les routes du fichier d'attendus QA : `qa.expectations` lu par `lireQa` (readQaSettings de
- * src/qa-keys.ts : rogné, vide vaut absent, hors du dépôt refusé), docs/qa/expectations.md par défaut.
+ * src/config/qa-keys.ts : rogné, vide vaut absent, hors du dépôt refusé), docs/qa/expectations.md par défaut.
  */
 function pagesDe(config, doc, cwd, lireQa) {
   if (config.pages) return config.pages;
@@ -237,7 +237,7 @@ function pagesDe(config, doc, cwd, lireQa) {
 
 /**
  * La configuration de la commande : la clé vitesse: de cadence.yaml, --cdp par-dessus ; les pages déclarées, sinon celles du fichier d'attendus QA.
- * `lireQa` : la lecture de la clé qa: (readQaSettings de src/qa-keys.ts, compilé dans dist/qa-keys.js).
+ * `lireQa` : la lecture de la clé qa: (readQaSettings de src/config/qa-keys.ts, compilé dans dist/config/qa-keys.js).
  */
 export async function preparer(argv, cwd, lireQa) {
   const { values } = parseArgs({ args: argv, options: { cdp: { type: 'string' }, route: { type: 'string' }, json: { type: 'boolean' }, 'sans-garder': { type: 'boolean' } } });
@@ -276,14 +276,14 @@ export async function mesurerTout(p, precedente, mesurer) {
 /**
  * `cadence vitesse` : 0 dans le budget, 1 dépassement ou régression, 3 passe partielle, 2 refus (clé absente ou fausse, aucun Chrome CDP joignable,
  * Chrome sans tête) ou mesure impossible (Chrome perdu pendant la mesure : rien n'est jugé ni gardé) — sans jamais lancer de navigateur.
- * `io.fetch` et `io.WebSocket` remplacent le transport (tests) ; `io.lireQa` la lecture de la clé qa: (à défaut, celle de dist/qa-keys.js) ;
+ * `io.fetch` et `io.WebSocket` remplacent le transport (tests) ; `io.lireQa` la lecture de la clé qa: (à défaut, celle de dist/config/qa-keys.js) ;
  * `io.now` date la mesure.
  */
 export async function main(argv, io) {
   const t = { fetch: io.fetch ?? globalThis.fetch, WebSocket: io.WebSocket ?? globalThis.WebSocket };
   let p, chrome;
   try {
-    const lireQa = io.lireQa ?? (await import('../dist/qa-keys.js')).readQaSettings;
+    const lireQa = io.lireQa ?? (await import('../dist/config/qa-keys.js')).readQaSettings;
     p = await preparer(argv, io.cwd, lireQa);
     chrome = await joindreChrome(p.config.cdp, t);
   } catch (e) {

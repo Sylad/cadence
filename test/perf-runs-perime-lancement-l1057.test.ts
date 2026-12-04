@@ -1,6 +1,6 @@
 // L1057 : un run refusé au lancement pour un environnement périmé (aucune session, 0 $) n'a rien implémenté ; rendu à la porte, il a travaillé.
 import { describe, expect, it } from 'vitest';
-import { runJournals, type ProjectRun } from '../src/perf-runs.js';
+import { runJournals, type ProjectRun } from '../src/perf/perf-runs.js';
 
 const etat = (over: Partial<ProjectRun>): ProjectRun =>
   ({ id: 'r1', repo: '/x/alpha', project: 'alpha', lot: 'L1', etat: 'environnement-perime', debut: '2026-12-04T10:00:00.000Z', fin: '2026-12-04T10:00:01.000Z', ...over });

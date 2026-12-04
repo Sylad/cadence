@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { testDurationMs, timeoutLimits } from '../src/porte/baseline.js';
 import { replayRed } from '../src/porte/workers.js';
 
-import { renderTestsSansCode, testsSansCode } from '../src/corrections-sans-code.js';
+import { renderTestsSansCode, testsSansCode } from '../src/corrections/corrections-sans-code.js';
 
 const T = 'test/a.test.ts > plan';
 

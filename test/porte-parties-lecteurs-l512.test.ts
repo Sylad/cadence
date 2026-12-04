@@ -1,10 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { readPorteConfig } from '../src/porte-config.js';
-import { readVerifyConfig } from '../src/verify-config.js';
+import { readPorteConfig } from '../src/porte/porte-config.js';
+import { readVerifyConfig } from '../src/verify/verify-config.js';
 
-import { verifyGate } from '../src/verify-gate.js';
+import { verifyGate } from '../src/verify/verify-gate.js';
 import { fakeRemote } from './fake-ssh.js';
 import { git } from './session-harness.js';
 import { cleanupTempDirs, gitRepo, tempDir } from './helpers.js';

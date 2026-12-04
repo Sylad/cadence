@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { extractRefs, Plan } from '../src/plan.js';
+import { extractRefs, Plan } from '../src/plan/plan.js';
 import { tempDir } from './helpers.js';
 
 const T = '2026-09-28';

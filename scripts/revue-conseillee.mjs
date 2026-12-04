@@ -1,10 +1,12 @@
-// Revue de code proportionnée à la taille du lot. Mesuré : sur 120 h, les revues ont pris 16 % du quota, toutes sur Opus, même pour un lot
-// de 2 $. Règle : un petit lot — moins de `review.smallLines` lignes de diff NET (ajoutées + retirées, un seul
-// diff de la base du lot à son dernier commit, renommages détectés) hors tests, `changelog.d/` et fichiers du plan, aucun écran (lot visible du plan), aucun
-// fichier compté sous un chemin de `review.fullPaths` — se relit sur Sonnet ; sinon Opus. La formule, sans lecture du plan : src/review-advice.ts lui donne
-// les commits non revus du lot, son écran et les fichiers du plan (planSideAt) ; `cadence lead tour` et la fin de `cadence run` (par `raf commits --revue`)
-// passent par lui seul. Validée avec cadence.yaml (src/config-set.ts). Rien de propre à un dépôt : les chemins sensibles viennent du projet.
-// JavaScript sans dépendance de build, comme scripts/nouveautes-du-run.mjs : src l'importe hors de son rootDir.
+// Revue de code proportionnée à la taille du lot. Mesuré : sur 120 h, les revues ont pris 16 % du quota, toutes sur
+// Opus, même pour un lot de 2 $. Règle : un petit lot — moins de `review.smallLines` lignes de diff NET (ajoutées +
+// retirées, un seul diff de la base du lot à son dernier commit, renommages détectés) hors tests, `changelog.d/` et
+// fichiers du plan, aucun écran (lot visible du plan), aucun fichier compté sous un chemin de `review.fullPaths` — se
+// relit sur Sonnet ; sinon Opus. La formule, sans lecture du plan : src/review/review-advice.ts lui donne les commits
+// non revus du lot, son écran et les fichiers du plan (planSideAt) ; `cadence lead tour` et la fin de `cadence run`
+// (par `raf commits --revue`) passent par lui seul. Validée avec cadence.yaml (src/config/config-set.ts). Rien de
+// propre à un dépôt : les chemins sensibles viennent du projet. JavaScript sans dépendance de build, comme
+// scripts/nouveautes-du-run.mjs : src l'importe hors de son rootDir.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -86,10 +88,11 @@ export function diffNet(repo, commits) {
 }
 
 /**
- * Le modèle conseillé pour relire le travail `commits` (shas, du plus récent au plus ancien) du dépôt `repo` : { modele: 'sonnet' | 'opus', raison, lignes,
- * visible, sensibles }. `visible` : le lot est visible ou a un écran ; `plan` : prédicat des fichiers du plan (src/plan-side.ts planSideAt), hors du compte
- * comme les tests et `changelog.d/`. Un fichier renommé est jugé à son chemin d'arrivée, et sensible si l'un de ses deux chemins est sous `review.fullPaths`.
- * null : git illisible ; une clé `review:` mal formée lève (lireRevue).
+ * Le modèle conseillé pour relire le travail `commits` (shas, du plus récent au plus ancien) du dépôt `repo` : {
+ * modele: 'sonnet' | 'opus', raison, lignes, visible, sensibles }. `visible` : le lot est visible ou a un écran ;
+ * `plan` : prédicat des fichiers du plan (src/plan/plan-side.ts planSideAt), hors du compte comme les tests et
+ * `changelog.d/`. Un fichier renommé est jugé à son chemin d'arrivée, et sensible si l'un de ses deux chemins est sous
+ * `review.fullPaths`. null : git illisible ; une clé `review:` mal formée lève (lireRevue).
  */
 export function revueConseillee(repo, { commits, visible, plan = () => false }) {
   const cfg = lireRevue(yamlDu(repo).review, 'cadence.yaml');

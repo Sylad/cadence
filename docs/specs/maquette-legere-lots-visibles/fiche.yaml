@@ -25,7 +25,7 @@ sujet:
       - "les lots screen: page : leur chaîne spec → maquette → accept → implement → review → ux est inchangée (docs/orchestrate.md, « The spec step of a lot with screen: »)"
       - "les lots spec: true sans écran et la partie back d'une fiche mixte"
       - "la voie express (estimate ≤ 0,1 j, src/orchestrate/express.ts:10) et les lots non visibles : chemin ordinaire inchangé"
-      - "le calcul de « sessions ux par lot visible » dans src/perf.ts : la mesure compte déjà les étapes ux (src/perf.ts:590), aucun changement de formule"
+      - "le calcul de « sessions ux par lot visible » dans src/perf/perf.ts : la mesure compte déjà les étapes ux (src/perf/perf.ts:590), aucun changement de formule"
       - "le schéma de la fiche (cadence spec check inchangé) et le format de l'état d'un lot (aucun champ ajouté)"
 
 cas:
@@ -172,7 +172,7 @@ regles:
     cas: [C5]
     enonce: "La mesure « sessions ux par lot visible » ne change pas de formule : étapes ux et review-small ok sur les lots visibles rendus de la fenêtre ; sans lot visible rendu, la ligne reste vide ; la cible 1,2 s'évalue sur deux fenêtres, depuis la mise en service."
     statut: sourcee
-    source: "src/perf.ts:590 et :741 ; docs/perf.md:34 ; demande du lot L459 : « 1,6 le 30-10, cible 1,2 sur deux fenêtres »"
+    source: "src/perf/perf.ts:590 et :741 ; docs/perf.md:34 ; demande du lot L459 : « 1,6 le 30-10, cible 1,2 sur deux fenêtres »"
     tests:
       - "R8 — 3 sessions ux sur 2 lots visibles = 1,5 (formule inchangée)"
       - "R8 — fenêtre sans lot visible rendu : aucune valeur, pas de division par zéro"

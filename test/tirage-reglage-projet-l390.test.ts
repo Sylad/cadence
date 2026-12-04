@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readPorteConfig } from '../src/porte-config.js';
-import { drawFilter } from '../src/tirage.js';
+import { readPorteConfig } from '../src/porte/porte-config.js';
+import { drawFilter } from '../src/lead/tirage.js';
 import { tempDir } from './helpers.js';
 
 describe('L390 — réglage de tirage par projet (orchestrate.continue)', () => {

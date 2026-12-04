@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { tourBancLines, type StatutBanc } from '../src/bench-tour.js';
+import { tourBancLines, type StatutBanc } from '../src/lead/bench-tour.js';
 import { tempDir } from './helpers.js';
 
 // L730 (D-22) : un banc complet rouge se lit au tour du lead, depuis `cadence2 bench statut` du dépôt qui porte v2.

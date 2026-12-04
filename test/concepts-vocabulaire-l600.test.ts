@@ -34,9 +34,9 @@ describe('L600 — vocabulaire de concepts.md', () => {
 
   it('R4b — les trois graphies existent bien dans le code', () => {
     // L606 : la clé s'écrit dans la lecture native, le champ est déclaré avec le type `Lot`
-    expect(read('src/plan-native.ts')).toContain('docs_ok')
-    expect(read('src/plan-types.ts')).toContain('docsOk')
-    expect(read('src/docs-ok-file.ts')).toContain('docs-ok.yaml')
+    expect(read('src/plan/plan-native.ts')).toContain('docs_ok')
+    expect(read('src/plan/plan-types.ts')).toContain('docsOk')
+    expect(read('src/docsync/docs-ok-file.ts')).toContain('docs-ok.yaml')
   })
 
   it('R5 — les liens de concepts.md se résolvent', () => {

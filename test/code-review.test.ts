@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { Plan } from '../src/plan.js';
+import { Plan } from '../src/plan/plan.js';
 import { commit, gitRepo } from './helpers.js';
 
 async function raf(dir: string, ...argv: string[]) {

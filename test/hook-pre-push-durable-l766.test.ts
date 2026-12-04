@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { OLD_PRE_PUSH_MARK } from '../src/hook.js';
+import { OLD_PRE_PUSH_MARK } from '../src/hook/hook.js';
 import { cleanupTempDirs, gitRepo, tempDir, testPackage } from './helpers.js';
 
 // L766, revue r1, constat 2 : la garde de revue au push ne tournait que là où une vague avait posé un hook pre-push. Sur maritime-atlas

@@ -3,10 +3,10 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { parseDeliverConfig } from '../src/deliver.js';
-import { appendDelivery, sharedStateDir } from '../src/state.js';
+import { parseDeliverConfig } from '../src/deliver/deliver.js';
+import { appendDelivery, sharedStateDir } from '../src/session/state.js';
 import { headSha, upstreamHead, upstreamIsDefaultBranch } from '../src/git.js';
-import { expectedTarget, effectLines } from '../src/verify.js';
+import { expectedTarget, effectLines } from '../src/verify/verify.js';
 import { cleanupTempDirs, commit, gitRepo, tempDir } from './helpers.js';
 
 afterEach(cleanupTempDirs);

@@ -5,11 +5,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { deliveryLots } from '../src/audit.js';
-import { deliver, parseDeliverConfig, type DeliverDeps } from '../src/deliver.js';
+import { deliveryLots } from '../src/plan/audit.js';
+import { deliver, parseDeliverConfig, type DeliverDeps } from '../src/deliver/deliver.js';
 import { headSha } from '../src/git.js';
-import { Plan, type PlanFormat } from '../src/plan.js';
-import { appendDelivery, sharedStateDir } from '../src/state.js';
+import { Plan, type PlanFormat } from '../src/plan/plan.js';
+import { appendDelivery, sharedStateDir } from '../src/session/state.js';
 import { cleanupTempDirs, commit, gitRepo, tempDir } from './helpers.js';
 
 afterEach(cleanupTempDirs);

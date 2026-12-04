@@ -3,10 +3,10 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { staleNoteLines, staleNotes } from '../src/stale-notes.js';
-import { tourRow, tourLine } from '../src/lead.js';
-import type { Lot } from '../src/plan.js';
-import { stateDir, writeNext } from '../src/state.js';
+import { staleNoteLines, staleNotes } from '../src/plan/stale-notes.js';
+import { tourRow, tourLine } from '../src/lead/lead.js';
+import type { Lot } from '../src/plan/plan.js';
+import { stateDir, writeNext } from '../src/session/state.js';
 import { SKILLS_DIR } from '../src/skills.js';
 import { commit, gitRepo } from './helpers.js';
 

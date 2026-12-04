@@ -34,7 +34,10 @@ const REGARD_SCHEMA = {
   additionalProperties: false,
 };
 
-/** Découpe la zone d'un élément (marge comprise, bornée à la page) dans `crops/regard-<numero>.png` ; null quand la page n'est pas rendue ou que la zone est hors d'elle. */
+/**
+ * Découpe la zone d'un élément (marge comprise, bornée à la page) dans `crops/regard-<numero>.png` ; null quand la page
+ * n'est pas rendue ou que la zone est hors d'elle.
+ */
 function decouper(docDir: string, e: Obj, numero: number, pages: Map<number, Raster>): string | null {
   const page = join(docDir, 'pages', `page-${e.source.page}.png`);
   const z = e.source.zone as { x: number; y: number; l: number; h: number } | undefined;
@@ -55,7 +58,10 @@ function decouper(docDir: string, e: Obj, numero: number, pages: Map<number, Ras
   return file;
 }
 
-/** Ce qu'une lecture a écrit d'un élément, sans ce qui renvoie à sa propre numérotation ni à sa confiance : le troisième regard juge ce qui est dit, pas qui le dit. */
+/**
+ * Ce qu'une lecture a écrit d'un élément, sans ce qui renvoie à sa propre numérotation ni à sa confiance : le troisième
+ * regard juge ce qui est dit, pas qui le dit.
+ */
 const POSE = (e: Obj): string => JSON.stringify(Object.fromEntries(Object.entries(e).filter(([k]) => !['id', 'confiance', 'cause', 'ocr', 'usage', 'ecran', 'cible', 'couvre'].includes(k))));
 
 interface RegardOptions extends Omit<SessionRef, 'agent' | 'brief' | 'schema' | 'model' | 'echec'> {
@@ -68,9 +74,10 @@ interface RegardOptions extends Omit<SessionRef, 'agent' | 'brief' | 'schema' | 
 type ResultatRegard = { kind: 'ok'; decisions: (Decision | undefined)[]; tokens: number; session: string; questions: string[] } | { kind: 'quota'; message: string };
 
 /**
- * Le troisième regard : une session de `reference-verifier` qui ne voit que les éléments d'une seule lecture et leur découpe, et dit pour chacun
- * s'il est confirmé ou écarté. Rend une décision par élément (dans l'ordre de `seuls`) ; un verdict sans raison ou inconnu, ou un numéro
- * hors de la liste, vaut une absence de réponse (`undefined`) ; un numéro répété garde son premier verdict. Un silence du troisième regard n'est jamais un `lu`.
+ * Le troisième regard : une session de `reference-verifier` qui ne voit que les éléments d'une seule lecture et leur
+ * découpe, et dit pour chacun s'il est confirmé ou écarté. Rend une décision par élément (dans l'ordre de `seuls`) ; un
+ * verdict sans raison ou inconnu, ou un numéro hors de la liste, vaut une absence de réponse (`undefined`) ; un numéro
+ * répété garde son premier verdict. Un silence du troisième regard n'est jamais un `lu`.
  */
 export async function troisiemeRegard(o: RegardOptions): Promise<ResultatRegard> {
   for (const f of existsSync(join(o.docDir, 'crops')) ? readdirSync(join(o.docDir, 'crops')) : []) if (/^regard-\d+\.png$/.test(f)) rmSync(join(o.docDir, 'crops', f));

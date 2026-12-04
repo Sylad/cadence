@@ -5,16 +5,16 @@ sujet:
   lot: L469
   perimetre:
     modules:
-      - src/deliver.ts            # parseDeliverConfig (clé deliver.blocks), announceDelivered (marquage après la ligne verte)
-      - src/deliver-lots.ts       # sélection des lots cités depuis la livraison précédente
-      - src/plan.ts               # clé de lot delivered: (lecture, conservation, écriture), archives comprises
-      - src/plan-states.ts        # plan.deliveredState (mêmes validations que doneState)
+      - src/deliver/deliver.ts            # parseDeliverConfig (clé deliver.blocks), announceDelivered (marquage après la ligne verte)
+      - src/deliver/deliver-lots.ts       # sélection des lots cités depuis la livraison précédente
+      - src/plan/plan.ts               # clé de lot delivered: (lecture, conservation, écriture), archives comprises
+      - src/plan/plan-states.ts        # plan.deliveredState (mêmes validations que doneState)
       - src/config.ts             # KEYS (src/config.ts:27) : ajout de deliveredState
       - src/cli/deliver-commands.ts   # option --block de cadence deliver
       - src/cli/lot-commands.ts   # raf done : lecture de deliveries.log après la fermeture
-      - src/state.ts              # appendDelivery (3e champ optionnel) ; NOUVEAU lecteur lastDeliveryFor(dir, bloc?) (R22, R33, R34) ; lastDelivery et readDeliveries gardés tels quels (ils lisent deux champs, R30)
-      - src/verify.ts             # cadence verify : la ligne verte qu'il écrit passe par announceDelivered (marquage identique) ; verify.ts:159 (prev) passe à lastDeliveryFor sans bloc (R34)
-      - src/deliver-ci.ts         # planOnlySince (deliver-ci.ts:22, saut de la CI) passe à lastDeliveryFor, avec le bloc de la livraison (R34)
+      - src/session/state.ts              # appendDelivery (3e champ optionnel) ; NOUVEAU lecteur lastDeliveryFor(dir, bloc?) (R22, R33, R34) ; lastDelivery et readDeliveries gardés tels quels (ils lisent deux champs, R30)
+      - src/verify/verify.ts             # cadence verify : la ligne verte qu'il écrit passe par announceDelivered (marquage identique) ; verify.ts:159 (prev) passe à lastDeliveryFor sans bloc (R34)
+      - src/deliver/deliver-ci.ts         # planOnlySince (deliver-ci.ts:22, saut de la CI) passe à lastDeliveryFor, avec le bloc de la livraison (R34)
     endpoints: []
     jobs: []
     commandes:
@@ -24,7 +24,7 @@ sujet:
       - raf show <id>
     cles_lues:
       - "cadence.yaml : plan.deliveredState (nouvelle clé de premier niveau de plan, à ajouter à KEYS, src/config.ts:27)"
-      - "cadence.yaml : deliver.blocks (seule clé ajoutée sous deliver ; lue par parseDeliverConfig, src/deliver.ts:122)"
+      - "cadence.yaml : deliver.blocks (seule clé ajoutée sous deliver ; lue par parseDeliverConfig, src/deliver/deliver.ts:122)"
     hors_perimetre:
       - "aucun journal par bloc : deliveries.log reste un seul fichier, une ligne par livraison verte, avec un 3e champ optionnel (R22, R30)"
       - "raf todo (réouverture) : ne touche pas à delivered: dans ce lot"
@@ -119,13 +119,13 @@ regles:
     cas: [C1]
     enonce: "Pour chaque lot done cité par un commit non « plan seul » de la plage précédente..sha livré, deliver écrit delivered {date, sha} : date = jour de la livraison, sha = sha complet de la ligne verte écrite."
     statut: sourcee
-    source: "titre du lot (« deliver écrit delivered: ») ; étude M7 docs/plan/etude-migration-cadence.md:107 (« delivered: {date, sha} ») ; plage et filtre plan seul : src/deliver-lots.ts:15-23"
+    source: "titre du lot (« deliver écrit delivered: ») ; étude M7 docs/plan/etude-migration-cadence.md:107 (« delivered: {date, sha} ») ; plage et filtre plan seul : src/deliver/deliver-lots.ts:15-23"
     tests: ["R1 — lot done cité dans la plage : delivered {date du jour, sha livré} écrit", "R1 — commit « plan seul » qui cite le lot : lot non marqué"]
   - id: R2
     cas: [C1]
     enonce: "Le plan est relu juste avant le marquage : un lot que le script du projet a fermé pendant la livraison est vu done et marqué, et l'écriture ne défait pas ce que le script a commité."
     statut: sourcee
-    source: "src/deliver.ts:616 (« Relu : le script du projet a pu fermer des lots ou commiter le plan depuis le départ de la livraison »)"
+    source: "src/deliver/deliver.ts:616 (« Relu : le script du projet a pu fermer des lots ou commiter le plan depuis le départ de la livraison »)"
     tests: ["R2 — lot fermé par le script de livraison : marqué livré", "R2 — plan modifié par le script : modification conservée après le marquage"]
   - id: R3
     cas: [C1]
@@ -149,7 +149,7 @@ regles:
     cas: [C1, C2]
     enonce: "Avec plan.deliveredState, un lot dont l'état courant est doneState (ou, sans state:, l'état par défaut de done) passe à deliveredState en recevant delivered: ; un lot dans un autre état done garde son état ; sans plan.deliveredState l'état n'est jamais modifié."
     statut: sourcee
-    source: "décision du lead 03-11 D2 (note du lot) ; étude M7 l.107 (« passe l'état « terminé non livré » (M1) à « livré » ») ; état par défaut : src/plan-states.ts:77-80"
+    source: "décision du lead 03-11 D2 (note du lot) ; étude M7 l.107 (« passe l'état « terminé non livré » (M1) à « livré » ») ; état par défaut : src/plan/plan-states.ts:77-80"
     tests: ["R6 — état termine : passe à livre avec delivered", "R6 — état done autre que doneState : état inchangé, delivered écrit", "R6 — sans deliveredState : état inchangé"]
   - id: R7
     cas: [C1]
@@ -161,37 +161,37 @@ regles:
     cas: [C1]
     enonce: "Avec un plan en lecture seule (tenu par un autre outil) deliver n'écrit rien dans le plan, et n'annonce « livré : » que les lots en cours, comme avant."
     statut: sourcee
-    source: "docs/deliver.md:158 (« read-only plan, only the lots that were in progress when the delivery started ») ; src/deliver-lots.ts:23-24"
+    source: "docs/deliver.md:158 (« read-only plan, only the lots that were in progress when the delivery started ») ; src/deliver/deliver-lots.ts:23-24"
     tests: ["R8 — plan en lecture seule : plan inchangé, annonce identique à celle d'avant"]
   - id: R9
     cas: [C1]
     enonce: Un lot archivé (.cadence/archive/<année>.yaml) est marqué dans son fichier d'archive ; le commit du plan emporte le plan, chaque fichier d'archive modifié et les fichiers produits par plan.onWrite, de sorte que l'arbre reste propre.
     statut: sourcee
-    source: "majeur (1) de la revue de la vague 1605 (note du lot : archive modifiée par markDelivered jamais commitée) ; écriture par fichier d'origine : src/plan.ts:294-317"
+    source: "majeur (1) de la revue de la vague 1605 (note du lot : archive modifiée par markDelivered jamais commitée) ; écriture par fichier d'origine : src/plan/plan.ts:294-317"
     tests: ["R9 — lot archivé : delivered écrit dans le fichier d'année", "R9 — après deliver, git status est propre (plan et archive commités)"]
   - id: R10
     cas: [C1]
     enonce: "Si le plan, une archive à écrire ou un fichier de plan.onWrite était déjà modifié avant le marquage, deliver écrit le marquage mais ne commite pas, et le dit (« plan déjà modifié avant la livraison, non commité : à commiter avec vos modifications »)."
     statut: sourcee
-    source: "src/deliver.ts:636 (même garde que le plan écrit pour un article, L420)"
+    source: "src/deliver/deliver.ts:636 (même garde que le plan écrit pour un article, L420)"
     tests: ["R10 — plan modifié avant la livraison : marquage écrit, pas de commit, message"]
   - id: R11
     cas: [C1]
     enonce: Avec --dry-run, sans livraison précédente, ou avec une livraison précédente égale au sha ou hors de son historique, aucun lot n'est marqué et le plan n'est pas touché.
     statut: sourcee
-    source: "src/deliver-lots.ts:16 (plage vide) ; docs/deliver.md:152 (« --dry-run writes nothing »)"
+    source: "src/deliver/deliver-lots.ts:16 (plage vide) ; docs/deliver.md:152 (« --dry-run writes nothing »)"
     tests: ["R11 — --dry-run : plan inchangé", "R11 — première livraison : aucun lot marqué", "R11 — livraison précédente hors historique : aucun lot marqué"]
   - id: R12
     cas: [C1]
     enonce: "Une erreur d'écriture ou de commit du plan écrit « deliver : lots livrés non marqués : <cause> » sur la sortie d'erreur ; la livraison déjà faite reste verte et le code de sortie 0."
     statut: sourcee
-    source: "src/deliver.ts:611 (« Une erreur ici ne défait pas une livraison déjà faite »)"
+    source: "src/deliver/deliver.ts:611 (« Une erreur ici ne défait pas une livraison déjà faite »)"
     tests: ["R12 — plan non inscriptible : avertissement, ligne verte conservée, code 0"]
   - id: R13
     cas: [C1]
     enonce: La ligne verte que cadence verify inscrit marque les lots comme deliver, depuis la livraison verte précédente, avec le même format de message.
     statut: sourcee
-    source: "src/deliver.ts:596-600 (announceDelivered « partagé par deliver et par cadence verify », L435) ; src/verify.ts:169"
+    source: "src/deliver/deliver.ts:596-600 (announceDelivered « partagé par deliver et par cadence verify », L435) ; src/verify/verify.ts:169"
     tests: ["R13 — cadence verify vert : lots done cités marqués livrés"]
   - id: R14
     cas: [C2]
@@ -227,7 +227,7 @@ regles:
     cas: [C3]
     enonce: "La sélection par bloc ne lit que la plage de la livraison (précédente..sha) : un lot done avant la livraison précédente, même s'il touche le bloc, n'est jamais marqué ; aucun lot de l'historique n'est marqué « livré » avec une date ou un sha de la livraison courante."
     statut: sourcee
-    source: "majeur (4) de la revue de la vague 1605 (note du lot : la fiche doit borner la sélection sans réécrire l'historique) ; src/deliver-lots.ts:16-23"
+    source: "majeur (4) de la revue de la vague 1605 (note du lot : la fiche doit borner la sélection sans réécrire l'historique) ; src/deliver/deliver-lots.ts:16-23"
     tests: ["R19 — lot done ancien touchant le bloc, absent de la plage : non marqué", "R19 — plan de 29 lots done sans delivered, première utilisation de --block : seuls les lots cités par la plage sont marqués"]
   - id: R20
     cas: [C3]
@@ -263,7 +263,7 @@ regles:
     cas: [C4]
     enonce: plan.deliveredState suit les validations de plan.doneState — refusé sans plan.states, refusé si ce n'est pas un nom, refusé si l'état n'est pas déclaré ou n'a pas le statut done ; la clé est ajoutée au périmètre de la lecture des états.
     statut: sourcee
-    source: "décision du lead 03-11, D2 (note du lot) ; src/plan-states.ts:47-48 (nom attendu), :57 (demande plan.states), :65-67 (doneState : état done)"
+    source: "décision du lead 03-11, D2 (note du lot) ; src/plan/plan-states.ts:47-48 (nom attendu), :57 (demande plan.states), :65-67 (doneState : état done)"
     tests: ["R25 — deliveredState sans plan.states : refusé", "R25 — deliveredState non déclaré : refusé", "R25 — deliveredState d'état doing : refusé", "R25 — deliveredState nombre : refusé", "R25 — deliveredState valide : lu"]
   - id: R26
     cas: [C4]
@@ -291,9 +291,9 @@ regles:
     tests: ["R29 — annonce d'avant inchangée", "R29 — ligne « lots marqués livrés » imprimée seulement si un lot est marqué"]
   - id: R30
     cas: [C3]
-    enonce: "Tout lecteur de deliveries.log lit les deux premiers champs et ignore le 3e : lastDelivery (src/state.ts:290), readDeliveries (src/state.ts:298, qui alimente perf.ts:926 et stats) et la lecture de verify/deliver-ci donnent le même résultat sur « jour sha » et sur « jour sha bloc » ; cadence verify écrit « jour sha » après une livraison sans bloc, et « jour sha bloc » (le bloc de la ligne rouge qu'il rattrape) après une livraison rouge --block (R35)."
+    enonce: "Tout lecteur de deliveries.log lit les deux premiers champs et ignore le 3e : lastDelivery (src/session/state.ts:290), readDeliveries (src/session/state.ts:298, qui alimente perf.ts:926 et stats) et la lecture de verify/deliver-ci donnent le même résultat sur « jour sha » et sur « jour sha bloc » ; cadence verify écrit « jour sha » après une livraison sans bloc, et « jour sha bloc » (le bloc de la ligne rouge qu'il rattrape) après une livraison rouge --block (R35)."
     statut: sourcee
-    source: "réponse du lead — décision de Sylvain (03-11) : « vérifie chaque lecteur de deliveries.log dans src/ et ajoute un test qui lit une ligne à 3 champs » ; lecteurs : src/state.ts:290-305 (split sur l'espace, champs 0 et 1), src/perf.ts:926-937, src/verify.ts:119,159, src/deliver-ci.ts:22, src/deliver.ts:384,441,506"
+    source: "réponse du lead — décision de Sylvain (03-11) : « vérifie chaque lecteur de deliveries.log dans src/ et ajoute un test qui lit une ligne à 3 champs » ; lecteurs : src/session/state.ts:290-305 (split sur l'espace, champs 0 et 1), src/perf/perf.ts:926-937, src/verify/verify.ts:119,159, src/deliver/deliver-ci.ts:22, src/deliver/deliver.ts:384,441,506"
     tests: ["R30 — lastDelivery lit le sha d'une ligne à 3 champs", "R30 — readDeliveries lit le jour d'une ligne à 3 champs", "R30 — journal mêlant lignes à 2 et 3 champs : jours et dernier sha corrects", "R30 — cadence verify vert : ligne écrite sans bloc"]
   - id: R31
     cas: [C2]
@@ -315,7 +315,7 @@ regles:
     tests: ["R33 — « j S1 api » puis livraison complète à S2 : le lot web antérieur à S1 est marqué", "R33 — lot api déjà marqué par --block api : non relivré par la livraison complète", "R33 — journal sans ligne de bloc : plage depuis la dernière ligne, comme avant", "R33 — ligne d'un bloc non déclaré : ignorée"]
   - id: R34
     cas: [C1, C3]
-    enonce: "Le nouveau lecteur lastDeliveryFor(dir, bloc?) rend le sha de la dernière ligne verte valant pour le bloc (R22), ou, sans bloc, celui de la ligne de R33 ; lastDelivery (src/state.ts:290) reste « dernière ligne quel que soit le bloc » et n'a plus d'appelant de plage. Les cinq appelants qui lisent la ligne précédente passent au nouveau lecteur, avec le bloc de la livraison : la garde des lots non livrés (deliver.ts:384, bloquante), deliveredIds du journal des étapes (deliver.ts:441), prev de l'annonce (deliver.ts:506), prev de cadence verify (verify.ts:159, sans bloc) et planOnlySince (deliver-ci.ts:22, saut de la CI). Sans deliver.blocks ni ligne de bloc, ils rendent le même sha qu'avant."
+    enonce: "Le nouveau lecteur lastDeliveryFor(dir, bloc?) rend le sha de la dernière ligne verte valant pour le bloc (R22), ou, sans bloc, celui de la ligne de R33 ; lastDelivery (src/session/state.ts:290) reste « dernière ligne quel que soit le bloc » et n'a plus d'appelant de plage. Les cinq appelants qui lisent la ligne précédente passent au nouveau lecteur, avec le bloc de la livraison : la garde des lots non livrés (deliver.ts:384, bloquante), deliveredIds du journal des étapes (deliver.ts:441), prev de l'annonce (deliver.ts:506), prev de cadence verify (verify.ts:159, sans bloc) et planOnlySince (deliver-ci.ts:22, saut de la CI). Sans deliver.blocks ni ligne de bloc, ils rendent le même sha qu'avant."
     statut: hypothese
     si_faux: "Si ces appelants gardaient la dernière ligne quel que soit le bloc, --block web après --block api partirait du sha d'api : la garde ne nommerait pas les lots web non livrés et la CI serait sautée sur une plage trop courte ; seul le point de départ de la plage change."
     tests: ["R34 — garde deliver.ts:384 : --block web après --block api nomme les lots non livrés depuis la ligne valant pour web", "R34 — planOnlySince --block web après --block api : part de la ligne valant pour web, la CI n'est pas sautée si un commit non plan seul s'y trouve", "R34 — planOnlySince sans bloc : plus ancienne des dernières lignes (R33)", "R34 — prev de l'annonce et deliveredIds suivent la même ligne", "R34 — journal sans bloc : les cinq appelants rendent le même sha qu'avant"]

@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { renderTestsSansCode, testsSansCode } from '../src/corrections-sans-code.js';
-import { runsOf } from '../src/corrections.js';
-import { runJournals, type ProjectRun } from '../src/perf-runs.js';
+import { renderTestsSansCode, testsSansCode } from '../src/corrections/corrections-sans-code.js';
+import { runsOf } from '../src/corrections/corrections.js';
+import { runJournals, type ProjectRun } from '../src/perf/perf-runs.js';
 import { CAUSES, commitLu, compter, passesDesEtats, rendre } from '../scripts/passes-sans-commit.mjs';
 
 // L1019 : avant, chaque passe « porte rouge » d'un cadence run comptait « sans commit » (commits toujours vides) : 121 sur 121 le 02-12.

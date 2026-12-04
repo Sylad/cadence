@@ -1,10 +1,12 @@
-// La seule lecture des fichiers dérivés du plan qu'un projet déclare dans cadence.yaml (`plan.onWrite`, `plan.generated`, `plan.regenerate`) et le seul
-// lanceur des commandes qui les régénèrent, pour raf et cadence deliver (src/config-onwrite.ts, src/plan-side.ts, src/plan-derived.ts) comme pour cadence run
-// (v2/src/run/derives.ts : intégration malgré un dérivé modifié dans l'arbre principal, commit d'un `raf start` laissé non commité). Un seul module, car une règle
-// de chemin corrigée d'un seul côté ferait diverger raf et cadence run. JavaScript, comme scripts/cle-porte.mjs : v2 l'importe hors de son rootDir (budget
-// de lignes de v2/src, R29), sa déclaration est derives-du-plan.d.mts.
-// Un fichier de `plan.files` (un journal) n'est pas un dérivé pour cadence run — aucune commande ne le reproduit, le remettre au commit
-// effacerait les ajouts non commités du lead. Seuls les fichiers que produit une commande (`plan.onWrite.files`, `plan.generated`) le sont.
+// La seule lecture des fichiers dérivés du plan qu'un projet déclare dans cadence.yaml (`plan.onWrite`,
+// `plan.generated`, `plan.regenerate`) et le seul lanceur des commandes qui les régénèrent, pour raf et cadence deliver
+// (src/config/config-onwrite.ts, src/plan/plan-side.ts, src/plan/plan-derived.ts) comme pour cadence run
+// (v2/src/run/derives.ts : intégration malgré un dérivé modifié dans l'arbre principal, commit d'un `raf start` laissé
+// non commité). Un seul module, car une règle de chemin corrigée d'un seul côté ferait diverger raf et cadence run.
+// JavaScript, comme scripts/cle-porte.mjs : v2 l'importe hors de son rootDir (budget de lignes de v2/src, R29), sa
+// déclaration est derives-du-plan.d.mts. Un fichier de `plan.files` (un journal) n'est pas un dérivé pour cadence run —
+// aucune commande ne le reproduit, le remettre au commit effacerait les ajouts non commités du lead. Seuls les fichiers
+// que produit une commande (`plan.onWrite.files`, `plan.generated`) le sont.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { isAbsolute, join, posix } from 'node:path';
@@ -31,7 +33,10 @@ export function cheminsDuDepot(valeur) {
 
 const texte = (v) => (typeof v === 'string' && v.trim() ? v : undefined);
 
-/** La clé `plan` (objet) en dérivés : les fichiers produits par une commande et les commandes déclarées, chacune avec le nom de sa clé, dans l'ordre où elles se jouent. */
+/**
+ * La clé `plan` (objet) en dérivés : les fichiers produits par une commande et les commandes déclarées, chacune avec le
+ * nom de sa clé, dans l'ordre où elles se jouent.
+ */
 export function lireDerives(p) {
   const declarees = [['plan.onWrite', p?.onWrite?.command], ['plan.regenerate', p?.regenerate]];
   return {
@@ -51,7 +56,10 @@ function clePlan(repo) {
   }
 }
 
-/** Le plan, le modèle de son commit, les commandes qui régénèrent ses dérivés et les chemins dérivés (fichiers, ou dossiers de `plan.generated`) du cadence.yaml de `repo`. */
+/**
+ * Le plan, le modèle de son commit, les commandes qui régénèrent ses dérivés et les chemins dérivés (fichiers, ou
+ * dossiers de `plan.generated`) du cadence.yaml de `repo`.
+ */
 export function derivesDuPlan(repo) {
   const p = clePlan(repo);
   const plan = texte(p.path)?.trim() ?? '.cadence/raf.yaml';

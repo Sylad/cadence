@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { readDocsConfig } from '../src/docs-config.js';
-import { articleHeadings, articleSections, openArticleLots } from '../src/articles.js';
-import { deliver, parseDeliverConfig, type DeliverDeps } from '../src/deliver.js';
+import { readDocsConfig } from '../src/docsync/docs-config.js';
+import { articleHeadings, articleSections, openArticleLots } from '../src/deliver/articles.js';
+import { deliver, parseDeliverConfig, type DeliverDeps } from '../src/deliver/deliver.js';
 import { headSha } from '../src/git.js';
-import { Plan } from '../src/plan.js';
-import { sharedStateDir as stateDir } from '../src/state.js';
+import { Plan } from '../src/plan/plan.js';
+import { sharedStateDir as stateDir } from '../src/session/state.js';
 import { commit, gitRepo, tempDir } from './helpers.js';
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: 'ignore' });

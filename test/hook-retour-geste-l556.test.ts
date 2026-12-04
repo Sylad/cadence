@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { run } from '../src/cli.js';
-import { KILLED_GESTURE } from '../src/geste.js';
+import { KILLED_GESTURE } from '../src/hook/geste.js';
 import { growthRatio } from './helpers.js';
 
 // L556 — le hook « retour → geste » : le refus d'une commande cadence/raf revient avec le geste exact, et un rappel contre la boucle d'attente.
@@ -25,11 +25,11 @@ const OPT = "raf: Unknown option '--bogus'";
 const silent = { code: 0, out: '', err: '' };
 
 describe('L556 — la table des gestes (R4)', () => {
-  it('R4 — la table est exportée par src/geste.ts (L855 : sortie de src/orchestrate/) et la commande claude-hook l’importe : aucun littéral « --resume --wave » dans le module du hook', () => {
-    const hookSource = readFileSync(new URL('../src/claude-hook.ts', import.meta.url), 'utf8');
+  it('R4 — la table est exportée par src/hook/geste.ts (L855 : sortie de src/orchestrate/) et la commande claude-hook l’importe : aucun littéral « --resume --wave » dans le module du hook', () => {
+    const hookSource = readFileSync(new URL('../src/hook/claude-hook.ts', import.meta.url), 'utf8');
     expect(hookSource).toMatch(/from '\.\/geste\.js'/);
     expect(hookSource).not.toContain('--resume --wave');
-    expect(readFileSync(new URL('../src/geste.ts', import.meta.url), 'utf8')).toMatch(/export function refusalGestures/);
+    expect(readFileSync(new URL('../src/hook/geste.ts', import.meta.url), 'utf8')).toMatch(/export function refusalGestures/);
   });
 });
 

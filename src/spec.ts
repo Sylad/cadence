@@ -1,7 +1,7 @@
 import { parse } from 'yaml';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
-import { RafError } from './plan.js';
+import { RafError } from './plan/plan.js';
 import { maquetteEcranProblems } from './acceptation/maquette-ecran.js';
 import { requiredStates, requiredStatesText, statesOf, type Language } from './language.js';
 

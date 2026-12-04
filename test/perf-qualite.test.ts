@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { isQaBlockingNote } from '../src/perf.js';
+import { isQaBlockingNote } from '../src/perf/perf.js';
 import { tempDir } from './helpers.js';
 import { writeWave } from './perf-helpers.js';
 import { runVague } from './journaux-de-vague.js';

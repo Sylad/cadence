@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { canalLine } from '../src/release-stable.js';
+import { canalLine } from '../src/release/release-stable.js';
 import { commit, gitRepo, tempDir } from './helpers.js';
 
 // L972 (avis du compte pro, D-30) : le canal stable avance une fois par semaine, latest garde son rythme ; rien n'est publié par ces tests.

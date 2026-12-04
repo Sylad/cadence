@@ -7,8 +7,8 @@ import {
   aGarder, BUDGET, clsDe, codeSortie, FICHIER_MESURES, formater, inpDe, juger, lcpDe, lireVitesse, main, routesDesAttendus, valeurDistincte, valeurLue,
 } from '../scripts/vitesse.mjs';
 import { connecter, jouer, mesurerPage, RESEAU_4G, type Cdp } from '../scripts/vitesse-cdp.mjs';
-import { readQaSettings } from '../src/qa-keys.js';
-import { validateConfig } from '../src/config-set.js';
+import { readQaSettings } from '../src/config/qa-keys.js';
+import { validateConfig } from '../src/config/config-set.js';
 import { run } from '../src/cli.js';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 
@@ -364,7 +364,7 @@ describe('cadence vitesse', () => {
     expect(r.err).toContain('fermée');
   });
 
-  it('qa.expectations est lu comme src/qa-keys.ts le lit : rogné, et vide vaut absent', async () => {
+  it('qa.expectations est lu comme src/config/qa-keys.ts le lit : rogné, et vide vaut absent', async () => {
     const base = 'vitesse:\n  cdp: http://127.0.0.1:9222\n  base: http://app.test\n  repos: 0\n';
     const chrome = fauxChrome({ 'http://app.test/': RAPIDE, 'http://app.test/autre': RAPIDE, 'http://app.test/joueurs': RAPIDE });
     const rogne = projet(`${base}qa:\n  expectations: "  docs/autres.md  "\n`);

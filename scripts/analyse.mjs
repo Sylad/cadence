@@ -35,7 +35,7 @@ function relatif(v, ou) {
 /**
  * `valeur` : ce que le YAML donne sous `analyse:` (undefined ou null quand la clé manque). Rend la liste des outils
  * `{ name, command, format, dir, report?, baseline, configs }`, vide sans la clé ; une forme mal formée lève une Error dont le message commence par
- * `fichier : ` et nomme la clé fautive (cadence run et la validation de cadence.yaml, src/config-set.ts, lisent par ce même code).
+ * `fichier : ` et nomme la clé fautive (cadence run et la validation de cadence.yaml, src/config/config-set.ts, lisent par ce même code).
  */
 export function lireAnalyse(valeur, fichier) {
   if (valeur == null) return [];
@@ -103,7 +103,8 @@ const json = (t) => { try { return JSON.parse(t); } catch (e) { throw new Error(
 
 /** Chaque lecteur : (texte du rapport, racine du dépôt, dossier de l'outil, code de sortie) → mesure. Une forme inattendue lève : jamais « zéro ». */
 export const LECTEURS = {
-  // ESLint (`-f json`) : le lecteur de scripts/qualite.mjs, avec la somme des chiffres mesurés (`|total`) : une fonction qui grossit sans nouvelle violation se voit
+  // ESLint (`-f json`) : le lecteur de scripts/qualite.mjs, avec la somme des chiffres mesurés (`|total`) : une
+  // fonction qui grossit sans nouvelle violation se voit
   'eslint-json': (t, racine) => {
     const j = json(t);
     if (!Array.isArray(j)) throw new Error('rapport ESLint illisible (liste attendue : eslint -f json)');
@@ -145,7 +146,8 @@ export const LECTEURS = {
     }
     return m;
   },
-  // SpotBugs (target/spotbugsXml.xml) : <BugInstance type="…"> et son premier <SourceLine sourcepath="…"> (chemin relatif à la racine des sources, gardé tel quel)
+  // SpotBugs (target/spotbugsXml.xml) : <BugInstance type="…"> et son premier <SourceLine sourcepath="…"> (chemin
+  // relatif à la racine des sources, gardé tel quel)
   'spotbugs-xml': (t) => {
     const m = {};
     for (const [, ouvre, corps] of xml(t, 'BugCollection').matchAll(/<BugInstance\b([^>]*)>([\s\S]*?)<\/BugInstance>/g)) {
@@ -154,7 +156,8 @@ export const LECTEURS = {
     }
     return m;
   },
-  // SARIF 2.1 (analyseurs .NET : dotnet build -p:ErrorLog=…,version=2.1 ; Semgrep, CodeQL…) : chaque résultat, supprimé ou non (une suppression ne fait pas baisser)
+  // SARIF 2.1 (analyseurs .NET : dotnet build -p:ErrorLog=…,version=2.1 ; Semgrep, CodeQL…) : chaque résultat, supprimé
+  // ou non (une suppression ne fait pas baisser)
   sarif: (t, racine, dir) => {
     const j = json(t);
     if (!Array.isArray(j?.runs)) throw new Error('rapport SARIF illisible (runs absent)');
@@ -240,7 +243,8 @@ export function mesurerOutil(racine, outil) {
 // ── le cliquet ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const total = (m) => Object.entries(m).filter(([k]) => !k.endsWith('|total') && !k.endsWith('|lignes')).reduce((a, [, n]) => a + n, 0);
-// les clés d'un outil vues par le cliquet de scripts/qualite.mjs (`outil|fichier|règle`) : « analyse » n'est ni « eslint » ni « jscpd », aucune n'est un simple compteur
+// les clés d'un outil vues par le cliquet de scripts/qualite.mjs (`outil|fichier|règle`) : « analyse » n'est ni «
+// eslint » ni « jscpd », aucune n'est un simple compteur
 const versQualite = (m) => Object.fromEntries(Object.entries(m).map(([k, n]) => [`analyse|${k}`, n]));
 const deQualite = (cle) => cle.replace(/^analyse\|/, '');
 const lireJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
@@ -295,7 +299,10 @@ export function baseNeuve(ref, departs, outil) {
 }
 
 const valeurDe = (v) => (v === undefined || (Array.isArray(v) && !v.length) ? '(rien)' : `« ${Array.isArray(v) ? v.join(', ') : v} »`);
-/** Les champs d'une entrée d'outil qui diffèrent, ancienne et nouvelle valeur : `command « a » → « b » ; configs …` (une commande neutralisée se lit à la porte). */
+/**
+ * Les champs d'une entrée d'outil qui diffèrent, ancienne et nouvelle valeur : `command « a » → « b » ; configs …` (une
+ * commande neutralisée se lit à la porte).
+ */
 const champsChanges = (depart, actuel) => CLES.filter((k) => JSON.stringify(depart[k]) !== JSON.stringify(actuel[k])).map((k) => `${k} ${valeurDe(depart[k])} → ${valeurDe(actuel[k])}`).join(' ; ');
 
 function jeuAnalyse(racine, ref, outils, departs, { adoptions: declarees = new Map(), configs = new Map() }) {
@@ -341,7 +348,10 @@ function jeuAnalyse(racine, ref, outils, departs, { adoptions: declarees = new M
   };
 }
 
-/** Les outils de cadence.yaml au départ du lot ; vide sans fichier ou sans clé, et pour une clé mal formée (chaque outil d'aujourd'hui y est alors « nouveau »). */
+/**
+ * Les outils de cadence.yaml au départ du lot ; vide sans fichier ou sans clé, et pour une clé mal formée (chaque outil
+ * d'aujourd'hui y est alors « nouveau »).
+ */
 export function outilsAuDepart(ref, parse) {
   const t = ref.config('cadence.yaml');
   try { return t === null ? [] : lireAnalyse(parse(t)?.analyse, 'cadence.yaml'); } catch { return []; }
@@ -359,12 +369,14 @@ export function gardeIdentite(racine, ref, outils, parse, declare = {}) {
 }
 
 /**
- * Juge un outil. mode : 'verifier' (la porte), 'init' (crée la base absente), 'ecrire' (fige une baisse, refuse si quoi que ce soit empire) ou 'migrer'
- * (fichiers déplacés ou découpés, exige `ref` : comparerMigration de scripts/qualite.mjs). `ref` (lireRef) : le départ du lot — sa base de l'outil ne peut pas
- * être dépassée par celle du lot (remontees, neufsAuDessus : les gardes de scripts/qualite.mjs). L'identité de l'outil et ses `configs` se jugent avant, pour
- * tous les outils (gardeIdentite). Rend { code, texte } : 0 vert, 1 refus, 2 erreur.
- * `ref.analyse` : les outils de cadence.yaml au départ (outilsAuDepart). La base du départ n'est un plafond que si elle y était celle du même outil
- * (baseNeuve) ; sinon elle est neuve, tenue à la mesure, et `--init --contre` la re-mesure. Sans `ref.analyse`, toute base est neuve : le défaut est le plus strict.
+ * Juge un outil. mode : 'verifier' (la porte), 'init' (crée la base absente), 'ecrire' (fige une baisse, refuse si quoi
+ * que ce soit empire) ou 'migrer' (fichiers déplacés ou découpés, exige `ref` : comparerMigration de
+ * scripts/qualite.mjs). `ref` (lireRef) : le départ du lot — sa base de l'outil ne peut pas être dépassée par celle du
+ * lot (remontees, neufsAuDessus : les gardes de scripts/qualite.mjs). L'identité de l'outil et ses `configs` se jugent
+ * avant, pour tous les outils (gardeIdentite). Rend { code, texte } : 0 vert, 1 refus, 2 erreur. `ref.analyse` : les
+ * outils de cadence.yaml au départ (outilsAuDepart). La base du départ n'est un plafond que si elle y était celle du
+ * même outil (baseNeuve) ; sinon elle est neuve, tenue à la mesure, et `--init --contre` la re-mesure. Sans
+ * `ref.analyse`, toute base est neuve : le défaut est le plus strict.
  */
 export function jugerOutil(racine, outil, mode, mesure, ref = null) {
   const fichierDepart = ref ? ref.config(outil.baseline) : null;
@@ -373,7 +385,8 @@ export function jugerOutil(racine, outil, mode, mesure, ref = null) {
   if (mode === 'init') return initialiser(j);
   if (!existsSync(j.fichier)) return { code: 2, texte: `${j.nom} absente : lancer « cadence analyse --init --outil ${outil.name} » une fois, puis la versionner.` };
   j.base = lireJson(j.fichier);
-  // un « fichier » déjà dans la base du départ existait (une erreur sans fichier, « (global) », un chemin de SpotBugs relatif aux sources) : sinon l'arbre du départ
+  // un « fichier » déjà dans la base du départ existait (une erreur sans fichier, « (global) », un chemin de SpotBugs
+  // relatif aux sources) : sinon l'arbre du départ
   const connus = new Set(Object.keys(j.baseDepart ?? j.base).map((k) => k.split('|')[0]));
   j.existe = (c) => connus.has(c) || ref.existe(c);
   return remonte(j) ?? (mode === 'migrer' ? migrer(j) : comparerBase(j, mode));
@@ -408,7 +421,10 @@ function remonte(j) {
   return pires.length ? { code: 1, texte: `${j.nom} remonte par rapport à ${j.ref.nom} (elle ne peut que baisser : corriger le code, pas la base) :\n${lignes(pires)}` } : null;
 }
 
-/** `--migrer` : fichiers déplacés ou découpés ; la règle de scripts/qualite.mjs (aucun fichier qui existait ni aucun total ne monte, un fichier neuf crédité par sa source). */
+/**
+ * `--migrer` : fichiers déplacés ou découpés ; la règle de scripts/qualite.mjs (aucun fichier qui existait ni aucun
+ * total ne monte, un fichier neuf crédité par sa source).
+ */
 function migrer(j) {
   if (!j.ref) return { code: 2, texte: '--migrer exige --contre <ref> : les fichiers « qui existaient » sont ceux du point de départ du lot.' };
   const depart = j.baseDepart ?? j.base;
@@ -441,7 +457,10 @@ const lireLocal = (racine, c) => (existsSync(join(racine, c)) ? readFileSync(joi
 /** La commande de l'étape « analyse » de la porte de cadence run : ce script, contre la branche cible du run. */
 export const commandePorte = (cible) => [process.execPath, SCRIPT, '--contre', cible].map((s) => (/^[\w./@+=,:-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`)).join(' ');
 
-/** L'étape « analyse » de la porte d'un run : `{ commandes }` (une seule, tous les outils, vide sans la clé) ou `{ refus }` (clé mal formée : rien n'est joué). */
+/**
+ * L'étape « analyse » de la porte d'un run : `{ commandes }` (une seule, tous les outils, vide sans la clé) ou
+ * `{ refus }` (clé mal formée : rien n'est joué).
+ */
 export function etapeAnalyse(valeur, cible) {
   try { return { commandes: lireAnalyse(valeur, 'cadence.yaml').length ? [commandePorte(cible)] : [] }; } catch (e) { return { commandes: [], refus: e.message }; }
 }
@@ -533,7 +552,10 @@ export function departEgalHead(racine, ref, outils) {
   };
 }
 
-/** Contre le départ (`--contre`), d'abord l'identité de TOUS les outils déclarés (même avec --outil) et les bases neuves, dites ; puis chaque outil joué et jugé. */
+/**
+ * Contre le départ (`--contre`), d'abord l'identité de TOUS les outils déclarés (même avec --outil) et les bases
+ * neuves, dites ; puis chaque outil joué et jugé.
+ */
 function jugerTout(io, o, tous, parse) {
   const retard = o.contre ? retardSurBranche(io.cwd, o.contre) : null;
   if (retard) { io.err(`analyse : ${retard.texte.replace('node scripts/qualite.mjs', 'cadence analyse')}`); return 1; }

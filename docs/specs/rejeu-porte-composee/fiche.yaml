@@ -3,7 +3,7 @@ sujet:
   titre: "Rejeu isolé des tests rouges pour une porte déclarée en parties : cadence lance chaque partie dans son dossier et attribue chaque rouge à la partie qui l'a imprimé"
   lot: L512
   perimetre:
-    modules: [src/config.ts, src/orchestrate/gate-parts.ts, src/orchestrate/workers.ts, src/orchestrate/cycle.ts, src/orchestrate/baseline.ts, src/orchestrate/briefs.ts, src/orchestrate/accept.ts, src/orchestrate/command.ts, src/orchestrate/gate-place.ts, src/verify-gate.ts, docs/orchestrate.md, docs/deliver.md, docs/remote-gate.md, CHANGELOG.md]
+    modules: [src/config.ts, src/orchestrate/gate-parts.ts, src/orchestrate/workers.ts, src/orchestrate/cycle.ts, src/orchestrate/baseline.ts, src/orchestrate/briefs.ts, src/orchestrate/accept.ts, src/orchestrate/command.ts, src/orchestrate/gate-place.ts, src/verify/verify-gate.ts, docs/orchestrate.md, docs/deliver.md, docs/remote-gate.md, CHANGELOG.md]
     endpoints: []
     jobs: []
     hors_perimetre:
@@ -109,7 +109,7 @@ regles:
     cas: [C3]
     enonce: "La ligne de base, le rouge seul au départ (L510) et verify --gate utilisent le même lancement et le même rejeu par partie ; le délai trop juste et le « déjà rouge » valent donc pour une porte en parties, règles L354/L510 inchangées. En cas de build du départ rouge ou de worktree qui ne se monte pas, rien n'est excusé."
     statut: sourcee
-    source: "src/orchestrate/cycle.ts:271,283,2045 et src/verify-gate.ts:272 : les quatre appelants passent testReplay à replayRed/redAlone ; comportement L510 existant"
+    source: "src/orchestrate/cycle.ts:271,283,2045 et src/verify/verify-gate.ts:272 : les quatre appelants passent testReplay à replayRed/redAlone ; comportement L510 existant"
     tests: ["R6 — ligne de base : backend rouge sans nom au départ, frontend rouge de charge au départ (vert seul), vraie régression du frontend dans le lot : correction, baseline.failures vide", "R6 — porte en parties, test vert seul à 80 % du délai : délai trop juste, pas de correction", "R6 — rouge seul au départ : déjà rouge, ni correction ni escalade", "R6 — verify --gate : rouge instable rejoué par partie", "R6 — build du départ rouge : rien n'est excusé", "R6 — baseline.ts : les rouges de la ligne de base portent les noms imprimés par partie", "R6 — ligne de base en liste : baseline.command vaut le libellé « dir : run ; … » et une seconde porte du même lot la relit sans rejouer le sha de départ"]
   - id: R7
     cas: [C4]

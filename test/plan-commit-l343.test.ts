@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readPlanConfig } from '../src/plan-config.js';
-import { planCommitMessage } from '../src/plan-commit.js';
+import { readPlanConfig } from '../src/plan/plan-config.js';
+import { planCommitMessage } from '../src/plan/plan-commit.js';
 
 import { run as cadence } from '../src/cli.js';
 import { gitRepo, tempDir } from './helpers.js';

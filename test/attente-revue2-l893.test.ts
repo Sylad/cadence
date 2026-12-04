@@ -4,9 +4,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { run } from '../src/cli.js';
 import { commitPaths } from '../src/git.js';
-import { Plan } from '../src/plan.js';
-import { playedDry } from '../src/plan-dry.js';
-import { deferPlanWrite, holderHere, holdRepo, readPending } from '../src/repo-held.js';
+import { Plan } from '../src/plan/plan.js';
+import { playedDry } from '../src/plan/plan-dry.js';
+import { deferPlanWrite, holderHere, holdRepo, readPending } from '../src/repo/repo-held.js';
 import { commit, gitRepo, tempDir } from './helpers.js';
 
 // Revue L893 r2 : B1 — le jeu à blanc d'un deliver --marquer en attente écrivait et commitait le plan pendant la porte (markDelivered relit le plan

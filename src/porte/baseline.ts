@@ -38,8 +38,9 @@ function namedFailure(raw: string, current: string | null): string | null {
 }
 
 /**
- * La durée (ms) que la sortie d'un rejeu donne au test `name` du fichier `file` : la ligne du test (son dernier segment « suite > test » ou « Suite › test ») qui finit par une durée, sinon la ligne ✓ du fichier (« ✓ a.test.ts (3 tests) 24s »,
- * une borne haute pour le test). Null quand aucune durée ne se lit.
+ * La durée (ms) que la sortie d'un rejeu donne au test `name` du fichier `file` : la ligne du test (son dernier segment
+ * « suite > test » ou « Suite › test ») qui finit par une durée, sinon la ligne ✓ du fichier (« ✓ a.test.ts (3 tests)
+ * 24s », une borne haute pour le test). Null quand aucune durée ne se lit.
  */
 export function testDurationMs(output: string, name: string, file: string): number | null {
   const leaf = name.split(/ > | › /).pop()!.trim();
@@ -58,7 +59,10 @@ function lineDurationMs(l: string): number | null {
   return m ? Math.round(Number(m[1]) * (m[2] === 's' ? 1000 : 1)) : null;
 }
 
-/** La ligne finit par `leaf` (puis sa durée), au début d'un mot : un nom qui n'est que le sous-texte d'un voisin (« plan » / « plan-data ») ne la désigne pas. */
+/**
+ * La ligne finit par `leaf` (puis sa durée), au début d'un mot : un nom qui n'est que le sous-texte d'un voisin (« plan
+ * » / « plan-data ») ne la désigne pas.
+ */
 function endsWithName(l: string, leaf: string): boolean {
   const bare = l.replace(DURATION_END, '').trimEnd();
   return bare.endsWith(leaf) && (bare.length === leaf.length || /[\s>›]/.test(bare[bare.length - leaf.length - 1]));

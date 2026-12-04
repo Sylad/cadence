@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
-import { isTestFile } from '../src/migrate-lecteurs-porte.js';
+import { isTestFile } from '../src/migrate/migrate-lecteurs-porte.js';
 import { gitRepo } from './helpers.js';
 
 // L999 : cadence migrate nomme (chemin:ligne) les tests du projet qui lisent la clé orchestrate de cadence.yaml, qui rougiraient après le renommage
@@ -79,6 +79,6 @@ describe('cadence migrate : les tests qui lisent la clé orchestrate (L999)', ()
 
   it('ce qui est un fichier de test', () => {
     for (const f of ['frontend/src/deliver.test.ts', 'a.spec.js', 'x.test.mjs', 'tests/test_conf.py', 'pkg/conf_test.go', 'test/helpers.ts', 'src/__tests__/x.ts']) expect(isTestFile(f), f).toBe(true);
-    for (const f of ['src/deliver.ts', 'cadence.yaml', 'docs/testing.md', 'contest/x.ts']) expect(isTestFile(f), f).toBe(false);
+    for (const f of ['src/deliver/deliver.ts', 'cadence.yaml', 'docs/testing.md', 'contest/x.ts']) expect(isTestFile(f), f).toBe(false);
   });
 });

@@ -4,8 +4,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { run } from '../src/cli.js';
-import { Plan } from '../src/plan.js';
-import { applyPending, holdRepo, PENDING_PLAN, readPending } from '../src/repo-held.js';
+import { Plan } from '../src/plan/plan.js';
+import { applyPending, holdRepo, PENDING_PLAN, readPending } from '../src/repo/repo-held.js';
 import { executerRun } from '../v2/src/run/run.js';
 import { sousTachesCitees } from '../scripts/attente-fin-run.mjs';
 import { cmdRun } from '../v2/src/run/cli.js';

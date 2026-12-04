@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { deliver, parseDeliverConfig, type DeliverDeps } from '../src/deliver.js';
+import { deliver, parseDeliverConfig, type DeliverDeps } from '../src/deliver/deliver.js';
 import { headSha } from '../src/git.js';
-import { Plan } from '../src/plan.js';
-import { appendDelivery, sharedStateDir } from '../src/state.js';
-import { isNonConformingVerdict } from '../src/audit.js';
+import { Plan } from '../src/plan/plan.js';
+import { appendDelivery, sharedStateDir } from '../src/session/state.js';
+import { isNonConformingVerdict } from '../src/plan/audit.js';
 import { commit, gitRepo, tempDir } from './helpers.js';
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: 'ignore' });

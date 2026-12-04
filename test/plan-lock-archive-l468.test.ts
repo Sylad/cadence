@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { Plan } from '../src/plan.js';
+import { Plan } from '../src/plan/plan.js';
 import { repoWithPlan } from './archive-helpers.js';
 
 // L468 (M6) — le refus « plan modifié depuis sa lecture » vaut aussi pour les fichiers d'année que save() réécrit.

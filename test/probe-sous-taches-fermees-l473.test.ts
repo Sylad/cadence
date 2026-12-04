@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { closableLines } from '../src/audit.js';
+import { closableLines } from '../src/plan/audit.js';
 import { run } from '../src/cli.js';
-import type { Lot } from '../src/plan.js';
+import type { Lot } from '../src/plan/plan.js';
 import { gitRepo } from './helpers.js';
 
 const lot = (id: string, status: string, extra = '') => `  - id: ${id}\n    title: "Titre ${id}"\n    status: ${status}\n    estimate: 1\n${extra}`;

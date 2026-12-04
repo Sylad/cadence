@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { SOUS_CAUSES } from '../src/corrections.js';
+import { SOUS_CAUSES } from '../src/corrections/corrections.js';
 import { changelogSectionOf } from './changelog-section.js';
 
 const path = (p: string) => fileURLToPath(new URL(p, import.meta.url));

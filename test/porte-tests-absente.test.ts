@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { Plan } from '../src/plan.js';
+import { Plan } from '../src/plan/plan.js';
 import { noTestGate, noTestText } from '../src/porte/no-test.js';
 import { git } from './session-harness.js';
 import { tempDir } from './helpers.js';

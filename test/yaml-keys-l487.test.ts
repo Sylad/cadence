@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readYamlFile, readYamlKey } from '../src/yaml-keys.js';
-import { RafError } from '../src/plan.js';
+import { readYamlFile, readYamlKey } from '../src/config/yaml-keys.js';
+import { RafError } from '../src/plan/plan.js';
 import { tempDir } from './helpers.js';
 
 describe('L487 — lecture commune du cadence.yaml', () => {

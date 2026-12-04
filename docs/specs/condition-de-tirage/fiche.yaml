@@ -3,14 +3,14 @@ sujet:
   titre: "Condition de tirage d'un lot : un champ que lead tour et orchestrate respectent"
   lot: L219
   perimetre:
-    modules: [src/plan.ts, src/audit.ts, src/cli.ts, src/lead.ts, src/session.ts, src/orchestrate/command.ts, src/orchestrate/continue.ts]
+    modules: [src/plan/plan.ts, src/plan/audit.ts, src/cli.ts, src/lead/lead.ts, src/session/session.ts, src/orchestrate/command.ts, src/orchestrate/continue.ts]
     endpoints: []
     jobs: []
     hors_perimetre:
       - "poser la condition par une option de raf add (le champ s'écrit à la main dans le plan, comme repos)"
       - "renseigner le champ sur L190 (édition du plan par le lead, hors lot)"
       - "toute autre forme de condition que « N lots faits portant spec: true » ou « N lots faits portant screen: page »"
-      - "la dépendance after (inchangée), y compris sa lecture sans condition par src/schedule.ts:51 et le gantt"
+      - "la dépendance after (inchangée), y compris sa lecture sans condition par src/plan/schedule.ts:51 et le gantt"
       - "le compte du critère se fait sur tous les lots du plan du projet (un seul plan, pas d'agrégat entre projets)"
 
 cas:
@@ -22,8 +22,8 @@ cas:
       - un lot todo porte le champ gate (condition de tirage)
       - le nombre de lots done qui satisfont le critère est inférieur à N
     nominal:
-      - "nextUp (src/audit.ts:300) écarte le lot de « prêts » et le range dans « en attente »."
-      - "raf now l'affiche dans « en attente de… » avec l'avancement (ex. 2/8) (src/cli.ts:552-563) ; session start, qui ne lit aujourd'hui que doing et ready (src/session.ts:132), reçoit une section « En attente » limitée aux lots à condition non remplie."
+      - "nextUp (src/plan/audit.ts:300) écarte le lot de « prêts » et le range dans « en attente »."
+      - "raf now l'affiche dans « en attente de… » avec l'avancement (ex. 2/8) (src/cli.ts:552-563) ; session start, qui ne lit aujourd'hui que doing et ready (src/session/session.ts:132), reçoit une section « En attente » limitée aux lots à condition non remplie."
       - "lead tour ne le propose pas comme « prochain » ; la ligne du projet signale qu'il attend."
     alternatives:
       - { si: la condition est remplie (compte ≥ N), alors: le lot est prêt comme un lot sans condition, regles: [R3] }
@@ -52,8 +52,8 @@ cas:
     preconditions:
       - un lot porte gate avec une forme invalide (N absent ou non entier positif, critère inconnu ou absent)
     nominal:
-      - "Le plan est lu (normalizeLot, src/plan.ts:695) et le problème est consigné sur le lot."
-      - "raf check le signale comme champ invalide (bad-field, src/check.ts)."
+      - "Le plan est lu (normalizeLot, src/plan/plan.ts:695) et le problème est consigné sur le lot."
+      - "raf check le signale comme champ invalide (bad-field, src/plan/check.ts)."
       - "Le lot n'est pas tirable tant que la condition n'est pas corrigée."
     alternatives: []
     sans_alternative: "la seule branche est l'erreur de forme (R7) ; une forme valide est le cas C1/C2"
@@ -64,7 +64,7 @@ regles:
     cas: [C1, C2, C3]
     enonce: "Un lot peut porter un champ gate : { count: N, spec: true } ou { count: N, screen: page } (N entier ≥ 1, un seul critère). Le compte est le nombre de lots du même plan au statut done dont le critère est vrai (spec: true, ou screen: page). Les lots todo, doing et dropped ne comptent pas, ni la tranche des sous-tâches."
     statut: sourcee
-    source: "demande du lot L219 : « un champ (ex. « pas avant N lots spec: true done », ou N lots screen: page) » ; L190 (docs/plan/raf.yaml:2174-2182) ; src/plan.ts:706-731 pour le critère spec/screen déjà modélisé"
+    source: "demande du lot L219 : « un champ (ex. « pas avant N lots spec: true done », ou N lots screen: page) » ; L190 (docs/plan/raf.yaml:2174-2182) ; src/plan/plan.ts:706-731 pour le critère spec/screen déjà modélisé"
     tests:
       - "R1 — 2 lots done spec: true sur 8 : compte 2, condition non remplie"
       - "R1 — un lot spec: true doing ou dropped ne compte pas"
@@ -73,7 +73,7 @@ regles:
     cas: [C1, C2]
     enonce: "nextUp range un lot todo dont la condition n'est pas remplie dans « en attente » (blocked), jamais dans « prêts » ; lead tour (prochain), session start (« À suivre » et Propositions), raf now et les candidats de orchestrate --continue (continue.ts:83) en héritent pour le tri ; l'affichage de l'attente est traité par R9."
     statut: sourcee
-    source: "demande du lot : « que lead tour respecte dans « prochain prêt » » ; src/audit.ts:300-309, src/lead.ts:140, src/orchestrate/continue.ts:83"
+    source: "demande du lot : « que lead tour respecte dans « prochain prêt » » ; src/plan/audit.ts:300-309, src/lead/lead.ts:140, src/orchestrate/continue.ts:83"
     tests:
       - "R2 — lead tour : le lot à condition non remplie n'est pas le prochain, le suivant l'est"
       - "R2 — --continue ne tire pas le lot à condition non remplie"
@@ -90,7 +90,7 @@ regles:
     cas: [C1, C2]
     enonce: "La condition de tirage s'ajoute à after : un lot n'est prêt que si toutes ses dépendances sont levées ET sa condition remplie."
     statut: sourcee
-    source: "demande du lot : « after: ne sait exprimer qu'une dépendance à un lot » (le champ complète after, ne le remplace pas) ; src/audit.ts:306"
+    source: "demande du lot : « after: ne sait exprimer qu'une dépendance à un lot » (le champ complète after, ne le remplace pas) ; src/plan/audit.ts:306"
     tests:
       - "R4 — after levé mais condition non remplie : lot en attente"
       - "R4 — condition remplie mais after ouvert : lot en attente"
@@ -98,7 +98,7 @@ regles:
     cas: [C1]
     enonce: "Un plan sans aucun champ gate donne exactement les mêmes sorties qu'avant (nextUp, raf now, session start, lead tour, orchestrate, raf check)."
     statut: sourcee
-    source: "src/audit.ts:306 et tests existants test/lead-tour.test.ts, test/orchestrate-command.test.ts (champ facultatif ajouté, aucun plan existant ne change)"
+    source: "src/plan/audit.ts:306 et tests existants test/lead-tour.test.ts, test/orchestrate-command.test.ts (champ facultatif ajouté, aucun plan existant ne change)"
     tests:
       - "R5 — plan sans gate : nextUp identique à la sortie d'avant"
       - "R5 — plan sans gate : raf check sans nouveau problème"
@@ -127,7 +127,7 @@ regles:
       - "R8 — un lot spec: true placé plus tôt dans la même vague ne lève pas la condition"
   - id: R9
     cas: [C1]
-    enonce: "raf now affiche le lot en attente avec l'avancement : « <id> (<compte>/<N> lots <critère> faits) » dans la ligne « en attente de… » (le libellé « dépendances » de src/cli.ts:563 est adapté pour un lot à gate, inchangé sinon). session start ajoute (src/session.ts, après En cours) une section « En attente » listant uniquement les lots à condition non remplie, sous la même forme, et rien si aucun ; lead tour ajoute un segment « attend <id> » à la ligne du projet seulement s'il existe un lot à condition non remplie. raf show affiche « gate : <N> lots <critère> faits ». Le libellé exact est un choix de rédaction."
+    enonce: "raf now affiche le lot en attente avec l'avancement : « <id> (<compte>/<N> lots <critère> faits) » dans la ligne « en attente de… » (le libellé « dépendances » de src/cli.ts:563 est adapté pour un lot à gate, inchangé sinon). session start ajoute (src/session/session.ts, après En cours) une section « En attente » listant uniquement les lots à condition non remplie, sous la même forme, et rien si aucun ; lead tour ajoute un segment « attend <id> » à la ligne du projet seulement s'il existe un lot à condition non remplie. raf show affiche « gate : <N> lots <critère> faits ». Le libellé exact est un choix de rédaction."
     statut: hypothese
     si_faux: "Seul le libellé change ; un test de format est à réécrire (aucune donnée en jeu)."
     tests:
@@ -151,7 +151,7 @@ contrats:
     entree: "[dossier] [--idle n] [--depth n] [--json]"
     sortie: "une ligne par projet ; « prochain » ignore les lots à condition non remplie ; champ JSON next inchangé de forme"
     erreurs: []
-    sans_erreur: "lecture seule ; un plan illisible garde le traitement existant (src/lead.ts:143-145)"
+    sans_erreur: "lecture seule ; un plan illisible garde le traitement existant (src/lead/lead.ts:143-145)"
     regles: [R2, R5, R9]
   - id: A3
     appel: commande cadence orchestrate
@@ -181,4 +181,4 @@ donnees:
     existant: true
     modification: ajout
     decision: "Réponse du lead (Sylvain, 15-10) : forme structurée gate: { count: 8, spec: true } ou gate: { count: 8, screen: page } ; le nom gate convient."
-    note: "champ facultatif, absent des plans existants (R5) ; ajouté à FIELDS (src/plan.ts:82)"
+    note: "champ facultatif, absent des plans existants (R5) ; ajouté à FIELDS (src/plan/plan.ts:82)"

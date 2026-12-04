@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { run } from '../src/cli.js';
 import { isCalendarDay } from '../src/dates.js';
-import { Plan } from '../src/plan.js';
-import { normalizeLot } from '../src/plan-read.js';
-import { proposeWindows, windowIssues, windowLines } from '../src/plan-window.js';
+import { Plan } from '../src/plan/plan.js';
+import { normalizeLot } from '../src/plan/plan-read.js';
+import { proposeWindows, windowIssues, windowLines } from '../src/plan/plan-window.js';
 import { gitRepo, NO_BACKGROUND_GIT } from './helpers.js';
 
 // Sonde L466 — les bords de la fenêtre prévue (planned: from..to), de raf plan et de --propose.

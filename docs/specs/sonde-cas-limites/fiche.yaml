@@ -3,7 +3,7 @@ sujet:
   titre: "Sonde de cas limites entre implement et review (orchestrate.probe)"
   lot: L497
   perimetre:
-    modules: [src/config.ts, src/orchestrate/cycle.ts, src/orchestrate/launch.ts, src/orchestrate/briefs.ts, src/orchestrate/schemas.ts, src/perf.ts, src/corrections.ts, templates/orchestrate/probe.md, cadence.yaml, README.md, docs/orchestrate.md, CHANGELOG.md]
+    modules: [src/config.ts, src/orchestrate/cycle.ts, src/orchestrate/launch.ts, src/orchestrate/briefs.ts, src/orchestrate/schemas.ts, src/perf/perf.ts, src/corrections/corrections.ts, templates/orchestrate/probe.md, cadence.yaml, README.md, docs/orchestrate.md, CHANGELOG.md]
     endpoints: []
     jobs: []
     hors_perimetre:
@@ -92,7 +92,7 @@ regles:
     cas: [C1, C2]
     enonce: "L'étape est un nouveau genre de session `probe` : Sonnet quel que soit le modèle du lot, brief templates/orchestrate/probe.md, rapport {commits, echecs, nonVerifie, questions, choix, resume} ; elle est journalisée comme une étape (modèle, tokens, commits) pour que cadence perf la compte à part et que le texte « sonde de cas limites : » des constats distingue la passe de correction qu'elle déclenche."
     statut: sourcee
-    source: "demande du lot L497 : « session Sonnet neuve », « mesure par L430 (… tokens par lot) » ; src/perf.ts:248 (KIND_ORDER des étapes du tableau) ; src/corrections.ts:416 (lecture et classement des passes de correction) ; src/orchestrate/schemas.ts (rapports par étape)"
+    source: "demande du lot L497 : « session Sonnet neuve », « mesure par L430 (… tokens par lot) » ; src/perf/perf.ts:248 (KIND_ORDER des étapes du tableau) ; src/corrections/corrections.ts:416 (lecture et classement des passes de correction) ; src/orchestrate/schemas.ts (rapports par étape)"
     tests: ["R7 — la session probe tourne sur Sonnet même pour un lot Opus", "R7 — le rapport probe sans champ echecs est refusé par le schéma", "R7 — cadence perf compte l'étape probe à part", "R7 — le journal du lot garde l'étape probe avec ses tokens", "R7 — cadence corrections lit une passe fix issue de la sonde (texte « sonde de cas limites : ») et la classe sans erreur", "R7 — cadence corrections ne casse pas sur un journal contenant steps[].kind = probe"]
   - id: R8
     cas: [C1]

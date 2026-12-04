@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isProgramNote } from '../src/notes-programme.js';
+import { isProgramNote } from '../src/plan/notes-programme.js';
 
 // L852 (retrait des vagues R3) : humanDecisions (décisions du brief de vague) est parti avec les vagues ; reste isProgramNote, qui reconnaît les notes
 // écrites par le programme (lues par cadence ref coverage).

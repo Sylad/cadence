@@ -129,7 +129,7 @@ regles:
     cas: [C2, C3]
     enonce: "precheckLu est un champ optionnel de l'état du lot, ajouté seul : precheck (le constat « partiel ») et precheckVerdict ne sont ni renommés ni détournés, et un état écrit avant le lot, sans precheckLu, se relit et se rejoue sans changement."
     statut: sourcee
-    source: "décision de Sylvain à la question de la fiche : « champ optionnel dédié precheckLu: string dans l'état du lot, ajout pur (anciens états lisibles inchangés) ; le champ precheck existant reste le verdict et n'est pas détourné » ; src/orchestrate/state.ts:187-189 ; src/corrections.ts:166-167 lit precheckVerdict"
+    source: "décision de Sylvain à la question de la fiche : « champ optionnel dédié precheckLu: string dans l'état du lot, ajout pur (anciens états lisibles inchangés) ; le champ precheck existant reste le verdict et n'est pas détourné » ; src/orchestrate/state.ts:187-189 ; src/corrections/corrections.ts:166-167 lit precheckVerdict"
     tests: ["R9 — un état sans precheckLu se relit et le brief implement est celui d'avant", "R9 — le précheck n'écrit pas la lecture dans precheck ni dans precheckVerdict", "R9 — cadence corrections lit toujours precheckVerdict d'un journal portant precheckLu"]
   - id: R10
     cas: [C4]

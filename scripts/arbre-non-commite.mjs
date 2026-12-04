@@ -1,4 +1,4 @@
-// Ce que l'arbre principal n'a pas commité au départ d'un run (v2/src/run/run.ts) ou d'une porte (src/verify-gate.ts, via src/repo-held.ts).
+// Ce que l'arbre principal n'a pas commité au départ d'un run (v2/src/run/run.ts) ou d'une porte (src/verify/verify-gate.ts, via src/repo/repo-held.ts).
 // Une seule lecture pour les deux (une copie dans v2 divergerait au premier changement du filtre). JavaScript sans dépendance,
 // comme scripts/qualite.mjs : src et v2 l'importent hors de leur rootDir, sa déclaration est arbre-non-commite.d.mts.
 import { spawnSync } from 'node:child_process';
@@ -12,7 +12,8 @@ export const PLAN_EN_ATTENTE = '.cadence/plan-en-attente.yaml';
  * que pour un arbre égal au commit) : chaque fichier non suivi, même quand `status.showUntrackedFiles` les cache.
  */
 export function fichiersNonCommites(repo, { tous = false } = {}) {
-  // -z : chemins bruts, sans trim qui mangerait l'espace de tête du premier « XY chemin » ( M a.txt) ; sans renommages : l'ancien et le nouveau chemin sont dits.
+  // -z : chemins bruts, sans trim qui mangerait l'espace de tête du premier « XY chemin » ( M a.txt) ; sans renommages
+  // : l'ancien et le nouveau chemin sont dits.
   const r = spawnSync('git', ['status', '--porcelain', '--no-renames', '-z', ...(tous ? ['--untracked-files=all'] : [])], { cwd: repo, encoding: 'utf8' });
   if (r.status !== 0) return null;
   return r.stdout.split('\0').filter(Boolean).map((e) => e.slice(3)).filter((f) => f !== PLAN_EN_ATTENTE);

@@ -1,5 +1,5 @@
 import { existsSync, writeFileSync } from 'node:fs';
-import { RafError } from '../plan.js';
+import { RafError } from '../plan/plan.js';
 import { TYPES, checkInventaire, readInventaire } from './check.js';
 import { affirmation, identite } from './evaluate.js';
 
@@ -17,7 +17,10 @@ export interface Decision {
 }
 
 export interface Item {
-  /** `concordant` : les deux lectures disent la même chose ; `divergent` : le même élément, lu autrement ; `seul` : une seule lecture le porte ; `silence` : une question, réunie sans troisième regard. */
+  /**
+   * `concordant` : les deux lectures disent la même chose ; `divergent` : le même élément, lu autrement ; `seul` : une
+   * seule lecture le porte ; `silence` : une question, réunie sans troisième regard.
+   */
   statut: 'concordant' | 'divergent' | 'seul' | 'silence';
   /** L'élément de la lecture A, sinon celui de la lecture B : la base de l'élément réconcilié. */
   element: Obj;
@@ -29,7 +32,10 @@ export interface Item {
   detail?: string;
   /** La réponse du troisième regard (`seul`), posée par l'appelant avant `assembler`. */
   decision?: Decision;
-  /** Les silences réunis dans celui-ci (la même question posée par l'autre lecture, ou une seconde fois) : `a:<id>` ou `b:<id>`, pour que les renvois d'un statut à l'un d'eux suivent. */
+  /**
+   * Les silences réunis dans celui-ci (la même question posée par l'autre lecture, ou une seconde fois) : `a:<id>` ou
+   * `b:<id>`, pour que les renvois d'un statut à l'un d'eux suivent.
+   */
   alias?: string[];
 }
 
@@ -155,14 +161,16 @@ function confianceConcordant(ea: Obj, eb: Obj): { confiance: string; cause?: str
 }
 
 /**
- * L'inventaire réconcilié (genre « inventaire »), ids `<slug>#<type>-<n>` (renumérotés, sauf pour un élément de `precedent`) et renvois suivis. Un divergent est `incertain` avec les deux
- * versions ; un seul écarté par le troisième regard disparaît (avec ce qui ne tient plus sans lui), un seul confirmé garde sa confiance (un doute
- * reste un doute), un seul sans décision reste `incertain` : `regard` dit si le troisième regard a eu lieu (sa cause le dit).
- * Un élément apparié tient tant que l'une de ses deux versions renvoie à des éléments gardés (la lecture A d'abord) : quand l'autre version renvoyait à un
- * élément écarté, il est gardé, rattaché d'après la version qui tient, et `incertain` avec la cause du rattachement ; il disparaît quand aucune ne tient.
- * `precedent` : l'inventaire que ce passage remplace, du même document. Un élément relu (même type, même page, même identité, zone qui recouvre le plus)
- * y garde son id ; un élément neuf prend un numéro au-dessus du plus grand de son type, jamais celui d'un élément disparu : un lot qui cite un id
- * continue de viser le même élément, et les `exclusions` écrites passent dans le nouvel inventaire.
+ * L'inventaire réconcilié (genre « inventaire »), ids `<slug>#<type>-<n>` (renumérotés, sauf pour un élément de
+ * `precedent`) et renvois suivis. Un divergent est `incertain` avec les deux versions ; un seul écarté par le troisième
+ * regard disparaît (avec ce qui ne tient plus sans lui), un seul confirmé garde sa confiance (un doute reste un doute),
+ * un seul sans décision reste `incertain` : `regard` dit si le troisième regard a eu lieu (sa cause le dit). Un élément
+ * apparié tient tant que l'une de ses deux versions renvoie à des éléments gardés (la lecture A d'abord) : quand
+ * l'autre version renvoyait à un élément écarté, il est gardé, rattaché d'après la version qui tient, et `incertain`
+ * avec la cause du rattachement ; il disparaît quand aucune ne tient. `precedent` : l'inventaire que ce passage
+ * remplace, du même document. Un élément relu (même type, même page, même identité, zone qui recouvre le plus) y garde
+ * son id ; un élément neuf prend un numéro au-dessus du plus grand de son type, jamais celui d'un élément disparu : un
+ * lot qui cite un id continue de viser le même élément, et les `exclusions` écrites passent dans le nouvel inventaire.
  */
 export function assembler(a: Obj, b: Obj, rec: Reconciliation, regard = false, precedent?: Obj): Obj {
   /** `version` : la lecture dont les renvois sont suivis (la lecture A d'abord) ; absente quand l'élément disparaît. */
@@ -241,7 +249,10 @@ export function assembler(a: Obj, b: Obj, rec: Reconciliation, regard = false, p
 
 const memeDocument = (precedent: Obj | undefined, a: Obj): boolean => (precedent?.genre === 'inventaire' || precedent?.genre === 'lecture') && precedent.document?.slug === a.document.slug && Array.isArray(precedent.elements);
 
-/** Les ids du nouvel inventaire : ceux de `precedent` pour les éléments relus, des numéros neufs pour les autres (ordre de l'inventaire, numérotation par type). */
+/**
+ * Les ids du nouvel inventaire : ceux de `precedent` pour les éléments relus, des numéros neufs pour les autres (ordre
+ * de l'inventaire, numérotation par type).
+ */
 function idsStables<E extends { item: Item; supprimee: boolean }>(entrees: E[], a: Obj, b: Obj, precedent: Obj | undefined): Map<E, string> {
   const slug = a.document.slug as string;
   const anciens: Obj[] = memeDocument(precedent, a) ? (precedent!.elements as Obj[]) : [];
@@ -307,8 +318,9 @@ export function precedentDe(inventaire: string, lecture: string): Obj | undefine
 }
 
 /**
- * Une lecture seule (`ref analyse` sans `--double`) numérote ses éléments par son propre ordre : ceux qui relisent un élément de `precedent` (même règle
- * que `assembler`) reprennent son id, les renvois suivent, et les `exclusions` écrites passent dans la lecture. Sans `precedent` du même document, rien ne change.
+ * Une lecture seule (`ref analyse` sans `--double`) numérote ses éléments par son propre ordre : ceux qui relisent un
+ * élément de `precedent` (même règle que `assembler`) reprennent son id, les renvois suivent, et les `exclusions`
+ * écrites passent dans la lecture. Sans `precedent` du même document, rien ne change.
  */
 export function reprendreIds(lecture: Obj, precedent: Obj | undefined): void {
   if (!memeDocument(precedent, lecture)) return;
@@ -325,7 +337,10 @@ export function reprendreIds(lecture: Obj, precedent: Obj | undefined): void {
   if (precedent!.exclusions !== undefined) lecture.exclusions = precedent!.exclusions;
 }
 
-/** L'inventaire que `--out` va remplacer, s'il en est un de valide ; sinon rien (un fichier illisible ou d'une autre forme n'est pas un inventaire précédent). */
+/**
+ * L'inventaire que `--out` va remplacer, s'il en est un de valide ; sinon rien (un fichier illisible ou d'une autre
+ * forme n'est pas un inventaire précédent).
+ */
 function inventairePrecedent(path: string): Obj | undefined {
   if (!existsSync(path)) return undefined;
   try {

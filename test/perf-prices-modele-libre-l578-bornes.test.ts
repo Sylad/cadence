@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { euros, stepEuros } from '../src/cost.js';
-import { readPerfConfig, readPerfSettings, type PriceGrid } from '../src/perf-config.js';
+import { euros, stepEuros } from '../src/cost/cost.js';
+import { readPerfConfig, readPerfSettings, type PriceGrid } from '../src/perf/perf-config.js';
 
-import { validateConfig } from '../src/config-set.js';
+import { validateConfig } from '../src/config/config-set.js';
 import { tempDir } from './helpers.js';
 
 const P = { input: 10, output: 20, cacheRead: 1 };

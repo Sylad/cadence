@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { verdictKey } from '../src/push-review.js';
+import { verdictKey } from '../src/push/push-review.js';
 import { cleanupTempDirs, commit, gitRepo } from './helpers.js';
 
 afterEach(cleanupTempDirs);

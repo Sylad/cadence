@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CAUSES, classifyAll, measure, ollamaClassifier, parseCause, readCache, renderReport, sampleKeys, type Classification } from '../src/corrections.js';
+import { CAUSES, classifyAll, measure, ollamaClassifier, parseCause, readCache, renderReport, sampleKeys, type Classification } from '../src/corrections/corrections.js';
 import { tempDir } from './helpers.js';
 import { runVague, runsDeVague } from './journaux-de-vague.js';
 

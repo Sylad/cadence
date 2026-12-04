@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { Plan } from '../src/plan.js';
+import { Plan } from '../src/plan/plan.js';
 import { compareSemver, forgetRegistry, REGISTRY_CACHE_FILE, serviceVersionLines } from '../src/service-version.js';
 import { commit, delaiSousCharge, gitRepo, tempDir } from './helpers.js';
 
@@ -11,8 +11,8 @@ import { commit, delaiSousCharge, gitRepo, tempDir } from './helpers.js';
 // lead tour et session start comparent la version en service au dist-tag latest et disent ⚠ avec la commande de mise à jour.
 
 const registre = vi.hoisted(() => ({ tags: null as Record<string, string> | null, appels: 0, delais: [] as (number | undefined)[], reel: false }));
-vi.mock('../src/release-stable.js', async (orig) => {
-  const vrai = await orig<typeof import('../src/release-stable.js')>();
+vi.mock('../src/release/release-stable.js', async (orig) => {
+  const vrai = await orig<typeof import('../src/release/release-stable.js')>();
   return {
     ...vrai,
     distTags: (pkg: string, env: NodeJS.ProcessEnv, timeoutMs?: number) => {

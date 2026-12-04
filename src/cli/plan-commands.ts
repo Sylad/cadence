@@ -1,9 +1,9 @@
 // La planification d'un plan natif : `raf plan` pose la fenêtre prévue d'un lot, ou propose celles des lots qui n'en ont pas.
 import { isCalendarDay } from '../dates.js';
-import { PLAN_ACTIONS } from '../plan-commit.js';
-import { printUncommittedPlan } from '../plan-uncommitted.js';
-import { parseWindow, proposeWindows } from '../plan-window.js';
-import { RafError } from '../plan.js';
+import { PLAN_ACTIONS } from '../plan/plan-commit.js';
+import { printUncommittedPlan } from '../plan/plan-uncommitted.js';
+import { parseWindow, proposeWindows } from '../plan/plan-window.js';
+import { RafError } from '../plan/plan.js';
 import type { Ctx } from './context.js';
 
 const USAGE = 'usage : raf plan <lot> AAAA-MM-JJ..AAAA-MM-JJ | raf plan <lot> --clear | raf plan --propose [--per-day n] [--from AAAA-MM-JJ] [--apply]';

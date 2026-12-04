@@ -3,8 +3,8 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
-import { Plan } from '../src/plan.js';
-import { disponibilite, jugerSondes } from '../src/lancement.js';
+import { Plan } from '../src/plan/plan.js';
+import { disponibilite, jugerSondes } from '../src/lead/lancement.js';
 import { reap } from './creneaux-libres-commun-l598.js';
 import { tempDir } from './helpers.js';
 

@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'n
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { setKey } from '../src/config-set.js';
+import { setKey } from '../src/config/config-set.js';
 import { parseDocument } from 'yaml';
 import { gitRepo, tempDir, NO_BACKGROUND_GIT } from './helpers.js';
 

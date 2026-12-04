@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { chmodSync, existsSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { Plan, RafError } from '../src/plan.js';
+import { Plan, RafError } from '../src/plan/plan.js';
 import { tempDir } from './helpers.js';
 
 // L468 (M6) — écriture du plan sûre entre sessions : verrou inter-processus `<plan>.lock` et refus d'écraser un plan changé depuis sa lecture.

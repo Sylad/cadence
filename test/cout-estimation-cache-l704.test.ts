@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stepEuros } from '../src/cost.js';
+import { stepEuros } from '../src/cost/cost.js';
 
 describe('L704 — orchestrate --dry-run chiffre la part de cache du budget au prix d\'écriture', () => {
 

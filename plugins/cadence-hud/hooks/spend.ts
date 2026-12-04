@@ -52,7 +52,7 @@ export const spendOf = (waves: readonly Wave[], typical: Readonly<Record<string,
   )
 }
 
-/** Sous ce nombre de lots dans une fenêtre, sa médiane n'est pas un temps habituel : la même borne que `MIN_SAMPLE` de `cadence perf` (src/perf.ts), qui refuse alors toute tendance. */
+/** Sous ce nombre de lots dans une fenêtre, sa médiane n'est pas un temps habituel : la même borne que `MIN_SAMPLE` de `cadence perf` (src/perf/perf.ts), qui refuse alors toute tendance. */
 export const MIN_SAMPLE = 5
 
 /** Le temps habituel d'un lot par classe, lu de `cadence perf --json` (`lotMinutes`) : la médiane de la fenêtre courante, à défaut de la précédente, d'au moins MIN_SAMPLE lots ; une sortie illisible ou étrangère n'en donne aucun. */

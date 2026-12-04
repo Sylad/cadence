@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { run } from '../src/cli.js';
-import { foreignEntries, nativeEntries, readingDiff, roundTripDiff } from '../src/plan-import.js';
+import { foreignEntries, nativeEntries, readingDiff, roundTripDiff } from '../src/plan/plan-import.js';
 import { gitRepo } from './helpers.js';
 
 // L472 (M10) — raf import : un plan tenu dans un autre format (plan.fields) écrit en natif sans perte, et le chemin inverse.

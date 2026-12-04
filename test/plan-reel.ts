@@ -1,6 +1,6 @@
 import { join } from 'node:path';
-import { planLoader } from '../src/plan-config.js';
-import type { Lot } from '../src/plan.js';
+import { planLoader } from '../src/plan/plan-config.js';
+import type { Lot } from '../src/plan/plan.js';
 
 /**
  * Les lots du plan réel du dépôt, actifs et archivés (`raf archive`, L396) : un test qui a besoin d'un lot du plan du dépôt passe par ici,

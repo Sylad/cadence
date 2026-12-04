@@ -2,10 +2,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { deliver, parseDeliverConfig, type DeliverDeps, type GhRun } from '../src/deliver.js';
+import { deliver, parseDeliverConfig, type DeliverDeps, type GhRun } from '../src/deliver/deliver.js';
 import { headSha } from '../src/git.js';
-import { Plan } from '../src/plan.js';
-import { appendDelivery, sharedStateDir as stateDir } from '../src/state.js';
+import { Plan } from '../src/plan/plan.js';
+import { appendDelivery, sharedStateDir as stateDir } from '../src/session/state.js';
 import { cleanupTempDirs, commit, gitRepo, tempDir } from './helpers.js';
 import { ctx as bancCtx, fakeDeps as banc, livre, planCommit } from './deliver-ci-plan-seul-banc.js';
 

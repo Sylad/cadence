@@ -3,14 +3,14 @@ import { dirtyPaths } from '../git.js';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join, posix, relative, resolve } from 'node:path';
-import { readPorteConfig } from '../porte-config.js';
-import { readPlanConfig } from '../plan-config.js';
+import { readPorteConfig } from '../porte/porte-config.js';
+import { readPlanConfig } from '../plan/plan-config.js';
 import { type Day } from '../dates.js';
-import { commitRefusal, PLAN_ACTIONS, planCommitMessage, resealCommitMessage } from '../plan-commit.js';
+import { commitRefusal, PLAN_ACTIONS, planCommitMessage, resealCommitMessage } from '../plan/plan-commit.js';
 import { gitRoot } from '../git.js';
 import { RUN_SESSION_VAR } from '../proc.js';
-import { Plan, RafError } from '../plan.js';
-import { localHolding } from '../repo-busy.js';
+import { Plan, RafError } from '../plan/plan.js';
+import { localHolding } from '../repo/repo-busy.js';
 import { findAcceptation, modeSpecGreen, parseAcceptation, resealAcceptation, resealForGreen, runAcceptation, setVert } from '../acceptation/accept.js';
 import { checkFiche, deriveQa, readFiche, summary } from '../spec.js';
 import { readLanguage } from '../language.js';
@@ -19,8 +19,10 @@ import { type Ctx, type EarlyCtx, type Io } from './context.js';
 const git = (cwd: string, args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
 /**
- * `cadence spec green <lot>` : un lot mené ou clos à la main (raf done) dont l'acceptation est restée à `vert: false` : raf done des lots suivants le refuse.
- * Lance la commande dédiée (`porte.accept`) comme le cycle ; verte, rescelle les tests mis au point depuis le commit rouge (`resealForGreen`), pose `vert: true` et commite le seul fichier, en citant le lot. Rouge : rien n'est changé, code 1.
+ * `cadence spec green <lot>` : un lot mené ou clos à la main (raf done) dont l'acceptation est restée à `vert: false` :
+ * raf done des lots suivants le refuse. Lance la commande dédiée (`porte.accept`) comme le cycle ; verte, rescelle les
+ * tests mis au point depuis le commit rouge (`resealForGreen`), pose `vert: true` et commite le seul fichier, en citant
+ * le lot. Rouge : rien n'est changé, code 1.
  */
 function specGreen(args: string[], ctx: { root: string; loadPlan: () => Plan; configPath: string; today: Day }, io: Io): number {
   if (args.length !== 1) throw new RafError('usage : cadence spec green <lot>');
@@ -101,7 +103,8 @@ function specReseal(args: string[], reason: string | undefined, porteur: string 
   const repo = gitRoot(ctx.root) ?? ctx.root;
   const dir = readPorteConfig(ctx.configPath).spec.dir;
   const json = findAcceptation(repo, dir, lotId);
-  // Un lot livré (acceptation verte) se rescelle pour un test instable dont le contrat ne change pas : le lot en cours qui porte la correction est nommé (--porteur) et cité dans le commit.
+  // Un lot livré (acceptation verte) se rescelle pour un test instable dont le contrat ne change pas : le lot en cours
+  // qui porte la correction est nommé (--porteur) et cité dans le commit.
   const livre = lot.status !== 'doing' && !!json && ((a) => typeof a !== 'string' && a.vert)(parseAcceptation(readFileSync(join(repo, json), 'utf8')));
   if (lot.status !== 'doing' && !livre) throw new RafError(`${lotId} n'est pas en cours (${lot.status}) : le rescellé vaut pour le lot en cours, ou pour un lot livré dont l'acceptation est verte (vert: true) avec --porteur <lot en cours>`);
   if (porteur && lot.status === 'doing') throw new RafError(`--porteur n'a de sens que pour un lot livré : ${lotId} est en cours, son rescellé est cité sous son propre id`);
@@ -148,10 +151,12 @@ function specReseal(args: string[], reason: string | undefined, porteur: string 
   try {
     plan.save();
   } catch (e) {
-    // Le rescellé est commité (sha) : seul le plan est refusé (plan.onWrite en échec), il reste inchangé et la note n'est pas écrite ; dire « écriture refusée » seul laisserait croire que rien n'a été fait.
+    // Le rescellé est commité (sha) : seul le plan est refusé (plan.onWrite en échec), il reste inchangé et la note
+    // n'est pas écrite ; dire « écriture refusée » seul laisserait croire que rien n'a été fait.
     throw new RafError(`spec reseal : le rescellé a eu lieu (commit ${sha}) mais la note du lot n’a pas été écrite, le plan est inchangé — ${(e as Error).message} — relancer la commande dit « rien à resceller » : ajouter la note à la main (raf note ${cite}) une fois le plan réparé`);
   }
-  // La note du lot rejoint le dépôt dans la foulée (sinon elle resterait non commitée dans l'arbre) ; un plan hors du dépôt ou non suivi reste à la main du lead.
+  // La note du lot rejoint le dépôt dans la foulée (sinon elle resterait non commitée dans l'arbre) ; un plan hors du
+  // dépôt ou non suivi reste à la main du lead.
   const planRel = relative(repo, plan.path);
   const produced = plan.produced;
   const tracked = !planRel.startsWith('..') && git(repo, ['ls-files', '--', planRel]).trim() !== '';

@@ -9,15 +9,15 @@ const read = (f: string) => readFileSync(join(root, f), 'utf8');
 
 /** Famille de clés → module qui la lit, et le texte par lequel il la lit. */
 const FAMILLES: [string, string, string][] = [
-  ['plan', 'src/plan-config.ts', 'doc?.plan'],
-  ['news', 'src/news-config.ts', "readYamlKey(file, 'news')"],
-  ['hook', 'src/hook-config.ts', "readYamlKey(file, 'hook')"],
-  ['session', 'src/session-config.ts', "readYamlKey(file, 'session')"],
-  ['porte', 'src/porte-config.ts', "readYamlKey(file, 'porte')"],
-  ['verify', 'src/verify-config.ts', "readYamlKey(file, 'verify')"],
-  ['docs', 'src/docs-config.ts', '?.docs'],
-  ['references', 'src/references-config.ts', "readYamlKey(file, 'references')"],
-  ['migrate', 'src/migrate-config.ts', "readYamlKey(file, 'migrate')"],
+  ['plan', 'src/plan/plan-config.ts', 'doc?.plan'],
+  ['news', 'src/news/news-config.ts', "readYamlKey(file, 'news')"],
+  ['hook', 'src/hook/hook-config.ts', "readYamlKey(file, 'hook')"],
+  ['session', 'src/session/session-config.ts', "readYamlKey(file, 'session')"],
+  ['porte', 'src/porte/porte-config.ts', "readYamlKey(file, 'porte')"],
+  ['verify', 'src/verify/verify-config.ts', "readYamlKey(file, 'verify')"],
+  ['docs', 'src/docsync/docs-config.ts', '?.docs'],
+  ['references', 'src/docsync/references-config.ts', "readYamlKey(file, 'references')"],
+  ['migrate', 'src/migrate/migrate-config.ts', "readYamlKey(file, 'migrate')"],
 ];
 
 describe('L608 — config.ts découpé', () => {

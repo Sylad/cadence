@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { realDeps } from '../src/deliver.js';
-import { appendFailedDelivery, readFailedEntries } from '../src/state.js';
+import { realDeps } from '../src/deliver/deliver.js';
+import { appendFailedDelivery, readFailedEntries } from '../src/session/state.js';
 import { tempDir } from './helpers.js';
 
 const written = (reason: string, tail: string[] = []) => {

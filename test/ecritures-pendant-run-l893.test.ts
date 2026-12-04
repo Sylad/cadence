@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { writesPlan } from '../src/cli/attente-commands.js';
-import { HELD_DIR, holdRepo, readPending } from '../src/repo-held.js';
+import { HELD_DIR, holdRepo, readPending } from '../src/repo/repo-held.js';
 import { processStart } from '../src/proc.js';
 import { gitRepo, tempDir } from './helpers.js';
 

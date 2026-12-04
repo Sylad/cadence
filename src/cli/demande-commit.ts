@@ -4,7 +4,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { commitPaths, git } from '../git.js';
-import { PLAN_ACTIONS, planCommitMessage } from '../plan-commit.js';
+import { PLAN_ACTIONS, planCommitMessage } from '../plan/plan-commit.js';
 
 const REGISTRY = '.cadence/demandes';
 

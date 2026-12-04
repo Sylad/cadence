@@ -22,13 +22,13 @@ export interface RunDuLot { id: string; repo: string; lot?: string; etat: string
  * a dit utiliser (system/init de sa sortie, ex. claude-fable-5-2), jamais l'alias demandé ; absent tant qu'elle n'a rien rendu, ou si sa sortie ne le dit pas. */
 export interface Passe { quoi: string; modele: string; raison: string; id_modele?: string }
 
-/** Même règle que isNonConformingVerdict (src/audit.ts) : le verdict COMMENCE par « non conforme » / « not compliant ». */
+/** Même règle que isNonConformingVerdict (src/plan/audit.ts) : le verdict COMMENCE par « non conforme » / « not compliant ». */
 export const nonConforme = (verdict: string) => /^[^\p{L}\p{N}]*(?:non[\s-]*conforme|not\s+compliant|non[\s-]*compliant)/iu.test(verdict);
 /** Une revue est son jour et le commit revu, pas son texte (verdict précisé par raf review). Le commit seul quand il est connu,
  * car une revue en attente, datée de sa mise en attente, peut être appliquée au plan le lendemain ; son commit, figé à la mise en attente, ne change pas. */
 const cle = (r: Revue) => (r.commit ? `@${r.commit}` : `${r.date}|`);
 
-/** La revue qu'écrira un `raf review <lot> <verdict…> --vu <sha|aucun>` mis en attente (format de src/repo-held.ts), ou null. L'argv est celui
+/** La revue qu'écrira un `raf review <lot> <verdict…> --vu <sha|aucun>` mis en attente (format de src/repo/repo-held.ts), ou null. L'argv est celui
  * que raf a reçu : il se lit avec la table d'options de raf, sans quoi la valeur d'une option (--file x.yaml) se prendrait pour le lot. */
 function revueEnAttente(w: { date: string; argv: string[] }, lot: string): Revue | null {
   const d = new Date(w.date), jour = `${d.getFullYear()}-${`${d.getMonth() + 1}`.padStart(2, '0')}-${`${d.getDate()}`.padStart(2, '0')}`;

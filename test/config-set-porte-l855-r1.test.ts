@@ -6,8 +6,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { porteSousAutreNom } from '../src/config-set.js';
-import { porteWarnings, readPorteConfig } from '../src/porte-config.js';
+import { porteSousAutreNom } from '../src/config/config-set.js';
+import { porteWarnings, readPorteConfig } from '../src/porte/porte-config.js';
 import { REFUS_DEUX_CLES } from '../scripts/cle-porte.mjs';
 import { tempDir } from './helpers.js';
 
@@ -132,19 +132,19 @@ describe('revue L855 r1, M2 : la doc de la bande suit la bande sans vague', () =
 describe('revue L855 r1, mineurs : plus de conseil vers une clé orchestrate.*, plus d\'option withoutDeleted', () => {
   const lire = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
   it.each([
-    ['src/perf.ts', 'alléger (seuil du lot léger, orchestrate.review.threshold)'],
+    ['src/perf/perf.ts', 'alléger (seuil du lot léger, orchestrate.review.threshold)'],
     ['scripts/rejeu-rouges.mjs', 'déclarer orchestrate.testReplay'],
     ['scripts/rejeu-rouges.mjs', 'orchestrate.test est une commande composée'],
     ['src/cli.ts', 'orchestrate.continue'],
     ['src/cli.ts', 'orchestrate.worktreeDeps'],
     ['scripts/porte-rapide.mjs', 'orchestrate.test «'],
     ['src/git.ts', 'withoutDeleted?'],
-    ['src/docsync.ts', 'withoutDeleted?'],
+    ['src/docsync/docsync.ts', 'withoutDeleted?'],
   ])('%s ne contient plus « %s »', (f, mot) => {
     expect(lire(f)).not.toContain(mot);
   });
 
   it('cadence perf conseille review.smallLines, la clé que lit la revue conseillée (L976)', () => {
-    expect(lire('src/perf.ts')).toContain('review.smallLines');
+    expect(lire('src/perf/perf.ts')).toContain('review.smallLines');
   });
 });

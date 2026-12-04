@@ -3,7 +3,7 @@ sujet:
   titre: "raf todo <id> remet en attente un lot démarré sans commit"
   lot: L220
   perimetre:
-    modules: [src/cli.ts, src/plan.ts, src/audit.ts]
+    modules: [src/cli.ts, src/plan/plan.ts, src/plan/audit.ts]
     endpoints: []
     jobs: []
     hors_perimetre:
@@ -50,7 +50,7 @@ regles:
     cas: [C1]
     enonce: "Un lot qui n'est pas doing est refusé : todo → « <id> est déjà todo » (même texte que plan.ts:491) ; done ou dropped → « <id> est <statut> ; le rouvrir à la main dans le YAML si c'est voulu » (plan.ts:493)."
     statut: sourcee
-    source: "src/plan.ts:491 et src/plan.ts:493 (messages de setStatus, repris à l'identique)"
+    source: "src/plan/plan.ts:491 et src/plan/plan.ts:493 (messages de setStatus, repris à l'identique)"
     tests: ["R3 — lot todo : « est déjà todo »", "R3 — lot done et lot dropped : refus, plan intact"]
   - id: R4
     cas: [C1]
@@ -62,7 +62,7 @@ regles:
     cas: [C1]
     enonce: "Sur un plan en lecture seule, la commande est refusée avec le message existant de plan.ts:188 et n'écrit rien."
     statut: sourcee
-    source: "src/plan.ts:188 (writable)"
+    source: "src/plan/plan.ts:188 (writable)"
     tests: ["R5 — plan tenu par un autre outil : refus « plan en lecture seule »"]
   - id: R6
     cas: [C1]

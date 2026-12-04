@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { RafError } from '../plan.js';
+import { RafError } from '../plan/plan.js';
 import { TYPES, checkInventaire, readInventaire } from './check.js';
 
 type Obj = Record<string, any>;

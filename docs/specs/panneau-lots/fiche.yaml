@@ -3,7 +3,7 @@ sujet:
   titre: Panneau des lots (cadence-hud)
   lot: L401
   perimetre:
-    modules: [plugins/cadence-hud, src/lead.ts]
+    modules: [plugins/cadence-hud, src/lead/lead.ts]
     endpoints: []
     jobs: [rafraichissement-lots-hud]
     hors_perimetre:
@@ -105,7 +105,7 @@ regles:
     message: ~
     champs: [liste-projets, projet-nom, projet-compte, arbre-lots, lot-id, lot-titre]
     statut: sourcee
-    source: "demande du lot : « arbre de ses lots non clos (parent → sous-lots) » ; ordre des projets : src/lead.ts:182-200 (priority:)"
+    source: "demande du lot : « arbre de ses lots non clos (parent → sous-lots) » ; ordre des projets : src/lead/lead.ts:182-200 (priority:)"
     tests: ["R4 — deux projets : un bloc par projet, dans l'ordre de priority:", "R4 — un sous-lot est rendu sous son parent avec ├/└"]
   - id: R5
     etat: charge
@@ -113,7 +113,7 @@ regles:
     message: ~
     champs: [lot-etat]
     statut: sourcee
-    source: "mots et couleurs de la vague : plugins/cadence-hud/hooks/format.ts:48 (colorOfLot) et :65 (STATUS_FR), pour rester cohérent avec la bande ; en cours / bloqué : src/audit.ts:392 (nextUp) ; « libre » remplace « prêt » du plan pour ne pas porter, à côté de la bande, le même mot que ready (choix de la fiche)"
+    source: "mots et couleurs de la vague : plugins/cadence-hud/hooks/format.ts:48 (colorOfLot) et :65 (STATUS_FR), pour rester cohérent avec la bande ; en cours / bloqué : src/plan/audit.ts:392 (nextUp) ; « libre » remplace « prêt » du plan pour ne pas porter, à côté de la bande, le même mot que ready (choix de la fiche)"
     tests: ["R5 — un lot de chaque statut de vague : mot, glyphe et couleur de la table", "R5 — lot doing : « ▶ en cours »", "R5 — lot todo sans after: ouvert : « ○ libre »", "R5 — lot todo dont un after: est ouvert : « ⊘ bloqué »", "R5 — statut de vague inconnu : affiché tel quel"]
   - id: R6
     etat: charge
@@ -121,15 +121,15 @@ regles:
     message: ~
     champs: [lot-after]
     statut: sourcee
-    source: "demande du lot : « les liens after: » ; src/plan.ts:74 (Lot.after) ; le barré des ids clos ou inconnus : choix d'affichage (CSS seul si faux)"
+    source: "demande du lot : « les liens after: » ; src/plan/plan.ts:74 (Lot.after) ; le barré des ids clos ou inconnus : choix d'affichage (CSS seul si faux)"
     tests: ["R6 — lot avec after: les ids sont listés", "R6 — lot sans after: aucune mention", "R6 — after: vers un lot clos ou inconnu : id barré, lot non bloqué"]
   - id: R7
     etat: charge
-    enonce: "Un projet que le tour n'a pas pu lire affiche son nom et l'erreur du tour, préfixée par « illisible : » ; les autres projets restent affichés. La ligne synthétique « cadence.yaml » du tour (src/lead.ts, problems) est affichée de la même façon, sous le nom « cadence.yaml »."
+    enonce: "Un projet que le tour n'a pas pu lire affiche son nom et l'erreur du tour, préfixée par « illisible : » ; les autres projets restent affichés. La ligne synthétique « cadence.yaml » du tour (src/lead/lead.ts, problems) est affichée de la même façon, sous le nom « cadence.yaml »."
     message: "illisible : raf.yaml ligne 12 : YAML invalide"
     champs: [message-projet-erreur]
     statut: hypothese
-    si_faux: "Le fond (une ligne d'erreur par projet illisible, lue dans le champ error du tour : src/lead.ts:131-190) est sourcé ; seul le préfixe « illisible : » et l'affichage de la ligne cadence.yaml sont de libellé, le texte change seul. Le lecteur du panneau est distinct de parseTour (format.ts:393 écarte les lignes en erreur) pour les conserver."
+    si_faux: "Le fond (une ligne d'erreur par projet illisible, lue dans le champ error du tour : src/lead/lead.ts:131-190) est sourcé ; seul le préfixe « illisible : » et l'affichage de la ligne cadence.yaml sont de libellé, le texte change seul. Le lecteur du panneau est distinct de parseTour (format.ts:393 écarte les lignes en erreur) pour les conserver."
     tests: ["R7 — un projet en erreur : son message, les autres projets présents", "R7 — la ligne cadence.yaml en erreur est affichée comme un projet illisible"]
   - id: R8
     etat: charge
@@ -147,9 +147,9 @@ regles:
     tests: ["R9 — relecture en échec : le dernier tableau reste affiché"]
   - id: R10
     cas: [C1]
-    enonce: "cadence lead tour --json ajoute à chaque ligne un champ optionnel lots : les lots non clos (todo, doing) hors récurrents, avec id, title, status, after et parent ; les lots done, dropped et récurrents n'y figurent pas. Dans un plan natif, les sous-tâches lot.tasks y entrent aussi, une entrée par sous-tâche non close (todo, doing), avec id <lot>/<n> (celui de Task.id), parent: <lot> et son statut ; sans after (une sous-tâche n'en porte pas) ; les sous-tâches closes (done, dropped) sont exclues comme les lots clos, et toutes celles d'un lot clos ou récurrent le sont avec lui. Dans un plan tenu par un autre outil, Lot.parent (src/plan.ts:55) reste la source du parent. Les champs existants de la ligne (TourRow, src/lead.ts:69) ne changent pas, et la bande (parseTour, format.ts:388) les lit comme avant."
+    enonce: "cadence lead tour --json ajoute à chaque ligne un champ optionnel lots : les lots non clos (todo, doing) hors récurrents, avec id, title, status, after et parent ; les lots done, dropped et récurrents n'y figurent pas. Dans un plan natif, les sous-tâches lot.tasks y entrent aussi, une entrée par sous-tâche non close (todo, doing), avec id <lot>/<n> (celui de Task.id), parent: <lot> et son statut ; sans after (une sous-tâche n'en porte pas) ; les sous-tâches closes (done, dropped) sont exclues comme les lots clos, et toutes celles d'un lot clos ou récurrent le sont avec lui. Dans un plan tenu par un autre outil, Lot.parent (src/plan/plan.ts:55) reste la source du parent. Les champs existants de la ligne (TourRow, src/lead/lead.ts:69) ne changent pas, et la bande (parseTour, format.ts:388) les lit comme avant."
     statut: sourcee
-    source: "réponse du lead (2026-10-28) : champ optionnel lots ({ id, title, status, after, parent? }[]) sur chaque ligne de cadence lead tour --json, nom et forme acceptés ; seulement les lots non clos (todo, doing) ; ligne existante inchangée, testée. Décision du lead (28-10, objectif du lot) : dans un plan natif, les sous-tâches (lot.tasks, id <lot>/<n>) sont les sous-lots du panneau avec parent: <lot> et leur état, les closes exclues comme les lots clos ; dans un plan tenu par un autre outil, Lot.parent reste la source. Task = { id, title, status } (src/plan.ts:46-50). Seule l'exclusion des sous-tâches d'un lot clos est un choix de la fiche (R11)"
+    source: "réponse du lead (2026-10-28) : champ optionnel lots ({ id, title, status, after, parent? }[]) sur chaque ligne de cadence lead tour --json, nom et forme acceptés ; seulement les lots non clos (todo, doing) ; ligne existante inchangée, testée. Décision du lead (28-10, objectif du lot) : dans un plan natif, les sous-tâches (lot.tasks, id <lot>/<n>) sont les sous-lots du panneau avec parent: <lot> et leur état, les closes exclues comme les lots clos ; dans un plan tenu par un autre outil, Lot.parent reste la source. Task = { id, title, status } (src/plan/plan.ts:46-50). Seule l'exclusion des sous-tâches d'un lot clos est un choix de la fiche (R11)"
     tests: ["R10 — lots : seuls les lots non clos non récurrents", "R10 — plan natif : une sous-tâche todo ou doing entre dans lots avec id <lot>/<n>, parent: <lot> et son statut, after vide", "R10 — sous-tâche done ou dropped : exclue de lots", "R10 — sous-tâche d'un lot clos ou récurrent : exclue", "R10 — plan d'un autre outil : parent vient de Lot.parent", "R10 — les champs existants de la ligne sont inchangés", "R10 — la bande lit une ligne portant lots comme avant"]
   - id: R11
     cas: [C1]

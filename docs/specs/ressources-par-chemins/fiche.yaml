@@ -4,9 +4,9 @@ sujet:
   lot: L558
   perimetre:
     modules:
-      - src/resources.ts
-      - src/plan.ts
-      - src/ready-free.ts
+      - src/plan/resources.ts
+      - src/plan/plan.ts
+      - src/plan/ready-free.ts
       - src/orchestrate/pool.ts
       - src/orchestrate/integrate.ts
       - src/orchestrate/cycle.ts
@@ -102,13 +102,13 @@ regles:
     cas: [C1, C2, C3]
     enonce: "Sans ressource à chemins, tout est comme avant : la liste de noms de L251 se lit et se contrôle de la même façon, resourceIssues, readyFree et resourceLock rendent le même résultat, l'intégration n'attend rien."
     statut: sourcee
-    source: "src/resources.ts:22 (liste de noms), src/ready-free.ts:101, src/orchestrate/pool.ts:73-84 ; demande du lot : une ressource PEUT porter des chemins (ajout facultatif)"
+    source: "src/plan/resources.ts:22 (liste de noms), src/plan/ready-free.ts:101, src/orchestrate/pool.ts:73-84 ; demande du lot : une ressource PEUT porter des chemins (ajout facultatif)"
     tests: ["R1 — resources en liste de noms : readResources, raf check, readyFree et resourceLock rendent le résultat d'avant", "R1 — aucun chemin déclaré : l'étape integrate ne lit aucun diff d'un autre lot"]
   - id: R2
     cas: [C1]
     enonce: "Une ressource peut s'écrire dans une table « nom: { paths: [...] } » ; « nom: {} » et « nom: » (vide) valent une ressource sans chemin. Un cadence.yaml s'écrit en une seule forme : liste de noms OU table, pas de liste mêlée de noms et de tables. Les noms de la table suivent RESOURCE_NAME ; les noms tenus pour déclarés (raf check, uses:) sont ses clés."
     statut: sourcee
-    source: "demande du lot : « resources: { cycle-ts: { paths: [src/orchestrate/cycle.ts, src/orchestrate/cycle/] } } » ; src/plan.ts:128 (RESOURCE_NAME)"
+    source: "demande du lot : « resources: { cycle-ts: { paths: [src/orchestrate/cycle.ts, src/orchestrate/cycle/] } } » ; src/plan/plan.ts:128 (RESOURCE_NAME)"
     tests: ["R2 — table avec paths : names contient la clé et paths ses chemins", "R2 — « banc: {} » et « banc: » : ressource sans chemin", "R2 — un lot « uses: [cycle-ts] » n'est pas signalé par raf check quand cycle-ts est une clé de la table", "R2 — liste mêlée [banc, { cycle-ts: … }] : erreur de lecture"]
   - id: R3
     cas: [C1]
@@ -126,7 +126,7 @@ regles:
     cas: [C1, C2]
     enonce: "Les ressources tenues par un lot en jeu sont l'union de ses uses: posés à la main et de celles que son diff touche (R6). Un fichier couvert par des chemins de deux ressources en tient deux. Un lot fini ne tient plus rien. Les uses: à la main restent tenus sans diff."
     statut: sourcee
-    source: "demande du lot : « la vague la tient pour tout lot dont le diff les touche, sans uses: posé à la main » ; src/ready-free.ts:59,76 et src/orchestrate/pool.ts:73-84 (uses: tenus par les lots non finis)"
+    source: "demande du lot : « la vague la tient pour tout lot dont le diff les touche, sans uses: posé à la main » ; src/plan/ready-free.ts:59,76 et src/orchestrate/pool.ts:73-84 (uses: tenus par les lots non finis)"
     tests: ["R5 — lot sans uses: dont le diff touche cycle.ts : readyFree n'offre pas un lot prêt « uses: [cycle-ts] »", "R5 — lot « uses: [banc] » sans diff : banc reste tenu", "R5 — fichier sous deux ressources : les deux sont tenues", "R5 — lot fini : plus aucune ressource tenue"]
   - id: R6
     cas: [C2, C3]
@@ -203,5 +203,5 @@ contrats:
     regles: [R1, R5, R6, R7, R12]
 
 donnees:
-  - { id: D1, objet: "cadence.yaml du dossier parent : clé resources (liste de noms, ou table nom: { paths: [chemins] })", existant: true, modification: ajout, decision: "demande du lot L558 : « resources: { cycle-ts: { paths: [src/orchestrate/cycle.ts, src/orchestrate/cycle/] } } » ; la liste de noms de L251 reste valide et lue pareil ; risque connu : une version plus ancienne de raf/cadence qui lit le même cadence.yaml refuse la table (src/resources.ts:22 exige une liste de textes), d'où la règle R2 : on ne passe un fichier à la table que pour y poser des chemins" , note: "ajout de forme ; readResources garde names et ajoute les chemins par ressource" }
+  - { id: D1, objet: "cadence.yaml du dossier parent : clé resources (liste de noms, ou table nom: { paths: [chemins] })", existant: true, modification: ajout, decision: "demande du lot L558 : « resources: { cycle-ts: { paths: [src/orchestrate/cycle.ts, src/orchestrate/cycle/] } } » ; la liste de noms de L251 reste valide et lue pareil ; risque connu : une version plus ancienne de raf/cadence qui lit le même cadence.yaml refuse la table (src/plan/resources.ts:22 exige une liste de textes), d'où la règle R2 : on ne passe un fichier à la table que pour y poser des chemins" , note: "ajout de forme ; readResources garde names et ajoute les chemins par ressource" }
   - { id: D2, objet: "branche cadence/<vague>/<lot> et config git branch.<nom>.cadence-base", existant: true, modification: aucune, note: "lues seules pour calculer le diff d'un lot (R6) ; rien n'est écrit, aucun fichier d'état de vague ne change" }

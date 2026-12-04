@@ -6,9 +6,9 @@ import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
-import { inspectRuns, measureRuns, parseRetakes, renderInspection, runDays, tourSummary, type PlanLot } from '../src/inspect.js';
-import { inspectFolder, tourInspectLines } from '../src/inspect-read.js';
-import type { ProjectRun } from '../src/perf-runs.js';
+import { inspectRuns, measureRuns, parseRetakes, renderInspection, runDays, tourSummary, type PlanLot } from '../src/inspect/inspect.js';
+import { inspectFolder, tourInspectLines } from '../src/inspect/inspect-read.js';
+import type { ProjectRun } from '../src/perf/perf-runs.js';
 import { tempDir, testPackage } from './helpers.js';
 
 const D1 = '2026-11-05';

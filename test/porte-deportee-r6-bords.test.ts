@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readPorteConfig } from '../src/porte-config.js';
-import { readVerifyConfig } from '../src/verify-config.js';
-import { verdictFor } from '../src/gate-verdict.js';
+import { readPorteConfig } from '../src/porte/porte-config.js';
+import { readVerifyConfig } from '../src/verify/verify-config.js';
+import { verdictFor } from '../src/porte/gate-verdict.js';
 
-import { verifyGate } from '../src/verify-gate.js';
+import { verifyGate } from '../src/verify/verify-gate.js';
 import { fakeRemote } from './fake-ssh.js';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 

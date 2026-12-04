@@ -3,8 +3,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { unreviewedWork } from '../src/audit.js';
-import { Plan } from '../src/plan.js';
+import { unreviewedWork } from '../src/plan/audit.js';
+import { Plan } from '../src/plan/plan.js';
 import { gitRepo } from './helpers.js';
 
 // L279 — verdict reporté au sha intégré (D5, R18, R23) : la trace `reporte` est informative, la porte de `raf done` ne change pas.

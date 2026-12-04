@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { leadTour } from '../src/lead.js';
+import { leadTour } from '../src/lead/lead.js';
 import { tempDir } from './helpers.js';
 
 /** Un dossier de projets : chacun porte un plan (de quoi être vu par `lead tour`), le cadence.yaml du dossier est écrit tel quel. */

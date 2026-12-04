@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { run } from '../src/cli.js';
-import { QUOTA_FILE, tourQuotaLine, tourQuotaRunLines } from '../src/quota-tour.js';
+import { QUOTA_FILE, tourQuotaLine, tourQuotaRunLines } from '../src/lead/quota-tour.js';
 import { tempDir } from './helpers.js';
 
 // L700 (D-15) : la jauge hebdo que publie la bande cadence-hud (rate_limits.seven_day) et les runs en quota, lus par lead tour.

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { avecMesure } from '../scripts/passes-porte-rouge.mjs';
-import { renderTestsSansCode } from '../src/corrections-sans-code.js';
+import { renderTestsSansCode } from '../src/corrections/corrections-sans-code.js';
 import { dossierParDefaut } from '../scripts/passes-sans-commit.mjs';
 
 const dossiers: string[] = [];

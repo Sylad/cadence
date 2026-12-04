@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { deliver, parseDeliverConfig, type DeliverCtx, type DeliverDeps } from '../src/deliver.js';
-import { Plan, type PlanSettings } from '../src/plan.js';
-import { sharedStateDir } from '../src/state.js';
+import { deliver, parseDeliverConfig, type DeliverCtx, type DeliverDeps } from '../src/deliver/deliver.js';
+import { Plan, type PlanSettings } from '../src/plan/plan.js';
+import { sharedStateDir } from '../src/session/state.js';
 import { commit, tempDir } from './helpers.js';
 
 export const DAY = '2026-10-09';

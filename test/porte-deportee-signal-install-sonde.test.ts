@@ -14,7 +14,7 @@ vi.mock('../src/proc.js', async (orig) => ({
     return () => registered.delete(f);
   },
 }));
-const { openRemoteGate } = await import('../src/remote-gate.js');
+const { openRemoteGate } = await import('../src/porte/remote-gate.js');
 
 afterEach(() => {
   registered.clear();

@@ -101,7 +101,7 @@ a release), groups the entries by section in that order, the most recent lot fir
 then by name), after the entries still under `[Unreleased]` if any, writes them as the section of the version (same form as a
 section written by hand), and lists the fragments in the version commit's `git add` as removed (`--dry-run`: `retirerait :
 changelog.d/L679.md`). The replayed CI sees the same commit, fragments removed. A tool that wants the next release's text
-reads `changelogWithFragments` (`src/changelog-fragments.ts`). A repository without `changelog.d/` releases exactly as before:
+reads `changelogWithFragments` (`src/news/changelog-fragments.ts`). A repository without `changelog.d/` releases exactly as before:
 the folder is what turns fragments on.
 
 It refuses, with exit code 2 and nothing written:

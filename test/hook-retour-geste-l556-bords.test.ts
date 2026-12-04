@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
-import { KILLED_GESTURE } from '../src/geste.js';
+import { KILLED_GESTURE } from '../src/hook/geste.js';
 import { growthRatio } from './helpers.js';
 
 // L556 — sonde des bords du hook « retour → geste » (R3, R5, R7, R9, R13, R14) : écrite sans lire les tests du lot, sur la forme réelle des refus.

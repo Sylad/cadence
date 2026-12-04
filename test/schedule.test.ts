@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { endAfterWorkdays, nextWorkday } from '../src/dates.js';
 import type { Commit } from '../src/git.js';
-import type { Lot } from '../src/plan.js';
-import { schedule } from '../src/schedule.js';
+import type { Lot } from '../src/plan/plan.js';
+import { schedule } from '../src/plan/schedule.js';
 
 const MONDAY = '2026-09-28';
 

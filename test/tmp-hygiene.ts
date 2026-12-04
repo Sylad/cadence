@@ -80,7 +80,7 @@ function yamlResolvedFrom(dir: string): string | undefined {
 }
 
 /**
- * Première entrée `.git` (dossier, même vide, ou fichier) de `dir` ou d'un de ses dossiers parents, ou undefined. scanStale (src/clean.ts) tient
+ * Première entrée `.git` (dossier, même vide, ou fichier) de `dir` ou d'un de ses dossiers parents, ou undefined. scanStale (src/session/clean.ts) tient
  * tout ce qui est sous une telle entrée pour un dépôt qu'il ne peut pas lire : vécu le 03-12, un /tmp/.git vide, point de montage laissé par un bac
  * à sable avec /tmp/.codex, /tmp/.agents et /tmp/.aws, a donné 23 rouges dans clean, clean-io et session.
  */

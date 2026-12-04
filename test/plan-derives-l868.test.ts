@@ -6,9 +6,9 @@ import { execFileSync } from 'node:child_process';
 import { afterEach, describe, expect, it } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Plan, type PlanSettings } from '../src/plan.js';
-import { readPlanConfig } from '../src/plan-config.js';
-import { printUncommittedPlan } from '../src/plan-uncommitted.js';
+import { Plan, type PlanSettings } from '../src/plan/plan.js';
+import { readPlanConfig } from '../src/plan/plan-config.js';
+import { printUncommittedPlan } from '../src/plan/plan-uncommitted.js';
 import { DAY, edit, fx, go, head, planOf, sh, ship, write } from './l469-fixture.js';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 

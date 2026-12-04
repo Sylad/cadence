@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { lutimesSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { scanStale } from '../src/clean.js';
+import { scanStale } from '../src/session/clean.js';
 import { CLEAN_TODAY, cleanAt, tempDir } from './helpers.js';
 
 /*

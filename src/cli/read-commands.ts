@@ -1,26 +1,26 @@
 // Les commandes qui lisent le plan et l'historique : commits, show, list, now, check, gantt, news.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { readPorteConfig } from '../porte-config.js';
-import { repoSections } from '../repos.js';
-import { lotJson, lotLines } from '../lot-lines.js';
-import { apresWaiting } from '../apres.js';
-import { audit, closableLines, gateWaiting, hypothesesOf, lotWork, nextUp, planCommits, workByLot } from '../audit.js';
-import { short } from '../check.js';
+import { readPorteConfig } from '../porte/porte-config.js';
+import { repoSections } from '../repo/repos.js';
+import { lotJson, lotLines } from '../plan/lot-lines.js';
+import { apresWaiting } from '../plan/apres.js';
+import { audit, closableLines, gateWaiting, hypothesesOf, lotWork, nextUp, planCommits, workByLot } from '../plan/audit.js';
+import { short } from '../plan/check.js';
 import { type Day, isCalendarDay, toDay } from '../dates.js';
-import { ganttData, renderGantt } from '../gantt.js';
-import { linkCommits } from '../link.js';
-import { EXPORT_SCHEMA, eventLine, exportPlan, planEvents } from '../plan-events.js';
-import { buildNews, loadEntries, newEntry, newsData, newsIssues, stampEntries } from '../news.js';
-import { writingCheck } from '../news-writing.js';
-import { type Lot, Plan, RafError, type Status, STATUSES } from '../plan.js';
-import { dueLine, recurringByDue } from '../recurring.js';
-import { quickwinLines, quickwins, readMax } from '../quickwins.js';
-import { schedule } from '../schedule.js';
+import { ganttData, renderGantt } from '../plan/gantt.js';
+import { linkCommits } from '../plan/link.js';
+import { EXPORT_SCHEMA, eventLine, exportPlan, planEvents } from '../plan/plan-events.js';
+import { buildNews, loadEntries, newEntry, newsData, newsIssues, stampEntries } from '../news/news.js';
+import { writingCheck } from '../news/news-writing.js';
+import { type Lot, Plan, RafError, type Status, STATUSES } from '../plan/plan.js';
+import { dueLine, recurringByDue } from '../plan/recurring.js';
+import { quickwinLines, quickwins, readMax } from '../plan/quickwins.js';
+import { schedule } from '../plan/schedule.js';
 import { coverageCommand } from '../ref/coverage.js';
-import { lotReviewAdvice, reviewAdviceLine } from '../review-advice.js';
+import { lotReviewAdvice, reviewAdviceLine } from '../review/review-advice.js';
 import { cadenceHome } from '../registre/registry.js';
-import { startedElsewhere, withStarted } from '../started-elsewhere.js';
+import { startedElsewhere, withStarted } from '../plan/started-elsewhere.js';
 import { type Ctx, type Io, knownLot, planFileIn } from './context.js';
 
 function describe(l: Lot, commits: number, startedBy?: string): string {

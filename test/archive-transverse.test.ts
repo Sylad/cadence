@@ -3,12 +3,12 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { planLoader } from '../src/plan-config.js';
-import { deliver, parseDeliverConfig, type DeliverDeps } from '../src/deliver.js';
-import { appendDelivery } from '../src/state.js';
+import { planLoader } from '../src/plan/plan-config.js';
+import { deliver, parseDeliverConfig, type DeliverDeps } from '../src/deliver/deliver.js';
+import { appendDelivery } from '../src/session/state.js';
 import { fileIds, repoWithPlan } from './archive-helpers.js';
 import { commit, gitRepo, tempDir } from './helpers.js';
-import { Plan } from '../src/plan.js';
+import { Plan } from '../src/plan/plan.js';
 import { writeJournal, writeWave } from './perf-helpers.js';
 
 /*

@@ -149,7 +149,7 @@ export const parseCollected = (stdout: string): Collected => {
  * argv[1] = le JSON, qui porte `session`, `cwd`, `percent`, `tokens`, `window`, `at`) : un fichier PAR session, pour
  * que `cadence session context` lise celle du dossier où il est lancé et non le chiffre d'une autre session ouverte.
  * La bande n'est qu'un rendu, la session lead lit ce chiffre avec `cadence session context`. Écriture atomique.
- * Le nom du fichier est celui de l'id nettoyé comme src/hud-context.ts (hudContextFile).
+ * Le nom du fichier est celui de l'id nettoyé comme src/lead/hud-context.ts (hudContextFile).
  */
 export const CONTEXT_WRITER = `
 import os, re, sys, json

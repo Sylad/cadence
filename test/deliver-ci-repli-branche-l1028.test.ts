@@ -2,11 +2,11 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ghRuns } from '../src/deliver-ci.js';
-import { deliver, parseDeliverConfig, realDeps, type DeliverDeps, type GhRun } from '../src/deliver.js';
+import { ghRuns } from '../src/deliver/deliver-ci.js';
+import { deliver, parseDeliverConfig, realDeps, type DeliverDeps, type GhRun } from '../src/deliver/deliver.js';
 import { headSha } from '../src/git.js';
-import { Plan } from '../src/plan.js';
-import { sharedStateDir } from '../src/state.js';
+import { Plan } from '../src/plan/plan.js';
+import { sharedStateDir } from '../src/session/state.js';
 import { commit, gitRepo, tempDir } from './helpers.js';
 
 /**

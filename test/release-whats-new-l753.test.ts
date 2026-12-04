@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { changelogEntries, draftWhatsNew, entryHead, longParagraph, relinkForDocs, shortLine, SHORT_LINE_MAX } from '../src/whats-new-forms.js';
+import { changelogEntries, draftWhatsNew, entryHead, longParagraph, relinkForDocs, shortLine, SHORT_LINE_MAX } from '../src/news/whats-new-forms.js';
 import { commit, gitRepo } from './helpers.js';
 
 // L753 : cadence release écrit elle-même les deux formes de docs/whats-new.md qui manquent, tirées des fragments de changelog.d/

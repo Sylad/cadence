@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { RafError } from '../plan.js';
+import { RafError } from '../plan/plan.js';
 import { SLUG } from './add.js';
 import { decodePng, encodePng, type Raster } from './png.js';
 import { readDocument } from './store.js';
@@ -18,9 +18,15 @@ const REFERENCE_WIDTH = 1440;
 const COLOR_TOLERANCE = 1;
 /** Part de la taille de police due à la forme des lettres : la hauteur de capitale n'est pas la même dans toutes les polices (0,70 à 0,73 em). */
 const FONT_TOLERANCE = 5;
-/** Hauteur de capitale, en part de la taille de police (Helvetica / Arial : 0,716 ; la valeur sert de repère, la tolérance couvre l'écart des autres polices). */
+/**
+ * Hauteur de capitale, en part de la taille de police (Helvetica / Arial : 0,716 ; la valeur sert de repère, la
+ * tolérance couvre l'écart des autres polices).
+ */
 const CAP_HEIGHT = 0.72;
-/** Distance (RVB, euclidienne) au fond à partir de laquelle un pixel n'est plus du fond ; en dessous de cette distance maximale, la zone est unie. Un seul seuil : une zone non unie a toujours un pixel de contenu. */
+/**
+ * Distance (RVB, euclidienne) au fond à partir de laquelle un pixel n'est plus du fond ; en dessous de cette distance
+ * maximale, la zone est unie. Un seul seuil : une zone non unie a toujours un pixel de contenu.
+ */
 const FLAT_DISTANCE = 24;
 /** Une boîte de moins de pixels que cela est de la poussière. */
 const MIN_BOX_AREA = 16;
@@ -113,7 +119,10 @@ function meanOf(px: [number, number, number][]): [number, number, number] {
   return [Math.round(s[0]! / px.length), Math.round(s[1]! / px.length), Math.round(s[2]! / px.length)];
 }
 
-/** Couleurs regroupées par 8 niveaux par canal, de la plus étendue à la moins étendue (celles sous `minShare` de la zone sont écartées) ; chacune est la moyenne de son groupe. */
+/**
+ * Couleurs regroupées par 8 niveaux par canal, de la plus étendue à la moins étendue (celles sous `minShare` de la zone
+ * sont écartées) ; chacune est la moyenne de son groupe.
+ */
 function dominant(px: [number, number, number][], minShare = MIN_SHARE): (Color & { part: number })[] {
   const groups = new Map<number, [number, number, number][]>();
   for (const p of px) {
@@ -146,7 +155,12 @@ function inkAndBackground(r: Raster, z: Zone): { bg: Color; fg: Color; px: [numb
   return { bg: color(...bg), fg: color(...meanOf(ink)), px, ink: px.filter((p) => distance(p, bg) >= FLAT_DISTANCE) };
 }
 
-/** Le texte peut avoir plusieurs couleurs : chaque couleur portée par au moins `MIN_INK_SHARE` des pixels non-fond est un texte, et le verdict est celui de la moins contrastée (jamais une moyenne, qui n'existe pas dans l'image), sauf si aucune couleur n'en porte autant (dégradé, photo) : le texte est alors la moyenne des pixels les plus éloignés du fond et la sortie le signale (`texte.moyenne`). */
+/**
+ * Le texte peut avoir plusieurs couleurs : chaque couleur portée par au moins `MIN_INK_SHARE` des pixels non-fond est
+ * un texte, et le verdict est celui de la moins contrastée (jamais une moyenne, qui n'existe pas dans l'image), sauf si
+ * aucune couleur n'en porte autant (dégradé, photo) : le texte est alors la moyenne des pixels les plus éloignés du
+ * fond et la sortie le signale (`texte.moyenne`).
+ */
 function measureContrast(r: Raster, z: Zone) {
   const found = inkAndBackground(r, z);
   if (!found) return null;
@@ -225,7 +239,10 @@ interface Word extends Box {
   confiance: number;
 }
 
-/** Mots de tesseract (tsv) sur le recadrage de la zone, en pixels de la page puis ramenés à l'échelle ; la hauteur de capitale en pixels de la page sert à la police. */
+/**
+ * Mots de tesseract (tsv) sur le recadrage de la zone, en pixels de la page puis ramenés à l'échelle ; la hauteur de
+ * capitale en pixels de la page sert à la police.
+ */
 function readWords(tools: ToolPaths, r: Raster, z: Zone, f: number): { words: Word[]; caps: number[] } {
   const work = mkdtempSync(join(tmpdir(), 'cadence-ref-'));
   try {

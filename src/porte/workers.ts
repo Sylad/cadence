@@ -15,15 +15,19 @@ export function testWorkers(cores: number, cap: number): number {
   return partDeLaMachine(cores, cap);
 }
 
-/** La part de machine d'une porte : la valeur CADENCE_TEST_WORKERS de l'environnement du lanceur quand c'est un entier positif (réglage de l'humain), sinon le calcul. */
+/**
+ * La part de machine d'une porte : la valeur CADENCE_TEST_WORKERS de l'environnement du lanceur quand c'est un entier
+ * positif (réglage de l'humain), sinon le calcul.
+ */
 export function testWorkersFrom(env: Record<string, string | undefined>, cores: number, cap: number): number {
   return entierPositif(env[TEST_WORKERS_ENV]) ?? testWorkers(cores, cap);
 }
 
 /**
- * Le fichier à rejouer pour chaque nom rouge de `output` : le « location: » de node --test d'abord (un titre libre n'est pas un chemin, même s'il n'a
- * pas d'espace), puis le nom (vitest, pytest), puis le fichier FAIL de jest.
- * `nodeTitles` dit si le nom est un titre node --test : son rejeu vert ne s'imprime pas avec son fichier, il se prouve par sa ligne « ok N - titre » (`nodeTestRan`).
+ * Le fichier à rejouer pour chaque nom rouge de `output` : le « location: » de node --test d'abord (un titre libre
+ * n'est pas un chemin, même s'il n'a pas d'espace), puis le nom (vitest, pytest), puis le fichier FAIL de jest.
+ * `nodeTitles` dit si le nom est un titre node --test : son rejeu vert ne s'imprime pas avec son fichier, il se prouve
+ * par sa ligne « ok N - titre » (`nodeTestRan`).
  */
 function fileResolver(output: string): { (n: string): string | null; nodeTitles: Map<string, string> } {
   const jest = jestTestFiles(output);

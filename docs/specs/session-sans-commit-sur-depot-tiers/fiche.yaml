@@ -3,7 +3,7 @@ sujet:
   titre: "orchestrate : une session de vague ne commite jamais sur la branche principale d'un autre dépôt que celui de son lot"
   lot: L456
   perimetre:
-    modules: [src/orchestrate/cycle.ts, src/orchestrate/guard.ts, src/orchestrate/briefs.ts, src/repos.ts]
+    modules: [src/orchestrate/cycle.ts, src/orchestrate/guard.ts, src/orchestrate/briefs.ts, src/repo/repos.ts]
     endpoints: []
     jobs: []
     hors_perimetre:

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readPorteConfig } from '../src/porte-config.js';
+import { readPorteConfig } from '../src/porte/porte-config.js';
 import { acceptCommands, isAcceptList, acceptRoot, planAcceptRuns } from '../src/acceptation/accept.js';
 
 // @ts-expect-error gabarit .mjs livré tel quel, sans déclaration de types

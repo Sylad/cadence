@@ -1,6 +1,8 @@
-// La clé de la porte dans cadence.yaml (retrait des vagues, docs/etudes/retrait-vagues.md). Elle s'appelait `orchestrate:` ; elle s'appelle `porte:`.
-// Partagé par src/porte-config.ts (verify --gate, spec green, pre-push, cadence suivant…), la porte de cadence run (v2/src/run/run.ts, qui ne lit pas src/) et
-// `cadence migrate` (src/migrate.ts), qui renomme la clé dans le texte et retire les clés qui ne servaient qu'aux vagues, commentaires du fichier gardés.
+// La clé de la porte dans cadence.yaml (retrait des vagues, docs/etudes/retrait-vagues.md). Elle s'appelait
+// `orchestrate:` ; elle s'appelle `porte:`. Partagé par src/porte/porte-config.ts (verify --gate, spec green, pre-push,
+// cadence suivant…), la porte de cadence run (v2/src/run/run.ts, qui ne lit pas src/) et `cadence migrate`
+// (src/migrate/migrate.ts), qui renomme la clé dans le texte et retire les clés qui ne servaient qu'aux vagues,
+// commentaires du fichier gardés.
 import { parse } from 'yaml';
 
 /** Les clés connues de `porte:` ; `spec` n'y garde que `dir`. Le reste de l'ancienne `orchestrate:` ne servait qu'aux vagues : inconnu, ignoré, dit. */
@@ -41,8 +43,9 @@ const vide = (l) => l.trim() === '';
 const commentaire = (l) => l.trimStart().startsWith('#');
 
 /**
- * Les entrées d'un bloc de lignes [de, a[ dont les clés sont au même retrait : `{ cle, debut, ligne, fin }` — `debut` remonte sur les commentaires collés au-dessus
- * de la clé (ils la décrivent, ils partent avec elle), `fin` exclue. Sans clé lisible, aucune entrée.
+ * Les entrées d'un bloc de lignes [de, a[ dont les clés sont au même retrait : `{ cle, debut, ligne, fin }` — `debut`
+ * remonte sur les commentaires collés au-dessus de la clé (ils la décrivent, ils partent avec elle), `fin` exclue. Sans
+ * clé lisible, aucune entrée.
  */
 function entrees(lignes, de, a) {
   const premiere = lignes.slice(de, a).find((l) => !vide(l) && !commentaire(l));

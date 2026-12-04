@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { bugCodeOf, classifySous, dominantMaillon, ollamaSousClassifier, parseSousCause, readSousCache, SOUS_CAUSES, type FixPass, type SousCause, type SousClassification } from '../src/corrections.js';
+import { bugCodeOf, classifySous, dominantMaillon, ollamaSousClassifier, parseSousCause, readSousCache, SOUS_CAUSES, type FixPass, type SousCause, type SousClassification } from '../src/corrections/corrections.js';
 import { tempDir } from './helpers.js';
 import { writeJournal, writeWave } from './perf-helpers.js';
 import { runVague, runsDeVague } from './journaux-de-vague.js';

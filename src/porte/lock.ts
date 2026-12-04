@@ -1,7 +1,7 @@
 import { linkSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { processStart } from '../proc.js';
-import { pidAlive, readLockJson } from '../state.js';
+import { pidAlive, readLockJson } from '../session/state.js';
 
 export interface OLock {
   pid: number;

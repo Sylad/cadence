@@ -3,11 +3,11 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { run } from '../src/cli.js';
-import { readPorteConfig } from '../src/porte-config.js';
-import { readVerifyConfig } from '../src/verify-config.js';
-import { holdRepo, PENDING_PLAN, readPending, uncommittedFiles } from '../src/repo-held.js';
-import { Plan } from '../src/plan.js';
-import { verifyGate } from '../src/verify-gate.js';
+import { readPorteConfig } from '../src/porte/porte-config.js';
+import { readVerifyConfig } from '../src/verify/verify-config.js';
+import { holdRepo, PENDING_PLAN, readPending, uncommittedFiles } from '../src/repo/repo-held.js';
+import { Plan } from '../src/plan/plan.js';
+import { verifyGate } from '../src/verify/verify-gate.js';
 import { executerRun } from '../v2/src/run/run.js';
 import type { Executeur } from '../v2/src/bench/bras.js';
 import { commit, gitRepo, tempDir, testPackage } from './helpers.js';
@@ -353,14 +353,14 @@ describe('L722 (6) : la raison d un abandon va dans les champs du registre, jama
   });
 });
 
-// Revue L722 r1 : v2/src/run/run.ts recopiait uncommittedFiles et namedFiles de src/repo-held.ts ; un changement du filtre fait d'un seul côté aurait divergé.
+// Revue L722 r1 : v2/src/run/run.ts recopiait uncommittedFiles et namedFiles de src/repo/repo-held.ts ; un changement du filtre fait d'un seul côté aurait divergé.
 describe('L722 (7) : cadence run et la porte lisent l arbre non commité avec le même code', () => {
   const source = (f: string) => readFileSync(join(import.meta.dirname, '..', f), 'utf8');
 
-  it('src/repo-held.ts et v2/src/run/run.ts importent scripts/arbre-non-commite.mjs, aucun ne relit git status lui-même', () => {
-    expect(source('src/repo-held.ts')).toMatch(/from '\.\.\/scripts\/arbre-non-commite\.mjs'/);
+  it('src/repo/repo-held.ts et v2/src/run/run.ts importent scripts/arbre-non-commite.mjs, aucun ne relit git status lui-même', () => {
+    expect(source('src/repo/repo-held.ts')).toMatch(/from '\.\.\/\.\.\/scripts\/arbre-non-commite\.mjs'/);
     expect(source('v2/src/run/run.ts')).toMatch(/from '\.\.\/\.\.\/\.\.\/scripts\/arbre-non-commite\.mjs'/);
-    for (const f of ['src/repo-held.ts', 'v2/src/run/run.ts']) expect(source(f)).not.toMatch(/'status', '--porcelain'/);
+    for (const f of ['src/repo/repo-held.ts', 'v2/src/run/run.ts']) expect(source(f)).not.toMatch(/'status', '--porcelain'/);
   });
 
   it('le module partagé est publié avec le paquet (dist et v2/dist l importent à l exécution)', () => {

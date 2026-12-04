@@ -4,9 +4,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readPorteConfig } from '../src/porte-config.js';
-import { readVerifyConfig } from '../src/verify-config.js';
-import { verifyGate } from '../src/verify-gate.js';
+import { readPorteConfig } from '../src/porte/porte-config.js';
+import { readVerifyConfig } from '../src/verify/verify-config.js';
+import { verifyGate } from '../src/verify/verify-gate.js';
 import { ecartsLockfile, environnementPerime, satisfait } from '../scripts/environnement-porte.mjs';
 import { cleanupTempDirs, gitRepo, tempDir } from './helpers.js';
 

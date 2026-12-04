@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { freeLine } from '../src/ready-free.js';
+import { freeLine } from '../src/plan/ready-free.js';
 
 const read = (f: string): string => readFileSync(f, 'utf8');
 

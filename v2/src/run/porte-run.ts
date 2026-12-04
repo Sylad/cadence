@@ -2,7 +2,7 @@
 // Un verdict n'est noté que pour un arbre égal au commit jugé, avant et après, au même HEAD ; jamais après la porte rapide (tests touchés seulement).
 import { execFileSync } from 'node:child_process';
 import { fichiersNonCommites } from '../../../scripts/arbre-non-commite.mjs';
-import { noterVerdict } from '../../../scripts/verdicts-porte.mjs'; // même écriture que src/gate-verdict.ts (verify --gate)
+import { noterVerdict } from '../../../scripts/verdicts-porte.mjs'; // même écriture que src/porte/gate-verdict.ts (verify --gate)
 import { PORTE_MS } from '../socle.js';
 import { jouerCommandes, type Sensible } from './rejeu.js'; // une commande de test rouge rejoue seuls ses rouges
 

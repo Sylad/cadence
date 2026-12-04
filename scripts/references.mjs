@@ -1,4 +1,4 @@
-// La clé `references:` de cadence.yaml, lue par ses deux commandes avec le même code : `cadence ref` y prend `dir` (src/references-config.ts,
+// La clé `references:` de cadence.yaml, lue par ses deux commandes avec le même code : `cadence ref` y prend `dir` (src/docsync/references-config.ts,
 // readReferencesConfig) et `cadence run` y prend `run`, la liste de { mots, docs } de son aiguillage (v2/src/run/aiguillage.ts). Une seule forme
 // pour les deux : avec une forme chacune (un objet { dir } pour l'une, une liste pour l'autre), un même cadence.yaml ne pourrait servir les deux.
 // JavaScript sans dépendance, comme scripts/options-raf.mjs : src et v2 l'importent hors de leur rootDir. Il lit la valeur déjà analysée (pas de yaml ici).
@@ -28,8 +28,9 @@ function entrees(v, ou) {
 }
 
 /**
- * `valeur` : ce que le YAML donne sous `references:` (undefined ou null quand la clé manque). Rend { dir?, run, migration? } ; une forme mal formée lève
- * une Error dont le message commence par `fichier : ` et nomme la clé fautive. L'ancienne forme (une liste) est acceptée et rend `migration`, à dire à l'utilisateur.
+ * `valeur` : ce que le YAML donne sous `references:` (undefined ou null quand la clé manque). Rend { dir?, run,
+ * migration? } ; une forme mal formée lève une Error dont le message commence par `fichier : ` et nomme la clé fautive.
+ * L'ancienne forme (une liste) est acceptée et rend `migration`, à dire à l'utilisateur.
  */
 export function lireReferences(valeur, fichier) {
   const ko = (m) => new Error(`${fichier} : ${m}`);

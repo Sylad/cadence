@@ -2,12 +2,12 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { Document, parseDocument } from 'yaml';
-import { PLAN_DEFAULT } from '../plan-config.js';
-import { initialContent } from '../plan-init.js';
-import { foreignEntries, nativeEntries, readingDiff, roundTripDiff, type Renames } from '../plan-import.js';
-import { appendEvents, missingEvents, readJournal, readJournalConfig, statesById } from '../plan-journal.js';
-import { Plan, RafError, type PlanFormat } from '../plan.js';
-import type { JournalFormat } from '../plan-journal.js';
+import { PLAN_DEFAULT } from '../plan/plan-config.js';
+import { initialContent } from '../plan/plan-init.js';
+import { foreignEntries, nativeEntries, readingDiff, roundTripDiff, type Renames } from '../plan/plan-import.js';
+import { appendEvents, missingEvents, readJournal, readJournalConfig, statesById } from '../plan/plan-journal.js';
+import { Plan, RafError, type PlanFormat } from '../plan/plan.js';
+import type { JournalFormat } from '../plan/plan-journal.js';
 import type { Ctx } from './context.js';
 
 type Entry = Record<string, unknown>;
@@ -51,7 +51,10 @@ function target(c: Ctx, path: string, readFrom: string, label: string): string {
   return path;
 }
 
-/** Le plan natif relu depuis son texte, comparé à l'original : lu pareil par raf (raf check n'y verrait rien que l'original n'ait), et rejoué dans l'autre sens. `what` nomme le texte relu dans le refus. */
+/**
+ * Le plan natif relu depuis son texte, comparé à l'original : lu pareil par raf (raf check n'y verrait rien que
+ * l'original n'ait), et rejoué dans l'autre sens. `what` nomme le texte relu dans le refus.
+ */
 function verifyText(raw: Entry[], text: string, what: { refusal: string; subject: string }, format: PlanFormat, renames: Renames): void {
   const reread = (parseDocument(text).toJSON() as { lots: Entry[] }).lots;
   const diffs = [...readingDiff(raw, reread, format), ...roundTripDiff(raw, foreignEntries(reread, format, renames), format)];

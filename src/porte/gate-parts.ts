@@ -9,7 +9,10 @@ import { failedTests, hasUnnamedFailure } from './baseline.js';
 import { isComposedGate, replayRed, type TightTest } from './workers.js';
 import { commandeDePartie, lirePorteTest } from '../../scripts/etapes-porte.mjs';
 
-/** Une partie de la porte : son dossier (relatif au dépôt), sa commande, et la commande de rejeu seul où `{files}` devient les fichiers rouges qu'elle a imprimés. */
+/**
+ * Une partie de la porte : son dossier (relatif au dépôt), sa commande, et la commande de rejeu seul où `{files}`
+ * devient les fichiers rouges qu'elle a imprimés.
+ */
 export interface GatePart {
   dir: string;
   run: string;
@@ -62,16 +65,25 @@ export function checkTestRelated(test: GateTest | undefined, related: string | u
   if (isParts(test)) throw bad('testRelated : refusé quand test est une liste de parties : le lot ne joue alors que la suite complète');
 }
 
-/** Le libellé d'une porte (R9 b) : la chaîne telle quelle ; les parties « dir : run » jointes par « ; ». Sert aux messages, aux briefs, au CheckRun et à la clé de cache de la ligne de base. */
+/**
+ * Le libellé d'une porte (R9 b) : la chaîne telle quelle ; les parties « dir : run » jointes par « ; ». Sert aux
+ * messages, aux briefs, au CheckRun et à la clé de cache de la ligne de base.
+ */
 export const gateLabel = (t: GateTest): string => (isParts(t) ? t.map((p) => `${p.dir} : ${p.run}`).join(' ; ') : t);
 
 /** La porte a de quoi rejouer un rouge seul : `testReplay` pour une chaîne, au moins une partie avec `replay` pour une liste. */
 export const gateReplayable = (t: GateTest | undefined, replay: string | undefined): boolean => (isParts(t) ? t.some((p) => !!p.replay) : !!replay);
 
-/** La commande d'une partie jouée depuis la racine du lieu (worktree local ou de l'hôte) : un dossier introuvable fait sortir le shell en échec en le nommant (« can't cd to dir »), sans test nommé. */
+/**
+ * La commande d'une partie jouée depuis la racine du lieu (worktree local ou de l'hôte) : un dossier introuvable fait
+ * sortir le shell en échec en le nommant (« can't cd to dir »), sans test nommé.
+ */
 export const partCommand = (p: GatePart, command = p.run): string => commandeDePartie(p, command);
 
-/** Joue la porte : la chaîne en un bloc ; les parties toutes, chacune dans son dossier (R8 : une partie rouge ne coupe pas les suivantes), code de la première non nulle, sorties fusionnées sous un en-tête « [dir] ». */
+/**
+ * Joue la porte : la chaîne en un bloc ; les parties toutes, chacune dans son dossier (R8 : une partie rouge ne coupe
+ * pas les suivantes), code de la première non nulle, sorties fusionnées sous un en-tête « [dir] ».
+ */
 export async function runGate(run: Runner, test: GateTest): Promise<GateRan> {
   if (!isParts(test)) return run(test);
   const parts: PartRan[] = [];
@@ -92,7 +104,10 @@ export function gateUnnamed(ran: GateRan): boolean {
   return ran.parts.some((p) => p.code !== 0 && (hasUnnamedFailure(p.output) || failedTests(p.output).length === 0));
 }
 
-/** Par partie rouge, les noms de `names` qu'elle a imprimés et le verdict de `judge` sur eux seuls ; null (rien de prouvable) pour une partie sans `replay` ou à échec sans nom. */
+/**
+ * Par partie rouge, les noms de `names` qu'elle a imprimés et le verdict de `judge` sur eux seuls ; null (rien de
+ * prouvable) pour une partie sans `replay` ou à échec sans nom.
+ */
 async function perPart<T>(parts: PartRan[], names: string[], judge: (p: PartRan, own: string[]) => Promise<T>): Promise<{ own: string[]; v: T | null }[]> {
   const out: { own: string[]; v: T | null }[] = [];
   for (const p of parts) {

@@ -7,8 +7,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { lireRegeneration, lirePlafondMemoire, plafondMemoireDefaut } from '../scripts/regeneration.mjs';
 import { ligneRepli, lignePlafondAtteint, ligneSessionTuee, plafondAtteint, plafondDuRun, plafondMemoireDuDepot, plafondMemoireDuFichier, sousPlafond, systemdUtilisateur, VARIABLE_PLAFOND } from '../scripts/plafond-memoire.mjs';
-import { readPorteConfig } from '../src/porte-config.js';
-import { verifyGate } from '../src/verify-gate.js';
+import { readPorteConfig } from '../src/porte/porte-config.js';
+import { verifyGate } from '../src/verify/verify-gate.js';
 import { run } from '../src/cli.js';
 import { gitRepo, tempDir } from './helpers.js';
 

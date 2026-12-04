@@ -3,9 +3,9 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
-import { PLAN_LEGACY } from '../src/plan-config.js';
-import { porteWarnings, readPorteConfig, setConfigNotice } from '../src/porte-config.js';
-import { tourRow, tourStaleBranchLines, tourWorktreeLines } from '../src/lead.js';
+import { PLAN_LEGACY } from '../src/plan/plan-config.js';
+import { porteWarnings, readPorteConfig, setConfigNotice } from '../src/porte/porte-config.js';
+import { tourRow, tourStaleBranchLines, tourWorktreeLines } from '../src/lead/lead.js';
 import { clePorte, cleDuTexte, inconnuesDePorte, migrerPorte, PORTE_KEYS } from '../scripts/cle-porte.mjs';
 import { commandesNommees } from '../scripts/commandes-du-brief.mjs';
 import { brancheDeLot } from './montage-sans-vague.js';
@@ -36,7 +36,7 @@ const DEPLACES: Record<string, string> = {
   accept: 'acceptation/accept', 'accept-regles': 'acceptation/accept-regles', 'fiche-amendee': 'acceptation/fiche-amendee', 'maquette-ecran': 'acceptation/maquette-ecran',
   registry: 'registre/registry', status: 'registre/status', 'plafond-lead': 'registre/plafond-lead', 'command-args': 'registre/command-args',
   launch: 'session-claude/launch', result: 'session-claude/result', sandbox: 'session-claude/sandbox', snapshot: 'session-claude/snapshot',
-  continue: 'tirage', decisions: 'notes-programme', geste: 'geste', guard: 'duree', state: 'decision-constat',
+  continue: 'lead/tirage', decisions: 'plan/notes-programme', geste: 'hook/geste', guard: 'duree', state: 'perf/decision-constat',
 };
 
 describe('R6 — src/orchestrate/ n\'existe plus (mesure de fin de docs/etudes/retrait-vagues.md §4)', () => {
@@ -63,7 +63,7 @@ describe('aucun message ne propose plus cadence orchestrate (coupé depuis L850)
   /** Ce qui propose la commande coupée : son nom suivi d'un argument, ou une de ses options de vague. */
   const PROPOSE = /cadence orchestrate (?!est retiré|  )\S|orchestrate --(?:status|resume|remove-worktree|continue|integrate|replay|answer|drop)/;
   /** Les seuls endroits permis : la réponse de la commande coupée et sa ligne d'aide (cli.ts), la marque qui reconnaît le hook pre-push d'une vague d'avant (hook.ts). */
-  const PERMIS = new Set(['src/cli.ts:cadence orchestrate est retiré', 'src/cli.ts:cadence orchestrate   retiré', 'src/hook.ts:# cadence orchestrate — hook pre-push temporaire']);
+  const PERMIS = new Set(['src/cli.ts:cadence orchestrate est retiré', 'src/cli.ts:cadence orchestrate   retiré', 'src/hook/hook.ts:# cadence orchestrate — hook pre-push temporaire']);
 
   it('src, v2/src, scripts et les hooks du greffon cadence-hud : aucune chaîne qui propose cadence orchestrate', () => {
     const fichiers = ['src', 'v2/src', 'scripts', 'plugins/cadence-hud/hooks'].flatMap((d) => sources(join(RACINE, d)));
@@ -222,7 +222,7 @@ describe('clé porte: (L855, Q5) : l\'ancien nom se lit, une clé inconnue avert
     expect(brief({ orchestrate: { build: 'npx tsc' } })).toContain('- Build (orchestrate.build) : `npx tsc`.');
   });
 
-  it('clePorte et cleDuTexte (la lecture de cadence run, v2) : même choix que src/porte-config.ts', () => {
+  it('clePorte et cleDuTexte (la lecture de cadence run, v2) : même choix que src/porte/porte-config.ts', () => {
     expect(clePorte({ porte: { test: 'a' }, orchestrate: { test: 'b' } })).toEqual({ cle: 'porte', valeur: { test: 'a' }, deux: true });
     expect(clePorte({ orchestrate: { test: 'b' } })).toEqual({ cle: 'orchestrate', valeur: { test: 'b' }, deux: false });
     expect(clePorte({ plan: {} })).toEqual({ cle: 'porte', valeur: undefined, deux: false });

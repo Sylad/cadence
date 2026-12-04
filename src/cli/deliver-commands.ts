@@ -1,27 +1,27 @@
 // deliver, verify (et sa porte --gate) et local : la livraison du projet.
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { readDocsConfig } from '../docs-config.js';
-import { readPorteConfig } from '../porte-config.js';
-import { readPlanConfig } from '../plan-config.js';
-import { readVerifyConfig } from '../verify-config.js';
+import { readDocsConfig } from '../docsync/docs-config.js';
+import { readPorteConfig } from '../porte/porte-config.js';
+import { readPlanConfig } from '../plan/plan-config.js';
+import { readVerifyConfig } from '../verify/verify-config.js';
 import { type Day } from '../dates.js';
-import { blockProblem } from '../deliver-blocks.js';
-import { deliver, type DeliveredCtx, parseDeliverConfig, realDeps } from '../deliver.js';
-import { constat, readDeployed, realConstatDeps } from '../deliver-constat.js';
-import { planAtSha } from '../deliver-lots.js';
-import { defaultTarget, realCheckDeps, verifyCommand } from '../verify.js';
-import { verifyGate } from '../verify-gate.js';
+import { blockProblem } from '../deliver/deliver-blocks.js';
+import { deliver, type DeliveredCtx, parseDeliverConfig, realDeps } from '../deliver/deliver.js';
+import { constat, readDeployed, realConstatDeps } from '../deliver/deliver-constat.js';
+import { planAtSha } from '../deliver/deliver-lots.js';
+import { defaultTarget, realCheckDeps, verifyCommand } from '../verify/verify.js';
+import { verifyGate } from '../verify/verify-gate.js';
 import { gitRoot, resolveCommit } from '../git.js';
-import { loadEntries } from '../news.js';
-import { type Lot, Plan, RafError } from '../plan.js';
-import { localHolding } from '../repo-busy.js';
-import { localCommand } from '../local-task.js';
-import { sharedStateDir } from '../state.js';
+import { loadEntries } from '../news/news.js';
+import { type Lot, Plan, RafError } from '../plan/plan.js';
+import { localHolding } from '../repo/repo-busy.js';
+import { localCommand } from '../repo/local-task.js';
+import { sharedStateDir } from '../session/state.js';
 import { type Ctx, type EarlyCtx, type Io } from './context.js';
 import { deferredMark, deferredStart } from './attente-commands.js';
-import { markDelivered } from '../deliver-mark.js';
-import { refreshArticles } from '../deliver-articles.js';
+import { markDelivered } from '../deliver/deliver-mark.js';
+import { refreshArticles } from '../deliver/deliver-articles.js';
 import { plafondMemoireDuFichier } from '../../scripts/plafond-memoire.mjs';
 
 /**

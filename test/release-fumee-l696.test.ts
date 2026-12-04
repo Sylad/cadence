@@ -4,7 +4,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'n
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { run } from '../src/cli.js';
-import { readReleaseConfig } from '../src/release-fumee.js';
+import { readReleaseConfig } from '../src/release/release-fumee.js';
 import { cleanupTempDirs, commit, gitRepo, tempDir } from './helpers.js';
 
 // L696 (D-11, erreur 2 du relevé du 10-11) : dix versions publiées cassées ou rouges, chaque correctif n'ayant bouché qu'un cas

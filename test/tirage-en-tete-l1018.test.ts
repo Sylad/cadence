@@ -2,11 +2,11 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { nextUp } from '../src/audit.js';
-import { check } from '../src/check.js';
-import { humanValidated } from '../src/apres.js';
+import { nextUp } from '../src/plan/audit.js';
+import { check } from '../src/plan/check.js';
+import { humanValidated } from '../src/plan/apres.js';
 import { run } from '../src/cli.js';
-import { Plan } from '../src/plan.js';
+import { Plan } from '../src/plan/plan.js';
 import { tempDir } from './helpers.js';
 
 // L1018 : un lot « à lancer dès <événement> » ne s'oublie plus. Vécu le 02-12 : L888, maquette validée par Sylvain le 26-11, « à lancer dès la fin

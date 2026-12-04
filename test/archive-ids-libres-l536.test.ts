@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { mergeArchived } from '../src/archive.js';
-import { readPlanConfig } from '../src/plan-config.js';
-import { Plan, type Lot } from '../src/plan.js';
+import { mergeArchived } from '../src/plan/archive.js';
+import { readPlanConfig } from '../src/plan/plan-config.js';
+import { Plan, type Lot } from '../src/plan/plan.js';
 import { fileIds } from './archive-helpers.js';
 import { tempDir } from './helpers.js';
 

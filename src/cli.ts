@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { isDay, toDay, type Day } from './dates.js';
 import { gitRoot } from './git.js';
-import { RafError, setPlanNotice } from './plan.js';
-import { setConfigNotice } from './porte-config.js';
+import { RafError, setPlanNotice } from './plan/plan.js';
+import { setConfigNotice } from './porte/porte-config.js';
 import { cmdAdd, cmdArchive, cmdDid, cmdDocsOk, cmdEstimate, cmdIgnore, cmdMove, cmdNote, cmdApres, cmdPublic, cmdScreen, cmdSetStatus, cmdStatus, cmdTitle, cmdTodo, cmdUses, cmdVisible } from './cli/lot-commands.js';
 import { cmdImport } from './cli/import-commands.js';
 import { cmdPlan } from './cli/plan-commands.js';
@@ -17,10 +17,10 @@ import { cmdConfig, cmdLead, cmdSuivant } from './cli/lead-commands.js';
 import { cmdAttente, heldPlanWrite } from './cli/attente-commands.js';
 import { cmdDemande } from './cli/demande-commands.js';
 import { cmdEval } from './cli/eval-commands.js';
-import { claudeHook } from './claude-hook.js';
+import { claudeHook } from './hook/claude-hook.js';
 import { refCommand } from './ref/command.js';
-import { release } from './release.js';
-import { canalLine, distTags, releaseStable } from './release-stable.js';
+import { release } from './release/release.js';
+import { canalLine, distTags, releaseStable } from './release/release-stable.js';
 import { buildCtx, parseCli, type Ctx, type EarlyCtx, type Io } from './cli/context.js';
 import { RUN_SESSION_VAR } from './proc.js';
 
@@ -174,7 +174,10 @@ function failure(e: unknown, io: Io): number {
   throw e;
 }
 
-/** Les commandes qui ne lisent pas le plan (ni le cadence.yaml du dossier courant) : rendent `null` quand l'appel en particulier, lui, en a besoin et passe à la table suivante. */
+/**
+ * Les commandes qui ne lisent pas le plan (ni le cadence.yaml du dossier courant) : rendent `null` quand l'appel en
+ * particulier, lui, en a besoin et passe à la table suivante.
+ */
 const BEFORE_PLAN: Record<string, (c: EarlyCtx) => number | Promise<number> | null> = {
   lead: cmdLead,
   suivant: cmdSuivant,

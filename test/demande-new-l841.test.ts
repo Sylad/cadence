@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { holdRepo, readPending } from '../src/repo-held.js';
+import { holdRepo, readPending } from '../src/repo/repo-held.js';
 import { gitRepo, tempDir } from './helpers.js';
 
 // L841 (issue 74 du compte pro) : raf demande new "<texte>" crée l'entrée suivante du registre ; sur une branche tenue, elle attend comme raf add et

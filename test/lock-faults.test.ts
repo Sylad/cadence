@@ -26,7 +26,7 @@ vi.mock('node:fs', async (orig) => {
   };
 });
 
-const { linkNewFile } = await import('../src/state.js');
+const { linkNewFile } = await import('../src/session/state.js');
 
 const dir = tempDir();
 afterEach(() => {

@@ -4,13 +4,13 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { run } from '../src/cli.js';
-import { readPlanConfig } from '../src/plan-config.js';
-import { configSet } from '../src/config-set.js';
-import { Plan } from '../src/plan.js';
-import { normalizeLot } from '../src/plan-read.js';
-import { parseWindow, proposeWindows, windowIssues, windowOf } from '../src/plan-window.js';
-import { schedule } from '../src/schedule.js';
-import { ganttData } from '../src/gantt.js';
+import { readPlanConfig } from '../src/plan/plan-config.js';
+import { configSet } from '../src/config/config-set.js';
+import { Plan } from '../src/plan/plan.js';
+import { normalizeLot } from '../src/plan/plan-read.js';
+import { parseWindow, proposeWindows, windowIssues, windowOf } from '../src/plan/plan-window.js';
+import { schedule } from '../src/plan/schedule.js';
+import { ganttData } from '../src/plan/gantt.js';
 import { gitRepo, NO_BACKGROUND_GIT, tempDir } from './helpers.js';
 
 // L466 — plans riches : fenêtre prévue (planned: from..to), raf plan, --propose / --apply, plan.requirePlanned (M4).

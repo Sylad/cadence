@@ -56,7 +56,7 @@ regles:
     message: ~
     champs: [ligne-livres, ligne-clos]
     statut: sourcee
-    source: "src/lead.ts:140 et :215 ; plugins/cadence-hud/hooks/lots.ts:189-193, :271-274 et :298-342 ; demande du lot : « un lot de la vague déjà done au plan »"
+    source: "src/lead/lead.ts:140 et :215 ; plugins/cadence-hud/hooks/lots.ts:189-193, :271-274 et :298-342 ; demande du lot : « un lot de la vague déjà done au plan »"
     tests: ["R4 — lot de la vague présent dans closed : aucune ligne de lot pour lui, seulement sa place dans une ligne repliée", "R4 — lot de la vague au statut handed-back mais clos au plan : replié, pas listé comme lot qui joue", "R4 — lot clos hors de toute vague : non listé", "R4 — lot done sans finished : ni ligne ni décompte"]
   - id: R5
     etat: charge
@@ -133,7 +133,7 @@ sujet:
     endpoints: []
     jobs: []
     hors_perimetre:
-      - "le format de `cadence lead tour --json` : `closed` existe déjà (src/lead.ts:124), aucun champ ajouté"
+      - "le format de `cadence lead tour --json` : `closed` existe déjà (src/lead/lead.ts:124), aucun champ ajouté"
       - "la bascule des lignes repliées (R7) est un geste local du panneau, sans appel"
       - "les lignes de vague de la bande (register.tsx:596-660) : listées en question, hors du panneau tant que le lead n'a pas répondu"
 cas:

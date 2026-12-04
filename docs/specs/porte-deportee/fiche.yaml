@@ -3,7 +3,7 @@ sujet:
   titre: "Porte de tests déportée : build et tests joués en ssh sur une autre machine, au sha poussé, avec repli local"
   lot: L403
   perimetre:
-    modules: [src/verify-gate.ts, src/orchestrate/cycle.ts, src/config.ts, docs/orchestrate.md, README.md]
+    modules: [src/verify/verify-gate.ts, src/orchestrate/cycle.ts, src/config.ts, docs/orchestrate.md, README.md]
     endpoints: []
     jobs: []
     hors_perimetre:
@@ -72,7 +72,7 @@ regles:
     cas: [C1, C2, C3]
     enonce: "Sans orchestrate.gate.host, la porte (verify --gate et vague) se comporte exactement comme avant : aucun appel ssh, mêmes lignes de sortie."
     statut: sourcee
-    source: "src/verify-gate.ts:155-205 (lieux actuels : arbre principal ou copie jetable) ; l'option est « orchestrate.gate.host » du lot"
+    source: "src/verify/verify-gate.ts:155-205 (lieux actuels : arbre principal ou copie jetable) ; l'option est « orchestrate.gate.host » du lot"
     tests: ["R1 — gate.host absent : aucune commande ssh lancée et la première ligne de sortie est celle d'avant"]
   - id: R2
     cas: [C3]
@@ -84,7 +84,7 @@ regles:
     cas: [C1, C2]
     enonce: "Les dépendances sont gardées sur l'hôte dans un cache dont la clé est l'empreinte (sha256) du contenu des lockfiles du sha ; empreinte déjà en cache : réutilisée sans réinstallation, sinon remplie une fois. Le worktree distant reçoit une copie du cache, jamais un lien (comme L455)."
     statut: sourcee
-    source: "demande du lot : « dépendances en cache par empreinte du lockfile » ; copie plutôt que lien : src/verify-gate.ts:219-220 (commentaire L455)"
+    source: "demande du lot : « dépendances en cache par empreinte du lockfile » ; copie plutôt que lien : src/verify/verify-gate.ts:219-220 (commentaire L455)"
     tests: ["R3 — même lockfile à deux shas : le second appel n'installe pas", "R3 — lockfile modifié : nouveau cache rempli", "R3 — le worktree distant a une copie des dépendances, pas un lien"]
   - id: R4
     cas: [C1, C2]
@@ -114,7 +114,7 @@ regles:
     cas: [C1, C2]
     enonce: "Le verdict d'une porte jouée sur l'hôte est traité comme celui d'une porte locale : 0 vert, 1 rouge avec les tests nommés, rejeu seul (orchestrate.testReplay), ligne de base et enregistrement des contrôles inchangés, commandes de cadence.yaml telles quelles. Le verdict du sha est noté dans l'état partagé du dépôt local."
     statut: sourcee
-    source: "src/verify-gate.ts:128-145 (verdict noté par sha, L426) et src/orchestrate/cycle.ts:2047-2096 (contrôles du programme, rejeu L354)"
+    source: "src/verify/verify-gate.ts:128-145 (verdict noté par sha, L426) et src/orchestrate/cycle.ts:2047-2096 (contrôles du programme, rejeu L354)"
     tests: ["R8 — rouge distant : même sortie ✗ et mêmes tests nommés qu'en local", "R8 — vert distant : verdict noté pour le sha dans l'état local", "R8 — rejeu seul des rouges joué sur l'hôte"]
   - id: R9
     cas: [C1]
@@ -126,13 +126,13 @@ regles:
     cas: [C1, C2]
     enonce: "La première ligne de la porte déportée dit le lieu (hôte, sha court, cache utilisé ou rempli, empreinte courte) ; le worktree distant est retiré dans tous les cas (vert, rouge, délai, signal)."
     statut: sourcee
-    source: "src/verify-gate.ts:118 (« Le worktree est retiré dans tous les cas », première ligne = lieu) et 197-216 (nettoyage sur signal), pour la version locale reprise à l'identique"
+    source: "src/verify/verify-gate.ts:118 (« Le worktree est retiré dans tous les cas », première ligne = lieu) et 197-216 (nettoyage sur signal), pour la version locale reprise à l'identique"
     tests: ["R10 — première ligne : hôte, sha et état du cache", "R10 — rouge : le worktree distant est retiré", "R10 — délai : le worktree distant est retiré"]
   - id: R11
     cas: [C3]
     enonce: "Déclarer gate.host (ou gate.install, gate.dir) seul ne vaut pas gate.readsPlan : config.gate (truthy) coupe aujourd'hui la traversée des commits de plan (ligne 163) et ajoute le message « orchestrate.gate.readsPlan : un test lit le plan… » (ligne 173) ; avec l'hôte seul, ni la coupure ni ce message ne doivent apparaître. gate: {readsPlan: false} ne pose pas config.gate aujourd'hui (src/config.ts:470) et reste inchangé."
     statut: sourcee
-    source: "src/verify-gate.ts:163 (config.gate ? undefined : ctx.planFile), src/verify-gate.ts:173 (message readsPlan) et src/config.ts:463-470"
+    source: "src/verify/verify-gate.ts:163 (config.gate ? undefined : ctx.planFile), src/verify/verify-gate.ts:173 (message readsPlan) et src/config.ts:463-470"
     tests: ["R11 — gate: {host} seul : les commits de plan seuls reprennent encore le verdict", "R11 — gate: {host} seul : la sortie ne contient pas le message readsPlan", "R11 — gate: {host, readsPlan: true} : la reprise est coupée et le message est présent", "R11 — gate: {readsPlan: false} : config.gate non posé, comportement d'avant"]
   - id: R12
     cas: [C1, C2, C3]

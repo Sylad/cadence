@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { distTags } from './release-stable.js';
+import { distTags } from './release/release-stable.js';
 
 /** La version de cadence que lance le PATH : la copie en service, sinon une installation npm globale. */
 interface ServedCadence {

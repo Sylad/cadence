@@ -3,8 +3,8 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { moveBlockToHead } from '../src/hook.js';
-import { holdRepo } from '../src/repo-held.js';
+import { moveBlockToHead } from '../src/hook/hook.js';
+import { holdRepo } from '../src/repo/repo-held.js';
 import { gitRepo, tempDir, testPackage } from './helpers.js';
 
 // L697 (suite de L695) : le bloc raf du pre-commit se pose en TÊTE d'un pre-commit existant. Ajouté à la fin, il ne s'exécutait

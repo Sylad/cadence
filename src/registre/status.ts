@@ -13,7 +13,10 @@ export function shownCap(env: Record<string, string | undefined>, flag?: number)
   return { cap: flag !== undefined ? setting : appliedCap(setting, readLeadCap(cadenceHome())), setting };
 }
 
-/** Plafond à AFFICHER (`--status`, `lead tour`) : le réglage de l'humain, jamais 2 en dur. Un réglage invalide ne casse pas l'affichage (le lancement, lui, le refuse) : retour au défaut. */
+/**
+ * Plafond à AFFICHER (`--status`, `lead tour`) : le réglage de l'humain, jamais 2 en dur. Un réglage invalide ne casse
+ * pas l'affichage (le lancement, lui, le refuse) : retour au défaut.
+ */
 export function configuredCap(env: Record<string, string | undefined>, flag?: number): number {
   if (flag !== undefined) return flag;
   try {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { estimateRollout, readRollout, rolloutPrice } from '../src/cost-estimate.js';
+import { estimateRollout, readRollout, rolloutPrice } from '../src/cost/cost-estimate.js';
 
 // L705 — les coupes appliquées à cadence run, mesurées sur de vraies sessions le 12-11 (docs/mesures/socle-session-2026-11-11.md, « Coupes appliquées ») :
 // les écarts écrits dans la page sont ceux des premiers tours mesurés, et leurs gains ceux que donne cadence cost sur le déroulé médian de L694.

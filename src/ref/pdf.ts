@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { RafError } from '../plan.js';
+import { RafError } from '../plan/plan.js';
 import type { ToolPaths } from './tools.js';
 
 /** Résolution du rendu des pages (points PDF → pixels). */

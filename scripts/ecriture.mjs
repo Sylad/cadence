@@ -19,7 +19,7 @@ const jour = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v);
 
 /**
  * `valeur` : ce que le YAML donne sous `ecriture:` (undefined ou null sans la clé). Rend les réglages, défauts compris ; une forme mal formée lève une
- * Error dont le message commence par `fichier : ` et nomme la clé fautive (la validation de cadence.yaml, src/config-set.ts, lit par ce même code).
+ * Error dont le message commence par `fichier : ` et nomme la clé fautive (la validation de cadence.yaml, src/config/config-set.ts, lit par ce même code).
  */
 export function lireEcriture(valeur, fichier) {
   if (valeur == null) return { ...DEFAUTS };
@@ -118,7 +118,10 @@ function lireLigne(e, brute, n) {
   e.cur.texte += ` ${l}`;
 }
 
-/** Les blocs d'un texte markdown `{ ligne, texte }` : paragraphe, élément de liste, cellule de tableau. Front matter, code (clôturé ou indenté), titres et commentaires ôtés. */
+/**
+ * Les blocs d'un texte markdown `{ ligne, texte }` : paragraphe, élément de liste, cellule de tableau. Front matter,
+ * code (clôturé ou indenté), titres et commentaires ôtés.
+ */
 export function blocs(texte) {
   const lignes = texte.replace(/\r\n?/g, '\n').split('\n');
   const e = { r: [], cur: null, barriere: null, indente: false, liste: false };
@@ -206,7 +209,10 @@ const PAS_PARTICIPES = new Set(['aussi', 'ainsi', 'ici', 'parmi', 'lui', 'oui', 
 // passé composé des verbes de mouvement ou d'état conjugués avec « être » : « est arrivé » n'est pas une voix passive
 const ETRE_ACTIF = /^(allé|arrivé|parti|venu|revenu|devenu|parvenu|intervenu|survenu|apparu|entré|rentré|sorti|resté|tombé|né|mort|monté|descendu|passé|retourné)(e|s|es)?$/;
 
-/** La forme passive d'une phrase (« est écrit », « a été lancée », « sont pas relus », « n'est pas livré »), ou null. Une heuristique : elle signale, elle ne prouve pas. */
+/**
+ * La forme passive d'une phrase (« est écrit », « a été lancée », « sont pas relus », « n'est pas livré »), ou null.
+ * Une heuristique : elle signale, elle ne prouve pas.
+ */
 export function passif(phrase) {
   const t = minuscules(phrase);
   for (let i = 0; i < t.length; i++) {

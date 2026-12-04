@@ -4,8 +4,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { latestVersionTag } from '../src/git.js';
-import { unpublished, unpublishedLine } from '../src/unpublished.js';
-import { planLoader } from '../src/plan-config.js';
+import { unpublished, unpublishedLine } from '../src/release/unpublished.js';
+import { planLoader } from '../src/plan/plan-config.js';
 import { commit, gitRepo, tempDir } from './helpers.js';
 
 const TODAY = '2026-11-04';

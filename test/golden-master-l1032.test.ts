@@ -136,11 +136,11 @@ describe('L1032 — golden master des commandes documentées', () => {
       expect(texte, `${fichier} : ${avant}`).toContain(avant);
       writeFileSync(f, texte.replace(avant, apres));
     };
-    muter('hook.js', "const push = installBlock(cwd, 'pre-push');", "const push = { path: '', changed: false, moved: false };");
-    muter('state.js', "writeFileSync(join(dir, 'next.md'),", "void (join(dir, 'next.md'),");
+    muter('hook/hook.js', "const push = installBlock(cwd, 'pre-push');", "const push = { path: '', changed: false, moved: false };");
+    muter('session/state.js', "writeFileSync(join(dir, 'next.md'),", "void (join(dir, 'next.md'),");
     muter('cli/lead-commands.js', 'addHold(cadenceHome(), label, minutes, io.now());', 'void 0;');
-    muter('plan-events.js', 'sha: c.sha', 'sha: ([...byLot].flatMap(([, l]) => l).find((x) => x.sha !== c.sha) ?? c).sha');
-    muter('config-set.js', 'const sha = commitPaths(', "process.env.GIT_AUTHOR_NAME = 'Autre'; const sha = commitPaths(");
+    muter('plan/plan-events.js', 'sha: c.sha', 'sha: ([...byLot].flatMap(([, l]) => l).find((x) => x.sha !== c.sha) ?? c).sha');
+    muter('config/config-set.js', 'const sha = commitPaths(', "process.env.GIT_AUTHOR_NAME = 'Autre'; const sha = commitPaths(");
     muter('cli/import-commands.js', "const dryRun = !!values['dry-run'];\n    if (!dryRun) {\n        mkdirSync", "const dryRun = !!values['dry-run'];\n    if (true) {\n        mkdirSync");
     const noms = ['ecriture--hook-install', 'ecriture--session-next', 'ecriture--lead-hold', 'lecture--events-json', 'ecriture--config-set', 'dry-run--import-from-config'];
     const mute = await jouer({ pkg: copie, noms });
@@ -182,8 +182,8 @@ describe('L1032 — golden master des commandes documentées', () => {
     ].join(' ');
     muter('cli/lead-commands.js', 'export function cmdSuivant(c) {', `export function cmdSuivant(c) { ${ecrit}`);
     muter('registre/registry.js', 'ttlMinutes * 60_000', 'ttlMinutes * 60_000 + 1000');
-    muter('state.js', ".join('\\n')}\\n`);", ".join('\\n')}`);");
-    muter('config-set.js', 'const sha = commitPaths(', "process.env.GIT_COMMITTER_DATE = '2026-12-01T10:00:01Z'; const sha = commitPaths(");
+    muter('session/state.js', ".join('\\n')}\\n`);", ".join('\\n')}`);");
+    muter('config/config-set.js', 'const sha = commitPaths(', "process.env.GIT_COMMITTER_DATE = '2026-12-01T10:00:01Z'; const sha = commitPaths(");
     const noms = ['lecture--suivant', 'ecriture--lead-hold', 'ecriture--session-next', 'ecriture--config-set'];
     const mute = await jouer({ pkg: copie, noms });
     for (const n of noms) expect(ecarts({ [n]: joues[n] }, { [n]: mute[n] }), n).toHaveLength(1);

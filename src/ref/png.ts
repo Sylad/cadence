@@ -1,5 +1,5 @@
 import { inflateSync, deflateSync } from 'node:zlib';
-import { RafError } from '../plan.js';
+import { RafError } from '../plan/plan.js';
 
 export interface Raster {
   width: number;

@@ -6,7 +6,7 @@ import { run } from '../src/cli.js';
 import { REPO_LOCK } from '../src/porte/lock.js';
 import { type LotState } from './etat-de-vague.js';
 import { VagueSurDisque } from './vague-sur-disque.js';
-import { sharedStateDir } from '../src/state.js';
+import { sharedStateDir } from '../src/session/state.js';
 import { commit, gitRepo, tempDir } from './helpers.js';
 import { etatDeLot } from './montage-sans-vague.js';
 

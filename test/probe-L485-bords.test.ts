@@ -6,8 +6,8 @@ import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { claudeConfigDir } from '../src/session-claude/launch.js';
 
-import * as clean from '../src/clean.js';
-import * as state from '../src/state.js';
+import * as clean from '../src/session/clean.js';
+import * as state from '../src/session/state.js';
 
 // probe(L485) : bords du retrait de staleFiles / readFailedDeliveries et de l'alignement de claudeConfigDir
 const root = join(__dirname, '..');

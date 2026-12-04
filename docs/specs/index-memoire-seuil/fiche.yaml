@@ -3,7 +3,7 @@ sujet:
   titre: "Index mémoire de Claude Code : avertir au-delà d'un seuil de taille et proposer de regrouper les entrées datées"
   lot: L442
   perimetre:
-    modules: [src/memory-index.ts, src/session.ts, src/cli.ts, src/config.ts, skills/session-close/SKILL.md, skills/lead/SKILL.md, docs/session.md, docs/lead.md]
+    modules: [src/session/memory-index.ts, src/session/session.ts, src/cli.ts, src/config.ts, skills/session-close/SKILL.md, skills/lead/SKILL.md, docs/session.md, docs/lead.md]
     endpoints: []
     jobs: []
     hors_perimetre:
@@ -92,7 +92,7 @@ regles:
     cas: [C1]
     enonce: "L'avertissement ne compte pas parmi les points ouverts : le code de sortie de session close et la ligne « prêt à fermer » ou « pas fermé » restent ceux d'avant."
     statut: sourcee
-    source: "src/session.ts:228 et :232 (open = écarts non avertissement + dépôt + verrou ; code 0 si open vaut 0, sinon 1) ; src/session.ts:211-212 (« une proposition, pas une condition » : le nettoyage ne change jamais le verdict)"
+    source: "src/session/session.ts:228 et :232 (open = écarts non avertissement + dépôt + verrou ; code 0 si open vaut 0, sinon 1) ; src/session/session.ts:211-212 (« une proposition, pas une condition » : le nettoyage ne change jamais le verdict)"
     tests: ["R5 — index trop gros et dépôt propre : code 0 et « ✓ prêt à fermer »", "R5 — index trop gros et dépôt sale : le nombre de points ouverts est inchangé"]
   - id: R6
     cas: [C1, C2]
@@ -116,7 +116,7 @@ regles:
     cas: [C1, C2]
     enonce: "Un index illisible ne fait jamais échouer la commande : une ligne le dit avec la cause, et la suite du rapport ou du tour est imprimée."
     statut: sourcee
-    source: "src/session.ts:211-222 (nettoyage interrompu : un message, la clôture continue) et src/cli.ts:292-294 (une erreur de lecture de cadence.yaml n'arrête pas le tour)"
+    source: "src/session/session.ts:211-222 (nettoyage interrompu : un message, la clôture continue) et src/cli.ts:292-294 (une erreur de lecture de cadence.yaml n'arrête pas le tour)"
     tests: ["R9 — MEMORY.md est un dossier : une ligne d'illisibilité, code de sortie inchangé", "R9 — MEMORY.md sans droit de lecture : idem (test sauté quand il tourne en root, où la lecture réussit)"]
   - id: R10
     cas: [C2]

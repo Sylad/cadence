@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { citedResources, readResources } from '../src/resources.js';
+import { citedResources, readResources } from '../src/plan/resources.js';
 import { gitRepo, tempDir } from './helpers.js';
 
 // L671 — un lot dont le titre cite un chemin d'une ressource déclarée reçoit cette ressource (raf add, file de la vague, plan à sec) : L551 le joue alors

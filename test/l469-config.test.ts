@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { run } from '../src/cli.js';
-import { readPlanConfig } from '../src/plan-config.js';
-import { parseDeliverConfig } from '../src/deliver.js';
-import { Plan } from '../src/plan.js';
+import { readPlanConfig } from '../src/plan/plan-config.js';
+import { parseDeliverConfig } from '../src/deliver/deliver.js';
+import { Plan } from '../src/plan/plan.js';
 import { tempDir } from './helpers.js';
 
 const DELIVER = 'deliver:\n  ci: none\n  verify:\n    - command: "true"\n';

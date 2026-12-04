@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tourStaleBranchLines, type TourRow } from '../src/lead.js';
+import { tourStaleBranchLines, type TourRow } from '../src/lead/lead.js';
 import type { KeptTree } from '../src/porte/worktree.js';
 
 // L676 : le tour du lead marque ⚠ toute branche de lot non intégrée depuis plus de 48 h ; L855 : ces branches viennent des vagues d'avant le retrait, les gestes

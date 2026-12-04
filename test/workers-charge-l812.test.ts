@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { delaiSelonWorkers, delaiMaxSelonWorkers, delaiSousCharge, ligneWorkers, partDeLaMachine, workersSelonCharge } from '../scripts/workers-charge.mjs';
 import { envRejeu } from '../scripts/rejeu-rouges.mjs';
-import { GATE_TIMEOUT_MS } from '../src/remote-gate.js';
+import { GATE_TIMEOUT_MS } from '../src/porte/remote-gate.js';
 import { testWorkers, testWorkersFrom } from '../src/porte/workers.js';
 import { BASH_MAX_MS, PORTE_MS } from '../v2/src/socle.js';
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { decisionsOf, ecarteCounts, ecarteLines } from '../src/perf-constats.js';
+import { decisionsOf, ecarteCounts, ecarteLines } from '../src/perf/perf-constats.js';
 
 describe('R2 — taux d’écartés par vague', () => {
   const d = (wave: string, decisions?: any[]) => ({ j: { wave, decisions } });

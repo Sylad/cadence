@@ -3,7 +3,7 @@ sujet:
   titre: "Plan par défaut dans .cadence/ (versionné), docs/plan/ lu tant qu'il n'est pas déplacé"
   lot: L246
   perimetre:
-    modules: [src/cli.ts, src/config.ts, src/audit.ts, src/lead.ts, src/orchestrate/state.ts, src/orchestrate/guard.ts, src/orchestrate/command.ts (isProject l.239, refus l.258)]
+    modules: [src/cli.ts, src/config.ts, src/plan/audit.ts, src/lead/lead.ts, src/orchestrate/state.ts, src/orchestrate/guard.ts, src/orchestrate/command.ts (isProject l.239, refus l.258)]
     endpoints: []
     jobs: []
     hors_perimetre:
@@ -89,7 +89,7 @@ regles:
     cas: [C1]
     enonce: "raf init refuse quand un plan existe déjà au chemin résolu, y compris un docs/plan/raf.yaml hérité : il ne crée pas un second plan à côté."
     statut: sourcee
-    source: "src/plan.ts:200 (« existe déjà ») ; le plan hérité reste le plan tant qu'il n'est pas déplacé (lot)"
+    source: "src/plan/plan.ts:200 (« existe déjà ») ; le plan hérité reste le plan tant qu'il n'est pas déplacé (lot)"
     tests: ["R2 — raf init avec docs/plan/raf.yaml présent : refus « existe déjà », aucun .cadence/raf.yaml créé"]
   - id: R3
     cas: [C1, C3]
@@ -119,7 +119,7 @@ regles:
     cas: [C3]
     enonce: "Un plan: <chemin> (chaîne ou objet sans lots/fields/statuses/estimates) reste écrivable par raf ; seule une correspondance de champs rend le plan en lecture seule."
     statut: sourcee
-    source: "src/config.ts:68-69 et src/plan.ts:190-195 ; issue #11 : « sans correspondance de champs, reste un plan que raf peut écrire »"
+    source: "src/config.ts:68-69 et src/plan/plan.ts:190-195 ; issue #11 : « sans correspondance de champs, reste un plan que raf peut écrire »"
     tests: ["R6 — plan: chemin.yaml : raf add écrit le plan", "R6 — plan avec fields: : raf add refusé « plan en lecture seule »"]
   - id: R7
     cas: [C5]

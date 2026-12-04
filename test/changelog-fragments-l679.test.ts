@@ -3,8 +3,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { assembleFragments, changelogWithFragments, FRAGMENTS_DIR, parseFragment, readFragments, RUBRIQUES } from '../src/changelog-fragments.js';
-import { splitUnreleased } from '../src/release.js';
+import { assembleFragments, changelogWithFragments, FRAGMENTS_DIR, parseFragment, readFragments, RUBRIQUES } from '../src/news/changelog-fragments.js';
+import { splitUnreleased } from '../src/release/release.js';
 import { commit, gitRepo } from './helpers.js';
 
 // L679 — le CHANGELOG du dépôt cadence s'écrit en fragments : changelog.d/<lot>.md, assemblés par cadence release.

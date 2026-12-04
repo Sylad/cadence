@@ -3,7 +3,7 @@ sujet:
   titre: "Ressources partagées : clé uses: sur un lot, liste resources: du dossier parent, raf check"
   lot: L251
   perimetre:
-    modules: [src/plan.ts, src/cli.ts, src/check.ts, src/audit.ts, src/lead.ts, docs/raf.md, CHANGELOG.md]
+    modules: [src/plan/plan.ts, src/cli.ts, src/plan/check.ts, src/plan/audit.ts, src/lead/lead.ts, docs/raf.md, CHANGELOG.md]
     endpoints: []
     jobs: []
     hors_perimetre:
@@ -97,7 +97,7 @@ regles:
     cas: [C1, C3, C4]
     enonce: "Un resources: du cadence.yaml parent qui n'est pas une liste de noms valides (R2), un uses: du plan qui n'en est pas une, ou un cadence.yaml parent illisible, est une erreur nommant le fichier ou le lot (« <fichier> : resources doit être une liste de noms de ressources », « <lot> : uses doit être une liste de noms de ressources »), jamais une liste vide silencieuse. Le second est un écart bad-field de raf check."
     statut: sourcee
-    source: "src/lead.ts:16-30 et src/lead.ts:35-45 (readLeadUx, readDepth : clé du parent mal formée = RafError nommant le fichier) ; src/check.ts:52 (bad-field)"
+    source: "src/lead/lead.ts:16-30 et src/lead/lead.ts:35-45 (readLeadUx, readDepth : clé du parent mal formée = RafError nommant le fichier) ; src/plan/check.ts:52 (bad-field)"
     tests: ["R3 — resources: banc (chaîne) : erreur nommant le fichier", "R3 — cadence.yaml parent illisible : erreur nommant le fichier", "R3 — uses: 3 dans le plan : écart bad-field", "R3 — resources: [Banc X] (nom invalide) : erreur nommant le fichier"]
   - id: R4
     cas: [C1, C4]
@@ -109,7 +109,7 @@ regles:
     cas: [C2, C3]
     enonce: "uses: se pose sur un lot, jamais sur une sous-tâche : --uses avec --parent, ou raf uses L1/t1, est refusé avec « uses se pose sur un lot, pas sur une sous-tâche : <ref> » ; un lot inconnu avec « lot inconnu : <id> » ; un plan tenu par un autre outil refuse l'écriture comme toute commande qui modifie le plan."
     statut: sourcee
-    source: "src/cli.ts:271-274 (--screen, --spec, --public, --every refusés avec --parent) ; src/plan.ts:400 (lot inconnu) ; Plan.writable"
+    source: "src/cli.ts:271-274 (--screen, --spec, --public, --every refusés avec --parent) ; src/plan/plan.ts:400 (lot inconnu) ; Plan.writable"
     tests: ["R5 — add --parent L1 --uses banc : refus avec le message", "R5 — raf uses L1/t1 banc : refus", "R5 — raf uses L99 banc : « lot inconnu : L99 »", "R5 — plan en lecture seule : refus, fichier intact"]
   - id: R6
     cas: [C2, C3]
@@ -185,5 +185,5 @@ contrats:
     regles: [R1]
 
 donnees:
-  - { id: D1, objet: "plan raf.yaml, lot : clé facultative uses (liste de noms, flow)", existant: true, modification: ajout, decision: "demande du lot L251 : « clé uses: [nom] sur un lot » ; clé facultative, un plan sans uses se lit et s'écrit comme avant (R1, R9)", note: "nouvelle entrée de FIELDS dans src/plan.ts ; les plans tenus par un autre outil ne la mappent pas" }
+  - { id: D1, objet: "plan raf.yaml, lot : clé facultative uses (liste de noms, flow)", existant: true, modification: ajout, decision: "demande du lot L251 : « clé uses: [nom] sur un lot » ; clé facultative, un plan sans uses se lit et s'écrit comme avant (R1, R9)", note: "nouvelle entrée de FIELDS dans src/plan/plan.ts ; les plans tenus par un autre outil ne la mappent pas" }
   - { id: D2, objet: "cadence.yaml du dossier parent : clé resources (liste de noms)", existant: true, modification: ajout, decision: "demande du lot L251 : « liste des ressources déclarée dans le cadence.yaml du dossier parent (resources:) » ; à côté de priority:, depth:, lead.ux", note: "clé facultative lue seulement par raf check quand un lot ouvert porte uses: ; le lot L252 la relira" }

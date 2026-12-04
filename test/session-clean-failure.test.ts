@@ -6,8 +6,8 @@ import { run } from '../src/cli.js';
 import { commit, gitRepo } from './helpers.js';
 
 // Un défaut imprévu du parcours (bogue, erreur non rattrapée) ne doit jamais faire tomber la clôture.
-vi.mock('../src/clean.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../src/clean.js')>()),
+vi.mock('../src/session/clean.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/session/clean.js')>()),
   scanStale: () => {
     throw new Error('parcours cassé');
   },

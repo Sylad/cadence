@@ -5,7 +5,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync,
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { tourBancLines } from '../../src/bench-tour.js';
+import { tourBancLines } from '../../src/lead/bench-tour.js';
 import { bench } from '../src/bench/cli.js';
 import { complet, type Construction } from '../src/bench/complet.js';
 import { construireV2, distPerime, ENV_CONSTRUIT, FICHIER_REFUS, ligneRefus, nonCommite, relancerV2 } from '../src/bench/refus-complet.js';

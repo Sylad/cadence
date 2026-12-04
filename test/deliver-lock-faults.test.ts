@@ -17,9 +17,9 @@ vi.mock('node:fs', async (orig) => {
   };
 });
 
-const { deliver, parseDeliverConfig } = await import('../src/deliver.js');
-const { Plan } = await import('../src/plan.js');
-const { lockPath, sharedStateDir } = await import('../src/state.js');
+const { deliver, parseDeliverConfig } = await import('../src/deliver/deliver.js');
+const { Plan } = await import('../src/plan/plan.js');
+const { lockPath, sharedStateDir } = await import('../src/session/state.js');
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: 'ignore' });
 afterEach(() => {

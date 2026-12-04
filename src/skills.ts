@@ -1,7 +1,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { RafError } from './plan.js';
+import { RafError } from './plan/plan.js';
 
 /** Skills livrés avec le paquet (à la racine, à côté de dist/ et src/). */
 export const SKILLS_DIR = fileURLToPath(new URL('../skills', import.meta.url));

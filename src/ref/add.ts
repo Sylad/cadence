@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { basename, extname, join, resolve } from 'node:path';
-import { RafError } from '../plan.js';
+import { RafError } from '../plan/plan.js';
 import { attachRegions, citedPages, indexText, type Placed } from './figures.js';
 import { DPI, extractImages, imageFile, imageRegions, listImages, pageCount, renderPages, renderThumbnails, textLayout } from './pdf.js';
 import { readDocument, writeDocument, type StoredDocument, type StoredImage, type StoredPage } from './store.js';
@@ -55,8 +55,10 @@ export interface AddOptions {
 }
 
 /**
- * `cadence ref add` : enregistre un PDF, rend les pages visées, garde le texte positionné et les images, construit l'index des figures. Rend le dossier du document
- * et `lues`, les pages qu'une lecture doit lire : avec `--sections`, ces pages et celles des figures qu'elles citent (pas les pages rendues par un appel précédent) ; sans, toutes les pages rendues.
+ * `cadence ref add` : enregistre un PDF, rend les pages visées, garde le texte positionné et les images, construit
+ * l'index des figures. Rend le dossier du document et `lues`, les pages qu'une lecture doit lire : avec `--sections`,
+ * ces pages et celles des figures qu'elles citent (pas les pages rendues par un appel précédent) ; sans, toutes les
+ * pages rendues.
  */
 export function add(o: AddOptions): { slug: string; docDir: string; doc: StoredDocument; lues: number[] } {
   // Les outils d'abord : sans eux, rien n'est lu ni écrit.

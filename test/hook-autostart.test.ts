@@ -3,8 +3,8 @@ import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { readHookConfig } from '../src/hook-config.js';
-import { messageFromArgv } from '../src/hook.js';
+import { readHookConfig } from '../src/hook/hook-config.js';
+import { messageFromArgv } from '../src/hook/hook.js';
 import { gitRepo, tempDir } from './helpers.js';
 
 function raf(dir: string, ...argv: string[]) {

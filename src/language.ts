@@ -1,5 +1,5 @@
-import { RafError } from './plan.js';
-import { readYamlKey } from './yaml-keys.js';
+import { RafError } from './plan/plan.js';
+import { readYamlKey } from './config/yaml-keys.js';
 
 // Langue des fichiers que cadence écrit DANS le projet (issue #67) : gabarits copiés, fiches de spec, tests d'acceptation.
 // Le plan et les messages à l'humain gardent leur langue : la clé ne touche que ce qui est commité dans le code du projet.

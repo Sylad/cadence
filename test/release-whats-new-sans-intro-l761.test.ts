@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { draftWhatsNew, whatsNewStructureIssue } from '../src/whats-new-forms.js';
+import { draftWhatsNew, whatsNewStructureIssue } from '../src/news/whats-new-forms.js';
 import { commit, gitRepo } from './helpers.js';
 
 // L761 (revue de L753, 16-11) : un paragraphe **x.y.z**: en tête de « Version by version » était pris pour l'introduction ; sans

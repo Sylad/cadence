@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readAgents } from '../src/session-claude/launch.js';
-import { readDocsConfig } from '../src/docs-config.js';
+import { readDocsConfig } from '../src/docsync/docs-config.js';
 
 import { tempDir } from './helpers.js';
 import { docText } from './docs-text.js';

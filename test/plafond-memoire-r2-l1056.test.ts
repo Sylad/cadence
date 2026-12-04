@@ -8,8 +8,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { lireRegeneration, lirePlafondMemoire, plafondMemoireDefaut } from '../scripts/regeneration.mjs';
 import { ligneRepli, plafondMemoireDuDepot, resultatDuScope, sousPlafond, systemdUtilisateur, VARIABLE_PLAFOND, type EtatScope } from '../scripts/plafond-memoire.mjs';
 import { jouerRejeu } from '../scripts/rejeu-rouges.mjs';
-import { readPorteConfig } from '../src/porte-config.js';
-import { verifyGate } from '../src/verify-gate.js';
+import { readPorteConfig } from '../src/porte/porte-config.js';
+import { verifyGate } from '../src/verify/verify-gate.js';
 import { gitRepo, tempDir } from './helpers.js';
 
 const Go = 2 ** 30;

@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runVague } from './journaux-de-vague.js';
-import { FailureTally, unclassifiedLine } from '../src/corrections-echecs.js';
+import { FailureTally, unclassifiedLine } from '../src/corrections/corrections-echecs.js';
 import { tempDir } from './helpers.js';
 
 function lot(runs: string, wave: string, project: string, id: string, constats: string[]) {

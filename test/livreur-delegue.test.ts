@@ -128,11 +128,11 @@ describe('agent livreur (L439)', () => {
     expect(ux).toMatch(/prints neither line is not visible/)
   })
 
-  it('R7 — les lignes que l\'agent lit sont celles que raf show imprime (src/lot-lines.ts, appelé par src/cli/read-commands.ts)', () => {
+  it('R7 — les lignes que l\'agent lit sont celles que raf show imprime (src/plan/lot-lines.ts, appelé par src/cli/read-commands.ts)', () => {
     const cli = readFileSync(join(root, 'src/cli/read-commands.ts'), 'utf8')
     const show = cli.slice(cli.indexOf('export function cmdShow('), cli.indexOf('export function', cli.indexOf('export function cmdShow(') + 1))
     expect(show).toContain('lotLines(plan, lot)')
-    const lines = readFileSync(join(root, 'src/lot-lines.ts'), 'utf8')
+    const lines = readFileSync(join(root, 'src/plan/lot-lines.ts'), 'utf8')
     expect(lines).toContain("lines.push('visible : oui')")
     expect(lines).toContain("`ux : ${lot.ux.verdict}` : 'ux : absent'")
     expect(lines).toContain('`screen : ${lot.screen}`')
@@ -385,7 +385,7 @@ describe('agent livreur — remarques du compte pro (L744)', () => {
   })
 
   it('le message de la clé absente est celui que rend parseDeliverConfig', () => {
-    expect(readFileSync(join(root, 'src/deliver.ts'), 'utf8')).toContain('clé deliver absente')
+    expect(readFileSync(join(root, 'src/deliver/deliver.ts'), 'utf8')).toContain('clé deliver absente')
     expect(section('Before any command')).toContain('`clé deliver absente`')
   })
 })

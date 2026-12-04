@@ -3,10 +3,10 @@
 // Un commit refusé arrête l'application : l'écriture jouée reste dans l'arbre, les suivantes restent en attente.
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { ARCHIVE_DIR } from '../archive.js';
+import { ARCHIVE_DIR } from '../plan/archive.js';
 import { commitPaths, git, gitRoot } from '../git.js';
-import { PLAN_ACTIONS, planCommitMessage } from '../plan-commit.js';
-import type { Plan } from '../plan.js';
+import { PLAN_ACTIONS, planCommitMessage } from '../plan/plan-commit.js';
+import type { Plan } from '../plan/plan.js';
 import { commitRegistryWrites, registryDirt } from './demande-commit.js';
 
 /** L'action que le commit d'une écriture nomme, par commande de raf ; une autre commande : « <commande> appliqué ». */

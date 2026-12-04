@@ -2,11 +2,11 @@ import { mkdtempSync, mkdirSync, rmSync, utimesSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { ollamaClassifier, ollamaSousClassifier } from '../src/corrections.js';
+import { ollamaClassifier, ollamaSousClassifier } from '../src/corrections/corrections.js';
 import { buildArgs, buildRetryArgs, FORMAT_RETRY_PROMPT, type StepSpec } from '../src/session-claude/launch.js';
 import { activeLock } from '../src/porte/lock.js';
 
-import { readLock } from '../src/state.js';
+import { readLock } from '../src/session/state.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'l486-sonde-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));

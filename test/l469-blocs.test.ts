@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { planOnlySince } from '../src/deliver-ci.js';
-import { parseDeliverConfig } from '../src/deliver.js';
-import { Plan } from '../src/plan.js';
-import { appendFailedDelivery, lastDelivery, readDeliveryLines } from '../src/state.js';
-import { verifyCommand } from '../src/verify.js';
+import { planOnlySince } from '../src/deliver/deliver-ci.js';
+import { parseDeliverConfig } from '../src/deliver/deliver.js';
+import { Plan } from '../src/plan/plan.js';
+import { appendFailedDelivery, lastDelivery, readDeliveryLines } from '../src/session/state.js';
+import { verifyCommand } from '../src/verify/verify.js';
 import { DAY, edit, fx, go, head, planOf, sh, ship } from './l469-fixture.js';
 import { cleanupTempDirs } from './helpers.js';
 
@@ -177,7 +177,7 @@ describe('R34 — les lecteurs de la ligne précédente suivent le bloc', () => 
     f.err.length = 0;
     const config = parseDeliverConfig(f.yaml, 'cadence.yaml');
     // livraison d'un sha choisi (hors vague) : la garde part de la ligne valant pour web (S0), donc nomme L2 ; pour api elle partirait de S1
-    const { deliver } = await import('../src/deliver.js');
+    const { deliver } = await import('../src/deliver/deliver.js');
     const { noDeps } = await import('./l469-fixture.js');
     const ctx = (block: string) => ({ root: f.dir, state: f.state, plan: planOf(f), config, today: DAY, dryRun: false, args: [] as string[], sha: head(f), block, out: (l: string) => f.out.push(l), err: (l: string) => f.err.push(l) });
     expect(await deliver(ctx('web'), noDeps())).toBe(2);

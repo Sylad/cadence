@@ -3,11 +3,11 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { run } from '../src/cli.js';
-import { parseDeliverConfig, type CheckDeps } from '../src/deliver.js';
+import { parseDeliverConfig, type CheckDeps } from '../src/deliver/deliver.js';
 import { headSha } from '../src/git.js';
-import { Plan } from '../src/plan.js';
-import { appendDelivery, appendFailedDelivery, recordVerifiedDelivery, sharedStateDir } from '../src/state.js';
-import { verifyCommand } from '../src/verify.js';
+import { Plan } from '../src/plan/plan.js';
+import { appendDelivery, appendFailedDelivery, recordVerifiedDelivery, sharedStateDir } from '../src/session/state.js';
+import { verifyCommand } from '../src/verify/verify.js';
 import { cleanupTempDirs, commit, tempDir } from './helpers.js';
 
 afterEach(cleanupTempDirs);

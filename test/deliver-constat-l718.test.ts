@@ -3,12 +3,12 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { run } from '../src/cli.js';
-import { parseDeliverConfig, type DeliverConfig } from '../src/deliver.js';
-import { constat, readDeployed, type ConstatDeps } from '../src/deliver-constat.js';
+import { parseDeliverConfig, type DeliverConfig } from '../src/deliver/deliver.js';
+import { constat, readDeployed, type ConstatDeps } from '../src/deliver/deliver-constat.js';
 import { headSha } from '../src/git.js';
-import { tourRow } from '../src/lead.js';
-import { Plan } from '../src/plan.js';
-import { appendDelivery, appendFailedDelivery, sharedStateDir } from '../src/state.js';
+import { tourRow } from '../src/lead/lead.js';
+import { Plan } from '../src/plan/plan.js';
+import { appendDelivery, appendFailedDelivery, sharedStateDir } from '../src/session/state.js';
 import { cleanupTempDirs, commit, gitRepo, tempDir } from './helpers.js';
 
 // L718 : une livraison constatée — le code d'un sha est en production sans être passé par cadence deliver (script du projet lancé

@@ -3,8 +3,8 @@ import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
-import { readHookConfig } from '../src/hook-config.js';
-import { changedIdentifiers, citationsOf, docsOkReason, touchedLines } from '../src/doc-follow.js';
+import { readHookConfig } from '../src/hook/hook-config.js';
+import { changedIdentifiers, citationsOf, docsOkReason, touchedLines } from '../src/docsync/doc-follow.js';
 import { gitRepo, tempDir } from './helpers.js';
 
 // L648 : un correctif qui change un identifiant doit toucher les lignes de doc et d'aide qui le citent, dans le même commit.

@@ -1,10 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { readBounds, violations, type Bound } from '../src/bounds.js';
-import { claudeHookContext } from '../src/claude-hook.js';
+import { readBounds, violations, type Bound } from '../src/hook/bounds.js';
+import { claudeHookContext } from '../src/hook/claude-hook.js';
 import { BOUNDS_HOOK } from '../src/session-claude/launch.js';
-import { RafError } from '../src/plan.js';
+import { RafError } from '../src/plan/plan.js';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 
 afterEach(cleanupTempDirs);

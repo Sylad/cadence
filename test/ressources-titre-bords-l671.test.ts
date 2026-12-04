@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { citedResources, readResources } from '../src/resources.js';
+import { citedResources, readResources } from '../src/plan/resources.js';
 import { gitRepo, growthRatio, tempDir } from './helpers.js';
 
 // L671 — bords : la ressource citée par le titre (citedResources, raf add) face aux écritures réelles d'un titre de lot.

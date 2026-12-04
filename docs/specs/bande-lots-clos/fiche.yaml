@@ -86,7 +86,7 @@ sujet:
     endpoints: []
     jobs: []
     hors_perimetre:
-      - "le format de `cadence lead tour --json` : `closed` existe déjà (src/lead.ts:215), aucun champ ajouté"
+      - "le format de `cadence lead tour --json` : `closed` existe déjà (src/lead/lead.ts:215), aucun champ ajouté"
       - "le panneau des lots (L592), déjà livré : seule sa fonction de partition est partagée"
 cas:
   - id: C1

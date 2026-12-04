@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gateProgress, nextUp } from '../src/audit.js';
-import { audit } from '../src/audit.js';
-import { Plan } from '../src/plan.js';
+import { gateProgress, nextUp } from '../src/plan/audit.js';
+import { audit } from '../src/plan/audit.js';
+import { Plan } from '../src/plan/plan.js';
 import { run } from '../src/cli.js';
 import { gitRepo, tempDir } from './helpers.js';
 

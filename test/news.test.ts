@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { loadEntries, newsIssues, parseEntry, renderMarkdown } from '../src/news.js';
+import { loadEntries, newsIssues, parseEntry, renderMarkdown } from '../src/news/news.js';
 import { toStamp } from '../src/dates.js';
-import type { Lot } from '../src/plan.js';
+import type { Lot } from '../src/plan/plan.js';
 import { execFileSync } from 'node:child_process';
 import { commit, gitRepo, tempDir } from './helpers.js';
 

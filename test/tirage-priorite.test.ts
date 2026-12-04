@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { decisionPending, priorityRank, readPriority } from '../src/tirage.js';
+import { decisionPending, priorityRank, readPriority } from '../src/lead/tirage.js';
 import { tempDir } from './helpers.js';
 
 describe('priorité', () => {

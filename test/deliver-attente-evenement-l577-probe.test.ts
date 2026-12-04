@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { realDeps } from '../src/deliver.js';
+import { realDeps } from '../src/deliver/deliver.js';
 import { readProcs } from '../src/proc.js';
 import { tempDir } from './helpers.js';
 

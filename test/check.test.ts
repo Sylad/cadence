@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { check } from '../src/check.js';
+import { check } from '../src/plan/check.js';
 import { readCommits } from '../src/git.js';
-import { linkCommits } from '../src/link.js';
-import { Plan } from '../src/plan.js';
+import { linkCommits } from '../src/plan/link.js';
+import { Plan } from '../src/plan/plan.js';
 import { run } from '../src/cli.js';
 import { commit, gitRepo } from './helpers.js';
 

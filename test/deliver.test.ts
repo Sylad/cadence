@@ -3,11 +3,11 @@ import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { deliver, parseDeliverConfig, realDeps, TIMED_OUT, type DeliverDeps, type GhRun } from '../src/deliver.js';
+import { deliver, parseDeliverConfig, realDeps, TIMED_OUT, type DeliverDeps, type GhRun } from '../src/deliver/deliver.js';
 import { readProcs } from '../src/proc.js';
 import { headSha } from '../src/git.js';
-import { Plan, type PlanFormat } from '../src/plan.js';
-import { appendDelivery, lastDelivery, readLock, sharedStateDir as stateDir, writeLock } from '../src/state.js';
+import { Plan, type PlanFormat } from '../src/plan/plan.js';
+import { appendDelivery, lastDelivery, readLock, sharedStateDir as stateDir, writeLock } from '../src/session/state.js';
 import { commit, gitRepo, isRunning, tempDir } from './helpers.js';
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: 'ignore' });
@@ -51,10 +51,10 @@ function writeProbe(logs: string, dir: string, graceMs?: number, pendingMs?: num
     probe,
     `import { existsSync, readFileSync, writeFileSync } from 'node:fs';\n` +
       `import { join } from 'node:path';\n` +
-      `import { Plan } from ${src('plan.ts')};\n` +
-      `import { deliver, parseDeliverConfig, realDeps } from ${src('deliver.ts')};\n` +
+      `import { Plan } from ${src('plan/plan.ts')};\n` +
+      `import { deliver, parseDeliverConfig, realDeps } from ${src('deliver/deliver.ts')};\n` +
       `import { readProcs } from ${src('proc.ts')};\n` +
-      `import { sharedStateDir } from ${src('state.ts')};\n` +
+      `import { sharedStateDir } from ${src('session/state.ts')};\n` +
       `const dir = ${JSON.stringify(dir)}, logs = ${JSON.stringify(logs)};\n` +
       `let reads = 0;\n` +
       `const read = () => {\n` +
@@ -1198,7 +1198,7 @@ describe('deliver : suivi continu des descendants, verrou tenu jusqu’à l’ar
       probe,
       `import { existsSync, readFileSync, writeFileSync } from 'node:fs';\n` +
         `import { join } from 'node:path';\n` +
-        `import { realDeps } from ${src('deliver.ts')};\n` +
+        `import { realDeps } from ${src('deliver/deliver.ts')};\n` +
         `import { readProcs } from ${src('proc.ts')};\n` +
         `const logs = ${JSON.stringify(logs)};\n` +
         `let sent = false;\n` +

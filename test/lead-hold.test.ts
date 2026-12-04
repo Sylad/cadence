@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Plan } from '../src/plan.js';
+import { Plan } from '../src/plan/plan.js';
 import { run } from '../src/cli.js';
 
 import { addHold, cadenceHome, expiredHolds, freeSlots, liveHolds, releaseHold } from '../src/registre/registry.js';

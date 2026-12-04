@@ -2,12 +2,12 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { gitRoot } from '../git.js';
-import { installHook } from '../hook.js';
-import { holderHere } from '../repo-held.js';
-import { Plan, RafError } from '../plan.js';
+import { installHook } from '../hook/hook.js';
+import { holderHere } from '../repo/repo-held.js';
+import { Plan, RafError } from '../plan/plan.js';
 import { AGENTS_DIR, installAgents, installSkills, SKILLS_DIR } from '../skills.js';
-import { applyMigration, applyPorteMigration, candidates, describeMigration, hasPlan, planMigration, porteMigration } from '../migrate.js';
-import { migrationRefusal, porteReaders, porteReadersWarning } from '../migrate-lecteurs-porte.js';
+import { applyMigration, applyPorteMigration, candidates, describeMigration, hasPlan, planMigration, porteMigration } from '../migrate/migrate.js';
+import { migrationRefusal, porteReaders, porteReadersWarning } from '../migrate/migrate-lecteurs-porte.js';
 import { type Ctx, type EarlyCtx } from './context.js';
 
 /** Ajoute `line` au .gitignore de `root` s'il n'y est pas déjà (avec ou sans `/` initial ou final). Rend vrai si écrit. */

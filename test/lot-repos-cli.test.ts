@@ -3,8 +3,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { run } from '../src/cli.js';
-import { Plan } from '../src/plan.js';
-import { resolveLotRepos, repoShas, repoWork } from '../src/repos.js';
+import { Plan } from '../src/plan/plan.js';
+import { resolveLotRepos, repoShas, repoWork } from '../src/repo/repos.js';
 import { commit as commitAt, tempDir } from './helpers.js';
 
 /** Commits datés après l'adoption du plan (RAF_TODAY) : les plus anciens ne sont pas comptés. */

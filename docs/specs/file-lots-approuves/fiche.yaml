@@ -3,7 +3,7 @@ sujet:
   titre: File de lots pré-approuvés tirée à chaque créneau libre
   lot: L498
   perimetre:
-    modules: [src/orchestrate/queue.ts, src/orchestrate/queue-command.ts, src/orchestrate/queue-draw.ts, src/orchestrate/draw.ts, src/orchestrate/ajout.ts, src/orchestrate/execute.ts, src/orchestrate/command.ts, src/orchestrate/command-args.ts, src/orchestrate/command-checks.ts, src/orchestrate/continue.ts, src/ready-free.ts]
+    modules: [src/orchestrate/queue.ts, src/orchestrate/queue-command.ts, src/orchestrate/queue-draw.ts, src/orchestrate/draw.ts, src/orchestrate/ajout.ts, src/orchestrate/execute.ts, src/orchestrate/command.ts, src/orchestrate/command-args.ts, src/orchestrate/command-checks.ts, src/orchestrate/continue.ts, src/plan/ready-free.ts]
     endpoints: []
     jobs: []
     hors_perimetre:
@@ -135,9 +135,9 @@ regles:
     tests: ["R4 — file vide : show dit comment approuver des lots", "R4 — drop d'une clé absente : refus nommant la clé", "R4 — drop d'un lot déjà tiré : refus, file inchangée"]
   - id: R5
     cas: [C3, C4]
-    enonce: "Un lot de la file est mûr quand il est prêt au sens du tirage existant (à faire, after levé, ni récurrent ni en cours), qu'aucune question ne l'attend (« à décider », src/orchestrate/continue.ts:53 ; ou question posée) et qu'aucune de ses ressources uses: n'est tenue (src/ready-free.ts:101). La vague prend le premier lot mûr dans l'ordre de la file, pas le premier de la file."
+    enonce: "Un lot de la file est mûr quand il est prêt au sens du tirage existant (à faire, after levé, ni récurrent ni en cours), qu'aucune question ne l'attend (« à décider », src/orchestrate/continue.ts:53 ; ou question posée) et qu'aucune de ses ressources uses: n'est tenue (src/plan/ready-free.ts:101). La vague prend le premier lot mûr dans l'ordre de la file, pas le premier de la file."
     statut: sourcee
-    source: "demande du lot : « un lot non mûr (question, after non clos, uses tenu) est sauté » ; critères repris de src/orchestrate/continue.ts:53 et src/ready-free.ts:101"
+    source: "demande du lot : « un lot non mûr (question, after non clos, uses tenu) est sauté » ; critères repris de src/orchestrate/continue.ts:53 et src/plan/ready-free.ts:101"
     tests: ["R5 — premier lot de la file avec after non clos : le deuxième est tiré", "R5 — lot « à décider » : sauté", "R5 — lot dont uses: est tenu par un lot doing : sauté", "R5 — tous les lots mûrs : le premier de la file est tiré"]
   - id: R6
     cas: [C3, C4]

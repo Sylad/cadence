@@ -3,8 +3,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { readPlanConfig } from '../src/plan-config.js';
-import { Plan } from '../src/plan.js';
+import { readPlanConfig } from '../src/plan/plan-config.js';
+import { Plan } from '../src/plan/plan.js';
 import { gitRepo, tempDir, NO_BACKGROUND_GIT } from './helpers.js';
 
 // L346 — plan.onWrite : une commande du projet lancée après chaque écriture du plan, ses fichiers commités avec le plan.

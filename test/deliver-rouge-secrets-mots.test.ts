@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { maskSecrets } from '../src/state.js';
+import { maskSecrets } from '../src/session/state.js';
 
 describe('L294 — secrets du journal des livraisons rouges : noms en un mot, pwd', () => {
   it('R1 — un nom en un seul mot qui finit par un mot sensible est masqué (APIKEY, ACCESSTOKEN, GITHUBTOKEN)', () => {

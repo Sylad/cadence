@@ -3,9 +3,9 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { run } from '../src/cli.js';
-import { deliver, parseDeliverConfig, type DeliverDeps } from '../src/deliver.js';
-import { Plan } from '../src/plan.js';
-import { sharedStateDir as stateDir } from '../src/state.js';
+import { deliver, parseDeliverConfig, type DeliverDeps } from '../src/deliver/deliver.js';
+import { Plan } from '../src/plan/plan.js';
+import { sharedStateDir as stateDir } from '../src/session/state.js';
 import { commit, gitRepo, tempDir } from './helpers.js';
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: 'ignore' });

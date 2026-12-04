@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { readPlanConfig } from '../src/plan-config.js';
+import { readPlanConfig } from '../src/plan/plan-config.js';
 import { gitRepo, tempDir } from './helpers.js';
 
 // L464 — plan.extras : des champs d'extension déclarés par le projet, validés, conservés, ajoutables par `raf add --set`, montrés par `raf show`, exportés par `raf list --json`.

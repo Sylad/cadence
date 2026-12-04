@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { holdRepo, readPending } from '../src/repo-held.js';
+import { holdRepo, readPending } from '../src/repo/repo-held.js';
 import { gitRepo, tempDir } from './helpers.js';
 
 // L910 (issue #74 du compte pro, absorbe L831) : raf demande new "texte" [--lot L12] [--precision "…"] ; sur une branche tenue, mise en attente comme

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stepEuros } from '../src/cost.js';
+import { stepEuros } from '../src/cost/cost.js';
 const MODEL = 'claude-opus-5-5';
 const WITH_WRITE = `perf:\n  prices:\n    ${MODEL}: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 8 }\n`;
 const WITHOUT_WRITE = `perf:\n  prices:\n    ${MODEL}: { input: 4, output: 20, cacheRead: 0.2 }\n`;

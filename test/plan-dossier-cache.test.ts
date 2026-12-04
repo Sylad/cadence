@@ -3,11 +3,11 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { run } from '../src/cli.js';
-import { planLoader } from '../src/plan-config.js';
-import { isProject } from '../src/lead.js';
+import { planLoader } from '../src/plan/plan-config.js';
+import { isProject } from '../src/lead/lead.js';
 
-import { Plan } from '../src/plan.js';
-import { isPlanOnly } from '../src/audit.js';
+import { Plan } from '../src/plan/plan.js';
+import { isPlanOnly } from '../src/plan/audit.js';
 import { changedFiles } from '../src/git.js';
 
 import { gitRepo, tempDir } from './helpers.js';

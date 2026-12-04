@@ -2,10 +2,10 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { nextUp } from '../src/audit.js';
-import { apresState, apresWaiting, headOf } from '../src/apres.js';
+import { nextUp } from '../src/plan/audit.js';
+import { apresState, apresWaiting, headOf } from '../src/plan/apres.js';
 import { run } from '../src/cli.js';
-import { Plan } from '../src/plan.js';
+import { Plan } from '../src/plan/plan.js';
 import { tempDir } from './helpers.js';
 
 // Revue L1018 (r1) : apres: vers un lot inconnu, lignes d'attente de raf now (« à lancer après ») et de lead tour (« attend »),

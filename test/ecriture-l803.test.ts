@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { analyser, bilan, blocs, DEFAUTS, estConsigne, lireEcriture, ligneBilan, main, mots, passif, signaux } from '../scripts/ecriture.mjs';
 import { run } from '../src/cli.js';
-import { validateConfig } from '../src/config-set.js';
+import { validateConfig } from '../src/config/config-set.js';
 import { cleanupTempDirs, gitRepo, tempDir } from './helpers.js';
 
 /** Les phrases d'un paragraphe, telles qu'analyser les lit (le code en ligne rendu tel quel). */

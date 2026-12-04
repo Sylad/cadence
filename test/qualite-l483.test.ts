@@ -7,9 +7,11 @@ const REPO = fileURLToPath(new URL('..', import.meta.url));
 
 /** Les fichiers de src/ (hors ref/ et spec.ts) dont L483 a retiré « export » des symboles jamais importés. */
 const FICHIERS = [
-  'articles', 'audit', 'check', 'clean', 'config-set', 'config', 'corrections', 'dates', 'deliver', 'gantt',
-  'gate-record', 'git', 'hud-context', 'lead', 'link', 'migrate', 'news', 'perf', 'plan-commit', 'plan',
-  'priority', 'proc', 'release', 'resources', 'skills', 'stale-notes', 'state', 'verify-gate', 'verify',
+  'deliver/articles', 'plan/audit', 'plan/check', 'session/clean', 'config/config-set', 'config',
+  'corrections/corrections', 'dates', 'deliver/deliver', 'plan/gantt', 'gate-record', 'git', 'lead/hud-context',
+  'lead/lead', 'plan/link', 'migrate/migrate', 'news/news', 'perf/perf', 'plan/plan-commit', 'plan/plan',
+  'lead/priority', 'proc', 'release/release', 'plan/resources', 'skills', 'plan/stale-notes', 'session/state',
+  'verify/verify-gate', 'verify/verify',
 ].map((f) => `src/${f}.ts`);
 
 interface Probleme { file: string; exports?: unknown[]; types?: unknown[] }

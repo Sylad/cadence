@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { resealAcceptation } from '../src/acceptation/accept.js';
-import { commitRefusal, resealCommitMessage } from '../src/plan-commit.js';
+import { commitRefusal, resealCommitMessage } from '../src/plan/plan-commit.js';
 import { run } from '../src/cli.js';
 import { gitRepo } from './helpers.js';
 import { git } from './session-harness.js';

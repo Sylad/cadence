@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { enabledPlugins, journalTokens, runSession, settingsFiles, type AgentDef, type ClaudeFn, type Model } from '../session-claude/launch.js';
 import { sumTokens } from '../session-claude/result.js';
-import { RafError } from '../plan.js';
+import { RafError } from '../plan/plan.js';
 
 export interface SessionRef {
   /** Agent du paquet (`reference-analyst`, `reference-verifier`). */

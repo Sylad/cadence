@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { commitRefusal, HELD_DIR, repoHolders } from '../src/repo-held.js';
+import { commitRefusal, HELD_DIR, repoHolders } from '../src/repo/repo-held.js';
 import { processStart } from '../src/proc.js';
 import { executerRun } from '../v2/src/run/run.js';
 import type { Executeur } from '../v2/src/bench/bras.js';

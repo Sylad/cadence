@@ -12,7 +12,7 @@ afterAll(cleanupTempDirs);
 function copyOfPackage(): string {
   const dir = tempDir();
   for (const n of ['src', 'package.json', 'tsconfig.json', 'tsconfig.build.json']) cpSync(join(REPO, n), join(dir, n), { recursive: true });
-  // L538 : src/orchestrate/integrate.ts importe ../../scripts/qualite.mjs, sans quoi la compilation échoue ; L722 : src/repo-held.ts, ../scripts/arbre-non-commite.mjs.
+  // L538 : src/orchestrate/integrate.ts importe ../../scripts/qualite.mjs, sans quoi la compilation échoue ; L722 : src/repo/repo-held.ts, ../scripts/arbre-non-commite.mjs.
   // Tous les scripts que « files » publie.
   mkdirSync(join(dir, 'scripts'));
   for (const f of (JSON.parse(readFileSync(join(REPO, 'package.json'), 'utf8')) as { files: string[] }).files.filter((n) => n.startsWith('scripts/'))) cpSync(join(REPO, f), join(dir, f));

@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { run } from '../src/cli.js';
-import { Plan } from '../src/plan.js';
+import { Plan } from '../src/plan/plan.js';
 import { gitRepo } from './helpers.js';
 
 /** Les identifiants écrits dans UN fichier (le plan ou un fichier d'année) : ce que l'archivage déplace, à distinguer de `plan.lots()` qui les présente tous. */

@@ -4,11 +4,11 @@ import { carryRenumbered, checkRegistryWrite, deferNewDemande, isRegistryWrite, 
 import { writeCommitter } from './attente-commit.js';
 import { reviewedAt, seenArgs } from './gates.js';
 import { dirname } from 'node:path';
-import { ARCHIVE_DIR } from '../archive.js';
-import { applyPending, deferPlanWrite, type Holder, holderHere, PENDING_PLAN, type PendingWrite, playUntilStuck, readPending, retainingFiles, retains } from '../repo-held.js';
-import { isOpen, type Plan, RafError, setPlanNotice } from '../plan.js';
-import type { Status } from '../plan-types.js';
-import { playedDry } from '../plan-dry.js';
+import { ARCHIVE_DIR } from '../plan/archive.js';
+import { applyPending, deferPlanWrite, type Holder, holderHere, PENDING_PLAN, type PendingWrite, playUntilStuck, readPending, retainingFiles, retains } from '../repo/repo-held.js';
+import { isOpen, type Plan, RafError, setPlanNotice } from '../plan/plan.js';
+import type { Status } from '../plan/plan-types.js';
+import { playedDry } from '../plan/plan-dry.js';
 import { buildCtx, type EarlyCtx, type Io, planFileIn } from './context.js';
 
 type Run = (argv: string[], io: Io) => number | Promise<number>;
@@ -114,9 +114,10 @@ function freshPlan(c: EarlyCtx): Plan | null {
 }
 
 /**
- * Joue les écritures en attente avec `run` (des commandes synchrones : add, note, start, done, review, ux, demande) ; un start sans objet est retiré sans être joué.
- * Les entrées du registre qu'elles créent ou modifient sont commitées ; chaque écriture jouée est commitée aussitôt, plan et registre, au message
- * habituel de raf — un commit refusé arrête l'application là, les suivantes restent en attente.
+ * Joue les écritures en attente avec `run` (des commandes synchrones : add, note, start, done, review, ux, demande) ;
+ * un start sans objet est retiré sans être joué. Les entrées du registre qu'elles créent ou modifient sont commitées ;
+ * chaque écriture jouée est commitée aussitôt, plan et registre, au message habituel de raf — un commit refusé arrête
+ * l'application là, les suivantes restent en attente.
  */
 function apply(c: EarlyCtx, run: Run, first: PendingWrite[] = []): number {
   const commits = writeCommitter(c.root, () => freshPlan(c), planCommitTemplate(c));

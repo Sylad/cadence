@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { headSha } from '../src/git.js';
 import { REPO_LOCK } from '../src/porte/lock.js';
-import { appendFailedDelivery, sharedStateDir } from '../src/state.js';
+import { appendFailedDelivery, sharedStateDir } from '../src/session/state.js';
 import { cleanupTempDirs, commit, gitRepo, tempDir } from './helpers.js';
 
 // L435 — verify rejoue les vérifications quoi qu'il arrive au reste : une tâche locale du lead (L519) ou un plan illisible ne l'en empêchent pas.

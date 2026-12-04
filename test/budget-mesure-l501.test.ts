@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 
-import { percentile } from '../src/percentile.js';
+import { percentile } from '../src/perf/percentile.js';
 import { tempDir } from './helpers.js';
 import { writeJournal, writeWave } from './perf-helpers.js';
 import { runVague } from './journaux-de-vague.js';

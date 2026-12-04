@@ -24,8 +24,8 @@ Putting a threshold on existing code turns hundreds of findings red on day one, 
 threshold until it means nothing, or sprinkle `eslint-disable`. The ratchet keeps the thresholds honest instead:
 
 1. `node scripts/qualite.mjs --init` measures once and writes `qualite-baseline.json`, a flat map sorted by key,
-   versioned with the code. A key is `tool|file|rule` (`eslint|src/plan.ts|max-lines`, `knip|src/audit.ts|exports`,
-   `jscpd|src/plan.ts`) and its value a count. Two metrics have a `…|total` or `…|lignes` twin that sums the figures:
+   versioned with the code. A key is `tool|file|rule` (`eslint|src/plan/plan.ts|max-lines`, `knip|src/plan/audit.ts|exports`,
+   `jscpd|src/plan/plan.ts`) and its value a count. Two metrics have a `…|total` or `…|lignes` twin that sums the figures:
    for ESLint, every key has a `…|total` (the sum of the figures measured, a file of 1397 lines records 1397, three
    functions of cognitive complexity 463, 20 and 18 record 501), and for jscpd every file has a `…|lignes` (the lines
    of the duplicated blocks that touch it). A function that grows without passing the worst of its file, or a new
@@ -154,7 +154,7 @@ that command.
 
 **Integration of a lot rebased on `main`** (L977): a lot often locks gains it did not make (`--ecrire` writes every key that went
 down, `main`'s unlocked gains included); when `main` then changes that file again and keeps its own value, git keeps the lot's line at the
-rebase and the gate hands the lot back for code it never touched (30-11, L976 and L975: `src/perf.ts` 756 in the lot, 757 in `main`).
+rebase and the gate hands the lot back for code it never touched (30-11, L976 and L975: `src/perf/perf.ts` 756 in the lot, 757 in `main`).
 `node scripts/qualite-fusion.mjs --contre main` rewrites the baseline key by key against the start's (after a rebase, `main`'s tip),
 without measuring: a key of a file the lot does not touch (its net diff since the start, as `--contre` reads it) takes `main`'s value (absent
 there: removed), a key of a file it touches keeps the lot's value but never above `main`'s, and a key of a new file keeps the lot's. A key at 0

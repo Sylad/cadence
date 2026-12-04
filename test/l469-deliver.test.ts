@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Plan } from '../src/plan.js';
-import { lastDelivery } from '../src/state.js';
+import { Plan } from '../src/plan/plan.js';
+import { lastDelivery } from '../src/session/state.js';
 import { DAY, edit, fx, go, head, planOf, sh, ship, STATES, write } from './l469-fixture.js';
 import { cleanupTempDirs } from './helpers.js';
 

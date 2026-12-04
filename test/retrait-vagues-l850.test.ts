@@ -60,13 +60,15 @@ describe('cadence orchestrate est retiré (L850)', () => {
 // L855 (R6) : src/orchestrate/ n'existe plus ; la mesure porte sur ce qui en est sorti (src/porte/, src/acceptation/, src/registre/, src/session-claude/ et les
 // cinq fichiers posés à la racine de src/), qui ne garde, comme avant, que du code vivant.
 const EXTRAITS = ['src/porte/', 'src/acceptation/', 'src/registre/', 'src/session-claude/'];
-const A_LA_RACINE = ['src/tirage.ts', 'src/notes-programme.ts', 'src/geste.ts', 'src/duree.ts', 'src/decision-constat.ts'];
+/** Les fichiers de la racine de src/ rangés dans src/porte/ avec les autres (organisation par domaine) : ils ne viennent pas de src/orchestrate/. */
+const VENUS_DE_LA_RACINE = ['src/porte/gate-config.ts', 'src/porte/gate-verdict.ts', 'src/porte/porte-config.ts', 'src/porte/remote-gate.ts'];
+const A_LA_RACINE = ['src/lead/tirage.ts', 'src/plan/notes-programme.ts', 'src/hook/geste.ts', 'src/duree.ts', 'src/perf/decision-constat.ts'];
 
 describe('le code sorti de src/orchestrate/ ne garde que du code vivant (mesure de docs/etudes/retrait-vagues.md §1)', () => {
   const bilan = mesurerDeclarations(RACINE);
 
   it('chaque fichier sorti de src/orchestrate/ porte au moins une déclaration atteinte depuis src/cli.ts, et src/orchestrate/ n\'a plus aucun fichier', () => {
-    const extraits = bilan.filter((b) => EXTRAITS.some((d) => b.fichier.startsWith(d)) || A_LA_RACINE.includes(b.fichier));
+    const extraits = bilan.filter((b) => (EXTRAITS.some((d) => b.fichier.startsWith(d)) && !VENUS_DE_LA_RACINE.includes(b.fichier)) || A_LA_RACINE.includes(b.fichier));
     expect(extraits.length).toBe(25);
     expect(extraits.filter((b) => b.vivantes === 0).map((b) => b.fichier)).toEqual([]);
     expect(bilan.filter((b) => b.fichier.startsWith('src/orchestrate/'))).toEqual([]);
@@ -75,7 +77,7 @@ describe('le code sorti de src/orchestrate/ ne garde que du code vivant (mesure 
   it('src/cli.ts est vivant en entier et la mesure voit les fonctions encore utilisées (verify --gate, lead tour, spec reseal, perf)', () => {
     const de = (f: string) => bilan.find((b) => b.fichier === f);
     expect(de('src/cli.ts')?.mortes).toBe(0);
-    for (const f of ['src/porte/workers.ts', 'src/registre/registry.ts', 'src/acceptation/accept.ts', 'src/decision-constat.ts']) {
+    for (const f of ['src/porte/workers.ts', 'src/registre/registry.ts', 'src/acceptation/accept.ts', 'src/perf/decision-constat.ts']) {
       expect(de(f)?.vivantes, f).toBeGreaterThan(0);
     }
   });

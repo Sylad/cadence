@@ -1,17 +1,17 @@
 // session start|close|next|context, et leur variante --all.
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { readSessionConfig } from '../session-config.js';
-import { parseDeliverConfig } from '../deliver.js';
-import { defaultTarget, effectLines, realCheckDeps } from '../verify.js';
+import { readSessionConfig } from '../session/session-config.js';
+import { parseDeliverConfig } from '../deliver/deliver.js';
+import { defaultTarget, effectLines, realCheckDeps } from '../verify/verify.js';
 import { gitRoot } from '../git.js';
-import { RafError } from '../plan.js';
-import { closeMemoryLines } from '../memory-index.js';
-import { findLeadDir, findProjects, readLeadContextThreshold } from '../lead.js';
-import { readHudContext } from '../hud-context.js';
-import { sessionClose, type SessionCtx, sessionStart } from '../session.js';
+import { RafError } from '../plan/plan.js';
+import { closeMemoryLines } from '../session/memory-index.js';
+import { findLeadDir, findProjects, readLeadContextThreshold } from '../lead/lead.js';
+import { readHudContext } from '../lead/hud-context.js';
+import { sessionClose, type SessionCtx, sessionStart } from '../session/session.js';
 import { serviceVersionLines } from '../service-version.js';
-import { clearNext, readNext, sharedStateDir, stateDir, writeNext } from '../state.js';
+import { clearNext, readNext, sharedStateDir, stateDir, writeNext } from '../session/state.js';
 import { type Ctx, type EarlyCtx, type Io } from './context.js';
 
 /**
@@ -71,7 +71,11 @@ async function sessionAll(rest: string[], values: { all?: boolean; depth?: strin
   return worst;
 }
 
-/** Le contexte (et sa position par rapport à `lead.contextThreshold`, en tokens) de la session de `--session <id>`, sinon de `CLAUDE_CODE_SESSION_ID`, sinon (variable absente) de la seule session du dossier courant, tel que la bande cadence-hud le publie ; illisible = code 2, à lire comme « au seuil ». */
+/**
+ * Le contexte (et sa position par rapport à `lead.contextThreshold`, en tokens) de la session de `--session <id>`,
+ * sinon de `CLAUDE_CODE_SESSION_ID`, sinon (variable absente) de la seule session du dossier courant, tel que la bande
+ * cadence-hud le publie ; illisible = code 2, à lire comme « au seuil ».
+ */
 function sessionContext(io: Io, session?: string): number {
   const r = readHudContext(io.env, io.now().getTime(), { cwd: io.cwd, session });
   if (!r.ok) throw new RafError(`session context : contexte illisible — ${r.reason} ; à traiter comme au seuil`);

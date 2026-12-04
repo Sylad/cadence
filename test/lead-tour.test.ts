@@ -3,9 +3,9 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { findProjects, readLeadChain, readLeadUx, tourLine, type TourRow } from '../src/lead.js';
-import { readPlans } from '../src/perf.js';
-import { sharedStateDir, stateDir, writeLock, writeNext } from '../src/state.js';
+import { findProjects, readLeadChain, readLeadUx, tourLine, type TourRow } from '../src/lead/lead.js';
+import { readPlans } from '../src/perf/perf.js';
+import { sharedStateDir, stateDir, writeLock, writeNext } from '../src/session/state.js';
 import { addHold, cadenceHome } from '../src/registre/registry.js';
 import { commit, tempDir } from './helpers.js';
 

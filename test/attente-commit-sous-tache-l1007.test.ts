@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { run } from '../src/cli.js';
-import { PENDING_PLAN } from '../src/repo-held.js';
+import { PENDING_PLAN } from '../src/repo/repo-held.js';
 import { gitRepo, tempDir } from './helpers.js';
 
 // L1007 : le commit de plan d'une écriture jouée depuis l'attente nommait le lot (« plan: L812 terminé ») quand seule une sous-tâche passait à done,

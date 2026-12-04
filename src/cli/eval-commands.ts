@@ -1,8 +1,8 @@
 // `cadence eval <lot>` : rejoue les cas d'éval du plugin que touchent les commits du lot, avant `raf done`.
-import { lotWork } from '../audit.js';
+import { lotWork } from '../plan/audit.js';
 import { gitRoot } from '../git.js';
 import { filesOfCommits, readEvalEntries, runLotEvals, spawnEval } from '../lot-evals.js';
-import { RafError } from '../plan.js';
+import { RafError } from '../plan/plan.js';
 import type { Ctx } from './context.js';
 
 export function cmdEval(c: Ctx): number {

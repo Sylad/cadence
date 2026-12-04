@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lockFault } from '../src/state.js';
+import { lockFault } from '../src/session/state.js';
 
 describe('lockFault', () => {
   it('donne le code errno quand il existe', () => {

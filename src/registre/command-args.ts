@@ -1,4 +1,4 @@
-import { RafError } from '../plan.js';
+import { RafError } from '../plan/plan.js';
 
 /** Sessions simultanées, tous lanceurs confondus (`--max-sessions`, ou CADENCE_MAX_SESSIONS). */
 export const DEFAULT_MAX_SESSIONS = 2;

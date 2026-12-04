@@ -2,11 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { Plan } from '../src/plan.js';
-import { sharedStateDir } from '../src/state.js';
+import { Plan } from '../src/plan/plan.js';
+import { sharedStateDir } from '../src/session/state.js';
 import { REPO_LOCK, activeLock, takeLock } from '../src/porte/lock.js';
 
-import { finishLocal, localHolder, startLocal, type LocalDeps } from '../src/local-task.js';
+import { finishLocal, localHolder, startLocal, type LocalDeps } from '../src/repo/local-task.js';
 import { commit, gitRepo } from './helpers.js';
 
 const TODAY = '2026-11-01';

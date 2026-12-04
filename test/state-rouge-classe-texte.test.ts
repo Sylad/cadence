@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { readFailedEntries } from '../src/state.js';
+import { readFailedEntries } from '../src/session/state.js';
 import { tempDir } from './helpers.js';
 
 function classOf(...lines: string[]) {

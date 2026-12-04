@@ -75,7 +75,7 @@ regles:
     cas: [C1, C2]
     enonce: "Un lot est rétréci quand un objectif est donné (--goal, sinon clé goal: du plan) et qu'au moins un commit de travail du lot est déjà dans la branche de base au lancement. « Rétréci » se définit par cela seul (R1), sans condition de visibilité, d'écran ni d'étape spec : un lot rétréci peut garder son étape spec (R3, R4) et un lot non visible ou de retouche peut être rétréci ; seule la maquette sautée dépend en plus de R2. Les commits du lot sont lus par lotWork, dépôt du projet seul : un lot dont les commits intégrés sont seulement dans un dépôt voisin (hasWork, shared.ts:14) n'est jamais rétréci (choix prudent : la maquette et la revue gardent le chemin ordinaire). Le nombre N du journal (R2) vient du même lotWork, compté avant la première session."
     statut: sourcee
-    source: "demande du lot : « un --goal ou goal: qui rétrécit un lot aux commits déjà intégrés » ; objectif choisi preflight.ts:168 (args.goal ?? lot.goal) ; commits du lot src/audit.ts (lotWork)"
+    source: "demande du lot : « un --goal ou goal: qui rétrécit un lot aux commits déjà intégrés » ; objectif choisi preflight.ts:168 (args.goal ?? lot.goal) ; commits du lot src/plan/audit.ts (lotWork)"
     tests: ["R1 — objectif donné et un commit du lot dans la base : lot rétréci", "R1 — goal: du plan sans --goal : même résultat", "R1 — objectif sans aucun commit du lot : lot non rétréci", "R1 — lot non visible avec objectif et commit intégré : rétréci (revue R7 applicable), sans étape spec dans les deux cas", "R1 — commits intégrés seulement dans un dépôt voisin : lot non rétréci", "R1 — N du journal compté avant la première session"]
   - id: R2
     cas: [C1]

@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import type { Io } from '../cli/context.js';
-import { RafError, type Lot, type Plan } from '../plan.js';
-import { isProgramNote } from '../notes-programme.js';
+import { RafError, type Lot, type Plan } from '../plan/plan.js';
+import { isProgramNote } from '../plan/notes-programme.js';
 import { fichesDuDossier } from '../spec.js';
 import { checkInventaire, readInventaire, TYPES } from './check.js';
 
@@ -19,8 +19,9 @@ export function idsInText(text: string): string[] {
 }
 
 /**
- * Les ids qu'un lot cite : son titre, son objectif (`goal:`) et les notes que le lead a écrites sur le lot. Les notes que le programme pose (titre remplacé,
- * mineur de revue, hypothèses…) et celles des sous-tâches ne comptent pas : elles citent ce que le lot ne couvre plus ou ne couvre pas, et c'est le lot qui est fait ou non.
+ * Les ids qu'un lot cite : son titre, son objectif (`goal:`) et les notes que le lead a écrites sur le lot. Les notes
+ * que le programme pose (titre remplacé, mineur de revue, hypothèses…) et celles des sous-tâches ne comptent pas :
+ * elles citent ce que le lot ne couvre plus ou ne couvre pas, et c'est le lot qui est fait ou non.
  */
 export function lotIds(lot: Pick<Lot, 'title' | 'goal' | 'notes'>): string[] {
   return idsInText([lot.title, lot.goal ?? '', ...lot.notes.map((n) => n.text).filter((t) => !isProgramNote(t))].join('\n'));
@@ -62,8 +63,9 @@ interface Coverage {
 }
 
 /**
- * Calcule la couverture d'un inventaire valide par les lots du plan (fait, abandonné compté pour rien) et par ses exclusions écrites. Un lot fait dont la fiche
- * justifie un élément comme non pris (`justifies`) ne le couvre pas : l'élément reste un écart tant que le lead ne l'a pas exclu par écrit ou fait par un autre lot.
+ * Calcule la couverture d'un inventaire valide par les lots du plan (fait, abandonné compté pour rien) et par ses
+ * exclusions écrites. Un lot fait dont la fiche justifie un élément comme non pris (`justifies`) ne le couvre pas :
+ * l'élément reste un écart tant que le lead ne l'a pas exclu par écrit ou fait par un autre lot.
  */
 function computeCoverage(inventaire: Obj, lots: Pick<Lot, 'id' | 'title' | 'goal' | 'notes' | 'status'>[], justifies: (lotId: string) => Map<string, string> = () => new Map()): Coverage {
   const elements = inventaire.elements as Obj[];
@@ -101,7 +103,11 @@ function computeCoverage(inventaire: Obj, lots: Pick<Lot, 'id' | 'title' | 'goal
 
 const USAGE = 'usage : cadence ref coverage <inventaire.json>';
 
-/** `cadence ref coverage <inventaire.json>` : l'inventaire de `--double` ou la lecture de `lectures/a.json` (le défaut de `ref analyse`) ; 0 si tout élément a un lot fait ou une exclusion écrite, 1 sinon, 2 pour un appel mal formé ou un fichier qui n'est pas un inventaire ou une lecture valide. Sans modèle, sans outil système. */
+/**
+ * `cadence ref coverage <inventaire.json>` : l'inventaire de `--double` ou la lecture de `lectures/a.json` (le défaut
+ * de `ref analyse`) ; 0 si tout élément a un lot fait ou une exclusion écrite, 1 sinon, 2 pour un appel mal formé ou un
+ * fichier qui n'est pas un inventaire ou une lecture valide. Sans modèle, sans outil système.
+ */
 export function coverageCommand(args: string[], loadPlan: () => Plan, io: Io, fiches: { repo: string; specDir: string }): number {
   if (args.length !== 1) throw new RafError(USAGE);
   const path = resolve(io.cwd, args[0]!);

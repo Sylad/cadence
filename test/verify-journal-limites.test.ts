@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseDeliverConfig, type CheckDeps } from '../src/deliver.js';
-import { appendDelivery, appendFailedDelivery, recordVerifiedDelivery } from '../src/state.js';
-import { verifyCommand } from '../src/verify.js';
+import { parseDeliverConfig, type CheckDeps } from '../src/deliver/deliver.js';
+import { appendDelivery, appendFailedDelivery, recordVerifiedDelivery } from '../src/session/state.js';
+import { verifyCommand } from '../src/verify/verify.js';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 
 afterEach(cleanupTempDirs);

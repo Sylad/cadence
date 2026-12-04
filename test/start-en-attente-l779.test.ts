@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { holdRepo, PENDING_PLAN, readPending, uncommittedFiles } from '../src/repo-held.js';
+import { holdRepo, PENDING_PLAN, readPending, uncommittedFiles } from '../src/repo/repo-held.js';
 import { executerRun } from '../v2/src/run/run.js';
 import type { Executeur } from '../v2/src/bench/bras.js';
 import { gitRepo, tempDir, testPackage } from './helpers.js';

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { appendDelivery, lastDelivery, lastDeliveryFor, readDeliveries, readDeliveryLines } from '../src/state.js';
+import { appendDelivery, lastDelivery, lastDeliveryFor, readDeliveries, readDeliveryLines } from '../src/session/state.js';
 import { tempDir } from './helpers.js';
 
 const journal = (...lines: string[]) => {

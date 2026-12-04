@@ -1,0 +1,312 @@
+// `cadence inspect` : l'inspection des runs de `cadence run` d'un jour, sans modèle ni écriture. Le temps de chaque lot (runs, portes, sessions),
+// les pertes classées par cause, la cause déjà vue un jour d'avant (récidive) et le lot du plan qui la traite, ou la commande `raf add` qui l'ouvrirait.
+// Base : l'agent inspecteur-travaux ; la source est l'état des runs (perf-runs.ts).
+import { toDay } from '../dates.js';
+import type { ProjectRun } from '../perf/perf-runs.js';
+
+type Category = 'porte rouge' | 'rendu au lead' | 'refus d\'intégration' | 'conflit' | 'correction après revue' | 'reprise du lead';
+/**
+ * Où l'erreur a été détectée : le commit manquant, la porte, la revue, l'intégration ; null : une reprise lue dans git
+ * ne dit pas son niveau, un échec ou un environnement périmé n'est détecté à aucun d'eux.
+ */
+type Level = 'commit' | 'porte' | 'revue' | 'intégration' | null;
+
+interface Loss {
+  lot: string;
+  category: Category;
+  /** Étiquette courte et stable : c'est elle que la récidive compare d'un jour à l'autre. */
+  cause: string;
+  /** Durée perdue ; null : non mesurée (porte d'un run sans `portes`, journal ancien ; reprise du lead, que git ne date pas en durée). */
+  minutes: number | null;
+  level: Level;
+}
+
+export interface LotTime {
+  /** `projet:lot`. */
+  lot: string;
+  /** Runs finis du lot ce jour-là, et leurs minutes de mur (début → fin de chaque run). */
+  runs: number;
+  minutes: number;
+  /** Minutes de porte (somme des durées des portes jouées) et nombre de portes ; null (n/d) quand un run du lot n'a pas de `portes` (journal ancien) :
+   * jamais 0. */
+  gateMinutes: number | null;
+  gates: number | null;
+  /** Sessions Claude Code jouées (`passes` de l'état). */
+  sessions: number;
+  /** Corrections par niveau de détection : la porte (une porte rouge rendue à la session), la revue (un run de correction après revue non conforme). */
+  fixes: { porte: number; revue: number };
+  /** L'état final du dernier run du lot (integre, porte-rouge, conflit…). */
+  last: string;
+}
+
+/** Une reprise à la main du lead, lue dans git : un commit « correctif du lead » ou « rebase du lead » d'un lot, à sa date. */
+export interface Retake {
+  lot: string;
+  cause: 'correctif du lead' | 'rebase du lead';
+  at: number;
+}
+
+export interface Cause {
+  category: Category;
+  cause: string;
+  /** Somme des durées mesurées ; null quand aucune ne l'est. */
+  minutes: number | null;
+  /** Pertes de durée non mesurée (n/d), comptées à part de `minutes`. */
+  unmeasured: number;
+  lots: string[];
+  count: number;
+  level: Level;
+  /** Jours d'avant où la même cause est déjà passée (les plus récents d'abord). */
+  seenIn: string[];
+  /** Un lot du plan qui la traite, ou rien ; `after` : il a été terminé après le jour inspecté, son mécanisme n'a pas pu jouer dedans. */
+  planLot: { id: string; status: string; finished?: string; after?: boolean } | null;
+  /**
+   * Récidive : déjà vue, et aucun lot du plan ne l'a supprimée (aucun lot, ou un lot qui n'est pas terminé n'est pas une suppression livrée).
+   * Une cause traitée par un lot terminé après le jour inspecté n'en est pas une : ce que ce jour a perdu, le mécanisme livré depuis le supprime,
+   * et c'est le jour suivant qui le mesure.
+   */
+  recidive: boolean;
+  proposal: string | null;
+}
+
+export interface Inspection {
+  /** Le jour inspecté (AAAA-MM-JJ) : celui où les runs ont fini. */
+  day: string;
+  lots: LotTime[];
+  causes: Cause[];
+  totalMinutes: number;
+  /** Minutes perdues mesurées ; `unmeasured` : pertes de durée n/d, hors de ce compte. */
+  lostMinutes: number;
+  unmeasured: number;
+}
+
+export interface PlanLot {
+  project: string;
+  id: string;
+  title: string;
+  status: string;
+  /** Date de fin du lot (AAAA-MM-JJ), s'il est terminé. */
+  finished?: string;
+}
+
+const minutesOf = (ms: number) => Math.round((ms / 60_000) * 10) / 10;
+
+/**
+ * Les reprises du lead dans un `git log --format='%aI %s'` d'un projet : le sujet d'un commit de plan « plan: <lot> … »
+ * qui dit « correctif du lead » ou « rebase du lead » ; tout autre commit est ignoré.
+ */
+export function parseRetakes(log: string, project: string): Retake[] {
+  const out: Retake[] = [];
+  for (const line of log.split('\n')) {
+    const m = /^(\S+) plan: (\S+) .*\b(correctif du lead|rebase du lead)\b/.exec(line);
+    if (!m) continue;
+    const at = Date.parse(m[1]!);
+    if (!Number.isNaN(at)) out.push({ lot: `${project}:${m[2]!}`, cause: m[3] as Retake['cause'], at });
+  }
+  return out;
+}
+
+/** L'étiquette d'un refus d'intégration : le motif sans ses détails (« tests rouges au sommet intégré (npx vitest… » → « tests rouges au sommet intégré »). */
+function refusLabel(reason: string): string {
+  const after = reason.replace(/^intégration (?:refusée|impossible)\s*:?\s*/, '');
+  const head = after.split(/ \(|;|:/)[0]!.trim();
+  return head === '' ? 'refus sans motif' : head.slice(0, 60);
+}
+
+/** Les fins d'un run rendu au lead hors intégration, leur étiquette stable et leur niveau de détection. */
+const RENDUS: Record<string, { cause: string; level: Level }> = {
+  'porte-rouge': { cause: 'porte rouge après corrections', level: 'porte' },
+  'sans-commit': { cause: 'run sans commit', level: 'commit' },
+  'sans-porte': { cause: 'run sans porte', level: 'porte' },
+  'environnement-perime': { cause: 'environnement périmé', level: null },
+  'plafond-cout': { cause: 'plafond de coût du lot (L971)', level: null },
+  echec: { cause: 'échec du run', level: null },
+};
+
+/** La fin d'un run (instant), ou null : un run en cours, en attente, ou sans date de fin lisible n'est pas inspecté. */
+const endOf = (s: ProjectRun): number | null => {
+  const t = Date.parse(s.fin ?? s.clos?.date ?? '');
+  return Number.isNaN(t) ? null : t;
+};
+/** Le jour (local, comme `raf`) où un run a fini. */
+const runDay = (s: ProjectRun): string | null => {
+  const t = endOf(s);
+  return t === null ? null : toDay(new Date(t));
+};
+const FINIS = new Set(['integre', 'porte-rouge', 'sans-commit', 'conflit', 'sans-porte', 'refus-integration', 'environnement-perime', 'plafond-cout', 'echec']);
+
+/**
+ * Les pertes d'un run fini : ses portes rouges, puis sa fin quand elle n'est pas une intégration (le temps du run, que
+ * le lead doit reprendre), ou sa correction après revue.
+ */
+function lossesOfRun(lot: string, s: ProjectRun, minutes: number): Loss[] {
+  const out: Loss[] = [];
+  const reds = (s.portes ?? []).filter((p) => p.ok === false);
+  const fixes = Array.isArray(s.corrections) ? s.corrections.length : 0;
+  // Une porte rouge rendue à la session est une correction ; sans `portes` (journal ancien), ou sans la porte rouge qui lui répond, sa durée est n/d.
+  for (let i = 0; i < Math.max(fixes, reds.length); i++) {
+    const s = Number(reds[i]?.duree_s);
+    out.push({ lot, category: 'porte rouge', cause: 'tests rouges à la porte', minutes: reds[i] && Number.isFinite(s) ? minutesOf(s * 1000) : null, level: 'porte' });
+  }
+  if (s.correction_revue) out.push({ lot, category: 'correction après revue', cause: 'revue non conforme', minutes, level: 'revue' });
+  if (s.etat === 'refus-integration') out.push({ lot, category: 'refus d\'intégration', cause: refusLabel(s.detail ?? ''), minutes, level: 'intégration' });
+  else if (s.etat === 'conflit') out.push({ lot, category: 'conflit', cause: 'conflit de rebase', minutes, level: 'intégration' });
+  else if (RENDUS[s.etat]) out.push({ lot, category: 'rendu au lead', ...RENDUS[s.etat]!, minutes });
+  return out;
+}
+
+interface Result {
+  lots: LotTime[];
+  losses: Loss[];
+}
+
+/** Le temps, les portes, les sessions et les corrections des runs d'un lot. */
+function lotTime(lot: string, runs: ProjectRun[]): LotTime {
+  const t: LotTime = { lot, runs: runs.length, minutes: 0, gateMinutes: 0, gates: 0, sessions: 0, fixes: { porte: 0, revue: 0 }, last: runs.at(-1)!.etat };
+  for (const s of runs) {
+    t.minutes = Math.round((t.minutes + runMinutes(s)) * 10) / 10;
+    // Un run sans `portes` (journal ancien) a joué des portes qu'on ne connaît pas : le compte du lot devient n/d, pas un 0 ni un compte partiel.
+    if (!Array.isArray(s.portes)) t.gates = t.gateMinutes = null;
+    else if (t.gates !== null && t.gateMinutes !== null) {
+      t.gates += s.portes.length;
+      t.gateMinutes = Math.round((t.gateMinutes + minutesOf(s.portes.reduce((a, p) => a + (Number(p.duree_s) || 0), 0) * 1000)) * 10) / 10;
+    }
+    t.sessions += Array.isArray(s.passes) ? s.passes.length : 0;
+    t.fixes.porte += Array.isArray(s.corrections) ? s.corrections.length : 0;
+    t.fixes.revue += s.correction_revue ? 1 : 0;
+  }
+  return t;
+}
+/** Les minutes de mur d'un run fini, de son début à sa fin. */
+const runMinutes = (s: ProjectRun): number => minutesOf(Math.max(0, endOf(s)! - Date.parse(s.debut)));
+
+/**
+ * Le temps, les portes et les pertes de chaque lot dans les runs donnés ; `retakes` : les reprises du lead du jour, une
+ * perte chacune (durée non mesurée : git ne la dit pas).
+ */
+export function measureRuns(states: ProjectRun[], retakes: Retake[] = []): Result {
+  const byLot = new Map<string, ProjectRun[]>();
+  for (const s of [...states].sort((a, b) => a.debut.localeCompare(b.debut))) if (s.lot && FINIS.has(s.etat) && endOf(s) !== null) byLot.set(`${s.project}:${s.lot}`, [...(byLot.get(`${s.project}:${s.lot}`) ?? []), s]);
+  const lots = [...byLot].map(([lot, runs]) => lotTime(lot, runs));
+  const losses = [...byLot].flatMap(([lot, runs]) => runs.flatMap((s) => lossesOfRun(lot, s, runMinutes(s))));
+  for (const r of retakes) losses.push({ lot: r.lot, category: 'reprise du lead', cause: r.cause, minutes: null, level: null });
+  return { lots, losses };
+}
+
+/** Les causes de plus de zéro occurrence, regroupées par catégorie et étiquette. */
+function groupCauses(losses: Loss[]): Array<Pick<Cause, 'category' | 'cause' | 'minutes' | 'unmeasured' | 'lots' | 'count' | 'level'>> {
+  const map = new Map<string, Loss[]>();
+  for (const l of losses) map.set(`${l.category}\u0000${l.cause}`, [...(map.get(`${l.category}\u0000${l.cause}`) ?? []), l]);
+  return [...map.values()].map((ls) => ({
+    category: ls[0]!.category,
+    cause: ls[0]!.cause,
+    minutes: ls.every((l) => l.minutes === null) ? null : Math.round(ls.reduce((s, l) => s + (l.minutes ?? 0), 0) * 10) / 10,
+    unmeasured: ls.filter((l) => l.minutes === null).length,
+    lots: [...new Set(ls.map((l) => l.lot))],
+    count: ls.length,
+    level: ls[0]!.level,
+  }));
+}
+
+/**
+ * Ce qu'un titre du plan dit quand son lot traite la cause : « conflit » seul ne suffit pas (le lot de l'inspection les
+ * énumère toutes), « conflit de … » oui.
+ */
+function keywords(c: { category: Category; cause: string }): RegExp[] {
+  if (c.cause === 'conflit de rebase') return [/conflits? (de|d'|sur|en|entre)\b/i];
+  return [new RegExp(c.cause.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')];
+}
+
+const MECHANISM: Record<Category, string> = {
+  'porte rouge': 'le brief ou la porte rapide fait voir à la session, avant la porte, les tests qu\'elle casse (niveau : source)',
+  'rendu au lead': 'le run fait lui-même le geste que le lead reprend à la main (niveau : source)',
+  'refus d\'intégration': 'le brief donne au lot, dès le départ, ce que l\'intégration refuse (niveau : source)',
+  conflit: 'les fichiers en conflit sont déclarés en ressource, deux runs n\'y écrivent plus ensemble (niveau : source)',
+  'correction après revue': 'le brief porte la règle que la revue a trouvée manquante (niveau : source)',
+  'reprise du lead': 'le run fait lui-même le geste que le lead reprend à la main (niveau : source)',
+};
+
+/** Le lot du plan qui traite la cause, en préférant un lot terminé (un mécanisme livré) puis le plus récent. */
+function planLotFor(c: { category: Category; cause: string }, plan: PlanLot[]): PlanLot | null {
+  const words = keywords(c);
+  const hits = plan.filter((p) => p.status !== 'dropped' && words.some((w) => w.test(p.title)));
+  return hits.find((p) => p.status !== 'done') ?? hits[hits.length - 1] ?? null;
+}
+
+function proposalFor(c: { category: Category; cause: string }): string {
+  return `raf add --estimate 0.25 -- "${c.cause} : ${MECHANISM[c.category]} ; mesure : 0 ${c.category} « ${c.cause} » par jour"`;
+}
+
+/** Les jours où des runs ont fini, du plus récent au plus ancien. */
+export function runDays(states: ProjectRun[]): string[] {
+  return [...new Set(states.filter((s) => s.lot && FINIS.has(s.etat)).map(runDay).filter((d): d is string => d !== null))].sort().reverse();
+}
+
+/**
+ * L'inspection des runs finis le jour `day` ; la récidive se cherche dans les 30 jours de runs d'avant ; `retakes` :
+ * toutes les reprises lues dans git (celles du jour comptent).
+ */
+export function inspectRuns(states: ProjectRun[], day: string, plan: PlanLot[], retakes: Retake[] = []): Inspection {
+  const ofDay = (d: string) => states.filter((s) => runDay(s) === d);
+  const retakesOf = (d: string) => retakes.filter((r) => toDay(new Date(r.at)) === d);
+  const { lots, losses } = measureRuns(ofDay(day), retakesOf(day));
+  const earlier = runDays(states).filter((d) => d < day).slice(0, 30).map((d) => ({ day: d, causes: groupCauses(measureRuns(ofDay(d), retakesOf(d)).losses) }));
+  // Le plan qui traite une cause est celui du projet des runs : les lots des autres projets du dossier n'en disent rien.
+  const projects = new Set([...lots.map((l) => l.lot), ...losses.map((l) => l.lot)].map((l) => l.split(':')[0]!));
+  const ownPlan = plan.filter((p) => projects.has(p.project) || projects.has(p.project.split('/').pop()!));
+  const causes: Cause[] = groupCauses(losses).map((c) => {
+    const seenIn = earlier.filter((e) => e.causes.some((x) => x.category === c.category && x.cause === c.cause)).map((e) => e.day);
+    const planLot = planLotFor(c, ownPlan);
+    // Une cause traitée par un lot terminé après le jour inspecté n'est pas une récidive.
+    const after = planLot?.status === 'done' && planLot.finished !== undefined && planLot.finished > day;
+    const recidive = seenIn.length > 0 && !after;
+    const lotRef = planLot ? { id: `${planLot.project}:${planLot.id}`, status: planLot.status, ...(after ? { finished: planLot.finished, after } : {}) } : null;
+    return { ...c, seenIn, planLot: lotRef, recidive, proposal: planLot && (planLot.status !== 'done' || after) ? null : proposalFor(c) };
+  });
+  // Une durée n/d ne se classe pas : à minutes mesurées égales, la cause la plus fréquente d'abord.
+  causes.sort((a, b) => Number(b.recidive) - Number(a.recidive) || (b.minutes ?? 0) - (a.minutes ?? 0) || b.count - a.count);
+  const lostMinutes = Math.round(causes.reduce((s, c) => s + (c.minutes ?? 0), 0) * 10) / 10;
+  return { day, lots, causes, totalMinutes: Math.round(lots.reduce((s, l) => s + l.minutes, 0) * 10) / 10, lostMinutes, unmeasured: causes.reduce((s, c) => s + c.unmeasured, 0) };
+}
+
+const pad = (s: string | number, n: number) => String(s).padEnd(n);
+const RETAKE_CAUSES: ReadonlySet<string> = new Set<Retake['cause']>(['correctif du lead', 'rebase du lead']);
+
+/** La durée d'une cause : ses minutes mesurées, et à part ce qui ne l'est pas (n/d), jamais un 0 pour une durée inconnue. */
+function durationOf(c: Cause): string {
+  if (RETAKE_CAUSES.has(c.cause)) return 'durée dans git, non mesurée';
+  if (c.minutes === null) return 'durée n/d';
+  return c.unmeasured > 0 ? `${c.minutes} min (+ ${c.unmeasured} de durée n/d)` : `${c.minutes} min`;
+}
+const nd = (v: number | null) => (v === null ? 'n/d' : v);
+
+/** La ligne d'une cause, et la suite qu'elle appelle (lot du plan ou commande proposée). */
+function causeLines(c: Cause): string[] {
+  const more = c.seenIn.length > 3 ? `, +${c.seenIn.length - 3}` : '';
+  const seen = c.seenIn.length > 0 ? ` · RÉCIDIVE (déjà vue : ${c.seenIn.slice(0, 3).join(', ')}${more})` : '';
+  const level = c.level ? ` · détectée à : ${c.level}` : '';
+  const head = `${c.recidive ? '⚠' : '-'} ${c.category} · ${c.cause} : ${durationOf(c)}, ${c.count} fois, ${c.lots.length} lot(s)${level}${seen}`;
+  if (c.proposal) return [head, `    ${c.planLot ? `lot du plan à relire : ${c.planLot.id} (${c.planLot.status}) ; ` : ''}proposition : ${c.proposal}`];
+  if (c.planLot?.after) return [head, `    traitée après ce jour : ${c.planLot.id} (${c.planLot.status} le ${c.planLot.finished}), à mesurer sur les runs suivants`];
+  return c.planLot ? [head, `    au plan : ${c.planLot.id} (${c.planLot.status})`] : [head];
+}
+
+/** Le tableau imprimé par `cadence inspect`. */
+export function renderInspection(i: Inspection): string[] {
+  const unmeasured = i.unmeasured > 0 ? ` (+ ${i.unmeasured} perte(s) de durée n/d)` : '';
+  const out = [`inspection des runs du ${i.day} : ${i.lots.length} lot(s), ${i.totalMinutes} min de runs, ${i.lostMinutes} min perdues${unmeasured}`];
+  // La colonne du lot s'élargit au plus long id (une sous-tâche « projet:Q4/… » dépasse 16 caractères).
+  const width = Math.max(16, ...i.lots.map((l) => l.lot.length + 2));
+  out.push(`${pad('lot', width)}${pad('runs', 6)}${pad('minutes', 9)}${pad('porte', 8)}${pad('portes', 8)}${pad('sessions', 10)}fin`);
+  for (const l of i.lots) out.push(`${pad(l.lot, width)}${pad(l.runs, 6)}${pad(l.minutes, 9)}${pad(nd(l.gateMinutes), 8)}${pad(nd(l.gates), 8)}${pad(l.sessions, 10)}${l.last}`);
+  const fixes = i.lots.reduce((s, l) => ({ porte: s.porte + l.fixes.porte, revue: s.revue + l.fixes.revue }), { porte: 0, revue: 0 });
+  if (fixes.porte + fixes.revue > 0) out.push(`corrections : ${fixes.porte + fixes.revue}, détectées à la porte : ${fixes.porte}, à la revue : ${fixes.revue}`);
+  return [...out, ...(i.causes.length === 0 ? ['aucune perte mesurée'] : i.causes.flatMap(causeLines))];
+}
+
+/** Le résumé du tour du lead (une ligne) : la première récidive du dernier jour de runs, avec sa proposition ; null sans récidive. */
+export function tourSummary(i: Inspection): string | null {
+  const c = i.causes.find((x) => x.recidive);
+  if (!c) return null;
+  return `⚠ inspect ${i.day} : récidive « ${c.cause} » (${c.category}, ${durationOf(c)}, déjà vue ${c.seenIn.length} jour(s) d'avant) · ${c.proposal ?? `au plan : ${c.planLot?.id} (${c.planLot?.status})`}`;
+}

@@ -1,20 +1,20 @@
 // Les commandes qui écrivent le plan, un lot à la fois.
 import { relative, resolve } from 'node:path';
-import { refuseRedAcceptation, refuseUnevaluatedPlugin } from '../raf-close-checks.js';
-import { statusCommand } from '../raf-status.js';
-import { PLAN_LEGACY } from '../plan-config.js';
-import { audit, isNonConformingVerdict, lotWork, planCommits, unreviewedWork } from '../audit.js';
-import { short } from '../check.js';
+import { refuseRedAcceptation, refuseUnevaluatedPlugin } from '../plan/raf-close-checks.js';
+import { statusCommand } from '../plan/raf-status.js';
+import { PLAN_LEGACY } from '../plan/plan-config.js';
+import { audit, isNonConformingVerdict, lotWork, planCommits, unreviewedWork } from '../plan/audit.js';
+import { short } from '../plan/check.js';
 import { isDay } from '../dates.js';
-import { markClosedLot } from '../deliver-close.js';
-import { PLAN_ACTIONS } from '../plan-commit.js';
-import { printUncommittedPlan } from '../plan-uncommitted.js';
+import { markClosedLot } from '../deliver/deliver-close.js';
+import { PLAN_ACTIONS } from '../plan/plan-commit.js';
+import { printUncommittedPlan } from '../plan/plan-uncommitted.js';
 import { resolveCommit } from '../git.js';
-import { loadEntries } from '../news.js';
-import { addLot } from '../cli-add.js';
-import { declaredFor } from '../resources.js';
-import { type Lot, RafError, type Screen, SCREENS, type Status } from '../plan.js';
-import { localHolding } from '../repo-busy.js';
+import { loadEntries } from '../news/news.js';
+import { addLot } from './cli-add.js';
+import { declaredFor } from '../plan/resources.js';
+import { type Lot, RafError, type Screen, SCREENS, type Status } from '../plan/plan.js';
+import { localHolding } from '../repo/repo-busy.js';
 import { type Ctx, knownLot, touchedLot } from './context.js';
 
 /** raf add "titre" : ajoute un lot ou une sous-tâche. */

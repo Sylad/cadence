@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { Plan } from '../src/plan.js';
+import { Plan } from '../src/plan/plan.js';
 import { run } from '../src/cli.js';
 import { cadenceHome } from '../src/registre/registry.js';
 import { tempDir } from './helpers.js';

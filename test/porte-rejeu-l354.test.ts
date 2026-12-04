@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { replayFile, replayRanFile, shellArg } from '../src/porte/workers.js';
-import { readPorteConfig } from '../src/porte-config.js';
+import { readPorteConfig } from '../src/porte/porte-config.js';
 import { tempDir } from './helpers.js';
 
 describe('L354 R4 — avec orchestrate.testReplay, un test rouge de la porte est rejoué seul avant d\'être compté', () => {

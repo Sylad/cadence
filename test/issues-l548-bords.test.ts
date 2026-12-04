@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { issueNumbers } from '../src/issues.js';
+import { issueNumbers } from '../src/lead/issues.js';
 import { gitRepo, tempDir } from './helpers.js';
 
 const lot = (id: string, status: string, title: string, notes = '') => `  - id: ${id}\n    title: ${JSON.stringify(title)}\n    status: ${status}\n    estimate: 1\n${notes ? `    notes:\n      - { date: 2026-11-03, text: ${JSON.stringify(notes)} }\n` : ''}`;

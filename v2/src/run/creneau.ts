@@ -19,7 +19,7 @@ export const suivantCadence: Suivant = (parent) => {
   return { code: r.status, sortie: r.status === 0 || r.status === 1 ? r.stdout : `${r.stderr || r.error?.message || ''}`.trim() };
 };
 
-/** `lead.chain` du cadence.yaml de `parent` (même lecture que src/lead.ts readLeadChain) ; null sans cadence.yaml : pas un dossier de lead. */
+/** `lead.chain` du cadence.yaml de `parent` (même lecture que src/lead/lead.ts readLeadChain) ; null sans cadence.yaml : pas un dossier de lead. */
 export function enchainement(parent: string): 'on' | 'off' | null {
   const f = join(parent, 'cadence.yaml');
   if (!existsSync(f)) return null;

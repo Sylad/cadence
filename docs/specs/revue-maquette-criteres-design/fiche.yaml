@@ -17,7 +17,7 @@ sujet:
     hors_perimetre:
       - "le mode conformité de ux-reviewer et l'étape ux (raf ux) : inchangés, ils ne sont pas la revue de maquette"
       - "le nombre de revues (orchestrate.maquetteReviews, 3 par défaut), le plafond de sessions spec et le schéma du rapport de revue (L230)"
-      - "le calcul de l'indicateur « sessions ux par lot visible » de cadence perf (src/perf.ts) : le lot ne fait que le lire sur la fenêtre suivante"
+      - "le calcul de l'indicateur « sessions ux par lot visible » de cadence perf (src/perf/perf.ts) : le lot ne fait que le lire sur la fenêtre suivante"
       - "l'étape spec back (templates/orchestrate/spec-back.md) : pas d'écran, donc pas de critère d'écran"
       - "toute dépendance au plugin Design d'Anthropic : aucun appel, aucun nom de skill dans les agents ni les gabarits"
 
@@ -141,9 +141,9 @@ regles:
     tests: ["R12 — maquetteReviews absent : plafond 3", "R12 — REVIEW_SCHEMA accepte et refuse les mêmes rapports qu'avant", "R12 — trois revues non conformes : lot rendu « maquette non conforme après 3 revues : »"]
   - id: R13
     cas: [C3]
-    enonce: "La définition de « sessions ux par lot visible » est inchangée (étape ux et review-small d'un petit lot visible, rapportées aux lots visibles rendus de la fenêtre) ; le lot ne touche pas src/perf.ts, et la valeur de départ à comparer est 1,6 (fenêtre du 30-10), la cible 1,2."
+    enonce: "La définition de « sessions ux par lot visible » est inchangée (étape ux et review-small d'un petit lot visible, rapportées aux lots visibles rendus de la fenêtre) ; le lot ne touche pas src/perf/perf.ts, et la valeur de départ à comparer est 1,6 (fenêtre du 30-10), la cible 1,2."
     statut: sourcee
-    source: "src/perf.ts:452-460 (calcul de l'indicateur ux) et src/perf.ts:753 (libellé) ; demande du lot : « mesure : ce chiffre sur la fenêtre suivante »"
+    source: "src/perf/perf.ts:452-460 (calcul de l'indicateur ux) et src/perf/perf.ts:753 (libellé) ; demande du lot : « mesure : ce chiffre sur la fenêtre suivante »"
     tests: ["R13 — cadence perf imprime toujours la ligne « sessions ux par lot visible »", "R13 — deux fenêtres sans lot visible : indicateur sans valeur, comme avant"]
   - id: R14
     cas: [C1]

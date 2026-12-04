@@ -19,8 +19,8 @@ import { arreterGroupe, dansGroupe, dormir, type AvecGroupe } from '../processus
 import { CONSIGNE_FINI, garderRapport, origineRapport, type EtatRapport } from '../rapport.js';
 import { cheminWorktree, HOOKS, OUTILS_DU_LEAD, reglagesRun } from '../socle.js';
 import { briefRegistre, entreeCommitee, lignesEtatsRemis, preparerRegistre, registreAIntegrer, registreOuvert } from '../registre.js';
-import { fichiersNonCommites, nommerFichiers } from '../../../scripts/arbre-non-commite.mjs'; // même lecture que src/repo-held.ts
-import { perimeDuRun, demarrerOuRefuser, refusReponse, type AvecPerimeAuLancement } from '../../../scripts/environnement-run.mjs'; // même lecture que src/verify-gate.ts, au lancement aussi
+import { fichiersNonCommites, nommerFichiers } from '../../../scripts/arbre-non-commite.mjs'; // même lecture que src/repo/repo-held.ts
+import { perimeDuRun, demarrerOuRefuser, refusReponse, type AvecPerimeAuLancement } from '../../../scripts/environnement-run.mjs'; // même lecture que src/verify/verify-gate.ts, au lancement aussi
 import { commandesDeRegeneration, regenerer, retirerRegenerations, TRAILER_REGENERATION } from './regenerer.js';
 import { avecRefusCadence, commandesNommees, interditsDuRun, leverPourCadence } from '../../../scripts/commandes-du-brief.mjs'; // commandes cadence permises
 import { jouerPorte, ligneTestsTouches, quelleSuite } from './porte-run.js'; // la porte jouée, son verdict et sa mesure
@@ -115,7 +115,7 @@ function tenu(e: Etat, o: Opts, corps: () => Etat): Etat {
     rmSync(fichierTenu(e.repo), { force: true }); retirer();
   }
 }
-// Un seul processus joue ou attend un run ; verrou `<run>.verrou` (../verrou.ts), lu aussi par src/quota-tour.ts (mort : l'attente est arrêtée).
+// Un seul processus joue ou attend un run ; verrou `<run>.verrou` (../verrou.ts), lu aussi par src/lead/quota-tour.ts (mort : l'attente est arrêtée).
 export const fichierVerrou = (fichier: string) => fichier.replace(/\.json$/, '.verrou');
 export const occupantRun = (fichier: string) => occupantVivant(fichierVerrou(fichier));
 export const etatVu = (e: Etat): EtatRun => (e.etat === 'en-cours' && !occupantRun(e.fichier) ? 'interrompu' : e.etat); // processus mort (lanceur fermé, kill, PC éteint) ; sur disque, en-cours
@@ -417,7 +417,7 @@ function suite(e: Etat, o: Opts): Etat {
   return fin(e, o, registre);
 }
 
-const revueDuLot = (e: Etat, o: Opts) => (e.lot ? `${spawnSync(process.execPath, [o.raf ?? RAF, 'commits', e.lot, '--revue'], { cwd: e.repo, encoding: 'utf8', timeout: 60_000 }).stdout ?? ''}`.split('\n').filter((l) => l.startsWith('revue conseillée : ')) : []); // la mesure du tour (src/review-advice.ts), par raf sur le dépôt intégré
+const revueDuLot = (e: Etat, o: Opts) => (e.lot ? `${spawnSync(process.execPath, [o.raf ?? RAF, 'commits', e.lot, '--revue'], { cwd: e.repo, encoding: 'utf8', timeout: 60_000 }).stdout ?? ''}`.split('\n').filter((l) => l.startsWith('revue conseillée : ')) : []); // la mesure du tour (src/review/review-advice.ts), par raf sur le dépôt intégré
 /** run.regenerate déclarée (la consigne dit alors de ne pas régénérer) ; une clé mal formée n'est pas lue ici, la régénération la rendra. */
 const aRegenerer = (wt: string) => { try { return commandesDeRegeneration(wt).length > 0; } catch { return false; } };
 /** Les entrées Nouveautés qui citent le lot visible, lues au commit du run ; « manquante » ne bloque pas l'intégration, la fin du run le dit. */

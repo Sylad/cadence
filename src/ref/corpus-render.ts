@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { RafError } from '../plan.js';
+import { RafError } from '../plan/plan.js';
 import type { CasCorpus } from './corpus.js';
 
 /** 816×1056 px CSS = 8,5×11 in ; à 200 dpi, 1700×2200 px : le repère des zones de l'inventaire. */

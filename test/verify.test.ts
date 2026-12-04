@@ -4,9 +4,9 @@ import { closeSync, constants, createReadStream, openSync, readFileSync, writeFi
 import { createServer, type Server } from 'node:http';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { parseDeliverConfig, TIMED_OUT, type CheckDeps } from '../src/deliver.js';
-import { sharedStateDir, appendDelivery } from '../src/state.js';
-import { execGroup, realCheckDeps, replayChecks, resultLine, summaryLine, verifyCommand } from '../src/verify.js';
+import { parseDeliverConfig, TIMED_OUT, type CheckDeps } from '../src/deliver/deliver.js';
+import { sharedStateDir, appendDelivery } from '../src/session/state.js';
+import { execGroup, realCheckDeps, replayChecks, resultLine, summaryLine, verifyCommand } from '../src/verify/verify.js';
 import { commit, gitRepo, isRunning, tempDir } from './helpers.js';
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: 'ignore' });
@@ -139,7 +139,7 @@ describe('vérifications en parallèle, chacune avec le budget entier', () => {
   it('chaque essai reçoit le budget entier, pas une part (ol-companion : 7 vérifications, plus de 1,43 s)', async () => {
     const seven = config(Array.from({ length: 7 }, (_, i) => `    - command: check-${i}\n`).join(''));
     const { deps, execs } = fakeDeps();
-    const { effectLines, MORNING_BUDGET_MS } = await import('../src/verify.js');
+    const { effectLines, MORNING_BUDGET_MS } = await import('../src/verify/verify.js');
     await effectLines(seven, 'abc', deps);
     expect(execs.map((e) => e.timeoutMs)).toEqual(Array(7).fill(MORNING_BUDGET_MS));
     const urls = fakeDeps();
@@ -182,7 +182,7 @@ describe('vérifications en parallèle, chacune avec le budget entier', () => {
   });
 
   it('pour de vrai : trois vérifications en session start tournent EN PARALLÈLE (barrière à trois, pas un chronomètre)', async () => {
-    const { effectLines } = await import('../src/verify.js');
+    const { effectLines } = await import('../src/verify/verify.js');
     // Chaque vérification pose son jeton puis attend les trois : en série, la première attendrait les deux autres sans fin (rouge au budget,
     // ou coupée par le délai du test) ; en parallèle, les trois se libèrent mutuellement. La preuve ne dépend pas de la vitesse de la machine (L686 ;
     // avant : « ~5 s, pas 15 » sous une borne de 12 s, qui sautait sous charge).
@@ -302,7 +302,7 @@ describe('cadence verify (CLI)', () => {
 
 describe('effets du matin (session start)', () => {
   it('vert : une ligne ; rouge : les effets rouges puis le résumé ; borné à 10 s', async () => {
-    const { effectLines } = await import('../src/verify.js');
+    const { effectLines } = await import('../src/verify/verify.js');
     const ok = fakeDeps();
     expect(await effectLines(TWO, 'abcdef1234', ok.deps)).toEqual(['✓ verify : 2/2 vérifications vertes']);
     const red = fakeDeps({ fetch: async (u) => ({ status: u.endsWith('lineup') ? 200 : 500, text: '' }) });
@@ -317,7 +317,7 @@ describe('effets du matin (session start)', () => {
   });
 
   it('rien à dire sans verify (projet à script) ; ne lève jamais', async () => {
-    const { effectLines } = await import('../src/verify.js');
+    const { effectLines } = await import('../src/verify/verify.js');
     const cfg = parseDeliverConfig('deliver:\n  script: ./livrer.sh\n', 'cadence.yaml');
     expect(await effectLines(cfg, 'abc', fakeDeps().deps)).toEqual([]);
     const boom = fakeDeps({ fetch: async () => { throw new Error('ENETUNREACH'); } });
@@ -422,7 +422,7 @@ describe('realCheckDeps.exec : vérifications en groupe détaché (verify, sessi
     const script = join(tmp, 'probe.ts');
     writeFileSync(
       script,
-      `import { realCheckDeps } from ${JSON.stringify(join(process.cwd(), 'src/verify.ts'))};\n` +
+      `import { realCheckDeps } from ${JSON.stringify(join(process.cwd(), 'src/verify/verify.ts'))};\n` +
         `const quiet = process.argv[2] === 'quiet';\n` +
         `process.exitCode = await realCheckDeps(${JSON.stringify(tmp)}, { quiet }).exec('echo BRUIT-SOUS-PROCESSUS; echo BRUIT-ERR >&2', {}, 5000);\n`,
     );
@@ -443,7 +443,7 @@ describe('realCheckDeps.exec : vérifications en groupe détaché (verify, sessi
       const script = join(tmp, 'probe.ts');
       writeFileSync(
         script,
-        `import { realCheckDeps } from ${JSON.stringify(join(process.cwd(), 'src/verify.ts'))};\n` +
+        `import { realCheckDeps } from ${JSON.stringify(join(process.cwd(), 'src/verify/verify.ts'))};\n` +
           `process.exitCode = await realCheckDeps(${JSON.stringify(tmp)}, { quiet: true }).exec("exec 3>'${fifo}'; echo $$ >&3; exec sleep 30", {}, 60_000);\n`,
       );
       const reader = createReadStream(fifo, 'utf8');

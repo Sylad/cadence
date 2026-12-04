@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, w
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { Tokens } from '../session-claude/result.js';
-import { escapeRe } from '../plan-ids.js';
+import { escapeRe } from '../plan/plan-ids.js';
 import { holderAlive } from '../porte/lock.js';
 
 /**
@@ -60,7 +60,10 @@ export function releaseHold(home: string, label: string): boolean {
 /** Une session échue reste lisible (et signalée en ⚠) jusqu'à son `release` ou, oubliée, ce délai après son échéance. */
 const EXPIRED_HOLD_KEEP_MS = 24 * 3600_000;
 
-/** Lit les sessions du lead : celles dont l'échéance n'est pas passée à `now`, et celles échues depuis moins de 24 h ; le reste, et les fichiers illisibles, sont écartés au passage. */
+/**
+ * Lit les sessions du lead : celles dont l'échéance n'est pas passée à `now`, et celles échues depuis moins de 24 h ;
+ * le reste, et les fichiers illisibles, sont écartés au passage.
+ */
 function scanHolds(home: string, now: Date): { live: LeadHold[]; expired: LeadHold[] } {
   let names: string[];
   try {
@@ -140,7 +143,10 @@ function readRun(file: string): { alive: boolean; run: LiveRun | null } {
   }
 }
 
-/** Les runs de `cadence run` qui tiennent une session en ce moment ; une inscription dont le verrou n'a plus de porteur vivant (run tué, PC éteint) est écartée au passage. */
+/**
+ * Les runs de `cadence run` qui tiennent une session en ce moment ; une inscription dont le verrou n'a plus de porteur
+ * vivant (run tué, PC éteint) est écartée au passage.
+ */
 export function liveRuns(home: string): LiveRun[] {
   let names: string[];
   try {

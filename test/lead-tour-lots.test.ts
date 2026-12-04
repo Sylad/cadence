@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readPlanConfig } from '../src/plan-config.js';
-import { leadTour, tourRow } from '../src/lead.js';
+import { readPlanConfig } from '../src/plan/plan-config.js';
+import { leadTour, tourRow } from '../src/lead/lead.js';
 import { gitRepo } from './helpers.js';
 
 /** Un lot natif écrit à la main : id, statut, puis le reste du YAML du lot (after, tasks, every…). */

@@ -26,7 +26,10 @@ function registered(repo: string): Map<string, string | null> {
   return out;
 }
 
-/** Les dossiers et fichiers ignorés du dépôt vivant les plus hauts, hors `.cadence` et sorties de build : ce que les worktrees relient et que `verify --gate` copie. */
+/**
+ * Les dossiers et fichiers ignorés du dépôt vivant les plus hauts, hors `.cadence` et sorties de build : ce que les
+ * worktrees relient et que `verify --gate` copie.
+ */
 export function ignoredDeps(repo: string): string[] {
   return git(repo, 'ls-files', '--others', '--ignored', '--exclude-standard', '--directory').split('\n').map((f) => f.replace(/\/$/, '')).filter((f) => f && !f.startsWith('.cadence') && !f.split('/').some((p) => OUTPUT_DIRS.has(p)));
 }
@@ -38,12 +41,14 @@ export function ignoredDeps(repo: string): string[] {
 export const isCopiedDep = (name: string): boolean => ['node_modules', '.venv'].includes(basename(name));
 
 /**
- * Copie dans le worktree `dir` ces dépendances du dépôt vivant, au lieu de les y relier : un outil qui refuse de charger un `node_modules` lié depuis
- * un autre arbre (Astro : « Could not load … ») les trouve chez lui. Asynchrone : une copie synchrone de plusieurs centaines de Mo figerait la boucle
- * d'événements, et le Ctrl-C reçu pendant ce temps n'aurait aucun effet. Un dossier qui est lui-même un lien est copié par son contenu (copier le lien ne
- * copierait rien). Les liens relatifs du dossier qui restent dans le dépôt (espaces de travail) sont copiés tels quels : ils pointent dans la copie. Ceux qui en
- * sortent (`file:../voisin`, `link:`) pointeraient dans le vide depuis `dir` : ils sont refaits vers leur cible vivante. Rend les chemins copiés ;
- * un chemin dont le parent n'existe pas dans le worktree est passé.
+ * Copie dans le worktree `dir` ces dépendances du dépôt vivant, au lieu de les y relier : un outil qui refuse de
+ * charger un `node_modules` lié depuis un autre arbre (Astro : « Could not load … ») les trouve chez lui. Asynchrone :
+ * une copie synchrone de plusieurs centaines de Mo figerait la boucle d'événements, et le Ctrl-C reçu pendant ce temps
+ * n'aurait aucun effet. Un dossier qui est lui-même un lien est copié par son contenu (copier le lien ne copierait
+ * rien). Les liens relatifs du dossier qui restent dans le dépôt (espaces de travail) sont copiés tels quels : ils
+ * pointent dans la copie. Ceux qui en sortent (`file:../voisin`, `link:`) pointeraient dans le vide depuis `dir` : ils
+ * sont refaits vers leur cible vivante. Rend les chemins copiés ; un chemin dont le parent n'existe pas dans le
+ * worktree est passé.
  */
 export async function copyDeps(repo: string, dir: string, names: readonly string[]): Promise<string[]> {
   const copied: string[] = [];

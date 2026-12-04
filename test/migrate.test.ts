@@ -3,7 +3,7 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync, symlinkSync, 
 import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { run } from '../src/cli.js';
-import { planMigration } from '../src/migrate.js';
+import { planMigration } from '../src/migrate/migrate.js';
 import { gitRepo, tempDir } from './helpers.js';
 
 const PLAN = 'project: demo\nprefix: L\nlots:\n  - { id: L1, title: Un lot, status: todo }\n';

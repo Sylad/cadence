@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
-import { hypothesesOf } from '../src/audit.js';
+import { hypothesesOf } from '../src/plan/audit.js';
 import { run } from '../src/cli.js';
 import * as accept from '../src/acceptation/accept.js';
 import { gitRepo } from './helpers.js';

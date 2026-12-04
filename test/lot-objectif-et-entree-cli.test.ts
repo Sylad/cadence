@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { lotSlug } from './etat-de-vague.js';
 
-import { Plan } from '../src/plan.js';
+import { Plan } from '../src/plan/plan.js';
 import { git } from './session-harness.js';
 import { removeDryRunBriefs, tempDir } from './helpers.js';
 

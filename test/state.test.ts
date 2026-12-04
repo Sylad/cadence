@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { headSha, onRemote, repoStatus } from '../src/git.js';
-import { appendDelivery, clearNext, lastDelivery, lockAlive, lockPath, pidAlive, readLock, readNext, releaseLock, removeStaleFile, removeStaleLock, sharedStateDir, stateDir, writeLock, writeNext } from '../src/state.js';
+import { appendDelivery, clearNext, lastDelivery, lockAlive, lockPath, pidAlive, readLock, readNext, releaseLock, removeStaleFile, removeStaleLock, sharedStateDir, stateDir, writeLock, writeNext } from '../src/session/state.js';
 import { commit, gitRepo, tempDir } from './helpers.js';
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: 'ignore' });

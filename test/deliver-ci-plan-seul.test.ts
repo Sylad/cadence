@@ -3,10 +3,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as gitModule from '../src/git.js';
-import { deliver, parseDeliverConfig, type DeliverDeps, type GhRun } from '../src/deliver.js';
+import { deliver, parseDeliverConfig, type DeliverDeps, type GhRun } from '../src/deliver/deliver.js';
 import { headSha } from '../src/git.js';
-import { Plan } from '../src/plan.js';
-import { appendDelivery, lastDelivery, sharedStateDir as stateDir } from '../src/state.js';
+import { Plan } from '../src/plan/plan.js';
+import { appendDelivery, lastDelivery, sharedStateDir as stateDir } from '../src/session/state.js';
 import { cleanupTempDirs, commit, gitRepo, tempDir } from './helpers.js';
 import { ctx as bancCtx, fakeDeps as banc, livre, planCommit, sourceCommit, type Harness } from './deliver-ci-plan-seul-banc.js';
 

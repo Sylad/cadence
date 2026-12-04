@@ -1,6 +1,6 @@
 import { accessSync, constants, statSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import { RafError } from '../plan.js';
+import { RafError } from '../plan/plan.js';
 
 interface ToolSpec {
   /** Nom affiché ; la commande est cherchée sous chacun des `commands` (ImageMagick 7 : magick, 6 : convert). */

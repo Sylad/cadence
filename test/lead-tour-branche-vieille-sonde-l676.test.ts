@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { VagueSurDisque } from './vague-sur-disque.js';
-import { tourRow, tourStaleBranchLines } from '../src/lead.js';
+import { tourRow, tourStaleBranchLines } from '../src/lead/lead.js';
 import { gitRepo, tempDir } from './helpers.js';
 
 // Sonde L676 : la forme réelle des données (branche git de cadence réelle, lue par le tour), pas une fixture bâtie pour le code.

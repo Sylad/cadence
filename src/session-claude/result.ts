@@ -1,4 +1,4 @@
-import { RafError } from '../plan.js';
+import { RafError } from '../plan/plan.js';
 
 /** Les quatre compteurs d'une session. Le budget compte `counted` : entrée + écriture de cache + sortie. */
 export interface Tokens {

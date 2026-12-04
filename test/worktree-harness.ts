@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Plan } from '../src/plan.js';
+import { Plan } from '../src/plan/plan.js';
 import { git } from './session-harness.js';
 import { tempDir } from './helpers.js';
 

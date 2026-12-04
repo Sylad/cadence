@@ -4,11 +4,11 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSy
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { run } from '../src/cli.js';
-import { planLoader } from '../src/plan-config.js';
-import { readPerfConfig, readPerfSettings } from '../src/perf-config.js';
-import { stepEuros } from '../src/cost.js';
-import { measure, readCache, type Classification } from '../src/corrections.js';
-import { computePerf, isQaDefectNote, perfWindows, readPlans } from '../src/perf.js';
+import { planLoader } from '../src/plan/plan-config.js';
+import { readPerfConfig, readPerfSettings } from '../src/perf/perf-config.js';
+import { stepEuros } from '../src/cost/cost.js';
+import { measure, readCache, type Classification } from '../src/corrections/corrections.js';
+import { computePerf, isQaDefectNote, perfWindows, readPlans } from '../src/perf/perf.js';
 import { tempDir } from './helpers.js';
 import { writeJournal, writeWave, type PStep } from './perf-helpers.js';
 import { journauxDeVague, runVague, runsDeVague } from './journaux-de-vague.js';

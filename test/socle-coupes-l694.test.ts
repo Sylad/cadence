@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { estimateRollout, readRollout, rolloutPrice } from '../src/cost-estimate.js';
+import { estimateRollout, readRollout, rolloutPrice } from '../src/cost/cost-estimate.js';
 
 // L694 — les gains des coupes du socle (docs/mesures/socle-session-2026-11-11.md) sont ceux que donne cadence cost : socle médian moins les jetons de la coupe.
 const FIXTURES = join(import.meta.dirname, 'fixtures', 'socle-2026-11-11');

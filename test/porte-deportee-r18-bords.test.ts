@@ -2,10 +2,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import { readPorteConfig } from '../src/porte-config.js';
-import { readVerifyConfig } from '../src/verify-config.js';
-import { lockfileFingerprint } from '../src/remote-gate.js';
-import { verifyGate } from '../src/verify-gate.js';
+import { readPorteConfig } from '../src/porte/porte-config.js';
+import { readVerifyConfig } from '../src/verify/verify-config.js';
+import { lockfileFingerprint } from '../src/porte/remote-gate.js';
+import { verifyGate } from '../src/verify/verify-gate.js';
 import { fakeRemote } from './fake-ssh.js';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 

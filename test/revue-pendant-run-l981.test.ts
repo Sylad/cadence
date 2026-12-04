@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { HELD_DIR, readPending } from '../src/repo-held.js';
+import { HELD_DIR, readPending } from '../src/repo/repo-held.js';
 import { processStart } from '../src/proc.js';
 import { gitRepo, tempDir } from './helpers.js';
 

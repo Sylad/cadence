@@ -3,8 +3,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { readPlanConfig } from '../src/plan-config.js';
-import { failureMessage } from '../src/plan-onwrite.js';
+import { readPlanConfig } from '../src/plan/plan-config.js';
+import { failureMessage } from '../src/plan/plan-onwrite.js';
 import { gitRepo, tempDir, NO_BACKGROUND_GIT } from './helpers.js';
 
 // Sondes L471 — plan.onWrite.onFailure : bords de la lecture, du message et de la restauration en `warn`.

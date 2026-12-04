@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { RafError } from '../src/plan.js';
-import { coversFile, hasPaths, normalizePath, readResources } from '../src/resources.js';
+import { RafError } from '../src/plan/plan.js';
+import { coversFile, hasPaths, normalizePath, readResources } from '../src/plan/resources.js';
 import { gitRepo, tempDir } from './helpers.js';
 
 // L558 — ressources par chemins (docs/specs/ressources-par-chemins/fiche.yaml) : lecture de `resources:` en table, normalisation et validation des chemins, messages de A1.

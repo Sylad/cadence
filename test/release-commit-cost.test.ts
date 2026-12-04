@@ -11,7 +11,7 @@ vi.mock('../src/git.js', async (importOriginal) => {
 });
 
 import { fileAt } from '../src/git.js';
-import { isReleaseOnly } from '../src/audit.js';
+import { isReleaseOnly } from '../src/plan/audit.js';
 
 function commitFiles(dir: string, files: Record<string, string>): string {
   for (const [f, text] of Object.entries(files)) {

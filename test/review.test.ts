@@ -4,8 +4,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { Plan } from '../src/plan.js';
-import { schedule } from '../src/schedule.js';
+import { Plan } from '../src/plan/plan.js';
+import { schedule } from '../src/plan/schedule.js';
 import { commit, gitRepo, tempDir } from './helpers.js';
 
 function raf(dir: string, argv: string[], env: Record<string, string> = { RAF_TODAY: '2026-09-28' }) {

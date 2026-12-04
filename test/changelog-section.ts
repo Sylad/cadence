@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { changelogWithFragments, FRAGMENTS_DIR } from '../src/changelog-fragments.js';
+import { changelogWithFragments, FRAGMENTS_DIR } from '../src/news/changelog-fragments.js';
 
 /**
  * Le CHANGELOG du dépôt tel que la prochaine release le publierait (L679) : les fragments de `changelog.d/` assemblés sous `[Unreleased]`.

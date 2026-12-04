@@ -3,12 +3,12 @@ import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { run } from '../src/cli.js';
-import { readNewsConfig } from '../src/news-config.js';
-import { readPorteConfig } from '../src/porte-config.js';
-import { readPlanConfig } from '../src/plan-config.js';
-import { readSessionConfig } from '../src/session-config.js';
-import { parseDeliverConfig } from '../src/deliver.js';
-import { Plan } from '../src/plan.js';
+import { readNewsConfig } from '../src/news/news-config.js';
+import { readPorteConfig } from '../src/porte/porte-config.js';
+import { readPlanConfig } from '../src/plan/plan-config.js';
+import { readSessionConfig } from '../src/session/session-config.js';
+import { parseDeliverConfig } from '../src/deliver/deliver.js';
+import { Plan } from '../src/plan/plan.js';
 import { commit, gitRepo, tempDir } from './helpers.js';
 
 const CONFIG = `plan:

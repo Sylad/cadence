@@ -64,14 +64,14 @@ describe('L602 — où une porte se déclare', () => {
   })
 
   it('L602 — chaque clé citée par le tableau est lue par le code', () => {
-    const cfg = read('src/docs-config.ts') // L608 : la clé docs: est lue par son module
-    const plan = read('src/plan.ts')
+    const cfg = read('src/docsync/docs-config.ts') // L608 : la clé docs: est lue par son module
+    const plan = read('src/plan/plan.ts')
     for (const r of gates()) {
       const key = r[1].match(/`([^`]+)`/)![1]
       if (key.startsWith('porte.')) expect(PORTE_KEYS, key).toContain(key.slice('porte.'.length))
-      else if (key === 'bounds') expect(read('src/bounds.ts')).toContain("readYamlKey(file, 'bounds')")
+      else if (key === 'bounds') expect(read('src/hook/bounds.ts')).toContain("readYamlKey(file, 'bounds')")
       else if (key === 'evals') expect(read('src/lot-evals.ts')).toContain("readYamlKey(file, 'evals')")
-      else if (key === 'analyse') expect(read('src/config-set.ts')).toContain("readYamlKey(file, 'analyse')")
+      else if (key === 'analyse') expect(read('src/config/config-set.ts')).toContain("readYamlKey(file, 'analyse')")
       else if (key === 'docs.sync') expect(cfg).toContain("const DOCS_KEYS = ['sync'")
       else expect(plan, key).toContain(`get ${key}()`)
     }
@@ -87,7 +87,7 @@ describe('L602 — où une porte se déclare', () => {
     const sec = page().slice(page().indexOf(GATES_TITLE))
     expect(sec).toContain('porte.gate.host')
     expect(sec).toContain('verify.inPlace')
-    expect(read('src/verify-config.ts')).toContain("k !== 'inPlace'") // L608 : verify: lue par son module
+    expect(read('src/verify/verify-config.ts')).toContain("k !== 'inPlace'") // L608 : verify: lue par son module
   })
 })
 

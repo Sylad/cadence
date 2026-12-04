@@ -3,8 +3,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { REPO_LOCK } from '../src/porte/lock.js';
-import { sharedStateDir } from '../src/state.js';
-import { localHolding } from '../src/repo-busy.js';
+import { sharedStateDir } from '../src/session/state.js';
+import { localHolding } from '../src/repo/repo-busy.js';
 import { gitRepo, tempDir } from './helpers.js';
 
 // L525 (bords) — le refus d'une tâche locale doit être le même partout où le verrou du dépôt est lu.

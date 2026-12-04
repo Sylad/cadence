@@ -4,11 +4,11 @@ import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { COMMAND_TABLES, run } from '../src/cli.js';
 import { writesPlan } from '../src/cli/attente-commands.js';
-import { HELD_DIR, holdRepo, readPending } from '../src/repo-held.js';
+import { HELD_DIR, holdRepo, readPending } from '../src/repo/repo-held.js';
 import { processStart } from '../src/proc.js';
 import { activeLock, REPO_LOCK } from '../src/porte/lock.js';
-import { sharedStateDir } from '../src/state.js';
-import { PLAN_LEGACY } from '../src/plan-config.js';
+import { sharedStateDir } from '../src/session/state.js';
+import { PLAN_LEGACY } from '../src/plan/plan-config.js';
 import { gitRepo, tempDir } from './helpers.js';
 
 // L948 : le 29-11 à 11 h 33, 34 raf drop du tri D-48 ont été écrits et commités sur main pendant le run de L943, alors que raf add et raf demande

@@ -3,7 +3,7 @@ sujet:
   titre: "Auto-contrôle avant revue dans les briefs implement et fix"
   lot: L222
   perimetre:
-    modules: [templates/orchestrate/implement.md, templates/orchestrate/fix.md, src/orchestrate/briefs.ts, src/corrections.ts, src/cli.ts, README.md, CHANGELOG.md, docs/mesures]
+    modules: [templates/orchestrate/implement.md, templates/orchestrate/fix.md, src/orchestrate/briefs.ts, src/corrections/corrections.ts, src/cli.ts, README.md, CHANGELOG.md, docs/mesures]
     endpoints: []
     jobs: []
     hors_perimetre:

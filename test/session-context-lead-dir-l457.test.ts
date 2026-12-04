@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { run } from '../src/cli.js'
-import { findLeadDir } from '../src/lead.js'
+import { findLeadDir } from '../src/lead/lead.js'
 import { tempDir } from './helpers.js'
 
 const NOW = '2026-10-30T18:30:00'

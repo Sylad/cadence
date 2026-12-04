@@ -1,6 +1,7 @@
 // L1034, 2e passe : la doc publiée ne décrit plus une note que plus rien n'écrit (publishedFragmentNote, retirée avec son test R5),
 // et le bilan §8 de l'étude donne les chiffres de la ligne de base livrée (après la régénération 34c35fea), pas ceux de c677ea82.
 import { describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -29,7 +30,8 @@ describe('L1034 — docs/releasing.md, fragment publié pendant une suite de rev
 
 describe('L1034 — docs/etudes/nettoyage-L1029.md §8, chiffres de la base livrée', () => {
   const s8 = section(read('docs/etudes/nettoyage-L1029.md'), '## 8.', '**Retirés avec leurs tests');
-  const baseline = JSON.parse(read('qualite-baseline.json')) as Record<string, number>;
+  // La base telle que L1034 l'a livrée (34c35fea) : un lot suivant qui la migre (fichiers déplacés) ne change pas ce bilan.
+  const baseline = JSON.parse(execFileSync('git', ['show', '34c35fea7:qualite-baseline.json'], { cwd: root, encoding: 'utf8' })) as Record<string, number>;
   const keys = Object.keys(baseline);
   const files = new Set(keys.map((k) => k.split('|')[1])).size;
   const dead = keys.filter((k) => /\|(@typescript-eslint\/no-unused-vars|sonarjs\/no-unused-vars|sonarjs\/unused-import|sonarjs\/no-dead-store)$/.test(k))

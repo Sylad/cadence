@@ -1,7 +1,7 @@
 // La clé `run.regenerate` de cadence.yaml : les commandes de régénération que `cadence run` joue avant sa porte, déclarées par le
 // projet, jamais devinées d'un nom de script (`scripts.news` du package.json racine manque aux dépôts qui déclarent `news` dans frontend/,
 // et un projet dont `news` fait autre chose le verrait joué). Lue avec le même code par cadence run
-// (v2/src/run/regenerer.ts) et par la validation de cadence.yaml (src/config-set.ts, validateConfig) : un fichier que l'une accepte, l'autre l'accepte.
+// (v2/src/run/regenerer.ts) et par la validation de cadence.yaml (src/config/config-set.ts, validateConfig) : un fichier que l'une accepte, l'autre l'accepte.
 // JavaScript sans dépendance, comme scripts/references.mjs : src et v2 l'importent hors de leur rootDir. Il lit la valeur déjà analysée (pas de yaml ici).
 import { totalmem } from 'node:os'; // le défaut de run.memoryMax suit la mémoire de la machine
 
@@ -73,7 +73,10 @@ function sessionRun(s) {
     keepAgents: noms(s, 'keepAgents'), keepSkills: noms(s, 'keepSkills'), keepMcpServers: noms(s, 'keepMcpServers') };
 }
 
-/** `valeur` : ce que le YAML donne sous `run:`. Rend les options de `run.session`, leurs défauts sans la clé ; une forme mal formée lève une Error `fichier : …`. */
+/**
+ * `valeur` : ce que le YAML donne sous `run:`. Rend les options de `run.session`, leurs défauts sans la clé ; une forme
+ * mal formée lève une Error `fichier : …`.
+ */
 export function lireSessionRun(valeur, fichier) {
   try {
     if (valeur != null && !estObjet(valeur)) throw new Error(`run doit être un objet ${FORME}`);
@@ -103,7 +106,10 @@ function unionRun(u) {
   return u.map((v, i) => motifUnion(v, `run.union[${i}]`));
 }
 
-/** `valeur` : ce que le YAML donne sous `run:`. Rend FICHIERS_UNION puis les motifs de `run.union`, sans doublon ; une forme mal formée lève une Error `fichier : …`. */
+/**
+ * `valeur` : ce que le YAML donne sous `run:`. Rend FICHIERS_UNION puis les motifs de `run.union`, sans doublon ; une
+ * forme mal formée lève une Error `fichier : …`.
+ */
 export function lireUnion(valeur, fichier) {
   try {
     if (valeur != null && !estObjet(valeur)) throw new Error(`run doit être un objet ${FORME}`);
@@ -113,9 +119,10 @@ export function lireUnion(valeur, fichier) {
   }
 }
 
-// Au-delà de ce coût cumulé par lot (tous ses runs, en dollars de Claude Code), cadence run n'escalade
-// plus vers Fable. Raison : 21 runs escaladés = 26 % de la dépense pour 8 % des runs ; un seul lot a coûté 286 $ en 7 runs. Défaut 40 $ : un lot coûte
-// 1,5 à 5 $ en médiane (docs/etudes/2026-11-25-temps-lot-prod-et-tests.md), le plafond n'arrête que ceux qui ont déjà coûté dix fois plus. `false` : aucun plafond.
+// Au-delà de ce coût cumulé par lot (tous ses runs, en dollars de Claude Code), cadence run n'escalade plus vers Fable.
+// Raison : 21 runs escaladés = 26 % de la dépense pour 8 % des runs ; un seul lot a coûté 286 $ en 7 runs. Défaut 40 $
+// : un lot coûte 1,5 à 5 $ en médiane (docs/etudes/2026-11-25-temps-lot-prod-et-tests.md), le plafond n'arrête que ceux
+// qui ont déjà coûté dix fois plus. `false` : aucun plafond.
 export const PLAFOND_ESCALADE_DEFAUT = 40;
 function plafondRun(v) {
   if (v == null) return PLAFOND_ESCALADE_DEFAUT;
@@ -124,8 +131,10 @@ function plafondRun(v) {
   return v;
 }
 
-/** `valeur` : ce que le YAML donne sous `run:`. Rend le plafond de coût d'un lot avant l'escalade vers Fable, en dollars (défaut sans la clé), null pour `false` ;
- * une forme mal formée lève une Error `fichier : …`. */
+/**
+ * `valeur` : ce que le YAML donne sous `run:`. Rend le plafond de coût d'un lot avant l'escalade vers Fable, en dollars
+ * (défaut sans la clé), null pour `false` ; une forme mal formée lève une Error `fichier : …`.
+ */
 export function lirePlafondEscalade(valeur, fichier) {
   try {
     if (valeur != null && !estObjet(valeur)) throw new Error(`run doit être un objet ${FORME}`);

@@ -11,7 +11,7 @@ sujet:
     endpoints: []
     jobs: []
     hors_perimetre:
-      - "src/corrections.ts, la commande cadence corrections et cadence perf, les caches corrections.json et corrections-sous-causes.json : utilisés tels quels, formats et sorties inchangés (L447 R9)"
+      - "src/corrections/corrections.ts, la commande cadence corrections et cadence perf, les caches corrections.json et corrections-sous-causes.json : utilisés tels quels, formats et sorties inchangés (L447 R9)"
       - "le brief fix, le brief spec-back, la revue, la sonde de cas limites (L497) et la porte locale (src/testgate.ts) : un seul maillon reçoit un mécanisme"
       - "le bloc « Limits and rules, before the walkthrough » et son marqueur [L447] : ils restent tels quels (un seul [L447] dans implement.md, tests L447 R8 et L523 R12)"
       - "la mesure sur les fenêtres suivantes : le protocole est écrit, les lignes « après » sont remplies par un lot de mesure ultérieur"

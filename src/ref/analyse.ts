@@ -2,7 +2,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PACKAGE_ROOT } from '../session-claude/snapshot.js';
 import type { AgentDef, ClaudeFn, Model } from '../session-claude/launch.js';
-import { RafError } from '../plan.js';
+import { RafError } from '../plan/plan.js';
 import { add, type AddOptions } from './add.js';
 import { checkInventaire, readInventaire } from './check.js';
 import { assembler, parseSeuil, precedentDe, reconcilier, reprendreIds, type Reconciliation } from './diff.js';
@@ -91,7 +91,10 @@ interface Contexte {
 }
 type Lue = { kind: 'ok'; lecture: Obj; file: string; usage: { tokens: number; modele: Model; session: string }; questions: string[] } | { kind: 'quota'; message: string } | { kind: 'refus'; problems: string[] };
 
-/** Une lecture : une session neuve de `reference-analyst` qui écrit `lectures/<nom>.json`, relue par le programme (ref check, genre, document) ; les jetons de la session y sont posés dans `usage`. */
+/**
+ * Une lecture : une session neuve de `reference-analyst` qui écrit `lectures/<nom>.json`, relue par le programme (ref
+ * check, genre, document) ; les jetons de la session y sont posés dans `usage`.
+ */
 async function lireUne(c: Contexte, nom: Nom, model: Model): Promise<Lue> {
   const file = join(c.docDir, 'lectures', `${nom}.json`);
   rmSync(file, { force: true }); // une lecture d'un passage précédent ne passe jamais pour celle de celui-ci
@@ -154,10 +157,13 @@ function garderExclusions(docDir: string, now: Date, out: (line: string) => void
 }
 
 /**
- * `cadence ref analyse` : la chaîne — add, puis UNE lecture (une session de l'agent `reference-analyst`, `lectures/a.json`) ; avec `--double`, deux lectures
- * indépendantes (A et B, modèles possiblement différents), `ref diff` (réconciliation par le programme), le troisième regard sur ce qu'une seule lecture
- * porte, l'inventaire écrit avec les jetons posés dans `usage` (la double lecture n'a pas montré de gain : c'est une option, pas le défaut). Rend le code de sortie : 0 fait, 1 lecture refusée ou trop d'éléments non
- * appariés ou aucun élément gardé par le troisième regard, 3 quota ; une session en échec ou un refus d'entrée (modèle, plafond, aucune page) lève une `RafError` (code 2).
+ * `cadence ref analyse` : la chaîne — add, puis UNE lecture (une session de l'agent `reference-analyst`,
+ * `lectures/a.json`) ; avec `--double`, deux lectures indépendantes (A et B, modèles possiblement différents),
+ * `ref diff` (réconciliation par le programme), le troisième regard sur ce qu'une seule lecture porte, l'inventaire
+ * écrit avec les jetons posés dans `usage` (la double lecture n'a pas montré de gain : c'est une option, pas le
+ * défaut). Rend le code de sortie : 0 fait, 1 lecture refusée ou trop d'éléments non appariés ou aucun élément gardé
+ * par le troisième regard, 3 quota ; une session en échec ou un refus d'entrée (modèle, plafond, aucune page) lève une
+ * `RafError` (code 2).
  */
 export async function analyse(o: AnalyseOptions): Promise<number> {
   const model = (o.model ?? 'sonnet') as Model;
@@ -240,7 +246,8 @@ export async function analyse(o: AnalyseOptions): Promise<number> {
   }
   const inv = assembler(la.lecture, lb.lecture, rec, regard !== undefined, precedent);
   if (inv.elements.length === 0) {
-    // tout ce que les lectures portent n'était porté que par une seule d'entre elles et le troisième regard l'a écarté : rien à écrire, ce n'est pas un défaut de cadence
+    // tout ce que les lectures portent n'était porté que par une seule d'entre elles et le troisième regard l'a écarté
+    // : rien à écrire, ce n'est pas un défaut de cadence
     o.out(`${slug} : double lecture (A ${model}, B ${modelB}) — ${pagesLues(pages.length)} (plafond d'une lecture : ${LECTURE_PAGES_MAX})`);
     o.out(`réconciliation : ${compteRec}`);
     o.out(`le troisième regard a écarté tous les éléments : aucun inventaire — question au lead (les lectures restent dans ${join(docDir, 'lectures')}, \`cadence ref diff\` les compare)`);

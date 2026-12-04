@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readPorteConfig, type PorteConfig } from '../porte-config.js';
+import { readPorteConfig, type PorteConfig } from './porte-config.js';
 
 /** Un projet sans `porte.test` : `probable` est la commande que ses fichiers laissent deviner, ou null. */
 export interface NoTestGate {
@@ -27,7 +27,10 @@ function probableTestCommand(repo: string): string | null {
   return null;
 }
 
-/** Le projet n'a pas de `porte.test` : ce qu'on en dit, ou null quand il en a un. Un cadence.yaml illisible ne se signale pas ici (il a déjà sa propre erreur). */
+/**
+ * Le projet n'a pas de `porte.test` : ce qu'on en dit, ou null quand il en a un. Un cadence.yaml illisible ne se
+ * signale pas ici (il a déjà sa propre erreur).
+ */
 export function noTestGate(repo: string): NoTestGate | null {
   let test: PorteConfig['test'];
   try {

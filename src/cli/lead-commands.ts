@@ -3,25 +3,25 @@ import { existsSync } from 'node:fs';
 import { basename, join, relative, resolve, sep } from 'node:path';
 import { type Day } from '../dates.js';
 import { gitRoot } from '../git.js';
-import { RafError } from '../plan.js';
-import { issueLines } from '../issues.js';
-import { configSet } from '../config-set.js';
-import { movePriority } from '../priority.js';
-import { findProjects, isProject, leadTour, leadTourEntries, readDepth, tourCiLines, tourFreeLines, tourLine, tourNoTestLines, tourSettingsLines, tourStaleBranchLines, tourUnpublishedLines, tourWorktreeLines } from '../lead.js';
-import { tourMemoryLines } from '../memory-index.js';
-import { localOverdueLines } from '../local-task.js';
+import { RafError } from '../plan/plan.js';
+import { issueLines } from '../lead/issues.js';
+import { configSet } from '../config/config-set.js';
+import { movePriority } from '../lead/priority.js';
+import { findProjects, isProject, leadTour, leadTourEntries, readDepth, tourCiLines, tourFreeLines, tourLine, tourNoTestLines, tourSettingsLines, tourStaleBranchLines, tourUnpublishedLines, tourWorktreeLines } from '../lead/lead.js';
+import { tourMemoryLines } from '../session/memory-index.js';
+import { localOverdueLines } from '../repo/local-task.js';
 import { longDuration } from '../duree.js';
 import { readLeadCap, writeLeadCap } from '../registre/plafond-lead.js';
 import { addHold, cadenceHome, liveRuns, releaseHold, runNamedBy } from '../registre/registry.js';
-import { perfHeader } from '../perf.js';
-import { tourInspectLines } from '../inspect-read.js';
-import { tourQuotaLines } from '../quota-tour.js';
-import { tourBancLines } from '../bench-tour.js';
+import { perfHeader } from '../perf/perf.js';
+import { tourInspectLines } from '../inspect/inspect-read.js';
+import { tourQuotaLines } from '../lead/quota-tour.js';
+import { tourBancLines } from '../lead/bench-tour.js';
 import { serviceVersionLines } from '../service-version.js';
-import { tourReviewLines } from '../review-advice.js';
-import { readPerf } from '../perf-read.js';
-import { suivant, suivantLine, suivantLines } from '../suivant.js';
-import { disponibilite, machineLines, raisonAttente } from '../lancement.js';
+import { tourReviewLines } from '../review/review-advice.js';
+import { readPerf } from '../perf/perf-read.js';
+import { suivant, suivantLine, suivantLines } from '../lead/suivant.js';
+import { disponibilite, machineLines, raisonAttente } from '../lead/lancement.js';
 import { type EarlyCtx, type Io } from './context.js';
 import { expiredHoldLines, shownCap, slotsLine } from '../registre/status.js';
 
@@ -47,7 +47,10 @@ function tourIssueLines(parent: string, depth: number | undefined, env: NodeJS.P
   return tourDirs(parent, depth).flatMap((d) => issueLines(d, d === parent ? basename(d) : relative(parent, d).split(sep).join('/'), env));
 }
 
-/** Durée par défaut (minutes) d'une session du lead inscrite par `lead hold` : de quoi finir un correctif ou une revue, pas de quoi oublier la réservation toute la journée. */
+/**
+ * Durée par défaut (minutes) d'une session du lead inscrite par `lead hold` : de quoi finir un correctif ou une revue,
+ * pas de quoi oublier la réservation toute la journée.
+ */
 const HOLD_TTL_MINUTES = 60;
 
 /** Longueur maximale de l'étiquette encodée : un nom de fichier tient en 255 octets, `.json.tmp` en prend 9. */
@@ -159,7 +162,10 @@ export function cmdConfig(c: EarlyCtx): number {
   return result.code;
 }
 
-/** cadence lead tour|priority|hold|release. Le tour parcourt les sous-dossiers (ou, sans sous-projet, prend le dossier lui-même s'il est un projet) : il ne lit pas le plan du dossier courant. */
+/**
+ * cadence lead tour|priority|hold|release. Le tour parcourt les sous-dossiers (ou, sans sous-projet, prend le dossier
+ * lui-même s'il est un projet) : il ne lit pas le plan du dossier courant.
+ */
 export function cmdLead(c: EarlyCtx): number {
   const { rest, values, io, today } = c;
   if (rest[0] === 'hold' || rest[0] === 'release') return leadHold(rest, values.ttl, io, today);

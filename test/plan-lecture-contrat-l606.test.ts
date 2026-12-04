@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Plan, RafError, type PlanFormat, type PlanReader } from '../src/plan.js';
-import { NativeReader } from '../src/plan-native.js';
-import { ForeignPlan } from '../src/plan-foreign.js';
-import { DOCS_OK_FILE } from '../src/docs-ok-file.js';
+import { Plan, RafError, type PlanFormat, type PlanReader } from '../src/plan/plan.js';
+import { NativeReader } from '../src/plan/plan-native.js';
+import { ForeignPlan } from '../src/plan/plan-foreign.js';
+import { DOCS_OK_FILE } from '../src/docsync/docs-ok-file.js';
 import { tempDir } from './helpers.js';
 
 // L606 (E5 de docs/etudes/ensemble-2026-11.md) — plan natif et plan lu : deux implémentations d'un même contrat `PlanReader`,
@@ -114,7 +114,7 @@ describe('L606 — un contrat de lecture, deux implémentations', () => {
   it('les deux classes implémentent le contrat ; plan.ts ne choisit le format qu’une fois et passe sous 1 000 lignes', () => {
     const readers: PlanReader[] = [NativeReader.prototype, ForeignPlan.prototype];
     for (const r of readers) for (const m of ['lots', 'refs', 'rawEntries', 'archiveFiles', 'heldFiles', 'acknowledgeDocs'] as const) expect(typeof r[m]).toBe('function');
-    const source = readFileSync(new URL('../src/plan.ts', import.meta.url), 'utf8');
+    const source = readFileSync(new URL('../src/plan/plan.ts', import.meta.url), 'utf8');
     expect(source.match(/settings\.format/g)).toHaveLength(2); // le seul choix, à la construction : `settings.format ? new ForeignPlan(…, settings.format, …) : new NativeReader(…)`
     expect(source).not.toMatch(/if \(!?this\.settings\.format|this\.foreign/);
     expect(source.split('\n').length).toBeLessThan(1000);

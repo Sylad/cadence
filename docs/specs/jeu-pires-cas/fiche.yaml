@@ -3,7 +3,7 @@ sujet:
   titre: Jeu de données « pires cas » capturé avec le jeu de démo par les étapes d'écran
   lot: L534
   perimetre:
-    modules: [src/orchestrate/spec.ts, src/orchestrate/briefs.ts, src/config.ts, src/plan.ts (PlanSettings, qui porte qaExpectations et portera worstData jusqu'au brief qa), templates/orchestrate/spec.md, templates/orchestrate/maquette.md, templates/orchestrate/ux.md, agents/spec-writer.md, agents/ux-reviewer.md, agents/qa-reviewer.md]
+    modules: [src/orchestrate/spec.ts, src/orchestrate/briefs.ts, src/config.ts, src/plan/plan.ts (PlanSettings, qui porte qaExpectations et portera worstData jusqu'au brief qa), templates/orchestrate/spec.md, templates/orchestrate/maquette.md, templates/orchestrate/ux.md, agents/spec-writer.md, agents/ux-reviewer.md, agents/qa-reviewer.md]
     endpoints: []
     jobs: []
     hors_perimetre:

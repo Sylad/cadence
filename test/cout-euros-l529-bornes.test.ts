@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { euros, stepEuros } from '../src/cost.js';
-import type { PriceGrid } from '../src/perf-config.js';
+import { euros, stepEuros } from '../src/cost/cost.js';
+import type { PriceGrid } from '../src/perf/perf-config.js';
 
 const GRID: PriceGrid = { sonnet: { input: 3, output: 15, cacheRead: 0.3 }, opus: { input: 15, output: 75, cacheRead: 1.5 } };
 

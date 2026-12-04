@@ -4,11 +4,11 @@ sujet:
   lot: L639
   perimetre:
     modules:
-      - src/gate-config.ts
+      - src/porte/gate-config.ts
       - src/config.ts
       - src/orchestrate/gate-place.ts
       - src/orchestrate/gate-host-slots.ts
-      - src/remote-gate.ts
+      - src/porte/remote-gate.ts
       - src/orchestrate/cycle/porte-ciblee.ts
       - src/orchestrate/cycle/checks.ts
       - src/orchestrate/cycle/baseline-run.ts
@@ -163,7 +163,7 @@ regles:
     cas: [C4]
     enonce: "gate.overflow et gate.host déclarés ensemble sont refusés à la lecture de la config, avec un message qui nomme les deux clés et dit de garder l'une ou l'autre."
     statut: sourcee
-    source: "décision de Sylvain : « overflow et host déclarés ensemble sont refusés à la lecture de la config avec un message clair » ; forme d'erreur existante src/gate-config.ts:53"
+    source: "décision de Sylvain : « overflow et host déclarés ensemble sont refusés à la lecture de la config avec un message clair » ; forme d'erreur existante src/porte/gate-config.ts:53"
     tests: ["R12 — host et overflow ensemble : la lecture lève le message exact", "R12 — overflow seul : la lecture réussit et rend overflow", "R12 — host seul : la lecture est inchangée"]
   - id: R13
     cas: [C4]

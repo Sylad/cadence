@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { measure, readCache, renderReport, sampleKeys } from '../src/corrections.js';
+import { measure, readCache, renderReport, sampleKeys } from '../src/corrections/corrections.js';
 import { docText } from './docs-text.js';
 import { runsDeVague } from './journaux-de-vague.js';
 

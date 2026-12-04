@@ -3,8 +3,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { parseDocument, type YAMLSeq } from 'yaml';
-import { Plan } from '../src/plan.js';
-import { repoWork } from '../src/repos.js';
+import { Plan } from '../src/plan/plan.js';
+import { repoWork } from '../src/repo/repos.js';
 import { fileIds, repoWithPlan } from './archive-helpers.js';
 import { commit, tempDir } from './helpers.js';
 

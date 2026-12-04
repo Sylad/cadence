@@ -2,9 +2,9 @@
 // la branche « corrections sans portes » (M11), la fenêtre de récidive de 30 jours de runs (M12), les bornes de `runsBetween` (M3, run clos daté par sa
 // clôture comme inspect) et, en `perf --json`, escalades, instables, écartés et précheck à null quand aucun journal ne les mesure.
 import { describe, expect, it } from 'vitest';
-import { inspectRuns, measureRuns, renderInspection, tourSummary } from '../src/inspect.js';
-import { computePerf, perfWindows } from '../src/perf.js';
-import { runJournals, runsBetween, type ProjectRun } from '../src/perf-runs.js';
+import { inspectRuns, measureRuns, renderInspection, tourSummary } from '../src/inspect/inspect.js';
+import { computePerf, perfWindows } from '../src/perf/perf.js';
+import { runJournals, runsBetween, type ProjectRun } from '../src/perf/perf-runs.js';
 import { run } from '../src/cli.js';
 
 const D = '2026-11-06';

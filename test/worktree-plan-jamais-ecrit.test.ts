@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { join } from 'node:path';
-import { isPlanOnly, lotWork, unreviewedWork } from '../src/audit.js';
+import { isPlanOnly, lotWork, unreviewedWork } from '../src/plan/audit.js';
 import { lotBranch, lotTreeDir } from './etat-de-vague.js';
-import { Plan } from '../src/plan.js';
+import { Plan } from '../src/plan/plan.js';
 import { commitFile, git } from './session-harness.js';
 import { setup } from './worktree-harness.js';
 import { brancheDeLot } from './montage-sans-vague.js';

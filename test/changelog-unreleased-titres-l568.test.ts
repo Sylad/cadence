@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { refuseDuplicateTitles, splitUnreleased } from '../src/release.js';
+import { refuseDuplicateTitles, splitUnreleased } from '../src/release/release.js';
 import { repoChangelog } from './changelog-section.js';
 
 // L568 — contrôle de la porte (`npx vitest run`, rejouée à l'intégration) : une intégration qui laisse un titre de section en double sous [Unreleased] la tient rouge.

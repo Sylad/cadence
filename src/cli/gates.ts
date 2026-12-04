@@ -1,25 +1,25 @@
 // Les portes : raf ux / raf review, et les trois hooks git (pre-commit, post-commit, pre-push).
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { readHookConfig } from '../hook-config.js';
-import { readPorteConfig } from '../porte-config.js';
-import { repoShas, resolveLotRepos } from '../repos.js';
-import { exemptPlanOnly, isPlanOnly, lotRunWork, lotWork, ownFiles } from '../audit.js';
+import { readHookConfig } from '../hook/hook-config.js';
+import { readPorteConfig } from '../porte/porte-config.js';
+import { repoShas, resolveLotRepos } from '../repo/repos.js';
+import { exemptPlanOnly, isPlanOnly, lotRunWork, lotWork, ownFiles } from '../plan/audit.js';
 import { type Day } from '../dates.js';
-import { PLAN_ACTIONS } from '../plan-commit.js';
-import { printUncommittedPlan } from '../plan-uncommitted.js';
-import { isFixCommit, docsOkReason, staleDocCitations, touchesSource } from '../doc-follow.js';
+import { PLAN_ACTIONS } from '../plan/plan-commit.js';
+import { printUncommittedPlan } from '../plan/plan-uncommitted.js';
+import { isFixCommit, docsOkReason, staleDocCitations, touchesSource } from '../docsync/doc-follow.js';
 import { matchesHead, readCommits, stage, stagedFiles, syncIndexWithHead } from '../git.js';
-import { installHook, pendingCommitMessage, REFUSED } from '../hook.js';
-import { gateRefusal, UNGATED_ENV } from '../push-guard.js';
-import { reviewRefusal, UNREVIEWED_ENV, type ReviewGuard } from '../push-review.js';
-import type { PlanSideRefs } from '../plan-side.js';
-import { citedRefs } from '../link.js';
-import { loadEntries } from '../news.js';
-import { Plan, RafError } from '../plan.js';
-import { dueLine, isRecurring } from '../recurring.js';
-import { TITLE_MAX, truncate } from '../lead.js';
-import { commitRefusal, readPending } from '../repo-held.js';
+import { installHook, pendingCommitMessage, REFUSED } from '../hook/hook.js';
+import { gateRefusal, UNGATED_ENV } from '../push/push-guard.js';
+import { reviewRefusal, UNREVIEWED_ENV, type ReviewGuard } from '../push/push-review.js';
+import type { PlanSideRefs } from '../plan/plan-side.js';
+import { citedRefs } from '../plan/link.js';
+import { loadEntries } from '../news/news.js';
+import { Plan, RafError } from '../plan/plan.js';
+import { dueLine, isRecurring } from '../plan/recurring.js';
+import { TITLE_MAX, truncate } from '../lead/lead.js';
+import { commitRefusal, readPending } from '../repo/repo-held.js';
 import { type Ctx, type Io, parseCli, planFileIn, touchedLot } from './context.js';
 
 const GATES = {

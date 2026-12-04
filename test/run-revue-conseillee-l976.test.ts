@@ -1,14 +1,14 @@
 // L976 (D-52) : à la fin d'un run intégré, cadence run imprime la revue conseillée : sonnet pour un petit lot sans écran, opus sinon.
-// Revue r1 (M2) : la fin du run et `cadence lead tour` mesurent LA MÊME chose — les commits du lot non encore revus (src/review-advice.ts lotReviewAdvice) —
+// Revue r1 (M2) : la fin du run et `cadence lead tour` mesurent LA MÊME chose — les commits du lot non encore revus (src/review/review-advice.ts lotReviewAdvice) —
 // le run la lit par `raf commits <lot> --revue` sur le dépôt intégré. Ce test vit à la racine : il lui faut le vrai raf, celui du paquet jetable.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { executerRun, type Etat } from '../v2/src/run/run.js';
 import { depot, fauxClaude, git, io } from '../v2/test/run-outils.js';
-import { planLoader } from '../src/plan-config.js';
-import { tourRow } from '../src/lead.js';
-import { lotReviewAdvice, reviewAdviceLine, tourReviewLines } from '../src/review-advice.js';
+import { planLoader } from '../src/plan/plan-config.js';
+import { tourRow } from '../src/lead/lead.js';
+import { lotReviewAdvice, reviewAdviceLine, tourReviewLines } from '../src/review/review-advice.js';
 import { testPackage } from './helpers.js';
 
 const plan = (champs: string) => `version: 1\nproject: x\nprefix: L\nlots:\n  - id: L1\n    title: Bouton\n    status: todo\n${champs}`;

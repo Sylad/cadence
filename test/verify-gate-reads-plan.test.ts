@@ -2,7 +2,7 @@
 // validée par cadence.yaml jusqu'à R6 (Q5) : ses cas de validation sont gardés ici.
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readPorteConfig } from '../src/porte-config.js';
+import { readPorteConfig } from '../src/porte/porte-config.js';
 import { tempDir } from './helpers.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanupTempDirs } from './helpers.js';

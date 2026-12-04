@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { isReleaseOnly } from '../src/audit.js';
+import { isReleaseOnly } from '../src/plan/audit.js';
 import { gitRepo } from './helpers.js';
 
 const GIT_ENV = { ...process.env, GIT_AUTHOR_DATE: '2026-09-28T10:00:00', GIT_COMMITTER_DATE: '2026-09-28T10:00:00' };

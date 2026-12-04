@@ -4,7 +4,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, utimesSync, wri
 import { dirname, join } from 'node:path';
 import { SKILLS_DIR } from '../src/skills.js';
 import { run } from '../src/cli.js';
-import { readNext, sharedStateDir, stateDir, writeLock } from '../src/state.js';
+import { readNext, sharedStateDir, stateDir, writeLock } from '../src/session/state.js';
 import { CLEAN_TODAY, cleanAt, commit, gitRepo, tempDir } from './helpers.js';
 import { docText } from './docs-text.js';
 

@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { check } from '../src/check.js';
-import { linkCommits } from '../src/link.js';
-import { Plan } from '../src/plan.js';
+import { check } from '../src/plan/check.js';
+import { linkCommits } from '../src/plan/link.js';
+import { Plan } from '../src/plan/plan.js';
 import { gitRepo } from './helpers.js';
 import { docText } from './docs-text.js';
 

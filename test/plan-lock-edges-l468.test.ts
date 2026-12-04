@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { Plan } from '../src/plan.js';
+import { Plan } from '../src/plan/plan.js';
 import { tempDir } from './helpers.js';
 
 // L468 — bords du verrou d'écriture du plan (sondes).
@@ -84,7 +84,7 @@ describe('verrou à pid non numérique : ne boucle pas', () => {
       const p = fresh();
       writeFileSync(lockOf(p), content);
       const script = join(tempDir(), 'run.ts');
-      writeFileSync(script, `import { Plan } from ${JSON.stringify(join(process.cwd(), 'src/plan.ts'))};\nconst p = Plan.load(${JSON.stringify(p.path)});\np.add('A', '${T}');\np.save();\nconsole.log('ok');\n`);
+      writeFileSync(script, `import { Plan } from ${JSON.stringify(join(process.cwd(), 'src/plan/plan.ts'))};\nconst p = Plan.load(${JSON.stringify(p.path)});\np.add('A', '${T}');\np.save();\nconsole.log('ok');\n`);
       const r = spawnSync(join(process.cwd(), 'node_modules/.bin/vite-node'), [script], { encoding: 'utf8', timeout: 8_000, killSignal: 'SIGKILL', env: { ...process.env, CADENCE_PLAN_LOCK_WAIT_MS: '300' } });
       expect(r.error?.message ?? '').not.toMatch(/ETIMEDOUT/);
       expect(r.stdout).toContain('ok');

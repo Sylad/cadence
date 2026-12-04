@@ -18,7 +18,7 @@ function fauxRaf(revue?: Revue | null): string {
   writeFileSync(f, revue === null ? 'console.error("plan introuvable"); process.exit(1);\n' : `if (process.argv[2] === 'list') console.log(${JSON.stringify(liste)});\n`);
   return f;
 }
-/** Écrit le plan en attente comme src/repo-held.ts (deferPlanWrite) : en-tête, puis la liste { date, tenu, argv }. */
+/** Écrit le plan en attente comme src/repo/repo-held.ts (deferPlanWrite) : en-tête, puis la liste { date, tenu, argv }. */
 function attente(repo: string, ecritures: { date: string; argv: string[] }[] | string): void {
   mkdirSync(join(repo, '.cadence'), { recursive: true });
   writeFileSync(join(repo, PLAN_EN_ATTENTE), typeof ecritures === 'string' ? ecritures

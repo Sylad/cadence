@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { applyPending, deferPlanWrite, holdRepo } from '../src/repo-held.js';
+import { applyPending, deferPlanWrite, holdRepo } from '../src/repo/repo-held.js';
 import { gitRepo, tempDir } from './helpers.js';
 
 // L954 (suite de la revue L910 du 29-11) : une attente qui n'écrit que le registre des demandes, commité, ne doit pas dire que le plan est modifié

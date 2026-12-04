@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readPlanConfig } from '../src/plan-config.js';
-import { Plan, RafError } from '../src/plan.js';
+import { readPlanConfig } from '../src/plan/plan-config.js';
+import { Plan, RafError } from '../src/plan/plan.js';
 import { tempDir } from './helpers.js';
 
 const write = (file: string, text: string): string => {

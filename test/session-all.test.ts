@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { findProjects } from '../src/lead.js';
+import { findProjects } from '../src/lead/lead.js';
 import { NO_BACKGROUND_GIT, commit, removeDirSync, tempDir } from './helpers.js';
 
 async function cad(dir: string, ...argv: string[]) {

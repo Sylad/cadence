@@ -1,6 +1,6 @@
 import { git, onRemote } from '../git.js';
-import { citedRefs } from '../link.js';
-import type { Ref } from '../plan.js';
+import { citedRefs } from '../plan/link.js';
+import type { Ref } from '../plan/plan.js';
 
 // La fiche d'un rescellé amendée depuis le commit rouge (`cadence spec reseal`) : quels commits de la fiche sont admis, et pourquoi.
 // Un lot en cours n'admet que ses propres commits. Un lot livré admet aussi ceux de son porteur et d'un lot fini,
@@ -9,7 +9,10 @@ import type { Ref } from '../plan.js';
 // Un commit acquitté (issue #60) par `raf ignore` (sha ou sujet exact, la section `acknowledged` du plan) est admis aussi, et inscrit dans `amendements`
 // avec la raison de l'acquittement : le commit poussé d'un collègue, fait hors cadence, ne force pas à remettre la fiche au commit rouge.
 
-/** Un commit de la fiche admis au rescellé parce que son lot est fini (`done`) ou abandonné (`dropped`, lot livré seulement), ou parce qu'il est acquitté (`raf ignore`). */
+/**
+ * Un commit de la fiche admis au rescellé parce que son lot est fini (`done`) ou abandonné (`dropped`, lot livré
+ * seulement), ou parce qu'il est acquitté (`raf ignore`).
+ */
 export type Amendement = { sha: string; lot: string; etat: 'done' | 'dropped'; raison: string } | { sha: string; etat: 'acquitté'; raison: string };
 
 /** Un acquittement de `raf ignore` tel que le plan le garde : sha complet ou sujet exact, et sa raison. */

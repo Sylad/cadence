@@ -587,12 +587,80 @@ son commentaire, dite comme une raison.
 Comptage : lignes des commentaires relevés par l'analyseur de TypeScript (`#` pour les deux `.sh`), date au sens
 `AAAA-MM`, `JJ-MM` ou « 12 novembre ». **Les 74 restantes** sont des exemples de format (`L3/t1`, `feat(L1,L2): …`,
 `2026-02-30`, « L217 done le 24-10 ») et des chemins de mesures datées (`docs/mesures/socle-run-2026-11-28.md`).
-**Plus de 160 colonnes** : les lignes de code qui portent un commentaire en fin de ligne restent longues, le code les
-rend longues ; `v2/src` garde ses JSDoc sur une ligne quand les recouper ferait passer le budget de
-`v2/test/budget.test.ts`. `src/` gagne 277 lignes, les blocs recoupés.
+**Plus de 160 colonnes** : la cible de 0 n'est pas atteinte, et ce n'est pas le fait des commentaires de fin de ligne.
+La plupart des lignes restantes sont des lignes de **commentaire seul** que la passe n'a pas recoupées (397 selon la revue
+de L1036). Mesure reprise au départ de L1037 par l'analyseur de TypeScript (`src/` / `v2/src` / `scripts/`) :
+294 / 42 / 88 lignes de commentaire seul, contre 19 / 88 / 6 lignes de code qui portent un commentaire en fin de ligne.
+`v2/src` garde ses JSDoc sur une ligne quand les recouper ferait passer le budget de `v2/test/budget.test.ts`. `src/`
+gagne 277 lignes, les blocs recoupés. L1037 replie les lignes de commentaire seul de `src/` ([§11](#11-fait-par-le-sous-lot-f-l1037)).
 
 **Preuve qu'aucun code ne change** : chaque fichier réimprimé sans commentaires par l'imprimeur de TypeScript
 (`removeComments`), avant et après : identique pour tous, sauf `src/plan-commit.ts`, où la regex `OLD_FIELD_GROUP`
 est désormais construite depuis `OLD_FIELD` (mineur de la revue L1035 : le mot « vague » n'y est plus écrit deux fois ;
 même source de regex, vérifiée). `npx tsc --noEmit`, `node scripts/qualite.mjs --contre main`, `npx vitest run` (golden
 master compris) et la suite de `v2/` sont verts.
+
+## 11. Fait par le sous-lot f (L1037)
+
+Le 04-12, depuis `9def431a`. Les 122 fichiers de la racine de `src/` qui relèvent d'un domaine passent dans un dossier,
+par `git mv`, sous leur nom d'origine. Les imports sont réécrits par un script qui résout chaque chemin relatif depuis
+l'ancienne place du fichier. Le code ne change pas, à deux exceptions près, sans effet : les chemins des imports, et
+l'import paresseux `../dist/qa-keys.js` de `scripts/vitesse.mjs`, devenu `../dist/config/qa-keys.js`.
+
+| Dossier | Fichiers venus de la racine |
+|---|---|
+| `src/plan/` | `plan*.ts` (22), `archive`, `audit`, `check`, `link`, `schedule`, `gantt`, `quickwins`, `recurring`, `ready-free`, `resources`, `raf-status`, `raf-close-checks`, `stale-notes`, `started-elsewhere`, `lot-lines`, `apres`, `notes-programme` |
+| `src/deliver/` | `deliver*.ts` (8), `articles` |
+| `src/perf/` | `perf*.ts` (6), `percentile`, `decision-constat` |
+| `src/corrections/` | `corrections*.ts` (3), `ollama` |
+| `src/release/` | `release*.ts` (4), `unpublished` |
+| `src/verify/` | `verify*.ts` (4) |
+| `src/porte/` (existant) | `gate-config`, `gate-verdict`, `porte-config`, `remote-gate` |
+| `src/news/` | `news*.ts` (3), `whats-new-forms`, `changelog-fragments` |
+| `src/migrate/`, `src/push/`, `src/cost/`, `src/inspect/`, `src/review/` | `migrate*` (3), `push-*` (3), `cost*` (2), `inspect*` (2), `review-*` (2) |
+| `src/lead/` | `lead`, `suivant`, `tirage`, `priority`, `lancement`, `quota-tour`, `bench-tour`, `issues`, `hud-context` |
+| `src/hook/` | `hook`, `hook-config`, `claude-hook`, `geste`, `bounds` |
+| `src/docsync/` | `docsync`, `doc-follow`, `docs-config`, `docs-ok-file`, `references-config` |
+| `src/session/` | `session`, `session-config`, `state`, `clean`, `memory-index` |
+| `src/repo/` | `repo-busy`, `repo-held`, `repos`, `local-task` |
+| `src/config/` | `config-onwrite`, `config-set`, `yaml-keys`, `qa-keys` |
+| `src/cli/` (existant) | `cli-add` |
+
+**Restent à la racine** (10) : `cli.ts`, le point d'entrée que `bin/cadence.js` charge (`dist/cli.js`) ; `skills.ts` et
+`service-version.ts`, qui résolvent `skills/`, `agents/` et la racine du paquet depuis leur propre place ; et
+`git.ts`, `proc.ts`, `dates.ts`, `duree.ts`, `language.ts`, `spec.ts`, `lot-evals.ts`, utilisés par plusieurs domaines.
+Le dossier de la synchronisation des docs s'appelle `src/docsync/` et non `src/docs/` : un motif `docs/**` de
+`cadence.yaml` ne doit pas le confondre avec la documentation.
+
+**Chemins cités.** Les mentions `src/<fichier>.ts` des tests, des scripts, de `v2/`, des fiches de `docs/specs`, des pages
+de `docs/*.md` et de `qualite-baseline.json` suivent les fichiers. Les récits datés restent tels quels :
+`docs/etudes`, `docs/mesures`, `docs/perf/`, `docs/v2`, `docs/whats-new.md`, `CHANGELOG.md`, `.cadence/`, un
+commentaire de `cadence.yaml` et `test/fixtures/`. La base de qualité est migrée par
+`node scripts/qualite.mjs --migrer --contre main` (585 mesures). Elle fige au passage des gains déjà acquis sur `main` : 16 clés baissent
+ou disparaissent (`verify-gate.ts`, `deliver-articles.ts`, `plan-commit.ts`, `v2/src/run/run.ts`, entre autres), et
+aucune ne monte.
+
+**Commentaires de plus de 160 colonnes** (mineur de la revue de L1036, §10). Les lignes de commentaire seul de `src/`
+sont repliées à 120 colonnes, paragraphe par paragraphe. Une puce, une ligne vide ou un bloc de code coupe le
+paragraphe, et un code entre accents graves n'est jamais coupé. Une JSDoc d'une ligne devient un bloc `/** … */`.
+Cela couvre aussi la coupure de `src/acceptation/accept.ts` (« l'entrée porte alors » seul sur sa ligne). Les fichiers
+de `scripts/` dont ce lot réécrit un chemin sont repliés de même, et `v2/src` n'est pas touché.
+
+| Mesure | Avant | Après |
+|---|---|---|
+| fichiers à la racine de `src/` | 132 | 10 |
+| lignes de plus de 160 colonnes, `src/` : toutes / avec commentaire / commentaire seul | 1 089 / 313 / 294 | 795 / 19 / 0 |
+| idem, `scripts/` | 382 / 94 / 88 | 355 / 67 / 61 |
+| idem, `v2/src` | 568 / 130 / 42 | 568 / 130 / 42 |
+| lignes des fichiers : `src/` / `scripts/` | 28 158 / 10 720 | 28 848 / 10 782 |
+| `npx tsc --noEmit` (12 cœurs, charge ≈ 5, deux passes) | 7,5 s puis 5,6 s | 5,7 s puis 5,2 s |
+
+Comptage : analyseur de TypeScript, une ligne compte quand elle dépasse 160 caractères. Elle est « avec commentaire »
+quand un commentaire y figure, et « commentaire seul » quand elle ne porte aucun code. Les 795 lignes longues de `src/`
+qui restent sont du code : le cliquet `max-len` du sous-lot h les traitera.
+
+**Preuve.** Chaque fichier réimprimé sans commentaires par l'imprimeur de TypeScript (`removeComments`) est identique
+avant et après le repli (102 fichiers). `npx tsc --noEmit` et `node scripts/qualite.mjs --contre main` sont verts,
+comme `npx vitest run` (golden master compris) et la suite de `v2/`. `npm pack` a été installé dans un dossier
+jetable. Ses 187 modules de `dist/` s'y chargent tous, et `SKILLS_DIR`, `AGENTS_DIR`, `PACKAGE_ROOT` (avec
+`templates/`), `dist/config/qa-keys.js` et `v2/dist/cli.js` s'y résolvent.

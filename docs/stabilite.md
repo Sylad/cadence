@@ -17,7 +17,7 @@ From 1.0.0 cadence follows [semantic versioning](https://semver.org): what is li
   and the keys each of them takes (`docs`: `sync`, `since`, `articles`; `docs.articles` names both the article refreshed after a delivery and the outside documents the `doc-keeper` agent proposes lots for). A key is not renamed nor removed, nor does its meaning change; a new key is a minor change.
 - **The plan file** (`.cadence/raf.yaml`, or the legacy `docs/plan/raf.yaml`): `project`, `prefix`, `since`, `ignore`, `lots` (with their
   fields, `tasks`, `notes`, `repos`) and `acknowledged`, and the plan formats `plan:` in `cadence.yaml` can read.
-  The `version` key is kept in the file but ignored (`src/plan.ts` does not read it): it is not a schema version.
+  The `version` key is kept in the file but ignored (`src/plan/plan.ts` does not read it): it is not a schema version.
 - **The names of the skills** (`session-start`, `session-close`, `deliver`, `lead`) **and of the agents**
   (`ux-reviewer`, `code-reviewer`, `qa-reviewer`, `doc-keeper`, `livreur`). The skill of the waves and the `precheck-reader`,
   `spec-writer` and `acceptance-writer` agents were removed in 3.0.0 with the waves.

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { playingDry } from './plan-dry.js';
+import { playingDry } from './plan/plan-dry.js';
 import { readFileSync, rmSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 
@@ -116,7 +116,11 @@ export function changedFiles(cwd: string, sha: string): string[] {
   return git(cwd, ['-c', 'core.quotepath=off', 'diff-tree', '--root', '--no-commit-id', '--name-only', '-r', '-z', sha]).split('\0').filter(Boolean);
 }
 
-/** Lignes ajoutées ou retirées d'un commit, par fichier (`git diff-tree -p -U0`) : le texte sans le `+`/`-`, les en-têtes de fichier écartés ; un changement de mode ou de contenu binaire, sans ligne, y laisse son en-tête git (jamais une ligne inerte). */
+/**
+ * Lignes ajoutées ou retirées d'un commit, par fichier (`git diff-tree -p -U0`) : le texte sans le `+`/`-`, les
+ * en-têtes de fichier écartés ; un changement de mode ou de contenu binaire, sans ligne, y laisse son en-tête git
+ * (jamais une ligne inerte).
+ */
 export function changedLines(cwd: string, sha: string): Map<string, string[]> {
   const out = git(cwd, ['-c', 'core.quotepath=off', 'diff-tree', '--root', '--no-commit-id', '-p', '-U0', '--no-color', '--no-renames', sha]);
   const byFile = new Map<string, string[]>();
@@ -166,7 +170,10 @@ export function fileAt(cwd: string, rev: string, file: string): string | null {
   }
 }
 
-/** Le contenu de plusieurs blobs en un seul `git cat-file --batch` (un `git show` par version coûterait un processus chacun) ; un id inconnu est absent du résultat. */
+/**
+ * Le contenu de plusieurs blobs en un seul `git cat-file --batch` (un `git show` par version coûterait un processus
+ * chacun) ; un id inconnu est absent du résultat.
+ */
 export function blobs(cwd: string, ids: string[]): Map<string, string> {
   const out = new Map<string, string>();
   if (ids.length === 0) return out;
@@ -379,7 +386,10 @@ export function restorePaths(root: string, paths: string[]): void {
   }
 }
 
-/** Un fichier SUIVI est-il modifié (indexé ou non) ? Les fichiers non suivis ne comptent pas : un commit à chemins explicites ne les embarque pas. `except` : chemins qu'on ne compte pas. */
+/**
+ * Un fichier SUIVI est-il modifié (indexé ou non) ? Les fichiers non suivis ne comptent pas : un commit à chemins
+ * explicites ne les embarque pas. `except` : chemins qu'on ne compte pas.
+ */
 export function hasTrackedChanges(cwd: string, except: string[] = []): boolean {
   return git(cwd, ['status', '--porcelain', '--untracked-files=no', '--', '.', ...except.map((f) => `:(exclude)${f}`)]).trim() !== '';
 }

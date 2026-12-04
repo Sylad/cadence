@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, lstatSync, lutimesSync, mkdirSync, readdirSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { addDays, diffDays, toDay } from '../src/dates.js';
-import { scanStale } from '../src/clean.js';
+import { scanStale } from '../src/session/clean.js';
 import { CLEAN_TODAY, cleanAt, gitRepo, tempDir } from './helpers.js';
 
 const TODAY = CLEAN_TODAY;

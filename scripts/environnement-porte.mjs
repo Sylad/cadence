@@ -1,7 +1,9 @@
-// L'environnement où une porte va jouer, lu AVANT de la jouer : sinon la porte rougit pour une raison qui n'est pas le code. Deux pièges : node_modules
-// installé avant le dernier package-lock.json (assets reconstruits avec une ancienne dépendance, tests sautés), Node du PATH refusé par .nvmrc ou
-// engines.node (la porte d'un cadence run hérite du PATH figé de la session du lead). Une seule lecture pour `cadence verify --gate` (src/verify-gate.ts)
-// et la porte d'un `cadence run` (v2/src/run/run.ts). JavaScript sans dépendance, comme arbre-non-commite.mjs ; sa déclaration est environnement-porte.d.mts.
+// L'environnement où une porte va jouer, lu AVANT de la jouer : sinon la porte rougit pour une raison qui n'est pas le
+// code. Deux pièges : node_modules installé avant le dernier package-lock.json (assets reconstruits avec une ancienne
+// dépendance, tests sautés), Node du PATH refusé par .nvmrc ou engines.node (la porte d'un cadence run hérite du PATH
+// figé de la session du lead). Une seule lecture pour `cadence verify --gate` (src/verify/verify-gate.ts) et la porte
+// d'un `cadence run` (v2/src/run/run.ts). JavaScript sans dépendance, comme arbre-non-commite.mjs ; sa déclaration est
+// environnement-porte.d.mts.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
@@ -243,7 +245,7 @@ const RELANCER = 'puis relancer la porte depuis un shell où « node --version �
  * `nodeDuPath(env)`.
  */
 // `arbre` : le dossier qui fournit les dépendances de `racine` et que nomment les remises à niveau — l'arbre principal quand la porte
-// joue dans une copie jetable, retirée à la fin de la porte (src/verify-gate.ts) ; `racine` elle-même sinon.
+// joue dans une copie jetable, retirée à la fin de la porte (src/verify/verify-gate.ts) ; `racine` elle-même sinon.
 export function environnementPerime(racine, env = process.env, node, { arbre = racine } = {}) {
   const dirs = dossiers(racine);
   return [...perimesLockfile(racine, dirs, arbre), ...perimesNode(racine, dirs, env, node, arbre)];
@@ -263,8 +265,9 @@ const lireTexte = (f) => {
 const dansArbre = (racine, arbre, d) => (arbre === racine ? d : join(arbre, relative(racine, d)));
 
 /**
- * La remise à niveau de node_modules de `d`. Dans une copie, ses node_modules viennent de l'arbre principal : `npm ci` y remet la copie à niveau à la porte
- * suivante seulement si son package-lock.json est celui de la copie ; sinon (arbre principal à un autre commit, ou lockfile modifié) aucune commande ne le peut.
+ * La remise à niveau de node_modules de `d`. Dans une copie, ses node_modules viennent de l'arbre principal : `npm ci`
+ * y remet la copie à niveau à la porte suivante seulement si son package-lock.json est celui de la copie ; sinon (arbre
+ * principal à un autre commit, ou lockfile modifié) aucune commande ne le peut.
  */
 function remiseLockfile(racine, arbre, d) {
   const cible = dansArbre(racine, arbre, d);
@@ -342,7 +345,10 @@ const DELAI_NPM_CI_MS = 15 * 60_000;
 /** Lignes de la fin de la sortie d'un npm ci en échec, gardées dans la cause. */
 const FIN_SORTIE = 8;
 
-/** `npm ci` dans `dossier` avec l'environnement de la porte : { code, sortie } (code 127 quand npm n'a pas pu être lancé, 124 au délai ; 126 quand node_modules n'a pas pu être mis de côté). */
+/**
+ * `npm ci` dans `dossier` avec l'environnement de la porte : { code, sortie } (code 127 quand npm n'a pas pu être
+ * lancé, 124 au délai ; 126 quand node_modules n'a pas pu être mis de côté).
+ */
 function npmCi(dossier, env) {
   const r = spawnSync('npm', ['ci'], { cwd: dossier, env, encoding: 'utf8', timeout: DELAI_NPM_CI_MS, maxBuffer: 64 * 1024 * 1024 });
   if (r.error?.code === 'ETIMEDOUT') return { code: 124, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}\ndélai dépassé (${DELAI_NPM_CI_MS / 60_000} min)` };

@@ -3,10 +3,10 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { deliveredIds, planAtSha } from '../src/deliver-lots.js';
+import { deliveredIds, planAtSha } from '../src/deliver/deliver-lots.js';
 import { headSha } from '../src/git.js';
-import { Plan, type PlanFormat } from '../src/plan.js';
-import { appendDelivery, sharedStateDir } from '../src/state.js';
+import { Plan, type PlanFormat } from '../src/plan/plan.js';
+import { appendDelivery, sharedStateDir } from '../src/session/state.js';
 import { cleanupTempDirs, commit, gitRepo, tempDir } from './helpers.js';
 
 // L765 : `deliver --constat <sha>` sur un plan en lecture seule annonçait « livré : Q-COUPE0 » (maritime, 17-11, constat d2e7039)

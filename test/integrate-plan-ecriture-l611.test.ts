@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { indentedSeq } from '../src/plan-ids.js';
+import { indentedSeq } from '../src/plan/plan-ids.js';
 import { tempDir } from './helpers.js';
 
 // L611 — la résolution d'un conflit de plan écrit comme Plan.save : lignes longues non repliées, « - » des lots gardés en colonne ou indentés.

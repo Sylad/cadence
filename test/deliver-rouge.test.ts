@@ -2,10 +2,10 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'n
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { deliver, parseDeliverConfig, type DeliverCtx, type DeliverDeps } from '../src/deliver.js';
+import { deliver, parseDeliverConfig, type DeliverCtx, type DeliverDeps } from '../src/deliver/deliver.js';
 import { headSha } from '../src/git.js';
-import { Plan } from '../src/plan.js';
-import { readFailedEntries, sharedStateDir as stateDir, writeLock } from '../src/state.js';
+import { Plan } from '../src/plan/plan.js';
+import { readFailedEntries, sharedStateDir as stateDir, writeLock } from '../src/session/state.js';
 import { commit, gitRepo, tempDir } from './helpers.js';
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: 'ignore' });

@@ -79,7 +79,7 @@ regles:
     tests: ["R7 — second rescellé après amendement : fiche inchangée depuis le nouveau rouge, pas de ficheAmendee", "R7 — resealedRouge adopte le commit d'un rescellé à fiche amendée"]
   - id: R8
     cas: [C1]
-    enonce: "Un commit « cite le lot » au sens de citedRefs (src/link.ts:27, portée du sujet d'abord via scopeOf link.ts:18, le corps sinon) : l'implémentation réutilise cette fonction, sans détection parallèle. Lot en cours : le lot doit être cité. Lot livré (--porteur) : le lot OU le porteur, la fiche d'un lot livré ayant pu être amendée par des commits du lot lui-même (cohérent avec l'exception L183, accept.ts:258, qui prend les lotCommits du lot)."
+    enonce: "Un commit « cite le lot » au sens de citedRefs (src/plan/link.ts:27, portée du sujet d'abord via scopeOf link.ts:18, le corps sinon) : l'implémentation réutilise cette fonction, sans détection parallèle. Lot en cours : le lot doit être cité. Lot livré (--porteur) : le lot OU le porteur, la fiche d'un lot livré ayant pu être amendée par des commits du lot lui-même (cohérent avec l'exception L183, accept.ts:258, qui prend les lotCommits du lot)."
     statut: hypothese
     si_faux: "Si seul le porteur devait compter pour un lot livré, la règle d'acceptation se resserre (les commits citant le lot seul seraient refusés) ; si la citation doit être plus stricte (sujet seul) ou plus large, la détection change ; aucune donnée en jeu."
     tests: ["R8 — commit « feat(L217/t1): fiche » reconnu comme citant L217", "R8 — lot livré : la citation du lot ou celle du porteur est acceptée, un autre lot refusé", "R8 — lot en cours : commit dont seul le corps évoque le lot en passant, lu comme citedRefs"]

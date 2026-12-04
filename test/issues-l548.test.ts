@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { issueNumbers } from '../src/issues.js';
+import { issueNumbers } from '../src/lead/issues.js';
 import { gitRepo, tempDir } from './helpers.js';
 
 /** Un lot natif écrit à la main : titre libre, notes facultatives. */

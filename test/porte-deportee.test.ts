@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readPorteConfig } from '../src/porte-config.js';
-import { readVerifyConfig } from '../src/verify-config.js';
-import { verdictFor } from '../src/gate-verdict.js';
-import { lockfileFingerprint, openRemoteGate, shq } from '../src/remote-gate.js';
-import { verifyGate } from '../src/verify-gate.js';
+import { readPorteConfig } from '../src/porte/porte-config.js';
+import { readVerifyConfig } from '../src/verify/verify-config.js';
+import { verdictFor } from '../src/porte/gate-verdict.js';
+import { lockfileFingerprint, openRemoteGate, shq } from '../src/porte/remote-gate.js';
+import { verifyGate } from '../src/verify/verify-gate.js';
 import { fakeRemote, type FakeRemote } from './fake-ssh.js';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 
@@ -478,7 +478,7 @@ describe('L403 — empreinte et quoting (R18)', () => {
 
 describe('L403 — pas de nom de machine ni de dépôt dans le code (R12, R14)', () => {
   it('R12 — aucun nom de machine ni de dépôt ne figure dans src/', () => {
-    for (const f of ['remote-gate.ts', 'verify-gate.ts']) {
+    for (const f of ['porte/remote-gate.ts', 'verify/verify-gate.ts']) {
       const text = readFileSync(join(__dirname, '..', 'src', f), 'utf8');
       expect(text, f).not.toMatch(/dark-blue|big-blue|mini-blue|sladoire|developpeur|aetherwx|maritime|synology/i);
     }

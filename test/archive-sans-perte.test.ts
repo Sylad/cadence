@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { chmodSync, existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { run } from '../src/cli.js';
-import { mergeArchived } from '../src/archive.js';
-import { PLAN_LEGACY } from '../src/plan-config.js';
-import { Plan } from '../src/plan.js';
+import { mergeArchived } from '../src/plan/archive.js';
+import { PLAN_LEGACY } from '../src/plan/plan-config.js';
+import { Plan } from '../src/plan/plan.js';
 import { fileIds, repoWithPlan } from './archive-helpers.js';
 import { gitRepo } from './helpers.js';
 
@@ -165,7 +165,7 @@ describe("L396 — constat 4 : l'archive ne va jamais sous docs/", () => {
 describe('L396 — constats 3 et 7', () => {
 
   it('S7 — mergeArchived : les archivés reprennent leur place par numéro, l’ordre du fichier actif ne bouge jamais', () => {
-    const lot = (id: string) => ({ id }) as unknown as import('../src/plan.js').Lot;
+    const lot = (id: string) => ({ id }) as unknown as import('../src/plan/plan.js').Lot;
     const ids = (lots: { id: string }[]) => lots.map((l) => l.id);
     expect(ids(mergeArchived([lot('L4'), lot('L1')], [lot('L2'), lot('L3'), lot('L5')]))).toEqual(['L1', 'L2', 'L3', 'L4', 'L5']);
     // Un plan réordonné à la main garde son ordre ; les archivés se placent avant le premier actif de numéro plus grand.

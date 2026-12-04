@@ -48,16 +48,25 @@ const WORDS: Record<string, { kind: FigureKind; word: string }> = {
   planches: { kind: 'planche', word: 'Planche' },
 };
 const NUMBER = String.raw`[A-Z]{0,2}[-.]?\d+(?:[.-](?:\d+|[A-Z](?![a-z])))*[a-z]?`;
-/** Ce qui joint les deux bornes d'une plage : « 4 to 6 », « 4 à 6 », « 2–4 » (demi-cadratin collé aux numéros). Un tiret entouré d'espaces ou un cadratin (« 3—10 stations ») est une incise de prose. */
+/**
+ * Ce qui joint les deux bornes d'une plage : « 4 to 6 », « 4 à 6 », « 2–4 » (demi-cadratin collé aux numéros). Un tiret
+ * entouré d'espaces ou un cadratin (« 3—10 stations ») est une incise de prose.
+ */
 const RANGE = String.raw`(?:\s+(?:to|à)\s+|–)`;
 /** Ce qui sépare deux numéros d'une énumération au pluriel : « 2, 3 », « 2 and 3 », plus les plages. */
 const SEPARATOR = String.raw`(?:\s*,\s*(?:(?:and|et)\s+)?|\s+(?:and|et|&)\s+|${RANGE})`;
 const REFERENCE = new RegExp(String.raw`\b(Figures?|Figs?|Tables?|Tableaux|Tableau|Planches?)\.?\s+(${NUMBER}(?:${SEPARATOR}${NUMBER})*)(?![\w])`, 'gi');
 const PLURAL = /^(?:figures|figs|tables|tableaux|planches)$/i;
 const NUMBER_ONLY = new RegExp(NUMBER, 'g');
-/** Ce qui précède une référence qui n'en est pas une : « code figure 3 », « indicator figures 1 to 6 » des normes OMM sont des valeurs de code, pas des figures. */
+/**
+ * Ce qui précède une référence qui n'en est pas une : « code figure 3 », « indicator figures 1 to 6 » des normes OMM
+ * sont des valeurs de code, pas des figures.
+ */
 const CODE_FIGURE = /\b(?:code|indicator)\s+$/i;
-/** « code figure 17 » plus haut dans la même phrase (la phrase finit à un point, un point-virgule ou un deux-points suivi d'un blanc) : il porte une plage au demi-cadratin (« … over figures 20–49 »). */
+/**
+ * « code figure 17 » plus haut dans la même phrase (la phrase finit à un point, un point-virgule ou un deux-points
+ * suivi d'un blanc) : il porte une plage au demi-cadratin (« … over figures 20–49 »).
+ */
 const CODE_FIGURE_IN_SENTENCE = /\bcode\s+figures?\b/i;
 const SENTENCE_END = /[.;:!?]\s/;
 /** « Figure n » en début de ligne, puis le séparateur éventuel (tiret, deux-points, point) et le reste de la ligne. */
@@ -67,10 +76,16 @@ const WHOLE_PARENTHESIS = /^\([^()]*\)$/;
 const DEICTIC = /\b(as shown (?:below|above)|shown (?:below|above)|illustrated (?:below|above)|ci-(?:dessous|dessus))\b/i;
 /** Points de conduite d'un sommaire : « Figure 1 Titre ..... 12 ». */
 const LEADER = /\.{4,}|(?:\.\s){4,}/;
-/** Numéro de page en fin de titre d'un sommaire sans points de conduite : « Figure 1 Titre 12 » (le titre est « Titre 12 », le numéro de la figure n'en est pas un). */
+/**
+ * Numéro de page en fin de titre d'un sommaire sans points de conduite : « Figure 1 Titre 12 » (le titre est « Titre 12
+ * », le numéro de la figure n'en est pas un).
+ */
 const TRAILING_PAGE = /(?:^|\s)(\d{1,4})\s*$/;
 
-/** Lignes courantes du document : en-têtes et pieds de page, c'est-à-dire les deux premières et les deux dernières lignes d'une page, chiffres mis à part, qui reviennent sur trois pages au moins. */
+/**
+ * Lignes courantes du document : en-têtes et pieds de page, c'est-à-dire les deux premières et les deux dernières
+ * lignes d'une page, chiffres mis à part, qui reviennent sur trois pages au moins.
+ */
 function runningLines(pages: PageText[]): (text: string) => boolean {
   const normal = (text: string): string => text.trim().replace(/\d+/g, '#');
   const pagesOf = new Map<string, number>();
@@ -152,9 +167,11 @@ const named = (num: string): Named => ({ num, interior: false });
 const TRAILING_DIGITS = /^(.*\D)?(\d+)$/;
 
 /**
- * Numéros d'une plage : « 4 » et « 6 » donnent 4, 5, 6 (« 01 » et « 03 » donnent 01, 02, 03 : le zéro de tête de la première borne fixe la largeur) ; « 1.1 » et « 1.3 » donnent 1.1, 1.2, 1.3, de même « 3-1 »/« 3-3 » et « A1 »/« A3 ». Les bornes sont nommées, le milieu non.
- * Sinon les bornes seules : préfixes différents, plage décroissante, 50 numéros ou plus. Une borne nue après une borne à préfixe
- * (« 4.8–10 », « A3–1 ») n'est pas une figure à part : seule la première est gardée.
+ * Numéros d'une plage : « 4 » et « 6 » donnent 4, 5, 6 (« 01 » et « 03 » donnent 01, 02, 03 : le zéro de tête de la
+ * première borne fixe la largeur) ; « 1.1 » et « 1.3 » donnent 1.1, 1.2, 1.3, de même « 3-1 »/« 3-3 » et « A1 »/« A3 ».
+ * Les bornes sont nommées, le milieu non. Sinon les bornes seules : préfixes différents, plage décroissante, 50 numéros
+ * ou plus. Une borne nue après une borne à préfixe (« 4.8–10 », « A3–1 ») n'est pas une figure à part : seule la
+ * première est gardée.
  */
 function expand(from: string, to: string): Named[] {
   const a = TRAILING_DIGITS.exec(from);
@@ -166,7 +183,10 @@ function expand(from: string, to: string): Named[] {
   return Array.from({ length: hi - lo + 1 }, (_, i) => ({ num: `${a[1] ?? ''}${String(lo + i).padStart(a[2]!.length, '0')}`, interior: i > 0 && i < hi - lo }));
 }
 
-/** Numéros nommés par une référence : le seul numéro au singulier ; au pluriel la liste, chaque plage (« 4 to 6 », « 2–4 ») développée quand ses bornes le permettent. */
+/**
+ * Numéros nommés par une référence : le seul numéro au singulier ; au pluriel la liste, chaque plage (« 4 to 6 », « 2–4
+ * ») développée quand ses bornes le permettent.
+ */
 function numbersOf(head: string, list: string): Named[] {
   const found = [...list.matchAll(NUMBER_ONLY)];
   if (!PLURAL.test(head)) return found.slice(0, 1).map((m) => named(m[0]));
@@ -279,7 +299,10 @@ export interface Placed {
 
 const centre = (b: Box): number => b.y + b.h / 2;
 
-/** Relie chaque image à la légende de sa page la plus proche (en hauteur) ; une page sans région connue ne la donne qu'à sa seule légende. Une image sur une page sans légende est un lien non résolu. */
+/**
+ * Relie chaque image à la légende de sa page la plus proche (en hauteur) ; une page sans région connue ne la donne qu'à
+ * sa seule légende. Une image sur une page sans légende est un lien non résolu.
+ */
 export function attachRegions(index: FigureIndex, images: Placed[]): void {
   images.forEach((img, rank) => {
     const captions = index.figures.filter((f) => f.page === img.page);

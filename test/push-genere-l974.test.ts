@@ -6,8 +6,8 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { readPlanConfig } from '../src/plan-config.js';
-import { recordVerdict } from '../src/gate-verdict.js';
+import { readPlanConfig } from '../src/plan/plan-config.js';
+import { recordVerdict } from '../src/porte/gate-verdict.js';
 import { cleanupTempDirs, commit, gitRepo, tempDir } from './helpers.js';
 
 afterEach(cleanupTempDirs);

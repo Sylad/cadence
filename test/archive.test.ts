@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Plan } from '../src/plan.js';
-import { readPlans } from '../src/perf.js';
+import { Plan } from '../src/plan/plan.js';
+import { readPlans } from '../src/perf/perf.js';
 
 import { commit, tempDir } from './helpers.js';
 import { fileIds, repoWithPlan } from './archive-helpers.js';

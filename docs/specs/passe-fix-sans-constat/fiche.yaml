@@ -7,7 +7,7 @@ sujet:
     endpoints: []
     jobs: []
     hors_perimetre:
-      - "la classification de cadence corrections (src/corrections.ts:284 : sans-constat quand p.findings est vide) : inchangée, la mesure avant/après la lit telle quelle"
+      - "la classification de cadence corrections (src/corrections/corrections.ts:284 : sans-constat quand p.findings est vide) : inchangée, la mesure avant/après la lit telle quelle"
       - "le rejeu seul lui-même (replayGate, gate-parts.ts:148 ; L354) et sa déclaration par orchestrate.testReplay : inchangés, un rouge n'est toujours rejoué que sur une commande déclarée"
       - "les tests « délai trop juste » (noteTight, L510) : ils gardent leur avertissement « relever le délai du test », sans proposition"
       - "scripts/temps-d-un-lot.mjs (livré par L517, branche cadence/2026-11-01-2030-cad/cadence--L517) : lu, jamais modifié"
@@ -145,7 +145,7 @@ regles:
     cas: [C4]
     enonce: "La mesure avant/après est la ligne sans-constat de cadence corrections lue par scripts/temps-d-un-lot.mjs ; ce lot ne change ni la classification ni le script, et la mesure de départ (73 passes sur 580 classées, 13 % ; 48 de ces 73 finies sans commit) est consignée dans docs/orchestrate.md à côté de la règle."
     statut: sourcee
-    source: "demande du lot : « mesure avant/après par scripts/temps-d-un-lot.mjs » ; src/corrections.ts:284 ; chiffres de l'étude L517"
+    source: "demande du lot : « mesure avant/après par scripts/temps-d-un-lot.mjs » ; src/corrections/corrections.ts:284 ; chiffres de l'étude L517"
     tests: ["R10 — cadence corrections --json compte toujours une passe sans constat dans sans-constat (classification inchangée)", "R10 — docs/orchestrate.md cite la mesure de départ 73 sur 580"]
   - id: R11
     cas: [C2]
@@ -188,4 +188,4 @@ contrats:
 donnees:
   - { id: D1, objet: "propositions du lot (proposals, journal du lot .cadence/runs/<vague>/<projet>--<lot>.json)", existant: true, modification: aucune, note: "tableau de textes existant ; une entrée de plus par test instable, format inchangé" }
   - { id: D2, objet: "avertissements du lot (warnings) et journal de la vague", existant: true, modification: aucune, note: "un texte de plus pour le cas sans constat actionnable ; format inchangé" }
-  - { id: D3, objet: ".cadence/corrections.json et classification de src/corrections.ts", existant: true, modification: aucune, note: "lus par la mesure, ni écrits ni changés" }
+  - { id: D3, objet: ".cadence/corrections.json et classification de src/corrections/corrections.ts", existant: true, modification: aucune, note: "lus par la mesure, ni écrits ni changés" }

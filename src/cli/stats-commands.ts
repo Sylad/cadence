@@ -3,18 +3,18 @@ import { existsSync, readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { join, resolve } from 'node:path';
 import { type Day } from '../dates.js';
-import { RafError } from '../plan.js';
-import { renderTestsSansCode, testsSansCode } from '../corrections-sans-code.js';
-import { bugCodeOf, bugCodePasses, measure, readCache, readSousCache, renderReport, runsOf, sampleKeys } from '../corrections.js';
+import { RafError } from '../plan/plan.js';
+import { renderTestsSansCode, testsSansCode } from '../corrections/corrections-sans-code.js';
+import { bugCodeOf, bugCodePasses, measure, readCache, readSousCache, renderReport, runsOf, sampleKeys } from '../corrections/corrections.js';
 import { classify } from './classify-run.js';
-import { readPlans, renderPerf } from '../perf.js';
-import { readRunStates, runJournals, runsBetween } from '../perf-runs.js';
-import { renderInspection } from '../inspect.js';
-import { inspectFolder } from '../inspect-read.js';
-import { readPerf } from '../perf-read.js';
-import { escaladeLines } from '../perf-escalade.js';
-import { readPerfSettings, type PerfConfig } from '../perf-config.js';
-import { estimateRollout, readRollout, renderRolloutCost, rolloutPrice, rolloutWarnings } from '../cost-estimate.js';
+import { readPlans, renderPerf } from '../perf/perf.js';
+import { readRunStates, runJournals, runsBetween } from '../perf/perf-runs.js';
+import { renderInspection } from '../inspect/inspect.js';
+import { inspectFolder } from '../inspect/inspect-read.js';
+import { readPerf } from '../perf/perf-read.js';
+import { escaladeLines } from '../perf/perf-escalade.js';
+import { readPerfSettings, type PerfConfig } from '../perf/perf-config.js';
+import { estimateRollout, readRollout, renderRolloutCost, rolloutPrice, rolloutWarnings } from '../cost/cost-estimate.js';
 import { type Io } from './context.js';
 
 type CorrectionsValues = { classify?: boolean; model?: string; cache?: string; 'cache-sous-causes'?: string; sample?: string; until?: string; since?: string; json?: boolean };
@@ -78,9 +78,10 @@ export async function correctionsOf(rest: string[], values: CorrectionsValues, i
 }
 
 /**
- * `cadence perf` : le tableau de bord du workflow, sans modèle ni écriture, lu dans les états de `cadence run` et les plans des projets du dossier ;
- * `read` : la lecture du dossier (readPerf ; les tests du calcul lui passent leurs journaux de lot).
- * Une erreur de saisie ou de lecture sort avec le code 1 (un ⚠ imprimé, 0). `--since` y est un jour qui tronque les fenêtres, non l'instant de `corrections --since`.
+ * `cadence perf` : le tableau de bord du workflow, sans modèle ni écriture, lu dans les états de `cadence run` et les
+ * plans des projets du dossier ; `read` : la lecture du dossier (readPerf ; les tests du calcul lui passent leurs
+ * journaux de lot). Une erreur de saisie ou de lecture sort avec le code 1 (un ⚠ imprimé, 0). `--since` y est un jour
+ * qui tronque les fenêtres, non l'instant de `corrections --since`.
  */
 export function perf(rest: string[], values: { since?: string; json?: boolean }, today: Day, io: Io, read: typeof readPerf = readPerf): number {
   try {

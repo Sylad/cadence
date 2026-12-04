@@ -6256,11 +6256,12 @@ lots:
     finished: 2026-12-04
   - id: L1060
     title: "cadence run --reponse --fond sur un run déjà intégré, clos ou refusé (L1057) répond « repris en arrière-plan », code 0, et le refus n'est qu'au journal (revue L1058, 04-12) : vérifier l'état AVANT de détacher et refuser au premier plan avec un code non nul ; tester aussi le refus d'un run tenu par un processus vivant. Mesure : 0 « repris » affiché pour un run qui ne reprend pas"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-12-04
     started: 2026-12-04
     review: { date: 2026-12-04, verdict: "conforme (tmp/lead/cad-L1060-claude.md) : chaque état qui ne reprend pas est refusé au premier plan, code 1 ; 3 notes mineures (refus recopiés de run.ts:519-521, rattrapage npm ci joué deux fois sur environnement-perime, état lu avant le verrou)", commit: 288e9c3a9d2d5081b3ce263f12f043a44dddef2f }
+    finished: 2026-12-04
   - id: L1061
     title: "L1057 suite : paquet absent du dossier sans node_modules vu au lancement ; Ctrl-C pendant le npm ci initial → état refusé avec geste « relancer » (pas --reponse) ; gestes nvm cohérents (.nvmrc et engines) ; commande de reprise citée pour le shell (guillemets simples) et --fond gardé ; --liste lit aussi l'ancien detail"
     status: todo

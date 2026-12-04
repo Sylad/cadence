@@ -6184,9 +6184,10 @@ lots:
     finished: 2026-12-04
   - id: L1055
     title: "cadence run : reprendre aussi « API Error: No response from API (waited 3m, then 10m on the retry) » (vécu 03-12 : 6 runs coupés sur mini-blue dans la journée, dont warhammer40k L282 à 19 h 24 après 0,34 $) — la session est reprise une fois comme une coupure passagère ; si elle récidive sur la même machine, le dire (réseau ou proxy de la machine) et proposer une autre machine. Mesure : 0 run en echec pour ce message"
-    status: todo
+    status: doing
     estimate: 0.25
     created: 2026-12-03
+    started: 2026-12-04
   - id: L1056
     title: "Plafond mémoire configurable des runs et des portes (retour du compte pro 03-12 : un mutant du test de mutation de canopy-charts a pris 12 Go et fait tomber le PC, OOM WSL 24 Go ; leur parade systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0, timeout par mutant). Mesure : 0 chute de machine par un run ou une porte"
     status: doing

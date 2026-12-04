@@ -1,0 +1,22 @@
+{
+  "id": "D-56",
+  "texte": "ok, nettoie tout ça. Il faut du code propre et clair, pour que si quelqu'un tombe dessus ne sois pas perdu!",
+  "date": "2026-12-04",
+  "etat": "ouverte",
+  "preuve": "",
+  "precisions": [
+    "2026-12-04 11 h 03 — en réponse à « orchestrate est déjà retiré (L850), restent la commande-panneau, la clé orchestrate: et le dossier ~/.cadence/orchestrate/ ». Lecture du lead : faire tout le nettoyage L1035-L1039 puis le retrait L1040 en 3.1.0 (liste finale envoyée au compte pro avant publication ; garder ce qu'il utilise : ~/.cadence/orchestrate en repli, raf public/title/uses, lead hold/release).",
+    {
+      "date": "2026-12-04",
+      "texte": "11 h 04, Sylvain : « et faudra informer pro bien sur » → le compte pro est prévenu dans la boîte : plan du nettoyage maintenant, puis liste finale des retraits avec remplaçants AVANT la publication de la 3.1.0."
+    }
+  ],
+  "lots": [
+    "L1035",
+    "L1036",
+    "L1037",
+    "L1038",
+    "L1039",
+    "L1040"
+  ]
+}

@@ -14,6 +14,7 @@ import { noteBloquee, SEUIL_INACTIF_MIN } from '../inactif.js';
 import { ligneCreneau, type Suivant } from './creneau.js';
 import { noteAttente } from '../../../scripts/attente-fin-run.mjs';
 import { detacher, lireReponse, reprendreAuFond, type Reponse } from '../../../scripts/reponse-fond.mjs'; // L1058
+import { lignesListePerime } from '../../../scripts/environnement-run.mjs'; // revue L1057 r1 (m4)
 
 /** D-15 : ce que --liste dit d'un run en quota (L952 : une lecture rejetée dit sa raison) ; D-18 : une reprise seule seulement si un processus vivant attend, sinon l'attente est arrêtée. */
 const quotaListe = (e: Etat, q: Quota, l = nomLimite(q.limite), p = q.reprise ? occupantRun(e.fichier) : null) => (!q.reprise ? (q.raison ? `${l}, ${q.raison} : reprendre : cadence run --reponse ${e.id} "reprends"` : `${l}, heure de reprise illisible : cadence run --reponse`)
@@ -80,6 +81,7 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
           noteAttente(e)].filter(Boolean); // L794, L982
         out(`${e.id}  ${l.etat}${interrompu ? ` (reprendre : cadence run --reponse ${e.id} "reprends")` : ''}  ${e.demande.split('\n')[0].slice(0, 80)}`
           + `${notes.map((n) => `  · ${n}`).join('')}${interrompu ? causeListe(e.journal) : ''}`);
+        lignesListePerime(e).forEach((x) => out(x)); // revue L1057 r1 (m4) : la cause et la commande d'un refus pour l'environnement
         if (l.absents) out(`    commits absents de la cible : ${l.absents} — ${e.cible} ; clore en archivant son travail : cadence run --clore ${e.id}`);
       }
       if (!etats.length) out('aucun run'); return 0;

@@ -20,7 +20,7 @@ import { CONSIGNE_FINI, garderRapport, origineRapport, type EtatRapport } from '
 import { cheminWorktree, HOOKS, OUTILS_DU_LEAD, reglagesRun } from '../socle.js';
 import { briefRegistre, entreeCommitee, lignesEtatsRemis, preparerRegistre, registreAIntegrer, registreOuvert } from '../registre.js';
 import { fichiersNonCommites, nommerFichiers } from '../../../scripts/arbre-non-commite.mjs'; // L722 : même lecture que src/repo-held.ts
-import { perimeDuRun, perimeAuLancement, refuserAuLancement, refusReponse, type AvecPerimeAuLancement } from '../../../scripts/environnement-run.mjs'; // L764 : même lecture que src/verify-gate.ts ; L1057 : au lancement aussi
+import { perimeDuRun, demarrerOuRefuser, refusReponse, type AvecPerimeAuLancement } from '../../../scripts/environnement-run.mjs'; // L764 : même lecture que src/verify-gate.ts ; L1057 : au lancement aussi
 import { commandesDeRegeneration, regenerer, retirerRegenerations, TRAILER_REGENERATION } from './regenerer.js';
 import { avecRefusCadence, commandesNommees, interditsDuRun, leverPourCadence } from '../../../scripts/commandes-du-brief.mjs'; // L792, L840 : commandes cadence permises
 import { jouerPorte, ligneTestsTouches, quelleSuite } from './porte-run.js'; // L786, L838 : la porte jouée, son verdict et sa mesure
@@ -492,10 +492,8 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
     demande: a.demande, pieces: aig.pieces.map((p) => chemin(worktree, p)), taille: a.taille ?? 'fonction', mode: aig.mode, modele, acces_cluster: cfg(worktree).o.prodAccess === true, registre: a.registre, ...(a.lot ? { lot: a.lot } : {}),
     ...(nommees.nommeSpec ? { spec_check: true } : {}), ...(visible ? { lot_visible: true } : {}),
     ...champsDepart(depart, plafond), ...sousTaches.champs, ...(a.journal ? { journal: a.journal } : {}), session: crypto.randomUUID(), cout_usd: 0, etat: 'en-cours', detail: '', debut: new Date().toISOString() };
-  const vieux = perimeAuLancement(e, a.out); // L1057 : ce que la porte refuserait après le travail est refusé avant la session, 0 $
-  if (vieux) return refuserAuLancement(e, vieux, { retirer: retirerRun, sauver, out: a.out });
-  sauver(e);
-  verrouiller(e);
+  const refuse = demarrerOuRefuser(e, { sauver, verrouiller, rendre: () => rendreVerrou(fichierVerrou(e.fichier)), retirer: retirerRun, out: a.out }); // L1057 : refusé avant la session, 0 $ ; r1 (m5) : état écrit et verrouillé avant npm ci
+  if (refuse) return refuse;
   a.out(`cadence run ${id} : session ${modeleDit(modele, depart.raison)} en mode ${aig.mode} (${aig.raison}) dans ${worktree}${aig.migration ? ` ; cadence.yaml : ${aig.migration}` : ''}`);
   [...sousTaches.lignes, ...lignesRepli(`cadence run ${id}`, memoire, { sonde: a.sondeMemoire, quoi: ['session', 'porte'] })].forEach((l) => a.out(l)); // L1056 : sans systemd utilisateur (macOS), le plafond non appliqué, dit une fois
   if (sales.length) a.out(`cadence run ${id} : l'arbre principal a des modifications non commitées (hors plan en attente) : ${nommerFichiers(sales)} — le run part de `
@@ -519,9 +517,9 @@ export function repondreRun(id: string, repo: string, reponse: string, o: Opts):
   try {
     const e = lireEtat(f);
     if (e.etat === 'integre') throw new Error(`cadence run : ${id} est déjà intégré`);
-    refusReponse(e); // L1057 : refusé au lancement, aucune session à reprendre
     // Revue L745 (M2) : un run clos n'a plus sa branche ; la session partirait pour rien et réécrirait son état
     if (e.clos) throw new Error(`cadence run : ${id} est clos (--clore) le ${e.clos.date.slice(0, 10)} : sa branche est retirée, son travail archivé (cadence run --archives), rien à reprendre ; une suite : cadence run "<demande>"`);
+    refusReponse(e, { out: o.out, texte: reponse, sauver }); // L1057 : refusé au lancement, rien à reprendre ; r1 (M2) : rendu environnement-perime et toujours périmé, aucune session
     // L724 : la réponse du lead à une porte rouge est une correction ; L971 : de même au plafond de coût, sans escalade
     const rouge = rougeARepondre(e);
     if (rouge !== undefined) ouvrirCorrection(e, rouge, o.out, true);

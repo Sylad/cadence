@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { etatVu, occupantRun, oublierReglages, sauver, type Etat } from './run.js';
 import { arreterEtDire } from '../processus.js';
 import { listePlafond } from '../../../scripts/plafond-escalade.mjs';
+import { listePerimeAuLancement } from '../../../scripts/environnement-run.mjs';
 
 /** Un run qui vit ou se reprend (--reponse) n'est ni « intégré à la main » ni clos, sauf sans processus vivant et sa tête déjà sur la cible (L767). */
 const REPRENABLES = ['en-cours', 'interrompu', 'attente', 'quota'];
@@ -82,7 +83,7 @@ export function etatListe(e: Etat): { etat: string; absents?: string } {
     const quand = `clos le ${e.clos.date.slice(0, 10)}`, etait = `était ${e.etat}${e.clos.restes?.length ? ` ; ${e.clos.restes.join(' ; ')}` : ''}`;
     return { etat: e.clos.integre ?? !e.clos.force ? `integre a la main (${e.cible} = ${e.clos.cible.slice(0, 7)}), ${quand} (${etait})` : `${quand} sans intégration, travail archivé : cadence run --archives (${etait})` };
   }
-  const plafond = listePlafond(e); // L971 : rendu au plafond dès son lancement, ni branche ni worktree
+  const plafond = listePlafond(e) ?? listePerimeAuLancement(e); // L971 : rendu au plafond dès son lancement ; L1057 : refusé pour son environnement ; ni branche ni worktree
   if (plafond) return { etat: plafond };
   const vu = etatVu(e);
   if (vu === 'integre' || vu === 'en-cours') return { etat: vu };

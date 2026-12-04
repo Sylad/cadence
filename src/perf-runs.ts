@@ -30,6 +30,8 @@ interface RunState {
   lot_visible?: boolean;
   /** L971 : l'escalade vers Fable refusée au plafond de coût du lot ; `au_lancement` : aucune session lancée. */
   plafond?: { au_lancement?: boolean };
+  /** L1057 : refusé au lancement pour un environnement périmé, aucune session lancée. */
+  perime_au_lancement?: boolean;
   clos?: { date?: string };
   /** Fin du run : la date de dernière écriture du fichier (le run écrit son état final en dernier, `sauver` de `fin`) ; absente pour un run clos, que --clore a réécrit plus tard. */
   fin?: string;
@@ -164,7 +166,7 @@ function runJournal(project: string, lot: string, states: RunState[], planLot?: 
   if (visible && planLot?.ux) steps.push({ n: steps.length + 1, kind: 'ux', status: 'ok' });
   return {
     wave: RUN_WAVE, waveCreated: runs[0].debut, waveReadable: true, decisions: [], project, lot, visible, small: false,
-    status: statusOf(runs.at(-1)!)!, steps, implemented: runs.some((s) => IMPLEMENTED.has(s.etat) || (s.etat === 'plafond-cout' && !s.plafond?.au_lancement)), passes: runs.flatMap((s) => runPasses(s, project, lot, visible)),
+    status: statusOf(runs.at(-1)!)!, steps, implemented: runs.some((s) => (IMPLEMENTED.has(s.etat) && !s.perime_au_lancement) || (s.etat === 'plafond-cout' && !s.plafond?.au_lancement)), passes: runs.flatMap((s) => runPasses(s, project, lot, visible)),
   };
 }
 

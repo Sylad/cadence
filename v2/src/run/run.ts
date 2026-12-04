@@ -20,7 +20,7 @@ import { CONSIGNE_FINI, garderRapport, origineRapport, type EtatRapport } from '
 import { cheminWorktree, HOOKS, OUTILS_DU_LEAD, reglagesRun } from '../socle.js';
 import { briefRegistre, entreeCommitee, lignesEtatsRemis, preparerRegistre, registreAIntegrer, registreOuvert } from '../registre.js';
 import { fichiersNonCommites, nommerFichiers } from '../../../scripts/arbre-non-commite.mjs'; // L722 : même lecture que src/repo-held.ts
-import { ignorerPerime, lignesPerime, remettreANiveau } from '../../../scripts/environnement-porte.mjs'; // L764 : même lecture que src/verify-gate.ts
+import { perimeDuRun, perimeAuLancement, refuserAuLancement, refusReponse, type AvecPerimeAuLancement } from '../../../scripts/environnement-run.mjs'; // L764 : même lecture que src/verify-gate.ts ; L1057 : au lancement aussi
 import { commandesDeRegeneration, regenerer, retirerRegenerations, TRAILER_REGENERATION } from './regenerer.js';
 import { avecRefusCadence, commandesNommees, interditsDuRun, leverPourCadence } from '../../../scripts/commandes-du-brief.mjs'; // L792, L840 : commandes cadence permises
 import { jouerPorte, ligneTestsTouches, quelleSuite } from './porte-run.js'; // L786, L838 : la porte jouée, son verdict et sa mesure
@@ -50,7 +50,7 @@ export interface Conflit { cible: string; sur: string; fichiers: string[]; resol
 export interface Correction { rouge: string; message?: string; verte?: boolean; commits?: number; fichiers?: string[] }
 export type EtatRun = 'en-cours' | 'interrompu' | 'attente' | 'quota' | 'sans-commit' | 'echec' | 'conflit' | 'porte-rouge' | 'environnement-perime' | 'sans-porte' | 'refus-integration' | 'integre' | 'plafond-cout';
 /** `rapport`, `rapport_tour`, `rapport_sans_marqueur`, `messages` : ../rapport.ts (EtatRapport, issues #57 et #58). */
-export interface Etat extends EtatRapport, AvecGroupe, EtatAttente, EtatApi { id: string; repo: string; branche: string; cible: string; base: string; worktree: string; fichier: string; demande: string;
+export interface Etat extends EtatRapport, AvecGroupe, EtatAttente, EtatApi, AvecPerimeAuLancement { id: string; repo: string; branche: string; cible: string; base: string; worktree: string; fichier: string; demande: string;
   pieces: string[]; taille: string; mode: 'complet' | 'leger'; modele?: string; acces_cluster: boolean; registre?: string; lot?: string; session: string; cout_usd: number;
   etat: EtatRun; detail: string; debut: string; integre?: string; quota?: Quota; journal?: string; conflits?: Conflit[]; corrections?: Correction[];
   /** L726 (escalade.ts) : pourquoi `modele` ; le run est une correction après revue (un run du lot déjà intégré) ; passes de correction du lot avant ce run ;
@@ -164,15 +164,6 @@ function commandesDuRun(e: Etat, out: (l: string) => void): string[] {
   if (t.ligne) out(t.ligne);
   e.porte_rapide = t.ciblee ? t.ligne : undefined;
   return [...cmds.slice(0, cmds.length - tests.length), ...t.commandes];
-}
-/** L764 : l'environnement du worktree avant la porte (node_modules en retard sur package-lock.json, remis à niveau par npm ci depuis L906 ; Node du PATH hors de
- * .nvmrc ou engines.node) ; la sortie à rendre quand il reste périmé (npm ci en échec, Node), null sinon (ou CADENCE_PORTE_ENV=jouer, dit dans le journal). */
-function perime(e: Etat, out: (l: string) => void): string | null {
-  const p = remettreANiveau({ qui: 'porte du run', racine: e.worktree, env: process.env, out }).problemes; // L906 : npm ci joué ici, seul son échec est rendu
-  if (!p.length) return null;
-  const lignes = lignesPerime('porte du run', p);
-  if (ignorerPerime(process.env)) { out(['porte du run : environnement périmé, porte jouée quand même (CADENCE_PORTE_ENV=jouer) — un rouge peut venir de lui :', ...lignes.slice(1, -1)].join('\n')); return null; }
-  return [...lignes, `  après la remise à niveau : cadence run --reponse ${e.id} "environnement remis à niveau" (la session reprend, puis la porte est rejouée)`].join('\n');
 }
 // L709 (issue #55) : rien de ce qui lie un processus à la session Claude Code lanceuse (pid, socket, auth rafraîchie par l'hôte) ; `neuve` : 1re session, id de l'état.
 const LIEN_HOTE = /^CLAUDE_(PID|SSH_\w+|CODE_(CHILD_SESSION|MESSAGING_\w+|SDK_HAS_HOST_AUTH_REFRESH|HOST_SESSION_ID|SESSION_ID))$/;
@@ -379,7 +370,7 @@ function suite(e: Etat, o: Opts): Etat {
       const cmds = commandesDuRun(e, o.out); // L764 : relue à chaque essai, au commit qui sera intégré (après le rebase, après la correction)
       if (!cmds.length && !o.sansPorte) return arretSansCommande();
       const r = registreAIntegrer(e, cible, o.out); // L701 : sans option, rien au registre ; --registre D-n, aucune entrée neuve ; L787 : un état changé est remis
-      const vieux = r ? null : perime(e, o.out);
+      const vieux = r ? null : perimeDuRun(e, o.out); // L906 : npm ci joué ici, seul son échec est rendu (scripts/environnement-run.mjs)
       if (vieux) { e.etat = 'environnement-perime'; e.detail = vieux; return fin(e, o); } // L764 : pas de rouge trompeur, pas de correction demandée à la session
       const g = r ? null : regenererRun(e, o.out); // L781 : avant la porte, qui juge le commit intégré, données générées comprises
       const p = r ? { ok: false, sortie: r } : g && !g.ok ? g : jouerPorte(cmds, e, o.out);
@@ -486,7 +477,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   // L971 : pas au-delà du plafond de coût du lot (run.escalationCostCap, refusé mal formé avant tout), le run est alors rendu au lead sans session ; L1056 : run.memoryMax aussi
   const memoire = plafondMemoireDuDepot(repo), plafond = plafondDuDepot(repo), depart = departDuLot({ modele: choisi, raison: a.modele ? a.modeleRaison ?? '--modele' : 'par défaut' }, a.lot, { dossier: runs, repo, id, raf: a.raf ?? RAF, plafond });
   if (depart.rendu) return renduAuLancement({ id, repo, cible, base: git(repo, 'rev-parse', 'HEAD'), worktree, fichier: join(runs, `${basename(repo)}-${id}.json`), demande: a.demande, lot: a.lot, journal: a.journal }, depart, { sauver, out: a.out });
-  if (a.lot) commiterStart(repo, a.lot, id, a.out); // L796 (3) : avant le worktree, qui part du commit
+  commiterStart(repo, a.lot, id, a.out); // L796 (3) : avant le worktree, qui part du commit ; sans lot, rien
   // L722 : D-1.json modifié à la main pendant un run (13-11) a fait refuser l'intégration ; ce qui n'est pas commité au départ est nommé (lu avant le worktree).
   const sales = fichiersNonCommites(repo) ?? [];
   const modele = depart.modele;
@@ -501,6 +492,8 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
     demande: a.demande, pieces: aig.pieces.map((p) => chemin(worktree, p)), taille: a.taille ?? 'fonction', mode: aig.mode, modele, acces_cluster: cfg(worktree).o.prodAccess === true, registre: a.registre, ...(a.lot ? { lot: a.lot } : {}),
     ...(nommees.nommeSpec ? { spec_check: true } : {}), ...(visible ? { lot_visible: true } : {}),
     ...champsDepart(depart, plafond), ...sousTaches.champs, ...(a.journal ? { journal: a.journal } : {}), session: crypto.randomUUID(), cout_usd: 0, etat: 'en-cours', detail: '', debut: new Date().toISOString() };
+  const vieux = perimeAuLancement(e, a.out); // L1057 : ce que la porte refuserait après le travail est refusé avant la session, 0 $
+  if (vieux) return refuserAuLancement(e, vieux, { retirer: retirerRun, sauver, out: a.out });
   sauver(e);
   verrouiller(e);
   a.out(`cadence run ${id} : session ${modeleDit(modele, depart.raison)} en mode ${aig.mode} (${aig.raison}) dans ${worktree}${aig.migration ? ` ; cadence.yaml : ${aig.migration}` : ''}`);
@@ -526,6 +519,7 @@ export function repondreRun(id: string, repo: string, reponse: string, o: Opts):
   try {
     const e = lireEtat(f);
     if (e.etat === 'integre') throw new Error(`cadence run : ${id} est déjà intégré`);
+    refusReponse(e); // L1057 : refusé au lancement, aucune session à reprendre
     // Revue L745 (M2) : un run clos n'a plus sa branche ; la session partirait pour rien et réécrirait son état
     if (e.clos) throw new Error(`cadence run : ${id} est clos (--clore) le ${e.clos.date.slice(0, 10)} : sa branche est retirée, son travail archivé (cadence run --archives), rien à reprendre ; une suite : cadence run "<demande>"`);
     // L724 : la réponse du lead à une porte rouge est une correction ; L971 : de même au plafond de coût, sans escalade

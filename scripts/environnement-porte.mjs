@@ -355,9 +355,9 @@ function reprendreLesAnciens(dirs) {
  * l'environnement relu. Rend { problemes, remis, lignes } : `problemes`, ce qui reste périmé (rendu comme avant par lignesPerime), avec, si un npm ci a
  * échoué, sa cause (code et fin de sortie) en tête ; `remis`, les npm ci réussis ({ dossier, ecarts, ms }) ; `lignes`, ce que la porte en dit, préfixé par `qui`,
  * avec le temps ajouté, chacune passée aussi à `out` quand il est donné. Un dossier à jour ne voit jamais npm ci. `env`, `node`, `arbre` : comme
- * environnementPerime ; `lancer` (tests) remplace `npmCi`.
+ * environnementPerime ; `lancer` (tests) remplace `npmCi` ; `par` (L1057) : qui joue npm ci, dit dans la cause d'un échec (« la porte » par défaut, « le lancement du run »).
  */
-export function remettreANiveau({ qui, racine, env = process.env, node, arbre = racine, out = () => {}, lancer = npmCi }) {
+export function remettreANiveau({ qui, racine, env = process.env, node, arbre = racine, out = () => {}, lancer = npmCi, par = 'la porte' }) {
   reprendreLesAnciens(dossiers(racine));
   const o = { arbre }, avant = environnementPerime(racine, env, node, o);
   const retard = avant.filter((p) => p.dossier);
@@ -367,7 +367,7 @@ export function remettreANiveau({ qui, racine, env = process.env, node, arbre = 
     const nom = nomRelatif(racine, p.dossier), debut = Date.now(), r = aCoteDeLAncien(p.dossier, () => lancer(p.dossier, env)), ms = Date.now() - debut;
     if (r.code !== 0) {
       const fin = r.sortie.trimEnd().split('\n').slice(-FIN_SORTIE).map((l) => `      | ${l}`).join('\n');
-      const cause = { probleme: `npm ci a échoué dans ${nom} (code ${r.code}, ${secondes(ms)}), joué par la porte parce que ${p.probleme}${fin ? ` :\n${fin}` : ''}`, remede: p.remede };
+      const cause = { probleme: `npm ci a échoué dans ${nom} (code ${r.code}, ${secondes(ms)}), joué par ${par} parce que ${p.probleme}${fin ? ` :\n${fin}` : ''}`, remede: p.remede };
       dire(`${qui} : npm ci en échec dans ${nom} (code ${r.code}, ${secondes(ms)}), son node_modules d'avant remis en place — la porte n'est pas jouée`);
       // node_modules est celui d'avant (toujours en retard) : il n'est pas relu ; les dossiers non tentés et le Node restent dits.
       return { problemes: [cause, ...avant.filter((x) => x !== p && !remis.some((m) => m.dossier === x.dossier))], remis, lignes };

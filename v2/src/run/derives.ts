@@ -72,7 +72,8 @@ function startSeul(repo: string, plan: string, lot: string): boolean {
 /** L796 (3, issue #70) : un `raf start` laissé non commité faisait rendre son lot refus-integration (~50 min). Un plan qui ne diffère de HEAD QUE par le statut
  * du lot (et `started`) est commité par le run, hooks compris, au modèle `plan.commit` du projet ; sinon rien, l'avertissement des fichiers non commités reste.
  * L923 : les fichiers dérivés du plan que raf start vient de régénérer partent avec lui, comme au commit de raf done (L509). */
-export function commiterStart(repo: string, lot: string, id: string, out: (l: string) => void): void {
+export function commiterStart(repo: string, lot: string | undefined, id: string, out: (l: string) => void): void {
+  if (!lot) return; // un run sans lot n'a pas de raf start à commiter (L1057 : la branche quitte executerRun, au plafond de complexité)
   const d = derivesDuPlan(repo), sales = fichiersNonCommites(repo) ?? [];
   if (!sales.includes(d.plan) || !startSeul(repo, d.plan, lot)) return;
   const derives = sales.filter((f) => estDerive(d, f) && suivi(repo, f));

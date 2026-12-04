@@ -3,6 +3,7 @@
 // et .jscpd.json sans toucher la base) : son sommet d79ce28d, mesuré dans un worktree jetable avec les outils d'aujourd'hui, est sa base, clé par clé.
 // Une montée d'outil (ESLint, sonarjs, knip, jscpd) faite plus tard par un autre lot de config peut faire différer cette mesure : viser alors ce lot-là.
 import { execFileSync, spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -12,7 +13,13 @@ import { lancer, PAR_MESURE_QUALITE_MS } from './helpers.js';
 
 const RACINE = join(import.meta.dirname, '..');
 const SOMMET_L994 = 'd79ce28d577';
-const worktrees = () => execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd: RACINE, encoding: 'utf8' });
+/**
+ * Les worktrees de cette suite : ceux du dépôt dont le chemin est sous sa racine temporaire privée (TMPDIR de test/global-setup.ts), où mesurerAuCommit crée
+ * le sien. Le .git est commun à l'arbre principal et à tous les worktrees de run : la porte d'un autre run qui joue ce test au même moment y ajoute son
+ * worktree jetable, et main y avance (porte rouge du 04-12, L1059) ; la liste entière jugeait ces processus-là, pas celui-ci.
+ */
+const worktrees = () => execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd: RACINE, encoding: 'utf8' }).split('\n\n')
+  .filter((bloc) => bloc.startsWith(`worktree ${tmpdir()}/`)).join('\n\n');
 /**
  * L1052 (porte rouge : délai de 120 s dépassé, rejoué seul compris) : ce test mesure deux fois le dépôt entier, pas un petit dépôt de test.
  * Une telle mesure prend 11,5 s sur une machine libre (12 cœurs, 03-12), environ 7 fois les ≈ 1,7 s d'une mesure de PAR_MESURE_QUALITE_MS : son délai

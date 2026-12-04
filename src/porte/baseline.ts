@@ -1,5 +1,5 @@
-// Ligne de base des tests (L213) : un lot n'est pas rendu « tests rouges » pour des échecs déjà présents au sha de départ.
-// La lecture des rouges dans la sortie d'un lanceur vit dans scripts/rouges-porte.mjs (L842), partagée avec la porte de `cadence run`.
+// Ligne de base des tests : un lot n'est pas rendu « tests rouges » pour des échecs déjà présents au sha de départ.
+// La lecture des rouges dans la sortie d'un lanceur vit dans scripts/rouges-porte.mjs, partagée avec la porte de `cadence run`.
 import { clean, FILE_LOAD_FAIL, MARKERS, stripAnsi } from '../../scripts/rouges-porte.mjs';
 
 export { failedTests, hasUnnamedFailure, jestTestFiles, nodeTestFiles, nodeTestRan, unloadedSuites } from '../../scripts/rouges-porte.mjs';
@@ -9,7 +9,8 @@ const SUMMARY = /^\s*(?:Test Files?|Tests?)\s+\d/;
 const TIMEOUT = /(?:timed out in|Exceeded timeout of)\s+(\d+)\s*ms/i;
 
 /**
- * Le délai (ms) de chaque test qui a expiré dans la sortie d'un lanceur (L510) : le message d'expiration est lu sous le dernier test nommé rouge qui le précède, avec le nom que donne `failedTests`.
+ * Le délai (ms) de chaque test qui a expiré dans la sortie d'un lanceur : le message d'expiration est lu sous le dernier test nommé rouge qui le précède, avec
+ * le nom que donne `failedTests`.
  * Un message sans test nommé avant lui ne désigne rien et n'est pas retenu.
  */
 export function timeoutLimits(output: string): Map<string, number> {

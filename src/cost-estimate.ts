@@ -1,4 +1,4 @@
-// `cadence cost` (L693) : le coût d'un déroulé estimé sans modèle ni banc, d'après les règles connues de la facturation d'une session Claude.
+// `cadence cost` : le coût d'un déroulé estimé sans modèle ni banc, d'après les règles connues de la facturation d'une session Claude.
 import { isObject } from './yaml-keys.js';
 import { RafError } from './plan.js';
 import { cacheWritePrice, cacheWriteWarning, type ModelPrice, type PerfConfig, type PriceGrid } from './perf-config.js';
@@ -27,7 +27,10 @@ interface CostSession {
 interface Rollout {
   model: string;
   prices?: ModelPrice;
-  /** Le prix d'écriture en multiple du prix d'entrée, quand le déroulé le fixe ; sinon celui de la grille (`cacheWrite`, par défaut entrée × 2), la même que `cadence perf` (L704). */
+  /**
+   * Le prix d'écriture en multiple du prix d'entrée, quand le déroulé le fixe ; sinon celui de la grille (`cacheWrite`, par défaut entrée × 2),
+   * la même que `cadence perf`.
+   */
   cacheWriteFactor?: number;
   sessions: CostSession[];
 }
@@ -128,7 +131,7 @@ export function rolloutPrice(r: Rollout, grid: PriceGrid | null): ModelPrice {
   throw new RafError(`modèle sans prix : ${r.model} (déclarer perf.prices.${r.model} dans cadence.yaml, ou prices dans le déroulé)`);
 }
 
-/** L'avertissement d'un déroulé chiffré par une grille sans `cacheWrite` pour son modèle (L704) ; aucun quand le déroulé fixe son prix ou son facteur. */
+/** L'avertissement d'un déroulé chiffré par une grille sans `cacheWrite` pour son modèle ; aucun quand le déroulé fixe son prix ou son facteur. */
 export function rolloutWarnings(r: Rollout, settings: PerfConfig): string[] {
   if (r.prices || r.cacheWriteFactor !== undefined || !settings.defaultCacheWrite?.includes(r.model)) return [];
   return [cacheWriteWarning([r.model])];

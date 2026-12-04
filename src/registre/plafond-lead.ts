@@ -1,4 +1,4 @@
-// Le plafond que le lead applique (L802, D-30) : sous le réglage CADENCE_MAX_SESSIONS, le lead peut se borner plus bas (rythme du quota, par exemple),
+// Le plafond que le lead applique : sous le réglage CADENCE_MAX_SESSIONS, le lead peut se borner plus bas (rythme du quota, par exemple),
 // et la bande cadence-hud et `lead tour` doivent compter les créneaux sur ce plafond-là, pas sur le réglage.
 // Le fichier vit dans le foyer de cadence (`plafond-lead.json`) : la bande le lit sans la CLI, comme les sessions du lead.
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';

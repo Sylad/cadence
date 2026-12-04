@@ -34,12 +34,15 @@ export interface Windows {
 const DEGRADATION = 0.25;
 /** Sous ce nombre de lots dans l'une des deux fenêtres, pas de tendance (R13). */
 const MIN_SAMPLE = 5;
-/** Durées de mur : sous ce nombre d'étapes dans l'une des deux fenêtres, pas de tendance (L280). Mesuré sur 12–18-10 contre 05–11 et 17–23-10 contre 10–16 : sous 10 étapes, la variation d'une fenêtre à l'autre n'est pas interprétable (`accept` −61 % sur 7, `ux` +31 % sur 5, sans changement du travail). */
+/**
+ * Durées de mur : sous ce nombre d'étapes dans l'une des deux fenêtres, pas de tendance. Mesuré sur deux paires de semaines : sous 10 étapes, la variation
+ * d'une fenêtre à l'autre n'est pas interprétable (`accept` −61 % sur 7, `ux` +31 % sur 5, sans changement du travail).
+ */
 const MIN_STEPS = 10;
 /** Goulot net (R19) : une cause pèse au moins cette part des passes classées, avec au moins MIN_CLASSIFIED passes classées. */
 const BOTTLENECK_SHARE = 0.5;
 const MIN_CLASSIFIED = 10;
-/** Les étapes de la chaîne spec : un lot qui en a une est mesuré à part pour ses tokens (L240). */
+/** Les étapes de la chaîne spec : un lot qui en a une est mesuré à part pour ses tokens. */
 const SPEC_CHAIN = new Set(['spec', 'fiche', 'maquette', 'accept']);
 
 /** La classe de taille d'un lot : son estimate, « +spec » s'il est passé par la chaîne spec. Les tokens et la durée de mur (`lotMinutes`) la partagent ; le collecteur du mod (plugins/cadence-hud/hooks/collect.ts) en recopie la chaîne, `test/hud-classe-l414.test.ts` les relie. */
@@ -91,20 +94,30 @@ export interface CauseWindow {
   unclassifiedShare: number | null;
   /** Passes à constats de la fenêtre par sorte de revue qui les a levées (`review`, `review-small`, `ux`) : lu dans les journaux, sans modèle ni cache. */
   byReview: Record<string, number>;
-  /** Passes bug-code de la fenêtre par sous-cause et maillon dominant (L447) ; absent de la fenêtre précédente, sans passe bug-code ou sans cache des sous-causes lisible. */
+  /**
+   * Passes bug-code de la fenêtre par sous-cause et maillon dominant ; absent de la fenêtre précédente, sans passe bug-code ou sans cache des sous-causes
+   * lisible.
+   */
   bugCode?: BugCode;
 }
 
-/** L'étape qui porte la hausse des tokens d'une classe d'estimate (L312) : la sorte d'étape dont la somme des jetons par lot, en moyenne sur les lots de la classe, monte le plus d'une fenêtre à l'autre. */
+/**
+ * L'étape qui porte la hausse des tokens d'une classe d'estimate : la sorte d'étape dont la somme des jetons par lot, en moyenne sur les lots de la classe,
+ * monte le plus d'une fenêtre à l'autre.
+ */
 interface Carrier {
   kind: string;
   /** Hausse en jetons par lot ; toujours positive. */
   delta: number;
 }
 
-/** Les indicateurs de L226 : tokens par lot, délais, durées de mur. */
+/** Tokens par lot, délais, durées de mur. */
 export interface TokensBlock {
-  /** Par valeur exacte de l'estimate du plan (« 0.5 », « 1 »…) : médiane des tokens comptés par journal rendu ; `lots` = journaux. `carrier` : l'étape qui porte la hausse (L312). `p90` : p90 (rang le plus proche) des tokens des lots rendus des deux fenêtres ensemble, soit 14 jours glissants, sur `p90Lots` lots ; null sans lot (L501). */
+  /**
+   * Par valeur exacte de l'estimate du plan (« 0.5 », « 1 »…) : médiane des tokens comptés par journal rendu ; `lots` = journaux. `carrier` : l'étape qui porte
+   * la hausse. `p90` : p90 (rang le plus proche) des tokens des lots rendus des deux fenêtres ensemble, soit 14 jours glissants, sur `p90Lots` lots ; null sans
+   * lot.
+   */
   byEstimate: Record<string, Indicator & { carrier: Carrier | null; p90: number | null; p90Lots: number }>;
   reviewShare: Indicator;
 }
@@ -120,11 +133,11 @@ export interface CostBlock {
   withoutPrice: Record<string, number>;
   /** Lots livrés sans aucun journal, écartés du coût. */
   withoutJournal: { current: number; previous: number };
-  /** Monnaie déclarée sous `perf.currency` (L578) ; absente, les montants s'impriment sans symbole. */
+  /** Monnaie déclarée sous `perf.currency` ; absente, les montants s'impriment sans symbole. */
   currency?: string;
 }
 
-/** Les livraisons rouges d'une fenêtre ventilées (L282) ; `inconnue` : une ligne sans classe écrite dont le libellé n'est pas reconnu (L331). */
+/** Les livraisons rouges d'une fenêtre ventilées ; `inconnue` : une ligne sans classe écrite dont le libellé n'est pas reconnu. */
 type RedClass = FailClass | 'inconnue';
 export interface RedBreakdown {
   count: number;
@@ -139,7 +152,7 @@ export interface PrecheckVerdicts {
   non: number;
 }
 
-/** Ce que coûte le contrôle préalable dans une fenêtre (L322) : durées de mur en minutes, tokens comptés au quota (le local n'en compte aucun). */
+/** Ce que coûte le contrôle préalable dans une fenêtre : durées de mur en minutes, tokens comptés au quota (le local n'en compte aucun). */
 export interface PrecheckCost {
   /** Sessions sur le modèle local, dont celles en échec (repli sur Sonnet). */
   local: { runs: number; failed: number; minutes: number };
@@ -158,7 +171,10 @@ export interface PrecheckLot {
   sonnet: { minutes: number; tokens: number } | null;
 }
 
-/** Les escalades de modèle des lots rendus d'une fenêtre (L337) : lots escaladés et leur issue (`conforme` : la revue neuve l'était ; `rendu` : lot rendu malgré l'escalade ; `nonJouee` : budget du lot ; `echec` : une session escaladée n'a rien rendu, le modèle n'a pas jugé le lot). */
+/**
+ * Les escalades de modèle des lots rendus d'une fenêtre : lots escaladés et leur issue (`conforme` : la revue neuve l'était ; `rendu` : lot rendu malgré
+ * l'escalade ; `nonJouee` : budget du lot ; `echec` : une session escaladée n'a rien rendu, le modèle n'a pas jugé le lot).
+ */
 export interface EscalationCounts {
   lots: number;
   conforme: number;
@@ -176,25 +192,35 @@ export interface PerfResult {
   /** `ux` : sessions qui voient l'application par lot visible (étape ux, et review-small d'un petit lot visible) ; `dedicatedUx` : part des lots visibles revus par au moins une étape ux dédiée (information, sans ⚠ ni jumeau). */
   interventions: { handedOut: Indicator & { count: { current: number | null; previous: number | null } }; ux: Indicator; dedicatedUx: Indicator };
   /**
-   * Contrôle préalable (L288) : `yes` = part de « oui » parmi les lots rendus qui portent un verdict (information, sans ⚠ ni jumeau) ; `lots` = lots avec verdict.
-   * L322 : `verdicts` (répartition oui / partiel / non des lots rendus de chaque fenêtre), `cost` (durée et tokens des sessions du contrôle, local et repli Sonnet, et gain des « oui »),
+   * Contrôle préalable : `yes` = part de « oui » parmi les lots rendus qui portent un verdict (information, sans ⚠ ni jumeau) ; `lots` = lots avec verdict.
+   * `verdicts` (répartition oui / partiel / non des lots rendus de chaque fenêtre), `cost` (durée et tokens des sessions du contrôle, local et repli Sonnet, et
+   * gain des « oui »),
    * `lots` (une ligne par lot rendu de la fenêtre courante qui a une session de contrôle ou un verdict).
    */
   precheck: { yes: Indicator; verdicts: { current: PrecheckVerdicts | null; previous: PrecheckVerdicts | null }; cost: { current: PrecheckCost | null; previous: PrecheckCost | null }; lots: PrecheckLot[] };
-  /** Escalades de modèle (L337) : les lots terminés de chaque fenêtre dont le journal porte une escalade ; null, comme `instables`, `ecartes` et `precheck.verdicts`/`cost` : non mesuré (`measuredOnly`). */
+  /**
+   * Escalades de modèle : les lots terminés de chaque fenêtre dont le journal porte une escalade ; null, comme `instables`, `ecartes` et
+   * `precheck.verdicts`/`cost` : non mesuré (`measuredOnly`).
+   */
   escalations: { current: EscalationCounts | null; previous: EscalationCounts | null };
-  /** Tests rouges dans la suite de la porte, verts rejoués seuls (L354) : ni comptés ni corrigés. Une hausse dit que la machine est trop chargée pour la suite (`CADENCE_TEST_WORKERS`). */
+  /**
+   * Tests rouges dans la suite de la porte, verts rejoués seuls : ni comptés ni corrigés. Une hausse dit que la machine est trop chargée pour la suite
+   * (`CADENCE_TEST_WORKERS`).
+   */
   instables: { current: InstableCounts | null; previous: InstableCounts | null };
-  /** Part des constats de revue que L622 (majeur « inchangé » mis en suite) et L646 (mineur déjà noté repris, L649 : même reformulé) écartent au lieu de les compter (L638). */
+  /** Part des constats de revue écartés au lieu d'être comptés : majeur « inchangé » mis en suite, mineur déjà noté repris (même reformulé). */
   ecartes: { current: EcarteCounts | null; previous: EcarteCounts | null };
   tokens: TokensBlock;
-  /** Médiane de la durée de mur d'un lot rendu, en minutes (début de sa première étape → fin de sa dernière), par classe d'estimate comme `tokens.byEstimate` (L414) : le temps habituel que le panneau des lots compare à celui d'un lot en cours. */
+  /**
+   * Médiane de la durée de mur d'un lot rendu, en minutes (début de sa première étape → fin de sa dernière), par classe d'estimate comme `tokens.byEstimate` :
+   * le temps habituel que le panneau des lots compare à celui d'un lot en cours.
+   */
   lotMinutes: Record<string, Indicator>;
   delays: DelaysBlock;
   /** Médiane de la durée de mur en minutes, par sorte d'étape ; `lots` = étapes. */
   durations: Record<string, Indicator>;
   cost: CostBlock;
-  /** La qualité de livraison (L227) : livraisons rouges (jumeau de « livrés ») et constats QA bloquants (jumeau des défauts échappés). */
+  /** La qualité de livraison : livraisons rouges (jumeau de « livrés ») et constats QA bloquants (jumeau des défauts échappés). */
   quality: { redDeliveries: Indicator; qaBlocking: Indicator; reds: { current: RedBreakdown; previous: RedBreakdown } };
   /** Lots de journal rendus dans les deux fenêtres qui n'ont pas de lot dans les plans du dossier (R15). */
   orphans: number;
@@ -206,17 +232,17 @@ interface PerfInput {
   /** Les plans lisibles ; vide : les indicateurs qui lisent le plan sont n/d (R16). */
   plans: Plans;
   cache: Map<string, Classification>;
-  /** Le cache des sous-causes (L447), vide quand le fichier est absent ; absent quand il est illisible : la fenêtre courante ne porte alors pas `bugCode`. */
+  /** Le cache des sous-causes, vide quand le fichier est absent ; absent quand il est illisible : la fenêtre courante ne porte alors pas `bugCode`. */
   sousCache?: Map<string, SousClassification>;
   /** Jours de deliveries.log par projet ; un projet absent (pas un dépôt git, pas de journal de livraison) donne un délai de livraison n/d (R5). */
   deliveries?: Map<string, Day[]>;
-  /** Jours de deliveries-failed.log par projet (L227) ; un projet absent compte 0 livraison rouge. */
+  /** Jours de deliveries-failed.log par projet ; un projet absent compte 0 livraison rouge. */
   failedDeliveries?: Map<string, Day[]>;
-  /** Les mêmes livraisons rouges avec leur classe (L282) : de quoi les ventiler ; absent, la ventilation est vide. */
+  /** Les mêmes livraisons rouges avec leur classe : de quoi les ventiler ; absent, la ventilation est vide. */
   failures?: Map<string, FailedDelivery[]>;
   /** La grille de prix de cadence.yaml ; absente : coût n/d (R7). */
   prices?: PriceGrid | null;
-  /** Monnaie de la grille (L578) ; absente, aucun symbole derrière un montant. */
+  /** Monnaie de la grille ; absente, aucun symbole derrière un montant. */
   currency?: string;
   windows: Windows;
   today: Day;
@@ -263,7 +289,7 @@ export function isQaDefectNote(text: string): boolean {
 }
 
 const QA_BLOCKING = /(?<!\b0\s)(?<!\baucun\s)\bbloquant/i;
-/** Une note « QA … bloquant » (L227) : commence par QA et contient bloquant non précédé de « 0 » ou « aucun » ; « majeur » seul ne compte pas. */
+/** Une note « QA … bloquant » : commence par QA et contient bloquant non précédé de « 0 » ou « aucun » ; « majeur » seul ne compte pas. */
 export function isQaBlockingNote(text: string): boolean {
   const body = text.replace(NOTE_PREFIX, '');
   return body.startsWith('QA') && QA_BLOCKING.test(body);
@@ -351,7 +377,10 @@ function causeWindow(passes: { pass: JournalPass; day: Day }[], w: Window, cache
 /** La sorte d'étape sous laquelle la hausse se compte : `review` et `review-small` ne font qu'une (la taille du lot choisissait l'une ou l'autre, d'après un seuil de revue d'avant 3.0.0 : le passage de l'une à l'autre n'est pas une hausse). */
 const carrierKind = (kind: string): string => (kind === 'review-small' ? 'review' : kind);
 
-/** L'étape qui porte la hausse (L312) : la sorte d'étape dont la moyenne des jetons par lot monte le plus ; null sans hausse nette du total par lot, ou sans lot dans l'une des fenêtres. */
+/**
+ * L'étape qui porte la hausse : la sorte d'étape dont la moyenne des jetons par lot monte le plus ; null sans hausse nette du total par lot, ou sans lot dans
+ * l'une des fenêtres.
+ */
 function carrierOf(current: Map<string, number>[], previous: Map<string, number>[]): Carrier | null {
   if (current.length === 0 || previous.length === 0) return null;
   const mean = (lots: Map<string, number>[], kind: string) => lots.reduce((sum, l) => sum + (l.get(kind) ?? 0), 0) / lots.length;
@@ -381,7 +410,9 @@ export function computePerf(input: PerfInput): PerfResult {
   const withBudget = (w: Window) => rendered(w).filter((d) => d.j.budget !== undefined);
   const onBudget = both(windows, (w) => {
     const set = withBudget(w);
-    // Les passes ordinaires s'arrêtent avant la part d'escalade (L349) : sans escalade engagée, elles se comptent contre le budget moins cette part. Une escalade engagée libère la part à l'exécution : le lot se compte alors tout entier contre son budget. Une escalade « non jouée » n'a rien engagé (les passes ordinaires ont mangé la part) : la part reste retenue.
+    // Les passes ordinaires s'arrêtent avant la part d'escalade : sans escalade engagée, elles se comptent contre le budget moins cette part. Une escalade
+    // engagée libère la part à l'exécution : le lot se compte alors tout entier contre son budget. Une escalade « non jouée » n'a rien engagé (les passes
+    // ordinaires ont mangé la part) : la part reste retenue.
     const within = (j: (typeof set)[number]['j']) => j.steps.reduce((sum, s) => sum + (s.counted ?? 0), 0) <= j.budget! - (j.escalation && j.escalation.issue !== 'non jouée' ? 0 : j.escalationReserve ?? 0);
     return set.length === 0 ? null : set.filter((d) => within(d.j)).length / set.length;
   });
@@ -411,7 +442,7 @@ export function computePerf(input: PerfInput): PerfResult {
     return set.length === 0 ? null : set.filter((d) => pred(d.j.passes.length)).length / set.length;
   };
   const lotCounts = both(windows, (w) => lotsIn(w).length);
-  // L854 : les passes d'un run se classent comme les autres ; une porte rouge n'a pas de constat (sans constat), une correction après revue a le verdict de la revue.
+  // Les passes d'un run se classent comme les autres ; une porte rouge n'a pas de constat (sans constat), une correction après revue a le verdict de la revue.
   const passDays = withPasses.flatMap((d) => d.j.passes.map((pass) => ({ pass, day: pass.fixEnded && !Number.isNaN(Date.parse(pass.fixEnded)) ? toDay(new Date(pass.fixEnded)) : d.day })));
   const causes = { current: causeWindow(passDays, windows.current, cache, input.sousCache), previous: causeWindow(passDays, windows.previous, cache) };
 
@@ -435,7 +466,8 @@ export function computePerf(input: PerfInput): PerfResult {
     return !hasPlans || n === 0 ? null : handedOutOf(w) / n;
   });
   const visibleRendered = (w: Window) => rendered(w).filter((d) => d.j.visible);
-  // Une session qui voit l'application : l'étape ux, et la review-small d'un petit lot visible (sa seule revue d'ergonomie, `seesApp` du cycle) ; celle d'un lot plus gros n'est qu'une revue de code (L283).
+  // Une session qui voit l'application : l'étape ux, et la review-small d'un petit lot visible (sa seule revue d'ergonomie, `seesApp` du cycle) ; celle d'un
+  // lot plus gros n'est qu'une revue de code.
   const seesApp = (j: Journal, s: JournalStep) => s.status === 'ok' && (s.kind === 'ux' || (s.kind === 'review-small' && j.small));
   const ux = both(windows, (w) => {
     const set = visibleRendered(w);
@@ -462,7 +494,8 @@ export function computePerf(input: PerfInput): PerfResult {
       const p = planLot(plans, d.j.project, d.j.lot);
       const counted = d.j.steps.filter((x) => x.counted !== undefined);
       if (!p || counted.length === 0) continue;
-      // Un lot passé par la chaîne spec (écran ou back) coûte plus que le lot ordinaire de même estimate (mesuré le 12–18-10 : +150 k à l'estimate 0,5, +30 k à 1 ; 450 k est l'écart de budget, pas l'écart mesuré) : classe à part, sinon l'arrivée de ces lots dans une fenêtre passe pour un lot ordinaire plus lourd (L240).
+      // Un lot passé par la chaîne spec (écran ou back) coûte plus que le lot ordinaire de même estimate (mesuré : +150 k à l'estimate 0,5, +30 k à 1 ; 450 k
+      // est l'écart de budget, pas l'écart mesuré) : classe à part, sinon l'arrivée de ces lots dans une fenêtre passe pour un lot ordinaire plus lourd.
       const key = sizeClass(p.estimate, d.j.steps);
       const kinds = new Map<string, number>();
       for (const x of counted) kinds.set(carrierKind(x.kind), (kinds.get(carrierKind(x.kind)) ?? 0) + x.counted!);
@@ -478,7 +511,8 @@ export function computePerf(input: PerfInput): PerfResult {
     const vals = both(windows, (w) => median((w === windows.current ? lotsOfClass.current : lotsOfClass.previous).map((l) => l.total)));
     byEstimate[key] = { ...mk(vals, { current: lotsOfClass.current.length, previous: lotsOfClass.previous.length }, 'up', twinFirstTime), carrier: carrierOf(lotsOfClass.current.map((l) => l.kinds), lotsOfClass.previous.map((l) => l.kinds)), p90: percentile([...lotsOfClass.current, ...lotsOfClass.previous].map((l) => l.total), 0.9), p90Lots: lotsOfClass.current.length + lotsOfClass.previous.length };
   }
-  // Durée de mur d'un lot rendu par classe d'estimate (L414) : la même clé que les tokens ; un journal sans début ni fin lisibles, ou à fin avant début, n'est pas compté
+  // Durée de mur d'un lot rendu par classe d'estimate : la même clé que les tokens ; un journal sans début ni fin lisibles, ou à fin avant début, n'est pas
+  // compté
   const minutesByClass = (w: Window): Map<string, number[]> => {
     const classes = new Map<string, number[]>();
     for (const d of rendered(w)) {
@@ -493,7 +527,7 @@ export function computePerf(input: PerfInput): PerfResult {
   };
   const minutesClasses = both(windows, minutesByClass);
   const lotMinutes: Record<string, Indicator> = {};
-  // Un lot fait par cadence run n'a pas de jetons mais a une durée (L795) : ses classes s'ajoutent à celles des tokens.
+  // Un lot fait par cadence run n'a pas de jetons mais a une durée : ses classes s'ajoutent à celles des tokens.
   for (const key of [...new Set([...classKeys, ...minutesClasses.current.keys(), ...minutesClasses.previous.keys()])].sort(byEstimateKey)) {
     const v = both(windows, (w) => (w === windows.current ? minutesClasses.current : minutesClasses.previous).get(key) ?? []);
     lotMinutes[key] = mk({ current: median(v.current), previous: median(v.previous) }, { current: v.current.length, previous: v.previous.length }, null, null);
@@ -550,7 +584,7 @@ export function computePerf(input: PerfInput): PerfResult {
         withoutJournal++;
         continue;
       }
-      // Sans grille, seul un lot dont chaque étape porte son montant (les runs, L795) ou ne compte rien se chiffre.
+      // Sans grille, seul un lot dont chaque étape porte son montant (les runs) ou ne compte rien se chiffre.
       if (!costedWithoutGrid(prices, journals.flatMap((d) => d.j.steps))) continue;
       let sum = 0;
       const lacking = new Set<string>();
@@ -599,7 +633,7 @@ export function computePerf(input: PerfInput): PerfResult {
     withoutJournal: { current: costs.current.withoutJournal, previous: costs.previous.withoutJournal }, currency: input.currency,
   };
 
-  // Qualité de livraison (L227) : livraisons rouges (l'échantillon est celui des livraisons, vertes + rouges) et notes QA bloquantes
+  // Qualité de livraison : livraisons rouges (l'échantillon est celui des livraisons, vertes + rouges) et notes QA bloquantes
   const daysIn = (byProject: Map<string, Day[]> | undefined, w: Window) => [...(byProject?.values() ?? [])].flat().filter((d) => inWindow(d, w)).length;
   const reds = both(windows, (w) => daysIn(input.failedDeliveries, w));
   const deliveriesOf = both(windows, (w) => daysIn(input.deliveries, w) + daysIn(input.failedDeliveries, w));
@@ -633,12 +667,15 @@ export function computePerf(input: PerfInput): PerfResult {
   return result;
 }
 
-/** Les lots rendus d'une fenêtre, ou null sans journal d'avant 3.0.0 lu (fixtures) : seuls eux enregistraient précheck, escalades, instables et décisions de revue (L854) : non mesuré, jamais 0. */
+/**
+ * Les lots rendus d'une fenêtre, ou null sans journal d'avant 3.0.0 lu (fixtures) : seuls eux enregistraient précheck, escalades, instables et décisions de
+ * revue : non mesuré, jamais 0.
+ */
 const measuredOnly = (all: Dated[], rendered: (w: Window) => Dated[]) => (all.some((d) => !isRunJournal(d.j)) ? rendered : () => null);
 const whenMeasured = <T>(windows: Windows, set: (w: Window) => Dated[] | null, f: (d: Dated[]) => T) => both(windows, (w) => { const s = set(w); return s === null ? null : f(s); });
 const measuredBlocks = (windows: Windows, set: Parameters<typeof whenMeasured>[1]): Pick<PerfResult, 'escalations' | 'instables' | 'ecartes'> => ({ escalations: whenMeasured(windows, set, escalationCounts), instables: whenMeasured(windows, set, instableCounts), ecartes: whenMeasured(windows, set, ecarteCounts) });
 
-/** Les escalades de modèle des lots donnés (L337), par issue ; une escalade engagée dont le journal n'a pas d'issue (lot interrompu) n'est classée dans aucune. */
+/** Les escalades de modèle des lots donnés, par issue ; une escalade engagée dont le journal n'a pas d'issue (lot interrompu) n'est classée dans aucune. */
 function escalationCounts(set: Dated[]): EscalationCounts {
   const escalated = set.filter((d) => d.j.escalation);
   const by = (issue: 'conforme' | 'rendu' | 'non jouée' | 'échec') => escalated.filter((d) => d.j.escalation!.issue === issue).length;
@@ -651,7 +688,10 @@ const minutesOf = (s: JournalStep): number => {
   return Number.isNaN(from) || Number.isNaN(to) || to < from ? 0 : (to - from) / 60_000;
 };
 
-/** Le contrôle préalable mesuré (L322) : répartition des verdicts, durée et tokens des sessions (local, Sonnet), gain des « oui », une ligne par lot de la fenêtre courante. */
+/**
+ * Le contrôle préalable mesuré : répartition des verdicts, durée et tokens des sessions (local, Sonnet), gain des « oui », une ligne par lot de la fenêtre
+ * courante.
+ */
 function precheckMeasure(windows: Windows, measured: Parameters<typeof whenMeasured>[1]): Pick<PerfResult['precheck'], 'verdicts' | 'cost' | 'lots'> {
   const verdicts = (set: Dated[]): PrecheckVerdicts => {
     const out = { oui: 0, partiel: 0, non: 0 };
@@ -706,7 +746,10 @@ const LABELS: Record<Cause, string> = {
   'faux-constat': 'faux constat de revue',
 };
 
-/** Les quatorze premières lignes de `indicatorLines` sont celles de L225 (dont la part des lots visibles revus par une étape ux, L283, et la part de « oui » du précheck, L288) et les deux de qualité de livraison de L227 ; les suivantes sont celles de L226. */
+/**
+ * Les quatorze premières lignes de `indicatorLines` sont les indicateurs de base (dont la part des lots visibles revus par une étape ux
+ * et la part de « oui » du précheck) et les deux de qualité de livraison ; les suivantes sont les tokens, délais et durées de mur.
+ */
 const LEGACY_LINES = 14;
 
 type Kind = 'count' | 'rate' | 'share' | 'num' | 'tokens' | 'days' | 'min' | 'eur';
@@ -764,7 +807,7 @@ function describe(ind: Indicator, kind: Kind, currency?: string): string {
 }
 
 /**
- * La décision d'un ⚠ (L312). Celle des tokens par lot cite l'étape qui porte la hausse : quand la part conforme du premier coup monte en même temps,
+ * La décision d'un ⚠. Celle des tokens par lot cite l'étape qui porte la hausse : quand la part conforme du premier coup monte en même temps,
  * la hausse est de la qualité payée à cette étape, plus une estimate fausse ; sinon l'estimate reste suspecte, avec l'étape.
  */
 function decisionOf(line: Line, ind: Indicator, r: PerfResult): string {
@@ -787,7 +830,7 @@ function twinsByPath(lines: [Line, Indicator][]): Map<string, [Line, Indicator]>
 }
 
 /**
- * L'en-tête perf du tour (L227) : une ligne par ⚠ de `result.warnings`, dans le même ordre. La ligne d'un ⚠ de tendance dit la valeur
+ * L'en-tête perf du tour : une ligne par ⚠ de `result.warnings`, dans le même ordre. La ligne d'un ⚠ de tendance dit la valeur
  * de son jumeau de qualité (vitesse et qualité côte à côte) et finit par sa décision ; le goulot net est repris tel quel.
  */
 export function perfHeader(r: PerfResult): string[] {
@@ -823,7 +866,7 @@ function redBreakdownLines(b: RedBreakdown): string[] {
 }
 
 
-/** La ligne des sous-causes bug-code sous « causes dominantes » (L447, R6/R7) : sans sous-cause classée, elle dit comment les classer. */
+/** La ligne des sous-causes bug-code sous « causes dominantes » : sans sous-cause classée, elle dit comment les classer. */
 function bugCodeLine(b: BugCode): string {
   if (b.classees === 0) return `  bug de code (${b.sansSousCause} passes) : sous-causes n/d · à classer : cadence corrections --classify`;
   const ranked = sousCausesRanked(b).map((r, i) => `${i + 1}. ${r.label} ${r.passes}`).join(' · ');
@@ -835,7 +878,7 @@ function bugCodeLine(b: BugCode): string {
 export function renderPerf(r: PerfResult): string[] {
   const lines = indicatorLines(r);
   const byPath = twinsByPath(lines);
-  // Second jumeau d'affichage (L227) : la ligne « livrés » dit aussi les livraisons rouges, celle des défauts échappés les constats QA bloquants.
+  // Second jumeau d'affichage : la ligne « livrés » dit aussi les livraisons rouges, celle des défauts échappés les constats QA bloquants.
   const quality = new Map<string, [Line, Indicator]>([
     ['livrés', lines.find(([l]) => l.label === 'livraisons rouges')!],
     ['défauts échappés', lines.find(([l]) => l.label === 'constats QA bloquants')!],
@@ -882,13 +925,16 @@ export function renderPerf(r: PerfResult): string[] {
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
-/** Escalades, tests instables et constats écartés de la fenêtre courante : rien quand ils sont nuls ou non mesurés (L854). */
+/** Escalades, tests instables et constats écartés de la fenêtre courante : rien quand ils sont nuls ou non mesurés. */
 const measuredLines = ({ escalations: { current: e }, instables: { current: ins, previous: insBefore }, ecartes }: PerfResult, pct: (v: number) => string): string[] => [
   ...(e && e.lots > 0 ? ['', 'Escalade de modèle', `  escalades de modèle : ${plural(e.lots, 'lot', 'lots')} · ${e.conforme} conforme · ${e.rendu} rendu malgré l'escalade · ${e.nonJouee} non jouée · ${e.echec} en échec`] : []),
   ...(ins && ins.lots > 0 ? ['', 'Porte de tests sous charge', `  tests instables sous charge : ${plural(ins.tests, 'test', 'tests')} dans ${plural(ins.lots, 'lot', 'lots')} (rouges dans la suite, verts rejoués seuls ; précédente ${insBefore?.tests ?? 'n/d'})`] : []),
   ...(ecartes.current ? ecarteLines(ecartes.current, ecartes.previous, pct) : [])];
 
-/** Le contrôle préalable de la fenêtre courante (L322) : répartition, coût local puis Sonnet, gain des « oui », une ligne par lot. Rien sans session de contrôle ni verdict. */
+/**
+ * Le contrôle préalable de la fenêtre courante : répartition, coût local puis Sonnet, gain des « oui », une ligne par lot. Rien sans session de contrôle ni
+ * verdict.
+ */
 function precheckLines(p: PerfResult['precheck']): string[] {
   const v = p.verdicts.current;
   const c = p.cost.current;
@@ -906,7 +952,7 @@ function precheckLines(p: PerfResult['precheck']): string[] {
   return out;
 }
 
-/** Les plans des projets de `parent` (un niveau d'imbrication, R22 ; `dirs` : les seuls projets lus, L973) ; un plan illisible est sauté avec un avertissement (R16). */
+/** Les plans des projets de `parent` (un niveau d'imbrication ; `dirs` : les seuls projets lus) ; un plan illisible est sauté avec un avertissement. */
 export function readPlans(parent: string, warn: (line: string) => void, dirs: string[] = findProjects(parent, 2)): Plans {
   const plans: Plans = new Map();
   for (const dir of dirs) {
@@ -934,7 +980,10 @@ export function readProjectDeliveries(parent: string, projects: string[]): Map<s
   return deliveries;
 }
 
-/** Les livraisons rouges (jour, classe, raison) de chaque projet du dossier, lues dans `<gitCommonDir>/cadence/deliveries-failed.log` (L227). Un projet sans journal compte 0 rouge ; un projet qui n'est pas un dépôt git est absent de la carte ; rien n'est créé. */
+/**
+ * Les livraisons rouges (jour, classe, raison) de chaque projet du dossier, lues dans `<gitCommonDir>/cadence/deliveries-failed.log`. Un projet sans journal
+ * compte 0 rouge ; un projet qui n'est pas un dépôt git est absent de la carte ; rien n'est créé.
+ */
 export function readProjectFailedEntries(parent: string, projects: string[]): Map<string, FailedDelivery[]> {
   const failed = new Map<string, FailedDelivery[]>();
   for (const name of projects) {

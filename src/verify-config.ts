@@ -1,7 +1,7 @@
 import { isObject, readYamlKey } from './yaml-keys.js';
 import { RafError } from './plan.js';
 
-/** Clé `verify:` de cadence.yaml (L389). */
+/** Clé `verify:` de cadence.yaml. */
 export interface VerifyConfig {
   /**
    * Où `cadence verify --gate` joue la porte : absent, dans l'arbre principal quand il est propre et à ce sha, sinon dans une copie jetable aux dépendances copiées ;

@@ -1,6 +1,6 @@
-// L868 : les fichiers dérivés du plan (sa copie publiée, les Nouveautés) suivent le plan partout où cadence le commite ou propose de le commiter.
-// Vécu 02-12 (ol-companion L278) : après `cadence deliver`, le plan marqué livré laissait frontend/public/plan-data/plan.json et
-// frontend/public/nouveautes-data/*.json périmés, le commit de plan du lead les oubliait et sa porte rougissait deux fois (plan-data, nouveautes-data).
+// Les fichiers dérivés du plan (sa copie publiée, les Nouveautés) suivent le plan partout où cadence le commite ou propose de le commiter :
+// sinon, après `cadence deliver`, le plan marqué livré laisse frontend/public/plan-data/plan.json et frontend/public/nouveautes-data/*.json
+// périmés, le commit de plan du lead les oublie et sa porte rougit.
 import { rejouer } from '../scripts/derives-du-plan.mjs';
 import { dirtyPaths, git } from './git.js';
 import { playingDry } from './plan-dry.js';
@@ -36,14 +36,14 @@ export function planWithDerived(root: string, plan: Plan, held: string[], err: (
 }
 
 /**
- * Revue L868 (2) : ce que git voit déjà modifié ou non suivi avant que cadence écrive le plan, parmi le plan et ses fichiers tenus (`held`) et tous ses dérivés
+ * Ce que git voit déjà modifié ou non suivi avant que cadence écrive le plan, parmi le plan et ses fichiers tenus (`held`) et tous ses dérivés
  * (`plan.files`, `plan.onWrite`, chaque fichier sous un dossier de `plan.generated`) : des modifications du lead, qu'un commit de cadence emporterait sans les nommer.
  */
 export function dirtyBefore(root: string, plan: Plan, held: string[]): string[] {
   return [...new Set([...dirtyPaths(root, [...held, ...plan.files, ...plan.produced]), ...dirtyDerived(root, plan)])].sort();
 }
 
-/** L'état d'un commit de plan fait par cadence : son sha, puis les fichiers autres que le plan (`held`) qui partent avec lui, nommés (revue L868, 2). */
+/** L'état d'un commit de plan fait par cadence : son sha, puis les fichiers autres que le plan (`held`) qui partent avec lui, nommés. */
 export function committedState(sha: string, files: string[], held: string[]): string {
   const others = files.filter((f) => !held.includes(f));
   return `plan commité ${sha}${others.length ? ` avec ${others.join(', ')}` : ''}`;

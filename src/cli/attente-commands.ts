@@ -1,5 +1,5 @@
-// Le plan en attente (L695, D-9) : toute écriture de raf (L722, L779 pour start, L893 pour drop, todo, status…) sur une branche tenue par un programme, puis
-// `raf attente [appliquer]` ; L893 : sous un cadence run dont le worktree ne touche pas ce qu'elle écrit, elle passe tout de suite.
+// Le plan en attente : toute écriture de raf (start, drop, todo, status…) sur une branche tenue par un programme, puis `raf attente [appliquer]` ;
+// sous un cadence run dont le worktree ne touche pas ce qu'elle écrit, elle passe tout de suite.
 import { carryRenumbered, checkRegistryWrite, deferNewDemande, isRegistryWrite, registryCommittedNext, retainedByFailedNew } from './demande-commands.js';
 import { writeCommitter } from './attente-commit.js';
 import { reviewedAt, seenArgs } from './gates.js';
@@ -13,26 +13,25 @@ import { buildCtx, type EarlyCtx, type Io, planFileIn } from './context.js';
 
 type Run = (argv: string[], io: Io) => number | Promise<number>;
 
-// L722 : review et ux écrivaient le plan de l'arbre principal pendant qu'un run le tenait ; demande écrit le registre, commité avec le code.
-// L779 (issue #66) : `raf start <lot> && cadence run … --fond` écrivait le plan de l'arbre principal pendant qu'un autre run le tenait.
-// L893 (absorbe L825, L948) : drop écrivait le plan pendant un run alors que add était mis en attente ; toute commande qui écrit le plan suit la même règle.
+// Toute commande qui écrit le plan suit la même règle : sinon elle écrit le plan de l'arbre principal pendant qu'un run le tient
+// (review, ux, drop, `raf start <lot> && cadence run … --fond` de l'issue #66). demande écrit le registre, commité avec le code.
 const DEFERRABLE = new Set(['add', 'note', 'start', 'done', 'drop', 'todo', 'did', 'title', 'uses', 'move', 'public', 'apres', 'screen', 'estimate', 'visible', 'ignore', 'docs-ok', 'review', 'ux', 'demande']);
 let applying = false;
 
-/** L893 : la commande écrit-elle le plan ou le registre ? status, archive et plan ne l'écrivent qu'avec leurs arguments d'écriture. */
+/** La commande écrit-elle le plan ou le registre ? status, archive et plan ne l'écrivent qu'avec leurs arguments d'écriture. */
 export function writesPlan(command: string, c: Pick<EarlyCtx, 'rest' | 'values'>): boolean {
   if (command === 'demande') return isRegistryWrite(c.rest);
   if (command === 'status') return c.rest.length > 0 || !!c.values.back;
   if (command === 'archive') return !c.values['dry-run'];
   if (command === 'plan') return !c.values.propose || !!c.values.apply;
-  // Revue L893 r1 (M1) : raf spec <id> on|off écrit le plan ; spec check|qa (la fiche), green et reseal (le lead, qui commite) non.
+  // raf spec <id> on|off écrit le plan ; spec check|qa (la fiche), green et reseal (le lead, qui commite) non.
   if (command === 'spec') return c.rest.length === 2 && !['check', 'qa', 'green', 'reseal'].includes(c.rest[0]!) && (c.rest[1] === 'on' || c.rest[1] === 'off');
   return DEFERRABLE.has(command);
 }
 
 const REGISTRY = '.cadence/demandes/';
 /**
- * L893 : les fichiers qu'une écriture touche — le plan, son archive, ses fichiers tenus et ce que `plan.onWrite` régénère ; ou le registre des demandes
+ * Les fichiers qu'une écriture touche — le plan, son archive, ses fichiers tenus et ce que `plan.onWrite` régénère ; ou le registre des demandes
  * (`side` 'demande'). Un plan illisible : tout fichier compte (l'écriture reste retenue).
  */
 function sideOf(side: 'plan' | 'demande', c: EarlyCtx): (f: string) => boolean {
@@ -49,8 +48,9 @@ function sideOf(side: 'plan' | 'demande', c: EarlyCtx): (f: string) => boolean {
 }
 
 /**
- * L893 : le programme qui retient ces écritures (celles déjà en attente passent avant la nouvelle, dans l'ordre), ou null quand elles peuvent toutes être
- * écrites tout de suite : un cadence run dont le worktree ne touche ni le plan ni le registre qu'elles écrivent (la règle du pre-commit, L796). Une porte retient tout.
+ * Le programme qui retient ces écritures (celles déjà en attente passent avant la nouvelle, dans l'ordre), ou null quand elles peuvent toutes être
+ * écrites tout de suite : un cadence run dont le worktree ne touche ni le plan ni le registre qu'elles écrivent (la règle du pre-commit). Une porte
+ * retient tout.
  */
 function retainedBy(holder: Holder, commands: string[], c: EarlyCtx): Holder | null {
   const files = retainingFiles(holder);
@@ -63,7 +63,7 @@ function retainedBy(holder: Holder, commands: string[], c: EarlyCtx): Holder | n
 const commandsOf = (pending: PendingWrite[]) => pending.map((w) => w.argv[0] ?? '');
 
 /**
- * Revue L779 r1 : un start en attente dont le lot a changé d'état entre-temps (démarré par hook.autostart, clos) n'a plus d'objet ;
+ * Un start en attente dont le lot a changé d'état entre-temps (démarré par hook.autostart, clos) n'a plus d'objet ;
  * joué, il échouerait et retiendrait toutes les écritures qui le suivent. Rend la ligne qui l'écarte, ou null quand le start est à jouer.
  */
 function staleStart(argv: string[], c: EarlyCtx): string | null {
@@ -80,7 +80,7 @@ function staleStart(argv: string[], c: EarlyCtx): string | null {
 }
 
 /**
- * L982 : un `raf done <lot>/<tâche>` dont la sous-tâche est déjà close (par le lead, ou par un autre run de correction) n'a plus d'objet ; joué, il
+ * Un `raf done <lot>/<tâche>` dont la sous-tâche est déjà close (par le lead, ou par un autre run de correction) n'a plus d'objet ; joué, il
  * échouerait (« déjà done ») et resterait en attente. Rend la ligne qui l'écarte, ou null quand il est à jouer.
  */
 function staleTaskDone(argv: string[], c: EarlyCtx): string | null {
@@ -115,7 +115,7 @@ function freshPlan(c: EarlyCtx): Plan | null {
 
 /**
  * Joue les écritures en attente avec `run` (des commandes synchrones : add, note, start, done, review, ux, demande) ; un start sans objet est retiré sans être joué.
- * L910 : les entrées du registre qu'elles créent ou modifient sont commitées ; L894 : chaque écriture jouée est commitée aussitôt, plan et registre, au message
+ * Les entrées du registre qu'elles créent ou modifient sont commitées ; chaque écriture jouée est commitée aussitôt, plan et registre, au message
  * habituel de raf — un commit refusé arrête l'application là, les suivantes restent en attente.
  */
 function apply(c: EarlyCtx, run: Run, first: PendingWrite[] = []): number {
@@ -130,10 +130,10 @@ function apply(c: EarlyCtx, run: Run, first: PendingWrite[] = []): number {
         return 0;
       }
       const before = commits.before();
-      // L982 : l'erreur de l'écriture est gardée pour la ligne de fin, qui la dit avec l'écriture restée en attente.
+      // L'erreur de l'écriture est gardée pour la ligne de fin, qui la dit avec l'écriture restée en attente.
       const errs: string[] = [];
       const code = run(argv, { ...c.io, err: (l) => errs.push(l) });
-      // Revue L841 r1 : un new renuméroté emmène les écritures en attente qui visaient son D-n réservé.
+      // Un new renuméroté emmène les écritures en attente qui visaient son D-n réservé.
       for (const l of carryRenumbered(later)) c.io.out(l);
       // Les avertissements (cadence.yaml à migrer…) ne sont pas l'échec : la ligne « raf: » du refus seule, quand il y en a une.
       const refus = errs.some((l) => l.startsWith('raf: ')) ? errs.filter((l) => l.startsWith('raf: ')) : errs;
@@ -149,7 +149,7 @@ function apply(c: EarlyCtx, run: Run, first: PendingWrite[] = []): number {
 }
 
 /**
- * Revue L982 r1 (note 5) : le done du lot que porte le run qui tient le dépôt, refusé pour ses sous-tâches ouvertes, est accepté dans l'attente : le run
+ * Le done du lot que porte le run qui tient le dépôt, refusé pour ses sous-tâches ouvertes, est accepté dans l'attente : le run
  * clôt en s'intégrant celles que sa demande ou ses commits citent, avant que l'attente se joue. Rend les `raf done <lot>/<tâche>` à jouer à blanc avant
  * lui ; [] pour toute autre écriture.
  */
@@ -160,8 +160,8 @@ function closedByRun(argv: string[], c: EarlyCtx, holder: Holder): string[][] {
 }
 
 /**
- * Revue L893 r1 (M2) : l'écriture est jouée à blanc, après celles déjà en attente et dans leur ordre, sur le plan gardé en mémoire (rien n'est
- * sauvé). Refusée là, elle l'est tout de suite : jouée plus tard, elle échouerait et resterait en attente. Revue L982 r1 (m4) : jouée par passes comme
+ * L'écriture est jouée à blanc, après celles déjà en attente et dans leur ordre, sur le plan gardé en mémoire (rien n'est
+ * sauvé). Refusée là, elle l'est tout de suite : jouée plus tard, elle échouerait et resterait en attente. Elle est jouée par passes comme
  * à l'application (playUntilStuck) : une écriture qui échoue est rejouée après les autres, et l'écriture n'est refusée que si elle échoue encore à la
  * dernière passe. Un start sans objet est sauté ; le registre des demandes (raf demande) a son propre contrôle. Rend la ligne qui dit une sous-tâche
  * laissée au run (closedByRun), ou ''.
@@ -193,7 +193,7 @@ function checkPlayed(argv: string[], c: EarlyCtx, run: Run, holder: Holder): str
 }
 
 /**
- * Avant la mise en attente (revue L722 r1, L893 r1) : une écriture invalide est refusée tout de suite, elle ne bloquerait plus à l'application les écritures
+ * Avant la mise en attente : une écriture invalide est refusée tout de suite, elle ne bloquerait plus à l'application les écritures
  * qui la suivent ; une revue fige ce qu'elle a relu (le dernier commit du lot et des dépôts voisins), rend les options qui le disent.
  */
 function checked(command: string, argv: string[], c: EarlyCtx, run: Run, holder: Holder): { args: string[]; note: string } {
@@ -208,9 +208,9 @@ function checked(command: string, argv: string[], c: EarlyCtx, run: Run, holder:
   return { args: seenArgs(reviewedAt(buildCtx({ ...c, command }).loadPlan(), c.root, c.rest[0]!)), note };
 }
 
-/** Les options que seule la mise en attente écrit : --vu et --vu-depot d'une revue (L722), --id et --jour d'un raf demande new (L841). */
+/** Les options que seule la mise en attente écrit : --vu et --vu-depot d'une revue, --id et --jour d'un raf demande new. */
 function refuseInternalOptions(command: string, c: EarlyCtx): void {
-  // L910 : --lot et --precision n'appartiennent qu'à raf demande new ; ailleurs, une option inconnue (raf add --lot serait sinon ignoré en silence).
+  // --lot et --precision n'appartiennent qu'à raf demande new ; ailleurs, une option inconnue (raf add --lot serait sinon ignoré en silence).
   for (const k of ['lot', 'precision'] as const) {
     if (c.values[k] !== undefined && !(command === 'demande' && c.rest[0] === 'new')) throw new RafError(`option inconnue : --${k} (seul raf demande new la lit) — raf ${command} ne la lit pas`);
   }
@@ -224,7 +224,10 @@ function refuseInternalOptions(command: string, c: EarlyCtx): void {
   refuseDayOption(command, c);
 }
 
-/** Revue L841 r1 : --jour n'existe que pour raf demande new, où la mise en attente l'écrit, et, depuis L854, pour cadence inspect (le jour de runs inspecté) ; ailleurs, c'est une option inconnue. */
+/**
+ * --jour n'existe que pour raf demande new, où la mise en attente l'écrit, et pour cadence inspect (le jour de runs inspecté) ; ailleurs, c'est une
+ * option inconnue.
+ */
 function refuseDayOption(command: string, c: EarlyCtx): void {
   if (command !== 'demande' && command !== 'inspect' && c.values.jour !== undefined) throw new RafError(`option inconnue : --jour (interne à raf demande new) — raf ${command} ne la lit pas`);
   if (command === 'demande' && (c.values.jour !== undefined || c.values.id !== undefined)) {
@@ -232,7 +235,7 @@ function refuseDayOption(command: string, c: EarlyCtx): void {
   }
 }
 
-/** Met l'écriture en attente (L841 : raf demande new y réserve son D-n) ; rend la ligne qui le dit (L982 r1 : et ce que le run qui tient le dépôt doit clore). */
+/** Met l'écriture en attente (raf demande new y réserve son D-n) ; rend la ligne qui le dit, et ce que le run qui tient le dépôt doit clore. */
 function deferred(command: string, argv: string[], c: EarlyCtx, holder: Holder, run: Run): string {
   if (command === 'demande' && c.rest[0] === 'new') return deferNewDemande(c, holder);
   const { args, note } = checked(command, argv, c, run, holder);
@@ -253,7 +256,7 @@ export function heldPlanWrite(command: string, argv: string[], c: EarlyCtx, run:
     return null; // hors d'un dépôt git : rien ne peut le tenir
   }
   const pending = readPending(c.root);
-  // L893 : un run qui ne touche ni le plan ni le registre ne retient plus l'écriture ; l'attente déjà là passe d'abord, si elle aussi peut passer.
+  // Un run qui ne touche ni le plan ni le registre ne retient plus l'écriture ; l'attente déjà là passe d'abord, si elle aussi peut passer.
   if (holder && retainedBy(holder, [...commandsOf(pending), command], c)) {
     c.io.out(deferred(command, argv, c, holder, run));
     return 0;
@@ -267,15 +270,16 @@ export function heldPlanWrite(command: string, argv: string[], c: EarlyCtx, run:
 }
 
 /**
- * Revue L893 r1 (M1) : le marquage livré (`delivered:`) d'une livraison faite pendant qu'une porte, ou un run qui touche le plan, tient le dépôt va dans
- * le plan en attente (`raf deliver --marquer …`), et de même le lot de l'article à rafraîchir (`--articles`, revue r2 M3) ; rend la ligne qui le dit, ou null quand il s'écrit tout de suite (rejoué par l'attente, dépôt libre).
+ * Le marquage livré (`delivered:`) d'une livraison faite pendant qu'une porte, ou un run qui touche le plan, tient le dépôt va dans
+ * le plan en attente (`raf deliver --marquer …`), et de même le lot de l'article à rafraîchir (`--articles`) ; rend la ligne qui le dit, ou null
+ * quand il s'écrit tout de suite (rejoué par l'attente, dépôt libre).
  */
 export function deferredMark(c: EarlyCtx, ids: string[], sha: string, option: '--marquer' | '--articles' = '--marquer'): string | null {
   return deferredArgv(c, ['deliver', option, ids.join(','), '--sha', sha, '--jour', c.today]);
 }
 
 /**
- * L948 : le `raf start <lot>` de `cadence local start` (le lot passe à doing) suit la même règle que raf start : mis en attente quand une porte, ou un run
+ * Le `raf start <lot>` de `cadence local start` (le lot passe à doing) suit la même règle que raf start : mis en attente quand une porte, ou un run
  * qui touche le plan, tient le dépôt ; rend la ligne qui le dit, ou null quand il s'écrit tout de suite.
  */
 export const deferredStart = (c: EarlyCtx, lot: string): string | null => deferredArgv(c, ['start', lot]);
@@ -306,7 +310,7 @@ export function cmdAttente(c: EarlyCtx, run: Run): number {
   const first = tasksClosed(c);
   const holder = holderHere(root);
   if (holder && retainedBy(holder, [...commandsOf(all), ...commandsOf(first)], c)) {
-    // L982 : les sous-tâches closes par un run passent dans l'attente du programme qui tient le dépôt, plutôt que d'être perdues avec le refus.
+    // Les sous-tâches closes par un run passent dans l'attente du programme qui tient le dépôt, plutôt que d'être perdues avec le refus.
     for (const w of first) io.out(deferPlanWrite(root, holder, w.argv, io.now()));
     throw new RafError(`attente appliquer refusé : la branche ${holder.branch} est encore tenue par ${holder.label} (pid ${holder.pid}) — il l'appliquera en rendant le dépôt`);
   }
@@ -317,7 +321,7 @@ export function cmdAttente(c: EarlyCtx, run: Run): number {
   return apply(c, run, first);
 }
 
-/** L982 : `--sous-taches L1/t1,L1/t2` (écrit par cadence run seul), les `raf done` des sous-tâches traitées par un run de correction intégré. */
+/** `--sous-taches L1/t1,L1/t2` (écrit par cadence run seul), les `raf done` des sous-tâches traitées par un run de correction intégré. */
 function tasksClosed(c: EarlyCtx): PendingWrite[] {
   const v = c.values['sous-taches'];
   if (v === undefined) return [];

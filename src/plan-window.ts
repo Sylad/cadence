@@ -1,4 +1,4 @@
-// La fenêtre prévue d'un lot (L466, M4) : `planned: { from, to }`, lue, héritée du parent, proposée, dite à la reprise.
+// La fenêtre prévue d'un lot : `planned: { from, to }`, lue, héritée du parent, proposée, dite à la reprise.
 import type { Document, YAMLMap, YAMLSeq } from 'yaml';
 import { diffDays, isCalendarDay, workdayAt, workdaysThrough, type Day } from './dates.js';
 import { RafError, type Lot } from './plan.js';

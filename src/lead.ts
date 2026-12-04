@@ -32,7 +32,10 @@ function readLeadBlock(parent: string, key: string, expected: string): { file: s
   return { file, block: l as Record<string, unknown> };
 }
 
-/** Clé `lead.ux` du cadence.yaml du dossier parent (L197) : qui pose le verdict UX (`raf ux`) d'un lot visible. `human` (défaut) : l'humain ; `lead` : le lead, l'humain n'étant consulté qu'en cas de doute. */
+/**
+ * Clé `lead.ux` du cadence.yaml du dossier parent : qui pose le verdict UX (`raf ux`) d'un lot visible. `human` (défaut) : l'humain ; `lead` : le
+ * lead, l'humain n'étant consulté qu'en cas de doute.
+ */
 export function readLeadUx(parent: string): 'lead' | 'human' {
   const found = readLeadBlock(parent, 'lead.ux', '« lead » ou « human »');
   const ux = found?.block.ux;
@@ -41,7 +44,11 @@ export function readLeadUx(parent: string): 'lead' | 'human' {
   return ux;
 }
 
-/** Clé `lead.chain` du cadence.yaml du dossier parent (L772) : le lead enchaîne-t-il sans attendre l'humain. `on` (défaut) : les trois propositions du tour sont lancées sans attendre, aucun créneau vide, une question de run réversible et sourcée est tranchée par le lead ; `off` : le tour s'arrête et attend la priorité. YAML lit `on`/`off` nus comme des textes (YAML 1.2), `true`/`false` sont acceptés aussi. */
+/**
+ * Clé `lead.chain` du cadence.yaml du dossier parent : le lead enchaîne-t-il sans attendre l'humain. `on` (défaut) : les trois propositions du tour
+ * sont lancées sans attendre, aucun créneau vide, une question de run réversible et sourcée est tranchée par le lead ; `off` : le tour s'arrête et
+ * attend la priorité. YAML lit `on`/`off` nus comme des textes (YAML 1.2), `true`/`false` sont acceptés aussi.
+ */
 export function readLeadChain(parent: string): 'on' | 'off' {
   const found = readLeadBlock(parent, 'lead.chain', '« on » ou « off »');
   const c = found?.block.chain;
@@ -62,7 +69,7 @@ function settingLine(key: string, read: () => string | undefined): string[] {
   }
 }
 
-/** Les lignes de réglage du lead à la fin de `lead tour` : `lead.chain` toujours (L772), puis `lead.ux` quand il vaut `lead` (L197), en dernière ligne. */
+/** Les lignes de réglage du lead à la fin de `lead tour` : `lead.chain` toujours, puis `lead.ux` quand il vaut `lead`, en dernière ligne. */
 export function tourSettingsLines(parent: string): string[] {
   return [
     ...settingLine('chain', () => (readLeadChain(parent) === 'on'
@@ -72,7 +79,10 @@ export function tourSettingsLines(parent: string): string[] {
   ];
 }
 
-/** Le dossier du lead pour `start` (L457) : `start` ou le premier parent dont le cadence.yaml porte la clé `lead:` ou `priority:` ; aucun ne la porte (ou un yaml illisible en chemin) = `start` lui-même. */
+/**
+ * Le dossier du lead pour `start` : `start` ou le premier parent dont le cadence.yaml porte la clé `lead:` ou `priority:` ; aucun ne la porte (ou un
+ * yaml illisible en chemin) = `start` lui-même.
+ */
 export function findLeadDir(start: string): string {
   for (let dir = start; ; dir = dirname(dir)) {
     const file = join(dir, 'cadence.yaml');
@@ -88,10 +98,13 @@ export function findLeadDir(start: string): string {
   }
 }
 
-/** Seuil de contexte du lead quand `lead.contextThreshold` n'est pas posé (L437). */
+/** Seuil de contexte du lead quand `lead.contextThreshold` n'est pas posé. */
 const CONTEXT_THRESHOLD_DEFAULT = 150_000;
 
-/** Clé `lead.contextThreshold` du cadence.yaml du dossier (L437) : le nombre de tokens de contexte à partir duquel le lead ne lance plus de lot. En tokens et non en % : 60 % d'une fenêtre de 1M valait 600k. Un entier ≥ 1, sinon refus. */
+/**
+ * Clé `lead.contextThreshold` du cadence.yaml du dossier : le nombre de tokens de contexte à partir duquel le lead ne lance plus de lot. En tokens et
+ * non en % : 60 % d'une fenêtre de 1M valait 600k. Un entier ≥ 1, sinon refus.
+ */
 export function readLeadContextThreshold(parent: string): number {
   const found = readLeadBlock(parent, 'lead.contextThreshold', 'un entier ≥ 1 (tokens)');
   const t = found?.block.contextThreshold;
@@ -100,7 +113,10 @@ export function readLeadContextThreshold(parent: string): number {
   return t;
 }
 
-/** Clé `depth:` du cadence.yaml du dossier parent (L201, issue #8), à côté de `priority:` : combien de niveaux `lead tour` parcourt (1 : sous-dossiers directs, le défaut). */
+/**
+ * Clé `depth:` du cadence.yaml du dossier parent (issue #8), à côté de `priority:` : combien de niveaux `lead tour` parcourt (1 : sous-dossiers
+ * directs, le défaut).
+ */
 export function readDepth(parent: string): number {
   const file = join(parent, 'cadence.yaml');
   const d = readYamlKey(file, 'depth');
@@ -116,7 +132,7 @@ const TOUR_IDLE = 3;
 /** Un lot créé depuis moins de ce nombre de jours (aujourd'hui compris : 0 à 6 jours d'écart) compte parmi les « ajoutés cette semaine ». */
 const ADDED_DAYS = 7;
 
-/** Avancement du plan (L149) : lots faits / en cours / à faire, abandonnés et récurrents exclus ; `added7` = créés sur les 7 derniers jours. */
+/** Avancement du plan : lots faits / en cours / à faire, abandonnés et récurrents exclus ; `added7` = créés sur les 7 derniers jours. */
 export interface TourProgress {
   done: number;
   doing: number;
@@ -124,7 +140,7 @@ export interface TourProgress {
   added7: number;
 }
 
-/** Un lot non clos du tableau (L401) ou, dans un plan natif, une sous-tâche non close (`<lot>/<n>`, `parent` = le lot, jamais d'`after`). */
+/** Un lot non clos du tableau ou, dans un plan natif, une sous-tâche non close (`<lot>/<n>`, `parent` = le lot, jamais d'`after`). */
 export interface TourLot {
   id: string;
   title: string;
@@ -133,26 +149,32 @@ export interface TourLot {
   after: string[];
   /** Lot parent : `Lot.parent` d'un plan tenu par un autre outil, le lot lui-même pour une sous-tâche. */
   parent?: string;
-  /** La revue de code du lot est posée au plan (`raf review`, L413) : l'étape « revue posée » de la frise du panneau ; absent sans revue et d'une sous-tâche. */
+  /** La revue de code du lot est posée au plan (`raf review`) : l'étape « revue posée » de la frise du panneau ; absent sans revue et d'une sous-tâche. */
   reviewed?: true;
-  /** L888 : le jour et l'issue de la revue de code (`ok` faux : verdict non conforme), pour la chaîne du panneau cadence ; absent sans revue. */
+  /** Le jour et l'issue de la revue de code (`ok` faux : verdict non conforme), pour la chaîne du panneau cadence ; absent sans revue. */
   review?: Issue;
-  /** L888 : le verdict UX du lot (`raf ux`), même forme ; absent sans verdict. */
+  /** Le verdict UX du lot (`raf ux`), même forme ; absent sans verdict. */
   ux?: Issue;
-  /** L888 : le lot est visible (verdict UX attendu) ; absent sinon. */
+  /** Le lot est visible (verdict UX attendu) ; absent sinon. */
   visible?: true;
-  /** L888 : le lot attend une décision humaine (« à décider », titre ou note, comme le tirage) ; `since` : la dernière note qui le dit, sinon la création. */
+  /** Le lot attend une décision humaine (« à décider », titre ou note, comme le tirage) ; `since` : la dernière note qui le dit, sinon la création. */
   decide?: { since?: Day };
-  /** L888 : la dernière note de QA du lot (note qui commence par « QA »), `ok` faux quand elle dit non conforme ou un bloquant (pas « 0 bloquant » ni « aucun bloquant », L888/t1) ; absent sans. */
+  /**
+   * La dernière note de QA du lot (note qui commence par « QA »), `ok` faux quand elle dit non conforme ou un bloquant (pas « 0 bloquant » ni « aucun
+   * bloquant ») ; absent sans.
+   */
   qa?: Issue;
 }
 
-/** L888 : l'issue d'une revue, d'un verdict UX ou d'une QA : son jour, conforme ou non. */
+/** L'issue d'une revue, d'un verdict UX ou d'une QA : son jour, conforme ou non. */
 export interface Issue { date: Day; ok: boolean }
 
 /** Une note de QA : son texte commence par « QA » (« QA conforme : … », « QA L84 : 2 bloquants ») ; la plus récente fait foi. */
 const QA_NOTE = /^\s*QA\b/;
-/** L888/t1 : un bloquant nié ou compté zéro (« 0 bloquant », « aucun point bloquant », « non bloquant », « no blocking ») ne rend pas la QA ko : on l'efface avant de chercher. */
+/**
+ * Un bloquant nié ou compté zéro (« 0 bloquant », « aucun point bloquant », « non bloquant », « no blocking ») ne rend pas la QA ko : on l'efface
+ * avant de chercher.
+ */
 const BLOCKER = String.raw`(?:bloquants?|blocking|blockers?)`;
 const QA_NO_BLOCKER = [
   new RegExp(String.raw`\b(?:0|z[ée]ro|aucune?|sans|pas de)\s+(?:\p{L}+\s+)?${BLOCKER}`, 'giu'),
@@ -161,7 +183,7 @@ const QA_NO_BLOCKER = [
 const QA_KO = /non[\s-]*conforme|not\s+compliant|bloquant|blocking|blocker/i;
 const qaOk = (text: string): boolean => !QA_KO.test(QA_NO_BLOCKER.reduce((t, re) => t.replace(re, ' '), text));
 
-/** L888 : les champs du panneau cadence pour un lot de premier niveau (revue, UX, visible, décision, QA) ; chacun absent quand le plan ne dit rien. */
+/** Les champs du panneau cadence pour un lot de premier niveau (revue, UX, visible, décision, QA) ; chacun absent quand le plan ne dit rien. */
 function chainFields(l: Lot): Pick<TourLot, 'review' | 'ux' | 'visible' | 'decide' | 'qa'> {
   const qa = l.notes.filter((n) => QA_NOTE.test(n.text)).at(-1);
   const decideNote = l.notes.filter((n) => /à décider/i.test(n.text)).at(-1);
@@ -182,33 +204,42 @@ export interface TourRow {
   doing: { id: string; /** commits liés au lot, comme raf now (0 compris) */ commits: number; silentDays?: number; /** ni `started`, ni commit, ni note : le lot le plus silencieux */ noActivity?: true }[];
   drift: string[];
   notes: string[];
-  /** Lots déjà finis que les notes de clôture citent (« L217 done le 24-10 », L347) ; absent quand aucune note n'est périmée. */
+  /** Lots déjà finis que les notes de clôture citent (« L217 done le 24-10 ») ; absent quand aucune note n'est périmée. */
   staleNotes?: string[];
-  next: { id: string; title: string; /** L1018 : le lot passe en tête des tirables (validé par l'humain, ou son `apres:` passé) ; absent sinon. */ head?: string } | null;
-  /** L1018 : les lots prêts en tête des tirables (validés par l'humain ou dont l'événement `apres:` est passé), dans l'ordre du tirage, avec depuis quand et combien de jours ils attendent ; absent quand aucun. */
+  next: { id: string; title: string; /** Le lot passe en tête des tirables (validé par l'humain, ou son `apres:` passé) ; absent sinon. */ head?: string } | null;
+  /**
+   * Les lots prêts en tête des tirables (validés par l'humain ou dont l'événement `apres:` est passé), dans l'ordre du tirage, avec depuis quand et
+   * combien de jours ils attendent ; absent quand aucun.
+   */
   head?: { id: string; title: string; why: string; since?: Day; days: number }[];
-  /** Lots en attente d'une condition de tirage (L219) ; absent quand aucun lot n'en porte. */
+  /** Lots en attente d'une condition de tirage ; absent quand aucun lot n'en porte. */
   waiting?: string[];
-  /** Lots prêts dont aucune ressource (`uses:`) n'est prise par un lot en cours (L252) ; absent quand aucun n'est libre. */
+  /** Lots prêts dont aucune ressource (`uses:`) n'est prise par un lot en cours ; absent quand aucun n'est libre. */
   free?: FreeLot[];
   progress: TourProgress;
-  /** Lots non clos hors récurrents, sous-tâches ouvertes de ces lots comprises (L401) ; absent d'une ligne en erreur. */
+  /** Lots non clos hors récurrents, sous-tâches ouvertes de ces lots comprises ; absent d'une ligne en erreur. */
   lots?: TourLot[];
-  /** Lots clos (`done`, hors lots à échéance `every`) avec leur jour de clôture (L415) : le panneau des lots en tire les lots clos non livrés ; absent sans lot clos daté. */
-  closed?: { id: string; finished: Day; /** Le plan dit le lot livré (`delivered:`, ou un état de `plan.deliveredStatuses` d'un plan tenu par un autre outil, L530) ; absent sinon. */ delivered?: true; /** L888 : le jour de la livraison (`delivered.date`) ; absent sans. */ deliveredOn?: Day; /** L888 : la dernière note de QA (chainFields). */ qa?: Issue; /** L888 : le lot est visible. */ visible?: true }[];
+  /**
+   * Lots clos (`done`, hors lots à échéance `every`) avec leur jour de clôture : le panneau des lots en tire les lots clos non livrés ; absent sans
+   * lot clos daté.
+   */
+  closed?: { id: string; finished: Day; /** Le plan dit le lot livré (`delivered:`, ou un état de `plan.deliveredStatuses` d'un plan tenu par un autre outil) ; absent sinon. */ delivered?: true; /** Le jour de la livraison (`delivered.date`) ; absent sans. */ deliveredOn?: Day; /** La dernière note de QA (chainFields). */ qa?: Issue; /** Le lot est visible. */ visible?: true }[];
   /** « non commité », « non poussé », « livraison en cours » ; vide quand le dépôt est propre. */
   repo: string[];
-  /** Worktrees de lot conservés d'avant 3.0.0 (L279, R19) ; absent quand il n'y en a aucun. */
+  /** Worktrees de lot conservés d'avant 3.0.0 ; absent quand il n'y en a aucun. */
   worktrees?: KeptTree[];
-  /** Les gestes que le ⚠ de chaque branche gardée de plus de 48 h peut honnêtement proposer (L676), par branche ; absent sans branche gardée avec des commits non intégrés. */
+  /**
+   * Les gestes que le ⚠ de chaque branche gardée de plus de 48 h peut honnêtement proposer, par branche ; absent sans branche gardée avec des commits
+   * non intégrés.
+   */
   branchGestures?: Record<string, BranchGestures>;
-  /** Le projet ne déclare pas `porte.test` (L327) : la porte ne jouera pas la suite ; absent quand il le déclare. */
+  /** Le projet ne déclare pas `porte.test` : la porte ne jouera pas la suite ; absent quand il le déclare. */
   noTest?: NoTestGate;
-  /** Commandes de test des workflows CI que la porte ne joue pas (L499) ; absent quand il n'y en a aucune. */
+  /** Commandes de test des workflows CI que la porte ne joue pas ; absent quand il n'y en a aucune. */
   ciGaps?: CiGap[];
-  /** Lots `done` dont le travail est postérieur au dernier tag de version (L571) ; absent quand le dépôt ne publie pas ou que rien n'attend. */
+  /** Lots `done` dont le travail est postérieur au dernier tag de version ; absent quand le dépôt ne publie pas ou que rien n'attend. */
   unpublished?: Unpublished;
-  /** Lots en cours dont des commits attendent la revue de code, avec le modèle conseillé (L976) ; absent quand aucun n'attend. */
+  /** Lots en cours dont des commits attendent la revue de code, avec le modèle conseillé ; absent quand aucun n'attend. */
   reviewAdvice?: ReviewAdvice[];
 }
 
@@ -232,7 +263,7 @@ export function truncate(text: string, max: number): string {
 export function isProject(dir: string): boolean {
   if (existsSync(join(dir, PLAN_DEFAULT)) || existsSync(join(dir, PLAN_LEGACY))) return true;
   const conf = join(dir, 'cadence.yaml');
-  // L709 : un seul stat ; effacé pendant le parcours (un voisin jetable, porte du 12-11) ou illisible, ce n'est pas un projet, ni une erreur du tour
+  // Un seul stat ; effacé pendant le parcours (un voisin jetable, comme le worktree d'une porte) ou illisible, ce n'est pas un projet, ni une erreur du tour
   try { if (!statSync(conf).isFile()) return false; } catch { return false; }
   try {
     const c = readPlanConfig(conf);
@@ -243,7 +274,10 @@ export function isProject(dir: string): boolean {
   }
 }
 
-/** Les projets sous `parent`, jusqu'à `depth` niveaux (1 : sous-dossiers directs) ; on ne descend pas dans un projet, ni dans `tmp/` (copies de travail jetables, L241). */
+/**
+ * Les projets sous `parent`, jusqu'à `depth` niveaux (1 : sous-dossiers directs) ; on ne descend pas dans un projet, ni dans `tmp/` (copies de
+ * travail jetables).
+ */
 export function findProjects(parent: string, depth = 1): string[] {
   const found: string[] = [];
   let entries;
@@ -261,8 +295,9 @@ export function findProjects(parent: string, depth = 1): string[] {
   return found.sort();
 }
 
-/** Ce que le lead peut faire d'une branche gardée : `stale` (la péremption de la branche, L665 : la reprise tente d'abord un rebase, L676 ; null quand la branche n'est pas périmée).
- * Pas de geste « intégrer » : il lisait un état retiré en 3.0.0 (L854). */
+/** Ce que le lead peut faire d'une branche gardée : `stale` (la péremption de la branche : la reprise tente d'abord un rebase ; null quand la branche
+ * n'est pas périmée).
+ * Pas de geste « intégrer » : il lisait un état retiré en 3.0.0. */
 export interface BranchGestures {
   stale: string | null;
 }
@@ -276,7 +311,7 @@ function branchGestures(root: string, trees: KeptTree[]): { branchGestures?: Rec
   return Object.keys(out).length ? { branchGestures: out } : {};
 }
 
-/** L1018 : le prochain lot (en tête quand il l'est) et les lots en tête des tirables, dans l'ordre du tirage (`ready` de nextUp). */
+/** Le prochain lot (en tête quand il l'est) et les lots en tête des tirables, dans l'ordre du tirage (`ready` de nextUp). */
 function headFields(lots: Lot[], ready: Lot[], today: Day): Pick<TourRow, 'next' | 'head'> {
   const byId = new Map(lots.map((l) => [l.id, l]));
   const head = ready.flatMap((l) => {
@@ -296,7 +331,7 @@ export function tourRow(dir: string, today: Day, idle = TOUR_IDLE, name = basena
     const plan = planLoader(root)();
     const lots = plan.lots();
     const all = linkCommits(lots, planCommits(plan, root), plan.refs);
-    // Revue L779 r1 : un lot dont le start attend, ou que sert un cadence run vivant, est en cours, pas « suivant ».
+    // Un lot dont le start attend, ou que sert un cadence run vivant, est en cours, pas « suivant ».
     const { doing, ready, blocked } = nextUp(withStarted(lots, startedElsewhere(root, cadenceHome())), today);
     const work = workByLot(plan, root, all, doing.map((l) => l.id));
 
@@ -348,7 +383,7 @@ export function tourRow(dir: string, today: Day, idle = TOUR_IDLE, name = basena
 }
 
 /**
- * Les projets rangés par la clé `priority:` du cadence.yaml du dossier (L149) ; les autres après, par ordre alphabétique.
+ * Les projets rangés par la clé `priority:` du cadence.yaml du dossier ; les autres après, par ordre alphabétique.
  * Une clé `depth:` invalide se signale de même. Une priorité illisible ou invalide ne vide pas le tableau : l'ordre alphabétique reste, et une première ligne `cadence.yaml` en erreur le dit.
  * Un dossier qui n'a aucun sous-projet mais est lui-même un projet donne la ligne de ce projet seul (la bande l'interroge depuis le dossier de la session).
  */
@@ -356,13 +391,19 @@ export function leadTour(parent: string, today: Day, idle = TOUR_IDLE, depth?: n
   return leadTourEntries(parent, today, idle, depth).map((e) => e.row);
 }
 
-/** Une ligne du tour avec le dossier de son projet (absent d'une ligne d'erreur du cadence.yaml du dossier) : `cadence suivant` (L931) lit les dépôts dans l'ordre du tour. */
+/**
+ * Une ligne du tour avec le dossier de son projet (absent d'une ligne d'erreur du cadence.yaml du dossier) : `cadence suivant` lit les dépôts dans
+ * l'ordre du tour.
+ */
 export interface TourEntry {
   dir?: string;
   row: TourRow;
 }
 
-/** `leadTour` avec le dossier de chaque projet, dans le même ordre (L931) : un seul calcul de l'ordre et des lots tirables aux ressources libres, partagé par le tour et `cadence suivant`. */
+/**
+ * `leadTour` avec le dossier de chaque projet, dans le même ordre : un seul calcul de l'ordre et des lots tirables aux ressources libres, partagé par
+ * le tour et `cadence suivant`.
+ */
 export function leadTourEntries(parent: string, today: Day, idle = TOUR_IDLE, depth?: number): TourEntry[] {
   const problems: TourEntry[] = [];
   const attempt = <T>(read: () => T, fallback: T): T => {
@@ -385,7 +426,7 @@ export function leadTourEntries(parent: string, today: Day, idle = TOUR_IDLE, de
   return [...problems, ...sorted];
 }
 
-/** Joint à chaque ligne ses lots prêts aux ressources libres (L252), calculés sur tous les projets du tour : ce qu'un projet tient en retire aux autres. */
+/** Joint à chaque ligne ses lots prêts aux ressources libres, calculés sur tous les projets du tour : ce qu'un projet tient en retire aux autres. */
 function withFree(rows: { dir: string; row: TourRow }[], today: Day): TourEntry[] {
   const ok = rows.filter((x) => !x.row.error);
   const free = readyFree(ok.map((x) => x.dir), cadenceHome(), today);
@@ -399,7 +440,7 @@ function tourFreeLine(rows: TourRow[]): string | null {
 }
 
 /**
- * L1018 : un ⚠ par lot en tête des tirables (validé par l'humain, ou son événement `apres:` passé) qui attend depuis plus de HEAD_WAIT_DAYS jour :
+ * Un ⚠ par lot en tête des tirables (validé par l'humain, ou son événement `apres:` passé) qui attend depuis plus de HEAD_WAIT_DAYS jour :
  * il est déjà le premier tiré (prochain, ligne « tirables », cadence suivant), la ligne dit qu'il attend et pourquoi. Un lot « à décider » n'est jamais en tête (`headOf`).
  */
 function tourHeadLines(rows: TourRow[]): string[] {
@@ -407,37 +448,38 @@ function tourHeadLines(rows: TourRow[]): string[] {
     `⚠ ${r.project} · ${h.id} en tête des tirables, attend depuis ${h.days} j (${h.why}) : ${truncate(h.title, TITLE_MAX)}`));
 }
 
-/** La ligne « tirables, ressources libres » (quand un lot tirable est libre) puis les ⚠ des lots en tête qui attendent (L1018) : lead tour et lead release. */
+/** La ligne « tirables, ressources libres » (quand un lot tirable est libre) puis les ⚠ des lots en tête qui attendent : lead tour et lead release. */
 export function tourFreeLines(rows: TourRow[]): string[] {
   const free = tourFreeLine(rows);
   return [...(free ? [free] : []), ...tourHeadLines(rows)];
 }
 
-/** Les worktrees de lot conservés du tour (L279, R19) : un titre puis une ligne chacun — dépôt, lot, âge, commits non intégrés, chemin ; rien quand il n'y en a pas. */
+/** Les worktrees de lot conservés du tour : un titre puis une ligne chacun — dépôt, lot, âge, commits non intégrés, chemin ; rien quand il n'y en a pas. */
 export function tourWorktreeLines(rows: TourRow[], now = Date.now()): string[] {
   const lines = rows.flatMap((r) => (r.worktrees ?? []).map((t) => keptLine(r.project, t, now)));
   return lines.length ? [KEPT_TITLE, ...lines] : [];
 }
 
-/** Une ligne par projet sans `porte.test` (L327) : la porte ne jouera pas la suite ; rien quand tous le déclarent. */
+/** Une ligne par projet sans `porte.test` : la porte ne jouera pas la suite ; rien quand tous le déclarent. */
 export function tourNoTestLines(rows: TourRow[]): string[] {
   return rows.filter((r) => r.noTest).map((r) => `${r.project} · ${noTestText(r.noTest!)}`);
 }
 
-/** Une ligne par projet et par commande de test de la CI que la porte ne joue pas (L499) ; rien quand la porte couvre la CI. */
+/** Une ligne par projet et par commande de test de la CI que la porte ne joue pas ; rien quand la porte couvre la CI. */
 export function tourCiLines(rows: TourRow[]): string[] {
   return rows.flatMap((r) => (r.ciGaps ?? []).map((g) => `${r.project} · ${ciParityText(g)}`));
 }
 
-/** Une ligne ⚠ par projet qui a des lots en service non publiés (L571) ; rien quand tout est publié. */
+/** Une ligne ⚠ par projet qui a des lots en service non publiés ; rien quand tout est publié. */
 export function tourUnpublishedLines(rows: TourRow[]): string[] {
   return rows.filter((r) => r.unpublished).map((r) => `${r.project} · ${unpublishedLine(r.unpublished!)}`);
 }
 
 /**
- * Une ligne ⚠ par branche de lot gardée qui porte des commits non intégrés, créée il y a plus de `UNDECIDED_BRANCH_HOURS` h (L676). Ces branches viennent d'avant
- * 3.0.0 (L850) : L855 propose des gestes qui marchent — reprendre ses commits à la main (`git cherry-pick <base>..<branche>`, la péremption
- * dite quand la branche l'est, L665) ou relancer le lot (`cadence run "<demande>" --lot <lot>`), puis la retirer (`git worktree remove`, `git branch -D`). Une date de création absente (0)
+ * Une ligne ⚠ par branche de lot gardée qui porte des commits non intégrés, créée il y a plus de `UNDECIDED_BRANCH_HOURS` h. Ces branches viennent d'avant
+ * 3.0.0 : la ligne propose des gestes qui marchent — reprendre ses commits à la main (`git cherry-pick <base>..<branche>`, la péremption
+ * dite quand la branche l'est) ou relancer le lot (`cadence run "<demande>" --lot <lot>`), puis la retirer (`git worktree remove`, `git branch -D`).
+ * Une date de création absente (0)
  * n'en marque aucune ; un lot que la config git ne nomme pas (`cadence-lot` absent : `lot` est le nom de la branche) n'a que « intégrer ou retirer à la main ».
  */
 export function tourStaleBranchLines(rows: TourRow[], now = Date.now()): string[] {
@@ -451,7 +493,7 @@ export function tourStaleBranchLines(rows: TourRow[], now = Date.now()): string[
   }));
 }
 
-/** Retirer une branche de lot gardée et son worktree s'il existe encore (L855) : les commandes git. */
+/** Retirer une branche de lot gardée et son worktree s'il existe encore : les commandes git. */
 const removeGesture = (t: KeptTree): string => `${t.dir && t.dirExists ? `git worktree remove ${t.dir} && ` : ''}git branch -D ${t.branch}`;
 
 const DRIFT_SHOWN = 2;

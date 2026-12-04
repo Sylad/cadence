@@ -25,9 +25,9 @@ function killGroup(pgid: number, sig: NodeJS.Signals): void {
 export function execGroup(root: string, cmd: string, env: Record<string, string>, timeoutMs: number, opts: { quiet: boolean; spawnFn?: typeof spawn }): Promise<number> {
   const { quiet, spawnFn = spawn } = opts;
   return new Promise((resolve) => {
-    // L579 : le relais (Ctrl-C, SIGTERM ou raccrochage reçu par cadence, relayé au groupe avant de sortir) est inscrit AVANT le
+    // Le relais (Ctrl-C, SIGTERM ou raccrochage reçu par cadence, relayé au groupe avant de sortir) est inscrit AVANT le
     // lancement. Inscrit après, un signal arrivé entre le fork et l'inscription — le fils tourne déjà, cadence attend encore son
-    // tour de processeur — tuait cadence par le signal, sans relais : la vérification survivait, orpheline (16 fois sur 200 sous
+    // tour de processeur — tue cadence par le signal, sans relais : la vérification survit, orpheline (16 fois sur 200 sous
     // 64 boucles actives, jamais à vide). Le gestionnaire ne court qu'après ce bloc synchrone : le groupe est alors connu.
     let pgid: number | undefined;
     const forget = onTermination((sig) => {
@@ -139,7 +139,7 @@ interface VerifyCtx {
   retry: number;
   out: (line: string) => void;
   /**
-   * Journal des livraisons où un verify vert au sha de la dernière livraison rouge s'inscrit (L435) ; absent : rien n'est écrit.
+   * Journal des livraisons où un verify vert au sha de la dernière livraison rouge s'inscrit ; absent : rien n'est écrit.
    * `effects` : la ligne écrite est une livraison verte, elle annonce les lots livrés depuis la précédente et ouvre l'article à rafraîchir.
    * Construits seulement quand une ligne est écrite : un plan illisible n'empêche pas de rejouer les vérifications.
    */
@@ -167,7 +167,7 @@ export async function verifyCommand(ctx: VerifyCtx, deps: CheckDeps): Promise<nu
   out(summaryLine(results));
   if (results.some((r) => r.reason !== null)) return 1;
   if (ctx.journal) {
-    const block = readFailedEntries(ctx.journal.dir).at(-1)?.block; // le bloc de la livraison rouge : verify vert ne livre que lui (L469)
+    const block = readFailedEntries(ctx.journal.dir).at(-1)?.block; // le bloc de la livraison rouge : verify vert ne livre que lui
     const prev = previousDelivery({ state: ctx.journal.dir, block, config }); // lu avant l'écriture : la livraison précédente, d'où partent les lots annoncés
     if (recordVerifiedDelivery(ctx.journal.dir, ctx.journal.day, ctx.sha)) {
       out(`verify : ${ctx.sha.slice(0, 7)} avait une livraison rouge, l'effet est vert — inscrit au journal des livraisons`);

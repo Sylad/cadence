@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// L969 (veille #78, D-50) : précision des relecteurs, mesurée sur les lots du témoin D-46 (mêmes lots, même relevé). Chaque revue
+// Précision des relecteurs (veille #78), mesurée sur les lots du bras témoin (mêmes lots, même relevé). Chaque revue
 // d'un lot (code-reviewer, ux-reviewer) entre au relevé avec ses constats ; le lead tranche chaque constat (fondé, sans défaut,
 // préexistant) ; un bras « filtre indépendant » (une session neuve, docs/mesures/precision-relecteurs-l969/filtre-constats.md)
 // tranche les mêmes constats sans voir la vérité. Mesure : part des constats fondés par relecteur, avant et après filtre, et coût.

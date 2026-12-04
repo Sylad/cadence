@@ -1,4 +1,4 @@
-/** L971 : l'escalade vers Fable refusée au plafond de coût du lot ; `au_lancement` : aucune session lancée ; `rouge` : la porte rouge à corriger. */
+/** L'escalade vers Fable refusée au plafond de coût du lot ; `au_lancement` : aucune session lancée ; `rouge` : la porte rouge à corriger. */
 export interface Plafond { cumul_usd: number; plafond_usd: number; runs: number; escalade: string; au_lancement?: true; rouge?: string }
 /** Ce que ce module lit et écrit d'un état de run (sous-ensemble de `Etat`, v2/src/run/run.ts). */
 interface EtatPlafond {

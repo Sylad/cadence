@@ -1,7 +1,8 @@
-// L1019, étape 1 : les passes « porte rouge » de cadence run classées par cause réelle (docs/etudes/passes-sans-commit-2026-12-02.md).
+// Les passes « porte rouge » de cadence run classées par cause réelle (docs/etudes/passes-sans-commit-2026-12-02.md).
 // Les passes sont celles que `cadence corrections` compte (run fini qui cite un lot, une passe par correction après porte rouge, clé run:<id>/porte-<n>).
-// La cause et l'issue (commit ou non) viennent d'un classement relu à la main, un fichier JSON clé → { cause, commit, aussi?, note? } ; une passe absente
-// du classement est « à classer ». L'issue lue est recoupée : le compte de commits de L842 quand l'état l'a, sinon un sha cité par la session et présent dans son dépôt.
+// La cause et l'issue (commit ou non) viennent d'un classement relu à la main, un fichier JSON clé → { cause, commit, aussi?, note? } ; une passe absente du
+// classement est « à classer ». L'issue lue est recoupée : le compte de commits de la correction quand l'état l'a, sinon un sha cité par la session et présent
+// dans son dépôt.
 //   node scripts/passes-sans-commit.mjs [--runs <dossier .cadence-run>] [--classement <fichier JSON>] [--json]
 // Sans --runs : le .cadence-run voisin du dépôt principal du script, quel que soit le dossier courant ; aucun état trouvé = erreur, code 2.
 import { execFileSync } from 'node:child_process';
@@ -80,8 +81,9 @@ export function rendre(r) {
 }
 
 /**
- * Le dossier des états par défaut (revue de L1019 : plus celui du dossier courant) : le `.cadence-run` voisin du dépôt principal qui contient `ici` (le dossier du
- * script), là où `cadence run` écrit (`dossierRuns`, v2/src/run/run.ts) — le même depuis ce dépôt ou depuis le worktree d'un run ; hors git, voisin du dossier parent de `ici`.
+ * Le dossier des états par défaut (pas celui du dossier courant) : le `.cadence-run` voisin du dépôt principal qui contient `ici` (le dossier du
+ * script), là où `cadence run` écrit (`dossierRuns`, v2/src/run/run.ts) — le même depuis ce dépôt ou depuis le worktree d'un run ; hors git, voisin du dossier
+ * parent de `ici`.
  */
 export function dossierParDefaut(ici) {
   let principal = resolve(ici, '..');

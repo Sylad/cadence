@@ -3,11 +3,11 @@ import { citedRefs } from '../link.js';
 import type { Ref } from '../plan.js';
 
 // La fiche d'un rescellé amendée depuis le commit rouge (`cadence spec reseal`) : quels commits de la fiche sont admis, et pourquoi.
-// L217 : un lot en cours n'admet que ses propres commits. L229 : un lot livré admet aussi ceux de son porteur et d'un lot fini.
-// L713 (issue #56) : et ceux d'un lot abandonné ; un lot clos ne réécrira plus un commit poussé, la fiche vivante fait foi. Chaque commit admis pour son seul
+// Un lot en cours n'admet que ses propres commits. Un lot livré admet aussi ceux de son porteur et d'un lot fini,
+// et ceux d'un lot abandonné (issue #56) ; un lot clos ne réécrira plus un commit poussé, la fiche vivante fait foi. Chaque commit admis pour son seul
 // lot clos est rendu (`amendements`), pour le journal `resceaux`. Un commit d'un autre lot en cours bloque toujours, le refus nomme ce lot et les gestes.
-// L729 (issue #60) : un commit acquitté par `raf ignore` (sha ou sujet exact, la section `acknowledged` du plan) est admis aussi, et inscrit dans `amendements`
-// avec la raison de l'acquittement : le commit poussé d'un collègue, fait hors cadence, ne force plus à remettre la fiche au commit rouge.
+// Un commit acquitté (issue #60) par `raf ignore` (sha ou sujet exact, la section `acknowledged` du plan) est admis aussi, et inscrit dans `amendements`
+// avec la raison de l'acquittement : le commit poussé d'un collègue, fait hors cadence, ne force pas à remettre la fiche au commit rouge.
 
 /** Un commit de la fiche admis au rescellé parce que son lot est fini (`done`) ou abandonné (`dropped`, lot livré seulement), ou parce qu'il est acquitté (`raf ignore`). */
 export type Amendement = { sha: string; lot: string; etat: 'done' | 'dropped'; raison: string } | { sha: string; etat: 'acquitté'; raison: string };
@@ -19,7 +19,8 @@ const CLOS: Record<string, string> = { done: 'fini', dropped: 'abandonné' };
 
 /**
  * Les commits de `red..HEAD` qui ont touché `fiche` (à appeler quand elle a changé) : l'erreur du premier qui n'est pas admis, sinon le sha court du dernier
- * (`ficheAmendee`) et les amendements admis pour leur lot clos ou leur acquittement (`acquittes`, L729), du plus ancien au plus récent. `etats` : le statut au plan de chaque lot.
+ * (`ficheAmendee`) et les amendements admis pour leur lot clos ou leur acquittement (`acquittes`), du plus ancien au plus récent. `etats` : le statut
+ * au plan de chaque lot.
  */
 export function admettreFiche(repo: string, o: { fiche: string; lot: string; red: string; porteur?: string; refsOf: (text: string) => Ref[]; etats: Record<string, string>; acquittes?: Acquittement[] }): { ficheAmendee?: string; amendements: Amendement[] } {
   const { fiche, lot, red, porteur, etats } = o;
@@ -27,7 +28,7 @@ export function admettreFiche(repo: string, o: { fiche: string; lot: string; red
   const commits = git(repo, ['log', '--format=%H%x1f%s%x1f%b%x1e', `${red}..HEAD`, '--', fiche]).split('\x1e').map((r) => r.replace(/^\n/, '')).filter(Boolean).map((r) => { const [sha = '', subject = '', body = ''] = r.split('\x1f'); return { sha, day: '', subject, body: body.trim() }; });
   const cites = (c: (typeof commits)[number]) => [...new Set(citedRefs(c, o.refsOf).map((r) => r.lot))];
   const propres = new Set([lot, porteur]);
-  // Seul le chemin du porteur (lot livré) admet un lot clos ; un lot en cours n'admet que lui-même (L217, L229 R4).
+  // Seul le chemin du porteur (lot livré) admet un lot clos ; un lot en cours n'admet que lui-même.
   const clos = (l: string) => porteur !== undefined && (etats[l] ?? '') in CLOS;
   // Comme `raf check` (audit.ts) : par le sha complet, ou par le sujet exact pour une entrée sans sha.
   const acquit = (c: (typeof commits)[number]) => acquittes.find((a) => (a.sha !== undefined && a.sha === c.sha) || (a.sha === undefined && a.subject === c.subject));
@@ -50,7 +51,8 @@ export function admettreFiche(repo: string, o: { fiche: string; lot: string; red
 /**
  * Le refus d'un lot livré, avec le geste outillé de chaque cas, jamais une édition à la main de `acceptation-<lot>.json` (issue #56) : un lot en cours cité
  * (autre que le porteur) se clôt ou devient le porteur ; un lot pas commencé se clôt ou se démarre pour devenir le porteur ; un commit sans lot du plan se
- * réécrit pour citer le porteur s'il n'est pas poussé ; poussé ou non, il s'acquitte (`raf ignore`, L729), sans défaire le travail des lots livrés depuis le commit rouge.
+ * réécrit pour citer le porteur s'il n'est pas poussé ; poussé ou non, il s'acquitte (`raf ignore`), sans défaire le travail des lots livrés depuis
+ * le commit rouge.
  */
 function refusPorteur(repo: string, o: { fiche: string; lot: string; red: string; porteur?: string; etats: Record<string, string> }, sha: string, lots: string[]): string {
   const court = sha.slice(0, 7);

@@ -51,7 +51,7 @@ interface Acknowledged {
 }
 
 export class Plan {
-  /** La lecture (L606) : le plan de raf, ou un plan tenu par un autre outil (`plan.lots`, `fields`… de cadence.yaml), choisie une fois ici. */
+  /** La lecture : le plan de raf, ou un plan tenu par un autre outil (`plan.lots`, `fields`… de cadence.yaml), choisie une fois ici. */
   private readonly reader: PlanReader;
   /** false quand le fichier écrit à la main met les « - » en colonne de la clé parente. */
   private readonly indentSeq: boolean;
@@ -59,7 +59,7 @@ export class Plan {
   private constructor(
     readonly path: string,
     private readonly doc: Document,
-    /** Le plan tel qu'il était sur le disque à la dernière lecture ou écriture de cet objet (L468) : `save()` refuse d'écraser un plan qui a changé depuis. */
+    /** Le plan tel qu'il était sur le disque à la dernière lecture ou écriture de cet objet : `save()` refuse d'écraser un plan qui a changé depuis. */
     private onDisk: string,
     readonly settings: PlanSettings = {},
   ) {
@@ -108,18 +108,22 @@ export class Plan {
     return new Plan(path, doc, text, settings);
   }
 
-  /** Le plan tel qu'il est maintenant sur le disque (un script a pu l'écrire depuis la lecture), mêmes réglages ; dans un jeu à blanc, le plan gardé en mémoire (revue L893 r2). */
+  /**
+   * Le plan tel qu'il est maintenant sur le disque (un script a pu l'écrire depuis la lecture), mêmes réglages ;
+   * dans un jeu à blanc, le plan gardé en mémoire.
+   */
   reloaded(): Plan {
     return dryLoaded(this.path, () => Plan.load(this.path, this.settings));
   }
 
   /**
-   * Écrit le plan, puis lance `plan.onWrite` s'il est déclaré ; rien pendant un jeu à blanc, quel que soit le chemin qui a chargé ce plan (revue L893 r2, B1). Chemin unique de toutes les écritures (raf, deliver, config set).
-   * Sans perte, quelle que soit l'exception : les fichiers d'année (L396) sont écrits AVANT le plan — si le plan ne s'écrit pas ensuite, un lot
+   * Écrit le plan, puis lance `plan.onWrite` s'il est déclaré ; rien pendant un jeu à blanc, quel que soit le chemin qui a chargé ce plan.
+   * Chemin unique de toutes les écritures (raf, deliver, config set).
+   * Sans perte, quelle que soit l'exception : les fichiers d'année sont écrits AVANT le plan — si le plan ne s'écrit pas ensuite, un lot
    * déplacé est au pire en double, ce que le chargement refuse en le nommant, jamais perdu — et toute exception d'écriture (EACCES, disque plein,
-   * commande `plan.onWrite` en échec, L346) remet le plan, les fichiers d'année et les fichiers déclarés tels qu'avant ; l'erreur le dit.
+   * commande `plan.onWrite` en échec) remet le plan, les fichiers d'année et les fichiers déclarés tels qu'avant ; l'erreur le dit.
    */
-  /** Fichiers que `plan.onWrite` a écrits sans les déclarer, relevés à chaque `save()` de ce processus (L436). */
+  /** Fichiers que `plan.onWrite` a écrits sans les déclarer, relevés à chaque `save()` de ce processus. */
   private readonly writtenByHook = new Set<string>();
 
   save(): void {
@@ -130,7 +134,7 @@ export class Plan {
   private saveLocked(): void {
     const current = assertPlanUnchanged(this.path, this.onDisk, (m) => new RafError(m));
     const hook = this.settings.onWrite;
-    // L396 : chaque lot est réécrit dans le fichier d'où il vient — le plan, ou son fichier d'année si un lot archivé a été touché.
+    // Chaque lot est réécrit dans le fichier d'où il vient — le plan, ou son fichier d'année si un lot archivé a été touché.
     this.reopened();
     const archives = (this.archives ?? []).filter((a) => a.dirty);
     assertFilesUnchanged(archives, (m) => new RafError(m)); // `raf note` sur un lot archivé ne touche que son fichier d'année : il se compare comme le plan
@@ -176,7 +180,8 @@ export class Plan {
       return;
     }
     const failed = failureMessage(hook.command, r, limit);
-    // L471 : en `warn` (un miroir injoignable) le plan reste écrit et seuls les fichiers déclarés, peut-être à moitié écrits par la commande, sont remis (jamais le plan ni ses archives, même déclarés par erreur).
+    // En `warn` (un miroir injoignable), le plan reste écrit et seuls les fichiers déclarés, peut-être à moitié écrits par la commande, sont remis
+    // (jamais le plan ni ses archives, même déclarés par erreur).
     restore(hook.onFailure === 'warn' ? new Set(hook.files.map((f) => resolve(hook.cwd, f)).filter((p) => p !== this.path && !archives.some((a) => a.file === p))) : undefined);
     if (hook.onFailure === 'warn') return notice(`raf: ${failed} — plan écrit quand même (plan.onWrite.onFailure: warn), la copie publiée n'est pas à jour`);
     this.onDisk = current; // le plan est revenu tel qu'avant
@@ -247,12 +252,12 @@ export class Plan {
     return this.settings.config ?? null;
   }
 
-  /** Fichiers tenus avec le plan, relatifs à la racine du dépôt (le fichier d'acquittement docs-ok d'un plan en lecture seule en est un, L386). */
+  /** Fichiers tenus avec le plan, relatifs à la racine du dépôt (le fichier d'acquittement docs-ok d'un plan en lecture seule en est un). */
   get files(): string[] {
     return [...(this.settings.files ?? []), ...this.reader.heldFiles()];
   }
 
-  /** Fichiers que produit `plan.onWrite` (L346), relatifs à la racine du dépôt : à commiter avec le plan, même s'ils n'étaient pas encore suivis. */
+  /** Fichiers que produit `plan.onWrite`, relatifs à la racine du dépôt : à commiter avec le plan, même s'ils n'étaient pas encore suivis. */
   get produced(): string[] {
     return [...(this.settings.onWrite?.files ?? []), ...this.writtenByHook];
   }
@@ -344,12 +349,12 @@ export class Plan {
     return this.reader.rawEntries();
   }
 
-  /** Dossier des lots archivés (L396), à côté du plan : `.cadence/archive/` pour `.cadence/raf.yaml`. */
+  /** Dossier des lots archivés, à côté du plan : `.cadence/archive/` pour `.cadence/raf.yaml`. */
   get archiveDir(): string {
     return join(dirname(this.path), ARCHIVE_DIR);
   }
 
-  /** Vrai quand `plan.onWrite` republie une copie du plan à chaque écriture (L346) : elle ne voit que le fichier actif, jamais l'archive. */
+  /** Vrai quand `plan.onWrite` republie une copie du plan à chaque écriture : elle ne voit que le fichier actif, jamais l'archive. */
   get republishes(): boolean {
     return !!this.settings.onWrite;
   }
@@ -409,7 +414,7 @@ export class Plan {
   /**
    * Un lot archivé qui n'est plus clos (`raf todo` sur un lot done archivé) revient à la fin du fichier du plan à l'écriture :
    * l'archive ne porte que des lots done ou dropped, et le plan actif reste le seul fichier à porter du travail ouvert. Seul lui bouge :
-   * les lots archivés dont le `place:` le nommait (L536) sont re-pointés sur le lot qui le précédait, et gardent leur place dans le plan présenté.
+   * les lots archivés dont le `place:` le nommait sont re-pointés sur le lot qui le précédait, et gardent leur place dans le plan présenté.
    */
   private reopened(): void {
     reopenArchived(this.archives ?? [], this.doc.get('lots') as YAMLSeq, () => this.lots().map((l) => l.id));
@@ -417,7 +422,7 @@ export class Plan {
 
   /**
    * `raf archive` : déplace les lots done et dropped du fichier du plan (terminés avant `before` s'il est donné) vers le fichier de leur année
-   * de fin, puis écrit le tout par `save()` : si l'écriture échoue (toute exception — EACCES, `plan.onWrite` en échec, L346), plan et archive
+   * de fin, puis écrit le tout par `save()` : si l'écriture échoue (toute exception — EACCES, `plan.onWrite` en échec), plan et archive
    * reviennent tels qu'avant, sur le disque (`save()`) comme en mémoire (ici). `blocked` : la raison pour laquelle un lot reste (un écart ouvert que `raf check` signale), null sinon.
    * `dryRun` : rend ce qui serait déplacé, sans rien écrire.
    */
@@ -538,7 +543,7 @@ export class Plan {
     this.lotNode(lotId).set('repos', node);
   }
 
-  /** Acquitte l'écart `docs.sync` d'un lot (L317) : clé `docs_ok: { date, reason }`, la raison est obligatoire. Jamais sur une sous-tâche. */
+  /** Acquitte l'écart `docs.sync` d'un lot : clé `docs_ok: { date, reason }`, la raison est obligatoire. Jamais sur une sous-tâche. */
   setDocsOk(ref: string, reason: string, today: Day): void {
     if (ref.includes('/')) throw new RafError(`docs-ok se pose sur un lot, pas sur une sous-tâche : ${ref}`);
     const why = reason.trim();
@@ -556,14 +561,17 @@ export class Plan {
     putFlowKey(this.doc, node, 'uses', uses);
   }
 
-  /** Pose, remplace ou (avec `null`) retire la fenêtre prévue d'un lot de tout statut (clé `planned:` en flow, avant `created:`, L466). Jamais sur une sous-tâche. */
+  /**
+   * Pose, remplace ou (avec `null`) retire la fenêtre prévue d'un lot de tout statut (clé `planned:` en flow, avant `created:`).
+   * Jamais sur une sous-tâche.
+   */
   setPlanned(ref: string, window: PlannedWindow | null): void {
     this.writable();
     putPlanned(this.doc, this.lotNode(lotRef(ref)), window);
   }
 
   /**
-   * Place un lot (ou une sous-tâche) juste avant ou juste après un autre du même parent (L400) : les lots entre eux, les sous-tâches d'un même lot entre elles.
+   * Place un lot (ou une sous-tâche) juste avant ou juste après un autre du même parent : les lots entre eux, les sous-tâches d'un même lot entre elles.
    * Seul l'ordre du fichier change — le nœud voyage avec ses clés et ses commentaires. Un lot archivé n'a pas de place dans le fichier du plan
    * (l'archive se présente dans l'ordre d'avant l'archivage, jamais déplacée) : refusé. Déjà à sa place : rien à écrire.
    */
@@ -641,7 +649,7 @@ export class Plan {
     if (status === 'done') {
       const open = lot.tasks.filter((t) => isOpen(t.status)).map((t) => `${lotId}/${t.id}`);
       if (open.length > 0 && !opts.force) {
-        // L982 : la commande qui le règle, pour la fin d'un run qui la dit après un done mis en attente
+        // La commande qui le règle, pour la fin d'un run qui la dit après un done mis en attente
         throw new RafError(`sous-tâches encore ouvertes : ${open.join(', ')} — chacune faite : ${open.map((t) => `raf done ${t}`).join(', ')} (--force pour passer outre)`);
       }
       if (this.uxSince && lot.visible && !lot.ux && !opts.force) {
@@ -667,11 +675,11 @@ export class Plan {
   }
 
   /**
-   * Remet en attente un lot démarré (doing → todo, `started` retiré, note datée) — `raf todo` (L220). Les refus passent dans
+   * Remet en attente un lot démarré (doing → todo, `started` retiré, note datée) — `raf todo`. Les refus passent dans
    * l'ordre : plan modifiable, lot et non sous-tâche, lot connu, lot doing ; `commits` n'est lu qu'ensuite (il lit git) et un lot
    * qui a du travail est refusé. Les sous-tâches et les autres clés du lot ne bougent pas.
    * Rouvre aussi un lot clos (done ou dropped → todo, `finished` retiré, note datée « rouvert ») : c'est LA commande pour le faire,
-   * jamais le YAML — un lot archivé rouvert revient dans le fichier du plan à l'écriture (L396). Ses commits restent les siens : `started` est gardé.
+   * jamais le YAML — un lot archivé rouvert revient dans le fichier du plan à l'écriture. Ses commits restent les siens : `started` est gardé.
    */
   putBack(ref: string, today: Day, reason: string, commits: () => number): void {
     this.writable();
@@ -696,7 +704,7 @@ export class Plan {
   }
 
   /**
-   * Pose le `state:` d'un lot (`raf status`, L463) sous la garde de `plan.transitions`, et note le message daté. Le statut de base en est
+   * Pose le `state:` d'un lot (`raf status`) sous la garde de `plan.transitions`, et note le message daté. Le statut de base en est
    * dérivé : seuls todo → doing (le lot démarre) et doing → todo (`started:` retiré ; refusé dès qu'un commit cite le lot, la porte de
    * `raf todo`) se font ici, pour que l'état bloqué se quitte vers l'état d'avant quel que soit son statut de base ; les autres changements
    * de base gardent leur commande et leurs portes (`raf done`, `drop`, `todo`). Entrer dans l'état bloqué mémorise l'état d'avant
@@ -735,7 +743,7 @@ export class Plan {
   }
 
   /**
-   * Marque livré un lot terminé (L469) : pose `delivered: { date, sha }` et, avec `plan.deliveredState`, passe de doneState à cet état.
+   * Marque livré un lot terminé : pose `delivered: { date, sha }` et, avec `plan.deliveredState`, passe de doneState à cet état.
    * Rend `null` quand c'est fait ou sans objet (le lot est déjà livré ou n'est pas terminé), sinon le refus de `plan.transitions`
    * (alors ni `delivered:` ni l'état ne sont posés). Une sous-tâche ne se livre pas.
    */
@@ -809,7 +817,7 @@ export class Plan {
     node.items.splice(at + 1, 0, this.doc.createPair('public', value));
   }
 
-  /** Pose, remplace ou retire (null) le `apres:` d'un lot existant (L1018, `putApres`). */
+  /** Pose, remplace ou retire (null) le `apres:` d'un lot existant (`putApres`). */
   setApres(ref: string, event: string | null): void {
     this.writable();
     putApres(this.doc, () => this.lotNode(ref), ref, event, this.lots());
@@ -854,7 +862,11 @@ export class Plan {
     node.items.splice(at + 1, 0, this.doc.createPair('visible', true));
   }
 
-  /** Pose (true) ou retire (false) le `spec:` d'un lot existant ; `screen: page` l'implique, donc on ne retire pas la spec d'un lot à page (`component` et `journey` suivent le chemin ordinaire depuis L209 : leur `spec: true` est la spec back). Renvoie false quand `screen: page` rendait la pose sans objet. */
+  /**
+   * Pose (true) ou retire (false) le `spec:` d'un lot existant ; `screen: page` l'implique, donc on ne retire pas la spec d'un lot à page.
+   * `component` et `journey` suivent le chemin ordinaire : leur `spec: true` est la spec back.
+   * Renvoie false quand `screen: page` rendait la pose sans objet.
+   */
   setSpec(ref: string, on: boolean): boolean {
     this.writable();
     if (ref.includes('/')) throw new RafError(`la spec se pose sur un lot, pas une sous-tâche : ${ref}`);

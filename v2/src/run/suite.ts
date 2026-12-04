@@ -1,11 +1,11 @@
-// Suite de session d'un lot à l'autre (L690, D-4) : ce que cadence garde quand il compacte une session avant le lot suivant,
-// et quand il compacte : toujours (« compactee », rejeté au micro-banc du 10-11 : ×3 en coût) ou au seuil (« seuil », idée de Sylvain).
+// Suite de session d'un lot à l'autre : ce que cadence garde quand il compacte une session avant le lot suivant,
+// et quand il compacte : toujours (« compactee », rejeté au micro-banc : ×3 en coût) ou au seuil (« seuil »).
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 export type Suite = 'gardee' | 'compactee' | 'seuil';
-export const SEUIL_CONTEXTE = 150_000; // le seuil que /usage montre le plus souvent (Sylvain, 10-11)
+export const SEUIL_CONTEXTE = 150_000; // le seuil que /usage montre le plus souvent
 export const COMPACTAGE = '/compact Garde : les décisions prises et pourquoi, les fichiers touchés et leur rôle, les conventions du dépôt, '
   + 'les demandes encore ouvertes (y compris « pour plus tard ») mot pour mot. Jette : les sorties de tests et de commandes, le contenu des fichiers lus en entier.';
 

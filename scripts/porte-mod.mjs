@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Porte du mod cadence-hud (L417) : vitest exclut plugins/** (le mod se teste avec `claude plugin test`), et sa suite ne vérifie pas le typage.
-// 43 erreurs de `tsc -p plugins/cadence-hud` (L402, 28-10) et un faux rouge du mod sous charge (29-10) sont passés sans que la porte les voie.
+// Porte du mod cadence-hud : vitest exclut plugins/** (le mod se teste avec `claude plugin test`), et sa suite ne vérifie pas le typage.
+// Sans elle, des erreurs de `tsc -p plugins/cadence-hud` (43 d'un coup) et un faux rouge du mod sous charge passent sans être vus.
 //   node scripts/porte-mod.mjs [dossier-du-mod]
 // Joue `claude plugin test <mod>` puis `tsc -p <mod> --noEmit`, les deux même si le premier est rouge ; sort en 1 si l'un l'est.
 import { spawnSync } from 'node:child_process';
@@ -36,7 +36,7 @@ function comparer(a, b) {
 /**
  * Les types que le tsconfig du mod étend (`.claude-plugin/types`) sont écrits par Claude Code quand il charge le mod : un worktree neuf n'en a pas.
  * Absents, ils sont pris dans la copie du mod que Claude Code a chargée (`<mods>/<nom>/.claude-plugin/types`, git les ignore) ; nulle part : on rend `null`.
- * Présents mais écrits par une version plus ancienne que ceux du mod chargé, ils sont remplacés (L888 : une copie restée d'un moteur d'avant
+ * Présents mais écrits par une version plus ancienne que ceux du mod chargé, ils sont remplacés (une copie restée d'un moteur d'avant
  * a rendu la porte rouge sur `maxLines` de Text et `placement: 'widget'`, que les types du moteur installé déclarent) ; sinon ils restent.
  * @returns {'présents' | 'copiés' | 'rafraîchis' | null}
  */

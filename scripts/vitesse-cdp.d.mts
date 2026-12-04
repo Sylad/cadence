@@ -1,4 +1,4 @@
-// Déclaration de scripts/vitesse-cdp.mjs (L1013) pour les tests TypeScript.
+// Déclaration de scripts/vitesse-cdp.mjs pour les tests TypeScript.
 import type { Etape } from './sondes-interaction.mjs';
 
 export interface Cdp {

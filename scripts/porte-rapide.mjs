@@ -1,6 +1,6 @@
-// Porte rapide de cadence run (L838, D-33, étude L835) : pendant le run, l'étape des tests ne joue que les tests touchés par le diff du lot ; la suite
-// complète reste jouée une fois, à la porte de livraison (`cadence verify --gate`, que le hook pre-push exige pour le sha poussé). Le 25-11, la suite de
-// cadence prenait 11 min sous charge (33 min sous CADENCE_TEST_WORKERS=4) à chaque porte de run, quand une porte rouge sur six seulement attrapait un défaut.
+// Porte rapide de cadence run : pendant le run, l'étape des tests ne joue que les tests touchés par le diff du lot ; la suite complète reste jouée une fois, à
+// la porte de livraison (`cadence verify --gate`, que le hook pre-push exige pour le sha poussé). La suite de cadence prenait 11 min sous charge (33 min sous
+// CADENCE_TEST_WORKERS=4) à chaque porte de run, quand une porte rouge sur six seulement attrapait un défaut.
 // Déclarée par projet (`run.fastGate` de cadence.yaml) : sans la clé, rien ne change. Repli sûr sur la suite complète dès que la sélection est incertaine :
 // fichier supprimé ou déplacé, fichier de `full` touché (cadence.yaml toujours), fichier hors du dossier des tests, aucun test trouvé par la commande.
 // Rien de propre à un dépôt : la commande liée vient du projet (`vitest related --run {files}`, `jest --findRelatedTests {files}`, …), dérivée seulement
@@ -122,7 +122,7 @@ export function selectionner(racine, depart, cfg, yaml = {}) {
   return choisir(racine, touches, retires, cfg, yaml);
 }
 
-/** La sélection pour ces fichiers touchés (ajoutés ou modifiés) et retirés : `{ fichiers, commande }` ou `{ motif }` (selectionner, et la mesure de L838). */
+/** La sélection pour ces fichiers touchés (ajoutés ou modifiés) et retirés : `{ fichiers, commande }` ou `{ motif }` (selectionner, et sa mesure). */
 export function choisir(racine, touches, retires, cfg, yaml = {}) {
   if (retires.length) return { motif: `fichier supprimé ou déplacé (${retires.slice(0, 3).join(', ')}) : les tests qui l'importaient ne se trouvent plus par le diff` };
   if (!touches.length) return { motif: 'aucun fichier touché par le lot' };
@@ -150,7 +150,7 @@ export function etapeTests(racine, depart, cfg, yaml, complete) {
 }
 
 /** L'inverse de la commande d'`etapeTests` : `{ liee, complete }` d'un `--jouer` de ce script (mots relus comme les écrit argShell), null pour toute autre
- * commande. Revue L838 (M1) : le rejeu seul des rouges (L842, scripts/rejeu-rouges.mjs) retrouve ainsi la suite dont la porte rapide tient lieu. */
+ * commande. Le rejeu seul des rouges (scripts/rejeu-rouges.mjs) retrouve ainsi la suite dont la porte rapide tient lieu. */
 export function lirePorteJouee(commande) {
   const mots = [...commande.matchAll(/(?:'[^']*'|\\.|[^\s'\\])+/g)].map((m) => m[0].replace(/'([^']*)'|\\(.)/g, (_, q, e) => q ?? e));
   return mots.length === 6 && mots[1] === SCRIPT && mots[2] === '--jouer' && mots[4] === '--sinon' ? { liee: mots[3], complete: mots[5] } : null;

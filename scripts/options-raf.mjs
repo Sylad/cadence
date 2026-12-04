@@ -1,4 +1,4 @@
-// Les options de la ligne de commande de raf et de cadence, toutes commandes confondues (sorties de src/cli/context.ts, revue L748) : une option n'a
+// Les options de la ligne de commande de raf et de cadence, toutes commandes confondues (sorties de src/cli/context.ts) : une option n'a
 // de sens que pour certaines, chaque commande lit les siennes. v2/src/run/escalade.ts relit avec la même table l'argv d'un `raf review` mis en attente
 // (.cadence/plan-en-attente.yaml) : une option à valeur (--file, --config…) ne s'y prend plus pour le lot ni pour le verdict. JavaScript sans dépendance,
 // comme scripts/arbre-non-commite.mjs : src et v2 l'importent hors de leur rootDir ; sa déclaration, options-raf.d.mts, garde les types littéraux que lit parseArgs.
@@ -45,7 +45,7 @@ export const OPTIONS_RAF = Object.freeze({
     output: { type: 'string', short: 'o' },
     config: { type: 'string' },
     'dry-run': { type: 'boolean' },
-    // L999 : cadence migrate --strict refuse tant qu'un test du projet lit la clé orchestrate (ancien nom de porte).
+    // cadence migrate --strict refuse tant qu'un test du projet lit la clé orchestrate (ancien nom de porte).
     strict: { type: 'boolean' },
     sha: { type: 'string' },
     block: { type: 'string' },
@@ -59,7 +59,7 @@ export const OPTIONS_RAF = Object.freeze({
     rename: { type: 'string', multiple: true },
     ignored: { type: 'boolean' },
     notes: { type: 'boolean' },
-    // L976 (revue r1) : raf commits <lot> --revue, le conseil de revue des commits non revus du lot (lu par la fin de cadence run).
+    // raf commits <lot> --revue, le conseil de revue des commits non revus du lot (lu par la fin de cadence run).
     revue: { type: 'boolean' },
     json: { type: 'boolean' },
     verbose: { type: 'boolean' },
@@ -79,19 +79,19 @@ export const OPTIONS_RAF = Object.freeze({
     double: { type: 'boolean' },
     largeur: { type: 'string' },
     until: { type: 'string' },
-    // Internes (L722) : ce qu'une revue mise en attente a relu, écrit par la mise en attente, refusé ailleurs (attente-commands.ts).
+    // Internes : ce qu'une revue mise en attente a relu, écrit par la mise en attente, refusé ailleurs (attente-commands.ts).
     vu: { type: 'string' },
     'vu-depot': { type: 'string', multiple: true },
-    // Interne (L841) : le jour d'une demande mise en attente par raf demande new, écrit par la mise en attente avec --id (le D-n réservé).
+    // Interne : le jour d'une demande mise en attente par raf demande new, écrit par la mise en attente avec --id (le D-n réservé).
     jour: { type: 'string' },
-    // L910 : les lots rattachés et les précisions datées d'une demande créée par raf demande new (refusées ailleurs, attente-commands.ts).
+    // Les lots rattachés et les précisions datées d'une demande créée par raf demande new (refusées ailleurs, attente-commands.ts).
     lot: { type: 'string', multiple: true },
     precision: { type: 'string', multiple: true },
-    // Interne (revue L893 r1) : les lots livrés dont `delivered:` attend que la porte rende le dépôt, rejoué par raf attente appliquer (avec --sha et --jour).
+    // Interne : les lots livrés dont `delivered:` attend que la porte rende le dépôt, rejoué par raf attente appliquer (avec --sha et --jour).
     marquer: { type: 'string' },
-    // Interne (revue L893 r2, M3) : les lots livrés dont l'article à rafraîchir attend de même, rejoué par raf attente appliquer (avec --sha et --jour).
+    // Interne : les lots livrés dont l'article à rafraîchir attend de même, rejoué par raf attente appliquer (avec --sha et --jour).
     articles: { type: 'string' },
-    // Interne (L982) : les sous-tâches qu'un run de correction intégré a traitées, closes par raf attente appliquer avant l'attente (cadence run seul l'écrit).
+    // Interne : les sous-tâches qu'un run de correction intégré a traitées, closes par raf attente appliquer avant l'attente (cadence run seul l'écrit).
     'sous-taches': { type: 'string' },
     help: { type: 'boolean', short: 'h' },
 });

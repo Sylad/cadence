@@ -6,8 +6,8 @@ import { RafError } from './plan.js';
 import { isObject, readYamlKey } from './yaml-keys.js';
 
 /**
- * L696 (D-11, erreur 2 du relevé du 10-11) : dix versions publiées cassées ou rouges, chaque correctif n'ayant bouché qu'un cas
- * (2.0.0 et 2.0.1 sans v2/briefs/bras-A.md : cadence run en mode léger plantait chez un utilisateur npm). Avant le tag,
+ * Des versions publiées cassées, chaque correctif n'ayant bouché qu'un cas (2.0.0 et 2.0.1 sans v2/briefs/bras-A.md :
+ * cadence run en mode léger plantait chez un utilisateur npm ; voir docs/releasing.md). Avant le tag,
  * cadence release essaie l'artefact réel : `npm pack` de HEAD (un worktree détaché : ce qui n'est pas commité n'y entre pas),
  * installation du tarball dans un dossier vide, puis des commandes de fumée lancées depuis ce paquet installé.
  */
@@ -50,14 +50,15 @@ const refus = (etape: string, r: Sortie) =>
 
 /**
  * Les dossiers système gardés dans le PATH : bash, git et les outils de base des scripts de fumée. Le PATH appelant n'est pas repris :
- * il porte un cadence et un raf globaux (~/.local/bin, le bin de nvm), qui répondraient à la place d'un bin absent du paquet (revue L696 r1).
+ * il porte un cadence et un raf globaux (~/.local/bin, le bin de nvm), qui répondraient à la place d'un bin absent du paquet.
  */
 const PATH_SYSTEME = ['/usr/local/sbin', '/usr/local/bin', '/usr/sbin', '/usr/bin', '/sbin', '/bin'];
 
 /**
  * L'environnement des commandes : PATH réduit au node_modules/.bin du dossier d'installation, au node qui lance la release (seul
  * dans son dossier : celui de nvm porte aussi les paquets globaux) et aux dossiers système ; NODE_PATH vide (rien du node_modules
- * du dépôt) ; ni variables CADENCE_* d'une session ou d'un run, ni GIT_* d'un hook (elles viseraient un autre dépôt), ni la configuration d'un npm parent (L731).
+ * du dépôt) ; ni variables CADENCE_* d'une session ou d'un run, ni GIT_* d'un hook (elles viseraient un autre dépôt),
+ * ni la configuration d'un npm parent.
  */
 function environnement(bin: string, nodeSeul: string, paquet: string, root: string): NodeJS.ProcessEnv {
   const env = Object.fromEntries(Object.entries(sansNpmParent(process.env)).filter(([k]) => !k.startsWith('CADENCE_') && !k.startsWith('GIT_')));
@@ -66,9 +67,9 @@ function environnement(bin: string, nodeSeul: string, paquet: string, root: stri
 }
 
 /**
- * L731 : un npm parent (`npm publish --dry-run`, `npm run release -- --ignore-scripts`…) passe sa configuration à ses scripts en
+ * Un npm parent (`npm publish --dry-run`, `npm run release -- --ignore-scripts`…) passe sa configuration à ses scripts en
  * `npm_config_*` minuscules, que le npm enfant lit comme la sienne : sous `npm_config_dry_run=true`, `npm pack` écrit le nom du tarball,
- * sort en 0 et ne l'écrit pas (CI tests rouge du 13-11, la suite jouée dans `npm publish --dry-run`). Les npm de la fumée et ses commandes
+ * sort en 0 et ne l'écrit pas (la suite jouée dans `npm publish --dry-run` en devient rouge). Les npm de la fumée et ses commandes
  * repartent sans elles ; seuls restent les emplacements (fichiers de configuration, cache, registre), d'où viennent l'accès au registre.
  * Les `NPM_CONFIG_*` majuscules sont posées par l'utilisateur ou son outil (setup-node), pas héritées d'un npm parent : gardées.
  */

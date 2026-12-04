@@ -1,6 +1,5 @@
-// L1018 : un lot « à lancer dès <événement> » ne s'oublie plus. Vécu le 02-12 : L888, maquette validée par Sylvain le 26-11,
-// « à lancer dès la fin du banc complet », est resté 6 jours en todo — rien n'était perdu (registre + plan), c'est l'ordre de tirage
-// qui a manqué. Le lot validé par l'humain, ou dont l'événement `apres:` est passé, PASSE EN TÊTE des tirables (nextUp : lead tour,
+// Un lot « à lancer dès <événement> » ne doit pas s'oublier : noté au registre et au plan, il reste pourtant en todo des jours si l'ordre de
+// tirage ne le remonte pas. Le lot validé par l'humain, ou dont l'événement `apres:` est passé, PASSE EN TÊTE des tirables (nextUp : lead tour,
 // lead release, cadence suivant), et lead tour signale celui qui attend encore plus d'un jour.
 import type { Document, YAMLMap } from 'yaml';
 import { diffDays, isCalendarDay, isDay, type Day } from './dates.js';
@@ -84,7 +83,7 @@ export function headOf(lot: Pick<Lot, 'title' | 'notes' | 'apres'>, byId: Map<st
   return { ...(since ? { since } : {}), why: whys.join(', ') };
 }
 
-/** Au-delà de ce nombre de jours en tête sans être lancé, lead tour signale le lot (la mesure de L1018 : aucun n'attend plus d'un jour). */
+/** Au-delà de ce nombre de jours en tête sans être lancé, lead tour signale le lot (objectif : aucun n'attend plus d'un jour). */
 export const HEAD_WAIT_DAYS = 1;
 
 /** Jours d'attente d'un lot en tête, depuis `since` ; 0 sans date. */
@@ -108,7 +107,7 @@ function checkEvent(id: string, value: string, lots: Lot[]): void {
 }
 
 /**
- * Pose, remplace ou retire (null) le `apres:` du lot `ref` (`raf apres`, L1018) : un lot du plan ou une date AAAA-MM-JJ. Tant que l'événement n'est pas passé
+ * Pose, remplace ou retire (null) le `apres:` du lot `ref` (`raf apres`) : un lot du plan ou une date AAAA-MM-JJ. Tant que l'événement n'est pas passé
  * le lot n'est pas tirable ; ensuite il passe en tête des tirables. Une clé neuve suit `after:`, sinon `estimate:`. Jamais sur une sous-tâche.
  */
 export function putApres(doc: Document, nodeOf: () => YAMLMap, ref: string, event: string | null, lots: Lot[]): void {

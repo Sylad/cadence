@@ -2,7 +2,7 @@ import { nextUp } from './audit.js';
 import type { Day } from './dates.js';
 import { type Lot, Plan, RafError } from './plan.js';
 
-/** Estimation (jours) au plus de laquelle un lot prêt est un gain rapide sans drapeau `quickwin:` (L467) ; `raf quickwins --max` la change. */
+/** Estimation (jours) au plus de laquelle un lot prêt est un gain rapide sans drapeau `quickwin:` ; `raf quickwins --max` la change. */
 const QUICKWIN_MAX = 0.25;
 
 interface QuickwinGroup {
@@ -26,9 +26,9 @@ export function readMax(text: string | undefined): number {
 }
 
 /**
- * Les gains rapides du plan (L467) : les lots prêts (`nextUp` : à faire, `after` clos, condition de tirage tenue, ni récurrents ni en cours)
+ * Les gains rapides du plan : les lots prêts (`nextUp` : à faire, `after` clos, condition de tirage tenue, ni récurrents ni en cours)
  * dont l'estimation tient dans `max` (`declared` : les champs d'extension déclarés, `by` doit en être un) ou qui portent `quickwin:`, groupés par le champ d'extension `by` (valeurs triées, les lots sans valeur à la fin),
- * et à part les prêts sans estimation. Sans `by`, un seul groupe. `today` : le jour du tirage (RAF_TODAY), qui juge les `apres:` datés (L1018).
+ * et à part les prêts sans estimation. Sans `by`, un seul groupe. `today` : le jour du tirage (RAF_TODAY), qui juge les `apres:` datés.
  */
 export function quickwins(plan: Plan, opts: { by?: string; max?: number; declared?: string[]; today?: Day } = {}): Quickwins {
   const { by, max = QUICKWIN_MAX, declared = [], today } = opts;

@@ -36,7 +36,7 @@ function addSubTask(plan: Plan, parent: string, values: AddValues, title: string
   return plan.addTask(parent, title);
 }
 
-/** Les `--uses` donnés puis les ressources que le titre cite (L671), sans doublon ; undefined quand il n'y en a aucune. Une liste `--uses` vide est refusée. */
+/** Les `--uses` donnés puis les ressources que le titre cite, sans doublon ; undefined quand il n'y en a aucune. Une liste `--uses` vide est refusée. */
 function usesOf(option: string | undefined, title: string, declared: Resources): string[] | undefined {
   const given = option?.split(',').map((n) => n.trim()).filter(Boolean);
   if (given?.length === 0) throw new RafError(invalidResource(''));
@@ -46,7 +46,7 @@ function usesOf(option: string | undefined, title: string, declared: Resources):
 
 /**
  * Ajoute un lot (ou, avec `--parent`, une sous-tâche) et rend son identifiant ; le plan n'est pas encore écrit. Un lot reçoit aussi, après ses `--uses`, les ressources
- * à chemins de `declared` que son titre cite (L671) .
+ * à chemins de `declared` que son titre cite.
  */
 export function addLot(plan: Plan, values: AddValues, title: string, today: Day, env: { refuseLongTitle: (text: string) => void; declared: Resources }): string {
   if (values.parent) return addSubTask(plan, values.parent, values, title);

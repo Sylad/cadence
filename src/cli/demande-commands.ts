@@ -1,7 +1,7 @@
-// Le registre des demandes (L722) : raf demande lit .cadence/demandes/D-<n>.json et y écrit une précision datée, un état et sa preuve, ou un lot rattaché,
+// Le registre des demandes : raf demande lit .cadence/demandes/D-<n>.json et y écrit une précision datée, un état et sa preuve, ou un lot rattaché,
 // sans retoucher le texte d'origine. Sur une branche tenue par un programme, l'écriture va dans le plan en attente comme raf note (attente-commands.ts).
-// L841 (issue 74 du compte pro) : raf demande new "<texte>" crée l'entrée D-<n suivant> ; en attente, le D-n est réservé tout de suite.
-// L910 (même issue, absorbe L831) : --lot et --precision à la création ; l'entrée créée ou modifiée depuis l'attente est commitée (attente-commands.ts).
+// raf demande new "<texte>" crée l'entrée D-<n suivant> ; en attente, le D-n est réservé tout de suite.
+// --lot et --precision à la création ; l'entrée créée ou modifiée depuis l'attente est commitée (attente-commands.ts).
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -29,7 +29,7 @@ const reservedBy = (w: PendingWrite): string | null => {
 };
 
 /**
- * Revue L841 r1 : le D-n visé par une écriture `raf demande <D-n> precision|etat|lot …` en attente et sa place dans l'argv, ou null. L'argv est celui
+ * Le D-n visé par une écriture `raf demande <D-n> precision|etat|lot …` en attente et sa place dans l'argv, ou null. L'argv est celui
  * que raf a reçu : il se lit avec la table d'options de raf, une option placée avant la commande ne se prend pas pour l'identifiant.
  */
 function targetOf(argv: string[]): { at: number; id: string } | null {
@@ -38,17 +38,17 @@ function targetOf(argv: string[]): { at: number; id: string } | null {
   return cmd?.value === 'demande' && id && id.value !== 'new' && isId(id.value) ? { at: id.index, id: id.value } : null;
 }
 
-/** Revue L982 r1 (m3) : une écriture qui vise le D-n réservé par un `raf demande new` resté en échec avant elle attend qu'il passe (sinon elle viserait la demande d'un autre). */
+/** Une écriture qui vise le D-n réservé par un `raf demande new` resté en échec avant elle attend qu'il passe (sinon elle viserait la demande d'un autre). */
 export const retainedByFailedNew = (w: PendingWrite, avant: PendingWrite): boolean => {
   const id = reservedBy(avant);
   return id !== null && targetOf(w.argv)?.id === id;
 };
 
-/** Revue L841 r1 : les numéros réservés qu'une application de l'attente a dû renuméroter (réservé → créé), relevés par carryRenumbered. */
+/** Les numéros réservés qu'une application de l'attente a dû renuméroter (réservé → créé), relevés par carryRenumbered. */
 const renumbered = new Map<string, string>();
 
 /**
- * Revue L841 r1 : après un `raf demande new` joué depuis l'attente dont le D-n réservé était pris (un run l'a intégré entre-temps), les écritures qui
+ * Après un `raf demande new` joué depuis l'attente dont le D-n réservé était pris (un run l'a intégré entre-temps), les écritures qui
  * suivent et visaient ce D-n (lot, précision, état mises en attente après le new) suivent l'entrée renumérotée : sans cela, elles s'appliqueraient à
  * la demande d'un autre. Réécrites en place, elles le restent dans l'attente si une écriture échoue avant elles. Rend les lignes qui le disent.
  */
@@ -122,7 +122,7 @@ const addPrecision: Write = (e, args, today) => {
 
 /**
  * Livrée et vérifiée se prouvent, la preuve s'ajoute à la précédente (« · ») ; abandonnée dit sa raison (le geste est celui de Sylvain), rangée comme
- * dans le registre (revue L722 r1) : `raison`, `abandon` (la date) et `etat_avant_abandon`, la preuve d'une livraison d'avant restant telle quelle.
+ * dans le registre : `raison`, `abandon` (la date) et `etat_avant_abandon`, la preuve d'une livraison d'avant restant telle quelle.
  */
 const setState: Write = (e, args, today) => {
   const state = STATE_OF[args[0] ?? ''];
@@ -157,7 +157,7 @@ function newText(rest: string[]): string {
 }
 
 /**
- * L910 : les lots (--lot, chacun une fois, dans l'ordre tapé) et les précisions (--precision, non vides) d'un raf demande new. Le lot n'est pas cherché
+ * Les lots (--lot, chacun une fois, dans l'ordre tapé) et les précisions (--precision, non vides) d'un raf demande new. Le lot n'est pas cherché
  * dans le plan : un lot encore en attente (raf add mis en attente avant) est accepté, comme par raf demande <D-n> lot <id>.
  */
 function newExtras(c: Pick<EarlyCtx, 'values'>): { lots: string[]; precisions: string[] } {
@@ -174,7 +174,7 @@ const extraArgs = ({ lots, precisions }: ReturnType<typeof newExtras>) => [...lo
 const noted = (id: string, text: string) => `Noté ${id} : ${text.split('\n')[0]}${text.includes('\n') ? ' …' : ''}`;
 
 /**
- * Sur une branche tenue (L841) : le D-n est réservé tout de suite, sous le verrou de l'attente, et l'écriture jouée plus tard porte ce numéro et le jour
+ * Sur une branche tenue : le D-n est réservé tout de suite, sous le verrou de l'attente, et l'écriture jouée plus tard porte ce numéro et le jour
  * de la demande (`--id`, `--jour`, internes) ; le texte passe après « -- », mot pour mot, même s'il commence par « - ».
  */
 export function deferNewDemande(c: EarlyCtx, holder: Holder): string {
@@ -206,15 +206,15 @@ function createDemande(c: EarlyCtx): number {
   return 0;
 }
 
-// L954 : jouée depuis le plan en attente, l'écriture du registre est commitée juste après (la ligne suivante le dit) : elle ne se dit pas « à commiter ».
+// Jouée depuis le plan en attente, l'écriture du registre est commitée juste après (la ligne suivante le dit) : elle ne se dit pas « à commiter ».
 let committedNext = false;
-/** L954 : `raf attente appliquer` le pose le temps de jouer l'attente. */
+/** `raf attente appliquer` le pose le temps de jouer l'attente. */
 export function registryCommittedNext(on: boolean): void {
   committedNext = on;
 }
 const toCommit = () => (committedNext ? '' : ', à commiter');
 
-/** L910 : `lots` seulement quand --lot est donné (une entrée sans lot garde la forme des entrées écrites à la main) ; les précisions datées du jour de la demande. */
+/** `lots` seulement quand --lot est donné (une entrée sans lot garde la forme des entrées écrites à la main) ; les précisions datées du jour de la demande. */
 const newEntry = (id: string, texte: string, date: string, { lots, precisions }: ReturnType<typeof newExtras>): Entry =>
   ({ id, texte, date, etat: 'ouverte', preuve: null, ...(lots.length ? { lots } : {}), precisions: precisions.map((p) => ({ date, texte: p })) });
 
@@ -237,7 +237,7 @@ function written(e: Entry, what: string, args: string[], today: string): string 
   return WRITERS[what]!(e, args, today);
 }
 
-/** Valide une écriture sans rien écrire (revue L722 r1) : sur une branche tenue, une écriture invalide est refusée avant la mise en attente. */
+/** Valide une écriture sans rien écrire : sur une branche tenue, une écriture invalide est refusée avant la mise en attente. */
 export function checkRegistryWrite(c: EarlyCtx): void {
   if (c.rest[0] === 'new') {
     newText(c.rest);
@@ -245,7 +245,7 @@ export function checkRegistryWrite(c: EarlyCtx): void {
     return;
   }
   const [id, what, ...args] = c.rest as [string, string, ...string[]];
-  // L841 : une demande réservée par un new encore en attente reçoit déjà ses précisions, son état, ses lots (jouées après lui).
+  // Une demande réservée par un new encore en attente reçoit déjà ses précisions, son état, ses lots (jouées après lui).
   const pendingNew = !existsSync(fileOf(c.root, id)) && readPending(c.root).some((w) => reservedBy(w) === id);
   written(pendingNew ? { id, texte: '', etat: 'ouverte' } : read(c.root, id), what, args, c.today);
 }

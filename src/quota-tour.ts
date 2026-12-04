@@ -1,5 +1,5 @@
-// Le quota dans le tour du lead (L700, D-15) : la jauge hebdo que publie la bande cadence-hud, et les runs de cadence run en état quota.
-// Doc officielle lue le 11-11 : la status line reçoit rate_limits.seven_day (used_percentage, resets_at), sans détail par modèle ; la limite hebdo bloque tous les modèles.
+// Le quota dans le tour du lead : la jauge hebdo que publie la bande cadence-hud, et les runs de cadence run en état quota.
+// D'après la doc officielle, la status line reçoit rate_limits.seven_day (used_percentage, resets_at), sans détail par modèle ; la limite hebdo bloque tous les modèles.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { holderAlive } from './porte/lock.js';
@@ -41,7 +41,7 @@ export function tourQuotaLine(env: NodeJS.ProcessEnv, now: number): string {
 
 interface RunState { id?: string; repo?: string; etat?: string; quota?: { limite?: string; reprise?: string | null; raison?: string }; verrou?: string }
 
-/** Revue L700 r1 (D-18) : le pid du processus vivant qui attend le run (verrou `<run>.verrou` qu'écrit v2/src/run/run.ts), ou null. */
+/** Le pid du processus vivant qui attend le run (verrou `<run>.verrou` qu'écrit v2/src/run/run.ts), ou null. */
 function waitingPid(lockFile: string | undefined): number | null {
   try {
     const v = JSON.parse(readFileSync(lockFile ?? '', 'utf8')) as { pid?: unknown; start?: unknown };
@@ -72,7 +72,7 @@ function runStates(dir: string): RunState[] {
 function quotaRunLine(e: RunState): string {
   const limit = e.quota?.limite === 'opus' ? 'limite Opus' : e.quota?.limite === '5h' ? 'limite de 5 h' : 'limite hebdo', resume = `cadence run --reponse ${e.id} "reprends"`;
   const pid = e.quota?.reprise ? waitingPid(e.verrou) : null;
-  const when = !e.quota?.reprise ? `${e.quota?.raison ?? 'heure de reprise illisible'} · reprendre : ${resume}` // L952 : une lecture rejetée dit sa raison
+  const when = !e.quota?.reprise ? `${e.quota?.raison ?? 'heure de reprise illisible'} · reprendre : ${resume}` // une lecture rejetée dit sa raison
     : pid ? `reprise seule après ${localTime(e.quota.reprise)} (processus ${pid} en attente) · avant : kill ${pid}, puis ${resume}`
       : `attente arrêtée (aucun processus n'attend ; reprise prévue ${localTime(e.quota.reprise)}) · reprendre : ${resume}`;
   return `run en quota : ${basename(e.repo ?? '')} ${e.id} · ${limit} · ${when}`;

@@ -1,4 +1,4 @@
-// La planification d'un plan natif (L466, M4) : `raf plan` pose la fenêtre prévue d'un lot, ou propose celles des lots qui n'en ont pas.
+// La planification d'un plan natif : `raf plan` pose la fenêtre prévue d'un lot, ou propose celles des lots qui n'en ont pas.
 import { isCalendarDay } from '../dates.js';
 import { PLAN_ACTIONS } from '../plan-commit.js';
 import { printUncommittedPlan } from '../plan-uncommitted.js';

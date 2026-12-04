@@ -1,6 +1,6 @@
 
 
-// Fiche qui déclare l'index de la maquette (`ecran.maquette`) ET la page qui dessine les états (`ecran.maquette_ecran`) (L573, issue #34).
+// Fiche qui déclare l'index de la maquette (`ecran.maquette`) ET la page qui dessine les états (`ecran.maquette_ecran`) (issue #34).
 
 type Obj = Record<string, unknown>;
 

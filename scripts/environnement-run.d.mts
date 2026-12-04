@@ -1,5 +1,5 @@
-/** L1057 : un run refusé au lancement pour son environnement : aucune session, ni worktree ni branche. */
-export interface AvecPerimeAuLancement { perime_au_lancement?: true; /** Revue L1057 r1 (m4) : cause et commande de chaque problème, lues par --liste. */ perime?: { probleme: string; remede: string }[] }
+/** Un run refusé au lancement pour son environnement : aucune session, ni worktree ni branche. */
+export interface AvecPerimeAuLancement { perime_au_lancement?: true; /** Cause et commande de chaque problème, lues par --liste. */ perime?: { probleme: string; remede: string }[] }
 type Env = Record<string, string | undefined>;
 export function perimeDuRun(e: AvecPerimeAuLancement & { id: string; worktree: string }, out: (l: string) => void, env?: Env): string | null;
 export function perimeAuLancement(e: AvecPerimeAuLancement & { id: string; worktree: string; repo: string }, out: (l: string) => void, env?: Env): string | null;

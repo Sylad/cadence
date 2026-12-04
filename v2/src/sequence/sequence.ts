@@ -6,7 +6,7 @@ import type { Sortie } from '../bench/juges.js';
 
 export type TailleEtape = 'retouche' | 'fonction';
 /** `references_depot` : documents présents dans le clone (relatifs au dépôt), à lire comme les pièces. */
-/** `texte` (L943) : la demande telle que le bras la reçoit, variables résolues sur la machine qui joue. */
+/** `texte` : la demande telle que le bras la reçoit, variables résolues sur la machine qui joue. */
 export interface Etape { k: number; lot: string; demande: string; texte?: string; pieces: string[]; references_depot: string[]; taille: TailleEtape }
 export interface Cache { fichiers: string[]; commande: string }
 export interface Sequence { id: string; dir: string; secrets: string; projet: string; source: string; base: string;
@@ -21,27 +21,27 @@ const dedans = (base: string, c: string) => { const r = relative(resolve(base), 
 const texte = (v: unknown): v is string => typeof v === 'string' && v !== '';
 const liste = (v: unknown): string[] | null => (Array.isArray(v) && v.every((x) => texte(x)) ? (v as string[]) : null);
 
-const citations = (t: string, seq: string, etape: string, racine: string, h = process.env.HOME ?? '/') => t.split(/[\s'"`()<>[\]*,;]+/).map((x) => x.replace(/[.:!?]+$/, '')) // L706 : [cité, absolu] des fichiers cités : ~, $HOME, absolus sous le home ou le banc ou existants (pas une route « /api/x »), relatifs existants
+const citations = (t: string, seq: string, etape: string, racine: string, h = process.env.HOME ?? '/') => t.split(/[\s'"`()<>[\]*,;]+/).map((x) => x.replace(/[.:!?]+$/, '')) // [cité, absolu] des fichiers cités : ~, $HOME, absolus sous le home ou le banc ou existants (pas une route « /api/x »), relatifs existants
   .map((x): [string, string | undefined] => [x, /^(~|\$HOME)\//.test(x) ? resolve(h, x.replace(/^\S+?\//, '')) : x.startsWith('/') ? [resolve(x)].find((c) => c.startsWith(`${h}/`) || dedans(racine, c) || existsSync(c))
     : x.includes('/') && !/^[a-z]+:/i.test(x) ? [resolve(etape, x), resolve(seq, x)].find((c) => existsSync(c)) : undefined]).filter((v): v is [string, string] => v[1] !== undefined);
 
-/** L943 : variables d'une séquence, résolues sur la machine qui joue (sequence.yaml, demande.md) : jamais un chemin en dur d'une autre machine. */
+/** Variables d'une séquence, résolues sur la machine qui joue (sequence.yaml, demande.md) : jamais un chemin en dur d'une autre machine. */
 export const VARIABLES = ['SEQUENCE', 'RACINE', 'SOURCE'] as const;
 export type Variables = Record<(typeof VARIABLES)[number], string>;
-/** L943 : `source` : `~/…` ou `$HOME/…` (le home de la machine qui joue), `{{RACINE}}/…`, relative au dossier de la séquence, ou absolue. */
+/** `source` : `~/…` ou `$HOME/…` (le home de la machine qui joue), `{{RACINE}}/…`, relative au dossier de la séquence, ou absolue. */
 export const resoudreSource = (brut: string, dir: string, racine: string, h = process.env.HOME ?? '/'): string => {
   const t = remplir(brut, { RACINE: resolve(racine), SEQUENCE: dir });
   return /^(~|\$HOME)(\/|$)/.test(t) ? resolve(h, t.replace(/^(~|\$HOME)\/?/, '')) : resolve(dir, t);
 };
-/** L943 : le home d'un autre utilisateur (/home/x, /Users/x) qui contient `p`, hors de la racine du banc ; null sinon. */
+/** Le home d'un autre utilisateur (/home/x, /Users/x) qui contient `p`, hors de la racine du banc ; null sinon. */
 export const homeEtranger = (p: string, racine: string, h = process.env.HOME ?? '/'): string | null => {
   const m = /^\/(home|Users)\/[^/]+(?=\/|$)/.exec(p)?.[0];
   return m && m !== resolve(h) && !`${resolve(h)}/`.startsWith(`${m}/`) && !dedans(racine, p) && resolve(racine) !== resolve(p) ? m : null;
 };
-/** L943 : chemins absolus cités par un texte (commande ou demande), ponctuation finale retirée. */
+/** Chemins absolus cités par un texte (commande ou demande), ponctuation finale retirée. */
 const sansPoint = (x: string) => { let n = x.length; while (n > 0 && '.:!?'.includes(x[n - 1])) { n--; } return x.slice(0, n); };
 export const absolusCites = (t: string): string[] => [...new Set(t.split(/[\s'"`()<>[\]*,;=|&]+/).map(sansPoint).filter((x) => /^\/[^/]/.test(x)))];
-/** L943 : premier chemin absolu de `t` propre à un autre utilisateur, ou sous le home ou la racine et introuvable ici ; la cause, sinon null. */
+/** Premier chemin absolu de `t` propre à un autre utilisateur, ou sous le home ou la racine et introuvable ici ; la cause, sinon null. */
 export function cheminNonPortable(t: string, racine: string, h = process.env.HOME ?? '/'): string | null {
   for (const p of absolusCites(t)) {
     const autre = homeEtranger(p, racine, h);
@@ -52,9 +52,9 @@ export function cheminNonPortable(t: string, racine: string, h = process.env.HOM
 }
 const AIDE_PORTABLE = 'écrire {{SEQUENCE}}/… (dossier de la séquence), {{RACINE}}/… (racine du banc), {{SOURCE}} (la source) ou ~/…, jamais un chemin en dur';
 type Ko = (m: string) => never;
-/** L943 : rend `t` s'il est portable, sinon refuse la séquence (avant tout bras) en nommant le champ, le chemin et le remède. */
+/** Rend `t` s'il est portable, sinon refuse la séquence (avant tout bras) en nommant le champ, le chemin et le remède. */
 const exiger = (ko: Ko, racine: string) => (ou: string, t: string): string => { const c = cheminNonPortable(t, racine); return c ? ko(`${ou} : ${c} ; ${AIDE_PORTABLE}`) : t; };
-/** L943 : source résolue, variables de la séquence, install, tests et suite_projet remplis et vérifiés. */
+/** Source résolue, variables de la séquence, install, tests et suite_projet remplis et vérifiés. */
 function champsPortables(y: Obj, dir: string, racine: string, ko: Ko) {
   const portable = exiger(ko, racine);
   const source = resoudreSource(portable('« source »', y.source as string), dir, racine);
@@ -76,7 +76,7 @@ export function chargerSequence(racine: string, id: string): Sequence {
   const secrets = join(racine, 'secrets', 'sequences', id);
   const y = lire(join(dir, 'sequence.yaml'));
   for (const k of REQUIS) if (!texte(y[k])) ko(`champ « ${k} » manquant`);
-  const { source, v, portable, sp } = champsPortables(y, dir, racine, ko); // L943 : chemins résolus sur la machine qui joue, refusés avant tout bras
+  const { source, v, portable, sp } = champsPortables(y, dir, racine, ko); // chemins résolus sur la machine qui joue, refusés avant tout bras
   if (!texte(sp.vitest_json) || !sp.vitest_json.includes('<sortie>') || !texte(sp.build)) ko('« suite_projet » : vitest_json (avec <sortie>) et build requis');
   const dossier = /^cd (\S+) &&/.exec(sp.vitest_json as string)?.[1]; // portée affichée par étape : ce que la suite ne voit pas, seul le juge final le voit
   const portee = texte(sp.portee) ? sp.portee : `Suite mesurée : ${dossier ? `${dossier} uniquement (le reste du dépôt est vu par le juge final)` : 'tout le dépôt'}`;
@@ -99,8 +99,8 @@ export function chargerSequence(racine: string, id: string): Sequence {
     for (const x of refs) if (isAbsolute(x) || x.split('/').includes('..')) ko(`étape ${i + 1} : référence « ${x} » hors du dépôt`);
     return { k: i + 1, lot: e.lot as string, demande: dem, pieces: chemins, references_depot: refs, taille: e.taille as TailleEtape };
   });
-  for (const e of etapes) e.texte = portable(`étape ${e.k} : la demande`, remplir(readFileSync(e.demande, 'utf8'), v)); // L943 : le bras lit le chemin réel de la pièce
-  for (const e of etapes) { // L706 : un bras ouvre ce que sa demande cite ; hors des pièces permises, le détecteur de fuites en compte une
+  for (const e of etapes) e.texte = portable(`étape ${e.k} : la demande`, remplir(readFileSync(e.demande, 'utf8'), v)); // le bras lit le chemin réel de la pièce
+  for (const e of etapes) { // un bras ouvre ce que sa demande cite ; hors des pièces permises, le détecteur de fuites en compte une
     const avant = etapes.slice(0, e.k), hors = citations(e.texte ?? '', dir, dirname(e.demande), racine).find(([, c]) => !avant.some((x) => [dirname(x.demande), ...x.pieces].some((p) => c === p || c.startsWith(`${p}/`))));
     if (hors) ko(`étape ${e.k} : la demande cite « ${hors[0]} », hors des pièces de son étape et des étapes d'avant ; pièces permises : ${avant.flatMap((x) => x.pieces).map((p) => relative(dir, p)).join(', ') || 'aucune'} (la déclarer dans « pieces » de sequence.yaml, ou corriger le chemin)`); }
 

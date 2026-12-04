@@ -31,14 +31,14 @@ export function configRel(plan: Plan, root: string): string {
 /**
  * Le plan, sa page Gantt, la configuration lue (cadence.yaml) et les fichiers tenus avec lui (plan.files). Le plan par défaut
  * (.cadence/raf.yaml) compte aussi son emplacement hérité docs/plan/ : après le `git mv` proposé par raf, les anciens commits du
- * plan et le commit du déplacement (qui liste la suppression et l'ajout) restent des commits de plan seul (L246, fiche plan-dossier-cache R12).
+ * plan et le commit du déplacement (qui liste la suppression et l'ajout) restent des commits de plan seul.
  */
 export function ownFiles(plan: Plan, root: string): Set<string> {
   const own = new Set([relative(root, plan.path), relative(root, join(dirname(plan.path), 'gantt.html')), configRel(plan, root), ...plan.maintained]);
   if (relative(root, plan.path) === PLAN_DEFAULT) {
     own.add(PLAN_LEGACY);
     own.add(join(dirname(PLAN_LEGACY), 'gantt.html'));
-    own.add(join(dirname(PLAN_DEFAULT), 'notes/.gitkeep')); // ce que `raf init` pose avec le plan (L377)
+    own.add(join(dirname(PLAN_DEFAULT), 'notes/.gitkeep')); // ce que `raf init` pose avec le plan
   }
   return own;
 }
@@ -61,7 +61,7 @@ function onlyPlanKeyChanged(root: string, sha: string, file: string): boolean {
   return before !== null && before === after;
 }
 
-/** Les lignes que `raf init` ajoute à .gitignore (L377) ; le fichier est un fichier du plan quand un commit n'y ajoute que celles-là. */
+/** Les lignes que `raf init` ajoute à .gitignore ; le fichier est un fichier du plan quand un commit n'y ajoute que celles-là. */
 const INIT_GITIGNORE = ['.playwright-mcp/'];
 
 function gitignoreLines(text: string | null): string[] {
@@ -76,7 +76,8 @@ function onlyInitGitignore(root: string, sha: string, file: string): boolean {
   return before.every((l) => added.includes(l)) && kept.length === before.length;
 }
 
-/** Les clés d'un cadence.yaml qui naît dans le commit d'init : le plan et la porte de tests (`porte:`, ou son nom d'avant 3.0.0, L856) ; deliver:, session:… sont du travail. */
+/** Les clés d'un cadence.yaml qui naît dans le commit d'init : le plan et la porte de
+ * tests (`porte:`, ou son nom d'avant 3.0.0) ; deliver:, session:… sont du travail. */
 const INIT_CONFIG_KEYS = ['plan', 'porte', 'orchestrate'];
 
 function onlyInitKeys(text: string | null): boolean {
@@ -99,20 +100,20 @@ export function planCommits(plan: Plan, root: string, opts: { since?: string; ra
  * Commit d'entretien du plan : TOUS ses fichiers sont des fichiers du plan (le plan, sa page Gantt,
  * plan.files — son plan publié par exemple —, les attendus QA et la configuration lue, mais celle-ci seulement quand la
  * clé `plan:` est la seule à changer, ou qu'elle naît dans le commit avec les seules clés de INIT_CONFIG_KEYS : deliver/session/… modifiés sont du travail ; et, de ce que `raf init` écrit, .cadence/notes/.gitkeep
- * et les lignes qu'il ajoute à .gitignore, pour que le commit qui suit `raf init` n'ouvre pas d'écart, L377). Les fichiers décident,
+ * et les lignes qu'il ajoute à .gitignore, pour que le commit qui suit `raf init` n'ouvre pas d'écart). Les fichiers décident,
  * jamais le sujet : « chore(plan): … » qui touche un fichier source est un commit comme un autre.
  */
 export function isPlanOnly(sha: string, plan: Plan, root: string): boolean {
   const own = ownFiles(plan, root);
   const config = configRel(plan, root);
   const files = changedFiles(root, sha);
-  const created = (f: string) => fileAt(root, `${sha}^`, f) === null && onlyInitKeys(fileAt(root, sha, f)); // cadence.yaml naît avec le plan : `raf init` puis la porte de tests, un seul commit (L377)
+  const created = (f: string) => fileAt(root, `${sha}^`, f) === null && onlyInitKeys(fileAt(root, sha, f)); // cadence.yaml naît avec le plan : `raf init` puis la porte de tests, un seul commit
   const initScaffold = (f: string) => f === '.gitignore' && onlyInitGitignore(root, sha, f);
   return files.length > 0 && files.every((f) => initScaffold(f) || (own.has(f) && (f !== config || created(f) || onlyPlanKeyChanged(root, sha, f))));
 }
 
 /**
- * Commit de plan seul au sens du hook pre-push (L784) : `isPlanOnly`, ou un commit dont chaque fichier est un fichier du plan (`planSideAt` : le plan, `.cadence/**`,
+ * Commit de plan seul au sens du hook pre-push : `isPlanOnly`, ou un commit dont chaque fichier est un fichier du plan (`planSideAt` : le plan, `.cadence/**`,
  * les fichiers que `plan.onWrite` régénère, déclarés dans le cadence.yaml du commit) ou un fichier tenu avec le plan (hors configuration). Le registre des demandes (`.cadence/demandes/`) commité avec
  * un lot ouvert n'est pas le code de ce lot.
  */
@@ -120,7 +121,7 @@ export function isPlanSideOnly(sha: string, plan: Plan, root: string): boolean {
   if (isPlanOnly(sha, plan, root)) return true;
   const config = configRel(plan, root);
   const own = ownFiles(plan, root);
-  const side = planSideAt(root, sha, { planFile: relative(root, plan.path), config }); // revue r1 (m1, m3) : la définition du hook de porte, lue au commit
+  const side = planSideAt(root, sha, { planFile: relative(root, plan.path), config }); // la définition du hook de porte, lue au commit
   const files = changedFiles(root, sha);
   return files.length > 0 && files.every((f) => side(f) || (own.has(f) && f !== config));
 }
@@ -151,10 +152,11 @@ function withoutVersion(text: string | null): string | null {
 }
 
 /**
- * Commit de version (L72) : TOUS ses fichiers sont des fichiers de version — package.json, package-lock.json,
- * .claude-plugin/plugin.json et marketplace.json, où seule la `version` change, et CHANGELOG.md, plus la section « What's new » du README (seule) et docs/whats-new.md, sa forme longue (L232). Il clôt le lot
+ * Commit de version : TOUS ses fichiers sont des fichiers de version — package.json, package-lock.json,
+ * .claude-plugin/plugin.json et marketplace.json, où seule la `version` change, et CHANGELOG.md, plus la section « What's new » du README (seule) et
+ * docs/whats-new.md, sa forme longue. Il clôt le lot
  * après sa revue : l'exiger relu rouvrirait la porte à chaque release. Les fichiers décident, jamais le sujet.
- * Un fragment de changelog.d/ (hors mode d'emploi) y est permis s'il est retiré : la release l'assemble dans CHANGELOG.md (L679).
+ * Un fragment de changelog.d/ (hors mode d'emploi) y est permis s'il est retiré : la release l'assemble dans CHANGELOG.md.
  */
 export function isReleaseOnly(sha: string, root: string): boolean {
   const files = changedFiles(root, sha);
@@ -187,7 +189,7 @@ export function exemptPlanOnly(linked: Linked, plan: Plan, root: string): Linked
   const { patterns } = plan.ignore;
   const acked = (c: Commit) => isAcknowledged(plan, c);
   const candidates = linked.orphans.filter((c) => !patterns.some((re) => re.test(c.subject)) && !acked(c));
-  // Les fichiers des orphelins restants se lisent d'un seul git log, pas d'un diff-tree par commit (L394).
+  // Les fichiers des orphelins restants se lisent d'un seul git log, pas d'un diff-tree par commit.
   preloadChangedFiles(root, candidates.map((c) => c.sha));
   const orphans = candidates.filter((c) => !isPlanOnly(c.sha, plan, root) && !isReleaseOnly(c.sha, root));
   return { ...linked, orphans, unknown: linked.unknown.filter((u) => !acked(u.commit)) };
@@ -238,7 +240,7 @@ export function audit(plan: Plan, root: string, newsDir: string, today: Day, opt
   // Un titre public trop long fait échouer le build du site : signalé dès ici, avec 80 caractères sans clé déclarée
   // — mais seulement si le projet publie des Nouveautés ; sans site, aucune limite ne s'applique.
   const max = readNewsConfig(plan.configFile ?? join(root, 'cadence.yaml')).publicTitleMax ?? (existsSync(newsDir) ? PUBLIC_TITLE_DEFAULT : Infinity);
-  // Sans public:, le site reprend le titre de la Nouveauté la plus récente du lot terminé (cas ccc L32).
+  // Sans public:, le site reprend le titre de la Nouveauté la plus récente du lot terminé.
   const entries = loadEntries(newsDir);
   const titles = lots.flatMap((l) => {
     const reused = reusedNewsTitle(l, entries);
@@ -253,7 +255,7 @@ export function audit(plan: Plan, root: string, newsDir: string, today: Day, opt
 
 /**
  * Hypothèses des fiches, dans le dossier de `porte.spec.dir` ; une configuration de la porte illisible n'empêche pas le contrôle : dossier par défaut.
- * Avec `refsOf` (L570, issue #33), celles que le lot ajoute ou modifie sur une fiche partagée — la clé « regles » de son acceptation, sinon ses commits spec/docs,
+ * Avec `refsOf` (issue #33), celles que le lot ajoute ou modifie sur une fiche partagée — la clé « regles » de son acceptation, sinon ses commits spec/docs,
  * comme pour l'étape accept et les briefs — ; sans lui, ou quand rien ne restreint, la fiche entière.
  */
 export function hypothesesOf(root: string, configFile: string, refsOf?: (text: string) => Ref[]): Map<string, string[]> {
@@ -270,9 +272,9 @@ export function hypothesesOf(root: string, configFile: string, refsOf?: (text: s
 }
 
 /**
- * Documentation en retard (L143, clé `docs.sync`) : un lot en cours — ou terminé à partir de `docs.since` — dont les commits de
+ * Documentation en retard (clé `docs.sync`) : un lot en cours — ou terminé à partir de `docs.since` — dont les commits de
  * travail touchent des chemins sans toucher le document que la règle désigne. Les commits de plan ne comptent pas.
- * Un lot dont l'écart est acquitté et motivé (`raf docs-ok`, L317) n'est pas compté.
+ * Un lot dont l'écart est acquitté et motivé (`raf docs-ok`) n'est pas compté.
  */
 function docSyncIssues(plan: Plan, root: string, byLot: Map<string, Commit[]>): AuditIssue[] {
   const { sync, since } = readDocsConfig(plan.configFile ?? join(root, 'cadence.yaml'));
@@ -287,7 +289,7 @@ function docSyncIssues(plan: Plan, root: string, byLot: Map<string, Commit[]>): 
 /** Commits qui portent du travail sur un lot : ni antérieurs à l'adoption du plan, ni acquittés (`raf ignore`), ni réduits au plan, ni une simple version. */
 export function workCommits(plan: Plan, root: string, commits: Commit[]): Commit[] {
   const adopted = plan.since;
-  // Les fichiers de tous ces commits d'un seul `git log` : le filtre ci-dessous les lit un à un (L394, un `git diff-tree` par commit coûtait 89 % de `raf check`).
+  // Les fichiers de tous ces commits d'un seul `git log` : le filtre ci-dessous les lit un à un (un `git diff-tree` par commit coûtait 89 % de `raf check`).
   preloadChangedFiles(root, commits.map((c) => c.sha));
   return commits.filter((c) => (!adopted || c.day >= adopted) && !isAcknowledged(plan, c) && !isPlanOnly(c.sha, plan, root) && !isReleaseOnly(c.sha, root));
 }
@@ -313,7 +315,7 @@ export function lotWork(plan: Plan, root: string, lotId: string): Commit[] {
   return workCommits(plan, root, lotCommits(plan, root, lotId));
 }
 
-/** L981 : les commits de travail du lot qu'un cadence run qui tient la branche a faits dans son worktree, pas encore intégrés (du plus récent au plus ancien). */
+/** Les commits de travail du lot qu'un cadence run qui tient la branche a faits dans son worktree, pas encore intégrés (du plus récent au plus ancien). */
 export function lotRunWork(plan: Plan, root: string, lotId: string): Commit[] {
   const commits = runBranchCommits(root, (range) => planCommits(plan, root, { range }));
   return workCommits(plan, root, linkCommits(plan.lots(), commits, plan.refs).byLot.get(lotId) ?? []);
@@ -337,7 +339,7 @@ function unreviewed(plan: Plan, root: string, lotId: string, review: Verdict | u
 }
 
 /**
- * L981, revue r1 : les commits de `linked` (histoire de HEAD) qu'une revue arrêtée à `reviewed`, absent de cette histoire, couvre : ses ancêtres, et la
+ * Les commits de `linked` (histoire de HEAD) qu'une revue arrêtée à `reviewed`, absent de cette histoire, couvre : ses ancêtres, et la
  * copie rebasée de chaque commit relu du lot (`rebasedCopies`, un commit par commit). Un commit du lot changé au rebase, ou arrivé sur main pendant le
  * run, n'est la copie d'aucun commit relu : il reste à relire.
  */
@@ -348,12 +350,13 @@ function rebasedReview(plan: Plan, root: string, lotId: string, reviewed: string
   return new Set(linked.filter((c) => !notBelow.has(c.sha) || copies.has(c.sha)).map((c) => c.sha));
 }
 
-/** Un texte de verdict de revue COMMENCE par « non conforme » / « not compliant » (ponctuation et guillemets d'ouverture admis ; le mot « conforme » dedans ne compte pas) ; « conforme après 1 correction » reste conforme, même s'il cite la formule plus loin (L660). */
+/** Un texte de verdict de revue COMMENCE par « non conforme » / « not compliant » (ponctuation et guillemets d'ouverture admis ; le mot « conforme » dedans ne
+ * compte pas) ; « conforme après 1 correction » reste conforme, même s'il cite la formule plus loin. */
 export function isNonConformingVerdict(text: string): boolean {
   return /^[^\p{L}\p{N}]*(?:non[\s-]*conforme|not\s+compliant|non[\s-]*compliant)/iu.test(text);
 }
 
-/** Un lot dont l'intervalle à livrer porte des commits de travail, avec ce qui décide s'il se livre (L474). */
+/** Un lot dont l'intervalle à livrer porte des commits de travail, avec ce qui décide s'il se livre. */
 interface DeliveryLot {
   id: string;
   title: string;
@@ -361,22 +364,23 @@ interface DeliveryLot {
   blocking: boolean;
   state: string;
   /**
-   * L747 : lot ouvert d'un plan en lecture seule sans revue (ni champ de revue lu, ni `raf review` possible), livré parce que ses commits
+   * Lot ouvert d'un plan en lecture seule sans revue (ni champ de revue lu, ni `raf review` possible), livré parce que ses commits
    * sont sous le sha : son outil ne le dit « terminé » qu'à la livraison et n'a pas d'état « prêt ». Sa relecture n'est pas vérifiée par cadence.
    */
   unchecked?: true;
 }
 
 /**
- * Les lots dont les commits de travail sont dans l'histoire de `sha` après `base` (toute l'histoire sans `base`), avec leur état de livraison (L474) :
+ * Les lots dont les commits de travail sont dans l'histoire de `sha` après `base` (toute l'histoire sans `base`), avec leur état de livraison :
  * `done` et abandonné ne bloquent pas ; un lot « prêt » (son verdict de revue, conforme, couvre tous ses commits) non plus ; un lot à faire ou en cours, non relu
- * ou relu avant des commits postérieurs, bloque — sauf dans un plan en lecture seule sans revue (L747), où il se livre, marqué `unchecked`. Un commit qui cite un lot que le plan ne connaît pas (clos et archivé, ou inconnu) n'en fait pas un lot.
+ * ou relu avant des commits postérieurs, bloque — sauf dans un plan en lecture seule sans revue, où il se livre, marqué `unchecked`. Un commit qui cite un lot
+ * que le plan ne connaît pas (clos et archivé, ou inconnu) n'en fait pas un lot.
  */
 export function deliveryLots(plan: Plan, root: string, sha: string, base: string | null): DeliveryLot[] {
   const inRange = planCommits(plan, root, { range: base ? `${base}..${sha}` : sha });
   const { byLot } = linkCommits(plan.lots(), inRange, plan.refs);
-  // L805 : la même règle que le hook pre-push (L784) — un commit qui ne touche que le plan, `.cadence/` (registre des demandes) et les sorties de `plan.onWrite`
-  // n'est pas du travail du lot qu'il cite (vécu ol 22-11 : « plan(L269): … » bloquait la livraison de L262).
+  // La même règle que le hook pre-push : un commit qui ne touche que le plan, `.cadence/` (registre des demandes) et les sorties de `plan.onWrite`
+  // n'est pas du travail du lot qu'il cite (sinon un commit de plan qui cite un autre lot bloquerait la livraison de ce lot).
   const work = (commits: Commit[]) => workCommits(plan, root, commits).filter((c) => !isPlanSideOnly(c.sha, plan, root));
   return plan.lots().filter((l) => work(byLot.get(l.id) ?? []).length > 0).map((l) => ({ id: l.id, title: l.title, ...deliveryState(plan, root, l, sha) }));
 }
@@ -386,7 +390,7 @@ function deliveryState(plan: Plan, root: string, l: Lot, sha: string): Omit<Deli
   if (l.status === 'done') return { blocking: false, state: 'terminé' };
   if (l.status === 'dropped') return { blocking: false, state: 'abandonné' };
   const state = l.status === 'todo' ? 'à faire' : 'en cours';
-  // L747 : un plan tenu par un autre outil n'a pas de champ de revue et ne dit un lot « terminé » qu'à sa livraison ; ses commits sous le sha le livrent.
+  // Un plan tenu par un autre outil n'a pas de champ de revue et ne dit un lot « terminé » qu'à sa livraison ; ses commits sous le sha le livrent.
   // Un plan natif garde la garde entière : sans revue conforme couvrant ses commits, le lot bloque.
   if (!l.review) return plan.readonly ? { blocking: false, state: `${state}, plan en lecture seule sans revue : livré avec ses commits`, unchecked: true } : { blocking: true, state: `${state}, non relu` };
   // Couverture jugée sur les commits du lot jusqu'à `sha` seulement : un `fix` posé au-dessus du sha livré n'est pas livré.
@@ -401,7 +405,7 @@ export function unreviewedWork(plan: Plan, root: string, lotId: string): number 
   return unreviewedCommits(plan, root, lotId).length;
 }
 
-/** Les commits du lot que sa revue de code ne couvre pas encore (ceux que `unreviewedWork` compte) : ce que mesure la revue conseillée du tour (L976). */
+/** Les commits du lot que sa revue de code ne couvre pas encore (ceux que `unreviewedWork` compte) : ce que mesure la revue conseillée du tour. */
 export function unreviewedCommits(plan: Plan, root: string, lotId: string): Commit[] {
   const lot = plan.lots().find((l) => l.id === lotId);
   return lot ? unreviewed(plan, root, lotId, lot.review, lotCommits(plan, root, lotId)) : [];
@@ -441,7 +445,7 @@ function reviewIssues(plan: Plan, root: string, byLot: Map<string, Commit[]>): {
     }));
 }
 
-/** Avancement de la condition de tirage d'un lot (L219) ; `undefined` sans champ `gate`. Le compte porte sur tous les lots du plan, récurrents compris. */
+/** Avancement de la condition de tirage d'un lot ; `undefined` sans champ `gate`. Le compte porte sur tous les lots du plan, récurrents compris. */
 interface GateProgress {
   count: number;
   n: number;
@@ -470,7 +474,8 @@ export function gateWaiting(all: Lot[], blocked: Lot[]): { lot: Lot; text: strin
   });
 }
 
-/** Lignes « lot ouvert dont toutes les sous-tâches sont done ou dropped » (L473) : `raf done` refuse les sous-tâches ouvertes mais ne propose pas de fermer le lot. Ni lot clos, ni récurrent, ni lot sans sous-tâche. */
+/** Lignes « lot ouvert dont toutes les sous-tâches sont done ou dropped » : `raf done` refuse les sous-tâches ouvertes mais ne propose pas de fermer le lot. Ni
+ * lot clos, ni récurrent, ni lot sans sous-tâche. */
 export function closableLines(all: Lot[], readonly: boolean): string[] {
   return all
     .filter((l) => isOpen(l.status) && !isRecurring(l) && l.tasks.length > 0 && l.tasks.every((t) => !isOpen(t.status)))
@@ -482,7 +487,7 @@ export function closableLines(all: Lot[], readonly: boolean): string[] {
 
 /**
  * Ce qui vient ensuite : lots en cours, puis lots prêts (dépendances closes, condition de tirage tenue, événement `apres:` passé).
- * L1018 : en tête des prêts, ceux que l'humain a validés ou dont l'événement `apres:` est passé, le plus ancien d'abord (`headOf`) ; puis les gains rapides.
+ * En tête des prêts, ceux que l'humain a validés ou dont l'événement `apres:` est passé, le plus ancien d'abord (`headOf`) ; puis les gains rapides.
  * `today` juge un `apres:` daté (le jour local à défaut).
  */
 export function nextUp(all: Lot[], today: Day = toDay(new Date())): { doing: Lot[]; ready: Lot[]; blocked: Lot[] } {
@@ -499,7 +504,7 @@ export function nextUp(all: Lot[], today: Day = toDay(new Date())): { doing: Lot
   return { doing, ready, blocked };
 }
 
-/** Rang de tirage L1018 : un lot en tête passe avant les autres ; entre deux en tête, le plus ancien (`since`, un non daté après les datés). */
+/** Rang de tirage : un lot en tête passe avant les autres ; entre deux en tête, le plus ancien (`since`, un non daté après les datés). */
 function headRank(a: Head | null, b: Head | null): number {
   if (!a || !b) return Number(!!b) - Number(!!a);
   if (a.since === b.since) return 0;

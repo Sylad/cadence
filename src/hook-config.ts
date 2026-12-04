@@ -4,7 +4,7 @@ import { RafError } from './plan.js';
 interface HookConfig {
   /** Que faire d'un commit qui cite un lot encore todo : l'avertir (défaut), le refuser, ou démarrer le lot dans le commit. */
   autostart?: 'warn' | 'refuse' | 'start';
-  /** Que faire d'un commit `fix(` qui change un identifiant de src/ cité par une ligne de doc ou d'aide qu'il ne touche pas (L648) : l'avertir ou le refuser ; absent, rien. */
+  /** Que faire d'un commit `fix(` qui change un identifiant de src/ cité par une doc ou une aide qu'il ne touche pas : l'avertir, le refuser ; absent, rien. */
   docs?: 'warn' | 'refuse';
 }
 

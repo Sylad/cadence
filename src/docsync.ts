@@ -20,7 +20,7 @@ function isInertCorrection(root: string, c: Commit): boolean {
 
 /**
  * Écarte les lignes que le commit ne fait que (dé)exporter : la même déclaration retirée avec `export ` et ajoutée sans (ou
- * l'inverse) rend un symbole interne au module, sans commande, clé ni sortie changée (L490 : `export async function refusal` → `async function refusal`).
+ * l'inverse) rend un symbole interne au module, sans commande, clé ni sortie changée (par exemple `export async function refusal` → `async function refusal`).
  */
 function withoutExportToggles(lines: string[]): string[] {
   const bare = (l: string) => l.replace(/^(\s*)export\s+(?!default\b)/, '$1');
@@ -31,7 +31,7 @@ function withoutExportToggles(lines: string[]): string[] {
 }
 
 /**
- * Commits dont les fichiers comptent pour `docs.sync` (L537, L542) : ceux de type `refactor` (`refactor(L1): …`) sont un nettoyage ou
+ * Commits dont les fichiers comptent pour `docs.sync` : ceux de type `refactor` (`refactor(L1): …`) sont un nettoyage ou
  * un découpage déclaré sans changement de commande, de clé ni de sortie, donc sans document à écrire. `refactor!` et un refactor
  * dont le corps porte le pied `BREAKING CHANGE:` restent un changement. Les commits de correction qui suivent le plus ancien refactor
  * du lot (imports, tests, commentaires seuls : le diff entier reste sans changement visible) sont écartés de même ; un fix qui touche

@@ -1,4 +1,4 @@
-// Les commandes qui écrivent le plan, un lot à la fois (L488, sorti de cli.ts).
+// Les commandes qui écrivent le plan, un lot à la fois.
 import { relative, resolve } from 'node:path';
 import { refuseRedAcceptation, refuseUnevaluatedPlugin } from '../raf-close-checks.js';
 import { statusCommand } from '../raf-status.js';
@@ -153,7 +153,7 @@ export function cmdMove(c: Ctx): number | Promise<number> {
   if (rest.length !== 1 || !place) throw new RafError('usage : raf move <id> --before <id> | raf move <id> --after <id>');
   const plan = loadPlan();
   plan.move(rest[0], place, values[place]!); // en mémoire : les refus de la commande (plan en lecture seule, parent, archive) passent avant celui de la tâche locale
-  localHolding(root, 'move'); // une tâche locale du lead (L519) tient le dépôt : refusé, avec le geste qui la finit
+  localHolding(root, 'move'); // une tâche locale du lead tient le dépôt : refusé, avec le geste qui la finit
   plan.save();
   touchedLot(plan, rest[0], values.verbose, io);
   return 0;
@@ -172,7 +172,7 @@ export function cmdPublic(c: Ctx): number | Promise<number> {
   return 0;
 }
 
-/** raf apres <id> <lot|AAAA-MM-JJ> | <id> --clear (L1018) : le lot n'est tirable qu'une fois l'événement passé, puis passe en tête des tirables. */
+/** raf apres <id> <lot|AAAA-MM-JJ> | <id> --clear : le lot n'est tirable qu'une fois l'événement passé, puis passe en tête des tirables. */
 export function cmdApres(c: Ctx): number | Promise<number> {
   const { rest, values, io, loadPlan, need } = c;
   need(values.clear ? 1 : 2, 'apres <id> <lot|AAAA-MM-JJ> | apres <id> --clear');
@@ -245,7 +245,7 @@ export function cmdDocsOk(c: Ctx): number | Promise<number> {
   const plan = loadPlan();
   knownLot(plan, rest[0], 'docs-ok se pose sur un lot, pas sur une sous-tâche');
   plan.setDocsOk(rest[0], values.reason ?? '', today);
-  // Un plan en lecture seule n'est pas écrit : l'acquittement est dans .cadence/docs-ok.yaml, à commiter à la place du plan (L386).
+  // Un plan en lecture seule n'est pas écrit : l'acquittement est dans .cadence/docs-ok.yaml, à commiter à la place du plan.
   if (plan.readonly) io.out(`${rest[0]} : écart docs.sync acquitté dans .cadence/docs-ok.yaml (le plan n'est pas touché) — commiter ce fichier`);
   else {
     plan.save();

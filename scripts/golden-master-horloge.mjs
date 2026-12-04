@@ -1,4 +1,4 @@
-// Horloge figée des cas du golden master (L1032), chargée par NODE_OPTIONS=--import dans chaque processus node d'un cas (hooks git compris).
+// Horloge figée des cas du golden master, chargée par NODE_OPTIONS=--import dans chaque processus node d'un cas (hooks git compris).
 // `new Date()` et `Date.now()` rendent GOLDEN_INSTANT, à la milliseconde, pendant tout le premier pas du processus : GOLDEN_PAS (ms), que
 // scripts/golden-master.mjs fixe à PAS_HORLOGE, dix fois le délai d'un cas (DELAI_CAS) ; sans GOLDEN_PAS, PAS_DEFAUT, le même. Un cas tué à son
 // délai n'a donc jamais vu l'horloge bouger : tout instant écrit par un cas est exact et se compare sans masque (une échéance décalée d'une seconde

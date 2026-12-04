@@ -5,7 +5,7 @@ import { RafError } from './plan.js';
 import { maquetteEcranProblems } from './acceptation/maquette-ecran.js';
 import { requiredStates, requiredStatesText, statesOf, type Language } from './language.js';
 
-/** Les largeurs de rendu d'une fiche (L170, spec etape-spec S2). */
+/** Les largeurs de rendu d'une fiche (spec etape-spec S2). */
 const LARGEURS = [1440, 390];
 
 const KEBAB = /^[a-z][a-z0-9-]*$/;
@@ -35,7 +35,7 @@ function appelDe(action: Obj, contrats: unknown): string {
  * `regles` est commun. Écran : ids de champs uniques, états connus, citations d'ids existants (actions, règles, masque).
  * Back : cas C1… et contrats A1… sans trou, règles rattachées à un cas, alternatives qui citent des règles, erreurs de contrat,
  * décision du lead sur une donnée existante modifiée. Les deux : règles R1… sans trou, statut et justification, tests « Rn — … ».
- * `lang` (clé `language:` de cadence.yaml, L791) : les noms des états requis (`empty`, `loading`, `error` en anglais) ; absent, les noms français.
+ * `lang` (clé `language:` de cadence.yaml) : les noms des états requis (`empty`, `loading`, `error` en anglais) ; absent, les noms français.
  */
 export function checkFiche(doc: unknown, lang?: Language): string[] {
   if (!isObj(doc)) return ["ce n'est pas une fiche : un document YAML à clés est attendu (ecran, etats, champs, regles, actions pour un écran ; sujet, cas, regles, contrats, donnees pour un lot sans écran)"];
@@ -327,9 +327,9 @@ export function deriveQa(doc: unknown, lang?: Language): string {
 }
 
 /**
- * Les règles `hypothese` des fiches du dossier des specs (`<dir>/<écran>/fiche.yaml`), par lot (`ecran.lot`) — L174.
+ * Les règles `hypothese` des fiches du dossier des specs (`<dir>/<écran>/fiche.yaml`), par lot (`ecran.lot`).
  * Un lot sans hypothèse n'y figure pas ; un dossier absent ou une fiche illisible ne donnent rien (le contrôle des fiches est `cadence spec check`).
- * `restreint(lot, fiche)` (L570) : les seules règles du lot sur une fiche partagée, ou null quand rien ne la restreint (la fiche entière).
+ * `restreint(lot, fiche)` : les seules règles du lot sur une fiche partagée, ou null quand rien ne la restreint (la fiche entière).
  */
 export function ficheHypotheses(root: string, dir: string, restreint: (lot: string, fiche: string) => Set<string> | null = () => null): Map<string, string[]> {
   const out = new Map<string, string[]>();

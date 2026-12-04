@@ -1,4 +1,4 @@
-// Les raisons des réponses perdues d'un classement par Ollama et le bilan qui les nomme (L575, issue #35).
+// Les raisons des réponses perdues d'un classement par Ollama et le bilan qui les nomme (issue #35).
 
 /** La raison d'un échec réseau (hôte éteint, connexion refusée). */
 export const UNREACHABLE = 'Ollama injoignable';

@@ -1,7 +1,7 @@
 import { RafError } from './plan.js';
 import { isObject, readYamlKey } from './yaml-keys.js';
 
-/** Prix d'un modèle, par million de tokens, dans la monnaie de la grille (R7 de L226, L578) ; `cacheWrite` absent vaut `input` × `DEFAULT_CACHE_WRITE_FACTOR` (L704). */
+/** Prix d'un modèle, par million de tokens, dans la monnaie de la grille ; `cacheWrite` absent vaut `input` × `DEFAULT_CACHE_WRITE_FACTOR`. */
 export interface ModelPrice {
   input: number;
   output: number;
@@ -10,21 +10,21 @@ export interface ModelPrice {
 }
 
 /**
- * Prix d'une écriture de cache par défaut, en multiple du prix d'entrée (L693, L704) : 2 pour le cache d'une heure que les sessions Claude Code écrivent
- * (`ephemeral_1h_input_tokens` de leurs journaux), 1,25 pour celui de cinq minutes. Le banc 2026-11-10-1551 facture l'écriture 8 $/M, 2 × 4 $/M.
+ * Prix d'une écriture de cache par défaut, en multiple du prix d'entrée : 2 pour le cache d'une heure que les sessions Claude Code écrivent
+ * (`ephemeral_1h_input_tokens` de leurs journaux), 1,25 pour celui de cinq minutes. Un banc mesuré facture l'écriture 8 $/M, 2 × 4 $/M (docs/cost.md).
  */
 const DEFAULT_CACHE_WRITE_FACTOR = 2;
 
-/** Le prix d'une écriture de cache d'un modèle : le sien, sinon l'entrée × `DEFAULT_CACHE_WRITE_FACTOR` (L704). */
+/** Le prix d'une écriture de cache d'un modèle : le sien, sinon l'entrée × `DEFAULT_CACHE_WRITE_FACTOR`. */
 export const cacheWritePrice = (p: ModelPrice): number => p.cacheWrite ?? p.input * DEFAULT_CACHE_WRITE_FACTOR;
-/** La grille : un prix par nom de modèle, les noms que l'escalade, `@<modèle>` et le journal d'une étape emploient (L578). */
+/** La grille : un prix par nom de modèle, les noms que l'escalade, `@<modèle>` et le journal d'une étape emploient. */
 export type PriceGrid = Record<string, ModelPrice>;
 
 /** `perf` de cadence.yaml : la grille (null sans grille) et la monnaie à écrire derrière un montant (absente : aucun symbole). */
 export interface PerfConfig {
   prices: PriceGrid | null;
   currency?: string;
-  /** Les modèles de la grille sans `cacheWrite`, chiffrés au prix par défaut (L704) : de quoi avertir. */
+  /** Les modèles de la grille sans `cacheWrite`, chiffrés au prix par défaut : de quoi avertir. */
   defaultCacheWrite?: string[];
 }
 
@@ -32,11 +32,11 @@ const PRICE_KEYS = ['input', 'output', 'cacheRead'] as const;
 const OPTIONAL_PRICE_KEYS = ['cacheWrite'] as const;
 const ALL_PRICE_KEYS: readonly string[] = [...PRICE_KEYS, ...OPTIONAL_PRICE_KEYS];
 
-/** L'avertissement d'une grille dont des modèles n'ont pas de prix d'écriture de cache (L704). */
+/** L'avertissement d'une grille dont des modèles n'ont pas de prix d'écriture de cache. */
 export const cacheWriteWarning = (models: string[]): string =>
   `perf.prices sans cacheWrite pour ${models.join(', ')} : écriture de cache chiffrée à l'entrée × ${DEFAULT_CACHE_WRITE_FACTOR} (cache d'une heure de Claude Code), déclarer cacheWrite pour la fixer`;
 
-/** Clé `perf` de cadence.yaml : la grille de prix du coût par lot livré et sa monnaie (L578). */
+/** Clé `perf` de cadence.yaml : la grille de prix du coût par lot livré et sa monnaie. */
 export function readPerfSettings(file: string): PerfConfig {
   const perf = readYamlKey(file, 'perf');
   if (perf == null) return { prices: null };

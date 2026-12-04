@@ -1,4 +1,4 @@
-// Sondes d'interaction (L778, demande D-14) : la partie qui tourne DANS la page. Chaque fonction ci-dessous est recopiée telle quelle dans un script
+// Sondes d'interaction : la partie qui tourne DANS la page. Chaque fonction ci-dessous est recopiée telle quelle dans un script
 // d'initialisation (SCRIPT_SONDES) : elles s'appellent par leur nom et ne lisent rien du module. Pas de dépendance, rien de propre à un projet.
 // Côté Node : scripts/sondes-interaction.mjs. Méthode et seuils : docs/sondes-interaction.md.
 

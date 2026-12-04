@@ -10,7 +10,7 @@ export interface Bar {
   end: Day;
   /** True when the dates are a forecast rather than history. */
   projected: boolean;
-  /** Les bornes viennent de la fenêtre prévue du lot (propre ou héritée, L466), non de la file. */
+  /** Les bornes viennent de la fenêtre prévue du lot (propre ou héritée), non de la file. */
   planned?: true;
   commits: number;
 }
@@ -76,7 +76,7 @@ export function schedule(all: Lot[], commitsByLot: Map<string, Commit[]>, today:
   return lots.flatMap((l) => bars.get(l.id) ?? []);
 }
 
-/** Les lots à faire qui portent une fenêtre prévue (propre ou héritée, L466) prennent ses bornes et ne passent pas par la file ; rend ceux qui y passent. */
+/** Les lots à faire qui portent une fenêtre prévue (propre ou héritée) prennent ses bornes et ne passent pas par la file ; rend ceux qui y passent. */
 function placePlanned(all: Lot[], lots: Lot[], bars: Map<string, Bar>, count: (id: string) => number): Lot[] {
   const windowOf = windowResolver(all);
   const todo = lots.filter((l) => l.status === 'todo');

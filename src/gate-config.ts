@@ -30,13 +30,13 @@ function installOf(v: unknown, bad: Bad): string {
   return v.trim();
 }
 
-/** `gate.refs` (L617) : une liste non vide de noms de référence git, chacun sans espace ni « - » initial (git push l'y lirait comme une option). */
+/** `gate.refs` : une liste non vide de noms de référence git, chacun sans espace ni « - » initial (git push l'y lirait comme une option). */
 function refsOf(v: unknown, bad: Bad): string[] {
   if (!Array.isArray(v) || !v.length || !v.every((x) => typeof x === 'string' && !!x.trim() && !/\s/.test(x.trim()) && !x.trim().startsWith('-'))) throw bad('gate.refs : liste de références git attendue (des noms sans espace, ne commençant pas par « - », comme main ou origin/main)');
   return v.map((x: string) => x.trim());
 }
 
-/** `gate.maxParallel` (L624) : un entier positif. */
+/** `gate.maxParallel` : un entier positif. */
 function maxParallelOf(v: unknown, bad: Bad): number {
   if (typeof v !== 'number' || !Number.isInteger(v) || v < 1) throw bad('gate.maxParallel : entier positif attendu (portes simultanées au plus sur l\'hôte)');
   return v;
@@ -52,9 +52,9 @@ const READERS: Record<string, (v: unknown, bad: Bad) => unknown> = {
 };
 
 /**
- * Clé `porte.gate` de cadence.yaml : `readsPlan` (L450), `host`, `overflow` (L639), `install` (L403), `refs` (L617) et `maxParallel` (L624). Rend undefined quand elle ne déclare rien d'actif (`readsPlan: false` seul) ;
- * `host`, `overflow` ou `install` seuls posent la clé sans `readsPlan` : déclarer l'hôte ne vaut pas déclarer que des tests lisent le plan (R11).
- * `bad` fabrique l'erreur de config préfixée (`cadence.yaml : porte.<what>`).
+ * Clé `porte.gate` de cadence.yaml : `readsPlan`, `host`, `overflow`, `install`, `refs`, `maxParallel`. Undefined quand rien d'actif n'est déclaré (`readsPlan:
+ * false` seul) ; `host`, `overflow` ou `install` seuls posent la clé sans `readsPlan` : déclarer l'hôte ne vaut pas déclarer que des tests lisent le plan
+ * (R11). `bad` fabrique l'erreur de config préfixée (`cadence.yaml : porte.<what>`).
  */
 export function readGate(raw: unknown, bad: Bad): Gate | undefined {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw bad('gate : objet attendu (gate: { readsPlan: true })');

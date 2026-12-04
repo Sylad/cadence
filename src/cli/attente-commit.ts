@@ -1,6 +1,6 @@
-// L894 : chaque écriture jouée depuis le plan en attente devient son propre commit de plan, dans l'ordre, au message habituel de raf (gabarit `plan.commit`).
-// Vécu 26-11 (compte pro) et 29-11 : cinq écritures (revue, deux add, done, add) appliquées en un seul diff non commité de .cadence/raf.yaml, commité
-// ensuite à la main par le lead. Un commit refusé arrête l'application : l'écriture jouée reste dans l'arbre, les suivantes restent en attente.
+// Chaque écriture jouée depuis le plan en attente devient son propre commit de plan, dans l'ordre, au message habituel de raf (gabarit `plan.commit`) :
+// sinon toutes les écritures (revue, add, done…) restent en un seul diff non commité de .cadence/raf.yaml, que le lead doit commiter à la main.
+// Un commit refusé arrête l'application : l'écriture jouée reste dans l'arbre, les suivantes restent en attente.
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { ARCHIVE_DIR } from '../archive.js';
@@ -27,7 +27,7 @@ function planDirt(repo: string, plan: Plan): string[] {
   return out.split('\0').filter((l) => l.length > 3).map((l) => l.slice(3)).sort();
 }
 
-/** L954 : le contenu des fichiers du plan que git voit modifiés : comparé avant et après une écriture, il dit si elle a touché un plan déjà modifié. */
+/** Le contenu des fichiers du plan que git voit modifiés : comparé avant et après une écriture, il dit si elle a touché un plan déjà modifié. */
 function planContent(repo: string | null, plan: Plan | null): string {
   if (!repo || !plan) return '';
   return JSON.stringify(planDirt(repo, plan).map((f) => [f, existsSync(join(repo, f)) ? readFileSync(join(repo, f), 'utf8') : null]));
@@ -45,8 +45,8 @@ function lotsOf(plan: Plan | null): Map<string, string> {
 
 /**
  * Les lots et sous-tâches qu'une écriture a créés ou changés ; à défaut, l'argument qu'elle vise (`raf note L3 …` → L3), ou sa commande.
- * L1007 : le lot n'est nommé que s'il change lui-même (il couvre alors ses sous-tâches) ; une sous-tâche seule passée à done donne
- * « L812/t1 terminé », plus « L812 terminé », qui faisait croire le lot clos (vécu 02-12, 435ab3bd).
+ * Le lot n'est nommé que s'il change lui-même (il couvre alors ses sous-tâches) ; une sous-tâche seule passée à done donne
+ * « L812/t1 terminé », et non « L812 terminé », qui ferait croire le lot clos.
  */
 function touchedLots(before: Map<string, string>, after: Map<string, string>, argv: string[]): string {
   const changed = new Set([...after].filter(([id, l]) => before.get(id) !== l).map(([id]) => id));
@@ -58,7 +58,7 @@ function touchedLots(before: Map<string, string>, after: Map<string, string>, ar
 interface WriteCommitter {
   /**
    * Le plan avait déjà des modifications non commitées du lead et une écriture jouée l'a modifié : rien n'est commité de lui, et la ligne qui le dit ;
-   * null sinon (L954 : une attente qui n'écrit que le registre, commité, laisse le plan du lead tel quel et ne le dit pas modifié).
+   * null sinon (une attente qui n'écrit que le registre, commité, laisse le plan du lead tel quel et ne le dit pas modifié).
    */
   readonly leadDirt: string | null;
   before(): Before;

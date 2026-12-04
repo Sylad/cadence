@@ -1,4 +1,4 @@
-// corrections et perf : les mesures du workflow, sans modèle ni écriture (L488, sorti de cli.ts).
+// corrections et perf : les mesures du workflow, sans modèle ni écriture.
 import { existsSync, readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { join, resolve } from 'node:path';
@@ -20,7 +20,7 @@ import { type Io } from './context.js';
 type CorrectionsValues = { classify?: boolean; model?: string; cache?: string; 'cache-sous-causes'?: string; sample?: string; until?: string; since?: string; json?: boolean };
 
 /**
- * `cadence corrections` (L165) : la mesure de référence des passes de correction. L854 : les lots et passes viennent des états de `cadence run`
+ * `cadence corrections` : la mesure de référence des passes de correction. Les lots et passes viennent des états de `cadence run`
  * des projets du dossier (perf-runs.ts) ; `--until` et `--since` bornent les runs par leur début.
  */
 export async function corrections(rest: string[], values: CorrectionsValues, io: Io): Promise<number> {
@@ -45,7 +45,7 @@ export async function correctionsOf(rest: string[], values: CorrectionsValues, i
   const data = source(parent);
   const sousFile = resolve(io.cwd, values['cache-sous-causes'] ?? join(parent, '.cadence', 'corrections-sous-causes.json'));
   const cache = readCache(cacheFile);
-  // R5 (L447) : le cache des sous-causes illisible sort avec le code 1 de la fiche (corrections.json illisible sort avec 2, par `failure`).
+  // R5 : le cache des sous-causes illisible sort avec le code 1 de la fiche (corrections.json illisible sort avec 2, par `failure`).
   let sousCache: ReturnType<typeof readSousCache>;
   try {
     sousCache = readSousCache(sousFile);
@@ -78,7 +78,7 @@ export async function correctionsOf(rest: string[], values: CorrectionsValues, i
 }
 
 /**
- * `cadence perf` (L225) : le tableau de bord du workflow, sans modèle ni écriture, lu dans les états de `cadence run` et les plans des projets du dossier (L854) ;
+ * `cadence perf` : le tableau de bord du workflow, sans modèle ni écriture, lu dans les états de `cadence run` et les plans des projets du dossier ;
  * `read` : la lecture du dossier (readPerf ; les tests du calcul lui passent leurs journaux de lot).
  * Une erreur de saisie ou de lecture sort avec le code 1 (un ⚠ imprimé, 0). `--since` y est un jour qui tronque les fenêtres, non l'instant de `corrections --since`.
  */
@@ -89,7 +89,7 @@ export function perf(rest: string[], values: { since?: string; json?: boolean },
     const parent = resolve(io.cwd, rest[0] ?? '.');
     const result = read(parent, today, values.since, io.err);
     if (values.json) io.out(JSON.stringify(result, null, 2));
-    else for (const l of [...renderPerf(result), ...escaladeLines(result.escaladeRuns)]) io.out(l); // L971 : la mesure de l'escalade vers Fable, à la fin
+    else for (const l of [...renderPerf(result), ...escaladeLines(result.escaladeRuns)]) io.out(l); // la mesure de l'escalade vers Fable, à la fin
     return 0;
   } catch (e) {
     if (!(e instanceof RafError)) throw e;
@@ -98,7 +98,7 @@ export function perf(rest: string[], values: { since?: string; json?: boolean },
   }
 }
 
-/** `cadence inspect` (L627, L854) : l'inspection des runs de `cadence run` du dernier jour de runs (ou de `--jour`), sans modèle ni écriture. */
+/** `cadence inspect` : l'inspection des runs de `cadence run` du dernier jour de runs (ou de `--jour`), sans modèle ni écriture. */
 export function inspect(rest: string[], values: { jour?: string; wave?: string; json?: boolean }, io: Io): number {
   try {
     if (rest.length > 1) throw new RafError('usage : cadence inspect [dossier] [--jour AAAA-MM-JJ] [--json]');
@@ -115,7 +115,7 @@ export function inspect(rest: string[], values: { jour?: string; wave?: string; 
 }
 
 /**
- * `cadence cost` (L693) : le coût et les tokens d'un déroulé décrit dans un fichier JSON ou YAML, sans modèle ni journal ; le prix vient du déroulé ou
+ * `cadence cost` : le coût et les tokens d'un déroulé décrit dans un fichier JSON ou YAML, sans modèle ni journal ; le prix vient du déroulé ou
  * de `perf.prices` du cadence.yaml (`--config`, sinon celui du dossier courant). Un fichier illisible, un déroulé mal formé ou un modèle sans prix : code 1.
  */
 export function cost(rest: string[], values: { config?: string; json?: boolean }, io: Io): number {

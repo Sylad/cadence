@@ -31,12 +31,15 @@ export function ignoredDeps(repo: string): string[] {
   return git(repo, 'ls-files', '--others', '--ignored', '--exclude-standard', '--directory').split('\n').map((f) => f.replace(/\/$/, '')).filter((f) => f && !f.startsWith('.cadence') && !f.split('/').some((p) => OUTPUT_DIRS.has(p)));
 }
 
-/** Les dépendances que `verify --gate` copie quand `porte.worktreeDeps` est absente (L392) : les `node_modules` de tout niveau et le `.venv`. Rien d'autre (données, `.env`) : trop gros, ou secret. */
+/**
+ * Les dépendances que `verify --gate` copie quand `porte.worktreeDeps` est absente : les `node_modules` de tout niveau et le `.venv`. Rien d'autre
+ * (données, `.env`) : trop gros, ou secret.
+ */
 export const isCopiedDep = (name: string): boolean => ['node_modules', '.venv'].includes(basename(name));
 
 /**
- * Copie dans le worktree `dir` ces dépendances du dépôt vivant (L389), au lieu de les y relier : un outil qui refuse de charger un `node_modules` lié depuis
- * un autre arbre (Astro : « Could not load … ») les trouve chez lui. Asynchrone (L392) : une copie synchrone de plusieurs centaines de Mo figerait la boucle
+ * Copie dans le worktree `dir` ces dépendances du dépôt vivant, au lieu de les y relier : un outil qui refuse de charger un `node_modules` lié depuis
+ * un autre arbre (Astro : « Could not load … ») les trouve chez lui. Asynchrone : une copie synchrone de plusieurs centaines de Mo figerait la boucle
  * d'événements, et le Ctrl-C reçu pendant ce temps n'aurait aucun effet. Un dossier qui est lui-même un lien est copié par son contenu (copier le lien ne
  * copierait rien). Les liens relatifs du dossier qui restent dans le dépôt (espaces de travail) sont copiés tels quels : ils pointent dans la copie. Ceux qui en
  * sortent (`file:../voisin`, `link:`) pointeraient dans le vide depuis `dir` : ils sont refaits vers leur cible vivante. Rend les chemins copiés ;
@@ -85,11 +88,14 @@ async function relinkOutside(boundary: string, real: string, to: string): Promis
   }
 }
 
-/** Au-delà de ce nombre de commits de la branche du dépôt absents de la branche gardée, la reprise est refusée (L665 : 68,2 min de mur perdues sur une branche à 6 conflits connus). */
+/**
+ * Au-delà de ce nombre de commits de la branche du dépôt absents de la branche gardée, la reprise est refusée : la reprise d'une branche à 6 conflits
+ * connus a perdu 68,2 min de mur.
+ */
 const STALE_BASE_COMMITS = 100;
 
 /**
- * L'âge d'une branche gardée par rapport à la branche du dépôt (L665) : `behind`, les commits de `base` qu'elle n'a pas, et `conflicts`, les fichiers que
+ * L'âge d'une branche gardée par rapport à la branche du dépôt : `behind`, les commits de `base` qu'elle n'a pas, et `conflicts`, les fichiers que
  * `git merge-tree --write-tree` (fusion à blanc, rien n'est écrit dans l'arbre ni dans les branches) donne en conflit en la fusionnant dans `base`.
  * Un `merge-tree` illisible (git sans `--write-tree`, branche inconnue) ne donne aucun conflit : la reprise n'est pas refusée sur une mesure absente.
  */
@@ -110,7 +116,10 @@ function stalenessText(age: { behind: number; conflicts: string[] }): string {
   return `main a ${age.behind} commit(s) d'avance et ${age.conflicts.length} conflit(s)${age.conflicts.length ? ` (${age.conflicts.join(', ')})` : ''}`;
 }
 
-/** Le refus d'une branche périmée (L665 : plus de `STALE_BASE_COMMITS` commits de retard, ou des conflits à la fusion à blanc), ou null ; le même texte pour la reprise, le `--dry-run` et le tour du lead. */
+/**
+ * Le refus d'une branche périmée (plus de `STALE_BASE_COMMITS` commits de retard, ou des conflits à la fusion à blanc), ou null ; le même texte pour
+ * la reprise, le `--dry-run` et le tour du lead.
+ */
 export function staleRefusal(age: { behind: number; conflicts: string[] }): string | null {
   if (age.behind > STALE_BASE_COMMITS) return `${stalenessText(age)}, plus de ${STALE_BASE_COMMITS} commits d'avance : branche périmée`;
   return age.conflicts.length ? `${stalenessText(age)} : branche périmée` : null;
@@ -168,10 +177,10 @@ export function ageText(ms: number): string {
   return min < 60 ? `${min} min` : min < 48 * 60 ? `${Math.round(min / 60)} h` : `${Math.round(min / 1440)} j`;
 }
 
-/** Au-delà de ce nombre d'heures, une branche de lot gardée avec des commits non intégrés attend une décision : le tour du lead la marque ⚠ (L676). */
+/** Au-delà de ce nombre d'heures, une branche de lot gardée avec des commits non intégrés attend une décision : le tour du lead la marque ⚠. */
 export const UNDECIDED_BRANCH_HOURS = 48;
 
-/** L855 : ces worktrees viennent d'avant 3.0.0 (L850) ; git les retire. */
+/** Ces worktrees viennent d'avant 3.0.0 ; git les retire. */
 export const KEPT_TITLE = 'worktrees de lot conservés, d\'avant le retrait des vagues (git worktree remove <chemin> puis git branch -D <branche> pour les retirer) :';
 
 /** Une ligne par worktree conservé (R19) : dépôt, lot, âge, commits non intégrés, chemin. */

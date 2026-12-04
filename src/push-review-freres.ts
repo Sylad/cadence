@@ -1,4 +1,4 @@
-// La garde de revue au push (L766) et ses verdicts lus dans l'historique d'un plan ; L978 : le lot d'un commit d'article multi-dépôt, « content(L41 avatar-pandora): … »,
+// La garde de revue au push et ses verdicts lus dans l'historique d'un plan. Le lot d'un commit d'article multi-dépôt, « content(L41 avatar-pandora): … »,
 // est celui du projet frère cité, jugé sur le plan de ce projet, pas le lot homonyme du dépôt courant.
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -30,7 +30,7 @@ export function verdictKey(command: string | undefined): string | null {
 /**
  * Les verdicts de chaque lot, texte → nombre. Plan en lecture seule : les notes qui contiennent la clé (un outil peut préfixer la note, d'une date par exemple) ; un
  * multiensemble, pas un compte : un plan à note unique (maritime, `fields.notes: note`, que `raf.py note` remplace) n'en a jamais plus d'une, et une seconde revue la
- * remplace. Plan natif (`key` null, L978) : la revue du lot (`raf review`), un texte par verdict noté.
+ * remplace. Plan natif (`key` null) : la revue du lot (`raf review`), un texte par verdict noté.
  */
 export function verdictNotes(plan: Plan, key: string | null): Verdicts {
   const out: Verdicts = new Map();
@@ -80,7 +80,7 @@ interface SiblingRef {
 }
 
 /**
- * Les lots d'un commit cités avec un projet (L978) : dans la portée du sujet, une partie « <lot> <projet> » (« content(L41 avatar-pandora): … »,
+ * Les lots d'un commit cités avec un projet : dans la portée du sujet, une partie « <lot> <projet> » (« content(L41 avatar-pandora): … »,
  * « fix(L41 avatar-pandora, L12): … »). Rend aussi le sujet à rattacher au plan courant : la portée sans ces parties, ou un sujet vide quand elle n'a plus rien
  * (sans quoi le « L41 » du sujet entier serait lu comme le lot homonyme du dépôt courant). Le projet courant cité par son nom compte comme un lot ordinaire.
  */
@@ -134,9 +134,9 @@ export type Sibling =
   | { ok: false; reason: string };
 
 /**
- * Le projet frère `project` du dépôt `root` (L978) : un sous-dossier du dossier parent qui a un plan cadence. Son plan est chargé avec ses propres réglages
+ * Le projet frère `project` du dépôt `root` : un sous-dossier du dossier parent qui a un plan cadence. Son plan est chargé avec ses propres réglages
  * (`cadence.yaml`). Plan natif : la revue du lot (`raf review`) ; plan en lecture seule : une note qui contient la clé de son `porte.verdict`, à défaut
- * celle du dépôt courant (`fallbackKey`). Le verdict doit être postérieur au commit jugé (revue r1 de L978) :
+ * celle du dépôt courant (`fallbackKey`). Le verdict doit être postérieur au commit jugé :
  * - preuve par sha : la revue d'un lot qui déclare ce dépôt dans ses `repos:` a relu ici un sha (`review.repos`) ; elle couvre le commit s'il en est l'ancêtre,
  *   jamais sinon, quelle que soit la date ;
  * - sinon, preuve par date : le verdict entre dans un commit du plan dont la date d'AUTEUR est au plus tôt la date du commit jugé (un rebase ou un amend du plan

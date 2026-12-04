@@ -1,4 +1,4 @@
-// `cadence corrections --classify` : le classement des causes puis des sous-causes par Ollama, et son bilan (L575, sorti de stats-commands.ts).
+// `cadence corrections --classify` : le classement des causes puis des sous-causes par Ollama, et son bilan.
 import { existsSync, writeFileSync } from 'node:fs';
 import { classifyAll, classifySous, bugCodePasses, ollamaClassifier, ollamaSousClassifier, serializeCache, serializeSousCache, type Classification, type FixPass, type SousClassification } from '../corrections.js';
 import { FailureTally, UNREACHABLE, unclassifiedLine } from '../corrections-echecs.js';

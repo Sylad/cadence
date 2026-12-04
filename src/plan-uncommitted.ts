@@ -5,8 +5,9 @@ import { commitCommand, dirtyDerived } from './plan-derived.js';
 import type { Plan } from './plan.js';
 
 /**
- * `raf done`, `raf ux <lot>` et `raf review <lot>` (L509) écrivent le plan et ne le commitent jamais (voulu : raf n'a pas de réglage qui commite, docs/raf.md) : la commande de commit du plan et des fichiers
- * que `plan.onWrite` produit, et (L868) des fichiers dérivés que git voit modifiés (`plan.files`, `plan.generated`), au gabarit `plan.commit` du projet (L371). Null hors d'un dépôt git ou quand rien n'est à commiter.
+ * `raf done`, `raf ux <lot>` et `raf review <lot>` écrivent le plan et ne le commitent jamais (voulu : raf n'a pas de réglage qui commite, docs/raf.md) :
+ * la commande de commit du plan et des fichiers que `plan.onWrite` produit, et des fichiers dérivés que git voit modifiés (`plan.files`, `plan.generated`),
+ * au gabarit `plan.commit` du projet. Null hors d'un dépôt git ou quand rien n'est à commiter.
  */
 function uncommittedPlanCommand(plan: Plan, root: string, lot: string, template: string | undefined, action: string = PLAN_ACTIONS.done): string | null {
   const repo = gitRoot(root);

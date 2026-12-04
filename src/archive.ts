@@ -5,7 +5,7 @@ import type { Day } from './dates.js';
 import type { Lot } from './plan.js';
 
 /**
- * Archive du plan (L396) : un détail de STOCKAGE. Les lots done et dropped quittent le fichier `.cadence/raf.yaml` pour
+ * Archive du plan : un détail de STOCKAGE. Les lots done et dropped quittent le fichier `.cadence/raf.yaml` pour
  * `.cadence/archive/<année>.yaml` (l'année de leur fin), mais le plan chargé (`Plan.load`) les présente tous : `plan.lots()`
  * rend la même chose avant et après `raf archive`, et aucun lecteur n'a à connaître l'archive. Seul le fichier du plan
  * actif devient petit, et les briefs disent aux sessions de ne jamais ouvrir `.cadence/archive/`.
@@ -47,7 +47,7 @@ export const PLACE_KEY = 'place';
  * dans le plan présenté au moment de l'archivage, `raf archive` le pose sur tout lot archivé dès que `plan.idPattern` est déclaré : le nombre final d'un id ne dit alors rien de
  * l'ordre) revient juste après ce lot, en tête quand le rang est vide, à la fin quand le lot du rang n'existe plus. Les autres vont juste
  * avant le premier lot actif de numéro plus grand, à la fin sinon, entre eux par numéro. L'ordre du fichier actif ne bouge jamais ; un plan que
- * `raf add` tient dans l'ordre des numéros (le cas ordinaire) se lit exactement comme avant l'archivage (L396).
+ * `raf add` tient dans l'ordre des numéros (le cas ordinaire) se lit exactement comme avant l'archivage.
  */
 export function mergeArchived(archived: Lot[], active: Lot[], places: ReadonlyMap<string, string> = new Map()): Lot[] {
   const queue = archived.filter((l) => !places.has(l.id)).sort((a, b) => num(a.id) - num(b.id) || 0);
@@ -62,7 +62,7 @@ export function mergeArchived(archived: Lot[], active: Lot[], places: ReadonlyMa
 }
 
 /**
- * Pose les lots à rang derrière leur prédécesseur, en un passage (L536 : sous `plan.idPattern` les archivés forment une seule chaîne de rangs,
+ * Pose les lots à rang derrière leur prédécesseur, en un passage (sous `plan.idPattern` les archivés forment une seule chaîne de rangs,
  * un plan de 685 lots ne peut pas payer k²·n à chaque lecture). Les lots d'un même rang se suivent dans l'ordre d'archivage (celui du fichier),
  * chacun suivi des lots dont il est lui-même le rang ; le rang vide ouvre le plan. Un lot dont le prédécesseur ne viendra jamais (inconnu,
  * cycle, lui-même) va à la fin du plan, dans l'ordre d'archivage.
@@ -102,7 +102,7 @@ function placeRanked(out: Lot[], ranked: Lot[], places: ReadonlyMap<string, stri
 
 /**
  * Les rangs à réécrire quand des lots archivés rouvrent (`back`, parmi `nodes`, les lots de toutes les archives) : un lot dont le `place:` nommait un lot
- * rouvert est re-pointé sur le prédécesseur de celui-ci, de proche en proche, pour que seul le lot rouvert bouge dans le plan présenté (L536). Un lot rouvert
+ * rouvert est re-pointé sur le prédécesseur de celui-ci, de proche en proche, pour que seul le lot rouvert bouge dans le plan présenté. Un lot rouvert
  * sans rang (archivé avant `plan.idPattern`) prend pour prédécesseur celui du plan présenté (`order`, lu seulement alors). Rend les lots restés archivés dont le rang change.
  */
 function repointPlaces(nodes: YAMLMap[], back: YAMLMap[], order: () => string[]): Map<YAMLMap, string> {
@@ -129,7 +129,7 @@ function repointPlaces(nodes: YAMLMap[], back: YAMLMap[], order: () => string[])
 
 /**
  * Les lots archivés qui ne sont plus clos (`raf todo` sur un lot done archivé) reviennent à la fin de la liste `active` du plan : seuls eux bougent,
- * les lots restés archivés dont le `place:` les nommait sont re-pointés (`repointPlaces`, L536). Chaque archive touchée est marquée `dirty`.
+ * les lots restés archivés dont le `place:` les nommait sont re-pointés (`repointPlaces`). Chaque archive touchée est marquée `dirty`.
  */
 export function reopenArchived(archives: { doc: Document; dirty: boolean }[], active: YAMLSeq, order: () => string[]): void {
   const nodes = archives.flatMap((a) => archiveLots(a.doc).items.filter(isMap).map((n) => ({ a, n: n as YAMLMap })));

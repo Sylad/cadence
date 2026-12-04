@@ -1,10 +1,10 @@
-// Rejeu seul des tests rouges de la porte d'un `cadence run`, avant toute correction (L842, D-33). L'étude du 25-11
-// (docs/etudes/2026-11-25-temps-lot-prod-et-tests.md, §5 P3) : 22 des 54 corrections « porte rouge » venaient de tests sensibles à la charge de la
+// Rejeu seul des tests rouges de la porte d'un `cadence run`, avant toute correction. D'après l'étude
+// docs/etudes/2026-11-25-temps-lot-prod-et-tests.md (§5 P3), 22 des 54 corrections « porte rouge » venaient de tests sensibles à la charge de la
 // machine. Chaque test rouge est rejoué SEUL (la même commande, filtrée sur ce test) ; vert seul, il est « sensible à la charge » et ne coûte aucune passe.
-// La façon de filtrer se déclare (porte.testReplay, le replay d'une partie : {files}, comme les vagues, L354) ou se déduit du lanceur
+// La façon de filtrer se déclare (porte.testReplay, le replay d'une partie : {files}, comme les vagues) ou se déduit du lanceur
 // (vitest, jest, pytest, dotnet test, directement ou par un script npm) ; sinon rien n'est rejoué et la porte le dit.
 // JavaScript sans dépendance, comme scripts/etapes-porte.mjs : v2 l'importe hors de son rootDir.
-import { jouerSousPlafond, lignePlafondAtteint } from './plafond-memoire.mjs'; // L1056 (revue r2, M1) : le rejeu sous le plafond de la porte
+import { jouerSousPlafond, lignePlafondAtteint } from './plafond-memoire.mjs'; // le rejeu sous le plafond de la porte
 import { existsSync, readFileSync } from 'node:fs';
 import { availableParallelism, loadavg } from 'node:os';
 import { join } from 'node:path';
@@ -56,7 +56,7 @@ function cibleDeduite(nom, sortie, lance) {
   }
   const fichier = lance.nom === 'jest' ? jestTestFiles(sortie).get(nom) ?? replayFile(nom) : replayFile(nom);
   if (!fichier) return null;
-  // Revue L842 (M1) : vitest rejoue le fichier ENTIER, jamais `-t` : un rouge qui dépend d'un test précédent du même fichier (cache, singleton, mock non
+  // Vitest rejoue le fichier ENTIER, jamais `-t` : un rouge qui dépend d'un test précédent du même fichier (cache, singleton, mock non
   // restauré) passerait vert seul. Jest garde `-t` : sa ligne « FAIL fichier » est aussi un rouge nommé, qui rejoue le fichier entier.
   const seul = lance.nom === 'vitest' || nom === fichier || nom.endsWith(` ${fichier}`); // « FAIL fichier » : le fichier entier est rouge
   // `filtre` : la preuve exige un test réussi ; vitest aussi sur un fichier entier (un fichier dont tout est sauté sort en 0 et s'affiche)
@@ -99,7 +99,7 @@ export function rejeuxDesTests(orchestrate, racine) {
 }
 
 /**
- * Le rejeu d'une commande jouée par la porte (`rejeux` : rejeuxDesTests). Revue L838 (M1) : la porte rapide (run.fastGate) joue `porte-rapide.mjs --jouer
+ * Le rejeu d'une commande jouée par la porte (`rejeux` : rejeuxDesTests). La porte rapide (run.fastGate) joue `porte-rapide.mjs --jouer
  * <liée> --sinon <suite>` ; ses rouges se rejouent seuls par le rejeu de la suite qu'elle remplace — porte.test, ou la partie dont le dossier est celui
  * de la commande liée (« cd <dir> && … ») — comme ceux de la porte complète. undefined : commande inconnue de la porte.
  */
@@ -152,22 +152,22 @@ export function rougesDotnet(sortie) {
  * lanceur (hors écho de npm) ; un filtre sur le test ou un fichier vitest, au moins un test RÉUSSI (vitest -t sans correspondance, ou un fichier tout sauté, sort en 0).
  */
 function prouveVert(r, nom, c) {
-  const sortie = stripAnsi(r.sortie); // L913 : un lanceur coloré (CI=true force la couleur de vitest) se lit comme sans couleur
+  const sortie = stripAnsi(r.sortie); // un lanceur coloré (CI=true force la couleur de vitest) se lit comme sans couleur
   if (r.code !== 0 || NO_TEST_RAN.test(sortie)) return false;
   if (c.titreNode) return nodeTestRan(sortie, nom);
   if (c.filtre && testsReussis(sortie) < 1) return false;
   return c.fichier ? replayRanFile(sortie, c.fichier) : true;
 }
 
-/** `CADENCE_TEST_WORKERS` du rejeu, comme la porte locale (L387, L812) : celui de l'environnement s'il est un entier positif, sinon la part de la machine
- * (cœurs ÷ CADENCE_MAX_SESSIONS, 2 par défaut) ramenée aux cœurs que la charge laisse libres — le calcul de scripts/workers-charge.mjs (L812/t1) ; un
+/** `CADENCE_TEST_WORKERS` du rejeu, comme la porte locale : celui de l'environnement s'il est un entier positif, sinon la part de la machine
+ * (cœurs ÷ CADENCE_MAX_SESSIONS, 2 par défaut) ramenée aux cœurs que la charge laisse libres — le calcul de scripts/workers-charge.mjs ; un
  * testReplay qui écrit `--maxWorkers=$CADENCE_TEST_WORKERS` (celui de cadence) ne sort pas en erreur dans un run. */
 export function envRejeu(env, coeurs = availableParallelism(), charge = loadavg()[0]) {
   return { ...env, CADENCE_TEST_WORKERS: String(workersSelonCharge({ env, coeurs, charge }).workers) };
 }
 
 /**
- * Joue une commande de rejeu dans `cwd` ; son code, sa sortie et sa durée. L1056 (revue r2, M1) : sous le plafond mémoire `memoire` (run.memoryMax du run),
+ * Joue une commande de rejeu dans `cwd` ; son code, sa sortie et sa durée. Sous le plafond mémoire `memoire` (run.memoryMax du run),
  * dans un scope systemd comme la commande de la porte (un mutant grossit souvent au rejeu) ; tué au plafond : `plafond: true`, la sortie le dit.
  * `o` : la sonde et la lecture du scope, pour les tests.
  */
@@ -182,10 +182,10 @@ export function jouerRejeu(commande, cwd, memoire = null, o = {}) {
  * Rend `{ sensibles: [{ test, ms }], rouges: [noms encore rouges], raison? }` : `raison` dit pourquoi rien n'a été rejoué (la commande reste rouge) ; une sortie
  * sans test rouge nommé rend deux listes vides, sans raison : la commande reste rouge (seul un rouge nommé et vert seul l'excuse).
  * Un échec que la sortie ne rattache à aucun test (erreur non gérée, fichier qui ne se charge pas, seuil de couverture) n'est jamais rejoué.
- * Une sortie colorée (codes ANSI) donne les mêmes rouges qu'une sortie sans couleur (L913).
+ * Une sortie colorée (codes ANSI) donne les mêmes rouges qu'une sortie sans couleur.
  */
 export function rejouerRouges(sortieBrute, rejeu, jouer) {
-  // L913 : les codes de couleur retirés une fois, ici, pour tout ce qui lit la sortie (noms, fichiers jest, titres node --test, échec sans nom)
+  // Les codes de couleur retirés une fois, ici, pour tout ce qui lit la sortie (noms, fichiers jest, titres node --test, échec sans nom)
   const sortie = stripAnsi(sortieBrute);
   const noms = [...new Set([...failedTests(sortie), ...rougesDotnet(sortie)])];
   const sans = (raison) => ({ sensibles: [], rouges: noms, raison });

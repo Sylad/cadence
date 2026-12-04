@@ -1,6 +1,6 @@
-// L912 (D-40) : à quoi sert le banc. Chaque rouge d'un passage est classé « régression réelle » (corrigée ensuite par un commit de v2/ hors de
+// À quoi sert le banc. Chaque rouge d'un passage est classé « régression réelle » (corrigée ensuite par un commit de v2/ hors de
 // l'instrument de mesure) ou « bruit » (charge, réseau ou amont, rejoué vert sans changement, banc lui-même corrigé) ; `bench bilan` en fait le compte
-// sur 4 semaines. Vécu du 27-11 : 2 rouges sur 3 bancs mécaniques dus à la charge (247 s contre 188), aucune régression.
+// sur 4 semaines : des rouges dus à la charge (247 s contre 188) ne sont pas des régressions.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,18 +9,18 @@ import { chargeHaute, type Charge } from './charge.js';
 import { empreinteArbres } from './cli.js'; // appelé à l'exécution seulement : le cycle cli.ts ↔ bilan.ts est sans effet au chargement
 import { datePassage, parisJour, type ResultatBanc, type Verdict } from './verdict.js';
 
-/** « régression présumée » (revue L912) : le vert qui clôt le rouge suit trop de commits du noyau, ou arrive trop tard, pour en nommer la correction ; comptée à part, jamais avec les réelles. */
+/** « régression présumée » : le vert qui clôt le rouge suit trop de commits du noyau, ou arrive trop tard, pour nommer la correction ; à part des réelles. */
 export type Classe = 'régression réelle' | 'régression présumée' | 'bruit' | 'non tranché';
 /** `commits` : pour une régression (réelle ou présumée), les commits de v2/ hors du banc entre le rouge et le vert (sha court et sujet). */
 /** `vert` : le rapport du vert qui clôt une régression, pour la compter une fois par vert. */
 export interface Classement { classe: Classe; cause: string; commits?: string[]; vert?: string }
 
-/** Les critères de temps : sous la charge, ils ne mesurent rien (L911). */
+/** Les critères de temps : sous la charge, ils ne mesurent rien. */
 export const CRITERES_TEMPS = ['temps total', 'temps des retouches'];
 /** L'instrument de mesure (banc, banc séquence, aide et aiguillage de cadence2) : un rouge corrigé par ces seuls fichiers était un défaut du banc, pas de cadence. */
 export const INSTRUMENT = ['v2/src/bench/', 'v2/src/sequence/', 'v2/src/cli.ts'];
 const instrument = (f: string) => INSTRUMENT.some((x) => f.startsWith(x));
-/** Au-delà de ces commits du noyau, ou de ce délai entre le rouge et le vert, la correction n'est qu'une présomption (revue L912 : 22 rouges « réels » sur 4 à 48 commits, du 07-11 au 14-11). */
+/** Au-delà de ces commits du noyau, ou de ce délai entre le rouge et le vert, la correction n'est que présumée (rouges vus clos 4 à 48 commits plus loin). */
 export const MAX_COMMITS_REELLE = 3;
 export const MAX_HEURES_REELLE = 24;
 /** Échec d'un bras dû au réseau ou à l'amont (API, quota), pas au code mesuré. */
@@ -167,7 +167,7 @@ export function lignesBilan(b: Bilan): string[] {
 /** Sortie de git, vide hors d'un dépôt (le bilan dit alors « non tranché » plutôt que d'échouer). */
 const git = (repo: string, args: string[]): string => { try { return execFileSync('git', args, { cwd: repo, encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return ''; } };
 const MESURE = ['v2/src', 'v2/briefs', 'v2/hooks'];
-/** a est-il un ancêtre de b (ou b lui-même) ? Un vert sur un commit plus ancien que le rouge ne tranche rien (revue L912). */
+/** a est-il un ancêtre de b (ou b lui-même) ? Un vert sur un commit plus ancien que le rouge ne tranche rien. */
 const estAncetre = (repo: string, a: string, b: string): boolean => {
   try { execFileSync('git', ['merge-base', '--is-ancestor', a, b], { cwd: repo, stdio: 'ignore' }); return true; } catch { return false; }
 };

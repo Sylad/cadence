@@ -1,4 +1,4 @@
-// Revue L893 r1 (M2) : une écriture de raf jouée à blanc avant sa mise en attente (src/cli/attente-commands.ts).
+// Une écriture de raf jouée à blanc avant sa mise en attente (src/cli/attente-commands.ts).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Plan } from './plan.js';
@@ -7,7 +7,7 @@ let plans: Map<string, Plan> | null = null;
 
 /**
  * Pendant `f`, chaque plan n'est lu qu'une fois (les commandes successives travaillent sur le même objet, comme si les précédentes avaient
- * été sauvées) et rien n'est écrit ni commité, quel que soit le chemin (revue L893 r2, B1) : `Plan.save()`, `setDocsOk` d'un plan en lecture
+ * été sauvées) et rien n'est écrit ni commité, quel que soit le chemin : `Plan.save()`, `setDocsOk` d'un plan en lecture
  * seule et les commits de programme (`commitPaths`, `commitAsProgram`) lisent `playingDry()` et ne font rien.
  */
 export function playedDry<T>(f: () => T): T {
@@ -20,7 +20,7 @@ export function playedDry<T>(f: () => T): T {
   }
 }
 
-/** Un jeu à blanc est-il en cours ? La garde de toute écriture et de tout commit du plan (revue L893 r2, B1). */
+/** Un jeu à blanc est-il en cours ? La garde de toute écriture et de tout commit du plan. */
 export const playingDry = (): boolean => plans !== null;
 
 /** Écrit `file` (son dossier créé au besoin), sauf pendant un jeu à blanc : l'acquittement docs-ok d'un plan en lecture seule, validé sans être écrit. */

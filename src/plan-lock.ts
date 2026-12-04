@@ -49,7 +49,7 @@ function tryLink(file: string, lock: PlanLock, refuse: (message: string) => Erro
 }
 
 /**
- * Joue `fn` avec le verrou `file` (L468) : un fichier posé de façon atomique, porteur identifié par pid et heure de démarrage. Un verrou
+ * Joue `fn` avec le verrou `file` : un fichier posé de façon atomique, porteur identifié par pid et heure de démarrage. Un verrou
  * tenu par un processus vivant fait attendre (jusqu'à `CADENCE_PLAN_LOCK_WAIT_MS`, 30 s par défaut) puis refuser ; un verrou dont le porteur est
  * mort (ou dont le pid a été repris) est écarté ; une pose impossible (dossier non inscriptible, pas de liens physiques) est refusée en le disant. Le verrou est rendu quoi qu'il arrive à `fn`.
  */

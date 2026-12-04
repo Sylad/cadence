@@ -1,5 +1,5 @@
-// L911 (D-40) : la charge de la machine autour d'un passage du banc — avant de lancer (refus ou attente) et pendant (pic, temps non mesurables).
-// Vécu : 27-11 08:01, charge de fin 23,6 sur 32 cœurs, banc mécanique ROUGE en « temps des retouches » (247 s contre 188) sans aucune régression.
+// La charge de la machine autour d'un passage du banc — avant de lancer (refus ou attente) et pendant (pic, temps non mesurables).
+// Sous charge, le banc mécanique sort rouge sans aucune régression : à 23,6 sur 32 cœurs, « temps des retouches » 247 s contre 188.
 import type { Io } from '../cli.js';
 import { chargeExterne, chargeHaute, chargeMachine, nombreCoeurs, nommer, occupants, refusCharge, refusChargeMachine, registreCreneaux, seuilCharge, type Charge } from './charge.js';
 
@@ -10,7 +10,7 @@ export const ATTENTE_MAX_MIN = 60;
 export const ATTENTE_PAS_MS = 60_000;
 
 /**
- * L762, L911 : ce qui empêche le banc mécanique de partir — un cadence run, une session du lead ou une vague d'orchestrate vivants (tous dépôts,
+ * Ce qui empêche le banc mécanique de partir — un cadence run, une session du lead ou une vague d'orchestrate vivants (tous dépôts,
  * registre commun), ou une charge à 1 min au-dessus du seuil (cœurs ÷ 2) — ou null. Avec `attendreMin`, relit chaque minute jusqu'à la fin de l'attente.
  */
 async function attendreLeCalme(io: Io, m: Machine, attendreMin: number | null): Promise<string | null> {
@@ -27,7 +27,7 @@ async function attendreLeCalme(io: Io, m: Machine, attendreMin: number | null): 
 }
 
 /**
- * L911 : les minutes de `--attendre`, null sans l'option, ou le refus. Revue L911 (m1) : sans nombre (fin de ligne ou option suivante), 60 min ;
+ * Les minutes de `--attendre`, null sans l'option, ou le refus. Sans nombre (fin de ligne ou option suivante), 60 min ;
  * un nombre qui n'est pas un entier ≥ 1 (0, -5, abc) est refusé au lieu d'attendre une heure en silence.
  */
 function optionAttendre(reste: string[]): number | null | string {
@@ -39,8 +39,8 @@ function optionAttendre(reste: string[]): number | null | string {
 }
 
 /**
- * L762, L911 : `--malgre-charge` et `--attendre [min]` d'un passage de niveau `niveau`. Le banc mécanique ne part pas sous la charge (runs, sessions du lead,
- * charge > cœurs ÷ 2 ; plus les vagues d'orchestrate depuis L853) : refus, attente avec --attendre, ou départ forcé avec --malgre-charge (occupants nommés, notés au rapport).
+ * `--malgre-charge` et `--attendre [min]` d'un passage de niveau `niveau`. Le banc mécanique ne part pas sous la charge (runs, sessions du lead,
+ * charge > cœurs ÷ 2, vagues d'orchestrate) : refus, attente avec --attendre, ou départ forcé avec --malgre-charge (occupants nommés, notés au rapport).
  */
 export async function avantLeBanc(reste: string[], niveau: string | undefined, io: Io, m: Machine): Promise<{ refus: string } | { malgreCharge?: string[] }> {
   const forcer = reste.includes('--malgre-charge'), attendreMin = optionAttendre(reste);
@@ -55,16 +55,16 @@ export async function avantLeBanc(reste: string[], niveau: string | undefined, i
 }
 
 /**
- * Réglages de la mesure de charge d'un passage : cœurs, seuil (lu par `bench` dans io.env, revue L911 m2 ; défaut cœurs ÷ 2), période du relevé (défaut
+ * Réglages de la mesure de charge d'un passage : cœurs, seuil (lu par `bench` dans io.env ; défaut cœurs ÷ 2), période du relevé (défaut
  * 5 s), constante de lissage de la charge externe (défaut 60 s, celle du load average à 1 min) et lecture de la charge externe au banc (défaut `chargeExterne`, /proc), remplacés par les tests.
  */
 export type ReglagesCharge = { coeurs?: number; seuil?: number; releve_ms?: number; lissage_ms?: number; externe?: () => number | null };
 export const RELEVE_MS = 5_000;
 
 /**
- * L762, L911 : suit la charge d'un passage. Départ lu tout de suite ; `pendant` relève, toutes les `releve_ms` tant que `f` tourne et si `releve` (bancs dans
+ * Suit la charge d'un passage. Départ lu tout de suite ; `pendant` relève, toutes les `releve_ms` tant que `f` tourne et si `releve` (bancs dans
  * des enfants : le fil principal attend ; joués en ligne, le fil est pris et seuls départ et fin comptent), le load average à 1 min (pic total, pour le
- * rapport) et les fils actifs hors de l'arbre du banc, lissés sur 1 min comme le load average (pic externe, revue L911 M1). `finir` lit la fin et rend la
+ * rapport) et les fils actifs hors de l'arbre du banc, lissés sur 1 min comme le load average (pic externe). `finir` lit la fin et rend la
  * charge du rapport, plus `marque` ({ charge_haute } quand le pic externe — à défaut de /proc, le pic total — dépasse le seuil).
  */
 export function suivreCharge(lire: () => number[] = chargeMachine, releve: boolean, r: ReglagesCharge = {}) {

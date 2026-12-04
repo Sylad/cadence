@@ -4,8 +4,8 @@ import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 
 /*
- * L742 (D-23 B) : ce qui change le coût ou le comportement d'un bras sans changer l'empreinte de v2. Le 16-11, Claude Code est passé de 2.1.293
- * à 2.1.325 sur Big-Blue, et l'alias fable désigne Fable 5.2 depuis le 09-11 : aucun rapport ne le voyait. Chaque rapport note donc la version
+ * Ce qui change le coût ou le comportement d'un bras sans changer l'empreinte de v2 : une mise à jour de Claude Code, un alias de modèle qui
+ * désigne un nouveau modèle ; sans trace, aucun rapport ne le voit. Chaque rapport note donc la version
  * de Claude Code, l'identifiant exact du modèle de chaque bras (lu dans le flux de ses sessions, jamais l'alias de bras.yaml) et les réglages
  * suivis ; un rapport dont ces champs diffèrent de ceux du passage précédent le dit en tête, et `bench comparer` le dit pour deux rapports.
  */
@@ -13,10 +13,10 @@ import { basename, join } from 'node:path';
 /** Ce que les sessions d'un bras ont dit d'elles-mêmes (system/init et modelUsage de chaque result) et les réglages qu'elles ont reçus. */
 export interface ClaudeBras { versions: string[]; modeles: string[]; autres_modeles: string[]; contexte_max: Record<string, number>; reglages: Record<string, string> }
 /** L'environnement d'un passage : `claude --version` au lancement, et pour chaque bras son alias de bras.yaml et ce que ses sessions ont dit.
- * L756 (issue #61) : `juges`, l'alias passé aux juges (--juge) et ce que leurs sessions ont dit, absent sans juge. */
+ * Issue #61 : `juges`, l'alias passé aux juges (--juge) et ce que leurs sessions ont dit, absent sans juge. */
 export interface Environnement { claude_code: string; bras: Record<string, ClaudeBras & { alias: string }>; juges?: Juges }
-/** L756 : les juges d'un passage, alias demandé et identifiants exacts lus dans la sortie de leurs sessions : `modeles` le modèle principal (system/init),
- * `autres_modeles` les auxiliaires facturés (modelUsage), nommés à part comme pour les bras (revue L756). */
+/** Les juges d'un passage, alias demandé et identifiants exacts lus dans la sortie de leurs sessions : `modeles` le modèle principal (system/init),
+ * `autres_modeles` les auxiliaires facturés (modelUsage), nommés à part comme pour les bras. */
 export interface Juges { alias: string; modeles: string[]; autres_modeles?: string[] }
 
 /** Variables d'environnement qui changent le coût ou le comportement d'une session (liste fermée : les autres CLAUDE_* sont des identifiants
@@ -24,7 +24,7 @@ export interface Juges { alias: string; modeles: string[]; autres_modeles?: stri
 export const SUIVIES = /^(CLAUDE_CODE_EFFORT_LEVEL|CLAUDE_EFFORT|CLAUDE_CODE_DISABLE_\w+|CLAUDE_CODE_MAX_OUTPUT_TOKENS|CLAUDE_CODE_AUTO_COMPACT_WINDOW|CLAUDE_AUTOCOMPACT_PCT_OVERRIDE|CLAUDE_CODE_SUBAGENT_MODEL|CLAUDE_CODE_EXPERIMENTAL_\w+|CLAUDE_CODE_SIMPLE|CLAUDE_CONFIG_DIR|MAX_THINKING_TOKENS|DISABLE_\w+|ANTHROPIC_MODEL|ANTHROPIC_DEFAULT_\w+_MODEL|ANTHROPIC_SMALL_FAST_MODEL|ANTHROPIC_BASE_URL)$/;
 /** Clés des fichiers de réglages qui changent le coût ou le comportement (plus leur bloc `env`, filtré par SUIVIES). */
 export const CLES = ['effortLevel', 'model', 'fastMode', 'alwaysThinkingEnabled'];
-/** Toujours écrits, même absents, pour que l'absence se lise (demande de Sylvain du 16-11). */
+/** Toujours écrits, même absents, pour que l'absence se lise (demande du propriétaire). */
 const ATTENDUES = ['CLAUDE_CODE_DISABLE_AGENT_PROGRESS_SUMMARIES'];
 
 /** `claude --version` (« 2.1.325 (Claude Code) » donne 2.1.325) ; « inconnue » si claude ne répond pas. */
@@ -81,10 +81,10 @@ export function environnement(claude_code: string, alias: Record<string, string>
   return { claude_code, bras, juges: { alias: juges.alias, modeles, autres_modeles: autres.filter((m) => !modeles.includes(m)) } };
 }
 
-/** Un modèle exact que la sortie n'a pas dit : écrit tel quel, jamais une liste vide ni l'alias (revue L756). */
+/** Un modèle exact que la sortie n'a pas dit : écrit tel quel, jamais une liste vide ni l'alias. */
 export const ID_NON_LU = 'id non lu';
-/** L756 (issue #61) : l'identifiant exact du modèle de chaque bras (system/init de ses sessions), pour la ligne d'historique ; `juges` en plus s'ils ont jugé
- * (leur modèle principal seul, jamais les auxiliaires). Revue L756 : « id non lu » quand aucune session ne l'a dit. */
+/** Issue #61 : l'identifiant exact du modèle de chaque bras (system/init de ses sessions), pour la ligne d'historique ; `juges` en plus s'ils ont jugé
+ * (leur modèle principal seul, jamais les auxiliaires). « id non lu » quand aucune session ne l'a dit. */
 export function modelesExacts(e: Environnement): Record<string, string[] | typeof ID_NON_LU> {
   const lu = (l: string[]) => (l.length ? [...l] : ID_NON_LU);
   return { ...Object.fromEntries(Object.entries(e.bras).map(([n, x]) => [n, lu(x.modeles)])), ...(e.juges ? { juges: lu(e.juges.modeles) } : {}) };
@@ -94,7 +94,7 @@ const liste = (l: string[]) => (l.length ? l.join(', ') : 'non lu (aucune sessio
 const nombre = (n: number) => n.toLocaleString('fr-FR').replace(/\s/g, ' ');
 
 /** Les différences de b par rapport à a : version, modèle exact de chaque alias, puis, bras par bras, contexte max et réglages. Jamais les autres modèles
- * facturés : un sous-agent lancé dépend de la session, pas de l'environnement (revue L742) ; CLAUDE_CODE_SUBAGENT_MODEL est un réglage, comparé. */
+ * facturés : un sous-agent lancé dépend de la session, pas de l'environnement ; CLAUDE_CODE_SUBAGENT_MODEL est un réglage, comparé. */
 export function ecartsEnvironnement(a: Environnement, b: Environnement): string[] {
   const d: string[] = [];
   const diff = (nom: string, x: string, y: string) => { if (x !== y) d.push(`${nom} : ${x} → ${y}`); };
@@ -102,7 +102,7 @@ export function ecartsEnvironnement(a: Environnement, b: Environnement): string[
   const parAlias = (e: Environnement) => Object.values(e.bras).reduce<Record<string, string[]>>((m, x) => { for (const id of x.modeles) ajouter(m[x.alias] ??= [], id); return m; }, {});
   const ma = parAlias(a), mb = parAlias(b);
   for (const al of Object.keys(mb).filter((k) => ma[k])) diff(`alias ${al}`, ma[al].sort().join(', '), mb[al].sort().join(', '));
-  if (a.juges && b.juges && a.juges.alias === b.juges.alias) diff(`juges (alias ${b.juges.alias})`, [...a.juges.modeles].sort().join(', '), [...b.juges.modeles].sort().join(', ')); // L756
+  if (a.juges && b.juges && a.juges.alias === b.juges.alias) diff(`juges (alias ${b.juges.alias})`, [...a.juges.modeles].sort().join(', '), [...b.juges.modeles].sort().join(', '));
   for (const n of Object.keys(b.bras).filter((k) => a.bras[k])) {
     const x = a.bras[n], y = b.bras[n];
     for (const m of Object.keys(y.contexte_max).filter((k) => x.contexte_max[k] !== undefined)) diff(`contexte max de ${m} (${n})`, nombre(x.contexte_max[m]), nombre(y.contexte_max[m]));

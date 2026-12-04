@@ -15,9 +15,9 @@ const REPO = new URL('../../../', import.meta.url).pathname;
 
 const option = (args: string[], nom: string): string | undefined => { const i = args.indexOf(`--${nom}`); return i >= 0 ? args[i + 1] : undefined; };
 
-/** L985 : avec `--arret-au-rouge`, le passage s'arrête après une répétition rouge (le run ne peut plus être vert) ; sinon il joue tout. */
+/** Avec `--arret-au-rouge`, le passage s'arrête après une répétition rouge (le run ne peut plus être vert) ; sinon il joue tout. */
 const arretAuRouge = (args: string[], verts: boolean[]): (() => boolean) => (args.includes('--arret-au-rouge') ? () => verts.includes(false) : () => false);
-/** L985 : la ligne « SAUTÉ — » des répétitions non jouées après un rouge, ou rien. */
+/** La ligne « SAUTÉ — » des répétitions non jouées après un rouge, ou rien. */
 function sautees(id: string, n: number, verts: boolean[]): string[] {
   const rouge = verts.indexOf(false) + 1, k = verts.length + 1;
   if (k > n || rouge === 0) return [];
@@ -29,14 +29,14 @@ export type Dep = { version?: string; exec?: Executeur; prep?: typeof preparer; 
 
 /**
  * `cadence2 bench sequence` : N répétitions sous un seul run id ; 0 seulement si toutes sont vertes, 2 pour un refus ou un usage faux.
- * L985 : `--arret-au-rouge` (le banc complet le passe) ne joue plus les répétitions qui suivent une répétition rouge : le run ne peut plus être
+ * `--arret-au-rouge` (le banc complet le passe) ne joue plus les répétitions qui suivent une répétition rouge : le run ne peut plus être
  * vert (verdict.ts, seqOk : toutes ses répétitions vertes), et une ligne « SAUTÉ — » dit lesquelles et pourquoi.
  */
 export async function sequence(args: string[], io: Io, dep: Dep = {}): Promise<number> {
   return args.includes('--rejuger') ? rejugerCli(args, io) : passer(args, io, dep);
 }
 
-/** L992 : `bench sequence --rejuger <rapport.json>…` rejuge des rapports écrits, sans rien rejouer ni écrire (rejuger.ts). L995 : lecture stricte,
+/** `bench sequence --rejuger <rapport.json>…` rejuge des rapports écrits, sans rien rejouer ni écrire (rejuger.ts). Lecture stricte :
  * une option inconnue (dont la valeur passait pour un rapport) ou --candidat/--reference sans valeur donne l'usage ; code 2, comme sans fichier. */
 function rejugerCli(args: string[], io: Io): number {
   const fichiers: string[] = [], v: Record<string, string> = {}, usage = (pourquoi = '') => { io.err(USAGE_REJUGER + pourquoi); return 2; };
@@ -59,7 +59,7 @@ async function passer(args: string[], io: Io, dep: Dep): Promise<number> {
   const racine = racineBanc(io.env), emp = dep.empreinte ?? empreinte(REPO), maintenant = io.now();
   if (ref === cand) { io.err(`sequence refusée : --candidat et --reference désignent le même bras (${ref})`); return 2; }
   if (emp === 'inconnue' || !io.env.HOME) { io.err(`sequence refusée : ${io.env.HOME ? 'empreinte inconnue (pas de dépôt git)' : 'HOME vide, les réglages utilisateur ne peuvent pas être contrôlés (R36)'}`); return 2; }
-  let modele = '', alias: Record<string, string> = {}; const version = dep.version ?? versionClaude(); // L742 : version au lancement
+  let modele = '', alias: Record<string, string> = {}; const version = dep.version ?? versionClaude(); // version au lancement
   try { alias = Object.fromEntries(Object.values(chargerBras(racine)).map((d) => [d.nom, d.modele])); modele = alias[cand] ?? ''; } catch { /* bras.yaml illisible : passageSequences le dira */ }
   const verts: boolean[] = [], juge = option(args, 'juge') ?? 'opus';
   try {

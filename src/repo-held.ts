@@ -1,6 +1,6 @@
-// Dépôt tenu (L695, D-9) : pendant qu'un programme (cadence run, porte jouée dans l'arbre principal) va intégrer ou lire une branche, le lead n'y commite pas.
-// Le programme pose un fichier dans <git-common-dir>/cadence/tenu/ ; le pre-commit refuse un commit sur cette branche, et `raf add|note|start|done|review|ux|demande`
-// (L722 : review, ux et le registre des demandes aussi ; L779 : start) mettent leur écriture dans .cadence/plan-en-attente.yaml, que le programme fait appliquer
+// Dépôt tenu : pendant qu'un programme (cadence run, porte jouée dans l'arbre principal) va intégrer ou lire une branche, le lead n'y commite pas.
+// Le programme pose un fichier dans <git-common-dir>/cadence/tenu/ ; le pre-commit refuse un commit sur cette branche, et
+// `raf add|note|start|done|review|ux|demande` mettent leur écriture dans .cadence/plan-en-attente.yaml, que le programme fait appliquer
 // (`raf attente appliquer`) une fois le dépôt rendu.
 // Le format du fichier est partagé avec v2/src/run/run.ts, qui l'écrit lui-même (v2 ne lit pas src/) : { pid, start?, kind, label, branch, since }.
 import { spawnSync } from 'node:child_process';
@@ -18,12 +18,12 @@ import { sharedStateDir } from './state.js';
 export const HELD_DIR = 'tenu';
 export const PENDING_PLAN = PLAN_EN_ATTENTE;
 const PENDING_LOCK = 'plan-en-attente.lock';
-/** Les écritures mises en attente sur une branche tenue, telles que les messages les nomment (L893 : toute écriture du plan, drop, todo, status… comprises). */
+/** Les écritures mises en attente sur une branche tenue, telles que les messages les nomment (toute écriture du plan, drop, todo, status… comprises). */
 const DEFERRED_WRITES = 'les écritures de raf (add, note, start, done, drop, todo, status, review, ux, demande…)';
 
 /**
- * `worktree` (L796) : le worktree d'un cadence run ; le run ne tient alors que les fichiers qu'il y touche. Sans lui (porte dans l'arbre principal), toute la branche.
- * `lot` (revue L982 r1) : le lot du run, dont il clôt en s'intégrant les sous-tâches citées.
+ * `worktree` : le worktree d'un cadence run ; le run ne tient alors que les fichiers qu'il y touche. Sans lui (porte dans l'arbre principal), toute la branche.
+ * `lot` : le lot du run, dont il clôt en s'intégrant les sous-tâches citées.
  */
 export interface Holder { pid: number; start?: string; kind: string; label: string; branch: string; since: string; worktree?: string; lot?: string }
 export interface PendingWrite { date: string; tenu: string; argv: string[] }
@@ -43,7 +43,8 @@ export function holdRepo(root: string, kind: string, label: string): () => void 
   return () => rmSync(file, { force: true });
 }
 
-/** Les programmes vivants qui tiennent le dépôt ; un fichier d'un processus mort est retiré au passage, sauf `prune: false` (une lecture qui n'écrit rien, `cadence suivant`, L931). */
+/** Les programmes vivants qui tiennent le dépôt ; un fichier d'un processus mort est retiré au passage, sauf `prune: false` (une lecture qui n'écrit rien,
+ * `cadence suivant`). */
 export function repoHolders(root: string, prune = true): Holder[] {
   const dir = join(gitCommonDir(root), 'cadence', HELD_DIR);
   if (!existsSync(dir)) return [];
@@ -72,7 +73,7 @@ const since = (h: Holder) => h.since.slice(11, 16);
 const applier = (h: Holder) => (h.kind === 'run' ? 'appliqué par le run quand il rend le dépôt' : 'appliqué à la première écriture de raf après sa fin, ou par raf attente appliquer');
 
 /**
- * L796 (issue #70) : les fichiers qu'un cadence run touche, lus dans son worktree au moment du commit du lead : ceux qu'il change depuis la branche tenue
+ * Issue #70 : les fichiers qu'un cadence run touche, lus dans son worktree au moment du commit du lead : ceux qu'il change depuis la branche tenue
  * (depuis leur ancêtre commun : après un rebase, pas ceux des commits de la branche), commités ou non, et ses fichiers non suivis ; null si illisible.
  * Git est appelé sans les variables GIT_* du hook (GIT_INDEX_FILE désigne l'index de l'arbre principal).
  */
@@ -86,15 +87,15 @@ function runFiles(h: Holder): Set<string> | null {
 }
 
 /**
- * L893 : les fichiers qui retiennent une écriture de raf — tous (null) pour une porte jouée dans l'arbre principal ou un run aux fichiers illisibles ;
- * pour un cadence run qui a dit son worktree, ceux qu'il touche (la règle de commitRefusal, L796). Une écriture dont le côté (le plan, le registre des
+ * Les fichiers qui retiennent une écriture de raf — tous (null) pour une porte jouée dans l'arbre principal ou un run aux fichiers illisibles ;
+ * pour un cadence run qui a dit son worktree, ceux qu'il touche (la règle de commitRefusal). Une écriture dont le côté (le plan, le registre des
  * demandes) n'en touche aucun passe tout de suite : son commit sur la branche tenue passerait aussi, et le run se rebase dessus à l'intégration.
  */
 export function retainingFiles(h: Holder): Set<string> | null {
   return h.kind === 'run' ? runFiles(h) : null;
 }
 
-/** L893 : une écriture de `side` est-elle retenue par ces fichiers (ceux de retainingFiles) ? */
+/** Une écriture de `side` est-elle retenue par ces fichiers (ceux de retainingFiles) ? */
 export const retains = (files: Set<string> | null, side: (f: string) => boolean): boolean => files === null || [...files].some(side);
 
 /** Les fichiers du commit en cours (index du hook : `GIT_INDEX_FILE` d'un `commit -a` compris) ; null si illisible. */
@@ -104,9 +105,10 @@ function stagedFiles(cwd: string, env: NodeJS.ProcessEnv): string[] | null {
 }
 
 /**
- * Le refus du pre-commit quand la branche du commit est tenue, avec le geste à faire ; null si elle est libre ou si le commit est celui d'un programme (`commitAsProgram`).
- * L796 : tenue par un cadence run qui a dit son worktree, seul un commit qui touche un fichier du run est refusé ; un commit disjoint passe, le run se rebase
- * dessus à l'intégration. Fichiers du run ou du commit illisibles : toute la branche, comme avant.
+ * Le refus du pre-commit quand la branche du commit est tenue, avec le geste à faire ; null si elle est libre ou si le commit est celui d'un programme
+ * (`commitAsProgram`).
+ * Tenue par un cadence run qui a dit son worktree, seul un commit qui touche un fichier du run est refusé ; un commit disjoint passe, le run se rebase
+ * dessus à l'intégration. Fichiers du run ou du commit illisibles : toute la branche.
  */
 export function commitRefusal(cwd: string, env: NodeJS.ProcessEnv = {}): string | null {
   if (env[PROGRAM_COMMIT_VAR]) return null;
@@ -132,7 +134,7 @@ export function readPending(root: string): PendingWrite[] {
 }
 
 /**
- * Ajout et application passent sous le même verrou (revue L695 r1, D-10) : un ajout fait pendant une application attend qu'elle finisse au lieu d'être
+ * Ajout et application passent sous le même verrou : un ajout fait pendant une application attend qu'elle finisse au lieu d'être
  * effacé par elle, et deux applications concurrentes ne jouent pas deux fois la même écriture (la seconde relit le fichier vidé par la première).
  */
 function withPendingLock<T>(root: string, fn: () => T): T {
@@ -157,7 +159,7 @@ function writePending(root: string, all: PendingWrite[]): void {
 }
 
 /**
- * Met une écriture de `raf` en attente ; rend la ligne qui le dit. `argv` peut se lire sur l'attente déjà là, sous le même verrou (L841 : le D-n
+ * Met une écriture de `raf` en attente ; rend la ligne qui le dit. `argv` peut se lire sur l'attente déjà là, sous le même verrou (le D-n
  * réservé par `raf demande new` ne peut pas être pris deux fois par deux mises en attente concurrentes).
  */
 export function deferPlanWrite(root: string, h: Holder, argvOf: string[] | ((pending: PendingWrite[]) => string[]), now: Date): string {
@@ -172,16 +174,16 @@ export function deferPlanWrite(root: string, h: Holder, argvOf: string[] | ((pen
   return `mis en attente : raf ${argv.join(' ')} — la branche ${h.branch} est tenue par ${h.label} (pid ${h.pid}) ; écrit dans ${PENDING_PLAN}, ${applier(h)} (${all.length} en attente)`;
 }
 
-/** L982 : une écriture jouée qui échoue, et ce que raf en a dit (sa ligne d'erreur, sans le « raf: » de tête). */
+/** Une écriture jouée qui échoue, et ce que raf en a dit (sa ligne d'erreur, sans le « raf: » de tête). */
 interface PendingFailure { echec: string }
 
 type PendingPlay = (argv: string[], later: PendingWrite[]) => number | string | PendingFailure;
 
-/** Revue L982 r1 (m3) : `w` dépend-elle de `avant`, restée en échec plus tôt dans la passe (un `raf demande D-n …` derrière le `demande new` qui réserve D-n) ? */
+/** `w` dépend-elle de `avant`, restée en échec plus tôt dans la passe (un `raf demande D-n …` derrière le `demande new` qui réserve D-n) ? */
 type PendingRetained = (w: PendingWrite, avant: PendingWrite) => boolean;
 
 /**
- * L982 : joue `all` par passes ; chaque passe rejoue les écritures que la précédente a laissées en échec, tant qu'elle en fait passer une. Rend le
+ * Joue `all` par passes ; chaque passe rejoue les écritures que la précédente a laissées en échec, tant qu'elle en fait passer une. Rend le
  * nombre jouées, ce qui reste (échouées, retenues, et celles d'après un arrêt), l'erreur de chaque échouée, la raison d'un arrêt (commit refusé) et, pour
  * chaque retenue, l'échouée qui la retient : elle n'est pas jouée tant que celle-ci n'est pas passée. Partagé avec l'essai de la mise en attente (m4).
  */
@@ -200,7 +202,7 @@ export function playUntilStuck(all: PendingWrite[], raf: PendingPlay, retained: 
 
 interface PassMemo { failed: Map<PendingWrite, string>; held: Map<PendingWrite, PendingWrite>; retained: PendingRetained }
 
-/** Revue L982 r1 (m3) : `w` dépend-elle d'une restée en échec plus tôt dans la passe (`kept`) ? Le note dans `m.held`. */
+/** `w` dépend-elle d'une restée en échec plus tôt dans la passe (`kept`) ? Le note dans `m.held`. */
 function heldBehind(w: PendingWrite, kept: PendingWrite[], m: PassMemo): boolean {
   const by = kept.find((f) => !m.held.has(f) && m.failed.has(f) && m.retained(w, f));
   if (by) m.held.set(w, by);
@@ -230,15 +232,15 @@ function playPass(queue: PendingWrite[], raf: PendingPlay, m: PassMemo, state: {
 }
 
 /**
- * Joue les écritures en attente dans l'ordre. L982 : une écriture qui échoue ne retient plus celles qui la suivent (vécu 01-12 : `raf done L972` refusé
- * pour une sous-tâche ouverte a gardé en attente les quatre écritures d'après, sans que la fin du run le dise) ; elle reste en attente, et elle est rejouée
+ * Joue les écritures en attente dans l'ordre. Une écriture qui échoue ne retient pas celles qui la suivent (sinon un `raf done` refusé pour une
+ * sous-tâche ouverte garde en attente toutes les écritures d'après, sans que la fin du run le dise) ; elle reste en attente, et elle est rejouée
  * une fois les autres passées, tant qu'une passe en fait passer au moins une (une écriture qui dépend d'une suivante passe ainsi à la passe d'après).
- * Revue L982 r1 (m3) : `retained` dit qu'une écriture dépend d'une restée en échec avant elle ; elle n'est pas jouée et reste derrière elle.
+ * `retained` dit qu'une écriture dépend d'une restée en échec avant elle ; elle n'est pas jouée et reste derrière elle.
  * `first` : des écritures à jouer avant l'attente (les sous-tâches qu'un run de correction clôt), gardées en attente si elles échouent.
- * `raf` reçoit aussi les écritures qui suivent : il peut les réécrire (revue L841 r1 : celles qui visent un D-n réservé puis renuméroté), et la réécriture
+ * `raf` reçoit aussi les écritures qui suivent : il peut les réécrire (celles qui visent un D-n réservé puis renuméroté), et la réécriture
  * reste dans l'attente si l'une échoue. Il rend 0, un code ou `{ echec }` quand l'écriture échoue ; une raison (chaîne) quand elle est jouée mais que la
- * suite doit attendre (L894 : son commit de plan refusé) : elle est retirée de l'attente, les suivantes y restent sans être jouées. `doneNote` dit ce que
- * deviennent les écritures jouées ; sans elle, la ligne n'en dit rien (L954). Ces trois-là sont les options `o`.
+ * suite doit attendre (son commit de plan refusé) : elle est retirée de l'attente, les suivantes y restent sans être jouées. `doneNote` dit ce que
+ * deviennent les écritures jouées ; sans elle, la ligne n'en dit rien. Ces trois-là sont les options `o`.
  */
 export function applyPending(root: string, raf: PendingPlay, out: (l: string) => void,
   o: { doneNote?: () => string; first?: PendingWrite[]; retained?: PendingRetained } = {}): number {
@@ -261,7 +263,7 @@ export function applyPending(root: string, raf: PendingPlay, out: (l: string) =>
   return left.length ? 1 : 0;
 }
 
-/** Les restées qui ont une raison : leur erreur, ou l'échouée qui les retient (revue L982 r1, m3) ; pas celles d'après un arrêt, que l'arrêt dit. */
+/** Les restées qui ont une raison : leur erreur, ou l'échouée qui les retient ; pas celles d'après un arrêt, que l'arrêt dit. */
 function leftWhy(rest: PendingWrite[], played: { failed: Map<PendingWrite, string>; held: Map<PendingWrite, PendingWrite> }): { w: PendingWrite; why: string; held: boolean }[] {
   return rest.flatMap((w): { w: PendingWrite; why: string; held: boolean }[] => {
     const by = played.held.get(w);
@@ -273,5 +275,5 @@ function leftWhy(rest: PendingWrite[], played: { failed: Map<PendingWrite, strin
 
 const note = (s: string) => (s ? ` — ${s}` : '');
 
-/** L722 : les fichiers que l'arbre de `root` n'a pas commités, hors plan en attente, et la ligne qui les nomme ; lecture partagée avec cadence run (v2). */
+/** Les fichiers que l'arbre de `root` n'a pas commités, hors plan en attente, et la ligne qui les nomme ; lecture partagée avec cadence run (v2). */
 export { fichiersNonCommites as uncommittedFiles, nommerFichiers as namedFiles } from '../scripts/arbre-non-commite.mjs';

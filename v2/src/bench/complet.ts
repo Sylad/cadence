@@ -1,5 +1,5 @@
-// L730 (D-22) : le banc complet, court avec juges puis chaque séquence, cadence-run contre A ; ses rouges lèvent les alertes de la garde.
-// L975 (D-52) : il ne tourne plus le samedi ; seule la porte de publication le demande (verifier-publication, cadence release), une fois par version de v2.
+// Le banc complet, court avec juges puis chaque séquence, cadence-run contre A ; ses rouges lèvent les alertes de la garde.
+// Il ne tourne pas à heure fixe : seule la porte de publication le demande (verifier-publication, cadence release), une fois par version de v2.
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Io } from '../cli.js';
@@ -14,38 +14,38 @@ import { construireV2, distPerime, effacerRefus, ENV_CONSTRUIT, nonCommite, note
 import { parisJour, PUBLIE, resteAJouer } from './verdict.js';
 
 export const USAGE_COMPLET = 'usage : cadence2 bench complet [--sequences id1,id2] [--juge modèle] [--tout]';
-/** L987 : posée sur la relance après construction (L804), l'heure du lancement du banc : le délai du premier rouge part de là, pas de la relance. */
+/** Posée sur la relance après construction, l'heure du lancement du banc : le délai du premier rouge part de là, pas de la relance. */
 export const ENV_LANCE = 'CADENCE_BANC_LANCE';
-/** L987 : un objet par banc complet, le délai entre son lancement et son premier rouge (ou sa fin verte), sous la racine du banc. */
+/** Un objet par banc complet, le délai entre son lancement et son premier rouge (ou sa fin verte), sous la racine du banc. */
 export const FICHIER_DELAIS = 'premier-rouge.jsonl';
 
-export { sequencesDe } from './banc.js'; // L975 : la garde (cli.ts) les lit aussi
+export { sequencesDe } from './banc.js'; // la garde (cli.ts) les lit aussi
 
-/** L804 : construire v2 quand son dist est périmé, puis se relancer sur le dist neuf. `repo` : le dépôt du code mesuré. Substituable dans les tests. */
+/** Construire v2 quand son dist est périmé, puis se relancer sur le dist neuf. `repo` : le dépôt du code mesuré. Substituable dans les tests. */
 export type Construction = {
   repo: string; perime: (repo: string) => string | null; nonCommite: (repo: string) => string | null; construire: (repo: string) => string | null;
   relancer: (repo: string, args: string[], env: NodeJS.ProcessEnv, noter: (cause: string) => void) => Promise<number>;
 };
 export const CONSTRUCTION: Construction = { repo: REPO, perime: distPerime, nonCommite, construire: construireV2, relancer: relancerV2 };
 
-/** `verifier` (L943) : charge chaque séquence avant tout bras (chemins introuvables ou d'un autre utilisateur refusés) ; absent, rien n'est vérifié.
- * L987 : `prevol`, le pré-vol (null s'il passe, sinon sa cause) ; `empreinte`, celle du code mesuré, pour la reprise : absents, ni pré-vol ni reprise. */
+/** `verifier` : charge chaque séquence avant tout bras (chemins introuvables ou d'un autre utilisateur refusés) ; absent, rien n'est vérifié.
+ * `prevol`, le pré-vol (null s'il passe, sinon sa cause) ; `empreinte`, celle du code mesuré, pour la reprise : absents, ni pré-vol ni reprise. */
 type Deps = { bench: typeof bench; sequence: typeof sequence; bruit: typeof bruitDuSamedi; construction?: Construction; verifier?: (racine: string, id: string) => unknown;
   prevol?: (parties: string[], io: Io) => Promise<string | null>; empreinte?: () => string };
 const DEPS: Deps = { bench, sequence, bruit: bruitDuSamedi, construction: CONSTRUCTION, verifier: chargerSequence, prevol: (p, io) => prevol(p, io), empreinte: () => empreinte(REPO) };
 
 /**
- * `cadence2 bench complet` : d'abord, s'il y en a, les bancs du court à remesurer (L738 : `bench bruit`, A contre A sans juge, sur chaque banc bruité ou
- * dont le bruit expire dans les 7 jours, le seul passage A contre A compté pour le seuil ; joué avant le court pour que son verdict lise un bruit frais, et hors du code de retour), puis le banc court (1, 3 et 7, avec juges, en série), puis chaque séquence (`--sequences`, défaut toutes celles de la racine),
- * deux répétitions, cadence-run contre A ; puis `statut`, dont les lignes ⚠ portent une alerte au journal. 0 si tout est vert, 2 si le court est refusé
- * (les séquences le seraient aussi), 1 sinon.
- * L985 (vécu du 01-12 : court rouge à 14 h 33, séquences jouées jusqu'à 17 h 28) : le banc s'arrête dès que son verdict ne peut plus être vert.
+ * `cadence2 bench complet` : d'abord, s'il y en a, les bancs du court à remesurer (`bench bruit`, A contre A sans juge, sur chaque banc bruité ou dont
+ * le bruit expire sous 7 jours, seul passage A contre A compté pour le seuil ; joué avant le court pour que son verdict lise un bruit frais, hors du code
+ * de retour), puis le court (1, 3 et 7, avec juges, en série), puis chaque séquence (`--sequences`, défaut : celles de la racine), deux répétitions,
+ * cadence-run contre A ; puis `statut`, dont les lignes ⚠ portent une alerte au journal. 0 si tout vert, 2 si le court est refusé (séquences aussi), 1 sinon.
+ * Le banc s'arrête dès que son verdict ne peut plus être vert : sinon les séquences tournent des heures après un court rouge.
  * La garde (verdict.ts, gardeEnQuatreRegles) exige le dernier court vert et, pour chaque séquence, toutes les répétitions de son dernier run vertes :
  * un court rouge ou non mesurable, une répétition rouge, une séquence refusée rendent ce banc définitivement rouge. Les répétitions et séquences
  * restantes ne se jouent pas ; une ligne « SAUTÉ — » les nomme avec la cause ; `statut` tourne quand même (alerte au journal).
- * L804 : un v2/dist périmé est construit (`npm run build`), puis le banc se relance sur le dist neuf ; tout refus (code 2) ou toute erreur laisse sa cause
+ * Un v2/dist périmé est construit (`npm run build`), puis le banc se relance sur le dist neuf ; tout refus (code 2) ou toute erreur laisse sa cause
  * dans `complet-refus.txt`, que `bench statut` montre en ⚠ (hook de démarrage, tour du lead) jusqu'au prochain banc complet qui mesure.
- * L987 (D-53) : seul ce que la garde n'a pas encore vert sur l'empreinte se joue (`resteAJouer` ; `--tout` rejoue tout), ce qui rougit le plus
+ * Seul ce que la garde n'a pas encore vert sur l'empreinte se joue (`resteAJouer` ; `--tout` rejoue tout), ce qui rougit le plus
  * souvent d'abord (`ordreParRouges`), après un pré-vol (`prevol.ts`) dont un rouge systémique refuse le banc (code 2) ; le délai du premier rouge
  * va dans `premier-rouge.jsonl`.
  */
@@ -65,13 +65,13 @@ export async function complet(args: string[], io: Io, d: Deps = DEPS): Promise<n
 }
 
 /**
- * L804 : un v2/dist périmé est construit, puis `cadence2 bench <sous>` se relance sur le dist neuf ; null quand le dist est à jour (mesurer tout
- * de suite), sinon le code à rendre. `suivi` garde les erreurs pour `refuser`. L975 : partagé par le banc complet et le banc ciblé du minuteur.
+ * Un v2/dist périmé est construit, puis `cadence2 bench <sous>` se relance sur le dist neuf ; null quand le dist est à jour (mesurer tout
+ * de suite), sinon le code à rendre. `suivi` garde les erreurs pour `refuser`. Partagé par le banc complet et le banc ciblé du minuteur.
  */
 export async function construireAvant({ sous, args, io, suivi, racine, c, refuser }: { sous: string; args: string[]; io: Io; suivi: Io; racine: string; c: Construction | undefined; refuser: () => number }): Promise<number | null> {
   const vieux = c?.perime(c.repo);
   if (!c || !vieux) return null;
-  const sale = c.nonCommite(c.repo); // avant toute construction : jamais de travail en cours compilé dans le dist lié (revue L804 M1)
+  const sale = c.nonCommite(c.repo); // avant toute construction : jamais de travail en cours compilé dans le dist lié
   if (sale) { suivi.err(`bench ${sous} refusé, v2 non construit : ${sale}`); return refuser(); }
   if (io.env[ENV_CONSTRUIT]) { // posée par la relance : pas de seconde construction
     suivi.err(`bench ${sous} refusé : ${vieux} (encore après la construction)`); return refuser();
@@ -83,7 +83,7 @@ export async function construireAvant({ sous, args, io, suivi, racine, c, refuse
   return c.relancer(c.repo, ['bench', sous, ...args], { ...io.env, [ENV_CONSTRUIT]: '1', [ENV_LANCE]: io.env[ENV_LANCE] ?? io.now().toISOString() }, (cause) => { noterRefus(racine, io.now(), cause); });
 }
 
-/** L943 : une séquence que cette machine ne peut pas jouer est refusée avant le court, pas après deux heures de bras ; la cause, sinon null. */
+/** Une séquence que cette machine ne peut pas jouer est refusée avant le court, pas après deux heures de bras ; la cause, sinon null. */
 function sequenceInvalide(ids: string[], d: Deps, racine: string): string | null {
   for (const id of ids) {
     try { d.verifier?.(racine, id); } catch (e) { return e instanceof Error ? e.message : String(e); }
@@ -91,7 +91,7 @@ function sequenceInvalide(ids: string[], d: Deps, racine: string): string | null
   return null;
 }
 
-/** Les séquences et les bras du banc, ou le code d'un usage faux ou d'un refus (L943 : une séquence que cette machine ne peut pas jouer). */
+/** Les séquences et les bras du banc, ou le code d'un usage faux ou d'un refus (une séquence que cette machine ne peut pas jouer). */
 function optionsComplet(args: string[], io: Io, d: Deps, racine: string): { ids: string[]; bras: string[] } | number {
   const choix = args.indexOf('--sequences') >= 0 ? args[args.indexOf('--sequences') + 1] : undefined;
   const juge = args.indexOf('--juge') >= 0 ? args[args.indexOf('--juge') + 1] : undefined;
@@ -118,15 +118,15 @@ async function mesurer(args: string[], io: Io, d: Deps, racine: string): Promise
   if (avorte) { delai(avorte); return 2; }
   effacerRefus(racine); // le banc mesure : l'ancien refus n'est plus d'actualité
   const cause = await jouerJusquAuRouge(ordre, o.bras, io, d, racine);
-  delai(cause === 2 ? 'court refusé' : cause); // revue L987 : un court refusé est aussi le premier rouge de ce banc
+  delai(cause === 2 ? 'court refusé' : cause); // un court refusé est aussi le premier rouge de ce banc
   if (cause === 2) return 2;
   await d.bench(['statut'], io);
   return cause ? 1 : 0;
 }
 
 /**
- * L987 : les parties du banc complet à jouer (COURT, ids des séquences). Sans `--tout`, celles que la garde n'a pas encore vertes sur l'empreinte
- * du code mesuré (`resteAJouer`) : après un correctif qui ne change pas l'empreinte, seule la partie rouge (et ce que L985 a sauté) se rejoue.
+ * Les parties du banc complet à jouer (COURT, ids des séquences). Sans `--tout`, celles que la garde n'a pas encore vertes sur l'empreinte
+ * du code mesuré (`resteAJouer`) : après un correctif qui ne change pas l'empreinte, seule la partie rouge (et ce que l'arrêt au rouge a sauté) se rejoue.
  */
 function aJouer({ hist, ids, tout, emp, racine, io }: { hist: string[]; ids: string[]; tout: boolean; emp: string; racine: string; io: Io }): string[] {
   if (tout || emp === 'inconnue') return [COURT, ...ids];
@@ -139,7 +139,7 @@ function aJouer({ hist, ids, tout, emp, racine, io }: { hist: string[]; ids: str
   return parties;
 }
 
-/** Revue L987 : rien à rejouer d'après la reprise ; le code est celui de la garde de publication (`verifier-publication`), jamais 0 quand elle
+/** Rien à rejouer d'après la reprise ; le code est celui de la garde de publication (`verifier-publication`), jamais 0 quand elle
  * refuse (une règle que la reprise ne lit pas, un bras.yaml illisible). */
 async function rienARejouer(io: Io, d: Deps): Promise<number> {
   await d.bench(['statut'], io);
@@ -148,22 +148,22 @@ async function rienARejouer(io: Io, d: Deps): Promise<number> {
   return garde === 0 ? 0 : 1;
 }
 
-/** Une partie du banc complet : la cause de son rouge, null si elle est verte, 2 si le court est refusé. L738 : les bancs du court à remesurer
- * (A contre A) se jouent juste avant le court, où qu'il soit dans l'ordre (L987). */
+/** Une partie du banc complet : la cause de son rouge, null si elle est verte, 2 si le court est refusé. Les bancs du court à remesurer
+ * (A contre A) se jouent juste avant le court, où qu'il soit dans l'ordre. */
 async function jouerPartie(p: string, bras: string[], io: Io, d: Deps, racine: string): Promise<string | null | 2> {
   if (p !== COURT) {
     const code = await d.sequence([p, '--repetitions', '2', ...bras, '--arret-au-rouge'], io);
     return code === 0 ? null : `séquence ${p} ${code === 2 ? 'refusée' : 'rouge'}`;
   }
   const bruit = numerosARemesurer(racine, io.now());
-  if (bruit.length) await d.bruit(bruit, io); // correctif L738 : seul ce passage compte pour le bruit, pas `bench bruit` à la main
+  if (bruit.length) await d.bruit(bruit, io); // seul ce passage compte pour le bruit, pas `bench bruit` à la main
   const court = await d.bench(['court', ...bras], io);
   if (court === 2) return 2;
   return court === 0 ? null : `court ${court === 3 ? 'non mesurable' : 'rouge'}`;
 }
 
 /**
- * L985 : chaque partie, tant que le verdict du banc complet peut encore être vert ; au premier rouge définitif, les parties restantes ne se jouent
+ * Chaque partie, tant que le verdict du banc complet peut encore être vert ; au premier rouge définitif, les parties restantes ne se jouent
  * pas et une ligne « SAUTÉ — » les nomme avec la cause. La cause du rouge, null si tout est vert, 2 si le court est refusé.
  */
 async function jouerJusquAuRouge(ordre: string[], bras: string[], io: Io, d: Deps, racine: string): Promise<string | null | 2> {
@@ -176,7 +176,7 @@ async function jouerJusquAuRouge(ordre: string[], bras: string[], io: Io, d: Dep
   return null;
 }
 
-/** L985 : la ligne « SAUTÉ — » des parties non jouées après un rouge définitif, ou rien. */
+/** La ligne « SAUTÉ — » des parties non jouées après un rouge définitif, ou rien. */
 function sautees(reste: string[], cause: string, io: Io): void {
   if (!reste.length) return;
   const s = reste.length > 1 ? 's' : '';
@@ -185,7 +185,7 @@ function sautees(reste: string[], cause: string, io: Io): void {
 }
 
 /**
- * L987 : la mesure du lot, le délai entre le lancement du banc complet (ENV_LANCE si posée par la relance L804, sinon maintenant) et son premier
+ * Le délai entre le lancement du banc complet (ENV_LANCE si posée par la relance après construction, sinon maintenant) et son premier
  * rouge connu, c'est-à-dire écrit dans sa sortie (ligne « ROUGE — » ou « SAUTÉ — », que `banc-mini-blue.sh attendre` remonte au lead en moins
  * de 2 min). Rendu par une ligne « PREMIER ROUGE — » et une ligne de FICHIER_DELAIS ; un banc vert y note sa durée, sans rouge.
  */

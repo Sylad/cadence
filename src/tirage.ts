@@ -24,12 +24,12 @@ export function decisionPending(lot: Pick<Lot, 'title' | 'notes'>): boolean {
   return /à décider/i.test([lot.title, ...lot.notes.map((n) => n.text)].join('\n'));
 }
 
-/** Un lot marqué « non tirable » (titre ou note) n'est jamais tiré par `--continue` (L390) ; il reste lançable à la main. */
+/** Un lot marqué « non tirable » (titre ou note) n'est jamais tiré par `--continue` ; il reste lançable à la main. */
 function nonDrawable(lot: Pick<Lot, 'title' | 'notes'>): boolean {
   return /non tirable/i.test([lot.title, ...lot.notes.map((n) => n.text)].join('\n'));
 }
 
-/** Pourquoi le réglage `porte.continue` du projet (et le marqueur « non tirable ») écarte ce lot du tirage, ou null quand il reste tirable (L390). */
+/** Pourquoi le réglage `porte.continue` du projet (et le marqueur « non tirable ») écarte ce lot du tirage, ou null quand il reste tirable. */
 export function drawFilter(lot: Pick<Lot, 'id' | 'title' | 'notes' | 'estimate'>, setting: PorteConfig['continue']): string | null {
   if (setting?.exclude?.includes(lot.id)) return 'listé dans continue.exclude';
   if (nonDrawable(lot)) return 'marqué « non tirable »';

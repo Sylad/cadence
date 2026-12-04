@@ -3,7 +3,10 @@ import { gateProgress, gateText } from './audit.js';
 import type { Lot, Plan } from './plan.js';
 import { formatWindow, windowOf } from './plan-window.js';
 
-/** Les lignes de tête de `raf show` : titre, état détaillé (L463), objectif, dates, dépendances, drapeaux, champs d'extension (L464), acquittement docs et condition de tirage. Une ligne par fait posé, aucune pour un fait absent. */
+/**
+ * Les lignes de tête de `raf show` : titre, état détaillé, objectif, dates, dépendances, drapeaux, champs d'extension, acquittement docs et condition
+ * de tirage. Une ligne par fait posé, aucune pour un fait absent.
+ */
 export function lotLines(plan: Plan, lot: Lot): string[] {
   const lots = plan.lots();
   const lines = [...headLines(lot, lots), ...flagLines(lot)];
@@ -21,7 +24,7 @@ function headLines(lot: Lot, lots: Lot[]): string[] {
   if (dates.length) lines.push(dates.map(([k, d]) => `${k} : ${d}`).join('  '));
   if (lot.delivered) lines.push(`livré : ${lot.delivered.date} ${lot.delivered.sha.slice(0, 7)}`);
   if (lot.after.length) lines.push(`after : ${lot.after.join(', ')}`);
-  if (lot.apres) lines.push(`apres : ${apresText(lot.apres)}`); // L1018
+  if (lot.apres) lines.push(`apres : ${apresText(lot.apres)}`);
   const planned = windowOf(lots, lot);
   if (planned) lines.push(`prévu : ${formatWindow(planned)}`);
   if (lot.public) lines.push(`public : ${lot.public}`);
@@ -30,7 +33,7 @@ function headLines(lot: Lot, lots: Lot[]): string[] {
 
 function flagLines(lot: Lot): string[] {
   const lines: string[] = [];
-  // L439 : le livreur lit ici si le lot est visible et s'il porte un verdict UX ; deux lignes stables, absentes d'un lot non visible.
+  // Le livreur lit ici si le lot est visible et s'il porte un verdict UX ; deux lignes stables, absentes d'un lot non visible.
   if (lot.visible) lines.push('visible : oui');
   if (lot.screen) lines.push(`screen : ${lot.screen}`);
   if (lot.visible) lines.push(lot.ux ? `ux : ${lot.ux.verdict}` : 'ux : absent');
@@ -41,13 +44,14 @@ function flagLines(lot: Lot): string[] {
 }
 
 /**
- * Le lot tel que `raf list --json` l'exporte (L464) : les clés du fichier du plan (`docs_ok`, `state_before`, pas `docsOk` ni `stateBefore`), sans `problems` (diagnostic de `raf check`).
+ * Le lot tel que `raf list --json` l'exporte : les clés du fichier du plan (`docs_ok`, `state_before`, pas `docsOk` ni `stateBefore`), sans
+ * `problems` (diagnostic de `raf check`).
  * Les noms exportés sont ceux que garantit docs/stabilite.md : renommer un champ du type interne `Lot` ne les change pas.
  */
 export function lotJson(lot: Lot): Record<string, unknown> {
   const { docsOk, stateBefore, apres } = lot;
   const rest: Partial<Lot> = { ...lot };
   for (const k of ['docsOk', 'stateBefore', 'apres', 'problems', 'unestimated'] as const) delete rest[k];
-  // L1018 : apres tel que le plan l'écrit (un id de lot ou une date), pas sa forme lue
+  // apres tel que le plan l'écrit (un id de lot ou une date), pas sa forme lue
   return { ...rest, ...(apres && !('invalid' in apres) ? { apres: apresText(apres) } : {}), ...(docsOk ? { docs_ok: docsOk } : {}), ...(stateBefore ? { state_before: stateBefore } : {}) };
 }

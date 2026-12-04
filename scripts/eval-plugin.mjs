@@ -1,5 +1,5 @@
-// L740 : l'éval du plugin (étape de `cadence release`, `npm run eval:plugin`) avec un rejeu. Un cas sous le seuil sur un seul run sur six
-// arrêtait la release pour un aléa du modèle ou du juge (14-11 orchestrate-id-avec-slash 0,83 ; 15-11 livrer-sh-sans-bloc 0,83). Règle :
+// L'éval du plugin (étape de `cadence release`, `npm run eval:plugin`) avec un rejeu. Sans lui, un cas sous le seuil sur un seul run sur six
+// arrête la release pour un aléa du modèle ou du juge (un cas à 0,83 sur un run, sans défaut du plugin). Règle :
 // un cas sous le seuil est rejoué une fois, ses runs « with » seuls ; il ne fait échouer l'éval que s'il reste sous le seuil au rejeu.
 // Le rapport (rejeu.md, rejeu.json et un bandeau dans report.html) dit « rejoué » et garde les deux mesures.
 // Usage : node scripts/eval-plugin.mjs npm run eval:plugin -- --trust-plugin (l'étape de `cadence release`), ou

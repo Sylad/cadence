@@ -1,4 +1,4 @@
-// `cadence eval <lot>` (L755, D-26) : rejoue les cas d'éval du plugin que touchent les commits du lot, avant `raf done`.
+// `cadence eval <lot>` : rejoue les cas d'éval du plugin que touchent les commits du lot, avant `raf done`.
 import { lotWork } from '../audit.js';
 import { gitRoot } from '../git.js';
 import { filesOfCommits, readEvalEntries, runLotEvals, spawnEval } from '../lot-evals.js';

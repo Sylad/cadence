@@ -4,7 +4,8 @@ import { docSyncSet } from './docsync.js';
 import { RafError } from './plan.js';
 import { isObject, list, readYamlKey } from './yaml-keys.js';
 
-/** Une entrée de la clé `bounds` de cadence.yaml (L626) : les bornes de fichiers que l'écrivain doit tenir, et les tests qui lisent ces fichiers (faute de lien d'import, `vitest related` ne les trouve pas). */
+/** Une entrée de la clé `bounds` de cadence.yaml : les bornes de fichiers que l'écrivain doit tenir, et les tests qui lisent ces fichiers (faute de lien
+ * d'import, `vitest related` ne les trouve pas). */
 export interface Bound {
   /** Motifs des fichiers bornés (mêmes motifs que `docs.sync`). */
   paths: string[];

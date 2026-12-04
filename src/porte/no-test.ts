@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readPorteConfig, type PorteConfig } from '../porte-config.js';
 
-/** Un projet sans `porte.test` (L327) : `probable` est la commande que ses fichiers laissent deviner, ou null. */
+/** Un projet sans `porte.test` : `probable` est la commande que ses fichiers laissent deviner, ou null. */
 export interface NoTestGate {
   probable: string | null;
 }

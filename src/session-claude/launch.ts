@@ -17,7 +17,7 @@ type Effort = 'default' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 /** Les étapes qui sont une session de claude. */
 export type SessionKind = 'implement' | 'fix' | 'review' | 'ux' | 'review-small' | 'precheck' | 'spec' | 'accept' | 'maquette' | 'fiche' | 'probe';
 export type Model = 'sonnet' | 'opus' | 'haiku';
-/** Un nom de modèle libre (L337, L345) : l'escalade et `@<modèle>` d'un lot passent le nom tel quel à `claude --model`, sans liste fermée. */
+/** Un nom de modèle libre : l'escalade et `@<modèle>` d'un lot passent le nom tel quel à `claude --model`, sans liste fermée. */
 export type AnyModel = Model | (string & {});
 
 export interface StepSpec {
@@ -27,7 +27,7 @@ export interface StepSpec {
   sessionId: string;
   brief: string;
   model: AnyModel;
-  /** Niveau d'effort de la passe (`--effort`, L137). Absent ou `default` : pas de drapeau. */
+  /** Niveau d'effort de la passe (`--effort`). Absent ou `default` : pas de drapeau. */
   effort?: Effort;
   /** Schéma JSON de la sortie structurée de l'étape. */
   schema: object;
@@ -41,11 +41,11 @@ export interface StepSpec {
   permissionMode: string;
   addDirs: string[];
   timeoutMs: number;
-  /** Prolongation à l'échéance d'une étape d'écriture qui commite (L298), transmise au lanceur. */
+  /** Prolongation à l'échéance d'une étape d'écriture qui commite, transmise au lanceur. */
   extend?: LaunchOpts['extend'];
   /** Dossier `bin` d'un Node (`.nvmrc` du projet) : mis en tête du PATH de la session, jamais du processus qui la lance. */
   nodeBin?: string;
-  /** Part de la machine de la session (L350) : posée en CADENCE_TEST_WORKERS ; absent, rien n'est posé. */
+  /** Part de la machine de la session : posée en CADENCE_TEST_WORKERS ; absent, rien n'est posé. */
   testWorkers?: number;
   /** `tool/bin` de l'instantané du paquet : `raf` et `cadence`, en tête du PATH de la session (avant le Node du projet). */
   toolBin?: string;
@@ -53,15 +53,21 @@ export interface StepSpec {
   mcpConfig?: string;
   /** Le serveur Playwright est chargé pour cette étape : un agent aux outils restreints reçoit alors ses outils MCP. */
   playwright?: boolean;
-  /** Plugins (`enabledPlugins`) de l'utilisateur et du projet désactivés dans la session (L398) : leurs hooks et leurs skills ne chargent plus son contexte ; ses autres réglages restent. Absent ou vide : pas de `--settings`. */
+  /**
+   * Plugins (`enabledPlugins`) de l'utilisateur et du projet désactivés dans la session : leurs hooks et leurs skills ne chargent plus son contexte ; ses
+   * autres réglages restent. Absent ou vide : pas de `--settings`.
+   */
   disablePlugins?: readonly string[];
-  /** Le hook de bornes (L626) joint au `--settings` de la session : `cadence claude-hook bornes` après Write, Edit et MultiEdit. Les plugins étant coupés (L398), celui de `hooks/hooks.json` ne se charge pas ; les étapes qui écrivent les fichiers du lot (implement, fix) le reçoivent ainsi. */
+  /**
+   * Le hook de bornes joint au `--settings` de la session : `cadence claude-hook bornes` après Write, Edit et MultiEdit. Les plugins étant coupés, celui de
+   * `hooks/hooks.json` ne se charge pas ; les étapes qui écrivent les fichiers du lot (implement, fix) le reçoivent ainsi.
+   */
   boundsHook?: boolean;
-  /** Étape lancée par `claude-local` (modèle Ollama de Big-Blue, hors quota) : arguments de `buildLocalArgs`, jamais de relance `--resume` (L146). */
+  /** Étape lancée par `claude-local` (modèle Ollama de Big-Blue, hors quota) : arguments de `buildLocalArgs`, jamais de relance `--resume`. */
   local?: boolean;
-  /** Dossier temporaire de la session (L242) : exporté en `TMPDIR`, hors du dépôt, pour que ses journaux et dumps n'y salissent pas l'arbre de travail. */
+  /** Dossier temporaire de la session : exporté en `TMPDIR`, hors du dépôt, pour que ses journaux et dumps n'y salissent pas l'arbre de travail. */
   tmpDir?: string;
-  /** La session n'a pas accès à la production (L168) : `prodAccess` du projet lève la restriction (défaut : coupé). */
+  /** La session n'a pas accès à la production : `prodAccess` du projet lève la restriction (défaut : coupé). */
   prodAccess?: boolean;
 }
 
@@ -85,14 +91,14 @@ export interface LaunchOpts {
   timeoutMs: number;
   /** Appelé avec le pid dès le démarrage (pour l'état). */
   onSpawn?: (pid: number) => void;
-  /** Lancer `claude-local` plutôt que `claude` (L146). */
+  /** Lancer `claude-local` plutôt que `claude`. */
   local?: boolean;
-  /** Variables retirées de l'environnement hérité (accès à la production, L168). */
+  /** Variables retirées de l'environnement hérité (accès à la production). */
   unset?: string[];
   /** Clé du lot (`projet:lot`) qui lance la session : l'attente d'un créneau s'inscrit au journal sous ce lot. */
   lot?: string;
   /**
-   * Prolongation à l'échéance (L298) : `progressed()` dit si la session a commité depuis la dernière échéance (ou son départ) ;
+   * Prolongation à l'échéance : `progressed()` dit si la session a commité depuis la dernière échéance (ou son départ) ;
    * si oui, elle reçoit `ms` de plus, `max` fois au plus. Absent : l'échéance coupe.
    */
   extend?: { progressed: () => boolean; ms: number; max: number };
@@ -101,14 +107,17 @@ export interface LaunchOpts {
 /** Le lanceur : injecté dans les tests, `realClaude` en vrai. Jamais `--resume` d'une session de travail, sauf la relance de mise en forme. */
 export type ClaudeFn = (args: string[], opts: LaunchOpts) => Promise<LaunchOutcome>;
 
-/** Outils interdits à toute session : pas de sous-agent, pas de push, de livraison, de verdict ni de rescellé d'un test d'acceptation (le chemin du lead, L200) ; pas de `Monitor` (tâche de fond que `-p` attend, L285). */
+/**
+ * Outils interdits à toute session : pas de sous-agent, pas de push, de livraison, de verdict ni de rescellé d'un test d'acceptation (le chemin du lead) ; pas
+ * de `Monitor` (tâche de fond que `-p` attend).
+ */
 export const DISALLOWED = ['Agent', 'Monitor', 'Bash(git push:*)', 'Bash(cadence deliver:*)', 'Bash(raf done:*)', 'Bash(raf review:*)', 'Bash(raf ux:*)', 'Bash(cadence spec reseal:*)', 'Bash(raf spec reseal:*)'];
 
-/** Outils MCP du serveur Playwright, par le préfixe du serveur (sonde réelle du 07-10 : `mcp__playwright` expose tous les `browser_*`). */
+/** Outils MCP du serveur Playwright, par le préfixe du serveur (sonde réelle : `mcp__playwright` expose tous les `browser_*`). */
 export const PLAYWRIGHT_TOOLS = 'mcp__playwright';
 
 /**
- * Agents passés à `--agents` (L560) : le seul agent de l'étape, pas tout le paquet (94 Ko mesurés contre 22 Ko le 10-04 : au-delà de 128 Kio
+ * Agents passés à `--agents` : le seul agent de l'étape, pas tout le paquet (94 Ko mesurés contre 22 Ko : au-delà de 128 Kio
  * par argument, le spawn échoue en E2BIG, issue #28). Sans agent d'étape, rien. S'il charge Playwright et a une liste d'outils, il y gagne
  * les outils du serveur (sinon il ne peut pas l'appeler).
  */
@@ -131,10 +140,13 @@ function effortArgs(spec: StepSpec): string[] {
   return spec.effort && spec.effort !== 'default' ? ['--effort', spec.effort] : [];
 }
 
-/** Retire `run_in_background` de Bash et des sous-agents : `claude -p` attend toute tâche de fond avant de sortir (jusqu'à 10 min d'inactivité), la session finie ne rendait pas la main (L285). */
+/**
+ * Retire `run_in_background` de Bash et des sous-agents : `claude -p` attend toute tâche de fond avant de sortir (jusqu'à 10 min d'inactivité), sinon la
+ * session finie ne rend pas la main.
+ */
 const NO_BACKGROUND_ENV = { CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1' };
 
-/** L1021 : coupe la couche Vulkan de Mesa `device_select`, qui ouvre l'affichage (WSLg) au lancement du GPU de Chromium : sur mini-blue, les captures Playwright
+/** Coupe la couche Vulkan de Mesa `device_select`, qui ouvre l'affichage (WSLg) au lancement du GPU de Chromium : sur mini-blue, les captures Playwright
  * expiraient tant que l'affichage ne répondait pas (docs/mesures/captures-playwright-2026-12-02.md ; même valeur que ENV_NAVIGATEUR de v2/src/bench/bras.ts). */
 const NAVIGATEUR_ENV = { NODEVICE_SELECT: '1' };
 
@@ -163,14 +175,18 @@ export function enabledPlugins(files: string[]): string[] {
   return [...ids];
 }
 
-/** L'entrée PostToolUse du hook de bornes (L626), la même que dans `hooks/hooks.json` (test `bornes-fichiers-l626`) : jointe au `--settings` des sessions implement et fix, où le plugin `cadence` est coupé avec les autres (L398). `cadence` est celui de `tool/bin` (`toolBin`), en tête du PATH de la session. */
+/**
+ * L'entrée PostToolUse du hook de bornes, la même que dans `hooks/hooks.json` (test `bornes-fichiers-l626`) : jointe au `--settings` des sessions implement et
+ * fix, où le plugin `cadence` est coupé avec les autres. `cadence` est celui de `tool/bin` (`toolBin`), en tête du PATH de la session.
+ */
 export const BOUNDS_HOOK = { matcher: 'Write|Edit|MultiEdit', hooks: [{ type: 'command', command: 'command -v cadence >/dev/null 2>&1 && cadence claude-hook bornes || true' }] };
 
 /**
- * `--settings` d'une session (L398) : un JSON qui ne porte que les plugins de l'utilisateur et du projet à `false` et, pour une étape qui écrit les fichiers du lot, le hook de bornes (`BOUNDS_HOOK`, L626). Un plugin désactivé n'enregistre
- * ni ses hooks (celui de démarrage de superpowers injectait 3,4 ko) ni ses skills : le contexte qu'une session, qui n'en appelle aucun, ne paie plus
+ * `--settings` d'une session : un JSON qui ne porte que les plugins de l'utilisateur et du projet à `false` et, pour une étape qui écrit
+ * les fichiers du lot, le hook de bornes (`BOUNDS_HOOK`). Un plugin désactivé n'enregistre
+ * ni ses hooks (celui de démarrage de superpowers injecte 3,4 ko) ni ses skills : le contexte qu'une session, qui n'en appelle aucun, ne paie plus
  * (mesure : `docs/mesures/contexte-session-2026-10-28.md`). Rien d'autre n'est touché ni relayé : les réglages de l'utilisateur et du projet
- * s'appliquent avec leur précédence normale (`--settings` l'emporte sur un projet qui active le plugin, vérifié le 2026-10-28), ses hooks compris.
+ * s'appliquent avec leur précédence normale (`--settings` l'emporte sur un projet qui active le plugin, vérifié), ses hooks compris.
  * En argument, pas dans un fichier : des identifiants seulement (`nom@marketplace`, aucun secret), 1 000 plugins pèsent 50 ko sous la limite d'un argument Linux (128 ko).
  */
 const settingsArgs = (spec: StepSpec): string[] => {
@@ -199,7 +215,7 @@ function claudeArgs(spec: StepSpec, agents: Record<string, AgentDef>, prompt: st
 export const buildArgs = (spec: StepSpec, agents: Record<string, AgentDef>): string[] => claudeArgs(spec, agents, spec.brief, ['--session-id', spec.sessionId]);
 
 /**
- * Arguments de `claude-local` (L146) : le prompt vient en premier, le script ajoute lui-même `--bare`, `--model` et le
+ * Arguments de `claude-local` : le prompt vient en premier, le script ajoute lui-même `--bare`, `--model` et le
  * serveur Ollama. Le harnais `--bare` ne charge pas `--agents` : le prompt de l'agent est joint au brief et ses outils
  * passent par `--tools`. Pas de `--effort`, pas de MCP (aucune étape locale n'en charge).
  */
@@ -263,7 +279,7 @@ export const buildRetryArgs = (spec: StepSpec, sessionId: string, agents: Record
  * exception près : une session réussie qui finit en texte sans `structured_output` est relancée UNE fois, par
  * `--resume` de la même session, pour qu'elle rende son rapport au format demandé. Les jetons de la relance
  * s'ajoutent à ceux de la session ; toujours rien après elle, c'est l'échec habituel.
- * Seconde exception (L256) : une étape en lecture coupée par un signal sans rien écrire (code 143, sortie vide) est
+ * Seconde exception : une étape en lecture coupée par un signal sans rien écrire (code 143, sortie vide) est
  * relancée UNE fois à l'identique en session NEUVE (autre `--session-id`, jamais `--resume` : la coupée n'a rien à reprendre) ;
  * coupée de nouveau, elle rend un échec marqué `cut`. `onRelaunch` reçoit l'identifiant de la session neuve juste avant son lancement. Le quota, le délai et un code ordinaire ne sont jamais relancés.
  */
@@ -281,7 +297,7 @@ export async function runSession(
     const relaunched: Relaunched = { sessionId: spec.sessionId, cause: `code ${out.code}, sortie vide`, stderr: out.stderr };
     const fresh = randomUUID();
     deps.onRelaunch?.(fresh); // l'appelant l'enregistre AVANT le lancement : un signal pendant la relance retrouve la session neuve
-    // Relance qui doit attendre un créneau et voit une demande d'arrêt (L332) : la session coupée ne se perd pas avec l'abandon.
+    // Relance qui doit attendre un créneau et voit une demande d'arrêt : la session coupée ne se perd pas avec l'abandon.
     const again = await launch(buildArgs({ ...spec, sessionId: fresh }, deps.agents)).catch((e: unknown) => {
       if (e instanceof SlotAbandoned) e.after = { relaunched };
       throw e;
@@ -330,8 +346,8 @@ function classify(out: LaunchOutcome): SessionOutcome {
 }
 
 /**
- * Le prompt d'un `claude -p <prompt> …` (L559, issue #27) : il part sur stdin, jamais en argument. Un argument est plafonné à 128 Kio sous Linux
- * (MAX_ARG_STRLEN) et le brief d'un lot dont la fiche est grosse (~270 Ko) faisait échouer le `spawn` en E2BIG. `claude -p` sans prompt lit stdin.
+ * Le prompt d'un `claude -p <prompt> …` (issue #27) : il part sur stdin, jamais en argument. Un argument est plafonné à 128 Kio sous Linux
+ * (MAX_ARG_STRLEN) et le brief d'un lot dont la fiche est grosse (~270 Ko) fait échouer le `spawn` en E2BIG. `claude -p` sans prompt lit stdin.
  * Les arguments qui ne commencent pas par `-p` (`--version`, `auth status`) restent tels quels. `claude-local` lit son prompt en `$1` (son script
  * redirige stdin vers /dev/null) : sous la limite il reste en argument, au-delà il est écrit dans un fichier (`localBriefFile`) que `$1` désigne.
  */
@@ -378,7 +394,7 @@ export function realClaude(bin: string, base: NodeJS.ProcessEnv = process.env, l
         child.stdin!.end(prompt);
       }
       // Le groupe ne suffit pas : un serveur de dev lancé par la session (setsid, nohup, npm qui se détache) a son propre
-      // groupe et survivait à la session (L83). L'arbre est suivi pendant toute la session ; la marque rattrape ce
+      // groupe et survit à la session. L'arbre est suivi pendant toute la session ; la marque rattrape ce
       // qui a quitté l'arbre entre deux relevés.
       const tree = new TreeTracker(pid);
       opts.onSpawn?.(pid);

@@ -1,4 +1,4 @@
-// L767 : le dossier des runs (../.cadence-run) gardait tout : 51 dossiers de captures et 174 fichiers d'état le 17-11. `cadence run --purger` retire les
+// Le dossier des runs (../.cadence-run) garde tout sinon (51 dossiers de captures et 174 fichiers d'état relevés). `cadence run --purger` retire les
 // fichiers d'un run fini depuis plus de N jours (`run.purgeAfterDays` de cadence.yaml, 14 par défaut) : état, verrou, captures, question, réglages, et son
 // journal --fond quand plus aucun run gardé ne le cite. `--dry-run` liste sans rien retirer. Seuls les runs intégrés par cadence run ou clos par --clore
 // sont candidats, et seulement quand leur worktree n'existe plus et qu'aucun processus ne tient leur verrou : un run en cours, en attente (question), en
@@ -61,7 +61,7 @@ export function purger(racine: string, dossier: string, o: { dryRun: boolean; ou
     if (!raison) candidats.push({ e, fichiers: annexes(e) });
     else if (raison !== 'pas fini' && raison !== 'récent') o.out(`gardé ${e.id} : ${raison}`);
   }
-  // Un journal --fond est retiré avec le dernier run qui le cite (depuis L773, un journal par run, fond-<id>.log ; un journal d'avant, nommé à la seconde, a pu servir à deux runs).
+  // Un journal --fond part avec le dernier run qui le cite (un par run, fond-<id>.log ; un ancien, nommé à la seconde, a pu servir à deux runs).
   const purges = new Set(candidats.map((c) => c.e.fichier));
   const cites = new Set(tous.filter((x) => !purges.has(x.fichier)).map((x) => x.journal).filter(Boolean));
   for (const c of candidats) {

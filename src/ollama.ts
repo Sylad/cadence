@@ -1,7 +1,7 @@
-// L'appel /api/chat d'Ollama commun au classeur des causes et au sous-classeur (L575, sorti de corrections.ts).
+// L'appel /api/chat d'Ollama commun au classeur des causes et au sous-classeur.
 import { UNREACHABLE } from './corrections-echecs.js';
 
-/** Les options d'un appel Ollama ; `onFail` reçoit la raison de chaque réponse perdue (L575). */
+/** Les options d'un appel Ollama ; `onFail` reçoit la raison de chaque réponse perdue. */
 export interface OllamaOpts { url: string; model: string; fetch?: typeof fetch; onFail?: (reason: string) => void }
 
 /** Appel `/api/chat` d'Ollama (température 0, sortie contrainte par `format`) : le texte du message, null sur réponse refusée, illisible ou échec réseau (la raison va à `onFail`). Commun au classeur et au sous-classeur. */

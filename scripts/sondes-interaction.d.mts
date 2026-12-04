@@ -1,4 +1,4 @@
-// Déclaration de scripts/sondes-interaction.mjs (L778) pour les tests TypeScript.
+// Déclaration de scripts/sondes-interaction.mjs pour les tests TypeScript.
 export interface Options {
   seuil: number; max: number; parListe: number; attente: number; charge: number; repos: number; largeur: number; hauteur: number;
   url?: string; rendu?: 'gpu' | 'logiciel'; attendus?: string; route?: string; json?: string; captures?: string; sansBalayage?: boolean;

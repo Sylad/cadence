@@ -1,4 +1,4 @@
-// L927 : un run intégré libère son créneau et rien ne le reprenait (27-11 au pro : 3 créneaux sur 3 vides ~10 min ; 29-11 chez nous : 35 min sans run cadence).
+// Un run intégré libère son créneau et rien ne le reprend : sans relance, tous les créneaux peuvent rester vides des dizaines de minutes.
 // À la fin d'un run intégré, quand le dossier parent est celui d'un lead (son cadence.yaml) et que lead.chain n'y vaut pas off, le run écrit dans sa sortie
 // (le journal d'un run --fond) le prochain lot à lancer, tel que `cadence suivant` le dit : même ordre (priority:), mêmes créneaux, mêmes dépôts tenus.
 // Le run ne lance rien lui-même : un lancement automatique changerait la dépense (quota hebdo, plafond de créneaux) et partirait sans le brief du lead.

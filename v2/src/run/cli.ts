@@ -13,10 +13,10 @@ import { causeListe, identite, veiller } from '../trace.js';
 import { noteBloquee, SEUIL_INACTIF_MIN } from '../inactif.js';
 import { ligneCreneau, type Suivant } from './creneau.js';
 import { noteAttente } from '../../../scripts/attente-fin-run.mjs';
-import { detacher, lireReponse, reprendreAuFond, type Reponse } from '../../../scripts/reponse-fond.mjs'; // L1058
-import { lignesListePerime } from '../../../scripts/environnement-run.mjs'; // revue L1057 r1 (m4)
+import { detacher, lireReponse, reprendreAuFond, type Reponse } from '../../../scripts/reponse-fond.mjs';
+import { lignesListePerime } from '../../../scripts/environnement-run.mjs';
 
-/** D-15 : ce que --liste dit d'un run en quota (L952 : une lecture rejetée dit sa raison) ; D-18 : une reprise seule seulement si un processus vivant attend, sinon l'attente est arrêtée. */
+/** Ce que --liste dit d'un run en quota (une lecture rejetée dit sa raison) ; reprise seule si un processus vivant attend, sinon attente arrêtée. */
 const quotaListe = (e: Etat, q: Quota, l = nomLimite(q.limite), p = q.reprise ? occupantRun(e.fichier) : null) => (!q.reprise ? (q.raison ? `${l}, ${q.raison} : reprendre : cadence run --reponse ${e.id} "reprends"` : `${l}, heure de reprise illisible : cadence run --reponse`)
   : p ? `${l}, reprise seule après ${heureLocale(q.reprise)} (processus ${p.pid} en attente)` : `${l}, attente arrêtée (aucun processus n'attend ; reprise prévue ${heureLocale(q.reprise)}) : reprendre : cadence run --reponse ${e.id} "reprends"`);
 
@@ -48,22 +48,22 @@ export const AIDE_RUN = `  cadence run "<demande>" [--piece chemin]… [--lot L1
   --fond : le run se détache (il survit à la session qui l'a lancé), son journal est dans ../.cadence-run/ ; L711 : pid, pgid, sid, ppid, cgroup du run et chaque signal reçu
   L709 : ses sessions claude ne gardent aucun lien avec la session Claude Code lanceuse (pid, socket, auth par l'hôte) ; l'id de session est dans l'état dès le lancement`;
 
-/** L927 : un run intégré dit le créneau qu'il libère et le prochain lot à y lancer (creneau.ts) ; tout autre état rend 1. */
+/** Un run intégré dit le créneau qu'il libère et le prochain lot à y lancer (creneau.ts) ; tout autre état rend 1. */
 function finRun(e: Etat, out: (l: string) => void, suivant?: Suivant): number {
   if (e.etat !== 'integre') return 1;
   try { const l = ligneCreneau(e.repo, { suivant }); if (l) out(l); } catch (x) { out(`créneau libre (L927) : prochain tirable non calculé (${(x as Error).message})`); }
   return 0;
 }
 
-/** `cadence run --reponse <id> "<texte>" [--fond]` ; une reprise --fond rend la main aussitôt (L1058) et reprend dans le journal du run. */
+/** `cadence run --reponse <id> "<texte>" [--fond]` ; une reprise --fond rend la main aussitôt et reprend dans le journal du run. */
 function cmdReponse(rep: Reponse, io: Io, suivant?: Suivant): number {
   if (!rep.id || !rep.texte) { io.err('usage : cadence run --reponse <id> "<texte>" [--fond]'); return 2; }
   if (rep.fond) { const f = fichierRun(io.cwd, rep.id), r = reprendreAuFond(io.cwd, rep, f, occupantRun(f)?.pid); (r.code ? io.err : io.out)(r.ligne); return r.code; }
-  if (io.env.CADENCE_RUN_JOURNAL) io.out(identite()); // L711 : comme au lancement d'un run --fond
+  if (io.env.CADENCE_RUN_JOURNAL) io.out(identite()); // comme au lancement d'un run --fond
   return finRun(repondreRun(rep.id, io.cwd, rep.texte, { out: io.out }), io.out, suivant);
 }
 
-/** `exec` : l'exécuteur de la session, pour les tests (claude par défaut) ; `suivant` : la lecture du prochain lot (L927, `cadence suivant` par défaut). */
+/** `exec` : l'exécuteur de la session, pour les tests (claude par défaut) ; `suivant` : la lecture du prochain lot (`cadence suivant` par défaut). */
 export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Suivant): Promise<number> {
   const out = io.out;
   try {
@@ -78,28 +78,28 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
         const notes = [e.etat === 'quota' && e.quota ? quotaListe(e, e.quota) : '', e.rapport_tour ? origineRapport(e) : '',
           vu === 'en-cours' ? noteBloquee(e, occupantRun(e.fichier)?.pid, { seuilMin, env: io.env }) : '',
           e.nouveautes?.manquante ? `Nouveautés manquante (lot visible ${e.lot})` : '',
-          noteAttente(e)].filter(Boolean); // L794, L982
+          noteAttente(e)].filter(Boolean);
         out(`${e.id}  ${l.etat}${interrompu ? ` (reprendre : cadence run --reponse ${e.id} "reprends")` : ''}  ${e.demande.split('\n')[0].slice(0, 80)}`
           + `${notes.map((n) => `  · ${n}`).join('')}${interrompu ? causeListe(e.journal) : ''}`);
-        lignesListePerime(e).forEach((x) => out(x)); // revue L1057 r1 (m4) : la cause et la commande d'un refus pour l'environnement
+        lignesListePerime(e).forEach((x) => out(x)); // la cause et la commande d'un refus pour l'environnement
         if (l.absents) out(`    commits absents de la cible : ${l.absents} — ${e.cible} ; clore en archivant son travail : cadence run --clore ${e.id}`);
       }
       if (!etats.length) out('aucun run'); return 0;
     }
-    if (a[0] === '--clore') { // L745 (issue #62) ; 5e passe : plus de --force, --clore archive avant de retirer
+    if (a[0] === '--clore') { // issue #62 : pas de --force, --clore archive le travail avant de retirer le run
       if (!a[1] || a.length > 2) { io.err('usage : cadence run --clore <id>'); return 2; }
       const f = fichierRun(io.cwd, a[1]);
       if (!existsSync(f)) { io.err(`cadence run : run inconnu : ${a[1]} (${f})`); return 1; }
       return clore(JSON.parse(readFileSync(f, 'utf8')) as Etat, out);
     }
-    if (a[0] === '--purger') { // L767
+    if (a[0] === '--purger') {
       if (a.length > 2 || (a[1] && a[1] !== '--dry-run')) { io.err('usage : cadence run --purger [--dry-run]'); return 2; }
       const racine = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: io.cwd, encoding: 'utf8' }).trim();
       return purger(racine, join(dirname(racine), '.cadence-run'), { dryRun: a[1] === '--dry-run', out });
     }
     if (a[0] === '--archives') { for (const l of archives(io.cwd)) out(l); return 0; }
-    if (a[0] === '--veilleur') return veiller(['run', ...a.slice(1)], io.env, io.cwd, out); // L711 : le parent d'un run --fond, lancé par --fond seul
-    const rep = lireReponse(a); // L1058 : --fond, avant ou après --reponse, détache la reprise ; il ne va jamais dans le texte de la réponse
+    if (a[0] === '--veilleur') return veiller(['run', ...a.slice(1)], io.env, io.cwd, out); // le parent d'un run --fond, lancé par --fond seul
+    const rep = lireReponse(a); // --fond, avant ou après --reponse, détache la reprise ; il ne va jamais dans le texte de la réponse
     if (rep) return cmdReponse(rep, io, suivant);
     const pieces: string[] = [], mots: string[] = [], registres: string[] = []; let taille: string | undefined, lot: string | undefined, choix: string | undefined, sansPorte = false, complet = false;
     for (let i = 0; i < a.length; i++) {
@@ -109,22 +109,22 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
       else if (a[i] === '--complet') complet = true;
       else if (a[i] === '--lot') lot = a[++i];
       else if (a[i] === '--demande-humaine') registres.push('humaine');
-      else if (a[i] === '--registre') registres.push(/^D-\d+$/.test(a[++i] ?? '') ? a[i] : ''); // L701 : une seule des deux, et un id D-<n>
+      else if (a[i] === '--registre') registres.push(/^D-\d+$/.test(a[++i] ?? '') ? a[i] : ''); // une seule des deux, et un id D-<n>
       else if (a[i] === '--modele') choix = a[++i] ?? '';
       else if (a[i] !== '--fond') mots.push(a[i]);
     }
     const inconnue = mots.find((m) => m.startsWith('-')); // une option mal tapée, ou une demande qui commence par « - », ne part pas en session
     if (inconnue) { io.err(`cadence run : option inconnue : ${inconnue}\nusage :\n${AIDE_RUN}`); return 2; }
     if (!mots.length || pieces.some((p) => !p) || (lot !== undefined && !lot) || registres.length > 1 || registres.includes('') || (taille && !['retouche', 'fonction'].includes(taille))) { io.err(`usage :\n${AIDE_RUN}`); return 2; }
-    let modele: string; // L699 : l'option l'emporte sur la variable ; une valeur inconnue est refusée ici, avant le worktree et avant --fond
+    let modele: string; // l'option l'emporte sur la variable ; une valeur inconnue est refusée ici, avant le worktree et avant --fond
     try { modele = modeleRun(choix, io.env.CADENCE_RUN_MODELE); } catch (e) { io.err((e as Error).message); return 2; }
-    piecesDuRun(execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: io.cwd, encoding: 'utf8' }).trim(), pieces); // L1042 : levée avant --fond (code 1), sinon un run --fond ne le dirait que dans son journal
-    if (a.includes('--fond')) { // relancé détaché, sans --fond : vécu au pro le 10-11, une session de lot morte avec celle qui l'avait lancée
-      const id = nouvelIdRun(), journal = detacher(io.cwd, a.filter((x) => x !== '--fond'), id, 'wx'); // L711 : un veilleur lance le run ; L773 : le journal porte l'id du run
+    piecesDuRun(execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: io.cwd, encoding: 'utf8' }).trim(), pieces); // levée avant --fond (code 1), sinon un run --fond ne le dirait que dans son journal
+    if (a.includes('--fond')) { // relancé détaché, sans --fond : sinon la session du lot meurt avec celle qui l'a lancée
+      const id = nouvelIdRun(), journal = detacher(io.cwd, a.filter((x) => x !== '--fond'), id, 'wx'); // un veilleur lance le run ; le journal porte l'id du run
       out(`cadence run ${id} lancé en arrière-plan ; journal : ${journal} ; état : cadence run --liste`);
       return 0;
     }
-    if (io.env.CADENCE_RUN_JOURNAL) out(identite()); // L711 : au lancement d'un run --fond, de quoi savoir au prochain arrêt inexpliqué où il vivait
+    if (io.env.CADENCE_RUN_JOURNAL) out(identite()); // au lancement d'un run --fond, de quoi savoir au prochain arrêt inexpliqué où il vivait
     const modeleRaison = choix !== undefined ? '--modele' : io.env.CADENCE_RUN_MODELE ? 'CADENCE_RUN_MODELE' : undefined;
     return finRun(executerRun({ id: io.env.CADENCE_RUN_JOURNAL ? io.env.CADENCE_RUN_ID || undefined : undefined, repo: io.cwd, demande: mots.join(' '), pieces, taille, complet, lot, registre: registres[0], modele: modeleRaison ? modele : undefined, modeleRaison, exec, out, sansPorte, journal: io.env.CADENCE_RUN_JOURNAL || undefined }), out, suivant);
   } catch (e) { io.err(String((e as Error).message ?? e)); return 1; }

@@ -1,10 +1,10 @@
-// L837 : un run ne laisse aucun processus vivant après sa fin (vécu le 24-11 : `astro preview --port 4391` d'un run, encore là 26 min après la fin).
+// Un run ne laisse aucun processus vivant après sa fin (un `astro preview` lancé par une session survivait au run).
 // Le groupe de processus du run est l'ensemble des processus qui portent sa marque, la variable MARQUE=<id du run>, posée dans l'environnement du run pendant
 // qu'il joue : la session, la porte, et tout ce qu'elles lancent en héritent. Un groupe POSIX (pgid) ne suffit pas : l'enveloppe de la session la met déjà dans
 // son propre groupe (setsid, ./bench/bras.ts) et tue ce groupe au retour, et un serveur lancé en arrière-plan par la session (outil Bash d'arrière-plan,
 // setsid, nohup) en sort ; l'environnement, lui, suit setsid et le double fork. Le run lui-même et ses ancêtres (le veilleur d'un run --fond, le lanceur) ne
 // sont jamais visés, ni un processus d'un autre run (une autre marque), ni un démon partagé que le run a démarré (DEMONS_PARTAGES), ni ce qui en descend.
-// L'environnement se lit dans /proc ; sans /proc (macOS, le compte pro), par `ps` (revue L837, M1), comme findMarked de src/proc.ts.
+// L'environnement se lit dans /proc ; sans /proc (macOS), par `ps`, comme findMarked de src/proc.ts.
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 
@@ -26,7 +26,7 @@ export interface Source { proc?: string; ps?: (avecEnv: boolean) => string }
 interface Ligne { ppid: number; etat: string; nom: string; commande: string; marque: boolean }
 
 /**
- * Démons partagés (revue L837, M2, repris de SHARED_DAEMONS de src/proc.ts) : lancés à la demande par la première session qui en a besoin, ils portent sa
+ * Démons partagés (repris de SHARED_DAEMONS de src/proc.ts) : lancés à la demande par la première session qui en a besoin, ils portent sa
  * marque et la passent aux panneaux et clients venus d'ailleurs ; tuer le serveur tmux qu'une session a démarré tuerait les panneaux que le lead y ouvre
  * ensuite. Épargnés quand ils portent la marque, avec tout ce qui en descend.
  */
@@ -176,7 +176,7 @@ function garder(e: AvecGroupe, a: Arret): void {
 
 /**
  * Une session du run et sa suite : ce qu'un run tué a laissé (sa session, ses serveurs) est arrêté avant, puis tout est joué sous la marque du run. Au départ,
- * rien n'est dit quand rien ne restait, ni quand le système ne permet aucun contrôle (revue L837, M1) : la fin du run le dira, une fois.
+ * rien n'est dit quand rien ne restait, ni quand le système ne permet aucun contrôle : la fin du run le dira, une fois.
  */
 export function dansGroupe<T>(e: AvecGroupe, out: (l: string) => void, corps: () => T, src: Source = {}): T {
   const a = arreterProcessusDuRun(e.id, src);

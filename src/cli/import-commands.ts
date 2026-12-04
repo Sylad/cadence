@@ -1,4 +1,4 @@
-// raf import (L472, M10) : un plan tenu dans un autre format (cadence.yaml : plan.lots, fields, statuses, estimates) vers le natif, et le chemin inverse.
+// raf import : un plan tenu dans un autre format (cadence.yaml : plan.lots, fields, statuses, estimates) vers le natif, et le chemin inverse.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { Document, parseDocument } from 'yaml';

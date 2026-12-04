@@ -1,6 +1,6 @@
-// Revue L931 (M4) : le verrou du passage du banc, lu par v2 (bench, qui le pose) et par src (`cadence suivant`, qui saute un dépôt de cadence
-// pendant un banc, règle D-3). Une seule lecture du format « pid date boot » et de la racine : une copie dans src aurait cessé de voir le banc
-// au premier changement côté v2 (L901 le déplace). JavaScript sans dépendance, comme scripts/arbre-non-commite.mjs ; déclaration : verrou-banc.d.mts.
+// Le verrou du passage du banc, lu par v2 (bench, qui le pose) et par src (`cadence suivant`, qui saute un dépôt de cadence
+// pendant un banc). Une seule lecture du format « pid date boot » et de la racine : une copie dans src cesserait de voir le banc
+// au premier changement côté v2. JavaScript sans dépendance, comme scripts/arbre-non-commite.mjs ; déclaration : verrou-banc.d.mts.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 

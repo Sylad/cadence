@@ -1,4 +1,4 @@
-// Les cas du golden master (L1032) et leur dépôt-fixture : lus par scripts/golden-master.mjs. Ajouter un cas, puis --enregistrer et relire test/golden/.
+// Les cas du golden master et leur dépôt-fixture : lus par scripts/golden-master.mjs. Ajouter un cas, puis --enregistrer et relire test/golden/.
 // Chaque cas joue `outil args` dans une copie neuve de la fixture (`dans: 'dossier'` : depuis le dossier parent du projet, celui de lead tour) ;
 // `avant(dir)` modifie la copie et son résultat est commité comme base du cas, pour qu'il ne reste au diff que ce que la commande écrit.
 import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';

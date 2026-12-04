@@ -1,6 +1,6 @@
-// L745 (issue #62) : un run fini sans intégration (conflit, porte rouge…) que le lead a intégré à la main restait « conflit » dans cadence run --liste.
-// 5e passe, changement de conception (quatre revues, quatre façons de perdre du travail tant que --clore supprimait sur une preuve d'intégration) : --liste ne
-// fait que montrer, --clore ne retire rien qu'il n'ait d'abord archivé sous refs/cadence/archive/. Plus de patch-id, de reconnaissance par le contenu ni de --force.
+// Issue #62 : un run fini sans intégration (conflit, porte rouge…) que le lead a intégré à la main ne doit pas rester « conflit » dans cadence run --liste.
+// Supprimer sur une preuve d'intégration perd du travail de bien des façons : --liste ne fait que montrer, --clore ne retire rien qu'il n'ait d'abord archivé
+// sous refs/cadence/archive/. Plus de patch-id, de reconnaissance par le contenu ni de --force.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { etatVu, occupantRun, oublierReglages, sauver, type Etat } from './run.js';
@@ -8,7 +8,7 @@ import { arreterEtDire } from '../processus.js';
 import { listePlafond } from '../../../scripts/plafond-escalade.mjs';
 import { listePerimeAuLancement } from '../../../scripts/environnement-run.mjs';
 
-/** Un run qui vit ou se reprend (--reponse) n'est ni « intégré à la main » ni clos, sauf sans processus vivant et sa tête déjà sur la cible (L767). */
+/** Un run qui vit ou se reprend (--reponse) n'est ni « intégré à la main » ni clos, sauf sans processus vivant et sa tête déjà sur la cible. */
 const REPRENABLES = ['en-cours', 'interrompu', 'attente', 'quota'];
 export const ARCHIVES = 'refs/cadence/archive/';
 export interface Tete { ref: string; sha: string }
@@ -83,11 +83,11 @@ export function etatListe(e: Etat): { etat: string; absents?: string } {
     const quand = `clos le ${e.clos.date.slice(0, 10)}`, etait = `était ${e.etat}${e.clos.restes?.length ? ` ; ${e.clos.restes.join(' ; ')}` : ''}`;
     return { etat: e.clos.integre ?? !e.clos.force ? `integre a la main (${e.cible} = ${e.clos.cible.slice(0, 7)}), ${quand} (${etait})` : `${quand} sans intégration, travail archivé : cadence run --archives (${etait})` };
   }
-  const plafond = listePlafond(e) ?? listePerimeAuLancement(e); // L971 : rendu au plafond dès son lancement ; L1057 : refusé pour son environnement ; ni branche ni worktree
+  const plafond = listePlafond(e) ?? listePerimeAuLancement(e); // rendu au plafond dès son lancement, ou refusé pour son environnement : ni branche ni worktree
   if (plafond) return { etat: plafond };
   const vu = etatVu(e);
   if (vu === 'integre' || vu === 'en-cours') return { etat: vu };
-  if (REPRENABLES.includes(vu)) { // L767 : intégré à la main pendant qu'il attendait (interrompu, question, quota) : sans processus vivant, --clore le clôt
+  if (REPRENABLES.includes(vu)) { // intégré à la main pendant qu'il attendait (interrompu, question, quota) : sans processus vivant, --clore le clôt
     const i = occupantRun(e.fichier) ? undefined : integration(e);
     return { etat: i?.integre ? `${vu}, sa tête est sur ${e.cible} (${i.cible.slice(0, 7)}) : intégré à la main ? worktree et branche : cadence run --clore ${e.id}` : vu };
   }
@@ -103,9 +103,9 @@ export function clore(e: Etat, out: (l: string) => void): number {
   const vu = etatVu(e);
   if (vu === 'integre') return refus('intégré par cadence run, son worktree et sa branche sont déjà retirés');
   const p = occupantRun(e.fichier);
-  // L767 : un run qui se reprend se clôt seulement quand aucun processus ne le tient et que sa tête est déjà sur la cible (intégré à la main)
+  // Un run qui se reprend se clôt seulement quand aucun processus ne le tient et que sa tête est déjà sur la cible (intégré à la main)
   if (p || (REPRENABLES.includes(vu) && !integration(e).integre)) return refus(`le run est ${vu}${p ? ` (processus ${p.pid})` : ''} : il se reprend (cadence run --reponse ${e.id} "…") ou s'attend, il ne se clôt pas`);
-  arreterEtDire(e.id, out); // L837 : un run tué peut laisser sa session ou un serveur ; aucun processus ne tient le run
+  arreterEtDire(e.id, out); // un run tué peut laisser sa session ou un serveur ; aucun processus ne tient le run
   let wt: ReturnType<typeof worktreeConnu>, tetes: Tete[];
   try {
     wt = worktreeConnu(e); tetes = tetesDuRun(e, wt);
@@ -120,7 +120,7 @@ export function clore(e: Etat, out: (l: string) => void): number {
   if (!existsSync(e.worktree)) oublierReglages(e.worktree);
   const etat = JSON.parse(readFileSync(e.fichier, 'utf8')) as Etat;
   etat.clos = { date: new Date().toISOString(), cible: i.cible, tete: tetes[0]?.sha ?? '', integre: i.integre, archives: tetes.map((t) => t.ref), ...(restes.length ? { restes } : {}) };
-  sauver({ ...etat, fichier: e.fichier }); // écriture atomique (L807 : un lecteur concurrent ne lit jamais un état vide)
+  sauver({ ...etat, fichier: e.fichier }); // écriture atomique : un lecteur concurrent ne lit jamais un état vide
   out(`cadence run ${e.id} : clos — ${i.integre ? `sa tête est sur ${e.cible} (${i.cible.slice(0, 7)})` : `non intégré, commits absents de la cible : ${i.absents}`} ; `
     + `archives : ${tetes.map((t) => `${t.ref} (${t.sha.slice(0, 7)})`).join(', ') || 'aucune, aucune tête connue'} ; ${restes.join(' ; ') || 'worktree et branche retirés'} ; `
     + 'les retrouver : cadence run --archives');

@@ -6,7 +6,7 @@ interface MigrateConfig {
   keep: string[];
 }
 
-/** Clé `migrate:` de cadence.yaml (L284) : `migrate.keep`. */
+/** Clé `migrate:` de cadence.yaml : `migrate.keep`. */
 export function readMigrateConfig(file: string): MigrateConfig {
   const none: MigrateConfig = { keep: [] };
   const m = readYamlKey(file, 'migrate');

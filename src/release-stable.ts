@@ -1,4 +1,4 @@
-// Le canal « stable » (L972, avis du compte pro, D-30 du 30-11 : 22 versions du 10 au 29-11) : `latest` garde une version par jour,
+// Le canal « stable » (un utilisateur a relevé 22 versions en vingt jours) : `latest` garde une version par jour,
 // le dist-tag npm `stable` n'avance qu'une fois par semaine, après le banc du samedi ; un correctif bloquant l'avance à part, avec sa raison.
 // Chaque avance est un tag git annoté `stable/v<x.y.z>` (hors du motif `v*` du workflow de publication) : sa date compte la semaine,
 // son message garde la raison. La commande ne pose ni le tag ni le dist-tag : elle vérifie la règle et imprime les étapes du lead.
@@ -17,7 +17,7 @@ interface StableStep { version: string; day: Day; at: number; tag: string }
 
 /**
  * Les avances de `stable` connues du dépôt, la plus récente en premier : `stable/v<x.y.z>` pour le premier passage d'une version,
- * `stable/v<x.y.z>-retour<n>` pour son n-ième (retour après incident, revue r1). L'ordre suit l'heure du tag, la version départage.
+ * `stable/v<x.y.z>-retour<n>` pour son n-ième (retour après incident). L'ordre suit l'heure du tag, la version départage.
  */
 function stableSteps(root: string): StableStep[] {
   const lines = git(root, ['for-each-ref', 'refs/tags/stable/', '--format=%(refname:short) %(creatordate:short) %(creatordate:unix)']).split('\n');
@@ -53,7 +53,7 @@ function weeklyRefusal(version: string, last: StableStep | undefined, today: Day
 
 /**
  * La version demandée et la raison, vérifiées ; lève sur une forme invalide, une raison vide, une version sans tag, la stable en cours,
- * ou, sans raison, une version déjà passée sur stable (avec raison : le retour à une ancienne stable après incident, revue r1).
+ * ou, sans raison, une version déjà passée sur stable (avec raison : le retour à une ancienne stable après incident).
  */
 function stableRequest(rest: string[], reason: string | undefined, root: string, steps: StableStep[]): { version: string; why: string | undefined } {
   const version = rest[1];

@@ -5,7 +5,7 @@ import type { Ref } from '../plan.js';
 import { admettreFiche, type Acquittement, type Amendement } from './fiche-amendee.js';
 import { PLAN_ACTIONS } from '../plan-commit.js';
 
-// Acceptation d'un lot (L173, spec etape-spec S5) : le fichier acceptation.json d'un lot et le verrou de ses tests rouges.
+// Acceptation d'un lot (spec etape-spec S5) : le fichier acceptation.json d'un lot et le verrou de ses tests rouges.
 //
 // acceptation.json (`<spec.dir>/<écran>/acceptation-<lot>.json`, un fichier par lot : deux lots sur un même écran ne se partagent pas le verrou) : { lot, fiche, fichiers[], vert, empreintes? }.
 // La session accept écrit lot, fiche, fichiers et `vert: false` ; une fois ses contrôles passés, le PROGRAMME scelle le fichier (empreinte
@@ -19,13 +19,19 @@ export interface Acceptation {
   fiche: string;
   fichiers: string[];
   vert: boolean;
-  /** Acceptation de bout en bout (navigateur, build requis, L203) : même à `vert: true` elle reste hors du lanceur ordinaire et de la CI unitaire ; la suite e2e la lance après le build. */
+  /**
+   * Acceptation de bout en bout (navigateur, build requis) : même à `vert: true` elle reste hors du lanceur ordinaire et de la CI unitaire ; la suite
+   * e2e la lance après le build.
+   */
   e2e?: boolean;
   /** Empreinte git (blob) de chaque fichier de tests, posée par le programme au scellé. */
   empreintes?: Record<string, string>;
-  /** Ids des règles de la fiche dont le lot doit les tests (L552) ; lue telle quelle (`reglesDuLotPourBrief` ignore une valeur qui n'est pas une liste non vide d'ids). Comptée dans le verrou comme toute clé autre que `vert`. */
+  /**
+   * Ids des règles de la fiche dont le lot doit les tests ; lue telle quelle (`reglesDuLotPourBrief` ignore une valeur qui n'est pas une liste non
+   * vide d'ids). Comptée dans le verrou comme toute clé autre que `vert`.
+   */
   regles?: unknown;
-  /** Journal des rescellés d'un seul test (`cadence spec reseal`, L200) : le test, la raison donnée par le lead, la date et les deux empreintes. */
+  /** Journal des rescellés d'un seul test (`cadence spec reseal`) : le test, la raison donnée par le lead, la date et les deux empreintes. */
   resceaux?: { test: string; raison: string; date: string; avant: string; apres: string; porteur?: string; ficheAmendee?: string; amendements?: Amendement[] }[];
 }
 
@@ -105,7 +111,7 @@ export function redSha(repo: string, path: string): string | null {
   return null;
 }
 
-/** Chemin (relatif au dépôt) de l'`acceptation.json` du lot sous `dir`, ou null. Avec `fiche` (L570), seule une acceptation qui vise cette fiche compte. */
+/** Chemin (relatif au dépôt) de l'`acceptation.json` du lot sous `dir`, ou null. Avec `fiche`, seule une acceptation qui vise cette fiche compte. */
 export function findAcceptation(repo: string, dir: string, lot: string, fiche?: string): string | null {
   for (const path of listAcceptations(repo, dir).sort()) {
     try {
@@ -119,13 +125,14 @@ export function findAcceptation(repo: string, dir: string, lot: string, fiche?: 
 }
 
 /**
- * Rescelle un ou plusieurs tests (L200, L546, `cadence spec reseal`, le lead — jamais une session) : le test d'un lot en cours contredit sa fiche et le verrou total
+ * Rescelle un ou plusieurs tests (`cadence spec reseal`, le lead — jamais une session) : le test d'un lot en cours contredit sa fiche et le verrou total
  * ne laisse aucun chemin de correction. Seules les empreintes des tests nommés sont refaites, tout ou rien (les autres fichiers listés restent inchangés), la raison et les deux
  * empreintes vont dans `resceaux`. Le commit (test + acceptation) est à faire : il devient le commit rouge.
- * La fiche est celle du commit rouge, ou (L217) une fiche amendée par des commits qui citent tous le lot (`refsOf` : `plan.refs`, lu comme `citedRefs` ;
- * lot livré : le lot, son `porteur` ou, L229 et L713, un lot fini ou abandonné selon `au.etats`, statut au plan de chaque lot — `admettreFiche`) et commitée : l'entrée porte alors
+ * La fiche est celle du commit rouge, ou une fiche amendée par des commits qui citent tous le lot (`refsOf` : `plan.refs`, lu comme `citedRefs` ;
+ * lot livré : le lot, son `porteur` ou un lot fini ou abandonné selon `au.etats`, statut au plan de chaque lot — `admettreFiche`) et commitée :
+ * l'entrée porte alors
  * `ficheAmendee`, le sha court du dernier commit qui l'a touchée, et `amendements`, chaque commit admis pour son seul lot fini ou abandonné (sha, lot, état, raison)
- * ou parce qu'il est acquitté (`au.acquittes` : `plan.acknowledged`, L729 ; sha, état `acquitté`, raison de l'acquittement).
+ * ou parce qu'il est acquitté (`au.acquittes` : `plan.acknowledged` ; sha, état `acquitté`, raison de l'acquittement).
  */
 export function resealAcceptation(repo: string, path: string, test: string | string[], reason: string, today: string, porteur?: string, refsOf: (text: string) => Ref[] = () => [], au: { etats?: Record<string, string>; acquittes?: Acquittement[] } = {}): { resceles: { test: string; avant: string; apres: string }[]; lot: string; ficheAmendee?: string; amendements: Amendement[] } {
   const file = join(repo, path);
@@ -197,9 +204,10 @@ export function runAcceptation(repo: string, json: string, accept: string | stri
 }
 
 /**
- * `cadence spec green` (L366) : la commande d'acceptation vient de passer au vert sur les tests tels qu'ils sont. Ceux qu'un lot mené à la main a mis au point
+ * `cadence spec green` : la commande d'acceptation vient de passer au vert sur les tests tels qu'ils sont. Ceux qu'un lot mené à la main a mis au point
  * après le commit rouge ont une empreinte scellée périmée : le verrou les signalerait encore à chaque lot suivant. Chaque empreinte différente est refaite et
- * journalisée dans `resceaux` (comme `spec reseal`, sans fiche amendée) ; le commit qui pose `vert: true` devient ainsi le commit rouge. Un test SANS empreinte (lot clos avant le scellement, L526)
+ * journalisée dans `resceaux` (comme `spec reseal`, sans fiche amendée) ; le commit qui pose `vert: true` devient ainsi le commit rouge. Un test SANS
+ * empreinte (lot clos avant le scellement)
  * n'a rien de périmé : il est scellé (empreinte posée, sans entrée de journal). Rend les tests rescellés (`refaits`) et ceux qui viennent d'être scellés (`scelles`).
  * L'appelant s'est assuré que les tests listés sont commités (l'empreinte rescellée est celle de l'arbre de travail) ; un test absent est refusé.
  */
@@ -229,12 +237,15 @@ export function resealForGreen(repo: string, path: string, today: string): { ref
   return { refaits, scelles };
 }
 
-/** Les fichiers listés qui n'ont pas d'empreinte scellée (L526 : lot clos à `vert: true` avant le scellement, ou scellé en partie). */
+/** Les fichiers listés qui n'ont pas d'empreinte scellée (lot clos à `vert: true` avant le scellement, ou scellé en partie). */
 export function sansEmpreinte(a: Acceptation): string[] {
   return a.fichiers.map((f) => posix.normalize(f)).filter((f) => !a.empreintes?.[f]);
 }
 
-/** Ce que `cadence spec green` fait d'une acceptation (L526) : rien si elle est verte et scellée ; sinon rejouer, puis poser `vert: true` (rouge) ou seulement les empreintes (verte, clos avant le scellement). */
+/**
+ * Ce que `cadence spec green` fait d'une acceptation : rien si elle est verte et scellée ; sinon rejouer, puis poser `vert: true` (rouge) ou
+ * seulement les empreintes (verte, clos avant le scellement).
+ */
 export function modeSpecGreen(a: Acceptation): { deja: boolean; action: string; reste: string; fait: string } {
   const sansSceau = a.vert && sansEmpreinte(a).length > 0;
   return { deja: a.vert && !sansSceau, action: sansSceau ? PLAN_ACTIONS.specGreenScelle : PLAN_ACTIONS.specGreen, reste: sansSceau ? 'reste sans empreintes' : 'reste à vert: false', fait: sansSceau ? 'empreintes posées' : 'vert: true' };
@@ -253,7 +264,7 @@ export function isAcceptList(accept: string | string[] | undefined): accept is s
   return Array.isArray(accept);
 }
 
-/** Commandes de `porte.accept` : une chaîne ou une liste (L189), toujours rendue en liste. */
+/** Commandes de `porte.accept` : une chaîne ou une liste, toujours rendue en liste. */
 export function acceptCommands(accept: string | string[] | undefined): string[] {
   return accept === undefined ? [] : isAcceptList(accept) ? accept : [accept];
 }

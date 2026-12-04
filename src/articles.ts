@@ -81,7 +81,7 @@ interface ArticleResult {
 }
 
 /**
- * Après une livraison verte (L144) : pour chaque article déclaré, ouvre dans ce dépôt le lot « Article <projet> à rafraîchir »
+ * Après une livraison verte : pour chaque article déclaré, ouvre dans ce dépôt le lot « Article <projet> à rafraîchir »
  * — ou, s'il en est déjà un d'ouvert, y ajoute une note. La note cite les titres publics livrés et les sections à relire ;
  * le lot déclare le ou les dépôts voisins (`repos`, filtrés par le nom du projet : le dépôt de l'article est partagé entre projets).
  * Les entrées de même nom partagent un seul lot, qui déclare tous leurs dépôts.

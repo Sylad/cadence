@@ -1,4 +1,4 @@
-// L981 : la revue de code d'un lot tapée pendant que son cadence run tient la branche, avant qu'il s'intègre. Le code relu est sur la branche du run,
+// La revue de code d'un lot tapée pendant que son cadence run tient la branche, avant qu'il s'intègre. Le code relu est sur la branche du run,
 // pas encore sur main : la revue fige le dernier commit du lot sur cette branche ; le rebase de l'intégration recopie les commits du lot sous d'autres sha,
 // que la revue couvre chacun tant que son diff est le même (`git patch-id`, comme `git cherry`).
 import { spawnSync } from 'node:child_process';

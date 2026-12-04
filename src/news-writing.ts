@@ -5,12 +5,12 @@ import { RafError } from './plan.js';
 import { isObject, readYamlFile } from './yaml-keys.js';
 
 /**
- * Les signaux d'écriture courte (L803, scripts/ecriture.mjs) des entrées Nouveautés, pour `raf news check` : seulement quand cadence.yaml déclare
+ * Les signaux d'écriture courte (scripts/ecriture.mjs) des entrées Nouveautés, pour `raf news check` : seulement quand cadence.yaml déclare
  * la clé `ecriture:` (le projet l'adopte), et seulement pour les entrées datées de `ecriture.depuis` ou après (l'existant n'est pas rouvert).
  * Des avertissements : ils ne comptent pas dans les écarts et ne bloquent rien — le contrôle signale, l'auteur réécrit.
  */
 function writingWarnings(configFile: string, dir: string, entries: Entry[]): string[] {
-  // déclarée = active, même vide (`ecriture:` sans valeur, ou toutes ses sous-clés en commentaire) : les réglages par défaut (L810)
+  // déclarée = active, même vide (`ecriture:` sans valeur, ou toutes ses sous-clés en commentaire) : les réglages par défaut
   const doc = readYamlFile(configFile);
   if (!isObject(doc) || !('ecriture' in doc)) return [];
   let r;

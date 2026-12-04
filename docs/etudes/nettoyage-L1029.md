@@ -569,3 +569,30 @@ Correspondance des noms (`git mv`, contenu inchangé hors renvois) :
 | `orchestrate-worktree-plan-writes.test.ts` | `worktree-plan-jamais-ecrit.test.ts` |
 | `orchestrate-worktree-plan.test.ts` | `revue-reporte-et-raf-done.test.ts` |
 | `docs-sans-orchestrate-l856.test.ts` | `docs-retrait-vagues-l856.test.ts` |
+
+## 10. Fait par le sous-lot e (L1036)
+
+Le 04-12, depuis `5e100ece`, en une passe sur `src/`, `v2/src` et `scripts/` (277 fichiers, 272 touchés). Règle :
+garder le pourquoi (contrainte, piège, décision, chiffre mesuré qui justifie une valeur), retirer le récit (lot, demande
+D-n, revue r1/M1, date, « vécu le … », « avant on faisait »). Un récit qu'une page de `docs/` raconte déjà devient un
+renvoi vers elle. Aucune leçon n'a manqué d'une étude ou d'une mesure : rien n'est ajouté en §5, chaque leçon reste dans
+son commentaire, dite comme une raison.
+
+| Mesure | Avant | Après |
+|---|---|---|
+| lignes de commentaire citant un lot (`L[0-9]+`) ou une date : `src/` / `v2/src` / `scripts/` | 1 025 / 581 / 301 | 53 / 7 / 14 |
+| lignes de commentaire de plus de 160 colonnes : `src/` / `v2/src` / `scripts/` | 521 / 114 / 127 | 291 / 48 / 92 |
+| lignes des fichiers : `src/` / `v2/src` / `scripts/` | 27 881 / 6 109 / 11 623 | 28 158 / 6 108 / 11 649 |
+
+Comptage : lignes des commentaires relevés par l'analyseur de TypeScript (`#` pour les deux `.sh`), date au sens
+`AAAA-MM`, `JJ-MM` ou « 12 novembre ». **Les 74 restantes** sont des exemples de format (`L3/t1`, `feat(L1,L2): …`,
+`2026-02-30`, « L217 done le 24-10 ») et des chemins de mesures datées (`docs/mesures/socle-run-2026-11-28.md`).
+**Plus de 160 colonnes** : les lignes de code qui portent un commentaire en fin de ligne restent longues, le code les
+rend longues ; `v2/src` garde ses JSDoc sur une ligne quand les recouper ferait passer le budget de
+`v2/test/budget.test.ts`. `src/` gagne 277 lignes, les blocs recoupés.
+
+**Preuve qu'aucun code ne change** : chaque fichier réimprimé sans commentaires par l'imprimeur de TypeScript
+(`removeComments`), avant et après : identique pour tous, sauf `src/plan-commit.ts`, où la regex `OLD_FIELD_GROUP`
+est désormais construite depuis `OLD_FIELD` (mineur de la revue L1035 : le mot « vague » n'y est plus écrit deux fois ;
+même source de regex, vérifiée). `npx tsc --noEmit`, `node scripts/qualite.mjs --contre main`, `npx vitest run` (golden
+master compris) et la suite de `v2/` sont verts.

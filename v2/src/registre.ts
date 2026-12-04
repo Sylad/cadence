@@ -1,10 +1,10 @@
-// Registre des demandes de cadence run (L701) : .cadence/demandes/D-<n>.json ne garde que les demandes de l'humain. Sans option, le run est une consigne du
-// lead (brief de correction, relevé d'erreurs : D-8 à D-17 inscrites à tort les 10 et 11-11) : rien n'y entre, et la session qui y écrit quand même (son
+// Registre des demandes de cadence run : .cadence/demandes/D-<n>.json ne garde que les demandes de l'humain. Sans option, le run est une consigne du
+// lead (brief de correction, relevé d'erreurs, qui n'ont pas leur place au registre) : rien n'y entre, et la session qui y écrit quand même (son
 // CLAUDE.md global le lui demande) est reprise comme sur une porte rouge. --demande-humaine inscrit la demande, --registre D-n rattache le run à une entrée.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { remettreEtats, type RunRegistre } from '../../scripts/registre-etats.mjs'; // L787 : la remise vit hors de v2/src (budget R29)
+import { remettreEtats, type RunRegistre } from '../../scripts/registre-etats.mjs'; // la remise vit hors de v2/src (budget R29)
 
 export const DOSSIER = join('.cadence', 'demandes');
 type Entree = { id: string; texte: string; date?: string; etat: string; lots?: string[]; runs?: string[]; [k: string]: unknown };
@@ -32,8 +32,8 @@ export function preparerRegistre(wt: string, choix: string | undefined, a: { dem
 const lister = (d: string) => (existsSync(d) ? readdirSync(d).filter((f) => /^D-\d+\.json$/.test(f)) : []);
 
 /** Le brief complet (v2d) fait inscrire la demande par la session : sans option, ces lignes sont retirées ; avec --registre D-n, celle qui fait créer
- *  une entrée (le texte est une consigne du lead qui sert D-n : revue L701-r1), la lecture et la relecture du registre restant. */
-/** L787 : la relecture du registre gardée ne fait plus passer une demande à « livrée » (le brief du banc, lui, reste tel quel). */
+ *  une entrée (le texte est une consigne du lead qui sert D-n), la lecture et la relecture du registre restant. */
+/** La relecture du registre gardée ne fait plus passer une demande à « livrée » (le brief du banc, lui, reste tel quel). */
 export const briefRegistre = (choix: string | undefined) => (brief: string) => brief.split('\n')
   .filter((l) => choix === 'humaine' || !(choix ? /^- Crée une entrée pour CHAQUE/ : /^- (Registre des demandes|Crée une entrée pour CHAQUE|Avant de commiter, relis le registre)/).test(l))
   .map((l) => l.replace(/et passe-la à « livrée » avec sa preuve \((.*?)\)\. Une demande qui ne s'applique pas encore reste « ouverte »\./, RELECTURE)).join('\n');
@@ -41,7 +41,7 @@ const RELECTURE = 'et ajoute à son entrée une précision datée qui dit ce que
   + '(ni « livrée », ni « vérifiée », ni « abandonnée ») : c\'est le geste du lead après la livraison, et cadence run remet un état changé par la session.';
 
 /** Sans option, les fichiers du registre que la session a changés depuis `depuis` (la branche de départ après rebase) : rien n'y entre. Avec --registre
- *  D-n, les entrées neuves autres que D-n (un état changé est remis par remettreEtats, L787). */
+ *  D-n, les entrées neuves autres que D-n (un état changé est remis par remettreEtats). */
 export function registreTouche(wt: string, choix: string | undefined, depuis: string): string | null {
   if (choix === 'humaine') return null;
   const diff = (...o: string[]) => execFileSync('git', ['diff', '--name-only', ...o, depuis, 'HEAD', '--', DOSSIER], { cwd: wt, encoding: 'utf8' }).trim().split('\n').filter(Boolean);
@@ -55,7 +55,7 @@ export function registreTouche(wt: string, choix: string | undefined, depuis: st
     + `de Sylvain : rends ces fichiers tels qu'ils sont sur ${depuis.slice(0, 7)} (git checkout ${depuis.slice(0, 7)} -- ${DOSSIER}, les fichiers neufs supprimés)` : null;
 }
 
-/** Avant chaque porte du run : le registre refusé (registreTouche), sinon les états changés par la session remis (L787). */
+/** Avant chaque porte du run : le registre refusé (registreTouche), sinon les états changés par la session remis. */
 export const registreAIntegrer = (e: RunRegistre, depuis: string, out: (l: string) => void): string | null =>
   registreTouche(e.worktree, e.registre, depuis) ?? remettreEtats(e, depuis, out);
 export const lignesEtatsRemis = (e: { etats_remis?: string[] }): string[] => e.etats_remis ?? [];

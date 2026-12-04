@@ -26,14 +26,14 @@ export interface LocalDeps {
   gate: () => Promise<number>;
   out: (line: string) => void;
   err: (line: string) => void;
-  /** L948 : met le `raf start <lot>` en attente quand le dépôt est tenu ; rend la ligne qui le dit, null quand le plan s'écrit tout de suite. */
+  /** Met le `raf start <lot>` en attente quand le dépôt est tenu ; rend la ligne qui le dit, null quand le plan s'écrit tout de suite. */
   deferStart?: (lot: string) => string | null;
 }
 
 const lockFile = (repo: string): string => join(sharedStateDir(repo), REPO_LOCK);
 
 /**
- * Le refus qu'un verrou tenu oppose : une tâche locale est nommée comme telle, avec sa sortie. Seule une tâche locale pose encore ce verrou (L853) ;
+ * Le refus qu'un verrou tenu oppose : une tâche locale est nommée comme telle, avec sa sortie. Seule une tâche locale pose encore ce verrou ;
  * un autre porteur (verrou d'une version antérieure) est nommé par ce qu'il écrit.
  */
 export function heldRefusal(repo: string, held: OLock): string {
@@ -44,7 +44,7 @@ export function heldRefusal(repo: string, held: OLock): string {
 
 /**
  * `cadence local start <lot>` : le lead va modifier lui-même ce dépôt pour un lot marqué `local`. Le dépôt est verrouillé (`deliver`, `raf move`,
- * `spec reseal` et `spec green` y sont refusés, L853) et le lot passe à `doing`. Le verrou est DÉCLARÉ (`until`) : le shell qui lance la commande meurt à la fin de l'appel de l'outil
+ * `spec reseal` et `spec green` y sont refusés) et le lot passe à `doing`. Le verrou est DÉCLARÉ (`until`) : le shell qui lance la commande meurt à la fin de l'appel de l'outil
  * Bash et la session du lead (Claude desktop) n'a pas de nom de processus stable — aucun processus ne le porte, il tient jusqu'à `local done` ou `local abort`, et au TTL échu il se
  * signale (⚠) au lieu de tomber. Refus (`RafError`, rien n'est verrouillé ni écrit ; si l'écriture du plan échoue, le verrou pris est relâché) : lot inconnu, non marqué local, déjà
  * fini, un autre porteur ou une autre tâche locale qui tient le dépôt, un autre lot du dépôt en cours.
@@ -64,7 +64,7 @@ export function startLocal(repo: string, plan: Plan, lotId: string, d: Pick<Loca
   if (!taken.ok) throw new RafError(`${heldRefusal(repo, taken.held)} — attendre sa fin`);
   if (lot.status !== 'todo') return null;
   try {
-    // L948 : sur une branche tenue (porte, ou run qui touche le plan), le passage à doing va dans le plan en attente, comme raf start.
+    // Sur une branche tenue (porte, ou run qui touche le plan), le passage à doing va dans le plan en attente, comme raf start.
     const deferred = d.deferStart?.(lotId) ?? null;
     if (deferred) return deferred;
     plan.setStatus(lotId, 'doing', d.today);

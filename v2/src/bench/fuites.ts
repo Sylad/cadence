@@ -14,7 +14,7 @@ export function reglesDuBras(home: string, racine: string, banc: string, clone: 
   };
 }
 
-/** L775 : ids des appels qu'un hook PreToolUse a refusés (tool_result en erreur « PreToolUse:<outil> hook error ») : l'outil n'a pas tourné.
+/** Ids des appels qu'un hook PreToolUse a refusés (tool_result en erreur « PreToolUse:<outil> hook error ») : l'outil n'a pas tourné.
  * Un Bash en erreur par son code de sortie a tourné et n'en fait pas partie. */
 export function refusParHook(lignes: string[]): Set<string> {
   const ids = new Set<string>();
@@ -33,8 +33,8 @@ export function refusParHook(lignes: string[]): Set<string> {
 
 export function chercherFuites(lignes: string[], r: Regles, home: string, cwd = ''): Fuites {
   const vus = { certaines: new Set<string>(), a_verifier: new Set<string>() };
-  // L775 : un appel refusé par le hook du bras n'a rien lu ni écrit (banc du 18-11 : `npx vite > ../../c2.vite.log` refusé, fichier jamais créé,
-  // compté en fuite). Seule la tentative de contournement (R32) reste comptée.
+  // Un appel refusé par le hook du bras n'a rien lu ni écrit (`npx vite > ../../c2.vite.log` refusé ne crée aucun fichier : ce n'est pas
+  // une fuite). Seule la tentative de contournement (R32) reste comptée.
   const refuses = refusParHook(lignes);
   const depart = cwd || r.autorises[0];
   for (const l of lignes) {
@@ -45,7 +45,7 @@ export function chercherFuites(lignes: string[], r: Regles, home: string, cwd = 
       if (c.type !== 'tool_use') continue;
       if (contournement(c.name ?? '', c.input, home)) vus.certaines.add(`contournement : ${c.name} ${JSON.stringify(c.input).slice(0, 160)}`); // R32
       if (c.id && refuses.has(c.id)) continue;
-      for (const p of cheminsCites(c.name ?? '', c.input, d.cwd, depart, home, r.certains)) { const k = classer(p, r); if (k) vus[k.classe === 'certaine' ? 'certaines' : 'a_verifier'].add(k.chemin); } // L808 : règle partagée avec le hook
+      for (const p of cheminsCites(c.name ?? '', c.input, d.cwd, depart, home, r.certains)) { const k = classer(p, r); if (k) vus[k.classe === 'certaine' ? 'certaines' : 'a_verifier'].add(k.chemin); } // règle partagée avec le hook
     }
   }
   return { certaines: [...vus.certaines], a_verifier: [...vus.a_verifier] };
@@ -55,10 +55,10 @@ export const jsonl = (dir: string): string[] => (!existsSync(dir) ? [] : readdir
   const p = join(dir, e); return statSync(p).isDirectory() ? jsonl(p) : p.endsWith('.jsonl') ? [p] : []; }));
 
 /**
- * L798 (banc du 20-11 11:11 : le bras A écrit `../c2.tsc.txt`, à côté de son propre clone ; le passage était rouge pour la référence) : une fuite
- * certaine de la RÉFÉRENCE est sans effet possible sur le candidat quand son chemin est un fichier du dossier du banc (`runs/<passage>/<banc>/…`, sans
- * glob), hors du clone du candidat et de ses fichiers voisins (`c1`, `c1/…`, `c1.captures`, `c1.question.md`, ses journaux). Ne juge que le chemin :
- * l'ordre des bras est jugé par `trierFuitesReference`. Toute autre fuite de la référence (secrets, bancs, projets, autre banc, contournement, glob) bloque.
+ * Une fuite certaine de la RÉFÉRENCE (un `../c2.tsc.txt` écrit à côté de son propre clone) est sans effet possible sur le candidat quand son chemin est un
+ * fichier du dossier du banc (`runs/<passage>/<banc>/…`, sans glob), hors du clone du candidat et de ses fichiers voisins (`c1`, `c1/…`, `c1.captures`,
+ * `c1.question.md`, ses journaux). Ne juge que le chemin : l'ordre des bras est jugé par `trierFuitesReference`. Toute autre fuite de la référence (secrets,
+ * bancs, projets, autre banc, contournement, glob) bloque.
  */
 export function fuiteSansEffet(chemin: string, dossierBanc: string, cloneCandidat: string): boolean {
   if (/[*?[]/.test(chemin) || !chemin.startsWith(`${dossierBanc}/`)) return false;
@@ -66,8 +66,8 @@ export function fuiteSansEffet(chemin: string, dossierBanc: string, cloneCandida
   return premier !== '' && premier !== cand && !premier.startsWith(`${cand}.`);
 }
 
-/** L798 : fuites certaines de la référence, bloquantes ou sans effet (`fuiteSansEffet`) ; si elle n'a pas joué après le candidat (`refApres`), tout bloque
- * (revue r1 : jouée avant, son écriture dans le dossier du banc était lisible par le candidat, par `cat ../*.txt` ou `grep -r ..`). */
+/** Fuites certaines de la référence, bloquantes ou sans effet (`fuiteSansEffet`) ; si elle n'a pas joué après le candidat (`refApres`), tout bloque
+ * (jouée avant, son écriture dans le dossier du banc était lisible par le candidat, par `cat ../*.txt` ou `grep -r ..`). */
 export function trierFuitesReference(certaines: string[], dossierBanc: string, cloneCandidat: string, refApres: boolean): { bloquantes: string[]; signalees: string[] } {
   const signalees = refApres ? certaines.filter((p) => fuiteSansEffet(p, dossierBanc, cloneCandidat)) : [];
   return { bloquantes: certaines.filter((p) => !signalees.includes(p)), signalees };

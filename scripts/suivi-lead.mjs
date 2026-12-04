@@ -1,4 +1,4 @@
-// Mesure de L996 : les appels de suivi du lead par heure, avant et après le panneau des machines de cadence-hud (`/hud machines`).
+// Mesure (docs/cadence-hud.md) : les appels de suivi du lead par heure, avant et après le panneau des machines de cadence-hud (`/hud machines`).
 // Le lead suit les runs des autres machines à la main : `banc-mini-blue.sh recup|etat|attendre`, `cadence run --liste` (souvent par ssh), `tail` d'un journal.
 // Ce script les compte dans les transcripts Claude Code de la session du lead (fichiers `.jsonl` d'un dossier de ~/.claude/projects/), appels des
 // sous-agents exclus (`isSidechain`), sur une plage d'heures ; la plage donnée fait le dénominateur, sinon l'écart entre le premier et le dernier message vu.

@@ -1,6 +1,6 @@
-// L812 : CADENCE_TEST_WORKERS d'une porte locale (cadence run, cadence verify --gate) d'après la charge de la machine, pas seulement ses cœurs.
-// Vécu : le 23-11, run L808 rendu 2 fois porte rouge, Big-Blue (32 cœurs) à une charge de 65 à 79 avec 5 runs ; la suite à cœurs ÷ 2 = 16 workers
-// sur une machine déjà 2,5 fois pleine : des tests dépassaient leur délai, verts rejoués seuls (97/97).
+// CADENCE_TEST_WORKERS d'une porte locale (cadence run, cadence verify --gate) d'après la charge de la machine, pas seulement ses cœurs :
+// sur 32 cœurs à une charge de 65 à 79 (5 runs), la suite à cœurs ÷ 2 = 16 workers tournait sur une machine déjà 2,5 fois pleine,
+// des tests dépassaient leur délai et la porte sortait rouge, verts rejoués seuls.
 // JavaScript sans dépendance, comme scripts/verdicts-porte.mjs : src et v2 l'importent hors de leur rootDir.
 import { availableParallelism, loadavg } from 'node:os';
 
@@ -8,7 +8,7 @@ import { availableParallelism, loadavg } from 'node:os';
 const SESSIONS_DEFAUT = 2;
 /**
  * Le plancher est cette part de la part pleine : sous une machine saturée, la suite garde un peu de parallélisme (1 worker la ferait durer des heures).
- * L812/t1 : c'est aussi le facteur maximal du délai d'une porte (`delaiSelonWorkers`) : à un quart des workers, la suite a jusqu'à quatre fois le temps.
+ * C'est aussi le facteur maximal du délai d'une porte (`delaiSelonWorkers`) : à un quart des workers, la suite a jusqu'à quatre fois le temps.
  */
 const PART_PLANCHER = 4;
 
@@ -17,8 +17,8 @@ export const entierPositif = (v) => (/^\d+$/.test(String(v ?? '').trim()) && Num
 const nb = (x) => (Math.round(x * 10) / 10).toLocaleString('fr-FR');
 
 /**
- * La part de la machine d'une session (L350) : cœurs ÷ plafond de sessions, arrondi vers le bas, jamais moins de 1 (cœurs inconnus ou plafond absurde compris).
- * L812/t1 : le seul calcul de cette part, repris par src/porte/workers.ts (porte déportée) et scripts/rejeu-rouges.mjs (rejeu seul des rouges).
+ * La part de la machine d'une session : cœurs ÷ plafond de sessions, arrondi vers le bas, jamais moins de 1 (cœurs inconnus ou plafond absurde compris).
+ * Le seul calcul de cette part, repris par src/porte/workers.ts (porte déportée) et scripts/rejeu-rouges.mjs (rejeu seul des rouges).
  */
 export function partDeLaMachine(coeurs, sessions) {
   const c = Number.isFinite(coeurs) && coeurs > 0 ? coeurs : 0;
@@ -32,7 +32,7 @@ export const sessionsDe = (env) => entierPositif(env?.CADENCE_MAX_SESSIONS) ?? S
 /**
  * Les workers de test d'une porte et pourquoi. `env` : CADENCE_TEST_WORKERS (entier positif : le réglage de l'humain l'emporte) et CADENCE_MAX_SESSIONS ;
  * `coeurs` ; `charge` : load average à 1 min.
- * Part pleine = cœurs ÷ plafond de sessions (L350, au moins 1). Cœurs libres = cœurs − charge, arrondi vers le bas. Workers = cœurs libres, bornés entre
+ * Part pleine = cœurs ÷ plafond de sessions (au moins 1). Cœurs libres = cœurs − charge, arrondi vers le bas. Workers = cœurs libres, bornés entre
  * le plancher (part pleine ÷ 4, arrondi vers le haut) et la part pleine. Une charge illisible (négative, non finie) compte comme nulle : la part pleine.
  * `part` est rendue aussi : le délai de la porte en dépend (`delaiSelonWorkers`).
  * @returns {{ workers: number, part: number, raison: string }}
@@ -53,9 +53,9 @@ export function workersSelonCharge({ env = {}, coeurs, charge }) {
 }
 
 /**
- * L812/t1 (revue, Majeur 1) : le délai d'une commande de la porte jouée à `w.workers` workers. `ms` (PORTE_MS, GATE_TIMEOUT_MS : 30 min) vaut pour la part
+ * Le délai d'une commande de la porte jouée à `w.workers` workers. `ms` (PORTE_MS, GATE_TIMEOUT_MS : 30 min) vaut pour la part
  * pleine ; à moins de workers, la suite dure plus longtemps : le délai est multiplié par part ÷ workers, entre 1 et 4 (`PART_PLANCHER`). Au plancher, la suite
- * a donc autant de temps-worker qu'à la part pleine. Vécu (docs/etudes/2026-11-25-temps-lot-prod-et-tests.md) : 1 998 s à 4 workers sous charge 72-76,
+ * a donc autant de temps-worker qu'à la part pleine. Mesuré (docs/etudes/2026-11-25-temps-lot-prod-et-tests.md) : 1 998 s à 4 workers sous charge 72-76,
  * au-delà des 30 min d'une porte.
  */
 export function delaiSelonWorkers(ms, w) {
@@ -76,14 +76,14 @@ const FACTEUR_CHARGE_MAX = 4;
 
 /**
  * Délai d'un test dérivé de la charge de la machine : `ms` (mesuré sur une machine libre) multiplié par charge ÷ cœurs, entre 1 et 4 ; `charge` par défaut la
- * plus haute des load average à 1 et 5 min, lue à l'appel (au chargement de vitest.config.ts ou à la collecte d'un fichier). Le 23-11, à 65-79 pour 32 cœurs,
- * L563 R13 dépassait 30 s et mise-en-service L330 120 s dans la porte, verts rejoués seuls.
+ * plus haute des load average à 1 et 5 min, lue à l'appel (au chargement de vitest.config.ts ou à la collecte d'un fichier). À 65-79 pour 32 cœurs,
+ * des tests dépassaient leur délai de 30 s ou de 120 s dans la porte, verts rejoués seuls.
  */
 export function delaiSousCharge(ms, charge = Math.max(loadavg()[0] ?? 0, loadavg()[1] ?? 0), coeurs = availableParallelism()) {
   const facteur = coeurs > 0 && Number.isFinite(charge) ? charge / coeurs : 1;
   return Math.round(ms * Math.min(FACTEUR_CHARGE_MAX, Math.max(1, facteur)));
 }
 
-/** La ligne que la porte écrit avant ses commandes : le nombre choisi et pourquoi ; avec `ms`, le délai de chaque commande (L812/t1). */
+/** La ligne que la porte écrit avant ses commandes : le nombre choisi et pourquoi ; avec `ms`, le délai de chaque commande. */
 export const ligneWorkers = (qui, w, ms) =>
   `${qui} : CADENCE_TEST_WORKERS=${w.workers} — ${w.raison}${ms ? ` ; délai de chaque commande ${nb(ms / 60_000)} min` : ''} (L812)`;

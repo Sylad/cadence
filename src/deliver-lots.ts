@@ -17,7 +17,7 @@ import type { DeliveredCtx } from './deliver.js';
  * la livraison : le plan a été lu avant que le script du projet ne ferme lui-même les lots qu'il livre.
  */
 /**
- * Les lots qu'une livraison peut nommer. Plan en lecture seule : ceux en cours au départ ; et, avec `ctx.planAt` (`deliver --constat`, L765),
+ * Les lots qu'une livraison peut nommer. Plan en lecture seule : ceux en cours au départ ; et, avec `ctx.planAt` (`deliver --constat`),
  * ceux qui l'étaient déjà dans le plan du sha livré : un constat vise souvent un sha antérieur à la tête, où un lot démarré APRÈS lui est en
  * cours sans avoir aucun commit dessous — un commit d'avant qui le nomme en passant (« suite en Q-COUPE0 ») ne le livre pas.
  */
@@ -36,7 +36,7 @@ export function deliveredIds(ctx: DeliveredCtx, prev: string | null, sha: string
   if (!ctx.plan || !prev || prev === sha || !isAncestor(ctx.root, prev, sha)) return [];
   const known = knownLots(ctx, ctx.plan, sha);
   const ids = new Set<string>();
-  // --block (L469) : seuls les commits qui touchent un chemin du bloc comptent, dans la plage de CETTE livraison seulement.
+  // --block : seuls les commits qui touchent un chemin du bloc comptent, dans la plage de CETTE livraison seulement.
   const paths = ctx.block === undefined ? undefined : ctx.config?.blocks?.[ctx.block];
   for (const c of readCommits(ctx.root, { range: `${prev}..${sha}` })) {
     if (isPlanOnly(c.sha, ctx.plan, ctx.root)) continue; // entretien du plan : ne livre rien, même s'il cite des lots
@@ -56,7 +56,7 @@ export function deliveredLots(ctx: DeliveredCtx, ids: string[], prev: string | n
 }
 
 /**
- * Le plan tel qu'il était à un sha (L765) : son fichier à ce commit, chargé par `load` (les réglages du projet, format d'un plan en
+ * Le plan tel qu'il était à un sha : son fichier à ce commit, chargé par `load` (les réglages du projet, format d'un plan en
  * lecture seule compris) ; null quand le fichier n'existait pas à ce commit ou ne s'y lit pas.
  */
 export function planAtSha(root: string, planPath: string, load: (path: string) => Plan): (sha: string) => Plan | null {

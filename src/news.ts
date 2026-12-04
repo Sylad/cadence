@@ -171,7 +171,7 @@ function hypothesisLines(body: string): string[] | null {
 }
 
 /**
- * `hypotheses` : par lot, les règles `hypothese` de sa fiche (L174, `ficheHypotheses`). L'entrée d'un lot qui en a doit se terminer
+ * `hypotheses` : par lot, les règles `hypothese` de sa fiche (`ficheHypotheses`). L'entrée d'un lot qui en a doit se terminer
  * par une section `## Hypothèses` avec une ligne `- Rn — …` par règle.
  */
 export function newsIssues(lots: Lot[], entries: Entry[], dir: string, hypotheses: Map<string, string[]> = new Map()): NewsIssue[] {

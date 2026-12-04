@@ -5,7 +5,7 @@ import { linkCommits } from './link.js';
 import { latestVersionTag } from './git.js';
 import type { Plan } from './plan.js';
 
-/** Les lots clos (`done`) dont le travail est postérieur au dernier tag de version (L571) : en service, mais pas publiés. */
+/** Les lots clos (`done`) dont le travail est postérieur au dernier tag de version : en service, mais pas publiés. */
 export interface Unpublished {
   /** Le dernier tag `v<x.y.z>` atteignable depuis HEAD. */
   tag: string;

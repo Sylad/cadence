@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Mise en service (L195) : le `raf` et le `cadence` du PATH vivent dans une copie séparée du dépôt de travail
+// Mise en service : le `raf` et le `cadence` du PATH vivent dans une copie séparée du dépôt de travail
 // (un worktree git détaché, construit là), mise à jour par le lead après revue, jamais par une session de vague.
 //   node scripts/mise-en-service.mjs <sha | v<x.y.z>> [--root dossier] [--bin-dir dossier] [--repo dépôt] [--mod-dir dossier]
 // <root>/releases/<sha12> : un worktree détaché par version mise en service ; <root>/service : lien vers la version en cours ;
 // <bin-dir>/raf et <bin-dir>/cadence : liens vers <root>/service/bin/*.js.
-// <mod-dir> (défaut ~/.claude/mods/cadence-hud) : copie locale du mod cadence-hud, recopiée depuis plugins/cadence-hud de la version (L419).
+// <mod-dir> (défaut ~/.claude/mods/cadence-hud) : copie locale du mod cadence-hud, recopiée depuis plugins/cadence-hud de la version.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
@@ -57,7 +57,7 @@ function mettreAJourMod({ dir, modDir, syncMod }) {
 
 /**
  * Statut des lots du plan du dépôt, tel que HEAD le porte (plan: de cadence.yaml, sinon .cadence/raf.yaml, sinon docs/plan/raf.yaml hérité),
- * archive comprise : la même lecture fusionnée que `Plan.lots()` (L396) — les lots de `<dossier du plan>/archive/<année>.yaml` sont des lots du plan.
+ * archive comprise : la même lecture fusionnée que `Plan.lots()` — les lots de `<dossier du plan>/archive/<année>.yaml` sont des lots du plan.
  */
 function planStatuses(repo) {
   let planFile = '.cadence/raf.yaml';
@@ -159,7 +159,7 @@ function npmGitHead(name, version) {
 }
 
 /**
- * L984 : `<rev>` est-il le tag d'une version PUBLIÉE ? Un tag `v<x.y.z>` du dépôt dont le package.json porte <x.y.z> et qui pointe
+ * `<rev>` est-il le tag d'une version PUBLIÉE ? Un tag `v<x.y.z>` du dépôt dont le package.json porte <x.y.z> et qui pointe
  * EXACTEMENT le commit publié : le sha du tag égale le gitHead que le registre npm donne pour `<nom>@<x.y.z>` (`gitHeadPublie(name, version)`,
  * injectable, rend `{ gitHead }` ou `{ raison }`). Un tag annoté ne prouve rien (les releases posent un tag léger), un tag déplacé sur un autre
  * commit non plus. Rend null (pas un tag de version), `{ version, ref, proof }` (publiée) ou `{ version, ref, refus }` (tag de version sans
@@ -188,7 +188,8 @@ export function versionPubliee(repo, rev, gitHeadPublie = npmGitHead) {
   return { version: m[1], ref, refus: raison || ecart };
 }
 
-/** Les gardes d'entrée : un ancêtre de HEAD, et la porte des lots sauf pour le tag d'une version publiée (L984). Rend le sha, la version publiée ou null, et `refus` quand un tag de version n'a pas eu l'exception. */
+/** Les gardes d'entrée : un ancêtre de HEAD, et la porte des lots sauf pour le tag d'une version publiée. Rend le sha, la version publiée ou null, et `refus`
+ * quand un tag de version n'a pas eu l'exception. */
 function porte(repo, rev, root, gitHeadPublie) {
   const tag = versionPubliee(repo, rev, gitHeadPublie);
   const sha = checkAccepted(repo, tag ? tag.ref : rev);
@@ -214,9 +215,10 @@ function replaceLink(target, link) {
 
 /**
  * Construit <sha> dans <root>/releases/<sha12> puis bascule <root>/service et les liens du bin-dir.
- * Un tag `v<x.y.z>` qui pointe le commit publié (voir `versionPubliee`) passe sans la porte des lots (L984) ; tout autre rev la passe.
- * Met aussi à jour la copie locale du mod cadence-hud (`modDir`, L419). `install(dir)` (défaut : npm ci sans scripts puis tsc) est injectable pour les tests, comme `syncMod(source, modDir)`, `inUse(releases)` (copies à ne pas
- * retirer) et `launchDirs` (dossiers de lancement dont on lit les vagues non terminées, voir `copiesDesVaguesNonFinies`).
+ * Un tag `v<x.y.z>` qui pointe le commit publié (voir `versionPubliee`) passe sans la porte des lots ; tout autre rev la passe.
+ * Met aussi à jour la copie locale du mod cadence-hud (`modDir`). `install(dir)` (défaut : npm ci sans scripts puis tsc) est injectable pour les tests, comme
+ * `syncMod(source, modDir)`, `inUse(releases)` (copies à ne pas retirer) et `launchDirs` (dossiers de lancement dont on lit les vagues non terminées, voir
+ * `copiesDesVaguesNonFinies`).
  */
 export function mettreEnService({ repo, rev, root = defaultRoot(), binDir = defaultBinDir(), install = installAndBuild, inUse = copiesUtilisees, launchDirs = lanceursConnus(repo), modDir = defaultModDir(), syncMod = rsyncMod, gitHeadPublie = npmGitHead }) {
   const { sha, published, refus } = porte(repo, rev, root, gitHeadPublie);

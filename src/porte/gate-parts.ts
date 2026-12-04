@@ -1,7 +1,9 @@
-// Porte de tests déclarée en parties (L512) : `porte.test: [{ dir, run, replay? }]`. Le 31-10, la porte composée de warhammer (`backend && frontend`) refusait `testReplay`,
-// donc ni le rejeu seul (L354) ni le délai trop juste et le rouge au départ (L510) : quatre corrections et une escalade pour des faux rouges (L61). Décision de Sylvain du 01-11 :
-// cadence lance chaque partie séparément, dans son dossier, et attribue chaque rouge à la partie qui l'a imprimé ; une partie sans `replay` garde ses rouges comptés ; la forme chaîne reste telle quelle.
-// Ce module ne change que le lieu du lancement et l'attribution des noms : les règles de verdict (deux rejeux, fichier vu dans la sortie, délai trop juste) restent celles de workers.ts.
+// Porte de tests déclarée en parties : `porte.test: [{ dir, run, replay? }]`. Une porte composée en chaîne (`backend && frontend`) refuse `testReplay`,
+// donc ni rejeu seul, ni délai trop juste, ni rouge au départ : ses rouges instables coûtent des corrections pour rien.
+// cadence lance donc chaque partie séparément, dans son dossier, et attribue chaque rouge à la partie qui l'a imprimé ; une partie sans `replay`
+// garde ses rouges comptés ; la forme chaîne reste telle quelle.
+// Ce module ne change que le lieu du lancement et l'attribution des noms : les règles de verdict (deux rejeux, fichier vu dans la sortie, délai trop juste)
+// restent celles de workers.ts.
 
 import { failedTests, hasUnnamedFailure } from './baseline.js';
 import { isComposedGate, replayRed, type TightTest } from './workers.js';
@@ -35,14 +37,16 @@ export interface GateRan {
 
 const isParts = (t: GateTest | undefined): t is GatePart[] => Array.isArray(t);
 
-/** Lecture de `porte.test` (contrat A1) : la chaîne telle quelle, ou la liste des parties validées ; `bad` fabrique l'erreur de cadence.yaml. Même lecture que la porte de `cadence run` (scripts/etapes-porte.mjs, L786). */
+/** Lecture de `porte.test` (contrat A1) : la chaîne telle quelle, ou la liste des parties validées ; `bad` fabrique l'erreur de cadence.yaml. Même lecture que
+ * la porte de `cadence run` (scripts/etapes-porte.mjs). */
 export function readGateTest(raw: unknown, bad: (what: string) => Error): GateTest {
   const r = lirePorteTest(raw);
   if (r.refus !== undefined) throw bad(r.refus);
   return r.porte;
 }
 
-/** `porte.testReplay` face à `porte.test` (L354, L512) : `{files}` exigé ; refusé avec une liste de parties (le rejeu se déclare par partie) et sur une porte composée en chaîne. */
+/** `porte.testReplay` face à `porte.test` : `{files}` exigé ; refusé avec une liste de parties (le rejeu se déclare par partie)
+ * et sur une porte composée en chaîne. */
 export function checkTestReplay(test: GateTest | undefined, replay: string | undefined, bad: (what: string) => Error): void {
   if (!replay) return;
   if (!replay.includes('{files}')) throw bad('testReplay : la commande doit contenir {files} (remplacé par les fichiers des tests rouges)');
@@ -50,7 +54,8 @@ export function checkTestReplay(test: GateTest | undefined, replay: string | und
   if (test && isComposedGate(test)) throw bad('testReplay : refusé quand test est une porte composée (&&, ||, sous-shell) : le rejeu seul ne vaut que pour un lanceur unique');
 }
 
-/** `porte.testRelated` face à `porte.test` (L590) : `{files}` exigé ; refusé avec une liste de parties (les fichiers n'atteindraient qu'une partie) ; accepté avec une porte composée, la commande liée étant alors la seule jouée en ciblé. */
+/** `porte.testRelated` face à `porte.test` : `{files}` exigé ; refusé avec une liste de parties (les fichiers n'atteindraient qu'une partie) ; accepté avec une
+ * porte composée, la commande liée étant alors la seule jouée en ciblé. */
 export function checkTestRelated(test: GateTest | undefined, related: string | undefined, bad: (what: string) => Error): void {
   if (!related) return;
   if (!related.includes('{files}')) throw bad('testRelated : la commande doit contenir {files} (remplacé par les fichiers modifiés du lot)');
@@ -78,8 +83,9 @@ export async function runGate(run: Runner, test: GateTest): Promise<GateRan> {
 }
 
 /**
- * La porte a échoué pour autre chose qu'un test nommé : forme chaîne, `hasUnnamedFailure` (L354) ; parties, une partie rouge qui ne nomme aucun test (erreur de compilation, « can't cd to », lanceur
- * planté) ou dont la sortie porte un échec sans nom (seuil de couverture, fichier qui ne se charge pas). Rien n'est alors rejoué ni excusé : la porte reste rouge, quoi que le rejeu des autres parties dise (revue du 01-11, bloquant : jamais de faux vert).
+ * La porte a échoué pour autre chose qu'un test nommé : forme chaîne, `hasUnnamedFailure` ; parties, une partie rouge qui ne nomme aucun test
+ * (erreur de compilation, « can't cd to », lanceur planté) ou dont la sortie porte un échec sans nom (seuil de couverture, fichier qui ne se charge pas).
+ * Rien n'est alors rejoué ni excusé : la porte reste rouge, quoi que le rejeu des autres parties dise (jamais de faux vert).
  */
 export function gateUnnamed(ran: GateRan): boolean {
   if (!ran.parts) return hasUnnamedFailure(ran.output);
@@ -98,7 +104,8 @@ async function perPart<T>(parts: PartRan[], names: string[], judge: (p: PartRan,
   return out;
 }
 
-/** Un nom est excusé seulement si CHAQUE partie qui l'a imprimé rouge l'excuse (règle du lead du 01-11 : jamais de faux vert) ; un nom qu'aucune partie rouge n'a imprimé ne l'est pas. */
+/** Un nom est excusé seulement si CHAQUE partie qui l'a imprimé rouge l'excuse (jamais de faux vert) ;
+ * un nom qu'aucune partie rouge n'a imprimé ne l'est pas. */
 const everyPart = <T>(judged: { own: string[]; v: T | null }[], names: string[], ok: (v: T, n: string) => boolean): string[] =>
   [...new Set(names)].filter((n) => {
     const mine = judged.filter((j) => j.own.includes(n));
@@ -108,8 +115,9 @@ const everyPart = <T>(judged: { own: string[]; v: T | null }[], names: string[],
 type Replayed = { red: string[]; unstable: string[]; tight: TightTest[] };
 
 /**
- * Rejeu seul des rouges `names` (L354, L510) : forme chaîne, `replayRed` tel quel ; parties, chaque partie rouge rejoue dans son dossier, par son `replay`, les seuls noms qu'elle a imprimés (R4),
- * et un nom imprimé par plusieurs parties n'est instable que si toutes le voient vert (R5) ; le délai trop juste d'un instable est celui lu dans l'une d'elles.
+ * Rejeu seul des rouges `names` : forme chaîne, `replayRed` tel quel ; parties, chaque partie rouge rejoue dans son dossier, par son `replay`, les seuls noms
+ * qu'elle a imprimés (R4), et un nom imprimé par plusieurs parties n'est instable que si toutes le voient vert (R5) ; le délai trop juste d'un instable est
+ * celui lu dans l'une d'elles.
  */
 export async function replayGate(run: Runner, replay: string | undefined, names: string[], ran: GateRan): Promise<Replayed> {
   if (!ran.parts) return replayRed(run, replay!, names, ran.output);

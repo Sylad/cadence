@@ -263,7 +263,7 @@ export class TreeTracker {
     }
     for (const pid of stopped) signal(pid, 'SIGKILL');
     // Sans relevé (jamais, ou plus), les descendants sont inconnus : seule la commande racine est tuée. kill(-racine) vise
-    // son groupe, mais sh n'en mène aucun (la commande reste dans le groupe de cadence, L19) : sans effet, les descendants survivent.
+    // son groupe, mais sh n'en mène aucun (la commande reste dans le groupe de cadence) : sans effet, les descendants survivent.
     if (this.blind && !this.rootGone) {
       try {
         this.onBlindKill();

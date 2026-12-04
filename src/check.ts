@@ -15,7 +15,7 @@ export const short = (c: Commit) => `${c.sha.slice(0, 7)} ${c.subject}`;
 /** Titre d'un lot de revue UX planifiée : « Revue UX — <écran> ». */
 const UX_REVIEW_TITLE = /^revue ux\s+—/i;
 
-/** Ce que `check` doit savoir du plan pour ne pas conseiller une commande impossible (L321). */
+/** Ce que `check` doit savoir du plan pour ne pas conseiller une commande impossible. */
 interface PlanKind {
   /** Plan tenu par un autre outil : aucune commande raf ne peut le corriger. */
   readonly?: boolean;
@@ -23,7 +23,7 @@ interface PlanKind {
   hasVisibleField?: boolean;
 }
 
-/** Message de l'écart d'une revue UX sans `visible:` ; la correction dépend de qui tient le plan (L321). */
+/** Message de l'écart d'une revue UX sans `visible:` ; la correction dépend de qui tient le plan. */
 function uxReviewMessage(lot: Lot, plan: PlanKind): string {
   const head = `${lot.id} est une revue UX (« ${lot.title.slice(0, 60)} ») sans visible: — l'étape UX n'aurait pas lieu`;
   if (!plan.readonly) return `${head} : poser visible: true dans le plan (raf visible ${lot.id} on, ou raf add --visible pour un nouveau lot)`;
@@ -48,7 +48,7 @@ export function check(lots: Lot[], linked: Linked, today: Day, idleDays = 7, pla
       issues.push({ kind: 'todo-with-commits', message: `${lot.id} a ${commits.length} commit(s) mais est encore todo — raf start ${lot.id}` });
     }
     if (lot.status === 'doing' && !recurring) {
-      // Un lot parent travaille par ses sous-lots (champ parent:, L321) : leur dernier commit, ou leur démarrage s'ils sont en cours, compte comme le sien.
+      // Un lot parent travaille par ses sous-lots (champ parent:) : leur dernier commit, ou leur démarrage s'ils sont en cours, compte comme le sien.
       const own: (Day | undefined)[] = [commits[0]?.day ?? lot.started];
       for (const sub of lots) {
         if (sub.parent !== lot.id) continue;
@@ -65,7 +65,7 @@ export function check(lots: Lot[], linked: Linked, today: Day, idleDays = 7, pla
         issues.push({ kind: 'done-open-tasks', message: `${lot.id} terminé avec sous-tâche(s) ouverte(s) : ${open.map((t) => t.id).join(', ')}` });
       }
     }
-    // L271 : sans visible:, le lead ne demande aucune revue UX du lot et la revue de l'écran n'a pas lieu.
+    // Sans visible:, le lead ne demande aucune revue UX du lot et la revue de l'écran n'a pas lieu.
     if (isOpen(lot.status) && UX_REVIEW_TITLE.test(lot.title) && !lot.visible) {
       issues.push({ kind: 'ux-review-not-visible', message: uxReviewMessage(lot, plan) });
     }
@@ -80,7 +80,7 @@ export function check(lots: Lot[], linked: Linked, today: Day, idleDays = 7, pla
   return issues;
 }
 
-/** L1018 : un `apres:` qui nomme un lot absent n'est jamais passé, le lot ne serait jamais tiré. */
+/** Un `apres:` qui nomme un lot absent n'est jamais passé, le lot ne serait jamais tiré. */
 function apresIssues(lot: Lot, ids: Set<string>): Issue[] {
   const a = lot.apres;
   return a && 'lot' in a && !ids.has(a.lot) ? [{ kind: 'bad-dependency', message: `${lot.id} est à lancer après ${a.lot}, ni lot du plan ni date AAAA-MM-JJ` }] : [];

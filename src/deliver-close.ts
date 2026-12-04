@@ -29,7 +29,7 @@ function groups(root: string, work: string[], blocks: Blocks | undefined): Group
 }
 
 /**
- * La livraison verte qui contient un lot (L469) : la PREMIÈRE ligne de deliveries.log, dans l'ordre du fichier, dont le sha atteint (est égal ou
+ * La livraison verte qui contient un lot : la PREMIÈRE ligne de deliveries.log, dans l'ordre du fichier, dont le sha atteint (est égal ou
  * descend de) un commit de travail du lot — un commit « plan seul » ne compte pas. Avec deliver.blocks, la règle s'applique par bloc que le lot
  * touche (la ligne d'un autre bloc ne vaut pas) et la plus ancienne des lignes retenues est rendue. Une ligne sans jour valide, sans sha ou au sha
  * inconnu du dépôt est sautée. Null : aucune ligne ne convient.

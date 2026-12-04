@@ -1,10 +1,10 @@
-// Les étapes de la porte complète d'un projet (L786, revue r1 M1) : une seule définition pour `cadence verify --gate` (src/verify-gate.ts, src/porte-config.ts)
+// Les étapes de la porte complète d'un projet : une seule définition pour `cadence verify --gate` (src/verify-gate.ts, src/porte-config.ts)
 // et la porte de `cadence run` (v2/src/run/run.ts). `porte.build`, puis `porte.test` (les tests lisent ce que le build produit), le test en
-// chaîne ou en parties (L512 : chaque partie dans son dossier, `cd <dir> && <run>`). Le 19-11, la porte du run ne gardait que `test` en chaîne : sur un projet
-// à test en parties (warhammer40k), un run ne jouait que le build, et depuis L786 son vert valait verdict au push sans qu'aucun test ait tourné.
+// chaîne ou en parties (chaque partie dans son dossier, `cd <dir> && <run>`). Une seule définition, car deux lectures divergent : une porte de run
+// qui ne lit que le test en chaîne ne joue que le build d'un projet à test en parties, et son vert vaut verdict au push sans qu'aucun test ait tourné.
 // JavaScript sans dépendance, comme scripts/verdicts-porte.mjs : src et v2 l'importent hors de leur rootDir.
 import { isAbsolute, posix } from 'node:path';
-export { clePorte, REFUS_DEUX_CLES } from './cle-porte.mjs'; // L855 : la clé porte: (ou son ancien nom orchestrate:) que ces étapes lisent, pour cadence run
+export { clePorte, REFUS_DEUX_CLES } from './cle-porte.mjs'; // la clé porte: (ou son ancien nom orchestrate:) que ces étapes lisent, pour cadence run
 
 const CLES_PARTIE = ['dir', 'run', 'replay'];
 
@@ -42,7 +42,7 @@ function lirePartie(item, vus) {
 }
 
 /**
- * Lecture de `porte.test` (contrat A1 de L512) : `{ porte }` — la chaîne sans ses blancs, ou la liste des parties validées — ou `{ refus }`, ce qui
+ * Lecture de `porte.test` (contrat A1) : `{ porte }` — la chaîne sans ses blancs, ou la liste des parties validées — ou `{ refus }`, ce qui
  * est refusé (src/porte-config.ts en fait l'erreur de cadence.yaml ; la porte d'un run ne joue alors rien et ne note aucun verdict).
  */
 export function lirePorteTest(brut) {

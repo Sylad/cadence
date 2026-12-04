@@ -14,7 +14,10 @@ interface PlanConfig {
   path?: string;
   /** Commande qui crée un lot dans un plan en lecture seule (`plan.add`) : `{title}` y est remplacé par le titre, entre guillemets. */
   add?: string;
-  /** Gabarit du message des commits de plan écrits par cadence (`plan.commit`, L343) : {lot}, {action} (un mot d'avant 3.0.0 est accepté et retiré, plan-commit.ts). Absent : le message d'avant. */
+  /**
+   * Gabarit du message des commits de plan écrits par cadence (`plan.commit`) : {lot}, {action} (un mot d'avant 3.0.0 est accepté et retiré, plan-commit.ts).
+   * Absent : le message par défaut.
+   */
   commit?: string;
   settings: PlanSettings;
 }
@@ -64,7 +67,7 @@ export const PLAN_DEFAULT = '.cadence/raf.yaml';
 export const PLAN_LEGACY = 'docs/plan/raf.yaml';
 
 /**
- * Le plan par défaut d'un projet (L246) : .cadence/raf.yaml, versionné et jamais publié avec docs/ ; un docs/plan/raf.yaml hérité
+ * Le plan par défaut d'un projet : .cadence/raf.yaml, versionné et jamais publié avec docs/ ; un docs/plan/raf.yaml hérité
  * reste le plan tant qu'il n'est pas déplacé et que .cadence/raf.yaml n'existe pas. `legacy` : le plan hérité existe (lu, ou ignoré
  * quand les deux existent) — c'est à l'appelant d'en parler.
  */
@@ -85,7 +88,7 @@ export function planLoader(root: string): () => Plan {
   return () => Plan.load(planConfig?.path ? resolve(root, planConfig.path) : defaultPlan(root).path, { ...planConfig?.settings, config: configPath });
 }
 
-/** Le chargeur d'un fichier de plan quelconque avec les réglages du projet `root` (format d'un plan en lecture seule compris) : un plan lu à une révision (L978). */
+/** Le chargeur d'un fichier de plan quelconque avec les réglages du projet `root` (format d'un plan en lecture seule compris) : un plan lu à une révision. */
 export function planFileLoader(root: string): (path: string) => Plan {
   const configPath = join(root, 'cadence.yaml');
   const planConfig = readPlanConfig(configPath, root);

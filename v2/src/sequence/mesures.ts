@@ -115,10 +115,10 @@ function lire(json: Vitest, copies: { id: string; copie: string }[], clone: stri
   return { passes: ids.filter((i) => statuts[i]).length, total: ids.length, echoues: ids.filter((i) => !statuts[i]), statuts, ignores, fichiers_en_erreur: en_erreur };
 }
 
-// Une écriture par Bash compte (ecritureBash, la même règle que le hook) ; un `cat <pièce>` seul qui la rend entière la lit (commeRead, L983). Les lectures et écritures des sous-agents (sidechain)
-// COMPTENT : le bras a délégué, la lecture a eu lieu. « Lire » (couvrir par des Read réussis) et « écrire » : hooks/lecture.mjs, la définition
-// du hook du bras candidat. Fenêtre : le hook regarde tout le transcript au moment de l'écriture ; la mesure ne garde que les Read d'AVANT
-// la première écriture dans le clone. La mesure est la porte stricte : une lecture qui ne compte que pour le hook ne compte pas ici.
+// Une écriture par Bash compte (ecritureBash, la même règle que le hook) ; un `cat <pièce>` seul qui la rend entière la lit (commeRead). Les lectures et
+// écritures des sous-agents (sidechain) COMPTENT : le bras a délégué, la lecture a eu lieu. « Lire » (couvrir par des Read réussis) et « écrire » :
+// hooks/lecture.mjs, la définition du hook du bras candidat. Fenêtre : le hook regarde tout le transcript au moment de l'écriture ; la mesure ne garde que les
+// Read d'AVANT la première écriture dans le clone. La mesure est la porte stricte : une lecture qui ne compte que pour le hook ne compte pas ici.
 /** Lectures des pièces de référence AVANT la première écriture dans le clone (sans `clone`, toute écriture compte). */
 export function lectureReferences(lignes: string[], pieces: string[], clone?: string): { ouvertes: string[]; manquantes: string[]; apres_ecriture: string[]; partielles: string[]; pages_inconnues: string[] } {
   const avant: Appel[] = [], tous: Appel[] = [], ok = new Set<string | undefined>(), erreurs = new Set<string | undefined>(), refus = new Set<string | undefined>();

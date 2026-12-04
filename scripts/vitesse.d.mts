@@ -1,4 +1,4 @@
-// Déclaration de scripts/vitesse.mjs (L1013) pour les tests TypeScript.
+// Déclaration de scripts/vitesse.mjs pour les tests TypeScript.
 import type { Etape } from './sondes-interaction.mjs';
 import type { FetchLike, OptionsMesure, Releve } from './vitesse-cdp.mjs';
 

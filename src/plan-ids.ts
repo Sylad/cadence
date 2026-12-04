@@ -1,4 +1,4 @@
-// Identifiants d'un plan natif (L465) : comment un message de commit les cite, et comment `plan.idPattern` en déclare de libres.
+// Identifiants d'un plan natif : comment un message de commit les cite, et comment `plan.idPattern` en déclare de libres.
 export type Ref = { lot: string; task?: string };
 
 export function escapeRe(s: string): string {

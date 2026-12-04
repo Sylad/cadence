@@ -11,7 +11,7 @@ import { costWarnings, type ProjectRun, readRunStates, runJournals } from './per
 import { escaladeDesRuns, type PerfAvecEscalade } from './perf-escalade.js';
 
 /**
- * Ce que perf lit (L973) : `parent`, le dossier des projets et de leurs `.cadence-run` ; `projects`, les seuls projets lus (tous ceux du dossier sans lui) ;
+ * Ce que perf lit : `parent`, le dossier des projets et de leurs `.cadence-run` ; `projects`, les seuls projets lus (tous ceux du dossier sans lui) ;
  * `settings`, les dossiers où chercher la grille (`cadence.yaml`) et le cache des causes (`.cadence/corrections.json`), le premier qui en a un l'emporte.
  */
 interface PerfScope {
@@ -21,7 +21,7 @@ interface PerfScope {
 }
 
 /**
- * Le périmètre de `cadence perf <dir>` (L973) : un dossier de projets est lu tel quel (R22) ; lancé dans un dépôt — `dir` est un projet, ou n'a aucun projet
+ * Le périmètre de `cadence perf <dir>` : un dossier de projets est lu tel quel (R22) ; lancé dans un dépôt — `dir` est un projet, ou n'a aucun projet
  * dessous et un projet au-dessus (un sous-dossier du dépôt) —, perf lit ce seul projet, vu depuis son dossier parent, là où `cadence run` tient ses états.
  * Une copie de travail git (une worktree de cadence run) se lit comme le dépôt principal : c'est lui que nomment les états de run.
  */
@@ -48,8 +48,8 @@ function mainCheckout(root: string): string {
 
 /**
  * `cadence perf` sur un dossier : lecture seule, une RafError dit pourquoi le dossier n'est pas lisible ; `warn` reçoit les avertissements (stderr de perf).
- * L854 : les lots viennent des états de `cadence run` des projets du dossier.
- * L973 : lancé dans un dépôt (racine ou sous-dossier), perf lit le plan de ce dépôt (perfScope).
+ * Les lots viennent des états de `cadence run` des projets du dossier.
+ * Lancé dans un dépôt (racine ou sous-dossier), perf lit le plan de ce dépôt (perfScope).
  */
 export function readPerf(dir: string, today: Day, since: string | undefined, warn: (line: string) => void): PerfAvecEscalade {
   const scope = perfScope(dir);
@@ -63,7 +63,7 @@ export function readPerf(dir: string, today: Day, since: string | undefined, war
 
 /**
  * Le calcul de perf sur les journaux de lot que `source` rend à partir des plans du dossier (les runs, pour readPerf) ; la grille, les caches et les livraisons
- * sont lus dans `folder` (un dossier), ou selon le périmètre de perfScope (L973).
+ * sont lus dans `folder` (un dossier), ou selon le périmètre de perfScope.
  */
 export function perfOfJournals(folder: string | PerfScope, today: Day, since: string | undefined, warn: (line: string) => void, source: (plans: ReturnType<typeof readPlans>) => { states: ProjectRun[]; journals: Journal[] }): PerfAvecEscalade {
   const scope: PerfScope = typeof folder === 'string' ? { parent: folder, settings: [folder] } : folder;
@@ -72,7 +72,7 @@ export function perfOfJournals(folder: string | PerfScope, today: Day, since: st
   const { prices, currency, defaultCacheWrite } = perfSettingsOf(scope.settings);
   const cache = readCache(firstExisting(scope.settings, join('.cadence', 'corrections.json')));
   const warnings: string[] = [];
-  // Les sous-causes (L447) n'arrêtent pas perf : un cache illisible avertit et la ligne est omise.
+  // Les sous-causes n'arrêtent pas perf : un cache illisible avertit et la ligne est omise.
   const sousFile = firstExisting(scope.settings, join('.cadence', 'corrections-sous-causes.json'));
   let sousCache: ReturnType<typeof readSousCache> | undefined;
   let sousWarning: string | undefined;
@@ -90,7 +90,7 @@ export function perfOfJournals(folder: string | PerfScope, today: Day, since: st
   const failures = readProjectFailedEntries(parent, [...plans.keys()]);
   const failedDeliveries = new Map([...failures].map(([name, entries]) => [name, entries.map((e) => e.day)]));
   const result: PerfAvecEscalade = computePerf({ journals, plans, cache, ...(sousCache ? { sousCache } : {}), deliveries, failedDeliveries, failures, prices, currency, windows: perfWindows(today, since), today, since });
-  result.escaladeRuns = escaladeDesRuns(since === undefined ? states : states.filter((s) => Date.parse(s.debut) >= Date.parse(since)), result.windows); // L971
+  result.escaladeRuns = escaladeDesRuns(since === undefined ? states : states.filter((s) => Date.parse(s.debut) >= Date.parse(since)), result.windows);
   if (defaultCacheWrite) warnings.push(`perf : ${cacheWriteWarning(defaultCacheWrite)}`);
   for (const [model, lots] of Object.entries(result.cost.withoutPrice)) warnings.push(`perf : modèle sans prix dans perf.prices : ${model}, coût n/d pour ${lots} lot(s)`);
   if (sousWarning) warnings.push(sousWarning);
@@ -103,7 +103,7 @@ function firstExisting(dirs: string[], file: string): string {
   return dirs.map((d) => join(d, file)).find((f) => existsSync(f)) ?? join(dirs[0], file);
 }
 
-/** La grille du premier `cadence.yaml` de `dirs` qui déclare `perf` (L973 : celui du dépôt, sinon celui du dossier au-dessus). */
+/** La grille du premier `cadence.yaml` de `dirs` qui déclare `perf` (celui du dépôt, sinon celui du dossier au-dessus). */
 function perfSettingsOf(dirs: string[]): ReturnType<typeof readPerfSettings> {
   let first: ReturnType<typeof readPerfSettings> | undefined;
   for (const d of dirs) {

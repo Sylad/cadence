@@ -1,4 +1,4 @@
-// session start|close|next|context, et leur variante --all (L488, sorti de cli.ts).
+// session start|close|next|context, et leur variante --all.
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { readSessionConfig } from '../session-config.js';
@@ -76,7 +76,7 @@ function sessionContext(io: Io, session?: string): number {
   const r = readHudContext(io.env, io.now().getTime(), { cwd: io.cwd, session });
   if (!r.ok) throw new RafError(`session context : contexte illisible — ${r.reason} ; à traiter comme au seuil`);
   io.out(`ctx ${Math.round(r.ctx.percent)} % (${r.ctx.tokens}/${r.ctx.window})`);
-  // Lancée d'un sous-projet, la commande lit le cadence.yaml du dossier du lead (L457) et nomme le dossier lu.
+  // Lancée d'un sous-projet, la commande lit le cadence.yaml du dossier du lead et nomme le dossier lu.
   const leadDir = findLeadDir(io.cwd);
   const threshold = readLeadContextThreshold(leadDir);
   io.out(`seuil ${threshold} tokens : ${r.ctx.tokens >= threshold ? 'atteint' : 'sous le seuil'}${leadDir === io.cwd ? '' : ` (lu dans ${join(leadDir, 'cadence.yaml')})`}`);
@@ -133,7 +133,7 @@ export function cmdSession(c: Ctx): number | Promise<number> {
   const clean = rest[0] === 'close' && sconf.clean ? { patterns: sconf.clean, days: sconf.cleanDays } : undefined;
   const sctx: SessionCtx = { plan: loadPlan(), root, newsDir, state: stateDir(root), shared: sharedStateDir(root), today, now: io.now(), out: io.out, facts, clean, memory: closeMemoryLines(io.env, io.cwd, configPath) };
   if (rest[0] !== 'start') return session(rest, sctx, values);
-  // L984 : la reprise dit aussi la version de cadence lancée contre la dernière publiée
+  // la reprise dit aussi la version de cadence lancée contre la dernière publiée
   sctx.version = serviceVersionLines(io.env);
   // La reprise rejoue les vérifications d'effet (un essai, borné) : un effet rouge d'hier se lit avec les faits du matin.
   const effects = morningEffects(configPath, root);

@@ -1,6 +1,6 @@
 // Lecture des tests rouges dans la sortie d'un lanceur, et preuve qu'un rejeu a joué un fichier : une seule définition pour les vagues et
-// `cadence verify --gate` (src/porte/baseline.ts et workers.ts les réexportent, L213, L354, L510, L514) et pour la porte de `cadence run`
-// (scripts/rejeu-rouges.mjs, L842). JavaScript sans dépendance, comme scripts/etapes-porte.mjs : src et v2 l'importent hors de leur rootDir.
+// `cadence verify --gate` (src/porte/baseline.ts et workers.ts les réexportent) et pour la porte de `cadence run`
+// (scripts/rejeu-rouges.mjs). JavaScript sans dépendance, comme scripts/etapes-porte.mjs : src et v2 l'importent hors de leur rootDir.
 
 /* eslint-disable-next-line no-control-regex */
 const ANSI = /\u001b\[[0-9;]*m/g;
@@ -71,7 +71,8 @@ export function unloadedSuites(output) {
 }
 
 /**
- * jest : le fichier de chaque « ● Suite › test » et de chaque ligne « FAIL projet fichier » (nom rouge à part entière avec displayName), celui de la dernière ligne `FAIL fichier` qui le précède dans la même sortie (L354). Un test jest ne porte pas son fichier dans son nom ;
+ * jest : le fichier de chaque « ● Suite › test » et de chaque ligne « FAIL projet fichier » (nom rouge à part entière avec displayName), celui de la dernière
+ * ligne `FAIL fichier` qui le précède dans la même sortie. Un test jest ne porte pas son fichier dans son nom ;
  * sans cette lecture on ne saurait pas quel fichier rejouer pour lui, ni si le rejeu l'a couvert.
  */
 export function jestTestFiles(output) {
@@ -94,7 +95,8 @@ export function jestTestFiles(output) {
 const TAP_LINE = /^\s*(?:not ok|ok)\b|^\s*# Subtest\b/;
 
 /**
- * node --test (TAP) : le fichier de chaque test rouge, lu dans le « location: '/chemin/fichier.mjs:ligne:colonne' » du bloc YAML qui suit sa ligne « not ok N - titre » (L514). Le lanceur nomme un test par son titre, jamais par son fichier.
+ * node --test (TAP) : le fichier de chaque test rouge, lu dans le « location: '/chemin/fichier.mjs:ligne:colonne' » du bloc YAML qui suit sa ligne « not ok N -
+ * titre ». Le lanceur nomme un test par son titre, jamais par son fichier.
  * Le bloc finit à la ligne TAP suivante : un rouge sans location: (Node ancien) n'a pas de fichier, il ne prend pas celui d'un test suivant. Un titre rouge dans deux fichiers différents est ambigu et sans fichier : le rejeu d'un fichier ne dirait rien de l'autre.
  */
 export function nodeTestFiles(output) {
@@ -117,7 +119,10 @@ export function nodeTestFiles(output) {
   return files;
 }
 
-/** Le test `title` a-t-il tourné et réussi dans cette sortie node --test (TAP) : une ligne « ok N - titre » exacte, ni sautée (# SKIP) ni à faire (# TODO). Un test vert n'imprime pas son fichier : c'est la seule preuve (L514). */
+/**
+ * Le test `title` a-t-il tourné et réussi dans cette sortie node --test (TAP) : une ligne « ok N - titre » exacte, ni sautée (# SKIP) ni à faire (# TODO). Un
+ * test vert n'imprime pas son fichier : c'est la seule preuve.
+ */
 export function nodeTestRan(output, title) {
   return stripAnsi(output).split(/\r?\n/).some((l) => {
     const m = /^\s*ok\s+\d+\s*-\s*(.+)$/.exec(l);
@@ -154,7 +159,8 @@ export function shellArg(s) {
 
 /**
  * Une porte composée : plusieurs lanceurs ou un sous-shell, c'est-à-dire un `&&` ou un `||` hors apostrophes et guillemets, ou une parenthèse (sous-shell `( … )`, substitution `$( … )`, fonction). Le premier lanceur qui rougit coupe avant le suivant :
- * le rejeu seul d'un de ses tests ne dit rien du reste. `porte.testReplay` est refusé à la lecture de cadence.yaml pour une telle porte (L354) : le rejeu seul ne vaut que pour un lanceur unique.
+ * le rejeu seul d'un de ses tests ne dit rien du reste. `porte.testReplay` est refusé à la lecture de cadence.yaml pour une telle porte : le rejeu seul ne vaut
+ * que pour un lanceur unique.
  */
 export function isComposedGate(command) {
   let quote = '';
@@ -174,8 +180,10 @@ export function isComposedGate(command) {
 const LAUNCHER_ECHO = /^\s*(?:npm (?:notice|warn|WARN|ERR!?|error)\b|>\s|\$\s)/;
 
 /**
- * Le rejeu a-t-il exécuté ce fichier (L354) ? Il figure, chemin entier, sur une ligne du lanceur : ni une fin d'un autre chemin (`a.test.ts` dans `src/a.test.ts`), ni une ligne d'écho de la commande par npm, pnpm ou yarn, qui recopie
- * tous les fichiers demandés, ceux qu'un lanceur d'un autre espace de travail n'a pas joués compris. Mesuré le 26-10 : npm 12.2.0 écrit « npm notice run 'vitest' run … <fichiers> » sur stderr pour `npx …` comme pour `npm test -- …`.
+ * Le rejeu a-t-il exécuté ce fichier ? Il figure, chemin entier, sur une ligne du lanceur : ni une fin d'un autre chemin (`a.test.ts` dans `src/a.test.ts`), ni
+ * une ligne d'écho de la commande par npm, pnpm ou yarn, qui recopie
+ * tous les fichiers demandés, ceux qu'un lanceur d'un autre espace de travail n'a pas joués compris. Mesuré : npm 12.2.0 écrit « npm notice run 'vitest' run …
+ * <fichiers> » sur stderr pour `npx …` comme pour `npm test -- …`.
  */
 export function replayRanFile(output, file) {
   const re = new RegExp(`(?:^|[^\\w./-])${file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w.-])`);

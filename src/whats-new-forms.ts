@@ -1,8 +1,8 @@
 /**
- * L753 — `cadence release` écrit elle-même les formes de la version qui manquent à docs/whats-new.md, tirées des entrées de la
+ * `cadence release` écrit elle-même les formes de la version qui manquent à docs/whats-new.md, tirées des entrées de la
  * section de version (les fragments de changelog.d/ assemblés, plus ce que [Unreleased] portait) : la ligne de « In two lines »
- * (≤ 240 caractères) et le paragraphe long en tête de « Version by version ». Le 16-11, 2.0.11 puis 2.0.12 s'étaient arrêtées
- * sur ces deux formes absentes, et un agent les avait écrites chaque fois. Une forme déjà présente dans le fichier, même mal
+ * (≤ 240 caractères) et le paragraphe long en tête de « Version by version ». Sans cela, une publication s'arrête
+ * sur ces deux formes absentes, et un agent doit les écrire. Une forme déjà présente dans le fichier, même mal
  * placée, n'est jamais réécrite ni doublée : la vérification la signale comme avant.
  */
 
@@ -151,7 +151,7 @@ const IN_TWO_LINES = /^##\s+In two lines\s*$/;
 const VERSION_BY_VERSION = /^##\s+Version by version\s*$/;
 
 /**
- * L761 : la structure que la commande sait remplir — « ## In two lines » puis « ## Version by version », une fois chacun. Rend
+ * La structure que la commande sait remplir — « ## In two lines » puis « ## Version by version », une fois chacun. Rend
  * l'écart en une phrase, ou null ; la commande le refuse avant tout écrit plutôt que d'écrire au mauvais endroit.
  */
 export function whatsNewStructureIssue(text: string): string | null {
@@ -170,7 +170,7 @@ export function whatsNewStructureIssue(text: string): string | null {
 /**
  * Le paragraphe long en tête des paragraphes de version de « Version by version » : avant le premier `**x.y.z**:`, l'introduction
  * (tout ce qui précède, sur un ou plusieurs paragraphes, ou rien) restant au-dessus ; à la fin de la section quand elle n'a encore
- * aucune version. Faux sans cette section. L761 : sans introduction, l'ancien premier paragraphe n'est plus pris pour elle.
+ * aucune version. Faux sans cette section. Sans introduction, l'ancien premier paragraphe n'est plus pris pour elle.
  */
 function insertLong(lines: string[], long: string): boolean {
   const heading = lines.findIndex((l) => VERSION_BY_VERSION.test(l));

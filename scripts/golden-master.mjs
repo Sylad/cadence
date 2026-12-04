@@ -1,4 +1,4 @@
-// Golden master des commandes documentées (L1032, sous-lot a du nettoyage L1029, docs/etudes/nettoyage-L1029.md §3.2 a).
+// Golden master des commandes documentées (docs/etudes/nettoyage-L1029.md §3.2 a).
 // Usage : node scripts/golden-master.mjs --enregistrer | --rejouer [--paquet <dossier>] [--golden <dossier>] [--cas <préfixe>]
 // Chaque cas joue une commande de cadence ou de raf d'un paquet jetable (src/ et v2/src compilés hors du dépôt) dans une copie neuve d'un
 // dépôt-fixture, avec un environnement figé : HOME propre au cas, TZ, LANG, RAF_TODAY, dates git, horloge de Node, PATH réduit aux OUTILS (ni claude ni npm).

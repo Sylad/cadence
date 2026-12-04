@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// L757 (D-4) : jetons par modèle de chaque appel d'un agent du plugin (le livreur par défaut), lus dans les transcripts de Claude Code.
+// Jetons par modèle de chaque appel d'un agent du plugin (le livreur par défaut), lus dans les transcripts de Claude Code.
 //   node scripts/jetons-agents.mjs [--agent livreur] [--projects <~/.claude/projects>] [--since ISO] [--until ISO] [--dernieres N] [--json]
 // Sources : transcript principal `<projects>/<dossier>/<session>.jsonl` (appel Agent ou Task : subagent_type, prompt) et transcripts de
 // ses sous-agents `<projects>/<dossier>/<session>/subagents/*.jsonl` (lignes assistant : message.model, message.usage). Un sous-agent est
@@ -61,7 +61,7 @@ const renduDe = (contenu) => (Array.isArray(contenu) ? contenu.filter((b) => b?.
   && typeof b.input?.message === 'string').map((b) => b.input.message).at(-1) ?? null : null);
 
 /** Première ligne non vide de la réponse rendue (« L84 livré … », « Question : … ») : le message de l'outil SubagentHandback, forme
- * réelle des journaux (revue L757 r1), et seulement à défaut le dernier texte de l'assistant. */
+ * réelle des journaux, et seulement à défaut le dernier texte de l'assistant. */
 export function reponseDe(texte) {
   let rendu = null, derniere = '';
   for (const e of lignesJson(texte)) {
@@ -81,7 +81,7 @@ const opusDe = (par) => Object.entries(par).filter(([m]) => /opus/i.test(m)).red
 const jsonls = (d) => (existsSync(d) ? readdirSync(d).filter((n) => n.endsWith('.jsonl')) : []);
 const sousDossiers = (d) => (existsSync(d) ? readdirSync(d).map((n) => join(d, n)).filter((p) => statSync(p).isDirectory()) : []);
 
-/** L839 : appels d'outils d'un transcript (blocs tool_use des réponses, chaque id une fois), hors SubagentHandback qui rend la réponse. */
+/** Appels d'outils d'un transcript (blocs tool_use des réponses, chaque id une fois), hors SubagentHandback qui rend la réponse. */
 export function outilsDe(texte) {
   const ids = new Set();
   for (const e of lignesJson(texte)) {

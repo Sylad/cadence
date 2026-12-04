@@ -1,4 +1,4 @@
-// Déclaration de scripts/sondes-garde.mjs (L778, revue r2) pour les tests TypeScript.
+// Déclaration de scripts/sondes-garde.mjs pour les tests TypeScript.
 import type { Ecriture } from './sondes-interaction.mjs';
 export interface Garde {
   ouvrirPasse(ecritures: Ecriture[]): void;

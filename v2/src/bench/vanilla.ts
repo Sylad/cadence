@@ -5,13 +5,13 @@ import type { Banc } from './banc.js';
 import type { DefBras, Executeur } from './bras.js';
 import { CLES, SUIVIES } from './environnement.js';
 
-/* L1014 (D-55) : bras témoin « Claude Code vanilla », déclaré dans bras.yaml (`vanilla: true`, `claude_md:`) ; détail et essai du 02-12 : docs/v2/banc.md.
+/* Bras témoin « Claude Code vanilla », déclaré dans bras.yaml (`vanilla: true`, `claude_md:`) ; détail et essai : docs/v2/banc.md.
  * `--setting-sources ""` coupe réglages utilisateur, projet et local (enabledPlugins, hooks, agents, CLAUDE.md) ; `--disable-slash-commands`, skills et
  * commandes ; `--strict-mcp-config`, tout MCP ; `--include-hook-events`, chaque hook joué paraît au flux (sans elle, SessionStart seul). Le CLAUDE.md court passe
  * par `--append-system-prompt` ; les clés de coût, par `--settings` en ligne, avec SANS_MODS. */
 export const ISOLATION = ['--setting-sources', '', '--disable-slash-commands', '--strict-mcp-config', '--include-hook-events'];
 /** Les mods de ~/.claude/mods (cadence-hud…) se chargent par CLAUDE_CODE_PLUGIN_DIRS, de l'environnement ou d'un bloc env de réglages, même sous
- * `--setting-sources ""` : le bloc env de `--settings` la vide pour la seule session (réglages de l'utilisateur intacts). Sonde du 02-12 : docs/v2/banc.md. */
+ * `--setting-sources ""` : le bloc env de `--settings` la vide pour la seule session (réglages de l'utilisateur intacts). Sonde : docs/v2/banc.md. */
 export const SANS_MODS = { CLAUDE_CODE_PLUGIN_DIRS: '' };
 /** Clés `vanilla` et `claude_md` d'une entrée de bras.yaml : vérifiées au chargement (un bras vanilla mal déclaré ne joue pas). */
 export function defVanilla(nom: string, y: { vanilla?: unknown; claude_md?: unknown; settings?: unknown; aiguillage?: unknown; suite?: unknown }): Pick<DefBras, 'vanilla' | 'claude_md'> {

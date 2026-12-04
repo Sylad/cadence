@@ -1,11 +1,11 @@
-// Relevé des appels réels de cadence et de raf dans les journaux des sessions Claude Code (L1032, sous-lot a du nettoyage L1029, §2.3 et §3.2 a).
+// Relevé des appels réels de cadence et de raf dans les journaux des sessions Claude Code (voir docs/etudes/nettoyage-L1029.md, §2.3 et §3.2 a).
 // Usage : node scripts/appels-reels.mjs [<dossier projects>…] [--json]
 // Sans dossier : $CLAUDE_CONFIG_DIR/projects, sinon ~/.claude/projects. Un dossier par compte (perso, pro) : une colonne chacun.
 //
 // RÈGLE DE CONCEPTION : dans le doute, le relevé COMPTE. Un surcompte est sans risque ; un faux zéro ferait retirer une commande utilisée.
 //
 // Lit chaque <dossier>/<projet>/*.jsonl (sous-agents compris) et garde le champ `command` de chaque tool_use (Bash, Monitor, tout outil qui
-// en porte un ; revue r4), lu comme bash le lit
+// en porte un), lu comme bash le lit
 // (scripts/appels-reels-bash.mjs) : aucune branche de && || ni d'un groupe n'est sautée, toute substitution est jouée. Sont comptés :
 // - sûr : la commande simple qui lance cadence ou raf, derrière ses mots-clés et ses lanceurs (timeout, xargs, sudo, env, npx, node, time -p,
 //   watch, ssh hôte, flock, parallel, eval, find -exec…) ; `cadence raf X` compte à la fois `cadence raf` et `raf X` ;
@@ -14,7 +14,7 @@
 //   une variable ($CADENCE run, RAF=… ; $RAF add), un mot cadence ou raf après un lanceur inconnu (docker exec c raf now), le CLI lancé par son
 //   fichier (node dist/cli.js). Hors d'un script de shell, le doute ne compte que les commandes documentées.
 // Chaque appel est rapporté à sa commande documentée (scripts/golden-master-cas.mjs). Lecture seule.
-// FILET TEXTUEL (revue r3) : la lecture bash ne suit pas toute la grammaire (option avant la commande, fonction, `$(which raf) now`, variable
+// FILET TEXTUEL : la lecture bash ne suit pas toute la grammaire (option avant la commande, fonction, `$(which raf) now`, variable
 // réaffectée…). Une commande documentée sans appel analysé n'est « jamais appelée » que si AUCUNE commande Bash du journal qui contient `raf` ou
 // `cadence` (mot entier) ne contient aussi le dernier mot de sa sous-commande (`export`, `now`, `pre-push`) en mot entier ; sinon elle est comptée,
 // « textuel » dans la colonne `appel` (« analysé » : vue par la lecture bash).
@@ -196,7 +196,7 @@ export function commandesDe(commande) {
 
 /**
  * Les commandes d'une ligne de journal : le champ `command` de chaque tool_use, quel que soit l'outil (Bash, Monitor, un outil MCP qui lance une
- * commande ; revue r4 : 78 `cadence orchestrate` passaient par Monitor) : { texte, date, session }. Un tool_use sans ce champ ne compte rien.
+ * commande ; des appels passent par Monitor, pas seulement par Bash) : { texte, date, session }. Un tool_use sans ce champ ne compte rien.
  */
 function commandesDeLigne(ligne) {
   let j;

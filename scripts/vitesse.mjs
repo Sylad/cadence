@@ -1,4 +1,4 @@
-// Mesure de vitesse en vrai Chrome (L1013, D-53) : `cadence vitesse` joue les pages déclarées dans un Chrome à écran joint par CDP, CPU ralenti
+// Mesure de vitesse en vrai Chrome : `cadence vitesse` joue les pages déclarées dans un Chrome à écran joint par CDP, CPU ralenti
 // 4× et réseau 4G, relève LCP, CLS et INP (interaction scriptée déclarée par page), les compare au budget de la page et à la mesure précédente
 // gardée sous .cadence/vitesse/. Tout ce qui est propre à un projet (point CDP, adresse, pages, budgets) vient de la clé `vitesse:` de cadence.yaml :
 // la recette est dans docs/vitesse.md. Ce fichier tient la clé, le calcul et le rendu ; la partie CDP est dans scripts/vitesse-cdp.mjs.

@@ -5,8 +5,8 @@ import { alreadyDirtyState, commitCommand, committedState, dirtyBefore, planWith
 import type { DeliveredCtx } from './deliver.js';
 
 /**
- * Livré ≠ terminé (L469) : les lots terminés cités par les commits de la livraison reçoivent `delivered: { date, sha }` (et l'état
- * `plan.deliveredState`), le plan est commité avec les fichiers d'archive modifiés et ses fichiers dérivés (L868 : `plan.onWrite`, `plan.files`,
+ * Livré ≠ terminé : les lots terminés cités par les commits de la livraison reçoivent `delivered: { date, sha }` (et l'état
+ * `plan.deliveredState`), le plan est commité avec les fichiers d'archive modifiés et ses fichiers dérivés (`plan.onWrite`, `plan.files`,
  * `plan.generated`, après `plan.regenerate`). `ids` : les lots cités
  * (lot ou sous-tâche) par la plage de la livraison ; le plan est relu ici, le script du projet a pu fermer des lots depuis le départ.
  * Un lot ouvert, déjà livré, ou dont `plan.transitions` refuse l'état livré n'est pas marqué. Plan en lecture seule : rien n'est écrit.
@@ -26,16 +26,16 @@ export function markDelivered(ctx: DeliveredCtx, ids: string[], sha: string): vo
       return !refused;
     });
     if (marked.length === 0) return;
-    // Revue L893 r1 (M1) : comme toute écriture du plan, delivered: attend que la porte (ou le run qui touche le plan) rende le dépôt.
+    // Comme toute écriture du plan, delivered: attend que la porte (ou le run qui touche le plan) rende le dépôt.
     const deferred = ctx.deferMark?.(marked, sha);
     if (deferred) {
       ctx.out(`lots livrés : ${marked.join(', ')} — delivered: ${deferred}`);
       return;
     }
     const held = [...new Set([...plan.holdingFiles(marked), plan.path])].map((f) => relative(ctx.root, f));
-    const before = dirtyBefore(ctx.root, plan, held); // L868 : un journal de plan.files, un fichier sous plan.generated peuvent porter des modifications du lead
+    const before = dirtyBefore(ctx.root, plan, held); // un journal de plan.files, un fichier sous plan.generated peuvent porter des modifications du lead
     plan.save();
-    // L868 : plan.regenerate rejoué, les fichiers dérivés modifiés (plan.files, plan.onWrite, plan.generated) partent avec le plan ou sont dans la commande proposée
+    // plan.regenerate rejoué, les fichiers dérivés modifiés (plan.files, plan.onWrite, plan.generated) partent avec le plan ou sont dans la commande proposée
     const files = planWithDerived(ctx.root, plan, held, (l) => ctx.err(`deliver : ${l}`));
     const message = planCommitMessage(ctx.planCommit, { lot: marked.join(', '), action: PLAN_ACTIONS.delivered });
     let state: string;

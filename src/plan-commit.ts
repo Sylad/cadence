@@ -1,5 +1,5 @@
 
-/** Gabarit par défaut du message d'un commit de plan (L343). */
+/** Gabarit par défaut du message d'un commit de plan. */
 const PLAN_COMMIT_PLAIN = 'plan: {lot} {action}';
 
 /** Le mot d'un gabarit `plan.commit` d'avant 3.0.0 qui ne vaut plus rien : accepté, il est retiré du message (docs/raf.md). */
@@ -7,39 +7,39 @@ const OLD_FIELD = 'vague';
 /** Les mots que le gabarit `plan.commit` de cadence.yaml peut employer. */
 const PLAN_COMMIT_FIELDS = ['lot', 'action', OLD_FIELD] as const;
 /** Ce mot, avec le groupe entre parenthèses ou crochets qui le porte, au lieu de laisser « ( ) » ou « [] ». */
-const OLD_FIELD_GROUP = /\s*(?:\([^()]*\{vague\}[^()]*\)|\[[^\[\]]*\{vague\}[^\[\]]*\])/g;
+const OLD_FIELD_GROUP = new RegExp(String.raw`\s*(?:\([^()]*\{${OLD_FIELD}\}[^()]*\)|\[[^\[\]]*\{${OLD_FIELD}\}[^\[\]]*\])`, 'g');
 
 /** Ce que cadence écrit dans un commit de plan, par action : une seule source pour la commande et pour le dry-run. */
 export const PLAN_ACTIONS = {
   started: 'démarré',
-  /** L670 : la réponse du lead à une question, notée sur le lot à sa prise. */
+  /** La réponse du lead à une question, notée sur le lot à sa prise. */
   answerNoted: 'réponse du lead notée',
   hypotheses: (sujet: string) => `hypothèses de la fiche ${sujet} notées`,
   minors: (label: string) => `mineurs de la revue de ${label} notés`,
-  /** `raf done` ne commite pas : l'action de la commande de commit qu'il propose (L371). */
+  /** `raf done` ne commite pas : l'action de la commande de commit qu'il propose. */
   done: 'terminé',
-  /** `raf archive` (L396) : le nombre de lots déplacés dans l'archive. */
+  /** `raf archive` : le nombre de lots déplacés dans l'archive. */
   archived: (n: number) => `${n} lot(s) archivé(s)`,
-  /** `raf plan --propose --apply` (L466) : le nombre de fenêtres posées. */
+  /** `raf plan --propose --apply` : le nombre de fenêtres posées. */
   planned: (n: number) => `${n} fenêtre(s) prévue(s) posée(s)`,
-  /** `cadence deliver` (L469) : les lots terminés que la livraison verte marque livrés (`delivered:`). */
+  /** `cadence deliver` : les lots terminés que la livraison verte marque livrés (`delivered:`). */
   delivered: 'marqué livré',
-  /** L910 : les entrées du registre des demandes créées ou modifiées en jouant le plan en attente ({lot} : leurs D-n). */
+  /** Les entrées du registre des demandes créées ou modifiées en jouant le plan en attente ({lot} : leurs D-n). */
   registryApplied: 'registre des demandes écrit depuis le plan en attente',
   reviewRecorded: 'revue de code enregistrée',
-  /** `raf ux <lot>` ne commite pas : l'action de la commande de commit qu'il propose (L509). */
+  /** `raf ux <lot>` ne commite pas : l'action de la commande de commit qu'il propose. */
   uxRecorded: 'verdict UX enregistré',
   reviewNoted: 'revue de code notée',
-  /** `cadence deliver` (L388) : le lot de l'article ouvert, ou ses titres ajoutés en note. */
+  /** `cadence deliver` : le lot de l'article ouvert, ou ses titres ajoutés en note. */
   articleOpened: 'article à rafraîchir ouvert',
   articleNoted: 'article à rafraîchir : titres livrés notés',
-  /** `spec green` (L366) : jamais la liste des tests rescellés, elle va dans le corps du commit (header-max-length de commitlint). */
+  /** `spec green` : jamais la liste des tests rescellés, elle va dans le corps du commit (header-max-length de commitlint). */
   specGreen: 'acceptation verte, vert: true posé par cadence spec green',
-  /** `cadence spec green` sur un lot déjà `vert: true` mais sans empreintes (L526). */
+  /** `cadence spec green` sur un lot déjà `vert: true` mais sans empreintes. */
   specGreenScelle: 'empreintes de l\'acceptation posées par cadence spec green',
-  /** `spec reseal` (L546) : jamais les chemins des tests, ils sont dans le commit du rescellé et en note du lot (header-max-length de commitlint). */
+  /** `spec reseal` : jamais les chemins des tests, ils sont dans le commit du rescellé et en note du lot (header-max-length de commitlint). */
   resealed: 'test d\'acceptation rescellé',
-  /** L'index de la maquette que cadence complète depuis `ecran.maquette_ecran` (L573) : commité avec le gabarit, jamais sous un type maison. */
+  /** L'index de la maquette que cadence complète depuis `ecran.maquette_ecran` : commité avec le gabarit, jamais sous un type maison. */
   indexCompleted: 'index de la maquette complété depuis maquette_ecran',
 };
 
@@ -54,7 +54,7 @@ export function planCommitProblem(template: string): string | null {
   return null;
 }
 
-/** Le message d'un commit de plan : le gabarit du projet (`plan.commit`), à défaut celui d'avant L343. */
+/** Le message d'un commit de plan : le gabarit du projet (`plan.commit`), à défaut `PLAN_COMMIT_PLAIN`. */
 export function planCommitMessage(template: string | undefined, v: { lot: string; action: string }): string {
   const t = (template ?? PLAN_COMMIT_PLAIN).replace(OLD_FIELD_GROUP, '').replaceAll(`{${OLD_FIELD}}`, '');
   return t.replaceAll('{lot}', () => v.lot).replaceAll('{action}', () => v.action);
@@ -81,14 +81,14 @@ function wrap(text: string, width: number): string[] {
 }
 
 /**
- * Le message du commit de `spec reseal` (L546) : le sujet est court et fixe (comme `spec green`), les chemins, la raison (coupée à 90 colonnes) et la fiche amendée,
- * sans borne, vont dans le corps ; un sujet qui les portait dépassait `header-max-length` de commitlint. `livre` : l'id du lot livré rescellé par le lot `cite`.
+ * Le message du commit de `spec reseal` : le sujet est court et fixe (comme `spec green`), les chemins, la raison (coupée à 90 colonnes) et la fiche amendée,
+ * sans borne, vont dans le corps ; un sujet qui les porte dépasse `header-max-length` de commitlint. `livre` : l'id du lot livré rescellé par le lot `cite`.
  */
 export function resealCommitMessage(o: { cite: string; livre?: string; tests: string[]; reason: string; ficheAmendee?: string; amendements?: { sha: string; lot?: string; etat: string }[] }): [subject: string, body: string] {
   const subject = `test(${o.cite}): acceptation rescellée${o.livre ? ` du lot livré ${o.livre}` : ''}`;
-  // L713 : les commits de la fiche admis pour leur lot fini ou abandonné sont dits, le journal de l'acceptation les garde aussi.
+  // Les commits de la fiche admis pour leur lot fini ou abandonné sont dits, le journal de l'acceptation les garde aussi.
   const admis = (o.amendements ?? []).filter((m) => m.etat !== 'acquitté').map((m) => `- ${m.sha} (lot ${m.lot}, ${m.etat === 'done' ? 'fini' : 'abandonné'})`);
-  // L729 : et ceux qu'un `raf ignore` a acquittés (la raison est dans resceaux).
+  // Et ceux qu'un `raf ignore` a acquittés (la raison est dans resceaux).
   const acquittes = (o.amendements ?? []).filter((m) => m.etat === 'acquitté').map((m) => `- ${m.sha}`);
   const body = [...o.tests.map((t) => `- ${t}`), '', ...wrap(`raison : ${o.reason.trim()}`, 90), ...(o.ficheAmendee ? ['', `fiche amendée en ${o.ficheAmendee}`] : []), ...(admis.length ? ['commits de la fiche admis (lot clos) :', ...admis] : []), ...(acquittes.length ? ['commits de la fiche admis (raf ignore) :', ...acquittes] : [])].join('\n');
   return [subject, body];

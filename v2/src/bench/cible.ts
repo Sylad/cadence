@@ -1,4 +1,4 @@
-// L975 (D-52, Sylvain du 30-11 : le banc a pris 29 % du quota sur 120 h, 570 $ sur 1 950 $) : le banc ciblé. Le banc complet ne tourne plus qu'avant
+// Le banc ciblé (le banc complet systématique a pris 29 % du quota : 570 $ sur 1 950 $ en 120 h). Le banc complet ne tourne qu'avant
 // une publication (la garde le demande, `cadence release` le lit) ; le reste du temps (porte d'un lot qui touche v2/, minuteur du week-end), on ne
 // joue que les séquences que touche le diff de v2/, une répétition chacune, cadence-run contre A.
 import { execFileSync } from 'node:child_process';
@@ -88,7 +88,7 @@ export async function cible(args: string[], io: Io, d: Deps = { repo: REPO, sequ
   const o = optionsCible(args);
   if (!o) { io.err(USAGE_CIBLE); return 2; }
   const racine = racineBanc(io.env);
-  if (!o.liste) { // L804 : le minuteur ne mesure jamais un dist périmé
+  if (!o.liste) { // le minuteur ne mesure jamais un dist périmé
     const refuser = () => { noterRefus(racine, io.now(), 'banc ciblé : v2/dist périmé, non construit (journal : ~/bench-cadence/cible.log)'); return 2; };
     const construit = await construireAvant({ sous: 'cible', args, io, suivi: io, racine, c: d.construction, refuser });
     if (construit !== null) return construit;

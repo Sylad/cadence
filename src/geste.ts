@@ -15,7 +15,7 @@ const REFUSALS: Refusal[] = [
 ];
 
 /**
- * LA table refus → geste (L556), lue par le hook « retour → geste » : chaque ligne de `text` qui porte un refus connu rend son geste exact.
+ * LA table refus → geste, lue par le hook « retour → geste » : chaque ligne de `text` qui porte un refus connu rend son geste exact.
  * Un refus distinct (même motif, mêmes valeurs) compte une fois, dans l'ordre de la sortie, au plus `MAX_GESTURES`.
  */
 export function refusalGestures(text: string): string[] {
@@ -32,5 +32,5 @@ export function refusalGestures(text: string): string[] {
   return [...found.values()].slice(0, MAX_GESTURES);
 }
 
-/** Le geste d'une commande cadence/raf sortie en 137 (le processus a été tué, L556) : la relance en tâche de fond. */
+/** Le geste d'une commande cadence/raf sortie en 137 (le processus a été tué) : la relance en tâche de fond. */
 export const KILLED_GESTURE = 'le processus a été tué (137) : relancer la même commande en tâche de fond';

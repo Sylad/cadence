@@ -1,12 +1,12 @@
-// L792 (issue #68) : le brief de cadence run (v2/src/run/run.ts) nomme les commandes de vérification du projet quand le travail touche des fiches d'écran.
-// Le 19-11, une session chargée d'amener des fiches à « fiche valide » n'a jamais lancé `cadence spec check` (le brief n'en disait rien et interdisait
-// `cadence`), a reconstruit les règles depuis git et s'est crue à 0 écart : 97 restaient. Cause : découverte. Le brief nomme donc la commande, et la session
+// Issue #68 : le brief de cadence run (v2/src/run/run.ts) nomme les commandes de vérification du projet quand le travail touche des fiches d'écran.
+// Une session chargée d'amener des fiches à « fiche valide », à qui le brief ne dit rien de `cadence spec check` (et interdit `cadence`), reconstruit
+// les règles depuis git et se croit à 0 écart alors qu'il en reste. Cause : découverte. Le brief nomme donc la commande, et la session
 // peut la lancer (interdiction de `cadence` levée pour `cadence spec check|qa` seules). Générique : tout est lu dans la clé `orchestrate` de cadence.yaml
 // (spec.dir, build, test, accept), rien n'est propre à un projet. Le run ne juge rien contre une fiche : il dit à la session quelle commande le fait.
-// Revue r1 (M1) : les motifs de --disallowedTools ne savent pas dire « cadence spec sauf check|qa » (un deny `cadence spec:*` l'emporterait sur tout) ;
+// Les motifs de --disallowedTools ne savent pas dire « cadence spec sauf check|qa » (un deny `cadence spec:*` l'emporterait sur tout) ;
 // le hook PreToolUse v2/hooks/seul-spec-check.mjs (posé par avecRefusCadence) refuse donc tout appel de cadence ou de raf autre que `cadence spec check|qa`.
-// L840 : `cadence analyse` (--help, --init, sans option, --contre <ref>, filtrée par --outil <nom>) est permise dans TOUTE session de run : 5 runs
-// d'adoption sur 6 du 25-11 s'arrêtaient sur une question, la session ayant vu `cadence analyse --init` et même `--help` refusées (deny `Bash(cadence:*)`).
+// `cadence analyse` (--help, --init, sans option, --contre <ref>, filtrée par --outil <nom>) est permise dans TOUTE session de run : une session
+// d'adoption qui voit `cadence analyse --init` et même `--help` refusées (deny `Bash(cadence:*)`) s'arrête sur une question.
 // Ses autres modes (--ecrire, --migrer) réécrivent une ligne de base : refusés par le hook. Une demande ou un lot qui cite l'analyse reçoit docs/analyse.md.
 // JavaScript, comme scripts/etapes-porte.mjs : v2 l'importe hors de son rootDir.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -21,7 +21,7 @@ import { lotDuPlan } from './nouveautes-du-run.mjs';
 export const OUTILS_CADENCE = ['run', 'sondes', 'analyse', 'ecriture', 'vitesse', 'raf', 'news', 'session', 'deliver', 'verify', 'eval', 'skills', 'orchestrate', 'lead', 'suivant', 'corrections', 'perf',
   'cost', 'inspect', 'ref', 'config', 'release', 'local', 'claude-hook', 'migrate'];
 const SPEC_DU_LEAD = ['green', 'reseal'];
-/** L840 : les outils de cadence qu'une session de run peut lancer, options bornées par le hook (cadence-permise.mjs). */
+/** Les outils de cadence qu'une session de run peut lancer, options bornées par le hook (cadence-permise.mjs). */
 export const OUTILS_PERMIS = ['analyse'];
 /** La documentation de `cadence analyse`, publiée avec le paquet (files de package.json), jointe comme pièce quand la demande ou le lot la cite. */
 export const DOC_ANALYSE = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'analyse.md');
@@ -41,8 +41,8 @@ const plat = (t) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 export const demandeToucheFiches = (demande) => /fiches? (d['’]ecrans?|back|mixtes?|valides?)|fiche\.yaml|spec check/.test(plat(demande));
 const code = (cs) => cs.map((c) => `\`${c}\``).join(', puis ');
 
-/** Revue r1 (m1) : le lot du plan (`lot`, sous-tâche comprise) a la spec (`spec: true`) ou un écran (`screen: page`, qui l'implique). Plan lu par
- * lotDuPlan (scripts/nouveautes-du-run.mjs, L794) ; un plan absent ou illisible vaut non. */
+/** Le lot du plan (`lot`, sous-tâche comprise) a la spec (`spec: true`) ou un écran (`screen: page`, qui l'implique). Plan lu par
+ * lotDuPlan (scripts/nouveautes-du-run.mjs) ; un plan absent ou illisible vaut non. */
 export function lotAFiches(repo, lot) {
   const trouve = lotDuPlan(repo, lot);
   return trouve?.spec === true || trouve?.screen === 'page';
@@ -50,11 +50,12 @@ export function lotAFiches(repo, lot) {
 
 /**
  * Le paragraphe du brief (`texte`, vide quand ni la demande, ni le dépôt, ni le lot du plan n'ont de fiches) et s'il nomme `cadence spec check` (`nommeSpec`).
- * `{ cle, valeur }` : la clé de la porte du cadence.yaml du worktree du run, déjà lue (clePorte, L855 : `porte:` ou son ancien nom `orchestrate:`) ; `lot` : le lot du plan du run, s'il en a un. L840 : suivi du paragraphe sur
+ * `{ cle, valeur }` : la clé de la porte du cadence.yaml du worktree du run, déjà lue (clePorte : `porte:` ou son ancien nom `orchestrate:`) ; `lot` : le lot
+ * du plan du run, s'il en a un. Suivi du paragraphe sur
  * `cadence analyse` (consigneAnalyse) ; `analyse` : le brief la nomme ; `pieces` : celles du run, docs/analyse.md ajoutée quand la demande ou le lot la cite.
  */
 export function commandesNommees(repo, { cle = 'porte', valeur } = {}, demande, lot, pieces = []) {
-  const a = consigneAnalyse(repo, demande, lot, analyseDeclaree(repo)); // L840
+  const a = consigneAnalyse(repo, demande, lot, analyseDeclaree(repo));
   const analyse = { analyse: a.nomme, pieces: a.piece && !pieces.includes(a.piece) ? [...pieces, a.piece] : pieces };
   const spec = verificationsSpec(repo, valeur, demande, lot, cle);
   return { texte: `${spec.texte}${a.texte}`, nommeSpec: spec.nommeSpec, ...analyse };
@@ -93,7 +94,7 @@ function analyseDeclaree(repo) {
     return false;
   }
 }
-/** La demande ou le lot du plan (titre, notes) cite l'analyse : `cadence analyse`, la clé `analyse:` ou « analyse statique ». Revue r1 (M2) : aucun identifiant
+/** La demande ou le lot du plan (titre, notes) cite l'analyse : `cadence analyse`, la clé `analyse:` ou « analyse statique ». Aucun identifiant
  * de demande (chaque dépôt a son registre, ses D-<n> n'ont pas le même sens ailleurs). */
 const CITE_ANALYSE = /cadence analyse|(^|[^\w-])analyse:|analyse statique/;
 export function analyseCitee(repo, demande, lot) {
@@ -101,7 +102,7 @@ export function analyseCitee(repo, demande, lot) {
   return CITE_ANALYSE.test(plat(texte));
 }
 /**
- * L840 : le paragraphe du brief sur `cadence analyse` (vide quand ni la demande, ni le lot, ni la clé analyse: du dépôt n'en parlent) et la pièce à joindre
+ * Le paragraphe du brief sur `cadence analyse` (vide quand ni la demande, ni le lot, ni la clé analyse: du dépôt n'en parlent) et la pièce à joindre
  * (`piece` : DOC_ANALYSE quand la demande ou le lot la cite et qu'elle existe). `declare` : cadence.yaml du worktree a une clé analyse:.
  */
 export function consigneAnalyse(repo, demande, lot, declare) {
@@ -113,7 +114,7 @@ export function consigneAnalyse(repo, demande, lot, declare) {
   return { texte, nomme: true, ...(piece ? { piece } : {}) };
 }
 
-/** Les interdits de la session : `Bash(cadence:*)` remplacé par chaque outil de cadence sauf ceux d'OUTILS_PERMIS (L840) ; `spec` (fiches nommées au
+/** Les interdits de la session : `Bash(cadence:*)` remplacé par chaque outil de cadence sauf ceux d'OUTILS_PERMIS ; `spec` (fiches nommées au
  * brief, `specCheck`) : `cadence spec` permise sauf ses verbes du lead, le reste (`<lot> on|off`, qui écrit le plan) refusé par le hook ; sinon `cadence spec` interdite. */
 export const interditsDuRun = (interdits, { specCheck = false } = {}) => interdits.flatMap((x) => (x === 'Bash(cadence:*)'
   ? [...OUTILS_CADENCE.filter((t) => !OUTILS_PERMIS.includes(t)).map((t) => `Bash(cadence ${t}:*)`),
@@ -125,14 +126,14 @@ export const avecRefusCadence = (reglages, hooks, { specCheck = false } = {}) =>
   { matcher: 'Bash', hooks: [{ type: 'command', command: `node "${join(hooks, 'cadence-permise.mjs')}"${specCheck ? ' --spec' : ''}`, timeout: 10 }] }] } });
 
 /** Les morceaux d'une commande shell : texte entre guillemets, caractère échappé, heredoc (`<<[-]MOT`, dont le corps est sauté), opérateur de redirection
- * (`&>`, `&>>`, `>&`, `<&`, `>|`, `>>`, `<>`, `>`, `<` : revue r1 de L840, M1, son `&` ou son `|` ne sépare pas), séparateur (&& || ; | & retour à la ligne,
+ * (`&>`, `&>>`, `>&`, `<&`, `>|`, `>>`, `<>`, `>`, `<` : son `&` ou son `|` ne sépare pas), séparateur (&& || ; | & retour à la ligne,
  * `$(`, `(`, `)`, `` ` ``), texte. */
 const MORCEAU = /"(?:\\[\s\S]|[^"\\])*"?|'[^']*'?|\\[\s\S]|<<<|<<(-?)[ \t]*(?:'([^'\n]*)'|"([^"\n]*)"|\\?([^\s;|&<>()`'"]+))|&>>?|[<>]&|>\||>>|<>|[<>]|&&|\|\||\|&|\$\(|[;|&\n()`]|[^"'\\;|&\n()`$<>]+|\$/gy;
 const SEPARE = /^(?:&&|\|\||\|&|\$\(|[;|&\n()`])$/;
 /** Ce qui précède le programme sans le changer : affectation, `!`, `{`, mot-clé, env/command/exec/time/nohup/sudo (chemin compris : `/usr/bin/env`), npx et
  * npm|pnpm|yarn exec|dlx, node, et leurs options. */
 const PREFIXE = /^(?:[A-Za-z_]\w*=\S*|[!{]|if|then|elif|else|do|while|until|(?:\S*\/)?(?:time|command|exec|sudo|nohup|env)|npx|node|(?:npm|pnpm|yarn)\s+(?:exec|dlx)|-\S*)$/;
-/** Revue r2 (m1) : les options de sudo et de env suivies d'une valeur (`sudo -u x cadence`, `env -u VAR cadence`) : la valeur n'est pas le programme. */
+/** Les options de sudo et de env suivies d'une valeur (`sudo -u x cadence`, `env -u VAR cadence`) : la valeur n'est pas le programme. */
 const AVEC_VALEUR = {
   sudo: new Set(['-u', '-g', '-C', '-D', '-h', '-p', '-r', '-t', '-U', '-T', '-R', '--user', '--group', '--close-from', '--chdir', '--host', '--prompt', '--role',
     '--type', '--other-user', '--command-timeout', '--chroot']),
@@ -142,7 +143,7 @@ const AVEC_VALEUR = {
 const PROGRAMME = /^(?:\S*\/)?(cadence|raf)(?:\.[cm]?js)?(?:@[^\s/]+)?$/;
 const PAQUETS_CADENCE = new Set(['@sylad/cadence', '@sylad/cadence-v2']);
 
-/** Revue r2 (m1) : `node …/dist/cli.js` est le CLI de raf (`bin/raf.js` l'importe ; `v2/dist/cli.js`, celui de cadence v2) quand le paquet qui porte ce `dist`
+/** `node …/dist/cli.js` est le CLI de raf (`bin/raf.js` l'importe ; `v2/dist/cli.js`, celui de cadence v2) quand le paquet qui porte ce `dist`
  * est cadence : son package.json (lu depuis `cwd`), ou un chemin qui nomme cadence (`node_modules/@sylad/cadence/dist/cli.js`, paquet absent compris). */
 function cliDeCadence(mot, cwd) {
   if (!/(?:^|\/)dist\/cli\.[cm]?js$/.test(mot)) return false;
@@ -166,7 +167,7 @@ function apresHeredoc(commande, i, { fin, tabs }) {
   return i;
 }
 
-/** Les segments d'une commande ; le corps d'un heredoc (`<<MOT` … `MOT`, `<<-` : tabulations de tête ôtées) est du texte, pas une commande (revue r2, m2). */
+/** Les segments d'une commande ; le corps d'un heredoc (`<<MOT` … `MOT`, `<<-` : tabulations de tête ôtées) est du texte, pas une commande. */
 function segmentsDe(commande) {
   const segments = [''], attendus = [];
   MORCEAU.lastIndex = 0;
@@ -182,7 +183,7 @@ function segmentsDe(commande) {
 
 /** Une redirection en tête de mot : descripteur facultatif (`2`, `{fd}`) puis `&>`, `&>>`, `>&`, `<&`, `>|`, `>>`, `<>`, `>` ou `<`. */
 const REDIRECTION = /^(?:\d+|\{\w+\})?(?:&>>?|[<>]&|>\||>>|<>|[<>])/;
-/** Revue r1 de L840 (M1) : les mots d'une commande sans ses redirections (`2>&1`, `>&2`, `&>/dev/null`, `2>&-`, `> f`, `&> f` : un opérateur seul a sa cible
+/** Les mots d'une commande sans ses redirections (`2>&1`, `>&2`, `&>/dev/null`, `2>&-`, `> f`, `&> f` : un opérateur seul a sa cible
  * dans le mot suivant) ; ni une redirection ni sa cible ne sont des arguments du programme. */
 function sansRedirections(mots) {
   const reste = [];
@@ -193,7 +194,7 @@ function sansRedirections(mots) {
   }
   return reste;
 }
-/** L840 : les arguments de `cadence analyse` permis : --help, -h, --init, --contre <ref>, --outil <nom> (chacun une fois), rien d'autre ; `args` est déjà
+/** Les arguments de `cadence analyse` permis : --help, -h, --init, --contre <ref>, --outil <nom> (chacun une fois), rien d'autre ; `args` est déjà
  * sans redirections (sansRedirections). */
 function analysePermise(args) {
   const vus = new Set();
@@ -207,14 +208,14 @@ function analysePermise(args) {
   }
   return true;
 }
-/** `cadence analyse` bornée (L840), ou `cadence spec check|qa` quand le brief nomme les fiches ; `args` : les mots après le programme. */
+/** `cadence analyse` bornée, ou `cadence spec check|qa` quand le brief nomme les fiches ; `args` : les mots après le programme. */
 function permise(programme, args, specCheck) {
   if (programme !== 'cadence') return false;
   if (args[0] === 'analyse') return analysePermise(args.slice(1));
   return specCheck && args[0] === 'spec' && (args[1] === 'check' || args[1] === 'qa');
 }
 
-/** Le premier segment de `commande` qui lance cadence ou raf autrement que `cadence analyse` bornée (L840) ou, avec `specCheck`, `cadence spec check|qa`, ou
+/** Le premier segment de `commande` qui lance cadence ou raf autrement que `cadence analyse` bornée ou, avec `specCheck`, `cadence spec check|qa`, ou
  * null. `cwd` : le dossier de la session (chemins relatifs de `node …/dist/cli.js`). Lecture du texte : variables, `eval`, `xargs`, `sh -c '…'` /
  * `bash -c '…'` ne sont pas ouverts. */
 export function cadenceHorsPermises(commande, cwd, { specCheck = false } = {}) {

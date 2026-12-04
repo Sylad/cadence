@@ -1,4 +1,5 @@
-// Lecture du dossier pour `cadence inspect` (L627, L854) : les états de `cadence run` des projets du dossier, le dernier jour de runs (ou celui nommé) et les lots des plans.
+// Lecture du dossier pour `cadence inspect` : les états de `cadence run` des projets
+// du dossier, le dernier jour de runs (ou celui nommé) et les lots des plans.
 import { execFileSync } from 'node:child_process';
 import { basename, relative, sep } from 'node:path';
 import { isDay } from './dates.js';
@@ -51,7 +52,8 @@ export function inspectFolder(parent: string, day?: string): Inspection {
   return inspectRuns(states, name, planLotsOf(projects), retakesOf(projects));
 }
 
-/** La ligne du tour du lead (L627) : la première récidive du dernier jour de runs ; vide sans récidive, sans run fini ou sur une lecture qui échoue (le tour ne change pas). */
+/** La ligne du tour du lead : la première récidive du dernier jour de runs ; vide sans
+ * récidive, sans run fini ou sur une lecture qui échoue (le tour ne change pas). */
 export function tourInspectLines(parent: string): string[] {
   try {
     const line = tourSummary(inspectFolder(parent));

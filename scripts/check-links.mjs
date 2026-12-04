@@ -4,7 +4,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** Les pages où part le contenu du README (L232), plus l'accueil : tout ce que le contrôle lit. */
+/** Les pages où part le contenu du README, plus l'accueil : tout ce que le contrôle lit. */
 export const DOC_PAGES = ['docs/raf.md', 'docs/porte.md', 'docs/acceptation.md', 'docs/deliver.md', 'docs/spec.md', 'docs/lead.md', 'docs/stabilite.md'];
 const AUTRES = ['docs/news.md', 'docs/session.md', 'docs/corrections.md', 'docs/skills.md', 'docs/cadence-hud.md', 'docs/releasing.md', 'docs/fonctionnement.md', 'docs/concepts.md', 'docs/overview.md', 'docs/whats-new.md', 'docs/quickstart.md', 'docs/with-your-tools.md', 'docs/qualite.md', 'docs/config.md', 'docs/sondes-interaction.md'];
 export const CHECKED = ['README.md', ...DOC_PAGES, ...AUTRES];

@@ -1,4 +1,4 @@
-// Sondes d'interaction (L778, demande D-14) : ce qu'une revue d'écrans au repos ne voit pas. Pour chaque case, bascule ou bouton d'une liste d'une
+// Sondes d'interaction : ce qu'une revue d'écrans au repos ne voit pas. Pour chaque case, bascule ou bouton d'une liste d'une
 // page : le saut vertical de l'élément cliqué, la région qui a changé et sa distance, le défilement subi sans geste, le focus à l'ouverture d'un
 // dialogue et Échap qui le ferme ; puis les parcours propres au projet, déclarés dans docs/qa/expectations.md (lignes `parcours:`).
 // Générique : rien de propre à un projet. Lancé par `cadence sondes <url>` (bin/cadence.js) ; le ux-reviewer et le qa-reviewer le jouent.
@@ -41,7 +41,7 @@ export function lireParcours(texte, route) {
 
 /**
  * Les étapes d'un parcours, `<étape> ; <étape> …` : `cliquer <sélecteur CSS> [×N]`, `touche <touche>`, `attendre <ms>`. Une étape inconnue lève une
- * erreur qui commence par `ou`. Lue aussi par `cadence vitesse` (L1013) pour l'interaction déclarée d'une page.
+ * erreur qui commence par `ou`. Lue aussi par `cadence vitesse` pour l'interaction déclarée d'une page.
  */
 export function lireEtapes(texte, ou) {
   return texte.split(';').map((e) => e.trim().replace(/`/g, '')).filter(Boolean).map((e) => {
@@ -106,7 +106,7 @@ function chargerPlaywright(chemin) {
 
 /**
  * Les essais d'un rendu, dans l'ordre : le Chromium de chaque paquet, puis le Chrome installé UNE fois (c'est le même pour tous les paquets : chaque
- * essai qui ne rend aucune image coûte 2 s, et cinq paquets le relançaient en vain avant d'atteindre un Chromium, vécu le 18-11 : 16 s de lancement).
+ * essai qui ne rend aucune image coûte 2 s, et cinq paquets le relanceraient en vain avant d'atteindre un Chromium : 16 s de lancement).
  */
 export const essaisDeLancement = (modules) => [...modules.map((m) => ({ ...m, opts: {} })), ...modules.slice(0, 1).map((m) => ({ ...m, opts: { channel: 'chrome' } }))];
 
@@ -120,8 +120,9 @@ async function lancerQuiAffiche(pw, opts, args) {
 }
 
 /**
- * Charge Playwright puis lance Chromium (celui d'un paquet, sinon Chrome installé : essaisDeLancement) ; null quand rien ne se lance. Un navigateur qui ne rend aucune image
- * (GPU de la machine bloqué, vécu le 18-11 sous WSL) est refermé et relancé en rendu logiciel ; `rendu` le dit, le rapport aussi (WebGL y est coupé).
+ * Charge Playwright puis lance Chromium (celui d'un paquet, sinon Chrome installé : essaisDeLancement) ; null quand rien ne se lance. Un navigateur qui ne rend
+ * aucune image
+ * (GPU de la machine bloqué, sous WSL par exemple) est refermé et relancé en rendu logiciel ; `rendu` le dit, le rapport aussi (WebGL y est coupé).
  * Le navigateur prend ses dossiers temporaires (profil, artefacts) dans un dossier à lui, retiré par `fermer()` : une passe ne laisse rien dans le
  * dossier temporaire de la machine. La garde de lecture seule y est armée (armerGarde) ; si elle ne s'arme pas, `gardeErreur` le dit.
  */
@@ -249,7 +250,7 @@ async function ouvrir(s) {
   const page = await s.contexte.newPage();
   page.on('framenavigated', (f) => { if (f === page.mainFrame()) s.navigations += 1; });
   s.page = page;
-  if (ancien) await s.surveillance?.avantFermeture(ancien).catch(() => {}); // L784 : la sonde ne ferme pas une page dont elle lit encore le marqueur
+  if (ancien) await s.surveillance?.avantFermeture(ancien).catch(() => {}); // la sonde ne ferme pas une page dont elle lit encore le marqueur
   if (ancien) await ancien.close().catch(() => {});
   await s.page.goto(s.url, { waitUntil: 'load', timeout: 60000 });
   await s.page.waitForTimeout(s.o.charge);

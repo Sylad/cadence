@@ -1,7 +1,7 @@
-// L983 : une pièce lue par `cat <pièce>` seul compte comme lue en entier, pour le hook de lecture obligatoire du mode complet de cadence run
+// Une pièce lue par `cat <pièce>` seul compte comme lue en entier, pour le hook de lecture obligatoire du mode complet de cadence run
 // (v2/hooks/lecture-obligatoire.mjs) comme pour la mesure lectureReferences du banc (v2/src/sequence/mesures.ts), par lectures() de v2/hooks/lecture.mjs.
-// Vécu L721 (docs/mesures/relecture-hook-lecture-2026-12-01.md) : la session lisait la pièce par cat, le hook ne le comptait pas, elle la relisait par
-// Read, la pièce entrait deux fois dans le contexte. Seule la sortie rendue à la session fait foi : tronquée ou déportée par Claude Code
+// Sinon la session qui lit la pièce par cat la relit par Read et la pièce entre deux fois dans le contexte
+// (docs/mesures/relecture-hook-lecture-2026-12-01.md). Seule la sortie rendue à la session fait foi : tronquée ou déportée par Claude Code
 // (<persisted-output>), ou d'un fichier changé depuis, elle ne couvre rien. Un PDF ou une image ne se lit pas par cat.
 // JavaScript sans dépendance : le hook tourne sous node nu.
 import { readFileSync } from 'node:fs';

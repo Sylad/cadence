@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// L968 (D-51) : banc de la revue d'exhaustivité. Des lots à omission plantée (un chemin voisin laissé, un type d'entrée oublié) et des
+// Banc de la revue d'exhaustivité. Des lots à omission plantée (un chemin voisin laissé, un type d'entrée oublié) et des
 // témoins sans omission, relus par l'agent code-reviewer avec la liste « exigence par exigence + voisins » (bras `avec`) et sans elle
 // (bras `sans`, le texte de l'agent au parent du commit qui l'a ajoutée). Mesure : omissions vues, faux signalements sur les témoins, temps.
 //   node scripts/banc-revue-exhaustivite.mjs --liste

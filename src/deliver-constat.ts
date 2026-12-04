@@ -10,7 +10,7 @@ import { replayChecks, resultLine } from './verify.js';
 import { isObject, readYamlKey } from './yaml-keys.js';
 
 /**
- * Livraison constatée (L718) : le code d'un sha est déjà en production, déployé sans `cadence deliver` (le script du projet lancé à la main,
+ * Livraison constatée : le code d'un sha est déjà en production, déployé sans `cadence deliver` (le script du projet lancé à la main,
  * un pipeline GitOps). `cadence deliver --constat [<sha>]` l'inscrit au journal des livraisons sans rien déployer, pour que le tour et le panneau
  * ne comptent plus ses lots comme « clos non livrés » et qu'une livraison rouge antérieure cesse d'être la dernière.
  */
@@ -40,7 +40,7 @@ class Refus extends Error {
   }
 }
 
-/** La clé `deliver.deployed` de cadence.yaml (L718) : une commande non vide, ou absente. */
+/** La clé `deliver.deployed` de cadence.yaml : une commande non vide, ou absente. */
 export function readDeployed(configPath: string): string | undefined {
   const d = readYamlKey(configPath, 'deliver');
   const v = isObject(d) ? d.deployed : undefined;

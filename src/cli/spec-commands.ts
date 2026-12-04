@@ -1,4 +1,4 @@
-// Les commandes de la spec : check|qa de la fiche, spec on|off, green et reseal de l'acceptation (L488, sorti de cli.ts).
+// Les commandes de la spec : check|qa de la fiche, spec on|off, green et reseal de l'acceptation.
 import { dirtyPaths } from '../git.js';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -19,13 +19,13 @@ import { type Ctx, type EarlyCtx, type Io } from './context.js';
 const git = (cwd: string, args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
 /**
- * `cadence spec green <lot>` (L366) : un lot mené ou clos à la main (raf done) dont l'acceptation est restée à `vert: false` : raf done des lots suivants le refuse.
+ * `cadence spec green <lot>` : un lot mené ou clos à la main (raf done) dont l'acceptation est restée à `vert: false` : raf done des lots suivants le refuse.
  * Lance la commande dédiée (`porte.accept`) comme le cycle ; verte, rescelle les tests mis au point depuis le commit rouge (`resealForGreen`), pose `vert: true` et commite le seul fichier, en citant le lot. Rouge : rien n'est changé, code 1.
  */
 function specGreen(args: string[], ctx: { root: string; loadPlan: () => Plan; configPath: string; today: Day }, io: Io): number {
   if (args.length !== 1) throw new RafError('usage : cadence spec green <lot>');
   if (io.env[RUN_SESSION_VAR]) throw new RafError(`spec green refusé dans une session de run (${io.env[RUN_SESSION_VAR]}) : c'est le travail du lead, hors session`);
-  localHolding(ctx.root, 'spec green'); // une tâche locale du lead (L519) tient le dépôt : refusé, avec le geste qui la finit
+  localHolding(ctx.root, 'spec green'); // une tâche locale du lead tient le dépôt : refusé, avec le geste qui la finit
   const lotId = args[0]!;
   const plan = ctx.loadPlan();
   const lot = plan.lot(lotId);
@@ -37,7 +37,8 @@ function specGreen(args: string[], ctx: { root: string; loadPlan: () => Plan; co
   if (!json) throw new RafError(`${lotId} : aucune acceptation sous ${config.spec.dir} (le lot n'a pas passé l'étape accept)`);
   const doc = parseAcceptation(readFileSync(join(repo, json), 'utf8'));
   if (typeof doc === 'string') throw new RafError(`${json} : ${doc}`);
-  // Vert mais sans empreintes (L526, issue #20) : clos avant le scellement, il tient le verrou total sans qu'aucun chemin ne le scelle. On rejoue l'acceptation et, verte, on pose les empreintes.
+  // Vert mais sans empreintes (issue #20) : clos avant le scellement, il tient le verrou total sans qu'aucun chemin ne le scelle.
+  // On rejoue l'acceptation et, verte, on pose les empreintes.
   const mode = modeSpecGreen(doc);
   if (mode.deja) {
     io.out(`${lotId} : ${json} est déjà vert, rien à faire`);
@@ -64,7 +65,8 @@ function specGreen(args: string[], ctx: { root: string; loadPlan: () => Plan; co
   setVert(repo, json); // déjà vrai pour un lot vert sans empreintes : le fichier garde ce qu'il avait
   try {
     git(repo, ['add', '--', json]);
-    // Le sujet reste court et fixe (le gabarit `plan.commit` du projet s'il y en a un, comme tout commit écrit par cadence, L343) ; les tests rescellés, sans borne, vont dans le corps, une ligne chacun.
+    // Le sujet reste court et fixe (le gabarit `plan.commit` du projet s'il y en a un, comme tout commit écrit par cadence) ;
+  // les tests rescellés, sans borne, vont dans le corps, une ligne chacun.
     const template = readPlanConfig(join(repo, 'cadence.yaml'), repo)?.commit;
     const subject = template ? planCommitMessage(template, { lot: lotId, action: mode.action }) : `chore(${lotId}): ${mode.action}`;
     const body = resceles.length ? ['empreintes rescellées (tests mis au point depuis le commit rouge) :', ...resceles.map((f) => `- ${f}`)].join('\n') : null;
@@ -84,9 +86,10 @@ function specGreen(args: string[], ctx: { root: string; loadPlan: () => Plan; co
 }
 
 /**
- * `cadence spec reseal <lot> <test>… --reason texte` (L200) : le chemin du lead quand un test d'acceptation scellé du lot EN COURS contredit la fiche.
- * Les tests (un ou plusieurs, L546) sont corrigés dans l'arbre de travail (fiche inchangée, ou amendée et commitée par des commits du lot, L217) ; la commande refait l'empreinte des seuls tests nommés, journalise la raison dans
- * acceptation.json, commite tests + acceptation en UN commit au sujet court et fixe, chemins et raison dans le corps (le nouveau commit rouge), et note la raison au lot. Le verrou garde tout le reste.
+ * `cadence spec reseal <lot> <test>… --reason texte` : le chemin du lead quand un test d'acceptation scellé du lot EN COURS contredit la fiche.
+ * Les tests (un ou plusieurs) sont corrigés dans l'arbre de travail (fiche inchangée, ou amendée et commitée par des commits du lot) ;
+ * la commande refait l'empreinte des seuls tests nommés, journalise la raison dans acceptation.json, commite tests + acceptation en UN commit
+ * au sujet court et fixe, chemins et raison dans le corps (le nouveau commit rouge), et note la raison au lot. Le verrou garde tout le reste.
  */
 function specReseal(args: string[], reason: string | undefined, porteur: string | undefined, ctx: { root: string; loadPlan: () => Plan; configPath: string; today: Day }, io: Io): number {
   if (args.length < 2 || !reason?.trim()) throw new RafError('usage : cadence spec reseal <lot> <test>… --reason "pourquoi le test contredit la fiche" [--porteur <lot en cours>, pour un lot livré]');
@@ -154,7 +157,7 @@ function specReseal(args: string[], reason: string | undefined, porteur: string 
   const tracked = !planRel.startsWith('..') && git(repo, ['ls-files', '--', planRel]).trim() !== '';
   if (tracked) {
     try {
-      // Les fichiers de plan.onWrite (L346) partent avec la note : la commande a tourné à l'écriture du plan.
+      // Les fichiers de plan.onWrite partent avec la note : la commande a tourné à l'écriture du plan.
       const withPlan = [planRel, ...dirtyPaths(repo, produced)];
       git(repo, ['add', '--', ...withPlan]);
       git(repo, ['commit', '-q', '-m', planCommitMessage(readPlanConfig(join(repo, 'cadence.yaml'), repo)?.commit, { lot: cite, action: PLAN_ACTIONS.resealed }), '--', ...withPlan]);
@@ -168,8 +171,8 @@ function specReseal(args: string[], reason: string | undefined, porteur: string 
 }
 
 /**
- * `cadence spec check|qa <fiche>` (L170) : code 0 valide, 1 écarts, 2 usage ou fichier illisible. `qa` imprime la section expectations.md de l'écran.
- * `configPath` : le cadence.yaml du dépôt, dont la clé `language:` (L791) donne les noms des états requis.
+ * `cadence spec check|qa <fiche>` : code 0 valide, 1 écarts, 2 usage ou fichier illisible. `qa` imprime la section expectations.md de l'écran.
+ * `configPath` : le cadence.yaml du dépôt, dont la clé `language:` donne les noms des états requis.
  */
 function spec(rest: string[], io: Io, configPath: string): number {
   const sub = rest[0];
@@ -208,7 +211,7 @@ export function cmdSpec(c: Ctx): number | Promise<number> {
   return 0;
 }
 
-/** `spec` est aussi un verbe de raf (raf spec <id> on|off, L186) : seuls check et qa vont à la fiche, sans lire le plan ; null pour les autres. */
+/** `spec` est aussi un verbe de raf (raf spec <id> on|off) : seuls check et qa vont à la fiche, sans lire le plan ; null pour les autres. */
 export function cmdSpecChecks(c: EarlyCtx): number | null {
   return c.rest[0] === 'check' || c.rest[0] === 'qa' ? spec(c.rest, c.io, resolve(c.io.cwd, c.values.config ?? join(c.root, 'cadence.yaml'))) : null;
 }

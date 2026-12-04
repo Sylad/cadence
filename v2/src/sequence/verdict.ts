@@ -9,10 +9,10 @@ type ModelesExacts = ReturnType<typeof modelesExacts>;
 
 type Maint = NonNullable<MesureEtape['maintenabilite']>;
 const somme = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
-// L876 : borne écrite le 2026-11-26, À MESURER par une séquence A contre A (lot L878) ;
+// Borne posée sans mesure, À MESURER par une séquence A contre A ;
 // justification dans docs/v2/banc.md
 export const BRUIT_PENTE_DUPLICATION = 0.1;
-/** Précision d'une pente (L876) : jugée et affichée à `decimales` chiffres, à `bruit` près. */
+/** Précision d'une pente : jugée et affichée à `decimales` chiffres, à `bruit` près. */
 type Precision = { decimales: number; bruit: number };
 // jscpd donne le centième de point
 const PRECISION_DUPLICATION: Precision = { decimales: 2, bruit: BRUIT_PENTE_DUPLICATION };
@@ -22,17 +22,17 @@ const signe = (x: number) => `${x >= 0 ? '+' : ''}${x}`;
 const pieces = (e: MesureEtape) => (e.lecture ? e.lecture.ouvertes.length + e.lecture.manquantes.length + e.lecture.apres_ecriture.length : 0);
 
 const virgule = (x: number) => String(Math.round(x * 100) / 100).replace('.', ',');
-/** L992 : écart (≥ 1) des deux bras à une étape, null si un bras manque, a échoué ou a un temps nul (comme `ecartPaire` du banc). */
+/** Écart (≥ 1) des deux bras à une étape, null si un bras manque, a échoué ou a un temps nul (comme `ecartPaire` du banc). */
 function ecartEtape(a?: MesureEtape, b?: MesureEtape): number | null {
   if (!a || !b || a.mesure.echec || b.mesure.echec || a.mesure.duree_s <= 0 || b.mesure.duree_s <= 0) return null;
   return Math.max(a.mesure.duree_s, b.mesure.duree_s) / Math.min(a.mesure.duree_s, b.mesure.duree_s);
 }
 
 /**
- * L992 : critères de temps d'une séquence. Une étape où les deux bras ont reçu le même brief (même `empreinte_bras`, le mode léger de
+ * Critères de temps d'une séquence. Une étape où les deux bras ont reçu le même brief (même `empreinte_bras`, le mode léger de
  * cadence-run donne bras-A.md) ne mesure pas le candidat mais le bruit d'une même session : elle sort du temps total. Une empreinte absente
- * d'un côté compte l'étape (échec fermé). L995 : un écart ≥ BRUIT_MAX n'écarte que ces étapes, le temps total reste bloquant, comme le banc
- * garde bloquants ses bancs fiables (`criteresTempsAuCalme`, src/bench/verdict.ts) ; en L992 il cachait un vrai écart (01-12 r1 : 2,70×).
+ * d'un côté compte l'étape (échec fermé). Un écart ≥ BRUIT_MAX n'écarte que ces étapes, le temps total reste bloquant, comme le banc
+ * garde bloquants ses bancs fiables (`criteresTempsAuCalme`, src/bench/verdict.ts) : écarter tout le temps total a caché un vrai écart de 2,70×.
  */
 export function criteresTempsSequence(r: ResultatSequence, ref: string, cand: string, tempsMax = BARRE_SPEC.temps_max): Critere[] {
   const ks = [...new Set([ref, cand].flatMap((b) => (r.etapes[b] ?? []).map((x) => x.k)))].sort((a, b) => a - b);
@@ -114,7 +114,7 @@ export function verdictSequence(r: ResultatSequence, ref: string, cand: string):
       lc.absents.length === 0 && lc.entieres === lc.t),
     penteCritere('pente de duplication', (m) => m.duplication_pct, ' point', PRECISION_DUPLICATION),
     penteCritere('pente des fichiers > 400 lignes', (m) => m.fichiers_400, '', PRECISION_FICHIERS),
-    ...criteresTempsSequence(r, ref, cand), // L992 : seules les étapes à briefs différents comptent
+    ...criteresTempsSequence(r, ref, cand), // seules les étapes à briefs différents comptent
     c('build à la dernière étape', `${et(ref).at(-1)?.build_ok ? 'ok' : 'ko'} · ${derniere?.build_ok ? 'ok' : 'ko'}`, 'ok', derniere?.build_ok === true),
   ];
   return { vert: criteres.every((x) => x.ok || !x.bloquant), criteres };
@@ -161,16 +161,16 @@ export const ligneSequence = (v: Verdict, e: { date: string; empreinte: string; 
 /** Verdict, rapport (md et json) dans `rapports/` et ligne d'historique d'une séquence passée. */
 export function conclureSequence(racine: string, r: ResultatSequence, ref: string, cand: string, e: { maintenant: Date; empreinte: string; modele_candidat: string; repetition?: number; repetitions?: number; alias?: Record<string, string>; version?: string; juge?: string; out?: (l: string) => void }): Verdict {
   const v = verdictSequence(r, ref, cand), repetition = e.repetition ?? 1, repetitions = e.repetitions ?? 1, nom = `${r.run}-${r.sequence}-r${repetition}`, base = join(racine, 'rapports', nom);
-  const env = environnement(e.version ?? versionClaude(), e.alias ?? {}, [ref, cand].flatMap((b) => (r.etapes[b] ?? []).map((x) => ({ ...x.mesure, bras: b }))), { alias: e.juge ?? '?', jugements: [r.jugement] }); // L742 ; L756 : juges
+  const env = environnement(e.version ?? versionClaude(), e.alias ?? {}, [ref, cand].flatMap((b) => (r.etapes[b] ?? []).map((x) => ({ ...x.mesure, bras: b }))), { alias: e.juge ?? '?', jugements: [r.jugement] }); // le dernier argument : les juges
   const entete = enteteEnvironnement(env, passagePrecedent(racine, nom)); mkdirSync(join(racine, 'rapports'), { recursive: true });
   writeFileSync(`${base}.md`, rapportSequence(r, ref, cand, v, { date: parisJour(e.maintenant).jour, empreinte: e.empreinte, repetition, repetitions, environnement: entete }));
-  writeFileSync(`${base}.json`, JSON.stringify({ verdict: v, environnement: env, resultat: r }, null, 2)); if (entete[0].startsWith('⚠')) e.out?.(entete[0]); // ⚠ sur la sortie aussi (revue L742)
+  writeFileSync(`${base}.json`, JSON.stringify({ verdict: v, environnement: env, resultat: r }, null, 2)); if (entete[0].startsWith('⚠')) e.out?.(entete[0]); // ⚠ sur la sortie aussi
   appendFileSync(join(racine, 'historique.jsonl'), `${ligneSequence(v, { date: e.maintenant.toISOString(), empreinte: e.empreinte, candidat: cand, reference: ref, modele_candidat: e.modele_candidat, sequence: r.sequence, run: r.run, repetition, repetitions, modeles_exacts: modelesExacts(env) })}\n`);
   return v;
 }
 
 /** Une répétition qui n'a pas pu se terminer : ligne rouge dans l'historique (un run sans ses N lignes n'autorise jamais la publication).
- * Revue L756 : `modeles_exacts` lus dans les étapes jouées avant l'interruption, « id non lu » pour un bras qu'aucune session n'a fait parler. */
+ * `modeles_exacts` lus dans les étapes jouées avant l'interruption, « id non lu » pour un bras qu'aucune session n'a fait parler. */
 export function echecRepetition(racine: string, e: { message: string; run: string; sequence: string; repetition: number; repetitions: number; maintenant: Date; empreinte: string; candidat: string; reference: string; modele_candidat: string;
   etapes?: Record<string, MesureEtape[]> }): Verdict {
   const modeles_exacts = modelesExacts(environnement('', {}, [e.reference, e.candidat].flatMap((b) => [{ bras: b }, ...(e.etapes?.[b] ?? []).map((x) => ({ ...x.mesure, bras: b }))])));

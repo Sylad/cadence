@@ -1,4 +1,4 @@
-// Les commandes qui lisent le plan et l'historique : commits, show, list, now, check, gantt, news (L488, sorti de cli.ts).
+// Les commandes qui lisent le plan et l'historique : commits, show, list, now, check, gantt, news.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { readPorteConfig } from '../porte-config.js';
@@ -31,7 +31,7 @@ function describe(l: Lot, commits: number, startedBy?: string): string {
   return `${l.quickwin ? '⚡ ' : ''}${l.id}  ${l.title}  (${bits.join(', ')})`;
 }
 
-/** Les lots bloqués de « À suivre » : dépendances ouvertes, événement `apres:` à venir (L1018), condition de tirage ; une ligne par cause, aucune sans lot. */
+/** Les lots bloqués de « À suivre » : dépendances ouvertes, événement `apres:` à venir, condition de tirage ; une ligne par cause, aucune sans lot. */
 function waitingLines(lots: Lot[], blocked: Lot[], today: Day): string[] {
   const gated = gateWaiting(lots, blocked);
   const byApres = apresWaiting(lots, blocked, today);
@@ -47,7 +47,7 @@ function waitingLines(lots: Lot[], blocked: Lot[], today: Day): string[] {
 function now(plan: Plan, root: string, newsDir: string, today: Day, io: Io): number {
   const lots = plan.lots();
   const linked = linkCommits(lots, planCommits(plan, root), plan.refs);
-  // Revue L779 r1 : un lot dont le start attend (branche tenue), ou que sert un cadence run vivant, est en cours, pas « à suivre ».
+  // Un lot dont le start attend (branche tenue), ou que sert un cadence run vivant, est en cours, pas « à suivre ».
   const started = startedElsewhere(root, cadenceHome());
   const { doing, ready, blocked } = nextUp(withStarted(lots, started), today);
   const work = workByLot(plan, root, linked, [...doing, ...ready.slice(0, 5)].map((l) => l.id));
@@ -145,7 +145,7 @@ export function cmdCommits(c: Ctx): number | Promise<number> {
   const plan = loadPlan();
   const id = rest[0];
   knownLot(plan, id, 'les commits se listent par lot, pas par sous-tâche');
-  // L976 (revue r1) : --revue, le conseil de revue des commits non revus du lot, le calcul du tour ; la fin de cadence run l'imprime. Rien quand rien n'attend.
+  // --revue, le conseil de revue des commits non revus du lot, le calcul du tour ; la fin de cadence run l'imprime. Rien quand rien n'attend.
   const advice = values.revue ? lotReviewAdvice(plan, root, id) : null;
   // Une lecture : le même ensemble que « raf done » et « raf check », plan en lecture seule compris.
   const lines = values.revue ? (advice ? [reviewAdviceLine(advice)] : []) : [...lotWork(plan, root, id).reverse().map(short), ...repoSections(plan, root, plan.lot(id))];
@@ -188,13 +188,13 @@ export function cmdList(c: Ctx): number | Promise<number> {
   return 0;
 }
 
-/** raf export [--json] : le plan entier en un document JSON versionné, sans date de génération (L470, M8). */
+/** raf export [--json] : le plan entier en un document JSON versionné, sans date de génération. */
 export function cmdExport(c: Ctx): number {
   c.io.out(JSON.stringify(exportPlan(c.loadPlan()), null, 2));
   return 0;
 }
 
-/** raf events [--since J] [--json] : les événements du plan, dérivés des dates, des notes, de l'historique git du plan et des commits (L470, M8). */
+/** raf events [--since J] [--json] : les événements du plan, dérivés des dates, des notes, de l'historique git du plan et des commits. */
 export function cmdEvents(c: Ctx): number {
   const { values, io, root, planPath, loadPlan } = c;
   if (values.since !== undefined && !isCalendarDay(values.since)) throw new RafError(`--since invalide : ${values.since} (attendu AAAA-MM-JJ)`);
@@ -247,7 +247,7 @@ export function cmdNow(c: Ctx): number {
   return now(c.loadPlan(), c.root, c.newsDir, c.today, c.io);
 }
 
-/** raf quickwins [--by champ] [--max jours] : les gains rapides prêts, groupés par un champ d'extension, et les prêts non estimés (L467). */
+/** raf quickwins [--by champ] [--max jours] : les gains rapides prêts, groupés par un champ d'extension, et les prêts non estimés. */
 export function cmdQuickwins(c: Ctx): number {
   const { values, io, loadPlan, planConfig, today } = c;
   const declared = Object.keys(planConfig?.settings.extras ?? {});
@@ -259,12 +259,12 @@ export function cmdQuickwins(c: Ctx): number {
 export function cmdNews(c: Ctx): number {
   const { rest, values, io, today, root, configPath, loadPlan, newsDir, refuseLongTitle } = c;
   const code = news(rest, loadPlan(), newsDir, today, values, io, refuseLongTitle, () => hypothesesOf(root, configPath, loadPlan().refs));
-  // L803 : après « raf news check », les phrases longues, passives ou à point-virgule des entrées, en avertissement (clé ecriture:, docs/ecriture.md)
+  // Après « raf news check », les phrases longues, passives ou à point-virgule des entrées, en avertissement (clé ecriture:, docs/ecriture.md)
   writingCheck(rest[0], configPath, newsDir, io.out);
   return code;
 }
 
-/** cadence ref coverage lit le plan (les lots faits qui citent les éléments) : il passe après le choix du plan, les autres ref n'y touchent pas (L367). */
+/** cadence ref coverage lit le plan (les lots faits qui citent les éléments) : il passe après le choix du plan, les autres ref n'y touchent pas. */
 export function cmdRef(c: Ctx): number | Promise<number> {
   const { rest, io, root, configPath, loadPlan } = c;
   return coverageCommand(rest.slice(1), loadPlan, io, { repo: root, specDir: readPorteConfig(configPath).spec.dir });

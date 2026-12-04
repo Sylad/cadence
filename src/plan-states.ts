@@ -4,7 +4,7 @@ import { isObject, list } from './yaml-keys.js';
 import { STATUSES, type Lot, type Status } from './plan.js';
 
 /**
- * États détaillés d'un projet (cadence.yaml : `plan.states`, L463). Chaque état a un statut de base (todo, doing, done, dropped) :
+ * États détaillés d'un projet (cadence.yaml : `plan.states`). Chaque état a un statut de base (todo, doing, done, dropped) :
  * le statut du lot en est dérivé, les portes de cadence (`raf done`, revue, UX…) ne lisent que lui.
  */
 export interface StateModel {
@@ -14,7 +14,7 @@ export interface StateModel {
   transitions?: Record<string, string[]>;
   /** État que pose `raf done` (le « terminé non livré ») ; absent : le premier état done. */
   done?: string;
-  /** État que pose la livraison (`plan.deliveredState`, L469) sur un lot terminé qu'elle contient ; absent : l'état n'est jamais modifié par la livraison. */
+  /** État que pose la livraison (`plan.deliveredState`) sur un lot terminé qu'elle contient ; absent : l'état n'est jamais modifié par la livraison. */
   delivered?: string;
   /** État bloqué : `raf status` y mémorise l'état d'avant (`state_before:`), `--back` y revient. */
   blocked?: string;
@@ -46,7 +46,7 @@ function parseTransitions(raw: unknown, states: Record<string, Status>, bad: Bad
   return transitions;
 }
 
-/** `doneState`, `deliveredState` (L469) et `blockedState` : un nom d'état déclaré, de statut done pour les deux premiers, todo ou doing pour le dernier. */
+/** `doneState`, `deliveredState` et `blockedState` : un nom d'état déclaré, de statut done pour les deux premiers, todo ou doing pour le dernier. */
 function stateNames(p: Record<string, unknown>, states: Record<string, Status>, bad: Bad): Pick<StateModel, 'done' | 'delivered' | 'blocked'> {
   for (const k of ['doneState', 'deliveredState', 'blockedState']) if (p[k] != null && typeof p[k] !== 'string') throw bad(`${k} : un nom d'état attendu`);
   const names: Pick<StateModel, 'done' | 'delivered' | 'blocked'> = {};

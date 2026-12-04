@@ -7,7 +7,10 @@ import type { PlanSettings, RafError } from './plan.js';
 const ON_WRITE_KEYS = ['command', 'files', 'onFailure'];
 const ON_FAILURE = ['refuse', 'warn'] as const;
 
-/** Clé `plan.onWrite` (L346) : la commande qui republie le plan après chaque écriture, lancée dans `cwd` (la racine du dépôt), les fichiers qu'elle produit (relatifs au dépôt, jamais hors de lui) et ce qu'un échec fait de l'écriture (`onFailure`, L471 : refuse par défaut). */
+/**
+ * Clé `plan.onWrite` : la commande qui republie le plan après chaque écriture, lancée dans `cwd` (la racine du dépôt), les fichiers qu'elle produit (relatifs
+ * au dépôt, jamais hors de lui) et ce qu'un échec fait de l'écriture (`onFailure` : refuse par défaut).
+ */
 export function readOnWrite(v: unknown, cwd: string, bad: (what: string) => RafError): NonNullable<PlanSettings['onWrite']> {
   if (!isObject(v)) throw bad('onWrite doit être un objet { command, files, onFailure }');
   for (const k of Object.keys(v)) if (!ON_WRITE_KEYS.includes(k)) throw bad(`onWrite.${k} inconnu (attendu : ${ON_WRITE_KEYS.join(', ')})`);
@@ -24,7 +27,7 @@ export function readOnWrite(v: unknown, cwd: string, bad: (what: string) => RafE
 }
 
 /**
- * Clé `plan.generated` (L974) : les fichiers ou dossiers que le projet régénère hors du code d'un lot (Nouveautés et copie publiée du plan :
+ * Clé `plan.generated` : les fichiers ou dossiers que le projet régénère hors du code d'un lot (Nouveautés et copie publiée du plan :
  * `frontend/public/nouveautes-data`, `frontend/public/plan-data`). Un commit qui ne touche qu'eux, le plan et `.cadence/` n'est pas du code du lot qu'il cite :
  * posé après le verdict de revue, il ne fait pas refuser le push. Chemins relatifs au dépôt, jamais hors de lui ni la racine ; un dossier couvre tout son contenu.
  * Ici, seulement validée à la lecture de cadence.yaml (rend `{}`, aucun réglage) : la clé est lue dans le cadence.yaml du commit jugé (src/plan-side.ts).
@@ -39,7 +42,7 @@ function checkGenerated(v: unknown, bad: (what: string) => RafError): Record<str
 }
 
 /**
- * L868 : `plan.generated`, gardé dans les réglages (`cadence deliver` commite avec le plan ceux que git voit modifiés), et `plan.regenerate`, la commande qui
+ * `plan.generated`, gardé dans les réglages (`cadence deliver` commite avec le plan ceux que git voit modifiés), et `plan.regenerate`, la commande qui
  * régénère les fichiers dérivés du plan (`plan.files`, `plan.generated`) quand cadence écrit le plan hors de raf (`cadence deliver`) ou l'intègre (`cadence run`).
  */
 export function readDerived(p: Record<string, unknown>, bad: (what: string) => RafError): Pick<PlanSettings, 'generated' | 'regenerate'> {
@@ -49,5 +52,5 @@ export function readDerived(p: Record<string, unknown>, bad: (what: string) => R
   return { ...(p.generated == null ? {} : { generated: d.generes }), ...(p.regenerate == null ? {} : { regenerate: String(p.regenerate) }) };
 }
 
-/** Un chemin relatif au dépôt normalisé (« / » finaux retirés) : la règle de scripts/derives-du-plan.mjs, la même pour raf et cadence run (revue L868, 4). */
+/** Un chemin relatif au dépôt normalisé (« / » finaux retirés) : la règle de scripts/derives-du-plan.mjs, la même pour raf et cadence run. */
 const repoPath = cheminDuDepot;

@@ -10,7 +10,7 @@ export interface OLock {
   /** Heure de démarrage du processus porteur : avec le pid, son identité (un pid se réutilise). Absente des anciens verrous. */
   start?: string;
   /**
-   * Verrou déclaré (tâche locale du lead, L519) : tenu sans processus porteur, jusqu'à sa libération explicite (`releaseLock`), que `pid` vive ou non.
+   * Verrou déclaré (tâche locale du lead) : tenu sans processus porteur, jusqu'à sa libération explicite (`releaseLock`), que `pid` vive ou non.
    * `until` est l'échéance annoncée (TTL) : passée, le verrou tient toujours — il se signale en ⚠ (`lockOverdue`), il ne tombe jamais en silence.
    */
   until?: string;

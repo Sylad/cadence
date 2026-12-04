@@ -1,8 +1,8 @@
-// L977 : la base du cliquet (qualite-baseline.json) fusionnée clé par clé avec celle de main, après le rebase d'un lot de cadence run.
-// Le 30-11, L976 et L975 sont arrivés à la porte rouge « Qualité : mesure empire » (src/perf.ts 757 contre 756) : le lot avait figé (--ecrire) un gain
-// de main sur un fichier qu'il ne touche pas, main y avait ajouté une ligne en gardant sa valeur, et git avait gardé la ligne du lot au rebase.
+// La base du cliquet (qualite-baseline.json) fusionnée clé par clé avec celle de main, après le rebase d'un lot de cadence run.
+// Sans fusion, la porte rougit en « Qualité : mesure empire » : le lot a figé (--ecrire) un gain de main sur un fichier qu'il ne touche pas,
+// main y a ajouté une ligne en gardant sa valeur, et git garde la ligne du lot au rebase (docs/specs/base-cliquet-integration/fiche.yaml).
 // Choix : fusionner plutôt que re-mesurer — aucune mesure (ESLint, knip, jscpd : ~20 s) en plus de celle de la porte, un calcul sur trois fichiers JSON
-// et le diff du lot, qui couvre les deux cas vécus. Un fichier touché des deux côtés garde la valeur la plus basse : si la mesure la dépasse, la porte le dit.
+// et le diff du lot, qui couvre ces deux cas. Un fichier touché des deux côtés garde la valeur la plus basse : si la mesure la dépasse, la porte le dit.
 // Lancé par cadence run avant chaque porte (run.regenerate de cadence.yaml) : node scripts/qualite-fusion.mjs --contre main. Recette : docs/qualite.md.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -27,7 +27,7 @@ export function fusionnerBases(lot, main, touche) {
 
 /**
  * Réécrit la base de `racine` par fusionnerBases contre celle du départ (`ref`, voir lireRef) ; les fichiers touchés sont le diff net du lot depuis ce départ.
- * Un lot de config (L824) garde sa base, la mesure exacte de son sommet. Rend { code, texte } ; le fichier n'est réécrit que s'il change.
+ * Un lot de config garde sa base, la mesure exacte de son sommet. Rend { code, texte } ; le fichier n'est réécrit que s'il change.
  */
 export function fusionner(racine, ref) {
   if (!ref) return { code: 2, texte: 'usage : node scripts/qualite-fusion.mjs --contre <ref> (la base fusionnée est celle du point de départ du lot).' };

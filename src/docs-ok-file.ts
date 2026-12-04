@@ -3,7 +3,7 @@ import { parseDocument } from 'yaml';
 import type { Day } from './dates.js';
 import { RafError } from './plan.js';
 
-/** Fichier d'acquittement docs-ok d'un plan en lecture seule, relatif à la racine du dépôt (L386). */
+/** Fichier d'acquittement docs-ok d'un plan en lecture seule, relatif à la racine du dépôt. */
 export const DOCS_OK_FILE = '.cadence/docs-ok.yaml';
 
 /** Les acquittements du fichier : lot → { date, reason }. Une entrée sans raison n'acquitte rien ; un fichier illisible est une erreur qui le nomme. */

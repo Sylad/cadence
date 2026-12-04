@@ -1,4 +1,4 @@
-// Écriture courte contrôlée (L803, D-31) : les principes de l'ASD-STE100 transposés au français, pour les textes qu'on lit sans la conversation
+// Écriture courte contrôlée : les principes de l'ASD-STE100 transposés au français, pour les textes qu'on lit sans la conversation
 // (entrées Nouveautés, rapports de revue, bilan du jour). Le contrôle SIGNALE, il ne réécrit rien : une phrase de plus de 25 mots (20 pour une
 // consigne), une voix passive, un point-virgule qui lie deux idées. Il mesure aussi la longueur moyenne des phrases, la mesure avant/après du lot.
 // Seuils réglables par projet (clé `ecriture:` de cadence.yaml). Rien de propre à un dépôt : la recette est dans docs/ecriture.md.
@@ -152,7 +152,7 @@ function dansCitation(texte, i) {
 /**
  * Les phrases d'un bloc nettoyé : coupure après « . ! ? … » suivis d'un blanc puis d'une majuscule, d'un chiffre ou d'un guillemet ouvrant ;
  * « p. ex. la » ou « etc. et » ne coupent donc pas. Pas de coupure non plus après une abréviation (Cf., M., Mme., p. ex., n°.), après « Etc. »
- * seul, ni à l'intérieur d'une citation « … » (L810). La fin du bloc termine la phrase.
+ * seul, ni à l'intérieur d'une citation « … ». La fin du bloc termine la phrase.
  */
 function decouper(texte) {
   const codes = [];

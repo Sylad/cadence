@@ -1,5 +1,5 @@
 /**
- * Bac à sable des sessions lancées par cadence (L168) : une session ne touche pas à la production. Idée reprise du sandbox de
+ * Bac à sable des sessions lancées par cadence : une session ne touche pas à la production. Idée reprise du sandbox de
  * docker/docker-agent (réseau fermé par défaut), ramenée à ce que cadence maîtrise : l'environnement du processus.
  *
  * Mesuré sur Big-Blue : une session hérite de `KUBECONFIG` (qui désigne `~/.kube/config`, donc la prod) ; `kubectl` du

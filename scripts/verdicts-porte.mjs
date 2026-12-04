@@ -1,7 +1,7 @@
-// Les verdicts de la porte par sha (L426), dans l'état partagé du dépôt : `.git/cadence/gate-verdicts.json`, commun à tous les worktrees.
-// Écrits par `cadence verify --gate` (src/verify-gate.ts) et, depuis L786, par la porte complète de `cadence run` (v2/src/run/run.ts) ; lus par le
-// hook pre-push (src/push-guard.ts). Un seul code pour les trois : un verdict qu'une porte écrit, le hook le lit (le 19-11, le sha qu'un run venait
-// d'intégrer, porte verte jouée, était refusé au push « aucun verdict de la porte pour ce sha »).
+// Les verdicts de la porte par sha, dans l'état partagé du dépôt : `.git/cadence/gate-verdicts.json`, commun à tous les worktrees.
+// Écrits par `cadence verify --gate` (src/verify-gate.ts) et par la porte complète de `cadence run` (v2/src/run/run.ts) ; lus par le
+// hook pre-push (src/push-guard.ts). Un seul code pour les trois : un verdict qu'une porte écrit, le hook le lit (sinon le sha qu'un run vient
+// d'intégrer, porte verte jouée, est refusé au push « aucun verdict de la porte pour ce sha »).
 // JavaScript sans dépendance, comme scripts/regeneration.mjs : src et v2 l'importent hors de leur rootDir.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';

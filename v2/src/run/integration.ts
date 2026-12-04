@@ -1,9 +1,9 @@
-// L865 (issue #76 du compte pro, absorbe L774) : deux cadence run du même dépôt qui finissent à quelques secondes d'écart. Le second lisait l'arbre principal
-// pendant l'avance rapide du premier (« modifications non commitées » désignant les fichiers en cours d'écriture) ou trouvait son index.lock : refus-integration
-// avec une porte verte, 4 fois sur 8 pendant L773. L'intégration (lecture de l'arbre principal, avance rapide, retrait du worktree) passe donc sous un verrou
+// Issue #76 : deux cadence run du même dépôt qui finissent à quelques secondes d'écart. Le second lit l'arbre principal
+// pendant l'avance rapide du premier (« modifications non commitées » désignant les fichiers en cours d'écriture) ou trouve son index.lock : refus-integration
+// avec une porte verte. L'intégration (lecture de l'arbre principal, avance rapide, retrait du worktree) passe donc sous un verrou
 // par dépôt, dans le dossier git commun (le même pour tous les worktrees) ; un verrou laissé par un mort ne tient rien (../verrou.ts). Un verrou git laissé par
 // un autre outil (le lead qui commite son plan) est réessayé quelques fois avant de rendre le lot.
-// L966 (vécu 30-11 : L965 rendu refus-integration) : un index.lock orphelin est retiré, un autre verrou git laissé nommé dans le refus avec son rm.
+// Un index.lock orphelin est retiré, un autre verrou git laissé nommé dans le refus avec son rm.
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { isAbsolute, join } from 'node:path';
 import { reessayerSurVerrou } from '../../../scripts/verrou-git-orphelin.mjs';
@@ -46,7 +46,7 @@ export function sousVerrouIntegration<T>(repo: string, id: string, out: (l: stri
   try { return faire(); } finally { rendreVerrou(f); }
 }
 
-/** Une commande git de l'arbre principal, rejouée quand elle échoue sur un verrou git posé par un autre processus (au plus ESSAIS_VERROU_GIT fois). L966 : un
+/** Une commande git de l'arbre principal, rejouée quand elle échoue sur un verrou git posé par un autre processus (au plus ESSAIS_VERROU_GIT fois). Un
  * index.lock orphelin est retiré, un verrou laissé nommé dans stderr avec la reprise du run `id` (la boucle vit dans scripts/verrou-git-orphelin.mjs). */
 export function gitAvecReessai(cwd: string, args: string[], out: (l: string) => void, attendre: (ms: number) => void = dormir, id?: string): SpawnSyncReturns<string> {
   const o = { cwd, commande: args[0], out, attendre, essais: ESSAIS_VERROU_GIT, pause: PAUSE_VERROU_GIT_MS, motif: VERROU_GIT, id };

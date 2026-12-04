@@ -9,7 +9,7 @@ import { decisionPending } from './tirage.js';
 import { readResources } from './resources.js';
 import { startedElsewhere, withStarted } from './started-elsewhere.js';
 
-/** Un lot tirable (à faire, sans dépendance ouverte, L601) dont aucune ressource n'est prise (L252) ; `uses` n'est écrit que si le lot en porte. */
+/** Un lot tirable (à faire, sans dépendance ouverte) dont aucune ressource n'est prise ; `uses` n'est écrit que si le lot en porte. */
 export interface FreeLot {
   id: string;
   title: string;
@@ -40,11 +40,11 @@ function sharingProjects(dir: string): string[] {
 
 const plansOf = (dir: string): Lot[] => planLoader(repoOf(dir))().lots();
 
-/** Le plan, avec en cours les lots démarrés hors du plan (revue L779 r1 : start en attente, --lot d'un cadence run vivant de `home`). */
+/** Le plan, avec en cours les lots démarrés hors du plan (start en attente, --lot d'un cadence run vivant de `home`). */
 const startedPlansOf = (dir: string, home: string): Lot[] => withStarted(plansOf(dir), startedElsewhere(repoOf(dir), home));
 
 /**
- * Ce que tient le plan de `dir` : les ressources de ses lots `doing`, et (revue L779 r1) ses lots démarrés hors du plan — start en attente, --lot d'un
+ * Ce que tient le plan de `dir` : les ressources de ses lots `doing`, et ses lots démarrés hors du plan — start en attente, --lot d'un
  * cadence run vivant —, en cours eux aussi et à ne pas proposer. Un plan illisible ne tient aucune ressource connue.
  */
 function heldByPlan(dir: string, home: string): { uses: string[]; started: string[] } {
@@ -74,8 +74,9 @@ function taken(dirs: string[], home: string): { resources: Set<string>; running:
 }
 
 /**
- * Pour chaque dossier de projet de `dirs`, ses lots tirables dans l'ordre du tirage (comme `nextUp` : en tête les lots validés par l'humain ou à `apres:` passé, L1018, hors « à décider » et hors lots démarrés hors du plan) dont aucune ressource
- * n'est prise par un lot `doing` d'un des projets (ou de ceux qui partagent leurs ressources, voir `sharingProjects`). Un lot sans `uses:` n'en tient aucune : il est libre.
+ * Pour chaque dossier de projet de `dirs`, ses lots tirables dans l'ordre du tirage (comme `nextUp` : en tête les lots validés par l'humain ou à `apres:`
+ * passé, hors « à décider » et hors lots démarrés hors du plan) dont aucune ressource n'est prise par un lot `doing` d'un des projets (ou de ceux qui
+ * partagent leurs ressources : `sharingProjects`). Un lot sans `uses:` n'en tient aucune, il est libre.
  * Les projets sans lot libre n'ont pas d'entrée (clé : le dossier) ; un plan illisible est sauté.
  */
 export function readyFree(dirs: string[], home: string, today?: Day): Map<string, FreeLot[]> {

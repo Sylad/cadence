@@ -1,4 +1,4 @@
-// plan.journal (L582, M10) : le journal d'événements d'un plan tenu par un autre outil (ndjson, une ligne par fait), lu dans cadence.yaml et réécrit par `raf import --to-config`.
+// plan.journal : les événements d'un plan tenu par un autre outil (ndjson, un fait par ligne), lu dans cadence.yaml, réécrit par `raf import --to-config`.
 import { appendFileSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';

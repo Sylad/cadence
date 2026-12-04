@@ -1,6 +1,6 @@
-// L764 : l'environnement où une porte va jouer, lu AVANT de la jouer. Le 17-11, cinq portes rouges trompeuses : node_modules installé avant le
-// dernier package-lock.json (assets reconstruits avec l'ancien Tailwind, tests sautés), Node du PATH refusé par .nvmrc ou engines.node (Astro 7 refuse
-// Node 22.22.3 ; la porte d'un cadence run hérite du PATH figé de la session du lead). Une seule lecture pour `cadence verify --gate` (src/verify-gate.ts)
+// L'environnement où une porte va jouer, lu AVANT de la jouer : sinon la porte rougit pour une raison qui n'est pas le code. Deux pièges : node_modules
+// installé avant le dernier package-lock.json (assets reconstruits avec une ancienne dépendance, tests sautés), Node du PATH refusé par .nvmrc ou
+// engines.node (la porte d'un cadence run hérite du PATH figé de la session du lead). Une seule lecture pour `cadence verify --gate` (src/verify-gate.ts)
 // et la porte d'un `cadence run` (v2/src/run/run.ts). JavaScript sans dépendance, comme arbre-non-commite.mjs ; sa déclaration est environnement-porte.d.mts.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync } from 'node:fs';
@@ -9,8 +9,8 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 /** La variable qui fait jouer la porte malgré un environnement périmé (un faux positif ne bloque jamais une porte). */
 export const JOUER_QUAND_MEME = 'CADENCE_PORTE_ENV';
 
-// L907 : plus de profondeur bornée — chaque package-lock.json du dépôt est lu, à quelque niveau qu'il soit (le 26-11, seul services/api de maritime
-// avait été vu). Les dépendances (node_modules), .git, les dossiers cachés et les sorties de construction ne sont pas parcourus.
+// Pas de profondeur bornée : chaque package-lock.json du dépôt est lu, à quelque niveau qu'il soit (une borne laisse passer un sous-projet profond).
+// Les dépendances (node_modules), .git, les dossiers cachés et les sorties de construction ne sont pas parcourus.
 const SAUTES = new Set(['node_modules', '.git', '.cadence-run', '.venv', 'dist']);
 /** Écarts nommés par dossier ; au-delà, leur compte. */
 const NOMMES = 5;
@@ -26,7 +26,7 @@ const lireJson = (f) => {
 const saute = (nom) => SAUTES.has(nom) || nom.startsWith('.');
 
 /**
- * L906/t2 (revue L906, M2 ; note de L908) : dans un dépôt git dont `racine` est la racine, les dossiers des package-lock.json que git suit ou ne
+ * Dans un dépôt git dont `racine` est la racine, les dossiers des package-lock.json que git suit ou ne
  * fait pas ignorer (un `tmp/copie/` ignoré n'est pas dans le périmètre de la porte : jamais lu, jamais de npm ci) ; null hors d'un dépôt git.
  */
 function dossiersSuivis(racine) {
@@ -77,9 +77,9 @@ const nomDe = (cle) => cle.slice(cle.lastIndexOf('node_modules/') + 'node_module
 
 /**
  * (a) Les paquets dont la version installée n'est pas celle de package-lock.json, et ceux que le lockfile demande sans qu'ils soient installés
- * (hors optionnels). Deux lectures réunies : node_modules/.package-lock.json (écrit par npm à chaque installation, tous les paquets), et (L907) le
- * package.json installé de chaque dépendance directe (node_modules/<nom>/package.json), qui ne dépend pas du lockfile caché : le 26-11, maritime avait
- * frontend/node_modules/maplibre-gl en 5.24.0 contre 6.19.0 au lockfile et la porte n'en a rien dit. [] quand node_modules est à jour ou qu'on ne
+ * (hors optionnels). Deux lectures réunies : node_modules/.package-lock.json (écrit par npm à chaque installation, tous les paquets), et le
+ * package.json installé de chaque dépendance directe (node_modules/<nom>/package.json), qui ne dépend pas du lockfile caché : celui-ci peut dire
+ * à jour un paquet installé à un autre majeur que le lockfile. [] quand node_modules est à jour ou qu'on ne
  * peut rien en dire (pas de node_modules, pas de lockfile v2+).
  */
 export function ecartsLockfile(dossier) {
@@ -104,8 +104,8 @@ export function ecartsLockfile(dossier) {
 }
 
 /**
- * Revue L1057 r1 (M1) : un dossier sans node_modules d'un monorepo aux dépendances remontées résout ses paquets dans un node_modules au-dessus (Codex :
- * frontend résout yaml 2.8.2 à la racine, son verrou demande 2.9.0 ; la porte le voyait après la session, dès qu'un frontend/node_modules/.vite existait).
+ * Un dossier sans node_modules d'un monorepo aux dépendances remontées résout ses paquets dans un node_modules au-dessus, qui peut être en retard
+ * sur son propre verrou (frontend résout yaml 2.8.2 à la racine, son verrou demande 2.9.0).
  * Chaque dépendance directe que Node résout est comparée au verrou ; une dépendance que rien ne résout n'est pas jugée (un sous-projet jamais installé).
  */
 function ecartsResolus(dossier, verrou) {
@@ -216,7 +216,7 @@ export function satisfait(version, plage) {
 
 /**
  * La version de .nvmrc ou .node-version (« 22 », « v22.12.0 ») tenue par `version` ? null pour un alias (lts/*, node) : rien n'est jugé.
- * Revue L764 r1 (M1) : jamais au patch près. Toujours le même majeur ; quand une engines.node est déclarée, c'est elle qui dit le minimum (warhammer40k :
+ * Jamais au patch près. Toujours le même majeur ; quand une engines.node est déclarée, c'est elle qui dit le minimum (warhammer40k :
  * .nvmrc 22.23.5, engines >=22.12.0, Node 22.22.3 accepté) ; sans engines, la version de .nvmrc est un minimum dans son majeur (22.23.6 la tient).
  */
 function tientNvmrc(version, voulu, auMajeur) {
@@ -232,16 +232,17 @@ export function nodeDuPath(env = process.env) {
   return r.status === 0 ? r.stdout.trim() : null;
 }
 
-/** Revue L1057 r1 (m3) : un chemin collé tel quel dans bash (entre apostrophes dès qu'il a autre chose que lettres, chiffres, « _ . / - »). */
+/** Un chemin collé tel quel dans bash (entre apostrophes dès qu'il a autre chose que lettres, chiffres, « _ . / - »). */
 const shell = (t) => (/^[\w./-]+$/.test(t) ? t : `'${t.replaceAll("'", "'\\''")}'`);
 
 const RELANCER = 'puis relancer la porte depuis un shell où « node --version » la donne (la porte d\'un cadence run hérite du PATH de la session qui l\'a lancé : relancer cette session)';
 
 /**
  * Ce qui rendrait la porte jouée dans `racine` trompeuse, chaque problème avec la commande qui remet à niveau : { probleme, remede }[] ; [] si rien.
- * `env` : l'environnement des commandes de la porte (son PATH trouve le Node qu'elles lanceront). `node` : la version déjà lue (tests), sinon `nodeDuPath(env)`.
+ * `env` : l'environnement des commandes de la porte (son PATH trouve le Node qu'elles lanceront). `node` : la version déjà lue (tests), sinon
+ * `nodeDuPath(env)`.
  */
-// `arbre` (revue L764 r1, M2) : le dossier qui fournit les dépendances de `racine` et que nomment les remises à niveau — l'arbre principal quand la porte
+// `arbre` : le dossier qui fournit les dépendances de `racine` et que nomment les remises à niveau — l'arbre principal quand la porte
 // joue dans une copie jetable, retirée à la fin de la porte (src/verify-gate.ts) ; `racine` elle-même sinon.
 export function environnementPerime(racine, env = process.env, node, { arbre = racine } = {}) {
   const dirs = dossiers(racine);
@@ -279,7 +280,7 @@ function perimesLockfile(racine, dirs, arbre) {
     const e = ecartsLockfile(d), nom = nomRelatif(racine, d);
     if (!e.length) continue;
     const dits = e.slice(0, NOMMES).join(' ; ') + (e.length > NOMMES ? ` ; et ${e.length - NOMMES} autre(s)` : '');
-    const quoi = existsSync(join(d, 'node_modules')) ? `${nom}/node_modules n'est pas à jour de` : `${nom} n'a pas de node_modules et résout ses dépendances au-dessus, en retard sur`; // L1057 r1 (M1)
+    const quoi = existsSync(join(d, 'node_modules')) ? `${nom}/node_modules n'est pas à jour de` : `${nom} n'a pas de node_modules et résout ses dépendances au-dessus, en retard sur`;
     problemes.push({ probleme: `${quoi} ${nom}/package-lock.json (${e.length} écart(s) : ${dits})`, remede: remiseLockfile(racine, arbre, d), dossier: d, ecarts: e.length });
   }
   return problemes;
@@ -303,7 +304,7 @@ function exigencesNode(racine, dirs, arbre) {
 }
 
 /**
- * Revue L1057 r1 (m3) : la version à donner à nvm pour une engines.node, jamais « <version> » (bash le lit comme une redirection). Le dernier ensemble de la
+ * La version à donner à nvm pour une engines.node, jamais « <version> » (bash le lit comme une redirection). Le dernier ensemble de la
  * plage (le plus récent d'ordinaire) dont la borne basse est lisible : son majeur seul quand aucune borne haute ne coupe ce majeur (nvm prend le plus récent
  * du majeur), sinon la borne basse exacte ; null sans borne basse (« <18 »).
  */
@@ -332,9 +333,8 @@ function perimesNode(racine, dirs, env, node, arbre) {
   return exigences.filter((x) => x.juge(v) === false).map((x) => ({ probleme: `le Node du PATH de la porte est ${v}, ${x.ou} demande ${x.voulu}`, remede: `${x.installer}, ${RELANCER}` }));
 }
 
-// --- L906 : la remise à niveau de node_modules jouée par la porte elle-même ---
-// Le 26-11 sur maritime, un run rendu environnement-perime (489 écarts dans services/api, lot qui ne touchait que le frontend) et le verify --gate du lead
-// refusé pareil : la remise à niveau était connue (npm ci du dossier), la porte la demandait à l'humain. Elle la joue désormais elle-même, lockfile seul
+// --- La remise à niveau de node_modules jouée par la porte elle-même ---
+// La remise à niveau est connue (npm ci du dossier) : la demander à l'humain bloque un run pour rien. La porte la joue donc elle-même, lockfile seul
 // (un Node hors de .nvmrc ou engines.node reste rendu : la porte ne change pas le Node de la session), et ne rend la main que si npm ci échoue.
 
 /** Délai d'un npm ci joué par la porte. */
@@ -356,13 +356,13 @@ const secondes = (ms) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
 export const MIS_DE_COTE = '.node_modules.avant-npm-ci';
 
 /**
- * L906/t1 (revue L906, M1) : npm ci vide node_modules avant d'installer ; en échec (réseau coupé, registre sans jeton, délai), l'arbre du lead restait
+ * Npm ci vide node_modules avant d'installer ; en échec (réseau coupé, registre sans jeton, délai), l'arbre du lead resterait
  * sans dépendances. Le node_modules en place est donc mis de côté (renommé dans le même dossier, sans copie), npm ci installe à neuf, puis : réussi,
  * l'ancien est retiré ; en échec, l'installation partielle est retirée et l'ancien remis en place, utilisable comme avant la porte.
  */
 function aCoteDeLAncien(dossier, f) {
   const nm = join(dossier, 'node_modules'), ancien = join(dossier, MIS_DE_COTE);
-  if (!existsSync(nm)) return sansAncien(nm, f); // L1057 r1 (M1) : un dossier qui résout ses dépendances au-dessus n'a rien à mettre de côté
+  if (!existsSync(nm)) return sansAncien(nm, f); // un dossier qui résout ses dépendances au-dessus n'a rien à mettre de côté
   try {
     rmSync(ancien, { recursive: true, force: true });
     renameSync(nm, ancien);
@@ -404,16 +404,16 @@ function reprendreLesAnciens(dirs) {
 /**
  * L'environnement de la porte, remis à niveau d'abord : `npm ci` joué dans chaque dossier dont node_modules est en retard sur package-lock.json, puis
  * l'environnement relu. Rend { problemes, remis, lignes } : `problemes`, ce qui reste périmé (rendu comme avant par lignesPerime), avec, si un npm ci a
- * échoué, sa cause (code et fin de sortie) en tête ; `remis`, les npm ci réussis ({ dossier, ecarts, ms }) ; `lignes`, ce que la porte en dit, préfixé par `qui`,
- * avec le temps ajouté, chacune passée aussi à `out` quand il est donné. Un dossier à jour ne voit jamais npm ci. `env`, `node`, `arbre` : comme
- * environnementPerime ; `lancer` (tests) remplace `npmCi` ; `par` (L1057) : qui joue npm ci, dit dans la cause d'un échec (« la porte » par défaut, « le lancement du run ») ;
- * `nodeDAbord` (revue L1057 r1, m5) : un Node refusé rend sans jouer aucun npm ci.
+ * échoué, sa cause (code et fin de sortie) en tête ; `remis`, les npm ci réussis ({ dossier, ecarts, ms }) ; `lignes`, ce que la porte en dit, préfixé par
+ * `qui`, avec le temps ajouté, chacune passée aussi à `out` quand il est donné. Un dossier à jour ne voit jamais npm ci. `env`, `node`, `arbre` : comme
+ * environnementPerime ; `lancer` (tests) remplace `npmCi` ; `par` : qui joue npm ci, dit dans la cause d'un échec
+ * (« la porte » par défaut, « le lancement du run ») ; `nodeDAbord` : un Node refusé rend sans jouer aucun npm ci.
  */
 export function remettreANiveau({ qui, racine, env = process.env, node, arbre = racine, out = () => {}, lancer = npmCi, par = 'la porte', nodeDAbord = false }) {
   reprendreLesAnciens(dossiers(racine));
   const o = { arbre }, avant = environnementPerime(racine, env, node, o);
   const retard = avant.filter((p) => p.dossier);
-  // Revue L1057 r1 (m5) : au lancement d'un run (`nodeDAbord`), un Node refusé l'est avant tout npm ci, qui ne changerait rien au refus ; la porte, elle,
+  // Au lancement d'un run (`nodeDAbord`), un Node refusé l'est avant tout npm ci, qui ne changerait rien au refus ; la porte, elle,
   // remet node_modules à niveau quand même (la porte suivante, relancée sous le bon Node, n'a plus à le faire)
   if (!retard.length || (nodeDAbord && retard.length < avant.length)) return { problemes: avant, remis: [], lignes: [] };
   const remis = [], lignes = [], dire = (l) => { lignes.push(l); out(l); };

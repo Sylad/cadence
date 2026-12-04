@@ -1,4 +1,5 @@
-// Porte déportée (L403) : build et tests joués par ssh sur l'hôte `porte.gate.host`, au sha poussé dans un dépôt nu, avec un cache de dépendances par empreinte des lockfiles.
+// Porte déportée : build et tests joués par ssh sur l'hôte `porte.gate.host`, au sha poussé dans un dépôt nu, avec un cache de dépendances par
+// empreinte des lockfiles.
 // Ce module ne connaît ni nom de machine ni nom de dépôt : l'hôte vient de la config, le dossier de travail distant est dérivé du dossier du projet (`.cadence-gate/<projet>`).
 
 import { spawn, spawnSync } from 'node:child_process';
@@ -134,7 +135,7 @@ interface OpenOpts {
   host: string;
   /** `porte.gate.install` : remplit un cache absent, sur l'hôte (R15). */
   install?: string;
-  /** `porte.gate.refs` : références locales poussées avec le sha (L617). */
+  /** `porte.gate.refs` : références locales poussées avec le sha. */
   refs?: string[];
   /** Dépôt local qui porte le sha. */
   repo: string;
@@ -148,7 +149,7 @@ interface OpenOpts {
   timeoutMs: number;
   /** CADENCE_TEST_WORKERS d'une commande de la porte, d'après les cœurs de l'hôte (R13). */
   workers: (hostCores: number) => number;
-  /** Sonde déjà faite (préflight d'un lot, L639) : l'ouverture ne sonde pas une seconde fois. */
+  /** Sonde déjà faite (préflight d'un lot) : l'ouverture ne sonde pas une seconde fois. */
   probed?: HostProbe;
 }
 
@@ -225,7 +226,7 @@ async function probeHost(host: string, env: Env, connectS: number, timeoutMs: nu
 
 /**
  * Les références de `gate.refs` en refspecs `+<sha>:<nom complet>` (`refs/heads/main`, `refs/remotes/origin/main`) : le nom complet garde le sens d'`origin/main` côté hôte ;
- * rend la cause d'une référence introuvable en local (L617).
+ * rend la cause d'une référence introuvable en local.
  */
 function refspecsOf(o: OpenOpts): string[] | string {
   const out: string[] = [];

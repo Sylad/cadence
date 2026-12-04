@@ -8,7 +8,7 @@ import { isObject } from './yaml-keys.js';
 import { queueSortie, texteSortie, type Sortie } from './release-fumee.js';
 
 /**
- * L698 (D-14, erreur 2 du relevé du 10-11, suite de L696) : 7 des 10 versions cassées du 28-10 au 10-11 l'ont été dans la CI de
+ * 7 versions cassées sur 10 relevées l'ont été dans la CI de
  * publication (publish.yml), que la porte jouée dans l'arbre du lead et la fumée du paquet installé ne couvrent pas : un fichier non
  * suivi présent dans tout arbre local et absent du checkout de la CI (1.25.0), un test qui lit le dernier tag (1.34.0), un cliquet sans
  * branche (1.42.0), un test documentaire (1.22.0). Avant tout écrit, cadence release rejoue dans un clone neuf du commit de version
@@ -26,7 +26,7 @@ interface WorkflowCI { fichier: string; etapes: EtapeCI[] }
 interface CommitDeVersion { version: string; writes: Map<string, string>; removes?: string[]; copies: string[] }
 
 /**
- * Revue L698 r1 (D-16) : une liste noire laissait passer « echo … && npm publish », « echo x; git push », pnpm/changeset publish. Seules sont
+ * Une liste noire laisserait passer « echo … && npm publish », « echo x; git push », pnpm/changeset publish. Seules sont
  * jouées les étapes dont chaque ligne est une commande de la liste blanche, écrite en mots simples (aucun caractère du shell : ni enchaînement,
  * ni tube, ni sous-shell, ni substitution, ni redirection, ni variable). Ces libellés ne servent qu'à dire pourquoi une étape n'est pas jouée.
  */
@@ -46,7 +46,7 @@ const RAISONS: [RegExp, string][] = [
 /** Un mot de commande sans rien que bash interprète. */
 const CARACTERE_SHELL = /[^\w@%+=:,./\s-]/;
 /**
- * Les sous-commandes npm de la liste blanche et les scripts de cycle de vie qu'elles jouent. Revue L698 r2 (D-17), mesuré avec npm 12.2 :
+ * Les sous-commandes npm de la liste blanche et les scripts de cycle de vie qu'elles jouent, mesurés avec npm 12.2 :
  * npm ci joue aussi prepublish, preprepare et postprepare, et npm pack preprepare et postprepare autour de prepare.
  */
 const CYCLE_CI = ['preinstall', 'install', 'postinstall', 'prepublish', 'preprepare', 'prepare', 'postprepare'];
@@ -143,7 +143,7 @@ function commandesReconnues(run: string, p: PaquetsNpm): string[][] | string {
 interface JobCI { nom: string; si: unknown; dossier: unknown }
 
 /**
- * Le dossier du clone où l'étape tourne (revue L698 r2, D-17 : une étape `npm test` sous `working-directory: packages/a` était jouée à la
+ * Le dossier du clone où l'étape tourne (sans lui, une étape `npm test` sous `working-directory: packages/a` serait jouée à la
  * racine, un verdict faux) : '' pour la racine, ou la raison du refus — un chemin calculé, absolu, qui sort du clone, ou absent du commit.
  */
 function dossierEtape(root: string, wd: unknown): string | { refus: string } {
@@ -239,7 +239,7 @@ const refus = (etape: string, r: Sortie & { signal?: NodeJS.Signals | null }) =>
   new RafError(`release : la CI de publication rejouée dans un clone neuf est rouge, rien n'est écrit — ${etape} (code ${r.status ?? r.signal ?? r.error?.message ?? '?'})\n${queueSortie(texteSortie(r))}`);
 
 /**
- * Revue L698 r2 (D-17) : une liste noire laissait passer KUBECONFIG (le cluster de production), DOCKER_HOST, NETRC, AWS_*… Seules ces
+ * Une liste noire laisserait passer KUBECONFIG (le cluster de production), DOCKER_HOST, NETRC, AWS_*… Seules ces
  * variables de l'appelant sont transmises ; toutes les autres sont retirées. Aucune ne porte d'accès : le chemin des commandes, la langue,
  * le terminal, le fuseau, le dossier temporaire, le nom de l'utilisateur, son shell, et le refus du cache de compilation de node.
  */
@@ -252,7 +252,7 @@ const VARIABLE_TRANSMISE = /^(PATH|LANG|LANGUAGE|LC_[A-Z]+|TERM|TZ|TMPDIR|USER|L
 const COMMANDES_COUPEES = ['ssh', 'scp', 'sftp', 'kubectl', 'helm', 'gh', 'docker'];
 
 /**
- * L'environnement du runner, sans aucun accès de l'utilisateur (revues L698 r1 et r2, D-16 et D-17) : seules les variables de
+ * L'environnement du runner, sans aucun accès de l'utilisateur : seules les variables de
  * VARIABLE_TRANSMISE passent ; HOME vide et temporaire, qui ne porte que l'identité git que la CI se donne (`git config --global user.*`),
  * donc ni ~/.npmrc, ni ~/.gitconfig, ni ~/.kube, ni assistant d'identifiants ; XDG_CONFIG_HOME et GIT_CONFIG_GLOBAL dans ce HOME, configuration
  * git système ignorée, ssh désactivé pour git, aucune invite ; npmrc global vide ; les COMMANDES_COUPEES remplacées en tête du PATH par une
@@ -309,7 +309,7 @@ function clonerCommitDeVersion(root: string, clone: string, cv: CommitDeVersion)
     writeFileSync(join(clone, f), texte);
     fichiers.push(f);
   }
-  // L679 : les fragments du CHANGELOG assemblés dans la section sont retirés par le commit de version, dans le clone comme chez le lead.
+  // Les fragments du CHANGELOG assemblés dans la section sont retirés par le commit de version, dans le clone comme chez le lead.
   for (const f of cv.removes ?? []) {
     rmSync(join(clone, f), { force: true });
     fichiers.push(f);
@@ -360,7 +360,7 @@ function listerCI(workflows: WorkflowCI[], out: (l: string) => void): void {
 }
 
 /**
- * Ce que cadence release joue avant d'écrire : un clone neuf du commit de version, où les workflows sont lus (revue L698 r1 : pas ceux de
+ * Ce que cadence release joue avant d'écrire : un clone neuf du commit de version, où les workflows sont lus (pas ceux de
  * l'arbre de travail, qu'un publish.yml modifié non commité ferait diverger de la CI), puis la CI rejouée, ou listée en --dry-run ; sans
  * workflow déclenché par un tag, le dit. Le clone est retiré, vert ou rouge.
  */

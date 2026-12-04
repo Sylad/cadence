@@ -4,7 +4,7 @@ export interface AppelAgent {
   modeles: Record<string, number>;
   opus: number;
   total: number;
-  /** L839 : appels d'outils du sous-agent. */
+  /** Appels d'outils du sous-agent. */
   outils: number;
   reponse: string;
   ratee: boolean;

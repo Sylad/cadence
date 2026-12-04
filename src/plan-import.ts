@@ -1,4 +1,4 @@
-// Import d'un plan tenu dans un autre format vers le natif, et retour (L472, M10) : les entrées sont traduites champ à champ,
+// Import d'un plan tenu dans un autre format vers le natif, et retour : les entrées sont traduites champ à champ,
 // les clés que le format ne mappe pas sont gardées telles quelles, et chaque traduction est rejouée dans l'autre sens pour être comparée à l'original.
 import { isDeepStrictEqual } from 'node:util';
 import type { Day } from './dates.js';

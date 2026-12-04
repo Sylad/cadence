@@ -1,4 +1,4 @@
-// La garde de revue au push (L766) : un commit de lot poussé sans verdict de revue de code postérieur est refusé par le hook pre-push.
+// La garde de revue au push : un commit de lot poussé sans verdict de revue de code postérieur est refusé par le hook pre-push.
 import { basename } from 'node:path';
 import { isNonConformingVerdict, isPlanSideOnly, workCommits } from './audit.js';
 import { isAncestor, readCommits, tryGit, type Commit } from './git.js';
@@ -9,7 +9,7 @@ import { mainCheckout, openSibling, planHistory, siblingRefs, verdictAdded, verd
 
 export { verdictKey } from './push-review-freres.js';
 
-/** La variable qui passe outre la garde de revue au push (L766), comme `CADENCE_PUSH_UNGATED` pour la porte. */
+/** La variable qui passe outre la garde de revue au push, comme `CADENCE_PUSH_UNGATED` pour la porte. */
 export const UNREVIEWED_ENV = 'CADENCE_PUSH_UNREVIEWED';
 
 const ZERO = /^0+$/;
@@ -41,7 +41,7 @@ type Judge = (lot: Lot, c: Commit, tip: string) => boolean;
 
 /**
  * Le juge d'un commit de lot : a-t-il un verdict de revue postérieur ? Plan natif : la revue du lot (`raf review`) a relu ce commit ou un descendant
- * (`review.commit`) ; un verdict écrit à la main sans commit relu vaut, comme pour `raf done`. Plan en lecture seule (revue r1) : un commit du plan
+ * (`review.commit`) ; un verdict écrit à la main sans commit relu vaut, comme pour `raf done`. Plan en lecture seule : un commit du plan
  * descendant du commit (vers HEAD ou la tête poussée), ou l'arbre de travail au-dessus de HEAD, ajoute au lot une note de verdict (texte qui contient la clé de
  * `porte.verdict`, champ `notes` mappé par `plan.fields`) absente de son parent. L'historique du plan, pas son état d'aujourd'hui : une seconde revue
  * qui remplace la note unique compte, et une autre note posée ensuite n'efface pas la revue.
@@ -50,13 +50,13 @@ function reviewJudge(g: ReviewGuard, key: string | null): Judge {
   if (!g.plan.readonly) {
     const copies = new Map<string, Set<string>>();
     return (lot, c, tip) => {
-      // Revue r1 : comme `raf done`, seul un verdict conforme couvre des commits ; un « non conforme », noté ou en attente, n'ouvre pas le push.
+      // Comme `raf done`, seul un verdict conforme couvre des commits ; un « non conforme », noté ou en attente, n'ouvre pas le push.
       if (!lot.review || isNonConformingVerdict(lot.review.verdict)) return false;
       const at = lot.review.commit;
       if (at === null) return false;
       if (at === undefined || isAncestor(g.root, c.sha, at)) return true;
-      // L981 : relu sur la branche de son run avant l'intégration, le lot a été recopié par le rebase : chacun de ses commits dans la tête poussée doit
-      // être la copie (même diff) d'un commit relu ; un commit d'ailleurs (main pendant le run) ou changé au rebase reste à relire (revue r1).
+      // Relu sur la branche de son run avant l'intégration, le lot a été recopié par le rebase : chacun de ses commits dans la tête poussée doit
+      // être la copie (même diff) d'un commit relu ; un commit d'ailleurs (main pendant le run) ou changé au rebase reste à relire.
       const key = `${lot.id} ${at} ${tip}`;
       if (!copies.has(key)) copies.set(key, isAncestor(g.root, at, tip) ? new Set() : rebasedCopies(g.root, lotShas(g, lot.id, [at, `^${tip}`]), lotShas(g, lot.id, [tip, `^${at}`])));
       return copies.get(key)!.has(c.sha);
@@ -92,21 +92,21 @@ interface Unreviewed {
   byLot: Map<string, Commit[]>;
   gestures: Map<string, string>;
   unjudged: string[];
-  /** Les lots dont le verdict noté est « non conforme » : relus, mais rien n'est couvert (revue r1). */
+  /** Les lots dont le verdict noté est « non conforme » : relus, mais rien n'est couvert. */
   nonConforming: Set<string>;
 }
 
 /**
- * Les commits de lots non relus parmi `commits`, groupés par lot (ordre du log). Les lots d'un commit sont ceux de son SUJET (L771) : la portée
+ * Les commits de lots non relus parmi `commits`, groupés par lot (ordre du log). Les lots d'un commit sont ceux de son SUJET : la portée
  * « fix(L770): … » quand elle en cite, sinon les identifiants du sujet (« L770 : … », « … (L769) ») ; les lots cités dans le corps n'y comptent pas.
- * L978 : un lot cité avec un projet frère (« content(L41 avatar-pandora): … ») est jugé sur le plan de ce projet (`sibling`), jamais sur le lot homonyme d'ici.
+ * Un lot cité avec un projet frère (« content(L41 avatar-pandora): … ») est jugé sur le plan de ce projet (`sibling`), jamais sur le lot homonyme d'ici.
  */
 function unreviewedByLot(g: ReviewGuard, commits: Commit[], judge: Judge, tip: string, sibling: (project: string) => Sibling): Unreviewed {
   const since = g.plan.readonly ? undefined : g.plan.reviewSince;
   const lots = new Map(g.plan.lots().map((l) => [l.id, l]));
   const out: Unreviewed = { byLot: new Map(), gestures: new Map(), unjudged: [], nonConforming: new Set() };
   const current = basename(mainCheckout(g.root));
-  /** Commits de plan, de version, acquittés, ignorés ou d'avant l'adoption du plan : rien à relire (`workCommits`, la même règle que `raf done`) ; L784 : un commit
+  /** Commits de plan, de version, acquittés, ignorés ou d'avant l'adoption du plan : rien à relire (`workCommits`, la même règle que `raf done`) ; un commit
    * qui ne touche que le plan, `.cadence/` (registre des demandes) et les fichiers que `plan.onWrite` régénère n'est pas du code du lot qu'il cite. */
   const work = (cs: Commit[]) => workCommits(g.plan, g.root, cs).filter((c) => !isPlanSideOnly(c.sha, g.plan, g.root) && (!since || c.day >= since));
   const add = (id: string, gesture: string, late: Commit[]) => {
@@ -114,7 +114,7 @@ function unreviewedByLot(g: ReviewGuard, commits: Commit[], judge: Judge, tip: s
     out.byLot.set(id, [...(out.byLot.get(id) ?? []), ...late]);
     out.gestures.set(id, gesture);
   };
-  // Le corps ne désigne pas les lots du commit (L771) : « depuis L679 », « règle L586 » y sont des renvois, pas des lots relus avec lui.
+  // Le corps ne désigne pas les lots du commit : « depuis L679 », « règle L586 » y sont des renvois, pas des lots relus avec lui.
   const split = commits.map((c) => ({ c, ...siblingRefs(c.subject, g.plan.refs, current) }));
   for (const { c, refs } of split) {
     for (const { lot, project } of refs) {
@@ -151,7 +151,7 @@ function pushedBranch(root: string, entry: string): { local: string; target: str
   return target.startsWith('refs/heads/') ? { local, target, remote: knownRemote(root, remoteSha) } : null;
 }
 
-/** Le message du refus d'une branche poussée : d'abord les projets cités qu'on ne sait pas juger (L978), puis les lots sans verdict. */
+/** Le message du refus d'une branche poussée : d'abord les projets cités qu'on ne sait pas juger, puis les lots sans verdict. */
 function refusalText(g: ReviewGuard, branch: { local: string; target: string; remote: string | null }, u: Unreviewed, remoteName: string): string {
   const { local, target, remote } = branch;
   const override = `${UNREVIEWED_ENV}=1 git push … pour passer outre`;
@@ -163,7 +163,7 @@ function refusalText(g: ReviewGuard, branch: { local: string; target: string; re
 }
 
 /**
- * Le refus d'un push qui emporte un commit citant un lot sans verdict de revue postérieur à ce commit (L766), ou null. Pour chaque branche poussée
+ * Le refus d'un push qui emporte un commit citant un lot sans verdict de revue postérieur à ce commit, ou null. Pour chaque branche poussée
  * (`refs/heads/`, suppression exceptée), les commits de la plage sont rattachés à leurs lots ; les commits de plan, de version et sans lot passent.
  * La garde ne vaut que si le projet exige la revue : plan natif avec `reviewSince` (`raf review enable`), plan en lecture seule avec un `porte.verdict`
  * dont on lit la clé. Le message nomme les lots et leurs commits, le geste qui note le verdict, le sha qu'on peut pousser seul et la variable qui passe outre.

@@ -1,7 +1,8 @@
-// Mesure de L842 (D-33) : la part des passes « porte rouge » de `cadence run` qui finissent sans commit de code, avant et après le rejeu seul des rouges.
-// L'étude du 25-11 (docs/etudes/2026-11-25-temps-lot-prod-et-tests.md) comptait 22 corrections de porte sur 54 venues de tests sensibles à la charge.
-// Lit les états des runs (`.cadence-run/*.json`, à côté des dépôts) : chaque correction après porte rouge porte, depuis L842, les commits et les fichiers de ses
-// sessions ; une correction d'avant n'a pas ces champs et compte « non mesurée ». Les tests sensibles à la charge (verts rejoués seuls, sans passe) sont comptés à part.
+// La part des passes « porte rouge » de `cadence run` qui finissent sans commit de code, avant et après le rejeu seul des rouges.
+// Pourquoi : docs/etudes/2026-11-25-temps-lot-prod-et-tests.md (une large part des corrections de porte venait de tests sensibles à la charge).
+// Lit les états des runs (`.cadence-run/*.json`, à côté des dépôts) : chaque correction après porte rouge porte les commits et les fichiers de ses sessions ;
+// une correction d'un état ancien n'a pas ces champs et compte « non mesurée ».
+// Les tests sensibles à la charge (verts rejoués seuls, sans passe) comptent à part.
 //   node scripts/passes-porte-rouge.mjs [--runs <dossier .cadence-run>] [--depuis <date ISO>] [--json]
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -39,7 +40,7 @@ function clesDePatch(cwd, revs) {
 
 /**
  * Ajoute à la correction `c` ce que le worktree `cwd` a commité depuis `avant` (cumulé sur ses sessions : reprise après quota, --reponse).
- * Revue de L1019 : pas `avant..HEAD`, qui compte après un rebase les commits du lot réécrits et ceux de la cible repris (L906 porte-2 : 6 comptés, 0 faits).
+ * Pas `avant..HEAD`, qui compte après un rebase les commits du lot réécrits et ceux de la cible repris (des commits comptés alors qu'aucun n'est fait).
  * Un commit neuf est dans HEAD, ni dans `avant` ni dans une autre branche (la cible), et sa clé de patch n'est celle d'aucun commit sorti de la branche.
  */
 function cumuler(c, cwd, avant) {

@@ -1,13 +1,13 @@
-// Lecture seule des sondes au niveau du navigateur (L778, revues r2 et r3).
-// r2 : un Worker dédié et un SharedWorker écrivaient sur le serveur ; le routage Playwright du contexte ne voit ni les requêtes d'un SharedWorker ni
+// Lecture seule des sondes au niveau du navigateur.
+// Un Worker dédié et un SharedWorker peuvent écrire sur le serveur : le routage Playwright du contexte ne voit ni les requêtes d'un SharedWorker ni
 // les WebSocket d'un worker, et ses scripts d'initialisation ne s'exécutent pas dans les workers. La garde parle donc au navigateur par le protocole
 // DevTools (CDP), à côté de Playwright, sur le port de débogage que Chromium ouvre sur 127.0.0.1 :
 // - HTTP : `Fetch` est activé au niveau du NAVIGATEUR, pour toute requête de toute cible ; hors GET, HEAD, OPTIONS elle est refusée avant de partir
 //   (une navigation de formulaire reçoit un 204 vide : la page reste) ;
 // - Workers dédiés : chaque cible est attachée EN PAUSE à son démarrage (`waitForDebuggerOnStart`, récursif) ; le prélude y est joué tout de suite,
 //   puis rejoué juste avant la première ligne de son script : `send` des WebSocket ne transmet plus rien, `WebTransport` et `WebSocketStream` lèvent.
-// r3 : pour un SharedWorker, ce prélude arrivait APRÈS sa première ligne (il écrivait encore par WebSocket), et WebSocketStream passait dans la page.
-// Changement de mécanisme (décision du lead) : ce que la garde ne sait pas fermer à coup sûr est RETIRÉ de la page et de chaque iframe avant tout
+// Pour un SharedWorker, ce prélude arrive APRÈS sa première ligne (il écrit encore par WebSocket), et WebSocketStream passe dans la page.
+// Ce que la garde ne sait pas fermer à coup sûr est donc RETIRÉ de la page et de chaque iframe avant tout
 // script (SCRIPT_LECTURE_SEULE de scripts/sondes-page.mjs : SharedWorker, WebSocketStream, WebTransport, enregistrement d'un service worker), et le
 // rapport dit « fonction coupée pendant la sonde : <nom> ». Un SharedWorker ou un service worker qui démarrerait quand même rend la passe non vérifiée.
 // Chaque tentative est notée { voie, cible, detail } dans le puits de la passe en cours. Une cible qu'on n'a pas pu garder est notée dans `echecs` :
@@ -305,9 +305,9 @@ export function surveillerFenetres(contexte, fenetres) {
   for (const page of contexte.pages()) suivre(page);
   return {
     /**
-     * Avant que la sonde ferme elle-même une de ses pages (réouverture, L784) : les lectures en cours finies, puis chaque frame encore sans preuve relue.
-     * Sans cela, la fermeture faisait échouer une lecture relancée par une navigation dans le même document (`#x` d'un lien cliqué) et la page de la sonde
-     * était dite « fermée avant que la sonde ait pu y lire le marqueur » (porte rouge du 19-11, sous charge). La preuve exigée ne change pas.
+     * Avant que la sonde ferme elle-même une de ses pages (réouverture) : les lectures en cours finies, puis chaque frame encore sans preuve relue.
+     * Sans cela, sous charge, la fermeture fait échouer une lecture relancée par une navigation dans le même document (`#x` d'un lien cliqué) et la page de la
+     * sonde est dite « fermée avant que la sonde ait pu y lire le marqueur ». La preuve exigée ne change pas.
      */
     async avantFermeture(page) {
       for (const f of page.frames()) {

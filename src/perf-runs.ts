@@ -1,4 +1,4 @@
-// L795 (issue #69), L854 : `cadence perf`, `cadence corrections` et `cadence inspect` lisent les fichiers d'état de `cadence run`
+// Issue #69 : `cadence perf`, `cadence corrections` et `cadence inspect` lisent les fichiers d'état de `cadence run`
 // (`<dossier du dépôt>/.cadence-run/<dépôt>-<id>.json`, v2/src/run/run.ts).
 // Les runs d'un même lot font un seul journal de lot.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -19,18 +19,18 @@ interface RunState {
   cout_usd?: number;
   modele?: string;
   correction_revue?: boolean;
-  /** La revue non conforme du plan au lancement d'un run de correction (L726) : son verdict est le constat de la passe `revue`. */
+  /** La revue non conforme du plan au lancement d'un run de correction : son verdict est le constat de la passe `revue`. */
   revue?: { verdict?: string };
-  /** Chaque correction après porte rouge ; `commits` : ce que ses sessions ont commité (L842), absent d'une correction d'avant. */
+  /** Chaque correction après porte rouge ; `commits` : ce que ses sessions ont commité, absent d'une correction plus ancienne que ce compte. */
   corrections?: { commits?: unknown }[];
   passes?: { quoi?: string; modele?: string; raison?: string }[];
   modele_raison?: string;
-  /** Chaque porte jouée, son issue et sa durée (L838), lues par `cadence inspect`. */
+  /** Chaque porte jouée, son issue et sa durée, lues par `cadence inspect`. */
   portes?: { ok: boolean; duree_s: number }[];
   lot_visible?: boolean;
-  /** L971 : l'escalade vers Fable refusée au plafond de coût du lot ; `au_lancement` : aucune session lancée. */
+  /** L'escalade vers Fable refusée au plafond de coût du lot ; `au_lancement` : aucune session lancée. */
   plafond?: { au_lancement?: boolean };
-  /** L1057 : refusé au lancement pour un environnement périmé, aucune session lancée. */
+  /** Refusé au lancement pour un environnement périmé, aucune session lancée. */
   perime_au_lancement?: boolean;
   clos?: { date?: string };
   /** Fin du run : la date de dernière écriture du fichier (le run écrit son état final en dernier, `sauver` de `fin`) ; absente pour un run clos, que --clore a réécrit plus tard. */
@@ -98,7 +98,7 @@ export function readRunStates(parent: string, projects: string[]): ProjectRun[] 
 }
 
 /**
- * Les runs bornés de `cadence corrections` (L854) : `until` garde les runs commencés et finis jusque-là, pour une mesure que ni les runs suivants ni un run
+ * Les runs bornés de `cadence corrections` : `until` garde les runs commencés et finis jusque-là, pour une mesure que ni les runs suivants ni un run
  * en cours ne changent — un run clos (`--clore`, sans `fin`) finit à sa clôture, comme pour `cadence inspect` ; sans fin ni clôture lisible, il est écarté
  * sous `until` ; `since` garde les runs commencés strictement après.
  */
@@ -111,7 +111,7 @@ export function runsBetween(states: ProjectRun[], until?: string, since?: string
 /** Un journal de lot fait par `cadence run` (`runJournals`) : il ne porte ni budget, ni précheck, ni escalade, ni tests instables, ni décision de revue. */
 export const isRunJournal = (j: Pick<Journal, 'wave'>): boolean => j.wave === RUN_JOURNAL;
 
-/** Le dernier état de run de chaque lot du dépôt `repo` (`<dossier du dépôt>/.cadence-run`, comme run.ts) ; `fini` : intégré, rendu ou en échec (revue L931). */
+/** Le dernier état de run de chaque lot du dépôt `repo` (`<dossier du dépôt>/.cadence-run`, comme run.ts) ; `fini` : intégré, rendu ou en échec. */
 export function lastRunByLot(repo: string): Map<string, { id: string; etat: string; fini: boolean }> {
   const dir = join(dirname(repo), '.cadence-run');
   const out = new Map<string, { id: string; etat: string; fini: boolean; debut: string }>();
@@ -141,12 +141,12 @@ const runStep = (s: RunState, n: number): CostedStep => ({
 
 /**
  * Les passes de correction d'un run : une par run de correction après revue (`correction_revue`), dont le constat est le verdict de la revue non conforme
- * (L854 : il se classe par cause comme un constat de revue, et nourrit le goulot), et une par porte rouge rendue à la session (`corrections`), sans constat
+ * (il se classe par cause comme un constat de revue, et nourrit le goulot), et une par porte rouge rendue à la session (`corrections`), sans constat
  * (des tests rouges).
  */
 function runPasses(s: RunState, project: string, lot: string, visible: boolean): JournalPass[] {
   const pass = (k: string, findings: string[] = [], commits: string[] = []): JournalPass => ({ key: `${RUN_PASS}${s.id}/${k}`, project, lot, visible, findings, commits, ...(s.fin ? { fixEnded: s.fin } : {}), ...(findings.length ? { reviewKind: 'review' } : {}) });
-  // L1019 : les commits d'une correction de porte sont ceux que L842 compte ; sans compte (correction d'avant L842), la passe est non mesurée, jamais « sans commit »
+  // Les commits d'une correction de porte sont ceux que l'état compte ; sans compte (correction ancienne), la passe est non mesurée, jamais « sans commit »
   const gate = (c: { commits?: unknown }, i: number): JournalPass => (typeof c?.commits === 'number' ? pass(`porte-${i + 1}`, [], c.commits > 0 ? [`${c.commits} commit(s) de la correction (L842)`] : []) : { ...pass(`porte-${i + 1}`), nonMesure: true });
   const gates = Array.isArray(s.corrections) ? s.corrections.map(gate) : [];
   const verdict = typeof s.revue?.verdict === 'string' && s.revue.verdict.trim() ? [s.revue.verdict.trim()] : [];

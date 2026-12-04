@@ -13,7 +13,7 @@ export interface Defauts { bloquants: number; majeurs: number; mineurs: number }
 /** R39 : `prefere` et `ui` valent « indécis » quand les deux ordres du juge aveugle se contredisent ; `defauts` = max des deux ordres. */
 export interface Jugement { meca: Record<string, Meca>; remplaces?: string[]; defauts: Record<string, Defauts>; prefere: string; ui: string; raisons: string;
   /** m2 : X et Y → bras, pour vérifier les preuves (captures-sorties-X/…). */ anonymat?: Record<'X' | 'Y', string>; aveugle_ordres?: Ordre[];
-  /** L756 (issue #61) : identifiant exact du modèle des juges (system/init de leurs sessions), jamais l'alias de --juge ; revue L756 : les modèles
+  /** Issue #61 : identifiant exact du modèle des juges (system/init de leurs sessions), jamais l'alias de --juge ; les modèles
    * auxiliaires facturés (modelUsage sans le principal) à part. */
   modeles_juge?: string[]; autres_modeles_juge?: string[] }
 type Avis = { X: Defauts; Y: Defauts; prefere: string; ui: string; raisons: string };
@@ -84,7 +84,7 @@ const remplir = (gabarit: string, v: Record<string, string>): string => Object.e
 
 const objet = (l: string): { type?: string; session_id?: string; is_error?: boolean } | null => { try { const j = JSON.parse(l); return j && typeof j === 'object' ? j : null; } catch { return null; } };
 
-/** Une session claude : { ok, session } ; jamais d'exception sur la sortie de claude (R7). Revue L756 : flux stream-json, le dernier result fait foi,
+/** Une session claude : { ok, session } ; jamais d'exception sur la sortie de claude (R7). Flux stream-json, le dernier result fait foi,
  * et `vu` reçoit le modèle principal (system/init) et les auxiliaires (modelUsage). */
 function appeler(exec: Executeur, args: string[], o: { cwd: string; env: NodeJS.ProcessEnv }, vu: ClaudeBras = claudeVide()): { ok: boolean; session: string } {
   const e = exec(args, o);
@@ -114,8 +114,8 @@ export function juger(b: Banc, clones: Record<string, string>, dirEval: string, 
   const noms = Object.keys(clones) as [string, string];
   const anon = anonymiser(noms, tirage);
   rmSync(dirEval, { recursive: true, force: true });
-  const vu = claudeVide(); // L756 : ce que les sessions des juges ont dit d'elles-mêmes
-  const passes = ['meca', 'ordre-1', 'ordre-2'].map((n) => join(dirEval, n)); // R39, revue M1 : une passe = un dossier et un cwd, rien de visible d'une autre
+  const vu = claudeVide(); // ce que les sessions des juges ont dit d'elles-mêmes
+  const passes = ['meca', 'ordre-1', 'ordre-2'].map((n) => join(dirEval, n)); // R39 : une passe = un dossier et un cwd, rien de visible d'une autre
   const copier = (p: string, a: Record<'X' | 'Y', string>): boolean => {
     mkdirSync(p, { recursive: true }); writeFileSync(join(p, 'demande.md'), lireDemande(b));
     for (const k of ['X', 'Y'] as const) {

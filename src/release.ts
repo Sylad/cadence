@@ -86,7 +86,7 @@ interface Planned {
   body: string;
   current: string;
   writes: Map<string, string>;
-  /** Les fragments de changelog.d/ assemblés dans la section, que le commit de version retire (L679). */
+  /** Les fragments de changelog.d/ assemblés dans la section, que le commit de version retire. */
   removes: string[];
   /** Les fichiers du commit de version : ceux écrits, puis les fragments retirés. */
   files: string[];
@@ -97,7 +97,7 @@ interface Planned {
   packageName: string;
   isPrivate: boolean;
   hasEvalScript: boolean;
-  /** L740 : le dépôt a scripts/eval-plugin.mjs, qui rejoue une fois un cas sous le seuil avant de faire échouer l'éval. */
+  /** Le dépôt a scripts/eval-plugin.mjs, qui rejoue une fois un cas sous le seuil avant de faire échouer l'éval. */
   hasEvalReplay: boolean;
 }
 
@@ -111,7 +111,7 @@ const inGit = <T>(what: string, f: () => T): T => {
 };
 
 /** Calcule tous les fichiers de la release SANS rien écrire : un refus laisse l'arbre intact. */
-/** Patch des autres plugins du marketplace dont le code a changé depuis v<current> sous la même version (D-6) ; écrit leur plugin.json et le marketplace. */
+/** Patch des autres plugins du marketplace dont le code a changé depuis v<current> sous la même version ; écrit leur plugin.json et le marketplace. */
 function bumpAutresPlugins(root: string, current: string, pluginName: string | null, writes: Map<string, string>, put: (file: string, text: string) => void): string[] {
   const autres: string[] = [];
   let market = writes.get(MARKETPLACE)!;
@@ -211,17 +211,18 @@ function plan(root: string, bump: Bump, today: Day): Planned {
   }
 
   // Les autres plugins du marketplace (le mod cadence-hud) : un code changé depuis la dernière release sous la même version est
-  // une version que personne ne voit passer (cadence-hud resté 0.7.0 de la 1.39.0 à la 2.0.2, demande de Sylvain du 10-11) → patch, ici.
+  // une version que personne ne voit passer → patch, ici.
   const autres = writes.has(MARKETPLACE) && inGit('la lecture des tags', () => tagExists(root, `v${current}`)) ? bumpAutresPlugins(root, current, pluginName, writes, put) : [];
 
   if (!existsSync(join(root, CHANGELOG))) throw new RafError(`release : ${CHANGELOG} n'existe pas — la release renomme sa section [Unreleased], il faut donc un ${CHANGELOG} qui en porte une`);
   const changelog = readFileSync(join(root, CHANGELOG), 'utf8');
   const { before, body: own, after } = splitUnreleased(changelog);
   refuseDuplicateTitles(own);
-  // L679 : les fragments de changelog.d/ (un par lot) s'assemblent dans la section, à la suite de ce que [Unreleased] porte encore, et sont retirés par le commit de version.
+  // Les fragments de changelog.d/ (un par lot) s'assemblent dans la section, à la suite
+  // de ce que [Unreleased] porte encore, et sont retirés par le commit de version.
   const { body, removes } = versionSection(root, own);
   if (!hasEntries(body)) throw new RafError(nothingToRelease(root));
-  // Une section [Unreleased] vide reste au-dessus : les lots suivants y écrivent (L679 : leurs fragments sont assemblés sous la version).
+  // Une section [Unreleased] vide reste au-dessus : les lots suivants y écrivent (leurs fragments sont assemblés sous la version).
   put(CHANGELOG, `${before}## [Unreleased]\n\n## [${version}] - ${today}\n${body}${after}`);
   files.push(...removes);
 
@@ -247,13 +248,13 @@ function plan(root: string, bump: Bump, today: Day): Planned {
 /**
  * docs/whats-new.md porte la version sous deux formes : une ligne de la liste « In two lines » (≤ 240 caractères, en tête) et un
  * paragraphe long (en tête de « Version by version »). Écrites à la main ou par une session avant la commande, ou par la commande
- * elle-même quand elles manquent (L753, src/whats-new-forms.ts). Rend les écarts, une ligne chacun ; vide quand les deux sont là, à leur place.
+ * elle-même quand elles manquent (src/whats-new-forms.ts). Rend les écarts, une ligne chacun ; vide quand les deux sont là, à leur place.
  */
 function whatsNewIssues(text: string, version: string): string[] {
   const lines = text.split('\n');
   const issues: string[] = [];
-  // « Version by version » coupe le fichier : la liste courte est avant, les paragraphes longs sont après. L761 : l'introduction n'est
-  // plus « le premier paragraphe de la section » — une ligne `**x.y.z**:` en tête est un paragraphe de version et compte dans l'ordre.
+  // « Version by version » coupe le fichier : la liste courte est avant, les paragraphes longs sont après. L'introduction n'est
+  // pas toujours « le premier paragraphe de la section » : une ligne `**x.y.z**:` en tête est un paragraphe de version et compte dans l'ordre.
   const heading = lines.findIndex((l) => /^##\s+Version by version\s*$/.test(l));
   const split = heading < 0 ? lines.length : heading;
   const check = (form: string, absent: string, misplaced: string, pattern: RegExp, from: number, to: number, where: string, max?: number) => {
@@ -269,7 +270,7 @@ function whatsNewIssues(text: string, version: string): string[] {
   };
   const own = check('ligne de « In two lines »', 'manquante', 'mal placée', /^- \*\*(\d+\.\d+\.\d+)\*\*:/, 0, split, 'en tête de la liste', SHORT_LINE_MAX);
   const longAt = check('paragraphe long', 'manquant', 'mal placé', LONG_PARAGRAPH, split, lines.length, 'en tête des paragraphes de version de « Version by version », après l’introduction');
-  // L761 : l'introduction est ce qui précède le premier paragraphe de version ; un paragraphe d'un autre genre plus bas (R10 : le
+  // L'introduction est ce qui précède le premier paragraphe de version ; un paragraphe d'un autre genre plus bas (le
   // paragraphe long glissé avant l'introduction) dit que la version n'est pas à sa place.
   if (longAt >= 0) {
     const sectionEnd = lines.findIndex((l, i) => i > longAt && /^##\s/.test(l));
@@ -277,7 +278,7 @@ function whatsNewIssues(text: string, version: string): string[] {
     if (intro >= 0) issues.push(`${WHATS_NEW} : paragraphe long mal placé (avant le texte de la ligne ${intro + 1}, qui n’est pas un paragraphe de version) — le mettre après l’introduction de « Version by version »`);
   }
   // Le test « deux lignes » du dépôt lit toute la section « In two lines », jusqu'au prochain titre « ## », et toute ligne `- **x.y.z**` (deux-points ou non) :
-  // les autres lignes que celle de la version qui sort comptent (1.22.0, 28-10 : un paragraphe long y était tombé, la publication a échoué).
+  // les autres lignes que celle de la version qui sort comptent (un paragraphe long tombé dans cette liste fait échouer la publication).
   const start = Math.max(0, lines.findIndex((l) => /^##\s+In two lines\s*$/.test(l)));
   const next = lines.findIndex((l, i) => i > start && l.startsWith('## '));
   const end = next < 0 ? lines.length : next;
@@ -291,14 +292,14 @@ function whatsNewIssues(text: string, version: string): string[] {
   return issues;
 }
 
-// L740 : l'enveloppe de l'éval qui rejoue une fois un cas sous le seuil (un seul run sur six avait arrêté deux releases)
+// L'enveloppe de l'éval qui rejoue une fois un cas sous le seuil (un seul run sous le seuil sur six suffisait à arrêter une release)
 const EVAL_REPLAY = 'scripts/eval-plugin.mjs';
 
 /** Les étapes que le lead joue, dans l'ordre : la commande n'en fait aucune. */
 function steps(p: Planned, files: string[], branch: string): string[] {
   const tag = `v${p.version}`;
-  // Rouge à la porte ou à l'éval : le tag provisoire est retiré, la release n'a pas eu lieu. Le passage en clone neuf (L446) n'est plus
-  // une étape du lead : la commande l'a joué elle-même, sur le commit de version et son tag, avant d'écrire (L698, src/release-ci.ts).
+  // Rouge à la porte ou à l'éval : le tag provisoire est retiré, la release n'a pas eu lieu. Le passage en clone neuf n'est pas
+  // une étape du lead : la commande l'a joué elle-même, sur le commit de version et son tag, avant d'écrire (src/release-ci.ts).
   const untag = `{ git tag -d ${tag}; false; }`;
   const out = [
     `git add ${files.join(' ')} && git commit -m "release: ${p.version}"`,
@@ -317,21 +318,20 @@ function steps(p: Planned, files: string[], branch: string): string[] {
   return out.map((s, i) => `  ${i + 1}. ${s}`);
 }
 
-/** L972 : la publication avance latest seul ; le canal stable (une version par semaine) se règle à part, par sa commande. */
+/** La publication avance latest seul ; le canal stable (une version par semaine) se règle à part, par sa commande. */
 function canalNote(p: Planned): string[] {
   if (p.isPrivate || p.packageName === '') return [];
   return [`la publication avance le dist-tag latest seul ; le canal stable, s'il est tenu, avance à part : cadence release stable ${p.version} (une fois par semaine, après le banc du samedi ; un correctif bloquant avec --reason)`];
 }
 
 /**
- * Refonte du 07-11 : une version 2.x ne se prépare qu'avec un banc vert sur l'empreinte de v2 (cadence2 bench verifier-publication).
- * 10-11 (décision de Sylvain) : le dernier passage seul ne distingue pas deux bras identiques (banc court A contre A rouge à ×2,2) ;
+ * Une version 2.x ne se prépare qu'avec un banc vert sur l'empreinte de v2 (cadence2 bench verifier-publication).
+ * Le dernier passage seul ne distingue pas deux bras identiques (banc court A contre A rouge à ×2,2) ;
  * à défaut de banc vert, un dossier de publication versionné (`docs/v2/publications/<version>.md`) qui cite l'empreinte exacte
- * et les mesures bras par bras (critères du candidat, cumul sur ≥ 3 comparaisons) vaut décision. Le cumul automatique viendra avec L689.
- * L730 (D-22) : la garde est proportionnée ; `verifier-publication` se contentait du banc mécanique (≈ 30 min).
- * L903 (D-39, Sylvain du 26-11) : un banc complet rouge d'une autre empreinte ne bloque plus ; son alerte (lignes ⚠ de `verifier-publication`)
+ * et les mesures bras par bras (critères du candidat, cumul sur ≥ 3 comparaisons) vaut décision.
+ * Un banc complet rouge d'une autre empreinte ne bloque pas ; son alerte (lignes ⚠ de `verifier-publication`)
  * est rendue pour que `cadence release` l'affiche avec les bancs à rejouer (quatre règles, docs/v2/banc.md).
- * L975 (D-52, Sylvain du 30-11 : le banc a pris 29 % du quota sur 120 h) : la porte de publication est seule à déclencher le banc complet ; une
+ * Le banc complet coûte cher en quota (29 % sur 120 h) : la porte de publication est seule à le déclencher ; une
  * version 2.x demande le banc complet vert de son empreinte de v2 (court avec juges et chaque séquence), une fois par version de v2. Le refus de
  * `verifier-publication` donne la commande ; une release qui ne change pas v2 garde le banc complet de la précédente.
  * Rend les lignes ⚠ de la garde quand la publication est permise ; lève sinon.
@@ -350,8 +350,8 @@ export function gardeBancV2(version: string, verifier: () => { code: number; sor
 const PUBLICATIONS = 'docs/v2/publications';
 
 /**
- * L761 : un docs/whats-new.md dont la structure n'est pas reconnue (titres absents, doublés ou inversés) refuse la commande avant
- * tout écrit, plutôt qu'elle écrive une forme au mauvais endroit. Sans fichier, rien à vérifier (comme avant).
+ * Un docs/whats-new.md dont la structure n'est pas reconnue (titres absents, doublés ou inversés) refuse la commande avant
+ * tout écrit, plutôt qu'elle écrive une forme au mauvais endroit. Sans fichier, rien à vérifier.
  */
 function refuseUnknownWhatsNew(root: string): void {
   const path = join(root, WHATS_NEW);
@@ -361,8 +361,8 @@ function refuseUnknownWhatsNew(root: string): void {
 }
 
 /**
- * L753 : docs/whats-new.md tel que le commit de version le portera, les formes absentes de la version écrites depuis la section de
- * version ; la CI rejouée (L698) reçoit ce texte quand la commande en écrit, sinon la copie de l'arbre de travail.
+ * docs/whats-new.md tel que le commit de version le portera, les formes absentes de la version écrites depuis la section de
+ * version ; la CI rejouée reçoit ce texte quand la commande en écrit, sinon la copie de l'arbre de travail.
  */
 function whatsNewDraft(root: string, p: Planned): { draft: WhatsNewDraft | null; ciWrites: Map<string, string>; copies: string[] } {
   const path = join(root, WHATS_NEW);
@@ -401,18 +401,18 @@ export function release(rest: string[], dryRun: boolean, root: string, today: Da
     const delai = r.error || r.signal ? `cadence2 n'a pas répondu en 60 s (${r.error?.message ?? r.signal}) — ` : '';
     return { code: r.status ?? 1, sortie: `${delai}${r.stdout ?? ''}${r.stderr ?? ''}` };
   }, (v) => { const f = join(root, PUBLICATIONS, `${v}.md`); return existsSync(f) ? readFileSync(f, 'utf8') : undefined; });
-  // L696 : le paquet réel (npm pack de HEAD), installé dans un dossier vide, joue ses commandes de fumée avant tout écrit ; un rouge refuse la release.
+  // Le paquet réel (npm pack de HEAD), installé dans un dossier vide, joue ses commandes de fumée avant tout écrit ; un rouge refuse la release.
   const fumee = commandesFumee(root, readJson(root, PACKAGE));
   if (fumee.length > 0) fumerPaquet(root, fumee, out);
 
   const wn = whatsNewDraft(root, p);
-  // L698 : la CI de publication (le workflow déclenché par un tag) rejouée dans un clone neuf du commit de version, tagué ; un rouge refuse la release.
+  // La CI de publication (le workflow déclenché par un tag) rejouée dans un clone neuf du commit de version, tagué ; un rouge refuse la release.
   ciAvantEcriture(root, dryRun, { version: p.version, writes: wn.ciWrites, removes: p.removes, copies: wn.copies }, out);
   const files = wn.draft ? [...p.files, WHATS_NEW] : p.files;
   const branch = inGit('la lecture de la branche', () => currentBranch(root)) ?? 'main';
 
   out(`${dryRun ? 'release (--dry-run, rien n\'est écrit)' : 'release'} : ${p.current} → ${p.version}`);
-  alertesBanc.forEach((a) => out(`  ${a}`)); // L903 : l'alerte d'un banc complet d'une autre empreinte ne bloque pas, elle se lit ici
+  alertesBanc.forEach((a) => out(`  ${a}`)); // l'alerte d'un banc complet d'une autre empreinte ne bloque pas, elle se lit ici
   for (const x of p.autres) out(`  ${x}`);
   for (const f of p.files) out(releaseFileLine(f, { version: p.version, today, removes: p.removes, dryRun }));
   if (!dryRun) {
@@ -425,7 +425,7 @@ export function release(rest: string[], dryRun: boolean, root: string, today: Da
   out('étapes du lead, dans l\'ordre (la commande n\'en joue aucune ; chacune se lit par son code de sortie : jamais de pipe (`| tail`, `| grep`) derrière une commande dont le code de sortie compte, il lui substitue celui du filtre) :');
   for (const s of steps(p, files, branch)) out(s);
   canalNote(p).forEach((l) => out(l));
-  // les lots de la version qui citent une issue GitHub (L548) : le lead ferme, une fois la publication vérifiée ; la commande n'en ferme aucune
+  // les lots de la version qui citent une issue GitHub : le lead ferme, une fois la publication vérifiée ; la commande n'en ferme aucune
   releaseIssueLines(root, p.body, p.version).forEach((l) => out(l));
   return ready ? 0 : 1;
 }

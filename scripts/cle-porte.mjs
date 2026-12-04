@@ -1,4 +1,4 @@
-// La clé de la porte dans cadence.yaml (L855, D-51 : retrait des vagues R6, Q5 du compte pro). Elle s'appelait `orchestrate:` ; elle s'appelle `porte:`.
+// La clé de la porte dans cadence.yaml (retrait des vagues, docs/etudes/retrait-vagues.md). Elle s'appelait `orchestrate:` ; elle s'appelle `porte:`.
 // Partagé par src/porte-config.ts (verify --gate, spec green, pre-push, cadence suivant…), la porte de cadence run (v2/src/run/run.ts, qui ne lit pas src/) et
 // `cadence migrate` (src/migrate.ts), qui renomme la clé dans le texte et retire les clés qui ne servaient qu'aux vagues, commentaires du fichier gardés.
 import { parse } from 'yaml';
@@ -19,8 +19,8 @@ export function clePorte(doc) {
 }
 
 /**
- * Revue L855 r1 (M1) : `porte:` et `orchestrate:` ensemble. Choisir l'une perdait en silence ce que l'autre portait (le cas du rapport : `porte: { prodAccess }`
- * posé à côté d'`orchestrate: { test, build }` laissait la porte sans test ni build) : la lecture refuse, verify --gate comme la porte de cadence run.
+ * `porte:` et `orchestrate:` ensemble. Choisir l'une perdrait en silence ce que l'autre porte (`porte: { prodAccess }`
+ * posé à côté d'`orchestrate: { test, build }` laisserait la porte sans test ni build) : la lecture refuse, verify --gate comme la porte de cadence run.
  */
 export const REFUS_DEUX_CLES = 'porte: et orchestrate: (son ancien nom) sont là toutes deux : la porte est refusée plutôt que de perdre en silence les clés de l\'une '
   + '(test, build…) — fusionner à la main sous porte:, puis retirer orchestrate:';
@@ -117,7 +117,7 @@ function relitPareil(nouveau, doc, attendu) {
 }
 
 /**
- * `cadence migrate` sur le texte d'un cadence.yaml (L855) : renomme la clé `orchestrate:` en `porte:` et retire ses clés inconnues (celles des vagues, et
+ * `cadence migrate` sur le texte d'un cadence.yaml : renomme la clé `orchestrate:` en `porte:` et retire ses clés inconnues (celles des vagues, et
  * `spec.render`), commentaires collés compris ; le reste du texte ne bouge pas. Rend `{ texte, renommee, retirees }` (`renommee` faux : rien à migrer), ou
  * `{ refus }` quand le texte ne se réécrit pas sûrement (les deux clés, `orchestrate:` écrite sur une ligne, relecture qui ne donne pas la porte attendue).
  */

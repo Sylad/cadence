@@ -2,8 +2,8 @@ import { writeReport } from './bounds.js';
 import { KILLED_GESTURE, MAX_GESTURES, refusalGestures } from './geste.js';
 
 /**
- * Le rappel de la commande `attente` (L556) : une boucle d'attente sur un processus ne remplace ni la notification de fin ni le journal suivi. Un run se suit par
- * `cadence run --liste` (L855).
+ * Le rappel de la commande `attente` : une boucle d'attente sur un processus ne remplace ni la notification de fin ni le journal suivi. Un run se suit par
+ * `cadence run --liste`.
  */
 const WAIT_REMINDER = "rappel : pas de boucle d'attente sur un processus (while/until + pgrep -f) : lancer la commande en tâche de fond et attendre sa notification de fin, suivre son journal avec Monitor, lire l'état d'un run avec cadence run --liste.";
 
@@ -172,7 +172,7 @@ function pipeReason(gate: string): string {
   return `refusé : « ${gate} » est suivi de | tail/head/grep, et le code de sortie du pipe est celui du filtre : un échec de la commande passe pour un succès. Écrire « set -o pipefail; <commande> | tail », ou lire « \${PIPESTATUS[0]} » juste après le pipe, ou rediriger vers un fichier de $TMPDIR (« > $TMPDIR/sortie.txt 2>&1 ») puis lire le fichier.`;
 }
 
-/** La réponse du hook `bornes` (L626) après Write, Edit ou MultiEdit : les bornes que le fichier écrit dépasse, sinon null. */
+/** La réponse du hook `bornes` après Write, Edit ou MultiEdit : les bornes que le fichier écrit dépasse, sinon null. */
 function boundsContext(data: Record<string, unknown> | null): { event: string; text: string } | null {
   const file = (data?.tool_input as { file_path?: unknown } | undefined)?.file_path;
   if (typeof file !== 'string' || !file) return null;
@@ -184,7 +184,7 @@ function boundsContext(data: Record<string, unknown> | null): { event: string; t
 export function claudeHookContext(name: string, input: unknown): { event: string; text: string; deny?: true } | null {
   const data = input as Record<string, unknown> | null;
   const command = (data?.tool_input as { command?: unknown } | undefined)?.command;
-  // `bornes` (L626) : l'écrivain, sous-agent compris, est celui qui doit lire la limite.
+  // `bornes` : l'écrivain, sous-agent compris, est celui qui doit lire la limite.
   if (name === 'bornes') return boundsContext(data);
   if (!data || data.agent_id || typeof command !== 'string') return null;
   if (name === 'pipe') {

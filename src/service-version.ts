@@ -1,5 +1,5 @@
-// L984 : la copie de cadence en service (L195, ~/.local/share/cadence/service) ne suit pas seule les publications : `npm run service` refuse
-// tout sha qui a des lots non clos dessous. Vécu le 01-12 : le cadence et le raf du PATH de Big-Blue en 2.0.18, la 2.0.22 publiée.
+// La copie de cadence en service (~/.local/share/cadence/service) ne suit pas seule les publications : `npm run service` refuse
+// tout sha qui a des lots non clos dessous. Le cadence et le raf du PATH peuvent ainsi rester plusieurs versions derrière la dernière publiée.
 // `lead tour` et `session start` comparent la version en service au dist-tag `latest` du registre et disent ⚠ avec la commande qui la met à jour.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { distTags } from './release-stable.js';
 
-/** La version de cadence que lance le PATH : la copie en service (L195), sinon une installation npm globale. */
+/** La version de cadence que lance le PATH : la copie en service, sinon une installation npm globale. */
 interface ServedCadence {
   kind: 'service' | 'npm';
   name: string;
@@ -115,7 +115,7 @@ function updateCommand(s: ServedCadence, latest: string): string {
 /** Les dist-tags du registre ; substituable dans les tests. */
 type Tags = (pkg: string, env: NodeJS.ProcessEnv) => Record<string, string> | null;
 
-/** Délai de la question au registre : un registre injoignable ne coûte pas plus au tour (revue L984 : 18 s sans délai court). */
+/** Délai de la question au registre : un registre injoignable ne coûte pas plus au tour (sans délai court, elle a pris 18 s). */
 const REGISTRY_TIMEOUT_MS = 3_000;
 /** Âge au-delà duquel la réponse gardée sur disque est reposée au registre. */
 const REGISTRY_CACHE_MS = 60 * 60 * 1000;
@@ -172,7 +172,7 @@ export function forgetRegistry(): void {
 }
 
 /**
- * La ligne de version du tour et de la reprise (L984) : ⚠ et la commande quand la version lancée est en retard sur `latest` ;
+ * La ligne de version du tour et de la reprise : ⚠ et la commande quand la version lancée est en retard sur `latest` ;
  * une ligne sans ⚠ quand elle est à jour, en avance, ou que le registre ne répond pas (dit, jamais tu) ; rien hors service et hors npm.
  */
 export function serviceVersionLines(env: NodeJS.ProcessEnv, tags: Tags = registryTags, own?: string): string[] {

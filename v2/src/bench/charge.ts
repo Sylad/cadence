@@ -1,4 +1,4 @@
-// L762 : le banc mécanique mesure des temps ; la charge que le lead ajoute les fausse (16 et 17-11 : deux bancs perdus, le second ROUGE en temps,
+// Le banc mécanique mesure des temps ; la charge que le lead ajoute les fausse (deux bancs perdus, le second ROUGE en temps,
 // 2269 s contre 1490 s, avec cinq cadence run en parallèle). Il refuse donc de partir tant qu'un cadence run ou une session du lead vit, et chaque
 // rapport note la charge au départ et à la fin. Registre commun (CADENCE_HOME, défaut ~/.cadence/orchestrate), lu sans rien retirer :
 // runs/<id>.json = { id, repo, fichier } (inscrireCreneau, verrou.ts) ; holds/<étiquette>.json = { label, since, expires } (addHold de src/orchestrate/registry.ts).
@@ -7,12 +7,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { occupantVivant } from '../verrou.js';
 
-/** L853 (retrait des vagues R4) : les vagues d'orchestrate (`waves/<pid>.json`, L911) ne sont plus lues, aucune ne peut plus tourner depuis L850. */
+/** Les vagues d'orchestrate (`waves/<pid>.json`) ne sont plus lues : aucune ne peut plus tourner. */
 export interface Occupants { runs: { id: string; repo: string; lot?: string }[]; sessions: { label: string; expires: string }[] }
 /** `malgre_charge` : les occupants nommés au départ quand --malgre-charge a forcé le banc.
- * L911 : `pic`, la plus haute charge à 1 min lue pendant le passage (départ, relevés de chaque minute, fin) ; `seuil`, la charge au-delà de laquelle
+ * `pic`, la plus haute charge à 1 min lue pendant le passage (départ, relevés de chaque minute, fin) ; `seuil`, la charge au-delà de laquelle
  * les temps ne se mesurent plus (`seuilCharge`). */
-/** Revue L911 (M1) : `externe`, le pic de la charge EXTERNE au banc — fils actifs (R ou D, ce que compte le load average) hors de l'arbre de processus
+/** `externe`, le pic de la charge EXTERNE au banc — fils actifs (R ou D, ce que compte le load average) hors de l'arbre de processus
  * du banc, lissés sur 1 min comme le load average — seul comparé au seuil : la charge que le banc produit lui-même (10,7 à 15,1 en fin de passage au calme
  * sur Big-Blue) ne rend plus ses temps non mesurables. Absent (/proc illisible, rapports d'avant) : le pic total est comparé, comme avant. */
 export interface Charge { coeurs: number; depart: number[]; fin: number[]; malgre_charge?: string[]; pic?: number; seuil?: number; externe?: number }
@@ -51,16 +51,16 @@ const nb = (x: number) => x.toFixed(2).replace('.', ',');
 const fr = (l: number[]) => l.map(nb).join(' · ');
 
 /**
- * L911 : la charge (load average à 1 min) au-delà de laquelle les temps d'un passage ne se mesurent plus : nombre de cœurs ÷ 2.
- * Vécu : au banc mécanique sur Big-Blue (32 cœurs, seuil 16), verts à 10,7 et 14,3 le 26-11 ; rouges en « temps des retouches » à 23,6
- * (27-11 08:01, 247 s contre 188) et 38,7 (26-11 11:21, 296 contre 180). `CADENCE_BANC_CHARGE_MAX` le remplace (machine dont le banc seul dépasse la moitié).
+ * La charge (load average à 1 min) au-delà de laquelle les temps d'un passage ne se mesurent plus : nombre de cœurs ÷ 2.
+ * Mesuré au banc mécanique sur Big-Blue (32 cœurs, seuil 16) : verts à 10,7 et 14,3 ; rouges en « temps des retouches » à 23,6
+ * (247 s contre 188) et 38,7 (296 contre 180). `CADENCE_BANC_CHARGE_MAX` le remplace (machine dont le banc seul dépasse la moitié).
  */
-export function seuilCharge(coeurs: number, env: NodeJS.ProcessEnv): number { // revue L911 (m2) : une seule source, l'environnement de la commande (io.env)
+export function seuilCharge(coeurs: number, env: NodeJS.ProcessEnv): number { // une seule source, l'environnement de la commande (io.env)
   const v = Number(env.CADENCE_BANC_CHARGE_MAX);
   return env.CADENCE_BANC_CHARGE_MAX && Number.isFinite(v) && v > 0 ? v : coeurs / 2;
 }
 
-/** L911 : la raison pour laquelle les temps du passage ne se mesurent pas (charge externe au banc, à défaut pic total, au-dessus du seuil), ou null. */
+/** La raison pour laquelle les temps du passage ne se mesurent pas (charge externe au banc, à défaut pic total, au-dessus du seuil), ou null. */
 export const chargeHaute = (c: Charge): string | null => {
   const seuil = c.seuil ?? c.coeurs / 2, pic = c.externe ?? c.pic ?? Math.max(c.depart[0] ?? 0, c.fin[0] ?? 0);
   return pic > seuil ? `charge${c.externe !== undefined ? ' externe au banc' : ''} ${nb(pic)} au-dessus de ${nb(seuil)} (${c.seuil !== undefined && c.seuil !== c.coeurs / 2 ? 'CADENCE_BANC_CHARGE_MAX' : `${c.coeurs} cœurs ÷ 2`})` : null;
@@ -69,7 +69,7 @@ export const chargeHaute = (c: Charge): string | null => {
 /** Un processus vu dans /proc : son parent et le nombre de ses fils actifs (état R ou D, ce que compte le load average). */
 export type Tache = { pid: number; ppid: number; actifs: number };
 
-/** Revue L911 (M1) : les fils actifs hors de l'arbre de `racine` (elle comprise) — la charge que d'autres travaux mettent sur la machine à cet instant. */
+/** Les fils actifs hors de l'arbre de `racine` (elle comprise) — la charge que d'autres travaux mettent sur la machine à cet instant. */
 export function actifsHorsArbre(taches: Tache[], racine: number): number {
   const enfants = new Map<number, number[]>();
   for (const t of taches) enfants.set(t.ppid, [...(enfants.get(t.ppid) ?? []), t.pid]);
@@ -97,7 +97,7 @@ export function tachesProc(): Tache[] | null {
 /** La charge externe au banc lancé par ce processus, à cet instant (fils actifs hors de son arbre), ou null sans /proc. */
 export const chargeExterne = (racine = process.pid): number | null => { const t = tachesProc(); return t ? actifsHorsArbre(t, racine) : null; };
 
-/** L911 : refus au départ du banc mécanique quand la machine est déjà chargée (load average à 1 min au-dessus du seuil), même sans run inscrit. */
+/** Refus au départ du banc mécanique quand la machine est déjà chargée (load average à 1 min au-dessus du seuil), même sans run inscrit. */
 export const refusChargeMachine = (charge1: number, coeurs: number, seuil: number): string | null => (charge1 <= seuil ? null
   : `la machine est chargée (load average à 1 min ${nb(charge1)}, au-dessus de ${nb(seuil)} pour ${coeurs} cœurs) : les temps du passage seraient non mesurables (L911 : 27-11 08:01, charge 23,6, « temps des retouches » 247 s contre 188). Relancer avec --attendre, ou forcer avec --malgre-charge, noté au rapport`);
 

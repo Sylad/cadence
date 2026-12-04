@@ -1,4 +1,4 @@
-// L1022 (D-58, D-59) : sur quelle machine lancer le prochain run. La disponibilité des machines (processeur, mémoire libre, température)
+// Sur quelle machine lancer le prochain run. La disponibilité des machines (processeur, mémoire libre, température)
 // décide chaque lancement ; le plafond de sessions (CADENCE_MAX_SESSIONS) reste un garde-fou. Rien ici ne nomme une machine ni une source :
 // la clé `lancement:` du cadence.yaml du dossier du lead (ou d'un de ses parents) donne la commande des sondes, les machines et les seuils.
 import { spawnSync } from 'node:child_process';
@@ -13,7 +13,7 @@ interface Seuils {
   memoireLibreGo: number;
 }
 
-/** Les seuils par défaut, ceux du prototype du 02-12 (85 °C : 94 à 98 °C vécus à 90 ; 75 % ; 8 Go). */
+/** Les seuils par défaut (85 °C : 94 à 98 °C mesurés avec un seuil à 90 ; 75 % ; 8 Go). */
 const SEUILS_DEFAUT: Seuils = { temperature: 85, processeur: 75, memoireLibreGo: 8 };
 
 /** Les systèmes d'une machine où tournent les runs (leur mémoire compte), quand la sonde en rend plusieurs (Windows et WSL, par exemple). */

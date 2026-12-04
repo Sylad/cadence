@@ -1,6 +1,6 @@
-// L982 : la fin d'un cadence run et le plan en attente. Vécu 01-12 10 h 30 : le run L608 rend main, « raf done L972 » mis en attente échoue (sous-tâche
-// L972/t1 encore ouverte, alors que le run de correction de L972 l'avait faite) ; les quatre écritures suivantes restent en attente et la fin du run ne le
-// dit qu'au milieu du journal, avant « rapport marqué » : le lead découvre le plan non à jour au moment de pousser.
+// La fin d'un cadence run et le plan en attente. Un « raf done » mis en attente peut échouer sur une sous-tâche encore ouverte que le run
+// a pourtant faite ; les écritures suivantes restent alors en attente, et si la fin du run ne le dit qu'au milieu du journal,
+// le lead découvre le plan non à jour au moment de pousser.
 // Deux choses ici : un run qui fait une sous-tâche la clôt en s'intégrant (citée par la demande ou par un commit du run, close par
 // `raf attente appliquer --sous-taches`), et ce que l'attente laisse est dit APRÈS la ligne de fin, gardé dans l'état (`attente_restee`) et rappelé par
 // `cadence run --liste`.
@@ -35,7 +35,7 @@ export function sousTachesCitees(ouvertes, texte) {
 
 /**
  * Au lancement d'un run du lot `lot` : les sous-tâches que la demande cite (`sous_taches`, closes quand le run s'intègre), la ligne qui les nomme, et la
- * consigne du brief qui nomme les ouvertes et demande de citer dans le commit celle que le run fait. Revue L982 r1 (M1) : une sous-tâche ni citée par
+ * consigne du brief qui nomme les ouvertes et demande de citer dans le commit celle que le run fait. Une sous-tâche ni citée par
  * la demande ni par un commit du run reste ouverte, même pour une correction après revue (le run ne prouve pas l'avoir traitée).
  */
 export function sousTachesDuRun(a) {

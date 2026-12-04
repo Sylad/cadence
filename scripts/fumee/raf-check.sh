@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fumée de cadence release (L696) : raf init, raf add, commit du plan puis raf check sur un plan jouet, depuis le paquet installé.
+# Fumée de cadence release : raf init, raf add, commit du plan puis raf check sur un plan jouet, depuis le paquet installé.
 set -euo pipefail
 git init -q -b main
 git config user.email fumee@cadence

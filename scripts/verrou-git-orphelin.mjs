@@ -1,5 +1,5 @@
-// L966 : un index.lock orphelin à l'intégration d'un cadence run (v2/src/run/integration.ts, gitAvecReessai). Vécu du 30-11 : L965 rendu refus-integration
-// (0,94 $, 29 min de travail en attente) pour un index.lock laissé par un git tué ; les 10 essais de L865 ne peuvent rien contre un verrou que personne ne
+// Un index.lock orphelin à l'intégration d'un cadence run (v2/src/run/integration.ts, gitAvecReessai) : laissé par un git tué, il rend le lot
+// refus-integration ; les essais de gitAvecReessai ne peuvent rien contre un verrou que personne ne
 // rendra. Orphelin : un index.lock vide, plus vieux que 2 min, qu'aucun processus git vivant ne tient. Tout autre verrou est laissé, et le refus dit pourquoi.
 // JavaScript sans dépendance, comme scripts/plafond-escalade.mjs : v2 l'importe hors de son rootDir (le budget de lignes de v2/src, R29, garde la colle seule).
 import { readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync } from 'node:fs';
@@ -51,8 +51,8 @@ export function pourquoiPasOrphelin(lock, repo, maintenant = Date.now(), proc = 
 }
 
 /**
- * La boucle de gitAvecReessai (v2/src/run/integration.ts, L865) : `jouer` est rejoué tant qu'il échoue sur un verrou git (`o.motif`), au plus `o.essais` fois,
- * après une pause `o.pause`. L966 : un index.lock orphelin est retiré une fois (une ligne au journal), sans pause ni essai compté ; un verrou laissé est nommé
+ * La boucle de gitAvecReessai (v2/src/run/integration.ts) : `jouer` est rejoué tant qu'il échoue sur un verrou git (`o.motif`), au plus `o.essais` fois,
+ * après une pause `o.pause`. Un index.lock orphelin est retiré une fois (une ligne au journal), sans pause ni essai compté ; un verrou laissé est nommé
  * à la fin de stderr, avec la commande qui le retire et, si `o.id` est donné, la reprise du run.
  */
 export function reessayerSurVerrou(jouer, o) {

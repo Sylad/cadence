@@ -1,5 +1,5 @@
-// L794 : un lot visible rendu par cadence run sans entrée Nouveautés (finance L182 et warhammer L67 le 20-11, 2e occurrence). Le brief disait d'ignorer
-// les « Nouveautés imposées par l'outil » : certaines sessions l'ont lu « pas d'entrée ». Pour un lot visible du plan (`visible: true`, ou un `screen:`),
+// Un lot visible ne doit pas sortir de cadence run sans entrée Nouveautés : un brief qui dit d'ignorer les « Nouveautés imposées par l'outil »
+// est lu « pas d'entrée » par certaines sessions. Pour un lot visible du plan (`visible: true`, ou un `screen:`),
 // le brief demande donc l'entrée écrite à la main (sans commande cadence), et la fin du run dit « Nouveautés manquante » quand aucune entrée du commit du
 // run ne cite le lot, sans bloquer l'intégration. Générique : le plan est lu comme src/plan-config.ts le décrit (`plan`, `plan.lots`, `plan.fields`), le
 // dossier des entrées est celui de `cadence news` (docs/nouveautes, src/cli/context.ts). JavaScript, comme scripts/commandes-du-brief.mjs : v2 l'importe.

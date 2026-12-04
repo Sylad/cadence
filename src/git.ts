@@ -137,7 +137,7 @@ const filesCache = new Map<string, string[]>();
 
 /**
  * Lit d'un seul appel git les fichiers modifiés de ces commits, pour que `changedFiles` ne lance pas un `git diff-tree` par commit
- * (L381 : filtrer les milliers de commits liés du gantt coûtait ~20 s). Même résultat que `changedFiles` ; un commit de fusion n'a
+ * (filtrer les milliers de commits liés du gantt coûtait ~20 s). Même résultat que `changedFiles` ; un commit de fusion n'a
  * aucun fichier, comme avec `diff-tree`. Sans effet sur un dépôt illisible : `changedFiles` retombe sur `git diff-tree`.
  */
 export function preloadChangedFiles(cwd: string, shas: string[]): void {
@@ -346,20 +346,20 @@ export function dirtyContents(root: string): Map<string, string> {
 }
 
 /**
- * Marque d'un commit fait par un programme de cadence (deliver, config set, plan en attente) : le pre-commit d'une branche tenue (L695) ne refuse
+ * Marque d'un commit fait par un programme de cadence (deliver, config set, plan en attente) : le pre-commit d'une branche tenue ne refuse
  * que le commit du lead. Posée dans l'environnement de ce seul `git commit`, jamais héritée par une session ni par le lead.
  */
 export const PROGRAM_COMMIT_VAR = 'CADENCE_COMMIT_PROGRAMME';
 
 /** `git commit <args>` fait par un programme de cadence (hooks actifs, marqué `PROGRAM_COMMIT_VAR`) ; lève comme `git`. */
 function commitAsProgram(cwd: string, args: string[]): string {
-  if (playingDry()) return ''; // revue L893 r2 (B1) : un jeu à blanc ne commite jamais
+  if (playingDry()) return ''; // un jeu à blanc ne commite jamais
   return execFileSync('git', ['commit', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, [PROGRAM_COMMIT_VAR]: '1' } });
 }
 
 /** Commit de `paths` seuls (à chemin explicite : le reste de l'index n'y entre pas). Rend le sha court. Lève l'erreur de git (hook refusé compris). */
 export function commitPaths(root: string, paths: string[], message: string): string {
-  if (playingDry()) return 'à blanc'; // revue L893 r2 (B1) : ni index, ni commit pendant un jeu à blanc
+  if (playingDry()) return 'à blanc'; // ni index, ni commit pendant un jeu à blanc
   git(root, ['add', '--', ...paths]);
   try {
     commitAsProgram(root, ['-q', '-m', message, '--', ...paths]);

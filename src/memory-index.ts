@@ -4,7 +4,7 @@ import { parse } from 'yaml';
 import { RafError } from './plan.js';
 import { claudeConfigDir, projectLogDir } from './session-claude/launch.js';
 
-/** Taille (octets) au-delà de laquelle l'index MEMORY.md est signalé quand `memory.indexMaxBytes` n'est pas posé (L442). */
+/** Taille (octets) au-delà de laquelle l'index MEMORY.md est signalé quand `memory.indexMaxBytes` n'est pas posé. */
 const MEMORY_INDEX_MAX_BYTES = 12_000;
 
 /** L'index de la mémoire de Claude Code du dossier `dir` (celui où la session est lancée, jamais la racine git). */

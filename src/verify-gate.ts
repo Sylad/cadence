@@ -11,7 +11,7 @@ import { holdRepo, namedFiles, uncommittedFiles } from './repo-held.js';
 import { activeLock, REPO_LOCK } from './porte/lock.js';
 import { failedTests, hasUnnamedFailure, unloadedSuites } from './porte/baseline.js';
 import { TEST_WORKERS_ENV } from './porte/workers.js';
-import { delaiSelonWorkers, ligneWorkers, workersSelonCharge } from '../scripts/workers-charge.mjs'; // L812 : les workers d'une porte locale selon la charge de la machine
+import { delaiSelonWorkers, ligneWorkers, workersSelonCharge } from '../scripts/workers-charge.mjs'; // les workers d'une porte locale selon la charge de la machine
 import { configuredCap } from './registre/status.js';
 import { gateLabel, gateReplayable, gateUnnamed, replayGate, runGate, type GateTest } from './porte/gate-parts.js';
 import { copyDeps, git, gitFailure, ignoredDeps, isCopiedDep } from './porte/worktree.js';
@@ -19,22 +19,23 @@ import { reportCiParity } from './porte/ci-parity.js';
 import { tryRemote } from './verify-gate-remote.js';
 import { GATE_TIMEOUT_MS, type Ran } from './remote-gate.js';
 import { ignorerPerime, lignesPerime, remettreANiveau } from '../scripts/environnement-porte.mjs';
-import { lignePlafondAtteint, ligneRepli, plafondAtteint, sousPlafond, type Sonde } from '../scripts/plafond-memoire.mjs'; // L1056 : run.memoryMax, chaque commande dans un scope systemd plafonné
-import { lireEtapes } from '../scripts/etapes-porte.mjs'; // L786 (revue r1, M1) : mêmes étapes que la porte de cadence run
+import { lignePlafondAtteint, ligneRepli, plafondAtteint, sousPlafond, type Sonde } from '../scripts/plafond-memoire.mjs'; // run.memoryMax, chaque commande dans un scope systemd plafonné
+import { lireEtapes } from '../scripts/etapes-porte.mjs'; // mêmes étapes que la porte de cadence run
 
 /** Lignes de la fin de la sortie montrées quand aucun test n'est identifiable dans une sortie rouge. */
 const TAIL_LINES = 10;
 
 /**
- * L764 : l'environnement où la porte va jouer (`dir`), lu avant de la jouer : node_modules en retard sur package-lock.json, Node du PATH hors de .nvmrc ou engines.node.
- * L906 : node_modules en retard, `npm ci` est joué dans le dossier (la copie jetable quand la porte y joue), la sortie le dit avec son temps, puis la porte joue.
+ * L'environnement où la porte va jouer (`dir`), lu avant de la jouer : node_modules
+ * en retard sur package-lock.json, Node du PATH hors de .nvmrc ou engines.node.
+ * node_modules en retard : `npm ci` est joué dans le dossier (la copie jetable quand la porte y joue), la sortie le dit avec son temps, puis la porte joue.
  * Encore périmé (npm ci en échec, dit avec sa cause ; Node hors des versions demandées), la porte n'est pas jouée (code 2, pas un verdict) et la sortie dit la remise à niveau ;
  * `CADENCE_PORTE_ENV=jouer` la joue quand même, avec ces lignes.
  * Rend true quand la porte ne doit pas jouer. `repo` : l'arbre principal quand `dir` est une copie jetable (retirée à la fin) : les remises à niveau le nomment
- * (revue L764 r1, M2), ou disent qu'aucune n'est possible quand son package-lock.json n'est pas celui du sha.
+ * ou disent qu'aucune n'est possible quand son package-lock.json n'est pas celui du sha.
  */
 function stale(dir: string, short: string, env: Record<string, string | undefined>, out: (line: string) => void, repo = dir): boolean {
-  // L906 : un node_modules en retard sur son package-lock.json est remis à niveau ici (npm ci du dossier, dans `dir`) ; seul un échec de npm ci est rendu.
+  // Un node_modules en retard sur son package-lock.json est remis à niveau ici (npm ci du dossier, dans `dir`) ; seul un échec de npm ci est rendu.
   const problems = remettreANiveau({ qui: `verify --gate ${short}`, racine: dir, env, arbre: repo, out }).problemes;
   if (!problems.length) return false;
   const lines = lignesPerime(`verify --gate ${short}`, problems);
@@ -55,10 +56,10 @@ function killGroup(pgid: number): void {
   }
 }
 
-/** L1056 : le plafond mémoire des commandes (`run.memoryMax`, null : aucun) et où dire qu'une commande l'a atteint. */
+/** Le plafond mémoire des commandes (`run.memoryMax`, null : aucun) et où dire qu'une commande l'a atteint. */
 interface Memoire { max: string | null; out: (line: string) => void; sonde?: Sonde }
 
-/** Ce que rend une commande tuée au plafond mémoire (L1056) : la ligne qui le dit est aussi écrite, la porte le dit même sans test nommé ; revue r2 :
+/** Ce que rend une commande tuée au plafond mémoire : la ligne qui le dit est aussi écrite, la porte le dit même sans test nommé ;
  * jamais un code 0 (un lanceur qui survit à son worker tué peut sortir en 0 avant que systemd n'arrête le scope). */
 function auPlafond(cmd: string, output: string, code: number | null, mem: Memoire): Ran & { plafond: true } {
   mem.out(`verify --gate : ${lignePlafondAtteint(`« ${cmd} »`, mem.max ?? '')}`);
@@ -68,7 +69,7 @@ function auPlafond(cmd: string, output: string, code: number | null, mem: Memoir
 /**
  * Une commande `sh -c` dans `cwd`, sortie standard et d'erreur réunies ; au délai, tout son groupe de processus est tué.
  * `group` reçoit le groupe en cours : le nettoyage d'un signal reçu par cadence le tue avant de retirer le worktree.
- * L1056 : sous le plafond `mem.max`, la commande joue dans un scope systemd (systemd-run, MemoryMax, sans swap) ; tuée au plafond, la sortie le dit.
+ * Sous le plafond `mem.max`, la commande joue dans un scope systemd (systemd-run, MemoryMax, sans swap) ; tuée au plafond, la sortie le dit.
  */
 function sh(cmd: string, cwd: string, o: { timeoutMs: number; group: { pgid?: number }; env: Record<string, string | undefined>; mem: Memoire }): Promise<Ran & { plafond?: true }> {
   const { timeoutMs, group, env, mem } = o;
@@ -103,7 +104,7 @@ export interface GateCtx {
   repo: string;
   sha: string;
   config: PorteConfig;
-  /** Clé `verify:` de cadence.yaml (L389) : où jouer la porte (défaut : `{}`, au mieux selon l'état de l'arbre principal). */
+  /** Clé `verify:` de cadence.yaml : où jouer la porte (défaut : `{}`, au mieux selon l'état de l'arbre principal). */
   verify?: VerifyConfig;
   out: (line: string) => void;
   /** Délai de chaque commande (défaut : 30 min). */
@@ -114,11 +115,11 @@ export interface GateCtx {
   now?: () => Date;
   /** Cœurs de la machine (défaut : ceux du système) ; sert au calcul de CADENCE_TEST_WORKERS. */
   cores?: number;
-  /** L1056 : plafond mémoire de chaque commande locale (`run.memoryMax`, lu par la commande verify) ; absent ou null : aucun. */
+  /** Plafond mémoire de chaque commande locale (`run.memoryMax`, lu par la commande verify) ; absent ou null : aucun. */
   memoryMax?: string | null;
-  /** L1056 (revue r2) : la sonde du systemd de l'utilisateur, pour les tests (défaut : essayée avec les options exactes du lancement). */
+  /** La sonde du systemd de l'utilisateur, pour les tests (défaut : essayée avec les options exactes du lancement). */
   memoryProbe?: Sonde;
-  /** Charge de la machine, load average à 1 min (défaut : celle du système) ; sert au calcul de CADENCE_TEST_WORKERS d'une porte locale (L812). */
+  /** Charge de la machine, load average à 1 min (défaut : celle du système) ; sert au calcul de CADENCE_TEST_WORKERS d'une porte locale. */
   load?: number;
 }
 
@@ -127,7 +128,7 @@ function mainTreeObstacle(repo: string, sha: string): string | null {
   try {
     const head = git(repo, 'rev-parse', 'HEAD');
     if (head !== sha) return `l'arbre principal est à ${head.slice(0, 7)}, pas au sha demandé`;
-    // L722 : le dossier 2.0.4 écrit pendant une porte (13-11) ; ce qui n'est pas commité au départ est nommé (refus de verify.inPlace, ligne de la copie jetable).
+    // Ce qui n'est pas commité au départ est nommé (refus de verify.inPlace, ligne de la copie jetable) : un dossier écrit pendant une porte se voit ainsi.
     const dirty = uncommittedFiles(repo);
     if (dirty === null) throw new Error('git status a échoué');
     if (dirty.length) return `l'arbre principal a des modifications non commitées ou des fichiers non suivis (hors plan en attente) : ${namedFiles(dirty)}`;
@@ -137,14 +138,15 @@ function mainTreeObstacle(repo: string, sha: string): string | null {
   }
 }
 
-/** Les fichiers non commités de l'arbre principal (L722), dits quand la porte joue dans une copie pour une autre raison (verify.inPlace: false, dépôt tenu). */
+/** Les fichiers non commités de l'arbre principal, dits quand la porte joue dans une copie pour une autre raison (verify.inPlace: false, dépôt tenu). */
 function sayDirty(repo: string, short: string, out: (l: string) => void): void {
   const dirty = uncommittedFiles(repo);
   if (dirty?.length) out(`verify --gate ${short} : l'arbre principal a aussi des modifications non commitées (hors plan en attente) : ${namedFiles(dirty)} — la copie joue ${short} sans elles`);
 }
 
 /**
- * Ce qui a changé dans l'arbre principal depuis le début d'une porte en place (L393) : HEAD n'est plus au sha et/ou `git status --porcelain` n'est plus vide ; null si rien n'a bougé.
+ * Ce qui a changé dans l'arbre principal depuis le début d'une porte en place : HEAD n'est
+ * plus au sha et/ou `git status --porcelain` n'est plus vide ; null si rien n'a bougé.
  * Relu à la fin de la porte, après toutes les étapes, y compris rouges.
  */
 function mainTreeMoved(repo: string, sha: string): string | null {
@@ -161,21 +163,31 @@ function mainTreeMoved(repo: string, sha: string): string | null {
 }
 
 /**
- * `cadence verify --gate` (L348) : la porte du projet (`porte.build`, puis `porte.test`, dans cet ordre : les tests lisent ce que le build produit)
- * rejouée au `sha` (L389) dans l'arbre principal quand il est propre et à ce sha (les outils qui refusent un `node_modules` venu d'un autre arbre y tournent chez eux) ;
- * sinon (arbre non propre ou à un autre commit, ou dépôt tenu par une tâche locale, L431) dans un worktree jetable, hors du dépôt, dont les dépendances non suivies sont copiées depuis le dépôt vivant (`porte.worktreeDeps`,
- * sinon les `node_modules` de tout niveau et le `.venv` ; les autres dossiers ignorés (données, `.env`) sont absents de la copie, L455 ; la copie est asynchrone pour que Ctrl-C la coupe). `verify.inPlace` impose l'un (`true`, refus si l'arbre n'est pas propre au sha) ou l'autre (`false`).
- * Une ligne `parité porte ↔ CI` (L499) vient d'abord quand la CI joue un test que la porte ne joue pas ; la première ligne qui suit dit où la porte a tourné ; en place, HEAD et `git status` sont relus après les étapes et, si l'arbre a bougé (HEAD avancé, status sale), la sortie dit ce qui a changé, que le verdict n'est pas celui du sha et sort en code 2, rouge ou vert ; la ligne « vert » / « rouge » n'est alors pas écrite. Les deux commandes sont rejouées même si la première est rouge : le compte rendu est entier.
- * Chaque commande reçoit `CADENCE_TEST_WORKERS` (L350, L387) : la valeur de l'environnement de l'appelant si c'est un entier positif, sinon cœurs ÷ plafond de sessions (`CADENCE_MAX_SESSIONS`, 2 par défaut) ramené aux cœurs que la charge laisse libres, un quart de cette part au moins (L812, scripts/workers-charge.mjs, dit en une ligne avant les étapes) ;
- * le délai de chaque commande (GATE_TIMEOUT_MS pour la part pleine) est allongé d'autant, quatre fois au plus (L812/t1) ;
+ * `cadence verify --gate` : la porte du projet (`porte.build`, puis `porte.test`, dans cet ordre : les tests lisent ce que le build produit)
+ * rejouée au `sha` dans l'arbre principal quand il est propre et à ce sha (les
+ * outils qui refusent un `node_modules` venu d'un autre arbre y tournent chez eux) ;
+ * sinon (arbre non propre ou à un autre commit, ou dépôt tenu par une tâche locale) dans un worktree jetable, hors du dépôt,
+ * dont les dépendances non suivies sont copiées depuis le dépôt vivant (`porte.worktreeDeps`, sinon les `node_modules` de tout niveau et le `.venv` ;
+ * les autres dossiers ignorés (données, `.env`) sont absents de la copie ; la copie est asynchrone pour que Ctrl-C la coupe).
+ * `verify.inPlace` impose l'un (`true`, refus si l'arbre n'est pas propre au sha) ou l'autre (`false`).
+ * Une ligne `parité porte ↔ CI` vient d'abord quand la CI joue un test que la porte ne joue pas ; la première ligne qui suit dit où la porte a tourné.
+ * En place, HEAD et `git status` sont relus après les étapes ; si l'arbre a bougé (HEAD avancé, status sale), la sortie dit ce qui a changé,
+ * que le verdict n'est pas celui du sha, et sort en code 2, rouge ou vert ; la ligne « vert » / « rouge » n'est alors pas écrite.
+ * Les deux commandes sont rejouées même si la première est rouge : le compte rendu est entier.
+ * Chaque commande reçoit `CADENCE_TEST_WORKERS` : la valeur de l'environnement de l'appelant si c'est un entier positif, sinon cœurs ÷ plafond de sessions
+ * (`CADENCE_MAX_SESSIONS`, 2 par défaut) ramené aux cœurs que la charge laisse libres, un quart de cette part au moins
+ * (scripts/workers-charge.mjs, dit en une ligne avant les étapes) ;
+ * le délai de chaque commande (GATE_TIMEOUT_MS pour la part pleine) est allongé d'autant, quatre fois au plus ;
  * sans elle le rejeu `--maxWorkers=$CADENCE_TEST_WORKERS` de `porte.testReplay` sortirait en erreur et ne prouverait rien.
- * La porte est toujours jouée, jamais reprise d'un verdict au même sha (L854).
- * Le verdict (0 ou 1, pas 2) est noté par sha dans l'état partagé du dépôt (`gate-verdict.ts`, L426) : le hook pre-push refuse un push dont le sha n'a pas de verdict vert.
- * Le worktree est retiré dans tous les cas. 0 vert, 1 rouge (avec les tests en échec), 2 rien à rejouer, worktree impossible ou environnement périmé (L764, rien joué).
+ * La porte est toujours jouée, jamais reprise d'un verdict au même sha.
+ * Le verdict (0 ou 1, pas 2) est noté par sha dans l'état partagé du dépôt
+ * (`gate-verdict.ts`) : le hook pre-push refuse un push dont le sha n'a pas de verdict vert.
+ * Le worktree est retiré dans tous les cas. 0 vert, 1 rouge (avec les tests en
+ * échec), 2 rien à rejouer, worktree impossible ou environnement périmé (rien joué).
  */
 export async function verifyGate(ctx: GateCtx): Promise<number> {
   const code = await playGate(ctx);
-  // Seuls 0 (vert) et 1 (rouge) sont des verdicts du sha ; 2 (rien à rejouer, verdict non probant) n'en est pas un. Le hook pre-push les lit (L426).
+  // Seuls 0 (vert) et 1 (rouge) sont des verdicts du sha ; 2 (rien à rejouer, verdict non probant) n'en est pas un. Le hook pre-push les lit.
   if (code === 0 || code === 1) {
     try {
       recordVerdict(ctx.repo, ctx.sha, code, (ctx.now ?? (() => new Date()))());
@@ -188,8 +200,8 @@ export async function verifyGate(ctx: GateCtx): Promise<number> {
 }
 
 /**
- * `cmd` est le libellé de l'étape ; `gate` ce qui est joué : pour des parties (L512), chacune dans son dossier.
- * Les étapes et leur ordre viennent de scripts/etapes-porte.mjs, la même lecture que la porte de `cadence run` (L786, revue r1 M1).
+ * `cmd` est le libellé de l'étape ; `gate` ce qui est joué : pour des parties, chacune dans son dossier.
+ * Les étapes et leur ordre viennent de scripts/etapes-porte.mjs, la même lecture que la porte de `cadence run`.
  */
 function gateSteps(config: PorteConfig): Step[] {
   return (lireEtapes(config).etapes ?? []).map((e) => ({ name: e.nom, cmd: e.nom === 'tests' ? gateLabel(e.porte) : (e.porte as string), gate: e.porte }));
@@ -207,7 +219,8 @@ function repoHolderOf(repo: string): string | null {
 /** Les dépendances non suivies copiées dans la copie jetable : `porte.worktreeDeps` (celles absentes de l'arbre principal sont dites), sinon les node_modules et le .venv. */
 async function copyGateDeps(repo: string, dir: string, config: PorteConfig): Promise<{ copied: string[]; missing: string[] }> {
   if (!config.worktreeDeps) {
-    // Seules les dépendances sont copiées ; les autres dossiers ignorés (données, .env) ne sont ni copiés ni reliés (L455) : un lien rendrait à un test qui compare des chemins par realpath l'arbre principal.
+    // Seules les dépendances sont copiées ; les autres dossiers ignorés (données, .env) ne sont ni copiés ni reliés :
+    // un lien rendrait l'arbre principal à un test qui compare des chemins par realpath.
     return { copied: await copyDeps(repo, dir, ignoredDeps(repo).filter(isCopiedDep)), missing: [] };
   }
   const present = config.worktreeDeps.filter((n) => existsSync(join(repo, n)));
@@ -215,19 +228,19 @@ async function copyGateDeps(repo: string, dir: string, config: PorteConfig): Pro
 }
 
 /**
- * L812 : l'environnement d'une porte locale, CADENCE_TEST_WORKERS compris : la part de la machine (cœurs ÷ plafond de sessions, L350) réduite aux cœurs que la
- * charge laisse libres, la valeur de l'appelant l'emporte. `ready(cwd, from)` : faux si l'environnement du dossier est périmé (L764, dit par `stale`), sinon
+ * L'environnement d'une porte locale, CADENCE_TEST_WORKERS compris : la part de la machine (cœurs ÷ plafond de sessions) réduite aux cœurs que la
+ * charge laisse libres, la valeur de l'appelant l'emporte. `ready(cwd, from)` : faux si l'environnement du dossier est périmé (dit par `stale`), sinon
  * la ligne des workers est dite, juste avant les étapes. Une porte sur l'hôte calcule la sienne (R13).
  */
 function localGate(ctx: GateCtx, base: Record<string, string | undefined>, short: string): { env: Record<string, string | undefined>; timeoutMs: number; ready: (cwd: string, from?: string) => boolean; mem: Memoire } {
   const workers = workersSelonCharge({ env: { ...base, CADENCE_MAX_SESSIONS: String(configuredCap(base)) }, coeurs: ctx.cores ?? availableParallelism(), charge: ctx.load ?? loadavg()[0] });
   const env = { ...base, [TEST_WORKERS_ENV]: String(workers.workers) };
-  // L812/t1 : moins de workers, plus de temps ; GATE_TIMEOUT_MS vaut pour la part pleine (un délai passé par l'appelant reste le sien)
+  // Moins de workers, plus de temps ; GATE_TIMEOUT_MS vaut pour la part pleine (un délai passé par l'appelant reste le sien)
   const timeoutMs = ctx.timeoutMs ?? delaiSelonWorkers(GATE_TIMEOUT_MS, workers);
   const ready = (cwd: string, from?: string): boolean => {
     if (stale(cwd, short, env, ctx.out, from)) return false;
     ctx.out(ligneWorkers(`verify --gate ${short}`, workers, timeoutMs));
-    const repli = ligneRepli(`verify --gate ${short}`, ctx.memoryMax ?? null, { sonde: ctx.memoryProbe }); // L1056 : sans systemd utilisateur, dit une fois
+    const repli = ligneRepli(`verify --gate ${short}`, ctx.memoryMax ?? null, { sonde: ctx.memoryProbe }); // sans systemd utilisateur, dit une fois
     if (repli) ctx.out(repli);
     return true;
   };
@@ -244,7 +257,7 @@ async function playGate(ctx: GateCtx): Promise<number> {
     out('verify --gate : ni porte.test ni porte.build déclarés dans cadence.yaml — rien à rejouer');
     return 2;
   }
-  // L499 : ce que la CI joue et que la porte ne joue pas, dit avant le verdict.
+  // Ce que la CI joue et que la porte ne joue pas, dit avant le verdict.
   reportCiParity(repo, out);
   const obstacle = mainTreeObstacle(repo, sha);
   const mode = ctx.verify?.inPlace;
@@ -254,14 +267,15 @@ async function playGate(ctx: GateCtx): Promise<number> {
     out(`verify --gate : verify.inPlace demande l'arbre principal, mais ${obstacle} — rien n'est joué`);
     return 2;
   }
-  // Un dépôt tenu (tâche locale du lead) voit HEAD et le plan bouger : l'arbre principal n'est pas un lieu stable, la porte joue dans une copie (L431) ; `verify.inPlace: true` reste obéi.
+  // Un dépôt tenu (tâche locale du lead) voit HEAD et le plan bouger : l'arbre principal n'est pas un lieu stable, la porte joue dans une copie ;
+  // `verify.inPlace: true` reste obéi.
   const holder = repoHolderOf(repo);
   const inPlace = mode === true || (mode === undefined && obstacle === null && holder === null);
   if (inPlace) {
     out(`verify --gate ${short} : porte jouée dans l'arbre principal ${repo} (propre, au sha)`);
     if (!ready(repo)) return 2;
     const group: { pgid?: number } = {};
-    // L695 : un commit du lead sur la branche pendant la porte la rendrait non probante (06-11, porte de release) : le pre-commit le refuse tant qu'elle tourne.
+    // Un commit du lead sur la branche pendant la porte la rendrait non probante : le pre-commit le refuse tant qu'elle tourne.
     const unhold = holdRepo(repo, 'porte', `cadence verify --gate ${short}`);
     const forget = onTermination(() => {
       unhold();
@@ -309,7 +323,7 @@ async function playGate(ctx: GateCtx): Promise<number> {
     const { copied, missing } = await copyGateDeps(repo, dir, config);
     const why = mode === false ? 'verify.inPlace: false' : (obstacle ?? `le dépôt est tenu (${holder}) : HEAD et le plan y bougent`);
     out(`verify --gate ${short} : porte jouée dans une copie jetable ${dir} (${why}) ; dépendances copiées : ${copied.length ? copied.join(', ') : 'aucune'}`);
-    // L722 : sans verify.inPlace: false ni dépôt tenu, `why` les nomme déjà ; sinon la ligne qui suit.
+    // Sans verify.inPlace: false ni dépôt tenu, `why` les nomme déjà ; sinon la ligne qui suit.
     if (why !== obstacle) sayDirty(repo, short, out);
     if (!ready(dir, repo)) return 2;
     if (missing.length) out(`dépendances déclarées absentes de l'arbre principal, non copiées : ${missing.join(', ')}`);
@@ -328,14 +342,14 @@ async function playGate(ctx: GateCtx): Promise<number> {
  */
 type Step = { name: string; cmd: string; gate: GateTest };
 
-/** L1056 (revue r2, M2) : ce que la ligne d'une étape rouge ajoute quand une de ses commandes a été tuée au plafond mémoire : la commande d'origine
- * (`avant` : aucun rejeu n'a eu lieu), ou un rejeu (revue r3 : `apres` seul). */
+/** Ce que la ligne d'une étape rouge ajoute quand une de ses commandes a été tuée au plafond mémoire : la commande d'origine
+ * (`avant` : aucun rejeu n'a eu lieu), ou un rejeu (`apres` seul). */
 function ditPlafond(avant: boolean, apres: boolean): string {
   if (avant) return ' — plafond mémoire atteint (L1056), rien n\'est rejoué ni excusé';
   return apres ? ' — plafond mémoire atteint pendant un rejeu (L1056), aucun rouge n\'est excusé' : '';
 }
 
-/** L1056 (revue r2, M2) : les commandes d'une étape (parties, rejeux) par `run`, en retenant si l'une a été tuée au plafond mémoire (`atteint`). */
+/** Les commandes d'une étape (parties, rejeux) par `run`, en retenant si l'une a été tuée au plafond mémoire (`atteint`). */
 function suiviPlafond(run: (cmd: string) => Promise<Ran & { plafond?: true }>): { exec: (cmd: string) => Promise<Ran>; atteint: () => boolean } {
   let atteint = false;
   const exec = async (cmd: string): Promise<Ran> => {
@@ -347,17 +361,18 @@ function suiviPlafond(run: (cmd: string) => Promise<Ran & { plafond?: true }>): 
 }
 
 /**
- * `porte.testReplay` (L354, L387) : un rouge nommé est rejoué seul avant d'être compté ; vert au rejeu, il est instable sous charge.
+ * `porte.testReplay` : un rouge nommé est rejoué seul avant d'être compté ; vert au rejeu, il est instable sous charge.
  * Un échec que la sortie ne rattache à aucun test, ou un fichier qui ne se charge pas, n'est jamais rejoué.
- * Porte en parties (L512) : une partie rouge sans test nommé, ou à échec sans nom, bloque tout rejeu (`gateUnnamed`) : l'instable d'une autre partie n'excuse jamais la porte.
- * L1056 (revue r2, M2) : une étape dont une commande a été tuée au plafond mémoire (`plafond`) n'est jamais rejouée : elle reste rouge.
- * Revue r3 : l'indicateur est relu après les rejeux (`runSteps`) ; un dépassement à n'importe quel rejeu laisse l'étape rouge, même si un rejeu suivant passe.
+ * Porte en parties : une partie rouge sans test nommé, ou à échec sans nom, bloque
+ * tout rejeu (`gateUnnamed`) : l'instable d'une autre partie n'excuse jamais la porte.
+ * Une étape dont une commande a été tuée au plafond mémoire (`plafond`) n'est jamais rejouée : elle reste rouge.
+ * L'indicateur est relu après les rejeux (`runSteps`) ; un dépassement à n'importe quel rejeu laisse l'étape rouge, même si un rejeu suivant passe.
  */
 function replayableStep(step: Step, config: PorteConfig, r: Awaited<ReturnType<typeof runGate>>, failed: { names: string[]; unloaded: string[] }, plafond: boolean): boolean {
   return !plafond && step.name === 'tests' && gateReplayable(step.gate, config.testReplay) && failed.names.length > 0 && failed.unloaded.length === 0 && !gateUnnamed(r);
 }
 
-/** Sous une étape rouge : les tests verts rejoués seuls (instables sous charge) ; L1056 (revue r3) : après un rejeu tué au plafond (`depasse`), ils n'excusent rien, dit. */
+/** Sous une étape rouge : les tests verts rejoués seuls (instables sous charge) ; après un rejeu tué au plafond (`depasse`), ils n'excusent rien, dit. */
 function direInstables(out: (line: string) => void, unstable: string[], depasse: boolean): void {
   if (!unstable.length) return;
   if (depasse) out('  le plafond mémoire a été atteint pendant un rejeu : ces verts rejoués seuls n\'excusent pas l\'étape');
@@ -368,7 +383,7 @@ function direInstables(out: (line: string) => void, unstable: string[], depasse:
 async function runSteps(steps: Step[], run: (cmd: string) => Promise<Ran & { plafond?: true }>, out: (line: string) => void, config: PorteConfig, short: string): Promise<{ code: number; summary: string }> {
   let red = 0;
   for (const step of steps) {
-    // L1056 (revue r2, M2) : une commande tuée au plafond mémoire sort rouge (`sh`, jamais 0) et l'étape n'est alors jamais rejouée ni excusée ; un rejeu tué au plafond reste rouge
+    // Une commande tuée au plafond mémoire sort rouge (`sh`, jamais 0) et l'étape n'est alors jamais rejouée ni excusée ; un rejeu tué au plafond reste rouge
     const { exec, atteint } = suiviPlafond(run);
     const r = await runGate(exec, step.gate);
     if (r.code === 0) {
@@ -387,7 +402,7 @@ async function runSteps(steps: Step[], run: (cmd: string) => Promise<Ran & { pla
           return p;
         }, config.testReplay, names, r)
       : { red: names, unstable: [] as string[] };
-    // L1056 (revue r3) : relu APRÈS les rejeux — un rejeu tué au plafond puis un rejeu vert classait le test instable et la porte sortait verte
+    // Relu APRÈS les rejeux : sinon un rejeu tué au plafond puis un rejeu vert classerait le test instable et la porte sortirait verte
     const depasse = atteint();
     if (replayable && still.length === 0 && !depasse) {
       out(`✓ ${step.name} (${step.cmd}) — ${unstable.length} test(s) rouge(s) sous charge, verts rejoués seuls (instables sous charge) :`);

@@ -30,7 +30,7 @@ function criteresLus(avant: Verdict | undefined, v: Verdict): string[] {
 }
 
 /**
- * L992 : rejuge des rapports de séquence déjà écrits (`rapports/<run>-<id>-r<N>.json`) avec le verdict courant, sans rien rejouer ni écrire :
+ * Rejuge des rapports de séquence déjà écrits (`rapports/<run>-<id>-r<N>.json`) avec le verdict courant, sans rien rejouer ni écrire :
  * ni rapport, ni ligne d'historique (la garde ne voit pas un rejugement). Un chemin relatif se lit dans `<racine>/rapports/`.
  * Bras : `ref`, et `cand` ou, à défaut, l'autre bras du rapport ; `md` : le rapport complet. Codes : 0 tous verts au rejugement, 1 un rouge, 2 rapport illisible.
  */

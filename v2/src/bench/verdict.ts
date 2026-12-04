@@ -2,32 +2,32 @@ import type { Taille } from './banc.js';
 import type { Mesure } from './bras.js';
 import { avisLu, type Jugement, type Meca } from './juges.js';
 
-/** L689 : mesure sans juge IA d'un bras (bancs micro et mécanique, sans-juge.ts). */
-/** `rejoue` (L734) : la mesure rouge du premier passage, sous la charge des autres bancs ; les champs sont alors ceux du rejeu seul.
- * `caches_reussis` (L777) : tests d'origine réussis par le bras, par lanceur comparable (`cachesReussis`, sans-juge.ts) ; absent si aucun journal n'a de bilan.
- * `caches_hors_compte` (L777, revue r1) : lanceurs laissés hors du compte, avec leur raison (absent d'un des deux journaux, suite seule rouge).
- * `caches_rates` (L905) : tests d'origine ratés, par lanceur comparable ; absent s'il n'y en a aucun ou sur un relevé d'avant L905 (marge nulle). */
+/** Mesure sans juge IA d'un bras (bancs micro et mécanique, sans-juge.ts). */
+/** `rejoue` : la mesure rouge du premier passage, sous la charge des autres bancs ; les champs sont alors ceux du rejeu seul.
+ * `caches_reussis` : tests d'origine réussis par le bras, par lanceur comparable (`cachesReussis`, sans-juge.ts) ; absent si aucun journal n'a de bilan.
+ * `caches_hors_compte` : lanceurs laissés hors du compte, avec leur raison (absent d'un des deux journaux, suite seule rouge).
+ * `caches_rates` : tests d'origine ratés, par lanceur comparable ; absent s'il n'y en a aucun ou sur un relevé plus ancien que ce champ (marge nulle). */
 export interface MesureSansJuge { suite_ok: boolean; caches_ok: boolean | null; caches_reussis?: Record<string, number>; caches_rates?: Record<string, number>;
   caches_hors_compte?: string[]; rejoue?: { suite_ok: boolean; caches_ok: boolean | null } }
 export interface ResultatBanc { banc: string; taille: Taille; visible: boolean; reponses: boolean; frais: boolean;
   mesures: Record<string, Mesure>; jugement: Jugement | null; fuites: Record<string, string[]>; fuites_a_verifier?: Record<string, string[]>;
-  /** L798 : fuites certaines de la référence sans effet possible sur le candidat (`fuiteSansEffet`, fuites.ts) : signalées, non bloquantes. */
+  /** Fuites certaines de la référence sans effet possible sur le candidat (`fuiteSansEffet`, fuites.ts) : signalées, non bloquantes. */
   fuites_signalees?: Record<string, string[]>;
   sans_juge?: Record<string, MesureSansJuge>;
-  /** L733 : bras qui n'ont livré aucun fichier hors plan et doc, et la raison ; le banc n'est alors pas mesuré (sans juge seulement). */
+  /** Bras qui n'ont livré aucun fichier hors plan et doc, et la raison ; le banc n'est alors pas mesuré (sans juge seulement). */
   non_livre?: Record<string, string> }
-/** `bruit` (L737) : banc de base -> plus grand écart de temps (rapport ≥ 1) mesuré entre deux bras identiques dans l'historique récent (`bruitParBanc`, 14 jours depuis L738). */
-/** `charge_haute` (L911) : raison pour laquelle les temps du passage ne se mesurent pas (charge au-dessus de cœurs ÷ 2, `chargeHaute` de charge.ts). */
+/** `bruit` : banc de base -> plus grand écart de temps (rapport ≥ 1) mesuré entre deux bras identiques dans l'historique récent (`bruitParBanc`, 14 jours). */
+/** `charge_haute` : raison pour laquelle les temps du passage ne se mesurent pas (charge au-dessus de cœurs ÷ 2, `chargeHaute` de charge.ts). */
 export interface Barre { temps_max: number; temps_max_retouche: number; reference_absolue: { caches: number; mutations: number }; bruit?: Record<string, number>; charge_haute?: string }
-/** `non_mesurable` (L911) : critère de temps hors seuil sous la charge, non bloquant, avec sa raison ; il rend le passage non mesurable, pas rouge. */
+/** `non_mesurable` : critère de temps hors seuil sous la charge, non bloquant, avec sa raison ; il rend le passage non mesurable, pas rouge. */
 export interface Critere { nom: string; valeur: string; seuil: string; ok: boolean; bloquant: boolean; non_mesurable?: string }
-/** `non_mesurable` (L733, ligne (d) des cinq règles de `verdictSansJuge`) : bancs dont un bras n'a pas livré le travail, posé seulement si aucun critère bloquant n'est rouge ; le passage n'est ni vert ni rouge, il est à rejouer.
- * L911 : y entre aussi « temps sous la charge (…) » quand un critère de temps hors seuil a été mesuré sous une charge au-dessus de cœurs ÷ 2. */
+/** `non_mesurable` (règle (d) de `verdictSansJuge`) : bancs dont un bras n'a pas livré, si aucun critère bloquant n'est rouge ; passage à rejouer.
+ * Y entre aussi « temps sous la charge (…) » quand un critère de temps hors seuil a été mesuré sous une charge au-dessus de cœurs ÷ 2. */
 export interface Verdict { vert: boolean; criteres: Critere[]; non_mesurable?: string[] }
 export const titreVerdict = (v: Verdict): string => (v.non_mesurable ? 'NON MESURABLE (à rejouer)' : v.vert ? 'VERT' : 'ROUGE');
 
 export const BARRE_SPEC: Barre = { temps_max: 1.5, temps_max_retouche: 1.2, reference_absolue: { caches: 304, mutations: 0.79 } };
-/** L689 (décision de Sylvain du 13-11) : la publication exige cadence run, le mode par défaut, contre Claude seul. */
+/** Décision du propriétaire : la publication exige cadence run, le mode par défaut, contre Claude seul. */
 export const PUBLIE = { candidat: 'cadence-run', reference: 'A' } as const;
 
 const somme = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -49,27 +49,27 @@ function avisParBanc(res: ResultatBanc[], champ: 'prefere' | 'ui'): { id: string
 }
 const detail = (av: { id: string; label: string }[]) => av.map((x) => `${x.id} : ${x.label}`).join(' · ');
 
-/** L798 : critère non bloquant qui nomme les fuites de la référence sans effet possible sur le candidat. */
+/** Critère non bloquant qui nomme les fuites de la référence sans effet possible sur le candidat. */
 export const FUITES_SIGNALEES = 'fuites de la référence sans effet sur le candidat';
 const c = (nom: string, valeur: string, seuil: string, ok: boolean, bloquant = true): Critere => ({ nom, valeur, seuil, ok, bloquant });
-/** L737 : à partir de cet écart entre deux bras identiques, un banc ne départage plus un vrai × 2 : son temps devient indicatif. */
+/** À partir de cet écart entre deux bras identiques, un banc ne départage plus un vrai × 2 : son temps devient indicatif. */
 export const BRUIT_MAX = 2;
 /**
- * L737 : passages déjà joués où les deux bras recevaient le même prompt au même modèle, prouvé sur les transcripts par l'étude L735
- * (docs/etudes/banc3-lenteur.md, § 4a : avant L736, `cadence-run` jouait le brief A au banc court). Le banc ne notait pas encore `empreinte_bras`.
+ * Passages joués où les deux bras recevaient le même prompt au même modèle, prouvé sur les transcripts (docs/etudes/banc3-lenteur.md, § 4a :
+ * `cadence-run` y jouait le brief A au banc court). Le banc ne notait pas encore `empreinte_bras`.
  */
 export const PAIRES_IDENTIQUES_L735 = ['2026-11-13-1717-af18c3783fa3', '2026-11-13-2047-2b220bd21ebf', '2026-11-14-0002-0118958c983c', '2026-11-14-1000-0118958c983c',
   '2026-11-14-1018-0118958c983c', '2026-11-14-1721-1085f4914df4', '2026-11-15-1540-f83140f3ab70', '2026-11-15-1604-f83140f3ab70', '2026-11-15-1749-edc99cb3f24c'];
 /** Un passage relu dans `rapports/<run>.json`. */
 export type PassageLu = { run: string; resultats: ResultatBanc[] };
 
-/** L738 : une paire de bras identiques ne compte que BRUIT_VALIDITE_JOURS après son passage ; sans paire récente, le banc revient au seuil de la barre. */
+/** Une paire de bras identiques ne compte que BRUIT_VALIDITE_JOURS après son passage ; sans paire récente, le banc revient au seuil de la barre. */
 export const BRUIT_VALIDITE_JOURS = 14;
-/** L738 : le banc complet (avant une publication depuis L975) remesure (A contre A) un banc bruité, ou dont le bruit expire dans ce délai ou a déjà expiré. */
+/** Le banc complet (joué avant une publication) remesure (A contre A) un banc bruité, ou dont le bruit expire dans ce délai ou a déjà expiré. */
 export const BRUIT_REMESURE_JOURS = 7;
 const JOUR_MS = 86_400_000;
 
-/** L738 : instant d'un passage, lu dans son nom `AAAA-MM-JJ-HHMM-…` (heure de Paris, comme `parisJour`) ; null sans date lisible. */
+/** Instant d'un passage, lu dans son nom `AAAA-MM-JJ-HHMM-…` (heure de Paris, comme `parisJour`) ; null sans date lisible. */
 export function datePassage(run: string): Date | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})/.exec(run);
   if (!m) return null;
@@ -78,13 +78,13 @@ export function datePassage(run: string): Date | null {
   return instants.find((d) => parisJour(d).jour === `${m[1]}-${m[2]}-${m[3]}` && parisJour(d).hhmm === `${m[4]}${m[5]}`) ?? null;
 }
 
-/** Correctif de revue L738 : suffixes des passages A contre A, du banc complet (seuls comptés pour le bruit, avec l'étude L735) ou lancés à la main (jamais comptés) ;
+/** Suffixes des passages A contre A, du banc complet (seuls comptés pour le bruit, avec PAIRES_IDENTIQUES_L735) ou lancés à la main (jamais comptés) ;
  * le bruit d'un banc est la médiane de ses BRUIT_PAIRES dernières paires comptées, jamais la plus haute. */
 export const SUFFIXE_BRUIT_COMPTE = '-bruit', SUFFIXE_BRUIT_MAIN = '-bruit-main', BRUIT_PAIRES = 3;
 
 /**
- * L737 : paires de bras identiques de l'historique, par banc de base. Correctif de revue L738 : seulement celles du banc complet (SUFFIXE_BRUIT_COMPTE, même
- * `empreinte_bras`) et de PAIRES_IDENTIQUES_L735 ; un passage à la main, ou deux noms d'une même définition, ne relèvent jamais le seuil. Un passage sans date ne mesure rien.
+ * Paires de bras identiques de l'historique, par banc de base : seulement celles du banc complet (SUFFIXE_BRUIT_COMPTE, même `empreinte_bras`)
+ * et de PAIRES_IDENTIQUES_L735 ; un passage à la main, ou deux noms d'une même définition, ne relèvent jamais le seuil. Un passage sans date ne mesure rien.
  */
 export function pairesIdentiques(passages: PassageLu[]): Record<string, { e: number; date: Date }[]> {
   const paires: Record<string, { e: number; date: Date }[]> = {};
@@ -95,7 +95,7 @@ export function pairesIdentiques(passages: PassageLu[]): Record<string, { e: num
   return paires;
 }
 
-/** L737 : écart (≥ 1) des deux bras d'un banc s'ils sont identiques (même `empreinte_bras`, ou `sansEmpreinte` : étude L735) ; null pour un banc non livré, un bras en échec ou un temps nul. */
+/** Écart (≥ 1) des deux bras d'un banc s'ils sont identiques (même `empreinte_bras`, ou `sansEmpreinte`) ; null : non livré, bras en échec, temps nul. */
 export function ecartPaire(r: ResultatBanc, sansEmpreinte = false): number | null {
   const m = Object.values(r.mesures ?? {});
   if (m.length !== 2 || (r.non_livre && Object.keys(r.non_livre).length) || m.some((x) => x.echec !== null || !(x.duree_s > 0))) return null;
@@ -106,8 +106,8 @@ export function ecartPaire(r: ResultatBanc, sansEmpreinte = false): number | nul
 const mediane = (xs: number[]): number => { const t = [...xs].sort((a, b) => a - b), m = t.length >> 1; return t.length % 2 ? t[m] : (t[m - 1] + t[m]) / 2; };
 
 /**
- * L737 : bruit de chaque banc de base. L738 : seules comptent les paires des BRUIT_VALIDITE_JOURS derniers jours ; le bruit d'un banc expire donc 14 jours
- * après sa dernière paire, et le banc revient au seuil de la barre (1,5 × A, 1,2 × A). Correctif de revue L738 : l'écart est la médiane des BRUIT_PAIRES
+ * Bruit de chaque banc de base. Seules comptent les paires des BRUIT_VALIDITE_JOURS derniers jours ; le bruit d'un banc expire donc 14 jours
+ * après sa dernière paire, et le banc revient au seuil de la barre (1,5 × A, 1,2 × A). L'écart est la médiane des BRUIT_PAIRES
  * dernières paires valables, pas la plus haute : une paire extrême isolée ne fait pas d'un banc un banc bruité.
  */
 export function bruitParBanc(passages: PassageLu[], maintenant: Date): Record<string, number> {
@@ -120,8 +120,8 @@ export function bruitParBanc(passages: PassageLu[], maintenant: Date): Record<st
 }
 
 /**
- * L738 : bancs (parmi `ids`) que le banc complet remesure par un passage A contre A : un banc bruité (écart récent ≥ BRUIT_MAX), ou dont la dernière
- * paire identique a BRUIT_REMESURE_JOURS jours ou plus (son bruit expire dans les 7 jours, ou a expiré : aucune publication depuis). Un banc sans aucune paire n'a pas de bruit à remesurer.
+ * Bancs (parmi `ids`) que le banc complet remesure par un passage A contre A : bruité (écart récent ≥ BRUIT_MAX), ou dont la dernière paire identique a
+ * BRUIT_REMESURE_JOURS jours ou plus (son bruit expire sous 7 jours, ou a expiré). Un banc sans aucune paire n'a pas de bruit à remesurer.
  */
 export function bancsARemesurer(passages: PassageLu[], maintenant: Date, ids: string[]): string[] {
   const paires = pairesIdentiques(passages), bruit = bruitParBanc(passages, maintenant);
@@ -133,15 +133,15 @@ export function bancsARemesurer(passages: PassageLu[], maintenant: Date, ids: st
 
 const nb = (x: number) => String(Math.round(x * 100) / 100).replace('.', ',');
 /**
- * L737 : critères de temps selon le bruit de chaque banc (tableau « Bruit du temps » dans docs/v2/banc.md). Seule fonction qui porte la règle.
+ * Critères de temps selon le bruit de chaque banc (tableau « Bruit du temps » dans docs/v2/banc.md). Seule fonction qui porte la règle.
  * Écart e d'un banc : `barre.bruit[banc de base]`. Sans paire identique connue ou e ≤ seuil de la barre : le seuil de la barre ; seuil < e < BRUIT_MAX : e ;
  * e ≥ BRUIT_MAX : banc bruité, son temps sort du temps total et des retouches et se lit dans « temps des bancs bruités », indicatif.
- * Un critère vaut « candidat ≤ Σ seuil du banc × référence » sur ses bancs : sans bruit, c'est la règle d'avant (1,5 × A, 1,2 × A). Les bancs non livrés
- * sont déjà sortis (L733, règle (a)) ; temps total et retouches restent bloquants sur les bancs non bruités (règle (b)).
+ * Un critère vaut « candidat ≤ Σ seuil du banc × référence » sur ses bancs : sans bruit, c'est le seuil de la barre (1,5 × A, 1,2 × A). Les bancs non livrés
+ * sont déjà sortis (règle (a) de `verdictSansJuge`) ; temps total et retouches restent bloquants sur les bancs non bruités (règle (b)).
  */
 function criteresTemps(res: ResultatBanc[], ref: string, cand: string, barre: Barre): Critere[] {
   const cs = criteresTempsAuCalme(res, ref, cand, barre), raison = barre.charge_haute;
-  // L911 : sous la charge, un temps hors seuil ne dit rien du candidat ; le critère n'est plus bloquant et le passage devient non mesurable
+  // Sous la charge, un temps hors seuil ne dit rien du candidat ; le critère n'est plus bloquant et le passage devient non mesurable
   return raison ? cs.map((x) => (x.ok ? x : { ...x, bloquant: false, non_mesurable: raison })) : cs;
 }
 
@@ -167,25 +167,25 @@ function criteresTempsAuCalme(res: ResultatBanc[], ref: string, cand: string, ba
 }
 
 /**
- * L905 (D-39) : tests d'origine ratés par la référence sur un banc pour un test de marge sur ce banc. Mesure, bras A identiques (même empreinte_bras) :
- * au banc 7, A réussit de 16 à 24 de ses 72 tests d'origine sur les 12 passages du 15 au 18-11 (d8fd9cf786d5), soit 8 tests d'écart pour 48 ratés,
- * 1 pour 6 ; le 26-11, à la même empreinte de v2 (731ad45d5f4c), A en réussit 20 puis 17. Un banc que A réussit (bancs 1 et 3 : 0 à 2 ratés) a 0.
+ * Tests d'origine ratés par la référence sur un banc pour un test de marge sur ce banc. Mesure, bras A identiques (même empreinte_bras) :
+ * au banc 7, A réussit de 16 à 24 de ses 72 tests d'origine sur 12 passages d'une même empreinte, soit 8 tests d'écart pour 48 ratés,
+ * 1 pour 6. Un banc que A réussit (bancs 1 et 3 : 0 à 2 ratés) a une marge nulle.
  */
 export const RATES_PAR_TEST_DE_MARGE = 6;
-/** L905 : nom du critère indicatif qui signale un écart de tests d'origine laissé passer par la marge du bruit. */
+/** Nom du critère indicatif qui signale un écart de tests d'origine laissé passer par la marge du bruit. */
 export const ECART_DANS_LE_BRUIT = 'tests d\'origine : écart dans le bruit de la référence';
 
 /**
- * L777 : critère « tests d'origine verts » des bancs sans juge. Sur les bancs mesurés qui ont des tests d'origine, il compte les tests d'origine RÉUSSIS
- * par bras (`caches_reussis`) et non plus les bancs entiers verts : un seul test d'un banc (L239, trait de la barre latérale) faisait basculer la garde.
- * Revue r1 : vert si candidat ≥ référence, test par test, sur la somme des bancs. Un lanceur hors du compte des deux bras (`caches_hors_compte`)
- * est nommé « hors compte ». Si un banc n'a pas de compte comparable (relevé d'avant L777, aucun lanceur comptable, un lanceur compté pour un seul des
- * deux bras : comparer le reste rendrait 0 contre 0 en silence), le critère le dit
- * (« compte par test non mesurable ») et revient au compte par banc d'avant (candidat ≥ référence en bancs verts).
- * L905 (D-39) : marge par banc, proportionnée aux tests d'origine que la RÉFÉRENCE rate sur ce banc (`caches_rates`, 1 par `RATES_PAR_TEST_DE_MARGE`).
- * Le 26-11, deux passages à la même empreinte ont rougi pour 17 contre 20 puis 16 contre 17 au banc 7, où A rate 52 à 55 tests : tirage du modèle.
+ * Critère « tests d'origine verts » des bancs sans juge. Sur les bancs mesurés qui ont des tests d'origine, il compte les tests d'origine RÉUSSIS
+ * par bras (`caches_reussis`), pas les bancs entiers verts : sinon un seul test d'un banc fait basculer la garde.
+ * Vert si candidat ≥ référence, test par test, sur la somme des bancs. Un lanceur hors du compte des deux bras (`caches_hors_compte`)
+ * est nommé « hors compte ». Si un banc n'a pas de compte comparable (relevé sans `caches_reussis`, aucun lanceur comptable, un lanceur compté pour un
+ * seul des deux bras : comparer le reste rendrait 0 contre 0 en silence), le critère le dit
+ * (« compte par test non mesurable ») et revient au compte par banc (candidat ≥ référence en bancs verts).
+ * Marge par banc, proportionnée aux tests d'origine que la RÉFÉRENCE rate sur ce banc (`caches_rates`, 1 par `RATES_PAR_TEST_DE_MARGE`) :
+ * au banc 7, où A rate 52 à 55 tests, deux passages à la même empreinte ont rougi pour 17 contre 20 puis 16 contre 17 : tirage du modèle.
  * La marge d'un banc ne pardonne que l'écart de CE banc (un recul sur un banc que A réussit reste rouge, quelle que soit la marge des autres) ; un écart
- * pardonné est signalé à part (`ECART_DANS_LE_BRUIT`), non bloquant. Relevé sans `caches_rates` (avant L905) : marge nulle, comme avant.
+ * pardonné est signalé à part (`ECART_DANS_LE_BRUIT`), non bloquant. Relevé sans `caches_rates` : marge nulle.
  */
 function critereCaches(mes: ResultatBanc[], ref: string, cand: string): Critere[] {
   const avec = mes.filter((r) => r.sans_juge![ref].caches_ok !== null);
@@ -217,7 +217,7 @@ function critereCaches(mes: ResultatBanc[], ref: string, cand: string): Critere[
   ...(pardonnes.length ? [c(ECART_DANS_LE_BRUIT, pardonnes.join(' ; '), '0 (signalé)', false, false)] : [])];
 }
 
-/** Critères sans juge, communs à tous les passages (L689) : mesures, fuites et échecs (`avant`), temps et questions (`apres`). */
+/** Critères sans juge, communs à tous les passages : mesures, fuites et échecs (`avant`), temps et questions (`apres`). */
 function communs(res: ResultatBanc[], ref: string, cand: string, barre: Barre): { avant: Critere[]; apres: Critere[] } {
   const inutiles = somme(res.filter((r) => !r.reponses).map((r) => r.mesures[cand]?.questions ?? 0));
   const fuites = res.flatMap((r) => Object.entries(r.fuites).flatMap(([b, ps]) => ps.map((p) => `${r.banc}/${b} : ${p}`)));
@@ -239,14 +239,14 @@ function communs(res: ResultatBanc[], ref: string, cand: string, barre: Barre): 
 }
 
 /**
- * L689 : verdict d'un banc micro ou mécanique, sans juge IA : suite du projet verte sur au moins autant de bancs que la référence, et tests d'origine
- * réussis au moins autant que la référence, test par test, à la marge du bruit de la référence près (L777, L905, `critereCaches`).
- * Banc non livré : cinq règles (L733, deux revues ; tableau « Banc non livré » dans docs/v2/banc.md). Seule fonction qui les porte :
+ * Verdict d'un banc micro ou mécanique, sans juge IA : suite du projet verte sur au moins autant de bancs que la référence, et tests d'origine
+ * réussis au moins autant que la référence, test par test, à la marge du bruit de la référence près (`critereCaches`).
+ * Banc non livré : cinq règles (tableau « Banc non livré » dans docs/v2/banc.md). Seule fonction qui les porte :
  * (a) un banc non livré (`non_livre`, posé par `sansLivrable`) sort de TOUS les critères, temps total et retouches compris ;
  * (b) temps total (≤ 1,5 × ref) et temps des retouches (≤ 1,2 × ref) se calculent sur les bancs mesurés restants et RESTENT BLOQUANTS ;
  * (c) tout critère bloquant rouge sur un banc mesuré → ROUGE ; (d) aucun rouge et au moins un banc non livré → NON MESURABLE ; (e) sinon VERT.
- * Une suite rouge rejouée verte (L734) arrive ici déjà verte (`sans_juge.<bras>.suite_ok` est le rejeu) : ce n'est pas un rouge.
- * Seul « au moins un banc » cesse d'être bloquant quand un banc n'est pas livré : sans lui, un passage dont aucun banc n'est livré serait rouge, pas non mesurable.
+ * Une suite rouge rejouée verte arrive ici déjà verte (`sans_juge.<bras>.suite_ok` est le rejeu) : ce n'est pas un rouge.
+ * Seul « au moins un banc » cesse d'être bloquant quand un banc n'est pas livré : sinon un passage sans banc livré serait rouge, pas non mesurable.
  */
 export function verdictSansJuge(tous: ResultatBanc[], ref: string, cand: string, barre: Barre): Verdict {
   const nonLivres = tous.filter((r) => r.non_livre && Object.keys(r.non_livre).length), res = tous.filter((r) => !nonLivres.includes(r)); // (a)
@@ -257,15 +257,15 @@ export function verdictSansJuge(tous: ResultatBanc[], ref: string, cand: string,
   const criteres = [...k.avant,
     c('bancs mesurés sans juge', `${mes.length}/${res.length}`, 'tous', mes.length === res.length),
     c('suite du projet verte', `${n(cand)} contre ${n(ref)} bancs`, `≥ ${ref}`, n(cand) >= n(ref)),
-    ...critereCaches(mes, ref, cand), // L777 : tests réussis par bras ; L905 : marge proportionnée aux ratés de la référence
+    ...critereCaches(mes, ref, cand), // tests réussis par bras, marge proportionnée aux ratés de la référence
     ...k.apres,
     ...(nonLivres.length ? [c('bras qui ont livré le travail', nonLivres.flatMap((r) => Object.entries(r.non_livre!).map(([b, x]) => `${r.banc}/${b} : ${x}`)).join(' ; '), 'tous', false, false)] : [])];
   const rouge = criteres.some((x) => x.bloquant && !x.ok); // (c)
-  const nm = [...nonLivres.map((r) => r.banc), ...tempsSousCharge(criteres)], nonMesurable = !rouge && nm.length > 0; // (d), et L911 : temps sous la charge
+  const nm = [...nonLivres.map((r) => r.banc), ...tempsSousCharge(criteres)], nonMesurable = !rouge && nm.length > 0; // (d), et temps sous la charge
   return { vert: !rouge && !nonMesurable, criteres, ...(nonMesurable && { non_mesurable: nm }) }; // (e)
 }
 
-/** L911 : l'entrée de `non_mesurable` quand un critère de temps hors seuil a été mesuré sous la charge. */
+/** L'entrée de `non_mesurable` quand un critère de temps hors seuil a été mesuré sous la charge. */
 const tempsSousCharge = (criteres: Critere[]): string[] => {
   const x = criteres.filter((k) => k.non_mesurable && !k.ok);
   return x.length ? [`temps sous la charge (${x[0].non_mesurable} ; ${x.map((k) => k.nom).join(', ')})`] : [];
@@ -293,17 +293,17 @@ export function verdict(res: ResultatBanc[], ref: string, cand: string, barre: B
     c(`tests cachés (07-11 : ${barre.reference_absolue.caches})`, `${caches(cand)}`, `≥ ${barre.reference_absolue.caches}`, caches(cand) >= barre.reference_absolue.caches, false),
     c(`mutations (07-11 : ${pct(barre.reference_absolue.mutations)})`, pct(mut(cand)), `≥ ${pct(barre.reference_absolue.mutations)}`, mut(cand) >= barre.reference_absolue.mutations, false),
   ];
-  const nm = criteres.some((x) => x.bloquant && !x.ok) ? [] : tempsSousCharge(criteres); // L911 : temps hors seuil sous la charge, sans autre rouge
+  const nm = criteres.some((x) => x.bloquant && !x.ok) ? [] : tempsSousCharge(criteres); // temps hors seuil sous la charge, sans autre rouge
   return { vert: criteres.every((x) => x.ok || !x.bloquant) && !nm.length, criteres, ...(nm.length && { non_mesurable: nm }) };
 }
 
 const okRouge = (x: boolean | null | undefined) => (x === null || x === undefined ? '–' : x ? 'ok' : 'ROUGE');
 
-/** `niveau` (L689) : micro ou mécanique ; `depot` : le dépôt dont le banc a lancé le code ; `duree_s` : durée du passage entier. */
+/** `niveau` : micro ou mécanique ; `depot` : le dépôt dont le banc a lancé le code ; `duree_s` : durée du passage entier. */
 export function rapport(res: ResultatBanc[], ref: string, cand: string, v: Verdict, e: { date: string; empreinte: string; repetitions?: number; eclair?: string[]; niveau?: string; depot?: string; duree_s?: number; environnement?: string[]; charge?: string[]; classement?: string[] }): string {
   const lignes = res.map((r) => {
     const j = r.jugement; const sj = r.sans_juge; const m = (b: string) => r.mesures[b]; const deux = (f: (x: Meca) => string) => (j ? `${f(j.meca[ref])} · ${f(j.meca[cand])}` : '–');
-    const nbCaches = (b: string, f: string) => (f === 'caches_ok' && sj?.[b]?.caches_reussis ? ` ${somme(Object.values(sj[b].caches_reussis!))}` : ''); // L777 : tests d'origine réussis
+    const nbCaches = (b: string, f: string) => (f === 'caches_ok' && sj?.[b]?.caches_reussis ? ` ${somme(Object.values(sj[b].caches_reussis!))}` : ''); // tests d'origine réussis
     const sans = (f: 'suite_ok' | 'caches_ok') => (sj ? [ref, cand].map((b) => `${okRouge(sj[b]?.[f])}${nbCaches(b, f)}${sj[b]?.rejoue && sj[b].rejoue![f] === false ? ' (rejoué)' : ''}`).join(' · ') : '–');
     const prefere = j ? avisLu(j, 'prefere') : r.non_livre ? 'non mesurable' : sj ? 'sans juge' : 'non jugé';
     const caches = j ? `${j.meca[ref].caches_passes} · ${j.meca[cand].caches_passes}` : sans('caches_ok');
@@ -318,11 +318,11 @@ export function rapport(res: ResultatBanc[], ref: string, cand: string, v: Verdi
     ...(e.niveau === 'bruit' ? [`Niveau : bruit, ${ref} contre son jumeau sans juge IA (L738) : remesure de l'écart de temps de chaque banc ; ce verdict n'entre ni dans l'historique ni dans la garde`]
       : e.niveau ? [`Niveau : ${e.niveau}, sans juge IA (n'autorise pas la publication)`] : []),
     ...(e.depot ? [`Dépôt mesuré : ${e.depot}`] : []),
-    ...(e.duree_s !== undefined ? [`Durée du passage : ${e.duree_s} s`] : []), ...(e.charge ?? []), '', // L762 : charge de la machine
+    ...(e.duree_s !== undefined ? [`Durée du passage : ${e.duree_s} s`] : []), ...(e.charge ?? []), '', // charge de la machine
     `| Banc | Temps ${ref} | Temps ${cand} | Tokens ${ref} | Tokens ${cand} | Préféré | Cachés ${ref} · ${cand} | Mutations ${ref} · ${cand} | Suite ${ref} · ${cand} | Attendu ${ref} · ${cand} | Taille déclarée ${ref} · ${cand} |`,
     '|---|---|---|---|---|---|---|---|---|---|---|', ...lignes, '', '| Critère | Valeur | Seuil | Résultat |', '|---|---|---|---|',
     ...v.criteres.map((c) => `| ${c.nom} | ${c.valeur} | ${c.seuil} | ${c.ok ? 'ok' : c.non_mesurable ? '**non mesurable** (charge)' : c.bloquant ? '**ROUGE**' : c.nom === 'bras qui ont livré le travail' ? '**non livré**' : [FUITES_SIGNALEES, ECART_DANS_LE_BRUIT].includes(c.nom) ? '**signalé**' : 'en dessous (indicatif)'} |`), '',
-    ...(e.classement ?? []), // L912 : classement des rouges
+    ...(e.classement ?? []), // classement des rouges
     ...(rejoues.length ? ['## Suites rejouées', '', 'Rouge pendant que les autres bancs tournaient, rejouée seule après eux : le rejeu compte (L734).', '', ...rejoues, ''] : []),
     ...(v.criteres.some((k) => k.non_mesurable && !k.ok) ? ['## Temps non mesurables (charge)', '', `La machine était chargée par d'autres travaux pendant le passage (${v.criteres.find((k) => k.non_mesurable)!.non_mesurable}) : un temps hors seuil n'y dit rien du candidat (L911). Il n'est pas compté rouge ; rejouer le passage au calme.`, '',
       ...v.criteres.filter((k) => k.non_mesurable && !k.ok).map((k) => `- ${k.nom} : ${k.valeur} (seuil ${k.seuil})`), ''] : []),
@@ -332,7 +332,7 @@ export function rapport(res: ResultatBanc[], ref: string, cand: string, v: Verdi
 }
 
 export const ligneHistorique = (v: Verdict, e: { type?: 'sequence'; sequence?: string; run?: string; repetition?: number; repetitions?: number; date: string; empreinte: string; candidat: string; reference: string; modele_candidat: string; bancs: string[]; hebdo: boolean; frais: number; eclair_ok?: boolean;
-  niveau?: string; malgre_charge?: boolean; charge_haute?: string; duree_s?: number; modeles_exacts?: Record<string, string[] | 'id non lu'> }) => // L756 : modele_candidat est l'alias de bras.yaml (garde) ; modeles_exacts, ce que les sessions ont dit
+  niveau?: string; malgre_charge?: boolean; charge_haute?: string; duree_s?: number; modeles_exacts?: Record<string, string[] | 'id non lu'> }) => // modele_candidat est l'alias de bras.yaml (garde) ; modeles_exacts, ce que les sessions ont dit
   JSON.stringify({ ...e, vert: v.vert, rouges: v.criteres.filter((c) => c.bloquant && !c.ok).map((c) => c.nom), ...(v.non_mesurable && { non_mesurable: v.non_mesurable }) });
 
 const PARIS = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -361,24 +361,24 @@ function seqOk(seqs: Ligne[], ok: (s: Ligne) => boolean): boolean {
   });
 }
 
-/** Les bancs du court et du mécanique. L739 : le banc 7 (ol-companion L160) remplace le banc 6, dont la demande « rajouter au plan » se lit
- * littéralement comme du plan seul et rend le passage non mesurable (L733) ; le banc 6 reste dans l'hebdo. */
+/** Les bancs du court et du mécanique. Le banc 7 remplace le banc 6, dont la demande « rajouter au plan » se lit
+ * littéralement comme du plan seul et rend le passage non mesurable ; le banc 6 reste dans l'hebdo. */
 export const BANCS_COURT = ['1', '3', '7'];
 export const LIBELLE_COURT = `${BANCS_COURT.slice(0, -1).join(', ')} et ${BANCS_COURT.at(-1)}`;
 const couvreCourt = (x: Ligne) => BANCS_COURT.every((n) => (x.bancs ?? []).some((id) => banBase(id).split('-')[0] === n));
-/** Un passage du banc complet (L730) : banc avec juges couvrant 1, 3 et 7, ou ligne de séquence ; ni micro, ni mécanique, ni éclair. */
+/** Un passage du banc complet : banc avec juges couvrant 1, 3 et 7, ou ligne de séquence ; ni micro, ni mécanique, ni éclair. */
 const duComplet = (x: Ligne) => x.type === 'sequence' || (!x.niveau && x.eclair_ok === undefined && couvreCourt(x));
-/** Mise en service de la garde proportionnée (L730, décision de Sylvain du 15-11) : le 15-11 à 00:00, heure de Paris. Les rouges d'avant ont déjà
+/** Mise en service de la garde proportionnée, heure de Paris (décision du propriétaire). Les rouges d'avant ont déjà
  * été arbitrés (2.0.3 à 2.0.8 publiées sur dossier) : la règle 1 ne les compte pas. Une constante, pas un réglage. */
 export const GARDE_DEPUIS = '2026-11-15T00:00:00+01:00';
-/** Ce que la garde exige : candidat et référence ; L975 : `sequences`, les séquences de la racine, toutes jouées par le banc complet de l'empreinte. */
+/** Ce que la garde exige : candidat et référence ; `sequences` : les séquences de la racine, toutes jouées par le banc complet de l'empreinte. */
 export type Publie = { candidat: string; reference: string; sequences?: string[] };
 
 /**
  * Banc complet (C-1 pour chacun) : le DERNIER passage court de l'empreinte couvrant 1, 3 et 7 est vert, mesure un vrai candidat avec le modèle
  * du bras.yaml courant, et aucun passage court rouge de cette empreinte (éclair compris) ne le suit ; pour CHAQUE id de séquence de l'empreinte
  * (R30), toutes les lignes de son dernier run (répétitions) et toutes celles qui suivent sont vertes et réelles, même candidat et modèle.
- * L987 : lu aussi par `resteAJouer`, pour que la reprise du banc complet n'admette que ce que la garde admet.
+ * Lu aussi par `resteAJouer`, pour que la reprise du banc complet n'admette que ce que la garde admet.
  */
 function completDeLEmpreinte(h: Ligne[], empreinte: string, reel: (m: Ligne | undefined) => m is Ligne) {
   const miennes = h.filter((x) => x.empreinte === empreinte);
@@ -389,26 +389,25 @@ function completDeLEmpreinte(h: Ligne[], empreinte: string, reel: (m: Ligne | un
 }
 
 /**
- * Garde de publication en quatre règles (L730, D-22 ; tableau dans docs/v2/banc.md, « Garde en quatre règles », section « Garde proportionnée »). Seule fonction qui porte ces règles :
+ * Garde de publication en quatre règles (docs/v2/banc.md, « Garde en quatre règles », section « Garde proportionnée »). Seule fonction qui les porte :
  * (1) une alerte naît de chaque passage rouge du banc complet, cadence-run contre A : le banc court, ou une séquence identifiée par son id ;
  *     seulement à partir de GARDE_DEPUIS (les rouges d'avant sont déjà arbitrés) ;
  * (2) elle tombe lorsque CE banc (le court, ou CETTE séquence) est rejoué vert après elle (ordre de l'historique), sur la version corrigée ou une
- *     suivante ; levée, elle le reste pour toutes les empreintes suivantes (revue 3 : sinon chaque publication après un rouge redemanderait le complet) ;
- * (3) L903 (D-39, Sylvain du 26-11 : le rejeu d'un rouge bloquait 5 à 6 h, « presque une journée de taf ») : une alerte d'une autre empreinte ne
- *     bloque pas la publication ; elle reste affichée (⚠ de statut, de verifier-publication, de cadence release et du tour) jusqu'au rejeu vert
- *     de la règle 2, au plus tard au banc complet de la prochaine publication ;
- * (4) L975 (D-52, Sylvain du 30-11 : le banc a pris 29 % du quota sur 120 h) : seul le banc complet vert de l'empreinte publie, le court avec
- *     juges et CHAQUE séquence de `publie.sequences` (celles de la racine) ; le banc mécanique ne suffit plus. Le banc complet ne tourne plus que là,
- *     une fois par version de v2 ; le reste du temps, le banc ciblé (`bench cible`) ne joue que les séquences que touche le diff de v2/.
+ *     suivante ; levée, elle le reste pour toutes les empreintes suivantes (sinon chaque publication après un rouge redemanderait le complet) ;
+ * (3) une alerte d'une autre empreinte ne bloque pas la publication (attendre le rejeu d'un rouge coûte des heures) ; elle reste affichée (⚠ de statut,
+ *     de verifier-publication, de cadence release et du tour) jusqu'au rejeu vert de la règle 2, au plus tard au banc complet de la prochaine publication ;
+ * (4) seul le banc complet vert de l'empreinte publie, le court avec juges et CHAQUE séquence de `publie.sequences` (celles de la racine) ;
+ *     le banc mécanique ne suffit pas. Le banc complet, coûteux en quota, ne tourne que là, une fois par version de v2 ; le reste du temps,
+ *     le banc ciblé (`bench cible`) ne joue que les séquences que touche le diff de v2/.
  */
 function gardeEnQuatreRegles(h: Ligne[], empreinte: string, reel: (m: Ligne | undefined) => m is Ligne, publie?: Publie) {
   const { courtOk, m, seqs } = completDeLEmpreinte(h, empreinte, reel);
-  // L975 : toutes les séquences attendues (celles de la racine) ont un run sur l'empreinte : un `bench complet --sequences X` ne publie pas seul.
+  // Toutes les séquences attendues (celles de la racine) ont un run sur l'empreinte : un `bench complet --sequences X` ne publie pas seul.
   const completOk = courtOk
     && (publie?.sequences ?? []).every((id) => seqs.some((s) => (s.sequence ?? '') === id))
     && seqOk(seqs, (s) => reel(s) && s.vert && s.candidat === m.candidat && s.modele_candidat === m.modele_candidat);
   // (1) chaque rouge du banc complet ; (2) rejoué : un court vert et réel écrit après lui, ou un run complet et vert de la MÊME séquence écrit après
-  // lui, sur n'importe quelle empreinte ; un vert d'avant le rouge ne compte pas, ni un court et une séquence X verts pour une séquence Y (revues L730).
+  // lui, sur n'importe quelle empreinte ; un vert d'avant le rouge ne compte pas, ni un court et une séquence X verts pour une séquence Y.
   const rouges = h.filter((x) => duComplet(x) && !x.vert && Date.parse(x.date) >= Date.parse(GARDE_DEPUIS) && (!publie || (x.candidat === publie.candidat && x.reference === publie.reference)));
   const rejoue = (rg: Ligne): boolean => {
     const apres = h.slice(h.indexOf(rg) + 1).filter(duComplet);
@@ -417,7 +416,7 @@ function gardeEnQuatreRegles(h: Ligne[], empreinte: string, reel: (m: Ligne | un
       : apres.some((y) => y.type !== 'sequence' && reel(y) && y.vert);
   };
   const enAttente = rouges.filter((rg) => !rejoue(rg));
-  // (3) et (4) : l'alerte ne compte plus dans la publication (L903) ; seul le banc complet de l'empreinte publie (L975)
+  // (3) et (4) : l'alerte ne compte pas dans la publication ; seul le banc complet de l'empreinte publie
   return { enAttente, publication_ok: empreinte !== 'inconnue' && completOk };
 }
 
@@ -425,12 +424,12 @@ function gardeEnQuatreRegles(h: Ligne[], empreinte: string, reel: (m: Ligne | un
 const quoi = (x: Ligne) => (x.type === 'sequence' ? `séquence ${x.sequence ?? '?'}` : 'banc court');
 
 /**
- * Garde de publication. `modeles` : nom du bras -> modèle, lus dans le bras.yaml courant (le modèle n'est pas dans l'empreinte). `publie` (L689) :
+ * Garde de publication. `modeles` : nom du bras -> modèle, lus dans le bras.yaml courant (le modèle n'est pas dans l'empreinte). `publie` :
  * candidat et référence exigés (la CLI passe PUBLIE) ; sans lui, tout candidat distinct de sa référence.
- * L730 (D-22, Sylvain du 14-11 : 3 h de banc avant chaque publication, « complètement dingue ») : la garde est proportionnée, selon `gardeEnQuatreRegles`.
+ * La garde est proportionnée, selon `gardeEnQuatreRegles` : un banc complet avant chaque publication coûtait des heures.
  * `alerte` (signalée par `statut`, `verifier-publication`, `cadence release` et le tour) nomme le dernier rouge en attente et les autres ;
- * `a_rejouer` dit quoi rejouer (sur la version corrigée) : le banc ciblé ou le banc complet de la prochaine publication le font (L975). L903 : l'alerte
- * ne bloque plus la publication, le champ `mode` (`complet` pendant une alerte) a disparu avec ce blocage. `publie.sequences` (L975) : les
+ * `a_rejouer` dit quoi rejouer (sur la version corrigée) : le banc ciblé ou le banc complet de la prochaine publication le font. L'alerte
+ * ne bloque pas la publication. `publie.sequences` : les
  * séquences de la racine, que le banc complet de l'empreinte doit toutes avoir jouées pour publier.
  */
 export function statut(historique: string[], maintenant: Date, empreinte: string, modeles: Record<string, string> = {}, publie?: Publie) {
@@ -449,7 +448,7 @@ export function statut(historique: string[], maintenant: Date, empreinte: string
     alerte,
     /** Bancs à rejouer verts, après le rouge (version corrigée ou suivante), pour lever l'alerte : `court`, ou `sequence <id>`, dans l'ordre des rouges. */
     a_rejouer: [...new Set(enAttente.map((x) => (x.type === 'sequence' ? `sequence ${x.sequence ?? ''}` : 'court')))],
-    /** Jours depuis le dernier passage du banc complet (ou d'une séquence du banc ciblé), null s'il n'a jamais tourné ; L975 : plus d'alerte d'ancienneté, le complet ne tourne qu'avant une publication. */
+    /** Jours depuis le dernier banc complet (ou séquence du banc ciblé), null sans passage ; pas d'alerte d'ancienneté : il ne tourne qu'avant publication. */
     jours_depuis_complet: dernierComplet ? Math.floor((maintenant.getTime() - Date.parse(dernierComplet.date)) / 86_400_000) : null,
     publication_ok,
     frais_semaine: somme(depuisSamedi.map((x) => x.frais ?? 0)),
@@ -457,7 +456,7 @@ export function statut(historique: string[], maintenant: Date, empreinte: string
 }
 
 /** Les lignes lisibles de l'historique (une ligne illisible ou sans date valide est sautée, jamais levée), et `h`, sans les passages non mesurables
- * (L733 : ni verts ni rouges pour la garde). */
+ * (ni verts ni rouges pour la garde). */
 function lireHistorique(historique: string[]): { lues: Ligne[]; h: Ligne[] } {
   const lues = historique.flatMap((l) => {
     try { const x = JSON.parse(l) as Ligne; return typeof x?.date === 'string' && !Number.isNaN(Date.parse(x.date)) ? [x] : []; } catch { return []; }
@@ -471,8 +470,8 @@ const passageReel = (modeles: Record<string, string>, publie?: Publie) => (m: Li
   && (!publie || (m.candidat === publie.candidat && m.reference === publie.reference));
 
 /**
- * L987 (D-53) : ce que le banc complet de `empreinte` doit encore jouer pour que la garde publie (règle 4, même lecture que `gardeEnQuatreRegles`) :
- * le court s'il n'y est pas vert, et chaque séquence de `ids` sans run vert sur l'empreinte (rouge, sautée par L985, jamais jouée). Après un correctif
+ * Ce que le banc complet de `empreinte` doit encore jouer pour que la garde publie (règle 4, même lecture que `gardeEnQuatreRegles`) :
+ * le court s'il n'y est pas vert, et chaque séquence de `ids` sans run vert sur l'empreinte (rouge, sautée, jamais jouée). Après un correctif
  * qui ne change pas l'empreinte (machine, réseau, séquence de la racine, bras.yaml…), seule cette partie se rejoue ; un correctif de v2 change
  * l'empreinte, et tout est à jouer.
  */

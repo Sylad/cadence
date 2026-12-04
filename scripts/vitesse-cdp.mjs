@@ -1,4 +1,4 @@
-// Mesure de vitesse en vrai Chrome (L1013, D-53) : la partie Chrome DevTools Protocol de `cadence vitesse`.
+// Mesure de vitesse en vrai Chrome : la partie Chrome DevTools Protocol de `cadence vitesse`.
 // On se branche sur un Chrome à écran déjà lancé (`--remote-debugging-port`), déclaré par `vitesse.cdp` de cadence.yaml. Jamais de repli sur un
 // Chromium sans tête : un point CDP injoignable, ou un Chrome sans tête (agent « HeadlessChrome », ou écran ou fenêtre de 0 × 0 lus dans un
 // onglet), est refusé (la perf ne se juge pas en headless). Un Chrome perdu pendant la mesure lève `MesureImpossible` : rien n'est jugé.

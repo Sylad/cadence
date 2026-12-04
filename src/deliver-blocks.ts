@@ -1,7 +1,7 @@
 import { posix } from 'node:path';
 import { lastDeliveryFor } from './state.js';
 
-/** Blocs de livraison (`deliver.blocks`, L469) : nom → chemins relatifs au dépôt, normalisés. */
+/** Blocs de livraison (`deliver.blocks`) : nom → chemins relatifs au dépôt, normalisés. */
 export type Blocks = Record<string, string[]>;
 
 /** Un chemin de bloc normalisé comme les fichiers de `plan.onWrite` (séparateurs, « ./ » initial, « / » final retirés), ou la raison de son refus. */

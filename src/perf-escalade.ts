@@ -1,6 +1,6 @@
-// L971 : la mesure du plafond de coût avant l'escalade vers Fable, dans `cadence perf`. Lue dans les états de `cadence run` (perf-runs.ts) : la part de la
-// dépense des runs qui ont escaladé vers Fable (L726 : 3e passe de correction du lot, deux revues non conformes), et les lots rendus au lead pour plafond.
-// Vécu au compte pro le 30-11 : 21 runs escaladés = 26 % de la dépense pour 8 % des runs.
+// La mesure du plafond de coût avant l'escalade vers Fable, dans `cadence perf`. Lue dans les états de `cadence run` (perf-runs.ts) : la part de la
+// dépense des runs qui ont escaladé vers Fable (3e passe de correction du lot, deux revues non conformes), et les lots rendus au lead pour plafond.
+// Une mesure a trouvé 26 % de la dépense pour 8 % des runs escaladés : d'où le plafond, et cette mesure pour le suivre.
 import { toDay, type Day } from './dates.js';
 import type { PerfResult, Windows } from './perf.js';
 
@@ -26,11 +26,11 @@ interface EscaladeRuns {
   depenseEscalade: number;
   /** Part de la dépense en escalade ; null sans dépense. */
   part: number | null;
-  /** Lots dont un run a été rendu au lead pour plafond de coût (L971). */
+  /** Lots dont un run a été rendu au lead pour plafond de coût. */
   lotsPlafond: number;
 }
 
-/** Les raisons d'escalade de L726 (escalade.ts) ; jamais `--modele`, `CADENCE_RUN_MODELE` ni la limite Opus. */
+/** Les raisons d'escalade d'escalade.ts ; jamais `--modele`, `CADENCE_RUN_MODELE` ni la limite Opus. */
 const ESCALADE = /revues non conformes|e passe de correction/;
 const escalade = (s: EscaladeState): boolean =>
   (s.passes ?? []).some((p) => p.modele === 'fable' && ESCALADE.test(p.raison ?? '')) || (s.modele === 'fable' && ESCALADE.test(s.modele_raison ?? ''));
@@ -41,7 +41,7 @@ const jour = (s: EscaladeState): Day | null => {
 };
 
 type ParFenetre = { current: EscaladeRuns | null; previous: EscaladeRuns | null };
-/** Le résultat de `cadence perf` lu dans un dossier (perf-read.ts) : `escaladeRuns`, la mesure de L971, en plus ; rendue par `escaladeLines` après `renderPerf`. */
+/** Le résultat de `cadence perf` lu dans un dossier (perf-read.ts) : `escaladeRuns`, la mesure du plafond de coût, en plus ; rendue par `escaladeLines` après `renderPerf`. */
 export type PerfAvecEscalade = PerfResult & { escaladeRuns?: ParFenetre };
 
 function mesure(states: EscaladeState[]): EscaladeRuns | null {

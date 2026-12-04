@@ -180,7 +180,7 @@ export function pidAlive(pid: number): boolean {
   }
 }
 
-/** Une ligne verte de `deliveries.log` : « jour sha [bloc] » (L469) ; le bloc est le nom de `--block`, absent d'une livraison complète et des lignes anciennes. */
+/** Une ligne verte de `deliveries.log` : « jour sha [bloc] » ; le bloc est le nom de `--block`, absent d'une livraison complète et des lignes anciennes. */
 interface DeliveryLine {
   day: string;
   sha: string;
@@ -203,7 +203,7 @@ export function readDeliveryLines(dir: string): DeliveryLine[] {
     });
 }
 
-/** Une étape jouée par deliver (L516) : une ligne NDJSON de `deliveries-steps.log`. */
+/** Une étape jouée par deliver : une ligne NDJSON de `deliveries-steps.log`. */
 interface DeliveryStep {
   /** Lots cités par les commits livrés, [] quand aucun n'est connu. */
   lots: string[];
@@ -269,7 +269,7 @@ const clean = (line: string, max: number): string => {
  * Ajoute une livraison rouge à `deliveries-failed.log` : une ligne « jour sha [classe] raison ⏎ ligne ⏎ ligne ».
  * La raison est la première ligne du message d'échec ; `tail` (sortie de la commande en échec) est borné à ses
  * 5 dernières lignes non vides de 200 caractères, sans séquence ANSI, secrets probables masqués (raison comprise).
- * Une livraison `--block` (L469) ouvre sa raison par « [bloc nom] » : la ligne verte que `cadence verify` inscrit ensuite garde le bloc (`readFailedEntries`).
+ * Une livraison `--block` ouvre sa raison par « [bloc nom] » : la ligne verte que `cadence verify` inscrit ensuite garde le bloc (`readFailedEntries`).
  */
 export function appendFailedDelivery(dir: string, day: Day, sha: string, reason: string, cls?: FailClass, tail: string[] = []): void {
   const kept = tail.flatMap((l) => clean(l, LINE_MAX) || []).slice(-TAIL_LINES);
@@ -278,8 +278,8 @@ export function appendFailedDelivery(dir: string, day: Day, sha: string, reason:
 }
 
 /**
- * `cadence verify` vert au sha de la DERNIÈRE livraison rouge (L435) : l'effet est bien là, la livraison est donc
- * faite — une ligne « jour sha [bloc] » (le bloc de la livraison rouge, L469) rejoint `deliveries.log`, ce qui efface la ligne rouge du panneau (le journal vert
+ * `cadence verify` vert au sha de la DERNIÈRE livraison rouge : l'effet est bien là, la livraison est donc
+ * faite — une ligne « jour sha [bloc] » (le bloc de la livraison rouge) rejoint `deliveries.log`, ce qui efface la ligne rouge du panneau (le journal vert
  * modifié après le rouge la remplace) sans relivrer. Rien n'est écrit quand la dernière livraison rouge est celle
  * d'un autre sha (elle resterait cachée), quand elle n'est pas de classe « vérification » (une CI rouge, un refus ou
  * un déploiement raté ne se lavent pas : les vérifications ne lisent pas toujours le sha), quand il n'y en a pas, ou quand le journal vert est déjà postérieur au
@@ -301,11 +301,11 @@ export function recordVerifiedDelivery(dir: string, day: Day, sha: string): bool
 export interface FailedDelivery {
   day: Day;
   sha: string;
-  /** null : ligne d'avant la classe (L282) dont le libellé n'est pas reconnu, ou classe inconnue. */
+  /** null : ligne d'avant la classe dont le libellé n'est pas reconnu, ou classe inconnue. */
   cls: FailClass | null;
   reason: string;
   tail: string[];
-  /** Bloc de la livraison `--block` (L469) ; absent pour une livraison sans bloc. */
+  /** Bloc de la livraison `--block` ; absent pour une livraison sans bloc. */
   block?: string;
 }
 
@@ -317,7 +317,7 @@ export function lastDelivery(dir: string): string | null {
 }
 
 /**
- * Sha de la livraison précédente d'où part une livraison (L469). `block` : la dernière ligne qui vaut pour lui (la sienne, ou une ligne sans bloc,
+ * Sha de la livraison précédente d'où part une livraison. `block` : la dernière ligne qui vaut pour lui (la sienne, ou une ligne sans bloc,
  * qui vaut pour tous). Sans `block` et avec les blocs `declared` de deliver.blocks : la plus ancienne (position dans le fichier) des dernières lignes
  * valant pour chaque bloc déclaré — un lot d'un bloc que seule une livraison d'un autre bloc a suivie reste dans la plage ; un bloc sans aucune ligne ne compte pas.
  * Sans `declared`, la dernière ligne quel que soit son bloc (`lastDelivery`).
@@ -342,7 +342,7 @@ export function readDeliveries(dir: string): Day[] | null {
   }
 }
 
-/** Classe d'une ligne écrite avant la classe [cls] (L282), déduite du libellé que `deliver` écrit lui-même ; null si le libellé n'est pas l'un des siens. */
+/** Classe d'une ligne écrite avant la classe [cls], déduite du libellé que `deliver` écrit lui-même ; null si le libellé n'est pas l'un des siens. */
 function classFromReason(reason: string): FailClass | null {
   const script = /^script de livraison en échec \((?:code (\d+)|[^)]*)\)/.exec(reason);
   if (script) return script[1] === '2' ? 'refus' : 'deploiement';

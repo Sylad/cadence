@@ -1,9 +1,9 @@
-// L923 : le plan et ses fichiers dérivés (`plan.onWrite.files` de cadence.yaml, ce que `raf` régénère après chaque écriture du plan, par exemple
-// frontend/public/plan-data/plan.json chez warhammer) dans l'arbre principal d'un run. Vécu 27-11 (warhammer L133) : `raf start` les régénère dans l'arbre
-// principal, le run les change aussi (un build qui republie le plan), et l'intégration était refusée après 40 min pour un fichier que le plan suffit à reproduire.
-// Le commit au lancement d'un `raf start` laissé non commité (L796) vit ici aussi : il emporte désormais ces fichiers avec le plan.
-// L868 : la lecture des dérivés déclarés (plan.onWrite, plan.generated, plan.regenerate) et le lanceur de leurs commandes vivent dans scripts/derives-du-plan.mjs,
-// partagés avec raf et cadence deliver. Un fichier de plan.files seul (un journal) n'en est pas un : le refus de L723 le protège (revue L868, 1).
+// Le plan et ses fichiers dérivés (`plan.onWrite.files` de cadence.yaml, ce que `raf` régénère après chaque écriture du plan, par exemple
+// frontend/public/plan-data/plan.json) dans l'arbre principal d'un run. `raf start` les régénère dans l'arbre principal, le run les change aussi
+// (un build qui republie le plan) : sans ce traitement, l'intégration est refusée pour un fichier que le plan suffit à reproduire.
+// Le commit au lancement d'un `raf start` laissé non commité vit ici aussi : il emporte ces fichiers avec le plan.
+// La lecture des dérivés déclarés (plan.onWrite, plan.generated, plan.regenerate) et le lanceur de leurs commandes vivent dans scripts/derives-du-plan.mjs,
+// partagés avec raf et cadence deliver. Un fichier de plan.files seul (un journal) n'en est pas un : le refus d'intégration le protège.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -28,15 +28,15 @@ function restaurer(repo: string, avant: Map<string, Buffer | null>): void {
 }
 
 export interface Refus { avance: boolean; raison: string }
-/** `avancer` : l'avance rapide (code et stderr de git, L966) ; `aAvance` : la cible a bougé ; `refus` : celui de L723 ; `dire` : la ligne du détail. */
+/** `avancer` : l'avance rapide (code et stderr de git) ; `aAvance` : la cible a bougé ; `refus` : le refus d'intégration ; `dire` : la ligne du détail. */
 export interface AvanceSurDerives {
   avancer: () => { status: number | null; stderr: string }; aAvance: () => boolean; refus: () => Refus; dire: (ligne: string) => void;
 }
 
 /**
- * L923 : `sales`, les fichiers non commités de l'arbre principal que le run modifie aussi. S'ils ne sont pas tous dérivés du plan (ou sans commande qui les régénère),
- * le refus de L723. Sinon ils sont remis au commit de la cible, l'avance rapide est jouée, puis `plan.onWrite` et `plan.regenerate` (L868) les régénèrent depuis le plan
- * de l'arbre : le fichier final suit le plan, comme après un `raf start`. Une avance rapide refusée remet leurs contenus tels quels. Null : intégré.
+ * `sales`, les fichiers non commités de l'arbre principal que le run modifie aussi. S'ils ne sont pas tous dérivés du plan (ou sans commande qui les régénère),
+ * le refus d'intégration. Sinon ils sont remis au commit de la cible, l'avance rapide est jouée, puis `plan.onWrite` et `plan.regenerate` les régénèrent depuis
+ * le plan de l'arbre : le fichier final suit le plan, comme après un `raf start`. Une avance rapide refusée remet leurs contenus tels quels. Null : intégré.
  */
 export function avancerSurDerives(repo: string, sales: string[], o: AvanceSurDerives): Refus | null {
   const d = derivesDuPlan(repo);
@@ -69,11 +69,11 @@ function startSeul(repo: string, plan: string, lot: string): boolean {
   return JSON.stringify(avant) === JSON.stringify(apres);
 }
 
-/** L796 (3, issue #70) : un `raf start` laissé non commité faisait rendre son lot refus-integration (~50 min). Un plan qui ne diffère de HEAD QUE par le statut
+/** Issue #70 : un `raf start` laissé non commité fait rendre son lot refus-integration. Un plan qui ne diffère de HEAD QUE par le statut
  * du lot (et `started`) est commité par le run, hooks compris, au modèle `plan.commit` du projet ; sinon rien, l'avertissement des fichiers non commités reste.
- * L923 : les fichiers dérivés du plan que raf start vient de régénérer partent avec lui, comme au commit de raf done (L509). */
+ * Les fichiers dérivés du plan que raf start vient de régénérer partent avec lui, comme au commit de raf done. */
 export function commiterStart(repo: string, lot: string | undefined, id: string, out: (l: string) => void): void {
-  if (!lot) return; // un run sans lot n'a pas de raf start à commiter (L1057 : la branche quitte executerRun, au plafond de complexité)
+  if (!lot) return; // un run sans lot n'a pas de raf start à commiter (branche sortie d'executerRun, au plafond de complexité)
   const d = derivesDuPlan(repo), sales = fichiersNonCommites(repo) ?? [];
   if (!sales.includes(d.plan) || !startSeul(repo, d.plan, lot)) return;
   const derives = sales.filter((f) => estDerive(d, f) && suivi(repo, f));

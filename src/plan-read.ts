@@ -36,8 +36,8 @@ function readDelivered(raw: unknown): Pick<Lot, 'delivered'> {
 /** L'estimation d'un lot sans `estimate:` lisible, et celle que `raf add` écrit sans `--estimate`, en jours. */
 export const DEFAULT_ESTIMATE = 1;
 
-/** L'estimation d'un lot : celle du plan, ou 1 jour par défaut avec la marque `unestimated` (L467). */
-/** `spec:` d'un lot : `true`, `false`, ou `revue` (L650, spec vraie d'un lot dont le sujet est la revue) ; autre chose est un problème. */
+/** L'estimation d'un lot : celle du plan, ou 1 jour par défaut avec la marque `unestimated`. */
+/** `spec:` d'un lot : `true`, `false`, ou `revue` (spec vraie d'un lot dont le sujet est la revue) ; autre chose est un problème. */
 function readSpec(raw: unknown, problems: string[]): { spec?: true; revue?: true } {
   if (raw == null || raw === false) return {};
   if (raw === true) return { spec: true };

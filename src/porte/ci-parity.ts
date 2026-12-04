@@ -5,7 +5,7 @@ import { readPorteConfig } from '../porte-config.js';
 import { isObject } from '../yaml-keys.js';
 import type { GateTest } from './gate-parts.js';
 
-/** Une commande de test que la CI du dépôt joue (L499) et que la porte (`porte.test`, `porte.build`) ne joue pas. */
+/** Une commande de test que la CI du dépôt joue et que la porte (`porte.test`, `porte.build`) ne joue pas. */
 export interface CiGap {
   command: string;
   /** Le fichier de workflow où elle est lue, sous `.github/workflows/`. */
@@ -25,8 +25,8 @@ const WRAPPER = /^(xvfb-run|timeout|time|env|nice)(\s+-\S+)*(\s+\d+[smhd]?)?\s+/
 const REDIRECTION = /^(?:\d*>>?&\d+|(?:&>>?|\d*>>?|\d*<)(\S*))$/;
 
 /**
- * L'indice juste après la construction shell qui commence en `i` (L780) : `'…'`, `"…"`, `` `…` `` ou `$(…)` (et `$((…))`), guillemets, backticks et
- * substitutions imbriqués compris, `\` échappant le caractère suivant hors des apostrophes ; `i + 1` si rien n'y commence, la fin de `s` si elle n'est pas fermée.
+ * L'indice juste après la construction shell qui commence en `i` : `'…'`, `"…"`, `` `…` `` ou `$(…)` (et `$((…))`), guillemets, backticks et substitutions
+ * imbriqués compris, `\` échappant le caractère suivant hors des apostrophes ; `i + 1` si rien n'y commence, la fin de `s` si elle n'est pas fermée.
  */
 function skipConstruct(s: string, i: number): number {
   const c = s[i];
@@ -53,7 +53,8 @@ function scanUntil(s: string, i: number, close: string, nested: string[]): numbe
 /** Les constructions qu'un mot shell avale en entier, séparateurs et parenthèses qu'elles contiennent compris. */
 const WORD_CONSTRUCTS = ['\\', "'", '"', '`', '$('];
 
-/** `command` sans ses affectations de tête (`CI=1`, `FOO="a b"`, `PATH="$(ls -d "$HOME"/… | tail -1):$PATH"`, L780) : chaque valeur est lue comme un mot shell, substitutions et guillemets imbriqués compris, et doit être suivie d'un blanc. */
+/** `command` sans ses affectations de tête (`CI=1`, `FOO="a b"`, `PATH="$(ls -d "$HOME"/… | tail -1):$PATH"`) : chaque valeur est lue comme un mot shell,
+ * substitutions et guillemets imbriqués compris, et doit être suivie d'un blanc. */
 function withoutEnvPrefix(command: string): string {
   let rest = command;
   for (let name = /^\w+=/.exec(rest); name; name = /^\w+=/.exec(rest)) {
@@ -94,8 +95,9 @@ function isSeparator(line: string, i: number): boolean {
 }
 
 /**
- * Découpe une ligne sur `&&`, `||`, `|` et `;` hors des guillemets, backticks et substitutions `$(…)` (L780 : un `|` ou une parenthèse dans
- * `PATH="$(ls … | tail -1)"` ne coupe pas la commande ; les redirections `2>&1` restent dans leur commande) ; chaque parenthèse de sous-shell devient un segment `(` ou `)`.
+ * Découpe une ligne sur `&&`, `||`, `|` et `;` hors des guillemets, backticks et substitutions `$(…)` (un `|` ou une parenthèse dans
+ * `PATH="$(ls … | tail -1)"` ne coupe pas la commande ; les redirections `2>&1` restent dans leur commande) ; chaque parenthèse de sous-shell devient un
+ * segment `(` ou `)`.
  */
 function splitLine(line: string): string[] {
   const parts: string[] = [];
@@ -209,10 +211,11 @@ function gateKeys(repo: string, test: GateTest | undefined, build: string | unde
 }
 
 /**
- * Les commandes de test des workflows CI du dépôt que la porte ne joue pas (L499), dans l'ordre des fichiers, chacune une fois ; vide sans workflows,
- * sans `porte.test` ni `porte.build` (rien à comparer : `noTestGate` le dit déjà) ou avec un cadence.yaml illisible (il a sa propre erreur).
- * Une commande est une commande de test (lanceur reconnu, `npm test` et `npm run <script>` dépliés par le package.json de son dossier) ; deux commandes sont la même
- * si elles ne diffèrent que par les variables d'environnement, `npx`, les redirections (`2>&1`, `> out.log`) et les options (`--coverage`) : un fichier nommé, une configuration (`-c`, `--config`) ou un projet (`--project`, `--selectProjects`, `-p`) reste une autre commande.
+ * Les commandes de test des workflows CI du dépôt que la porte ne joue pas, dans l'ordre des fichiers, chacune une fois ; vide sans workflows,
+ * sans `porte.test` ni `porte.build` (rien à comparer : `noTestGate` le dit déjà) ou avec un cadence.yaml illisible (il a sa propre erreur). Une commande est
+ * une commande de test (lanceur reconnu, `npm test` et `npm run <script>` dépliés par le package.json de son dossier) ; deux commandes sont la même si elles ne
+ * diffèrent que par les variables d'environnement, `npx`, les redirections (`2>&1`, `> out.log`) et les options (`--coverage`) : un fichier nommé,
+ * une configuration (`-c`, `--config`) ou un projet (`--project`, `--selectProjects`, `-p`) reste une autre commande.
  */
 export function ciParityGaps(repo: string): CiGap[] {
   let test: GateTest | undefined;
@@ -251,7 +254,7 @@ export function ciParityText(g: CiGap): string {
 }
 
 
-/** Écrit une ligne par écart (L499) ; `prefix` précède chacune (indentation et nom du dépôt du dry-run). */
+/** Écrit une ligne par écart ; `prefix` précède chacune (indentation et nom du dépôt du dry-run). */
 export function reportCiParity(repo: string, out: (line: string) => void, prefix = ''): void {
   ciParityGaps(repo).forEach((g) => out(`${prefix}${ciParityText(g)}`));
 }

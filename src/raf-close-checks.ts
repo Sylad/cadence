@@ -6,7 +6,7 @@ import { type Plan, RafError } from './plan.js';
 import { lotWork } from './audit.js';
 
 /**
- * Un lot ne se clôt pas avec une acceptation à vert: false (verrou des tests d'acceptation, L366) :
+ * Un lot ne se clôt pas avec une acceptation à vert: false (verrou des tests d'acceptation) :
  * `raf done` le refuse, ou avec `--force` n'en fait qu'un avertissement sur `warn`.
  */
 export function refuseRedAcceptation(root: string, configPath: string, lotId: string, force: boolean, warn: (line: string) => void): void {
@@ -26,8 +26,8 @@ export function refuseRedAcceptation(root: string, configPath: string, lotId: st
 
 /**
  * Un lot dont les commits de travail touchent un fichier que couvre un cas d'éval du plugin (clé `evals` de cadence.yaml) n'est pas clos
- * tant que ce cas n'a pas de verdict vert pour le contenu actuel de ses fichiers (L755, D-26 : L744 vu rouge par l'éval 7 h après sa clôture,
- * à la publication de 2.0.12). `cadence eval <lot>` rejoue les cas. Un plan en lecture seule ne lit pas git : rien à refuser. `--force` n'en fait qu'un avertissement.
+ * tant que ce cas n'a pas de verdict vert pour le contenu actuel de ses fichiers : sinon un lot clos ne se découvre rouge qu'à l'éval
+ * de la publication. `cadence eval <lot>` rejoue les cas. Un plan en lecture seule ne lit pas git : rien à refuser. `--force` n'en fait qu'un avertissement.
  */
 export function refuseUnevaluatedPlugin(c: { root: string; configPath: string; plan: Plan; lot: string; force: boolean; warn: (line: string) => void }): void {
   if (c.plan.readonly) return;
@@ -35,7 +35,7 @@ export function refuseUnevaluatedPlugin(c: { root: string; configPath: string; p
   try {
     entries = readEvalEntries(c.configPath);
   } catch (e) {
-    // Revue L755 : une clé evals mal formée ne coupe plus la porte en silence (avant : aucune entrée, lot clos sans éval ni avertissement).
+    // Une clé evals mal formée ne coupe pas la porte en silence (sinon : aucune entrée, lot clos sans éval ni avertissement).
     if (!(e instanceof RafError)) throw e;
     const bad = `${c.lot} : la porte des cas d'éval du plugin ne peut pas juger le lot, ${e.message} — corriger la clé evals de cadence.yaml (docs/config.md), puis relancer raf done`;
     if (!c.force) throw new RafError(`${bad} (--force pour passer outre)`);

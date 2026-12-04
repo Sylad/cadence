@@ -7,9 +7,10 @@ import { citedRefs } from '../link.js';
 import type { Ref } from '../plan.js';
 import { listAcceptations, parseAcceptation, type Acceptation } from './accept.js';
 
-// Les règles dont un lot doit les tests sur une fiche partagée par plusieurs lots (L552, fiche accept-regles-du-lot, issue #25).
+// Les règles dont un lot doit les tests sur une fiche partagée par plusieurs lots (fiche accept-regles-du-lot, issue #25).
 
-/** Ce que `reglesDuLotPourBrief` a besoin de savoir pour juger une fiche partagée : `dir` = `config.spec.dir` (où chercher les acceptations voisines), `refsOf` = `plan.refs` (lire les lots cités par un commit). */
+/** Ce que `reglesDuLotPourBrief` a besoin de savoir pour juger une fiche partagée : `dir` = `config.spec.dir` (où chercher les acceptations voisines), `refsOf`
+ * = `plan.refs` (lire les lots cités par un commit). */
 interface Partage {
   dir: string;
   refsOf: (text: string) => Ref[];
@@ -99,7 +100,7 @@ function lue(repo: string, path: string): Acceptation | null {
 }
 
 /**
- * Les règles du lot pour les briefs en aval (L559, issue #27) : la clé « regles » de son acceptation si elle est une liste non vide d'ids, sinon, sur une fiche
+ * Les règles du lot pour les briefs en aval (issue #27) : la clé « regles » de son acceptation si elle est une liste non vide d'ids, sinon, sur une fiche
  * que d'autres lots visent aussi, celles que ses commits `spec`/`docs` touchent ; null (toutes les règles) sinon. Jamais d'écart : un brief
  * garde toutes les règles plutôt que d'en perdre.
  */

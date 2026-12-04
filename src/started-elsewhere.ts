@@ -1,4 +1,4 @@
-// Revue L779 r1 : un lot peut être démarré sans que le plan le dise encore. `raf start` sur une branche tenue va au plan en attente (L779), et un
+// Un lot peut être démarré sans que le plan le dise encore. `raf start` sur une branche tenue va au plan en attente, et un
 // `cadence run --lot` sert un lot que personne n'a démarré. Le tour, raf next et les ressources libres le voient pourtant en cours : sinon le lead
 // relancerait le lot pendant son propre run, ou un lot qui partage sa ressource `uses:`.
 import { resolve } from 'node:path';

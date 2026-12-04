@@ -8,7 +8,7 @@ type Commande = (args: string[], io: Io) => Promise<number>;
 
 export const COMMANDES: Record<string, Commande> = {};
 COMMANDES.run = cmdRun;
-COMMANDES.bench = (a, io) => (a[0] === 'sequence' ? sequence(a.slice(1), io) : a[0] === 'complet' ? complet(a.slice(1), io) : a[0] === 'cible' ? cible(a.slice(1), io) : bench(a, io)); // séquence, complet (L730) et cible (L975) vivent dans leur module
+COMMANDES.bench = (a, io) => (a[0] === 'sequence' ? sequence(a.slice(1), io) : a[0] === 'complet' ? complet(a.slice(1), io) : a[0] === 'cible' ? cible(a.slice(1), io) : bench(a, io)); // séquence, complet et cible vivent dans leur module
 
 const AIDE = `cadence2 — noyau de cadence 2 (en construction)
   cadence2 bench court|hebdo|eclair|micro|mecanique|lancer|bruit|statut|verifier-publication|ajouter [--paralleles N] [--malgre-charge]   banc de mesure (docs/v2/banc.md)

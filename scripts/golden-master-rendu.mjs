@@ -1,4 +1,4 @@
-// Rendu du golden master (L1032) : un contenu écrit sans rien perdre ni confondre (signes visibles, fin exacte), un binaire par sa taille et
+// Rendu du golden master : un contenu écrit sans rien perdre ni confondre (signes visibles, fin exacte), un binaire par sa taille et
 // l'empreinte de son contenu, un fichier neuf ou photographié. Utilisé par scripts/golden-master.mjs, qui réexporte ces noms.
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, readlinkSync } from 'node:fs';

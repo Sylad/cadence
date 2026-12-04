@@ -1,7 +1,7 @@
-// Revue conseillée (L976, D-52) : pour un lot dont des commits attendent la revue de code (aucun verdict, ou des commits après le commit relu), le modèle
-// conseillé et sa raison (scripts/revue-conseillee.mjs). Revue r1 : UNE fonction, `lotReviewAdvice`, mesure les commits non revus du lot (unreviewedCommits,
+// Revue conseillée : pour un lot dont des commits attendent la revue de code (aucun verdict, ou des commits après le commit relu), le modèle
+// conseillé et sa raison (scripts/revue-conseillee.mjs). UNE fonction, `lotReviewAdvice`, mesure les commits non revus du lot (unreviewedCommits,
 // ceux que compte la porte de `raf done`) ; `cadence lead tour` la lit pour chaque lot en cours, la fin de `cadence run` par `raf commits <lot> --revue`
-// (v2/src/run/run.ts). Avant, le run mesurait ses propres commits et le tour ceux du lot depuis la dernière revue : deux conseils différents pour un lot.
+// (v2/src/run/run.ts). Si le run mesurait ses propres commits et le tour ceux du lot depuis la dernière revue, un lot aurait deux conseils différents.
 import { relative } from 'node:path';
 import { configRel, unreviewedCommits } from './audit.js';
 import { planSideAt } from './plan-side.js';

@@ -16,7 +16,7 @@ export type Lien = ((neuf: string) => string | null) & { proche?: (neuf: string)
 /** `lecture` : le contenu d'un fichier au point de départ (null s'il n'y était pas ; lève si git échoue), de la source aujourd'hui (null si disparue) et du fichier neuf. */
 export function creerLien(base: Mesure, lecture: { depart: (chemin: string) => string | null; courant: (chemin: string) => string | null; neuf: (chemin: string) => string | null }): Lien;
 export function comparerMigration(avant: Mesure, apres: Mesure, existe: (chemin: string) => boolean, lien?: Lien, depart?: Mesure): Pire[];
-/** `plage` (L1051, la CI) : `ref` est le départ d'une plage poussée, jugée lot par lot avec la règle de leurs portes (docs/qualite.md). */
+/** `plage` (la CI) : `ref` est le départ d'une plage poussée, jugée lot par lot avec la règle de leurs portes (docs/qualite.md). */
 export function lireRef(racine: string, ref: string, options?: { plage?: boolean }): Ref;
 export function appliquer(racine: string, mode: 'verifier' | 'init' | 'ecrire' | 'migrer', mesure?: Mesure, ref?: Ref | null): { code: number; texte: string };
 export function retardSurBranche(racine: string, ref: string): { code: number; texte: string } | null;

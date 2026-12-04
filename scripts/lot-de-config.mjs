@@ -1,4 +1,4 @@
-// La règle des lots « config: true » (L586), commune aux cliquets de scripts/qualite.mjs et de scripts/analyse.mjs (L801) : un seuil, une exclusion ou
+// La règle des lots « config: true », commune aux cliquets de scripts/qualite.mjs et de scripts/analyse.mjs : un seuil, une exclusion ou
 // l'identité d'un outil ne se change pas dans un lot jugé par eux ; seul un lot que le plan du départ déclare `config: true` le peut, et il ne touche alors
 // que les configs. Chaque cliquet dit ce qu'il juge par un `jeu` (configChangee) ; la lecture du plan, des commits et des fichiers est ici, une seule fois.
 import { spawnSync } from 'node:child_process';
@@ -9,7 +9,7 @@ import { join } from 'node:path';
 // Les plans que cadence lit par défaut (un plan tenu par un autre outil, `plan:` de cadence.yaml, n'est pas cherché : le lot n'y est pas de config).
 const PLANS = ['.cadence/raf.yaml', 'docs/plan/raf.yaml'];
 
-/** Vrai si le départ a un plan natif (l'un de PLANS) : sans lui aucun lot ne peut être `config: true`, et scripts/analyse.mjs ouvre sa voie déclarée (L801 r3, M3). */
+/** Vrai si le départ a un plan natif (l'un de PLANS) : sans lui aucun lot ne peut être `config: true`, et scripts/analyse.mjs ouvre sa voie déclarée. */
 export const planNatif = (config) => PLANS.some((f) => config(f) !== null);
 
 /**
@@ -31,10 +31,10 @@ export function lotsDeConfig(config) {
 }
 
 // Ce qu'un lot de config peut toucher : les configs comparées (`jeu.estConfig`, qui dit aussi la base de son cliquet), leurs tests, et ce que tout lot touche
-// (plan, CHANGELOG, docs) ; dans changelog.d/, SON fragment seulement (L679, L770) : changelog.d/<id>.md, ou changelog.d/<id en « __ »>.md pour un id à « / »
+// (plan, CHANGELOG, docs) ; dans changelog.d/, SON fragment seulement : changelog.d/<id>.md, ou changelog.d/<id en « __ »>.md pour un id à « / »
 const estTest = (f) => /^tests?\//.test(f) || /\.(test|spec)\.[cm]?[jt]sx?$/.test(f);
 const estComptabilite = (f) => f === 'CHANGELOG.md' || f.startsWith('.cadence/') || f.startsWith('docs/');
-// Monter un outil est un lot de config (L1001) : son package.json et son package-lock.json bougent avec lui, à la racine comme dans un sous-dossier (v2/).
+// Monter un outil est un lot de config : son package.json et son package-lock.json bougent avec lui, à la racine comme dans un sous-dossier (v2/).
 // Un lot de code reste jugé par le jeu de chaque cliquet (package.json#scripts… pour scripts/qualite.mjs) : cette exemption ne vaut que pour un lot de config.
 const estPaquet = (f) => /(^|\/)package(-lock)?\.json$/.test(f);
 const fragmentDe = (ids, f) => ids.some((id) => f === `changelog.d/${id}.md` || f === `changelog.d/${id.split('/').join('__')}.md`);
@@ -51,7 +51,7 @@ const lotsCites = (c) => /^[^(:]*\(([^)]+)\)/.exec(c.sujet)?.[1].split(',').map(
 const estDeConfig = (c, ref) => lotsCites(c).length > 0 && lotsCites(c).every((id) => (c.lotsConfig ?? ref.lotsConfig)?.has(id));
 
 /**
- * L1051 : les lots `config: true` que voit chaque commit de l'intervalle (`c.lotsConfig`), du plus ancien au plus récent. Le premier voit le plan du départ ;
+ * Les lots `config: true` que voit chaque commit de l'intervalle (`c.lotsConfig`), du plus ancien au plus récent. Le premier voit le plan du départ ;
  * un commit qui ne cite aucun lot (`plan: …`, celui du lead) et touche un plan fait voir aux suivants le plan de SON arbre (`planA(sha, fichier)`). Un commit
  * qui cite un lot ne change rien à ce qu'il voit : un lot ne se déclare toujours pas exempté. À la porte d'un lot, l'intervalle ne porte que ses commits et
  * chacun voit le plan du départ ; à la CI, qui juge une plage poussée où le lead déclare puis intègre un lot de config, chaque commit est jugé avec le plan
@@ -66,7 +66,7 @@ export function declarationsEnChemin(commits, depart, planA) {
   return commits;
 }
 
-// Les fichiers qui diffèrent réellement du départ (L826) : `ref.touches()` (git diff du départ à l'arbre, et fichiers neufs non ignorés). Un fichier qu'un
+// Les fichiers qui diffèrent réellement du départ : `ref.touches()` (git diff du départ à l'arbre, et fichiers neufs non ignorés). Un fichier qu'un
 // commit a changé puis qu'un autre a ramené à son état de départ n'y est pas : un lot se juge à ce qu'il laisse, pas à son chemin.
 // Lu à la demande, une seule fois : rien n'est lancé (git diff, ls-files) quand aucun commit n'a besoin d'être pesé.
 function diffNet(ref) {
@@ -77,7 +77,7 @@ function diffNet(ref) {
   };
 }
 
-// L1051 : ce que le lot d'un commit laisse dans un fichier, quand la plage porte aussi d'autres lots (la CI juge une plage poussée, pas un lot) : le diff net
+// Ce que le lot d'un commit laisse dans un fichier, quand la plage porte aussi d'autres lots (la CI juge une plage poussée, pas un lot) : le diff net
 // de la plage y garde un fichier que le lot a changé puis rendu tel quel, si un autre lot l'a changé ailleurs dans la plage. Le lot le laisse quand son
 // contenu d'avant le premier commit du lot qui le touche diffère de celui de son dernier (`ref.contenuA`). Seul dans la plage (sa porte), le diff net suffit.
 function laisseParSonLot(c, commits, ref) {
@@ -105,14 +105,14 @@ function deLotsDeConfig(libelle, commits, ref) {
  */
 export function configChangee(racine, ref, jeu) {
   if (!ref?.config || !jeu.actif) return null;
-  // un lot déclaré de config au plan (L586) peut changer les configs, à condition de ne rien toucher d'autre ; les autres mesures le jugent toujours
+  // un lot déclaré de config au plan peut changer les configs, à condition de ne rien toucher d'autre ; les autres mesures le jugent toujours
   if (ref.lotConfig) {
     const hors = (ref.touches?.() ?? []).filter(horsConfig([ref.lotConfig], jeu.estConfig));
     return hors.length ? { code: 1, texte: `${hors.join(', ')} : un lot déclaré « config: true » au plan ne touche que les fichiers de config et leurs tests (le reste est du code : un autre lot).` } : null;
   }
   const commits = ref.commits?.() ?? [];
   const changees = jeu.changees().filter((libelle) => !deLotsDeConfig(libelle, commits, ref));
-  // jugé sur le diff NET depuis le départ (L826) : un fichier hors config qu'un commit de correction a ramené à son état de départ ne compte plus
+  // jugé sur le diff NET depuis le départ : un fichier hors config qu'un commit de correction a ramené à son état de départ ne compte plus
   const net = diffNet(ref);
   const hors = commits.filter((c) => estDeConfig(c, ref)).flatMap((c) => c.fichiers.filter(horsConfig(lotsCites(c), jeu.estConfig)).filter(net).filter(laisseParSonLot(c, commits, ref)));
   if (hors.length) return { code: 1, texte: `${[...new Set(hors)].join(', ')} : un lot déclaré « config: true » au plan ne touche que les fichiers de config et leurs tests (le reste est du code : un autre lot).` };
@@ -124,9 +124,10 @@ export function configChangee(racine, ref, jeu) {
 export const fichiersDifferents = (racine, ref, fichiers) => differences(fichiers.map((f) => [f, ref.config(f), lireSiPresent(racine, f)]));
 
 /**
- * Le lot de config qui peut faire monter la base (L824), null sinon : sur sa branche, le lot que le plan du départ déclare `config: true` (`ref.lotConfig`) ;
+ * Le lot de config qui peut faire monter la base, null sinon : sur sa branche, le lot que le plan du départ déclare `config: true` (`ref.lotConfig`) ;
  * sans nom de lot (porte d'un run, porte d'intégration), quand CHAQUE commit depuis le départ, hors ceux qui ne touchent que le plan (`.cadence/`) et ceux
- * dont aucun fichier ne diffère plus du départ (L826 : défaits par un retour arrière), ne cite que des lots `config: true` et que rien d'autre que la base (`baseline`) n'est hors commit. Un commit de code dans l'intervalle ferme la voie : la mesure du sommet
+ * dont aucun fichier ne diffère plus du départ (défaits par un retour arrière), ne cite que des lots `config: true` et que rien d'autre que la base
+ * (`baseline`) n'est hors commit. Un commit de code dans l'intervalle ferme la voie : la mesure du sommet
  * porterait son code, et la base « exacte » le figerait. Un commit sans fichier listé (une fusion, que `git log --name-only` ne détaille pas, ou un commit vide)
  * la ferme aussi : sa résolution peut porter du code que personne ne voit.
  */
@@ -135,7 +136,7 @@ export function lotDeConfigQuiMonte(ref, baseline) {
   if (ref.lotConfig) return ref.lotConfig;
   const tous = ref.commits?.() ?? [];
   if (tous.some((c) => !c.fichiers.length)) return null;
-  // un commit qui ne cite pas un lot de config ne ferme la voie que s'il laisse une trace dans le diff NET (L826) : un commit de code entièrement défait
+  // un commit qui ne cite pas un lot de config ne ferme la voie que s'il laisse une trace dans le diff NET : un commit de code entièrement défait
   // par un retour arrière ne porte plus rien au sommet mesuré
   const net = diffNet(ref);
   const pese = (c) => estDeConfig(c, ref) || c.fichiers.some(net);
@@ -146,11 +147,11 @@ export function lotDeConfigQuiMonte(ref, baseline) {
 }
 
 /**
- * L1051 : ce que les lots de config d'une plage mêlée (la CI juge une plage poussée, lots de code compris) ont monté dans la base `baseline`. Chaque suite
+ * Ce que les lots de config d'une plage mêlée (la CI juge une plage poussée, lots de code compris) ont monté dans la base `baseline`. Chaque suite
  * de commits consécutifs de lots `config: true` (hors commits de plan) est un passage : sa hausse, clé par clé, est la base de son dernier commit moins celle
  * d'avant son premier. Rend `{ depart, avant, ecarts }` : la base du départ créditée de ces hausses, les commits d'avant chaque passage (un fichier qui y
  * était « existait » pour la hausse que le passage lui donne), et les clés créditées dont la base n'est pas la mesure EXACTE de l'arbre au sommet du passage
- * (r2, règle L824 de la porte du lot : la CI la rejoue, `ref.mesureA` mesure l'arbre de ce commit ; une hausse écrite à la main sans code ne passe plus).
+ * (même règle qu'à la porte du lot : la CI la rejoue, `ref.mesureA` mesure l'arbre de ce commit ; une hausse écrite à la main sans code ne passe plus).
  * Sans `ref.mesureA`, ou si la mesure échoue, l'erreur remonte (code 2) : une hausse jamais vérifiée n'est jamais créditée. Null quand rien ne monte ainsi,
  * ou quand la plage n'est pas mêlée (lotDeConfigQuiMonte la juge).
  */
@@ -200,7 +201,7 @@ export const ecartsALaMesure = (base, mesure) => [...new Set([...Object.keys(bas
   .filter((cle) => base[cle] !== mesure[cle]).map((cle) => ({ cle, avant: base[cle] ?? 'absente', apres: mesure[cle] ?? 'absente' }));
 
 /**
- * La mesure de l'arbre du commit `commit` (L1051 r2) : un worktree jetable détaché sur ce commit, les outils de `racine` (son node_modules, lien symbolique),
+ * La mesure de l'arbre du commit `commit` : un worktree jetable détaché sur ce commit, les outils de `racine` (son node_modules, lien symbolique),
  * puis `mesurer` (celle de scripts/qualite.mjs, passée par lireRef). Les outils sont ceux du sommet jugé, pas ceux du commit : une montée d'outil plus loin dans la plage peut faire différer la mesure (docs/qualite.md).
  */
 export function mesurerAuCommit(racine, commit, mesurer) {

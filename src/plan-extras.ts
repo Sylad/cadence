@@ -1,7 +1,7 @@
 import { PLACE_KEY } from './archive.js';
 import { FIELDS, RafError, type Lot } from './plan.js';
 
-/** Un champ d'extension déclaré (`plan.extras`, L464) : valeurs permises, et valeur d'un lot qui n'en porte pas. Sans règle, tout texte non vide est permis. */
+/** Un champ d'extension déclaré (`plan.extras`) : valeurs permises, et valeur d'un lot qui n'en porte pas. Sans règle, tout texte non vide est permis. */
 export interface ExtraDecl {
   enum?: string[];
   default?: string;
@@ -11,7 +11,7 @@ export type ExtraDecls = Record<string, ExtraDecl>;
 
 const EXTRA_KEYS = ['enum', 'default'];
 const EXTRA_NAME = /^[a-z][a-z0-9_]*$/;
-/** Les clés que raf lit ou écrit sur un lot (`place` : le rang d'un lot archivé sous `plan.idPattern`, L536) : un champ d'extension ne peut pas en prendre le nom. */
+/** Les clés que raf lit ou écrit sur un lot (`place` : le rang d'un lot archivé sous `plan.idPattern`) : un champ d'extension ne peut pas en prendre le nom. */
 const LOT_KEYS = ['apres', 'tasks', 'uses', 'planned', 'local', 'ux', 'review', 'docs_ok', 'extras', 'problems', 'state', 'state_before', 'delivered', PLACE_KEY];
 
 const nonEmptyText = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
@@ -38,7 +38,7 @@ function readDecl(name: string, decl: unknown): ExtraDecl | string {
 }
 
 /**
- * Clé `plan.extras` de cadence.yaml (L464) lue en `{ extras }` (`{}` quand la clé manque). Refuse, en nommant la clé : une forme fausse, un nom invalide ou pris
+ * Clé `plan.extras` de cadence.yaml lue en `{ extras }` (`{}` quand la clé manque). Refuse, en nommant la clé : une forme fausse, un nom invalide ou pris
  * par un champ de raf, un plan tenu par un autre outil (`foreign` : lecture seule, raf n'y écrit aucun champ).
  */
 export function readExtras(v: unknown, foreign: boolean, bad: (what: string) => Error): { extras?: ExtraDecls } {
@@ -112,7 +112,7 @@ export function parseSet(sets: string[] | undefined): Record<string, string> | u
   return out;
 }
 
-/** `plan.requirePlanned` de cadence.yaml (L466) : un booléen, jamais avec un plan tenu par un autre outil (`foreign` : lecture seule). */
+/** `plan.requirePlanned` de cadence.yaml : un booléen, jamais avec un plan tenu par un autre outil (`foreign` : lecture seule). */
 export function readRequirePlanned(raw: unknown, foreign: boolean, bad: (what: string) => Error): { requirePlanned?: boolean } {
   if (raw == null) return {};
   if (typeof raw !== 'boolean') throw bad('requirePlanned doit être true ou false');

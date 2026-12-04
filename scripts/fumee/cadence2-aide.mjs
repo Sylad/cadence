@@ -1,4 +1,4 @@
-// Fumée de cadence release (L696) : l'aide de cadence2 depuis le paquet installé. cadence2 n'y est pas un bin (le banc se lie
+// Fumée de cadence release : l'aide de cadence2 depuis le paquet installé. cadence2 n'y est pas un bin (le banc se lie
 // depuis le checkout, docs/v2/banc.md) : on charge son point d'entrée publié, v2/dist/cli.js, celui que `cadence run` importe aussi.
 const paquet = process.env.CADENCE_FUMEE_PAQUET;
 if (!paquet) throw new Error('CADENCE_FUMEE_PAQUET absent : ce script se lance depuis cadence release');

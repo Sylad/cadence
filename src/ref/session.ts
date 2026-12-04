@@ -30,8 +30,8 @@ type ResultatSession = { kind: 'ok'; structured: unknown; tokens: number; sessio
  * Un échec est une `RafError` (code 2), un quota un résultat.
  */
 /**
- * Réglages d'une session de `ref` : revue en effort high, mode auto, 45 min. L855 : `effort`, `permissionMode` et `timeouts`
- * ne sont plus des clés de la porte (inconnues, ignorées) ; `ref` garde ces valeurs.
+ * Réglages d'une session de `ref` : revue en effort high, mode auto, 45 min. `effort`, `permissionMode` et `timeouts`
+ * ne sont pas des clés de la porte (inconnues, ignorées) ; `ref` garde ces valeurs.
  */
 const REF_EFFORT = 'high', REF_PERMISSION_MODE = 'auto', REF_TIMEOUT_MS = 45 * 60_000;
 

@@ -1,8 +1,7 @@
-// L755 (D-26) : un lot qui touche un skill, un agent ou leur doc rejoue les cas d'éval du plugin qui les concernent avant d'être clos,
-// pas seulement à la publication. Le 16-11, L744 avait passé deux revues et n'a été vu rouge par l'éval (livrer-sh-sans-bloc)
-// qu'à la publication de 2.0.12, 7 h plus tard. La clé `evals` de cadence.yaml dit quels cas couvrent quels fichiers ;
-// `cadence eval <lot>` rejoue les cas que touche le lot et note leur verdict par sha ; `raf done` refuse le lot tant qu'un de
-// ces cas n'a pas de verdict vert pour le contenu actuel de ses fichiers.
+// Un lot qui touche un skill, un agent ou leur doc rejoue les cas d'éval du plugin qui les concernent avant d'être clos, pas seulement à la publication : sinon
+// un lot passe ses revues et l'éval ne le voit rouge qu'à la publication, des heures plus tard. La clé `evals` de cadence.yaml dit quels cas couvrent quels
+// fichiers ; `cadence eval <lot>` rejoue les cas que touche le lot et note leur verdict par sha ; `raf done` refuse le lot tant qu'un de ces cas n'a pas de
+// verdict vert pour le contenu actuel de ses fichiers.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -134,7 +133,7 @@ export function evalRefusal(root: string, entries: EvalEntry[], lotId: string, f
   return `${lotId} : touche ${touched.slice(0, 3).join(', ')}${touched.length > 3 ? ` (+${touched.length - 3})` : ''}, que couvrent des cas d'éval du plugin (clé evals de cadence.yaml) sans verdict vert pour leur contenu actuel : ${gaps.map((g) => `${g.case} (${g.why})`).join(', ')} — cadence eval ${lotId} les rejoue (facturé, ~0,40 $ et ~1 min par cas), puis relancer raf done`;
 }
 
-/** L'enveloppe de rejeu de l'éval (L740), quand le dépôt l'a. */
+/** L'enveloppe de rejeu de l'éval, quand le dépôt l'a. */
 const EVAL_REPLAY = 'scripts/eval-plugin.mjs';
 
 /**
@@ -150,7 +149,7 @@ export function evalCommand(root: string, name: string, outDir: string): string[
   return existsSync(join(root, EVAL_REPLAY)) ? ['node', EVAL_REPLAY, ...npm] : npm;
 }
 
-/** Le score « with » du cas dans un dossier de résultats : celui du rejeu (rejeu.json, L740) s'il a eu lieu, sinon celui du premier passage. */
+/** Le score « with » du cas dans un dossier de résultats : celui du rejeu (rejeu.json) s'il a eu lieu, sinon celui du premier passage. */
 function scoreIn(dir: string, name: string): number | null {
   const read = (f: string): unknown => (existsSync(join(dir, f)) ? JSON.parse(readFileSync(join(dir, f), 'utf8')) : null);
   try {

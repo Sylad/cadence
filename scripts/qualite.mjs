@@ -1,4 +1,4 @@
-// Garde-fous de qualité du code (L462) : mesure (ESLint + typescript-eslint + sonarjs, knip, jscpd) et cliquet.
+// Garde-fous de qualité du code : mesure (ESLint + typescript-eslint + sonarjs, knip, jscpd) et cliquet.
 // Le cliquet compare la mesure à qualite-baseline.json : l'existant passe, rien ne peut empirer, ce qui baisse se fige.
 // Lancé par `npm run qualite` (porte.build et CI) ; la recette est dans docs/qualite.md.
 import { spawnSync } from 'node:child_process';
@@ -315,14 +315,15 @@ export function lireRef(racine, ref, { plage = false } = {}) {
     ...git('ls-files', '-z', '--others', '--exclude-standard').stdout.split('\0').filter(Boolean).filter(nonSymbolique),
   ])];
   // les commits du lot depuis son départ, avec les fichiers de chacun : la porte d'intégration n'a pas de branche de lot, elle juge la config à ses commits
-  // `plage` (CI, L1051) : chacun avec les lots `config: true` du plan qu'il voit (declarationsEnChemin), ceux du départ ou ceux qu'un commit de plan d'avant lui a déclarés
+  // `plage` (CI) : chacun avec les lots `config: true` du plan qu'il voit (declarationsEnChemin),
+  // ceux du départ ou ceux qu'un commit de plan d'avant lui a déclarés
   const contenuA = (commit, chemin) => { const r = git('show', `${commit}:${chemin}`); return r.status === 0 ? r.stdout : null; };
   const annoter = (liste) => (plage ? declarationsEnChemin(liste, lots, contenuA) : liste);
   const commits = () => annoter(git('log', '--topo-order', '--no-renames', '--name-only', '--format=%x01%H %s', '-z', `${sha}..HEAD`).stdout.split('\x01').slice(1).map((b) => {
     const [tete, ...fichiers] = b.split(/\n|\0/);
     return { sha: tete.slice(0, tete.indexOf(' ')), sujet: tete.slice(tete.indexOf(' ') + 1), fichiers: fichiers.filter(Boolean) };
   }));
-  // ce qui n'est pas commité (modifié depuis HEAD, ou neuf et non ignoré, hors liens symboliques) : un lot de config ne monte la base que sur un sommet commité (L824)
+  // ce qui n'est pas commité (modifié depuis HEAD, ou neuf et non ignoré, hors liens symboliques) : un lot de config ne monte la base que sur un sommet commité
   const nonCommites = () => [...new Set([
     ...git('diff', '--name-only', '--no-renames', '-z', 'HEAD').stdout.split('\0').filter(Boolean),
     ...git('ls-files', '-z', '--others', '--exclude-standard').stdout.split('\0').filter(Boolean).filter(nonSymbolique),
@@ -413,7 +414,7 @@ const lireLocal = (racine, chemin) => { const f = join(racine, chemin); return e
 const lienDe = (racine, ref) => (ref?.base && ref.contenu ? creerLien(ref.base, { depart: ref.contenu, courant: (c) => lireLocal(racine, c), neuf: (c) => lireLocal(racine, c) }) : () => null);
 
 /**
- * Refus (code 1) quand `ref` est `origin/<b>` et que la branche locale `<b>` a des commits que `origin/<b>` n'a pas (L645) : le départ du lot vient de `<b>`,
+ * Refus (code 1) quand `ref` est `origin/<b>` et que la branche locale `<b>` a des commits que `origin/<b>` n'a pas : le départ du lot vient de `<b>`,
  * le merge-base avec un `origin/<b>` en retard est plus ancien, et le cliquet refuserait alors des configs et des mesures que le lot n'a pas touchées, après
  * six minutes de suite. Null sans branche locale du même nom (clone de la CI), sans la référence ou pour une autre forme de référence.
  */
@@ -428,18 +429,19 @@ export function retardSurBranche(racine, ref) {
 }
 
 /** La référence à laquelle un test compare le lot : `origin/main` (comme la CI) quand il est à jour, sinon `main`, le départ du lot (comme la porte).
- * L975 : aussi `main` quand `origin/main` n'existe pas (clone d'un paquet git dont le remote porte un autre nom, comme un banc détaché sur mini-blue). */
+ * Aussi `main` quand `origin/main` n'existe pas (clone d'un paquet git dont le remote porte un autre nom, comme un banc détaché sur mini-blue). */
 export const refDepartLot = (racine, branche = 'main') => {
   const existe = spawnSync('git', ['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branche}`], { cwd: racine, encoding: 'utf8' }).status === 0;
   return !existe || retardSurBranche(racine, `origin/${branche}`) ? branche : `origin/${branche}`;
 };
 
-/** La base du lot contre celle du départ : refus (code 1) si elle monte, null sinon. Une clé d'un fichier neuf qui ne mesure plus rien sort du jugement, les autres sont jugées à leur valeur (`baseJugee`). */
+/** La base du lot contre celle du départ : refus (code 1) si elle monte, null sinon. Une clé d'un fichier neuf qui ne mesure plus rien sort du jugement, les
+ * autres sont jugées à leur valeur (`baseJugee`). */
 function baseRemonte(racine, base, mesure, ref) {
   if (!ref?.base) return null;
-  // une plage mêlée (CI, L1051) : la base du départ créditée de ce que ses lots de config ont monté, un fichier d'avant leur passage « existait »
+  // une plage mêlée (CI) : la base du départ créditée de ce que ses lots de config ont monté, un fichier d'avant leur passage « existait »
   const hausses = haussesDeConfig(ref, BASELINE);
-  // r2 : une hausse créditée est la mesure exacte de l'arbre au sommet de son lot de config (L824), sinon elle n'est qu'écrite dans la base
+  // une hausse créditée est la mesure exacte de l'arbre au sommet de son lot de config, sinon elle n'est qu'écrite dans la base
   if (hausses?.ecarts.length) return { code: 1, texte: `${BASELINE} remonte par rapport à ${ref.nom} : un lot de config ne la relève qu'à la mesure EXACTE de son sommet (L824), mesurée ici dans l'arbre de ce commit ; ${hausses.ecarts.length} clé(s) créditée(s) en diffèrent (base → mesure) :\n${hausses.ecarts.map(ligne).join('\n')}` };
   const depuisConfig = (chemin) => hausses?.avant.some((c) => ref.contenuA(c, chemin) !== null) ?? false;
   const vus = new Map(); // un ls-tree par fichier, pas un par passage
@@ -448,7 +450,7 @@ function baseRemonte(racine, base, mesure, ref) {
   return !remonte.length ? null : { code: 1, texte: `${BASELINE} remonte par rapport à ${ref.nom} (elle ne peut que baisser : corriger le code, pas la base) :\n${remonte.map(ligne).join('\n')}` };
 }
 
-/** La hausse de la base d'un lot de config (L824) : acceptée (null) si la base est exactement la mesure du sommet, refusée (code 1) sinon, écarts nommés. */
+/** La hausse de la base d'un lot de config : acceptée (null) si la base est exactement la mesure du sommet, refusée (code 1) sinon, écarts nommés. */
 function hausseDeConfig(base, mesure, lot, ref) {
   const ecarts = ecartsALaMesure(base, mesure);
   if (!ecarts.length) return null;
@@ -456,7 +458,7 @@ function hausseDeConfig(base, mesure, lot, ref) {
 }
 
 /**
- * La base qui monte : refusée (baseRemonte), sauf pour un lot de config (L824) dont la base est exactement la mesure ; null si rien ne monte. Dans un lot de
+ * La base qui monte : refusée (baseRemonte), sauf pour un lot de config dont la base est exactement la mesure ; null si rien ne monte. Dans un lot de
  * config, `--ecrire` pose la mesure telle quelle (et rend son résultat) ; pour un autre lot il ne fait que baisser.
  */
 function jugerHausse(racine, mode, base, mesure, ref) {
@@ -479,9 +481,10 @@ export function remontees(depart, base, mesure, existe, lien) {
 }
 
 /**
- * La porte (`--contre`) : une clé d'un fichier neuf (absent du départ) au-dessus de sa mesure est refusée (L707). Gain non figé d'un morceau migré ou clé
- * fabriquée sous le total du départ, rien ne les distingue et rien n'est stocké (D1) ; une fois intégrée, elle deviendrait au lot suivant la clé d'un fichier
- * « qui existait » et le laisserait grossir jusqu'à elle. Un fichier neuf entre donc dans main à sa mesure : --ecrire ou --migrer la ramène, la base n'est pas coincée.
+ * La porte (`--contre`) : une clé d'un fichier neuf (absent du départ) au-dessus de sa mesure est refusée. Gain non figé d'un morceau migré ou clé
+ * fabriquée sous le total du départ, rien ne les distingue et rien n'est stocké (D1) ; une fois intégrée, elle deviendrait au lot suivant
+ * la clé d'un fichier « qui existait » et le laisserait grossir jusqu'à elle. Un fichier neuf entre donc dans main à sa mesure :
+ * --ecrire ou --migrer la ramène, la base n'est pas coincée.
  */
 export const neufsAuDessus = (base, mesure, existe) => Object.entries(base).filter(([k, n]) => !existe(cheminDeCle(k)) && n > (mesure[k] ?? 0)).map(([cle, avant]) => ({ cle, avant, apres: mesure[cle] ?? 0 }));
 const neufsNonFiges = (base, mesure, ref) => (ref?.base ? neufsAuDessus(base, mesure, existeAuDepart(ref)) : []);
@@ -546,7 +549,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const i = args.indexOf('--contre');
   const ref = i >= 0 ? args.splice(i, 2)[1] : null;
-  // --plage (L1051, la CI) : `--contre` est le départ d'une plage poussée où le lead déclare et intègre des lots, chacun passé par sa porte (docs/qualite.md)
+  // --plage (la CI) : `--contre` est le départ d'une plage poussée où le lead déclare et intègre des lots, chacun passé par sa porte (docs/qualite.md)
   const p = args.indexOf('--plage');
   const plage = p >= 0 && Boolean(args.splice(p, 1));
   const arg = args[0];

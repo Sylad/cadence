@@ -1,4 +1,4 @@
-// Le plan en JSON stable et le flux d'événements (L470, M8) : ce que lit un tableau de bord ou un miroir externe sans parcourir le YAML.
+// Le plan en JSON stable et le flux d'événements : ce que lit un tableau de bord ou un miroir externe sans parcourir le YAML.
 import { parse } from 'yaml';
 import { type Day } from './dates.js';
 import { blobs, type Commit, tryGit } from './git.js';

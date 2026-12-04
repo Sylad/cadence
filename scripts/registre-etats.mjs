@@ -1,13 +1,13 @@
-// L787 : une session de cadence run ne change jamais l'état d'une demande du registre (.cadence/demandes/D-<n>.json : livrée, vérifiée, abandonnée) —
-// c'est le geste du lead après la livraison (raf demande D-n etat livrée "preuve"). Vécu 3 fois le 19-11 : maritime D-7 et D-3, codex D-2 passées
-// « livrée » avant la revue, sans rien en ligne. À l'intégration (v2/src/registre.ts, registreAIntegrer), l'état changé est remis en un commit du run.
+// Une session de cadence run ne change jamais l'état d'une demande du registre (.cadence/demandes/D-<n>.json : livrée, vérifiée, abandonnée) —
+// c'est le geste du lead après la livraison (raf demande D-n etat livrée "preuve"). Sinon une session passe une demande « livrée » avant la revue,
+// sans rien en ligne. À l'intégration (v2/src/registre.ts, registreAIntegrer), l'état changé est remis en un commit du run.
 // JavaScript sans dépendance, comme scripts/verrou-git-orphelin.mjs : v2 l'importe hors de son rootDir (le budget de lignes de v2/src, R29, garde la colle seule).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const DOSSIER = '.cadence/demandes';
-/** Les champs d'état d'une entrée (`raf demande D-n etat …`, src/cli/demande-commands.ts) et sa preuve : la session n'en change aucun (revue L787, M1 :
+/** Les champs d'état d'une entrée (`raf demande D-n etat …`, src/cli/demande-commands.ts) et sa preuve : la session n'en change aucun :
  *  une demande livrée repassée « ouverte », preuve vidée ou réécrite, revient avec son état et sa preuve d'avant). */
 const CHAMPS_ETAT = ['etat', 'raison', 'abandon', 'etat_avant_abandon', 'preuve'];
 
@@ -32,7 +32,7 @@ function garderPreuve(apres, vieux, run) {
   if (neuve) precision(apres, `preuve écrite par la session (cadence run ${run}), état non changé (L787) : ${neuve}`);
 }
 
-/** Revue L787 (m1) : le texte d'origine ne se réécrit jamais ; celui de la session va en précision datée, l'origine est remise. */
+/** Le texte d'origine ne se réécrit jamais ; celui de la session va en précision datée, l'origine est remise. */
 function garderTexte(apres, vieux, run) {
   if (typeof vieux.texte !== 'string' || apres.texte === vieux.texte) return false;
   if (typeof apres.texte === 'string' && apres.texte) precision(apres, `texte réécrit par la session (cadence run ${run}), texte d'origine remis (L787) : ${apres.texte}`);
@@ -41,8 +41,8 @@ function garderTexte(apres, vieux, run) {
 }
 
 /**
- * Remet l'entrée `f` telle qu'elle était à `depuis` : état, preuve et texte d'origine ; supprimée ou illisible, la version de `depuis` (revue L787, m2 et
- * m3). Une entrée neuve se compare à l'entrée du run (« ouverte », preuve vide, le texte de la demande si `runs` porte ce run). Rend « D-n livrée →
+ * Remet l'entrée `f` telle qu'elle était à `depuis` : état, preuve et texte d'origine ; supprimée ou illisible, la version de `depuis`.
+ * Une entrée neuve se compare à l'entrée du run (« ouverte », preuve vide, le texte de la demande si `runs` porte ce run). Rend « D-n livrée →
  * ouverte » (« preuve remise », « texte d'origine remis », « supprimée → restaurée », « illisible → version de base remise »), ou null si rien n'est à remettre.
  */
 function remettreUne(wt, f, statut, depuis, e) {
@@ -50,13 +50,13 @@ function remettreUne(wt, f, statut, depuis, e) {
   const id = f.replace(/^.*\/(D-\d+)\.json$/, '$1');
   const apres = statut === 'D' ? null : lireJson(readFileSync(join(wt, f), 'utf8'));
   if (!apres && avant.status === 0) return restaurer(wt, f, avant.stdout, statut === 'D' ? `${id} supprimée → restaurée` : `${id} illisible → version de base remise`);
-  // revue L787-r2 (n2) : l'entrée neuve du run, sans version de base, est réécrite depuis la demande que le run garde dans son état
+  // l'entrée neuve du run, sans version de base, est réécrite depuis la demande que le run garde dans son état
   if (!apres) return statut !== 'D' && id === idDuRun(wt, e) ? restaurer(wt, f, `${JSON.stringify(inscrite(id, e), null, 1)}\n`, `${id} illisible → réécrite depuis la demande du run`) : null;
   const vieux = avant.status === 0 ? lireJson(avant.stdout) : entreeDuRun(apres, e);
   const dits = vieux ? [...remettreEtat(apres, vieux, e.id), ...(garderTexte(apres, vieux, e.id) ? ['texte d\'origine remis'] : [])] : [];
   if (!dits.length) return null;
   writeFileSync(join(wt, f), `${JSON.stringify(apres, null, 1)}\n`);
-  return `${id} ${dits.join(' et ')}`; // revue L787-r2 (n1) : le fichier touché, pas l'id qu'il porte
+  return `${id} ${dits.join(' et ')}`; // le fichier touché, pas l'id qu'il porte
 }
 
 /** L'id de l'entrée inscrite par --demande-humaine : celui qui suivait le plus grand de la base du run (src/registre.ts, preparerRegistre), null sinon. */
@@ -69,7 +69,7 @@ function idDuRun(wt, e) {
 /** L'entrée telle que preparerRegistre l'a écrite pour ce run. */
 const inscrite = (id, e) => ({ id, texte: e.demande, date: (e.debut ?? new Date().toISOString()).slice(0, 10), etat: 'ouverte', preuve: '', lots: e.lot ? [e.lot] : [], runs: [e.id] });
 
-/** Revue L787-r2 (n1) : une entrée neuve qui porte l'id d'une autre entrée présente (D-1 copiée en D-9 puis supprimée, D-1 restaurée) est une copie :
+/** Une entrée neuve qui porte l'id d'une autre entrée présente (D-1 copiée en D-9 puis supprimée, D-1 restaurée) est une copie :
  *  elle est retirée, et le rapport nomme son fichier. Rend l'id copié, ou null. */
 function copieDe(wt, f, statut) {
   if (statut !== 'A') return null;
@@ -79,7 +79,7 @@ function copieDe(wt, f, statut) {
   return j && typeof j.id === 'string' && j.id !== id && /^D-\d+$/.test(j.id) && existsSync(join(wt, DOSSIER, `${j.id}.json`)) ? j.id : null;
 }
 
-/** Revue L787 (m2, m3) : une entrée supprimée ou illisible revient telle que la base l'a commitée. */
+/** Une entrée supprimée ou illisible revient telle que la base l'a commitée. */
 function restaurer(wt, f, base, dit) {
   mkdirSync(join(wt, DOSSIER), { recursive: true });
   writeFileSync(join(wt, f), base);
@@ -115,7 +115,7 @@ function remettreEtat(apres, vieux, run) {
  */
 export function remettreEtats(e, depuis, out) {
   if (!e.registre) return null;
-  // --no-renames : une entrée renommée se lit supprimée (restaurée) et ajoutée ; D : une entrée supprimée par la session est restaurée (revue L787, m3)
+  // --no-renames : une entrée renommée se lit supprimée (restaurée) et ajoutée ; D : une entrée supprimée par la session est restaurée
   const changes = execFileSync('git', ['diff', '--name-status', '--no-renames', '--diff-filter=AMD', depuis, 'HEAD', '--', DOSSIER], { cwd: e.worktree, encoding: 'utf8' })
     .trim().split('\n').map((l) => l.split('\t')).filter(([, f]) => /\/D-\d+\.json$/.test(f ?? ''));
   // les copies se jugent après les autres : l'entrée qu'elles copient est alors restaurée

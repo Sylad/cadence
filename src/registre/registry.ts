@@ -6,8 +6,8 @@ import { escapeRe } from '../plan-ids.js';
 import { holderAlive } from '../porte/lock.js';
 
 /**
- * Le registre commun à tous les dossiers de l'utilisateur : les sessions lancées à la main par le lead (`holds/<étiquette>.json`, L255) et
- * les runs de `cadence run` vivants (`runs/<id>.json`, L710). Les anciens `waves/` et `slots/` ne sont plus lus (L853).
+ * Le registre commun à tous les dossiers de l'utilisateur : les sessions lancées à la main par le lead (`holds/<étiquette>.json`) et
+ * les runs de `cadence run` vivants (`runs/<id>.json`). Les anciens `waves/` et `slots/` ne sont plus lus.
  * Les verrous de DÉPÔT restent dans le dépôt (`.git/cadence/`, REPO_LOCK de porte/lock.ts). Le dossier par défaut garde son nom d'avant 3.0.0 :
  * la bande cadence-hud le lit aussi (docs/config.md).
  */
@@ -16,8 +16,8 @@ export function cadenceHome(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 /**
- * Les créneaux que le lead peut encore donner à des sous-agents (L853) : le plafond `total` moins les sessions `outside`
- * (sessions du lead inscrites, `liveHolds`, et runs de `cadence run` vivants, `liveRuns`, L710), jamais négatif.
+ * Les créneaux que le lead peut encore donner à des sous-agents : le plafond `total` moins les sessions `outside`
+ * (sessions du lead inscrites, `liveHolds`, et runs de `cadence run` vivants, `liveRuns`), jamais négatif.
  * LA formule, dite en mots dans docs/concepts.md (« Slots and holds ») ; test/creneaux-libres-contrat-l598.test.ts la joue avec la bande du lead
  * (`freeSlots` de plugins/cadence-hud/hooks/format.ts) sur le même registre.
  */
@@ -98,7 +98,7 @@ export function liveHolds(home: string, now: Date): LeadHold[] {
 }
 
 /**
- * Les sessions du lead dont le TTL est échu à `now` (L278) et que personne n'a rendues : plus de créneau pris, mais la
+ * Les sessions du lead dont le TTL est échu à `now` et que personne n'a rendues : plus de créneau pris, mais la
  * session tourne peut-être encore. `lead tour` et la bande les signalent en ⚠ : le lead la
  * reprend (`lead hold`) ou l'arrête (`lead release`). Rien ne l'arrête ici.
  */
@@ -107,10 +107,10 @@ export function expiredHolds(home: string, now: Date): LeadHold[] {
 }
 
 /**
- * Un run de `cadence run` (v2/src/run/run.ts, L710) : une session claude. Le run s'inscrit dans `runs/<id>.json`
+ * Un run de `cadence run` (v2/src/run/run.ts) : une session claude. Le run s'inscrit dans `runs/<id>.json`
  * ({ id, repo, fichier }, `fichier` = son état) le temps de sa session, de sa porte et de son intégration, et s'en retire à la fin ;
  * v2 ne lit pas src/, il écrit lui-même ce format. Il compte quand son état est `en-cours` ET qu'un processus vivant tient son verrou
- * (`<run>.verrou`, pid et heure de démarrage) : le contrôle de l'état « interrompu » de `cadence run --liste` (L709).
+ * (`<run>.verrou`, pid et heure de démarrage) : le contrôle de l'état « interrompu » de `cadence run --liste`.
  */
 interface LiveRun {
   id: string;
@@ -162,19 +162,19 @@ export function liveRuns(home: string): LiveRun[] {
 const cites = (label: string, word: string) => new RegExp(`(^|[^A-Za-z0-9])${escapeRe(word)}($|[^A-Za-z0-9])`).test(label);
 
 /**
- * Le run vivant que l'étiquette d'un `lead hold` nomme (son id ou son lot), sinon undefined. Un run se compte seul depuis L710 :
- * le tenir aussi par `lead hold` le compterait deux fois (revue L710 : 1 run + hold run-L710 → « 1 sur 3 » au lieu de 2).
+ * Le run vivant que l'étiquette d'un `lead hold` nomme (son id ou son lot), sinon undefined. Un run se compte seul :
+ * le tenir aussi par `lead hold` le compterait deux fois (1 run + un hold qui le nomme → « 1 sur 3 » au lieu de 2).
  */
 export function runNamedBy(label: string, runs: LiveRun[]): LiveRun | undefined {
   return runs.find((r) => cites(label, r.id) || (r.lot !== undefined && cites(label, r.lot)));
 }
 
-/** Les sessions qui prennent un créneau : sessions du lead inscrites et runs vivants de `cadence run` (L710). Le `outside` de `freeSlots`. */
+/** Les sessions qui prennent un créneau : sessions du lead inscrites et runs vivants de `cadence run`. Le `outside` de `freeSlots`. */
 export const outsideSessions = (home: string, now: Date): number => liveHolds(home, now).length + liveRuns(home).length;
 
 /**
  * Ce qu'une session déjà vécue laisse derrière elle quand son lancement suivant (relance de mise en forme, relance après coupure)
- * est abandonné à l'attente d'un créneau : la sortie de cette session, ses jetons, son identifiant (L332).
+ * est abandonné à l'attente d'un créneau : la sortie de cette session, ses jetons, son identifiant.
  */
 interface SlotAbandonedAfter {
   /** Session coupée (code 143, sortie vide) dont la relance en session neuve n'a pas eu lieu. */
@@ -183,7 +183,7 @@ interface SlotAbandonedAfter {
   formatting?: { stdout: string; stderr: string; tokens?: Tokens; sessionId?: string };
 }
 
-/** L'attente d'un créneau a été interrompue par `abandon` (L332) : aucun créneau n'a été pris, la session ne part pas. */
+/** L'attente d'un créneau a été interrompue par `abandon` : aucun créneau n'a été pris, la session ne part pas. */
 export class SlotAbandoned extends Error {
   /** Renseigné par `runSession` quand une session précédente de l'étape a déjà tourné : sa sortie et ses jetons ne se perdent pas. */
   after?: SlotAbandonedAfter;

@@ -1,13 +1,13 @@
 import { noterVerdict, verdictPour, type VerdictPorte } from '../scripts/verdicts-porte.mjs';
 
 /**
- * Le verdict de la porte du projet pour un sha (L426) : 0 vert, 1 rouge ; `at` : quand la porte l'a rendu (ISO). Lu et écrit par scripts/verdicts-porte.mjs,
- * le même code que la porte de `cadence run` (L786) : le hook pre-push lit ce que l'une ou l'autre a noté.
+ * Le verdict de la porte du projet pour un sha : 0 vert, 1 rouge ; `at` : quand la porte l'a rendu (ISO). Lu et écrit par scripts/verdicts-porte.mjs,
+ * le même code que la porte de `cadence run` : le hook pre-push lit ce que l'une ou l'autre a noté.
  */
 export type GateVerdict = VerdictPorte;
 
 /**
- * Note le verdict de `cadence verify --gate` pour `sha` (L426), dans l'état partagé du dépôt (`.git/cadence/gate-verdicts.json`, commun à tous les worktrees).
+ * Note le verdict de `cadence verify --gate` pour `sha`, dans l'état partagé du dépôt (`.git/cadence/gate-verdicts.json`, commun à tous les worktrees).
  * Le dernier verdict d'un sha remplace le précédent ; au-delà de 200 shas, les plus anciens partent. Écriture atomique (fichier voisin renommé).
  */
 export function recordVerdict(repo: string, sha: string, code: 0 | 1, at: Date): void {

@@ -1,14 +1,14 @@
-// L842 (D-33) : une commande de la porte d'un cadence run, et le rejeu seul de ses tests rouges avant toute correction. Vert seul, un test est « sensible à la
-// charge » : noté (journal, état, détail de fin), compté vert, sans passe de correction ; rouge seul, la correction se fait comme avant. La déduction du filtre,
+// Une commande de la porte d'un cadence run, et le rejeu seul de ses tests rouges avant toute correction. Vert seul, un test est « sensible
+// à la charge » : noté (journal, état, détail de fin), compté vert, sans passe de correction ; rouge seul, il est corrigé. La déduction du filtre,
 // le rejeu et sa preuve vivent dans scripts/rejeu-rouges.mjs ; la mesure (commits d'une correction, passes « porte rouge » sans commit de code) dans scripts/passes-porte-rouge.mjs.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { cleDuTexte } from '../../../scripts/cle-porte.mjs'; // L855 : porte: (ou son ancien nom orchestrate:)
+import { cleDuTexte } from '../../../scripts/cle-porte.mjs'; // porte: (ou son ancien nom orchestrate:)
 import { lignesARelire } from '../../../scripts/analyse.mjs';
 import { jouerRejeu, rejeuDeCommandeJouee, rejeuxDesTests, rejouerRouges } from '../../../scripts/rejeu-rouges.mjs';
-import { jouerSousPlafond, lignePlafondAtteint, plafondDuRun } from '../../../scripts/plafond-memoire.mjs'; // L1056 : la commande et son rejeu dans un scope systemd plafonné
-import { delaiSelonWorkers, ligneWorkers, workersDeLaMachine, type WorkersPorte } from '../../../scripts/workers-charge.mjs'; // L812 : les workers de la porte selon la charge
-export { lignesRepli, plafondDuRun, plafondMemoireDuDepot, sessionPlafonnee, type Sonde } from '../../../scripts/plafond-memoire.mjs'; // L1056 : pour run.ts, la session et le lancement sous run.memoryMax
+import { jouerSousPlafond, lignePlafondAtteint, plafondDuRun } from '../../../scripts/plafond-memoire.mjs'; // la commande et son rejeu dans un scope systemd plafonné
+import { delaiSelonWorkers, ligneWorkers, workersDeLaMachine, type WorkersPorte } from '../../../scripts/workers-charge.mjs'; // les workers de la porte selon la charge
+export { lignesRepli, plafondDuRun, plafondMemoireDuDepot, sessionPlafonnee, type Sonde } from '../../../scripts/plafond-memoire.mjs'; // pour run.ts, la session et le lancement sous run.memoryMax
 export { avecMesure } from '../../../scripts/passes-porte-rouge.mjs'; // les commits d'une correction, écrits à côté de la mesure qui les lit
 
 export interface Sensible { test: string; ms: number; commande: string } // un test rouge dans la suite de la porte, vert rejoué seul
@@ -18,13 +18,13 @@ export const ligneSensible = (x: Sensible) =>
   `test sensible à la charge : ${x.test} — rouge dans la suite, vert rejoué seul (${(x.ms / 1000).toFixed(1)} s) : compté vert, aucune correction pour lui (L842)`;
 export const lignesSensibles = (liste: Sensible[] = []) => liste.map(ligneSensible);
 
-/** Les rejeux des commandes de test, lus dans le cadence.yaml du worktree (celui du commit jugé, comme la porte, L764). */
+/** Les rejeux des commandes de test, lus dans le cadence.yaml du worktree (celui du commit jugé, comme la porte). */
 function rejeux(cwd: string) {
   try { return rejeuxDesTests(cleDuTexte(readFileSync(join(cwd, 'cadence.yaml'), 'utf8')).valeur, cwd); } catch { return new Map(); }
 }
 
 /** Les rouges d'une commande de test rejoués seuls ; `vert` : il n'en reste aucun ; `dit` : ce que la sortie rendue à la session ajoute.
- * L1056 (revue r2, M1) : chaque rejeu sous le plafond `memoire` de la commande ; un rejeu tué au plafond laisse la commande rouge, quels que soient les autres. */
+ * Chaque rejeu sous le plafond `memoire` de la commande ; un rejeu tué au plafond laisse la commande rouge, quels que soient les autres. */
 function rejeuSeul(e: Joueur, c: string, sortie: string, out: (l: string) => void, memoire: string | null): { vert: boolean; dit: string } {
   let auPlafond = false;
   const rejeu = rejeuDeCommandeJouee(rejeux(e.worktree), c), j = rejouerRouges(sortie, rejeu, (x) => {
@@ -50,15 +50,15 @@ function jouerCommande(c: string, e: Joueur, out: (l: string) => void, ms: numbe
   const memoire = plafondDuRun(e.worktree);
   const { r, plafond } = jouerSousPlafond(memoire, c, { cwd: e.worktree, env: { ...process.env, CADENCE_TEST_WORKERS: String(workers) }, encoding: 'utf8', timeout: ms, maxBuffer: 64 << 20 });
   const stdout = r.stdout ?? '', tout = `${stdout}${r.stderr ?? ''}`;
-  if (plafond) { out(`porte du run : ${lignePlafondAtteint(`« ${c} »`, memoire!)}`); return { ok: false, sortie: `$ ${c}\n${lignePlafondAtteint('la commande', memoire!)}\n${tout.slice(-4000)}`, stdout }; } // L1056 : jamais rejouée ; revue r2 : rouge même sortie en 0 (un lanceur qui survit au worker tué)
+  if (plafond) { out(`porte du run : ${lignePlafondAtteint(`« ${c} »`, memoire!)}`); return { ok: false, sortie: `$ ${c}\n${lignePlafondAtteint('la commande', memoire!)}\n${tout.slice(-4000)}`, stdout }; } // jamais rejouée ; rouge même sortie en 0 (un lanceur qui survit au worker tué)
   if (r.status === 0) return { ok: true, sortie: '', stdout };
   const seul = r.status === null ? { vert: false, dit: '' } : rejeuSeul(e, c, tout, out, memoire);
   return { ok: seul.vert, sortie: `$ ${c}\n${tout.slice(-4000)}${r.error ? `\n${r.error.message}` : ''}${seul.dit}`, stdout };
 }
 
-/** Les commandes de la porte jusqu'à la première rouge (`p`), chacune avec CADENCE_TEST_WORKERS selon la charge de la machine lue au départ (L812, `workers`, dit en une ligne)
- * et un délai `ms` (celui de la part pleine) allongé d'autant que les workers sont réduits, quatre fois au plus (L812/t1, `delaiSelonWorkers`) ; `dites` : ce que l'analyse d'une porte verte dit à relire (L801, scripts/analyse.mjs) ; `excuses` (revue
- * L842, B1) : pourquoi ne noter aucun verdict au sha — un rouge excusé ne vaut pas une suite verte, seule verify --gate en décide (le hook pre-push l'exigera). */
+/** Les commandes de la porte jusqu'à la première rouge (`p`), avec CADENCE_TEST_WORKERS selon la charge lue au départ (`workers`, dit en une ligne) et
+ * un délai `ms` (celui de la part pleine) allongé d'autant que les workers sont réduits, 4 fois au plus (`delaiSelonWorkers`) ; `dites` : ce que l'analyse
+ * d'une porte verte dit à relire (scripts/analyse.mjs) ; `excuses` : un rouge excusé ne vaut pas une suite verte, aucun verdict au sha (verify --gate). */
 export function jouerCommandes(cmds: string[], e: Joueur, out: (l: string) => void, ms: number, workers: WorkersPorte = workersDeLaMachine(process.env)): { p: { ok: boolean; sortie: string }; dites: string[]; excuses: string[] } {
   const dites: string[] = [], avant = e.sensibles_charge?.length ?? 0;
   const delai = delaiSelonWorkers(ms, workers);

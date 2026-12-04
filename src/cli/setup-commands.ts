@@ -1,4 +1,4 @@
-// Installer et déplacer : init, skills, migrate (L488, sorti de cli.ts).
+// Installer et déplacer : init, skills, migrate.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { gitRoot } from '../git.js';
@@ -54,7 +54,7 @@ export function cmdSkills(c: Ctx): number | Promise<number> {
   return 0;
 }
 
-/** L948 : migrate déplace le plan (L855 : et réécrit cadence.yaml) ; sur une branche tenue par un programme, ce déplacement ne se met pas en attente (il ne se joue pas à blanc). */
+/** migrate déplace le plan (et réécrit cadence.yaml) ; sur une branche tenue par un programme, il ne se met pas en attente (il ne se joue pas à blanc). */
 function refuseHeldBranch(root: string): void {
   let h;
   try {
@@ -66,7 +66,7 @@ function refuseHeldBranch(root: string): void {
 }
 
 /**
- * Déplacer le plan ne lit pas le plan : pas d'avertissement « ancien emplacement » (L284). L855 : `cadence migrate` (ou `raf migrate`) renomme aussi la clé
+ * Déplacer le plan ne lit pas le plan : pas d'avertissement « ancien emplacement ». `cadence migrate` (ou `raf migrate`) renomme aussi la clé
  * de la porte de cadence.yaml (nom d'avant 3.0.0) en `porte:` et retire les clés qu'elle ne lit plus ; un dépôt sans plan ne migre que cette clé.
  */
 export function cmdMigrate(c: EarlyCtx): number {
@@ -74,7 +74,7 @@ export function cmdMigrate(c: EarlyCtx): number {
   if (rest.length > 0) throw new RafError('usage : cadence migrate [--dry-run] [--strict]');
   const porte = porteMigration(root);
   const migration = porte && !hasPlan(root) ? null : planMigration(root);
-  // L999 : les tests du projet qui lisent encore la clé sous son ancien nom rougiraient après le renommage : nommés (avertissement), refus avec --strict.
+  // Les tests du projet qui lisent encore la clé sous son ancien nom rougiraient après le renommage : nommés (avertissement), refus avec --strict.
   const readers = porte ? porteReaders(root, candidates(root)) : [];
   const refusal = migrationRefusal(migration, readers, !!values.strict);
   // --dry-run décrit ce qui serait fait avant de refuser ; sans lui, un refus n'annonce rien de fait.

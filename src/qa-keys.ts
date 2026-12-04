@@ -33,7 +33,7 @@ function readQa(qa: unknown, file: string, workRoot?: string): string | undefine
 }
 
 /**
- * Clé `qa.worstData` (L534) : le paramètre ou le chemin qui charge le jeu de données « pires cas » du produit, rogné, recopié tel quel dans les briefs d'écran.
+ * Clé `qa.worstData` : le paramètre ou le chemin qui charge le jeu de données « pires cas » du produit, rogné, recopié tel quel dans les briefs d'écran.
  * Une valeur vide vaut absente ; un type faux ou une valeur sur plusieurs lignes est refusé (une seule ligne : pas de consigne multiple glissée dans le brief).
  * `qa` est déjà validé comme objet par `readQa`.
  */
@@ -44,7 +44,7 @@ function readWorstData(qa: unknown, file: string): string | undefined {
   return v.trim() || undefined;
 }
 
-/** Clé `qa:` de cadence.yaml en réglages du plan : `qa.expectations` et `qa.worstData` (L534), chacun absent quand il manque ou est vide. */
+/** Clé `qa:` de cadence.yaml en réglages du plan : `qa.expectations` et `qa.worstData`, chacun absent quand il manque ou est vide. */
 export function readQaSettings(qa: unknown, file: string, workRoot?: string): PlanSettings {
   const expectations = readQa(qa, file, workRoot);
   const worst = readWorstData(qa, file);

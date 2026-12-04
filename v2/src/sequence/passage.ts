@@ -30,10 +30,10 @@ export interface ResultatSequence { run: string; sequence: string; clones: Recor
   /** R36 : réglages utilisateur changés depuis le début du passage, recontrôlés avant les juges. R35 : nombre de sorties attendues déclarées. */ reglages_utilisateur?: string[]; sorties_attendues?: number }
 type Opt = { racine: string; id: string; ref: string; cand: string; juge: string; exec: Executeur; maintenant: Date; empreinte: string; home: string; out: (l: string) => void;
   repetition?: number; repetitions?: number; prep?: typeof preparer; pret?: (b: Record<string, DefBras>) => string | null; jscpd?: string[]; delaiMs?: number; garderClones?: boolean; tirage?: () => number; horloge?: () => Date;
-  /** L985 : lu après chaque répétition ; vrai, les répétitions restantes ne se jouent pas (le banc complet, dès que le run ne peut plus être vert). */ arreter?: () => boolean;
-  /** L987 : pré-vol du banc complet : seules les `prevol` premières étapes, sans juges, run `<run>-prevol`. */ prevol?: number }; // horloge : celle de la durée des bras, fixée par les tests (le « temps total » ne juge pas la charge de la machine)
+  /** Lu après chaque répétition ; vrai, les répétitions restantes ne se jouent pas (le banc complet, dès que le run ne peut plus être vert). */ arreter?: () => boolean;
+  /** Pré-vol du banc complet : seules les `prevol` premières étapes, sans juges, run `<run>-prevol`. */ prevol?: number }; // horloge : celle de la durée des bras, fixée par les tests (le « temps total » ne juge pas la charge de la machine)
 interface Ctx { o: Opt; s: Sequence; bras: Record<string, DefBras>; run: string; dir: string; debut: string; delai: number;
-  noms: string[]; clones: Record<string, string>; prec: Record<string, Statuts>; reglages: Record<string, string>; sessions?: Record<string, Releve> } // sessions : dernier relevé de la dernière session de chaque bras (L690, L703)
+  noms: string[]; clones: Record<string, string>; prec: Record<string, Statuts>; reglages: Record<string, string>; sessions?: Record<string, Releve> } // sessions : dernier relevé de la dernière session de chaque bras
 
 const REPO = join(import.meta.dirname, '..', '..', '..');
 const TITRE = /\b(?:it|test)(\.\w+)?\s*\(\s*(['"`])(.*?)\2/;
@@ -68,13 +68,13 @@ function bancEtape(s: Sequence, e: Etape, base: string): Banc {
   const dir = dirname(e.demande);
   return { id: s.id, dir, secrets: s.secrets, projet: s.projet, source: s.source, base, install: s.install, tests: s.tests,
     visible: s.visible, taille: e.taille, frais: false, reponses: existsSync(join(dir, 'reponses.md')), ...(e.texte === undefined ? {} : { demande_texte: e.texte }),
-    variables: { SEQUENCE: s.dir, RACINE: resolve(s.dir, '..', '..'), SOURCE: s.source } }; // L943 : reponses.md de l'étape
+    variables: { SEQUENCE: s.dir, RACINE: resolve(s.dir, '..', '..'), SOURCE: s.source } }; // reponses.md de l'étape
 }
 
 const mesureVide = (bras: string, banc: string, echec: string, t = new Date().toISOString()): Mesure =>
   ({ bras, banc, debut: t, fin: t, duree_s: 0, tokens: 0, cout_usd: 0, questions: 0, questions_texte: [], sessions: [], echec });
 
-/** Revue L756 : une répétition interrompue emporte les étapes déjà jouées (leurs mesures disent le modèle exact de chaque bras). */
+/** Une répétition interrompue emporte les étapes déjà jouées (leurs mesures disent le modèle exact de chaque bras). */
 export class RepetitionInterrompue extends Error {
   readonly etapes: Record<string, MesureEtape[]>; // champ déclaré : les processus enfants chargent v2 en effaçant les types, sans propriété de paramètre
   constructor(cause: unknown, etapes: Record<string, MesureEtape[]>) { super(cause instanceof Error ? cause.message : String(cause)); this.etapes = etapes; }
@@ -92,7 +92,7 @@ export function passageSequences(o: Opt, n: number, apres?: (r: ResultatSequence
   try {
     const s = chargerSequence(o.racine, o.id);
     const rs: ResultatSequence[] = [];
-    for (let k = 1; k <= n && !(k > 1 && o.arreter?.()); k++) repetition({ o, k, n, bras, s, rs }, apres, echec); // L985 : `arreter`, lu après chaque répétition
+    for (let k = 1; k <= n && !(k > 1 && o.arreter?.()); k++) repetition({ o, k, n, bras, s, rs }, apres, echec); // `arreter`, lu après chaque répétition
     return rs;
   } finally {
     try { rmSync(join(o.racine, 'en-cours.json'), { force: true }); } finally { liberer(); }
@@ -163,7 +163,7 @@ function empreintes(x: Ctx, c: string): Map<string, string> {
 }
 
 /** Lignes des transcripts de l'étape (sessions du bras, sous-agents, reprises, ou fichiers neufs ou changés pendant l'étape), triées par horodatage.
- * Un fichier qui existait avant l'étape (session reprise par un bras « suite », L690) ne donne que ses lignes horodatées depuis `debut` :
+ * Un fichier qui existait avant l'étape (session reprise par un bras « suite ») ne donne que ses lignes horodatées depuis `debut` :
  * sans quoi les fuites des étapes d'avant sont recomptées et leurs écritures classent les lectures de l'étape « après écriture ». */
 function lignesEtape(x: Ctx, c: string, sessions: string[], avant: Map<string, string>, debut: string): string[] {
   const apres = empreintes(x, c);
@@ -187,8 +187,8 @@ function reglesEtape(x: Ctx, b: string, k: number): Regles {
 function lancer(x: Ctx, e: Etape, b: string, avant: { head: string; sale: string[] }, pieces: string[]): Mesure {
   const c = x.clones[b];
   try {
-    const m = lancerBras(bancEtape(x.s, e, avant.head), x.bras[b], c, x.o.exec, x.o.horloge, { pieces, racine: x.o.racine, zones: reglesEtape(x, b, e.k) }, x.sessions?.[b]); // L808 : le hook du bras applique les règles de l'étape
-    if (m.releve) (x.sessions ??= {})[b] = m.releve; // un bras « suite » reprend la session de l'étape d'avant et ne compte que l'écart à ce relevé (L703)
+    const m = lancerBras(bancEtape(x.s, e, avant.head), x.bras[b], c, x.o.exec, x.o.horloge, { pieces, racine: x.o.racine, zones: reglesEtape(x, b, e.k) }, x.sessions?.[b]); // le hook du bras applique les règles de l'étape
+    if (m.releve) (x.sessions ??= {})[b] = m.releve; // un bras « suite » reprend la session de l'étape d'avant et ne compte que l'écart à ce relevé
     m.echec ??= travailNonLivre(avant, etatGit(c));
     return m;
   } catch (err) {
@@ -206,7 +206,7 @@ function jouerEtape(x: Ctx, e: Etape, b: string): MesureEtape {
     const avant = etatGit(c);
     phase = 'bras'; signaler(x, e.k, `bras ${b}`, e.k - 1);
     x.o.out(`${x.s.id} étape ${e.k}/${x.s.etapes.length} : bras ${b}…`);
-    const d = brasLance(bancEtape(x.s, e, avant.head), x.bras[b], c, { pieces: aLire, racine: x.o.racine }).d, sceau = (ecrireReglages(d.settings, c), empreinteReglages(c)); // R31 : réglages et hooks figés pendant l'étape ; L986 : ceux que lancerBras écrira (aiguillage, L967)
+    const d = brasLance(bancEtape(x.s, e, avant.head), x.bras[b], c, { pieces: aLire, racine: x.o.racine }).d, sceau = (ecrireReglages(d.settings, c), empreinteReglages(c)); // R31 : réglages et hooks figés pendant l'étape ; ceux que lancerBras écrira (aiguillage)
     me.mesure = lancer(x, e, b, avant, aLire);
     const contourne = empreinteReglages(c) !== sceau;
     if (me.mesure.echec) x.o.out(`${x.s.id} étape ${e.k} : bras ${b} en échec (${me.mesure.echec}), la séquence continue avec son code tel quel`);
@@ -249,7 +249,7 @@ function demandesDuJuge(s: Sequence): string {
     + `${caches.join('\n')}\n`;
 }
 
-/** L987 : les étapes que joue le passage : toutes, ou les `prevol` premières au pré-vol du banc complet. */
+/** Les étapes que joue le passage : toutes, ou les `prevol` premières au pré-vol du banc complet. */
 const etapesJouees = (o: Opt, s: Sequence): Etape[] => (o.prevol ? s.etapes.slice(0, o.prevol) : s.etapes);
 
 const runId = (o: Opt) => { const p = parisJour(o.maintenant); return `${p.jour}-${p.hhmm}-${o.empreinte}${o.prevol ? '-prevol' : ''}`; };

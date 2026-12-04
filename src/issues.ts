@@ -67,7 +67,8 @@ function publishedLots(root: string, lots: Lot[]): Set<string> {
 }
 
 /**
- * Les lignes d'issues du tour pour un projet (L548) : chaque issue ouverte qu'aucun lot du plan ne cite, puis chacune dont tous les lots qui la citent (hors lots abandonnés) sont clos et
+ * Les lignes d'issues du tour pour un projet : chaque issue ouverte qu'aucun lot du plan ne cite, puis chacune dont tous les lots qui la citent (hors
+ * lots abandonnés) sont clos et
  * cités dans une version publiée du CHANGELOG (la fermer revient au lead). Vide sans `gh`, sans plan lisible ou sans issue concernée.
  */
 export function issueLines(dir: string, project: string, env: NodeJS.ProcessEnv): string[] {
@@ -93,7 +94,10 @@ export function issueLines(dir: string, project: string, env: NodeJS.ProcessEnv)
   return lines;
 }
 
-/** Les commandes `gh issue close` d'une version (L548) : une par issue citée par un lot que `changelog` (la section qui sort) cite, avec en commentaire les lots et la version. Rien sans plan lisible. */
+/**
+ * Les commandes `gh issue close` d'une version : une par issue citée par un lot que `changelog` (la section qui sort) cite, avec en commentaire les
+ * lots et la version. Rien sans plan lisible.
+ */
 function releaseIssueCommands(root: string, changelog: string, version: string): string[] {
   let lots: Lot[];
   try {
@@ -109,7 +113,7 @@ function releaseIssueCommands(root: string, changelog: string, version: string):
   return [...byIssue].sort(([a], [b]) => a - b).map(([n, ids]) => `gh issue close ${n} --comment "Réglée par ${ids.join(', ')}, publiée en ${version}"`);
 }
 
-/** Les lignes que `cadence release` imprime après ses étapes (L548) : le titre puis une commande par issue ; rien quand aucun lot de la version n'en cite. */
+/** Les lignes que `cadence release` imprime après ses étapes : le titre puis une commande par issue ; rien quand aucun lot de la version n'en cite. */
 export function releaseIssueLines(root: string, changelog: string, version: string): string[] {
   const closes = releaseIssueCommands(root, changelog, version);
   return closes.length === 0 ? [] : ['issues à fermer, une fois la publication vérifiée (le lead décide ; la commande n\'en ferme aucune) :', ...closes.map((c) => `  ${c}`)];

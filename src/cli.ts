@@ -128,7 +128,7 @@ Le plan est .cadence/raf.yaml (versionné, jamais publié avec docs/ ; un docs/p
 autre outil se lit sans migration (correspondance des champs, voir docs/raf.md du paquet @sylad/cadence) et reste en lecture seule.
 Options communes : --file chemin (ou RAF_FILE), RAF_TODAY=AAAA-MM-JJ pour figer la date.`;
 
-/** La réponse de `cadence orchestrate` (tous modes) depuis son retrait (L850) : ce qu'on utilise à la place, sans pile d'erreur. */
+/** La réponse de `cadence orchestrate` (tous modes), commande retirée : ce qu'on utilise à la place, sans pile d'erreur. */
 export const ORCHESTRATE_RETIRE =
   'cadence orchestrate est retiré (L850, retrait des vagues) : un lot se fait avec cadence run "<demande>" --lot <lot> ' +
   '(une demande, une session, porte, intégration ; cadence run --help), les runs en cours se suivent avec cadence run --liste ' +
@@ -141,16 +141,16 @@ function ownPackage(): { name: string; version: string } {
 
 export function run(argv: string[], io: Io): number | Promise<number> {
   setPlanNotice(io.err);
-  setConfigNotice(io.err); // L855 : l'ancien nom de la clé porte: à migrer, une clé inconnue de porte:, dites une fois par commande
+  setConfigNotice(io.err); // l'ancien nom de la clé porte: à migrer, une clé inconnue de porte:, dites une fois par commande
   try {
-    // Comme `cadence --version` (L376) : en premier argument seulement, ailleurs c'est une option comme une autre.
+    // Comme `cadence --version` : en premier argument seulement, ailleurs c'est une option comme une autre.
     if (argv[0] === '--version' || argv[0] === '-v') {
       const own = ownPackage();
-      // L972 : « --version --canal » demande au registre sur quel canal (stable, latest) est la version installée.
+      // « --version --canal » demande au registre sur quel canal (stable, latest) est la version installée.
       io.out(argv[1] === '--canal' ? canalLine(own.version, own.name, distTags(own.name, io.env)) : own.version);
       return 0;
     }
-    // Commande retirée (L850) : tous ses modes répondent par ce qui la remplace.
+    // Commande retirée : tous ses modes répondent par ce qui la remplace.
     if (argv[0] === 'orchestrate') {
       io.err(ORCHESTRATE_RETIRE);
       return 2;
@@ -184,13 +184,13 @@ const BEFORE_PLAN: Record<string, (c: EarlyCtx) => number | Promise<number> | nu
   inspect: (c) => inspect(c.rest, c.values, c.io),
   cost: (c) => cost(c.rest, c.values, c.io),
   ref: (c) => (c.rest[0] === 'coverage' ? null : refCommand(c.rest, c.values, c.root, c.io)),
-  // Prépare le commit de version : écrit les fichiers de version, ne commite ni ne publie rien (L341).
-  // L972 : « release stable <x.y.z> » avance le canal stable (une fois par semaine, ou un correctif avec --reason) ; n'écrit rien.
+  // Prépare le commit de version : écrit les fichiers de version, ne commite ni ne publie rien.
+  // « release stable <x.y.z> » avance le canal stable (une fois par semaine, ou un correctif avec --reason) ; n'écrit rien.
   release: (c) => (c.rest[0] === 'stable'
     ? releaseStable(c.rest, c.values.reason as string | undefined, c.root, c.today, c.io.out)
     : release(c.rest, !!c.values['dry-run'], c.root, c.today, c.io.out)),
   migrate: cmdMigrate,
-  // Le hook du plugin « retour → geste » (L556) : sort toujours en 0, avant toute lecture du plan.
+  // Le hook du plugin « retour → geste » : sort toujours en 0, avant toute lecture du plan.
   'claude-hook': (c) => claudeHook(c.rest[0], () => (c.io.stdin ? c.io.stdin() : readFileSync(0, 'utf8')), c.io.out),
   spec: cmdSpecChecks,
   session: (c) => cmdSessionAll(c, run),
@@ -245,13 +245,13 @@ const WITH_PLAN: Record<string, (c: Ctx) => number | Promise<number>> = {
   ref: cmdRef,
 };
 
-/** Les commandes que `run` dispatche, plus la commande retirée qui a sa propre branche : le test d'aide (L597) vérifie qu'elles figurent toutes dans `HELP`. */
+/** Les commandes que `run` dispatche, plus la commande retirée qui a sa propre branche : le test d'aide vérifie qu'elles figurent toutes dans `HELP`. */
 export const COMMAND_TABLES = [...new Set([...Object.keys(BEFORE_PLAN), ...Object.keys(WITH_PLAN), 'orchestrate'])];
 
 // Une session lancée par cadence ne ferme pas un lot, n'enregistre pas de verdict à la place du lead et ne livre pas.
 const LEAD_ONLY = new Set(['done', 'ux', 'review', 'deliver']);
 
-/** Ce qui répond avant toute lecture du plan, ou null : une écriture de raf sur une branche tenue par un programme (L695, L722, L779, L893), puis les commandes de BEFORE_PLAN. */
+/** Ce qui répond avant toute lecture du plan, ou null : une écriture de raf sur une branche tenue par un programme, puis les commandes de BEFORE_PLAN. */
 function beforePlan(command: string, argv: string[], base: EarlyCtx): number | Promise<number> | null {
   const held = heldPlanWrite(command, argv, base, run);
   if (held !== null) return held;
@@ -259,7 +259,7 @@ function beforePlan(command: string, argv: string[], base: EarlyCtx): number | P
   return Object.hasOwn(BEFORE_PLAN, command) ? BEFORE_PLAN[command]!(base) : null;
 }
 
-/** Les commandes qui prennent `--all` ou `--depth` (session start|close, config set) et celles qui ne prennent que `--depth` (le tour, L931 : `suivant`). */
+/** Les commandes qui prennent `--all` ou `--depth` (session start|close, config set) et celles qui ne prennent que `--depth` (le tour : `suivant`). */
 const DEPTH_OK = new Set(['session', 'config']);
 const TOUR_DEPTH = new Set(['lead', 'suivant']);
 
@@ -273,7 +273,7 @@ function dispatch(argv: string[], io: Io): number | Promise<number> {
   if (!DEPTH_OK.has(command) && !(TOUR_DEPTH.has(command) && !values.all) && (values.all || values.depth !== undefined)) throw new RafError(`${values.all ? '--all' : '--depth'} ne va qu'avec session start ou session close`);
   const today: Day = io.env.RAF_TODAY ?? toDay(io.now());
   if (!isDay(today)) throw new RafError(`RAF_TODAY invalide : ${today} (attendu AAAA-MM-JJ)`);
-  // Avant la mise en attente (L722) : un done, review ou ux d'une session lancée par cadence ne passe pas par le plan en attente pour être joué plus tard.
+  // Avant la mise en attente : un done, review ou ux d'une session lancée par cadence ne passe pas par le plan en attente pour être joué plus tard.
   if (io.env[RUN_SESSION_VAR] && LEAD_ONLY.has(command)) {
     throw new RafError(`${command} refusé dans une session de run (${io.env[RUN_SESSION_VAR]}) : c'est le travail du lead`);
   }

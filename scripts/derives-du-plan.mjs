@@ -1,9 +1,9 @@
-// L868 : la seule lecture des fichiers dérivés du plan qu'un projet déclare dans cadence.yaml (`plan.onWrite`, `plan.generated`, `plan.regenerate`) et le seul
+// La seule lecture des fichiers dérivés du plan qu'un projet déclare dans cadence.yaml (`plan.onWrite`, `plan.generated`, `plan.regenerate`) et le seul
 // lanceur des commandes qui les régénèrent, pour raf et cadence deliver (src/config-onwrite.ts, src/plan-side.ts, src/plan-derived.ts) comme pour cadence run
-// (v2/src/run/derives.ts : intégration malgré un dérivé modifié dans l'arbre principal, commit d'un `raf start` laissé non commité). Revue L868 (4) : une règle
-// de chemin corrigée d'un seul côté faisait diverger raf et cadence run. JavaScript, comme scripts/cle-porte.mjs : v2 l'importe hors de son rootDir (budget
+// (v2/src/run/derives.ts : intégration malgré un dérivé modifié dans l'arbre principal, commit d'un `raf start` laissé non commité). Un seul module, car une règle
+// de chemin corrigée d'un seul côté ferait diverger raf et cadence run. JavaScript, comme scripts/cle-porte.mjs : v2 l'importe hors de son rootDir (budget
 // de lignes de v2/src, R29), sa déclaration est derives-du-plan.d.mts.
-// Revue L868 (1) : un fichier de `plan.files` (un journal) n'est pas un dérivé pour cadence run — aucune commande ne le reproduit, le remettre au commit
+// Un fichier de `plan.files` (un journal) n'est pas un dérivé pour cadence run — aucune commande ne le reproduit, le remettre au commit
 // effacerait les ajouts non commités du lead. Seuls les fichiers que produit une commande (`plan.onWrite.files`, `plan.generated`) le sont.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -64,7 +64,7 @@ export function derivesDuPlan(repo) {
 export const estDerive = (d, f) => d.fichiers.some((g) => f === g || f.startsWith(`${g}/`));
 
 /**
- * Le motif d'un échec en une ligne (L429) : la première ligne « Error: … » de la sortie d'erreur (un script Node qui jette imprime d'abord le fichier, le code
+ * Le motif d'un échec en une ligne : la première ligne « Error: … » de la sortie d'erreur (un script Node qui jette imprime d'abord le fichier, le code
  * fautif et un caret, puis le motif, puis la pile) ; sinon la première ligne non vide de la sortie d'erreur, puis de la sortie standard. Les lignes de pile
  * (« at … ») et la bannière « Node.js v… » ne sont jamais le motif.
  */

@@ -4,8 +4,8 @@ import { readYamlFile } from './yaml-keys.js';
 import { isOpen, RafError, RESOURCE_NAME, RESOURCES_BAD_LIST, type Lot } from './plan.js';
 
 /**
- * Les ressources déclarées (clé `resources:`, L251) et le cadence.yaml qui les déclare, ou celui du dossier parent quand aucun n'en porte.
- * `paths` (L558) : les chemins normalisés (R3) de chaque ressource, vides pour une ressource sans chemin (liste de noms, « banc: {} », « banc: »).
+ * Les ressources déclarées (clé `resources:`) et le cadence.yaml qui les déclare, ou celui du dossier parent quand aucun n'en porte.
+ * `paths` : les chemins normalisés (R3) de chaque ressource, vides pour une ressource sans chemin (liste de noms, « banc: {} », « banc: »).
  */
 export interface Resources {
   file: string;
@@ -15,7 +15,7 @@ export interface Resources {
 
 /**
  * Une table `resources:` mal formée (R4) : liste mêlée, nom hors RESOURCE_NAME, entrée ou chemin invalide. Distincte de la `RafError` d'un fichier
- * illisible ou d'une liste de noms invalide (L251) : `raf check` la signale même quand aucun lot ouvert ne porte `uses:` (A1), les autres non.
+ * illisible ou d'une liste de noms invalide : `raf check` la signale même quand aucun lot ouvert ne porte `uses:` (A1), les autres non.
  */
 class ResourcesTableError extends RafError {}
 
@@ -36,13 +36,13 @@ const forbidden = (p: string): boolean => p.startsWith('/') || p.split('/').incl
 /** Le chemin couvre le fichier de ce nom et tout fichier dessous, segment par segment (R3 : « src/a » ne couvre pas « src/ab.ts »). */
 export const coversFile = (path: string, file: string): boolean => file === path || file.startsWith(`${path}/`);
 
-/** Au moins une ressource déclarée porte un chemin : sinon aucun chemin n'est cherché dans un texte (R1, L671). */
+/** Au moins une ressource déclarée porte un chemin : sinon aucun chemin n'est cherché dans un texte (R1). */
 export const hasPaths = (r: Resources): boolean => [...r.paths.values()].some((p) => p.length > 0);
 
 /**
  * Un mot d'un texte : une suite de lettres, chiffres, « . », « _ », « - », « * » et « / » ; « :114 », une virgule ou une parenthèse le terminent. Un chemin
  * cité est un tel mot qui contient un « / » (« docs/porte*.md »), filtré ensuite. Une seule classe, sans « / » obligatoire dans le motif : la lecture
- * est linéaire (L686 : « [\w.*-]*\/… » revenait sur chaque caractère d'un mot sans « / », en carré — 2,9 s pour 100 000 « * »).
+ * est linéaire (« [\w.*-]*\/… » revenait sur chaque caractère d'un mot sans « / », en carré — 2,9 s pour 100 000 « * »).
  */
 const WORD = /[\w./*-]+/g;
 
@@ -58,10 +58,10 @@ const globOf = (cited: string): RegExp | null =>
   cited.includes('*') ? new RegExp(`^${cited.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]*')}$`) : null;
 
 /**
- * Les ressources à chemins dont un chemin est CITÉ dans `text` (L671), dans l'ordre de la table, une fois chacune : un mot du texte qui contient un « / » est
+ * Les ressources à chemins dont un chemin est CITÉ dans `text`, dans l'ordre de la table, une fois chacune : un mot du texte qui contient un « / » est
  * le chemin d'une ressource ou un fichier dessous, ou un joker (`docs/porte*.md`) qui couvre un de ses chemins. Un chemin sans « / » (« gate.md »),
  * un dossier cité qui contient seulement le chemin d'une ressource et une ressource sans chemin ne sont jamais cités. Sans ressource à chemins : aucune.
- * Chaque chemin cité distinct est préparé une fois (joker compilé, chemin normalisé), quel que soit le nombre de ressources (L686).
+ * Chaque chemin cité distinct est préparé une fois (joker compilé, chemin normalisé), quel que soit le nombre de ressources.
  */
 export function citedResources(text: string, r: Resources): string[] {
   if (!hasPaths(r)) return [];
@@ -96,7 +96,7 @@ function readPaths(file: string, name: string, entry: unknown): string[] {
   return out;
 }
 
-/** La clé `resources:` lue (R1, R2, R4) : liste de noms (L251) ou table « nom: { paths: [...] } » (L558), jamais une liste mêlée. */
+/** La clé `resources:` lue (R1, R2, R4) : liste de noms ou table « nom: { paths: [...] } », jamais une liste mêlée. */
 function parseResources(file: string, list: unknown): Pick<Resources, 'names' | 'paths'> {
   if (Array.isArray(list)) {
     if (list.some((n) => n != null && typeof n === 'object')) throw new ResourcesTableError(`${file} : resources ${MIXED}`);
@@ -134,7 +134,7 @@ export function readResources(root: string): Resources {
 
 /**
  * Les ressources déclarées pour le dépôt `repo`, ou aucune (sans chemin) quand le cadence.yaml est illisible ou mal formé : rien n'est journalisé ici,
- * `raf check` et la ligne de tour du projet signalent une table mal formée même sans `uses:` (R4, A1), un fichier illisible dès qu'un lot porte `uses:` (L251).
+ * `raf check` et la ligne de tour du projet signalent une table mal formée même sans `uses:` (R4, A1), un fichier illisible dès qu'un lot porte `uses:`.
  */
 export function declaredFor(repo: string): Resources {
   try {
@@ -148,7 +148,7 @@ export function declaredFor(repo: string): Resources {
 /**
  * Un écart par ressource d'un lot ouvert que le cadence.yaml des dossiers parents ne déclare pas, et un écart pour une table `resources:` mal formée
  * (R4, A1), que des lots portent `uses:` ou non : une ressource tenue par ses chemins n'a pas de `uses:` et personne d'autre ne lirait le fichier.
- * Sans lot ouvert portant `uses:`, un fichier illisible ou une liste de noms invalide donne le contrôle d'avant (L251), quel que soit le dossier parent.
+ * Sans lot ouvert portant `uses:`, un fichier illisible ou une liste de noms invalide donne le contrôle d'avant, quel que soit le dossier parent.
  */
 export function resourceIssues(lots: Lot[], root: string): { message: string }[] {
   const using = lots.filter((l) => isOpen(l.status) && l.uses?.length);

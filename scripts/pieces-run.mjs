@@ -1,10 +1,10 @@
-// L1042 : cadence run refuse au lancement une pièce que le hook de lecture obligatoire (v2/hooks/lecture-obligatoire.mjs) ne pourra jamais voir lue :
-// chemin absent, dossier vide, motif glob qui ne désigne aucun fichier, fichier ou dossier illisible. Vécu 03-12 (L1032) : `--piece .../cadence-L1032/*`
-// sur un dossier vide armait le hook sur une lecture impossible, et le run restait bloqué avant toute écriture (2,23 $ perdus).
-// 2e passe (revues Claude + Codex) : le hook ne compte que le Read d'un chemin exact ; un dossier (récursif) ou un motif est donc développé ICI en sa liste
+// cadence run refuse au lancement une pièce que le hook de lecture obligatoire (v2/hooks/lecture-obligatoire.mjs) ne pourra jamais voir lue :
+// chemin absent, dossier vide, motif glob qui ne désigne aucun fichier, fichier ou dossier illisible : un `--piece <dossier>/*`
+// sur un dossier vide armerait le hook sur une lecture impossible, et le run resterait bloqué avant toute écriture.
+// Le hook ne compte que le Read d'un chemin exact ; un dossier (récursif) ou un motif est donc développé ICI en sa liste
 // de fichiers, seule transmise au hook (CADENCE_PIECES) et dite dans la ligne de lancement. Appelé par v2/src/run (aiguillage.ts), avant le worktree et
 // avant --fond. Hors de v2/src : le noyau est à son budget de lignes (v2/budget.json).
-// Suite L1052 (revues Claude et Codex de L1042 r2) : un dossier développé écarte ses entrées cachées (.git…) et les binaires que Read ne lit pas (zip,
+// Un dossier développé écarte ses entrées cachées (.git…) et les binaires que Read ne lit pas (zip,
 // webm…) ; le total des fichiers à lire est borné (BORNE_FICHIERS) ; un dossier listable dont les entrées sont inaccessibles (droit x manquant, chmod 600)
 // et un motif qui passe par un dossier illisible sont refusés par un message qui dit quoi faire, au lieu d'une erreur brute ou de « aucun fichier ».
 import { accessSync, closeSync, constants, existsSync, globSync, openSync, readSync, readdirSync, statSync } from 'node:fs';
@@ -45,7 +45,7 @@ function fichiersSous(c, r, vus = new Set(), dossier) {
     : statSync(c, { throwIfNoEntry: false });
   if (!s) return;
   if (!s.isDirectory()) {
-    if (vus.has(c)) return; // L1054 : un fichier trouvé par le motif et sous un dossier qu'il trouve aussi (d/**) n'est compté qu'une fois
+    if (vus.has(c)) return; // un fichier trouvé par le motif et sous un dossier qu'il trouve aussi (d/**) n'est compté qu'une fois
     vus.add(c);
     acces(c, () => accessSync(c, constants.R_OK));
     if (dossier && binaireNonLu(c)) r.ecartes++; else r.fichiers.push(c);
@@ -72,10 +72,10 @@ function prefixeFixe(motif) {
 
 /** Ajoute à `r` les fichiers du motif `c` : ce qu'il trouve est filtré comme le contenu d'un dossier ; lève Illisible sur un dossier qu'il ne peut lister. */
 function fichiersDuMotif(c, r) {
-  // L1054 : un dossier que le motif traverse (lot/**/*.md) mais ne peut lister est dit, comme pour lot/**, au lieu d'être omis en silence par globSync
+  // Un dossier que le motif traverse (lot/**/*.md) mais ne peut lister est dit, comme pour lot/**, au lieu d'être omis en silence par globSync
   if (/[*?[]/.test(dirname(c))) for (const d of globSync(dirname(c)).sort()) dossierLisible(d);
   const x = globSync(c).sort(), vus = new Set();
-  // `vus` partagé (L1054) : d/** rend aussi les dossiers, qui ne sont pas développés une 2e fois
+  // `vus` partagé : d/** rend aussi les dossiers, qui ne sont pas développés une 2e fois
   for (const m of x) fichiersSous(m, r, vus, dirname(m));
   if (!x.length && existsSync(prefixeFixe(c))) dossierLisible(prefixeFixe(c));
 }

@@ -7,7 +7,7 @@ import type { DeliveredCtx } from './deliver.js';
 import type { Plan } from './plan.js';
 
 /**
- * Sauve le plan où `touched` (lots d'article ouverts ou notés) vient d'être posé ; rend false quand le dépôt est tenu (revue L893 r2, M3) : comme
+ * Sauve le plan où `touched` (lots d'article ouverts ou notés) vient d'être posé ; rend false quand le dépôt est tenu : comme
  * `delivered:`, l'ouverture attend que la porte (ou le run qui touche le plan) rende le dépôt, rien n'est écrit et la ligne d'attente est dite.
  */
 function saved(ctx: DeliveredCtx, plan: Plan, touched: string[], ids: string[], sha: string): boolean {
@@ -19,7 +19,7 @@ function saved(ctx: DeliveredCtx, plan: Plan, touched: string[], ids: string[], 
 }
 
 /**
- * Le plan où l'article vient d'être ouvert ou noté, commité avec ses fichiers dérivés (L868, après `plan.regenerate`), nommés ; déjà modifié avant
+ * Le plan où l'article vient d'être ouvert ou noté, commité avec ses fichiers dérivés (après `plan.regenerate`), nommés ; déjà modifié avant
  * (`before`, fichiers du lead nommés) ou commit refusé : la commande qui les commite ensemble. Rend l'état dit entre parenthèses.
  */
 function committed(ctx: DeliveredCtx, plan: Plan, o: { planFile: string; before: string[]; lot: string; opened: boolean }): string {
@@ -34,11 +34,11 @@ function committed(ctx: DeliveredCtx, plan: Plan, o: { planFile: string; before:
 }
 
 /**
- * Livraison verte (L144) : les lots livrés dont le titre est public changent ce que les articles externes racontent, on ouvre
- * donc le lot qui les rafraîchit. Le plan est commité (L388, L420 : le livreur lancé à la main le laissait modifié) avec les fichiers que produit `plan.onWrite`, avec
+ * Livraison verte : les lots livrés dont le titre est public changent ce que les articles externes racontent, on ouvre
+ * donc le lot qui les rafraîchit. Le plan est commité (sinon un livreur lancé à la main le laisse modifié) avec les fichiers que produit `plan.onWrite`, avec
  * le gabarit `plan.commit`, pour ne pas laisser le plan modifié dans l'arbre — sauf si le plan ou ces fichiers l'étaient
  * déjà avant l'écriture (le lead y a des modifications que ce commit emporterait). Une erreur ici ne défait pas une livraison déjà faite.
- * Dépôt tenu (revue L893 r2, M3) : ni plan écrit ni commit, l'ouverture va dans le plan en attente (`ctx.deferArticles`).
+ * Dépôt tenu : ni plan écrit ni commit, l'ouverture va dans le plan en attente (`ctx.deferArticles`).
  */
 export function refreshArticles(ctx: DeliveredCtx, ids: string[], sha: string): void {
   if (!ctx.plan || !ctx.articles?.length || !ids.length) return;
@@ -46,7 +46,7 @@ export function refreshArticles(ctx: DeliveredCtx, ids: string[], sha: string): 
     // Relu : le script du projet a pu fermer des lots ou commiter le plan depuis le départ de la livraison, save() ne doit pas l'écraser.
     const plan = ctx.plan.reloaded();
     const planFile = relative(ctx.root, plan.path);
-    const before = dirtyBefore(ctx.root, plan, [planFile]); // revue L868 (2) : un fichier du lead sous plan.generated compte aussi
+    const before = dirtyBefore(ctx.root, plan, [planFile]); // un fichier du lead sous plan.generated compte aussi
     const wanted = new Set(ids);
     const r = openArticleLots({
       plan,

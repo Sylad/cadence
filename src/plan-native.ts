@@ -17,7 +17,7 @@ export interface NativeHost {
   lotNode(id: string): YAMLMap;
 }
 
-/** Le plan de raf (L606) : fichier actif et archive lus comme un seul plan, champs d'extension et états détaillés compris. */
+/** Le plan de raf : fichier actif et archive lus comme un seul plan, champs d'extension et états détaillés compris. */
 export class NativeReader implements PlanReader {
   readonly readonly = false;
   readonly hasPublicField = true;
@@ -34,7 +34,7 @@ export class NativeReader implements PlanReader {
   }
 
   lots(): Lot[] {
-    // L396 : l'archive est un détail de stockage — les lots archivés reprennent leur place parmi ceux du fichier actif, comme un seul plan.
+    // L'archive est un détail de stockage — les lots archivés reprennent leur place parmi ceux du fichier actif, comme un seul plan.
     const archived = this.host.archived();
     const read = (r: Record<string, unknown>) => withExtras(normalizeLot(r), r, this.settings.extras);
     const places = new Map(archived.flatMap((r) => (typeof r[PLACE_KEY] === 'string' || r[PLACE_KEY] === null ? [[String(r.id), (r[PLACE_KEY] as string | null) ?? ''] as const] : [])));
@@ -43,7 +43,7 @@ export class NativeReader implements PlanReader {
     return model ? lots.map((l) => ({ ...l, problems: [...l.problems, ...stateProblems(model, l)] })) : lots;
   }
 
-  /** Préfixe et numéro (`L3`, `L3/t1`), ou `plan.idPattern` (L465). */
+  /** Préfixe et numéro (`L3`, `L3/t1`), ou `plan.idPattern`. */
   refs(text: string): Ref[] {
     const { idPattern } = this.settings;
     return idPattern === undefined ? extractRefs(text, this.host.prefix()) : idRefs(text, this.host.prefix(), idPattern);

@@ -1,12 +1,12 @@
-// La clé `run.regenerate` de cadence.yaml (L781, revue r1) : les commandes de régénération que `cadence run` joue avant sa porte, déclarées par le
-// projet, jamais devinées d'un nom de script (la 1re version lisait `scripts.news` du package.json racine : warhammer40k et cinq autres dépôts, qui
-// déclarent `news` dans frontend/, n'avaient rien ; un projet dont `news` fait autre chose l'aurait vu joué). Lue avec le même code par cadence run
+// La clé `run.regenerate` de cadence.yaml : les commandes de régénération que `cadence run` joue avant sa porte, déclarées par le
+// projet, jamais devinées d'un nom de script (`scripts.news` du package.json racine manque aux dépôts qui déclarent `news` dans frontend/,
+// et un projet dont `news` fait autre chose le verrait joué). Lue avec le même code par cadence run
 // (v2/src/run/regenerer.ts) et par la validation de cadence.yaml (src/config-set.ts, validateConfig) : un fichier que l'une accepte, l'autre l'accepte.
 // JavaScript sans dépendance, comme scripts/references.mjs : src et v2 l'importent hors de leur rootDir. Il lit la valeur déjà analysée (pas de yaml ici).
-import { totalmem } from 'node:os'; // L1056 (revue r2) : le défaut de run.memoryMax suit la mémoire de la machine
+import { totalmem } from 'node:os'; // le défaut de run.memoryMax suit la mémoire de la machine
 
 const FORME = 'run: { purgeAfterDays: <jours>, worktreeOutside: <true|false>, regenerate: [{ command: <commande>, dir: <dossier du dépôt> }], fastGate: <true|{ command, dir, full }>, union: [<motif de chemin>], escalationCostCap: <dollars|false>, memoryMax: <taille|false>, session: { parentClaudeMd, userClaudeMd, keepAgents, keepSkills, keepMcpServers } }';
-const CLES_RUN = ['purgeAfterDays', 'worktreeOutside', 'regenerate', 'fastGate', 'union', 'escalationCostCap', 'memoryMax', 'session']; // les clés de run: lues ailleurs : v2/src/run/purger.ts, v2/src/socle.ts ; fastGate : scripts/porte-rapide.mjs (L838) ; session : ici (L936), lue par v2/src/socle.ts ; union : ici (L970), lue par v2/src/run/union.ts ; escalationCostCap : ici (L971), lue par v2/src/run/plafond.ts ; memoryMax : ici (L1056), lue par scripts/plafond-memoire.mjs
+const CLES_RUN = ['purgeAfterDays', 'worktreeOutside', 'regenerate', 'fastGate', 'union', 'escalationCostCap', 'memoryMax', 'session']; // les clés de run: lues ailleurs : v2/src/run/purger.ts, v2/src/socle.ts ; fastGate : scripts/porte-rapide.mjs ; session : ici, lue par v2/src/socle.ts ; union : ici, lue par v2/src/run/union.ts ; escalationCostCap : ici, lue par v2/src/run/plafond.ts ; memoryMax : ici, lue par scripts/plafond-memoire.mjs
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const texte = (v) => typeof v === 'string' && v.trim() !== '';
 
@@ -47,7 +47,7 @@ export function lireRegeneration(valeur, fichier) {
   }
 }
 
-// L936 (D-45) : `run.session`, ce que le socle d'une session de cadence run garde de la configuration de l'utilisateur (v2/src/socle.ts). Défauts :
+// `run.session`, ce que le socle d'une session de cadence run garde de la configuration de l'utilisateur (v2/src/socle.ts). Défauts :
 // le CLAUDE.md des dossiers au-dessus du dépôt coupé (destiné au lead), celui de l'utilisateur gardé ; agents, skills et serveurs MCP de l'utilisateur
 // et des plugins gardés coupés, sauf ceux nommés ici (et, pour un skill, ceux que la demande, le brief ou un CLAUDE.md gardé citent).
 const CLES_SESSION = ['parentClaudeMd', 'userClaudeMd', 'keepAgents', 'keepSkills', 'keepMcpServers'];
@@ -83,11 +83,11 @@ export function lireSessionRun(valeur, fichier) {
   }
 }
 
-// L970 (D-51) : les fichiers où chaque lot ajoute ses lignes à la fin, fusionnés par union (`merge=union`) au rebase de cadence run : deux lots qui y
-// ajoutent chacun une ligne ne se disputent plus le fichier (32 passes « résolution du conflit au rebase » sur 273 runs du compte pro, 28 sur la carte,
+// Les fichiers où chaque lot ajoute ses lignes à la fin, fusionnés par union (`merge=union`) au rebase de cadence run : deux lots qui y
+// ajoutent chacun une ligne ne se disputent pas le fichier (sans union : 32 passes « résolution du conflit au rebase » sur 273 runs, 28 sur la carte,
 // 12 sur RELEASE_NOTES.md). Par défaut la seule carte, dont cadence connaît le format (ajouts à la fin, sans section de version) ; RELEASE_NOTES.md, que
-// cadence ne lit ni n'écrit et dont le format varie, est laissé à `run.union` du projet qui sait qu'il ne fait qu'y ajouter (revue L970, M1 : une entrée
-// ajoutée à la fin passait sans conflit sous une version publiée renommée, « ## Unreleased » → « ## 1.2.0 »). Jamais CHANGELOG.md : il a ses sections (L568).
+// cadence ne lit ni n'écrit et dont le format varie, est laissé à `run.union` du projet qui sait qu'il ne fait qu'y ajouter (une entrée
+// ajoutée à la fin passerait sans conflit sous une version publiée renommée, « ## Unreleased » → « ## 1.2.0 »). Jamais CHANGELOG.md : il a ses sections.
 export const FICHIERS_UNION = ['.cadence/carte.md'];
 
 /** Un motif de .gitattributes sans espace ni guillemet (git les citerait autrement), ni négation, ni commentaire, ni sortie par « .. ». */
@@ -113,8 +113,8 @@ export function lireUnion(valeur, fichier) {
   }
 }
 
-// L971 (avis du compte pro, revue D-30 du 30-11) : au-delà de ce coût cumulé par lot (tous ses runs, en dollars de Claude Code), cadence run n'escalade
-// plus vers Fable (L726). Vécu : 21 runs escaladés = 26 % de la dépense pour 8 % des runs ; L213 du pro, 286 $ en 7 runs. Défaut 40 $ : un lot coûte
+// Au-delà de ce coût cumulé par lot (tous ses runs, en dollars de Claude Code), cadence run n'escalade
+// plus vers Fable. Raison : 21 runs escaladés = 26 % de la dépense pour 8 % des runs ; un seul lot a coûté 286 $ en 7 runs. Défaut 40 $ : un lot coûte
 // 1,5 à 5 $ en médiane (docs/etudes/2026-11-25-temps-lot-prod-et-tests.md), le plafond n'arrête que ceux qui ont déjà coûté dix fois plus. `false` : aucun plafond.
 export const PLAFOND_ESCALADE_DEFAUT = 40;
 function plafondRun(v) {
@@ -135,11 +135,12 @@ export function lirePlafondEscalade(valeur, fichier) {
   }
 }
 
-// L1056 (retour du compte pro du 03-12 : un mutant du test de mutation de canopy-charts a pris 12 Go et fait tomber le PC, OOM de WSL à 24 Go) : plafond
-// mémoire de chaque session de cadence run et de chaque commande de porte, appliqué par systemd-run (scripts/plafond-memoire.mjs). Une taille de MemoryMax=
-// de systemd (octets, en texte ou en nombre YAML, ou suffixe K, M, G, T, base 1024) ou un pourcentage de la mémoire de la machine ; `false` : aucun plafond.
-// Défaut (revue r2) : 8G, la parade du pro, au-dessus d'une porte de cadence (vitest à 8 workers) qui tient sous 4 Go ; sur une machine de moins de 16 Go,
-// la moitié de sa mémoire (50%, que systemd compte sur la mémoire physique) : 8G fixe y laissait la machine tomber avant le plafond.
+// Plafond mémoire de chaque session de cadence run et de chaque commande de porte, appliqué par systemd-run (scripts/plafond-memoire.mjs). Une taille de
+// MemoryMax= de systemd (octets, en texte ou en nombre YAML, ou suffixe K, M, G, T, base 1024) ou un pourcentage de la mémoire de la machine ;
+// `false` : aucun plafond.
+// Un mutant d'un test de mutation peut prendre 12 Go et faire tomber la machine (OOM de WSL à 24 Go).
+// Défaut : 8G, au-dessus d'une porte de cadence (vitest à 8 workers) qui tient sous 4 Go ; sur une machine de moins de 16 Go,
+// la moitié de sa mémoire (50%, que systemd compte sur la mémoire physique) : 8G fixe y laisse la machine tomber avant le plafond.
 const SEUIL_DEFAUT_FIXE = 16 * 2 ** 30;
 /** Le plafond par défaut d'une machine de `totale` octets de mémoire (défaut : celle-ci) : min(8G, 50 %). */
 export const plafondMemoireDefaut = (totale = totalmem()) => (totale >= SEUIL_DEFAUT_FIXE ? '8G' : '50%');

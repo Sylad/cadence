@@ -5,7 +5,7 @@ import { DEFAULT_MAX_SESSIONS, parseMaxSessions } from './command-args.js';
 import { appliedCap, readLeadCap } from './plafond-lead.js';
 
 /**
- * Le plafond des créneaux à AFFICHER (`--status`, `lead tour`, `lead release`, L802) : celui qui s'applique, le réglage borné par le plafond du lead,
+ * Le plafond des créneaux à AFFICHER (`--status`, `lead tour`, `lead release`) : celui qui s'applique, le réglage borné par le plafond du lead,
  * et le réglage quand il diffère (la ligne dit alors « sur 3 (plafond du lead, réglage 5) »). Un `--max-sessions` donné s'affiche tel quel.
  */
 export function shownCap(env: Record<string, string | undefined>, flag?: number): { cap: number; setting: number } {
@@ -24,9 +24,9 @@ export function configuredCap(env: Record<string, string | undefined>, flag?: nu
 }
 
 /**
- * La ligne des créneaux (L141, L255) et leur nombre libre : toujours, même sans session du lead (L416 : « libres : 3 sur 3 » se lit, il ne se déduit pas d'une absence de ligne).
- * L710 (issue #55) : les runs vivants de `cadence run` comptent dans les sessions en cours et dans les créneaux pris, et la ligne les nomme.
- * L853 : créneaux = plafond − `lead hold` − `cadence run` ; le texte reste celui d'avant 3.0.0, son « 0 » d'en tête compris
+ * La ligne des créneaux et leur nombre libre : toujours, même sans session du lead (« libres : 3 sur 3 » se lit, il ne se déduit pas d'une absence de ligne).
+ * Issue #55 : les runs vivants de `cadence run` comptent dans les sessions en cours et dans les créneaux pris, et la ligne les nomme.
+ * Créneaux = plafond − `lead hold` − `cadence run` ; le texte reste celui d'avant 3.0.0, son « 0 » d'en tête compris
  * (lu par le skill lead et la bande ; il change avec les surfaces garanties, en 3.0.0).
  */
 export function slotsLine(cap = DEFAULT_MAX_SESSIONS, now = new Date(), setting = cap): { line: string; free: number } {
@@ -39,7 +39,7 @@ export function slotsLine(cap = DEFAULT_MAX_SESSIONS, now = new Date(), setting 
   return { line: `vagues en cours : 0 · sessions en cours : ${runs.length}${run}${lead} · créneaux libres : ${free} sur ${cap}${setting > cap ? ` (plafond du lead, réglage ${setting})` : ''}`, free };
 }
 
-/** Une ligne ⚠ par session du lead dont le TTL est échu et qui n'a pas été rendue (L278) : vide sans session échue. */
+/** Une ligne ⚠ par session du lead dont le TTL est échu et qui n'a pas été rendue : vide sans session échue. */
 export function expiredHoldLines(now = new Date()): string[] {
   return expiredHolds(cadenceHome(), now).map((h) => {
     const since = Date.parse(h.since);

@@ -28,13 +28,16 @@ export interface SessionCtx {
   out: (line: string) => void;
   /** Commande du projet (cadence.yaml : session.start / session.close) dont la sortie complète le rapport. */
   facts?: string;
-  /** La ligne de version de cadence (L984) : la version en service contre la dernière publiée. */
+  /** La ligne de version de cadence : la version en service contre la dernière publiée. */
   version?: string[];
   /** Lignes de `cadence verify` rejouée à la reprise (déjà calculées : la reprise reste synchrone). */
   effects?: string[];
   /** Motifs de fichiers de travail à proposer au nettoyage de clôture (cadence.yaml : session.clean). */
   clean?: { patterns: string[]; days?: number };
-  /** Les lignes de la section « Mémoire » de la clôture (L442) : l'index MEMORY.md de Claude Code pesé contre son seuil ; lève (RafError) si la clé du seuil est invalide. */
+  /**
+   * Les lignes de la section « Mémoire » de la clôture : l'index MEMORY.md de Claude Code pesé contre son seuil ; lève (RafError) si la clé du seuil est
+   * invalide.
+   */
   memory?: () => string[];
 }
 
@@ -106,7 +109,7 @@ function section(out: (l: string) => void, title: string, lines: string[]): void
   for (const l of lines) out(`  ${l}`);
 }
 
-/** La section « Version de cadence » de la reprise (L984), quand la commande l'a calculée. */
+/** La section « Version de cadence » de la reprise, quand la commande l'a calculée. */
 function versionSection(ctx: SessionCtx): void {
   section(ctx.out, 'Version de cadence', ctx.version ?? []);
 }
@@ -150,7 +153,7 @@ export function sessionStart(ctx: SessionCtx, opts: { since: string; idle: numbe
   const lock = lockStatus(ctx.shared);
   if (lock) out(`\n${lock.line}`);
 
-  // Revue L779 r1 : un lot dont le start attend, ou que sert un cadence run vivant, est en cours.
+  // Un lot dont le start attend, ou que sert un cadence run vivant, est en cours.
   const { doing, ready, blocked } = nextUp(withStarted(lots, startedElsewhere(ctx.root, cadenceHome())), ctx.today);
   const work = workByLot(plan, ctx.root, all, doing.map((l) => l.id));
   out('\nEn cours');
@@ -201,7 +204,7 @@ export function sessionStart(ctx: SessionCtx, opts: { since: string; idle: numbe
   return 0;
 }
 
-/** La section « Mémoire » (L442), calculée avant tout rapport ; vide sans mesure demandée. */
+/** La section « Mémoire », calculée avant tout rapport ; vide sans mesure demandée. */
 function memoryLines(ctx: SessionCtx): string[] {
   return ctx.memory?.() ?? [];
 }
@@ -211,7 +214,7 @@ export function sessionClose(ctx: SessionCtx, opts: { since?: string }): number 
   // Mesuré avant tout rapport : une clé memory.indexMaxBytes invalide arrête la clôture sans rien imprimer.
   const memory = memoryLines(ctx);
   out(`${plan.project} — clôture du ${today}`);
-  // En tête (L571) : de ce que la clôture rapporte, c'est ce que le lead oublie le plus ; le skill le met en premier des trois lignes de demain.
+  // En tête : de ce que la clôture rapporte, c'est ce que le lead oublie le plus ; le skill le met en premier des trois lignes de demain.
   const pending = unpublished(plan, ctx.root);
   if (pending) out(unpublishedLine(pending));
 

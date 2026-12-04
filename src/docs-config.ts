@@ -5,9 +5,9 @@ import { isObject, list, readYamlFile } from './yaml-keys.js';
 import { RafError } from './plan.js';
 
 interface DocsConfig {
-  /** Paires « chemins modifiés → documents à toucher » (L143). */
+  /** Paires « chemins modifiés → documents à toucher ». */
   sync: DocSyncRule[];
-  /** Articles d'un dépôt voisin rafraîchis à la livraison (L144) ; absent : aucun. */
+  /** Articles d'un dépôt voisin rafraîchis à la livraison ; absent : aucun. */
   articles?: ArticleRule[];
   /** Jour à partir duquel (inclus) un lot terminé est audité (les lots en cours le sont toujours). Absent : aucun lot terminé. */
   since?: Day;

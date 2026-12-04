@@ -1,5 +1,5 @@
-// L763 (issue #63) : une session de cadence run (claude -p) qui a lancé une commande en arrière-plan n'est jamais réveillée par sa fin : elle attend sans
-// fin (deux runs bloqués le 17-11, 21 et 55 min). Le hook premier-plan.mjs refuse ce lancement (../hooks, posé par socle.ts) ; `cadence run --liste`
+// Issue #63 : une session de cadence run (claude -p) qui a lancé une commande en arrière-plan n'est jamais réveillée par sa fin : elle attend sans
+// fin. Le hook premier-plan.mjs refuse ce lancement (../hooks, posé par socle.ts) ; `cadence run --liste`
 // signale en plus une session vivante qui n'a aucune commande en cours (aucun shell enfant de claude) et n'a rien écrit dans son transcript depuis N minutes.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';

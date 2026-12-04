@@ -54,14 +54,14 @@ export function validateConfig(file: string, root: string): void {
   readPorteConfig(file);
   readDocsConfig(file);
   readBounds(file);
-  readEvalEntries(file); // revue L755 : une clé evals mal formée couperait la porte de raf done en silence
+  readEvalEntries(file); // une clé evals mal formée couperait la porte de raf done en silence
   readReferencesConfig(file);
-  try { lireRegeneration(readYamlKey(file, 'run'), file); } catch (e) { throw new RafError((e as Error).message); } // L781 : run.regenerate, le code de cadence run
-  try { lirePorteRapide(readYamlKey(file, 'run'), clePorte(readYamlFile(file)).valeur, file); } catch (e) { throw new RafError((e as Error).message); } // L838 : run.fastGate, le code de cadence run
-  try { lireAnalyse(readYamlKey(file, 'analyse'), file); } catch (e) { throw new RafError((e as Error).message); } // L801 : analyse, le code de la porte de cadence run
-  try { lireEcriture(readYamlKey(file, 'ecriture'), file); } catch (e) { throw new RafError((e as Error).message); } // L803 : ecriture, le code de cadence ecriture
-  try { lireRevue(readYamlKey(file, 'review'), file); } catch (e) { throw new RafError((e as Error).message); } // L976 : review, le calcul de la revue conseillée
-  try { lireVitesse(readYamlKey(file, 'vitesse'), file); } catch (e) { throw new RafError((e as Error).message); } // L1013 : vitesse, la clé de cadence vitesse
+  try { lireRegeneration(readYamlKey(file, 'run'), file); } catch (e) { throw new RafError((e as Error).message); } // run.regenerate, le code de cadence run
+  try { lirePorteRapide(readYamlKey(file, 'run'), clePorte(readYamlFile(file)).valeur, file); } catch (e) { throw new RafError((e as Error).message); } // run.fastGate, le code de cadence run
+  try { lireAnalyse(readYamlKey(file, 'analyse'), file); } catch (e) { throw new RafError((e as Error).message); } // analyse, le code de la porte de cadence run
+  try { lireEcriture(readYamlKey(file, 'ecriture'), file); } catch (e) { throw new RafError((e as Error).message); } // ecriture, le code de cadence ecriture
+  try { lireRevue(readYamlKey(file, 'review'), file); } catch (e) { throw new RafError((e as Error).message); } // review, le calcul de la revue conseillée
+  try { lireVitesse(readYamlKey(file, 'vitesse'), file); } catch (e) { throw new RafError((e as Error).message); } // vitesse, la clé de cadence vitesse
   readMigrateConfig(file);
   readMemoryIndexMax(file);
   readLeadUx(dirname(file));
@@ -101,7 +101,7 @@ function readsBack(text: string, root: string): string | null {
 
 /** Le texte de cadence.yaml avec `key` posée à `value` (le reste du fichier est gardé tel quel : seules les lignes de la clé changent) ; null quand la clé a déjà cette valeur. */
 export function setKey(text: string, key: string, value: Document): string | null {
-  const autreNom = porteSousAutreNom(text, key); // revue L855 r1 (M1) : le projet est sauté, la raison dite
+  const autreNom = porteSousAutreNom(text, key); // le projet est sauté, la raison dite
   if (autreNom) throw new RafError(autreNom);
   const doc = parseDocument(text);
   if (doc.errors.length > 0) throw new RafError(doc.errors[0]!.message.split('\n')[0]!);
@@ -153,7 +153,7 @@ function onlyChangedLines(original: string, baseline: string, changed: string): 
 const commentOf = (line: string) => /(^|\s)#.*$/.exec(line)?.[0].trim() ?? '';
 
 /**
- * `cadence config set <clé> <valeur> --all` (L342) : pose la même clé dans le cadence.yaml de chaque projet de `parent` (ceux que `lead tour` connaît),
+ * `cadence config set <clé> <valeur> --all` : pose la même clé dans le cadence.yaml de chaque projet de `parent` (ceux que `lead tour` connaît),
  * crée dans chacun un lot de config qui la cite (en cours, à fermer par le lead) et commite à chemin explicite le cadence.yaml et le plan, sans pousser.
  * Un projet que la commande ne peut pas traiter sans risque est sauté et dit pourquoi ; une config qui ne se relit pas arrête le passage.
  */
@@ -276,8 +276,8 @@ export function configSet(parent: string, key: string, valueText: string, opts: 
 }
 
 /**
- * Revue L855 r1 (M1) : une clé de la porte posée sous le nom que le fichier ne lit pas. `porte.<clé>` sur un dépôt non migré (ancien nom seul) créait
- * `porte:` à côté, qui l'emportait et laissait la porte sans test ni build, commité ; une clé sous l'ancien nom à côté de `porte:` créerait
+ * Une clé de la porte posée sous le nom que le fichier ne lit pas. `porte.<clé>` sur un dépôt non migré (ancien nom seul) créerait
+ * `porte:` à côté, qui l'emporterait et laisserait la porte sans test ni build, commité ; une clé sous l'ancien nom à côté de `porte:` créerait
  * l'ancien nom à côté du nouveau (refusé à la lecture). Sans aucune des deux, l'ancien nom se pose encore (il se lit, avec un avertissement).
  * `setKey` lève cette raison : configSet saute le projet (« la clé ne se pose pas dans ce cadence.yaml (…) »). La raison de sauter le projet, ou null quand la clé ne touche pas la porte ou se pose sous le nom lu. Le texte relu est valide (vérifié avant).
  */

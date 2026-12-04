@@ -34,8 +34,8 @@ export function planOnlySince(ctx: DeliverCtx, sha: string): string | null {
 const GH_FALLBACK_LIMIT = 100;
 
 /**
- * Runs du sha. L1028 : le filtre par commit de l'API (`gh run list --commit`, `actions/runs?head_sha=`) a rendu 0 run alors
- * que les runs du sha existaient, verts (warhammer 9ab0b56, 02-12) ; quand il rend [], on relit les derniers runs de la
+ * Runs du sha. Le filtre par commit de l'API (`gh run list --commit`, `actions/runs?head_sha=`) peut rendre 0 run alors
+ * que les runs du sha existent, verts ; quand il rend [], on relit les derniers runs de la
  * branche (du dépôt sans branche connue) et on filtre le headSha soi-même.
  */
 export function ghRuns(gh: (args: string[]) => string, sha: string, branch?: string): GhRun[] {
@@ -98,7 +98,7 @@ export async function pollGithubCi(ctx: DeliverCtx, deps: DeliverDeps, sha: stri
 }
 
 /**
- * Journal des étapes (L516) : `step(etape, debut, ok)` ajoute une ligne à `deliveries-steps.log`. Une mesure, jamais bloquante :
+ * Journal des étapes : `step(etape, debut, ok)` ajoute une ligne à `deliveries-steps.log`. Une mesure, jamais bloquante :
  * une écriture qui échoue est signalée une seule fois, la livraison continue. `lots` n'est lu qu'à la première écriture.
  */
 export function stepJournal(ctx: DeliverCtx, deps: Pick<DeliverDeps, 'now'>, sha: string, lots: () => string[]) {

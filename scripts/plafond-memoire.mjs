@@ -1,4 +1,4 @@
-// L1056 (retour du compte pro du 03-12 : un mutant du test de mutation de canopy-charts a pris 12 Go et fait tomber le PC, OOM de WSL à 24 Go ; leur parade :
+// Un test qui s'emballe peut faire tomber la machine (un mutant d'un test de mutation a pris 12 Go, OOM de WSL à 24 Go ; parade :
 // systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0). Chaque session de cadence run et chaque commande de porte (celle du run, celle de
 // cadence verify --gate) joue dans son propre scope systemd de l'utilisateur, plafonné à `run.memoryMax` (scripts/regeneration.mjs, défaut min(8G, 50 % de la mémoire), `false` :
 // aucun plafond) et sans swap : au-delà, le noyau tue dans ce scope, jamais ailleurs sur la machine.

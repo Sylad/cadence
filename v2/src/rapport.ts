@@ -1,11 +1,11 @@
-// Issue #57 (compte pro, 13-11) : en --output-format json, claude -p ne rend que le message final du DERNIER tour. Une notification de tâche arrivée après
-// le rapport (un agent ou une commande de fond qui finit) ouvre un tour de plus, et sa réponse remplaçait le rapport dans le journal et l'état du run.
+// Issue #57 : en --output-format json, claude -p ne rend que le message final du DERNIER tour. Une notification de tâche arrivée après
+// le rapport (un agent ou une commande de fond qui finit) ouvre un tour de plus, et sa réponse remplacerait le rapport dans le journal et l'état du run.
 // La session parle donc en stream-json (../bench/bras.ts, argsClaude) : chaque tour finit par un événement `result`. Le tour 1 est celui du prompt ; un tour
 // suivant n'a pas été ouvert par le prompt (en vrai flux, après un événement system/task_notification, rien dans un message user :
 // test/fixtures/flux-notification-tardive-2.1.293.jsonl). Les tours se comptent donc sur les `result`, quel que soit le format de la notification.
-// Issue #58 (L728) : l'inverse. Le tour du prompt finit sur une ligne d'attente pendant que la suite tourne en fond ; la session reprend le travail aux tours
+// Issue #58 : l'inverse. Le tour du prompt finit sur une ligne d'attente pendant que la suite tourne en fond ; la session reprend le travail aux tours
 // ouverts par les notifications, et le vrai rapport est au dernier (test/fixtures/flux-attente-tache-de-fond-2.1.293.jsonl). Deviner le rapport à la forme
-// du flux (outils appelés, tâches de fond actives) a cédé cinq fois dans la journée : le lecteur ne devine plus, la session le dit (revue L728).
+// du flux (outils appelés, tâches de fond actives) cède trop souvent : le lecteur ne devine plus, la session le dit.
 // CONSIGNE EXPLICITE : le brief demande que le rapport final commence par la ligne MARQUEUR, seule sur sa ligne, et nulle part ailleurs (ni ligne
 // d'attente, ni réponse à une notification). Le rapport retenu est le DERNIER message qui commence par cette ligne ; le result de son tour décide de l'état.
 // Sans aucun marqueur, le dernier message de la session, et l'état, la ligne de fin et --liste disent « rapport sans marqueur : à vérifier dans le journal ».
@@ -17,7 +17,7 @@ export const marque = (texte: string) => texte.trimStart().split('\n')[0].trimEn
 
 /** Message de l'assistant sans appel d'outil ; `tour` : 1 pour le tour du prompt, 2 et plus pour un tour ouvert après lui (une notification de tâche) ;
  * `marque` : il commence par MARQUEUR ; `apres` : il vient après le rapport (dans son tour ou un tour suivant), il ne le remplace pas (issue #57) ;
- * `sujet` : la session ne faisait pas le travail demandé mais autre chose (L723 : « résolution du conflit au rebase »). */
+ * `sujet` : la session ne faisait pas le travail demandé mais autre chose (« résolution du conflit au rebase »). */
 export interface Message { texte: string; tour: number; marque?: true; apres?: true; sujet?: string }
 export type Evenement = { type?: string; result?: string; session_id?: string; total_cost_usd?: number; is_error?: boolean; subtype?: string; task_id?: string; api_error_status?: number | null;
   modelUsage?: Record<string, Record<string, number>>; message?: { id?: string; content?: unknown } };
@@ -96,7 +96,7 @@ export function lireFlux(stdout: string): Flux {
  * `rapport_sans_marqueur` s'il ne commence pas par MARQUEUR : à vérifier dans le journal).
  * Sinon (échec, délai, signal, quota), l'état ne reçoit pas de rapport et le journal nomme ce dernier message pour ce qu'il est : le dernier dit avant l'arrêt,
  * celui où le lead lit ce qui a été fait et ce qui reste.
- * `sujet` (L723) : la session faisait autre chose que le travail (une résolution de conflit) ; ses messages vont à l'état et au journal, marqués de leur sujet,
+ * `sujet` : la session faisait autre chose que le travail (une résolution de conflit) ; ses messages vont à l'état et au journal, marqués de leur sujet,
  * et le rapport reste celui du travail : un « fini » de résolution ne le remplace jamais. */
 export function garderRapport(e: EtatRapport, messages: Message[], out: (l: string) => void, fini = true, sujet?: string): void {
   const travail = messages.filter((m) => !m.apres), dernier = travail.at(-1);
@@ -120,7 +120,7 @@ export interface EtatRapport { rapport?: string; rapport_tour?: number; rapport_
 const SANS_MARQUEUR = 'rapport sans marqueur : à vérifier dans le journal';
 const origineJournal = (m: Message) => (!m.marque ? ' (sans marqueur : le dernier message de la session, à vérifier)'
   : m.tour > 1 ? ` (marqué, tour ${m.tour})` : '');
-/** D'où vient le rapport, pour la ligne de fin et --liste : marqué et son tour, ou sans marqueur (L728). */
+/** D'où vient le rapport, pour la ligne de fin et --liste : marqué et son tour, ou sans marqueur. */
 export const origineRapport = (e: EtatRapport) => (e.rapport_sans_marqueur ? SANS_MARQUEUR : `rapport marqué, tour ${e.rapport_tour}`);
 /** La consigne de fin partagée par les reprises d'une session (quota, bascule, conflit, correction) : même consigne que les briefs. */
 export const CONSIGNE_FINI = `puis dis « fini » dans un message qui commence par la ligne « ${MARQUEUR} » (seule sur sa ligne, et nulle part ailleurs)`;

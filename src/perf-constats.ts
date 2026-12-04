@@ -1,20 +1,22 @@
-// Comptes de `cadence perf` tirés des constats et des tests des lots rendus : tests instables sous charge (L354) et constats de revue écartés par L622 et L646 (L638).
+// Comptes de `cadence perf` tirés des constats et des tests des lots rendus : tests
+// instables sous charge et constats de revue écartés (majeur « inchangé », déjà noté).
 
 import type { DecisionConstat } from './decision-constat.js';
 
-/** Tests « instables sous charge » des lots rendus d'une fenêtre (L354) : lots qui en portent et tests distincts par lot, additionnés. */
+/** Tests « instables sous charge » des lots rendus d'une fenêtre : lots qui en portent et tests distincts par lot, additionnés. */
 export interface InstableCounts {
   lots: number;
   tests: number;
 }
 
-/** Les tests instables sous charge des lots donnés (L354). */
+/** Les tests instables sous charge des lots donnés. */
 export function instableCounts(set: { j: { instables?: string[] } }[]): InstableCounts {
   const withTests = set.filter((d) => (d.j.instables?.length ?? 0) > 0);
   return { lots: withTests.length, tests: withTests.reduce((n, d) => n + d.j.instables!.length, 0) };
 }
 
-/** Constats de revue écartés par L622 et L646 (L638) : sur les lots rendus d'une fenêtre, ceux dont la décision a été gardée ; `taux` null sans constat gardé  ; le même compte par journal (clé d'avant 3.0.0, gardée dans `perf --json`). */
+/** Constats de revue écartés (majeur « inchangé », déjà noté) : sur les lots rendus d'une fenêtre, ceux dont la décision a été gardée ; `taux` null sans
+ * constat gardé  ; le même compte par journal (clé d'avant 3.0.0, gardée dans `perf --json`). */
 export interface EcarteCounts {
   constats: number;
   ecartes: number;
@@ -24,13 +26,13 @@ export interface EcarteCounts {
 
 const DECISIONS: readonly unknown[] = ['compte', 'ecarte-inchange', 'ecarte-hors-regle', 'ecarte-deja-note'] satisfies DecisionConstat[];
 
-/** Les décisions lisibles des `constatsRevue` des pas d'un journal (L638) ; une entrée sans décision connue est ignorée. */
+/** Les décisions lisibles des `constatsRevue` des pas d'un journal ; une entrée sans décision connue est ignorée. */
 export function decisionsOf(steps: { constatsRevue?: unknown }[]): DecisionConstat[] {
   const kept = steps.flatMap((s) => (Array.isArray(s.constatsRevue) ? (s.constatsRevue as ({ decision?: unknown } | null)[]) : []));
   return kept.map((k) => k?.decision).filter((d): d is DecisionConstat => DECISIONS.includes(d));
 }
 
-/** Les constats de revue gardés des lots donnés et la part que les règles de L622 et L646 écartent (`ecarte-inchange`, `ecarte-deja-note`), au total et par journal. */
+/** Les constats de revue gardés des lots donnés et la part écartée (`ecarte-inchange`, `ecarte-deja-note`), au total et par journal. */
 export function ecarteCounts(set: { j: { wave: string; decisions?: DecisionConstat[] } }[]): EcarteCounts {
   const byJournal = new Map<string, { constats: number; ecartes: number }>();
   for (const { j } of set) {

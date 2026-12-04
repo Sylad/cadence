@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Fumée de cadence release (L696) : `cadence run` en mode léger, depuis le paquet installé, avec un faux claude.
-# 2.0.0 et 2.0.1 publiées sans v2/briefs/bras-A.md : ce run-là plantait chez un utilisateur npm (erreur 2 du relevé du 10-11).
+# Fumée de cadence release : `cadence run` en mode léger, depuis le paquet installé, avec un faux claude.
+# Un paquet publié sans un fichier que ce mode lit (v2/briefs/bras-A.md, par exemple) plante chez l'utilisateur npm, et seul le paquet installé le montre.
 # Lancé dans un dossier vide ; `cadence` est celui du paquet installé (PATH posé par la release).
 set -euo pipefail
 ici=$PWD

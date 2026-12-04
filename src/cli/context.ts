@@ -1,4 +1,4 @@
-// Le contexte commun des commandes de raf et de cadence (L488, sorti de cli.ts) : les options, ce que dispatch construit, les assistants partagés.
+// Le contexte commun des commandes de raf et de cadence : les options, ce que dispatch construit, les assistants partagés.
 import { parseArgs } from 'node:util';
 import { OPTIONS_RAF } from '../../scripts/options-raf.mjs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -16,14 +16,14 @@ export interface Io {
   env: NodeJS.ProcessEnv;
   out: (line: string) => void;
   err: (line: string) => void;
-  /** Avis qui ne sont pas des erreurs (plan hérité, L246) ; absent : `err`. `session --all` y met la vraie sortie d'erreur, pas sa sortie standard. */
+  /** Avis qui ne sont pas des erreurs (plan hérité) ; absent : `err`. `session --all` y met la vraie sortie d'erreur, pas sa sortie standard. */
   notice?: (line: string) => void;
   now: () => Date;
-  /** Entrée standard, lue en entier (hook pre-push, L405) ; absent : le descripteur 0. */
+  /** Entrée standard, lue en entier (hook pre-push) ; absent : le descripteur 0. */
   stdin?: () => string;
 }
 
-/** Les options de la ligne de commande, toutes commandes confondues : la table partagée avec cadence run (scripts/options-raf.mjs, revue L748). */
+/** Les options de la ligne de commande, toutes commandes confondues : la table partagée avec cadence run (scripts/options-raf.mjs). */
 const OPTIONS = OPTIONS_RAF;
 
 export function parseCli(argv: string[]) {
@@ -63,7 +63,7 @@ export function buildCtx(base: EarlyCtx & { command: string }): Ctx {
   // Installer les skills ou le hook ne lit pas le plan : un cadence.yaml fautif ne doit pas l'empêcher.
   const installing = command === 'skills' || (command === 'hook' && rest[0] === 'install');
   const planConfig = installing ? null : readPlanConfig(configPath, root);
-  // Le défaut (ni --file, ni RAF_FILE, ni plan:) : .cadence/raf.yaml, ou le docs/plan/raf.yaml hérité, dont le déplacement est proposé sur stderr (L246).
+  // Le défaut (ni --file, ni RAF_FILE, ni plan:) : .cadence/raf.yaml, ou le docs/plan/raf.yaml hérité, dont le déplacement est proposé sur stderr.
   // --file et RAF_FILE se lisent depuis le dossier courant ; le plan: de cadence.yaml, depuis la racine du dépôt où est ce fichier.
   const chosen = values.file ?? io.env.RAF_FILE ?? planConfig?.path;
   const fallback = chosen === undefined ? defaultPlan(root) : null;
@@ -84,9 +84,9 @@ export function buildCtx(base: EarlyCtx & { command: string }): Ctx {
 }
 
 /**
- * L807 : dans une session de `cadence run` (CADENCE_CLONE, posé par le run pour sa session), le worktree du run quand la commande est lancée depuis un
- * autre arbre du même dépôt — l'arbre principal, après un `cd` de la session. Le 22-11 (warhammer L98 r1), `news new` y a laissé un squelette d'entrée
- * qui a fait refuser l'intégration du run. Ailleurs (pas de run, autre dépôt, déjà dans le worktree) : null, la racine du dossier courant fait foi.
+ * Dans une session de `cadence run` (CADENCE_CLONE, posé par le run pour sa session), le worktree du run quand la commande est lancée depuis un
+ * autre arbre du même dépôt — l'arbre principal, après un `cd` de la session : sinon `news new` y laisse un squelette d'entrée
+ * qui fait refuser l'intégration du run. Ailleurs (pas de run, autre dépôt, déjà dans le worktree) : null, la racine du dossier courant fait foi.
  */
 function runClone(root: string, io: Io): string | null {
   const clone = io.env.CADENCE_CLONE;
@@ -98,12 +98,15 @@ function runClone(root: string, io: Io): string | null {
   }
 }
 
-/** Le dossier des Nouveautés : `--dir` depuis le dossier courant, sinon docs/nouveautes du worktree du run (L807) ou de la racine du dépôt. */
+/** Le dossier des Nouveautés : `--dir` depuis le dossier courant, sinon docs/nouveautes du worktree du run ou de la racine du dépôt. */
 function newsDirOf(root: string, dir: string | undefined, io: Io): string {
   return resolve(io.cwd, dir ?? join(runClone(root, io) ?? root, 'docs/nouveautes'));
 }
 
-/** `--verbose` (L453) : la ligne `id  état  titre entier` du lot touché par `done`, `ux`, `review`, `note`, `move`, `public` ; sans lui, rien de plus (une sous-tâche n'a pas de ligne). */
+/**
+ * `--verbose` : la ligne `id  état  titre entier` du lot touché par `done`, `ux`, `review`, `note`, `move`, `public` ; sans lui, rien de plus (une sous-tâche
+ * n'a pas de ligne).
+ */
 export function touchedLot(plan: Plan, id: string, verbose: boolean | undefined, io: Io): void {
   const lot = verbose ? plan.lots().find((l) => l.id === id) : undefined;
   if (lot) io.out(`${lot.id}  ${lot.status}  ${lot.title}`);

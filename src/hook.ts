@@ -10,14 +10,14 @@ export const REFUSED = 3;
 
 /** La marque d'un hook pre-push temporaire posé par cadence avant 3.0.0 : reconnue pour être remplacée (texte d'origine, à ne pas changer). */
 export const OLD_PRE_PUSH_MARK = '# cadence orchestrate — hook pre-push temporaire (retiré à la fin de la vague)';
-/** La marque du hook pre-push de la porte posé par cadence avant 3.0.0 (L426) : reconnue pour être remplacée. */
+/** La marque du hook pre-push de la porte posé par cadence avant 3.0.0 : reconnue pour être remplacée. */
 const GATE_PRE_PUSH_MARK = '# cadence — hook pre-push de la porte (L426) : refuse un push sans verdict vert de `cadence verify --gate`';
 
 const BLOCKS = {
   'post-commit': `${BEGIN}\ncommand -v raf >/dev/null 2>&1 && raf hook post-commit || true\n${END}\n`,
   // Seul un refus (hook.autostart: refuse, code 3) arrête le commit : un raf plus ancien ou en panne le laisse passer.
   'pre-commit': `${BEGIN}\nif command -v raf >/dev/null 2>&1; then raf hook pre-commit; [ $? -ne ${REFUSED} ] || exit 1; fi\n${END}\n`,
-  // L766 r1 : la garde du push (porte, revue de code). Une session lancée par cadence (RUN_SESSION_VAR de proc.ts) ne pousse jamais ; la ligne
+  // La garde du push (porte, revue de code). Une session lancée par cadence (RUN_SESSION_VAR de proc.ts) ne pousse jamais ; la ligne
   // qui le dit est celle des hooks déjà installés, à ne pas changer. L'entrée de git (les lignes des réfs poussées) est lue une fois, donnée à raf,
   // puis rendue au script maison qui suit le bloc.
   'pre-push': `${BEGIN}
@@ -35,8 +35,8 @@ ${END}
 };
 
 /**
- * Adds the raf blocks to post-commit, pre-commit and pre-push (L766 r1) without touching anything else already there.
- * The pre-commit block goes at the HEAD of the script (L697): a hand-written pre-commit that exits early (`exit 0` when nothing
+ * Adds the raf blocks to post-commit, pre-commit and pre-push without touching anything else already there.
+ * The pre-commit block goes at the HEAD of the script: a hand-written pre-commit that exits early (`exit 0` when nothing
  * it checks is staged) would never reach a block appended at the end, and a commit on a held branch would go through.
  * A block already there but lower is moved to the head, never duplicated.
  */

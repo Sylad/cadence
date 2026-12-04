@@ -1,7 +1,7 @@
-// L781 : les commandes du projet qui appellent cadence (cadence news build, la régénération du plan publié) ne tournent pas dans la session d'un run
-// (Bash(cadence:*) interdit, brief « n'utilise ni raf ni cadence ») : le 18-11, trois lots (finance L172, L173, warhammer L71) ont été intégrés avec les
-// données Nouveautés non régénérées, rejouées à la main par le lead. Le run joue lui-même, dans le worktree, juste avant la porte, les commandes que le
-// projet DÉCLARE sous `run.regenerate` de cadence.yaml (revue r1 : rien n'est deviné d'un nom de script), et commite leur sortie en un commit du lot :
+// Les commandes du projet qui appellent cadence (cadence news build, la régénération du plan publié) ne tournent pas dans la session d'un run
+// (Bash(cadence:*) interdit, brief « n'utilise ni raf ni cadence ») : sans le run, un lot serait intégré avec ses
+// données Nouveautés non régénérées, à rejouer à la main par le lead. Le run joue lui-même, dans le worktree, juste avant la porte, les commandes que le
+// projet DÉCLARE sous `run.regenerate` de cadence.yaml (rien n'est deviné d'un nom de script), et commite leur sortie en un commit du lot :
 // la porte juge le commit qui sera intégré, fichiers générés compris, et une commande en échec est rendue à la session comme une porte rouge.
 // Choisi plutôt qu'autoriser cadence dans la session : un geste du programme ne s'oublie pas, et la session garde son interdiction de toucher au plan.
 import { spawnSync } from 'node:child_process';
@@ -49,8 +49,8 @@ function remettre(wt: string, fichiers: string[], avant: Photo): void {
 }
 
 /**
- * Avant un rebase ou une reprise de session : retire TOUS les commits de régénération du run `id` depuis `base` (revue r1, M2 : une correction commitée
- * par-dessus l'enterrait, et le rebase suivant butait sur le fichier généré). Le plus récent d'abord ; un retrait qui ne passe pas (rebase en conflit,
+ * Avant un rebase ou une reprise de session : retire TOUS les commits de régénération du run `id` depuis `base` (une correction commitée
+ * par-dessus l'enterrerait, et le rebase suivant buterait sur le fichier généré). Le plus récent d'abord ; un retrait qui ne passe pas (rebase en conflit,
  * arbre sale) est annulé et le reste est gardé. Rien pendant un rebase en cours (une résolution de conflit). Rend le nombre de commits retirés.
  */
 export function retirerRegenerations(wt: string, id: string, base: string): number {

@@ -1,7 +1,7 @@
-// Analyse statique par techno (L801, D-23) : l'étape « analyse » de la porte de cadence run, déclarée par la clé `analyse:` de cadence.yaml.
+// Analyse statique par techno : l'étape « analyse » de la porte de cadence run, déclarée par la clé `analyse:` de cadence.yaml.
 // Une commande par outil (ESLint typé, tsc --noEmit, ruff, Checkstyle, PMD, CPD, SpotBugs, analyseurs .NET en SARIF…) ; son rapport est lu par un
 // lecteur de format (`fichier|règle → nombre`), puis jugé par un cliquet générique : une ligne de base par outil, versionnée ; seules les nouvelles
-// violations font échouer ; une baisse s'écrit (--ecrire), une hausse jamais. Le cliquet réutilise celui de scripts/qualite.mjs (L462 : comparer,
+// violations font échouer ; une baisse s'écrit (--ecrire), une hausse jamais. Le cliquet réutilise celui de scripts/qualite.mjs (comparer,
 // comparerMigration, creerLien, lireRef, remontees, neufsAuDessus), qui reste celui du code de cadence lui-même, et la règle des lots « config: true » de
 // scripts/lot-de-config.mjs (configChangee), commune aux deux. Rien de propre à un dépôt : la recette est dans docs/analyse.md.
 // JavaScript sans dépendance, comme scripts/regeneration.mjs : src et v2 l'importent hors de leur rootDir. Il lit la valeur déjà analysée (pas de yaml ici).
@@ -177,7 +177,7 @@ const JAVA = /\.java$/;
 const TOUT = String.raw`@SuppressWarnings\([^)]*"[aA][lL][lL]"`;
 /**
  * Par format : les fichiers lus (git ls-files sous le dossier de l'outil, filtrés par extension) et les motifs comptés, chacun sous `directive:<nom>`.
- * Chaque motif suit la façon dont l'outil lui-même reconnaît sa directive, quelle que soit la mise en forme du commentaire (revue L801 r2, M3'), et compte
+ * Chaque motif suit la façon dont l'outil lui-même reconnaît sa directive, quelle que soit la mise en forme du commentaire, et compte
  * plutôt trop que pas assez (un `/** … *\/` que l'outil n'honore pas compte aussi) :
  * - ESLint (shared/directives.js, plugin-kit parseDirective) : le texte du commentaire, blancs et sauts de ligne de tête ôtés, commence par la directive ;
  *   sous `//`, seules -line et -next-line valent. Donc `/*`, puis blancs, sauts de ligne ou `*`, puis la directive.
@@ -262,31 +262,31 @@ function declarations(racine, contre, cle) {
   return m;
 }
 /**
- * Ce que les commits du lot déclarent : `adoptions` (revue L801 r2, M1' : `Analyse-adoption: <outil>`, une ligne de base qui naît dans un lot ordinaire) et
- * `configs` (revue L801 r3, M3 : `Analyse-config: <outil>`, la voie d'un projet sans plan natif, où aucun lot n'est `config: true`).
+ * Ce que les commits du lot déclarent : `adoptions` (`Analyse-adoption: <outil>`, une ligne de base qui naît dans un lot ordinaire) et
+ * `configs` (`Analyse-config: <outil>`, la voie d'un projet sans plan natif, où aucun lot n'est `config: true`).
  */
 export const declarationsDuLot = (racine, contre) => ({ adoptions: declarations(racine, contre, 'Analyse-adoption'), configs: declarations(racine, contre, 'Analyse-config') });
 
 /**
- * Ce que l'analyse juge au départ du lot, pour configChangee de scripts/lot-de-config.mjs (L586 : la même règle « config: true », la même lecture des commits) :
+ * Ce que l'analyse juge au départ du lot, pour configChangee de scripts/lot-de-config.mjs (la même règle « config: true », la même lecture des commits) :
  * l'identité d'un outil (son entrée sous `analyse:` : nom, commande, format, dossier, rapport, chemin de la base, configs — retirée ou modifiée) et ses
  * `configs` ne changent pas hors d'un lot déclaré `config: true`. Sans cette garde, renommer l'outil (ou sa base) donnerait une base « neuve », donc libre, et
  * la hausse passerait. `departs` : les outils de cadence.yaml au départ.
- * Une ligne de base est NEUVE quand elle n'était pas celle du MÊME outil au départ (baseNeuve, revue L801 r4 : même nom, même chemin, fichier présent) : un
+ * Une ligne de base est NEUVE quand elle n'était pas celle du MÊME outil au départ (baseNeuve : même nom, même chemin, fichier présent) : un
  * fichier absent, mais aussi un fichier orphelin laissé par un outil retiré, ou déposé d'avance par un lot ordinaire, que personne ne jugeait. Elle est tenue
  * à sa mesure (jugerOutil) et passe par deux voies, toutes deux dites par la porte (`neuves`) : le lot `config: true`, ou l'ADOPTION
  * déclarée (`declare.adoptions`, declarationsDuLot) d'un lot ordinaire, qui touche ce qu'il veut (manifeste de dépendances compris) et ne dépend d'aucun plan.
  * Une adoption est un ajout pur : l'outil n'existait pas au départ (ou y était sans base, entrée inchangée), sa base n'est celle d'aucun outil du départ ;
  * ses `configs` sont libres dans ce lot, sauf celles qu'un outil du départ déclare déjà. Rien de ce que le départ jugeait n'y perd son juge : retirer ou
  * modifier un outil reste refusé, donc renommer (tsc → tsc2 : « tsc » retiré) aussi, adoption déclarée ou non.
- * SANS PLAN NATIF au départ (revue L801 r3, M3 : aucun lot ne peut y être `config: true`), un outil du départ change de config par un CHANGEMENT DÉCLARÉ
+ * SANS PLAN NATIF au départ (aucun lot ne peut y être `config: true`), un outil du départ change de config par un CHANGEMENT DÉCLARÉ
  * (`declare.configs` : la ligne `Analyse-config: <outil>` d'un commit du lot) : son entrée peut être modifiée (même nom, même chemin de base : ni
  * retrait, ni renommage, ni base déplacée — jamais une base neuve) et ses fichiers de `configs` (ceux du départ et ceux d'aujourd'hui) changer, sauf un
  * fichier qu'un autre outil du départ, non déclaré, lit aussi. La porte dit chaque changement (`dites`). Avec un plan natif la ligne ne vaut rien : seul le
  * lot `config: true`, que le plan du départ déclare, change une config.
  */
 /**
- * Revue L801 r4, M1 : une ligne de base est NEUVE quand elle n'était pas celle du même outil au départ du lot — pas d'outil de ce nom au départ, ou sous un
+ * Une ligne de base est NEUVE quand elle n'était pas celle du même outil au départ du lot — pas d'outil de ce nom au départ, ou sous un
  * autre chemin de base, ou fichier absent. Un fichier présent au départ ne suffit pas : orphelin (outil retiré, base laissée) ou déposé par un lot ordinaire,
  * aucun cliquet ne le jugeait, et son contenu n'est pas un plafond. `departs` : les outils de cadence.yaml au départ (outilsAuDepart).
  */
@@ -380,8 +380,8 @@ export function jugerOutil(racine, outil, mode, mesure, ref = null) {
 }
 
 /**
- * Revue L801 r3, M1, et r4, M1 : une base neuve (baseNeuve : absente au départ du lot, ou fichier qui n'y était pas la base de cet outil) n'a rien au-dessus d'elle à ne pas dépasser ; elle est
- * donc tenue à la mesure du commit jugé — aucune clé au-dessus de sa mesure, aucune clé que la mesure n'a pas (un fichier absent, une règle jamais violée).
+ * Une base neuve (baseNeuve : absente au départ du lot, ou fichier qui n'y était pas la base de cet outil) n'a rien au-dessus d'elle à ne pas dépasser ; elle
+ * est donc tenue à la mesure du commit jugé — aucune clé au-dessus de sa mesure, aucune clé que la mesure n'a pas (un fichier absent, une règle jamais violée).
  * Sinon une base gonflée à la main s'adopterait, et la hausse passerait aux lots suivants jusqu'au plafond inventé. `comparer` a déjà refusé ce qui dépasse.
  */
 function neuveHorsMesure({ base, mesure, nom, outil, ref, reprise }) {
@@ -420,7 +420,7 @@ function migrer(j) {
 
 /**
  * La mesure contre la base : ce qui empire refuse ; en mode 'ecrire', une baisse est écrite. À la porte (`--contre`), une clé d'un fichier neuf au-dessus
- * de sa mesure est refusée (L707, neufsAuDessus) : intégrée, elle deviendrait au lot suivant la clé d'un fichier « qui existait » et le laisserait regrossir.
+ * de sa mesure est refusée (neufsAuDessus) : intégrée, elle deviendrait au lot suivant la clé d'un fichier « qui existait » et le laisserait regrossir.
  */
 function comparerBase(j, mode) {
   const { base, mesure, fichier, nom, baseDepart, existe, ref } = j;
@@ -447,7 +447,7 @@ export function etapeAnalyse(valeur, cible) {
 }
 
 // Ce que l'analyse dit d'une porte VERTE et qui se relit : une base née dans le lot, une config changée par déclaration. La porte de cadence run reprend ces
-// lignes au journal et au détail de l'état integre (revue L801 r3, M2 : elle ne gardait que la sortie d'une porte rouge).
+// lignes au journal et au détail de l'état integre, pas seulement la sortie d'une porte rouge.
 const A_RELIRE = ['analyse : ligne de base neuve : ', 'analyse : config changée : '];
 /** Les lignes à relire de la sortie d'une commande de porte (vide pour toute autre commande que l'analyse). */
 export const lignesARelire = (sortie) => sortie.split('\n').filter((l) => A_RELIRE.some((p) => l.startsWith(p)));
@@ -498,7 +498,7 @@ function garder(io, o, tous, parse, ref) {
 }
 
 /**
- * Issue #72 (L811) : `--contre <ref>` dont le départ (merge-base HEAD <ref>) est HEAD lui-même — `--contre HEAD`, ou `origin/main` sur la CI d'un push à main,
+ * Issue #72 : `--contre <ref>` dont le départ (merge-base HEAD <ref>) est HEAD lui-même — `--contre HEAD`, ou `origin/main` sur la CI d'un push à main,
  * qui vaut alors le commit poussé. Le départ est le commit jugé : chaque base s'y compare à elle-même, et une base relevée à la main dans ce commit passe
  * avec la violation qu'elle couvre. Comparé au premier parent de HEAD : une base qui existait au parent et que HEAD relève (clé plus haute ou absente du
  * parent) est un refus (`refus`, code 1) ; une base née dans HEAD n'est pas jugée comme neuve (tenue à sa mesure) : c'est dit (`avis`), sans refus — un lot

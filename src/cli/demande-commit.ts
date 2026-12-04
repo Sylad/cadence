@@ -1,6 +1,6 @@
-// L910 (issue 74 du compte pro) : une entrée du registre des demandes créée ou modifiée en jouant le plan en attente est commitée tout de suite. Laissée
-// non suivie, D-<n>.json bloquait l'avance rapide du run suivant qui intègre son propre registre (vécu 2.0.18 et 13-11) ; le lead l'oubliait.
-// L894 : appelé après chaque écriture jouée (un commit par écriture), il dit aussi si le commit a échoué, pour arrêter l'application là.
+// Une entrée du registre des demandes créée ou modifiée en jouant le plan en attente est commitée tout de suite. Laissée
+// non suivie, D-<n>.json bloque l'avance rapide du run suivant qui intègre son propre registre, et le lead l'oublie.
+// Appelé après chaque écriture jouée (un commit par écriture), il dit aussi si le commit a échoué, pour arrêter l'application là.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { commitPaths, git } from '../git.js';

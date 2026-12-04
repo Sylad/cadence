@@ -88,7 +88,8 @@ export function candidates(root: string): string[] {
 /** Le dépôt a-t-il un plan, à l'ancien emplacement ou au nouveau ? */
 export const hasPlan = (root: string): boolean => existsSync(join(root, PLAN_LEGACY)) || existsSync(join(root, PLAN_DEFAULT));
 
-/** La clé de la porte à migrer (L855) : `{ retirees }` quand l'ancienne clé est à renommer `porte:` (avec les clés qu'elle perd), null quand il n'y a rien à faire ; refus nommé sinon. */
+/** La clé de la porte à migrer : `{ retirees }` quand l'ancienne clé est à renommer `porte:`
+ * (avec les clés qu'elle perd), null quand il n'y a rien à faire ; refus nommé sinon. */
 export function porteMigration(root: string): { retirees: string[] } | null {
   const file = join(root, 'cadence.yaml');
   if (!existsSync(file)) return null;
@@ -158,14 +159,14 @@ export function planMigration(root: string): Migration {
   return result;
 }
 
-/** Les lignes de la clé de la porte renommée (L855) : le renommage, puis les clés retirées. */
+/** Les lignes de la clé de la porte renommée : le renommage, puis les clés retirées. */
 const porteLines = (p: { retirees: string[] }): string[] => [
   'cadence.yaml : orchestrate: renommée porte:',
   ...(p.retirees.length ? [`  clés retirées (ne servaient qu'aux vagues) : ${p.retirees.join(', ')}`] : []),
 ];
 
 /**
- * La sortie lisible de la migration (aussi pour --dry-run) : le déplacement, chaque fichier touché, ce qui est épargné, puis la clé de la porte renommée (L855).
+ * La sortie lisible de la migration (aussi pour --dry-run) : le déplacement, chaque fichier touché, ce qui est épargné, puis la clé de la porte renommée.
  * `m` null : le dépôt n'a pas de plan, seule la clé est migrée.
  */
 export function describeMigration(m: Migration | null, dryRun: boolean, porte: { retirees: string[] } | null = null): string[] {

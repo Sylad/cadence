@@ -15,7 +15,10 @@ interface ForeignEntry {
   used: Partial<Record<Field, string>>;
 }
 
-/** Livré hors de `cadence deliver` (L530) : l'état du plan, lu avant sa traduction en `done`, est un de `deliveredStatuses` ; le jour est celui de la clôture, le sha n'est pas connu. */
+/**
+ * Livré hors de `cadence deliver` : l'état du plan, lu avant sa traduction en `done`, est un de `deliveredStatuses` ; le jour est celui de la
+ * clôture, le sha n'est pas connu.
+ */
 const deliveredBy = (lot: Lot, theirs: unknown, format: PlanFormat): Pick<Lot, 'delivered'> =>
   lot.finished !== undefined && theirs != null && format.deliveredStatuses?.includes(String(theirs)) ? { delivered: { date: lot.finished, sha: '' } } : {};
 
@@ -61,7 +64,7 @@ export function readForeignEntry(r: Record<string, unknown>, i: number, format: 
       quickwin: pick('quickwin'),
       visible: pick('visible'),
       screen: pick('screen'),
-      // Le `spec:` d'un plan tenu par un autre outil n'est à nous que s'il est mappé, et seul `true` compte : ailleurs c'est souvent un chemin de document (L198).
+      // Le `spec:` d'un plan tenu par un autre outil n'est à nous que s'il est mappé, et seul `true` compte : ailleurs c'est souvent un chemin de document.
       spec: format.fields.spec && pick('spec') === true ? true : undefined,
       public: pick('public'),
       every: pick('every'),
@@ -100,13 +103,13 @@ function foreignLots(raw: Record<string, unknown>[], format: PlanFormat): Lot[] 
 }
 
 /**
- * Un plan tenu par un autre outil, lu sans le migrer (L606) : sa lecture et le motif de ses références sont calculés une fois — le plan
- * ne change pas sous raf, qui ne l'écrit jamais. Seul l'acquittement docs-ok s'écrit, dans un fichier de cadence (L386).
+ * Un plan tenu par un autre outil, lu sans le migrer : sa lecture et le motif de ses références sont calculés une fois — le plan
+ * ne change pas sous raf, qui ne l'écrit jamais. Seul l'acquittement docs-ok s'écrit, dans un fichier de cadence.
  */
 export class ForeignPlan implements PlanReader {
   readonly readonly = true;
   private read?: { lots: Lot[]; refs: RegExp | null; tasks: Set<string>; ids: Set<string> };
-  /** `.cadence/docs-ok.yaml` à côté du cadence.yaml lu (L386) ; null sans cadence.yaml. */
+  /** `.cadence/docs-ok.yaml` à côté du cadence.yaml lu ; null sans cadence.yaml. */
   private readonly docsOkFile: string | null;
 
   constructor(
@@ -158,7 +161,7 @@ export class ForeignPlan implements PlanReader {
     return this.docsOkFile ? [DOCS_OK_FILE] : [];
   }
 
-  /** L'acquittement va dans le fichier docs-ok de cadence, le plan n'est pas touché (L386). */
+  /** L'acquittement va dans le fichier docs-ok de cadence, le plan n'est pas touché. */
   acknowledgeDocs(ref: string, reason: string, today: Day): void {
     const file = this.docsOkFile;
     if (!file) throw new RafError(`plan en lecture seule : ${this.path} est tenu par un autre outil — pas de cadence.yaml lu, donc pas de ${DOCS_OK_FILE} où acquitter`);

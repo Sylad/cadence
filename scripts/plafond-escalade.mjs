@@ -1,5 +1,5 @@
-// L971 (avis du compte pro, revue D-30 du 30-11) : plafond de coût avant l'escalade vers Fable de cadence run (L726, v2/src/run/escalade.ts).
-// Vécu : 21 runs escaladés = 26 % de la dépense pour 8 % des runs ; le lot L213 du pro a coûté 286 $ en 7 runs. Au-delà d'un coût cumulé par lot (tous ses
+// Plafond de coût avant l'escalade vers Fable de cadence run (v2/src/run/escalade.ts).
+// Mesuré : les runs escaladés font 26 % de la dépense pour 8 % des runs, et un seul lot a coûté 286 $ en 7 runs. Au-delà d'un coût cumulé par lot (tous ses
 // runs, `cout_usd` de leurs états dans ../.cadence-run/, celui du run en cours compris), cadence run n'escalade plus : au lancement, il ne lance aucune
 // session ; pendant une correction de porte rouge, il ne relance pas la session. Dans les deux cas, le run finit en `plafond-cout` et rend la main au lead,
 // avec le coût cumulé et le plafond. Le plafond : `run.escalationCostCap` de cadence.yaml, lu par scripts/regeneration.mjs (40 $ par défaut, `false` : aucun).
@@ -20,7 +20,7 @@ const cout = (r) => (typeof r.cout_usd === 'number' && Number.isFinite(r.cout_us
 export const coutDuLot = (runs, courant = 0) => runs.reduce((n, r) => n + cout(r), courant);
 
 /**
- * L'escalade `escalade` (sa raison, celle de L726) refusée quand le coût cumulé atteint le plafond, ou null : elle a lieu comme avant. Un lot sans run
+ * L'escalade `escalade` (sa raison, celle d'escalade.ts) refusée quand le coût cumulé atteint le plafond, ou null : elle a lieu comme avant. Un lot sans run
  * passé et sans coût n'est jamais bloqué (0 $ n'atteint aucun plafond, qui est plus grand que 0) ; `plafond` null ou absent : aucun plafond.
  */
 export function plafondAtteint(plafond, runs, courant, escalade) {
@@ -42,7 +42,7 @@ export function lignePlafond(id, lot, p) {
 const atteint = (p) => `plafond de coût du lot atteint (${dollars(p.cumul_usd)} ≥ ${dollars(p.plafond_usd)}`;
 
 /**
- * Le départ d'un run (escalade.ts, modeleDeDepart) une fois l'escalade de L726 décidée ou non : `escalade` sa raison, ou null. Sous le plafond, Fable ;
+ * Le départ d'un run (escalade.ts, modeleDeDepart) une fois l'escalade décidée ou non : `escalade` sa raison, ou null. Sous le plafond, Fable ;
  * au-dessus, le modèle choisi, la raison le dit, et `plafond` ; `rendu` quand le modèle venait du défaut : le run ne lance aucune session. Un choix
  * explicite (--modele, CADENCE_RUN_MODELE) joue sans escalade.
  */
@@ -64,8 +64,8 @@ export const champsDepart = (d, plafond) => ({
 });
 
 /**
- * Ouvre la correction de porte rouge `rouge` dans l'état `e` (run.ts, ouvrirCorrection, qui le sauve). L726 : à la `passe`e passe de correction du lot
- * (`numero`, celles des runs précédents comprises), la session passe sur fable, la même session. L971 : au-delà du plafond de coût du lot (`runs()`, les
+ * Ouvre la correction de porte rouge `rouge` dans l'état `e` (run.ts, ouvrirCorrection, qui le sauve). À la `passe`e passe de correction du lot
+ * (`numero`, celles des runs précédents comprises), la session passe sur fable, la même session. Au-delà du plafond de coût du lot (`runs()`, les
  * runs précédents du lot, et le run en cours), la correction n'est pas ouverte, le run passe en plafond-cout et la fonction rend vrai ; une réponse du
  * lead (`parLead`) l'ouvre sans escalade, sur le modèle actuel.
  */

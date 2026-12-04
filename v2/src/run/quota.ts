@@ -1,16 +1,16 @@
-// Fin de quota d'une session claude -p (D-15, L700). Doc officielle lue le 11-11 : en claude -p, elle ne se reconnaît qu'au texte du résultat,
+// Fin de quota d'une session claude -p. D'après la doc officielle, en claude -p, elle ne se reconnaît qu'au texte du résultat,
 // « You've hit your weekly limit · resets <jour heure> » (limite hebdo : tous les modèles) ou « You've hit your Opus limit » (Opus seul).
 // Le résultat COMMENCE par ce texte : un compte rendu qui le cite plus loin n'est pas une fin de quota.
-// L864 (issue #75) : la limite de 5 h, « You've hit your 5-hour limit · resets 1:30pm » (vécu 25-11, 3 runs mis en echec), bloque aussi tous les modèles : on attend.
+// Issue #75 : la limite de 5 h, « You've hit your 5-hour limit · resets 1:30pm », bloque aussi tous les modèles : on attend.
 
 export type Limite = 'hebdo' | 'opus' | '5h';
-/** `raison` : pourquoi `reprise` est null quand l'heure se lit mais ne se croit pas (revue L864, M1). */
+/** `raison` : pourquoi `reprise` est null quand l'heure se lit mais ne se croit pas. */
 export interface Quota { limite: Limite; reprise: string | null; texte: string; raison?: string }
 
 const MESSAGE = /^You['’]ve hit your (weekly|Opus|5[- ]?hours?) limit\b/i;
 const JOURS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const MOIS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-// Revue L864 (M1), L952 : une remise à zéro n'est jamais au-delà de la borne de sa limite (5 h ; 7 j pour hebdo et Opus). Une heure passée de peu (horloge en
+// Une remise à zéro n'est jamais au-delà de la borne de sa limite (5 h ; 7 j pour hebdo et Opus). Une heure passée de peu (horloge en
 // avance, « Mon 9am » lu à 9:05) se lit comme maintenant : reprise après la marge (REPRISES_QUOTA_MAX de run.ts). Au-delà de la borne : pas de reprise seule.
 const AVANCE_TOLEREE_MS = 15 * 60_000, RETARD_TOLERE_MS = 5 * 60_000, SEPT_J_MS = 7 * 24 * 3600_000;
 const BORNES: Record<Limite, { ms: number; dit: string }> = { '5h': { ms: 5 * 3600_000, dit: "5 h d'une limite de 5 h" },
@@ -41,7 +41,7 @@ function lireReprise(texte: string, maintenant: Date, limite: Limite): { reprise
   const fz = /\(([A-Za-z_]+(?:\/[A-Za-z_+-]+)*)\)/.exec(apres)?.[1];
   let fuseau = Intl.DateTimeFormat().resolvedOptions().timeZone;
   if (fz) try { new Intl.DateTimeFormat('en-US', { timeZone: fz }); fuseau = fz; } catch { /* fuseau inconnu : celui de la machine */ }
-  // Revue L700 r1 (D-18) : jour, mois et heure se lisent hors de la parenthèse du fuseau (America/Montevideo n'est pas un lundi, Thunder_Bay pas un jeudi).
+  // Jour, mois et heure se lisent hors de la parenthèse du fuseau (America/Montevideo n'est pas un lundi, Thunder_Bay pas un jeudi).
   const quand = apres.replace(/\([^)]*\)/g, ' '), ampm = /\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i.exec(quand), h24 = /\b(\d{1,2}):(\d{2})\b/.exec(quand);
   if (!ampm && !h24) return { reprise: null };
   let h = Number((ampm ?? h24)![1]); const mn = Number((ampm ?? h24)![2] ?? 0);
@@ -51,7 +51,7 @@ function lireReprise(texte: string, maintenant: Date, limite: Limite): { reprise
   const md = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})\b/i.exec(quand);
   const js = /\b(sun|mon|tue|wed|thu|fri|sat)[a-z]*\b/i.exec(quand);
   // Les occurrences de l'heure dite autour de maintenant (date : l'an d'avant, celui-ci, le suivant ; jour : semaine d'avant, celle-ci, la suivante ;
-  // heure seule : hier, aujourd'hui, demain), dans l'ordre, puis bornée selon la limite (repriseBornee : 5 h, ou 7 j depuis L952).
+  // heure seule : hier, aujourd'hui, demain), dans l'ordre, puis bornée selon la limite (repriseBornee : 5 h, ou 7 j).
   const ecart = js ? (JOURS.indexOf(js[1].toLowerCase()) - auj.js + 7) % 7 : 0, pas = js ? 7 : 1;
   const occurrences = [-1, 0, 1].map((d) => (md ? instant(auj.a + d, MOIS.indexOf(md[1].toLowerCase()), Number(md[2]), h, mn, fuseau)
     : instant(auj.a, auj.m, auj.j + ecart + d * pas, h, mn, fuseau)));

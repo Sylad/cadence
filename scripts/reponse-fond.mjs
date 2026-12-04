@@ -1,7 +1,7 @@
-// L1058 (retour du compte pro du 03-12) : `cadence run --reponse <id> "…" --fond` restait au premier plan. La branche --reponse rendait avant de lire
-// --fond, qui finissait collé au texte de la réponse, et la reprise vivait et mourait avec la session lanceuse ; `--fond --reponse …` était refusé.
-// Ici : la lecture de la commande de reprise (--fond où qu'il soit, jamais dans le texte) et le détachement sous un veilleur (L711), partagé avec un
-// lancement --fond (L709, L773 : un journal par run, fond-<id>.log).
+// `cadence run --reponse <id> "…" --fond` : --fond se lit où qu'il soit, jamais dans le texte de la réponse, et la reprise se détache
+// de la session lanceuse au lieu de vivre et mourir avec elle.
+// Ici : la lecture de la commande de reprise et le détachement sous un veilleur, partagé avec un
+// lancement --fond (un journal par run, fond-<id>.log).
 // JavaScript sans dépendance, comme scripts/attente-fin-run.mjs : v2 l'importe hors de son rootDir (le budget de lignes de v2/src, R29, garde la colle seule).
 import { execFileSync, spawn } from 'node:child_process';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
@@ -19,7 +19,7 @@ export function lireReponse(a) {
 
 /**
  * Relance `cadence run <args>` détaché (nouvelle session, nouveau groupe) sous un veilleur, sortie dans ../.cadence-run/fond-<id>.log ; rend le journal.
- * `mode` : 'wx' pour un lancement (L773, issue #64 : deux runs de la même seconde mêlaient leurs lignes dans fond-<heure>.log ; le journal porte l'id
+ * `mode` : 'wx' pour un lancement (issue #64 : deux runs de la même seconde mêlent leurs lignes dans un journal nommé à l'heure ; le journal porte l'id
  * du run, choisi par le lanceur, et un journal déjà là n'est jamais repris), 'a' pour une reprise (le journal du run, complété).
  */
 export function detacher(cwd, args, id, mode) {

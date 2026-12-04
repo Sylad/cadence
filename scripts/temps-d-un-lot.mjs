@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Étude L517 : où part le temps d'un lot. Rejoue docs/mesures/temps-d-un-lot.md sur les journaux réels.
+// Étude : où part le temps d'un lot. Rejoue docs/mesures/temps-d-un-lot.md sur les journaux réels.
 //   node scripts/temps-d-un-lot.mjs [--runs <.cadence/runs>] [--since ISO] [--until ISO] [--transcripts <~/.claude/projects>] [--corrections <corrections.json>] [--json]
 // Sources : états `<vague>/<projet>--<lot>.json` (pas, dates, jetons, estimate), `<vague>/journal.log` (attente de créneau, intégration),
 // transcripts `<transcripts>/*/<sessionId>.jsonl` (outils, horodatés), et la sortie de `cadence corrections --json` pour la cause des passes.

@@ -1,4 +1,4 @@
-// L987 (D-53, banc rouge du 01-12 : « on perd des heures ») : le pré-vol du banc complet. Avant le court et les séquences (plusieurs heures), une
+// Le pré-vol du banc complet : un banc complet qui rougit tard perd des heures. Avant le court et les séquences (plusieurs heures), une
 // vingtaine de minutes : le banc 1 sans juge, puis les ETAPES_PREVOL premières étapes de chaque séquence, une répétition, cadence-run contre A,
 // détecteurs de fuite compris. Il ne juge pas la qualité (deux étapes ne disent rien du verdict), seulement ce qui rend le banc complet rouge quoi
 // que fasse le candidat : un bras qui plante ou ne livre rien, une fuite, une suite ou une mesure en erreur, des réglages changés. Au premier de
@@ -44,7 +44,7 @@ export type JouerPrevol = { court: (io: Io) => Promise<string[]>; sequence: (id:
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e)).split('\n')[0];
 
-/** Ce que joue le banc du court réel, remplacé par les tests (revue L987) : bras, préparation des clones, contrôle « prêt à passer », empreinte. */
+/** Ce que joue le banc du court réel, remplacé par les tests : bras, préparation des clones, contrôle « prêt à passer », empreinte. */
 export type DepsCourt = { exec: Executeur; prep: typeof preparer; pret: (racine: string, bras: Record<string, DefBras>) => string | null; empreinte: () => string };
 const COURT_REEL: DepsCourt = { exec: executeurClaude, prep: preparer, pret: (racine, bras) => pretAPasser(REPO, bras, racine), empreinte: () => empreinte(REPO) };
 
@@ -69,7 +69,7 @@ function sequenceReelle(id: string, io: Io): Promise<string[]> {
 export const PREVOL_REEL: JouerPrevol = { court: courtReel, sequence: sequenceReelle };
 
 /**
- * L987 : le pré-vol, dans l'ordre du banc complet (`parties` : COURT ou ids de séquences, ce qui rougit le plus souvent d'abord) ; le banc du court
+ * Le pré-vol, dans l'ordre du banc complet (`parties` : COURT ou ids de séquences, ce qui rougit le plus souvent d'abord) ; le banc du court
  * est toujours joué (il vérifie aussi les détecteurs de fuite des bancs), en dernier s'il n'est pas à rejouer. Null quand tout passe ; sinon la cause
  * du premier rouge systémique, avec sa ligne « ROUGE — pré-vol » (que `banc-mini-blue.sh attendre` montre), et rien d'autre n'est joué.
  */

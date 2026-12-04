@@ -1,4 +1,4 @@
-// L711 (issue #55 du compte pro) : un run --fond mort avec la session Claude Code lanceuse, journal vide, cause non reproduite sur Big-Blue.
+// Issue #55 : un run --fond peut mourir avec la session Claude Code lanceuse, journal vide, sans cause reproductible.
 // Ce module (racine de src/ : il sert run et bench) laisse dans le journal du run de quoi l'établir au prochain cas : l'identité du processus au lancement, le signal reçu et l'heure, sans rien
 // changer à la façon dont le run s'arrête.
 import { spawn, spawnSync } from 'node:child_process';
@@ -57,7 +57,7 @@ export function veiller(args: string[], env: NodeJS.ProcessEnv, cwd: string, out
   const gestion = SIGNAUX.map((s) => [s, recu(s)] as const);
   for (const [s, g] of gestion) process.on(s, g);
   return new Promise((fini) => run.on('exit', (code, signal) => {
-    // L837 : un run tué (signal) n'a pas joué sa fin : le veilleur arrête les processus qui portent sa marque (session, porte, serveurs). Avant la ligne de
+    // Un run tué (signal) n'a pas joué sa fin : le veilleur arrête les processus qui portent sa marque (session, porte, serveurs). Avant la ligne de
     // fin du run : l'enveloppe de la session, arrêtée ici, écrit sa propre cause, et la dernière cause du journal (--liste) reste celle du run.
     const arret = env.CADENCE_RUN_ID ? lignesArret(env.CADENCE_RUN_ID, arreterProcessusDuRun(env.CADENCE_RUN_ID)) : [];
     if (signal) out(ligneCause(`le processus du run (pid ${run.pid}) a reçu ${signal} et s'est arrêté (code ${128 + (constants.signals[signal] ?? 0)})`));

@@ -1,4 +1,4 @@
-// Lecture d'un texte bash pour le relevé des appels réels (L1032) : scripts/appels-reels.mjs y cherche les commandes qui lancent cadence ou raf.
+// Lecture d'un texte bash pour le relevé des appels réels : scripts/appels-reels.mjs y cherche les commandes qui lancent cadence ou raf.
 // RÈGLE DE CONCEPTION : dans le doute, le relevé COMPTE. Un surcompte est sans risque ; un faux zéro ferait retirer une commande utilisée.
 // Donc ici : aucune branche de `&&`, `||` ou d'un groupe n'est sautée (pas de court-circuit, `false && X` compte X) ; toute substitution `$(…)` ou
 // `` `…` `` est jouée où qu'elle soit (mot, guillemets, calcul `$((…))`, cible de redirection, `<<<`, corps d'un heredoc non cité) ; le corps d'un

@@ -1,6 +1,6 @@
-// L705 (D-7) : coupes du socle d'une session de cadence run, chiffrées par L694 (docs/mesures/socle-session-2026-11-11.md) et mesurées sur de vraies
-// sessions le 12-11 (même page, « Coupes appliquées ») : C2, C3 et C4 sont des réglages passés par --settings, actifs dans chaque run ; C1 (worktree hors
-// de l'arborescence du dépôt) est une option du dépôt (`run.worktreeOutside` de cadence.yaml), désactivée par défaut. Depuis L936, le CLAUDE.md des
+// Coupes du socle d'une session de cadence run, chiffrées et mesurées sur de vraies sessions (docs/mesures/socle-session-2026-11-11.md,
+// « Coupes appliquées ») : C2, C3 et C4 sont des réglages passés par --settings, actifs dans chaque run ; C1 (worktree hors
+// de l'arborescence du dépôt) est une option du dépôt (`run.worktreeOutside` de cadence.yaml), désactivée par défaut. Le CLAUDE.md des
 // dossiers au-dessus du dépôt est exclu par défaut (`claudeMdExcludes`, `run.session.parentClaudeMd`) quel que soit l'emplacement du worktree : la sécurité
 // d'un run ne repose pas sur lui, mais sur `porte.prodAccess` (sans lui : ni kubectl, ni helm, ni KUBECONFIG). Le banc ne prend aucune de ces coupes.
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { parse } from 'yaml';
 import { lireSessionRun, type SessionRun } from '../../scripts/regeneration.mjs';
 import { dossierCadence } from './verrou.js';
-import { delaiMaxSelonWorkers } from '../../scripts/workers-charge.mjs'; // L812/t1 : le délai d'une porte au plancher de workers
+import { delaiMaxSelonWorkers } from '../../scripts/workers-charge.mjs'; // le délai d'une porte au plancher de workers
 
 /** Les plugins que la session garde : cadence (ses skills, son hook de bornes) et playwright (voir l'écran). */
 export const PLUGINS_GARDES = ['cadence', 'playwright'];
@@ -17,7 +17,7 @@ export const PLUGINS_GARDES = ['cadence', 'playwright'];
 /** Dossier de configuration de Claude Code : `$CLAUDE_CONFIG_DIR`, sinon `~/.claude`. */
 const dossierClaude = (env: NodeJS.ProcessEnv) => env.CLAUDE_CONFIG_DIR || join(env.HOME || homedir(), '.claude');
 
-/** Plugins activés (`enabledPlugins: { "<id>": true }`) chez l'utilisateur et dans le projet du worktree : la règle de src/orchestrate/launch.ts (L398). */
+/** Plugins activés (`enabledPlugins: { "<id>": true }`) chez l'utilisateur et dans le projet du worktree : la règle de src/orchestrate/launch.ts. */
 function pluginsActifs(worktree: string, env: NodeJS.ProcessEnv): string[] {
   const home = dossierClaude(env), ids = new Set<string>();
   for (const f of [join(home, 'settings.json'), join(worktree, '.claude', 'settings.json'), join(worktree, '.claude', 'settings.local.json')]) {
@@ -29,7 +29,7 @@ function pluginsActifs(worktree: string, env: NodeJS.ProcessEnv): string[] {
 }
 
 /**
- * Réglages ajoutés au `--settings` de chaque session du run (documentation officielle de Claude Code, lue le 12-11) :
+ * Réglages ajoutés au `--settings` de chaque session du run (documentation officielle de Claude Code) :
  * C2 `enabledPlugins` à false pour les plugins activés sauf ceux de PLUGINS_GARDES ; C3 `disableClaudeAiConnectors` (connecteurs du compte claude.ai,
  * code.claude.com/docs/en/mcp « Disable claude.ai connectors » ; les serveurs des plugins restent) ; C4 `autoMemoryEnabled` à false (mémoire auto,
  * code.claude.com/docs/en/memory). Les autres réglages de l'utilisateur et du projet s'appliquent comme avant.
@@ -41,9 +41,9 @@ export function reglagesRun(worktree: string, env: NodeJS.ProcessEnv = process.e
 }
 
 /**
- * L936 (D-45) : outils intégrés de Claude Code qui servent au lead ou à une session interactive, jamais à une session `claude -p` de cadence run
+ * Outils intégrés de Claude Code qui servent au lead ou à une session interactive, jamais à une session `claude -p` de cadence run
  * (publier une page, piloter un workflow ou une équipe d'agents, se réveiller plus tard, proposer un plugin, changer de worktree…). Leurs schémas
- * pesaient 20,5 k jetons au premier appel (mesure du 28-11, docs/mesures/socle-run-2026-11-28.md) ; ajoutés aux `--disallowedTools` du run, ils
+ * pèsent 20,5 k jetons au premier appel (docs/mesures/socle-run-2026-11-28.md) ; ajoutés aux `--disallowedTools` du run, ils
  * disparaissent du contexte. Restent Bash, Read, Edit, Write, Agent, Skill, ToolSearch (outils différés de playwright), WebSearch, NotebookEdit…
  */
 export const OUTILS_DU_LEAD = ['Artifact', 'ArtifactComments', 'ArtifactData', 'Workflow', 'ScheduleWakeup', 'CronCreate', 'CronDelete', 'CronList', 'DesignSync',
@@ -51,7 +51,7 @@ export const OUTILS_DU_LEAD = ['Artifact', 'ArtifactComments', 'ArtifactData', '
   'SendUserFile', 'PushNotification', 'RemoteTrigger', 'ReportFindings', 'Monitor'];
 
 /**
- * L936 (revue, M1) : un serveur MCP de navigateur sert aux sondes d'un lot visible ; il reste par défaut quelle que soit sa source (plugin playwright,
+ * Un serveur MCP de navigateur sert aux sondes d'un lot visible ; il reste par défaut quelle que soit sa source (plugin playwright,
  * ou serveur ajouté par `claude mcp add` dans `.claude.json`), sans qu'un projet ait à le nommer dans `keepMcpServers`. Reconnu à son nom.
  */
 export const SERVEUR_NAVIGATEUR = /playwright|puppeteer|chrome-devtools|browser/i;
@@ -91,12 +91,12 @@ function claudeMdParents(worktree: string, utilisateur: string): string[] {
 }
 
 /**
- * L936 (D-45) : ce que le socle d'une session du run ne garde pas de la configuration de l'utilisateur, selon `run.session` (mesure du 28-11 :
+ * Ce que le socle d'une session du run ne garde pas de la configuration de l'utilisateur, selon `run.session` (mesure :
  * docs/mesures/socle-run-2026-11-28.md). Rien n'y est propre à un dossier : tout se lit sur la machine et dans le cadence.yaml du dépôt.
  * - `claudeMdExcludes` : le CLAUDE.md des dossiers au-dessus du dépôt (destiné au lead), sauf `parentClaudeMd: true` ; celui de l'utilisateur si `userClaudeMd: false` ;
  * - `permissions.deny` `Agent(<nom>)` : agents de l'utilisateur (`<config>/agents`) et des plugins gardés, sauf `keepAgents` ; ceux du projet et les intégrés restent ;
  * - `skillOverrides` `off` : skills de l'utilisateur (`<config>/skills`), sauf `keepSkills` et ceux que `cites` (demande et brief) ou un CLAUDE.md gardé
- *   nomment ; ceux du projet, des plugins (Claude Code 2.1.325 ne les coupe pas ainsi, mesuré le 28-11 : la liste les garde) et les intégrés restent ;
+ *   nomment ; ceux du projet, des plugins (Claude Code 2.1.325 ne les coupe pas ainsi, mesuré : la liste les garde) et les intégrés restent ;
  * - `deniedMcpServers` : serveurs MCP de l'utilisateur (`mcpServers` de `.claude.json`), sauf `keepMcpServers` et ceux de navigateur (SERVEUR_NAVIGATEUR) ;
  *   ceux du projet et des plugins restent.
  */
@@ -116,16 +116,16 @@ export function coupesSession(worktree: string, env: NodeJS.ProcessEnv, pluginsG
     ...(skills.length ? { skillOverrides: Object.fromEntries(skills.map((n) => [n, 'off'])) } : {}), ...(mcp.length ? { deniedMcpServers: mcp.map((serverName) => ({ serverName })) } : {}) };
 }
 
-/** Une commande de la porte (`porte.test`, `porte.build`) a 30 min à la part pleine des workers ; moins de workers sous charge, jusqu'à quatre fois plus (L812/t1, `delaiSelonWorkers`). */
+/** Une commande de la porte (`porte.test`, `porte.build`) a 30 min à la part pleine des workers, jusqu'à 4 fois plus sous charge (`delaiSelonWorkers`). */
 export const PORTE_MS = 30 * 60_000;
-/** Plafond du timeout d'un Bash de la session (L763) : le délai le plus long d'une commande de la porte, celle-ci jouée au plancher de workers (L812/t1). */
+/** Plafond du timeout d'un Bash de la session : le délai le plus long d'une commande de la porte, celle-ci jouée au plancher de workers. */
 export const BASH_MAX_MS = delaiMaxSelonWorkers(PORTE_MS);
 /** Dossier des hooks (v2/hooks), depuis src/ comme depuis dist/. */
 export const HOOKS = join(import.meta.dirname, '..', 'hooks');
 
 /**
- * L763 (issue #63) : une session claude -p n'est jamais réveillée par la fin d'une commande lancée en arrière-plan (deux runs bloqués le 17-11, 21 et
- * 55 min). Le hook PreToolUse `premier-plan.mjs` refuse Bash avec run_in_background et dit de jouer au premier plan ; `BASH_MAX_TIMEOUT_MS` (variable de
+ * Issue #63 : une session claude -p n'est jamais réveillée par la fin d'une commande lancée en arrière-plan (le run reste bloqué).
+ * Le hook PreToolUse `premier-plan.mjs` refuse Bash avec run_in_background et dit de jouer au premier plan ; `BASH_MAX_TIMEOUT_MS` (variable de
  * Claude Code, posée par la clé `env` des réglages) relève le plafond du timeout d'un Bash à celui d'une commande de la porte. Les hooks du bras (`bras` :
  * son fichier de réglages, `{{HOOKS}}` remplacé comme le fait ecrireReglages) sont gardés : une clé du socle remplace celle du bras, elle ne s'y ajoute pas.
  */
@@ -137,7 +137,7 @@ function premierPlan(bras?: string): { hooks: Record<string, unknown[]>; env: Re
 
 /** C1 : `run.worktreeOutside: true` dans le cadence.yaml du dépôt (une autre valeur que true ou false est refusée avant toute création) met le worktree sous
  * CADENCE_HOME/run-worktrees (défaut ~/.cadence/orchestrate), loin de tout CLAUDE.md de projet ; sinon sous `runs` (../.cadence-run). Crée son dossier parent.
- * L936 (revue, m3) : `run.session` mal formé est refusé ici aussi, avant toute création, et non à la première session (worktree et branche déjà faits). */
+ * `run.session` mal formé est refusé ici aussi, avant toute création, et non à la première session (worktree et branche déjà faits). */
 export function cheminWorktree(repo: string, runs: string, nom: string): string {
   const f = join(repo, 'cadence.yaml');
   const v = (existsSync(f) ? (parse(readFileSync(f, 'utf8')) as { run?: { worktreeOutside?: unknown } } | null)?.run : undefined)?.worktreeOutside;

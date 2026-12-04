@@ -3,7 +3,7 @@ import { RafError } from './plan.js';
 import { failIfNull, ollamaChat, type OllamaOpts } from './ollama.js';
 import type { DecisionConstat } from './decision-constat.js';
 
-/** Les causes d'une passe de correction (L165), dans l'ordre où le rapport les liste. */
+/** Les causes d'une passe de correction, dans l'ordre où le rapport les liste. */
 export const CAUSES = ['spec-floue', 'regle-inventee', 'derive-architecture', 'donnees-sql', 'bug-code', 'test-manquant', 'faux-constat'] as const;
 export type Cause = (typeof CAUSES)[number];
 /** `sans-constat` : passe sans constat de revue à lire (tests rouges juste après l'écriture) : comptée à part, jamais envoyée au modèle. */
@@ -30,7 +30,7 @@ export interface FixPass {
   visible: boolean;
   findings: string[];
   commits: string[];
-  /** L1019 : correction de porte d'avant L842, sans compte de ses commits (`commits` vide n'y veut pas dire « sans commit »). */
+  /** Correction de porte d'un journal ancien, sans compte de ses commits (`commits` vide n'y veut pas dire « sans commit »). */
   nonMesure?: true;
 }
 
@@ -91,14 +91,14 @@ export interface JournalPass extends FixPass {
   reviewKind?: string;
 }
 
-/** Le journal d'un lot, tel que `runsOf` et `cadence perf` le lisent : depuis L854, celui des runs du lot (perf-runs.ts, `wave` vaut `cadence-run`). */
+/** Le journal d'un lot, tel que `runsOf` et `cadence perf` le lisent : celui des runs du lot (perf-runs.ts, `wave` vaut `cadence-run`). */
 export interface Journal {
   wave: string;
   /** Création du journal (début du premier run du lot ; absent sans date lisible). */
   journalCreated?: string;
-  /** Faux quand l'en-tête du journal est illisible (journaux d'avant L854) : `cadence perf` l'écarte (R17). Un journal de cadence run est toujours lisible. */
+  /** Faux quand l'en-tête du journal est illisible (journaux anciens) : `cadence perf` l'écarte (R17). Un journal de cadence run est toujours lisible. */
   journalReadable: boolean;
-  /** Décision (L622) de chaque constat gardé par les pas de revue du lot (L638) ; vide d'un journal d'avant L638. */
+  /** Décision de chaque constat gardé par les pas de revue du lot ; vide d'un journal ancien. */
   decisions?: DecisionConstat[];
   project: string;
   lot: string;
@@ -107,15 +107,15 @@ export interface Journal {
   small: boolean;
   status: string;
   budget?: number;
-  /** Part de `budget` réservée à l'escalade de modèle (`escalationReserve` du journal, L349) ; absente d'un journal antérieur ou d'un lot sans escalade déclarée. */
+  /** Part de `budget` réservée à l'escalade de modèle (`escalationReserve` du journal) ; absente d'un journal antérieur ou d'un lot sans escalade déclarée. */
   escalationReserve?: number;
-  /** Verdict du contrôle préalable (`precheckVerdict` du journal, L288) ; absent d'un journal ancien ou d'un lot sans contrôle. */
+  /** Verdict du contrôle préalable (`precheckVerdict` du journal) ; absent d'un journal ancien ou d'un lot sans contrôle. */
   precheck?: 'oui' | 'partiel' | 'non';
-  /** Le rapport du précheck local était illisible (avertissement du journal, L322) : son étape est `ok` mais le lot est reparti sur Sonnet ; absent sinon. */
+  /** Le rapport du précheck local était illisible (avertissement du journal) : son étape est `ok` mais le lot est reparti sur Sonnet ; absent sinon. */
   localUnreadable?: true;
-  /** Escalade de modèle du lot (`escalation` du journal, L337) ; absente d'un journal ancien ou d'un lot qui n'a pas escaladé. */
+  /** Escalade de modèle du lot (`escalation` du journal) ; absente d'un journal ancien ou d'un lot qui n'a pas escaladé. */
   escalation?: { model: string; issue: 'conforme' | 'rendu' | 'non jouée' | 'échec' | null };
-  /** Tests rouges dans la suite de la porte mais verts rejoués seuls (`instables` du journal, L354) ; absent d'un journal ancien ou d'un lot sans test instable. */
+  /** Tests rouges dans la suite de la porte mais verts rejoués seuls (`instables` du journal) ; absent d'un journal ancien ou d'un lot sans test instable. */
   instables?: string[];
   steps: JournalStep[];
   /** Une session implement a abouti (sous la borne `until` éventuelle). */
@@ -124,7 +124,7 @@ export interface Journal {
 }
 
 /**
- * Les lots et passes de correction des journaux de lot donnés (L854 : ceux des états de `cadence run`, perf-runs.ts). Un lot compte (dénominateur) dès qu'une
+ * Les lots et passes de correction des journaux de lot donnés (ceux des états de `cadence run`, perf-runs.ts). Un lot compte (dénominateur) dès qu'une
  * session d'écriture a abouti (`implemented`) ; chaque passe de correction du lot est une passe à classer.
  */
 export function runsOf(journals: Journal[]): Runs {
@@ -155,7 +155,7 @@ interface Measure {
   byProject: Record<string, Tally>;
   byVisibility: { visible: Tally; hidden: Tally };
   byCause: Record<CauseOrNone, number>;
-  /** Les causes par visibilité du lot : la référence de l'étape spec est celle des lots visibles, non « tous lots » (L176). */
+  /** Les causes par visibilité du lot : la référence de l'étape spec est celle des lots visibles, non « tous lots ». */
   byVisibilityCause: { visible: Record<CauseOrNone, number>; hidden: Record<CauseOrNone, number> };
   byProjectCause: Record<string, Record<CauseOrNone, number>>;
   agreement: { reviewed: number; agree: number };
@@ -234,7 +234,7 @@ export async function classifyAll(passes: FixPass[], cache: Map<string, Classifi
       added++;
     }
     done++;
-    // L575 : le premier échec réseau sans rien de classé arrête la boucle avant tout affichage de progression.
+    // Le premier échec réseau sans rien de classé arrête la boucle avant tout affichage de progression.
     if (checkpoint?.stop?.()) break;
     progress?.(done, todo.length);
     // Sauvegarde périodique : une interruption (Ctrl-C, Ollama tombé) ne perd que les derniers classements.
@@ -273,7 +273,7 @@ export function serializeCache(cache: Map<string, Classification>): string {
   return JSON.stringify(Object.fromEntries([...cache].sort(([a], [b]) => a.localeCompare(b))), null, 2) + '\n';
 }
 
-/** Les sous-causes d'une passe « bug de code » (L447, R1), dans l'ordre où le rapport les liste. */
+/** Les sous-causes d'une passe « bug de code » (R1), dans l'ordre où le rapport les liste. */
 export const SOUS_CAUSES = ['cas-limite', 'test-casse', 'contrat-mal-lu', 'appelant-oublie', 'affirmation-fausse', 'test-vide', 'autre'] as const;
 export type SousCause = (typeof SOUS_CAUSES)[number];
 

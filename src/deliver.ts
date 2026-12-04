@@ -43,7 +43,7 @@ export interface DeliverConfig {
   verifyTimeout: number;
   /** Secondes maximum par commande de déploiement. */
   deployTimeout: number;
-  /** Blocs de chemins (`deliver.blocks`, L469) : `cadence deliver --block <nom>` ne marque livrés que les lots dont un commit touche le bloc ; absent sans la clé. */
+  /** Blocs de chemins (`deliver.blocks`) : `cadence deliver --block <nom>` ne marque livrés que les lots dont un commit touche le bloc ; absent sans la clé. */
   blocks?: Blocks;
 }
 
@@ -88,13 +88,13 @@ export interface DeliverCtx {
   dryRun: boolean;
   /** Commit à livrer (toute révision git) ; HEAD par défaut. */
   sha?: string;
-  /** Gabarit `plan.commit` du projet (L343) : le message du commit du plan écrit pour un article ou pour le marquage livré. */
+  /** Gabarit `plan.commit` du projet : le message du commit du plan écrit pour un article ou pour le marquage livré. */
   planCommit?: string;
-  /** Bloc livré (`--block`, L469) : seuls les lots cités par un commit qui touche ses chemins sont marqués livrés ; absent : tous les lots de la plage. */
+  /** Bloc livré (`--block`) : seuls les lots cités par un commit qui touche ses chemins sont marqués livrés ; absent : tous les lots de la plage. */
   block?: string;
   /** Arguments de la ligne de commande, ajoutés au script du projet. */
   args: string[];
-  /** Articles d'un dépôt voisin à rafraîchir après une livraison verte (clé `docs.articles`, L144). */
+  /** Articles d'un dépôt voisin à rafraîchir après une livraison verte (clé `docs.articles`). */
   articles?: ArticleRule[];
   /** Titre public d'un lot (le sien, sinon celui de sa Nouveauté) ; `lot.public` par défaut. */
   publicTitle?: (lot: Lot) => string | undefined;
@@ -355,7 +355,10 @@ function describeSimulation(ctx: DeliverCtx, sha: string, env: Record<string, st
   out(`  Variables : ${Object.entries(env).map(([k, v]) => `${k}=${v}`).join(' ')}`);
 }
 
-/** Lots bloquants d'un `--sha` : il emporte les commits de TOUS les lots sous lui (« L49 seul » a livré L50 et L51 non relus, 30-10) ; la simulation les nomme, avec leur état ; ceux qu'un plan en lecture seule laisse passer sans revue sont dits (L747). */
+/**
+ * Lots bloquants d'un `--sha` : il emporte les commits de TOUS les lots sous lui (« L49 seul » livre aussi L50 et L51, non relus) ; la simulation les
+ * nomme, avec leur état ; ceux qu'un plan en lecture seule laisse passer sans revue sont dits.
+ */
 function shaLots(ctx: DeliverCtx, sha: string): { id: string; state: string }[] {
   if (ctx.sha === undefined || !ctx.plan) return [];
   const last = previousDelivery(ctx), from = last && isAncestor(ctx.root, last, sha) ? last : null;
@@ -581,13 +584,13 @@ async function verifyAll(
   return null;
 }
 
-/** Ce qu'il faut pour annoncer les lots livrés et rafraîchir leur article : deliver, et `cadence verify` quand il inscrit une ligne verte (L435). */
-export type DeliveredCtx = Pick<DeliverCtx, 'root' | 'plan' | 'today' | 'articles' | 'publicTitle' | 'planCommit' | 'block' | 'out' | 'err'> & { config?: Pick<DeliverConfig, 'blocks'>; planAt?: (sha: string) => Plan | null; deferMark?: (ids: string[], sha: string) => string | null; deferArticles?: (ids: string[], sha: string) => string | null }; // planAt : le plan au sha livré (L765, voir deliveredIds) ; deferMark, deferArticles : le marquage livré et le lot de l'article mis en attente quand le dépôt est tenu, null pour les écrire (revues L893 r1, r2)
+/** Ce qu'il faut pour annoncer les lots livrés et rafraîchir leur article : deliver, et `cadence verify` quand il inscrit une ligne verte. */
+export type DeliveredCtx = Pick<DeliverCtx, 'root' | 'plan' | 'today' | 'articles' | 'publicTitle' | 'planCommit' | 'block' | 'out' | 'err'> & { config?: Pick<DeliverConfig, 'blocks'>; planAt?: (sha: string) => Plan | null; deferMark?: (ids: string[], sha: string) => string | null; deferArticles?: (ids: string[], sha: string) => string | null }; // planAt : le plan au sha livré (voir deliveredIds) ; deferMark, deferArticles : le marquage livré et le lot de l'article mis en attente quand le dépôt est tenu, null pour les écrire
 
 /**
  * Ce qui suit la ligne verte du journal, depuis la livraison verte précédente `prev` (celle d'AVANT la ligne écrite) : les lots cités
- * par les commits livrés sont annoncés (« livré : L… »), puis le lot de l'article à rafraîchir est ouvert (L144). Partagé par deliver
- * et par `cadence verify` (L435) : la ligne que verify écrit est une livraison, la suivante partira d'elle, les lots d'entre-deux se
+ * par les commits livrés sont annoncés (« livré : L… »), puis le lot de l'article à rafraîchir est ouvert. Partagé par deliver
+ * et par `cadence verify` : la ligne que verify écrit est une livraison, la suivante partira d'elle, les lots d'entre-deux se
  * disent donc ici ou jamais.
  */
 export function announceDelivered(ctx: DeliveredCtx, prev: string | null, sha: string): void {

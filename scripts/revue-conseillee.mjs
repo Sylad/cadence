@@ -1,9 +1,9 @@
-// Revue de code proportionnée à la taille du lot (L976, D-52). Vécu : sur 120 h, les revues ont pris 16 % du quota, toutes sur Opus, même pour un lot
-// de 2 $. Règle (appliquée à la main par le lead avant ce lot) : un petit lot — moins de `review.smallLines` lignes de diff NET (ajoutées + retirées, un seul
+// Revue de code proportionnée à la taille du lot. Mesuré : sur 120 h, les revues ont pris 16 % du quota, toutes sur Opus, même pour un lot
+// de 2 $. Règle : un petit lot — moins de `review.smallLines` lignes de diff NET (ajoutées + retirées, un seul
 // diff de la base du lot à son dernier commit, renommages détectés) hors tests, `changelog.d/` et fichiers du plan, aucun écran (lot visible du plan), aucun
 // fichier compté sous un chemin de `review.fullPaths` — se relit sur Sonnet ; sinon Opus. La formule, sans lecture du plan : src/review-advice.ts lui donne
 // les commits non revus du lot, son écran et les fichiers du plan (planSideAt) ; `cadence lead tour` et la fin de `cadence run` (par `raf commits --revue`)
-// passent par lui seul (revue r1 de L976). Validée avec cadence.yaml (src/config-set.ts). Rien de propre à un dépôt : les chemins sensibles viennent du projet.
+// passent par lui seul. Validée avec cadence.yaml (src/config-set.ts). Rien de propre à un dépôt : les chemins sensibles viennent du projet.
 // JavaScript sans dépendance de build, comme scripts/nouveautes-du-run.mjs : src l'importe hors de son rootDir.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -49,7 +49,7 @@ export function lireRevue(valeur, fichier) {
 
 const yamlDu = (repo) => { try { return existsSync(join(repo, 'cadence.yaml')) ? parse(readFileSync(join(repo, 'cadence.yaml'), 'utf8')) ?? {} : {}; } catch { return {}; } };
 
-/** Un fichier de test (JS/TS, Python, Java, Kotlin, .NET), ou sous un dossier de tests, ou un fragment `changelog.d/` (L679) : il ne compte jamais. */
+/** Un fichier de test (JS/TS, Python, Java, Kotlin, .NET), ou sous un dossier de tests, ou un fragment `changelog.d/` : il ne compte jamais. */
 const TESTS = [/\.(?:test|spec)\.[cm]?[jt]sx?$/, /(?:^|\/)test_[^/]*\.py$/, /_test\.(?:py|go)$/, /Tests?\.(?:java|kt|cs)$/, /(?:^|\/)(?:test|tests|__tests__|spec)\//];
 const horsCompte = (f) => TESTS.some((re) => re.test(f)) || sous(f, 'changelog.d');
 

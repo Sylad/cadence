@@ -1,7 +1,7 @@
 import { RafError } from './plan.js';
 import { readYamlKey } from './yaml-keys.js';
 
-// Langue des fichiers que cadence écrit DANS le projet (L791, issue #67) : gabarits copiés, fiches de spec, tests d'acceptation.
+// Langue des fichiers que cadence écrit DANS le projet (issue #67) : gabarits copiés, fiches de spec, tests d'acceptation.
 // Le plan et les messages à l'humain gardent leur langue : la clé ne touche que ce qui est commité dans le code du projet.
 
 /** Les langues connues de la clé `language:` de cadence.yaml. Absente : le comportement d'avant (gabarits et états en français). */
@@ -38,7 +38,7 @@ export const requiredStates = (lang?: Language): string[] => {
   return [s.vide, s.chargement, s.erreur];
 };
 
-/** Les états requis dans le texte d'un message : « vide, chargement et erreur » (le texte d'avant L791, sans la clé), « empty, loading et error » en anglais. */
+/** Les états requis dans le texte d'un message : « vide, chargement et erreur » (le texte par défaut, sans la clé), « empty, loading et error » en anglais. */
 export const requiredStatesText = (lang?: Language): string => {
   const [a, b, c] = requiredStates(lang);
   return `${a}, ${b} et ${c}`;

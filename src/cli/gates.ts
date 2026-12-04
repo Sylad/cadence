@@ -1,4 +1,4 @@
-// Les portes : raf ux / raf review, et les trois hooks git (pre-commit, post-commit, pre-push) (L488, sorti de cli.ts).
+// Les portes : raf ux / raf review, et les trois hooks git (pre-commit, post-commit, pre-push).
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { readHookConfig } from '../hook-config.js';
@@ -35,18 +35,18 @@ export function reviewedAt(plan: Plan, root: string, lotId: string): ReviewedAt 
   // Les dépôts voisins du lot : un dépôt qu'on ne peut pas lire ferait enregistrer un verdict sur un sha non lu.
   const neighbours = plan.readonly || lotId.includes('/') ? undefined : resolveLotRepos(root, plan.lots().find((l) => l.id === lotId) ?? {});
   if (neighbours?.problems.length) throw new RafError(`${neighbours.problems.join(' ; ')} — la revue de code relit aussi les dépôts du lot`);
-  // L981 : tapée pendant le run du lot, avant son intégration, la revue relit la branche du run : son dernier commit du lot, pas celui de main.
+  // Tapée pendant le run du lot, avant son intégration, la revue relit la branche du run : son dernier commit du lot, pas celui de main.
   const commit = plan.readonly ? null : ((lotRunWork(plan, root, lotId)[0] ?? lotWork(plan, root, lotId)[0])?.sha ?? null);
   return { commit, ...(neighbours?.repos.length ? { repos: repoShas(plan, neighbours.repos, lotId) } : {}) };
 }
 
-/** Les refus d'usage de `raf ux|review`, joués aussi avant la mise en attente (L725) : une ligne sans lot ou sans verdict bloquerait celles qui la suivent. */
+/** Les refus d'usage de `raf ux|review`, joués aussi avant la mise en attente : une ligne sans lot ou sans verdict bloquerait celles qui la suivent. */
 function checkGateUsage(kind: keyof typeof GATES, rest: string[]): void {
   if (rest.length < 1) throw new RafError(`usage : raf ${kind} enable | ${kind} <lot> "verdict"`);
   if (rest[0] !== 'enable' && rest.length < 2) throw new RafError(`usage : raf ${kind} <lot> "verdict"`);
 }
 
-/** `seen` : ce que la revue a relu quand elle a été tapée (revue mise en attente, L722), sinon lu maintenant. */
+/** `seen` : ce que la revue a relu quand elle a été tapée (revue mise en attente), sinon lu maintenant. */
 function gate(kind: keyof typeof GATES, rest: string[], loadPlan: () => Plan, root: string, today: Day, io: Io, opts: { verbose: boolean; commit: string | undefined; seen?: ReviewedAt }): number {
   checkGateUsage(kind, rest);
   const plan = loadPlan();
@@ -66,12 +66,12 @@ function gate(kind: keyof typeof GATES, rest: string[], loadPlan: () => Plan, ro
   }
   plan.save();
   touchedLot(plan, rest[0], opts.verbose, io);
-  // Comme `raf done` (L371) : le plan et la copie publiée que `plan.onWrite` vient de régénérer partent dans le même commit (L509).
+  // Comme `raf done` : le plan et la copie publiée que `plan.onWrite` vient de régénérer partent dans le même commit.
   printUncommittedPlan(io.out, plan, root, rest[0], opts.commit, GATES[kind].action);
   return 0;
 }
 
-/** Un titre de lot n'est jamais rendu en entier par défaut (L453) : ~300 caractères répétés à chaque commande, chaque commit de plan. */
+/** Un titre de lot n'est jamais rendu en entier par défaut : ~300 caractères répétés à chaque commande, chaque commit de plan. */
 function shortTitle(title: string, verbose: boolean | undefined): string {
   return verbose ? title : truncate(title, TITLE_MAX);
 }
@@ -116,7 +116,7 @@ function preCommit(load: (() => Plan) | null, mode: 'warn' | 'refuse' | 'start' 
       plan.save();
     } catch (e) {
       if (!(e instanceof RafError)) throw e;
-      // plan.onWrite en échec (L346) : le plan est resté tel quel, le commit part sans lui et le dit.
+      // plan.onWrite en échec : le plan est resté tel quel, le commit part sans lui et le dit.
       io.err(`raf: démarrage automatique refusé : ${e.message} ; raf start ${todo.join(' ')} à la main`);
       return 0;
     }
@@ -130,7 +130,7 @@ function preCommit(load: (() => Plan) | null, mode: 'warn' | 'refuse' | 'start' 
 }
 
 /**
- * Pre-commit `hook.docs` (L648) : un `fix(` qui touche src/ et change un identifiant (déclaration, option) cité par une ligne de doc ou d'aide
+ * Pre-commit `hook.docs` : un `fix(` qui touche src/ et change un identifiant (déclaration, option) cité par une ligne de doc ou d'aide
  * que le commit ne touche pas est refusé (`refuse`, code 3) ou signalé (`warn`), sauf `docs-ok: <raison>` dans le message.
  * Comme le reste du hook : sans message lisible ou en cas de panne, le commit passe.
  */
@@ -184,12 +184,13 @@ function postCommit(load: (() => Plan) | null, newsDir: string, root: string, to
 }
 
 /**
- * `raf hook pre-push` (L405) : quand le projet déclare une porte (L426), refuse (code 3) un push dont le sha de tête n'a pas de verdict vert de `cadence verify --gate`
- * (`CADENCE_PUSH_UNGATED=1` passe outre, et le dit) ; un commit qui ne change que le plan reprend le verdict de son parent (L432). Une config illisible laisse passer.
- * Puis (L766), refuse un push qui emporte un commit de lot sans verdict de revue postérieur (`reviewRefusal`, `CADENCE_PUSH_UNREVIEWED=1` passe outre) ; une panne
+ * `raf hook pre-push` : quand le projet déclare une porte, refuse (code 3) un push dont le sha de tête n'a pas de verdict vert de `cadence verify --gate`
+ * (`CADENCE_PUSH_UNGATED=1` passe outre, et le dit) ; un commit qui ne change que le plan reprend le verdict de son parent. Une config illisible laisse passer.
+ * Puis refuse un push qui emporte un commit de lot sans verdict de revue postérieur (`reviewRefusal`, `CADENCE_PUSH_UNREVIEWED=1` passe outre) ; une panne
  * de cette garde laisse passer le push, en le disant.
  */
-/** Ce que lit le hook pre-push : le dépôt, le distant reçu en argument, la config, le plan (relatif à la racine) et de quoi charger le plan pour la garde de revue (L766). */
+/** Ce que lit le hook pre-push : le dépôt, le distant reçu en argument, la config, le
+ * plan (relatif à la racine) et de quoi charger le plan pour la garde de revue. */
 interface PrePushArgs {
   root: string;
   remoteName: string | undefined;
@@ -205,7 +206,7 @@ function prePush(io: Io, { root, remoteName, configPath, planFile, review }: Pre
   } catch {
     return 0;
   }
-  // La porte du projet (L426) : une config illisible ne gêne pas un push.
+  // La porte du projet : une config illisible ne gêne pas un push.
   let config: ReturnType<typeof readPorteConfig> | null = null;
   try {
     config = readPorteConfig(configPath);
@@ -226,9 +227,9 @@ function prePush(io: Io, { root, remoteName, configPath, planFile, review }: Pre
 }
 
 /**
- * L786 : sans `gate.readsPlan`, aucun test ne lit le plan : un commit de plan seul (plan, `.cadence/`, sorties de `plan.onWrite` lues au commit, revue r1 m1)
- * reprend le verdict du sha dessous. Un test qui lit un autre fichier de `.cadence/` (`docs-ok.yaml`) le déclare aussi (revue r1, m2). Avec `readsPlan`, le plan et
- * le registre des demandes (`.cadence/demandes/*.json`, L920) héritent encore, seuls ou ensemble (`planVerdict`).
+ * Sans `gate.readsPlan`, aucun test ne lit le plan : un commit de plan seul (plan, `.cadence/`, sorties de `plan.onWrite` lues au commit)
+ * reprend le verdict du sha dessous. Un test qui lit un autre fichier de `.cadence/` (`docs-ok.yaml`) le déclare aussi. Avec `readsPlan`, le plan et
+ * le registre des demandes (`.cadence/demandes/*.json`) héritent encore, seuls ou ensemble (`planVerdict`).
  */
 function gateSide(config: ReturnType<typeof readPorteConfig> | null, refs: PlanSideRefs): PlanSideRefs | undefined {
   return config?.gate?.readsPlan ? undefined : refs;
@@ -245,7 +246,7 @@ function overridable(io: Io, refusal: string | null, env: string): number {
   return REFUSED;
 }
 
-/** Pre-commit (L695) : un commit sur une branche tenue par un programme est refusé, avec le geste à faire. Une panne laisse passer le commit. */
+/** Pre-commit : un commit sur une branche tenue par un programme est refusé, avec le geste à faire. Une panne laisse passer le commit. */
 function heldBranch(io: Io): boolean {
   let refusal: string | null = null;
   try {
@@ -280,7 +281,7 @@ export function cmdHook(c: Ctx): number | Promise<number> {
   throw new RafError('usage : raf hook install|pre-commit|post-commit|pre-push');
 }
 
-/** Les options internes d'une revue mise en attente (L722) : `--vu <sha|aucun>` et `--vu-depot <dépôt>=<sha|aucun>`, une par dépôt voisin. */
+/** Les options internes d'une revue mise en attente : `--vu <sha|aucun>` et `--vu-depot <dépôt>=<sha|aucun>`, une par dépôt voisin. */
 const NONE = 'aucun';
 export function seenArgs(at: ReviewedAt): string[] {
   return ['--vu', at.commit ?? NONE, ...Object.entries(at.repos ?? {}).flatMap(([rel, sha]) => ['--vu-depot', `${rel}=${sha ?? NONE}`])];
@@ -293,29 +294,29 @@ function seenOf(vu: string, depots: string[] = []): ReviewedAt {
 }
 
 /**
- * L893 (absorbe L862) : un `raf review` mis en attente (porte en cours, ou run qui touche le plan) compte pour la garde du push : il est joué en mémoire
- * sur le plan lu, avec ce qu'il a relu (`--vu`), jamais sauvé. Une revue en attente illisible ou refusée par le plan ne compte pas, et une ligne le dit (L981).
- * Revue r1 : une attente abîmée ferme la garde, jamais ne l'ouvre — un fichier illisible ou une écriture dont `argv` n'est pas une liste de mots n'ajoute
- * aucun verdict (avant, l'erreur sortait de la garde, et une panne de la garde laisse passer le push).
+ * Un `raf review` mis en attente (porte en cours, ou run qui touche le plan) compte pour la garde du push : il est joué en mémoire
+ * sur le plan lu, avec ce qu'il a relu (`--vu`), jamais sauvé. Une revue en attente illisible ou refusée par le plan ne compte pas, et une ligne le dit.
+ * Une attente abîmée ferme la garde, jamais ne l'ouvre — un fichier illisible ou une écriture dont `argv` n'est pas une liste de mots n'ajoute
+ * aucun verdict (une erreur qui sortirait de la garde l'ouvrirait : une panne de la garde laisse passer le push).
  */
 function withPendingReviews(plan: Plan, root: string, io: Io): Plan {
   const pending = pendingWrites(root, io);
   for (const w of pending) {
     const argv = wordList((w ?? {}) as { argv?: unknown }, io);
-    // L981 : la commande est la première positionnelle (une option tapée avant elle, `raf --verbose review …`, ne cache plus la revue).
+    // La commande est la première positionnelle (une option tapée avant elle, `raf --verbose review …`, ne cache pas la revue).
     if (!argv?.includes('review')) continue;
     try {
       const review = pendingReview(argv, (w as { date?: unknown }).date);
       if (review) plan.recordReview(review.lot, review.verdict, review.day, review.seen.commit, review.seen.repos);
     } catch (e) {
-      // L981 : jamais en silence — le refus qui suit nommerait le lot « sans verdict » sans dire que sa revue en attente n'a pas pu compter.
+      // Jamais en silence — le refus qui suit nommerait le lot « sans verdict » sans dire que sa revue en attente n'a pas pu compter.
       io.err(`raf: revue en attente non comptée au push : raf ${argv.join(' ')} — ${(e as Error).message}`);
     }
   }
   return plan;
 }
 
-/** Les écritures en attente ; un fichier illisible, ou qui n'est pas une liste, n'en donne aucune et le dit (revue r1 : la garde reste fermée). */
+/** Les écritures en attente ; un fichier illisible, ou qui n'est pas une liste, n'en donne aucune et le dit (la garde reste fermée). */
 function pendingWrites(root: string, io: Io): unknown[] {
   try {
     const read: unknown = readPending(root);
@@ -327,7 +328,7 @@ function pendingWrites(root: string, io: Io): unknown[] {
   }
 }
 
-/** L'`argv` d'une écriture en attente s'il est une liste de mots ; sinon null, dit quand il ressemble à une revue (revue r1 : `argv: review …` en chaîne). */
+/** L'`argv` d'une écriture en attente s'il est une liste de mots ; sinon null, dit quand il ressemble à une revue (`argv: review …` en chaîne). */
 function wordList(w: { argv?: unknown }, io: Io): string[] | null {
   if (Array.isArray(w.argv) && w.argv.every((a) => typeof a === 'string')) return w.argv as string[];
   if (JSON.stringify(w.argv ?? null).includes('review')) io.err(`raf: revue en attente non comptée au push : argv illisible (${JSON.stringify(w.argv)})`);

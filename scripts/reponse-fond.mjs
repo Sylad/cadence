@@ -6,6 +6,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { refusReponse } from './environnement-run.mjs';
 
 /** ../.cadence-run à côté de la racine du dépôt qui contient `cwd` : états, verrous et journaux des runs. */
 const dossierRuns = (cwd) => join(dirname(execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd, encoding: 'utf8' }).trim()), '.cadence-run');
@@ -33,16 +34,45 @@ export function detacher(cwd, args, id, mode) {
 }
 
 /**
- * Une reprise --fond : refusée avant de se détacher (code 1) quand le run est inconnu ou tenu par un processus vivant (`pid` : session en cours, attente
- * du quota), sinon elle ne le dirait que dans son journal ; les autres refus (intégré, clos) y vont. Rend le code et la ligne à écrire (erreur si code 1).
+ * L1060 (revue de L1058, 04-12) : les refus de repondreRun (v2/src/run/run.ts), lus ici avant de se détacher, sans verrou ni session ; un détail qui
+ * refuse, null pour reprendre. Avant, un run intégré, clos ou refusé au lancement (L1057) répondait « repris en arrière-plan », code 0, et le refus
+ * n'allait qu'au journal. Un run rendu environnement-perime à la porte est relu (et remis à niveau, npm ci) ici, au premier plan, par refusReponse :
+ * toujours périmé, il est refusé sans « repris ». `e` : l'état du run sur disque.
  */
-export function reprendreAuFond(cwd, rep, fichier, pid) {
+function refusAvantDetacher(e, rep, fichier, out) {
+  if (e.etat === 'integre') return `cadence run : ${rep.id} est déjà intégré : rien à reprendre, aucune reprise lancée ; une suite : cadence run "<demande>"`;
+  if (e.clos) return `cadence run : ${rep.id} est clos (--clore) le ${e.clos.date.slice(0, 10)} : sa branche est retirée, son travail archivé (cadence run --archives), `
+    + 'rien à reprendre, aucune reprise lancée ; une suite : cadence run "<demande>"';
+  try {
+    refusReponse(e, { out, texte: rep.texte, sauver: (x) => { ecrire(fichier, x); return x; } });
+    return null;
+  } catch (err) { return err.message; }
+}
+
+/** Même écriture atomique que sauver (v2/src/run/run.ts) ; aucun processus ne tient le run quand elle a lieu. */
+function ecrire(fichier, e) {
+  const t = `${fichier}.${process.pid}.tmp`;
+  writeFileSync(t, JSON.stringify(e, null, 1)); renameSync(t, fichier);
+}
+
+/**
+ * Une reprise --fond : refusée avant de se détacher (code 1, avec l'état du run) quand le run est inconnu, tenu par un processus vivant (`occupant` :
+ * session en cours, ou attente du quota), intégré, clos, refusé au lancement ou toujours périmé (L1060) ; sinon elle ne le dirait que dans son journal.
+ * « repris en arrière-plan » n'est dit que d'une reprise qui part. Rend le code et la ligne à écrire (erreur si code 1) ;
+ * `out` : la sortie de la remise à niveau d'un run périmé (npm ci).
+ */
+export function reprendreAuFond(cwd, rep, fichier, occupant, out) {
   if (!existsSync(fichier)) return { code: 1, ligne: `cadence run : run inconnu : ${rep.id} (${fichier})` };
-  if (pid) return { code: 1, ligne: `cadence run : le processus ${pid} tient déjà ${rep.id} (session en cours ou attente du quota) : attends sa fin, ou kill ${pid}` };
+  if (occupant) {
+    return { code: 1, ligne: occupant.role === 'attente'
+      ? `cadence run : le processus ${occupant.pid} attend la remise à zéro du quota de ${rep.id} et reprendra seul la session : aucune reprise lancée ; pour reprendre maintenant : kill ${occupant.pid}, puis relance cette commande`
+      : `cadence run : une session de ${rep.id} tourne déjà (processus ${occupant.pid}) : aucune reprise lancée ; attends sa fin, ou kill ${occupant.pid}` };
+  }
+  const e = JSON.parse(readFileSync(fichier, 'utf8')), refus = refusAvantDetacher(e, rep, fichier, out);
+  if (refus) return { code: 1, ligne: refus };
   // L'état cite le journal de la reprise (un run lancé au premier plan n'en avait pas) : --liste y lit la cause d'un arrêt, --purger le retire avec le run.
-  // Écrit avant le détachement, aucun processus ne tient le run ; même écriture atomique que sauver (v2/src/run/run.ts).
-  const journal = join(dossierRuns(cwd), `fond-${rep.id}.log`), e = JSON.parse(readFileSync(fichier, 'utf8')), t = `${fichier}.${process.pid}.tmp`;
-  if (e.journal !== journal) { writeFileSync(t, JSON.stringify({ ...e, journal }, null, 1)); renameSync(t, fichier); }
+  const journal = join(dossierRuns(cwd), `fond-${rep.id}.log`), lu = JSON.parse(readFileSync(fichier, 'utf8'));
+  if (lu.journal !== journal) ecrire(fichier, { ...lu, journal });
   detacher(cwd, rep.args, rep.id, 'a');
   return { code: 0, ligne: `cadence run ${rep.id} repris en arrière-plan ; journal : ${journal} ; état : cadence run --liste` };
 }

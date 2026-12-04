@@ -58,7 +58,7 @@ function finRun(e: Etat, out: (l: string) => void, suivant?: Suivant): number {
 /** `cadence run --reponse <id> "<texte>" [--fond]` ; une reprise --fond rend la main aussitôt et reprend dans le journal du run. */
 function cmdReponse(rep: Reponse, io: Io, suivant?: Suivant): number {
   if (!rep.id || !rep.texte) { io.err('usage : cadence run --reponse <id> "<texte>" [--fond]'); return 2; }
-  if (rep.fond) { const f = fichierRun(io.cwd, rep.id), r = reprendreAuFond(io.cwd, rep, f, occupantRun(f)?.pid); (r.code ? io.err : io.out)(r.ligne); return r.code; }
+  if (rep.fond) { const f = fichierRun(io.cwd, rep.id), r = reprendreAuFond(io.cwd, rep, f, occupantRun(f), io.out); (r.code ? io.err : io.out)(r.ligne); return r.code; }
   if (io.env.CADENCE_RUN_JOURNAL) io.out(identite()); // comme au lancement d'un run --fond
   return finRun(repondreRun(rep.id, io.cwd, rep.texte, { out: io.out }), io.out, suivant);
 }

@@ -4284,11 +4284,6 @@ lots:
     finished: 2026-11-29
     notes:
       - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : étalonnage du banc par N rejeux : coût de plusieurs heures de banc, contraire à « banc mécanique seul » ; à rouvrir par raf todo si le problème est vécu" }
-  - id: L816
-    title: "Audit du respect des consignes : sur les transcriptions du banc, mesurer pour chaque consigne observable du brief et du CLAUDE.md son taux de respect ; retirer ou changer en hook celles jamais suivies (veille #71 P2, arXiv 2611.13709)"
-    status: todo
-    estimate: 1
-    created: 2026-11-23
   - id: L817
     title: "Lecture bornée du banc, suite de L808 (revue r3, tmp/revue-cadence-L808-r3.md du dossier parent) : (1) les arguments d'echo/printf restent effacés quand ils vont à sh/bash, while read, parallel, $(…) ou un sous-shell — appliquer « dans le doute : gardé » (lecture.mjs:151-174) ; (2) find ~, ls ~/proj*, cd $HOME puis chemin relatif ne sont vus ni par le hook ni par le détecteur (forme la plus plausible de la recherche du 22-11) ; (3) grep -m 1 <chemin> prend l'argument d'option pour le motif. Hook et détecteur gardent la même règle, testée ensemble."
     status: done
@@ -4321,6 +4316,11 @@ lots:
     created: 2026-11-24
     notes:
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L821 (suites mineures de L795 sur le même comptage de jetons) — titre d'origine : Suites mineures de L795 (revue tmp/revue-cadence-L795.md) : un même run (id) lu dans deux fichiers d'état compté deux fois ; lot de vague sans compteur chiffré 0 au lieu de n/d sans grille de prix ; date d'un lot (doc : fin du dernier run, code : début du premier) ; purge run.purgeAfterDays non documentée ; trois branches sans test" }
+  - id: L816
+    title: "Audit du respect des consignes : sur les transcriptions du banc, mesurer pour chaque consigne observable du brief et du CLAUDE.md son taux de respect ; retirer ou changer en hook celles jamais suivies (veille #71 P2, arXiv 2611.13709)"
+    status: todo
+    estimate: 1
+    created: 2026-11-23
   - id: L821
     title: "Suites mineures de L795 (revue tmp/revue-cadence-L795.md) : un même run (id) lu dans deux fichiers d'état compté deux fois ; lot de vague sans compteur chiffré 0 au lieu de n/d sans grille de prix ; date d'un lot (doc : fin du dernier run, code : début du premier) ; purge run.purgeAfterDays non documentée ; trois branches sans test"
     status: dropped
@@ -6010,7 +6010,7 @@ lots:
     estimate: 1
     created: 2026-12-03
     started: 2026-12-04
-    review: { date: 2026-12-04, verdict: "non conforme (revue Opus, tmp/lead/cad-L1031-claude.md) : majeur — un commit partiel de migrate (seul le lecteur réécrit, ou seul le git mv du plan) hérite du vert au pre-push avec un arbre rouge (migrate-verdict.ts:95) ; exiger toute l'attestation. Mineur : pas de test pour fusion, parent sans verdict, porte changée, commit partiel", commit: 5e77bb33ffaed662ea961183eb4daf1ca4d9b97a }
+    review: { date: 2026-12-04, verdict: "conforme : correctif d9463b7b — isMigrateCommit exige toute l'attestation (même ensemble de fichiers, blobs avant/après) ; tests du commit partiel (lecteur seul, git mv seul), fusion, parent sans verdict, porte changée ; 13/13 verts", commit: 47a69ef892a9067db149580ef5be0dc13a3e6ecb }
   - id: L1032
     title: L1029 — a. Golden master des commandes documentées et relevé des appels réels (docs/etudes/nettoyage-L1029.md §3)
     status: done

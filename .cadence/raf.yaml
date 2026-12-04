@@ -6306,6 +6306,7 @@ lots:
     estimate: 1
     created: 2026-12-04
     started: 2026-12-04
+    review: { date: 2026-12-04, verdict: "conforme : 0 bloquant, tous les lieux qui lancent un navigateur couverts, 18/18 tests ciblés, porte verte — tmp/lead/cad-L1066-claude.md", commit: ed3ac0823bd16b4596b8ec0d0be5fccf93671222 }
   - id: L1067
     title: "cadence run --piece <dossier> : le hook lecture-obligatoire ne compte jamais un dossier comme lu (Read répond EISDIR) et bloque toute écriture, même ses fichiers lus en entier deux fois — vécu maritime UXW-5n 04-12 16 h 32 (run en attente, passe perdue ~10 min). Un dossier compte comme lu quand chacun de ses fichiers l'est (ou --piece refuse un dossier au lancement en listant ses fichiers). Mesure : 0 run bloqué par une pièce dossier"
     status: done

@@ -5638,7 +5638,7 @@ lots:
     created: 2026-12-01
     tasks:
       - { id: t1, title: "Doc : docs/v2/banc.md (l. 274, 280) et docs/v2/2026-11-09-cadence-run.md (l. 36, 208) disent qu'un cat seul qui rend la pièce entière compte comme lecture (hook et mesure) — revue L983, tmp/lead/revue-L983.md", status: done }
-      - { id: t2, title: "Tests des exclusions de lecture-cat.mjs:13 sans espaces (cat /p|tee /x, cat /p>/x, cat /p;, cat -- /p, (cat /p), $(cat /p)) — 2 mutations survivantes à la revue du 02-12 ; corriger le commentaire « mémoire bornée » (:55)", status: todo }
+      - { id: t2, title: "Tests des exclusions de lecture-cat.mjs:13 sans espaces (cat /p|tee /x, cat /p>/x, cat /p;, cat -- /p, (cat /p), $(cat /p)) — 2 mutations survivantes à la revue du 02-12 ; corriger le commentaire « mémoire bornée » (:55)", status: done }
     notes:
       - { date: 2026-12-01, text: "01-12 12 h 40 : revue conforme après 1 correction (doc), garde du cat non trompable (33 commandes) ; branche dark-blue/L983 (b7309948) gardée hors main jusqu'à la 3.0.0 (touche v2/), puis correction doc et intégration" }
       - { date: 2026-12-02, text: "02-12 17 h 55 : 3.0.0 publiée ; rebase de dark-blue/L983 sur main en conflit dans v2/ (bras-sequence-v2d.md, budget.json, anti-rechute et budget.test.ts) — à reprendre par un run qui rebase et résout, branche gardée" }
@@ -5982,7 +5982,7 @@ lots:
     created: 2026-12-02
   - id: L1028
     title: "deliver : « aucun run CI pour ce sha après 5 min » alors que gh run list montre 2 runs de ce sha créés 2 s après le début de l'attente (warhammer 9ab0b56, 02-12 18 h 04, livraison relancée à la main) ; trouver pourquoi l'attente ne les voit pas (filtre, cache, heure) et la corriger ; mesure : aucun faux « aucun run CI » sur une semaine"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-12-02
     notes:
@@ -5992,7 +5992,8 @@ lots:
     started: 2026-12-02
     review: { date: 2026-12-04, verdict: "conforme (tmp/lead/cad-L1028-claude.md : repli headSha sur 100 runs, sha résolu complet, 86/86)", commit: 52942e181747749f122d3b98dbd51140acbdca99 }
     tasks:
-      - { id: t1, title: "ghRuns : 2e repli sans --branch quand --branch rend 0 (filtre de l'API du même type que head_sha, revue du 02-12)", status: todo }
+      - { id: t1, title: "ghRuns : 2e repli sans --branch quand --branch rend 0 (filtre de l'API du même type que head_sha, revue du 02-12)", status: done }
+    finished: 2026-12-04
   - id: L1029
     title: "Nettoyage et organisation des sources (D-54, 02-12) : inventaire mesuré d'abord — code mort (knip, commandes réellement appelées dans les journaux du compte perso et du pro), reste de la V1 dans src/ (139 fichiers, 2 Mo) face à v2/src, doublons, fichiers hors bornes de qualite-baseline.json, formatage non uniforme, tmp/ et scripts jetables suivis — puis un plan de sous-lots, chacun sans changement de comportement observable, suite complète verte et mesure avant/après (fichiers, lignes, complexité, temps de la porte). Les échecs restent en leçons dans docs/etudes, plus dans le code. Une commande documentée qu'on retire = version majeure annoncée au compte pro."
     status: done

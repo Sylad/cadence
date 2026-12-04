@@ -6048,10 +6048,11 @@ lots:
     finished: 2026-12-04
   - id: L1036
     title: "L1029 — e. Commentaires : garder le pourquoi, retirer le récit (src/ puis v2/src + scripts/) (docs/etudes/nettoyage-L1029.md §3)"
-    status: todo
+    status: doing
     estimate: 1
     after: [ L1032 ]
     created: 2026-12-03
+    started: 2026-12-04
   - id: L1037
     title: L1029 — f. Organisation de src/ en dossiers (docs/etudes/nettoyage-L1029.md §3)
     status: todo

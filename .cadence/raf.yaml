@@ -6294,6 +6294,11 @@ lots:
     estimate: 1
     created: 2026-12-04
     started: 2026-12-04
+  - id: L1066
+    title: "Sondes et revues d'écran (ux-reviewer, qa-reviewer, sondes d'après la spec) : jouer aussi avec barres de défilement classiques (Chromium lance --hide-scrollbars par défaut : ignoreDefaultArgs) — vécu maritime UXW-5n 04-12 : sonde du lot 52/52 verte, défaut réel (liste des sources à 8 px à 780×320, la barre de défilement décale la barre de temps de 10 px) vu seulement par la sonde de Codex avec barres. Mesure : défauts d'écran trouvés après livraison liés aux barres de défilement → 0"
+    status: todo
+    estimate: 1
+    created: 2026-12-04
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

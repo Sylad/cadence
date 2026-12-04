@@ -6271,6 +6271,11 @@ lots:
     started: 2026-12-04
     review: { date: 2026-12-04, verdict: "conforme : c1b7889e — chaque cas mesure sous un TMPDIR propre (realpath), un worktree étranger ne compte pas, un worktree laissé est vu (cas neuf) ; gardé contre la version de L1059 qui filtrait encore le tmpdir() partagé", commit: 13c3c9eb2f4cb267ea40aca4c8739599c73e5b50 }
     finished: 2026-12-04
+  - id: L1064
+    title: "cadence-hud : écrire la fenêtre du quota dans hud-quota.json (champ window: seven_day), pour que les lecteurs (tableau du Xeneon, cluster-sante L20) ne la devinent pas d'après l'écart à la remise (vécu 04-12 : revue de L20, « fenêtre non précisée » dans les 5 h avant chaque remise). Mesure : le tableau lit window, aucune déduction"
+    status: todo
+    estimate: 0.1
+    created: 2026-12-04
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

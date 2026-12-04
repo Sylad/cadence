@@ -17,8 +17,8 @@ const PLAN_HOPS = 50;
  * absent) : un commit dont chaque fichier est un fichier du plan (`planSideAt` : le plan, `.cadence/**`, les sorties de `plan.onWrite`) hérite aussi ; sans
  * lui, seul un commit qui ne change que `planFile` et des documents du registre des demandes (`.cadence/demandes/*.json`). Les sorties de `plan.onWrite` sont
  * lues au commit traversé ET au sha dont le verdict est repris, jamais dans l'arbre courant : une sortie que la configuration jugée ne déclarait pas n'hérite
- * pas de son verdict. Un commit de `cadence migrate` (`isMigrateCommit` : chaque fichier changé est l'un de ceux que migrate a écrits, porte résolue
- * inchangée, passé exactement du blob d'avant au blob d'après) hérite lui aussi (L1031). Une fusion (deux parents), un commit racine, un commit qui touche
+ * pas de son verdict. Un commit de `cadence migrate` (`isMigrateCommit` : il porte tous les fichiers qu'un même migrate a écrits et eux seuls, porte
+ * résolue inchangée, chacun passé exactement du blob d'avant au blob d'après ; un commit partiel n'hérite pas) hérite lui aussi (L1031). Une fusion (deux parents), un commit racine, un commit qui touche
  * autre chose que le plan ou un commit sans fichier n'héritent de rien.
  */
 function planVerdict(root: string, sha: string, planFile: string, side?: PlanSideRefs): GateVerdict | null {

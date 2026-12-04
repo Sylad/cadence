@@ -3,11 +3,13 @@
 // les fichiers qu'il écrit touchés) : le commit hérite du verdict vert du sha dessous, sans porte. Toute autre modification de cadence.yaml garde la porte.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { run } from '../src/cli.js';
 import { recordVerdict, verdictFor } from '../src/porte/gate-verdict.js';
-import { PLAN_LEGACY } from '../src/plan/plan-config.js';
+import { PLAN_DEFAULT, PLAN_LEGACY } from '../src/plan/plan-config.js';
+import { attestMigration } from '../src/migrate/migrate-verdict.js';
+import { sharedStateDir } from '../src/session/state.js';
 import { cleanupTempDirs, commit, gitRepo } from './helpers.js';
 
 afterEach(cleanupTempDirs);
@@ -123,5 +125,59 @@ describe('pre-push : le commit de cadence migrate hérite du verdict vert du sha
     put(dir, 'cadence.yaml', OLD.replace('orchestrate:', 'porte:').replace('  # ne servait qu\'aux vagues\n  precheck: "true"\n', ''));
     const sha = commitAll(dir, 'chore: porte');
     expect((await prePush(dir, push(sha, base))).err).toContain('aucun verdict de la porte pour ce sha');
+  });
+
+  // Revue de L1031 : le commit doit porter TOUTE l'attestation d'un même migrate ; un commit partiel peut avoir un arbre rouge (le lecteur réécrit lit
+  // .cadence/raf.yaml, absent du commit ; ou le plan déplacé sans le lecteur qui le lit encore à l'ancien chemin).
+  const READER = { [PLAN_LEGACY]: 'project: demo\nprefix: L\nlots: []\n', 'test/plan.test.sh': `test -f ${PLAN_LEGACY}\n` };
+
+  it('R2 — le lecteur réécrit commité seul après migrate (commit partiel) : refusé sans porte', async () => {
+    const { dir, base } = project(READER);
+    expect((await cli(dir, '', 'migrate')).code).toBe(0);
+    expect(readFileSync(join(dir, 'test/plan.test.sh'), 'utf8')).toBe(`test -f ${PLAN_DEFAULT}\n`);
+    git(dir, 'reset', '-q');
+    git(dir, 'add', 'test/plan.test.sh');
+    commit(dir, 'chore: lecteur', '2026-12-04T10:00:00');
+    const sha = head(dir);
+    expect(git(dir, 'diff-tree', '--no-commit-id', '--name-only', '-r', sha)).toBe('test/plan.test.sh');
+    expect((await prePush(dir, push(sha, base))).err).toContain('aucun verdict de la porte pour ce sha');
+  });
+
+  it('R2 — le seul déplacement du plan indexé par migrate, commité sans le reste (commit partiel) : refusé sans porte', async () => {
+    const { dir, base } = project(READER);
+    expect((await cli(dir, '', 'migrate')).code).toBe(0);
+    commit(dir, 'chore: plan', '2026-12-04T10:00:00');
+    const sha = head(dir);
+    expect(git(dir, 'diff-tree', '--no-commit-id', '--name-only', '-r', sha).split('\n').sort()).toEqual([PLAN_DEFAULT, PLAN_LEGACY]);
+    expect((await prePush(dir, push(sha, base))).err).toContain('aucun verdict de la porte pour ce sha');
+  });
+
+  it('R2 — le commit de migrate repris par une fusion (deux parents) : refusé sans porte', async () => {
+    const { dir, base } = project();
+    git(dir, 'checkout', '-q', '-b', 'side');
+    await cli(dir, '', 'migrate');
+    commitAll(dir, 'chore: cadence migrate');
+    git(dir, 'checkout', '-q', '-');
+    git(dir, 'merge', '-q', '--no-ff', '-m', 'merge side', 'side');
+    const sha = head(dir);
+    expect(git(dir, 'rev-list', '--parents', '-n1', sha).split(' ')).toHaveLength(3);
+    expect((await prePush(dir, push(sha, base))).err).toContain('aucun verdict de la porte pour ce sha');
+  });
+
+  it('R2 — le commit de migrate sur un parent sans aucun verdict : refusé (rien à hériter)', async () => {
+    const { dir, base } = project();
+    put(dir, 'src/a.txt', '2\n');
+    commitAll(dir, 'feat: a');
+    await cli(dir, '', 'migrate');
+    const sha = commitAll(dir, 'chore: cadence migrate');
+    expect((await prePush(dir, push(sha, base))).err).toContain('aucun verdict de la porte pour ce sha');
+  });
+
+  it('R2 — une migration dont la porte résolue change n\'atteste rien', () => {
+    const { dir } = project();
+    const before = new Map([['cadence.yaml', Buffer.from(OLD)]]);
+    const after = new Map([['cadence.yaml', Buffer.from(OLD.replace('orchestrate:', 'porte:').replace('mvn -q verify', 'true'))]]);
+    expect(attestMigration(dir, 'cadence.yaml', before, after)).toBe(false);
+    expect(existsSync(join(sharedStateDir(dir), 'migrations.json'))).toBe(false);
   });
 });

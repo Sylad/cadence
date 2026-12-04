@@ -1,7 +1,8 @@
 // Un commit de `cadence migrate` ne rejoue pas la porte complète au push (L1031). migrate prouve que son changement est mécanique — la porte résolue de
 // cadence.yaml est la même avant et après — et note, dans l'état partagé du dépôt, le blob d'avant et d'après de chaque fichier qu'il a écrit (cadence.yaml,
 // le plan déplacé, les lecteurs du chemin qu'il a réécrits). Le pre-push (src/push/push-guard.ts) fait hériter à un commit le verdict de son parent quand
-// chaque fichier que ce commit change est l'un de ceux-là, passé exactement du blob d'avant au blob d'après ; toute autre modification garde la porte.
+// ce commit porte toute une attestation — exactement ces fichiers, chacun passé du blob d'avant au blob d'après ; un commit partiel ou toute autre
+// modification garde la porte.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -86,14 +87,12 @@ export function attestMigration(root: string, configFile: string, before: Snapsh
 const blobAt = (repo: string, rev: string, file: string): string | null => tryGit(repo, ['rev-parse', '--verify', '-q', `${rev}:${file}`]) || null;
 
 /**
- * `sha` (un seul parent, `parent`) est-il un commit de migrate : chacun de ses fichiers changés, pris dans une même attestation, passe exactement du blob
- * d'avant (au parent) au blob d'après (au commit) ? Un commit sans fichier, ou qui touche un seul fichier hors de l'attestation, ne l'est pas.
+ * `sha` (un seul parent, `parent`) est-il un commit de migrate : il porte TOUTE une même attestation — l'ensemble de ses fichiers changés est exactement
+ * celui des fichiers attestés, chacun passé du blob d'avant (au parent) au blob d'après (au commit). Un commit partiel (le lecteur réécrit seul, le seul
+ * `git mv` du plan) ne l'est pas : son arbre peut être rouge. Un commit sans fichier, ou qui touche un seul fichier hors de l'attestation, ne l'est pas non plus.
  */
 export function isMigrateCommit(repo: string, sha: string, parent: string): boolean {
-  const files = changedFiles(repo, sha);
-  if (files.length === 0) return false;
-  return readAll(repo).some((changes) => files.every((f) => {
-    const c = changes.find((x) => x.file === f);
-    return !!c && blobAt(repo, parent, f) === c.before && blobAt(repo, sha, f) === c.after;
-  }));
+  const files = new Set(changedFiles(repo, sha));
+  if (files.size === 0) return false;
+  return readAll(repo).some((changes) => changes.length === files.size && changes.every((c) => files.has(c.file) && blobAt(repo, parent, c.file) === c.before && blobAt(repo, sha, c.file) === c.after));
 }

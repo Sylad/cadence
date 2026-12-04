@@ -37,14 +37,19 @@ const GH_FALLBACK_LIMIT = 100;
 /**
  * Runs du sha. Le filtre par commit de l'API (`gh run list --commit`, `actions/runs?head_sha=`) peut rendre 0 run alors
  * que les runs du sha existent, verts ; quand il rend [], on relit les derniers runs de la
- * branche (du dépôt sans branche connue) et on filtre le headSha soi-même.
+ * branche (du dépôt sans branche connue) et on filtre le headSha soi-même. Le filtre par branche (`--branch`, `actions/runs?branch=`)
+ * est du même type : s'il ne rend aucun run du sha, on relit encore les derniers runs du dépôt, sans `--branch`.
  */
 export function ghRuns(gh: (args: string[]) => string, sha: string, branch?: string): GhRun[] {
   const byCommit = JSON.parse(gh(['run', 'list', '--commit', sha, '--json', 'name,status,conclusion'])) as GhRun[];
   if (byCommit.length > 0) return byCommit;
-  const args = ['run', 'list', ...(branch ? ['--branch', branch] : []), '--limit', String(GH_FALLBACK_LIMIT), '--json', 'headSha,name,status,conclusion'];
-  const recent = JSON.parse(gh(args)) as (GhRun & { headSha: string })[];
-  return recent.filter((r) => r.headSha === sha).map(({ name, status, conclusion }) => ({ name, status, conclusion }));
+  const recent = (b?: string): GhRun[] => {
+    const args = ['run', 'list', ...(b ? ['--branch', b] : []), '--limit', String(GH_FALLBACK_LIMIT), '--json', 'headSha,name,status,conclusion'];
+    const runs = JSON.parse(gh(args)) as (GhRun & { headSha: string })[];
+    return runs.filter((r) => r.headSha === sha).map(({ name, status, conclusion }) => ({ name, status, conclusion }));
+  };
+  const byBranch = recent(branch);
+  return byBranch.length > 0 || !branch ? byBranch : recent();
 }
 
 interface PollState {

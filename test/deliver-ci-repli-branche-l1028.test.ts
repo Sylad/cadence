@@ -66,9 +66,36 @@ describe('L1028 — runs du sha quand le filtre par commit de l’API rend 0', (
     expect(appels).toHaveLength(1);
   });
 
-  it('aucun run du sha dans la branche : [] (deliver continue d’attendre)', () => {
-    const runs = ghRuns((args) => (args.includes('--commit') ? '[]' : JSON.stringify(RUNS_BRANCHE.slice(0, 1))), SHA, 'main');
+  it('L1028/t1 : --branch ne rend aucun run du sha (filtre de l’API) : 2e repli sur les derniers runs du dépôt, sans --branch', () => {
+    const appels: string[][] = [];
+    const gh = (args: string[]): string => {
+      appels.push(args);
+      if (args.includes('--commit')) return '[]';
+      return JSON.stringify(args.includes('--branch') ? RUNS_BRANCHE.slice(0, 1) : RUNS_BRANCHE);
+    };
+    expect(ghRuns(gh, SHA, 'main')).toEqual([
+      { name: 'build', status: 'completed', conclusion: 'success' },
+      { name: 'deploy', status: 'completed', conclusion: 'success' },
+    ]);
+    expect(appels.map((a) => a.slice(0, 4).join(' '))).toEqual([`run list --commit ${SHA}`, 'run list --branch main', 'run list --limit 100']);
+    expect(appels[2]).not.toContain('--branch');
+  });
+
+  it('--branch rend les runs du sha : pas de 2e repli ; sans branche : un seul repli', () => {
+    const appels: string[][] = [];
+    const gh = (args: string[]): string => (appels.push(args), args.includes('--commit') ? '[]' : JSON.stringify(RUNS_BRANCHE));
+    expect(ghRuns(gh, SHA, 'main')).toHaveLength(2);
+    expect(appels).toHaveLength(2);
+    appels.length = 0;
+    expect(ghRuns(gh, SHA)).toHaveLength(2);
+    expect(appels).toHaveLength(2);
+  });
+
+  it('aucun run du sha ni dans la branche ni dans le dépôt : [] (deliver continue d’attendre)', () => {
+    const appels: string[][] = [];
+    const runs = ghRuns((args) => (appels.push(args), args.includes('--commit') ? '[]' : JSON.stringify(RUNS_BRANCHE.slice(0, 1))), SHA, 'main');
     expect(runs).toEqual([]);
+    expect(appels).toHaveLength(3);
   });
 });
 

@@ -1,10 +1,16 @@
 // `cadence corrections --classify` : le classement des causes puis des sous-causes par Ollama, et son bilan.
 import { existsSync, writeFileSync } from 'node:fs';
-import { classifyAll, classifySous, bugCodePasses, ollamaClassifier, ollamaSousClassifier, serializeCache, serializeSousCache, type Classification, type FixPass, type SousClassification } from '../corrections/corrections.js';
+import {
+  classifyAll, classifySous, bugCodePasses, ollamaClassifier, ollamaSousClassifier, serializeCache, serializeSousCache,
+  type Classification, type FixPass, type SousClassification,
+} from '../corrections/corrections.js';
 import { FailureTally, UNREACHABLE, unclassifiedLine } from '../corrections/corrections-echecs.js';
 import { type Io } from './context.js';
 
-interface ClassifyRun { passes: FixPass[]; cache: Map<string, Classification>; sousCache: Map<string, SousClassification>; cacheFile: string; sousFile: string; model: string; url: string }
+interface ClassifyRun {
+  passes: FixPass[]; cache: Map<string, Classification>; sousCache: Map<string, SousClassification>;
+  cacheFile: string; sousFile: string; model: string; url: string;
+}
 
 /**
  * Rend 0, ou 1 quand rien n'a pu être classé faute d'Ollama (une ligne dès la première passe, aucun fichier écrit) ou faute de réponse exploitable.

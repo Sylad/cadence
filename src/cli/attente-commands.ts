@@ -88,7 +88,8 @@ function staleTaskDone(argv: string[], c: EarlyCtx): string | null {
   if (!lot || !task) return null;
   let status: Status | undefined;
   try {
-    status = buildCtx({ ...c, command: 'done', io: { ...c.io, notice: () => {}, err: () => {} } }).loadPlan().lots().find((l) => l.id === lot)?.tasks.find((t) => t.id === task)?.status;
+    status = buildCtx({ ...c, command: 'done', io: { ...c.io, notice: () => {}, err: () => {} } }).loadPlan().lots()
+      .find((l) => l.id === lot)?.tasks.find((t) => t.id === task)?.status;
   } catch {
     return null;
   }

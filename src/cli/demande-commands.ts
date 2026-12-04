@@ -17,7 +17,10 @@ const STATES = ['ouverte', 'livrée', 'vérifiée', 'abandonnée'] as const;
 const STATE_OF: Record<string, (typeof STATES)[number]> = Object.fromEntries(STATES.flatMap((s) => [[s, s], [s.normalize('NFD').replace(/\p{M}/gu, ''), s]]));
 const USAGE = 'usage : raf demande [new "texte" [--lot L12]… [--precision "texte"]… | <D-n> [precision "texte" | etat ouverte|livrée|vérifiée|abandonnée ["preuve ou raison"] | lot <id>]]';
 
-interface Entry { id: string; texte: string; date?: string; etat: string; preuve?: string | null; lots?: string[]; precisions?: { date: string; texte: string }[]; [k: string]: unknown }
+interface Entry {
+  id: string; texte: string; date?: string; etat: string; preuve?: string | null; lots?: string[];
+  precisions?: { date: string; texte: string }[]; [k: string]: unknown;
+}
 
 const fileOf = (root: string, id: string) => join(root, DEMANDES, `${id}.json`);
 const isId = (id: string) => /^D-\d+$/.test(id);

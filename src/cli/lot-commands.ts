@@ -231,7 +231,9 @@ export function cmdIgnore(c: Ctx): number | Promise<number> {
   if (!found) throw new RafError(`aucun commit ne correspond à « ${arg} » (sha ou sujet exact)`);
   // Un sha est exact ; un sujet vaut pour tous les commits qui le portent.
   const bySha = sha !== null;
-  plan.acknowledge({ ...(bySha ? { sha: found.sha, subject: found.subject } : { subject: found.subject }), date: today, ...(values.reason ? { reason: values.reason } : {}) });
+  plan.acknowledge({
+    ...(bySha ? { sha: found.sha, subject: found.subject } : { subject: found.subject }), date: today, ...(values.reason ? { reason: values.reason } : {}),
+  });
   plan.save();
   io.out(`${bySha ? short(found) : found.subject} acquitté`);
   return 0;

@@ -83,7 +83,9 @@ function specGreen(args: string[], ctx: { root: string; loadPlan: () => Plan; co
     }
     throw new RafError(`spec green : le commit a échoué, ${json} est revenu tel qu'avant la commande — ${commitRefusal(e)}`);
   }
-  io.out(`${lotId} : ${json} → ${mode.fait}${sealed.scelles.length ? ` (${sealed.scelles.join(', ')})` : ''}, commit ${git(repo, ['rev-parse', '--short', 'HEAD']).trim()}${resceles.length ? ` ; empreintes rescellées (tests mis au point depuis le commit rouge) : ${resceles.join(', ')}` : ''}`);
+  const scellesNote = sealed.scelles.length ? ` (${sealed.scelles.join(', ')})` : '';
+  const rescelesNote = resceles.length ? ` ; empreintes rescellées (tests mis au point depuis le commit rouge) : ${resceles.join(', ')}` : '';
+  io.out(`${lotId} : ${json} → ${mode.fait}${scellesNote}, commit ${git(repo, ['rev-parse', '--short', 'HEAD']).trim()}${rescelesNote}`);
   return 0;
 }
 
@@ -93,7 +95,10 @@ function specGreen(args: string[], ctx: { root: string; loadPlan: () => Plan; co
  * la commande refait l'empreinte des seuls tests nommés, journalise la raison dans acceptation.json, commite tests + acceptation en UN commit
  * au sujet court et fixe, chemins et raison dans le corps (le nouveau commit rouge), et note la raison au lot. Le verrou garde tout le reste.
  */
-function specReseal(args: string[], reason: string | undefined, porteur: string | undefined, ctx: { root: string; loadPlan: () => Plan; configPath: string; today: Day }, io: Io): number {
+function specReseal(
+  args: string[], reason: string | undefined, porteur: string | undefined, ctx: { root: string; loadPlan: () => Plan; configPath: string; today: Day },
+  io: Io,
+): number {
   if (args.length < 2 || !reason?.trim()) throw new RafError('usage : cadence spec reseal <lot> <test>… --reason "pourquoi le test contredit la fiche" [--porteur <lot en cours>, pour un lot livré]');
   if (io.env[RUN_SESSION_VAR]) throw new RafError(`spec reseal refusé dans une session de run (${io.env[RUN_SESSION_VAR]}) : c'est le travail du lead, hors session`);
   localHolding(ctx.root, 'spec reseal');
@@ -117,17 +122,23 @@ function specReseal(args: string[], reason: string | undefined, porteur: string 
   const cite = livre ? (porteur as string) : lotId;
   if (!json) throw new RafError(`${lotId} : aucune acceptation sous ${dir} (le lot n'a pas passé l'étape accept)`);
   const norms = [...new Set(tests.map((t) => posix.normalize(t)))];
-  const before = { json: readFileSync(join(repo, json), 'utf8'), tests: norms.map((n) => ({ norm: n, text: existsSync(join(repo, n)) ? readFileSync(join(repo, n), 'utf8') : '' })) };
+  const before = {
+    json: readFileSync(join(repo, json), 'utf8'),
+    tests: norms.map((n) => ({ norm: n, text: existsSync(join(repo, n)) ? readFileSync(join(repo, n), 'utf8') : '' })),
+  };
   let r: ReturnType<typeof resealAcceptation>;
   try {
-    r = resealAcceptation(repo, json, norms, reason, ctx.today, livre ? porteur : undefined, plan.refs, { etats: Object.fromEntries(plan.lots().map((l) => [l.id, l.status])), acquittes: plan.acknowledged });
+    r = resealAcceptation(repo, json, norms, reason, ctx.today, livre ? porteur : undefined, plan.refs,
+      { etats: Object.fromEntries(plan.lots().map((l) => [l.id, l.status])), acquittes: plan.acknowledged });
   } catch (e) {
     throw new RafError((e as Error).message);
   }
   const paths = [json, ...norms];
   try {
     git(repo, ['add', '--', ...paths]);
-    const [subject, body] = resealCommitMessage({ cite, livre: livre ? lotId : undefined, tests: norms, reason, ficheAmendee: r.ficheAmendee, amendements: r.amendements });
+    const [subject, body] = resealCommitMessage({
+      cite, livre: livre ? lotId : undefined, tests: norms, reason, ficheAmendee: r.ficheAmendee, amendements: r.amendements,
+    });
     git(repo, ['commit', '-q', '-m', subject, '-m', body, '--', ...paths]);
   } catch (e) {
     // Atomique : un commit refusé (hook pre-commit, ...) ne laisse ni empreinte refaite ni index à moitié prêt ; le test retrouve le texte du lead.

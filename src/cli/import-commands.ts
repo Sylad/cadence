@@ -123,5 +123,8 @@ function journalPlan(c: Ctx, format: PlanFormat, journal: JournalFormat, lots: {
   const path = resolve(c.root, journal.path);
   const previous = existsSync(out) ? (parseDocument(readFileSync(out, 'utf8')).toJSON() as Record<string, unknown> | null)?.[format.lots] : undefined;
   const before = statesById(Array.isArray(previous) ? (previous as Entry[]) : [], format);
-  return { path, shown: journal.path, events: missingEvents(lots.native, readJournal(path, journal), journal, { before, after: statesById(lots.entries, format) }, c.io.now()) };
+  return {
+    path, shown: journal.path,
+    events: missingEvents(lots.native, readJournal(path, journal), journal, { before, after: statesById(lots.entries, format) }, c.io.now()),
+  };
 }

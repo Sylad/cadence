@@ -47,7 +47,10 @@ function checkGateUsage(kind: keyof typeof GATES, rest: string[]): void {
 }
 
 /** `seen` : ce que la revue a relu quand elle a été tapée (revue mise en attente), sinon lu maintenant. */
-function gate(kind: keyof typeof GATES, rest: string[], loadPlan: () => Plan, root: string, today: Day, io: Io, opts: { verbose: boolean; commit: string | undefined; seen?: ReviewedAt }): number {
+function gate(
+  kind: keyof typeof GATES, rest: string[], loadPlan: () => Plan, root: string, today: Day, io: Io,
+  opts: { verbose: boolean; commit: string | undefined; seen?: ReviewedAt },
+): number {
   checkGateUsage(kind, rest);
   const plan = loadPlan();
   if (rest[0] === 'enable') {
@@ -219,7 +222,8 @@ function prePush(io: Io, { root, remoteName, configPath, planFile, review }: Pre
   if (!review.load) return 0;
   let unreviewed: string | null = null;
   try {
-    unreviewed = reviewRefusal({ ...review, plan: withPendingReviews(review.load(), root, io), verdictCommand: config?.verdict }, input, remoteName || undefined);
+    unreviewed = reviewRefusal(
+      { ...review, plan: withPendingReviews(review.load(), root, io), verdictCommand: config?.verdict }, input, remoteName || undefined);
   } catch (e) {
     io.err(`raf: revue de code au push non vérifiée : ${(e as Error).message}`);
   }
@@ -267,7 +271,9 @@ export function cmdHook(c: Ctx): number | Promise<number> {
     io.out(changed ? `hook installé : ${path}` : `hook déjà présent : ${path}`);
     return 0;
   }
-  if (rest[0] === 'post-commit') return postCommit(existsSync(planPath) ? loadPlan : null, newsDir, root, today, io, readHookConfig(configPath).autostart, !!values.verbose);
+  if (rest[0] === 'post-commit') {
+    return postCommit(existsSync(planPath) ? loadPlan : null, newsDir, root, today, io, readHookConfig(configPath).autostart, !!values.verbose);
+  }
   if (rest[0] === 'pre-commit') {
     if (heldBranch(io)) return REFUSED;
     const config = readHookConfig(configPath);
@@ -348,5 +354,7 @@ function pendingReview(argv: string[], date: unknown): { lot: string; verdict: s
 /** raf ux|review : active la porte, ou note le verdict d'un lot. */
 export function cmdGate(c: Ctx): number {
   const { command, rest, values, io, today, root, planConfig, loadPlan } = c;
-  return gate(command as keyof typeof GATES, rest, loadPlan, root, today, io, { verbose: !!values.verbose, commit: planConfig?.commit, seen: values.vu === undefined ? undefined : seenOf(values.vu, values['vu-depot']) });
+  return gate(command as keyof typeof GATES, rest, loadPlan, root, today, io, {
+    verbose: !!values.verbose, commit: planConfig?.commit, seen: values.vu === undefined ? undefined : seenOf(values.vu, values['vu-depot']),
+  });
 }

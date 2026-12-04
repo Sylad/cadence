@@ -73,7 +73,9 @@ export async function correctionsOf(rest: string[], values: CorrectionsValues, i
   const m = measure(data, cache);
   const bugCode = bugCodeOf(bugCodePasses(data.passes, cache), sousCache);
   const sansCode = testsSansCode(data.passes);
-  io.out(values.json ? JSON.stringify({ ...m, testsSansCode: sansCode, ...(bugCode ? { bugCode } : {}) }, null, 2) : [renderReport(m, bugCode), ...renderTestsSansCode(sansCode)].join('\n'));
+  io.out(values.json
+    ? JSON.stringify({ ...m, testsSansCode: sansCode, ...(bugCode ? { bugCode } : {}) }, null, 2)
+    : [renderReport(m, bugCode), ...renderTestsSansCode(sansCode)].join('\n'));
   return 0;
 }
 

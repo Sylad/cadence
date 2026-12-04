@@ -33,7 +33,10 @@ function morningEffects(configPath: string, root: string): Promise<string[]> | s
 }
 
 /** `session start|close --all [--depth n]` : la commande jouée dans chaque projet sous le dossier courant, une section par projet. */
-async function sessionAll(rest: string[], values: { all?: boolean; depth?: string; since?: string; idle?: string; file?: string; config?: string }, io: Io, run: (argv: string[], io: Io) => number | Promise<number>): Promise<number> {
+async function sessionAll(
+  rest: string[], values: { all?: boolean; depth?: string; since?: string; idle?: string; file?: string; config?: string }, io: Io,
+  run: (argv: string[], io: Io) => number | Promise<number>,
+): Promise<number> {
   const sub = rest[0];
   if (!values.all) throw new RafError('--depth demande --all');
   // Chaque projet lit son propre plan : un plan ou une config imposés se retrouveraient dans toutes les sections.
@@ -135,7 +138,10 @@ export function cmdSession(c: Ctx): number | Promise<number> {
   const sconf = rest[0] === 'start' || rest[0] === 'close' ? readSessionConfig(configPath) : {};
   const facts = rest[0] === 'start' || rest[0] === 'close' ? sconf[rest[0]] : undefined;
   const clean = rest[0] === 'close' && sconf.clean ? { patterns: sconf.clean, days: sconf.cleanDays } : undefined;
-  const sctx: SessionCtx = { plan: loadPlan(), root, newsDir, state: stateDir(root), shared: sharedStateDir(root), today, now: io.now(), out: io.out, facts, clean, memory: closeMemoryLines(io.env, io.cwd, configPath) };
+  const sctx: SessionCtx = {
+    plan: loadPlan(), root, newsDir, state: stateDir(root), shared: sharedStateDir(root), today, now: io.now(), out: io.out, facts, clean,
+    memory: closeMemoryLines(io.env, io.cwd, configPath),
+  };
   if (rest[0] !== 'start') return session(rest, sctx, values);
   // la reprise dit aussi la version de cadence lancée contre la dernière publiée
   sctx.version = serviceVersionLines(io.env);

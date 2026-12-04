@@ -28,11 +28,14 @@ import { plafondMemoireDuFichier } from '../../scripts/plafond-memoire.mjs';
  * Ce qu'une livraison verte annonce et ouvre (lots livrés, article à rafraîchir) : pour `cadence deliver` et pour la ligne verte
  * que `cadence verify` inscrit. Sans `public:`, un lot visible tire son titre de sa Nouveauté la plus récente.
  */
-function deliveredEffects(p: { root: string; configPath: string; planPath: string; loadPlan: () => Plan; newsDir: string; today: Day; io: Io; early?: EarlyCtx }): DeliveredCtx {
+function deliveredEffects(p: {
+  root: string; configPath: string; planPath: string; loadPlan: () => Plan; newsDir: string; today: Day; io: Io; early?: EarlyCtx;
+}): DeliveredCtx {
   const { root, configPath, newsDir, io, early } = p;
   const publicTitle = (lot: Lot) => lot.public ?? (lot.visible ? loadEntries(newsDir).find((e) => e.lots.includes(lot.id))?.title : undefined);
   const plan = existsSync(p.planPath) ? p.loadPlan() : null;
-  return { root, plan, today: p.today, articles: readDocsConfig(configPath).articles, publicTitle, planCommit: readPlanConfig(configPath, root)?.commit, out: io.out, err: io.err,
+  return { root, plan, today: p.today, articles: readDocsConfig(configPath).articles, publicTitle,
+    planCommit: readPlanConfig(configPath, root)?.commit, out: io.out, err: io.err,
     deferMark: early ? (ids, sha) => deferredMark(early, ids, sha) : undefined,
     deferArticles: early ? (ids, sha) => deferredMark(early, ids, sha, '--articles') : undefined };
 }
@@ -92,7 +95,8 @@ export function cmdConstat(c: Ctx): Promise<number> {
   const effects = deliveredEffects({ root, configPath, planPath, loadPlan, newsDir, today, io });
   // Un constat vise souvent un sha antérieur à la tête : les lots se lisent aussi dans le plan de ce sha.
   const planAt = planAtSha(root, planPath, (path) => Plan.load(path, { ...c.planConfig?.settings, config: configPath }));
-  const ctx = { ...effects, planAt, state: sharedStateDir(root), config, deployed: readDeployed(configPath), sha: rest[0] ?? values.sha, block: values.block, dryRun: !!values['dry-run'] };
+  const ctx = { ...effects, planAt, state: sharedStateDir(root), config, deployed: readDeployed(configPath),
+    sha: rest[0] ?? values.sha, block: values.block, dryRun: !!values['dry-run'] };
   return constat(ctx, realConstatDeps(root, realCheckDeps(root)));
 }
 
@@ -127,12 +131,16 @@ export function cmdVerify(c: Ctx): number | Promise<number> {
   // Une ligne verte écrite par verify est une livraison : mêmes effets que deliver (lots annoncés, article à rafraîchir).
   // Une tâche locale du lead n'empêche pas de rejouer les vérifications.
   const effects = () => deliveredEffects({ root, configPath, planPath, loadPlan, newsDir, today, io, early: c });
-  return verifyCommand({ config, sha: target.sha, note: target.note, retry, out: io.out, journal: { dir: sharedStateDir(root), day: today, effects } }, realCheckDeps(root));
+  return verifyCommand(
+    { config, sha: target.sha, note: target.note, retry, out: io.out, journal: { dir: sharedStateDir(root), day: today, effects } },
+    realCheckDeps(root),
+  );
 }
 
 /** cadence local start|done|abort : la tâche locale du lead. */
 export function cmdLocal(c: Ctx): number | Promise<number> {
   const { rest, values, io, today, root, loadPlan } = c;
-  return localCommand(rest, values.ttl, { repo: gitRoot(root) ?? root, loadPlan, today, now: io.now, gate: (sha) => verifyGateCommand({ sha }, io), out: io.out, err: io.err,
+  return localCommand(rest, values.ttl, { repo: gitRoot(root) ?? root, loadPlan, today, now: io.now,
+    gate: (sha) => verifyGateCommand({ sha }, io), out: io.out, err: io.err,
     deferStart: (lot) => deferredStart(c, lot) });
 }

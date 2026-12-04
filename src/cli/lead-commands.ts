@@ -7,7 +7,10 @@ import { RafError } from '../plan/plan.js';
 import { issueLines } from '../lead/issues.js';
 import { configSet } from '../config/config-set.js';
 import { movePriority } from '../lead/priority.js';
-import { findProjects, isProject, leadTour, leadTourEntries, readDepth, tourCiLines, tourFreeLines, tourLine, tourNoTestLines, tourSettingsLines, tourStaleBranchLines, tourUnpublishedLines, tourWorktreeLines } from '../lead/lead.js';
+import {
+  findProjects, isProject, leadTour, leadTourEntries, readDepth, tourCiLines, tourFreeLines, tourLine, tourNoTestLines, tourSettingsLines,
+  tourStaleBranchLines, tourUnpublishedLines, tourWorktreeLines,
+} from '../lead/lead.js';
 import { tourMemoryLines } from '../session/memory-index.js';
 import { localOverdueLines } from '../repo/local-task.js';
 import { longDuration } from '../duree.js';
@@ -157,7 +160,8 @@ export function cmdConfig(c: EarlyCtx): number {
   if (!values.all) throw new RafError('config set demande --all : la commande s\'applique aux projets du dossier courant (lancer la commande dans le projet visé pour un seul)');
   if (values.depth !== undefined && !(Number.isInteger(Number(values.depth)) && Number(values.depth) >= 1)) throw new RafError(`--depth invalide : ${values.depth} (un entier ≥ 1)`);
   const parent = resolve(io.cwd);
-  const result = configSet(parent, rest[1], rest[2], { dryRun: values['dry-run'], depth: values.depth === undefined ? readDepth(parent) : Number(values.depth) }, today);
+  const result = configSet(
+    parent, rest[1], rest[2], { dryRun: values['dry-run'], depth: values.depth === undefined ? readDepth(parent) : Number(values.depth) }, today);
   for (const l of result.lines) io.out(l);
   return result.code;
 }
@@ -190,7 +194,10 @@ export function cmdLead(c: EarlyCtx): number {
     // … puis les worktrees de lot conservés d'avant 3.0.0 : aucun n'est oublié en silence
     // … puis l'index MEMORY.md du dossier, s'il pèse trop : le lead propose le regroupement, rien n'est écrit
     // … puis l'inspection du dernier jour de runs : sa première récidive et le lot qui la supprime, une ligne
-    for (const l of [...tourUnpublishedLines(rows), ...tourWorktreeLines(rows, io.now().getTime()), ...tourStaleBranchLines(rows, io.now().getTime()), ...tourMemoryLines(io.env, parent), ...tourInspectLines(parent)]) io.out(l);
+    for (const l of [
+      ...tourUnpublishedLines(rows), ...tourWorktreeLines(rows, io.now().getTime()), ...tourStaleBranchLines(rows, io.now().getTime()),
+      ...tourMemoryLines(io.env, parent), ...tourInspectLines(parent),
+    ]) io.out(l);
     // un projet sans porte.test : la porte ne lancera pas la suite ; puis ce que la CI joue et que la porte ne joue pas
     // … puis les issues GitHub ouvertes qu'aucun lot ne cite, ou dont le lot est publié : le lead les ferme, le tour n'en ferme aucune
     for (const l of [...tourNoTestLines(rows), ...tourCiLines(rows), ...tourIssueLines(parent, depth, io.env)]) io.out(l);
@@ -206,7 +213,10 @@ export function cmdLead(c: EarlyCtx): number {
     // … puis la jauge hebdo publiée par la bande cadence-hud (⚠ au-delà de 80 %) et les runs de cadence run en quota avec leur reprise
     const roots = tourRoots(parent, depth);
     // … puis l'alerte de la garde de publication : un banc complet rouge (avant une publication) ou un banc ciblé rouge, à rejouer
-    for (const l of [...expiredHoldLines(io.now()), ...localOverdueLines(roots, io.now()), ...tourQuotaLines(io.env, roots, io.now().getTime()), ...tourBancLines(roots, io.env)]) io.out(l);
+    for (const l of [
+      ...expiredHoldLines(io.now()), ...localOverdueLines(roots, io.now()), ...tourQuotaLines(io.env, roots, io.now().getTime()),
+      ...tourBancLines(roots, io.env),
+    ]) io.out(l);
     // … puis ce que cadence suivant rendrait : le même calcul sur les lignes du tour, dépôts tenus sautés, lot en cours sans run ni commit d'abord
     io.out(suivantLine(suivant(parent, today, { cap, env: io.env, now: io.now(), entries })));
     // les réglages lead.chain puis lead.ux du cadence.yaml du dossier : le lead les lit ici, au lieu d'ouvrir le fichier

@@ -148,7 +148,9 @@ export function cmdCommits(c: Ctx): number | Promise<number> {
   // --revue, le conseil de revue des commits non revus du lot, le calcul du tour ; la fin de cadence run l'imprime. Rien quand rien n'attend.
   const advice = values.revue ? lotReviewAdvice(plan, root, id) : null;
   // Une lecture : le même ensemble que « raf done » et « raf check », plan en lecture seule compris.
-  const lines = values.revue ? (advice ? [reviewAdviceLine(advice)] : []) : [...lotWork(plan, root, id).reverse().map(short), ...repoSections(plan, root, plan.lot(id))];
+  const lines = values.revue
+    ? (advice ? [reviewAdviceLine(advice)] : [])
+    : [...lotWork(plan, root, id).reverse().map(short), ...repoSections(plan, root, plan.lot(id))];
   for (const line of lines) io.out(line);
   return 0;
 }

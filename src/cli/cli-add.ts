@@ -28,7 +28,10 @@ interface AddValues {
 function addSubTask(plan: Plan, parent: string, values: AddValues, title: string): string {
   if (values.id !== undefined) throw new RafError('--id se pose sur un lot, pas sur une sous-tâche');
   if (values.under !== undefined) throw new RafError('--under se pose sur un lot, pas sur une sous-tâche : --parent crée une sous-tâche, --under un sous-lot');
-  for (const [flag, given] of [['screen', values.screen !== undefined], ['spec', values.spec], ['local', values.local], ['public', values.public !== undefined], ['every', values.every !== undefined], ['planned', values.planned !== undefined]]) {
+  for (const [flag, given] of [
+    ['screen', values.screen !== undefined], ['spec', values.spec], ['local', values.local],
+    ['public', values.public !== undefined], ['every', values.every !== undefined], ['planned', values.planned !== undefined],
+  ]) {
     if (given) throw new RafError(`--${flag} se pose sur un lot, pas sur une sous-tâche`);
   }
   if (values.uses !== undefined) throw new RafError(`uses se pose sur un lot, pas sur une sous-tâche : ${parent}`);
@@ -48,7 +51,9 @@ function usesOf(option: string | undefined, title: string, declared: Resources):
  * Ajoute un lot (ou, avec `--parent`, une sous-tâche) et rend son identifiant ; le plan n'est pas encore écrit. Un lot
  * reçoit aussi, après ses `--uses`, les ressources à chemins de `declared` que son titre cite.
  */
-export function addLot(plan: Plan, values: AddValues, title: string, today: Day, env: { refuseLongTitle: (text: string) => void; declared: Resources }): string {
+export function addLot(
+  plan: Plan, values: AddValues, title: string, today: Day, env: { refuseLongTitle: (text: string) => void; declared: Resources },
+): string {
   if (values.parent) return addSubTask(plan, values.parent, values, title);
   const estimate = values.estimate === undefined ? undefined : Number(values.estimate);
   if (estimate !== undefined && !(estimate > 0)) throw new RafError(`estimation invalide : ${values.estimate}`);
@@ -59,5 +64,8 @@ export function addLot(plan: Plan, values: AddValues, title: string, today: Day,
   const uses = usesOf(values.uses, title, env.declared);
   const planned = values.planned === undefined ? undefined : parseWindow(values.planned);
   plan.requireWindow({ planned, every, under: values.under });
-  return plan.add(title, today, { estimate, quickwin: values.quickwin, visible: values.visible, screen: values.screen as Screen | undefined, spec: values.spec, local: values.local, public: values.public, every, after, uses, planned, extras: parseSet(values.set), id: values.id, under: values.under });
+  return plan.add(title, today, {
+    estimate, quickwin: values.quickwin, visible: values.visible, screen: values.screen as Screen | undefined, spec: values.spec,
+    local: values.local, public: values.public, every, after, uses, planned, extras: parseSet(values.set), id: values.id, under: values.under,
+  });
 }

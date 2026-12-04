@@ -124,10 +124,16 @@ export function porteWarnings(file: string): string[] {
 
 /** Clé `porte:` de cadence.yaml (ou son ancien nom). Absente : les défauts. Une clé inconnue est ignorée et dite (`porteWarnings`) sur le `err` du CLI. */
 export function readPorteConfig(file: string): PorteConfig {
+  const config = resolvePorte(file);
+  if (porteNotice) for (const l of porteWarnings(file)) if (!porteNoticed.has(l)) { porteNoticed.add(l); porteNotice(l); }
+  return config;
+}
+
+/** La porte résolue de `file`, comme readPorteConfig, sans rien dire (`cadence migrate` compare celle d'avant et celle d'après, L1031). */
+export function resolvePorte(file: string): PorteConfig {
   const config: PorteConfig = { prodAccess: false, spec: { dir: 'docs/specs' } };
   if (readLanguage(file)) config.language = readLanguage(file);
   const { cle, o } = porteKey(file);
-  if (porteNotice) for (const l of porteWarnings(file)) if (!porteNoticed.has(l)) { porteNoticed.add(l); porteNotice(l); }
   if (o == null) return config;
   const bad = (what: string) => new RafError(`${file} : ${cle}.${what}`);
   if (!isObject(o)) throw new RafError(`${file} : ${cle} doit être un objet`);

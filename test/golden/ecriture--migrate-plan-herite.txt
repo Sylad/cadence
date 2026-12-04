@@ -10,3 +10,19 @@ diff --git a/docs/plan/raf.yaml b/.cadence/raf.yaml
 similarity index 100%
 rename from docs/plan/raf.yaml
 rename to .cadence/raf.yaml
+== hors de l'arbre suivi
+--- neuf : .git/cadence/migrations.json
+[
+  [
+    {
+      "file": "docs/plan/raf.yaml",
+      "before": "<sha>",
+      "after": null
+    },
+    {
+      "file": ".cadence/raf.yaml",
+      "before": null,
+      "after": "<sha>"
+    }
+  ]
+]

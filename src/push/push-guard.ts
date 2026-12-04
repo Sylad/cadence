@@ -1,6 +1,7 @@
 import { verdictFor, type GateVerdict } from '../porte/gate-verdict.js';
 import { changedFiles, tryGit } from '../git.js';
 import { isRequestFile, planSideAt, type PlanSideRefs } from '../plan/plan-side.js';
+import { isMigrateCommit } from '../migrate/migrate-verdict.js';
 
 const ZERO = /^0+$/;
 
@@ -16,7 +17,9 @@ const PLAN_HOPS = 50;
  * absent) : un commit dont chaque fichier est un fichier du plan (`planSideAt` : le plan, `.cadence/**`, les sorties de `plan.onWrite`) hérite aussi ; sans
  * lui, seul un commit qui ne change que `planFile` et des documents du registre des demandes (`.cadence/demandes/*.json`). Les sorties de `plan.onWrite` sont
  * lues au commit traversé ET au sha dont le verdict est repris, jamais dans l'arbre courant : une sortie que la configuration jugée ne déclarait pas n'hérite
- * pas de son verdict. Une fusion (deux parents), un commit racine, un commit qui touche autre chose que le plan ou un commit sans fichier n'héritent de rien.
+ * pas de son verdict. Un commit de `cadence migrate` (`isMigrateCommit` : chaque fichier changé est l'un de ceux que migrate a écrits, porte résolue
+ * inchangée, passé exactement du blob d'avant au blob d'après) hérite lui aussi (L1031). Une fusion (deux parents), un commit racine, un commit qui touche
+ * autre chose que le plan ou un commit sans fichier n'héritent de rien.
  */
 function planVerdict(root: string, sha: string, planFile: string, side?: PlanSideRefs): GateVerdict | null {
   const planOnly = (files: string[], rev: string) => (side ? files.length > 0 && files.every(planSideAt(root, rev, side)) : files.length > 0 && files.every((f) => f === planFile || isRequestFile(f)));
@@ -27,8 +30,8 @@ function planVerdict(root: string, sha: string, planFile: string, side?: PlanSid
     if (verdict) return crossed.every((files) => planOnly(files, at)) ? verdict : null;
     const parents = (tryGit(root, ['rev-list', '--parents', '-n1', at]) ?? '').trim().split(/\s+/).slice(1);
     const files = parents.length === 1 ? changedFiles(root, at) : [];
-    if (!planOnly(files, at)) return null;
-    crossed.push(files);
+    if (planOnly(files, at)) crossed.push(files);
+    else if (parents.length !== 1 || !isMigrateCommit(root, at, parents[0]!)) return null;
     at = parents[0]!;
   }
   return null;

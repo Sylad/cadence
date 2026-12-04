@@ -19,3 +19,14 @@ index <sha>..<sha> 100644
 +porte:
    test: node -e "process.exit(0)"
    build: node -e "process.exit(0)"
+== hors de l'arbre suivi
+--- neuf : .git/cadence/migrations.json
+[
+  [
+    {
+      "file": "cadence.yaml",
+      "before": "<sha>",
+      "after": "<sha>"
+    }
+  ]
+]

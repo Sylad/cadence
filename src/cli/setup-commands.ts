@@ -8,6 +8,8 @@ import { Plan, RafError } from '../plan/plan.js';
 import { AGENTS_DIR, installAgents, installSkills, SKILLS_DIR } from '../skills.js';
 import { applyMigration, applyPorteMigration, candidates, describeMigration, hasPlan, planMigration, porteMigration } from '../migrate/migrate.js';
 import { migrationRefusal, porteReaders, porteReadersWarning } from '../migrate/migrate-lecteurs-porte.js';
+import { attestMigration, snapshot } from '../migrate/migrate-verdict.js';
+import { PLAN_DEFAULT, PLAN_LEGACY } from '../plan/plan-config.js';
 import { type Ctx, type EarlyCtx } from './context.js';
 
 /** Ajoute `line` au .gitignore de `root` s'il n'y est pas déjà (avec ou sans `/` initial ou final). Rend vrai si écrit. */
@@ -83,7 +85,11 @@ export function cmdMigrate(c: EarlyCtx): number {
   if (refusal) throw refusal;
   if (values['dry-run']) return 0;
   refuseHeldBranch(root);
+  // Les fichiers que migrate écrit, lus avant et après : leur commit hérite au push du verdict de la porte du sha dessous (L1031), si la porte ne change pas.
+  const written = ['cadence.yaml', ...(migration ? [PLAN_LEGACY, PLAN_DEFAULT, ...migration.readers.map((r) => r.file)] : [])];
+  const before = snapshot(root, written);
   if (migration) applyMigration(root, migration);
   if (porte) applyPorteMigration(root);
+  attestMigration(root, 'cadence.yaml', before, snapshot(root, written));
   return 0;
 }

@@ -6010,6 +6010,7 @@ lots:
     estimate: 1
     created: 2026-12-03
     started: 2026-12-04
+    review: { date: 2026-12-04, verdict: "non conforme (revue Opus, tmp/lead/cad-L1031-claude.md) : majeur — un commit partiel de migrate (seul le lecteur réécrit, ou seul le git mv du plan) hérite du vert au pre-push avec un arbre rouge (migrate-verdict.ts:95) ; exiger toute l'attestation. Mineur : pas de test pour fusion, parent sans verdict, porte changée, commit partiel", commit: 5e77bb33ffaed662ea961183eb4daf1ca4d9b97a }
   - id: L1032
     title: L1029 — a. Golden master des commandes documentées et relevé des appels réels (docs/etudes/nettoyage-L1029.md §3)
     status: done

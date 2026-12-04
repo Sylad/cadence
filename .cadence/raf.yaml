@@ -6308,10 +6308,12 @@ lots:
     started: 2026-12-04
   - id: L1067
     title: "cadence run --piece <dossier> : le hook lecture-obligatoire ne compte jamais un dossier comme lu (Read répond EISDIR) et bloque toute écriture, même ses fichiers lus en entier deux fois — vécu maritime UXW-5n 04-12 16 h 32 (run en attente, passe perdue ~10 min). Un dossier compte comme lu quand chacun de ses fichiers l'est (ou --piece refuse un dossier au lancement en listant ses fichiers). Mesure : 0 run bloqué par une pièce dossier"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-12-04
     started: 2026-12-04
+    review: { date: 2026-12-04, verdict: "conforme : 0 bloquant, 91 tests ciblés verts, cas imbriqué/caché/lien/vide/borne joués à la main ; suite inscrite au plan (borne aux dossiers de références.run) — tmp/lead/cad-L1067-claude.md", commit: e3fac6a0a54f739e79e8b7323115881974bc7b06 }
+    finished: 2026-12-04
   - id: L1068
     title: "references.run : appliquer la borne de fichiers (BORNE_FICHIERS) aux dossiers de références comme pour --piece, et dire « illisible (droits) » au lieu de « absent » — suite de la revue L1067 (v2/src/run/aiguillage.ts:49-50) ; ajouter les tests d'un dossier imbriqué et d'un lien symbolique. Mesure : un dossier de références de plus de 50 fichiers est refusé avec la même raison que --piece"
     status: todo

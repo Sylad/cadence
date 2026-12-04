@@ -6,7 +6,7 @@ import { Plan } from '../src/plan.js';
 import { sharedStateDir } from '../src/state.js';
 import { REPO_LOCK, activeLock, takeLock } from '../src/porte/lock.js';
 
-import { finishLocal, localWave, startLocal, type LocalDeps } from '../src/local-task.js';
+import { finishLocal, localHolder, startLocal, type LocalDeps } from '../src/local-task.js';
 import { commit, gitRepo } from './helpers.js';
 
 const TODAY = '2026-11-01';
@@ -68,7 +68,7 @@ describe('L519 edge — startLocal', () => {
     const dir = await repoWith(['--local']);
     await raf(dir, 'start', 'L1');
     startLocal(dir, plan(dir), 'L1', deps());
-    expect(activeLock(lockFile(dir))?.wave).toBe(localWave('L1'));
+    expect(activeLock(lockFile(dir))?.wave).toBe(localHolder('L1'));
   });
   it('lot done : refus nommant done, aucun verrou', async () => {
     const dir = await repoWith(['--local']);

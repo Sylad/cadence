@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { git } from './orchestrate-harness.js';
+import { git } from './session-harness.js';
 import { gitRepo, tempDir } from './helpers.js';
 
 // L509 — warhammer, 01-11 : après `raf ux` / `raf review`, la copie publiée du plan (plan.onWrite) était régénérée mais rien ne disait de la commiter

@@ -6,7 +6,7 @@ import { type Plan, RafError } from './plan.js';
 import { lotWork } from './audit.js';
 
 /**
- * Un lot clos avec une acceptation à vert: false bloque les vagues suivantes du dépôt (verrou des tests d'acceptation, L366) :
+ * Un lot ne se clôt pas avec une acceptation à vert: false (verrou des tests d'acceptation, L366) :
  * `raf done` le refuse, ou avec `--force` n'en fait qu'un avertissement sur `warn`.
  */
 export function refuseRedAcceptation(root: string, configPath: string, lotId: string, force: boolean, warn: (line: string) => void): void {

@@ -1,4 +1,4 @@
-// L931 (D-44) : `cadence suivant`, l'orchestrateur minimal. Sans modèle et sans rien lancer, il dit depuis un dossier parent le prochain
+// L931 (D-44) : `cadence suivant`. Sans modèle et sans rien lancer, il dit depuis un dossier parent le prochain
 // `projet:lot` à lancer, ou « rien » avec la raison. Il ne recalcule ni l'ordre ni les lots tirables : il lit le tour (`leadTourEntries`,
 // la ligne « tirables, ressources libres ») et y ajoute ce que le tour ne tranche pas — créneaux, dépôts tenus (run, tâche locale, livraison, porte, banc), lots en cours sans run ni commit.
 import { existsSync } from 'node:fs';

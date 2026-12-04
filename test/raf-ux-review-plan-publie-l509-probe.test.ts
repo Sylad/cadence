@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { git } from './orchestrate-harness.js';
+import { git } from './session-harness.js';
 import { gitRepo } from './helpers.js';
 
 // Sonde L509 : bords de la commande de commit du plan dite par raf ux / raf review.

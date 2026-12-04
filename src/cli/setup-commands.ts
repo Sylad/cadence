@@ -67,14 +67,14 @@ function refuseHeldBranch(root: string): void {
 
 /**
  * Déplacer le plan ne lit pas le plan : pas d'avertissement « ancien emplacement » (L284). L855 : `cadence migrate` (ou `raf migrate`) renomme aussi la clé
- * `orchestrate:` de cadence.yaml en `porte:` et retire les clés qui ne servaient qu'aux vagues ; un dépôt sans plan ne migre que cette clé.
+ * de la porte de cadence.yaml (nom d'avant 3.0.0) en `porte:` et retire les clés qu'elle ne lit plus ; un dépôt sans plan ne migre que cette clé.
  */
 export function cmdMigrate(c: EarlyCtx): number {
   const { rest, values, io, root } = c;
   if (rest.length > 0) throw new RafError('usage : cadence migrate [--dry-run] [--strict]');
   const porte = porteMigration(root);
   const migration = porte && !hasPlan(root) ? null : planMigration(root);
-  // L999 : les tests du projet qui lisent encore la clé orchestrate rougiraient après le renommage : nommés (avertissement), refus avec --strict.
+  // L999 : les tests du projet qui lisent encore la clé sous son ancien nom rougiraient après le renommage : nommés (avertissement), refus avec --strict.
   const readers = porte ? porteReaders(root, candidates(root)) : [];
   const refusal = migrationRefusal(migration, readers, !!values.strict);
   // --dry-run décrit ce qui serait fait avant de refuser ; sans lui, un refus n'annonce rien de fait.

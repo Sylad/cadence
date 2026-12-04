@@ -5,7 +5,7 @@ import { RafError } from './plan.js';
 /**
  * L679 — les fragments du CHANGELOG : un fichier `changelog.d/<lot>.md` par lot, au lieu d'une entrée sous `[Unreleased]` de
  * `CHANGELOG.md`. Deux branches qui ajoutent chacune leur fragment ne touchent pas le même fichier : plus de conflit d'ajout
- * (7 conflits et 13 rejeux de porte dans la vague 2026-11-07-0800). `cadence release` les assemble dans la section de la version.
+ * (7 conflits et 13 rejeux de porte le 07-11). `cadence release` les assemble dans la section de la version.
  * Un dépôt sans dossier `changelog.d/` garde l'ancienne façon : rien ne change pour lui.
  */
 export const FRAGMENTS_DIR = 'changelog.d';

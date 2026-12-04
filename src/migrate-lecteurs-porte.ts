@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { type Migration, unhandledError } from './migrate.js';
 import { RafError } from './plan.js';
 
-// L999 : renommer orchestrate: en porte: rougit un test du projet qui lit la clé orchestrate de cadence.yaml (blue-fleet, expertise-gis, finance-tracker,
-// jobmail le 02-12 : 4 portes rouges au push de la migration). `cadence migrate` nomme ces tests (chemin:ligne) avant de migrer ; `--strict` refuse.
+// L999 : renommer la clé de la porte rougit un test du projet qui la lit sous son ancien nom (4 portes rouges au push de la migration,
+// le 02-12). `cadence migrate` nomme ces tests (chemin:ligne) avant de migrer ; `--strict` refuse.
 
 /** Un fichier de test : `*.test.*` / `*.spec.*`, `test_*.py`, `*_test.py|go`, ou rangé sous un dossier `test`, `tests`, `__tests__`, `spec`. */
 const TEST_NAMES = [/\.(test|spec)\.[cm]?[jt]sx?$/, /^test_.*\.py$/, /_test\.(py|go)$/];

@@ -114,7 +114,7 @@ export class Plan {
   }
 
   /**
-   * Écrit le plan, puis lance `plan.onWrite` s'il est déclaré ; rien pendant un jeu à blanc, quel que soit le chemin qui a chargé ce plan (revue L893 r2, B1). Chemin unique de toutes les écritures (raf, orchestrate, deliver, config set).
+   * Écrit le plan, puis lance `plan.onWrite` s'il est déclaré ; rien pendant un jeu à blanc, quel que soit le chemin qui a chargé ce plan (revue L893 r2, B1). Chemin unique de toutes les écritures (raf, deliver, config set).
    * Sans perte, quelle que soit l'exception : les fichiers d'année (L396) sont écrits AVANT le plan — si le plan ne s'écrit pas ensuite, un lot
    * déplacé est au pire en double, ce que le chargement refuse en le nommant, jamais perdu — et toute exception d'écriture (EACCES, disque plein,
    * commande `plan.onWrite` en échec, L346) remet le plan, les fichiers d'année et les fichiers déclarés tels qu'avant ; l'erreur le dit.
@@ -263,7 +263,7 @@ export class Plan {
   /** Jeu de données « pires cas » déclaré par le projet (`qa.worstData`), repris tel quel dans les briefs d'écran ; absent sans la clé. */
   get qaWorstData(): string | undefined { return this.settings.qaWorstData; }
 
-  /** Tout ce qui est tenu avec le plan sans être du travail : plan.files et le fichier d'attendus QA. Source unique de l'audit et de l'orchestrateur. */
+  /** Tout ce qui est tenu avec le plan sans être du travail : plan.files et le fichier d'attendus QA. Source unique de l'audit et des commandes du lead. */
   get maintained(): string[] {
     return [...new Set([...this.files, ...this.produced, this.qaExpectations, ...this.archiveFiles().map((f) => this.shown(f))])];
   }

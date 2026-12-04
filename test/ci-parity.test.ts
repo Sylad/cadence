@@ -8,7 +8,7 @@ import { ciParityGaps, ciParityText } from '../src/porte/ci-parity.js';
 import { readPorteConfig } from '../src/porte-config.js';
 import { readVerifyConfig } from '../src/verify-config.js';
 import { verifyGate } from '../src/verify-gate.js';
-import { git } from './orchestrate-harness.js';
+import { git } from './session-harness.js';
 import { tempDir } from './helpers.js';
 
 const fileHome = process.env.CADENCE_HOME;

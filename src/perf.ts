@@ -104,7 +104,7 @@ interface Carrier {
 
 /** Les indicateurs de L226 : tokens par lot, délais, durées de mur. */
 export interface TokensBlock {
-  /** Par valeur exacte de l'estimate du plan (« 0.5 », « 1 »…) : médiane des tokens comptés par journal rendu ; `lots` = journaux. `carrier` : l'étape qui porte la hausse (L312). `p90` : p90 (rang le plus proche) des tokens des lots rendus des deux fenêtres ensemble, soit 14 jours glissants, sur `p90Lots` lots ; null sans lot (L501, le budget par défaut d'un lot de `cadence orchestrate` en part). */
+  /** Par valeur exacte de l'estimate du plan (« 0.5 », « 1 »…) : médiane des tokens comptés par journal rendu ; `lots` = journaux. `carrier` : l'étape qui porte la hausse (L312). `p90` : p90 (rang le plus proche) des tokens des lots rendus des deux fenêtres ensemble, soit 14 jours glissants, sur `p90Lots` lots ; null sans lot (L501). */
   byEstimate: Record<string, Indicator & { carrier: Carrier | null; p90: number | null; p90Lots: number }>;
   reviewShare: Indicator;
 }
@@ -225,7 +225,7 @@ interface PerfInput {
 
 interface Dated {
   j: Journal;
-  /** Instant de fin du dernier pas (à défaut la création de la vague). */
+  /** Instant de fin du dernier pas (à défaut la création du journal). */
   at: number;
   day: Day;
 }
@@ -233,10 +233,10 @@ interface Dated {
 const FINISHED = new Set(['ready', 'handed-back', 'failed']);
 const finished = (j: Journal) => FINISHED.has(j.status);
 
-/** Un journal est daté par la fin de sa dernière étape, à défaut par la création de sa vague ; sans date lisible il est écarté (R4). */
+/** Un journal est daté par la fin de sa dernière étape, à défaut par la création du journal ; sans date lisible il est écarté (R4). */
 function dated(j: Journal): Dated | null {
   const ends = j.steps.map((s) => Date.parse(s.ended ?? '')).filter((t) => !Number.isNaN(t));
-  const at = ends.length ? Math.max(...ends) : Date.parse(j.waveCreated ?? '');
+  const at = ends.length ? Math.max(...ends) : Date.parse(j.journalCreated ?? '');
   return Number.isNaN(at) ? null : { j, at, day: toDay(new Date(at)) };
 }
 
@@ -348,7 +348,7 @@ function causeWindow(passes: { pass: JournalPass; day: Day }[], w: Window, cache
   return { top, classified, unclassified, withoutFindings, unclassifiedShare: withFindings === 0 ? null : unclassified / withFindings, byReview, ...(bugCode ? { bugCode } : {}) };
 }
 
-/** La sorte d'étape sous laquelle la hausse se compte : `review` et `review-small` ne font qu'une (la taille du lot choisissait l'une ou l'autre, d'après le seuil de revue des vagues d'avant 3.0.0 : le passage de l'une à l'autre n'est pas une hausse). */
+/** La sorte d'étape sous laquelle la hausse se compte : `review` et `review-small` ne font qu'une (la taille du lot choisissait l'une ou l'autre, d'après un seuil de revue d'avant 3.0.0 : le passage de l'une à l'autre n'est pas une hausse). */
 const carrierKind = (kind: string): string => (kind === 'review-small' ? 'review' : kind);
 
 /** L'étape qui porte la hausse (L312) : la sorte d'étape dont la moyenne des jetons par lot monte le plus ; null sans hausse nette du total par lot, ou sans lot dans l'une des fenêtres. */
@@ -365,9 +365,9 @@ function carrierOf(current: Map<string, number>[], previous: Map<string, number>
 export function computePerf(input: PerfInput): PerfResult {
   const { plans, cache, windows, today } = input;
   const hasPlans = plans.size > 0;
-  // --since (R3) : une vague créée avant ce jour n'est pas lue, même si ses lots finissent après.
+  // --since (R3) : un journal créé avant ce jour n'est pas lu, même si ses lots finissent après.
   const sinceDay = input.since === undefined ? undefined : isDay(input.since) ? input.since : toDay(new Date(input.since));
-  const readable = (j: Journal) => j.waveReadable && (sinceDay === undefined || (j.waveCreated !== undefined && toDay(new Date(j.waveCreated)) >= sinceDay));
+  const readable = (j: Journal) => j.journalReadable && (sinceDay === undefined || (j.journalCreated !== undefined && toDay(new Date(j.journalCreated)) >= sinceDay));
   const all = input.journals.filter(readable).map(dated).filter((d): d is Dated => d !== null);
   const rendered = (w: Window) => all.filter((d) => finished(d.j) && inWindow(d.day, w));
   const twinEscaped = 'throughput.escaped';
@@ -633,7 +633,7 @@ export function computePerf(input: PerfInput): PerfResult {
   return result;
 }
 
-/** Les lots rendus d'une fenêtre, ou null sans journal de vague lu : seuls eux enregistraient précheck, escalades, instables et décisions de revue (L854) : non mesuré, jamais 0. */
+/** Les lots rendus d'une fenêtre, ou null sans journal d'avant 3.0.0 lu (fixtures) : seuls eux enregistraient précheck, escalades, instables et décisions de revue (L854) : non mesuré, jamais 0. */
 const measuredOnly = (all: Dated[], rendered: (w: Window) => Dated[]) => (all.some((d) => !isRunJournal(d.j)) ? rendered : () => null);
 const whenMeasured = <T>(windows: Windows, set: (w: Window) => Dated[] | null, f: (d: Dated[]) => T) => both(windows, (w) => { const s = set(w); return s === null ? null : f(s); });
 const measuredBlocks = (windows: Windows, set: Parameters<typeof whenMeasured>[1]): Pick<PerfResult, 'escalations' | 'instables' | 'ecartes'> => ({ escalations: whenMeasured(windows, set, escalationCounts), instables: whenMeasured(windows, set, instableCounts), ecartes: whenMeasured(windows, set, ecarteCounts) });

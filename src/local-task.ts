@@ -6,8 +6,8 @@ import { Plan, RafError } from './plan.js';
 import { tryGit } from './git.js';
 import { sharedStateDir } from './state.js';
 
-/** Nom sous lequel la tâche locale d'un lot tient le verrou du dépôt (champ `wave` du verrou, hérité des vagues). */
-export const localWave = (lot: string): string => `local:${lot}`;
+/** Nom sous lequel la tâche locale d'un lot tient le verrou du dépôt (champ `wave` du verrou : nom d'avant 3.0.0, partagé avec les versions installées). */
+export const localHolder = (lot: string): string => `local:${lot}`;
 
 /** Le lot d'un verrou de tâche locale (`local:<lot>`), null pour un autre porteur. */
 export const localLotOf = (wave: string): string | null => (wave.startsWith('local:') ? wave.slice('local:'.length) : null);
@@ -33,8 +33,8 @@ export interface LocalDeps {
 const lockFile = (repo: string): string => join(sharedStateDir(repo), REPO_LOCK);
 
 /**
- * Le refus qu'un verrou tenu oppose : une tâche locale est nommée comme telle, avec sa sortie. Depuis le retrait des vagues (L853, R4) aucune vague ne pose plus ce verrou ;
- * un autre porteur (verrou d'avant, d'une version antérieure) est nommé par ce qu'il écrit, sans le dire orchestration.
+ * Le refus qu'un verrou tenu oppose : une tâche locale est nommée comme telle, avec sa sortie. Seule une tâche locale pose encore ce verrou (L853) ;
+ * un autre porteur (verrou d'une version antérieure) est nommé par ce qu'il écrit.
  */
 export function heldRefusal(repo: string, held: OLock): string {
   const local = localLotOf(held.wave);
@@ -55,12 +55,12 @@ export function startLocal(repo: string, plan: Plan, lotId: string, d: Pick<Loca
   if (!lot.local) throw new RafError(`${lotId} n'est pas marqué local : le lead ne modifie pas lui-même le dépôt pour un lot qui n'est pas local (raf add --local pour en créer un)`);
   if (lot.status === 'done' || lot.status === 'dropped') throw new RafError(`${lotId} est ${lot.status} : une tâche locale ne reprend pas un lot fini`);
   const held = activeLock(lockFile(repo));
-  if (held) throw new RafError(held.wave === localWave(lotId) ? `${lotId} : la tâche locale est déjà en cours (depuis ${held.started}) — cadence local done ${lotId} à sa fin` : `${heldRefusal(repo, held)} — attendre sa fin`);
+  if (held) throw new RafError(held.wave === localHolder(lotId) ? `${lotId} : la tâche locale est déjà en cours (depuis ${held.started}) — cadence local done ${lotId} à sa fin` : `${heldRefusal(repo, held)} — attendre sa fin`);
   const others = plan.lots().filter((l) => l.status === 'doing' && l.id !== lotId);
   if (others.length) throw new RafError(`${repoName(repo)} : un lot du dépôt est en cours (${others.map((l) => l.id).join(', ')}) — le finir, ou raf todo, avant la tâche locale`);
   const now = d.now();
   const until = new Date(now.getTime() + (d.ttlMinutes ?? LOCAL_TTL_MINUTES) * 60_000).toISOString();
-  const taken = takeLock(lockFile(repo), { pid: d.pid, wave: localWave(lotId), started: now.toISOString(), until });
+  const taken = takeLock(lockFile(repo), { pid: d.pid, wave: localHolder(lotId), started: now.toISOString(), until });
   if (!taken.ok) throw new RafError(`${heldRefusal(repo, taken.held)} — attendre sa fin`);
   if (lot.status !== 'todo') return null;
   try {
@@ -79,7 +79,7 @@ export function startLocal(repo: string, plan: Plan, lotId: string, d: Pick<Loca
 /** Le verrou de la tâche locale de `lotId` s'il tient le dépôt ; `RafError` sinon (dépôt libre, autre porteur, ou tâche d'un autre lot). */
 function localHeld(repo: string, lotId: string): OLock {
   const held = activeLock(lockFile(repo));
-  if (!held || held.wave !== localWave(lotId)) throw new RafError(`aucune tâche locale en cours pour ${lotId} (cadence local start ${lotId})`);
+  if (!held || held.wave !== localHolder(lotId)) throw new RafError(`aucune tâche locale en cours pour ${lotId} (cadence local start ${lotId})`);
   return held;
 }
 
@@ -111,7 +111,7 @@ export function abortLocal(repo: string, lotId: string, out: (line: string) => v
 }
 
 /**
- * Une ligne ⚠ par dépôt dont une tâche locale a dépassé son TTL à `now` (lead tour, orchestrate --status) : le verrou tient toujours, le lead le finit ou l'abandonne. Vide sans tâche échue.
+ * Une ligne ⚠ par dépôt dont une tâche locale a dépassé son TTL à `now` (lead tour) : le verrou tient toujours, le lead le finit ou l'abandonne. Vide sans tâche échue.
  * Un dépôt illisible est sauté.
  */
 export function localOverdueLines(repos: string[], now: Date): string[] {

@@ -9,7 +9,7 @@ import { DISALLOWED } from '../src/session-claude/launch.js';
 import { gitRepo, tempDir } from './helpers.js';
 import { type LotState, type WaveState } from './etat-de-vague.js';
 import { VagueSurDisque } from './vague-sur-disque.js';
-import { git } from './orchestrate-harness.js';
+import { git } from './session-harness.js';
 import { DIR, ecritAcceptation } from './accept-helpers.js';
 import { etatDeLot, sceller } from './montage-sans-vague.js';
 

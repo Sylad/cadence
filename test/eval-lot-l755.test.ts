@@ -5,7 +5,7 @@ import { run } from '../src/cli.js';
 import { casesFor, evalCommand, pathsOf, readEvalEntries, readEvalRecords, runLotEvals } from '../src/lot-evals.js';
 import { validateConfig } from '../src/config-set.js';
 import { RafError } from '../src/plan.js';
-import { git } from './orchestrate-harness.js';
+import { git } from './session-harness.js';
 import { cleanupTempDirs, gitRepo, tempDir } from './helpers.js';
 
 // L755 (D-26) : un lot qui touche un skill, un agent ou leur doc rejoue les cas d'éval du plugin qui les concernent avant d'être clos.

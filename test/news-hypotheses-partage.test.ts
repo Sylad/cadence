@@ -6,7 +6,7 @@ import { hypothesesOf } from '../src/audit.js';
 import { run } from '../src/cli.js';
 import * as accept from '../src/acceptation/accept.js';
 import { gitRepo } from './helpers.js';
-import { git } from './orchestrate-harness.js';
+import { git } from './session-harness.js';
 
 // L570 (issue #33) : sur une fiche partagée, `cadence news check` n'attend que les hypothèses du lot (clé « regles », sinon les règles touchées par ses commits spec/docs).
 const DIR = 'docs/specs/x';

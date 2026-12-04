@@ -35,8 +35,8 @@ function committed(ctx: DeliveredCtx, plan: Plan, o: { planFile: string; before:
 
 /**
  * Livraison verte (L144) : les lots livrés dont le titre est public changent ce que les articles externes racontent, on ouvre
- * donc le lot qui les rafraîchit. Le plan est commité (L388 pendant une vague, L420 aussi hors vague : le livreur lancé à la main le laissait modifié) avec les fichiers que produit `plan.onWrite`, avec
- * le gabarit `plan.commit` (sans la vague hors vague), pour ne pas laisser le plan modifié dans l'arbre — sauf si le plan ou ces fichiers l'étaient
+ * donc le lot qui les rafraîchit. Le plan est commité (L388, L420 : le livreur lancé à la main le laissait modifié) avec les fichiers que produit `plan.onWrite`, avec
+ * le gabarit `plan.commit`, pour ne pas laisser le plan modifié dans l'arbre — sauf si le plan ou ces fichiers l'étaient
  * déjà avant l'écriture (le lead y a des modifications que ce commit emporterait). Une erreur ici ne défait pas une livraison déjà faite.
  * Dépôt tenu (revue L893 r2, M3) : ni plan écrit ni commit, l'ouverture va dans le plan en attente (`ctx.deferArticles`).
  */

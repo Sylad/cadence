@@ -25,13 +25,13 @@ export interface SessionRef {
 type ResultatSession = { kind: 'ok'; structured: unknown; tokens: number; session: string } | { kind: 'quota'; message: string };
 
 /**
- * Une session de la chaîne `ref` hors vague (mêmes sortie JSON, schéma, relance de mise en forme et relance d'une session coupée qu'orchestrate),
- * avec les jetons comptés comme le budget d'orchestrate : ceux de la session coupée (son journal) s'ajoutent à ceux de la relance.
+ * Une session de la chaîne `ref` (sortie JSON, schéma, relance de mise en forme et relance d'une session coupée de session-claude/launch.ts),
+ * avec les jetons de la session coupée (son journal) ajoutés à ceux de la relance.
  * Un échec est une `RafError` (code 2), un quota un résultat.
  */
 /**
- * Réglages d'une session de `ref` : ceux que les défauts de l'ancienne clé `orchestrate:` lui donnaient (revue en effort high, mode auto, 45 min). L855 : les clés
- * de vague `effort`, `permissionMode` et `timeouts` ne font plus partie de la porte (inconnues, ignorées) ; `ref` garde ces valeurs.
+ * Réglages d'une session de `ref` : revue en effort high, mode auto, 45 min. L855 : `effort`, `permissionMode` et `timeouts`
+ * ne sont plus des clés de la porte (inconnues, ignorées) ; `ref` garde ces valeurs.
  */
 const REF_EFFORT = 'high', REF_PERMISSION_MODE = 'auto', REF_TIMEOUT_MS = 45 * 60_000;
 
@@ -46,11 +46,11 @@ export async function sessionDeRef(o: SessionRef): Promise<ResultatSession> {
       schema: o.schema,
       agent: o.agent,
       cwd: o.docDir,
-      wave: `ref-${o.slug}`,
+      label: `ref-${o.slug}`,
       permissionMode: REF_PERMISSION_MODE,
       addDirs: [o.docDir],
       timeoutMs: REF_TIMEOUT_MS,
-      disablePlugins: enabledPlugins(settingsFiles(o.claudeHome, o.docDir)), // comme une étape de vague (L398)
+      disablePlugins: enabledPlugins(settingsFiles(o.claudeHome, o.docDir)), // L398 : les plugins de l'utilisateur ne chargent pas le contexte de la session
     },
     { claude: o.claude, agents: o.agents, onRelaunch: o.onRelaunch },
   );

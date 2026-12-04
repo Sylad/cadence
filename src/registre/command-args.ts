@@ -1,6 +1,6 @@
 import { RafError } from '../plan.js';
 
-/** Sessions simultanées, toutes vagues confondues (`--max-sessions`, ou CADENCE_MAX_SESSIONS). */
+/** Sessions simultanées, tous lanceurs confondus (`--max-sessions`, ou CADENCE_MAX_SESSIONS). */
 export const DEFAULT_MAX_SESSIONS = 2;
 
 export function parseMaxSessions(text: string, what = '--max-sessions'): number {

@@ -88,9 +88,9 @@ migrate:
     - test/perf-depot-courant-l973.test.ts      # L973 : perf lancé dans un dépôt au plan hérité
     - test/ventilation-plan.test.ts
     - test/mise-en-service.test.ts
-    - test/orchestrate-command.test.ts          # le plan d'un autre outil, taches.yaml (plan: path)
-    - test/orchestrate-worktree-harness.ts
-    - test/orchestrate-worktree-plan-writes.test.ts
+    - test/lot-objectif-et-entree-cli.test.ts   # le plan d'un autre outil, taches.yaml (plan: path)
+    - test/worktree-harness.ts
+    - test/worktree-plan-jamais-ecrit.test.ts
     - test/import-l472.test.ts                  # le plan d'un autre outil, taches.yaml (plan: path)
     - test/import-journal-l582.test.ts          # le plan et le journal d'un autre outil (plan: path, plan.journal)
 

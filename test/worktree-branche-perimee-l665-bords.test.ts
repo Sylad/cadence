@@ -3,8 +3,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { branchStaleness } from '../src/porte/worktree.js';
 import { lotBranch, lotTreeDir } from './etat-de-vague.js';
-import { git } from './orchestrate-harness.js';
-import { setup } from './orchestrate-worktree-harness.js';
+import { git } from './session-harness.js';
+import { setup } from './worktree-harness.js';
 import { brancheDeLot } from './montage-sans-vague.js';
 import { tempDir } from './helpers.js';
 

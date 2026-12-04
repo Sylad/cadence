@@ -27,7 +27,7 @@ interface PlanKind {
 function uxReviewMessage(lot: Lot, plan: PlanKind): string {
   const head = `${lot.id} est une revue UX (« ${lot.title.slice(0, 60)} ») sans visible: — l'étape UX n'aurait pas lieu`;
   if (!plan.readonly) return `${head} : poser visible: true dans le plan (raf visible ${lot.id} on, ou raf add --visible pour un nouveau lot)`;
-  if (plan.hasVisibleField === false) return `${head} : ce plan ne porte pas visible : mapper le champ dans cadence.yaml (plan.fields.visible) si l'outil du projet l'écrit ; sans ce champ, la revue d'ergonomie de cet écran se fait hors orchestrate`;
+  if (plan.hasVisibleField === false) return `${head} : ce plan ne porte pas visible : mapper le champ dans cadence.yaml (plan.fields.visible) si l'outil du projet l'écrit ; sans ce champ, la revue d'ergonomie de cet écran se fait à la main`;
   return `${head} : poser visible: true dans le plan avec l'outil du projet (plan en lecture seule)`;
 }
 
@@ -65,7 +65,7 @@ export function check(lots: Lot[], linked: Linked, today: Day, idleDays = 7, pla
         issues.push({ kind: 'done-open-tasks', message: `${lot.id} terminé avec sous-tâche(s) ouverte(s) : ${open.map((t) => t.id).join(', ')}` });
       }
     }
-    // L271 : sans visible:, le lot ne passe par aucune étape UX d'orchestrate (precheck → implement → review) et la revue de l'écran n'a pas lieu.
+    // L271 : sans visible:, le lead ne demande aucune revue UX du lot et la revue de l'écran n'a pas lieu.
     if (isOpen(lot.status) && UX_REVIEW_TITLE.test(lot.title) && !lot.visible) {
       issues.push({ kind: 'ux-review-not-visible', message: uxReviewMessage(lot, plan) });
     }

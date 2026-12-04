@@ -5,7 +5,7 @@ import { VagueSurDisque } from './vague-sur-disque.js';
 import { baseBranchOf, keptTrees, unintegratedCommits } from '../src/porte/worktree.js';
 import { lotBranch, lotTreeDir } from './etat-de-vague.js';
 import { brancheDeLot } from './montage-sans-vague.js';
-import { git } from './orchestrate-harness.js';
+import { git } from './session-harness.js';
 import { gitRepo, tempDir } from './helpers.js';
 
 // L279 — worktrees de lot : noms déterministes (R14), worktrees conservés (R19). L852 : la création, la reprise et le retrait (R5, R11, R12, R20)

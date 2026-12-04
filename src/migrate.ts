@@ -88,7 +88,7 @@ export function candidates(root: string): string[] {
 /** Le dépôt a-t-il un plan, à l'ancien emplacement ou au nouveau ? */
 export const hasPlan = (root: string): boolean => existsSync(join(root, PLAN_LEGACY)) || existsSync(join(root, PLAN_DEFAULT));
 
-/** La clé de la porte à migrer (L855) : `{ retirees }` quand `orchestrate:` est à renommer `porte:` (avec les clés de vague qu'elle perd), null quand il n'y a rien à faire ; refus nommé sinon. */
+/** La clé de la porte à migrer (L855) : `{ retirees }` quand l'ancienne clé est à renommer `porte:` (avec les clés qu'elle perd), null quand il n'y a rien à faire ; refus nommé sinon. */
 export function porteMigration(root: string): { retirees: string[] } | null {
   const file = join(root, 'cadence.yaml');
   if (!existsSync(file)) return null;
@@ -97,7 +97,7 @@ export function porteMigration(root: string): { retirees: string[] } | null {
   return m.renommee ? { retirees: m.retirees } : null;
 }
 
-/** Renomme `orchestrate:` en `porte:` dans le cadence.yaml de `root` et retire ses clés de vague (le texte relu au moment d'écrire : la migration du plan a pu le toucher). */
+/** Renomme l'ancienne clé de la porte en `porte:` dans le cadence.yaml de `root` et retire les clés qu'elle ne lit plus (le texte relu au moment d'écrire : la migration du plan a pu le toucher). */
 export function applyPorteMigration(root: string): void {
   const file = join(root, 'cadence.yaml');
   const m = migrerPorte(readFileSync(file, 'utf8'));
@@ -165,7 +165,7 @@ const porteLines = (p: { retirees: string[] }): string[] => [
 ];
 
 /**
- * La sortie lisible de la migration (aussi pour --dry-run) : le déplacement, chaque fichier touché, ce qui est épargné, puis la clé `orchestrate:` renommée (L855).
+ * La sortie lisible de la migration (aussi pour --dry-run) : le déplacement, chaque fichier touché, ce qui est épargné, puis la clé de la porte renommée (L855).
  * `m` null : le dépôt n'a pas de plan, seule la clé est migrée.
  */
 export function describeMigration(m: Migration | null, dryRun: boolean, porte: { retirees: string[] } | null = null): string[] {

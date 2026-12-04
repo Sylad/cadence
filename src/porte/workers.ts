@@ -15,7 +15,7 @@ export function testWorkers(cores: number, cap: number): number {
   return partDeLaMachine(cores, cap);
 }
 
-/** La part d'une vague : la valeur CADENCE_TEST_WORKERS de l'environnement du lanceur quand c'est un entier positif (réglage de l'humain), sinon le calcul. */
+/** La part de machine d'une porte : la valeur CADENCE_TEST_WORKERS de l'environnement du lanceur quand c'est un entier positif (réglage de l'humain), sinon le calcul. */
 export function testWorkersFrom(env: Record<string, string | undefined>, cores: number, cap: number): number {
   return entierPositif(env[TEST_WORKERS_ENV]) ?? testWorkers(cores, cap);
 }

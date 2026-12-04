@@ -41,7 +41,7 @@ export const hasPaths = (r: Resources): boolean => [...r.paths.values()].some((p
 
 /**
  * Un mot d'un texte : une suite de lettres, chiffres, « . », « _ », « - », « * » et « / » ; « :114 », une virgule ou une parenthèse le terminent. Un chemin
- * cité est un tel mot qui contient un « / » (« docs/orchestrate*.md »), filtré ensuite. Une seule classe, sans « / » obligatoire dans le motif : la lecture
+ * cité est un tel mot qui contient un « / » (« docs/porte*.md »), filtré ensuite. Une seule classe, sans « / » obligatoire dans le motif : la lecture
  * est linéaire (L686 : « [\w.*-]*\/… » revenait sur chaque caractère d'un mot sans « / », en carré — 2,9 s pour 100 000 « * »).
  */
 const WORD = /[\w./*-]+/g;
@@ -59,7 +59,7 @@ const globOf = (cited: string): RegExp | null =>
 
 /**
  * Les ressources à chemins dont un chemin est CITÉ dans `text` (L671), dans l'ordre de la table, une fois chacune : un mot du texte qui contient un « / » est
- * le chemin d'une ressource ou un fichier dessous, ou un joker (`docs/orchestrate*.md`) qui couvre un de ses chemins. Un chemin sans « / » (« gate.md »),
+ * le chemin d'une ressource ou un fichier dessous, ou un joker (`docs/porte*.md`) qui couvre un de ses chemins. Un chemin sans « / » (« gate.md »),
  * un dossier cité qui contient seulement le chemin d'une ressource et une ressource sans chemin ne sont jamais cités. Sans ressource à chemins : aucune.
  * Chaque chemin cité distinct est préparé une fois (joker compilé, chemin normalisé), quel que soit le nombre de ressources (L686).
  */

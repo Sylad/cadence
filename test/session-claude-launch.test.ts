@@ -75,7 +75,7 @@ const spec: StepSpec = {
   schema: { type: 'object' },
   agent: 'code-reviewer',
   cwd: '/repo',
-  wave: '2026-10-04-1412',
+  label: '2026-10-04-1412',
   permissionMode: 'auto',
   addDirs: ['/tmp/x'],
   timeoutMs: 1000,

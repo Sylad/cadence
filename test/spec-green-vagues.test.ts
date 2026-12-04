@@ -6,7 +6,7 @@ import { REPO_LOCK } from '../src/porte/lock.js';
 import { type WaveState } from './etat-de-vague.js';
 import { VagueSurDisque } from './vague-sur-disque.js';
 import { sharedStateDir } from '../src/state.js';
-import { git } from './orchestrate-harness.js';
+import { git } from './session-harness.js';
 import { ecritAcceptation } from './accept-helpers.js';
 import { gitRepo, tempDir } from './helpers.js';
 import { etatDeLot, sceller } from './montage-sans-vague.js';

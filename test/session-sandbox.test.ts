@@ -6,7 +6,7 @@ import { realClaude, runSession, type StepSpec } from '../src/session-claude/lau
 import { tempDir } from './helpers.js';
 import { docText } from './docs-text.js';
 
-const spec: StepSpec = { kind: 'implement', sessionId: 's', brief: 'b', model: 'sonnet', schema: {}, cwd: '/tmp', wave: 'w', permissionMode: 'auto', addDirs: [], timeoutMs: 5_000 };
+const spec: StepSpec = { kind: 'implement', sessionId: 's', brief: 'b', model: 'sonnet', schema: {}, cwd: '/tmp', label: 'w', permissionMode: 'auto', addDirs: [], timeoutMs: 5_000 };
 
 describe('sandboxEnv (L168)', () => {
   it('coupé par défaut : kubeconfig vide et variables de prod retirées', () => {

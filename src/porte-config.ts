@@ -7,9 +7,9 @@ import { clePorte, inconnuesDePorte, PORTE_KEYS, REFUS_DEUX_CLES } from '../scri
 import { RafError } from './plan.js';
 
 /**
- * Clé `porte:` de cadence.yaml (L855, D-51 : retrait des vagues R6, Q5 du compte pro) : ce que lisent encore la porte (`cadence verify --gate`, `cadence run`),
- * l'acceptation (`spec green`, `spec reseal`), le pre-push et le tirage de `cadence suivant`. Elle s'appelait `orchestrate:` : l'ancien nom se lit encore,
- * avec un avertissement, jusqu'à `cadence migrate` qui la renomme. Les clés qui ne servaient qu'aux vagues sont inconnues : avertissement, jamais refus.
+ * Clé `porte:` de cadence.yaml (L855, D-51, Q5 du compte pro) : ce que lisent la porte (`cadence verify --gate`, `cadence run`),
+ * l'acceptation (`spec green`, `spec reseal`), le pre-push et le tirage de `cadence suivant`. Son nom d'avant 3.0.0 se lit encore,
+ * avec un avertissement, jusqu'à `cadence migrate` qui la renomme. Les clés qu'elle ne lit plus sont inconnues : avertissement, jamais refus.
  */
 export interface PorteConfig {
   /** Commande qui note le verdict de la revue de code d'un plan en lecture seule ; `{lot}` et `{verdict}` y sont remplacés (lue par le pre-push, L766). */
@@ -72,14 +72,14 @@ export interface PorteConfig {
   language?: Language; // clé `language:` à la racine de cadence.yaml (L791) : langue des fichiers écrits dans le projet ; absente, le comportement d'avant
 }
 
-/** La clé de la porte dans un cadence.yaml lu : `porte`, sinon son ancien nom `orchestrate` (L855) ; les deux à la fois : refusé (revue r1, M1) ; scripts/cle-porte.mjs fait le même choix pour cadence run. */
+/** La clé de la porte dans un cadence.yaml lu : `porte`, sinon son ancien nom (L855) ; les deux à la fois : refusé (revue r1, M1) ; scripts/cle-porte.mjs fait le même choix pour cadence run. */
 function porteKey(file: string): { cle: 'porte' | 'orchestrate'; o: unknown } {
   const { cle, valeur, deux } = clePorte({ porte: readYamlKey(file, 'porte'), orchestrate: readYamlKey(file, 'orchestrate') });
   if (deux) throw new RafError(`${file} : ${REFUS_DEUX_CLES}`); // revue L855 r1 (M1) : jamais la perte silencieuse de test/build
   return { cle, o: valeur };
 }
 
-/** Où va l'avertissement d'une clé `porte:` (ou `orchestrate:`) à migrer : le `err` du CLI qui lit cadence.yaml, une fois par fichier et par commande ; rien hors du CLI. */
+/** Où va l'avertissement d'une clé de la porte à migrer : le `err` du CLI qui lit cadence.yaml, une fois par fichier et par commande ; rien hors du CLI. */
 let porteNotice: ((line: string) => void) | null = null;
 const porteNoticed = new Set<string>();
 export function setConfigNotice(fn: ((line: string) => void) | null): void {
@@ -88,8 +88,8 @@ export function setConfigNotice(fn: ((line: string) => void) | null): void {
 }
 
 /**
- * Ce que la lecture de la porte de `file` a à dire (L855, Q5 : avertir, pas refuser) : l'ancien nom `orchestrate:`, les clés inconnues
- * (ignorées), dont `spec.render` (ne servait qu'aux vagues) ; les deux clés à la fois : refusé, comme readPorteConfig (porteKey, revue r1, M1). Une ligne au plus ; vide quand il n'y a rien à dire, ou que la clé n'est pas un objet (la lecture le refuse).
+ * Ce que la lecture de la porte de `file` a à dire (L855, Q5 : avertir, pas refuser) : l'ancien nom de la clé, les clés inconnues
+ * (ignorées), dont `spec.render` ; les deux clés à la fois : refusé, comme readPorteConfig (porteKey, revue r1, M1). Une ligne au plus ; vide quand il n'y a rien à dire, ou que la clé n'est pas un objet (la lecture le refuse).
  */
 export function porteWarnings(file: string): string[] {
   const { cle, o } = porteKey(file);
@@ -100,7 +100,7 @@ export function porteWarnings(file: string): string[] {
   return ignorees ? [`⚠ ${file} : ${ignorees} — les retirer de porte:`] : [];
 }
 
-/** Clé `porte:` de cadence.yaml (ou son ancien nom `orchestrate:`, L855). Absente : les défauts. Une clé inconnue est ignorée et dite (`porteWarnings`) sur le `err` du CLI. */
+/** Clé `porte:` de cadence.yaml (ou son ancien nom, L855). Absente : les défauts. Une clé inconnue est ignorée et dite (`porteWarnings`) sur le `err` du CLI. */
 export function readPorteConfig(file: string): PorteConfig {
   const config: PorteConfig = { prodAccess: false, spec: { dir: 'docs/specs' } };
   if (readLanguage(file)) config.language = readLanguage(file);

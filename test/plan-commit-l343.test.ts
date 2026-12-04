@@ -6,7 +6,7 @@ import { planCommitMessage } from '../src/plan-commit.js';
 
 import { run as cadence } from '../src/cli.js';
 import { gitRepo, tempDir } from './helpers.js';
-import { git } from './orchestrate-harness.js';
+import { git } from './session-harness.js';
 import { ecritAcceptation } from './accept-helpers.js';
 import { sceller } from './montage-sans-vague.js';
 
@@ -33,16 +33,18 @@ describe('R1 — plan.commit : le gabarit est lu et validé', () => {
   });
 });
 
-describe('R2 — le message : défaut inchangé, gabarit avec lot, action, vague', () => {
-  it('R2 — sans gabarit, les messages d\'avant, en vague et hors vague', () => {
-    expect(planCommitMessage(undefined, { lot: 'L17', action: 'démarré', wave: 'w1' })).toBe('plan: L17 démarré (orchestrate w1)');
+describe('R2 — le message : défaut inchangé, gabarit avec lot et action ; {vague} accepté et retiré', () => {
+  // L1035 : plus aucun appelant ne passe de vague (retirées en 3.0.0) ; le défaut « (orchestrate <vague>) » et le remplacement de {vague} sont partis avec elles.
+  it('R2 — sans gabarit, le message d\'avant', () => {
     expect(planCommitMessage(undefined, { lot: 'L17', action: "test d'acceptation rescellé (t.ts)" })).toBe("plan: L17 test d'acceptation rescellé (t.ts)");
   });
-  it('R2 — le gabarit remplace {lot}, {action} et {vague}', () => {
-    expect(planCommitMessage('chore({lot}): {action} [{vague}]', { lot: 'L17', action: 'démarré', wave: 'w1' })).toBe('chore(L17): démarré [w1]');
+  it('R2 — le gabarit remplace {lot} et {action}', () => {
+    expect(planCommitMessage('chore({lot}) {action}', { lot: 'L17', action: 'démarré' })).toBe('chore(L17) démarré');
   });
-  it('R2 — hors vague, le groupe entre parenthèses qui porte {vague} disparaît au lieu de laisser « (orchestrate ) »', () => {
+  it('R2 — le groupe entre parenthèses ou crochets qui porte {vague} disparaît au lieu de laisser « (orchestrate ) » ou « [] » ; {vague} seul aussi', () => {
     expect(planCommitMessage('chore({lot}): {action} (orchestrate {vague})', { lot: 'L17', action: 'rescellé' })).toBe('chore(L17): rescellé');
+    expect(planCommitMessage('chore({lot}): {action} [{vague}]', { lot: 'L17', action: 'démarré' })).toBe('chore(L17): démarré');
+    expect(planCommitMessage('chore({lot}): {action} {vague}', { lot: 'L17', action: 'démarré' })).toBe('chore(L17): démarré ');
   });
   it('R2 — un $& ou $1 dans une action reste littéral', () => {
     expect(planCommitMessage('chore({lot}): {action}', { lot: 'L1', action: 'cout $& $1' })).toBe('chore(L1): cout $& $1');

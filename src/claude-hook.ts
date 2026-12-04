@@ -2,8 +2,8 @@ import { writeReport } from './bounds.js';
 import { KILLED_GESTURE, MAX_GESTURES, refusalGestures } from './geste.js';
 
 /**
- * Le rappel de la commande `attente` (L556) : une boucle d'attente sur un processus ne remplace ni la notification de fin ni le journal suivi. L855 (retrait des vagues R6) :
- * le journal de la vague et `cadence orchestrate --status` (coupé) en sont retirés ; un run se suit par `cadence run --liste`.
+ * Le rappel de la commande `attente` (L556) : une boucle d'attente sur un processus ne remplace ni la notification de fin ni le journal suivi. Un run se suit par
+ * `cadence run --liste` (L855).
  */
 const WAIT_REMINDER = "rappel : pas de boucle d'attente sur un processus (while/until + pgrep -f) : lancer la commande en tâche de fond et attendre sa notification de fin, suivre son journal avec Monitor, lire l'état d'un run avec cadence run --liste.";
 

@@ -76,7 +76,7 @@ function onlyInitGitignore(root: string, sha: string, file: string): boolean {
   return before.every((l) => added.includes(l)) && kept.length === before.length;
 }
 
-/** Les clés d'un cadence.yaml qui naît dans le commit d'init : le plan et la porte de tests (`porte:`, ou son ancien nom `orchestrate:`, L856) ; deliver:, session:… sont du travail. */
+/** Les clés d'un cadence.yaml qui naît dans le commit d'init : le plan et la porte de tests (`porte:`, ou son nom d'avant 3.0.0, L856) ; deliver:, session:… sont du travail. */
 const INIT_CONFIG_KEYS = ['plan', 'porte', 'orchestrate'];
 
 function onlyInitKeys(text: string | null): boolean {
@@ -98,7 +98,7 @@ export function planCommits(plan: Plan, root: string, opts: { since?: string; ra
 /**
  * Commit d'entretien du plan : TOUS ses fichiers sont des fichiers du plan (le plan, sa page Gantt,
  * plan.files — son plan publié par exemple —, les attendus QA et la configuration lue, mais celle-ci seulement quand la
- * clé `plan:` est la seule à changer, ou qu'elle naît dans le commit avec les seules clés `plan:` et `orchestrate:` : deliver/session/… modifiés sont du travail ; et, de ce que `raf init` écrit, .cadence/notes/.gitkeep
+ * clé `plan:` est la seule à changer, ou qu'elle naît dans le commit avec les seules clés de INIT_CONFIG_KEYS : deliver/session/… modifiés sont du travail ; et, de ce que `raf init` écrit, .cadence/notes/.gitkeep
  * et les lignes qu'il ajoute à .gitignore, pour que le commit qui suit `raf init` n'ouvre pas d'écart, L377). Les fichiers décident,
  * jamais le sujet : « chore(plan): … » qui touche un fichier source est un commit comme un autre.
  */
@@ -368,7 +368,7 @@ interface DeliveryLot {
 }
 
 /**
- * Les lots dont les commits de travail sont dans l'histoire de `sha` après `base` (toute l'histoire sans `base`), avec leur état de livraison (L474, hors vague) :
+ * Les lots dont les commits de travail sont dans l'histoire de `sha` après `base` (toute l'histoire sans `base`), avec leur état de livraison (L474) :
  * `done` et abandonné ne bloquent pas ; un lot « prêt » (son verdict de revue, conforme, couvre tous ses commits) non plus ; un lot à faire ou en cours, non relu
  * ou relu avant des commits postérieurs, bloque — sauf dans un plan en lecture seule sans revue (L747), où il se livre, marqué `unchecked`. Un commit qui cite un lot que le plan ne connaît pas (clos et archivé, ou inconnu) n'en fait pas un lot.
  */
@@ -392,7 +392,7 @@ function deliveryState(plan: Plan, root: string, l: Lot, sha: string): Omit<Deli
   // Couverture jugée sur les commits du lot jusqu'à `sha` seulement : un `fix` posé au-dessus du sha livré n'est pas livré.
   const late = unreviewed(plan, root, l.id, l.review, lotCommits(plan, root, l.id)).filter((c) => isAncestor(root, c.sha, sha) && !isPlanSideOnly(c.sha, plan, root)).length;
   if (late > 0) return { blocking: true, state: `${state}, relu avant ${late} commit(s)` };
-  // Prêt = revue CONFORME couvrant les commits (côté vague, un lot n'est ready qu'après une revue conforme).
+  // Prêt = revue CONFORME couvrant les commits.
   return isNonConformingVerdict(l.review.verdict) ? { blocking: true, state: `${state}, relu non conforme` } : { blocking: false, state: 'prêt' };
 }
 

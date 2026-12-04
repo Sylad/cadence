@@ -1,6 +1,6 @@
 // `cadence inspect` (L627, L854) : l'inspection des runs de `cadence run` d'un jour, sans modèle ni écriture. Le temps de chaque lot (runs, portes, sessions),
 // les pertes classées par cause, la cause déjà vue un jour d'avant (récidive) et le lot du plan qui la traite, ou la commande `raf add` qui l'ouvrirait.
-// Base : l'agent inspecteur-travaux du 05-11 ; depuis L854 (retrait des vagues R5), les états de run (perf-runs.ts) remplacent le journal de vague.
+// Base : l'agent inspecteur-travaux du 05-11 ; la source est l'état des runs (perf-runs.ts, L854).
 import { toDay } from './dates.js';
 import type { ProjectRun } from './perf-runs.js';
 

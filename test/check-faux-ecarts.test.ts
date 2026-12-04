@@ -86,11 +86,12 @@ const REVUE_UX = `taches:
 `;
 
 describe('revue UX sans visible: sur un plan en lecture seule (L321)', () => {
-  it('R4 — sans champ visible mappé, l’écart dit que le plan ne porte pas visible, nomme plan.fields.visible et la revue hors orchestrate, sans commande raf', () => {
+  it('R4 — sans champ visible mappé, l’écart dit que le plan ne porte pas visible, nomme plan.fields.visible et la revue faite à la main, sans commande raf (L1035 : plus « hors orchestrate »)', () => {
     const [msg] = ecartsDe(REVUE_UX, '', '2026-10-25').filter((m) => m.startsWith('R1 '));
     expect(msg).toContain('ne porte pas visible');
     expect(msg).toContain('plan.fields.visible');
-    expect(msg).toContain('hors orchestrate');
+    expect(msg).toContain('se fait à la main');
+    expect(msg).not.toContain('orchestrate');
     expect(msg).not.toContain('configuration du projet');
     expect(msg).not.toContain('raf visible');
     expect(msg).not.toContain('raf add');

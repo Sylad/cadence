@@ -5,7 +5,7 @@ import { parse, stringify } from 'yaml';
 import { parseAcceptation, redSha } from '../src/acceptation/accept.js';
 import { reglesDuLotPourBrief } from '../src/acceptation/accept-regles.js';
 import { gitRepo } from './helpers.js';
-import { git } from './orchestrate-harness.js';
+import { git } from './session-harness.js';
 import { sceller } from './montage-sans-vague.js';
 
 // L552 (fiche accept-regles-du-lot, issue #25) : sur une fiche partagée par plusieurs lots, les règles du lot sont celles de sa clé « regles », sinon celles

@@ -11,7 +11,7 @@ import { readLock } from '../src/state.js';
 const dir = mkdtempSync(join(tmpdir(), 'l486-sonde-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-const spec: StepSpec = { kind: 'fix', sessionId: 'sid-1', brief: 'BRIEF', model: 'opus', schema: { type: 'object' }, agent: 'doc-keeper', cwd: '/x', wave: 'w', permissionMode: 'acceptEdits', addDirs: ['/a', '/b'], timeoutMs: 0 };
+const spec: StepSpec = { kind: 'fix', sessionId: 'sid-1', brief: 'BRIEF', model: 'opus', schema: { type: 'object' }, agent: 'doc-keeper', cwd: '/x', label: 'w', permissionMode: 'acceptEdits', addDirs: ['/a', '/b'], timeoutMs: 0 };
 const agents = { 'doc-keeper': { description: 'd', prompt: 'p' } };
 
 describe('L486 D2 — corps unique buildArgs / buildRetryArgs', () => {

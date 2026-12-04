@@ -292,8 +292,15 @@ export class TreeTracker {
   }
 }
 
-/** Variable d'environnement qui marque une session de l'orchestrateur : héritée par tous ses descendants, même orphelins. */
+/** Variable d'environnement qui marque une session lancée par cadence : héritée par tous ses descendants, même orphelins. */
 export const SESSION_MARK_VAR = 'CADENCE_SESSION';
+
+/**
+ * Variable posée dans l'environnement d'une session lancée par cadence (`cadence ref`) : la CLI y refuse le travail du lead
+ * (done, review, ux, deliver, spec green, spec reseal) et le hook pre-push installé refuse de pousser. Son nom date d'avant 3.0.0 ;
+ * il reste tel quel parce que les hooks pre-push déjà installés dans les dépôts le lisent.
+ */
+export const RUN_SESSION_VAR = 'CADENCE_ORCHESTRATED';
 
 /** Entrées de `findMarked` injectables, comme le `read` du TreeTracker : tests sans /proc, ou avec un faux `ps`. */
 interface FindMarkedIo {

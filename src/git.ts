@@ -108,7 +108,6 @@ export function syncIndexWithHead(cwd: string, file: string): void {
 
 /**
  * Fichiers modifiés par un commit, relatifs à la racine du dépôt (noms accentués ou à espaces compris), supprimés compris.
- * Revue L855 r1 : l'option withoutDeleted (sans appelant depuis le retrait de la porte « code sans test » des vagues) est retirée.
  */
 export function changedFiles(cwd: string, sha: string): string[] {
   const known = filesCache.get(`${cwd}\0${sha}`);
@@ -347,7 +346,7 @@ export function dirtyContents(root: string): Map<string, string> {
 }
 
 /**
- * Marque d'un commit fait par un programme de cadence (plan d'une vague, deliver, config set) : le pre-commit d'une branche tenue (L695) ne refuse
+ * Marque d'un commit fait par un programme de cadence (deliver, config set, plan en attente) : le pre-commit d'une branche tenue (L695) ne refuse
  * que le commit du lead. Posée dans l'environnement de ce seul `git commit`, jamais héritée par une session ni par le lead.
  */
 export const PROGRAM_COMMIT_VAR = 'CADENCE_COMMIT_PROGRAMME';

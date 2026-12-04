@@ -8,17 +8,18 @@ const END = '# <<< raf (cadence)';
 /** Code de sortie de `raf hook pre-commit` qui refuse le commit. */
 export const REFUSED = 3;
 
-/** La marque du hook pre-push qu'une vague posait le temps de la vague, avant 3.0.0 : reconnue pour être remplacée. */
-export const WAVE_PRE_PUSH_MARK = '# cadence orchestrate — hook pre-push temporaire (retiré à la fin de la vague)';
-/** La marque du hook pre-push de la porte que la vague laisse derrière elle (L426). */
+/** La marque d'un hook pre-push temporaire posé par cadence avant 3.0.0 : reconnue pour être remplacée (texte d'origine, à ne pas changer). */
+export const OLD_PRE_PUSH_MARK = '# cadence orchestrate — hook pre-push temporaire (retiré à la fin de la vague)';
+/** La marque du hook pre-push de la porte posé par cadence avant 3.0.0 (L426) : reconnue pour être remplacée. */
 const GATE_PRE_PUSH_MARK = '# cadence — hook pre-push de la porte (L426) : refuse un push sans verdict vert de `cadence verify --gate`';
 
 const BLOCKS = {
   'post-commit': `${BEGIN}\ncommand -v raf >/dev/null 2>&1 && raf hook post-commit || true\n${END}\n`,
   // Seul un refus (hook.autostart: refuse, code 3) arrête le commit : un raf plus ancien ou en panne le laisse passer.
   'pre-commit': `${BEGIN}\nif command -v raf >/dev/null 2>&1; then raf hook pre-commit; [ $? -ne ${REFUSED} ] || exit 1; fi\n${END}\n`,
-  // L766 r1 : la garde du push hors vague (porte, revue de code, lots de la vague vivante). Une session d'orchestrate ne pousse jamais, comme sous le hook de
-  // la vague. L'entrée de git (les lignes des réfs poussées) est lue une fois, donnée à raf, puis rendue au script maison qui suit le bloc.
+  // L766 r1 : la garde du push (porte, revue de code). Une session lancée par cadence (RUN_SESSION_VAR de proc.ts) ne pousse jamais ; la ligne
+  // qui le dit est celle des hooks déjà installés, à ne pas changer. L'entrée de git (les lignes des réfs poussées) est lue une fois, donnée à raf,
+  // puis rendue au script maison qui suit le bloc.
   'pre-push': `${BEGIN}
 if [ -n "$CADENCE_ORCHESTRATED" ]; then echo "cadence : push refusé pendant la vague $CADENCE_ORCHESTRATED (le lead pousse)" >&2; exit 1; fi
 if command -v raf >/dev/null 2>&1; then
@@ -50,8 +51,8 @@ export function installHook(cwd: string): { path: string; changed: boolean; move
 /** Where each block goes in an existing script: pre-commit at the head (after the shebang), post-commit at the end (read-only, never refuses). */
 const AT_HEAD: Record<keyof typeof BLOCKS, boolean> = { 'pre-commit': true, 'post-commit': false, 'pre-push': true };
 
-/** Un hook pre-push posé par une vague ou laissé pour la porte : il ne porte aucune règle du projet, le bloc durable le remplace entier (il joue le même `raf hook pre-push`). */
-const cadencePrePush = (name: keyof typeof BLOCKS, text: string) => name === 'pre-push' && (text.includes(WAVE_PRE_PUSH_MARK) || text.includes(GATE_PRE_PUSH_MARK));
+/** Un hook pre-push posé par cadence avant 3.0.0 : il ne porte aucune règle du projet, le bloc durable le remplace entier (il joue le même `raf hook pre-push`). */
+const cadencePrePush = (name: keyof typeof BLOCKS, text: string) => name === 'pre-push' && (text.includes(OLD_PRE_PUSH_MARK) || text.includes(GATE_PRE_PUSH_MARK));
 
 function installBlock(cwd: string, name: keyof typeof BLOCKS): { path: string; changed: boolean; moved: boolean } {
   const dir = hooksDir(cwd);

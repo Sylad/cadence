@@ -60,11 +60,11 @@ export interface Lot {
   /** Écran que le lot crée ou change (L169, étape spec) : exige `visible`. Absent = pas d'étape spec. */
   screen?: Screen;
   /** Le lot change un comportement (étape spec back) : posé à la planification, jamais déduit du titre. Absent = pas de spec. */
-  spec?: true; revue?: true; // revue : `spec: revue` (L650), spec vraie d'un lot dont le sujet est la revue ; la vague borne ses passes de fix à MAX_PASSES
-  local?: true; // lot du lead (L519, `raf add --local`) : fait à la main, `cadence local start` verrouille le dépôt comme une vague ; absent = lot de vague
+  spec?: true; revue?: true; // revue : `spec: revue` (L650), spec vraie d'un lot dont le sujet est la revue
+  local?: true; // lot du lead (L519, `raf add --local`) : fait à la main, `cadence local start` verrouille le dépôt ; absent = lot ordinaire
   /** Titre public du lot, en langage du public (pages Nouveautés et Plan) ; absent = pas de titre public. */
   public?: string;
-  /** Objectif du lot (clé `goal:`, L258) : remplace le titre comme objectif des briefs d'orchestrate quand le titre est périmé ; absent = le titre. */
+  /** Objectif du lot (clé `goal:`, L258) : dit l'objectif quand le titre est périmé (`raf show`, `cadence ref`) ; absent = le titre. */
   goal?: string;
   /** Périodicité en jours : le lot est récurrent, il reste `todo` et se refait (`raf did`). */
   every?: number;

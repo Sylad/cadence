@@ -5,7 +5,7 @@ import { readPorteConfig } from '../src/porte-config.js';
 
 
 import { tempDir } from './helpers.js';
-import { claudeOut, commitFile, git, workReport, type Handler } from './orchestrate-harness.js';
+import { claudeOut, commitFile, git, workReport, type Handler } from './session-harness.js';
 import { lotSlug } from './etat-de-vague.js';
 import { writeJournal, writeWave } from './perf-helpers.js';
 import { docText } from './docs-text.js';

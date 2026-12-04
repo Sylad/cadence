@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { Plan } from '../src/plan.js';
 import { noTestGate, noTestText } from '../src/porte/no-test.js';
-import { git } from './orchestrate-harness.js';
+import { git } from './session-harness.js';
 import { tempDir } from './helpers.js';
 
 const fileHome = process.env.CADENCE_HOME;

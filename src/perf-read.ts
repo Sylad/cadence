@@ -48,7 +48,7 @@ function mainCheckout(root: string): string {
 
 /**
  * `cadence perf` sur un dossier : lecture seule, une RafError dit pourquoi le dossier n'est pas lisible ; `warn` reçoit les avertissements (stderr de perf).
- * L854 : les lots viennent des états de `cadence run` des projets du dossier ; les journaux de vague ne sont plus lus.
+ * L854 : les lots viennent des états de `cadence run` des projets du dossier.
  * L973 : lancé dans un dépôt (racine ou sous-dossier), perf lit le plan de ce dépôt (perfScope).
  */
 export function readPerf(dir: string, today: Day, since: string | undefined, warn: (line: string) => void): PerfAvecEscalade {

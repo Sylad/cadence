@@ -187,7 +187,7 @@ function postCommit(load: (() => Plan) | null, newsDir: string, root: string, to
  * `raf hook pre-push` (L405) : quand le projet déclare une porte (L426), refuse (code 3) un push dont le sha de tête n'a pas de verdict vert de `cadence verify --gate`
  * (`CADENCE_PUSH_UNGATED=1` passe outre, et le dit) ; un commit qui ne change que le plan reprend le verdict de son parent (L432). Une config illisible laisse passer.
  * Puis (L766), refuse un push qui emporte un commit de lot sans verdict de revue postérieur (`reviewRefusal`, `CADENCE_PUSH_UNREVIEWED=1` passe outre) ; une panne
- * de cette garde laisse passer le push, en le disant. La garde des lots d'une vague vivante (`pushRefusal`) est retirée avec les vagues (L853, R4).
+ * de cette garde laisse passer le push, en le disant.
  */
 /** Ce que lit le hook pre-push : le dépôt, le distant reçu en argument, la config, le plan (relatif à la racine) et de quoi charger le plan pour la garde de revue (L766). */
 interface PrePushArgs {

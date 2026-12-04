@@ -17,7 +17,7 @@ function fixture() {
 describe('lecteur partagé des journaux (R23)', () => {
   it('R23 — le lecteur partagé rend status, budget, tokens.counted et ended d\'un journal, et la date de fin de l\'étape fix d\'une passe', () => {
     const [l1] = journauxDeVague(fixture());
-    expect(l1).toMatchObject({ project: 'alpha', lot: 'L1', status: 'ready', budget: 450_000, waveReadable: true, waveCreated: '2026-10-01T08:00:00.000Z', implemented: true });
+    expect(l1).toMatchObject({ project: 'alpha', lot: 'L1', status: 'ready', budget: 450_000, journalReadable: true, journalCreated: '2026-10-01T08:00:00.000Z', implemented: true });
     expect(l1!.steps.map((s) => [s.kind, s.status, s.counted, s.ended])).toEqual([
       ['implement', 'ok', 300_000, '2026-10-10T08:00:00.000Z'],
       ['review', 'ok', undefined, '2026-10-10T09:00:00.000Z'],
@@ -35,13 +35,13 @@ describe('lecteur partagé des journaux (R23)', () => {
     });
   });
 
-  it('R23 — seul un wave.json illisible est signalé (waveReadable) ; un journal sans steps lisible est écarté', () => {
+  it('R23 — seul un wave.json illisible est signalé (journalReadable) ; un journal sans steps lisible est écarté', () => {
     const runs = fixture();
     writeWave(runs, 'w2', null);
     writeJournal(runs, 'w2', 'beta', 'L9', { steps: [{ kind: 'implement' }] });
     writeFileSync(join(runs, 'w2', 'beta--L10.json'), JSON.stringify({ project: 'beta', lot: 'L10', status: 'ready' }));
     const w2 = journauxDeVague(runs).filter((j) => j.wave === 'w2');
-    expect(w2.map((j) => [j.lot, j.waveReadable, j.waveCreated])).toEqual([['L9', false, undefined]]);
+    expect(w2.map((j) => [j.lot, j.journalReadable, j.journalCreated])).toEqual([['L9', false, undefined]]);
   });
 });
 

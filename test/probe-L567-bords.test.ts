@@ -7,7 +7,7 @@ import { tempDir } from './helpers.js';
 
 // L567 — bords : EPIPE sur l'écriture du brief (stdin non lu), répété, vide, sortie en échec ; délais du lot cohérents avec la config.
 
-const spec = (brief: string): StepSpec => ({ brief, model: 'sonnet', effort: 'medium', schema: { type: 'object' }, cwd: '.', wave: 'w', permissionMode: 'auto', addDirs: [], timeoutMs: 30_000, sessionId: 'sid-1' }) as unknown as StepSpec;
+const spec = (brief: string): StepSpec => ({ brief, model: 'sonnet', effort: 'medium', schema: { type: 'object' }, cwd: '.', label: 'w', permissionMode: 'auto', addDirs: [], timeoutMs: 30_000, sessionId: 'sid-1' }) as unknown as StepSpec;
 const faux = (dir: string, body: string, name = 'fake.sh') => {
   const bin = join(dir, name);
   writeFileSync(bin, `#!/bin/sh\n${body}\n`, { mode: 0o755 });

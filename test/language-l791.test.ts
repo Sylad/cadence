@@ -8,7 +8,7 @@ import { readPorteConfig } from '../src/porte-config.js';
 import { readLanguage, requiredStates } from '../src/language.js';
 
 import { checkFiche, deriveQa } from '../src/spec.js';
-import { git } from './orchestrate-harness.js';
+import { git } from './session-harness.js';
 import { tempDir } from './helpers.js';
 
 // L791 (issue #67) : la clé `language:` de cadence.yaml. Avec `en`, ce que cadence écrit dans le projet est en anglais ; sans la clé, rien ne change.

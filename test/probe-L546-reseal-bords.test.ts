@@ -5,7 +5,7 @@ import { resealAcceptation } from '../src/acceptation/accept.js';
 import { commitRefusal, resealCommitMessage } from '../src/plan-commit.js';
 import { run } from '../src/cli.js';
 import { gitRepo } from './helpers.js';
-import { git } from './orchestrate-harness.js';
+import { git } from './session-harness.js';
 import { ecritAcceptation } from './accept-helpers.js';
 import { sceller } from './montage-sans-vague.js';
 

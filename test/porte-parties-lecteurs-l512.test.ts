@@ -6,7 +6,7 @@ import { readVerifyConfig } from '../src/verify-config.js';
 
 import { verifyGate } from '../src/verify-gate.js';
 import { fakeRemote } from './fake-ssh.js';
-import { git } from './orchestrate-harness.js';
+import { git } from './session-harness.js';
 import { cleanupTempDirs, gitRepo, tempDir } from './helpers.js';
 
 // L512 (fiche docs/specs/rejeu-porte-composee) : les lecteurs de orchestrate.test en liste de parties — la porte du lot et sa ligne de base (R3–R6, R8), le contrôle de la session accept et le message de porte verte (R9),

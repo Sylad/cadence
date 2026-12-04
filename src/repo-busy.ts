@@ -5,8 +5,7 @@ import { heldRefusal, localLotOf } from './local-task.js';
 import { RafError } from './plan.js';
 
 // Ce que `raf move`, `deliver`, `spec green`, `spec reseal` et `cadence suivant` lisent du verrou du dépôt : une tâche locale du lead (L519) qui le tient.
-// L853 (retrait des vagues R4) : depuis L850 aucune vague ne tourne plus ; les gardes qui lisaient la vague vivante (lots ouverts, arbre principal tenu,
-// intégration en cours) sont retirées, seule reste la tâche locale, seule à poser encore ce verrou.
+// L853 : la tâche locale du lead est la seule à poser encore ce verrou.
 
 /**
  * La tâche locale du lead (`cadence local start`, L519) qui tient le verrou du dépôt, ou null si le dépôt est libre. Avec `refusing` (le nom de la commande),

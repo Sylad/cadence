@@ -14,7 +14,7 @@ interface PlanConfig {
   path?: string;
   /** Commande qui crée un lot dans un plan en lecture seule (`plan.add`) : `{title}` y est remplacé par le titre, entre guillemets. */
   add?: string;
-  /** Gabarit du message des commits de plan écrits par cadence (`plan.commit`, L343) : {lot}, {action}, {vague}. Absent : le message d'avant. */
+  /** Gabarit du message des commits de plan écrits par cadence (`plan.commit`, L343) : {lot}, {action} (un mot d'avant 3.0.0 est accepté et retiré, plan-commit.ts). Absent : le message d'avant. */
   commit?: string;
   settings: PlanSettings;
 }
@@ -76,12 +76,12 @@ export function defaultPlan(root: string): { path: string; legacy: 'read' | 'ign
 
 /**
  * Le chargeur du plan du projet dont `root` est la racine : le `cadence.yaml` est lu tout de suite (une erreur sort ici), le plan à
- * chaque appel. Une seule lecture de « où est le plan et comment le lire » pour l'orchestrateur, `lead tour` et le tirage de `--continue`.
+ * chaque appel. Une seule lecture de « où est le plan et comment le lire » pour `lead tour`, `cadence suivant` et les commandes du lead.
  */
 export function planLoader(root: string): () => Plan {
   const configPath = join(root, 'cadence.yaml');
   const planConfig = readPlanConfig(configPath, root);
-  // Le défaut est résolu à chaque appel : un plan déplacé (git mv) pendant une vague est suivi.
+  // Le défaut est résolu à chaque appel : un plan déplacé (git mv) entre deux lectures est suivi.
   return () => Plan.load(planConfig?.path ? resolve(root, planConfig.path) : defaultPlan(root).path, { ...planConfig?.settings, config: configPath });
 }
 

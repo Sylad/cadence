@@ -6,11 +6,11 @@ import { realClaude, buildArgs, buildLocalArgs, buildRetryArgs, type StepSpec } 
 import { reglesDuLotPourBrief } from '../src/acceptation/accept-regles.js';
 
 import { gitRepo, tempDir } from './helpers.js';
-import { git } from './orchestrate-harness.js';
+import { git } from './session-harness.js';
 
 // Sonde L559 : les bords du passage du brief par stdin et de la réduction de {{fiche}} aux règles du lot.
 
-const spec = (brief: string): StepSpec => ({ brief, model: 'sonnet', effort: 'medium', schema: { type: 'object' }, cwd: '.', wave: 'w', permissionMode: 'auto', addDirs: [], timeoutMs: 30_000, sessionId: 'sid-1' }) as unknown as StepSpec;
+const spec = (brief: string): StepSpec => ({ brief, model: 'sonnet', effort: 'medium', schema: { type: 'object' }, cwd: '.', label: 'w', permissionMode: 'auto', addDirs: [], timeoutMs: 30_000, sessionId: 'sid-1' }) as unknown as StepSpec;
 
 function fauxClaude(dir: string): { bin: string; argv: string; stdin: string } {
   const bin = join(dir, 'fake-claude.mjs');

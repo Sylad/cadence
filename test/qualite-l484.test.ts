@@ -9,7 +9,7 @@ const FICHIERS = [
   'ref/add', 'ref/analyse', 'ref/corpus-render', 'ref/coverage', 'ref/diff', 'ref/evaluate', 'ref/figures', 'ref/measure',
   'ref/pdf', 'ref/regard', 'ref/session', 'ref/store', 'ref/tools',
 ].map((f) => `src/${f}.ts`).concat([
-  'accept-helpers', 'fake-app', 'orchestrate-harness', 'orchestrate-worktree-harness', 'path-hygiene', 'ref-fixture', 'spec-helpers', 'tmp-hygiene',
+  'accept-helpers', 'fake-app', 'session-harness', 'worktree-harness', 'path-hygiene', 'ref-fixture', 'spec-helpers', 'tmp-hygiene',
 ].map((f) => `test/${f}.ts`));
 
 interface Probleme { file: string; exports?: unknown[]; types?: unknown[] }

@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { WAVE_PRE_PUSH_MARK } from '../src/hook.js';
+import { OLD_PRE_PUSH_MARK } from '../src/hook.js';
 import { cleanupTempDirs, gitRepo, tempDir, testPackage } from './helpers.js';
 
 // L766, revue r1, constat 2 : la garde de revue au push ne tournait que là où une vague avait posé un hook pre-push. Sur maritime-atlas
@@ -109,7 +109,7 @@ describe('L766 r1 : raf hook install pose une garde pre-push durable, hors vague
     // (un seul appel à raf hook pre-push).
     const other = gitRepo(tempDir());
     mkdirSync(join(other, '.git/hooks'), { recursive: true });
-    writeFileSync(join(other, '.git/hooks/pre-push'), `#!/bin/sh\n${WAVE_PRE_PUSH_MARK}\n# wave: w2\nif command -v raf >/dev/null 2>&1; then raf hook pre-push "$@"; [ $? -ne 3 ] || exit 1; fi\nexit 0\n`);
+    writeFileSync(join(other, '.git/hooks/pre-push'), `#!/bin/sh\n${OLD_PRE_PUSH_MARK}\n# wave: w2\nif command -v raf >/dev/null 2>&1; then raf hook pre-push "$@"; [ $? -ne 3 ] || exit 1; fi\nexit 0\n`);
     raf(other, 'hook', 'install');
     const text = readFileSync(join(other, '.git/hooks/pre-push'), 'utf8');
     expect(text.match(/raf hook pre-push/g)).toHaveLength(1);

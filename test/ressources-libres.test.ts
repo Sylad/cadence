@@ -9,7 +9,7 @@ import { VagueSurDisque } from './vague-sur-disque.js';
 import { reap, writeRun } from './creneaux-libres-commun-l598.js';
 import { tempDir } from './helpers.js';
 
-// le registre (runs de cadence run) est propre à chaque test (comme dans orchestrate-command.test.ts)
+// le registre (runs de cadence run) est propre à chaque test (comme dans lot-objectif-et-entree-cli.test.ts)
 const fileHome = process.env.CADENCE_HOME;
 beforeEach(() => {
   process.env.CADENCE_HOME = tempDir();

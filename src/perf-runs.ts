@@ -1,5 +1,5 @@
 // L795 (issue #69), L854 : `cadence perf`, `cadence corrections` et `cadence inspect` lisent les fichiers d'état de `cadence run`
-// (`<dossier du dépôt>/.cadence-run/<dépôt>-<id>.json`, v2/src/run/run.ts) ; les journaux de vague ne sont plus lus (retrait des vagues R5).
+// (`<dossier du dépôt>/.cadence-run/<dépôt>-<id>.json`, v2/src/run/run.ts).
 // Les runs d'un même lot font un seul journal de lot.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -40,8 +40,8 @@ export type ProjectRun = RunState & { project: string };
 /** Une étape de journal qui porte son coût déjà chiffré (`cout_usd` d'un run) : `stepEuros` le prend tel quel, sans la grille. */
 type CostedStep = JournalStep & { amount?: number };
 
-/** Le journal de lot d'un lot fait par run porte ce nom de vague. */
-const RUN_WAVE = 'cadence-run';
+/** Le nom (`Journal.wave`) du journal d'un lot fait par cadence run. */
+const RUN_JOURNAL = 'cadence-run';
 /** Préfixe de la clé d'une passe lue dans un état de run (`run:<id>/revue`, `run:<id>/porte-N`) : la clé du cache de classement (corrections.json). */
 const RUN_PASS = 'run:';
 
@@ -109,7 +109,7 @@ export function runsBetween(states: ProjectRun[], until?: string, since?: string
 }
 
 /** Un journal de lot fait par `cadence run` (`runJournals`) : il ne porte ni budget, ni précheck, ni escalade, ni tests instables, ni décision de revue. */
-export const isRunJournal = (j: Pick<Journal, 'wave'>): boolean => j.wave === RUN_WAVE;
+export const isRunJournal = (j: Pick<Journal, 'wave'>): boolean => j.wave === RUN_JOURNAL;
 
 /** Le dernier état de run de chaque lot du dépôt `repo` (`<dossier du dépôt>/.cadence-run`, comme run.ts) ; `fini` : intégré, rendu ou en échec (revue L931). */
 export function lastRunByLot(repo: string): Map<string, { id: string; etat: string; fini: boolean }> {
@@ -142,7 +142,7 @@ const runStep = (s: RunState, n: number): CostedStep => ({
 /**
  * Les passes de correction d'un run : une par run de correction après revue (`correction_revue`), dont le constat est le verdict de la revue non conforme
  * (L854 : il se classe par cause comme un constat de revue, et nourrit le goulot), et une par porte rouge rendue à la session (`corrections`), sans constat
- * (des tests rouges, comme la passe fix d'une porte rouge des vagues).
+ * (des tests rouges).
  */
 function runPasses(s: RunState, project: string, lot: string, visible: boolean): JournalPass[] {
   const pass = (k: string, findings: string[] = [], commits: string[] = []): JournalPass => ({ key: `${RUN_PASS}${s.id}/${k}`, project, lot, visible, findings, commits, ...(s.fin ? { fixEnded: s.fin } : {}), ...(findings.length ? { reviewKind: 'review' } : {}) });
@@ -165,7 +165,7 @@ function runJournal(project: string, lot: string, states: RunState[], planLot?: 
   // La revue d'ergonomie d'un lot fait par run est un `raf ux` hors du run : le plan en garde le verdict, qui compte une session ux.
   if (visible && planLot?.ux) steps.push({ n: steps.length + 1, kind: 'ux', status: 'ok' });
   return {
-    wave: RUN_WAVE, waveCreated: runs[0].debut, waveReadable: true, decisions: [], project, lot, visible, small: false,
+    wave: RUN_JOURNAL, journalCreated: runs[0].debut, journalReadable: true, decisions: [], project, lot, visible, small: false,
     status: statusOf(runs.at(-1)!)!, steps, implemented: runs.some((s) => (IMPLEMENTED.has(s.etat) && !s.perime_au_lancement) || (s.etat === 'plafond-cout' && !s.plafond?.au_lancement)), passes: runs.flatMap((s) => runPasses(s, project, lot, visible)),
   };
 }

@@ -37,7 +37,7 @@ function buildThrowawayPackage(into: string): string {
  */
 export default function setup(): () => void {
   // L355 : NODE_PATH (posé par une session de vague, jamais par un shell) fait résoudre « yaml » depuis n'importe quel paquet jetable :
-  // les tests « yaml introuvable » du fichier orchestrate-snapshot passaient au vert dans un shell et au rouge en session. Les workers héritent de l'environnement nettoyé.
+  // les tests « yaml introuvable » du fichier paquet-jetable-hermetique passaient au vert dans un shell et au rouge en session. Les workers héritent de l'environnement nettoyé.
   // L677 : GIT_DIR, GIT_INDEX_FILE, GIT_WORK_TREE (exportés par git à un hook) retirés avant tout test ; restaurés en fin de run.
   const gitVars = Object.fromEntries(GIT_REPO_VARS.map((n) => [n, process.env[n]]));
   for (const n of GIT_REPO_VARS) delete process.env[n];

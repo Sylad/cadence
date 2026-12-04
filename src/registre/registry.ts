@@ -7,15 +7,16 @@ import { holderAlive } from '../porte/lock.js';
 
 /**
  * Le registre commun à tous les dossiers de l'utilisateur : les sessions lancées à la main par le lead (`holds/<étiquette>.json`, L255) et
- * les runs de `cadence run` vivants (`runs/<id>.json`, L710). Depuis le retrait des vagues (L853, R4), plus rien ne lit `waves/` ni `slots/`.
- * Les verrous de DÉPÔT restent dans le dépôt (`.git/cadence/orchestrate.lock`).
+ * les runs de `cadence run` vivants (`runs/<id>.json`, L710). Les anciens `waves/` et `slots/` ne sont plus lus (L853).
+ * Les verrous de DÉPÔT restent dans le dépôt (`.git/cadence/`, REPO_LOCK de porte/lock.ts). Le dossier par défaut garde son nom d'avant 3.0.0 :
+ * la bande cadence-hud le lit aussi (docs/config.md).
  */
 export function cadenceHome(env: NodeJS.ProcessEnv = process.env): string {
   return env.CADENCE_HOME || join(env.HOME || homedir(), '.cadence', 'orchestrate');
 }
 
 /**
- * Les créneaux que le lead peut encore donner à des sous-agents (L853, retrait des vagues R4) : le plafond `total` moins les sessions `outside`
+ * Les créneaux que le lead peut encore donner à des sous-agents (L853) : le plafond `total` moins les sessions `outside`
  * (sessions du lead inscrites, `liveHolds`, et runs de `cadence run` vivants, `liveRuns`, L710), jamais négatif.
  * LA formule, dite en mots dans docs/concepts.md (« Slots and holds ») ; test/creneaux-libres-contrat-l598.test.ts la joue avec la bande du lead
  * (`freeSlots` de plugins/cadence-hud/hooks/format.ts) sur le même registre.
@@ -25,7 +26,7 @@ export function freeSlots(total: number, outside = 0): number {
 }
 
 /**
- * Une session lancée à la main par le lead (sous-agent de correctif, de revue, de QA) : aucune vague ne la porte, le
+ * Une session lancée à la main par le lead (sous-agent de correctif, de revue, de QA) : aucun run ne la porte, le
  * registre ne la voit pas. Le lead l'inscrit (`cadence lead hold`), elle compte dans les créneaux pris jusqu'à son
  * `release` ou, si le lead l'oublie, jusqu'à son échéance, qui la signale ensuite en ⚠ (`expiredHolds`).
  */
@@ -98,7 +99,7 @@ export function liveHolds(home: string, now: Date): LeadHold[] {
 
 /**
  * Les sessions du lead dont le TTL est échu à `now` (L278) et que personne n'a rendues : plus de créneau pris, mais la
- * session tourne peut-être encore. `lead tour`, `orchestrate --status` et la bande les signalent en ⚠ : le lead la
+ * session tourne peut-être encore. `lead tour` et la bande les signalent en ⚠ : le lead la
  * reprend (`lead hold`) ou l'arrête (`lead release`). Rien ne l'arrête ici.
  */
 export function expiredHolds(home: string, now: Date): LeadHold[] {
@@ -106,7 +107,7 @@ export function expiredHolds(home: string, now: Date): LeadHold[] {
 }
 
 /**
- * Un run de `cadence run` (v2/src/run/run.ts, L710) : une session claude qu'aucune vague ne porte. Le run s'inscrit dans `runs/<id>.json`
+ * Un run de `cadence run` (v2/src/run/run.ts, L710) : une session claude. Le run s'inscrit dans `runs/<id>.json`
  * ({ id, repo, fichier }, `fichier` = son état) le temps de sa session, de sa porte et de son intégration, et s'en retire à la fin ;
  * v2 ne lit pas src/, il écrit lui-même ce format. Il compte quand son état est `en-cours` ET qu'un processus vivant tient son verrou
  * (`<run>.verrou`, pid et heure de démarrage) : le contrôle de l'état « interrompu » de `cadence run --liste` (L709).
@@ -168,7 +169,7 @@ export function runNamedBy(label: string, runs: LiveRun[]): LiveRun | undefined 
   return runs.find((r) => cites(label, r.id) || (r.lot !== undefined && cites(label, r.lot)));
 }
 
-/** Les sessions qu'aucune vague ne porte et qui prennent un créneau : sessions du lead inscrites et runs vivants de `cadence run` (L710). Le `outside` de `freeSlots`. */
+/** Les sessions qui prennent un créneau : sessions du lead inscrites et runs vivants de `cadence run` (L710). Le `outside` de `freeSlots`. */
 export const outsideSessions = (home: string, now: Date): number => liveHolds(home, now).length + liveRuns(home).length;
 
 /**

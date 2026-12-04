@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { git } from './orchestrate-harness.js';
+import { git } from './session-harness.js';
 import { gitRepo, tempDir } from './helpers.js';
 
 // L371 — raf done n'a pas commité le plan (26-10, L365) : c'est voulu (raf n'écrit que dans le fichier, docs/raf.md), pas un réglage ;

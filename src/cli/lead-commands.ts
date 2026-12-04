@@ -116,7 +116,7 @@ function leadHold(rest: string[], ttl: string | undefined, io: Io, today: Day): 
 
 /**
  * `cadence lead plafond [<n>|aucun]` (L802, D-30) : le plafond que le lead s'applique sous le réglage CADENCE_MAX_SESSIONS (rythme du quota…).
- * Les créneaux de la bande, de `orchestrate --status` et de `lead tour` se comptent alors sur lui, et un lancement de vague le respecte ;
+ * Les créneaux de la bande et de `lead tour` se comptent alors sur lui ;
  * il ne relève jamais le réglage. Sans argument : le plafond appliqué.
  */
 function leadPlafond(rest: string[], io: Io): number {
@@ -175,15 +175,15 @@ export function cmdLead(c: EarlyCtx): number {
     for (const l of [...tourPerfLines(parent, today), ...serviceVersionLines(io.env)]) io.out(l);
     for (const r of rows) io.out(tourLine(r));
     // les lots en service que la publication n'a pas encore pris (L571) : le lead joue cadence release, le tour n'en publie aucun
-    // … puis les worktrees de lot que des vagues ont conservés : aucun n'est oublié en silence (L279, R19)
+    // … puis les worktrees de lot conservés d'avant 3.0.0 : aucun n'est oublié en silence (L279, R19)
     // … puis l'index MEMORY.md du dossier, s'il pèse trop (L442) : le lead propose le regroupement, rien n'est écrit
-    // … puis l'inspection de la dernière vague (L627) : sa première récidive et le lot qui la supprime, une ligne
+    // … puis l'inspection du dernier jour de runs (L627) : sa première récidive et le lot qui la supprime, une ligne
     for (const l of [...tourUnpublishedLines(rows), ...tourWorktreeLines(rows, io.now().getTime()), ...tourStaleBranchLines(rows, io.now().getTime()), ...tourMemoryLines(io.env, parent), ...tourInspectLines(parent)]) io.out(l);
     // un projet sans porte.test : la porte ne lancera pas la suite (L327) ; puis ce que la CI joue et que la porte ne joue pas (L499)
     // … puis les issues GitHub ouvertes qu'aucun lot ne cite, ou dont le lot est publié (L548) : le lead les ferme, le tour n'en ferme aucune
     for (const l of [...tourNoTestLines(rows), ...tourCiLines(rows), ...tourIssueLines(parent, depth, io.env)]) io.out(l);
     // les créneaux libres viennent du registre, le lead les lit au lieu de les calculer (L141)
-    // toujours imprimés, même sans vague ni session du lead (L416) : un créneau vide se lit, il ne se déduit pas d'une ligne absente
+    // toujours imprimés, même sans run ni session du lead (L416) : un créneau vide se lit, il ne se déduit pas d'une ligne absente
     const { cap, setting } = shownCap(io.env);
     io.out(slotsLine(cap, io.now(), setting).line);
     // en face des créneaux libres, les lots prêts dont aucune ressource n'est prise (L252)

@@ -5,7 +5,7 @@ import { run } from '../src/cli.js';
 import { Plan } from '../src/plan.js';
 import { sharedStateDir } from '../src/state.js';
 import { REPO_LOCK, activeLock, releaseLock, takeLock } from '../src/porte/lock.js';
-import { abortLocal, finishLocal, localOverdueLines, localRepoNotes, localWave, startLocal, type LocalDeps } from '../src/local-task.js';
+import { abortLocal, finishLocal, localOverdueLines, localRepoNotes, localHolder, startLocal, type LocalDeps } from '../src/local-task.js';
 import { commit, gitRepo } from './helpers.js';
 
 const TODAY = '2026-11-01';
@@ -51,7 +51,7 @@ describe('L519 R6 — cadence local start verrouille le dépôt comme une vague'
     const dir = await repoWith(['--local']);
     startLocal(dir, plan(dir), 'L1', deps());
     const held = activeLock(lockFile(dir));
-    expect(held?.wave).toBe(localWave('L1'));
+    expect(held?.wave).toBe(localHolder('L1'));
     expect(held?.pid).toBe(process.pid);
     expect(plan(dir).lot('L1').status).toBe('doing');
   });
@@ -89,16 +89,16 @@ describe('L519 R6 — cadence local start verrouille le dépôt comme une vague'
     const dir = await repoWith(['--local']);
     startLocal(dir, plan(dir), 'L1', deps());
     expect(() => startLocal(dir, plan(dir), 'L1', deps())).toThrow(/déjà en cours/);
-    expect(activeLock(lockFile(dir))?.wave).toBe(localWave('L1'));
+    expect(activeLock(lockFile(dir))?.wave).toBe(localHolder('L1'));
   });
 
   it('R6 — le verrou d\'une vague morte est repris ; celui d\'une tâche locale (déclaré, sans porteur) ne l\'est jamais', async () => {
     const dir = await repoWith(['--local']);
     takeLock(lockFile(dir), { pid: 2 ** 22 + 12345, wave: 'w-morte', started: 'x' });
     startLocal(dir, plan(dir), 'L1', deps());
-    expect(activeLock(lockFile(dir))?.wave).toBe(localWave('L1'));
+    expect(activeLock(lockFile(dir))?.wave).toBe(localHolder('L1'));
     await finishLocal(dir, 'L1', deps());
-    takeLock(lockFile(dir), { pid: 2 ** 22 + 12345, wave: localWave('L1'), started: 'x', until: '2026-11-01T10:00:00.000Z' });
+    takeLock(lockFile(dir), { pid: 2 ** 22 + 12345, wave: localHolder('L1'), started: 'x', until: '2026-11-01T10:00:00.000Z' });
     expect(() => startLocal(dir, plan(dir), 'L1', deps())).toThrow(/déjà en cours/);
   });
 });
@@ -121,14 +121,14 @@ describe('L519 R8 — cadence local done : porte une fois, puis le dépôt est r
     startLocal(dir, plan(dir), 'L1', deps());
     const code = await finishLocal(dir, 'L1', deps({ gate: async () => 1 }));
     expect(code).toBe(1);
-    expect(activeLock(lockFile(dir))?.wave).toBe(localWave('L1'));
+    expect(activeLock(lockFile(dir))?.wave).toBe(localHolder('L1'));
   });
 
   it('R8 — porte sans verdict (rien à rejouer, code 2) : la tâche n\'est pas close, le verrou reste', async () => {
     const dir = await repoWith(['--local']);
     startLocal(dir, plan(dir), 'L1', deps());
     expect(await finishLocal(dir, 'L1', deps({ gate: async () => 2 }))).toBe(2);
-    expect(activeLock(lockFile(dir))?.wave).toBe(localWave('L1'));
+    expect(activeLock(lockFile(dir))?.wave).toBe(localHolder('L1'));
   });
 
   it('R8 — sans tâche démarrée, ou avec le verrou d\'une vague, la fin est refusée et la porte n\'est pas jouée', async () => {
@@ -167,7 +167,7 @@ describe('L519 R10 — le verrou d\'une tâche locale tient sans processus porte
     const dir = await repoWith(['--local'], []);
     startLocal(dir, plan(dir), 'L1', deps({ pid: DEAD }));
     const held = activeLock(lockFile(dir));
-    expect(held?.wave).toBe(localWave('L1'));
+    expect(held?.wave).toBe(localHolder('L1'));
     expect(held?.until).toBe(minutes(60).toISOString());
     expect(takeLock(lockFile(dir), { pid: process.pid, wave: 'w1', started: 'x' }).ok).toBe(false);
     expect(await finishLocal(dir, 'L1', deps({ pid: DEAD }))).toBe(0);
@@ -186,11 +186,11 @@ describe('L519 R10 — le verrou d\'une tâche locale tient sans processus porte
     startLocal(dir, plan(dir), 'L1', deps({ pid: DEAD, ttlMinutes: 30 }));
     expect(activeLock(lockFile(dir))?.until).toBe(minutes(30).toISOString());
     expect(localOverdueLines([dir], minutes(29))).toEqual([]);
-    expect(activeLock(lockFile(dir))?.wave).toBe(localWave('L1'));
+    expect(activeLock(lockFile(dir))?.wave).toBe(localHolder('L1'));
     const lines = localOverdueLines([dir], minutes(100));
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatch(/^⚠ tâche locale échue : L1 \(.*depuis 1 h 10 min\).*cadence local done L1.*cadence local abort L1/);
-    expect(activeLock(lockFile(dir))?.wave).toBe(localWave('L1')); // jamais libéré en silence
+    expect(activeLock(lockFile(dir))?.wave).toBe(localHolder('L1')); // jamais libéré en silence
   });
 
   it('R10 — lead tour signale la tâche échue (⚠ et note du dépôt), rien avant l’échéance', async () => {

@@ -94,8 +94,8 @@ export function journauxDeVague(runsDir: string, until?: string, since?: string)
     if (until !== undefined && !(created <= limit)) continue;
     // `since` est strict : une vague créée pile à la borne reste dans l'avant de `until` (inclusif), les deux mesures ne se recouvrent jamais ; sans date de création lisible, la vague est dans aucune.
     if (from !== undefined && !(created > from)) continue;
-    const waveReadable = waveJson !== null && typeof waveJson === 'object';
-    const waveCreated = Number.isNaN(created) ? undefined : (waveJson.created as string);
+    const journalReadable = waveJson !== null && typeof waveJson === 'object';
+    const journalCreated = Number.isNaN(created) ? undefined : (waveJson.created as string);
     for (const file of readdirSync(waveDir).sort()) {
       if (!file.endsWith('.json') || file === 'wave.json') continue;
       const rec = readJson(join(waveDir, file));
@@ -115,8 +115,8 @@ export function journauxDeVague(runsDir: string, until?: string, since?: string)
       const escalation = esc && typeof esc === 'object' && typeof esc.model === 'string' ? { model: esc.model, issue: esc.issue === 'conforme' || esc.issue === 'rendu' || esc.issue === 'non jouée' || esc.issue === 'échec' ? (esc.issue as 'conforme' | 'rendu' | 'non jouée' | 'échec') : null } : undefined;
       journals.push({
         wave,
-        ...(waveCreated ? { waveCreated } : {}),
-        waveReadable,
+        ...(journalCreated ? { journalCreated } : {}),
+        journalReadable,
         decisions: decisionsOf(steps),
         project: rec.project,
         lot: rec.lot,

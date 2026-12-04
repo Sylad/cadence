@@ -26,7 +26,7 @@ export function configuredCap(env: Record<string, string | undefined>, flag?: nu
 /**
  * La ligne des créneaux (L141, L255) et leur nombre libre : toujours, même sans session du lead (L416 : « libres : 3 sur 3 » se lit, il ne se déduit pas d'une absence de ligne).
  * L710 (issue #55) : les runs vivants de `cadence run` comptent dans les sessions en cours et dans les créneaux pris, et la ligne les nomme.
- * L853 (retrait des vagues R4) : créneaux = plafond − `lead hold` − `cadence run` ; le texte reste celui d'avant hors vague, « vagues en cours : 0 » compris
+ * L853 : créneaux = plafond − `lead hold` − `cadence run` ; le texte reste celui d'avant 3.0.0, son « 0 » d'en tête compris
  * (lu par le skill lead et la bande ; il change avec les surfaces garanties, en 3.0.0).
  */
 export function slotsLine(cap = DEFAULT_MAX_SESSIONS, now = new Date(), setting = cap): { line: string; free: number } {

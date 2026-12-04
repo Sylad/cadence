@@ -63,7 +63,7 @@ function retainedBy(holder: Holder, commands: string[], c: EarlyCtx): Holder | n
 const commandsOf = (pending: PendingWrite[]) => pending.map((w) => w.argv[0] ?? '');
 
 /**
- * Revue L779 r1 : un start en attente dont le lot a changé d'état entre-temps (démarré par orchestrate ou hook.autostart, clos) n'a plus d'objet ;
+ * Revue L779 r1 : un start en attente dont le lot a changé d'état entre-temps (démarré par hook.autostart, clos) n'a plus d'objet ;
  * joué, il échouerait et retiendrait toutes les écritures qui le suivent. Rend la ligne qui l'écarte, ou null quand le start est à jouer.
  */
 function staleStart(argv: string[], c: EarlyCtx): string | null {

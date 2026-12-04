@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isAcceptationFile, findAcceptation, redSha } from '../src/acceptation/accept.js';
 import { gitRepo } from './helpers.js';
-import { git } from './orchestrate-harness.js';
+import { git } from './session-harness.js';
 import { DIR, ecritAcceptation } from './accept-helpers.js';
 import { sceller } from './montage-sans-vague.js';
 

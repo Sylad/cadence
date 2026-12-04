@@ -7,7 +7,7 @@ import { RafError } from './plan.js';
 import { setKey } from './config-set.js';
 
 interface PriorityMove {
-  /** Les projets dans l'ordre où `lead tour`, `orchestrate --continue` et le panneau les rangent après le déplacement. */
+  /** Les projets dans l'ordre où `lead tour`, `cadence suivant` et le panneau les rangent après le déplacement. */
   order: string[];
   /** Faux quand le projet était déjà à cette place : le fichier n'est pas touché. */
   changed: boolean;

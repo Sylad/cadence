@@ -60,8 +60,7 @@ function heldByPlan(dir: string, home: string): { uses: string[]; started: strin
 
 /**
  * Les ressources prises à cet instant : celles des lots `doing` des projets `dirs` et de ceux qui partagent leurs ressources (`sharingProjects` : lancé depuis l'un d'eux,
- * on voit aussi les autres). Avec leurs lots démarrés hors du plan (`dépôt:lot`, voir `lotAt`), qui ne sont pas à proposer. Depuis le retrait des vagues (L853, R4),
- * plus aucune vague vivante ni tirage de vague n'y ajoute ses lots.
+ * on voit aussi les autres). Avec leurs lots démarrés hors du plan (`dépôt:lot`, voir `lotAt`), qui ne sont pas à proposer.
  */
 function taken(dirs: string[], home: string): { resources: Set<string>; running: Set<string> } {
   const resources = new Set<string>();

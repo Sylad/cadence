@@ -221,7 +221,7 @@ function plan(root: string, bump: Bump, today: Day): Planned {
   // L679 : les fragments de changelog.d/ (un par lot) s'assemblent dans la section, à la suite de ce que [Unreleased] porte encore, et sont retirés par le commit de version.
   const { body, removes } = versionSection(root, own);
   if (!hasEntries(body)) throw new RafError(nothingToRelease(root));
-  // Une section [Unreleased] vide reste au-dessus : sans elle, la fusion de CHANGELOG du mode worktree d'orchestrate ne trouve plus où poser les entrées des lots suivants.
+  // Une section [Unreleased] vide reste au-dessus : les lots suivants y écrivent (L679 : leurs fragments sont assemblés sous la version).
   put(CHANGELOG, `${before}## [Unreleased]\n\n## [${version}] - ${today}\n${body}${after}`);
   files.push(...removes);
 

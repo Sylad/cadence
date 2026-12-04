@@ -8,6 +8,7 @@ import { readPlanConfig } from '../plan-config.js';
 import { type Day } from '../dates.js';
 import { commitRefusal, PLAN_ACTIONS, planCommitMessage, resealCommitMessage } from '../plan-commit.js';
 import { gitRoot } from '../git.js';
+import { RUN_SESSION_VAR } from '../proc.js';
 import { Plan, RafError } from '../plan.js';
 import { localHolding } from '../repo-busy.js';
 import { findAcceptation, modeSpecGreen, parseAcceptation, resealAcceptation, resealForGreen, runAcceptation, setVert } from '../acceptation/accept.js';
@@ -18,12 +19,12 @@ import { type Ctx, type EarlyCtx, type Io } from './context.js';
 const git = (cwd: string, args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
 /**
- * `cadence spec green <lot>` (L366) : un lot mené ou clos à la main (raf done) dont l'acceptation est restée à `vert: false` bloque toutes les vagues suivantes du dépôt.
+ * `cadence spec green <lot>` (L366) : un lot mené ou clos à la main (raf done) dont l'acceptation est restée à `vert: false` : raf done des lots suivants le refuse.
  * Lance la commande dédiée (`porte.accept`) comme le cycle ; verte, rescelle les tests mis au point depuis le commit rouge (`resealForGreen`), pose `vert: true` et commite le seul fichier, en citant le lot. Rouge : rien n'est changé, code 1.
  */
 function specGreen(args: string[], ctx: { root: string; loadPlan: () => Plan; configPath: string; today: Day }, io: Io): number {
   if (args.length !== 1) throw new RafError('usage : cadence spec green <lot>');
-  if (io.env.CADENCE_ORCHESTRATED) throw new RafError(`spec green refusé dans une session de run (${io.env.CADENCE_ORCHESTRATED}) : c'est le travail du lead, hors session`);
+  if (io.env[RUN_SESSION_VAR]) throw new RafError(`spec green refusé dans une session de run (${io.env[RUN_SESSION_VAR]}) : c'est le travail du lead, hors session`);
   localHolding(ctx.root, 'spec green'); // une tâche locale du lead (L519) tient le dépôt : refusé, avec le geste qui la finit
   const lotId = args[0]!;
   const plan = ctx.loadPlan();
@@ -89,7 +90,7 @@ function specGreen(args: string[], ctx: { root: string; loadPlan: () => Plan; co
  */
 function specReseal(args: string[], reason: string | undefined, porteur: string | undefined, ctx: { root: string; loadPlan: () => Plan; configPath: string; today: Day }, io: Io): number {
   if (args.length < 2 || !reason?.trim()) throw new RafError('usage : cadence spec reseal <lot> <test>… --reason "pourquoi le test contredit la fiche" [--porteur <lot en cours>, pour un lot livré]');
-  if (io.env.CADENCE_ORCHESTRATED) throw new RafError(`spec reseal refusé dans une session de run (${io.env.CADENCE_ORCHESTRATED}) : c'est le travail du lead, hors session`);
+  if (io.env[RUN_SESSION_VAR]) throw new RafError(`spec reseal refusé dans une session de run (${io.env[RUN_SESSION_VAR]}) : c'est le travail du lead, hors session`);
   localHolding(ctx.root, 'spec reseal');
   const [lotId, ...tests] = args as [string, ...string[]];
   const plan = ctx.loadPlan();
@@ -147,7 +148,7 @@ function specReseal(args: string[], reason: string | undefined, porteur: string 
     // Le rescellé est commité (sha) : seul le plan est refusé (plan.onWrite en échec), il reste inchangé et la note n'est pas écrite ; dire « écriture refusée » seul laisserait croire que rien n'a été fait.
     throw new RafError(`spec reseal : le rescellé a eu lieu (commit ${sha}) mais la note du lot n’a pas été écrite, le plan est inchangé — ${(e as Error).message} — relancer la commande dit « rien à resceller » : ajouter la note à la main (raf note ${cite}) une fois le plan réparé`);
   }
-  // La note du lot rejoint le dépôt dans la foulée (un dépôt sale arrêterait la vague suivante) ; un plan hors du dépôt ou non suivi reste à la main du lead.
+  // La note du lot rejoint le dépôt dans la foulée (sinon elle resterait non commitée dans l'arbre) ; un plan hors du dépôt ou non suivi reste à la main du lead.
   const planRel = relative(repo, plan.path);
   const produced = plan.produced;
   const tracked = !planRel.startsWith('..') && git(repo, ['ls-files', '--', planRel]).trim() !== '';
@@ -159,7 +160,7 @@ function specReseal(args: string[], reason: string | undefined, porteur: string 
       git(repo, ['commit', '-q', '-m', planCommitMessage(readPlanConfig(join(repo, 'cadence.yaml'), repo)?.commit, { lot: cite, action: PLAN_ACTIONS.resealed }), '--', ...withPlan]);
     } catch (e) {
       // Le rescellé est fait (commit ${sha}) : on ne le défait pas, on dit où en est la note, au lieu d'une pile d'appels.
-      throw new RafError(`spec reseal : le rescellé a eu lieu (commit ${sha}) mais le commit de la note du lot a échoué — la note est écrite dans ${planRel}, à commiter à la main (un plan sale arrêterait la vague suivante) — ${commitRefusal(e)}`);
+      throw new RafError(`spec reseal : le rescellé a eu lieu (commit ${sha}) mais le commit de la note du lot a échoué — la note est écrite dans ${planRel}, à commiter à la main — ${commitRefusal(e)}`);
     }
   }
   io.out(`${lotId} : ${detail} rescellé(s), commit ${sha}${r.ficheAmendee ? `, fiche amendée en ${r.ficheAmendee}` : ''} ; raison dans ${json} et en note du lot ${cite}${tracked ? '' : ' (plan à commiter)'}`);

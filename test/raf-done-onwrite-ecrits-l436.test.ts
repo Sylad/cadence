@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { git } from './orchestrate-harness.js';
+import { git } from './session-harness.js';
 import { gitRepo, tempDir } from './helpers.js';
 
 // L436 — raf done proposait un commit qui ne citait que le plan alors que plan.onWrite avait régénéré un autre fichier que ceux de onWrite.files :

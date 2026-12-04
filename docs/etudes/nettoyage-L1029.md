@@ -475,3 +475,97 @@ un test par l'appelant exigerait un dépôt git par cas), `testReussiJest`, `pas
 module entre deux commandes d'un même processus).
 
 **Non traité** : `no-unused-expressions` de `v2/src/sequence/mesures.ts`, une expression, pas une variable.
+
+## 9. Fait par le sous-lot d (L1035)
+
+Le 04-12, depuis `988addb9`. Demande de Sylvain (D-56) : « nettoie tout ça. Il faut du code propre et clair, pour que si
+quelqu'un tombe dessus ne soit pas perdu ». Seul écart observable admis : le texte de l'aide, réenregistré dans le
+golden master (`test/golden/lecture--aide.txt`, 6 lignes), et le message de `raf check` sur un plan sans champ
+`visible` (« se fait à la main » au lieu de « hors orchestrate », hors golden, test R4 de `check-faux-ecarts` mis à jour).
+
+| Mesure | Commande | Avant | Après |
+|---|---|---|---|
+| fichiers de test nommés `orchestr*` | `git ls-files test \| grep -ci orchestr` | 59 (51 tests et aides + 8 cas du golden) | 8 |
+| lignes `orchestrat\|vague` de `src/` | `git grep -ciE 'orchestrat\|vague' -- src` | 197 | 39 |
+| golden master | `node scripts/golden-master.mjs --rejouer` | 335 cas | 335 cas, 1 fichier réenregistré (aide) |
+
+**Les 8 cas du golden gardent leur nom** (`aide--cadence-orchestrate*`, `refus--cadence-orchestrate*`,
+`lecture--orchestrate`, `ecriture--migrate-orchestrate`) : ils enregistrent deux des quatre surfaces que L1040 traite
+(la commande retirée et la migration de la clé `orchestrate:`). Les renommer cacherait ce qu'ils gardent.
+
+**Les 39 lignes restantes** sont le code de compatibilité : la commande retirée et son aide (`src/cli.ts`), la clé
+`orchestrate:` lue, migrée et refusée à côté de `porte:` (`porte-config.ts`, `config-set.ts`, `migrate*.ts`,
+`audit.ts`, `setup-commands.ts`), le dossier `~/.cadence/orchestrate/` (`registry.ts`), le nom du verrou du dépôt
+`orchestrate.lock` et la variable `CADENCE_ORCHESTRATED` (lus par les versions installées et les hooks pre-push déjà
+posés, désormais derrière `RUN_SESSION_VAR` de `proc.ts`), la marque et la ligne du hook pre-push d'avant 3.0.0
+(`hook.ts`, enregistrée dans le golden), la ligne « vagues en cours : 0 » du tour (contrat lu par la bande),
+la clé `vagues` de `perf --json`, le mot `{vague}` des gabarits `plan.commit`, le refus de `inspect --wave` et les
+messages sur les branches et worktrees laissés par les vagues (`lead.ts`, `porte/worktree.ts`).
+
+**Identifiants renommés** (internes, aucun lu de l'extérieur) : `StepSpec.wave` → `label`, `waveCreated` →
+`journalCreated`, `waveReadable` → `journalReadable`, `localWave` → `localHolder`, `RUN_WAVE` → `RUN_JOURNAL`,
+`byWave` → `byJournal`, `WAVE_PRE_PUSH_MARK` → `OLD_PRE_PUSH_MARK` ; `PLAN_COMMIT_WAVE` retiré (plus aucun appelant ne
+passait de vague : `planCommitMessage` perd son paramètre `wave`, `{vague}` est toujours accepté et retiré).
+Gardés : le champ `wave` du verrou (format sur disque partagé avec les versions installées), `Journal.wave` (il nourrit
+`vagues[].wave` de `perf --json`).
+
+**Pas fait ici** : `v2/src` (20 lignes) et `scripts/` (92 lignes) parlent encore de vagues ou d'orchestrate ; la mesure du
+sous-lot ne portait que sur `src/`. Les fiches de `docs/specs/` et les mesures datées de `docs/mesures/` citent les
+anciens noms de tests : ce sont des récits datés, laissés tels quels. Aucun récit d'échec retiré d'un commentaire
+n'était absent des études ([retrait-vagues.md](retrait-vagues.md) raconte L850-L856) : rien n'est ajouté en §5.
+
+Correspondance des noms (`git mv`, contenu inchangé hors renvois) :
+
+| Avant | Après |
+|---|---|
+| `orchestrate-accept-list.test.ts` | `acceptation-lanceurs.test.ts` |
+| `orchestrate-accept-regles.test.ts` | `acceptation-regles-du-lot.test.ts` |
+| `orchestrate-accept.test.ts` | `acceptation-fichier-et-sceau.test.ts` |
+| `orchestrate-agents-taille-l560-sonde.test.ts` | `session-agents-taille-l560-sonde.test.ts` |
+| `orchestrate-aval.test.ts` | `agents-revue-avec-fiche.test.ts` |
+| `orchestrate-baseline.test.ts` | `porte-tests-en-echec.test.ts` |
+| `orchestrate-brief-limites-l559.test.ts` | `brief-stdin-limites-l559.test.ts` |
+| `orchestrate-brief-taille-l559.test.ts` | `brief-stdin-taille-l559.test.ts` |
+| `orchestrate-briefs.test.ts` | `agents-et-skill-lead-consignes.test.ts` |
+| `orchestrate-budget-correction-l682.test.ts` | `add-estimate-cycle-l682.test.ts` |
+| `orchestrate-charge-l350.test.ts` | `porte-part-machine-l350.test.ts` |
+| `orchestrate-command-modules-l489.test.ts` | `registre-command-args-l489.test.ts` |
+| `orchestrate-command.test.ts` | `lot-objectif-et-entree-cli.test.ts` |
+| `orchestrate-constats-decision-bornes-l638.test.ts` | `perf-constats-ecartes-bornes-l638.test.ts` |
+| `orchestrate-constats-decision-l638.test.ts` | `perf-constats-ecartes-l638.test.ts` |
+| `orchestrate-contexte-doc-l398.test.ts` | `doc-plugins-desactives-l398.test.ts` |
+| `orchestrate-continue-reglage-l390.test.ts` | `tirage-reglage-projet-l390.test.ts` |
+| `orchestrate-continue.test.ts` | `tirage-priorite.test.ts` |
+| `orchestrate-cout-euros-l529-bornes.test.ts` | `cout-euros-l529-bornes.test.ts` |
+| `orchestrate-escalation-l337.test.ts` | `doc-escalade-l337.test.ts` |
+| `orchestrate-estimation-cache-l704.test.ts` | `cout-estimation-cache-l704.test.ts` |
+| `orchestrate-faux-rouges-l510-probe.test.ts` | `porte-faux-rouges-l510-probe.test.ts` |
+| `orchestrate-faux-rouges-l510.test.ts` | `porte-faux-rouges-l510.test.ts` |
+| `orchestrate-guard.test.ts` | `porte-config-cles.test.ts` |
+| `orchestrate-guards.test.ts` | `gardes-session-lancee.test.ts` |
+| `orchestrate-harness.ts` | `session-harness.ts` |
+| `orchestrate-launch.test.ts` | `session-claude-launch.test.ts` |
+| `orchestrate-maquette-exhaustive.test.ts` | `revue-maquette-exhaustive.test.ts` |
+| `orchestrate-maquette-suite-inchange.test.ts` | `revue-maquette-suite-inchange.test.ts` |
+| `orchestrate-maquette.test.ts` | `revue-maquette-agent.test.ts` |
+| `orchestrate-passe-fix-sans-constat-l522.test.ts` | `corrections-sans-constat-l522.test.ts` |
+| `orchestrate-porte-absente.test.ts` | `porte-tests-absente.test.ts` |
+| `orchestrate-precheck-titre.test.ts` | `perf-precheck-oui.test.ts` |
+| `orchestrate-registry.test.ts` | `registre-creneaux.test.ts` |
+| `orchestrate-rejeu-l354.test.ts` | `porte-rejeu-l354.test.ts` |
+| `orchestrate-rejeu-node-test-l514-bords.test.ts` | `porte-rejeu-node-test-l514-bords.test.ts` |
+| `orchestrate-rejeu-node-test-l514.test.ts` | `porte-rejeu-node-test-l514.test.ts` |
+| `orchestrate-reprise-perimee-l665-bords.test.ts` | `worktree-branche-perimee-l665-bords.test.ts` |
+| `orchestrate-reprise-perimee-l665.test.ts` | `worktree-branche-perimee-l665.test.ts` |
+| `orchestrate-reseal.test.ts` | `spec-reseal.test.ts` |
+| `orchestrate-sandbox.test.ts` | `session-sandbox.test.ts` |
+| `orchestrate-snapshot.test.ts` | `paquet-jetable-hermetique.test.ts` |
+| `orchestrate-sonde-l497.test.ts` | `sonde-cas-limites-l497.test.ts` |
+| `orchestrate-spec-back.test.ts` | `session-agents-spec-back.test.ts` |
+| `orchestrate-state.test.ts` | `porte-verrous.test.ts` |
+| `orchestrate-timeouts.test.ts` | `session-delais-ecriture.test.ts` |
+| `orchestrate-worktree-git.test.ts` | `worktree-noms-et-conserves.test.ts` |
+| `orchestrate-worktree-harness.ts` | `worktree-harness.ts` |
+| `orchestrate-worktree-plan-writes.test.ts` | `worktree-plan-jamais-ecrit.test.ts` |
+| `orchestrate-worktree-plan.test.ts` | `revue-reporte-et-raf-done.test.ts` |
+| `docs-sans-orchestrate-l856.test.ts` | `docs-retrait-vagues-l856.test.ts` |

@@ -6,13 +6,13 @@ import { realClaude, buildArgs, type StepSpec } from '../src/session-claude/laun
 import { reglesDuLotPourBrief } from '../src/acceptation/accept-regles.js';
 
 import { gitRepo, tempDir } from './helpers.js';
-import { git } from './orchestrate-harness.js';
+import { git } from './session-harness.js';
 
 // L559 (issue #27) : un brief de plus de 128 Kio (MAX_ARG_STRLEN) ne passe plus en argument de claude -p mais par stdin ; {{fiche}} se réduit aux règles du lot.
 
 const MAX_ARG_STRLEN = 128 * 1024;
 
-const spec = (brief: string): StepSpec => ({ brief, model: 'sonnet', effort: 'medium', schema: { type: 'object' }, cwd: '.', wave: 'w', permissionMode: 'auto', addDirs: [], timeoutMs: 30_000, sessionId: 'sid-1' }) as unknown as StepSpec;
+const spec = (brief: string): StepSpec => ({ brief, model: 'sonnet', effort: 'medium', schema: { type: 'object' }, cwd: '.', label: 'w', permissionMode: 'auto', addDirs: [], timeoutMs: 30_000, sessionId: 'sid-1' }) as unknown as StepSpec;
 
 /** Faux `claude` : écrit dans un fichier ce qu'il a reçu en argument et sur stdin. */
 function fauxClaude(dir: string): { bin: string; argv: string; stdin: string } {

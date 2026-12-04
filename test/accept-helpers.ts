@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
-import { git } from './orchestrate-harness.js';
+import { git } from './session-harness.js';
 import { EXEMPLE } from './spec-helpers.js';
 
 export const DIR = 'docs/specs';

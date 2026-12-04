@@ -276,8 +276,8 @@ export function configSet(parent: string, key: string, valueText: string, opts: 
 }
 
 /**
- * Revue L855 r1 (M1) : une clé de la porte posée sous le nom que le fichier ne lit pas. `porte.<clé>` sur un dépôt non migré (`orchestrate:` seule) créait
- * `porte:` à côté, qui l'emportait et laissait la porte sans test ni build, commité ; une clé sous `orchestrate:` à côté de `porte:` créerait
+ * Revue L855 r1 (M1) : une clé de la porte posée sous le nom que le fichier ne lit pas. `porte.<clé>` sur un dépôt non migré (ancien nom seul) créait
+ * `porte:` à côté, qui l'emportait et laissait la porte sans test ni build, commité ; une clé sous l'ancien nom à côté de `porte:` créerait
  * l'ancien nom à côté du nouveau (refusé à la lecture). Sans aucune des deux, l'ancien nom se pose encore (il se lit, avec un avertissement).
  * `setKey` lève cette raison : configSet saute le projet (« la clé ne se pose pas dans ce cadence.yaml (…) »). La raison de sauter le projet, ou null quand la clé ne touche pas la porte ou se pose sous le nom lu. Le texte relu est valide (vérifié avant).
  */

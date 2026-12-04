@@ -5,7 +5,7 @@ import type { Ref } from '../plan.js';
 import { admettreFiche, type Acquittement, type Amendement } from './fiche-amendee.js';
 import { PLAN_ACTIONS } from '../plan-commit.js';
 
-// Étape accept d'orchestrate (L173, spec etape-spec S5) : le fichier acceptation.json d'un lot et le verrou de ses tests rouges.
+// Acceptation d'un lot (L173, spec etape-spec S5) : le fichier acceptation.json d'un lot et le verrou de ses tests rouges.
 //
 // acceptation.json (`<spec.dir>/<écran>/acceptation-<lot>.json`, un fichier par lot : deux lots sur un même écran ne se partagent pas le verrou) : { lot, fiche, fichiers[], vert, empreintes? }.
 // La session accept écrit lot, fiche, fichiers et `vert: false` ; une fois ses contrôles passés, le PROGRAMME scelle le fichier (empreinte

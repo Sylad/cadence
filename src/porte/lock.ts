@@ -27,7 +27,7 @@ export function holderAlive(pid: number, start?: string): boolean {
   return now === null || now === start;
 }
 
-/** Nom du verrou d'orchestration d'un dépôt, dans l'état commun aux worktrees (celui de `deliver`). */
+/** Nom du verrou d'un dépôt, dans l'état commun aux worktrees (celui de `deliver`) ; nom d'avant 3.0.0, partagé avec les versions installées. */
 export const REPO_LOCK = 'orchestrate.lock';
 
 /** Un champ facultatif du verrou, tel qu'écrit ; absent : absent. */

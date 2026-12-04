@@ -14,7 +14,7 @@ const LOCKFILES = ['package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml',
 /** Au-delà de cet âge, un worktree ou un cache temporaire laissé sur l'hôte est un orphelin (aucune commande de la porte ne dure autant) : le prochain appel le retire (R17, R19). */
 const ORPHAN_MIN = 360;
 
-/** Délai de chaque commande de la porte : celui du rejeu de la ligne de base de la vague. */
+/** Délai de chaque commande de la porte. */
 export const GATE_TIMEOUT_MS = 30 * 60_000;
 
 /** Délai de connexion de la sonde (R4) puis des autres appels ssh. */
@@ -270,7 +270,7 @@ async function pushSha(o: OpenOpts, w: Work): Promise<string | null> {
     });
   });
   if (push.code === 0) return null;
-  // Deux pushes simultanés du même sha (vague en parallèle, verify --gate) se disputent la même référence : le perdant échoue alors que le sha est arrivé.
+  // Deux pushes simultanés du même sha (deux verify --gate en parallèle) se disputent la même référence : le perdant échoue alors que le sha est arrivé.
   const there = await ssh({ host, env, script: `${head}git -C ${bare} cat-file -e ${shq(`${o.sha}^{commit}`)}` });
   return there.code === 0 ? null : `push du sha impossible : ${causeOf(push)}`;
 }

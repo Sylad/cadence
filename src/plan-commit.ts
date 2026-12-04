@@ -1,13 +1,15 @@
 
-/** Gabarit par défaut du message d'un commit de plan écrit dans une vague (L343 : inchangé depuis toujours). */
-const PLAN_COMMIT_WAVE = 'plan: {lot} {action} (orchestrate {vague})';
-/** Gabarit par défaut hors vague (`spec reseal`) : pas de vague à citer. */
+/** Gabarit par défaut du message d'un commit de plan (L343). */
 const PLAN_COMMIT_PLAIN = 'plan: {lot} {action}';
 
+/** Le mot d'un gabarit `plan.commit` d'avant 3.0.0 qui ne vaut plus rien : accepté, il est retiré du message (docs/raf.md). */
+const OLD_FIELD = 'vague';
 /** Les mots que le gabarit `plan.commit` de cadence.yaml peut employer. */
-const PLAN_COMMIT_FIELDS = ['lot', 'action', 'vague'] as const;
+const PLAN_COMMIT_FIELDS = ['lot', 'action', OLD_FIELD] as const;
+/** Ce mot, avec le groupe entre parenthèses ou crochets qui le porte, au lieu de laisser « ( ) » ou « [] ». */
+const OLD_FIELD_GROUP = /\s*(?:\([^()]*\{vague\}[^()]*\)|\[[^\[\]]*\{vague\}[^\[\]]*\])/g;
 
-/** Ce que cadence écrit dans un commit de plan, par action : une seule source pour la vague et pour le dry-run. */
+/** Ce que cadence écrit dans un commit de plan, par action : une seule source pour la commande et pour le dry-run. */
 export const PLAN_ACTIONS = {
   started: 'démarré',
   /** L670 : la réponse du lead à une question, notée sur le lot à sa prise. */
@@ -28,7 +30,7 @@ export const PLAN_ACTIONS = {
   /** `raf ux <lot>` ne commite pas : l'action de la commande de commit qu'il propose (L509). */
   uxRecorded: 'verdict UX enregistré',
   reviewNoted: 'revue de code notée',
-  /** `cadence deliver` pendant une vague (L388) : le lot de l'article ouvert, ou ses titres ajoutés en note. */
+  /** `cadence deliver` (L388) : le lot de l'article ouvert, ou ses titres ajoutés en note. */
   articleOpened: 'article à rafraîchir ouvert',
   articleNoted: 'article à rafraîchir : titres livrés notés',
   /** `spec green` (L366) : jamais la liste des tests rescellés, elle va dans le corps du commit (header-max-length de commitlint). */
@@ -52,14 +54,10 @@ export function planCommitProblem(template: string): string | null {
   return null;
 }
 
-/**
- * Le message d'un commit de plan : le gabarit du projet (`plan.commit`), à défaut celui d'avant L343.
- * Hors vague, un groupe entre parenthèses ou crochets qui porte `{vague}` disparaît avec elle, au lieu de laisser « (orchestrate ) » ou « [] ».
- */
-export function planCommitMessage(template: string | undefined, v: { lot: string; action: string; wave?: string }): string {
-  let t = template ?? (v.wave === undefined ? PLAN_COMMIT_PLAIN : PLAN_COMMIT_WAVE);
-  if (v.wave === undefined) t = t.replace(/\s*(?:\([^()]*\{vague\}[^()]*\)|\[[^\[\]]*\{vague\}[^\[\]]*\])/g, '').replaceAll('{vague}', '');
-  return t.replaceAll('{lot}', () => v.lot).replaceAll('{vague}', () => v.wave ?? '').replaceAll('{action}', () => v.action);
+/** Le message d'un commit de plan : le gabarit du projet (`plan.commit`), à défaut celui d'avant L343. */
+export function planCommitMessage(template: string | undefined, v: { lot: string; action: string }): string {
+  const t = (template ?? PLAN_COMMIT_PLAIN).replace(OLD_FIELD_GROUP, '').replaceAll(`{${OLD_FIELD}}`, '');
+  return t.replaceAll('{lot}', () => v.lot).replaceAll('{action}', () => v.action);
 }
 
 /** Un mot en morceaux de `width` colonnes au plus ; une URL reste entière (commitlint l'exempte). */

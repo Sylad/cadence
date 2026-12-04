@@ -8,7 +8,7 @@ import { RafError } from '../plan.js';
 import { sandboxEnv } from './sandbox.js';
 import { SlotAbandoned } from '../registre/registry.js';
 import { TEST_WORKERS_ENV } from '../porte/workers.js';
-import { killMarked, SESSION_MARK_VAR, TreeTracker } from '../proc.js';
+import { killMarked, RUN_SESSION_VAR, SESSION_MARK_VAR, TreeTracker } from '../proc.js';
 import { isQuotaMessage, lacksStructuredOutput, parseSession, salvageUsage, sumTokens, tokensOf, type SessionResult, type Tokens } from './result.js';
 
 /** Niveau d'effort d'une session (`claude -p --effort`) ; `default` : pas de `--effort`, le niveau de la session. */
@@ -21,7 +21,7 @@ export type Model = 'sonnet' | 'opus' | 'haiku';
 export type AnyModel = Model | (string & {});
 
 export interface StepSpec {
-  /** Une étape d'une vague, ou `ref` : la lecture de `cadence ref analyse`, lancée hors vague par la même mécanique de session. */
+  /** La sorte de session ; `ref` : la lecture de `cadence ref analyse`, seule à être lancée aujourd'hui. */
   kind: SessionKind | 'ref';
   /** Identifiant de la session (uuid), passé à `claude --session-id` : son journal se retrouve sans deviner. */
   sessionId: string;
@@ -34,7 +34,8 @@ export interface StepSpec {
   /** Agent du paquet (revues seulement). */
   agent?: string;
   cwd: string;
-  wave: string;
+  /** Nom de la session, posé dans RUN_SESSION_VAR (proc.ts) : la CLI y refuse le travail du lead. */
+  label: string;
   /** Clé du lot (`projet:lot`), pour le journal de l'attente d'un créneau. */
   lot?: string;
   permissionMode: string;
@@ -42,13 +43,13 @@ export interface StepSpec {
   timeoutMs: number;
   /** Prolongation à l'échéance d'une étape d'écriture qui commite (L298), transmise au lanceur. */
   extend?: LaunchOpts['extend'];
-  /** Dossier `bin` d'un Node (`.nvmrc` du projet) : mis en tête du PATH de la session, jamais de l'orchestrateur. */
+  /** Dossier `bin` d'un Node (`.nvmrc` du projet) : mis en tête du PATH de la session, jamais du processus qui la lance. */
   nodeBin?: string;
   /** Part de la machine de la session (L350) : posée en CADENCE_TEST_WORKERS ; absent, rien n'est posé. */
   testWorkers?: number;
-  /** `<vague>/tool/bin` : `raf` et `cadence` de l'instantané, en tête du PATH de la session (avant le Node du projet). */
+  /** `tool/bin` de l'instantané du paquet : `raf` et `cadence`, en tête du PATH de la session (avant le Node du projet). */
   toolBin?: string;
-  /** Fichier de configuration MCP de l'étape (écrit par l'orchestrateur) : passé avec `--strict-mcp-config`, seuls ses serveurs sont chargés. */
+  /** Fichier de configuration MCP de l'étape (écrit par l'appelant) : passé avec `--strict-mcp-config`, seuls ses serveurs sont chargés. */
   mcpConfig?: string;
   /** Le serveur Playwright est chargé pour cette étape : un agent aux outils restreints reçoit alors ses outils MCP. */
   playwright?: boolean;
@@ -162,7 +163,7 @@ export function enabledPlugins(files: string[]): string[] {
   return [...ids];
 }
 
-/** L'entrée PostToolUse du hook de bornes (L626), la même que dans `hooks/hooks.json` (test `bornes-fichiers-l626`) : jointe au `--settings` des sessions implement et fix, où le plugin `cadence` est coupé avec les autres (L398). `cadence` est celui de `tool/bin` de la vague, en tête du PATH de la session. */
+/** L'entrée PostToolUse du hook de bornes (L626), la même que dans `hooks/hooks.json` (test `bornes-fichiers-l626`) : jointe au `--settings` des sessions implement et fix, où le plugin `cadence` est coupé avec les autres (L398). `cadence` est celui de `tool/bin` (`toolBin`), en tête du PATH de la session. */
 export const BOUNDS_HOOK = { matcher: 'Write|Edit|MultiEdit', hooks: [{ type: 'command', command: 'command -v cadence >/dev/null 2>&1 && cadence claude-hook bornes || true' }] };
 
 /**
@@ -272,7 +273,7 @@ export async function runSession(
 ): Promise<SessionOutcome> {
   const sandbox = sandboxEnv(!!spec.prodAccess);
   const launch = (args: string[]) =>
-    deps.claude(args, { local: spec.local, cwd: spec.cwd, unset: sandbox.unset, env: { CADENCE_ORCHESTRATED: spec.wave, ...(spec.testWorkers ? { [TEST_WORKERS_ENV]: String(spec.testWorkers) } : {}), ...NO_BACKGROUND_ENV, ...NAVIGATEUR_ENV, ...sandbox.set, ...(spec.tmpDir ? { TMPDIR: spec.tmpDir } : {}), ...(spec.nodeBin || spec.toolBin ? { PATH: [spec.toolBin, spec.nodeBin, process.env.PATH ?? ''].filter(Boolean).join(delimiter) } : {}) }, timeoutMs: spec.timeoutMs, extend: spec.extend, onSpawn: deps.onSpawn, lot: spec.lot });
+    deps.claude(args, { local: spec.local, cwd: spec.cwd, unset: sandbox.unset, env: { [RUN_SESSION_VAR]: spec.label, ...(spec.testWorkers ? { [TEST_WORKERS_ENV]: String(spec.testWorkers) } : {}), ...NO_BACKGROUND_ENV, ...NAVIGATEUR_ENV, ...sandbox.set, ...(spec.tmpDir ? { TMPDIR: spec.tmpDir } : {}), ...(spec.nodeBin || spec.toolBin ? { PATH: [spec.toolBin, spec.nodeBin, process.env.PATH ?? ''].filter(Boolean).join(delimiter) } : {}) }, timeoutMs: spec.timeoutMs, extend: spec.extend, onSpawn: deps.onSpawn, lot: spec.lot });
   const out = await launch(spec.local ? buildLocalArgs(spec, deps.agents) : buildArgs(spec, deps.agents));
   const first = classify(out);
   if (spec.local) return first; // pas de relance de mise en forme : l'appelant se replie sur Sonnet

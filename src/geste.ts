@@ -7,7 +7,6 @@ const HELP_GESTURE = 'cadence --help (la liste des commandes et de leurs options
 /** Une entrée de la table : le motif du refus dans une ligne, puis la clé du refus distinct (motif et valeurs) et son geste. */
 type Refusal = { when: RegExp; gesture: (m: RegExpExecArray) => [key: string, gesture: string] };
 
-/** L853 (retrait des vagues R4) : les refus de `cadence orchestrate` (dépôt tenu, intégration, vague qui tourne, lot déjà dans la vague, budget) et leurs gestes de reprise sont retirés avec les vagues. */
 const REFUSALS: Refusal[] = [
   {
     when: /Unknown option(?: '([^']*)')?|option inconnue : (\S+)/,
@@ -33,5 +32,5 @@ export function refusalGestures(text: string): string[] {
   return [...found.values()].slice(0, MAX_GESTURES);
 }
 
-/** Le geste d'une commande cadence/raf sortie en 137 (le processus a été tué, L556) : la relance en tâche de fond (la reprise d'une vague est retirée, L853). */
+/** Le geste d'une commande cadence/raf sortie en 137 (le processus a été tué, L556) : la relance en tâche de fond. */
 export const KILLED_GESTURE = 'le processus a été tué (137) : relancer la même commande en tâche de fond';

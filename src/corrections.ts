@@ -23,7 +23,7 @@ const LABELS: Record<CauseOrNone, string> = {
 
 /** Une passe « fix » d'un lot et les constats de la revue qui la précède. */
 export interface FixPass {
-  /** `<vague>/<projet>--<lot>/<n° du pas>` : clé stable du classement. */
+  /** `<journal>/<projet>--<lot>/<n° du pas>` : clé stable du classement. */
   key: string;
   project: string;
   lot: string;
@@ -94,10 +94,10 @@ export interface JournalPass extends FixPass {
 /** Le journal d'un lot, tel que `runsOf` et `cadence perf` le lisent : depuis L854, celui des runs du lot (perf-runs.ts, `wave` vaut `cadence-run`). */
 export interface Journal {
   wave: string;
-  /** `created` du wave.json de la vague (absent sans date lisible). */
-  waveCreated?: string;
-  /** Faux quand la vague du journal est illisible (journaux de vague d'avant L854) : `cadence perf` l'écarte (R17). Un journal de cadence run est toujours lisible. */
-  waveReadable: boolean;
+  /** Création du journal (début du premier run du lot ; absent sans date lisible). */
+  journalCreated?: string;
+  /** Faux quand l'en-tête du journal est illisible (journaux d'avant L854) : `cadence perf` l'écarte (R17). Un journal de cadence run est toujours lisible. */
+  journalReadable: boolean;
   /** Décision (L622) de chaque constat gardé par les pas de revue du lot (L638) ; vide d'un journal d'avant L638. */
   decisions?: DecisionConstat[];
   project: string;
@@ -202,7 +202,7 @@ export function parseCause(text: string): Cause | null {
 
 type Classifier = (pass: FixPass) => Promise<Cause | null>;
 
-const SYSTEM = `Tu classes la CAUSE d'une passe de correction dans un projet logiciel mené par vagues d'agents : une session a écrit du code, une revue a formulé des constats, une session de correction les a traités. Réponds par UNE cause, celle du constat le plus grave, en cherchant la racine de ce qui a obligé à corriger.
+const SYSTEM = `Tu classes la CAUSE d'une passe de correction dans un projet logiciel mené par des sessions d'agents : une session a écrit du code, une revue a formulé des constats, une session de correction les a traités. Réponds par UNE cause, celle du constat le plus grave, en cherchant la racine de ce qui a obligé à corriger.
 Règle de départ : si le code livré ne fait pas ce que le lot ou le commit annonce, ou fait faux (logique, cas limite, condition trop large, rendu qui ne s'applique pas, accessibilité, état périmé, travail annoncé mais non fait), c'est bug-code.
 - bug-code : le code livré est faux ou incomplet par rapport à une intention CLAIRE ;
 - spec-floue : UNIQUEMENT si le constat dit que l'énoncé du lot est ambigu, muet, contradictoire ou sans critère mesurable et que la session a dû deviner ; un constat qui compare le code à un énoncé précis n'est PAS spec-floue ;

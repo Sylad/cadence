@@ -46,7 +46,7 @@ function usesOf(option: string | undefined, title: string, declared: Resources):
 
 /**
  * Ajoute un lot (ou, avec `--parent`, une sous-tâche) et rend son identifiant ; le plan n'est pas encore écrit. Un lot reçoit aussi, après ses `--uses`, les ressources
- * à chemins de `declared` que son titre cite (L671) : il n'attend plus l'intégration d'un lot plus ancien qui touche la même page, la file de la vague (L551) le tient.
+ * à chemins de `declared` que son titre cite (L671) .
  */
 export function addLot(plan: Plan, values: AddValues, title: string, today: Day, env: { refuseLongTitle: (text: string) => void; declared: Resources }): string {
   if (values.parent) return addSubTask(plan, values.parent, values, title);

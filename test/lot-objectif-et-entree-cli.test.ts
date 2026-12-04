@@ -5,7 +5,7 @@ import { run } from '../src/cli.js';
 import { lotSlug } from './etat-de-vague.js';
 
 import { Plan } from '../src/plan.js';
-import { git } from './orchestrate-harness.js';
+import { git } from './session-harness.js';
 import { removeDryRunBriefs, tempDir } from './helpers.js';
 
 // L150 : CADENCE_HOME propre à chaque test. Son test « registre des vagues isolé par test » est retiré avec le registre des vagues (L853, R4).

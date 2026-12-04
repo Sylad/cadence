@@ -91,7 +91,7 @@ export function findLeadDir(start: string): string {
 /** Seuil de contexte du lead quand `lead.contextThreshold` n'est pas posé (L437). */
 const CONTEXT_THRESHOLD_DEFAULT = 150_000;
 
-/** Clé `lead.contextThreshold` du cadence.yaml du dossier (L437) : le nombre de tokens de contexte à partir duquel le lead ne lance plus de vague. En tokens et non en % : 60 % d'une fenêtre de 1M valait 600k. Un entier ≥ 1, sinon refus. */
+/** Clé `lead.contextThreshold` du cadence.yaml du dossier (L437) : le nombre de tokens de contexte à partir duquel le lead ne lance plus de lot. En tokens et non en % : 60 % d'une fenêtre de 1M valait 600k. Un entier ≥ 1, sinon refus. */
 export function readLeadContextThreshold(parent: string): number {
   const found = readLeadBlock(parent, 'lead.contextThreshold', 'un entier ≥ 1 (tokens)');
   const t = found?.block.contextThreshold;
@@ -189,7 +189,7 @@ export interface TourRow {
   head?: { id: string; title: string; why: string; since?: Day; days: number }[];
   /** Lots en attente d'une condition de tirage (L219) ; absent quand aucun lot n'en porte. */
   waiting?: string[];
-  /** Lots prêts dont aucune ressource (`uses:`) n'est prise par un lot en cours ni par une vague (L252) ; absent quand aucun n'est libre. */
+  /** Lots prêts dont aucune ressource (`uses:`) n'est prise par un lot en cours (L252) ; absent quand aucun n'est libre. */
   free?: FreeLot[];
   progress: TourProgress;
   /** Lots non clos hors récurrents, sous-tâches ouvertes de ces lots comprises (L401) ; absent d'une ligne en erreur. */
@@ -198,11 +198,11 @@ export interface TourRow {
   closed?: { id: string; finished: Day; /** Le plan dit le lot livré (`delivered:`, ou un état de `plan.deliveredStatuses` d'un plan tenu par un autre outil, L530) ; absent sinon. */ delivered?: true; /** L888 : le jour de la livraison (`delivered.date`) ; absent sans. */ deliveredOn?: Day; /** L888 : la dernière note de QA (chainFields). */ qa?: Issue; /** L888 : le lot est visible. */ visible?: true }[];
   /** « non commité », « non poussé », « livraison en cours » ; vide quand le dépôt est propre. */
   repo: string[];
-  /** Worktrees de lot conservés par une vague (L279, R19) ; absent quand il n'y en a aucun. */
+  /** Worktrees de lot conservés d'avant 3.0.0 (L279, R19) ; absent quand il n'y en a aucun. */
   worktrees?: KeptTree[];
   /** Les gestes que le ⚠ de chaque branche gardée de plus de 48 h peut honnêtement proposer (L676), par branche ; absent sans branche gardée avec des commits non intégrés. */
   branchGestures?: Record<string, BranchGestures>;
-  /** Le projet ne déclare pas `porte.test` (L327) : la vague ne lancera pas la suite ; absent quand il le déclare. */
+  /** Le projet ne déclare pas `porte.test` (L327) : la porte ne jouera pas la suite ; absent quand il le déclare. */
   noTest?: NoTestGate;
   /** Commandes de test des workflows CI que la porte ne joue pas (L499) ; absent quand il n'y en a aucune. */
   ciGaps?: CiGap[];
@@ -262,7 +262,7 @@ export function findProjects(parent: string, depth = 1): string[] {
 }
 
 /** Ce que le lead peut faire d'une branche gardée : `stale` (la péremption de la branche, L665 : la reprise tente d'abord un rebase, L676 ; null quand la branche n'est pas périmée).
- * Le geste « intégrer », lu dans l'état de la vague, est retiré avec les vagues (L854). */
+ * Pas de geste « intégrer » : il lisait un état retiré en 3.0.0 (L854). */
 export interface BranchGestures {
   stale: string | null;
 }
@@ -378,7 +378,7 @@ export function leadTourEntries(parent: string, today: Day, idle = TOUR_IDLE, de
   const levels = depth ?? attempt(() => readDepth(parent), 1);
   const dirs = findProjects(parent, levels);
   if (dirs.length === 0 && isProject(parent)) return [...problems, ...withFree([{ dir: parent, row: tourRow(parent, today, idle) }], today)];
-  // un projet imbriqué est nommé par son chemin depuis le dossier : unique, et adressable par `orchestrate <projet>:<lot>` lancé d'ici ; la priorité et l'ordre alphabétique lisent le nom du dossier, comme orchestrate --continue
+  // un projet imbriqué est nommé par son chemin depuis le dossier : unique, et adressable par `<projet>:<lot>` depuis ce dossier ; la priorité et l'ordre alphabétique lisent le nom du dossier, comme cadence suivant
   const rows = dirs.map((dir) => ({ dir, key: basename(dir), row: tourRow(dir, today, idle, relative(parent, dir).split(sep).join('/')) }));
   const priority = attempt(() => readPriority(parent), [] as string[]);
   const sorted = withFree(rows.sort((a, b) => priorityRank(a.key, priority) - priorityRank(b.key, priority) || a.key.localeCompare(b.key) || a.row.project.localeCompare(b.row.project)), today);
@@ -419,7 +419,7 @@ export function tourWorktreeLines(rows: TourRow[], now = Date.now()): string[] {
   return lines.length ? [KEPT_TITLE, ...lines] : [];
 }
 
-/** Une ligne par projet sans `porte.test` (L327) : la vague ne lancera pas la suite ; rien quand tous le déclarent. */
+/** Une ligne par projet sans `porte.test` (L327) : la porte ne jouera pas la suite ; rien quand tous le déclarent. */
 export function tourNoTestLines(rows: TourRow[]): string[] {
   return rows.filter((r) => r.noTest).map((r) => `${r.project} · ${noTestText(r.noTest!)}`);
 }
@@ -435,8 +435,8 @@ export function tourUnpublishedLines(rows: TourRow[]): string[] {
 }
 
 /**
- * Une ligne ⚠ par branche de lot gardée qui porte des commits non intégrés, créée il y a plus de `UNDECIDED_BRANCH_HOURS` h (L676). Ces branches viennent des vagues d'avant leur
- * retrait (L850) : L855 ne propose plus `cadence orchestrate` (coupé), mais des gestes qui marchent — reprendre ses commits à la main (`git cherry-pick <base>..<branche>`, la péremption
+ * Une ligne ⚠ par branche de lot gardée qui porte des commits non intégrés, créée il y a plus de `UNDECIDED_BRANCH_HOURS` h (L676). Ces branches viennent d'avant
+ * 3.0.0 (L850) : L855 propose des gestes qui marchent — reprendre ses commits à la main (`git cherry-pick <base>..<branche>`, la péremption
  * dite quand la branche l'est, L665) ou relancer le lot (`cadence run "<demande>" --lot <lot>`), puis la retirer (`git worktree remove`, `git branch -D`). Une date de création absente (0)
  * n'en marque aucune ; un lot que la config git ne nomme pas (`cadence-lot` absent : `lot` est le nom de la branche) n'a que « intégrer ou retirer à la main ».
  */
@@ -451,7 +451,7 @@ export function tourStaleBranchLines(rows: TourRow[], now = Date.now()): string[
   }));
 }
 
-/** Retirer une branche de lot gardée et son worktree s'il existe encore (L855) : les commandes git, `cadence orchestrate --remove-worktree` étant coupé. */
+/** Retirer une branche de lot gardée et son worktree s'il existe encore (L855) : les commandes git. */
 const removeGesture = (t: KeptTree): string => `${t.dir && t.dirExists ? `git worktree remove ${t.dir} && ` : ''}git branch -D ${t.branch}`;
 
 const DRIFT_SHOWN = 2;

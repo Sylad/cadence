@@ -5988,7 +5988,7 @@ lots:
       - { date: 2026-12-02, text: "02-12 18 h 17 — cause trouvée : l'API GitHub filtrée par commit (gh run list --commit <sha>, actions/runs?head_sha=…) rend 0 run, alors que les 2 runs de 9ab0b56cb18c… existent (headSha identique, branche main, event push, verts) ; gh run list sans filtre les montre. Remède : si --commit rend [], relire gh run list --branch <branche> --json headSha,… et filtrer le headSha soi-même." }
       - { date: 2026-12-02, text: "02-12 18 h 46, 2e vécu (warhammer 9ab0b56) : les 2 runs du sha existaient et étaient verts depuis 17 h 04 (gh api actions/runs les liste) ; cadence deliver lancé à 17 h 46 dit quand même « aucun run CI après 5 min ». Piste : deliver n'accepte que des runs vus par son filtre (head_sha), ou créés après son départ — un run déjà fini avant le lancement n'est jamais retenu. Contournement joué : scripts/deploy.sh du projet avec CADENCE_SHA, puis cadence deliver --constat 9ab0b56 (vert au 2e essai, après la synchro ArgoCD)." }
     started: 2026-12-02
-    review: { date: 2026-12-02, verdict: "conforme (52942e18) : repli sur les runs de la branche avec headSha strict, aucune fenêtre de création, mutations tuées (repli 3/5, filtre 4/5) ; 2 mineurs", commit: 52942e181747749f122d3b98dbd51140acbdca99 }
+    review: { date: 2026-12-04, verdict: "conforme (tmp/lead/cad-L1028-claude.md : repli headSha sur 100 runs, sha résolu complet, 86/86)", commit: 52942e181747749f122d3b98dbd51140acbdca99 }
     tasks:
       - { id: t1, title: "ghRuns : 2e repli sans --branch quand --branch rend 0 (filtre de l'API du même type que head_sha, revue du 02-12)", status: todo }
   - id: L1029

@@ -6192,11 +6192,12 @@ lots:
     finished: 2026-12-04
   - id: L1056
     title: "Plafond mémoire configurable des runs et des portes (retour du compte pro 03-12 : un mutant du test de mutation de canopy-charts a pris 12 Go et fait tomber le PC, OOM WSL 24 Go ; leur parade systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0, timeout par mutant). Mesure : 0 chute de machine par un run ou une porte"
-    status: doing
+    status: done
     estimate: 0.5
     created: 2026-12-03
     started: 2026-12-04
-    review: { date: 2026-12-04, verdict: "non conforme r2 : Codex 1 majeur retenu (dépassement au 1er rejeu non relu → porte verte si le 2e rejeu passe) ; Claude conforme ; 3e passe : corrections-L1056-r3.md", commit: d671a100b088ebdd8e84d01432c4b10ff264dbce }
+    review: { date: 2026-12-04, verdict: "conforme r3 : le dépassement est relu après chaque rejeu (verify-gate.ts:391), test qui rougit sans le code (mutation), 48/48 sur dark-blue avec systemd ; r2 Claude conforme, Codex 1 majeur corrigé ici", commit: 71dd79424357aa4cdd7e0e9ae3fc0273633217bb }
+    finished: 2026-12-04
   - id: L1057
     title: "Run « environnement-perime » détecté avant de dépenser (retour du compte pro 03-12 : ~25 $ perdus sur map-ui L199 par un environnement périmé dans le run) — vérifier dépendances et environnement au lancement, refuser tôt avec le geste. Mesure : 0 run rendu environnement-perime après plus de 1 $"
     status: doing

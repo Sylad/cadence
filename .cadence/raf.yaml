@@ -6340,7 +6340,9 @@ lots:
     estimate: 0.5
     created: 2026-12-04
     started: 2026-12-04
-    review: { date: 2026-12-04, verdict: "non conforme (majeur) : après une mise à jour de cadence, un dépôt avec analyse: et un formateur voit sa 1re porte refuser (scripts/analyse.mjs:363, test l1070:266) — contredit « l'existant passe » ; le compte pro (Spotless, Prettier) serait touché. Arbitrage du lead : geler la base du formatage au premier passage. Mineurs à prendre : gofmt pour Go, Prettier 2 sans .gitignore (dist/), docs : Spotless peut télécharger son plugin — tmp/lead/cad-L1070-claude.md", commit: 8499ceb7a96f40d71c1f3389b1c899c5fe973f92 }
+    review: { date: 2026-12-04, verdict: "non conforme (r2, 04-12) : la base gelée au 1er passage reste non suivie dans le worktree d'un run (aucun commit, préfixe absent de A_RELIRE) → porte-run sans verdict, rebase en échec si la base arrive sur main, fichier commité hors porte gelé sans bruit ; carte.md:471 contredit 474. Rapport tmp/lead/cad-L1070-r2-claude.md", commit: c276bec3ca8d516f8d3aed8a1109854ce13a1594 }
+    tasks:
+      - { id: t1, title: "Formatage : la base gelée au 1er passage reste non suivie en run — la commiter ou l'écrire hors de l'arbre ; remonter « à versionner » (A_RELIRE) ; corriger carte.md:471 (revue r2 de L1070, 04-12)", status: todo }
   - id: L1071
     title: "cadence deliver --sha <s> : quand la CI n'a construit que la tête du push et que les commits au-dessus de <s> ne touchent que le plan, proposer (ou prendre) la tête au lieu d'échouer (vécu 04-12 18 h 55 maritime UXW-5n : 299059c refusé « AUCUN run CI », relivré à 17a565e). Mesure : 0 livraison en échec pour un sha sans run CI couvert par une tête aux seuls commits de plan"
     status: todo

@@ -6048,11 +6048,13 @@ lots:
     finished: 2026-12-04
   - id: L1036
     title: "L1029 — e. Commentaires : garder le pourquoi, retirer le récit (src/ puis v2/src + scripts/) (docs/etudes/nettoyage-L1029.md §3)"
-    status: doing
+    status: done
     estimate: 1
     after: [ L1032 ]
     created: 2026-12-03
     started: 2026-12-04
+    review: { date: 2026-12-04, verdict: "conforme (Claude Opus) : 270 fichiers réimprimés sans commentaires avant/après, 269 identiques, plan-commit.ts même regex ; tsc 0, 525 + 321 tests des lecteurs de sources verts ; aucune perte de sens sur ~50 fichiers. Mineurs : cible > 160 colonnes non atteinte (397 lignes de commentaire seul restent, dont 18 du lot) et §10 de l'étude l'attribue à tort aux fins de ligne ; coupure maladroite src/acceptation/accept.ts:131-133 — repris en L1037", commit: 658a90a573596858469022dcd150a88245afd7b5 }
+    finished: 2026-12-04
   - id: L1037
     title: L1029 — f. Organisation de src/ en dossiers (docs/etudes/nettoyage-L1029.md §3)
     status: todo

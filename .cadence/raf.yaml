@@ -6204,11 +6204,13 @@ lots:
     estimate: 0.5
     created: 2026-12-03
     started: 2026-12-04
+    review: { date: 2026-12-04, verdict: "non conforme r1 (04-12) : Claude conforme, Codex 2 majeurs reproduits (monorepo aux dépendances remontées non vérifié au lancement ; --reponse relance sans revérifier) retenus par le lead ; 3 mineurs — ../tmp/lead/essai-codex/cad-L1057/corrections-L1057-r1.md", commit: 1191609875a2a6094193f4b8d8277c1e38218955 }
   - id: L1058
     title: 'cadence run --reponse <id> "…" --fond a bloqué au premier plan une fois (retour du compte pro 03-12) — reproduire, détacher toujours avec --fond, test. Mesure : la commande rend la main en moins de 5 s'
-    status: todo
+    status: doing
     estimate: 0.25
     created: 2026-12-03
+    started: 2026-12-04
   - id: L1059
     title: "Second relecteur externe optionnel (commande déclarée dans cadence.yaml) : relit en parallèle de la revue, sur le même brief, les lots visibles et la 1re passe des lots à logique d'états, jamais au-delà de la 2e passe ni sur un lot doc ou plan seul ; plafond de relectures par fenêtre glissante, au-delà la revue seule suffit (D-60 du lead)"
     status: todo

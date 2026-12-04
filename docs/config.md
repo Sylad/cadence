@@ -223,24 +223,31 @@ elsewhere on the machine.
 
 ```yaml
 run:
-  memoryMax: 8G     # the default; a systemd size (512M, 12G, bytes) or a share of the machine's memory (50%); false: no cap
+  memoryMax: 8G     # a systemd size (512M, 12G, bytes, also as a YAML number: 8589934592) or a share of the machine's memory (50%); false: no cap
 ```
 
-- **A gate command** over the cap is stopped whole (`OOMPolicy=stop`; the scope ends in `Result=oom-kill`). The gate is red, never
-  replayed, and says it: « porte du run : plafond mémoire atteint (run.memoryMax = 8G, L1056) : « npx stryker run » tuée par le noyau dans
-  son scope systemd, la machine reste debout — … » (`verify --gate : plafond mémoire atteint …` for `cadence verify --gate`).
+- **Without the key**, the cap is 8G on a machine of 16 GB or more, else half its memory (`50%`): min(8G, 50 %).
+- **A gate command** over the cap is stopped whole (`OOMPolicy=stop`; the scope ends in `Result=oom-kill`, read once systemd has closed
+  the scope). The gate is red, never replayed nor excused, and says it: « porte du run : plafond mémoire atteint (run.memoryMax = 8G,
+  L1056) : « npx stryker run » tuée par le noyau dans son scope systemd, la machine reste debout — … » (`verify --gate : plafond mémoire
+  atteint …` for `cadence verify --gate`). Red even when the command exits 0: a launcher that outlives its killed worker can. The replay
+  alone of a red test (L842, `porte.testReplay`) plays in the same capped scope; a replay over the cap keeps the gate red.
 - **A session** keeps going (`OOMPolicy=continue`): the kernel kills the biggest process of the scope, the test that runs away, and the
   session sees `Killed` in its command's output. If the session itself ends killed (SIGKILL), the run says « plafond mémoire atteint
   probablement »; `cadence run --reponse` resumes it.
 - **Without a systemd user manager** (macOS, a container, WSL without systemd, no user bus), nothing is capped and it is said once:
-  « cadence run <id> : plafond mémoire 8G NON appliqué — macOS n'a ni systemd ni cgroups ; … » (same line for `verify --gate`). cadence
-  tries a capped scope once per process to decide.
+  « cadence run <id> : plafond mémoire 8G NON appliqué — macOS n'a ni systemd ni cgroups ; … » (same line for `verify --gate`, and for
+  `cadence run --reponse` when the resumed session goes without the cap). cadence tries, once per process, a scope with the exact options
+  of the launch (`MemoryMax`, `MemorySwapMax=0`, `OOMPolicy`): a systemd older than 253 (Ubuntu 22.04 has 249) refuses `OOMPolicy` on a
+  scope, so the command plays uncapped and the line says so, never a red gate from a `systemd-run` that ran nothing.
 - `CADENCE_MEMORY_MAX` (a size, or `false`) replaces the key for one launch. A gate on another host (`porte.gate.host`) is not capped
-  by this machine. A value that is not a size, a percentage or `false` is refused by `cadence run` before its worktree, by
+  by this machine, nor is the local CI of `cadence deliver` (`deliver.ci.command`), its deploy and its checks: they play after a gate
+  that ran under the cap. A value that is not a size, a percentage or `false` is refused by `cadence run` before its worktree, by
   `cadence verify --gate` before the gate, and by the gate that validates `cadence.yaml`.
 
 8G is the pro account's own fix, a third of a 24 GB machine, above cadence's own gate (vitest, 8 workers). A project whose gate needs more
-raises it. Code: `scripts/plafond-memoire.mjs`; tests: `test/plafond-memoire-l1056.test.ts`, `v2/test/run-plafond-memoire-l1056.test.ts`.
+raises it. Code: `scripts/plafond-memoire.mjs`; tests: `test/plafond-memoire-l1056.test.ts`, `test/plafond-memoire-r2-l1056.test.ts`,
+`v2/test/run-plafond-memoire-l1056.test.ts`, `v2/test/run-plafond-memoire-r2-l1056.test.ts`.
 
 ## Session base of a run: `run.session`
 

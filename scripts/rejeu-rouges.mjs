@@ -4,7 +4,7 @@
 // La façon de filtrer se déclare (porte.testReplay, le replay d'une partie : {files}, comme les vagues, L354) ou se déduit du lanceur
 // (vitest, jest, pytest, dotnet test, directement ou par un script npm) ; sinon rien n'est rejoué et la porte le dit.
 // JavaScript sans dépendance, comme scripts/etapes-porte.mjs : v2 l'importe hors de son rootDir.
-import { spawnSync } from 'node:child_process';
+import { jouerSousPlafond, lignePlafondAtteint } from './plafond-memoire.mjs'; // L1056 (revue r2, M1) : le rejeu sous le plafond de la porte
 import { existsSync, readFileSync } from 'node:fs';
 import { availableParallelism, loadavg } from 'node:os';
 import { join } from 'node:path';
@@ -166,10 +166,15 @@ export function envRejeu(env, coeurs = availableParallelism(), charge = loadavg(
   return { ...env, CADENCE_TEST_WORKERS: String(workersSelonCharge({ env, coeurs, charge }).workers) };
 }
 
-/** Joue une commande de rejeu dans `cwd` ; son code, sa sortie et sa durée. */
-export function jouerRejeu(commande, cwd) {
-  const debut = Date.now(), r = spawnSync('bash', ['-c', commande], { cwd, env: envRejeu(process.env), encoding: 'utf8', timeout: REJEU_MS, maxBuffer: 64 << 20 });
-  return { code: r.status ?? 1, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? `\n${r.error.message}` : ''}`, ms: Date.now() - debut };
+/**
+ * Joue une commande de rejeu dans `cwd` ; son code, sa sortie et sa durée. L1056 (revue r2, M1) : sous le plafond mémoire `memoire` (run.memoryMax du run),
+ * dans un scope systemd comme la commande de la porte (un mutant grossit souvent au rejeu) ; tué au plafond : `plafond: true`, la sortie le dit.
+ * `o` : la sonde et la lecture du scope, pour les tests.
+ */
+export function jouerRejeu(commande, cwd, memoire = null, o = {}) {
+  const debut = Date.now(), { r, plafond } = jouerSousPlafond(memoire, commande, { cwd, env: envRejeu(process.env), encoding: 'utf8', timeout: REJEU_MS, maxBuffer: 64 << 20 }, o);
+  const sortie = `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? `\n${r.error.message}` : ''}${plafond ? `\n${lignePlafondAtteint('le rejeu', memoire)}` : ''}`;
+  return { code: plafond ? r.status || 137 : r.status ?? 1, sortie, ms: Date.now() - debut, ...(plafond ? { plafond: true } : {}) }; // tué au plafond : jamais un code 0, même si le shell a survécu
 }
 
 /**

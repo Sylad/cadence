@@ -1,15 +1,14 @@
 // L842 (D-33) : une commande de la porte d'un cadence run, et le rejeu seul de ses tests rouges avant toute correction. Vert seul, un test est « sensible à la
 // charge » : noté (journal, état, détail de fin), compté vert, sans passe de correction ; rouge seul, la correction se fait comme avant. La déduction du filtre,
 // le rejeu et sa preuve vivent dans scripts/rejeu-rouges.mjs ; la mesure (commits d'une correction, passes « porte rouge » sans commit de code) dans scripts/passes-porte-rouge.mjs.
-import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleDuTexte } from '../../../scripts/cle-porte.mjs'; // L855 : porte: (ou son ancien nom orchestrate:)
 import { lignesARelire } from '../../../scripts/analyse.mjs';
 import { jouerRejeu, rejeuDeCommandeJouee, rejeuxDesTests, rejouerRouges } from '../../../scripts/rejeu-rouges.mjs';
-import { lignePlafondAtteint, plafondAtteint, plafondDuRun, sousPlafond } from '../../../scripts/plafond-memoire.mjs'; // L1056 : la commande dans un scope systemd plafonné
+import { jouerSousPlafond, lignePlafondAtteint, plafondDuRun } from '../../../scripts/plafond-memoire.mjs'; // L1056 : la commande et son rejeu dans un scope systemd plafonné
 import { delaiSelonWorkers, ligneWorkers, workersDeLaMachine, type WorkersPorte } from '../../../scripts/workers-charge.mjs'; // L812 : les workers de la porte selon la charge
-export { lignesRepli, plafondMemoireDuDepot, sessionPlafonnee } from '../../../scripts/plafond-memoire.mjs'; // L1056 : pour run.ts, la session et le lancement sous run.memoryMax
+export { lignesRepli, plafondDuRun, plafondMemoireDuDepot, sessionPlafonnee, type Sonde } from '../../../scripts/plafond-memoire.mjs'; // L1056 : pour run.ts, la session et le lancement sous run.memoryMax
 export { avecMesure } from '../../../scripts/passes-porte-rouge.mjs'; // les commits d'une correction, écrits à côté de la mesure qui les lit
 
 export interface Sensible { test: string; ms: number; commande: string } // un test rouge dans la suite de la porte, vert rejoué seul
@@ -24,9 +23,16 @@ function rejeux(cwd: string) {
   try { return rejeuxDesTests(cleDuTexte(readFileSync(join(cwd, 'cadence.yaml'), 'utf8')).valeur, cwd); } catch { return new Map(); }
 }
 
-/** Les rouges d'une commande de test rejoués seuls ; `vert` : il n'en reste aucun ; `dit` : ce que la sortie rendue à la session ajoute. */
-function rejeuSeul(e: Joueur, c: string, sortie: string, out: (l: string) => void): { vert: boolean; dit: string } {
-  const rejeu = rejeuDeCommandeJouee(rejeux(e.worktree), c), j = rejouerRouges(sortie, rejeu, (x) => jouerRejeu(x, e.worktree));
+/** Les rouges d'une commande de test rejoués seuls ; `vert` : il n'en reste aucun ; `dit` : ce que la sortie rendue à la session ajoute.
+ * L1056 (revue r2, M1) : chaque rejeu sous le plafond `memoire` de la commande ; un rejeu tué au plafond laisse la commande rouge, quels que soient les autres. */
+function rejeuSeul(e: Joueur, c: string, sortie: string, out: (l: string) => void, memoire: string | null): { vert: boolean; dit: string } {
+  let auPlafond = false;
+  const rejeu = rejeuDeCommandeJouee(rejeux(e.worktree), c), j = rejouerRouges(sortie, rejeu, (x) => {
+    const r = jouerRejeu(x, e.worktree, memoire);
+    if (r.plafond && !auPlafond) { auPlafond = true; out(`porte du run : ${lignePlafondAtteint(`le rejeu « ${x} »`, memoire!)}`); }
+    return r;
+  });
+  if (auPlafond) return { vert: false, dit: `\nrejeu seul des rouges (L842) : ${lignePlafondAtteint('un rejeu', memoire!)}` };
   if (j.raison) {
     out(`porte du run : rouges non rejoués seuls (L842) — ${j.raison}`);
     return { vert: false, dit: `\nrouges non rejoués seuls (L842) : ${j.raison}` };
@@ -41,12 +47,12 @@ function rejeuSeul(e: Joueur, c: string, sortie: string, out: (l: string) => voi
 
 /** Une commande de la porte ; en échec (pas un délai dépassé), ses rouges sont rejoués seuls d'abord. `ok` : verte, ou rouge de tests sensibles seulement. */
 function jouerCommande(c: string, e: Joueur, out: (l: string) => void, ms: number, workers: number): { ok: boolean; sortie: string; stdout: string } {
-  const memoire = plafondDuRun(e.worktree), { argv: [cmd, ...args], unite } = sousPlafond(memoire, 'porte', ['bash', '-c', c]);
-  const r = spawnSync(cmd, args, { cwd: e.worktree, env: { ...process.env, CADENCE_TEST_WORKERS: String(workers) }, encoding: 'utf8', timeout: ms, maxBuffer: 64 << 20 });
+  const memoire = plafondDuRun(e.worktree);
+  const { r, plafond } = jouerSousPlafond(memoire, c, { cwd: e.worktree, env: { ...process.env, CADENCE_TEST_WORKERS: String(workers) }, encoding: 'utf8', timeout: ms, maxBuffer: 64 << 20 });
   const stdout = r.stdout ?? '', tout = `${stdout}${r.stderr ?? ''}`;
+  if (plafond) { out(`porte du run : ${lignePlafondAtteint(`« ${c} »`, memoire!)}`); return { ok: false, sortie: `$ ${c}\n${lignePlafondAtteint('la commande', memoire!)}\n${tout.slice(-4000)}`, stdout }; } // L1056 : jamais rejouée ; revue r2 : rouge même sortie en 0 (un lanceur qui survit au worker tué)
   if (r.status === 0) return { ok: true, sortie: '', stdout };
-  if (plafondAtteint(unite, r)) { out(`porte du run : ${lignePlafondAtteint(`« ${c} »`, memoire!)}`); return { ok: false, sortie: `$ ${c}\n${lignePlafondAtteint('la commande', memoire!)}\n${tout.slice(-4000)}`, stdout }; } // L1056 : jamais rejouée
-  const seul = r.status === null ? { vert: false, dit: '' } : rejeuSeul(e, c, tout, out);
+  const seul = r.status === null ? { vert: false, dit: '' } : rejeuSeul(e, c, tout, out, memoire);
   return { ok: seul.vert, sortie: `$ ${c}\n${tout.slice(-4000)}${r.error ? `\n${r.error.message}` : ''}${seul.dit}`, stdout };
 }
 

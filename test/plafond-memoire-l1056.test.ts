@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { lireRegeneration, lirePlafondMemoire, PLAFOND_MEMOIRE_DEFAUT } from '../scripts/regeneration.mjs';
+import { lireRegeneration, lirePlafondMemoire, plafondMemoireDefaut } from '../scripts/regeneration.mjs';
 import { ligneRepli, lignePlafondAtteint, ligneSessionTuee, plafondAtteint, plafondDuRun, plafondMemoireDuDepot, plafondMemoireDuFichier, sousPlafond, systemdUtilisateur, VARIABLE_PLAFOND } from '../scripts/plafond-memoire.mjs';
 import { readPorteConfig } from '../src/porte-config.js';
 import { verifyGate } from '../src/verify-gate.js';
@@ -17,16 +17,16 @@ const depot = (yaml?: string) => { const d = tempDir(); if (yaml !== undefined) 
 const sansVariable = { } as Record<string, string | undefined>;
 
 describe('run.memoryMax (L1056) : la clé de cadence.yaml', () => {
-  it('défaut prudent 8G sans la clé ; false l\'écarte ; une taille de systemd ou un pourcentage', () => {
-    expect(PLAFOND_MEMOIRE_DEFAUT).toBe('8G');
-    expect(lirePlafondMemoire(undefined, 'f')).toBe('8G');
-    expect(lirePlafondMemoire({}, 'f')).toBe('8G');
+  it('défaut prudent sans la clé (8G sur une machine de 16 Go ou plus) ; false l\'écarte ; une taille de systemd ou un pourcentage', () => {
+    expect(lirePlafondMemoire(undefined, 'f', 32 * 2 ** 30)).toBe('8G');
+    expect(lirePlafondMemoire({}, 'f', 32 * 2 ** 30)).toBe('8G');
+    expect(lirePlafondMemoire(undefined, 'f')).toBe(plafondMemoireDefaut());
     expect(lirePlafondMemoire({ memoryMax: false }, 'f')).toBeNull();
     for (const v of ['512M', '12G', '1T', '1073741824', '50%', '100%']) expect(lirePlafondMemoire({ memoryMax: v }, 'f'), v).toBe(v);
   });
 
   it('une forme mal formée est refusée en nommant la clé', () => {
-    for (const v of [true, 8, '8 Go', '0', '-1G', '8g', '150%', '']) expect(() => lirePlafondMemoire({ memoryMax: v }, 'cadence.yaml'), String(v)).toThrow('cadence.yaml : run.memoryMax : une taille');
+    for (const v of [true, 0, -1, 1.5, Number.NaN, 2 ** 60, '8 Go', '0', '-1G', '8g', '150%', '']) expect(() => lirePlafondMemoire({ memoryMax: v }, 'cadence.yaml'), String(v)).toThrow('cadence.yaml : run.memoryMax : une taille');
   });
 
   it('la validation de cadence.yaml (run.*) connaît la clé et refuse sa forme mal formée', () => {
@@ -35,7 +35,7 @@ describe('run.memoryMax (L1056) : la clé de cadence.yaml', () => {
   });
 
   it('lue dans le cadence.yaml du dépôt ; CADENCE_MEMORY_MAX la remplace (une taille, ou false)', () => {
-    expect(plafondMemoireDuDepot(depot(), sansVariable)).toBe('8G');
+    expect(plafondMemoireDuDepot(depot(), sansVariable)).toBe(plafondMemoireDefaut());
     expect(plafondMemoireDuDepot(depot('run:\n  memoryMax: 2G\n'), sansVariable)).toBe('2G');
     expect(plafondMemoireDuDepot(depot('run:\n  memoryMax: false\n'), sansVariable)).toBeNull();
     expect(plafondMemoireDuDepot(depot('run:\n  memoryMax: 2G\n'), { [VARIABLE_PLAFOND]: '1G' })).toBe('1G');
@@ -45,7 +45,7 @@ describe('run.memoryMax (L1056) : la clé de cadence.yaml', () => {
   });
 
   it('pendant un run, une clé rendue illisible par la session garde le défaut (le run l\'a validée au lancement)', () => {
-    expect(plafondDuRun(depot('run:\n  memoryMax: oups\n'), sansVariable)).toBe('8G');
+    expect(plafondDuRun(depot('run:\n  memoryMax: oups\n'), sansVariable)).toBe(plafondMemoireDefaut());
   });
 });
 
@@ -59,11 +59,11 @@ describe('systemd de l\'utilisateur (L1056) : appliqué quand il est là, repli 
   it('Linux : un scope plafonné essayé ; systemd-run absent, ou sans bus utilisateur (WSL sans systemd, conteneur), la raison est dite', () => {
     const appels: string[][] = [];
     expect(systemdUtilisateur({ plateforme: 'linux', lancer: (c, a) => { appels.push([c, ...a]); return { status: 0 }; } })).toEqual(OK);
-    expect(appels[0]).toEqual(['systemd-run', '--user', '--scope', '--quiet', '-p', 'MemoryMax=1G', '-p', 'MemorySwapMax=0', 'true']);
+    expect(appels[0]).toEqual(['systemd-run', '--user', '--scope', '--quiet', '-p', 'MemoryMax=1G', '-p', 'MemorySwapMax=0', '-p', 'OOMPolicy=stop', 'true']);
     const absent = Object.assign(new Error('spawnSync systemd-run ENOENT'), { code: 'ENOENT' });
     expect(systemdUtilisateur({ plateforme: 'linux', lancer: () => ({ status: null, error: absent }) })).toEqual({ ok: false, raison: 'systemd-run introuvable' });
     expect(systemdUtilisateur({ plateforme: 'linux', lancer: () => ({ status: 1, stderr: 'Failed to connect to user scope bus via local transport\nautre' }) }))
-      .toEqual({ ok: false, raison: 'systemd de l\'utilisateur indisponible (Failed to connect to user scope bus via local transport)' });
+      .toEqual({ ok: false, raison: 'systemd de l\'utilisateur indisponible pour MemoryMax=1G MemorySwapMax=0 OOMPolicy=stop (Failed to connect to user scope bus via local transport)' });
   });
 
   it('la commande sous le plafond : systemd-run devant, MemoryMax, sans swap ; la porte s\'arrête entière (stop), la session continue (continue)', () => {
@@ -93,15 +93,17 @@ describe('plafond atteint (L1056) : la porte le dit', () => {
     expect(plafondAtteint('u.scope', { status: 137, signal: null }, lire('oom-kill'))).toBe(true);
     expect(plafondAtteint('u.scope', { status: 1, signal: null }, lire('success'))).toBe(false);
     expect(plafondAtteint('u.scope', { status: 1, signal: null }, lire('exit-code'))).toBe(false);
-    expect(plafondAtteint('u.scope', { status: 0, signal: null }, lire('oom-kill'))).toBe(false);
+    expect(plafondAtteint('u.scope', { status: 0, signal: null }, lire('oom-kill'))).toBe(true); // revue r2 : un lanceur qui survit au worker tué sort en 0
+    expect(plafondAtteint('u.scope', { status: 0, signal: null }, lire('success'))).toBe(false);
     expect(plafondAtteint(undefined, { status: 137, signal: null }, lire('oom-kill'))).toBe(false);
-    expect(lus).toEqual(['u.scope', 'u.scope', 'u.scope']);
+    expect(lus).toEqual(['u.scope', 'u.scope', 'u.scope', 'u.scope', 'u.scope']);
   });
 
   it('systemctl illisible : une fin par SIGKILL (signal ou code 137) compte comme le plafond', () => {
     expect(plafondAtteint('u.scope', { status: null, signal: 'SIGKILL' }, () => null)).toBe(true);
     expect(plafondAtteint('u.scope', { status: 137, signal: null }, () => null)).toBe(true);
     expect(plafondAtteint('u.scope', { status: 1, signal: null }, () => null)).toBe(false);
+    expect(plafondAtteint('u.scope', { status: 0, signal: null }, () => null)).toBe(false);
   });
 
   it('les lignes disent « plafond mémoire atteint », le plafond, et que la machine reste debout', () => {

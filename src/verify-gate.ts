@@ -19,7 +19,7 @@ import { reportCiParity } from './porte/ci-parity.js';
 import { tryRemote } from './verify-gate-remote.js';
 import { GATE_TIMEOUT_MS, type Ran } from './remote-gate.js';
 import { ignorerPerime, lignesPerime, remettreANiveau } from '../scripts/environnement-porte.mjs';
-import { lignePlafondAtteint, ligneRepli, plafondAtteint, sousPlafond } from '../scripts/plafond-memoire.mjs'; // L1056 : run.memoryMax, chaque commande dans un scope systemd plafonné
+import { lignePlafondAtteint, ligneRepli, plafondAtteint, sousPlafond, type Sonde } from '../scripts/plafond-memoire.mjs'; // L1056 : run.memoryMax, chaque commande dans un scope systemd plafonné
 import { lireEtapes } from '../scripts/etapes-porte.mjs'; // L786 (revue r1, M1) : mêmes étapes que la porte de cadence run
 
 /** Lignes de la fin de la sortie montrées quand aucun test n'est identifiable dans une sortie rouge. */
@@ -56,12 +56,13 @@ function killGroup(pgid: number): void {
 }
 
 /** L1056 : le plafond mémoire des commandes (`run.memoryMax`, null : aucun) et où dire qu'une commande l'a atteint. */
-interface Memoire { max: string | null; out: (line: string) => void }
+interface Memoire { max: string | null; out: (line: string) => void; sonde?: Sonde }
 
-/** La sortie d'une commande tuée au plafond mémoire (L1056) : la ligne qui le dit est aussi écrite, la porte le dit même sans test nommé. */
-function auPlafond(cmd: string, output: string, mem: Memoire): string {
+/** Ce que rend une commande tuée au plafond mémoire (L1056) : la ligne qui le dit est aussi écrite, la porte le dit même sans test nommé ; revue r2 :
+ * jamais un code 0 (un lanceur qui survit à son worker tué peut sortir en 0 avant que systemd n'arrête le scope). */
+function auPlafond(cmd: string, output: string, code: number | null, mem: Memoire): Ran & { plafond: true } {
   mem.out(`verify --gate : ${lignePlafondAtteint(`« ${cmd} »`, mem.max ?? '')}`);
-  return `${output}\n${lignePlafondAtteint('la commande', mem.max ?? '')}`;
+  return { code: code || 137, output: `${output}\n${lignePlafondAtteint('la commande', mem.max ?? '')}`, plafond: true };
 }
 
 /**
@@ -69,9 +70,9 @@ function auPlafond(cmd: string, output: string, mem: Memoire): string {
  * `group` reçoit le groupe en cours : le nettoyage d'un signal reçu par cadence le tue avant de retirer le worktree.
  * L1056 : sous le plafond `mem.max`, la commande joue dans un scope systemd (systemd-run, MemoryMax, sans swap) ; tuée au plafond, la sortie le dit.
  */
-function sh(cmd: string, cwd: string, o: { timeoutMs: number; group: { pgid?: number }; env: Record<string, string | undefined>; mem: Memoire }): Promise<Ran> {
+function sh(cmd: string, cwd: string, o: { timeoutMs: number; group: { pgid?: number }; env: Record<string, string | undefined>; mem: Memoire }): Promise<Ran & { plafond?: true }> {
   const { timeoutMs, group, env, mem } = o;
-  const { argv: [bin, ...args], unite } = sousPlafond(mem.max, 'porte', ['sh', '-c', cmd]);
+  const { argv: [bin, ...args], unite } = sousPlafond(mem.max, 'porte', ['sh', '-c', cmd], { sonde: mem.sonde });
   return new Promise((resolve) => {
     const child = spawn(bin, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
     const pgid = child.pid;
@@ -91,7 +92,7 @@ function sh(cmd: string, cwd: string, o: { timeoutMs: number; group: { pgid?: nu
       clearTimeout(timer);
       killGroup(pgid); // ce que la commande a laissé en arrière-plan ne survit pas à elle
       group.pgid = undefined;
-      if (!timedOut && plafondAtteint(unite, { status: code, signal })) output = auPlafond(cmd, output, mem);
+      if (!timedOut && plafondAtteint(unite, { status: code, signal })) return resolve(auPlafond(cmd, output, code, mem));
       resolve({ code: timedOut ? 124 : (code ?? 1), output: timedOut ? `${output}\ndélai dépassé (${Math.round(timeoutMs / 60_000)} min)` : output });
     });
   });
@@ -115,6 +116,8 @@ export interface GateCtx {
   cores?: number;
   /** L1056 : plafond mémoire de chaque commande locale (`run.memoryMax`, lu par la commande verify) ; absent ou null : aucun. */
   memoryMax?: string | null;
+  /** L1056 (revue r2) : la sonde du systemd de l'utilisateur, pour les tests (défaut : essayée avec les options exactes du lancement). */
+  memoryProbe?: Sonde;
   /** Charge de la machine, load average à 1 min (défaut : celle du système) ; sert au calcul de CADENCE_TEST_WORKERS d'une porte locale (L812). */
   load?: number;
 }
@@ -224,11 +227,11 @@ function localGate(ctx: GateCtx, base: Record<string, string | undefined>, short
   const ready = (cwd: string, from?: string): boolean => {
     if (stale(cwd, short, env, ctx.out, from)) return false;
     ctx.out(ligneWorkers(`verify --gate ${short}`, workers, timeoutMs));
-    const repli = ligneRepli(`verify --gate ${short}`, ctx.memoryMax ?? null); // L1056 : sans systemd utilisateur, dit une fois
+    const repli = ligneRepli(`verify --gate ${short}`, ctx.memoryMax ?? null, { sonde: ctx.memoryProbe }); // L1056 : sans systemd utilisateur, dit une fois
     if (repli) ctx.out(repli);
     return true;
   };
-  return { env, timeoutMs, ready, mem: { max: ctx.memoryMax ?? null, out: ctx.out } };
+  return { env, timeoutMs, ready, mem: { max: ctx.memoryMax ?? null, out: ctx.out, sonde: ctx.memoryProbe } };
 }
 
 async function playGate(ctx: GateCtx): Promise<number> {
@@ -325,9 +328,35 @@ async function playGate(ctx: GateCtx): Promise<number> {
  */
 type Step = { name: string; cmd: string; gate: GateTest };
 
-async function runSteps(steps: Step[], exec: (cmd: string) => Promise<Ran>, out: (line: string) => void, config: PorteConfig, short: string): Promise<{ code: number; summary: string }> {
+/** L1056 (revue r2, M2) : ce que la ligne d'une étape rouge ajoute quand une de ses commandes a été tuée au plafond mémoire. */
+const ditPlafond = (plafond: boolean): string => (plafond ? ' — plafond mémoire atteint (L1056), rien n\'est rejoué ni excusé' : '');
+
+/** L1056 (revue r2, M2) : les commandes d'une étape (parties, rejeux) par `run`, en retenant si l'une a été tuée au plafond mémoire (`atteint`). */
+function suiviPlafond(run: (cmd: string) => Promise<Ran & { plafond?: true }>): { exec: (cmd: string) => Promise<Ran>; atteint: () => boolean } {
+  let atteint = false;
+  const exec = async (cmd: string): Promise<Ran> => {
+    const p = await run(cmd);
+    if (p.plafond) atteint = true;
+    return p;
+  };
+  return { exec, atteint: () => atteint };
+}
+
+/**
+ * `porte.testReplay` comme la porte d'une vague (L354, L387) : un rouge nommé est rejoué seul avant d'être compté ; vert au rejeu, il est instable sous charge.
+ * Un échec que la sortie ne rattache à aucun test, ou un fichier qui ne se charge pas, n'est jamais rejoué.
+ * Porte en parties (L512) : une partie rouge sans test nommé, ou à échec sans nom, bloque tout rejeu (`gateUnnamed`) : l'instable d'une autre partie n'excuse jamais la porte.
+ * L1056 (revue r2, M2) : une étape dont une commande a été tuée au plafond mémoire (`plafond`) n'est jamais rejouée : elle reste rouge.
+ */
+function replayableStep(step: Step, config: PorteConfig, r: Awaited<ReturnType<typeof runGate>>, failed: { names: string[]; unloaded: string[] }, plafond: boolean): boolean {
+  return !plafond && step.name === 'tests' && gateReplayable(step.gate, config.testReplay) && failed.names.length > 0 && failed.unloaded.length === 0 && !gateUnnamed(r);
+}
+
+async function runSteps(steps: Step[], run: (cmd: string) => Promise<Ran & { plafond?: true }>, out: (line: string) => void, config: PorteConfig, short: string): Promise<{ code: number; summary: string }> {
   let red = 0;
   for (const step of steps) {
+    // L1056 (revue r2, M2) : une commande tuée au plafond mémoire sort rouge (`sh`, jamais 0) et l'étape n'est alors jamais rejouée ni excusée ; un rejeu tué au plafond reste rouge
+    const { exec, atteint } = suiviPlafond(run);
     const r = await runGate(exec, step.gate);
     if (r.code === 0) {
       out(`✓ ${step.name} (${step.cmd})`);
@@ -336,10 +365,7 @@ async function runSteps(steps: Step[], exec: (cmd: string) => Promise<Ran>, out:
     const tests = step.name === 'tests';
     const names = tests ? failedTests(r.output) : [];
     const unloaded = tests ? unloadedSuites(r.output) : [];
-    // `porte.testReplay` comme la porte d'une vague (L354, L387) : un rouge nommé est rejoué seul avant d'être compté ; vert au rejeu, il est instable sous charge.
-    // Un échec que la sortie ne rattache à aucun test, ou un fichier qui ne se charge pas, n'est jamais rejoué.
-    // Porte en parties (L512) : une partie rouge sans test nommé, ou à échec sans nom, bloque tout rejeu (`gateUnnamed`) : l'instable d'une autre partie n'excuse jamais la porte.
-    const replayable = tests && gateReplayable(step.gate, config.testReplay) && names.length > 0 && unloaded.length === 0 && !gateUnnamed(r);
+    const plafond = atteint(), replayable = replayableStep(step, config, r, { names, unloaded }, plafond);
     const replays: number[] = [];
     const { red: still, unstable } = replayable
       ? await replayGate(async (c) => {
@@ -354,7 +380,7 @@ async function runSteps(steps: Step[], exec: (cmd: string) => Promise<Ran>, out:
       continue;
     }
     red++;
-    out(`✗ ${step.name} (${step.cmd}) — code ${r.code}`);
+    out(`✗ ${step.name} (${step.cmd}) — code ${r.code}${ditPlafond(plafond)}`);
     if (r.parts) out(`  parties rouges : ${r.parts.filter((p) => p.code !== 0).map((p) => `${p.part.dir} (code ${p.code})`).join(', ')}`);
     for (const n of still) out(`  - ${n}`);
     for (const n of unloaded) out(`  - ${n} (ne se charge pas)`);

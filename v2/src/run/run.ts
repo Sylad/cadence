@@ -26,7 +26,7 @@ import { avecRefusCadence, commandesNommees, interditsDuRun, leverPourCadence } 
 import { jouerPorte, ligneTestsTouches, quelleSuite } from './porte-run.js'; // L786, L838 : la porte jouée, son verdict et sa mesure
 import { clePorte as cleLue, lireEtapes, REFUS_DEUX_CLES } from '../../../scripts/etapes-porte.mjs'; // L786 (revue r1, M1) : mêmes étapes que verify --gate ; L855 : porte: ou orchestrate:
 import { etapeAnalyse } from '../../../scripts/analyse.mjs'; // L801 : l'étape analyse de la porte, cliquet par outil
-import { avecMesure, lignesRepli, lignesSensibles, plafondMemoireDuDepot, sessionPlafonnee, type Sensible } from './rejeu.js'; // L842 : rouges rejoués seuls avant correction, commits des corrections ; L1056 : run.memoryMax
+import { avecMesure, lignesRepli, lignesSensibles, plafondDuRun, plafondMemoireDuDepot, sessionPlafonnee, type Sensible, type Sonde } from './rejeu.js'; // L842 : rouges rejoués seuls avant correction, commits des corrections ; L1056 : run.memoryMax
 import { etapeTests, lirePorteRapide as lireTestsTouches, type PorteRapide } from '../../../scripts/porte-rapide.mjs'; // L838 : run.fastGate, les tests touchés seulement
 import { consigneNouveautes, entreesQuiCitent, ligneNouveautes, lotVisible } from '../../../scripts/nouveautes-du-run.mjs'; // L794 : entrée Nouveautés d'un lot visible
 import { appliquerAttente, sousTachesDesCommits, sousTachesDuRun, type EtatAttente } from '../../../scripts/attente-fin-run.mjs'; // L982 : sous_taches et attente_restee de l'état
@@ -79,7 +79,7 @@ export interface Etat extends EtatRapport, AvecGroupe, EtatAttente, EtatApi { id
   clos?: { date: string; cible: string; tete: string; integre?: boolean; archives?: string[]; restes?: string[]; force?: true } }
 /** `maintenant` et `attendre` : l'horloge et l'attente du quota (D-15), simulées par les tests ; `attendre: null` rend la main sans attendre la remise à zéro
  * (L1050 : la reprise après une erreur d'API passagère se fait alors sans attente). */
-interface Opts { exec?: Executeur; out: (l: string) => void; sansPorte?: boolean; raf?: string; maintenant?: () => Date; attendre?: ((ms: number) => void) | null }
+interface Opts { exec?: Executeur; out: (l: string) => void; sansPorte?: boolean; raf?: string; maintenant?: () => Date; attendre?: ((ms: number) => void) | null; sondeMemoire?: Sonde } // sondeMemoire : la sonde du plafond mémoire (L1056), pour les tests
 
 const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const essaiGit = (cwd: string, ...a: string[]) => spawnSync('git', a, { cwd, encoding: 'utf8' }), dossierRuns = (repo: string) => join(dirname(repo), '.cadence-run');
@@ -179,7 +179,7 @@ const LIEN_HOTE = /^CLAUDE_(PID|SSH_\w+|CODE_(CHILD_SESSION|MESSAGING_\w+|SDK_HA
 /** `sujet` : une session qui ne fait pas le travail demandé (L723 : la résolution d'un conflit) ; ses messages ne remplacent pas le rapport du travail. */
 function session(e: Etat, prompt: string, o: Opts, neuve = false, sujet?: string): boolean {
   if (!neuve) retirerRegenerations(e.worktree, e.id, e.base); // L781 (revue r1, M2) : la session ne travaille jamais par-dessus la régénération (rien pendant un rebase en cours)
-  const plafonnee = sessionPlafonnee(e.worktree, !o.exec), exec = o.exec ?? creerExecuteur(plafonnee.argv, 4 * 3600_000); // L1056 : dans un scope systemd plafonné (run.memoryMax)
+  const plafonnee = sessionPlafonnee(e.worktree, { sonde: o.sondeMemoire }), exec = o.exec ?? creerExecuteur('claude', 4 * 3600_000); // L1056 : dans un scope systemd plafonné (run.memoryMax), la commande passée à l'exécuteur à chaque appel (revue r2 : vue par les tests du run)
   // L699 : le modèle est celui du lancement, gardé dans l'état (une reprise par --reponse ne le change pas) ; un état d'avant L699 n'en a pas : opus.
   // porte.prodAccess (comme les vagues de la v1) : sans lui, ni kubectl, ni helm, ni KUBECONFIG ; avec lui, la session joue le banc du projet ; L808 (revue r1) : jamais la garde de lecture d'un bras de banc (CADENCE_LECTURE_BORNEE, _ZONES), un run lit ses pièces hors du worktree
   const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !LIEN_HOTE.test(k) && !/^CADENCE_(RUN_JOURNAL|RUN_ID|LECTURE_BORNEE|LECTURE_ZONES)$/.test(k))), CADENCE_CLONE: e.worktree, CADENCE_PIECES: JSON.stringify(e.pieces), CADENCE_BANC_RACINE: dossierRuns(e.repo), ...(e.acces_cluster ? {} : { KUBECONFIG: '/dev/null' }), NODEVICE_SELECT: '1' }; // L1021 : comme environnementNeutre du banc (../bench/bras.ts), une capture Playwright n'attend plus l'affichage
@@ -192,7 +192,7 @@ function session(e: Etat, prompt: string, o: Opts, neuve = false, sujet?: string
   const reglages = avecRefusCadence(socle, HOOKS, { specCheck: e.spec_check }); // L840, L792 (revue r1, M1) : tout cadence ou raf hors analyse bornée et spec check|qa refusé par hook
   // L705 : coupes du socle (../socle.ts) ; L842 : ce que commite une session de correction s'ajoute à sa correction (avecMesure)
   const brut = avecMesure(e.corrections, e.worktree, sujet === SUJET_CORRECTION,
-    () => exec(['-p', prompt, ...(neuve ? ['--session-id', e.session] : e.session ? ['--resume', e.session] : []), ...argsClaude(bras, e.worktree, interdits, reglages)], { cwd: e.worktree, env }));
+    () => exec(['-p', prompt, ...(neuve ? ['--session-id', e.session] : e.session ? ['--resume', e.session] : []), ...argsClaude(bras, e.worktree, interdits, reglages)], { cwd: e.worktree, env, commande: plafonnee.argv }));
   const id = ajouterSession(claudeVide(), brut.stdout).modeles.join(', '); // L756 (issue #61) : l'id exact de la session, pas l'alias passé à --model
   if (id) e.passes.at(-1)!.id_modele = id;
   const r = lire(brut), cause = causeSession(brut); plafonnee.apres(brut.code, o.out); if (cause) o.out(cause); // L1056 : une session tuée dans son scope plafonné le dit ; L711 : une session arrêtée par un signal le dit dans le journal, avant la suite habituelle
@@ -474,7 +474,7 @@ export const nouvelIdRun = (pid = process.pid, quand = new Date()) => `${quand.t
 export const ID_RUN = /^\d{14}-\d+$/;
 /** `modeleRaison` : d'où vient `modele` (--modele, CADENCE_RUN_MODELE) ; sans `modele`, opus « par défaut ». `id` : celui que le lanceur --fond a choisi. */
 export function executerRun(a: { id?: string; repo: string; demande: string; pieces?: string[]; taille?: string; complet?: boolean; lot?: string; registre?: string; modele?: string; modeleRaison?: string; exec?: Executeur;
-  out: (l: string) => void; sansPorte?: boolean; raf?: string; maintenant?: () => Date; attendre?: ((ms: number) => void) | null; journal?: string }): Etat {
+  out: (l: string) => void; sansPorte?: boolean; raf?: string; maintenant?: () => Date; attendre?: ((ms: number) => void) | null; journal?: string; sondeMemoire?: Sonde }): Etat {
   const choisi = modeleRun(a.modele); // avant le worktree : un modèle inconnu ne crée rien, une entrée --registre absente non plus
   const repo = git(a.repo, 'rev-parse', '--show-toplevel'), cible = git(repo, 'rev-parse', '--abbrev-ref', 'HEAD');
   referencesDuDepot(repo); const pieces = piecesDuRun(repo, a.pieces); // L760 : references: mal formée refusée avant le worktree, comme un modèle inconnu ; L1042 : une pièce illisible aussi, les autres en chemins absolus de l'arbre principal (ce que la session lit), dossier et glob développés en leurs fichiers (le hook ne compte qu'un chemin exact)
@@ -504,7 +504,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   sauver(e);
   verrouiller(e);
   a.out(`cadence run ${id} : session ${modeleDit(modele, depart.raison)} en mode ${aig.mode} (${aig.raison}) dans ${worktree}${aig.migration ? ` ; cadence.yaml : ${aig.migration}` : ''}`);
-  [...sousTaches.lignes, ...lignesRepli(`cadence run ${id}`, memoire)].forEach((l) => a.out(l)); // L1056 : sans systemd utilisateur (macOS), le plafond non appliqué, dit une fois
+  [...sousTaches.lignes, ...lignesRepli(`cadence run ${id}`, memoire, { sonde: a.sondeMemoire, quoi: ['session', 'porte'] })].forEach((l) => a.out(l)); // L1056 : sans systemd utilisateur (macOS), le plafond non appliqué, dit une fois
   if (sales.length) a.out(`cadence run ${id} : l'arbre principal a des modifications non commitées (hors plan en attente) : ${nommerFichiers(sales)} — le run part de `
     + `${e.base.slice(0, 7)} sans elles ; les commiter sur ${cible} pendant le run est refusé pour un fichier que le run touche (L796), et un fichier que le run change aussi fera échouer l'intégration`);
   const nouveautes = a.lot && visible ? consigneNouveautes(a.lot, { maintenant: (a.maintenant ?? (() => new Date()))(), regenere: aRegenerer(worktree) }) : '';
@@ -513,7 +513,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   const brut = readFileSync(aig.bras.brief, 'utf8');
   const brief = avecPiecesALire(briefEnvoye(brut, a.registre, { specCheck: nommees.nommeSpec, analyse: nommees.analyse }).replaceAll('{{DEMANDE}}', demande).replaceAll('{{CLONE}}', worktree)
     .replaceAll('{{QUESTION}}', `${worktree}.question.md`).replaceAll('{{BASE}}', e.base).replaceAll('{{TAILLE}}', e.taille), e.pieces); // L1015 : les pièces que le hook exige, nommées dans le brief
-  const o = { exec: a.exec, out: a.out, sansPorte: a.sansPorte, raf: a.raf, maintenant: a.maintenant, attendre: a.attendre };
+  const o = { exec: a.exec, out: a.out, sansPorte: a.sansPorte, raf: a.raf, maintenant: a.maintenant, attendre: a.attendre, sondeMemoire: a.sondeMemoire };
   try { return attendreQuota(tenu(e, o, () => (session(e, brief, o, true) ? suite(e, o) : fin(e, o))), o); } finally { rendreVerrou(fichierVerrou(e.fichier)); }
 }
 
@@ -531,7 +531,7 @@ export function repondreRun(id: string, repo: string, reponse: string, o: Opts):
     // L724 : la réponse du lead à une porte rouge est une correction ; L971 : de même au plafond de coût, sans escalade
     const rouge = rougeARepondre(e);
     if (rouge !== undefined) ouvrirCorrection(e, rouge, o.out, true);
-    e.etat = 'en-cours'; delete e.quota; sauver(e); // L709 : un run interrompu reprend la même session (son id est dans l'état dès le lancement), même worktree
+    e.etat = 'en-cours'; delete e.quota; sauver(e); lignesRepli(`cadence run ${id}`, plafondDuRun(e.worktree), { sonde: o.sondeMemoire, quoi: ['session', 'porte'] }).forEach((l) => o.out(l)); // L709 : un run interrompu reprend la même session (son id est dans l'état dès le lancement), même worktree ; L1056 (revue r2) : la session reprise sans plafond le dit, comme au lancement
     return attendreQuota(tenu(e, o, () => (session(e, `${coupe}Réponse de Sylvain : ${reponse}`, o, false, sujetEnCours(e)) ? suite(e, o) : fin(e, o))), o);
   } finally { rendreVerrou(fichierVerrou(f)); }
 }

@@ -6194,6 +6194,7 @@ lots:
     estimate: 0.5
     created: 2026-12-03
     started: 2026-12-04
+    review: { date: 2026-12-04, verdict: "non conforme — Claude (Opus) 1 majeur + 3 mineurs, Codex 4 majeurs + 2 mineurs ; retenus : rejeu hors plafond, porte verte après OOM, session non testée, sonde sans OOMPolicy (systemd < 253), défaut 8G relatif à la RAM, + 3 mineurs ; pièce tmp/lead/essai-codex/cad-L1056/corrections-L1056-r2.md ; 2e passe après L1055 (même fichier run.ts)", commit: 8ab39a9116e18e17059f3ba7a67b551631de6aa4 }
   - id: L1057
     title: "Run « environnement-perime » détecté avant de dépenser (retour du compte pro 03-12 : ~25 $ perdus sur map-ui L199 par un environnement périmé dans le run) — vérifier dépendances et environnement au lancement, refuser tôt avec le geste. Mesure : 0 run rendu environnement-perime après plus de 1 $"
     status: todo

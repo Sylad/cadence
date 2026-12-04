@@ -6326,9 +6326,10 @@ lots:
     finished: 2026-12-04
   - id: L1069
     title: "Passe qualité de décembre 2026 (D-31 du registre parent) : lancer cadence analyse, prendre les 2 ou 3 fichiers qui portent le plus de messages (complexité, doublons, code mort, longueur, bonnes pratiques), les nettoyer sans changer le comportement (tests verts avant et après), puis abaisser la base du cliquet (cadence analyse --ecrire) pour figer le gain. Mesure : le total du projet dans qualite/releve.csv baisse en S50 par rapport à S49, aucune règle ne remonte"
-    status: todo
+    status: doing
     estimate: 0.5
     created: 2026-12-04
+    started: 2026-12-04
   - id: L1070
     title: "cadence analyse : le formatage devient une règle du cliquet (D-31 du registre parent, 04-12) — détecter le formateur du projet par technologie (Prettier pour JS/TS, ruff format pour Python, google-java-format/spotless pour Java ; aucun s'il n'y en a pas, et le dire) et compter les fichiers non formatés comme une clé du cliquet ; générique, rien de propre à notre dossier. Mesure : un fichier mal formaté ajouté par un lot fait rougir la porte"
     status: doing

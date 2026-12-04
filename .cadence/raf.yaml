@@ -6037,13 +6037,15 @@ lots:
     finished: 2026-12-03
   - id: L1035
     title: L1029 — d. Traces des vagues dans les noms (docs/etudes/nettoyage-L1029.md §3)
-    status: doing
+    status: done
     estimate: 0.5
     after: [ L1032 ]
     created: 2026-12-03
     notes:
       - { date: 2026-12-04, text: "04-12 (D-56, Sylvain : « nettoie tout ça, code propre et clair pour qu'un nouveau venu ne soit pas perdu ») : inclure les mentions des vagues encore dans l'aide et les messages (ex. raf --help : « étape spec d'orchestrate », « étape UX d'orchestrate » sur raf screen/visible/spec), les noms et commentaires qui renvoient à orchestrate ; critère : un lecteur neuf ne croise plus le mot orchestrate hors CHANGELOG, études et la commande-panneau que L1040 retire" }
     started: 2026-12-04
+    review: { date: 2026-12-04, verdict: "conforme (Claude Opus) : 4 surfaces observables intactes, tsc 0, 481 tests des fichiers touchés verts, 697 cas avant et après ; mesure 52 → 0 tests orchestrate, 201 → 39 lignes. Mineurs : src/plan-commit.ts:6,10 mot « vague » écrit deux fois (OLD_FIELD et OLD_FIELD_GROUP) ; 14 fiches closes de docs/specs citent d'anciens chemins test/orchestrate-* (préexistant)", commit: 598f558bd251593ddfa915feab32a6bb7c50083d }
+    finished: 2026-12-04
   - id: L1036
     title: "L1029 — e. Commentaires : garder le pourquoi, retirer le récit (src/ puis v2/src + scripts/) (docs/etudes/nettoyage-L1029.md §3)"
     status: todo

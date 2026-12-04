@@ -6066,10 +6066,11 @@ lots:
     finished: 2026-12-04
   - id: L1038
     title: L1029 — g. cadence run sans le banc (docs/etudes/nettoyage-L1029.md §3)
-    status: todo
+    status: doing
     estimate: 0.5
     after: [ L1032 ]
     created: 2026-12-03
+    started: 2026-12-04
   - id: L1039
     title: L1029 — h. Longueur des lignes sous cliquet (docs/etudes/nettoyage-L1029.md §3)
     status: todo

@@ -6188,6 +6188,7 @@ lots:
     estimate: 0.25
     created: 2026-12-03
     started: 2026-12-04
+    review: { date: 2026-12-04, verdict: "non conforme r1 : Codex 2 majeurs (reprise notée avant la relance → fausse récidive ; 429 repris), 3 mineurs retenus (fenêtre de récidive, 1/2 affiché, heures de la ligne de fin) ; 2e passe après L1056 r2 (run.ts commun)", commit: 4f6019bf46f25624abc3357c9c64d73c93848906 }
   - id: L1056
     title: "Plafond mémoire configurable des runs et des portes (retour du compte pro 03-12 : un mutant du test de mutation de canopy-charts a pris 12 Go et fait tomber le PC, OOM WSL 24 Go ; leur parade systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0, timeout par mutant). Mesure : 0 chute de machine par un run ou une porte"
     status: doing

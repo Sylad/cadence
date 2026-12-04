@@ -715,3 +715,27 @@ code, qu'un lot `config: true` ne peut pas changer. Le prix : `npx eslint` à la
 
 Tests : `test/qualite-longueur-l1039.test.ts` (la règle sous la vraie config : 236 colonnes avec `'-'` signalées, longues
 chaînes, gabarits, regex et commentaires tolérés, 332 → 372 colonnes rouge au cliquet).
+
+## 13. Fait par L1065
+
+Le 04-12, depuis `79e7b3d4`. Demande D-56, suite de §12 : raccourcir les lignes de code de `src/` que `cadence/max-len`
+compte au-delà de 160 colonnes, sans changer le comportement. Les 795 lignes de §11 comptaient aussi les messages et
+l'aide : la règle de L1039 n'en retient que le code autour des littéraux, soit 245 lignes. Seules des coupures de lignes
+et quelques extractions nommées sont faites (constantes, petites fonctions, types), sans logique réécrite ni texte
+changé. Il y a un commit par groupe de dossiers, avec les tests des fichiers touchés.
+
+| Mesure | Avant | Après |
+|---|---|---|
+| lignes de `src/` au-delà de 160 colonnes de code | 245 (87 fichiers) | 17 (1 fichier) |
+| colonnes de trop (`cadence/max-len` de `src/`) | 9 004 | 281 |
+| `src/perf/perf.ts` : lignes de code / `computePerf` | 757 / 240 | 757 / 232 |
+| `src/plan/plan.ts` : lignes de code | 717 | 716 |
+
+**Le reste : `src/perf/perf.ts`.** Le fichier dépasse `max-lines` (757 lignes de code, figées) : une coupure y ajoute
+une ligne, et le cliquet la refuse. `perLot` (la part « null si vide, sinon n / taille ») et les fonctions sorties de
+`computePerf` ont rendu assez de lignes pour 10 des 27 lignes longues. Les 17 autres (281 colonnes, dont l'import
+de `corrections.js`, +43) demandent de sortir une partie du fichier dans un module neuf (`qualite.mjs --migrer`) :
+c'est un découpage, pas une coupure de lignes. Il reste à faire dans un sous-lot de L1065.
+
+**Au passage**, la base fige quatre gains : `perf.ts` `max-lines-per-function|total` 240 → 232, `plan.ts`
+`max-lines|total` 717 → 716, et `analyse.ts` `complexity|total` 37 → 36, `sonarjs/cognitive-complexity|total` 39 → 38.

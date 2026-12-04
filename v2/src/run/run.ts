@@ -468,7 +468,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   out: (l: string) => void; sansPorte?: boolean; raf?: string; maintenant?: () => Date; attendre?: ((ms: number) => void) | null; journal?: string; sondeMemoire?: Sonde }): Etat {
   const choisi = modeleRun(a.modele); // avant le worktree : un modèle inconnu ne crée rien, une entrée --registre absente non plus
   const repo = git(a.repo, 'rev-parse', '--show-toplevel'), cible = git(repo, 'rev-parse', '--abbrev-ref', 'HEAD');
-  referencesDuDepot(repo); const pieces = piecesDuRun(repo, a.pieces); // references: mal formée refusée avant le worktree, comme un modèle inconnu, une pièce illisible aussi ; les autres en chemins absolus de l'arbre principal (ce que la session lit), dossier et glob développés en leurs fichiers (le hook ne compte qu'un chemin exact)
+  referencesDuDepot(repo); const pieces = piecesDuRun(repo, a.pieces); aiguiller(a.demande, repo, pieces); // references: mal formée refusée avant le worktree, comme un modèle inconnu, une pièce ou une référence illisible, au-delà de la borne aussi (L1068) ; les autres en chemins absolus de l'arbre principal (ce que la session lit), dossier et glob développés en leurs fichiers (le hook ne compte qu'un chemin exact)
   if (a.registre && a.registre !== 'humaine') entreeCommitee(repo, a.registre);
   const id = a.id ?? nouvelIdRun();
   if (!ID_RUN.test(id)) throw new Error(`cadence run : id de run mal formé : ${id}`);

@@ -1,13 +1,13 @@
 // Aiguillage de cadence run : le brief complet ne gagne au banc que quand la demande a des références à lire
 // (normes, captures) ; sans elles, Claude seul fait aussi bien plus vite (banc court).
 // La règle est mécanique : une pièce donnée, ou un mot de `references.run` de cadence.yaml dans la demande (lue par scripts/references.mjs, comme cadence ref).
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parse } from 'yaml';
 import type { DefBras } from '../session/claude.js';
 import { lireReferences } from '../../../scripts/references.mjs';
-import { fichiersDePiece, piecesALire } from '../../../scripts/pieces-run.mjs';
+import { piecesALire, referencesALire } from '../../../scripts/pieces-run.mjs';
 
 const BRIEFS = join(import.meta.dirname, '..', '..', 'briefs');
 export const BRAS_COMPLET: DefBras = { nom: 'sequence-v2d', modele: 'opus', brief: join(BRIEFS, 'bras-sequence-v2d.md'), settings: join(BRIEFS, 'settings-sequence-v2.json') };
@@ -41,16 +41,14 @@ export const avecPiecesALire = (brief: string, pieces: string[]): string =>
 /** `pieces` : relatives au dépôt. Rend les pièces à lire (données d'abord, puis documents des références trouvées, existants). */
 export function aiguiller(demande: string, repo: string, pieces: string[], forcer = false): Aiguillage {
   const refs = referencesDuDepot(repo);
-  const texte = plat(demande), trouves: string[] = [], docs = [...pieces];
+  const texte = plat(demande), vus: { mot: string; docs: string[] }[] = [];
   for (const r of refs.run) {
     const mot = r.mots.find((m) => contient(texte, m));
-    if (!mot) continue;
-    // L1067 : un document dossier devient ses fichiers (chemins absolus), comme une --piece ; vide ou illisible, il compte comme absent
-    const ici = r.docs.filter((x) => existsSync(chemin(repo, x)))
-      .flatMap((x) => (statSync(chemin(repo, x)).isDirectory() ? fichiersDePiece(chemin(repo, x)).fichiers ?? [] : [x]));
-    trouves.push(`${mot} → ${ici.join(', ') || 'aucun document présent'}`);
-    for (const x of ici) if (!docs.includes(x)) docs.push(x);
+    if (mot) vus.push({ mot, docs: r.docs });
   }
+  // L1067, L1068 : un document dossier devient ses fichiers (chemins absolus), comme une --piece, sous la même borne ; vide, il compte comme absent ; illisible, refusé
+  const { parDoc, tous: docs } = referencesALire(pieces, vus.flatMap((v) => v.docs), (x) => chemin(repo, x));
+  const trouves = vus.map((v) => `${v.mot} → ${v.docs.flatMap((x) => parDoc.get(x) ?? []).join(', ') || 'aucun document présent'}`);
   const complet = forcer || pieces.length > 0 || trouves.length > 0;
   const raison = [forcer ? '--complet' : '', pieces.length ? `pièces données : ${pieces.join(', ')}` : '', ...trouves].filter(Boolean).join(' ; ');
   return { mode: complet ? 'complet' : 'leger', bras: complet ? BRAS_COMPLET : BRAS_LEGER, pieces: docs, raison: raison || 'aucune référence dans la demande', ...(refs.migration ? { migration: refs.migration } : {}) };

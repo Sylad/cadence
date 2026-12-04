@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import type { Io } from '../io.js';
 import type { Executeur } from '../session/claude.js';
-import { MODELES, modeleRun, piecesDuRun } from './aiguillage.js';
+import { aiguiller, MODELES, modeleRun, piecesDuRun } from './aiguillage.js';
 import { etatVu, executerRun, nouvelIdRun, fichierRun, occupantRun, repondreRun, type Etat } from './run.js';
 import { heureLocale, nomLimite, type Quota } from './quota.js';
 import { archives, clore, etatListe } from './clore.js';
@@ -118,7 +118,8 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
     if (!mots.length || pieces.some((p) => !p) || (lot !== undefined && !lot) || registres.length > 1 || registres.includes('') || (taille && !['retouche', 'fonction'].includes(taille))) { io.err(`usage :\n${AIDE_RUN}`); return 2; }
     let modele: string; // l'option l'emporte sur la variable ; une valeur inconnue est refusée ici, avant le worktree et avant --fond
     try { modele = modeleRun(choix, io.env.CADENCE_RUN_MODELE); } catch (e) { io.err((e as Error).message); return 2; }
-    piecesDuRun(execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: io.cwd, encoding: 'utf8' }).trim(), pieces); // levée avant --fond (code 1), sinon un run --fond ne le dirait que dans son journal
+    const racine = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: io.cwd, encoding: 'utf8' }).trim();
+    aiguiller(mots.join(' '), racine, piecesDuRun(racine, pieces)); // pièce ou référence refusée avant --fond (code 1), sinon un run --fond ne le dirait que dans son journal
     if (a.includes('--fond')) { // relancé détaché, sans --fond : sinon la session du lot meurt avec celle qui l'a lancée
       const id = nouvelIdRun(), journal = detacher(io.cwd, a.filter((x) => x !== '--fond'), id, 'wx'); // un veilleur lance le run ; le journal porte l'id du run
       out(`cadence run ${id} lancé en arrière-plan ; journal : ${journal} ; état : cadence run --liste`);

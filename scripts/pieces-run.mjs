@@ -108,8 +108,38 @@ export function piecesALire(pieces, resoudre) {
     for (const f of r.fichiers) if (!tous.includes(f)) tous.push(f);
     parPiece.push(`${p} : ${r.fichiers.length}`);
   }
-  if (tous.length > BORNE_FICHIERS) {
-    throw new Error(`cadence run : ${tous.length} fichiers à lire, plus que la borne de ${BORNE_FICHIERS} (${parPiece.join(', ')}) ; nommer les fichiers utiles, un sous-dossier ou un motif plus étroit, rien n'est lancé`);
-  }
+  borner(tous.length, parPiece);
   return tous;
+}
+
+/** Lève si `n` fichiers à lire dépassent BORNE_FICHIERS ; `parPiece` : « pièce : compte », dit dans le refus. */
+function borner(n, parPiece) {
+  if (n > BORNE_FICHIERS) {
+    throw new Error(`cadence run : ${n} fichiers à lire, plus que la borne de ${BORNE_FICHIERS} (${parPiece.join(', ')}) ; nommer les fichiers utiles, un sous-dossier ou un motif plus étroit, rien n'est lancé`);
+  }
+}
+
+/** L1068 : fichiers des documents `docs` de references.run trouvés dans la demande, ajoutés à `pieces` (fichiers déjà développés) sans doublon.
+ * Un document absent, un dossier vide ou sans fichier lisible par Read comptent comme absents ; un document fichier est gardé tel que nommé, un dossier
+ * devient ses fichiers (chemins absolus, mêmes règles qu'une --piece) ; un document illisible (droits) est refusé, et le total borné comme pour --piece.
+ * Rend `parDoc` (document présent → ses fichiers) et `tous` (pièces puis fichiers des documents). */
+export function referencesALire(pieces, docs, resoudre) {
+  const tous = [...pieces], parPiece = pieces.length ? [`pièces données : ${pieces.length}`] : [], parDoc = new Map();
+  for (const x of new Set(docs)) {
+    const f = fichiersDeReference(x, resoudre(x));
+    if (!f) continue;
+    parDoc.set(x, f);
+    for (const y of f) if (!tous.includes(y)) tous.push(y);
+    parPiece.push(`${x} : ${f.length}`);
+  }
+  borner(tous.length, parPiece);
+  return { parDoc, tous };
+}
+
+/** Fichiers du document `x` (résolu en `c`) : un fichier tel que nommé, un dossier ou un motif ses fichiers ; undefined s'il compte comme absent ; lève s'il est illisible. */
+function fichiersDeReference(x, c) {
+  const r = fichiersDePiece(c);
+  if (r.raison?.startsWith('illisible')) throw new Error(`cadence run : référence refusée : ${x}${c !== x ? ` (${c})` : ''} (references.run de cadence.yaml) : ${r.raison} ; le hook de lecture attendrait une lecture impossible, rien n'est lancé`);
+  if (!r.fichiers) return undefined;
+  return r.fichiers.length === 1 && r.fichiers[0] === c ? [x] : r.fichiers;
 }

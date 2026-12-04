@@ -80,8 +80,21 @@ function googleJavaFormat(t, racine, dir, code, err) {
   return exiger(m, code, 'google-java-format', err);
 }
 
+/** `gofmt -l` : un fichier à reformater par ligne ; « f.go:l:c: … » sur stderr pour un fichier illisible (code 2, 123 par xargs). */
+function gofmtListe(t, racine, dir, code, err) {
+  const m = {};
+  for (const l of lignesDe(t).map((x) => x.trim()).filter(Boolean)) ajouter(m, `${chemin(racine, dir, l)}|format`);
+  for (const l of lignesDe(err)) {
+    const e = /^([^:]+\.go):\d+:\d+: /.exec(l);
+    if (e) ajouter(m, `${chemin(racine, dir, e[1])}|syntax-error`);
+  }
+  return exiger(m, code, 'gofmt', err);
+}
+
 /** Les formats de rapport des formateurs, ajoutés aux LECTEURS de scripts/analyse.mjs (déclarables aussi sous analyse:). */
-export const LECTEURS_FORMAT = { 'prettier-list': prettierListe, 'ruff-format': ruffFormat, spotless, 'google-java-format': googleJavaFormat };
+export const LECTEURS_FORMAT = {
+  'prettier-list': prettierListe, 'ruff-format': ruffFormat, spotless, 'google-java-format': googleJavaFormat, 'gofmt-list': gofmtListe,
+};
 
 // les extensions que Prettier formate (et où il lit `prettier-ignore`)
 const EXT_PRETTIER_FORMATE = new Set(['js', 'cjs', 'mjs', 'jsx', 'ts', 'cts', 'mts', 'tsx', 'vue', 'svelte', 'astro', 'css', 'scss', 'sass', 'less', 'html',
@@ -92,6 +105,7 @@ export const DIRECTIVES_FORMAT = {
   'ruff-format': [/\.pyi?$/, { 'fmt-off': /#[ \t]*(?:fmt:[ \t]*(?:off|skip)|yapf:[ \t]*disable)\b/g }],
   spotless: [/\.(?:java|kts?|groovy|scala)$/, { 'spotless-off': /spotless:off/g }],
   'google-java-format': [/\.java$/, {}],
+  'gofmt-list': [/\.go$/, {}],
 };
 
 /** Vrai si l'outil est un formateur (détecté ou déclaré sous analyse: avec un de ces formats). */
@@ -99,7 +113,13 @@ export const estFormateur = (outil) => Object.hasOwn(LECTEURS_FORMAT, outil.form
 
 // ── la détection : `lire(chemin)` rend le texte d'un fichier à la racine du dépôt (l'arbre, ou le départ du lot), null s'il manque ────────────
 
-const outil = (nom, command, format, configs) => ({ name: `format-${nom}`, command, format, dir: '.', baseline: `.cadence/analyse/format-${nom}.json`, configs });
+// `detecte` (non énumérable : hors de l'identité, que JSON.stringify compare) : un formateur trouvé à la racine, pas une entrée déclarée sous analyse:
+const outil = (nom, command, format, configs) => {
+  const o = { name: `format-${nom}`, command, format, dir: '.', baseline: `.cadence/analyse/format-${nom}.json`, configs };
+  return Object.defineProperty(o, 'detecte', { value: true });
+};
+/** Vrai pour un formateur détecté (pas déclaré) : sa base se gèle au premier passage (scripts/analyse.mjs, gelerAuPremierPassage). */
+export const estDetecte = (o) => o.detecte === true;
 const presents = (lire, fichiers) => fichiers.filter((f) => lire(f) !== null);
 const json = (t) => { try { return JSON.parse(t); } catch { return null; } };
 
@@ -114,7 +134,23 @@ function prettier(lire) {
   const dep = DEPENDANCES.some((k) => p?.[k] && Object.hasOwn(p[k], 'prettier'));
   const source = configs[0] ?? (p && Object.hasOwn(p, 'prettier') ? 'package.json (clé prettier)' : dep ? 'package.json (dépendance prettier)' : null);
   const gardees = [...configs, ...presents(lire, ['.prettierignore'])];
-  return source && { techno: 'JS/TS', source, outil: outil('prettier', 'npx --no -- prettier --list-different --no-error-on-unmatched-pattern .', 'prettier-list', gardees) };
+  return source && { techno: 'JS/TS', source, outil: outil('prettier', COMMANDE_PRETTIER, 'prettier-list', gardees) };
+}
+
+/**
+ * Prettier 3 lit .gitignore, Prettier 2 non (il ne lit que .prettierignore) : un dist/ construit avant la porte entrerait dans la mesure. Les chemins que git
+ * ignore (`git ls-files -o -i --exclude-standard --directory` : un dossier ignoré en une ligne, `dist/`) sont donc exclus explicitement, en motifs `!dist/**`
+ * que Prettier 2 et 3 lisent sur la ligne de commande. Bash 3.2 suffit (ni mapfile ni sed -z) ; sans git, rien n'est exclu.
+ */
+export const COMMANDE_PRETTIER = 'set --; while IFS= read -r -d \'\' f; do case "$f" in */) f="$f**";; esac; set -- "$@" "!$f"; '
+  + 'done < <(git ls-files -z -o -i --exclude-standard --directory 2>/dev/null); '
+  + 'npx --no -- prettier --list-different --no-error-on-unmatched-pattern . "$@"';
+
+/** Go : un go.mod à la racine ; `gofmt -l` sur les .go suivis ou neufs non ignorés (git), hors vendor/. Sans go.mod, pas de formateur Go. */
+function go(lire) {
+  if (lire('go.mod') === null) return null;
+  const commande = "git ls-files -z -co --exclude-standard -- '*.go' ':(exclude)vendor/**' | xargs -0 -r gofmt -l";
+  return { techno: 'Go', source: 'go.mod', outil: outil('gofmt', commande, 'gofmt-list', []) };
 }
 
 const REQUIREMENTS = ['requirements.txt', 'requirements-dev.txt', 'dev-requirements.txt', 'requirements_dev.txt'];
@@ -144,7 +180,7 @@ function java(lire) {
 }
 
 /** Les formateurs détectés à la racine, un par techno : `{ techno, source, outil }` (`source` : le fichier qui l'a fait détecter). */
-export const detecterFormateurs = (lire) => [prettier(lire), ruff(lire), java(lire)].filter(Boolean);
+export const detecterFormateurs = (lire) => [prettier(lire), ruff(lire), java(lire), go(lire)].filter(Boolean);
 
 /**
  * Les outils de la clé analyse: plus les formateurs détectés. Sans outil déclaré, rien (le formatage est une règle du cliquet de cadence analyse, qui
@@ -156,5 +192,5 @@ export function avecFormateurs(declares, lire) {
   return [...declares, ...detecterFormateurs(lire).map((d) => d.outil).filter((o) => !pris(o))];
 }
 
-export const AUCUN_FORMATEUR = 'formatage : aucun formateur détecté (Prettier pour JS/TS, ruff format pour Python, Spotless ou google-java-format pour Java) : '
+export const AUCUN_FORMATEUR = 'formatage : aucun formateur détecté (Prettier pour JS/TS, ruff format pour Python, Spotless ou google-java-format pour Java, gofmt pour Go) : '
   + 'le formatage n\'est pas jugé (docs/analyse.md#formatting)';

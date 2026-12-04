@@ -6,7 +6,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'n
 import { delimiter, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { lireDirectives, main } from '../scripts/analyse.mjs';
-import { AUCUN_FORMATEUR, avecFormateurs, detecterFormateurs, LECTEURS_FORMAT } from '../scripts/formatage.mjs';
+import { AUCUN_FORMATEUR, avecFormateurs, COMMANDE_PRETTIER, detecterFormateurs, LECTEURS_FORMAT } from '../scripts/formatage.mjs';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 
 afterAll(cleanupTempDirs);
@@ -22,7 +22,8 @@ const noms = (fichiers: Record<string, string>) => detecterFormateurs(lecteur(fi
 
 describe('L1070 — la détection du formateur, par techno', () => {
   it('Prettier : une config à la racine, la clé prettier ou la dépendance de package.json ; .prettierignore est une config gardée', () => {
-    const cmd = 'npx --no -- prettier --list-different --no-error-on-unmatched-pattern .';
+    const cmd = COMMANDE_PRETTIER;
+    expect(cmd).toContain('npx --no -- prettier --list-different --no-error-on-unmatched-pattern . "$@"');
     expect(noms({ '.prettierrc.json': '{}', '.prettierignore': 'dist\n' })).toEqual([['JS/TS', '.prettierrc.json', 'format-prettier', cmd, ['.prettierrc.json', '.prettierignore']]]);
     expect(noms({ 'prettier.config.mjs': 'export default {}' })).toEqual([['JS/TS', 'prettier.config.mjs', 'format-prettier', cmd, ['prettier.config.mjs']]]);
     expect(noms({ 'package.json': '{ "devDependencies": { "prettier": "3.3.0" } }' })).toEqual([['JS/TS', 'package.json (dépendance prettier)', 'format-prettier', cmd, []]]);
@@ -57,8 +58,15 @@ describe('L1070 — la détection du formateur, par techno', () => {
     expect(noms({ 'pom.xml': '<artifactId>maven-checkstyle-plugin</artifactId>' })).toEqual([]);
   });
 
+  it('Go : un go.mod à la racine fait jouer gofmt -l sur les .go de git (hors vendor/) ; sans go.mod, pas de formateur Go, et la sortie nomme gofmt', () => {
+    const cmd = "git ls-files -z -co --exclude-standard -- '*.go' ':(exclude)vendor/**' | xargs -0 -r gofmt -l";
+    expect(noms({ 'go.mod': 'module exemple.com/p\n\ngo 1.22\n' })).toEqual([['Go', 'go.mod', 'format-gofmt', cmd, []]]);
+    expect(noms({ 'main.go': 'package main\n', 'sous/go.mod': 'module x\n' })).toEqual([]);
+    expect(AUCUN_FORMATEUR).toContain('gofmt pour Go');
+  });
+
   it('un dépôt à plusieurs technos a un formateur par techno ; aucun fichier : aucun formateur', () => {
-    expect(noms({ '.prettierrc': '{}', 'ruff.toml': '', 'pom.xml': 'spotless-maven-plugin' }).map((n) => n[2])).toEqual(['format-prettier', 'format-ruff', 'format-spotless']);
+    expect(noms({ '.prettierrc': '{}', 'ruff.toml': '', 'pom.xml': 'spotless-maven-plugin', 'go.mod': 'module p\n' }).map((n) => n[2])).toEqual(['format-prettier', 'format-ruff', 'format-spotless', 'format-gofmt']);
     expect(noms({})).toEqual([]);
   });
 
@@ -75,7 +83,14 @@ describe('L1070 — la détection du formateur, par techno', () => {
 
 describe('L1070 — les sorties des formateurs en vérification', () => {
   const R = '/r';
-  const { 'prettier-list': prettier, 'ruff-format': ruff, spotless, 'google-java-format': gjf } = LECTEURS_FORMAT;
+  const { 'prettier-list': prettier, 'ruff-format': ruff, spotless, 'google-java-format': gjf, 'gofmt-list': gofmt } = LECTEURS_FORMAT;
+
+  it('gofmt -l : un fichier par ligne ; « f.go:l:c: » sur stderr sous syntax-error ; un échec sans liste (gofmt absent : 127) : jamais « formaté »', () => {
+    expect(gofmt('cmd/a.go\nb.go\n', R, '.', 0, '')).toEqual({ 'cmd/a.go|format': 1, 'b.go|format': 1 });
+    expect(gofmt('a.go\n', R, 'svc', 123, 'c.go:3:1: expected declaration, found x\n')).toEqual({ 'svc/a.go|format': 1, 'svc/c.go|syntax-error': 1 });
+    expect(gofmt('', R, '.', 0, '')).toEqual({});
+    expect(() => gofmt('', R, '.', 127, 'xargs: gofmt: No such file or directory')).toThrow('gofmt a échoué (code 127)');
+  });
 
   it('prettier --list-different : un fichier par ligne, un fichier illisible sous syntax-error ; code 1 sans liste, ou plus de 2 : jamais « formaté »', () => {
     expect(prettier('src/a.ts\nREADME.md\n', R, 'web', 1, '')).toEqual({ 'web/src/a.ts|format': 1, 'web/README.md|format': 1 });
@@ -149,15 +164,34 @@ describe('L1070 — les commentaires qui soustraient du code au formateur sont c
 // `[error] f: SyntaxError` pour ceux qui contiennent « CASSE » (code 2), et n'écrit jamais rien d'autre.
 const PRETTIER = `#!/usr/bin/env node
 const { execFileSync } = require('node:child_process');
-const { readFileSync, existsSync } = require('node:fs');
+const { readFileSync, statSync } = require('node:fs');
 if (!process.argv.includes('--list-different')) process.exit(9);
-const fichiers = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], { encoding: 'utf8' }).split('\\n').filter((f) => f && existsSync(f));
+// un fichier ordinaire seulement : le node_modules de la mesure du départ est un lien symbolique, que Prettier saute comme tout node_modules
+const fichiers = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], { encoding: 'utf8' }).split('\\n').filter((f) => f && !f.startsWith('node_modules') && statSync(f, { throwIfNoEntry: false })?.isFile());
 let code = 0;
 for (const f of fichiers) {
   const t = readFileSync(f, 'utf8');
   if (t.includes('CASSE')) { console.error('[error] ' + f + ': SyntaxError: Unexpected token (1:1)'); code = 2; }
   else if (t.includes('MAL')) { console.log(f); code = Math.max(code, 1); }
 }
+process.exit(code);
+`;
+
+// Un faux Prettier 2 : il parcourt le disque depuis « . » sans lire .gitignore (seuls node_modules et .git sautés, comme Prettier 2), et retire les
+// chemins des motifs « !dossier/** » ou « !fichier » de sa ligne de commande, comme le fait expand-patterns de Prettier 2 et 3.
+const PRETTIER2 = `#!/usr/bin/env node
+const { readdirSync, readFileSync } = require('node:fs');
+const { join } = require('node:path');
+if (!process.argv.includes('--list-different')) process.exit(9);
+const exclus = process.argv.slice(2).filter((a) => a.startsWith('!')).map((a) => a.slice(1));
+const exclu = (f) => exclus.some((m) => (m.endsWith('/**') ? f.startsWith(m.slice(0, -2)) : f === m));
+const tous = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => {
+  const p = d === '.' ? e.name : join(d, e.name);
+  if (e.name === 'node_modules' || e.name === '.git') return [];
+  return e.isDirectory() ? tous(p) : [p];
+});
+let code = 0;
+for (const f of tous('.').filter((f) => !exclu(f))) if (readFileSync(f, 'utf8').includes('MAL')) { console.log(f); code = 1; }
 process.exit(code);
 `;
 
@@ -263,18 +297,79 @@ describe('L1070 — le formateur détecté est un outil du cliquet : sa base na�
     expect(porte.code).toBe(0);
   });
 
-  it('un projet qui avait déjà Prettier et des outils déclarés (mise à jour de cadence) : la première porte refuse et nomme la ligne, une fois', async () => {
+  it('un projet qui avait déjà Prettier et des fichiers mal formatés (montée de version) : première porte verte, base gelée à la mesure du départ et écrite ; un fichier ajouté mal formaté rougit', async () => {
     const r = await depot();
     git(r, 'checkout', '-q', 'main');
     git(r, 'rm', '-q', BASE); git(r, 'commit', '-qm', 'avant L1070 : pas de base du formatage');
     git(r, 'checkout', '-q', '-B', 'lot');
-    const refus = await cadence(r, '--contre', 'main');
-    expect([refus.code, refus.sortie.includes('.cadence/analyse/format-prettier.json (nouveau)'), refus.sortie.includes('« Analyse-adoption: format-prettier »')]).toEqual([1, true, true]);
-    expect((await cadence(r, '--init', '--outil', 'format-prettier')).code).toBe(0);
-    git(r, 'add', '-A'); git(r, 'commit', '-qm', 'chore: formatage', '-m', 'Analyse-adoption: format-prettier');
-    expect((await cadence(r, '--contre', 'main')).code).toBe(0);
+    const vert = await cadence(r, '--contre', 'main');
+    expect(vert.code).toBe(0);
+    expect(vert.sortie).toContain('analyse : formatage : base gelée au premier passage : format-prettier (.cadence/analyse/format-prettier.json) — 1 fichier(s) non formaté(s) à main');
+    expect(vert.sortie).not.toContain('Analyse-adoption');
+    expect(JSON.parse(readFileSync(join(r, BASE), 'utf8'))).toEqual({ 'src/vieux.js|format': 1 });
+    // un fichier mal formaté ajouté : rouge ; la base écrite ne l'excuse pas
     writeFileSync(join(r, 'src/neuf.js'), 'MAL\n');
-    expect((await cadence(r, '--contre', 'main')).sortie).toContain('src/neuf.js|format : 0 → 1');
+    git(r, 'add', '-A'); git(r, 'commit', '-qm', 'feat: neuf');
+    const rouge = await cadence(r, '--contre', 'main');
+    expect([rouge.code, rouge.sortie.includes('src/neuf.js|format : 0 → 1')]).toEqual([1, true]);
+  });
+
+  it('premier passage : le gel est la mesure du DÉPART — un fichier ajouté ou rendu mal formaté par le lot avant la porte rougit, une base gonflée commitée est refusée', async () => {
+    const r = await depot();
+    git(r, 'checkout', '-q', 'main');
+    git(r, 'rm', '-q', BASE); git(r, 'commit', '-qm', 'avant L1070');
+    git(r, 'checkout', '-q', '-B', 'lot');
+    // le lot, avant toute porte, ajoute un fichier mal formaté et rend un fichier propre mal formaté : la mesure du lot les gèlerait, celle du départ non
+    writeFileSync(join(r, 'src/neuf.js'), 'MAL\n');
+    writeFileSync(join(r, 'src/propre.js'), 'MAL\n');
+    git(r, 'add', '-A'); git(r, 'commit', '-qm', 'feat: lot');
+    const rouge = await cadence(r, '--contre', 'main');
+    expect(rouge.code).toBe(1);
+    expect(rouge.sortie).toContain('src/neuf.js|format : 0 → 1');
+    expect(rouge.sortie).toContain('src/propre.js|format : 0 → 1');
+    expect(JSON.parse(readFileSync(join(r, BASE), 'utf8'))).toEqual({ 'src/vieux.js|format': 1 });
+    // la base commitée par le lot, relevée à la main pour couvrir ses fichiers : refusée (elle remonte au-dessus de la mesure du départ)
+    writeFileSync(join(r, BASE), JSON.stringify({ 'src/neuf.js|format': 1, 'src/propre.js|format': 1, 'src/vieux.js|format': 1 }, null, 2));
+    git(r, 'add', '-A'); git(r, 'commit', '-qm', 'chore: base');
+    const gonflee = await cadence(r, '--contre', 'main');
+    expect([gonflee.code, gonflee.sortie.includes('remonte par rapport à main')]).toEqual([1, true]);
+    // la base gelée commitée telle quelle par le lot, le code corrigé : vert, sans ligne d'adoption
+    writeFileSync(join(r, BASE), `${JSON.stringify({ 'src/vieux.js|format': 1 }, null, 2)}\n`);
+    writeFileSync(join(r, 'src/neuf.js'), 'bien\n');
+    writeFileSync(join(r, 'src/propre.js'), 'ok\n');
+    git(r, 'add', '-A'); git(r, 'commit', '-qm', 'fix: formaté');
+    expect((await cadence(r, '--contre', 'main')).code).toBe(0);
+  });
+
+  it('sans --contre (cadence analyse en local), un formateur détecté sans base : gelé à sa mesure et écrit ; un formateur DÉCLARÉ sans base reste « absente » (code 2)', async () => {
+    const r = await depot();
+    execFileSync('rm', [join(r, BASE)]);
+    const local = await cadence(r);
+    expect([local.code, local.sortie.includes('base gelée au premier passage : format-prettier')]).toEqual([0, true]);
+    expect(JSON.parse(readFileSync(join(r, BASE), 'utf8'))).toEqual({ 'src/vieux.js|format': 1 });
+    writeFileSync(join(r, 'cadence.yaml'), 'analyse:\n  - name: lint\n    command: echo []\n    format: eslint-json\n  - name: style\n    command: npx --no -- prettier --list-different .\n    format: prettier-list\n');
+    const declare = await cadence(r);
+    expect([declare.code, declare.sortie.includes('style (.cadence/analyse/style.json) absente')]).toEqual([2, true]);
+  });
+
+  it('Prettier 2 ne lit pas .gitignore : les chemins que git ignore (dist/ construit, un fichier ignoré) sont exclus explicitement de la mesure', async () => {
+    const r = await depot();
+    // un faux Prettier 2 : parcourt le disque (pas git), ne saute que node_modules et .git, et n'honore que les motifs « !x » de sa ligne de commande
+    writeFileSync(join(r, 'node_modules/.bin/prettier'), PRETTIER2);
+    writeFileSync(join(r, '.gitignore'), 'node_modules/\ndist/\nbuild out/\n*.local.js\n');
+    for (const d of ['dist', 'build out']) mkdirSync(join(r, d));
+    writeFileSync(join(r, 'dist/app.js'), 'MAL construit\n');
+    writeFileSync(join(r, 'build out/x.js'), 'MAL construit\n');
+    writeFileSync(join(r, 'src/perso.local.js'), 'MAL ignoré\n');
+    writeFileSync(join(r, 'src/neuf.js'), 'MAL\n');
+    git(r, 'add', '-A'); git(r, 'commit', '-qm', 'feat: neuf');
+    const porte = await cadence(r, '--contre', 'main');
+    expect(porte.code).toBe(1);
+    expect(porte.sortie).toContain('src/neuf.js|format : 0 → 1');
+    expect(porte.sortie).not.toMatch(/dist\/app\.js|build out|perso\.local/);
+    // le garde-fou du faux : sans exclusion, il compte bien dist/ (le test tomberait si la commande n'excluait plus rien)
+    const nu = execFileSync('bash', ['-c', 'node_modules/.bin/prettier --list-different . || true'], { cwd: r, encoding: 'utf8' });
+    expect(nu).toContain('dist/app.js');
   });
 
   it('retirer Prettier pour échapper au cliquet, ou ajouter un .prettierignore : refusé hors d\'un lot de config', async () => {
@@ -317,6 +412,36 @@ exit $n
       writeFileSync(join(r, 'neuf.py'), 'y=2 # MAL\n');
       const rouge = await cadence(r, '--contre', 'main');
       expect([rouge.code, rouge.sortie.includes('neuf.py|format : 0 → 1')]).toEqual([1, true]);
+    } finally {
+      process.env.PATH = avant;
+    }
+  });
+});
+
+describe('L1070 — gofmt joué tel que détecté (faux gofmt sur le PATH)', () => {
+  it('go.mod : « gofmt -l » sur les .go de git, hors vendor/ ; l\'existant gelé passe, un fichier ajouté mal formaté rougit', async () => {
+    const r = tempDir();
+    const bin = tempDir();
+    // le faux gofmt : `-l <fichiers>`, liste ceux qui contiennent MAL (code 0, comme gofmt -l)
+    writeFileSync(join(bin, 'gofmt'), '#!/bin/sh\n[ "$1" = "-l" ] || { echo "arguments inattendus : $*" >&2; exit 9; }\nshift\nfor f in "$@"; do grep -q MAL "$f" && echo "$f"; done\nexit 0\n');
+    chmodSync(join(bin, 'gofmt'), 0o755);
+    git(r, 'init', '-q', '-b', 'main');
+    writeFileSync(join(r, 'cadence.yaml'), 'analyse:\n  - name: lint\n    command: echo []\n    format: eslint-json\n');
+    writeFileSync(join(r, 'go.mod'), 'module exemple.com/p\n\ngo 1.22\n');
+    mkdirSync(join(r, 'vendor/x'), { recursive: true });
+    writeFileSync(join(r, 'vendor/x/x.go'), 'package x // MAL\n');
+    writeFileSync(join(r, 'vieux.go'), 'package main // MAL\n');
+    git(r, 'add', '-A');
+    const avant = process.env.PATH;
+    process.env.PATH = `${bin}${delimiter}${avant}`;
+    try {
+      expect((await cadence(r, '--init')).code).toBe(0);
+      expect(JSON.parse(readFileSync(join(r, '.cadence/analyse/format-gofmt.json'), 'utf8'))).toEqual({ 'vieux.go|format': 1 });
+      git(r, 'add', '-A'); git(r, 'commit', '-qm', 'base'); git(r, 'checkout', '-qb', 'lot');
+      expect((await cadence(r, '--contre', 'main')).code).toBe(0);
+      writeFileSync(join(r, 'neuf.go'), 'package main // MAL\n');
+      const rouge = await cadence(r, '--contre', 'main');
+      expect([rouge.code, rouge.sortie.includes('neuf.go|format : 0 → 1')]).toEqual([1, true]);
     } finally {
       process.env.PATH = avant;
     }

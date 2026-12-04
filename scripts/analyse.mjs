@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { dirname, isAbsolute, join, posix, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AUCUN_FORMATEUR, avecFormateurs, DIRECTIVES_FORMAT, estFormateur, LECTEURS_FORMAT } from './formatage.mjs';
+import { ecrireGels, gelerAuPremierPassage } from './formatage-gel.mjs';
 import { configChangee, differences, fichiersDifferents, lireSiPresent, planNatif } from './lot-de-config.mjs';
 import { comparer, comparerMigration, creerLien, ligne, lireEslint, lireRef, neufsAuDessus, remontees, retardSurBranche, serialiser } from './qualite.mjs';
 
@@ -557,10 +558,15 @@ export function departEgalHead(racine, ref, outils) {
   };
 }
 
-/** Sans formateur (détecté ou déclaré), la sortie le dit (L1070) ; rien n'échoue. `--outil` ne parle que de son outil. */
-function direFormatage(io, o, tous) {
-  if (!o.outil && !tous.some(estFormateur)) io.out(`analyse : ${AUCUN_FORMATEUR}`);
+/** Le départ du lot (`--contre`), ses outils, et le gel au premier passage des formateurs détectés (scripts/formatage-gel.mjs), à la porte seulement. */
+function premierPassage(io, o, tous, parse) {
+  const lu = o.contre ? lireRef(resolve(io.cwd), o.contre) : null;
+  const departs = lu ? outilsAuDepart(lu, parse) : [];
+  const outils = o.mode === 'verifier' ? tous.filter((x) => !o.outil || x.name === o.outil) : [];
+  const { ref, gels } = gelerAuPremierPassage({ racine: io.cwd, outils, ref: lu, departs, contre: o.contre, mesurer: mesurerOutil });
+  return { ref, gels, depart: ref && { ...ref, analyse: departs } };
 }
+
 
 /**
  * Contre le départ (`--contre`), d'abord l'identité de TOUS les outils déclarés (même avec --outil) et les bases
@@ -572,9 +578,9 @@ function jugerTout(io, o, tous, parse) {
   const meme = o.contre ? departEgalHead(io.cwd, o.contre, tous) : null;
   if (meme?.refus) { io.err(`analyse : ${meme.refus.texte}`); return 1; }
   if (meme?.avis) io.err(`analyse : ${meme.avis}`);
-  const ref = o.contre ? lireRef(resolve(io.cwd), o.contre) : null;
+  const { ref, gels, depart } = premierPassage(io, o, tous, parse);
   if (ref && !garder(io, o, tous, parse, ref)) return 1;
-  const depart = ref && { ...ref, analyse: outilsAuDepart(ref, parse) };
+  ecrireGels(io, gels);
   let code = 0;
   for (const outil of tous.filter((x) => !o.outil || x.name === o.outil)) {
     let r;
@@ -582,7 +588,8 @@ function jugerTout(io, o, tous, parse) {
     (r.code ? io.err : io.out)(`analyse : ${r.texte}`);
     code = Math.max(code, r.code);
   }
-  direFormatage(io, o, tous);
+  // sans formateur (détecté ou déclaré), la sortie le dit (L1070) ; rien n'échoue ; `--outil` ne parle que de son outil
+  if (!o.outil && !tous.some(estFormateur)) io.out(`analyse : ${AUCUN_FORMATEUR}`);
   return code;
 }
 

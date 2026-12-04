@@ -48,6 +48,7 @@ unknown format or a malformed entry is refused by `cadence analyse`, by the run'
 | `ruff-format` | `ruff format --check` | the same |
 | `spotless` | `mvn spotless:check`, `gradle spotlessCheck` | the same; the files Spotless does not list count as `(autres fichiers)|format` |
 | `google-java-format` | `google-java-format --dry-run <files>` | the same |
+| `gofmt-list` | `gofmt -l <files>` | the same |
 | `sarif` | SARIF 2.1: .NET analyzers (`dotnet build -p:ErrorLog=build.sarif%2Cversion=2.1`), Semgrep, CodeQL… | per `ruleId`; a result suppressed in the source still counts |
 
 A file path is made relative to the repository (absolute, `file:` URI, or relative to `dir`).
@@ -125,24 +126,44 @@ Detection reads the root of the repository, one formatter per technology (`scrip
 
 | Technology | Detected when | Tool (baseline) | Command |
 |---|---|---|---|
-| JS/TS | `.prettierrc`, `.prettierrc.*`, `prettier.config.*`, the `prettier` key of `package.json`, or `prettier` in its dependencies | `format-prettier` | `npx --no -- prettier --list-different --no-error-on-unmatched-pattern .` |
+| JS/TS | `.prettierrc`, `.prettierrc.*`, `prettier.config.*`, the `prettier` key of `package.json`, or `prettier` in its dependencies | `format-prettier` | `npx --no -- prettier --list-different --no-error-on-unmatched-pattern . '!dist/**' …` (below) |
 | Python | `ruff.toml`, `.ruff.toml`, `[tool.ruff]` or ruff as a dependency in `pyproject.toml`, `ruff` in a `requirements*.txt` | `format-ruff` | `ruff format --check --no-cache .` |
 | Java | `spotless-maven-plugin` in `pom.xml`, or the Spotless plugin in `build.gradle(.kts)` | `format-spotless` | `mvn -q -B spotless:check`, `./gradlew -q spotlessCheck` (`gradle` without a wrapper) |
 | Java | otherwise `google-java-format` or `fmt-maven-plugin` in `pom.xml` or `build.gradle(.kts)` | `format-google-java-format` | `git ls-files -z -- '*.java' \| xargs -0 -r google-java-format --dry-run` |
+| Go | `go.mod` | `format-gofmt` | `git ls-files -z -co --exclude-standard -- '*.go' ':(exclude)vendor/**' \| xargs -0 -r gofmt -l` |
 
 - **No formatter**: the output says so on its last line (« analyse : formatage : aucun formateur détecté (…) : le formatage
   n'est pas jugé ») and nothing fails. It is said with any option except `--outil`.
 - **A detected formatter is a tool of the ratchet**, as if it were declared under `analyse:` (which must hold at least one
-  tool: without the key, `cadence analyse` does not run at all). Its baseline is `.cadence/analyse/format-<name>.json` and is
-  born like any other ([Adopting a tool](#adopting-a-tool)): `cadence analyse --init --outil format-prettier`, then a
-  commit with `Analyse-adoption: format-prettier`. A project that already declares tools gets its formatter on the first
-  gate after the upgrade: that gate refuses and names the line to write, once.
+  tool: without the key, `cadence analyse` does not run at all). Its baseline is `.cadence/analyse/format-<name>.json`.
+- **Its baseline freezes on the first pass**, like the existing code of any rule: right after the upgrade of cadence, a
+  repository that already had its formatter keeps a green gate. With `--contre`, a formatter detected at the start of the
+  lot (same identity) whose baseline the start does not have is frozen at **the measure of the start** (a throwaway
+  worktree of the merge-base, with the repository's `node_modules` linked): the existing unformatted files pass, a file the
+  lot adds or leaves unformatted is red, and a baseline the lot commits above that measure is refused. Without `--contre`
+  the baseline is frozen at today's measure. The gate writes the file and says so
+  (« analyse : formatage : base gelée au premier passage : format-prettier (…) — N fichier(s) non formaté(s) à main,
+  l'existant passe ; écrite, à versionner »); commit it, or the next lot measures its start again (the same verdict, twice
+  the formatter's time). A formatter the lot **adds** (no formatter at the start), or one declared under `analyse:`, is born
+  like any other tool ([Adopting a tool](#adopting-a-tool)): `cadence analyse --init --outil format-prettier`, then
+  `Analyse-adoption: format-prettier`.
 - **Its identity is guarded** like a declared one: the formatter config files found at the root (`.prettierrc*`,
   `prettier.config.*`, `.prettierignore`, `ruff.toml`, `.ruff.toml`) are its `configs`, so an exclusion added or a formatter
   removed to escape the ratchet is refused outside a `config: true` lot (or an `Analyse-config` line without a native plan).
   A config held in a manifest (`package.json`, `pyproject.toml`, `pom.xml`) is not frozen; keep it in its own file.
 - **A formatter that does not answer never passes for « all formatted »**: Prettier detected but not installed (`npx --no`
-  refuses to download it), ruff or Maven missing, a build that fails before checking: exit 2 with the formatter's output.
+  refuses to download it), ruff, Maven or gofmt missing (a `go.mod` without the Go toolchain), a build that fails before
+  checking: exit 2 with the formatter's output. No `go.mod` at the root: no Go formatter, and the « aucun formateur » line
+  names gofmt with the others.
+- **Ignored paths stay out.** Prettier 3 reads `.gitignore`, Prettier 2 does not (only `.prettierignore`): a `dist/` built
+  before the gate would enter the measure. The Prettier command therefore excludes every path git ignores
+  (`git ls-files -o -i --exclude-standard --directory`: `dist/`, `build/`, a `*.local.js`) as `!dist/**` patterns, which
+  both versions read on the command line. ruff reads `.gitignore`; google-java-format and gofmt get their files from git.
+- **Spotless may download on its first pass.** `mvn spotless:check` and `gradle spotlessCheck` resolve the Spotless plugin
+  and its formatter (google-java-format, palantir…) from the Maven repositories the first time, as any build does. A gate
+  without network and without them in the local repository (`~/.m2`, `~/.gradle`) ends with exit 2 (« build failed »):
+  run the check once with network (or `mvn dependency:go-offline`) on that machine. Prettier (`npx --no`), ruff and
+  gofmt never download anything.
 - **Declared instead of detected**: an entry of `analyse:` with the same `name` or one of these four `format`s replaces the
   detection, e.g. Prettier in a subfolder of a monorepo (`dir: web`, `format: prettier-list`). Spotless lists at most a few
   files and counts the others (`(autres fichiers)|format`); for a per-file count on a large Java codebase, declare

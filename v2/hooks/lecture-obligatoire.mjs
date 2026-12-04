@@ -12,6 +12,7 @@ import { dirname, join, resolve } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import { cheminOutil, cheminsCites, classer, contournement, dansClone, dossierTranscripts, ECRITURES, ecritureBash, evenements, lectures, rechercheHorsClone, reel, reglageClaude, zonesCertaines } from './lecture.mjs';
 import { suiviCats } from '../../scripts/lecture-cat.mjs';
+import { fichiersDePiece } from '../../scripts/pieces-run.mjs';
 const ICI = dirname(new URL(import.meta.url).pathname); // le code du hook
 
 /** Transcript principal et transcripts des sous-agents (`<session>/subagents/*.jsonl`), que le hook tourne dans l'un ou l'autre. */
@@ -46,6 +47,8 @@ export function nonLues(pieces, fichiers) {
   return [...lectures([...appels, ...cats.commeRead()], ok, pieces)].filter(([, v]) => !v.entiere).map(([p]) => p);
 }
 
+/** L1067 : une pièce dossier (état d'un run d'avant L1042, document de references.run) se juge fichier par fichier ; vide ou illisible, elle reste, jamais lue. */
+const fichiersDe = (p) => (statSync(p, { throwIfNoEntry: false })?.isDirectory() ? fichiersDePiece(p).fichiers ?? [p] : [p]);
 /** L808 : pièces du bras (CADENCE_PIECES), ou null si la liste est absente ou illisible. */
 function piecesDe(env) {
   let pieces;
@@ -113,7 +116,7 @@ export function decider(e, env) {
   if (!pieces)
     return 'Écriture refusée : CADENCE_PIECES absent ou illisible (tableau JSON de chemins attendu).';
   if (!pieces.length) return null;
-  const manque = nonLues(pieces, e.transcript_path ? transcripts(e.transcript_path) : []);
+  const manque = nonLues([...new Set(pieces.flatMap(fichiersDe))], e.transcript_path ? transcripts(e.transcript_path) : []);
   if (!manque.length) return null;
   return `Lis d'abord en entier (outil Read ; texte long : offset/limit jusqu'à la dernière ligne ; PDF : pages jusqu'à la dernière) : ${manque.join(', ')}. `
     + 'Ces pièces et documents de référence doivent être lus avant d\'écrire dans le dépôt ; un `cat <pièce>` seul, sans tube ni redirection, compte aussi s\'il rend la pièce entière.';

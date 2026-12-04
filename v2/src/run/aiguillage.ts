@@ -1,13 +1,13 @@
 // Aiguillage de cadence run : le brief complet ne gagne au banc que quand la demande a des références à lire
 // (normes, captures) ; sans elles, Claude seul fait aussi bien plus vite (banc court).
 // La règle est mécanique : une pièce donnée, ou un mot de `references.run` de cadence.yaml dans la demande (lue par scripts/references.mjs, comme cadence ref).
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parse } from 'yaml';
 import type { DefBras } from '../session/claude.js';
 import { lireReferences } from '../../../scripts/references.mjs';
-import { piecesALire } from '../../../scripts/pieces-run.mjs';
+import { fichiersDePiece, piecesALire } from '../../../scripts/pieces-run.mjs';
 
 const BRIEFS = join(import.meta.dirname, '..', '..', 'briefs');
 export const BRAS_COMPLET: DefBras = { nom: 'sequence-v2d', modele: 'opus', brief: join(BRIEFS, 'bras-sequence-v2d.md'), settings: join(BRIEFS, 'settings-sequence-v2.json') };
@@ -45,7 +45,9 @@ export function aiguiller(demande: string, repo: string, pieces: string[], force
   for (const r of refs.run) {
     const mot = r.mots.find((m) => contient(texte, m));
     if (!mot) continue;
-    const ici = r.docs.filter((x) => existsSync(chemin(repo, x)));
+    // L1067 : un document dossier devient ses fichiers (chemins absolus), comme une --piece ; vide ou illisible, il compte comme absent
+    const ici = r.docs.filter((x) => existsSync(chemin(repo, x)))
+      .flatMap((x) => (statSync(chemin(repo, x)).isDirectory() ? fichiersDePiece(chemin(repo, x)).fichiers ?? [] : [x]));
     trouves.push(`${mot} → ${ici.join(', ') || 'aucun document présent'}`);
     for (const x of ici) if (!docs.includes(x)) docs.push(x);
   }

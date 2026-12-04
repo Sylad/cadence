@@ -6057,11 +6057,13 @@ lots:
     finished: 2026-12-04
   - id: L1037
     title: L1029 — f. Organisation de src/ en dossiers (docs/etudes/nettoyage-L1029.md §3)
-    status: doing
+    status: done
     estimate: 1
     after: [ L1032 ]
     created: 2026-12-03
     started: 2026-12-04
+    review: { date: 2026-12-04, verdict: "conforme : 448/474 fichiers réimprimés identiques sans commentaires (26 tests, écarts justifiés), npm pack identique aux renommages près, paquet installé fonctionnel, ligne de base sans régression masquée ; racine de src/ 132 → 10, commentaires seuls > 160 col 294 → 0 ; mineur : nettoyage-L1029.md §11 dit 16 clés, il en reste 14 (repris en L1038) — tmp/lead/cad-L1037-claude.md", commit: 620408eb22fbcc0b56a111dd01146eeb04e7e7ce }
+    finished: 2026-12-04
   - id: L1038
     title: L1029 — g. cadence run sans le banc (docs/etudes/nettoyage-L1029.md §3)
     status: todo

@@ -9,7 +9,8 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, posix, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { configChangee, differences, fichiersDifferents, planNatif } from './lot-de-config.mjs';
+import { AUCUN_FORMATEUR, avecFormateurs, DIRECTIVES_FORMAT, estFormateur, LECTEURS_FORMAT } from './formatage.mjs';
+import { configChangee, differences, fichiersDifferents, lireSiPresent, planNatif } from './lot-de-config.mjs';
 import { comparer, comparerMigration, creerLien, ligne, lireEslint, lireRef, neufsAuDessus, remontees, retardSurBranche, serialiser } from './qualite.mjs';
 
 /** Le chemin de ce script : la porte de cadence run le lance par lui (`node <script> --contre <cible>`). */
@@ -170,6 +171,8 @@ export const LECTEURS = {
     }
     return m;
   },
+  // les formateurs en vérification (L1070, scripts/formatage.mjs) : un fichier non formaté compte `fichier|format`
+  ...LECTEURS_FORMAT,
 };
 
 // ── les directives qui éteignent une règle au lieu de corriger : comptées par fichier, une de plus empire comme une violation ──────────────
@@ -204,6 +207,7 @@ const DIRECTIVES = {
   'cpd-xml': [JAVA, { 'cpd-off': /CPD-OFF/g }],
   'spotbugs-xml': [JAVA, { 'suppress-fb': /@SuppressFBWarnings\b/g }],
   sarif: [/\.(?:cs|vb)$/, { 'pragma-warning': /#pragma[ \t]+warning[ \t]+disable|\[(?:assembly:[ \t]*)?SuppressMessage\b/g }],
+  ...DIRECTIVES_FORMAT,
 };
 
 /** Les directives du format dans les fichiers suivis par git sous `dir` : `fichier|directive:<nom>` → occurrences. */
@@ -234,7 +238,7 @@ export function mesurerOutil(racine, outil) {
   if (rapport && !existsSync(rapport)) throw new Error(`${outil.name} : « ${outil.command} » (code ${r.status}) n'a pas écrit son rapport ${join(outil.dir, outil.report)} : ${`${r.stderr}${r.stdout}`.trim().slice(-500)}`);
   const t = rapport ? readFileSync(rapport, 'utf8') : r.stdout;
   try {
-    return trier({ ...LECTEURS[outil.format](t, racine, outil.dir, r.status), ...lireDirectives(racine, outil.dir, outil.format) });
+    return trier({ ...LECTEURS[outil.format](t, racine, outil.dir, r.status, r.stderr), ...lireDirectives(racine, outil.dir, outil.format) });
   } catch (e) {
     throw new Error(`${outil.name} : ${e.message} — « ${outil.command} » (code ${r.status}) ; stderr : ${r.stderr.trim().slice(-300) || '(vide)'}`);
   }
@@ -354,7 +358,7 @@ function jeuAnalyse(racine, ref, outils, departs, { adoptions: declarees = new M
  */
 export function outilsAuDepart(ref, parse) {
   const t = ref.config('cadence.yaml');
-  try { return t === null ? [] : lireAnalyse(parse(t)?.analyse, 'cadence.yaml'); } catch { return []; }
+  try { return t === null ? [] : avecFormateurs(lireAnalyse(parse(t)?.analyse, 'cadence.yaml'), ref.config); } catch { return []; }
 }
 
 /**
@@ -492,7 +496,8 @@ export async function main(argv, io) {
     o = options(argv);
     const y = join(io.cwd, 'cadence.yaml');
     ({ parse } = await import('yaml'));
-    tous = lireAnalyse(existsSync(y) ? parse(readFileSync(y, 'utf8'))?.analyse : undefined, 'cadence.yaml');
+    const declares = lireAnalyse(existsSync(y) ? parse(readFileSync(y, 'utf8'))?.analyse : undefined, 'cadence.yaml');
+    tous = avecFormateurs(declares, (f) => lireSiPresent(io.cwd, f));
     if (!tous.length) { io.err('analyse : cadence.yaml ne déclare aucun outil (clé analyse:, docs/analyse.md)'); return 2; }
     if (o.outil && !tous.some((x) => x.name === o.outil)) { io.err(`analyse : outil « ${o.outil} » absent de la clé analyse: de cadence.yaml`); return 2; }
   } catch (e) {
@@ -552,6 +557,11 @@ export function departEgalHead(racine, ref, outils) {
   };
 }
 
+/** Sans formateur (détecté ou déclaré), la sortie le dit (L1070) ; rien n'échoue. `--outil` ne parle que de son outil. */
+function direFormatage(io, o, tous) {
+  if (!o.outil && !tous.some(estFormateur)) io.out(`analyse : ${AUCUN_FORMATEUR}`);
+}
+
 /**
  * Contre le départ (`--contre`), d'abord l'identité de TOUS les outils déclarés (même avec --outil) et les bases
  * neuves, dites ; puis chaque outil joué et jugé.
@@ -572,6 +582,7 @@ function jugerTout(io, o, tous, parse) {
     (r.code ? io.err : io.out)(`analyse : ${r.texte}`);
     code = Math.max(code, r.code);
   }
+  direFormatage(io, o, tous);
   return code;
 }
 

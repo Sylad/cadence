@@ -2,7 +2,7 @@ export type Mesure = Record<string, number>;
 export interface OutilAnalyse { name: string; command: string; format: string; dir: string; report?: string; baseline: string; configs: string[] }
 export const SCRIPT: string;
 export const DOSSIER_BASES: string;
-export const LECTEURS: Record<string, (texte: string, racine: string, dir: string, code: number | null) => Mesure>;
+export const LECTEURS: Record<string, (texte: string, racine: string, dir: string, code: number | null, err?: string) => Mesure>;
 export function lireAnalyse(valeur: unknown, fichier: string): OutilAnalyse[];
 export function lireDirectives(racine: string, dir: string, format: string): Mesure;
 export function mesurerOutil(racine: string, outil: OutilAnalyse): Mesure;

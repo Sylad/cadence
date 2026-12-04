@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { etapeAnalyse, LECTEURS, lireAnalyse, lireDirectives, main, SCRIPT } from '../scripts/analyse.mjs';
+import { AUCUN_FORMATEUR } from '../scripts/formatage.mjs';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 
 afterAll(cleanupTempDirs);
@@ -160,7 +161,7 @@ describe('L801 — le cliquet de cadence analyse', () => {
   it('--init gèle l\'existant ; la mesure égale passe ; une nouvelle violation échoue (code 1) en nommant la clé ; un nouveau fichier aussi', async () => {
     const r = await depot();
     expect(base(r)).toEqual({ 'src/a.js|no-todo': 2, 'src/a.js|no-todo|total': 2 });
-    expect(await cadence(r)).toEqual({ code: 0, sortie: 'analyse : lint (.cadence/analyse/lint.json) : rien n\'empire (2 violation(s), 2 gelée(s)).' });
+    expect(await cadence(r)).toEqual({ code: 0, sortie: `analyse : lint (.cadence/analyse/lint.json) : rien n'empire (2 violation(s), 2 gelée(s)).\nanalyse : ${AUCUN_FORMATEUR}` });
     writeFileSync(join(r, 'src/a.js'), 'x // TODO\ny // TODO\nz // TODO\n');
     const pire = await cadence(r);
     expect(pire.code).toBe(1);
@@ -173,7 +174,7 @@ describe('L801 — le cliquet de cadence analyse', () => {
     const r = await depot();
     writeFileSync(join(r, 'src/a.js'), 'x // TODO\n');
     expect((await cadence(r)).sortie).toContain('mesure(s) ont baissé : « cadence analyse --ecrire » fige le gain');
-    expect(await cadence(r, '--ecrire')).toEqual({ code: 0, sortie: 'analyse : lint (.cadence/analyse/lint.json) baissée : 2 → 1 violation(s) gelée(s).' });
+    expect(await cadence(r, '--ecrire')).toEqual({ code: 0, sortie: `analyse : lint (.cadence/analyse/lint.json) baissée : 2 → 1 violation(s) gelée(s).\nanalyse : ${AUCUN_FORMATEUR}` });
     expect(base(r)['src/a.js|no-todo']).toBe(1);
     writeFileSync(join(r, 'src/a.js'), 'x\n'); writeFileSync(join(r, 'src/c.js'), '// TODO\n');
     expect((await cadence(r, '--ecrire')).code).toBe(1);

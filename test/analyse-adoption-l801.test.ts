@@ -7,6 +7,7 @@ import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from '
 import { dirname, join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { lireDirectives, main, SCRIPT } from '../scripts/analyse.mjs';
+import { AUCUN_FORMATEUR } from '../scripts/formatage.mjs';
 import { cleanupTempDirs, lancer, tempDir } from './helpers.js';
 
 afterAll(cleanupTempDirs);
@@ -62,6 +63,7 @@ describe('L801 r2 M1\' — une ligne de base naît dans un lot ordinaire par une
     expect(porte.sortie.split('\n')).toEqual([
       `analyse : ligne de base neuve : lint (.cadence/analyse/lint.json) — adoption déclarée par le commit ${git(r, 'rev-parse', '--short', 'HEAD')} (Analyse-adoption: lint)`,
       'analyse : lint (.cadence/analyse/lint.json) : rien n\'empire (2 violation(s), 2 gelée(s)).',
+      `analyse : ${AUCUN_FORMATEUR}`, // L1070 : sans formateur, la sortie le dit
     ]);
     expect(porte.code).toBe(0);
     // la base née est un cliquet dès ce lot : une violation de plus est refusée
@@ -357,6 +359,7 @@ describe('L801 r3 M3 — sans plan natif, la config d\'un outil adopté change p
     expect(porte.sortie.split('\n')).toEqual([
       `analyse : config changée : lint — seuils.json (nouveau) — changement déclaré par le commit ${git(r, 'rev-parse', '--short', 'HEAD')} (Analyse-config: lint)`,
       'analyse : lint (.cadence/analyse/lint.json) : rien n\'empire (2 violation(s), 2 gelée(s)).',
+      `analyse : ${AUCUN_FORMATEUR}`, // L1070 : sans formateur, la sortie le dit
     ]);
     expect(porte.code).toBe(0);
     // le cliquet juge toujours le code du lot, et la base ne remonte pas

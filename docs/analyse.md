@@ -3,7 +3,8 @@
 Checkstyle, PMD, SpotBugs, ESLint, ruff, the .NET analyzers: each technology has its tools, and a project that adopts them late
 has hundreds of findings on day one. `cadence analyse` runs the tools a project declares, freezes what exists in a baseline per
 tool, and fails only on **new** violations (L801). The gate of `cadence run` plays it on every run. Nothing in it is specific
-to one repository: the tools are commands, their reports are read by format.
+to one repository: the tools are commands, their reports are read by format. **Formatting is one of its rules** (L1070): the
+project's formatter is detected and every file it would rewrite is a key of the ratchet ([Formatting](#formatting)).
 
 The ratchet is the one of [qualite.md](qualite.md), which guards cadence's own code with ESLint, knip and jscpd
 (`scripts/qualite.mjs`); `scripts/analyse.mjs` reuses its comparison, its migration rule and its reading of the start of a lot,
@@ -43,6 +44,10 @@ unknown format or a malformed entry is refused by `cadence analyse`, by the run'
 | `pmd-xml` | `target/pmd.xml` | per `rule` |
 | `cpd-xml` | `target/cpd.xml` | `duplication` per file, plus `|lignes`: the lines of the duplicated blocks |
 | `spotbugs-xml` | `target/spotbugsXml.xml` | per bug `type`; the file is the `sourcepath` SpotBugs writes (relative to the source root) |
+| `prettier-list` | `prettier --list-different` ([Formatting](#formatting)) | `format` per file the formatter would rewrite; `syntax-error` per file it cannot parse |
+| `ruff-format` | `ruff format --check` | the same |
+| `spotless` | `mvn spotless:check`, `gradle spotlessCheck` | the same; the files Spotless does not list count as `(autres fichiers)|format` |
+| `google-java-format` | `google-java-format --dry-run <files>` | the same |
 | `sarif` | SARIF 2.1: .NET analyzers (`dotnet build -p:ErrorLog=build.sarif%2Cversion=2.1`), Semgrep, CodeQL… | per `ruleId`; a result suppressed in the source still counts |
 
 A file path is made relative to the repository (absolute, `file:` URI, or relative to `dir`).
@@ -70,6 +75,8 @@ way the tool itself recognises its directive, whatever the layout of the comment
 - Java: `CHECKSTYLE:OFF` and `@SuppressWarnings("checkstyle:…")`; `NOPMD` and `@SuppressWarnings("PMD…")`;
   `@SuppressWarnings("all")` for both; `CPD-OFF`; `@SuppressFBWarnings`.
 - `sarif` (.cs, .vb): `#pragma warning disable` and `[SuppressMessage]`.
+- Formatters: `prettier-ignore` (and `prettier-ignore-start`, not `-end`) in the files Prettier formats; `# fmt: off`,
+  `# fmt: skip` and `# yapf: disable` for ruff format; `spotless:off` for Spotless (.java, .kt, .kts, .groovy, .scala).
 
 ## The ratchet
 
@@ -106,6 +113,40 @@ way the tool itself recognises its directive, whatever the layout of the comment
    50 % of its lines from), as `--migrer` in [qualite.md](qualite.md#the-ratchet). A copy that leaves its source intact is refused.
 
 `--outil <name>` plays one tool. Exit codes: 0 green, 1 refused, 2 a tool or the command could not run.
+
+## Formatting
+
+A file that is not formatted is a finding like any other: `cadence analyse` detects the project's formatter, runs it in
+**check mode** (it never writes a file) and counts `<file>|format` for each file it would rewrite, `<file>|syntax-error` for
+each file it cannot parse. The existing files are frozen in the baseline; a lot that adds a badly formatted file, or
+leaves a clean one unformatted, turns the gate red (`src/new.ts|format : 0 → 1`).
+
+Detection reads the root of the repository, one formatter per technology (`scripts/formatage.mjs`):
+
+| Technology | Detected when | Tool (baseline) | Command |
+|---|---|---|---|
+| JS/TS | `.prettierrc`, `.prettierrc.*`, `prettier.config.*`, the `prettier` key of `package.json`, or `prettier` in its dependencies | `format-prettier` | `npx --no -- prettier --list-different --no-error-on-unmatched-pattern .` |
+| Python | `ruff.toml`, `.ruff.toml`, `[tool.ruff]` or ruff as a dependency in `pyproject.toml`, `ruff` in a `requirements*.txt` | `format-ruff` | `ruff format --check --no-cache .` |
+| Java | `spotless-maven-plugin` in `pom.xml`, or the Spotless plugin in `build.gradle(.kts)` | `format-spotless` | `mvn -q -B spotless:check`, `./gradlew -q spotlessCheck` (`gradle` without a wrapper) |
+| Java | otherwise `google-java-format` or `fmt-maven-plugin` in `pom.xml` or `build.gradle(.kts)` | `format-google-java-format` | `git ls-files -z -- '*.java' \| xargs -0 -r google-java-format --dry-run` |
+
+- **No formatter**: the output says so on its last line (« analyse : formatage : aucun formateur détecté (…) : le formatage
+  n'est pas jugé ») and nothing fails. It is said with any option except `--outil`.
+- **A detected formatter is a tool of the ratchet**, as if it were declared under `analyse:` (which must hold at least one
+  tool: without the key, `cadence analyse` does not run at all). Its baseline is `.cadence/analyse/format-<name>.json` and is
+  born like any other ([Adopting a tool](#adopting-a-tool)): `cadence analyse --init --outil format-prettier`, then a
+  commit with `Analyse-adoption: format-prettier`. A project that already declares tools gets its formatter on the first
+  gate after the upgrade: that gate refuses and names the line to write, once.
+- **Its identity is guarded** like a declared one: the formatter config files found at the root (`.prettierrc*`,
+  `prettier.config.*`, `.prettierignore`, `ruff.toml`, `.ruff.toml`) are its `configs`, so an exclusion added or a formatter
+  removed to escape the ratchet is refused outside a `config: true` lot (or an `Analyse-config` line without a native plan).
+  A config held in a manifest (`package.json`, `pyproject.toml`, `pom.xml`) is not frozen; keep it in its own file.
+- **A formatter that does not answer never passes for « all formatted »**: Prettier detected but not installed (`npx --no`
+  refuses to download it), ruff or Maven missing, a build that fails before checking: exit 2 with the formatter's output.
+- **Declared instead of detected**: an entry of `analyse:` with the same `name` or one of these four `format`s replaces the
+  detection, e.g. Prettier in a subfolder of a monorepo (`dir: web`, `format: prettier-list`). Spotless lists at most a few
+  files and counts the others (`(autres fichiers)|format`); for a per-file count on a large Java codebase, declare
+  `google-java-format` instead.
 
 ## Adopting a tool
 

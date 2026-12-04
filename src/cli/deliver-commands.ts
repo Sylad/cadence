@@ -22,6 +22,7 @@ import { type Ctx, type EarlyCtx, type Io } from './context.js';
 import { deferredMark, deferredStart } from './attente-commands.js';
 import { markDelivered } from '../deliver-mark.js';
 import { refreshArticles } from '../deliver-articles.js';
+import { plafondMemoireDuFichier } from '../../scripts/plafond-memoire.mjs';
 
 /**
  * Ce qu'une livraison verte annonce et ouvre (lots livrés, article à rafraîchir, L144) : pour `cadence deliver` et pour la ligne verte
@@ -47,6 +48,15 @@ export function cmdMarquer(c: Ctx): number {
   return 0;
 }
 
+/** L1056 : `run.memoryMax` du cadence.yaml lu par verify --gate (défaut 8G, CADENCE_MEMORY_MAX le remplace) ; mal formé, refusé avant la porte. */
+function memoireDeLaPorte(configPath: string): string | null {
+  try {
+    return plafondMemoireDuFichier(configPath);
+  } catch (e) {
+    throw new RafError(`verify --gate : ${(e as Error).message}`);
+  }
+}
+
 /** `verify --gate --sha rév [--project dossier]` (L348) : la porte du projet rejouée au sha ; `--project` est un sous-dossier du dossier courant qui a son propre dépôt. */
 async function verifyGateCommand(values: { sha?: string; project?: string; retry?: string; config?: string }, io: Io): Promise<number> {
   if (values.sha === undefined) throw new RafError('verify --gate : --sha obligatoire (le sha à re-vérifier, jamais une tête mouvante)');
@@ -59,7 +69,8 @@ async function verifyGateCommand(values: { sha?: string; project?: string; retry
   const configPath = resolve(io.cwd, values.config ?? join(top, 'cadence.yaml'));
   const sha = resolveCommit(top, values.sha);
   if (!sha) throw new RafError(`verify --gate : --sha ${values.sha} : commit introuvable dans ${top}`);
-  return verifyGate({ repo: top, sha, config: readPorteConfig(configPath), verify: readVerifyConfig(configPath), now: io.now, out: io.out });
+  const memoryMax = memoireDeLaPorte(configPath); // L1056 : run.memoryMax (défaut 8G, CADENCE_MEMORY_MAX le remplace)
+  return verifyGate({ repo: top, sha, config: readPorteConfig(configPath), verify: readVerifyConfig(configPath), memoryMax, now: io.now, out: io.out });
 }
 
 /**

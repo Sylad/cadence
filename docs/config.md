@@ -214,6 +214,34 @@ run:
 
 `cadence perf` gives the share of the spending in escalation and the lots handed back for the cap ([docs/perf.md](perf.md)).
 
+## Memory cap of runs and gates: `run.memoryMax`
+
+On the pro account on 03-12, one mutant of a mutation test took 12 GB and brought the PC down (WSL out of memory at 24 GB). Every session of
+`cadence run` and every gate command (the run's gate and `cadence verify --gate`) now plays in its own systemd user scope, capped and without
+swap (L1056): `systemd-run --user --scope -p MemoryMax=<cap> -p MemorySwapMax=0`. Past the cap the kernel kills inside that scope, never
+elsewhere on the machine.
+
+```yaml
+run:
+  memoryMax: 8G     # the default; a systemd size (512M, 12G, bytes) or a share of the machine's memory (50%); false: no cap
+```
+
+- **A gate command** over the cap is stopped whole (`OOMPolicy=stop`; the scope ends in `Result=oom-kill`). The gate is red, never
+  replayed, and says it: « porte du run : plafond mémoire atteint (run.memoryMax = 8G, L1056) : « npx stryker run » tuée par le noyau dans
+  son scope systemd, la machine reste debout — … » (`verify --gate : plafond mémoire atteint …` for `cadence verify --gate`).
+- **A session** keeps going (`OOMPolicy=continue`): the kernel kills the biggest process of the scope, the test that runs away, and the
+  session sees `Killed` in its command's output. If the session itself ends killed (SIGKILL), the run says « plafond mémoire atteint
+  probablement »; `cadence run --reponse` resumes it.
+- **Without a systemd user manager** (macOS, a container, WSL without systemd, no user bus), nothing is capped and it is said once:
+  « cadence run <id> : plafond mémoire 8G NON appliqué — macOS n'a ni systemd ni cgroups ; … » (same line for `verify --gate`). cadence
+  tries a capped scope once per process to decide.
+- `CADENCE_MEMORY_MAX` (a size, or `false`) replaces the key for one launch. A gate on another host (`porte.gate.host`) is not capped
+  by this machine. A value that is not a size, a percentage or `false` is refused by `cadence run` before its worktree, by
+  `cadence verify --gate` before the gate, and by the gate that validates `cadence.yaml`.
+
+8G is the pro account's own fix, a third of a 24 GB machine, above cadence's own gate (vitest, 8 workers). A project whose gate needs more
+raises it. Code: `scripts/plafond-memoire.mjs`; tests: `test/plafond-memoire-l1056.test.ts`, `v2/test/run-plafond-memoire-l1056.test.ts`.
+
 ## Session base of a run: `run.session`
 
 Each session of `cadence run` keeps from the user's Claude Code configuration only what a run uses (L936). By default its `--settings`

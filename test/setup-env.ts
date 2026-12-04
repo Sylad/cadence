@@ -28,3 +28,7 @@ process.env.CADENCE_HOME = tempDir();
 
 // L984 : la version en service se lit sous ~/.local/share/cadence ; une racine vide, ni la vraie copie ni le registre npm.
 process.env.CADENCE_SERVICE_ROOT = tempDir();
+
+// L1056 : sans plafond mémoire (run.memoryMax) dans la suite : ni scope systemd par commande de porte, ni ligne de repli sur une machine sans systemd ;
+// les tests du plafond (plafond-memoire-l1056) le posent eux-mêmes.
+process.env.CADENCE_MEMORY_MAX = 'false';

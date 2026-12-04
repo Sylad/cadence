@@ -26,7 +26,7 @@ import { avecRefusCadence, commandesNommees, interditsDuRun, leverPourCadence } 
 import { jouerPorte, ligneTestsTouches, quelleSuite } from './porte-run.js'; // L786, L838 : la porte jouée, son verdict et sa mesure
 import { clePorte as cleLue, lireEtapes, REFUS_DEUX_CLES } from '../../../scripts/etapes-porte.mjs'; // L786 (revue r1, M1) : mêmes étapes que verify --gate ; L855 : porte: ou orchestrate:
 import { etapeAnalyse } from '../../../scripts/analyse.mjs'; // L801 : l'étape analyse de la porte, cliquet par outil
-import { avecMesure, lignesSensibles, type Sensible } from './rejeu.js'; // L842 : rouges rejoués seuls avant correction, commits des corrections
+import { avecMesure, lignesRepli, lignesSensibles, plafondMemoireDuDepot, sessionPlafonnee, type Sensible } from './rejeu.js'; // L842 : rouges rejoués seuls avant correction, commits des corrections ; L1056 : run.memoryMax
 import { etapeTests, lirePorteRapide as lireTestsTouches, type PorteRapide } from '../../../scripts/porte-rapide.mjs'; // L838 : run.fastGate, les tests touchés seulement
 import { consigneNouveautes, entreesQuiCitent, ligneNouveautes, lotVisible } from '../../../scripts/nouveautes-du-run.mjs'; // L794 : entrée Nouveautés d'un lot visible
 import { appliquerAttente, sousTachesDesCommits, sousTachesDuRun, type EtatAttente } from '../../../scripts/attente-fin-run.mjs'; // L982 : sous_taches et attente_restee de l'état
@@ -179,7 +179,7 @@ const LIEN_HOTE = /^CLAUDE_(PID|SSH_\w+|CODE_(CHILD_SESSION|MESSAGING_\w+|SDK_HA
 /** `sujet` : une session qui ne fait pas le travail demandé (L723 : la résolution d'un conflit) ; ses messages ne remplacent pas le rapport du travail. */
 function session(e: Etat, prompt: string, o: Opts, neuve = false, sujet?: string): boolean {
   if (!neuve) retirerRegenerations(e.worktree, e.id, e.base); // L781 (revue r1, M2) : la session ne travaille jamais par-dessus la régénération (rien pendant un rebase en cours)
-  const exec = o.exec ?? creerExecuteur('claude', 4 * 3600_000);
+  const plafonnee = sessionPlafonnee(e.worktree, !o.exec), exec = o.exec ?? creerExecuteur(plafonnee.argv, 4 * 3600_000); // L1056 : dans un scope systemd plafonné (run.memoryMax)
   // L699 : le modèle est celui du lancement, gardé dans l'état (une reprise par --reponse ne le change pas) ; un état d'avant L699 n'en a pas : opus.
   // porte.prodAccess (comme les vagues de la v1) : sans lui, ni kubectl, ni helm, ni KUBECONFIG ; avec lui, la session joue le banc du projet ; L808 (revue r1) : jamais la garde de lecture d'un bras de banc (CADENCE_LECTURE_BORNEE, _ZONES), un run lit ses pièces hors du worktree
   const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !LIEN_HOTE.test(k) && !/^CADENCE_(RUN_JOURNAL|RUN_ID|LECTURE_BORNEE|LECTURE_ZONES)$/.test(k))), CADENCE_CLONE: e.worktree, CADENCE_PIECES: JSON.stringify(e.pieces), CADENCE_BANC_RACINE: dossierRuns(e.repo), ...(e.acces_cluster ? {} : { KUBECONFIG: '/dev/null' }), NODEVICE_SELECT: '1' }; // L1021 : comme environnementNeutre du banc (../bench/bras.ts), une capture Playwright n'attend plus l'affichage
@@ -195,7 +195,7 @@ function session(e: Etat, prompt: string, o: Opts, neuve = false, sujet?: string
     () => exec(['-p', prompt, ...(neuve ? ['--session-id', e.session] : e.session ? ['--resume', e.session] : []), ...argsClaude(bras, e.worktree, interdits, reglages)], { cwd: e.worktree, env }));
   const id = ajouterSession(claudeVide(), brut.stdout).modeles.join(', '); // L756 (issue #61) : l'id exact de la session, pas l'alias passé à --model
   if (id) e.passes.at(-1)!.id_modele = id;
-  const r = lire(brut), cause = causeSession(brut); if (cause) o.out(cause); // L711 : une session arrêtée par un signal le dit dans le journal, avant la suite habituelle
+  const r = lire(brut), cause = causeSession(brut); plafonnee.apres(brut.code, o.out); if (cause) o.out(cause); // L1056 : une session tuée dans son scope plafonné le dit ; L711 : une session arrêtée par un signal le dit dans le journal, avant la suite habituelle
   e.session = r.session || e.session; e.cout_usd += r.cout;
   // D-15 : une fin de quota n'est pas un échec. La limite Opus seule bascule sur fable dans la même session ; les limites hebdo et de 5 h (L864) bloquent tous les modèles : on attend.
   const q = reconnaitreQuota(r.resultat || brut.stdout, (o.maintenant ?? (() => new Date()))());
@@ -483,8 +483,8 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   if (!ID_RUN.test(id)) throw new Error(`cadence run : id de run mal formé : ${id}`);
   const runs = dossierRuns(repo), worktree = cheminWorktree(repo, runs, `${basename(repo)}-${id}`); // L705 (C1) : hors du dépôt avec run.worktreeOutside (run.session validé aussi, L936) ; état, verrou, journal dans runs
   // L726 : Opus par défaut, Fable à la 3e passe de correction du lot ou après deux revues non conformes (runs précédents du lot, revue du plan au lancement) ;
-  // L971 : pas au-delà du plafond de coût du lot (run.escalationCostCap, refusé mal formé avant tout), le run est alors rendu au lead sans session
-  const plafond = plafondDuDepot(repo), depart = departDuLot({ modele: choisi, raison: a.modele ? a.modeleRaison ?? '--modele' : 'par défaut' }, a.lot, { dossier: runs, repo, id, raf: a.raf ?? RAF, plafond });
+  // L971 : pas au-delà du plafond de coût du lot (run.escalationCostCap, refusé mal formé avant tout), le run est alors rendu au lead sans session ; L1056 : run.memoryMax aussi
+  const memoire = plafondMemoireDuDepot(repo), plafond = plafondDuDepot(repo), depart = departDuLot({ modele: choisi, raison: a.modele ? a.modeleRaison ?? '--modele' : 'par défaut' }, a.lot, { dossier: runs, repo, id, raf: a.raf ?? RAF, plafond });
   if (depart.rendu) return renduAuLancement({ id, repo, cible, base: git(repo, 'rev-parse', 'HEAD'), worktree, fichier: join(runs, `${basename(repo)}-${id}.json`), demande: a.demande, lot: a.lot, journal: a.journal }, depart, { sauver, out: a.out });
   if (a.lot) commiterStart(repo, a.lot, id, a.out); // L796 (3) : avant le worktree, qui part du commit
   // L722 : D-1.json modifié à la main pendant un run (13-11) a fait refuser l'intégration ; ce qui n'est pas commité au départ est nommé (lu avant le worktree).
@@ -504,7 +504,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   sauver(e);
   verrouiller(e);
   a.out(`cadence run ${id} : session ${modeleDit(modele, depart.raison)} en mode ${aig.mode} (${aig.raison}) dans ${worktree}${aig.migration ? ` ; cadence.yaml : ${aig.migration}` : ''}`);
-  sousTaches.lignes.forEach((l) => a.out(l));
+  [...sousTaches.lignes, ...lignesRepli(`cadence run ${id}`, memoire)].forEach((l) => a.out(l)); // L1056 : sans systemd utilisateur (macOS), le plafond non appliqué, dit une fois
   if (sales.length) a.out(`cadence run ${id} : l'arbre principal a des modifications non commitées (hors plan en attente) : ${nommerFichiers(sales)} — le run part de `
     + `${e.base.slice(0, 7)} sans elles ; les commiter sur ${cible} pendant le run est refusé pour un fichier que le run touche (L796), et un fichier que le run change aussi fera échouer l'intégration`);
   const nouveautes = a.lot && visible ? consigneNouveautes(a.lot, { maintenant: (a.maintenant ?? (() => new Date()))(), regenere: aRegenerer(worktree) }) : '';

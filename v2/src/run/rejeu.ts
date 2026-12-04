@@ -7,7 +7,9 @@ import { join } from 'node:path';
 import { cleDuTexte } from '../../../scripts/cle-porte.mjs'; // L855 : porte: (ou son ancien nom orchestrate:)
 import { lignesARelire } from '../../../scripts/analyse.mjs';
 import { jouerRejeu, rejeuDeCommandeJouee, rejeuxDesTests, rejouerRouges } from '../../../scripts/rejeu-rouges.mjs';
+import { lignePlafondAtteint, plafondAtteint, plafondDuRun, sousPlafond } from '../../../scripts/plafond-memoire.mjs'; // L1056 : la commande dans un scope systemd plafonné
 import { delaiSelonWorkers, ligneWorkers, workersDeLaMachine, type WorkersPorte } from '../../../scripts/workers-charge.mjs'; // L812 : les workers de la porte selon la charge
+export { lignesRepli, plafondMemoireDuDepot, sessionPlafonnee } from '../../../scripts/plafond-memoire.mjs'; // L1056 : pour run.ts, la session et le lancement sous run.memoryMax
 export { avecMesure } from '../../../scripts/passes-porte-rouge.mjs'; // les commits d'une correction, écrits à côté de la mesure qui les lit
 
 export interface Sensible { test: string; ms: number; commande: string } // un test rouge dans la suite de la porte, vert rejoué seul
@@ -39,9 +41,11 @@ function rejeuSeul(e: Joueur, c: string, sortie: string, out: (l: string) => voi
 
 /** Une commande de la porte ; en échec (pas un délai dépassé), ses rouges sont rejoués seuls d'abord. `ok` : verte, ou rouge de tests sensibles seulement. */
 function jouerCommande(c: string, e: Joueur, out: (l: string) => void, ms: number, workers: number): { ok: boolean; sortie: string; stdout: string } {
-  const r = spawnSync('bash', ['-c', c], { cwd: e.worktree, env: { ...process.env, CADENCE_TEST_WORKERS: String(workers) }, encoding: 'utf8', timeout: ms, maxBuffer: 64 << 20 });
+  const memoire = plafondDuRun(e.worktree), { argv: [cmd, ...args], unite } = sousPlafond(memoire, 'porte', ['bash', '-c', c]);
+  const r = spawnSync(cmd, args, { cwd: e.worktree, env: { ...process.env, CADENCE_TEST_WORKERS: String(workers) }, encoding: 'utf8', timeout: ms, maxBuffer: 64 << 20 });
   const stdout = r.stdout ?? '', tout = `${stdout}${r.stderr ?? ''}`;
   if (r.status === 0) return { ok: true, sortie: '', stdout };
+  if (plafondAtteint(unite, r)) { out(`porte du run : ${lignePlafondAtteint(`« ${c} »`, memoire!)}`); return { ok: false, sortie: `$ ${c}\n${lignePlafondAtteint('la commande', memoire!)}\n${tout.slice(-4000)}`, stdout }; } // L1056 : jamais rejouée
   const seul = r.status === null ? { vert: false, dit: '' } : rejeuSeul(e, c, tout, out);
   return { ok: seul.vert, sortie: `$ ${c}\n${tout.slice(-4000)}${r.error ? `\n${r.error.message}` : ''}${seul.dit}`, stdout };
 }

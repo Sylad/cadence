@@ -38,6 +38,8 @@
     "scripts/regeneration.d.mts",
     "scripts/plafond-escalade.mjs",
     "scripts/plafond-escalade.d.mts",
+    "scripts/plafond-memoire.mjs",
+    "scripts/plafond-memoire.d.mts",
     "scripts/attente-fin-run.mjs",
     "scripts/attente-fin-run.d.mts",
     "scripts/reprise-api.mjs",

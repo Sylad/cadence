@@ -4,8 +4,8 @@
 // (v2/src/run/regenerer.ts) et par la validation de cadence.yaml (src/config-set.ts, validateConfig) : un fichier que l'une accepte, l'autre l'accepte.
 // JavaScript sans dépendance, comme scripts/references.mjs : src et v2 l'importent hors de leur rootDir. Il lit la valeur déjà analysée (pas de yaml ici).
 
-const FORME = 'run: { purgeAfterDays: <jours>, worktreeOutside: <true|false>, regenerate: [{ command: <commande>, dir: <dossier du dépôt> }], fastGate: <true|{ command, dir, full }>, union: [<motif de chemin>], escalationCostCap: <dollars|false>, session: { parentClaudeMd, userClaudeMd, keepAgents, keepSkills, keepMcpServers } }';
-const CLES_RUN = ['purgeAfterDays', 'worktreeOutside', 'regenerate', 'fastGate', 'union', 'escalationCostCap', 'session']; // les clés de run: lues ailleurs : v2/src/run/purger.ts, v2/src/socle.ts ; fastGate : scripts/porte-rapide.mjs (L838) ; session : ici (L936), lue par v2/src/socle.ts ; union : ici (L970), lue par v2/src/run/union.ts ; escalationCostCap : ici (L971), lue par v2/src/run/plafond.ts
+const FORME = 'run: { purgeAfterDays: <jours>, worktreeOutside: <true|false>, regenerate: [{ command: <commande>, dir: <dossier du dépôt> }], fastGate: <true|{ command, dir, full }>, union: [<motif de chemin>], escalationCostCap: <dollars|false>, memoryMax: <taille|false>, session: { parentClaudeMd, userClaudeMd, keepAgents, keepSkills, keepMcpServers } }';
+const CLES_RUN = ['purgeAfterDays', 'worktreeOutside', 'regenerate', 'fastGate', 'union', 'escalationCostCap', 'memoryMax', 'session']; // les clés de run: lues ailleurs : v2/src/run/purger.ts, v2/src/socle.ts ; fastGate : scripts/porte-rapide.mjs (L838) ; session : ici (L936), lue par v2/src/socle.ts ; union : ici (L970), lue par v2/src/run/union.ts ; escalationCostCap : ici (L971), lue par v2/src/run/plafond.ts ; memoryMax : ici (L1056), lue par scripts/plafond-memoire.mjs
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const texte = (v) => typeof v === 'string' && v.trim() !== '';
 
@@ -30,6 +30,7 @@ export function lireRegeneration(valeur, fichier) {
     sessionRun(valeur.session);
     unionRun(valeur.union);
     plafondRun(valeur.escalationCostCap);
+    memoireRun(valeur.memoryMax);
     const r = valeur.regenerate;
     if (r == null) return [];
     if (!Array.isArray(r) || r.length === 0) throw new Error('run.regenerate : liste non vide de { command, dir } attendue');
@@ -128,6 +129,30 @@ export function lirePlafondEscalade(valeur, fichier) {
   try {
     if (valeur != null && !estObjet(valeur)) throw new Error(`run doit être un objet ${FORME}`);
     return plafondRun(valeur?.escalationCostCap);
+  } catch (e) {
+    throw new Error(`${fichier} : ${e.message}`);
+  }
+}
+
+// L1056 (retour du compte pro du 03-12 : un mutant du test de mutation de canopy-charts a pris 12 Go et fait tomber le PC, OOM de WSL à 24 Go) : plafond
+// mémoire de chaque session de cadence run et de chaque commande de porte, appliqué par systemd-run (scripts/plafond-memoire.mjs). Une taille de MemoryMax=
+// de systemd (octets, ou suffixe K, M, G, T, base 1024) ou un pourcentage de la mémoire de la machine ; `false` : aucun plafond. Défaut 8G : la parade du pro,
+// un tiers d'une machine de 24 Go, au-dessus d'une porte de cadence (vitest à 8 workers) qui tient sous 4 Go.
+export const PLAFOND_MEMOIRE_DEFAUT = '8G';
+const TAILLE_MEMOIRE = /^(?:[1-9]\d*[KMGT]?|(?:[1-9]\d?|100)%)$/;
+function memoireRun(v) {
+  if (v == null) return PLAFOND_MEMOIRE_DEFAUT;
+  if (v === false) return null;
+  if (typeof v !== 'string' || !TAILLE_MEMOIRE.test(v.trim())) throw new Error(`run.memoryMax : une taille (8G, 512M, octets) ou un pourcentage de la mémoire (50%), ou false (aucun plafond) attendu (reçu « ${String(v)} »)`);
+  return v.trim();
+}
+
+/** `valeur` : ce que le YAML donne sous `run:`. Rend le plafond mémoire d'une session ou d'une commande de porte (défaut sans la clé), null pour `false` ;
+ * une forme mal formée lève une Error `fichier : …`. */
+export function lirePlafondMemoire(valeur, fichier) {
+  try {
+    if (valeur != null && !estObjet(valeur)) throw new Error(`run doit être un objet ${FORME}`);
+    return memoireRun(valeur?.memoryMax);
   } catch (e) {
     throw new Error(`${fichier} : ${e.message}`);
   }

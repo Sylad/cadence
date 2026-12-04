@@ -97,5 +97,8 @@ porte:
   from `worktreeDeps` (default: every `node_modules` and `.venv`); `verify.inPlace` forces one or the other
   ([deliver](deliver.md#verify---gate-replay-the-projects-gate-at-a-sha-l348)). With `porte.gate.host` the gate runs by
   ssh on another machine, with `gate.overflow` only when this one is busy: [remote gate](remote-gate.md).
+- **A memory cap (L1056).** Each gate command plays in a systemd user scope capped at `run.memoryMax` (default 8G, no swap).
+  A command over it is killed, the gate is red and says « plafond mémoire atteint »; without systemd (macOS) it says the cap
+  is not applied ([config](config.md#memory-cap-of-runs-and-gates-runmemorymax)).
 - **A test that reads the plan (L450).** `porte.gate.readsPlan` tells the pre-push that a commit of the plan alone can
   change what the gate says: such a commit is not crossed.

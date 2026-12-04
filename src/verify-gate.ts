@@ -19,6 +19,7 @@ import { reportCiParity } from './porte/ci-parity.js';
 import { tryRemote } from './verify-gate-remote.js';
 import { GATE_TIMEOUT_MS, type Ran } from './remote-gate.js';
 import { ignorerPerime, lignesPerime, remettreANiveau } from '../scripts/environnement-porte.mjs';
+import { lignePlafondAtteint, ligneRepli, plafondAtteint, sousPlafond } from '../scripts/plafond-memoire.mjs'; // L1056 : run.memoryMax, chaque commande dans un scope systemd plafonné
 import { lireEtapes } from '../scripts/etapes-porte.mjs'; // L786 (revue r1, M1) : mêmes étapes que la porte de cadence run
 
 /** Lignes de la fin de la sortie montrées quand aucun test n'est identifiable dans une sortie rouge. */
@@ -54,13 +55,25 @@ function killGroup(pgid: number): void {
   }
 }
 
+/** L1056 : le plafond mémoire des commandes (`run.memoryMax`, null : aucun) et où dire qu'une commande l'a atteint. */
+interface Memoire { max: string | null; out: (line: string) => void }
+
+/** La sortie d'une commande tuée au plafond mémoire (L1056) : la ligne qui le dit est aussi écrite, la porte le dit même sans test nommé. */
+function auPlafond(cmd: string, output: string, mem: Memoire): string {
+  mem.out(`verify --gate : ${lignePlafondAtteint(`« ${cmd} »`, mem.max ?? '')}`);
+  return `${output}\n${lignePlafondAtteint('la commande', mem.max ?? '')}`;
+}
+
 /**
  * Une commande `sh -c` dans `cwd`, sortie standard et d'erreur réunies ; au délai, tout son groupe de processus est tué.
  * `group` reçoit le groupe en cours : le nettoyage d'un signal reçu par cadence le tue avant de retirer le worktree.
+ * L1056 : sous le plafond `mem.max`, la commande joue dans un scope systemd (systemd-run, MemoryMax, sans swap) ; tuée au plafond, la sortie le dit.
  */
-function sh(cmd: string, cwd: string, timeoutMs: number, group: { pgid?: number }, env: Record<string, string | undefined>): Promise<Ran> {
+function sh(cmd: string, cwd: string, o: { timeoutMs: number; group: { pgid?: number }; env: Record<string, string | undefined>; mem: Memoire }): Promise<Ran> {
+  const { timeoutMs, group, env, mem } = o;
+  const { argv: [bin, ...args], unite } = sousPlafond(mem.max, 'porte', ['sh', '-c', cmd]);
   return new Promise((resolve) => {
-    const child = spawn('sh', ['-c', cmd], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+    const child = spawn(bin, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
     const pgid = child.pid;
     if (pgid === undefined) {
       child.once('error', (e) => resolve({ code: 127, output: e.message }));
@@ -74,10 +87,11 @@ function sh(cmd: string, cwd: string, timeoutMs: number, group: { pgid?: number 
       timedOut = true;
       killGroup(pgid);
     }, timeoutMs);
-    child.once('close', (code) => {
+    child.once('close', (code, signal) => {
       clearTimeout(timer);
       killGroup(pgid); // ce que la commande a laissé en arrière-plan ne survit pas à elle
       group.pgid = undefined;
+      if (!timedOut && plafondAtteint(unite, { status: code, signal })) output = auPlafond(cmd, output, mem);
       resolve({ code: timedOut ? 124 : (code ?? 1), output: timedOut ? `${output}\ndélai dépassé (${Math.round(timeoutMs / 60_000)} min)` : output });
     });
   });
@@ -99,6 +113,8 @@ export interface GateCtx {
   now?: () => Date;
   /** Cœurs de la machine (défaut : ceux du système) ; sert au calcul de CADENCE_TEST_WORKERS. */
   cores?: number;
+  /** L1056 : plafond mémoire de chaque commande locale (`run.memoryMax`, lu par la commande verify) ; absent ou null : aucun. */
+  memoryMax?: string | null;
   /** Charge de la machine, load average à 1 min (défaut : celle du système) ; sert au calcul de CADENCE_TEST_WORKERS d'une porte locale (L812). */
   load?: number;
 }
@@ -200,7 +216,7 @@ async function copyGateDeps(repo: string, dir: string, config: PorteConfig): Pro
  * charge laisse libres, la valeur de l'appelant l'emporte. `ready(cwd, from)` : faux si l'environnement du dossier est périmé (L764, dit par `stale`), sinon
  * la ligne des workers est dite, juste avant les étapes. Une porte sur l'hôte calcule la sienne (R13).
  */
-function localGate(ctx: GateCtx, base: Record<string, string | undefined>, short: string): { env: Record<string, string | undefined>; timeoutMs: number; ready: (cwd: string, from?: string) => boolean } {
+function localGate(ctx: GateCtx, base: Record<string, string | undefined>, short: string): { env: Record<string, string | undefined>; timeoutMs: number; ready: (cwd: string, from?: string) => boolean; mem: Memoire } {
   const workers = workersSelonCharge({ env: { ...base, CADENCE_MAX_SESSIONS: String(configuredCap(base)) }, coeurs: ctx.cores ?? availableParallelism(), charge: ctx.load ?? loadavg()[0] });
   const env = { ...base, [TEST_WORKERS_ENV]: String(workers.workers) };
   // L812/t1 : moins de workers, plus de temps ; GATE_TIMEOUT_MS vaut pour la part pleine (un délai passé par l'appelant reste le sien)
@@ -208,9 +224,11 @@ function localGate(ctx: GateCtx, base: Record<string, string | undefined>, short
   const ready = (cwd: string, from?: string): boolean => {
     if (stale(cwd, short, env, ctx.out, from)) return false;
     ctx.out(ligneWorkers(`verify --gate ${short}`, workers, timeoutMs));
+    const repli = ligneRepli(`verify --gate ${short}`, ctx.memoryMax ?? null); // L1056 : sans systemd utilisateur, dit une fois
+    if (repli) ctx.out(repli);
     return true;
   };
-  return { env, timeoutMs, ready };
+  return { env, timeoutMs, ready, mem: { max: ctx.memoryMax ?? null, out: ctx.out } };
 }
 
 async function playGate(ctx: GateCtx): Promise<number> {
@@ -218,7 +236,7 @@ async function playGate(ctx: GateCtx): Promise<number> {
   const allSteps = gateSteps(config);
   const short = sha.slice(0, 7);
   const base = ctx.env ?? process.env;
-  const { env, timeoutMs, ready } = localGate(ctx, base, short);
+  const { env, timeoutMs, ready, mem } = localGate(ctx, base, short);
   if (allSteps.length === 0) {
     out('verify --gate : ni porte.test ni porte.build déclarés dans cadence.yaml — rien à rejouer');
     return 2;
@@ -247,7 +265,7 @@ async function playGate(ctx: GateCtx): Promise<number> {
       if (group.pgid !== undefined) killGroup(group.pgid);
     });
     try {
-      const { code, summary } = await runSteps(allSteps, (cmd) => sh(cmd, repo, timeoutMs, group, env), ctx.out, config, short);
+      const { code, summary } = await runSteps(allSteps, (cmd) => sh(cmd, repo, { timeoutMs, group, env, mem }), ctx.out, config, short);
       // Une vague intègre ses lots par fast-forward dans cet arbre et y commite son plan : s'il a bougé pendant la porte, les commandes ont lu un mélange de commits.
       const moved = mainTreeMoved(repo, sha);
       if (moved === null) {
@@ -292,7 +310,7 @@ async function playGate(ctx: GateCtx): Promise<number> {
     if (why !== obstacle) sayDirty(repo, short, out);
     if (!ready(dir, repo)) return 2;
     if (missing.length) out(`dépendances déclarées absentes de l'arbre principal, non copiées : ${missing.join(', ')}`);
-    const done = await runSteps(allSteps, (cmd) => sh(cmd, dir, timeoutMs, group, env), out, config, short);
+    const done = await runSteps(allSteps, (cmd) => sh(cmd, dir, { timeoutMs, group, env, mem }), out, config, short);
     out(done.summary);
     return done.code;
   } finally {

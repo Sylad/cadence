@@ -6067,11 +6067,13 @@ lots:
     finished: 2026-12-04
   - id: L1038
     title: L1029 — g. cadence run sans le banc (docs/etudes/nettoyage-L1029.md §3)
-    status: doing
+    status: done
     estimate: 0.5
     after: [ L1032 ]
     created: 2026-12-03
     started: 2026-12-04
+    review: { date: 2026-12-04, verdict: "conforme après 1 correction (revue Opus, tmp/lead/cad-L1038-claude.md) : code déplacé identique hors imports ; budget R29 = reclassement (noyau +86 = session 83 + io 3, total 6671 → 6695) ; run/cli.ts 25 fichiers, 0 bench/sequence ; §11 14 clés juste. Majeur corrigé : changelog.d/L1038.md disait que cadence run ne charge plus le banc (faux : v2/src/cli.ts l'importe)", commit: b453a672b053314c06506e2a2686d2becf6590f3 }
+    finished: 2026-12-04
   - id: L1039
     title: L1029 — h. Longueur des lignes sous cliquet (docs/etudes/nettoyage-L1029.md §3)
     status: todo

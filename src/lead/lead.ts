@@ -246,15 +246,22 @@ export interface TourRow {
   reviewAdvice?: ReviewAdvice[];
 }
 
-const empty = (project: string): TourRow => ({ project, doing: [], drift: [], notes: [], next: null, progress: { done: 0, doing: 0, todo: 0, added7: 0 }, repo: [] });
+const empty = (project: string): TourRow => ({
+  project, doing: [], drift: [], notes: [], next: null, progress: { done: 0, doing: 0, todo: 0, added7: 0 }, repo: [],
+});
 
 /** Les lots non clos du plan, hors récurrents, chacun suivi de ses sous-tâches non closes ; celles d'un lot clos ou récurrent sortent avec lui. */
 function openLots(lots: Lot[]): TourLot[] {
   return lots
     .filter((l) => isOpen(l.status) && !isRecurring(l))
     .flatMap((l): TourLot[] => [
-      { id: l.id, title: l.title, status: l.status as 'todo' | 'doing', after: l.after, ...(l.parent ? { parent: l.parent } : {}), ...(l.review ? { reviewed: true as const } : {}), ...chainFields(l) },
-      ...l.tasks.filter((t) => isOpen(t.status)).map((t): TourLot => ({ id: `${l.id}/${t.id}`, title: t.title, status: t.status as 'todo' | 'doing', after: [], parent: l.id })),
+      {
+        id: l.id, title: l.title, status: l.status as 'todo' | 'doing', after: l.after,
+        ...(l.parent ? { parent: l.parent } : {}), ...(l.review ? { reviewed: true as const } : {}), ...chainFields(l),
+      },
+      ...l.tasks
+        .filter((t) => isOpen(t.status))
+        .map((t): TourLot => ({ id: `${l.id}/${t.id}`, title: t.title, status: t.status as 'todo' | 'doing', after: [], parent: l.id })),
     ]);
 }
 
@@ -359,7 +366,10 @@ export function tourRow(dir: string, today: Day, idle = TOUR_IDLE, name = basena
     row.lots = openLots(lots);
     const closed = lots.filter((l) => l.status === 'done' && l.every === undefined && l.finished !== undefined).map((l) => {
       const { qa, visible } = chainFields(l);
-      return { id: l.id, finished: l.finished!, ...(l.delivered ? { delivered: true as const } : {}), ...(l.delivered?.date ? { deliveredOn: l.delivered.date } : {}), ...(qa ? { qa } : {}), ...(visible ? { visible } : {}) };
+      return {
+        id: l.id, finished: l.finished!, ...(l.delivered ? { delivered: true as const } : {}),
+        ...(l.delivered?.date ? { deliveredOn: l.delivered.date } : {}), ...(qa ? { qa } : {}), ...(visible ? { visible } : {}),
+      };
     });
     if (closed.length) row.closed = closed;
     const waiting = [...gateWaiting(lots, blocked), ...apresWaiting(lots, blocked, today)].map((g) => g.lot.id);
@@ -427,7 +437,9 @@ export function leadTourEntries(parent: string, today: Day, idle = TOUR_IDLE, de
   // ce dossier ; la priorité et l'ordre alphabétique lisent le nom du dossier, comme cadence suivant
   const rows = dirs.map((dir) => ({ dir, key: basename(dir), row: tourRow(dir, today, idle, relative(parent, dir).split(sep).join('/')) }));
   const priority = attempt(() => readPriority(parent), [] as string[]);
-  const sorted = withFree(rows.sort((a, b) => priorityRank(a.key, priority) - priorityRank(b.key, priority) || a.key.localeCompare(b.key) || a.row.project.localeCompare(b.row.project)), today);
+  const sorted = withFree(rows.sort((a, b) => priorityRank(a.key, priority) - priorityRank(b.key, priority)
+    || a.key.localeCompare(b.key)
+    || a.row.project.localeCompare(b.row.project)), today);
   return [...problems, ...sorted];
 }
 
@@ -489,14 +501,16 @@ export function tourUnpublishedLines(rows: TourRow[]): string[] {
  * n'en marque aucune ; un lot que la config git ne nomme pas (`cadence-lot` absent : `lot` est le nom de la branche) n'a que « intégrer ou retirer à la main ».
  */
 export function tourStaleBranchLines(rows: TourRow[], now = Date.now()): string[] {
-  return rows.flatMap((r) => (r.worktrees ?? []).filter((t) => t.unintegrated > 0 && t.created > 0 && now - t.created > UNDECIDED_BRANCH_HOURS * 3600_000).map((t) => {
-    const head = `⚠ ${r.project} · ${t.lot} · branche créée il y a ${ageText(now - t.created)}, toujours non intégrée (${t.unintegrated} commit(s) non intégré(s))`;
-    if (!t.lot.includes(':')) return `${head} · lot non identifié (config git sans cadence-lot) : intégrer ou retirer la branche ${t.branch} à la main`;
-    const g = r.branchGestures?.[t.branch];
-    const lot = t.lot.slice(t.lot.indexOf(':') + 1);
-    const pick = `reprendre ses commits : git cherry-pick ${t.base}..${t.branch}${g?.stale ? ` (${g.stale} : conflits à résoudre à la main)` : ''}`;
-    return [head, `branche d'une vague d'avant le retrait (L850)`, pick, `ou relancer le lot : cadence run "<demande>" --lot ${lot}`, `puis la retirer : ${removeGesture(t)}`].join(' · ');
-  }));
+  return rows.flatMap((r) => (r.worktrees ?? [])
+    .filter((t) => t.unintegrated > 0 && t.created > 0 && now - t.created > UNDECIDED_BRANCH_HOURS * 3600_000)
+    .map((t) => {
+      const head = `⚠ ${r.project} · ${t.lot} · branche créée il y a ${ageText(now - t.created)}, toujours non intégrée (${t.unintegrated} commit(s) non intégré(s))`;
+      if (!t.lot.includes(':')) return `${head} · lot non identifié (config git sans cadence-lot) : intégrer ou retirer la branche ${t.branch} à la main`;
+      const g = r.branchGestures?.[t.branch];
+      const lot = t.lot.slice(t.lot.indexOf(':') + 1);
+      const pick = `reprendre ses commits : git cherry-pick ${t.base}..${t.branch}${g?.stale ? ` (${g.stale} : conflits à résoudre à la main)` : ''}`;
+      return [head, `branche d'une vague d'avant le retrait (L850)`, pick, `ou relancer le lot : cadence run "<demande>" --lot ${lot}`, `puis la retirer : ${removeGesture(t)}`].join(' · ');
+    }));
 }
 
 /** Retirer une branche de lot gardée et son worktree s'il existe encore : les commandes git. */
@@ -504,14 +518,23 @@ const removeGesture = (t: KeptTree): string => `${t.dir && t.dirExists ? `git wo
 
 const DRIFT_SHOWN = 2;
 
+/** L'activité d'un lot en cours dans le tour : aucune, silencieux depuis n jours, ou rien à dire. */
+const doingActivity = (d: TourRow['doing'][number]): string[] =>
+  d.noActivity ? ['aucune activité'] : d.silentDays === undefined ? [] : [`silencieux ${d.silentDays}j`];
+
 /** Une ligne par projet : projet · en cours · dérive · notes · prochain lot prêt · dépôt. */
 export function tourLine(r: TourRow): string {
   if (r.error) return `${r.project} · ✗ erreur : ${r.error}`;
-  const doing = r.doing.length ? r.doing.map((d) => `${d.id} (${[commitCount(d.commits), ...(d.noActivity ? ['aucune activité'] : d.silentDays === undefined ? [] : [`silencieux ${d.silentDays}j`])].join(', ')})`).join(', ') : 'rien';
+  const doing = r.doing.length
+    ? r.doing.map((d) => `${d.id} (${[commitCount(d.commits), ...doingActivity(d)].join(', ')})`).join(', ')
+    : 'rien';
   const drift = r.drift.length
     ? `${r.drift.length} (${r.drift.slice(0, DRIFT_SHOWN).join(' ; ')}${r.drift.length > DRIFT_SHOWN ? ' ; …' : ''})`
     : 'aucune';
   const notes = r.notes.length ? `${truncate(r.notes.join(' / '), NOTES_MAX)}${r.staleNotes ? ` ${staleText(r.staleNotes)}` : ''}` : 'aucune';
   const next = r.next ? `${r.next.id} ${truncate(r.next.title, TITLE_MAX)}${r.next.head ? ` (en tête : ${r.next.head})` : ''}` : 'aucun';
-  return [r.project, `en cours ${doing}`, `dérive ${drift}`, `notes : ${notes}`, `prochain ${next}`, ...(r.waiting?.length ? [`attend ${r.waiting.join(', ')}`] : []), `dépôt ${r.repo.length ? r.repo.join(', ') : 'propre'}`].join(' · ');
+  return [
+    r.project, `en cours ${doing}`, `dérive ${drift}`, `notes : ${notes}`, `prochain ${next}`,
+    ...(r.waiting?.length ? [`attend ${r.waiting.join(', ')}`] : []), `dépôt ${r.repo.length ? r.repo.join(', ') : 'propre'}`,
+  ].join(' · ');
 }

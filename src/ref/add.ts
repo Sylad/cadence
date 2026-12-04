@@ -68,7 +68,9 @@ export function add(o: AddOptions): { slug: string; docDir: string; doc: StoredD
   const slug = o.slug ?? slugOf(file);
   if (!SLUG.test(slug)) throw new RafError(`ref : slug invalide : « ${slug} » (lettres minuscules, chiffres et tirets ; --slug pour le choisir)`);
   const total = pageCount(tools, file);
-  const wanted = o.sections === undefined ? (total <= WHOLE_DOCUMENT_MAX ? Array.from({ length: total }, (_, i) => i + 1) : []) : parseSections(o.sections, total);
+  const wanted = o.sections === undefined
+    ? (total <= WHOLE_DOCUMENT_MAX ? Array.from({ length: total }, (_, i) => i + 1) : [])
+    : parseSections(o.sections, total);
   const sha256 = createHash('sha256').update(readFileSync(file)).digest('hex');
   const docDir = join(o.refsDir(), slug);
   const before = readDocument(docDir);
@@ -101,7 +103,9 @@ export function add(o: AddOptions): { slug: string; docDir: string; doc: StoredD
   const placed: Placed[] = [];
   for (const img of listed) {
     const box = regions.get(img.page)?.[img.rank - 1];
-    const stored: StoredImage = box && rendered.has(img.page) ? { page: img.page, file: `images/${imageFile(img.page, img.slot)}`, x: box.x, y: box.y, l: box.l, h: box.h } : { page: img.page, file: null, x: null, y: null, l: null, h: null };
+    const stored: StoredImage = box && rendered.has(img.page)
+      ? { page: img.page, file: `images/${imageFile(img.page, img.slot)}`, x: box.x, y: box.y, l: box.l, h: box.h }
+      : { page: img.page, file: null, x: null, y: null, l: null, h: null };
     images.push(stored);
     placed.push({ page: img.page, box: stored.x === null ? null : { x: stored.x, y: stored.y!, l: stored.l!, h: stored.h! } });
   }

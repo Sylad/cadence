@@ -24,8 +24,14 @@ const USAGE_EVAL = 'usage : cadence ref eval <attendu.json | dossier> <lecture.j
 const USAGE_CORPUS = 'usage : cadence ref corpus <dossier> [--sans-rendu]';
 const USAGE_MEASURE = 'usage : cadence ref measure <slug> <page> <page | x,y | x,y,l,h> [--quoi couleurs|contraste|boites|texte] [--largeur 1440] [--json]';
 
+/** Les options de `cadence ref`, telles que la ligne de commande les lit. */
+type RefValues = {
+  sections?: string; slug?: string; model?: string; config?: string; 'sans-rendu'?: boolean; out?: string; seuil?: string; 'model-b'?: string;
+  double?: boolean; quoi?: string; largeur?: string; json?: boolean;
+};
+
 /** `cadence ref <sous-verbe> …` : les documents de référence (issue #14) ; `check` valide un inventaire ou une lecture. */
-export function refCommand(rest: string[], values: { sections?: string; slug?: string; model?: string; config?: string; 'sans-rendu'?: boolean; out?: string; seuil?: string; 'model-b'?: string; double?: boolean; quoi?: string; largeur?: string; json?: boolean }, root: string, io: Io): number | Promise<number> {
+export function refCommand(rest: string[], values: RefValues, root: string, io: Io): number | Promise<number> {
   const [verb, ...args] = rest;
   const configPath = resolve(io.cwd, values.config ?? join(root, 'cadence.yaml'));
   let migrationDite = false; // L'ancienne forme de references: est dite une fois par commande, sur la sortie d'erreur
@@ -39,10 +45,16 @@ export function refCommand(rest: string[], values: { sections?: string; slug?: s
   }
   if (verb === 'analyse' && args.length === 1) {
     const claude = realClaude(io.env.CADENCE_CLAUDE_BIN || 'claude', io.env);
-    return analyse({ document: args[0]!, slug: values.slug, sections: values.sections, model: values.model, modelB: values['model-b'], double: values.double === true, seuil: values.seuil, env: io.env, cwd: io.cwd, refsDir, configPath, claudeHome: claudeConfigDir(io.env), now: io.now(), out: io.out, err: io.err, claude, agents: readAgents(AGENTS_DIR) });
+    return analyse({
+      document: args[0]!, slug: values.slug, sections: values.sections, model: values.model, modelB: values['model-b'],
+      double: values.double === true, seuil: values.seuil, env: io.env, cwd: io.cwd, refsDir, configPath,
+      claudeHome: claudeConfigDir(io.env), now: io.now(), out: io.out, err: io.err, claude, agents: readAgents(AGENTS_DIR),
+    });
   }
   if (verb === 'measure' && args.length === 3) {
-    measure({ slug: args[0]!, page: args[1]!, zone: args[2]!, quoi: values.quoi, largeur: values.largeur, env: io.env, refsDir, json: values.json === true, out: io.out });
+    measure({
+      slug: args[0]!, page: args[1]!, zone: args[2]!, quoi: values.quoi, largeur: values.largeur, env: io.env, refsDir, json: values.json === true, out: io.out,
+    });
     return 0;
   }
   if (verb === 'check' && args.length === 1) {
@@ -58,7 +70,10 @@ export function refCommand(rest: string[], values: { sections?: string; slug?: s
     return 0;
   }
   if (verb === 'diff' && args.length === 2) {
-    return diffLectures({ a: resolve(io.cwd, args[0]!), b: resolve(io.cwd, args[1]!), seuil: values.seuil, out: values.out === undefined ? undefined : resolve(io.cwd, values.out), log: io.out });
+    return diffLectures({
+      a: resolve(io.cwd, args[0]!), b: resolve(io.cwd, args[1]!), seuil: values.seuil,
+      out: values.out === undefined ? undefined : resolve(io.cwd, values.out), log: io.out,
+    });
   }
   if (verb === 'eval' && args.length === 2) {
     const ev = evaluer(resolve(io.cwd, args[0]!), resolve(io.cwd, args[1]!));
@@ -68,7 +83,15 @@ export function refCommand(rest: string[], values: { sections?: string; slug?: s
   }
   if (verb === 'corpus' && args.length === 1) return corpus(resolve(io.cwd, args[0]!), values['sans-rendu'] === true, io);
   const others = (u: string) => u.replace('usage : ', '');
-  throw new RafError(verb === 'add' ? USAGE_ADD : verb === 'analyse' ? USAGE_ANALYSE : verb === 'measure' ? USAGE_MEASURE : verb === 'check' ? USAGE_CHECK : verb === 'diff' ? USAGE_DIFF : verb === 'eval' ? USAGE_EVAL : verb === 'corpus' ? USAGE_CORPUS : `${USAGE_ADD}\n       ${others(USAGE_ANALYSE)}\n       ${others(USAGE_MEASURE)}\n       ${others(USAGE_CHECK)}\n       ${others(USAGE_COVERAGE)}\n       ${others(USAGE_DIFF)}\n       ${others(USAGE_EVAL)}\n       ${others(USAGE_CORPUS)}`);
+  throw new RafError(verb === 'add' ? USAGE_ADD
+    : verb === 'analyse' ? USAGE_ANALYSE
+    : verb === 'measure' ? USAGE_MEASURE
+    : verb === 'check' ? USAGE_CHECK
+    : verb === 'diff' ? USAGE_DIFF
+    : verb === 'eval' ? USAGE_EVAL
+    : verb === 'corpus' ? USAGE_CORPUS
+    : `${USAGE_ADD}\n       ${others(USAGE_ANALYSE)}\n       ${others(USAGE_MEASURE)}\n       ${others(USAGE_CHECK)}\n       ${others(USAGE_COVERAGE)}`
+      + `\n       ${others(USAGE_DIFF)}\n       ${others(USAGE_EVAL)}\n       ${others(USAGE_CORPUS)}`);
 }
 
 /** `ref corpus <dossier>` : un sous-dossier par piège (document.html, attendu.json, puis document.pdf et page-<n>.png sauf --sans-rendu). */

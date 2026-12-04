@@ -173,7 +173,10 @@ export function evaluerCas(nom: string, attendu: Obj, lecture: Obj | null): Resu
     parPiege.set(e.piege, p);
   }
   const tokens = typeof lecture?.usage?.tokens === 'number' && lecture.usage.tokens >= 0 ? lecture.usage.tokens : null;
-  return { cas: nom, lecture: lecture !== null, pages: Number.isInteger(attendu.pages) && attendu.pages > 0 ? attendu.pages : null, tokens, types, pieges: [...parPiege.values()] };
+  return {
+    cas: nom, lecture: lecture !== null, pages: Number.isInteger(attendu.pages) && attendu.pages > 0 ? attendu.pages : null, tokens, types,
+    pieges: [...parPiege.values()],
+  };
 }
 
 function taux(c: Compte): Taux {
@@ -231,7 +234,9 @@ export function formatEvaluation(ev: Evaluation): string[] {
   ];
   if (ev.tokens.exclus.length > 0) lignes.push(`tokens par page : ${ev.tokens.exclus.length} cas sans \`pages\` exclus (${ev.tokens.exclus.join(', ')})`);
   lignes.push('par type :');
-  for (const [type, c] of Object.entries(ev.types)) lignes.push(`  ${type.padEnd(10)} rappel ${pct(c.rappel)} (${c.justes}/${c.attendus}) · précision ${pct(c.precision)} (${c.justes}/${c.lus}) · faux lu ${c.faux_lu}/${c.sures}`);
+  for (const [type, c] of Object.entries(ev.types)) {
+    lignes.push(`  ${type.padEnd(10)} rappel ${pct(c.rappel)} (${c.justes}/${c.attendus}) · précision ${pct(c.precision)} (${c.justes}/${c.lus}) · faux lu ${c.faux_lu}/${c.sures}`);
+  }
   if (ev.pieges.length > 0) {
     lignes.push('pièges :');
     for (const p of ev.pieges) lignes.push(`  ${p.trouves === p.attendus ? '✓' : '✗'} ${p.piege} : ${p.trouves}/${p.attendus}`);

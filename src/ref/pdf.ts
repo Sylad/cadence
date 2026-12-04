@@ -141,7 +141,9 @@ export function imageRegions(tools: ToolPaths, file: string, page: number): Html
   try {
     poppler('pdftohtml', tools, ['-xml', '-q', '-nodrm', '-zoom', String(SCALE), '-f', String(page), '-l', String(page), file, join(work, 'p')], file);
     const xml = readFileSync(join(work, 'p.xml'), 'utf8');
-    return [...xml.matchAll(/<image ([^>]*)\/>/g)].map((m) => ({ page, x: Number(attr(m[1]!, 'left')), y: Number(attr(m[1]!, 'top')), l: Number(attr(m[1]!, 'width')), h: Number(attr(m[1]!, 'height')) }));
+    return [...xml.matchAll(/<image ([^>]*)\/>/g)].map((m) => ({
+      page, x: Number(attr(m[1]!, 'left')), y: Number(attr(m[1]!, 'top')), l: Number(attr(m[1]!, 'width')), h: Number(attr(m[1]!, 'height')),
+    }));
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

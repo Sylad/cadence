@@ -89,7 +89,10 @@ interface Contexte {
   /** L'inventaire ou la lecture A que ce passage remplace, du même document : les ids de ses éléments relus sont gardés (lu avant toute suppression). */
   precedent?: Obj;
 }
-type Lue = { kind: 'ok'; lecture: Obj; file: string; usage: { tokens: number; modele: Model; session: string }; questions: string[] } | { kind: 'quota'; message: string } | { kind: 'refus'; problems: string[] };
+type Lue =
+  | { kind: 'ok'; lecture: Obj; file: string; usage: { tokens: number; modele: Model; session: string }; questions: string[] }
+  | { kind: 'quota'; message: string }
+  | { kind: 'refus'; problems: string[] };
 
 /**
  * Une lecture : une session neuve de `reference-analyst` qui écrit `lectures/<nom>.json`, relue par le programme (ref
@@ -130,7 +133,32 @@ async function lireUne(c: Contexte, nom: Nom, model: Model): Promise<Lue> {
   return { kind: 'ok', lecture, file, usage, questions: Array.isArray(structured?.questions) ? structured.questions.map(String) : [] };
 }
 
-const confiancesDe = (lecture: Obj): string => ['mesure', 'lu', 'incertain'].map((c) => [c, (lecture.elements as { confiance: string }[]).filter((e) => e.confiance === c).length] as const).filter(([, n]) => n > 0).map(([c, n]) => `${c} : ${n}`).join(', ');
+const confiancesDe = (lecture: Obj): string => ['mesure', 'lu', 'incertain']
+  .map((c) => [c, (lecture.elements as { confiance: string }[]).filter((e) => e.confiance === c).length] as const)
+  .filter(([, n]) => n > 0)
+  .map(([c, n]) => `${c} : ${n}`)
+  .join(', ');
+
+/** Le document posé par `ref add` avec les options de l'analyse : slug, dossier, empreinte et pages à lire. */
+const ajouterDocument = (o: AnalyseOptions): ReturnType<typeof add> =>
+  add({ document: o.document, slug: o.slug, sections: o.sections, env: o.env, cwd: o.cwd, refsDir: o.refsDir, now: o.now, out: o.out });
+
+/** Les jetons et le modèle de chaque lecture, et du troisième regard quand il a eu lieu (`usage.lectures` de l'inventaire). */
+const usageDesLectures = (la: Lue & { kind: 'ok' }, lb: Lue & { kind: 'ok' }, model: Model, modelB: Model, regard?: { tokens: number }) => ({
+  a: { tokens: la.usage.tokens, modele: model },
+  b: { tokens: lb.usage.tokens, modele: modelB },
+  ...(regard ? { regard: { tokens: regard.tokens, modele: model } } : {}),
+});
+
+/** Les verdicts du troisième regard sur les éléments portés par une seule lecture. */
+const verdictsDuRegard = (seuls: Reconciliation['items']) => seuls.flatMap((item) => (item.decision
+  ? [{ lecture: item.lecture!, id: item.element.id as string, verdict: item.decision.verdict, raison: item.decision.raison }]
+  : []));
+
+/** Le bilan de la réconciliation écrit dans l'inventaire. */
+const reconciliationEcrite = (rec: Reconciliation, verdicts: ReturnType<typeof verdictsDuRegard>) => ({
+  concordants: rec.concordants, divergents: rec.divergents, seuls: rec.seuls, silences: rec.silences, non_apparies: rec.ratio, regard: verdicts,
+});
 
 /** Les fichiers d'un document que ce passage supprime ou réécrit, et où le lead a pu écrire ses `exclusions` (relatifs au dossier du document). */
 const FICHIERS_REMPLACES = ['inventaire.json', 'lectures/a.json', 'lectures/b.json'];
@@ -173,7 +201,7 @@ export async function analyse(o: AnalyseOptions): Promise<number> {
   if (!o.double && o.modelB !== undefined) throw new RafError('ref analyse : --model-b n\'a de sens qu\'avec --double (une seule lecture, pas de lecture B)');
   if (!o.double && o.seuil !== undefined) throw new RafError('ref analyse : --seuil n\'a de sens qu\'avec --double (une seule lecture, rien à réconcilier)');
   const seuil = parseSeuil(o.seuil, 'ref analyse');
-  const { slug, docDir, doc, lues: pages } = add({ document: o.document, slug: o.slug, sections: o.sections, env: o.env, cwd: o.cwd, refsDir: o.refsDir, now: o.now, out: o.out });
+  const { slug, docDir, doc, lues: pages } = ajouterDocument(o);
   const sections = `\n  choisir les pages à lire : cadence ref analyse ${o.document} --slug ${slug} --sections 3-12`;
   if (pages.length === 0) throw new RafError(`ref analyse : aucune page rendue : rien à lire${sections}`);
   if (pages.length > LECTURE_PAGES_MAX) throw new RafError(`ref analyse : ${pages.length} pages ${o.sections === undefined ? 'rendues' : 'à lire (--sections et les figures qu\'elles citent)'}, plafond d'une lecture : ${LECTURE_PAGES_MAX} pages${sections}`);
@@ -260,10 +288,10 @@ export async function analyse(o: AnalyseOptions): Promise<number> {
   const tokens = la.usage.tokens + lb.usage.tokens + (regard?.tokens ?? 0);
   inv.usage = {
     tokens,
-    lectures: { a: { tokens: la.usage.tokens, modele: model }, b: { tokens: lb.usage.tokens, modele: modelB }, ...(regard ? { regard: { tokens: regard.tokens, modele: model } } : {}) },
+    lectures: usageDesLectures(la, lb, model, modelB, regard),
   };
-  const verdicts = seuls.flatMap((item) => (item.decision ? [{ lecture: item.lecture!, id: item.element.id as string, verdict: item.decision.verdict, raison: item.decision.raison }] : []));
-  inv.reconciliation = { concordants: rec.concordants, divergents: rec.divergents, seuls: rec.seuls, silences: rec.silences, non_apparies: rec.ratio, regard: verdicts };
+  const verdicts = verdictsDuRegard(seuls);
+  inv.reconciliation = reconciliationEcrite(rec, verdicts);
   writeFileSync(inventaire, `${JSON.stringify(inv, null, 2)}\n`);
 
   const confirmes = verdicts.filter((v) => v.verdict === 'confirme').length;

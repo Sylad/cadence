@@ -9,7 +9,11 @@ import { basename, join } from 'node:path';
 export type StatutBanc = (cli: string, env: NodeJS.ProcessEnv) => { code: number | null; sortie: string; erreur?: string };
 const statutBanc: StatutBanc = (cli, env) => {
   const r = spawnSync(process.execPath, [cli, 'bench', 'statut'], { env, encoding: 'utf8', timeout: 10_000 });
-  return { code: r.status, sortie: `${r.stdout ?? ''}`, erreur: r.error?.message ?? (r.signal ? `signal ${r.signal}` : r.status !== 0 ? (r.stderr ?? '').trim() : undefined) };
+  return {
+    code: r.status,
+    sortie: `${r.stdout ?? ''}`,
+    erreur: r.error?.message ?? (r.signal ? `signal ${r.signal}` : r.status !== 0 ? (r.stderr ?? '').trim() : undefined),
+  };
 };
 
 /** Les lignes ⚠ du banc complet que `cadence2 bench statut` donne pour chaque dépôt qui porte un v2 construit ; une ligne quand le statut est illisible. */

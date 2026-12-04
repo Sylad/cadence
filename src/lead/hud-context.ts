@@ -74,7 +74,11 @@ const SESSION_ID_ENV = 'CLAUDE_CODE_SESSION_ID';
  * d'un même dossier alternent : « la plus récente » donnerait le chiffre de l'autre, d'où le refus). Sinon une raison de ne pas le croire
  * (aucune session, plusieurs, illisible, incomplet, périmé).
  */
-export function readHudContext(env: NodeJS.ProcessEnv, nowMs: number, target: { cwd: string; session?: string }): { ok: true; ctx: HudContext } | { ok: false; reason: string } {
+export function readHudContext(
+  env: NodeJS.ProcessEnv,
+  nowMs: number,
+  target: { cwd: string; session?: string },
+): { ok: true; ctx: HudContext } | { ok: false; reason: string } {
   const dir = hudContextDir(env);
   if (!existsSync(dir)) return { ok: false, reason: `${dir} absent (le mod cadence-hud est-il chargé ?)` };
   const files = livingFiles(dir, nowMs);

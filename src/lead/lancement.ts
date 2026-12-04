@@ -69,7 +69,9 @@ function lireSeuils(v: unknown, chemin: string, base: Seuils): Seuils {
 /** Une entrée de `lancement.machines` : un id, ou `{ id, seuils }` dont les seuils se posent sur ceux de `lancement.seuils`. */
 function lireMachine(m: unknown, i: number, seuils: Seuils): { id: string; seuils: Seuils } {
   if (typeof m === 'string' && m.trim()) return { id: m, seuils };
-  if (isObject(m) && typeof m.id === 'string' && m.id.trim() && Object.keys(m).every((k) => k === 'id' || k === 'seuils')) return { id: m.id, seuils: lireSeuils(m.seuils, `lancement.machines[${i}].seuils`, seuils) };
+  if (isObject(m) && typeof m.id === 'string' && m.id.trim() && Object.keys(m).every((k) => k === 'id' || k === 'seuils')) {
+    return { id: m.id, seuils: lireSeuils(m.seuils, `lancement.machines[${i}].seuils`, seuils) };
+  }
   throw new Error(`lancement.machines[${i}] doit être un id ou { id, seuils }, pas ${JSON.stringify(m)}`);
 }
 
@@ -169,7 +171,9 @@ export function jugerSondes(json: unknown, cfg: Omit<Lancement, 'file' | 'sondes
     const m = lues.find((x) => x.id === id);
     return m ? juger(m, id, cfg.systemes, seuils) : { id, processeur: null, memoireLibreGo: null, temperature: null, raisons: ['absente des sondes'] };
   });
-  const choix = machines.filter((m) => m.raisons.length === 0).reduce<Machine | null>((best, m) => (best === null || m.processeur! < best.processeur! ? m : best), null);
+  const choix = machines
+    .filter((m) => m.raisons.length === 0)
+    .reduce<Machine | null>((best, m) => (best === null || m.processeur! < best.processeur! ? m : best), null);
   return { choix: choix?.id ?? null, machines };
 }
 

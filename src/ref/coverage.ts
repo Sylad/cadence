@@ -67,7 +67,11 @@ interface Coverage {
  * exclusions écrites. Un lot fait dont la fiche justifie un élément comme non pris (`justifies`) ne le couvre pas :
  * l'élément reste un écart tant que le lead ne l'a pas exclu par écrit ou fait par un autre lot.
  */
-function computeCoverage(inventaire: Obj, lots: Pick<Lot, 'id' | 'title' | 'goal' | 'notes' | 'status'>[], justifies: (lotId: string) => Map<string, string> = () => new Map()): Coverage {
+function computeCoverage(
+  inventaire: Obj,
+  lots: Pick<Lot, 'id' | 'title' | 'goal' | 'notes' | 'status'>[],
+  justifies: (lotId: string) => Map<string, string> = () => new Map(),
+): Coverage {
   const elements = inventaire.elements as Obj[];
   const known = new Set(elements.map((e) => e.id as string));
   const byId = new Map<string, { id: string; status: string }[]>();

@@ -32,7 +32,9 @@ export function movePriority(parent: string, project: string, place: 'before' | 
   const keys = projects.map((p) => p.key);
   const twice = keys.find((k, i) => keys.indexOf(k) !== i);
   if (twice) throw new RafError(`deux projets s'appellent ${twice} : la liste priority: les nomme par leur dossier et ne peut pas les distinguer`);
-  const ranked = [...projects].sort((a, b) => priorityRank(a.key, declared) - priorityRank(b.key, declared) || a.key.localeCompare(b.key) || a.name.localeCompare(b.name));
+  const ranked = [...projects].sort((a, b) => priorityRank(a.key, declared) - priorityRank(b.key, declared)
+    || a.key.localeCompare(b.key)
+    || a.name.localeCompare(b.name));
   const without = ranked.filter((p) => p.name !== project);
   const at = without.findIndex((p) => p.name === target) + (place === 'after' ? 1 : 0);
   const moved = [...without.slice(0, at), byName.get(project)!, ...without.slice(at)];
@@ -41,7 +43,9 @@ export function movePriority(parent: string, project: string, place: 'before' | 
   const unmatched = declared.filter((n) => !keys.some((k) => k === n || k.startsWith(`${n}-`)));
   const list = [...moved.map((p) => p.key), ...unmatched];
   // la liste écrite doit restituer l'ordre voulu : un nom qui en préfixe un autre (`shop` et `shop-web`) les rangerait ensemble
-  const back = [...projects].sort((a, b) => priorityRank(a.key, list) - priorityRank(b.key, list) || a.key.localeCompare(b.key) || a.name.localeCompare(b.name)).map((p) => p.name);
+  const back = [...projects]
+    .sort((a, b) => priorityRank(a.key, list) - priorityRank(b.key, list) || a.key.localeCompare(b.key) || a.name.localeCompare(b.name))
+    .map((p) => p.name);
   if (back.some((n, i) => n !== order[i])) {
     const clash = keys.find((k) => keys.some((o) => o !== k && o.startsWith(`${k}-`)));
     throw new RafError(`${project} ne peut pas être placé ${place === 'before' ? 'avant' : 'après'} ${target} : la liste priority: nomme un projet par son dossier, et ${clash ?? 'un nom'} est le début du nom d'un autre projet (« ${clash ?? 'x'}- »), qui le suit toujours — rien n'est écrit`);

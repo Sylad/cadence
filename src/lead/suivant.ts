@@ -152,7 +152,9 @@ function prochainLot(parent: string, today: Day, o: { cap: number; env: NodeJS.P
   if (free <= 0) return { next: null, reason: `créneaux pleins, ${free} libre sur ${o.cap}`, slots, skipped: [], waiting: [] };
   const { open, skipped } = openRepos(entries, o.env, home);
   const waiting: Suivant['waiting'] = [];
-  const pick = (x: OpenRepo, l: Pick<Lot, 'id' | 'title'>, kind: NextLot['kind'], head?: string): Suivant => ({ next: { project: x.project, lot: l.id, title: l.title, kind, dir: x.dir, ...(head ? { head } : {}) }, slots, skipped, waiting });
+  const pick = (x: OpenRepo, l: Pick<Lot, 'id' | 'title'>, kind: NextLot['kind'], head?: string): Suivant => ({
+    next: { project: x.project, lot: l.id, title: l.title, kind, dir: x.dir, ...(head ? { head } : {}) }, slots, skipped, waiting,
+  });
   for (const x of open) {
     const d = doingLots(x, home);
     waiting.push(...d.waiting.map((w) => ({ project: x.project, ...w })));
@@ -201,7 +203,10 @@ function openRepos(entries: TourEntry[], env: NodeJS.ProcessEnv, home: string): 
     }
     try {
       if (row.error) throw new Error(row.error);
-      open.push({ project: row.project, dir, plan: planLoader(gitRoot(dir) ?? dir)(), free: row.free ?? [], head: new Map((row.head ?? []).map((h) => [h.id, h.why])), setting: drawSetting(dir) });
+      open.push({
+        project: row.project, dir, plan: planLoader(gitRoot(dir) ?? dir)(), free: row.free ?? [],
+        head: new Map((row.head ?? []).map((h) => [h.id, h.why])), setting: drawSetting(dir),
+      });
     } catch (err) {
       skipped.push({ project: row.project, reason: `plan illisible : ${(err as Error).message.split('\n')[0]}` });
     }
@@ -212,13 +217,20 @@ function openRepos(entries: TourEntry[], env: NodeJS.ProcessEnv, home: string): 
 /** La ligne du tour : « prochain dans l'ordre : projet:lot titre (en cours sans run ni commit : à reprendre) », ou « rien (raison) ». */
 export function suivantLine(s: Suivant): string {
   if (!s.next) return `prochain dans l'ordre : rien (${s.reason})`;
-  return `prochain dans l'ordre : ${s.next.project}:${s.next.lot} ${truncate(s.next.title, TITLE_MAX)}${s.next.kind === 'en cours' ? ' (en cours sans run ni commit : à reprendre)' : s.next.head ? ` (en tête : ${s.next.head})` : ''}${s.next.machine ? ` · sur ${s.next.machine}` : ''}`;
+  return `prochain dans l'ordre : ${s.next.project}:${s.next.lot} ${truncate(s.next.title, TITLE_MAX)}${nextNote(s.next)}${s.next.machine ? ` · sur ${s.next.machine}` : ''}`;
 }
+
+/** La parenthèse de la ligne du tour : lot en cours à reprendre, ou lot en tête et pourquoi. */
+const nextNote = (n: NextLot): string =>
+  n.kind === 'en cours' ? ' (en cours sans run ni commit : à reprendre)' : n.head ? ` (en tête : ${n.head})` : '';
 
 /** La sortie texte de `cadence suivant` : le lot ou « rien », puis une ligne par projet sauté et par lot en cours qui attend sa revue. */
 export function suivantLines(s: Suivant): string[] {
   const head = s.next
     ? `${s.next.project}:${s.next.lot} · ${truncate(s.next.title, TITLE_MAX)} · ${s.next.kind === 'en cours' ? 'en cours sans run ni commit : à reprendre' : s.next.head ? `neuf, en tête : ${s.next.head}` : 'neuf'} · créneaux libres ${s.slots.free} sur ${s.slots.cap}`
     : `rien : ${s.reason} · créneaux libres ${s.slots.free} sur ${s.slots.cap}`;
-  return [s.next?.machine ? `${head} · sur ${s.next.machine}` : head, ...(s.machine ? machineLines(s.machine) : []), ...s.skipped.map((k) => `  sauté ${k.project} : ${k.reason}`), ...s.waiting.map((w) => `  pas à relancer ${w.project}:${w.reason}`)];
+  return [
+    s.next?.machine ? `${head} · sur ${s.next.machine}` : head, ...(s.machine ? machineLines(s.machine) : []),
+    ...s.skipped.map((k) => `  sauté ${k.project} : ${k.reason}`), ...s.waiting.map((w) => `  pas à relancer ${w.project}:${w.reason}`),
+  ];
 }

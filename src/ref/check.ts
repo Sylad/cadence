@@ -110,7 +110,9 @@ function checkId(e: Obj, i: number, type: string | undefined, slug: string | und
   const at = `elements[${i}].id`;
   const id = e.id;
   // le slug attendu est celui de document tel quel : invalide, il donne un écart de plus, pas un masquage
-  const ok = typeof id === 'string' && (slug !== undefined && type !== undefined ? id.startsWith(`${slug}#${type}-`) && /^[1-9]\d*$/.test(id.slice(`${slug}#${type}-`.length)) : /^[^#]+#[a-z]+-[1-9]\d*$/.test(id));
+  const ok = typeof id === 'string' && (slug !== undefined && type !== undefined
+    ? id.startsWith(`${slug}#${type}-`) && /^[1-9]\d*$/.test(id.slice(`${slug}#${type}-`.length))
+    : /^[^#]+#[a-z]+-[1-9]\d*$/.test(id));
   if (!ok) bad(at, '<slug>#<type>-<n> attendu');
   const first = typeof id === 'string' ? firstWith.get(id) : undefined;
   if (first !== undefined && first !== i) bad(at, `déjà porté par elements[${first}]`);

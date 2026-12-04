@@ -23,6 +23,11 @@ interface Boite {
   h: number;
 }
 const zone = (b: Boite): Boite => ({ x: Math.round(b.x * K), y: Math.round(b.y * K), l: Math.round(b.l * K), h: Math.round(b.h * K) });
+/** La position et la taille d'un composant dessiné dans `b`, en pixels de l'écran de référence. */
+const placement = (b: Boite) => ({
+  position: { x: Math.round(b.x * K), y: Math.round(b.y * K) },
+  taille: { l: Math.round(b.l * K), h: Math.round(b.h * K) },
+});
 
 const CSS = `@page{size:8.5in 11in;margin:0}html,body{margin:0}
 .page{position:relative;width:816px;height:1056px;overflow:hidden;background:#fff;font-family:Arial,Helvetica,sans-serif;color:#111;page-break-after:always}
@@ -50,7 +55,9 @@ class Inventaire {
   }
   /** Écran à la largeur de référence 1440 : la zone « page » couvre toute la page. */
   ecran(page: number): string {
-    return this.add('ecran', page, { x: 0, y: 0, l: 816, h: 1056 }, { largeur_reference: 1440, zones: [{ nom: 'page', x: 0, y: 0, l: 1440, h: 1863, pct: { x: 0, y: 0, l: 100, h: 100 } }] });
+    return this.add('ecran', page, { x: 0, y: 0, l: 816, h: 1056 }, {
+      largeur_reference: 1440, zones: [{ nom: 'page', x: 0, y: 0, l: 1440, h: 1863, pct: { x: 0, y: 0, l: 100, h: 100 } }],
+    });
   }
 }
 
@@ -153,7 +160,9 @@ function gabaritBufr(): CasCorpus {
   const rangs = champs.map((c) => `<tr><td>${c.octets}</td><td>${c.nom}</td><td>${c.format}</td><td>${c.statut}</td><td>${c.min}-${c.max}</td></tr>`).join('');
   const html = `<table><tr><th>Octet</th><th>Field</th><th>Format</th><th>Status</th><th>Range</th></tr>${rangs}</table>`;
   inv.texte(1, TITRE, 'BUFR section 1', 'titre');
-  inv.add('gabarit', 1, zoneTable, { nom: 'BUFR section 1', champs: champs.map((c) => ({ nom: c.nom, obligatoire: c.statut === 'Mandatory', format: c.format, min: c.min, max: c.max })) }, true);
+  inv.add('gabarit', 1, zoneTable, {
+    nom: 'BUFR section 1', champs: champs.map((c) => ({ nom: c.nom, obligatoire: c.statut === 'Mandatory', format: c.format, min: c.min, max: c.max })),
+  }, true);
   return fini(nom, 'BUFR section 1', [bloc(TITRE, '<h1>BUFR section 1</h1>') + bloc(zoneTable, html)], inv);
 }
 
@@ -165,8 +174,8 @@ function controleTranslucide(): CasCorpus {
   const layers: Boite = { x: 300, y: 400, l: 160, h: 44 };
   const zoom: Boite = { x: 500, y: 400, l: 120, h: 44 };
   const ecran = inv.ecran(1);
-  inv.add('composant', 1, layers, { role: 'bouton', position: { x: Math.round(layers.x * K), y: Math.round(layers.y * K) }, taille: { l: Math.round(layers.l * K), h: Math.round(layers.h * K) }, contenu: 'Layers', ecran });
-  inv.add('composant', 1, zoom, { role: 'bouton', position: { x: Math.round(zoom.x * K), y: Math.round(zoom.y * K) }, taille: { l: Math.round(zoom.l * K), h: Math.round(zoom.h * K) }, contenu: 'Zoom', ecran });
+  inv.add('composant', 1, layers, { role: 'bouton', ...placement(layers), contenu: 'Layers', ecran });
+  inv.add('composant', 1, zoom, { role: 'bouton', ...placement(zoom), contenu: 'Zoom', ecran });
   inv.texte(1, { x: 340, y: 410, l: 90, h: 24 }, 'Layers', 'bouton');
   inv.texte(1, { x: 535, y: 410, l: 60, h: 24 }, 'Zoom', 'bouton');
   inv.add('jeton', 1, layers, { categorie: 'opacite', valeur: '0.25', point: { x: Math.round((layers.x + 10) * K), y: Math.round((layers.y + 10) * K) } }, true);
@@ -189,12 +198,12 @@ function pageProposal(): CasCorpus {
   exigences.forEach((t, i) => inv.texte(1, { x: 60, y: 110 + i * 40, l: 696, h: 24 }, t, 'exigence'));
   const ecran = inv.ecran(2);
   inv.texte(2, { x: 60, y: 50, l: 400, h: 40 }, 'Layer panel mock-up', 'titre');
-  const comp = inv.add('composant', 2, panneau, { role: 'panneau', position: { x: Math.round(panneau.x * K), y: Math.round(panneau.y * K) }, taille: { l: Math.round(panneau.l * K), h: Math.round(panneau.h * K) }, contenu: 'Layers', ecran });
+  const comp = inv.add('composant', 2, panneau, { role: 'panneau', ...placement(panneau), contenu: 'Layers', ecran });
   inv.texte(2, { x: 80, y: 176, l: 100, h: 26 }, 'Layers', 'titre-panneau');
   // deux lignes du panneau : « Wind » dessinée sélectionnée (fond bleu, bordure), « Waves » dessinée grisée (désactivée)
   const wind: Boite = { x: 80, y: 230, l: 240, h: 36 };
   const waves: Boite = { x: 80, y: 280, l: 240, h: 36 };
-  const ligne = (b: Boite, contenu: string) => inv.add('composant', 2, b, { role: 'case_a_cocher', position: { x: Math.round(b.x * K), y: Math.round(b.y * K) }, taille: { l: Math.round(b.l * K), h: Math.round(b.h * K) }, contenu, ecran });
+  const ligne = (b: Boite, contenu: string) => inv.add('composant', 2, b, { role: 'case_a_cocher', ...placement(b), contenu, ecran });
   const compWind = ligne(wind, 'Wind');
   const compWaves = ligne(waves, 'Waves');
   inv.add('etat', 2, wind, { nom: 'selectionne', cible: compWind });

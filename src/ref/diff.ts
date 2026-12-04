@@ -102,7 +102,8 @@ export function reconcilier(a: Obj, b: Obj, seuil: number = SEUIL_NON_APPARIES):
       pairedB.add(eb);
       items.set(ea, { statut, element: ea, a: ea, b: eb, ...(statut === 'divergent' ? { detail: detailDivergence(ea, eb) } : {}) });
     };
-    const meilleur = (ea: Obj, candidats: Obj[]): Obj | undefined => candidats.reduce<Obj | undefined>((best, c) => (best === undefined || recouvrement(ea, c) > recouvrement(ea, best) ? c : best), undefined);
+    const meilleur = (ea: Obj, candidats: Obj[]): Obj | undefined =>
+      candidats.reduce<Obj | undefined>((best, c) => (best === undefined || recouvrement(ea, c) > recouvrement(ea, best) ? c : best), undefined);
     // 1. même identité et même affirmation ; 2. même identité, affirmation différente ; 3. identité différente mais même zone
     for (const ea of as) {
       const eb = meilleur(ea, libresB().filter((c) => cle(c, parIdB) === cle(ea, parIdA) && affirmation(c, parIdB) === affirmation(ea, parIdA)));
@@ -244,10 +245,15 @@ export function assembler(a: Obj, b: Obj, rec: Reconciliation, regard = false, p
     return e;
   });
   const exclusions = memeDocument(precedent, a) ? precedent!.exclusions : undefined;
-  return { version: 1, genre: 'inventaire', document: { slug: a.document.slug, sha256: a.document.sha256 }, elements, ...(exclusions !== undefined ? { exclusions } : {}) };
+  return {
+    version: 1, genre: 'inventaire', document: { slug: a.document.slug, sha256: a.document.sha256 }, elements,
+    ...(exclusions !== undefined ? { exclusions } : {}),
+  };
 }
 
-const memeDocument = (precedent: Obj | undefined, a: Obj): boolean => (precedent?.genre === 'inventaire' || precedent?.genre === 'lecture') && precedent.document?.slug === a.document.slug && Array.isArray(precedent.elements);
+const memeDocument = (precedent: Obj | undefined, a: Obj): boolean => (precedent?.genre === 'inventaire' || precedent?.genre === 'lecture')
+  && precedent.document?.slug === a.document.slug
+  && Array.isArray(precedent.elements);
 
 /**
  * Les ids du nouvel inventaire : ceux de `precedent` pour les éléments relus, des numéros neufs pour les autres (ordre
@@ -264,7 +270,8 @@ function idsStables<E extends { item: Item; supprimee: boolean }>(entrees: E[], 
   for (const en of entrees.filter((x) => !x.supprimee)) {
     const e = en.item.element;
     const par = en.item.a ? parA : parB;
-    const libres = anciens.filter((p) => !reprise.has(p) && p.type === e.type && p.source?.page === e.source?.page && identite(p, parAncien) === identite(e, par));
+    const libres = anciens.filter((p) => !reprise.has(p) && p.type === e.type && p.source?.page === e.source?.page
+      && identite(p, parAncien) === identite(e, par));
     const ancien = libres.reduce<Obj | undefined>((best, c) => (best === undefined || recouvrement(e, c) > recouvrement(e, best) ? c : best), undefined);
     if (ancien) {
       reprise.add(ancien);

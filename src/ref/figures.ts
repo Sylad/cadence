@@ -89,7 +89,9 @@ const TRAILING_PAGE = /(?:^|\s)(\d{1,4})\s*$/;
 function runningLines(pages: PageText[]): (text: string) => boolean {
   const normal = (text: string): string => text.trim().replace(/\d+/g, '#');
   const pagesOf = new Map<string, number>();
-  for (const p of pages) for (const t of new Set([...p.lines.slice(0, 2), ...p.lines.slice(-2)].map((l) => normal(l.text)))) pagesOf.set(t, (pagesOf.get(t) ?? 0) + 1);
+  for (const p of pages) {
+    for (const t of new Set([...p.lines.slice(0, 2), ...p.lines.slice(-2)].map((l) => normal(l.text)))) pagesOf.set(t, (pagesOf.get(t) ?? 0) + 1);
+  }
   return (text) => (pagesOf.get(normal(text)) ?? 0) >= 3;
 }
 
@@ -242,7 +244,10 @@ export function indexText(pages: PageText[], imagePages: ReadonlySet<number> = n
     })
     .filter((c) => c !== null)
     .sort((a, b) => a.page - b.page || a.line - b.line);
-  const figures = new Map<string, Figure>(chosen.map((c) => [key(c.label), { label: c.label, kind: c.kind, page: c.page, line: c.line, caption: c.text, box: c.box, regions: [], citations: [] }]));
+  const figures = new Map<string, Figure>(chosen.map((c) => [
+    key(c.label),
+    { label: c.label, kind: c.kind, page: c.page, line: c.line, caption: c.text, box: c.box, regions: [], citations: [] },
+  ]));
   const captionLine = new Set(chosen.map((c) => `${c.page}:${c.line}`));
   const unresolved: Unresolved[] = [];
   const running = runningLines(pages);
@@ -259,7 +264,8 @@ export function indexText(pages: PageText[], imagePages: ReadonlySet<number> = n
         // « code » peut finir la ligne précédente : l'extrait PDF coupe les lignes, pas le texte
         const head = l.text.slice(0, m.index);
         const carried = head.trim() === '' ? `${precedingText(pages, pi, i, running)} ${head}` : head;
-        if (labelOf(m[1]!, '').kind === 'figure' && (CODE_FIGURE.test(carried) || (m[2]!.includes('–') && CODE_FIGURE_IN_SENTENCE.test(carried.split(SENTENCE_END).pop()!)))) continue;
+        if (labelOf(m[1]!, '').kind === 'figure'
+          && (CODE_FIGURE.test(carried) || (m[2]!.includes('–') && CODE_FIGURE_IN_SENTENCE.test(carried.split(SENTENCE_END).pop()!)))) continue;
         for (const { num, interior } of numbersOf(m[1]!, m[2]!)) {
           const { label } = labelOf(m[1]!, num);
           const fig = figures.get(key(label));
@@ -307,7 +313,10 @@ export function attachRegions(index: FigureIndex, images: Placed[]): void {
   images.forEach((img, rank) => {
     const captions = index.figures.filter((f) => f.page === img.page);
     const target = img.box
-      ? captions.reduce<Figure | null>((best, f) => (best === null || Math.abs(centre(f.box) - centre(img.box!)) < Math.abs(centre(best.box) - centre(img.box!)) ? f : best), null)
+      ? captions.reduce<Figure | null>(
+        (best, f) => (best === null || Math.abs(centre(f.box) - centre(img.box!)) < Math.abs(centre(best.box) - centre(img.box!)) ? f : best),
+        null,
+      )
       : captions.length === 1
         ? captions[0]!
         : null;

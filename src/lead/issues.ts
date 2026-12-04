@@ -39,7 +39,9 @@ const lotIssues = (lot: Lot): number[] => issueNumbers([lot.title, ...lot.notes.
 function openIssues(cwd: string, env: NodeJS.ProcessEnv): OpenIssue[] | null {
   let raw: string;
   try {
-    raw = execFileSync('gh', ['issue', 'list', '--state', 'open', '--limit', String(ISSUES_LIMIT), '--json', 'number,title'], { cwd, env: { ...process.env, ...env }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: GH_TIMEOUT });
+    raw = execFileSync('gh', ['issue', 'list', '--state', 'open', '--limit', String(ISSUES_LIMIT), '--json', 'number,title'], {
+      cwd, env: { ...process.env, ...env }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: GH_TIMEOUT,
+    });
   } catch {
     return null;
   }

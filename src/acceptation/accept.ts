@@ -33,7 +33,9 @@ export interface Acceptation {
    */
   regles?: unknown;
   /** Journal des rescellés d'un seul test (`cadence spec reseal`) : le test, la raison donnée par le lead, la date et les deux empreintes. */
-  resceaux?: { test: string; raison: string; date: string; avant: string; apres: string; porteur?: string; ficheAmendee?: string; amendements?: Amendement[] }[];
+  resceaux?: {
+    test: string; raison: string; date: string; avant: string; apres: string; porteur?: string; ficheAmendee?: string; amendements?: Amendement[];
+  }[];
 }
 
 type Obj = Record<string, unknown>;
@@ -78,9 +80,15 @@ export function parseAcceptation(text: string): Acceptation | string {
   if (typeof fiche !== 'string' || !fiche) return 'clé « fiche » (chemin de la fiche) attendue';
   if (!Array.isArray(fichiers) || fichiers.length === 0 || fichiers.some((f) => typeof f !== 'string' || !f)) return 'clé « fichiers » : liste non vide de chemins attendue';
   if (typeof vert !== 'boolean') return 'clé « vert » (booléen) attendue';
-  const empreintes = isObj(doc.empreintes) ? (Object.fromEntries(Object.entries(doc.empreintes).filter(([, v]) => typeof v === 'string')) as Record<string, string>) : undefined;
-  const resceaux = Array.isArray(doc.resceaux) ? (doc.resceaux.filter((r) => isObj(r) && ['test', 'raison', 'date', 'avant', 'apres'].every((k) => typeof r[k] === 'string')) as NonNullable<Acceptation['resceaux']>) : undefined;
-  return { lot, fiche, fichiers: fichiers as string[], vert, ...(doc.e2e === true ? { e2e: true } : {}), ...(empreintes ? { empreintes } : {}), ...(doc.regles !== undefined ? { regles: doc.regles } : {}), ...(resceaux?.length ? { resceaux } : {}) };
+  const empreintes = isObj(doc.empreintes)
+    ? (Object.fromEntries(Object.entries(doc.empreintes).filter(([, v]) => typeof v === 'string')) as Record<string, string>) : undefined;
+  const resceaux = Array.isArray(doc.resceaux)
+    ? (doc.resceaux.filter((r) => isObj(r) && ['test', 'raison', 'date', 'avant', 'apres'].every((k) => typeof r[k] === 'string')) as NonNullable<Acceptation['resceaux']>)
+    : undefined;
+  return {
+    lot, fiche, fichiers: fichiers as string[], vert, ...(doc.e2e === true ? { e2e: true } : {}), ...(empreintes ? { empreintes } : {}),
+    ...(doc.regles !== undefined ? { regles: doc.regles } : {}), ...(resceaux?.length ? { resceaux } : {}),
+  };
 }
 
 /** JSON à clés triées, sans la clé `vert` : la forme que le verrou compare. */
@@ -136,7 +144,10 @@ export function findAcceptation(repo: string, dir: string, lot: string, fiche?: 
  * l'a touchée, et `amendements`, chaque commit admis pour son seul lot fini ou abandonné (sha, lot, état, raison) ou
  * parce qu'il est acquitté (`au.acquittes` : `plan.acknowledged` ; sha, état `acquitté`, raison de l'acquittement).
  */
-export function resealAcceptation(repo: string, path: string, test: string | string[], reason: string, today: string, porteur?: string, refsOf: (text: string) => Ref[] = () => [], au: { etats?: Record<string, string>; acquittes?: Acquittement[] } = {}): { resceles: { test: string; avant: string; apres: string }[]; lot: string; ficheAmendee?: string; amendements: Amendement[] } {
+export function resealAcceptation(
+  repo: string, path: string, test: string | string[], reason: string, today: string, porteur?: string, refsOf: (text: string) => Ref[] = () => [],
+  au: { etats?: Record<string, string>; acquittes?: Acquittement[] } = {},
+): { resceles: { test: string; avant: string; apres: string }[]; lot: string; ficheAmendee?: string; amendements: Amendement[] } {
   const file = join(repo, path);
   const a = parseAcceptation(readFileSync(file, 'utf8'));
   if (typeof a === 'string') throw new Error(`${path} : ${a}`);
@@ -161,7 +172,8 @@ export function resealAcceptation(repo: string, path: string, test: string | str
     amendee = admettreFiche(repo, { fiche: a.fiche, lot: a.lot, red, porteur, refsOf, etats: au.etats ?? {}, acquittes: au.acquittes ?? [] });
   }
   const { ficheAmendee, amendements } = amendee;
-  const touches = fichiers.filter((f) => !norms.includes(f) && (!gitOk(repo, 'diff', '--quiet', red, '--', f) || !existsSync(join(repo, f)) || a.empreintes?.[f] !== git(repo, 'hash-object', '--', f).trim()));
+  const touches = fichiers.filter((f) => !norms.includes(f)
+    && (!gitOk(repo, 'diff', '--quiet', red, '--', f) || !existsSync(join(repo, f)) || a.empreintes?.[f] !== git(repo, 'hash-object', '--', f).trim()));
   if (touches.length) throw new Error(`autre(s) test(s) listé(s) modifié(s) depuis le commit rouge : ${touches.join(', ')} (le rescellé ne couvre que ${norms.join(', ')}, le verrou garde le reste)`);
   // Tout ou rien : un test nommé inchangé refuse la commande entière, avant la moindre écriture.
   const resceles = norms.map((norm) => ({ test: norm, avant: a.empreintes![norm]!, apres: git(repo, 'hash-object', '--', norm).trim() }));
@@ -170,7 +182,10 @@ export function resealAcceptation(repo: string, path: string, test: string | str
   const doc = JSON.parse(readFileSync(file, 'utf8')) as Obj;
   for (const r of resceles) (doc.empreintes as Record<string, string>)[r.test] = r.apres;
   const journal = Array.isArray(doc.resceaux) ? doc.resceaux : [];
-  doc.resceaux = [...journal, ...resceles.map((r) => ({ test: r.test, raison: reason.trim(), date: today, avant: r.avant, apres: r.apres, ...(porteur ? { porteur } : {}), ...(ficheAmendee ? { ficheAmendee } : {}), ...(amendements.length ? { amendements } : {}) }))];
+  doc.resceaux = [...journal, ...resceles.map((r) => ({
+    test: r.test, raison: reason.trim(), date: today, avant: r.avant, apres: r.apres,
+    ...(porteur ? { porteur } : {}), ...(ficheAmendee ? { ficheAmendee } : {}), ...(amendements.length ? { amendements } : {}),
+  }))];
   writeFileSync(file, `${JSON.stringify(doc, null, 2)}\n`);
   return { resceles, lot: a.lot, ...(ficheAmendee ? { ficheAmendee } : {}), amendements };
 }
@@ -195,13 +210,18 @@ export function redAcceptations(repo: string, dir: string): { path: string; lot:
  * `CADENCE_ACCEPTATION_ROOT` posés. Un fichier listé sous la racine d'aucune commande est rendu (`orphans`) sans rien
  * lancer.
  */
-export function runAcceptation(repo: string, json: string, accept: string | string[] | undefined): { runs: { command: string; code: number; output: string }[]; orphans: string[] } {
+export function runAcceptation(
+  repo: string, json: string, accept: string | string[] | undefined,
+): { runs: { command: string; code: number; output: string }[]; orphans: string[] } {
   const abs = join(repo, json);
   const doc = parseAcceptation(readFileSync(abs, 'utf8'));
   const plan = planAcceptRuns(acceptCommands(accept), typeof doc === 'string' ? [] : doc.fichiers, !isAcceptList(accept));
   if (plan.orphans.length) return { runs: [], orphans: plan.orphans };
   const runs = plan.runs.map((r) => {
-    const done = spawnSync('sh', ['-c', r.command.replaceAll('{acceptation}', abs)], { cwd: repo, encoding: 'utf8', timeout: 30 * 60_000, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, CADENCE_ACCEPTATION: abs, CADENCE_ACCEPTATION_ROOT: r.root || '.' } });
+    const done = spawnSync('sh', ['-c', r.command.replaceAll('{acceptation}', abs)], {
+      cwd: repo, encoding: 'utf8', timeout: 30 * 60_000, maxBuffer: 64 * 1024 * 1024,
+      env: { ...process.env, CADENCE_ACCEPTATION: abs, CADENCE_ACCEPTATION_ROOT: r.root || '.' },
+    });
     return { command: r.command, code: done.status ?? 1, output: `${done.stdout ?? ''}${done.stderr ?? ''}${done.error ? done.error.message : ''}` };
   });
   return { runs, orphans: [] };
@@ -254,7 +274,10 @@ export function sansEmpreinte(a: Acceptation): string[] {
  */
 export function modeSpecGreen(a: Acceptation): { deja: boolean; action: string; reste: string; fait: string } {
   const sansSceau = a.vert && sansEmpreinte(a).length > 0;
-  return { deja: a.vert && !sansSceau, action: sansSceau ? PLAN_ACTIONS.specGreenScelle : PLAN_ACTIONS.specGreen, reste: sansSceau ? 'reste sans empreintes' : 'reste à vert: false', fait: sansSceau ? 'empreintes posées' : 'vert: true' };
+  return {
+    deja: a.vert && !sansSceau, action: sansSceau ? PLAN_ACTIONS.specGreenScelle : PLAN_ACTIONS.specGreen,
+    reste: sansSceau ? 'reste sans empreintes' : 'reste à vert: false', fait: sansSceau ? 'empreintes posées' : 'vert: true',
+  };
 }
 
 /** Pose `vert: true` dans le fichier (le cycle, jamais une session) ; le commit est à faire. */

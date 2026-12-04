@@ -169,7 +169,9 @@ export async function relire(reglage: SecondReglage | undefined, l: Omit<LotARel
   const recentes = relecturesRecentes(journal, a.now, reglage.windowHours);
   const plafond = decision.appel && recentes >= reglage.cap;
   const raison = plafond ? `plafond atteint (${recentes} relectures sur ${reglage.cap} en ${reglage.windowHours} h) : la revue seule suffit` : decision.raison;
-  const ligne: Relecture = { id: randomUUID(), date: a.now.toISOString(), repo: a.root, lot: a.lot, passe: lot.passe, appel: decision.appel && !plafond, raison };
+  const ligne: Relecture = {
+    id: randomUUID(), date: a.now.toISOString(), repo: a.root, lot: a.lot, passe: lot.passe, appel: decision.appel && !plafond, raison,
+  };
   ajouterAuJournal(fichier, ligne);
   if (!ligne.appel) return [`second relecteur : non lancé — ${raison}`];
   const rendu = await lancer(reglage, a);

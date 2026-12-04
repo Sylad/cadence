@@ -150,7 +150,8 @@ function onlyChangedLines(original: string, baseline: string, changed: string): 
   while (tail < b.length - head && tail < c.length - head && b[b.length - 1 - tail] === c[c.length - 1 - tail]) tail++;
   // Les lignes reportées doivent être celles que yaml a écrites au même endroit : un commentaire que yaml a déplacé
   // d'une ligne (compensé par une liste regroupée) ne se reporte pas.
-  const sameComments = (from: number, n: number, ofB: number) => Array.from({ length: n }, (_, k) => commentOf(o[from + k]!) === commentOf(b[ofB + k]!)).every(Boolean);
+  const sameComments = (from: number, n: number, ofB: number) =>
+    Array.from({ length: n }, (_, k) => commentOf(o[from + k]!) === commentOf(b[ofB + k]!)).every(Boolean);
   if (!sameComments(0, head, 0) || !sameComments(o.length - tail, tail, b.length - tail)) return changed;
   return [...o.slice(0, head), ...c.slice(head, c.length - tail), ...o.slice(o.length - tail)].join('\n');
 }
@@ -307,5 +308,7 @@ export function porteSousAutreNom(before: string, key: string): string | null {
 /** Où est le plan et est-il en lecture seule, d'après le texte de config modifié. */
 function planOf(text: string, root: string): { readonly: boolean; path?: string; add?: string; settings: PlanSettings } {
   const c = inTemp(text, (file) => readPlanConfig(file, root));
-  return { readonly: !!c?.settings.format, ...(c?.path ? { path: resolve(root, c.path) } : {}), ...(c?.add ? { add: c.add } : {}), settings: c?.settings ?? {} };
+  return {
+    readonly: !!c?.settings.format, ...(c?.path ? { path: resolve(root, c.path) } : {}), ...(c?.add ? { add: c.add } : {}), settings: c?.settings ?? {},
+  };
 }

@@ -65,7 +65,10 @@ export function readPerf(dir: string, today: Day, since: string | undefined, war
  * Le calcul de perf sur les journaux de lot que `source` rend à partir des plans du dossier (les runs, pour readPerf) ; la grille, les caches et les livraisons
  * sont lus dans `folder` (un dossier), ou selon le périmètre de perfScope.
  */
-export function perfOfJournals(folder: string | PerfScope, today: Day, since: string | undefined, warn: (line: string) => void, source: (plans: ReturnType<typeof readPlans>) => { states: ProjectRun[]; journals: Journal[] }): PerfAvecEscalade {
+export function perfOfJournals(
+  folder: string | PerfScope, today: Day, since: string | undefined, warn: (line: string) => void,
+  source: (plans: ReturnType<typeof readPlans>) => { states: ProjectRun[]; journals: Journal[] },
+): PerfAvecEscalade {
   const scope: PerfScope = typeof folder === 'string' ? { parent: folder, settings: [folder] } : folder;
   const { parent } = scope;
   // La grille se lit avant tout journal : une grille mal formée refuse la commande sans sortie partielle (R7).
@@ -89,7 +92,10 @@ export function perfOfJournals(folder: string | PerfScope, today: Day, since: st
   const deliveries = readProjectDeliveries(parent, [...plans.keys()]);
   const failures = readProjectFailedEntries(parent, [...plans.keys()]);
   const failedDeliveries = new Map([...failures].map(([name, entries]) => [name, entries.map((e) => e.day)]));
-  const result: PerfAvecEscalade = computePerf({ journals, plans, cache, ...(sousCache ? { sousCache } : {}), deliveries, failedDeliveries, failures, prices, currency, windows: perfWindows(today, since), today, since });
+  const result: PerfAvecEscalade = computePerf({
+    journals, plans, cache, ...(sousCache ? { sousCache } : {}), deliveries, failedDeliveries, failures, prices, currency,
+    windows: perfWindows(today, since), today, since,
+  });
   result.escaladeRuns = escaladeDesRuns(since === undefined ? states : states.filter((s) => Date.parse(s.debut) >= Date.parse(since)), result.windows);
   if (defaultCacheWrite) warnings.push(`perf : ${cacheWriteWarning(defaultCacheWrite)}`);
   for (const [model, lots] of Object.entries(result.cost.withoutPrice)) warnings.push(`perf : modèle sans prix dans perf.prices : ${model}, coût n/d pour ${lots} lot(s)`);

@@ -168,7 +168,10 @@ const tally = (): Tally => ({ lots: 0, atLeast1: 0, atLeast2: 0, passes: 0 });
 const causes = (): Record<CauseOrNone, number> => ({ ...Object.fromEntries([...CAUSES, 'sans-constat', 'non-classe'].map((c) => [c, 0])) } as Record<CauseOrNone, number>);
 
 export function measure(data: Runs, cache: Map<string, Classification>): Measure {
-  const m: Measure = { total: tally(), byProject: {}, byVisibility: { visible: tally(), hidden: tally() }, byCause: causes(), byVisibilityCause: { visible: causes(), hidden: causes() }, byProjectCause: {}, agreement: { reviewed: 0, agree: 0 } };
+  const m: Measure = {
+    total: tally(), byProject: {}, byVisibility: { visible: tally(), hidden: tally() }, byCause: causes(),
+    byVisibilityCause: { visible: causes(), hidden: causes() }, byProjectCause: {}, agreement: { reviewed: 0, agree: 0 },
+  };
   for (const l of data.lots) {
     const groups = [m.total, (m.byProject[l.project] ??= tally()), l.visible ? m.byVisibility.visible : m.byVisibility.hidden];
     for (const t of groups) {
@@ -220,7 +223,8 @@ export function ollamaClassifier(opts: OllamaOpts): Classifier {
   return async (pass) => {
     const findings = pass.findings.length ? pass.findings.map((f, i) => `${i + 1}. ${f.slice(0, 1500)}`).join('\n') : '(aucun constat lisible)';
     const user = `Lot ${pass.project} ${pass.lot}.\nConstats de la revue :\n${findings}\n\nCommits de la correction :\n${pass.commits.join('\n') || '(aucun)'}`;
-    const text = await ollamaChat(opts, { type: 'object', properties: { cause: { type: 'string', enum: [...CAUSES] }, raison: { type: 'string' } }, required: ['cause', 'raison'] }, SYSTEM, user);
+    const text = await ollamaChat(opts,
+      { type: 'object', properties: { cause: { type: 'string', enum: [...CAUSES] }, raison: { type: 'string' } }, required: ['cause', 'raison'] }, SYSTEM, user);
     return text === null ? null : failIfNull(opts, parseCause(text));
   };
 }
@@ -229,7 +233,10 @@ export function ollamaClassifier(opts: OllamaOpts): Classifier {
  * Classe les passes absentes du cache, une à une ; un échec n'entre pas au cache (une relance le reprend). Rend le
  * nombre d'entrées ajoutées ; `checkpoint.stop` est lu après chaque passe.
  */
-export async function classifyAll(passes: FixPass[], cache: Map<string, Classification>, classify: Classifier, model: string, progress?: (done: number, total: number) => void, checkpoint?: { every: number; save: () => void; stop?: () => boolean }): Promise<number> {
+export async function classifyAll(
+  passes: FixPass[], cache: Map<string, Classification>, classify: Classifier, model: string, progress?: (done: number, total: number) => void,
+  checkpoint?: { every: number; save: () => void; stop?: () => boolean },
+): Promise<number> {
   const todo = passes.filter((p) => p.findings.length > 0 && !cache.has(p.key));
   let done = 0;
   let added = 0;
@@ -351,7 +358,8 @@ export function ollamaSousClassifier(opts: OllamaOpts): SousClassifier {
   return async (pass) => {
     const findings = pass.findings.map((f, i) => `${i + 1}. ${f.slice(0, 1500)}`).join('\n');
     const user = `Lot ${pass.project} ${pass.lot}.\nConstats de la revue :\n${findings}\n\nCommits de la correction :\n${pass.commits.join('\n') || '(aucun)'}`;
-    const text = await ollamaChat(opts, { type: 'object', properties: { sous: { type: 'string', enum: [...SOUS_CAUSES] }, raison: { type: 'string' } }, required: ['sous', 'raison'] }, SOUS_SYSTEM, user);
+    const text = await ollamaChat(opts,
+      { type: 'object', properties: { sous: { type: 'string', enum: [...SOUS_CAUSES] }, raison: { type: 'string' } }, required: ['sous', 'raison'] }, SOUS_SYSTEM, user);
     return text === null ? null : failIfNull(opts, parseSousCause(text));
   };
 }
@@ -363,10 +371,14 @@ const retainedCause = (cache: Map<string, Classification>, p: FixPass): Cause | 
 };
 
 /** Les passes à sous-classer : à constats, de cause retenue bug-code (R1). */
-export const bugCodePasses = (passes: FixPass[], cache: Map<string, Classification>): FixPass[] => passes.filter((p) => p.findings.length > 0 && retainedCause(cache, p) === 'bug-code');
+export const bugCodePasses = (passes: FixPass[], cache: Map<string, Classification>): FixPass[] =>
+  passes.filter((p) => p.findings.length > 0 && retainedCause(cache, p) === 'bug-code');
 
 /** Sous-classe les passes bug-code absentes du cache des sous-causes ; un échec n'y entre pas (R3). Rend le nombre d'entrées ajoutées. */
-export async function classifySous(passes: FixPass[], cache: Map<string, Classification>, sousCache: Map<string, SousClassification>, classify: SousClassifier, model: string, progress?: (done: number, total: number) => void, checkpoint?: { every: number; save: () => void }): Promise<number> {
+export async function classifySous(
+  passes: FixPass[], cache: Map<string, Classification>, sousCache: Map<string, SousClassification>, classify: SousClassifier, model: string,
+  progress?: (done: number, total: number) => void, checkpoint?: { every: number; save: () => void },
+): Promise<number> {
   const todo = bugCodePasses(passes, cache).filter((p) => !sousCache.has(p.key));
   let done = 0;
   let added = 0;
@@ -425,7 +437,8 @@ export interface BugCode {
 export function dominantMaillon(parSousCause: Record<SousCause, number>): MaillonDominant {
   const total = SOUS_CAUSES.reduce((n, s) => n + parSousCause[s], 0);
   if (total < MAILLON_MIN_PASSES) return { nom: null, raison: `${total} passes sous-classées, il en faut au moins ${MAILLON_MIN_PASSES}` };
-  const poids = MAILLONS.map((m) => ({ m, passes: SOUS_CAUSES.filter((s) => MAILLON_DE[s] === m).reduce((n, s) => n + parSousCause[s], 0) })).sort((a, b) => b.passes - a.passes);
+  const poids = MAILLONS.map((m) => ({ m, passes: SOUS_CAUSES.filter((s) => MAILLON_DE[s] === m).reduce((n, s) => n + parSousCause[s], 0) }))
+    .sort((a, b) => b.passes - a.passes);
   const [first, second] = poids as [(typeof poids)[number], (typeof poids)[number]];
   if (first.passes > 0 && first.passes === second.passes) return { nom: null, raison: `égalité en tête entre ${first.m} et ${second.m} (${first.passes} passes chacun)` };
   if (first.passes * 100 < MAILLON_MIN_PART * total) return { nom: null, raison: `aucun maillon à ${MAILLON_MIN_PART} % des passes sous-classées (le premier : ${first.passes} sur ${total})` };
@@ -451,7 +464,8 @@ export function bugCodeOf(passes: FixPass[], sousCache: Map<string, SousClassifi
 
 /** Les sous-causes dans l'ordre décroissant des passes (à égalité, l'ordre de SOUS_CAUSES), celles sans passe écartées. */
 export function sousCausesRanked(b: BugCode): { sous: SousCause; label: string; passes: number }[] {
-  return SOUS_CAUSES.map((sous, i) => ({ sous, label: SOUS_LABELS[sous], passes: b.parSousCause[sous], i })).filter((x) => x.passes > 0).sort((a, b2) => b2.passes - a.passes || a.i - b2.i);
+  return SOUS_CAUSES.map((sous, i) => ({ sous, label: SOUS_LABELS[sous], passes: b.parSousCause[sous], i }))
+    .filter((x) => x.passes > 0).sort((a, b2) => b2.passes - a.passes || a.i - b2.i);
 }
 
 /** La section « Bug de code par sous-cause » de `cadence corrections` (A1) : sous-cause, passes, part des passes sous-classées, maillon. */

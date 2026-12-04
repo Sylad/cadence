@@ -65,7 +65,8 @@ const pct = (v: number | null) => (v === null ? 'n/d' : `${Math.round(v * 100)} 
 export function escaladeLines(m: ParFenetre | undefined): string[] {
   const c = m?.current;
   if (!c) return [];
+  const pluriel = c.escalades > 1 ? 's' : '';
   return ['', 'Escalade vers Fable (cadence run, L971)',
-    `  part de la dépense en escalade : ${pct(c.part)} (${c.depenseEscalade.toFixed(2)} $ sur ${c.depense.toFixed(2)} $ ; ${c.escalades} run${c.escalades > 1 ? 's' : ''} escaladé${c.escalades > 1 ? 's' : ''} sur ${c.runs}) · précédente ${pct(m?.previous?.part ?? null)}`,
+    `  part de la dépense en escalade : ${pct(c.part)} (${c.depenseEscalade.toFixed(2)} $ sur ${c.depense.toFixed(2)} $ ; ${c.escalades} run${pluriel} escaladé${pluriel} sur ${c.runs}) · précédente ${pct(m?.previous?.part ?? null)}`,
     `  lots rendus au lead pour plafond de coût (run.escalationCostCap) : ${c.lotsPlafond} · précédente ${m?.previous ? m.previous.lotsPlafond : 'n/d'}`];
 }

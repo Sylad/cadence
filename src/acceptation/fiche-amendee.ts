@@ -25,16 +25,21 @@ const CLOS: Record<string, string> = { done: 'fini', dropped: 'abandonné' };
  * (`ficheAmendee`) et les amendements admis pour leur lot clos ou leur acquittement (`acquittes`), du plus ancien au plus récent. `etats` : le statut
  * au plan de chaque lot.
  */
-export function admettreFiche(repo: string, o: { fiche: string; lot: string; red: string; porteur?: string; refsOf: (text: string) => Ref[]; etats: Record<string, string>; acquittes?: Acquittement[] }): { ficheAmendee?: string; amendements: Amendement[] } {
+export function admettreFiche(
+  repo: string,
+  o: { fiche: string; lot: string; red: string; porteur?: string; refsOf: (text: string) => Ref[]; etats: Record<string, string>; acquittes?: Acquittement[] },
+): { ficheAmendee?: string; amendements: Amendement[] } {
   const { fiche, lot, red, porteur, etats } = o;
   const acquittes = o.acquittes ?? [];
-  const commits = git(repo, ['log', '--format=%H%x1f%s%x1f%b%x1e', `${red}..HEAD`, '--', fiche]).split('\x1e').map((r) => r.replace(/^\n/, '')).filter(Boolean).map((r) => { const [sha = '', subject = '', body = ''] = r.split('\x1f'); return { sha, day: '', subject, body: body.trim() }; });
+  const commits = git(repo, ['log', '--format=%H%x1f%s%x1f%b%x1e', `${red}..HEAD`, '--', fiche]).split('\x1e').map((r) => r.replace(/^\n/, '')).filter(Boolean)
+    .map((r) => { const [sha = '', subject = '', body = ''] = r.split('\x1f'); return { sha, day: '', subject, body: body.trim() }; });
   const cites = (c: (typeof commits)[number]) => [...new Set(citedRefs(c, o.refsOf).map((r) => r.lot))];
   const propres = new Set([lot, porteur]);
   // Seul le chemin du porteur (lot livré) admet un lot clos ; un lot en cours n'admet que lui-même.
   const clos = (l: string) => porteur !== undefined && (etats[l] ?? '') in CLOS;
   // Comme `raf check` (audit.ts) : par le sha complet, ou par le sujet exact pour une entrée sans sha.
-  const acquit = (c: (typeof commits)[number]) => acquittes.find((a) => (a.sha !== undefined && a.sha === c.sha) || (a.sha === undefined && a.subject === c.subject));
+  const acquit = (c: (typeof commits)[number]) =>
+    acquittes.find((a) => (a.sha !== undefined && a.sha === c.sha) || (a.sha === undefined && a.subject === c.subject));
   const fautif = commits.find((c) => !acquit(c) && !cites(c).some((l) => propres.has(l) || clos(l)));
   if (fautif && porteur) throw new Error(refusPorteur(repo, o, fautif.sha, cites(fautif)));
   if (fautif) throw new Error(`la fiche ${fiche} a été modifiée depuis le commit rouge ${red.slice(0, 7)} par un commit qui ne cite pas ${lot} : ${fautif.sha.slice(0, 7)}`);
@@ -57,7 +62,9 @@ export function admettreFiche(repo: string, o: { fiche: string; lot: string; red
  * réécrit pour citer le porteur s'il n'est pas poussé ; poussé ou non, il s'acquitte (`raf ignore`), sans défaire le travail des lots livrés depuis
  * le commit rouge.
  */
-function refusPorteur(repo: string, o: { fiche: string; lot: string; red: string; porteur?: string; etats: Record<string, string> }, sha: string, lots: string[]): string {
+function refusPorteur(
+  repo: string, o: { fiche: string; lot: string; red: string; porteur?: string; etats: Record<string, string> }, sha: string, lots: string[],
+): string {
   const court = sha.slice(0, 7);
   const debut = `la fiche ${o.fiche} a été modifiée depuis le commit rouge ${o.red.slice(0, 7)} par`;
   const enCours = lots.filter((l) => o.etats[l] === 'doing');

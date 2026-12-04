@@ -111,7 +111,8 @@ export function readRunStates(parent: string, projects: string[]): ProjectRun[] 
 export function runsBetween(states: ProjectRun[], until?: string, since?: string): ProjectRun[] {
   const limit = until === undefined ? Infinity : Date.parse(until);
   const from = since === undefined ? -Infinity : Date.parse(since);
-  return states.filter((s) => Date.parse(s.debut) > from && (until === undefined || (Date.parse(s.debut) <= limit && Date.parse(s.fin ?? s.clos?.date ?? '') <= limit)));
+  return states.filter((s) => Date.parse(s.debut) > from
+    && (until === undefined || (Date.parse(s.debut) <= limit && Date.parse(s.fin ?? s.clos?.date ?? '') <= limit)));
 }
 
 /** Un journal de lot fait par `cadence run` (`runJournals`) : il ne porte ni budget, ni précheck, ni escalade, ni tests instables, ni décision de revue. */
@@ -151,9 +152,14 @@ const runStep = (s: RunState, n: number): CostedStep => ({
  * (des tests rouges).
  */
 function runPasses(s: RunState, project: string, lot: string, visible: boolean): JournalPass[] {
-  const pass = (k: string, findings: string[] = [], commits: string[] = []): JournalPass => ({ key: `${RUN_PASS}${s.id}/${k}`, project, lot, visible, findings, commits, ...(s.fin ? { fixEnded: s.fin } : {}), ...(findings.length ? { reviewKind: 'review' } : {}) });
+  const pass = (k: string, findings: string[] = [], commits: string[] = []): JournalPass => ({
+    key: `${RUN_PASS}${s.id}/${k}`, project, lot, visible, findings, commits, ...(s.fin ? { fixEnded: s.fin } : {}),
+    ...(findings.length ? { reviewKind: 'review' } : {}),
+  });
   // Les commits d'une correction de porte sont ceux que l'état compte ; sans compte (correction ancienne), la passe est non mesurée, jamais « sans commit »
-  const gate = (c: { commits?: unknown }, i: number): JournalPass => (typeof c?.commits === 'number' ? pass(`porte-${i + 1}`, [], c.commits > 0 ? [`${c.commits} commit(s) de la correction (L842)`] : []) : { ...pass(`porte-${i + 1}`), nonMesure: true });
+  const gate = (c: { commits?: unknown }, i: number): JournalPass => (typeof c?.commits === 'number'
+    ? pass(`porte-${i + 1}`, [], c.commits > 0 ? [`${c.commits} commit(s) de la correction (L842)`] : [])
+    : { ...pass(`porte-${i + 1}`), nonMesure: true });
   const gates = Array.isArray(s.corrections) ? s.corrections.map(gate) : [];
   const verdict = typeof s.revue?.verdict === 'string' && s.revue.verdict.trim() ? [s.revue.verdict.trim()] : [];
   return [...(s.correction_revue ? [pass('revue', verdict)] : []), ...gates];
@@ -172,7 +178,9 @@ function runJournal(project: string, lot: string, states: RunState[], planLot?: 
   if (visible && planLot?.ux) steps.push({ n: steps.length + 1, kind: 'ux', status: 'ok' });
   return {
     wave: RUN_JOURNAL, journalCreated: runs[0].debut, journalReadable: true, decisions: [], project, lot, visible, small: false,
-    status: statusOf(runs.at(-1)!)!, steps, implemented: runs.some((s) => (IMPLEMENTED.has(s.etat) && !s.perime_au_lancement) || (s.etat === 'plafond-cout' && !s.plafond?.au_lancement)), passes: runs.flatMap((s) => runPasses(s, project, lot, visible)),
+    status: statusOf(runs.at(-1)!)!, steps,
+    implemented: runs.some((s) => (IMPLEMENTED.has(s.etat) && !s.perime_au_lancement) || (s.etat === 'plafond-cout' && !s.plafond?.au_lancement)),
+    passes: runs.flatMap((s) => runPasses(s, project, lot, visible)),
   };
 }
 

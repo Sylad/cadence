@@ -89,7 +89,8 @@ const asText = (v: unknown): string => (typeof v === 'string' ? v : '');
  */
 function outputOf(input: Record<string, unknown>): string {
   const r = input.tool_response;
-  const response = typeof r === 'string' ? r : r && typeof r === 'object' ? [asText((r as Record<string, unknown>).stdout), asText((r as Record<string, unknown>).stderr)].join('\n') : '';
+  const response = typeof r === 'string' ? r
+    : r && typeof r === 'object' ? [asText((r as Record<string, unknown>).stdout), asText((r as Record<string, unknown>).stderr)].join('\n') : '';
   return [response, asText(input.error)].join('\n');
 }
 
@@ -245,7 +246,9 @@ export function claudeHook(name: string | undefined, readInput: () => string, ou
   if (name !== 'retour' && name !== 'attente' && name !== 'pipe' && name !== 'bornes') return 0;
   try {
     const said = claudeHookContext(name, JSON.parse(readInput()));
-    if (said) out(JSON.stringify({ hookSpecificOutput: { hookEventName: said.event, ...(said.deny ? { permissionDecision: 'deny', permissionDecisionReason: said.text } : { additionalContext: said.text }) } }));
+    if (said) out(JSON.stringify({ hookSpecificOutput: {
+      hookEventName: said.event, ...(said.deny ? { permissionDecision: 'deny', permissionDecisionReason: said.text } : { additionalContext: said.text }),
+    } }));
   } catch {
     // Entrée vide ou illisible : le hook ne gêne jamais.
   }

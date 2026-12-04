@@ -276,7 +276,8 @@ interface Relaunched {
 type SessionOutcome =
   | { kind: 'ok'; result: SessionResult; /** Sortie brute de la première session, quand une relance de mise en forme a eu lieu. */ firstStdout?: string; relaunched?: Relaunched }
   | { kind: 'quota'; message: string; result?: SessionResult; tokens?: Tokens; sessionId?: string; firstStdout?: string; relaunched?: Relaunched }
-  | { kind: 'failed'; cause: string; stdout: string; stderr: string; tokens?: Tokens; sessionId?: string; firstStdout?: string; relaunched?: Relaunched; /** Vrai quand la session a été coupée (signal, sortie vide), y compris après sa relance : ni un quota, ni un échec ordinaire. */ cut?: boolean };
+  | { kind: 'failed'; cause: string; stdout: string; stderr: string; tokens?: Tokens; sessionId?: string; firstStdout?: string; relaunched?: Relaunched;
+    /** Vrai quand la session a été coupée (signal, sortie vide), y compris après sa relance : ni un quota, ni un échec ordinaire. */ cut?: boolean };
 
 /**
  * Étapes relancées à neuf après une coupure : celles en lecture seule, et `ref`, qui n'écrit que sa lecture
@@ -292,7 +293,8 @@ const isCut = (out: LaunchOutcome): boolean => !out.timedOut && out.code > 128 &
 export const FORMAT_RETRY_PROMPT = 'Return your report now in the required format (the JSON structure of the schema), exactly as you concluded it. Do not do any further work, do not add anything else.';
 
 /** Arguments de la relance : même session (--resume), mêmes schéma, modèle, agent (outils restreints), mode de permission, dossiers et interdits. */
-export const buildRetryArgs = (spec: StepSpec, sessionId: string, agents: Record<string, AgentDef>): string[] => claudeArgs(spec, agents, FORMAT_RETRY_PROMPT, ['--resume', sessionId]);
+export const buildRetryArgs = (spec: StepSpec, sessionId: string, agents: Record<string, AgentDef>): string[] =>
+  claudeArgs(spec, agents, FORMAT_RETRY_PROMPT, ['--resume', sessionId]);
 
 /**
  * Lance une session et range son issue : ok, quota atteint, ou échec nommé (jamais de nouvel essai ici), à une
@@ -310,7 +312,15 @@ export async function runSession(
 ): Promise<SessionOutcome> {
   const sandbox = sandboxEnv(!!spec.prodAccess);
   const launch = (args: string[]) =>
-    deps.claude(args, { local: spec.local, cwd: spec.cwd, unset: sandbox.unset, env: { [RUN_SESSION_VAR]: spec.label, ...(spec.testWorkers ? { [TEST_WORKERS_ENV]: String(spec.testWorkers) } : {}), ...NO_BACKGROUND_ENV, ...NAVIGATEUR_ENV, ...sandbox.set, ...(spec.tmpDir ? { TMPDIR: spec.tmpDir } : {}), ...(spec.nodeBin || spec.toolBin ? { PATH: [spec.toolBin, spec.nodeBin, process.env.PATH ?? ''].filter(Boolean).join(delimiter) } : {}) }, timeoutMs: spec.timeoutMs, extend: spec.extend, onSpawn: deps.onSpawn, lot: spec.lot });
+    deps.claude(args, {
+      local: spec.local, cwd: spec.cwd, unset: sandbox.unset,
+      env: {
+        [RUN_SESSION_VAR]: spec.label, ...(spec.testWorkers ? { [TEST_WORKERS_ENV]: String(spec.testWorkers) } : {}), ...NO_BACKGROUND_ENV, ...NAVIGATEUR_ENV,
+        ...sandbox.set, ...(spec.tmpDir ? { TMPDIR: spec.tmpDir } : {}),
+        ...(spec.nodeBin || spec.toolBin ? { PATH: [spec.toolBin, spec.nodeBin, process.env.PATH ?? ''].filter(Boolean).join(delimiter) } : {}),
+      },
+      timeoutMs: spec.timeoutMs, extend: spec.extend, onSpawn: deps.onSpawn, lot: spec.lot,
+    });
   const out = await launch(spec.local ? buildLocalArgs(spec, deps.agents) : buildArgs(spec, deps.agents));
   const first = classify(out);
   if (spec.local) return first; // pas de relance de mise en forme : l'appelant se replie sur Sonnet
@@ -333,12 +343,14 @@ export async function runSession(
   const spentFirst = first.kind === 'failed' ? first.tokens : undefined;
   const second = classify(
     await launch(buildRetryArgs(spec, missing.sessionId, deps.agents)).catch((e: unknown) => {
-      if (e instanceof SlotAbandoned) e.after = { formatting: { stdout: out.stdout, stderr: out.stderr, ...(spentFirst ? { tokens: spentFirst } : {}), sessionId: missing.sessionId } };
+      if (e instanceof SlotAbandoned)
+        e.after = { formatting: { stdout: out.stdout, stderr: out.stderr, ...(spentFirst ? { tokens: spentFirst } : {}), sessionId: missing.sessionId } };
       throw e;
     }),
   );
   const total = (t?: Tokens): Tokens | undefined => (spentFirst && t ? sumTokens(spentFirst, t) : (t ?? spentFirst));
-  if (second.kind === 'ok') return { kind: 'ok', result: { ...second.result, tokens: total(second.result.tokens)!, formattingRetry: true }, firstStdout: out.stdout };
+  if (second.kind === 'ok')
+    return { kind: 'ok', result: { ...second.result, tokens: total(second.result.tokens)!, formattingRetry: true }, firstStdout: out.stdout };
   const tokens = total(second.tokens);
   return { ...second, firstStdout: out.stdout, ...(tokens ? { tokens } : {}), sessionId: second.sessionId ?? missing.sessionId };
 }
@@ -405,7 +417,10 @@ export function realClaude(bin: string, base: NodeJS.ProcessEnv = process.env, l
       const mark = randomUUID();
       const inherited = { ...base };
       for (const v of opts.unset ?? []) delete inherited[v];
-      const child = spawn(opts.local ? localBin : bin, finalArgs, { cwd: opts.cwd, env: { ...inherited, ...opts.env, [SESSION_MARK_VAR]: mark }, stdio: [prompt === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'], detached: true });
+      const child = spawn(opts.local ? localBin : bin, finalArgs, {
+        cwd: opts.cwd, env: { ...inherited, ...opts.env, [SESSION_MARK_VAR]: mark },
+        stdio: [prompt === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'], detached: true,
+      });
       const pid = child.pid;
       if (pid === undefined) {
         if (big.dir) rmSync(big.dir, { recursive: true, force: true });
@@ -489,7 +504,8 @@ export function journalTokens(claudeHome: string, cwd: string, sessionId: string
       const m = JSON.parse(line)?.message;
       const u = m?.usage;
       if (!u) continue;
-      byMessage.set(typeof m.id === 'string' ? m.id : `anon-${anon++}`, [u.input_tokens ?? 0, u.cache_creation_input_tokens ?? 0, u.cache_read_input_tokens ?? 0, u.output_tokens ?? 0]);
+      byMessage.set(typeof m.id === 'string' ? m.id : `anon-${anon++}`,
+        [u.input_tokens ?? 0, u.cache_creation_input_tokens ?? 0, u.cache_read_input_tokens ?? 0, u.output_tokens ?? 0]);
     } catch {
       // ligne partielle
     }

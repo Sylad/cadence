@@ -77,7 +77,8 @@ export function isQuotaMessage(text: string): boolean {
 
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
 
-export const tokensOf = (input: number, cacheWrite: number, cacheRead: number, output: number): Tokens => ({ input, cacheWrite, cacheRead, output, counted: input + cacheWrite + output });
+export const tokensOf = (input: number, cacheWrite: number, cacheRead: number, output: number): Tokens =>
+  ({ input, cacheWrite, cacheRead, output, counted: input + cacheWrite + output });
 
 /**
  * Consommation lue sans rien exiger : une session en échec (is_error, code ≠ 0, sortie incomplète) a quand même
@@ -108,4 +109,5 @@ export function lacksStructuredOutput(stdout: string): { sessionId: string } | n
   return typeof raw.session_id === 'string' && raw.session_id ? { sessionId: raw.session_id } : null;
 }
 
-export const sumTokens = (a: Tokens, b: Tokens): Tokens => tokensOf(a.input + b.input, a.cacheWrite + b.cacheWrite, a.cacheRead + b.cacheRead, a.output + b.output);
+export const sumTokens = (a: Tokens, b: Tokens): Tokens =>
+  tokensOf(a.input + b.input, a.cacheWrite + b.cacheWrite, a.cacheRead + b.cacheRead, a.output + b.output);

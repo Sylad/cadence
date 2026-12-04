@@ -20,13 +20,16 @@ export function stepEuros(step: CostStep, prices: PriceGrid): number | { missing
   if (step.model === 'local') return 0;
   // Le coût d'un run est celui que Claude Code rapporte (cout_usd), au tarif de l'API ; la grille ne le rechiffre pas.
   if (typeof step.amount === 'number') return step.amount;
-  const usage = step.usage ?? (step.counted === undefined ? null : { input: 0, cacheWrite: COUNTED_WRITE_SHARE * step.counted, cacheRead: 0, output: (1 - COUNTED_WRITE_SHARE) * step.counted });
+  const usage = step.usage ?? (step.counted === undefined
+    ? null
+    : { input: 0, cacheWrite: COUNTED_WRITE_SHARE * step.counted, cacheRead: 0, output: (1 - COUNTED_WRITE_SHARE) * step.counted });
   if (!usage) return 0;
   const name = typeof step.model === 'string' && step.model !== '' ? step.model : 'inconnu';
   const price: ModelPrice | undefined = name !== 'inconnu' && Object.hasOwn(prices, name) ? prices[name] : undefined;
   if (!price) return { missing: name };
   const n = (v: unknown): number => (Number.isFinite(Number(v)) ? Number(v) : 0);
-  return (n(usage.input) * price.input + n(usage.cacheWrite) * cacheWritePrice(price) + n(usage.output) * price.output + n(usage.cacheRead) * price.cacheRead) / 1_000_000;
+  return (n(usage.input) * price.input + n(usage.cacheWrite) * cacheWritePrice(price) + n(usage.output) * price.output
+    + n(usage.cacheRead) * price.cacheRead) / 1_000_000;
 }
 
 /** Un montant, deux décimales et virgule : `4,80`, suivi de la monnaie de la grille si elle en déclare une (`4,80 €`) : aucun symbole n'est imposé. */

@@ -186,7 +186,8 @@ const runMinutes = (s: ProjectRun): number => minutesOf(Math.max(0, endOf(s)! - 
  */
 export function measureRuns(states: ProjectRun[], retakes: Retake[] = []): Result {
   const byLot = new Map<string, ProjectRun[]>();
-  for (const s of [...states].sort((a, b) => a.debut.localeCompare(b.debut))) if (s.lot && FINIS.has(s.etat) && endOf(s) !== null) byLot.set(`${s.project}:${s.lot}`, [...(byLot.get(`${s.project}:${s.lot}`) ?? []), s]);
+  for (const s of [...states].sort((a, b) => a.debut.localeCompare(b.debut)))
+    if (s.lot && FINIS.has(s.etat) && endOf(s) !== null) byLot.set(`${s.project}:${s.lot}`, [...(byLot.get(`${s.project}:${s.lot}`) ?? []), s]);
   const lots = [...byLot].map(([lot, runs]) => lotTime(lot, runs));
   const losses = [...byLot].flatMap(([lot, runs]) => runs.flatMap((s) => lossesOfRun(lot, s, runMinutes(s))));
   for (const r of retakes) losses.push({ lot: r.lot, category: 'reprise du lead', cause: r.cause, minutes: null, level: null });
@@ -266,7 +267,10 @@ export function inspectRuns(states: ProjectRun[], day: string, plan: PlanLot[], 
   // Une durée n/d ne se classe pas : à minutes mesurées égales, la cause la plus fréquente d'abord.
   causes.sort((a, b) => Number(b.recidive) - Number(a.recidive) || (b.minutes ?? 0) - (a.minutes ?? 0) || b.count - a.count);
   const lostMinutes = Math.round(causes.reduce((s, c) => s + (c.minutes ?? 0), 0) * 10) / 10;
-  return { day, lots, causes, totalMinutes: Math.round(lots.reduce((s, l) => s + l.minutes, 0) * 10) / 10, lostMinutes, unmeasured: causes.reduce((s, c) => s + c.unmeasured, 0) };
+  return {
+    day, lots, causes, totalMinutes: Math.round(lots.reduce((s, l) => s + l.minutes, 0) * 10) / 10, lostMinutes,
+    unmeasured: causes.reduce((s, c) => s + c.unmeasured, 0),
+  };
 }
 
 const pad = (s: string | number, n: number) => String(s).padEnd(n);
@@ -298,7 +302,8 @@ export function renderInspection(i: Inspection): string[] {
   // La colonne du lot s'élargit au plus long id (une sous-tâche « projet:Q4/… » dépasse 16 caractères).
   const width = Math.max(16, ...i.lots.map((l) => l.lot.length + 2));
   out.push(`${pad('lot', width)}${pad('runs', 6)}${pad('minutes', 9)}${pad('porte', 8)}${pad('portes', 8)}${pad('sessions', 10)}fin`);
-  for (const l of i.lots) out.push(`${pad(l.lot, width)}${pad(l.runs, 6)}${pad(l.minutes, 9)}${pad(nd(l.gateMinutes), 8)}${pad(nd(l.gates), 8)}${pad(l.sessions, 10)}${l.last}`);
+  for (const l of i.lots)
+    out.push(`${pad(l.lot, width)}${pad(l.runs, 6)}${pad(l.minutes, 9)}${pad(nd(l.gateMinutes), 8)}${pad(nd(l.gates), 8)}${pad(l.sessions, 10)}${l.last}`);
   const fixes = i.lots.reduce((s, l) => ({ porte: s.porte + l.fixes.porte, revue: s.revue + l.fixes.revue }), { porte: 0, revue: 0 });
   if (fixes.porte + fixes.revue > 0) out.push(`corrections : ${fixes.porte + fixes.revue}, détectées à la porte : ${fixes.porte}, à la revue : ${fixes.revue}`);
   return [...out, ...(i.causes.length === 0 ? ['aucune perte mesurée'] : i.causes.flatMap(causeLines))];

@@ -94,5 +94,6 @@ const blobAt = (repo: string, rev: string, file: string): string | null => tryGi
 export function isMigrateCommit(repo: string, sha: string, parent: string): boolean {
   const files = new Set(changedFiles(repo, sha));
   if (files.size === 0) return false;
-  return readAll(repo).some((changes) => changes.length === files.size && changes.every((c) => files.has(c.file) && blobAt(repo, parent, c.file) === c.before && blobAt(repo, sha, c.file) === c.after));
+  return readAll(repo).some((changes) => changes.length === files.size
+    && changes.every((c) => files.has(c.file) && blobAt(repo, parent, c.file) === c.before && blobAt(repo, sha, c.file) === c.after));
 }

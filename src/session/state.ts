@@ -78,7 +78,9 @@ export function lockPath(dir: string): string {
  * Lit un fichier de verrou : null s'il est absent ou illisible du système de fichiers ; sinon son contenu mis en forme par `fromRaw` et l'âge du fichier,
  * ou `broken` (marqué `unreadable`) quand ce n'est pas du JSON. Commun au verrou de livraison et à celui du dépôt (porte/lock.ts).
  */
-export function readLockJson<T extends object>(file: string, fromRaw: (raw: Record<string, unknown>) => T, broken: T): (T & { unreadable?: boolean; ageMs: number }) | null {
+export function readLockJson<T extends object>(
+  file: string, fromRaw: (raw: Record<string, unknown>) => T, broken: T,
+): (T & { unreadable?: boolean; ageMs: number }) | null {
   let text: string;
   let ageMs: number;
   try {
@@ -94,7 +96,8 @@ export function readLockJson<T extends object>(file: string, fromRaw: (raw: Reco
   }
 }
 
-const readLockFile = (file: string) => readLockJson<Lock>(file, (raw) => ({ pid: Number(raw.pid), sha: String(raw.sha), started: String(raw.started) }), { pid: 0, sha: '?', started: '?' });
+const readLockFile = (file: string) =>
+  readLockJson<Lock>(file, (raw) => ({ pid: Number(raw.pid), sha: String(raw.sha), started: String(raw.started) }), { pid: 0, sha: '?', started: '?' });
 
 export function readLock(dir: string): (Lock & { unreadable?: boolean; ageMs: number }) | null {
   return readLockFile(lockPath(dir));

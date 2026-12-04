@@ -15,7 +15,8 @@ const BREAKING = (c: Commit) => /^BREAKING[ -]CHANGE:/m.test(c.body);
 /** Un commit de correction (fix, test, chore, style) dont le diff ne touche que des tests, des commentaires et des imports. */
 function isInertCorrection(root: string, c: Commit): boolean {
   if (!CORRECTION.test(c.subject) || BREAKING(c)) return false;
-  for (const [file, lines] of changedLines(root, c.sha)) if (!TEST_FILE.test(file) && !withoutExportToggles(lines).every((l) => INERT_LINE.test(l))) return false;
+  for (const [file, lines] of changedLines(root, c.sha))
+    if (!TEST_FILE.test(file) && !withoutExportToggles(lines).every((l) => INERT_LINE.test(l))) return false;
   return true;
 }
 

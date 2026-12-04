@@ -163,18 +163,25 @@ export function estimateRollout(r: Rollout, grid: ModelPrice): RolloutCost {
     tally.cost = (tally.cacheWrite * price.cacheWrite + tally.cacheRead * price.cacheRead + tally.output * price.output) / 1_000_000;
     sessions.push({ label: s.label ?? `session ${i + 1}`, exchanges: s.exchanges * s.repeat, startContext: start, endContext: previousEnd, ...tally });
   });
-  const total = sessions.reduce((t, s) => ({ cacheRead: t.cacheRead + s.cacheRead, cacheWrite: t.cacheWrite + s.cacheWrite, output: t.output + s.output, cost: t.cost + s.cost }), { cacheRead: 0, cacheWrite: 0, output: 0, cost: 0 });
+  const total = sessions.reduce(
+    (t, s) => ({ cacheRead: t.cacheRead + s.cacheRead, cacheWrite: t.cacheWrite + s.cacheWrite, output: t.output + s.output, cost: t.cost + s.cost }),
+    { cacheRead: 0, cacheWrite: 0, output: 0, cost: 0 },
+  );
   return { model: r.model, price, cacheWriteFactor: price.input > 0 ? price.cacheWrite / price.input : 0, sessions, total };
 }
 
 const tokens = (n: number): string => (n >= 1e6 ? `${(n / 1e6).toFixed(2).replace('.', ',')} M` : `${Math.round(n / 1000)} k`);
+/** « lus …, écrits …, sortie … » : les tokens lus et écrits au cache, et ceux de sortie. */
+const usageText = (t: { cacheRead: number; cacheWrite: number; output: number }): string =>
+  `lus ${tokens(t.cacheRead)}, écrits ${tokens(t.cacheWrite)}, sortie ${tokens(t.output)}`;
 
 /** Les lignes de `cadence cost` : une par session, puis le total. */
 export function renderRolloutCost(c: RolloutCost, currency?: string): string[] {
   const p = c.price;
   const num = (v: number): string => String(v).replace('.', ',');
   const head = `${c.model} : entrée ${num(p.input)}, cache écrit ${num(p.cacheWrite)}${p.input > 0 ? ` (×${num(c.cacheWriteFactor)})` : ''}, cache lu ${num(p.cacheRead)}, sortie ${num(p.output)} par million de tokens`;
-  const lines = c.sessions.map((s) => `  ${s.label} : ${s.exchanges} appel${s.exchanges > 1 ? 's' : ''}, contexte ${tokens(s.startContext)} → ${tokens(s.endContext)} ; lus ${tokens(s.cacheRead)}, écrits ${tokens(s.cacheWrite)}, sortie ${tokens(s.output)} : ${euros(s.cost, currency)}`);
+  const lines = c.sessions.map((s) =>
+    `  ${s.label} : ${s.exchanges} appel${s.exchanges > 1 ? 's' : ''}, contexte ${tokens(s.startContext)} → ${tokens(s.endContext)} ; ${usageText(s)} : ${euros(s.cost, currency)}`);
   const t = c.total;
-  return [head, ...lines, `total : ${tokens(t.cacheRead + t.cacheWrite + t.output)} (lus ${tokens(t.cacheRead)}, écrits ${tokens(t.cacheWrite)}, sortie ${tokens(t.output)}) : ${euros(t.cost, currency)} estimés`];
+  return [head, ...lines, `total : ${tokens(t.cacheRead + t.cacheWrite + t.output)} (${usageText(t)}) : ${euros(t.cost, currency)} estimés`];
 }

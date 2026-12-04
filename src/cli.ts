@@ -3,7 +3,10 @@ import { isDay, toDay, type Day } from './dates.js';
 import { gitRoot } from './git.js';
 import { RafError, setPlanNotice } from './plan/plan.js';
 import { setConfigNotice } from './porte/porte-config.js';
-import { cmdAdd, cmdArchive, cmdDid, cmdDocsOk, cmdEstimate, cmdIgnore, cmdMove, cmdNote, cmdApres, cmdPublic, cmdScreen, cmdSetStatus, cmdStatus, cmdTitle, cmdTodo, cmdUses, cmdVisible } from './cli/lot-commands.js';
+import {
+  cmdAdd, cmdArchive, cmdDid, cmdDocsOk, cmdEstimate, cmdIgnore, cmdMove, cmdNote, cmdApres, cmdPublic, cmdScreen, cmdSetStatus, cmdStatus, cmdTitle,
+  cmdTodo, cmdUses, cmdVisible,
+} from './cli/lot-commands.js';
 import { cmdImport } from './cli/import-commands.js';
 import { cmdPlan } from './cli/plan-commands.js';
 import { cmdCheck, cmdCommits, cmdEvents, cmdExport, cmdGantt, cmdList, cmdNews, cmdNow, cmdQuickwins, cmdRef, cmdShow } from './cli/read-commands.js';
@@ -276,7 +279,8 @@ function dispatch(argv: string[], io: Io): number | Promise<number> {
     io.out(HELP);
     return 0;
   }
-  if (!DEPTH_OK.has(command) && !(TOUR_DEPTH.has(command) && !values.all) && (values.all || values.depth !== undefined)) throw new RafError(`${values.all ? '--all' : '--depth'} ne va qu'avec session start ou session close`);
+  if (!DEPTH_OK.has(command) && !(TOUR_DEPTH.has(command) && !values.all) && (values.all || values.depth !== undefined))
+    throw new RafError(`${values.all ? '--all' : '--depth'} ne va qu'avec session start ou session close`);
   const today: Day = io.env.RAF_TODAY ?? toDay(io.now());
   if (!isDay(today)) throw new RafError(`RAF_TODAY invalide : ${today} (attendu AAAA-MM-JJ)`);
   // Avant la mise en attente : un done, review ou ux d'une session lancée par cadence ne passe pas par le plan en attente pour être joué plus tard.

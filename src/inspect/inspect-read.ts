@@ -15,7 +15,8 @@ import { RafError } from '../plan/plan.js';
  */
 function projectsOf(parent: string): Array<{ name: string; dir: string }> {
   const dirs = findProjects(parent, 2);
-  return (dirs.length === 0 && isProject(parent) ? [parent] : dirs).map((dir) => ({ dir, name: dir === parent ? basename(parent) : relative(parent, dir).split(sep).join('/') }));
+  return (dirs.length === 0 && isProject(parent) ? [parent] : dirs)
+    .map((dir) => ({ dir, name: dir === parent ? basename(parent) : relative(parent, dir).split(sep).join('/') }));
 }
 
 /** Les lots des plans du dossier ; un plan illisible n'ôte rien au reste (la proposition le saura moins bien). */
@@ -23,7 +24,8 @@ function planLotsOf(projects: Array<{ name: string; dir: string }>): PlanLot[] {
   const out: PlanLot[] = [];
   for (const { name, dir } of projects) {
     try {
-      for (const l of planLoader(dir)().lots()) out.push({ project: name, id: l.id, title: l.title, status: l.status, ...(l.finished ? { finished: l.finished } : {}) });
+      for (const l of planLoader(dir)().lots())
+        out.push({ project: name, id: l.id, title: l.title, status: l.status, ...(l.finished ? { finished: l.finished } : {}) });
     } catch {
       // plan illisible : ses lots ne comptent pas parmi ceux qui traitent une cause
     }
@@ -50,7 +52,8 @@ export function inspectFolder(parent: string, day?: string): Inspection {
   if (day !== undefined && !isDay(day)) throw new RafError(`inspect : --jour invalide : ${day} (AAAA-MM-JJ)`);
   const projects = projectsOf(parent);
   // Lancé depuis le projet lui-même, ses runs ont le projet « » (chemin relatif vide) : ils prennent son nom, celui de son plan.
-  const states = readRunStates(parent, projects.map((p) => (p.dir === parent ? '' : p.name))).map((s) => (s.project === '' ? { ...s, project: basename(parent) } : s));
+  const states = readRunStates(parent, projects.map((p) => (p.dir === parent ? '' : p.name)))
+    .map((s) => (s.project === '' ? { ...s, project: basename(parent) } : s));
   const days = runDays(states);
   if (days.length === 0) throw new RafError(`inspect : aucun run fini de cadence run sous ${parent}`);
   const name = day ?? days[0]!;

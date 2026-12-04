@@ -200,7 +200,9 @@ export function newsIssues(lots: Lot[], entries: Entry[], dir: string, hypothese
   for (const [id, rules] of hypotheses) {
     const mine = entries.filter((e) => e.lots.includes(id));
     if (!rules.length || !mine.length) continue;
-    const found = mine.map((e) => ({ e, lines: hypothesisLines(e.body) })).map(({ e, lines }) => ({ e, lines, missing: lines ? rules.filter((r) => !lines.some((l) => new RegExp(`^\\s*[-*]\\s+${r.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\d)`).test(l))) : rules }));
+    const found = mine.map((e) => ({ e, lines: hypothesisLines(e.body) })).map(({ e, lines }) => ({
+      e, lines, missing: lines ? rules.filter((r) => !lines.some((l) => new RegExp(`^\\s*[-*]\\s+${r.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\d)`).test(l))) : rules,
+    }));
     if (found.some((f) => f.lines && f.missing.length === 0)) continue;
     const withSection = found.filter((f) => f.lines).sort((a, b) => a.missing.length - b.missing.length)[0];
     issues.push(

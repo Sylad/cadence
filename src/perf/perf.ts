@@ -16,6 +16,8 @@ import { costedWithoutGrid, isRunJournal } from './perf-runs.js';
 type PlanLot = Pick<Lot, 'id' | 'status' | 'created' | 'finished' | 'estimate' | 'notes'> & Partial<Pick<Lot, 'visible' | 'ux'>>;
 /** Les plans lisibles du dossier : nom du projet (chemin relatif au dossier, séparateurs « / ») → ses lots. */
 type Plans = Map<string, PlanLot[]>;
+/** Une valeur par fenêtre : la courante et la précédente. */
+type ByWindow<T> = { current: T; previous: T };
 
 interface Window {
   from: Day;
@@ -207,7 +209,7 @@ export interface PerfResult {
    * gain des « oui »),
    * `lots` (une ligne par lot rendu de la fenêtre courante qui a une session de contrôle ou un verdict).
    */
-  precheck: { yes: Indicator; verdicts: { current: PrecheckVerdicts | null; previous: PrecheckVerdicts | null }; cost: { current: PrecheckCost | null; previous: PrecheckCost | null }; lots: PrecheckLot[] };
+  precheck: { yes: Indicator; verdicts: ByWindow<PrecheckVerdicts | null>; cost: ByWindow<PrecheckCost | null>; lots: PrecheckLot[] };
   /**
    * Escalades de modèle : les lots terminés de chaque fenêtre dont le journal porte une escalade ; null, comme `instables`, `ecartes` et
    * `precheck.verdicts`/`cost` : non mesuré (`measuredOnly`).
@@ -330,7 +332,8 @@ const DECISIONS = {
 } as const;
 type DecisionKey = keyof typeof DECISIONS;
 
-function indicator(current: number | null, previous: number | null, lots: { current: number; previous: number }, windows: Windows, dir: Direction | null, twin: string | null, nullNote: string | null = null, minSample = MIN_SAMPLE): Indicator {
+function indicator(current: number | null, previous: number | null, lots: ByWindow<number>, windows: Windows, dir: Direction | null, twin: string | null,
+  nullNote: string | null = null, minSample = MIN_SAMPLE): Indicator {
   const change = current !== null && previous !== null && previous !== 0 ? (current - previous) / previous : null;
   const worse = current !== null && previous !== null && dir !== null && (dir === 'down' ? current < previous : current > previous);
   const truncated = windows.current.truncated || windows.previous.truncated;
@@ -350,7 +353,10 @@ function indicator(current: number | null, previous: number | null, lots: { curr
 const byEstimateKey = (a: string, b: string): number => parseFloat(a) - parseFloat(b) || a.length - b.length;
 
 /** Les deux valeurs d'un indicateur, calculées fenêtre par fenêtre. */
-const both = <T>(windows: Windows, f: (w: Window) => T): { current: T; previous: T } => ({ current: f(windows.current), previous: f(windows.previous) });
+const both = <T>(windows: Windows, f: (w: Window) => T): ByWindow<T> => ({ current: f(windows.current), previous: f(windows.previous) });
+const sizes = <T>(v: ByWindow<T[]>) => ({ current: v.current.length, previous: v.previous.length });
+/** La part `n(set) / set.length` d'un ensemble ; null s'il est vide. */
+const perLot = <T>(set: T[], n: (set: T[]) => number): number | null => (set.length === 0 ? null : n(set) / set.length);
 
 function causeWindow(passes: { pass: JournalPass; day: Day }[], w: Window, cache: Map<string, Classification>, sousCache?: Map<string, SousClassification>): CauseWindow {
   const counts = new Map<Cause, number>();
@@ -405,6 +411,12 @@ function carrierOf(current: Map<string, number>[], previous: Map<string, number>
   return net > 0 && top && top.delta > 0 ? top : null;
 }
 
+// Les passes ordinaires s'arrêtent avant la part d'escalade : sans escalade engagée, elles se comptent contre le budget moins cette part. Une escalade
+// engagée libère la part à l'exécution : le lot se compte alors tout entier contre son budget. Une escalade « non jouée » n'a rien engagé (les passes
+// ordinaires ont mangé la part) : la part reste retenue.
+const withinBudget = (j: Journal) =>
+  j.steps.reduce((sum, s) => sum + (s.counted ?? 0), 0) <= j.budget! - (j.escalation && j.escalation.issue !== 'non jouée' ? 0 : j.escalationReserve ?? 0);
+
 export function computePerf(input: PerfInput): PerfResult {
   const { plans, cache, windows, today } = input;
   const hasPlans = plans.size > 0;
@@ -422,14 +434,7 @@ export function computePerf(input: PerfInput): PerfResult {
   const deliveredCount = (w: Window) => [...plans.values()].flat().filter((l) => l.status === 'done' && l.finished !== undefined && inWindow(l.finished, w)).length;
   const delivered = both(windows, (w) => (hasPlans && deliveredCount(w) > 0 ? deliveredCount(w) : null));
   const withBudget = (w: Window) => rendered(w).filter((d) => d.j.budget !== undefined);
-  const onBudget = both(windows, (w) => {
-    const set = withBudget(w);
-    // Les passes ordinaires s'arrêtent avant la part d'escalade : sans escalade engagée, elles se comptent contre le budget moins cette part. Une escalade
-    // engagée libère la part à l'exécution : le lot se compte alors tout entier contre son budget. Une escalade « non jouée » n'a rien engagé (les passes
-    // ordinaires ont mangé la part) : la part reste retenue.
-    const within = (j: (typeof set)[number]['j']) => j.steps.reduce((sum, s) => sum + (s.counted ?? 0), 0) <= j.budget! - (j.escalation && j.escalation.issue !== 'non jouée' ? 0 : j.escalationReserve ?? 0);
-    return set.length === 0 ? null : set.filter((d) => within(d.j)).length / set.length;
-  });
+  const onBudget = both(windows, (w) => perLot(withBudget(w), (set) => set.filter((d) => withinBudget(d.j)).length));
 
   // Défauts échappés (R9)
   const recognised = [...plans.values()].some((lots) => lots.some((l) => l.notes.some((n) => isQaDefectNote(n.text))));
@@ -451,10 +456,7 @@ export function computePerf(input: PerfInput): PerfResult {
   const withPasses = all.filter((d) => finished(d.j) && d.j.implemented);
   const lotsIn = (w: Window) => withPasses.filter((d) => inWindow(d.day, w));
   const medianPasses = both(windows, (w) => median(lotsIn(w).map((d) => d.j.passes.length)));
-  const share = (w: Window, pred: (passes: number) => boolean): number | null => {
-    const set = lotsIn(w);
-    return set.length === 0 ? null : set.filter((d) => pred(d.j.passes.length)).length / set.length;
-  };
+  const share = (w: Window, pred: (passes: number) => boolean) => perLot(lotsIn(w), (set) => set.filter((d) => pred(d.j.passes.length)).length);
   const lotCounts = both(windows, (w) => lotsIn(w).length);
   // Les passes d'un run se classent comme les autres ; une porte rouge n'a pas de constat (sans constat), une correction après revue a le verdict de la revue.
   const passDays = withPasses.flatMap((d) => d.j.passes.map((pass) => ({ pass, day: pass.fixEnded && !Number.isNaN(Date.parse(pass.fixEnded)) ? toDay(new Date(pass.fixEnded)) : d.day })));
@@ -483,21 +485,13 @@ export function computePerf(input: PerfInput): PerfResult {
   // Une session qui voit l'application : l'étape ux, et la review-small d'un petit lot visible (sa seule revue d'ergonomie, `seesApp` du cycle) ; celle d'un
   // lot plus gros n'est qu'une revue de code.
   const seesApp = (j: Journal, s: JournalStep) => s.status === 'ok' && (s.kind === 'ux' || (s.kind === 'review-small' && j.small));
-  const ux = both(windows, (w) => {
-    const set = visibleRendered(w);
-    return set.length === 0 ? null : set.reduce((sum, d) => sum + d.j.steps.filter((s) => seesApp(d.j, s)).length, 0) / set.length;
-  });
-  const dedicatedUx = both(windows, (w) => {
-    const set = visibleRendered(w);
-    return set.length === 0 ? null : set.filter((d) => d.j.steps.some((s) => s.kind === 'ux' && s.status === 'ok')).length / set.length;
-  });
+  const ux = both(windows, (w) => perLot(visibleRendered(w), (v) => v.reduce((sum, d) => sum + d.j.steps.filter((s) => seesApp(d.j, s)).length, 0)));
+  const dedicatedUx = both(windows, (w) => perLot(visibleRendered(w), (v) => v.filter((d) => d.j.steps.some((s) => s.kind === 'ux' && s.status === 'ok')).length));
   const prechecked = (w: Window) => rendered(w).filter((d) => d.j.precheck !== undefined);
-  const precheckYes = both(windows, (w) => {
-    const set = prechecked(w);
-    return set.length === 0 ? null : set.filter((d) => d.j.precheck === 'oui').length / set.length;
-  });
+  const precheckYes = both(windows, (w) => perLot(prechecked(w), (set) => set.filter((d) => d.j.precheck === 'oui').length));
 
-  const mk = (vals: { current: number | null; previous: number | null }, lots: { current: number; previous: number }, dir: Direction | null, twin: string | null, nullNote: string | null = null, minSample = MIN_SAMPLE) => indicator(vals.current, vals.previous, lots, windows, dir, twin, nullNote, minSample);
+  const mk = (vals: ByWindow<number | null>, lots: ByWindow<number>, dir: Direction | null, twin: string | null, nullNote: string | null = null,
+    minSample = MIN_SAMPLE) => indicator(vals.current, vals.previous, lots, windows, dir, twin, nullNote, minSample);
   const planNote = hasPlans ? null : 'plan illisible ou absent';
 
   // Tokens par estimate et part de revue (R2, R3)
@@ -523,7 +517,10 @@ export function computePerf(input: PerfInput): PerfResult {
   for (const key of classKeys) {
     const lotsOfClass = both(windows, (w) => (w === windows.current ? byClass.current : byClass.previous).get(key) ?? []);
     const vals = both(windows, (w) => median((w === windows.current ? lotsOfClass.current : lotsOfClass.previous).map((l) => l.total)));
-    byEstimate[key] = { ...mk(vals, { current: lotsOfClass.current.length, previous: lotsOfClass.previous.length }, 'up', twinFirstTime), carrier: carrierOf(lotsOfClass.current.map((l) => l.kinds), lotsOfClass.previous.map((l) => l.kinds)), p90: percentile([...lotsOfClass.current, ...lotsOfClass.previous].map((l) => l.total), 0.9), p90Lots: lotsOfClass.current.length + lotsOfClass.previous.length };
+    byEstimate[key] = {
+      ...mk(vals, sizes(lotsOfClass), 'up', twinFirstTime), carrier: carrierOf(lotsOfClass.current.map((l) => l.kinds), lotsOfClass.previous.map((l) => l.kinds)),
+      p90: percentile([...lotsOfClass.current, ...lotsOfClass.previous].map((l) => l.total), 0.9), p90Lots: lotsOfClass.current.length + lotsOfClass.previous.length,
+    };
   }
   // Durée de mur d'un lot rendu par classe d'estimate : la même clé que les tokens ; un journal sans début ni fin lisibles, ou à fin avant début, n'est pas
   // compté
@@ -565,7 +562,6 @@ export function computePerf(input: PerfInput): PerfResult {
       const next = (input.deliveries?.get(project) ?? []).filter((d) => d >= lot.finished!).sort()[0];
       return next === undefined ? [] : [diffDays(lot.finished!, next)];
     }));
-  const sizes = <T>(v: { current: T[]; previous: T[] }) => ({ current: v.current.length, previous: v.previous.length });
 
   // Durée de mur par sorte d'étape (R6) : rangée par le jour de la fin de l'étape
   const walls = all.filter((d) => finished(d.j)).flatMap((d) => d.j.steps.flatMap((x) => {
@@ -575,7 +571,8 @@ export function computePerf(input: PerfInput): PerfResult {
   }));
   const wallsOf = (kind: string, w: Window) => walls.filter((x) => x.kind === kind && inWindow(x.day, w)).map((x) => x.minutes);
   const durations: Record<string, Indicator> = {};
-  const wallKinds = [...new Set(walls.filter((x) => inWindow(x.day, windows.current) || inWindow(x.day, windows.previous)).map((x) => x.kind))].sort((a, b) => kindRank(a) - kindRank(b) || a.localeCompare(b));
+  const wallKinds = [...new Set(walls.filter((x) => inWindow(x.day, windows.current) || inWindow(x.day, windows.previous)).map((x) => x.kind))]
+    .sort((a, b) => kindRank(a) - kindRank(b) || a.localeCompare(b));
   for (const kind of wallKinds) {
     const v = both(windows, (w) => wallsOf(kind, w));
     durations[kind] = mk({ current: median(v.current), previous: median(v.previous) }, sizes(v), 'up', twinFirstTime, null, MIN_STEPS);
@@ -633,7 +630,8 @@ export function computePerf(input: PerfInput): PerfResult {
     causes,
   };
   const visibleCounts = both(windows, (w) => visibleRendered(w).length);
-  const interventions = { handedOut: { ...mk(handedOut, lotsOf, 'up', twinEscaped, planNote), count: handedCount }, ux: mk(ux, visibleCounts, 'up', twinEscaped), dedicatedUx: mk(dedicatedUx, visibleCounts, null, null) };
+  const interventions = { handedOut: { ...mk(handedOut, lotsOf, 'up', twinEscaped, planNote), count: handedCount },
+    ux: mk(ux, visibleCounts, 'up', twinEscaped), dedicatedUx: mk(dedicatedUx, visibleCounts, null, null) };
 
   const precheck = { yes: mk(precheckYes, both(windows, (w) => prechecked(w).length), null, null), ...precheckMeasure(windows, measuredOnly(all, rendered)) };
   const tokens: TokensBlock = { byEstimate, reviewShare: mk(reviewShare, both(windows, (w) => rendered(w).length), 'up', twinFirstTime) };
@@ -642,7 +640,8 @@ export function computePerf(input: PerfInput): PerfResult {
     doneToDelivered: mk({ current: median(doneToDelivered.current), previous: median(doneToDelivered.previous) }, sizes(doneToDelivered), 'up', twinFirstTime, planNote),
   };
   const cost: CostBlock = {
-    perDelivered: mk({ current: median(costs.current.euros), previous: median(costs.previous.euros) }, { current: costs.current.euros.length, previous: costs.previous.euros.length }, 'up', twinFirstTime, prices ? planNote : 'aucune grille de prix'),
+    perDelivered: mk({ current: median(costs.current.euros), previous: median(costs.previous.euros) },
+      { current: costs.current.euros.length, previous: costs.previous.euros.length }, 'up', twinFirstTime, prices ? planNote : 'aucune grille de prix'),
     withoutPrice,
     withoutJournal: { current: costs.current.withoutJournal, previous: costs.previous.withoutJournal }, currency: input.currency,
   };
@@ -654,7 +653,8 @@ export function computePerf(input: PerfInput): PerfResult {
   const blockingRecognised = [...plans.values()].some((lots) => lots.some((l) => l.notes.some((n) => isQaBlockingNote(n.text))));
   const blockingOf = (w: Window): number | null => {
     if (!blockingRecognised || w.days === 0) return null;
-    return [...plans.values()].flat().filter((l) => l.status === 'done' && l.finished !== undefined).reduce((sum, l) => sum + l.notes.filter((n) => isDay(n.date) && inWindow(n.date, w) && l.finished! <= n.date && isQaBlockingNote(n.text)).length, 0);
+    return [...plans.values()].flat().filter((l) => l.status === 'done' && l.finished !== undefined)
+      .reduce((sum, l) => sum + l.notes.filter((n) => isDay(n.date) && inWindow(n.date, w) && l.finished! <= n.date && isQaBlockingNote(n.text)).length, 0);
   };
   const breakdown = (w: Window): RedBreakdown => {
     const b: RedBreakdown = { count: 0, byClass: { refus: 0, ci: 0, deploiement: 0, verification: 0, inconnue: 0 }, byProject: {} };
@@ -674,7 +674,8 @@ export function computePerf(input: PerfInput): PerfResult {
     redDeliveries: mk(reds, deliveriesOf, 'up', 'throughput.delivered'),
     qaBlocking: mk(both(windows, blockingOf), both(windows, deliveredCount), 'up', twinEscaped, escapedNote),
   };
-  const result: PerfResult = { since: input.since ?? null, today, windows, throughput, corrections: correctionsInd, interventions, precheck, ...measuredBlocks(windows, measuredOnly(all, rendered)), tokens, lotMinutes, delays, durations, cost, quality, orphans, warnings: [] };
+  const result: PerfResult = { since: input.since ?? null, today, windows, throughput, corrections: correctionsInd, interventions, precheck,
+    ...measuredBlocks(windows, measuredOnly(all, rendered)), tokens, lotMinutes, delays, durations, cost, quality, orphans, warnings: [] };
   const bottleneck = bottleneckOf(causes.current);
   for (const [key, ind] of indicatorLines(result)) if (ind.warn) result.warnings.push(`⚠ ${key.label} : ${describe(ind, key.kind, result.cost.currency)} → ${decisionOf(key, ind, result)}`);
   if (bottleneck) result.warnings.push(bottleneck);
@@ -686,8 +687,10 @@ export function computePerf(input: PerfInput): PerfResult {
  * revue : non mesuré, jamais 0.
  */
 const measuredOnly = (all: Dated[], rendered: (w: Window) => Dated[]) => (all.some((d) => !isRunJournal(d.j)) ? rendered : () => null);
-const whenMeasured = <T>(windows: Windows, set: (w: Window) => Dated[] | null, f: (d: Dated[]) => T) => both(windows, (w) => { const s = set(w); return s === null ? null : f(s); });
-const measuredBlocks = (windows: Windows, set: Parameters<typeof whenMeasured>[1]): Pick<PerfResult, 'escalations' | 'instables' | 'ecartes'> => ({ escalations: whenMeasured(windows, set, escalationCounts), instables: whenMeasured(windows, set, instableCounts), ecartes: whenMeasured(windows, set, ecarteCounts) });
+type Measured = (w: Window) => Dated[] | null;
+const whenMeasured = <T>(windows: Windows, set: Measured, f: (d: Dated[]) => T) => both(windows, (w) => { const s = set(w); return s === null ? null : f(s); });
+const measuredBlocks = (windows: Windows, set: Measured): Pick<PerfResult, 'escalations' | 'instables' | 'ecartes'> => ({
+  escalations: whenMeasured(windows, set, escalationCounts), instables: whenMeasured(windows, set, instableCounts), ecartes: whenMeasured(windows, set, ecarteCounts) });
 
 /** Les escalades de modèle des lots donnés, par issue ; une escalade engagée dont le journal n'a pas d'issue (lot interrompu) n'est classée dans aucune. */
 function escalationCounts(set: Dated[]): EscalationCounts {

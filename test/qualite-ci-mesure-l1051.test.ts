@@ -3,13 +3,14 @@
 // et .jscpd.json sans toucher la base) : son sommet d79ce28d, mesuré dans un worktree jetable avec les outils d'aujourd'hui, est sa base, clé par clé.
 // Une montée d'outil (ESLint, sonarjs, knip, jscpd) faite plus tard par un autre lot de config peut faire différer cette mesure : viser alors ce lot-là.
 import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, realpathSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { ecartsALaMesure } from '../scripts/lot-de-config.mjs';
 import { BASELINE, lireRef } from '../scripts/qualite.mjs';
-import { lancer, PAR_MESURE_QUALITE_MS } from './helpers.js';
+import { cleanupTempDirs, commit, gitRepo, lancer, PAR_MESURE_QUALITE_MS, tempDir } from './helpers.js';
 
 const RACINE = join(import.meta.dirname, '..');
 const SOMMET_L994 = 'd79ce28d577';
@@ -18,8 +19,10 @@ const SOMMET_L994 = 'd79ce28d577';
  * le sien. Le .git est commun à l'arbre principal et à tous les worktrees de run : la porte d'un autre run qui joue ce test au même moment y ajoute son
  * worktree jetable, et main y avance (porte rouge du 04-12, L1059) ; la liste entière jugeait ces processus-là, pas celui-ci.
  */
-const worktrees = () => execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd: RACINE, encoding: 'utf8' }).split('\n\n')
-  .filter((bloc) => bloc.startsWith(`worktree ${tmpdir()}/`)).join('\n\n');
+const worktreesSous = (depot: string, racine: string) => execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd: depot, encoding: 'utf8' }).split('\n\n')
+  // git affiche le chemin réel : une racine qui passe par un lien symbolique (macOS : /var → /private/var) ne filtrerait plus rien sans realpathSync
+  .filter((bloc) => bloc.startsWith(`worktree ${realpathSync(racine)}/`)).join('\n\n');
+const worktrees = () => worktreesSous(RACINE, tmpdir());
 /**
  * L1052 (porte rouge : délai de 120 s dépassé, rejoué seul compris) : ce test mesure deux fois le dépôt entier, pas un petit dépôt de test.
  * Une telle mesure prend 11,5 s sur une machine libre (12 cœurs, 03-12), environ 7 fois les ≈ 1,7 s d'une mesure de PAR_MESURE_QUALITE_MS : son délai
@@ -61,5 +64,25 @@ describe('L1051 r2 — le vrai lot de config de main, mesuré à son sommet', ()
 
   it('sans --plage, la porte ne mesure aucun commit (mesureA absent)', () => {
     expect(lireRef(RACINE, 'HEAD').mesureA).toBeUndefined();
+  });
+});
+
+describe('L1051 r2 — le filtre des worktrees de la suite', () => {
+  afterEach(cleanupTempDirs);
+  it('un worktree étranger créé pendant le test ne le fait pas rougir ; un worktree laissé sous la racine reste vu, racine prise par un lien symbolique', () => {
+    const depot = gitRepo();
+    commit(depot, 'init');
+    const racine = tempDir();
+    const etrangere = tempDir();
+    // la racine vue par un lien symbolique, comme TMPDIR sous macOS : git affiche le chemin réel
+    const lien = join(tempDir(), 'lien');
+    symlinkSync(racine, lien);
+    const avant = worktreesSous(depot, lien);
+    execFileSync('git', ['worktree', 'add', '-q', '--detach', join(etrangere, 'autre-run'), 'HEAD'], { cwd: depot });
+    expect(worktreesSous(depot, lien)).toBe(avant);
+    mkdirSync(join(racine, 'sous'));
+    execFileSync('git', ['worktree', 'add', '-q', '--detach', join(racine, 'sous', 'laisse'), 'HEAD'], { cwd: depot });
+    expect(worktreesSous(depot, lien)).not.toBe(avant);
+    expect(worktreesSous(depot, lien)).toContain(`worktree ${realpathSync(racine)}/sous/laisse`);
   });
 });

@@ -321,7 +321,8 @@ review:
 The lead launches `cadence relecture <lot> --brief <file> [--rapport <file>] [--passe n]` next to the `code-reviewer`, with the brief it
 gives that agent (written to a file outside the repository). The command runs in the repository with the brief on its standard input and
 `CADENCE_RELECTURE_BRIEF`, `CADENCE_RELECTURE_RAPPORT`, `CADENCE_RELECTURE_LOT` in its environment; its standard output goes to the report
-(`--rapport`, by default `<brief>.second-relecteur.md`), separate from the review's. It is called when:
+(`--rapport`, by default `<brief>.second-relecteur.md`), separate from the review's; a reviewer that writes `CADENCE_RELECTURE_RAPPORT`
+itself keeps its file, and an empty output with no file written gives `aucun rapport`, never a report announced but absent. It is called when:
 
 - the lot is visible (`visible` or `screen:`) and the review pass is the 1st or the 2nd;
 - or the lot touches a path of `statePaths` and the pass is the 1st.
@@ -329,9 +330,12 @@ gives that agent (written to a file outside the repository). The command runs in
 It is **not** called — the output says why — from the 3rd pass on, on a lot whose unreviewed commits touch only docs (`docs/`, `changelog.d/`,
 `*.md`, `*.txt`…) or only the plan's files, on any other lot, and once `cap` reviews were launched in the last `windowHours` hours: then
 `plafond atteint (8 relectures sur 8 en 5 h) : la revue seule suffit`. The pass is `--passe` (the rank of the review), or one more than the
-passes of the lot already seen by `cadence relecture`. Every pass is logged in `relectures-secondes.json` of `CADENCE_HOME`
-(`~/.cadence/orchestrate` by default). A reviewer that fails (unavailable, usage limit, timeout) never blocks the lot: exit 0,
-`second relecteur indisponible (…) : la revue seule suffit`, and the failed call does not count against the ceiling.
+passes of the lot already seen by `cadence relecture`. Every pass is appended to `relectures-secondes.jsonl` of `CADENCE_HOME`
+(`~/.cadence/orchestrate` by default; appends only, so two `cadence relecture` at the same moment lose no entry). A reviewer that fails
+never blocks the lot: exit 0, `second relecteur indisponible (…) : la revue seule suffit`. A quick failure (non-zero exit, usage limit)
+read nothing and does not count against the ceiling. The command runs in its own process group: at `timeoutMinutes` the whole group
+is killed, pipes and compound commands included (`my-reviewer | tee`), the output says `délai dépassé : 30 min, arrêté avec ses fils`,
+and this call **counts** against the ceiling (it ran the whole delay on your plan). No process of the reviewer outlives the call.
 
 ## Short writing: `ecriture:`
 

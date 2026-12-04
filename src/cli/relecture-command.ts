@@ -31,7 +31,7 @@ function fichiers(declare: boolean, brief: string | undefined, rapport: string |
   return { brief: b, rapport: rapport ? resolve(cwd, rapport) : b.replace(/(\.[^./]*)?$/, '.second-relecteur.md') };
 }
 
-export function cmdRelecture(c: Ctx): number {
+export async function cmdRelecture(c: Ctx): Promise<number> {
   const { rest, values, io, root, loadPlan, need, configPath } = c;
   need(1, USAGE);
   const reglage = reglageSecond(configPath);
@@ -40,7 +40,7 @@ export function cmdRelecture(c: Ctx): number {
   const lot = knownLot(plan, id, 'la relecture se fait par lot, pas par sous-tâche');
   const passe = passeDonnee(values.passe);
   const f = fichiers(!!reglage, values.brief, values.rapport, io.cwd);
-  const lignes = relire(reglage, { visible: !!(lot.visible || lot.screen), fichiers: reglage ? fichiersARelire(plan, root, id) : [], ...(passe ? { passe } : {}) },
+  const lignes = await relire(reglage, { visible: !!(lot.visible || lot.screen), fichiers: reglage ? fichiersARelire(plan, root, id) : [], ...(passe ? { passe } : {}) },
     { root, lot: id, ...f, env: io.env, now: io.now() });
   for (const l of lignes) io.out(l);
   return 0;

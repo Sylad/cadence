@@ -51,8 +51,9 @@ export function readDuCat(a, textes) {
 /** Les appels, chaque cat entier remplacé par son Read équivalent (readDuCat) : ce que lit lectures() de v2/hooks/lecture.mjs (la mesure). */
 export const commeRead = (lignes, appels) => { const t = sortiesCat(lignes, appels); return appels.map((a) => readDuCat(a, t) ?? a); };
 
-/** Suivi des cat d'un transcript lu ligne à ligne (le hook, mémoire bornée) : `ligne(l, appels)` note les cat seuls de la ligne et les sorties qu'elle
- * porte (un appel précède son résultat) ; `commeRead()` rend le Read équivalent de chaque cat entier. */
+/** Suivi des cat d'un transcript lu ligne à ligne (le hook) : `ligne(l, appels)` note les cat seuls de la ligne et les sorties qu'elle porte (un appel
+ * précède son résultat) ; `commeRead()` rend le Read équivalent de chaque cat entier. Le transcript n'est pas gardé, mais la mémoire n'est pas bornée :
+ * chaque cat seul et sa sortie entière y restent jusqu'à la fin de la lecture. */
 export function suiviCats() {
   const cats = new Map(), ids = new Set(), textes = new Map();
   return {

@@ -87,6 +87,31 @@ describe('L983 : cat <pièce> seul couvre la pièce', () => {
   });
 });
 
+// L983/t2 (revue du 02-12) : les exclusions du motif de catSeul, écrites sans espaces autour ; chaque caractère exclu a son cas, en tête du chemin et
+// après son premier caractère, pour qu'ôter un caractère d'une des classes du motif fasse échouer un test.
+const EXCLUS = ['\'', '"', '$', '`', '\\', '|', '&', ';', '<', '>', '(', ')', '*', '?', '[', ']', '{', '}', '~'];
+describe('L983/t2 : catSeul refuse les formes écrites sans espaces', () => {
+  it('tube, redirection, séparateur, fin d\'options, sous-shell, substitution et commande qui précède, collés au chemin : null', () => {
+    for (const c of ['cat /p|tee /x', 'cat /p|head', 'cat /p>/x', 'cat /p>>/x', 'cat /p</x', 'cat /p;', 'cat /p;rm /x', 'cat /p&', 'cat /p&&rm /x',
+      'cat -- /p', 'cat --/p', 'cat -', 'cat -n', '(cat /p)', 'cat /p)', '$(cat /p)', 'echo $(cat /p)', '`cat /p`', 'echo;cat /p', 'true&&cat /p']) {
+      expect(catSeul(c, '/d'), c).toBeNull();
+    }
+  });
+  it('chaque caractère exclu, en tête du chemin (avec -) ou après son premier caractère : null', () => {
+    for (const x of [...EXCLUS, '-']) expect(catSeul(`cat ${x}p`, '/d'), `cat ${x}p`).toBeNull();
+    for (const x of EXCLUS) expect(catSeul(`cat /p${x}`, '/d'), `cat /p${x}`).toBeNull();
+  });
+  it('entre guillemets : deux chemins, guillemet non fermé, $, ` ou \\ entre doubles guillemets, saut de ligne : null ; - permis après le 1er', () => {
+    const cas = ['cat "/p$x"', 'cat "/p`id`"', 'cat "/p\\x"', "cat '/a\n/b'", 'cat "/a\n/b"', "cat '/a' '/b'", 'cat "/a" "/b"',
+      "cat '/p", 'cat "/p', "cat ''", 'cat ""'];
+    for (const c of cas) {
+      expect(catSeul(c, '/d'), c).toBeNull();
+    }
+    expect(catSeul('cat /a/b-c.md', undefined)).toBe('/a/b-c.md');
+    expect(catSeul("cat '/a/$b c'", undefined)).toBe('/a/$b c');
+  });
+});
+
 describe('L983 : la mesure lectureReferences compte le cat entier comme le hook', () => {
   it('cat entier avant l\'écriture : ouverte, pas partielle ; cat tronqué : partielle', () => {
     const m = monde(), ecrit = [appel('Write', { file_path: join(m.clone, 'a.ts'), content: 'x' }, 'w1'), resultat('w1', 'ok')];

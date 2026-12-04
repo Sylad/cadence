@@ -121,7 +121,14 @@ describe('L1059 : second relecteur externe optionnel', () => {
 
   /** Les processus vivants dont la ligne de commande contient `marque` (ps : Linux et macOS). */
   const vivants = (marque: string) => spawnSync('ps', ['-eo', 'pid=,args='], { encoding: 'utf8' }).stdout.split('\n').filter((l) => l.includes(marque) && !l.includes('ps -eo'));
-  const groupeVivant = (pgid: number) => { try { process.kill(-pgid, 0); return true; } catch { return false; } };
+  /**
+   * Vrai si un processus du groupe `pgid` tourne encore. Un zombie (état Z, ou X) est mort, comme pour isRunning (L579) : il attend seulement d'être récolté. Sous un
+   * « subreaper » qui ne récolte pas ses orphelins (la porte de cadence, ou node quand il en est un), sleep et cat tués restent zombies
+   * dans le groupe, et `kill(-pgid, 0)` les comptait comme vivants (rouge à la porte, vert en local).
+   */
+  const groupeVivant = (pgid: number) => spawnSync('ps', ['-eo', 'pgid=,stat='], { encoding: 'utf8' }).stdout.split('\n')
+    .map((l) => l.trim().split(/\s+/))
+    .some(([g, etat]) => g === String(pgid) && etat !== undefined && !/^[ZX]/.test(etat));
 
   it('délai dépassé : le relecteur meurt avec ses fils (tube), la sortie dit « délai dépassé » et la durée, et il compte au plafond', async () => {
     // Un relecteur lancé par un tube : sh, sleep et cat. Avant L1059 r2, spawnSync ne tuait que sh au délai ; sleep et cat lui survivaient.

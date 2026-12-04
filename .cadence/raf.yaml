@@ -5633,7 +5633,7 @@ lots:
     finished: 2026-12-01
   - id: L983
     title: "Mode complet de cadence run : une pièce lue par cat (Bash, sans tube ni redirection) compte comme lecture entière pour le hook de lecture obligatoire, ou le brief complet dit « lis les pièces avec Read, cat ne compte pas » — vécu L721 (docs/mesures/relecture-hook-lecture-2026-12-01.md) : double lecture des pièces, cat puis Read. Mesure : Read d'une pièce après un cat de la même pièce à 0, jetons d'entrée du mode complet en baisse"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-12-01
     tasks:
@@ -5644,7 +5644,8 @@ lots:
       - { date: 2026-12-02, text: "02-12 17 h 55 : 3.0.0 publiée ; rebase de dark-blue/L983 sur main en conflit dans v2/ (bras-sequence-v2d.md, budget.json, anti-rechute et budget.test.ts) — à reprendre par un run qui rebase et résout, branche gardée" }
       - { date: 2026-12-04, text: "04-12 16 h 16 : revue conforme sur 6475ed1 ; reste t2 (tests sans espaces), à faire au run qui suit L1065" }
     started: 2026-12-02
-    review: { date: 2026-12-04, verdict: "conforme (tmp/lead/cad-L983-claude.md : 20 commandes, seul cat <chemin> compte, 98/98)", commit: 6475ed1ad519879effbe2dd9f3b63bc3a9a1d4a1 }
+    review: { date: 2026-12-04, verdict: "conforme (t2 : tmp/lead/cad-L983t2-L1028t1-claude.md, 48 mutations tuées)", commit: 8803510e6696f28a0b87802602b3465afb96c250 }
+    finished: 2026-12-04
   - id: L984
     title: "Copie en service périmée sans alerte : vécu 01-12, le cadence et le raf du PATH de Big-Blue (~/.local/share/cadence/service, mise en service L195) étaient restés en 2.0.18 depuis le 24-11 alors que 2.0.22 était publiée ; tous les runs et gestes du lead tournaient sans L923 (refus-integration de warhammer L141 sur plan.json, 34 min de run rendu). npm run service refuse tout sha qui a des lots non clos dessous (L968, L945…), donc la copie ne suit jamais. Avec le retrait des vagues (3.0.0), la copie figée n'a plus d'objet : la retirer (le PATH prend le paquet npm publié, comme le compte pro), ou lead tour et session start disent ⚠ quand la version en service est en retard sur la dernière publiée. Mesure : version lancée = dernière publiée, à chaque tour"
     status: done

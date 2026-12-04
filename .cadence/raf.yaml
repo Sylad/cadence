@@ -6259,6 +6259,7 @@ lots:
     estimate: 1
     created: 2026-12-04
     started: 2026-12-04
+    review: { date: 2026-12-04, verdict: "conforme (tmp/lead/cad-L1060-claude.md) : chaque état qui ne reprend pas est refusé au premier plan, code 1 ; 3 notes mineures (refus recopiés de run.ts:519-521, rattrapage npm ci joué deux fois sur environnement-perime, état lu avant le verrou)", commit: 288e9c3a9d2d5081b3ce263f12f043a44dddef2f }
   - id: L1061
     title: "L1057 suite : paquet absent du dossier sans node_modules vu au lancement ; Ctrl-C pendant le npm ci initial → état refusé avec geste « relancer » (pas --reponse) ; gestes nvm cohérents (.nvmrc et engines) ; commande de reprise citée pour le shell (guillemets simples) et --fond gardé ; --liste lit aussi l'ancien detail"
     status: todo

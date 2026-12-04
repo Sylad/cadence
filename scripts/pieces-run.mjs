@@ -45,6 +45,8 @@ function fichiersSous(c, r, vus = new Set(), dossier) {
     : statSync(c, { throwIfNoEntry: false });
   if (!s) return;
   if (!s.isDirectory()) {
+    if (vus.has(c)) return; // L1054 : un fichier trouvé par le motif et sous un dossier qu'il trouve aussi (d/**) n'est compté qu'une fois
+    vus.add(c);
     acces(c, () => accessSync(c, constants.R_OK));
     if (dossier && binaireNonLu(c)) r.ecartes++; else r.fichiers.push(c);
     return;
@@ -56,10 +58,26 @@ function fichiersSous(c, r, vus = new Set(), dossier) {
   }
 }
 
+/** Lève Illisible si `d` est un dossier que le motif ne peut lister ou traverser (droits r et x). */
+function dossierLisible(d) {
+  const quoi = `${d} : %s) ; le motif ne peut rien y trouver : chmod u+rx ${d} ou retirer la pièce`;
+  if (acces(d, () => statSync(d, { throwIfNoEntry: false }), quoi)?.isDirectory()) acces(d, () => accessSync(d, constants.R_OK | constants.X_OK), quoi);
+}
+
 /** Partie fixe d'un motif : ses segments avant le premier qui contient un joker. */
 function prefixeFixe(motif) {
   const s = motif.split('/'), i = s.findIndex((x) => /[*?[]/.test(x));
   return s.slice(0, i).join('/') || '/';
+}
+
+/** Ajoute à `r` les fichiers du motif `c` : ce qu'il trouve est filtré comme le contenu d'un dossier ; lève Illisible sur un dossier qu'il ne peut lister. */
+function fichiersDuMotif(c, r) {
+  // L1054 : un dossier que le motif traverse (lot/**/*.md) mais ne peut lister est dit, comme pour lot/**, au lieu d'être omis en silence par globSync
+  if (/[*?[]/.test(dirname(c))) for (const d of globSync(dirname(c)).sort()) dossierLisible(d);
+  const x = globSync(c).sort(), vus = new Set();
+  // `vus` partagé (L1054) : d/** rend aussi les dossiers, qui ne sont pas développés une 2e fois
+  for (const m of x) fichiersSous(m, r, vus, dirname(m));
+  if (!x.length && existsSync(prefixeFixe(c))) dossierLisible(prefixeFixe(c));
 }
 
 /** Fichiers à lire pour la pièce de chemin absolu `c`, ou la raison du refus. Un motif (sans fichier de ce nom) : ses fichiers et ceux de ses dossiers. */
@@ -68,12 +86,7 @@ export function fichiersDePiece(c) {
   const rien = (quoi) => r.ecartes ? `aucun fichier lisible par Read (${r.ecartes} écarté(s) : fichiers cachés ou binaires)` : quoi;
   try {
     if (/[*?[]/.test(c) && !existsSync(c)) {
-      const x = globSync(c).sort();
-      for (const m of x) fichiersSous(m, r, new Set(), dirname(m)); // ce que le motif trouve est filtré comme le contenu d'un dossier
-      if (!x.length) {
-        const d = prefixeFixe(c);
-        acces(d, () => existsSync(d) && accessSync(d, constants.R_OK | constants.X_OK), `${d} : %s) ; le motif ne peut rien y trouver : chmod u+rx ${d} ou retirer la pièce`);
-      }
+      fichiersDuMotif(c, r);
       return r.fichiers.length ? { fichiers: r.fichiers } : { raison: rien('le motif ne désigne aucun fichier') };
     }
     if (!statSync(c, { throwIfNoEntry: false })) return { raison: 'chemin introuvable' };

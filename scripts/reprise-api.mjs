@@ -16,6 +16,9 @@ const PASSAGERE = /^(?!(?:API Error: )?4\d\d\b)(?:API Error: )?(?:No response fr
 /** Revue r2 (Codex 2) : le statut HTTP du result (`api_error_status`) décide d'abord ; sans lui, le texte. */
 export const STATUTS_PASSAGERS = [429, 500, 502, 503, 504, 529];
 const LIGNES = /API Error:[^\n»]*|Connection lost[^\n»]*/gi;
+/** L1054 : un 4xx explicite (« API Error: 400 … »), où qu'il soit dans le diagnostic, exclut toute reprise : son corps peut citer « Connection lost » après un »
+ * (coupé en ligne à part par LIGNES), ce n'est pas pour autant une coupure (revue Codex de L1053). */
+const QUATRE_CENTS = /API Error: 4\d\d\b/i;
 
 /**
  * La ligne « API Error: … » d'une erreur passagère, null sinon. `diagnostic` : le détail de l'échec de la session (`echec` de lire, ../v2/src/bench/bras.ts),
@@ -25,6 +28,7 @@ const LIGNES = /API Error:[^\n»]*|Connection lost[^\n»]*/gi;
 export function erreurApiPassagere(diagnostic, statut = null) {
   const lignes = (diagnostic.match(LIGNES) ?? []).map((l) => l.trim());
   if (statut != null) return STATUTS_PASSAGERS.includes(statut) ? lignes.find((l) => l.startsWith(`API Error: ${statut}`)) ?? `API Error: ${statut}` : null;
+  if (QUATRE_CENTS.test(diagnostic)) return null;
   return lignes.find((l) => PASSAGERE.test(l)) ?? null;
 }
 

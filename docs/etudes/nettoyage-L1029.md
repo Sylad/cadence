@@ -737,5 +737,16 @@ une ligne, et le cliquet la refuse. `perLot` (la part « null si vide, sinon n /
 de `corrections.js`, +43) demandent de sortir une partie du fichier dans un module neuf (`qualite.mjs --migrer`) :
 c'est un découpage, pas une coupure de lignes. Il reste à faire dans un sous-lot de L1065.
 
+**Fait par L1065/t1.** Le calcul du coût par lot livré sort de `computePerf` dans `src/perf/perf-cout.ts` (`costOf`,
+`withoutPriceOf` et le type `CostBlock`, recopiés sans changement), migré au cliquet par `qualite.mjs --migrer`. Les 17
+lignes sont coupées, et quatre petites fonctions nommées (`doneInWindow`, `passDay`, `uxOk`, `medians`) remplacent
+chacune une expression recopiée telle quelle. Les littéraux de `perf.ts` et `perf-cout.ts` sont ceux de `perf.ts`
+avant le découpage, au `'done'` près : `doneInWindow` le partage entre deux filtres.
+
+| Mesure | Avant | Après |
+|---|---|---|
+| colonnes de trop de `src/perf/perf.ts` | 281 (17 lignes) | 0 |
+| `src/perf/perf.ts` : lignes de code / `computePerf` | 757 / 232 | 755 / 213 |
+
 **Au passage**, la base fige quatre gains : `perf.ts` `max-lines-per-function|total` 240 → 232, `plan.ts`
 `max-lines|total` 717 → 716, et `analyse.ts` `complexity|total` 37 → 36, `sonarjs/cognitive-complexity|total` 39 → 38.

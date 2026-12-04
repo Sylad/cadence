@@ -1,8 +1,11 @@
 import { join, relative, sep } from 'node:path';
 import { planLoader } from '../plan/plan-config.js';
 import type { PriceGrid } from './perf-config.js';
-import { euros, stepEuros } from '../cost/cost.js';
-import { bugCodeOf, CAUSES, isReview as isReviewKind, sousCausesRanked, type BugCode, type Cause, type Classification, type Journal, type JournalPass, type JournalStep, type SousClassification } from '../corrections/corrections.js';
+import { euros } from '../cost/cost.js';
+import {
+  bugCodeOf, CAUSES, isReview as isReviewKind, sousCausesRanked,
+  type BugCode, type Cause, type Classification, type Journal, type JournalPass, type JournalStep, type SousClassification,
+} from '../corrections/corrections.js';
 import { addDays, diffDays, isDay, toDay, type Day } from '../dates.js';
 import { gitCommonDir } from '../git.js';
 import { median, percentile } from './percentile.js';
@@ -10,7 +13,8 @@ import { findProjects } from '../lead/lead.js';
 import type { Lot } from '../plan/plan.js';
 import { FAIL_CLASSES, readDeliveries, readFailedEntries, type FailClass, type FailedDelivery } from '../session/state.js';
 import { ecarteCounts, ecarteLines, instableCounts, type EcarteCounts, type InstableCounts } from './perf-constats.js';
-import { costedWithoutGrid, isRunJournal } from './perf-runs.js';
+import { isRunJournal } from './perf-runs.js';
+import { costOf, withoutPriceOf, type CostBlock } from './perf-cout.js';
 
 /** Le lot d'un plan tel que `cadence perf` le lit. */
 type PlanLot = Pick<Lot, 'id' | 'status' | 'created' | 'finished' | 'estimate' | 'notes'> & Partial<Pick<Lot, 'visible' | 'ux'>>;
@@ -130,17 +134,6 @@ export interface TokensBlock {
 export interface DelaysBlock {
   createdToDone: Indicator;
   doneToDelivered: Indicator;
-}
-
-export interface CostBlock {
-  /** Médiane du coût des lots livrés de la fenêtre, étapes de tous leurs journaux ; `lots` = lots calculés. */
-  perDelivered: Indicator;
-  /** Modèle sans prix dans la grille (ou « inconnu ») → nombre de lots livrés écartés du coût, les deux fenêtres ensemble. */
-  withoutPrice: Record<string, number>;
-  /** Lots livrés sans aucun journal, écartés du coût. */
-  withoutJournal: { current: number; previous: number };
-  /** Monnaie déclarée sous `perf.currency` ; absente, les montants s'impriment sans symbole. */
-  currency?: string;
 }
 
 /** Les livraisons rouges d'une fenêtre ventilées ; `inconnue` : une ligne sans classe écrite dont le libellé n'est pas reconnu. */
@@ -358,7 +351,8 @@ const sizes = <T>(v: ByWindow<T[]>) => ({ current: v.current.length, previous: v
 /** La part `n(set) / set.length` d'un ensemble ; null s'il est vide. */
 const perLot = <T>(set: T[], n: (set: T[]) => number): number | null => (set.length === 0 ? null : n(set) / set.length);
 
-function causeWindow(passes: { pass: JournalPass; day: Day }[], w: Window, cache: Map<string, Classification>, sousCache?: Map<string, SousClassification>): CauseWindow {
+function causeWindow(passes: { pass: JournalPass; day: Day }[], w: Window, cache: Map<string, Classification>,
+  sousCache?: Map<string, SousClassification>): CauseWindow {
   const counts = new Map<Cause, number>();
   const bugCodePasses: JournalPass[] = [];
   let unclassified = 0;
@@ -387,7 +381,8 @@ function causeWindow(passes: { pass: JournalPass; day: Day }[], w: Window, cache
     .sort((a, b) => b.passes - a.passes)
     .slice(0, 3);
   const withFindings = classified + unclassified;
-  return { top, classified, unclassified, withoutFindings, unclassifiedShare: withFindings === 0 ? null : unclassified / withFindings, byReview, ...(bugCode ? { bugCode } : {}) };
+  const unclassifiedShare = withFindings === 0 ? null : unclassified / withFindings;
+  return { top, classified, unclassified, withoutFindings, unclassifiedShare, byReview, ...(bugCode ? { bugCode } : {}) };
 }
 
 /**
@@ -417,12 +412,20 @@ function carrierOf(current: Map<string, number>[], previous: Map<string, number>
 const withinBudget = (j: Journal) =>
   j.steps.reduce((sum, s) => sum + (s.counted ?? 0), 0) <= j.budget! - (j.escalation && j.escalation.issue !== 'non jouée' ? 0 : j.escalationReserve ?? 0);
 
+/** Un lot du plan done dont `finished` tombe dans la fenêtre. */
+const doneInWindow = (l: PlanLot, w: Window) => l.status === 'done' && l.finished !== undefined && inWindow(l.finished, w);
+/** Le jour d'une passe : la fin de sa correction quand elle est lisible, à défaut le jour du journal. */
+const passDay = (pass: JournalPass, day: Day) => (pass.fixEnded && !Number.isNaN(Date.parse(pass.fixEnded)) ? toDay(new Date(pass.fixEnded)) : day);
+const uxOk = (s: JournalStep) => s.kind === 'ux' && s.status === 'ok';
+const medians = (v: ByWindow<number[]>): ByWindow<number | null> => ({ current: median(v.current), previous: median(v.previous) });
+
 export function computePerf(input: PerfInput): PerfResult {
   const { plans, cache, windows, today } = input;
   const hasPlans = plans.size > 0;
   // --since (R3) : un journal créé avant ce jour n'est pas lu, même si ses lots finissent après.
   const sinceDay = input.since === undefined ? undefined : isDay(input.since) ? input.since : toDay(new Date(input.since));
-  const readable = (j: Journal) => j.journalReadable && (sinceDay === undefined || (j.journalCreated !== undefined && toDay(new Date(j.journalCreated)) >= sinceDay));
+  const readable = (j: Journal) =>
+    j.journalReadable && (sinceDay === undefined || (j.journalCreated !== undefined && toDay(new Date(j.journalCreated)) >= sinceDay));
   const all = input.journals.filter(readable).map(dated).filter((d): d is Dated => d !== null);
   const rendered = (w: Window) => all.filter((d) => finished(d.j) && inWindow(d.day, w));
   const twinEscaped = 'throughput.escaped';
@@ -431,7 +434,7 @@ export function computePerf(input: PerfInput): PerfResult {
   const rendus = both(windows, rendered);
   const ready = both(windows, (w) => (rendered(w).length === 0 ? null : rendered(w).filter((d) => d.j.status === 'ready').length));
   const perDay = (w: Window) => (w.days === 0 || rendered(w).length === 0 ? null : rendered(w).length / w.days);
-  const deliveredCount = (w: Window) => [...plans.values()].flat().filter((l) => l.status === 'done' && l.finished !== undefined && inWindow(l.finished, w)).length;
+  const deliveredCount = (w: Window) => [...plans.values()].flat().filter((l) => doneInWindow(l, w)).length;
   const delivered = both(windows, (w) => (hasPlans && deliveredCount(w) > 0 ? deliveredCount(w) : null));
   const withBudget = (w: Window) => rendered(w).filter((d) => d.j.budget !== undefined);
   const onBudget = both(windows, (w) => perLot(withBudget(w), (set) => set.filter((d) => withinBudget(d.j)).length));
@@ -459,7 +462,7 @@ export function computePerf(input: PerfInput): PerfResult {
   const share = (w: Window, pred: (passes: number) => boolean) => perLot(lotsIn(w), (set) => set.filter((d) => pred(d.j.passes.length)).length);
   const lotCounts = both(windows, (w) => lotsIn(w).length);
   // Les passes d'un run se classent comme les autres ; une porte rouge n'a pas de constat (sans constat), une correction après revue a le verdict de la revue.
-  const passDays = withPasses.flatMap((d) => d.j.passes.map((pass) => ({ pass, day: pass.fixEnded && !Number.isNaN(Date.parse(pass.fixEnded)) ? toDay(new Date(pass.fixEnded)) : d.day })));
+  const passDays = withPasses.flatMap((d) => d.j.passes.map((pass) => ({ pass, day: passDay(pass, d.day) })));
   const causes = { current: causeWindow(passDays, windows.current, cache, input.sousCache), previous: causeWindow(passDays, windows.previous, cache) };
 
   // Interventions du lead (R10, R15)
@@ -486,7 +489,7 @@ export function computePerf(input: PerfInput): PerfResult {
   // lot plus gros n'est qu'une revue de code.
   const seesApp = (j: Journal, s: JournalStep) => s.status === 'ok' && (s.kind === 'ux' || (s.kind === 'review-small' && j.small));
   const ux = both(windows, (w) => perLot(visibleRendered(w), (v) => v.reduce((sum, d) => sum + d.j.steps.filter((s) => seesApp(d.j, s)).length, 0)));
-  const dedicatedUx = both(windows, (w) => perLot(visibleRendered(w), (v) => v.filter((d) => d.j.steps.some((s) => s.kind === 'ux' && s.status === 'ok')).length));
+  const dedicatedUx = both(windows, (w) => perLot(visibleRendered(w), (v) => v.filter((d) => d.j.steps.some(uxOk)).length));
   const prechecked = (w: Window) => rendered(w).filter((d) => d.j.precheck !== undefined);
   const precheckYes = both(windows, (w) => perLot(prechecked(w), (set) => set.filter((d) => d.j.precheck === 'oui').length));
 
@@ -518,8 +521,10 @@ export function computePerf(input: PerfInput): PerfResult {
     const lotsOfClass = both(windows, (w) => (w === windows.current ? byClass.current : byClass.previous).get(key) ?? []);
     const vals = both(windows, (w) => median((w === windows.current ? lotsOfClass.current : lotsOfClass.previous).map((l) => l.total)));
     byEstimate[key] = {
-      ...mk(vals, sizes(lotsOfClass), 'up', twinFirstTime), carrier: carrierOf(lotsOfClass.current.map((l) => l.kinds), lotsOfClass.previous.map((l) => l.kinds)),
-      p90: percentile([...lotsOfClass.current, ...lotsOfClass.previous].map((l) => l.total), 0.9), p90Lots: lotsOfClass.current.length + lotsOfClass.previous.length,
+      ...mk(vals, sizes(lotsOfClass), 'up', twinFirstTime),
+      carrier: carrierOf(lotsOfClass.current.map((l) => l.kinds), lotsOfClass.previous.map((l) => l.kinds)),
+      p90: percentile([...lotsOfClass.current, ...lotsOfClass.previous].map((l) => l.total), 0.9),
+      p90Lots: lotsOfClass.current.length + lotsOfClass.previous.length,
     };
   }
   // Durée de mur d'un lot rendu par classe d'estimate : la même clé que les tokens ; un journal sans début ni fin lisibles, ou à fin avant début, n'est pas
@@ -554,7 +559,7 @@ export function computePerf(input: PerfInput): PerfResult {
   });
 
   // Délais création → done et done → livraison (R4, R5) : les lots du plan done dont finished tombe dans la fenêtre
-  const doneIn = (w: Window) => [...plans].flatMap(([project, lots]) => lots.filter((l) => l.status === 'done' && l.finished !== undefined && inWindow(l.finished, w)).map((lot) => ({ project, lot })));
+  const doneIn = (w: Window) => [...plans].flatMap(([project, lots]) => lots.filter((l) => doneInWindow(l, w)).map((lot) => ({ project, lot })));
   const timed = (w: Window) => doneIn(w).filter(({ lot }) => isDay(lot.created) && lot.finished! >= lot.created!);
   const createdToDone = both(windows, (w) => timed(w).map(({ lot }) => diffDays(lot.created!, lot.finished!)));
   const doneToDelivered = both(windows, (w) =>
@@ -567,7 +572,8 @@ export function computePerf(input: PerfInput): PerfResult {
   const walls = all.filter((d) => finished(d.j)).flatMap((d) => d.j.steps.flatMap((x) => {
     const from = Date.parse(x.started ?? '');
     const to = Date.parse(x.ended ?? '');
-    return x.status === 'ok' && !Number.isNaN(from) && !Number.isNaN(to) && to >= from ? [{ kind: x.kind, minutes: (to - from) / 60_000, day: toDay(new Date(to)) }] : [];
+    return x.status === 'ok' && !Number.isNaN(from) && !Number.isNaN(to) && to >= from
+      ? [{ kind: x.kind, minutes: (to - from) / 60_000, day: toDay(new Date(to)) }] : [];
   }));
   const wallsOf = (kind: string, w: Window) => walls.filter((x) => x.kind === kind && inWindow(x.day, w)).map((x) => x.minutes);
   const durations: Record<string, Indicator> = {};
@@ -585,33 +591,8 @@ export function computePerf(input: PerfInput): PerfResult {
     const p = planLot(plans, d.j.project, d.j.lot);
     if (p) journalsOf.set(`${d.j.project}\0${p.id}`, [...(journalsOf.get(`${d.j.project}\0${p.id}`) ?? []), d]);
   }
-  const costOf = (w: Window) => {
-    const euros: number[] = [];
-    const missing = new Map<string, number>();
-    let withoutJournal = 0;
-    for (const { project, lot } of doneIn(w)) {
-      const journals = journalsOf.get(`${project}\0${lot.id}`);
-      if (!journals) {
-        withoutJournal++;
-        continue;
-      }
-      // Sans grille, seul un lot dont chaque étape porte son montant (les runs) ou ne compte rien se chiffre.
-      if (!costedWithoutGrid(prices, journals.flatMap((d) => d.j.steps))) continue;
-      let sum = 0;
-      const lacking = new Set<string>();
-      for (const step of journals.flatMap((d) => d.j.steps)) {
-        const e = stepEuros(step, prices ?? {});
-        if (typeof e === 'number') sum += e;
-        else lacking.add(e.missing);
-      }
-      for (const m of lacking) missing.set(m, (missing.get(m) ?? 0) + 1);
-      if (lacking.size === 0) euros.push(sum);
-    }
-    return { euros, missing, withoutJournal };
-  };
-  const costs = both(windows, costOf);
-  const withoutPrice: Record<string, number> = {};
-  for (const m of [...costs.current.missing.keys(), ...costs.previous.missing.keys()]) withoutPrice[m] = (costs.current.missing.get(m) ?? 0) + (costs.previous.missing.get(m) ?? 0);
+  const costs = both(windows, (w) => costOf(doneIn(w), journalsOf, prices));
+  const withoutPrice = withoutPriceOf(costs);
 
   const orphans = [...rendus.current, ...rendus.previous].filter((d) => planLot(plans, d.j.project, d.j.lot) === undefined).length;
 
@@ -636,8 +617,8 @@ export function computePerf(input: PerfInput): PerfResult {
   const precheck = { yes: mk(precheckYes, both(windows, (w) => prechecked(w).length), null, null), ...precheckMeasure(windows, measuredOnly(all, rendered)) };
   const tokens: TokensBlock = { byEstimate, reviewShare: mk(reviewShare, both(windows, (w) => rendered(w).length), 'up', twinFirstTime) };
   const delays: DelaysBlock = {
-    createdToDone: mk({ current: median(createdToDone.current), previous: median(createdToDone.previous) }, sizes(createdToDone), 'up', twinFirstTime, planNote),
-    doneToDelivered: mk({ current: median(doneToDelivered.current), previous: median(doneToDelivered.previous) }, sizes(doneToDelivered), 'up', twinFirstTime, planNote),
+    createdToDone: mk(medians(createdToDone), sizes(createdToDone), 'up', twinFirstTime, planNote),
+    doneToDelivered: mk(medians(doneToDelivered), sizes(doneToDelivered), 'up', twinFirstTime, planNote),
   };
   const cost: CostBlock = {
     perDelivered: mk({ current: median(costs.current.euros), previous: median(costs.previous.euros) },
@@ -677,7 +658,8 @@ export function computePerf(input: PerfInput): PerfResult {
   const result: PerfResult = { since: input.since ?? null, today, windows, throughput, corrections: correctionsInd, interventions, precheck,
     ...measuredBlocks(windows, measuredOnly(all, rendered)), tokens, lotMinutes, delays, durations, cost, quality, orphans, warnings: [] };
   const bottleneck = bottleneckOf(causes.current);
-  for (const [key, ind] of indicatorLines(result)) if (ind.warn) result.warnings.push(`⚠ ${key.label} : ${describe(ind, key.kind, result.cost.currency)} → ${decisionOf(key, ind, result)}`);
+  for (const [key, ind] of indicatorLines(result))
+    if (ind.warn) result.warnings.push(`⚠ ${key.label} : ${describe(ind, key.kind, result.cost.currency)} → ${decisionOf(key, ind, result)}`);
   if (bottleneck) result.warnings.push(bottleneck);
   return result;
 }
@@ -690,7 +672,8 @@ const measuredOnly = (all: Dated[], rendered: (w: Window) => Dated[]) => (all.so
 type Measured = (w: Window) => Dated[] | null;
 const whenMeasured = <T>(windows: Windows, set: Measured, f: (d: Dated[]) => T) => both(windows, (w) => { const s = set(w); return s === null ? null : f(s); });
 const measuredBlocks = (windows: Windows, set: Measured): Pick<PerfResult, 'escalations' | 'instables' | 'ecartes'> => ({
-  escalations: whenMeasured(windows, set, escalationCounts), instables: whenMeasured(windows, set, instableCounts), ecartes: whenMeasured(windows, set, ecarteCounts) });
+  escalations: whenMeasured(windows, set, escalationCounts), instables: whenMeasured(windows, set, instableCounts),
+  ecartes: whenMeasured(windows, set, ecarteCounts) });
 
 /** Les escalades de modèle des lots donnés, par issue ; une escalade engagée dont le journal n'a pas d'issue (lot interrompu) n'est classée dans aucune. */
 function escalationCounts(set: Dated[]): EscalationCounts {
@@ -725,7 +708,8 @@ function precheckMeasure(windows: Windows, measured: Parameters<typeof whenMeasu
     const avoided = set.filter((d) => d.j.precheck === 'oui' && d.j.status === 'handed-back').length;
     const typical = median(implement);
     return {
-      local: { runs: local.length, failed: local.filter((s) => s.status !== 'ok' || unusable.has(s)).length, minutes: local.reduce((n, s) => n + minutesOf(s), 0) },
+      local: { runs: local.length, failed: local.filter((s) => s.status !== 'ok' || unusable.has(s)).length,
+        minutes: local.reduce((n, s) => n + minutesOf(s), 0) },
       sonnet: { runs: sonnet.length, minutes: sonnet.reduce((n, s) => n + minutesOf(s), 0), tokens: sonnet.reduce((n, s) => n + (s.counted ?? 0), 0) },
       avoided: { sessions: avoided, tokens: avoided === 0 ? 0 : typical === null ? null : avoided * typical },
     };
@@ -779,7 +763,8 @@ interface Line {
 /** Les indicateurs imprimés, dans l'ordre du tableau, avec leur étiquette et la décision qu'ils éclairent. */
 function indicatorLines(r: PerfResult): [Line, Indicator][] {
   const speed: [Line, Indicator][] = [
-    ...Object.entries(r.tokens.byEstimate).sort(([a], [b]) => byEstimateKey(a, b)).map(([k, ind]): [Line, Indicator] => [{ label: `tokens par lot (estimate ${k})`, kind: 'tokens', decision: 'tokens' }, ind]),
+    ...Object.entries(r.tokens.byEstimate).sort(([a], [b]) => byEstimateKey(a, b))
+      .map(([k, ind]): [Line, Indicator] => [{ label: `tokens par lot (estimate ${k})`, kind: 'tokens', decision: 'tokens' }, ind]),
     [{ label: 'part des tokens de revue', kind: 'share', decision: 'reviewShare' }, r.tokens.reviewShare],
     [{ label: 'délai création → done', kind: 'days', decision: 'createdToDone' }, r.delays.createdToDone],
     [{ label: 'délai done → livraison', kind: 'days', decision: 'doneToDelivered' }, r.delays.doneToDelivered],
@@ -832,7 +817,8 @@ function decisionOf(line: Line, ind: Indicator, r: PerfResult): string {
   if (line.decision !== 'tokens' || !carrier) return DECISIONS[line.decision];
   const where = `la hausse est portée par l'étape ${carrier.kind} (+${value(carrier.delta, 'tokens')} par lot)`;
   const { current, previous } = r.corrections.firstTime;
-  if (current !== null && previous !== null && current > previous) return `${where} alors que la part conforme du premier coup monte : de la qualité payée, pas une estimate fausse ; juger cette étape (modèle, effort, passes) avant de recaler l'estimate`;
+  if (current !== null && previous !== null && current > previous)
+    return `${where} alors que la part conforme du premier coup monte : de la qualité payée, pas une estimate fausse ; juger cette étape (modèle, effort, passes) avant de recaler l'estimate`;
   return `l'estimate est mal calibrée : ${where} : redécouper le lot ou recaler l'estimate et les budgets`;
 }
 
@@ -857,13 +843,15 @@ export function perfHeader(r: PerfResult): string[] {
   for (const [line, ind] of lines) {
     if (!ind.warn) continue;
     const twin = ind.twin ? byPath.get(ind.twin) : undefined;
-    header.push(`⚠ ${line.label} : ${describe(ind, line.kind, r.cost.currency)}${twin ? ` · ${twin[0].label} : ${describe(twin[1], twin[0].kind, r.cost.currency)}` : ''} → ${decisionOf(line, ind, r)}`);
+    const twinText = twin ? ` · ${twin[0].label} : ${describe(twin[1], twin[0].kind, r.cost.currency)}` : '';
+    header.push(`⚠ ${line.label} : ${describe(ind, line.kind, r.cost.currency)}${twinText} → ${decisionOf(line, ind, r)}`);
   }
   header.push(...r.warnings.filter((w) => w.startsWith('⚠ goulot')));
   return header;
 }
 
-const RED_LABELS: Record<RedClass, string> = { refus: 'refus avant action', ci: 'CI', deploiement: 'déploiement', verification: 'vérification', inconnue: 'non classée' };
+const RED_LABELS: Record<RedClass, string> = { refus: 'refus avant action', ci: 'CI', deploiement: 'déploiement', verification: 'vérification',
+  inconnue: 'non classée' };
 
 /** Deux lignes (par classe, par projet) des livraisons rouges de la fenêtre courante, la plus grosse d'abord ; aucune sans livraison rouge. */
 function redBreakdownLines(b: RedBreakdown): string[] {
@@ -872,7 +860,8 @@ function redBreakdownLines(b: RedBreakdown): string[] {
   // À égalité, l'ordre des étapes de la livraison (refus, CI, déploiement, vérification), les lignes sans classe en dernier.
   const rank = (k: RedClass) => (k === 'inconnue' ? FAIL_CLASSES.length : FAIL_CLASSES.indexOf(k));
   const classes = (counts: Partial<Record<RedClass, number>>) =>
-    (Object.entries(counts) as [RedClass, number][]).filter(([, n]) => n > 0).sort((a, c) => c[1] - a[1] || rank(a[0]) - rank(c[0])).map(([k, n]) => [RED_LABELS[k], n] as [string, number]);
+    (Object.entries(counts) as [RedClass, number][]).filter(([, n]) => n > 0).sort((a, c) => c[1] - a[1] || rank(a[0]) - rank(c[0]))
+      .map(([k, n]) => [RED_LABELS[k], n] as [string, number]);
   const byProject = Object.entries(b.byProject)
     .map(([name, counts]) => [name, Object.values(counts).reduce((a, n) => a + n, 0), classes(counts)] as const)
     .sort((a, c) => order([a[0], a[1]], [c[0], c[1]]));
@@ -888,7 +877,8 @@ function bugCodeLine(b: BugCode): string {
   if (b.classees === 0) return `  bug de code (${b.sansSousCause} passes) : sous-causes n/d · à classer : cadence corrections --classify`;
   const ranked = sousCausesRanked(b).map((r, i) => `${i + 1}. ${r.label} ${r.passes}`).join(' · ');
   const maillon = b.maillon.nom ?? `aucun (${b.maillon.raison})`;
-  return `  bug de code (${b.classees} passes sous-classées sur ${b.classees + b.sansSousCause}) : ${ranked}${b.sansSousCause > 0 ? ` · sans sous-cause : ${b.sansSousCause}` : ''} · maillon dominant : ${maillon}`;
+  const sans = b.sansSousCause > 0 ? ` · sans sous-cause : ${b.sansSousCause}` : '';
+  return `  bug de code (${b.classees} passes sous-classées sur ${b.classees + b.sansSousCause}) : ${ranked}${sans} · maillon dominant : ${maillon}`;
 }
 
 /** Le tableau en texte : chaque indicateur de vitesse sur la même ligne que son jumeau de qualité (R8). */
@@ -902,12 +892,14 @@ export function renderPerf(r: PerfResult): string[] {
   ]);
   const w = r.windows;
   const win = (x: Window) => `${x.from} → ${x.to} (${x.days} j${x.truncated ? ', tronquée par --since' : ''})`;
-  const out = [`cadence perf · aujourd'hui ${r.today}${r.since ? ` · depuis ${r.since}` : ''}`, `fenêtre courante : ${win(w.current)}`, `fenêtre précédente : ${win(w.previous)}`];
+  const out = [`cadence perf · aujourd'hui ${r.today}${r.since ? ` · depuis ${r.since}` : ''}`,
+    `fenêtre courante : ${win(w.current)}`, `fenêtre précédente : ${win(w.previous)}`];
   const row = ([line, ind]: [Line, Indicator]): string => {
     const twin = ind.twin ? byPath.get(ind.twin)! : null;
     const extra = quality.get(line.label);
     const parts = [`${ind.warn || extra?.[1].warn ? '⚠' : ' '} ${line.label} : ${describe(ind, line.kind, r.cost.currency)}`];
-    if (twin) parts.push(`${twin[0].label} : ${describe(twin[1], twin[0].kind, r.cost.currency)}${twin[1].note && twin[1].current === null ? ` — ${twin[1].note}` : ''}`);
+    const twinNote = twin?.[1].note && twin[1].current === null ? ` — ${twin[1].note}` : '';
+    if (twin) parts.push(`${twin[0].label} : ${describe(twin[1], twin[0].kind, r.cost.currency)}${twinNote}`);
     if (extra) parts.push(`${extra[0].label} : ${describe(extra[1], extra[0].kind, r.cost.currency)}${extra[1].note ? ` — ${extra[1].note}` : ''}`);
     if (ind.note) parts.push(ind.note);
     if (ind.warn) parts.push(`→ ${decisionOf(line, ind, r)}`);
@@ -923,7 +915,9 @@ export function renderPerf(r: PerfResult): string[] {
   section('Passes de correction', ['médiane de passes de correction par lot', 'part des lots à au moins 2 passes', 'part conforme du premier coup']);
   const c = r.corrections.causes.current;
   const top = c.top.map((t, i) => `${i + 1}. ${LABELS[t.cause]} ${t.passes} (${pct(t.share)})`).join(' · ');
-  out.push(`  causes dominantes (${c.classified} passes classées) : ${top || 'aucune'} · non classé : ${c.unclassifiedShare === null ? 'n/d' : pct(c.unclassifiedShare)} · sans revue (tests rouges) : ${c.withoutFindings}${c.unclassified > 0 ? ' · à classer : cadence corrections --classify' : ''}`);
+  const nonClasse = c.unclassifiedShare === null ? 'n/d' : pct(c.unclassifiedShare);
+  const aClasser = c.unclassified > 0 ? ' · à classer : cadence corrections --classify' : '';
+  out.push(`  causes dominantes (${c.classified} passes classées) : ${top || 'aucune'} · non classé : ${nonClasse} · sans revue (tests rouges) : ${c.withoutFindings}${aClasser}`);
   if (c.bugCode) out.push(bugCodeLine(c.bugCode));
   const origins = Object.entries(c.byReview).sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
   if (origins.length > 0) out.push(`  origine des passes à constats : ${origins.map(([k, n]) => `${k} ${n}`).join(' · ')}`);
@@ -943,7 +937,8 @@ export function renderPerf(r: PerfResult): string[] {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 /** Escalades, tests instables et constats écartés de la fenêtre courante : rien quand ils sont nuls ou non mesurés. */
-const measuredLines = ({ escalations: { current: e }, instables: { current: ins, previous: insBefore }, ecartes }: PerfResult, pct: (v: number) => string): string[] => [
+const measuredLines = ({ escalations: { current: e }, instables: { current: ins, previous: insBefore }, ecartes }: PerfResult,
+  pct: (v: number) => string): string[] => [
   ...(e && e.lots > 0 ? ['', 'Escalade de modèle', `  escalades de modèle : ${plural(e.lots, 'lot', 'lots')} · ${e.conforme} conforme · ${e.rendu} rendu malgré l'escalade · ${e.nonJouee} non jouée · ${e.echec} en échec`] : []),
   ...(ins && ins.lots > 0 ? ['', 'Porte de tests sous charge', `  tests instables sous charge : ${plural(ins.tests, 'test', 'tests')} dans ${plural(ins.lots, 'lot', 'lots')} (rouges dans la suite, verts rejoués seuls ; précédente ${insBefore?.tests ?? 'n/d'})`] : []),
   ...(ecartes.current ? ecarteLines(ecartes.current, ecartes.previous, pct) : [])];

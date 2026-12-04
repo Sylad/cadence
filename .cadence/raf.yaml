@@ -6312,6 +6312,11 @@ lots:
     estimate: 1
     created: 2026-12-04
     started: 2026-12-04
+  - id: L1068
+    title: "references.run : appliquer la borne de fichiers (BORNE_FICHIERS) aux dossiers de références comme pour --piece, et dire « illisible (droits) » au lieu de « absent » — suite de la revue L1067 (v2/src/run/aiguillage.ts:49-50) ; ajouter les tests d'un dossier imbriqué et d'un lien symbolique. Mesure : un dossier de références de plus de 50 fichiers est refusé avec la même raison que --piece"
+    status: todo
+    estimate: 0.25
+    created: 2026-12-04
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

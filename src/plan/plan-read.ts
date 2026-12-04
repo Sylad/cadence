@@ -76,7 +76,8 @@ export function normalizeLot(raw: Record<string, unknown>, problems: string[] = 
   checkStateNames(raw, problems);
   const gate = readGate(raw.gate, problems);
   const okRaw = raw.docs_ok as Record<string, unknown> | undefined;
-  const docsOk = okRaw && typeof okRaw === 'object' && typeof okRaw.reason === 'string' && okRaw.reason.trim() !== '' ? { date: String(okRaw.date ?? ''), reason: okRaw.reason.trim() } : undefined;
+  const docsOk = okRaw && typeof okRaw === 'object' && typeof okRaw.reason === 'string' && okRaw.reason.trim() !== ''
+    ? { date: String(okRaw.date ?? ''), reason: okRaw.reason.trim() } : undefined;
   return {
     id: String(raw.id),
     ...readParent(raw.parent, problems),
@@ -128,7 +129,8 @@ function repoList(raw: unknown): LotRepoDecl[] {
   const items = Array.isArray(raw) ? raw : raw == null ? [] : [raw];
   const out: LotRepoDecl[] = [];
   for (const item of items) {
-    const path = typeof item === 'string' ? item : item && typeof item === 'object' && typeof (item as Record<string, unknown>).path === 'string' ? ((item as Record<string, unknown>).path as string) : '';
+    const path = typeof item === 'string' ? item
+      : item && typeof item === 'object' && typeof (item as Record<string, unknown>).path === 'string' ? ((item as Record<string, unknown>).path as string) : '';
     if (path.trim() === '') continue;
     const cite = item && typeof item === 'object' ? (item as Record<string, unknown>).cite : undefined;
     out.push({ path: path.trim(), ...(typeof cite === 'string' && cite.trim() !== '' ? { cite: cite.trim() } : {}) });
@@ -146,10 +148,13 @@ function asVerdict(raw: unknown): Verdict | undefined {
   // Champ présent mais vide : relu « jusqu'à rien », comme un verdict noté sans commit.
   if ('commit' in v) verdict.commit = v.commit == null || String(v.commit).trim() === '' ? null : String(v.commit).trim();
   if (v.repos && typeof v.repos === 'object' && !Array.isArray(v.repos)) {
-    const repos = Object.entries(v.repos as Record<string, unknown>).map(([k, sha]) => [k, sha == null || String(sha).trim() === '' ? null : String(sha).trim()] as const);
+    const repos = Object.entries(v.repos as Record<string, unknown>)
+      .map(([k, sha]) => [k, sha == null || String(sha).trim() === '' ? null : String(sha).trim()] as const);
     if (repos.length) verdict.repos = Object.fromEntries(repos);
   }
   const r = v.reporte as Record<string, unknown> | null | undefined;
-  if (r && typeof r === 'object' && !Array.isArray(r) && r.de != null && r.vers != null) verdict.reporte = { de: String(r.de), vers: String(r.vers), patchId: String(r.patchId ?? '') };
+  if (r && typeof r === 'object' && !Array.isArray(r) && r.de != null && r.vers != null) {
+    verdict.reporte = { de: String(r.de), vers: String(r.vers), patchId: String(r.patchId ?? '') };
+  }
   return verdict;
 }

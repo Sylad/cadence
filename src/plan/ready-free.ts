@@ -108,7 +108,8 @@ const FREE_SHOWN = 3;
  */
 export function freeLine(entries: { project: string; free: FreeLot[] }[], titleMax: number): string | null {
   const items = entries.flatMap((e) => [
-    ...e.free.slice(0, FREE_SHOWN).map((l) => `${e.project}:${l.id} ${l.title.length <= titleMax ? l.title : `${l.title.slice(0, titleMax - 1)}…`}${l.uses?.length ? ` (${l.uses.join(', ')})` : ''}`),
+    ...e.free.slice(0, FREE_SHOWN)
+      .map((l) => `${e.project}:${l.id} ${l.title.length <= titleMax ? l.title : `${l.title.slice(0, titleMax - 1)}…`}${l.uses?.length ? ` (${l.uses.join(', ')})` : ''}`),
     ...(e.free.length > FREE_SHOWN ? [`${e.project} +${e.free.length - FREE_SHOWN}`] : []),
   ]);
   return items.length ? `tirables, ressources libres : ${items.join(' · ')}` : null;

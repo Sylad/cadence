@@ -7,7 +7,10 @@ import { dirtyContents } from '../git.js';
 export const ON_WRITE_TIMEOUT_MS = DELAI_REGENERATION_MS;
 
 /** Le constat d'un `plan.onWrite` en échec, sans la suite que lui donne `onFailure` : la commande, la cause (délai, démarrage, code) et le motif. */
-export function failureMessage(command: string, r: { error?: Error; status: number | null; signal: string | null; stderr: string | null; stdout: string | null }, limitMs: number, key = 'plan.onWrite'): string {
+export function failureMessage(
+  command: string, r: { error?: Error; status: number | null; signal: string | null; stderr: string | null; stdout: string | null }, limitMs: number,
+  key = 'plan.onWrite',
+): string {
   const why = causeEchec(r, limitMs);
   const tail = motifEchec(r.stderr, r.stdout);
   return `${key} en échec (${command}, ${why})${tail ? ` : ${tail}` : ''}`;
@@ -18,7 +21,9 @@ export function failureMessage(command: string, r: { error?: Error; status: numb
  * le retient dans `writtenByHook` pour qu'il soit commité avec le plan — sans quoi la livraison refuse « 1 fichier modifié » —,
  * et cite ce qu'elle n'a pas produit (chemin mal déclaré).
  */
-export function noticeHookFiles(hook: { cwd: string; files: string[] }, before: Map<string, string>, written: string[], writtenByHook: Set<string>, notice: (line: string) => void): void {
+export function noticeHookFiles(
+  hook: { cwd: string; files: string[] }, before: Map<string, string>, written: string[], writtenByHook: Set<string>, notice: (line: string) => void,
+): void {
   const known = new Set([...written.map((p) => relative(hook.cwd, p)), ...hook.files]);
   const undeclared = [...dirtyContents(hook.cwd)].filter(([f, content]) => before.get(f) !== content && !known.has(f)).map(([f]) => f);
   for (const f of undeclared) writtenByHook.add(f);

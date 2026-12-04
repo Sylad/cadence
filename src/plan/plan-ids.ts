@@ -78,7 +78,9 @@ function freeIdProblem(id: string, idPattern: string | undefined, known: Set<str
  * L'identifiant d'un lot ajouté : celui que `raf add --id` donne (libre, voir `freeIdProblem`), sinon `<préfixe><n+1>` ; `under`, le lot parent
  * d'un sous-lot, doit exister. `known` : tous les lots du plan, archivés compris — un identifiant n'est jamais réutilisé.
  */
-export function pickId(prefix: string, given: string | undefined, under: string | undefined, idPattern: string | undefined, known: Set<string>): { id: string } | { problem: string } {
+export function pickId(
+  prefix: string, given: string | undefined, under: string | undefined, idPattern: string | undefined, known: Set<string>,
+): { id: string } | { problem: string } {
   if (under !== undefined && !known.has(under)) return { problem: `lot parent inconnu : ${under}` };
   if (given !== undefined) {
     const problem = freeIdProblem(given, idPattern, known);

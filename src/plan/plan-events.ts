@@ -44,7 +44,8 @@ function commitEvents(plan: Plan, root: string, commits: Commit[]): PlanEvent[] 
   // Le filtre ne dépend pas du lot : une seule passe sur l'union des commits rattachés, pas une par lot (un commit qui
   // cite deux lots n'est examiné qu'une fois).
   const work = new Set(workCommits(plan, root, [...new Set([...byLot.values()].flat())]).map((c) => c.sha));
-  return [...byLot].flatMap(([lot, list]) => list.filter((c) => work.has(c.sha)).map((c): PlanEvent => ({ day: c.day, type: 'commit', lot, sha: c.sha, subject: c.subject })));
+  return [...byLot].flatMap(([lot, list]) => list.filter((c) => work.has(c.sha))
+    .map((c): PlanEvent => ({ day: c.day, type: 'commit', lot, sha: c.sha, subject: c.subject })));
 }
 
 /** L'état détaillé (`state:`) de chaque lot d'une version du fichier du plan ; null quand le texte n'est pas un plan lisible. */
@@ -58,7 +59,9 @@ function statesOf(text: string): Map<string, string> | null {
   const lots = (doc as { lots?: unknown } | null)?.lots;
   if (!Array.isArray(lots)) return null;
   const states = new Map<string, string>();
-  for (const l of lots as { id?: unknown; state?: unknown }[]) if (l && l.id !== undefined) states.set(String(l.id), l.state === undefined || l.state === null ? '' : String(l.state));
+  for (const l of lots as { id?: unknown; state?: unknown }[]) {
+    if (l && l.id !== undefined) states.set(String(l.id), l.state === undefined || l.state === null ? '' : String(l.state));
+  }
   return states;
 }
 

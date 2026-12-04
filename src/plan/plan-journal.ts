@@ -111,11 +111,14 @@ const atNow = (now: Date): string => `${now.toISOString().slice(0, 19)}+00:00`;
  */
 function atOf(lot: Entry, field: string, day: Day): string {
   const origin = isObject(lot.origin) ? lot.origin[field] : undefined;
-  if (isObject(origin) && typeof origin.value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(origin.value) && origin.value.startsWith(day) && isDeepStrictEqual(origin.native, lot[field])) return origin.value;
+  if (isObject(origin) && typeof origin.value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(origin.value) && origin.value.startsWith(day)
+    && isDeepStrictEqual(origin.native, lot[field])) return origin.value;
   return atDay(day);
 }
 
-interface Ctx { journal: JournalFormat; existing: Entry[]; now: Date; noteSeen: Set<string>; states: { before: Map<string, string>; after: Map<string, string> } }
+interface Ctx {
+  journal: JournalFormat; existing: Entry[]; now: Date; noteSeen: Set<string>; states: { before: Map<string, string>; after: Map<string, string> };
+}
 
 /**
  * Un événement au format déclaré : les quatre clés de base, les constantes de `extra`, puis le sha (livraison, si la
@@ -125,13 +128,17 @@ function event(n: Ctx, kind: JournalKind, task: string, fact: { at: string; mess
   const { at, message, sha } = fact;
   const [j, type] = [n.journal, n.journal.types[kind]];
   if (type === undefined) return [];
-  return [{ [keyOf(j, 'at')]: at, [keyOf(j, 'task')]: task, [keyOf(j, 'type')]: type, [keyOf(j, 'message')]: message, ...j.extra, ...(sha !== undefined && j.keys.sha !== undefined ? { [keyOf(j, 'sha')]: sha } : {}) }];
+  return [{
+    [keyOf(j, 'at')]: at, [keyOf(j, 'task')]: task, [keyOf(j, 'type')]: type, [keyOf(j, 'message')]: message, ...j.extra,
+    ...(sha !== undefined && j.keys.sha !== undefined ? { [keyOf(j, 'sha')]: sha } : {}),
+  }];
 }
 
 /** Le journal a-t-il déjà un événement de ce fait pour ce lot (livraison : de ce sha, si la clé du sha est déclarée) ? */
 function known(n: Ctx, kind: JournalKind, task: string, sha?: string): boolean {
   const j = n.journal;
-  return n.existing.some((e) => e[keyOf(j, 'task')] === task && e[keyOf(j, 'type')] === j.types[kind] && (sha === undefined || j.keys.sha === undefined || e[keyOf(j, 'sha')] === sha));
+  return n.existing.some((e) => e[keyOf(j, 'task')] === task && e[keyOf(j, 'type')] === j.types[kind]
+    && (sha === undefined || j.keys.sha === undefined || e[keyOf(j, 'sha')] === sha));
 }
 
 /**
@@ -164,7 +171,8 @@ function endEvents(n: Ctx, lot: Entry, task: string): Entry[] {
   return [
     ...(closes && !known(n, 'closed', task) ? event(n, 'closed', task, { at: lot.finished ? atOf(lot, 'finished', lot.finished as Day) : atNow(n.now), message: '' }) : []),
     ...(d && !known(n, 'delivered', task, d.sha) ? event(n, 'delivered', task, { at: atOf(lot, 'delivered', d.date), message: '', sha: d.sha }) : []),
-    ...(!closes && was !== undefined && is !== undefined && was !== is && !stateKnown(n, task, is) ? event(n, 'state', task, { at: atNow(n.now), message: is }) : []),
+    ...(!closes && was !== undefined && is !== undefined && was !== is && !stateKnown(n, task, is)
+      ? event(n, 'state', task, { at: atNow(n.now), message: is }) : []),
   ];
 }
 

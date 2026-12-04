@@ -13,7 +13,9 @@ function uncommittedPlanCommand(plan: Plan, root: string, lot: string, template:
   const repo = gitRoot(root);
   if (!repo) return null;
   // Seuls les chemins que git voit modifiés : `git add` d'un chemin absent ou ignoré est fatal.
-  const paths = [...new Set([...dirtyPaths(repo, [relative(repo, plan.path), ...plan.archiveFiles().map((f) => relative(repo, f))]), ...dirtyDerived(repo, plan)])];
+  const paths = [...new Set([
+    ...dirtyPaths(repo, [relative(repo, plan.path), ...plan.archiveFiles().map((f) => relative(repo, f))]), ...dirtyDerived(repo, plan),
+  ])];
   if (paths.length === 0) return null;
   return `plan non commité : raf ne commite jamais (voulu, ce n'est pas un réglage), à commiter :\n  ${commitCommand(paths, planCommitMessage(template, { lot, action }))}`;
 }

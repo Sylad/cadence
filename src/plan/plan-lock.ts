@@ -19,7 +19,8 @@ interface PlanLock {
 const pidOf = (v: unknown) => (Number.isInteger(Number(v)) ? Number(v) : 0);
 
 const read = (file: string) =>
-  readLockJson<PlanLock>(file, (raw) => ({ pid: pidOf(raw?.pid), started: String(raw.started), start: raw.start === undefined ? undefined : String(raw.start) }), { pid: 0, started: '?' });
+  readLockJson<PlanLock>(file,
+    (raw) => ({ pid: pidOf(raw?.pid), started: String(raw.started), start: raw.start === undefined ? undefined : String(raw.start) }), { pid: 0, started: '?' });
 
 function held(l: NonNullable<ReturnType<typeof read>>): boolean {
   if (l.unreadable) return l.ageMs < UNREADABLE_GRACE_MS;

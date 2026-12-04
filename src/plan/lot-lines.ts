@@ -53,5 +53,8 @@ export function lotJson(lot: Lot): Record<string, unknown> {
   const rest: Partial<Lot> = { ...lot };
   for (const k of ['docsOk', 'stateBefore', 'apres', 'problems', 'unestimated'] as const) delete rest[k];
   // apres tel que le plan l'écrit (un id de lot ou une date), pas sa forme lue
-  return { ...rest, ...(apres && !('invalid' in apres) ? { apres: apresText(apres) } : {}), ...(docsOk ? { docs_ok: docsOk } : {}), ...(stateBefore ? { state_before: stateBefore } : {}) };
+  return {
+    ...rest, ...(apres && !('invalid' in apres) ? { apres: apresText(apres) } : {}), ...(docsOk ? { docs_ok: docsOk } : {}),
+    ...(stateBefore ? { state_before: stateBefore } : {}),
+  };
 }

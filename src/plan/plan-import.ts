@@ -283,8 +283,14 @@ export function roundTripDiff(raw: Entry[], back: Entry[], format: PlanFormat): 
 
 /** Ce qu'un lot veut dire pour raf, hors dates des notes et états détaillés : sert à comparer le plan lu dans l'autre format au plan natif relu. */
 function meaning(lot: Lot, parent: string | undefined): Record<string, unknown> {
-  const { id, title, status, estimate, unestimated, quickwin, visible, screen, spec, public: pub, every, last, after, created, started, finished, goal, gate, repos } = lot;
-  return { id, title, status, estimate, unestimated, quickwin, visible, screen, spec, public: pub, every, last, after, created, started, finished, goal, gate, repos, parent, notes: lot.notes.map((n) => n.text) };
+  const {
+    id, title, status, estimate, unestimated, quickwin, visible, screen, spec, public: pub, every, last, after, created, started, finished, goal, gate,
+    repos,
+  } = lot;
+  return {
+    id, title, status, estimate, unestimated, quickwin, visible, screen, spec, public: pub, every, last, after, created, started, finished, goal, gate,
+    repos, parent, notes: lot.notes.map((n) => n.text),
+  };
 }
 
 /** Les écarts de sens entre le plan lu dans son format et le plan natif relu : raf lit les deux de la même façon. Vide : identiques. */

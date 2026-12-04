@@ -31,11 +31,16 @@ function cleanUses(names: string[]): string[] {
   return [...new Set(names)];
 }
 
-const trueFlags = (flags: Record<string, boolean | undefined>): Record<string, true> => Object.fromEntries(Object.entries(flags).filter(([, on]) => on).map(([k]) => [k, true])); // les drapeaux vrais, chacun à `true` : les absents et les faux ne s'écrivent pas
+// les drapeaux vrais, chacun à `true` : les absents et les faux ne s'écrivent pas
+const trueFlags = (flags: Record<string, boolean | undefined>): Record<string, true> =>
+  Object.fromEntries(Object.entries(flags).filter(([, on]) => on).map(([k]) => [k, true]));
 
 export { escapeRe, extractRefs, readIdPattern, type Ref } from './plan-ids.js';
 export * from './plan-types.js';
-import { RafError, RESOURCE_NAME, SCREENS, invalidResource, type Lot, type LotRepoDecl, type PlanReader, type PlanSettings, type Screen, type Status, type Verdict } from './plan-types.js';
+import {
+  RafError, RESOURCE_NAME, SCREENS, invalidResource, type Lot, type LotRepoDecl, type PlanReader, type PlanSettings, type Screen, type Status,
+  type Verdict,
+} from './plan-types.js';
 
 
 export function isOpen(status: Status): boolean {
@@ -86,9 +91,7 @@ export class Plan {
   }
 
   private writable(): void {
-    if (this.readonly) {
-      throw new RafError(`plan en lecture seule : ${this.path} est tenu par un autre outil (cadence.yaml : plan) — le modifier avec l'outil du projet`);
-    }
+    if (this.readonly) throw new RafError(`plan en lecture seule : ${this.path} est tenu par un autre outil (cadence.yaml : plan) — le modifier avec l'outil du projet`);
   }
 
   static create(path: string, project: string, prefix = 'L', since?: Day): Plan {
@@ -182,7 +185,8 @@ export class Plan {
     const failed = failureMessage(hook.command, r, limit);
     // En `warn` (un miroir injoignable), le plan reste écrit et seuls les fichiers déclarés, peut-être à moitié écrits par la commande, sont remis
     // (jamais le plan ni ses archives, même déclarés par erreur).
-    restore(hook.onFailure === 'warn' ? new Set(hook.files.map((f) => resolve(hook.cwd, f)).filter((p) => p !== this.path && !archives.some((a) => a.file === p))) : undefined);
+    restore(hook.onFailure === 'warn'
+      ? new Set(hook.files.map((f) => resolve(hook.cwd, f)).filter((p) => p !== this.path && !archives.some((a) => a.file === p))) : undefined);
     if (hook.onFailure === 'warn') return notice(`raf: ${failed} — plan écrit quand même (plan.onWrite.onFailure: warn), la copie publiée n'est pas à jour`);
     this.onDisk = current; // le plan est revenu tel qu'avant
     throw new RafError(`${failed} — écriture refusée, plan inchangé`);
@@ -304,7 +308,8 @@ export class Plan {
 
   /** `commit` : sha du dernier commit compté du lot (le plan ne lit pas git), null s'il n'en a aucun. */
   recordReview(lotId: string, verdict: string, today: Day, commit: string | null, repos?: Record<string, string | null>, reporte?: Verdict['reporte']): void {
-    this.recordVerdict('review', 'la revue de code', lotId, { date: today, verdict, commit, ...(repos && Object.keys(repos).length ? { repos } : {}), ...(reporte ? { reporte } : {}) });
+    this.recordVerdict('review', 'la revue de code', lotId,
+      { date: today, verdict, commit, ...(repos && Object.keys(repos).length ? { repos } : {}), ...(reporte ? { reporte } : {}) });
   }
 
   private enableGate(key: 'uxSince' | 'reviewSince', today: Day): boolean {
@@ -389,7 +394,8 @@ export class Plan {
         }
       });
       const idsOf = (seq: YAMLSeq) => new Set(seq.items.filter(isMap).map((n) => String(n.get('id'))));
-      const files: { file: string; ids: Set<string> }[] = [...archives.map((a) => ({ file: a.file, ids: idsOf(archiveLots(a.doc)) })), { file: this.path, ids: idsOf(this.doc.get('lots') as YAMLSeq) }];
+      const files: { file: string; ids: Set<string> }[] = [...archives.map((a) => ({ file: a.file, ids: idsOf(archiveLots(a.doc)) })),
+        { file: this.path, ids: idsOf(this.doc.get('lots') as YAMLSeq) }];
       for (let i = 1; i < files.length; i++) {
         for (const id of files[i].ids) {
           const other = files.slice(0, i).find((f) => f.ids.has(id));
@@ -430,7 +436,8 @@ export class Plan {
    * (ici). `blocked` : la raison pour laquelle un lot reste (un écart ouvert que `raf check` signale), null sinon.
    * `dryRun` : rend ce qui serait déplacé, sans rien écrire.
    */
-  archive(today: Day, opts: { before?: Day; dryRun?: boolean; blocked?: (lot: Lot) => string | null } = {}): { moved: { lot: Lot; file: string }[]; kept: Kept[] } {
+  archive(today: Day, opts: { before?: Day; dryRun?: boolean; blocked?: (lot: Lot) => string | null } = {}):
+    { moved: { lot: Lot; file: string }[]; kept: Kept[] } {
     this.writable();
     const { move, kept } = selectArchivable(this.rawEntries().map((r) => normalizeLot(r)), opts.before, opts.blocked);
     const files = (lot: Lot) => join(this.archiveDir, `${archiveYear(lot, today)}.yaml`);
@@ -492,9 +499,12 @@ export class Plan {
   }
 
   /** `plan.requirePlanned` pour `raf add` seul : `config set` et les lots ouverts par le programme (article à rafraîchir) n'ont pas de fenêtre. */
-  requireWindow = (opts: { planned?: PlannedWindow; every?: number; under?: string }): void => refuseUnplanned(this.settings.requirePlanned, this.lots(), '', opts);
+  requireWindow = (opts: { planned?: PlannedWindow; every?: number; under?: string }): void =>
+    refuseUnplanned(this.settings.requirePlanned, this.lots(), '', opts);
 
-  add(title: string, today: Day, opts: { estimate?: number; quickwin?: boolean; visible?: boolean; screen?: Screen; spec?: boolean; local?: boolean; public?: string; every?: number; after?: string[]; uses?: string[]; planned?: PlannedWindow; extras?: Record<string, string>; id?: string; under?: string } = {}): string {
+  add(title: string, today: Day, opts: { estimate?: number; quickwin?: boolean; visible?: boolean; screen?: Screen; spec?: boolean; local?: boolean;
+    public?: string; every?: number; after?: string[]; uses?: string[]; planned?: PlannedWindow; extras?: Record<string, string>; id?: string;
+    under?: string } = {}): string {
     this.writable();
     if (opts.screen !== undefined) {
       if (!SCREENS.includes(opts.screen)) throw new RafError(`screen inconnu : ${String(opts.screen)} (${SCREENS.join(', ')})`);
@@ -507,9 +517,7 @@ export class Plan {
     if ('problem' in picked) throw new RafError(picked.problem);
     const { id } = picked;
     const pub = opts.public === undefined ? undefined : cleanPublic(opts.public);
-    if (opts.every !== undefined && !(Number.isInteger(opts.every) && opts.every > 0)) {
-      throw new RafError(`périodicité invalide : ${opts.every} (un nombre entier de jours, 1 au moins)`);
-    }
+    if (opts.every !== undefined && !(Number.isInteger(opts.every) && opts.every > 0)) throw new RafError(`périodicité invalide : ${opts.every} (un nombre entier de jours, 1 au moins)`);
     const extras = checkedExtras(this.settings.extras, opts.extras);
     const entry: Record<string, unknown> = { id, title };
     if (opts.under !== undefined) entry.parent = opts.under;
@@ -644,9 +652,7 @@ export class Plan {
     const lot = this.lot(lotId);
     const node = this.lotNode(lotId);
     if (lot.status === status) throw new RafError(`${lotId} est déjà ${status}`);
-    if (!isOpen(lot.status)) {
-      throw new RafError(`${lotId} est ${lot.status} ; le rouvrir si c'est voulu : raf todo ${lotId}`);
-    }
+    if (!isOpen(lot.status)) throw new RafError(`${lotId} est ${lot.status} ; le rouvrir si c'est voulu : raf todo ${lotId}`);
     const model = this.settings.states;
     const target = model ? defaultState(model, status) : undefined;
     const refused = model && target !== undefined && !opts.force ? transitionProblem(model, currentState(model, lot), target) : null;
@@ -657,20 +663,14 @@ export class Plan {
         // La commande qui le règle, pour la fin d'un run qui la dit après un done mis en attente
         throw new RafError(`sous-tâches encore ouvertes : ${open.join(', ')} — chacune faite : ${open.map((t) => `raf done ${t}`).join(', ')} (--force pour passer outre)`);
       }
-      if (this.uxSince && lot.visible && !lot.ux && !opts.force) {
-        throw new RafError(`${lotId} est visible : revue UX attendue avant done — raf ux ${lotId} "verdict" (--force pour passer outre)`);
-      }
+      if (this.uxSince && lot.visible && !lot.ux && !opts.force) throw new RafError(`${lotId} est visible : revue UX attendue avant done — raf ux ${lotId} "verdict" (--force pour passer outre)`);
       if (this.reviewSince && opts.unreviewed && !opts.force) {
-        throw new RafError(
-          lot.review
-            ? `${lotId} : la revue de code précède ${opts.unreviewed} commit(s) du lot, elle est à refaire — raf review ${lotId} "verdict" (--force pour passer outre)`
-            : `${lotId} a ${opts.unreviewed} commit(s) : revue de code attendue avant done — raf review ${lotId} "verdict" (--force pour passer outre)`,
-        );
+        throw new RafError(lot.review
+          ? `${lotId} : la revue de code précède ${opts.unreviewed} commit(s) du lot, elle est à refaire — raf review ${lotId} "verdict" (--force pour passer outre)`
+          : `${lotId} a ${opts.unreviewed} commit(s) : revue de code attendue avant done — raf review ${lotId} "verdict" (--force pour passer outre)`);
       }
       if (this.reviewSince && opts.nonConforming && lot.review && !opts.force) {
-        throw new RafError(
-          `${lotId} : la revue de code enregistrée est non conforme (« ${lot.review.verdict} ») — corriger puis refaire la revue : raf review ${lotId} "verdict" (--force pour passer outre)`,
-        );
+        throw new RafError(`${lotId} : la revue de code enregistrée est non conforme (« ${lot.review.verdict} ») — corriger puis refaire la revue : raf review ${lotId} "verdict" (--force pour passer outre)`);
       }
     }
     node.set('status', status);

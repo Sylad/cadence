@@ -31,7 +31,8 @@ export function parseWindow(text: string): PlannedWindow {
 export function readPlanned(raw: unknown, problems: string[]): { planned?: PlannedWindow } {
   if (raw == null) return {};
   const w = raw as Record<string, unknown>;
-  const ok = typeof raw === 'object' && !Array.isArray(raw) && Object.keys(w).every((k) => k === 'from' || k === 'to') && isCalendarDay(w.from) && isCalendarDay(w.to) && w.from <= w.to;
+  const ok = typeof raw === 'object' && !Array.isArray(raw) && Object.keys(w).every((k) => k === 'from' || k === 'to')
+    && isCalendarDay(w.from) && isCalendarDay(w.to) && w.from <= w.to;
   if (!ok) {
     problems.push(`planned : { from: AAAA-MM-JJ, to: AAAA-MM-JJ } attendu, début avant la fin (reçu « ${JSON.stringify(raw)} »)`);
     return {};
@@ -97,7 +98,9 @@ export function putPlanned(doc: Document, node: YAMLMap, window: PlannedWindow |
  * `plan.requirePlanned` (`required`) : refuse l'ajout d'un lot sans fenêtre propre ni héritée de son parent `under` ;
  * un lot récurrent (`every`) en est exempt.
  */
-export function refuseUnplanned(required: boolean | undefined, lots: Lot[], id: string, opts: { planned?: PlannedWindow; every?: number; under?: string }): void {
+export function refuseUnplanned(
+  required: boolean | undefined, lots: Lot[], id: string, opts: { planned?: PlannedWindow; every?: number; under?: string },
+): void {
   if (!required || opts.planned || opts.every !== undefined || windowOf(lots, { id, parent: opts.under })) return;
   throw new RafError(`plan.requirePlanned : une fenêtre prévue est exigée (raf add --planned AAAA-MM-JJ..AAAA-MM-JJ${opts.under ? `, ou une fenêtre sur ${opts.under}` : ''})`);
 }

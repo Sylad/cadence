@@ -15,7 +15,9 @@ function listStates(plan: Plan, out: (line: string) => void): void {
 }
 
 /** `raf status` : sans argument la liste des états ; `<id> <état> ["message"]` ou `<id> --back ["message"]` pose l'état d'un lot. */
-export function statusCommand(plan: Plan, rest: string[], ctx: { back: boolean; today: Day; out: (line: string) => void; commits: (plan: Plan, id: string) => number }): number {
+export function statusCommand(
+  plan: Plan, rest: string[], ctx: { back: boolean; today: Day; out: (line: string) => void; commits: (plan: Plan, id: string) => number },
+): number {
   const { back, today, out } = ctx;
   if (rest.length === 0 && !back) {
     listStates(plan, out);

@@ -48,7 +48,8 @@ function withoutPlanKey(text: string | null): string | null {
   try {
     const rest = { ...(parse(text) ?? {}) } as Record<string, unknown>;
     delete rest.plan;
-    return JSON.stringify(rest, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => x.localeCompare(y))) : v));
+    return JSON.stringify(rest, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => x.localeCompare(y))) : v));
   } catch {
     return null;
   }
@@ -249,7 +250,11 @@ export function audit(plan: Plan, root: string, newsDir: string, today: Day, opt
     const m = l.public ? publicTitleTooLong(l.public, max) : reused ? publicTitleTooLong(reused, max) : null;
     return m ? [{ message: `${l.id} : ${reused && !l.public ? m.replace('titre public', 'titre public repris de la Nouveauté') : m}` }] : [];
   });
-  const issues: AuditIssue[] = [...check(lots, { ...linked, byLot: all.byLot }, today, opts.idle ?? 7, { readonly: plan.readonly, hasVisibleField: plan.hasVisibleField }), ...newsIssues(lots, entries, newsDir, hypothesesOf(root, plan.configFile ?? join(root, 'cadence.yaml'), plan.refs)), ...titles, ...gates, ...docSyncIssues(plan, root, all.byLot), ...resourceIssues(lots, root), ...windowIssues(lots), ...(plan.hasPublicField ? missingPublicTitles(lots, entries) : []),
+  const issues: AuditIssue[] = [
+    ...check(lots, { ...linked, byLot: all.byLot }, today, opts.idle ?? 7, { readonly: plan.readonly, hasVisibleField: plan.hasVisibleField }),
+    ...newsIssues(lots, entries, newsDir, hypothesesOf(root, plan.configFile ?? join(root, 'cadence.yaml'), plan.refs)),
+    ...titles, ...gates, ...docSyncIssues(plan, root, all.byLot), ...resourceIssues(lots, root), ...windowIssues(lots),
+    ...(plan.hasPublicField ? missingPublicTitles(lots, entries) : []),
     ...plan.ignore.invalid.map((src) => ({ message: `ignore : motif invalide « ${src} »` }))];
   // Un plan en lecture seule se corrige avec l'outil du projet : ne pas conseiller une commande raf qui refuserait.
   return plan.readonly ? issues.map((i) => ({ ...i, message: i.message.replace(/ — raf (start|public) .*$/, '') })) : issues;
@@ -268,7 +273,8 @@ export function hypothesesOf(root: string, configFile: string, refsOf?: (text: s
     // dossier par défaut
   }
   const restreint = refsOf
-    ? (lot: string, fiche: string) => reglesDuLotPourBrief({ repo: root, lot, fiche, acceptation: findAcceptation(root, dir, lot, fiche) ?? undefined, partage: { dir, refsOf } })
+    ? (lot: string, fiche: string) =>
+      reglesDuLotPourBrief({ repo: root, lot, fiche, acceptation: findAcceptation(root, dir, lot, fiche) ?? undefined, partage: { dir, refsOf } })
     : undefined;
   return ficheHypotheses(root, dir, restreint);
 }
@@ -397,7 +403,8 @@ function deliveryState(plan: Plan, root: string, l: Lot, sha: string): Omit<Deli
   // Un plan natif garde la garde entière : sans revue conforme couvrant ses commits, le lot bloque.
   if (!l.review) return plan.readonly ? { blocking: false, state: `${state}, plan en lecture seule sans revue : livré avec ses commits`, unchecked: true } : { blocking: true, state: `${state}, non relu` };
   // Couverture jugée sur les commits du lot jusqu'à `sha` seulement : un `fix` posé au-dessus du sha livré n'est pas livré.
-  const late = unreviewed(plan, root, l.id, l.review, lotCommits(plan, root, l.id)).filter((c) => isAncestor(root, c.sha, sha) && !isPlanSideOnly(c.sha, plan, root)).length;
+  const late = unreviewed(plan, root, l.id, l.review, lotCommits(plan, root, l.id))
+    .filter((c) => isAncestor(root, c.sha, sha) && !isPlanSideOnly(c.sha, plan, root)).length;
   if (late > 0) return { blocking: true, state: `${state}, relu avant ${late} commit(s)` };
   // Prêt = revue CONFORME couvrant les commits.
   return isNonConformingVerdict(l.review.verdict) ? { blocking: true, state: `${state}, relu non conforme` } : { blocking: false, state: 'prêt' };
@@ -500,7 +507,8 @@ export function nextUp(all: Lot[], today: Day = toDay(new Date())): { doing: Lot
   const doing = lots.filter((l) => l.status === 'doing');
   const head = new Map<Lot, Head | null>();
   const ready = lots
-    .filter((l) => l.status === 'todo' && l.after.every((d) => !byId.has(d) || !isOpen(byId.get(d)!.status)) && (gateProgress(all, l)?.met ?? true) && (apresState(l, byId, today)?.passed ?? true))
+    .filter((l) => l.status === 'todo' && l.after.every((d) => !byId.has(d) || !isOpen(byId.get(d)!.status))
+      && (gateProgress(all, l)?.met ?? true) && (apresState(l, byId, today)?.passed ?? true))
     .map((l) => (head.set(l, headOf(l, byId, today)), l))
     .sort((a, b) => headRank(head.get(a)!, head.get(b)!) || Number(b.quickwin) - Number(a.quickwin));
   const blocked = lots.filter((l) => l.status === 'todo' && !ready.includes(l));

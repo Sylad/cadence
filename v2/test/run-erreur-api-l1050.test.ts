@@ -58,8 +58,9 @@ describe('cadence run : erreur d\'API passagère (L1050)', () => {
     expect(valeur(r.appels[1], '-p')).toMatch(/erreur d'API passagère .*No response from API.*reprends le travail là où tu t'étais arrêté/s);
     expect(valeur(r.appels[1], '-p')).toContain(MARQUEUR);
     expect(r.attentes).toEqual([60_000]);
-    expect(r.etat.reprises_api).toEqual([{ quand: '2026-12-03T15:12:00.000Z', machine: hostname(), erreur: NO_RESPONSE, session, essai: 1, attente_s: 60, passe: 1 }]);
-    const dit = `erreur d'API passagère (« ${NO_RESPONSE} ») sur ${hostname()} à ${heureLocale('2026-12-03T15:12:00.000Z')} : reprise 1/2 de la session ${session} après 1 min (L1050)`;
+    expect(r.etat.reprises_api).toEqual([{ quand: '2026-12-03T15:12:00.000Z', machine: hostname(), erreur: NO_RESPONSE, session, essai: 1, attente_s: 60, passe: 1,
+      relance: '2026-12-03T15:13:00.000Z' }]); // L1055 r1 : l'heure de la relance, après l'attente d'1 min
+    const dit = `erreur d'API passagère (« ${NO_RESPONSE} ») sur ${hostname()} à ${heureLocale('2026-12-03T15:12:00.000Z')} : reprise 1/1 de la session ${session} après 1 min (L1050)`;
     expect(r.journal).toContain(dit);
     expect(r.etat.detail).toContain(dit); // la fin intégrée le redit, là où le lead lit le run
     expect(r.etat.passes?.map((p) => p.quoi)).toEqual(['travail', 'reprise']);
@@ -118,10 +119,10 @@ describe('cadence run : erreur d\'API passagère (L1050)', () => {
     expect(r.etat.reprises_api?.map((x) => x.erreur)).toEqual(['API Error: 529']);
   });
 
-  it('revue r2 (Codex 2) : le statut décide d\'abord : 429, 500, 502, 503, 504, 529 passagers ; 400, 401, 403 jamais, quel que soit le texte', () => {
-    for (const s of [429, 500, 502, 503, 504, 529]) expect(erreurApiPassagere('session s : erreur, code 1', s)).toBe(`API Error: ${s}`);
+  it('revue r2 (Codex 2) : le statut décide d\'abord : 500, 502, 503, 504, 529 passagers ; 400, 401, 403, 429 jamais, quel que soit le texte (L1055 r1 : 429 retiré)', () => {
+    for (const s of [500, 502, 503, 504, 529]) expect(erreurApiPassagere('session s : erreur, code 1', s)).toBe(`API Error: ${s}`);
     expect(erreurApiPassagere('session s : erreur (« API Error: 503 Service Unavailable »), code 1', 503)).toBe('API Error: 503 Service Unavailable');
-    for (const s of [400, 401, 403]) {
+    for (const s of [400, 401, 403, 429]) {
       expect(erreurApiPassagere('session s : erreur (« API Error: No response from API »), code 1', s)).toBeNull();
       expect(erreurApiPassagere(`session s : erreur (« API Error: ${s} {"message":"upstream overloaded"} »), code 1`, s)).toBeNull();
     }

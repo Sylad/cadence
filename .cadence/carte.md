@@ -435,3 +435,9 @@
 - Sonde : essayée avec les options exactes du lancement (plafond, OOMPolicy de la porte ou de la session), une fois par jeu d'options et par processus ; refusée (systemd < 253 et OOMPolicy) : commande jouée sans plafond, ligne « plafond mémoire … NON appliqué » au lancement, à `--reponse` et à `verify --gate`.
 - Défaut : min(8G, 50 %) — `8G` sur une machine de 16 Go ou plus, sinon `50%` (syntaxe systemd). Octets acceptés en nombre YAML. Décision : la CI locale, le déploiement et les vérifications de `cadence deliver` ne sont pas plafonnés, dit dans docs/config.md.
 - Tests : test/plafond-memoire-l1056.test.ts, test/plafond-memoire-r2-l1056.test.ts, v2/test/run-plafond-memoire-l1056.test.ts, v2/test/run-plafond-memoire-r2-l1056.test.ts (dépassements réels à 64M, bornés à 300 Mo, sautés sans systemd utilisateur).
+
+## cadence run : « No response from API », récidive et 429 (L1055, revue r1)
+
+- `scripts/reprise-api.mjs` : chaque reprise porte `relance` (heure ISO), posée **après** l'attente, juste avant de relancer la session. Récidive de « No response from API » = reprise relancée, même machine, même session, moins de 60 min (`FENETRE_RECIDIVE_MS`) après sa relance ; sinon c'est une reprise (nouvel incident). Décision : un lanceur arrêté pendant l'attente puis un `--reponse` ne font pas de récidive.
+- Écran (journal, détail echec) : `« No response from API » revenu sur <machine> : première erreur à H1, session <id> relancée à H2, second échec à H3 (N min après la relance) : réseau ou proxy … ; relancer le run sur une autre machine (L1055)` ; la ligne de reprise d'un « No response » dit `1/1` (une coupure garde `1/2`).
+- 429 retiré de `STATUTS_PASSAGERS` : jamais repris, même avec `api_error_status: 429` (test L1050 mis à jour). Tests : v2/test/run-erreur-api-l1055.test.ts.

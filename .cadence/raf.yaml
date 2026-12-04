@@ -6086,7 +6086,7 @@ lots:
     started: 2026-12-04
     notes:
       - { date: 2026-12-04, text: "04-12 15 h : config: true posé par le lead (question du run sur mini-blue : la règle max-len de eslint.config.mjs change la configuration de qualité, un lot ne peut pas s'exempter lui-même)" }
-    review: { date: 2026-12-04, verdict: "conforme après 2 corrections (tmp/lead/cad-L1039-claude.md) : le cliquet laisse grossir une ligne longue existante (332 → 372 colonnes, vert) ; ignoreStrings ignore la ligne entière, la doc promet le contraire", commit: f74825ef750ca8d4a56eb807e407841ad4d7130d }
+    review: { date: 2026-12-04, verdict: "conforme (2e passe, tmp/lead/cad-L1039-r2-claude.md : constats 1 et 2 levés par essai, L1059 zombie exclu prouvé)", commit: 65b57663a76b5e143d5720a5245e0ca5d7f3ef01 }
     tasks:
       - { id: t1, title: "Cliquet max-len : mesurer la longueur de chaque ligne retenue, une ligne existante qui s'allonge passe au rouge (revue L1039 : 332 → 372 colonnes restait vert)", status: done }
       - { id: t2, title: "max-len : ignoreStrings ignore la ligne entière (236 colonnes de code avec '-' sans alerte) — corriger la règle ou dire la limite dans changelog.d/L1039.md et docs/qualite.md", status: done }

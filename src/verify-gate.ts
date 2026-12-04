@@ -328,8 +328,12 @@ async function playGate(ctx: GateCtx): Promise<number> {
  */
 type Step = { name: string; cmd: string; gate: GateTest };
 
-/** L1056 (revue r2, M2) : ce que la ligne d'une étape rouge ajoute quand une de ses commandes a été tuée au plafond mémoire. */
-const ditPlafond = (plafond: boolean): string => (plafond ? ' — plafond mémoire atteint (L1056), rien n\'est rejoué ni excusé' : '');
+/** L1056 (revue r2, M2) : ce que la ligne d'une étape rouge ajoute quand une de ses commandes a été tuée au plafond mémoire : la commande d'origine
+ * (`avant` : aucun rejeu n'a eu lieu), ou un rejeu (revue r3 : `apres` seul). */
+function ditPlafond(avant: boolean, apres: boolean): string {
+  if (avant) return ' — plafond mémoire atteint (L1056), rien n\'est rejoué ni excusé';
+  return apres ? ' — plafond mémoire atteint pendant un rejeu (L1056), aucun rouge n\'est excusé' : '';
+}
 
 /** L1056 (revue r2, M2) : les commandes d'une étape (parties, rejeux) par `run`, en retenant si l'une a été tuée au plafond mémoire (`atteint`). */
 function suiviPlafond(run: (cmd: string) => Promise<Ran & { plafond?: true }>): { exec: (cmd: string) => Promise<Ran>; atteint: () => boolean } {
@@ -347,9 +351,18 @@ function suiviPlafond(run: (cmd: string) => Promise<Ran & { plafond?: true }>): 
  * Un échec que la sortie ne rattache à aucun test, ou un fichier qui ne se charge pas, n'est jamais rejoué.
  * Porte en parties (L512) : une partie rouge sans test nommé, ou à échec sans nom, bloque tout rejeu (`gateUnnamed`) : l'instable d'une autre partie n'excuse jamais la porte.
  * L1056 (revue r2, M2) : une étape dont une commande a été tuée au plafond mémoire (`plafond`) n'est jamais rejouée : elle reste rouge.
+ * Revue r3 : l'indicateur est relu après les rejeux (`runSteps`) ; un dépassement à n'importe quel rejeu laisse l'étape rouge, même si un rejeu suivant passe.
  */
 function replayableStep(step: Step, config: PorteConfig, r: Awaited<ReturnType<typeof runGate>>, failed: { names: string[]; unloaded: string[] }, plafond: boolean): boolean {
   return !plafond && step.name === 'tests' && gateReplayable(step.gate, config.testReplay) && failed.names.length > 0 && failed.unloaded.length === 0 && !gateUnnamed(r);
+}
+
+/** Sous une étape rouge : les tests verts rejoués seuls (instables sous charge) ; L1056 (revue r3) : après un rejeu tué au plafond (`depasse`), ils n'excusent rien, dit. */
+function direInstables(out: (line: string) => void, unstable: string[], depasse: boolean): void {
+  if (!unstable.length) return;
+  if (depasse) out('  le plafond mémoire a été atteint pendant un rejeu : ces verts rejoués seuls n\'excusent pas l\'étape');
+  out(`  ${unstable.length} autre(s) test(s) rouge(s) sous charge, verts rejoués seuls (instables sous charge) :`);
+  for (const n of unstable) out(`    - ${n}`);
 }
 
 async function runSteps(steps: Step[], run: (cmd: string) => Promise<Ran & { plafond?: true }>, out: (line: string) => void, config: PorteConfig, short: string): Promise<{ code: number; summary: string }> {
@@ -374,22 +387,21 @@ async function runSteps(steps: Step[], run: (cmd: string) => Promise<Ran & { pla
           return p;
         }, config.testReplay, names, r)
       : { red: names, unstable: [] as string[] };
-    if (replayable && still.length === 0) {
+    // L1056 (revue r3) : relu APRÈS les rejeux — un rejeu tué au plafond puis un rejeu vert classait le test instable et la porte sortait verte
+    const depasse = atteint();
+    if (replayable && still.length === 0 && !depasse) {
       out(`✓ ${step.name} (${step.cmd}) — ${unstable.length} test(s) rouge(s) sous charge, verts rejoués seuls (instables sous charge) :`);
       for (const n of unstable) out(`  - ${n}`);
       continue;
     }
     red++;
-    out(`✗ ${step.name} (${step.cmd}) — code ${r.code}${ditPlafond(plafond)}`);
+    out(`✗ ${step.name} (${step.cmd}) — code ${r.code}${ditPlafond(plafond, depasse)}`);
     if (r.parts) out(`  parties rouges : ${r.parts.filter((p) => p.code !== 0).map((p) => `${p.part.dir} (code ${p.code})`).join(', ')}`);
     for (const n of still) out(`  - ${n}`);
     for (const n of unloaded) out(`  - ${n} (ne se charge pas)`);
     // Un rejeu a eu lieu : dire lequel, pour qu'un rejeu en échec pour une autre raison qu'un vrai rouge (commande cassée, aucun test exécuté) ne passe pas pour une confirmation du rouge.
     if (replays.length) out(`  rejeu seul (porte.testReplay) : ${replays.length} rejeu(x), dernier code ${replays[replays.length - 1]} — ${names.length - still.length} test(s) confirmé(s) vert(s) sur ${names.length} ; un rejeu en échec ou sans test exécuté ne prouve rien`);
-    if (unstable.length) {
-      out(`  ${unstable.length} autre(s) test(s) rouge(s) sous charge, verts rejoués seuls (instables sous charge) :`);
-      for (const n of unstable) out(`    - ${n}`);
-    }
+    direInstables(out, unstable, depasse);
     if (still.length + unloaded.length === 0 || hasUnnamedFailure(r.output, true)) {
       if (still.length + unloaded.length) out('  (au moins un échec que la sortie ne rattache à aucun test)');
       if (r.output.trim()) for (const l of r.output.trimEnd().split('\n').slice(-TAIL_LINES)) out(`  | ${l}`);

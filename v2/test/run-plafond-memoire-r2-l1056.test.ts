@@ -101,6 +101,33 @@ describe('L1056 r2 — le rejeu seul d\'un rouge de la porte du run sous le mêm
     expect(l.join('\n')).not.toContain('sensible à la charge');
   });
 
+  // Revue r3 : deux rouges dans deux fichiers ; le rejeu du premier dépasse, celui du second passe (`mo` : ce que le premier alloue).
+  const deuxRouges = (memoire: string, mo: number) => {
+    const w = worktree(memoire);
+    writeFileSync(join(w, 'gate.sh'), `case "$1" in *a.test.ts) node -e "const a=[];for(let i=0;i<${mo};i++)a.push(Buffer.alloc(1<<20,1))" && echo " ✓ $1 (1 test)"; exit $?;; ?*) echo " ✓ $1 (1 test)"; exit 0;; esac\necho " FAIL  test/a.test.ts > charge"\necho " FAIL  test/b.test.ts > charge"\nexit 1\n`);
+    return w;
+  };
+
+  it.skipIf(!systemdUtilisateur({ plafond: '64M', quoi: 'porte' }).ok)('revue r3 : le premier rejeu dépasse, le suivant passe : la porte reste rouge, aucun rouge n\'est excusé', () => {
+    const { l, out } = io();
+    const e: Parameters<typeof jouerCommandes>[1] = { worktree: deuxRouges('64M', 300) };
+    const r = jouerCommandes(['sh gate.sh'], e, out, 60_000, W);
+    expect(r.p.ok).toBe(false);
+    expect(l).toContain('porte du run : plafond mémoire atteint (run.memoryMax = 64M, L1056) : le rejeu « sh gate.sh test/a.test.ts » tuée par le noyau dans son scope systemd, la machine reste debout — une commande qui grossit sans fin (test de mutation, fuite) ; borner ses workers ou relever run.memoryMax');
+    expect(r.p.sortie).toContain('rejeu seul des rouges (L842) : plafond mémoire atteint (run.memoryMax = 64M, L1056) : un rejeu');
+    expect(l.join('\n')).not.toContain('sensible à la charge');
+    expect(e.sensibles_charge ?? []).toEqual([]);
+    expect(r.excuses).toEqual([]);
+  });
+
+  it.skipIf(!systemdUtilisateur({ plafond: '64M', quoi: 'porte' }).ok)('témoin r3 : les deux rejeux sous le plafond passent : la commande est excusée (deux tests sensibles à la charge)', () => {
+    const { l, out } = io();
+    const r = jouerCommandes(['sh gate.sh'], { worktree: deuxRouges('64M', 1) }, out, 60_000, W);
+    expect(r.p.ok).toBe(true);
+    expect(l.join('\n')).toContain('test sensible à la charge : test/b.test.ts > charge');
+    expect(l.join('\n')).not.toContain('plafond mémoire atteint');
+  });
+
   it.skipIf(!systemdUtilisateur({ plafond: '64M', quoi: 'porte' }).ok)('une commande de la porte qui sort en 0 après un enfant tué au plafond est rouge, sans rejeu', () => {
     const { l, out } = io();
     const r = jouerCommandes(['node -e "const a=[];for(let i=0;i<300;i++)a.push(Buffer.alloc(1<<20,1))"; exit 0'], { worktree: worktree('64M') }, out, 60_000, W);

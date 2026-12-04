@@ -198,6 +198,34 @@ describe('verify --gate (revue r2, points 2 à 4)', () => {
     expect(r.texte).not.toContain('instable');
   });
 
+  // Revue r3 : seul le PREMIER rejeu dépasse (`marque` absente), le second passe et nomme le fichier ; `mo` : ce que le premier rejeu alloue.
+  const premierRejeu = (marque: string, mo: number) =>
+    `if [ -n "$1" ]; then if [ ! -e ${marque} ]; then touch ${marque}; ${alloue(mo)}; exit 1; fi; echo " ✓ $*"; exit 0; fi\necho " FAIL  test/a.test.ts > charge"\nexit 1\n`;
+
+  it.skipIf(sansSystemd)('revue r3 : le premier rejeu dépasse, le second passe : la porte reste ROUGE et le dit, le test n\'est pas excusé', async () => {
+    const marque = join(tempDir(), 'premier');
+    const { repo, sha } = projet('porte:\n  test: sh gate.sh\n  testReplay: sh gate.sh {files}\n', premierRejeu(marque, 300));
+    const r = await jouer(repo, sha, { memoryMax: '64M' });
+    expect(existsSync(marque)).toBe(true);
+    expect(r.code).toBe(1);
+    expect(r.texte).toContain('verify --gate : plafond mémoire atteint (run.memoryMax = 64M, L1056) : « sh gate.sh test/a.test.ts »');
+    expect(r.texte).toContain('✗ tests (sh gate.sh) — code 1 — plafond mémoire atteint pendant un rejeu (L1056), aucun rouge n\'est excusé');
+    expect(r.texte).toContain('rejeu seul (porte.testReplay) : 2 rejeu(x), dernier code 0');
+    expect(r.texte).toContain('  le plafond mémoire a été atteint pendant un rejeu : ces verts rejoués seuls n\'excusent pas l\'étape');
+    expect(r.texte).not.toContain('✓ tests');
+    expect(r.texte).toContain(`verify --gate ${sha.slice(0, 7)} : rouge (1 étape sur 1)`);
+  });
+
+  it.skipIf(sansSystemd)('témoin r3 : le premier rejeu rouge SANS dépassement, le second vert : la porte est verte (instable sous charge), rien sur le plafond', async () => {
+    const marque = join(tempDir(), 'premier');
+    const { repo, sha } = projet('porte:\n  test: sh gate.sh\n  testReplay: sh gate.sh {files}\n', premierRejeu(marque, 1));
+    const r = await jouer(repo, sha, { memoryMax: '64M' });
+    expect(existsSync(marque)).toBe(true);
+    expect(r.code).toBe(0);
+    expect(r.texte).toContain('✓ tests (sh gate.sh) — 1 test(s) rouge(s) sous charge, verts rejoués seuls (instables sous charge)');
+    expect(r.texte).not.toContain('plafond mémoire atteint');
+  });
+
   it.skipIf(sansSystemd)('témoin : sous le plafond, le même rouge nommé, vert rejoué seul, rend la porte verte (instable sous charge)', async () => {
     const { repo, sha } = projet('porte:\n  test: sh gate.sh\n  testReplay: sh gate.sh {files}\n', gate(1));
     const r = await jouer(repo, sha, { memoryMax: '64M' });

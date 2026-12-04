@@ -231,7 +231,8 @@ run:
   the scope). The gate is red, never replayed nor excused, and says it: « porte du run : plafond mémoire atteint (run.memoryMax = 8G,
   L1056) : « npx stryker run » tuée par le noyau dans son scope systemd, la machine reste debout — … » (`verify --gate : plafond mémoire
   atteint …` for `cadence verify --gate`). Red even when the command exits 0: a launcher that outlives its killed worker can. The replay
-  alone of a red test (L842, `porte.testReplay`) plays in the same capped scope; a replay over the cap keeps the gate red.
+  alone of a red test (L842, `porte.testReplay`) plays in the same capped scope; a replay over the cap keeps the gate red,
+  even when a later replay of the same test passes (the test is not counted unstable).
 - **A session** keeps going (`OOMPolicy=continue`): the kernel kills the biggest process of the scope, the test that runs away, and the
   session sees `Killed` in its command's output. If the session itself ends killed (SIGKILL), the run says « plafond mémoire atteint
   probablement »; `cadence run --reponse` resumes it.

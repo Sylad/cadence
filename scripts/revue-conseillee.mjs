@@ -14,8 +14,11 @@ import { parse } from 'yaml';
 
 /** Le seuil de lignes par défaut : 100 lignes et plus, la revue passe sur Opus. */
 export const LIGNES_DEFAUT = 100;
-const CLES = ['smallLines', 'fullPaths'];
-const FORME = 'review: { smallLines: <lignes>, fullPaths: [<chemin ou dossier/>] }';
+const CLES = ['smallLines', 'fullPaths', 'second'];
+const FORME = 'review: { smallLines: <lignes>, fullPaths: [<chemin ou dossier/>], second: { command: <commande> } }';
+/** Second relecteur externe (L1059) : clés de `review.second` et défauts (8 relectures par fenêtre glissante de 5 h, 30 min par relecture). */
+const CLES_SECOND = ['command', 'statePaths', 'cap', 'windowHours', 'timeoutMinutes'];
+export const SECOND_DEFAUTS = Object.freeze({ cap: 8, windowHours: 5, timeoutMinutes: 30 });
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const texte = (v) => typeof v === 'string' && v.trim() !== '';
 /** Un chemin relatif au dépôt : séparateurs « / », « ./ » de tête et « / » finaux retirés. */
@@ -27,8 +30,32 @@ function normal(f) {
 /** `f` est `chemin` ou sous le dossier `chemin`. */
 const sous = (f, chemin) => f === chemin || f.startsWith(`${chemin}/`);
 
+/** Une liste de chemins relatifs au dépôt, normalisés ; lève en nommant `cle` si un chemin sort du dépôt. */
+function chemins(p, cle) {
+  if (!Array.isArray(p) || !p.every(texte)) throw new Error(`${cle} : liste de chemins relatifs au dépôt attendue`);
+  const out = p.map(normal);
+  const hors = out.find((c) => c === '' || c === '.' || c.startsWith('/') || c.split('/').includes('..'));
+  if (hors !== undefined) throw new Error(`${cle} : « ${hors} » est hors du dépôt ou en est la racine`);
+  return out;
+}
+
+/** `review.second` lu : undefined sans la clé ; sinon { command, statePaths, cap, windowHours, timeoutMinutes }, défauts compris. */
+function lireSecond(v) {
+  if (v == null) return undefined;
+  if (!estObjet(v)) throw new Error('review.second doit être un objet { command: <commande>, statePaths, cap, windowHours, timeoutMinutes }');
+  for (const k of Object.keys(v)) if (!CLES_SECOND.includes(k)) throw new Error(`review.second.${k} inconnu (attendu : ${CLES_SECOND.join(', ')})`);
+  if (!texte(v.command)) throw new Error('review.second.command : la commande du second relecteur attendue (texte non vide)');
+  const r = { command: v.command, statePaths: chemins(v.statePaths ?? [], 'review.second.statePaths') };
+  for (const k of ['cap', 'windowHours', 'timeoutMinutes']) {
+    const n = v[k] ?? SECOND_DEFAUTS[k];
+    if (typeof n !== 'number' || Number.isNaN(n) || n <= 0 || (k === 'cap' && !Number.isInteger(n))) throw new Error(`review.second.${k} : nombre > 0 attendu${k === 'cap' ? ' (entier)' : ''} (reçu « ${String(n)} »)`);
+    r[k] = n;
+  }
+  return r;
+}
+
 /**
- * `valeur` : ce que le YAML donne sous `review:` (undefined ou null sans la clé). Rend { smallLines, fullPaths } (défauts : 100 lignes, aucun chemin) ;
+ * `valeur` : ce que le YAML donne sous `review:` (undefined ou null sans la clé). Rend { smallLines, fullPaths, second? } (défauts : 100 lignes, aucun chemin, pas de second relecteur) ;
  * une forme mal formée lève une Error dont le message commence par `fichier : ` et nomme la clé fautive.
  */
 export function lireRevue(valeur, fichier) {
@@ -38,12 +65,8 @@ export function lireRevue(valeur, fichier) {
     for (const k of Object.keys(valeur)) if (!CLES.includes(k)) throw new Error(`review.${k} inconnu (attendu : ${CLES.join(', ')})`);
     const n = valeur.smallLines ?? LIGNES_DEFAUT;
     if (!Number.isInteger(n) || n < 1) throw new Error(`review.smallLines : entier ≥ 1 attendu (reçu « ${String(n)} »)`);
-    const p = valeur.fullPaths ?? [];
-    if (!Array.isArray(p) || !p.every(texte)) throw new Error('review.fullPaths : liste de chemins relatifs au dépôt attendue');
-    const chemins = p.map(normal);
-    const hors = chemins.find((c) => c === '' || c === '.' || c.startsWith('/') || c.split('/').includes('..'));
-    if (hors !== undefined) throw new Error(`review.fullPaths : « ${hors} » est hors du dépôt ou en est la racine`);
-    return { smallLines: n, fullPaths: chemins };
+    const second = lireSecond(valeur.second);
+    return { smallLines: n, fullPaths: chemins(valeur.fullPaths ?? [], 'review.fullPaths'), ...(second ? { second } : {}) };
   } catch (e) {
     throw new Error(`${fichier} : ${e.message}`);
   }

@@ -301,6 +301,38 @@ progress whose commits wait for a review: one function, the same commits. A malf
 refused when `cadence.yaml` is validated (`raf check`, `cadence config set`); the run and the tour then give no advice. This key is not
 the former `orchestrate.review`, which set the review of a wave until 3.0.0.
 
+### Second external reviewer: `review.second`
+
+An optional second reviewer (L1059): a command of your choice reads the **same brief** as the code review, in parallel with it, on the lots
+where a second look finds real defects on its own — measured on 03-12 over ~45 double reviews: visible lots, and the 1st pass of a lot with
+state logic; from the 3rd pass on it invents scenarios, 0 realistic defect kept. Nothing in cadence names a tool: the command, its sandbox
+and its ceiling are yours. **Without the key nothing changes**: `cadence relecture` prints one line and calls nothing.
+
+```yaml
+review:
+  second:
+    command: my-reviewer --sandbox read-only   # required; reads the brief on stdin, writes its report on stdout
+    statePaths: [src/state/]   # default: none; a lot touching them has state logic (reviewed twice at its 1st pass only)
+    cap: 8                     # default 8 reviews…
+    windowHours: 5             # …per sliding window of 5 h, counted over all projects of the machine
+    timeoutMinutes: 30         # default 30
+```
+
+The lead launches `cadence relecture <lot> --brief <file> [--rapport <file>] [--passe n]` next to the `code-reviewer`, with the brief it
+gives that agent (written to a file outside the repository). The command runs in the repository with the brief on its standard input and
+`CADENCE_RELECTURE_BRIEF`, `CADENCE_RELECTURE_RAPPORT`, `CADENCE_RELECTURE_LOT` in its environment; its standard output goes to the report
+(`--rapport`, by default `<brief>.second-relecteur.md`), separate from the review's. It is called when:
+
+- the lot is visible (`visible` or `screen:`) and the review pass is the 1st or the 2nd;
+- or the lot touches a path of `statePaths` and the pass is the 1st.
+
+It is **not** called — the output says why — from the 3rd pass on, on a lot whose unreviewed commits touch only docs (`docs/`, `changelog.d/`,
+`*.md`, `*.txt`…) or only the plan's files, on any other lot, and once `cap` reviews were launched in the last `windowHours` hours: then
+`plafond atteint (8 relectures sur 8 en 5 h) : la revue seule suffit`. The pass is `--passe` (the rank of the review), or one more than the
+passes of the lot already seen by `cadence relecture`. Every pass is logged in `relectures-secondes.json` of `CADENCE_HOME`
+(`~/.cadence/orchestrate` by default). A reviewer that fails (unavailable, usage limit, timeout) never blocks the lot: exit 0,
+`second relecteur indisponible (…) : la revue seule suffit`, and the failed call does not count against the ceiling.
+
 ## Short writing: `ecriture:`
 
 `ecriture:` sets the thresholds of `cadence ecriture` (L803): words per sentence (`phrase`, 25), per instruction (`consigne`, 20),

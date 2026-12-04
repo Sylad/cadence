@@ -238,6 +238,9 @@ A `retour → geste :` or `rappel :` line that the cadence plugin's hook adds to
    findings, follow-ups, the path). Read the file only when you need it: to act on a blocking finding,
    to hand a finding to a fix, or to bring the verdict line up to date for `raf review`. A short reply with `Blocking: 0`
    needs no read.
+   **Second reviewer (L1059)**: when the project's `cadence.yaml` declares `review.second`, write the brief to that file and also run
+   `cadence relecture <lot> --brief <file> --passe <rank of the review>` in the background, in parallel; it decides by itself whether to call
+   (visible lot, 1st pass of a state-logic lot, ceiling) and says why. Read its report like the reviewer's; it never blocks the lot.
 2. **The lead re-verifies itself**: `git log` shows the commits, the test suite and build pass when
    run by the lead, `raf check` is clean. In any tree that is not the lead's own, replay the gate at the lot's last sha with
    `cadence verify --gate --sha <sha> [--project <dir>]` (exit 0 green, 1 red with the failing tests, 2 nothing to replay): a bare

@@ -133,7 +133,7 @@ describe('L976 : revue conseillée selon la taille du lot', () => {
   it('lireRevue : défauts, et une clé mal formée nomme le fichier et la clé ; validateConfig la refuse', () => {
     expect(lireRevue(undefined, 'cadence.yaml')).toEqual({ smallLines: 100, fullPaths: [] });
     expect(lireRevue({ fullPaths: ['./v2/'] }, 'cadence.yaml')).toEqual({ smallLines: 100, fullPaths: ['v2'] });
-    expect(() => lireRevue({ seuil: 3 }, 'c.yaml')).toThrow('c.yaml : review.seuil inconnu (attendu : smallLines, fullPaths)');
+    expect(() => lireRevue({ seuil: 3 }, 'c.yaml')).toThrow('c.yaml : review.seuil inconnu (attendu : smallLines, fullPaths, second)');
     expect(() => lireRevue({ smallLines: 0 }, 'c.yaml')).toThrow('review.smallLines : entier ≥ 1 attendu');
     expect(() => lireRevue({ smallLines: 1.5 }, 'c.yaml')).toThrow('review.smallLines');
     expect(() => lireRevue({ fullPaths: 'v2' }, 'c.yaml')).toThrow('review.fullPaths : liste');

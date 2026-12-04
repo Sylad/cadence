@@ -130,6 +130,6 @@ Every verdict carries a `raison`: one sentence that says what the crop shows. A 
 - Give the report in the structured output the brief asks for: `decisions` (one object per numbered element: `numero`, `verdict`, `raison`) and `questions` (what a human must settle).
 --- neuf : .claude/agents/cadence-ux-reviewer.md (180 lignes, empreinte MxJ5j69sCaSegFEU9fv9gs)
 --- neuf : .claude/skills/cadence-deliver/SKILL.md (112 lignes, empreinte ZJ0gxlNogwOCrtoeEsePK9)
---- neuf : .claude/skills/cadence-lead/SKILL.md (313 lignes, empreinte GzBJClqvj7ST2KdnlJF9FZ)
+--- neuf : .claude/skills/cadence-lead/SKILL.md (316 lignes, empreinte zEcyKfsfCBxLS78cyjmafz)
 --- neuf : .claude/skills/cadence-session-close/SKILL.md (87 lignes, empreinte 7Rzz9Dmi68cd0yTz5fC9Jq)
 --- neuf : .claude/skills/cadence-session-start/SKILL.md (69 lignes, empreinte Vl8oAJ0Z53cSrkTmEeXAlO)

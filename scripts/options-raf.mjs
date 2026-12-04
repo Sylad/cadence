@@ -61,6 +61,10 @@ export const OPTIONS_RAF = Object.freeze({
     notes: { type: 'boolean' },
     // raf commits <lot> --revue, le conseil de revue des commits non revus du lot (lu par la fin de cadence run).
     revue: { type: 'boolean' },
+    // cadence relecture <lot> (L1059) : le brief de la revue, le fichier du rapport du second relecteur, le rang de la passe de revue.
+    brief: { type: 'string' },
+    rapport: { type: 'string' },
+    passe: { type: 'string' },
     json: { type: 'boolean' },
     verbose: { type: 'boolean' },
     classify: { type: 'boolean' },

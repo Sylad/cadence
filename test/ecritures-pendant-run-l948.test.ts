@@ -213,6 +213,7 @@ const RANGEES: Record<string, string> = {
   lead: 'lecture', suivant: 'lecture', corrections: 'lecture', perf: 'lecture', inspect: 'lecture', cost: 'lecture', ref: 'lecture du plan',
   'claude-hook': 'lecture', session: 'notes de session, pas le plan', commits: 'lecture', show: 'lecture', list: 'lecture', export: 'lecture',
   events: 'lecture', now: 'lecture', quickwins: 'lecture', check: 'lecture', gantt: 'lecture', eval: 'lecture du plan', skills: 'dossier .claude',
+  relecture: 'lecture du plan ; journal des relectures dans CADENCE_HOME (L1059)',
   news: 'Nouveautés, pas le plan', orchestrate: 'cadence orchestrate tient lui-même le dépôt',
 };
 

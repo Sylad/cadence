@@ -12,7 +12,7 @@ review ([skills](skills.md)), and a project adds its own journeys in its QA expe
 
 ```bash
 cadence sondes <url> [--largeur 1440] [--hauteur 900] [--seuil 1] [--max 30] [--par-liste 3] [--attente 1000] [--charge 5000] \
-  [--repos 3000] [--attendus docs/qa/expectations.md] [--route /path] [--sans-balayage] [--json file] [--captures folder]
+  [--repos 3000] [--attendus docs/qa/expectations.md] [--route /path] [--sans-balayage] [--barres] [--json file] [--captures folder]
 ```
 
 | Code | Meaning |
@@ -37,6 +37,13 @@ same for every package. It never installs anything: without a browser it says so
 (code 2) and the pass is « not verified ». A browser that renders no animation frame (a stuck GPU, seen on 18-11 under WSL: no click can
 complete) is relaunched with software rendering (`--use-gl=disabled`); the report header says so, and WebGL is then off: what a WebGL
 map draws is not probed. Its temporary folders (profile, artefacts) live in a folder of its own, removed at the end.
+
+**Classic scrollbars (`--barres`, L1066).** Playwright launches Chromium headless with `--hide-scrollbars`: the bars take no width,
+and the layout defects they cause (a list squeezed, a bar shifted by the width of the scrollbar) never show. `--barres` launches it
+with `ignoreDefaultArgs: ['--hide-scrollbars']`, so every scrolling element gets a classic bar (15 px in Chromium); the report header
+says `barres de défilement classiques` or `barres de défilement masquées`, and the JSON has `barres: true|false`. The reviewers run
+each page at least once without and once with `--barres` ([skills](skills.md)); a probe that sees nothing on one side has not seen the
+other.
 
 **Read only.** The probe closes the ways a page can write that it knows of, and counts every attempt with the control that made it. Two
 mechanisms, each stated for what was measured against a local HTTP and WebSocket server that records all it receives.

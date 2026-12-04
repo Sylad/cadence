@@ -7,6 +7,8 @@
 //                             test: { include: acceptationOnly() }   (une LISTE de lanceurs : chacun ne voit que les fichiers sous sa racine, cf. acceptationOnly)
 //
 //   playwright.config.ts      testMatch: acceptationE2e()   (suite e2e, lancée APRÈS le build : une acceptation `"e2e": true`, navigateur et dist requis)
+//                             projects: deux passes, barres de défilement masquées et classiques (L1066) : Chromium sans tête lance --hide-scrollbars,
+//                               { name: 'sans-barres', use: {} }, { name: 'barres', use: { launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } } }
 //
 // Un acceptation.json à `vert: false` (tests rouges du lot, pas encore implémenté) exclut ses fichiers du lanceur du projet et de la CI ;
 // le cycle pose `vert: true` quand la commande dédiée passe, et les fichiers rejoignent alors le lanceur ordinaire.

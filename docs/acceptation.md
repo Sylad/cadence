@@ -17,6 +17,24 @@ tests of the rules R1-R4 of `docs/specs/<screen>/fiche.yaml`, red, without code 
 while the lot is coded. The test names are the ones the sheet plans (`regles[].tests`, e.g.
 `R3 — erreur : message et bouton Réessayer`); the selectors are the `data-testid` of the fields.
 
+### Classic scrollbars
+
+A browser test (`e2e: true`) of a screen runs **at least once without and once with classic scrollbars**. Playwright launches
+Chromium headless with `--hide-scrollbars`: the bars take no width there, and the defects they cause (a list squeezed, a bar shifted
+by the ~15 px of the scrollbar) never show; users on Windows and Linux, and on macOS with a mouse, see them. The Playwright config
+of the project declares two projects, and the brief of the run that writes the tests says so:
+
+```ts
+// playwright.config.ts
+projects: [
+  { name: 'scrollbars-hidden', use: {} },
+  { name: 'scrollbars-classic', use: { launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } } },
+],
+```
+
+A test that measures a width or a position checks, in the `scrollbars-classic` project, that the bar is really there
+(`innerWidth - document.documentElement.clientWidth > 0` on a page that scrolls) before trusting its measure.
+
 ## The file
 
 One file per lot, next to the sheet under `porte.spec.dir`: `<spec.dir>/<screen>/acceptation-<lot>.json` (the id is

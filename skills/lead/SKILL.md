@@ -118,6 +118,12 @@ the sheet by the `code-reviewer`; the hypotheses of the sheet are relayed to the
 sheet by **another** run than the one that codes, committed red (`docs/acceptation.md` of the package); after the code the
 `ux-reviewer` checks the running app against the mockup (conformity mode).
 
+**Classic scrollbars (L1066).** Headless Chromium hides the scrollbars (`--hide-scrollbars`), and with them the layout defects
+they cause. Every brief of a screen check says it: the run that writes browser acceptance tests runs them in two Playwright
+projects, one as launched and one with `ignoreDefaultArgs: ['--hide-scrollbars']` (`docs/acceptation.md#classic-scrollbars`); the
+`ux-reviewer` and the `qa-reviewer` make at least one pass with classic scrollbars and one without at each width (their own
+instructions), and their report has a `barres classiques` line per width — a report without it has not checked the bars.
+
 **A UX review that converges (L891).** In conformity mode and in the UX step of a visible lot, the `ux-reviewer` sorts each
 finding: of the lot (its commits, its mockup or its sheet) or pre-existing (already there at the lot's base, untouched by the
 lot). Only the findings of the lot go to the fix run and make the verdict. A pre-existing blocking or major defect never sends

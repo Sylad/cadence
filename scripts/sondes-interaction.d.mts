@@ -1,7 +1,7 @@
 // Déclaration de scripts/sondes-interaction.mjs pour les tests TypeScript.
 export interface Options {
   seuil: number; max: number; parListe: number; attente: number; charge: number; repos: number; largeur: number; hauteur: number;
-  url?: string; rendu?: 'gpu' | 'logiciel'; attendus?: string; route?: string; json?: string; captures?: string; sansBalayage?: boolean;
+  url?: string; rendu?: 'gpu' | 'logiciel'; attendus?: string; route?: string; json?: string; captures?: string; sansBalayage?: boolean; barres?: boolean;
 }
 export interface Region { distance: number; cote: 'au-dessus' | 'en dessous' | 'à côté'; region: string; texte: string }
 export interface Ecriture { voie: string; cible: string; detail: string; ou?: string }
@@ -17,7 +17,7 @@ export interface Constat { type: 'saut' | 'defilement' | 'hors-vue' | 'focus' | 
 export interface Controle { id: string; nom: string; role: 'bascule' | 'bouton'; liste: boolean; mesure: Mesure; retour?: Mesure; constats: Constat[]; capture?: string }
 export interface Pas { etape: string; nom?: string; mesure?: Mesure; nonMesure?: string; constats: Constat[]; capture?: string }
 export interface Rapport {
-  url: string; largeur: number; hauteur: number; seuil: number; date: string; rendu?: 'gpu' | 'logiciel';
+  url: string; largeur: number; hauteur: number; seuil: number; date: string; rendu?: 'gpu' | 'logiciel'; barres?: boolean;
   repos: Array<{ cible: string; dx: number; dy: number }>; controles: Controle[]; parcours: Array<{ nom: string; pas: Pas[] }>; ecrituresBloquees: number;
   couverts?: Array<{ nom: string; role: 'bascule' | 'bouton'; liste: boolean }>; ecritures?: Ecriture[];
   workers?: Array<{ type: string; url: string }>; nonGardes?: string[]; fenetres?: string[]; coupees?: Array<{ nom: string; fois: number }>; erreursCoupees?: string[];
@@ -25,14 +25,14 @@ export interface Rapport {
 export type Etape = { type: 'cliquer'; sel: string; n: number } | { type: 'attendre'; ms: number } | { type: 'touche'; touche: string };
 export interface Parcours { nom: string; etapes: Etape[] }
 export interface Io { cwd: string; env: NodeJS.ProcessEnv; out: (l: string) => void; err: (l: string) => void }
-export interface Navigateur { navigateur: unknown; chemin: string; rendu: 'gpu' | 'logiciel'; gardeErreur?: string; fermer: () => Promise<void> }
+export interface Navigateur { navigateur: unknown; chemin: string; rendu: 'gpu' | 'logiciel'; barres: boolean; gardeErreur?: string; fermer: () => Promise<void> }
 
-export const DEFAUTS: Readonly<Options>;
+export { DEFAUTS, lireOptions } from './sondes-options.mjs';
 export function lireParcours(texte: string, route: string): Parcours[];
 export function lireEtapes(texte: string, ou: string): Etape[];
 export function cheminsPlaywright(env: Record<string, string | undefined>, cwd: string, processus: string[], caches: string[]): string[];
 export function essaisDeLancement<M extends { chemin: string }>(modules: M[]): Array<M & { opts: { channel?: 'chrome' } }>;
-export function lancerNavigateur(env: Record<string, string | undefined>, cwd: string): Promise<Navigateur | null>;
+export function lancerNavigateur(env: Record<string, string | undefined>, cwd: string, o?: { barres?: boolean }): Promise<Navigateur | null>;
 export function constatsClic(m: Mesure | null | undefined, seuil: number): Constat[];
 export function sonder(navigateur: unknown, url: string, o: Options, parcours: Parcours[]): Promise<Rapport>;
 export function tousLesConstats(r: Rapport): Array<Constat & { ou: string }>;
@@ -40,5 +40,4 @@ export function nonMesures(r: Rapport): string[];
 export function clicsMesures(r: Rapport): number;
 export function codeSortie(r: Rapport): 0 | 1 | 2 | 3 | 4;
 export function formater(r: Rapport): string;
-export function lireOptions(argv: string[]): Options & { url: string };
 export function main(argv: string[], io: Io): Promise<number>;

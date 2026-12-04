@@ -82,6 +82,8 @@
     "scripts/sondes-garde.d.mts",
     "scripts/sondes-page.mjs",
     "scripts/sondes-page.d.mts",
+    "scripts/sondes-options.mjs",
+    "scripts/sondes-options.d.mts",
     "scripts/vitesse.mjs",
     "scripts/vitesse.d.mts",
     "scripts/vitesse-cdp.mjs",

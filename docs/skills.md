@@ -48,7 +48,8 @@ version that installed it).
   [docs/lead.md](lead.md); how a lot, a run, the lead and the service of cadence itself fit together, in three figures, is in
   [docs/fonctionnement.md](fonctionnement.md).
 - The **orchestrate** skill and the `spec-writer`, `acceptance-writer` and `precheck-reader` agents were removed with the waves in 3.0.0 (L856).
-- **ux-reviewer** (agent): captures at 1440 and 390 px, findings grounded in a
+- **ux-reviewer** (agent): captures at 1440 and 390 px, each at least once without and once with classic scrollbars
+  (`ignoreDefaultArgs: ['--hide-scrollbars']`, [probes](sondes-interaction.md)), findings grounded in a
   named rule (Nielsen, WCAG 2.2 AA) or a measurement, ranked, turned into
   `raf add --parent` sub-tasks, and a one-line verdict for `raf ux`. It never
   edits code. Read-only for real: its `tools:` list is `Read, Grep, Glob, Bash` and the
@@ -93,7 +94,8 @@ version that installed it).
   `cadence ref measure` rather than by eye and never guessing (what it cannot tell is `ecarte`). Its tools are `Read` and `Bash`: it writes nothing and never sees the readings
   ([ref](ref.md#cadence-ref-analyse-documentpdf---sections-3-59---slug-name---model-sonnetopushaiku---model-b-sonnetopushaiku---seuil-30---double)).
 - **livreur** (agent, L439): the lead's delivery agent. Given one ready lot, its sha and the base URL of the app, it checks the sha (ancestor of HEAD, no lot that is not done below it, not already in `origin/main`), then runs `cadence verify --gate --sha`, the UX verdict according to `lead.ux`, `raf done` with the plan commit it prints, `git push origin <sha>:main` and `cadence deliver`, and hands back one line (`L84 livré 3d6edf4, QA à lancer <url>`) or one `Question : …`. In a repository without a `deliver` key and without a delivery script (L744; an undeclared `./livrer.sh` gives a question, L754: `cadence deliver` refuses without the key and never guesses a script) it pushes the sha and the plan commit (by its own sha), runs no `cadence deliver`, nothing to deploy, and says it in one line (`L84 poussé 3d6edf4 avec le commit du plan 9a1b2c3, rien à déployer (pas de clé deliver)`). Its tools are `Read`, `Grep`, `Glob` and `Bash`: no `Agent`, no `Edit`, no `Write`; it never launches the `qa-reviewer`, `raf review` or a force push ([lead](lead.md)). It runs on **Sonnet** (`model: sonnet`, L757), the only agent that declares a model since `precheck-reader` was removed in 3.0.0; the others inherit the session's. Measure: Opus tokens per delivery before/after, read with `node scripts/jetons-agents.mjs` ([measure](mesures/modele-agents-l757.md)).
-- **qa-reviewer** (agent): any web app (read-only like `ux-reviewer`: same tool list, no `Edit`, no `Write`); given a repository and a base URL (and
+- **qa-reviewer** (agent): any web app (read-only like `ux-reviewer`: same tool list, no `Edit`, no `Write`; each page and width walked once
+  without and once with classic scrollbars, `ignoreDefaultArgs: ['--hide-scrollbars']`); given a repository and a base URL (and
   optionally a lot id, to walk only the pages it touched — those that call the
   changed endpoints, those of the screens it changed, the pages that consume the services the lot changed,
   and the home page; a backend-only lot stays in scope, and when the lot changes no route

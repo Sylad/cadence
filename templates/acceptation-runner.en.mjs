@@ -7,6 +7,8 @@
 //                             test: { include: acceptationOnly() }   (a LIST of runners: each one sees only the files under its root, see acceptationOnly)
 //
 //   playwright.config.ts      testMatch: acceptationE2e()   (e2e suite, run AFTER the build: an acceptation with `"e2e": true` needs a browser and dist)
+//                             projects: two passes, scrollbars hidden and classic (L1066): headless Chromium is launched with --hide-scrollbars,
+//                               { name: 'scrollbars-hidden', use: {} }, { name: 'scrollbars-classic', use: { launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } } }
 //
 // An acceptation.json with `vert: false` (red tests of the lot, not implemented yet) keeps its files out of the project's runner and of the CI;
 // the cycle sets `vert: true` when the dedicated command passes, and the files then join the ordinary runner.

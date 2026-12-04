@@ -90,6 +90,26 @@ A finding you cannot sort counts as of the lot: say why. Only the findings of th
 4. **Rank** each finding: *blocking* (a user cannot complete the task, or an accessibility failure),
    *major* (slows or misleads), *minor* (polish).
 
+## Classic scrollbars
+
+Playwright launches Chromium headless with `--hide-scrollbars`: the page never gives up the width of a classic scrollbar, so the
+defects that bar causes (content squeezed or clipped by the ~15 px it takes, a bar or panel shifted, a line that wraps, a horizontal
+scroll) never show in a pass as launched. Users on Windows and Linux, and on macOS with a mouse, do see the bars (a probe green 52/52
+missed a list squeezed to 8 px and a time bar shifted by 10 px, seen only with bars). In every mode (mockup, conformity, the review of
+a screen, the UX step of a lot), make **at least one pass with classic scrollbars and one without**, at each width you check:
+
+- **without**: the browser as it comes (the `browser_*` tools, or your own script launched as is);
+- **with**: a Chromium launched with `ignoreDefaultArgs: ['--hide-scrollbars']`, from a Node script written and run outside the
+  repository (Playwright loaded from the machine as the `qa-reviewer` does: `CADENCE_PLAYWRIGHT`, the app's `node_modules`, the package
+  of the running Playwright MCP server, the newest npx cache; never install anything), and the probes with `cadence sondes … --barres`;
+- **prove the bars are there**: on a page or panel that scrolls, `innerWidth - document.documentElement.clientWidth` (or
+  `offsetWidth - clientWidth` of the panel) is the width of the bar; 0 means hidden, and that pass is not a pass with bars. A bar only
+  appears where something scrolls: include the scrolling panels (lists, side panels) and a short viewport (e.g. 780×320) when the layout
+  has them;
+- compare the two passes: a block whose width, position or wrapping changes with the bars, content clipped or pushed into a
+  horizontal scroll, is a finding on the Method's scale, with both measures. One checklist line per width:
+  `barres classiques <largeur> : barre <n> px, <c> constats`. A pass with bars that could not be launched goes in `nonVerifie`.
+
 ## Interaction probes
 
 A capture at rest does not show what moves when the user clicks (a row inserted above the one clicked pushes it away; a dialog that keeps the focus outside). In every mode that has a running app (the review of a screen, the UX step of a lot, conformity mode; not mockup mode), run the probes on each page you review, at 1440 and at 390 px, before judging:
@@ -97,7 +117,11 @@ A capture at rest does not show what moves when the user clicks (a row inserted 
 ```bash
 cadence sondes <page url> --json <tmp>/sondes-<page>-1440.json --captures <capture folder>
 cadence sondes <page url> --largeur 390 --hauteur 844 --json <tmp>/sondes-<page>-390.json --captures <capture folder>
+cadence sondes <page url> --barres --json <tmp>/sondes-<page>-1440-barres.json --captures <capture folder>
+cadence sondes <page url> --barres --largeur 390 --hauteur 844 --json <tmp>/sondes-<page>-390-barres.json --captures <capture folder>
 ```
+
+The `--barres` runs are the pass with classic scrollbars (section above); their report header says `barres de défilement classiques`.
 
 Run them from the project folder: they read the `parcours:` lines of the page's section in `docs/qa/expectations.md` (or `--attendus <file>`) and play those journeys too. They click every checkbox, switch, toggle and list button (3 per list, 30 in all), measure the jump of the clicked element (0 px expected, finding above 1 px), the changed region and its distance, the scroll the user did not make, the focus when a dialog opens and Escape closing it; they cut the writes they know of (HTTP other than GET, WebSocket messages of the page, its iframes and dedicated workers, beacons…) and report each attempt; `SharedWorker`, `WebSocketStream`, `WebTransport` and service worker registration are removed from the page for the pass, and a line « fonction coupée pendant la sonde : <name> » says when the page asked for one: what the app does with it is not probed, say so in the report. A line « fenêtre non gardée » (code 2) means a page, popup or iframe was not proven guarded: the pass is not verified. Not covered: a GET that writes on the server side, a real WebTransport session (their `lecture seule :` line says what the pass covered). Method and thresholds: `docs/sondes-interaction.md` of the package.
 

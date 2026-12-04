@@ -9,15 +9,11 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
-import { parseArgs } from 'node:util';
 import { ARG_DEBOGAGE, armerGarde, couperLesEcritures, gardeDe, lectureSeule, surveillerFenetres } from './sondes-garde.mjs';
+import { libelleBarres, lireOptions, optionsBarres } from './sondes-options.mjs';
 import { SCRIPT_SONDES } from './sondes-page.mjs';
 
-/** Les seuils par défaut, documentés dans docs/sondes-interaction.md#thresholds. */
-export const DEFAUTS = Object.freeze({ seuil: 1, max: 30, parListe: 3, attente: 1000, charge: 5000, repos: 3000, largeur: 1440, hauteur: 900 });
-
-const USAGE = 'usage : cadence sondes <url> [--largeur 1440] [--hauteur 900] [--seuil 1] [--max 30] [--par-liste 3] [--attente 1000] [--charge 5000] '
-  + '[--repos 3000] [--attendus docs/qa/expectations.md] [--route /chemin] [--sans-balayage] [--json fichier] [--captures dossier]';
+export { DEFAUTS, lireOptions } from './sondes-options.mjs';
 
 const ETAPE = /^(cliquer|touche|attendre)\s+(.+?)(?:\s+[×x](\d+))?$/;
 
@@ -126,7 +122,7 @@ async function lancerQuiAffiche(pw, opts, args) {
  * Le navigateur prend ses dossiers temporaires (profil, artefacts) dans un dossier à lui, retiré par `fermer()` : une passe ne laisse rien dans le
  * dossier temporaire de la machine. La garde de lecture seule y est armée (armerGarde) ; si elle ne s'arme pas, `gardeErreur` le dit.
  */
-export async function lancerNavigateur(env, cwd) {
+export async function lancerNavigateur(env, cwd, { barres = false } = {}) {
   const tmp = mkdtempSync(join(tmpdir(), 'cadence-sondes-'));
   const avant = process.env.TMPDIR;
   process.env.TMPDIR = tmp;
@@ -134,12 +130,12 @@ export async function lancerNavigateur(env, cwd) {
     const modules = cheminsPlaywright(env, cwd, processus(), cachesNpx(env.HOME || '')).map(chargerPlaywright).filter(Boolean);
     for (const { rendu, args } of LANCEMENTS) {
       for (const { chemin, pw, opts } of essaisDeLancement(modules)) {
-        const navigateur = await lancerQuiAffiche(pw, opts, args);
+        const navigateur = await lancerQuiAffiche(pw, { ...opts, ...optionsBarres(barres) }, args);
         if (!navigateur) continue;
         // Sans garde, `sonder` refuse de jouer (lecture seule non garantie) : l'erreur est gardée pour le dire.
         const garde = await armerGarde(navigateur, tmp).catch((e) => ({ erreur: premiereLigne(e) }));
         const fermer = async () => { garde.fermer?.(); await navigateur.close(); rmSync(tmp, { recursive: true, force: true }); };
-        return { navigateur, chemin, rendu, gardeErreur: garde.erreur, fermer };
+        return { navigateur, chemin, rendu, barres, gardeErreur: garde.erreur, fermer };
       }
     }
   } finally {
@@ -454,7 +450,7 @@ function nonVerifiee(r) {
 /** Les deux lignes d'en-tête : page, taille, seuil, date (et rendu logiciel), puis les comptes. */
 function entete(r, manques, mesures) {
   const rendu = r.rendu === 'logiciel' ? ' — rendu logiciel (le GPU de la machine ne rendait aucune image) : WebGL coupé, ce qu\'il dessine n\'est pas sondé' : '';
-  return [`sondes d'interaction — ${r.url} — ${r.largeur}×${r.hauteur} — seuil de saut ${r.seuil} px — ${r.date}${rendu}`,
+  return [`sondes d'interaction — ${r.url} — ${r.largeur}×${r.hauteur} — ${libelleBarres(r.barres)} — seuil de saut ${r.seuil} px — ${r.date}${rendu}`,
     `${r.controles.length} contrôle(s) balayé(s), ${(r.couverts ?? []).length} couvert(s), ${r.parcours.length} parcours, ${mesures} clic(s) mesuré(s), `
       + `${manques} clic(s) non mesuré(s), ${r.ecrituresBloquees} écriture(s) tentée(s), bloquée(s)`];
 }
@@ -476,24 +472,6 @@ export function formater(r) {
   return lignes.join('\n');
 }
 
-const NOMBRES = { largeur: 'largeur', hauteur: 'hauteur', seuil: 'seuil', max: 'max', 'par-liste': 'parListe', attente: 'attente', charge: 'charge', repos: 'repos' };
-
-/** La ligne de commande en options ; lève une Error lisible. */
-export function lireOptions(argv) {
-  const opts = Object.fromEntries(Object.keys(NOMBRES).map((k) => [k, { type: 'string' }]));
-  const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { ...opts, attendus: { type: 'string' }, route: { type: 'string' },
-    json: { type: 'string' }, captures: { type: 'string' }, 'sans-balayage': { type: 'boolean' } } });
-  if (positionals.length !== 1 || !/^(https?|file):/.test(positionals[0])) throw new Error(USAGE);
-  const o = { ...DEFAUTS, url: positionals[0], attendus: values.attendus, route: values.route, json: values.json, captures: values.captures, sansBalayage: !!values['sans-balayage'] };
-  for (const [cle, champ] of Object.entries(NOMBRES)) {
-    if (values[cle] === undefined) continue;
-    const n = Number(values[cle]);
-    if (!Number.isFinite(n) || n < 0) throw new Error(`--${cle} : nombre positif attendu, reçu « ${values[cle]} »`);
-    o[champ] = n;
-  }
-  return o;
-}
-
 /**
  * `cadence sondes` : 0 tout mesuré sans constat, 1 avec constats (et seulement alors), 3 sans constat mais des clics non mesurés (passe partielle),
  * 4 aucun clic mesuré (non mesurable), 2 usage, attendus illisibles, navigateur introuvable, garde de lecture seule non armée, cible (worker) non
@@ -510,7 +488,7 @@ export async function main(argv, io) {
     io.err(`sondes : ${e.message}`);
     return 2;
   }
-  const lance = await lancerNavigateur(io.env, io.cwd);
+  const lance = await lancerNavigateur(io.env, io.cwd, { barres: o.barres });
   if (!lance) {
     io.err('sondes : aucun Playwright chargeable ni navigateur lançable (CADENCE_PLAYWRIGHT, node_modules, serveur MCP Playwright, cache npx) ; rien n\'est installé : non vérifié');
     return 2;
@@ -520,7 +498,7 @@ export async function main(argv, io) {
       io.err(`sondes : garde de lecture seule non armée (${lance.gardeErreur}) : rien n'est sondé, non vérifié`);
       return 2;
     }
-    const r = await sonder(lance.navigateur, o.url, { ...o, rendu: lance.rendu }, parcours);
+    const r = { ...(await sonder(lance.navigateur, o.url, { ...o, rendu: lance.rendu }, parcours)), barres: lance.barres };
     if (o.json) writeFileSync(resolve(io.cwd, o.json), JSON.stringify(r, null, 2) + '\n');
     io.out(formater(r));
     return codeSortie(r);

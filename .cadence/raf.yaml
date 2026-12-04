@@ -6078,10 +6078,11 @@ lots:
     finished: 2026-12-04
   - id: L1039
     title: L1029 — h. Longueur des lignes sous cliquet (docs/etudes/nettoyage-L1029.md §3)
-    status: todo
+    status: doing
     estimate: 0.25
     after: [ L1032 ]
     created: 2026-12-03
+    started: 2026-12-04
   - id: L1040
     title: "4.0.0 : retirer ce qui n'est plus utilisé (décision de Sylvain 03-12 : « on retire ce qui n'est plus utilisé, il faut avoir un code propre ») — cadence orchestrate, clé orchestrate:, plan hérité docs/plan/raf.yaml, alias docs-ok/docs_ok/docsOk et express/light/small, ~/.cadence/orchestrate renommé avec repli ; commandes raf peu mentionnées retirées seulement si le relevé de L1032 montre 0 appel réel. Prérequis : relevé des dépôts du compte pro encore en orchestrate:/docs/plan, cadence migrate pour eux, annonce au pro dans la boîte avant publication (docs/etudes/nettoyage-L1029.md §4)"
     status: todo
@@ -6247,9 +6248,10 @@ lots:
     finished: 2026-12-04
   - id: L1060
     title: "cadence run --reponse --fond sur un run déjà intégré, clos ou refusé (L1057) répond « repris en arrière-plan », code 0, et le refus n'est qu'au journal (revue L1058, 04-12) : vérifier l'état AVANT de détacher et refuser au premier plan avec un code non nul ; tester aussi le refus d'un run tenu par un processus vivant. Mesure : 0 « repris » affiché pour un run qui ne reprend pas"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-12-04
+    started: 2026-12-04
   - id: L1061
     title: "L1057 suite : paquet absent du dossier sans node_modules vu au lancement ; Ctrl-C pendant le npm ci initial → état refusé avec geste « relancer » (pas --reponse) ; gestes nvm cohérents (.nvmrc et engines) ; commande de reprise citée pour le shell (guillemets simples) et --fond gardé ; --liste lit aussi l'ancien detail"
     status: todo

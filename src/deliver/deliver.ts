@@ -5,11 +5,11 @@ import { join } from 'node:path';
 import { parse } from 'yaml';
 import { onTermination, readProcs, SIGNAL_GRACE_MS, SIGNAL_PENDING_MS, TreeTracker } from '../proc.js';
 import type { Day } from '../dates.js';
-import { deliveryLots } from '../plan/audit.js';
 import { headSha, isAncestor, onRemote, repoStatus, resolveCommit } from '../git.js';
 import { ghRuns, planOnlySince, pollGithubCi, stamped, stepJournal } from './deliver-ci.js';
 import { refreshArticles } from './deliver-articles.js';
 import { markDelivered } from './deliver-mark.js';
+import { deliveredTarget, guardMessage } from './deliver-tete.js';
 import { deliveredIds, deliveredLots } from './deliver-lots.js';
 import { type Blocks, previousDelivery, readBlocks } from './deliver-blocks.js';
 import { describeArticle, type ArticleRule } from './articles.js';
@@ -333,7 +333,6 @@ export function describeCheck(c: VerifyCheck, sha: string): string {
   return `GET ${substitute(c.url!, sha)} → ${c.status ?? 200}${c.contains === undefined ? '' : `, contient « ${substitute(c.contains, sha)} »`}`;
 }
 
-const guardMessage = (sha: string, lots: { id: string; state: string }[]) => `${sha.slice(0, 7)} contient des commits de lots ni terminés ni prêts : ${lots.map((l) => `${l.id} (${l.state})`).join(', ')} ; livrer un sha antérieur, ou relire ces lots (raf review) avant`;
 
 /** La simulation de `--dry-run` : ce que la livraison jouerait, sans rien exécuter. */
 function describeSimulation(ctx: DeliverCtx, sha: string, env: Record<string, string>, branch: string, script: string | null): void {
@@ -356,21 +355,6 @@ function describeSimulation(ctx: DeliverCtx, sha: string, env: Record<string, st
   out(`  Variables : ${Object.entries(env).map(([k, v]) => `${k}=${v}`).join(' ')}`);
 }
 
-/**
- * Lots bloquants d'un `--sha` : il emporte les commits de TOUS les lots sous lui (« L49 seul » livre aussi L50 et L51, non relus) ; la simulation les
- * nomme, avec leur état ; ceux qu'un plan en lecture seule laisse passer sans revue sont dits.
- */
-function shaLots(ctx: DeliverCtx, sha: string): { id: string; state: string }[] {
-  if (ctx.sha === undefined || !ctx.plan) return [];
-  const last = previousDelivery(ctx), from = last && isAncestor(ctx.root, last, sha) ? last : null;
-  const lots = deliveryLots(ctx.plan, ctx.root, sha, from);
-  const listed = lots.length ? lots.map((l) => `  ${l.id} « ${l.title} » — ${l.state}`) : ['  (aucun)'];
-  if (ctx.dryRun) for (const line of [`Lots de l'intervalle ${from ? `${from.slice(0, 7)}..` : 'jusqu\'à '}${sha.slice(0, 7)} :`, ...listed]) ctx.out(line);
-  const blocking = lots.filter((l) => l.blocking), unchecked = lots.filter((l) => l.unchecked).map((l) => l.id).join(', ');
-  if (unchecked && !blocking.length && !ctx.dryRun) ctx.out(`Plan en lecture seule, sans champ de revue : ${unchecked} livré(s) avec leurs commits sous ${sha.slice(0, 7)}, relecture non vérifiée par cadence`);
-  return blocking;
-}
-
 /** Livre HEAD. 0 livré, 1 étape en échec, 2 refus avant d'agir. */
 export async function deliver(ctx: DeliverCtx, deps: DeliverDeps): Promise<number> {
   const { config, out, err } = ctx;
@@ -380,8 +364,8 @@ export async function deliver(ctx: DeliverCtx, deps: DeliverDeps): Promise<numbe
   };
 
   const head0 = headSha(ctx.root);
-  const sha = ctx.sha === undefined ? head0 : resolveCommit(ctx.root, ctx.sha);
-  if (!sha) return refuse(ctx.sha === undefined ? 'aucun commit à livrer' : `--sha ${ctx.sha} : commit introuvable`);
+  const asked = ctx.sha === undefined ? head0 : resolveCommit(ctx.root, ctx.sha);
+  if (!asked) return refuse(ctx.sha === undefined ? 'aucun commit à livrer' : `--sha ${ctx.sha} : commit introuvable`);
   if (ctx.args.length && config.script === undefined) {
     return refuse('des arguments ne se passent qu\'à un script de projet (deliver.script dans cadence.yaml)');
   }
@@ -390,10 +374,10 @@ export async function deliver(ctx: DeliverCtx, deps: DeliverDeps): Promise<numbe
   const repo = repoStatus(ctx.root);
   const dirty = ctx.sha === undefined ? repo.dirty : 0;
   if (dirty && !config.allowDirty) return refuse(`${dirty} fichier(s) suivi(s) modifié(s) : commiter et pousser d'abord`);
-  if (dirty) err(`deliver : ${dirty} fichier(s) suivi(s) modifié(s) : non livré(s), seul ${sha.slice(0, 7)} l'est (allowDirty)`);
-  if (!onRemote(ctx.root, sha)) return refuse(`${sha.slice(0, 7)} non poussé : la CI n'a rien construit (git push)`);
-  const undelivered = shaLots(ctx, sha);
-  if (undelivered.length && !ctx.dryRun) return refuse(guardMessage(sha, undelivered));
+  if (dirty) err(`deliver : ${dirty} fichier(s) suivi(s) modifié(s) : non livré(s), seul ${asked.slice(0, 7)} l'est (allowDirty)`);
+  if (!onRemote(ctx.root, asked)) return refuse(`${asked.slice(0, 7)} non poussé : la CI n'a rien construit (git push)`);
+  const { sha, undelivered, refusal } = deliveredTarget(ctx, deps, asked, script !== null); // L1071 : la tête poussée d'un sha sans run CI
+  if (refusal) return refuse(refusal);
   const lock = readLock(ctx.state);
   if (lock && lockAlive(lock)) {
     return refuse(

@@ -145,6 +145,15 @@ cadence deliver              # 0 delivered and verified · 1 a step failed · 2 
   `cadence.yaml` outside its `plan` key) is enough to wait for the CI as before; so is any case where this cannot be
   proved: no previous delivery, a previous delivery outside the history of the sha or equal to it, no plan loaded, an
   unreadable or empty range. `--dry-run` announces it with the same words on its CI line (`CI : non attendue (…)`).
+- **A sha with no CI run under a pushed head that has one** (L1071): GitHub only builds the tip of a push. When the
+  delivered sha (`--sha`, or `HEAD`) is not itself the tip of a remote branch, has no run, and a pushed tip that contains
+  it has runs, the delivery takes that tip if **every** commit between the two is plan-side (the plan, `.cadence/**` such
+  as the request register, the files the plan regenerates: `isPlanSideOnly`, as in the pre-push hook) and says so in one
+  line: `<sha> demandé n'a aucun run CI : livraison de <tip> à sa place, tête poussée origin/main qui le contient et a ses
+  runs (N commit(s) au-dessus, tous du plan : …)`. One commit that touches anything else refuses before anything runs
+  (exit 2), naming that commit, its subject and its files. It applies to `ci: github` and to `deliver.script` (the
+  script then gets the tip in `CADENCE_SHA`; with no authenticated `gh` the script gets the sha asked, as before).
+  Nothing changes when the sha has runs, when no tip has a run yet (the usual wait decides), or when `gh` fails.
 - **Timestamps and step journal** (L516): every step line of the output (`→ script`, `→ CI`, `→ déploiement i/n`,
   `→ vérification i/n`, `✓ livré`) starts with the UTC time `HH:MM:SS`, and `✓ livré` ends with `en N s`, the time
   since the lock was taken. The failure messages, the exit codes, `deliveries.log` (`day sha`, plus an optional block name, [below](#delivered--finished-delivered-plandeliveredstate-and-blocks-l469)) and

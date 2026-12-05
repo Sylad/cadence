@@ -329,7 +329,9 @@ describe.skipIf(!lance)('L778 revue r2 — workers dédiés, partagés, module e
       await nu.close();
     }
     expect(playwrightDans(tmpdir()), 'rien de Playwright ajouté au dossier temporaire de la suite').toEqual(avant);
-  });
+  // Porte de L1077 (05-12) : 0,1 s machine au repos, 5 à 30 s machine chargée (charge 20 sur 20 cœurs) : le lancement de Chromium dépassait les 30 s par
+  // défaut. 120 s comme l'autre essai en navigateur réel du fichier ; un lancement vraiment bloqué échoue alors par le délai de Playwright, qui le nomme.
+  }, 120_000);
 });
 
 describe('L778 revue r3 — fonctions retirées de la page : le rapport les nomme et ne dit que ce qui est mesuré', () => {

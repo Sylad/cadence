@@ -6374,9 +6374,10 @@ lots:
     created: 2026-12-04
   - id: L1074
     title: "Banc : les sessions des bras (claude -p) déclenchent le hook de notification Discord de l'utilisateur — vécu 05-12 10 h 19 à 10 h 34 : « [perso] c1/c2 === FINI === … centres de pression » reçus par Sylvain en plein jeu, commits inexistants dans le vrai dépôt. Les bras doivent tourner sans les hooks de notification de l'utilisateur (variable d'environnement du banc lue par le hook, ou réglages isolés). Mesure : aucun message Discord pendant un banc"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-12-05
+    started: 2026-12-05
   - id: L1075
     title: "Minuteur du banc : l'unité installée (/etc/systemd/system/cadence-banc.service) peut diverger de v2/systeme/ sans que rien ne le dise — vécu 05-12 : L975 avait remplacé « bench complet » par « bench cible » dans le dépôt, mais l'unité installée (sudo) jouait encore le banc complet, lancé seul à 10 h sur une version sur le point de changer. « bench statut » (hook de démarrage, tour du lead) compare l'unité installée à celle du dépôt et donne la commande d'installation. Mesure : aucun écart non signalé entre unité installée et dépôt"
     status: todo

@@ -38,6 +38,12 @@ export interface PorteConfig {
    */
   worktreeDeps?: string[];
   /**
+   * Fichiers ou dossiers ignorés (non suivis) que les tests lisent, à copier en plus des dépendances dans le worktree jetable de `cadence verify --gate`
+   * (L789) : chemins relatifs au dépôt. Copiés, jamais reliés (L455). Un chemin absent de l'arbre principal est dit, la porte joue quand même ; un chemin
+   * déjà présent au sha (suivi) n'est pas écrasé.
+   */
+  worktreeFiles?: string[];
+  /**
    * `gate.readsPlan` : un test de la porte lit le plan du projet (`true`, ou la liste des chemins des tests qui le lisent). Le hook pre-push
    * (`src/cli/gates.ts`, `gateSide`) ne fait alors plus reprendre à un commit qui ne change que le plan le verdict de la porte du sha dessous : un `raf done`
    * change ce que ce test lit. Absente : aucun test ne lit le plan, un commit de plan seul reprend ce verdict. `cadence verify --gate` joue toujours la porte.
@@ -166,11 +172,8 @@ export function resolvePorte(file: string, ancienNom?: boolean): PorteConfig {
   }
   checkTestReplay(config.test, config.testReplay, bad);
   checkTestRelated(config.test, config.testRelated, bad);
-  if (o.worktreeDeps != null) {
-    const deps = o.worktreeDeps;
-    if (!Array.isArray(deps) || !deps.length || deps.some((x) => typeof x !== 'string' || !x.trim() || isAbsolute(x) || x.split(/[\\/]/).includes('..'))) throw bad('worktreeDeps : liste de chemins relatifs au dépôt, sans « .. » (node_modules, .venv…)');
-    config.worktreeDeps = deps.map((x: string) => x.trim().replace(/\/$/, ''));
-  }
+  if (o.worktreeDeps != null) config.worktreeDeps = relativePaths(o.worktreeDeps, bad('worktreeDeps : liste de chemins relatifs au dépôt, sans « .. » (node_modules, .venv…)'));
+  if (o.worktreeFiles != null) config.worktreeFiles = relativePaths(o.worktreeFiles, bad('worktreeFiles : liste de chemins relatifs au dépôt, sans « .. » (.env.test, donnees/termes.txt…)'));
   if (o.gate != null) config.gate = readGate(o.gate, bad);
   if (o.prodAccess != null) config.prodAccess = booleanKey(o.prodAccess, bad('prodAccess : true ou false attendu'));
   if (o.spec != null) {
@@ -184,6 +187,12 @@ export function resolvePorte(file: string, ancienNom?: boolean): PorteConfig {
   }
   if (o.continue != null) config.continue = readContinue(o.continue, bad);
   return config;
+}
+
+/** Une liste non vide de chemins relatifs au dépôt, sans « .. » ni barre finale ; `refus` sinon. */
+function relativePaths(v: unknown, refus: RafError): string[] {
+  if (!Array.isArray(v) || !v.length || v.some((x) => typeof x !== 'string' || !x.trim() || isAbsolute(x.trim()) || x.split(/[\\/]/).includes('..'))) throw refus;
+  return v.map((x: string) => x.trim().replace(/\/$/, ''));
 }
 
 /** `porte.continue` : `{ maxEstimate, exclude }`, toute autre clé refusée (c'est une clé connue, son contenu se vérifie). */

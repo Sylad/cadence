@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
-import { cp, readdir, realpath, rm, symlink } from 'node:fs/promises';
+import { cp, mkdir, readdir, realpath, rm, stat, symlink } from 'node:fs/promises';
 import { basename, dirname, join, relative } from 'node:path';
 import { git, tryGit } from './git.js';
 
@@ -70,6 +70,38 @@ export async function copyDeps(repo: string, dir: string, names: readonly string
     copied.push(name);
   }
   return copied;
+}
+
+/**
+ * `porte.worktreeFiles` (L789) : copie dans le worktree `dir` les fichiers ou dossiers ignorés que les tests lisent, nommés par le projet (rien n'est
+ * deviné : un `.env` ou des données ne sont jamais pris d'office). Copiés, pas reliés : un lien rendrait l'arbre principal à un test qui compare des
+ * chemins par realpath (L455) ; un lien du dépôt vivant est copié par son contenu. Les dossiers parents absents de la copie (ignorés eux aussi) sont
+ * créés. Rend `copied`, `missing` (absents de l'arbre principal : rien à copier, l'appelant le dit) et `present` (déjà dans la copie au sha, un
+ * fichier suivi : jamais écrasé).
+ */
+type FilesCopy = { copied: string[]; missing: string[]; present: string[] };
+export async function copyIgnoredFiles(repo: string, dir: string, names: readonly string[]): Promise<FilesCopy> {
+  const out: FilesCopy = { copied: [], missing: [], present: [] };
+  const repoReal = realpathSync(repo);
+  for (const name of names) {
+    const to = join(dir, name);
+    let from: string;
+    try {
+      from = realpathSync(join(repo, name)); // absent ou lien mort : rien à copier
+    } catch {
+      out.missing.push(name);
+      continue;
+    }
+    if (existsSync(to)) {
+      out.present.push(name);
+      continue;
+    }
+    await mkdir(dirname(to), { recursive: true });
+    await cp(from, to, { recursive: true, verbatimSymlinks: true });
+    if ((await stat(from)).isDirectory()) await relinkOutside(relative(repoReal, from).startsWith('..') ? from : repoReal, from, to);
+    out.copied.push(name);
+  }
+  return out;
 }
 
 /** Dans la copie `to` du dossier de vrai chemin `real`, refait vers leur cible vivante les liens dont la cible sort de `boundary`. */

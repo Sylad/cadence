@@ -37,6 +37,8 @@ export async function tryRemote(
   }
   const gate = opened.gate;
   out(`verify --gate ${short} : porte jouée sur l'hôte ${host} (sha ${short}, ${gate.cache})`);
+  // L789 : les fichiers ignorés nommés (souvent privés) ne partent pas sur l'hôte ; la porte le dit plutôt qu'un rouge sans cause.
+  if (config.worktreeFiles) out(`⚠ porte.worktreeFiles non copiés sur l'hôte ${host} (seulement dans la copie jetable locale) : ${config.worktreeFiles.join(', ')} — un test qui les lit peut y être rouge`);
   // Les lignes des étapes sont tenues jusqu'au bout : une connexion perdue en cours de porte la fait rejouer en local,
   // les ✓ de l'hôte ne seraient pas ceux du verdict.
   const lines: string[] = [];

@@ -485,6 +485,21 @@ Absent, `verify.inPlace` chooses as above, with one more case for the copy (L431
   (no absolute path, no `..`); one that does not exist in the main tree is reported and skipped;
 - absent: the `node_modules` of every level and the `.venv` are copied; the other ignored folders (data, `.env`…, build outputs such as `dist`) are neither copied nor linked. A bare worktree has no `node_modules` or `.venv`: on 26-10 the re-verification of a lot in one gave nine red suites that were only missing dependencies.
 
+Other ignored files the tests read (a private word list, a `.env.test`, a local fixture) are named in `porte.worktreeFiles` (L789; on 19-11 a project's `.termes-prives`, ignored, was missing from the copy: 2 tests red in the copy, green in the main tree). They are copied **in addition** to the dependencies above, whether `worktreeDeps` is declared or not:
+
+```yaml
+porte:
+  worktreeFiles: [.termes-prives, config/local.json, fixtures/private]
+```
+
+- paths relative to the repository, files or folders (no absolute path, no `..`); the missing parent folders are created in the copy;
+- **copied, never linked** (a link would give the main tree back to a test that compares paths by `realpath`, L455); a path that is a link in the main tree is copied by its content;
+- nothing else is taken: an ignored file not named stays out of the copy, as before;
+- a named path absent from the main tree is reported on its own line and the gate still plays and gives its verdict: `⚠ porte.worktreeFiles : absent(s) de l'arbre principal /path/app, non copié(s) : .termes-prives — un test qui les lit sera rouge dans la copie`;
+- a named path already in the copy at the sha (a tracked file) is never overwritten by the main tree's version, and the line says so;
+- the copied ones are named: `fichiers ignorés copiés (porte.worktreeFiles) : .termes-prives`;
+- the [remote gate](remote-gate.md) (`porte.gate.host`) does not send them to the host (they are often private): it says so on a `⚠ porte.worktreeFiles non copiés sur l'hôte …` line.
+
 ```
 verify --gate 6b0d9aa : porte jouée dans l'arbre principal /path/app (propre, au sha)
 ✓ build (npx tsc --noEmit)

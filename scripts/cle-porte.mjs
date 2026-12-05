@@ -5,7 +5,7 @@
 import { parse } from 'yaml';
 
 /** Les clés connues de `porte:` ; `spec` n'y garde que `dir`. Le reste de l'ancienne `orchestrate:` ne servait qu'aux vagues : inconnu, ignoré, dit. */
-export const PORTE_KEYS = ['test', 'build', 'testReplay', 'testRelated', 'worktreeDeps', 'gate', 'accept', 'prodAccess', 'verdict', 'spec', 'continue'];
+export const PORTE_KEYS = ['test', 'build', 'testReplay', 'testRelated', 'worktreeDeps', 'worktreeFiles', 'gate', 'accept', 'prodAccess', 'verdict', 'spec', 'continue'];
 
 const estObjet = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 

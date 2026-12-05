@@ -25,9 +25,10 @@ porte:
   testReplay: "npx vitest run --minWorkers=1 --maxWorkers=$CADENCE_TEST_WORKERS {files}"   # a red test replayed alone
   testRelated: "npx vitest related --run {files}"   # the targeted gate of cadence run (run.fastGate)
   worktreeDeps: [node_modules]     # what a throwaway copy takes from the main tree
+  worktreeFiles: [.termes-prives]  # ignored files the tests read, copied into the throwaway copy too (L789)
 ```
 
-The known keys are `test`, `build`, `testReplay`, `testRelated`, `worktreeDeps`, `gate` (where it is played),
+The known keys are `test`, `build`, `testReplay`, `testRelated`, `worktreeDeps`, `worktreeFiles`, `gate` (where it is played),
 `accept` ([acceptation](acceptation.md)), `prodAccess` (`cadence run`), `verdict` (the pre-push of a read-only plan),
 `spec` (`dir` of the screen sheets) and `continue` (`cadence suivant`). The reference, the old name `orchestrate:` and
 **`cadence migrate`**, which renames it and removes the keys that only served the waves, are in
@@ -94,7 +95,8 @@ porte:
   `.github/workflows/` and print `parité porte ↔ CI : la CI (<workflow>) joue « <command> », que porte.test et
   porte.build ne jouent pas`: a green gate says nothing about that test.
 - **Where it is played.** In the main tree when it is clean at the sha, else in a throwaway copy whose dependencies come
-  from `worktreeDeps` (default: every `node_modules` and `.venv`); `verify.inPlace` forces one or the other
+  from `worktreeDeps` (default: every `node_modules` and `.venv`), plus the ignored files named by `worktreeFiles`;
+  `verify.inPlace` forces one or the other
   ([deliver](deliver.md#verify---gate-replay-the-projects-gate-at-a-sha-l348)). With `porte.gate.host` the gate runs by
   ssh on another machine, with `gate.overflow` only when this one is busy: [remote gate](remote-gate.md).
 - **A memory cap (L1056).** Each gate command, and the replay alone of a red test, plays in a systemd user scope capped at

@@ -14,7 +14,7 @@ import { TEST_WORKERS_ENV } from '../porte/workers.js';
 import { delaiSelonWorkers, ligneWorkers, workersSelonCharge } from '../../scripts/workers-charge.mjs'; // les workers d'une porte locale selon la charge de la machine
 import { configuredCap } from '../registre/status.js';
 import { gateLabel, gateReplayable, gateUnnamed, replayGate, runGate, type GateTest } from '../porte/gate-parts.js';
-import { copyDeps, git, gitFailure, ignoredDeps, isCopiedDep } from '../porte/worktree.js';
+import { copyDeps, copyIgnoredFiles, git, gitFailure, ignoredDeps, isCopiedDep } from '../porte/worktree.js';
 import { reportCiParity } from '../porte/ci-parity.js';
 import { tryRemote } from './verify-gate-remote.js';
 import { GATE_TIMEOUT_MS, type Ran } from '../porte/remote-gate.js';
@@ -170,7 +170,8 @@ function mainTreeMoved(repo: string, sha: string): string | null {
  * outils qui refusent un `node_modules` venu d'un autre arbre y tournent chez eux) ;
  * sinon (arbre non propre ou à un autre commit, ou dépôt tenu par une tâche locale) dans un worktree jetable, hors du dépôt,
  * dont les dépendances non suivies sont copiées depuis le dépôt vivant (`porte.worktreeDeps`, sinon les `node_modules` de tout niveau et le `.venv` ;
- * les autres dossiers ignorés (données, `.env`) sont absents de la copie ; la copie est asynchrone pour que Ctrl-C la coupe).
+ * les autres dossiers ignorés (données, `.env`) sont absents de la copie, sauf ceux que nomme `porte.worktreeFiles`, copiés ;
+ * la copie est asynchrone pour que Ctrl-C la coupe).
  * `verify.inPlace` impose l'un (`true`, refus si l'arbre n'est pas propre au sha) ou l'autre (`false`).
  * Une ligne `parité porte ↔ CI` vient d'abord quand la CI joue un test que la porte ne joue pas ; la première ligne qui suit dit où la porte a tourné.
  * En place, HEAD et `git status` sont relus après les étapes ; si l'arbre a bougé (HEAD avancé, status sale), la sortie dit ce qui a changé,
@@ -220,16 +221,37 @@ function repoHolderOf(repo: string): string | null {
 
 /**
  * Les dépendances non suivies copiées dans la copie jetable : `porte.worktreeDeps` (celles absentes de l'arbre
- * principal sont dites), sinon les node_modules et le .venv.
+ * principal sont dites), sinon les node_modules et le .venv ; puis les fichiers ignorés de `porte.worktreeFiles` (L789). `notes` : les lignes à
+ * dire une fois l'environnement prêt (absents, fichiers copiés).
  */
-async function copyGateDeps(repo: string, dir: string, config: PorteConfig): Promise<{ copied: string[]; missing: string[] }> {
-  if (!config.worktreeDeps) {
-    // Seules les dépendances sont copiées ; les autres dossiers ignorés (données, .env) ne sont ni copiés ni reliés :
-    // un lien rendrait l'arbre principal à un test qui compare des chemins par realpath.
-    return { copied: await copyDeps(repo, dir, ignoredDeps(repo).filter(isCopiedDep)), missing: [] };
+async function copyGateDeps(repo: string, dir: string, config: PorteConfig): Promise<{ copied: string[]; notes: string[] }> {
+  let copied: string[];
+  const notes: string[] = [];
+  if (config.worktreeDeps) {
+    const present = config.worktreeDeps.filter((n) => existsSync(join(repo, n)));
+    copied = await copyDeps(repo, dir, present);
+    const missing = config.worktreeDeps.filter((n) => !present.includes(n));
+    if (missing.length) notes.push(`dépendances déclarées absentes de l'arbre principal, non copiées : ${missing.join(', ')}`);
+  } else {
+    // Seules les dépendances sont copiées ; les autres dossiers ignorés (données, .env) ne sont ni copiés ni reliés, sauf ceux que nomme
+    // porte.worktreeFiles : un lien rendrait l'arbre principal à un test qui compare des chemins par realpath.
+    copied = await copyDeps(repo, dir, ignoredDeps(repo).filter(isCopiedDep));
   }
-  const present = config.worktreeDeps.filter((n) => existsSync(join(repo, n)));
-  return { copied: await copyDeps(repo, dir, present), missing: config.worktreeDeps.filter((n) => !present.includes(n)) };
+  if (config.worktreeFiles) notes.push(...await copyGateFiles(repo, dir, config.worktreeFiles));
+  return { copied, notes };
+}
+
+/**
+ * `porte.worktreeFiles` (L789) copiés dans la copie jetable, et ce qui ne l'a pas été : une ligne par cas. Un chemin absent de l'arbre principal est
+ * dit avec sa conséquence probable (un test qui le lit sera rouge dans la copie), la porte joue quand même : elle dit son verdict, jamais un silence.
+ */
+async function copyGateFiles(repo: string, dir: string, names: string[]): Promise<string[]> {
+  const { copied, missing, present } = await copyIgnoredFiles(repo, dir, names);
+  const lines: string[] = [];
+  if (copied.length) lines.push(`fichiers ignorés copiés (porte.worktreeFiles) : ${copied.join(', ')}`);
+  if (missing.length) lines.push(`⚠ porte.worktreeFiles : absent(s) de l'arbre principal ${repo}, non copié(s) : ${missing.join(', ')} — un test qui les lit sera rouge dans la copie`);
+  if (present.length) lines.push(`porte.worktreeFiles : déjà présent(s) au sha (suivi(s)), non écrasé(s) : ${present.join(', ')}`);
+  return lines;
 }
 
 /**
@@ -329,13 +351,13 @@ async function playGate(ctx: GateCtx): Promise<number> {
       out(`verify --gate : worktree de ${short} impossible — ${gitFailure(e)}`);
       return 2;
     }
-    const { copied, missing } = await copyGateDeps(repo, dir, config);
+    const { copied, notes } = await copyGateDeps(repo, dir, config);
     const why = mode === false ? 'verify.inPlace: false' : (obstacle ?? `le dépôt est tenu (${holder}) : HEAD et le plan y bougent`);
     out(`verify --gate ${short} : porte jouée dans une copie jetable ${dir} (${why}) ; dépendances copiées : ${copied.length ? copied.join(', ') : 'aucune'}`);
     // Sans verify.inPlace: false ni dépôt tenu, `why` les nomme déjà ; sinon la ligne qui suit.
     if (why !== obstacle) sayDirty(repo, short, out);
     if (!ready(dir, repo)) return 2;
-    if (missing.length) out(`dépendances déclarées absentes de l'arbre principal, non copiées : ${missing.join(', ')}`);
+    for (const l of notes) out(l);
     const done = await runSteps(allSteps, (cmd) => sh(cmd, dir, { timeoutMs, group, env, mem }), out, config, short);
     out(done.summary);
     return done.code;

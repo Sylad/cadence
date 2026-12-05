@@ -93,7 +93,7 @@ The key is the sha256 of the lockfiles of the sha, at any level of the repositor
 A known fingerprint is reused without installing; the worktree receives a **copy** of the cache, never a link. An absent cache is filled once:
 
 - with `gate.install`: played **on the host**, in a worktree at the sha; the cache folder carries the platform of the host in its key (`<fingerprint>-linux-x64`);
-- without `gate.install`: by copying the local dependencies (`node_modules`, `.venv`, or `porte.worktreeDeps`), but only if the lockfiles of the local tree
+- without `gate.install`: by copying the local dependencies (`node_modules`, `.venv`, or `porte.worktreeDeps`; never the ignored files of `porte.worktreeFiles`, which stay local and are named on a `⚠` line), but only if the lockfiles of the local tree
   have the fingerprint of the sha **and** the local system and architecture equal the host's (read by the probe). Otherwise the gate falls back to local, with the cause.
 
 A cache is written in a unique temporary folder, then published by a rename to `deps/<fingerprint>`; if it already exists (another `verify --gate` in parallel), the temporary is

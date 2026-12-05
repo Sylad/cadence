@@ -6338,13 +6338,14 @@ lots:
     finished: 2026-12-04
   - id: L1070
     title: "cadence analyse : le formatage devient une règle du cliquet (D-31 du registre parent, 04-12) — détecter le formateur du projet par technologie (Prettier pour JS/TS, ruff format pour Python, google-java-format/spotless pour Java ; aucun s'il n'y en a pas, et le dire) et compter les fichiers non formatés comme une clé du cliquet ; générique, rien de propre à notre dossier. Mesure : un fichier mal formaté ajouté par un lot fait rougir la porte"
-    status: doing
+    status: done
     estimate: 0.5
     created: 2026-12-04
     started: 2026-12-04
     review: { date: 2026-12-05, verdict: "conforme r3 : 4 défauts de r2 corrigés et testés ; budget R29 +7 justifié (EtatGel réductible de 2 lignes) ; mineur : base non suivie si un hook refuse le commit de gel et que la base arrive sur la cible (gel-du-run.mjs:51-55, run.ts:289) ; rapport tmp/lead/cad-L1070-r3-claude.md", commit: 8e83e5bce85ace870b57d3f46bf7ec1e61ec8050 }
     tasks:
       - { id: t1, title: "Formatage : la base gelée au 1er passage reste non suivie en run — la commiter ou l'écrire hors de l'arbre ; remonter « à versionner » (A_RELIRE) ; corriger carte.md:471 (revue r2 de L1070, 04-12)", status: done }
+    finished: 2026-12-05
   - id: L1071
     title: "cadence deliver --sha <s> : quand la CI n'a construit que la tête du push et que les commits au-dessus de <s> ne touchent que le plan, proposer (ou prendre) la tête au lieu d'échouer (vécu 04-12 18 h 55 maritime UXW-5n : 299059c refusé « AUCUN run CI », relivré à 17a565e). Mesure : 0 livraison en échec pour un sha sans run CI couvert par une tête aux seuls commits de plan"
     status: todo

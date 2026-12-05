@@ -5,7 +5,7 @@
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { planLoader } from '../plan/plan-config.js';
-import { readPorteConfig } from '../porte/porte-config.js';
+import { PorteRefusee, porteRefuseeTexte, readPorteConfig } from '../porte/porte-config.js';
 import { gitRoot } from '../git.js';
 import type { Day } from '../dates.js';
 import { leadTourEntries, TITLE_MAX, truncate, type TourEntry } from './lead.js';
@@ -73,11 +73,15 @@ function repoHeldReason(dir: string, env: NodeJS.ProcessEnv, home = cadenceHome(
   return null;
 }
 
-/** Le réglage de tirage du projet (`porte.continue`) ; cadence.yaml illisible ou absent : aucun. */
+/**
+ * Le réglage de tirage du projet (`porte.continue`) ; cadence.yaml illisible ou absent : aucun. Une porte refusée pour son ancien nom `orchestrate:`
+ * (`PorteRefusee`) lève : le projet est sauté avec la raison (son run serait refusé, sans porte).
+ */
 function drawSetting(dir: string) {
   try {
     return readPorteConfig(join(gitRoot(dir) ?? dir, 'cadence.yaml')).continue;
-  } catch {
+  } catch (e) {
+    if (e instanceof PorteRefusee) throw e;
     return undefined;
   }
 }
@@ -208,7 +212,8 @@ function openRepos(entries: TourEntry[], env: NodeJS.ProcessEnv, home: string): 
         head: new Map((row.head ?? []).map((h) => [h.id, h.why])), setting: drawSetting(dir),
       });
     } catch (err) {
-      skipped.push({ project: row.project, reason: `plan illisible : ${(err as Error).message.split('\n')[0]}` });
+      if (err instanceof PorteRefusee) skipped.push({ project: row.project, reason: porteRefuseeTexte(err.refus) });
+      else skipped.push({ project: row.project, reason: `plan illisible : ${(err as Error).message.split('\n')[0]}` });
     }
   }
   return { open, skipped };

@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { isAbsolute, join, posix } from 'node:path';
 import { parse } from 'yaml';
-import { readPorteConfig } from './porte-config.js';
+import { PorteRefusee, porteRefuseeTexte, readPorteConfig } from './porte-config.js';
 import { isObject } from '../config/yaml-keys.js';
 import type { GateTest } from './gate-parts.js';
 
@@ -10,6 +10,8 @@ export interface CiGap {
   command: string;
   /** Le fichier de workflow où elle est lue, sous `.github/workflows/`. */
   workflow: string;
+  /** La porte n'est pas lue (ancien nom `orchestrate:`, `PorteRefusee`) : la parité n'est pas vérifiée, voici pourquoi ; `command` et `workflow` vides. */
+  refus?: string;
 }
 
 const WORKFLOWS = '.github/workflows';
@@ -233,33 +235,47 @@ function gateKeys(repo: string, test: GateTest | undefined, build: string | unde
   return new Set([...parts, { dir: '.', run: build }].flatMap((p) => (p.run ? leaves(repo, p.dir, p.run).map(key) : [])));
 }
 
+/** La porte lue (`test`, `build`) ; `refus` : la raison d'une porte refusée (`PorteRefusee`), vide pour un cadence.yaml illisible (il a sa propre erreur). */
+function gateOf(repo: string): { test?: GateTest; build?: string } | { refus: string } {
+  try {
+    const { test, build } = readPorteConfig(join(repo, 'cadence.yaml'));
+    return { test, build };
+  } catch (e) {
+    return { refus: e instanceof PorteRefusee ? e.refus : '' };
+  }
+}
+
+/** L'écart d'une porte refusée : un seul, quand le dépôt a des workflows à comparer ; aucun pour un cadence.yaml illisible (`refus` vide). */
+const refusGap = (dir: string, refus: string): CiGap[] => (refus && existsSync(dir) ? [{ command: '', workflow: '', refus }] : []);
+
+/** Les fichiers YAML de `.github/workflows/`, triés ; aucun sans le dossier, ou quand ce n'est pas un dossier. */
+function workflowFiles(dir: string): string[] {
+  if (!existsSync(dir)) return [];
+  try {
+    return readdirSync(dir).filter((f) => /\.ya?ml$/.test(f)).sort();
+  } catch {
+    return []; // .github/workflows n'est pas un dossier
+  }
+}
+
 /**
  * Les commandes de test des workflows CI du dépôt que la porte ne joue pas, dans l'ordre des fichiers, chacune une fois ; vide sans workflows,
- * sans `porte.test` ni `porte.build` (rien à comparer : `noTestGate` le dit déjà) ou avec un cadence.yaml illisible (il a sa propre erreur). Une commande est
+ * sans `porte.test` ni `porte.build` (rien à comparer : `noTestGate` le dit déjà) ou avec un cadence.yaml illisible (il a sa propre erreur) ; avec des workflows
+ * et une porte refusée pour son ancien nom `orchestrate:`, un seul écart `{ refus }` : la parité n'est pas vérifiée. Une commande est
  * une commande de test (lanceur reconnu, `npm test` et `npm run <script>` dépliés par le package.json de son dossier) ; deux commandes sont la même si elles ne
  * diffèrent que par les variables d'environnement, `npx`, les redirections (`2>&1`, `> out.log`) et les options (`--coverage`) : un fichier nommé,
  * une configuration (`-c`, `--config`) ou un projet (`--project`, `--selectProjects`, `-p`) reste une autre commande.
  */
 export function ciParityGaps(repo: string): CiGap[] {
-  let test: GateTest | undefined;
-  let build: string | undefined;
-  try {
-    ({ test, build } = readPorteConfig(join(repo, 'cadence.yaml')));
-  } catch {
-    return [];
-  }
+  const porte = gateOf(repo);
   const dir = join(repo, WORKFLOWS);
-  if ((!test && !build) || !existsSync(dir)) return [];
+  if ('refus' in porte) return refusGap(dir, porte.refus);
+  const { test, build } = porte;
+  if (!test && !build) return [];
   const played = gateKeys(repo, test, build);
   const seen = new Set<string>();
   const gaps: CiGap[] = [];
-  let files: string[];
-  try {
-    files = readdirSync(dir);
-  } catch {
-    return []; // .github/workflows n'est pas un dossier
-  }
-  for (const workflow of files.filter((f) => /\.ya?ml$/.test(f)).sort()) {
+  for (const workflow of workflowFiles(dir)) {
     for (const { run, dir: cwd } of workflowRuns(join(dir, workflow))) {
       for (const command of leaves(repo, cwd, run)) {
         if (!isTest(command) || played.has(key(command)) || seen.has(key(command))) continue;
@@ -273,6 +289,7 @@ export function ciParityGaps(repo: string): CiGap[] {
 
 /** La phrase du signalement, sans le nom du projet. */
 export function ciParityText(g: CiGap): string {
+  if (g.refus) return `parité porte ↔ CI non vérifiée : ${porteRefuseeTexte(g.refus)}`;
   return `parité porte ↔ CI : la CI (${g.workflow}) joue « ${g.command} », que porte.test et porte.build ne jouent pas — une porte verte ne dit rien de ce test, il ne rougira qu'à la CI`;
 }
 

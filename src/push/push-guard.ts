@@ -40,6 +40,20 @@ function planVerdict(root: string, sha: string, planFile: string, side?: PlanSid
 }
 
 /**
+ * Les sha locaux des branches (`refs/heads/`) que pousse l'entrée standard du hook pre-push, dans l'ordre : une suppression, un sha illisible et une réf
+ * hors `refs/heads/` (un tag) n'en sont pas.
+ */
+export function pushedBranchShas(input: string): string[] {
+  const shas: string[] = [];
+  for (const entry of input.split('\n')) {
+    const [ref, local, remoteRef] = entry.trim().split(/\s+/);
+    if (!ref || !local || ZERO.test(local) || !/^[0-9a-f]{7,64}$/.test(local)) continue;
+    if ((remoteRef || ref).startsWith('refs/heads/')) shas.push(local);
+  }
+  return shas;
+}
+
+/**
  * Le refus d'un push dont le sha de tête n'a pas de verdict vert de `cadence verify --gate` : pour chaque ligne de
  * l'entrée standard du hook pre-push, le sha local d'une branche (`refs/heads/`) doit avoir son dernier verdict à 0
  * dans l'état partagé du dépôt. Absent ou rouge, le refus nomme le sha, dit lequel des deux et donne la commande qui
@@ -51,10 +65,7 @@ function planVerdict(root: string, sha: string, planFile: string, side?: PlanSid
  */
 export function gateRefusal(root: string, gate: boolean, input: string, planFile: string, side?: PlanSideRefs): string | null {
   if (!gate) return null;
-  for (const entry of input.split('\n')) {
-    const [ref, local, remoteRef] = entry.trim().split(/\s+/);
-    if (!ref || !local || ZERO.test(local) || !/^[0-9a-f]{7,64}$/.test(local)) continue;
-    if (!(remoteRef || ref).startsWith('refs/heads/')) continue;
+  for (const local of pushedBranchShas(input)) {
     const verdict = planVerdict(root, local, planFile, side);
     if (verdict?.code === 0) continue;
     const short = local.slice(0, 7);

@@ -8,8 +8,8 @@ import { RafError } from '../plan/plan.js';
 
 /**
  * Clé `porte:` de cadence.yaml : ce que lisent la porte (`cadence verify --gate`, `cadence run`),
- * l'acceptation (`spec green`, `spec reseal`), le pre-push et le tirage de `cadence suivant`. Son nom d'avant 3.0.0 se lit encore,
- * avec un avertissement, jusqu'à `cadence migrate` qui la renomme. Les clés qu'elle ne lit plus sont inconnues : avertissement, jamais refus.
+ * l'acceptation (`spec green`, `spec reseal`), le pre-push et le tirage de `cadence suivant`. Son nom d'avant 3.0.0, `orchestrate:`, n'est plus
+ * lu depuis 3.1.0 : refusé (`PorteRefusee`), `cadence migrate` la renomme. Les clés qu'elle ne lit plus sont inconnues : avertissement, jamais refus.
  */
 export interface PorteConfig {
   /** Commande qui note le verdict de la revue de code d'un plan en lecture seule ; `{lot}` et `{verdict}` y sont remplacés (lue par le pre-push). */
@@ -91,6 +91,19 @@ export interface PorteConfig {
 }
 
 /**
+ * Le refus de l'ancien nom `orchestrate:` (seul ou à côté de `porte:`) : la porte n'est pas lue. Distinct d'un cadence.yaml mal formé, que certains
+ * lecteurs taisent (il a sa propre erreur) : ce refus-là, chaque lecteur le dit (`refus` : la raison, qui nomme `cadence migrate` ou la fusion à la main).
+ */
+export class PorteRefusee extends RafError {
+  constructor(file: string, readonly refus: string) {
+    super(`${file} : ${refus}`);
+  }
+}
+
+/** La ligne d'un lecteur qui ne juge pas sans porte : « porte refusée, cadence.yaml : <raison> ». */
+export const porteRefuseeTexte = (refus: string): string => `porte refusée, cadence.yaml : ${refus}`;
+
+/**
  * La clé `porte:` d'un cadence.yaml lu. Son ancien nom `orchestrate:` (seul ou à côté de `porte:`) est refusé, avec `cadence migrate` à lancer ;
  * scripts/cle-porte.mjs fait le même choix pour cadence run. `ancienNom` : `cadence migrate` lit la porte d'avant sa réécriture sous `orchestrate:`.
  */
@@ -98,7 +111,7 @@ function porteKey(file: string, ancienNom = false): unknown {
   const ancienne = readYamlKey(file, 'orchestrate');
   const { valeur, refus } = clePorte({ porte: readYamlKey(file, 'porte'), orchestrate: ancienne });
   if (ancienNom && refus === REFUS_ANCIENNE_CLE) return ancienne;
-  if (refus) throw new RafError(`${file} : ${refus}`); // jamais une porte jouée sans le test ni le build qu'orchestrate: portait
+  if (refus) throw new PorteRefusee(file, refus); // jamais une porte jouée sans le test ni le build qu'orchestrate: portait
   return valeur;
 }
 

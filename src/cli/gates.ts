@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { readHookConfig } from '../hook/hook-config.js';
-import { readPorteConfig } from '../porte/porte-config.js';
+import { PorteRefusee, readPorteConfig } from '../porte/porte-config.js';
 import { repoShas, resolveLotRepos } from '../repo/repos.js';
 import { exemptPlanOnly, isPlanOnly, lotRunWork, lotWork, ownFiles } from '../plan/audit.js';
 import { type Day } from '../dates.js';
@@ -11,7 +11,7 @@ import { printUncommittedPlan } from '../plan/plan-uncommitted.js';
 import { isFixCommit, docsOkReason, staleDocCitations, touchesSource } from '../docsync/doc-follow.js';
 import { matchesHead, readCommits, stage, stagedFiles, syncIndexWithHead } from '../git.js';
 import { installHook, pendingCommitMessage, REFUSED } from '../hook/hook.js';
-import { gateRefusal, UNGATED_ENV } from '../push/push-guard.js';
+import { gateRefusal, pushedBranchShas, UNGATED_ENV } from '../push/push-guard.js';
 import { reviewRefusal, UNREVIEWED_ENV, type ReviewGuard } from '../push/push-review.js';
 import type { PlanSideRefs } from '../plan/plan-side.js';
 import { citedRefs } from '../plan/link.js';
@@ -188,7 +188,9 @@ function postCommit(load: (() => Plan) | null, newsDir: string, root: string, to
 
 /**
  * `raf hook pre-push` : quand le projet déclare une porte, refuse (code 3) un push dont le sha de tête n'a pas de verdict vert de `cadence verify --gate`
- * (`CADENCE_PUSH_UNGATED=1` passe outre, et le dit) ; un commit qui ne change que le plan reprend le verdict de son parent. Une config illisible laisse passer.
+ * (`CADENCE_PUSH_UNGATED=1` passe outre, et le dit) ; un commit qui ne change que le plan reprend le verdict de son parent. Une porte refusée pour son
+ * ancien nom `orchestrate:` (`PorteRefusee`) refuse le push d'une branche, verdict ou non, en nommant `cadence migrate` (même variable pour passer outre) ;
+ * une autre config illisible laisse passer.
  * Puis refuse un push qui emporte un commit de lot sans verdict de revue postérieur (`reviewRefusal`, `CADENCE_PUSH_UNREVIEWED=1` passe outre) ; une panne
  * de cette garde laisse passer le push, en le disant.
  */
@@ -209,15 +211,19 @@ function prePush(io: Io, { root, remoteName, configPath, planFile, review }: Pre
   } catch {
     return 0;
   }
-  // La porte du projet : une config illisible ne gêne pas un push.
+  // La porte du projet : une config illisible ne gêne pas un push ; l'ancienne clé orchestrate: refusée, si (jamais un push sans porte, en silence).
   let config: ReturnType<typeof readPorteConfig> | null = null;
+  let refusee: string | null = null;
   try {
     config = readPorteConfig(configPath);
-  } catch {
-    // Config illisible : ni porte ni clé de verdict.
+  } catch (e) {
+    if (e instanceof PorteRefusee) refusee = e.message; // sinon, config illisible : ni porte ni clé de verdict
   }
   const side = gateSide(config, { planFile, config: relative(root, configPath) });
-  const gated = overridable(io, gateRefusal(root, Boolean(config?.test || config?.build), input, planFile, side), UNGATED_ENV);
+  const refusal = refusee
+    ? (pushedBranchShas(input).length ? `push refusé — ${refusee} ; ${UNGATED_ENV}=1 git push … pour passer outre` : null)
+    : gateRefusal(root, Boolean(config?.test || config?.build), input, planFile, side);
+  const gated = overridable(io, refusal, UNGATED_ENV);
   if (gated) return gated;
   if (!review.load) return 0;
   let unreviewed: string | null = null;

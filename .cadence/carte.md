@@ -494,3 +494,10 @@
 - Remplaçants : `raf did` → `last:` à la main + `raf note` (le post-commit, src/cli/gates.ts, le propose) ; `raf quickwins` → section « Gains rapides » de `session start` (titre sans « (raf quickwins) ») et `raf now`. Les alias docs-ok/docs_ok/docsOk et express/light/small n'existaient pas dans le code : seule docs/stabilite.md change.
 - Gardé (le compte pro s'en sert) : raf public/title/uses/visible, lead hold/release, `~/.cadence/orchestrate` non renommé (pas de CADENCE_HOME à poser).
 - Tests : test/retraits-3-1-0-l1040.test.ts ; 83 fichiers de test passés de `orchestrate:` à `porte:` (fixtures) ; L855 (retrait-vagues-l855, config-set-porte-l855-r1, v2 run-deux-cles-l855) réécrits pour le refus ; golden réenregistré (15 cas). `changelog.d/**` ajouté à migrate.keep (un fragment cite l'ancien chemin, comme CHANGELOG.md).
+
+## Retraits de la 3.1.0 : le refus d'orchestrate: dit partout (L1040/t1, revue r1)
+
+- Code : le refus de l'ancienne clé lève `PorteRefusee` (src/porte/porte-config.ts, champ `refus`), distinct d'une config mal formée ; `porteRefuseeTexte(refus)` = « porte refusée, cadence.yaml : <raison> ».
+- Pre-push (src/cli/gates.ts) : porte refusée → push d'une branche refusé, verdict vert ou non (code 3, `push refusé — <fichier> : <raison>`, `CADENCE_PUSH_UNGATED=1` passe outre et le dit) ; tag et suppression passent (`pushedBranchShas`, src/push/push-guard.ts). Une autre porte illisible laisse toujours passer.
+- Écrans : `lead tour` imprime « <projet> · porte refusée, cadence.yaml : … » (noTestGate, champ `refus`) et, avec des workflows, « parité porte ↔ CI non vérifiée : … » (CiGap à `refus`, command/workflow vides) ; `cadence suivant` saute le projet avec cette raison.
+- Fumée de release scripts/fumee/run-leger.sh écrit `porte:`. Aide de raf archive : la garde « docs/plan/raf.yaml » disparue est retirée (golden lecture--aide). Test : test/retraits-3-1-0-l1040-t1.test.ts.

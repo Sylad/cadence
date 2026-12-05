@@ -16,7 +16,7 @@ FAUX
 chmod +x faux-bin/claude
 cd projet
 git init -q -b main
-printf 'orchestrate:\n  test: test -f fait.txt\n' > cadence.yaml
+printf 'porte:\n  test: test -f fait.txt\n' > cadence.yaml
 git add cadence.yaml
 git -c user.email=fumee@cadence -c user.name=fumee commit -qm "chore: initial"
 PATH="$ici/faux-bin:$PATH" cadence run "Crée fait.txt" > ../run.log 2>&1 || { cat ../run.log; exit 1; }

@@ -69,7 +69,7 @@ function controler(o) {
 }
 
 /**
- * `run` : la valeur de la clé `run:` de cadence.yaml ; `orchestrate` : celle d'`orchestrate:` (la commande se dérive de `porte.test`). Rend null sans
+ * `run` : la valeur de la clé `run:` de cadence.yaml ; `orchestrate` : celle de `porte:` (la commande se dérive de `porte.test`). Rend null sans
  * `run.fastGate` (ou `false`), sinon `{ command, dir, full }` ; une forme refusée lève une Error dont le message commence par `fichier : `.
  */
 export function lirePorteRapide(run, orchestrate, fichier) {

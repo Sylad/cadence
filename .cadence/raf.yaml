@@ -6342,7 +6342,7 @@ lots:
     estimate: 0.5
     created: 2026-12-04
     started: 2026-12-04
-    review: { date: 2026-12-04, verdict: "non conforme (r2, 04-12) : la base gelée au 1er passage reste non suivie dans le worktree d'un run (aucun commit, préfixe absent de A_RELIRE) → porte-run sans verdict, rebase en échec si la base arrive sur main, fichier commité hors porte gelé sans bruit ; carte.md:471 contredit 474. Rapport tmp/lead/cad-L1070-r2-claude.md", commit: c276bec3ca8d516f8d3aed8a1109854ce13a1594 }
+    review: { date: 2026-12-05, verdict: "conforme r3 : 4 défauts de r2 corrigés et testés ; budget R29 +7 justifié (EtatGel réductible de 2 lignes) ; mineur : base non suivie si un hook refuse le commit de gel et que la base arrive sur la cible (gel-du-run.mjs:51-55, run.ts:289) ; rapport tmp/lead/cad-L1070-r3-claude.md", commit: 8e83e5bce85ace870b57d3f46bf7ec1e61ec8050 }
     tasks:
       - { id: t1, title: "Formatage : la base gelée au 1er passage reste non suivie en run — la commiter ou l'écrire hors de l'arbre ; remonter « à versionner » (A_RELIRE) ; corriger carte.md:471 (revue r2 de L1070, 04-12)", status: done }
   - id: L1071
@@ -6369,6 +6369,12 @@ lots:
     title: "Minuteur du banc : l'unité installée (/etc/systemd/system/cadence-banc.service) peut diverger de v2/systeme/ sans que rien ne le dise — vécu 05-12 : L975 avait remplacé « bench complet » par « bench cible » dans le dépôt, mais l'unité installée (sudo) jouait encore le banc complet, lancé seul à 10 h sur une version sur le point de changer. « bench statut » (hook de démarrage, tour du lead) compare l'unité installée à celle du dépôt et donne la commande d'installation. Mesure : aucun écart non signalé entre unité installée et dépôt"
     status: todo
     estimate: 1
+    created: 2026-12-05
+  - id: L1076
+    title: "Gel de formatage en run : si un hook refuse le commit de gel et que la base arrive sur la cible pendant la porte, la base non suivie casse encore le rebase (gel-du-run.mjs:51-55, run.ts:289 ; revue r3 de L1070, 05-12). Mesure : test qui simule le refus du hook puis le rebase, vert"
+    status: todo
+    estimate: 1
+    after: [ L1070 ]
     created: 2026-12-05
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }

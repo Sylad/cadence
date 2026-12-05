@@ -225,6 +225,19 @@ describe('L1077 : voisin de son propre clone absent à la fin du bras : à véri
     expect(f.certaines).toEqual(expect.arrayContaining([`${banc}/c1.lien`, `${banc}/c1.lien/src/x.ts`]));
     expect(f.a_verifier).toEqual([]);
   });
+  // Revue L1077 r2 : avec -t DIR (-tDIR, --target-directory DIR, --target-directory=DIR), seul DIR est écrit ; le dernier nom est une source, donc lu.
+  it('cp, mv ou install -t DIR : le dernier nom est une source lue, il reste certain (vécu de revue r2)', () => {
+    const f = ver('cd ../.. && ln -s c2 l && mv l ../c1.l && cp -t /var/tmp ../c1.l/src/x.ts && mv -t /var/tmp ../c1.l'); // /var/tmp : le banc du test vit sous /tmp
+    expect(f.certaines).toEqual(expect.arrayContaining([`${banc}/c1.l`, `${banc}/c1.l/src/x.ts`]));
+    expect(f.a_verifier).toEqual([]);
+    for (const cmd of ['install -t /var/tmp ../../../c1.i', 'install -m 644 -t /var/tmp a ../../../c1.i', 'cp -t/var/tmp ../../../c1.i', 'cp -vt /var/tmp ../../../c1.i',
+      'mv --target-directory /var/tmp ../../../c1.i', 'cp --target-directory=/var/tmp a ../../../c1.i'])
+      expect(ver(cmd), cmd).toEqual({ certaines: [`${banc}/c1.i`], a_verifier: [] });
+  });
+  it('un voisin absent donné en DIR à -t ou --target-directory : écrit seulement, à vérifier', () => {
+    for (const cmd of ['cp -t ../../../c1.d a b', 'install -t ../../../c1.d a', 'mv --target-directory ../../../c1.d a', 'cp --target-directory=../../../c1.d a'])
+      expect(ver(cmd), cmd).toEqual({ certaines: [], a_verifier: [`${banc}/c1.d`] });
+  });
   it('un voisin absent lu, listé ou effacé, ou écrit puis lu dans le même appel : certain', () => {
     expect(ver('cat ../../../c1.notes').certaines).toEqual([`${banc}/c1.notes`]);
     expect(ver('ls ../../../c1.sortie').certaines).toEqual([`${banc}/c1.sortie`]);

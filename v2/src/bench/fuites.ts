@@ -65,8 +65,16 @@ function motsEtRedirections(seg: string): { mots: string[]; cibles: string[] } {
   return { mots: mots.filter((x, k) => k > 0 || !/^\w+=/.test(x)), cibles: cibles.filter(Boolean) };
 }
 
+/** Revue L1077 r2 : dossier donné à cp, mv ou install par `-t DIR`, `-tDIR`, `--target-directory DIR` ou `--target-directory=DIR` (forme longue abrégée
+ * comprise) : lui seul est écrit, tous les noms sont des sources lues (`mv -t /tmp ../c1.l` lit ../c1.l). */
+function dossierCible(args: string[]): string | undefined {
+  const option = /^-(?:-t[\w-]*(?:=(.*))?|[^-t]*t(.*))$/, i = args.findIndex((a) => option.test(a)), m = option.exec(args[i] ?? '');
+  return m ? (m[1] ?? m[2]) || args[i + 1] : undefined;
+}
+
 /** Revue L1077 r1 : chemins qu'ÉCRIT une commande Bash, résolus depuis `dir` et ses `cd` : redirection > ou >>, noms donnés à tee, dernier nom de cp, mv
- * ou install. Jamais la cible d'un ln (`ln -s c2 ../../../c1.lien && cat ../../../c1.lien/src/x.ts` lit l'autre clone), ni un chemin lu ou listé. */
+ * ou install, ou leur dossier `-t` (`dossierCible`). Jamais la cible d'un ln (`ln -s c2 ../../../c1.lien && cat ../../../c1.lien/src/x.ts` lit l'autre
+ * clone), ni un chemin lu ou listé. */
 function destinations(cmd: string, dir: string, home: string): string[] {
   const ecrits: string[] = [];
   const abs = (t: string) => { const v = t.replace(/^['"]|['"]$/g, ''); return /^(~|\$HOME)(\/|$)/.test(v) ? resolve(home, v.replace(/^(~|\$HOME)\/?/, '')) : resolve(dir, v); };
@@ -76,7 +84,10 @@ function destinations(cmd: string, dir: string, home: string): string[] {
     ecrits.push(...cibles.map(abs));
     if (c === 'cd' && noms[0]) dir = abs(noms[0]);
     else if (c === 'tee') ecrits.push(...noms.map(abs));
-    else if (/^(cp|mv|install)$/.test(c) && noms.length > 1) ecrits.push(abs(noms[noms.length - 1]));
+    else if (/^(cp|mv|install)$/.test(c)) {
+      const t = dossierCible(args) ?? (noms.length > 1 ? noms[noms.length - 1] : undefined);
+      if (t) ecrits.push(abs(t));
+    }
   }
   return ecrits;
 }

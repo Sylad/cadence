@@ -215,9 +215,11 @@ describe('budget de lignes de v2/src (cause C4 de l\'échec du 07-11, R29)', () 
   // listé ou créé par ln (`ln -s c2 ../c1.lien && cat ../c1.lien/x`) reste certain, sans ligne tassée.
   // L1074 : bench 2830 (+57), mesure 3734 : chaque session du banc porte CADENCE_BANC=1 (un hook de notification de l'utilisateur se tait) et un passage
   // nomme les hooks de notification qui ne la testent pas (notifications.ts, +47) ; environnementNeutre sur plusieurs lignes, sans ligne tassée.
-  it('les totaux sont ceux de R29 : noyau 3098, mesure 3734 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987, L992, L995, L983, L1014, revue L1014, L1038, L1067, L1077, revue L1077, L1074)', () => {
+  // Revue L1077 r2 : bench 2841 (+11), mesure 3745 : avec -t DIR (ou --target-directory), cp, mv et install n'écrivent que DIR ; le dernier nom est une source
+  // lue, il reste certain (dossierCible, fuites.ts), sans ligne tassée.
+  it('les totaux sont ceux de R29 : noyau 3098, mesure 3745 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987, L992, L995, L983, L1014, revue L1014, L1038, L1067, L1077, revue L1077, L1074, revue L1077 r2)', () => {
     expect(Object.keys(budget).sort()).toEqual(['mesure', 'noyau']);
-    expect([budget.noyau.total, budget.mesure.total]).toEqual([3098, 3734]);
+    expect([budget.noyau.total, budget.mesure.total]).toEqual([3098, 3745]);
   });
   for (const [nom, g] of Object.entries(budget)) {
     it(`groupe ${nom} : la somme des budgets ne dépasse pas ${g.total}`, () =>

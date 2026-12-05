@@ -4050,9 +4050,10 @@ lots:
       - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L875 (même idée (état ou maquette avant le code) ; D-29 reste ouverte, servie par L875), titre recopié en note de L875" }
   - id: L789
     title: "verify --gate en copie jetable : les fichiers ignorés dont dépendent les tests (ex. .termes-prives d'expertise-gis) ne sont pas copiés — 2 tests rouges dans la copie, verts dans l'arbre principal (vécu 19-11) ; les relier comme les dépendances, ou une clé de config qui les nomme"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-11-19
+    started: 2026-12-05
   - id: L790
     title: "onWrite.files : une sortie déclarée par un commit de plan seul fait hériter verdict et dispense de revue ; la revue lit encore onWrite dans l'arbre courant via ownFiles, contre docs/deliver.md (N1, N2 de la revue r2 de L784) — refuser un fichier de code ou de docs comme sortie de plan"
     status: dropped

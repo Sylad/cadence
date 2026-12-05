@@ -4054,6 +4054,7 @@ lots:
     estimate: 1
     created: 2026-11-19
     started: 2026-12-05
+    review: { date: 2026-12-05, verdict: "non conforme (r1) : 2 majeurs — worktreeFiles suit un lien qui sort du dépôt (worktree.ts:91, contenu hors dépôt copié dans la copie jetable) ; écriture hors de la copie à travers un lien suivi (worktree.ts:98-99, fichier laissé dans /tmp) ; 1 majeur de test — ligne ⚠ de la porte déportée (verify-gate-remote.ts:41) sans test ; 2 mineurs — lien absolu vers le dépôt gardé dans un dossier copié (worktree.ts:100), glob pris pour un chemin littéral (refuser ou documenter)", commit: 260bab5bf3fa2729c6b45fe43c17e43b2104346f }
   - id: L790
     title: "onWrite.files : une sortie déclarée par un commit de plan seul fait hériter verdict et dispense de revue ; la revue lit encore onWrite dans l'arbre courant via ownFiles, contre docs/deliver.md (N1, N2 de la revue r2 de L784) — refuser un fichier de code ou de docs comme sortie de plan"
     status: dropped

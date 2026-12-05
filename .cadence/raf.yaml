@@ -6380,6 +6380,7 @@ lots:
     estimate: 1
     created: 2026-12-05
     started: 2026-12-05
+    review: { date: 2026-12-05, verdict: "non conforme (r1, 3bb5719f) : 1 majeur — la ligne ⚠ des hooks de notification n'est testée à aucun de ses deux points d'appel (v2/src/bench/cli.ts:285-286 sous if (o.depot), v2/src/sequence/cli.ts:67) ; 1 mineur — notifications.ts:22 signale à tort un hook écrit \"$HOME\"/chemin (découpage sur les guillemets), forme exacte des hooks de l'utilisateur", commit: 3bb5719f0c973f230e7b85c25310510a332f2f23 }
   - id: L1075
     title: "Minuteur du banc : l'unité installée (/etc/systemd/system/cadence-banc.service) peut diverger de v2/systeme/ sans que rien ne le dise — vécu 05-12 : L975 avait remplacé « bench complet » par « bench cible » dans le dépôt, mais l'unité installée (sudo) jouait encore le banc complet, lancé seul à 10 h sur une version sur le point de changer. « bench statut » (hook de démarrage, tour du lead) compare l'unité installée à celle du dépôt et donne la commande d'installation. Mesure : aucun écart non signalé entre unité installée et dépôt"
     status: todo

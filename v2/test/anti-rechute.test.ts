@@ -146,7 +146,7 @@ const FLAGS_CLI: Record<string, string[]> = {
 const prefixe = (k: string) => (k.startsWith('src/bench/') || k === 'src/sequence/cli.ts' || k === 'src/cli.ts' ? 'bench' : 'cadence2'); // l'aide de cli.ts et le banc séquence décrivent les options de « bench »
 // Budgets de R29 : relever un total ou un module (même sous le total) est une violation ; le baisser est permis.
 const BUDGET_R29: Record<string, { total: number; modules: Record<string, number> }> = {
-  noyau: { total: 3091, modules: { plan: 350, accueil: 161, run: 1716, porte: 250, deliver: 8, hooks: 518, session: 83 } }, // R32 : hooks, mécanisme du bras candidat ; issue #57 : run 455, run.ts détassé, messages gardés à toute fin ; L722 : run 466 (+11), le départ nomme les fichiers non commités de l'arbre principal (pas de ligne tassée)
+  noyau: { total: 3098, modules: { plan: 350, accueil: 161, run: 1716, porte: 250, deliver: 8, hooks: 518, session: 83 } }, // R32 : hooks, mécanisme du bras candidat ; issue #57 : run 455, run.ts détassé, messages gardés à toute fin ; L722 : run 466 (+11), le départ nomme les fichiers non commités de l'arbre principal (pas de ligne tassée)
   // L723 : run 520, rebase seul quand la cible avance pendant la porte (conflit rendu à la session, porte rejouée, arbre principal sale nommé), sans ligne tassée
   // L723 (revue, M1) : run 539, un conflit de rebase résolu est ajouté à l'état (conflits, détail de fin) et au journal sans remplacer le rapport du travail, sans ligne tassée
   // L722 (revue r1) : run 532 (-7), la lecture des fichiers non commités vient de scripts/arbre-non-commite.mjs, partagée avec src (copie retirée de run.ts)
@@ -297,6 +297,8 @@ const BUDGET_R29: Record<string, { total: number; modules: Record<string, number
   // cadence run ne tire plus le banc (v2/test/run-sans-banc-l1038.test.ts), sans ligne tassée.
   // L1067 : hooks 518 (+3), noyau 3091 (+5) : une pièce dossier restée dans CADENCE_PIECES est jugée fichier par fichier par le hook, et un document dossier
   // de references.run développé au lancement (aiguillage.ts, +2) ; la règle vit dans scripts/pieces-run.mjs, sans ligne tassée.
+  // L1070/t1 : noyau 3098 (+7), run inchangé (1716) : la base de formatage gelée au premier passage commitée par le run avant sa porte (porte-run.ts +6,
+  // regenerer.ts +1) ; le geste vit dans scripts/gel-du-run.mjs, sans ligne tassée.
 };
 function reglesBudget(f: Fichiers): string[] {
   const b = JSON.parse(f['budget.json']) as Record<string, { total: number; modules: Record<string, number> }>;
@@ -394,7 +396,7 @@ const mutations: [string, string, string, (t: string) => string][] = [
   ['C3', 'trois portes', 'src/bench/banc.ts', ajout('porte(1);\ngate(2);\nverifyAll(3);')],
   ['C3', 'budget porte 400', 'budget.json', remplace('"porte": 250', '"porte": 400')],
   ['C4', 'total mesure relevé', 'budget.json', remplace('"total": 3614', '"total": 3621')],
-  ['C4', 'total noyau relevé', 'budget.json', remplace('"total": 3091', '"total": 3500')],
+  ['C4', 'total noyau relevé', 'budget.json', remplace('"total": 3098', '"total": 3500')],
   ['C4', 'budget sequence relevé', 'budget.json', remplace('"sequence": 904', '"sequence": 911')],
   ['C4', 'budget plan relevé sous le total', 'budget.json', remplace('"plan": 350', '"plan": 1000')],
   ['C4', 'budget hooks relevé (R32)', 'budget.json', remplace('"hooks": 518', '"hooks": 519')],

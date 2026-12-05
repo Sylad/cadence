@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { dirname, isAbsolute, join, posix, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AUCUN_FORMATEUR, avecFormateurs, DIRECTIVES_FORMAT, estFormateur, LECTEURS_FORMAT } from './formatage.mjs';
-import { ecrireGels, gelerAuPremierPassage } from './formatage-gel.mjs';
+import { ecrireGels, gelerAuPremierPassage, LIGNE_GEL } from './formatage-gel.mjs';
 import { configChangee, differences, fichiersDifferents, lireSiPresent, planNatif } from './lot-de-config.mjs';
 import { comparer, comparerMigration, creerLien, ligne, lireEslint, lireRef, neufsAuDessus, remontees, retardSurBranche, serialiser } from './qualite.mjs';
 
@@ -470,9 +470,9 @@ export function etapeAnalyse(valeur, cible) {
   try { return { commandes: lireAnalyse(valeur, 'cadence.yaml').length ? [commandePorte(cible)] : [] }; } catch (e) { return { commandes: [], refus: e.message }; }
 }
 
-// Ce que l'analyse dit d'une porte VERTE et qui se relit : une base née dans le lot, une config changée par déclaration. La porte de cadence run reprend ces
-// lignes au journal et au détail de l'état integre, pas seulement la sortie d'une porte rouge.
-const A_RELIRE = ['analyse : ligne de base neuve : ', 'analyse : config changée : '];
+// Ce que l'analyse dit d'une porte VERTE et qui se relit : une base née dans le lot, une config changée par déclaration, la base du formatage gelée au
+// premier passage (L1070/t1). La porte de cadence run reprend ces lignes au journal et au détail de l'état integre, pas seulement la sortie d'une porte rouge.
+const A_RELIRE = ['analyse : ligne de base neuve : ', 'analyse : config changée : ', LIGNE_GEL];
 /** Les lignes à relire de la sortie d'une commande de porte (vide pour toute autre commande que l'analyse). */
 export const lignesARelire = (sortie) => sortie.split('\n').filter((l) => A_RELIRE.some((p) => l.startsWith(p)));
 

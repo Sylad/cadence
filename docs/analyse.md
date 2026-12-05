@@ -144,7 +144,15 @@ Detection reads the root of the repository, one formatter per technology (`scrip
   the baseline is frozen at today's measure. The gate writes the file and says so
   (« analyse : formatage : base gelée au premier passage : format-prettier (…) — N fichier(s) non formaté(s) à main,
   l'existant passe ; écrite, à versionner »); commit it, or the next lot measures its start again (the same verdict, twice
-  the formatter's time). A formatter the lot **adds** (no formatter at the start), or one declared under `analyse:`, is born
+  the formatter's time). **In a `cadence run` the run commits it for you**: before each gate it freezes the baseline at
+  the same measure of the start and commits it alone, in a commit of the lot
+  (`chore(<lot>): gèle la base de formatage au premier passage (cadence run <id>)`, trailer `Cadence-Run-Gel`), so the
+  gate judges a tree equal to its commit (its verdict is recorded), the target branch receives the baseline with the lot,
+  and the next lots are judged against it: a badly formatted file committed outside a gate is then named, not frozen.
+  The run removes that commit before a rebase and freezes again on the updated target, so a baseline that reached the
+  target meanwhile never conflicts. The line « base gelée au premier passage » goes to the run's log and to the detail
+  of its `integre` state (« … — à relire »), with the commit. A baseline the session left untracked is committed when it
+  equals the measure of the start; a different one is left to the gate, which refuses it. A formatter the lot **adds** (no formatter at the start), or one declared under `analyse:`, is born
   like any other tool ([Adopting a tool](#adopting-a-tool)): `cadence analyse --init --outil format-prettier`, then
   `Analyse-adoption: format-prettier`.
 - **Its identity is guarded** like a declared one: the formatter config files found at the root (`.prettierrc*`,
@@ -244,7 +252,8 @@ the command is part of the identity, so pointing it at another ruleset is refuse
 
 - **The gate of `cadence run`**: with an `analyse:` key, the gate plays `node <cadence>/scripts/analyse.mjs --contre <target>`
   after `porte.build` and before `porte.test`; a red analysis goes back to the same session like any red gate,
-  with the violations named. A project with only `analyse:` and no build or test still has a gate. `cadence verify --gate`
+  with the violations named. A project with only `analyse:` and no build or test still has a gate. Just before the gate
+  the run commits a formatting baseline frozen on the first pass ([Formatting](#formatting)). `cadence verify --gate`
   does not play it yet (nor did the waves, removed in 3.0.0).
 - **In the session of a `cadence run`** (L840): the session may run `cadence analyse` itself — without option, `--init`,
   `--contre <ref>`, `--outil <name>`, `--help` — so that an adoption lot no longer stops on a question; `--ecrire`, `--migrer`

@@ -54,6 +54,8 @@
     "scripts/formatage.d.mts",
     "scripts/formatage-gel.mjs",
     "scripts/formatage-gel.d.mts",
+    "scripts/gel-du-run.mjs",
+    "scripts/gel-du-run.d.mts",
     "scripts/lecture-cat.mjs",
     "scripts/lecture-cat.d.mts",
     "scripts/pieces-run.mjs",

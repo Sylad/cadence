@@ -206,9 +206,12 @@ describe('budget de lignes de v2/src (cause C4 de l\'échec du 07-11, R29)', () 
   // le banc. +22 lignes au total : en-tête de chaque fichier neuf, imports dédoublés (banc et séquence importent bench/ et session/), sans ligne tassée.
   // L1067 : hooks 518 (+3), noyau 3091 (+5) : une pièce dossier restée dans CADENCE_PIECES (run repris d'avant L1042) est jugée fichier par fichier par le hook,
   // et un document dossier de references.run développé au lancement (aiguillage.ts, +2), la règle dans scripts/pieces-run.mjs, sans ligne tassée.
-  it('les totaux sont ceux de R29 : noyau 3091, mesure 3614 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987, L992, L995, L983, L1014, revue L1014, L1038, L1067)', () => {
+  // L1070/t1 : noyau 3098 (+7), budget du module run inchangé (1716) : la base de formatage gelée au premier passage est commitée par le run avant sa porte
+  // (porte-run.ts +6 : l'appel du geste, ce qu'il lit de l'état, le ré-export pour run.ts ; regenerer.ts +1 : le trailer du commit de gel, retiré avant un
+  // rebase) ; le geste lui-même vit dans scripts/gel-du-run.mjs, sans ligne tassée.
+  it('les totaux sont ceux de R29 : noyau 3098, mesure 3614 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987, L992, L995, L983, L1014, revue L1014, L1038, L1067)', () => {
     expect(Object.keys(budget).sort()).toEqual(['mesure', 'noyau']);
-    expect([budget.noyau.total, budget.mesure.total]).toEqual([3091, 3614]);
+    expect([budget.noyau.total, budget.mesure.total]).toEqual([3098, 3614]);
   });
   for (const [nom, g] of Object.entries(budget)) {
     it(`groupe ${nom} : la somme des budgets ne dépasse pas ${g.total}`, () =>

@@ -23,7 +23,7 @@ import { fichiersNonCommites, nommerFichiers } from '../../../scripts/arbre-non-
 import { perimeDuRun, demarrerOuRefuser, refusReponse, type AvecPerimeAuLancement } from '../../../scripts/environnement-run.mjs'; // même lecture que src/verify/verify-gate.ts, au lancement aussi
 import { commandesDeRegeneration, regenerer, retirerRegenerations, TRAILER_REGENERATION } from './regenerer.js';
 import { avecRefusCadence, commandesNommees, interditsDuRun, leverPourCadence } from '../../../scripts/commandes-du-brief.mjs'; // commandes cadence permises
-import { jouerPorte, ligneTestsTouches, quelleSuite } from './porte-run.js'; // la porte jouée, son verdict et sa mesure
+import { jouerPorte, lignesGelCommite, ligneTestsTouches, quelleSuite, TRAILER_GEL } from './porte-run.js'; // la porte jouée, son verdict et sa mesure
 import { clePorte as cleLue, lireEtapes, REFUS_DEUX_CLES } from '../../../scripts/etapes-porte.mjs'; // mêmes étapes que verify --gate ; porte: ou orchestrate:
 import { etapeAnalyse } from '../../../scripts/analyse.mjs'; // l'étape analyse de la porte, cliquet par outil
 import { avecMesure, lignesRepli, lignesSensibles, plafondDuRun, plafondMemoireDuDepot, sessionPlafonnee, type Sensible, type Sonde } from './rejeu.js'; // rouges rejoués seuls avant correction, commits des corrections ; run.memoryMax
@@ -264,8 +264,8 @@ function regenererRun(e: Etat, out: (l: string) => void): { ok: boolean; sortie:
   if (g?.commit) out(`fichiers générés régénérés avant la porte (run.regenerate, L781) : commit ${g.commit} (${nommerFichiers(g.fichiers ?? [])})`);
   return g;
 }
-/** Les commits de régénération du run arrivés sur la cible (relus à l'intégration : un commit retiré avant un rebase n'y est plus). */
-const regenerations = (e: Etat) => essaiGit(e.worktree, 'log', `--format=%h%x09%(trailers:key=${TRAILER_REGENERATION},valueonly)`, `${e.base}..HEAD`).stdout
+/** Les commits du run sous ces trailers (régénération, gel du formatage) arrivés sur la cible (relus à l'intégration : un commit retiré avant un rebase n'y est plus). */
+const regenerations = (e: Etat, ...cles: string[]) => essaiGit(e.worktree, 'log', `--format=%h%x09%(trailers:${cles.map((c) => `key=${c}`).join(',')},valueonly)`, `${e.base}..HEAD`).stdout
   .split('\n').map((l) => l.split('\t')).filter(([, v]) => v?.trim() === e.id).map(([h]) => h);
 const enBref = (sortie: string) => { const l = sortie.split('\n').map((x) => x.trim()).filter(Boolean); return l.length > 1 ? `${l[0]} … ${l.at(-1)}` : l[0] ?? ''; };
 const correctionFaite = (c: Correction) => `porte rouge (${enBref(c.rouge)}) corrigée par la session, porte verte ensuite${c.message ? ` ; la session : ${c.message}` : ''}`;
@@ -331,9 +331,9 @@ const integrer = (e: Etat, br: string, cible: string, out: (l: string) => void) 
  * Seuls le plan et le registre des demandes, que la porte ne lit jamais, laissent intégrer sans la rejouer. */
 const dePlan = (f: string) => f === '.cadence/raf.yaml' || f.startsWith('docs/plan/') || f.startsWith('.cadence/demandes/');
 /** Issue #70 : la cible est passée de `cible` (vue par la porte) à `nouvelle` par des commits disjoints des fichiers du run, sans cadence.yaml (la porte) :
- * rebase sans conflit possible. Un run à commits de régénération garde le chemin du rebase à porte rejouée (ses fichiers générés peuvent en dépendre). */
+ * rebase sans conflit possible. Un run à commits de régénération ou de gel du formatage garde le chemin du rebase à porte rejouée (ils dépendent du départ). */
 function rebaserDisjoint(e: Etat, cible: string, nouvelle: string): NonNullable<Etat['cible_avancee']>[number] | null {
-  if (regenerations(e).length) return null;
+  if (regenerations(e, TRAILER_REGENERATION, TRAILER_GEL).length) return null;
   const run = new Set(fichiersGit(e.worktree, 'diff', '--name-only', '--no-renames', cible, 'HEAD'));
   const leurs = fichiersGit(e.repo, 'diff', '--name-only', '--no-renames', cible, nouvelle);
   if (leurs.includes('cadence.yaml') || leurs.some((f) => run.has(f))) return null;
@@ -405,12 +405,12 @@ function suite(e: Etat, o: Opts): Etat {
     o.out(`${e.cible} a avancé pendant la porte : rebase et porte rejouée (${rebase}/${REBASES_MAX})`);
   }
   e.integre = git(e.repo, 'rev-parse', '--short', e.cible); e.etat = 'integre';
-  const regenere = regenerations(e);
+  const regenere = regenerations(e, TRAILER_REGENERATION);
   // Intégré, mais une fusion écrite par la session est à relire ; de même pour une correction après porte rouge
   e.detail = [...(e.porte_changee ? [`${e.porte_changee} — à relire : la porte qui a jugé le run est la sienne`] : []), ...(e.analyse_dite ?? []).map((l) => `${l} — à relire`), ...ligneTestsTouches(e),
     ...lignesSensibles(e.sensibles_charge), ...(e.cible_avancee ?? []).map((a) => cibleAvancee(e, a)), ...lignesDerives(e), ...lignesEtatsRemis(e),
     ...(e.conflits ?? []).filter((c) => c.resolu).map((c) => conflitResolu(e, c)), ...(e.unions ?? []), ...lignesReprisesApi(e, heureLocale), ...(e.corrections ?? []).filter((c) => c.verte).map(correctionFaite),
-    ...(regenere.length ? [`fichiers générés régénérés par le run avant la porte (run.regenerate, L781) : commit ${regenere.join(', ')}`] : []), ...revueDuLot(e, o)].join('\n');
+    ...(regenere.length ? [`fichiers générés régénérés par le run avant la porte (run.regenerate, L781) : commit ${regenere.join(', ')}`] : []), ...lignesGelCommite(regenerations(e, TRAILER_GEL)), ...revueDuLot(e, o)].join('\n');
   const registre = registreOuvert(e.worktree);
   noterNouveautes(e);
   sousVerrouIntegration(e.repo, e.id, o.out, () => retirerRun(e), () => retirerRun(e)); // branch -D et worktree prune écrivent les refs du dépôt

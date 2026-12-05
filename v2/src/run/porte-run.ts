@@ -2,12 +2,17 @@
 // Un verdict n'est noté que pour un arbre égal au commit jugé, avant et après, au même HEAD ; jamais après la porte rapide (tests touchés seulement).
 import { execFileSync } from 'node:child_process';
 import { fichiersNonCommites } from '../../../scripts/arbre-non-commite.mjs';
+import { commiterLeGel } from '../../../scripts/gel-du-run.mjs'; // la base de formatage gelée au premier passage, commitée avant la porte (L1070/t1)
+export { lignesGelCommite, TRAILER_GEL } from '../../../scripts/gel-du-run.mjs'; // pour run.ts : ses commits de gel, relus à l'intégration
 import { noterVerdict } from '../../../scripts/verdicts-porte.mjs'; // même écriture que src/porte/gate-verdict.ts (verify --gate)
 import { PORTE_MS } from '../socle.js';
 import { jouerCommandes, type Sensible } from './rejeu.js'; // une commande de test rouge rejoue seuls ses rouges
 
+/** Ce que le gel du formatage lit du run : sa cible, son id, son lot (le commit de gel les cite). */
+interface EtatGel { cible: string; id: string; lot?: string }
 /** Ce que la porte lit et écrit de l'état du run. */
-export interface EtatPorte { worktree: string; analyse_dite?: string[]; sensibles_charge?: Sensible[]; porte_rapide?: string; portes?: { ciblee: boolean; ok: boolean; duree_s: number }[] }
+export interface EtatPorte extends EtatGel {
+  worktree: string; analyse_dite?: string[]; sensibles_charge?: Sensible[]; porte_rapide?: string; portes?: { ciblee: boolean; ok: boolean; duree_s: number }[] }
 
 const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 /** Les fichiers du worktree hors du commit (modifiés, indexés, non suivis même cachés ; les ignorés exceptés), '' s'il est propre ; git muet : sale. */
@@ -30,6 +35,8 @@ function sansVerdict(cwd: string, sha: string, avant: string, rapide: boolean, e
 
 /** Joue la porte du run dans son worktree, garde sa mesure (`portes`) et note le verdict du commit jugé quand il le peut. */
 export function jouerPorte(cmds: string[], e: EtatPorte, out: (l: string) => void): { ok: boolean; sortie: string } {
+  // L1070/t1 : la base de formatage gelée au premier passage est commitée AVANT la porte, qui juge alors un arbre égal au commit intégré
+  for (const l of commiterLeGel({ worktree: e.worktree, cible: e.cible, cmds, lot: e.lot, id: e.id })) out(l);
   const cwd = e.worktree, sha = git(cwd, 'rev-parse', 'HEAD'), avant = horsCommit(cwd), t0 = Date.now();
   const { p: { ok, sortie }, dites, excuses } = jouerCommandes(cmds, e, out, PORTE_MS); // verts seuls, une commande rouge compte verte
   if (!cmds.length) return { ok, sortie }; // --sans-porte : aucune porte n'a jugé, rien n'est noté

@@ -1,0 +1,83 @@
+// La base de formatage gelée au premier passage, en run (L1070/t1, revue r2). La porte l'écrivait dans le worktree sans la commiter : l'arbre n'était
+// plus égal au commit jugé (aucun verdict noté), la base partait avec le worktree (chaque lot re-mesurait son départ, et un fichier mal formaté commité
+// hors porte était gelé sans bruit), et le rebase cassait dès qu'elle arrivait sur la cible. Le run la gèle donc lui-même AVANT sa porte, à la mesure
+// du départ (la même que celle de la porte : gelerAuPremierPassage), et la commite seule en un commit du lot : la porte juge le commit qui sera
+// intégré, base comprise, et la cible la reçoit avec le lot. Le commit porte un trailer : le run le retire avant un rebase ou une reprise de session
+// (v2/src/run/regenerer.ts, comme une régénération), puis le geste est rejoué sur la cible à jour — si la base y est arrivée, il n'y a plus rien à geler.
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { commandePorte, lireAnalyse, mesurerOutil, outilsAuDepart } from './analyse.mjs';
+import { nommerFichiers } from './arbre-non-commite.mjs';
+import { avecFormateurs } from './formatage.mjs';
+import { ecrireGels, gelerAuPremierPassage, LIGNE_GEL } from './formatage-gel.mjs';
+import { lireSiPresent } from './lot-de-config.mjs';
+import { jouerSousPlafond, plafondDuRun } from './plafond-memoire.mjs';
+import { lireRef, serialiser } from './qualite.mjs';
+
+/** Trailer du commit de gel : `<trailer>: <id du run>`. */
+export const TRAILER_GEL = 'Cadence-Run-Gel';
+const SCRIPT = fileURLToPath(import.meta.url);
+const GEL_MS = 30 * 60_000; // la mesure d'un outil est déjà bornée à 20 min (mesurerOutil)
+const COMMITEE = 'base de formatage gelée au premier passage, commitée par le run avant la porte (L1070)';
+const cite = (s) => (/^[\w./@+=,:-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`);
+const fin = (texte) => `${texte ?? ''}`.trim().split('\n').slice(-3).join(' ⏎ ');
+
+/** Au détail d'un run intégré : la ligne de ses commits de gel arrivés sur la cible (aucune sans commit). */
+export const lignesGelCommite = (commits) => (commits.length ? [`${COMMITEE} : commit ${commits.join(', ')}`] : []);
+
+/**
+ * Avant la porte d'un run (`cmds`, ses commandes ; rien sans l'étape analyse contre `cible`) : joue le gel seul dans le worktree, sous le plafond mémoire
+ * de la porte, puis commite — seules, hooks du dépôt compris — les bases gelées que git ne suit pas : celle que le geste vient d'écrire, ou une base non
+ * suivie déjà là et ÉGALE à la mesure du départ (la session a joué cadence analyse) ; une base différente est laissée à la porte, qui la juge.
+ * Rend les lignes à dire au journal. Un échec (formateur muet, commit refusé) ne laisse rien derrière lui et est dit : la porte jouée ensuite tranche.
+ */
+export function commiterLeGel({ worktree, cible, cmds, lot, id }) {
+  if (!cmds.includes(commandePorte(cible))) return [];
+  const commande = [process.execPath, SCRIPT, cible].map(cite).join(' ');
+  const { r } = jouerSousPlafond(plafondDuRun(worktree), commande, { cwd: worktree, encoding: 'utf8', timeout: GEL_MS, maxBuffer: 64 << 20 });
+  let gels;
+  try { gels = r.status === 0 ? JSON.parse(r.stdout.trim().split('\n').at(-1)) : null; } catch { gels = null; }
+  if (!gels) return [`base de formatage non gelée avant la porte (L1070) : ${fin(r.stderr) || r.error?.message || `code ${r.status}`} — la porte le dira`];
+  const git = (...a) => spawnSync('git', ['-c', 'core.quotePath=false', ...a], { cwd: worktree, encoding: 'utf8' });
+  const neufs = gels.filter((g) => git('status', '--porcelain', '--untracked-files=all', '--', g.fichier).stdout.startsWith('?? '));
+  if (!neufs.length) return [];
+  const fichiers = neufs.map((g) => g.fichier);
+  const dites = r.stderr.split('\n').filter((l) => l.startsWith(LIGNE_GEL)).join('\n');
+  const message = `chore${lot ? `(${lot})` : ''}: gèle la base de formatage au premier passage (cadence run ${id})\n\n${dites}\n\n${TRAILER_GEL}: ${id}`;
+  const add = git('add', '--', ...fichiers);
+  const commit = add.status === 0 ? git('commit', '-q', '-m', message, '--', ...fichiers) : add;
+  if (commit.status !== 0) { // le plus souvent un hook pre-commit du dépôt, ou un .gitignore qui couvre la base
+    git('reset', '-q', '--', ...fichiers);
+    for (const g of neufs.filter((x) => x.ecrite)) rmSync(join(worktree, g.fichier), { force: true });
+    const refus = fin(`${commit.stdout}${commit.stderr}`);
+    return [`base de formatage gelée NON commitée avant la porte (L1070) : ${nommerFichiers(fichiers)} — git : ${refus} — la porte l'écrira, non versionnée`];
+  }
+  return [`${COMMITEE} : commit ${git('rev-parse', '--short', 'HEAD').stdout.trim()} (${nommerFichiers(fichiers)})`];
+}
+
+/** Le gel seul, sans rien juger : les bases que la porte `--contre <contre>` gèlerait au premier passage (les outils, le départ et la mesure de la porte). */
+async function gelerSeul(cwd, contre) {
+  const { parse } = await import('yaml');
+  const y = join(cwd, 'cadence.yaml');
+  const outils = avecFormateurs(lireAnalyse(existsSync(y) ? parse(readFileSync(y, 'utf8'))?.analyse : undefined, 'cadence.yaml'), (f) => lireSiPresent(cwd, f));
+  const ref = lireRef(resolve(cwd), contre);
+  return gelerAuPremierPassage({ racine: cwd, outils, ref, departs: outilsAuDepart(ref, parse), contre, mesurer: mesurerOutil }).gels;
+}
+
+// `node gel-du-run.mjs <cible>` dans le worktree : écrit les bases gelées qui manquent, dit chacune sur stderr (la ligne de la porte), et rend sur stdout,
+// en JSON, celles dont le fichier de l'arbre est égal à la mesure du départ (`ecrite` : par ce passage).
+if (process.argv[1] === SCRIPT) {
+  const cwd = process.cwd();
+  try {
+    const gels = await gelerSeul(cwd, process.argv[2]);
+    const absentes = new Set(gels.filter((g) => !existsSync(g.fichier)).map((g) => g.fichier));
+    ecrireGels({ out: (l) => console.error(l) }, gels);
+    const egales = gels.filter((g) => readFileSync(g.fichier, 'utf8') === serialiser(g.mesure));
+    console.log(JSON.stringify(egales.map((g) => ({ fichier: relative(cwd, g.fichier), ecrite: absentes.has(g.fichier) }))));
+  } catch (e) {
+    console.error(`analyse : ${e.message}`);
+    process.exitCode = 2;
+  }
+}

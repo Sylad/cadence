@@ -8,6 +8,8 @@ import { estDetecte } from './formatage.mjs';
 import { mesurerAuCommit } from './lot-de-config.mjs';
 import { serialiser } from './qualite.mjs';
 
+/** Le début de la ligne du gel : dite par la porte, relue par cadence run (A_RELIRE de scripts/analyse.mjs). */
+export const LIGNE_GEL = 'analyse : formatage : base gelée au premier passage : ';
 const memeOutil = (a, b) => a.name === b.name && JSON.stringify(a) === JSON.stringify(b);
 const nombre = (m) => Object.entries(m).filter(([k]) => k.endsWith('|format')).reduce((a, [, n]) => a + n, 0);
 
@@ -35,13 +37,16 @@ export function gelerAuPremierPassage({ racine, outils, ref, departs, contre, me
   return { ref: { ...ref, config: (c) => bases.get(c) ?? ref.config(c) }, gels };
 }
 
-/** Écrit chaque base gelée qui manque à l'arbre, et le dit : elle est à versionner (sinon le lot suivant re-mesure son départ). */
+/**
+ * Écrit chaque base gelée qui manque à l'arbre, et le dit : elle est à versionner (sinon le lot suivant re-mesure son départ). cadence run la gèle et la
+ * commite lui-même avant sa porte (scripts/gel-du-run.mjs, L1070/t1) : sa porte ne trouve rien à écrire.
+ */
 export function ecrireGels(io, gels) {
   for (const { outil, mesure, fichier, ou } of gels) {
     const ecrite = !existsSync(fichier);
     if (ecrite) { mkdirSync(dirname(fichier), { recursive: true }); writeFileSync(fichier, serialiser(mesure)); }
     const suite = ecrite ? ' ; écrite, à versionner' : '';
     const quoi = `${outil.name} (${outil.baseline}) — ${nombre(mesure)} fichier(s) non formaté(s) ${ou}`;
-    io.out(`analyse : formatage : base gelée au premier passage : ${quoi}, l'existant passe${suite}`);
+    io.out(`${LIGNE_GEL}${quoi}, l'existant passe${suite}`);
   }
 }

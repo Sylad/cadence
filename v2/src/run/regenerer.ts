@@ -9,6 +9,7 @@ import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:
 import { join, resolve } from 'node:path';
 import { parse } from 'yaml';
 import { lireRegeneration, type Regenere } from '../../../scripts/regeneration.mjs';
+import { TRAILER_GEL } from '../../../scripts/gel-du-run.mjs'; // la base de formatage gelée avant la porte (L1070/t1) : un commit du run retiré de même
 
 /** Trailer du commit de régénération : le run le reconnaît pour le retirer avant un rebase ou une reprise de session (rejoué ensuite sur l'arbre à jour). */
 export const TRAILER_REGENERATION = 'Cadence-Run-Regeneration';
@@ -49,13 +50,13 @@ function remettre(wt: string, fichiers: string[], avant: Photo): void {
 }
 
 /**
- * Avant un rebase ou une reprise de session : retire TOUS les commits de régénération du run `id` depuis `base` (une correction commitée
+ * Avant un rebase ou une reprise de session : retire TOUS les commits de régénération et de gel du formatage du run `id` depuis `base` (une correction commitée
  * par-dessus l'enterrerait, et le rebase suivant buterait sur le fichier généré). Le plus récent d'abord ; un retrait qui ne passe pas (rebase en conflit,
  * arbre sale) est annulé et le reste est gardé. Rien pendant un rebase en cours (une résolution de conflit). Rend le nombre de commits retirés.
  */
 export function retirerRegenerations(wt: string, id: string, base: string): number {
   if (['rebase-merge', 'rebase-apply'].some((d) => existsSync(resolve(wt, git(wt, 'rev-parse', '--git-path', d).stdout.trim())))) return 0;
-  const lignes = git(wt, 'log', `--format=%H%x09%(trailers:key=${TRAILER_REGENERATION},valueonly)`, `${base}..HEAD`).stdout.split('\n');
+  const lignes = git(wt, 'log', `--format=%H%x09%(trailers:key=${TRAILER_REGENERATION},key=${TRAILER_GEL},valueonly)`, `${base}..HEAD`).stdout.split('\n');
   let n = 0;
   for (const [sha] of lignes.map((l) => l.split('\t')).filter(([, v]) => v?.trim() === id)) {
     const tete = git(wt, 'rev-parse', 'HEAD').stdout.trim() === sha;

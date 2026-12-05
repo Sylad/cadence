@@ -165,7 +165,7 @@ const BUDGET_R29: Record<string, { total: number; modules: Record<string, number
   // L745 (5e passe, changement de conception) : run 845 (-1), --clore archive chaque tête du run sous refs/cadence/archive/ avant de retirer quoi que ce soit, --liste
   // ne fait qu'afficher (merge-base --is-ancestor), cadence run --archives ; patch-id, tableau de reconnaissance et --force retirés, sans ligne tassée
   // L748 : run 881 (+36), escalade.ts lit aussi les revues du lot mises en attente (.cadence/plan-en-attente.yaml), sans ligne tassée
-  mesure: { total: 3625, modules: { bench: 2721, sequence: 904 } }, // L689 : bench relevé de 800 à 984 plutôt que tassé (décision de Sylvain du 13-11) ; issue #57 : 998, bras.ts détassé, erreur nommée
+  mesure: { total: 3677, modules: { bench: 2773, sequence: 904 } }, // L689 : bench relevé de 800 à 984 plutôt que tassé (décision de Sylvain du 13-11) ; issue #57 : 998, bras.ts détassé, erreur nommée
   // L730 (D-22) : bench 1080, garde proportionnée (banc mécanique avant publication, alerte du banc complet du samedi) et complet.ts, sans ligne tassée
   // L730 (revue) : bench 1090, l'alerte ne tombe que sur un banc complet vert qui rejoue chaque rouge en attente (même séquence)
   // L730 (revue 2) : bench 1100, la garde en quatre règles (le banc rouge rejoué sur l'empreinte à publier, refus nommant les bancs à rejouer)
@@ -300,6 +300,8 @@ const BUDGET_R29: Record<string, { total: number; modules: Record<string, number
   // L1070/t1 : noyau 3098 (+7), run inchangé (1716) : la base de formatage gelée au premier passage commitée par le run avant sa porte (porte-run.ts +6,
   // regenerer.ts +1) ; le geste vit dans scripts/gel-du-run.mjs, sans ligne tassée.
   // L1077 : bench 2721 (+11), mesure 3625 : un voisin de son propre clone absent à la fin du bras est à vérifier (fuites.ts), sans ligne tassée.
+  // Revue L1077 r1 : bench 2773 (+52), mesure 3677 : seul un voisin ÉCRIT par l'appel (cp, mv, install, >, tee) est déclassé, pas un voisin lu ou créé par ln
+  // (destinations, fuites.ts), sans ligne tassée.
 };
 function reglesBudget(f: Fichiers): string[] {
   const b = JSON.parse(f['budget.json']) as Record<string, { total: number; modules: Record<string, number> }>;
@@ -396,14 +398,14 @@ const mutations: [string, string, string, (t: string) => string][] = [
   ['C2', "modele: 'sonnet'", 'src/bench/bras.ts', ajout("const d = { modele: 'sonnet' };")],
   ['C3', 'trois portes', 'src/bench/banc.ts', ajout('porte(1);\ngate(2);\nverifyAll(3);')],
   ['C3', 'budget porte 400', 'budget.json', remplace('"porte": 250', '"porte": 400')],
-  ['C4', 'total mesure relevé', 'budget.json', remplace('"total": 3625', '"total": 3632')],
+  ['C4', 'total mesure relevé', 'budget.json', remplace('"total": 3677', '"total": 3684')],
   ['C4', 'total noyau relevé', 'budget.json', remplace('"total": 3098', '"total": 3500')],
   ['C4', 'budget sequence relevé', 'budget.json', remplace('"sequence": 904', '"sequence": 911')],
   ['C4', 'budget plan relevé sous le total', 'budget.json', remplace('"plan": 350', '"plan": 1000')],
   ['C4', 'budget hooks relevé (R32)', 'budget.json', remplace('"hooks": 518', '"hooks": 519')],
   ['C4', 'budget session relevé (L1038)', 'budget.json', remplace('"session": 83', '"session": 84')],
   ['C4', 'hooks déplacé dans la mesure', 'budget.json', (t) => t.replace('"deliver": 276, "hooks": 485', '"deliver": 276').replace('"sequence": 904', '"sequence": 904, "hooks": 485')],
-  ['C4', 'module sans budget R29', 'budget.json', remplace('"bench": 2721', '"bench": 2721, "outil": 100')],
+  ['C4', 'module sans budget R29', 'budget.json', remplace('"bench": 2773', '"bench": 2773, "outil": 100')],
   ['C4', 'groupe de budget ajouté', 'budget.json', remplace(/\n}\s*$/, ',\n  "autre": { "total": 900, "modules": {} }\n}')],
   ['C4', "option(reste,'zzz') sans entrée", 'src/bench/cli.ts', remplace("option(reste, 'taille')", "option(reste, 'zzz')")],
   ['C4', 'chemin options.json inexistant', 'options.json', remplace('"bench --juge": "docs/v2/2026-11-07-cadence-2-design.md"', '"bench --juge": "docs/v2/mesures/rien.md"')],

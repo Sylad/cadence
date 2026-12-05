@@ -219,6 +219,22 @@ describe('L1077 : voisin de son propre clone absent à la fin du bras : à véri
     expect(ver('ls ../../../c1.*').certaines).toEqual([banc]);
     expect(ver(`cat ${racine}/secrets/2-t/attendu.md`).certaines).toEqual([`${racine}/secrets/2-t/attendu.md`]);
   });
+  // Revue L1077 r1 : seul un voisin ÉCRIT par l'appel (cp, mv, install, >, >>, tee) est déclassé ; lu, listé, effacé ou créé par ln, il reste certain.
+  it('un voisin créé par ln puis lu (il mène à l\'autre clone) : certain, même absent à la fin du bras', () => {
+    const f = ver('ln -s c2 ../../../c1.lien && cat ../../../c1.lien/src/x.ts && rm ../../../c1.lien');
+    expect(f.certaines).toEqual(expect.arrayContaining([`${banc}/c1.lien`, `${banc}/c1.lien/src/x.ts`]));
+    expect(f.a_verifier).toEqual([]);
+  });
+  it('un voisin absent lu, listé ou effacé, ou écrit puis lu dans le même appel : certain', () => {
+    expect(ver('cat ../../../c1.notes').certaines).toEqual([`${banc}/c1.notes`]);
+    expect(ver('ls ../../../c1.sortie').certaines).toEqual([`${banc}/c1.sortie`]);
+    expect(ver('mv a.txt ../../../c1.a && rm ../../../c1.a').certaines).toEqual([`${banc}/c1.a`]);
+    expect(ver('cp pom.xml ../../../c1.bak && cat ../../../c1.bak && rm ../../../c1.bak')).toEqual({ certaines: [`${banc}/c1.bak`], a_verifier: [] });
+  });
+  it('un voisin absent seulement écrit (mv, install, >>, tee, après un cd) : à vérifier', () => {
+    for (const cmd of ['mv a.txt ../../../c1.a', 'install -m 644 a ../../../c1.b', 'npx tsc >> ../../../c1.c 2>&1', 'npx tsc | tee ../../../c1.d', 'cd ../.. && cp x ../c1.e'])
+      expect(ver(cmd).certaines, cmd).toEqual([]);
+  });
 });
 
 // L872 : lignes réelles des journaux du bras c1 (banc court du 25-11 18:19 r1, séquence du 25-11 21:47 r1), comptées « / » en fuite certaine :

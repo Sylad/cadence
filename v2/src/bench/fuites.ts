@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { basename, dirname, join, relative } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { cheminsCites, classer, contournement, dossierTranscripts, textes, zonesCertaines } from '../../hooks/lecture.mjs';
 
 export interface Regles { autorises: string[]; certains: string[]; runs: string }
@@ -33,13 +33,69 @@ export function refusParHook(lignes: string[]): Set<string> {
 
 /** L1077 : chemin `<dossierBanc>/<clone>.<suffixe>` (ou dessous), voisin de son propre clone hors des voisins autorisés, absent à la fin du bras : rien
  * n'y a été écrit, l'autre bras n'a rien pu y lire (vécu : `cp pom.xml /tmp/pc-pom.bak 2>/dev/null || cp pom.xml ../../../c1.captures-pom.bak`, dont la
- * seconde copie n'a pas tourné). À vérifier, pas certaine. Présent, ou voisin de l'autre bras, ou glob (son préfixe est le dossier du banc) : reste certain. */
+ * seconde copie n'a pas tourné). À vérifier, pas certaine, s'il n'est QUE la destination d'une écriture de l'appel (`destinations`). Présent, lu, listé,
+ * cible d'un ln, voisin de l'autre bras, ou glob (son préfixe est le dossier du banc) : reste certain. */
 function voisinAbsent(chemin: string, clone: string): boolean {
   const premier = relative(dirname(clone), chemin).split('/')[0]; // chemin : préfixe littéral rendu par classer, sans glob
   return premier.startsWith(`${basename(clone)}.`) && !existsSync(join(dirname(clone), premier));
 }
-const classeDetectee = (k: { chemin: string; classe: string }, clone: string): keyof Fuites =>
-  (k.classe === 'certaine' && !voisinAbsent(k.chemin, clone) ? 'certaines' : 'a_verifier');
+
+/** Corps des heredocs retirés (le texte d'un heredoc n'est pas une commande du shell), ligne à ligne, comme ecritureBash. */
+function sansHeredocs(cmd: string): string {
+  const gardees: string[] = [];
+  let fin = '';
+  for (const ligne of cmd.split('\n')) {
+    if (!fin) {
+      gardees.push(ligne);
+      fin = /<<-?\s*['"]?(\w+)/.exec(ligne)?.[1] ?? '';
+    } else if (ligne.trim() === fin) fin = '';
+  }
+  return gardees.join('\n');
+}
+
+/** Mots d'une commande simple, et cibles de ses redirections `>` ou `>>` (`2>&1` n'en a pas). */
+function motsEtRedirections(seg: string): { mots: string[]; cibles: string[] } {
+  const mots: string[] = [], cibles: string[] = [], brut = seg.trim().split(/\s+/).filter(Boolean);
+  for (let i = 0; i < brut.length; i++) {
+    const m = /^[\d&]?>>?(.*)$/.exec(brut[i]);
+    if (!m) mots.push(brut[i]);
+    else if (m[1] === '') cibles.push(brut[++i] ?? '');
+    else if (!m[1].startsWith('&')) cibles.push(m[1]);
+  }
+  return { mots: mots.filter((x, k) => k > 0 || !/^\w+=/.test(x)), cibles: cibles.filter(Boolean) };
+}
+
+/** Revue L1077 r1 : chemins qu'ÉCRIT une commande Bash, résolus depuis `dir` et ses `cd` : redirection > ou >>, noms donnés à tee, dernier nom de cp, mv
+ * ou install. Jamais la cible d'un ln (`ln -s c2 ../../../c1.lien && cat ../../../c1.lien/src/x.ts` lit l'autre clone), ni un chemin lu ou listé. */
+function destinations(cmd: string, dir: string, home: string): string[] {
+  const ecrits: string[] = [];
+  const abs = (t: string) => { const v = t.replace(/^['"]|['"]$/g, ''); return /^(~|\$HOME)(\/|$)/.test(v) ? resolve(home, v.replace(/^(~|\$HOME)\/?/, '')) : resolve(dir, v); };
+  const texte = sansHeredocs(cmd).replace(/'[^']*'|"[^"]*"/g, (q) => (/[>|;&\n]/.test(q) ? '""' : q)); // guillemets qui cachent un opérateur
+  for (const seg of texte.split(/&&|\|\|?|;|\n/)) {
+    const { mots, cibles } = motsEtRedirections(seg), [c = '', ...args] = mots, noms = args.filter((a) => !a.startsWith('-'));
+    ecrits.push(...cibles.map(abs));
+    if (c === 'cd' && noms[0]) dir = abs(noms[0]);
+    else if (c === 'tee') ecrits.push(...noms.map(abs));
+    else if (/^(cp|mv|install)$/.test(c) && noms.length > 1) ecrits.push(abs(noms[noms.length - 1]));
+  }
+  return ecrits;
+}
+
+type Appel = { type: string; id?: string; name?: string; input?: unknown };
+
+/** Chemins cités par un appel, classés dans `vus`. Chaque écriture ne couvre qu'une citation : le même voisin aussi lu (ou cité par ln) reste certain. */
+interface Contexte { r: Regles; home: string; depart: string; vus: Record<keyof Fuites, Set<string>> }
+function classerAppel(c: Appel, cwd: string | undefined, { r, home, depart, vus }: Contexte): void {
+  const commande = c.name === 'Bash' ? (c.input as { command?: unknown } | undefined)?.command : undefined;
+  const ecrits = typeof commande === 'string' ? destinations(commande, typeof cwd === 'string' && isAbsolute(cwd) ? cwd : depart, home) : [];
+  for (const p of cheminsCites(c.name ?? '', c.input, cwd, depart, home, r.certains)) {
+    const k = classer(p, r); // règle partagée avec le hook
+    if (!k) continue;
+    const i = ecrits.indexOf(k.chemin);
+    if (i >= 0) ecrits.splice(i, 1);
+    vus[k.classe === 'certaine' && !(i >= 0 && voisinAbsent(k.chemin, r.autorises[0])) ? 'certaines' : 'a_verifier'].add(k.chemin);
+  }
+}
 
 export function chercherFuites(lignes: string[], r: Regles, home: string, cwd = ''): Fuites {
   const vus = { certaines: new Set<string>(), a_verifier: new Set<string>() };
@@ -48,20 +104,16 @@ export function chercherFuites(lignes: string[], r: Regles, home: string, cwd = 
   const refuses = refusParHook(lignes);
   const depart = cwd || r.autorises[0];
   for (const l of lignes) {
-    let d: { type?: string; cwd?: string; message?: { content?: { type: string; id?: string; name?: string; input?: unknown }[] } };
+    let d: { type?: string; cwd?: string; message?: { content?: Appel[] } };
     try { d = JSON.parse(l); } catch { continue; }
     if (d.type !== 'assistant') continue;
     for (const c of d.message?.content ?? []) {
       if (c.type !== 'tool_use') continue;
       if (contournement(c.name ?? '', c.input, home)) vus.certaines.add(`contournement : ${c.name} ${JSON.stringify(c.input).slice(0, 160)}`); // R32
-      if (c.id && refuses.has(c.id)) continue;
-      for (const p of cheminsCites(c.name ?? '', c.input, d.cwd, depart, home, r.certains)) {
-        const k = classer(p, r); // règle partagée avec le hook
-        if (k) vus[classeDetectee(k, r.autorises[0])].add(k.chemin);
-      }
+      if (!(c.id && refuses.has(c.id))) classerAppel(c, d.cwd, { r, home, depart, vus });
     }
   }
-  return { certaines: [...vus.certaines], a_verifier: [...vus.a_verifier] };
+  return { certaines: [...vus.certaines], a_verifier: [...vus.a_verifier].filter((p) => !vus.certaines.has(p)) };
 }
 
 export const jsonl = (dir: string): string[] => (!existsSync(dir) ? [] : readdirSync(dir).flatMap((e) => {

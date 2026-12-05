@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
-import { cp, mkdir, readdir, realpath, rm, stat, symlink } from 'node:fs/promises';
-import { basename, dirname, join, relative } from 'node:path';
+import { cp, lstat, mkdir, readdir, readlink, realpath, rm, stat, symlink } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { git, tryGit } from './git.js';
 
 /** Dossiers ignorés de sortie de build : jamais liés dans un worktree, une commande de tests qui y écrit toucherait le build du dépôt vivant. */
@@ -72,19 +72,27 @@ export async function copyDeps(repo: string, dir: string, names: readonly string
   return copied;
 }
 
+/** Vrai si `p` est hors de `base` (deux vrais chemins). */
+const outside = (base: string, p: string): boolean => {
+  const rel = relative(base, p);
+  return rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel);
+};
+
 /**
  * `porte.worktreeFiles` (L789) : copie dans le worktree `dir` les fichiers ou dossiers ignorés que les tests lisent, nommés par le projet (rien n'est
  * deviné : un `.env` ou des données ne sont jamais pris d'office). Copiés, pas reliés : un lien rendrait l'arbre principal à un test qui compare des
- * chemins par realpath (L455) ; un lien du dépôt vivant est copié par son contenu. Les dossiers parents absents de la copie (ignorés eux aussi) sont
- * créés. Rend `copied`, `missing` (absents de l'arbre principal : rien à copier, l'appelant le dit) et `present` (déjà dans la copie au sha, un
- * fichier suivi : jamais écrasé).
+ * chemins par realpath (L455) ; un lien du dépôt vivant est copié par son contenu, s'il reste dans le dépôt. Rend `copied`, `missing` (absents de
+ * l'arbre principal : rien à copier, l'appelant le dit), `present` (déjà dans la copie au sha, un fichier suivi : jamais écrasé) et `refused`, rien
+ * copié ni écrit : un chemin dont le vrai chemin sort du dépôt (`.termes -> ../secret`, `etc -> /etc`), ou dont le dossier de destination sort de la
+ * copie (un lien suivi au sha, `shared -> ../voisin`) ou n'y existe pas (lien mort, fichier à la place d'un dossier). Les dossiers parents absents de
+ * la copie (ignorés eux aussi) sont créés un à un, chacun vérifié dans la copie.
  */
-type FilesCopy = { copied: string[]; missing: string[]; present: string[] };
+type FilesCopy = { copied: string[]; missing: string[]; present: string[]; refused: { name: string; why: string }[] };
 export async function copyIgnoredFiles(repo: string, dir: string, names: readonly string[]): Promise<FilesCopy> {
-  const out: FilesCopy = { copied: [], missing: [], present: [] };
+  const out: FilesCopy = { copied: [], missing: [], present: [], refused: [] };
   const repoReal = realpathSync(repo);
+  const dirReal = realpathSync(dir);
   for (const name of names) {
-    const to = join(dir, name);
     let from: string;
     try {
       from = realpathSync(join(repo, name)); // absent ou lien mort : rien à copier
@@ -92,20 +100,61 @@ export async function copyIgnoredFiles(repo: string, dir: string, names: readonl
       out.missing.push(name);
       continue;
     }
-    if (existsSync(to)) {
+    if (from === repoReal || outside(repoReal, from)) {
+      out.refused.push({ name, why: `son vrai chemin ${from} sort du dépôt` });
+      continue;
+    }
+    const parent = await destinationParent(dirReal, dir, dirname(name));
+    if (typeof parent !== 'string') {
+      out.refused.push({ name, why: parent.why });
+      continue;
+    }
+    const target = join(parent, basename(name));
+    if (await lstat(target).then(() => true, () => false)) {
       out.present.push(name);
       continue;
     }
-    await mkdir(dirname(to), { recursive: true });
-    await cp(from, to, { recursive: true, verbatimSymlinks: true });
-    if ((await stat(from)).isDirectory()) await relinkOutside(relative(repoReal, from).startsWith('..') ? from : repoReal, from, to);
+    await cp(from, target, { recursive: true, verbatimSymlinks: true });
+    if ((await stat(from)).isDirectory()) await relinkOutside(repoReal, from, target, { repoReal, dirReal });
     out.copied.push(name);
   }
   return out;
 }
+/**
+ * Le vrai chemin, dans la copie `dirReal` (`dir` tel que donné), du dossier relatif `rel`, ses composants absents créés un à un ; ou la raison du
+ * refus quand un composant existant (lien suivi au sha) mène hors de la copie, est un lien mort ou n'est pas un dossier. Rien n'est créé hors de la copie.
+ */
+async function destinationParent(dirReal: string, dir: string, rel: string): Promise<string | { why: string }> {
+  let cur = dirReal;
+  let shown = '';
+  for (const part of rel === '.' ? [] : rel.split(/[\\/]/).filter(Boolean)) {
+    shown = shown ? `${shown}/${part}` : part;
+    const next = join(cur, part);
+    const st = await lstat(next).catch(() => null);
+    if (!st) {
+      await mkdir(next);
+      cur = next;
+      continue;
+    }
+    let real: string;
+    try {
+      real = await realpath(next);
+    } catch {
+      return { why: `le dossier de destination ${shown} est un lien mort dans la copie ${dir}` };
+    }
+    if (outside(dirReal, real)) return { why: `le dossier de destination ${shown} sort de la copie ${dir} (vers ${real})` };
+    if (!(await stat(real)).isDirectory()) return { why: `${shown} n'est pas un dossier dans la copie ${dir}` };
+    cur = real;
+  }
+  return cur;
+}
 
-/** Dans la copie `to` du dossier de vrai chemin `real`, refait vers leur cible vivante les liens dont la cible sort de `boundary`. */
-async function relinkOutside(boundary: string, real: string, to: string): Promise<void> {
+/**
+ * Dans la copie `to` du dossier de vrai chemin `real`, refait vers leur cible vivante les liens dont la cible sort de `boundary`. Avec `into`
+ * (`porte.worktreeFiles`), un lien absolu dont la cible est dans le dépôt `into.repoReal` est refait, relatif, vers le même chemin dans la copie
+ * `into.dirReal` : tel quel, il rendrait l'arbre principal au test.
+ */
+async function relinkOutside(boundary: string, real: string, to: string, into?: { repoReal: string; dirReal: string }): Promise<void> {
   for (const e of await readdir(real, { withFileTypes: true })) {
     const realEntry = join(real, e.name);
     const copy = join(to, e.name);
@@ -116,12 +165,15 @@ async function relinkOutside(boundary: string, real: string, to: string): Promis
       } catch {
         continue; // lien mort : recopié tel quel
       }
-      if (relative(boundary, target).startsWith('..')) {
+      if (outside(boundary, target)) {
         await rm(copy);
         await symlink(target, copy);
+      } else if (into && isAbsolute(await readlink(realEntry))) {
+        await rm(copy);
+        await symlink(relative(dirname(copy), join(into.dirReal, relative(into.repoReal, target))) || '.', copy);
       }
     } else if (e.isDirectory()) {
-      await relinkOutside(boundary, realEntry, copy);
+      await relinkOutside(boundary, realEntry, copy, into);
     }
   }
 }

@@ -492,8 +492,10 @@ porte:
   worktreeFiles: [.termes-prives, config/local.json, fixtures/private]
 ```
 
-- paths relative to the repository, files or folders (no absolute path, no `..`); the missing parent folders are created in the copy;
-- **copied, never linked** (a link would give the main tree back to a test that compares paths by `realpath`, L455); a path that is a link in the main tree is copied by its content;
+- exact paths relative to the repository, files or folders (no absolute path, no `..`, no pattern: `*`, `?` or `[` is refused with its own message, cadence does not expand globs); the missing parent folders are created in the copy;
+- **copied, never linked** (a link would give the main tree back to a test that compares paths by `realpath`, L455); a path that is a link in the main tree is copied by its content, **only if that content is in the repository**: a link that leaves it (`.termes -> ../secret`, `etc -> /etc` with `etc/passwd` named) is refused, nothing copied, on a `⚠ porte.worktreeFiles : <path> refusé, rien copié : son vrai chemin … sort du dépôt` line;
+- nothing is written outside the copy: a destination folder that leaves it (a link tracked at the sha, `shared -> ../sibl`), is a dead link or is a file gives the same `⚠ … refusé, rien copié` line with its reason, never a raw `ENOENT`;
+- in a copied folder, an absolute link into the main tree is remade, relative, towards the same path in the copy; a link that leaves the repository points to its live target;
 - nothing else is taken: an ignored file not named stays out of the copy, as before;
 - a named path absent from the main tree is reported on its own line and the gate still plays and gives its verdict: `⚠ porte.worktreeFiles : absent(s) de l'arbre principal /path/app, non copié(s) : .termes-prives — un test qui les lit sera rouge dans la copie`;
 - a named path already in the copy at the sha (a tracked file) is never overwritten by the main tree's version, and the line says so;

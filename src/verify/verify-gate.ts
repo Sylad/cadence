@@ -244,13 +244,15 @@ async function copyGateDeps(repo: string, dir: string, config: PorteConfig): Pro
 /**
  * `porte.worktreeFiles` (L789) copiés dans la copie jetable, et ce qui ne l'a pas été : une ligne par cas. Un chemin absent de l'arbre principal est
  * dit avec sa conséquence probable (un test qui le lit sera rouge dans la copie), la porte joue quand même : elle dit son verdict, jamais un silence.
+ * Un chemin refusé (lien qui sort du dépôt, destination hors de la copie ou introuvable) a sa ligne ⚠ et sa raison.
  */
 async function copyGateFiles(repo: string, dir: string, names: string[]): Promise<string[]> {
-  const { copied, missing, present } = await copyIgnoredFiles(repo, dir, names);
+  const { copied, missing, present, refused } = await copyIgnoredFiles(repo, dir, names);
   const lines: string[] = [];
   if (copied.length) lines.push(`fichiers ignorés copiés (porte.worktreeFiles) : ${copied.join(', ')}`);
   if (missing.length) lines.push(`⚠ porte.worktreeFiles : absent(s) de l'arbre principal ${repo}, non copié(s) : ${missing.join(', ')} — un test qui les lit sera rouge dans la copie`);
   if (present.length) lines.push(`porte.worktreeFiles : déjà présent(s) au sha (suivi(s)), non écrasé(s) : ${present.join(', ')}`);
+  for (const r of refused) lines.push(`⚠ porte.worktreeFiles : ${r.name} refusé, rien copié : ${r.why} — un test qui le lit sera rouge dans la copie`);
   return lines;
 }
 

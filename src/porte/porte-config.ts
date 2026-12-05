@@ -172,8 +172,8 @@ export function resolvePorte(file: string, ancienNom?: boolean): PorteConfig {
   }
   checkTestReplay(config.test, config.testReplay, bad);
   checkTestRelated(config.test, config.testRelated, bad);
-  if (o.worktreeDeps != null) config.worktreeDeps = relativePaths(o.worktreeDeps, bad('worktreeDeps : liste de chemins relatifs au dépôt, sans « .. » (node_modules, .venv…)'));
-  if (o.worktreeFiles != null) config.worktreeFiles = relativePaths(o.worktreeFiles, bad('worktreeFiles : liste de chemins relatifs au dépôt, sans « .. » (.env.test, donnees/termes.txt…)'));
+  if (o.worktreeDeps != null) config.worktreeDeps = relativePaths(o.worktreeDeps, 'worktreeDeps', bad, bad('worktreeDeps : liste de chemins relatifs au dépôt, sans « .. » (node_modules, .venv…)'));
+  if (o.worktreeFiles != null) config.worktreeFiles = relativePaths(o.worktreeFiles, 'worktreeFiles', bad, bad('worktreeFiles : liste de chemins relatifs au dépôt, sans « .. » (.env.test, donnees/termes.txt…)'));
   if (o.gate != null) config.gate = readGate(o.gate, bad);
   if (o.prodAccess != null) config.prodAccess = booleanKey(o.prodAccess, bad('prodAccess : true ou false attendu'));
   if (o.spec != null) {
@@ -189,9 +189,14 @@ export function resolvePorte(file: string, ancienNom?: boolean): PorteConfig {
   return config;
 }
 
-/** Une liste non vide de chemins relatifs au dépôt, sans « .. » ni barre finale ; `refus` sinon. */
-function relativePaths(v: unknown, refus: RafError): string[] {
+/**
+ * Une liste non vide de chemins relatifs au dépôt, sans « .. » ni barre finale ; `refus` sinon. Un motif (`*`, `?`, `[`) est refusé avec sa
+ * propre raison : cadence copie des chemins exacts, il ne développe pas les globs (un `*.env` serait cherché tel quel, introuvable).
+ */
+function relativePaths(v: unknown, key: string, bad: (what: string) => RafError, refus: RafError): string[] {
   if (!Array.isArray(v) || !v.length || v.some((x) => typeof x !== 'string' || !x.trim() || isAbsolute(x.trim()) || x.split(/[\\/]/).includes('..'))) throw refus;
+  const glob = v.find((x: string) => /[*?[]/.test(x));
+  if (glob) throw bad(`${key} : « ${glob.trim()} » est un motif (*, ?, [) ; nommer les chemins exacts, cadence ne développe pas les globs`);
   return v.map((x: string) => x.trim().replace(/\/$/, ''));
 }
 

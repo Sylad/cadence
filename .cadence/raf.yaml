@@ -6370,6 +6370,11 @@ lots:
     estimate: 1
     created: 2026-12-04
     started: 2026-12-05
+    review: { date: 2026-12-05, verdict: "non conforme (d3658d06) : diagnostic faux — verify-rollout.sh de finance sort 1 sur désaccord (ligne 16), la vérif 1/4 du 04-12 a duré 11 s = un échec puis réussite au réessai ; failsOn n'aurait rien changé ; docs/deliver.md et changelog.d/L1072.md disent « sortait 0 » ; mesure du lot non tenue. Bornage des réessais correct, docs à jour, tests 97/97.", commit: d3658d068ca91ad2202e3e022c95b7989a237b3f }
+    tasks:
+      - { id: t1, title: "Corriger le récit du 04-12 (docs/deliver.md, changelog.d/L1072.md) : le script sortait 1, le réessai d'avant le lot a masqué l'échec ; trancher si une réussite après un échec suffit (sinon le dire en sortie : « vérifié au 2e essai »)", status: todo }
+    notes:
+      - { date: 2026-12-05, text: "05-12 19 h 35 : revue non conforme (diagnostic faux). Question pour le lead : un réessai qui réussit après un vrai désaccord (ancien pod en arrêt) est-il une livraison vérifiée ? Probablement oui si le dernier essai est fiable ; à dire en sortie plutôt qu'à bloquer. Pas de run relancé après 19 h 30." }
   - id: L1073
     title: "Runs délégués : la config validée par le run distant (cadence publiée 2.0.x sur dark-blue) peut être refusée par la porte du lead (cadence de dev 3.0 sur Big-Blue) — vécu 04-12 evatosorus L57 : porte.testReplay sur une porte composée accepté là-bas, refusé ici (code 2) à la livraison. Mesure : aucun refus de config à la porte du lead après un run distant vert"
     status: todo

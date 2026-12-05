@@ -137,6 +137,8 @@ describe('passage mécanique : le tri des fuites se fait au banc, la référence
       joues.push(`${bras}@${o.cwd.slice(-2)}`);
       mkdirSync(t, { recursive: true });
       writeFileSync(join(t, 's.jsonl'), JSON.stringify({ type: 'assistant', cwd: o.cwd, message: { content: [{ type: 'tool_use', id: 'b1', name: 'Bash', input: { command: commande(bras) } }] } }));
+      // L1077 : la redirection `> ../<fichier>` a tourné, le fichier existe à la fin du bras (absent, le voisin du clone ne serait qu'à vérifier)
+      const ecrit = /> (\.\.\/\S+)/.exec(commande(bras))?.[1]; if (ecrit) writeFileSync(join(o.cwd, ecrit), '');
       writeFileSync(join(o.cwd, 'x.ts'), bras); git(o.cwd, 'add', '-A'); git(o.cwd, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'bras');
       return { stdout: sortie, code: 0 };
     };

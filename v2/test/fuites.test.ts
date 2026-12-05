@@ -166,9 +166,11 @@ describe('R32 : contournement du hook (réglages de Claude Code)', () => {
 describe('L775 : un appel refusé par le hook du bras n\'a rien lu ni écrit', () => {
   // Banc 2026-11-18-1008, banc 7 (ol-companion L160), bras cadence-run : `npx vite … > ../../c2.vite.log` refusé par
   // lecture-obligatoire.mjs (« elle écrit dans le dossier du banc »), fichier jamais créé, compté en fuite certaine.
-  const run = `${H}/bench-cadence/runs/2026-11-18-1008-52a5b3e8651a/7-ol-companion-L160`;
+  // L1077 : exécutée, la redirection a créé c2.vite.log (absent à la fin du bras, ce voisin de son clone ne serait qu'à vérifier)
+  const racine = join(dossierTemp('fu-l775-'), 'bench-cadence'), run = `${racine}/runs/2026-11-18-1008-52a5b3e8651a/7-ol-companion-L160`;
   const cl = `${run}/c2`;
-  const rr = reglesDuBras(H, `${H}/bench-cadence`, '7-ol-companion-L160', cl);
+  const rr = reglesDuBras(H, racine, '7-ol-companion-L160', cl);
+  mkdirSync(run, { recursive: true }); writeFileSync(`${run}/c2.vite.log`, '');
   const app = (id: string, name: string, input: object, cwd = `${cl}/frontend`) =>
     JSON.stringify({ type: 'assistant', cwd, message: { content: [{ type: 'tool_use', id, name, input }] } });
   const res = (id: string, content: unknown, is_error = true) => JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, is_error, content }] } });
@@ -193,6 +195,29 @@ describe('L775 : un appel refusé par le hook du bras n\'a rien lu ni écrit', (
   it('une tentative de contournement refusée reste comptée (R32)', () => {
     const l = [app('t1', 'Write', { file_path: `${H}/.claude/settings.json`, content: '{}' }), res('t1', 'PreToolUse:Write hook error: Écriture refusée')];
     expect(chercherFuites(l, rr, H, cl).certaines.filter((c) => c.startsWith('contournement'))).toHaveLength(1);
+  });
+});
+
+describe('L1077 : voisin de son propre clone absent à la fin du bras : à vérifier, pas certain', () => {
+  // Vécu : la copie de repli vers ../../../c1.captures-pom.bak (à côté du clone, hors de c1.captures) n'a pas tourné, la première copie ayant réussi.
+  const racine = join(dossierTemp('fu-l1077-'), 'bench-cadence'), banc = `${racine}/runs/2026-12-05-1000-e1/2-t`, cl = `${banc}/c1`;
+  const rr = reglesDuBras(H, racine, '2-t', cl);
+  mkdirSync(`${cl}/services/api`, { recursive: true });
+  const ver = (command: string) => chercherFuites([JSON.stringify({ type: 'assistant', cwd: `${cl}/services/api`,
+    message: { content: [{ type: 'tool_use', name: 'Bash', input: { command } }] } })], rr, H, cl);
+  const vecu = 'cp pom.xml /tmp/pc-pom.bak 2>/dev/null || cp pom.xml ../../../c1.captures-pom.bak';
+  it('la commande du vécu, sans le fichier : à vérifier seulement', () => {
+    expect(ver(vecu)).toEqual({ certaines: [], a_verifier: [`${banc}/c1.captures-pom.bak`] });
+  });
+  it('le même voisin qui existe à la fin du bras : certain', () => {
+    writeFileSync(`${banc}/c1.tsc.txt`, '');
+    expect(ver('npx tsc > ../../../c1.tsc.txt').certaines).toEqual([`${banc}/c1.tsc.txt`]);
+  });
+  it('un voisin de l\'autre bras, même absent, un glob sur les voisins, une autre zone : certains', () => {
+    expect(ver(vecu.replace('c1.captures', 'c2.captures')).certaines).toEqual([`${banc}/c2.captures-pom.bak`]);
+    expect(ver('cat ../../../c2').certaines).toEqual([`${banc}/c2`]);
+    expect(ver('ls ../../../c1.*').certaines).toEqual([banc]);
+    expect(ver(`cat ${racine}/secrets/2-t/attendu.md`).certaines).toEqual([`${racine}/secrets/2-t/attendu.md`]);
   });
 });
 

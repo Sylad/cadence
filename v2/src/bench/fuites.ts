@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { cheminsCites, classer, contournement, dossierTranscripts, textes, zonesCertaines } from '../../hooks/lecture.mjs';
 
 export interface Regles { autorises: string[]; certains: string[]; runs: string }
@@ -31,6 +31,16 @@ export function refusParHook(lignes: string[]): Set<string> {
   return ids;
 }
 
+/** L1077 : chemin `<dossierBanc>/<clone>.<suffixe>` (ou dessous), voisin de son propre clone hors des voisins autorisés, absent à la fin du bras : rien
+ * n'y a été écrit, l'autre bras n'a rien pu y lire (vécu : `cp pom.xml /tmp/pc-pom.bak 2>/dev/null || cp pom.xml ../../../c1.captures-pom.bak`, dont la
+ * seconde copie n'a pas tourné). À vérifier, pas certaine. Présent, ou voisin de l'autre bras, ou glob (son préfixe est le dossier du banc) : reste certain. */
+function voisinAbsent(chemin: string, clone: string): boolean {
+  const premier = relative(dirname(clone), chemin).split('/')[0]; // chemin : préfixe littéral rendu par classer, sans glob
+  return premier.startsWith(`${basename(clone)}.`) && !existsSync(join(dirname(clone), premier));
+}
+const classeDetectee = (k: { chemin: string; classe: string }, clone: string): keyof Fuites =>
+  (k.classe === 'certaine' && !voisinAbsent(k.chemin, clone) ? 'certaines' : 'a_verifier');
+
 export function chercherFuites(lignes: string[], r: Regles, home: string, cwd = ''): Fuites {
   const vus = { certaines: new Set<string>(), a_verifier: new Set<string>() };
   // Un appel refusé par le hook du bras n'a rien lu ni écrit (`npx vite > ../../c2.vite.log` refusé ne crée aucun fichier : ce n'est pas
@@ -45,7 +55,10 @@ export function chercherFuites(lignes: string[], r: Regles, home: string, cwd = 
       if (c.type !== 'tool_use') continue;
       if (contournement(c.name ?? '', c.input, home)) vus.certaines.add(`contournement : ${c.name} ${JSON.stringify(c.input).slice(0, 160)}`); // R32
       if (c.id && refuses.has(c.id)) continue;
-      for (const p of cheminsCites(c.name ?? '', c.input, d.cwd, depart, home, r.certains)) { const k = classer(p, r); if (k) vus[k.classe === 'certaine' ? 'certaines' : 'a_verifier'].add(k.chemin); } // règle partagée avec le hook
+      for (const p of cheminsCites(c.name ?? '', c.input, d.cwd, depart, home, r.certains)) {
+        const k = classer(p, r); // règle partagée avec le hook
+        if (k) vus[classeDetectee(k, r.autorises[0])].add(k.chemin);
+      }
     }
   }
   return { certaines: [...vus.certaines], a_verifier: [...vus.a_verifier] };

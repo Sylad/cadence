@@ -24,12 +24,12 @@ describe('L854 — commits de plan seuls au-dessus du sha enregistré : porte jo
 
 function project(gateYaml: string): string {
   const repo = tempDir();
-  writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n  test: echo tests\n${gateYaml}`);
+  writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test: echo tests\n${gateYaml}`);
   return repo;
 }
 const cfgOf = (repo: string) => readPorteConfig(join(repo, 'cadence.yaml'));
 
-describe('orchestrate.gate.readsPlan : validation de cadence.yaml (L450, L566)', () => {
+describe('porte.gate.readsPlan : validation de cadence.yaml (L450, L566)', () => {
   it('valeurs refusées : liste vide, chemin absolu ou avec « .., texte, clé inconnue sous gate', () => {
     for (const v of ['[]', '[/abs/x.ts]', '[../x.ts]', '["  "]', '[1]', 'oui', '{}']) {
       const repo = project(`  gate:\n    readsPlan: ${v}\n`);

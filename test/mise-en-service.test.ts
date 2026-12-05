@@ -49,11 +49,11 @@ function workRepo(statuses: Record<string, string> = { L1: 'done' }) {
   // Tous les scripts que « files » publie.
   mkdirSync(join(dir, 'scripts'));
   for (const f of (JSON.parse(readFileSync(join(REPO, 'package.json'), 'utf8')) as { files: string[] }).files.filter((n) => n.startsWith('scripts/'))) cpSync(join(REPO, f), join(dir, f));
-  mkdirSync(join(dir, 'docs/plan'), { recursive: true });
-  writeFileSync(join(dir, 'docs/plan/raf.yaml'), plan(statuses));
+  mkdirSync(join(dir, '.cadence'), { recursive: true });
+  writeFileSync(join(dir, '.cadence/raf.yaml'), plan(statuses));
   writeFileSync(join(dir, '.gitignore'), 'dist/\nnode_modules/\n');
   symlinkSync(join(REPO, 'node_modules'), join(dir, 'node_modules'), 'dir');
-  const first = commitAll(dir, 'feat(L1): premier', 'src', 'bin', 'package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.build.json', 'scripts', 'docs/plan/raf.yaml', '.gitignore', 'v2');
+  const first = commitAll(dir, 'feat(L1): premier', 'src', 'bin', 'package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.build.json', 'scripts', '.cadence/raf.yaml', '.gitignore', 'v2');
   return { dir, first };
 }
 
@@ -301,19 +301,16 @@ describe('le code en service est une copie séparée du dépôt de travail (L195
     expect(() => checkLotsDone(seul.dir, 'HEAD', undefined)).toThrow(/L3 \(dropped\)/);
   });
 
-  it('L246 — checkLotsDone lit le plan déplacé en .cadence/raf.yaml', () => {
+  it('L246 — checkLotsDone lit le plan à .cadence/raf.yaml (le docs/plan/raf.yaml hérité n\'est plus lu depuis 3.1.0, L1040)', () => {
     const { dir } = workRepo({ L1: 'done', L3: 'dropped' });
-    mkdirSync(join(dir, '.cadence'));
-    git(dir, 'mv', 'docs/plan/raf.yaml', '.cadence/raf.yaml');
     writeFileSync(join(dir, 'c.txt'), 'c');
-    commitAll(dir, 'feat(L3): jamais annulé', 'c.txt'); // le git mv est déjà indexé
+    commitAll(dir, 'feat(L3): jamais annulé', 'c.txt');
     expect(() => checkLotsDone(dir, 'HEAD', undefined)).toThrow(/L3 \(dropped\)/);
   });
 
   it('L396 — checkLotsDone lit les lots archivés (.cadence/archive/<année>.yaml) comme ceux du plan : un lot done archivé passe, un dropped archivé non annulé bloque', () => {
     const { dir } = workRepo({ L1: 'done', L2: 'dropped', L3: 'todo' });
     mkdirSync(join(dir, '.cadence/archive'), { recursive: true });
-    git(dir, 'mv', 'docs/plan/raf.yaml', '.cadence/raf.yaml');
     writeFileSync(join(dir, '.cadence/raf.yaml'), plan({ L3: 'todo' }));
     writeFileSync(join(dir, '.cadence/archive/2025.yaml'), plan({ L1: 'done' }));
     writeFileSync(join(dir, '.cadence/archive/2026.yaml'), plan({ L2: 'dropped' }));

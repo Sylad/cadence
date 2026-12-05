@@ -92,7 +92,7 @@ describe('L794 : entrée Nouveautés d un lot visible dans cadence run', () => {
 
   it('run.regenerate déclarée : la consigne dit que cadence run reconstruit les fichiers générés', async () => {
     const repo = avec(depot(), { '.cadence/raf.yaml': plan('    visible: true\n'),
-      'cadence.yaml': 'orchestrate:\n  test: test -f fait.txt\nrun:\n  regenerate:\n    - command: "true"\n' });
+      'cadence.yaml': 'porte:\n  test: test -f fait.txt\nrun:\n  regenerate:\n    - command: "true"\n' });
     const r = await lancer(repo, [travail()]);
     expect(r.p).toContain('Les fichiers que le projet génère à partir des entrées sont reconstruits par cadence run après toi (run.regenerate de cadence.yaml) : ne les régénère pas toi-même.');
   });
@@ -107,7 +107,7 @@ describe('L794 : lecture du plan et des entrées', () => {
     expect(lotVisible(depot(), 'L1')).toBe(false); // pas de plan
     expect(lotVisible(avec(depot(), { '.cadence/raf.yaml': 'lots: [' }), 'L1')).toBe(false); // illisible
     const mappe = avec(depot(), {
-      'cadence.yaml': 'orchestrate:\n  test: test -f fait.txt\nplan:\n  path: plan/lots.yaml\n  lots: items\n  fields:\n    id: code\n    visible: affiche\n',
+      'cadence.yaml': 'porte:\n  test: test -f fait.txt\nplan:\n  path: plan/lots.yaml\n  lots: items\n  fields:\n    id: code\n    visible: affiche\n',
       'plan/lots.yaml': 'items:\n  - code: UX-1\n    affiche: true\n  - code: UX-2\n',
     });
     expect(lotVisible(mappe, 'UX-1')).toBe(true);

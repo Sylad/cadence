@@ -14,8 +14,9 @@ const GRID = 'perf:\n  prices:\n    opus: { input: 15, output: 75, cacheRead: 1.
 const LOTS = [{ id: 'L805', finished: '2026-11-23' }, { id: 'L798', finished: '2026-11-20' }, { id: 'L765', finished: '2026-11-18' }, { id: 'L804', finished: '2026-11-23' }, { id: 'L900', finished: '2026-11-21' }];
 const PLAN = `version: 1\nproject: "alpha"\nprefix: L\nlots:\n${LOTS.map((l) => `  - id: ${l.id}\n    title: "t"\n    status: done\n    estimate: 1\n    created: 2026-11-10\n    finished: ${l.finished}`).join('\n')}\n`;
 
-type Layout = 'défaut' | 'hérité' | 'déclaré';
-const PLAN_FILE: Record<Layout, string> = { défaut: '.cadence/raf.yaml', hérité: 'docs/plan/raf.yaml', déclaré: 'gestion/feuille.yaml' };
+// Le plan hérité docs/plan/raf.yaml n'est plus lu depuis 3.1.0 (L1040) : deux emplacements restent.
+type Layout = 'défaut' | 'déclaré';
+const PLAN_FILE: Record<Layout, string> = { défaut: '.cadence/raf.yaml', déclaré: 'gestion/feuille.yaml' };
 
 /** Un dépôt `alpha` (avec un sous-dossier src/lib) dont le plan est à l'emplacement `layout`, et les états de cadence run à côté de lui (.cadence-run). */
 function depot(layout: Layout, grid: 'depot' | 'dossier' = 'dossier'): string {
@@ -55,7 +56,7 @@ function expectMeasured(data: any): void {
 }
 
 describe('cadence perf lancé dans un dépôt lit le plan de ce dépôt (L973)', () => {
-  for (const layout of ['défaut', 'hérité', 'déclaré'] as const) {
+  for (const layout of ['défaut', 'déclaré'] as const) {
     for (const where of ['racine', 'sous-dossier'] as const) {
       it(`plan ${PLAN_FILE[layout]}, lancé depuis ${where === 'racine' ? 'la racine du dépôt' : 'src/lib'}`, async () => {
         const repo = depot(layout);
@@ -75,7 +76,7 @@ describe('cadence perf lancé dans un dépôt lit le plan de ce dépôt (L973)',
   });
 
   it('le dossier passé en argument est lu comme le dossier courant : `cadence perf src` dans un dépôt', async () => {
-    const repo = depot('hérité');
+    const repo = depot('défaut');
     const { code, data } = await perf(dirname(repo), ['alpha/src']);
     expect(code).toBe(0);
     expectMeasured(data);

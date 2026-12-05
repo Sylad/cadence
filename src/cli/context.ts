@@ -1,12 +1,11 @@
 // Le contexte commun des commandes de raf et de cadence : les options, ce que dispatch construit, les assistants partagés.
 import { parseArgs } from 'node:util';
 import { OPTIONS_RAF } from '../../scripts/options-raf.mjs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { defaultPlan, PLAN_DEFAULT, PLAN_LEGACY, readPlanConfig } from '../plan/plan-config.js';
 import { readNewsConfig } from '../news/news-config.js';
 import type { Day } from '../dates.js';
-import { shellQuote } from '../deliver/deliver.js';
-import { gitCommonDir, gitRoot, isTracked } from '../git.js';
+import { gitCommonDir, gitRoot } from '../git.js';
 import { publicTitleTooLong } from '../news/news.js';
 import { type Lot, Plan, RafError } from '../plan/plan.js';
 import { dryLoaded } from '../plan/plan-dry.js';
@@ -63,12 +62,10 @@ export function buildCtx(base: EarlyCtx & { command: string }): Ctx {
   // Installer les skills ou le hook ne lit pas le plan : un cadence.yaml fautif ne doit pas l'empêcher.
   const installing = command === 'skills' || (command === 'hook' && rest[0] === 'install');
   const planConfig = installing ? null : readPlanConfig(configPath, root);
-  // Le défaut (ni --file, ni RAF_FILE, ni plan:) : .cadence/raf.yaml, ou le docs/plan/raf.yaml hérité, dont le déplacement est proposé sur stderr.
-  // --file et RAF_FILE se lisent depuis le dossier courant ; le plan: de cadence.yaml, depuis la racine du dépôt où est ce fichier.
   const chosen = values.file ?? io.env.RAF_FILE ?? planConfig?.path;
-  const fallback = chosen === undefined ? defaultPlan(root) : null;
-  const planPath = resolve(io.cwd, values.file ?? io.env.RAF_FILE ?? (planConfig?.path !== undefined ? resolve(root, planConfig.path) : fallback!.path));
-  if (fallback?.legacy && !installing) (io.notice ?? io.err)(legacyPlanLine(root, fallback.legacy));
+  // --file et RAF_FILE se lisent depuis le dossier courant ; le plan: de cadence.yaml, depuis la racine du dépôt où est ce fichier.
+  const named = values.file ?? io.env.RAF_FILE ?? resolve(root, chosen ?? PLAN_DEFAULT);
+  const planPath = chosen === undefined && !installing ? defaultPlanOf(root, io) : resolve(io.cwd, named);
   const loadPlan = () => dryLoaded(planPath, () => Plan.load(planPath, { ...planConfig?.settings, config: configPath }));
   const newsDir = newsDirOf(root, values.dir, io);
   // Limite DÉCLARÉE (news.publicTitleMax) : sans clé, seul « raf check » avertit ; avec, la pose d'un titre public est refusée.
@@ -81,6 +78,16 @@ export function buildCtx(base: EarlyCtx & { command: string }): Ctx {
     if (rest.length < n) throw new RafError(`usage : raf ${usage}`);
   };
   return { ...base, configPath, planConfig, planPath, chosen, loadPlan, newsDir, refuseLongTitle, need };
+}
+
+/**
+ * Le plan par défaut (ni --file, ni RAF_FILE, ni plan:) : .cadence/raf.yaml ; un docs/plan/raf.yaml hérité seul est refusé (cadence migrate le déplace),
+ * à côté de .cadence/raf.yaml il est ignoré, dit sur stderr.
+ */
+function defaultPlanOf(root: string, io: Io): string {
+  const { path, ignored } = defaultPlan(root);
+  if (ignored) (io.notice ?? io.err)(`raf: ${PLAN_LEGACY} n'est plus lu (3.1.0) : ${PLAN_DEFAULT} fait foi (supprimer ou fusionner l'ancien)`);
+  return path;
 }
 
 /**
@@ -121,15 +128,5 @@ export function knownLot(plan: Plan, id: string, subtask: string): Lot {
 /** Le plan, relatif à la racine du dépôt git (comme les fichiers d'un commit), séparateurs `/`. */
 export function planFileIn(root: string, planPath: string): string {
   return relative(gitRoot(root) ?? root, planPath).split('\\').join('/');
-}
-
-/**
- * La ligne stderr d'un docs/plan/raf.yaml hérité : le déplacement proposé (jamais fait), ou l'avertissement quand .cadence/raf.yaml existe aussi.
- * La commande proposée commence par `cd <racine>` : elle s'exécute telle quelle depuis n'importe quel dossier (et non depuis la racine
- * seulement) et, sous `session --all`, elle nomme le projet dont il s'agit.
- */
-function legacyPlanLine(root: string, legacy: 'read' | 'ignored'): string {
-  if (legacy === 'ignored') return `raf: ${PLAN_LEGACY} est ignoré : ${PLAN_DEFAULT} existe aussi et fait foi (supprimer ou fusionner l'ancien)`;
-  return `raf: ${PLAN_LEGACY} est l'ancien emplacement du plan ; le déplacer : cd ${shellQuote(root)} && mkdir -p ${dirname(PLAN_DEFAULT)} && ${gitRoot(root) && isTracked(root, PLAN_LEGACY) ? 'git mv' : 'mv'} ${PLAN_LEGACY} ${PLAN_DEFAULT}`;
 }
 

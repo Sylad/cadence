@@ -13,14 +13,14 @@ afterEach(cleanupTempDirs);
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 
-function project(orchestrate: string, o: { name?: string; files?: Record<string, string>; lock?: boolean } = {}) {
+function project(porte: string, o: { name?: string; files?: Record<string, string>; lock?: boolean } = {}) {
   const remote = fakeRemote();
   const mark = join(tempDir(), 'ran.log');
   const name = o.name ?? 'depot';
   const repo = join(tempDir(), name);
   mkdirSync(repo);
   for (const a of [['init', '-q', '-b', 'main'], ['config', 'user.email', 't@example.com'], ['config', 'user.name', 'T'], ['config', 'commit.gpgsign', 'false']]) git(repo, ...a);
-  writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n${orchestrate.replaceAll('{MARK}', mark)}verify:\n  inPlace: false\n`);
+  writeFileSync(join(repo, 'cadence.yaml'), `porte:\n${porte.replaceAll('{MARK}', mark)}verify:\n  inPlace: false\n`);
   writeFileSync(join(repo, '.gitignore'), 'node_modules/\n');
   if (o.lock !== false) writeFileSync(join(repo, 'package-lock.json'), '{"v":1}\n');
   for (const [f, c] of Object.entries(o.files ?? {})) {

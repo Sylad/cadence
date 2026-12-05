@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, unlinkSync
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { isNode, isScalar, parse, parseDocument, type Document } from 'yaml';
-import { defaultPlan, readPlanConfig } from '../plan/plan-config.js';
+import { PLAN_DEFAULT, PLAN_LEGACY, planHeriteRefuse, readPlanConfig } from '../plan/plan-config.js';
 import { readDocsConfig } from '../docsync/docs-config.js';
 import { readHookConfig } from '../hook/hook-config.js';
 import { readMigrateConfig } from '../migrate/migrate-config.js';
@@ -231,10 +231,10 @@ export function configSet(parent: string, key: string, valueText: string, opts: 
       skip(`plan en lecture seule (tenu par un autre outil) sans commande de création : nommer plan.add dans son cadence.yaml, ou créer le lot de config avec l'outil du projet puis poser ${key}`);
       continue;
     }
-    const planPath = found.path ?? defaultPlan(dir).path;
+    const planPath = found.path ?? join(dir, PLAN_DEFAULT);
     const planRel = relative(dir, planPath).split('\\').join('/');
-    if (!existsSync(planPath)) {
-      skip(`pas de plan à ${planRel}`);
+    if (sansPlan(dir, planPath, planRel)) {
+      skip(sansPlan(dir, planPath, planRel)!);
       continue;
     }
     const produced = found.settings.onWrite?.files ?? [];
@@ -286,23 +286,21 @@ export function configSet(parent: string, key: string, valueText: string, opts: 
 }
 
 /**
- * Une clé de la porte posée sous le nom que le fichier ne lit pas. `porte.<clé>` sur un dépôt non migré (ancien nom
- * seul) créerait `porte:` à côté, qui l'emporterait et laisserait la porte sans test ni build, commité ; une clé sous
- * l'ancien nom à côté de `porte:` créerait l'ancien nom à côté du nouveau (refusé à la lecture). Sans aucune des deux,
- * l'ancien nom se pose encore (il se lit, avec un avertissement). `setKey` lève cette raison : configSet saute le
- * projet (« la clé ne se pose pas dans ce cadence.yaml (…) »). La raison de sauter le projet, ou null quand la clé ne
- * touche pas la porte ou se pose sous le nom lu. Le texte relu est valide (vérifié avant).
+ * Une clé de la porte que ce cadence.yaml ne lirait pas : une clé sous `orchestrate:`, l'ancien nom de `porte:`, plus lu depuis 3.1.0. `porte.<clé>` sur un dépôt
+ * encore sous `orchestrate:` : la porte y est refusée à la lecture (cadence migrate d'abord). `setKey` lève cette raison : configSet saute le projet
+ * (« la clé ne se pose pas dans ce cadence.yaml (…) »). La raison de sauter le projet, ou null quand la clé ne touche pas la porte ou se pose.
  */
 export function porteSousAutreNom(before: string, key: string): string | null {
   const [tete, ...reste] = key.split('.');
-  if (tete !== 'porte' && tete !== 'orchestrate') return null;
-  const { cle } = clePorte(parse(before));
-  const suite = reste.length ? `.${reste.join('.')}` : '';
-  if (tete === 'porte' && cle === 'orchestrate') {
-    return `la porte de ce projet est encore sous son ancien nom orchestrate: : poser ${key} créerait porte: à côté, qui l'emporterait et laisserait la porte sans test ni build — lancer d'abord cadence migrate dans ce projet (il renomme orchestrate: en porte:), puis reposer ${key}`;
-  }
-  if (tete === 'orchestrate' && cle === 'porte' && parse(before)?.porte != null) return `orchestrate: est l'ancien nom de porte: (L855) : poser porte${suite}`;
-  return null;
+  if (tete === 'orchestrate') return `orchestrate: (ancien nom de porte:) n'est plus lue depuis 3.1.0 : poser porte${reste.length ? `.${reste.join('.')}` : ''}`;
+  const { refus } = tete === 'porte' ? clePorte(parse(before)) : {};
+  return refus ? `la porte de ce projet ne se lit pas — ${refus} ; puis reposer ${key}` : null;
+}
+
+/** Pourquoi le projet n'a pas de plan où créer le lot de config, ou null ; le plan hérité docs/plan/raf.yaml seul est refusé comme partout. */
+function sansPlan(dir: string, planPath: string, planRel: string): string | null {
+  if (existsSync(planPath)) return null;
+  return existsSync(join(dir, PLAN_LEGACY)) ? planHeriteRefuse(dir).message : `pas de plan à ${planRel}`;
 }
 
 /** Où est le plan et est-il en lecture seule, d'après le texte de config modifié. */

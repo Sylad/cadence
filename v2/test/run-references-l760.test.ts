@@ -10,7 +10,7 @@ import { commite, depot, fauxClaude, git, io } from './run-outils.js';
 /** Un dépôt de test dont le cadence.yaml porte, en plus de la porte, le bloc `references` donné (commité). */
 function depotAvec(references: string): string {
   const repo = depot();
-  writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n  test: test -f fait.txt\n${references}`);
+  writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test: test -f fait.txt\n${references}`);
   git(repo, 'add', '.'); git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'references');
   return repo;
 }

@@ -74,7 +74,7 @@ describe('L705 : coupes du socle de cadence run', () => {
 
   it('C1 : run.worktreeOutside: true met le worktree sous CADENCE_HOME/run-worktrees ; l\'état reste à côté du dépôt, intégration comme avant', () => {
     const repo = depot();
-    writeFileSync(join(repo, 'cadence.yaml'), 'orchestrate:\n  test: test -f fait.txt\nrun:\n  worktreeOutside: true\n');
+    writeFileSync(join(repo, 'cadence.yaml'), 'porte:\n  test: test -f fait.txt\nrun:\n  worktreeOutside: true\n');
     git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qam', 'c1');
     let cwd = '';
     const e = executerRun({ repo, demande: 'x', exec: fauxClaude([(c) => { cwd = c; commite('fait.txt')(c); }]), out: () => {} });
@@ -87,7 +87,7 @@ describe('L705 : coupes du socle de cadence run', () => {
 
   it('C1 : une valeur qui n\'est pas un booléen est refusée avant toute création', () => {
     const repo = depot();
-    writeFileSync(join(repo, 'cadence.yaml'), 'orchestrate:\n  test: "true"\nrun:\n  worktreeOutside: oui\n');
+    writeFileSync(join(repo, 'cadence.yaml'), 'porte:\n  test: "true"\nrun:\n  worktreeOutside: oui\n');
     expect(() => executerRun({ repo, demande: 'x', exec: fauxClaude([]), out: () => {} })).toThrow(/run\.worktreeOutside : true ou false attendu/);
     expect(existsSync(join(dirname(repo), '.cadence-run')) ? readdirSync(join(dirname(repo), '.cadence-run')) : []).toEqual([]);
     expect(git(repo, 'branch', '--list', 'cadence/*')).toBe('');

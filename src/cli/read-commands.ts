@@ -15,7 +15,6 @@ import { buildNews, loadEntries, newEntry, newsData, newsIssues, stampEntries } 
 import { writingCheck } from '../news/news-writing.js';
 import { type Lot, Plan, RafError, type Status, STATUSES } from '../plan/plan.js';
 import { dueLine, recurringByDue } from '../plan/recurring.js';
-import { quickwinLines, quickwins, readMax } from '../plan/quickwins.js';
 import { schedule } from '../plan/schedule.js';
 import { coverageCommand } from '../ref/coverage.js';
 import { lotReviewAdvice, reviewAdviceLine } from '../review/review-advice.js';
@@ -247,14 +246,6 @@ export function cmdGantt(c: Ctx): number | Promise<number> {
 /** raf now : ce qui est en cours, la suite, les derniers terminés. */
 export function cmdNow(c: Ctx): number {
   return now(c.loadPlan(), c.root, c.newsDir, c.today, c.io);
-}
-
-/** raf quickwins [--by champ] [--max jours] : les gains rapides prêts, groupés par un champ d'extension, et les prêts non estimés. */
-export function cmdQuickwins(c: Ctx): number {
-  const { values, io, loadPlan, planConfig, today } = c;
-  const declared = Object.keys(planConfig?.settings.extras ?? {});
-  for (const l of quickwinLines(quickwins(loadPlan(), { by: values.by, max: readMax(values.max), declared, today }), values.by)) io.out(l);
-  return 0;
 }
 
 /** raf news … : les entrées Nouveautés. */

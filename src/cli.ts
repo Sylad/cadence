@@ -4,12 +4,12 @@ import { gitRoot } from './git.js';
 import { RafError, setPlanNotice } from './plan/plan.js';
 import { setConfigNotice } from './porte/porte-config.js';
 import {
-  cmdAdd, cmdArchive, cmdDid, cmdDocsOk, cmdEstimate, cmdIgnore, cmdMove, cmdNote, cmdApres, cmdPublic, cmdScreen, cmdSetStatus, cmdStatus, cmdTitle,
+  cmdAdd, cmdArchive, cmdDocsOk, cmdEstimate, cmdIgnore, cmdMove, cmdNote, cmdApres, cmdPublic, cmdScreen, cmdSetStatus, cmdStatus, cmdTitle,
   cmdTodo, cmdUses, cmdVisible,
 } from './cli/lot-commands.js';
 import { cmdImport } from './cli/import-commands.js';
 import { cmdPlan } from './cli/plan-commands.js';
-import { cmdCheck, cmdCommits, cmdEvents, cmdExport, cmdGantt, cmdList, cmdNews, cmdNow, cmdQuickwins, cmdRef, cmdShow } from './cli/read-commands.js';
+import { cmdCheck, cmdCommits, cmdEvents, cmdExport, cmdGantt, cmdList, cmdNews, cmdNow, cmdRef, cmdShow } from './cli/read-commands.js';
 import { cmdGate, cmdHook } from './cli/gates.js';
 import { cmdInit, cmdMigrate, cmdSkills } from './cli/setup-commands.js';
 import { cmdSpec, cmdSpecChecks } from './cli/spec-commands.js';
@@ -72,7 +72,6 @@ Une seule aide : « raf --help », « cadence --help » et « cadence help » im
   raf demande [new "texte" [--lot L12]… [--precision "texte"]… | <D-n> [precision "texte" | etat ouverte|livrée|vérifiée|abandonnée ["preuve ou raison"] | lot <id>]]   le registre des demandes (.cadence/demandes/D-<n>.json, L722) : sans argument les demandes ouvertes, avec D-n l'entrée ; new crée D-<n suivant> (L841 : texte mot pour mot, date du jour, ouverte, preuve null, precisions [], imprime « Noté D-n : … » ; sur une branche tenue le D-n est réservé tout de suite ; L910 : --lot écrit lots, --precision une précision datée, l'entrée jouée depuis l'attente est commitée) ; precision ajoute une précision datée (le texte d'origine n'est jamais réécrit), etat change l'état (preuve requise pour livrée et vérifiée, ajoutée à la preuve d'avant ; raison pour abandonnée, rangée dans raison avec la date et l'état d'avant), lot rattache un lot ; mis en attente sur une branche tenue, une écriture invalide refusée avant
   --verbose             avec done, ux, review, note, move ou public : imprime la ligne « id  état  titre entier » du lot touché ; avec hook post-commit : le titre entier (sinon 60 caractères au plus)
   raf title <id> "nouveau titre"   remplace le titre d'un lot, de tout statut (done compris), et note l'ancien dans une note datée
-  raf did <id> ["texte"]   un lot récurrent (--every) a été refait : le « dû depuis N j » repart de aujourd'hui
   raf ux enable         revue UX obligatoire avant « done » pour les lots --visible
   raf ux <id> "verdict" enregistre la revue d'ergonomie du lot (agent ux-reviewer)
   raf review enable     revue de code obligatoire avant « done » pour les lots qui ont des commits
@@ -81,7 +80,6 @@ Une seule aide : « raf --help », « cadence --help » et « cadence help » im
   raf commits <id>      les commits du lot que compte la porte de revue de code, du plus ancien au plus récent ; --revue : le modèle conseillé pour relire ses commits non revus (L976), la ligne de lead tour et de la fin de cadence run
   cadence relecture <lot> --brief <fichier> [--rapport <fichier>] [--passe n]   second relecteur externe optionnel (L1059, clé review.second de cadence.yaml ; absente, aucun appel) : lancé par le lead en parallèle de la revue, sur le même brief (entrée standard), pour un lot visible (passes 1 et 2) ou la 1re passe d'un lot à logique d'états (review.second.statePaths) ; jamais au-delà de la 2e passe ni sur un lot de doc ou de plan seul ; au plus review.second.cap relectures (8) par fenêtre glissante de windowHours (5 h), au-delà la revue seule suffit et la sortie le dit ; sa sortie va au rapport (--rapport, sinon <brief>.second-relecteur.md) ; code 0 même relecteur indisponible
   raf now               ce qui est en cours, la suite, les derniers terminés
-  raf quickwins [--by champ] [--max j]   les gains rapides prêts (estimation ≤ 0,25 j, ou ⚡), groupés par un champ d'extension déclaré (plan.extras) ; à part, les prêts sans estimation
   raf list [--status todo|doing|done|dropped] [--json]   les lots, une ligne chacun ; --json : un tableau JSON des lots (clés du fichier du plan, champs d'extension sous extras)
   raf export [--json]   le plan entier en un document JSON stable (schema, project, prefix, lots avec champs d'extension, archivés compris), sans date de génération
   raf events [--since AAAA-MM-JJ] [--json]   les événements du plan : cree, demarre, termine, abandonne, livre, note (dates et notes des lots), etat (changements de state: dans l'historique git du plan) et commit (un par lot cité) ; --json : { schema, project, events }
@@ -93,9 +91,8 @@ Une seule aide : « raf --help », « cadence --help » et « cadence help » im
   raf import --from-config [--out plan-natif.yaml] [--verify] [--rename ancien=nouveau]… [--force] [--dry-run]   écrit en natif (.cadence/raf.yaml par défaut) le plan tenu par un autre outil que décrit cadence.yaml (plan.lots, fields, statuses, estimates), sans perte : états d'origine gardés (state:), effort en jours (estimate_label:), sous-lots à plat avec parent:, clés non mappées recopiées telles quelles (--rename pour celles qui portent un nom du natif) ; le fichier d'origine n'est jamais touché ; --verify relit le fichier écrit et rejoue l'écriture inverse ; --dry-run vérifie sans écrire
   raf import --to-config [--from plan-natif.yaml] [--out plan.yaml] [--rename ancien=nouveau]… [--force] [--dry-run]   le chemin inverse : réécrit au format d'origine (états, effort en libellé, alias, clés non mappées) le plan natif, écritures faites depuis comprises ; remplace la liste des lots du fichier d'origine (--force) en gardant ses autres clés ; refuse un statut qu'aucun état du format ne porte
   cadence config set <clé> <valeur> --all [--dry-run] [--depth n]   pose la même clé dans le cadence.yaml de chaque projet du dossier (ceux de lead tour), commentaires et ordre gardés, un lot de config qui la cite (raf add + start) et un commit à chemin explicite par projet ; ne pousse pas ; liste ce qui est fait et sauté (dépôt sale, déjà posée, plan en lecture seule) ; s'arrête sur une config qui ne se relit pas
-  raf migrate [--dry-run] [--strict] | cadence migrate [--dry-run] [--strict]   déplace docs/plan/raf.yaml vers .cadence/raf.yaml (git mv) et réécrit les lecteurs du chemin dans le dépôt ; renomme la clé orchestrate: de cadence.yaml en porte: et retire les clés qui ne servaient qu'aux vagues (L855, commentaires gardés) ; nomme sur stderr (chemin:ligne) les tests du projet qui lisent encore la clé orchestrate, à faire lire porte (L999), --strict refuse alors la migration ; --dry-run les liste sans rien toucher ; refusé sur une branche tenue par un programme (L948) ; refus tant qu'un lecteur n'est pas traité (migrate.keep de cadence.yaml pour ceux qui ne lisent pas le plan) ; rejouable
+  raf migrate [--dry-run] [--strict] | cadence migrate [--dry-run] [--strict]   déplace le plan hérité docs/plan/raf.yaml (plus lu depuis 3.1.0) vers .cadence/raf.yaml (git mv) et réécrit les lecteurs du chemin dans le dépôt ; renomme la clé orchestrate: (plus lue depuis 3.1.0) de cadence.yaml en porte: et retire les clés qui ne servaient qu'aux vagues (L855, commentaires gardés) ; nomme sur stderr (chemin:ligne) les tests du projet qui lisent encore la clé orchestrate, à faire lire porte (L999), --strict refuse alors la migration ; --dry-run les liste sans rien toucher ; refusé sur une branche tenue par un programme (L948) ; refus tant qu'un lecteur n'est pas traité (migrate.keep de cadence.yaml pour ceux qui ne lisent pas le plan) ; rejouable
   raf hook install      (pre-commit et post-commit ; cadence.yaml hook.autostart: warn|refuse|start ; hook.docs: warn|refuse, un fix( qui change un identifiant cité par la doc sans la toucher ; le pre-commit refuse un commit sur une branche tenue par un programme, voir raf attente ; dans un pre-commit maison le bloc raf va en tête, une réinstallation l'y déplace)
-  cadence orchestrate   retiré (L850, retrait des vagues) : tous ses modes répondent code 2 ; un lot se fait avec cadence run "<demande>" --lot <lot>, les runs se suivent avec cadence run --liste, les créneaux libres dans le tableau du lead (lead tour)
   cadence lead tour [dossier] [--idle 3] [--depth n] [--json]   le tableau du lead, sans modèle (et, sous les lignes, ⚠ N lots done depuis le dernier tag v<x.y.z> quand des lots en service ne sont pas publiés) : une ligne par sous-dossier qui a un plan, ou la ligne du dossier seul s'il est lui-même un projet (en cours, dérive, notes de clôture, prochain lot tirable, dépôt), précédées de l'en-tête perf : une ligne par ⚠ de cadence perf, rien si tout est stable
   cadence suivant [dossier] [--depth n] [--json]   sans modèle et sans rien lancer (L931) : le prochain projet:lot à lancer depuis le dossier parent, ou « rien » avec la raison ; ordre priority: du cadence.yaml du dossier (sinon celui du tour), créneaux libres du registre (0 : rien), dépôt tenu sauté (cadence run vivant, tâche locale, livraison, porte, banc), un lot en cours sans run ni commit avant un lot neuf (run fini ou commits : en revue, jamais relancé), puis un lot en tête (validé par l'humain ou son apres: passé, L1018), puis les tirables aux ressources libres hors « à décider » et porte.continue (exclude, maxEstimate, « non tirable ») ; code 0 un lot, 1 rien ; lead tour en donne la ligne « prochain dans l'ordre » ; avec la clé lancement: (L1022), la machine où le lancer d'après les sondes, ou « attendre » si aucune n'est sous ses seuils
   cadence lead priority <projet> --before|--after <projet> [dossier] [--depth n]   range un projet dans la liste priority: du cadence.yaml du dossier (ordre du tour, de cadence suivant et du panneau des lots), commentaires gardés ; ne commite pas
@@ -129,15 +126,26 @@ Un commit qui ne touche que le plan, la clé plan: de cadence.yaml (deliver/sess
 publié par exemple, ainsi que le fichier d'attendus QA : docs/qa/expectations.md ou qa.expectations) n'a pas à en citer, et ne compte pas pour les lots qu'il cite ; le sujet n'y change rien.
 Un lot --visible attend une entrée Nouveautés (docs/nouveautes/, --dir) avec capture ; raf check le vérifie.
 Un texte qui commence par « - » se passe après « -- » : raf note L1 -- "-5 %".
-Le plan est .cadence/raf.yaml (versionné, jamais publié avec docs/ ; un docs/plan/raf.yaml hérité reste lu, raf propose le git mv (mv si git ne le suit pas), avec cd <racine> pour qu'il s'exécute de n'importe quel dossier), ou celui que nomme « plan: » dans cadence.yaml ; un plan tenu par un
+Le plan est .cadence/raf.yaml (versionné, jamais publié avec docs/ ; un docs/plan/raf.yaml hérité n'est plus lu depuis 3.1.0 : raf le refuse et nomme cadence migrate, qui le déplace), ou celui que nomme « plan: » dans cadence.yaml ; un plan tenu par un
 autre outil se lit sans migration (correspondance des champs, voir docs/raf.md du paquet @sylad/cadence) et reste en lecture seule.
 Options communes : --file chemin (ou RAF_FILE), RAF_TODAY=AAAA-MM-JJ pour figer la date.`;
 
-/** La réponse de `cadence orchestrate` (tous modes), commande retirée : ce qu'on utilise à la place, sans pile d'erreur. */
-export const ORCHESTRATE_RETIRE =
-  'cadence orchestrate est retiré (L850, retrait des vagues) : un lot se fait avec cadence run "<demande>" --lot <lot> ' +
-  '(une demande, une session, porte, intégration ; cadence run --help), les runs en cours se suivent avec cadence run --liste ' +
-  'et les créneaux libres avec cadence lead tour.';
+/**
+ * Les commandes retirées en 3.1.0 : leur nom tapé (tous modes, toutes options) répond par ce qui les remplace, code 2, sans pile d'erreur. `raf <nom>`
+ * et `cadence <nom>` passent par `run` ; bin/cadence.js lit la table pour un outil qu'il ne connaît plus.
+ */
+export const COMMANDES_RETIREES: Readonly<Record<string, string>> = {
+  'cadence orchestrate': 'cadence orchestrate est retiré (3.1.0) : un lot se fait avec cadence run "<demande>" --lot <lot> (une demande, une session, porte, '
+    + 'intégration ; cadence run --help), les runs en cours se suivent avec cadence run --liste et les créneaux libres avec cadence lead tour.',
+  'raf did': 'raf did est retiré (3.1.0) : un lot récurrent refait se note à la main, last: <AAAA-MM-JJ> sur le lot dans le plan '
+    + '(le « dû depuis N j » repart de ce jour), et raf note <lot> "texte" pour la trace.',
+  'raf quickwins': 'raf quickwins est retiré (3.1.0) : les gains rapides prêts (estimation ≤ 0,25 j, ou ⚡) sont listés par cadence session start '
+    + '(section « Gains rapides »), les lots prêts par raf now.',
+};
+
+/** Le message d'une commande retirée, sous `raf` comme sous `cadence` ; undefined pour une commande vivante. */
+const commandeRetiree = (nom: string | undefined): string | undefined =>
+  nom === undefined ? undefined : Object.entries(COMMANDES_RETIREES).find(([k]) => k.split(' ')[1] === nom)?.[1];
 
 /** Le nom et la version du paquet (`package.json` est à côté de `src/` comme de `dist/`). */
 function ownPackage(): { name: string; version: string } {
@@ -155,9 +163,10 @@ export function run(argv: string[], io: Io): number | Promise<number> {
       io.out(argv[1] === '--canal' ? canalLine(own.version, own.name, distTags(own.name, io.env)) : own.version);
       return 0;
     }
-    // Commande retirée : tous ses modes répondent par ce qui la remplace.
-    if (argv[0] === 'orchestrate') {
-      io.err(ORCHESTRATE_RETIRE);
+    // Commande retirée : tous ses modes répondent par ce qui la remplace, avant toute lecture du plan.
+    const retiree = commandeRetiree(argv[0]);
+    if (retiree) {
+      io.err(retiree);
       return 2;
     }
     const result = dispatch(argv, io);
@@ -217,7 +226,6 @@ const WITH_PLAN: Record<string, (c: Ctx) => number | Promise<number>> = {
   status: cmdStatus,
   todo: cmdTodo,
   note: cmdNote,
-  did: cmdDid,
   title: cmdTitle,
   uses: cmdUses,
   plan: cmdPlan,
@@ -238,7 +246,6 @@ const WITH_PLAN: Record<string, (c: Ctx) => number | Promise<number>> = {
   export: cmdExport,
   events: cmdEvents,
   now: cmdNow,
-  quickwins: cmdQuickwins,
   ignore: cmdIgnore,
   'docs-ok': cmdDocsOk,
   check: cmdCheck,
@@ -254,8 +261,8 @@ const WITH_PLAN: Record<string, (c: Ctx) => number | Promise<number>> = {
   ref: cmdRef,
 };
 
-/** Les commandes que `run` dispatche, plus la commande retirée qui a sa propre branche : le test d'aide vérifie qu'elles figurent toutes dans `HELP`. */
-export const COMMAND_TABLES = [...new Set([...Object.keys(BEFORE_PLAN), ...Object.keys(WITH_PLAN), 'orchestrate'])];
+/** Les commandes que `run` dispatche : le test d'aide vérifie qu'elles figurent toutes dans `HELP`. */
+export const COMMAND_TABLES = [...new Set([...Object.keys(BEFORE_PLAN), ...Object.keys(WITH_PLAN)])];
 
 // Une session lancée par cadence ne ferme pas un lot, n'enregistre pas de verdict à la place du lead et ne livre pas.
 const LEAD_ONLY = new Set(['done', 'ux', 'review', 'deliver']);

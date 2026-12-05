@@ -31,8 +31,8 @@ The known keys are `test`, `build`, `testReplay`, `testRelated`, `worktreeDeps`,
 `accept` ([acceptation](acceptation.md)), `prodAccess` (`cadence run`), `verdict` (the pre-push of a read-only plan),
 `spec` (`dir` of the screen sheets) and `continue` (`cadence suivant`). The reference, the old name `orchestrate:` and
 **`cadence migrate`**, which renames it and removes the keys that only served the waves, are in
-[config](config.md#the-gate-key-porte-formerly-orchestrate). A project still under `orchestrate:` is read with a
-warning; with both keys the gate is refused.
+[config](config.md#the-gate-key-porte-formerly-orchestrate). A project still under `orchestrate:` has its gate refused
+since 3.1.0 (L1040) until `cadence migrate` renames the key; with both keys the gate is refused too.
 
 **No production from a session (`prodAccess`, L168).** A session started by cadence gets `KUBECONFIG=/dev/null` and loses
 `KUBERNETES_SERVICE_HOST`, `KUBERNETES_SERVICE_PORT`, `KUBE_TOKEN`, `ARGOCD_SERVER`, `ARGOCD_AUTH_TOKEN`, `ARGOCD_OPTS`,

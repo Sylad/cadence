@@ -142,7 +142,7 @@ describe('remettreANiveau : un npm ci en échec laisse le node_modules d\'avant 
 /** Un dépôt propre dont la porte est `true` et dont node_modules est en retard sur package-lock.json. */
 function depotEnRetard(): { repo: string; sha: string } {
   const repo = gitRepo();
-  writeFileSync(join(repo, 'cadence.yaml'), 'orchestrate:\n  test: "true"\n');
+  writeFileSync(join(repo, 'cadence.yaml'), 'porte:\n  test: "true"\n');
   writeFileSync(join(repo, '.gitignore'), 'node_modules/\n');
   writeFileSync(join(repo, 'package-lock.json'), lockfile({ tailwindcss: '4.1.0' }));
   writeFileSync(join(repo, 'package.json'), JSON.stringify({ name: 'x' }));

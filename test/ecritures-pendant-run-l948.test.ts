@@ -195,7 +195,7 @@ describe('L948 (3) : raf migrate est refusé sur une branche tenue (il déplace 
  */
 const RANGEES: Record<string, string> = {
   // écrivent le plan ou le registre : writesPlan les met en attente (vérifié plus bas)
-  add: 'attente', note: 'attente', start: 'attente', done: 'attente', drop: 'attente', todo: 'attente', did: 'attente', title: 'attente',
+  add: 'attente', note: 'attente', start: 'attente', done: 'attente', drop: 'attente', todo: 'attente', title: 'attente',
   uses: 'attente', move: 'attente', public: 'attente', apres: 'attente', screen: 'attente', estimate: 'attente', visible: 'attente', ignore: 'attente',
   'docs-ok': 'attente', review: 'attente', ux: 'attente', demande: 'attente', status: 'attente', archive: 'attente', plan: 'attente', spec: 'attente',
   // écrivent le plan par leur propre chemin
@@ -212,9 +212,9 @@ const RANGEES: Record<string, string> = {
   // n'écrivent ni le plan ni le registre
   lead: 'lecture', suivant: 'lecture', corrections: 'lecture', perf: 'lecture', inspect: 'lecture', cost: 'lecture', ref: 'lecture du plan',
   'claude-hook': 'lecture', session: 'notes de session, pas le plan', commits: 'lecture', show: 'lecture', list: 'lecture', export: 'lecture',
-  events: 'lecture', now: 'lecture', quickwins: 'lecture', check: 'lecture', gantt: 'lecture', eval: 'lecture du plan', skills: 'dossier .claude',
+  events: 'lecture', now: 'lecture', check: 'lecture', gantt: 'lecture', eval: 'lecture du plan', skills: 'dossier .claude',
   relecture: 'lecture du plan ; journal des relectures dans CADENCE_HOME (L1059)',
-  news: 'Nouveautés, pas le plan', orchestrate: 'cadence orchestrate tient lui-même le dépôt',
+  news: 'Nouveautés, pas le plan', porte: 'cadence orchestrate tient lui-même le dépôt',
 };
 
 describe('L948 (4) : aucune commande n échappe à la règle sans être nommée', () => {

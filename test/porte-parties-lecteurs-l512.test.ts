@@ -19,7 +19,7 @@ const lines = (log: string): string[] => (existsSync(log) ? readFileSync(log, 'u
 /** Dépôt de `cadence verify --gate` : la porte en parties (`backend/gate.sh`, `frontend/gate.sh`), `.gitignore` sur node_modules, copie jetable imposée. */
 function gateProject(s: { backend: string; frontend: string }, extra = ''): { repo: string; sha: string } {
   const repo = gitRepo();
-  writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n  test:\n    - { dir: backend, run: sh gate.sh }\n    - { dir: frontend, run: sh gate.sh, replay: "sh gate.sh {files}" }\n${extra}verify:\n  inPlace: false\n`);
+  writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test:\n    - { dir: backend, run: sh gate.sh }\n    - { dir: frontend, run: sh gate.sh, replay: "sh gate.sh {files}" }\n${extra}verify:\n  inPlace: false\n`);
   writeFileSync(join(repo, '.gitignore'), 'node_modules/\n');
   for (const [dir, text] of Object.entries(s)) {
     mkdirSync(join(repo, dir), { recursive: true });
@@ -65,7 +65,7 @@ describe('L512 R6/R9 — cadence verify --gate joue la porte en parties et rejou
   it('R5/R9 — même nom rouge dans les deux parties, vert seulement au rejeu du frontend : la porte reste rouge sur ce nom', async () => {
     const log = join(tempDir(), 'gate.log');
     const { repo, sha } = gateProject({ backend: `echo "$PWD $@" >> ${log}; echo " FAIL  src/a.spec.ts > same"; exit 1`, frontend: `echo "$PWD $@" >> ${log}; if [ -n "$1" ]; then echo " ✓ $@ (1 test)"; exit 0; fi; echo " FAIL  src/a.spec.ts > same"; exit 1` }, '');
-    writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n  test:\n    - { dir: backend, run: sh gate.sh, replay: "sh gate.sh {files}" }\n    - { dir: frontend, run: sh gate.sh, replay: "sh gate.sh {files}" }\nverify:\n  inPlace: false\n`);
+    writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test:\n    - { dir: backend, run: sh gate.sh, replay: "sh gate.sh {files}" }\n    - { dir: frontend, run: sh gate.sh, replay: "sh gate.sh {files}" }\nverify:\n  inPlace: false\n`);
     git(repo, 'commit', '-qam', 'parties avec replay');
     const r = await gate(repo, git(repo, 'rev-parse', 'HEAD'));
     expect(r.code).toBe(1);
@@ -83,7 +83,7 @@ describe('L512 R6/R9 — cadence verify --gate joue la porte en parties et rejou
     const { repo, sha } = gateProject({ backend: backend ?? 'exit 0', frontend: FRONT_RED(log) }, '');
     let at = sha;
     if (backend === null) {
-      writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n  test:\n    - { dir: nope, run: sh gate.sh }\n    - { dir: frontend, run: sh gate.sh, replay: "sh gate.sh {files}" }\nverify:\n  inPlace: false\n`);
+      writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test:\n    - { dir: nope, run: sh gate.sh }\n    - { dir: frontend, run: sh gate.sh, replay: "sh gate.sh {files}" }\nverify:\n  inPlace: false\n`);
       git(repo, 'commit', '-qam', 'dossier introuvable');
       at = git(repo, 'rev-parse', 'HEAD');
     }
@@ -94,7 +94,7 @@ describe('L512 R6/R9 — cadence verify --gate joue la porte en parties et rejou
   });
   it('R9 — forme chaîne : libellé et lancement inchangés', async () => {
     const repo = gitRepo();
-    writeFileSync(join(repo, 'cadence.yaml'), 'orchestrate:\n  test: "echo ok"\nverify:\n  inPlace: false\n');
+    writeFileSync(join(repo, 'cadence.yaml'), 'porte:\n  test: "echo ok"\nverify:\n  inPlace: false\n');
     git(repo, 'add', '.');
     git(repo, 'commit', '-q', '-m', 'init');
     const r = await gate(repo, git(repo, 'rev-parse', 'HEAD'));
@@ -111,7 +111,7 @@ describe('L512 R9 — porte déportée : chaque partie jouée dans son dossier d
     const repo = join(parent, 'depot');
     mkdirSync(repo);
     for (const a of [['init', '-q', '-b', 'main'], ['config', 'user.email', 't@example.com'], ['config', 'user.name', 'T'], ['config', 'commit.gpgsign', 'false']]) git(repo, ...a);
-    writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n  test:\n    - { dir: frontend, run: "pwd >> ${mark}; echo ' FAIL  a.test.ts > suite > cas'; exit 1", replay: "pwd >> ${mark}; echo ran {files}" }\n  gate:\n    host: machine\n    install: mkdir -p node_modules\nverify:\n  inPlace: false\n`);
+    writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test:\n    - { dir: frontend, run: "pwd >> ${mark}; echo ' FAIL  a.test.ts > suite > cas'; exit 1", replay: "pwd >> ${mark}; echo ran {files}" }\n  gate:\n    host: machine\n    install: mkdir -p node_modules\nverify:\n  inPlace: false\n`);
     writeFileSync(join(repo, '.gitignore'), 'node_modules/\n');
     writeFileSync(join(repo, 'package-lock.json'), '{"v":1}\n');
     mkdirSync(join(repo, 'frontend'));

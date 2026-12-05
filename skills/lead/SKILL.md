@@ -84,7 +84,7 @@ waiting for an answer — the human corrects the order if they want; **off**, **
 
 **A chosen lot is done with `cadence run`** (section 2a). The waves of `cadence orchestrate` were removed in 3.0.0
 (L850-L856): a blind trial had measured them 3.8 times slower than Claude alone and never preferred; `cadence orchestrate`
-now prints a line that points to `cadence run` and exits 2.
+left the help in 3.1.0 (L1040); typed, it prints a line that points to `cadence run` and exits 2.
 
 ### 2a. One lot, one session: `cadence run`
 

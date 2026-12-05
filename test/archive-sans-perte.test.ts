@@ -124,7 +124,7 @@ describe('L396 — constat 2 : écriture sans perte pour toute exception', () =>
 });
 
 describe("L396 — constat 4 : l'archive ne va jamais sous docs/", () => {
-  it('S5 — raf archive refuse tant que le plan est à l’ancien emplacement, --dry-run compris, et renvoie à raf migrate ; après la migration, l’archive est sous .cadence/', async () => {
+  it('S5 — raf archive refuse tant que le plan est à l’ancien emplacement (plus lu depuis 3.1.0, L1040), --dry-run compris, et renvoie à cadence migrate ; après la migration, l’archive est sous .cadence/', async () => {
     const dir = gitRepo();
     const legacy = join(dir, PLAN_LEGACY);
     const p = Plan.create(legacy, 'demo', 'L', '2025-01-01');
@@ -144,8 +144,8 @@ describe("L396 — constat 4 : l'archive ne va jamais sous docs/", () => {
     for (const args of [['archive'], ['archive', '--dry-run']]) {
       const res = await raf(...args);
       expect(res.code, args.join(' ')).not.toBe(0);
-      expect(res.err).toContain(`raf archive refusé : le plan est à l'ancien emplacement ${PLAN_LEGACY}`);
-      expect(res.err).toContain('raf migrate');
+      expect(res.err).toContain(`le plan est à l'ancien emplacement ${PLAN_LEGACY}, qui n'est plus lu depuis 3.1.0`);
+      expect(res.err).toContain('cadence migrate');
     }
     expect(readFileSync(legacy, 'utf8')).toBe(before);
     expect(existsSync(join(dir, dirname(PLAN_LEGACY), 'archive'))).toBe(false);

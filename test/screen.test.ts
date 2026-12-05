@@ -100,27 +100,27 @@ describe('screen dans un plan externe et sur une sous-tâche (L169)', () => {
   });
 });
 
-describe('orchestrate.spec (L169, spec etape-spec S1)', () => {
+describe('porte.spec (L169, spec etape-spec S1)', () => {
   const read = (yaml: string) => {
     const dir = tempDir();
     writeFileSync(join(dir, 'cadence.yaml'), yaml);
     return readPorteConfig(join(dir, 'cadence.yaml'));
   };
   it('défaut : docs/specs', () => {
-    expect(read('orchestrate: {}\n').spec).toEqual({ dir: 'docs/specs' });
+    expect(read('porte: {}\n').spec).toEqual({ dir: 'docs/specs' });
     expect(readPorteConfig(join(tempDir(), 'absent.yaml')).spec).toEqual({ dir: 'docs/specs' });
   });
   it('lit dir ; render (rendu des maquettes des vagues) est ignoré depuis L855, comme une clé inconnue', () => {
-    expect(read('orchestrate:\n  spec: { dir: docs/ecrans/, render: npx playwright test }\n').spec).toEqual({ dir: 'docs/ecrans' });
+    expect(read('porte:\n  spec: { dir: docs/ecrans/, render: npx playwright test }\n').spec).toEqual({ dir: 'docs/ecrans' });
     expect(read('porte:\n  spec: { dir: docs/ecrans/, render: " " }\n').spec).toEqual({ dir: 'docs/ecrans' });
   });
   it('ignore une clé inconnue (L855) ; refuse un dir absolu ou sortant', () => {
-    expect(read('orchestrate:\n  spec: { dir: ./docs/./specs/ }\n').spec.dir).toBe('docs/specs');
-    expect(read('orchestrate:\n  spec: { dossier: x }\n').spec).toEqual({ dir: 'docs/specs' });
-    expect(() => read('orchestrate:\n  spec: { dir: /tmp/x }\n')).toThrow(/spec\.dir : chemin relatif/);
-    expect(() => read('orchestrate:\n  spec: { dir: ../x }\n')).toThrow(/spec\.dir : chemin relatif/);
-    expect(() => read('orchestrate:\n  spec: { dir: "" }\n')).toThrow(/spec\.dir/);
-    expect(() => read('orchestrate:\n  spec: docs/specs\n')).toThrow(/orchestrate\.spec doit être un objet \{ dir \}/);
+    expect(read('porte:\n  spec: { dir: ./docs/./specs/ }\n').spec.dir).toBe('docs/specs');
+    expect(read('porte:\n  spec: { dossier: x }\n').spec).toEqual({ dir: 'docs/specs' });
+    expect(() => read('porte:\n  spec: { dir: /tmp/x }\n')).toThrow(/spec\.dir : chemin relatif/);
+    expect(() => read('porte:\n  spec: { dir: ../x }\n')).toThrow(/spec\.dir : chemin relatif/);
+    expect(() => read('porte:\n  spec: { dir: "" }\n')).toThrow(/spec\.dir/);
+    expect(() => read('porte:\n  spec: docs/specs\n')).toThrow(/porte\.spec doit être un objet \{ dir \}/);
   });
 });
 
@@ -135,20 +135,20 @@ describe('README (L169)', () => {
   });
 });
 
-describe('orchestrate.accept (L173, spec etape-spec S5)', () => {
+describe('porte.accept (L173, spec etape-spec S5)', () => {
   const read = (yaml: string) => {
     const dir = tempDir();
     writeFileSync(join(dir, 'cadence.yaml'), yaml);
     return readPorteConfig(join(dir, 'cadence.yaml'));
   };
   it('défaut : pas de commande dédiée', () => {
-    expect(read('orchestrate: {}\n').accept).toBeUndefined();
+    expect(read('porte: {}\n').accept).toBeUndefined();
   });
   it('lit la commande dédiée (L855 : effort, clé de vague, n\'est plus lu)', () => {
-    const c = read('orchestrate:\n  accept: npx vitest run -c vitest.acceptation.config.ts\n  effort: { accept: high }\n');
+    const c = read('porte:\n  accept: npx vitest run -c vitest.acceptation.config.ts\n  effort: { accept: high }\n');
     expect(c.accept).toBe('npx vitest run -c vitest.acceptation.config.ts');
   });
   it('refuse une commande vide', () => {
-    expect(() => read('orchestrate:\n  accept: " "\n')).toThrow(/accept : commande non vide/);
+    expect(() => read('porte:\n  accept: " "\n')).toThrow(/accept : commande non vide/);
   });
 });

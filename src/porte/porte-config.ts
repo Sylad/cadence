@@ -3,7 +3,7 @@ import { readGate } from './gate-config.js';
 import { checkTestRelated, checkTestReplay, readGateTest, type GateTest } from './gate-parts.js';
 import { readLanguage, type Language } from '../language.js';
 import { booleanKey, isObject, readYamlKey } from '../config/yaml-keys.js';
-import { clePorte, inconnuesDePorte, PORTE_KEYS, REFUS_DEUX_CLES } from '../../scripts/cle-porte.mjs';
+import { clePorte, inconnuesDePorte, PORTE_KEYS, REFUS_ANCIENNE_CLE } from '../../scripts/cle-porte.mjs';
 import { RafError } from '../plan/plan.js';
 
 /**
@@ -91,16 +91,18 @@ export interface PorteConfig {
 }
 
 /**
- * La clé de la porte dans un cadence.yaml lu : `porte`, sinon son ancien nom ; les deux à la fois : refusé ; scripts/cle-porte.mjs fait le même choix pour
- * cadence run.
+ * La clé `porte:` d'un cadence.yaml lu. Son ancien nom `orchestrate:` (seul ou à côté de `porte:`) est refusé, avec `cadence migrate` à lancer ;
+ * scripts/cle-porte.mjs fait le même choix pour cadence run. `ancienNom` : `cadence migrate` lit la porte d'avant sa réécriture sous `orchestrate:`.
  */
-function porteKey(file: string): { cle: 'porte' | 'orchestrate'; o: unknown } {
-  const { cle, valeur, deux } = clePorte({ porte: readYamlKey(file, 'porte'), orchestrate: readYamlKey(file, 'orchestrate') });
-  if (deux) throw new RafError(`${file} : ${REFUS_DEUX_CLES}`); // jamais la perte silencieuse de test/build
-  return { cle, o: valeur };
+function porteKey(file: string, ancienNom = false): unknown {
+  const ancienne = readYamlKey(file, 'orchestrate');
+  const { valeur, refus } = clePorte({ porte: readYamlKey(file, 'porte'), orchestrate: ancienne });
+  if (ancienNom && refus === REFUS_ANCIENNE_CLE) return ancienne;
+  if (refus) throw new RafError(`${file} : ${refus}`); // jamais une porte jouée sans le test ni le build qu'orchestrate: portait
+  return valeur;
 }
 
-/** Où va l'avertissement d'une clé de la porte à migrer : le `err` du CLI qui lit cadence.yaml, une fois par fichier et par commande ; rien hors du CLI. */
+/** Où va l'avertissement d'une clé inconnue de la porte : le `err` du CLI qui lit cadence.yaml, une fois par fichier et par commande ; rien hors du CLI. */
 let porteNotice: ((line: string) => void) | null = null;
 const porteNoticed = new Set<string>();
 export function setConfigNotice(fn: ((line: string) => void) | null): void {
@@ -109,34 +111,35 @@ export function setConfigNotice(fn: ((line: string) => void) | null): void {
 }
 
 /**
- * Ce que la lecture de la porte de `file` a à dire (avertir, pas refuser) : l'ancien nom de la clé, les clés inconnues
- * (ignorées), dont `spec.render` ; les deux clés à la fois : refusé, comme readPorteConfig (porteKey). Une ligne au plus ; vide quand il n'y a rien à dire, ou
- * que la clé n'est pas un objet (la lecture le refuse).
+ * Ce que la lecture de la porte de `file` a à dire (avertir, pas refuser) : les clés inconnues (ignorées), dont `spec.render` ; l'ancien nom
+ * `orchestrate:` est refusé, comme readPorteConfig (porteKey). Une ligne au plus ; vide quand il n'y a rien à dire, ou que la clé n'est pas un objet
+ * (la lecture le refuse).
  */
 export function porteWarnings(file: string): string[] {
-  const { cle, o } = porteKey(file);
-  const inconnues = isObject(o) ? inconnuesDePorte(o).map((k) => `${cle}.${k}`) : [];
-  const ignorees = inconnues.length ? `clé(s) inconnue(s), ignorée(s) : ${inconnues.join(', ')} (connues : ${PORTE_KEYS.join(', ')})` : '';
+  const o = porteKey(file);
   if (!isObject(o)) return [];
-  if (cle === 'orchestrate') return [`⚠ ${file} : orchestrate: est l'ancien nom de porte: (L855)${ignorees ? ` ; ${ignorees}` : ''} — cadence migrate la renomme${ignorees ? ' et retire ces clés' : ''}`];
-  return ignorees ? [`⚠ ${file} : ${ignorees} — les retirer de porte:`] : [];
+  const inconnues = inconnuesDePorte(o).map((k) => `porte.${k}`);
+  return inconnues.length ? [`⚠ ${file} : clé(s) inconnue(s), ignorée(s) : ${inconnues.join(', ')} (connues : ${PORTE_KEYS.join(', ')}) — les retirer de porte:`] : [];
 }
 
-/** Clé `porte:` de cadence.yaml (ou son ancien nom). Absente : les défauts. Une clé inconnue est ignorée et dite (`porteWarnings`) sur le `err` du CLI. */
+/** Clé `porte:` de cadence.yaml. Absente : les défauts. Une clé inconnue est ignorée et dite (`porteWarnings`) sur le `err` du CLI. */
 export function readPorteConfig(file: string): PorteConfig {
   const config = resolvePorte(file);
   if (porteNotice) for (const l of porteWarnings(file)) if (!porteNoticed.has(l)) { porteNoticed.add(l); porteNotice(l); }
   return config;
 }
 
-/** La porte résolue de `file`, comme readPorteConfig, sans rien dire (`cadence migrate` compare celle d'avant et celle d'après, L1031). */
-export function resolvePorte(file: string): PorteConfig {
+/**
+ * La porte résolue de `file`, comme readPorteConfig, sans rien dire. `ancienNom` : lue aussi sous `orchestrate:` seule — `cadence migrate` compare
+ * celle d'avant sa réécriture et celle d'après (src/migrate/migrate-verdict.ts).
+ */
+export function resolvePorte(file: string, ancienNom?: boolean): PorteConfig {
   const config: PorteConfig = { prodAccess: false, spec: { dir: 'docs/specs' } };
   if (readLanguage(file)) config.language = readLanguage(file);
-  const { cle, o } = porteKey(file);
+  const o = porteKey(file, ancienNom);
   if (o == null) return config;
-  const bad = (what: string) => new RafError(`${file} : ${cle}.${what}`);
-  if (!isObject(o)) throw new RafError(`${file} : ${cle} doit être un objet`);
+  const bad = (what: string) => new RafError(`${file} : porte.${what}`);
+  if (!isObject(o)) throw new RafError(`${file} : porte doit être un objet`);
   if (o.accept != null && Array.isArray(o.accept)) {
     if (!o.accept.length || o.accept.some((x) => typeof x !== 'string' || !x.trim())) throw bad('accept : commande non vide attendue (chaîne ou liste de commandes non vides)');
     config.accept = o.accept.map((x: string) => x.trim());

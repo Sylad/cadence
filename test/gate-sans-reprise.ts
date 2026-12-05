@@ -17,7 +17,7 @@ export const PLAN = '.cadence/raf.yaml';
 interface Montage {
   /** Fichiers ajoutés au premier commit (chemin → contenu). */
   files?: Record<string, string>;
-  /** Lignes ajoutées sous orchestrate: (indentées de deux espaces). */
+  /** Lignes ajoutées sous porte: (indentées de deux espaces). */
   gateYaml?: string;
   /** Déclare un testReplay qui écrit « replay » dans le journal. */
   replay?: boolean;
@@ -50,7 +50,7 @@ export async function porte(o: Montage = {}): Promise<Resultat> {
   const mark = join(tempDir(), 'ran.log');
   const replay = o.replay ? `  testReplay: printf '%s\\n' replay {files} >> ${mark}\n` : '';
   const tests = `echo tests >> ${mark}${o.testsCode ? `; exit ${o.testsCode}` : ''}`;
-  writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n  build: echo build >> ${mark}\n  test: ${tests}\n${replay}${o.gateYaml ?? ''}verify:\n  inPlace: false\n`);
+  writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  build: echo build >> ${mark}\n  test: ${tests}\n${replay}${o.gateYaml ?? ''}verify:\n  inPlace: false\n`);
   for (const [p, c] of Object.entries(o.files ?? {})) {
     mkdirSync(dirname(join(repo, p)), { recursive: true });
     writeFileSync(join(repo, p), c);

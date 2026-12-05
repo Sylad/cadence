@@ -21,7 +21,7 @@ function gaps(run: string, gate: string): string[] {
   const dir = join(tempDir(), 'p');
   mkdirSync(join(dir, '.github/workflows'), { recursive: true });
   git(dir, 'init', '-q', '-b', 'main');
-  writeFileSync(join(dir, 'cadence.yaml'), `orchestrate:\n  precheck: false\n  test: ${JSON.stringify(gate)}\n  build: npx tsc --noEmit\n`);
+  writeFileSync(join(dir, 'cadence.yaml'), `porte:\n  precheck: false\n  test: ${JSON.stringify(gate)}\n  build: npx tsc --noEmit\n`);
   writeFileSync(join(dir, '.github/workflows/ci.yml'), `name: ci\non: push\njobs:\n  t:\n    runs-on: x\n    steps:\n      - run: ${JSON.stringify(run)}\n`);
   return ciParityGaps(dir).map((g) => g.command);
 }

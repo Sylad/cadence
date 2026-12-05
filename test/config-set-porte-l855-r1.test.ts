@@ -7,8 +7,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { porteSousAutreNom } from '../src/config/config-set.js';
-import { porteWarnings, readPorteConfig } from '../src/porte/porte-config.js';
-import { REFUS_DEUX_CLES } from '../scripts/cle-porte.mjs';
+import { porteWarnings, readPorteConfig, resolvePorte } from '../src/porte/porte-config.js';
+import { REFUS_ANCIENNE_CLE, REFUS_DEUX_CLES } from '../scripts/cle-porte.mjs';
 import { tempDir } from './helpers.js';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' });
@@ -39,17 +39,16 @@ function project(parent: string, name: string, yaml: string) {
 const NON_MIGRE = 'orchestrate:\n  test: npm test\n  build: npm run build\n';
 
 describe('revue L855 r1, M1 : config set porte.<clé> ne désactive plus la porte d\'un dépôt non migré', () => {
-  it('le cas du rapport : orchestrate: { test, build } puis config set porte.prodAccess true --all → projet sauté, renvoi vers cadence migrate, rien écrit ni commité', () => {
+  it('le cas du rapport : orchestrate: { test, build } puis config set porte.prodAccess true --all → arrêt avant toute écriture (l\'ancien nom est refusé depuis L1040), renvoi vers cadence migrate, rien écrit ni commité', () => {
     const parent = tempDir();
     const a = project(parent, 'alpha', NON_MIGRE);
     const r = cadence(parent, 'config', 'set', 'porte.prodAccess', 'true', '--all');
-    expect(r.code).toBe(0);
-    expect(r.out).toContain('– alpha · sauté : la clé ne se pose pas dans ce cadence.yaml (la porte de ce projet est encore sous son ancien nom orchestrate:');
-    expect(r.out).toContain('lancer d\'abord cadence migrate dans ce projet');
-    expect(r.out).toContain('0 fait, 1 sauté');
+    expect(r.code).toBe(1);
+    expect(r.out).toContain(`✗ alpha · arrêt : la config ne se relit pas, avant toute modification : cadence.yaml : ${REFUS_ANCIENNE_CLE}`);
+    expect(r.out).toContain('0 fait, 0 sauté, arrêt sur un projet');
     expect(readFileSync(join(a, 'cadence.yaml'), 'utf8')).toBe(NON_MIGRE);
     expect(git(a, 'rev-list', '--count', 'HEAD').trim()).toBe('1');
-    expect(readPorteConfig(join(a, 'cadence.yaml'))).toMatchObject({ test: 'npm test', build: 'npm run build' });
+    expect(resolvePorte(join(a, 'cadence.yaml'), true)).toMatchObject({ test: 'npm test', build: 'npm run build' });
   });
 
   it('après cadence migrate (porte:), la même commande pose la clé et garde test et build', () => {
@@ -61,12 +60,13 @@ describe('revue L855 r1, M1 : config set porte.<clé> ne désactive plus la port
     expect(readPorteConfig(join(a, 'cadence.yaml'))).toMatchObject({ test: 'npm test', build: 'npm run build', prodAccess: true });
   });
 
-  it('orchestrate.<clé> sur un dépôt migré : sauté, la clé à poser est porte.<clé> ; sur un dépôt non migré ou sans porte, l\'ancien nom se pose encore', () => {
-    expect(porteSousAutreNom('porte:\n  test: npm test\n', 'orchestrate.build')).toBe('orchestrate: est l\'ancien nom de porte: (L855) : poser porte.build');
-    expect(porteSousAutreNom('plan:\n  path: .cadence/raf.yaml\n', 'orchestrate.test')).toBeNull();
-    expect(porteSousAutreNom('', 'orchestrate.test')).toBeNull();
-    expect(porteSousAutreNom(NON_MIGRE, 'orchestrate.prodAccess')).toBeNull();
-    expect(porteSousAutreNom(NON_MIGRE, 'porte')).toMatch(/encore sous son ancien nom orchestrate:/);
+  it('orchestrate.<clé> : toujours sautée (plus lue depuis 3.1.0, L1040), la clé à poser est porte.<clé> ; porte.<clé> sur un dépôt non migré : renvoi vers cadence migrate', () => {
+    const ancien = (k: string) => `orchestrate: (ancien nom de porte:) n'est plus lue depuis 3.1.0 : poser porte.${k}`;
+    expect(porteSousAutreNom('porte:\n  test: npm test\n', 'orchestrate.build')).toBe(ancien('build'));
+    expect(porteSousAutreNom('plan:\n  path: .cadence/raf.yaml\n', 'orchestrate.test')).toBe(ancien('test'));
+    expect(porteSousAutreNom('', 'orchestrate.test')).toBe(ancien('test'));
+    expect(porteSousAutreNom(NON_MIGRE, 'orchestrate.prodAccess')).toBe(ancien('prodAccess'));
+    expect(porteSousAutreNom(NON_MIGRE, 'porte')).toBe(`la porte de ce projet ne se lit pas — ${REFUS_ANCIENNE_CLE} ; puis reposer porte`);
     expect(porteSousAutreNom('', 'porte.test')).toBeNull();
     expect(porteSousAutreNom(NON_MIGRE, 'docs.since')).toBeNull();
   });
@@ -99,7 +99,7 @@ describe('revue L855 r1, M1 : porte: et orchestrate: ensemble sont refusés à l
     const out: string[] = [];
     const code = await run(['verify', '--gate', '--sha', 'HEAD'], { cwd: a, env: { RAF_TODAY: '2026-11-30' }, out: (l) => out.push(l), err: (l) => out.push(l), now: () => new Date('2026-11-30T09:00:00') });
     expect(code).not.toBe(0);
-    expect(out.join('\n')).toContain('porte: et orchestrate: (son ancien nom) sont là toutes deux');
+    expect(out.join('\n')).toContain(REFUS_DEUX_CLES);
   });
 });
 

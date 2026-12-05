@@ -25,10 +25,10 @@ describe('L590 R2 — orchestrate.testRelated', () => {
     return readPorteConfig(f);
   };
   it('R2 — testRelated sans {files} : cadence.yaml refusé avec le motif exact', () => {
-    expect(() => read('orchestrate:\n  test: "npm test"\n  testRelated: "npm test"\n')).toThrow(/orchestrate\.testRelated : la commande doit contenir \{files\} \(remplacé par les fichiers modifiés du lot\)/);
+    expect(() => read('porte:\n  test: "npm test"\n  testRelated: "npm test"\n')).toThrow(/porte\.testRelated : la commande doit contenir \{files\} \(remplacé par les fichiers modifiés du lot\)/);
   });
   it('R2 — testRelated avec orchestrate.test en parties : refusé ; avec une composée : accepté', () => {
-    expect(() => read('orchestrate:\n  test:\n    - { dir: a, run: npm test }\n  testRelated: "npm test -- {files}"\n')).toThrow(/orchestrate\.testRelated : refusé quand test est une liste de parties/);
-    expect(read('orchestrate:\n  test: "npm run build && npm test"\n  testRelated: "npm test -- {files}"\n').testRelated).toBe('npm test -- {files}');
+    expect(() => read('porte:\n  test:\n    - { dir: a, run: npm test }\n  testRelated: "npm test -- {files}"\n')).toThrow(/porte\.testRelated : refusé quand test est une liste de parties/);
+    expect(read('porte:\n  test: "npm run build && npm test"\n  testRelated: "npm test -- {files}"\n').testRelated).toBe('npm test -- {files}');
   });
 });

@@ -9,17 +9,17 @@ afterEach(cleanupTempDirs);
 /** cadence.yaml dont la clé `orchestrate.gate` est le texte donné (YAML, indenté de 4 espaces). */
 function cfg(gateYaml: string) {
   const file = join(tempDir(), 'cadence.yaml');
-  writeFileSync(file, `orchestrate:\n  test: npx vitest run\n  gate:\n${gateYaml}`);
+  writeFileSync(file, `porte:\n  test: npx vitest run\n  gate:\n${gateYaml}`);
   return () => readPorteConfig(file);
 }
 
 describe('L403 probe — R2/R14/R15/R11 : bords de la lecture de orchestrate.gate', () => {
   it('R2 — host avec une espace insécable ou un saut de ligne au milieu refusé', () => {
-    for (const v of ['"a\\u00a0b"', '"a\\nb"', '"a\\tb"']) expect(cfg(`    host: ${v}\n`), v).toThrow(/orchestrate\.gate\.host : destination ssh attendue/);
+    for (const v of ['"a\\u00a0b"', '"a\\nb"', '"a\\tb"']) expect(cfg(`    host: ${v}\n`), v).toThrow(/porte\.gate\.host : destination ssh attendue/);
   });
 
   it('R2 — host objet ou liste vide refusé, host null traité comme absent avec readsPlan', () => {
-    for (const v of ['{a: b}', '[]', '0', 'false']) expect(cfg(`    host: ${v}\n`), v).toThrow(/orchestrate\.gate\.host : destination ssh attendue/);
+    for (const v of ['{a: b}', '[]', '0', 'false']) expect(cfg(`    host: ${v}\n`), v).toThrow(/porte\.gate\.host : destination ssh attendue/);
     expect(cfg('    host: null\n    readsPlan: true\n')().gate).toEqual({ readsPlan: true });
   });
 
@@ -29,11 +29,11 @@ describe('L403 probe — R2/R14/R15/R11 : bords de la lecture de orchestrate.gat
   });
 
   it('R15 — install non chaîne (nombre, liste) refusé avec le message exact', () => {
-    for (const v of ['12', '[a]', 'true', '"  "']) expect(cfg(`    host: m\n    install: ${v}\n`), v).toThrow('orchestrate.gate.install : commande non vide attendue');
+    for (const v of ['12', '[a]', 'true', '"  "']) expect(cfg(`    host: m\n    install: ${v}\n`), v).toThrow('porte.gate.install : commande non vide attendue');
   });
 
   it('R14 — gate.dir refusé avec le message des clés connues, même à côté de host', () => {
-    expect(cfg('    host: m\n    dir: x\n')).toThrow('orchestrate.gate.dir inconnu (attendu : readsPlan, host, overflow, install, refs, maxParallel)');
+    expect(cfg('    host: m\n    dir: x\n')).toThrow('porte.gate.dir inconnu (attendu : readsPlan, host, overflow, install, refs, maxParallel)');
   });
 
   it('R11 — gate: {install} seul : config.gate posé sans readsPlan ni host', () => {

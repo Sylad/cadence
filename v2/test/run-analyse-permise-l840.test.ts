@@ -75,7 +75,7 @@ describe('L840 : cadence analyse permise dans la session d un run, et seulement 
 
   it('avec des fiches nommées au brief : spec check et analyse permises ensemble, le brief dit les deux exceptions', () => {
     // le dépôt déclare analyse: (brief qui la nomme, sans pièce) : une pièce jointe ferait refuser toute écriture avant sa lecture (test suivant)
-    const repo = avec(depot(), { 'docs/specs/accueil/fiche.yaml': 'ecran: {}\n', 'cadence.yaml': 'orchestrate:\n  test: test -f fait.txt\nanalyse:\n  - { name: x, command: "true", format: tsc }\n' });
+    const repo = avec(depot(), { 'docs/specs/accueil/fiche.yaml': 'ecran: {}\n', 'cadence.yaml': 'porte:\n  test: test -f fait.txt\nanalyse:\n  - { name: x, command: "true", format: tsc }\n' });
     const vus: Record<string, string> = {}, appels: Appel[] = [];
     executerRun({ repo, demande: 'Corrige le libellé', sansPorte: true, exec: fauxClaude([(cwd, args) => {
       for (const c of ['cadence analyse --init', 'cadence spec check docs/specs/accueil/fiche.yaml', 'cadence spec L1 on', 'cadence deliver']) vus[c] = verdict(args, cwd, c);
@@ -126,7 +126,7 @@ describe('L840 : cadence analyse permise dans la session d un run, et seulement 
     expect(e.mode).toBe('leger');
     expect(prompt(appels[0])).toContain("N'utilise ni `raf` ni `cadence`. Ignore");
     expect(prompt(appels[0])).not.toContain('Analyse statique');
-    const declare = avec(depot(), { 'cadence.yaml': 'orchestrate:\n  test: test -f fait.txt\nanalyse:\n  - { name: x, command: "true", format: tsc }\n' }), a2: Appel[] = [];
+    const declare = avec(depot(), { 'cadence.yaml': 'porte:\n  test: test -f fait.txt\nanalyse:\n  - { name: x, command: "true", format: tsc }\n' }), a2: Appel[] = [];
     const e2 = executerRun({ repo: declare, demande: 'Crée fait.txt', sansPorte: true, exec: fauxClaude([commite('fait.txt')], a2), out: () => {} });
     expect(e2.pieces).toEqual([]);
     expect(prompt(a2[0])).toContain('Analyse statique : `cadence analyse`');

@@ -12,7 +12,7 @@ const ID = ['-c', 'user.email=t@t', '-c', 'user.name=t'];
 /** Porte qui compte ses passages dans `compte` et joue `pendant` (une commande shell) à chaque passage, comme un autre run qui s'intègre pendant elle. */
 function porte(repo: string, pendant: string): string {
   const compte = join(repo, '..', 'porte.compte');
-  writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n  test: test -f fait.txt && echo x >> ${compte} && ${pendant}\n`);
+  writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test: test -f fait.txt && echo x >> ${compte} && ${pendant}\n`);
   git(repo, 'add', '.'); git(repo, ...ID, 'commit', '-qm', 'porte');
   return compte;
 }

@@ -18,7 +18,7 @@ function projet(gateYaml: string, test: string) {
   const repo = join(tempDir(), 'depot');
   mkdirSync(repo);
   for (const a of [['init', '-q', '-b', 'main'], ['config', 'user.email', 't@example.com'], ['config', 'user.name', 'T'], ['config', 'commit.gpgsign', 'false']]) git(repo, ...a);
-  writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n  test: ${test}\n  gate:\n    host: machine\n${gateYaml}verify:\n  inPlace: false\n`);
+  writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test: ${test}\n  gate:\n    host: machine\n${gateYaml}verify:\n  inPlace: false\n`);
   git(repo, 'add', '.');
   git(repo, 'commit', '-q', '-m', 'init');
   git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD');

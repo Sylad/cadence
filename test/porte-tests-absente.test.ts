@@ -30,7 +30,7 @@ function parentWith(projects: Record<string, { config?: string; files?: Record<s
     plan.add('un', '2026-10-01', { estimate: 1 });
     plan.add('deux', '2026-10-01', { estimate: 1 });
     plan.save();
-    writeFileSync(join(dir, 'cadence.yaml'), p.config ?? 'orchestrate:\n  precheck: false\n');
+    writeFileSync(join(dir, 'cadence.yaml'), p.config ?? 'porte:\n  precheck: false\n');
     const extra = Object.entries(p.files ?? {});
     for (const [f, text] of extra) writeFileSync(join(dir, f), text);
     git(dir, 'add', '--', '.cadence/raf.yaml', 'cadence.yaml', ...extra.map(([f]) => f));
@@ -66,12 +66,12 @@ describe('porte de tests absente : signalée par le tour et le dry-run (L327)', 
   });
 
   it('R4 — orchestrate.test déclaré : rien à signaler', () => {
-    const { dirs } = parentWith({ a: { config: 'orchestrate:\n  test: npx vitest run\n', files: { 'package.json': PKG('vitest run') } } });
+    const { dirs } = parentWith({ a: { config: 'porte:\n  test: npx vitest run\n', files: { 'package.json': PKG('vitest run') } } });
     expect(noTestGate(dirs.a)).toBeNull();
   });
 
   it('R5 — un cadence.yaml illisible ne fait pas signaler la porte (l\'erreur a sa propre ligne)', () => {
-    const { dirs } = parentWith({ a: { config: 'orchestrate: [\n' } });
+    const { dirs } = parentWith({ a: { config: 'porte: [\n' } });
     expect(noTestGate(dirs.a)).toBeNull();
   });
 
@@ -85,7 +85,7 @@ describe('porte de tests absente : signalée par le tour et le dry-run (L327)', 
   it('R7 — lead tour : une ligne par projet sans orchestrate.test, après le tableau ; rien pour un projet qui le déclare', async () => {
     const { parent } = parentWith({
       alpha: { files: { 'package.json': PKG('vitest run') } },
-      beta: { config: 'orchestrate:\n  precheck: false\n  test: npm test\n' },
+      beta: { config: 'porte:\n  precheck: false\n  test: npm test\n' },
       gamma: {},
     });
     const r = await tour(parent);
@@ -102,7 +102,7 @@ describe('porte de tests absente : signalée par le tour et le dry-run (L327)', 
   });
 
   it('R8 — lead tour --json : le champ noTest de la ligne du projet, absent quand la porte est déclarée', async () => {
-    const { parent } = parentWith({ alpha: { files: { 'package.json': PKG('vitest run') } }, beta: { config: 'orchestrate:\n  test: npm test\n' } });
+    const { parent } = parentWith({ alpha: { files: { 'package.json': PKG('vitest run') } }, beta: { config: 'porte:\n  test: npm test\n' } });
     const rows = JSON.parse((await tour(parent, '--json')).out) as { project: string; noTest?: { probable: string | null } }[];
     expect(rows.find((x) => x.project === 'alpha')!.noTest).toEqual({ probable: 'npm test' });
     expect(rows.find((x) => x.project === 'beta')!.noTest).toBeUndefined();

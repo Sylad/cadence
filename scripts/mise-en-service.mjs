@@ -56,16 +56,11 @@ function mettreAJourMod({ dir, modDir, syncMod }) {
 }
 
 /**
- * Statut des lots du plan du dépôt, tel que HEAD le porte (plan: de cadence.yaml, sinon .cadence/raf.yaml, sinon docs/plan/raf.yaml hérité),
+ * Statut des lots du plan du dépôt, tel que HEAD le porte (plan: de cadence.yaml, sinon .cadence/raf.yaml),
  * archive comprise : la même lecture fusionnée que `Plan.lots()` — les lots de `<dossier du plan>/archive/<année>.yaml` sont des lots du plan.
  */
 function planStatuses(repo) {
   let planFile = '.cadence/raf.yaml';
-  try {
-    git(repo, 'cat-file', '-e', `HEAD:${planFile}`);
-  } catch {
-    planFile = 'docs/plan/raf.yaml';
-  }
   if (existsSync(join(repo, 'cadence.yaml'))) {
     const cfg = parse(readFileSync(join(repo, 'cadence.yaml'), 'utf8')) ?? {};
     if (typeof cfg.plan === 'string') planFile = cfg.plan;

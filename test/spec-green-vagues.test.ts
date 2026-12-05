@@ -41,7 +41,7 @@ function depot() {
   cli(repo, 'init', '--project', 'demo');
   cli(repo, 'add', 'Lot un');
   cli(repo, 'start', 'L1');
-  writeFileSync(join(repo, 'cadence.yaml'), 'orchestrate:\n  precheck: false\n  accept: "true"\n');
+  writeFileSync(join(repo, 'cadence.yaml'), 'porte:\n  precheck: false\n  accept: "true"\n');
   const paths = ['.cadence/raf.yaml', '.cadence/notes/.gitkeep', '.gitignore', 'cadence.yaml'];
   git(repo, 'add', '--', ...paths);
   git(repo, 'commit', '-q', '-m', 'plan: L1', '--', ...paths);

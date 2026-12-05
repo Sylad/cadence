@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { run } from '../dist/cli.js';
+import { COMMANDES_RETIREES, run } from '../dist/cli.js';
 
 const [tool, ...args] = process.argv.slice(2);
 const io = {
@@ -32,7 +32,7 @@ if (tool === 'run') {
   process.exitCode = await vitesse.main(args, io);
 } else if (tool === 'raf') {
   process.exitCode = await run(args, io);
-} else if (['news', 'session', 'deliver', 'verify', 'eval', 'skills', 'orchestrate', 'lead', 'suivant', 'corrections', 'perf', 'cost', 'inspect', 'spec', 'ref', 'config', 'release', 'local', 'claude-hook', 'migrate', 'relecture'].includes(tool)) {
+} else if (['news', 'session', 'deliver', 'verify', 'eval', 'skills', 'lead', 'suivant', 'corrections', 'perf', 'cost', 'inspect', 'spec', 'ref', 'config', 'release', 'local', 'claude-hook', 'migrate', 'relecture'].includes(tool)) {
   process.exitCode = await run([tool, ...args], io);
 } else if (tool === '--version' || tool === '-v') {
   // L972 : « cadence --version --canal » dit aussi le canal npm (stable, latest).
@@ -40,6 +40,10 @@ if (tool === 'run') {
 } else if (!tool || ['help', '--help', '-h'].includes(tool)) {
   // Une seule aide : celle de src/cli.ts, la même que « raf --help » (L597).
   process.exitCode = await run(['help'], io);
+} else if (COMMANDES_RETIREES[`cadence ${tool}`]) {
+  // Un outil de cadence retiré en 3.1.0 (orchestrate) : la ligne qui nomme son remplaçant, code 2.
+  io.err(COMMANDES_RETIREES[`cadence ${tool}`]);
+  process.exitCode = 2;
 } else {
   io.err(`cadence : outil inconnu : ${tool} (cadence --help)`);
   process.exitCode = 2;

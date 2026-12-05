@@ -269,7 +269,10 @@ export function truncate(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 }
 
-/** Un dossier est un projet s'il porte .cadence/raf.yaml ou docs/plan/raf.yaml, ou un cadence.yaml avec `plan:`. */
+/**
+ * Un dossier est un projet s'il porte .cadence/raf.yaml, ou un cadence.yaml avec `plan:` ; un docs/plan/raf.yaml hérité aussi, pour que sa ligne
+ * dise le refus et `cadence migrate` plutôt que de taire le projet.
+ */
 export function isProject(dir: string): boolean {
   if (existsSync(join(dir, PLAN_DEFAULT)) || existsSync(join(dir, PLAN_LEGACY))) return true;
   const conf = join(dir, 'cadence.yaml');

@@ -15,7 +15,7 @@ type Run = (argv: string[], io: Io) => number | Promise<number>;
 
 // Toute commande qui écrit le plan suit la même règle : sinon elle écrit le plan de l'arbre principal pendant qu'un run le tient
 // (review, ux, drop, `raf start <lot> && cadence run … --fond` de l'issue #66). demande écrit le registre, commité avec le code.
-const DEFERRABLE = new Set(['add', 'note', 'start', 'done', 'drop', 'todo', 'did', 'title', 'uses', 'move', 'public', 'apres', 'screen', 'estimate', 'visible', 'ignore', 'docs-ok', 'review', 'ux', 'demande']);
+const DEFERRABLE = new Set(['add', 'note', 'start', 'done', 'drop', 'todo', 'title', 'uses', 'move', 'public', 'apres', 'screen', 'estimate', 'visible', 'ignore', 'docs-ok', 'review', 'ux', 'demande']);
 let applying = false;
 
 /** La commande écrit-elle le plan ou le registre ? status, archive et plan ne l'écrivent qu'avec leurs arguments d'écriture. */
@@ -37,11 +37,11 @@ const REGISTRY = '.cadence/demandes/';
 function sideOf(side: 'plan' | 'demande', c: EarlyCtx): (f: string) => boolean {
   if (side === 'demande') return (f) => f.startsWith(REGISTRY);
   try {
-    // La ligne d'un plan hérité est dite par la commande elle-même, pas deux fois.
+    // Ce que la lecture du plan dit sur stderr, la commande le dit elle-même, pas deux fois.
     const ctx = buildCtx({ ...c, command: 'show', io: { ...c.io, notice: () => {}, err: () => {} } });
     const plan = ctx.loadPlan(), file = planFileIn(c.root, ctx.planPath), dir = dirname(file);
     const own = new Set([file, ...plan.files, ...plan.produced]), archive = `${dir === '.' ? '' : `${dir}/`}${ARCHIVE_DIR}/`;
-    return (f) => own.has(f) || f.startsWith(archive) || f.startsWith('docs/plan/');
+    return (f) => own.has(f) || f.startsWith(archive);
   } catch {
     return () => true;
   }

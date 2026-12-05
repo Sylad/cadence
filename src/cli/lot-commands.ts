@@ -1,8 +1,7 @@
 // Les commandes qui écrivent le plan, un lot à la fois.
-import { relative, resolve } from 'node:path';
+import { relative } from 'node:path';
 import { refuseRedAcceptation, refuseUnevaluatedPlugin } from '../plan/raf-close-checks.js';
 import { statusCommand } from '../plan/raf-status.js';
-import { PLAN_LEGACY } from '../plan/plan-config.js';
 import { audit, isNonConformingVerdict, lotWork, planCommits, unreviewedWork } from '../plan/audit.js';
 import { short } from '../plan/check.js';
 import { isDay } from '../dates.js';
@@ -68,10 +67,8 @@ export function cmdSetStatus(c: Ctx): number | Promise<number> {
 
 /** raf archive : déplace les lots clos vers .cadence/archive/. */
 export function cmdArchive(c: Ctx): number | Promise<number> {
-  const { values, io, today, root, planConfig, planPath, loadPlan, newsDir } = c;
+  const { values, io, today, root, planConfig, loadPlan, newsDir } = c;
   if (values.before !== undefined && !isDay(values.before)) throw new RafError(`--before invalide : ${values.before} (attendu AAAA-MM-JJ)`);
-  // L'archive vit à côté du plan : à l'ancien emplacement, elle irait sous docs/ (publié) et raf migrate ne la déplacerait pas — migrer d'abord.
-  if (planPath === resolve(root, PLAN_LEGACY)) throw new RafError(`raf archive refusé : le plan est à l'ancien emplacement ${PLAN_LEGACY}, l'archive irait sous docs/ — le déplacer d'abord : raf migrate`);
   const dry = !!values['dry-run'];
   const plan = loadPlan();
   // Un lot clos qui a encore un écart (revue, UX, docs.sync, Nouveauté… ce que `raf check` signale) reste dans le plan, avec l'écart pour raison.
@@ -111,17 +108,6 @@ export function cmdNote(c: Ctx): number | Promise<number> {
   plan.note(rest[0], rest.slice(1).join(' '), today);
   plan.save();
   touchedLot(plan, rest[0], values.verbose, io);
-  return 0;
-}
-
-/** raf did <id> : un lot récurrent a été refait. */
-export function cmdDid(c: Ctx): number | Promise<number> {
-  const { rest, io, today, loadPlan, need } = c;
-  need(1, 'did <id> ["texte"]');
-  const plan = loadPlan();
-  plan.did(rest[0], today, rest.slice(1).join(' '));
-  plan.save();
-  io.out(`${rest[0]} refait le ${today}`);
   return 0;
 }
 

@@ -35,7 +35,7 @@ function project(hook = true): { dir: string; env: NodeJS.ProcessEnv } {
   raf(dir, 'init', '--no-hook');
   raf(dir, 'add', 'Lot du run');
   raf(dir, 'add', 'Autre lot');
-  writeFileSync(join(dir, 'cadence.yaml'), 'orchestrate:\n  test: "true"\n');
+  writeFileSync(join(dir, 'cadence.yaml'), 'porte:\n  test: "true"\n');
   mkdirSync(join(dir, 'docs'));
   writeFileSync(join(dir, 'docs', 'guide.md'), 'v1\n');
   if (hook) raf(dir, 'hook', 'install');
@@ -81,7 +81,7 @@ describe('L796 (1) : le run ne verrouille que les fichiers qu il touche', () => 
     const t = tempDir(), script = join(t, 'porte.sh');
     writeFileSync(script, `echo x >> ${t}/passages\nif [ ! -f ${t}/fait ]; then touch ${t}/fait; echo v2 > ${dir}/docs/guide.md; `
       + `PATH="${env.PATH}" git -C ${dir} commit -qam 'docs: guide du lead' > ${t}/disjoint.log 2>&1; echo $? > ${t}/disjoint; fi\n`);
-    writeFileSync(join(dir, 'cadence.yaml'), `orchestrate:\n  test: sh ${script}\n`);
+    writeFileSync(join(dir, 'cadence.yaml'), `porte:\n  test: sh ${script}\n`);
     expect(sh(dir, env, 'git', 'commit', '-qam', 'chore: porte').status).toBe(0);
     const vu: Record<string, ReturnType<typeof sh>> = {};
     const exec: Executeur = (_args, o) => {

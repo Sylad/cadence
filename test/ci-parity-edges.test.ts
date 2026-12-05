@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 const WF = (steps: string, extra = '') => `name: ci\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n${extra}    steps:\n${steps}`;
-const GATE = 'orchestrate:\n  precheck: false\n  test: npx vitest run\n  build: npx tsc --noEmit\n';
+const GATE = 'porte:\n  precheck: false\n  test: npx vitest run\n  build: npx tsc --noEmit\n';
 
 function project(files: Record<string, string>, config = GATE): string {
   const dir = join(tempDir(), 'p');
@@ -67,7 +67,7 @@ describe('parité porte ↔ CI — bords (L499)', () => {
 
   it('E9 — scripts npm cycliques a → b → a : termine, sans exception', () => {
     const files = { 'package.json': '{"scripts":{"a":"npm run b","b":"npm run a"}}' };
-    expect(() => ci('npm run a', files, 'orchestrate:\n  test: npm run a\n')).not.toThrow();
+    expect(() => ci('npm run a', files, 'porte:\n  test: npm run a\n')).not.toThrow();
   });
 
   it('E10 — continuation de ligne en CRLF : une seule commande, couverte par la porte', () => {
@@ -111,7 +111,7 @@ describe('parité porte ↔ CI — bords (L499)', () => {
   });
 
   it('E18 — porte en parties : un dossier avec .. ou absolu ne lève pas', () => {
-    const cfg = 'orchestrate:\n  test:\n    - { dir: ., run: npx vitest run }\n    - { dir: sub, run: npm test }\n';
+    const cfg = 'porte:\n  test:\n    - { dir: ., run: npx vitest run }\n    - { dir: sub, run: npm test }\n';
     expect(() => ci('npm test', { 'sub/package.json': '{"scripts":{"test":"jest"}}' }, cfg)).not.toThrow();
   });
 
@@ -121,7 +121,7 @@ describe('parité porte ↔ CI — bords (L499)', () => {
 
   it('E20 — sous-shells : (cd backend && npm test) && (cd frontend && npx vitest run) est lu, le cd ne fuit pas hors de la parenthèse', () => {
     const files = { 'backend/package.json': '{"scripts":{"test":"jest"}}', 'frontend/package.json': '{"scripts":{"test":"vitest run"}}' };
-    const gate = 'orchestrate:\n  test:\n    - { dir: backend, run: npm test }\n    - { dir: frontend, run: npx vitest run }\n';
+    const gate = 'porte:\n  test:\n    - { dir: backend, run: npm test }\n    - { dir: frontend, run: npx vitest run }\n';
     expect(ci('(cd backend && npm test) && (cd frontend && npx vitest run)', files, gate)).toEqual([]);
     expect(ci('(cd frontend && npm test)', files, gate)).toEqual([]);
     expect(ci('(cd backend && true); npm test', { ...files, 'package.json': '{"scripts":{"test":"playwright test"}}' }, gate)).toEqual(['playwright test']);
@@ -129,8 +129,8 @@ describe('parité porte ↔ CI — bords (L499)', () => {
 
   it('E21 — une option qui désigne une autre suite (-c, --config, --project) fait une autre commande', () => {
     expect(ci('npx vitest run -c vitest.e2e.config.ts')).toEqual(['npx vitest run -c vitest.e2e.config.ts']);
-    expect(ci('npx jest --config ./test/jest-e2e.json', {}, 'orchestrate:\n  test: npx jest\n')).toEqual(['npx jest --config ./test/jest-e2e.json']);
-    const pw = 'orchestrate:\n  test: npx playwright test --project=chromium\n';
+    expect(ci('npx jest --config ./test/jest-e2e.json', {}, 'porte:\n  test: npx jest\n')).toEqual(['npx jest --config ./test/jest-e2e.json']);
+    const pw = 'porte:\n  test: npx playwright test --project=chromium\n';
     expect(ci('npx playwright test --project=firefox', {}, pw)).toEqual(['npx playwright test --project=firefox']);
     expect(ci('npx playwright test --project=chromium --headed', {}, pw)).toEqual([]);
   });
@@ -144,7 +144,7 @@ describe('parité porte ↔ CI — bords (L499)', () => {
     const files = { 'package.json': '{"scripts":{"test":"vitest run"}}' };
     expect(ci('CI=true npm test', files)).toEqual([]);
     const wh = { 'frontend/package.json': '{"scripts":{"test:e2e":"vitest run -c vitest.e2e.config.ts"}}' };
-    const gate = 'orchestrate:\n  test:\n    - { dir: frontend, run: npm run test:e2e }\n';
+    const gate = 'porte:\n  test:\n    - { dir: frontend, run: npm run test:e2e }\n';
     const wf = WF('      - run: DEBUG=pw:api npm run test:e2e -- --reporter=junit\n        working-directory: frontend\n');
     expect(ciParityGaps(project({ '.github/workflows/ci.yml': wf, ...wh }, gate)).map((g) => g.command)).toEqual([]);
     expect(ciParityGaps(project({ '.github/workflows/ci.yml': wf, ...wh })).map((g) => g.command)).toEqual(['vitest run -c vitest.e2e.config.ts']);
@@ -155,7 +155,7 @@ describe('parité porte ↔ CI — bords (L499)', () => {
     expect(ci('npx vitest run > out.log')).toEqual([]);
     expect(ci('npx vitest run 2>/dev/null')).toEqual([]);
     expect(ci('npx vitest run 2>&1 -c vitest.e2e.config.ts')).toEqual(['npx vitest run 2>&1 -c vitest.e2e.config.ts']);
-    expect(ci('npx vitest run 2>&1 -c vitest.e2e.config.ts', {}, 'orchestrate:\n  test: npx vitest run -c vitest.e2e.config.ts\n')).toEqual([]);
+    expect(ci('npx vitest run 2>&1 -c vitest.e2e.config.ts', {}, 'porte:\n  test: npx vitest run -c vitest.e2e.config.ts\n')).toEqual([]);
     expect(ci('npx playwright test --reporter=line 2>&1 | tee e2e.log')).toEqual(['npx playwright test --reporter=line 2>&1']);
   });
 });

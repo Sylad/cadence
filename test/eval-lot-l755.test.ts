@@ -55,7 +55,7 @@ describe('readEvalEntries : forme de la clé', () => {
     return f;
   };
   it('absente : aucune entrée', () => {
-    expect(readEvalEntries(cfg('orchestrate: {}\n'))).toEqual([]);
+    expect(readEvalEntries(cfg('porte: {}\n'))).toEqual([]);
   });
   it.each([
     ['evals: { a: 1 }\n', /liste attendue/],

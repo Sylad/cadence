@@ -128,7 +128,7 @@ describe('L931 — cadence suivant', () => {
   it('R6 — continue.exclude et « à décider » écartent un lot : le suivant du plan est rendu', async () => {
     const p = parentWith();
     const alpha = await project(p, 'alpha', [{ title: 'Lot exclu' }, { title: 'Choix à décider avec Sylvain' }, { title: 'Lot tirable' }]);
-    writeFileSync(join(alpha, 'cadence.yaml'), 'orchestrate:\n  continue:\n    exclude: [L1]\n');
+    writeFileSync(join(alpha, 'cadence.yaml'), 'porte:\n  continue:\n    exclude: [L1]\n');
     expect((await suivant(p)).s.next).toMatchObject({ project: 'alpha', lot: 'L3' });
   });
 

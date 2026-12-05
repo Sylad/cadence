@@ -197,7 +197,7 @@ describe('hook pre-push (L978) — projet cité au plan en lecture seule, verdic
   async function withReadonlySibling() {
     const { parent, codex, base } = await projects();
     const maritime = repo(parent, 'maritime');
-    writeFileSync(join(maritime, 'cadence.yaml'), `plan:\n  path: ${PLAN}\n  since: 2026-11-01\n  lots: taches\n  fields: { id: code, title: titre, status: etat, notes: journal }\n  statuses: { todo: prevu, doing: en_cours, done: livre }\norchestrate:\n  verdict: ${JSON.stringify('python3 scripts/raf.py note {lot} "revue de code : {verdict}"')}\n`);
+    writeFileSync(join(maritime, 'cadence.yaml'), `plan:\n  path: ${PLAN}\n  since: 2026-11-01\n  lots: taches\n  fields: { id: code, title: titre, status: etat, notes: journal }\n  statuses: { todo: prevu, doing: en_cours, done: livre }\nporte:\n  verdict: ${JSON.stringify('python3 scripts/raf.py note {lot} "revue de code : {verdict}"')}\n`);
     change(maritime, PLAN, planText([]), 'init', '2026-11-16T09:00:00');
     return { codex, maritime, base };
   }

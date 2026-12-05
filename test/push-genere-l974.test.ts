@@ -147,7 +147,7 @@ describe('clé plan.generated de cadence.yaml (L974)', () => {
 describe('hook pre-push, porte : la même définition (planSideAt) vaut pour l\'héritage du verdict de porte (L974)', () => {
   it('un commit de fichiers générés au-dessus d\'un sha à porte verte reprend son verdict ; plus un fichier de code, la porte est due', async () => {
     const dir = gitRepo();
-    const base = change(dir, { 'cadence.yaml': `orchestrate:\n  test: "true"\n${GENERATED}`, 'src/a.ts': '0\n' }, 'init');
+    const base = change(dir, { 'cadence.yaml': `porte:\n  test: "true"\n${GENERATED}`, 'src/a.ts': '0\n' }, 'init');
     const vert = change(dir, { 'src/a.ts': '1\n' }, 'feat: travail intégré');
     recordVerdict(dir, vert, 0, new Date('2026-11-30T10:00:00'));
     const genere = change(dir, REGENERATED, 'docs: Nouveautés régénérées');

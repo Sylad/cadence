@@ -13,7 +13,7 @@ const relire = (e: Etat) => JSON.parse(readFileSync(e.fichier, 'utf8')) as Etat;
 const lockfile = (v: string, nom = 'tailwindcss') => JSON.stringify({ lockfileVersion: 3, packages: { '': { name: 'x' }, [`node_modules/${nom}`]: { version: v } } });
 /** Écrit cadence.yaml (porte `porte`) dans le worktree et le commite. */
 const changePorte = (porte: string) => (cwd: string) => {
-  writeFileSync(join(cwd, 'cadence.yaml'), `orchestrate:\n  test: ${porte}\n`);
+  writeFileSync(join(cwd, 'cadence.yaml'), `porte:\n  test: ${porte}\n`);
   git(cwd, 'add', '-A'); git(cwd, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'porte corrigée');
 };
 

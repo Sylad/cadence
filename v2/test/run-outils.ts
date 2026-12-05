@@ -7,7 +7,7 @@ import type { Etat } from '../src/run/run.js';
 import { dossierTemp } from './temp.js';
 
 export const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, encoding: 'utf8' }).trim();
-/** Un dépôt de projet commité dont la porte est `porte.test` (L855 : le nom de la clé ; l'ancien nom orchestrate: reste couvert par les tests qui l'écrivent eux-mêmes). */
+/** Un dépôt de projet commité dont la porte est `porte.test` (L855 : le nom de la clé ; l'ancien nom porte: reste couvert par les tests qui l'écrivent eux-mêmes). */
 export function depot(porte = 'test -f fait.txt'): string {
   const r = dossierTemp('run-'), repo = join(r, 'projet');
   mkdirSync(join(repo, 'node_modules', 'dep'), { recursive: true });

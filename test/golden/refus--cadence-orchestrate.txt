@@ -1,4 +1,4 @@
 $ cadence orchestrate --golden-option-inconnue
 code: 2
 == stderr
-cadence orchestrate est retiré (L850, retrait des vagues) : un lot se fait avec cadence run "<demande>" --lot <lot> (une demande, une session, porte, intégration ; cadence run --help), les runs en cours se suivent avec cadence run --liste et les créneaux libres avec cadence lead tour.
+cadence orchestrate est retiré (3.1.0) : un lot se fait avec cadence run "<demande>" --lot <lot> (une demande, une session, porte, intégration ; cadence run --help), les runs en cours se suivent avec cadence run --liste et les créneaux libres avec cadence lead tour.

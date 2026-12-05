@@ -190,7 +190,7 @@ describe('R5 — plan.requirePlanned : raf add exige une fenêtre', () => {
   });
   it('R5 — le contrôle est celui de raf add : config set et les lots ouverts par le programme ne sont pas refusés', () => {
     const dir = project([lot('L1', { planned: W('2026-11-03', '2026-11-04') })], REQUIRE);
-    const r = configSet(dir, 'orchestrate.test', 'npm test', { depth: 0 }, TODAY);
+    const r = configSet(dir, 'porte.test', 'npm test', { depth: 0 }, TODAY);
     expect(r.code).toBe(0);
     expect(r.lines.join('\n')).not.toMatch(/requirePlanned : une fenêtre/);
     expect(r.lines.join('\n')).toMatch(/✓/);

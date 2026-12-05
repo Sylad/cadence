@@ -4,7 +4,7 @@
 // qui ne lit que le test en chaîne ne joue que le build d'un projet à test en parties, et son vert vaut verdict au push sans qu'aucun test ait tourné.
 // JavaScript sans dépendance, comme scripts/verdicts-porte.mjs : src et v2 l'importent hors de leur rootDir.
 import { isAbsolute, posix } from 'node:path';
-export { clePorte, REFUS_DEUX_CLES } from './cle-porte.mjs'; // la clé porte: (ou son ancien nom orchestrate:) que ces étapes lisent, pour cadence run
+export { clePorte } from './cle-porte.mjs'; // la clé porte: que ces étapes lisent (son ancien nom orchestrate: refusé), pour cadence run
 
 const CLES_PARTIE = ['dir', 'run', 'replay'];
 

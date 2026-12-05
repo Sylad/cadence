@@ -24,7 +24,7 @@ const REFS = `references:
 
 describe('aiguillage de cadence run', () => {
   it('sans section references ni pièce : mode léger (brief de Claude seul, sans hook)', () => {
-    const a = aiguiller('Ajoute un bouton', depot('orchestrate: {}\n'), []);
+    const a = aiguiller('Ajoute un bouton', depot('porte: {}\n'), []);
     expect(a).toMatchObject({ mode: 'leger', pieces: [], bras: BRAS_LEGER });
     expect(a.bras.settings).toBeUndefined();
   });

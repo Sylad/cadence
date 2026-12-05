@@ -60,7 +60,7 @@ A lot's size decides how it is reviewed, and it is measured on its diff, not gue
 | **full** | anything else | its review is advised on Opus |
 
 Tests and changelog fragments are not counted. `quickwin` (⚡, `raf add --quickwin`) flags a small lot by hand;
-`raf quickwins` lists lots of ≤ 0.25 day or flagged ⚡. `cadence lead tour` and the end of `cadence run` print the
+`cadence session start` lists the ready ones of ≤ 0.25 day or flagged ⚡ (« Gains rapides »). `cadence lead tour` and the end of `cadence run` print the
 advice (`revue conseillée : opus — 110 lignes (seuil 100)`). Detail: [config.md](config.md).
 
 ## The test gate
@@ -138,7 +138,7 @@ files and the changelog, then prints the lead's steps (tag, gate, push, CI, publ
 - **delivery agent**: the `livreur` subagent delivering one finished lot, one-line report.
 - **small**: a lot whose diff is under `review.smallLines`, no screen: review advised on Sonnet.
 - **full**: any other lot: review advised on Opus.
-- **quickwin**: the ⚡ flag, set by hand: small whatever the estimate; `raf quickwins` lists them.
+- **quickwin**: the ⚡ flag, set by hand: small whatever the estimate; `session start` lists them under « Gains rapides ».
 - **git hook**: a git script (`pre-commit`, `post-commit`, `pre-push`), all three installed by `raf hook install` (commit the `pre-push` if hooks are tracked). A `pre-push` refuses a push without green gate or review verdict. See [raf.md](raf.md).
 - **Claude Code hook**: a command Claude Code runs around a tool call, declared in `hooks/hooks.json`, played by `cadence claude-hook retour|attente|pipe`. See [lead.md](lead.md).
 - **plan.onWrite**: no hook of git or Claude Code: the `cadence.yaml` command run after each write of the plan, to refresh derived files. See [raf.md](raf.md).

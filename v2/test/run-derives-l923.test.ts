@@ -21,7 +21,7 @@ function ecrirePlan(repo: string, texte: string): void {
 }
 function depotAvecDerive(onWrite = `  onWrite:\n    command: "${COMMANDE.replaceAll('"', '\\"')}"\n    files: [${DERIVE}]\n`): string {
   const repo = depot();
-  writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n  test: test -f fait.txt\nplan:\n${onWrite}`);
+  writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test: test -f fait.txt\nplan:\n${onWrite}`);
   ecrirePlan(repo, plan('todo', 'todo'));
   git(repo, 'add', '-A'); git(repo, ...ID, 'commit', '-qm', 'plan');
   return repo;

@@ -133,22 +133,16 @@ describe('revue L1018 — lead tour : segment « attend » pour un apres: à ven
   });
 });
 
-describe('revue L1018 — raf quickwins et session start respectent RAF_TODAY', () => {
+describe('revue L1018 — les gains rapides de session start respectent RAF_TODAY (raf quickwins retiré en 3.1.0, L1040)', () => {
   // Une date loin de l'horloge réelle : sans RAF_TODAY transmis à nextUp, le lot daté n'est jamais prêt.
   const lots: L[] = [{ id: 'L1', estimate: 0.1 }, { id: 'L2', estimate: 0.1, apres: '2030-01-10' }];
 
-  it('raf quickwins : le lot apres: <date> n\'y est pas la veille, il y est (en tête) le jour même', async () => {
+  it('session start : le lot apres: <date> n\'est pas dans Gains rapides la veille, il y est (en tête) le jour même', async () => {
     const dir = repo(lots);
-    const before = (await cad(dir, '2030-01-09', 'quickwins')).out;
-    expect(before).toContain('L1  Lot L1');
-    expect(before).not.toContain('L2');
-    expect((await cad(dir, '2030-01-10', 'quickwins')).out).toMatch(/ {2}L2 {2}Lot L2[^\n]*\n {2}L1 {2}Lot L1/);
-  });
-
-  it('session start : la section Gains rapides suit RAF_TODAY', async () => {
-    const dir = repo(lots);
-    const wins = (out: string) => out.split('Gains rapides (raf quickwins)')[1]?.split('\n\n')[0] ?? '';
-    expect(wins((await cad(dir, '2030-01-09', 'session', 'start')).out)).not.toContain('L2');
+    const wins = (out: string) => out.split('\nGains rapides\n')[1]?.split('\n\n')[0] ?? '';
+    const veille = wins((await cad(dir, '2030-01-09', 'session', 'start')).out);
+    expect(veille).toContain('L1  Lot L1');
+    expect(veille).not.toContain('L2');
     expect(wins((await cad(dir, '2030-01-10', 'session', 'start')).out)).toMatch(/L2 {2}Lot L2[\s\S]*L1 {2}Lot L1/);
   });
 });

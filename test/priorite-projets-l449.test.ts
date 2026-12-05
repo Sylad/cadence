@@ -42,11 +42,11 @@ describe('cadence lead priority — réordonner les projets (L449)', () => {
   });
 
   it('R2 — les commentaires du fichier sont gardés, la liste en bloc reste en bloc et la liste en ligne en ligne', () => {
-    const block = folder(['alpha', 'beta'], '# en-tête\ndepth: 1 # un niveau\n\n# l’ordre du tour\npriority:\n  - alpha # le premier\n  - beta\n\norchestrate:\n  test: npx vitest run # la suite\n');
+    const block = folder(['alpha', 'beta'], '# en-tête\ndepth: 1 # un niveau\n\n# l’ordre du tour\npriority:\n  - alpha # le premier\n  - beta\n\nporte:\n  test: npx vitest run # la suite\n');
     cadence(block, 'lead', 'priority', 'beta', '--before', 'alpha');
     const text = yamlOf(block);
     expect(text).toContain('# en-tête\ndepth: 1 # un niveau\n\n# l’ordre du tour\npriority:');
-    expect(text).toContain('orchestrate:\n  test: npx vitest run # la suite\n');
+    expect(text).toContain('porte:\n  test: npx vitest run # la suite\n');
     expect(text).toMatch(/priority:\n {2}- beta\n {2}- alpha/);
     // le commentaire de la ligne d'un nom suit ce nom quand il change de place
     expect(text).toMatch(/- beta\n {2}- alpha # le premier/);

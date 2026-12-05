@@ -1,19 +1,4 @@
 $ raf did L5
-code: 0
-== stdout
-L5 refait le 2026-12-01
-== status
- M .cadence/raf.yaml
-== diff
-diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
-index <sha>..140a8c0 100644
---- a/.cadence/raf.yaml
-+++ b/.cadence/raf.yaml
-@@ -39,6 +39,7 @@ lots:
-     every: 7
-     created: 2026-12-01
-     started: 2026-12-01
-+    last: 2026-12-01
-   - id: L6
-     title: Écran visible
-     public: Un écran pour tous
+code: 2
+== stderr
+raf did est retiré (3.1.0) : un lot récurrent refait se note à la main, last: <AAAA-MM-JJ> sur le lot dans le plan (le « dû depuis N j » repart de ce jour), et raf note <lot> "texte" pour la trace.

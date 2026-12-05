@@ -16,13 +16,13 @@ const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd,
 
 /* ---------- C1 : verify --gate ---------- */
 
-function project(orchestrate: string) {
+function project(porte: string) {
   const remote = fakeRemote();
   const mark = join(tempDir(), 'ran.log');
   const repo = join(tempDir(), 'depot');
   mkdirSync(repo);
   for (const a of [['init', '-q', '-b', 'main'], ['config', 'user.email', 't@example.com'], ['config', 'user.name', 'T'], ['config', 'commit.gpgsign', 'false']]) git(repo, ...a);
-  writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n${orchestrate.replaceAll('{MARK}', mark)}verify:\n  inPlace: false\n`);
+  writeFileSync(join(repo, 'cadence.yaml'), `porte:\n${porte.replaceAll('{MARK}', mark)}verify:\n  inPlace: false\n`);
   writeFileSync(join(repo, '.gitignore'), 'node_modules/\n');
   writeFileSync(join(repo, 'package-lock.json'), '{"v":1}\n');
   git(repo, 'add', '.');

@@ -48,7 +48,7 @@ describe('démarrage « lead multi-projets » en 10 minutes (L358)', () => {
   });
 
   it('R4 — le cadence.yaml minimal (la porte de tests) est écrit dans la page, et le premier commit de raf init ne demande plus raf ignore (L377)', () => {
-    expect(page).toMatch(/porte:\n\s+test:/); // L856 : la clé porte: (ancien nom orchestrate:)
+    expect(page).toMatch(/porte:\n\s+test:/); // L856 : la clé porte: (ancien nom orchestrate:, plus lu depuis 3.1.0)
     expect(page).not.toContain('raf ignore');
     expect(page).not.toContain('cadence orchestrate alpha:L1');
   });

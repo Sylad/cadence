@@ -6,8 +6,6 @@ export declare const OPTIONS_RAF: {
   readonly 'no-hook': { readonly type: 'boolean' };
   readonly estimate: { readonly type: 'string' };
   readonly quickwin: { readonly type: 'boolean' };
-  readonly by: { readonly type: 'string' };
-  readonly max: { readonly type: 'string' };
   readonly visible: { readonly type: 'boolean' };
   readonly screen: { readonly type: 'string' };
   readonly spec: { readonly type: 'boolean' };

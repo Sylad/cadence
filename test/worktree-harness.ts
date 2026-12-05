@@ -34,7 +34,7 @@ export function setup(lots: LotSpec[] = [{ title: 'un' }, { title: 'deux' }], ya
   }
   plan.enableReview('2026-09-01');
   plan.save();
-  writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n  precheck: false\n${yaml.split('\n').filter(Boolean).map((l) => `  ${l}`).join('\n')}\n`);
+  writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  precheck: false\n${yaml.split('\n').filter(Boolean).map((l) => `  ${l}`).join('\n')}\n`);
   writeFileSync(join(repo, 'base.txt'), 'base\n');
   for (const [f, text] of Object.entries(files)) writeFileSync(join(repo, f), text);
   git(repo, 'add', '--', '.cadence/raf.yaml', 'cadence.yaml', 'base.txt', ...Object.keys(files));

@@ -29,13 +29,13 @@ export function snapshot(root: string, files: string[]): Snapshot {
   return new Map(files.map((f) => [f, existsSync(join(root, f)) ? readFileSync(join(root, f)) : null]));
 }
 
-/** La porte résolue d'un texte de cadence.yaml (readPorteConfig sur un fichier jetable), en JSON ; null quand elle ne se lit pas. */
+/** La porte résolue d'un texte de cadence.yaml (sous porte:, ou orchestrate: avant la migration), en JSON ; null quand elle ne se lit pas. */
 function resolvedGate(text: string | null): string | null {
   const dir = mkdtempSync(join(tmpdir(), 'cadence-migrate-'));
   try {
     const file = join(dir, 'cadence.yaml');
     writeFileSync(file, text ?? '');
-    return JSON.stringify(resolvePorte(file));
+    return JSON.stringify(resolvePorte(file, true));
   } catch {
     return null;
   } finally {

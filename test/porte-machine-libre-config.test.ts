@@ -10,14 +10,14 @@ afterEach(cleanupTempDirs);
 function cfg(gateYaml: string) {
   const dir = tempDir();
   const file = join(dir, 'cadence.yaml');
-  writeFileSync(file, `orchestrate:\n  test: npx vitest run\n  gate:\n${gateYaml}`);
+  writeFileSync(file, `porte:\n  test: npx vitest run\n  gate:\n${gateYaml}`);
   return () => readPorteConfig(file);
 }
 
 describe('L639 — orchestrate.gate.overflow (lecture de la config)', () => {
   it('R12 — host et overflow ensemble : la lecture lève le message exact', () => {
     expect(cfg('    host: box\n    overflow: mini-blue\n')).toThrow(
-      'cadence.yaml : orchestrate.gate.overflow et gate.host déclarés ensemble : garder host (la porte se joue sur l\'hôte) ou overflow (la porte joue en local, puis déborde sur l\'hôte)',
+      'cadence.yaml : porte.gate.overflow et gate.host déclarés ensemble : garder host (la porte se joue sur l\'hôte) ou overflow (la porte joue en local, puis déborde sur l\'hôte)',
     );
   });
 
@@ -30,7 +30,7 @@ describe('L639 — orchestrate.gate.overflow (lecture de la config)', () => {
   });
 
   it.each(['""', '"a b"', '"-oProxyCommand=x"', '12', '[a]'])('R13 — overflow %s refusé avec le message exact', (v) => {
-    expect(cfg(`    overflow: ${v}\n`), v).toThrow('cadence.yaml : orchestrate.gate.overflow : destination ssh attendue (une chaîne sans espace, ne commençant pas par « - »)');
+    expect(cfg(`    overflow: ${v}\n`), v).toThrow('cadence.yaml : porte.gate.overflow : destination ssh attendue (une chaîne sans espace, ne commençant pas par « - »)');
   });
 
   it('R13 — overflow seul : gate posée sans readsPlan', () => {
@@ -38,7 +38,7 @@ describe('L639 — orchestrate.gate.overflow (lecture de la config)', () => {
   });
 
   it('R13 — la clé inconnue nomme overflow parmi les clés attendues', () => {
-    expect(cfg('    overflow: m\n    dir: x\n')).toThrow('cadence.yaml : orchestrate.gate.dir inconnu (attendu : readsPlan, host, overflow, install, refs, maxParallel)');
+    expect(cfg('    overflow: m\n    dir: x\n')).toThrow('cadence.yaml : porte.gate.dir inconnu (attendu : readsPlan, host, overflow, install, refs, maxParallel)');
   });
 
   it('R13 — install, refs et maxParallel se lisent à côté de overflow', () => {

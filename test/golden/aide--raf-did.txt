@@ -1,3 +1,4 @@
 $ raf did --help
-code: 0
-== stdout : l'aide générale (lecture--aide.txt)
+code: 2
+== stderr
+raf did est retiré (3.1.0) : un lot récurrent refait se note à la main, last: <AAAA-MM-JJ> sur le lot dans le plan (le « dû depuis N j » repart de ce jour), et raf note <lot> "texte" pour la trace.

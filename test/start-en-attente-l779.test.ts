@@ -52,7 +52,7 @@ describe('L779 : raf start sur une branche tenue par cadence run', () => {
   // L893 : le run ne touche pas le plan dans son worktree, note et start sont écrits tout de suite ; le run s'intègre quand même (le plan modifié n'est pas un de ses fichiers).
   it('e2e : pendant un vrai cadence run qui ne touche pas le plan, le lead fait raf note puis raf start pour son lot suivant ; écrits tout de suite, le run s intègre', () => {
     const dir = project();
-    writeFileSync(join(dir, 'cadence.yaml'), 'orchestrate:\n  test: "true"\n');
+    writeFileSync(join(dir, 'cadence.yaml'), 'porte:\n  test: "true"\n');
     git(dir, 'add', '-A');
     expect(git(dir, 'commit', '-qm', 'chore: porte').status).toBe(0);
     const env = rafEnv();

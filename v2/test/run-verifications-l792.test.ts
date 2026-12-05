@@ -27,7 +27,7 @@ function hook(command: string, cwd?: string): { code: number | null; err: string
   const r = spawnSync('node', [HOOK, '--spec'], { input: JSON.stringify({ tool_name: 'Bash', tool_input: { command }, ...(cwd ? { cwd } : {}) }), encoding: 'utf8' });
   return { code: r.status, err: r.stderr };
 }
-const YAML = 'orchestrate:\n  build: test -d docs\n  test: test -f fait.txt\n  accept: npx vitest run -c vitest.acceptation.config.ts\n';
+const YAML = 'porte:\n  build: test -d docs\n  test: test -f fait.txt\n  accept: npx vitest run -c vitest.acceptation.config.ts\n';
 
 describe('L792 : vérifications nommées dans le brief de cadence run', () => {
   it('un dossier de fiches : spec check, build, test et accept nommés ; « ni raf ni cadence » garde l exception ; cadence spec check permise', () => {
@@ -41,15 +41,15 @@ describe('L792 : vérifications nommées dans le brief de cadence run', () => {
     expect(p).toMatch(/Vérifications du projet \(lues dans cadence\.yaml\)/);
     expect(p).toContain('`docs/specs/<écran>/fiche.yaml`, 2 dans le dépôt) : `cadence spec check <fiche.yaml>`');
     expect(p).toContain('for f in docs/specs/*/fiche.yaml; do cadence spec check "$f"; done');
-    expect(p).toContain('- Build (orchestrate.build) : `test -d docs`.');
-    expect(p).toContain('- Tests (orchestrate.test) : `test -f fait.txt`.');
-    expect(p).toContain('- Tests d\'acceptation (orchestrate.accept) : `npx vitest run -c vitest.acceptation.config.ts`');
+    expect(p).toContain('- Build (porte.build) : `test -d docs`.');
+    expect(p).toContain('- Tests (porte.test) : `test -f fait.txt`.');
+    expect(p).toContain('- Tests d\'acceptation (porte.accept) : `npx vitest run -c vitest.acceptation.config.ts`');
     expect(p).toContain("N'utilise ni `raf` ni `cadence` (seule exception : `cadence spec check`, nommée dans les vérifications plus haut)");
     expect(p.indexOf('Lot du plan : L9')).toBeLessThan(p.indexOf('Vérifications du projet'));
     expect(p.indexOf('Vérifications du projet')).toBeLessThan(p.indexOf('\n---\n'));
     const d = interdits(appels[0]);
     expect(d).not.toContain('Bash(cadence:*)');
-    expect(d).toEqual(expect.arrayContaining(['Bash(raf:*)', 'Bash(cadence run:*)', 'Bash(cadence orchestrate:*)', 'Bash(cadence deliver:*)', 'Bash(cadence spec reseal:*)', 'Bash(cadence spec green:*)']));
+    expect(d).toEqual(expect.arrayContaining(['Bash(raf:*)', 'Bash(cadence run:*)', 'Bash(cadence migrate:*)', 'Bash(cadence deliver:*)', 'Bash(cadence spec reseal:*)', 'Bash(cadence spec green:*)']));
     // aucun motif ne sait dire « spec sauf check|qa » (un deny `cadence spec:*` l'emporterait) : le reste de spec est refusé par le hook
     expect(d.filter((x) => /cadence spec( check)?:/.test(x))).toEqual([]);
     expect(hooks).toContain('cadence-permise.mjs\\" --spec');
@@ -57,12 +57,12 @@ describe('L792 : vérifications nommées dans le brief de cadence run', () => {
   });
 
   it('la demande parle de fiches d écran sans dossier : spec check nommée (aucune encore), dossier de orchestrate.spec.dir ; brief complet aussi', () => {
-    const repo = avec(depot(), { 'cadence.yaml': 'orchestrate:\n  test: test -f fait.txt\n  spec:\n    dir: specs/ecrans/\n' });
+    const repo = avec(depot(), { 'cadence.yaml': 'porte:\n  test: test -f fait.txt\n  spec:\n    dir: specs/ecrans/\n' });
     const appels: Appel[] = [];
     executerRun({ repo, demande: 'Amène les fiches d\'écran à « fiche valide »', pieces: ['cadence.yaml'], exec: fauxClaude([commite('fait.txt')], appels), out: () => {} });
     const p = prompt(appels[0]);
     expect(p).toContain('`specs/ecrans/<écran>/fiche.yaml`, aucune encore) : `cadence spec check <fiche.yaml>`');
-    expect(p).not.toMatch(/orchestrate\.build|orchestrate\.accept/); // non déclarées : non nommées
+    expect(p).not.toMatch(/porte\.build|porte\.accept/); // non déclarées : non nommées
     expect(p).toContain("N'utilise ni `raf` ni `cadence` (seule exception : `cadence spec check`"); // brief v2d (mode complet)
     expect(p).toMatch(/Tu es le responsable de cette demande/);
   });

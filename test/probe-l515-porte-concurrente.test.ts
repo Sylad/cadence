@@ -16,7 +16,7 @@ function project(name: string) {
   const repo = join(tempDir(), name);
   mkdirSync(repo);
   for (const a of [['init', '-q', '-b', 'main'], ['config', 'user.email', 't@e.com'], ['config', 'user.name', 'T'], ['config', 'commit.gpgsign', 'false']]) git(repo, ...a);
-  writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n  test: "echo ok"\n  gate:\n    host: machine\nverify:\n  inPlace: false\n`);
+  writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test: "echo ok"\n  gate:\n    host: machine\nverify:\n  inPlace: false\n`);
   writeFileSync(join(repo, 'v.txt'), '1\n');
   git(repo, 'add', '.');
   git(repo, 'commit', '-q', '-m', 'i');

@@ -4,4 +4,4 @@ export interface EtapePorte { nom: 'build' | 'tests'; porte: PortePorte; command
 export function lirePorteTest(brut: unknown): { porte: PortePorte; refus?: undefined } | { refus: string; porte?: undefined };
 export function commandeDePartie(partie: PartiePorte, commande?: string): string;
 export function lireEtapes(orchestrate: unknown): { etapes: EtapePorte[]; refus?: undefined } | { refus: string; etapes?: undefined };
-export { clePorte, REFUS_DEUX_CLES } from './cle-porte.mjs';
+export { clePorte } from './cle-porte.mjs';

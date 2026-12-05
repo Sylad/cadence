@@ -16,7 +16,7 @@ const dossier = (repo: string) => join(dirname(repo), '.cadence-run');
 const dansDossier = (repo: string) => readdirSync(dossier(repo)).sort();
 const dans = (jours: number) => () => new Date(Date.now() + jours * 86_400_000);
 const reecrire = (e: Etat, x: Partial<Etat>) => writeFileSync(e.fichier, JSON.stringify({ ...JSON.parse(readFileSync(e.fichier, 'utf8')), ...x }));
-const porte = (repo: string, yaml: string) => { writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n  test: test -f fait.txt\n${yaml}`); git(repo, 'add', '.'); git(repo, ...ID, 'commit', '-qm', 'cadence.yaml'); };
+const porte = (repo: string, yaml: string) => { writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test: test -f fait.txt\n${yaml}`); git(repo, 'add', '.'); git(repo, ...ID, 'commit', '-qm', 'cadence.yaml'); };
 
 /** Un run intégré, avec ce qu'une session laisse à côté du worktree : captures et réglages. */
 function runIntegre(repo = depot()): { repo: string; e: Etat } {

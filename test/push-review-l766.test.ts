@@ -136,7 +136,7 @@ describe('hook pre-push (L766) — plan en lecture seule, verdict noté par orch
 
   function readonlyProject(verdict = 'python3 scripts/raf.py note {lot} "revue de code : {verdict}"') {
     const dir = gitRepo();
-    writeFileSync(join(dir, 'cadence.yaml'), `plan:\n  path: ${PLAN}\n  since: 2026-11-01\n  lots: taches\n  idPattern: 'Q-[A-Z]+\\d+'\n  fields: { id: code, title: titre, status: etat, notes: journal }\n  statuses: { todo: prevu, doing: en_cours, done: livre }\norchestrate:\n  verdict: ${JSON.stringify(verdict)}\n`);
+    writeFileSync(join(dir, 'cadence.yaml'), `plan:\n  path: ${PLAN}\n  since: 2026-11-01\n  lots: taches\n  idPattern: 'Q-[A-Z]+\\d+'\n  fields: { id: code, title: titre, status: etat, notes: journal }\n  statuses: { todo: prevu, doing: en_cours, done: livre }\nporte:\n  verdict: ${JSON.stringify(verdict)}\n`);
     const base = change(dir, PLAN, planText([]), 'init');
     return { dir, base };
   }
@@ -184,7 +184,7 @@ describe('hook pre-push (L766, revue r1) — plan en lecture seule à note uniqu
 
   function singleNoteProject() {
     const dir = gitRepo();
-    writeFileSync(join(dir, 'cadence.yaml'), `plan:\n  path: ${PLAN}\n  since: 2026-11-01\n  lots: taches\n  idPattern: 'Q-[A-Z]+\\d+'\n  fields: { id: code, title: titre, status: etat, notes: note }\n  statuses: { todo: prevu, doing: en_cours, done: livre }\norchestrate:\n  verdict: ${JSON.stringify('python3 scripts/raf.py note {lot} "revue de code : {verdict}"')}\n`);
+    writeFileSync(join(dir, 'cadence.yaml'), `plan:\n  path: ${PLAN}\n  since: 2026-11-01\n  lots: taches\n  idPattern: 'Q-[A-Z]+\\d+'\n  fields: { id: code, title: titre, status: etat, notes: note }\n  statuses: { todo: prevu, doing: en_cours, done: livre }\nporte:\n  verdict: ${JSON.stringify('python3 scripts/raf.py note {lot} "revue de code : {verdict}"')}\n`);
     const base = change(dir, PLAN, planText(), 'init');
     return { dir, base };
   }

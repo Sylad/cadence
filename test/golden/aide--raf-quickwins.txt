@@ -1,3 +1,4 @@
 $ raf quickwins --help
-code: 0
-== stdout : l'aide générale (lecture--aide.txt)
+code: 2
+== stderr
+raf quickwins est retiré (3.1.0) : les gains rapides prêts (estimation ≤ 0,25 j, ou ⚡) sont listés par cadence session start (section « Gains rapides »), les lots prêts par raf now.

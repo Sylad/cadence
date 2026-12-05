@@ -35,7 +35,7 @@ function parentWith(projects: Record<string, { title: string; estimate?: number;
     }
     plan.save();
     // Le contrôle préalable (L77) a ses propres tests : ici il est coupé pour que les étapes attendues restent les mêmes.
-    writeFileSync(join(dir, 'cadence.yaml'), 'orchestrate:\n  precheck: false\n');
+    writeFileSync(join(dir, 'cadence.yaml'), 'porte:\n  precheck: false\n');
     git(dir, 'add', '--', 'docs/plan/raf.yaml', 'cadence.yaml');
     git(dir, 'commit', '-q', '-m', 'chore: plan');
     dirs[name] = dir;
@@ -50,12 +50,13 @@ describe('arguments', () => {
 });
 
 describe('point d\'entrée', () => {
-  it('bin/cadence.js route « orchestrate » vers le CLI, dont l\'aide le dit retiré (L850)', async () => {
+  it('bin/cadence.js ne route plus « orchestrate » (retiré en 3.1.0, L1040) : il répond par la table des commandes retirées, l\'aide ne le nomme plus', async () => {
     const bin = readFileSync(new URL('../bin/cadence.js', import.meta.url), 'utf8');
-    expect(bin).toMatch(/\[[^\]]*'orchestrate'[^\]]*\]\.includes\(tool\)/);
+    expect(bin).not.toMatch(/\[[^\]]*'orchestrate'[^\]]*\]\.includes\(tool\)/);
+    expect(bin).toContain('COMMANDES_RETIREES[`cadence ${tool}`]');
     const out: string[] = [];
     await run(['help'], { cwd: process.cwd(), env: {}, out: (l) => out.push(l), err: () => {}, now: () => new Date() });
-    expect(out.join('\n')).toMatch(/cadence orchestrate\s+retiré \(L850/);
+    expect(out.join('\n')).not.toMatch(/cadence orchestrate\b/);
   });
 });
 
@@ -99,7 +100,7 @@ describe("--goal et clé goal: du lot (L258) : l'objectif remplace le titre dans
     git(dirs.a, 'rm', '-q', '--', 'docs/plan/raf.yaml');
     mkdirSync(join(dirs.a, 'docs/suivi'), { recursive: true });
     writeFileSync(join(dirs.a, 'docs/suivi/taches.yaml'), `taches:\n- id: B28.4\n  titre: ${STALE}\n  etat: en_cours\n  ${goalKey}: ${GOAL}\n`);
-    writeFileSync(join(dirs.a, 'cadence.yaml'), `plan:\n  path: docs/suivi/taches.yaml\n  lots: taches\n  fields: { title: titre, status: etat${mapGoal ? ', goal: objectif' : ''} }\n  statuses: { doing: en_cours }\norchestrate:\n  precheck: false\n`);
+    writeFileSync(join(dirs.a, 'cadence.yaml'), `plan:\n  path: docs/suivi/taches.yaml\n  lots: taches\n  fields: { title: titre, status: etat${mapGoal ? ', goal: objectif' : ''} }\n  statuses: { doing: en_cours }\nporte:\n  precheck: false\n`);
     git(dirs.a, 'add', '--', 'docs/suivi/taches.yaml', 'cadence.yaml');
     git(dirs.a, 'commit', '-qm', 'chore: plan tenu par un autre outil');
     return parent;

@@ -122,7 +122,7 @@ describe('cadence news check', () => {
     if (spec) {
       const cfg = join(dir, 'cadence.yaml');
       const doc = (existsSync(cfg) ? parse(readFileSync(cfg, 'utf8')) : {}) as any;
-      doc.orchestrate = { ...(doc.orchestrate ?? {}), spec: { dir: spec } };
+      doc.porte = { ...(doc.porte ?? {}), spec: { dir: spec } };
       writeFileSync(cfg, stringify(doc));
     }
     const root = spec ?? 'docs/specs';
@@ -150,7 +150,7 @@ describe('cadence news check', () => {
   it('une configuration illisible : repli sur docs/specs, le contrôle continue', () => {
     const dir = projet();
     const cfg = join(dir, 'cadence.yaml');
-    writeFileSync(cfg, 'orchestrate:\n  inconnue: 1\n');
+    writeFileSync(cfg, 'porte:\n  inconnue: 1\n');
     const r = cli(dir, 'news', 'check');
     expect(r.out).toContain('L1 : la fiche a des hypothèses (R3, R4)');
   });

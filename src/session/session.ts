@@ -172,8 +172,7 @@ export function sessionStart(ctx: SessionCtx, opts: { since: string; idle: numbe
 
   section(out, 'Fenêtres prévues', windowLines(lots, today));
 
-  const wins = quickwins(plan, { today });
-  section(out, 'Gains rapides (raf quickwins)', wins.groups.length + wins.unestimated.length === 0 ? [] : quickwinLines(wins).filter((l) => l !== 'aucun gain rapide prêt').map((l) => l.replace(/^ {2}/, '')));
+  section(out, 'Gains rapides', quickwinLines(quickwins(plan, today)));
 
   const recent = period(ctx, opts.since);
   const done = byLotLines(recent);

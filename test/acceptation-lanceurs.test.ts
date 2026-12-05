@@ -45,15 +45,15 @@ describe('liste de lanceurs : cadence.yaml', () => {
     return readPorteConfig(join(dir, 'cadence.yaml'));
   };
   it('lit une liste de commandes, rognées', () => {
-    expect(read('orchestrate:\n  accept:\n    - cd frontend && npx vitest run \n    - cd backend && npx jest\n').accept).toEqual(['cd frontend && npx vitest run', 'cd backend && npx jest']);
+    expect(read('porte:\n  accept:\n    - cd frontend && npx vitest run \n    - cd backend && npx jest\n').accept).toEqual(['cd frontend && npx vitest run', 'cd backend && npx jest']);
   });
   it('une chaîne reste une chaîne', () => {
-    expect(read('orchestrate:\n  accept: npx vitest\n').accept).toBe('npx vitest');
+    expect(read('porte:\n  accept: npx vitest\n').accept).toBe('npx vitest');
   });
   it('refuse une liste vide ou un élément vide ou qui n’est pas une chaîne', () => {
-    expect(() => read('orchestrate:\n  accept: []\n')).toThrow(/accept : commande non vide/);
-    expect(() => read('orchestrate:\n  accept: [a, " "]\n')).toThrow(/accept : commande non vide/);
-    expect(() => read('orchestrate:\n  accept: [a, 3]\n')).toThrow(/accept : commande non vide/);
+    expect(() => read('porte:\n  accept: []\n')).toThrow(/accept : commande non vide/);
+    expect(() => read('porte:\n  accept: [a, " "]\n')).toThrow(/accept : commande non vide/);
+    expect(() => read('porte:\n  accept: [a, 3]\n')).toThrow(/accept : commande non vide/);
   });
 });
 

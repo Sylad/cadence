@@ -4,9 +4,9 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
 import { PLAN_LEGACY } from '../src/plan/plan-config.js';
-import { porteWarnings, readPorteConfig, setConfigNotice } from '../src/porte/porte-config.js';
+import { porteWarnings, readPorteConfig, resolvePorte, setConfigNotice } from '../src/porte/porte-config.js';
 import { tourRow, tourStaleBranchLines, tourWorktreeLines } from '../src/lead/lead.js';
-import { clePorte, cleDuTexte, inconnuesDePorte, migrerPorte, PORTE_KEYS } from '../scripts/cle-porte.mjs';
+import { clePorte, cleDuTexte, inconnuesDePorte, migrerPorte, PORTE_KEYS, REFUS_ANCIENNE_CLE, REFUS_DEUX_CLES } from '../scripts/cle-porte.mjs';
 import { commandesNommees } from '../scripts/commandes-du-brief.mjs';
 import { brancheDeLot } from './montage-sans-vague.js';
 import { gitRepo, tempDir, testPackage } from './helpers.js';
@@ -62,8 +62,8 @@ describe('R6 — src/orchestrate/ n\'existe plus (mesure de fin de docs/etudes/r
 describe('aucun message ne propose plus cadence orchestrate (coupé depuis L850)', () => {
   /** Ce qui propose la commande coupée : son nom suivi d'un argument, ou une de ses options de vague. */
   const PROPOSE = /cadence orchestrate (?!est retiré|  )\S|orchestrate --(?:status|resume|remove-worktree|continue|integrate|replay|answer|drop)/;
-  /** Les seuls endroits permis : la réponse de la commande coupée et sa ligne d'aide (cli.ts), la marque qui reconnaît le hook pre-push d'une vague d'avant (hook.ts). */
-  const PERMIS = new Set(['src/cli.ts:cadence orchestrate est retiré', 'src/cli.ts:cadence orchestrate   retiré', 'src/hook/hook.ts:# cadence orchestrate — hook pre-push temporaire']);
+  /** Les seuls endroits permis : la réponse de la commande retirée (cli.ts, sans ligne d'aide depuis L1040), la marque qui reconnaît le hook pre-push d'une vague d'avant (hook.ts). */
+  const PERMIS = new Set(['src/cli.ts:cadence orchestrate est retiré', 'src/hook/hook.ts:# cadence orchestrate — hook pre-push temporaire']);
 
   it('src, v2/src, scripts et les hooks du greffon cadence-hud : aucune chaîne qui propose cadence orchestrate', () => {
     const fichiers = ['src', 'v2/src', 'scripts', 'plugins/cadence-hud/hooks'].flatMap((d) => sources(join(RACINE, d)));
@@ -72,13 +72,13 @@ describe('aucun message ne propose plus cadence orchestrate (coupé depuis L850)
     expect(fautifs).toEqual([]);
   });
 
-  it('l\'aide : seule la ligne « cadence orchestrate   retiré » nomme la commande, aucune autre ligne ne cite orchestrate --status ni --continue', async () => {
+  it('l\'aide : aucune ligne ne nomme plus cadence orchestrate (retirée de l\'aide, L1040), ni orchestrate --status ou --continue', async () => {
     const out: string[] = [];
     expect(await run(['help'], { cwd: tempDir(), env: {}, out: (l) => out.push(l), err: () => {}, now: () => new Date() })).toBe(0);
     const lignes = out.join('\n').split('\n');
     expect(lignes.filter((l) => /orchestrate --/.test(l))).toEqual([]);
-    expect(lignes.filter((l) => /cadence orchestrate\b/.test(l))).toHaveLength(1);
-    expect(lignes.find((l) => l.includes('cadence migrate'))).toContain('renomme la clé orchestrate: de cadence.yaml en porte:');
+    expect(lignes.filter((l) => /cadence orchestrate\b/.test(l))).toEqual([]);
+    expect(lignes.find((l) => l.includes('cadence migrate'))).toContain('renomme la clé orchestrate: (plus lue depuis 3.1.0) de cadence.yaml en porte:');
   });
 
   it('cas du compte pro : un worktree de vague d\'avant le retrait, lot clos à la main — raf done passe sans rien proposer de coupé, le tour donne des gestes git et cadence run qui marchent', async () => {
@@ -126,18 +126,21 @@ function yaml(texte: string): string {
   return f;
 }
 
-describe('clé porte: (L855, Q5) : l\'ancien nom se lit, une clé inconnue avertit sans refuser', () => {
+describe('clé porte: (L855, Q5 ; L1040) : l\'ancien nom est refusé, une clé inconnue avertit sans refuser', () => {
   const BLOC = '  test: npm test\n  build: npm run build\n  testReplay: npm test -- {files}\n  accept: npx vitest run -c a.config.ts\n  prodAccess: true\n  verdict: echo {lot} {verdict}\n  spec: { dir: docs/ecrans }\n  continue: { maxEstimate: 1 }\n  worktreeDeps: [node_modules]\n  gate: { readsPlan: true }\n';
 
-  it('porte: et orchestrate: (ancien nom) donnent la même configuration, clé par clé', () => {
+  it('porte: donne sa configuration clé par clé ; orchestrate: (ancien nom) n\'est plus lue : refusée, sauf pour cadence migrate qui la lit encore', () => {
     const neuve = readPorteConfig(yaml(`porte:\n${BLOC}`));
     expect(neuve).toEqual({ test: 'npm test', build: 'npm run build', testReplay: 'npm test -- {files}', accept: 'npx vitest run -c a.config.ts', prodAccess: true, verdict: 'echo {lot} {verdict}', spec: { dir: 'docs/ecrans' }, continue: { maxEstimate: 1 }, worktreeDeps: ['node_modules'], gate: { readsPlan: true } });
-    expect(readPorteConfig(yaml(`orchestrate:\n${BLOC}`))).toEqual(neuve);
+    const ancienne = yaml(`orchestrate:\n${BLOC}`);
+    expect(() => readPorteConfig(ancienne)).toThrow(`${ancienne} : ${REFUS_ANCIENNE_CLE}`);
+    expect(resolvePorte(ancienne, true)).toEqual(neuve);
   });
 
   it('les deux clés : refusées à la lecture (revue r1, M1 : porte: l\'emportait et orchestrate.build se perdait en silence)', () => {
     const f = yaml('porte:\n  test: neuve\norchestrate:\n  test: ancienne\n  build: ancien\n');
-    expect(() => readPorteConfig(f)).toThrow(`${f} : porte: et orchestrate: (son ancien nom) sont là toutes deux : la porte est refusée`);
+    expect(() => readPorteConfig(f)).toThrow(`${f} : ${REFUS_DEUX_CLES}`);
+    expect(() => resolvePorte(f, true)).toThrow('sont là toutes deux');
     expect(() => porteWarnings(f)).toThrow('sont là toutes deux');
   });
 
@@ -147,11 +150,11 @@ describe('clé porte: (L855, Q5) : l\'ancien nom se lit, une clé inconnue avert
     expect(porteWarnings(f)).toEqual([`⚠ ${f} : clé(s) inconnue(s), ignorée(s) : porte.precheck, porte.review, porte.inventee, porte.spec.render (connues : ${PORTE_KEYS.join(', ')}) — les retirer de porte:`]);
   });
 
-  it('l\'ancien nom avertit même sans clé inconnue ; avec, une seule ligne dit les deux et ce que fait cadence migrate', () => {
-    const seul = yaml('orchestrate:\n  test: npm test\n');
-    expect(porteWarnings(seul)).toEqual([`⚠ ${seul} : orchestrate: est l'ancien nom de porte: (L855) — cadence migrate la renomme`]);
-    const avec = yaml('orchestrate:\n  test: npm test\n  probe: true\n');
-    expect(porteWarnings(avec)).toEqual([`⚠ ${avec} : orchestrate: est l'ancien nom de porte: (L855) ; clé(s) inconnue(s), ignorée(s) : orchestrate.probe (connues : ${PORTE_KEYS.join(', ')}) — cadence migrate la renomme et retire ces clés`]);
+  it('l\'ancien nom n\'avertit plus (L855) : il refuse, avec ou sans clé inconnue, et nomme cadence migrate', () => {
+    for (const texte of ['orchestrate:\n  test: npm test\n', 'orchestrate:\n  test: npm test\n  probe: true\n']) {
+      const f = yaml(texte);
+      expect(() => porteWarnings(f), texte).toThrow(/n'est plus lue depuis 3\.1\.0 .*cadence migrate la renomme porte:/);
+    }
   });
 
   it('rien à dire : porte: aux clés connues, pas de clé du tout, fichier absent', () => {
@@ -160,27 +163,27 @@ describe('clé porte: (L855, Q5) : l\'ancien nom se lit, une clé inconnue avert
     expect(porteWarnings(join(tempDir(), 'absent.yaml'))).toEqual([]);
   });
 
-  it('une clé connue à la valeur fausse reste refusée, nommée sous le nom lu (porte. ou orchestrate.)', () => {
+  it('une clé connue à la valeur fausse reste refusée, nommée porte. (aussi quand cadence migrate lit l\'ancien nom)', () => {
     expect(() => readPorteConfig(yaml('porte:\n  prodAccess: oui\n'))).toThrow(/porte\.prodAccess : true ou false attendu/);
-    expect(() => readPorteConfig(yaml('orchestrate:\n  prodAccess: oui\n'))).toThrow(/orchestrate\.prodAccess : true ou false attendu/);
+    expect(() => resolvePorte(yaml('orchestrate:\n  prodAccess: oui\n'), true)).toThrow(/porte\.prodAccess : true ou false attendu/);
     expect(() => readPorteConfig(yaml('porte:\n  continue: { jamais: 1 }\n'))).toThrow(/porte\.continue\.jamais inconnu/);
     expect(() => readPorteConfig(yaml('porte: [test]\n'))).toThrow(/porte doit être un objet/);
   });
 
-  it('la CLI dit l\'avertissement sur stderr, une fois par commande même lu plusieurs fois, et à chaque commande ; rien pour porte: propre', async () => {
+  it('la CLI dit l\'avertissement d\'une clé inconnue sur stderr, une fois par commande même lu plusieurs fois, et à chaque commande ; rien pour porte: propre', async () => {
     const repo = gitRepo();
     const cmd = async (...argv: string[]) => { const err: string[] = []; const code = await run(argv, { cwd: repo, env: { RAF_TODAY: '2026-11-30' }, out: () => {}, err: (l) => err.push(l), now: () => new Date('2026-11-30T10:00:00Z') }); return { code, err }; };
     await cmd('init', '--project', 'demo', '--no-hook');
     await cmd('add', 'Un lot');
     await cmd('add', 'Un autre');
-    writeFileSync(join(repo, 'cadence.yaml'), 'orchestrate:\n  test: "true"\n  probe: true\n');
-    const ancien = (e: string[]) => e.filter((l) => l.includes('orchestrate: est l\'ancien nom de porte:'));
+    writeFileSync(join(repo, 'cadence.yaml'), 'porte:\n  test: "true"\n  probe: true\n');
+    const ancien = (e: string[]) => e.filter((l) => l.includes('clé(s) inconnue(s), ignorée(s)'));
     for (const lot of ['L1', 'L2']) {
       await cmd('start', lot);
       const r = await cmd('done', lot);
       expect(r.code, r.err.join('\n')).toBe(0);
       expect(ancien(r.err)).toHaveLength(1);
-      expect(ancien(r.err)[0]).toContain('orchestrate.probe');
+      expect(ancien(r.err)[0]).toContain('porte.probe');
     }
     writeFileSync(join(repo, 'cadence.yaml'), 'porte:\n  test: "true"\n');
     await cmd('add', 'Un troisième');
@@ -192,7 +195,7 @@ describe('clé porte: (L855, Q5) : l\'ancien nom se lit, une clé inconnue avert
 
   it('l\'avertissement est dit une fois par fichier tant que la commande dure, même lu plusieurs fois ; un autre fichier a le sien ; rien hors du CLI', () => {
     const dit: string[] = [];
-    const a = yaml('orchestrate:\n  test: a\n'), b = yaml('orchestrate:\n  test: b\n');
+    const a = yaml('porte:\n  test: a\n  probe: 1\n'), b = yaml('porte:\n  test: b\n  probe: 1\n');
     readPorteConfig(a);
     expect(dit).toEqual([]);
     setConfigNotice((l) => dit.push(l));
@@ -209,7 +212,7 @@ describe('clé porte: (L855, Q5) : l\'ancien nom se lit, une clé inconnue avert
     expect(dit).toHaveLength(2);
   });
 
-  it('le brief de cadence run nomme la porte sous le nom lu : porte.build et porte.test, orchestrate.* pour l\'ancien nom', () => {
+  it('le brief de cadence run nomme la porte porte.build et porte.test ; l\'ancien nom seul n\'y donne plus de commande (L1040)', () => {
     const dir = tempDir();
     mkdirSync(join(dir, 'docs/specs/accueil'), { recursive: true });
     writeFileSync(join(dir, 'docs/specs/accueil/fiche.yaml'), 'ecran: {}\n');
@@ -219,16 +222,17 @@ describe('clé porte: (L855, Q5) : l\'ancien nom se lit, une clé inconnue avert
     expect(neuf).toContain('- Tests (porte.test) : `npx vitest run`.');
     expect(neuf).toContain('- Tests d\'acceptation (porte.accept) : `npx vitest run -c a.ts`');
     expect(neuf).not.toContain('orchestrate');
-    expect(brief({ orchestrate: { build: 'npx tsc' } })).toContain('- Build (orchestrate.build) : `npx tsc`.');
+    expect(brief({ orchestrate: { build: 'npx tsc' } })).not.toContain('npx tsc');
   });
 
-  it('clePorte et cleDuTexte (la lecture de cadence run, v2) : même choix que src/porte/porte-config.ts', () => {
-    expect(clePorte({ porte: { test: 'a' }, orchestrate: { test: 'b' } })).toEqual({ cle: 'porte', valeur: { test: 'a' }, deux: true });
-    expect(clePorte({ orchestrate: { test: 'b' } })).toEqual({ cle: 'orchestrate', valeur: { test: 'b' }, deux: false });
-    expect(clePorte({ plan: {} })).toEqual({ cle: 'porte', valeur: undefined, deux: false });
-    expect(clePorte(null)).toEqual({ cle: 'porte', valeur: undefined, deux: false });
-    expect(clePorte(['orchestrate'])).toEqual({ cle: 'porte', valeur: undefined, deux: false });
-    expect(cleDuTexte('orchestrate:\n  test: x\n')).toEqual({ cle: 'orchestrate', valeur: { test: 'x' }, deux: false });
+  it('clePorte et cleDuTexte (la lecture de cadence run, v2) : même refus que src/porte/porte-config.ts', () => {
+    expect(clePorte({ porte: { test: 'a' }, orchestrate: { test: 'b' } })).toEqual({ valeur: { test: 'a' }, refus: REFUS_DEUX_CLES });
+    expect(clePorte({ orchestrate: { test: 'b' } })).toEqual({ valeur: undefined, refus: REFUS_ANCIENNE_CLE });
+    expect(clePorte({ porte: { test: 'a' } })).toEqual({ valeur: { test: 'a' } });
+    expect(clePorte({ plan: {} })).toEqual({ valeur: undefined });
+    expect(clePorte(null)).toEqual({ valeur: undefined });
+    expect(clePorte(['orchestrate'])).toEqual({ valeur: undefined });
+    expect(cleDuTexte('orchestrate:\n  test: x\n')).toEqual({ valeur: undefined, refus: REFUS_ANCIENNE_CLE });
     expect(inconnuesDePorte({ test: 'x', probe: true, spec: { dir: 'd', render: 'r' } })).toEqual(['probe', 'spec.render']);
     expect(inconnuesDePorte({ test: 'x', spec: 'docs' })).toEqual([]);
     expect(inconnuesDePorte(null)).toEqual([]);
@@ -250,7 +254,7 @@ describe('cadence migrate : orchestrate: renommée porte:, clés de vague retir�
     // hors de la porte, pas un caractère ne bouge
     const hors = (t: string) => t.slice(t.indexOf('\n# Porte rapide de cadence run'));
     expect(hors(apres)).toBe(hors(avant));
-    expect(readPorteConfig(yaml(apres))).toEqual(readPorteConfig(yaml(avant)));
+    expect(readPorteConfig(yaml(apres))).toEqual(resolvePorte(yaml(avant), true));
     expect(porteWarnings(yaml(apres))).toEqual([]);
   });
 
@@ -308,7 +312,7 @@ describe('cadence migrate : orchestrate: renommée porte:, clés de vague retir�
 
   it('refus, rien n\'est écrit : les deux clés, orchestrate: sur une ligne, illisible ; porte: seule ou aucune clé : rien à faire', async () => {
     for (const [texte, motif] of [
-      ['porte:\n  test: a\norchestrate:\n  test: b\n', /porte: et orchestrate: \(son ancien nom\) sont là toutes deux/],
+      ['porte:\n  test: a\norchestrate:\n  test: b\n', /porte: et orchestrate: \(son ancien nom, plus lu depuis 3\.1\.0\) sont là toutes deux/],
       ['orchestrate: { test: npm test, precheck: false }\n', /pas écrite en bloc/],
       ['orchestrate:\n  test: [\n', /illisible/],
     ] as const) {

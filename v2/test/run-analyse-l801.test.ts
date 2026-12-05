@@ -19,7 +19,7 @@ console.log(JSON.stringify(readdirSync('src').filter((f) => f.endsWith('.js')).m
 /** Un projet dont la porte a un build, l'analyse (src/a.js : une violation gelée) et des tests ; chaque étape note son passage dans ../ordre.log. */
 function projet(configs = ''): string {
   const repo = depot('true'), ordre = join(repo, '..', 'ordre.log');
-  writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n  build: echo build >> ${ordre}\n  test: echo tests >> ${ordre}\nanalyse:\n  - { name: lint, command: ORDRE=${ordre} node outil.mjs, format: eslint-json${configs} }\n`);
+  writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  build: echo build >> ${ordre}\n  test: echo tests >> ${ordre}\nanalyse:\n  - { name: lint, command: ORDRE=${ordre} node outil.mjs, format: eslint-json${configs} }\n`);
   execFileSync('mkdir', ['-p', join(repo, 'src')]);
   writeFileSync(join(repo, 'outil.mjs'), OUTIL);
   writeFileSync(join(repo, 'src/a.js'), 'x // TODO\n');
@@ -62,7 +62,7 @@ describe('cadence run : l\'étape analyse de la porte (L801)', () => {
 
   it('une clé analyse: mal formée : rien n\'est joué, le run le dit (sans-porte)', () => {
     const repo = projet(), { out } = io();
-    const casser = (cwd: string) => { writeFileSync(join(cwd, 'cadence.yaml'), 'orchestrate:\n  test: "true"\nanalyse:\n  - { name: lint, format: tsc }\n'); git(cwd, ...ID, 'commit', '-qam', 'feat(L9): yaml'); };
+    const casser = (cwd: string) => { writeFileSync(join(cwd, 'cadence.yaml'), 'porte:\n  test: "true"\nanalyse:\n  - { name: lint, format: tsc }\n'); git(cwd, ...ID, 'commit', '-qam', 'feat(L9): yaml'); };
     const e = executerRun({ repo, demande: 'Casse', lot: 'L9', exec: fauxClaude([casser]), out });
     expect(e.etat).toBe('sans-porte');
     expect(e.detail).toContain('analyse[0].command : commande non vide attendue');

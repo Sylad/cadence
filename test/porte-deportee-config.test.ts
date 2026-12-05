@@ -10,17 +10,17 @@ afterEach(cleanupTempDirs);
 function cfg(gateYaml: string) {
   const dir = tempDir();
   const file = join(dir, 'cadence.yaml');
-  writeFileSync(file, `orchestrate:\n  test: npx vitest run\n  gate:\n${gateYaml}`);
+  writeFileSync(file, `porte:\n  test: npx vitest run\n  gate:\n${gateYaml}`);
   return () => readPorteConfig(file);
 }
 
 describe('L403 — orchestrate.gate.host et gate.install (C3)', () => {
   it.each([['-oProxyCommand=x'], ['--help']])('R2 — host « %s » refusé', (host) => {
-    expect(cfg(`    host: ${host}\n`)).toThrow('orchestrate.gate.host : destination ssh attendue (une chaîne sans espace, ne commençant pas par « - »)');
+    expect(cfg(`    host: ${host}\n`)).toThrow('porte.gate.host : destination ssh attendue (une chaîne sans espace, ne commençant pas par « - »)');
   });
 
   it('R2 — host vide ou avec espace refusé', () => {
-    for (const v of ['""', '"a b"', '"  "', '12', 'true', '[a]']) expect(cfg(`    host: ${v}\n`), v).toThrow(/orchestrate\.gate\.host : destination ssh attendue/);
+    for (const v of ['""', '"a b"', '"  "', '12', 'true', '[a]']) expect(cfg(`    host: ${v}\n`), v).toThrow(/porte\.gate\.host : destination ssh attendue/);
   });
 
   it('R2 — host « machine » ou « user@machine » accepté', () => {
@@ -34,12 +34,12 @@ describe('L403 — orchestrate.gate.host et gate.install (C3)', () => {
   });
 
   it('L617 R4 — gate.refs : une liste non vide de noms de référence sans espace ni « - » initial, sinon refusée', () => {
-    for (const v of ['[]', '""', '[""]', '["a b"]', '["-x"]', '[1]', 'main']) expect(cfg(`    host: m\n    refs: ${v}\n`), v).toThrow(/orchestrate\.gate\.refs : liste de références git attendue/);
+    for (const v of ['[]', '""', '[""]', '["a b"]', '["-x"]', '[1]', 'main']) expect(cfg(`    host: m\n    refs: ${v}\n`), v).toThrow(/porte\.gate\.refs : liste de références git attendue/);
     expect(cfg('    host: m\n    refs: [main, origin/main]\n')().gate?.refs).toEqual(['main', 'origin/main']);
   });
 
   it('R15 — gate.install vide refusé', () => {
-    for (const v of ['""', '"  "', '3']) expect(cfg(`    host: m\n    install: ${v}\n`), v).toThrow('cadence.yaml : orchestrate.gate.install : commande non vide attendue');
+    for (const v of ['""', '"  "', '3']) expect(cfg(`    host: m\n    install: ${v}\n`), v).toThrow('cadence.yaml : porte.gate.install : commande non vide attendue');
   });
 
   it('R11 — gate: {} ou gate sans clé connue reste refusé comme avant', () => {

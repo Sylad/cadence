@@ -79,6 +79,7 @@ migrate:
     - docs/mesures/**
     - docs/perf/**
     - docs/etudes/**
+    - changelog.d/**                            # L1040 : un fragment de CHANGELOG est de l'historique, comme CHANGELOG.md une fois publié
     - scripts/golden-master-cas.mjs             # L1032 : la fixture du golden master pose un plan à l'ancien chemin pour jouer cadence migrate
     - test/golden/**                            # L1032 : sorties enregistrées (aide, cadence migrate) qui citent l'ancien chemin sans le lire
     - test/migrate.test.ts

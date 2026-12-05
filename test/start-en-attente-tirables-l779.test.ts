@@ -47,7 +47,7 @@ function project(): string {
   plan.add('Lot suivant du lead', '2026-11-01', { estimate: 1, uses: ['banc'] });
   plan.add('Lot sans ressource', '2026-11-01', { estimate: 1 });
   plan.save();
-  writeFileSync(join(dir, 'cadence.yaml'), 'orchestrate:\n  test: "true"\n');
+  writeFileSync(join(dir, 'cadence.yaml'), 'porte:\n  test: "true"\n');
   git(dir, 'add', '-A');
   expect(git(dir, 'commit', '-qm', 'chore: plan').status).toBe(0);
   writeFileSync(join(parent, 'cadence.yaml'), 'resources: [banc]\n');

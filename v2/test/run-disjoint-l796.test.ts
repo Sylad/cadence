@@ -12,7 +12,7 @@ import { commite, depot, fauxClaude, git, io } from './run-outils.js';
 const ID = ['-c', 'user.email=t@t', '-c', 'user.name=t'];
 function porte(repo: string, pendant: string, suite = ''): string {
   const compte = join(repo, '..', 'porte.compte');
-  writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n  test: test -f fait.txt && echo x >> ${compte} && ${pendant}\n${suite}`);
+  writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test: test -f fait.txt && echo x >> ${compte} && ${pendant}\n${suite}`);
   git(repo, 'add', '.'); git(repo, ...ID, 'commit', '-qm', 'porte');
   return compte;
 }

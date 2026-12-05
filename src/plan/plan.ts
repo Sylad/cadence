@@ -894,17 +894,6 @@ export class Plan {
     return true;
   }
 
-  /** Un lot récurrent a été refait : `last` passe à aujourd'hui, avec une note si `text` est donné. */
-  did(ref: string, today: Day, text?: string): void {
-    this.writable();
-    if (ref.includes('/')) throw new RafError(`la périodicité se pose sur un lot, pas une sous-tâche : ${ref}`);
-    const lot = this.lot(ref);
-    if (lot.every === undefined) throw new RafError(`${ref} n'est pas récurrent — raf add --every <jours> pour en créer un`);
-    if (!isOpen(lot.status)) throw new RafError(`${ref} est ${lot.status}`);
-    this.lotNode(ref).set('last', today);
-    if (text?.trim()) this.note(ref, text.trim(), today);
-  }
-
   note(ref: string, text: string, today: Day): void {
     this.writable();
     const [lotId, taskId] = ref.split('/');

@@ -60,15 +60,15 @@ describe('le commit qui suit raf init n\'ouvre pas d\'écart (L377, accroc A5)',
 
   it('R3 — la création de cadence.yaml dans le même commit reste un commit de plan', () => {
     const dir = initialised();
-    writeFileSync(join(dir, 'cadence.yaml'), 'orchestrate:\n  test: npm test\n');
+    writeFileSync(join(dir, 'cadence.yaml'), 'porte:\n  test: npm test\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'chore: init raf');
     expect(raf(dir, ['check']).out).not.toContain('commit sans lot');
   });
 
-  it('R3b — un cadence.yaml créé avec deliver: dans ce commit est du travail (seuls plan: et orchestrate: sont de l\'init)', () => {
+  it('R3b — un cadence.yaml créé avec deliver: dans ce commit est du travail (seuls plan: et porte: sont de l\'init)', () => {
     const dir = initialised();
-    writeFileSync(join(dir, 'cadence.yaml'), 'orchestrate:\n  test: npm test\ndeliver:\n  verify: []\n');
+    writeFileSync(join(dir, 'cadence.yaml'), 'porte:\n  test: npm test\ndeliver:\n  verify: []\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'chore: init raf');
     expect(raf(dir, ['check']).out).toContain('commit sans lot');
@@ -92,10 +92,10 @@ describe('le commit qui suit raf init n\'ouvre pas d\'écart (L377, accroc A5)',
 
   it('R6 — une modification de cadence.yaml (hors création) reste du travail', () => {
     const dir = initialised();
-    writeFileSync(join(dir, 'cadence.yaml'), 'orchestrate:\n  test: a\n');
+    writeFileSync(join(dir, 'cadence.yaml'), 'porte:\n  test: a\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'plan: init');
-    writeFileSync(join(dir, 'cadence.yaml'), 'orchestrate:\n  test: b\n');
+    writeFileSync(join(dir, 'cadence.yaml'), 'porte:\n  test: b\n');
     git(dir, 'commit', '-q', '-am', 'chore: autre test');
     expect(raf(dir, ['check']).out).toContain('commit sans lot : ');
   });

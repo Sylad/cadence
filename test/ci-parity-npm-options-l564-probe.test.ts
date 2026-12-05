@@ -19,7 +19,7 @@ function gaps(run: string, gate = 'npx vitest run', scripts: Record<string, stri
   const dir = join(tempDir(), 'p');
   mkdirSync(join(dir, '.github/workflows'), { recursive: true });
   git(dir, 'init', '-q', '-b', 'main');
-  writeFileSync(join(dir, 'cadence.yaml'), `orchestrate:\n  precheck: false\n  test: ${gate}\n  build: npx tsc --noEmit\n`);
+  writeFileSync(join(dir, 'cadence.yaml'), `porte:\n  precheck: false\n  test: ${gate}\n  build: npx tsc --noEmit\n`);
   if (scripts) writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts }));
   writeFileSync(join(dir, '.github/workflows/ci.yml'), `name: ci\non: push\njobs:\n  t:\n    runs-on: x\n    steps:\n      - run: ${JSON.stringify(run)}\n`);
   return ciParityGaps(dir).map((g) => g.command);

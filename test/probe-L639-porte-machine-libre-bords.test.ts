@@ -10,10 +10,10 @@ afterEach(cleanupTempDirs);
 describe('L639 — lecture de gate.overflow dans un vrai cadence.yaml (R12, R13)', () => {
   const read = (gate: string) => {
     const file = join(tempDir(), 'cadence.yaml');
-    writeFileSync(file, `orchestrate:\n  test: npx vitest run\n  gate:\n${gate}`);
+    writeFileSync(file, `porte:\n  test: npx vitest run\n  gate:\n${gate}`);
     return () => readPorteConfig(file);
   };
-  const MSG = 'orchestrate.gate.overflow : destination ssh attendue (une chaîne sans espace, ne commençant pas par « - »)';
+  const MSG = 'porte.gate.overflow : destination ssh attendue (une chaîne sans espace, ne commençant pas par « - »)';
 
   it('R13 — overflow numérique, liste ou tabulation : refusé avec le message exact', () => {
     for (const v of ['42', '[box]', '"a\\tb"', '"-oProxyCommand=x"', '" "']) expect(read(`    overflow: ${v}\n`), v).toThrow(MSG);

@@ -75,7 +75,6 @@ const ECRITURES: string[][] = [
   ['done', 'L1'],
   ['drop', 'L2', '--reason', 'doublon'],
   ['todo', 'L4'],
-  ['did', 'L5'],
   ['title', 'L2', 'Nouveau titre'],
   ['uses', 'L2'],
   ['move', 'L3', '--before', 'L2'],

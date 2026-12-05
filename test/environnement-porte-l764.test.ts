@@ -135,7 +135,7 @@ describe('(b) Node du PATH contre .nvmrc et engines.node', () => {
 });
 
 /** Un dépôt propre dont la porte est `true` et dont l'environnement est périmé de deux façons (node_modules et Node du PATH). */
-function depotPerime(yaml = 'orchestrate:\n  test: "true"\n'): { repo: string; sha: string } {
+function depotPerime(yaml = 'porte:\n  test: "true"\n'): { repo: string; sha: string } {
   const repo = gitRepo();
   writeFileSync(join(repo, 'cadence.yaml'), yaml);
   writeFileSync(join(repo, '.gitignore'), 'node_modules/\n');
@@ -170,7 +170,7 @@ describe('verify --gate : environnement périmé détecté avant de jouer', () =
 
   // Revue L764 r1 (M2) : la remise à niveau nommait la copie, retirée à la fin de la porte ; la copie reprend les node_modules de l'arbre principal.
   it('dans une copie jetable : npm ci joué dans la copie, la remise à niveau de Node nomme l\'arbre principal (la copie est retirée)', async () => {
-    const { repo } = depotPerime('orchestrate:\n  test: "true"\nverify:\n  inPlace: false\n');
+    const { repo } = depotPerime('porte:\n  test: "true"\nverify:\n  inPlace: false\n');
     writeFileSync(join(repo, '.nvmrc'), '24\n');
     git(repo, 'add', '.nvmrc');
     git(repo, 'commit', '-qm', 'nvmrc');

@@ -6,27 +6,27 @@ import { gateLabel, gateReplayable, gateUnnamed, partCommand, replayGate, runGat
 import { tempDir } from './helpers.js';
 import { failedTests } from '../src/porte/baseline.js';
 
-// L512 (fiche docs/specs/rejeu-porte-composee) : orchestrate.test en liste de parties [{ dir, run, replay? }] — lecture de la configuration (R1, R2), lancement, attribution et rejeu par partie (R3, R4, R5, R8), libellés des lecteurs (R9).
+// L512 (fiche docs/specs/rejeu-porte-composee) : porte.test en liste de parties [{ dir, run, replay? }] — lecture de la configuration (R1, R2), lancement, attribution et rejeu par partie (R3, R4, R5, R8), libellés des lecteurs (R9).
 
 const read = (yaml: string) => {
   const f = join(tempDir(), 'cadence.yaml');
   writeFileSync(f, yaml);
   return readPorteConfig(f);
 };
-const PARTS = 'orchestrate:\n  test:\n    - { dir: backend, run: npm test }\n    - { dir: frontend, run: "npx vitest run", replay: "npx vitest run {files}" }\n';
+const PARTS = 'porte:\n  test:\n    - { dir: backend, run: npm test }\n    - { dir: frontend, run: "npx vitest run", replay: "npx vitest run {files}" }\n';
 
 describe('L512 R1 — la forme chaîne de orchestrate.test et de testReplay reste acceptée telle quelle', () => {
   it('R1 — test en chaîne + testReplay en chaîne sur un lanceur unique : accepté, rejeu inchangé', () => {
-    const c = read('orchestrate:\n  test: "npx vitest run"\n  testReplay: "npx vitest run {files}"\n');
+    const c = read('porte:\n  test: "npx vitest run"\n  testReplay: "npx vitest run {files}"\n');
     expect(c.test).toBe('npx vitest run');
     expect(c.testReplay).toBe('npx vitest run {files}');
     expect(gateReplayable(c.test, c.testReplay)).toBe(true);
   });
   it('R1 — test en chaîne composée + testReplay en chaîne : cadence.yaml refusé comme avant', () => {
-    expect(() => read('orchestrate:\n  test: "cd back && npm test && cd ../front && npm test"\n  testReplay: "npx vitest run {files}"\n')).toThrow(/testReplay.*porte composée/);
+    expect(() => read('porte:\n  test: "cd back && npm test && cd ../front && npm test"\n  testReplay: "npx vitest run {files}"\n')).toThrow(/testReplay.*porte composée/);
   });
   it('R1 — porte en chaîne sans testReplay : lancée en un bloc comme avant, libellé tel quel', async () => {
-    const c = read('orchestrate:\n  test: "cd back && npm test && cd ../front && npm test"\n');
+    const c = read('porte:\n  test: "cd back && npm test && cd ../front && npm test"\n');
     expect(c.test).toBe('cd back && npm test && cd ../front && npm test');
     expect(gateLabel(c.test!)).toBe(c.test);
     expect(gateReplayable(c.test, undefined)).toBe(false);
@@ -41,40 +41,40 @@ describe('L512 R1 — la forme chaîne de orchestrate.test et de testReplay rest
 describe('L512 R2 — orchestrate.test en liste de parties { dir, run, replay? }', () => {
   it('R2 — liste valide : acceptée, dirs normalisés, replay facultatif', () => {
     expect(read(PARTS).test).toEqual([{ dir: 'backend', run: 'npm test' }, { dir: 'frontend', run: 'npx vitest run', replay: 'npx vitest run {files}' }]);
-    expect(read('orchestrate:\n  test:\n    - { dir: "./front/", run: " npm test " }\n').test).toEqual([{ dir: 'front', run: 'npm test' }]);
-    expect(read('orchestrate:\n  test:\n    - { dir: ., run: npm test }\n').test).toEqual([{ dir: '.', run: 'npm test' }]);
+    expect(read('porte:\n  test:\n    - { dir: "./front/", run: " npm test " }\n').test).toEqual([{ dir: 'front', run: 'npm test' }]);
+    expect(read('porte:\n  test:\n    - { dir: ., run: npm test }\n').test).toEqual([{ dir: '.', run: 'npm test' }]);
   });
   it('R2 — liste vide : refusée', () => {
-    expect(() => read('orchestrate:\n  test: []\n')).toThrow(/orchestrate\.test : au moins une partie attendue/);
+    expect(() => read('porte:\n  test: []\n')).toThrow(/porte\.test : au moins une partie attendue/);
   });
   it('R2 — dir absolu, vide ou avec « .. » : refusé, le message nomme le dir fautif', () => {
-    expect(() => read('orchestrate:\n  test:\n    - { dir: /tmp/x, run: npm test }\n')).toThrow(/dir invalide « \/tmp\/x » \(chemin relatif, sans « \.\. », unique\)/);
-    expect(() => read('orchestrate:\n  test:\n    - { dir: "", run: npm test }\n')).toThrow(/dir invalide «  »/);
-    expect(() => read('orchestrate:\n  test:\n    - { dir: ../autre, run: npm test }\n')).toThrow(/dir invalide « \.\.\/autre »/);
-    expect(() => read('orchestrate:\n  test:\n    - { dir: back/../front, run: npm test }\n')).toThrow(/dir invalide « back\/\.\.\/front »/);
-    expect(() => read('orchestrate:\n  test:\n    - { dir: 3, run: npm test }\n')).toThrow(/dir invalide « 3 »/);
-    expect(() => read('orchestrate:\n  test:\n    - { run: npm test }\n')).toThrow(/dir invalide/);
+    expect(() => read('porte:\n  test:\n    - { dir: /tmp/x, run: npm test }\n')).toThrow(/dir invalide « \/tmp\/x » \(chemin relatif, sans « \.\. », unique\)/);
+    expect(() => read('porte:\n  test:\n    - { dir: "", run: npm test }\n')).toThrow(/dir invalide «  »/);
+    expect(() => read('porte:\n  test:\n    - { dir: ../autre, run: npm test }\n')).toThrow(/dir invalide « \.\.\/autre »/);
+    expect(() => read('porte:\n  test:\n    - { dir: back/../front, run: npm test }\n')).toThrow(/dir invalide « back\/\.\.\/front »/);
+    expect(() => read('porte:\n  test:\n    - { dir: 3, run: npm test }\n')).toThrow(/dir invalide « 3 »/);
+    expect(() => read('porte:\n  test:\n    - { run: npm test }\n')).toThrow(/dir invalide/);
   });
   it('R2 — dir en double (après normalisation) : refusé', () => {
-    expect(() => read('orchestrate:\n  test:\n    - { dir: front, run: a }\n    - { dir: ./front/, run: b }\n')).toThrow(/dir invalide « \.\/front\/ »/);
+    expect(() => read('porte:\n  test:\n    - { dir: front, run: a }\n    - { dir: ./front/, run: b }\n')).toThrow(/dir invalide « \.\/front\/ »/);
   });
   it('R2 — run vide, absent ou non chaîne : refusé par le message « run de la partie »', () => {
-    expect(() => read('orchestrate:\n  test:\n    - { dir: front, run: " " }\n')).toThrow(/la commande run de la partie « front » ne peut pas être vide/);
-    expect(() => read('orchestrate:\n  test:\n    - { dir: front }\n')).toThrow(/la commande run de la partie « front » ne peut pas être vide/);
-    expect(() => read('orchestrate:\n  test:\n    - { dir: front, run: [a] }\n')).toThrow(/la commande run de la partie « front » ne peut pas être vide/);
+    expect(() => read('porte:\n  test:\n    - { dir: front, run: " " }\n')).toThrow(/la commande run de la partie « front » ne peut pas être vide/);
+    expect(() => read('porte:\n  test:\n    - { dir: front }\n')).toThrow(/la commande run de la partie « front » ne peut pas être vide/);
+    expect(() => read('porte:\n  test:\n    - { dir: front, run: [a] }\n')).toThrow(/la commande run de la partie « front » ne peut pas être vide/);
   });
   it('R2 — replay sans {files}, vide ou non chaîne : refusé', () => {
-    expect(() => read('orchestrate:\n  test:\n    - { dir: front, run: a, replay: "npx vitest run" }\n')).toThrow(/le replay de la partie « front » doit être une commande non vide contenant \{files\}/);
-    expect(() => read('orchestrate:\n  test:\n    - { dir: front, run: a, replay: "" }\n')).toThrow(/le replay de la partie « front »/);
-    expect(() => read('orchestrate:\n  test:\n    - { dir: front, run: a, replay: 3 }\n')).toThrow(/le replay de la partie « front »/);
+    expect(() => read('porte:\n  test:\n    - { dir: front, run: a, replay: "npx vitest run" }\n')).toThrow(/le replay de la partie « front » doit être une commande non vide contenant \{files\}/);
+    expect(() => read('porte:\n  test:\n    - { dir: front, run: a, replay: "" }\n')).toThrow(/le replay de la partie « front »/);
+    expect(() => read('porte:\n  test:\n    - { dir: front, run: a, replay: 3 }\n')).toThrow(/le replay de la partie « front »/);
   });
   it('R2 — testReplay en chaîne avec une liste : refusé (le rejeu se déclare par partie)', () => {
-    expect(() => read(`${PARTS}  testReplay: "npx vitest run {files}"\n`)).toThrow(/orchestrate\.testReplay : refusé quand test est une liste de parties : déclarer replay dans chaque partie/);
+    expect(() => read(`${PARTS}  testReplay: "npx vitest run {files}"\n`)).toThrow(/porte\.testReplay : refusé quand test est une liste de parties : déclarer replay dans chaque partie/);
   });
   it('R2 — partie non objet ou clé inconnue dans une partie : refusé avec son message', () => {
-    expect(() => read('orchestrate:\n  test:\n    - npm test\n')).toThrow(/chaque partie doit être un objet \{ dir, run, replay\? \}/);
-    expect(() => read('orchestrate:\n  test:\n    - { dir: front, run: a, cwd: x }\n')).toThrow(/clé « cwd » inconnue dans une partie \(attendu : dir, run, replay\)/);
-    expect(() => read('orchestrate:\n  test: 3\n')).toThrow(/test : commande non vide attendue \(chaîne ou liste de parties/);
+    expect(() => read('porte:\n  test:\n    - npm test\n')).toThrow(/chaque partie doit être un objet \{ dir, run, replay\? \}/);
+    expect(() => read('porte:\n  test:\n    - { dir: front, run: a, cwd: x }\n')).toThrow(/clé « cwd » inconnue dans une partie \(attendu : dir, run, replay\)/);
+    expect(() => read('porte:\n  test: 3\n')).toThrow(/test : commande non vide attendue \(chaîne ou liste de parties/);
   });
 });
 
@@ -232,7 +232,7 @@ describe('L512 R3 — une partie rouge sans test nommé garde la porte rouge (bl
 
 describe('L512 R7 — warhammer40k, docs/config.md, orchestrate-gate.md et evatosorus', () => {
   it('R7 — le YAML des deux parties de warhammer40k, tel que rendu au lead, est relu sans erreur par cadence', () => {
-    const c = read(`orchestrate:\n  test:\n    - { dir: backend, run: npm test }\n    - { dir: frontend, run: "npx vitest run --exclude '**/*.e2e.spec.ts'", replay: "npx vitest run --minWorkers=1 --maxWorkers=$CADENCE_TEST_WORKERS {files}" }\n  build: (cd backend && npm run build) && (cd frontend && npm run build)\n`);
+    const c = read(`porte:\n  test:\n    - { dir: backend, run: npm test }\n    - { dir: frontend, run: "npx vitest run --exclude '**/*.e2e.spec.ts'", replay: "npx vitest run --minWorkers=1 --maxWorkers=$CADENCE_TEST_WORKERS {files}" }\n  build: (cd backend && npm run build) && (cd frontend && npm run build)\n`);
     expect(c.test).toEqual([{ dir: 'backend', run: 'npm test' }, { dir: 'frontend', run: "npx vitest run --exclude '**/*.e2e.spec.ts'", replay: 'npx vitest run --minWorkers=1 --maxWorkers=$CADENCE_TEST_WORKERS {files}' }]);
     expect(gateLabel(c.test!)).toBe("backend : npm test ; frontend : npx vitest run --exclude '**/*.e2e.spec.ts'");
     expect(partCommand((c.test as GatePart[])[1])).toBe("cd frontend && npx vitest run --exclude '**/*.e2e.spec.ts'");

@@ -7,7 +7,7 @@ import { tempDir } from './helpers.js';
 // L854 (retrait des vagues R5) : RunStore et ses cas sont retirés (plus aucun lecteur de .cadence/runs dans src/) ; restent les verrous.
 describe('verrous', () => {
   it('un seul porteur ; un pid mort est retiré avec avertissement', () => {
-    const file = join(tempDir(), 'orchestrate.lock');
+    const file = join(tempDir(), 'porte.lock');
     expect(takeLock(file, { pid: process.pid, wave: 'w1', started: 'now' })).toEqual({ ok: true });
     const second = takeLock(file, { pid: process.pid + 1, wave: 'w2', started: 'now' });
     expect(second.ok).toBe(false);

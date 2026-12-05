@@ -33,7 +33,7 @@ describe('langues-surface L603 — bords', () => {
     }
   });
 
-  it('B3 (L855) — aucune clé de porte: n\'est en français : les clés françaises d\'orchestrate: (maquette, maquetteReviews, fiche) sont parties avec les vagues, la section le dit', () => {
+  it('B3 (L855) — aucune clé de porte: n\'est en français : les clés françaises de l\'ancienne orchestrate: (maquette, maquetteReviews, fiche) sont parties avec les vagues, la section le dit', () => {
     expect(PORTE_KEYS.filter((k) => /maquette|fiche/i.test(k))).toEqual([]);
     expect(PORTE_KEYS.length).toBeGreaterThan(5);
     for (const k of ['maquette', 'maquetteReviews', 'fiche']) expect(langues, k).toContain('`' + k + '`');

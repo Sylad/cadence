@@ -23,7 +23,7 @@ function fauxRaf(revue?: Revue): string {
 function depotPlafond(plafond?: string): string {
   const repo = depot();
   if (plafond !== undefined) {
-    writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n  test: test -f fait.txt\nrun:\n  escalationCostCap: ${plafond}\n`);
+    writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test: test -f fait.txt\nrun:\n  escalationCostCap: ${plafond}\n`);
     git(repo, 'add', '.'); git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'plafond');
   }
   return repo;

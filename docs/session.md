@@ -4,7 +4,7 @@
 
 ```sh
 cadence session start              # notes from the last close, lots in progress (work commit count, `0 commit` included — plan commits are not counted, as in `raf commits` — and last activity; silent ones flagged; then, L473, the open lots whose sub-tasks are all closed, with the command to close the lot),
-                                   # the quick wins (ready small lots, `raf quickwins`; L467, docs/raf.md),
+                                   # the quick wins (« Gains rapides »: ready lots of ≤ 0.25 day or flagged ⚡; L467, docs/raf.md),
                                    # the planned windows (late lots, lots that should have started, deadlines of the next 7 days; L466, docs/raf.md),
                                    # work done since yesterday by lot, drift, repo state, 3 proposals
 cadence session start --since "3 days ago" --idle 2

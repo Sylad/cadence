@@ -28,7 +28,7 @@ interface Proj {
  * Projet dont cadence.yaml donne `orchestrate` (YAML déjà indenté) ; package-lock.json committé, node_modules (ignoré) présent sur le disque local.
  * `{MARK}` dans le YAML devient le fichier-témoin : ce que les commandes y écrivent dit où elles ont tourné.
  */
-function project(orchestrate: string, o: { verify?: string; lock?: string | null; name?: string } = {}): Proj {
+function project(porte: string, o: { verify?: string; lock?: string | null; name?: string } = {}): Proj {
   const remote = fakeRemote();
   const mark = join(tempDir(), 'ran.log');
   const name = o.name ?? 'depot';
@@ -36,7 +36,7 @@ function project(orchestrate: string, o: { verify?: string; lock?: string | null
   const repo = join(parent, name);
   mkdirSync(repo);
   for (const a of [['init', '-q', '-b', 'main'], ['config', 'user.email', 't@example.com'], ['config', 'user.name', 'T'], ['config', 'commit.gpgsign', 'false']]) git(repo, ...a);
-  writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n${orchestrate.replaceAll('{MARK}', mark)}verify:\n${o.verify ?? '  inPlace: false\n'}`);
+  writeFileSync(join(repo, 'cadence.yaml'), `porte:\n${porte.replaceAll('{MARK}', mark)}verify:\n${o.verify ?? '  inPlace: false\n'}`);
   writeFileSync(join(repo, '.gitignore'), 'node_modules/\n');
   if (o.lock !== null) writeFileSync(join(repo, 'package-lock.json'), o.lock ?? '{"v":1}\n');
   writeFileSync(join(repo, 'valeur.txt'), 'v1\n');

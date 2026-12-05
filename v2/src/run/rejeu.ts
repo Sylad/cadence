@@ -3,7 +3,7 @@
 // le rejeu et sa preuve vivent dans scripts/rejeu-rouges.mjs ; la mesure (commits d'une correction, passes « porte rouge » sans commit de code) dans scripts/passes-porte-rouge.mjs.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { cleDuTexte } from '../../../scripts/cle-porte.mjs'; // porte: (ou son ancien nom orchestrate:)
+import { cleDuTexte } from '../../../scripts/cle-porte.mjs'; // porte: (son ancien nom orchestrate: n'est plus lu)
 import { lignesARelire } from '../../../scripts/analyse.mjs';
 import { jouerRejeu, rejeuDeCommandeJouee, rejeuxDesTests, rejouerRouges } from '../../../scripts/rejeu-rouges.mjs';
 import { jouerSousPlafond, lignePlafondAtteint, plafondDuRun } from '../../../scripts/plafond-memoire.mjs'; // la commande et son rejeu dans un scope systemd plafonné

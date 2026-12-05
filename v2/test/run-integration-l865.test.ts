@@ -107,7 +107,7 @@ describe('verrou git d\'un autre processus à l\'avance rapide (L865)', () => {
   it('index.lock posé pendant la porte et retiré peu après : nouvel essai, intégré au lieu de refus-integration', () => {
     const lock = (repo: string) => join(repo, '.git', 'index.lock');
     const repo = depot('x'), { l, out } = io();
-    writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n  test: test -f fait.txt && touch ${lock(repo)} && { (sleep 1.2; rm -f ${lock(repo)}) >/dev/null 2>&1 & }\n`);
+    writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test: test -f fait.txt && touch ${lock(repo)} && { (sleep 1.2; rm -f ${lock(repo)}) >/dev/null 2>&1 & }\n`);
     git(repo, 'add', '.'); git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'porte');
     const e = executerRun({ repo, demande: 'x', exec: fauxClaude([commite('fait.txt')]), out, attendre: null });
     expect(e.etat, e.detail).toBe('integre');

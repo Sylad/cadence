@@ -37,7 +37,7 @@ function project(): { dir: string; env: NodeJS.ProcessEnv } {
   const dir = gitRepo(tempDir());
   raf(dir, 'init', '--no-hook');
   raf(dir, 'add', 'Lot du lead');
-  writeFileSync(join(dir, 'cadence.yaml'), 'orchestrate:\n  test: "true"\n');
+  writeFileSync(join(dir, 'cadence.yaml'), 'porte:\n  test: "true"\n');
   raf(dir, 'hook', 'install');
   const env = rafEnv();
   spawnSync('git', ['add', '-A'], { cwd: dir, env });
@@ -160,7 +160,7 @@ describe('L695 r1, majeur 2 : le hook ne refuse que le commit du lead', () => {
 describe('L695 r1, majeur 3 : verify --gate en place tient la branche pendant la porte et la rend après', () => {
   function gateRepo(test: string): { repo: string; sha: string } {
     const repo = gitRepo(tempDir());
-    writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n  test: ${JSON.stringify(test)}\nverify:\n  inPlace: true\n`);
+    writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test: ${JSON.stringify(test)}\nverify:\n  inPlace: true\n`);
     spawnSync('git', ['add', '.'], { cwd: repo });
     spawnSync('git', ['commit', '-qm', 'init'], { cwd: repo });
     return { repo, sha: spawnSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).stdout.trim() };

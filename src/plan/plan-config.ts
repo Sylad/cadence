@@ -70,15 +70,19 @@ export function readPlanConfig(file: string, root?: string): PlanConfig | null {
 export const PLAN_DEFAULT = '.cadence/raf.yaml';
 export const PLAN_LEGACY = 'docs/plan/raf.yaml';
 
+/** Le refus d'un projet dont le plan n'est qu'à l'ancien emplacement : plus lu depuis 3.1.0, `cadence migrate` le déplace. */
+export const planHeriteRefuse = (root: string): RafError =>
+  new RafError(`le plan est à l'ancien emplacement ${PLAN_LEGACY}, qui n'est plus lu depuis 3.1.0 : cadence migrate le déplace vers ${PLAN_DEFAULT} (dans ${root})`);
+
 /**
- * Le plan par défaut d'un projet : .cadence/raf.yaml, versionné et jamais publié avec docs/ ; un docs/plan/raf.yaml hérité
- * reste le plan tant qu'il n'est pas déplacé et que .cadence/raf.yaml n'existe pas. `legacy` : le plan hérité existe (lu, ou ignoré
- * quand les deux existent) — c'est à l'appelant d'en parler.
+ * Le plan par défaut d'un projet : .cadence/raf.yaml, versionné et jamais publié avec docs/. Un docs/plan/raf.yaml hérité n'est plus lu : seul, il est
+ * refusé (planHeriteRefuse) ; à côté de .cadence/raf.yaml, il est ignoré (`ignored`, c'est à l'appelant d'en parler).
  */
-export function defaultPlan(root: string): { path: string; legacy: 'read' | 'ignored' | null } {
+export function defaultPlan(root: string): { path: string; ignored: boolean } {
   const legacy = existsSync(join(root, PLAN_LEGACY));
-  if (existsSync(join(root, PLAN_DEFAULT))) return { path: join(root, PLAN_DEFAULT), legacy: legacy ? 'ignored' : null };
-  return { path: join(root, legacy ? PLAN_LEGACY : PLAN_DEFAULT), legacy: legacy ? 'read' : null };
+  if (existsSync(join(root, PLAN_DEFAULT))) return { path: join(root, PLAN_DEFAULT), ignored: legacy };
+  if (legacy) throw planHeriteRefuse(root);
+  return { path: join(root, PLAN_DEFAULT), ignored: false };
 }
 
 /**

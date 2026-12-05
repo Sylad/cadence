@@ -35,7 +35,7 @@ function project(parent: string, name: string, files: Record<string, string> = {
   return dir;
 }
 
-const COMMENTED = '# En-tête du projet\norchestrate:\n  # la porte de tests\n  test: npx vitest run   # la suite\n  worktrees: true\n\ndocs:\n  since: 2026-10-09\n';
+const COMMENTED = '# En-tête du projet\nporte:\n  # la porte de tests\n  test: npx vitest run   # la suite\n  worktrees: true\n\ndocs:\n  since: 2026-10-09\n';
 
 describe('cadence config set --all (L342)', () => {
   it('R1 — pose la clé dans chaque projet du dossier, garde commentaires et ordre, crée un lot de config qui la cite, commite à chemin explicite', () => {
@@ -44,17 +44,17 @@ describe('cadence config set --all (L342)', () => {
     const b = project(parent, 'beta', { 'cadence.yaml': COMMENTED });
     writeFileSync(join(a, 'notes.txt'), 'à ne pas commiter'); // le fichier d'un autre travail, déjà stagé
     git(a, 'add', 'notes.txt');
-    const r = cadence(parent, 'config', 'set', 'orchestrate.escalation', '{ model: fable }', '--all');
+    const r = cadence(parent, 'config', 'set', 'porte.escalation', '{ model: fable }', '--all');
     expect(r.code).toBe(0);
     for (const dir of [a, b]) {
       const text = readFileSync(join(dir, 'cadence.yaml'), 'utf8');
-      expect(text).toContain('orchestrate:\n  # la porte de tests\n  test: npx vitest run   # la suite\n  worktrees: true\n  escalation: { model: fable }\n');
+      expect(text).toContain('porte:\n  # la porte de tests\n  test: npx vitest run   # la suite\n  worktrees: true\n  escalation: { model: fable }\n');
       expect(text.startsWith('# En-tête du projet\n')).toBe(true);
-      expect(text.indexOf('orchestrate:')).toBeLessThan(text.indexOf('docs:'));
+      expect(text.indexOf('porte:')).toBeLessThan(text.indexOf('docs:'));
       const plan = readFileSync(join(dir, '.cadence/raf.yaml'), 'utf8');
-      expect(plan).toMatch(/id: L1\n\s+title: .*orchestrate\.escalation.*\n(?:.*\n)*?\s+status: doing/);
+      expect(plan).toMatch(/id: L1\n\s+title: .*porte\.escalation.*\n(?:.*\n)*?\s+status: doing/);
       const last = git(dir, 'log', '-1', '--format=%s', '--name-only').trim().split('\n');
-      expect(last[0]).toMatch(/^chore\(L1\): .*orchestrate\.escalation/);
+      expect(last[0]).toMatch(/^chore\(L1\): .*porte\.escalation/);
       expect(last.slice(1).filter(Boolean).sort()).toEqual(['.cadence/raf.yaml', 'cadence.yaml']);
     }
     expect(git(a, 'status', '--porcelain').trim()).toBe('A  notes.txt');
@@ -66,7 +66,7 @@ describe('cadence config set --all (L342)', () => {
     const parent = tempDir();
     const a = project(parent, 'alpha', { 'cadence.yaml': COMMENTED });
     const head = git(a, 'rev-parse', 'HEAD');
-    const r = cadence(parent, 'config', 'set', 'orchestrate.build', 'npx tsc --noEmit', '--all', '--dry-run');
+    const r = cadence(parent, 'config', 'set', 'porte.build', 'npx tsc --noEmit', '--all', '--dry-run');
     expect(r.code).toBe(0);
     expect(r.out).toMatch(/alpha.*serait/);
     expect(readFileSync(join(a, 'cadence.yaml'), 'utf8')).toBe(COMMENTED);
@@ -77,19 +77,19 @@ describe('cadence config set --all (L342)', () => {
   it('R3 — modifie une clé existante en gardant son commentaire de fin de ligne', () => {
     const parent = tempDir();
     const a = project(parent, 'alpha', { 'cadence.yaml': COMMENTED });
-    const r = cadence(parent, 'config', 'set', 'orchestrate.test', 'npm test', '--all');
+    const r = cadence(parent, 'config', 'set', 'porte.test', 'npm test', '--all');
     expect(r.code).toBe(0);
     expect(readFileSync(join(a, 'cadence.yaml'), 'utf8')).toContain('  # la porte de tests\n  test: npm test # la suite\n');
   });
 
   it('R4 — saute un projet déjà à la valeur, un projet au dépôt sale sur ses fichiers, un plan en lecture seule ; les autres sont traités et le tout est listé', () => {
     const parent = tempDir();
-    const same = project(parent, 'deja', { 'cadence.yaml': 'orchestrate:\n  build: npx tsc --noEmit\n' });
+    const same = project(parent, 'deja', { 'cadence.yaml': 'porte:\n  build: npx tsc --noEmit\n' });
     const dirty = project(parent, 'sale', { 'cadence.yaml': COMMENTED });
     writeFileSync(join(dirty, 'cadence.yaml'), `${COMMENTED}# modif en cours\n`);
     const ro = project(parent, 'autre-outil', { 'cadence.yaml': 'plan:\n  path: taches.yaml\n  lots: taches\n', 'taches.yaml': 'taches:\n  - { id: T1, title: x, status: todo }\n' });
     const ok = project(parent, 'ok', { 'cadence.yaml': COMMENTED });
-    const r = cadence(parent, 'config', 'set', 'orchestrate.build', 'npx tsc --noEmit', '--all');
+    const r = cadence(parent, 'config', 'set', 'porte.build', 'npx tsc --noEmit', '--all');
     expect(r.code).toBe(0);
     expect(r.out).toMatch(/deja.*sauté.*déjà/);
     expect(r.out).toMatch(/sale.*sauté.*non commité/);
@@ -105,25 +105,24 @@ describe('cadence config set --all (L342)', () => {
   it('R5 — s\'arrête sur un projet dont la config ne se relit pas : rien n\'est écrit chez lui, les suivants sont nommés non traités', () => {
     const parent = tempDir();
     const a = project(parent, 'alpha', { 'cadence.yaml': COMMENTED });
-    const b = project(parent, 'beta', { 'cadence.yaml': 'orchestrate:\n  test: [oups\n' });
+    const b = project(parent, 'beta', { 'cadence.yaml': 'porte:\n  test: [oups\n' });
     const c = project(parent, 'gamma', { 'cadence.yaml': COMMENTED });
-    const r = cadence(parent, 'config', 'set', 'orchestrate.build', 'npx tsc --noEmit', '--all');
+    const r = cadence(parent, 'config', 'set', 'porte.build', 'npx tsc --noEmit', '--all');
     expect(r.code).toBe(1);
     expect(r.out).toMatch(/alpha.*L1/);
     expect(r.out).toMatch(/beta.*arrêt.*ne se relit pas/);
     expect(r.out).toMatch(/non traités? : gamma/);
-    expect(readFileSync(join(b, 'cadence.yaml'), 'utf8')).toBe('orchestrate:\n  test: [oups\n');
+    expect(readFileSync(join(b, 'cadence.yaml'), 'utf8')).toBe('porte:\n  test: [oups\n');
     expect(git(c, 'rev-list', '--count', 'HEAD').trim()).toBe('1');
     expect(git(a, 'rev-list', '--count', 'HEAD').trim()).toBe('2');
   });
 
   it('R6 — une valeur que le chargeur de config refuse arrête le passage avant toute écriture', () => {
     const parent = tempDir();
-    // revue L855 r1 : porte.* ne se pose que sur un dépôt migré (porte:) ; sous orchestrate:, le projet est sauté (test/config-set-porte-l855-r1.test.ts)
-    const MIGRE = COMMENTED.replace('orchestrate:', 'porte:');
+    const MIGRE = COMMENTED;
     const a = project(parent, 'alpha', { 'cadence.yaml': MIGRE });
     const b = project(parent, 'beta', { 'cadence.yaml': MIGRE });
-    const r = cadence(parent, 'config', 'set', 'porte.prodAccess', 'oui', '--all'); // L855 : une clé de vague (orchestrate.worktrees) n'est plus refusée, seulement ignorée
+    const r = cadence(parent, 'config', 'set', 'porte.prodAccess', 'oui', '--all'); // L855 : une clé de vague (porte.worktrees) n'est plus refusée, seulement ignorée
     expect(r.code).toBe(1);
     expect(r.out).toMatch(/alpha.*arrêt/);
     expect(r.out).toMatch(/non traités? : beta/);
@@ -151,7 +150,7 @@ describe('cadence config set --all (L342)', () => {
     const a = project(parent, 'alpha', { 'cadence.yaml': COMMENTED });
     git(a, 'remote', 'add', 'origin', join(remote, 'bare.git'));
     git(a, 'push', '-q', 'origin', 'main');
-    cadence(parent, 'config', 'set', 'orchestrate.build', 'npx tsc --noEmit', '--all');
+    cadence(parent, 'config', 'set', 'porte.build', 'npx tsc --noEmit', '--all');
     expect(git(a, 'rev-list', '--count', 'origin/main..HEAD').trim()).toBe('1');
     expect(git(join(remote, 'bare.git'), 'rev-list', '--count', 'main').trim()).toBe('1');
   });
@@ -175,7 +174,7 @@ describe('cadence config set --all (L342)', () => {
     const hook = join(a, '.git/hooks/pre-commit');
     writeFileSync(hook, '#!/bin/sh\necho refusé >&2\nexit 1\n');
     chmodSync(hook, 0o755);
-    const r = cadence(parent, 'config', 'set', 'orchestrate.build', 'npx tsc --noEmit', '--all');
+    const r = cadence(parent, 'config', 'set', 'porte.build', 'npx tsc --noEmit', '--all');
     expect(r.code).toBe(1);
     expect(r.out).toMatch(/alpha.*arrêt.*commit/);
     expect(r.out).toMatch(/non traités? : beta/);
@@ -187,8 +186,8 @@ describe('cadence config set --all (L342)', () => {
   it('R10 — refuse sans --all, sans valeur, une clé mal formée, une valeur YAML illisible', () => {
     const parent = tempDir();
     project(parent, 'alpha', { 'cadence.yaml': COMMENTED });
-    expect(cadence(parent, 'config', 'set', 'orchestrate.build', 'x').code).toBe(2);
-    expect(cadence(parent, 'config', 'set', 'orchestrate.build', '--all').code).toBe(2);
+    expect(cadence(parent, 'config', 'set', 'porte.build', 'x').code).toBe(2);
+    expect(cadence(parent, 'config', 'set', 'porte.build', '--all').code).toBe(2);
     expect(cadence(parent, 'config', 'set', 'a..b', 'x', '--all').code).toBe(2);
     expect(cadence(parent, 'config', 'set', 'a', '[oups', '--all').code).toBe(2);
     expect(cadence(parent, 'config', 'get', 'a', 'x', '--all').code).toBe(2);
@@ -197,24 +196,24 @@ describe('cadence config set --all (L342)', () => {
   it('R11 — --depth descend d\'un niveau de plus, comme lead tour ; un dossier sans projet le dit', () => {
     const parent = tempDir();
     const g = project(join(parent, 'groupe'), 'gamma', { 'cadence.yaml': COMMENTED });
-    expect(cadence(parent, 'config', 'set', 'orchestrate.build', 'x', '--all').out).toMatch(/aucun projet/);
-    const r = cadence(parent, 'config', 'set', 'orchestrate.build', 'x', '--all', '--depth', '2');
+    expect(cadence(parent, 'config', 'set', 'porte.build', 'x', '--all').out).toMatch(/aucun projet/);
+    const r = cadence(parent, 'config', 'set', 'porte.build', 'x', '--all', '--depth', '2');
     expect(r.out).toContain('groupe/gamma');
     expect(readFileSync(join(g, 'cadence.yaml'), 'utf8')).toContain('build: x');
   });
   it('R12 — le commentaire de l\'ancienne valeur d\'un projet ne passe pas dans un autre projet', () => {
     const parent = tempDir();
-    project(parent, 'alpha', { 'cadence.yaml': 'orchestrate:\n  escalation: { model: x } # commentaire propre à alpha\n' });
-    const b = project(parent, 'beta', { 'cadence.yaml': 'orchestrate:\n  worktrees: true\n' });
-    const r = cadence(parent, 'config', 'set', 'orchestrate.escalation', '{ model: fable }', '--all');
+    project(parent, 'alpha', { 'cadence.yaml': 'porte:\n  escalation: { model: x } # commentaire propre à alpha\n' });
+    const b = project(parent, 'beta', { 'cadence.yaml': 'porte:\n  worktrees: true\n' });
+    const r = cadence(parent, 'config', 'set', 'porte.escalation', '{ model: fable }', '--all');
     expect(r.code).toBe(0);
-    expect(readFileSync(join(b, 'cadence.yaml'), 'utf8')).toBe('orchestrate:\n  worktrees: true\n  escalation: { model: fable }\n');
+    expect(readFileSync(join(b, 'cadence.yaml'), 'utf8')).toBe('porte:\n  worktrees: true\n  escalation: { model: fable }\n');
   });
 
   it('R13 — lancée dans un projet seul (sans sous-projet), elle traite ce projet, comme lead tour', () => {
     const parent = tempDir();
     const a = project(parent, 'alpha', { 'cadence.yaml': COMMENTED });
-    const r = cadence(a, 'config', 'set', 'orchestrate.build', 'npx tsc --noEmit', '--all');
+    const r = cadence(a, 'config', 'set', 'porte.build', 'npx tsc --noEmit', '--all');
     expect(r.code).toBe(0);
     expect(r.out).toMatch(/alpha.*L1/);
     expect(readFileSync(join(a, 'cadence.yaml'), 'utf8')).toContain('build: npx tsc --noEmit');
@@ -226,12 +225,12 @@ describe('cadence config set --all (L342)', () => {
     const yaml = "plan:\n  path: taches.yaml\n  lots: taches\n  add: 'node add.mjs {title}'\n";
     const script = "import{appendFileSync}from'node:fs';appendFileSync('taches.yaml','  - { id: T2, title: '+JSON.stringify(process.argv[2])+', status: doing }\\n');console.log('créé T2');\n";
     const ro = project(parent, 'autre-outil', { 'cadence.yaml': yaml, 'taches.yaml': 'taches:\n  - { id: T1, title: x, status: todo }\n', 'add.mjs': script });
-    const r = cadence(parent, 'config', 'set', 'orchestrate.build', 'npx tsc --noEmit', '--all');
+    const r = cadence(parent, 'config', 'set', 'porte.build', 'npx tsc --noEmit', '--all');
     expect(r.code).toBe(0);
     expect(r.out).toMatch(/autre-outil.*T2/);
-    expect(readFileSync(join(ro, 'taches.yaml'), 'utf8')).toContain('orchestrate.build');
+    expect(readFileSync(join(ro, 'taches.yaml'), 'utf8')).toContain('porte.build');
     const last = git(ro, 'log', '-1', '--format=%s', '--name-only').trim().split('\n');
-    expect(last[0]).toMatch(/^chore\(T2\): .*orchestrate\.build/);
+    expect(last[0]).toMatch(/^chore\(T2\): .*porte\.build/);
     expect(last.slice(1).filter(Boolean).sort()).toEqual(['cadence.yaml', 'taches.yaml']);
     expect(git(ro, 'status', '--porcelain')).toBe('');
   });
@@ -239,29 +238,29 @@ describe('cadence config set --all (L342)', () => {
   it('R15 — un plan en lecture seule sans plan.add est sauté en nommant la clé plan.add', () => {
     const parent = tempDir();
     project(parent, 'autre-outil', { 'cadence.yaml': 'plan:\n  path: taches.yaml\n  lots: taches\n', 'taches.yaml': 'taches:\n  - { id: T1, title: x, status: todo }\n' });
-    const r = cadence(parent, 'config', 'set', 'orchestrate.build', 'x', '--all');
+    const r = cadence(parent, 'config', 'set', 'porte.build', 'x', '--all');
     expect(r.out).toMatch(/autre-outil.*sauté.*lecture seule.*plan\.add/);
   });
 
   it('R16 — un plan.add sans {title} est refusé par le chargeur de config : le passage s\'arrête', () => {
     const parent = tempDir();
     project(parent, 'autre-outil', { 'cadence.yaml': "plan:\n  path: taches.yaml\n  lots: taches\n  add: mytool add\n", 'taches.yaml': 'taches:\n  - { id: T1, title: x, status: todo }\n' });
-    const r = cadence(parent, 'config', 'set', 'orchestrate.build', 'x', '--all');
+    const r = cadence(parent, 'config', 'set', 'porte.build', 'x', '--all');
     expect(r.code).toBe(1);
     expect(r.out).toMatch(/autre-outil.*arrêt.*\{title\}/);
   });
 });
 
 describe('config set — le fichier hors de la clé est gardé (L342)', () => {
-  const INLINE = '# projet\nplan:\n  files: [a, b]   # fichiers\norchestrate:\n  escalation: { model: fable }\n  note: x\ndocs:\n  sync:\n    paths: [src/x.ts]\n';
+  const INLINE = '# projet\nplan:\n  files: [a, b]   # fichiers\nporte:\n  escalation: { model: fable }\n  note: x\ndocs:\n  sync:\n    paths: [src/x.ts]\n';
 
   it('une clé posée ne touche aucune autre ligne : les listes et mappings en ligne gardent leur style', () => {
-    const out = setKey(INLINE, 'orchestrate.build', parseDocument('npx tsc'))!;
+    const out = setKey(INLINE, 'porte.build', parseDocument('npx tsc'))!;
     expect(out).toBe(INLINE.replace('  note: x\n', '  note: x\n  build: npx tsc\n'));
   });
 
   it('une valeur remplacée ne change que sa ligne', () => {
-    const out = setKey(INLINE, 'orchestrate.note', parseDocument('y'))!;
+    const out = setKey(INLINE, 'porte.note', parseDocument('y'))!;
     expect(out).toBe(INLINE.replace('note: x', 'note: y'));
   });
 
@@ -273,27 +272,27 @@ describe('config set — le fichier hors de la clé est gardé (L342)', () => {
 });
 
 describe('config set — report décalé et clés lues par lead / orchestrate (L342)', () => {
-  const SHIFTED = 'orchestrate: # la porte\n  test: x\nlead:\n  ux: lead\ndocs:\n  sync:\n    paths: [src/**,\n      bin/*.js]\n';
+  const SHIFTED = 'porte: # la porte\n  test: x\nlead:\n  ux: lead\ndocs:\n  sync:\n    paths: [src/**,\n      bin/*.js]\n';
 
-  it('un commentaire de clé et une liste sur deux lignes qui se compensent ne décalent pas la pose : la clé reste sous orchestrate', () => {
-    const out = setKey(SHIFTED, 'orchestrate.build', parseDocument('npx tsc --noEmit'))!;
-    const doc = parseDocument(out).toJS() as { orchestrate: Record<string, unknown>; lead: Record<string, unknown> };
-    expect(doc.orchestrate.build).toBe('npx tsc --noEmit');
+  it('un commentaire de clé et une liste sur deux lignes qui se compensent ne décalent pas la pose : la clé reste sous porte', () => {
+    const out = setKey(SHIFTED, 'porte.build', parseDocument('npx tsc --noEmit'))!;
+    const doc = parseDocument(out).toJS() as { porte: Record<string, unknown>; lead: Record<string, unknown> };
+    expect(doc.porte.build).toBe('npx tsc --noEmit');
     expect(doc.lead).toEqual({ ux: 'lead' });
   });
 
   it('un report qui ferait des clés en double (la ligne remplacée tombe entre les deux décalages) rend l\'écriture entière, lisible', () => {
-    const text = 'orchestrate: # la porte\n  test: x\n  note: a\ndocs:\n  sync:\n    paths: [src/**,\n      bin/*.js]\n';
-    const out = setKey(text, 'orchestrate.note', parseDocument('b'))!;
-    expect((parseDocument(out).toJS() as { orchestrate: Record<string, unknown> }).orchestrate).toEqual({ test: 'x', note: 'b' });
+    const text = 'porte: # la porte\n  test: x\n  note: a\ndocs:\n  sync:\n    paths: [src/**,\n      bin/*.js]\n';
+    const out = setKey(text, 'porte.note', parseDocument('b'))!;
+    expect((parseDocument(out).toJS() as { porte: Record<string, unknown> }).porte).toEqual({ test: 'x', note: 'b' });
   });
 
-  it('un décalage qui déplace un commentaire sans changer les données ne passe pas le report : la clé reste sous orchestrate, le commentaire de la section suivante au-dessus de docs', () => {
-    const text = 'orchestrate: # la porte\n  test: x\n# section docs (L143)\ndocs:\n  sync:\n    paths: [src/**,\n      bin/*.js]\n';
-    const out = setKey(text, 'orchestrate.build', parseDocument('npx tsc --noEmit'))!;
+  it('un décalage qui déplace un commentaire sans changer les données ne passe pas le report : la clé reste sous porte, le commentaire de la section suivante au-dessus de docs', () => {
+    const text = 'porte: # la porte\n  test: x\n# section docs (L143)\ndocs:\n  sync:\n    paths: [src/**,\n      bin/*.js]\n';
+    const out = setKey(text, 'porte.build', parseDocument('npx tsc --noEmit'))!;
     const lines = out.split('\n');
     expect(lines[lines.indexOf('# section docs (L143)') + 1]).toBe('docs:');
-    expect((parseDocument(out).toJS() as { orchestrate: Record<string, unknown> }).orchestrate.build).toBe('npx tsc --noEmit');
+    expect((parseDocument(out).toJS() as { porte: Record<string, unknown> }).porte.build).toBe('npx tsc --noEmit');
   });
 
   it('une valeur de lead.ux, depth ou priority que le chargeur refuse arrête le passage, rien n\'est écrit', () => {
@@ -316,7 +315,7 @@ describe('cadence config set avec plan.onWrite (L346)', () => {
   it('R5 — le lot de config écrit le plan, la commande tourne, le fichier produit entre dans le même commit', () => {
     const parent = tempDir();
     const a = project(parent, 'alpha', { 'cadence.yaml': ONWRITE });
-    const r = cadence(parent, 'config', 'set', 'orchestrate.escalation', '{ model: fable }', '--all');
+    const r = cadence(parent, 'config', 'set', 'porte.escalation', '{ model: fable }', '--all');
     expect(r.code, r.out + r.err).toBe(0);
     const last = git(a, 'log', '-1', '--format=%s', '--name-only').trim().split('\n');
     expect(last.slice(1).filter(Boolean).sort()).toEqual(['.cadence/raf.yaml', 'cadence.yaml', 'public/plan.json']);
@@ -326,7 +325,7 @@ describe('cadence config set avec plan.onWrite (L346)', () => {
     const parent = tempDir();
     const a = project(parent, 'alpha', { 'cadence.yaml': "plan:\n  onWrite: { command: 'exit 4', files: [public/plan.json] }\n" });
     const head = git(a, 'rev-parse', 'HEAD');
-    const r = cadence(parent, 'config', 'set', 'orchestrate.escalation', '{ model: fable }', '--all');
+    const r = cadence(parent, 'config', 'set', 'porte.escalation', '{ model: fable }', '--all');
     expect(r.code).toBe(1);
     expect(r.out).toContain('plan.onWrite');
     expect(git(a, 'rev-parse', 'HEAD')).toBe(head);
@@ -343,12 +342,12 @@ describe('cadence config set avec plan.onWrite (L346)', () => {
     const b = project(parent, 'beta', { 'cadence.yaml': ONWRITE });
     refuse(a);
     refuse(b);
-    const ra = cadence(parent, 'config', 'set', 'orchestrate.escalation', '{ model: fable }', '--all');
+    const ra = cadence(parent, 'config', 'set', 'porte.escalation', '{ model: fable }', '--all');
     expect(ra.code).toBe(1);
     expect(ra.out).toMatch(/alpha.*arrêt.*commit/);
     expect(readFileSync(join(a, 'public/plan.json'), 'utf8')).toBe('ancien\n');
     expect(git(a, 'status', '--porcelain').trim()).toBe('');
-    const rb = cadence(join(parent, 'beta'), 'config', 'set', 'orchestrate.escalation', '{ model: fable }', '--all');
+    const rb = cadence(join(parent, 'beta'), 'config', 'set', 'porte.escalation', '{ model: fable }', '--all');
     expect(rb.code).toBe(1);
     expect(existsSync(join(b, 'public/plan.json'))).toBe(false);
     expect(git(b, 'status', '--porcelain').trim()).toBe('');
@@ -358,7 +357,7 @@ describe('cadence config set avec plan.onWrite (L346)', () => {
     const a = project(parent, 'alpha', { 'cadence.yaml': ONWRITE, 'public/plan.json': 'ancien\n' });
     writeFileSync(join(a, 'public/plan.json'), 'à la main\n');
     const head = git(a, 'rev-parse', 'HEAD');
-    const r = cadence(parent, 'config', 'set', 'orchestrate.escalation', '{ model: fable }', '--all');
+    const r = cadence(parent, 'config', 'set', 'porte.escalation', '{ model: fable }', '--all');
     expect(r.code, r.out + r.err).toBe(0);
     expect(r.out).toMatch(/alpha.*sauté.*public\/plan\.json/);
     expect(git(a, 'rev-parse', 'HEAD')).toBe(head);

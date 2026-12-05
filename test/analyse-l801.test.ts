@@ -200,7 +200,7 @@ describe('L801 — le cliquet de cadence analyse', () => {
     const r = await depot();
     expect((await cadence(r, '--ecrire', '--init')).code).toBe(2);
     expect((await cadence(r, '--outil', 'pmd')).sortie).toContain('outil « pmd » absent');
-    writeFileSync(join(r, 'cadence.yaml'), 'orchestrate:\n  test: "true"\n');
+    writeFileSync(join(r, 'cadence.yaml'), 'porte:\n  test: "true"\n');
     expect((await cadence(r)).sortie).toContain('ne déclare aucun outil');
   });
 });

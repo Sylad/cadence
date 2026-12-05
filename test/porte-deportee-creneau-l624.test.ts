@@ -9,7 +9,7 @@ afterEach(cleanupTempDirs);
 const yamlWith = (gate: string): string => {
   const dir = tempDir();
   const file = join(dir, 'cadence.yaml');
-  writeFileSync(file, `orchestrate:\n  test: npm test\n  gate:\n    host: box\n${gate}`);
+  writeFileSync(file, `porte:\n  test: npm test\n  gate:\n    host: box\n${gate}`);
   return file;
 };
 
@@ -20,13 +20,13 @@ describe('L624 — gate.maxParallel, la borne des portes simultanées sur l\'hô
   });
 
   it.each(['0', '-1', '1.5', '"2"', 'true', '[]'])('R4 — %s est refusé, la clé nommée', (v) => {
-    expect(() => readPorteConfig(yamlWith(`    maxParallel: ${v}\n`))).toThrow(/orchestrate\.gate\.maxParallel : entier positif attendu/);
+    expect(() => readPorteConfig(yamlWith(`    maxParallel: ${v}\n`))).toThrow(/porte\.gate\.maxParallel : entier positif attendu/);
   });
 
   it('R4 — maxParallel seul (sans host) ne déclare pas de porte : readsPlan reste refusé comme avant', () => {
     const dir = tempDir();
     const file = join(dir, 'cadence.yaml');
-    writeFileSync(file, 'orchestrate:\n  gate:\n    maxParallel: 2\n');
+    writeFileSync(file, 'porte:\n  gate:\n    maxParallel: 2\n');
     expect(readPorteConfig(file).gate).toEqual({ maxParallel: 2 });
   });
 });

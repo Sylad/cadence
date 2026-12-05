@@ -1,8 +1,7 @@
-// La clé de la porte dans cadence.yaml (retrait des vagues, docs/etudes/retrait-vagues.md). Elle s'appelait
-// `orchestrate:` ; elle s'appelle `porte:`. Partagé par src/porte/porte-config.ts (verify --gate, spec green, pre-push,
-// cadence suivant…), la porte de cadence run (v2/src/run/run.ts, qui ne lit pas src/) et `cadence migrate`
-// (src/migrate/migrate.ts), qui renomme la clé dans le texte et retire les clés qui ne servaient qu'aux vagues,
-// commentaires du fichier gardés.
+// La clé de la porte dans cadence.yaml : `porte:`. Son ancien nom `orchestrate:` n'est plus lu depuis 3.1.0 : la lecture
+// refuse et nomme `cadence migrate`, qui renomme encore la clé dans le texte et retire les clés qui ne servaient qu'aux
+// vagues, commentaires du fichier gardés. Partagé par src/porte/porte-config.ts (verify --gate, spec green, pre-push,
+// cadence suivant…), la porte de cadence run (v2/src/run/run.ts, qui ne lit pas src/) et `cadence migrate` (src/migrate/migrate.ts).
 import { parse } from 'yaml';
 
 /** Les clés connues de `porte:` ; `spec` n'y garde que `dir`. Le reste de l'ancienne `orchestrate:` ne servait qu'aux vagues : inconnu, ignoré, dit. */
@@ -10,24 +9,25 @@ export const PORTE_KEYS = ['test', 'build', 'testReplay', 'testRelated', 'worktr
 
 const estObjet = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
+/** `orchestrate:` seule : la porte n'est pas lue sous ce nom (lue vide, elle passerait sans test ni build) ; `cadence migrate` la renomme. */
+export const REFUS_ANCIENNE_CLE = 'orchestrate: (ancien nom de porte:) n\'est plus lue depuis 3.1.0 : la porte est refusée plutôt que jouée sans test ni build '
+  + '— cadence migrate la renomme porte: (docs/config.md)';
+
+/** `porte:` et `orchestrate:` ensemble : ignorer `orchestrate:` perdrait en silence ce qu'elle porte (test, build…). */
+export const REFUS_DEUX_CLES = 'porte: et orchestrate: (son ancien nom, plus lu depuis 3.1.0) sont là toutes deux : la porte est refusée plutôt que d\'ignorer '
+  + 'en silence les clés d\'orchestrate: (test, build…) — fusionner à la main sous porte:, puis retirer orchestrate:';
+
 /**
- * La clé de la porte d'un cadence.yaml lu (`doc`, le document parsé) : `porte` quand elle est là (ou qu'aucune des deux n'y est), sinon l'ancien nom
- * `orchestrate`. `valeur` : ce qu'elle porte ; `deux` : les deux clés sont là (la lecture de la porte le refuse, REFUS_DEUX_CLES ; `cle` dit alors `porte`).
+ * La porte d'un cadence.yaml lu (`doc`, le document parsé) : `valeur`, ce que porte `porte:` (undefined sans la clé) ; `refus`, présent quand
+ * l'ancien nom `orchestrate:` est là, seul (REFUS_ANCIENNE_CLE) ou à côté de `porte:` (REFUS_DEUX_CLES).
  */
 export function clePorte(doc) {
   const d = estObjet(doc) ? doc : {};
-  if (d.porte != null || d.orchestrate == null) return { cle: 'porte', valeur: d.porte ?? undefined, deux: d.porte != null && d.orchestrate != null };
-  return { cle: 'orchestrate', valeur: d.orchestrate, deux: false };
+  const refus = d.orchestrate == null ? undefined : d.porte == null ? REFUS_ANCIENNE_CLE : REFUS_DEUX_CLES;
+  return { valeur: d.porte ?? undefined, ...(refus ? { refus } : {}) };
 }
 
-/**
- * `porte:` et `orchestrate:` ensemble. Choisir l'une perdrait en silence ce que l'autre porte (`porte: { prodAccess }`
- * posé à côté d'`orchestrate: { test, build }` laisserait la porte sans test ni build) : la lecture refuse, verify --gate comme la porte de cadence run.
- */
-export const REFUS_DEUX_CLES = 'porte: et orchestrate: (son ancien nom) sont là toutes deux : la porte est refusée plutôt que de perdre en silence les clés de l\'une '
-  + '(test, build…) — fusionner à la main sous porte:, puis retirer orchestrate:';
-
-/** La porte d'un cadence.yaml donné en texte (`porte:`, sinon `orchestrate:`) ; cadence run la lit ainsi (v2/src/run/rejeu.ts). Texte illisible : lève. */
+/** La porte d'un cadence.yaml donné en texte ; cadence run la lit ainsi (v2/src/run/rejeu.ts). Texte illisible : lève. */
 export const cleDuTexte = (texte) => clePorte(parse(texte));
 
 /** Les clés inconnues d'une porte (objet) : `precheck`, `review`…, et `spec.<clé>` hors `dir` ; vide quand tout est connu. */
@@ -127,9 +127,10 @@ function relitPareil(nouveau, doc, attendu) {
 export function migrerPorte(texte) {
   const doc = relire(texte);
   if (doc === undefined && texte.trim() !== '') return { refus: 'cadence.yaml illisible : rien à migrer avant de le corriger' };
-  const { cle, valeur, deux } = clePorte(doc);
-  if (deux) return { refus: `cadence.yaml : ${REFUS_DEUX_CLES}` };
-  if (cle !== 'orchestrate') return { texte, renommee: false, retirees: [] };
+  const { refus } = clePorte(doc);
+  if (refus === REFUS_DEUX_CLES) return { refus: `cadence.yaml : ${REFUS_DEUX_CLES}` };
+  if (refus === undefined) return { texte, renommee: false, retirees: [] };
+  const valeur = doc.orchestrate;
   const lignes = texte.split('\n');
   const i = lignes.findIndex((l) => /^orchestrate\s*:/.test(l));
   const reste = i < 0 ? '' : lignes[i].replace(/^orchestrate\s*:/, '').trim();

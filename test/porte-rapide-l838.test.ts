@@ -24,7 +24,7 @@ function depot(): { r: string; depart: string } {
   ecrire(r, 'test/guide.test.ts', "readFileSync('docs/guide.md')\n");
   ecrire(r, 'test/autre-guide.test.ts', "readFileSync('docs/mon-guide.md')\n");
   ecrire(r, 'test/readme.test.ts', "readFileSync('README.md')\n");
-  ecrire(r, 'README.md'); ecrire(r, 'cadence.yaml', 'orchestrate:\n  test: npx vitest run\n'); ecrire(r, 'package.json', '{}\n');
+  ecrire(r, 'README.md'); ecrire(r, 'cadence.yaml', 'porte:\n  test: npx vitest run\n'); ecrire(r, 'package.json', '{}\n');
   git(r, 'add', '-A'); git(r, 'commit', '-qm', 'base');
   return { r, depart: git(r, 'rev-parse', 'HEAD') };
 }

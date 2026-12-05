@@ -20,7 +20,6 @@ function raf(dir: string, args: string[], env: Record<string, string> = {}) {
 }
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: 'ignore' });
-const MOVE = 'git mv docs/plan/raf.yaml .cadence/raf.yaml';
 
 /** Un dépôt avec un plan hérité docs/plan/raf.yaml portant le lot L1 « Hérité ». */
 function legacyRepo() {
@@ -43,11 +42,11 @@ describe('plan par défaut dans .cadence/ (L246)', () => {
     expect(raf(dir, ['add', 'Un lot']).out).toBe('L1');
   });
 
-  it('R2 — raf init avec docs/plan/raf.yaml présent : refus « existe déjà », aucun .cadence/raf.yaml créé', () => {
+  it('R2 — raf init avec docs/plan/raf.yaml présent : refus qui nomme cadence migrate (plan hérité plus lu depuis 3.1.0, L1040), aucun .cadence/raf.yaml créé', () => {
     const dir = legacyRepo();
     const r = raf(dir, ['init', '--no-hook']);
     expect(r.code).not.toBe(0);
-    expect(r.err).toContain(`${join(dir, 'docs/plan/raf.yaml')} existe déjà`);
+    expect(r.err).toContain('cadence migrate le déplace vers .cadence/raf.yaml');
     expect(existsSync(join(dir, '.cadence'))).toBe(false);
   });
 
@@ -88,70 +87,32 @@ describe('plan par défaut dans .cadence/ (L246)', () => {
     expect(r.out).not.toContain('Hérité');
     expect(r.err).toContain('docs/plan/raf.yaml');
     expect(r.err).toContain('.cadence/raf.yaml');
-    expect(r.err).toMatch(/ignoré/);
+    expect(r.err).toContain('docs/plan/raf.yaml n\'est plus lu (3.1.0) : .cadence/raf.yaml fait foi');
     expect(readFileSync(join(dir, 'docs/plan/raf.yaml'), 'utf8')).toBe(before);
   });
 
-  it('R5 — plan hérité : raf now lit le plan, stderr propose le git mv, stdout identique à avant', () => {
-    const dir = legacyRepo();
-    git(dir, 'add', '-A');
-    git(dir, 'commit', '-m', 'init');
-    const r = raf(dir, ['list']);
-    expect(r.code).toBe(0);
-    expect(r.out).toContain('Hérité');
-    expect(r.out).not.toContain('git mv');
-    expect(r.err.split('\n').filter((l) => l.includes(MOVE))).toHaveLength(1);
-    // écrit comme avant
-    expect(raf(dir, ['add', 'Autre']).code).toBe(0);
-    expect(readFileSync(join(dir, 'docs/plan/raf.yaml'), 'utf8')).toContain('Autre');
-    expect(existsSync(join(dir, '.cadence/raf.yaml'))).toBe(false);
-  });
-
-  it('R5 — la ligne de déplacement nomme la racine du projet et s\'exécute telle quelle depuis un sous-dossier, sans .cadence/ préexistant', () => {
+  it('R5 — plan hérité seul (plus lu depuis 3.1.0, L1040) : lecture et écriture refusées, code 2, le refus nomme cadence migrate et la racine du projet ; rien n\'est écrit', () => {
     const dir = legacyRepo();
     mkdirSync(join(dir, 'src'));
     git(dir, 'add', '-A');
     git(dir, 'commit', '-m', 'init');
-    // la ligne est émise depuis un sous-dossier : la racine vient du dépôt, pas du dossier courant
-    const line = raf(join(dir, 'docs/plan'), ['list']).err.split('\n').find((l) => l.includes(MOVE))!;
-    const cmd = line.slice(line.indexOf('déplacer : ') + 'déplacer : '.length);
-    expect(cmd).toBe(`cd ${dir} && mkdir -p .cadence && ${MOVE}`);
-    execFileSync('bash', ['-c', cmd], { cwd: join(dir, 'src'), stdio: 'pipe' });
-    expect(existsSync(join(dir, '.cadence/raf.yaml'))).toBe(true);
-    expect(existsSync(join(dir, 'docs/plan/raf.yaml'))).toBe(false);
-    expect(existsSync(join(dir, 'src/.cadence'))).toBe(false);
+    const before = readFileSync(join(dir, 'docs/plan/raf.yaml'), 'utf8');
+    for (const [cwd, args] of [[dir, ['list']], [join(dir, 'src'), ['now']], [dir, ['add', 'Autre']]] as const) {
+      const r = raf(cwd, [...args]);
+      expect(r.code, args.join(' ')).toBe(2);
+      expect(r.out).toBe('');
+      expect(r.err).toBe(`raf: le plan est à l'ancien emplacement docs/plan/raf.yaml, qui n'est plus lu depuis 3.1.0 : cadence migrate le déplace vers .cadence/raf.yaml (dans ${dir})`);
+    }
+    expect(readFileSync(join(dir, 'docs/plan/raf.yaml'), 'utf8')).toBe(before);
+    expect(existsSync(join(dir, '.cadence/raf.yaml'))).toBe(false);
   });
 
-  it('L248 — plan hérité non suivi par git : la ligne propose mv, pas git mv, et elle s\'exécute en laissant .cadence/raf.yaml', () => {
-    const dir = legacyRepo();
-    const r = raf(dir, ['list']);
-    const line = r.err.split('\n').find((l) => l.includes('docs/plan/raf.yaml') && l.includes('déplacer'))!;
-    expect(line).not.toContain('git mv');
-    const cmd = line.slice(line.indexOf('déplacer : ') + 'déplacer : '.length);
-    expect(cmd).toBe(`cd ${dir} && mkdir -p .cadence && mv docs/plan/raf.yaml .cadence/raf.yaml`);
-    execFileSync('bash', ['-c', cmd], { cwd: dir, stdio: 'pipe' });
-    expect(existsSync(join(dir, '.cadence/raf.yaml'))).toBe(true);
-  });
-
-  it('L248 — plan hérité suivi par git : la ligne garde git mv', () => {
-    const dir = legacyRepo();
-    git(dir, 'add', 'docs/plan/raf.yaml');
-    expect(raf(dir, ['list']).err).toContain(MOVE);
-  });
-
-  it('R5 — la ligne de déplacement protège une racine qui contient des espaces', () => {
-    const parent = tempDir();
-    mkdirSync(join(parent, 'mon projet'));
-    const dir = join(parent, 'mon projet');
-    git(dir, 'init', '-q', '-b', 'main');
+  it('R5 — hors dépôt git, le même refus', () => {
+    const dir = tempDir();
     Plan.create(join(dir, 'docs/plan/raf.yaml'), 'demo', 'L', '2026-10-01').save();
-    git(dir, 'add', '-A');
-    git(dir, 'commit', '-m', 'init');
-    const line = raf(dir, ['list']).err.split('\n').find((l) => l.includes(MOVE))!;
-    const cmd = line.slice(line.indexOf('déplacer : ') + 'déplacer : '.length);
-    expect(cmd).toContain(`cd '${dir}' &&`);
-    execFileSync('bash', ['-c', cmd], { cwd: parent, stdio: 'pipe' });
-    expect(existsSync(join(dir, '.cadence/raf.yaml'))).toBe(true);
+    const r = raf(dir, ['list']);
+    expect(r.code).toBe(2);
+    expect(r.err).toContain('cadence migrate le déplace vers .cadence/raf.yaml');
   });
 
   it('R12 — après le git mv proposé, les commits du plan hérité et du déplacement restent des commits de plan seul', () => {
@@ -189,14 +150,7 @@ describe('plan par défaut dans .cadence/ (L246)', () => {
     expect(isPlanOnly(travail, plan, dir)).toBe(false);
   });
 
-  it('R5 — hors dépôt git, la ligne propose mv', () => {
-    const dir = tempDir();
-    Plan.create(join(dir, 'docs/plan/raf.yaml'), 'demo', 'L', '2026-10-01');
-    expect(raf(dir, ['list']).err).toContain(`cd ${dir} && mkdir -p .cadence && mv docs/plan/raf.yaml .cadence/raf.yaml`);
-    expect(raf(dir, ['list']).err).not.toContain('git mv');
-  });
-
-  it('R5 — session start --all sur un plan hérité : la ligne de déplacement part sur stderr, pas dans le tableau de stdout', async () => {
+  it('R5 — session start --all sur un plan hérité : la section du projet dit le refus et cadence migrate, les autres projets passent', async () => {
     const root = tempDir();
     const dir = join(root, 'alpha');
     mkdirSync(dir);
@@ -209,8 +163,7 @@ describe('plan par défaut dans .cadence/ (L246)', () => {
     const err: string[] = [];
     await run(['session', 'start', '--all'], { cwd: root, env: { RAF_TODAY: '2026-10-22' }, out: (l) => out.push(l), err: (l) => err.push(l), now: () => new Date('2026-10-22T09:00:00') });
     expect(out.join('\n')).toContain('## alpha');
-    expect(out.join('\n')).not.toContain('ancien emplacement');
-    expect(err.join('\n')).toContain(`cd ${dir} && mkdir -p .cadence && ${MOVE}`);
+    expect(out.join('\n')).toContain('cadence migrate le déplace vers .cadence/raf.yaml');
   });
 
   it('R5 — --file ou plan: vers docs/plan/raf.yaml : aucune ligne de déplacement', () => {
@@ -221,10 +174,10 @@ describe('plan par défaut dans .cadence/ (L246)', () => {
     expect(raf(dir, ['list']).err).toBe('');
   });
 
-  it('R5 — planLoader (orchestrate, lead) suit le plan déplacé de docs/plan/ vers .cadence/ sans être recréé', () => {
+  it('R5 — planLoader (lead, suivant) refuse le plan hérité, puis suit le plan déplacé vers .cadence/ sans être recréé', () => {
     const dir = legacyRepo();
     const loadPlan = planLoader(dir);
-    expect(loadPlan().lot('L1').title).toBe('Hérité');
+    expect(() => loadPlan()).toThrow(/cadence migrate/);
     mkdirSync(join(dir, '.cadence'));
     renameSync(join(dir, 'docs/plan/raf.yaml'), join(dir, '.cadence/raf.yaml'));
     expect(loadPlan().path).toBe(join(dir, '.cadence/raf.yaml'));

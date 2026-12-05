@@ -37,7 +37,7 @@ function parentWith(projects: Record<string, L[]>, parentYaml = 'resources: [ban
       if (l.doing) plan.setStatus(id, 'doing', '2026-10-01');
     }
     plan.save();
-    writeFileSync(join(dir, 'cadence.yaml'), 'orchestrate:\n  precheck: false\n');
+    writeFileSync(join(dir, 'cadence.yaml'), 'porte:\n  precheck: false\n');
     git(dir, 'add', '--', '.cadence/raf.yaml', 'cadence.yaml');
     git(dir, 'commit', '-q', '-m', 'chore: plan');
     dirs[name] = dir;

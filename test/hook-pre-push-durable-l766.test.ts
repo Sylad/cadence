@@ -42,7 +42,7 @@ function maritimeLike(): { dir: string; env: NodeJS.ProcessEnv; hooks: string } 
   const bare = tempDir();
   sh(bare, env, 'git', 'init', '-q', '--bare');
   sh(dir, env, 'git', 'remote', 'add', 'origin', bare);
-  writeFileSync(join(dir, 'cadence.yaml'), `plan:\n  path: ${PLAN}\n  since: 2026-11-01\n  lots: taches\n  idPattern: 'Q-[A-Z]+\\d+'\n  fields: { id: code, title: titre, status: etat, notes: note }\n  statuses: { todo: prevu, doing: en_cours, done: livre }\norchestrate:\n  verdict: ${JSON.stringify('python3 scripts/raf.py note {lot} "revue de code : {verdict}"')}\n`);
+  writeFileSync(join(dir, 'cadence.yaml'), `plan:\n  path: ${PLAN}\n  since: 2026-11-01\n  lots: taches\n  idPattern: 'Q-[A-Z]+\\d+'\n  fields: { id: code, title: titre, status: etat, notes: note }\n  statuses: { todo: prevu, doing: en_cours, done: livre }\nporte:\n  verdict: ${JSON.stringify('python3 scripts/raf.py note {lot} "revue de code : {verdict}"')}\n`);
   mkdirSync(join(dir, 'suivi'), { recursive: true });
   writeFileSync(join(dir, PLAN), planText());
   const hooks = join(dir, '.githooks');

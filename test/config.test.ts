@@ -415,17 +415,17 @@ describe('readNewsConfig', () => {
   });
 });
 
-describe('orchestrate.prodAccess (L168)', () => {
+describe('porte.prodAccess (L168)', () => {
   const read = (yaml: string) => {
     const dir = tempDir();
     writeFileSync(join(dir, 'cadence.yaml'), yaml);
     return readPorteConfig(join(dir, 'cadence.yaml'));
   };
   it('défaut : coupé ; true le lève ; autre chose est refusé', () => {
-    expect(read('orchestrate: {}\n').prodAccess).toBe(false);
+    expect(read('porte: {}\n').prodAccess).toBe(false);
     expect(readPorteConfig(join(tempDir(), 'absent.yaml')).prodAccess).toBe(false);
-    expect(read('orchestrate:\n  prodAccess: true\n').prodAccess).toBe(true);
-    expect(read('orchestrate:\n  prodAccess: false\n').prodAccess).toBe(false);
-    expect(() => read('orchestrate:\n  prodAccess: oui\n')).toThrow(/prodAccess : true ou false attendu/);
+    expect(read('porte:\n  prodAccess: true\n').prodAccess).toBe(true);
+    expect(read('porte:\n  prodAccess: false\n').prodAccess).toBe(false);
+    expect(() => read('porte:\n  prodAccess: oui\n')).toThrow(/prodAccess : true ou false attendu/);
   });
 });

@@ -33,7 +33,7 @@ function project(): { dir: string; env: NodeJS.ProcessEnv } {
   const dir = gitRepo(tempDir());
   raf(dir, 'init', '--no-hook');
   raf(dir, 'add', 'Lot du lead');
-  writeFileSync(join(dir, 'cadence.yaml'), 'orchestrate:\n  test: "true"\n');
+  writeFileSync(join(dir, 'cadence.yaml'), 'porte:\n  test: "true"\n');
   raf(dir, 'hook', 'install');
   const env = rafEnv();
   spawnSync('git', ['add', '-A'], { cwd: dir, env });

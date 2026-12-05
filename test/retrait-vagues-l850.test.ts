@@ -6,7 +6,8 @@ import { mesurerDeclarations } from './declarations-vivantes.js';
 import { tempDir, testPackage } from './helpers.js';
 
 // L850 (D-51, retrait des vagues R1, docs/etudes/retrait-vagues.md §4) : `cadence orchestrate` est coupé et les fichiers qui ne
-// servaient qu'aux vagues sont supprimés. Le reste du retrait (R2 à R7) est porté par L851 à L856.
+// servaient qu'aux vagues sont supprimés. Le reste du retrait (R2 à R7) est porté par L851 à L856. L1040 (3.1.0) retire la commande elle-même :
+// son nom répond encore par son remplaçant (table des commandes retirées de src/cli.ts), l'aide ne la nomme plus.
 
 const RACINE = join(import.meta.dirname, '..');
 
@@ -17,7 +18,7 @@ function lancer(argv: string[]): { code: number | Promise<number>; out: string[]
   return { code, out, err };
 }
 
-describe('cadence orchestrate est retiré (L850)', () => {
+describe('cadence orchestrate est retiré (L850, puis L1040)', () => {
   it.each([
     [['orchestrate']],
     [['orchestrate', 'cadence:L1']],
@@ -30,7 +31,7 @@ describe('cadence orchestrate est retiré (L850)', () => {
     expect(await r.code).toBe(2);
     expect(r.out).toEqual([]);
     expect(r.err).toHaveLength(1);
-    expect(r.err[0]).toMatch(/^cadence orchestrate est retiré/);
+    expect(r.err[0]).toMatch(/^cadence orchestrate est retiré \(3\.1\.0\)/);
     expect(r.err[0]).toContain('cadence run "<demande>" --lot <lot>');
     expect(r.err[0]).toContain('cadence run --liste');
     expect(r.err[0]).not.toMatch(/\n\s+at /);
@@ -46,14 +47,10 @@ describe('cadence orchestrate est retiré (L850)', () => {
     expect(r.stderr).not.toMatch(/\n\s+at /);
   });
 
-  it("l'aide ne décrit plus ses modes : une seule ligne, qui dit qu'il est retiré et ce qui le remplace", async () => {
+  it("l'aide ne le nomme plus (L1040) : ni ses modes, ni une ligne de commande retirée", async () => {
     const r = lancer(['help']);
     expect(await r.code).toBe(0);
-    const lignes = r.out.join('\n').split('\n').filter((l) => /cadence orchestrate\b/.test(l));
-    expect(lignes).toHaveLength(1);
-    expect(lignes[0]).toMatch(/^\s*cadence orchestrate\s+retiré \(L850/);
-    expect(lignes[0]).toContain('cadence run');
-    expect(lignes[0]).not.toMatch(/--resume|--status|--continue|queue/);
+    expect(r.out.join('\n')).not.toMatch(/cadence orchestrate\b/);
   });
 });
 

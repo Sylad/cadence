@@ -23,29 +23,26 @@ function raf(dir: string, today: string, ...argv: string[]) {
 
 const fresh = () => Plan.create(join(tempDir(), '.cadence/raf.yaml'), 'demo');
 
+/** Un lot récurrent refait : `last:` posé à la main sous son titre (raf did est retiré en 3.1.0, L1040). */
+function poseLast(file: string, title: string, day: string): void {
+  writeFileSync(file, readFileSync(file, 'utf8').replace(`title: ${title}\n`, `title: ${title}\n    last: ${day}\n`));
+}
+
 describe('lot récurrent — modèle', () => {
-  it('add --every pose la périodicité ; did pose last et une note', () => {
+  it('add --every pose la périodicité ; un last: posé à la main est lu', () => {
     const p = fresh();
     p.add('Nettoyer', '2026-09-01', { every: 7 });
     p.save();
     expect(Plan.load(p.path).lot('L1')).toMatchObject({ every: 7, status: 'todo' });
-    const q = Plan.load(p.path);
-    q.did('L1', '2026-09-10', 'fait');
-    q.save();
-    const lot = Plan.load(p.path).lot('L1');
-    expect(lot.last).toBe('2026-09-10');
-    expect(lot.notes.at(-1)).toEqual({ date: '2026-09-10', text: 'fait' });
+    expect(Plan.load(p.path).lot('L1').last).toBeUndefined();
+    poseLast(p.path, 'Nettoyer', '2026-09-10');
+    expect(Plan.load(p.path).lot('L1').last).toBe('2026-09-10');
   });
 
-  it('refuse une périodicité invalide, un lot non récurrent, une sous-tâche', () => {
+  it('refuse une périodicité invalide', () => {
     const p = fresh();
     expect(() => p.add('A', '2026-09-01', { every: 0 })).toThrow(/périodicité/);
     expect(() => p.add('A', '2026-09-01', { every: 1.5 })).toThrow(/périodicité/);
-    p.add('B', '2026-09-01');
-    p.add('C', '2026-09-01', { every: 3 });
-    p.addTask('L2', 's');
-    expect(() => p.did('L1', '2026-09-02')).toThrow(/pas récurrent/);
-    expect(() => p.did('L2/t1', '2026-09-02')).toThrow(/sous-tâche/);
   });
 
   it('ignore un every illisible écrit à la main et signale un last mal formé', () => {
@@ -94,14 +91,15 @@ describe('raf — lots récurrents', () => {
     expect(suivre).not.toContain('L1');
   });
 
-  it('raf did remet le compteur à zéro ; refus d\'un lot non récurrent', () => {
+  it('last: posé à la main remet le compteur à zéro ; raf did est retiré (L1040)', () => {
     const dir = gitRepo();
     raf(dir, '2026-09-01', 'init', '--project', 'demo');
     raf(dir, '2026-09-01', 'add', 'Nettoyer', '--every', '7');
     raf(dir, '2026-09-01', 'add', 'Un lot');
-    expect(raf(dir, '2026-09-11', 'did', 'L1', 'passé').code).toBe(0);
+    expect(raf(dir, '2026-09-12', 'now').out).toMatch(/L1.*dû depuis 4 j/);
+    poseLast(join(dir, '.cadence/raf.yaml'), 'Nettoyer', '2026-09-11');
     expect(raf(dir, '2026-09-12', 'now').out).toMatch(/L1.*prochain dans 6 j/);
-    expect(raf(dir, '2026-09-12', 'did', 'L2').code).toBe(2);
+    expect(raf(dir, '2026-09-12', 'did', 'L1').code).toBe(2);
     expect(raf(dir, '2026-09-12', 'add', 'x', '--every', 'abc').code).toBe(2);
   });
 
@@ -144,14 +142,15 @@ describe('raf — lots récurrents', () => {
     expect(readFileSync(plan.path, 'utf8')).not.toMatch(/every: 7|tasks:/);
   });
 
-  it('post-commit sur un lot récurrent todo conseille raf did, pas raf start', () => {
+  it('post-commit sur un lot récurrent todo conseille de poser last:, pas raf start ni raf did (retiré)', () => {
     const dir = gitRepo();
     raf(dir, '2026-09-01', 'init', '--project', 'demo', '--no-hook');
     raf(dir, '2026-09-01', 'add', 'Nettoyer', '--every', '7');
     commit(dir, 'chore(L1): nettoyage', '2026-09-02T10:00:00');
     const { err } = raf(dir, '2026-09-02', 'hook', 'post-commit');
-    expect(err).toContain('raf did L1');
+    expect(err).toContain('refait : last: 2026-09-02 sur le lot dans le plan');
     expect(err).not.toContain('raf start');
+    expect(err).not.toContain('raf did');
   });
 
   it('le planning ne place pas les lots récurrents dans la file', () => {
@@ -169,7 +168,7 @@ describe('lot récurrent — écarts', () => {
     raf(dir, '2026-09-01', 'init', '--project', 'demo');
     raf(dir, '2026-09-01', 'add', 'Bump deps', '--every', '7');
     commit(dir, 'chore(L1): bump deps', '2026-09-02T10:00:00');
-    raf(dir, '2026-09-02', 'did', 'L1');
+    poseLast(join(dir, '.cadence/raf.yaml'), 'Bump deps', '2026-09-02');
     const todo = raf(dir, '2026-09-30', 'check');
     expect(todo.code).toBe(0);
     expect(todo.out + todo.err).not.toMatch(/L1/);
@@ -182,16 +181,6 @@ describe('lot récurrent — écarts', () => {
 });
 
 describe('lot récurrent — cas limites', () => {
-  it('did refuse un lot fermé', () => {
-    const p = fresh();
-    p.add('N', '2026-09-01', { every: 7 });
-    p.setStatus('L1', 'done', '2026-09-02', { force: true });
-    expect(() => p.did('L1', '2026-09-03')).toThrow(/L1 est done/);
-    p.add('M', '2026-09-01', { every: 7 });
-    p.setStatus('L2', 'dropped', '2026-09-02', { force: true });
-    expect(() => p.did('L2', '2026-09-03')).toThrow(/L2 est dropped/);
-  });
-
   it('un plan en lecture seule expose every et last, avec leurs correspondances', () => {
     const dir = tempDir();
     const file = join(dir, 'taches.yaml');

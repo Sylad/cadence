@@ -181,7 +181,7 @@ describe('revue L893 r1 : un cadence run dont la session touche le plan', () => 
     const dir = gitRepo(tempDir());
     raf(dir, 'init', '--no-hook');
     raf(dir, 'add', 'Lot du lead');
-    writeFileSync(join(dir, 'cadence.yaml'), 'orchestrate:\n  test: "true"\n');
+    writeFileSync(join(dir, 'cadence.yaml'), 'porte:\n  test: "true"\n');
     raf(dir, 'hook', 'install');
     const bin = tempDir();
     writeFileSync(join(bin, 'raf'), `#!/bin/sh\nexec node "${RAF_JS()}" "$@"\n`);

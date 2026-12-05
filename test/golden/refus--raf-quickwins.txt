@@ -1,4 +1,4 @@
 $ raf quickwins --golden-option-inconnue
 code: 2
 == stderr
-raf: Unknown option '--golden-option-inconnue'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- "--golden-option-inconnue" (un texte qui commence par « - » se passe après « -- »)
+raf quickwins est retiré (3.1.0) : les gains rapides prêts (estimation ≤ 0,25 j, ou ⚡) sont listés par cadence session start (section « Gains rapides »), les lots prêts par raf now.

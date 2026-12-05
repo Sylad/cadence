@@ -39,7 +39,7 @@ Solo developers and AI-assisted sessions lose track of *what is left to do* and 
 ```sh
 npm install -g @sylad/cadence    # or: npx -p @sylad/cadence raf …
 raf init                         # .cadence/raf.yaml + .cadence/notes/ + a post-commit hook
-                                 # (a legacy docs/plan/raf.yaml is still read until moved: `raf migrate` moves it, see docs/raf.md)
+                                 # (a legacy docs/plan/raf.yaml is refused since 3.1.0: `raf migrate` moves it, see docs/raf.md)
 raf add "My first lot" --estimate 1
 ```
 

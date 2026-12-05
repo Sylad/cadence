@@ -208,7 +208,7 @@ function depotLanceur(suite: string[], seul: 0 | 1, replay = true): string {
 if [ $# -eq 0 ]; then ${suite.map((s) => `echo ' FAIL  ${s}'`).join('; ')}; exit 1; fi
 if [ ${seul} -eq 0 ]; then echo " ✓ $1 (3 tests)"; echo ' Tests  3 passed (3)'; exit 0; fi
 echo " FAIL  $1 > s > rouge"; exit 1\n`);
-  writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n  test: bash lanceur.sh\n${replay ? '  testReplay: bash lanceur.sh {files}\n' : ''}`);
+  writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test: bash lanceur.sh\n${replay ? '  testReplay: bash lanceur.sh {files}\n' : ''}`);
   git(repo, 'add', '.'); git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'base');
   return repo;
 }

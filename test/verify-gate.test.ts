@@ -39,21 +39,21 @@ async function gate(repo: string, sha: string) {
 
 const leftovers = (repo: string) => git(repo, 'worktree', 'list', '--porcelain').split('\n').filter((l) => l.startsWith('worktree ')).length;
 
-describe('orchestrate.worktreeDeps (L348)', () => {
+describe('porte.worktreeDeps (L348)', () => {
   it('liste de chemins relatifs, lue dans cadence.yaml', () => {
-    const { repo } = project('orchestrate:\n  worktreeDeps: [node_modules, .venv, front/node_modules]\n');
+    const { repo } = project('porte:\n  worktreeDeps: [node_modules, .venv, front/node_modules]\n');
     expect(readPorteConfig(join(repo, 'cadence.yaml')).worktreeDeps).toEqual(['node_modules', '.venv', 'front/node_modules']);
   });
 
   it.each([['absolu', '[/usr/lib]'], ['qui sort du dépôt', '[../autre]'], ['vide', "['']"], ['pas une liste', 'node_modules']])('refuse un chemin %s', (_, v) => {
-    const { repo } = project(`orchestrate:\n  worktreeDeps: ${v}\n`);
+    const { repo } = project(`porte:\n  worktreeDeps: ${v}\n`);
     expect(() => readPorteConfig(join(repo, 'cadence.yaml'))).toThrow(/worktreeDeps/);
   });
 });
 
 describe('verifyGate : la porte rejouée au sha dans un worktree jetable (L348)', () => {
   it('les dépendances non suivies sont copiées depuis l\'arbre principal : vert', async () => {
-    const { repo, sha } = project('orchestrate:\n  test: test -f node_modules/dep/index.js && test -d .venv\n');
+    const { repo, sha } = project('porte:\n  test: test -f node_modules/dep/index.js && test -d .venv\n');
     const r = await gate(repo, sha);
     expect(r.code).toBe(0);
     expect(r.text).toContain('vert');
@@ -67,7 +67,7 @@ describe('verifyGate : la porte rejouée au sha dans un worktree jetable (L348)'
   });
 
   it('L455 — les dossiers ignorés qui ne sont pas des dépendances (data-local/, data/, .env) ne sont pas reliés dans la copie : un test qui compare des chemins par realpath n\'y voit pas l\'arbre principal', async () => {
-    const { repo } = project('orchestrate:\n  test: test -f node_modules/dep/index.js && test ! -e data-local && test ! -e data && test ! -e .env\n');
+    const { repo } = project('porte:\n  test: test -f node_modules/dep/index.js && test ! -e data-local && test ! -e data && test ! -e .env\n');
     writeFileSync(join(repo, '.gitignore'), 'node_modules/\n.venv/\ndata-local/\ndata/\n.env\n');
     git(repo, 'commit', '-q', '-am', 'ignore data');
     const head = git(repo, 'rev-parse', 'HEAD').trim();
@@ -81,19 +81,19 @@ describe('verifyGate : la porte rejouée au sha dans un worktree jetable (L348)'
   });
 
   it('worktreeDeps déclarée : seules ces dépendances sont copiées', async () => {
-    const { repo, sha } = project('orchestrate:\n  worktreeDeps: [node_modules]\n  test: test -f node_modules/dep/index.js && test ! -e .venv\n');
+    const { repo, sha } = project('porte:\n  worktreeDeps: [node_modules]\n  test: test -f node_modules/dep/index.js && test ! -e .venv\n');
     expect((await gate(repo, sha)).code).toBe(0);
   });
 
   it('une dépendance déclarée mais absente de l\'arbre principal est dite, sans arrêter la porte', async () => {
-    const { repo, sha } = project('orchestrate:\n  worktreeDeps: [node_modules, vendor]\n  test: test -f node_modules/dep/index.js\n');
+    const { repo, sha } = project('porte:\n  worktreeDeps: [node_modules, vendor]\n  test: test -f node_modules/dep/index.js\n');
     const r = await gate(repo, sha);
     expect(r.code).toBe(0);
     expect(r.text).toContain('vendor');
   });
 
   it('rejoue au sha demandé, pas à la tête ni dans l\'arbre principal', async () => {
-    const { repo, sha } = project('orchestrate:\n  test: grep -q v1 valeur.txt\n');
+    const { repo, sha } = project('porte:\n  test: grep -q v1 valeur.txt\n');
     writeFileSync(join(repo, 'valeur.txt'), 'v2\n');
     git(repo, 'commit', '-q', '-a', '-m', 'v2');
     expect((await gate(repo, sha)).code).toBe(0);
@@ -101,7 +101,7 @@ describe('verifyGate : la porte rejouée au sha dans un worktree jetable (L348)'
   });
 
   it('rouge : nomme les suites en échec et sort 1', async () => {
-    const { repo, sha } = project(`orchestrate:\n  test: "printf ' FAIL  test/a.test.ts > une règle\\\\n FAIL  test/b.test.ts > une autre\\\\n'; exit 1"\n`);
+    const { repo, sha } = project(`porte:\n  test: "printf ' FAIL  test/a.test.ts > une règle\\\\n FAIL  test/b.test.ts > une autre\\\\n'; exit 1"\n`);
     const r = await gate(repo, sha);
     expect(r.code).toBe(1);
     expect(r.text).toContain('rouge');
@@ -110,7 +110,7 @@ describe('verifyGate : la porte rejouée au sha dans un worktree jetable (L348)'
   });
 
   it('rouge sans test identifiable : dit le code de sortie et la fin de la sortie', async () => {
-    const { repo, sha } = project('orchestrate:\n  test: "echo boom; exit 3"\n');
+    const { repo, sha } = project('porte:\n  test: "echo boom; exit 3"\n');
     const r = await gate(repo, sha);
     expect(r.code).toBe(1);
     expect(r.text).toContain('code 3');
@@ -118,7 +118,7 @@ describe('verifyGate : la porte rejouée au sha dans un worktree jetable (L348)'
   });
 
   it('L387 R1 — rouge sans test nommé : seules les 10 dernières lignes de la sortie sont imprimées, préfixées', async () => {
-    const { repo, sha } = project(`orchestrate:\n  test: "seq 1 30; exit 1"\n`);
+    const { repo, sha } = project(`porte:\n  test: "seq 1 30; exit 1"\n`);
     const r = await gate(repo, sha);
     expect(r.text).toContain('  | 30');
     expect(r.text).toContain('  | 21');
@@ -127,7 +127,7 @@ describe('verifyGate : la porte rejouée au sha dans un worktree jetable (L348)'
   });
 
   it('le build passe avant les tests, comme dans la porte de la vague, et les deux sont rejoués même si le premier est rouge', async () => {
-    const { repo, sha } = project('orchestrate:\n  build: "touch dist-ok; exit 1"\n  test: test -f dist-ok\n');
+    const { repo, sha } = project('porte:\n  build: "touch dist-ok; exit 1"\n  test: test -f dist-ok\n');
     const r = await gate(repo, sha);
     expect(r.code).toBe(1);
     expect(r.text).toContain('✗ build');
@@ -135,31 +135,31 @@ describe('verifyGate : la porte rejouée au sha dans un worktree jetable (L348)'
   });
 
   it('retire le worktree, vert ou rouge', async () => {
-    const green = project('orchestrate:\n  test: "true"\n');
+    const green = project('porte:\n  test: "true"\n');
     await gate(green.repo, green.sha);
     expect(leftovers(green.repo)).toBe(1);
-    const red = project('orchestrate:\n  test: "false"\n');
+    const red = project('porte:\n  test: "false"\n');
     await gate(red.repo, red.sha);
     expect(leftovers(red.repo)).toBe(1);
     expect(readdirSync(tmpdir()).filter((n) => n.startsWith('cadence-verify-')).length).toBe(0);
   });
 
   it('l\'arbre principal de dépendances reste intact après le retrait', async () => {
-    const { repo, sha } = project('orchestrate:\n  test: "true"\n');
+    const { repo, sha } = project('porte:\n  test: "true"\n');
     await gate(repo, sha);
     expect(existsSync(join(repo, 'node_modules', 'dep', 'index.js'))).toBe(true);
     expect(existsSync(join(repo, '.venv'))).toBe(true);
   });
 
   it('ni test ni build déclarés : rien à rejouer, code 2', async () => {
-    const { repo, sha } = project('orchestrate:\n  worktrees: true\n');
+    const { repo, sha } = project('porte:\n  worktrees: true\n');
     const r = await gate(repo, sha);
     expect(r.code).toBe(2);
     expect(r.text).toContain('ni porte.test ni porte.build'); // L855 : la clé s'appelle porte:
   });
 
   it('un sha inconnu : code 2, aucun worktree laissé', async () => {
-    const { repo } = project('orchestrate:\n  test: "true"\n');
+    const { repo } = project('porte:\n  test: "true"\n');
     const r = await gate(repo, 'deadbeef'.repeat(5));
     expect(r.code).toBe(2);
     expect(leftovers(repo)).toBe(1);
@@ -169,7 +169,7 @@ describe('verifyGate : la porte rejouée au sha dans un worktree jetable (L348)'
 describe('verifyGate : délai, noms des suites, signal (L348)', () => {
   it('au délai : tout le groupe est tué, code 124 et rouge, worktree retiré', async () => {
     // Une suite de 10 min pour un délai de 300 ms : revenir dans le délai du test (30 s) prouve la coupure, sans chronomètre (L686).
-    const { repo, sha } = project('orchestrate:\n  test: "sleep 600"\n');
+    const { repo, sha } = project('porte:\n  test: "sleep 600"\n');
     const lines: string[] = [];
     const code = await verifyGate({ repo, sha, config: readPorteConfig(join(repo, 'cadence.yaml')), verify: readVerifyConfig(join(repo, 'cadence.yaml')), out: (l) => lines.push(l), timeoutMs: 300 });
     expect(code).toBe(1);
@@ -179,7 +179,7 @@ describe('verifyGate : délai, noms des suites, signal (L348)', () => {
   });
 
   it('les suites qui ne se chargent pas sont nommées une à une', async () => {
-    const { repo, sha } = project(`orchestrate:\n  test: "printf ' FAIL  test/a.test.ts [ test/a.test.ts ]\\\\n FAIL  test/b.test.ts [ test/b.test.ts ]\\\\n Test Files  2 failed (2)\\\\n'; exit 1"\n`);
+    const { repo, sha } = project(`porte:\n  test: "printf ' FAIL  test/a.test.ts [ test/a.test.ts ]\\\\n FAIL  test/b.test.ts [ test/b.test.ts ]\\\\n Test Files  2 failed (2)\\\\n'; exit 1"\n`);
     const r = await gate(repo, sha);
     expect(r.code).toBe(1);
     expect(r.text).toContain('- test/a.test.ts');
@@ -190,7 +190,7 @@ describe('verifyGate : délai, noms des suites, signal (L348)', () => {
 
   it('une commande qui laisse un processus en arrière-plan : il est tué à la fin de la commande', async () => {
     const pidFile = join(tempDir(), 'bg.pid');
-    const { repo, sha } = project(`orchestrate:\n  test: "sleep 30 >/dev/null 2>&1 & echo $! > ${pidFile}"\n`);
+    const { repo, sha } = project(`porte:\n  test: "sleep 30 >/dev/null 2>&1 & echo $! > ${pidFile}"\n`);
     const code = await verifyGate({ repo, sha, config: readPorteConfig(join(repo, 'cadence.yaml')), verify: readVerifyConfig(join(repo, 'cadence.yaml')), out: () => {} });
     expect(code).toBe(0);
     const pid = Number(readFileSync(pidFile, 'utf8'));
@@ -208,7 +208,7 @@ describe('verifyGate : délai, noms des suites, signal (L348)', () => {
   });
 
   it.each([['SIGINT', false], ['SIGTERM', false], ['SIGINT', true]] as const)('%s reçu par cadence (en place : %s) : la commande de la porte meurt et le worktree est retiré', async (sig, inPlace) => {
-    const { repo, sha } = project('orchestrate:\n  test: "echo $$ > pid.txt; exec sleep 30"\n', inPlace);
+    const { repo, sha } = project('porte:\n  test: "echo $$ > pid.txt; exec sleep 30"\n', inPlace);
     const probe = join(tempDir(), 'probe.ts');
     writeFileSync(
       probe,
@@ -256,14 +256,14 @@ describe('cadence verify --gate (L348)', () => {
   };
 
   it('--gate --sha rejoue la porte du projet courant', async () => {
-    const { repo, sha } = project('orchestrate:\n  test: test -f node_modules/dep/index.js\n');
+    const { repo, sha } = project('porte:\n  test: test -f node_modules/dep/index.js\n');
     const c = io(repo);
     expect(await run(['verify', '--gate', '--sha', sha.slice(0, 7)], c.io)).toBe(0);
     expect(c.lines.join('\n')).toContain('vert');
   });
 
   it('--gate sans --sha est refusé (la tête mouvante d\'une vague n\'est pas un sha à re-vérifier)', async () => {
-    const { repo } = project('orchestrate:\n  test: "true"\n');
+    const { repo } = project('porte:\n  test: "true"\n');
     const c = io(repo);
     expect(await run(['verify', '--gate'], c.io)).toBe(2);
     expect(c.lines.join('\n')).toContain('--sha');
@@ -276,7 +276,7 @@ describe('cadence verify --gate (L348)', () => {
     execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: sub });
     execFileSync('git', ['config', 'user.email', 't@e.x'], { cwd: sub });
     execFileSync('git', ['config', 'user.name', 'T'], { cwd: sub });
-    writeFileSync(join(sub, 'cadence.yaml'), 'orchestrate:\n  test: "false"\n');
+    writeFileSync(join(sub, 'cadence.yaml'), 'porte:\n  test: "false"\n');
     git(sub, 'add', '.');
     git(sub, 'commit', '-q', '-m', 'init');
     const c = io(parent);
@@ -300,7 +300,7 @@ describe('cadence verify --gate (L348)', () => {
   });
 
   it('--gate refuse --retry (il ne vaut que pour deliver.verify)', async () => {
-    const { repo, sha } = project('orchestrate:\n  test: "true"\n');
+    const { repo, sha } = project('porte:\n  test: "true"\n');
     const c = io(repo);
     expect(await run(['verify', '--gate', '--sha', sha, '--retry', '5'], c.io)).toBe(2);
   });
@@ -308,7 +308,7 @@ describe('cadence verify --gate (L348)', () => {
 
 /** Porte `sh gate.sh` : la suite entière rouge sur deux tests, un rejeu (`sh gate.sh <fichiers>`) vert ou rouge selon `alone`. */
 function replayProject(alone: 'vert' | 'rouge', extra = ''): { repo: string; sha: string } {
-  const { repo } = project(`orchestrate:\n  test: sh gate.sh\n  testReplay: sh gate.sh {files}\n${extra}`);
+  const { repo } = project(`porte:\n  test: sh gate.sh\n  testReplay: sh gate.sh {files}\n${extra}`);
   const lines = alone === 'vert'
     ? 'echo " ✓ $*"; exit 0'
     : 'echo " FAIL  test/a.test.ts > charge"; exit 1';
@@ -338,7 +338,7 @@ describe('verify --gate applique orchestrate.testReplay comme la porte des vague
   });
 
   it('R2 — sans orchestrate.testReplay rien n\'est rejoué : le rouge est compté tel quel', async () => {
-    const { repo } = project('orchestrate:\n  test: sh gate.sh\n');
+    const { repo } = project('porte:\n  test: sh gate.sh\n');
     writeFileSync(join(repo, 'gate.sh'), 'if [ -n "$1" ]; then exit 0; fi\necho " FAIL  test/a.test.ts > charge"\nexit 1\n');
     git(repo, 'add', 'gate.sh');
     git(repo, 'commit', '-q', '-m', 'gate');
@@ -348,7 +348,7 @@ describe('verify --gate applique orchestrate.testReplay comme la porte des vague
   });
 
   it('R2 — un échec que la sortie ne rattache à aucun test n\'est pas rejoué : rouge', async () => {
-    const { repo } = project('orchestrate:\n  test: sh gate.sh\n  testReplay: sh gate.sh {files}\n');
+    const { repo } = project('porte:\n  test: sh gate.sh\n  testReplay: sh gate.sh {files}\n');
     writeFileSync(join(repo, 'gate.sh'), 'if [ -n "$1" ]; then echo " ✓ $*"; exit 0; fi\necho " FAIL  test/a.test.ts > charge"\necho "Unhandled Errors"\nexit 1\n');
     git(repo, 'add', 'gate.sh');
     git(repo, 'commit', '-q', '-m', 'gate');
@@ -358,7 +358,7 @@ describe('verify --gate applique orchestrate.testReplay comme la porte des vague
   });
 
   it('R2 — le rejeu qui n\'a exécuté aucun test ne prouve rien : le test reste rouge', async () => {
-    const { repo } = project('orchestrate:\n  test: sh gate.sh\n  testReplay: sh gate.sh {files}\n');
+    const { repo } = project('porte:\n  test: sh gate.sh\n  testReplay: sh gate.sh {files}\n');
     writeFileSync(join(repo, 'gate.sh'), 'if [ -n "$1" ]; then echo "No test files found, exiting with code 0"; exit 0; fi\necho " FAIL  test/a.test.ts > charge"\nexit 1\n');
     git(repo, 'add', 'gate.sh');
     git(repo, 'commit', '-q', '-m', 'gate');
@@ -369,7 +369,7 @@ describe('verify --gate applique orchestrate.testReplay comme la porte des vague
 
   // Revue de L387 : le rejeu écrit `--maxWorkers=$CADENCE_TEST_WORKERS` (cadence.yaml, docs/orchestrate.md) ; variable absente, vitest sort en erreur et rien n'est tenu pour vert.
   const workersProject = () => {
-    const { repo } = project('orchestrate:\n  test: sh gate.sh\n  testReplay: sh gate.sh {files}\n');
+    const { repo } = project('porte:\n  test: sh gate.sh\n  testReplay: sh gate.sh {files}\n');
     writeFileSync(
       join(repo, 'gate.sh'),
       'if [ -n "$1" ]; then\n  [ -n "$CADENCE_TEST_WORKERS" ] || { echo "--maxWorkers= vide"; exit 2; }\n  echo " ✓ $* (workers=$CADENCE_TEST_WORKERS)"; exit 0\nfi\n' +
@@ -394,19 +394,19 @@ describe('verify --gate applique orchestrate.testReplay comme la porte des vague
   });
 
   it('R2 — la part suit CADENCE_MAX_SESSIONS quand le plafond est réglé', async () => {
-    const probe = project('orchestrate:\n  test: "echo w=$CADENCE_TEST_WORKERS; exit 1"\n');
+    const probe = project('porte:\n  test: "echo w=$CADENCE_TEST_WORKERS; exit 1"\n');
     const red = await gateIn(probe.repo, probe.sha, { CADENCE_MAX_SESSIONS: '4' }, 32);
     expect(red.text).toContain('| w=8');
   });
 
   it('R2 — une valeur CADENCE_TEST_WORKERS déjà posée par l\'humain n\'est pas écrasée', async () => {
-    const { repo, sha } = project('orchestrate:\n  test: "echo w=$CADENCE_TEST_WORKERS; exit 1"\n');
+    const { repo, sha } = project('porte:\n  test: "echo w=$CADENCE_TEST_WORKERS; exit 1"\n');
     const r = await gateIn(repo, sha, { CADENCE_TEST_WORKERS: '3' }, 32);
     expect(r.text).toContain('| w=3');
   });
 
   it('L812 — machine chargée (79 pour 32 cœurs) : la porte locale descend au plancher et le dit avant les étapes', async () => {
-    const { repo, sha } = project('orchestrate:\n  test: "echo w=$CADENCE_TEST_WORKERS; exit 1"\n');
+    const { repo, sha } = project('porte:\n  test: "echo w=$CADENCE_TEST_WORKERS; exit 1"\n');
     const r = await gateIn(repo, sha, {}, 32, 79);
     expect(r.text).toContain('| w=4');
     expect(r.text).toContain(`verify --gate ${sha.slice(0, 7)} : CADENCE_TEST_WORKERS=4 — charge 79 sur 32 cœurs, 0 cœur(s) libre(s) : le plancher, un quart de la part pleine (16 = 32 ÷ 2 sessions) ; délai de chaque commande 120 min (L812)`);
@@ -428,7 +428,7 @@ describe('verifyGate : où la porte tourne (L389)', () => {
   const here = (r: { text: string }) => r.text.split('\n')[0];
 
   it('L389 R1 — arbre principal propre et au sha : la porte y est jouée, sans worktree, et la sortie le dit', async () => {
-    const { repo, sha } = project(`orchestrate:\n  test: test -f node_modules/dep/index.js && test ! -L node_modules/dep\n`, true);
+    const { repo, sha } = project(`porte:\n  test: test -f node_modules/dep/index.js && test ! -L node_modules/dep\n`, true);
     const r = await gate(repo, sha);
     expect(r.code).toBe(0);
     expect(here(r)).toMatch(/arbre principal/);
@@ -438,14 +438,14 @@ describe('verifyGate : où la porte tourne (L389)', () => {
 
   it('L389 R2 — en place, la commande tourne dans la racine du dépôt', async () => {
     const out = join(tempDir(), 'cwd.txt');
-    const { repo, sha } = project(`orchestrate:\n  test: pwd > ${out}\n`, true);
+    const { repo, sha } = project(`porte:\n  test: pwd > ${out}\n`, true);
     await gate(repo, sha);
     expect(readFileSync(out, 'utf8').trim()).toBe(execFileSync('pwd', { cwd: repo, encoding: 'utf8' }).trim());
     expect(existsSync(join(repo, 'valeur.txt'))).toBe(true);
   });
 
   it('L389 R3 — arbre principal modifié : copie jetable, node_modules copié (pas un lien) et la sortie le dit', async () => {
-    const { repo, sha } = project('orchestrate:\n  test: test -f node_modules/dep/index.js && test ! -L node_modules/dep && test ! -L node_modules\n', true);
+    const { repo, sha } = project('porte:\n  test: test -f node_modules/dep/index.js && test ! -L node_modules/dep && test ! -L node_modules\n', true);
     writeFileSync(join(repo, 'valeur.txt'), 'modifié\n');
     const r = await gate(repo, sha);
     expect(r.code).toBe(0);
@@ -455,7 +455,7 @@ describe('verifyGate : où la porte tourne (L389)', () => {
   });
 
   it('L389 R3 — un lien relatif de node_modules (espace de travail) reste relatif dans la copie : la commande lit le paquet du sha, pas celui de l\'arbre principal', async () => {
-    const { repo, sha } = project('orchestrate:\n  test: test "$(readlink node_modules/p)" = ../packages/p && grep -q v1 node_modules/p/index.js\n', true);
+    const { repo, sha } = project('porte:\n  test: test "$(readlink node_modules/p)" = ../packages/p && grep -q v1 node_modules/p/index.js\n', true);
     mkdirSync(join(repo, 'packages', 'p'), { recursive: true });
     writeFileSync(join(repo, 'packages', 'p', 'index.js'), 'v1\n');
     git(repo, 'add', 'packages');
@@ -470,7 +470,7 @@ describe('verifyGate : où la porte tourne (L389)', () => {
   });
 
   it('L389 R3 — un lien de node_modules qui sort du dépôt (file:../voisin) reste résolvable dans la copie : il pointe le voisin vivant', async () => {
-    const { repo, sha } = project('orchestrate:\n  test: grep -q voisin node_modules/x/i.js\n');
+    const { repo, sha } = project('porte:\n  test: grep -q voisin node_modules/x/i.js\n');
     const voisin = join(repo, '..', `voisin-${process.pid}`);
     mkdirSync(voisin, { recursive: true });
     writeFileSync(join(voisin, 'i.js'), 'voisin\n');
@@ -491,7 +491,7 @@ describe('verifyGate : où la porte tourne (L389)', () => {
   });
 
   it('L389 R3 — arbre principal propre mais à un autre sha : copie jetable, au sha demandé', async () => {
-    const { repo, sha } = project('orchestrate:\n  test: grep -q v1 valeur.txt\n', true);
+    const { repo, sha } = project('porte:\n  test: grep -q v1 valeur.txt\n', true);
     writeFileSync(join(repo, 'valeur.txt'), 'v2\n');
     git(repo, 'commit', '-q', '-a', '-m', 'v2');
     const r = await gate(repo, sha);
@@ -501,7 +501,7 @@ describe('verifyGate : où la porte tourne (L389)', () => {
   });
 
   it('L389 R3 — un fichier non suivi (hors ignorés) rend l\'arbre non propre', async () => {
-    const { repo, sha } = project('orchestrate:\n  test: "true"\n', true);
+    const { repo, sha } = project('porte:\n  test: "true"\n', true);
     writeFileSync(join(repo, 'nouveau.txt'), 'x');
     expect(here(await gate(repo, sha))).toMatch(/copie jetable/);
   });
@@ -510,7 +510,7 @@ describe('verifyGate : où la porte tourne (L389)', () => {
     writeFileSync(join(sharedStateDir(repo), REPO_LOCK), JSON.stringify({ pid, wave: '2026-10-29-x', started: '2026-10-29T10:00:00Z' }));
 
   it('L431 R1 — une vague vivante tient le dépôt : copie jetable même si l\'arbre principal est propre au sha, et la sortie dit pourquoi', async () => {
-    const { repo, sha } = project('orchestrate:\n  test: "true"\n', true);
+    const { repo, sha } = project('porte:\n  test: "true"\n', true);
     holdWave(repo, process.pid);
     const r = await gate(repo, sha);
     expect(r.code).toBe(0);
@@ -520,25 +520,25 @@ describe('verifyGate : où la porte tourne (L389)', () => {
   });
 
   it('L431 R2 — le verrou d\'une vague morte (pid disparu) ne compte pas : la porte reste jouée en place', async () => {
-    const { repo, sha } = project('orchestrate:\n  test: "true"\n', true);
+    const { repo, sha } = project('porte:\n  test: "true"\n', true);
     holdWave(repo, 2 ** 22 + 12345);
     expect(here(await gate(repo, sha))).toMatch(/arbre principal/);
   });
 
   it('L431 R3 — verify.inPlace: true reste obéi pendant une vague vivante (choix explicite du projet)', async () => {
-    const { repo, sha } = project('orchestrate:\n  test: "true"\nverify:\n  inPlace: true\n', true);
+    const { repo, sha } = project('porte:\n  test: "true"\nverify:\n  inPlace: true\n', true);
     holdWave(repo, process.pid);
     expect(here(await gate(repo, sha))).toMatch(/arbre principal/);
   });
 
   it('L389 R4 — verify.inPlace: false : copie jetable même si l\'arbre est propre au sha', async () => {
-    const { repo, sha } = project('orchestrate:\n  test: "true"\n');
+    const { repo, sha } = project('porte:\n  test: "true"\n');
     expect(here(await gate(repo, sha))).toMatch(/copie jetable/);
   });
 
   it('L389 R4 — verify.inPlace: true : arbre non propre → refus, code 2, rien n\'est joué', async () => {
     const mark = join(tempDir(), 'ran');
-    const { repo, sha } = project(`orchestrate:\n  test: touch ${mark}\nverify:\n  inPlace: true\n`, true);
+    const { repo, sha } = project(`porte:\n  test: touch ${mark}\nverify:\n  inPlace: true\n`, true);
     writeFileSync(join(repo, 'valeur.txt'), 'modifié\n');
     const r = await gate(repo, sha);
     expect(r.code).toBe(2);
@@ -547,7 +547,7 @@ describe('verifyGate : où la porte tourne (L389)', () => {
   });
 
   it('L389 R4 — verify.inPlace: true : arbre propre au sha → joué en place', async () => {
-    const { repo, sha } = project('orchestrate:\n  test: "true"\nverify:\n  inPlace: true\n', true);
+    const { repo, sha } = project('porte:\n  test: "true"\nverify:\n  inPlace: true\n', true);
     expect(here(await gate(repo, sha))).toMatch(/arbre principal/);
   });
 
@@ -557,7 +557,7 @@ describe('verifyGate : où la porte tourne (L389)', () => {
   });
 
   it('L392 R1 — sans worktreeDeps, seuls node_modules et .venv sont copiés : les autres dossiers ignorés (données, .env) ne sont ni copiés ni reliés (L455)', async () => {
-    const { repo } = project('orchestrate:\n  test: test ! -L .venv && test -f .venv/pyvenv.cfg && test ! -e donnees && test ! -e .env && test ! -L node_modules\n', true);
+    const { repo } = project('porte:\n  test: test ! -L .venv && test -f .venv/pyvenv.cfg && test ! -e donnees && test ! -e .env && test ! -L node_modules\n', true);
     writeFileSync(join(repo, '.gitignore'), 'node_modules/\n.venv/\ndonnees/\n.env\n');
     git(repo, 'add', '.gitignore');
     git(repo, 'commit', '-q', '-m', 'ignore donnees');
@@ -593,7 +593,7 @@ describe('verifyGate : où la porte tourne (L389)', () => {
   });
 
   it('L392 R3 — node_modules lui-même un lien : son contenu est copié (un vrai dossier), la sortie ne dit « copié » que si c\'est vrai', async () => {
-    const { repo, sha } = project('orchestrate:\n  test: test ! -L node_modules && test -f node_modules/dep/index.js\n');
+    const { repo, sha } = project('porte:\n  test: test ! -L node_modules && test -f node_modules/dep/index.js\n');
     const ailleurs = tempDir();
     mkdirSync(join(ailleurs, 'dep'));
     writeFileSync(join(ailleurs, 'dep', 'index.js'), 'x');
@@ -607,7 +607,7 @@ describe('verifyGate : où la porte tourne (L389)', () => {
   });
 
   it('L392 R4 — un lien relatif sortant du dépôt depuis un node_modules de sous-dossier (front/node_modules/x -> ../../../voisin) pointe le voisin vivant dans la copie', async () => {
-    const { repo, sha } = project('orchestrate:\n  test: grep -q voisin front/node_modules/x/i.js\n');
+    const { repo, sha } = project('porte:\n  test: grep -q voisin front/node_modules/x/i.js\n');
     writeFileSync(join(repo, '.gitignore'), 'node_modules/\n.venv/\n');
     mkdirSync(join(repo, 'front'));
     writeFileSync(join(repo, 'front', 'package.json'), '{}');
@@ -634,7 +634,7 @@ describe('verifyGate : où la porte tourne (L389)', () => {
   });
 
   it('L392 R5 — la ligne « où la porte a tourné » est la première, avant l\'avis des dépendances déclarées absentes', async () => {
-    const { repo, sha } = project('orchestrate:\n  worktreeDeps: [node_modules, vendor]\n  test: "true"\n');
+    const { repo, sha } = project('porte:\n  worktreeDeps: [node_modules, vendor]\n  test: "true"\n');
     const r = await gate(repo, sha);
     const lines = r.text.split('\n');
     expect(lines[0]).toMatch(/copie jetable/);
@@ -643,7 +643,7 @@ describe('verifyGate : où la porte tourne (L389)', () => {
   });
 
   it('L392 — worktreeDeps: [node_modules] alors que node_modules est un lien mort : rien n\'est copié, l\'avis « déclarées absentes » le dit', async () => {
-    const { repo, sha } = project('orchestrate:\n  worktreeDeps: [node_modules]\n  test: "true"\n');
+    const { repo, sha } = project('porte:\n  worktreeDeps: [node_modules]\n  test: "true"\n');
     execFileSync('rm', ['-rf', join(repo, 'node_modules')]);
     symlinkSync(join(repo, 'nulle-part'), join(repo, 'node_modules'));
     const r = await gate(repo, sha);
@@ -652,14 +652,14 @@ describe('verifyGate : où la porte tourne (L389)', () => {
   });
 
   it('L389 R6 — l\'arbre principal bouge pendant la porte en place (HEAD avancé par une intégration) : le verdict est dit non probant, code 2', async () => {
-    const { repo, sha } = project('orchestrate:\n  test: git commit -q --allow-empty -m integre\n', true);
+    const { repo, sha } = project('porte:\n  test: git commit -q --allow-empty -m integre\n', true);
     const r = await gate(repo, sha);
     expect(r.code).toBe(2);
     expect(r.text).toMatch(/non probant/);
   });
 
   it('L393 R1 — HEAD avancé pendant la porte : la sortie dit que le verdict n\'est pas celui du sha et nomme le nouveau HEAD', async () => {
-    const { repo, sha } = project('orchestrate:\n  test: git commit -q --allow-empty -m plan\n', true);
+    const { repo, sha } = project('porte:\n  test: git commit -q --allow-empty -m plan\n', true);
     const r = await gate(repo, sha);
     const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim();
     expect(r.code).toBe(2);
@@ -670,7 +670,7 @@ describe('verifyGate : où la porte tourne (L389)', () => {
   });
 
   it('L393 R2 — git status devenu sale pendant la porte (fichier non suivi écrit par une commande), HEAD inchangé : non probant, code 2, le dit', async () => {
-    const { repo, sha } = project('orchestrate:\n  test: echo x > ecrit-par-la-porte.txt\n', true);
+    const { repo, sha } = project('porte:\n  test: echo x > ecrit-par-la-porte.txt\n', true);
     const r = await gate(repo, sha);
     expect(r.code).toBe(2);
     expect(r.text).toMatch(/verdict non probant/);
@@ -679,7 +679,7 @@ describe('verifyGate : où la porte tourne (L389)', () => {
   });
 
   it('L393 R3 — un rouge dont l\'arbre a bougé est aussi non probant (code 2, pas 1) : on ne présente pas un rouge d\'un mélange de commits comme celui du sha', async () => {
-    const { repo, sha } = project('orchestrate:\n  test: git commit -q --allow-empty -m plan; exit 1\n', true);
+    const { repo, sha } = project('porte:\n  test: git commit -q --allow-empty -m plan; exit 1\n', true);
     const r = await gate(repo, sha);
     expect(r.code).toBe(2);
     expect(r.text).toMatch(/verdict non probant/);
@@ -687,14 +687,14 @@ describe('verifyGate : où la porte tourne (L389)', () => {
   });
 
   it('L389 R6 — l\'arbre principal ne bouge pas pendant la porte en place : le verdict reste probant', async () => {
-    const { repo, sha } = project('orchestrate:\n  test: "true"\n', true);
+    const { repo, sha } = project('porte:\n  test: "true"\n', true);
     const r = await gate(repo, sha);
     expect(r.code).toBe(0);
     expect(r.text).not.toMatch(/non probant/);
   });
 
   it('L389 R5 — la copie ne touche pas aux dépendances de l\'arbre principal', async () => {
-    const { repo, sha } = project('orchestrate:\n  test: rm -rf node_modules/dep\n');
+    const { repo, sha } = project('porte:\n  test: rm -rf node_modules/dep\n');
     await gate(repo, sha);
     expect(existsSync(join(repo, 'node_modules', 'dep', 'index.js'))).toBe(true);
   });

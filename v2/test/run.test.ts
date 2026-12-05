@@ -93,9 +93,9 @@ describe('cadence run', () => {
     expect(appels[0].env.NODEVICE_SELECT).toBe('1'); // L1021 : la capture Playwright n'attend pas l'affichage
   });
 
-  it('orchestrate.prodAccess: true : kubectl et helm permis, KUBECONFIG gardé (banc du projet)', () => {
+  it('porte.prodAccess: true : kubectl et helm permis, KUBECONFIG gardé (banc du projet)', () => {
     const repo = depot(), appels: { args: string[]; env: NodeJS.ProcessEnv }[] = [];
-    writeFileSync(join(repo, 'cadence.yaml'), 'orchestrate:\n  test: test -f fait.txt\n  prodAccess: true\n');
+    writeFileSync(join(repo, 'cadence.yaml'), 'porte:\n  test: test -f fait.txt\n  prodAccess: true\n');
     git(repo, 'add', '.'); git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'prodAccess');
     const e = executerRun({ repo, demande: 'x', exec: fauxClaude([commite('fait.txt')], appels), out: () => {} });
     expect(e.acces_cluster).toBe(true);

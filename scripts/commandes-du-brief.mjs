@@ -1,7 +1,7 @@
 // Issue #68 : le brief de cadence run (v2/src/run/run.ts) nomme les commandes de vérification du projet quand le travail touche des fiches d'écran.
 // Une session chargée d'amener des fiches à « fiche valide », à qui le brief ne dit rien de `cadence spec check` (et interdit `cadence`), reconstruit
 // les règles depuis git et se croit à 0 écart alors qu'il en reste. Cause : découverte. Le brief nomme donc la commande, et la session
-// peut la lancer (interdiction de `cadence` levée pour `cadence spec check|qa` seules). Générique : tout est lu dans la clé `orchestrate` de cadence.yaml
+// peut la lancer (interdiction de `cadence` levée pour `cadence spec check|qa` seules). Générique : tout est lu dans la clé `porte` de cadence.yaml
 // (spec.dir, build, test, accept), rien n'est propre à un projet. Le run ne juge rien contre une fiche : il dit à la session quelle commande le fait.
 // Les motifs de --disallowedTools ne savent pas dire « cadence spec sauf check|qa » (un deny `cadence spec:*` l'emporterait sur tout) ;
 // le hook PreToolUse v2/hooks/seul-spec-check.mjs (posé par avecRefusCadence) refuse donc tout appel de cadence ou de raf autre que `cadence spec check|qa`.
@@ -18,7 +18,7 @@ import { lotDuPlan } from './nouveautes-du-run.mjs';
 
 /** Les outils de bin/cadence.js hors `spec` (ses verbes autres que check|qa sont refusés par le hook) ; une session de run n'en lance aucun, sauf ceux
  * d'OUTILS_PERMIS dans les limites du hook. */
-export const OUTILS_CADENCE = ['run', 'sondes', 'analyse', 'ecriture', 'vitesse', 'raf', 'news', 'session', 'deliver', 'verify', 'eval', 'skills', 'orchestrate', 'lead', 'suivant', 'corrections', 'perf',
+export const OUTILS_CADENCE = ['run', 'sondes', 'analyse', 'ecriture', 'vitesse', 'raf', 'news', 'session', 'deliver', 'verify', 'eval', 'skills', 'lead', 'suivant', 'corrections', 'perf',
   'cost', 'inspect', 'ref', 'config', 'release', 'local', 'claude-hook', 'migrate', 'relecture'];
 const SPEC_DU_LEAD = ['green', 'reseal'];
 /** Les outils de cadence qu'une session de run peut lancer, options bornées par le hook (cadence-permise.mjs). */
@@ -50,18 +50,18 @@ export function lotAFiches(repo, lot) {
 
 /**
  * Le paragraphe du brief (`texte`, vide quand ni la demande, ni le dépôt, ni le lot du plan n'ont de fiches) et s'il nomme `cadence spec check` (`nommeSpec`).
- * `{ cle, valeur }` : la clé de la porte du cadence.yaml du worktree du run, déjà lue (clePorte : `porte:` ou son ancien nom `orchestrate:`) ; `lot` : le lot
+ * `{ valeur }` : la clé `porte:` du cadence.yaml du worktree du run, déjà lue (clePorte) ; `lot` : le lot
  * du plan du run, s'il en a un. Suivi du paragraphe sur
  * `cadence analyse` (consigneAnalyse) ; `analyse` : le brief la nomme ; `pieces` : celles du run, docs/analyse.md ajoutée quand la demande ou le lot la cite.
  */
-export function commandesNommees(repo, { cle = 'porte', valeur } = {}, demande, lot, pieces = []) {
+export function commandesNommees(repo, { valeur } = {}, demande, lot, pieces = []) {
   const a = consigneAnalyse(repo, demande, lot, analyseDeclaree(repo));
   const analyse = { analyse: a.nomme, pieces: a.piece && !pieces.includes(a.piece) ? [...pieces, a.piece] : pieces };
-  const spec = verificationsSpec(repo, valeur, demande, lot, cle);
+  const spec = verificationsSpec(repo, valeur, demande, lot);
   return { texte: `${spec.texte}${a.texte}`, nommeSpec: spec.nommeSpec, ...analyse };
 }
-function verificationsSpec(repo, orchestrate, demande, lot, cle) {
-  const o = orchestrate ?? {}, dir = dossierSpecs(o), n = fichesPresentes(repo, dir);
+function verificationsSpec(repo, porte, demande, lot) {
+  const o = porte ?? {}, dir = dossierSpecs(o), n = fichesPresentes(repo, dir);
   if (!n && !demandeToucheFiches(demande) && !lotAFiches(repo, lot)) return { texte: '', nommeSpec: false };
   const lignes = [
     `- Fiches d'écran (\`${dir}/<écran>/fiche.yaml\`, ${n ? `${n} dans le dépôt` : 'aucune encore'}) : \`cadence spec check <fiche.yaml>\`, une fiche par appel ; `
@@ -69,9 +69,9 @@ function verificationsSpec(repo, orchestrate, demande, lot, cle) {
     + `Toutes : \`for f in ${dir}/*/fiche.yaml; do cadence spec check "$f"; done\`. C'est la seule commande \`cadence\` permise dans cette session.`,
   ];
   const etapes = lireEtapes(o);
-  for (const e of etapes.etapes ?? []) lignes.push(`- ${e.nom === 'build' ? `Build (${cle}.build)` : `Tests (${cle}.test)`} : ${code(e.commandes)}.`);
+  for (const e of etapes.etapes ?? []) lignes.push(`- ${e.nom === 'build' ? 'Build (porte.build)' : 'Tests (porte.test)'} : ${code(e.commandes)}.`);
   const accept = (typeof o.accept === 'string' ? [o.accept] : Array.isArray(o.accept) ? o.accept : []).filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim());
-  if (accept.length) lignes.push(`- Tests d'acceptation (${cle}.accept) : ${code(accept)} ; ils ne lancent que les tests listés par \`CADENCE_ACCEPTATION\` `
+  if (accept.length) lignes.push(`- Tests d'acceptation (porte.accept) : ${code(accept)} ; ils ne lancent que les tests listés par \`CADENCE_ACCEPTATION\` `
     + `(chemin de \`${dir}/<écran>/acceptation-<lot>.json\`, aussi substitué à \`{acceptation}\`).`);
   const tete = 'Vérifications du projet (lues dans cadence.yaml) : lance-les toi-même et fie-toi à leur sortie, jamais à une relecture des règles '
     + '(code, historique git) ; ne dis pas qu\'une fiche est valide tant que `cadence spec check` ne l\'a pas dit.';

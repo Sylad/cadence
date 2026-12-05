@@ -42,7 +42,7 @@ function project(): { dir: string; env: NodeJS.ProcessEnv } {
   const dir = gitRepo(tempDir());
   raf(dir, 'init', '--no-hook');
   raf(dir, 'add', 'Lot du lead', '--visible');
-  writeFileSync(join(dir, 'cadence.yaml'), 'orchestrate:\n  test: "true"\n');
+  writeFileSync(join(dir, 'cadence.yaml'), 'porte:\n  test: "true"\n');
   mkdirSync(join(dir, '.cadence/demandes'), { recursive: true });
   writeFileSync(join(dir, '.cadence/demandes/D-1.json'), `${JSON.stringify({ id: 'D-1', texte: 'Le texte de Sylvain', date: '2026-11-10', etat: 'ouverte', preuve: '' }, null, 1)}\n`);
   raf(dir, 'hook', 'install');
@@ -156,13 +156,13 @@ describe('L722 (3) : au démarrage d un run ou d une porte, les fichiers non com
       return { code, text: lines.join('\n') };
     };
     const named = /l'arbre principal a des modifications non commitées ou des fichiers non suivis \(hors plan en attente\) : (cadence\.yaml, )?dossier-2\.0\.4\.md/;
-    const refused = await gate('orchestrate:\n  test: "true"\nverify:\n  inPlace: true\n');
+    const refused = await gate('porte:\n  test: "true"\nverify:\n  inPlace: true\n');
     expect(refused.code).toBe(2);
     expect(refused.text).toMatch(named);
-    const copy = await gate('orchestrate:\n  test: "true"\n');
+    const copy = await gate('porte:\n  test: "true"\n');
     expect(copy.text.split('\n')[0]).toMatch(/porte jouée dans une copie jetable/);
     expect(copy.text.split('\n')[0]).toMatch(named);
-    const forced = await gate('orchestrate:\n  test: "true"\nverify:\n  inPlace: false\n');
+    const forced = await gate('porte:\n  test: "true"\nverify:\n  inPlace: false\n');
     expect(forced.text).toMatch(new RegExp(`l'arbre principal a aussi des modifications non commitées \\(hors plan en attente\\) : cadence\\.yaml, dossier-2\\.0\\.4\\.md — la copie joue ${sha.slice(0, 7)} sans elles`));
   });
 

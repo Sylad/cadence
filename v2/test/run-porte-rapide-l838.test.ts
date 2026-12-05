@@ -13,7 +13,7 @@ const ID = ['-c', 'user.email=t@t', '-c', 'user.name=t'];
 function depotRapide(liee = 'echo liee {files} >> TRACE'): { repo: string; trace: string } {
   const repo = depot(), trace = join(repo, '..', 'trace.txt');
   writeFileSync(join(repo, 'a.txt'), 'a');
-  writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n  test: "echo complete >> ${trace}"\nrun:\n  fastGate:\n    command: "${liee.replace('TRACE', trace)}"\n`);
+  writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test: "echo complete >> ${trace}"\nrun:\n  fastGate:\n    command: "${liee.replace('TRACE', trace)}"\n`);
   git(repo, 'add', '-A'); git(repo, ...ID, 'commit', '-qm', 'porte rapide');
   return { repo, trace };
 }
@@ -67,7 +67,7 @@ describe('cadence run : porte rapide déclarée (run.fastGate, L838)', () => {
     writeFileSync(join(repo, 'lanceur.sh'), `if [ $# -eq 0 ]; then echo complete >> ${trace}; exit 0; fi
 if [ "$1" = --lie ]; then echo ' FAIL  a.test.ts > s > charge'; exit 1; fi
 echo " ✓ $1 (2 tests)"; echo ' Tests  2 passed (2)'; exit 0\n`);
-    writeFileSync(join(repo, 'cadence.yaml'), 'orchestrate:\n  test: bash lanceur.sh\n  testReplay: bash lanceur.sh {files}\nrun:\n  fastGate:\n    command: bash lanceur.sh --lie {files}\n');
+    writeFileSync(join(repo, 'cadence.yaml'), 'porte:\n  test: bash lanceur.sh\n  testReplay: bash lanceur.sh {files}\nrun:\n  fastGate:\n    command: bash lanceur.sh --lie {files}\n');
     git(repo, 'add', '-A'); git(repo, ...ID, 'commit', '-qm', 'porte rapide');
     const e = executerRun({ repo, demande: 'Fais-le', lot: 'L9', exec: fauxClaude([commite('fait.txt')], appels as never), out });
     expect(e.etat).toBe('integre');
@@ -93,7 +93,7 @@ echo " ✓ $1 (2 tests)"; echo ' Tests  2 passed (2)'; exit 0\n`);
 
   it('run.fastGate mal formé : sans-porte, rien n\'est joué', () => {
     const repo = depot(), { out } = io();
-    writeFileSync(join(repo, 'cadence.yaml'), 'orchestrate:\n  test: npm test\nrun:\n  fastGate: true\n');
+    writeFileSync(join(repo, 'cadence.yaml'), 'porte:\n  test: npm test\nrun:\n  fastGate: true\n');
     git(repo, 'add', '-A'); git(repo, ...ID, 'commit', '-qm', 'porte');
     const e = executerRun({ repo, demande: 'Fais-le', lot: 'L9', exec: fauxClaude([commite('fait.txt')]), out });
     expect(e.etat).toBe('sans-porte');

@@ -21,7 +21,7 @@ async function cli(dir: string, stdin: string, env: Record<string, string>, ...a
 /** Dépôt dont la porte (`orchestrate.test`) est la commande donnée ; `inPlace: false` pour ne pas toucher l'arbre principal. */
 function project(testCmd: string | null) {
   const repo = gitRepo();
-  writeFileSync(join(repo, 'cadence.yaml'), `${testCmd ? `orchestrate:\n  test: "${testCmd}"\n` : ''}verify:\n  inPlace: false\n`);
+  writeFileSync(join(repo, 'cadence.yaml'), `${testCmd ? `porte:\n  test: "${testCmd}"\n` : ''}verify:\n  inPlace: false\n`);
   writeFileSync(join(repo, 'a.txt'), '1\n');
   git(repo, 'add', '.');
   git(repo, 'commit', '-q', '-m', 'init');
@@ -46,7 +46,7 @@ describe('verify --gate enregistre son verdict par sha (L426)', () => {
     const { repo, head } = project('false');
     expect((await cli(repo, '', {}, 'verify', '--gate', '--sha', head)).code).toBe(1);
     expect(verdicts(repo)[head]!.code).toBe(1);
-    writeFileSync(join(repo, 'cadence.yaml'), 'orchestrate:\n  test: "true"\nverify:\n  inPlace: false\n');
+    writeFileSync(join(repo, 'cadence.yaml'), 'porte:\n  test: "true"\nverify:\n  inPlace: false\n');
     // le sha reste le même : la config n'est pas versionnée ici, seul le verdict le plus récent compte
     expect((await cli(repo, '', {}, 'verify', '--gate', '--sha', head)).code).toBe(0);
     expect(verdicts(repo)[head]!.code).toBe(0);
@@ -212,7 +212,7 @@ describe('un commit qui ne touche que le plan reprend le verdict de son parent (
 
   it('R7 — le plan est celui que cadence.yaml désigne (plan: path), pas toujours .cadence/raf.yaml', async () => {
     const { repo, first, head } = project('true');
-    writeFileSync(join(repo, 'cadence.yaml'), 'plan:\n  path: docs/mon-plan.yaml\norchestrate:\n  test: "true"\nverify:\n  inPlace: false\n');
+    writeFileSync(join(repo, 'cadence.yaml'), 'plan:\n  path: docs/mon-plan.yaml\nporte:\n  test: "true"\nverify:\n  inPlace: false\n');
     await cli(repo, '', {}, 'verify', '--gate', '--sha', head);
     const top = commitFiles(repo, { 'docs/mon-plan.yaml': 'a\n' }, 'plan');
     expect((await cli(repo, push(top, first), {}, 'hook', 'pre-push')).code).toBe(0);
@@ -234,7 +234,7 @@ describe('un commit qui ne touche que le plan reprend le verdict de son parent (
 
   it('R9 — un commit racine qui ne contient que le plan n\'a pas de parent : aucun verdict à reprendre, refus', async () => {
     const repo = gitRepo();
-    writeFileSync(join(repo, 'cadence.yaml'), 'orchestrate:\n  test: "true"\n');
+    writeFileSync(join(repo, 'cadence.yaml'), 'porte:\n  test: "true"\n');
     mkdirSync(join(repo, '.cadence'));
     writeFileSync(join(repo, PLAN), 'a\n');
     git(repo, 'add', PLAN);

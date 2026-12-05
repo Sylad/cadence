@@ -49,7 +49,7 @@ describe('stabilite.md — le statut de chaque surface que le code lit (L605)', 
     const bin = read('bin/cadence.js');
     const list = /\[((?:'[a-z-]+',? ?)+)\]\.includes\(tool\)/.exec(bin)![1]!;
     const tools = ['raf', ...[...list.matchAll(/'([a-z-]+)'/g)].map((m) => m[1]!)];
-    expect(tools.length).toBe(22); // 20 depuis `suivant` (L931), 21 depuis `cadence migrate` (L855), 22 depuis `cadence relecture` (L1059)
+    expect(tools.length).toBe(21); // 20 depuis `suivant` (L931), 21 depuis `cadence migrate` (L855), 22 depuis `cadence relecture` (L1059), 21 depuis le retrait de `cadence orchestrate` (L1040)
     // `raf` est l'outil de base : ses sous-commandes sont le sujet de R2.
     for (const t of tools.filter((x) => x !== 'raf')) expect(status(t, 'command'), t).toHaveLength(1);
   });
@@ -69,8 +69,8 @@ describe('stabilite.md — le statut de chaque surface que le code lit (L605)', 
     for (const k of keys) expect(status(k, 'key'), k).toHaveLength(1);
   });
 
-  it('R5 — les surfaces qui peuvent encore bouger sont dites expérimentales, les autres garanties, la raison à côté', () => {
-    for (const n of ['quickwins', 'uses', 'plan', 'docs-ok', 'ref', 'perf', 'local', 'release', 'config']) {
+  it('R5 — les surfaces qui peuvent encore bouger sont dites expérimentales, les autres garanties, la raison à côté (quickwins retiré en 3.1.0, L1040)', () => {
+    for (const n of ['uses', 'plan', 'docs-ok', 'ref', 'perf', 'local', 'release', 'config']) {
       expect(status(n, 'command'), n).toEqual(['experimental']);
     }
     for (const n of ['references', 'perf']) expect(status(n, 'key'), n).toEqual(['experimental']);

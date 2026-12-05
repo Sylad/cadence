@@ -23,7 +23,7 @@ function ecrirePlan(repo: string, texte: string): void {
 }
 function depotAvecDerives(cle = `  generated: [${COPIE}, public/nouveautes-data]\n  regenerate: "${REGEN}"\n`): string {
   const repo = depot();
-  writeFileSync(join(repo, 'cadence.yaml'), `orchestrate:\n  test: test -f fait.txt\nplan:\n${cle}`);
+  writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test: test -f fait.txt\nplan:\n${cle}`);
   ecrirePlan(repo, plan('todo', 'todo'));
   git(repo, 'add', '-A'); git(repo, ...ID, 'commit', '-qm', 'plan');
   return repo;

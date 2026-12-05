@@ -38,21 +38,21 @@ describe('L354 R2 — la clé orchestrate.testReplay', () => {
     return readPorteConfig(f);
   };
   it('R2 — lue telle quelle quand elle contient {files}', () => {
-    expect(read('orchestrate:\n  testReplay: "npx vitest run --maxWorkers=$CADENCE_TEST_WORKERS --minWorkers=1 {files}"\n').testReplay).toBe('npx vitest run --maxWorkers=$CADENCE_TEST_WORKERS --minWorkers=1 {files}');
+    expect(read('porte:\n  testReplay: "npx vitest run --maxWorkers=$CADENCE_TEST_WORKERS --minWorkers=1 {files}"\n').testReplay).toBe('npx vitest run --maxWorkers=$CADENCE_TEST_WORKERS --minWorkers=1 {files}');
   });
   it('R2 — absente par défaut', () => {
-    expect(read('orchestrate:\n  test: npm test\n').testReplay).toBeUndefined();
+    expect(read('porte:\n  test: npm test\n').testReplay).toBeUndefined();
   });
   it('R2 — refusée sans {files} (une commande qui rejouerait la suite entière) ou vide', () => {
-    expect(() => read('orchestrate:\n  testReplay: npx vitest run\n')).toThrow(/testReplay.*\{files\}/);
-    expect(() => read('orchestrate:\n  testReplay: " "\n')).toThrow(/testReplay/);
+    expect(() => read('porte:\n  testReplay: npx vitest run\n')).toThrow(/testReplay.*\{files\}/);
+    expect(() => read('porte:\n  testReplay: " "\n')).toThrow(/testReplay/);
   });
   it('R2 — refusée quand orchestrate.test est une porte composée (&&, ||, sous-shell) : le rejeu seul ne vaut que pour un lanceur unique', () => {
     for (const test of ['cd front && npx vitest run && cd ../back && npx vitest run', 'npm run front || npm run back', '(cd front; npx vitest run)', 'npx vitest run $(echo a)']) {
-      expect(() => read(`orchestrate:\n  test: ${JSON.stringify(test)}\n  testReplay: "npx vitest run {files}"\n`)).toThrow(/testReplay.*porte composée/);
+      expect(() => read(`porte:\n  test: ${JSON.stringify(test)}\n  testReplay: "npx vitest run {files}"\n`)).toThrow(/testReplay.*porte composée/);
     }
-    expect(read('orchestrate:\n  test: "npx vitest run"\n  testReplay: "npx vitest run {files}"\n').testReplay).toBe('npx vitest run {files}');
-    expect(read('orchestrate:\n  test: "cd front && npx vitest run"\n').test).toBe('cd front && npx vitest run'); // sans testReplay, une porte composée reste permise
+    expect(read('porte:\n  test: "npx vitest run"\n  testReplay: "npx vitest run {files}"\n').testReplay).toBe('npx vitest run {files}');
+    expect(read('porte:\n  test: "cd front && npx vitest run"\n').test).toBe('cd front && npx vitest run'); // sans testReplay, une porte composée reste permise
   });
 });
 

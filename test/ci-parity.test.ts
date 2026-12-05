@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 const WF = (steps: string, extra = '') => `name: ci\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n${extra}    steps:\n${steps}`;
-const GATE = 'orchestrate:\n  precheck: false\n  test: npx vitest run\n  build: npx tsc --noEmit\n';
+const GATE = 'porte:\n  precheck: false\n  test: npx vitest run\n  build: npx tsc --noEmit\n';
 
 /** Un dépôt git avec plan, cadence.yaml, et les fichiers donnés (workflows sous `.github/workflows/`). */
 function project(files: Record<string, string>, config = GATE): string {
@@ -83,7 +83,7 @@ describe('parité porte ↔ CI (L499)', () => {
   it('R8 — working-directory : npm test de backend/ se lit dans backend/package.json, et la porte en parties qui le joue le couvre', () => {
     const files = { 'backend/package.json': '{"scripts":{"test":"jest"}}', '.github/workflows/ci.yml': WF('      - run: npm test\n        working-directory: backend\n') };
     expect(commands(project(files))).toEqual(['jest']);
-    const parts = 'orchestrate:\n  test:\n    - { dir: backend, run: npx jest }\n';
+    const parts = 'porte:\n  test:\n    - { dir: backend, run: npx jest }\n';
     expect(commands(project(files, parts))).toEqual([]);
   });
 
@@ -104,8 +104,8 @@ describe('parité porte ↔ CI (L499)', () => {
 
   it('R11 — sans orchestrate.test ni build (ou cadence.yaml illisible) : aucune porte à comparer, l\'écart n\'est pas dit ici', () => {
     const wf = { '.github/workflows/ci.yml': WF('      - run: pytest\n') };
-    expect(commands(project(wf, 'orchestrate:\n  precheck: false\n'))).toEqual([]);
-    expect(commands(project(wf, 'orchestrate: [\n'))).toEqual([]);
+    expect(commands(project(wf, 'porte:\n  precheck: false\n'))).toEqual([]);
+    expect(commands(project(wf, 'porte: [\n'))).toEqual([]);
   });
 
   it('R12 — la phrase nomme la commande, le workflow, et dit que le vert de la porte ne la couvre pas', () => {
@@ -119,7 +119,7 @@ describe('parité porte ↔ CI (L499)', () => {
   const E2E = { '.github/workflows/ci.yml': WF('      - run: npx playwright test\n') };
 
   it('R13 — verify --gate : la ligne est écrite avant les étapes, la porte est jouée quand même', async () => {
-    const repo = project(E2E, 'orchestrate:\n  test: "true"\nverify:\n  inPlace: false\n');
+    const repo = project(E2E, 'porte:\n  test: "true"\nverify:\n  inPlace: false\n');
     const cfg = join(repo, 'cadence.yaml');
     const lines: string[] = [];
     const code = await verifyGate({ repo, sha: git(repo, 'rev-parse', 'HEAD'), config: readPorteConfig(cfg), verify: readVerifyConfig(cfg), out: (l) => lines.push(l) });

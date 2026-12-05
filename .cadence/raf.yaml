@@ -6355,6 +6355,9 @@ lots:
     estimate: 1
     created: 2026-12-04
     started: 2026-12-05
+    tasks:
+      - { id: t1, title: "deliver --dry-run --sha <s> annonce la bascule vers la tête poussée, ou le refus code 2, comme la vraie livraison (test) — revue r1 de L1071 (tmp/lead/cad-L1071-r1-claude.md)", status: todo }
+    review: { date: 2026-12-05, verdict: "r1 conforme après 1 correctif : --dry-run ne tente jamais la bascule (deliver-tete.ts:101) ; mineurs : gh interrogé par branche avant la plus proche (:90), erreur gh et plusieurs têtes sans test. tmp/lead/cad-L1071-r1-claude.md", commit: 8bb3554f6af798b2113a06ad37250d069e07f98b }
   - id: L1072
     title: "cadence deliver : une vérification d'image qui voit encore l'ancienne (« finance-backend sur sha-284aa6e, attendu sha-4f2e6e2 ») ne doit pas finir en « livré et vérifié » — attendre la fin du rollout (pods de l'ancien ReplicaSet terminés, borné) puis rejouer, sinon échec (vécu 04-12 19 h 16 finance-tracker L207 : ligne de désaccord imprimée, livraison déclarée vérifiée ; le pod ancien était en arrêt). Mesure : 0 « livré et vérifié » dont la sortie contient un désaccord d'image"
     status: todo

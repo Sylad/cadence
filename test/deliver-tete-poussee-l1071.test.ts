@@ -148,4 +148,95 @@ describe('L1071 — deliver --sha sans run CI sous une tête poussée qui en a',
     expect(h.ghCalls).toEqual([]);
     expect(h.envs[0].CADENCE_SHA).toBe(sha);
   });
+
+  it('--dry-run --sha, que du plan entre les deux : la simulation annonce la tête, comme la vraie livraison, sans rien lancer', async () => {
+    for (const config of [GITHUB, SCRIPT]) {
+      const { dir, sha, head } = await maritime();
+      const before = lastDelivery(stateDir(dir));
+      const h = harness([head]);
+      const { c, out, err } = ctx(dir, config, { sha, dryRun: true });
+      expect(await deliver(c, h.deps)).toBe(0);
+      const text = out.join('\n');
+      expect(text).toContain(`${sha.slice(0, 7)} demandé n'a aucun run CI : livraison de ${head.slice(0, 7)} à sa place`);
+      expect(text).toContain(`Livraison de ${head.slice(0, 7)} (main) — simulation`);
+      expect(text).toContain(`CADENCE_SHA=${head}`);
+      expect(h.execs).toEqual([]);
+      expect(lastDelivery(stateDir(dir))).toBe(before);
+      expect(err).toEqual([]);
+    }
+  });
+
+  it('--dry-run --sha, un commit de code au-dessus : la simulation refuse en code 2 et nomme ce commit, comme la vraie livraison', async () => {
+    const dir = await livre();
+    sourceCommit(dir, 'feat: L12 écran');
+    const sha = headSha(dir)!;
+    sourceCommit(dir, 'fix: L13 autre écran');
+    const code = headSha(dir)!;
+    planCommit(dir, 'L13 terminé');
+    const head = headSha(dir)!;
+    const errs: string[] = [];
+    for (const dryRun of [true, false]) {
+      const h = harness([head]);
+      const { c, out, err } = ctx(dir, GITHUB, { sha, dryRun });
+      expect(await deliver(c, h.deps)).toBe(2);
+      expect(err.join('\n')).toContain(`le commit ${code.slice(0, 7)} « fix: L13 autre écran »`);
+      expect(out.join('\n')).not.toContain('simulation');
+      expect(h.execs).toEqual([]);
+      errs.push(err.join('\n'));
+    }
+    expect(errs[0]).toBe(errs[1]);
+  });
+
+  it('gh en erreur : rien ne bascule, le sha demandé est livré (script) ou simulé (ci: github) comme avant', async () => {
+    const boom = () => {
+      throw new Error('gh: HTTP 502');
+    };
+    const { dir, sha } = await maritime();
+    const h = harness([], { gh: boom });
+    const { c, out } = ctx(dir, SCRIPT, { sha });
+    expect(await deliver(c, h.deps)).toBe(0);
+    expect(out.join('\n')).not.toContain('à sa place');
+    expect(h.envs[0].CADENCE_SHA).toBe(sha);
+    expect(lastDelivery(stateDir(dir))).toBe(sha);
+
+    const g = harness([], { gh: boom });
+    const dry = ctx(dir, GITHUB, { sha, dryRun: true });
+    expect(await deliver(dry.c, g.deps)).toBe(0);
+    expect(dry.out.join('\n')).toContain(`Livraison de ${sha.slice(0, 7)} (sha choisi`);
+    expect(dry.out.join('\n')).not.toContain('à sa place');
+  });
+
+  it('plusieurs têtes distantes : la plus proche que seul le plan sépare et qui a ses runs est livrée ; gh n\'est pas interrogé plus loin', async () => {
+    const { dir, sha, head } = await maritime(); // origin/main : 2 commits de plan au-dessus du sha
+    // origin/code : 1 commit de code au-dessus du sha (plus proche, avec runs) : écartée sans interroger gh.
+    git(dir, 'checkout', '-q', '-b', 'code', sha);
+    writeFileSync(join(dir, 'src.txt'), 'autre\n');
+    git(dir, 'add', 'src.txt');
+    commit(dir, 'fix: ailleurs');
+    const code = headSha(dir)!;
+    git(dir, 'push', '-q', 'origin', 'code');
+    git(dir, 'checkout', '-q', 'main');
+    const h = harness([code, head]);
+    const { c, out } = ctx(dir, GITHUB, { sha, dryRun: true });
+    expect(await deliver(c, h.deps)).toBe(0);
+    expect(out.join('\n')).toContain(`livraison de ${head.slice(0, 7)} à sa place, tête poussée origin/main`);
+    expect(h.ghCalls).toEqual([sha, head]);
+
+    // origin/plan-proche : 1 commit de plan au-dessus du sha, avec runs : livrée, origin/main n'est plus interrogée.
+    git(dir, 'push', '-q', 'origin', `${headSha(dir)}~1:refs/heads/plan-proche`);
+    const near = execFileSync('git', ['rev-parse', 'origin/plan-proche'], { cwd: dir, encoding: 'utf8' }).trim();
+    expect(near).not.toBe(head);
+    const g = harness([near, head, code]);
+    const second = ctx(dir, GITHUB, { sha, dryRun: true });
+    expect(await deliver(second.c, g.deps)).toBe(0);
+    expect(second.out.join('\n')).toContain(`livraison de ${near.slice(0, 7)} à sa place, tête poussée origin/plan-proche`);
+    expect(g.ghCalls).toEqual([sha, near]);
+
+    // Aucune tête de plan n'a de run, la tête de code en a : refus qui la nomme.
+    const r = harness([code]);
+    const third = ctx(dir, GITHUB, { sha, dryRun: true });
+    expect(await deliver(third.c, r.deps)).toBe(2);
+    expect(third.err.join('\n')).toContain(`la tête poussée ${code.slice(0, 7)} (origin/code)`);
+    expect(r.ghCalls).toEqual([sha, near, head, code]);
+  });
 });

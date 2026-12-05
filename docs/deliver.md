@@ -154,6 +154,8 @@ cadence deliver              # 0 delivered and verified · 1 a step failed · 2 
   (exit 2), naming that commit, its subject and its files. It applies to `ci: github` and to `deliver.script` (the
   script then gets the tip in `CADENCE_SHA`; with no authenticated `gh` the script gets the sha asked, as before).
   Nothing changes when the sha has runs, when no tip has a run yet (the usual wait decides), or when `gh` fails.
+  With several remote tips, the nearest plan-only tip with runs wins; `gh` is asked tip by tip, nearest first, and stops
+  there. `--dry-run --sha <sha>` takes the same decision (the tip it would deliver, or the same refusal, exit 2), deploys nothing.
 - **Timestamps and step journal** (L516): every step line of the output (`→ script`, `→ CI`, `→ déploiement i/n`,
   `→ vérification i/n`, `✓ livré`) starts with the UTC time `HH:MM:SS`, and `✓ livré` ends with `en N s`, the time
   since the lock was taken. The failure messages, the exit codes, `deliveries.log` (`day sha`, plus an optional block name, [below](#delivered--finished-delivered-plandeliveredstate-and-blocks-l469)) and

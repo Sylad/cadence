@@ -79,25 +79,31 @@ function refusal(root: string, sha: string, tip: Tip, other: Commit): string {
  * Le sha à livrer quand celui demandé n'a aucun run CI. `sha` (rien ne change) dès que le doute existe : le sha est
  * lui-même une tête poussée (la CI le construit), il a des runs, gh est en erreur, ou aucune tête qui le contient n'a de
  * run (la CI de la tête n'est peut-être pas encore apparue : l'attente habituelle tranchera).
+ * gh n'est interrogé qu'au besoin, la tête la plus proche d'abord : d'abord les têtes que seul le plan sépare du sha (la
+ * première qui a ses runs est livrée), puis, faute de mieux, les autres (la première qui a ses runs nomme le refus).
  */
 function pushedHeadFor(root: string, plan: Plan, gh: Gh, sha: string): HeadChoice {
   const tips = remoteTips(root, sha);
   if (tips.length === 0 || tips.some((t) => t.sha === sha)) return { kind: 'sha' };
   const own = runsOf(gh, sha);
   if (own === null || own.length > 0) return { kind: 'sha' };
-  let blocked: string | null = null;
-  for (const tip of tips.filter((t) => (runsOf(gh, t.sha, t.branch) ?? []).length > 0)) {
+  const hasRuns = (tip: Tip) => (runsOf(gh, tip.sha, tip.branch) ?? []).length > 0;
+  const read = tips.map((tip) => {
     const commits = readCommits(root, { range: `${sha}..${tip.sha}` }).reverse(); // du plus ancien au plus récent
-    const other = commits.find((c) => !isPlanSideOnly(c.sha, plan, root));
-    if (commits.length > 0 && !other) return { kind: 'head', head: tip.sha, line: headLine(sha, tip, commits) };
-    if (other) blocked ??= refusal(root, sha, tip, other);
-  }
-  return blocked === null ? { kind: 'sha' } : { kind: 'refuse', message: blocked };
+    return { tip, commits, other: commits.find((c) => !isPlanSideOnly(c.sha, plan, root)) };
+  });
+  const planOnly = read.find((r) => r.commits.length > 0 && !r.other && hasRuns(r.tip));
+  if (planOnly) return { kind: 'head', head: planOnly.tip.sha, line: headLine(sha, planOnly.tip, planOnly.commits) };
+  const blocked = read.find((r) => r.other && hasRuns(r.tip));
+  return blocked ? { kind: 'refuse', message: refusal(root, sha, blocked.tip, blocked.other!) } : { kind: 'sha' };
 }
 
-/** La bascule ne se tente que là où des runs GitHub décident : `ci: github` quand la CI est attendue, ou un script avec gh authentifié. */
+/**
+ * La bascule ne se tente que là où des runs GitHub décident : `ci: github` quand la CI est attendue, ou un script avec gh
+ * authentifié. `--dry-run` la tente aussi (lecture seule : gh et git) : la simulation annonce la décision de la vraie livraison.
+ */
 function wantsHead(ctx: DeliverCtx, deps: Pick<DeliverDeps, 'ghReady'>, sha: string, script: boolean): boolean {
-  if (ctx.dryRun || !ctx.plan) return false;
+  if (!ctx.plan) return false;
   if (script) return deps.ghReady() === null;
   return ctx.config.ci === 'github' && !planOnlySince(ctx, sha);
 }

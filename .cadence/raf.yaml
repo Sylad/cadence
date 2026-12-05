@@ -6097,7 +6097,7 @@ lots:
     finished: 2026-12-04
   - id: L1040
     title: "4.0.0 : retirer ce qui n'est plus utilisé (décision de Sylvain 03-12 : « on retire ce qui n'est plus utilisé, il faut avoir un code propre ») — cadence orchestrate, clé orchestrate:, plan hérité docs/plan/raf.yaml, alias docs-ok/docs_ok/docsOk et express/light/small, ~/.cadence/orchestrate renommé avec repli ; commandes raf peu mentionnées retirées seulement si le relevé de L1032 montre 0 appel réel. Prérequis : relevé des dépôts du compte pro encore en orchestrate:/docs/plan, cadence migrate pour eux, annonce au pro dans la boîte avant publication (docs/etudes/nettoyage-L1029.md §4)"
-    status: todo
+    status: doing
     estimate: 1
     after: [ L1032 ]
     created: 2026-12-03
@@ -6113,6 +6113,7 @@ lots:
       - { date: 2026-12-04, text: "04-12 19 h 30, Sylvain : la liste finale des retraits va dans la boîte du pro à la publication, SANS attendre son retour (« il le verra au démarrage »). Réponse d'usage du pro déjà reçue le 04-12 à 10 h 59 (tmp/lead/reponse-usage-cadence-pro-2026-12-04.md, releve-cadence-pro-2026-12-04.md)." }
       - { date: 2026-12-04, text: "04-12 19 h 35 : plan du lead pour le week-end — samedi matin L1040 en premier créneau, puis UN banc complet (L975) sur la version qui porte L1070 + L1040, puis publication 3.1.0 (refusée ce soir : pas de banc vert sur l'empreinte c4a1beadc2ac) et annonce des retraits dans la boîte du pro sans attendre (Sylvain)." }
       - { date: 2026-12-04, text: "04-12 19 h 38 : L1070 revue r2 non conforme → samedi, L1070/t1 d'abord (main local non poussé : L1069 et L1070 dessous), puis L1040, banc complet, 3.1.0" }
+    started: 2026-12-05
   - id: L1041
     title: "cadence release : le niveau suit le CHANGELOG — refuser patch quand les fragments en attente ont un « Added » (minor attendu) et refuser patch/minor quand ils ont un « Removed » ou une rupture d'une surface garantie de docs/stabilite.md (major attendu) ; --force-niveau <raison> pour passer outre, dit dans la note de version. Vécu 03-12 (Sylvain) : 2.0.0 → 2.0.22 tout en patch malgré 14 sections Added (cadence suivant, sondes, analyse…). Mesure : sur les 10 prochaines publications, 0 niveau en dessous de celui que dicte le CHANGELOG"
     status: todo

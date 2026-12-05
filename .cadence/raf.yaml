@@ -6387,6 +6387,15 @@ lots:
     estimate: 1
     after: [ L1070 ]
     created: 2026-12-05
+  - id: L1077
+    title: "Banc : un chemin voisin de son propre clone (c1.captures-pom.bak) cité dans la branche || jamais jouée d'un cp, fichier inexistant, classé fuite certaine → banc complet arrêté au pré-vol le 05-12 ; un tel chemin inexistant et propre au bras devient à vérifier ; mesure : pré-vol vert sur ce transcript"
+    status: doing
+    estimate: 0.25
+    created: 2026-12-05
+    notes:
+      - { date: 2026-12-05, text: "Vécu 05-12 16 h 07, job 20261205-160656-c85e3b5d10fb-complet : le bras A (c1, aether-b68-court étape 1) a lancé « cp pom.xml /tmp/pc-pom.bak 2>/dev/null || cp pom.xml ../../../c1.captures-pom.bak » ; la 1re branche a réussi, le .bak n existe pas. chercherFuites (v2/src/bench/fuites.ts) l a classé certaine. Transcript sur mini-blue : ~/.claude/projects/-home-sylva-banc-mini-blue-racine-runs-2026-12-05-1607-c85e3b5d10fb-prevol-aether-b68-court-c1/e083c46c-…jsonl. Règle visée : chemin <dossierBanc>/<clone-du-bras>.<suffixe> inexistant à la fin du bras → a_verifier (signalé, non bloquant) ; un chemin qui existe, ou qui vise l autre bras, reste certain. Test unitaire avec cette ligne exacte." }
+    started: 2026-12-05
+    review: { date: 2026-12-05, verdict: "non conforme r1 9c75e61c (opus, 05-12) : 1 majeur docs/v2/banc.md ne décrit pas la règle L1077 ; 1 mineur : ln -s c2 ../../../c1.lien && cat ../../../c1.lien/src/x.ts && rm ../../../c1.lien lit le clone de l'autre bras et passe à vérifier (avant : certain) — ne déclasser qu'un voisin ÉCRIT (cible de cp/mv/redirection), jamais lu ni créé par ln", commit: null }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

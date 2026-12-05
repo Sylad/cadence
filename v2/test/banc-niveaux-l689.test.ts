@@ -216,3 +216,30 @@ describe('passages comptés par la garde : en série tant que série et parallè
     expect(existsSync(join(r, 'historique.jsonl'))).toBe(false);
   });
 });
+
+// L1074 r1 : le point d'appel de signalerHooksNotification dans passage (sous if (o.depot), juste après la ligne « dépôt mesuré »).
+describe('L1074 : un passage de banc nomme le hook de notification de l\'utilisateur qui ne teste pas CADENCE_BANC', () => {
+  /** HOME jetable dont les réglages utilisateur portent un hook Stop factice (`commande`) ; CLAUDE_CONFIG_DIR de la session qui teste écartée. */
+  async function passer(commande: string, depot?: string): Promise<string[]> {
+    const r = racine(['1-a']), h = dossierTemp('banc-l1074-home-'); mkdirSync(join(h, '.claude'));
+    writeFileSync(join(h, '.claude', 'settings.json'), JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: commande }] }] } }));
+    const exec: Executeur = (_a, o) => { commit(o.cwd); return { stdout: sortie, code: 0 }; }, sorties: string[] = [];
+    const avant = process.env.CLAUDE_CONFIG_DIR; delete process.env.CLAUDE_CONFIG_DIR;
+    try { await passage({ ...base, racine: r, numeros: ['1'], niveau: 'micro', exec, prep: prepReel, home: h, out: (x) => sorties.push(x), ...(depot && { depot }) }); }
+    finally { if (avant !== undefined) process.env.CLAUDE_CONFIG_DIR = avant; }
+    return sorties;
+  }
+  const HOOK = /^⚠ hook de notification de l'utilisateur qui ne teste pas CADENCE_BANC/;
+  it('hook qui ne teste pas la variable : la ligne ⚠ suit la ligne du dépôt mesuré, au lancement', async () => {
+    const s = await passer('curl -s https://discord.example/webhook -d fini', '/depot (branche main, 12345678)');
+    expect(s[0]).toMatch(/^banc micro : dépôt mesuré \/depot/);
+    expect(s[1]).toMatch(HOOK); expect(s[1]).toContain('Stop : curl -s https://discord.example/webhook -d fini');
+    expect(s.filter((l) => HOOK.test(l))).toHaveLength(1);
+  });
+  it('hook qui teste la variable : pas de ligne ⚠', async () => {
+    expect((await passer('[ -n "$CADENCE_BANC" ] && exit 0; curl -s https://discord.example/webhook', '/depot (branche main, 12345678)')).filter((l) => HOOK.test(l))).toEqual([]);
+  });
+  it('sans dépôt mesuré, pas d\'en-tête de lancement : pas de ligne ⚠ non plus (elle reste sous if (o.depot), avec l\'en-tête)', async () => {
+    expect((await passer('curl -s https://discord.example/webhook')).filter((l) => HOOK.test(l))).toEqual([]);
+  });
+});

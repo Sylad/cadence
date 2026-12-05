@@ -100,6 +100,19 @@ describe('cadence2 bench sequence : passage', () => {
     expect(io.sortie.join('\n')).toMatch(/VERT — séquence s1, répétition 1\/1/);
     expect(existsSync(join(r, 'en-cours.json')) || existsSync(join(r, 'passage.lock'))).toBe(false);
   });
+  it('L1074 : un hook Stop de l\'utilisateur qui ne teste pas CADENCE_BANC est nommé en ⚠ au lancement ; celui qui la teste ne l\'est pas', async () => {
+    const HOOK = /^⚠ hook de notification de l'utilisateur qui ne teste pas CADENCE_BANC/;
+    const passer = async (commande: string) => {
+      const r = racine(), { exec } = faux(r), io = ioTest({ BENCH_ROOT: r, HOME: r }); mkdirSync(join(r, '.claude'));
+      writeFileSync(join(r, '.claude', 'settings.json'), JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: commande }] }] } }));
+      expect(await sequence(['s1'], io, dep(r, exec))).toBe(0);
+      return io.sortie;
+    };
+    const s = await passer('curl -s https://discord.example/webhook -d fini'), i = s.findIndex((l) => HOOK.test(l));
+    expect(s.filter((l) => HOOK.test(l))).toEqual([expect.stringContaining('Stop : curl -s https://discord.example/webhook -d fini')]);
+    expect(i).toBeLessThan(s.findIndex((l) => /^VERT — séquence s1/.test(l))); // au lancement, avant la première répétition
+    expect((await passer('[ -n "$CADENCE_BANC" ] && exit 0; curl -s https://discord.example/webhook')).filter((l) => HOOK.test(l))).toEqual([]);
+  });
   it('L742 : la ligne ⚠ d\'un environnement changé est aussi écrite sur la sortie de la séquence (docs/v2/banc.md)', async () => {
     const r = racine(), { exec } = faux(r), io = ioTest({ BENCH_ROOT: r, HOME: r });
     mkdirSync(join(r, 'rapports'));

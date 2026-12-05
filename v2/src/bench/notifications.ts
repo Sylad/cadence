@@ -15,11 +15,11 @@ export const EVENEMENTS_NOTIFICATION = ['Notification', 'Stop', 'SubagentStop', 
 type Hook = { type?: string; command?: string };
 const reglagesUtilisateur = (env: NodeJS.ProcessEnv) => join(env.CLAUDE_CONFIG_DIR ?? join(env.HOME || homedir(), '.claude'), 'settings.json');
 
-/** Le hook teste la variable : dans sa commande, ou dans un fichier qu'elle nomme (`bash ~/.claude/hooks/notif.sh`, `node "$HOME/x.mjs"`). */
+/** Le hook teste la variable : dans sa commande, ou dans un fichier qu'elle nomme (`bash ~/.claude/hooks/notif.sh`, `node "$HOME/x.mjs"`, `"$HOME"/x.sh` : $HOME, ${HOME}, ~ développés, guillemets retirés). */
 function testeLaVariable(commande: string, env: NodeJS.ProcessEnv): boolean {
   if (commande.includes(VARIABLE_BANC)) return true;
   const home = env.HOME || homedir();
-  const fichiers = commande.split(/[\s"'`;|&()<>]+/).map((m) => m.replace(/^~(?=\/)/, home).replace(/^\$\{?HOME\}?(?=\/)/, home));
+  const fichiers = commande.replace(/\$\{HOME\}|\$HOME(?!\w)/g, () => home).replace(/(^|[\s;|&()<>=])~(?=\/)/g, (_, avant: string) => avant + home).replace(/["'`]/g, '').split(/[\s;|&()<>]+/);
   return fichiers.filter((m) => m.startsWith('/')).some((f) => {
     try { return existsSync(f) && statSync(f).isFile() && statSync(f).size < 1 << 20 && readFileSync(f, 'utf8').includes(VARIABLE_BANC); } catch { return false; }
   });

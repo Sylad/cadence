@@ -95,6 +95,16 @@ describe('L1074 : avertissement au lancement d\'un passage', () => {
     expect(ligneHooksNotification(home({ Stop: ['[ -n "$CADENCE_BANC" ] && exit 0; curl x'] }))).toBeNull();
   });
 
+  it('r1 : $HOME, ${HOME} et ~ collés à un segment entre guillemets sont résolus (forme des réglages réels : "$HOME"/.local/lib/x.sh)', () => {
+    const tait = 'if [ -n "$CADENCE_BANC" ]; then exit 0; fi\n', parle = 'curl -s https://discord.example/webhook\n';
+    const scripts = { '.local/lib/tait.sh': tait, '.local/lib/parle.sh': parle };
+    const se = (c: string) => hooksNonNeutralises(home({ Stop: [c] }, scripts));
+    for (const c of ['"$HOME"/.local/lib/tait.sh', 'bash "${HOME}"/.local/lib/tait.sh', "bash '$HOME'/.local/lib/tait.sh", 'bash "$HOME/.local/lib/tait.sh"',
+      '~/".local/lib/tait.sh"', 'bash ~/.local/lib/"tait.sh" fini']) expect(se(c), c).toEqual([]);
+    expect(se('"$HOME"/.local/lib/parle.sh')).toEqual(['Stop : "$HOME"/.local/lib/parle.sh']); // le script nommé ne teste pas la variable : signalé
+    expect(se('"$HOMEX"/.local/lib/tait.sh')).toEqual(['Stop : "$HOMEX"/.local/lib/tait.sh']); // une autre variable n'est pas HOME
+  });
+
   it('CLAUDE_CONFIG_DIR prime sur ~/.claude', () => {
     const env = home({ Stop: ['curl x'] }), autre = home({});
     expect(hooksNonNeutralises({ ...autre, CLAUDE_CONFIG_DIR: join(env.HOME!, '.claude') })).toEqual(['Stop : curl x']);

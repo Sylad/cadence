@@ -6348,9 +6348,10 @@ lots:
     finished: 2026-12-05
   - id: L1071
     title: "cadence deliver --sha <s> : quand la CI n'a construit que la tête du push et que les commits au-dessus de <s> ne touchent que le plan, proposer (ou prendre) la tête au lieu d'échouer (vécu 04-12 18 h 55 maritime UXW-5n : 299059c refusé « AUCUN run CI », relivré à 17a565e). Mesure : 0 livraison en échec pour un sha sans run CI couvert par une tête aux seuls commits de plan"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-12-04
+    started: 2026-12-05
   - id: L1072
     title: "cadence deliver : une vérification d'image qui voit encore l'ancienne (« finance-backend sur sha-284aa6e, attendu sha-4f2e6e2 ») ne doit pas finir en « livré et vérifié » — attendre la fin du rollout (pods de l'ancien ReplicaSet terminés, borné) puis rejouer, sinon échec (vécu 04-12 19 h 16 finance-tracker L207 : ligne de désaccord imprimée, livraison déclarée vérifiée ; le pod ancien était en arrêt). Mesure : 0 « livré et vérifié » dont la sortie contient un désaccord d'image"
     status: todo

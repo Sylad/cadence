@@ -10,6 +10,7 @@ import { argsClaude, cheminReglages, creerExecuteur, HOOKS, lire, type DefBras, 
 import { ajouterSession, claudeVide, type ClaudeBras } from '../session/environnement.js';
 import { reglagesClaude } from './environnement.js';
 import { argsVanilla, defVanilla, executeurIsole } from './vanilla.js';
+import { VARIABLE_BANC } from './notifications.js';
 
 export interface Mesure { bras: string; banc: string; debut: string; fin: string; duree_s: number; releve?: Releve; // releve : ce que claude -p a rendu en dernier pour la dernière session (coût et tokens CUMULÉS depuis son début, reprises et /compact compris), repris par l'étape suivante d'un bras « suite »
   tokens: number; cout_usd: number; questions: number; questions_texte: string[]; sessions: string[]; echec: string | null; taille_declaree?: string;
@@ -26,8 +27,14 @@ export function chargerBras(racine: string): Record<string, DefBras> {
   return Object.fromEntries(Object.entries(y).map(([nom, d]) => [nom, { nom, modele: d.modele, brief: d.brief, ...(d.settings ? { settings: d.settings } : {}), ...(d.aiguillage ? { aiguillage: true } : {}), ...(d.suite ? { suite: d.suite } : {}), ...defVanilla(nom, d) }]));
 }
 
-export const environnementNeutre = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => // la garde d'un bras (CADENCE_CLONE, _PIECES, _BANC_RACINE, _LECTURE_BORNEE et _LECTURE_ZONES) est posée pour CETTE session, jamais héritée de celle qui lance le banc
-  ({ ...Object.fromEntries(Object.entries(env).filter(([k]) => !/^CADENCE_(CLONE|PIECES|BANC_RACINE|LECTURE_BORNEE|LECTURE_ZONES)$/.test(k))), KUBECONFIG: '/nonexistent', GH_TOKEN: '', GITHUB_TOKEN: '', GH_CONFIG_DIR: '/nonexistent', SSH_AUTH_SOCK: '', AETHERWX_URL: 'http://127.0.0.1:9', NODEVICE_SELECT: '1' }); // sans la couche Vulkan de Mesa device_select, qui ouvre l'affichage (WSLg) au lancement de Chromium, une capture Playwright n'attend plus un affichage qui ne répond pas (docs/mesures/captures-playwright-2026-12-02.md) ; tous les bras, vanilla compris, et les juges
+/** La garde d'un bras (CADENCE_CLONE, _PIECES, _BANC_RACINE, _LECTURE_BORNEE et _LECTURE_ZONES) est posée pour CETTE session, jamais héritée de celle qui
+ * lance le banc. Sans la couche Vulkan de Mesa device_select, qui ouvre l'affichage (WSLg) au lancement de Chromium, une capture Playwright n'attend plus
+ * un affichage qui ne répond pas (docs/mesures/captures-playwright-2026-12-02.md). CADENCE_BANC=1 : un hook de notification de l'utilisateur se tait
+ * (L1074, ./notifications.ts). Tous les bras, vanilla compris, et les juges. */
+export const environnementNeutre = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => ({
+  ...Object.fromEntries(Object.entries(env).filter(([k]) => !/^CADENCE_(CLONE|PIECES|BANC_RACINE|LECTURE_BORNEE|LECTURE_ZONES)$/.test(k))),
+  KUBECONFIG: '/nonexistent', GH_TOKEN: '', GITHUB_TOKEN: '', GH_CONFIG_DIR: '/nonexistent', SSH_AUTH_SOCK: '', AETHERWX_URL: 'http://127.0.0.1:9',
+  NODEVICE_SELECT: '1', [VARIABLE_BANC]: '1' });
 
 export const executeurClaude: Executeur = creerExecuteur();
 

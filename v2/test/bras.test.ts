@@ -159,7 +159,7 @@ describe('lancerBras', () => {
 
     // L715 : la garde d'une session cadence run parente n'est pas transmise
     const g = environnementNeutre({ HOME: '/h', CADENCE_CLONE: '/parent', CADENCE_PIECES: '[]', CADENCE_BANC_RACINE: '/runs', CADENCE_LECTURE_BORNEE: 'b', CADENCE_HOME: '/ch' });
-    expect(Object.keys(g).filter((k) => k.startsWith('CADENCE_'))).toEqual(['CADENCE_HOME']);
+    expect(Object.keys(g).filter((k) => k.startsWith('CADENCE_'))).toEqual(['CADENCE_HOME', 'CADENCE_BANC']); // L1074 : posée par le banc lui-même
   });
 });
 

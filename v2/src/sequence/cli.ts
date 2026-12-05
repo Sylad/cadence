@@ -8,6 +8,7 @@ import type { preparer } from '../bench/preparer.js';
 import { passageSequences } from './passage.js';
 import { conclureSequence, echecRepetition } from './verdict.js';
 import { rejuger } from './rejuger.js';
+import { signalerHooksNotification } from '../bench/notifications.js';
 
 export const USAGE_SEQUENCE = 'usage : cadence2 bench sequence <id> [--candidat c] [--reference r] [--repetitions N] [--juge modèle] [--arret-au-rouge]';
 export const USAGE_REJUGER = 'usage : cadence2 bench sequence --rejuger <rapport.json>… [--candidat c] [--reference r] [--md]';
@@ -63,6 +64,7 @@ async function passer(args: string[], io: Io, dep: Dep): Promise<number> {
   let modele = '', alias: Record<string, string> = {}; const version = dep.version ?? versionClaude(); // version au lancement
   try { alias = Object.fromEntries(Object.values(chargerBras(racine)).map((d) => [d.nom, d.modele])); modele = alias[cand] ?? ''; } catch { /* bras.yaml illisible : passageSequences le dira */ }
   const verts: boolean[] = [], juge = option(args, 'juge') ?? 'opus';
+  signalerHooksNotification(io.env, io.out); // L1074
   try {
     passageSequences({ racine, id, ref, cand, juge, exec: dep.exec ?? executeurClaude, maintenant, empreinte: emp, home: io.env.HOME, arreter: arretAuRouge(args, verts),
       out: io.out, ...(dep.pret && { pret: dep.pret }), jscpd: dep.jscpd, prep: dep.prep, delaiMs: dep.delaiMs, horloge: dep.horloge, garderClones: args.includes('--garder-clones') }, n, (r, repetition) => {

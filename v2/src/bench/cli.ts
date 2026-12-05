@@ -17,6 +17,7 @@ import { fuitesDuBras, trierFuitesReference } from './fuites.js';
 import { etatGit, juger, travailNonLivre, type Jugement } from './juges.js';
 import { preparer } from './preparer.js';
 import { distPerime, ligneRefus, nonCommite } from './refus-complet.js';
+import { signalerHooksNotification } from './notifications.js';
 import { mesurerSansJuge, sansLivrable } from './sans-juge.js';
 import { BANCS_COURT, BARRE_SPEC, banBase, LIBELLE_COURT, bancsARemesurer, bruitParBanc, ecartPaire, SUFFIXE_BRUIT_COMPTE, SUFFIXE_BRUIT_MAIN, ligneHistorique, titreVerdict, parisJour, PUBLIE, rapport, statut, verdict, verdictSansJuge, type MesureSansJuge, type PassageLu, type ResultatBanc, type Verdict } from './verdict.js';
 
@@ -281,7 +282,8 @@ async function passageVerrouille(o: OptPassage): Promise<Verdict & { eclair_ok?:
   const fini = (t: Tache, j: Joue) => { termines++; delete phases[idTache(t)]; return j; };
   const dirTaches = join(dirRun, 'taches');
   if (o.enfants) mkdirSync(dirTaches, { recursive: true });
-  if (o.depot) o.out(`banc ${o.niveau ?? 'avec juges'} : dépôt mesuré ${o.depot}, empreinte ${o.empreinte}, ${o.enfants ? Math.min(o.enfants.paralleles, taches.length) : 1} banc(s) à la fois`);
+  if (o.depot) { o.out(`banc ${o.niveau ?? 'avec juges'} : dépôt mesuré ${o.depot}, empreinte ${o.empreinte}, ${o.enfants ? Math.min(o.enfants.paralleles, taches.length) : 1} banc(s) à la fois`);
+    signalerHooksNotification({ ...process.env, HOME: o.home }, o.out); } // L1074 : un hook de notification qui ne se tait pas sous CADENCE_BANC
   const enfants = o.enfants;
   const joues = await charge.pendant(() => (enfants
     ? enParallele(taches, enfants.paralleles, async (t) => fini(t, await bancDansEnfant(t, enfants, dirTaches, o.out, signaler(t))))

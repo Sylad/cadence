@@ -6097,7 +6097,7 @@ lots:
     finished: 2026-12-04
   - id: L1040
     title: "4.0.0 : retirer ce qui n'est plus utilisé (décision de Sylvain 03-12 : « on retire ce qui n'est plus utilisé, il faut avoir un code propre ») — cadence orchestrate, clé orchestrate:, plan hérité docs/plan/raf.yaml, alias docs-ok/docs_ok/docsOk et express/light/small, ~/.cadence/orchestrate renommé avec repli ; commandes raf peu mentionnées retirées seulement si le relevé de L1032 montre 0 appel réel. Prérequis : relevé des dépôts du compte pro encore en orchestrate:/docs/plan, cadence migrate pour eux, annonce au pro dans la boîte avant publication (docs/etudes/nettoyage-L1029.md §4)"
-    status: doing
+    status: done
     estimate: 1
     after: [ L1032 ]
     created: 2026-12-03
@@ -6117,7 +6117,8 @@ lots:
     tasks:
       - { id: t1, title: "Revue r1 non conforme (tmp/lead/cad-L1040-r1-claude.md) : pre-push laisse passer orchestrate: (gates.ts:213-218) ; fumée run-leger.sh:19 encore en orchestrate: ; mineurs cli.ts:89, suivant.ts:77, no-test.ts:35, ci-parity.ts:245", status: done }
       - { id: t2, title: "docs/lead.md suit L1040/t1 : raison de saut « porte refusée » et champ refus de noTest et ciGaps dans lead tour --json (docs/lead.md:117, :204, :206 ; revue r2)", status: done }
-    review: { date: 2026-12-05, verdict: "r2 conforme (tmp/lead/cad-L1040-r2-claude.md) : les 4 défauts de r1 corrigés par 9331ab66 ; mineur : docs/lead.md:117,204,206 ne suivent pas t1 → L1040/t2", commit: 9331ab66108e2bd974e11a026cd87307e10c463c }
+    review: { date: 2026-12-05, verdict: "r3 conforme (lead) : t2 = docs/lead.md seul, relu : raison de saut « porte refusée » et champ refus de noTest/ciGaps conformes au code de t1", commit: b5ebdab8430f6e10280fc103d2594096f338a89b }
+    finished: 2026-12-05
   - id: L1041
     title: "cadence release : le niveau suit le CHANGELOG — refuser patch quand les fragments en attente ont un « Added » (minor attendu) et refuser patch/minor quand ils ont un « Removed » ou une rupture d'une surface garantie de docs/stabilite.md (major attendu) ; --force-niveau <raison> pour passer outre, dit dans la note de version. Vécu 03-12 (Sylvain) : 2.0.0 → 2.0.22 tout en patch malgré 14 sections Added (cadence suivant, sondes, analyse…). Mesure : sur les 10 prochaines publications, 0 niveau en dessous de celui que dicte le CHANGELOG"
     status: todo
@@ -6352,13 +6353,14 @@ lots:
     finished: 2026-12-05
   - id: L1071
     title: "cadence deliver --sha <s> : quand la CI n'a construit que la tête du push et que les commits au-dessus de <s> ne touchent que le plan, proposer (ou prendre) la tête au lieu d'échouer (vécu 04-12 18 h 55 maritime UXW-5n : 299059c refusé « AUCUN run CI », relivré à 17a565e). Mesure : 0 livraison en échec pour un sha sans run CI couvert par une tête aux seuls commits de plan"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-12-04
     started: 2026-12-05
     tasks:
       - { id: t1, title: "deliver --dry-run --sha <s> annonce la bascule vers la tête poussée, ou le refus code 2, comme la vraie livraison (test) — revue r1 de L1071 (tmp/lead/cad-L1071-r1-claude.md)", status: done }
     review: { date: 2026-12-05, verdict: "r2 conforme (lead) : t1 corrige le majeur (--dry-run tente la bascule, même décision que la livraison) et les deux mineurs (gh au besoin, tests erreur gh et plusieurs têtes) ; 11/11 verts", commit: 23886dd06ed702ff088358aff1b45d1ddabb44db }
+    finished: 2026-12-05
   - id: L1072
     title: "cadence deliver : une vérification d'image qui voit encore l'ancienne (« finance-backend sur sha-284aa6e, attendu sha-4f2e6e2 ») ne doit pas finir en « livré et vérifié » — attendre la fin du rollout (pods de l'ancien ReplicaSet terminés, borné) puis rejouer, sinon échec (vécu 04-12 19 h 16 finance-tracker L207 : ligne de désaccord imprimée, livraison déclarée vérifiée ; le pod ancien était en arrêt). Mesure : 0 « livré et vérifié » dont la sortie contient un désaccord d'image"
     status: todo

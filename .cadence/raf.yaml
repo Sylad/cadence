@@ -6376,11 +6376,12 @@ lots:
     created: 2026-12-04
   - id: L1074
     title: "Banc : les sessions des bras (claude -p) déclenchent le hook de notification Discord de l'utilisateur — vécu 05-12 10 h 19 à 10 h 34 : « [perso] c1/c2 === FINI === … centres de pression » reçus par Sylvain en plein jeu, commits inexistants dans le vrai dépôt. Les bras doivent tourner sans les hooks de notification de l'utilisateur (variable d'environnement du banc lue par le hook, ou réglages isolés). Mesure : aucun message Discord pendant un banc"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-12-05
     started: 2026-12-05
-    review: { date: 2026-12-05, verdict: "non conforme (r1, 3bb5719f) : 1 majeur — la ligne ⚠ des hooks de notification n'est testée à aucun de ses deux points d'appel (v2/src/bench/cli.ts:285-286 sous if (o.depot), v2/src/sequence/cli.ts:67) ; 1 mineur — notifications.ts:22 signale à tort un hook écrit \"$HOME\"/chemin (découpage sur les guillemets), forme exacte des hooks de l'utilisateur", commit: 3bb5719f0c973f230e7b85c25310510a332f2f23 }
+    review: { date: 2026-12-05, verdict: "conforme (r2, 8e41c04e) : ligne ⚠ testée aux deux points d'appel (mutations M1-M3 rouges), pas de ligne quand le hook teste CADENCE_BANC (M4), \"$HOME\"/x.sh résolu (M5) ; mesure « aucun Discord pendant un banc » à constater au prochain banc", commit: 8e41c04e48febf6f7b9319b213a1df510e98b328 }
+    finished: 2026-12-05
   - id: L1075
     title: "Minuteur du banc : l'unité installée (/etc/systemd/system/cadence-banc.service) peut diverger de v2/systeme/ sans que rien ne le dise — vécu 05-12 : L975 avait remplacé « bench complet » par « bench cible » dans le dépôt, mais l'unité installée (sudo) jouait encore le banc complet, lancé seul à 10 h sur une version sur le point de changer. « bench statut » (hook de démarrage, tour du lead) compare l'unité installée à celle du dépôt et donne la commande d'installation. Mesure : aucun écart non signalé entre unité installée et dépôt"
     status: todo

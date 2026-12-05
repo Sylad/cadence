@@ -13,6 +13,7 @@ import { deliveredTarget, guardMessage } from './deliver-tete.js';
 import { deliveredIds, deliveredLots } from './deliver-lots.js';
 import { type Blocks, previousDelivery, readBlocks } from './deliver-blocks.js';
 import { describeArticle, type ArticleRule } from './articles.js';
+import { codeText, describeCheck, parseCheck, parseRetry, relayOutput, retryCheck, retryOpts, retryText, TIMED_OUT } from './deliver-verify.js';
 import { RafError, type Lot, type Plan } from '../plan/plan.js';
 import { appendDelivery, appendFailedDelivery, type FailClass, lockAlive, lockFault, lockPath, readLock, releaseLock, removeStaleLock, writeLock } from '../session/state.js';
 
@@ -21,6 +22,8 @@ export interface VerifyCheck {
   status?: number;
   contains?: string;
   command?: string;
+  /** Motif d'échec déclaré (expression régulière, L1072) d'une vérification `command` : une sortie qui le contient fait échouer l'essai, code 0 compris. */
+  failsOn?: string;
 }
 
 export interface DeliverConfig {
@@ -41,6 +44,10 @@ export interface DeliverConfig {
   verify: VerifyCheck[];
   /** Secondes pendant lesquelles les vérifications sont réessayées. */
   verifyTimeout: number;
+  /** Secondes entre deux essais d'une vérification (L1072) ; 10 par défaut. */
+  verifyInterval?: number;
+  /** Essais au plus de chaque vérification (L1072) ; absent : autant que le délai en permet. */
+  verifyAttempts?: number;
   /** Secondes maximum par commande de déploiement. */
   deployTimeout: number;
   /** Blocs de chemins (`deliver.blocks`) : `cadence deliver --block <nom>` ne marque livrés que les lots dont un commit touche le bloc ; absent sans la clé. */
@@ -58,7 +65,7 @@ export interface DeliverDeps {
    * Commande sh à la racine du dépôt, variables ajoutées à l'environnement ; renvoie le code de sortie,
    * TIMED_OUT si elle a dépassé `timeoutMs` (elle est alors tuée, avec tous ses descendants).
    */
-  exec: (cmd: string, env: Record<string, string>, timeoutMs: number) => number | Promise<number>;
+  exec: (cmd: string, env: Record<string, string>, timeoutMs: number, onOutput?: (text: string) => void) => number | Promise<number>;
   /**
    * Dernières lignes de sortie (stdout et stderr) de la dernière commande lancée par `exec`, vides si elle n'a rien
    * écrit ; absent : la raison d'un échec ne les porte pas.
@@ -105,10 +112,8 @@ export interface DeliverCtx {
   err: (line: string) => void;
 }
 
-/** Intervalle de réessai d'une vérification : celui de deliver ET de `cadence verify --retry`. */
-const POLL_VERIFY = 10_000;
 const GH_TIMEOUT = 60_000;
-export const TIMED_OUT = 124;
+export { TIMED_OUT };
 
 /** Sortie gardée d'une commande : de quoi retrouver ses dernières lignes. */
 const OUTPUT_KEPT = 8_192;
@@ -116,8 +121,6 @@ const OUTPUT_KEPT = 8_192;
 const TERMINATION_SIGNALS = [constants.signals.SIGHUP, constants.signals.SIGINT, constants.signals.SIGTERM];
 /** Les lignes de la sortie ; une ligne réécrite par \r (barre de progression) ne garde que sa dernière image non vide. */
 const outputTail = (text: string): string[] => text.split('\n').flatMap((l) => l.split('\r').filter((f) => f.trim() !== '').slice(-1));
-
-const codeText = (code: number) => (code === TIMED_OUT ? 'délai dépassé' : `code ${code}`);
 
 export function parseDeliverConfig(text: string, file: string): DeliverConfig {
   let raw: unknown;
@@ -162,20 +165,7 @@ export function parseDeliverConfig(text: string, file: string): DeliverConfig {
   if (!Array.isArray(verify) || (verify.length === 0 && script === undefined)) {
     throw bad('verify : au moins une vérification (une livraison se prouve par son effet)');
   }
-  const checks = verify.map((v, i): VerifyCheck => {
-    const where = `verify[${i + 1}]`;
-    if (!v || typeof v !== 'object') throw bad(`${where} : { url } ou { command } attendu`);
-    const { url, status, contains, command } = v as Record<string, unknown>;
-    if ((url === undefined) === (command === undefined)) throw bad(`${where} : exactement un de url ou command`);
-    if (command !== undefined) {
-      if (typeof command !== 'string' || !command.trim()) throw bad(`${where}.command : commande non vide attendue`);
-      return { command };
-    }
-    if (typeof url !== 'string') throw bad(`${where}.url : texte attendu`);
-    if (status !== undefined && !Number.isInteger(status)) throw bad(`${where}.status : entier attendu`);
-    if (contains !== undefined && typeof contains !== 'string') throw bad(`${where}.contains : texte attendu`);
-    return { url, ...(status === undefined ? {} : { status: status as number }), ...(contains === undefined ? {} : { contains }) };
-  });
+  const checks = verify.map((v, i) => parseCheck(v, i, bad));
 
   return {
     ci,
@@ -185,6 +175,7 @@ export function parseDeliverConfig(text: string, file: string): DeliverConfig {
     deploy: deploy as string[],
     verify: checks,
     verifyTimeout: seconds('verifyTimeout', 300),
+    ...parseRetry(cfg, bad, seconds),
     deployTimeout: seconds('deployTimeout', 1800),
     blocks: readBlocks(cfg.blocks, bad),
   };
@@ -214,7 +205,7 @@ export function realDeps(
   let output = '';
   return {
     lastOutput: () => outputTail(output),
-    exec: (cmd, env, timeoutMs) =>
+    exec: (cmd, env, timeoutMs, onOutput) =>
       new Promise((resolve) => {
         output = '';
         // Écoute posée AVANT spawn : un Ctrl-C reçu pendant la première lecture du suivi (synchrone, dans le
@@ -237,13 +228,12 @@ export function realDeps(
           // PAS de groupe détaché : la commande reste dans le groupe de premier plan et la session de cadence.
           // Ctrl-C et le raccrochage l'atteignent avec cadence, et /dev/tty reste là pour ssh, sudo, pinentry.
         });
-        const relay = (from: NodeJS.ReadableStream, to: NodeJS.WriteStream) =>
-          from.on('data', (chunk: Buffer) => {
-            to.write(chunk);
-            output = (output + chunk.toString('utf8')).slice(-OUTPUT_KEPT);
-          });
-        relay(child.stdout!, process.stdout);
-        relay(child.stderr!, process.stderr);
+        const keep = (text: string) => {
+          output = (output + text).slice(-OUTPUT_KEPT);
+          onOutput?.(text);
+        };
+        relayOutput(child.stdout, process.stdout, keep);
+        relayOutput(child.stderr, process.stderr, keep);
         const pid = child.pid;
         if (pid === undefined) {
           child.once('error', () => {
@@ -319,18 +309,10 @@ export function realDeps(
   };
 }
 
-function substitute(text: string, sha: string): string {
-  return text.replaceAll('${SHA}', sha).replaceAll('${SHORT}', sha.slice(0, 7));
-}
 
 /** Argument rendu tel quel au script par sh, quels que soient ses espaces, guillemets ou jokers. */
 function shellQuote(arg: string): string {
   return /^[A-Za-z0-9_@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", `'\\''`)}'`;
-}
-
-export function describeCheck(c: VerifyCheck, sha: string): string {
-  if (c.command !== undefined) return c.command;
-  return `GET ${substitute(c.url!, sha)} → ${c.status ?? 200}${c.contains === undefined ? '' : `, contient « ${substitute(c.contains, sha)} »`}`;
 }
 
 
@@ -350,7 +332,7 @@ function describeSimulation(ctx: DeliverCtx, sha: string, env: Record<string, st
     config.deploy.forEach((c, i) => out(`    ${i + 1}. ${c}`));
   }
   if (ctx.articles?.length) out(`  Articles rafraîchis après une livraison verte (lot « Article <projet> à rafraîchir ») : ${ctx.articles.map(describeArticle).join(', ')}`);
-  if (config.verify.length) out(`  Vérifications (réessayées pendant ${config.verifyTimeout} s) :`);
+  if (config.verify.length) out(`  Vérifications (${retryText(config)}) :`);
   config.verify.forEach((c, i) => out(`    ${i + 1}. ${describeCheck(c, sha)}`));
   out(`  Variables : ${Object.entries(env).map(([k, v]) => `${k}=${v}`).join(' ')}`);
 }
@@ -509,46 +491,6 @@ async function waitCi(ctx: DeliverCtx, deps: DeliverDeps, sha: string, env: Reco
   return pollGithubCi(ctx, deps, sha, env.CADENCE_BRANCH);
 }
 
-/** Un essai d'une vérification : cause de l'échec, ou null. Partagé par deliver et `cadence verify`. */
-async function tryCheck(c: VerifyCheck, deps: CheckDeps, sha: string, env: Record<string, string>, budgetMs: number): Promise<string | null> {
-  if (c.command !== undefined) {
-    const code = await deps.exec(c.command, env, budgetMs);
-    return code === 0 ? null : codeText(code);
-  }
-  try {
-    const res = await deps.fetch(substitute(c.url!, sha), budgetMs);
-    const want = c.status ?? 200;
-    if (res.status !== want) return `statut ${res.status} (attendu ${want})`;
-    if (c.contains !== undefined && !res.text.includes(substitute(c.contains, sha))) return `« ${substitute(c.contains, sha)} » absent de la réponse`;
-    return null;
-  } catch (e) {
-    return `erreur réseau : ${(e as Error).message}`;
-  }
-}
-
-/**
- * UNE boucle de réessai, pour deliver et pour `cadence verify` : essaie, puis réessaie toutes les POLL_VERIFY
- * tant que `until` n'est pas atteint. `attemptMs()` donne le délai de chaque essai. Rend la dernière cause
- * d'échec, ou null dès que l'effet est celui attendu.
- */
-export async function retryCheck(
-  c: VerifyCheck,
-  deps: CheckDeps,
-  sha: string,
-  env: Record<string, string>,
-  until: number,
-  attemptMs: () => number,
-): Promise<string | null> {
-  for (;;) {
-    const reason = await tryCheck(c, deps, sha, env, attemptMs());
-    if (reason === null) return null;
-    const left = until - deps.now();
-    if (left <= 0) return reason;
-    // jamais au-delà du délai : une commande tuée « à l'échéance » peut rendre la main un rien avant elle
-    await deps.sleep(Math.min(POLL_VERIFY, left));
-  }
-}
-
 /** Chaque vérification est réessayée jusqu'au délai commun ; message d'échec ou null. */
 async function verifyAll(
   ctx: DeliverCtx,
@@ -562,9 +504,12 @@ async function verifyAll(
     const label = describeCheck(c, sha);
     ctx.out(stamped(deps, `→ vérification ${i + 1}/${ctx.config.verify.length} : ${label}`));
     const checkStart = deps.now();
-    const reason = await retryCheck(c, deps, sha, env, deadline, () => deadline - deps.now());
+    const onRetry = (n: number, why: string, waitMs: number) => ctx.out(stamped(deps, `  essai ${n} en échec : ${why} — nouvel essai dans ${Math.ceil(waitMs / 1000)} s`));
+    const run = { sha, env, until: deadline, attemptMs: () => deadline - deps.now() };
+    const { reason, tries, exhausted } = await retryCheck(c, deps, run, { ...retryOpts(ctx.config), onRetry });
     step(`verification ${i + 1}/${ctx.config.verify.length}`, checkStart, reason === null);
-    if (reason !== null) return { message: `vérification en échec après ${ctx.config.verifyTimeout} s : ${label} — ${reason}`, tail: c.command !== undefined ? (deps.lastOutput?.() ?? []) : [] };
+    const after = exhausted ? `${tries} essai${tries > 1 ? 's' : ''}` : `${ctx.config.verifyTimeout} s`;
+    if (reason !== null) return { message: `vérification en échec après ${after} : ${label} — ${reason}`, tail: c.command !== undefined ? (deps.lastOutput?.() ?? []) : [] };
   }
   return null;
 }

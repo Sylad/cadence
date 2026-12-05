@@ -16,7 +16,13 @@ deliver:
     - url: https://app.example.com/api/health
     - url: https://app.example.com/
       contains: "${SHORT}"   # the new version is the one being served
+    - command: ./scripts/image.sh "$CADENCE_SHORT"
+      failsOn: "attendu sha-"   # a script that prints a mismatch and exits 0: this output fails the try
 ```
+
+Each check is retried every `verifyInterval` s (10) until it passes, `verifyAttempts` tries at most (no count by default),
+within `verifyTimeout` s (300). A `command` check passes on exit code 0 only — and, with `failsOn`, only if its output does not
+match that pattern (`docs/deliver.md`, « A check is retried until it passes »).
 
 A project that already has its own delivery script (a `./livrer.sh`, a `scripts/ship.sh`) declares it instead — cadence then keeps the
 preconditions (clean tree, sha on a remote branch), the lock, the log and the delivered lots, and the script keeps the CI wait, the deploy

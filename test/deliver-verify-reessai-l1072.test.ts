@@ -1,0 +1,176 @@
+import { describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
+import { writeFileSync } from 'node:fs';
+import { deliver, parseDeliverConfig, realDeps, type DeliverConfig, type DeliverDeps } from '../src/deliver/deliver.js';
+import { Plan } from '../src/plan/plan.js';
+import { lastDelivery, sharedStateDir } from '../src/session/state.js';
+import { realCheckDeps, verifyCommand } from '../src/verify/verify.js';
+import { commit, gitRepo, tempDir } from './helpers.js';
+
+/**
+ * L1072 : une vérification de deliver.verify est rejouée, bornée (verifyTimeout, verifyInterval, verifyAttempts), tant qu'elle
+ * échoue ; une commande qui imprime un désaccord mais sort 0 échoue quand son motif d'échec est déclaré (failsOn).
+ * Vécu 04-12 : « finance-backend sur sha-284aa6e, attendu sha-4f2e6e2 » imprimé, puis « livré et vérifié ».
+ */
+
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: 'ignore' });
+
+function pushedRepo(): string {
+  const origin = tempDir();
+  git(origin, 'init', '-q', '--bare', '-b', 'main');
+  const dir = gitRepo();
+  const plan = Plan.create(join(dir, '.cadence/raf.yaml'), 'demo', 'L', '2026-12-04');
+  plan.add('Image', '2026-12-04');
+  plan.save();
+  writeFileSync(join(dir, 'README.md'), 'demo\n');
+  git(dir, 'add', '.');
+  commit(dir, 'chore: plan');
+  git(dir, 'remote', 'add', 'origin', origin);
+  git(dir, 'push', '-q', '-u', 'origin', 'main');
+  return dir;
+}
+
+function ctx(dir: string, config: DeliverConfig) {
+  const out: string[] = [];
+  const err: string[] = [];
+  const c = {
+    root: dir, state: sharedStateDir(dir), plan: Plan.load(join(dir, '.cadence/raf.yaml')), config, today: '2026-12-04' as const,
+    dryRun: false, args: [] as string[], out: (l: string) => out.push(l), err: (l: string) => err.push(l),
+  };
+  return { c, out, err };
+}
+
+/** Dépendances réelles (sh, sortie relayée) avec une horloge et un sommeil simulés : les essais se suivent sans attendre. */
+function fastRealDeps(dir: string) {
+  let clock = 0;
+  const sleeps: number[] = [];
+  const deps: DeliverDeps = {
+    ...realDeps(dir),
+    sleep: async (ms) => {
+      sleeps.push(ms);
+      clock += ms;
+    },
+    now: () => clock,
+  };
+  return { deps, sleeps };
+}
+
+/** Commande de vérification qui imprime l'image servie : la mauvaise aux `bad` premiers essais, la bonne ensuite ; sort 0 toujours. */
+function imageCheck(dir: string, bad: number): string {
+  const script = join(dir, 'image.sh');
+  writeFileSync(
+    script,
+    `n=$(cat "${dir}/.essais" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "${dir}/.essais"\n` +
+      `if [ $n -le ${bad} ]; then echo "finance-backend sur sha-284aa6e, attendu sha-4f2e6e2"; else echo "finance-backend sur sha-4f2e6e2"; fi\n` +
+      'exit 0\n',
+  );
+  return `sh ${script}`;
+}
+
+const cfg = (yaml: string) => parseDeliverConfig(`deliver:\n${yaml}`, 'cadence.yaml');
+
+describe('L1072 — cadence.yaml : verifyInterval, verifyAttempts, failsOn', () => {
+  it('lit les trois clés ; sans elles, la configuration est celle d\'avant', () => {
+    expect(cfg('  verify:\n    - command: "true"\n')).toEqual({ ci: 'none', ciTimeout: 1800, deploy: [], verify: [{ command: 'true' }], verifyTimeout: 300, deployTimeout: 1800 });
+    const c = cfg('  verify:\n    - command: ./image.sh\n      failsOn: "attendu sha-"\n  verifyInterval: 5\n  verifyAttempts: 4\n');
+    expect(c.verify).toEqual([{ command: './image.sh', failsOn: 'attendu sha-' }]);
+    expect(c.verifyInterval).toBe(5);
+    expect(c.verifyAttempts).toBe(4);
+  });
+  it.each([
+    ['  verify:\n    - command: x\n  verifyAttempts: 0\n', /verifyAttempts : entier ≥ 1/],
+    ['  verify:\n    - command: x\n  verifyAttempts: 2.5\n', /verifyAttempts : entier ≥ 1/],
+    ['  verify:\n    - command: x\n  verifyInterval: 0\n', /verifyInterval : nombre de secondes positif/],
+    ['  verify:\n    - command: x\n      failsOn: "("\n', /failsOn : expression régulière invalide/],
+    ['  verify:\n    - command: x\n      failsOn: ""\n', /failsOn : expression régulière non vide/],
+    ['  verify:\n    - url: https://a.example/\n      failsOn: x\n', /failsOn : réservé à une vérification command/],
+  ])('refuse %j', (yaml, re) => {
+    expect(() => cfg(yaml)).toThrow(re);
+  });
+});
+
+describe('L1072 — deliver ne dit jamais « livré et vérifié » sur un désaccord déclaré', () => {
+  it('vécu L207 : la commande imprime le désaccord et sort 0 à chaque essai → livraison rouge, jamais « vérifié »', async () => {
+    const dir = pushedRepo();
+    const config = cfg(`  verify:\n    - command: ${imageCheck(dir, 99)}\n      failsOn: "attendu sha-"\n  verifyTimeout: 60\n  verifyInterval: 5\n  verifyAttempts: 3\n`);
+    const { c, out, err } = ctx(dir, config);
+    const { deps, sleeps } = fastRealDeps(dir);
+    expect(await deliver(c, deps)).toBe(1);
+    expect(out.join('\n')).not.toContain('livré');
+    expect(err.join('\n')).toContain('vérification en échec après 3 essais');
+    expect(err.join('\n')).toContain('code 0, mais la sortie contient le motif d\'échec attendu sha- : « finance-backend sur sha-284aa6e, attendu sha-4f2e6e2 »');
+    expect(sleeps).toEqual([5_000, 5_000]); // 3 essais : 2 attentes de verifyInterval
+    expect(out.filter((l) => l.includes('essai') && l.includes('en échec'))).toHaveLength(2);
+    expect(lastDelivery(sharedStateDir(dir))).toBeNull();
+  });
+
+  it('le désaccord passe (le nouveau pod sert la bonne image au 3e essai) → livré et vérifié, essais en échec annoncés', async () => {
+    const dir = pushedRepo();
+    const config = cfg(`  verify:\n    - command: ${imageCheck(dir, 2)}\n      failsOn: "attendu sha-"\n  verifyInterval: 2\n`);
+    const { c, out } = ctx(dir, config);
+    const { deps, sleeps } = fastRealDeps(dir);
+    expect(await deliver(c, deps)).toBe(0);
+    expect(sleeps).toEqual([2_000, 2_000]);
+    const text = out.join('\n');
+    expect(text).toMatch(/essai 1 en échec : code 0, mais la sortie contient .* — nouvel essai dans 2 s/);
+    expect(text).toMatch(/essai 2 en échec/);
+    expect(text).toContain('✓ livré et vérifié');
+  });
+
+  it('sans failsOn, le code de sortie fait foi : un désaccord imprimé avec code 0 passe (défaut du script, documenté)', async () => {
+    const dir = pushedRepo();
+    const { c, out } = ctx(dir, cfg(`  verify:\n    - command: ${imageCheck(dir, 99)}\n`));
+    expect(await deliver(c, fastRealDeps(dir).deps)).toBe(0);
+    expect(out.join('\n')).toContain('✓ livré et vérifié');
+  });
+
+  it('une commande qui sort non nul est réessayée jusqu\'à verifyAttempts, même avec du délai restant', async () => {
+    const dir = pushedRepo();
+    let runs = 0;
+    const config = cfg('  verify:\n    - command: ./check\n  verifyAttempts: 4\n');
+    const { c, err } = ctx(dir, config);
+    let clock = 0;
+    const deps: DeliverDeps = {
+      exec: () => (++runs, 1), gh: () => [], ghReady: () => null, fetch: async () => ({ status: 200, text: '' }),
+      sleep: async (ms) => { clock += ms; }, now: () => clock,
+    };
+    expect(await deliver(c, deps)).toBe(1);
+    expect(runs).toBe(4);
+    expect(err.join('\n')).toContain('vérification en échec après 4 essais : ./check — code 1');
+  });
+
+  it('sans verifyAttempts, le délai borne : message inchangé « après <verifyTimeout> s »', async () => {
+    const dir = pushedRepo();
+    const { c, err } = ctx(dir, cfg('  verify:\n    - url: https://app.example/\n  verifyTimeout: 25\n'));
+    let clock = 0;
+    let tries = 0;
+    const deps: DeliverDeps = {
+      exec: () => 0, gh: () => [], ghReady: () => null, fetch: async () => (++tries, { status: 502, text: '' }),
+      sleep: async (ms) => { clock += ms; }, now: () => clock,
+    };
+    expect(await deliver(c, deps)).toBe(1);
+    expect(tries).toBe(4); // 0, 10, 20, 25 s
+    expect(err.join('\n')).toContain('vérification en échec après 25 s');
+  });
+
+  it('--dry-run annonce la règle de réessai', async () => {
+    const dir = pushedRepo();
+    const { c, out } = ctx(dir, cfg('  verify:\n    - command: "true"\n  verifyInterval: 5\n  verifyAttempts: 6\n'));
+    expect(await deliver({ ...c, dryRun: true }, fastRealDeps(dir).deps)).toBe(0);
+    expect(out.join('\n')).toContain('Vérifications (réessayées toutes les 5 s pendant 300 s, 6 essais au plus) :');
+  });
+});
+
+describe('L1072 — cadence verify lit le même motif d\'échec', () => {
+  it('commande en groupe détaché, sortie lue : le désaccord la rend rouge, la bonne image verte', async () => {
+    const dir = tempDir();
+    const red = cfg(`  verify:\n    - command: ${imageCheck(dir, 99)}\n      failsOn: "attendu sha-"\n`);
+    const lines: string[] = [];
+    const deps = realCheckDeps(dir, { quiet: true });
+    expect(await verifyCommand({ config: red, sha: 'a'.repeat(40), retry: 0, out: (l) => lines.push(l) }, deps)).toBe(1);
+    expect(lines.join('\n')).toContain('motif d\'échec attendu sha-');
+    const green = cfg(`  verify:\n    - command: ${imageCheck(tempDir(), 0)}\n      failsOn: "attendu sha-"\n`);
+    expect(await verifyCommand({ config: green, sha: 'a'.repeat(40), retry: 0, out: () => {} }, deps)).toBe(0);
+  });
+});

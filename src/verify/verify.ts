@@ -5,7 +5,8 @@ import type { Day } from '../dates.js';
 import { lastDelivery, readFailedEntries, recordVerifiedDelivery, sharedStateDir } from '../session/state.js';
 import { previousDelivery } from '../deliver/deliver-blocks.js';
 import { onTermination } from '../proc.js';
-import { announceDelivered, describeCheck, realDeps, retryCheck, TIMED_OUT, type CheckDeps, type DeliveredCtx, type DeliverConfig, type VerifyCheck } from '../deliver/deliver.js';
+import { announceDelivered, realDeps, type CheckDeps, type DeliveredCtx, type DeliverConfig, type VerifyCheck } from '../deliver/deliver.js';
+import { describeCheck, relayOutput, retryCheck, retryOpts, TIMED_OUT, type RetryOpts } from '../deliver/deliver-verify.js';
 
 function killGroup(pgid: number, sig: NodeJS.Signals): void {
   try {
@@ -23,9 +24,10 @@ function killGroup(pgid: number, sig: NodeJS.Signals): void {
  * `opts.quiet` : sortie des commandes non relayée ; `opts.spawnFn` : le lanceur, remplaçable par le test qui vérifie l'ordre d'inscription du relais.
  */
 export function execGroup(
-  root: string, cmd: string, env: Record<string, string>, timeoutMs: number, opts: { quiet: boolean; spawnFn?: typeof spawn },
+  root: string, cmd: string, env: Record<string, string>, timeoutMs: number,
+  opts: { quiet: boolean; spawnFn?: typeof spawn; onOutput?: (text: string) => void },
 ): Promise<number> {
-  const { quiet, spawnFn = spawn } = opts;
+  const { quiet, spawnFn = spawn, onOutput } = opts;
   return new Promise((resolve) => {
     // Le relais (Ctrl-C, SIGTERM ou raccrochage reçu par cadence, relayé au groupe avant de sortir) est inscrit AVANT le
     // lancement. Inscrit après, un signal arrivé entre le fork et l'inscription — le fils tourne déjà, cadence attend encore son
@@ -38,9 +40,14 @@ export function execGroup(
     const child = spawnFn('sh', ['-c', cmd], {
       cwd: root,
       env: { ...process.env, ...env },
-      stdio: quiet ? 'ignore' : ['ignore', 'inherit', 'inherit'],
+      // Une vérification à motif d'échec (failsOn) lit sa sortie : elle passe par cadence, recopiée à l'identique sauf en silence.
+      stdio: onOutput ? ['ignore', 'pipe', 'pipe'] : quiet ? 'ignore' : ['ignore', 'inherit', 'inherit'],
       detached: true,
     });
+    if (onOutput) {
+      relayOutput(child.stdout, quiet ? null : process.stdout, onOutput);
+      relayOutput(child.stderr, quiet ? null : process.stderr, onOutput);
+    }
     const pid = child.pid;
     if (pid === undefined) {
       forget();
@@ -65,7 +72,7 @@ export function execGroup(
 /** Dépendances réelles des vérifications. `quiet` : sortie des commandes non relayée (rapport de session start). */
 export function realCheckDeps(root: string, opts: { quiet?: boolean } = {}): CheckDeps {
   const { fetch, sleep, now } = realDeps(root);
-  return { fetch, sleep, now, exec: (cmd, env, timeoutMs) => execGroup(root, cmd, env, timeoutMs, { quiet: !!opts.quiet }) };
+  return { fetch, sleep, now, exec: (cmd, env, timeoutMs, onOutput) => execGroup(root, cmd, env, timeoutMs, { quiet: !!opts.quiet, onOutput }) };
 }
 
 interface VerifyResult {
@@ -86,11 +93,14 @@ export async function replayChecks(
   deps: CheckDeps,
   sha: string,
   env: Record<string, string>,
-  opts: { retryMs: number; attemptMs: number },
+  opts: { retryMs: number; attemptMs: number; retry?: RetryOpts },
 ): Promise<VerifyResult[]> {
   const until = deps.now() + opts.retryMs;
   return Promise.all(
-    checks.map(async (c) => ({ label: describeCheck(c, sha), reason: await retryCheck(c, deps, sha, env, until, () => opts.attemptMs) })),
+    checks.map(async (c) => {
+      const { reason } = await retryCheck(c, deps, { sha, env, until, attemptMs: () => opts.attemptMs }, opts.retry);
+      return { label: describeCheck(c, sha), reason };
+    }),
   );
 }
 
@@ -164,7 +174,8 @@ export async function verifyCommand(ctx: VerifyCtx, deps: CheckDeps): Promise<nu
     return 2;
   }
   if (ctx.note) out(ctx.note);
-  const results = await replayChecks(config.verify, deps, ctx.sha, verifyEnv(ctx.sha), { retryMs: ctx.retry * 1000, attemptMs: VERIFY_ATTEMPT_MS });
+  const replay = { retryMs: ctx.retry * 1000, attemptMs: VERIFY_ATTEMPT_MS, retry: retryOpts(config) };
+  const results = await replayChecks(config.verify, deps, ctx.sha, verifyEnv(ctx.sha), replay);
   for (const r of results) out(resultLine(r));
   out(summaryLine(results));
   if (results.some((r) => r.reason !== null)) return 1;

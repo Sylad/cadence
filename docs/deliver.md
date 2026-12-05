@@ -11,14 +11,18 @@ deliver:
   ciTimeout: 1800         # seconds
   deploy:                 # sh commands, in order, at the repo root
     - ./scripts/deploy.sh "$CADENCE_SHORT"
-  verify:                 # at least one; retried every 10 s until verifyTimeout
+  verify:                 # at least one; each retried every verifyInterval until it passes (L1072)
     - url: https://app.example.com/api/health
       status: 200         # default 200
     - url: https://app.example.com/version.txt
       contains: "${SHORT}"
     - command: kubectl rollout status deploy/app --timeout=60s
+    - command: ./scripts/image.sh "$CADENCE_SHORT"
+      failsOn: "attendu sha-"   # optional: this output fails the try even on exit 0 (L1072)
     - command: cadence vitesse   # page speed in a real Chrome, within budget (docs/vitesse.md)
-  verifyTimeout: 300
+  verifyTimeout: 300      # seconds for all the checks, retries included
+  verifyInterval: 10      # seconds between two tries of a check (default 10)
+  verifyAttempts: 30      # at most this many tries per check (default: as many as verifyTimeout allows)
   deployTimeout: 1800     # seconds, per deploy command
 ```
 
@@ -177,6 +181,36 @@ cadence deliver              # 0 delivered and verified · 1 a step failed · 2 
   lots without delivering anything.
 - With [`docs.articles`](news.md#an-article-elsewhere-that-follows-the-delivery), a green delivery of lots with a
   public title also opens the lot `Article <project> à rafraîchir` in the plan (committed, with the files `plan.onWrite` produces, L388, L420).
+
+## A check is retried until it passes, and its exit code is the verdict (L1072)
+
+Each check of `deliver.verify` is tried, and while it fails it is tried again, until it passes or its bound is reached:
+`verifyInterval` seconds between two tries (10 by default), `verifyAttempts` tries at most per check (no count by default),
+and `verifyTimeout` seconds for all the checks together (300 by default). Every failed try that is followed by another
+prints one line, `essai 2 en échec : <cause> — nouvel essai dans 10 s`, so a rollout that converges shows its tries
+before `✓ livré et vérifié`. A bound reached fails the delivery (exit 1, class `verification`):
+`vérification en échec après 300 s : <check> — <cause>`, or `après 3 essais` when the count ran out first. `--dry-run` prints
+the rule: `Vérifications (réessayées toutes les 10 s pendant 300 s, 3 essais au plus)`. `cadence verify --retry` uses the
+same interval and count (its own `--retry` duration replaces `verifyTimeout`).
+
+**The exit code of a `command` check is its verdict.** cadence does not read meaning into what a check prints: a
+script that prints a mismatch (`finance-backend sur sha-284aa6e, attendu sha-4f2e6e2`) and exits 0 has a defect, and
+cadence has no generic way to know that line means failure. It happened on 04-12 (an old pod still terminating served
+the old image): the line was printed, then `✓ livré et vérifié`. Fix it in one of two ways:
+
+- **Best: the script exits non-zero** when what it sees is not what it expects (`[ "$seen" = "$want" ] || exit 1`).
+  The check is then retried like any other, and the delivery is red if the mismatch lasts.
+- **Without touching the script: declare its failure pattern**, `failsOn: "<regular expression>"` on the check
+  (JavaScript syntax, case-sensitive, matched line by line on stdout and stderr, ANSI colours removed). A try whose
+  output matches fails even with exit code 0, and is retried. The reason names the pattern and the first matching
+  line: `code 0, mais la sortie contient le motif d'échec attendu sha- : « finance-backend sur sha-284aa6e, attendu
+  sha-4f2e6e2 »`. A non-zero exit still fails on its own. `failsOn` exists only on `command` checks (an `url` check
+  has `status` and `contains`); an invalid expression is refused when `cadence.yaml` is read. The output is read up
+  to its last 1 MiB. With `failsOn`, `cadence verify` and `session start` read the check's output through cadence
+  (relayed unchanged by `verify`, muted by `session start`).
+
+So no delivery ends `livré et vérifié` while a declared mismatch is in the output of its last try: a check passes only
+when it exits 0 **and** its output does not match its `failsOn`.
 
 ## Delivered ≠ finished: `delivered:`, `plan.deliveredState` and blocks (L469)
 
@@ -409,7 +443,7 @@ effect". `session start` uses the same rule; `--sha` always wins.
 Time limits differ from deliver's. `verify` runs all the checks **in parallel**,
 each try with the whole 120 s limit (a `url` request gives up after 20 s; a slow
 check is killed at its limit, "délai dépassé", and takes nothing from the others); results are printed in the order
-of `cadence.yaml`. Retries repeat every 10 s (deliver's interval) up to `--retry`
+of `cadence.yaml`. Retries repeat every `verifyInterval` (10 s by default, at most `verifyAttempts` tries) up to `--retry`
 seconds for each check on its own, so a run lasts at most `--retry` + 120 s.
 deliver, by contrast, runs its checks one after the other, retries each until
 `verifyTimeout` (300 s by default) is spent, and stops at the first check that

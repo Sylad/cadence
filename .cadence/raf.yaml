@@ -6443,6 +6443,11 @@ lots:
     started: 2026-12-06
     review: { date: 2026-12-06, verdict: "conforme : cibles de cd déclassées seulement sans commande ultérieure (cd A && ls reste certain), test d'existence extrait ; ref add ne rerend que les pages manquantes ; fuites + anti-rechute 142/142, porte complète verte sur mini-blue (rc 0)", commit: d72079f6ce806c44aa1c1d302403ba0c7bb37893 }
     finished: 2026-12-06
+  - id: L1081
+    title: "Moteur de lots dans cadence (D-71 du registre parent) : une pile ordonnée de lots que le lead remplit, et un passage périodique qui les lance sur les machines déclarées libres et froides, récupère les runs finis et signale trous et questions — reprend scripts/moteur-lots.sh du dossier parent (vécu 06-12 : créneaux vides et un seul lot qui tourne, plusieurs fois). Mesure : trous (machine libre, pile non vide, heure ouverte) par jour, cible 0 ; lots lancés par jour."
+    status: todo
+    estimate: 2
+    created: 2026-12-06
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

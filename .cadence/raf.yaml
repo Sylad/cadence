@@ -3663,6 +3663,15 @@ lots:
     started: 2026-11-16
     review: { date: 2026-11-16, verdict: "conforme : seconde revue, les 3 constats de la première (branches de environnement.ts testées, ⚠ en séquence, sous-agents hors comparaison) sont corrigés sans nouveau défaut ; porte verte à a719b7b1", commit: a719b7b1402ebdfbdd56fcb78e9982bcb5900071 }
     finished: 2026-11-16
+  - id: L1081
+    title: "Moteur de lots dans cadence (D-71 du registre parent) : une pile ordonnée de lots que le lead remplit, et un passage périodique qui les lance sur les machines déclarées libres et froides, récupère les runs finis et signale trous et questions — reprend scripts/moteur-lots.sh du dossier parent (vécu 06-12 : créneaux vides et un seul lot qui tourne, plusieurs fois). Mesure : trous (machine libre, pile non vide, heure ouverte) par jour, cible 0 ; lots lancés par jour."
+    status: todo
+    estimate: 2
+    created: 2026-12-06
+    notes:
+      - { date: 2026-12-06, text: "06-12 18 h 30, précision de Sylvain : un seul responsable de l'ordre (cadence suivant), le moteur ne fait que boucher les trous. Vécu : cadence suivant ne voit pas les runs délégués (dark-blue, mini-blue) — il proposerait un 2e run sur un projet déjà pris, et un lot lancé non intégré repasse « en cours sans commit : à reprendre ». À faire : runs délégués comptés comme tenant le dépôt, et lot lancé ailleurs jamais relancé. Mesure : TROU du journal du moteur." }
+      - { date: 2026-12-06, text: "06-12 18 h 26 : cadence suivant a proposé L743 (lot de banc) et le moteur l'a lancé sur dark-blue pendant le banc complet de mini-blue ; arrêté par le lead. À faire : un lot de banc (titre « Banc », uses: banc) n'est jamais tiré sur une autre machine que celle du banc, ni pendant un banc." }
+      - { date: 2026-12-06, text: "validé par Sylvain le 06-12 à 18 h 34 : « Oui, L1081 demain » — premier lot de cadence demain, lancé par le moteur" }
   - id: L743
     title: "Banc : bras Fable 5.2 (effort medium puis high) contre Opus 5.5, après le banc complet du 21-11 (D-23, veille #61)"
     status: todo
@@ -6446,15 +6455,6 @@ lots:
     started: 2026-12-06
     review: { date: 2026-12-06, verdict: "conforme : cibles de cd déclassées seulement sans commande ultérieure (cd A && ls reste certain), test d'existence extrait ; ref add ne rerend que les pages manquantes ; fuites + anti-rechute 142/142, porte complète verte sur mini-blue (rc 0)", commit: d72079f6ce806c44aa1c1d302403ba0c7bb37893 }
     finished: 2026-12-06
-  - id: L1081
-    title: "Moteur de lots dans cadence (D-71 du registre parent) : une pile ordonnée de lots que le lead remplit, et un passage périodique qui les lance sur les machines déclarées libres et froides, récupère les runs finis et signale trous et questions — reprend scripts/moteur-lots.sh du dossier parent (vécu 06-12 : créneaux vides et un seul lot qui tourne, plusieurs fois). Mesure : trous (machine libre, pile non vide, heure ouverte) par jour, cible 0 ; lots lancés par jour."
-    status: todo
-    estimate: 2
-    created: 2026-12-06
-    notes:
-      - { date: 2026-12-06, text: "06-12 18 h 30, précision de Sylvain : un seul responsable de l'ordre (cadence suivant), le moteur ne fait que boucher les trous. Vécu : cadence suivant ne voit pas les runs délégués (dark-blue, mini-blue) — il proposerait un 2e run sur un projet déjà pris, et un lot lancé non intégré repasse « en cours sans commit : à reprendre ». À faire : runs délégués comptés comme tenant le dépôt, et lot lancé ailleurs jamais relancé. Mesure : TROU du journal du moteur." }
-      - { date: 2026-12-06, text: "06-12 18 h 26 : cadence suivant a proposé L743 (lot de banc) et le moteur l'a lancé sur dark-blue pendant le banc complet de mini-blue ; arrêté par le lead. À faire : un lot de banc (titre « Banc », uses: banc) n'est jamais tiré sur une autre machine que celle du banc, ni pendant un banc." }
-      - { date: 2026-12-06, text: "validé par Sylvain le 06-12 à 18 h 34 : « Oui, L1081 demain » — premier lot de cadence demain, lancé par le moteur" }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

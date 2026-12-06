@@ -18,6 +18,7 @@ import { etatGit, juger, travailNonLivre, type Jugement } from './juges.js';
 import { preparer } from './preparer.js';
 import { distPerime, ligneRefus, nonCommite } from './refus-complet.js';
 import { signalerHooksNotification } from './notifications.js';
+import { lignesUnites } from './unites.js';
 import { mesurerSansJuge, sansLivrable } from './sans-juge.js';
 import { BANCS_COURT, BARRE_SPEC, banBase, LIBELLE_COURT, bancsARemesurer, bruitParBanc, ecartPaire, SUFFIXE_BRUIT_COMPTE, SUFFIXE_BRUIT_MAIN, ligneHistorique, titreVerdict, parisJour, PUBLIE, rapport, statut, verdict, verdictSansJuge, type MesureSansJuge, type PassageLu, type ResultatBanc, type Verdict } from './verdict.js';
 
@@ -416,6 +417,16 @@ function comparer(racine: string, [a, b]: string[], io: Io): number {
   return ligne.startsWith('Environnement identique') ? 0 : 1;
 }
 
+/** `cadence2 bench statut` : une alerte du banc complet se lit ici (⚠, reprise par le hook de démarrage et le tour) ; toujours 0. */
+function ecrireStatut(s: ReturnType<typeof statut>, emp: string, racine: string, repo: string, io: Io): number {
+  io.out(`banc : dernier passage ${s.dernier ?? 'aucun'} ; garde : banc complet (L975) ; publication ${s.publication_ok ? 'permise' : 'refusée'} sur l'empreinte ${emp}${s.publication_ok ? '' : ` : ${pourPublier(repo)}`}`);
+  for (const l of alertesGarde(s, repo)) io.out(l);
+  const refus = ligneRefus(racine); if (refus) io.out(refus); // un banc complet qui n'a pas mesuré se voit au tour du lead, avec sa cause
+  for (const l of lignesUnites(repo, io.env)) io.out(l); // L1075 : unité du minuteur installée différente de v2/systeme/ (⚠) ou absente (info)
+  if (s.frais_semaine === 0) io.out('⚠ aucun banc frais cette semaine : en ajouter avec « cadence2 bench ajouter »');
+  return 0;
+}
+
 export async function bench(args: string[], io: Io, repo = REPO, machine: Machine = {}): Promise<number> { // machine : charge et attente, remplacées par les tests
   const [sous, ...reste] = args;
   if (sous === '_banc' && reste[0]) return bancEnfant(reste[0], io.out);
@@ -423,14 +434,7 @@ export async function bench(args: string[], io: Io, repo = REPO, machine: Machin
   const hist = existsSync(join(racine, 'historique.jsonl')) ? readFileSync(join(racine, 'historique.jsonl'), 'utf8').split('\n') : [];
   const emp = empreinte(repo);
   const modeles = (): Record<string, string> => { try { return Object.fromEntries(Object.values(chargerBras(racine)).map((d) => [d.nom, d.modele])); } catch { return {}; } };
-  if (sous === 'statut') { // une alerte du banc complet se lit ici (⚠, reprise par le hook de démarrage et le tour)
-    const s = statut(hist, io.now(), emp, modeles(), { ...PUBLIE, sequences: sequencesDe(racine) });
-    io.out(`banc : dernier passage ${s.dernier ?? 'aucun'} ; garde : banc complet (L975) ; publication ${s.publication_ok ? 'permise' : 'refusée'} sur l'empreinte ${emp}${s.publication_ok ? '' : ` : ${pourPublier(repo)}`}`);
-    for (const l of alertesGarde(s, repo)) io.out(l);
-    const refus = ligneRefus(racine); if (refus) io.out(refus); // un banc complet qui n'a pas mesuré se voit au tour du lead, avec sa cause
-    if (s.frais_semaine === 0) io.out('⚠ aucun banc frais cette semaine : en ajouter avec « cadence2 bench ajouter »');
-    return 0;
-  }
+  if (sous === 'statut') return ecrireStatut(statut(hist, io.now(), emp, modeles(), { ...PUBLIE, sequences: sequencesDe(racine) }), emp, racine, repo, io);
   if (sous === 'verifier-publication') { // le banc complet de l'empreinte publie ; une alerte d'une autre empreinte ne bloque pas ; elle suit la ligne du verdict, en ⚠ (cadence release la reprend)
     const s = statut(hist, io.now(), emp, modeles(), { ...PUBLIE, sequences: sequencesDe(racine) });
     io.out(s.publication_ok ? `banc complet vert sur l'empreinte ${emp}`

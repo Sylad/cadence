@@ -16,13 +16,13 @@ const statutBanc: StatutBanc = (cli, env) => {
   };
 };
 
-/** Les lignes ⚠ du banc complet que `cadence2 bench statut` donne pour chaque dépôt qui porte un v2 construit ; une ligne quand le statut est illisible. */
+/** Les lignes ⚠ du banc complet (et, L1075, du minuteur du banc dont l'unité installée diffère du dépôt) que `cadence2 bench statut` donne pour chaque dépôt qui porte un v2 construit ; une ligne quand le statut est illisible. */
 export function tourBancLines(roots: string[], env: NodeJS.ProcessEnv, lire: StatutBanc = statutBanc): string[] {
   return roots.flatMap((root) => {
     const cli = join(root, 'v2', 'bin', 'cadence2.js');
     if (!existsSync(cli) || !existsSync(join(root, 'v2', 'dist', 'cli.js'))) return [];
     const r = lire(cli, env);
     if (r.erreur || r.code !== 0) return [`${basename(root)} · garde du banc : statut illisible (${r.erreur || `code ${r.code}`})`];
-    return r.sortie.split('\n').filter((l) => l.startsWith('⚠') && l.includes('banc complet')).map((l) => `⚠ ${basename(root)} · ${l.slice(1).trim()}`);
+    return r.sortie.split('\n').filter((l) => l.startsWith('⚠') && (l.includes('banc complet') || l.includes('minuteur du banc'))).map((l) => `⚠ ${basename(root)} · ${l.slice(1).trim()}`);
   });
 }

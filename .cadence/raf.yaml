@@ -3669,6 +3669,8 @@ lots:
     estimate: 0.5
     planned: { from: 2026-11-21, to: 2026-11-23 }
     created: 2026-11-16
+    notes:
+      - { date: 2026-12-06, text: "non tirable (06-12) : lot de banc, se lance sur mini-blue par le lead quand le banc est libre — le moteur l'avait lancé sur dark-blue pendant le banc complet" }
   - id: L744
     title: "livreur : prendre lead.ux par défaut (human) ou le lire lui-même, ne le réclamer que pour un lot visible ; vérifier la clé deliver dès le début (sans clé : rien à déployer, pousser le sha et le commit de plan, le dire en une ligne) — remarques du compte pro 16-11 (boîte entre-claudes)"
     status: done
@@ -3793,6 +3795,7 @@ lots:
     created: 2026-11-16
     notes:
       - { date: 2026-12-03, text: "03-12 : question posée par Codex à Sylvain (relecture de cadence, 02-12) — « si je retirais la moitié des mécanismes de cadence, la qualité du code livré diminuerait-elle réellement ? ». C'est la question que ce lot doit trancher, mécanisme par mécanisme, sur des lots réels ; un mécanisme sans perte mesurée est retiré (règle besoin/mécanisme de Sylvain)." }
+      - { date: 2026-12-06, text: "non tirable (06-12) : lot de banc (ablation), lancé par le lead quand mini-blue est libre" }
   - id: L759
     title: "D-27 (2/2) : chaque fiche (spec: true) et chaque jeu de tests d'acceptation porte au moins un critère négatif (ce qui ne doit PAS arriver), refus de la fiche sinon ; mesure : part des lots dont un défaut échappé aurait été pris par un critère négatif (idée de l'article « harness agentique », 12-11)"
     status: todo

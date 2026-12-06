@@ -6424,12 +6424,13 @@ lots:
     finished: 2026-12-06
   - id: L1079
     title: "Paquet du plugin : ne publier que ce que le plugin charge (skills, agents, hooks, bin, dist) — le cache ~/.claude/plugins/cache/cadence garde aujourd'hui tout le dépôt (node_modules, plan, docs) à ~150 Mo par version, 5 versions = ~770 Mo (constat SkillSpector, D-70, 06-12) ; mesure : taille d'une version du cache < 20 Mo, plugin chargé et testé"
-    status: doing
+    status: done
     estimate: 0.5
     quickwin: true
     created: 2026-12-06
     started: 2026-12-06
     review: { date: 2026-12-06, verdict: "conforme — installation réelle dans un HOME jetable : cache 228 Ko au lieu de 162 Mo, 0 lien restant, mêmes 4 skills / 8 agents / hooks ; paquet npm identique (176 fichiers). Mineurs : section de docs/skills.md insérée au milieu d'une liste ; test R3 structurel (ne lance pas claude plugin install).", commit: fb0f5043aa0fcc53794c3335206a27b06540cae8 }
+    finished: 2026-12-06
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

@@ -6413,9 +6413,10 @@ lots:
     finished: 2026-12-05
   - id: L1078
     title: "deliver --sha <x> : quand aucun run CI n'existe pour x mais qu'un descendant poussé n'ajoute que des commits de plan (.cadence/), le dire tout de suite et proposer ce descendant, au lieu d'attendre 5 min puis d'échouer (vécu 05-12 19 h 39, warhammer L236/t3 : CI sur 61293b7 seulement). Mesure : 0 attente de 5 min perdue sur un sha sans run"
-    status: todo
+    status: doing
     estimate: 0.25
     created: 2026-12-05
+    started: 2026-12-06
   - id: L1079
     title: "Paquet du plugin : ne publier que ce que le plugin charge (skills, agents, hooks, bin, dist) — le cache ~/.claude/plugins/cache/cadence garde aujourd'hui tout le dépôt (node_modules, plan, docs) à ~150 Mo par version, 5 versions = ~770 Mo (constat SkillSpector, D-70, 06-12) ; mesure : taille d'une version du cache < 20 Mo, plugin chargé et testé"
     status: todo

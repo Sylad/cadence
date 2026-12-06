@@ -242,14 +242,14 @@ describe('deliver — horodatage et journal des étapes (L516)', () => {
 
   const KEYS = ['lots', 'sha', 'projet', 'etape', 'debut', 'fin', 'duree_s', 'resultat'];
 
-  it('R8 — livraison verte : une ligne JSON valide par étape jouée, dans l\'ordre, avec les huit clés', async () => {
+  it('R8 — livraison verte : une ligne JSON valide par étape jouée, dans l\'ordre, avec les huit clés (et essais pour une vérification, L1072/t1)', async () => {
     const dir = await livre();
     sourceCommit(dir, 'feat(L1): cache');
     expect(await deliver(ctx(dir).c, fakeDeps().deps)).toBe(0);
     const lines = steps(dir);
     expect(lines.map((l) => l.etape)).toEqual(['ci', 'deploiement 1/1', 'verification 1/1']);
     for (const l of lines) {
-      expect(Object.keys(l)).toEqual(KEYS);
+      expect(Object.keys(l)).toEqual(l.etape === 'verification 1/1' ? [...KEYS, 'essais'] : KEYS);
       expect(l).toMatchObject({ lots: ['L1'], sha: headSha(dir), projet: 'demo', resultat: 'ok' });
     }
   });

@@ -152,11 +152,15 @@ export const retryOpts = (config: Pick<DeliverConfig, 'verifyInterval' | 'verify
   ...(config.verifyAttempts === undefined ? {} : { attempts: config.verifyAttempts }),
 });
 
-/** Résultat d'une vérification réessayée : cause du dernier échec (null : effet attendu), essais joués, nombre d'essais épuisé. */
+/**
+ * Résultat d'une vérification réessayée : cause du dernier échec (null : effet attendu), essais joués, nombre d'essais épuisé,
+ * et cause du premier essai quand il a échoué (null s'il a réussi).
+ */
 interface CheckOutcome {
   reason: string | null;
   tries: number;
   exhausted: boolean;
+  first: string | null;
 }
 
 /** Un essai d'une vérification : cause de l'échec, ou null. */
@@ -173,15 +177,39 @@ function tryCheck(c: VerifyCheck, deps: CheckDeps, run: CheckRun): Promise<strin
 export async function retryCheck(c: VerifyCheck, deps: CheckDeps, run: CheckRun, opts: RetryOpts = {}): Promise<CheckOutcome> {
   const interval = opts.intervalMs ?? POLL_VERIFY;
   const max = opts.attempts ?? Infinity;
+  let first: string | null = null;
   for (let tries = 1; ; tries++) {
     const reason = await tryCheck(c, deps, run);
-    if (reason === null) return { reason, tries, exhausted: false };
-    if (tries >= max) return { reason, tries, exhausted: true };
+    if (reason === null) return { reason, tries, exhausted: false, first };
+    first ??= reason;
+    if (tries >= max) return { reason, tries, exhausted: true, first };
     const left = run.until - deps.now();
-    if (left <= 0) return { reason, tries, exhausted: false };
+    if (left <= 0) return { reason, tries, exhausted: false, first };
     // jamais au-delà du délai : une commande tuée « à l'échéance » peut rendre la main un rien avant elle
     const wait = Math.min(interval, left);
     opts.onRetry?.(tries, reason, wait);
     await deps.sleep(wait);
   }
+}
+
+/** Une vérification passée après un ou plusieurs essais en échec (L1072/t1) : le dernier essai fait foi, la ligne verte le dit. */
+export interface Retried {
+  /** « 1/4 » : la vérification parmi celles de deliver.verify. */
+  which: string;
+  /** L'essai qui a réussi (≥ 2). */
+  tries: number;
+  /** Cause du premier essai en échec. */
+  first: string;
+}
+
+/** « au 2e essai de la vérification 1/4 : code 1 », les vérifications réessayées séparées par « ; ». */
+const retriedText = (retried: Retried[]) => retried.map((r) => `au ${r.tries}e essai de la vérification ${r.which} : ${r.first}`).join(' ; ');
+
+/** « — vérifié au 2e essai … » à la fin d'une ligne verte, rien quand chaque vérification a réussi au premier essai. */
+export const retriedNote = (retried: Retried[]) => (retried.length ? ` — vérifié ${retriedText(retried)}` : '');
+
+/** La ligne verte d'une livraison au sha demandé : `what` est « <sha court> en N s ». */
+export function deliveredLine(checks: number, what: string, retried: Retried[]): string {
+  if (retried.length) return `✓ livré et vérifié ${retriedText(retried)} — ${what}`;
+  return `✓ livré${checks ? ' et vérifié' : ''} : ${what}`;
 }

@@ -166,7 +166,8 @@ cadence deliver              # 0 delivered and verified · 1 a step failed · 2 
   `deliveries-failed.log` are unchanged. Each step played (the CI wait, each deploy command, each check) also appends
   one JSON line to `<git common dir>/cadence/deliveries-steps.log`, append-only, with the keys `lots` (lots cited since
   the previous delivery, `[]` if none), `sha`, `projet`, `etape` (`ci`, `deploiement i/n`, `verification i/n`), `debut`
-  and `fin` (ISO 8601 UTC), `duree_s` (seconds, rounded) and `resultat` (`ok` or `echec`). A failing step writes its
+  and `fin` (ISO 8601 UTC), `duree_s` (seconds, rounded) and `resultat` (`ok` or `echec`), plus `essais` (tries played) on
+  a `verification i/n` line (L1072/t1). A failing step writes its
   `echec` line before `deliver` exits 1; steps not played write nothing (no `ci` line when the CI is not waited for or
   `ci: none`). The project script (`deliver.script`) is not a step of this journal. `--dry-run` writes nothing. A write
   error only prints a warning (`deliver : journal des étapes non écrit : <cause>`): the delivery and its code stand.
@@ -187,27 +188,37 @@ cadence deliver              # 0 delivered and verified · 1 a step failed · 2 
 Each check of `deliver.verify` is tried, and while it fails it is tried again, until it passes or its bound is reached:
 `verifyInterval` seconds between two tries (10 by default), `verifyAttempts` tries at most per check (no count by default),
 and `verifyTimeout` seconds for all the checks together (300 by default). Every failed try that is followed by another
-prints one line, `essai 2 en échec : <cause> — nouvel essai dans 10 s`, so a rollout that converges shows its tries
-before `✓ livré et vérifié`. A bound reached fails the delivery (exit 1, class `verification`):
-`vérification en échec après 300 s : <check> — <cause>`, or `après 3 essais` when the count ran out first. `--dry-run` prints
-the rule: `Vérifications (réessayées toutes les 10 s pendant 300 s, 3 essais au plus)`. `cadence verify --retry` uses the
-same interval and count (its own `--retry` duration replaces `verifyTimeout`).
+prints one line, `essai 2 en échec : <cause> — nouvel essai dans 10 s`. A bound reached fails the delivery (exit 1, class
+`verification`): `vérification en échec après 300 s : <check> — <cause>`, or `après 3 essais` when the count ran out first.
+`--dry-run` prints the rule: `Vérifications (réessayées toutes les 10 s pendant 300 s, 3 essais au plus)`. `cadence verify
+--retry` uses the same interval and count (its own `--retry` duration replaces `verifyTimeout`).
 
-**The exit code of a `command` check is its verdict.** cadence does not read meaning into what a check prints: a
-script that prints a mismatch (`finance-backend sur sha-284aa6e, attendu sha-4f2e6e2`) and exits 0 has a defect, and
-cadence has no generic way to know that line means failure. It happened on 04-12 (an old pod still terminating served
-the old image): the line was printed, then `✓ livré et vérifié`. Fix it in one of two ways:
+**A check that passed only after a failed try is said on the green line (L1072/t1).** The last try is the verdict: the
+delivery stays green, but its last line names each check that needed more than one try and the cause of its first
+failure, `✓ livré et vérifié au 2e essai de la vérification 1/4 : code 1 — 6b0d9aa en 41 s` (several such checks are
+joined with ` ; `; with a sha declared or moved by the script: `✓ livré : … en 41 s — vérifié au 2e essai …`). The step
+journal (`deliveries-steps.log`, « Timestamps and step journal » above) keeps `essais`, the number of tries, on every `verification
+i/n` line, green or red. A delivery whose checks all passed on their first try prints the same line as before.
+
+What happened on 04-12: the retry was already there. `finance-tracker/scripts/verify-rollout.sh` exits 1 when the image
+served is not the one expected (its line 16); check 1/4 took 11 s, a failed try (exit 1), 10 s of wait, then a try that
+passed. The delivery was right to be green, but `✓ livré et vérifié` alone hid the failed try, which only showed in the
+lines above it. The green line now says it.
+
+**The exit code of a `command` check is its verdict.** cadence does not read meaning into what a check prints: a script
+that prints a mismatch (`api sur sha-old, attendu sha-new`) and exits 0 has a defect, and cadence has no generic way to
+know that line means failure; it would end `livré et vérifié`. That is a distinct case from 04-12, fixed in one of two ways:
 
 - **Best: the script exits non-zero** when what it sees is not what it expects (`[ "$seen" = "$want" ] || exit 1`).
   The check is then retried like any other, and the delivery is red if the mismatch lasts.
 - **Without touching the script: declare its failure pattern**, `failsOn: "<regular expression>"` on the check
   (JavaScript syntax, case-sensitive, matched line by line on stdout and stderr, ANSI colours removed). A try whose
   output matches fails even with exit code 0, and is retried. The reason names the pattern and the first matching
-  line: `code 0, mais la sortie contient le motif d'échec attendu sha- : « finance-backend sur sha-284aa6e, attendu
-  sha-4f2e6e2 »`. A non-zero exit still fails on its own. `failsOn` exists only on `command` checks (an `url` check
-  has `status` and `contains`); an invalid expression is refused when `cadence.yaml` is read. The output is read up
-  to its last 1 MiB. With `failsOn`, `cadence verify` and `session start` read the check's output through cadence
-  (relayed unchanged by `verify`, muted by `session start`).
+  line: `code 0, mais la sortie contient le motif d'échec attendu sha- : « api sur sha-old, attendu sha-new »`. A
+  non-zero exit still fails on its own. `failsOn` exists only on `command` checks (an `url` check has `status` and
+  `contains`); an invalid expression is refused when `cadence.yaml` is read. The output is read up to its last 1 MiB.
+  With `failsOn`, `cadence verify` and `session start` read the check's output through cadence (relayed unchanged by
+  `verify`, muted by `session start`).
 
 So no delivery ends `livré et vérifié` while a declared mismatch is in the output of its last try: a check passes only
 when it exits 0 **and** its output does not match its `failsOn`.

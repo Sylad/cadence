@@ -226,6 +226,8 @@ interface DeliveryStep {
   /** Secondes, entier arrondi de fin − debut. */
   duree_s: number;
   resultat: 'ok' | 'echec';
+  /** Vérification seulement : essais joués, le dernier faisant foi (L1072/t1). */
+  essais?: number;
 }
 
 /** Ajoute une étape à `deliveries-steps.log` (ajout seul, une ligne JSON par étape) ; `deliveries.log` n'est pas touché. */

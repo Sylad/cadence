@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { deliver, parseDeliverConfig, realDeps, type DeliverConfig, type DeliverDeps } from '../src/deliver/deliver.js';
 import { Plan } from '../src/plan/plan.js';
 import { lastDelivery, sharedStateDir } from '../src/session/state.js';
@@ -11,7 +11,8 @@ import { commit, gitRepo, tempDir } from './helpers.js';
 /**
  * L1072 : une vérification de deliver.verify est rejouée, bornée (verifyTimeout, verifyInterval, verifyAttempts), tant qu'elle
  * échoue ; une commande qui imprime un désaccord mais sort 0 échoue quand son motif d'échec est déclaré (failsOn).
- * Vécu 04-12 : « finance-backend sur sha-284aa6e, attendu sha-4f2e6e2 » imprimé, puis « livré et vérifié ».
+ * Vécu 04-12 (L1072/t1) : le script de vérification sortait 1 sur le désaccord ; 1er essai en échec, 2e réussi, et « livré et vérifié »
+ * taisait l'essai en échec. failsOn sert au cas distinct d'un script qui imprime un désaccord et sort 0.
  */
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: 'ignore' });
@@ -91,7 +92,7 @@ describe('L1072 — cadence.yaml : verifyInterval, verifyAttempts, failsOn', () 
 });
 
 describe('L1072 — deliver ne dit jamais « livré et vérifié » sur un désaccord déclaré', () => {
-  it('vécu L207 : la commande imprime le désaccord et sort 0 à chaque essai → livraison rouge, jamais « vérifié »', async () => {
+  it('la commande imprime le désaccord et sort 0 à chaque essai → livraison rouge, jamais « vérifié »', async () => {
     const dir = pushedRepo();
     const config = cfg(`  verify:\n    - command: ${imageCheck(dir, 99)}\n      failsOn: "attendu sha-"\n  verifyTimeout: 60\n  verifyInterval: 5\n  verifyAttempts: 3\n`);
     const { c, out, err } = ctx(dir, config);
@@ -172,5 +173,66 @@ describe('L1072 — cadence verify lit le même motif d\'échec', () => {
     expect(lines.join('\n')).toContain('motif d\'échec attendu sha-');
     const green = cfg(`  verify:\n    - command: ${imageCheck(tempDir(), 0)}\n      failsOn: "attendu sha-"\n`);
     expect(await verifyCommand({ config: green, sha: 'a'.repeat(40), retry: 0, out: () => {} }, deps)).toBe(0);
+  });
+});
+
+/** Commande de vérification qui sort 1 (désaccord) aux `bad` premiers essais, 0 ensuite : un script correct, qui fait foi par son code. */
+function exitingCheck(dir: string, bad: number): string {
+  const script = join(dir, 'rollout.sh');
+  writeFileSync(
+    script,
+    `n=$(cat "${dir}/.essais" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "${dir}/.essais"\n` +
+      `if [ $n -le ${bad} ]; then echo "image servie sha-old, attendu sha-new"; exit 1; fi\n` +
+      'exit 0\n',
+  );
+  return `sh ${script}`;
+}
+
+const stepLines = (dir: string) =>
+  readFileSync(join(sharedStateDir(dir), 'deliveries-steps.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
+
+describe('L1072/t1 — une vérification passée au réessai : la ligne verte et le journal le disent, la livraison reste verte', () => {
+  it('vécu 04-12 : 1er essai sorti 1, 10 s d\'attente, 2e essai réussi → « livré et vérifié au 2e essai de la vérification 1/2 : code 1 »', async () => {
+    const dir = pushedRepo();
+    const config = cfg(`  verify:\n    - command: ${exitingCheck(dir, 1)}\n    - command: "true"\n`);
+    const { c, out } = ctx(dir, config);
+    const { deps, sleeps } = fastRealDeps(dir);
+    expect(await deliver(c, deps)).toBe(0); // le dernier essai fait foi
+    expect(sleeps).toEqual([10_000]);
+    const green = out.find((l) => l.includes('✓ livré'));
+    expect(green).toMatch(/✓ livré et vérifié au 2e essai de la vérification 1\/2 : code 1 — [0-9a-f]{7} en \d+ s$/);
+    expect(lastDelivery(sharedStateDir(dir))).not.toBeNull();
+    expect(stepLines(dir).map((l) => [l.etape, l.resultat, l.essais])).toEqual([
+      ['verification 1/2', 'ok', 2],
+      ['verification 2/2', 'ok', 1],
+    ]);
+  });
+
+  it('plusieurs vérifications réessayées : chacune nommée avec son essai et la cause de son 1er échec', async () => {
+    const dir = pushedRepo();
+    const config = cfg(`  verify:\n    - command: ${exitingCheck(dir, 2)}\n    - url: https://app.example/\n  verifyInterval: 2\n`);
+    const { c, out } = ctx(dir, config);
+    let fetches = 0;
+    const { deps } = fastRealDeps(dir);
+    deps.fetch = async () => (++fetches === 1 ? { status: 502, text: '' } : { status: 200, text: '' });
+    expect(await deliver(c, deps)).toBe(0);
+    expect(out.find((l) => l.includes('✓ livré'))).toContain(
+      '✓ livré et vérifié au 3e essai de la vérification 1/2 : code 1 ; au 2e essai de la vérification 2/2 : statut 502 (attendu 200) — ',
+    );
+    expect(stepLines(dir).map((l) => l.essais)).toEqual([3, 2]);
+  });
+
+  it('une vérification en échec garde aussi son nombre d\'essais au journal', async () => {
+    const dir = pushedRepo();
+    const { c } = ctx(dir, cfg(`  verify:\n    - command: ${exitingCheck(dir, 99)}\n  verifyAttempts: 3\n`));
+    expect(await deliver(c, fastRealDeps(dir).deps)).toBe(1);
+    expect(stepLines(dir)).toMatchObject([{ etape: 'verification 1/1', resultat: 'echec', essais: 3 }]);
+  });
+
+  it('réussie au 1er essai : la ligne verte est celle d\'avant', async () => {
+    const dir = pushedRepo();
+    const { c, out } = ctx(dir, cfg('  verify:\n    - command: "true"\n'));
+    expect(await deliver(c, fastRealDeps(dir).deps)).toBe(0);
+    expect(out.find((l) => l.includes('✓ livré'))).toMatch(/✓ livré et vérifié : [0-9a-f]{7} en \d+ s$/);
   });
 });

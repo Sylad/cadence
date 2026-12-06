@@ -103,14 +103,19 @@ export async function pollGithubCi(ctx: DeliverCtx, deps: DeliverDeps, sha: stri
   }
 }
 
+/** Ce qu'une étape ajoute à sa ligne : `essais`, le nombre d'essais d'une vérification (L1072/t1). */
+export type StepExtra = { essais?: number };
+/** Écrit une ligne du journal des étapes. */
+export type StepWriter = (etape: string, debut: number, ok: boolean, extra?: StepExtra) => void;
+
 /**
  * Journal des étapes : `step(etape, debut, ok)` ajoute une ligne à `deliveries-steps.log`. Une mesure, jamais bloquante :
  * une écriture qui échoue est signalée une seule fois, la livraison continue. `lots` n'est lu qu'à la première écriture.
  */
-export function stepJournal(ctx: DeliverCtx, deps: Pick<DeliverDeps, 'now'>, sha: string, lots: () => string[]) {
+export function stepJournal(ctx: DeliverCtx, deps: Pick<DeliverDeps, 'now'>, sha: string, lots: () => string[]): StepWriter {
   let known: string[] | null = null;
   let warned = false;
-  return (etape: string, debut: number, ok: boolean): void => {
+  return (etape: string, debut: number, ok: boolean, extra: StepExtra = {}): void => {
     try {
       const fin = deps.now();
       appendStep(ctx.state, {
@@ -122,6 +127,7 @@ export function stepJournal(ctx: DeliverCtx, deps: Pick<DeliverDeps, 'now'>, sha
         fin: new Date(fin).toISOString(),
         duree_s: Math.round((fin - debut) / 1000),
         resultat: ok ? 'ok' : 'echec',
+        ...extra,
       });
     } catch (e) {
       if (!warned) ctx.err(`deliver : journal des étapes non écrit : ${(e as Error).message}`);

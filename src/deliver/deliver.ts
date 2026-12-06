@@ -6,14 +6,16 @@ import { parse } from 'yaml';
 import { onTermination, readProcs, SIGNAL_GRACE_MS, SIGNAL_PENDING_MS, TreeTracker } from '../proc.js';
 import type { Day } from '../dates.js';
 import { headSha, isAncestor, onRemote, repoStatus, resolveCommit } from '../git.js';
-import { ghRuns, planOnlySince, pollGithubCi, stamped, stepJournal } from './deliver-ci.js';
+import { ghRuns, planOnlySince, pollGithubCi, stamped, stepJournal, type StepWriter } from './deliver-ci.js';
 import { refreshArticles } from './deliver-articles.js';
 import { markDelivered } from './deliver-mark.js';
 import { deliveredTarget, guardMessage } from './deliver-tete.js';
 import { deliveredIds, deliveredLots } from './deliver-lots.js';
 import { type Blocks, previousDelivery, readBlocks } from './deliver-blocks.js';
 import { describeArticle, type ArticleRule } from './articles.js';
-import { codeText, describeCheck, parseCheck, parseRetry, relayOutput, retryCheck, retryOpts, retryText, TIMED_OUT } from './deliver-verify.js';
+import {
+  codeText, deliveredLine, describeCheck, parseCheck, parseRetry, relayOutput, retryCheck, retriedNote, retryOpts, retryText, TIMED_OUT, type Retried,
+} from './deliver-verify.js';
 import { RafError, type Lot, type Plan } from '../plan/plan.js';
 import { appendDelivery, appendFailedDelivery, type FailClass, lockAlive, lockFault, lockPath, readLock, releaseLock, removeStaleLock, writeLock } from '../session/state.js';
 
@@ -449,7 +451,7 @@ export async function deliver(ctx: DeliverCtx, deps: DeliverDeps): Promise<numbe
       }
     }
 
-    const failed = await verifyAll(ctx, deps, sha, env, step);
+    const { failed, retried } = await verifyAll(ctx, deps, sha, env, step);
     if (failed) return fail(failed.message, 'verification', failed.tail);
 
     // Ce qui est journalisé : le sha que le script déclare (CADENCE_DEPLOYED_FILE) l'emporte. Sans déclaration, un script qui a commité
@@ -469,9 +471,10 @@ export async function deliver(ctx: DeliverCtx, deps: DeliverDeps): Promise<numbe
     const prev = previousDelivery(ctx);
     appendDelivery(ctx.state, ctx.today, final, ctx.block);
     const took = `en ${Math.round((deps.now() - startedAt) / 1000)} s`;
-    if (how === 'declared') out(stamped(deps, `✓ livré : ${final.slice(0, 7)} (sha déclaré par le script) ${took}`));
-    else if (how === 'moved') out(stamped(deps, `✓ livré : ${final.slice(0, 7)} (tête déplacée par le script depuis ${env.CADENCE_SHORT}) ${took}`));
-    else out(stamped(deps, `✓ livré${config.verify.length ? ' et vérifié' : ''} : ${env.CADENCE_SHORT} ${took}`));
+    // Une vérification passée après un essai en échec ne rend pas la livraison rouge, mais la ligne verte le dit (L1072/t1).
+    if (how === 'declared') out(stamped(deps, `✓ livré : ${final.slice(0, 7)} (sha déclaré par le script) ${took}${retriedNote(retried)}`));
+    else if (how === 'moved') out(stamped(deps, `✓ livré : ${final.slice(0, 7)} (tête déplacée par le script depuis ${env.CADENCE_SHORT}) ${took}${retriedNote(retried)}`));
+    else out(stamped(deps, deliveredLine(config.verify.length, `${env.CADENCE_SHORT} ${took}`, retried)));
     announceDelivered(ctx, prev, final);
     return 0;
   } finally {
@@ -491,27 +494,33 @@ async function waitCi(ctx: DeliverCtx, deps: DeliverDeps, sha: string, env: Reco
   return pollGithubCi(ctx, deps, sha, env.CADENCE_BRANCH);
 }
 
-/** Chaque vérification est réessayée jusqu'au délai commun ; message d'échec ou null. */
+/**
+ * Chaque vérification est réessayée jusqu'au délai commun ; message d'échec, ou les vérifications qui n'ont réussi
+ * qu'après un essai en échec (le dernier essai fait foi : la livraison est verte, la ligne verte le dit).
+ */
 async function verifyAll(
   ctx: DeliverCtx,
   deps: DeliverDeps,
   sha: string,
   env: Record<string, string>,
-  step: (etape: string, debut: number, ok: boolean) => void,
-): Promise<{ message: string; tail: string[] } | null> {
+  step: StepWriter,
+): Promise<{ failed: { message: string; tail: string[] } | null; retried: Retried[] }> {
   const deadline = deps.now() + ctx.config.verifyTimeout * 1000;
+  const retried: Retried[] = [];
+  const total = ctx.config.verify.length;
   for (const [i, c] of ctx.config.verify.entries()) {
     const label = describeCheck(c, sha);
-    ctx.out(stamped(deps, `→ vérification ${i + 1}/${ctx.config.verify.length} : ${label}`));
+    ctx.out(stamped(deps, `→ vérification ${i + 1}/${total} : ${label}`));
     const checkStart = deps.now();
     const onRetry = (n: number, why: string, waitMs: number) => ctx.out(stamped(deps, `  essai ${n} en échec : ${why} — nouvel essai dans ${Math.ceil(waitMs / 1000)} s`));
     const run = { sha, env, until: deadline, attemptMs: () => deadline - deps.now() };
-    const { reason, tries, exhausted } = await retryCheck(c, deps, run, { ...retryOpts(ctx.config), onRetry });
-    step(`verification ${i + 1}/${ctx.config.verify.length}`, checkStart, reason === null);
+    const { reason, tries, exhausted, first } = await retryCheck(c, deps, run, { ...retryOpts(ctx.config), onRetry });
+    step(`verification ${i + 1}/${total}`, checkStart, reason === null, { essais: tries });
     const after = exhausted ? `${tries} essai${tries > 1 ? 's' : ''}` : `${ctx.config.verifyTimeout} s`;
-    if (reason !== null) return { message: `vérification en échec après ${after} : ${label} — ${reason}`, tail: c.command !== undefined ? (deps.lastOutput?.() ?? []) : [] };
+    if (reason !== null) return { failed: { message: `vérification en échec après ${after} : ${label} — ${reason}`, tail: c.command !== undefined ? (deps.lastOutput?.() ?? []) : [] }, retried };
+    if (first !== null) retried.push({ which: `${i + 1}/${total}`, tries, first });
   }
-  return null;
+  return { failed: null, retried };
 }
 
 /** Ce qu'il faut pour annoncer les lots livrés et rafraîchir leur article : deliver, et `cadence verify` quand il inscrit une ligne verte. */

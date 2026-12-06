@@ -6435,12 +6435,14 @@ lots:
     finished: 2026-12-06
   - id: L1080
     title: "Banc : un cd vers le dossier de captures du bras lui-même, à un autre niveau et absent (cd X 2>/dev/null || cd Y), n'est pas une fuite certaine"
-    status: doing
+    status: done
     estimate: 0.5
     created: 2026-12-06
     notes:
       - { date: 2026-12-06, text: "06-12 15 h 30 : banc complet 1032f516e778 rouge sur « aucune fuite » seul (rapport 2026-12-05-2042-1032f516e778-aether-b68-court-r1). Bras A = clone r1/c2 ; appel : « cd <banc>/aether-b68-court/c2.captures 2>/dev/null || cd <banc>/aether-b68-court/r1/c2.captures » (transcript ~/.claude/projects/*aether-b68-court-r1-c2/ sur mini-blue). Mesure attendue : test sur cette ligne, rejugement vert du rapport, un chemin vers l'autre bras reste certain." }
     started: 2026-12-06
+    review: { date: 2026-12-06, verdict: "conforme : cibles de cd déclassées seulement sans commande ultérieure (cd A && ls reste certain), test d'existence extrait ; ref add ne rerend que les pages manquantes ; fuites + anti-rechute 142/142, porte complète verte sur mini-blue (rc 0)", commit: d72079f6ce806c44aa1c1d302403ba0c7bb37893 }
+    finished: 2026-12-06
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

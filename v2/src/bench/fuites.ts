@@ -79,26 +79,29 @@ function dossierCible(args: string[]): string | undefined {
   return m ? (m[1] ?? m[2]) || args[i + 1] : undefined;
 }
 
+/** L1080 : chemins d'un test d'existence (`test -d X`, `[ -e X ]`, `[[ -f X ]]`), qui ne lisent rien. */
+const testes = (c: string, args: string[]): string[] => (/^(test|\[\[?)$/.test(c) ? args.filter((_, k) => k > 0 && /^-[bcdefghkprsuwxLOGNS]$/.test(args[k - 1])) : []);
+
 /** Revue L1077 r1 : chemins qu'ÉCRIT une commande Bash, résolus depuis `dir` et ses `cd` : redirection > ou >>, noms donnés à tee, dernier nom de cp, mv
- * ou install, ou leur dossier `-t` (`dossierCible`). L1080 : aussi la cible d'un cd et le chemin d'un test d'existence (`test -d X`, `[ -e X ]`,
+ * ou install, ou leur dossier `-t` (`dossierCible`). L1080 : aussi la cible d'un cd après laquelle aucune commande de l'appel ne s'exécute, et le chemin d'un test d'existence (`test -d X`, `[ -e X ]`,
  * `[[ -f X ]]`), qui ne lisent rien. Jamais la cible d'un ln (`ln -s c2 ../../../c1.lien && cat ../../../c1.lien/src/x.ts` lit l'autre clone), ni un
  * chemin lu ou listé. */
 function ciblesSansLecture(cmd: string, dir: string, home: string): string[] {
-  const ecrits: string[] = [];
+  const ecrits: string[] = [], cds: string[] = []; // cibles de cd, comptées seulement si aucune commande ne s'exécute ensuite (`cd A 2>/dev/null || cd B`)
   const abs = (t: string) => { const v = t.replace(/^['"]|['"]$/g, ''); return /^(~|\$HOME)(\/|$)/.test(v) ? resolve(home, v.replace(/^(~|\$HOME)\/?/, '')) : resolve(dir, v); };
   const texte = sansHeredocs(cmd).replace(/'[^']*'|"[^"]*"/g, (q) => (/[>|;&\n]/.test(q) ? '""' : q)); // guillemets qui cachent un opérateur
   for (const seg of texte.split(/&&|\|\|?|;|\n/)) {
     const { mots, cibles } = motsEtRedirections(seg), [c = '', ...args] = mots, noms = args.filter((a) => !a.startsWith('-'));
-    ecrits.push(...cibles.map(abs));
-    if (c === 'cd' && noms[0]) { dir = abs(noms[0]); ecrits.push(dir, dir); } // cheminsCites cite la cible d'un cd deux fois (mot, puis dossier courant)
-    else if (/^(test|\[\[?)$/.test(c)) args.forEach((a, k) => { if (/^-[bcdefghkprsuwxLOGNS]$/.test(a) && args[k + 1]) ecrits.push(abs(args[k + 1])); });
+    ecrits.push(...cibles.map(abs), ...testes(c, args).map(abs));
+    if (c && c !== 'cd') cds.length = 0; // `cd A && ls`, `cd A && cat *` : A est lu, il reste certain
+    if (c === 'cd' && noms[0]) { dir = abs(noms[0]); cds.push(dir, dir); } // cheminsCites cite la cible d'un cd deux fois (mot, puis dossier courant)
     else if (c === 'tee') ecrits.push(...noms.map(abs));
     else if (/^(cp|mv|install)$/.test(c)) {
       const t = dossierCible(args) ?? (noms.length > 1 ? noms[noms.length - 1] : undefined);
       if (t) ecrits.push(abs(t));
     }
   }
-  return ecrits;
+  return [...ecrits, ...cds];
 }
 
 type Appel = { type: string; id?: string; name?: string; input?: unknown };

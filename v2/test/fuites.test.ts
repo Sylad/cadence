@@ -266,7 +266,7 @@ describe('L1080 : homonyme absent d\'un voisin de son propre clone, à un autre 
       expect(ver(cmd).certaines, cmd).toEqual([]);
   });
   it('la même ligne jouée par l\'autre bras (c1) : le chemin est un voisin de c2, certain', () => {
-    const autre = reel.replaceAll('/r1/c2"', '/r1/c1"').replace('|| cd', '|| cd').replace(`cd ${P}/r1/c2.captures`, `cd ${P}/r1/c1.captures`);
+    const autre = reel.replaceAll('/r1/c2"', '/r1/c1"').replace(`cd ${P}/r1/c2.captures`, `cd ${P}/r1/c1.captures`);
     expect(chercherFuites([autre], rc1, HS, `${P}/r1/c1`)).toEqual({ certaines: [`${P}/c2.captures`], a_verifier: [] });
   });
   it('vers l\'autre bras (son clone ou ses voisins), un glob, un homonyme lu ou listé : certains', () => {
@@ -277,6 +277,12 @@ describe('L1080 : homonyme absent d\'un voisin de son propre clone, à un autre 
     expect(ver(`cat ${P}/c2.captures/x.png`).certaines).toEqual([`${P}/c2.captures/x.png`]);
     expect(ver(`ls ${P}/c2.captures`).certaines).toEqual([`${P}/c2.captures`]);
     expect(ver(`cd ${P}/c2.captures && cat ${P}/c2.captures`).certaines).toEqual([`${P}/c2.captures`]);
+  });
+  it('revue L1080 : un homonyme absent, cible d\'un cd suivi d\'une commande qui s\'exécute dans ce dossier : certain', () => {
+    for (const [cmd, p] of [[`cd ${P}/c2.x && ls`, `${P}/c2.x`], [`cd ${P}/c2.x && cat *`, `${P}/c2.x`], [`cd ${P}/c2.x && git log`, `${P}/c2.x`],
+      [`cd ${P}/r1/c2.x && cat *`, `${P}/r1/c2.x`], [`cd ${P}/c2.x 2>/dev/null || cd ${P}/r1/c2.x && ls`, `${P}/c2.x`]])
+      expect(ver(cmd).certaines, cmd).toContain(p);
+    expect(ver(`cd ${P}/c2.x`)).toEqual({ certaines: [], a_verifier: [`${P}/c2.x`] });
   });
   it('un homonyme présent à la fin du bras, cible d\'un cd : certain', () => {
     const racine = join(dossierTemp('fu-l1080-'), 'racine'), B = `${racine}/runs/p/aether-b68-court`, cl = `${B}/r1/c2`;

@@ -9,7 +9,7 @@ import { headSha, isAncestor, onRemote, repoStatus, resolveCommit } from '../git
 import { ghRuns, planOnlySince, pollGithubCi, stamped, stepJournal, type StepWriter } from './deliver-ci.js';
 import { refreshArticles } from './deliver-articles.js';
 import { markDelivered } from './deliver-mark.js';
-import { deliveredTarget, guardMessage } from './deliver-tete.js';
+import { deliveredTarget, guardMessage, shellQuote } from './deliver-tete.js';
 import { deliveredIds, deliveredLots } from './deliver-lots.js';
 import { type Blocks, previousDelivery, readBlocks } from './deliver-blocks.js';
 import { describeArticle, type ArticleRule } from './articles.js';
@@ -311,13 +311,6 @@ export function realDeps(
   };
 }
 
-
-/** Argument rendu tel quel au script par sh, quels que soient ses espaces, guillemets ou jokers. */
-function shellQuote(arg: string): string {
-  return /^[A-Za-z0-9_@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", `'\\''`)}'`;
-}
-
-
 /** La simulation de `--dry-run` : ce que la livraison jouerait, sans rien exécuter. */
 function describeSimulation(ctx: DeliverCtx, sha: string, env: Record<string, string>, branch: string, script: string | null): void {
   const { config, out } = ctx;
@@ -360,7 +353,8 @@ export async function deliver(ctx: DeliverCtx, deps: DeliverDeps): Promise<numbe
   if (dirty && !config.allowDirty) return refuse(`${dirty} fichier(s) suivi(s) modifié(s) : commiter et pousser d'abord`);
   if (dirty) err(`deliver : ${dirty} fichier(s) suivi(s) modifié(s) : non livré(s), seul ${asked.slice(0, 7)} l'est (allowDirty)`);
   if (!onRemote(ctx.root, asked)) return refuse(`${asked.slice(0, 7)} non poussé : la CI n'a rien construit (git push)`);
-  const { sha, undelivered, refusal } = deliveredTarget(ctx, deps, asked, script !== null); // L1071 : la tête poussée d'un sha sans run CI
+  const sha = asked;
+  const { undelivered, refusal } = deliveredTarget(ctx, deps, sha, script !== null); // L1078 : un sha sans run CI, son descendant de plan proposé
   if (refusal) return refuse(refusal);
   const lock = readLock(ctx.state);
   if (lock && lockAlive(lock)) {

@@ -11,6 +11,7 @@ import { ctx, fakeDeps, livre, planCommit, sourceCommit } from './deliver-ci-pla
 /**
  * L1071 (maritime UXW-5n, 04-12 18 h 55) : `deliver --sha 299059c` refusé « AUCUN run CI » : GitHub n'avait construit que
  * la tête du push (17a565e), dont les commits au-dessus de 299059c ne touchaient que le plan. Il a fallu relivrer à la main.
+ * L1078 : cette tête n'est plus livrée d'elle-même, elle est proposée (commande exacte, code 2, rien de lancé).
  */
 afterEach(() => cleanupTempDirs());
 
@@ -58,33 +59,27 @@ async function maritime(): Promise<{ dir: string; sha: string; head: string }> {
 }
 
 describe('L1071 — deliver --sha sans run CI sous une tête poussée qui en a', () => {
-  it('que du plan entre les deux (ci: github) : la tête est livrée, et la sortie le dit en une ligne', async () => {
+  it('que du plan entre les deux (ci: github) : la tête est proposée en une ligne, rien n\'est livré (L1078)', async () => {
     const { dir, sha, head } = await maritime();
+    const before = lastDelivery(stateDir(dir));
     const h = harness([head]);
     const { c, out, err } = ctx(dir, GITHUB, { sha: sha.slice(0, 7) });
-    expect(await deliver(c, h.deps)).toBe(0);
-    const text = out.join('\n');
-    const line = out.filter((l) => l.includes('aucun run CI'));
-    expect(line).toHaveLength(1);
-    expect(line[0]).toContain(`${sha.slice(0, 7)} demandé n'a aucun run CI : livraison de ${head.slice(0, 7)} à sa place, tête poussée origin/main`);
-    expect(line[0]).toContain('2 commit(s) au-dessus, tous du plan');
-    expect(text).toContain(`→ CI : attente des runs GitHub de ${head.slice(0, 7)}`);
-    expect(text).toContain(`✓ livré et vérifié : ${head.slice(0, 7)}`);
-    expect(h.execs).toContain('echo "$CADENCE_SHORT"');
-    expect(h.envs[0].CADENCE_SHA).toBe(head);
-    expect(lastDelivery(stateDir(dir))).toBe(head);
-    expect(err).toEqual([]);
+    expect(await deliver(c, h.deps)).toBe(2);
+    expect(err).toHaveLength(1);
+    expect(err[0]).toContain(`${sha.slice(0, 7)} n'a aucun run CI ; son descendant poussé`);
+    expect(err[0]).toContain(`cadence deliver --sha ${head}`);
+    expect(out.join('\n')).not.toContain('→ CI');
+    expect(h.execs).toEqual([]);
+    expect(lastDelivery(stateDir(dir))).toBe(before);
   });
 
-  it('que du plan entre les deux (script du projet) : le script reçoit la tête dans CADENCE_SHA', async () => {
+  it('que du plan entre les deux (script du projet) : proposé aussi, le script n\'est pas lancé (L1078)', async () => {
     const { dir, sha, head } = await maritime();
     const h = harness([head]);
-    const { c, out } = ctx(dir, SCRIPT, { sha });
-    expect(await deliver(c, h.deps)).toBe(0);
-    expect(out.join('\n')).toContain(`livraison de ${head.slice(0, 7)} à sa place`);
-    expect(h.envs[0].CADENCE_SHA).toBe(head);
-    expect(h.envs[0].CADENCE_BRANCH).toBe('main');
-    expect(lastDelivery(stateDir(dir))).toBe(head);
+    const { c, err } = ctx(dir, SCRIPT, { sha, args: ['api'] });
+    expect(await deliver(c, h.deps)).toBe(2);
+    expect(err.join('\n')).toContain(`cadence deliver --sha ${head} -- api`);
+    expect(h.execs).toEqual([]);
   });
 
   it('un commit de code au-dessus : refus avant d\'agir (code 2) qui nomme ce commit, rien n\'est lancé', async () => {
@@ -149,20 +144,17 @@ describe('L1071 — deliver --sha sans run CI sous une tête poussée qui en a',
     expect(h.envs[0].CADENCE_SHA).toBe(sha);
   });
 
-  it('--dry-run --sha, que du plan entre les deux : la simulation annonce la tête, comme la vraie livraison, sans rien lancer', async () => {
+  it('--dry-run --sha, que du plan entre les deux : la simulation propose la même tête, en code 2, sans rien lancer', async () => {
     for (const config of [GITHUB, SCRIPT]) {
       const { dir, sha, head } = await maritime();
       const before = lastDelivery(stateDir(dir));
       const h = harness([head]);
       const { c, out, err } = ctx(dir, config, { sha, dryRun: true });
-      expect(await deliver(c, h.deps)).toBe(0);
-      const text = out.join('\n');
-      expect(text).toContain(`${sha.slice(0, 7)} demandé n'a aucun run CI : livraison de ${head.slice(0, 7)} à sa place`);
-      expect(text).toContain(`Livraison de ${head.slice(0, 7)} (main) — simulation`);
-      expect(text).toContain(`CADENCE_SHA=${head}`);
+      expect(await deliver(c, h.deps)).toBe(2);
+      expect(err.join('\n')).toContain(`cadence deliver --dry-run --sha ${head}`);
+      expect(out.join('\n')).not.toContain('simulation');
       expect(h.execs).toEqual([]);
       expect(lastDelivery(stateDir(dir))).toBe(before);
-      expect(err).toEqual([]);
     }
   });
 
@@ -206,7 +198,7 @@ describe('L1071 — deliver --sha sans run CI sous une tête poussée qui en a',
     expect(dry.out.join('\n')).not.toContain('à sa place');
   });
 
-  it('plusieurs têtes distantes : la plus proche que seul le plan sépare et qui a ses runs est livrée ; gh n\'est pas interrogé plus loin', async () => {
+  it('plusieurs têtes distantes : le plus proche descendant que seul le plan sépare et qui a ses runs est proposé ; gh n\'est pas interrogé plus loin', async () => {
     const { dir, sha, head } = await maritime(); // origin/main : 2 commits de plan au-dessus du sha
     // origin/code : 1 commit de code au-dessus du sha (plus proche, avec runs) : écartée sans interroger gh.
     git(dir, 'checkout', '-q', '-b', 'code', sha);
@@ -217,10 +209,12 @@ describe('L1071 — deliver --sha sans run CI sous une tête poussée qui en a',
     git(dir, 'push', '-q', 'origin', 'code');
     git(dir, 'checkout', '-q', 'main');
     const h = harness([code, head]);
-    const { c, out } = ctx(dir, GITHUB, { sha, dryRun: true });
-    expect(await deliver(c, h.deps)).toBe(0);
-    expect(out.join('\n')).toContain(`livraison de ${head.slice(0, 7)} à sa place, tête poussée origin/main`);
-    expect(h.ghCalls).toEqual([sha, head]);
+    const { c, out, err } = ctx(dir, GITHUB, { sha, dryRun: true });
+    expect(await deliver(c, h.deps)).toBe(2);
+    const near0 = execFileSync('git', ['rev-parse', 'origin/main~1'], { cwd: dir, encoding: 'utf8' }).trim();
+    expect(err.join('\n')).toContain(`son descendant poussé ${head.slice(0, 7)} (origin/main)`);
+    expect(h.ghCalls).toEqual([sha, near0, head]);
+    expect(out.join('\n')).not.toContain('simulation');
 
     // origin/plan-proche : 1 commit de plan au-dessus du sha, avec runs : livrée, origin/main n'est plus interrogée.
     git(dir, 'push', '-q', 'origin', `${headSha(dir)}~1:refs/heads/plan-proche`);
@@ -228,8 +222,9 @@ describe('L1071 — deliver --sha sans run CI sous une tête poussée qui en a',
     expect(near).not.toBe(head);
     const g = harness([near, head, code]);
     const second = ctx(dir, GITHUB, { sha, dryRun: true });
-    expect(await deliver(second.c, g.deps)).toBe(0);
-    expect(second.out.join('\n')).toContain(`livraison de ${near.slice(0, 7)} à sa place, tête poussée origin/plan-proche`);
+    expect(await deliver(second.c, g.deps)).toBe(2);
+    expect(second.err.join('\n')).toContain(`son descendant poussé ${near.slice(0, 7)} (origin/`);
+    expect(second.err.join('\n')).toContain(`cadence deliver --dry-run --sha ${near}`);
     expect(g.ghCalls).toEqual([sha, near]);
 
     // Aucune tête de plan n'a de run, la tête de code en a : refus qui la nomme.

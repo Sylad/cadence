@@ -1,18 +1,19 @@
 import { deliveryLots, isPlanSideOnly } from '../plan/audit.js';
 import { changedFiles, isAncestor, readCommits, tryGit, type Commit } from '../git.js';
-import type { Plan } from '../plan/plan.js';
 import { previousDelivery } from './deliver-blocks.js';
-import { planOnlySince, stamped } from './deliver-ci.js';
+import { planOnlySince } from './deliver-ci.js';
 import type { DeliverCtx, DeliverDeps, GhRun } from './deliver.js';
 
 /**
  * L1071 (maritime, 04-12) : `deliver --sha 299059c` refusé « AUCUN run CI » parce que GitHub ne construit que la tête d'un
- * push (17a565e), dont les commits au-dessus de 299059c ne touchaient que le plan. Quand le sha n'a aucun run et qu'une
- * tête poussée qui le contient en a, la livraison prend cette tête si chaque commit entre les deux est du côté du plan
- * (`isPlanSideOnly` : le plan, `.cadence/**` dont le registre des demandes, les fichiers que le plan régénère) ; un seul
- * commit d'autre chose et elle refuse en le nommant.
+ * push (17a565e), dont les commits au-dessus de 299059c ne touchaient que le plan. L1078 (warhammer, 05-12) : la même
+ * situation attendait 5 min avant d'échouer. Quand le sha n'a aucun run, avant toute attente, on cherche un descendant
+ * poussé qui en a et que seuls des commits du côté du plan séparent du sha (`isPlanSideOnly` : le fichier de plan lu dans
+ * la configuration, `.cadence/**` dont le registre des demandes, les fichiers que le plan régénère) : la livraison s'arrête
+ * (code 2) en le proposant avec la commande exacte, sans jamais le livrer d'elle-même. Une tête poussée qui en a mais qu'un
+ * commit d'autre chose sépare du sha nomme ce commit dans le refus.
  */
-type HeadChoice = { kind: 'sha' } | { kind: 'head'; head: string; line: string } | { kind: 'refuse'; message: string };
+type HeadChoice = { kind: 'sha' } | { kind: 'refuse'; message: string };
 type Gh = (sha: string, branch?: string) => GhRun[];
 interface Tip {
   sha: string;
@@ -20,8 +21,22 @@ interface Tip {
   branch: string;
   distance: number;
 }
+/** Un descendant poussé du sha, atteint par des commits de plan seuls (`commits`, du plus ancien au plus récent, lui compris). */
+interface Candidate {
+  sha: string;
+  tip: Tip;
+  commits: Commit[];
+}
+
+/** Descendants interrogés au plus : gh coûte jusqu'à trois appels d'API par sha. */
+const MAX_CANDIDATES = 10;
 
 const short = (sha: string) => sha.slice(0, 7);
+
+/** Argument rendu tel quel au script par sh, quels que soient ses espaces, guillemets ou jokers. */
+export function shellQuote(arg: string): string {
+  return /^[A-Za-z0-9_@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", `'\\''`)}'`;
+}
 
 export const guardMessage = (sha: string, lots: { id: string; state: string }[]) =>
   `${short(sha)} contient des commits de lots ni terminés ni prêts : ${lots.map((l) => `${l.id} (${l.state})`).join(', ')} ; livrer un sha antérieur, ou relire ces lots (raf review) avant`;
@@ -61,9 +76,16 @@ function runsOf(gh: Gh, sha: string, branch?: string): GhRun[] | null {
   }
 }
 
-const headLine = (sha: string, tip: Tip, commits: Commit[]) =>
-  `${short(sha)} demandé n'a aucun run CI : livraison de ${short(tip.sha)} à sa place, tête poussée ${tip.ref} qui le contient et a ses runs ` +
-  `(${commits.length} commit(s) au-dessus, tous du plan : ${commits.map((c) => short(c.sha)).join(', ')})`;
+/** `cadence deliver` tel que lancé, sur un autre sha : `--dry-run`, `--block` et les arguments du script sont gardés. */
+export function deliverCommand(ctx: Pick<DeliverCtx, 'dryRun' | 'block' | 'args'>, sha: string): string {
+  const parts = ['cadence deliver', ...(ctx.dryRun ? ['--dry-run'] : []), '--sha', sha, ...(ctx.block === undefined ? [] : ['--block', shellQuote(ctx.block)])];
+  if (ctx.args.length) parts.push('--', ...ctx.args.map(shellQuote));
+  return parts.join(' ');
+}
+
+const proposal = (ctx: DeliverCtx, sha: string, c: Candidate) =>
+  `${short(sha)} n'a aucun run CI ; son descendant poussé ${short(c.sha)} (${c.tip.ref}) en a, et les ${c.commits.length} commit(s) ` +
+  `au-dessus ne touchent que le plan (${c.commits.map((x) => short(x.sha)).join(', ')}) : rien n'est livré, pour livrer ce descendant : ${deliverCommand(ctx, c.sha)}`;
 
 function refusal(root: string, sha: string, tip: Tip, other: Commit): string {
   const files = changedFiles(root, other.sha);
@@ -76,25 +98,34 @@ function refusal(root: string, sha: string, tip: Tip, other: Commit): string {
 }
 
 /**
- * Le sha à livrer quand celui demandé n'a aucun run CI. `sha` (rien ne change) dès que le doute existe : le sha est
- * lui-même une tête poussée (la CI le construit), il a des runs, gh est en erreur, ou aucune tête qui le contient n'a de
- * run (la CI de la tête n'est peut-être pas encore apparue : l'attente habituelle tranchera).
- * gh n'est interrogé qu'au besoin, la tête la plus proche d'abord : d'abord les têtes que seul le plan sépare du sha (la
- * première qui a ses runs est livrée), puis, faute de mieux, les autres (la première qui a ses runs nomme le refus).
+ * Ce que devient une livraison du sha demandé quand il n'a aucun run CI. `sha` (rien ne change) dès que le doute existe :
+ * le sha est lui-même une tête poussée (la CI le construit), il a des runs, gh est en erreur, ou aucun descendant poussé
+ * n'a de run (la CI n'est peut-être pas encore apparue : l'attente habituelle tranchera).
+ * gh n'est interrogé qu'au besoin, le plus proche d'abord : d'abord les descendants que seul le plan sépare du sha (le
+ * premier qui a ses runs est proposé), puis, faute de mieux, les têtes séparées par autre chose (la première qui a ses
+ * runs nomme le refus).
  */
-function pushedHeadFor(root: string, plan: Plan, gh: Gh, sha: string): HeadChoice {
+function pushedHeadFor(ctx: DeliverCtx, gh: Gh, sha: string): HeadChoice {
+  const { root, plan } = ctx;
   const tips = remoteTips(root, sha);
   if (tips.length === 0 || tips.some((t) => t.sha === sha)) return { kind: 'sha' };
   const own = runsOf(gh, sha);
   if (own === null || own.length > 0) return { kind: 'sha' };
-  const hasRuns = (tip: Tip) => (runsOf(gh, tip.sha, tip.branch) ?? []).length > 0;
+  const sided = new Map<string, boolean>();
+  const planSide = (c: Commit) => sided.get(c.sha) ?? sided.set(c.sha, isPlanSideOnly(c.sha, plan!, root)).get(c.sha)!;
   const read = tips.map((tip) => {
-    const commits = readCommits(root, { range: `${sha}..${tip.sha}` }).reverse(); // du plus ancien au plus récent
-    return { tip, commits, other: commits.find((c) => !isPlanSideOnly(c.sha, plan, root)) };
+    const commits = readCommits(root, { range: ['--ancestry-path', `${sha}..${tip.sha}`] }).reverse(); // du plus ancien au plus récent
+    const cut = commits.findIndex((c) => !planSide(c));
+    return { tip, other: cut < 0 ? undefined : commits[cut], prefix: cut < 0 ? commits : commits.slice(0, cut) };
   });
-  const planOnly = read.find((r) => r.commits.length > 0 && !r.other && hasRuns(r.tip));
-  if (planOnly) return { kind: 'head', head: planOnly.tip.sha, line: headLine(sha, planOnly.tip, planOnly.commits) };
-  const blocked = read.find((r) => r.other && hasRuns(r.tip));
+  const candidates = new Map<string, Candidate>();
+  for (const r of read) {
+    r.prefix.forEach((c, i) => candidates.has(c.sha) || candidates.set(c.sha, { sha: c.sha, tip: r.tip, commits: r.prefix.slice(0, i + 1) }));
+  }
+  const nearest = [...candidates.values()].sort((a, b) => a.commits.length - b.commits.length).slice(0, MAX_CANDIDATES);
+  const found = nearest.find((c) => (runsOf(gh, c.sha, c.tip.branch) ?? []).length > 0);
+  if (found) return { kind: 'refuse', message: proposal(ctx, sha, found) };
+  const blocked = read.find((r) => r.other && (runsOf(gh, r.tip.sha, r.tip.branch) ?? []).length > 0);
   return blocked ? { kind: 'refuse', message: refusal(root, sha, blocked.tip, blocked.other!) } : { kind: 'sha' };
 }
 
@@ -109,19 +140,17 @@ function wantsHead(ctx: DeliverCtx, deps: Pick<DeliverDeps, 'ghReady'>, sha: str
 }
 
 /**
- * Le sha livré et ses lots bloquants : le sha demandé, ou la tête poussée qui le contient (L1071, dit en une ligne).
- * `refusal` : la bascule refusée (un commit hors plan entre les deux), ou des lots ni terminés ni prêts sous le sha livré.
+ * Les lots bloquants du sha livré, ou le refus qui l'arrête avant d'agir : un descendant poussé à proposer (L1078), une tête
+ * poussée séparée du sha par un commit hors plan (L1071), ou des lots ni terminés ni prêts sous le sha.
  */
 export function deliveredTarget(
   ctx: DeliverCtx,
-  deps: Pick<DeliverDeps, 'gh' | 'ghReady' | 'now'>,
-  asked: string,
+  deps: Pick<DeliverDeps, 'gh' | 'ghReady'>,
+  sha: string,
   script: boolean,
-): { sha: string; undelivered: { id: string; state: string }[]; refusal?: string } {
-  const choice: HeadChoice = wantsHead(ctx, deps, asked, script) ? pushedHeadFor(ctx.root, ctx.plan!, deps.gh, asked) : { kind: 'sha' };
-  if (choice.kind === 'refuse') return { sha: asked, undelivered: [], refusal: choice.message };
-  if (choice.kind === 'head') ctx.out(stamped(deps, choice.line));
-  const sha = choice.kind === 'head' ? choice.head : asked;
+): { undelivered: { id: string; state: string }[]; refusal?: string } {
+  const choice: HeadChoice = wantsHead(ctx, deps, sha, script) ? pushedHeadFor(ctx, deps.gh, sha) : { kind: 'sha' };
+  if (choice.kind === 'refuse') return { undelivered: [], refusal: choice.message };
   const undelivered = shaLots(ctx, sha);
-  return { sha, undelivered, ...(undelivered.length && !ctx.dryRun ? { refusal: guardMessage(sha, undelivered) } : {}) };
+  return { undelivered, ...(undelivered.length && !ctx.dryRun ? { refusal: guardMessage(sha, undelivered) } : {}) };
 }

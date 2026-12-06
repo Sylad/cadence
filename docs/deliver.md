@@ -201,9 +201,9 @@ journal (`deliveries-steps.log`, « Timestamps and step journal » above) keeps 
 i/n` line, green or red. A delivery whose checks all passed on their first try prints the same line as before.
 
 What happened on 04-12: the retry was already there. `finance-tracker/scripts/verify-rollout.sh` exits 1 when the image
-served is not the one expected (its line 16); check 1/4 took 11 s, a failed try (exit 1), 10 s of wait, then a try that
-passed. The delivery was right to be green, but `✓ livré et vérifié` alone hid the failed try, which only showed in the
-lines above it. The green line now says it.
+declared by the Deployment (`.spec.template`, its line 16) is not the one expected; check 1/4 took 11 s, a failed try
+(exit 1), 10 s of wait, then a try that passed. The delivery was right to be green, but `✓ livré et vérifié` alone hid
+the failed try, which only showed in the lines above it. The green line now says it.
 
 **The exit code of a `command` check is its verdict.** cadence does not read meaning into what a check prints: a script
 that prints a mismatch (`api sur sha-old, attendu sha-new`) and exits 0 has a defect, and cadence has no generic way to

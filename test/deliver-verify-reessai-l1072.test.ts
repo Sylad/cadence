@@ -236,3 +236,58 @@ describe('L1072/t1 — une vérification passée au réessai : la ligne verte et
     expect(out.find((l) => l.includes('✓ livré'))).toMatch(/✓ livré et vérifié : [0-9a-f]{7} en \d+ s$/);
   });
 });
+
+/** Tête du dépôt après un commit poussé, celui qu'un script de livraison ferait pendant la livraison (horodatage des Nouveautés). */
+function advance(dir: string, subject: string): string {
+  commit(dir, subject);
+  git(dir, 'push', '-q');
+  return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).trim();
+}
+
+describe('L1072/t2 — sha déclaré par le script, tête déplacée : la ligne verte dit aussi la vérification passée au réessai', () => {
+  /** Livraison par script : `onScript` joue le script (déclare un sha ou déplace la tête) ; la vérification url répond 502 aux `bad` premiers essais. */
+  async function scriptDelivery(bad: number, onScript: (dir: string, env: Record<string, string>) => void) {
+    const dir = pushedRepo();
+    const config = cfg('  script: ./livrer.sh\n  verify:\n    - url: https://app.example/\n  verifyInterval: 2\n');
+    const { c, out } = ctx(dir, config);
+    const { deps, sleeps } = fastRealDeps(dir);
+    let fetches = 0;
+    deps.exec = (_cmd, env) => (onScript(dir, env), 0);
+    deps.fetch = async () => (++fetches <= bad ? { status: 502, text: '' } : { status: 200, text: '' });
+    expect(await deliver(c, deps)).toBe(0);
+    return { dir, green: out.find((l) => l.includes('✓ livré')), sleeps };
+  }
+  const declares = (dir: string, env: Record<string, string>) => {
+    writeFileSync(env.CADENCE_DEPLOYED_FILE, `${advance(dir, 'nouveautés : horodatées')}\n`);
+    advance(dir, 'chore: autre commit');
+  };
+  const moves = (dir: string) => void advance(dir, 'nouveautés : horodatées');
+
+  it('sha déclaré, vérification passée au 2e essai → « (sha déclaré par le script) en N s — vérifié au 2e essai de la vérification 1/1 : statut 502 »', async () => {
+    const { dir, green, sleeps } = await scriptDelivery(1, declares);
+    expect(sleeps).toEqual([2_000]);
+    const declared = lastDelivery(sharedStateDir(dir))!;
+    expect(green).toMatch(new RegExp(`✓ livré : ${declared.slice(0, 7)} \\(sha déclaré par le script\\) en \\d+ s — vérifié au 2e essai de la vérification 1/1 : statut 502 \\(attendu 200\\)$`));
+  });
+
+  it('sha déclaré, vérification passée au 1er essai → pas de mention', async () => {
+    const { green } = await scriptDelivery(0, declares);
+    expect(green).toMatch(/✓ livré : [0-9a-f]{7} \(sha déclaré par le script\) en \d+ s$/);
+    expect(green).not.toContain('vérifié');
+  });
+
+  it('tête déplacée, vérification passée au 3e essai → « (tête déplacée par le script depuis …) en N s — vérifié au 3e essai de la vérification 1/1 : statut 502 »', async () => {
+    const { dir, green, sleeps } = await scriptDelivery(2, moves);
+    expect(sleeps).toEqual([2_000, 2_000]);
+    const head = lastDelivery(sharedStateDir(dir))!;
+    expect(green).toMatch(
+      new RegExp(`✓ livré : ${head.slice(0, 7)} \\(tête déplacée par le script depuis [0-9a-f]{7}\\) en \\d+ s — vérifié au 3e essai de la vérification 1/1 : statut 502 \\(attendu 200\\)$`),
+    );
+  });
+
+  it('tête déplacée, vérification passée au 1er essai → pas de mention', async () => {
+    const { green } = await scriptDelivery(0, moves);
+    expect(green).toMatch(/✓ livré : [0-9a-f]{7} \(tête déplacée par le script depuis [0-9a-f]{7}\) en \d+ s$/);
+    expect(green).not.toContain('vérifié');
+  });
+});

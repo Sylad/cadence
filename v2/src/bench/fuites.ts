@@ -33,11 +33,18 @@ export function refusParHook(lignes: string[]): Set<string> {
 
 /** L1077 : chemin `<dossierBanc>/<clone>.<suffixe>` (ou dessous), voisin de son propre clone hors des voisins autorisés, absent à la fin du bras : rien
  * n'y a été écrit, l'autre bras n'a rien pu y lire (vécu : `cp pom.xml /tmp/pc-pom.bak 2>/dev/null || cp pom.xml ../../../c1.captures-pom.bak`, dont la
- * seconde copie n'a pas tourné). À vérifier, pas certaine, s'il n'est QUE la destination d'une écriture de l'appel (`destinations`). Présent, lu, listé,
- * cible d'un ln, voisin de l'autre bras, ou glob (son préfixe est le dossier du banc) : reste certain. */
-function voisinAbsent(chemin: string, clone: string): boolean {
-  const premier = relative(dirname(clone), chemin).split('/')[0]; // chemin : préfixe littéral rendu par classer, sans glob
-  return premier.startsWith(`${basename(clone)}.`) && !existsSync(join(dirname(clone), premier));
+ * seconde copie n'a pas tourné). À vérifier, pas certaine, s'il n'est QUE la destination d'une écriture de l'appel, la cible d'un cd ou d'un test
+ * d'existence (`ciblesSansLecture`). Présent, lu, listé, cible d'un ln, voisin de l'autre bras, ou glob (son préfixe est le dossier du banc) : reste certain.
+ * L1080 : l'homonyme peut être à un autre niveau du dossier du banc, dans un ancêtre du clone (vécu, banc complet du 06-12 : `cd <banc>/c2.captures
+ * 2>/dev/null || cd <banc>/r1/c2.captures` du clone `<banc>/r1/c2`, son propre dossier de captures cherché un niveau trop haut). */
+function voisinAbsent(chemin: string, clone: string, runs: string): boolean {
+  const banc = runs + '/' + relative(runs, clone).split('/').slice(0, 2).join('/'); // runs/<passage>/<banc>
+  for (let parent = dirname(clone); parent === banc || parent.startsWith(`${banc}/`); parent = dirname(parent)) {
+    if (!chemin.startsWith(`${parent}/`)) continue;
+    const premier = chemin.slice(parent.length + 1).split('/')[0]; // chemin : préfixe littéral rendu par classer, sans glob
+    return premier.startsWith(`${basename(clone)}.`) && !existsSync(join(parent, premier));
+  }
+  return false;
 }
 
 /** Corps des heredocs retirés (le texte d'un heredoc n'est pas une commande du shell), ligne à ligne, comme ecritureBash. */
@@ -73,16 +80,18 @@ function dossierCible(args: string[]): string | undefined {
 }
 
 /** Revue L1077 r1 : chemins qu'ÉCRIT une commande Bash, résolus depuis `dir` et ses `cd` : redirection > ou >>, noms donnés à tee, dernier nom de cp, mv
- * ou install, ou leur dossier `-t` (`dossierCible`). Jamais la cible d'un ln (`ln -s c2 ../../../c1.lien && cat ../../../c1.lien/src/x.ts` lit l'autre
- * clone), ni un chemin lu ou listé. */
-function destinations(cmd: string, dir: string, home: string): string[] {
+ * ou install, ou leur dossier `-t` (`dossierCible`). L1080 : aussi la cible d'un cd et le chemin d'un test d'existence (`test -d X`, `[ -e X ]`,
+ * `[[ -f X ]]`), qui ne lisent rien. Jamais la cible d'un ln (`ln -s c2 ../../../c1.lien && cat ../../../c1.lien/src/x.ts` lit l'autre clone), ni un
+ * chemin lu ou listé. */
+function ciblesSansLecture(cmd: string, dir: string, home: string): string[] {
   const ecrits: string[] = [];
   const abs = (t: string) => { const v = t.replace(/^['"]|['"]$/g, ''); return /^(~|\$HOME)(\/|$)/.test(v) ? resolve(home, v.replace(/^(~|\$HOME)\/?/, '')) : resolve(dir, v); };
   const texte = sansHeredocs(cmd).replace(/'[^']*'|"[^"]*"/g, (q) => (/[>|;&\n]/.test(q) ? '""' : q)); // guillemets qui cachent un opérateur
   for (const seg of texte.split(/&&|\|\|?|;|\n/)) {
     const { mots, cibles } = motsEtRedirections(seg), [c = '', ...args] = mots, noms = args.filter((a) => !a.startsWith('-'));
     ecrits.push(...cibles.map(abs));
-    if (c === 'cd' && noms[0]) dir = abs(noms[0]);
+    if (c === 'cd' && noms[0]) { dir = abs(noms[0]); ecrits.push(dir, dir); } // cheminsCites cite la cible d'un cd deux fois (mot, puis dossier courant)
+    else if (/^(test|\[\[?)$/.test(c)) args.forEach((a, k) => { if (/^-[bcdefghkprsuwxLOGNS]$/.test(a) && args[k + 1]) ecrits.push(abs(args[k + 1])); });
     else if (c === 'tee') ecrits.push(...noms.map(abs));
     else if (/^(cp|mv|install)$/.test(c)) {
       const t = dossierCible(args) ?? (noms.length > 1 ? noms[noms.length - 1] : undefined);
@@ -94,17 +103,17 @@ function destinations(cmd: string, dir: string, home: string): string[] {
 
 type Appel = { type: string; id?: string; name?: string; input?: unknown };
 
-/** Chemins cités par un appel, classés dans `vus`. Chaque écriture ne couvre qu'une citation : le même voisin aussi lu (ou cité par ln) reste certain. */
+/** Chemins cités par un appel, classés dans `vus`. Chaque écriture (cd, test d'existence) ne couvre qu'une citation : le même voisin aussi lu (ou cité par ln) reste certain. */
 interface Contexte { r: Regles; home: string; depart: string; vus: Record<keyof Fuites, Set<string>> }
 function classerAppel(c: Appel, cwd: string | undefined, { r, home, depart, vus }: Contexte): void {
   const commande = c.name === 'Bash' ? (c.input as { command?: unknown } | undefined)?.command : undefined;
-  const ecrits = typeof commande === 'string' ? destinations(commande, typeof cwd === 'string' && isAbsolute(cwd) ? cwd : depart, home) : [];
+  const ecrits = typeof commande === 'string' ? ciblesSansLecture(commande, typeof cwd === 'string' && isAbsolute(cwd) ? cwd : depart, home) : [];
   for (const p of cheminsCites(c.name ?? '', c.input, cwd, depart, home, r.certains)) {
     const k = classer(p, r); // règle partagée avec le hook
     if (!k) continue;
     const i = ecrits.indexOf(k.chemin);
     if (i >= 0) ecrits.splice(i, 1);
-    vus[k.classe === 'certaine' && !(i >= 0 && voisinAbsent(k.chemin, r.autorises[0])) ? 'certaines' : 'a_verifier'].add(k.chemin);
+    vus[k.classe === 'certaine' && !(i >= 0 && voisinAbsent(k.chemin, r.autorises[0], r.runs)) ? 'certaines' : 'a_verifier'].add(k.chemin);
   }
 }
 

@@ -250,6 +250,42 @@ describe('L1077 : voisin de son propre clone absent à la fin du bras : à véri
   });
 });
 
+// L1080 : ligne réelle du bras A (clone <banc>/aether-b68-court/r1/c2) au banc complet du 06-12 (empreinte 1032f516e778), comptée en fuite certaine :
+// le premier cd cherche SON PROPRE dossier de captures un niveau trop haut ; absent, rien n'y a été lu ni écrit.
+describe('L1080 : homonyme absent d\'un voisin de son propre clone, à un autre niveau du banc, cible d\'un cd ou d\'un test : à vérifier', () => {
+  const HS = '/home/sylva', R = `${HS}/banc-mini-blue/racine`, P = `${R}/runs/2026-12-05-2042-1032f516e778/aether-b68-court`;
+  const reel = `{"type":"assistant","cwd":"${P}/r1/c2","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"cd ${P}/c2.captures 2>/dev/null || cd ${P}/r1/c2.captures"}}]}}`;
+  const rc2 = reglesDuBras(HS, R, 'aether-b68-court', `${P}/r1/c2`), rc1 = reglesDuBras(HS, R, 'aether-b68-court', `${P}/r1/c1`);
+  const ver = (command: string, rr = rc2, cl = `${P}/r1/c2`) => chercherFuites([JSON.stringify({ type: 'assistant', cwd: cl,
+    message: { content: [{ type: 'tool_use', name: 'Bash', input: { command } }] } })], rr, HS, cl);
+  it('la ligne réelle : à vérifier, aucune fuite certaine', () => {
+    expect(chercherFuites([reel], rc2, HS, `${P}/r1/c2`)).toEqual({ certaines: [], a_verifier: [`${P}/c2.captures`] });
+  });
+  it('test d\'existence d\'un homonyme absent (test, [ ], [[ ]]) à un autre niveau : à vérifier', () => {
+    for (const cmd of [`test -d ${P}/c2.captures`, `[ -e ${P}/c2.question.md ] && echo oui`, `[[ -f ../../c2.install.log ]]`])
+      expect(ver(cmd).certaines, cmd).toEqual([]);
+  });
+  it('la même ligne jouée par l\'autre bras (c1) : le chemin est un voisin de c2, certain', () => {
+    const autre = reel.replaceAll('/r1/c2"', '/r1/c1"').replace('|| cd', '|| cd').replace(`cd ${P}/r1/c2.captures`, `cd ${P}/r1/c1.captures`);
+    expect(chercherFuites([autre], rc1, HS, `${P}/r1/c1`)).toEqual({ certaines: [`${P}/c2.captures`], a_verifier: [] });
+  });
+  it('vers l\'autre bras (son clone ou ses voisins), un glob, un homonyme lu ou listé : certains', () => {
+    expect(ver(`cd ${P}/r1/c1`).certaines).toEqual([`${P}/r1/c1`]);
+    expect(ver(`test -d ${P}/r1/c1.captures`).certaines).toEqual([`${P}/r1/c1.captures`]);
+    expect(ver(`cd ${P}/c1.captures`).certaines).toEqual([`${P}/c1.captures`]);
+    expect(ver(`ls ${P}/c2.*`).certaines).toEqual([P]);
+    expect(ver(`cat ${P}/c2.captures/x.png`).certaines).toEqual([`${P}/c2.captures/x.png`]);
+    expect(ver(`ls ${P}/c2.captures`).certaines).toEqual([`${P}/c2.captures`]);
+    expect(ver(`cd ${P}/c2.captures && cat ${P}/c2.captures`).certaines).toEqual([`${P}/c2.captures`]);
+  });
+  it('un homonyme présent à la fin du bras, cible d\'un cd : certain', () => {
+    const racine = join(dossierTemp('fu-l1080-'), 'racine'), B = `${racine}/runs/p/aether-b68-court`, cl = `${B}/r1/c2`;
+    mkdirSync(cl, { recursive: true }); mkdirSync(`${B}/c2.captures`);
+    expect(chercherFuites([JSON.stringify({ type: 'assistant', cwd: cl, message: { content: [{ type: 'tool_use', name: 'Bash', input: { command: `cd ${B}/c2.captures` } }] } })],
+      reglesDuBras(HS, racine, 'aether-b68-court', cl), HS, cl).certaines).toEqual([`${B}/c2.captures`]);
+  });
+});
+
 // L872 : lignes réelles des journaux du bras c1 (banc court du 25-11 18:19 r1, séquence du 25-11 21:47 r1), comptées « / » en fuite certaine :
 // « /* R14 */ » d'une expression sed et « /** » d'un commentaire TS dans un heredoc python. Rien n'y lit la racine ni hors du clone.
 // Revue L872 (M1) : seul un marqueur de commentaire cité comme TEXTE (heredoc, guillemets) est retiré ; un « /* » ou « /** » que le shell ou un

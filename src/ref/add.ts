@@ -13,6 +13,12 @@ const WHOLE_DOCUMENT_MAX = 30;
 /** Une page de moins de 20 caractères de texte est tenue pour scannée (recette du skill norme-etude). */
 const SCANNED_MAX_CHARS = 20;
 
+/**
+ * Pages pas encore rendues dans `dir` (`page-<n>.png`). Un dossier existant est celui du même document (une autre empreinte est refusée avant tout
+ * rendu) rendu au même dpi (DPI n'a jamais changé) : une page déjà rendue est identique, la rendre de nouveau ne coûte que du temps (≈ 0,1 s par page).
+ */
+const manquantes = (dir: string, pages: number[]): number[] => pages.filter((n) => !existsSync(join(dir, `page-${n}.png`)));
+
 /** [1, 2, 3, 6] → « 1-3, 6 ». */
 function ranges(pages: number[]): string {
   const out: string[] = [];
@@ -92,8 +98,8 @@ export function add(o: AddOptions): { slug: string; docDir: string; doc: StoredD
   for (const n of ordered) if (listed.some((i) => i.page === n)) regions.set(n, imageRegions(tools, file, n));
   const created = !existsSync(docDir);
   try {
-    renderPages(tools, file, ordered, join(docDir, 'pages'));
-    renderThumbnails(tools, file, total, join(docDir, 'thumbs'));
+    renderPages(tools, file, manquantes(join(docDir, 'pages'), ordered), join(docDir, 'pages'));
+    renderThumbnails(tools, file, manquantes(join(docDir, 'thumbs'), Array.from({ length: total }, (_, i) => i + 1)), join(docDir, 'thumbs'));
     for (const n of regions.keys()) extractImages(tools, file, n, join(docDir, 'images'));
   } catch (e) {
     if (created) rmSync(docDir, { recursive: true, force: true });

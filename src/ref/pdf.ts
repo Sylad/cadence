@@ -121,10 +121,10 @@ export function renderPages(tools: ToolPaths, file: string, pages: number[], dir
 /** Résolution des vignettes de toutes les pages (à parcourir pour repérer les planches d'un document sans texte). */
 const THUMB_DPI = 40;
 
-/** Vignettes basse résolution de toutes les pages dans `dir/page-<n>.png`. */
-export function renderThumbnails(tools: ToolPaths, file: string, total: number, dir: string): void {
+/** Vignettes basse résolution des pages données dans `dir/page-<n>.png`. */
+export function renderThumbnails(tools: ToolPaths, file: string, pages: number[], dir: string): void {
   mkdirSync(dir, { recursive: true });
-  for (let n = 1; n <= total; n++) poppler('pdftoppm', tools, ['-r', String(THUMB_DPI), '-png', '-singlefile', '-f', String(n), '-l', String(n), file, join(dir, `page-${n}`)], file);
+  for (const n of pages) poppler('pdftoppm', tools, ['-r', String(THUMB_DPI), '-png', '-singlefile', '-f', String(n), '-l', String(n), file, join(dir, `page-${n}`)], file);
 }
 
 /** Extrait les images d'une page dans `dir/p<page>-<slot sur 3 chiffres>.png`. */

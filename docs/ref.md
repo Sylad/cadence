@@ -49,7 +49,7 @@ Without `--sections`, a document of 30 pages or fewer is rendered whole; a large
 its index (text and figures), no page is rendered. With `--sections`, the pages asked for are
 rendered **plus the pages of the figures they name**, wherever they are in the document. Running
 `add` again on the same document (same sha256) keeps the pages rendered before and adds the new
-ones; a slug taken by another document is refused (`--slug` picks another name).
+ones (pages and thumbnails already on disk are not rendered again); a slug taken by another document is refused (`--slug` picks another name).
 
 A PDF that asks for a password, forbids copying, is damaged, is not a PDF or has no page is refused with the reason. Image
 documents (PNG, JPG) are not read yet.

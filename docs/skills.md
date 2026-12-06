@@ -19,6 +19,24 @@ repository with `cadence skills install` (to `.claude/skills/cadence-*` and
 earlier version never edited: the command compares the copy to the text it installs, not to the
 version that installed it).
 
+## What the installed plugin holds
+
+Claude Code copies the plugin's `source` folder whole into `~/.claude/plugins/cache/cadence/cadence/<version>`, following
+symbolic links. Since L1079 that folder is `plugins/cadence/`, not the repository root: it holds only links to
+`.claude-plugin/plugin.json`, `skills/`, `agents/`, `hooks/`, `LICENSE` and `NOTICE`. An installed version weighs about
+230 KB instead of ~150 MB (`node_modules`, `.cadence/`, `docs/`, `test/`, `v2/` are no longer copied). The plugin runs no
+file of its own: its hooks call the `cadence` of the `PATH`, the npm package. There is no build step; the links are
+versioned (mode 120000), so a clone of the repository recreates them. `test/plugin-installe-l1079.test.ts` checks the list,
+the targets and the size. To measure it, install from a local copy of the repository with a separate configuration folder:
+
+```
+CLAUDE_CONFIG_DIR=/tmp/cc claude plugin marketplace add "$PWD"
+CLAUDE_CONFIG_DIR=/tmp/cc claude plugin install cadence@cadence
+du -sh /tmp/cc/plugins/cache/cadence/cadence/*
+```
+
+A new file the plugin must load goes under `skills/`, `agents/` or `hooks/`, or gets its own link in `plugins/cadence/`.
+
 - **session-start**: reports the facts briefly, proposes three lots from the
   plan, then waits for your priority — nothing starts before your answer.
 - **session-close**: plan hygiene, clean repository, a cleanup proposal for stale

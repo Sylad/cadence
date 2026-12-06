@@ -225,7 +225,9 @@ the provisional tag `git tag v<x.y.z>` (L508: made before the gate, removed by `
 `gh run watch`, `npm view <package> version` (not for a private package) and, only with a `.claude-plugin/plugin.json`,
 the plugin update: `claude plugin marketplace update <marketplace>` first (without it the installed plugin stays at the old
 version; skipped when the marketplace has no name), then `claude plugin update <plugin>@<marketplace>`, then `/reload-plugins`
-in the open Claude Code session. The 2026-10-25 releases (1.10.0 to 1.12.1) were this chain done four times by hand,
+in the open Claude Code session. The plugin installed by that update is the folder `plugins/cadence/` (links to `skills/`,
+`agents/`, `hooks/` and `plugin.json`, L1079), not the whole repository: no build step, see
+[What the installed plugin holds](skills.md#what-the-installed-plugin-holds). The 2026-10-25 releases (1.10.0 to 1.12.1) were this chain done four times by hand,
 once with the long paragraph inserted at the wrong place of `docs/whats-new.md`.
 
 ## Evaluating the plugin (before a release)

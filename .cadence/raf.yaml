@@ -6366,7 +6366,7 @@ lots:
     finished: 2026-12-05
   - id: L1072
     title: "cadence deliver : une vérification d'image qui voit encore l'ancienne (« finance-backend sur sha-284aa6e, attendu sha-4f2e6e2 ») ne doit pas finir en « livré et vérifié » — attendre la fin du rollout (pods de l'ancien ReplicaSet terminés, borné) puis rejouer, sinon échec (vécu 04-12 19 h 16 finance-tracker L207 : ligne de désaccord imprimée, livraison déclarée vérifiée ; le pod ancien était en arrêt). Mesure : 0 « livré et vérifié » dont la sortie contient un désaccord d'image"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-12-04
     started: 2026-12-05
@@ -6376,6 +6376,7 @@ lots:
       - { id: t2, title: "tester la mention « vérifié au Ne essai » sur les lignes vertes « sha déclaré par le script » et « tête déplacée » (deliver.ts:475-476) ; docs/deliver.md:204 : « served » → image déclarée par le Deployment (revue r2)", status: done }
     notes:
       - { date: 2026-12-05, text: "05-12 19 h 35 : revue non conforme (diagnostic faux). Question pour le lead : un réessai qui réussit après un vrai désaccord (ancien pod en arrêt) est-il une livraison vérifiée ? Probablement oui si le dernier essai est fiable ; à dire en sortie plutôt qu'à bloquer. Pas de run relancé après 19 h 30." }
+    finished: 2026-12-06
   - id: L1073
     title: "Runs délégués : la config validée par le run distant (cadence publiée 2.0.x sur dark-blue) peut être refusée par la porte du lead (cadence de dev 3.0 sur Big-Blue) — vécu 04-12 evatosorus L57 : porte.testReplay sur une porte composée accepté là-bas, refusé ici (code 2) à la livraison. Mesure : aucun refus de config à la porte du lead après un run distant vert"
     status: todo

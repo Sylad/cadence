@@ -259,7 +259,16 @@ describe('L1070 — le formatage dans le cliquet : l\'existant passe, un fichier
   it('Prettier détecté mais absent de node_modules : le formateur ne rend rien, code 2, jamais « tout est formaté »', async () => {
     const r = await depot();
     execFileSync('rm', ['-rf', join(r, 'node_modules')]);
-    const sans = await cadence(r);
+    // Cache npm vide : `npx --no` retrouverait sinon un prettier laissé dans le cache npx de la machine (~/.npm/_npx) par un `npx prettier`.
+    const cache = process.env.npm_config_cache;
+    process.env.npm_config_cache = tempDir();
+    let sans: { code: number; sortie: string };
+    try {
+      sans = await cadence(r);
+    } finally {
+      if (cache === undefined) delete process.env.npm_config_cache;
+      else process.env.npm_config_cache = cache;
+    }
     expect(sans.code).toBe(2);
     expect(sans.sortie).toContain('prettier a échoué');
   });

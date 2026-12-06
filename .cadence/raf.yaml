@@ -6370,10 +6370,10 @@ lots:
     estimate: 1
     created: 2026-12-04
     started: 2026-12-05
-    review: { date: 2026-12-06, verdict: "r2 (t1) : conforme après 1 correctif — 1 majeur : lignes vertes « sha déclaré » / « tête déplacée » (deliver.ts:475-476) sans test de la mention « vérifié au Ne essai » ; 1 mineur : docs/deliver.md:204 dit « image served » alors que verify-rollout.sh:16 lit l'image déclarée par le Deployment. Récit du 04-12 vérifié contre les sources, 82 tests ciblés verts, tsc 0.", commit: 3e565da078ddde1e7976c2820193629c99cd1d86 }
+    review: { date: 2026-12-06, verdict: "r3 (t2, relu par le lead) : conforme — 4 tests ajoutés couvrent la mention sur « sha déclaré » et « tête déplacée », au 1er essai sans mention ; docs/deliver.md:204 dit l'image déclarée par le Deployment. 22/22 verts.", commit: 3aa4647a95ecaff7d7fbb9208ef3947935061b54 }
     tasks:
       - { id: t1, title: "Corriger le récit du 04-12 (docs/deliver.md, changelog.d/L1072.md) : le script sortait 1, le réessai d'avant le lot a masqué l'échec ; trancher si une réussite après un échec suffit (sinon le dire en sortie : « vérifié au 2e essai »)", status: done }
-      - { id: t2, title: "tester la mention « vérifié au Ne essai » sur les lignes vertes « sha déclaré par le script » et « tête déplacée » (deliver.ts:475-476) ; docs/deliver.md:204 : « served » → image déclarée par le Deployment (revue r2)", status: doing }
+      - { id: t2, title: "tester la mention « vérifié au Ne essai » sur les lignes vertes « sha déclaré par le script » et « tête déplacée » (deliver.ts:475-476) ; docs/deliver.md:204 : « served » → image déclarée par le Deployment (revue r2)", status: done }
     notes:
       - { date: 2026-12-05, text: "05-12 19 h 35 : revue non conforme (diagnostic faux). Question pour le lead : un réessai qui réussit après un vrai désaccord (ancien pod en arrêt) est-il une livraison vérifiée ? Probablement oui si le dernier essai est fiable ; à dire en sortie plutôt qu'à bloquer. Pas de run relancé après 19 h 30." }
   - id: L1073

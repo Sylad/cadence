@@ -6417,6 +6417,9 @@ lots:
     estimate: 0.25
     created: 2026-12-05
     started: 2026-12-06
+    review: { date: 2026-12-06, verdict: "r1 : conforme — 16 tests ciblés verts, tsc 0, aucune erreur eslint ajoutée ; 1 mineur : docs/deliver.md:153-167 ne dit pas que les branches distantes sont lues sans fetch (descendant poussé ailleurs non vu → attente habituelle).", commit: f225165b66f634851a0bdb48931894a6f7d9a756 }
+    notes:
+      - { date: 2026-12-06, text: "mineur de la revue r1 : préciser dans docs/deliver.md que la proposition lit refs/remotes au dernier fetch (à prendre au prochain lot qui touche deliver)" }
   - id: L1079
     title: "Paquet du plugin : ne publier que ce que le plugin charge (skills, agents, hooks, bin, dist) — le cache ~/.claude/plugins/cache/cadence garde aujourd'hui tout le dépôt (node_modules, plan, docs) à ~150 Mo par version, 5 versions = ~770 Mo (constat SkillSpector, D-70, 06-12) ; mesure : taille d'une version du cache < 20 Mo, plugin chargé et testé"
     status: todo

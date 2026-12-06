@@ -6392,10 +6392,12 @@ lots:
     finished: 2026-12-05
   - id: L1075
     title: "Minuteur du banc : l'unité installée (/etc/systemd/system/cadence-banc.service) peut diverger de v2/systeme/ sans que rien ne le dise — vécu 05-12 : L975 avait remplacé « bench complet » par « bench cible » dans le dépôt, mais l'unité installée (sudo) jouait encore le banc complet, lancé seul à 10 h sur une version sur le point de changer. « bench statut » (hook de démarrage, tour du lead) compare l'unité installée à celle du dépôt et donne la commande d'installation. Mesure : aucun écart non signalé entre unité installée et dépôt"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-12-05
     started: 2026-12-06
+    review: { date: 2026-12-06, verdict: "conforme — 3 cas tenus (identique, différent ⚠ avec ligne et commande, absent ℹ), aucun sudo, chemin réglable CADENCE_UNITES_SYSTEMD, tour du lead reprend la ligne ; résolution du budget après L1080 juste (bench 2895, mesure 3799) ; 93 + 4 tests verts. Mesuré sur Big-Blue : l'unité installée lance encore bench complet (réinstaller par installer.sh, sudo).", commit: adda0f1e84b46ed9c88ae09ae5dc2f647a2761cf }
+    finished: 2026-12-06
   - id: L1076
     title: "Gel de formatage en run : si un hook refuse le commit de gel et que la base arrive sur la cible pendant la porte, la base non suivie casse encore le rebase (gel-du-run.mjs:51-55, run.ts:289 ; revue r3 de L1070, 05-12). Mesure : test qui simule le refus du hook puis le rebase, vert"
     status: todo

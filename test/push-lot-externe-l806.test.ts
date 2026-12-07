@@ -101,6 +101,15 @@ describe('hook pre-push : le lot d\'un autre dépôt cité en toutes lettres est
     expect(r.err).not.toContain('L1');
   });
 
+  it('R1b (revue r1, vécu cc1af3b) — « lot du plan d\'evatosorus » dans le CORPS : refusé en nommant evatosorus:L1, jamais le L1 d\'ici', async () => {
+    const { codex, base } = await projects();
+    const a = change(codex, 'articles/eva.md', 'a\n', 'content(L1): article sur le cache\n\nÉcrit dans codex pour le lot du plan d\'evatosorus.');
+    const r = await prePush(codex, push(a, base));
+    expect(r.code).toBe(3);
+    expect(r.err).toContain(`evatosorus:L1 (${a.slice(0, 7)})`);
+    expect(r.err).not.toContain(' L1 (');
+  });
+
   it('R3 — un mot qui n\'est pas un projet voisin (« L1 de la vague », « plan de reprise ») laisse le lot d\'ici : refusé sans verdict', async () => {
     const { codex, base } = await projects();
     const a = change(codex, 'src/a.ts', '1\n', 'fix(L1): cache, comme L1 de la vague — plan de reprise');
@@ -143,15 +152,35 @@ describe('hook pre-push : le lot d\'un autre dépôt cité en toutes lettres est
 describe('subjectLots : les lots d\'un sujet et leur projet (L806, L909, L940)', () => {
   const refsOf = (text: string) => [...text.matchAll(/\b([LD]-?\d+|UXW-\d+)(?:\/(t\d+))?\b/g)].map((m) => (m[2] ? { lot: m[1], task: m[2] } : { lot: m[1] }));
   const known = (...names: string[]) => (name: string) => names.includes(name);
-  const lots = (subject: string, current = 'codex', siblings = known('evatosorus')) => {
-    const r = subjectLots(subject, refsOf, current, siblings);
+  const lots = (subject: string, current = 'codex', siblings = known('evatosorus'), body = '') => {
+    const r = subjectLots(subject, refsOf, current, siblings, body);
     return { local: r.local.map((x) => x.lot), siblings: r.siblings.map((x) => `${x.project}:${x.lot}`) };
   };
 
   it('lot du plan d\'un projet frère : tous les lots du sujet sont les siens', () => {
     expect(lots('content(L41): article — lot du plan d\'evatosorus')).toEqual({ local: [], siblings: ['evatosorus:L41'] });
     expect(lots('content(L41): article — lot du plan de evatosorus')).toEqual({ local: [], siblings: ['evatosorus:L41'] });
-    expect(lots('content(L41): article (dépôt d’evatosorus)')).toEqual({ local: [], siblings: ['evatosorus:L41'] });
+    expect(lots('content(L41): article — lots d’evatosorus')).toEqual({ local: [], siblings: ['evatosorus:L41'] });
+    expect(lots('content: article pour L41 (dépôt d’evatosorus)')).toEqual({ local: [], siblings: ['evatosorus:L41'] });
+  });
+
+  it('revue r1 — le corps dit le projet (vécu cc1af3b) ; ses identifiants restent des renvois', () => {
+    const body = 'Article écrit dans codex pour le lot du plan d\'evatosorus.';
+    expect(lots('content(L41): article sur le cache', 'codex', known('evatosorus'), body)).toEqual({ local: [], siblings: ['evatosorus:L41'] });
+    expect(lots('content(L41, L42): articles', 'codex', known('evatosorus'), 'Le L41 d\'evatosorus ; L7 aussi.')).toEqual({
+      local: ['L42'], siblings: ['evatosorus:L41'],
+    });
+    expect(lots('content: article', 'codex', known('evatosorus'), 'Pour L41 d\'evatosorus.')).toEqual({ local: [], siblings: [] });
+  });
+
+  it('revue r1 — une portée ou un préfixe explicites l\'emportent sur « plan de <voisin> » sans le mot lot, et une citation ne compte pas', () => {
+    expect(lots('fix(L5): le hook lit le plan d\'evatosorus')).toEqual({ local: ['L5'], siblings: [] });
+    expect(lots('L5: lire le dépôt de evatosorus')).toEqual({ local: ['L5'], siblings: [] });
+    expect(lots('fix(L5): garde', 'codex', known('evatosorus'), 'Le hook lit le plan d\'evatosorus pour juger son lot.')).toEqual({ local: ['L5'], siblings: [] });
+    expect(lots('fix(L5): garde', 'codex', known('evatosorus'), 'Un sujet « … lot du plan d\'evatosorus » est jugé là-bas.')).toEqual({
+      local: ['L5'], siblings: [],
+    });
+    expect(lots('fix(L5): garde', 'codex', known('evatosorus'), 'Un sujet `L5 d\'evatosorus` est jugé là-bas.')).toEqual({ local: ['L5'], siblings: [] });
   });
 
   it('le projet courant ou un projet inconnu cité ainsi ne change rien', () => {
@@ -184,6 +213,8 @@ describe('deliver : les lots livrés sont ceux du sujet, jamais ceux d\'un autre
     const sha = change(codex, 'notes.txt', 'n\n', 'docs: notes\n\nSuite de L1 et L2.');
     const ctx = { root: codex, plan: Plan.load(join(codex, '.cadence/raf.yaml')), today: '2026-11-17', out: () => {}, err: () => {} };
     expect(deliveredIds(ctx, base, sha)).toEqual([]);
+    const body = change(codex, 'articles/eva2.md', 'b\n', 'content(L1): suite de l\'article\n\nLot du plan d\'evatosorus.');
+    expect(deliveredIds(ctx, base, body)).toEqual([]);
     const l2 = change(codex, 'src/l2.ts', '2\n', 'feat(L2): légende');
     expect(deliveredIds(ctx, base, l2)).toEqual(['L2']);
   });

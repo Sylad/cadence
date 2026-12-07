@@ -123,7 +123,7 @@ function unreviewedByLot(g: ReviewGuard, commits: Commit[], judge: Judge, tip: s
   };
   // Le corps ne désigne pas les lots du commit : « depuis L679 », « règle L586 » y sont des renvois, pas des lots relus avec lui (`subjectLots`).
   const isSibling = siblingProjects(g.root);
-  const split = commits.map((c) => ({ c, ...subjectLots(c.subject, g.plan.refs, current, isSibling) }));
+  const split = commits.map((c) => ({ c, ...subjectLots(c.subject, g.plan.refs, current, isSibling, c.body) }));
   for (const { c, siblings } of split) {
     for (const { lot, project } of siblings) {
       const s = sibling(project);

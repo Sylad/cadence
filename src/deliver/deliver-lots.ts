@@ -49,7 +49,7 @@ export function deliveredIds(ctx: DeliveredCtx, prev: string | null, sha: string
   for (const c of readCommits(ctx.root, { range: `${prev}..${sha}` })) {
     if (isPlanSideOnly(c.sha, ctx.plan, ctx.root)) continue; // entretien du plan ou du registre : ne livre rien, même s'il cite des lots
     if (paths && !changedFiles(ctx.root, c.sha).some((f) => paths.some((p) => underPath(f, p)))) continue;
-    for (const r of subjectLots(c.subject, ctx.plan.refs, current, isSibling).local) if (known.has(r.lot)) ids.add(r.lot);
+    for (const r of subjectLots(c.subject, ctx.plan.refs, current, isSibling, c.body).local) if (known.has(r.lot)) ids.add(r.lot);
   }
   return [...ids].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 }

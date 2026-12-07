@@ -6550,6 +6550,11 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-07
+  - id: L1095
+    title: "D-56 (nettoyage pour un nouveau venu) : un seul arbre de sources — le noyau de cadence run et du banc vit encore dans v2/ (v2/src ~6 400 lignes, son package.json, son node_modules, son dist, ses tests et son budget.json) à côté de src/ (~31 000 lignes) ; bin/cadence.js importe ../v2/dist/cli.js. Ranger v2/src sous src/ (ex. src/run, src/bench, src/sequence), un seul build, une seule config de tests, un seul verrou de dépendances, budget de lignes repris ; aucune commande ni option ne change (mineure 3.x, pro prévenu avant) ; docs/v2 renommé. Vécu 07-12 : Sylvain découvre que les sources sont dans « v2 » alors que cadence est en 3.0.0 ; le banc ciblé de L1082 refusé faute d'un second build (v2/dist plus ancien que v2/src). Mesure : un seul npm run build, un seul npm ci, plus aucun chemin v2/ dans le paquet publié, porte et banc verts"
+    status: todo
+    estimate: 1
+    created: 2026-12-07
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

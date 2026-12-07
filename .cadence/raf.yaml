@@ -6460,6 +6460,11 @@ lots:
     started: 2026-12-06
     review: { date: 2026-12-06, verdict: "conforme : cibles de cd déclassées seulement sans commande ultérieure (cd A && ls reste certain), test d'existence extrait ; ref add ne rerend que les pages manquantes ; fuites + anti-rechute 142/142, porte complète verte sur mini-blue (rc 0)", commit: d72079f6ce806c44aa1c1d302403ba0c7bb37893 }
     finished: 2026-12-06
+  - id: L1082
+    title: "Banc complet rouge DEUX fois de suite sur aether-b68-court (05-12 empreinte 1032f516e778, 06-12 empreinte 55f619db07e8, rapport ~/bench-cadence/rapports/2026-12-06-1844-55f619db07e8-aether-b68-court-r1.md) : 3.1.0 bloquée. Trois causes à trancher : (1) « temps total » 531 s contre 242 s jugé sur UNE étape comptée alors que le banc mesure lui-même un bruit de 2,35 aux étapes à brief identique : un seuil 1,5× sous le bruit mesuré ne peut pas trancher — ne juger le temps que s'il dépasse le bruit mesuré ; (2) fiche au clic « non mesuré » dans les deux bras (WebGL absent du Chromium sans tête de l'évaluation) alors que L944 devait la rendre ouvrable : régression de L944 ou évaluation à passer par le Chrome de mini-blue ; (3) qualité réelle : cadence-run 3 « non » (légende cite L/H non affichées, couche centres encore présente, vent/vagues étiquetés « observation ») contre 2 pour A. Mesure : séquence aether-b68-court verte au banc ciblé, puis 3.1.0."
+    status: todo
+    estimate: 1
+    created: 2026-12-07
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

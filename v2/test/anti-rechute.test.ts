@@ -44,7 +44,11 @@ const sansChaines = (s: string) => s.replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\
 // C1, conformité à une fiche figée
 // Légitimes : « Conformité » est un titre de mesure.md dans ajouter.ts ; « gabarit » est un paramètre de juges.ts (fichier modèle de brief).
 // Nombre EXACT d'occurrences tolérées par fichier et par mot : une de plus est une violation.
-const AUTORISES_C1: Record<string, Record<string, number>> = { 'src/bench/ajouter.ts': { conformit: 1 }, 'src/bench/juges.ts': { gabarit: 2 }, 'src/sequence/mesures.ts': { snapshot: 3 } }; // mesures.ts : dossier __snapshots__ des tests cachés
+const AUTORISES_C1: Record<string, Record<string, number>> = { 'src/bench/ajouter.ts': { conformit: 1 }, 'src/bench/juges.ts': { gabarit: 2 }, 'src/sequence/mesures.ts': { snapshot: 3 }, // mesures.ts : dossier __snapshots__ des tests cachés
+  // L875 (idée de Sylvain du 25-11) : la maquette d'un écran neuf, validée par l'HUMAIN avant le code, puis le code d'après elle et la demande brute,
+  // sans fiche figée ni tests scellés — l'inverse de la cause 1 ; aucune conformité vérifiée par une machine. Le texte du brief vit dans
+  // scripts/maquette-du-run.mjs ; ici, les seuls noms de l'étape (option --sans-maquette, état `maquette`, fonctions de lot-visible.ts).
+  'src/run/cli.ts': { maquette: 6 }, 'src/run/run.ts': { maquette: 15 }, 'src/run/lot-visible.ts': { maquette: 27 } };
 const MOTS_C1: [string, RegExp][] = [['scell', /scell/i], ['acceptation', /acceptation/i], ['fiche', /fiche/i], ['maquette', /maquette/i],
   ['spec:', /(?<![\w])spec:/i], ['contrat', /contrat/i], ['gabarit', /gabarit/i], ['seal', /seal/i], ['golden', /golden/i],
   ['snapshot', /snapshot/i], ['conformit', /conformit/i]]; // `spec:` = clé de fiche, pas BARRE_SPEC:
@@ -146,7 +150,7 @@ const FLAGS_CLI: Record<string, string[]> = {
 const prefixe = (k: string) => (k.startsWith('src/bench/') || k === 'src/sequence/cli.ts' || k === 'src/cli.ts' ? 'bench' : 'cadence2'); // l'aide de cli.ts et le banc séquence décrivent les options de « bench »
 // Budgets de R29 : relever un total ou un module (même sous le total) est une violation ; le baisser est permis.
 const BUDGET_R29: Record<string, { total: number; modules: Record<string, number> }> = {
-  noyau: { total: 3098, modules: { plan: 350, accueil: 161, run: 1716, porte: 250, deliver: 8, hooks: 518, session: 83 } }, // R32 : hooks, mécanisme du bras candidat ; issue #57 : run 455, run.ts détassé, messages gardés à toute fin ; L722 : run 466 (+11), le départ nomme les fichiers non commités de l'arbre principal (pas de ligne tassée)
+  noyau: { total: 3146, modules: { plan: 350, accueil: 161, run: 1758, porte: 250, deliver: 8, hooks: 518, session: 83 } }, // R32 : hooks, mécanisme du bras candidat ; issue #57 : run 455, run.ts détassé, messages gardés à toute fin ; L722 : run 466 (+11), le départ nomme les fichiers non commités de l'arbre principal (pas de ligne tassée)
   // L723 : run 520, rebase seul quand la cible avance pendant la porte (conflit rendu à la session, porte rejouée, arbre principal sale nommé), sans ligne tassée
   // L723 (revue, M1) : run 539, un conflit de rebase résolu est ajouté à l'état (conflits, détail de fin) et au journal sans remplacer le rapport du travail, sans ligne tassée
   // L722 (revue r1) : run 532 (-7), la lecture des fichiers non commités vient de scripts/arbre-non-commite.mjs, partagée avec src (copie retirée de run.ts)
@@ -297,6 +301,8 @@ const BUDGET_R29: Record<string, { total: number; modules: Record<string, number
   // cadence run ne tire plus le banc (v2/test/run-sans-banc-l1038.test.ts), sans ligne tassée.
   // L1067 : hooks 518 (+3), noyau 3091 (+5) : une pièce dossier restée dans CADENCE_PIECES est jugée fichier par fichier par le hook, et un document dossier
   // de references.run développé au lancement (aiguillage.ts, +2) ; la règle vit dans scripts/pieces-run.mjs, sans ligne tassée.
+  // L875 : noyau 3146 (+48), run 1758 (+42) : la maquette d'un écran neuf validée par l'humain avant le code (run/lot-visible.ts, garde dans question() ;
+  // noterNouveautes y quitte run.ts) et --sans-maquette (cli.ts, +3) ; les règles vivent dans scripts/maquette-du-run.mjs, sans ligne tassée.
   // L1070/t1 : noyau 3098 (+7), run inchangé (1716) : la base de formatage gelée au premier passage commitée par le run avant sa porte (porte-run.ts +6,
   // regenerer.ts +1) ; le geste vit dans scripts/gel-du-run.mjs, sans ligne tassée.
   // L1077 : bench 2721 (+11), mesure 3625 : un voisin de son propre clone absent à la fin du bras est à vérifier (fuites.ts), sans ligne tassée.
@@ -412,7 +418,7 @@ const mutations: [string, string, string, (t: string) => string][] = [
   ['C3', 'trois portes', 'src/bench/banc.ts', ajout('porte(1);\ngate(2);\nverifyAll(3);')],
   ['C3', 'budget porte 400', 'budget.json', remplace('"porte": 250', '"porte": 400')],
   ['C4', 'total mesure relevé', 'budget.json', remplace('"total": 3873', '"total": 3880')],
-  ['C4', 'total noyau relevé', 'budget.json', remplace('"total": 3098', '"total": 3500')],
+  ['C4', 'total noyau relevé', 'budget.json', remplace('"total": 3146', '"total": 3500')],
   ['C4', 'budget sequence relevé', 'budget.json', remplace('"sequence": 949', '"sequence": 956')],
   ['C4', 'budget plan relevé sous le total', 'budget.json', remplace('"plan": 350', '"plan": 1000')],
   ['C4', 'budget hooks relevé (R32)', 'budget.json', remplace('"hooks": 518', '"hooks": 519')],
@@ -449,6 +455,8 @@ const mutations: [string, string, string, (t: string) => string][] = [
   ['C5', 'critère ok constant', 'src/bench/verdict.ts', remplace("'0', fuites.length === 0)", "'0', true)")],
   ['C1', 'second gabarit toléré par erreur', 'src/bench/juges.ts', ajout('// un gabarit de plus')],
   ['C1', 'seconde conformité', 'src/bench/ajouter.ts', ajout('// conformité')],
+  ['C1', 'L875 : une maquette de plus que la tolérance exacte', 'src/run/lot-visible.ts', ajout('// conformité à la maquette')],
+  ['C1', 'L875 : maquette dans un brief (le texte vit hors de v2)', 'briefs/bras-A.md', ajout('Respecte la maquette.')],
   // banc séquence (R30)
   ['C5', 'séquence : pièces lues neutralisé', 'src/sequence/verdict.ts', remplace('lc.entieres === lc.t)', 'lc.entieres >= 0)')],
   ['C5', 'séquence : pente non mesurée verte', 'src/sequence/verdict.ts', remplace("'non mesuré', `≤ ${ref}`, false)", "'non mesuré', `≤ ${ref}`, true)")],

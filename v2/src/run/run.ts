@@ -28,7 +28,8 @@ import { clePorte as cleLue, lireEtapes } from '../../../scripts/etapes-porte.mj
 import { etapeAnalyse } from '../../../scripts/analyse.mjs'; // l'étape analyse de la porte, cliquet par outil
 import { avecMesure, lignesRepli, lignesSensibles, plafondDuRun, plafondMemoireDuDepot, sessionPlafonnee, type Sensible, type Sonde } from './rejeu.js'; // rouges rejoués seuls avant correction, commits des corrections ; run.memoryMax
 import { etapeTests, lirePorteRapide as lireTestsTouches, type PorteRapide } from '../../../scripts/porte-rapide.mjs'; // run.fastGate, les tests touchés seulement
-import { consigneNouveautes, entreesQuiCitent, ligneNouveautes, lotVisible } from '../../../scripts/nouveautes-du-run.mjs'; // entrée Nouveautés d'un lot visible
+import { ligneNouveautes, lotVisible } from '../../../scripts/nouveautes-du-run.mjs'; // entrée Nouveautés d'un lot visible
+import { arretMaquette, consignesLotVisible, noterNouveautes, reponseMaquette, type Maquette } from './lot-visible.js'; // Nouveautés (L794), maquette d'un écran neuf (L875)
 import { appliquerAttente, sousTachesDesCommits, sousTachesDuRun, type EtatAttente } from '../../../scripts/attente-fin-run.mjs'; // sous_taches et attente_restee de l'état
 import { avancerSurDerives, commiterStart, lignesDerives } from './derives.js'; // un fichier dérivé du plan n'empêche pas l'intégration ; commit de départ du lot
 import { gitAvecReessai, sousVerrouIntegration } from './integration.js'; // intégration sérialisée par dépôt, verrou git réessayé
@@ -69,6 +70,7 @@ export interface Etat extends EtatRapport, AvecGroupe, EtatAttente, EtatApi, Ave
   /** `spec_check` : le brief nomme `cadence spec check` (scripts/commandes-du-brief.mjs) ; la session peut la lancer, reprises comprises. `lot_visible` :
    * le lot du plan est visible (scripts/nouveautes-du-run.mjs) ; `nouveautes` : à la fin, les entrées du commit du run qui le citent (null : git illisible). */
   spec_check?: boolean; lot_visible?: boolean; nouveautes?: { entrees: string[] | null; manquante: boolean };
+  /** L875 : le lot ajoute un écran (`screen: page`), sa maquette passe par l'humain avant le code (lot-visible.ts). */ maquette?: Maquette;
   /** La cible a avancé pendant la porte par des commits sur des fichiers que le run ne touche pas : rebasé sur `sur` ; `porte` a jugé le run avant ;
    * `plan_seul` : les commits arrivés ne touchent que le plan ou le registre, la porte n'est pas rejouée ; sinon elle l'est sur le sha rebasé. */
   cible_avancee?: { sur: string; commits: number; fichiers: string[]; porte: string; plan_seul?: boolean }[];
@@ -216,8 +218,10 @@ function session(e: Etat, prompt: string, o: Opts, neuve = false, sujet?: string
   return true;
 }
 
-/** La session a posé une question (fichier `<worktree>.question.md`) : le run attend la réponse de l'humain. */
+/** La session a posé une question (fichier `<worktree>.question.md`) : le run attend la réponse de l'humain. L875 : de même quand la maquette d'un écran
+ * neuf n'a pas été soumise (ni porte ni intégration avant), lot-visible.ts. */
 function question(e: Etat, o: Opts): Etat | null {
+  if (arretMaquette(e, o.out)) return fin(e, o);
   const q = `${e.worktree}.question.md`;
   if (!existsSync(q)) return null;
   e.etat = 'attente'; e.detail = readFileSync(q, 'utf8'); rmSync(q); o.out(`question (réponds : cadence run --reponse ${e.id} "…") :\n${e.detail}`); return fin(e, o);
@@ -420,12 +424,6 @@ function suite(e: Etat, o: Opts): Etat {
 const revueDuLot = (e: Etat, o: Opts) => (e.lot ? `${spawnSync(process.execPath, [o.raf ?? RAF, 'commits', e.lot, '--revue'], { cwd: e.repo, encoding: 'utf8', timeout: 60_000 }).stdout ?? ''}`.split('\n').filter((l) => l.startsWith('revue conseillée : ')) : []); // la mesure du tour (src/review/review-advice.ts), par raf sur le dépôt intégré
 /** run.regenerate déclarée (la consigne dit alors de ne pas régénérer) ; une clé mal formée n'est pas lue ici, la régénération la rendra. */
 const aRegenerer = (wt: string) => { try { return commandesDeRegeneration(wt).length > 0; } catch { return false; } };
-/** Les entrées Nouveautés qui citent le lot visible, lues au commit du run ; « manquante » ne bloque pas l'intégration, la fin du run le dit. */
-function noterNouveautes(e: Etat): void {
-  if (!e.lot_visible || !e.lot || !existsSync(e.worktree)) return;
-  const entrees = entreesQuiCitent(e.worktree, e.lot);
-  e.nouveautes = { entrees, manquante: entrees?.length === 0 };
-}
 
 /** Le brief envoyé par cadence run. Le registre choisi, les commandes cadence permises, puis la ligne « Taille » du banc
  * retirée (elle casserait commitlint). */
@@ -465,6 +463,7 @@ export const nouvelIdRun = (pid = process.pid, quand = new Date()) => `${quand.t
 export const ID_RUN = /^\d{14}-\d+$/;
 /** `modeleRaison` : d'où vient `modele` (--modele, CADENCE_RUN_MODELE) ; sans `modele`, opus « par défaut ». `id` : celui que le lanceur --fond a choisi. */
 export function executerRun(a: { id?: string; repo: string; demande: string; pieces?: string[]; taille?: string; complet?: boolean; lot?: string; registre?: string; modele?: string; modeleRaison?: string; exec?: Executeur;
+  sansMaquette?: boolean; // L875 : le bras témoin de la mesure de l'étape maquette
   out: (l: string) => void; sansPorte?: boolean; raf?: string; maintenant?: () => Date; attendre?: ((ms: number) => void) | null; journal?: string; sondeMemoire?: Sonde }): Etat {
   const choisi = modeleRun(a.modele); // avant le worktree : un modèle inconnu ne crée rien, une entrée --registre absente non plus
   const repo = git(a.repo, 'rev-parse', '--show-toplevel'), cible = git(repo, 'rev-parse', '--abbrev-ref', 'HEAD');
@@ -498,7 +497,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   [...sousTaches.lignes, ...lignesRepli(`cadence run ${id}`, memoire, { sonde: a.sondeMemoire, quoi: ['session', 'porte'] })].forEach((l) => a.out(l)); // sans systemd utilisateur (macOS), le plafond non appliqué, dit une fois
   if (sales.length) a.out(`cadence run ${id} : l'arbre principal a des modifications non commitées (hors plan en attente) : ${nommerFichiers(sales)} — le run part de `
     + `${e.base.slice(0, 7)} sans elles ; les commiter sur ${cible} pendant le run est refusé pour un fichier que le run touche (L796), et un fichier que le run change aussi fera échouer l'intégration`);
-  const nouveautes = a.lot && visible ? consigneNouveautes(a.lot, { maintenant: (a.maintenant ?? (() => new Date()))(), regenere: aRegenerer(worktree) }) : '';
+  const nouveautes = consignesLotVisible(e, { sansMaquette: a.sansMaquette, maintenant: a.maintenant, regenere: () => aRegenerer(worktree) }); // L794, L875
   const demande = `${a.demande}\n\n${a.lot ? `Lot du plan : ${a.lot}. Cite-le dans chaque message de commit, selon les conventions de commit du dépôt (par exemple feat(${a.lot}): …).\n\n` : ''}${sousTaches.consigne}${nommees.texte}${nouveautes}`
     + preparerRegistre(worktree, a.registre, { demande: a.demande, lot: a.lot, run: id }); // la demande de l'humain seule entre au registre
   const brut = readFileSync(aig.bras.brief, 'utf8');
@@ -523,6 +522,7 @@ export function repondreRun(id: string, repo: string, reponse: string, o: Opts):
     // La réponse du lead à une porte rouge est une correction ; de même au plafond de coût, sans escalade
     const rouge = rougeARepondre(e);
     if (rouge !== undefined) ouvrirCorrection(e, rouge, o.out, true);
+    reponseMaquette(e); // L875 : la réponse à une maquette soumise franchit l'étape
     e.etat = 'en-cours'; delete e.quota; sauver(e); lignesRepli(`cadence run ${id}`, plafondDuRun(e.worktree), { sonde: o.sondeMemoire, quoi: ['session', 'porte'] }).forEach((l) => o.out(l)); // un run interrompu reprend la même session (son id est dans l'état dès le lancement), même worktree ; la session reprise sans plafond le dit, comme au lancement
     return attendreQuota(tenu(e, o, () => (session(e, `${coupe}Réponse de Sylvain : ${reponse}`, o, false, sujetEnCours(e)) ? suite(e, o) : fin(e, o))), o);
   } finally { rendreVerrou(fichierVerrou(f)); }

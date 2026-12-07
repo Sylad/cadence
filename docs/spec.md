@@ -86,3 +86,10 @@ with the `spec-writer` and `acceptance-writer` agents; since their removal (L850
 `templates/fiche.yaml` (screen) and `templates/fiche-back.yaml` (a lot without a screen: `sujet`, `cas`, `regles`, `contrats`,
 `donnees`), `cadence spec check` (the sheet's invariants), `cadence spec qa` (the screen's `docs/qa/expectations.md` section,
 derived from the sheet), and `cadence spec reseal|green` for the acceptance tests; see [spec](#spec) below.
+
+**Mockup validated by the human first, in `cadence run` (L875).** A `cadence run` on a lot with `screen: page` now
+starts with the mockup alone (static HTML, 1440 and 390 px captures, outside the repository) and stops on a question; the
+human validates or corrects it, and the same session then codes from the validated mockup and the raw request, without a
+frozen sheet or sealed acceptance tests. The run plays no gate and integrates nothing before the mockup is submitted;
+`--sans-maquette` removes the step (the control arm of its bench measure; the step is withdrawn without a gain). See
+[cadence run](v2/2026-11-09-cadence-run.md).

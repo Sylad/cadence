@@ -6577,10 +6577,12 @@ lots:
     created: 2026-12-07
   - id: L1098
     title: "Trancher le banc complet ROUGE du 07-12 (empreinte 805373743aac, rapport ~/bench-cadence/rapports/2026-12-07-1453-805373743aac.md) : (1) 2 bancs sur 3 « non jugé » (1-ol-companion-L239, 7-ol-companion-L160) — trouver pourquoi le juge n'a pas rendu et corriger le harnais si c'est lui ; (2) 1 défaut majeur contre 0 sur 3-ol-companion-L241 (bras cadence-run « attendu en partie ») — lire le jugement, dire bruit ou régression (cadence2 bench bilan, classements.json), corriger v2/ si régression. Rien publié (3.1.0 en attente) tant que ce n'est pas tranché ; rejouer le banc au calme ensuite"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-07
-    review: { date: 2026-12-07, verdict: "non conforme Revue 07-12 18 h 11 (616d4c6, 111/111 ciblés) : correctif du juge muet juste, conclusion « bruit » vérifiée (9 passages, 7 contre 11). 1 majeur : docs/v2/banc.md:214 promet jugement_echec pour une exception levée pendant les juges, aucun code ne le fait (juges.ts:143 try/finally, cli.ts:160-166 catch sans raison) → écrire la raison dans le catch. Mineur : verdict.ts:190 et passage.ts:281 sans test.", commit: 616d4c6587c8856e945f2b2d9f9868acf344d3fa }
+    review: { date: 2026-12-07, verdict: "conforme Revue r2 (lead) de 313222f9 : exception pendant les juges écrit sa raison (cli.ts:166, 177), tests passage et verdict ajoutés", commit: 313222f9691261b9442e9c2733fc1cac662f772a }
+    started: 2026-12-07
+    finished: 2026-12-07
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

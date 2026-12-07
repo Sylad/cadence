@@ -6478,6 +6478,23 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-07
+  - id: L1084
+    title: "Banc : rapatrier avec chaque run les transcripts des sessions des bras et des juges (proposé par L1082 le 07-12 : le rôle de la porte dans la séquence aether-b68-court n'a pas pu être tranché, seuls patchs, captures et fichiers d'étape reviennent de mini-blue). Mesure : un banc rapatrié permet de citer la session d'une sortie ratée"
+    status: todo
+    estimate: 1
+    uses: [ banc ]
+    created: 2026-12-07
+  - id: L1085
+    title: "Banc : bruit de temps robuste — une étape de bruit aberrante (durée > 10 × l'autre bras, ou > 3 h) notée non mesurée au lieu de fixer le bruit (proposé par L1082 le 07-12). Mesure : test sur les JSON des bancs du 05 et 06-12"
+    status: todo
+    estimate: 1
+    created: 2026-12-07
+  - id: L1086
+    title: "Banc : fiche au clic mesurable — recette du juge pour dessiner MapLibre (Chrome de mini-blue par CDP, ou Chromium --use-angle=swiftshader --enable-unsafe-swiftshader) dans mesure.md, vérifiée par capture (proposé par L1082 le 07-12). Mesure : la sortie « fiche au clic » jugée oui/non, plus « incertaine »"
+    status: todo
+    estimate: 1
+    uses: [ banc ]
+    created: 2026-12-07
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

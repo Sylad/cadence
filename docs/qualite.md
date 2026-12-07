@@ -14,9 +14,29 @@ to apply to any project (each project does it in a lot of its own).
 | [jscpd](https://github.com/kucherenko/jscpd) | Was this block copied? | duplicated blocks across files | 8 lines and 70 tokens |
 
 Blank lines and comments do not count towards the length rules. The configuration is in `eslint.config.mjs`, `knip.json`
-and `.jscpd.json`; the tests (`test/`) and the Claude Code plugin (`plugins/`) are not linted — the tests are knip entry
-points, so what they import is not reported as dead. `jscpd` fails on a `path` that does not exist: keep the list in
-`.jscpd.json` to the folders the project really has.
+and `.jscpd.json`. `jscpd` fails on a `path` that does not exist: keep the list in `.jscpd.json` to the folders the
+project really has.
+
+Besides the size and complexity rules, ESLint runs `typescript-eslint` recommended and `eslint-plugin-sonarjs` recommended
+(what PMD does for Java: code smells, identical conditions, empty catches, unsafe regular expressions), and
+`@typescript-eslint/naming-convention` on variables (camelCase, UPPER_CASE or PascalCase), functions (camelCase or
+PascalCase) and types (PascalCase) — the equivalent of Checkstyle's naming checks; properties are not checked, they
+follow external formats (YAML, JSON, APIs). Four sonarjs rules are off: `no-nested-template-literals` and
+`no-nested-conditional` (several hundred findings each, too many to freeze usefully), `no-os-command-from-path` (a false
+alarm for a CLI that runs `git` and `npm`) and `todo-tag`. The findings of the other rules on the existing code were
+frozen in the baseline by the config lot L823.
+
+What each tool reads:
+
+| Tool | Reads | Does not read |
+|---|---|---|
+| ESLint | `src/`, `bin/`, `scripts/`, cadence 2 (`v2/src/`) and the hooks of the Claude Code plugins (`plugins/*/hooks/`) | the tests (`test/`, `v2/test/`), `v2/bin/`, `v2/hooks/` |
+| knip | `src/`, `scripts/`, `bin/`; the tests are entry points, so what they import is not reported as dead | `v2/` (a nested package with its own `package.json`), `plugins/` |
+| jscpd | `src/`, `scripts/`, `bin/`, `v2/src/` (tests and `*.d.mts` ignored) | `v2/bin/`, `v2/hooks/`, `plugins/` |
+
+`v2/scripts/` holds only shell and PowerShell scripts: none of the three tools reads them. Widening what a tool reads
+changes its configuration, so it is a config lot of its own (see the ratchet below), with the new findings frozen at
+their exact measure.
 
 ## The ratchet
 

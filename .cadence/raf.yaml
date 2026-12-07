@@ -6585,6 +6585,11 @@ lots:
     review: { date: 2026-12-07, verdict: "conforme Revue r2 (lead) de 313222f9 : exception pendant les juges écrit sa raison (cli.ts:166, 177), tests passage et verdict ajoutés", commit: 313222f9691261b9442e9c2733fc1cac662f772a }
     started: 2026-12-07
     finished: 2026-12-07
+  - id: L1099
+    title: "D-57 : cadence release refuse de publier tant qu'un lot dont un commit est dans l'intervalle depuis le dernier tag n'a pas de revue conforme (raf review) — nomme les lots ; vécu 07-12 : banc relancé pour la 3.1.0 alors que main portait ~10 lots non relus intégrés par le moteur. Mesure : 0 publication avec un lot non relu ; test qui fabrique un lot sans revue dans l'intervalle"
+    status: todo
+    estimate: 1
+    created: 2026-12-07
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

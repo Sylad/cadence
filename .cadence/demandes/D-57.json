@@ -1,0 +1,16 @@
+{
+  "id": "D-57",
+  "texte": "ah un moment donné va falloir remettre au propre cadeence, et éviter cette situatuion aussi",
+  "date": "2026-12-07",
+  "etat": "ouverte",
+  "preuve": null,
+  "precisions": [
+    {
+      "date": "2026-12-07 19 h 27",
+      "texte": "Contexte (lead) : « cette situation » = main de cadence porte ~10 lots intégrés par le moteur sans revue conforme (L806 non conforme, L816, L827, L828, L832, L980 non relus ; L1019, L1021, L1082, L888 en cours), si bien que la 3.1.0 ne peut pas partir même banc vert. « Remettre au propre » rejoint D-54 et D-56 (nettoyage du code)."
+    }
+  ],
+  "lots": [
+    "L1099"
+  ]
+}

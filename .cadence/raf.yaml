@@ -3814,15 +3814,17 @@ lots:
       - { date: 2026-12-06, text: "non tirable (06-12) : lot de banc (ablation), lancé par le lead quand mini-blue est libre" }
   - id: L759
     title: "D-27 (2/2) : chaque fiche (spec: true) et chaque jeu de tests d'acceptation porte au moins un critère négatif (ce qui ne doit PAS arriver), refus de la fiche sinon ; mesure : part des lots dont un défaut échappé aurait été pris par un critère négatif (idée de l'article « harness agentique », 12-11)"
-    status: todo
+    status: done
     estimate: 0.5
     created: 2026-11-16
     review: { date: 2026-12-07, verdict: "conforme Revue r2 conforme (bcf0bebb, branche) ; intégré sur main le 07-12 18 h 12 par cherry-pick (72683fc3, 7421b82f), 28/28 ciblés", commit: 7421b82f070f79d2a9b4615f0eaacd7f4a5d0de7 }
     notes:
       - { date: 2026-12-01, text: "01-12 22 h 05 : branche dark-blue/L759 non conforme, gardée hors de main ; correction à lancer SUR la branche après la 3.0.0 (montée des fiches anciennes en avertissement d'abord, mesure calculée, test spec qa)" }
     tasks:
-      - { id: t1, title: "Fiche neuve commitée sans critère négatif acceptée avec ⚠ par spec check et spec green (seule HEAD sert de repère, spec-commands.ts:207-218, accept-regles.ts:133) : dater la fiche par son premier commit, à comparer avec un seuil", status: todo }
-      - { id: t2, title: "Test de mesure L759 lié au plan vivant (critere-negatif-l759.test.ts:285-290) : un nouveau lot qui cite un lot spec fini met la suite au rouge (aClasser non vide) ; tester sur un plan figé", status: todo }
+      - { id: t1, title: "Fiche neuve commitée sans critère négatif acceptée avec ⚠ par spec check et spec green (seule HEAD sert de repère, spec-commands.ts:207-218, accept-regles.ts:133) : dater la fiche par son premier commit, à comparer avec un seuil", status: done }
+      - { id: t2, title: "Test de mesure L759 lié au plan vivant (critere-negatif-l759.test.ts:285-290) : un nouveau lot qui cite un lot spec fini met la suite au rouge (aClasser non vide) ; tester sur un plan figé", status: done }
+    started: 2026-12-07
+    finished: 2026-12-07
   - id: L760
     title: "La clé references: de cadence.yaml a deux lecteurs incompatibles : cadence run (aiguiller) attend une liste de { mots, docs }, cadence ref (readReferencesConfig, src/config.ts) attend { dir } — un même cadence.yaml ne peut servir les deux ; vu 16-11 par expertise-gis L5"
     status: done

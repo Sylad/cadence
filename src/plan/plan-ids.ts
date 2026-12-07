@@ -63,15 +63,26 @@ function idPatternProblem(idPattern: string): string | null {
   return null;
 }
 
+/** Le prochain identifiant que raf génère : `<préfixe><n+1>`, n le plus grand numéro pris (archivés compris). */
+function nextId(prefix: string, known: Set<string>): string {
+  const re = new RegExp(`^${escapeRe(prefix)}(\\d+)$`);
+  return `${prefix}${Math.max(0, ...[...known].map((id) => Number(re.exec(id)?.[1] ?? 0))) + 1}`;
+}
+
 /**
  * Pourquoi `id` ne peut pas être donné à `raf add --id` : sans `plan.idPattern`, avec un « / » (réservé aux
- * sous-tâches), hors du motif, ou déjà pris (archivés compris). Null s'il est libre.
+ * sous-tâches), hors du motif, ou déjà pris (archivés compris). Null s'il est libre. Le refus d'un id déjà pris, ou d'un
+ * `<préfixe><n>` sans motif, nomme le prochain id libre : raf ne renumérote jamais en silence (L828).
  */
-function freeIdProblem(id: string, idPattern: string | undefined, known: Set<string>): string | null {
-  if (idPattern === undefined) return '--id exige plan.idPattern dans cadence.yaml : sans motif déclaré, les identifiants sont <préfixe><n> générés par raf';
+function freeIdProblem(id: string, prefix: string, idPattern: string | undefined, known: Set<string>): string | null {
+  const next = `prochain id libre : ${nextId(prefix, known)} (raf add sans --id le donne) ; rien n'est ajouté`;
+  if (idPattern === undefined) {
+    const own = new RegExp(`^${escapeRe(prefix)}\\d+$`).test(id) ? ` — ${known.has(id) ? `${id} est déjà pris, ` : ''}${next}` : '';
+    return `--id exige plan.idPattern dans cadence.yaml : sans motif déclaré, les identifiants sont <préfixe><n> générés par raf${own}`;
+  }
   if (id.includes('/')) return `identifiant invalide : ${id} (« / » est réservé aux sous-tâches)`;
   if (!new RegExp(`^(?:${idPattern})$`).test(id)) return `identifiant invalide : ${id === '' ? '(vide)' : id} ne suit pas plan.idPattern (${idPattern})`;
-  return known.has(id) ? `identifiant déjà pris : ${id}` : null;
+  return known.has(id) ? `identifiant déjà pris : ${id} — ${next}` : null;
 }
 
 /**
@@ -83,11 +94,10 @@ export function pickId(
 ): { id: string } | { problem: string } {
   if (under !== undefined && !known.has(under)) return { problem: `lot parent inconnu : ${under}` };
   if (given !== undefined) {
-    const problem = freeIdProblem(given, idPattern, known);
+    const problem = freeIdProblem(given, prefix, idPattern, known);
     return problem ? { problem } : { id: given };
   }
-  const re = new RegExp(`^${escapeRe(prefix)}(\\d+)$`);
-  return { id: `${prefix}${Math.max(0, ...[...known].map((id) => Number(re.exec(id)?.[1] ?? 0))) + 1}` };
+  return { id: nextId(prefix, known) };
 }
 
 /** Le `parent:` d'un lot à plat : un identifiant de lot ; toute autre forme est un problème du lot et ne désigne aucun parent. */

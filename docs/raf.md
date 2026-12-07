@@ -175,6 +175,10 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   typed, written in the queued line as `--vu <sha|aucun>` and `--vu-depot <repo>=<sha|aucun>` (internal options, refused
   outside the pending plan). Applied later, the verdict covers that commit only: a commit of the lot that came in between
   (integrated by the run, a fix after a gate) stays unreviewed, and `raf done` refuses until the review is redone.
+- A queued `raf add` gets its id when it is applied, not when it is queued (L828, 24-11: L75 expected, L76 created, a commit
+  message to amend). The queue line announces the id it would get (`id prévu : L76, attribué à l'application`) and keeps it
+  in the pending file (`prevu:`); applied with another id because a write played before took that one, the add's output
+  starts with `⚠ raf add : L77 créé, et non L76 annoncé à la mise en attente`. Cite the id in a commit only once applied.
 - A queued `raf start <lot>` leaves the lot `todo` in the plan until it is applied. `raf now`, `cadence lead tour`,
   `cadence session start` and the free-resources line count it as in progress anyway (marked
   `raf start en attente`), and so is the `--lot` of a live `cadence run` (marked `cadence run <id>`): not drawable, its
@@ -516,7 +520,7 @@ plan:
 ```
 
 - The key is refused at read time when it is not a text, is empty, starts with `^` or ends with `$`, accepts the empty identifier, is not a valid expression, or uses the reserved group names `id` and `sub`; the error names `plan.idPattern`.
-- `raf add "title" --id AB-1.2` writes that identifier. It must match the pattern in full, contain no `/` (reserved to sub-tasks) and not exist yet, archived lots included. Without `--id`, ids stay `<prefix><n+1>`, whatever the free ids in the plan.
+- `raf add "title" --id AB-1.2` writes that identifier. It must match the pattern in full, contain no `/` (reserved to sub-tasks) and not exist yet, archived lots included. Without `--id`, ids stay `<prefix><n+1>`, whatever the free ids in the plan. An id already taken is refused, never renumbered: the refusal names the next free id (`identifiant déjà pris : L75 — prochain id libre : L76`), and so does the refusal of `--id L75` in a plan without `plan.idPattern` (L828).
 - `raf add "title" --id AB-1.2 --under AB-1` writes `parent: AB-1` on the lot: a sub-lot **laid flat** in `lots:`, whose id does not start with its parent's. It keeps its own dates, notes, estimate and status; `raf check` counts its commits for the idleness of a parent in progress.
 - Commit messages: with the key, the ids cited in a message are `<prefix>\d+` **or** the pattern, point and digits included (`AB-1.2`, not `AB-1`), with an optional sub-id after a slash: `X7/t2` is the sub-task `t2` of `X7`; any other sub-id (`X7/t1-fusion`) cites the lot `X7`. An id is not read inside a word, after a `/`, or when followed by a dot and a word character (`X3.x`); a closing dot (« see X3. ») is fine. A `<prefix>\d+` id keeps the guard it has without the key (`feat(L3-L5)` cites L3 and L5, `release-L3` cites L3); an id that comes from the pattern is stricter and is not read after a `-` or a `.`, nor before a `-` (`AB-1-x`). So `raf commits`, the review gate and `raf check` see the work of lots with free ids. Without the key nothing changes: only `<prefix>\d+` and `/t<n>` are recognised.
 - `raf estimate <id> <days>` is the command that changes the estimate of an existing lot.

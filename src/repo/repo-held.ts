@@ -26,7 +26,8 @@ const DEFERRED_WRITES = 'les écritures de raf (add, note, start, done, drop, to
  * `lot` : le lot du run, dont il clôt en s'intégrant les sous-tâches citées.
  */
 export interface Holder { pid: number; start?: string; kind: string; label: string; branch: string; since: string; worktree?: string; lot?: string }
-export interface PendingWrite { date: string; tenu: string; argv: string[] }
+/** Une écriture en attente ; `prevu` : l'id qu'un `raf add` sans --id aurait reçu à la mise en attente, comparé à l'application (L828). */
+export interface PendingWrite { date: string; tenu: string; argv: string[]; prevu?: string }
 
 const heldDir = (root: string) => join(sharedStateDir(root), HELD_DIR);
 
@@ -164,12 +165,14 @@ function writePending(root: string, all: PendingWrite[]): void {
  * Met une écriture de `raf` en attente ; rend la ligne qui le dit. `argv` peut se lire sur l'attente déjà là, sous le même verrou (le D-n
  * réservé par `raf demande new` ne peut pas être pris deux fois par deux mises en attente concurrentes).
  */
-export function deferPlanWrite(root: string, h: Holder, argvOf: string[] | ((pending: PendingWrite[]) => string[]), now: Date): string {
+export function deferPlanWrite(
+  root: string, h: Holder, argvOf: string[] | ((pending: PendingWrite[]) => string[]), now: Date, prevu?: string,
+): string {
   let argv: string[] = [];
   const all = withPendingLock(root, () => {
     const pending = readPending(root);
     argv = typeof argvOf === 'function' ? argvOf(pending) : argvOf;
-    const next = [...pending, { date: now.toISOString(), tenu: h.label, argv }];
+    const next = [...pending, { date: now.toISOString(), tenu: h.label, argv, ...(prevu === undefined ? {} : { prevu }) }];
     writePending(root, next);
     return next;
   });
@@ -179,7 +182,7 @@ export function deferPlanWrite(root: string, h: Holder, argvOf: string[] | ((pen
 /** Une écriture jouée qui échoue, et ce que raf en a dit (sa ligne d'erreur, sans le « raf: » de tête). */
 interface PendingFailure { echec: string }
 
-type PendingPlay = (argv: string[], later: PendingWrite[]) => number | string | PendingFailure;
+type PendingPlay = (argv: string[], later: PendingWrite[], w: PendingWrite) => number | string | PendingFailure;
 
 /** `w` dépend-elle de `avant`, restée en échec plus tôt dans la passe (un `raf demande D-n …` derrière le `demande new` qui réserve D-n) ? */
 type PendingRetained = (w: PendingWrite, avant: PendingWrite) => boolean;
@@ -219,7 +222,7 @@ const failureOf = (r: number | string | PendingFailure): string | null => (typeo
 function playPass(queue: PendingWrite[], raf: PendingPlay, m: PassMemo, state: { done: number; stop: string | null }): PendingWrite[] {
   const next: PendingWrite[] = [];
   for (const [i, w] of queue.entries()) {
-    const r = state.stop === null && !heldBehind(w, next, m) ? raf(w.argv, queue.slice(i + 1)) : null;
+    const r = state.stop === null && !heldBehind(w, next, m) ? raf(w.argv, queue.slice(i + 1), w) : null;
     const echec = r === null ? null : failureOf(r);
     if (r === null || echec !== null) {
       if (echec !== null) m.failed.set(w, echec);

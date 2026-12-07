@@ -235,9 +235,11 @@ describe('budget de lignes de v2/src (cause C4 de l\'échec du 07-11, R29)', () 
   // (relirePreuves, juge-preuves.md, verdict_ecran), au jugement et par `bench sequence --rejuger --preuves [--juge m]`, sans ligne tassée.
   // L820 : session 88 (+5), run 1760 (+2, escalade.ts), noyau 3153 (+7) : chaque passe d'un run garde les jetons de sa session
   // (lire les rend, noterPasse les note avec l'id du modèle) ; la règle (modelUsage, part des agents de revue) vit dans scripts/jetons-session.mjs, sans ligne tassée.
-  it('les totaux sont ceux de R29 : noyau 3153, mesure 3958 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987, L992, L995, L983, L1014, revue L1014, L1038, L1067, L1077, revue L1077, L1074, revue L1077 r2, L1080, L1075, revue L1080, L1082, revue L1082, L1098, revue L1098, L875, L882, L820)', () => {
+  // L874 : run 1784 (+24 : +18 au lot, +6 à sa revue), noyau 3177 : l'escalade vers Fable compte aussi les revues UX (raf ux) et la passe de correction
+  // qu'elles ouvrent ; une revue UX se reconnaît à son verdict et au dernier run intégré avant le run qui la voit (escalade.ts), sans ligne tassée.
+  it('les totaux sont ceux de R29 : noyau 3177, mesure 3958 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987, L992, L995, L983, L1014, revue L1014, L1038, L1067, L1077, revue L1077, L1074, revue L1077 r2, L1080, L1075, revue L1080, L1082, revue L1082, L1098, revue L1098, L875, L882, L820, L874)', () => {
     expect(Object.keys(budget).sort()).toEqual(['mesure', 'noyau']);
-    expect([budget.noyau.total, budget.mesure.total]).toEqual([3153, 3958]);
+    expect([budget.noyau.total, budget.mesure.total]).toEqual([3177, 3958]);
   });
   for (const [nom, g] of Object.entries(budget)) {
     it(`groupe ${nom} : la somme des budgets ne dépasse pas ${g.total}`, () =>

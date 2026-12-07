@@ -55,8 +55,8 @@ export interface Etat extends EtatRapport, AvecGroupe, EtatAttente, EtatApi, Ave
   pieces: string[]; taille: string; mode: 'complet' | 'leger'; modele?: string; acces_cluster: boolean; registre?: string; lot?: string; session: string; cout_usd: number;
   etat: EtatRun; detail: string; debut: string; integre?: string; quota?: Quota; journal?: string; conflits?: Conflit[]; corrections?: Correction[];
   /** escalade.ts : pourquoi `modele` ; le run est une correction après revue (un run du lot déjà intégré) ; passes de correction du lot avant ce run ;
-   * revue non conforme du plan au lancement ; chaque session jouée, son modèle et pourquoi. */
-  modele_raison?: string; correction_revue?: boolean; corrections_avant?: number; revue?: Revue; passes?: Passe[];
+   * revues non conformes du plan au lancement, de code et UX (L874) ; chaque session jouée, son modèle et pourquoi. */
+  modele_raison?: string; correction_revue?: boolean; corrections_avant?: number; revue?: Revue; revue_ux?: Revue; passes?: Passe[];
   /** plafond.ts : run.escalationCostCap lu au lancement (null : aucun) ; `plafond` : l'escalade refusée parce que le coût cumulé du lot l'atteignait. */
   plafond_escalade?: number | null; plafond?: Plafond;
   /** clore.ts : la tête du worktree à la fin d'un run non intégré (archivée par --clore, lue par --liste quand la branche est retirée) ; `clos` : posé par
@@ -472,7 +472,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   const id = a.id ?? nouvelIdRun();
   if (!ID_RUN.test(id)) throw new Error(`cadence run : id de run mal formé : ${id}`);
   const runs = dossierRuns(repo), worktree = cheminWorktree(repo, runs, `${basename(repo)}-${id}`); // hors du dépôt avec run.worktreeOutside (run.session validé aussi) ; état, verrou, journal dans runs
-  // Opus par défaut, Fable à la 3e passe de correction du lot ou après deux revues non conformes (runs précédents du lot, revue du plan au lancement) ;
+  // Opus par défaut, Fable à la 3e passe de correction du lot ou après deux revues non conformes (runs précédents du lot, revues de code et UX du plan) ;
   // pas au-delà du plafond de coût du lot (run.escalationCostCap, refusé mal formé avant tout) : le run est rendu au lead sans session ; run.memoryMax aussi
   const memoire = plafondMemoireDuDepot(repo), plafond = plafondDuDepot(repo), depart = departDuLot({ modele: choisi, raison: a.modele ? a.modeleRaison ?? '--modele' : 'par défaut' }, a.lot, { dossier: runs, repo, id, raf: a.raf ?? RAF, plafond });
   if (depart.rendu) return renduAuLancement({ id, repo, cible, base: git(repo, 'rev-parse', 'HEAD'), worktree, fichier: join(runs, `${basename(repo)}-${id}.json`), demande: a.demande, lot: a.lot, journal: a.journal }, depart, { sauver, out: a.out });

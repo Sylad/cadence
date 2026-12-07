@@ -12,8 +12,8 @@ export function plafondAtteint(plafond: number | null | undefined, runs: { cout_
 export function lignePlafond(id: string, lot: string | undefined, p: Plafond): string;
 export function departAuPlafond<C extends { modele: string; raison: string }, D extends object>(choisi: C, escalade: string | null, d: D,
   o: { plafond: number | null; runs: { cout_usd?: unknown }[]; erreur?: string }): C & D & { plafond?: Plafond; rendu?: boolean };
-export function champsDepart<R>(d: DepartPlafond & { revue?: R }, plafond: number | null): { modele_raison: string; correction_revue?: true; corrections_avant?: number; revue?: R;
-  plafond_escalade: number | null; plafond?: Plafond };
+export function champsDepart<R>(d: DepartPlafond & { revue?: R; revueUx?: R }, plafond: number | null): {
+  modele_raison: string; correction_revue?: true; corrections_avant?: number; revue?: R; revue_ux?: R; plafond_escalade: number | null; plafond?: Plafond };
 export function correctionAuPlafond(e: EtatPlafond, rouge: string, out: (l: string) => void,
   o: { numero: number; passe: number; parLead: boolean; runs: () => { cout_usd?: unknown }[] }): boolean;
 export function renduAuLancement<E>(r: { id: string; fichier: string; lot?: string; [champ: string]: unknown }, depart: DepartPlafond, o: { sauver: (e: E) => E; out: (l: string) => void }): E;

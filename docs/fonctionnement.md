@@ -41,7 +41,8 @@ What a run does not do stays with the lead, each step in a run or an agent of it
   a session other than the one that codes, committed red ([acceptation](acceptation.md)).
 - the **code review** by the `code-reviewer` agent, advised on Opus, or Sonnet for a small lot (`review.smallLines`,
   L976), recorded with `raf review`; a non-compliant review gets a new run on its findings, which passes to Fable for the
-  third correction pass or after two non-compliant reviews (L726, under the cost ceiling of L971).
+  third correction pass or after two non-compliant reviews (L726, under the cost ceiling of L971); code reviews (`raf review`) and
+  UX reviews (`raf ux`) both count, and a run started again on a new non-compliant UX review is a correction pass too (L874).
 - for a `visible` lot, the **UX review** by the `ux-reviewer` (conformity to the mockup when there is one), and the UX
   verdict: the human's, or the lead's with `lead.ux: lead`.
 

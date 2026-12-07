@@ -2,7 +2,8 @@
 // à la mesure, il n'est ni moins cher ni plus rapide. Opus par défaut ; Fable automatiquement à la 3e passe de correction d'un lot ou après deux revues
 // non conformes. Les passes et les revues se comptent sur les runs du même lot (`--lot`, états de ../.cadence-run/) et sur la revue de code du plan
 // (raf list --json) au lancement : le lead relance un run du lot après une revue non conforme. S'y ajoutent les revues du lot mises en attente
-// (.cadence/plan-en-attente.yaml) quand un autre programme tenait la branche : sans elles, deux revues se comptent pour une.
+// (.cadence/plan-en-attente.yaml) quand un autre programme tenait la branche : sans elles, deux revues se comptent pour une. L874 : la revue UX du plan
+// (`raf ux`, plan et plan en attente) compte comme la revue de code — deux revues UX non conformes passent le run suivant sur Fable.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,10 +16,13 @@ import { departAuPlafond, type Plafond } from '../../../scripts/plafond-escalade
 
 export const PASSE_FABLE = 3;
 export const REVUES_FABLE = 2;
-/** `en_attente` : lue dans le plan en attente au lancement, pas encore appliquée au plan. */
-export interface Revue { date: string; verdict: string; commit?: string | null; en_attente?: boolean }
+/** `en_attente` : lue dans le plan en attente au lancement, pas encore appliquée au plan ; `ux` : revue UX (`raf ux`), sinon revue de code. */
+export interface Revue { date: string; verdict: string; commit?: string | null; en_attente?: boolean; ux?: true }
 /** Ce que l'état d'un run garde pour l'aiguillage (sous-ensemble de Etat, run.ts). */
-export interface RunDuLot { id: string; repo: string; lot?: string; etat: string; debut?: string; corrections?: unknown[]; correction_revue?: boolean; revue?: Revue; cout_usd?: number }
+export interface RunDuLot {
+  id: string; repo: string; lot?: string; etat: string; debut?: string; corrections?: unknown[]; cout_usd?: number;
+  correction_revue?: boolean; revue?: Revue; revue_ux?: Revue;
+}
 /** Une session du run : ce qu'elle a fait, sur quel modèle, et pourquoi ce modèle. Issue #61 : `id_modele`, l'identifiant exact que la session
  * a dit utiliser (system/init de sa sortie, ex. claude-fable-5-2), jamais l'alias demandé ; absent tant qu'elle n'a rien rendu, ou si sa sortie ne le dit pas.
  * L820 : `jetons`, ceux de la session (scripts/jetons-session.mjs), lus par cadence perf ; absents d'une session sans result (arrêtée avant) ou d'un état plus ancien. */
@@ -27,8 +31,13 @@ export interface Passe { quoi: string; modele: string; raison: string; id_modele
 /** Même règle que isNonConformingVerdict (src/plan/audit.ts) : le verdict COMMENCE par « non conforme » / « not compliant ». */
 export const nonConforme = (verdict: string) => /^[^\p{L}\p{N}]*(?:non[\s-]*conforme|not\s+compliant|non[\s-]*compliant)/iu.test(verdict);
 /** Une revue est son jour et le commit revu, pas son texte (verdict précisé par raf review). Le commit seul quand il est connu,
- * car une revue en attente, datée de sa mise en attente, peut être appliquée au plan le lendemain ; son commit, figé à la mise en attente, ne change pas. */
-const cle = (r: Revue) => (r.commit ? `@${r.commit}` : `${r.date}|`);
+ * car une revue en attente, datée de sa mise en attente, peut être appliquée au plan le lendemain ; son commit, figé à la mise en attente, ne change pas.
+ * Une revue UX n'a ni commit ni heure, et prend la date de son application : elle est son verdict et l'état qu'elle a regardé, le dernier run intégré
+ * avant le run qui la voit (`ancre`, revue L874) — deux « non conforme » identiques séparés par un run intégré sont deux revues. */
+const cle = (r: Revue, ancre: string) => (r.ux ? `ux|${ancre}|${r.verdict}` : r.commit ? `@${r.commit}` : `${r.date}|`);
+/** Le début du dernier run intégré du lot lancé avant `avant` (tous sans `avant`) ; '' sans run intégré. */
+const ancre = (runs: RunDuLot[], avant?: string) =>
+  runs.filter((r) => r.etat === 'integre' && (avant === undefined || (r.debut ?? '') < avant)).map((r) => r.debut ?? '').sort().at(-1) ?? '';
 
 /** La revue qu'écrira un `raf review <lot> <verdict…> --vu <sha|aucun>` mis en attente (format de src/repo/repo-held.ts), ou null. L'argv est celui
  * que raf a reçu : il se lit avec la table d'options de raf, sans quoi la valeur d'une option (--file x.yaml) se prendrait pour le lot. */
@@ -36,10 +45,11 @@ function revueEnAttente(w: { date: string; argv: string[] }, lot: string): Revue
   const d = new Date(w.date), jour = `${d.getFullYear()}-${`${d.getMonth() + 1}`.padStart(2, '0')}-${`${d.getDate()}`.padStart(2, '0')}`;
   const { values, positionals } = parseArgs({ args: w.argv, allowPositionals: true, options: OPTIONS_RAF });
   const [cmd, id, ...mots] = positionals, vu = values.vu;
+  if (cmd === 'ux' && id === lot && mots.length) return { date: jour, verdict: mots.join(' '), en_attente: true, ux: true };
   return cmd === 'review' && id === lot && mots.length ? { date: jour, verdict: mots.join(' '), commit: !vu || vu === 'aucun' ? null : vu, en_attente: true } : null;
 }
 
-/** Les `raf review` du lot mises en attente, dans l'ordre ; `erreur` si le fichier ne se lit pas. */
+/** Les `raf review` et `raf ux` du lot mises en attente, dans l'ordre ; `erreur` si le fichier ne se lit pas. */
 export function revuesEnAttente(repo: string, lot: string): { revues: Revue[]; erreur?: string } {
   const f = join(repo, PLAN_EN_ATTENTE);
   try {
@@ -49,23 +59,29 @@ export function revuesEnAttente(repo: string, lot: string): { revues: Revue[]; e
   } catch (x) { return { revues: [], erreur: `plan en attente illisible (${PLAN_EN_ATTENTE} : ${(x as Error).message.replace(/\s+/g, ' ').trim()})` }; }
 }
 
-/** Les revues du lot au lancement : `revue`, celle qui vaudra une fois l'attente appliquée ; `precedentes`, les non conformes qu'elle remplacera, écrites
- * après la dernière revue conforme. */
-export interface RevuesDuPlan { revue?: Revue; precedentes?: Revue[]; erreur?: string }
+/** Les revues du lot au lancement : `revue` (de code) et `ux`, celles qui vaudront une fois l'attente appliquée ; `precedentes`, les non conformes
+ * qu'elles remplaceront, écrites après la dernière revue conforme de leur sorte. */
+export interface RevuesDuPlan { revue?: Revue; ux?: Revue; precedentes?: Revue[]; erreur?: string }
 
-/** La revue du lot dans le plan, lue par raf, puis celles du plan en attente ; `erreur` si l'un ne se lit pas (le run part quand même, sans le compter). */
+/** La dernière revue d'une sorte et les non conformes qu'elle remplace : une revue conforme remplace celles d'avant, comme au plan. */
+function chaine(toutes: Revue[]): { derniere?: Revue; precedentes: Revue[] } {
+  return { derniere: toutes.at(-1), precedentes: toutes.slice(toutes.reduce((k, r, i) => (nonConforme(r.verdict) ? k : i), -1) + 1, -1) };
+}
+
+/** Les revues du lot dans le plan (code et UX), lues par raf, puis celles du plan en attente ; `erreur` si l'un ne se lit pas (le run part quand même, sans le compter). */
 export function revueDuPlan(repo: string, lot: string, raf: string): RevuesDuPlan {
-  const attente = revuesEnAttente(repo, lot), avec = (p: { revue?: Revue; erreur?: string }): RevuesDuPlan => {
-    const toutes = [...(p.revue ? [p.revue] : []), ...attente.revues], erreur = [p.erreur, attente.erreur].filter(Boolean).join(' ; ');
-    // Une revue conforme remplace celles d'avant, comme au plan ; seules les non conformes écrites après elle se comptent ici.
-    const precedentes = toutes.slice(toutes.reduce((k, r, i) => (nonConforme(r.verdict) ? k : i), -1) + 1, -1);
-    return { ...(toutes.length ? { revue: toutes.at(-1) } : {}), ...(precedentes.length ? { precedentes } : {}), ...(erreur ? { erreur } : {}) };
+  const attente = revuesEnAttente(repo, lot), avec = (p: { revue?: Revue; ux?: Revue; erreur?: string }): RevuesDuPlan => {
+    const code = chaine([...(p.revue ? [p.revue] : []), ...attente.revues.filter((r) => !r.ux)]);
+    const ux = chaine([...(p.ux ? [{ ...p.ux, ux: true as const }] : []), ...attente.revues.filter((r) => r.ux)]);
+    const precedentes = [...code.precedentes, ...ux.precedentes], erreur = [p.erreur, attente.erreur].filter(Boolean).join(' ; ');
+    return { ...(code.derniere ? { revue: code.derniere } : {}), ...(ux.derniere ? { ux: ux.derniere } : {}),
+      ...(precedentes.length ? { precedentes } : {}), ...(erreur ? { erreur } : {}) };
   };
   const r = spawnSync(process.execPath, [raf, 'list', '--json'], { cwd: repo, encoding: 'utf8', timeout: 60_000, maxBuffer: 64 << 20 });
   if (r.status !== 0) return avec({ erreur: `plan illisible (raf list : ${`${r.stderr ?? ''}`.trim().split('\n')[0] || r.error?.message || `code ${r.status}`})` });
   try {
-    const l = (JSON.parse(r.stdout) as { id: string; review?: Revue }[]).find((x) => x.id === lot);
-    return avec(l ? (l.review ? { revue: l.review } : {}) : { erreur: `lot ${lot} absent du plan` });
+    const l = (JSON.parse(r.stdout) as { id: string; review?: Revue; ux?: Revue }[]).find((x) => x.id === lot);
+    return avec(l ? { ...(l.review ? { revue: l.review } : {}), ...(l.ux ? { ux: l.ux } : {}) } : { erreur: `lot ${lot} absent du plan` });
   } catch (x) { return avec({ erreur: `plan illisible (raf list : ${(x as Error).message.replace(/\s+/g, ' ').trim()})` }); } // sur une ligne : elle va à la ligne de lancement
 }
 
@@ -80,10 +96,13 @@ export function runsDuLot(dossier: string, repo: string, lot: string, id: string
 /** Passes de correction déjà jouées sur le lot : chaque run relancé sur une revue non conforme neuve (correction après revue), plus chaque correction de porte rouge. */
 export const correctionsAvant = (runs: RunDuLot[]) => runs.reduce((n, r) => n + (r.correction_revue ? 1 : 0) + (r.corrections?.length ?? 0), 0);
 
+/** Les revues qu'un run a vues au lancement : de code et UX. */
+const vues = (r: RunDuLot) => [r.revue, r.revue_ux && { ...r.revue_ux, ux: true as const }].filter((x): x is Revue => !!x);
 /** Les revues non conformes distinctes du lot : celles qu'ont vues les runs précédents, plus celles du plan et du plan en attente au lancement. */
-export function revuesNonConformes(runs: RunDuLot[], revue?: Revue, precedentes: Revue[] = []): Revue[] {
-  const toutes = [...runs.flatMap((r) => (r.revue ? [r.revue] : [])), ...precedentes, ...(revue ? [revue] : [])].filter((r) => nonConforme(r.verdict));
-  return [...new Map(toutes.map((r) => [cle(r), r])).values()];
+export function revuesNonConformes(runs: RunDuLot[], revue?: Revue | Revue[], precedentes: Revue[] = []): Revue[] {
+  const maintenant = ancre(runs), toutes = [...runs.flatMap((x) => vues(x).map((r) => [cle(r, ancre(runs, x.debut ?? '')), r] as const)),
+    ...[...precedentes, ...[revue ?? []].flat()].map((r) => [cle(r, maintenant), r] as const)].filter(([, r]) => nonConforme(r.verdict));
+  return [...new Map(toutes).values()];
 }
 
 /**
@@ -93,25 +112,30 @@ export function revuesNonConformes(runs: RunDuLot[], revue?: Revue, precedentes:
 export function revueApresIntegre(runs: RunDuLot[], revue?: Revue): boolean {
   const integre = runs.filter((r) => r.etat === 'integre').map((r) => r.debut ?? '').sort().at(-1);
   if (!revue || integre === undefined) return false;
-  return !runs.some((r) => (r.debut ?? '') <= integre && r.revue && cle(r.revue) === cle(revue));
+  const c = cle(revue, ancre(runs));
+  return !runs.some((r) => (r.debut ?? '') <= integre && vues(r).some((v) => cle(v, ancre(runs, r.debut ?? '')) === c));
 }
 
 /** `plafond`, l'escalade refusée au plafond de coût du lot ; `rendu` : modèle par défaut, le run ne lance aucune session (scripts/plafond-escalade.mjs). */
-export interface Depart { modele: string; raison: string; correctionRevue: boolean; correctionsAvant: number; revue?: Revue; plafond?: Plafond; rendu?: boolean }
+export interface Depart {
+  modele: string; raison: string; correctionRevue: boolean; correctionsAvant: number; revue?: Revue; revueUx?: Revue; plafond?: Plafond; rendu?: boolean;
+}
 /**
  * Le modèle de la première session. `choisi` : celui de --modele, de CADENCE_RUN_MODELE ou du défaut, avec sa source. Sans lot, rien ne se compte.
- * Un run relancé sur une revue non conforme postérieure au dernier run intégré du lot est une passe de correction (après revue) ; à la 3e, ou dès deux
- * revues non conformes, Fable — sauf au plafond de coût du lot (`plafond` : run.escalationCostCap ; null : aucun).
+ * Un run relancé sur une revue non conforme (de code ou UX) postérieure au dernier run intégré du lot est une passe de correction (après revue) ;
+ * à la 3e, ou dès deux revues non conformes, Fable — sauf au plafond de coût du lot (`plafond` : run.escalationCostCap ; null : aucun).
  */
 export function modeleDeDepart(choisi: { modele: string; raison: string }, lot: string | undefined, runs: RunDuLot[], plan: RevuesDuPlan, plafond: number | null = null): Depart {
   if (!lot) return { ...choisi, correctionRevue: false, correctionsAvant: 0 };
-  const revue = plan.revue && nonConforme(plan.revue.verdict) ? plan.revue : undefined;
-  const correctionRevue = revueApresIntegre(runs, revue);
+  const nc = (r?: Revue) => (r && nonConforme(r.verdict) ? r : undefined), revue = nc(plan.revue), revueUx = nc(plan.ux);
+  const actuelles = [revue, revueUx].filter((r): r is Revue => !!r);
+  const correctionRevue = actuelles.some((r) => revueApresIntegre(runs, r));
   const avant = correctionsAvant(runs);
-  const revues = revuesNonConformes(runs, revue, plan.precedentes);
-  const d = { correctionRevue, correctionsAvant: avant, ...(revue ? { revue } : {}) };
+  const revues = revuesNonConformes(runs, actuelles, plan.precedentes);
+  const d = { correctionRevue, correctionsAvant: avant, ...(revue ? { revue } : {}), ...(revueUx ? { revueUx } : {}) };
   if (choisi.modele === 'fable') return { ...choisi, ...d };
-  const escalade = revues.length >= REVUES_FABLE ? `${revues.length} revues non conformes du lot ${lot} (${revues.map((r) => `${r.date}${r.en_attente ? ' en attente' : ''}`).join(', ')})`
+  const dite = (r: Revue) => `${r.date}${r.ux ? ' UX' : ''}${r.en_attente ? ' en attente' : ''}`;
+  const escalade = revues.length >= REVUES_FABLE ? `${revues.length} revues non conformes du lot ${lot} (${revues.map(dite).join(', ')})`
     : correctionRevue && avant + 1 >= PASSE_FABLE ? `${avant + 1}e passe de correction du lot ${lot}` : null;
   return departAuPlafond(choisi, escalade, d, { plafond, runs, erreur: plan.erreur });
 }

@@ -59,6 +59,7 @@ export const champsDepart = (d, plafond) => ({
   ...(d.correctionRevue ? { correction_revue: true } : {}),
   ...(d.correctionsAvant ? { corrections_avant: d.correctionsAvant } : {}),
   ...(d.revue ? { revue: d.revue } : {}),
+  ...(d.revueUx ? { revue_ux: d.revueUx } : {}),
   plafond_escalade: plafond,
   ...(d.plafond ? { plafond: d.plafond } : {}),
 });

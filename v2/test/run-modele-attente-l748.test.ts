@@ -86,16 +86,19 @@ describe('revueDuPlan lit le plan en attente (L748)', () => {
     expect(revuesNonConformes([], nc3, [NC1, NC2_ATTENTE])).toHaveLength(3);
   });
 
-  it('ignore ux, review enable, les autres lots et les autres écritures', () => {
+  // L874 : une revue UX en attente du lot se lit aussi (run-modele-ux-l874.test.ts) ; « ux enable » et « review enable » restent ignorées.
+  it('ignore ux enable, review enable, les autres lots et les autres écritures ; lit la revue UX du lot', () => {
     const ici = dossierTemp('plan-');
     attente(ici, [
       { date: '2026-11-14T12:00:00.000Z', argv: ['ux', 'L1', 'non conforme : contraste'] },
+      { date: '2026-11-14T12:00:00.000Z', argv: ['ux', 'enable'] },
       { date: '2026-11-14T12:00:00.000Z', argv: ['review', 'enable'] },
       { date: '2026-11-14T12:00:00.000Z', argv: ['review', 'L12', 'non conforme : x', '--vu', 'ccc'] },
       { date: '2026-11-14T12:00:00.000Z', argv: ['note', 'L1', 'review L1 non conforme'] },
     ]);
-    expect(revuesEnAttente(ici, 'L1')).toEqual({ revues: [] });
-    expect(revueDuPlan(ici, 'L1', fauxRaf(NC1))).toEqual({ revue: NC1 });
+    const ux: Revue = { date: '2026-11-14', verdict: 'non conforme : contraste', en_attente: true, ux: true };
+    expect(revuesEnAttente(ici, 'L1')).toEqual({ revues: [ux] });
+    expect(revueDuPlan(ici, 'L1', fauxRaf(NC1))).toEqual({ revue: NC1, ux });
   });
 
   it('plan illisible : la revue en attente compte quand même ; plan en attente illisible : la revue du plan compte, l\'erreur est nommée', () => {

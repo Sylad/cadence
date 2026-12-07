@@ -6495,6 +6495,42 @@ lots:
     estimate: 1
     uses: [ banc ]
     created: 2026-12-07
+  - id: L1087
+    title: "Banc : environnement Claude Code fixé (veille #79) — poser CLAUDE_CODE_AUTO_COMPACT_WINDOW explicitement dans les deux bras (défaut passé vers 400K le 01-12, en -p aussi) ; exiger Claude Code ≥ 2.1.337 sur la machine du banc (hooks de greffon sautés ou perdus avant 2.1.336) ; relever par run que chaque hook de cadence a été appelé ; ne jamais prendre le code de sortie de claude -p pour le résultat (is_error sur action non contrôlée, 2.1.337) ; listes d'outils en une seule valeur. Mesure : la fiche d'environnement d'un banc nomme la fenêtre, la version et les hooks appelés"
+    status: todo
+    estimate: 1
+    uses: [ banc ]
+    created: 2026-12-07
+  - id: L1088
+    title: "Hook de lecture intégrale : ne compter que les Read faits depuis la dernière compaction (veille #79, proposition 1 ; depuis 2.1.333 les résultats d'outils ne sont plus rattachés après compaction). D'abord, sans run, sur les transcripts rapatriés (L1084) : combien d'écritures suivent une compaction sans relecture des documents de référence — si 0, le lot tombe. Ensuite A/B au banc sur des lots longs qui compactent"
+    status: todo
+    estimate: 1
+    after: [ L1084 ]
+    uses: [ banc ]
+    created: 2026-12-07
+  - id: L1089
+    title: "Juge du banc : témoins de calibrage par sortie attendue — ne rien faire obtient non, la solution de référence obtient oui (veille #79 : Vrdoljak et al. arXiv 2612.05127 ; 2611.33893 a dû renoter après un bug de notateur). Mesure : un banc où les deux témoins tiennent pour chaque sortie, sinon la sortie est notée non mesurable"
+    status: todo
+    estimate: 1
+    uses: [ banc ]
+    created: 2026-12-07
+  - id: L1090
+    title: "A/B au banc : consigne courte de périmètre (« le changement minimal qui satisfait la demande, rien de non demandé ») sur Opus 5.5 (veille #79, proposition 3 ; arXiv 2612.04613 : patchs −40 %, réussite selon le modèle). Risque : correctif non étendu aux cas voisins. Mesure : taille du diff, sorties attendues et demandes tenues, coût, avec et sans ; une seule mesure à la fois, après le test en cours sur les sorties attendues"
+    status: todo
+    estimate: 1
+    uses: [ banc ]
+    created: 2026-12-07
+  - id: L1091
+    title: "Revue mensuelle D-30 du 29-12 : bras /code-review avec les mêmes règles via REVIEW.md, sur Claude Code ≥ 2.1.337 (REVIEW.md suivi depuis 2.1.333, règles sautées corrigées en 2.1.337) ; mesurer la détection de défauts connus, juge d'une autre famille et pas plus faible que les relecteurs (veille #79 : CR-Bench-v2, FineCR, ReviewBench-M où Fable 5.2 approuve 100 % de ses propres correctifs)"
+    status: todo
+    estimate: 1
+    created: 2026-12-07
+  - id: L1092
+    title: "Passer /claude-api harness-audit et prompt-audit sur les gabarits et CLAUDE.md de cadence (veille #79, 2.1.335) : un avis d'Anthropic sur des motifs écrits pour d'anciens modèles, pas une mesure — chaque changement proposé ne s'adopte qu'après banc"
+    status: todo
+    estimate: 1
+    quickwin: true
+    created: 2026-12-07
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

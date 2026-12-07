@@ -3898,6 +3898,7 @@ lots:
     status: todo
     estimate: 0.25
     created: 2026-11-17
+    review: { date: 2026-12-07, verdict: "conforme Revue 07-12 18 h 08 (ff3dbbd, 69593a2) : but tenu, 42/42 ciblés ; mineur : JSDoc de src/porte/porte-config.ts:59-61 et :72-73 disent encore que les clés font attendre", commit: 69593a2703c25947aa512897a2217b5991c3ae9f }
   - id: L769
     title: "Config des tests, livrée seule : test/porte-mod.test.ts (mod cadence-hud, R5) dans le projet « lourds » de vitest.workspace.ts — dépasse 5 s sous la charge d'une porte complète (porte rouge de L765 le 17-11) ; R2 et R4 de test/vitest-workspace-l583.test.ts mis à jour ; changement déjà écrit dans le run archivé refs/cadence/archive/20261117133218-1841646"
     config: true
@@ -4227,6 +4228,7 @@ lots:
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L926 (attribution d'un commit registre à un lot) — titre d'origine : cadence deliver : deliveredIds (src/deliver-lots.ts:41) ignore les commits « registre: » qui ne touchent que .cadence/demandes/ — vécu 27-11 maritime RAF-REG1 : un commit de registre citant un lot en cours l'aurait annoncé livré ; mesure : test d'un commit registre citant un lot, non compté livré" }
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L935 (suites de la revue L920 : détection des commits de registre) — titre d'origine : Suites de la revue de L920 (27-11) : 1) preloadChangedFiles (src/git.ts) lit git log --name-only, qui suit les renommages et garde le nouveau nom : pendant une vague, un commit qui renomme du code vers .cadence/demandes/ passe pour un commit de registre seul (défaut antérieur à L920, étendu aux projets readsPlan) → --no-renames ou --name-status ; 2) isRequestFile n'accepte que D-<n>.json (pas tout *.json) ; 3) la moitié .md de R17 (push-plan-seul-l784-l786.test.ts:212) ne peut pas échouer : la tester seule. Rapport : bilans/2026-11-27/L920-code.md" }
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L940 (attribution d'un lot par simple citation) — titre d'origine : Le hook pre-push prend pour un commit du lot tout identifiant cité dans le message : le 27-11, d838467 « L113: titre … (test L62 R8) » a été refusé comme commit de L62 sans revue, et il a fallu un faux verdict de revue sur L62 pour livrer L113. Ne rattacher un commit qu'au lot de son préfixe (« L113: », « feat(L113) »), une citation entre parenthèses restant une citation. Mesure : aucun push refusé pour un lot seulement cité, sur le journal des refus du hook" }
+    review: { date: 2026-12-07, verdict: "non conforme Revue 07-12 18 h 08 (442ad48) : 2 majeurs — (1) src/push/sujet-lots.ts:73-86 ne lit que le sujet : le cas vécu cc1af3b (« plan d'evatosorus » dans le corps) reste local:[L41] ; (2) docs/deliver.md:615 et :249-251 décrivent l'ancienne règle. Mineur : sujet-lots.ts:79 « plan de <voisin> » l'emporte sur la portée explicite fix(L5). À corriger dans L806.", commit: 442ad48c84512c26c972fc09da97db0b896683da }
   - id: L807
     title: "cadence news new <lot> lancé par un cadence run écrit l'entrée dans l'arbre principal au lieu du worktree du run : le 22-11 (warhammer L98 r1) le squelette laissé dans l'arbre principal a fait refuser l'intégration (refus-integration, fichier que le run modifie aussi) — écrire dans le dossier courant du run, ou faire ignorer à l'intégration un squelette identique à celui que news new produit"
     status: done
@@ -6555,6 +6557,24 @@ lots:
     created: 2026-12-07
   - id: L1095
     title: "D-56 (nettoyage pour un nouveau venu) : un seul arbre de sources — le noyau de cadence run et du banc vit encore dans v2/ (v2/src ~6 400 lignes, son package.json, son node_modules, son dist, ses tests et son budget.json) à côté de src/ (~31 000 lignes) ; bin/cadence.js importe ../v2/dist/cli.js. Ranger v2/src sous src/ (ex. src/run, src/bench, src/sequence), un seul build, une seule config de tests, un seul verrou de dépendances, budget de lignes repris ; aucune commande ni option ne change (mineure 3.x, pro prévenu avant) ; docs/v2 renommé. Vécu 07-12 : Sylvain découvre que les sources sont dans « v2 » alors que cadence est en 3.0.0 ; le banc ciblé de L1082 refusé faute d'un second build (v2/dist plus ancien que v2/src). Mesure : un seul npm run build, un seul npm ci, plus aucun chemin v2/ dans le paquet publié, porte et banc verts"
+    status: todo
+    estimate: 1
+    created: 2026-12-07
+  - id: L1096
+    title: "Moteur producteur-consommateurs (D-75 du registre parent, Sylvain 07-12 : « ça doit enchaîner… seule la dispo des consommateurs devrait ralentir la mécanique ») : cadence suivant --tous rend la liste ordonnée des lots tirables (un par dépôt libre) et voit les runs délégués (mini-blue, dark-blue, cadence:L1081) ; un lot en revue ou rendu ne bloque plus son projet (le suivant du même plan est proposé) ; un run délégué fini s'intègre seul sur main comme un run local. Vécu 07-12 : 154 TROU pour 23 LANCÉ, 402 mentions « lancé, à intégrer », doublon L261 (lead + moteur). Mesure : lignes TROU avec un lot tirable = 0 sur deux jours"
+    status: todo
+    estimate: 1
+    created: 2026-12-07
+    notes:
+      - { date: 2026-12-07, text: "07-12 16 h 50 (Sylvain : « avec les worktree et les branches git, il n'y a plus de raison de bloquer ») : cadence suivant saute encore un dépôt tenu par un cadence run vivant (src/lead/suivant.ts, repoHeldReason) et le moteur L1081 dit « un run tient son dépôt » — c'est la source du « un lot par dépôt » qui revient. Retirer cette règle pour les runs (garder porte, livraison, banc, tâche locale), borner par un plafond par dépôt réglable." }
+      - { date: 2026-12-07, text: "07-12 17 h 36 : affinité projet → machine à porter dans le moteur générique (vécu : fonds-ecran L19 et L20 rendus « essai Windows non joué, ssh vers mini-blue refusé » depuis Big-Blue et dark-blue ; contournement local .cadence/moteur-machine.txt). Mesure : 0 lot rendu « non joué » faute de la bonne machine." }
+  - id: L1097
+    title: "Tirage : le marqueur « non tirable » est cherché partout dans le titre et les notes, donc un titre qui cite un AUTRE lot (« reprend avatar-pandora L83, non tirable là-bas ») écarte le lot à tort ; vécu 07-12, claude-code-codex L139 invisible pour cadence suivant et pour le moteur. Ne reconnaître que le marqueur en tête de note datée (« non tirable (date) : … ») ou un champ drawable: false. Mesure : 0 lot écarté dont aucune note ne commence par le marqueur"
+    status: todo
+    estimate: 1
+    created: 2026-12-07
+  - id: L1098
+    title: "Trancher le banc complet ROUGE du 07-12 (empreinte 805373743aac, rapport ~/bench-cadence/rapports/2026-12-07-1453-805373743aac.md) : (1) 2 bancs sur 3 « non jugé » (1-ol-companion-L239, 7-ol-companion-L160) — trouver pourquoi le juge n'a pas rendu et corriger le harnais si c'est lui ; (2) 1 défaut majeur contre 0 sur 3-ol-companion-L241 (bras cadence-run « attendu en partie ») — lire le jugement, dire bruit ou régression (cadence2 bench bilan, classements.json), corriger v2/ si régression. Rien publié (3.1.0 en attente) tant que ce n'est pas tranché ; rejouer le banc au calme ensuite"
     status: todo
     estimate: 1
     created: 2026-12-07

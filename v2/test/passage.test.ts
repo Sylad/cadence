@@ -302,4 +302,16 @@ describe('passage d\'une séquence', () => {
     expect(() => passageSequence({ ...opts(r, exec), pret: () => 'v2/src sale' })).toThrow(/séquence refusée : v2\/src sale/);
     expect(existsSync(join(r, 'passage.lock'))).toBe(false);
   });
+  it('L1098 : juge aveugle muet, la séquence écrit sa raison dans resultat.json (jugement_echec) ; jugée, le champ est absent', () => {
+    const dirRes = (r: string) => join(r, 'runs', '2026-11-08-1100-e1', 's1', 'resultat.json');
+    const { r, d } = racine(); const { exec } = faux(r, d, {});
+    const muet: Executeur = (args, o) => (/dans \S+aveugle\.json/.test(args[args.indexOf('-p') + 1]) ? { stdout: JSON.stringify({ type: 'result', session_id: 'av' }), code: 0 } : exec(args, o));
+    const res = passageSequence(opts(r, muet));
+    expect(res.jugement).toBeNull();
+    expect(res.jugement_echec).toBe('juge aveugle ordre-1 : fichier absent ou JSON illisible ; sessions av, av');
+    expect(lire(dirRes(r)).jugement_echec).toBe(res.jugement_echec);
+    const autre = racine(), jugee = passageSequence(opts(autre.r, faux(autre.r, autre.d, {}).exec));
+    expect(jugee.jugement).not.toBeNull();
+    expect(lire(dirRes(autre.r))).not.toHaveProperty('jugement_echec');
+  });
 });

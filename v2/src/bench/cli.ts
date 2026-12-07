@@ -130,6 +130,7 @@ export function jouerBanc(t: Tache, exec: Executeur, prep: typeof preparer, out:
   const fuitesSignalees: Record<string, string[]> = {};
   const mapping: Record<string, string> = {}; // c1/c2 -> bras : écrit seulement après les juges (aveugle)
   let jugement: Jugement | null = null; let sansJuge: Record<string, MesureSansJuge> | undefined; let nonLivre: Record<string, string> | undefined; let phase = 'banc invalide'; let b: Banc | undefined;
+  let exceptionJuges: string | undefined; // L1098 : juger() a levé, il n'a écrit aucune raison
   const aller = (p: string) => { phase = p; signaler(p); };
   try {
     const bc = chargerBanc(t.racine, t.bid); b = bc;
@@ -162,7 +163,8 @@ export function jouerBanc(t: Tache, exec: Executeur, prep: typeof preparer, out:
       jugement = juger(bc, clones, join(t.racine, 'eval', t.run, sous), t.juge, exec);
     }
   } catch (e) {
-    const msg = `${phase} : ${e instanceof Error ? e.message : String(e)}`;
+    const texte = e instanceof Error ? e.message : String(e), msg = `${phase} : ${texte}`;
+    if (phase === 'juges') exceptionJuges = `exception pendant les juges : ${texte}`;
     for (const n of ordre) if (!mesures[n]) {
       mesures[n] = enEchec(n, idBanc, t.maintenant, msg);
       fuites[n] = []; aVerifier[n] = [];
@@ -172,6 +174,7 @@ export function jouerBanc(t: Tache, exec: Executeur, prep: typeof preparer, out:
   const r: ResultatBanc = { banc: idBanc, taille: b?.taille ?? 'fonction', visible: b?.visible ?? false, reponses: b?.reponses ?? false, frais: b?.frais ?? false,
     mesures, jugement, fuites, fuites_a_verifier: aVerifier, ...(Object.keys(fuitesSignalees).length && { fuites_signalees: fuitesSignalees }), ...(sansJuge && { sans_juge: sansJuge }), ...(nonLivre && { non_livre: nonLivre }) };
   Object.assign(r, echecDuJuge(join(t.racine, 'eval', t.run, sous))); // L1098 : un banc non jugé dit pourquoi
+  if (exceptionJuges && !r.jugement_echec) r.jugement_echec = exceptionJuges;
   mkdirSync(join(t.dirRun, sous), { recursive: true });
   writeFileSync(join(t.dirRun, sous, 'resultat.json'), JSON.stringify({ ...r, clones: mapping, suite_base: suiteBase }, null, 2));
   const aRejouer = ordre.filter((n) => sansJuge && (!sansJuge[n].suite_ok || sansJuge[n].caches_ok === false)); // rouge peut-être de charge, clone gardé

@@ -69,7 +69,8 @@ describe('juge muet (L1098)', () => {
     expect(echecDuJuge(dirEval).jugement_echec).toMatch(/^juge mécanique : X manquant ; Y manquant ; remplaces n'est pas une liste de textes ; sessions j1, j2$/);
   });
 
-  it('au passage : resultat.json et le rapport disent pourquoi un banc n\'est pas jugé', async () => {
+  /** Un passage du banc 1-a (avec écran) ; `juge` répond à chaque session de juge (`f` : son fichier JSON). */
+  async function passageJuge(juge: (f: string) => void) {
     const r = dossierTemp('juge-muet-passage-');
     mkdirSync(join(r, 'bancs', '1-a'), { recursive: true }); mkdirSync(join(r, 'secrets', '1-a'), { recursive: true });
     writeFileSync(join(r, 'bancs', '1-a', 'banc.yaml'), 'projet: p\nsource: /s\nbase: HEAD\ninstall: "true"\ntests: "true"\ntaille: fonction\nvisible: true\n');
@@ -79,7 +80,7 @@ describe('juge muet (L1098)', () => {
     const exec: Executeur = (args, o) => {
       const f = fichier(args);
       if (!f && existsSync(join(o.cwd, '.git'))) execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'bras'], { cwd: o.cwd });
-      if (f?.endsWith('meca.json')) writeFileSync(f, JSON.stringify(jsonDu(f)));
+      if (f) juge(f);
       return { stdout: JSON.stringify({ type: 'result', session_id: f ? 'juge' : 'bras', total_cost_usd: 0, modelUsage: {} }), code: 0 };
     };
     const prep = (_b: unknown, cible: string) => {
@@ -89,11 +90,25 @@ describe('juge muet (L1098)', () => {
     };
     const v = await passage({ racine: r, numeros: ['1'], ref: 'A', cand: 'C', hebdo: false, juge: 'opus', horloge: horlogeAPas('2026-11-08T10:00:00Z', 60_000), exec, prep: prep as never,
       maintenant: new Date('2026-11-08T10:00:00Z'), empreinte: 'e1', home: r, out: () => {} });
+    return { v, res: JSON.parse(readFileSync(join(r, 'runs', '2026-11-08-1100-e1', '1-a', 'resultat.json'), 'utf8')), md: readFileSync(join(r, 'rapports', '2026-11-08-1100-e1.md'), 'utf8') };
+  }
+
+  it('au passage : resultat.json et le rapport disent pourquoi un banc n\'est pas jugé', async () => {
+    const { v, res, md } = await passageJuge((f) => { if (f.endsWith('meca.json')) writeFileSync(f, JSON.stringify(jsonDu(f))); });
     expect(v.vert).toBe(false);
-    const res = JSON.parse(readFileSync(join(r, 'runs', '2026-11-08-1100-e1', '1-a', 'resultat.json'), 'utf8'));
     expect(res.jugement).toBeNull();
     expect(res.jugement_echec).toBe('juge aveugle ordre-1 : fichier absent ou JSON illisible ; sessions juge, juge');
-    const md = readFileSync(join(r, 'rapports', '2026-11-08-1100-e1.md'), 'utf8');
     expect(md).toContain('## Bancs non jugés\n\n- 1-a : juge aveugle ordre-1 : fichier absent ou JSON illisible ; sessions juge, juge');
+  });
+
+  it('revue r1 (docs/v2/banc.md) : une exception levée pendant les juges écrit aussi sa raison, au résultat et au rapport', async () => {
+    const { v, res, md } = await passageJuge((f) => {
+      if (f.endsWith('meca.json')) writeFileSync(f, JSON.stringify(jsonDu(f)));
+      else throw new Error('ENOSPC: no space left on device');
+    });
+    expect(v.vert).toBe(false);
+    expect(res.jugement).toBeNull();
+    expect(res.jugement_echec).toBe('exception pendant les juges : ENOSPC: no space left on device');
+    expect(md).toContain('## Bancs non jugés\n\n- 1-a : exception pendant les juges : ENOSPC: no space left on device');
   });
 });

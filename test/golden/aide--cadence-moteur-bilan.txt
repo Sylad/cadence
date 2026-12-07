@@ -1,0 +1,3 @@
+$ cadence moteur bilan --help
+code: 0
+== stdout : l'aide générale (lecture--aide.txt)

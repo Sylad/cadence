@@ -32,7 +32,7 @@ if (tool === 'run') {
   process.exitCode = await vitesse.main(args, io);
 } else if (tool === 'raf') {
   process.exitCode = await run(args, io);
-} else if (['news', 'session', 'deliver', 'verify', 'eval', 'skills', 'lead', 'suivant', 'corrections', 'perf', 'cost', 'inspect', 'spec', 'ref', 'config', 'release', 'local', 'claude-hook', 'migrate', 'relecture'].includes(tool)) {
+} else if (['news', 'session', 'deliver', 'verify', 'eval', 'skills', 'lead', 'suivant', 'moteur', 'corrections', 'perf', 'cost', 'inspect', 'spec', 'ref', 'config', 'release', 'local', 'claude-hook', 'migrate', 'relecture'].includes(tool)) {
   process.exitCode = await run([tool, ...args], io);
 } else if (tool === '--version' || tool === '-v') {
   // L972 : « cadence --version --canal » dit aussi le canal npm (stable, latest).

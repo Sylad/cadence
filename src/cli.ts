@@ -17,6 +17,7 @@ import { cmdSession, cmdSessionAll } from './cli/session-commands.js';
 import { cmdConstat, cmdDeliver, cmdMarquer, cmdLocal, cmdVerify } from './cli/deliver-commands.js';
 import { corrections, cost, inspect, perf } from './cli/stats-commands.js';
 import { cmdConfig, cmdLead, cmdSuivant } from './cli/lead-commands.js';
+import { cmdMoteur } from './cli/moteur-commands.js';
 import { cmdAttente, heldPlanWrite } from './cli/attente-commands.js';
 import { cmdDemande } from './cli/demande-commands.js';
 import { cmdEval } from './cli/eval-commands.js';
@@ -95,6 +96,7 @@ Une seule aide : « raf --help », « cadence --help » et « cadence help » im
   raf hook install      (pre-commit et post-commit ; cadence.yaml hook.autostart: warn|refuse|start ; hook.docs: warn|refuse, un fix( qui change un identifiant cité par la doc sans la toucher ; le pre-commit refuse un commit sur une branche tenue par un programme, voir raf attente ; dans un pre-commit maison le bloc raf va en tête, une réinstallation l'y déplace)
   cadence lead tour [dossier] [--idle 3] [--depth n] [--json]   le tableau du lead, sans modèle (et, sous les lignes, ⚠ N lots done depuis le dernier tag v<x.y.z> quand des lots en service ne sont pas publiés) : une ligne par sous-dossier qui a un plan, ou la ligne du dossier seul s'il est lui-même un projet (en cours, dérive, notes de clôture, prochain lot tirable, dépôt), précédées de l'en-tête perf : une ligne par ⚠ de cadence perf, rien si tout est stable
   cadence suivant [dossier] [--depth n] [--json]   sans modèle et sans rien lancer (L931) : le prochain projet:lot à lancer depuis le dossier parent, ou « rien » avec la raison ; ordre priority: du cadence.yaml du dossier (sinon celui du tour), créneaux libres du registre (0 : rien), dépôt tenu sauté (cadence run vivant, tâche locale, livraison, porte, banc), un lot en cours sans run ni commit avant un lot neuf (run fini ou commits : en revue, jamais relancé), puis un lot en tête (validé par l'humain ou son apres: passé, L1018), puis les tirables aux ressources libres hors « à décider » et porte.continue (exclude, maxEstimate, « non tirable ») ; code 0 un lot, 1 rien ; lead tour en donne la ligne « prochain dans l'ordre » ; avec la clé lancement: (L1022), la machine où le lancer d'après les sondes, ou « attendre » si aucune n'est sous ses seuils
+  cadence moteur passe [dossier] [--depth n] | moteur bilan [--jour AAAA-MM-JJ] [--json] | moteur oublier <projet:lot>   le moteur de lots (L1081, clé moteur: du cadence.yaml du dossier ou d'un parent ; docs/moteur.md) : un passage, joué par un minuteur, remplit les places libres des machines déclarées froides aux heures ouvertes avec les lots de cadence suivant (seul responsable de l'ordre), voit les runs de chaque machine (un run tient son dépôt), ne relance jamais un lot lancé, passe au suivant sur un refus et saute un lot refusé deux fois, ne tire ni lot de banc ni lot d'un autre dépôt (repos:), récupère les runs finis, signale questions et trous de plus de moteur.signal minutes ; bilan : trous sans raison valable et lots lancés du jour ; oublier : le lot peut être tiré de nouveau
   cadence lead priority <projet> --before|--after <projet> [dossier] [--depth n]   range un projet dans la liste priority: du cadence.yaml du dossier (ordre du tour, de cadence suivant et du panneau des lots), commentaires gardés ; ne commite pas
   cadence lead hold <étiquette> [--ttl minutes] | lead release <étiquette>   déclare (60 min par défaut), puis rend, une session lancée à la main par le lead : elle est soustraite des créneaux libres de lead tour et de la bande cadence-hud ; au TTL échu, lead tour la signale en ⚠ jusqu'au release
   cadence lead plafond [<n> | aucun]   le plafond que le lead s'applique sous CADENCE_MAX_SESSIONS (rythme du quota…) : les créneaux de la bande cadence-hud et de lead tour se comptent sur lui ; jamais au-dessus du réglage ; sans argument, le plafond appliqué
@@ -195,6 +197,7 @@ function failure(e: unknown, io: Io): number {
 const BEFORE_PLAN: Record<string, (c: EarlyCtx) => number | Promise<number> | null> = {
   lead: cmdLead,
   suivant: cmdSuivant,
+  moteur: cmdMoteur,
   config: cmdConfig,
   corrections: (c) => corrections(c.rest, c.values, c.io),
   perf: (c) => perf(c.rest, c.values, c.today, c.io),
@@ -277,7 +280,7 @@ function beforePlan(command: string, argv: string[], base: EarlyCtx): number | P
 
 /** Les commandes qui prennent `--all` ou `--depth` (session start|close, config set) et celles qui ne prennent que `--depth` (le tour : `suivant`). */
 const DEPTH_OK = new Set(['session', 'config']);
-const TOUR_DEPTH = new Set(['lead', 'suivant']);
+const TOUR_DEPTH = new Set(['lead', 'suivant', 'moteur']);
 
 function dispatch(argv: string[], io: Io): number | Promise<number> {
   const { values, positionals } = parseCli(argv);

@@ -214,6 +214,7 @@ const RANGEES: Record<string, string> = {
   'claude-hook': 'lecture', session: 'notes de session, pas le plan', commits: 'lecture', show: 'lecture', list: 'lecture', export: 'lecture',
   events: 'lecture', now: 'lecture', check: 'lecture', gantt: 'lecture', eval: 'lecture du plan', skills: 'dossier .claude',
   relecture: 'lecture du plan ; journal des relectures dans CADENCE_HOME (L1059)',
+  moteur: 'refusé dans une session de run ; état et journal dans CADENCE_HOME (L1081), lancements par les commandes de moteur:',
   news: 'Nouveautés, pas le plan', porte: 'cadence orchestrate tient lui-même le dépôt',
 };
 

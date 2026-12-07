@@ -39,7 +39,7 @@ interface NextLot {
   machine?: string;
 }
 
-interface Suivant {
+export interface Suivant {
   next: NextLot | null;
   /** Pourquoi rien, quand `next` est null. */
   reason?: string;
@@ -87,7 +87,7 @@ function drawSetting(dir: string) {
 }
 
 /** Le lot est-il écarté du tirage (« à décider », continue.exclude, « non tirable », maxEstimate) ? */
-const excluded = (lot: Lot, setting: ReturnType<typeof drawSetting>): boolean => decisionPending(lot) || drawFilter(lot, setting) !== null;
+const excluded = (lot: Lot, x: Pick<OpenRepo, 'setting' | 'ecarte'>): boolean => decisionPending(lot) || drawFilter(lot, x.setting) !== null || x.ecarte(lot);
 
 /**
  * Les lots `doing` du plan qu'aucun run vivant ni `raf start` en attente ne sert, partagés en deux. `waiting` : le lot a un run du registre (intégré, rendu,
@@ -97,7 +97,7 @@ const excluded = (lot: Lot, setting: ReturnType<typeof drawSetting>): boolean =>
 function doingLots(x: OpenRepo, home: string): { resume: Lot[]; waiting: { lot: string; reason: string }[] } {
   const root = gitRoot(x.dir) ?? resolve(x.dir);
   const started = startedElsewhere(root, home);
-  const candidates = x.plan.lots().filter((l) => l.status === 'doing' && !isRecurring(l) && !started.has(l.id) && !excluded(l, x.setting));
+  const candidates = x.plan.lots().filter((l) => l.status === 'doing' && !isRecurring(l) && !started.has(l.id) && !excluded(l, x));
   if (!candidates.length) return { resume: [], waiting: [] };
   const runs = lastRunByLot(root);
   const commits = candidates.some((l) => !runs.has(l.id)) ? workByLotId(x.plan, root) : new Map<string, unknown[]>();
@@ -146,15 +146,30 @@ export function suivant(parent: string, today: Day, o: { cap: number; env: NodeJ
   return { ...s, next: null, reason: `attendre, ${raisonAttente(d)} (${s.next.project}:${s.next.lot} attend)`, machine: d };
 }
 
-/** Le prochain lot dans l'ordre, sans regarder les machines (le calcul de `cadence suivant` sans `lancement:`). */
-function prochainLot(parent: string, today: Day, o: { cap: number; env: NodeJS.ProcessEnv; now: Date; depth?: number; entries?: TourEntry[] }): Suivant {
+/**
+ * Ce que le moteur de lots (L1081) ajoute au calcul : `tenus`, les projets tenus ailleurs (run délégué sur une autre machine, lot lancé à l'instant),
+ * projet du tour → raison ; `ecarte`, un lot que le moteur ne tire pas (déjà lancé, refusé deux fois, lot de banc, travail dans un autre dépôt) ;
+ * `cap` à l'infini : les places des machines déclarées remplacent le plafond de sessions.
+ */
+interface Tirage {
+  cap: number;
+  env: NodeJS.ProcessEnv;
+  now: Date;
+  depth?: number;
+  entries?: TourEntry[];
+  tenus?: Map<string, string>;
+  ecarte?: (project: string, lot: Lot) => boolean;
+}
+
+/** Le prochain lot dans l'ordre, sans regarder les machines (le calcul de `cadence suivant` sans `lancement:`, et celui du moteur de lots). */
+export function prochainLot(parent: string, today: Day, o: Tirage): Suivant {
   const home = cadenceHome();
   const free = freeSlots(o.cap, outsideSessions(home, o.now));
   const slots = { free, cap: o.cap };
   const entries = o.entries ?? leadTourEntries(parent, today, undefined, o.depth);
   if (!entries.some((e) => e.dir)) return { next: null, reason: `aucun projet sous ${parent}`, slots, skipped: [], waiting: [] };
   if (free <= 0) return { next: null, reason: `créneaux pleins, ${free} libre sur ${o.cap}`, slots, skipped: [], waiting: [] };
-  const { open, skipped } = openRepos(entries, o.env, home);
+  const { open, skipped } = openRepos(entries, o, home);
   const waiting: Suivant['waiting'] = [];
   const pick = (x: OpenRepo, l: Pick<Lot, 'id' | 'title'>, kind: NextLot['kind'], head?: string): Suivant => ({
     next: { project: x.project, lot: l.id, title: l.title, kind, dir: x.dir, ...(head ? { head } : {}) }, slots, skipped, waiting,
@@ -168,7 +183,7 @@ function prochainLot(parent: string, today: Day, o: { cap: number; env: NodeJS.P
     const byId = new Map(x.plan.lots().map((l) => [l.id, l]));
     return x.free.filter((f) => {
       const lot = byId.get(f.id);
-      return lot && !excluded(lot, x.setting);
+      return lot && !excluded(lot, x);
     });
   };
   // Un lot en tête des tirables (validé par l'humain, ou son apres: passé) passe avant les lots neufs de tous les projets, dans l'ordre du tour
@@ -192,15 +207,17 @@ interface OpenRepo {
   /** Les lots en tête des tirables du projet (`TourRow.head`), id → pourquoi. */
   head: Map<string, string>;
   setting: ReturnType<typeof drawSetting>;
+  /** Le filtre du moteur de lots sur ce projet (`Tirage.ecarte`) ; toujours faux pour `cadence suivant`. */
+  ecarte: (lot: Lot) => boolean;
 }
 
 /** Les projets du tour, dans son ordre, partagés entre dépôts libres et projets sautés (dépôt tenu, plan illisible) avec leur raison. */
-function openRepos(entries: TourEntry[], env: NodeJS.ProcessEnv, home: string): { open: OpenRepo[]; skipped: Suivant['skipped'] } {
+function openRepos(entries: TourEntry[], o: Pick<Tirage, 'env' | 'tenus' | 'ecarte'>, home: string): { open: OpenRepo[]; skipped: Suivant['skipped'] } {
   const open: OpenRepo[] = [];
   const skipped: Suivant['skipped'] = [];
   for (const { dir, row } of entries) {
     if (!dir) continue; // ligne d'erreur du cadence.yaml du dossier : l'ordre retombe sur l'alphabétique, le tour la dit
-    const held = row.error ? null : repoHeldReason(dir, env, home);
+    const held = row.error ? null : (o.tenus?.get(row.project) ?? repoHeldReason(dir, o.env, home));
     if (held) {
       skipped.push({ project: row.project, reason: `dépôt tenu : ${held}` });
       continue;
@@ -210,6 +227,7 @@ function openRepos(entries: TourEntry[], env: NodeJS.ProcessEnv, home: string): 
       open.push({
         project: row.project, dir, plan: planLoader(gitRoot(dir) ?? dir)(), free: row.free ?? [],
         head: new Map((row.head ?? []).map((h) => [h.id, h.why])), setting: drawSetting(dir),
+        ecarte: (lot) => o.ecarte?.(row.project, lot) ?? false,
       });
     } catch (err) {
       if (err instanceof PorteRefusee) skipped.push({ project: row.project, reason: porteRefuseeTexte(err.refus) });

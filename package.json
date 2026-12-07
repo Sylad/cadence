@@ -40,6 +40,8 @@
     "scripts/regeneration.d.mts",
     "scripts/plafond-escalade.mjs",
     "scripts/plafond-escalade.d.mts",
+    "scripts/jetons-session.mjs",
+    "scripts/jetons-session.d.mts",
     "scripts/plafond-memoire.mjs",
     "scripts/plafond-memoire.d.mts",
     "scripts/attente-fin-run.mjs",

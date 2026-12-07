@@ -233,9 +233,11 @@ describe('budget de lignes de v2/src (cause C4 de l\'échec du 07-11, R29)', () 
   // règles vivent dans scripts/maquette-du-run.mjs, sans ligne tassée.
   // L882 : bench 2971 (+47), sequence 987 (+38), mesure 3958 (après revue L1098 : 2924, 3873) : chaque verdict de sortie est relu sur sa seule preuve, même verdict à preuve égale
   // (relirePreuves, juge-preuves.md, verdict_ecran), au jugement et par `bench sequence --rejuger --preuves [--juge m]`, sans ligne tassée.
-  it('les totaux sont ceux de R29 : noyau 3146, mesure 3958 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987, L992, L995, L983, L1014, revue L1014, L1038, L1067, L1077, revue L1077, L1074, revue L1077 r2, L1080, L1075, revue L1080, L1082, revue L1082, L1098, revue L1098, L875, L882)', () => {
+  // L820 : session 88 (+5), run 1760 (+2, escalade.ts), noyau 3153 (+7) : chaque passe d'un run garde les jetons de sa session
+  // (lire les rend, noterPasse les note avec l'id du modèle) ; la règle (modelUsage, part des agents de revue) vit dans scripts/jetons-session.mjs, sans ligne tassée.
+  it('les totaux sont ceux de R29 : noyau 3153, mesure 3958 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987, L992, L995, L983, L1014, revue L1014, L1038, L1067, L1077, revue L1077, L1074, revue L1077 r2, L1080, L1075, revue L1080, L1082, revue L1082, L1098, revue L1098, L875, L882, L820)', () => {
     expect(Object.keys(budget).sort()).toEqual(['mesure', 'noyau']);
-    expect([budget.noyau.total, budget.mesure.total]).toEqual([3146, 3958]);
+    expect([budget.noyau.total, budget.mesure.total]).toEqual([3153, 3958]);
   });
   for (const [nom, g] of Object.entries(budget)) {
     it(`groupe ${nom} : la somme des budgets ne dépasse pas ${g.total}`, () =>

@@ -13,7 +13,7 @@ import { findProjects } from '../lead/lead.js';
 import type { Lot } from '../plan/plan.js';
 import { FAIL_CLASSES, readDeliveries, readFailedEntries, type FailClass, type FailedDelivery } from '../session/state.js';
 import { ecarteCounts, ecarteLines, instableCounts, type EcarteCounts, type InstableCounts } from './perf-constats.js';
-import { isRunJournal } from './perf-runs.js';
+import { addTokensByKind, isRunJournal, reviewTokens, runTokensPartial } from './perf-runs.js';
 import { costOf, withoutPriceOf, type CostBlock } from './perf-cout.js';
 
 /** Le lot d'un plan tel que `cadence perf` le lit. */
@@ -504,12 +504,12 @@ export function computePerf(input: PerfInput): PerfResult {
     for (const d of rendered(w)) {
       const p = planLot(plans, d.j.project, d.j.lot);
       const counted = d.j.steps.filter((x) => x.counted !== undefined);
-      if (!p || counted.length === 0) continue;
+      if (!p || counted.length === 0 || runTokensPartial(d.j)) continue; // un run sans jetons : le lot est n/d, pas une somme partielle
       // Un lot passé par la chaîne spec (écran ou back) coûte plus que le lot ordinaire de même estimate (mesuré : +150 k à l'estimate 0,5, +30 k à 1 ; 450 k
       // est l'écart de budget, pas l'écart mesuré) : classe à part, sinon l'arrivée de ces lots dans une fenêtre passe pour un lot ordinaire plus lourd.
       const key = sizeClass(p.estimate, d.j.steps);
       const kinds = new Map<string, number>();
-      for (const x of counted) kinds.set(carrierKind(x.kind), (kinds.get(carrierKind(x.kind)) ?? 0) + x.counted!);
+      for (const x of counted) addTokensByKind(kinds, x, carrierKind(x.kind)); // la revue d'un run sous `review` (L820)
       classes.set(key, [...(classes.get(key) ?? []), { total: counted.reduce((sum, x) => sum + x.counted!, 0), kinds }]);
     }
     return classes;
@@ -543,7 +543,8 @@ export function computePerf(input: PerfInput): PerfResult {
   };
   const minutesClasses = both(windows, minutesByClass);
   const lotMinutes: Record<string, Indicator> = {};
-  // Un lot fait par cadence run n'a pas de jetons mais a une durée : ses classes s'ajoutent à celles des tokens.
+  // Un lot fait par cadence run sans jetons lisibles (run d'avant L820, session sans result) a quand même une durée : ses classes s'ajoutent à celles
+  // des tokens.
   for (const key of [...new Set([...classKeys, ...minutesClasses.current.keys(), ...minutesClasses.previous.keys()])].sort(byEstimateKey)) {
     const v = both(windows, (w) => (w === windows.current ? minutesClasses.current : minutesClasses.previous).get(key) ?? []);
     lotMinutes[key] = mk({ current: median(v.current), previous: median(v.previous) }, { current: v.current.length, previous: v.previous.length }, null, null);
@@ -551,9 +552,9 @@ export function computePerf(input: PerfInput): PerfResult {
   const reviewShare = both(windows, (w) => {
     let review = 0;
     let all = 0;
-    for (const d of rendered(w)) for (const x of d.j.steps) {
+    for (const d of rendered(w).filter((x) => !runTokensPartial(x.j))) for (const x of d.j.steps) {
       all += x.counted ?? 0;
-      if (isReviewKind(x.kind)) review += x.counted ?? 0;
+      review += reviewTokens(x, isReviewKind(x.kind)); // une étape de run porte la part de ses agents de revue (L820)
     }
     return all === 0 ? null : review / all;
   });

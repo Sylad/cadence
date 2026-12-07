@@ -10,6 +10,7 @@ import { parseArgs } from 'node:util';
 import { parse } from 'yaml';
 import { PLAN_EN_ATTENTE } from '../../../scripts/arbre-non-commite.mjs';
 import { OPTIONS_RAF } from '../../../scripts/options-raf.mjs';
+import type { Jetons } from '../../../scripts/jetons-session.mjs';
 import { departAuPlafond, type Plafond } from '../../../scripts/plafond-escalade.mjs'; // plafond de coût du lot avant Fable
 
 export const PASSE_FABLE = 3;
@@ -19,8 +20,9 @@ export interface Revue { date: string; verdict: string; commit?: string | null; 
 /** Ce que l'état d'un run garde pour l'aiguillage (sous-ensemble de Etat, run.ts). */
 export interface RunDuLot { id: string; repo: string; lot?: string; etat: string; debut?: string; corrections?: unknown[]; correction_revue?: boolean; revue?: Revue; cout_usd?: number }
 /** Une session du run : ce qu'elle a fait, sur quel modèle, et pourquoi ce modèle. Issue #61 : `id_modele`, l'identifiant exact que la session
- * a dit utiliser (system/init de sa sortie, ex. claude-fable-5-2), jamais l'alias demandé ; absent tant qu'elle n'a rien rendu, ou si sa sortie ne le dit pas. */
-export interface Passe { quoi: string; modele: string; raison: string; id_modele?: string }
+ * a dit utiliser (system/init de sa sortie, ex. claude-fable-5-2), jamais l'alias demandé ; absent tant qu'elle n'a rien rendu, ou si sa sortie ne le dit pas.
+ * L820 : `jetons`, ceux de la session (scripts/jetons-session.mjs), lus par cadence perf ; absents d'une session sans result (arrêtée avant) ou d'un état plus ancien. */
+export interface Passe { quoi: string; modele: string; raison: string; id_modele?: string; jetons?: Jetons }
 
 /** Même règle que isNonConformingVerdict (src/plan/audit.ts) : le verdict COMMENCE par « non conforme » / « not compliant ». */
 export const nonConforme = (verdict: string) => /^[^\p{L}\p{N}]*(?:non[\s-]*conforme|not\s+compliant|non[\s-]*compliant)/iu.test(verdict);

@@ -74,11 +74,19 @@ A folder is refused only when it has neither wave journal nor run state.
   (the run saves its final state last); waits for an answer or for the quota are inside. A run closed by `--clore` was rewritten later:
   it has no end and no duration.
 - **Cost** (`coût par lot livré`). A run step costs its `cout_usd`, the amount Claude Code reports at API price, taken as is and not
-  priced again by `perf.prices`; without a grid, a lot made by run only still gets its cost (a warning says so), a lot with a
-  wave journal does not. With `perf.currency` other than `$`, `US$` or `USD`, a warning says the amounts are mixed.
+  priced again by `perf.prices`; without a grid, a lot made by run only still gets its cost (a warning says so), a lot with no step
+  carrying an amount is `n/d`, never `0` (L820). With `perf.currency` other than `$`, `US$` or `USD`, a warning says the amounts are mixed.
 - **UX review.** A visible lot made by run counts one UX session when the plan holds a `raf ux` verdict for it.
-- **Not measured.** A run state holds no token counts and no review session: `tokens par lot` and `part des tokens de revue` stay `n/d`
-  for a lot made by run only; the `estimate` class still exists in `lotMinutes`. Nor does it record a pre-check, a model escalation,
+- **Tokens** (L820). Since L820 each session of a run keeps its tokens in the state (`passes[].jetons`: `entree`, `ecriture_cache`,
+  `lecture_cache`, `sortie`, the four counters of the `modelUsage` of its last result, all models and agents included; `revue`, the input,
+  cache writes and output of the review agents the session launched, a `Task`/`Agent` call whose `subagent_type` names a review).
+  A run step counts input + cache writes + output of all its sessions (the `counted` of the former wave journals, cache reads left out):
+  `tokens par lot` is filled for a lot made by run, and `part des tokens de revue` is the `revue` part of those tokens. The review the
+  lead runs outside the run (`raf review`) is not in it: for a lot made by run the share measures the review *inside* the run only.
+  A run with one session without readable tokens (stopped before its result, or a state older than L820) counts none, never a partial
+  sum; a lot with one such run among its runs has no tokens either (`n/d`), and stays out of the review share. The cost stays `cout_usd`, not priced again from the tokens.
+- **Same run read twice.** A run (its `id`) read in two state files counts once: the file written last (L820).
+- **Not measured.** A run state holds no review session of the lead. Nor does it record a pre-check, a model escalation,
   flaky tests or discarded review findings: when no wave journal is read, `precheck.verdicts`, `precheck.cost`, `escalations`,
   `instables` and `ecartes` are `null` in `--json` (not measured, never `0`) and their lines are not printed (L854).
 - **Escalation to Fable** (L971). Under « Escalade vers Fable (cadence run, L971) », for the current window (runs dated by their end):

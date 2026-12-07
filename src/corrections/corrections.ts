@@ -85,6 +85,8 @@ export interface JournalStep {
   ended?: string;
   counted?: number;
   usage?: StepUsage;
+  /** La part de `counted` dépensée en revue par une étape qui n'en est pas une (les agents de revue lancés dans une session de cadence run, L820). */
+  reviewCounted?: number;
 }
 
 /** Une passe de correction et la date de fin de son étape fix (absente sans date lisible). */

@@ -23,7 +23,8 @@ interface RunState {
   revue?: { verdict?: string };
   /** Chaque correction après porte rouge ; `commits` : ce que ses sessions ont commité, absent d'une correction plus ancienne que ce compte. */
   corrections?: { commits?: unknown }[];
-  passes?: { quoi?: string; modele?: string; raison?: string }[];
+  /** Chaque session jouée ; `jetons` (L820) : ses compteurs et la part de ses agents de revue, absents d'une session sans result ou d'un état plus ancien. */
+  passes?: { quoi?: string; modele?: string; raison?: string; jetons?: RunTokens }[];
   modele_raison?: string;
   /** Chaque porte jouée, son issue et sa durée, lues par `cadence inspect`. */
   portes?: { ok: boolean; duree_s: number }[];
@@ -39,6 +40,8 @@ interface RunState {
    */
   fin?: string;
 }
+/** Les jetons d'une session de run, tels que `scripts/jetons-session.mjs` les lit du result de la session. */
+interface RunTokens { entree?: unknown; ecriture_cache?: unknown; lecture_cache?: unknown; sortie?: unknown; revue?: unknown }
 export type ProjectRun = RunState & { project: string };
 /** Une étape de journal qui porte son coût déjà chiffré (`cout_usd` d'un run) : `stepEuros` le prend tel quel, sans la grille. */
 type CostedStep = JournalStep & { amount?: number };
@@ -91,16 +94,23 @@ function projectOf(parent: string, repo: string): string | null {
   return isAbsolute(repo) && !rel.startsWith('..') && !isAbsolute(rel) ? rel.split(sep).join('/') : null;
 }
 
-/** Les états de run lisibles des projets de `parent`, chacun avec son projet ; un état illisible ou d'un dépôt hors des projets est sauté. */
+/**
+ * Les états de run lisibles des projets de `parent`, chacun avec son projet ; un état illisible ou d'un dépôt hors des projets est sauté.
+ * Un même run (son id) lu dans deux fichiers (une copie de l'état) compte une fois : le fichier écrit en dernier, qui porte sa fin (L820).
+ */
 export function readRunStates(parent: string, projects: string[]): ProjectRun[] {
   const known = new Set(projects);
-  return runDirs(parent, projects).flatMap((dir) => readdirSync(dir).sort().filter((f) => f.endsWith('.json')).flatMap((file): ProjectRun[] => {
+  const byId = new Map<string, { run: ProjectRun; written: number }>();
+  for (const dir of runDirs(parent, projects)) for (const file of readdirSync(dir).sort().filter((f) => f.endsWith('.json'))) {
     const path = join(dir, file);
     const s = readState(path);
     const project = s && projectOf(parent, s.repo);
-    if (!s || project === null || !known.has(project)) return [];
-    return [{ ...s, project, ...(s.clos ? {} : { fin: statSync(path).mtime.toISOString() }) }];
-  }));
+    if (!s || project === null || !known.has(project)) continue;
+    const written = statSync(path).mtimeMs;
+    if ((byId.get(s.id)?.written ?? -Infinity) >= written) continue;
+    byId.set(s.id, { run: { ...s, project, ...(s.clos ? {} : { fin: new Date(written).toISOString() }) }, written });
+  }
+  return [...byId.values()].map((x) => x.run);
 }
 
 /**
@@ -117,6 +127,13 @@ export function runsBetween(states: ProjectRun[], until?: string, since?: string
 
 /** Un journal de lot fait par `cadence run` (`runJournals`) : il ne porte ni budget, ni précheck, ni escalade, ni tests instables, ni décision de revue. */
 export const isRunJournal = (j: Pick<Journal, 'wave'>): boolean => j.wave === RUN_JOURNAL;
+
+/**
+ * Un lot fait par run dont au moins un run n'a pas de jetons lisibles (session sans result, état d'avant L820) : ses jetons sont n/d, pas la somme
+ * des autres runs, qui le ferait passer pour un lot plus léger (revue L820).
+ */
+export const runTokensPartial = (j: Pick<Journal, 'wave' | 'steps'>): boolean =>
+  isRunJournal(j) && j.steps.some((x) => x.kind === 'run' && x.counted === undefined);
 
 /** Le dernier état de run de chaque lot du dépôt `repo` (`<dossier du dépôt>/.cadence-run`, comme run.ts) ; `fini` : intégré, rendu ou en échec. */
 export function lastRunByLot(repo: string): Map<string, { id: string; etat: string; fini: boolean }> {
@@ -135,7 +152,7 @@ export function lastRunByLot(repo: string): Map<string, { id: string; etat: stri
 /** Le lot du plan qu'un run cite, pour sa visibilité et sa revue d'ergonomie. */
 type PlanLot = Pick<Lot, 'id'> & Partial<Pick<Lot, 'visible' | 'ux'>>;
 
-/** Une étape `run` : début, fin, coût rapporté par Claude Code, modèle de la dernière session. */
+/** Une étape `run` : début, fin, coût rapporté par Claude Code, modèle de la dernière session, jetons de ses sessions. */
 const runStep = (s: RunState, n: number): CostedStep => ({
   n,
   kind: 'run',
@@ -144,7 +161,29 @@ const runStep = (s: RunState, n: number): CostedStep => ({
   started: s.debut,
   ...(s.fin ? { ended: s.fin } : {}),
   ...(typeof s.cout_usd === 'number' && Number.isFinite(s.cout_usd) ? { amount: s.cout_usd } : {}),
+  ...runTokens(s.passes),
 });
+
+const count = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+
+/**
+ * L820 : les jetons d'un run, sommés sur ses sessions — `counted` (entrée + écriture du cache + sortie, le compte des journaux de vague), `usage`
+ * (les quatre compteurs) et `reviewCounted` (ses agents de revue). Rien quand une session n'en a pas de lisibles (arrêtée avant son result, état
+ * plus ancien que L820) : un compte partiel passerait pour un lot plus léger.
+ */
+function runTokens(passes: RunState['passes']): Pick<JournalStep, 'counted' | 'usage' | 'reviewCounted'> {
+  const read = (passes ?? []).map((p) => {
+    const t = p?.jetons;
+    const v = t && typeof t === 'object'
+      ? [t.entree, t.ecriture_cache, t.lecture_cache, t.sortie, t.revue ?? 0].map(count)
+      : [];
+    return v.length && v.every((x) => x !== null) ? (v as number[]) : null;
+  });
+  if (read.length === 0 || read.some((x) => x === null)) return {};
+  const [input, cacheWrite, cacheRead, output, review] = [0, 1, 2, 3, 4].map((i) => read.reduce((sum, x) => sum + x![i], 0));
+  const counted = input + cacheWrite + output;
+  return { counted, usage: { input, cacheWrite, cacheRead, output }, reviewCounted: Math.min(review, counted) };
+}
 
 /**
  * Les passes de correction d'un run : une par run de correction après revue (`correction_revue`), dont le constat est le verdict de la revue non conforme
@@ -195,9 +234,26 @@ export function runJournals(states: ProjectRun[], planLots: (project: string, lo
   });
 }
 
-/** Sans grille de prix, un lot ne se chiffre que si chaque étape porte son montant (les runs) ou ne compte rien ; avec une grille, toujours. */
+/**
+ * Ajoute les jetons d'une étape à ceux de sa sorte, pour l'étape qui porte la hausse : la revue faite dans une session de run (`reviewCounted`, L820)
+ * va sous `review`, le reste sous `kind`.
+ */
+export function addTokensByKind(kinds: Map<string, number>, x: Pick<JournalStep, 'counted' | 'reviewCounted'>, kind: string): void {
+  const add = (k: string, v: number) => kinds.set(k, (kinds.get(k) ?? 0) + v);
+  add(kind, (x.counted ?? 0) - (x.reviewCounted ?? 0));
+  if (x.reviewCounted) add('review', x.reviewCounted);
+}
+
+/** Les jetons de revue d'une étape : tous ceux d'une étape de revue, la part de ses agents de revue pour une étape de run (L820). */
+export const reviewTokens = (x: Pick<JournalStep, 'counted' | 'reviewCounted'>, isReview: boolean): number => (isReview ? x.counted ?? 0 : x.reviewCounted ?? 0);
+
+/**
+ * Sans grille de prix, un lot ne se chiffre que si au moins une étape porte son montant (les runs) et que les autres ne comptent rien : un lot
+ * sans aucun montant est n/d, jamais 0 (L820) ; avec une grille, toujours.
+ */
 export const costedWithoutGrid = (prices: PriceGrid | null, steps: CostedStep[]): boolean =>
-  prices !== null || steps.every((x) => x.amount !== undefined || (x.usage === undefined && x.counted === undefined));
+  prices !== null
+  || (steps.some((x) => x.amount !== undefined) && steps.every((x) => x.amount !== undefined || (x.usage === undefined && x.counted === undefined)));
 
 /**
  * Les avertissements du coût : sans grille, coût n/d (sauf les lots faits par run seulement, qui ont leur `cout_usd`) ;

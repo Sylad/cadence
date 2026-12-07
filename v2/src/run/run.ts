@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
-import { argsClaude, creerExecuteur, libererReglages, lire, OUTILS_INTERDITS, type Executeur } from '../session/claude.js';
+import { argsClaude, creerExecuteur, libererReglages, lire, noterPasse, OUTILS_INTERDITS, type Executeur } from '../session/claude.js';
 import { ajouterSession, claudeVide } from '../session/environnement.js';
 import { aiguiller, avecPiecesALire, piecesDuRun, BRAS_COMPLET, BRAS_LEGER, chemin, modeleRun, referencesDuDepot } from './aiguillage.js';
 import { departDuLot, lignePasses, modeleDit, numeroCorrection, PASSE_FABLE, runsDuLot, type Passe, type Revue } from './escalade.js';
@@ -187,8 +187,8 @@ function session(e: Etat, prompt: string, o: Opts, neuve = false, sujet?: string
   const brut = avecMesure(e.corrections, e.worktree, sujet === SUJET_CORRECTION,
     () => exec(['-p', prompt, ...(neuve ? ['--session-id', e.session] : e.session ? ['--resume', e.session] : []), ...argsClaude(bras, e.worktree, interdits, reglages)], { cwd: e.worktree, env, commande: plafonnee.argv }));
   const id = ajouterSession(claudeVide(), brut.stdout).modeles.join(', '); // issue #61 : l'id exact de la session, pas l'alias passé à --model
-  if (id) e.passes.at(-1)!.id_modele = id;
   const r = lire(brut), cause = causeSession(brut); plafonnee.apres(brut.code, o.out); if (cause) o.out(cause); // une session tuée dans son scope plafonné le dit ; une session arrêtée par un signal le dit dans le journal, avant la suite habituelle
+  noterPasse(e.passes.at(-1)!, id, r.jetons); // issue #61 : l'id exact de la session ; L820 : ses jetons, lus par cadence perf
   e.session = r.session || e.session; e.cout_usd += r.cout;
   // Une fin de quota n'est pas un échec. La limite Opus seule bascule sur fable dans la même session ; hebdo et 5 h bloquent tous les modèles : on attend.
   const q = reconnaitreQuota(r.resultat || brut.stdout, (o.maintenant ?? (() => new Date()))());

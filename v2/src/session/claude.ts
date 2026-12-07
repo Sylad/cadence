@@ -3,6 +3,8 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import { dirname, join } from 'node:path';
 import type { Suite } from '../run/suite.js';
 import { lireFlux, type Message } from '../rapport.js';
+import { jetonsDeSession, type Jetons } from '../../../scripts/jetons-session.mjs'; // L820 : les jetons de la session, pour cadence perf
+export { noterPasse } from '../../../scripts/jetons-session.mjs';
 
 // Le lancement d'une session claude -p : `cadence run` (../run/run.ts) et le banc (../bench/bras.ts) le partagent ; ce module n'importe rien du banc.
 
@@ -20,9 +22,12 @@ export const creerExecuteur = (commande: string | string[] = 'claude', delaiMs =
   return { stdout: r.stdout ?? '', code: r.status ?? 1, erreur: r.error?.message ?? (r.signal ?? undefined), ...((r.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT' ? { delaiMs } : {}) };
 };
 
+/** Ce que `lire` rend d'une session ; `jetons` (L820) : le détail des jetons et la part des agents de revue, absent sans result. */
+interface Lecture { session: string; tokens: number; cout: number; echec: string | null; diagnostic?: string; resultat: string; messages: Message[]; statut?: number | null; jetons?: Jetons }
+
 /** Le tour du rapport (`travail`, ../rapport.ts, issue #58) décide de la session, de l'échec et du résultat ; un tour ouvert après lui n'en décide plus (issue #57).
  * Coût et jetons : ceux du dernier result, cumulés depuis le début de la session. `messages` : chaque message sans appel d'outil, avec son tour. */
-export function lire(e: { stdout: string; code: number; erreur?: string }): { session: string; tokens: number; cout: number; echec: string | null; diagnostic?: string; resultat: string; messages: Message[]; statut?: number | null } {
+export function lire(e: { stdout: string; code: number; erreur?: string }): Lecture {
   const { travail, fin, messages, apres } = lireFlux(e.stdout);
   const arret = e.erreur ?? `code ${e.code}`;
   // Sans result : la session s'est arrêtée avant la fin de son tour (délai, signal) ; ce qu'elle a dit est dans `messages`, l'appelant le garde (issue #57).
@@ -43,7 +48,7 @@ export function lire(e: { stdout: string; code: number; erreur?: string }): { se
   }
   // Le code de sortie est celui du dernier tour : il ne compte que si le travail n'a pas fini, ou si aucun tour n'a commencé après lui.
   if (e.code !== 0 && (!travailFini || !apres)) causes.push(`code ${e.code}${e.erreur ? ` (${e.erreur})` : ''}`);
-  return { session, tokens, cout: fin.total_cost_usd ?? 0, resultat: travail.result ?? '', messages, echec: causes.length ? causes.join(', ') : null, statut: travail.api_error_status }; // statut : le statut HTTP d'une erreur d'API
+  return { session, tokens, cout: fin.total_cost_usd ?? 0, resultat: travail.result ?? '', messages, echec: causes.join(', ') || null, statut: travail.api_error_status, jetons: jetonsDeSession(fin.modelUsage, e.stdout) }; // statut : le statut HTTP d'une erreur d'API
 }
 export const HOOKS = join(import.meta.dirname, '..', '..', 'hooks');
 export const cheminReglages = (clone: string) => join(`${clone}.reglages`, 'settings.json');

@@ -38,7 +38,9 @@ describe('cadence run : chaque passe note l\'id exact de sa session', () => {
     const repo = depot(), { l, out } = io();
     const exec: Executeur = (args, o) => { commite('fait.txt')(o.cwd); return { stdout: flux('s1', 'claude-opus-5-6-preview'), code: 0 }; }; // l'alias a bougé
     const e = executerRun({ repo, demande: 'Crée fait.txt', exec, out });
-    expect(relire(e).passes).toEqual([{ quoi: 'travail', modele: 'opus', raison: 'par défaut', id_modele: 'claude-opus-5-6-preview' }]);
+    // L820 : la passe garde aussi les jetons de la session (modelUsage du result)
+    expect(relire(e).passes).toEqual([{ quoi: 'travail', modele: 'opus', raison: 'par défaut', id_modele: 'claude-opus-5-6-preview',
+      jetons: { entree: 1, ecriture_cache: 0, lecture_cache: 0, sortie: 0, revue: 0 } }]);
     expect(l).toContain('modèles : travail : Opus (par défaut) → claude-opus-5-6-preview');
   });
 

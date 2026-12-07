@@ -73,6 +73,7 @@ regles:
   - id: R7
     cas: [C1]
     enonce: "Les sous-tâches du lot (done comprises) ne sont pas modifiées par la remise en attente."
+    negatif: true
     statut: hypothese
     si_faux: "Si les sous-tâches done doivent repasser à todo, la commande les touche aussi ; pas de perte de données, le YAML se corrige à la main."
     tests: ["R7 — un lot doing avec une sous-tâche done : elle reste done"]

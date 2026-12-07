@@ -88,6 +88,7 @@ regles:
   - id: R2
     cas: [C1]
     enonce: "raf init refuse quand un plan existe déjà au chemin résolu, y compris un docs/plan/raf.yaml hérité : il ne crée pas un second plan à côté."
+    negatif: true
     statut: sourcee
     source: "src/plan/plan.ts:200 (« existe déjà ») ; le plan hérité reste le plan tant qu'il n'est pas déplacé (lot)"
     tests: ["R2 — raf init avec docs/plan/raf.yaml présent : refus « existe déjà », aucun .cadence/raf.yaml créé"]

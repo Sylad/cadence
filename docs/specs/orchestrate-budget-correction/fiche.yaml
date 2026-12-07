@@ -77,6 +77,7 @@ regles:
   - id: R4
     cas: [C2]
     enonce: "La réserve passe de 65 000 (revue seule) à 155 000, p90 mesuré d'une passe fix (65 k) plus d'une revue courte (88 k, Opus) arrondi : une passe fix est jouée seulement si dépensé + 155 000 < budget du lot, de sorte que la correction et la revue courte qui la suit soient payées. Sans budget de lot : toujours jouée (inchangé)."
+    negatif: true
     statut: sourcee
     source: "réponse du lead à la question du lot : « la réserve doit garantir une passe de correction ET la revue courte qui la suit, dimensionnée sur le p90 mesuré d'une passe fix + revue courte dans les journaux » ; règle actuelle cycle.ts:550-553 (L145) dont seule la valeur change ; mesure 15-10 en tête de fiche"
     tests: ["R4 — dépensé + 155000 juste sous le budget : le fix est joué", "R4 — dépensé + 155000 égal au budget : le fix est refusé", "R4 — lot sans budget : le fix est toujours joué"]

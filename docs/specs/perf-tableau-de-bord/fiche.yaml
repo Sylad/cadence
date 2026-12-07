@@ -188,6 +188,7 @@ regles:
   - id: R18
     cas: [C1, C3, C4]
     enonce: "La commande est sans modèle et en lecture seule : elle n'écrit ni journal, ni plan, ni cache, n'appelle aucun service, sort avec 0 même quand un ⚠ est imprimé (un ⚠ n'est pas une erreur), et 1 sur une erreur de saisie ou de lecture (RafError)."
+    negatif: true
     statut: hypothese
     si_faux: "Si le code de sortie devait refléter les ⚠ (non zéro), un script qui enchaîne la commande échouerait ; seul le code de sortie change."
     tests: ["R18 — après la commande, l'arbre du dossier est inchangé (aucun fichier créé ni modifié)", "R18 — un ⚠ imprimé et le code de sortie vaut 0", "R18 — aucun appel à fetch"]

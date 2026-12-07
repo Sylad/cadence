@@ -68,6 +68,7 @@ regles:
   - id: R6
     cas: [C1]
     enonce: "L'atomicité L200 vaut aussi fiche amendée : si le commit échoue, acceptation.json et le test reviennent à leur état d'avant et la fiche n'est jamais touchée par la commande."
+    negatif: true
     statut: sourcee
     source: "src/cli.ts:776-787 (retour atomique du rescellé) ; test/orchestrate-reseal.test.ts"
     tests: ["R6 — hook pre-commit qui refuse, fiche amendée : journal et test restaurés, fiche intacte"]

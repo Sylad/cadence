@@ -100,6 +100,7 @@ regles:
   - id: R8
     cas: [C1, C2]
     enonce: "Le reste des briefs est inchangé : la liste est du texte fixe, sans nouveau marqueur {{…}} ni nouvelle variable de BriefVars, et le rendu ne laisse aucune accolade."
+    negatif: true
     statut: hypothese
     si_faux: "Si la liste devait varier selon le lot (capture seulement pour un lot visible), il faudrait un marqueur et une variable de plus dans briefs.ts ; les tests de rendu changeraient."
     tests: ["R8 — implement et fix se rendent sans accolade restante avec les variables existantes", "R8 — fix-minors, spec, spec-back, accept et review-small n'ont pas la liste"]

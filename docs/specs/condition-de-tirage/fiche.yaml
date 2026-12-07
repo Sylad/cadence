@@ -72,6 +72,7 @@ regles:
   - id: R2
     cas: [C1, C2]
     enonce: "nextUp range un lot todo dont la condition n'est pas remplie dans « en attente » (blocked), jamais dans « prêts » ; lead tour (prochain), session start (« À suivre » et Propositions), raf now et les candidats de orchestrate --continue (continue.ts:83) en héritent pour le tri ; l'affichage de l'attente est traité par R9."
+    negatif: true
     statut: sourcee
     source: "demande du lot : « que lead tour respecte dans « prochain prêt » » ; src/plan/audit.ts:300-309, src/lead/lead.ts:140, src/orchestrate/continue.ts:83"
     tests:

@@ -60,6 +60,7 @@ regles:
   - id: R1
     cas: [C1]
     enonce: "Un lot de la vague qui n'est pas rendu (queued, running, ready, suspended, question, failed, done…), ou déjà en file d'ajout, reste refusé par --add avec « <projet:lot> : lot déjà dans la vague <id> » (ou « déjà en file d'ajout dans »), code 2, rien déposé."
+    negatif: true
     statut: sourcee
     source: "src/orchestrate/preflight.ts:103 ; test/orchestrate-ajout-vivante-l421.test.ts:144 (R5 de L421)"
     tests: ["R1 — lot en cours ou prêt de la vague : « lot déjà dans la vague », code 2", "R1 — lot déjà en file d'ajout : refus inchangé"]

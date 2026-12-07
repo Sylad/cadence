@@ -131,6 +131,7 @@ regles:
   - id: R9
     cas: [C4, C2, C1]
     enonce: "Aucun appel de modèle ni de réseau et aucune écriture dans le tour et dans perf (lecture seule, src/cli.ts:891). Seul cadence deliver écrit, et seulement le journal rouge (R1) ; si cette écriture échoue, la livraison garde son code de sortie et son message d'échec, et un avertissement « deliver : journal des livraisons rouges non écrit : <cause> » est écrit sur stderr."
+    negatif: true
     statut: hypothese
     si_faux: "Si l'échec d'écriture devait faire échouer deliver autrement, le code de sortie changerait ; il vaut déjà 1 sur une livraison rouge, donc rien d'observable ne se perd."
     tests: ["R9 — le tour avec un modèle injoignable (OLLAMA_HOST injoignable) tourne sans erreur", "R9 — le tour et perf n'écrivent aucun fichier (arborescence identique avant/après)", "R9 — journal rouge non inscriptible : deliver sort 1 avec son message d'échec et l'avertissement"]

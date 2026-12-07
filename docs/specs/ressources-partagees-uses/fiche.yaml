@@ -108,6 +108,7 @@ regles:
   - id: R5
     cas: [C2, C3]
     enonce: "uses: se pose sur un lot, jamais sur une sous-tâche : --uses avec --parent, ou raf uses L1/t1, est refusé avec « uses se pose sur un lot, pas sur une sous-tâche : <ref> » ; un lot inconnu avec « lot inconnu : <id> » ; un plan tenu par un autre outil refuse l'écriture comme toute commande qui modifie le plan."
+    negatif: true
     statut: sourcee
     source: "src/cli.ts:271-274 (--screen, --spec, --public, --every refusés avec --parent) ; src/plan/plan.ts:400 (lot inconnu) ; Plan.writable"
     tests: ["R5 — add --parent L1 --uses banc : refus avec le message", "R5 — raf uses L1/t1 banc : refus", "R5 — raf uses L99 banc : « lot inconnu : L99 »", "R5 — plan en lecture seule : refus, fichier intact"]

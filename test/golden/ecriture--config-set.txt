@@ -5,7 +5,7 @@ code: 0
 1 fait, 0 sauté
 == commits
 commit <commit 6> (parent <commit 5>) : chore(L7): cadence.yaml — hook.docs = warn
-contenu : wTH1DkGuHLdgnwvXlNY3d4
+contenu : Ba0JEtR7PLl-UQqpT3YTED
 auteur : Golden <golden@exemple.invalid> 2026-12-01T10:00:00+0000 · commit : Golden <golden@exemple.invalid> 2026-12-01T10:00:00+0000
 ␤
 == diff

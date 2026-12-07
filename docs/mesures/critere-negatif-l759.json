@@ -1,0 +1,232 @@
+{
+  "lot": "L759",
+  "date": "2026-12-07",
+  "definition": "echappe : défaut du comportement livré par le lot spec, vu après sa livraison ; negatif : une règle « ce qui ne doit PAS arriver » de sa fiche, testée, l'aurait pris",
+  "classement": {
+    "L401>L406": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "victime : le lot cité a subi le défaut d'un autre mécanisme, il ne l'a pas livré"
+    },
+    "L401>L407": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "victime : le lot cité a subi le défaut d'un autre mécanisme, il ne l'a pas livré"
+    },
+    "L230>L422": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "victime : le lot cité a subi le défaut d'un autre mécanisme, il ne l'a pas livré"
+    },
+    "L447>L451": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "suite prévue par la fiche de L447 (R8/R11), pas un défaut"
+    },
+    "L456>L458": {
+      "echappe": true,
+      "negatif": true,
+      "pourquoi": "faux positif : un commit d'un lot d'une autre vague vivante, lancée après, rendu comme incident ; « jamais d'incident pour un commit toléré » testé avec une vague lancée après l'aurait pris"
+    },
+    "L456>L503": {
+      "echappe": true,
+      "negatif": true,
+      "pourquoi": "faux incident sur le commit d'une livraison tolérée ; même critère négatif « jamais d'incident pour un commit toléré »"
+    },
+    "L221>L503": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "homonyme : le lot cité est celui d'un autre projet (warhammer, compte pro), pas le lot spec de cadence"
+    },
+    "L220>L503": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "homonyme : le lot cité est celui d'un autre projet (warhammer, compte pro), pas le lot spec de cadence"
+    },
+    "L497>L504": {
+      "echappe": true,
+      "negatif": false,
+      "pourquoi": "la clé posée dans cadence.yaml avant la mise en service casse toute commande ; les tests jouent la copie de travail, pas la copie en service : un critère négatif de la fiche ne l'aurait pas vu"
+    },
+    "L403>L506": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "suite de revue : vu par la revue avant la livraison, pas échappé"
+    },
+    "L403>L507": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "suite de revue : vu par la revue avant la livraison, pas échappé"
+    },
+    "L512>L510": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "lot parallèle ouvert le même jour, pas une suite de L512"
+    },
+    "L222>L511": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "homonyme : le lot cité est celui d'un autre projet (warhammer, compte pro), pas le lot spec de cadence"
+    },
+    "L512>L514": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "extension décidée par Sylvain (autre lanceur), pas un défaut"
+    },
+    "L538>L541": {
+      "echappe": true,
+      "negatif": true,
+      "pourquoi": "sans conflit textuel, git garde une base ancienne qui resserre des fichiers sous main ; « la base intégrée n'est jamais plus stricte que main sur un fichier que le lot ne baisse pas », testé sur un lot qui touche la base sans conflit, l'aurait pris (R8 était une hypothèse testée sur un lot qui ne touche pas la base)"
+    },
+    "L534>L553": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "victime : le lot cité a subi le défaut d'un autre mécanisme, il ne l'a pas livré"
+    },
+    "L556>L569": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "victime : le lot cité a subi le défaut d'un autre mécanisme, il ne l'a pas livré"
+    },
+    "L469>L569": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "victime : le lot cité a subi le défaut d'un autre mécanisme, il ne l'a pas livré"
+    },
+    "L558>L572": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "victime : le lot cité a subi le défaut d'un autre mécanisme, il ne l'a pas livré"
+    },
+    "L563>L572": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "victime : le lot cité a subi le défaut d'un autre mécanisme, il ne l'a pas livré"
+    },
+    "L562>L574": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "victime : le lot cité a subi le défaut d'un autre mécanisme, il ne l'a pas livré"
+    },
+    "L563>L584": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "victime : le lot cité a subi le défaut d'un autre mécanisme, il ne l'a pas livré"
+    },
+    "L246>L628": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "cité en exemple d'un comportement livré, pas en défaut"
+    },
+    "L621>L634": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "suite de revue : vu par la revue avant la livraison, pas échappé"
+    },
+    "L621>L635": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "victime : le lot cité a subi le défaut d'un autre mécanisme, il ne l'a pas livré"
+    },
+    "L639>L640": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "décision d'exploitation (porte locale en attendant L639), pas un défaut"
+    },
+    "L639>L643": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "victime : le lot cité a subi le défaut d'un autre mécanisme, il ne l'a pas livré"
+    },
+    "L639>L661": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "mise en service de L639, pas un défaut"
+    },
+    "L657>L664": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "victime : le lot cité a subi le défaut d'un autre mécanisme, il ne l'a pas livré"
+    },
+    "L498>L676": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "victime : le lot cité a subi le défaut d'un autre mécanisme, il ne l'a pas livré"
+    },
+    "L498>L683": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "victime : le lot cité a subi le défaut d'un autre mécanisme, il ne l'a pas livré"
+    },
+    "L498>L685": {
+      "echappe": true,
+      "negatif": false,
+      "pourquoi": "tests R7 et R11 instables sous charge (ordre de jeu non tenu) : un défaut de test sous charge, pas un effet interdit"
+    },
+    "L477>L707": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "défaut vrai avant L477 (dit par la revue), pas livré par lui"
+    },
+    "L563>L812": {
+      "echappe": true,
+      "negatif": false,
+      "pourquoi": "test R13 qui dépasse 30 s sous charge : instabilité, pas un effet interdit"
+    },
+    "L225>L894": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "homonyme : le lot cité est celui d'un autre projet (warhammer, compte pro), pas le lot spec de cadence"
+    },
+    "L229>L234": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "suite de revue : vu par la revue avant la livraison, pas échappé"
+    },
+    "L225>L235": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "le test en cause (perf-lead-docs R12) est celui de L227"
+    },
+    "L227>L235": {
+      "echappe": true,
+      "negatif": false,
+      "pourquoi": "un test exige une entrée sous [Unreleased] et bloque la release : défaut de test, aucune règle de la fiche ne parlait du CHANGELOG"
+    },
+    "L279>L297": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "victime : le lot cité a subi le défaut d'un autre mécanisme, il ne l'a pas livré"
+    },
+    "L279>L298": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "victime : le lot cité a subi le défaut d'un autre mécanisme, il ne l'a pas livré"
+    },
+    "L279>L299": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "suite de revue : vu par la revue avant la livraison, pas échappé"
+    },
+    "L279>L300": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "suite de revue : vu par la revue avant la livraison, pas échappé"
+    },
+    "L279>L301": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "suite de revue : vu par la revue avant la livraison, pas échappé"
+    },
+    "L279>L310": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "essai mesuré prévu, pas un défaut"
+    },
+    "L217>L347": {
+      "echappe": false,
+      "negatif": false,
+      "pourquoi": "cité en exemple d'une note périmée, pas en défaut"
+    }
+  }
+}

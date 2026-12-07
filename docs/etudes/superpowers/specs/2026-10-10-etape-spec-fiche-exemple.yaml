@@ -34,6 +34,7 @@ regles:
     message: "Aucun match programmé pour le moment."
     champs: [message-vide]
     masque: [equipe-domicile, equipe-exterieur, date-match]
+    negatif: true
     statut: sourcee
     source: "demande du lot : « un état vide qui dit quoi faire »"
     tests: ["R2 — état vide : le message s'affiche, pas d'équipe"]

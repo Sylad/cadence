@@ -128,6 +128,7 @@ regles:
   - id: R10
     cas: [C2]
     enonce: "Un lot non rétréci garde le comportement de L622 : aucune marque en revue de rang 1, marque valable à partir du rang 2."
+    negatif: true
     statut: sourcee
     source: "shared.ts:41 (rank >= 2), converge.ts:30 (reviewRank) et tests de L622"
     tests: ["R10 — lot non rétréci, revue 1 avec un majeur inchange: true : il compte", "R10 — lot non rétréci, revue 2 : marque valable comme avant"]

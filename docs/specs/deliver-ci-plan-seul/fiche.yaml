@@ -118,6 +118,7 @@ regles:
   - id: R11
     cas: [C2]
     enonce: "Une erreur d'écriture de deliveries-steps.log n'interrompt pas la livraison ni ne change son code de sortie : elle donne un avertissement sur la sortie, et deliveries.log reste écrit."
+    negatif: true
     statut: hypothese
     si_faux: "Si le journal des étapes devait être bloquant, une livraison déjà déployée serait rendue rouge pour une mesure ; on retirerait le try/catch, sans donnée en jeu."
     tests: ["R11 — journal des étapes non inscriptible : livraison verte, code 0, avertissement affiché"]

@@ -109,6 +109,7 @@ regles:
   - id: R8
     cas: [C1, C2, C3]
     enonce: "cadence ne modifie jamais la mémoire : la section et la ligne proposent seulement ; le regroupement se fait après l'accord de l'humain, par l'agent, d'après le skill session-close (étape mémoire) et le skill lead."
+    negatif: true
     statut: sourcee
     source: "skills/session-close/SKILL.md étapes 3 et 5 (rien n'est supprimé sans l'accord de l'humain, propositions seulement) et demande du lot « proposer de regrouper »"
     tests: ["R8 — session close n'écrit aucun fichier sous le dossier de mémoire (empreinte avant/après identique)", "R8 — le skill session-close décrit la proposition et l'accord de l'humain"]

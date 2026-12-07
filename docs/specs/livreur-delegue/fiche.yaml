@@ -117,6 +117,7 @@ regles:
   - id: R6
     cas: [C2]
     enonce: "Au moindre doute (réserve non tranchée, capture illisible, choix de goût, état non montré), le livreur n'enregistre aucun raf ux, ne clôt rien et rend la question avec les chemins des captures. Rapport ou captures absents du brief pour un lot visible avec lead.ux: lead (su après le raf show qui imprime « visible : oui ») : même doute, UN seul message, « Question : doute sur le verdict UX de <lot> : rapport ou captures absents du brief (captures : <chemin reçu, ou aucun>) », jamais « brief incomplet »."
+    negatif: true
     statut: sourcee
     source: "skills/lead/SKILL.md:179-181 (« At the slightest doubt … it records nothing, brings the captures and the question »)"
     tests: ["R6 — agents/livreur.md rend une question sans raf ux quand le brief n'a pas les captures", "R6 — rapport ou captures absents : un seul message, celui du doute UX après raf show, jamais « brief incomplet » au contrôle 1"]

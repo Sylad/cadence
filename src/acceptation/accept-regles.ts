@@ -5,6 +5,7 @@ import { join, posix } from 'node:path';
 import { parse } from 'yaml';
 import { citedRefs } from '../plan/link.js';
 import type { Ref } from '../plan/plan.js';
+import { estNegative } from '../spec.js';
 import { listAcceptations, parseAcceptation, type Acceptation } from './accept.js';
 
 // Les règles dont un lot doit les tests sur une fiche partagée par plusieurs lots (fiche accept-regles-du-lot, issue #25).
@@ -110,4 +111,39 @@ export function reglesDuLotPourBrief(o: { repo: string; lot: string; fiche: stri
   const a = o.acceptation ? lue(o.repo, o.acceptation) : null;
   if (Array.isArray(a?.regles) && a.regles.length > 0 && a.regles.every((i) => typeof i === 'string' && i)) return new Set(a.regles as string[]);
   return partagee(j, o.partage.dir) ? reglesDuLot(j, o.partage.refsOf) : null;
+}
+
+/**
+ * D-27 : un jeu de tests d'acceptation porte au moins un critère négatif — le test d'une règle `negatif: true` de la fiche
+ * (ce qui ne doit PAS arriver) parmi les règles que le lot doit ; sinon `cadence spec green` refuse de le passer au vert.
+ * La raison pour laquelle l'acceptation `json` (chemin relatif au dépôt) n'a pas de critère négatif, ou null quand elle en a un.
+ * Les règles du lot sont celles de `reglesDuLotPourBrief` (clé « regles », sinon ses commits sur une fiche partagée, sinon toute la fiche) ;
+ * il en faut une `negatif: true` dont un test prévu (« Rn — … ») figure, tel quel, dans l'un des fichiers listés.
+ * `montee` : la fiche n'a aucune règle `negatif: true` — une fiche d'avant la règle, que le lead signale sans refuser (chemin de montée).
+ */
+export function sansCritereNegatif(repo: string, json: string, a: Acceptation, partage: Partage): { message: string; montee: boolean } | null {
+  let doc: unknown;
+  try {
+    doc = parse(readFileSync(join(repo, a.fiche), 'utf8'));
+  } catch {
+    return { message: `${json} : fiche ${a.fiche} illisible, son critère négatif ne peut pas être vérifié`, montee: false };
+  }
+  const brutes: unknown = (doc as { regles?: unknown } | null)?.regles;
+  const regles = (Array.isArray(brutes) ? brutes : []).filter((r): r is Record<string, unknown> => typeof r === 'object' && r !== null && !Array.isArray(r));
+  if (!regles.some(estNegative)) return { message: `${json} : la fiche ${a.fiche} n'a aucune règle « negatif: true » (fiche d'avant le critère négatif)`, montee: true };
+  const siennes = reglesDuLotPourBrief({ repo, lot: a.lot, fiche: a.fiche, acceptation: json, partage });
+  const dues = siennes ? regles.filter((r) => siennes.has(String(r.id))) : regles;
+  const negatives = dues.filter(estNegative);
+  const portee = siennes ? `règles du lot : ${[...siennes].join(', ')}` : 'toute la fiche';
+  if (!negatives.length) return { message: `${json} : aucun critère négatif parmi les règles que le lot doit (${portee}) — une règle « negatif: true » de ${a.fiche} dit ce qui ne doit PAS arriver, et son test va dans l'acceptation`, montee: false };
+  const noms = negatives.flatMap((r) => (Array.isArray(r.tests) ? r.tests : [])).filter((t): t is string => typeof t === 'string' && t !== '');
+  const textes = a.fichiers.map((f) => {
+    try {
+      return readFileSync(join(repo, f), 'utf8');
+    } catch {
+      return '';
+    }
+  });
+  if (noms.some((n) => textes.some((t) => t.includes(n)))) return null;
+  return { message: `${json} : aucun test d'un critère négatif dans les fichiers listés (attendu l'un de : ${noms.map((n) => `« ${n} »`).join(', ')})`, montee: false };
 }

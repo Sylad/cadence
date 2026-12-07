@@ -63,6 +63,7 @@ regles:
   - id: R2
     cas: [C1]
     enonce: "--goal avec --add ne vaut que pour un seul lot ajouté : plusieurs --add, ou --goal sans --add, sont refusés (code 2, rien écrit) avec le message d'exemple."
+    negatif: true
     statut: sourcee
     source: "même règle qu'au lancement : src/orchestrate/command.ts:131 (L258, « UN lot lancé »)"
     tests: ["R2 — deux --add et un --goal : refus, adds.log vide", "R2 — --add avec un seul lot et --goal : accepté"]

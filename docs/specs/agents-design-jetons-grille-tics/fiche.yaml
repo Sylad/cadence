@@ -166,6 +166,7 @@ regles:
   - id: R14
     cas: [C1, C2, C3]
     enonce: "Comportement existant, non modifié par le lot : la réinstallation d'un agent modifié à la main sans --force échoue (RafError « modifié(s) localement : --force pour écraser », code de sortie 2) et laisse la copie intacte ; installAgents compare la copie au texte du paquet, pas à la version qui l'a installée : une copie jamais retouchée d'une version antérieure est refusée de même sans --force et reçoit le texte renforcé avec --force (seule une copie déjà identique passe sans option, « unchanged »)."
+    negatif: true
     statut: sourcee
     source: "src/skills.ts:44-66 (RafError sans --force) ; test/skills.test.ts:82-85 (code de sortie 2)"
     tests: ["R14 — agent installé puis modifié à la main : réinstallation sans --force échoue (code 2) et la copie reste intacte", "R14 — agent installé non modifié mais d'une version antérieure : refusé sans --force (la copie reste intacte), reçoit le texte renforcé avec --force"]

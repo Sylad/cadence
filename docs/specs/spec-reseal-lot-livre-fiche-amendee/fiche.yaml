@@ -42,6 +42,7 @@ regles:
   - id: R2
     cas: [C1]
     enonce: "Un commit de la fiche qui ne cite ni le lot, ni le porteur, ni un lot livré (cite un lot en cours autre que le porteur, un lot à faire, un lot inconnu, ou aucun lot) reste refusé : rien n'est écrit, acceptation.json et le test restent intacts."
+    negatif: true
     statut: sourcee
     source: "src/orchestrate/accept.ts:173-174 (garde conservée, une fiche modifiée passe par un lot et sa revue) ; test/orchestrate-reseal.test.ts:419 (R2 L217 : commit citant un autre lot refusé, fichiers intacts)"
     tests: ["R2 — lot livré : commit de la fiche citant un autre lot en cours : refus, fichiers intacts", "R2 — lot livré : commit de la fiche sans citation de lot : refus", "R2 — lot livré : commit citant un lot absent du plan : refus"]

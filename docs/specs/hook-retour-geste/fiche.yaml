@@ -215,6 +215,7 @@ regles:
   - id: R15
     cas: [C1, C2]
     enonce: "Quand l'entrée du hook porte un agent_id (la commande vient d'un sous-agent), le hook ne dit rien : le geste et le rappel sont pour le lead."
+    negatif: true
     statut: hypothese
     si_faux: "Si Claude Code ne donne pas agent_id, un sous-agent reçoit aussi le geste (sans mal : un geste de trop dans son contexte) ; si le champ a un autre nom, seule la lecture change."
     tests:

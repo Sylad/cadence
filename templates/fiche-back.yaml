@@ -50,6 +50,7 @@ regles:                        # R1, R2… dans l'ordre, sans trou
   - id: R2
     cas: [C1]
     enonce: Une réponse fraîche ne porte pas le champ ageSecondes.
+    negatif: true              # critère négatif : ce qui ne doit PAS arriver (au moins une règle par fiche, L759)
     statut: hypothese
     si_faux: Si le champ doit toujours être présent, seul son contenu change (aucune donnée en jeu).
     tests: ["R2 — réponse fraîche : ageSecondes absent"]

@@ -184,6 +184,7 @@ regles:
   - id: R10
     cas: [C4]
     enonce: "Deux éléments ne portent jamais le même id."
+    negatif: true
     statut: sourcee
     source: "design §2 : « id stable » (une référence doit désigner un seul élément)"
     tests: ["R10 — deux éléments de même id : écart citant les deux positions"]

@@ -85,6 +85,7 @@ regles:
   - id: R4
     cas: [C2]
     enonce: "Le durcissement se limite au gabarit implement.md : le marqueur [L543] n'est dans aucun autre gabarit de brief (fix, spec, spec-back, review, probe) ni dans src/testgate.ts."
+    negatif: true
     statut: sourcee
     source: "L447 R8 et test/bug-code-mecanisme-l447.test.ts:83 (un marqueur dans un seul gabarit) ; titre du lot : « durcir le brief d'implémentation »"
     tests: ["R4 — [L543] est absent de tous les gabarits de templates/orchestrate sauf implement.md", "R4 — [L543] est absent de src/testgate.ts"]

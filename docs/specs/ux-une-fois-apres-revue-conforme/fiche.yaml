@@ -152,6 +152,7 @@ regles:
   - id: R11
     cas: [C1]
     enonce: "Le budget du lot (lotOver) borne l'écriture, jamais la revue : l'UX finale est jouée même si le budget du lot est dépassé. Le budget de la vague épuisé reste inchangé : halted() (cycle.ts:572-573) suspend toute session, ux comprise, et le lot est rendu au lead. REVIEW_RESERVE n'est pas modifiée : elle paie fix + review-small, pas la session ux finale, qui n'est plus répétée après chaque correction (motif du lot) ; la session ux unique est donc payée par le budget courant, non par la réserve."
+    negatif: true
     statut: sourcee
     source: "src/orchestrate/cycle.ts:536-548 (REVIEW_RESERVE), :561 (« le budget du lot borne l'écriture, jamais la revue ») et :572-573 (halted)"
     tests:

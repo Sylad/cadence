@@ -107,6 +107,7 @@ regles:
   - id: R7
     cas: [C2]
     enonce: "cadence perf reste en lecture seule et ne bloque pas : cache des sous-causes absent → « sous-causes n/d · à classer : cadence corrections --classify » ; illisible → avertissement « perf : <fichier> illisible, sous-causes n/d » sur stderr et ligne omise ; code de sortie 0 dans les deux cas."
+    negatif: true
     statut: hypothese
     si_faux: "Si perf doit refuser comme avec corrections.json illisible (src/cli.ts, readPerf), seul le code de sortie passe à 1 sur ce cas ; aucune donnée en jeu."
     tests: ["R7 — cache absent : la ligne n/d et le code 0", "R7 — cache illisible : avertissement, ligne omise, reste du tableau identique, code 0", "R7 — perf n'écrit aucun fichier"]

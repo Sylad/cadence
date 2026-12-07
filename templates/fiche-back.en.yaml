@@ -51,6 +51,7 @@ regles:                        # R1, R2… in order, without gaps
   - id: R2
     cas: [C1]
     enonce: A fresh answer does not carry the ageSeconds field.
+    negatif: true              # negative criterion: what must NOT happen (at least one rule per sheet, L759)
     statut: hypothese
     si_faux: If the field must always be present, only its content changes (no data at stake).
     tests: ["R2 — fresh answer: ageSeconds absent"]

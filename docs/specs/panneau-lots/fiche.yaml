@@ -136,6 +136,7 @@ regles:
     enonce: "Le panneau est en lecture seule : il porte la mention « lecture seule » et aucun bouton ni commande qui écrive sur un plan."
     message: "lecture seule"
     champs: [indicateur-lecture-seule, indicateur-rafraichi]
+    negatif: true
     statut: sourcee
     source: "demande du lot : « lecture seule » (le réordonnancement est L402)"
     tests: ["R8 — le rendu ne contient aucun bouton ni lien d'action", "R8 — l'heure de dernière lecture est affichée"]

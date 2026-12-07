@@ -91,6 +91,7 @@ regles:
   - id: R2
     cas: [C1]
     enonce: "Une valeur de orchestrate.maquetteReviews qui n'est pas un entier supérieur ou égal à 1 (0, négatif, décimal, texte, booléen) est refusée avec l'erreur de configuration habituelle ; la clé est ajoutée aux clés connues d'orchestrate."
+    negatif: true
     statut: hypothese
     si_faux: "Si 0 devait servir à sauter la revue, orchestrate.maquette: false le fait déjà ; seule la validation de la valeur change (aucune donnée)."
     tests:

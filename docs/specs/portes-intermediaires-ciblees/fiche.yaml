@@ -129,6 +129,7 @@ regles:
   - id: R11
     cas: [C1, C2]
     enonce: "Le verdict enregistré dans checks et repris par cadence verify --gate ne vaut que pour une suite complète : une porte ciblée verte n'est jamais reprise comme verdict de la suite. Mécanisme : le CheckRun d'une porte ciblée porte une command différente de orchestrate.test (la commande liée dérivée) ET un champ portee 'ciblee' (absent = complete) ; src/gate-record.ts:90 ne reprend qu'un run dont command égale celle de la porte et dont portee n'est pas 'ciblee'."
+    negatif: true
     statut: sourcee
     source: "règle codée L397 (src/orchestrate/state.ts, champ checks.tree) : verify --gate reprend les résultats pour un arbre identique ; src/gate-record.ts:90 (r.label==='tests' && r.command === s.cmd && r.code===0), revue de la fiche du 04-11"
     tests: ["R11 — porte ciblée verte : verify --gate rejoue la suite", "R11 — CheckRun ciblé : command différente de orchestrate.test et portee 'ciblee'"]

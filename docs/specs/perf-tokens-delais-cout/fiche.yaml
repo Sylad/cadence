@@ -168,6 +168,7 @@ regles:
   - id: R15
     cas: [C1, C2, C3, C4]
     enonce: "La commande reste sans modèle et en lecture seule : elle n'écrit ni journal, ni plan, ni cache, ni cadence.yaml, ni deliveries.log, n'appelle aucun service, sort avec 0 même quand un ⚠ est imprimé, et avec 1 sur une erreur de saisie ou de lecture (RafError), message précédé de « raf: » comme les autres erreurs de la commande."
+    negatif: true
     statut: sourcee
     source: "src/cli.ts:894-916 (perf : RafError → io.err('raf: …'), code 1, sinon 0) ; docs/specs/perf-tableau-de-bord/fiche.yaml R18"
     tests: ["R15 — l'arbre du dossier est inchangé après la commande", "R15 — un ⚠ imprimé et le code de sortie vaut 0", "R15 — aucun appel à fetch", "R15 — .git/cadence/ n'est pas créé dans un projet qui n'en avait pas", "R15 — une grille mal formée : « raf: … » sur la sortie d'erreur, code 1"]

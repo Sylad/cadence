@@ -101,6 +101,7 @@ regles:
   - id: R7
     cas: [C1]
     enonce: "Le programme ne défait jamais le commit fautif : il n'y a ni reset, ni revert, ni déplacement de la branche principale d'un autre dépôt."
+    negatif: true
     statut: sourcee
     source: réponse du lead, 2026-10-30, vague 2026-10-30-1755-cad
     tests: ["R7 — le test crée un commit sur main du tiers, laisse le programme constater, puis vérifie que le sha de main est celui du commit fautif et que git reflog n'a aucune entrée reset ou checkout ajoutée par le programme"]

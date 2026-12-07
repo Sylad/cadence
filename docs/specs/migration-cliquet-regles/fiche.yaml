@@ -136,6 +136,7 @@ regles:
   - id: R9
     cas: [C1]
     enonce: "--migrer ne fait jamais remonter la base du lot : les clés des fichiers existants et les totaux sont jugés contre la base du lot, que la porte vient d'accepter, de sorte qu'un gain figé par --ecrire n'est pas repris par un --migrer suivant ; seul le crédit des fichiers neufs (R5) se calcule contre le départ."
+    negatif: true
     statut: hypothese
     si_faux: "Si --migrer jugeait aussi les clés et les totaux contre la base du départ, un gain figé pourrait servir à payer un défaut neuf après coup ; seule la base de comparaison change."
     tests: ["R9 — gain figé par --ecrire puis fichier neuf sans lien du même montant : --migrer refuse", "R9 — départ à 700, base du lot à 100 après un gain figé de 600, fichier neuf de mesure 50 lié à une source qui n'a rien perdu : refusé, le total (150) dépasse la base du lot (100) et la source n'a pas de perte", "R9 — la base écrite par --migrer n'a aucune clé au-dessus de la base du lot avant l'appel"]

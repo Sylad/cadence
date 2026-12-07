@@ -27,6 +27,7 @@ regles:                        # R1, R2… in order, without gaps
     message: "No item yet."    # exact text on screen (in the product's language), or ~ (null) if there is none
     champs: [empty-message]    # the fields the rule makes appear
     masque: [item-list]        # (empty only) the fields the rule hides; ids of the sheet
+    negatif: true              # negative criterion: what must NOT happen (at least one rule per sheet, L759)
     statut: sourcee            # sourcee: says where it comes from (source); hypothese: says what would change (si_faux)
     source: "request of the lot: \"an empty state that says what to do\""
     tests: ["R1 — empty state: the message is shown, no list"]   # every test named "Rn — …"

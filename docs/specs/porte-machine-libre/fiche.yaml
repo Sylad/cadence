@@ -96,6 +96,7 @@ regles:
   - id: R1
     cas: [C1]
     enonce: "Avec gate.overflow, une porte joue d'abord en local quand aucune porte locale ne tient la machine ; elle n'ouvre alors ni ssh ni worktree sur l'hôte et ne garde aucune décision d'hôte."
+    negatif: true
     statut: sourcee
     source: "décision de Sylvain : nouvelle clé orchestrate.gate.overflow, « la porte joue en local tant qu'elle est seule » ; mesures du 05-11 : Big-Blue ~4 min seule, mini-blue 7 min 24"
     tests: ["R1 — overflow, local libre : la porte joue en local et aucun appel ssh n'est fait", "R1 — overflow, local libre : une seule ligne de lieu est écrite", "R1 — porte locale libre puis ligne de base du même lot avec local occupé : le préflight a lieu alors, une fois"]

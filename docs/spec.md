@@ -23,6 +23,7 @@ The invariants:
 - `champs[]`: a unique kebab-case `id` (it is also the mockup's `data-testid`), `libelle`, `type`, `source`, and a boolean `obligatoire`;
 - `regles[]` are numbered `R1`, `R2`… in order with no gap; each has an `etat` that is one of `etats`, an `enonce`, a `message` (the exact text on screen, or `null`),
   a `statut` — `sourcee` with the `source` it comes from, or `hypothese` with the `si_faux` that says what would change — and at least one planned test, named `Rn — …`;
+- **at least one negative criterion** (D-27, L759): a rule marked `negatif: true` states what must **not** happen (« the list is never shown empty », « nothing is written », « never an incident ») and its test checks that it does not. A new sheet without one gets `✗ regles : aucun critère négatif …`; a sheet already committed without one gets a `⚠` warning instead (the upgrade path); `negatif` is `true` or `false` (anything else is reported). This holds for every kind of sheet (screen, back-end, mixed); the four templates and the examples carry one. See [Negative criteria](#negative-criteria-l759) below;
 - `masque` (optional, only on a rule of state `vide`, `empty` with `language: en`) lists the fields the rule makes disappear: every id must be a field of the sheet and none may be one the rule shows in `champs`;
 - `actions[]` are numbered `A1`… in order, their `declencheur` is a field id (or `null` for the page load), their `appel` reads `VERB /path`, and the `regles` they carry exist.
 
@@ -58,6 +59,16 @@ error output, nothing on the standard one, and exits 1. The derivation is built 
 `spec qa` only derives the **screen** part: a back-end sheet, which has no `ecran`, is refused (exit 2, « la fiche n'a pas de partie écran »); on a mixed sheet it reads the actions' calls through their `contrat`.
 
 
+
+## Negative criteria (L759)
+
+A sheet and its acceptance tests say what the lot must do *and* what must not happen: a defect that escapes review is often a side effect nobody asked to rule out (an incident raised for a tolerated commit, a baseline silently tightened). So:
+
+- `cadence spec check` refuses (exit 1) a **new** sheet without a rule `negatif: true` — not yet committed, or outside any git repository.
+- **Upgrade path.** A sheet already committed (at `HEAD`) without one is not refused: exit 0, its summary, and a line `⚠ regles : aucun critère négatif … (fiche commitée d'avant le critère négatif …)` that says which rule to mark. Once the committed sheet carries one, removing it is refused again. `cadence spec qa` only reports the missing criterion on its error output; the section it prints does not depend on it.
+- `cadence spec green` refuses to turn green a red acceptance (`acceptation-<lot>.json` at `vert: false`) whose listed files hold no planned test (`Rn — …`) of a negative rule among the rules the lot owes (its `regles` key, else on a shared sheet the rules its commits touch, else the whole sheet): exit 2, « aucun critère négatif parmi les règles que le lot doit » or « aucun test d'un critère négatif dans les fichiers listés », the file stays at `vert: false`. On a sheet with no `negatif: true` rule at all (written before the rule), it warns on the error output and goes on. A lot already at `vert: true` that only lacks its fingerprints (L526) is not judged again.
+
+The sheets of this repository, the examples and the four templates carry one. **Measure:** `node scripts/critere-negatif.mjs`, the share of `spec` lots whose escaped defect a negative criterion would have caught — 2 of 6 before L759 ([measure](mesures/critere-negatif-l759.md)).
 
 ## Spec step (design, first steps delivered)
 

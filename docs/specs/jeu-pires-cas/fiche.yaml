@@ -109,6 +109,7 @@ regles:
   - id: R9
     cas: [C1, C2]
     enonce: Le jeu est découvert par la clé déclarative qa.worstData de cadence.yaml, jamais par le CLAUDE.md ; les briefs ne parlent du jeu que si la clé est déclarée, et citent sa valeur telle quelle (les agents statiques ne la nomment pas, R4).
+    negatif: true
     statut: sourcee
     source: "réponse de Sylvain, 03-11 : « une clé déclarative dans cadence.yaml, par exemple qa.worstData ; les briefs n'envoient une session chercher le jeu que dans les projets qui la déclarent ; pas de découverte par le CLAUDE.md »"
     tests: ["R9 — avec qa.worstData déclarée, les briefs spec, maquette, ux et qa citent sa valeur", "R9 — sans qa.worstData, aucun brief ne mentionne le jeu pires cas ni le CLAUDE.md pour le trouver"]

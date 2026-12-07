@@ -20,6 +20,7 @@ regles:
     message: ~
     champs: [lot-id-bande, lot-etat-bande]
     masque: [compteur-livres, compteur-clos]
+    negatif: true
     statut: sourcee
     source: "docs/specs/panneau-lots-livres/fiche.yaml R5 (« Une ligne sans lot n'existe pas ») ; register.tsx:576-670 (lignes actuelles)"
     tests: ["R1 — aucun lot de la vague dans closed : chaque lot a sa ligne, pas de compteur"]

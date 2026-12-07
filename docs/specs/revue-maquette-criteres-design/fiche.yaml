@@ -112,6 +112,7 @@ regles:
   - id: R8
     cas: [C1, C2]
     enonce: "Aucune dépendance au plugin : ni agents/*.md ni templates/orchestrate/*.md ne nomment le plugin, ses skills (design-critique, ux-copy, accessibility-review) ni son dépôt, n'invoquent une skill ou un outil de plus, et la ligne tools de ux-reviewer et de spec-writer est inchangée."
+    negatif: true
     statut: sourcee
     source: "demande du lot : « aucune dépendance au plugin : cadence reste générique, compte pro »"
     tests: ["R8 — aucun fichier de agents/ ni de templates/orchestrate/ ne contient « knowledge-work-plugins », « design-critique », « ux-copy », « accessibility-review » ni « Anthropic »", "R8 — le front matter tools de ux-reviewer et de spec-writer est identique à celui d'avant"]

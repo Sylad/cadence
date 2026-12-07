@@ -98,6 +98,7 @@ regles:
   - id: R4
     cas: [C1]
     enonce: "Le bloc est du texte fixe de implement.md : aucun marqueur {{…}} ni variable de BriefVars ajoutés, le rendu ne laisse aucune accolade, et les briefs fix, fix-minors, spec, spec-back, accept, accept-back et review* ne portent pas la grille."
+    negatif: true
     statut: hypothese
     si_faux: "Si le brief fix devait porter la grille, fix.md changerait avec ses tests de rendu ; un marqueur de plus exigerait une variable dans briefs.ts (BriefVars) et les tests de rendu."
     tests: ["R4 — implement se rend sans accolade restante avec les variables existantes", "R4 — fix, fix-minors, spec, accept et review-small n'ont pas le bloc de la grille"]

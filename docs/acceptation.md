@@ -76,7 +76,10 @@ interchangeable. By hand: `CADENCE_ACCEPTATION=<path of the file> CADENCE_ACCEPT
 
 ## Green, sealed, closed
 
-- **`cadence spec green <lot>` (L366, L526).** Runs `porte.accept` on the lot's files. Green: seals each listed test
+- **`cadence spec green <lot>` (L366, L526).** A red acceptance must first hold the test of at least one negative rule
+  of its sheet (`negatif: true`, what must not happen, L759, [spec](spec.md#negative-criteria-l759)); otherwise the
+  command refuses (exit 2) before running anything — only a warning when the sheet predates the rule (no `negatif: true`
+  at all). Runs `porte.accept` on the lot's files. Green: seals each listed test
   (its git fingerprint goes to `empreintes`; one changed since an earlier seal is resealed and logged in `resceaux`),
   sets `vert: true` and commits the file alone, citing the lot. Red: nothing changes, exit 1. A lot already green and
   sealed prints « déjà vert ». The files then join the ordinary run and the CI.

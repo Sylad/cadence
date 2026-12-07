@@ -95,6 +95,7 @@ regles:
   - id: R1
     cas: [C1]
     enonce: "À partir de la revue 2 d'une maquette, un constat de gravité majeur marqué strictement inchange: true ne compte pas pour la non-conformité : il est retiré des totaux (bloquants, majeurs) de la revue, de sa conformité et de la liste des constats renvoyés à la spec ou rendus au lead. Un bloquant marqué compte comme avant ; un majeur non marqué, ou dont la marque n'est pas le booléen vrai, compte comme avant ; en revue 1 la marque est sans effet ; les totaux annoncés par l'agent ne servent pas à les remettre dans le compte."
+    negatif: true
     statut: sourcee
     source: "demande du lot L562 : « dès la revue 2, un majeur sur un point inchangé et absent de la revue précédente ne compte plus pour la non-conformité » ; marque inchange déjà lue en src/orchestrate/cycle/spec-steps.ts:266-269 et schemas.ts:50, lue comme faux hors booléen (docs/specs/revue-maquette-exhaustive R8)"
     tests:

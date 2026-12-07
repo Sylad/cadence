@@ -29,12 +29,34 @@ function appelDe(action: Obj, contrats: unknown): string {
   return c && texte(c.appel) ? c.appel : '';
 }
 
+/** Une règle qui est un critère négatif : elle dit ce qui ne doit PAS arriver (D-27). */
+export const estNegative = (r: unknown): boolean => isObj(r) && r.negatif === true;
+export const SANS_CRITERE_NEGATIF = "regles : aucun critère négatif — au moins une règle porte « negatif: true » et dit ce qui ne doit PAS arriver (son test le vérifie)";
+
+/**
+ * Le critère négatif qui manque à une fiche (D-27) : `SANS_CRITERE_NEGATIF` quand elle a des règles et qu'aucune ne porte `negatif: true`,
+ * null sinon (règles absentes ou vides : c'est un écart de `checkFiche`). Hors de `checkFiche` : `cadence spec check` le refuse sur une
+ * fiche neuve et ne fait que le signaler sur une fiche déjà commitée sans critère négatif (`ficheAvantCritereNegatif`), le chemin de montée.
+ */
+export function critereNegatifManquant(doc: unknown): string | null {
+  const regles = isObj(doc) && Array.isArray(doc.regles) ? doc.regles : [];
+  return regles.length > 0 && !regles.some(estNegative) ? SANS_CRITERE_NEGATIF : null;
+}
+
+/** Les écarts de la liste des règles prise en bloc : non vide, et `negatif` vaut true ou false quand il est là. */
+function reglesEnBloc(regles: unknown[]): string[] {
+  if (regles.length === 0) return ['regles : liste non vide attendue'];
+  const mauvais = (r: unknown) => isObj(r) && r.negatif !== undefined && r.negatif !== null && typeof r.negatif !== 'boolean';
+  return regles.flatMap((r, i) => (mauvais(r) ? [`${isObj(r) && texte(r.id) ? r.id : `règle n° ${i + 1}`} : negatif doit valoir true ou false`] : []));
+}
+
 /**
  * Les écarts d'une fiche aux invariants de la spec de l'étape spec (une phrase par écart ; vide = valide). Une fiche a une partie
  * écran (`ecran`, `etats`, `champs`, `actions`), une partie back (`sujet`, `cas`, `contrats`, `donnees`), ou les deux (lot mixte) ;
  * `regles` est commun. Écran : ids de champs uniques, états connus, citations d'ids existants (actions, règles, masque).
  * Back : cas C1… et contrats A1… sans trou, règles rattachées à un cas, alternatives qui citent des règles, erreurs de contrat,
- * décision du lead sur une donnée existante modifiée. Les deux : règles R1… sans trou, statut et justification, tests « Rn — … ».
+ * décision du lead sur une donnée existante modifiée. Les deux : règles R1… sans trou, statut et justification, tests « Rn — … »,
+ * `negatif` booléen (critère négatif : ce qui ne doit PAS arriver ; sa présence est `critereNegatifManquant`).
  * `lang` (clé `language:` de cadence.yaml) : les noms des états requis (`empty`, `loading`, `error` en anglais) ; absent, les noms français.
  */
 export function checkFiche(doc: unknown, lang?: Language): string[] {
@@ -141,7 +163,7 @@ export function checkFiche(doc: unknown, lang?: Language): string[] {
     }
   }
 
-  if (regles.length === 0) p.push('regles : liste non vide attendue');
+  p.push(...reglesEnBloc(regles));
   for (const [i, r] of regles.entries()) {
     const attendu = `R${i + 1}`;
     if (!isObj(r)) {

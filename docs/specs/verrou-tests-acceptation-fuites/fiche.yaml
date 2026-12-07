@@ -140,6 +140,7 @@ regles:
   - id: R9
     cas: [C2]
     enonce: "La vérification des empreintes des tests scellés des lots livrés a lieu à la fin de chaque session implement ou fix du lot (jamais reportée à la revue), et son message nomme le premier commit fautif (R3), pour que le lead voie la fuite à son origine."
+    negatif: true
     statut: hypothese
     si_faux: "Si le lead exige l'arrêt au premier commit, pendant la session, il faut un hook git post-commit installé dans le dépôt du projet (écriture dans .git/hooks de chaque dépôt, changement de comportement hors de la fiche) : ce serait une question de périmètre, pas un texte ; ici le contrôle reste celui de la fin de session déjà codé (cycle.ts:1539-1543), qui rend le lot sans attendre la revue. Comportement déjà codé : les tests de R9 sont de non-régression, verts dès le rouge (R3 est leur seule part nouvelle)."
     tests: ["R9 — session implement qui modifie un test scellé d'un lot livré puis rend son rapport : lot rendu à la fin de cette session, avant toute revue", "R9 — session fix : même contrôle, message avec le premier commit fautif"]

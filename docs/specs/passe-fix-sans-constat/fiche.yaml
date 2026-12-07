@@ -90,6 +90,7 @@ regles:
   - id: R1
     cas: [C1]
     enonce: "Une revue non conforme (code ou UX) qui ne laisse aucun constat bloquant ou majeur actionnable n'ouvre pas de passe de correction : ni l.pass incrémenté, ni next = fix, ni session fix."
+    negatif: true
     statut: sourcee
     source: "demande du lot : « la vague n'ouvre pas de passe fix quand la revue ne laisse aucun constat bloquant ou majeur actionnable » ; cause observée cycle.ts:2560 (blockingConstats peut rendre []) et :1328-1330 (conforme faux sur les totaux annoncés)"
     tests: ["R1 — revue annonçant 1 bloquant sans aucun constat listé : aucune session fix, next inchangé, lot rendu", "R1 — revue UX non conforme sans constat actionnable : aucune session fix"]

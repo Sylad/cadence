@@ -226,6 +226,7 @@ regles:
   - id: R19
     cas: [C3]
     enonce: "La sélection par bloc ne lit que la plage de la livraison (précédente..sha) : un lot done avant la livraison précédente, même s'il touche le bloc, n'est jamais marqué ; aucun lot de l'historique n'est marqué « livré » avec une date ou un sha de la livraison courante."
+    negatif: true
     statut: sourcee
     source: "majeur (4) de la revue de la vague 1605 (note du lot : la fiche doit borner la sélection sans réécrire l'historique) ; src/deliver/deliver-lots.ts:16-23"
     tests: ["R19 — lot done ancien touchant le bloc, absent de la plage : non marqué", "R19 — plan de 29 lots done sans delivered, première utilisation de --block : seuls les lots cités par la plage sont marqués"]

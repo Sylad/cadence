@@ -138,6 +138,7 @@ regles:
   - id: R12
     cas: [C3]
     enonce: "Les erreurs de lecture d'une autre acceptation ne produisent jamais d'écart pour le lot courant : fichier JSON illisible ou invalide, fichier de tests absent, fichier supprimé du HEAD ; l'autre acceptation est sautée et ses noms ne sont pas comptés."
+    negatif: true
     statut: hypothese
     si_faux: "Si ces cas doivent bloquer, le lot courant serait renvoyé sur une faute d'un autre lot qu'il ne peut pas corriger ; seule l'absence d'écart changerait."
     tests: ["R12 — acceptation voisine illisible : aucun écart pour le lot courant"]

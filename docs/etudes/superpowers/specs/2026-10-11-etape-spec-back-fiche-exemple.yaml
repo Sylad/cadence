@@ -131,6 +131,7 @@ regles:
   - id: R9
     cas: [C2]
     enonce: Un classement refusé à la lecture (positions qui ne vont pas de 1 à 18) n'est jamais écrit dans le cache ; le secours ne sert qu'un classement complet.
+    negatif: true
     statut: sourcee
     source: "scores365-standings.ts:115-127, table refusée si les positions ne sont pas 1..N ; lot L36"
     tests:

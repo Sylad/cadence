@@ -100,6 +100,7 @@ regles:
   - id: R6
     cas: [C1]
     enonce: "Le relèvement du lot ne contourne ni le budget ni le quota de la vague : si la vague est épuisée, le lot reste suspendu et la vague passe en suspended-budget (code 3). Une vague done (tous lots finis) est reprise quand au moins un lot est visé et reprenable : elle repasse à running ; sans lot visé, elle reste refusée (« la vague … est terminée »)."
+    negatif: true
     statut: hypothese
     si_faux: "Si une vague terminée devait rester non reprenable même ainsi, le lead n'aurait pas d'autre moyen que la main pour B26.4 : seule la condition du refus (command.ts:965) change ; le statut de la vague dans wave.json prend une valeur déjà existante (running), format inchangé."
     tests: ["R6 — vague done, lot visé reprenable : la reprise a lieu et la vague finit done", "R6 — vague done sans option de lot : toujours refusée « est terminée »", "R6 — vague épuisée : lot suspendu, code 3"]

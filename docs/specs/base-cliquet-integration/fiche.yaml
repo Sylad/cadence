@@ -74,6 +74,7 @@ regles:
   - id: R5
     cas: [C1, C2]
     enonce: "La résolution ne contourne pas le cliquet : les contrôles du sommet intégré rejouent le cliquet, et une base trop basse refuse l'intégration avec les tests rouges, la branche de main inchangée."
+    negatif: true
     statut: sourcee
     source: "src/orchestrate/cycle.ts:2797-2800 (integratedChecks puis « tests rouges au sommet intégré ») ; cadence.yaml:18 (le cliquet fait partie de la porte)"
     tests: ["R5 — base recalculée trop basse pour la mesure : intégration refusée, main inchangé"]

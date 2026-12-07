@@ -162,6 +162,7 @@ regles:
   - id: R16
     cas: [C1, C2]
     enonce: "Un cache n'est jamais rempli par copie des dépendances locales sous une empreinte qu'elles ne méritent pas : la copie n'a lieu que si l'empreinte des lockfiles de l'arbre local qui les porte est égale à celle du sha ET si la plateforme locale (système et architecture) est égale à celle de l'hôte (relevée par la sonde) ; sinon pas de copie, repli selon R15. Un cache rempli par gate.install porte la plateforme de l'hôte dans sa clé de dossier."
+    negatif: true
     statut: hypothese
     si_faux: "Si la comparaison est trop stricte, la porte se replie plus souvent en local (plus lent, même verdict) ; si elle était omise, un cache faux serait réutilisé pour tous les shas de même lockfile (verdicts faux) : c'est pourquoi elle est prudente."
     tests: ["R16 — lockfile local différent de celui du sha : aucune copie, repli local dit", "R16 — plateforme locale différente de l'hôte : aucune copie, repli local dit", "R16 — empreinte et plateforme égales : copie faite et cache utilisé au second appel"]

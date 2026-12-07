@@ -184,6 +184,7 @@ regles:
   - id: R13
     cas: [C2, C3]
     enonce: "Un lot tiré de la file reste en file à l'état tiré avec l'id de la vague qui l'a reçu : show l'affiche « tiré par la vague <id> », drop le refuse (« déjà tiré ») et le tirage ne le reprend pas ; il n'est jamais retiré par le tirage."
+    negatif: true
     statut: sourcee
     source: "demande du lot : « R13 aligné sur l'état tiré » ; D1 (états en attente, réservé, tiré)"
     tests: ["R13 — lot tiré : état tiré avec l'id de la vague, non retiré de la file", "R13 — lot tiré : show affiche « tiré par la vague <id> »", "R13 — lot tiré : jamais tiré une seconde fois"]

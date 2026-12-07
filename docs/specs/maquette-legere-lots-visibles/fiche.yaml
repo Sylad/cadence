@@ -130,6 +130,7 @@ regles:
   - id: R3
     cas: [C2]
     enonce: "Un lot qui ne change aucun écran rend un sousSeuil d'une ligne, n'écrit rien et passe à implement ; la raison reste un avertissement du lot."
+    negatif: true
     statut: sourcee
     source: "docs/orchestrate.md, « Under the threshold » de l'étape spec d'un lot à screen ; agents/spec-writer.md (« Under the threshold, say so »)"
     tests: ["R3 — lot component sans changement d'écran : sousSeuil, aucune fiche, étape suivante implement"]

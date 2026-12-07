@@ -25,6 +25,7 @@ regles:                        # R1, R2… dans l'ordre, sans trou
     message: "Aucun élément pour le moment."   # texte exact à l'écran, ou ~ (null) s'il n'y en a pas
     champs: [message-vide]     # les champs que la règle fait apparaître
     masque: [liste-elements]   # (vide seulement) les champs que la règle fait disparaître ; ids de la fiche
+    negatif: true              # critère négatif : ce qui ne doit PAS arriver (au moins une règle par fiche, L759)
     statut: sourcee            # sourcee : dit d'où elle vient (source) ; hypothese : dit ce qui changerait (si_faux)
     source: "demande du lot : « un état vide qui dit quoi faire »"
     tests: ["R1 — état vide : le message s'affiche, pas de liste"]   # chaque test nommé « Rn — … »

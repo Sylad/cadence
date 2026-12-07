@@ -2,7 +2,7 @@
 import { dirtyPaths } from '../git.js';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { join, posix, relative, resolve } from 'node:path';
+import { dirname, join, posix, relative, resolve } from 'node:path';
 import { readPorteConfig } from '../porte/porte-config.js';
 import { readPlanConfig } from '../plan/plan-config.js';
 import { type Day } from '../dates.js';
@@ -11,18 +11,30 @@ import { gitRoot } from '../git.js';
 import { RUN_SESSION_VAR } from '../proc.js';
 import { Plan, RafError } from '../plan/plan.js';
 import { localHolding } from '../repo/repo-busy.js';
-import { findAcceptation, modeSpecGreen, parseAcceptation, resealAcceptation, resealForGreen, runAcceptation, setVert } from '../acceptation/accept.js';
-import { checkFiche, deriveQa, readFiche, summary } from '../spec.js';
+import { type Acceptation, findAcceptation, modeSpecGreen, parseAcceptation, resealAcceptation, resealForGreen, runAcceptation, setVert } from '../acceptation/accept.js';
+import { checkFiche, critereNegatifManquant, deriveQa, readFiche, summary } from '../spec.js';
+import { parse } from 'yaml';
+import { sansCritereNegatif } from '../acceptation/accept-regles.js';
 import { readLanguage } from '../language.js';
 import { type Ctx, type EarlyCtx, type Io } from './context.js';
 
 const git = (cwd: string, args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
 /**
+ * D-27 : un jeu rouge qui passe au vert porte au moins un critère négatif (le test d'une règle `negatif: true`) ; un lot vert clos avant le
+ * scellement n'est pas rejugé. Sur une fiche d'avant la règle (aucune règle `negatif: true`), un avertissement sur la sortie d'erreur, pas un refus.
+ */
+function exigeCritereNegatif(repo: string, json: string, doc: Acceptation, partage: { dir: string; refsOf: Plan['refs'] }, io: Io): void {
+  const negatif = doc.vert ? null : sansCritereNegatif(repo, json, doc, partage);
+  if (negatif?.montee) io.err(`⚠ ${doc.lot} : ${negatif.message} — avertissement : marquer « negatif: true » la règle qui dit ce qui ne doit PAS arriver`);
+  else if (negatif) throw new RafError(`${doc.lot} : ${negatif.message} ; ${json} reste à vert: false`);
+}
+
+/**
  * `cadence spec green <lot>` : un lot mené ou clos à la main (raf done) dont l'acceptation est restée à `vert: false` :
  * raf done des lots suivants le refuse. Lance la commande dédiée (`porte.accept`) comme le cycle ; verte, rescelle les
  * tests mis au point depuis le commit rouge (`resealForGreen`), pose `vert: true` et commite le seul fichier, en citant
- * le lot. Rouge : rien n'est changé, code 1.
+ * le lot. Refuse d'abord un jeu rouge sans critère négatif (`sansCritereNegatif`). Rouge : rien n'est changé, code 1.
  */
 function specGreen(args: string[], ctx: { root: string; loadPlan: () => Plan; configPath: string; today: Day }, io: Io): number {
   if (args.length !== 1) throw new RafError('usage : cadence spec green <lot>');
@@ -46,6 +58,7 @@ function specGreen(args: string[], ctx: { root: string; loadPlan: () => Plan; co
     io.out(`${lotId} : ${json} est déjà vert, rien à faire`);
     return 0;
   }
+  exigeCritereNegatif(repo, json, doc, { dir: config.spec.dir, refsOf: plan.refs }, io);
   const dirty = git(repo, ['status', '--porcelain', '-z', '--', ...doc.fichiers]).split('\0').filter(Boolean).map((l) => l.slice(3));
   if (dirty.length) throw new RafError(`${lotId} : test(s) listé(s) modifié(s) sans être commités : ${dirty.join(', ')} — les commiter (en citant ${lotId}) avant de poser vert: true`);
   const { runs, orphans } = runAcceptation(repo, json, config.accept);
@@ -187,27 +200,54 @@ function specReseal(
 }
 
 /**
+ * Le chemin de montée du critère négatif (D-27) : vrai quand la fiche est déjà commitée (HEAD de son dépôt) SANS critère négatif — une fiche
+ * d'avant la règle, qui reçoit un avertissement au lieu d'un refus. Une fiche neuve (absente de HEAD, ou hors dépôt git), ou dont la version
+ * commitée a déjà son critère négatif, est refusée sans lui : la règle ne se perd pas une fois posée.
+ */
+function ficheAvantCritereNegatif(path: string): boolean {
+  try {
+    const dir = dirname(path);
+    const rel = git(dir, ['ls-files', '--full-name', '--', path]).trim();
+    if (!rel) return false;
+    const top = git(dir, ['rev-parse', '--show-toplevel']).trim();
+    return critereNegatifManquant(parse(git(top, ['show', `HEAD:${rel}`]))) !== null;
+  } catch {
+    return false;
+  }
+}
+
+const MONTEE = "fiche commitée d'avant le critère négatif : avertissement, pas encore un refus — marquer « negatif: true » la règle qui dit ce qui ne doit PAS arriver";
+
+/**
  * `cadence spec check|qa <fiche>` : code 0 valide, 1 écarts, 2 usage ou fichier illisible. `qa` imprime la section expectations.md de l'écran.
+ * Le critère négatif manquant (`critereNegatifManquant`) est un écart sur une fiche neuve, un avertissement « ⚠ » sur une fiche d'avant la règle
+ * (`ficheAvantCritereNegatif`) ; `qa` ne fait que le signaler sur la sortie d'erreur (la section ne dépend pas de lui).
  * `configPath` : le cadence.yaml du dépôt, dont la clé `language:` donne les noms des états requis.
  */
 function spec(rest: string[], io: Io, configPath: string): number {
   const sub = rest[0];
   if ((sub !== 'check' && sub !== 'qa') || rest.length !== 2) throw new RafError('usage : cadence spec check|qa <fiche.yaml>');
   const lang = readLanguage(configPath);
-  const doc = readFiche(resolve(io.cwd, rest[1]!));
+  const path = resolve(io.cwd, rest[1]!);
+  const doc = readFiche(path);
   const problems = checkFiche(doc, lang);
+  const manque = critereNegatifManquant(doc);
   if (sub === 'qa') {
     // les écarts vont sur la sortie d'erreur : la sortie standard est la section, qu'on redirige vers le fichier
     for (const m of problems) io.err(`✗ ${m}`);
     if (problems.length > 0) return 1;
+    if (manque) io.err(`⚠ ${manque}`);
     io.out(deriveQa(doc, lang).trimEnd());
     return 0;
   }
+  const avant = manque !== null && ficheAvantCritereNegatif(path);
+  if (manque && !avant) problems.push(manque);
   for (const m of problems) io.out(`✗ ${m}`);
   if (problems.length > 0) {
     io.out(`${problems.length} écart(s)`);
     return 1;
   }
+  if (avant) io.out(`⚠ ${manque} (${MONTEE})`);
   io.out(summary(doc as Record<string, unknown>));
   return 0;
 }

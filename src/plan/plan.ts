@@ -14,7 +14,7 @@ import { ForeignPlan } from './plan-foreign.js';
 import { NativeReader, type NativeHost } from './plan-native.js';
 import { currentState, defaultState, rebase, transitionProblem, type StateModel } from './plan-states.js';
 import { checkedExtras } from './plan-extras.js';
-import { lotRef, putFlowKey, putPlanned, refuseUnplanned, type PlannedWindow } from './plan-window.js';
+import { lotRef, putFlowKey, putKeyAfter, putPlanned, refuseUnplanned, type PlannedWindow } from './plan-window.js';
 import { indentedSeq, pickId, type Ref } from './plan-ids.js';
 import { ARCHIVE_DIR, PLACE_KEY, archiveLots, archiveYear, newArchiveDoc, readArchive, reopenArchived, selectArchivable, type Kept } from './archive.js';
 
@@ -813,13 +813,7 @@ export class Plan {
     if (ref.includes('/')) throw new RafError(`le titre public se pose sur un lot, pas une sous-tâche : ${ref}`);
     const node = this.lotNode(ref);
     if (text === null) return void node.delete('public');
-    const value = cleanPublic(text);
-    if (node.has('public')) {
-      node.set('public', value);
-      return;
-    }
-    const at = node.items.findIndex((p) => String((p.key as { value?: unknown })?.value ?? p.key) === 'title');
-    node.items.splice(at + 1, 0, this.doc.createPair('public', value));
+    putKeyAfter(this.doc, node, 'public', cleanPublic(text), ['title']);
   }
 
   /** Pose, remplace ou retire (null) le `apres:` d'un lot existant (`putApres`). */
@@ -839,12 +833,7 @@ export class Plan {
     }
     if (!SCREENS.includes(screen)) throw new RafError(`screen inconnu : ${String(screen)} (${SCREENS.join(', ')}, none)`);
     if (this.lot(ref).visible !== true) throw new RafError(`${ref} n'est pas visible : un écran est un changement visible (raf add --visible)`);
-    if (node.has('screen')) {
-      node.set('screen', screen);
-      return;
-    }
-    const keys = node.items.map((p) => String((p.key as { value?: unknown })?.value ?? p.key));
-    node.items.splice(keys.indexOf('visible') + 1, 0, this.doc.createPair('screen', screen));
+    putKeyAfter(this.doc, node, 'screen', screen, ['visible']);
   }
 
   /** Pose (true) ou retire (false) le `visible:` d'un lot existant ; retirer est refusé tant que le lot a un `screen:` (un écran est un changement visible). */
@@ -858,13 +847,7 @@ export class Plan {
       node.delete('visible');
       return;
     }
-    if (node.has('visible')) {
-      node.set('visible', true);
-      return;
-    }
-    const keys = node.items.map((p) => String((p.key as { value?: unknown })?.value ?? p.key));
-    const at = Math.max(...['quickwin', 'estimate', 'status'].map((k) => keys.indexOf(k)));
-    node.items.splice(at + 1, 0, this.doc.createPair('visible', true));
+    putKeyAfter(this.doc, node, 'visible', true, ['quickwin', 'estimate', 'status']);
   }
 
   /**
@@ -884,14 +867,21 @@ export class Plan {
       node.delete('spec');
       return true;
     }
-    if (node.has('spec')) {
-      if (!this.lot(ref).revue) node.set('spec', true);
-      return true;
-    }
-    const keys = node.items.map((p) => String((p.key as { value?: unknown })?.value ?? p.key));
-    const at = Math.max(...['screen', 'visible', 'quickwin', 'estimate'].map((k) => keys.indexOf(k)));
-    node.items.splice(at + 1, 0, this.doc.createPair('spec', true));
+    if (!node.has('spec') || !this.lot(ref).revue) putKeyAfter(this.doc, node, 'spec', true, ['screen', 'visible', 'quickwin', 'estimate']);
     return true;
+  }
+
+  /**
+   * Pose (`config: true`, juste après `title:` et `public:`) ou retire le lot de config d'un lot existant (L827), que scripts/lot-de-config.mjs lit.
+   * Refusé sur une sous-tâche et sur un lot fermé : la porte l'a déjà jugé, la déclaration ne vaut que pour un lot à faire.
+   */
+  setConfig(ref: string, on: boolean): void {
+    this.writable();
+    if (ref.includes('/')) throw new RafError(`config se pose sur un lot, pas une sous-tâche : ${ref}`);
+    const node = this.lotNode(ref), { status } = this.lot(ref);
+    if (status === 'done' || status === 'dropped') throw new RafError(`${ref} est ${status} : un lot fermé ne se déclare plus de config (raf todo ${ref} pour le rouvrir)`);
+    if (on) putKeyAfter(this.doc, node, 'config', true, ['title', 'public']);
+    else node.delete('config');
   }
 
   note(ref: string, text: string, today: Day): void {

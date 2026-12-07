@@ -23,6 +23,7 @@ export function writesPlan(command: string, c: Pick<EarlyCtx, 'rest' | 'values'>
   if (command === 'demande') return isRegistryWrite(c.rest);
   if (command === 'status') return c.rest.length > 0 || !!c.values.back;
   if (command === 'archive') return !c.values['dry-run'];
+  if (command === 'config') return c.rest.length === 1 && c.rest[0] !== 'set'; // raf config <lot> [--off] ; cadence config set écrit d'autres dépôts
   if (command === 'plan') return !c.values.propose || !!c.values.apply;
   // raf spec <id> on|off écrit le plan ; spec check|qa (la fiche), green et reseal (le lead, qui commite) non.
   if (command === 'spec') return c.rest.length === 2 && !['check', 'qa', 'green', 'reseal'].includes(c.rest[0]!) && (c.rest[1] === 'on' || c.rest[1] === 'off');

@@ -51,6 +51,7 @@ export const OPTIONS_RAF = Object.freeze({
     retry: { type: 'string' },
     gate: { type: 'boolean' },
     clear: { type: 'boolean' },
+    off: { type: 'boolean' },
     'from-config': { type: 'boolean' },
     'to-config': { type: 'boolean' },
     verify: { type: 'boolean' },

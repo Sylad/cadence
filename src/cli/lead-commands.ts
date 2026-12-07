@@ -155,8 +155,9 @@ function leadPlafond(rest: string[], io: Io): number {
 }
 
 /** Poser une clé dans le cadence.yaml de chaque projet du dossier : ne lit ni le plan ni le cadence.yaml du dossier courant. */
-export function cmdConfig(c: EarlyCtx): number {
+export function cmdConfig(c: EarlyCtx): number | null {
   const { rest, values, io, today } = c;
+  if (rest[0] !== 'set' && rest.length > 0) return null; // raf config <lot> [--off] (L827) lit le plan
   if (rest[0] !== 'set' || rest.length !== 3) throw new RafError('usage : cadence config set <clé> <valeur> --all [--dry-run] [--depth n]');
   if (!values.all) throw new RafError('config set demande --all : la commande s\'applique aux projets du dossier courant (lancer la commande dans le projet visé pour un seul)');
   if (values.depth !== undefined && !(Number.isInteger(Number(values.depth)) && Number(values.depth) >= 1)) throw new RafError(`--depth invalide : ${values.depth} (un entier ≥ 1)`);

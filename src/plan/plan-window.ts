@@ -82,6 +82,16 @@ export function putFlowKey(doc: Document, node: YAMLMap, key: string, value: unk
   node.items.splice(created >= 0 ? created : after >= 0 ? after + 1 : keys.length, 0, doc.createPair(key, flow));
 }
 
+/**
+ * Pose la clé de lot `key` (valeur simple) : remplacée à sa place si elle y est, sinon insérée juste après la dernière des clés `after` présentes
+ * (en tête sans aucune) — la place de `public:`, `visible:`, `screen:`, `spec:` et `config:`.
+ */
+export function putKeyAfter(doc: Document, node: YAMLMap, key: string, value: unknown, after: string[]): void {
+  if (node.has(key)) return void node.set(key, value);
+  const keys = node.items.map((p) => String((p.key as { value?: unknown })?.value ?? p.key));
+  node.items.splice(Math.max(...after.map((k) => keys.indexOf(k))) + 1, 0, doc.createPair(key, value));
+}
+
 /** La référence d'un lot : une sous-tâche (`L1/t1`) n'a pas de fenêtre propre, `RafError` sinon. */
 export function lotRef(ref: string): string {
   if (ref.includes('/')) throw new RafError(`planned se pose sur un lot, pas sur une sous-tâche : ${ref}`);

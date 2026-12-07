@@ -47,6 +47,7 @@ export declare const OPTIONS_RAF: {
   readonly retry: { readonly type: 'string' };
   readonly gate: { readonly type: 'boolean' };
   readonly clear: { readonly type: 'boolean' };
+  readonly off: { readonly type: 'boolean' };
   readonly 'from-config': { readonly type: 'boolean' };
   readonly 'to-config': { readonly type: 'boolean' };
   readonly verify: { readonly type: 'boolean' };

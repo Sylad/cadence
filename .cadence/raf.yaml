@@ -3665,7 +3665,7 @@ lots:
     finished: 2026-11-16
   - id: L1081
     title: "Moteur de lots dans cadence (D-71 du registre parent) : une pile ordonnée de lots que le lead remplit, et un passage périodique qui les lance sur les machines déclarées libres et froides, récupère les runs finis et signale trous et questions — reprend scripts/moteur-lots.sh du dossier parent (vécu 06-12 : créneaux vides et un seul lot qui tourne, plusieurs fois). Mesure : trous (machine libre, pile non vide, heure ouverte) par jour, cible 0 ; lots lancés par jour."
-    status: todo
+    status: done
     estimate: 2
     created: 2026-12-06
     notes:
@@ -3677,6 +3677,8 @@ lots:
       - { date: 2026-12-06, text: "06-12 19 h : le moteur a lancé avatar-pandora:L83 (« Article à rafraîchir », repos: ../claude-code-codex) dans avatar-pandora ; le run ne peut pas toucher l'article. Un lot dont le travail est dans un autre dépôt (repos:, docs.articles) se lance depuis ce dépôt-là, ou n'est pas tiré." }
       - { date: 2026-12-07, text: "Vécu 07-12 08 h 35 (moteur-lots.sh) : FOUDRE-VIDE1 relancé le 06-12 19 h 23 sur la même machine a fini (integre) mais n'a JAMAIS été récupéré ni signalé FINI : la clé « machine projet lot etat » de moteur-vus.txt existait déjà depuis la passe précédente du même lot. Le moteur de cadence doit identifier un run fini par l'id du run, pas par le lot." }
     review: { date: 2026-12-07, verdict: "conforme (revue Opus passe 2, 07-12, b6e018b7 + a7487f2d) : C1-C4 et run reconnu par son id tenus, une mutation tuée par exigence, 88/88 tests ciblés verts. Mineur noté : verrou du passage non atomique (moteur-etat.ts:145-150, wx puis écriture ; src/porte/lock.ts fait mieux) ; porte refusée comme projet sauté sans test dédié (même chemin que plan illisible, suivant.ts:233).", commit: a7487f2d2a3fa498a846581edcf9c87a38dbe7c5 }
+    started: 2026-12-07
+    finished: 2026-12-07
   - id: L743
     title: "Banc : bras Fable 5.2 (effort medium puis high) contre Opus 5.5, après le banc complet du 21-11 (D-23, veille #61)"
     status: todo

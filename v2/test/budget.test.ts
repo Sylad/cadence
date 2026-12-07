@@ -223,9 +223,11 @@ describe('budget de lignes de v2/src (cause C4 de l\'échec du 07-11, R29)', () 
   // Revue L1080 : bench 2898 (+3), mesure 3802 : la cible d'un cd suivie d'une commande qui s'exécute dans ce dossier reste certaine (ciblesSansLecture, testes), sans ligne tassée.
   // L1082 : sequence 927 (+23), mesure 3825 : le temps total d'une séquence n'est rouge qu'au-delà du bruit mesuré de la même séquence (« dans le bruit »,
   // indicatif) et une sortie attendue incertaine des deux côtés est non mesurable, non comptée (critereSorties, verdict.ts), sans ligne tassée.
-  it('les totaux sont ceux de R29 : noyau 3098, mesure 3825 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987, L992, L995, L983, L1014, revue L1014, L1038, L1067, L1077, revue L1077, L1074, revue L1077 r2, L1080, L1075, revue L1080, L1082)', () => {
+  // Revue L1082 r1 : sequence 946 (+19), bench 2902 (+4), mesure 3848 : le bruit d'une séquence est la médiane de ses étapes à brief identique, une étape à moins
+  // de 60 s d'écart compte 1, un bruit ≥ 2 n'élargit pas le seuil (ecartBruit, bruitSequence) ; mediane du banc exportée et détassée, sans ligne tassée.
+  it('les totaux sont ceux de R29 : noyau 3098, mesure 3848 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987, L992, L995, L983, L1014, revue L1014, L1038, L1067, L1077, revue L1077, L1074, revue L1077 r2, L1080, L1075, revue L1080, L1082, revue L1082)', () => {
     expect(Object.keys(budget).sort()).toEqual(['mesure', 'noyau']);
-    expect([budget.noyau.total, budget.mesure.total]).toEqual([3098, 3825]);
+    expect([budget.noyau.total, budget.mesure.total]).toEqual([3098, 3848]);
   });
   for (const [nom, g] of Object.entries(budget)) {
     it(`groupe ${nom} : la somme des budgets ne dépasse pas ${g.total}`, () =>

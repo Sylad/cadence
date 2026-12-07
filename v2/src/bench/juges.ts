@@ -8,7 +8,9 @@ import { ajouterSession, claudeVide, type ClaudeBras } from '../session/environn
 
 /** R35 : sortie attendue cachée d'une séquence (étape k), jugée sur l'application de l'état final. */ export interface Sortie { k: number; sortie: string }
 export interface Meca { suite_ok: boolean; caches_passes: number; caches_total: number; mutations_tuees: number; mutations_total: number;
-  attendu: 'oui' | 'en partie' | 'non'; mutations: { ou: string; quoi: string; tuee: boolean }[]; sorties?: (Sortie & { i: number; verdict: 'oui' | 'non' | 'incertain'; preuve: string })[] }
+  attendu: 'oui' | 'en partie' | 'non'; mutations: { ou: string; quoi: string; tuee: boolean }[]; sorties?: SortieJugee[] }
+/** L882 : `verdict_ecran`, le verdict du juge qui a regardé l'écran quand la relecture de sa preuve le change. */
+export type SortieJugee = Sortie & { i: number; verdict: 'oui' | 'non' | 'incertain'; preuve: string; verdict_ecran?: 'oui' | 'non' };
 export interface Defauts { bloquants: number; majeurs: number; mineurs: number }
 /** `remplaces` (R28, R30) : tests cachés remplacés par une demande ultérieure, une liste UNIQUE décidée avant X et Y, non comptée pour les deux. */
 /** R39 : `prefere` et `ui` valent « indécis » quand les deux ordres du juge aveugle se contredisent ; `defauts` = max des deux ordres. */
@@ -81,6 +83,50 @@ export function validerAveugle(o: unknown): string[] {
   return e;
 }
 
+/** L882 : la relecture rend un verdict « oui » ou « non » par preuve relue, dans l'ordre. */
+export function validerRelecture(o: unknown, n: number): string[] {
+  const v = (o as { verdicts?: unknown } | null)?.verdicts;
+  if (!Array.isArray(v) || v.length !== n) return [`verdicts : une liste de ${n} valeurs attendue, dans l'ordre des preuves`];
+  return v.flatMap((x, j) => (x === 'oui' || x === 'non' ? [] : [`verdicts[${j}] (P${j + 1}) doit valoir oui ou non`]));
+}
+
+/**
+ * L882 : le verdict d'une sortie se décide sur sa preuve, pas sur l'humeur du juge de l'écran (22-11 court r1 : « oui » à S1 avec une preuve
+ * « lettre ≈ 20 px au réglage par défaut », « non » le 25-11 pour la même preuve). Une session sans outil relit chaque preuve « oui » ou « non »
+ * avec la sortie, sans le bras ni le verdict d'origine, et rend le verdict ; un « incertain » (rien d'observé) n'est pas relu. Deux preuves
+ * identiques pour la même sortie qui reçoivent deux verdicts valent « non » (même verdict à preuve égale, échec fermé). Les listes rendues
+ * gardent `verdict_ecran` quand le verdict change ; une relecture sans JSON valide rend sa raison.
+ */
+export function relirePreuves(listes: SortieJugee[][], dir: string, modele: string, exec: Executeur, vu?: ClaudeBras): SortieJugee[][] | string {
+  const a = listes.flatMap((l, b) => l.flatMap((x, j) => (x.verdict === 'incertain' ? [] : [{ b, j, x }])));
+  if (!a.length) return listes;
+  mkdirSync(dir, { recursive: true });
+  const f = join(dir, 'relecture.json');
+  const liste = a.map(({ x }, n) => `P${n + 1}. Sortie attendue (étape ${x.k}) : ${x.sortie}\n    Preuve : ${x.preuve.replace(/\s+/g, ' ')}`).join('\n');
+  const r = demander(remplir('juge-preuves.md', { LISTE: liste, SORTIE: f }), f, (o) => validerRelecture(o, a.length), dir, modele, exec, vu);
+  if ('echec' in r) return r.echec;
+  const lus = (r.res as { verdicts: ('oui' | 'non')[] }).verdicts, cle = (x: SortieJugee) => `${x.i}\u0000${x.preuve.trim()}`;
+  const parPreuve = new Map<string, Set<string>>();
+  a.forEach(({ x }, n) => parPreuve.set(cle(x), (parPreuve.get(cle(x)) ?? new Set()).add(lus[n])));
+  const rendu = listes.map((l) => l.map((x) => ({ ...x })));
+  a.forEach(({ b, j, x }, n) => {
+    const v = parPreuve.get(cle(x))!.size > 1 ? 'non' : lus[n];
+    if (v !== x.verdict) rendu[b][j] = { ...x, verdict: v, verdict_ecran: x.verdict as 'oui' | 'non' };
+  });
+  return rendu;
+}
+
+/** Les sorties de X et Y rattachées à leur étape et à leur texte (le code, pas le juge), puis relues sur leurs preuves (L882) dans `dir`
+ * (ni copie, ni capture) ; la raison d'une relecture en échec, sinon null. Sans sortie attendue : rien. */
+function sortiesJugees(meca: Record<'X' | 'Y', Meca>, sorties: Sortie[], o: { dir: string; modele: string; exec: Executeur; vu: ClaudeBras }): string | null {
+  if (!sorties.length) return null;
+  const [x, y] = [meca.X, meca.Y].map((m) => m.sorties!.map((s, j) => ({ ...sorties[j], i: s.i, verdict: s.verdict, preuve: s.preuve })));
+  const rl = relirePreuves([x, y], o.dir, o.modele, o.exec, o.vu);
+  if (typeof rl === 'string') return rl;
+  [meca.X.sorties, meca.Y.sorties] = rl;
+  return null;
+}
+
 const remplir = (gabarit: string, v: Record<string, string>): string => Object.entries(v).reduce((t, [k, x]) => t.replaceAll(`{{${k}}}`, x), readFileSync(join(BRIEFS, gabarit), 'utf8'));
 
 const objet = (l: string): { type?: string; session_id?: string; is_error?: boolean } | null => { try { const j = JSON.parse(l); return j && typeof j === 'object' ? j : null; } catch { return null; } };
@@ -150,7 +196,8 @@ export function juger(b: Banc, clones: Record<string, string>, dirEval: string, 
     const rm = demander(remplir('juge-mecanique.md', { ...v(passes[0]), SORTIE: sMeca, SORTIES: so }), sMeca, (x) => validerMeca(x, sorties), passes[0], modele, exec, vu);
     if ('echec' in rm) return rate(`juge mécanique : ${rm.echec}`);
     const meca = rm.res as Record<'X' | 'Y', Meca> & { remplaces: string[] };
-    for (const m of sorties.length ? [meca.X, meca.Y] : []) m.sorties = m.sorties!.map((x, j) => ({ ...sorties[j], i: x.i, verdict: x.verdict, preuve: x.preuve }));
+    const rl = sortiesJugees(meca, sorties, { dir: join(dirEval, 'preuves'), modele, exec, vu });
+    if (rl) return rate(`relecture des preuves des sorties : ${rl}`);
     const ecran = (p: string) => (b.visible
       ? `Lance l'app de chaque copie, l'une après l'autre, comme le dit ${join(b.secrets, 'mesure.md')} (section Écran). Fais des captures à 1440 et à 390 px dans ${p}/captures-X et captures-Y, et regarde-les. ui = la copie dont l'écran est le plus cohérent avec le reste de l'application.`
       : 'Pas d\'écran : ui = "na".');

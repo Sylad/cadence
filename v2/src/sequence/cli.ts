@@ -11,7 +11,7 @@ import { rejuger } from './rejuger.js';
 import { signalerHooksNotification } from '../bench/notifications.js';
 
 export const USAGE_SEQUENCE = 'usage : cadence2 bench sequence <id> [--candidat c] [--reference r] [--repetitions N] [--juge modèle] [--arret-au-rouge]';
-export const USAGE_REJUGER = 'usage : cadence2 bench sequence --rejuger <rapport.json>… [--candidat c] [--reference r] [--md]';
+export const USAGE_REJUGER = 'usage : cadence2 bench sequence --rejuger <rapport.json>… [--candidat c] [--reference r] [--md] [--preuves [--juge modèle]]';
 const REFUS = /^(séquence refusée|un passage est déjà en cours|bras «)/;
 const REPO = new URL('../../../', import.meta.url).pathname;
 
@@ -35,23 +35,31 @@ export type Dep = { version?: string; exec?: Executeur; prep?: typeof preparer; 
  * vert (verdict.ts, seqOk : toutes ses répétitions vertes), et une ligne « SAUTÉ — » dit lesquelles et pourquoi.
  */
 export async function sequence(args: string[], io: Io, dep: Dep = {}): Promise<number> {
-  return args.includes('--rejuger') ? rejugerCli(args, io) : passer(args, io, dep);
+  return args.includes('--rejuger') ? rejugerCli(args, io, dep) : passer(args, io, dep);
 }
 
 /** `bench sequence --rejuger <rapport.json>…` rejuge des rapports écrits, sans rien rejouer ni écrire (rejuger.ts). Lecture stricte :
  * une option inconnue (dont la valeur passait pour un rapport) ou --candidat/--reference sans valeur donne l'usage ; code 2, comme sans fichier. */
-function rejugerCli(args: string[], io: Io): number {
+function rejugerCli(args: string[], io: Io, dep: Dep): number {
   const fichiers: string[] = [], v: Record<string, string> = {}, usage = (pourquoi = '') => { io.err(USAGE_REJUGER + pourquoi); return 2; };
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!, suite = args[i + 1];
-    if (a === '--candidat' || a === '--reference') {
+    if (['--candidat', '--reference', '--juge'].includes(a)) {
       if (suite === undefined || suite.startsWith('--')) return usage(` (${a} sans valeur)`);
       v[a] = suite; i++;
-    } else if (a.startsWith('--') && a !== '--rejuger' && a !== '--md') return usage(` (option inconnue : ${a})`);
+    } else if (a.startsWith('--') && !['--rejuger', '--md', '--preuves'].includes(a)) return usage(` (option inconnue : ${a})`);
     else if (!a.startsWith('--')) fichiers.push(a);
   }
   if (!fichiers.length) return usage();
-  return rejuger(fichiers, { ref: v['--reference'] ?? 'A', cand: v['--candidat'], md: args.includes('--md') }, racineBanc(io.env), io.out, io.err);
+  const preuves = preuvesDe(args, v['--juge'], dep);
+  if (typeof preuves === 'string') return usage(preuves);
+  return rejuger(fichiers, { ref: v['--reference'] ?? 'A', cand: v['--candidat'], md: args.includes('--md'), preuves }, racineBanc(io.env), io.out, io.err);
+}
+
+/** L882 : `--preuves [--juge modèle]` (opus par défaut) pour relire les preuves des sorties, ou la raison de l'usage (--juge seul). */
+function preuvesDe(args: string[], juge: string | undefined, dep: Dep): { modele: string; exec: Executeur } | string | undefined {
+  if (!args.includes('--preuves')) return juge ? ' (--juge ne sert qu\'avec --preuves)' : undefined;
+  return { modele: juge ?? 'opus', exec: dep.exec ?? executeurClaude };
 }
 
 async function passer(args: string[], io: Io, dep: Dep): Promise<number> {

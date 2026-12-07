@@ -1,7 +1,7 @@
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BARRE_SPEC, BRUIT_MAX, ligneHistorique, mediane, parisJour, type Critere, type Verdict } from '../bench/verdict.js';
-import { avisLu } from '../bench/juges.js';
+import { avisLu, type SortieJugee } from '../bench/juges.js';
 import { enteteEnvironnement, environnement, modelesExacts, passagePrecedent, versionClaude } from '../bench/environnement.js';
 import type { MesureEtape, ResultatSequence } from './passage.js';
 
@@ -186,7 +186,9 @@ export function rapportSequence(r: ResultatSequence, ref: string, cand: string, 
     const l = [...a.fichiers_supprimes.map((f) => `fichier supprimé ${f}`), ...a.tests_retires.map((f) => `test retiré ${f}`), ...a.skip_only.map((f) => `.skip/.only ajouté ${f}`)];
     return l.length ? [l.join(' ; ')] : [];
   });
-  const sorties = [ref, cand].flatMap((b) => (r.jugement?.meca[b]?.sorties ?? []).filter((x) => x.verdict !== 'oui').map((x) => `- ${b} étape ${x.k} : ${x.verdict} — ${x.sortie} (${x.preuve})`));
+  const relu = (x: SortieJugee) => (x.verdict_ecran ? ` (relu sur la preuve, ${x.verdict_ecran} au juge de l'écran, L882)` : '');
+  const sorties = [ref, cand].flatMap((b) => (r.jugement?.meca[b]?.sorties ?? []).filter((x) => x.verdict !== 'oui')
+    .map((x) => `- ${b} étape ${x.k} : ${x.verdict}${relu(x)} — ${x.sortie} (${x.preuve})`));
   const absent = r.jugement_echec ? ` (${r.jugement_echec})` : ''; // L1098 : pourquoi
   const remplaces = !r.jugement ? ['- juge absent'] : (r.jugement.remplaces ?? []).length ? r.jugement.remplaces!.map((t) => `- ${t}`) : ['- aucun'];
   return [`# Séquence ${r.sequence} ${e.date} — ${cand} contre ${ref} — ${v.vert ? 'VERT' : 'ROUGE'}`, '', ...(e.environnement ? [...e.environnement, ''] : []), `Empreinte de v2 : ${e.empreinte}`, `Passage : ${r.run}`, `Répétition ${e.repetition ?? 1}/${e.repetitions ?? 1}`, '',

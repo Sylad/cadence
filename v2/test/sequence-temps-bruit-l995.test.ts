@@ -49,8 +49,8 @@ describe('L995 : bench sequence --rejuger lit ses arguments strictement', () => 
   }
   it('une option inconnue suivie d\'une valeur : usage et code 2, sa valeur n\'est pas lue comme un rapport', async () => {
     const r = racine(), io = ioTest({ BENCH_ROOT: r, HOME: r });
-    expect(await sequence(['--rejuger', 'p1.json', '--juge', 'opus'], io)).toBe(2);
-    expect(io.erreurs.at(-1)).toMatch(/^usage : cadence2 bench sequence --rejuger .* \(option inconnue : --juge\)$/);
+    expect(await sequence(['--rejuger', 'p1.json', '--modele', 'opus'], io)).toBe(2); // --juge est connu depuis L882 (avec --preuves)
+    expect(io.erreurs.at(-1)).toMatch(/^usage : cadence2 bench sequence --rejuger .* \(option inconnue : --modele\)$/);
     expect(io.erreurs.join('\n')).not.toContain('opus');
   });
   it('--candidat ou --reference sans valeur, ou suivi d\'une option : usage et code 2', async () => {

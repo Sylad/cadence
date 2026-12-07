@@ -77,7 +77,8 @@ describe('juges', () => {
     const at = [{ k: 1, sortie: 'légende en D/A' }, { k: 3, sortie: 'cartouche à 3 h' }];
     const so = [{ i: 1, verdict: 'non', preuve: 'captures-sorties-X/legende.png : L/H', sortie: 'recopie fausse' }, { i: 2, verdict: 'oui', preuve: 'p' }];
     const vus: string[][] = [];
-    const j = juger(b, clones, dirEval, 'opus', fauxJuge([{ X: { ...meca, sorties: so }, Y: { ...meca, sorties: so }, remplaces: [] }, aveugle, aveugle2], vus), () => 0.2, '', at);
+    const relus = { verdicts: ['non', 'oui', 'non', 'oui'] }; // L882 : relecture des preuves, après le juge mécanique
+    const j = juger(b, clones, dirEval, 'opus', fauxJuge([{ X: { ...meca, sorties: so }, Y: { ...meca, sorties: so }, remplaces: [] }, relus, aveugle, aveugle2], vus), () => 0.2, '', at);
     expect(j!.meca.A.sorties).toEqual([{ i: 1, k: 1, sortie: 'légende en D/A', verdict: 'non', preuve: 'captures-sorties-X/legende.png : L/H' }, { i: 2, k: 3, sortie: 'cartouche à 3 h', verdict: 'oui', preuve: 'p' }]);
     expect(j!.anonymat).toEqual({ X: 'A', Y: 'cand' }); // m2 : preuves captures-X/... vérifiables
     const p = vus[0][vus[0].indexOf('-p') + 1];
@@ -88,6 +89,27 @@ describe('juges', () => {
     const sans: string[][] = [];
     juger(b, clones, dirEval, 'opus', fauxJuge([{ X: meca, Y: meca, remplaces: [] }, aveugle, aveugle2], sans), () => 0.2);
     expect(sans[0][sans[0].indexOf('-p') + 1]).not.toMatch(/application réelle|\{\{/);
+  });
+  it('L882 : chaque verdict de sortie est relu sur sa seule preuve (sans bras ni verdict d\'origine) ; une relecture sans JSON valide = non jugé, raison écrite', () => {
+    const { b, clones, dirEval } = decor();
+    const at = [{ k: 1, sortie: 'grand D rouge et grand A bleu au réglage par défaut' }];
+    const s1 = 'captures-sorties-X/defaut.png, réglage par défaut (croix OMM) : la lettre reste petite ≈ 20 px comme la base ; style « Grandes lettres » : D 40 px';
+    const mecaS = { X: { ...meca, sorties: [{ i: 1, verdict: 'oui', preuve: s1 }] }, Y: { ...meca, sorties: [{ i: 1, verdict: 'incertain', preuve: 'carte non dessinée' }] }, remplaces: [] };
+    const vus: string[][] = [];
+    const j = juger(b, clones, dirEval, 'opus', fauxJuge([mecaS, { verdicts: ['non'] }, aveugle, aveugle2], vus), () => 0.2, '', at);
+    expect(j!.meca.A.sorties![0]).toMatchObject({ verdict: 'non', verdict_ecran: 'oui', preuve: s1 }); // X = A
+    expect(j!.meca.cand.sorties![0]).toMatchObject({ verdict: 'incertain' }); // rien d'observé : pas relu
+    expect(j!.meca.cand.sorties![0].verdict_ecran).toBeUndefined();
+    const p = vus[1][vus[1].indexOf('-p') + 1];
+    expect(p).toContain(`P1. Sortie attendue (étape 1) : ${at[0].sortie}`);
+    expect(p).toContain(`Preuve : ${s1}`);
+    expect(p).not.toMatch(/P2\.|carte non dessinée|\bcand\b/); // ni l'incertain, ni le nom du bras ; le verdict de l'écran n'est pas dans la liste
+    expect(p.slice(p.indexOf('P1.'), p.indexOf('Écris'))).not.toMatch(/\boui\b/);
+    expect(p).toMatch(/réglage par défaut/);
+    expect(vus[1]).not.toContain('--resume');
+    const rate = juger(b, clones, dirEval, 'opus', fauxJuge([mecaS, { verdicts: ['peut-être'] }, { verdicts: ['peut-être'] }]), () => 0.2, '', at);
+    expect(rate).toBeNull();
+    expect(readFileSync(join(dirEval, 'non-juge.txt'), 'utf8')).toMatch(/^relecture des preuves des sorties : verdicts\[0\] \(P1\) doit valoir oui ou non/);
   });
   it('désanonymise le jugement (X = A, Y = cand), garde-fous prod sur les sessions', () => {
     const { b, clones, dirEval } = decor();

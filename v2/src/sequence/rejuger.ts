@@ -1,11 +1,15 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, isAbsolute, join } from 'node:path';
+import { relirePreuves } from '../bench/juges.js';
+import type { Executeur } from '../session/claude.js';
 import type { Critere, Verdict } from '../bench/verdict.js';
 import type { ResultatSequence } from './passage.js';
 import { rapportSequence, verdictSequence } from './verdict.js';
 
 type Lu = { verdict?: Verdict; resultat?: ResultatSequence };
-type Bras = { ref: string; cand?: string; md: boolean };
+/** `preuves` (L882) : relire les preuves des sorties avec ce juge avant de rejuger. */
+type Bras = { ref: string; cand?: string; md: boolean; preuves?: { modele: string; exec: Executeur } };
 
 const titre = (v?: Verdict) => (v ? (v.vert ? 'VERT' : 'ROUGE') : 'verdict absent');
 const etat = (c: Critere) => (c.ok ? 'ok' : c.bloquant ? 'ROUGE' : 'en dessous (indicatif)');
@@ -30,16 +34,40 @@ function criteresLus(avant: Verdict | undefined, v: Verdict): string[] {
 }
 
 /**
+ * L882 : les verdicts des sorties relus sur leurs preuves écrites (relirePreuves), le résultat rendu avec ces verdicts, et une ligne par
+ * verdict changé. Une relecture en échec rend sa raison.
+ */
+function relire(r: ResultatSequence, bras: string[], p: NonNullable<Bras['preuves']>, out: (l: string) => void): ResultatSequence | string {
+  const j = r.jugement, listes = bras.map((b) => j?.meca[b]?.sorties ?? []);
+  if (!j || !listes.some((l) => l.length)) { out('  preuves : aucune sortie jugée dans ce rapport'); return r; }
+  const dir = mkdtempSync(join(tmpdir(), 'cadence-preuves-'));
+  try {
+    const rl = relirePreuves(listes, dir, p.modele, p.exec);
+    if (typeof rl === 'string') return rl;
+    const changes = bras.flatMap((b, n) => rl[n].filter((x) => x.verdict_ecran)
+      .map((x) => `  S${x.i} ${b} (étape ${x.k}) : ${x.verdict_ecran} au passage, ${x.verdict} sur sa preuve — ${x.sortie} (${x.preuve})`));
+    out(`  preuves : ${listes.flat().filter((x) => x.verdict !== 'incertain').length} relues, ${changes.length} verdict(s) changé(s) (L882)`);
+    changes.forEach((l) => out(l));
+    const meca = { ...j.meca }; bras.forEach((b, n) => { if (meca[b]) meca[b] = { ...meca[b], sorties: rl[n] }; });
+    return { ...r, jugement: { ...j, meca } };
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
+/**
  * Rejuge des rapports de séquence déjà écrits (`rapports/<run>-<id>-r<N>.json`) avec le verdict courant, sans rien rejouer ni écrire :
  * ni rapport, ni ligne d'historique (la garde ne voit pas un rejugement). Un chemin relatif se lit dans `<racine>/rapports/`.
- * Bras : `ref`, et `cand` ou, à défaut, l'autre bras du rapport ; `md` : le rapport complet. Codes : 0 tous verts au rejugement, 1 un rouge, 2 rapport illisible.
+ * Bras : `ref`, et `cand` ou, à défaut, l'autre bras du rapport ; `md` : le rapport complet. Avec `preuves` (L882), les verdicts des sorties sont
+ * d'abord relus sur leurs preuves (un appel au juge par rapport, rien d'écrit). Codes : 0 tous verts au rejugement, 1 un rouge, 2 rapport illisible
+ * ou relecture en échec.
  */
 export function rejuger(fichiers: string[], o: Bras, racine: string, out: (l: string) => void, err: (l: string) => void): number {
   let code = 0;
   for (const f of fichiers) {
     const chemin = isAbsolute(f) ? f : join(racine, 'rapports', f), x = lire(chemin, o);
     if (typeof x === 'string') { err(`rejugement : ${x}`); return 2; }
-    const r = x.lu.resultat!, v = verdictSequence(r, o.ref, x.cand);
+    const r = o.preuves ? relire(x.lu.resultat!, [o.ref, x.cand], o.preuves, out) : x.lu.resultat!;
+    if (typeof r === 'string') { err(`rejugement : ${chemin}, relecture des preuves en échec : ${r}`); return 2; }
+    const v = verdictSequence(r, o.ref, x.cand);
     out(`${basename(chemin)} : ${titre(x.lu.verdict)} au passage, ${titre(v)} rejugé (${x.cand} contre ${o.ref}, L1082)${rougesDe(v)}`);
     criteresLus(x.lu.verdict, v).forEach((l) => out(l));
     if (o.md) out(rapportSequence(r, o.ref, x.cand, v, { date: 'rejugement', empreinte: `${basename(chemin)} rejugé (L1082)` }));

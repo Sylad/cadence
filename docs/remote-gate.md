@@ -13,7 +13,7 @@ porte:
     host: build-box            # an ssh destination: `machine`, `user@machine`
     install: npm ci            # optional: installs the dependencies on the host to fill a cache
     refs: [main, origin/main]  # optional: git references pushed with the sha (L617)
-    maxParallel: 2             # optional: gates at once on the host, 2 by default (L624)
+    maxParallel: 2             # read, no effect since 3.0.0: no gate waits for a slot (L768)
 ```
 
 `host` is a non-empty string without space, not starting with `-` (ssh would read it as an option);
@@ -36,21 +36,23 @@ The first line of the gate says where it ran:
 `verify.inPlace: true` wins over the host: the gate runs in the main tree and the output says `l'hôte … est ignoré`.
 `inPlace: false` or absent lets the host come before the main tree and the throwaway copy.
 
-## At most `gate.maxParallel` gates on the host (L624)
+## No gate waits for a gate slot (L768)
 
-The host has its own bound: `gate.maxParallel` gates at the same time (2 by default, per host name). The next gate waits for one to end
-and says so. Until 3.0.0 a lot of a wave whose gate ran on the host also gave its session slot back (L624); that part left with the waves.
-Measure: [docs/mesures/porte-deportee-creneau-2026-11-05.md](mesures/porte-deportee-creneau-2026-11-05.md).
+Since 3.0.0 no gate of cadence waits for a « créneau de porte »: the gate of `cadence run` plays at once in its own
+worktree, and `cadence verify --gate` plays at once, locally or on `gate.host`. The slot code left with the waves
+(`gate-host-slots.ts`, `gate-place.ts`, L850); the line `en attente d'un créneau de porte sur H …` is no longer written,
+and `test/porte-sans-attente-creneau-l768.test.ts` refuses its return. Measure: 0 wait for a gate slot per lot.
 
-## The free machine first: `gate.overflow` (L639)
+Two keys are still read, checked as before, and do **nothing**, so a `cadence.yaml` that declares them stays valid:
 
-On 05-11 the same gate took 7 min 24 on mini-blue alone, up to 42 min with several lots there, and about 4 min on Big-Blue alone; four lots wrote 50 « porte déportée indisponible » fallback lines. `porte.gate.overflow: mini-blue` (an ssh destination, same form as `host`) plays the gate on the free machine: **local first, the host as overflow**. `gate.host` keeps its meaning (the gate is played on the host, with its lines, its probe and its wait unchanged); `host` and `overflow` together are refused when `cadence.yaml` is read. `gate.install`, `gate.refs` and `gate.maxParallel` apply to the overflow host as to `host`; `overflow` alone does not declare `readsPlan`.
+- `gate.maxParallel` (L624): it bounded the gates at once on the host, the next one waiting for a slot (10 to 19 min of
+  wait on wave 1805, [measure](mesures/porte-deportee-creneau-2026-11-05.md)). No gate is bounded any more.
+- `porte.gate.overflow` (L639, L674): it played a wave's gate on the free machine, local first and the host as overflow.
+  `verify --gate` reads only `host`, `install` and `refs`: with `overflow` the gate plays locally. `gate.host` keeps its
+  meaning (the gate is played on the host), and `host` with `overflow` is still refused when `cadence.yaml` is read.
 
-- The local machine carries one gate at a time (a constant, no key; sessions and the pool do not count). Free, the gate plays here with no ssh: `porte du lot L1 : jouée en local, machine locale libre`.
-- Busy, the gate overflows to the host only if it answers and has a free slot **right now** with an empty queue (L674): a gate never waits for a host slot, because the host is slower (8.8 min a gate against 4.9 locally on wave 1805, 10 to 19 min of slot wait, 59 % of the gate minutes). A gate that finds both machines taken waits for the local turn, in the order of the requests; its lot is told it waits (no session and no process held), but no `en attente d'un créneau de porte sur H …` line is written (that line stays for `gate.host`). A lot that already holds a turn keeps its machine for its baseline.
-- The state of the host is decided **once per lot**, at the first place of the lot that has to probe (local busy): an ssh with `ConnectTimeout=3`, 10 s in all (`gate.host` keeps its 5 s probe). The decision, kept in memory, is reachable or down (probe, push or cache failed): a down host gives one line per lot (`porte déportée indisponible sur H (cause) — jouée en local`, or `cache de dépendances impossible …`), no ssh for the other places of the lot, and the gate waits for the local turn. A connection lost during a command is replayed locally as before and marks the host down for the rest of the lot. The next lot, or the next wave, probes again.
-
-**cadence's own `cadence.yaml` declares it (L661).** `gate: { overflow: mini-blue-wsl, install: npm ci, refs: [main, origin/main] }`: the local gates of wave 1805 held 216.9 of 369.7 active minutes and 44 % of the slots (33 gates for 8 lots, 5.1 min alone, 7 to 9 at three); the full suite is required before `main` and cannot be skipped at the source, only made slotless and free of contention. Measure to read on the next wave: minutes of slot held by a gate < 20 % of the slots. The alias is the one of `~/.ssh/config` (a clone without it plays locally, said once per lot).
+**cadence's own `cadence.yaml` still declares it (L661).** `gate: { overflow: mini-blue-wsl, install: npm ci, refs: [main, origin/main] }`:
+the overflow plays nothing on mini-blue since 3.0.0, the gate of a run and of `verify --gate` stay local.
 
 ## References the gate reads (L617)
 

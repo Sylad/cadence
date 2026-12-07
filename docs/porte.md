@@ -98,7 +98,7 @@ porte:
   from `worktreeDeps` (default: every `node_modules` and `.venv`), plus the ignored files named by `worktreeFiles`;
   `verify.inPlace` forces one or the other
   ([deliver](deliver.md#verify---gate-replay-the-projects-gate-at-a-sha-l348)). With `porte.gate.host` the gate runs by
-  ssh on another machine, with `gate.overflow` only when this one is busy: [remote gate](remote-gate.md).
+  ssh on another machine; no gate waits for a gate slot (L768): [remote gate](remote-gate.md).
 - **A memory cap (L1056).** Each gate command, and the replay alone of a red test, plays in a systemd user scope capped at
   `run.memoryMax` (default min(8G, 50 % of the memory), no swap). A command over it is killed, the gate is red whatever the
   replay and says « plafond mémoire atteint »; without systemd (macOS, systemd < 253) it says the cap is not applied ([config](config.md#memory-cap-of-runs-and-gates-runmemorymax)).

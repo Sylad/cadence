@@ -103,7 +103,11 @@ export function ecartPaire(r: ResultatBanc, sansEmpreinte = false): number | nul
   return Math.max(m[0].duree_s, m[1].duree_s) / Math.min(m[0].duree_s, m[1].duree_s);
 }
 
-const mediane = (xs: number[]): number => { const t = [...xs].sort((a, b) => a - b), m = t.length >> 1; return t.length % 2 ? t[m] : (t[m - 1] + t[m]) / 2; };
+/** Médiane d'une liste non vide (bruit du banc L738, bruit d'une séquence L1082). */
+export const mediane = (xs: number[]): number => {
+  const t = [...xs].sort((a, b) => a - b), m = t.length >> 1;
+  return t.length % 2 ? t[m] : (t[m - 1] + t[m]) / 2;
+};
 
 /**
  * Bruit de chaque banc de base. Seules comptent les paires des BRUIT_VALIDITE_JOURS derniers jours ; le bruit d'un banc expire donc 14 jours

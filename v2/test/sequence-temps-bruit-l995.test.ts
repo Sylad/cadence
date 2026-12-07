@@ -9,7 +9,7 @@ import { ioTest } from './cli.test.js';
 import { dossierTemp } from './temp.js';
 
 // L995 : un bruit ≥ BRUIT_MAX aux étapes à brief identique n'écarte que ces étapes ; le temps des étapes à briefs différents reste jugé,
-// bloquant au-delà du bruit mesuré (L1082).
+// bloquant au-delà du bruit médian mesuré quand il est sous BRUIT_MAX, au-delà du seuil sinon (L1082 et sa revue r1).
 // Et `--rejuger` ne prend plus la valeur d'une autre option pour un rapport.
 
 const maint = () => ({ duplication_pct: 2, plus_gros: [], fichiers_400: 1 });
@@ -29,11 +29,11 @@ const seq = (lignes: Ligne[]): ResultatSequence => ({ run: 'r2', sequence: 'aeth
 const temps = (r: ResultatSequence) => Object.fromEntries(criteresTempsSequence(r, 'A', 'cadence-run').map((c) => [c.nom, c]));
 
 describe('L995 : le bruit n\'écarte que les étapes à brief identique', () => {
-  it('L1082 : un écart de 1,78× à l\'étape comptée sous un bruit de 3× est « dans le bruit », indicatif (cas du 22-11 11:30 r2)', () => {
+  it('revue r1 de L1082 : un écart de 1,78× à l\'étape comptée sous un bruit de 3× reste ROUGE et bloquant (cas du 22-11 11:30 r2)', () => {
     const t = temps(seq([[1, 300, 534, 'a1', 'c1'], [2, 100, 300, 'm', 'm']]));
-    expect(t['temps total']).toMatchObject({ valeur: expect.stringMatching(/^dans le bruit : 534 s contre 300 s, 1,78× ≤ bruit 3 \(étapes comptées : 1 ; étapes de bruit \(brief identique\) : 2, écart mesuré 3 à l'étape 2\)$/),
-      seuil: '≤ 1.5 × A, ou dans le bruit mesuré (écart ≤ 3)', ok: false, bloquant: false });
-    expect(t['temps des étapes à brief identique']).toMatchObject({ ok: false, bloquant: false, seuil: 'écart < 2, indicatif : mesure le bruit, hors du temps total' });
+    expect(t['temps total']).toMatchObject({ valeur: '534 s contre 300 s (étapes comptées : 1 ; étapes de bruit (brief identique) : 2, bruit médian 3 (étape 2 : 3))',
+      seuil: '≤ 1.5 × A (bruit médian ≥ 2 : n\'élargit pas le seuil)', ok: false, bloquant: true });
+    expect(t['temps des étapes à brief identique']).toMatchObject({ ok: false, bloquant: false, seuil: 'bruit médian < 2, indicatif : mesure le bruit, hors du temps total' });
   });
   it('un candidat dans le seuil aux étapes comptées reste vert quel que soit le bruit', () => {
     expect(temps(seq([[1, 300, 440, 'a1', 'c1'], [2, 100, 900, 'm', 'm']]))['temps total']).toMatchObject({ ok: true, bloquant: true });

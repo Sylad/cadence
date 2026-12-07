@@ -1,6 +1,6 @@
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BARRE_SPEC, BRUIT_MAX, ligneHistorique, parisJour, type Critere, type Verdict } from '../bench/verdict.js';
+import { BARRE_SPEC, BRUIT_MAX, ligneHistorique, mediane, parisJour, type Critere, type Verdict } from '../bench/verdict.js';
 import { avisLu } from '../bench/juges.js';
 import { enteteEnvironnement, environnement, modelesExacts, passagePrecedent, versionClaude } from '../bench/environnement.js';
 import type { MesureEtape, ResultatSequence } from './passage.js';
@@ -27,13 +27,33 @@ function ecartEtape(a?: MesureEtape, b?: MesureEtape): number | null {
   if (!a || !b || a.mesure.echec || b.mesure.echec || a.mesure.duree_s <= 0 || b.mesure.duree_s <= 0) return null;
   return Math.max(a.mesure.duree_s, b.mesure.duree_s) / Math.min(a.mesure.duree_s, b.mesure.duree_s);
 }
+/** Écart absolu sous lequel une étape à brief identique ne fait pas de bruit (écart compté 1). Borne posée sans mesure, justification dans docs/v2/banc.md. */
+export const BRUIT_ECART_MIN_S = 60;
+
+/** Écart de bruit d'une étape à brief identique : null si non mesuré, 1 sous BRUIT_ECART_MIN_S d'écart absolu. */
+function ecartBruit(k: number, a?: MesureEtape, b?: MesureEtape): { e: number; texte: string } | null {
+  const x = ecartEtape(a, b);
+  if (x === null) return null;
+  const calme = Math.abs(a!.mesure.duree_s - b!.mesure.duree_s) < BRUIT_ECART_MIN_S;
+  return calme ? { e: 1, texte: `étape ${k} : < ${BRUIT_ECART_MIN_S} s, compté 1` } : { e: x, texte: `étape ${k} : ${virgule(x)}` };
+}
+
+/** Bruit médian des étapes à brief identique (null : aucune mesurée), son détail, et s'il élargit le seuil (entre le seuil et BRUIT_MAX). */
+function bruitSequence(ecarts: { e: number; texte: string }[], tempsMax: number) {
+  if (!ecarts.length) return { e: null, mesure: '', bruite: false, elargit: false };
+  const e = mediane(ecarts.map((x) => x.e));
+  return { e, mesure: `bruit médian ${virgule(e)} (${ecarts.map((x) => x.texte).join(' ; ')})`, bruite: e >= BRUIT_MAX, elargit: e < BRUIT_MAX && e > tempsMax };
+}
 
 /**
  * Critères de temps d'une séquence. Une étape où les deux bras ont reçu le même brief (même `empreinte_bras`, le mode léger de
  * cadence-run donne bras-A.md) ne mesure pas le candidat mais le bruit d'une même session : elle sort du temps total. Une empreinte absente
- * d'un côté compte l'étape (échec fermé). Le temps total n'est ROUGE que si le rapport candidat/référence des étapes comptées dépasse le seuil
- * ET le plus grand écart mesuré aux étapes à brief identique de la même séquence (L1082) : un écart sous ce bruit est « dans le bruit »,
- * indicatif, car un seuil de 1,5 sous un bruit mesuré de 2,35 ne tranche rien (06-12 r1 : 531 s contre 242 s, 2,19×).
+ * d'un côté compte l'étape (échec fermé). Bruit de la séquence (L1082, règle du banc L738) : la MÉDIANE des écarts de ses étapes à brief
+ * identique, jamais le plus haut ; une étape à moins de BRUIT_ECART_MIN_S d'écart compte 1. Un bruit entre le seuil et BRUIT_MAX élargit le seuil
+ * (« dans le bruit », indicatif) ; un bruit ≥ BRUIT_MAX ne départage plus rien et n'élargit jamais le seuil : ces étapes jouent sur la copie
+ * du candidat, une régression qui les ralentit aussi se masquerait elle-même (revue r1 : 900 s contre 300 s sous un bruit de 3 ; 1190 s
+ * contre 300 s sous 127). Temps de référence nul aux étapes comptées contre un candidat qui a duré : « non mesuré », rouge (échec fermé) ;
+ * 0 s contre 0 s (horloge figée des tests) reste « 0 s contre 0 s », vert, comme avant.
  */
 export function criteresTempsSequence(r: ResultatSequence, ref: string, cand: string, tempsMax = BARRE_SPEC.temps_max): Critere[] {
   const ks = [...new Set([ref, cand].flatMap((b) => (r.etapes[b] ?? []).map((x) => x.k)))].sort((a, b) => a - b);
@@ -41,22 +61,21 @@ export function criteresTempsSequence(r: ResultatSequence, ref: string, cand: st
   const identique = (k: number) => { const a = etape(ref, k)?.mesure.empreinte_bras, z = etape(cand, k)?.mesure.empreinte_bras; return Boolean(a && a === z); };
   const bruit = ks.filter(identique), comptees = ks.filter((k) => !identique(k));
   const t = (b: string, kk: number[]) => somme(kk.map((k) => etape(b, k)?.mesure.duree_s ?? 0));
-  const ecarts = bruit.map((k) => ({ k, e: ecartEtape(etape(ref, k), etape(cand, k)) })).filter((x): x is { k: number; e: number } => x.e !== null);
-  const pire = ecarts.reduce<{ k: number; e: number } | null>((m, x) => (!m || x.e > m.e ? x : m), null);
-  const bruite = pire !== null && pire.e >= BRUIT_MAX;
+  const { e, mesure, bruite, elargit } = bruitSequence(bruit.flatMap((k) => ecartBruit(k, etape(ref, k), etape(cand, k)) ?? []), tempsMax);
   const liste = (kk: number[]) => (kk.length ? kk.join(', ') : 'aucune');
-  const detail = `étapes comptées : ${liste(comptees)} ; étapes de bruit (brief identique) : ${liste(bruit)}${pire ? `, écart mesuré ${virgule(pire.e)} à l'étape ${pire.k}` : ''}`;
-  const seuil = `≤ ${tempsMax} × ${ref}${pire && pire.e > tempsMax ? `, ou dans le bruit mesuré (écart ≤ ${virgule(pire.e)})` : ''}`;
-  const tc = t(cand, comptees), tr = t(ref, comptees), rapport = tr > 0 ? tc / tr : Infinity;
-  const dansLeBruit = pire !== null && rapport > tempsMax && rapport <= pire.e;
-  const total: Critere = !comptees.length
-    ? { nom: 'temps total', valeur: `aucune étape à brief différent (${detail})`, seuil, ok: true, bloquant: false }
-    : dansLeBruit
-      ? { nom: 'temps total', valeur: `dans le bruit : ${tc} s contre ${tr} s, ${virgule(rapport)}× ≤ bruit ${virgule(pire!.e)} (${detail})`, seuil, ok: false, bloquant: false }
-      : { nom: 'temps total', valeur: `${tc} s contre ${tr} s (${detail})`, seuil, ok: tc <= tempsMax * tr, bloquant: true };
+  const detail = `étapes comptées : ${liste(comptees)} ; étapes de bruit (brief identique) : ${liste(bruit)}${mesure && `, ${mesure}`}`;
+  const large = elargit ? `, ou dans le bruit mesuré (médiane ≤ ${virgule(e!)})` : '';
+  const seuil = `≤ ${tempsMax} × ${ref}${bruite ? ` (bruit médian ≥ ${BRUIT_MAX} : n'élargit pas le seuil)` : large}`;
+  const tc = t(cand, comptees), tr = t(ref, comptees), rapport = tc / tr;
+  const temps = (valeur: string, ok: boolean, bloquant: boolean): Critere => ({ nom: 'temps total', valeur: `${valeur} (${detail})`, seuil, ok, bloquant });
+  const juge = () => (elargit && rapport > tempsMax && rapport <= e!
+    ? temps(`dans le bruit : ${tc} s contre ${tr} s, ${virgule(rapport)}× ≤ bruit ${virgule(e!)}`, false, false)
+    : temps(`${tc} s contre ${tr} s`, tc <= tempsMax * tr, true));
+  const total = !comptees.length ? temps('aucune étape à brief différent', true, false)
+    : tr <= 0 && tc > 0 ? temps(`non mesuré : temps de référence nul aux étapes comptées, ${tc} s contre ${tr} s`, false, true) : juge();
   if (!bruit.length) return [total];
-  return [total, { nom: 'temps des étapes à brief identique', valeur: `${t(cand, bruit)} s contre ${t(ref, bruit)} s (${pire ? `écart ${virgule(pire.e)} à l'étape ${pire.k}` : 'écart non mesuré'})`,
-    seuil: `écart < ${BRUIT_MAX}, indicatif : mesure le bruit, hors du temps total`, ok: !bruite, bloquant: false }];
+  return [total, { nom: 'temps des étapes à brief identique', valeur: `${t(cand, bruit)} s contre ${t(ref, bruit)} s (${mesure || 'écart non mesuré'})`,
+    seuil: `bruit médian < ${BRUIT_MAX}, indicatif : mesure le bruit, hors du temps total`, ok: !bruite, bloquant: false }];
 }
 
 /**

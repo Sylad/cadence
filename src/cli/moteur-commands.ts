@@ -1,15 +1,15 @@
-// `cadence moteur passe|bilan|oublier` (L1081) : le moteur de lots, joué par un minuteur depuis le dossier parent des projets.
+// `cadence moteur passe|bilan|oublier|lu` (L1081) : le moteur de lots, joué par un minuteur depuis le dossier parent des projets.
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { isDay } from '../dates.js';
 import { RafError } from '../plan/plan.js';
 import { RUN_SESSION_VAR } from '../proc.js';
 import { cadenceHome } from '../registre/registry.js';
-import { oublier, passage } from '../lead/moteur.js';
+import { marquerLus, oublier, passage } from '../lead/moteur.js';
 import { bilan, jourLocal } from '../lead/moteur-etat.js';
 import type { EarlyCtx } from './context.js';
 
-const USAGE = 'usage : cadence moteur passe [dossier] [--depth n] | moteur bilan [--jour AAAA-MM-JJ] [--json] | moteur oublier <projet:lot>';
+const USAGE = 'usage : cadence moteur passe [dossier] [--depth n] | moteur bilan [--jour AAAA-MM-JJ] [--json] | moteur oublier <projet:lot> | moteur lu <projet:lot|tout>';
 
 /** `moteur passe [dossier] [--depth n]` : un passage depuis le dossier parent. */
 function passe(c: EarlyCtx, home: string): number {
@@ -37,7 +37,21 @@ function bilanJour(c: EarlyCtx, home: string): number {
     return 0;
   }
   io.out(`${b.jour} · trous sans raison valable : ${b.trous} (${b.minutes} min, cible 0) · lots lancés : ${b.lances} · lancements refusés : ${b.refus}`);
-  for (const d of b.detail) io.out(`  trou ${d.machine} depuis ${d.depuis.slice(11, 16)} UTC, ${d.minutes} min${d.ouvert ? ' (ouvert)' : ''} : ${d.cause}`);
+  for (const d of b.detail) {
+    io.out(`  trou ${d.machine} depuis ${d.depuis.slice(11, 16)} UTC, ${d.minutes} min${d.ouvert ? ' (ouvert)' : ''} : ${d.cause}`);
+    if (d.sautes.length && !d.cause.includes('projets sautés')) io.out(`    projets sautés : ${d.sautes.map((x) => `${x.projet} (${x.cause})`).join(' ; ')}`);
+  }
+  return 0;
+}
+
+/** `moteur lu <projet:lot|tout>` : les FINI du lot, ou tous, sont lus ; `lead tour` ne les montre plus. */
+function lu(c: EarlyCtx, home: string): number {
+  const { rest, io } = c;
+  const cible = rest[1];
+  if (rest.length !== 2 || !cible || (cible !== 'tout' && !cible.includes(':'))) throw new RafError(USAGE);
+  const n = marquerLus(home, cible, io.now());
+  const s = n > 1 ? 's' : '';
+  io.out(n ? `${n} FINI marqué${s} lu${s}` : `${cible} : aucun FINI non lu`);
   return 0;
 }
 
@@ -48,6 +62,7 @@ export function cmdMoteur(c: EarlyCtx): number {
   const home = cadenceHome(io.env);
   if (rest[0] === 'passe') return passe(c, home);
   if (rest[0] === 'bilan') return bilanJour(c, home);
+  if (rest[0] === 'lu') return lu(c, home);
   if (rest[0] !== 'oublier' || rest.length !== 2 || !rest[1]!.includes(':')) throw new RafError(USAGE);
   io.out(oublier(home, rest[1]!) ? `${rest[1]} oublié : le moteur peut le tirer de nouveau` : `${rest[1]} : rien à oublier`);
   return 0;

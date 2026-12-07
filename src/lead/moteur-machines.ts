@@ -1,14 +1,18 @@
 // Ce que le moteur de lots (L1081) demande à une machine déclarée : ses runs (commande `etat`, ou le registre local), lancer un lot
 // (commande `lancer`), récupérer un run fini (commande `recuperer`). Les commandes sont celles de la configuration ; rien n'est propre à une machine.
-import { spawnSync } from 'node:child_process';
+import { spawnSync, type SpawnSyncOptionsWithStringEncoding, type SpawnSyncReturns } from 'node:child_process';
 import { resolve } from 'node:path';
 import { gitRoot } from '../git.js';
 import { isObject } from '../config/yaml-keys.js';
 import { liveRuns } from '../registre/registry.js';
 import type { MachineMoteur } from './moteur-config.js';
 
-/** Un run vu sur une machine : son projet (nommé comme le tour), son lot, une question en attente, ou fini (son lot n'est plus à tirer). */
+/**
+ * Un run vu sur une machine : son id (ce qui l'identifie, jamais le lot : un lot relancé a un autre run), son projet (nommé comme le tour),
+ * son lot, une question en attente, ou fini (son lot n'est plus à tirer).
+ */
 export interface RunVu {
+  id?: string;
   projet: string;
   lot?: string;
   question?: string;
@@ -17,9 +21,8 @@ export interface RunVu {
 
 export type EtatMachine = { runs: RunVu[] } | { erreur: string };
 
-/** Délai de la commande d'état et de la récupération ; d'un lancement (la commande doit rendre la main, le run tourne en arrière-plan). */
+/** Délai de la commande d'état et de la récupération (celui d'un lancement est celui de la machine, `delai`). */
 const DELAI_ETAT_MS = 30_000;
-const DELAI_LANCER_MS = 120_000;
 
 /** Ce qui remplace `{projet}`, `{lot}`, `{dir}`, `{machine}` dans une commande, aussi passé en variables CADENCE_MOTEUR_*. */
 interface Valeurs {
@@ -48,22 +51,51 @@ const envDe = (v: Valeurs, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => ({
 /** La dernière ligne non vide d'une sortie, pour dire une erreur en une ligne. */
 const derniere = (s: string | null | undefined): string => (s ?? '').trim().split('\n').pop()?.trim() ?? '';
 
-/** Joue une commande de la configuration ; null quand elle réussit, sinon pourquoi en une ligne. */
-export function jouer(cmd: string, v: Valeurs, o: { cwd: string; env: NodeJS.ProcessEnv; lancement: boolean }): string | null {
+/** Pourquoi une commande a échoué, en une ligne ; `delai` : elle n'a pas rendu la main à temps (son groupe de processus a été tué). */
+export interface Echec {
+  cause: string;
+  delai?: boolean;
+}
+
+/**
+ * `sh -c` dans son propre groupe de processus (detached : il en est le chef) ; au délai, tout le groupe est tué (le ssh, le run qu'il
+ * lançait, ses enfants), pas seulement sh. Rend le résultat de spawnSync.
+ */
+function jouerGroupe(cmd: string, o: { cwd: string; env: NodeJS.ProcessEnv; delaiMs: number }): SpawnSyncReturns<string> {
+  // `detached` est lu par spawnSync (Node le passe à libuv : setsid) mais absent de ses types
+  const options = { cwd: o.cwd, env: o.env, encoding: 'utf8', timeout: o.delaiMs, detached: true, stdio: ['ignore', 'pipe', 'pipe'] } as SpawnSyncOptionsWithStringEncoding;
+  const r = spawnSync('sh', ['-c', cmd], options);
+  if ((r.error || r.signal) && r.pid) {
+    try {
+      process.kill(-r.pid, 'SIGKILL');
+    } catch {
+      /* groupe déjà vide */
+    }
+  }
+  return r;
+}
+
+/** Joue une commande de la configuration en `delaiS` secondes au plus ; null quand elle réussit, sinon pourquoi en une ligne. */
+export function jouer(cmd: string, v: Valeurs, o: { cwd: string; env: NodeJS.ProcessEnv; delaiS?: number }): Echec | null {
   const s = substituer(cmd, v);
-  if ('erreur' in s) return s.erreur;
-  const delai = o.lancement ? DELAI_LANCER_MS : DELAI_ETAT_MS;
-  const r = spawnSync('sh', ['-c', s.cmd], { cwd: o.cwd, env: envDe(v, o.env), encoding: 'utf8', timeout: delai, stdio: ['ignore', 'pipe', 'pipe'] });
-  if (r.error || r.signal) return `sans réponse en ${delai / 1000} s ou non lancée (${r.error?.message ?? r.signal})`;
-  if (r.status !== 0) return `code ${r.status}${derniere(r.stderr) || derniere(r.stdout) ? ` : ${derniere(r.stderr) || derniere(r.stdout)}` : ''}`;
+  if ('erreur' in s) return { cause: s.erreur };
+  const delaiMs = o.delaiS === undefined ? DELAI_ETAT_MS : o.delaiS * 1000;
+  const r = jouerGroupe(s.cmd, { cwd: o.cwd, env: envDe(v, o.env), delaiMs });
+  if (r.error || r.signal) return { cause: `sans réponse en ${delaiMs / 1000} s ou non lancée (${r.error?.message ?? r.signal}) : groupe de processus tué`, delai: true };
+  if (r.status !== 0) return { cause: `code ${r.status}${derniere(r.stderr) || derniere(r.stdout) ? ` : ${derniere(r.stderr) || derniere(r.stdout)}` : ''}` };
   return null;
 }
+
+/** Un texte non vide, sinon undefined. */
+const texteOu = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
 
 /** Un run de la sortie de `etat`, ou null s'il n'a pas de projet. */
 function runVu(x: unknown): RunVu | null {
   if (!isObject(x) || typeof x.projet !== 'string' || !x.projet) return null;
-  const question = x.question === true ? 'question en attente' : typeof x.question === 'string' && x.question ? x.question : undefined;
+  const question = x.question === true ? 'question en attente' : texteOu(x.question);
+  const id = texteOu(x.id) ?? texteOu(x.run);
   return {
+    ...(id ? { id } : {}),
     projet: x.projet,
     ...(typeof x.lot === 'string' && x.lot ? { lot: x.lot } : {}),
     ...(question ? { question } : {}),
@@ -71,7 +103,7 @@ function runVu(x: unknown): RunVu | null {
   };
 }
 
-/** La sortie de `etat` lue (pur) : `[{ projet, lot?, question?, fini? }]` ou `{ runs: [...] }`. */
+/** La sortie de `etat` lue (pur) : `[{ id?, projet, lot?, question?, fini? }]` ou `{ runs: [...] }` (`run` vaut `id`). */
 export function lireRuns(stdout: string): RunVu[] {
   const json = JSON.parse(stdout) as unknown;
   const liste = Array.isArray(json) ? json : isObject(json) && Array.isArray(json.runs) ? json.runs : null;
@@ -85,11 +117,9 @@ export function lireRuns(stdout: string): RunVu[] {
  */
 export function etatMachine(m: MachineMoteur, o: { cwd: string; env: NodeJS.ProcessEnv; home: string; projets: Map<string, string> }): EtatMachine {
   if (m.etat.trim() === 'registre') {
-    return { runs: liveRuns(o.home).map((r) => ({ projet: o.projets.get(resolve(r.repo)) ?? r.repo, ...(r.lot ? { lot: r.lot } : {}) })) };
+    return { runs: liveRuns(o.home).map((r) => ({ id: r.id, projet: o.projets.get(resolve(r.repo)) ?? r.repo, ...(r.lot ? { lot: r.lot } : {}) })) };
   }
-  const r = spawnSync('sh', ['-c', m.etat], {
-    cwd: o.cwd, env: { ...process.env, ...o.env, CADENCE_MOTEUR_MACHINE: m.id }, encoding: 'utf8', timeout: DELAI_ETAT_MS, stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  const r = jouerGroupe(m.etat, { cwd: o.cwd, env: { ...process.env, ...o.env, CADENCE_MOTEUR_MACHINE: m.id }, delaiMs: DELAI_ETAT_MS });
   if (r.error || r.signal) return { erreur: `état sans réponse en ${DELAI_ETAT_MS / 1000} s (${r.error?.message ?? r.signal})` };
   if (r.status !== 0) return { erreur: `état en échec (code ${r.status})${derniere(r.stderr) ? ` : ${derniere(r.stderr)}` : ''}` };
   try {

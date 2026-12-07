@@ -24,6 +24,7 @@ import { serviceVersionLines } from '../service-version.js';
 import { tourReviewLines } from '../review/review-advice.js';
 import { readPerf } from '../perf/perf-read.js';
 import { suivant, suivantLine, suivantLines } from '../lead/suivant.js';
+import { tourMoteurLignes } from '../lead/moteur.js';
 import { disponibilite, machineLines, raisonAttente } from '../lead/lancement.js';
 import { type EarlyCtx, type Io } from './context.js';
 import { expiredHoldLines, shownCap, slotsLine } from '../registre/status.js';
@@ -219,9 +220,10 @@ export function cmdLead(c: EarlyCtx): number {
     ]) io.out(l);
     // … puis ce que cadence suivant rendrait : le même calcul sur les lignes du tour, dépôts tenus sautés, lot en cours sans run ni commit d'abord
     io.out(suivantLine(suivant(parent, today, { cap, env: io.env, now: io.now(), entries })));
-    // les réglages lead.chain puis lead.ux du cadence.yaml du dossier : le lead les lit ici, au lieu d'ouvrir le fichier
+    // … puis le moteur de lots (L1081), s'il a tourné : ses trous ouverts (ou le dernier refermé) et chaque FINI que le lead n'a pas lu
+    // … puis les réglages lead.chain puis lead.ux du cadence.yaml du dossier : le lead les lit ici, au lieu d'ouvrir le fichier
     // … précédés des lots en cours dont des commits attendent la revue de code, avec le modèle conseillé selon leur taille
-    for (const l of [...tourReviewLines(rows), ...tourSettingsLines(parent)]) io.out(l);
+    for (const l of [...tourMoteurLignes(cadenceHome(io.env), io.now()), ...tourReviewLines(rows), ...tourSettingsLines(parent)]) io.out(l);
   }
   return 0;
 }

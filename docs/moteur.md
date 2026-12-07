@@ -5,8 +5,9 @@
 of the folder, lots to resume, lots at the head, drawable lots); the engine only fills the holes. Run it from the lead's parent
 folder every few minutes with a timer: each pass reads everything again from disk, so a restart loses nothing.
 
-Measure: **holes per day** (a free place, a drawable lot and an open hour, with no valid reason), target 0, and **lots launched per
-day** — `cadence moteur bilan`.
+Measure: **holes per day** (a free place at an open hour with no valid reason), target 0, and **lots launched per day** —
+`cadence moteur bilan`. The valid reasons are three: a closed hour, a hot machine, and a plan with no drawable lot **while no project
+was skipped**.
 
 ## The `moteur:` key
 
@@ -21,6 +22,7 @@ moteur:
   machines:
     - id: big                  # the same id as in the lancement: probes, if any
       places: 2                # runs at the same time (1)
+      delai: 120               # optional: seconds `lancer` has to hand back (600)
       lancer: 'cd {dir} && cadence run "Lot {lot}" --lot {lot} --fond'
       etat: registre           # the live runs of the local registry (CADENCE_HOME)
     - id: dark
@@ -29,14 +31,18 @@ moteur:
       recuperer: 'ssh dark "cd ~/projets/{projet} && git push origin HEAD:refs/heads/lot/{lot}"'   # optional
 ```
 
-- `lancer` is run with `sh -c` in the project's folder and must hand back quickly (120 s at most): the run goes on in the
-  background. Exit code 0 is a launch; any other code is a **refusal**. `{projet}` (the project as `lead tour` names it), `{lot}`,
+- `lancer` is run with `sh -c` in the project's folder and must hand back within the machine's `delai` (600 s by default, room
+  for a delegated launch through ssh): the run goes on in the background. Exit code 0 is a launch; any other code is a **refusal**.
+  Past `delai`, the whole process group of the command is killed (the `ssh`, what it started, their children), the launch counts
+  as a refusal, and no other lot is drawn on that machine in the same pass. `{projet}` (the project as `lead tour` names it), `{lot}`,
   `{dir}` (the project's folder) and `{machine}` are replaced; a value with a space or a shell character is refused, use
   `$CADENCE_MOTEUR_PROJET`, `$CADENCE_MOTEUR_LOT`, `$CADENCE_MOTEUR_DIR` or `$CADENCE_MOTEUR_MACHINE` instead (always set).
-- `etat` prints the runs of the machine as JSON, `[{ "projet", "lot", "question", "fini" }]` or `{ "runs": [...] }`, run in the
-  folder of the `cadence.yaml` (30 s at most). `question` (true or a text) is a run waiting for an answer; `fini: true` is a run
-  that is over (it takes no place, but its lot is never drawn again). `etat: registre` reads the live `cadence run` of this
-  machine. A failing or unreadable `etat` is never read as an empty machine: nothing is launched there, and it is a hole.
+- `etat` prints the runs of the machine as JSON, `[{ "id", "projet", "lot", "question", "fini" }]` or `{ "runs": [...] }`, run in
+  the folder of the `cadence.yaml` (30 s at most, then its process group is killed). `id` (or `run`) is the run's id: a run is
+  recognised by its id, never by its lot, so a lot relaunched on the same machine is a new run, followed, recovered and reported on
+  its own. `question` (true or a text) is a run waiting for an answer; `fini: true` is a run that is over (it takes no place, but its
+  lot is never drawn again until `cadence moteur oublier`). `etat: registre` reads the live `cadence run` of this machine, ids
+  included. A failing or unreadable `etat` is never read as an empty machine: nothing is launched there, and it is a hole.
 - `recuperer` is run once when a lot the engine launched is no longer running on its machine (after `grace`).
 - A step proper to one plan (starting the lot in a plan kept by another tool, for instance) belongs to `lancer` or to the plan's
   adapter, not to the engine. The engine writes nothing to any plan.
@@ -48,12 +54,14 @@ checked; with probes that fail, nothing is launched and it is a hole (`chaleur i
 
 ## A pass
 
-1. Take the engine's lock (`CADENCE_HOME/moteur/passage.verrou`): a second pass at the same time prints `passage déjà en cours` and
-   does nothing.
+1. Take the engine's lock (`CADENCE_HOME/moteur/passage.verrou`, `{ pid, start }`): a second pass at the same time prints
+   `passage déjà en cours` and does nothing. The holder is its pid **and** its start time, like the gate's lock: after a restart,
+   a pid reused by another process does not hold the lock.
 2. Read every machine. A run seen on a machine **holds its project** (one run per repository, delegated runs included) and its lot
    is never drawn: a lot launched elsewhere is never relaunched. Each `question` is printed once: `? proj:L12 sur dark : quel port ?`.
-3. A lot the engine launched that its machine no longer shows (after `grace`) is **finished**: `fini proj:L12 sur dark …`, then
-   `recuperer`.
+3. A lot the engine launched is tied to the id of the run its machine shows for it. It is **finished** when that run shows
+   `fini`, or when the machine no longer shows it (after `grace`): `FINI proj:L12 sur dark (run 20261207-0812-ab12), lancé à …`,
+   then `recuperer`. The FINI stays **unread** in `cadence lead tour` until `cadence moteur lu proj:L12`.
 4. For each machine, in the declared order: free places = `places` − its running runs − the lots just launched it does not show
    yet. A free place at a closed hour or on a hot machine stays free (valid reason). Otherwise the engine asks `cadence suivant`
    for the next lot and runs `lancer`. Never drawn: a lot it already launched (until `cadence moteur oublier`), a bench lot (title
@@ -61,12 +69,17 @@ checked; with probes that fail, nothing is launched and it is a hole (`chaleur i
    and a lot refused twice. A refused launch goes on with the next lot in the same pass (`refusé proj:L12 sur dark (1/2) : code 3 :
    … — lot suivant`); at the second refusal the lot is skipped and reported once
    (`? proj:L12 : lancement refusé 2 fois : lot sauté (cadence moteur oublier proj:L12 pour le reprendre)`).
-5. A free place with no drawable lot is a valid reason. A free place left by refusals, an unreadable `etat` or unknown heat is a
-   **hole**; past `signal` minutes it is reported once: `⚠ trou de 11 min sur dark (place libre, lot tirable, heure ouverte) : …`.
+5. A free place with no drawable lot is a valid reason **only if no project was skipped**. Otherwise it is a **hole**, with the
+   skipped projects and their cause: a repository held (a run, a delegated run, a lot launched in this pass, a delivery, a gate), an
+   unreadable plan, a refused gate, a lot refused twice, a lot launched whose run is over and not integrated (`à intégrer`):
+   `machine dark : 0/1 places prises — 1 libre, trou : aucun lot tirable, projets sautés : alpha (dépôt tenu : run L9 en cours sur
+   big) ; beta (plan illisible : …)`. A free place left by refusals, an unreadable `etat` or unknown heat is a hole too; past
+   `signal` minutes it is reported once: `⚠ trou de 11 min sur dark (place libre, heure ouverte, sans raison valable) : …`.
 
 The state (`CADENCE_HOME/moteur/etat.json`: lots launched, refusals, open holes, questions already reported) and the journal
-(`CADENCE_HOME/moteur/journal.jsonl`: `lance`, `refus`, `fini`, `recupere`, `question`, `signal`, and `trou` with its start, cause and
-minutes once closed) are written at each pass.
+(`CADENCE_HOME/moteur/journal.jsonl`: `lance`, `refus`, `fini` and `recupere` with the run's id, `question`, and for each hole
+`ouverture`, `signal` and `trou` once closed, with its start, cause, minutes and `sautes`, the skipped projects and their cause) are
+written at each pass.
 
 ## Bilan and oublier
 
@@ -74,7 +87,14 @@ minutes once closed) are written at each pass.
 `2026-12-07 · trous sans raison valable : 1 (12 min, cible 0) · lots lancés : 6 · lancements refusés : 2`, then one line per hole
 with its machine, start, minutes and cause (still open ones included, counted on the day they began).
 
-`cadence moteur oublier <projet:lot>` forgets the launches and refusals of a lot: the engine may draw it again.
+`cadence moteur oublier <projet:lot>` forgets the launches and refusals of a lot: the engine may draw it again. The finished runs
+the machines show for it, recognised by their id at the next pass, no longer hold it back (a finished run without an id still does).
+
+`cadence moteur lu <projet:lot|tout>` marks the FINI of a lot (or all of them) as read.
+
+`cadence lead tour` prints, after the line of `cadence suivant`, the engine's open holes (or, with none, the last closed one) and
+each unread FINI: `moteur : trou ouvert sur dark depuis 10:34 UTC (6 min) : …`, `moteur : FINI non lu proj:L12 sur dark (run …) à
+10:34 UTC — cadence moteur lu proj:L12`. Nothing when the engine never ran under `CADENCE_HOME`.
 
 ## Running it periodically
 

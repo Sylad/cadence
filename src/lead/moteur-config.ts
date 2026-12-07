@@ -17,7 +17,12 @@ export interface MachineMoteur {
   etat: string;
   /** Commande jouée une fois quand un run lancé par le moteur n'est plus en cours (rapatrier sa branche, son journal) ; absente : rien. */
   recuperer?: string;
+  /** Secondes laissées à `lancer` pour rendre la main (600 : un lancement délégué passe par ssh) ; au-delà, son groupe de processus est tué. */
+  delai: number;
 }
+
+/** Délai de lancement par défaut, en secondes. */
+const DELAI_LANCER_S = 600;
 
 export interface ConfigMoteur {
   /** Le cadence.yaml qui déclare la clé ; son dossier est celui où les commandes sont jouées faute de projet. */
@@ -32,7 +37,7 @@ export interface ConfigMoteur {
 }
 
 const CLES = ['machines', 'heures', 'signal', 'grace'];
-const CLES_MACHINE = ['id', 'places', 'lancer', 'etat', 'recuperer'];
+const CLES_MACHINE = ['id', 'places', 'lancer', 'etat', 'recuperer', 'delai'];
 
 /** `HH:MM` → minutes depuis minuit ; `24:00` admis comme fin de journée. */
 function minutes(h: string, chemin: string): number {
@@ -51,6 +56,13 @@ function lirePlage(v: unknown, i: number): { de: number; a: number } {
 
 const texte = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
 
+/** `delai` d'une machine, en secondes : absent, 600 ; sinon un nombre > 0. */
+function lireDelai(v: unknown, chemin: string): number {
+  if (v == null) return DELAI_LANCER_S;
+  if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0) throw new RafError(`${chemin}.delai doit être un nombre de secondes > 0`);
+  return v;
+}
+
 function lireMachine(v: unknown, i: number): MachineMoteur {
   const chemin = `moteur.machines[${i}]`;
   if (!isObject(v)) throw new RafError(`${chemin} doit être une table (${CLES_MACHINE.join(', ')})`);
@@ -61,7 +73,8 @@ function lireMachine(v: unknown, i: number): MachineMoteur {
   if (typeof places !== 'number' || !Number.isInteger(places) || places < 1) throw new RafError(`${chemin}.places doit être un entier ≥ 1`);
   for (const k of ['lancer', 'etat'] as const) if (!texte(v[k])) throw new RafError(`${chemin}.${k} doit être une commande non vide`);
   if (v.recuperer != null && !texte(v.recuperer)) throw new RafError(`${chemin}.recuperer doit être une commande non vide`);
-  return { id: v.id, places, lancer: v.lancer as string, etat: v.etat as string, ...(v.recuperer ? { recuperer: v.recuperer as string } : {}) };
+  const delai = lireDelai(v.delai, chemin);
+  return { id: v.id, places, lancer: v.lancer as string, etat: v.etat as string, ...(v.recuperer ? { recuperer: v.recuperer as string } : {}), delai };
 }
 
 function minutesCle(v: unknown, cle: string, defaut: number): number {

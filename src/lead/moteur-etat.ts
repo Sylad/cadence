@@ -3,20 +3,34 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { holderAlive } from '../porte/lock.js';
+import { processStart } from '../proc.js';
 
-/** Un lot lancé par le moteur ; `fini` : il n'est plus en cours sur sa machine (vu au passage de cette heure). */
+/**
+ * Un lot lancé par le moteur. `run` : l'id du run que sa machine montre pour lui (le run se reconnaît par son id, jamais par le lot :
+ * un lot relancé sur la même machine a un autre run) ; `fini` : il n'est plus en cours (vu au passage de cette heure) ; `lu` : le lead
+ * a lu son FINI (`cadence moteur lu`), le tour ne le montre plus.
+ */
 export interface Lance {
   projet: string;
   lot: string;
   machine: string;
   a: string;
+  run?: string;
   fini?: string;
+  lu?: string;
 }
 
-/** Un trou ouvert sur une machine : place libre sans raison valable, depuis quand, pourquoi, signalé ou non. */
+/** Un projet sauté par le tirage pendant un trou, et pourquoi (dépôt tenu, plan illisible, porte refusée, lot refusé deux fois, lot à intégrer). */
+export interface Saute {
+  projet: string;
+  cause: string;
+}
+
+/** Un trou ouvert sur une machine : place libre sans raison valable, depuis quand, pourquoi, les projets sautés, signalé ou non. */
 export interface Trou {
   depuis: string;
   cause: string;
+  sautes?: Saute[];
   signale?: boolean;
 }
 
@@ -28,31 +42,43 @@ export interface EtatMoteur {
   trous: Record<string, Trou>;
   /** Les questions déjà signalées (`projet:lot`), pour ne les dire qu'une fois. */
   questions: string[];
+  /** Lots oubliés (`projet:lot`) dont les runs finis restent à ignorer au prochain passage (leur id passe dans `runsIgnores`). */
+  oublies: string[];
+  /** Ids de runs finis qui ne retiennent plus leur lot (oublié par le lead) : le moteur peut le tirer de nouveau. */
+  runsIgnores: string[];
 }
 
 /** Une ligne du journal (JSONL) ; `type` dit ce qui s'est passé, `minutes` la durée d'un trou refermé. */
 interface Evenement {
   a: string;
-  type: 'lance' | 'refus' | 'fini' | 'recupere' | 'trou' | 'signal' | 'question';
+  type: 'lance' | 'refus' | 'fini' | 'recupere' | 'ouverture' | 'trou' | 'signal' | 'question';
   machine?: string;
   projet?: string;
   lot?: string;
+  run?: string;
   cause?: string;
+  /** Les projets sautés par le tirage (ouverture, signal et fermeture d'un trou). */
+  sautes?: Saute[];
   minutes?: number;
 }
 
 const dossierMoteur = (home: string): string => join(home, 'moteur');
 const fichierEtat = (home: string): string => join(dossierMoteur(home), 'etat.json');
+/** Le moteur a-t-il déjà tourné sous `home` (état ou journal) ? */
+export const moteurConnu = (home: string): boolean => existsSync(fichierEtat(home)) || existsSync(fichierJournal(home));
 const fichierJournal = (home: string): string => join(dossierMoteur(home), 'journal.jsonl');
 
 export const cleLot = (projet: string, lot: string): string => `${projet}:${lot}`;
 
 /** L'état laissé par le dernier passage ; absent ou illisible : un état vide (le journal garde l'histoire). */
 export function lireEtat(home: string): EtatMoteur {
-  const vide: EtatMoteur = { lances: [], refus: {}, trous: {}, questions: [] };
+  const vide: EtatMoteur = { lances: [], refus: {}, trous: {}, questions: [], oublies: [], runsIgnores: [] };
   try {
     const e = JSON.parse(readFileSync(fichierEtat(home), 'utf8')) as Partial<EtatMoteur>;
-    return { lances: e.lances ?? [], refus: e.refus ?? {}, trous: e.trous ?? {}, questions: e.questions ?? [] };
+    return {
+      lances: e.lances ?? [], refus: e.refus ?? {}, trous: e.trous ?? {}, questions: e.questions ?? [],
+      oublies: e.oublies ?? [], runsIgnores: e.runsIgnores ?? [],
+    };
   } catch {
     return vide;
   }
@@ -82,20 +108,45 @@ export function lireJournal(home: string): Evenement[] {
   });
 }
 
+export const fichierVerrou = (home: string): string => join(dossierMoteur(home), 'passage.verrou');
+
+/** Le porteur écrit dans le verrou : `{ pid, start }` (JSON), ou un pid seul (verrou d'avant l'heure de démarrage) ; illisible : null. */
+function porteur(file: string): { pid: number; start?: string } | null {
+  let texte: string;
+  try {
+    texte = readFileSync(file, 'utf8').trim();
+  } catch {
+    return null;
+  }
+  try {
+    const j = JSON.parse(texte) as unknown;
+    if (typeof j === 'number') return { pid: j };
+    if (j && typeof j === 'object' && 'pid' in j) {
+      const { pid, start } = j as { pid: unknown; start?: unknown };
+      return { pid: Number(pid), ...(typeof start === 'string' && start ? { start } : {}) };
+    }
+  } catch {
+    /* illisible : null */
+  }
+  return null;
+}
+
 /**
  * Prend le verrou du passage : deux passages en même temps (minuteur et lead) lanceraient deux fois le même lot. Rend la fonction qui le
- * rend, ou null quand un processus vivant le tient ; le verrou d'un processus mort est repris.
+ * rend, ou null quand un processus vivant le tient. Le porteur est le pid ET son heure de démarrage (comme `holderAlive` de la porte) :
+ * après un redémarrage, un pid repris par un autre processus ne tient pas le verrou, il est repris ; un verrou illisible aussi.
  */
 export function prendreVerrou(home: string): (() => void) | null {
   mkdirSync(dossierMoteur(home), { recursive: true });
-  const file = join(dossierMoteur(home), 'passage.verrou');
+  const file = fichierVerrou(home);
+  const moi = JSON.stringify({ pid: process.pid, start: processStart(process.pid) ?? undefined });
   for (let essai = 0; essai < 2; essai++) {
     try {
-      writeFileSync(file, String(process.pid), { flag: 'wx' });
+      writeFileSync(file, moi, { flag: 'wx' });
       return () => rmSync(file, { force: true });
     } catch {
-      const pid = Number(readFileSync(file, 'utf8'));
-      if (Number.isInteger(pid) && pid > 0 && holderAlive(pid)) return null;
+      const h = porteur(file);
+      if (h && Number.isInteger(h.pid) && h.pid > 0 && holderAlive(h.pid, h.start)) return null;
       rmSync(file, { force: true });
     }
   }
@@ -116,16 +167,19 @@ interface Bilan {
   lances: number;
   refus: number;
   /** Les trous du jour avec leur cause et leurs minutes, encore ouverts compris. */
-  detail: { machine: string; depuis: string; minutes: number; cause: string; ouvert: boolean }[];
+  detail: { machine: string; depuis: string; minutes: number; cause: string; sautes: Saute[]; ouvert: boolean }[];
 }
 
 /** Le bilan de `jour` (heure locale) d'après le journal et les trous encore ouverts de l'état. */
 export function bilan(home: string, jour: string, now: Date): Bilan {
   const evs = lireJournal(home);
   const fermes = evs.filter((e) => e.type === 'trou' && e.cause !== undefined && jourLocal(e.a) === jour);
-  const detail: Bilan['detail'] = fermes.map((e) => ({ machine: e.machine ?? '?', depuis: e.a, minutes: e.minutes ?? 0, cause: e.cause!, ouvert: false }));
+  const detail: Bilan['detail'] = fermes.map((e) => ({
+    machine: e.machine ?? '?', depuis: e.a, minutes: e.minutes ?? 0, cause: e.cause!, sautes: e.sautes ?? [], ouvert: false,
+  }));
   for (const [machine, t] of Object.entries(lireEtat(home).trous)) {
-    if (jourLocal(t.depuis) === jour) detail.push({ machine, depuis: t.depuis, minutes: minutesEntre(t.depuis, now), cause: t.cause, ouvert: true });
+    if (jourLocal(t.depuis) !== jour) continue;
+    detail.push({ machine, depuis: t.depuis, minutes: minutesEntre(t.depuis, now), cause: t.cause, sautes: t.sautes ?? [], ouvert: true });
   }
   return {
     jour,

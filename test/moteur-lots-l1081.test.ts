@@ -7,7 +7,8 @@ import { Plan } from '../src/plan/plan.js';
 import { heureOuverte, lireMoteur } from '../src/lead/moteur-config.js';
 import { horsMoteur } from '../src/lead/moteur.js';
 import { lireRuns, substituer } from '../src/lead/moteur-machines.js';
-import { lireJournal } from '../src/lead/moteur-etat.js';
+import { fichierVerrou, lireJournal, prendreVerrou } from '../src/lead/moteur-etat.js';
+import { processStart } from '../src/proc.js';
 import { tempDir } from './helpers.js';
 
 // L1081 (D-71) : le moteur de lots. Un passage remplit les places libres des machines déclarées (clé moteur:) avec les lots de cadence suivant,
@@ -88,7 +89,7 @@ describe('L1081 — moteur de lots', () => {
     await passe(p, plus(1));
     expect(lances(p)).toEqual(['m1 alpha:L1']);
     const r = await passe(p, plus(10));
-    expect(r.out).toContain('fini alpha:L1 sur m1');
+    expect(r.out).toContain('FINI alpha:L1 sur m1');
     expect(readFileSync(join(p, 'recuperes.log'), 'utf8').trim()).toBe('alpha:L1');
     // alpha:L1 reste todo au plan (le moteur n'y écrit rien) : cadence suivant le rendrait encore, le moteur ne le relance pas
     expect(lances(p)).toEqual(['m1 alpha:L1', 'm1 alpha:L2']);
@@ -132,21 +133,23 @@ describe('L1081 — moteur de lots', () => {
     expect(JSON.parse((await cad(p, plus(1), 'moteur', 'bilan', '--json')).out).trous).toBe(0);
   });
 
-  it('R6 — un trou (place libre, lot tirable, heure ouverte) est signalé au-delà de signal minutes avec sa cause, puis compté au bilan', async () => {
+  it('R6 — un trou (place libre, heure ouverte, sans raison valable) est signalé au-delà de signal minutes avec sa cause, puis compté au bilan', async () => {
     const p = parent([{ id: 'm1' }], '  signal: 10');
     await project(p, 'alpha', [{ title: 'A1' }]);
     writeFileSync(join(p, 'refus.txt'), 'alpha:L1\n');
     await passe(p);
     expect((await passe(p, plus(5))).out).not.toContain('⚠ trou');
-    // la machine devient illisible : le trou ouvert à 10 h continue, signalé à 11 min ; à 12 min, alpha:L1 refusé deux fois est sauté,
-    // plus de lot tirable : raison valable, le trou se referme et compte au bilan
+    // la machine devient illisible : le trou ouvert à 10 h continue, signalé à 11 min ; à 12 min, alpha:L1 refusé deux fois est sauté :
+    // la place libre reste un trou (un lot refusé deux fois n'est pas une raison valable), avec sa cause
     writeFileSync(join(p, 'etat-m1.json'), 'pas du json');
     const r = await passe(p, plus(11));
-    expect(r.out).toContain('⚠ trou de 11 min sur m1 (place libre, lot tirable, heure ouverte) : état illisible');
+    expect(r.out).toContain('⚠ trou de 11 min sur m1 (place libre, heure ouverte, sans raison valable) : état illisible');
     writeFileSync(join(p, 'etat-m1.json'), '[]');
-    await passe(p, plus(12));
+    const r12 = await passe(p, plus(12));
+    expect(r12.out).toContain('trou : aucun lot tirable, projets sautés : alpha (L1 refusé 2 fois');
     const b = JSON.parse((await cad(p, plus(13), 'moteur', 'bilan', '--json')).out);
-    expect(b).toMatchObject({ trous: 1, minutes: 12, lances: 0, refus: 2 });
+    expect(b).toMatchObject({ trous: 1, minutes: 13, lances: 0, refus: 2 });
+    expect(b.detail[0]).toMatchObject({ ouvert: true, sautes: [{ projet: 'alpha', cause: expect.stringContaining('refusé 2 fois') }] });
     expect(lireJournal(home).filter((e) => e.type === 'signal')).toHaveLength(1);
   });
 
@@ -171,6 +174,127 @@ describe('L1081 — moteur de lots', () => {
   });
 });
 
+// Revue du 07-12 (non conforme) : C1 une place libre sans lot n'a de raison valable que si aucun projet n'est sauté ; C2 verrou au pid
+// ET à l'heure de démarrage ; C3 délai de lancement par machine, groupe tué, pas de second lot après un délai ; C4 trou et FINI au tour ;
+// note du 07-12 : un run fini se reconnaît par son id, jamais par le lot (un lot relancé sur la même machine est récupéré et signalé).
+describe('L1081 — revue du 07-12', () => {
+  const ouvertures = () => lireJournal(home).filter((e) => e.type === 'ouverture');
+
+  it('C1 — un projet sauté (dépôt tenu par un run délégué) fait de la place libre un trou, journalisé avec les projets sautés et leur cause', async () => {
+    const p = parent([{ id: 'm1' }, { id: 'm2' }]);
+    await project(p, 'alpha', [{ title: 'A1' }, { title: 'A2' }]);
+    writeFileSync(join(p, 'etat-m1.json'), JSON.stringify([{ projet: 'alpha', lot: 'L9' }]));
+    const r = await passe(p);
+    expect(lances(p)).toEqual([]);
+    expect(r.out).toContain('machine m2 : 0/1 places prises — 1 libre, trou : aucun lot tirable, projets sautés : alpha (dépôt tenu : run L9 en cours sur m1)');
+    expect(r.out).not.toContain('plan sans lot tirable');
+    expect(ouvertures()).toEqual([expect.objectContaining({ machine: 'm2', sautes: [{ projet: 'alpha', cause: 'dépôt tenu : run L9 en cours sur m1' }] })]);
+    expect(JSON.parse((await cad(p, plus(1), 'moteur', 'bilan', '--json')).out).trous).toBe(1);
+  });
+
+  it('C1 — un plan illisible n\'est pas une raison valable : trou, cause « plan illisible »', async () => {
+    const p = parent([{ id: 'm1' }]);
+    const beta = await project(p, 'beta', [{ title: 'B1' }]);
+    writeFileSync(join(beta, '.cadence/raf.yaml'), 'lots: [[[ pas du yaml\n');
+    const r = await passe(p);
+    expect(lances(p)).toEqual([]);
+    expect(r.out).toMatch(/trou : aucun lot tirable, projets sautés : beta \(plan illisible/);
+    expect(ouvertures()[0]!.sautes).toEqual([{ projet: 'beta', cause: expect.stringMatching(/^plan illisible/) }]);
+  });
+
+  it('C1 — un lot lancé, fini et pas intégré n\'est pas une raison valable : trou « à intégrer »', async () => {
+    const p = parent([{ id: 'm1' }]);
+    await project(p, 'alpha', [{ title: 'A1' }]);
+    await passe(p);
+    const r = await passe(p, plus(10));
+    expect(r.out).toContain('FINI alpha:L1 sur m1');
+    expect(r.out).toContain('trou : aucun lot tirable, projets sautés : alpha (L1 lancé, run fini : à intégrer');
+    expect(lances(p)).toEqual(['m1 alpha:L1']);
+  });
+
+  it('C1 — sans projet sauté, la place libre sans lot reste une raison valable (pas de trou)', async () => {
+    const p = parent([{ id: 'm1' }]);
+    await project(p, 'alpha', []);
+    const r = await passe(p);
+    expect(r.out).toContain('libre, plan sans lot tirable');
+    expect(ouvertures()).toEqual([]);
+  });
+
+  it('C2 — le verrou du passage porte pid et heure de démarrage : un pid vivant repris par un autre processus ne le tient pas', () => {
+    const rendre = prendreVerrou(home)!;
+    expect(JSON.parse(readFileSync(fichierVerrou(home), 'utf8'))).toEqual({ pid: process.pid, start: processStart(process.pid) });
+    expect(prendreVerrou(home)).toBeNull(); // tenu par ce processus, vivant
+    rendre();
+    // après un redémarrage : le même pid, vivant, mais un autre processus (autre heure de démarrage) — le verrou est repris
+    writeFileSync(fichierVerrou(home), JSON.stringify({ pid: process.pid, start: 'Mon Dec  7 03:00:00 2026' }));
+    const repris = prendreVerrou(home);
+    expect(repris).not.toBeNull();
+    repris!();
+    // un verrou d'avant (pid seul) d'un processus vivant tient toujours ; un verrou illisible est repris
+    writeFileSync(fichierVerrou(home), String(process.pid));
+    expect(prendreVerrou(home)).toBeNull();
+    writeFileSync(fichierVerrou(home), 'n\'importe quoi');
+    expect(prendreVerrou(home)).not.toBeNull();
+  });
+
+  it('C3 — délai de lancement par machine : au délai, tout le groupe de processus est tué et aucun second lot n\'est tiré sur la machine', async () => {
+    const p = tempDir();
+    writeFileSync(join(p, 'etat-m1.json'), '[]');
+    const lancer = `sleep 30 & echo $! >> ${p}/bg.pids; echo "{projet}:{lot}" >> ${p}/essais.log; sleep 30`;
+    writeFileSync(join(p, 'cadence.yaml'), `moteur:\n  machines:\n    - id: m1\n      places: 2\n      delai: 1\n      lancer: '${lancer}'\n      etat: 'cat etat-m1.json'\n`);
+    await project(p, 'alpha', [{ title: 'A1' }]);
+    await project(p, 'beta', [{ title: 'B1' }]);
+    const t = Date.now();
+    const r = await passe(p);
+    expect(Date.now() - t).toBeLessThan(10_000);
+    expect(r.out).toContain('refusé alpha:L1 sur m1 (1/2) : sans réponse en 1 s');
+    expect(r.out).toContain('plus de lancement sur m1 à ce passage');
+    expect(readFileSync(join(p, 'essais.log'), 'utf8').trim().split('\n')).toEqual(['alpha:L1']);
+    const bg = Number(readFileSync(join(p, 'bg.pids'), 'utf8').trim());
+    await new Promise((ok) => setTimeout(ok, 200));
+    expect(() => process.kill(bg, 0)).toThrow(); // l'enfant en arrière-plan du sh est mort avec son groupe
+  });
+
+  it('un run fini se reconnaît par son id : un lot relancé sur la même machine est récupéré et signalé ; lead tour montre trou et FINI non lus', async () => {
+    const p = parent([{ id: 'm1' }]);
+    await project(p, 'alpha', [{ title: 'A1' }]);
+    const etat = (runs: object[]) => writeFileSync(join(p, 'etat-m1.json'), JSON.stringify(runs));
+    await passe(p);
+    etat([{ id: 'r1', projet: 'alpha', lot: 'L1' }]);
+    await passe(p, plus(1));
+    etat([{ id: 'r1', projet: 'alpha', lot: 'L1', fini: true }]);
+    // le run r1 se montre fini : FINI tout de suite, sans attendre la grâce
+    expect((await passe(p, plus(2))).out).toContain('FINI alpha:L1 sur m1 (run r1)');
+    expect((await passe(p, plus(3))).out).toContain('à intégrer');
+    expect((await cad(p, plus(31), 'moteur', 'oublier', 'alpha:L1')).out).toContain('alpha:L1 oublié');
+    // oublié : l'ancien run fini r1 ne retient plus le lot, il est relancé sur la même machine
+    await passe(p, plus(32));
+    expect(lances(p)).toEqual(['m1 alpha:L1', 'm1 alpha:L1']);
+    etat([{ id: 'r1', projet: 'alpha', lot: 'L1', fini: true }, { id: 'r2', projet: 'alpha', lot: 'L1' }]);
+    expect((await passe(p, plus(33))).out).toContain('machine m1 : 1/1 places prises');
+    etat([{ id: 'r1', projet: 'alpha', lot: 'L1', fini: true }, { id: 'r2', projet: 'alpha', lot: 'L1', fini: true }]);
+    expect((await passe(p, plus(34))).out).toContain('FINI alpha:L1 sur m1 (run r2)');
+    expect(readFileSync(join(p, 'recuperes.log'), 'utf8').trim().split('\n')).toEqual(['alpha:L1', 'alpha:L1']);
+    expect(lireJournal(home).filter((e) => e.type === 'fini').map((e) => e.run)).toEqual(['r1', 'r2']);
+    // C4 : le tour montre le trou ouvert et le FINI non lu ; lu, le FINI n'y est plus
+    const tour = await cad(p, plus(40), 'lead', 'tour');
+    expect(tour.out).toContain('moteur : trou ouvert sur m1 depuis 10:34 UTC (6 min) : aucun lot tirable, projets sautés : alpha (L1 lancé, run fini : à intégrer');
+    expect(tour.out).toContain('moteur : FINI non lu alpha:L1 sur m1 (run r2) à 10:34 UTC — cadence moteur lu alpha:L1');
+    expect((await cad(p, plus(41), 'moteur', 'lu', 'alpha:L1')).out).toBe('1 FINI marqué lu');
+    expect((await cad(p, plus(42), 'lead', 'tour')).out).not.toContain('FINI non lu');
+  });
+
+  it('C4 — le tour montre le dernier trou refermé quand aucun n\'est ouvert', async () => {
+    const p = parent([{ id: 'm1' }]);
+    await project(p, 'alpha', [{ title: 'A1' }]);
+    writeFileSync(join(p, 'etat-m1.json'), 'pas du json');
+    await passe(p);
+    writeFileSync(join(p, 'etat-m1.json'), '[]');
+    await passe(p, plus(7));
+    expect((await cad(p, plus(8), 'lead', 'tour')).out).toContain('moteur : dernier trou sur m1 le 2026-12-07 à 10:00 UTC, 7 min : état illisible');
+  });
+});
+
 describe('L1081 — pièces du moteur', () => {
   it('heures ouvertes : plage simple, plage qui passe minuit, aucune plage', () => {
     const cfg = lireMoteur('c.yaml', { machines: [{ id: 'a', lancer: 'x', etat: 'y' }], heures: ['22:00-06:00', '12:00-13:00'] });
@@ -188,13 +312,16 @@ describe('L1081 — pièces du moteur', () => {
     expect(() => lireMoteur('c', { machines: [{ id: 'a', etat: 'y' }] })).toThrow('lancer doit être une commande');
     expect(() => lireMoteur('c', { machines: [m, m] })).toThrow('déclaré deux fois');
     expect(() => lireMoteur('c', { machines: [m], heures: ['7h-23h'] })).toThrow('heure invalide');
-    expect(lireMoteur('c', { machines: [m] })).toMatchObject({ signal: 10, grace: 3, machines: [{ places: 1 }] });
+    expect(lireMoteur('c', { machines: [m] })).toMatchObject({ signal: 10, grace: 3, machines: [{ places: 1, delai: 600 }] });
+    expect(lireMoteur('c', { machines: [{ ...m, delai: 30 }] }).machines[0]!.delai).toBe(30);
+    expect(() => lireMoteur('c', { machines: [{ ...m, delai: 0 }] })).toThrow('delai doit être un nombre de secondes > 0');
   });
 
   it('les commandes : valeurs posées, une valeur non sûre refusée ; la sortie d\'état en liste ou en { runs }', () => {
     expect(substituer('go {projet} {lot}', { projet: 'a/b', lot: 'L1', dir: '/x y', machine: 'm' })).toEqual({ cmd: 'go a/b L1' });
     expect(substituer('cd {dir}', { projet: 'a', lot: 'L1', dir: '/x y', machine: 'm' })).toMatchObject({ erreur: expect.stringContaining('$CADENCE_MOTEUR_DIR') });
     expect(lireRuns('{"runs":[{"projet":"a","lot":"L1","question":true},{"lot":"L2"}]}')).toEqual([{ projet: 'a', lot: 'L1', question: 'question en attente' }]);
+    expect(lireRuns('[{"id":"r1","projet":"a"},{"run":"r2","projet":"b","fini":true}]')).toEqual([{ id: 'r1', projet: 'a' }, { id: 'r2', projet: 'b', fini: true }]);
     expect(() => lireRuns('{}')).toThrow('ni liste');
   });
 

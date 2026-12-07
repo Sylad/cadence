@@ -2,7 +2,8 @@
 // avec les lots que rend `cadence suivant`, seul responsable de l'ordre ; le moteur ne fait que boucher les trous. Il voit les runs de chaque
 // machine (runs délégués compris, qui tiennent leur dépôt), ne relance jamais un lot qu'il a lancé, passe au lot suivant quand un lancement
 // est refusé, saute un lot refusé deux fois, ne tire ni un lot de banc ni un lot dont le travail est dans un autre dépôt, récupère les runs finis
-// et signale au lead chaque trou de plus de `signal` minutes avec sa cause. L'état est sur disque : un redémarrage ne perd rien.
+// et signale au lead chaque trou de plus de `signal` minutes avec sa cause et les projets sautés. Un run se reconnaît par son id, jamais par
+// son lot. L'état est sur disque : un redémarrage ne perd rien.
 import { dirname } from 'node:path';
 import type { Day } from '../dates.js';
 import { RafError, type Lot } from '../plan/plan-types.js';
@@ -10,8 +11,10 @@ import { leadTourEntries, type TourEntry } from './lead.js';
 import { prochainLot, type Suivant } from './suivant.js';
 import { disponibilite, type Disponibilite } from './lancement.js';
 import { heureOuverte, trouverMoteur, type ConfigMoteur, type MachineMoteur } from './moteur-config.js';
-import { etatMachine, jouer, projetsParRacine, type EtatMachine, type RunVu } from './moteur-machines.js';
-import { cleLot, ecrireEtat, journaliser, lireEtat, minutesEntre, prendreVerrou, type EtatMoteur, type Lance } from './moteur-etat.js';
+import { etatMachine, jouer, projetsParRacine, type Echec, type EtatMachine, type RunVu } from './moteur-machines.js';
+import {
+  cleLot, ecrireEtat, journaliser, lireEtat, lireJournal, minutesEntre, moteurConnu, prendreVerrou, type EtatMoteur, type Lance, type Saute, type Trou,
+} from './moteur-etat.js';
 
 /** Un lot refusé ce nombre de fois n'est plus tiré (jusqu'à `cadence moteur oublier`). */
 const REFUS_MAX = 2;
@@ -35,10 +38,12 @@ interface Passage {
   lignes: string[];
   /** projet → pourquoi il est tenu (run vu sur une machine, lot lancé à l'instant). */
   tenus: Map<string, string>;
-  /** Lots vus sur une machine (en cours ou finis), lancés par d'autres que le moteur : jamais tirés. */
-  vusAilleurs: Set<string>;
+  /** Lots vus sur une machine (en cours ou finis), lancés par d'autres que le moteur : jamais tirés ; `fini` : à intégrer. */
+  vusAilleurs: Map<string, 'en cours' | 'fini'>;
   /** Lots refusés pendant ce passage : on passe au suivant. */
   refusesIci: Map<string, string>;
+  /** Lots écartés du tirage sans raison valable (refusé deux fois, lancé et fini : à intégrer) → cause : ils font d'une place libre un trou. */
+  ecartes: Map<string, string>;
 }
 
 const iso = (d: Date): string => d.toISOString();
@@ -46,12 +51,22 @@ const iso = (d: Date): string => d.toISOString();
 /** Le dossier d'un projet du tour, sinon celui de la clé `moteur:`. */
 const dirDe = (p: Passage, projet: string): string => p.entries.find((e) => e.row.project === projet)?.dir ?? dirname(p.cfg.file);
 
-/** Le lot est-il écarté du tirage du moteur ? Une question est signalée une fois pour un lot refusé deux fois. */
+/**
+ * Le lot est-il écarté du tirage du moteur ? Une question est signalée une fois pour un lot refusé deux fois. Un lot de banc ou d'un autre
+ * dépôt est écarté pour une raison valable ; un lot refusé deux fois, ou lancé et fini sans être intégré, est noté dans `ecartes` : si la
+ * place reste libre, c'est un trou, avec cette cause.
+ */
 function ecarte(p: Passage, projet: string, lot: Lot): boolean {
   const cle = cleLot(projet, lot.id);
-  if (p.refusesIci.has(cle) || p.vusAilleurs.has(cle) || horsMoteur(lot) !== null) return true;
-  if (p.etat.lances.some((l) => cleLot(l.projet, l.lot) === cle)) return true;
+  if (p.refusesIci.has(cle) || horsMoteur(lot) !== null) return true;
+  const lance = p.etat.lances.find((l) => cleLot(l.projet, l.lot) === cle);
+  if (lance?.fini || p.vusAilleurs.get(cle) === 'fini') {
+    p.ecartes.set(cle, `${lot.id} lancé, run fini : à intégrer${lance ? ` (fini à ${lance.fini!.slice(11, 16)} UTC sur ${lance.machine})` : ''}`);
+    return true;
+  }
+  if (lance || p.vusAilleurs.has(cle)) return true;
   if ((p.etat.refus[cle] ?? 0) < REFUS_MAX) return false;
+  p.ecartes.set(cle, `${lot.id} refusé ${p.etat.refus[cle]} fois (cadence moteur oublier ${cle})`);
   question(p, `refus:${cle}`, { projet, lot: lot.id, cause: `lancement refusé ${p.etat.refus[cle]} fois : lot sauté (cadence moteur oublier ${cle} pour le reprendre)` });
   return true;
 }
@@ -71,16 +86,40 @@ function lireMachines(p: Passage): Map<string, EtatMachine> {
 }
 
 const enCours = (runs: RunVu[]): RunVu[] => runs.filter((r) => !r.fini);
-const vuSur = (l: Lance, runs: RunVu[]): boolean => enCours(runs).some((r) => r.projet === l.projet && (r.lot === undefined || r.lot === l.lot));
+/** Le lot lancé est-il en cours sur sa machine ? Par l'id de son run quand il est connu (jamais par le lot : un ancien run du même lot n'est pas lui). */
+const vuSur = (l: Lance, runs: RunVu[]): boolean =>
+  enCours(runs).some((r) => (l.run ? r.id === l.run : r.projet === l.projet && (r.lot === undefined || r.lot === l.lot)));
 
-/** Les lots lancés qui ne sont plus en cours sur leur machine (après la grâce) passent finis, et sont récupérés. */
+/**
+ * Donne à chaque lot lancé sans run connu l'id du run en cours que sa machine montre pour lui (même projet et même lot, id que ne porte
+ * aucun autre lancement) : ensuite il se suit par cet id.
+ */
+function nommerRuns(p: Passage, vues: Map<string, EtatMachine>): void {
+  const pris = new Set(p.etat.lances.flatMap((l) => (l.run ? [l.run] : [])));
+  for (const l of p.etat.lances.filter((x) => !x.fini && !x.run)) {
+    const v = vues.get(l.machine);
+    if (!v || 'erreur' in v) continue;
+    const r = enCours(v.runs).find((x) => x.id && !pris.has(x.id) && x.projet === l.projet && x.lot === l.lot);
+    if (r?.id) {
+      l.run = r.id;
+      pris.add(r.id);
+    }
+  }
+}
+
+/**
+ * Les lots lancés qui ne sont plus en cours sur leur machine passent finis, et sont récupérés : leur run montré fini (par son id), ou
+ * absent de la machine après la grâce. Chaque FINI est dit une fois, reste « non lu » au tour jusqu'à `cadence moteur lu`.
+ */
 function recupererFinis(p: Passage, vues: Map<string, EtatMachine>): void {
   for (const l of p.etat.lances.filter((x) => !x.fini)) {
     const v = vues.get(l.machine);
-    if (!v || 'erreur' in v || vuSur(l, v.runs) || minutesEntre(l.a, p.now) < p.cfg.grace) continue;
+    if (!v || 'erreur' in v || vuSur(l, v.runs)) continue;
+    const montreFini = l.run !== undefined && v.runs.some((r) => r.id === l.run && r.fini);
+    if (!montreFini && minutesEntre(l.a, p.now) < p.cfg.grace) continue;
     l.fini = iso(p.now);
-    journaliser(p.home, { a: l.fini, type: 'fini', machine: l.machine, projet: l.projet, lot: l.lot });
-    p.lignes.push(`fini ${l.projet}:${l.lot} sur ${l.machine} (lancé à ${l.a.slice(11, 16)} UTC)`);
+    journaliser(p.home, { a: l.fini, type: 'fini', machine: l.machine, projet: l.projet, lot: l.lot, ...(l.run ? { run: l.run } : {}) });
+    p.lignes.push(`FINI ${l.projet}:${l.lot} sur ${l.machine}${l.run ? ` (run ${l.run})` : ''}, lancé à ${l.a.slice(11, 16)} UTC`);
     recuperer(p, l);
   }
 }
@@ -90,14 +129,21 @@ function recuperer(p: Passage, l: Lance): void {
   const m = p.cfg.machines.find((x) => x.id === l.machine);
   if (!m?.recuperer) return;
   const dir = dirDe(p, l.projet);
-  const erreur = jouer(m.recuperer, { projet: l.projet, lot: l.lot, dir, machine: l.machine }, { cwd: dir, env: p.env, lancement: false });
-  journaliser(p.home, { a: iso(p.now), type: 'recupere', machine: l.machine, projet: l.projet, lot: l.lot, ...(erreur ? { cause: erreur } : {}) });
+  const erreur = jouer(m.recuperer, { projet: l.projet, lot: l.lot, dir, machine: l.machine }, { cwd: dir, env: p.env })?.cause;
+  journaliser(p.home, {
+    a: iso(p.now), type: 'recupere', machine: l.machine, projet: l.projet, lot: l.lot, ...(l.run ? { run: l.run } : {}), ...(erreur ? { cause: erreur } : {}),
+  });
   if (erreur) p.lignes.push(`⚠ récupération de ${l.projet}:${l.lot} sur ${l.machine} en échec : ${erreur}`);
 }
 
 /** Un run vu sur `machine` : il tient son projet, son lot n'est pas tiré, sa question est signalée une fois ; rend la clé de sa question. */
 function noterRun(p: Passage, machine: string, r: RunVu): string | null {
-  if (r.lot) p.vusAilleurs.add(cleLot(r.projet, r.lot));
+  // un run fini dont le lead a oublié le lot ne le retient plus (reconnu par son id)
+  if (r.fini && r.id && p.etat.runsIgnores.includes(r.id)) return null;
+  if (r.lot) {
+    const cle = cleLot(r.projet, r.lot);
+    if (p.vusAilleurs.get(cle) !== 'en cours') p.vusAilleurs.set(cle, r.fini ? 'fini' : 'en cours');
+  }
   if (r.fini) return null;
   p.tenus.set(r.projet, r.lot ? `run ${r.lot} en cours sur ${machine}` : `run en cours sur ${machine}`);
   if (!r.question) return null;
@@ -109,6 +155,7 @@ function noterRun(p: Passage, machine: string, r: RunVu): string | null {
 /** Les runs vus sur les machines, puis les lots lancés par le moteur que leur machine ne montre pas encore : chacun tient son projet. */
 function noterRuns(p: Passage, vues: Map<string, EtatMachine>): void {
   const questions = new Set<string>();
+  ignorerOublies(p, vues);
   for (const [machine, v] of vues) {
     if ('erreur' in v) continue;
     for (const r of v.runs) {
@@ -119,6 +166,21 @@ function noterRuns(p: Passage, vues: Map<string, EtatMachine>): void {
   // une question répondue sort de la liste : la suivante du même run sera signalée
   p.etat.questions = p.etat.questions.filter((q) => !q.startsWith('question:') || questions.has(q));
   for (const l of p.etat.lances.filter((x) => !x.fini)) if (!p.tenus.has(l.projet)) p.tenus.set(l.projet, `${l.lot} lancé sur ${l.machine} à ${l.a.slice(11, 16)} UTC`);
+}
+
+/**
+ * Les lots oubliés par le lead (`cadence moteur oublier`) : les runs finis que les machines montrent pour eux, reconnus par leur id, ne
+ * retiendront plus le lot (un run fini sans id le retient toujours). L'oubli est consommé quand toutes les machines ont été lues.
+ */
+function ignorerOublies(p: Passage, vues: Map<string, EtatMachine>): void {
+  if (!p.etat.oublies.length) return;
+  for (const v of vues.values()) {
+    if ('erreur' in v) continue;
+    for (const r of v.runs) {
+      if (r.fini && r.id && r.lot && p.etat.oublies.includes(cleLot(r.projet, r.lot)) && !p.etat.runsIgnores.includes(r.id)) p.etat.runsIgnores.push(r.id);
+    }
+  }
+  if ([...vues.values()].every((v) => !('erreur' in v))) p.etat.oublies = [];
 }
 
 /** Places prises sur la machine : ses runs en cours, plus les lots lancés par le moteur qu'elle ne montre pas encore (grâce). */
@@ -134,24 +196,69 @@ function chaleur(d: Disponibilite | null, id: string): { chaude?: string; inconn
   return m?.raisons.length ? { chaude: m.raisons.join(', ') } : {};
 }
 
-/** Tire et lance des lots sur la machine jusqu'à remplir `libres` places ; rend ce qui reste libre et pourquoi. */
-function remplir(p: Passage, m: MachineMoteur, libres: number): { reste: number; vide?: string; refus?: string } {
+/**
+ * Les projets que le tirage a sautés, avec leur cause : ceux de `cadence suivant` (dépôt tenu, plan illisible, porte refusée), ses lots en
+ * cours qui attendent la revue (lancés, à intégrer), et les lots que le moteur a écartés sans raison valable (refusé deux fois, à intégrer).
+ * Vide : la place libre a une raison valable (plan sans lot tirable) ; sinon c'est un trou.
+ */
+function sautes(p: Passage, s: Suivant): Saute[] {
+  return [
+    ...s.skipped.map((k) => ({ projet: k.project, cause: k.reason })),
+    ...s.waiting.map((w) => ({ projet: w.project, cause: w.reason })),
+    ...[...p.ecartes].map(([cle, cause]) => ({ projet: cle.slice(0, cle.lastIndexOf(':')), cause })),
+  ];
+}
+
+/** « alpha (dépôt tenu : …) ; beta (plan illisible : …) » */
+const texteSautes = (l: Saute[]): string => l.map((x) => `${x.projet} (${x.cause})`).join(' ; ');
+
+/** Ce qui reste d'une machine après le remplissage : places libres, et pourquoi (raison valable `vide`, ou trou `trou` avec les projets sautés). */
+interface Reste {
+  reste: number;
+  vide?: string;
+  trou?: string;
+  sautes?: Saute[];
+}
+
+/** Plus de lot à tirer : un refus de ce passage ou un projet sauté laisse un trou ; sinon la place libre a une raison valable. */
+function sansLot(p: Passage, s: Suivant, reste: number, refus: string | undefined): Reste {
+  const sa = sautes(p, s);
+  if (refus) return { reste, trou: refus, sautes: sa };
+  if (sa.length) return { reste, trou: `aucun lot tirable, projets sautés : ${texteSautes(sa)}`, sautes: sa };
+  return { reste, vide: s.reason ?? 'aucun lot tirable' };
+}
+
+/** Un lancement refusé : compté, journalisé, dit ; rend la cause du trou qu'il laisse. Après un délai, plus rien n'est tiré sur la machine. */
+function noterRefus(p: Passage, m: MachineMoteur, x: { projet: string; lot: string }, echec: Echec): string {
+  const cle = cleLot(x.projet, x.lot);
+  p.etat.refus[cle] = (p.etat.refus[cle] ?? 0) + 1;
+  p.refusesIci.set(cle, echec.cause);
+  journaliser(p.home, { a: iso(p.now), type: 'refus', machine: m.id, ...x, cause: echec.cause });
+  const suite = echec.delai ? `plus de lancement sur ${m.id} à ce passage` : 'lot suivant';
+  p.lignes.push(`refusé ${cle} sur ${m.id} (${p.etat.refus[cle]}/${REFUS_MAX}) : ${echec.cause} — ${suite}`);
+  return `lancement de ${cle} refusé : ${echec.cause}`;
+}
+
+/**
+ * Tire et lance des lots sur la machine jusqu'à remplir `libres` places ; rend ce qui reste libre et pourquoi. Un lancement refusé passe
+ * au lot suivant ; un lancement sans réponse dans le délai de la machine (groupe tué) arrête la machine pour ce passage : un second lot
+ * n'y est pas tiré. Plus de lot : raison valable seulement si aucun projet n'a été sauté.
+ */
+function remplir(p: Passage, m: MachineMoteur, libres: number): Reste {
   let reste = libres;
   let refus: string | undefined;
   while (reste > 0) {
+    p.ecartes.clear();
     const s: Suivant = prochainLot(p.parent, p.today, {
       cap: Number.POSITIVE_INFINITY, env: p.env, now: p.now, entries: p.entries, tenus: p.tenus, ecarte: (projet, lot) => ecarte(p, projet, lot),
     });
-    if (!s.next) return { reste, ...(refus ? { refus } : { vide: s.reason ?? 'aucun lot tirable' }) };
+    if (!s.next) return sansLot(p, s, reste, refus);
     const { project: projet, lot, dir } = s.next;
     const cle = cleLot(projet, lot);
-    const erreur = jouer(m.lancer, { projet, lot, dir, machine: m.id }, { cwd: dir, env: p.env, lancement: true });
-    if (erreur) {
-      p.etat.refus[cle] = (p.etat.refus[cle] ?? 0) + 1;
-      p.refusesIci.set(cle, erreur);
-      refus = `lancement de ${cle} refusé : ${erreur}`;
-      journaliser(p.home, { a: iso(p.now), type: 'refus', machine: m.id, projet, lot, cause: erreur });
-      p.lignes.push(`refusé ${cle} sur ${m.id} (${p.etat.refus[cle]}/${REFUS_MAX}) : ${erreur} — lot suivant`);
+    const echec = jouer(m.lancer, { projet, lot, dir, machine: m.id }, { cwd: dir, env: p.env, delaiS: m.delai });
+    if (echec) {
+      refus = noterRefus(p, m, { projet, lot }, echec);
+      if (echec.delai) return { reste, trou: refus, sautes: sautes(p, s) };
       continue;
     }
     p.etat.lances.push({ projet, lot, machine: m.id, a: iso(p.now) });
@@ -163,23 +270,32 @@ function remplir(p: Passage, m: MachineMoteur, libres: number): { reste: number;
   return { reste };
 }
 
-/** Ouvre, prolonge, signale ou referme le trou de la machine ; `cause` null : pas de trou (machine pleine, ou raison valable). */
-function majTrou(p: Passage, machine: string, cause: string | null): void {
+/**
+ * Ouvre, prolonge, signale ou referme le trou de la machine ; `cause` null : pas de trou (machine pleine, ou raison valable). Chaque
+ * trou est journalisé à son ouverture, à son signal et à sa fermeture, avec les projets sautés par le tirage (`sautes`).
+ */
+function majTrou(p: Passage, machine: string, cause: string | null, sautes: Saute[] = []): void {
   const ouvert = p.etat.trous[machine];
-  if (cause === null) {
-    if (!ouvert) return;
-    journaliser(p.home, { a: ouvert.depuis, type: 'trou', machine, cause: ouvert.cause, minutes: minutesEntre(ouvert.depuis, p.now) });
-    delete p.etat.trous[machine];
-    return;
-  }
-  const t = ouvert ? { ...ouvert, cause } : { depuis: iso(p.now), cause };
+  if (cause === null) return fermerTrou(p, machine);
+  const avec = sautes.length ? { sautes } : {};
+  const t: Trou = { depuis: ouvert?.depuis ?? iso(p.now), cause, ...avec, ...(ouvert?.signale ? { signale: true } : {}) };
+  if (!ouvert) journaliser(p.home, { a: t.depuis, type: 'ouverture', machine, cause, ...avec });
   const duree = minutesEntre(t.depuis, p.now);
   if (!t.signale && duree >= p.cfg.signal) {
     t.signale = true;
-    journaliser(p.home, { a: iso(p.now), type: 'signal', machine, cause, minutes: duree });
-    p.lignes.push(`⚠ trou de ${duree} min sur ${machine} (place libre, lot tirable, heure ouverte) : ${cause}`);
+    journaliser(p.home, { a: iso(p.now), type: 'signal', machine, cause, ...avec, minutes: duree });
+    p.lignes.push(`⚠ trou de ${duree} min sur ${machine} (place libre, heure ouverte, sans raison valable) : ${cause}`);
   }
   p.etat.trous[machine] = t;
+}
+
+/** Referme le trou ouvert de la machine, s'il y en a un : journalisé avec son début, sa cause, ses projets sautés et ses minutes. */
+function fermerTrou(p: Passage, machine: string): void {
+  const t = p.etat.trous[machine];
+  if (!t) return;
+  const minutes = minutesEntre(t.depuis, p.now);
+  journaliser(p.home, { a: t.depuis, type: 'trou', machine, cause: t.cause, ...(t.sautes?.length ? { sautes: t.sautes } : {}), minutes });
+  delete p.etat.trous[machine];
 }
 
 /** Une machine : ses places, ce qui la laisse libre, les lancements ; la ligne qui le dit et le trou à jour. */
@@ -210,8 +326,10 @@ function passerMachine(p: Passage, m: MachineMoteur, v: EtatMachine, d: () => Di
     p.lignes.push(`machine ${m.id} : ${m.places}/${m.places} places prises`);
     return majTrou(p, m.id, null);
   }
-  p.lignes.push(`${etatLigne} — ${r.reste} libre : ${r.refus}`);
-  majTrou(p, m.id, r.refus ?? 'place libre sans lancement');
+  const cause = r.trou ?? 'place libre sans lancement';
+  p.lignes.push(`${etatLigne} — ${r.reste} libre, trou : ${cause}`);
+  if (r.trou?.startsWith('lancement') && r.sautes?.length) p.lignes.push(`  projets sautés : ${texteSautes(r.sautes)}`);
+  majTrou(p, m.id, cause, r.sautes ?? []);
 }
 
 /**
@@ -227,9 +345,10 @@ export function passage(parent: string, today: Day, o: { env: NodeJS.ProcessEnv;
   try {
     const p: Passage = {
       parent, today, now: o.now, env: o.env, home: o.home, cfg, etat: lireEtat(o.home), entries: leadTourEntries(parent, today, undefined, o.depth),
-      lignes: [], tenus: new Map(), vusAilleurs: new Set(), refusesIci: new Map(),
+      lignes: [], tenus: new Map(), vusAilleurs: new Map(), refusesIci: new Map(), ecartes: new Map(),
     };
     const vues = lireMachines(p);
+    nommerRuns(p, vues);
     recupererFinis(p, vues);
     noterRuns(p, vues);
     const ouverte = heureOuverte(cfg.heures, o.now);
@@ -247,19 +366,61 @@ export function passage(parent: string, today: Day, o: { env: NodeJS.ProcessEnv;
   }
 }
 
-/** Oublie un lot (lancements et refus) : le moteur pourra le tirer de nouveau. Rend vrai s'il y avait quelque chose à oublier. */
-export function oublier(home: string, cle: string): boolean {
+/** Joue `f` sur l'état, sous le verrou du passage ; `geste` nomme la commande dans le refus. */
+function sousVerrou<T>(home: string, geste: string, f: (e: EtatMoteur) => T): T {
   const rendre = prendreVerrou(home);
-  if (!rendre) throw new RafError('moteur oublier : un passage est en cours, réessayer dans un instant');
+  if (!rendre) throw new RafError(`moteur ${geste} : un passage est en cours, réessayer dans un instant`);
   try {
     const e = lireEtat(home);
+    const r = f(e);
+    ecrireEtat(home, e);
+    return r;
+  } finally {
+    rendre();
+  }
+}
+
+/**
+ * Oublie un lot (lancements, refus, et les runs finis que les machines montrent pour lui, reconnus par leur id au prochain passage) :
+ * le moteur pourra le tirer de nouveau. Rend vrai s'il y avait quelque chose à oublier.
+ */
+export function oublier(home: string, cle: string): boolean {
+  return sousVerrou(home, 'oublier', (e) => {
     const avant = e.lances.length + Object.keys(e.refus).length + e.questions.length;
     e.lances = e.lances.filter((l) => cleLot(l.projet, l.lot) !== cle);
     delete e.refus[cle];
     e.questions = e.questions.filter((q) => q !== `refus:${cle}`);
-    ecrireEtat(home, e);
+    if (!e.oublies.includes(cle)) e.oublies.push(cle);
     return e.lances.length + Object.keys(e.refus).length + e.questions.length < avant;
-  } finally {
-    rendre();
+  });
+}
+
+/** Marque lus les FINI d'un lot (`projet:lot`), ou tous (`tout`) : le tour ne les montre plus. Rend le nombre marqué. */
+export function marquerLus(home: string, cible: string, now: Date): number {
+  return sousVerrou(home, 'lu', (e) => {
+    const lus = e.lances.filter((l) => l.fini && !l.lu && (cible === 'tout' || cleLot(l.projet, l.lot) === cible));
+    for (const l of lus) l.lu = iso(now);
+    return lus.length;
+  });
+}
+
+const hhmm = (a: string): string => `${a.slice(11, 16)} UTC`;
+
+/**
+ * Les lignes du moteur dans `cadence lead tour` : les trous ouverts (sinon le dernier trou refermé) avec leur cause, puis chaque FINI non
+ * lu. Rien quand le moteur n'a jamais tourné sous `home`.
+ */
+export function tourMoteurLignes(home: string, now: Date): string[] {
+  if (!moteurConnu(home)) return [];
+  const e = lireEtat(home);
+  const lignes = Object.entries(e.trous).map(([m, t]) => `moteur : trou ouvert sur ${m} depuis ${hhmm(t.depuis)} (${minutesEntre(t.depuis, now)} min) : ${t.cause}`);
+  if (!lignes.length) {
+    const dernier = lireJournal(home).filter((x) => x.type === 'trou').at(-1);
+    if (dernier) lignes.push(`moteur : dernier trou sur ${dernier.machine ?? '?'} le ${dernier.a.slice(0, 10)} à ${hhmm(dernier.a)}, ${dernier.minutes ?? 0} min : ${dernier.cause ?? '?'}`);
+    else lignes.push('moteur : aucun trou');
   }
+  for (const l of e.lances.filter((x) => x.fini && !x.lu)) {
+    lignes.push(`moteur : FINI non lu ${l.projet}:${l.lot} sur ${l.machine}${l.run ? ` (run ${l.run})` : ''} à ${hhmm(l.fini!)} — cadence moteur lu ${l.projet}:${l.lot}`);
+  }
+  return lignes;
 }

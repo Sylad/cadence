@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse, stringify } from 'yaml';
@@ -9,6 +10,7 @@ import { ecritAcceptation } from './accept-helpers.js';
 import { gitRepo, tempDir } from './helpers.js';
 import { sceller } from './montage-sans-vague.js';
 import { candidats, main, mesurer } from '../scripts/critere-negatif.mjs';
+import { datePremierCommit, ficheAvantCritereNegatif, SEUIL_CRITERE_NEGATIF } from '../src/spec-montee.js';
 
 // D-27 (2/2, L759) : chaque fiche et chaque jeu de tests d'acceptation porte au moins un critère négatif (ce qui ne doit PAS arriver) ;
 // une fiche commitée d'avant la règle reçoit un avertissement, pas un refus (chemin de montée, revue du 01-12).
@@ -17,6 +19,14 @@ const root = join(import.meta.dirname, '..');
 const lire = (f: string) => parse(readFileSync(join(root, f), 'utf8')) as any;
 const ECRAN = 'docs/etudes/superpowers/specs/2026-10-10-etape-spec-fiche-exemple.yaml';
 const BACK = 'docs/etudes/superpowers/specs/2026-10-11-etape-spec-back-fiche-exemple.yaml';
+/** Une date d'avant le seuil du critère négatif (fiche d'avant la règle) et une d'après (fiche neuve). */
+const AVANT = '2026-11-01T10:00:00+01:00';
+const APRES = '2026-12-08T10:00:00+01:00';
+/** `git add -A` puis un commit daté (date d'auteur et de commit), comme une fiche commitée ce jour-là. */
+const commitDate = (repo: string, msg: string, date?: string) => {
+  git(repo, 'add', '-A');
+  execFileSync('git', ['commit', '-q', '-m', msg], { cwd: repo, stdio: 'ignore', env: { ...process.env, ...(date ? { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } : {}) } });
+};
 const sansNegatif = (f: any) => {
   for (const r of f.regles) delete r.negatif;
   return f;
@@ -89,13 +99,23 @@ function cli(repo: string, ...argv: string[]) {
 }
 
 /** L1 en cours, acceptation scellée à vert: false et commande d'acceptation verte ; `change` retouche la fiche, les tests ou l'acceptation avant le scellé. */
-function depot(change: (repo: string, a: ReturnType<typeof ecritAcceptation>) => void = () => {}) {
+/** `date` : la fiche et l'acceptation sont commitées ce jour-là (premier commit de la fiche compris), le plan ensuite à la date du jour. */
+function depot(change: (repo: string, a: ReturnType<typeof ecritAcceptation>) => void = () => {}, date?: string) {
   const repo = gitRepo();
-  const a = ecritAcceptation(repo);
-  change(repo, a);
-  sceller(repo, a.json);
-  git(repo, 'add', '-A');
-  git(repo, 'commit', '-q', '-m', 'test(L1): acceptation scellée');
+  const avant = { a: process.env.GIT_AUTHOR_DATE, c: process.env.GIT_COMMITTER_DATE };
+  if (date) process.env.GIT_AUTHOR_DATE = process.env.GIT_COMMITTER_DATE = date;
+  let a: ReturnType<typeof ecritAcceptation>;
+  try {
+    a = ecritAcceptation(repo);
+    change(repo, a);
+    sceller(repo, a.json);
+    commitDate(repo, 'test(L1): acceptation scellée', date);
+  } finally {
+    for (const [k, v] of [['GIT_AUTHOR_DATE', avant.a], ['GIT_COMMITTER_DATE', avant.c]] as const) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
   cli(repo, 'init', '--project', 'demo');
   cli(repo, 'add', 'Lot un');
   cli(repo, 'start', 'L1');
@@ -113,15 +133,14 @@ const retoucheFiche = (repo: string, fiche: string, f: (doc: any) => void) => {
 };
 
 /** Un dépôt avec la fiche d'écran exemple à `docs/specs/ecran/fiche.yaml`, commitée ou non, avec ou sans critère négatif. */
-function depotFiche(o: { commitee: boolean; negatifCommite?: boolean }) {
+function depotFiche(o: { commitee: boolean; negatifCommite?: boolean; date?: string }) {
   const repo = gitRepo();
   const fiche = 'docs/specs/ecran/fiche.yaml';
   mkdirSync(join(repo, 'docs/specs/ecran'), { recursive: true });
   const ecrit = (doc: any) => writeFileSync(join(repo, fiche), stringify(doc));
   if (o.commitee) {
     ecrit(o.negatifCommite ? lire(ECRAN) : sansNegatif(lire(ECRAN)));
-    git(repo, 'add', '-A');
-    git(repo, 'commit', '-q', '-m', 'docs(L1): fiche');
+    commitDate(repo, 'docs(L1): fiche', o.date ?? AVANT);
   }
   ecrit(sansNegatif(lire(ECRAN)));
   return { repo, fiche };
@@ -145,14 +164,47 @@ describe('cadence spec check : refus sur une fiche neuve, avertissement sur une 
     expect(r.out).toContain(`✗ ${SANS_CRITERE_NEGATIF}`);
   });
 
-  it('fiche déjà commitée sans critère négatif : code 0, résumé et avertissement ⚠ qui dit quoi ajouter', () => {
+  it('fiche commitée avant le seuil sans critère négatif : code 0, résumé et avertissement ⚠ qui dit quoi ajouter', () => {
     const { repo, fiche } = depotFiche({ commitee: true });
     const r = cli(repo, 'spec', 'check', fiche);
     expect(r.code).toBe(0);
     expect(r.out).toContain(`⚠ ${SANS_CRITERE_NEGATIF}`);
+    expect(r.out).toContain(`commitée avant le ${SEUIL_CRITERE_NEGATIF}`);
     expect(r.out).toContain('negatif: true');
     expect(r.out).toContain('fiche valide');
     expect(r.out).not.toContain('✗');
+  });
+
+  // L759/t1 : HEAD seul ne suffit pas comme repère — une fiche neuve commitée sans critère négatif serait passée pour une fiche d'avant.
+  it('fiche neuve COMMITÉE sans critère négatif (premier commit le jour du seuil ou après) : refusée, code 1, jamais un simple ⚠', () => {
+    for (const date of [APRES, `${SEUIL_CRITERE_NEGATIF}T00:30:00+01:00`]) {
+      const { repo, fiche } = depotFiche({ commitee: true, date });
+      const r = cli(repo, 'spec', 'check', fiche);
+      expect(r.code).toBe(1);
+      expect(r.out).toContain(`✗ ${SANS_CRITERE_NEGATIF}`);
+      expect(r.out).not.toContain('⚠');
+    }
+  });
+
+  it('fiche d\'avant le seuil retouchée ou renommée après lui : reste d\'avant (date du premier commit, renommage suivi)', () => {
+    const { repo, fiche } = depotFiche({ commitee: true });
+    writeFileSync(join(repo, fiche), `${readFileSync(join(repo, fiche), 'utf8')}# retouche\n`);
+    commitDate(repo, 'docs(L1): retouche', APRES);
+    git(repo, 'mv', fiche, 'docs/specs/ecran/fiche-renommee.yaml');
+    commitDate(repo, 'docs(L1): renommage', APRES);
+    expect(datePremierCommit(join(repo, 'docs/specs/ecran/fiche-renommee.yaml'))).toBe('2026-11-01');
+    const r = cli(repo, 'spec', 'check', 'docs/specs/ecran/fiche-renommee.yaml');
+    expect(r.code).toBe(0);
+    expect(r.out).toContain(`⚠ ${SANS_CRITERE_NEGATIF}`);
+  });
+
+  it('clone superficiel dont l\'historique s\'arrête sur la fiche : date illisible, avertie plutôt que refusée à tort', () => {
+    const { repo, fiche } = depotFiche({ commitee: true, date: APRES });
+    const clone = join(tempDir(), 'clone');
+    execFileSync('git', ['clone', '-q', '--depth', '1', `file://${repo}`, clone], { stdio: 'ignore' });
+    expect(datePremierCommit(join(clone, fiche))).toBe('inconnu');
+    expect(ficheAvantCritereNegatif(join(clone, fiche))).toBe(true);
+    expect(ficheAvantCritereNegatif(join(repo, fiche))).toBe(false);
   });
 
   it('fiche commitée AVEC son critère négatif, retiré dans la copie de travail : refusée — la règle ne se perd pas une fois posée', () => {
@@ -202,12 +254,23 @@ describe('cadence spec green : un jeu d\'acceptation rouge sans critère négati
   });
 
   it('fiche d\'avant la règle (aucune règle negatif: true) : avertissement sur la sortie d\'erreur, le jeu passe quand même au vert', () => {
-    const { repo, a } = depot((repo, a) => retoucheFiche(repo, a.fiche, sansNegatif));
+    const { repo, a } = depot((repo, a) => retoucheFiche(repo, a.fiche, sansNegatif), AVANT);
     const r = cli(repo, 'spec', 'green', 'L1');
     expect(r.code).toBe(0);
     expect(r.err).toContain('⚠ L1 :');
     expect(r.err).toContain("n'a aucune règle « negatif: true »");
     expect(vertDe(repo, a.json)).toBe(true);
+  });
+
+  it('fiche neuve commitée sans aucune règle negatif: true (L759/t1) : refus, code 2, le fichier reste à vert: false', () => {
+    const { repo, a } = depot((repo, a) => retoucheFiche(repo, a.fiche, sansNegatif), APRES);
+    const head = git(repo, 'rev-parse', 'HEAD');
+    const r = cli(repo, 'spec', 'green', 'L1');
+    expect(r.code).toBe(2);
+    expect(r.err).toContain('fiche neuve');
+    expect(r.err).not.toContain('⚠');
+    expect(vertDe(repo, a.json)).toBe(false);
+    expect(git(repo, 'rev-parse', 'HEAD')).toBe(head);
   });
 
   it('fiche qui a un critère négatif, aucun parmi les règles du lot : refus, le fichier reste à vert: false et rien n\'est commité', () => {
@@ -239,12 +302,16 @@ describe('cadence spec green : un jeu d\'acceptation rouge sans critère négati
     expect(vertDe(repo, a.json)).toBe(false);
   });
 
-  it('un lot déjà vert sans empreintes (L526) n\'est pas rejugé : ses empreintes sont posées même sans critère négatif', () => {
+  // La fiche a un critère négatif mais les fichiers listés n'en ont aucun test : un jeu rouge serait refusé (code 2) ; s'il est déjà vert, il ne
+  // doit pas être rejugé. Sans la garde sur `vert`, ce test échoue (une fiche sans aucune règle négative ne donnerait qu'un ⚠ et passerait).
+  it('un lot déjà vert sans empreintes (L526) n\'est pas rejugé : ses empreintes sont posées même sans test de critère négatif', () => {
     const repo = gitRepo();
     const a = ecritAcceptation(repo, { vert: true });
-    retoucheFiche(repo, a.fiche, sansNegatif);
+    const negatifs = (parse(readFileSync(join(repo, a.fiche), 'utf8')).regles as any[]).filter((r) => r.negatif === true).flatMap((r) => r.tests as string[]);
+    expect(negatifs.length).toBeGreaterThan(0);
+    writeFileSync(join(repo, a.test), readFileSync(join(repo, a.test), 'utf8').split('\n').filter((l) => !negatifs.some((n) => l.includes(n))).join('\n'));
     git(repo, 'add', '-A');
-    git(repo, 'commit', '-q', '-m', 'docs(L1): fiche antérieure à L759');
+    git(repo, 'commit', '-q', '-m', 'docs(L1): fiche et tests');
     cli(repo, 'init', '--project', 'demo');
     cli(repo, 'add', 'Lot un');
     cli(repo, 'start', 'L1');
@@ -252,6 +319,7 @@ describe('cadence spec green : un jeu d\'acceptation rouge sans critère négati
     git(repo, 'add', '-A');
     git(repo, 'commit', '-q', '-m', 'plan: L1');
     const r = cli(repo, 'spec', 'green', 'L1');
+    expect(r.err).not.toContain('critère négatif');
     expect(r.code).toBe(0);
     expect(JSON.parse(readFileSync(join(repo, a.json), 'utf8')).empreintes).toBeTruthy();
   });
@@ -283,10 +351,57 @@ describe('mesure du lot : scripts/critere-negatif.mjs (L759)', () => {
     expect(mesurer([], {}).part).toBeNull();
   });
 
-  it('le classement du dépôt couvre toutes les paires du plan : aucune « à classer », et la part de la page de mesure est celle calculée', () => {
-    const m = JSON.parse(main(['--json'], root));
+  // L759/t2 : sur un plan figé au 07-12, pas sur le plan vivant — un lot ouvert demain qui cite un lot spec fini ne met pas la suite au rouge.
+  const FIGE = join(root, 'test/fixtures/critere-negatif-l759');
+  const mesureFigee = () => JSON.parse(main(['--json', '--plan', join(FIGE, 'plan.yaml'), '--archive', join(FIGE, 'sans-archive')], root));
+
+  it('le classement du dépôt couvre toutes les paires du plan figé au 07-12 : aucune « à classer », et la part de la page de mesure est celle calculée', () => {
+    const m = mesureFigee();
+    expect(m.paires).toBe(45);
     expect(m.aClasser).toEqual([]);
     const page = readFileSync(join(root, 'docs/mesures/critere-negatif-l759.md'), 'utf8');
     expect(page).toContain(`**${m.pris.length} lots sur ${m.echappes.length}, ${Math.round(m.part * 100)} %.**`);
+  });
+
+  it('un lot neuf du plan qui cite un lot spec fini sans être classé ne change pas le résultat du test : la mesure lit le plan qu\'on lui donne', () => {
+    const dir = tempDir();
+    const fige = parse(readFileSync(join(FIGE, 'plan.yaml'), 'utf8'));
+    fige.lots.push({ id: 'L9999', status: 'todo', created: '2026-12-08', title: 'suite de L456' });
+    writeFileSync(join(dir, 'raf.yaml'), stringify(fige));
+    const vivant = JSON.parse(main(['--json', '--plan', join(dir, 'raf.yaml'), '--archive', join(dir, 'sans-archive')], root));
+    expect(vivant.aClasser).toEqual(['L456>L9999']);
+    expect(mesureFigee().aClasser).toEqual([]);
+  });
+
+  it('la page de mesure dit sa base : les 45 paires et les 6 lots spec à défaut échappé, peu pour conclure', () => {
+    const m = mesureFigee();
+    const page = readFileSync(join(root, 'docs/mesures/critere-negatif-l759.md'), 'utf8');
+    expect(page).toContain(`${m.paires} paires`);
+    expect(page).toContain(`seuls ${m.echappes.length} lots spec ont un défaut échappé`);
+    expect(page).toMatch(/indicati|tendance/);
+  });
+});
+
+describe('mineurs de la revue r1 (L759)', () => {
+  it('orchestrate-budget-correction : negatif: true est sur une règle qui dit ce qui ne doit PAS arriver, et un de ses tests le vérifie', () => {
+    const f = lire('docs/specs/orchestrate-budget-correction/fiche.yaml');
+    const negatives = f.regles.filter((r: any) => r.negatif === true);
+    expect(negatives.map((r: any) => r.id)).toEqual(['R5']);
+    for (const r of negatives) {
+      expect(r.enonce).toMatch(/il n'y a pas ce préfixe/);
+      expect(r.tests.some((t: string) => /: pas de « correction non jouée »/.test(t))).toBe(true);
+    }
+  });
+
+  it('agents/code-reviewer.md : la grille d\'une fiche et le mode fiche vérifient le critère négatif (constat majeur s\'il manque)', () => {
+    const agent = readFileSync(join(root, 'agents/code-reviewer.md'), 'utf8');
+    const lignes = agent.split('\n').filter((l) => l.includes('Negative criterion (L759)'));
+    expect(lignes).toHaveLength(2);
+    for (const l of lignes) {
+      expect(l).toContain('`negatif: true`');
+      expect(l).toMatch(/must NOT happen/);
+      expect(l).toMatch(/\*major\*/);
+      expect(l).toMatch(/positive behaviour/);
+    }
   });
 });

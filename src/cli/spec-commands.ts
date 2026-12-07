@@ -2,7 +2,7 @@
 import { dirtyPaths } from '../git.js';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { dirname, join, posix, relative, resolve } from 'node:path';
+import { join, posix, relative, resolve } from 'node:path';
 import { readPorteConfig } from '../porte/porte-config.js';
 import { readPlanConfig } from '../plan/plan-config.js';
 import { type Day } from '../dates.js';
@@ -13,7 +13,7 @@ import { Plan, RafError } from '../plan/plan.js';
 import { localHolding } from '../repo/repo-busy.js';
 import { type Acceptation, findAcceptation, modeSpecGreen, parseAcceptation, resealAcceptation, resealForGreen, runAcceptation, setVert } from '../acceptation/accept.js';
 import { checkFiche, critereNegatifManquant, deriveQa, readFiche, summary } from '../spec.js';
-import { parse } from 'yaml';
+import { ficheAvantCritereNegatif, SEUIL_CRITERE_NEGATIF } from '../spec-montee.js';
 import { sansCritereNegatif } from '../acceptation/accept-regles.js';
 import { readLanguage } from '../language.js';
 import { type Ctx, type EarlyCtx, type Io } from './context.js';
@@ -199,24 +199,7 @@ function specReseal(
   return 0;
 }
 
-/**
- * Le chemin de montée du critère négatif (D-27) : vrai quand la fiche est déjà commitée (HEAD de son dépôt) SANS critère négatif — une fiche
- * d'avant la règle, qui reçoit un avertissement au lieu d'un refus. Une fiche neuve (absente de HEAD, ou hors dépôt git), ou dont la version
- * commitée a déjà son critère négatif, est refusée sans lui : la règle ne se perd pas une fois posée.
- */
-function ficheAvantCritereNegatif(path: string): boolean {
-  try {
-    const dir = dirname(path);
-    const rel = git(dir, ['ls-files', '--full-name', '--', path]).trim();
-    if (!rel) return false;
-    const top = git(dir, ['rev-parse', '--show-toplevel']).trim();
-    return critereNegatifManquant(parse(git(top, ['show', `HEAD:${rel}`]))) !== null;
-  } catch {
-    return false;
-  }
-}
-
-const MONTEE = "fiche commitée d'avant le critère négatif : avertissement, pas encore un refus — marquer « negatif: true » la règle qui dit ce qui ne doit PAS arriver";
+const MONTEE = `fiche commitée avant le ${SEUIL_CRITERE_NEGATIF}, d'avant le critère négatif : avertissement, pas encore un refus — marquer « negatif: true » la règle qui dit ce qui ne doit PAS arriver`;
 
 /**
  * `cadence spec check|qa <fiche>` : code 0 valide, 1 écarts, 2 usage ou fichier illisible. `qa` imprime la section expectations.md de l'écran.

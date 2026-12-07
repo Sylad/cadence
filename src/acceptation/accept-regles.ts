@@ -6,6 +6,7 @@ import { parse } from 'yaml';
 import { citedRefs } from '../plan/link.js';
 import type { Ref } from '../plan/plan.js';
 import { estNegative } from '../spec.js';
+import { ficheAvantCritereNegatif, SEUIL_CRITERE_NEGATIF } from '../spec-montee.js';
 import { listAcceptations, parseAcceptation, type Acceptation } from './accept.js';
 
 // Les règles dont un lot doit les tests sur une fiche partagée par plusieurs lots (fiche accept-regles-du-lot, issue #25).
@@ -119,7 +120,8 @@ export function reglesDuLotPourBrief(o: { repo: string; lot: string; fiche: stri
  * La raison pour laquelle l'acceptation `json` (chemin relatif au dépôt) n'a pas de critère négatif, ou null quand elle en a un.
  * Les règles du lot sont celles de `reglesDuLotPourBrief` (clé « regles », sinon ses commits sur une fiche partagée, sinon toute la fiche) ;
  * il en faut une `negatif: true` dont un test prévu (« Rn — … ») figure, tel quel, dans l'un des fichiers listés.
- * `montee` : la fiche n'a aucune règle `negatif: true` — une fiche d'avant la règle, que le lead signale sans refuser (chemin de montée).
+ * `montee` : la fiche n'a aucune règle `negatif: true` et son premier commit est d'avant `SEUIL_CRITERE_NEGATIF` (`ficheAvantCritereNegatif`) — une fiche
+ * d'avant la règle, que le lead signale sans refuser (chemin de montée). Une fiche neuve sans règle `negatif: true` est refusée.
  */
 export function sansCritereNegatif(repo: string, json: string, a: Acceptation, partage: Partage): { message: string; montee: boolean } | null {
   let doc: unknown;
@@ -130,7 +132,11 @@ export function sansCritereNegatif(repo: string, json: string, a: Acceptation, p
   }
   const brutes: unknown = (doc as { regles?: unknown } | null)?.regles;
   const regles = (Array.isArray(brutes) ? brutes : []).filter((r): r is Record<string, unknown> => typeof r === 'object' && r !== null && !Array.isArray(r));
-  if (!regles.some(estNegative)) return { message: `${json} : la fiche ${a.fiche} n'a aucune règle « negatif: true » (fiche d'avant le critère négatif)`, montee: true };
+  if (!regles.some(estNegative)) {
+    return ficheAvantCritereNegatif(join(repo, a.fiche))
+      ? { message: `${json} : la fiche ${a.fiche} n'a aucune règle « negatif: true » (fiche commitée avant le ${SEUIL_CRITERE_NEGATIF}, d'avant le critère négatif)`, montee: true }
+      : { message: `${json} : la fiche ${a.fiche} n'a aucune règle « negatif: true » — fiche neuve (commitée le ${SEUIL_CRITERE_NEGATIF} ou après, ou pas encore commitée) : une règle « negatif: true » dit ce qui ne doit PAS arriver`, montee: false };
+  }
   const siennes = reglesDuLotPourBrief({ repo, lot: a.lot, fiche: a.fiche, acceptation: json, partage });
   const dues = siennes ? regles.filter((r) => siennes.has(String(r.id))) : regles;
   const negatives = dues.filter(estNegative);

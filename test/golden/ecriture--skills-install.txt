@@ -15,7 +15,7 @@ cadence-reference-verifier (agent) : installé
 cadence-ux-reviewer (agent) : installé
 <RACINE>/cas-ecriture--skills-install/travail/projet/.claude
 == fichiers neufs
---- neuf : .claude/agents/cadence-code-reviewer.md (137 lignes, empreinte eJwajKv4tHAQbF7cyU_QA1)
+--- neuf : .claude/agents/cadence-code-reviewer.md (139 lignes, empreinte 5aLAtGo9_hmtxYFjyjzO5c)
 --- neuf : .claude/agents/cadence-doc-keeper.md
 ---
 name: cadence-doc-keeper

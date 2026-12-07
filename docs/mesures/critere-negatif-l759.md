@@ -23,6 +23,10 @@ node scripts/critere-negatif.mjs --json
 
 **2 lots sur 6, 33 %.**
 
+Base étroite : sur 45 paires candidates, seuls 6 lots spec ont un défaut échappé. Un lot de plus ou de moins pris déplace la part
+de 15 à 20 points ; le chiffre est indicatif (une tendance à suivre), pas une preuve. Le test de la mesure porte sur ces 45 paires,
+figées au 07-12 dans `test/fixtures/critere-negatif-l759/plan.yaml` ; la commande lit le plan vivant.
+
 | Lot spec | Défaut échappé (lot qui le corrige) | Un critère négatif l'aurait pris ? |
 |---|---|---|
 | L456 | faux incidents : commit d'une vague lancée après (L458), d'une livraison tolérée (L503) | oui : « jamais d'incident pour un commit toléré » |

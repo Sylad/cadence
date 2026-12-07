@@ -1,0 +1,735 @@
+# Plan figé au 07-12 (L759/t2) : les lots des 45 paires candidates de la mesure du critère négatif, tirés de .cadence/raf.yaml et
+# .cadence/archive/ ; le test de la mesure porte sur lui, pas sur le plan vivant.
+lots:
+  - id: L401
+    screen: page
+    status: done
+    created: 2026-10-28
+    finished: 2026-10-28
+    title: "Panneau des lots (mod cadence-hud, Pane) : arborescence projet → lots
+      parents → sous-lots des projets du dossier, état (en cours, prêt, en
+      vague, rendu, en question), liens after: ; lecture seule, rafraîchi sur
+      changement de plan ou de vague ; repli lisible sur terminal"
+  - id: L403
+    spec: true
+    status: done
+    created: 2026-10-28
+    finished: 2026-11-01
+    title: "Porte de tests déportée (orchestrate.gate.host) : build et tests d'une
+      vague ou de verify --gate joués en ssh sur une autre machine, au sha
+      poussé dans un dépôt nu de cette machine, dépendances en cache par
+      empreinte du lockfile ; repli local si l'hôte ne répond pas, dit dans la
+      sortie ; générique (aucun nom de machine dans le code)"
+  - id: L406
+    status: done
+    created: 2026-10-28
+    finished: 2026-10-28
+    title: "Passe fix sans commit : une session fix qui ne commite rien relance la
+      revue sur les mêmes commits (L401 : 2 passes perdues le 28-10 ; 51
+      avertissements « fix sans nouveau commit » dans les états de vague) —
+      exiger un commit ou une raison dans la sortie, sinon ne pas compter la
+      passe ni relancer la revue à l'identique ; mesure avant/après, test"
+  - id: L407
+    status: done
+    created: 2026-10-28
+    finished: 2026-10-30
+    title: "Réponse sur une vague vivante : --answer est refusé tant qu'un autre lot
+      de la vague tourne (L401 bloqué ~15 min le 28-10) — l'accepter et la faire
+      prendre par la vague vivante (file de réponses lue entre deux étapes),
+      test"
+  - id: L422
+    status: done
+    created: 2026-10-29
+    finished: 2026-11-02
+    title: "Table finale d'orchestrate : une sous-tâche proposée dont le fichier
+      cité a été modifié par un commit du lot postérieur à la revue qui l'a
+      émise est marquée « peut-être déjà traitée (<sha>) » (28-10 : L230 ouvert
+      sur des propositions déjà corrigées, 5 passes perdues)"
+  - id: L447
+    spec: true
+    status: done
+    created: 2026-10-30
+    finished: 2026-10-30
+    title: "Goulot perf « bug de code » (74 des 107 passes de correction classées,
+      69 %, fenêtre 24→30-10 ; 45 % de passes non classées, 37 sans revue sur
+      tests rouges) : sous-classer les constats « bug de code » des revues (cas
+      limite non testé, test existant cassé, contrat ou fiche mal lu, oubli d'un
+      appelant, …) dans cadence corrections/perf, désigner le maillon dominant,
+      et y poser UN mécanisme (brief implement, auto-vérification avant rendu,
+      porte locale…) ; mesure : part conforme du premier coup et causes sur la
+      fenêtre suivante"
+  - id: L451
+    status: dropped
+    created: 2026-10-30
+    finished: 2026-10-30
+    title: "Mécanisme du goulot (suite de L447) : cadence corrections --classify du
+      30-10 — 563 passes bug-code sous-classées, cas limite 404 (72 %), maillon
+      dominant brief implement (425/563, 75 %) ; poser LE mécanisme prévu par la
+      fiche L447 (R8/R11 : reformuler une puce du bloc L428 de
+      templates/orchestrate/implement.md, section Limits and rules : énumérer
+      les cas limites du contrat avant de coder et en tester chacun), sans
+      second bloc ; mesure : part conforme du premier coup et part « cas limite
+      » sur la fenêtre suivante, depuis la date du commit"
+  - id: L456
+    spec: true
+    status: done
+    created: 2026-10-30
+    finished: 2026-10-30
+    title: "Une session de vague ne commite jamais sur la branche principale d'un
+      AUTRE dépôt que celui de son lot (cluster-sante L1 a commité 3 commits sur
+      developpeur-gitops main le 30-10, à un deploy.sh près de la prod) : le
+      brief l'interdit, l'orchestrateur détecte en fin de session un commit sur
+      la branche principale d'un dépôt frère cité par le lot (ou de tout dépôt
+      du dossier parent) et rend le lot avec le constat ; la voie prévue est une
+      branche wip/<projet>-<lot> ; doc et test"
+  - id: L458
+    status: done
+    created: 2026-10-30
+    finished: 2026-10-30
+    title: "Faux positif de L456 : la tolérance des lots d'une AUTRE vague vivante
+      du même dossier ne voit pas une vague lancée APRÈS celle qui contrôle
+      (30-10 21:25 : 2026-10-30-2110-cx a rendu codex:L50 pour e61c61f a33fed9
+      9f53e75 de warhammer40k:L62, vague 2026-10-30-2120-wh lancée 10 min plus
+      tard) — relire le registre des vagues au moment du contrôle (et celles
+      finies pendant la session) ; test avec une vague lancée après"
+  - id: L469
+    spec: true
+    status: done
+    created: 2026-10-30
+    finished: 2026-11-04
+    title: "Plans riches — livré ≠ terminé (deliver écrit delivered: et l'état
+      livré, blocs par chemins) (manque M7 de l'étude maritime-atlas
+      docs/plan/etude-migration-cadence.md, Q-MIG1 du 30-10 : lire sa ligne pour
+      le contenu minimal ; générique, sans rien de propre à Aether)"
+  - id: L477
+    spec: true
+    status: done
+    created: 2026-10-31
+    finished: 2026-11-12
+    title: "Cliquet (suite de L462) : une fonction qui grossit sous le pire chiffre
+      de son fichier passe, et comparerMigration compense un défaut neuf
+      (fichier neuf) par un gain ailleurs — compter la somme des excès par
+      fichier et par règle, refuser un défaut neuf même compensé ; test sur les
+      deux cas mesurés par la revue"
+  - id: L497
+    spec: true
+    status: done
+    created: 2026-10-31
+    finished: 2026-10-31
+    title: "Sonde de cas limites avant la revue (goulot « bug de code » : cas limite
+      64 % des passes bug-code depuis la consigne L447, 69 % avant — la consigne
+      écrite n'a rien changé) : étape d'orchestrate entre implement et review,
+      session Sonnet neuve qui lit le diff du lot (et la fiche s'il y en a une)
+      et cherche à le casser par des tests aux bornes (vide, absent, double,
+      mauvais type, refusé, forme réelle des données, autres appelants) ; tout
+      test qui échoue revient à implement comme constat avant la revue Opus ;
+      clé orchestrate.probe (absente = rien ne change), posée sur cadence seul
+      pour l'essai ; mesure par L430 (part bug-code et cas limite, lots à ≥ 2
+      passes, tokens par lot) pour garder ou retirer"
+  - id: L498
+    spec: true
+    status: done
+    created: 2026-10-31
+    finished: 2026-11-07
+    title: "File de lots pré-approuvés tirée à chaque créneau libre (inventaire des
+      pertes du 31-10 (17→31-10) : 2 569 min de mur sans aucune session, 1,58
+      créneau occupé sur 3 en moyenne) : le lead approuve une liste ordonnée de
+      lots (projet:lot) une fois, chaque vague vivante ou une vague neuve en
+      tire le suivant dès qu'un créneau se libère, sans attendre le lead ; un
+      lot non mûr (question, after non clos, uses tenu) est sauté et dit ; avec
+      L421 (ajout à une vague vivante)"
+  - id: L503
+    status: done
+    created: 2026-10-31
+    finished: 2026-11-04
+    title: "Faux incident sur le commit gitops d'une livraison tolérée (31-10 :
+      livraison de warhammer L221 pendant sa vague → deliver commite le bump
+      dans developpeur-gitops avec un message qui cite L221 → le contrôle des
+      dépôts voisins (L456/L458) rend L220 pour « commit sur la branche
+      principale d'un autre dépôt ») : un commit d'un dépôt voisin posé par
+      cadence deliver --sha d'un lot prêt de la vague (journal des livraisons,
+      sha livré) est toléré comme le push du lead, avec une ligne au journal"
+  - id: L504
+    status: done
+    created: 2026-10-31
+    finished: 2026-11-04
+    title: "Clé de config posée avant sa mise en service (31-10 : L497 active
+      orchestrate.probe dans le cadence.yaml du dépôt de cadence ; la copie en
+      service la refuse → toute commande cadence sur le dépôt casse, intégration
+      de L480 morte en route) : la revue ou la porte refuse un lot qui pose dans
+      le cadence.yaml de cadence une clé inconnue de la copie en service (la clé
+      s'active après npm run service) ; et une reprise --integrate qui meurt sur
+      une erreur de config laisse le lot « suspended » dans une vague « done »
+      sans issue (--integrate, --replay et --resume refusent) : remettre le lot
+      rendu à l'intégration, ou accepter --integrate sur ce cas"
+  - id: L506
+    status: done
+    created: 2026-11-01
+    finished: 2026-11-04
+    title: "Porte déportée : un pid par commande distante (pas un seul wt/<id>.pid
+      écrasé) — après un délai suivi d'une autre commande, le groupe du build en
+      délai n'est pas tué sur l'hôte (R19, mineur de la revue de L403)"
+  - id: L507
+    status: done
+    created: 2026-11-01
+    finished: 2026-11-04
+    title: "Porte déportée : au Ctrl-C/SIGTERM d'une vague (gate-place) et pendant
+      gate.install de verify --gate, tuer le ssh local et fermer côté hôte
+      (R10/R19, mineur de la revue de L403)"
+  - id: L510
+    status: done
+    created: 2026-11-01
+    finished: 2026-11-01
+    title: "Faux rouges, porte à lanceur unique (testReplay) : un test vert seul à ≥
+      80 % de son délai est classé « délai trop juste » au lieu de partir en
+      correction ; un rouge déjà rouge seul au sha de départ ne part ni en
+      correction ni en escalade ; cadence corrections mesure les passes lancées
+      sur des tests terminées sans changement de code, sur deux fenêtres. Les
+      portes composées (warhammer L61, evatosorus L45) sont L512"
+  - id: L511
+    status: done
+    created: 2026-11-01
+    finished: 2026-11-01
+    title: "qa-reviewer : chaque agent ouvre son propre contexte de navigateur
+      (profil isolé) — 01-11 : deux QA lancées en parallèle (warhammer L222,
+      avatar L13) partageaient le navigateur Playwright, l'une a lu un onglet de
+      l'autre site puis le navigateur s'est fermé ; d'ici là, le skill lead dit
+      « une QA à la fois »"
+  - id: L512
+    spec: true
+    status: done
+    created: 2026-11-01
+    finished: 2026-11-01
+    title: "Rejeu isolé des tests rouges pour une porte composée (&&, sous-shells) :
+      aujourd'hui testReplay est refusé (config.ts:470), donc ni le rejeu seul
+      de L350 ni le délai trop juste et le rouge au départ de L510 ne jouent
+      pour warhammer (backend && frontend) ni evatosorus — faux rouges du 31-10
+      (L61 : 4 corrections + escalade Fable ; L45 : correction Fable). Rejeu par
+      partie de la porte (préfixe de chemin → commande, ex. frontend/ → cd
+      frontend && npx vitest run {files}) puis config des deux projets"
+  - id: L514
+    status: done
+    created: 2026-11-01
+    finished: 2026-11-04
+    title: "Rejeu isolé des tests rouges pour une porte node --test (evatosorus) :
+      lire le titre → fichier dans la sortie (location:) et prouver l'exécution
+      d'un test vert sans fichier imprimé, sans changer failedTests pour les
+      autres lanceurs — suite de L512 (décision de Sylvain du 01-11), faux rouge
+      evatosorus L45"
+  - id: L534
+    spec: true
+    status: done
+    created: 2026-11-02
+    finished: 2026-11-03
+    title: "Jeu de données « pires cas » pour les lots d'écran (issue #22, compte
+      pro) : un jeu réaliste posé une fois à côté du jeu de démo (noms longs ou
+      d'une lettre, compte à 0 et à 1, champs optionnels absents, grands
+      nombres, texte non latin, liste longue), branché au même endroit que la
+      démo et basculé en mode dev seulement (?data=worst) ; spec-writer,
+      ux-reviewer et qa-reviewer capturent chaque état avec les deux jeux ; le
+      jeu reste en test de non-régression (idée : skill break-ui
+      d'emilkowalski/skills, MIT)"
+  - id: L538
+    spec: true
+    status: done
+    created: 2026-11-02
+    finished: 2026-11-02
+    title: "Ligne de base du cliquet à l'intégration : un lot qui baisse
+      qualite-baseline.json depuis un main ancien entre en conflit au rebase ou
+      rend le cliquet rouge au sommet intégré (02-11 : L485, L486, L487, L536,
+      L465 — un rebase manuel chaque fois) ; l'intégration recalcule la base sur
+      main + les baisses propres au lot (même méthode que les rebases manuels du
+      02-11), avec un test"
+  - id: L541
+    status: done
+    created: 2026-11-02
+    finished: 2026-11-02
+    title: "Base du cliquet fusionnée en silence au rebase (suite de L538, hypothèse
+      R8 de sa fiche) : sans conflit textuel, git garde une base ancienne qui
+      resserre des fichiers sous main (vu le 02-11 sur L485, L486 et L536 :
+      cliquet rouge au sommet intégré, rebase à la main) ; l'intégration
+      applique aussi la règle de L538 (base de main + baisses propres au lot)
+      quand le lot touche qualite-baseline.json sans conflit, avec un test"
+  - id: L553
+    status: done
+    created: 2026-11-03
+    finished: 2026-11-03
+    title: "Intégration bloquée : orchestrate --integrate d'un lot d'une vague finie
+      attend la fin de toute autre vague du dépôt (« tenu par la vague … attente
+      de sa fin ») au lieu de passer entre deux de ses étapes comme un push
+      toléré (03-11 : L534 revu conforme, intégration bloquée, le lead a arrêté
+      la vague 1345 pour la faire passer → 1 h 40 sans lot)"
+  - id: L556
+    spec: true
+    status: done
+    created: 2026-11-03
+    finished: 2026-11-04
+    title: "Hook du plugin « retour → geste » (03-11, après 1 h 40 perdue et 8
+      gestes refusés) : PostToolUse Bash qui, quand la sortie d'une commande
+      cadence/raf contient un refus connu (« une orchestration y est déjà en
+      cours », « tenu par la vague … attente de sa fin », « pas rendu à l'étape
+      d'intégration », « la vague … tourne encore », « lot déjà dans la vague »,
+      « ne tient pas le budget du lot », « Unknown option '-- », code 137…)
+      ajoute au contexte du lead le geste exact (même table que le lot du geste
+      suivant imprimé, une seule source) ; plus un rappel quand une commande
+      Bash du lead contient une boucle d'attente (while/until + pgrep -f) — même
+      mécanisme que L502"
+  - id: L558
+    spec: true
+    status: done
+    created: 2026-11-03
+    finished: 2026-11-04
+    title: "Ressources par chemins : une ressource déclarée dans cadence.yaml peut
+      porter des chemins (resources: { cycle-ts: { paths:
+      [src/orchestrate/cycle.ts, src/orchestrate/cycle/] } }) et la vague la
+      tient pour tout lot dont le diff les touche, sans uses: posé à la main
+      (03-11 : L520 a modifié cycle.ts sans uses: [cycle-ts] pendant que L492 le
+      découpait → conflit à l'intégration, lot rendu)"
+  - id: L562
+    spec: true
+    status: done
+    created: 2026-11-03
+    finished: 2026-11-04
+    title: "Boucle de revue maquette qui ne converge pas (issue #30) : dès la revue
+      2, un majeur sur un point inchangé et absent de la revue précédente ne
+      compte plus pour la non-conformité (il va au tableau en suite pour le
+      lead) ; la revue 1 balaie les tailles de la fiche ; un lot rendu avec
+      seulement de tels constats le dit dans son verdict"
+  - id: L563
+    spec: true
+    status: done
+    created: 2026-11-03
+    finished: 2026-11-04
+    title: "--add (ou --replay) d'un lot rendu par la vague vivante après un
+      correctif du lead dans son worktree conservé : reprendre le worktree et
+      repartir à l'étape que choisirait la reprise (correction avec les derniers
+      constats, ou la revue), au lieu de « lot déjà dans la vague » (issue #31 :
+      un lot corrigé est resté une heure à l'arrêt avec des créneaux libres)"
+  - id: L569
+    status: done
+    created: 2026-11-04
+    finished: 2026-11-04
+    title: "Intégration : un conflit de rebase qui ne porte QUE sur le plan
+      (.cadence/raf.yaml) se fusionne seul — version de main + les écritures du
+      lot (sa revue, ses notes, son état), au lieu de rendre le lot (03-11 :
+      L556, L469 rendus pour ce seul conflit, et à chaque commit de plan du lead
+      sur main il a fallu rebaser à la main les quatre lots en file)"
+  - id: L572
+    status: done
+    created: 2026-11-04
+    finished: 2026-11-04
+    title: "La revue de fiche converge (04-11 : L558 deux fois et L563 rendus «
+      fiche non conforme après 2 revues » avec UN seul majeur précis, 0
+      bloquant, chaque fois corrigé en une ligne par le lead) : une 3e passe de
+      fiche quand la revue converge (bloquants + majeurs en baisse d'une revue à
+      l'autre et un seul restant, comme la règle des corrections de code), et le
+      verdict rendu dit « un seul majeur, corrigeable par le lead :
+      <fichier:ligne> » ; mesurer avant/après sur les vagues du 27-10 au 04-11
+      (fiches rendues, passes)"
+  - id: L574
+    status: done
+    created: 2026-11-04
+    finished: 2026-11-04
+    title: "Empreintes figées des tests de garde
+      (test/revue-maquette-criteres.test.ts R11,
+      test/agents-design-jetons-grille-tics.test.ts R13…) : remplacées par des
+      tests de comportement (une fiche valide d'avant passe toujours cadence
+      spec check ; le gabarit garde ses clés), plus d'empreinte de fichier —
+      04-11 : trois lots (L570, L562, L573) arrêtés en question pour une simple
+      mise à jour d'empreinte"
+  - id: L584
+    status: done
+    created: 2026-11-04
+    finished: 2026-11-04
+    title: "Budget de lot à la dernière passe : quand un lot n'a plus de quoi payer
+      « correction + revue courte » alors que sa revue converge (0 bloquant,
+      majeurs en baisse, au plus 2 restants), la vague prélève cette réserve sur
+      son propre budget restant (plafond orchestrate.budgetTopUp, défaut 300k)
+      au lieu de rendre le lot — 04-11 : L470, L563 et L579 rendus pour budget à
+      une passe de la fin, chacun repris à la main ; mesure avant/après par les
+      « correction non jouée (budget) » des journaux"
+  - id: L621
+    spec: true
+    status: done
+    created: 2026-11-05
+    finished: 2026-11-06
+    title: "Issue #40 : un --goal ou goal: qui rétrécit un lot aux commits déjà
+      intégrés saute la maquette sauf si l'objectif change la mise en page, et
+      les revues jugent le diff de l'objectif contre l'objectif ; un constat
+      hors objectif revient en suite proposée, sans passe de correction (74 min
+      et 1,28 M pour un commit de quatre correctifs)"
+  - id: L628
+    status: done
+    created: 2026-11-05
+    finished: 2026-11-06
+    title: "Un lot light ou small qui change un comportement livré joue quand même
+      le précheck des tests scellés (L500) : la vague liste dès le départ les
+      tests qui figent ce qu'il touche, la session s'arrête avec le geste de
+      rescellement, au lieu d'être rendue au commit ; L246 et L248 du 05-11 ;
+      mesure : 0 rendu pour verrou en 7 jours"
+  - id: L634
+    status: done
+    created: 2026-11-06
+    finished: 2026-11-06
+    title: "Suites de L621, lot rétréci : isExpress lit le screen du plan et le lot
+      screen: page d'estimate ≤ 0,1 quitte la voie express (preflight.ts:174) ;
+      la revue d'intégration reçoit from..HEAD qui contredit integrationText
+      (retreci.ts:52) ; Judge ONLY inclut les commits des dépôts voisins
+      (converge.ts:30) ; le dry-run n'applique pas launchedLot à la base du
+      budget (dry-run.ts:145) ; test versionné du croisement rétréci × hors
+      règle (L625) aux rangs 1 et 2"
+  - id: L635
+    status: done
+    created: 2026-11-06
+    finished: 2026-11-06
+    title: "R5 de test/orchestrate-pages-l599.test.ts exige un renvoi pour toute
+      section d'une page de la suite, même neuve et jamais déplacée (L621 puis
+      L633 refusés à la porte, 2 occurrences) : limiter R5 aux sections
+      réellement déplacées (liste figée) et retirer les renvois factices de L621
+      et L633"
+  - id: L639
+    spec: true
+    status: done
+    created: 2026-11-06
+    finished: 2026-11-06
+    title: "La porte joue sur la machine libre : Big-Blue d'abord, mini-blue en
+      débordement, décision d'hôte prise une fois par lot (préflight ssh
+      ConnectTimeout 3), hôte injoignable = repli local sans timeout répété ;
+      mesures du 05-11 : mini-blue 7 min 24 seule, jusqu'à 42 min à plusieurs,
+      Big-Blue ~4 min seule, 50 lignes de repli sur 4 lots ; mesure : 0 « porte
+      déportée indisponible » répété par lot"
+  - id: L640
+    status: done
+    created: 2026-11-06
+    finished: 2026-11-06
+    title: "Retirer orchestrate.gate de cadence.yaml : la porte de cadence revient
+      en local en attendant L639 (décision du 05-11 : mini-blue seule pour tous
+      les lots n'a pas tenu la charge)"
+  - id: L643
+    status: done
+    created: 2026-11-06
+    finished: 2026-11-06
+    title: "Le push de livraison pendant une vague compte les commits plan-seul d'un
+      lot pas prêt (« plan: L639 démarré ») comme du code et refuse 7f9bddd ;
+      effet indirect : origin/main en retard, le cliquet contre origin/main d'un
+      lot config voit le code de L638 et rend L630 rouge. Les commits qui ne
+      touchent que le plan ne bloquent plus le push ; mesure : 0 refus de push
+      pour un commit de plan"
+  - id: L657
+    spec: true
+    status: done
+    created: 2026-11-06
+    finished: 2026-11-06
+    title: "Issue #44 : objectif et budget d'un lot figés au lancement : --add sans
+      --goal ni --budget, --resume ignore un objectif changé, la relance rejoue
+      spec et maquette ; donner ces réglages à --add et faire lire l'objectif
+      changé à --resume"
+  - id: L661
+    status: done
+    created: 2026-11-06
+    finished: 2026-11-06
+    title: "Activer L639 dans cadence.yaml (orchestrate.gate : Big-Blue d'abord,
+      mini-blue en débordement) : les portes locales tiennent 216,9 min sur
+      369,7 actives et 44 % des créneaux de la vague 1805 (33 portes pour 8
+      lots, 5,1 min seule, 7 à 9 à trois) ; niveau : porte, niveau le plus tôt :
+      porte (la suite complète est requise avant main, on ne peut pas la sauter
+      à la source, on peut seulement la rendre sans créneau et sans contention)
+      ; mesure : minutes de créneau tenues par une porte < 20 % des créneaux sur
+      la vague suivante"
+  - id: L664
+    status: done
+    created: 2026-11-06
+    finished: 2026-11-06
+    title: "Mineur non corrigé relisté compté à chaque passe : la revue 3 de L657
+      remet 3 mineurs « non corrigé » comptés (1 écart sur 12) ; la passe de fix
+      reçoit la liste des mineurs ouverts et les traite, ou la vague rend au
+      lead avec la liste ; niveau : source (brief de fix) ; mesure : 0 mineur
+      relisté compté sur une revue de rang 3, mesuré par cadence perf (écartés
+      L649 sur 3 vagues)"
+  - id: L676
+    status: done
+    created: 2026-11-07
+    finished: 2026-11-07
+    title: "Branche de lot qui vieillit sans décision : 07-11, L498 repris le 06-11
+      par une vague depuis une branche du 01-11 (1 617 commits de retard, 372
+      touchant src/), 8 commits écrits sur cette base périmée puis 6 conflits et
+      --drop ; B6/DI1 de maritime et L554 gardent aussi des commits hors de main
+      ; (1) une vague qui retrouve une branche de lot la rebase d'abord, et rend
+      le lot au lead avant toute session si le rebase échoue ou si le retard
+      dépasse un seuil ; (2) lead tour marque ⚠ toute branche de lot non
+      intégrée depuis plus de 48 h, avec les gestes intégrer ou reprendre ;
+      niveau : source (reprise), niveau le plus tôt : source ; mesure : 0
+      session jouée sur une branche périmée, 0 branche de lot non intégrée de
+      plus de 48 h sans décision"
+  - id: L683
+    status: dropped
+    created: 2026-11-07
+    finished: 2026-11-13
+    title: "Créneaux tenus par les sessions du lead : 16,4 min d'attente sur 7 lots
+      en 0800 (reprise-L498 3 min 09 s et 5 min 06 s pour L673), --integrate de
+      L666 dit 29 min sans activité par le lead (non retrouvé au journal) ; le
+      registre écrit l'âge et l'objet de la session du lead, et --integrate ne
+      prend de créneau que pendant une session jouée ; niveau : source ; niveau
+      le plus tôt : source ; mesure : 0 min d'attente de créneau due à une
+      session du lead sans activité"
+  - id: L685
+    status: done
+    created: 2026-11-07
+    finished: 2026-11-07
+    title: "Tests R7 et R11 de la file approuvée (L498) instables sous charge :
+      rouges dans le clone neuf de la release 1.62.0, verts trois fois seuls ;
+      l'ordre de jeu attendu (z:L1 avant a:L1, a:L1 avant b:L1) n'est pas tenu
+      sous charge ; dire si l'ordre est un contrat (file avant plan) et corriger
+      le code, sinon le test ; mesure : 10 rejeux de la suite du fichier sous
+      charge, 0 rouge"
+  - id: L707
+    status: done
+    created: 2026-11-12
+    finished: 2026-11-13
+    title: "Cliquet : une clé fabriquée à mesure nulle sous le total du départ
+      ({cli.ts:350, x.ts:650}) passe en code 0 et laisse x.ts grossir au lot
+      suivant — décider (figer à l'intégration, ou état stocké) ; vu par la
+      revue Fable de L477 le 12-11, vrai avant L477 ; rapport
+      tmp/revue2-L477.md"
+  - id: L812
+    status: done
+    created: 2026-11-23
+    finished: 2026-12-02
+    title: "La porte de cadence rougit sous charge sans changement de code : le
+      23-11, le run L808 a été rendu 2 fois, Big-Blue étant à une charge de 65 à
+      79 avec 5 runs. Tests en cause : L563 R13 (dépasse 30 s), mise-en-service
+      L330 (dépasse 120 s), L624 R1 (course). Rejoués seuls, ils sont verts
+      (97/97). Attendu : la porte d'un cadence run règle CADENCE_TEST_WORKERS
+      d'après la charge, ou ces tests tiennent sous charge ; mesure : aucun
+      rendu porte-rouge de cadence dû à un délai sur une semaine. Même famille
+      qu'avatar L68."
+  - id: L894
+    status: done
+    created: 2026-11-26
+    finished: 2026-11-29
+    title: "Appliquer plan-en-attente.yaml lot par lot : à la fin d'un run,
+      l'attente s'applique en un seul diff non commité mêlant plusieurs lots
+      (vécu compte pro 26-11 : revue + done d'un lot, deux notes d'un autre) ;
+      le lead doit tout rejouer à la main et la revue rejouée perd son --vu
+      <sha>. Attendu : un commit de plan par lot (« plan: L225 code review
+      recorded ») ou un arrêt entre deux lots, --vu conservé. Mesure : aucun
+      diff de plan mêlé après un run, aucune revue rejouée à la main."
+  - id: L217
+    spec: true
+    status: done
+    created: 2026-10-15
+    finished: 2026-10-15
+    title: "cadence spec reseal : refuse une fiche amendée dans le même lot après le
+      dernier reseal (« fiche modifiée depuis le commit rouge »), alors que
+      l'amendement est légitime et que le test suit la fiche courante — vécu
+      15-10 warhammer L120 : deux correctifs ont dû remettre temporairement la
+      fiche à l'état du dernier reseal, lancer la commande, puis restaurer la
+      fiche. Accepter une fiche modifiée par des commits DU lot (fiche courante
+      commitée, citant le lot) : le reseal prend l'empreinte du test contre la
+      fiche courante et note « fiche amendée en <sha> » dans resceaux ; tests de
+      la combinaison fiche amendée + un seul test + aucun autre test touché"
+  - id: L220
+    spec: true
+    status: done
+    created: 2026-10-15
+    finished: 2026-10-15
+    title: "raf todo <id> : remettre en attente un lot démarré sans commit (doing →
+      todo, started: retiré, note datée avec la raison), refusé s'il a des
+      commits qui le citent — le 15-10 le lead a dû éditer status: à la main
+      pour L190 après une vague rendue"
+  - id: L221
+    spec: true
+    status: done
+    created: 2026-10-15
+    finished: 2026-10-15
+    title: "Revue UX de conformité une seule fois, après la revue de code conforme
+      (plus après chaque passe de correction) : finance L75 le 15-10 a eu 3
+      passes UX Opus (sessions 7, 10, 13) pour un seul verdict utile ; la passe
+      finale reste obligatoire pour un lot visible, les intermédiaires sont
+      supprimées ; mesure avant/après sur les journaux"
+  - id: L222
+    spec: true
+    status: done
+    created: 2026-10-15
+    finished: 2026-10-15
+    title: "Auto-contrôle avant revue dans le brief implement (et fix) : liste des
+      constats récurrents des revues du 15-10 — doc d'usage (README,
+      architecture) à jour dans le même lot, un test nommé par règle de la
+      fiche, pas de code mort ni de test qui ne peut pas échouer, capture due
+      pour un écran modifié, pas de commentaire faux ; la session vérifie la
+      liste avant de rendre ; mesure : passes de correction par lot avant/après
+      (cadence corrections)"
+  - id: L225
+    spec: true
+    status: done
+    created: 2026-10-16
+    finished: 2026-10-16
+    title: "cadence perf [--since date] [--json] : tableau de bord permanent du
+      workflow, sans modèle, lu dans .cadence/runs/*/wave.json et les plans raf
+      des projets du dossier ; deux fenêtres (7 derniers jours contre les 7
+      précédents) et ⚠ sur une dégradation de plus de 25 % ; indicateurs 1 débit
+      (lots prêts, livrés, rendus par jour, part des rendus sur budget), 2
+      passes de correction par lot (médiane, part ≥ 2, causes dominantes du
+      cache de corrections), 5 interventions du lead (lots rendus par une vague
+      puis terminés hors vague, sessions ux par lot visible) ; demande de
+      Sylvain 16-10 : surveiller et s'améliorer sans micro-optimisation"
+  - id: L227
+    spec: true
+    status: done
+    created: 2026-10-16
+    finished: 2026-10-16
+    title: "cadence perf, indicateur 6 livraisons rouges et constats QA bloquants
+      (journal de cadence deliver, notes raf « QA » des lots) ; intégration :
+      cadence lead tour imprime l'en-tête perf (une ligne par ⚠, rien si tout
+      est stable), le skill lead le lit avant de proposer les trois lots et ne
+      propose un lot d'amélioration que sur une tendance confirmée sur deux
+      fenêtres ou un goulot net ; README et CHANGELOG"
+  - id: L229
+    spec: true
+    status: done
+    created: 2026-10-16
+    finished: 2026-10-16
+    title: "cadence spec reseal <lot livré> <test> --porteur <lot en cours> refuse
+      un lot livré dont la fiche a été amendée par un lot ultérieur
+      (ol-companion 16-10 : reseal L43 porté par L160 refusé car fix(L130)
+      a58a129 a amendé docs/specs/composition-match/fiche.yaml le 12-10 sans
+      citer L43) ; pour un lot livré, accepter une fiche amendée par des commits
+      qui citent un lot livré ou le porteur (la fiche vivante est la référence),
+      ou offrir une voie explicite ; message d'erreur qui dit quoi faire"
+  - id: L230
+    spec: true
+    status: done
+    created: 2026-10-16
+    finished: 2026-10-16
+    title: "Revue de maquette exhaustive au premier passage : le brief maquette.md
+      de l'agent ux-reviewer exige un balayage complet états × règles de la
+      fiche (liste à cocher rendue dans le rapport : chaque état à 1440 et 390,
+      chaque règle, contraste, enveloppe réelle de l'app, gouttières, panneaux
+      vides, trous) et TOUS les majeurs dans la première revue ; une revue 2 qui
+      trouve un majeur absent de la revue 1 sur un point inchangé est comptée
+      comme défaut de revue (journal) ; l'étape maquette autorise 3 revues par
+      vague au lieu de 2 (orchestrate.maquetteReviews, défaut 3) ; mesure :
+      ol-companion L160 le 16-10 = 6 revues de maquette sur 4 vagues, un majeur
+      nouveau à chaque fois (contraste, panneaux étirés, trou central, gouttière
+      + barre latérale)"
+  - id: L234
+    status: dropped
+    created: 2026-10-16
+    finished: 2026-10-16
+    title: "spec reseal d'un lot livré : le message de refus propose « ou la fiche
+      être amendée par un commit du porteur », mais un commit du porteur ajouté
+      sur la fiche ne lève pas le refus (tous les commits de <rouge>..HEAD sont
+      vérifiés) ; corriger A1/R3 de la fiche spec-reseal-lot-livre-fiche-amendee
+      puis le message : réécrire le commit fautif s'il n'est pas poussé, sinon
+      dire la voie réelle (revue L229 16-10)"
+  - id: L235
+    status: done
+    created: 2026-10-16
+    finished: 2026-10-16
+    title: "Release impossible : le test R12 de perf-lead-docs.test.ts (et tout test
+      du même genre, à chercher : split sur « Unreleased] ») exige une entrée
+      CHANGELOG sous [Unreleased] — rouge dès que la release renomme la section,
+      et prepublishOnly bloque npm publish (vu 16-10 soir en préparant 1.8.0) ;
+      lire la première section du CHANGELOG (Unreleased ou dernière version),
+      puis publier 1.8.0 (L225–L227, L190 ; bump préparé et annulé : manifestes,
+      CHANGELOG, What's new, ligne Available since « cadence perf »)"
+  - id: L246
+    spec: true
+    status: done
+    created: 2026-10-22
+    finished: 2026-10-22
+    title: "Plan par défaut dans un dossier caché versionné (issue #11) : raf init
+      crée .cadence/raf.yaml et .cadence/notes/ (jamais publiés avec docs/,
+      gardés dans git) ; un docs/plan/raf.yaml existant reste lu tant qu'il
+      n'est pas déplacé, avec une ligne qui propose la commande de déplacement ;
+      plan: <chemin> dans cadence.yaml sans correspondance de champs reste
+      écrivable par raf ; cohabitation avec .cadence/runs (états de vague, non
+      versionnés) à régler ; README et doc à jour"
+  - id: L279
+    spec: true
+    status: done
+    created: 2026-10-23
+    finished: 2026-10-24
+    title: "orchestrate : un worktree par lot dans une vague (infrastructure, fusion
+      par rebase + patch-id, verrou d'intégration, plan écrit seulement dans le
+      checkout principal, reprises --integrate/--replay, worktrees conservés
+      visibles) — livré EXPÉRIMENTAL et non activable sans
+      CADENCE_EXPERIMENTAL_WORKTREES=1 (périmètre coupé par le lead 24-10 après
+      deux revues non convergentes) ; activation après L299, L300, L301 ; tests.
+      Vécu 23-10 : L261 (4 corrections) a bloqué la file cadence"
+  - id: L297
+    status: done
+    created: 2026-10-24
+    finished: 2026-10-24
+    title: "orchestrate : une réponse donnée par --resume --answer à une question
+      sur une règle « hypothèse » de la fiche passe cette règle en « sourcée »
+      (source : réponse du lead, date, vague) avant la revue de fiche suivante ;
+      tests. Vécu 24-10 : L279 rendu « fiche non conforme » pour R27 alors que
+      la réponse était donnée (une vague perdue, sourcée à la main) — décision
+      Sylvain 24-10"
+  - id: L298
+    status: done
+    created: 2026-10-24
+    finished: 2026-10-24
+    title: "orchestrate : délai des étapes d'écriture (timeouts.work, 45 min fixes)
+      proportionné à l'estimate et à la spec du lot, ou prolongé tant que la
+      session commite ; à l'échéance, le travail non commité est signalé dans le
+      tableau (fichiers, tests) au lieu d'un « échec » sec ; tests. Vécu 24-10 :
+      implement de L279 (0,5 j + fiche) coupé à 45 min après 6 commits, 44
+      lignes vertes non commitées — décision Sylvain 24-10"
+  - id: L299
+    status: done
+    created: 2026-10-24
+    finished: 2026-10-24
+    title: "worktrees (suite revue L279, à faire avant activation) : revérifier
+      branche de départ et arbre du lead juste avant advance() et writeVerdict ;
+      le lead passé sur une autre branche pendant les contrôles ou la revue
+      courte ne reçoit ni fast-forward ni commit de plan, lot rendu next:
+      integrate (R24, R22, R8) ; test qui change de branche pendant la revue
+      courte (reproduit par la revue 24-10 : feat(L2) et plan sur « autre », L2
+      prêt)"
+  - id: L300
+    status: done
+    created: 2026-10-24
+    finished: 2026-10-24
+    title: "worktrees (suite revue L279, à faire avant activation) : reprise d'un
+      lot next: integrate dont la branche cadence/<vague>/<lot> n'existe plus
+      (retirée par --remove-worktree --abandon-commits) : aucun worktree recréé
+      au sommet (planTrees/ensureTree), lot rendu « commits abandonnés » ;
+      jamais de verdict conforme à commit null ; test avec deux lots du groupe
+      repris ensemble (reproduit par la revue 24-10)"
+  - id: L301
+    status: done
+    created: 2026-10-24
+    finished: 2026-10-24
+    title: "worktrees (suite revue L279, à faire avant activation) : lot rendu hors
+      intégration (revue non conforme, tests rouges, HEAD déplacé, plan touché,
+      verrou d'acceptation) — chemin de reprise : nouvelle vague du même lot qui
+      retrouve sa branche cadence/<vague>/<lot> la plus récente (ou intégration
+      à la main documentée) ; docs/orchestrate.md:517 « usual paths » corrigé ;
+      mineurs de la revue : intégration après arrêt de l'application UX
+      (cycle.ts:1891), worktree hors du dépôt quand la vague part de sa racine
+      (lotTreeDir), foreignDirty/ownFile et git/tryGit dédupliqués, tests de
+      waveReadsIntegrate/Replay ; tests"
+  - id: L310
+    status: done
+    created: 2026-10-24
+    finished: 2026-10-24
+    title: "Essai réel mesuré du mode worktree (L279, L299–L304) — décision Sylvain
+      24-10 : une vague de deux lots cadence indépendants (L309 dans
+      src/orchestrate, L274 dans src/ref) avec orchestrate.worktrees: true et
+      CADENCE_EXPERIMENTAL_WORKTREES=1 ; mesure : temps de mur de la vague
+      contre somme des durées des lots, intégrations (rebase, patch-id, verdict
+      reporté ou revue courte), incidents ; conclusion écrite en note (activer
+      par défaut, garder expérimental, ou corriger) ; config remise à false
+      après l'essai sauf décision"
+  - id: L347
+    status: done
+    created: 2026-10-26
+    finished: 2026-10-26
+    title: "lead tour et session start : une note de clôture qui cite un lot déjà
+      done (ou dropped) est signalée « note périmée : L217 done le 24-10 » à
+      côté de la note, au lieu d'être relayée telle quelle ; session-close
+      propose de réécrire la note ; générique ; doc, tests. Constat du 26-10 :
+      la note d'ol-companion « L217 à faire » a fait demander L217, livré deux
+      jours plus tôt"

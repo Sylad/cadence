@@ -3817,9 +3817,12 @@ lots:
     status: todo
     estimate: 0.5
     created: 2026-11-16
-    review: { date: 2026-12-01, verdict: "non-conforme revue 01-12 de dark-blue/L759 (2bff4137) : 2 majeurs — 19 fiches existantes hors cadence refusées sans chemin de montée (compte pro compris), mesure du lot absente ; 4 suites proposées — tmp/lead/revue-L759.md", commit: 5108f4a8a76d44eb7b7a4128ff2869d4fe1df313 }
+    review: { date: 2026-12-07, verdict: "non conforme r1 (revue Opus 07-12, 7c7c1ce3 sur dark-blue/L759, non intégré) : 2 majeurs → sous-tâches (fiche commitée échappe au refus ; test de mesure lié au plan vivant). Mineurs : negatif: true posé sur une règle positive (orchestrate-budget-correction/fiche.yaml:80), page de mesure muette sur sa base de 6 lots, test L526 qui ne peut pas échouer (mutation doc.vert survit), grille de agents/code-reviewer.md sans critère négatif", commit: 5108f4a8a76d44eb7b7a4128ff2869d4fe1df313 }
     notes:
       - { date: 2026-12-01, text: "01-12 22 h 05 : branche dark-blue/L759 non conforme, gardée hors de main ; correction à lancer SUR la branche après la 3.0.0 (montée des fiches anciennes en avertissement d'abord, mesure calculée, test spec qa)" }
+    tasks:
+      - { id: t1, title: "Fiche neuve commitée sans critère négatif acceptée avec ⚠ par spec check et spec green (seule HEAD sert de repère, spec-commands.ts:207-218, accept-regles.ts:133) : dater la fiche par son premier commit, à comparer avec un seuil", status: todo }
+      - { id: t2, title: "Test de mesure L759 lié au plan vivant (critere-negatif-l759.test.ts:285-290) : un nouveau lot qui cite un lot spec fini met la suite au rouge (aClasser non vide) ; tester sur un plan figé", status: todo }
   - id: L760
     title: "La clé references: de cadence.yaml a deux lecteurs incompatibles : cadence run (aiguiller) attend une liste de { mots, docs }, cadence ref (readReferencesConfig, src/config.ts) attend { dir } — un même cadence.yaml ne peut servir les deux ; vu 16-11 par expertise-gis L5"
     status: done

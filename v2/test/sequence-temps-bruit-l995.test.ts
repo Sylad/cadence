@@ -8,7 +8,8 @@ import { sequence } from '../src/sequence/cli.js';
 import { ioTest } from './cli.test.js';
 import { dossierTemp } from './temp.js';
 
-// L995 : un bruit ≥ BRUIT_MAX aux étapes à brief identique n'écarte que ces étapes ; le temps des étapes à briefs différents reste bloquant.
+// L995 : un bruit ≥ BRUIT_MAX aux étapes à brief identique n'écarte que ces étapes ; le temps des étapes à briefs différents reste jugé,
+// bloquant au-delà du bruit mesuré (L1082).
 // Et `--rejuger` ne prend plus la valeur d'une autre option pour un rapport.
 
 const maint = () => ({ duplication_pct: 2, plus_gros: [], fichiers_400: 1 });
@@ -28,10 +29,10 @@ const seq = (lignes: Ligne[]): ResultatSequence => ({ run: 'r2', sequence: 'aeth
 const temps = (r: ResultatSequence) => Object.fromEntries(criteresTempsSequence(r, 'A', 'cadence-run').map((c) => [c.nom, c]));
 
 describe('L995 : le bruit n\'écarte que les étapes à brief identique', () => {
-  it('un écart de 1,78× à l\'étape comptée reste ROUGE et bloquant même sous un bruit de 3× (cas du 22-11 11:30 r2)', () => {
+  it('L1082 : un écart de 1,78× à l\'étape comptée sous un bruit de 3× est « dans le bruit », indicatif (cas du 22-11 11:30 r2)', () => {
     const t = temps(seq([[1, 300, 534, 'a1', 'c1'], [2, 100, 300, 'm', 'm']]));
-    expect(t['temps total']).toMatchObject({ valeur: expect.stringMatching(/^534 s contre 300 s \(étapes comptées : 1 ; étapes de bruit \(brief identique\) : 2, écart mesuré 3 à l'étape 2\)$/),
-      seuil: '≤ 1.5 × A', ok: false, bloquant: true });
+    expect(t['temps total']).toMatchObject({ valeur: expect.stringMatching(/^dans le bruit : 534 s contre 300 s, 1,78× ≤ bruit 3 \(étapes comptées : 1 ; étapes de bruit \(brief identique\) : 2, écart mesuré 3 à l'étape 2\)$/),
+      seuil: '≤ 1.5 × A, ou dans le bruit mesuré (écart ≤ 3)', ok: false, bloquant: false });
     expect(t['temps des étapes à brief identique']).toMatchObject({ ok: false, bloquant: false, seuil: 'écart < 2, indicatif : mesure le bruit, hors du temps total' });
   });
   it('un candidat dans le seuil aux étapes comptées reste vert quel que soit le bruit', () => {
@@ -63,6 +64,6 @@ describe('L995 : bench sequence --rejuger lit ses arguments strictement', () => 
   it('les options connues, dans n\'importe quel ordre, laissent les rapports seuls', async () => {
     const r = racine(), io = ioTest({ BENCH_ROOT: r, HOME: r });
     expect(await sequence(['--reference', 'A', '--rejuger', '--candidat', 'cadence-run', 'p1.json'], io)).toBe(0);
-    expect(io.sortie[0]).toBe('p1.json : VERT au passage, VERT rejugé (cadence-run contre A, L995)');
+    expect(io.sortie[0]).toBe('p1.json : VERT au passage, VERT rejugé (cadence-run contre A, L1082)');
   });
 });

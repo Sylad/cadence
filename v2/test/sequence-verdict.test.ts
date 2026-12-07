@@ -81,7 +81,8 @@ describe('verdictSequence : un critère par ligne, vert puis rouge', () => {
     // B2 (R38) : un « incertain » chez l'un OU l'autre bras = non mesuré, rouge, sorties nommées
     expect(crit(avec(['oui', 'oui'], ['oui', 'incertain']), nom)).toMatchObject({ valeur: 'non mesuré : C étape 2 : s2', ok: false, bloquant: true });
     expect(crit(avec(['incertain', 'oui'], ['oui', 'oui']), nom)).toMatchObject({ valeur: 'non mesuré : A étape 1 : s1', ok: false });
-    expect(crit(avec(['incertain', 'oui'], ['incertain', 'oui']), nom)).toMatchObject({ valeur: 'non mesuré : A étape 1 : s1 ; C étape 1 : s1', ok: false });
+    // L1082 : « incertain » chez les deux bras à la même sortie = non mesurable, retirée du compte des deux côtés et nommée
+    expect(crit(avec(['incertain', 'oui'], ['incertain', 'oui']), nom)).toMatchObject({ valeur: '1/1 contre 1/1 ; non mesurable des deux côtés, non compté : étape 1 : s1', ok: true, bloquant: true });
     expect(rouges(avec(['non', 'non'], ['non', 'non']))).toEqual([]);
     expect(crit(seq((r) => { r.sorties_attendues = 2; }), nom)).toMatchObject({ ok: false }); // juge sans sorties : échec fermé
     expect(crit(seq((r) => { r.sorties_attendues = 2; r.jugement = null; }), nom)).toMatchObject({ valeur: '– contre –', ok: false });

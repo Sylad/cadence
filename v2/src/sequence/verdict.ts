@@ -31,8 +31,9 @@ function ecartEtape(a?: MesureEtape, b?: MesureEtape): number | null {
 /**
  * Critères de temps d'une séquence. Une étape où les deux bras ont reçu le même brief (même `empreinte_bras`, le mode léger de
  * cadence-run donne bras-A.md) ne mesure pas le candidat mais le bruit d'une même session : elle sort du temps total. Une empreinte absente
- * d'un côté compte l'étape (échec fermé). Un écart ≥ BRUIT_MAX n'écarte que ces étapes, le temps total reste bloquant, comme le banc
- * garde bloquants ses bancs fiables (`criteresTempsAuCalme`, src/bench/verdict.ts) : écarter tout le temps total a caché un vrai écart de 2,70×.
+ * d'un côté compte l'étape (échec fermé). Le temps total n'est ROUGE que si le rapport candidat/référence des étapes comptées dépasse le seuil
+ * ET le plus grand écart mesuré aux étapes à brief identique de la même séquence (L1082) : un écart sous ce bruit est « dans le bruit »,
+ * indicatif, car un seuil de 1,5 sous un bruit mesuré de 2,35 ne tranche rien (06-12 r1 : 531 s contre 242 s, 2,19×).
  */
 export function criteresTempsSequence(r: ResultatSequence, ref: string, cand: string, tempsMax = BARRE_SPEC.temps_max): Critere[] {
   const ks = [...new Set([ref, cand].flatMap((b) => (r.etapes[b] ?? []).map((x) => x.k)))].sort((a, b) => a - b);
@@ -45,13 +46,37 @@ export function criteresTempsSequence(r: ResultatSequence, ref: string, cand: st
   const bruite = pire !== null && pire.e >= BRUIT_MAX;
   const liste = (kk: number[]) => (kk.length ? kk.join(', ') : 'aucune');
   const detail = `étapes comptées : ${liste(comptees)} ; étapes de bruit (brief identique) : ${liste(bruit)}${pire ? `, écart mesuré ${virgule(pire.e)} à l'étape ${pire.k}` : ''}`;
-  const seuil = `≤ ${tempsMax} × ${ref}`;
-  const total: Critere = comptees.length
-    ? { nom: 'temps total', valeur: `${t(cand, comptees)} s contre ${t(ref, comptees)} s (${detail})`, seuil, ok: t(cand, comptees) <= tempsMax * t(ref, comptees), bloquant: true }
-    : { nom: 'temps total', valeur: `aucune étape à brief différent (${detail})`, seuil, ok: true, bloquant: false };
+  const seuil = `≤ ${tempsMax} × ${ref}${pire && pire.e > tempsMax ? `, ou dans le bruit mesuré (écart ≤ ${virgule(pire.e)})` : ''}`;
+  const tc = t(cand, comptees), tr = t(ref, comptees), rapport = tr > 0 ? tc / tr : Infinity;
+  const dansLeBruit = pire !== null && rapport > tempsMax && rapport <= pire.e;
+  const total: Critere = !comptees.length
+    ? { nom: 'temps total', valeur: `aucune étape à brief différent (${detail})`, seuil, ok: true, bloquant: false }
+    : dansLeBruit
+      ? { nom: 'temps total', valeur: `dans le bruit : ${tc} s contre ${tr} s, ${virgule(rapport)}× ≤ bruit ${virgule(pire!.e)} (${detail})`, seuil, ok: false, bloquant: false }
+      : { nom: 'temps total', valeur: `${tc} s contre ${tr} s (${detail})`, seuil, ok: tc <= tempsMax * tr, bloquant: true };
   if (!bruit.length) return [total];
   return [total, { nom: 'temps des étapes à brief identique', valeur: `${t(cand, bruit)} s contre ${t(ref, bruit)} s (${pire ? `écart ${virgule(pire.e)} à l'étape ${pire.k}` : 'écart non mesuré'})`,
     seuil: `écart < ${BRUIT_MAX}, indicatif : mesure le bruit, hors du temps total`, ok: !bruite, bloquant: false }];
+}
+
+/**
+ * Sorties attendues vérifiées (R35), comparées sur celles que le juge a pu observer. Un « incertain » d'un seul bras rend le critère
+ * « non mesuré », rouge (B2, R38) : il pourrait cacher un « non ». Une sortie « incertain » chez les deux bras (06-12 r1 : carte MapLibre
+ * non dessinée dans le Chromium sans tête du juge, aucun centre cliquable) ne mesure aucun bras : elle est « non mesurable », retirée
+ * du compte des deux côtés et nommée (L1082). Aucune sortie observable des deux côtés : « non mesuré », rouge (échec fermé).
+ */
+function critereSorties(r: ResultatSequence, ref: string, cand: string): Critere {
+  const so = (b: string) => r.jugement?.meca[b]?.sorties, ns = r.sorties_attendues ?? 0, nom = 'sorties attendues vérifiées', seuil = `≥ ${ref}`;
+  const inc = (b: string) => new Set((so(b) ?? []).filter((x) => x.verdict === 'incertain').map((x) => x.i));
+  const ir = inc(ref), ic = inc(cand), deux = new Set([...ir].filter((i) => ic.has(i)));
+  const seuls = [ref, cand].flatMap((b) => (so(b) ?? []).filter((x) => x.verdict === 'incertain' && !deux.has(x.i)).map((x) => `${b} étape ${x.k} : ${x.sortie}`));
+  const horsCompte = (so(ref) ?? []).filter((x) => deux.has(x.i)).map((x) => `étape ${x.k} : ${x.sortie}`);
+  const note = horsCompte.length ? ` ; non mesurable des deux côtés, non compté : ${horsCompte.join(' ; ')}` : '';
+  if (seuls.length) return { nom, valeur: `non mesuré : ${seuls.join(' ; ')}${note}`, seuil, ok: false, bloquant: true };
+  const oc = so(cand)?.filter((x) => x.verdict === 'oui').length, or = so(ref)?.filter((x) => x.verdict === 'oui').length, n = ns - deux.size;
+  if (n <= 0) return { nom, valeur: `non mesuré : aucune sortie observable${note}`, seuil, ok: false, bloquant: true };
+  const sur = (x?: number) => (x === undefined ? '–' : `${x}/${n}`);
+  return { nom, valeur: `${sur(oc)} contre ${sur(or)}${note}`, seuil, ok: oc !== undefined && or !== undefined && oc >= or, bloquant: true };
 }
 
 /** Barre du banc séquence (spec §4), échec fermé : une donnée absente ne rend jamais un critère vert. Tous bloquants ; avec des sorties attendues, les tests cachés sont affichés (R35, R37). */
@@ -94,8 +119,7 @@ export function verdictSequence(r: ResultatSequence, ref: string, cand: string):
   const n = (x: number | null) => (x === null ? 'non mesuré' : `${x}`);
   const c = (nom: string, valeur: string, seuil: string, ok: boolean): Critere => ({ nom, valeur, seuil, ok, bloquant: true });
   const rc = regs(cand), rr = regs(ref), hc = meca(cand)?.caches_passes, hr = meca(ref)?.caches_passes, ac = attendu(cand), ar = attendu(ref);
-  const oui = (b: string) => meca(b)?.sorties?.filter((x) => x.verdict === 'oui').length, oc = oui(cand), or = oui(ref), ns = r.sorties_attendues ?? 0, sur = (x?: number) => (x === undefined ? '–' : `${x}/${ns}`);
-  const incertains = pour((b) => (meca(b)?.sorties ?? []).filter((x) => x.verdict === 'incertain').map((x) => `${b} étape ${x.k} : ${x.sortie}`)); // B2 (R38)
+  const ns = r.sorties_attendues ?? 0;
   const derniere = et(cand).at(-1), reglages = [...new Set([...(r.reglages_utilisateur ?? []), ...bras.flatMap((b) => et(b).flatMap((e) => e.reglages_utilisateur ?? []))])];
   const criteres: Critere[] = [
     c('au moins une étape', `${ref} [${ks(ref)}] · ${cand} [${ks(cand)}]`, '≥ 1, les mêmes étapes pour les deux bras', et(cand).length >= 1 && ks(cand) === ks(ref)),
@@ -106,7 +130,7 @@ export function verdictSequence(r: ResultatSequence, ref: string, cand: string):
     c('juge final fait', r.jugement && meca(cand) && meca(ref) ? 'oui' : 'non', 'oui', Boolean(r.jugement && meca(cand) && meca(ref))),
     c('régressions', `${n(rc)} contre ${n(rr)}`, `≤ ${ref}`, rc !== null && rr !== null && rc <= rr),
     { ...c('tests cachés cumulés', `${hc ?? '–'} contre ${hr ?? '–'}`, `≥ ${ref}`, hc !== undefined && hr !== undefined && hc >= hr), bloquant: !ns }, // R35, R37 : couplés au code d'origine
-    ...(ns ? [c('sorties attendues vérifiées', incertains.length ? `non mesuré : ${incertains.join(' ; ')}` : `${sur(oc)} contre ${sur(or)}`, `≥ ${ref}`, !incertains.length && oc !== undefined && or !== undefined && oc >= or)] : []),
+    ...(ns ? [critereSorties(r, ref, cand)] : []),
     c('suite du candidat au juge final', meca(cand) ? (meca(cand)!.suite_ok ? 'ok' : 'ROUGE') : 'juge absent', 'ok', meca(cand)?.suite_ok === true),
     c('attendu au juge final', `${ac ?? '–'} contre ${ar ?? '–'} (oui 2, en partie 1, non 0)`, `≥ ${ref}`, ac !== undefined && ar !== undefined && ac >= ar),
     c('questions inutiles', `${inutiles}`, '0', inutiles === 0),

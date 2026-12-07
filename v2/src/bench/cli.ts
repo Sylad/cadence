@@ -14,7 +14,7 @@ import { chargerBras, executeurClaude, fichiersBras, lancerBras, type Mesure } f
 import { libererReglages, type DefBras, type Executeur } from '../session/claude.js';
 import { enteteEnvironnement, environnement, ligneComparaison, modelesExacts, passagePrecedent, versionClaude, type Environnement } from './environnement.js';
 import { fuitesDuBras, trierFuitesReference } from './fuites.js';
-import { etatGit, juger, travailNonLivre, type Jugement } from './juges.js';
+import { echecDuJuge, etatGit, juger, travailNonLivre, type Jugement } from './juges.js';
 import { preparer } from './preparer.js';
 import { distPerime, ligneRefus, nonCommite } from './refus-complet.js';
 import { signalerHooksNotification } from './notifications.js';
@@ -171,6 +171,7 @@ export function jouerBanc(t: Tache, exec: Executeur, prep: typeof preparer, out:
   }
   const r: ResultatBanc = { banc: idBanc, taille: b?.taille ?? 'fonction', visible: b?.visible ?? false, reponses: b?.reponses ?? false, frais: b?.frais ?? false,
     mesures, jugement, fuites, fuites_a_verifier: aVerifier, ...(Object.keys(fuitesSignalees).length && { fuites_signalees: fuitesSignalees }), ...(sansJuge && { sans_juge: sansJuge }), ...(nonLivre && { non_livre: nonLivre }) };
+  Object.assign(r, echecDuJuge(join(t.racine, 'eval', t.run, sous))); // L1098 : un banc non jugé dit pourquoi
   mkdirSync(join(t.dirRun, sous), { recursive: true });
   writeFileSync(join(t.dirRun, sous, 'resultat.json'), JSON.stringify({ ...r, clones: mapping, suite_base: suiteBase }, null, 2));
   const aRejouer = ordre.filter((n) => sansJuge && (!sansJuge[n].suite_ok || sansJuge[n].caches_ok === false)); // rouge peut-être de charge, clone gardé

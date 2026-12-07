@@ -7,7 +7,7 @@ import { brasLance, chargerBras, empreinteReglages, lancerBras, type Mesure, typ
 import { cheminReglages, ecrireReglages, libererReglages, type DefBras, type Executeur } from '../session/claude.js';
 import { archiver, pretAPasser, verrouiller } from '../bench/cli.js';
 import { chercherFuites, dossierTranscripts, jsonl, reglesDuBras, type Regles } from '../bench/fuites.js';
-import { etatGit, juger, travailNonLivre, type Jugement } from '../bench/juges.js';
+import { echecDuJuge, etatGit, juger, travailNonLivre, type Jugement } from '../bench/juges.js';
 import { preparer, shell } from '../bench/preparer.js';
 import { parisJour } from '../bench/verdict.js';
 import { jouerTests, lectureReferences, maintenabilite } from './mesures.js';
@@ -28,7 +28,8 @@ export interface MesureEtape {
 /** Étape 0 : la pente de maintenabilité se mesure depuis ici. */
 export interface Base { suite: { passes: number; total: number }; build_ok: boolean; maintenabilite: ReturnType<typeof maintenabilite> }
 export interface ResultatSequence { run: string; sequence: string; clones: Record<string, string>; base: Record<string, Base>; etapes: Record<string, MesureEtape[]>; jugement: Jugement | null;
-  /** R36 : réglages utilisateur changés depuis le début du passage, recontrôlés avant les juges. R35 : nombre de sorties attendues déclarées. */ reglages_utilisateur?: string[]; sorties_attendues?: number }
+  /** R36 : réglages utilisateur changés depuis le début du passage, recontrôlés avant les juges. R35 : nombre de sorties attendues déclarées. */ reglages_utilisateur?: string[]; sorties_attendues?: number;
+  /** L1098 : pourquoi les juges n'ont pas rendu. */ jugement_echec?: string }
 type Opt = { racine: string; id: string; ref: string; cand: string; juge: string; exec: Executeur; maintenant: Date; empreinte: string; home: string; out: (l: string) => void;
   repetition?: number; repetitions?: number; prep?: typeof preparer; pret?: (b: Record<string, DefBras>) => string | null; jscpd?: string[]; delaiMs?: number; garderClones?: boolean; tirage?: () => number; horloge?: () => Date;
   /** Lu après chaque répétition ; vrai, les répétitions restantes ne se jouent pas (le banc complet, dès que le run ne peut plus être vert). */ arreter?: () => boolean;
@@ -277,6 +278,7 @@ function passer(o: Opt, bras: Record<string, DefBras>, s: Sequence): ResultatSeq
     const jugement = o.prevol ? null : juger(dernier, x.clones, join(o.racine, 'eval', run, s.id, sous), o.juge, o.exec, tirage, demandesDuJuge(s), s.sorties);
     const reglages_utilisateur = [...new Set([...avantJuges, ...reglagesChanges(x)])], clones = Object.fromEntries(noms.map((b) => [nomClone(x, b), b])); // M3 : avant ET après les juges
     const res: ResultatSequence = { run, sequence: s.id, clones, base, etapes, jugement, reglages_utilisateur, sorties_attendues: s.sorties.length };
+    Object.assign(res, echecDuJuge(join(o.racine, 'eval', run, s.id, sous))); // L1098 : vide si jugé ou pré-vol
     writeFileSync(join(dir, 'resultat.json'), JSON.stringify(res, null, 2));
     return res;
   } catch (e) {

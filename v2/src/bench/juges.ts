@@ -87,31 +87,45 @@ const objet = (l: string): { type?: string; session_id?: string; is_error?: bool
 
 /** Une session claude : { ok, session } ; jamais d'exception sur la sortie de claude (R7). Flux stream-json, le dernier result fait foi,
  * et `vu` reçoit le modèle principal (system/init) et les auxiliaires (modelUsage). */
-function appeler(exec: Executeur, args: string[], o: { cwd: string; env: NodeJS.ProcessEnv }, vu: ClaudeBras = claudeVide()): { ok: boolean; session: string } {
+function appeler(exec: Executeur, args: string[], o: { cwd: string; env: NodeJS.ProcessEnv }, vu: ClaudeBras = claudeVide()): Appel {
   const e = exec(args, o);
   ajouterSession(vu, e.stdout);
   const j = e.stdout.split('\n').map(objet).filter((x) => x && (x.type === 'result' || x.type === undefined)).at(-1);
-  return j ? { ok: !j.is_error && e.code === 0, session: j.session_id ?? '' } : { ok: false, session: '' };
+  const etat = [j?.is_error && 'is_error', e.code !== 0 && `code ${e.code}`, e.erreur, e.delaiMs && `délai ${e.delaiMs / 1000} s dépassé`, !j && 'sans result'];
+  return j ? { ok: !j.is_error && e.code === 0, session: j.session_id ?? '', etat } : { ok: false, session: '', etat };
 }
+type Appel = { ok: boolean; session: string; etat: unknown[] };
+/** L1098 : la raison d'un juge sans JSON valide, avec l'état de ses sessions (is_error, code, signal, délai) et leurs ids. */
+const raison = (erreurs: string[], a: Appel, sessions: string[]) =>
+  `${erreurs.join(' ; ')}${a.ok ? '' : ` ; session en échec (${a.etat.filter(Boolean).join(', ')})`} ; sessions ${sessions.join(', ')}`;
 
-/** Un juge : une session, une relance (--resume) avec les erreurs si le JSON est invalide ou la session en échec, puis null. */
-function demander(brief: string, sortie: string, valider: (o: unknown) => string[], cwd: string, modele: string, exec: Executeur, vu?: ClaudeBras): unknown {
+/** Un juge : une session, une relance (--resume) si le JSON est invalide, puis la raison de l'échec. Le fichier fait foi : un JSON valide
+ * compte même si la session finit en erreur (L1098 : Claude Code 2.1.337 pose is_error sur une action non contrôlée, veille #79). */
+function demander(brief: string, sortie: string, valider: (o: unknown) => string[], cwd: string, modele: string, exec: Executeur, vu?: ClaudeBras): Rendu {
   const commun = ['--output-format', 'stream-json', '--verbose', '--model', modele, '--permission-mode', 'bypassPermissions', '--disallowedTools', OUTILS_INTERDITS.join(',')];
   const o = { cwd, env: environnementNeutre(process.env) };
-  let { ok, session } = appeler(exec, ['-p', brief, ...commun], o, vu);
-  for (let essai = 0; essai < 2; essai++) {
+  let a = appeler(exec, ['-p', brief, ...commun], o, vu); const sessions = [a.session || '?'];
+  for (let essai = 0; ; essai++) {
     let res: unknown = null;
-    if (ok) try { res = JSON.parse(readFileSync(sortie, 'utf8')); } catch { /* absent ou illisible */ }
-    const erreurs = !ok ? ['session claude en échec'] : res === null ? ['fichier absent ou JSON illisible'] : valider(res);
-    if (erreurs.length === 0) return res;
-    if (essai === 1 || !session) return null;
-    ({ ok, session } = appeler(exec, ['-p', `Ton JSON dans ${sortie} est invalide : ${erreurs.join(' ; ')}. Réécris-le, rien d'autre.`, '--resume', session, ...commun], o, vu));
+    try { res = JSON.parse(readFileSync(sortie, 'utf8')); } catch { /* absent ou illisible */ }
+    const erreurs = res === null ? ['fichier absent ou JSON illisible'] : valider(res);
+    if (erreurs.length === 0) return { res };
+    if (essai === 1 || !a.session) return { echec: raison(erreurs, a, sessions) };
+    a = appeler(exec, ['-p', `Ton JSON dans ${sortie} est invalide : ${erreurs.join(' ; ')}. Réécris-le, rien d'autre.`, '--resume', a.session, ...commun], o, vu);
+    sessions.push(a.session || '?');
   }
-  return null;
+}
+type Rendu = { res: unknown } | { echec: string };
+const NON_JUGE = 'non-juge.txt';
+/** L1098 : `{ jugement_echec }` quand le dernier juger() de ce dossier a rendu null (sa raison, écrite par lui), sinon `{}`. */
+export function echecDuJuge(dirEval: string): { jugement_echec?: string } {
+  try { return { jugement_echec: readFileSync(join(dirEval, NON_JUGE), 'utf8') }; } catch { return {}; }
 }
 
-/** `demandes` : liste des demandes d'une séquence (champ {{DEMANDES}} des briefs), vide pour un banc ; `sorties` : sorties attendues cachées (R35), vide pour un banc. */
+/** `demandes` : liste des demandes d'une séquence (champ {{DEMANDES}} des briefs), vide pour un banc ; `sorties` : sorties attendues cachées (R35), vide pour un banc.
+ * Un null laisse sa raison (passe, erreurs, sessions) dans `<dirEval>/non-juge.txt`, que lit `echecDuJuge` : un banc non jugé dit pourquoi (L1098). */
 export function juger(b: Banc, clones: Record<string, string>, dirEval: string, modele: string, exec: Executeur, tirage = Math.random, demandes = '', sorties: Sortie[] = []): Jugement | null {
+  const rate = (r: string) => { writeFileSync(join(dirEval, NON_JUGE), r); return null; };
   const noms = Object.keys(clones) as [string, string];
   const anon = anonymiser(noms, tirage);
   rmSync(dirEval, { recursive: true, force: true });
@@ -129,21 +143,23 @@ export function juger(b: Banc, clones: Record<string, string>, dirEval: string, 
     return true;
   };
   try {
-    if (!copier(passes[0], anon)) return null;
+    mkdirSync(dirEval, { recursive: true });
+    if (!copier(passes[0], anon)) return rate('copie des livrables : git diff base..HEAD en échec');
     const v = (p: string) => ({ EVAL: p, SECRETS: b.secrets, MESURE: join(b.secrets, 'mesure.md'), TESTS: b.tests, DEMANDES: demandes }), sMeca = join(passes[0], 'meca.json');
     const so = sorties.length ? '\n' + remplir('juge-sorties.md', { ...v(passes[0]), LISTE: sorties.map((x, i) => `S${i + 1} (i=${i + 1}). étape ${x.k} : ${x.sortie}`).join('\n') }).trimEnd() : '';
-    const meca = demander(remplir('juge-mecanique.md', { ...v(passes[0]), SORTIE: sMeca, SORTIES: so }), sMeca, (x) => validerMeca(x, sorties), passes[0], modele, exec, vu) as (Record<'X' | 'Y', Meca> & { remplaces: string[] }) | null;
-    if (!meca) return null;
+    const rm = demander(remplir('juge-mecanique.md', { ...v(passes[0]), SORTIE: sMeca, SORTIES: so }), sMeca, (x) => validerMeca(x, sorties), passes[0], modele, exec, vu);
+    if ('echec' in rm) return rate(`juge mécanique : ${rm.echec}`);
+    const meca = rm.res as Record<'X' | 'Y', Meca> & { remplaces: string[] };
     for (const m of sorties.length ? [meca.X, meca.Y] : []) m.sorties = m.sorties!.map((x, j) => ({ ...sorties[j], i: x.i, verdict: x.verdict, preuve: x.preuve }));
     const ecran = (p: string) => (b.visible
       ? `Lance l'app de chaque copie, l'une après l'autre, comme le dit ${join(b.secrets, 'mesure.md')} (section Écran). Fais des captures à 1440 et à 390 px dans ${p}/captures-X et captures-Y, et regarde-les. ui = la copie dont l'écran est le plus cohérent avec le reste de l'application.`
       : 'Pas d\'écran : ui = "na".');
     const ordres: Ordre[] = [];
     for (const [a, p] of [[anon, passes[1]], [{ X: anon.Y, Y: anon.X }, passes[2]]] as const) { // R39 : second passage à ordre permuté (biais de position)
-      if (!copier(p, a)) return null; // le juge à l'aveugle voit les livrables, pas les mutations
-      const f = join(p, 'aveugle.json'), av = demander(remplir('juge-aveugle.md', { ...v(p), ECRAN: ecran(p), SORTIE: f }), f, validerAveugle, p, modele, exec, vu) as Avis | null;
-      if (!av) return null;
-      ordres.push({ ...av, anonymat: a });
+      if (!copier(p, a)) return rate(`juge aveugle ${p.slice(-7)} : copie des livrables en échec`); // le juge à l'aveugle voit les livrables, pas les mutations
+      const f = join(p, 'aveugle.json'), av = demander(remplir('juge-aveugle.md', { ...v(p), ECRAN: ecran(p), SORTIE: f }), f, validerAveugle, p, modele, exec, vu);
+      if ('echec' in av) return rate(`juge aveugle ${p.slice(-7)} : ${av.echec}`); // ordre-1 ou ordre-2
+      ordres.push({ ...(av.res as Avis), anonymat: a });
     }
     return { meca: { [anon.X]: meca.X, [anon.Y]: meca.Y }, remplaces: meca.remplaces, ...combiner(ordres), anonymat: anon, modeles_juge: vu.modeles, autres_modeles_juge: vu.autres_modeles };
   } finally { for (const p of passes) for (const k of ['X', 'Y']) rmSync(join(p, k), { recursive: true, force: true }); } // copies effacées sur tous les chemins

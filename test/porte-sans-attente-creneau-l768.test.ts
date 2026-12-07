@@ -9,10 +9,11 @@ import { join, relative } from 'node:path';
 
 const racine = join(import.meta.dirname, '..');
 const sources = (dir: string): string[] => readdirSync(join(racine, dir)).flatMap((n) => {
-  if (n === 'node_modules') return [];
+  // dossiers cachés (plugins/*/.claude-plugin/types, générés et ignorés par git) et déclarations .d.ts : rien qui s'exécute
+  if (n === 'node_modules' || n.startsWith('.')) return [];
   const p = join(dir, n);
   if (statSync(join(racine, p)).isDirectory()) return sources(p);
-  return /\.(ts|tsx|mjs|js)$/.test(n) ? [p] : [];
+  return /\.(ts|tsx|mjs|js)$/.test(n) && !n.endsWith('.d.ts') ? [p] : [];
 });
 const code = ['src', 'v2/src', 'scripts', 'plugins', 'bin'].flatMap(sources);
 const lire = (f: string) => readFileSync(join(racine, f), 'utf8');

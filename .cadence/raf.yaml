@@ -3817,7 +3817,7 @@ lots:
     status: todo
     estimate: 0.5
     created: 2026-11-16
-    review: { date: 2026-12-07, verdict: "non conforme r1 (revue Opus 07-12, 7c7c1ce3 sur dark-blue/L759, non intégré) : 2 majeurs → sous-tâches (fiche commitée échappe au refus ; test de mesure lié au plan vivant). Mineurs : negatif: true posé sur une règle positive (orchestrate-budget-correction/fiche.yaml:80), page de mesure muette sur sa base de 6 lots, test L526 qui ne peut pas échouer (mutation doc.vert survit), grille de agents/code-reviewer.md sans critère négatif", commit: 5108f4a8a76d44eb7b7a4128ff2869d4fe1df313 }
+    review: { date: 2026-12-07, verdict: "conforme Revue r2 conforme (bcf0bebb, branche) ; intégré sur main le 07-12 18 h 12 par cherry-pick (72683fc3, 7421b82f), 28/28 ciblés", commit: 7421b82f070f79d2a9b4615f0eaacd7f4a5d0de7 }
     notes:
       - { date: 2026-12-01, text: "01-12 22 h 05 : branche dark-blue/L759 non conforme, gardée hors de main ; correction à lancer SUR la branche après la 3.0.0 (montée des fiches anciennes en avertissement d'abord, mesure calculée, test spec qa)" }
     tasks:

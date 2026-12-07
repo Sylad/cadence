@@ -93,7 +93,9 @@ porte:
   ([deliver](deliver.md#verify---gate-replay-the-projects-gate-at-a-sha-l348)). An up-to-date folder never sees `npm ci`.
 - **A test the CI plays and the gate does not (L499).** `cadence verify --gate` and `lead tour` read
   `.github/workflows/` and print `parité porte ↔ CI : la CI (<workflow>) joue « <command> », que porte.test et
-  porte.build ne jouent pas`: a green gate says nothing about that test.
+  porte.build ne jouent pas`: a green gate says nothing about that test. An npm script on either side is unfolded through
+  its package.json, whatever the shape of the call (L883): `npm run gate 2>&1 | tail -40`, `npm run -s gate`, `npm --prefix app
+  run gate`, `bash -c "npm run gate"`; `--workspace` or `--filter` stays unfolded.
 - **Where it is played.** In the main tree when it is clean at the sha, else in a throwaway copy whose dependencies come
   from `worktreeDeps` (default: every `node_modules` and `.venv`), plus the ignored files named by `worktreeFiles`;
   `verify.inPlace` forces one or the other

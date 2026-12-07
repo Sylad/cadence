@@ -158,17 +158,54 @@ function leaves(repo: string, dir: string, text: string, depth = SCRIPT_DEPTH): 
       cwd = posix.normalize(posix.join(cwd, cd[1] ?? cd[2] ?? cd[3]!));
       return [];
     }
-    const m = new RegExp(`^(?:npm|pnpm|yarn)(?: run)? ([\\w:.-]+)(?:\\s+${NPM_QUIET_OPTION})*\\s*(?:--(?:\\s.*)?)?$`).exec(unwrap(s));
-    const body = m && depth > 0 ? packageScripts(repo, cwd)[m[1]!] : undefined;
-    return body === undefined ? [s] : leaves(repo, cwd, body, depth - 1);
+    const inner = shellC(unwrap(s));
+    if (inner !== undefined) return leaves(repo, cwd, inner, depth);
+    const script = depth > 0 ? npmScript(s) : undefined;
+    const scriptDir = script && posix.normalize(posix.join(cwd, script.dir));
+    const body = script ? packageScripts(repo, scriptDir!)[script.name] : undefined;
+    return body === undefined ? [s] : leaves(repo, scriptDir!, body, depth - 1);
   });
 }
 
+/** Les options de npm, pnpm ou yarn qui ne changent pas le script joué (`npm run -s gate`, `npm test --silent`). */
+const NPM_QUIET_OPTION = /^(--silent(=true)?|--if-present|--quiet|--loglevel(=\S+)?|-s|-q|--foreground-scripts)$/;
+/** Les options qui désignent le dossier du package.json lu (`npm --prefix app run gate`, `pnpm -C app gate`, `yarn --cwd app gate`). */
+const NPM_DIR_OPTION = /^(--prefix|-C|--dir|--cwd)(=(.*))?$/;
+
 /**
- * Les options de npm qui peuvent suivre le nom du script sans changer ce qu'il joue (`npm test --silent`) ;
- * `--workspace` ou `--prefix` visent un autre package.json et restent hors de la liste.
+ * Le script npm qu'appelle `command` et le dossier de son package.json relatif à celui de la commande, lus mot à mot (L883) : options
+ * de `NPM_QUIET_OPTION` et de dossier avant ou après le nom, `run` ou `run-script`, redirections (`2>&1`, `> gate.log`) écartées,
+ * arguments après `--` ignorés. Une autre option (`--workspace`, `--filter`) ou un second argument : pas un appel qu'on sait déplier.
  */
-const NPM_QUIET_OPTION = '(?:--silent(?:=true)?|--if-present|--quiet|--loglevel=silent|-s|-q)';
+function npmScript(command: string): { name: string; dir: string } | undefined {
+  const [tool = '', ...all] = withoutRedirections(unwrap(command).split(/\s+/));
+  if (!/^(npm|pnpm|yarn)$/.test(tool)) return undefined;
+  const placed = withoutDirOption(all.includes('--') ? all.slice(0, all.indexOf('--')) : all);
+  const rest = placed?.words.filter((w) => !NPM_QUIET_OPTION.test(w)) ?? [];
+  const runs = tool === 'npm' ? ['run', 'run-script'] : ['run'];
+  const [name, ...more] = runs.includes(rest[0] ?? '') ? rest.slice(1) : rest;
+  return placed && name && !more.length && /^\w[\w:.-]*$/.test(name) ? { name, dir: placed.dir } : undefined;
+}
+
+/** `words` sans son option de dossier (`--prefix app`, `--prefix=app`) et ce dossier, `.` sans elle ; `undefined` pour une option sans valeur. */
+function withoutDirOption(words: string[]): { words: string[]; dir: string } | undefined {
+  const i = words.findIndex((w) => NPM_DIR_OPTION.test(w));
+  if (i < 0) return { words, dir: '.' };
+  const d = NPM_DIR_OPTION.exec(words[i]!)!;
+  const dir = d[2] ? d[3] : words[i + 1];
+  return dir ? { words: [...words.slice(0, i), ...words.slice(i + (d[2] ? 1 : 2))], dir } : undefined;
+}
+
+/** Le texte joué par `bash -c '…'` ou `sh -c "…"` (une seule chaîne entre guillemets, rien après) ; `undefined` pour une autre commande. */
+function shellC(command: string): string | undefined {
+  const m = /^(?:ba|z)?sh\s+-c\s+/.exec(command);
+  if (!m) return undefined;
+  const at = m[0].length;
+  const quote = command[at];
+  if ((quote !== "'" && quote !== '"') || skipConstruct(command, at) !== command.length) return undefined;
+  const text = command.slice(at + 1, -1);
+  return quote === '"' ? text.replace(/\\(["\\$`])/g, '$1') : text;
+}
 
 /** Les options qui désignent une autre suite ou un autre projet : elles restent dans la clé, avec leur valeur. */
 const SUITE_OPTION = /^(-c|-p|--config|--project|--projects|--selectProjects)(=.*)?$/;

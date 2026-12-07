@@ -63,6 +63,7 @@ The two plugins are independent. `cadence@cadence` carries the rituals, which ca
 |---|---|
 | [docs/quickstart.md](quickstart.md) | getting started as a lead of several projects, in 10 minutes: install, the parent folder, `raf init`, the tour, the first run |
 | [docs/with-your-tools.md](with-your-tools.md) | cadence next to a tracker, `HANDOFF.md`, ADRs and a commit convention: what it does not replace, what is optional, what plugs in (`plan:` read-only, `plan.commit`, `docs.sync`), what it adds |
+| [docs/what-we-measured.md](what-we-measured.md) | the case study with numbers (in English): what the bench measured against plain Claude Code, the protocol and its limits (L885) |
 | [docs/raf.md](raf.md) | the plan: commands, plan file, foreign plan formats, Gantt |
 | [docs/porte.md](porte.md) | the gate (`porte:`): the build and tests that `cadence run`, `verify --gate` and the pre-push play, the replay alone, a gate in parts, CI parity; [docs/acceptation.md](acceptation.md): the acceptance tests of a screen, red then sealed. The waves of `cadence orchestrate` and their five pages were removed in 3.0.0 (L850-L856) |
 | [docs/deliver.md](deliver.md) | delivery: wait for CI, deploy, verify the effect |

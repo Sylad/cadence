@@ -14,12 +14,12 @@ import { fileAt } from '../git.js';
 const CADENCE_DIR = '.cadence/';
 
 /**
- * Un document du registre des demandes (`.cadence/demandes/<id>.json`) : comme le plan, aucun test de la porte n'est censé le lire, et un commit qui ne
- * touche que lui et le plan se pousse sans porte, même quand `porte.gate.readsPlan` déclare qu'un test lit le plan
- * (sinon toute la porte se rejoue pour un JSON).
+ * Un document du registre des demandes (`.cadence/demandes/D-<n>.json`, jamais un autre JSON de ce dossier, L806) : comme le plan, aucun test de la porte
+ * n'est censé le lire, et un commit qui ne touche que lui et le plan se pousse sans porte, même quand `porte.gate.readsPlan` déclare qu'un test lit le
+ * plan (sinon toute la porte se rejoue pour un JSON).
  */
 export function isRequestFile(file: string): boolean {
-  return /^\.cadence\/demandes\/[^/]+\.json$/.test(file);
+  return /^\.cadence\/demandes\/D-\d+\.json$/.test(file);
 }
 
 /** Le plan et la configuration, chemins relatifs à la racine du dépôt. */

@@ -81,7 +81,7 @@ export function planHistory(
 }
 
 /** Un lot cité avec le projet frère qui le porte : « L41 avatar-pandora » dans la portée du sujet. */
-interface SiblingRef {
+export interface SiblingRef {
   lot: string;
   project: string;
 }
@@ -112,6 +112,16 @@ export function siblingRefs(subject: string, refsOf: (text: string) => Ref[], cu
 export function mainCheckout(root: string): string {
   const common = tryGit(root, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
   return common && basename(common) === '.git' ? dirname(common) : root;
+}
+
+/** Le prédicat « un dossier voisin de ce nom porte un plan cadence » pour le dépôt `root` (un worktree compte comme son dépôt principal). */
+export function siblingProjects(root: string): (name: string) => boolean {
+  const parent = dirname(mainCheckout(root));
+  const known = new Map<string, boolean>();
+  return (name) => {
+    if (!known.has(name)) known.set(name, !name.startsWith('.') && dirname(resolve(parent, name)) === parent && isProject(resolve(parent, name)));
+    return known.get(name)!;
+  };
 }
 
 /** Le chemin réel d'un dossier (liens résolus), ou le chemin donné quand il n'existe pas. */

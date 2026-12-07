@@ -142,14 +142,16 @@ const filesCache = new Map<string, string[]>();
 /**
  * Lit d'un seul appel git les fichiers modifiés de ces commits, pour que `changedFiles` ne lance pas un `git diff-tree` par commit
  * (filtrer les milliers de commits liés du gantt coûtait ~20 s). Même résultat que `changedFiles` ; un commit de fusion n'a
- * aucun fichier, comme avec `diff-tree`. Sans effet sur un dépôt illisible : `changedFiles` retombe sur `git diff-tree`.
+ * aucun fichier, comme avec `diff-tree`. `--no-renames` : un renommage donne ses deux noms, comme `diff-tree` (L806 ; sinon un code renommé vers
+ * `.cadence/demandes/` passerait pour un commit de registre seul). Sans effet sur un dépôt illisible : `changedFiles` retombe sur `git diff-tree`.
  */
 export function preloadChangedFiles(cwd: string, shas: string[]): void {
   const missing = shas.filter((sha) => !filesCache.has(`${cwd}\0${sha}`));
   if (missing.length < 2) return;
   let out: string;
   try {
-    out = execFileSync('git', ['-c', 'core.quotepath=off', 'log', '--no-walk=unsorted', '--stdin', '--root', '--format=%x01%H', '--name-only', '-z'], {
+    const args = ['-c', 'core.quotepath=off', 'log', '--no-walk=unsorted', '--stdin', '--root', '--no-renames', '--format=%x01%H', '--name-only', '-z'];
+    out = execFileSync('git', args, {
       cwd, encoding: 'utf8', input: missing.join('\n') + '\n', stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 1024 * 1024 * 1024,
     });
   } catch {

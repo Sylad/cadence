@@ -4,8 +4,9 @@ import { isNonConformingVerdict, isPlanSideOnly, workCommits } from '../plan/aud
 import { isAncestor, readCommits, tryGit, type Commit } from '../git.js';
 import { linkCommits } from '../plan/link.js';
 import { rebasedCopies } from '../review/review-copy.js';
-import type { Lot, Plan } from '../plan/plan.js';
-import { mainCheckout, openSibling, planHistory, siblingRefs, verdictAdded, verdictKey, verdictNotes, type Sibling } from './push-review-freres.js';
+import type { Lot, Plan, Ref } from '../plan/plan.js';
+import { mainCheckout, openSibling, planHistory, siblingProjects, verdictAdded, verdictKey, verdictNotes, type Sibling } from './push-review-freres.js';
+import { subjectLots } from './sujet-lots.js';
 
 export { verdictKey } from './push-review-freres.js';
 
@@ -103,8 +104,9 @@ interface Unreviewed {
 
 /**
  * Les commits de lots non relus parmi `commits`, groupés par lot (ordre du log). Les lots d'un commit sont ceux de son SUJET : la portée
- * « fix(L770): … » quand elle en cite, sinon les identifiants du sujet (« L770 : … », « … (L769) ») ; les lots cités dans le corps n'y comptent pas.
- * Un lot cité avec un projet frère (« content(L41 avatar-pandora): … ») est jugé sur le plan de ce projet (`sibling`), jamais sur le lot homonyme d'ici.
+ * « fix(L770): … » quand elle en cite, sinon le préfixe « L770 : … », sinon les identifiants du sujet (« … (L769) »), aucun pour un `plan:` ou un
+ * `registre:` ; les lots cités dans le corps n'y comptent pas. Un lot d'un projet frère (« content(L41 avatar-pandora): … », « … — lot du plan
+ * d'evatosorus », « L41 d'evatosorus ») est jugé sur le plan de ce projet (`sibling`), jamais sur le lot homonyme d'ici (`subjectLots`, L806).
  */
 function unreviewedByLot(g: ReviewGuard, commits: Commit[], judge: Judge, tip: string, sibling: (project: string) => Sibling): Unreviewed {
   const since = g.plan.readonly ? undefined : g.plan.reviewSince;
@@ -119,10 +121,11 @@ function unreviewedByLot(g: ReviewGuard, commits: Commit[], judge: Judge, tip: s
     out.byLot.set(id, [...(out.byLot.get(id) ?? []), ...late]);
     out.gestures.set(id, gesture);
   };
-  // Le corps ne désigne pas les lots du commit : « depuis L679 », « règle L586 » y sont des renvois, pas des lots relus avec lui.
-  const split = commits.map((c) => ({ c, ...siblingRefs(c.subject, g.plan.refs, current) }));
-  for (const { c, refs } of split) {
-    for (const { lot, project } of refs) {
+  // Le corps ne désigne pas les lots du commit : « depuis L679 », « règle L586 » y sont des renvois, pas des lots relus avec lui (`subjectLots`).
+  const isSibling = siblingProjects(g.root);
+  const split = commits.map((c) => ({ c, ...subjectLots(c.subject, g.plan.refs, current, isSibling) }));
+  for (const { c, siblings } of split) {
+    for (const { lot, project } of siblings) {
       const s = sibling(project);
       const short = c.sha.slice(0, 7);
       if (!s.ok) out.unjudged.push(`${short} (${lot} ${project}) : ${s.reason}`);
@@ -130,14 +133,22 @@ function unreviewedByLot(g: ReviewGuard, commits: Commit[], judge: Judge, tip: s
       else add(`${project}:${lot}`, s.gesture(lot), work([c]).filter((w) => !s.judge(lot, w)));
     }
   }
-  const subjects = split.map(({ c, subject }) => ({ ...c, subject, body: '' }));
-  const bySha = new Map(commits.map((c) => [c.sha, c]));
-  for (const [id, linkedSubjects] of linkCommits(g.plan.lots(), subjects, g.plan.refs).byLot) {
-    const linked = linkedSubjects.map((c) => bySha.get(c.sha) ?? c);
+  for (const [id, linked] of byLocalLot(g.plan, split)) {
     const late = work(linked).filter((c) => !judge(lots.get(id)!, c, tip));
     add(id, verdictGesture(g, id), late);
     const verdict = lots.get(id)!.review?.verdict;
     if (late.length && !g.plan.readonly && verdict !== undefined && isNonConformingVerdict(verdict)) out.nonConforming.add(id);
+  }
+  return out;
+}
+
+/** Les commits de chaque lot du plan courant (ordre du log), d'après les lots de leur sujet ; un lot ou une tâche absents du plan ne comptent pas. */
+function byLocalLot(plan: Plan, split: { c: Commit; local: Ref[] }[]): Map<string, Commit[]> {
+  const lots = new Map(plan.lots().map((l) => [l.id, l]));
+  const out = new Map<string, Commit[]>();
+  for (const { c, local } of split) {
+    const ids = new Set(local.filter((r) => lots.has(r.lot) && (!r.task || lots.get(r.lot)!.tasks.some((t) => t.id === r.task))).map((r) => r.lot));
+    for (const id of ids) out.set(id, [...(out.get(id) ?? []), c]);
   }
   return out;
 }

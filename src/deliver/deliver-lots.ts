@@ -1,11 +1,12 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, relative } from 'node:path';
-import { isPlanOnly } from '../plan/audit.js';
+import { isPlanSideOnly } from '../plan/audit.js';
 import { changedFiles, fileAt, isAncestor, readCommits } from '../git.js';
 import type { Plan } from '../plan/plan.js';
 import { underPath } from './deliver-blocks.js';
-import { citedRefs } from '../plan/link.js';
+import { mainCheckout, siblingProjects } from '../push/push-review-freres.js';
+import { subjectLots } from '../push/sujet-lots.js';
 import type { DeliveredCtx } from './deliver.js';
 
 /**
@@ -31,17 +32,24 @@ function knownLots(ctx: DeliveredCtx, plan: Plan, sha: string): Set<string> {
   return new Set([...now].filter((id) => then.has(id)));
 }
 
-/** Lots cités par les commits livrés depuis la livraison précédente ; vide quand elle est inconnue ou hors de l'historique. */
+/**
+ * Lots cités par les commits livrés depuis la livraison précédente ; vide quand elle est inconnue ou hors de l'historique. Les lots d'un commit sont
+ * ceux de son sujet au sens de la garde de push (`subjectLots`, L806) : le lot d'un projet frère (« lot du plan d'evatosorus ») n'est pas le lot
+ * homonyme d'ici, une citation après le préfixe ou dans le corps n'est pas livrée, et un commit de plan au sens du hook (registre des demandes compris,
+ * `isPlanSideOnly`) ne livre rien.
+ */
 export function deliveredIds(ctx: DeliveredCtx, prev: string | null, sha: string): string[] {
   if (!ctx.plan || !prev || prev === sha || !isAncestor(ctx.root, prev, sha)) return [];
   const known = knownLots(ctx, ctx.plan, sha);
   const ids = new Set<string>();
   // --block : seuls les commits qui touchent un chemin du bloc comptent, dans la plage de CETTE livraison seulement.
   const paths = ctx.block === undefined ? undefined : ctx.config?.blocks?.[ctx.block];
+  const current = basename(mainCheckout(ctx.root));
+  const isSibling = siblingProjects(ctx.root);
   for (const c of readCommits(ctx.root, { range: `${prev}..${sha}` })) {
-    if (isPlanOnly(c.sha, ctx.plan, ctx.root)) continue; // entretien du plan : ne livre rien, même s'il cite des lots
+    if (isPlanSideOnly(c.sha, ctx.plan, ctx.root)) continue; // entretien du plan ou du registre : ne livre rien, même s'il cite des lots
     if (paths && !changedFiles(ctx.root, c.sha).some((f) => paths.some((p) => underPath(f, p)))) continue;
-    for (const r of citedRefs(c, ctx.plan.refs)) if (known.has(r.lot)) ids.add(r.lot);
+    for (const r of subjectLots(c.subject, ctx.plan.refs, current, isSibling).local) if (known.has(r.lot)) ids.add(r.lot);
   }
   return [...ids].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 }

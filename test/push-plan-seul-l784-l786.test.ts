@@ -209,14 +209,16 @@ describe('hook pre-push, porte : un commit de plan seul au-dessus d\'un sha à p
     });
   }
 
-  it('R17 (L920) — un fichier qui ressemble au registre sans en être (.cadence/demandes/archive/D-1.json, D-1.md) n\'hérite pas sous gate.readsPlan', async () => {
-    const { dir, base } = project(true);
-    for (const file of ['.cadence/demandes/archive/D-1.json', '.cadence/demandes/D-1.md']) {
+  // L935 (absorbé par L806) : chaque fichier jugé seul, sur un dépôt neuf ; l'ancienne boucle empilait les deux commits, la moitié .md ne pouvait pas échouer.
+  for (const file of ['.cadence/demandes/archive/D-1.json', '.cadence/demandes/D-1.md', '.cadence/demandes/notes.json']) {
+    it(`R17 (L920, L935) — ${file} ressemble au registre sans en être : il n'hérite pas sous gate.readsPlan`, async () => {
+      const { dir, base } = project(true);
       const p = change(dir, { [file]: '{}\n' }, 'registre: autre');
       const r = await prePush(dir, push(p, base));
       expect(r.code).toBe(3);
-    }
-  });
+      expect(r.err).toContain('aucun verdict de la porte pour ce sha');
+    });
+  }
 
   it('R10 (revue r1, m1) — plan.onWrite.files lu au sha jugé : une sortie déclarée dans l\'arbre courant seulement n\'hérite pas du verdict', async () => {
     const { dir, base } = project();

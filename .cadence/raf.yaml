@@ -6531,10 +6531,13 @@ lots:
     created: 2026-12-07
   - id: L1092
     title: "Passer /claude-api harness-audit et prompt-audit sur les gabarits et CLAUDE.md de cadence (veille #79, 2.1.335) : un avis d'Anthropic sur des motifs écrits pour d'anciens modèles, pas une mesure — chaque changement proposé ne s'adopte qu'après banc"
-    status: todo
+    status: done
     estimate: 1
     quickwin: true
     created: 2026-12-07
+    review: { date: 2026-12-07, verdict: "conforme (lead, 07-12) : étude en lecture seule, 13 constats sourcés file:line, rien appliqué avant banc ; harness-audit non joué (absent de 2.1.334), à rejouer sur ≥ 2.1.335 — dit dans l'étude", commit: 0b796564ee2102644c0efd9318a8c6ed3e61992b }
+    started: 2026-12-07
+    finished: 2026-12-07
   - id: L1093
     title: "Banc de séquence : « sorties attendues ≥ A » jugé sur le cumul des répétitions, plus par répétition (lot (d) de L1082, décision de Sylvain le 07-12 9 h 38) ; garde-fou : reste bloquant si cadence-run rate une sortie à TOUTES les répétitions quand A la tient à toutes. Tests : égalité au cumul (8/16 contre 8/16 du 05 et 06-12) = vert ; perte systématique d'une sortie compensée ailleurs = rouge ; --rejuger appliqué aux rapports réels"
     status: todo

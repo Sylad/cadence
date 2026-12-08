@@ -5242,6 +5242,7 @@ lots:
     estimate: 1
     uses: [ banc ]
     created: 2026-11-27
+    review: { date: 2026-12-08, verdict: "non conforme : revue auto 3b260e2e (.cadence/revues/cadence-L919.md), reporté sur main 767cf70d", commit: 767cf70d142078b3fa0b43e0e44934f82f693793 }
   - id: L920
     title: "Commit de registre seul (.cadence/demandes/) poussé sans verdict de porte, comme un commit de plan seul (L784) — vécu 27-11 : push de « registre: D-4 livrée » refusé dans ol-companion, il faudrait rejouer toute la porte pour un JSON ; mesure : aucun push de registre seul refusé, aucun CADENCE_PUSH_UNGATED"
     status: done

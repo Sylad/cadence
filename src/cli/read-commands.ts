@@ -1,4 +1,5 @@
 // Les commandes qui lisent le plan et l'historique : commits, show, list, now, check, gantt, news.
+import { sayNewsDerived } from './derived-hint.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { readPorteConfig } from '../porte/porte-config.js';
@@ -105,6 +106,7 @@ function news(
       const title = (values.title ?? plan.lot(args[0]).public ?? plan.lot(args[0]).title).replace(/\s+/g, ' ').trim();
       refuseLongTitle(title, values.title === undefined ? ' — donner un titre court : cadence news new <lot> --title "…"' : '');
       io.out(newEntry(dir, args, title, today, io.now()));
+      sayNewsDerived(plan.settings, io.out);
       return 0;
     }
     case 'stamp': {

@@ -8,6 +8,7 @@ import { exemptPlanOnly, isPlanOnly, lotRunWork, lotWork, ownFiles } from '../pl
 import { type Day } from '../dates.js';
 import { PLAN_ACTIONS } from '../plan/plan-commit.js';
 import { printUncommittedPlan } from '../plan/plan-uncommitted.js';
+import { derivedRefusal } from '../plan/derived-guard.js';
 import { isFixCommit, docsOkReason, staleDocCitations, touchesSource } from '../docsync/doc-follow.js';
 import { matchesHead, readCommits, stage, stagedFiles, syncIndexWithHead } from '../git.js';
 import { installHook, pendingCommitMessage, REFUSED } from '../hook/hook.js';
@@ -268,6 +269,19 @@ function heldBranch(io: Io): boolean {
   return refusal !== null;
 }
 
+/** Pre-commit : le plan ou une entrée des Nouveautés commité sans son fichier dérivé à jour est refusé (L939). Une panne laisse passer le commit. */
+function staleDerived(load: (() => Plan) | null, root: string, newsDir: string, io: Io): number {
+  let refusal: string | null = null;
+  try {
+    refusal = load ? derivedRefusal(root, load(), newsDir) : null;
+  } catch {
+    return 0;
+  }
+  if (!refusal) return 0;
+  io.err(`raf: ${refusal}`);
+  return REFUSED;
+}
+
 /** raf hook install|pre-commit|post-commit|pre-push. */
 export function cmdHook(c: Ctx): number | Promise<number> {
   const { rest, values, io, today, root, configPath, planPath, loadPlan, newsDir } = c;
@@ -283,7 +297,8 @@ export function cmdHook(c: Ctx): number | Promise<number> {
   if (rest[0] === 'pre-commit') {
     if (heldBranch(io)) return REFUSED;
     const config = readHookConfig(configPath);
-    return docsFollow(config.docs, root, io) || preCommit(existsSync(planPath) ? loadPlan : null, config.autostart, root, today, io);
+    const load = existsSync(planPath) ? loadPlan : null;
+    return docsFollow(config.docs, root, io) || staleDerived(load, root, newsDir, io) || preCommit(load, config.autostart, root, today, io);
   }
   if (rest[0] === 'pre-push') {
     const planFile = planFileIn(root, planPath);

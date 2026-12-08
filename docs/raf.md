@@ -141,6 +141,27 @@ to git that cite an option the code already reads change nothing), and looks for
 fails (exit code 3, `--no-verify` bypasses it); `warn` lists and lets it through. A `docs-ok: <reason>` line in the
 message (the reason is required) says the lines stay true. Other commits (`feat(`, `chore(`…) and a message the hook cannot read are not concerned. (The `fix` brief of a wave that listed those lines left with the waves, 3.0.0.)
 
+### A derived file left out of the commit (L939)
+
+Lived twice on 27-11: codex L113 committed a `docs/nouveautes` entry without regenerating
+`frontend/public/nouveautes-data/nouveautes.json`, and ol-companion L273 ran `git commit -- .cadence/raf.yaml` without the
+`plan.json` that `plan.onWrite` had just regenerated; both times the deliverer's gate turned red. Three guards, active as soon
+as the project declares a derived file (`plan.onWrite.files`, `plan.generated`):
+
+- Every other write of `raf` (`add`, `start`, `drop`, `todo`, `note`, `title`, `uses`, `move`, `public`, `apres`, `screen`,
+  `estimate`, `visible`) prints the same `plan non commité … à commiter` line as `raf done` when a derived file is modified,
+  so the produced file is in the command to copy. Without a modified derived file their output is unchanged.
+- With `plan.regenerate`, the command printed by `raf done|ux|review|archive` and the writes above runs it first, then commits
+  the plan with the tracked produced paths: `( <plan.regenerate> ) && git add -- .cadence/raf.yaml <derived> && git commit …`.
+  `cadence news new` says what must leave with the entry once it is written (`l'entrée écrite, avant son commit : régénérer
+  (<plan.regenerate>) puis commiter avec elle <derived>`); it does not regenerate a skeleton.
+- The **pre-commit** hook refuses (exit code 3, `--no-verify` bypasses it) a commit that stages the plan or its archive while a
+  file of `plan.onWrite.files` stays modified outside the commit (`commit du plan sans <file>, que plan.onWrite a régénéré`;
+  it works for `git commit -- <path>` too), and a commit that stages a News entry (`docs/nouveautes/*.md`, added, changed or
+  removed) while a `nouveautes.json` written by `cadence news build` among the derived paths does not publish it as the
+  commit's index holds it (same title, date, lots, captures and rendered text; its `generated` stamp is not compared). A derived
+  path in another format cannot be read: then one of the derived paths must be in the commit.
+
 ### A branch held by a program: the pending plan (L695)
 
 `cadence run` integrates its work with a fast-forward (`merge --ff-only`): one commit of the lead on the target branch
@@ -608,7 +629,7 @@ plan:
   produced by a command (`plan.onWrite.files`, `plan.generated`) ([cadence run](v2/2026-11-09-cadence-run.md)). A file of `plan.files` alone (a journal)
   keeps the refusal: no command rebuilds it, and resetting it would drop the lines you added without committing.
 - `raf` never runs it (`plan.onWrite` is the command of every write), but the commit command that `raf done`, `raf ux`, `raf review` print includes
-  the derived files git sees modified, `plan.generated` ones included.
+  the derived files git sees modified, `plan.generated` ones included, and starts by running `plan.regenerate` (L939, [see below](#a-derived-file-left-out-of-the-commit-l939)).
 - Anything but a non-empty text is refused when `cadence.yaml` is read: `plan.regenerate doit être une commande`.
 
 A project that already keeps its plan with its own tool is read **without migrating it**: describe

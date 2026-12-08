@@ -102,8 +102,9 @@ describe('raf : la commande de commit proposée inclut les fichiers dérivés mo
     write(f.dir, 'public/nouveautes-data/L2.json', '{}\n');
     const out: string[] = [];
     printUncommittedPlan((l) => out.push(l), plan, f.dir, 'L2', undefined);
-    const files = `.cadence/raf.yaml public/nouveautes-data/L2.json ${NOUVEAUTES} ${COPIE}`;
-    expect(out.join('\n')).toContain(`git add -- ${files} && git commit -m 'plan: L2 terminé' -- ${files}`);
+    // L939 : avec plan.regenerate, la commande le joue d'abord et nomme le dossier de plan.generated (L2.json et news.json partent avec lui).
+    const files = `.cadence/raf.yaml ${COPIE} public/nouveautes-data`;
+    expect(out.join('\n')).toContain(`( ${REGEN} ) && git add -- ${files} && git commit -m 'plan: L2 terminé' -- ${files}`);
   });
 });
 

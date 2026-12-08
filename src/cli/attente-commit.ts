@@ -14,7 +14,7 @@ const ACTIONS: Record<string, string> = {
   add: 'ajouté', note: 'note ajoutée', start: PLAN_ACTIONS.started, done: PLAN_ACTIONS.done, drop: 'abandonné', todo: 'remis à faire',
   review: PLAN_ACTIONS.reviewRecorded, ux: PLAN_ACTIONS.uxRecorded, deliver: PLAN_ACTIONS.delivered, title: 'titre changé', status: 'état changé',
 };
-const pendingAction = (command: string): string => ACTIONS[command] ?? `${command} appliqué`;
+export const pendingAction = (command: string): string => ACTIONS[command] ?? `${command} appliqué`;
 
 /** Ce qu'il faut savoir du dépôt juste avant de jouer une écriture : chaque lot sérialisé, et l'état du registre des demandes. */
 interface Before { lots: Map<string, string>; registry: Map<string, string> | null; plan: string }

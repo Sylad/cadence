@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { commit, gitRepo, tempDir } from './helpers.js';
 
-const TODAY = '2026-11-04';
+const TODAY = '2026-11-08'; // L895 : 5 jours après le travail du 03-11, la ligne porte son ⚠
 
 async function cad(dir: string, ...argv: string[]) {
   const out: string[] = [];
@@ -57,7 +57,7 @@ describe('L571 — lots en service non publiés', () => {
   it('R1b — lead tour --json porte unpublished { tag, lots } ; une ligne propre n’en porte pas', async () => {
     const dir = await publishing();
     const rows = JSON.parse((await cad(dir, 'lead', 'tour', '--json')).out);
-    expect(rows[0].unpublished).toEqual({ tag: 'v1.46.0', lots: ['L2', 'L3'] });
+    expect(rows[0].unpublished).toEqual({ tag: 'v1.46.0', lots: ['L2', 'L3'], oldest: { lot: 'L2', since: '2026-11-03', days: 5 }, late: true });
     const clean = await publishing({ tag: false });
     expect(JSON.parse((await cad(clean, 'lead', 'tour', '--json')).out)[0]).not.toHaveProperty('unpublished');
   });
@@ -94,7 +94,7 @@ describe('L571 — lots en service non publiés', () => {
   it('R6 — un seul lot : singulier ; plus aucun lot done après le tag : aucune ligne', async () => {
     const dir = await publishing();
     setStatus(dir, 'L3', 'doing');
-    expect((await cad(dir, 'lead', 'tour')).out).toContain('⚠ 1 lot done depuis le dernier tag v1.46.0 (L2) — en service, non publié :');
+    expect((await cad(dir, 'lead', 'tour')).out).toContain('⚠ 1 lot done depuis le dernier tag v1.46.0 (L2) — en service, non publié, le plus ancien L2 fini il y a 5 j (2026-11-03) > 3 j :');
     setStatus(dir, 'L2', 'doing');
     expect((await cad(dir, 'lead', 'tour')).out).not.toContain('depuis le dernier tag');
   });

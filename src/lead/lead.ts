@@ -390,7 +390,7 @@ export function tourRow(dir: string, today: Day, idle = TOUR_IDLE, name = basena
     const noTest = noTestGate(root);
     if (noTest) row.noTest = noTest;
     Object.assign(row, ciGapsField(root));
-    Object.assign(row, unpublishedField(plan, root));
+    Object.assign(row, unpublishedField(plan, root, today));
     Object.assign(row, reviewAdviceField(plan, root, doing.map((l) => l.id)));
   } catch (e) {
     return { ...empty(row.project), error: (e instanceof Error ? e.message : String(e)).split('\n')[0]! };
@@ -491,7 +491,7 @@ export function tourCiLines(rows: TourRow[]): string[] {
   return rows.flatMap((r) => (r.ciGaps ?? []).map((g) => `${r.project} · ${ciParityText(g)}`));
 }
 
-/** Une ligne ⚠ par projet qui a des lots en service non publiés ; rien quand tout est publié. */
+/** Une ligne par projet qui a des lots en service non publiés (⚠ quand le plus ancien attend depuis plus de 3 jours) ; rien quand tout est publié. */
 export function tourUnpublishedLines(rows: TourRow[]): string[] {
   return rows.filter((r) => r.unpublished).map((r) => `${r.project} · ${unpublishedLine(r.unpublished!)}`);
 }

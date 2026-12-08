@@ -5,6 +5,7 @@ import { planLoader } from '../plan/plan-config.js';
 import { gitRoot } from '../git.js';
 import { TITLE_MAX, truncate } from './lead.js';
 import type { Lot } from '../plan/plan.js';
+import { hasLot } from '../release/unpublished.js';
 
 /** Au-delà de ce délai, `gh` est tenu pour injoignable : le tour ne l'attend pas. */
 const GH_TIMEOUT = 15_000;
@@ -58,11 +59,6 @@ function openIssues(cwd: string, env: NodeJS.ProcessEnv): OpenIssue[] | null {
   }
 }
 
-/** Les projets frères dont le CHANGELOG rappelle les lots (« finance L130 of the wave … ») : leur numéro n'est pas celui du plan courant. */
-const OTHER_PROJECTS = 'finance|warhammer|ol|maritime|aetherwx|jobmail|evatosorus|eywa';
-
-const hasLot = (text: string, id: string) => new RegExp(`(?<![\\w/])(?<!\\b(?:${OTHER_PROJECTS})\\s+)${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w/])`).test(text);
-
 /** Les lots que le CHANGELOG cite dans une version publiée (toute section « ## [x] » autre que [Unreleased]). */
 function publishedLots(root: string, lots: Lot[]): Set<string> {
   const file = join(root, 'CHANGELOG.md');
@@ -73,9 +69,35 @@ function publishedLots(root: string, lots: Lot[]): Set<string> {
 }
 
 /**
+ * La ligne des issues en attente de publication : combien, sur combien d'ouvertes, leurs numéros et les lots finis qui les retiennent.
+ * Elles ne sont pas du retard d'avancement : la prochaine publication les ferme.
+ */
+function pendingLine(project: string, pending: { issue: number; lots: string[] }[], open: number): string {
+  const n = pending.length;
+  const lots = [...new Set(pending.flatMap((p) => p.lots))];
+  const issues = n > 1 ? `${n} issues ouvertes sur ${open} sont en attente de publication` : `1 issue ouverte sur ${open} est en attente de publication`;
+  return `${project} · ${issues} (${pending.map((p) => `#${p.issue}`).join(', ')}) : ${lots.join(', ')} done, pas encore publié${lots.length > 1 ? 's' : ''}`
+    + ` — pas du retard d'avancement, à fermer après cadence release`;
+}
+
+/**
+ * Ce que le tour dit d'une issue ouverte, d'après les lots non abandonnés qui la citent : sa ligne (aucun lot, ou tous publiés : la fermer),
+ * les lots finis qui l'attendent encore (tous `done`, un au moins non publié), ou null quand un lot la tient encore.
+ */
+function issueLine(project: string, i: OpenIssue, by: Lot[], published: Set<string>): string | { waiting: string[] } | null {
+  const head = `${project} · issue #${i.number} « ${truncate(i.title, TITLE_MAX)} » · ouverte`;
+  if (by.length === 0) return `${head}, aucun lot du plan ne la cite`;
+  if (!by.every((l) => l.status === 'done')) return null;
+  const waiting = by.filter((l) => !published.has(l.id)).map((l) => l.id);
+  if (waiting.length) return { waiting };
+  return `${head}, mais ${by.map((l) => l.id).join(', ')} ${by.length > 1 ? 'sont publiés' : 'est publié'} — la fermer : gh issue close ${i.number}`;
+}
+
+/**
  * Les lignes d'issues du tour pour un projet : chaque issue ouverte qu'aucun lot du plan ne cite, puis chacune dont tous les lots qui la citent (hors
- * lots abandonnés) sont clos et
- * cités dans une version publiée du CHANGELOG (la fermer revient au lead). Vide sans `gh`, sans plan lisible ou sans issue concernée.
+ * lots abandonnés) sont clos et cités dans une version publiée du CHANGELOG (la fermer revient au lead), puis une seule ligne qui compte à part
+ * celles dont tous les lots sont clos mais l'un au moins pas encore publié : « en attente de publication », pas du retard (L895). Vide sans `gh`,
+ * sans plan lisible ou sans issue concernée.
  */
 export function issueLines(dir: string, project: string, env: NodeJS.ProcessEnv): string[] {
   let lots: Lot[];
@@ -91,12 +113,14 @@ export function issueLines(dir: string, project: string, env: NodeJS.ProcessEnv)
   const citing = new Map<number, Lot[]>();
   for (const l of lots) if (l.status !== 'dropped') for (const n of lotIssues(l)) citing.set(n, [...(citing.get(n) ?? []), l]);
   const lines: string[] = [];
+  const pending: { issue: number; lots: string[] }[] = [];
   for (const i of open) {
     const by = citing.get(i.number) ?? [];
-    const head = `${project} · issue #${i.number} « ${truncate(i.title, TITLE_MAX)} » · ouverte`;
-    if (by.length === 0) lines.push(`${head}, aucun lot du plan ne la cite`);
-    else if (by.every((l) => l.status === 'done' && published.has(l.id))) lines.push(`${head}, mais ${by.map((l) => l.id).join(', ')} ${by.length > 1 ? 'sont publiés' : 'est publié'} — la fermer : gh issue close ${i.number}`);
+    const line = issueLine(project, i, by, published);
+    if (typeof line === 'string') lines.push(line);
+    else if (line) pending.push({ issue: i.number, lots: line.waiting });
   }
+  if (pending.length) lines.push(pendingLine(project, pending, open.length));
   return lines;
 }
 

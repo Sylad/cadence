@@ -214,7 +214,7 @@ export function sessionClose(ctx: SessionCtx, opts: { since?: string }): number 
   const memory = memoryLines(ctx);
   out(`${plan.project} — clôture du ${today}`);
   // En tête : de ce que la clôture rapporte, c'est ce que le lead oublie le plus ; le skill le met en premier des trois lignes de demain.
-  const pending = unpublished(plan, ctx.root);
+  const pending = unpublished(plan, ctx.root, today);
   if (pending) out(unpublishedLine(pending));
 
   const window = closeWindow(ctx, opts.since);

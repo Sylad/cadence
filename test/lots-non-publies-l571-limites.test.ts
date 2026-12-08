@@ -113,8 +113,9 @@ describe('L571 limites — lots non publiés', () => {
   });
 
   it('unpublishedLine : zéro lot ne casse pas, un seul lot est au singulier', () => {
-    expect(unpublishedLine({ tag: 'v1.0.0', lots: ['L1'] })).toContain('⚠ 1 lot done');
-    expect(unpublishedLine({ tag: 'v1.0.0', lots: ['L1', 'L2'] })).toContain('⚠ 2 lots done');
+    const oldest = { lot: 'L1', since: '2026-11-01', days: 4 };
+    expect(unpublishedLine({ tag: 'v1.0.0', lots: ['L1'], oldest, late: true })).toContain('⚠ 1 lot done');
+    expect(unpublishedLine({ tag: 'v1.0.0', lots: ['L1', 'L2'], oldest, late: true })).toContain('⚠ 2 lots done');
   });
 
   it('appel répété : même résultat deux fois, aucune écriture dans le plan', async () => {
@@ -131,9 +132,9 @@ describe('L571 limites — lots non publiés', () => {
     expect(unpublishedAt(dir)).toBeNull();
   });
 
-  it('session close : la ligne ⚠ vient avant toute autre ligne rapportée, même avec du travail du jour', async () => {
+  it('session close : la ligne des lots non publiés vient avant toute autre ligne rapportée (sans ⚠ à 1 jour, L895)', async () => {
     const dir = await repo();
     const lines = (await cad(dir, 'session', 'close')).out.split('\n');
-    expect(lines[1]).toContain('⚠ 1 lot done depuis le dernier tag v1.0.0 (L2)');
+    expect(lines[1]).toMatch(/^1 lot done depuis le dernier tag v1\.0\.0 \(L2\)/);
   });
 });

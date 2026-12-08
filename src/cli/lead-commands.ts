@@ -201,7 +201,8 @@ export function cmdLead(c: EarlyCtx): number {
       ...tourMemoryLines(io.env, parent), ...tourInspectLines(parent),
     ]) io.out(l);
     // un projet sans porte.test : la porte ne lancera pas la suite ; puis ce que la CI joue et que la porte ne joue pas
-    // … puis les issues GitHub ouvertes qu'aucun lot ne cite, ou dont le lot est publié : le lead les ferme, le tour n'en ferme aucune
+    // … puis les issues GitHub ouvertes qu'aucun lot ne cite, ou dont le lot est publié : le lead les ferme, le tour n'en ferme aucune ;
+    //   celles dont les lots sont finis mais pas publiés se comptent à part, en attente de publication (L895)
     for (const l of [...tourNoTestLines(rows), ...tourCiLines(rows), ...tourIssueLines(parent, depth, io.env)]) io.out(l);
     // les créneaux libres viennent du registre, le lead les lit au lieu de les calculer
     // toujours imprimés, même sans run ni session du lead : un créneau vide se lit, il ne se déduit pas d'une ligne absente

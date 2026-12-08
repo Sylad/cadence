@@ -5504,9 +5504,12 @@ lots:
     finished: 2026-11-29
   - id: L949
     title: "Rouge intermittent de la sonde L778 (« WebTransport CONSTRUIT » d'un Worker imbriqué) : vu une fois à la porte de L865 le 29-11, non reproduit (porte rejouée verte, 11 467 tests) ; la sonde dit maintenant si sa garde a échoué (98475423) — trouver la cause au prochain rouge et la supprimer ; mesure : 0 rouge de cette sonde sur 10 portes"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-11-29
+    review: { date: 2026-12-08, verdict: "conforme : revue auto 2f563850 (.cadence/revues/cadence-L949.md), reporté sur main 70b5bc97", commit: 70b5bc9789102d346ffde8780b2e81c5f3980d7e }
+    started: 2026-12-08
+    finished: 2026-12-08
   - id: L950
     title: "Suite de L865 (revue 29-11, bilans/2026-11-29/L865-code.md) : le test à deux processus reste vert sans le verrou (le réessai suffit) — écrire un test qui échoue sans le verrou (cas « modifications non commitées » de L774), corriger la phrase « sans le verrou, 3 fois sur 3 » (docs/v2/2026-11-09-cadence-run.md:65), et ne réessayer que index.lock / ref verrouillée transitoires (VERROU_GIT, integration.ts:17 rejoue un conflit de dossier durable 5 s) ; mesure : le nouveau test rougit sans le verrou"
     status: todo

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { loadConfigFromFile } from 'vite';
 import { join } from 'node:path';
 import { existsSync, readdirSync } from 'node:fs';
@@ -17,6 +17,19 @@ const TOUS = [...LOURDS, ...MOD, ...SIGNAL];
 async function projets(): Promise<Projet[]> {
   return (await import('../vitest.config.js')).default.test!.projects as unknown as Projet[];
 }
+/** Les projets lus sous une part de machine donnée (CADENCE_TEST_WORKERS, L350 ; `undefined` : sans part) : la porte pose cette part (1 sur une
+ * machine chargée), et le réglage propre des projets ne doit pas se lire à travers elle. */
+async function projetsSous(part: string | undefined): Promise<Projet[]> {
+  const avant = process.env.CADENCE_TEST_WORKERS;
+  if (part === undefined) delete process.env.CADENCE_TEST_WORKERS; else process.env.CADENCE_TEST_WORKERS = part;
+  try {
+    vi.resetModules();
+    return await projets();
+  } finally {
+    if (avant === undefined) delete process.env.CADENCE_TEST_WORKERS; else process.env.CADENCE_TEST_WORKERS = avant;
+    vi.resetModules();
+  }
+}
 const nom = (p: Projet) => p.test.name as string;
 
 describe('L583 — les projets de vitest.config.ts (vitest.workspace.ts jusqu\'à vitest 3, L994) : deux projets, les lourds joués après les autres dans un seul fork', () => {
@@ -31,13 +44,16 @@ describe('L583 — les projets de vitest.config.ts (vitest.workspace.ts jusqu\'�
   });
 
   it('R3 — « lourds » tourne dans un seul fork, après les autres projets', async () => {
-    const [principal, lourds] = (await projets()) as Projet[];
+    const [principal, lourds] = await projetsSous(undefined); // sans la part de la session : la porte joue sous CADENCE_TEST_WORKERS=1
     // L994 (vitest 4) : maxWorkers 1 et isolate false remplacent poolOptions.forks.singleFork ; sequence.groupOrder joue « lourds » après « principal »
     expect(lourds.test.maxWorkers).toBe(1);
     expect(lourds.test.isolate).toBe(false);
     expect(lourds.test.pool).toBe('forks');
     expect(lourds.test.sequence.groupOrder).toBeGreaterThan(principal.test.sequence?.groupOrder ?? 0);
     expect(principal.test.maxWorkers).not.toBe(1);
+    // sous une part de machine (L350), « principal » la reprend et « lourds » reste à un seul fork
+    const [sous3, lourds3] = await projetsSous('3');
+    expect([sous3.test.maxWorkers, lourds3.test.maxWorkers]).toEqual([3, 1]);
   });
 
   it('R4 — « principal » ne joue pas les lourds, et chaque test de la suite est joué par un projet et un seul', async () => {

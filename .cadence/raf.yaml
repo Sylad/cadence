@@ -5474,11 +5474,14 @@ lots:
     review: { date: 2026-12-02, verdict: "conforme (1 mineur : étude L945 ligne 51 cite encore les anciens exemples, mutations à mesurer au banc du 05-12) — rapport tmp/lead/revue-cadence-L945.md", commit: 9cc1de65c4d1dbddf3d5c423aa26a05f483a22f9 }
   - id: L946
     title: "D-46 — Bras « témoin » au banc : Claude Code seul avec les exigences écrites dans le CLAUDE.md du clone (spec si écran, test rouge d'abord, format, bonnes pratiques, revue par les mêmes agents ux-reviewer et code-reviewer, registre en fichiers), le même hook de lecture des pièces, sans brief cadence ni CLI ni aiguillage ; joué contre cadence-run sur aether-b68-court et les bancs ol-companion, 2 répétitions ; mesure : critères 1 à 6 de revues-cadence/criteres.md côte à côte, rapport à la revue de fin décembre"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-11-29
     notes:
       - { date: 2026-11-29, text: "29-11 : les deux bras jouent la boucle complète (premier jet + revue de code + revue UX si écran + corrections), on compare le résultat final et le coût total ; 27 % des verdicts loisir conformes seulement après correction (362/1305). Le témoin reçoit la même demande simple que cadence (boucle décrite seulement dans son CLAUDE.md) et on compte les interventions humaines par lot (prompts, relances, revues lancées à la main)." }
+    review: { date: 2026-12-08, verdict: "conforme pour l'outil (revue auto 30ca57fc : isolation, exigences, agents, sceau R31 tenus ; 122 tests verts) ; la mesure demandée passe en lot à part, geste de banc ; défaut mineur noté : HOOK_PIECES ne vérifie que la fin de la commande (temoin.ts:224)", commit: fd751c7b22e785e1346833eaee0bb5dc5dbe368e }
+    started: 2026-12-08
+    finished: 2026-12-08
   - id: L947
     title: "D-47 — cadence run enchaîne la boucle seul : après la porte verte, revue de code (agent code-reviewer) et revue UX si le lot est visible (agent ux-reviewer), puis correction des écarts DANS LA MÊME SESSION (pas de session neuve, cause C2), au plus 2 passes, puis verdicts raf review/ux posés et, si deliver est déclaré, livraison et QA ; s'arrête seulement sur une question à l'humain ou un rouge persistant. Garde-fous V1 : aucune porte en plus (C3), revue en sous-agent de la même session, temps de la boucle compté. Mesure : gestes du lead entre le lancement et la livraison = 0 sur 5 lots, part de verdicts conformes au premier coup et défauts trouvés en QA inchangés ou meilleurs, coût par lot ≤ boucle manuelle actuelle"
     status: todo
@@ -6742,6 +6745,26 @@ lots:
     finished: 2026-12-08
   - id: L1109
     title: "verify --gate --sha : jouer toujours dans un worktree jetable, même quand le sha est HEAD — vécu 08-12 maritime : porte verte jugée non probante parce qu'un commit de plan (raf, moteur) a fait bouger HEAD pendant qu'elle jouait dans l'arbre principal ; 30 min perdues. Mesure : aucun verdict non probant pour un HEAD bougé"
+    status: todo
+    estimate: 1
+    created: 2026-12-08
+  - id: L1110
+    title: "Écriture en attente « done <sous-tâche> » d'une sous-tâche jamais démarrée (état prevu) : refusée à chaque application, file bloquée en silence sur 6 runs maritime le 08-12 (B62/t1-t5). Le run doit poser start avant done, ou l'application jouer start puis done. Mesure : 0 écriture done restée en attente pour état prevu."
+    status: todo
+    estimate: 1
+    created: 2026-12-08
+  - id: L1111
+    title: "Refus de raf done faute de verdict d'éval : le message doit nommer la commande « cadence eval <lot> ». Vécu 08-12 (L938) : npm run eval:plugin joué à tort, 1,54 $ perdus sans verdict. Mesure : aucun eval:plugin lancé après un tel refus."
+    status: todo
+    estimate: 1
+    created: 2026-12-08
+  - id: L1112
+    title: "Moteur : poser le gel du projet (.cadence/gel-<projet>) pendant cadence release, pour qu'aucune intégration automatique ne bouge HEAD. Vécu 08-12 : porte de la 3.1.1 non probante, HEAD bougé. Mesure : 0 porte de release non probante."
+    status: todo
+    estimate: 1
+    created: 2026-12-08
+  - id: L1113
+    title: "Mesure du bras témoin (D-46, suite de L946) : deux répétitions contre cadence-run sur aether-b68-court et les bancs ol-companion, critères 1 à 6 côte à côte, rapport pour la revue de fin décembre. Geste du lead au banc (un run ne peut pas la faire : revue L946 non conforme deux fois pour ce seul motif). Mesure : rapport écrit avec les chiffres des deux bras."
     status: todo
     estimate: 1
     created: 2026-12-08

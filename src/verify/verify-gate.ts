@@ -8,7 +8,7 @@ import { recordVerdict } from '../porte/gate-verdict.js';
 import { onTermination } from '../proc.js';
 import { sharedStateDir } from '../session/state.js';
 import { holdRepo, namedFiles, uncommittedFiles } from '../repo/repo-held.js';
-import { activeLock, REPO_LOCK } from '../porte/lock.js';
+import { activeLock, releaseLock, REPO_LOCK, takeLock } from '../porte/lock.js';
 import { failedTests, hasUnnamedFailure, unloadedSuites } from '../porte/baseline.js';
 import { TEST_WORKERS_ENV } from '../porte/workers.js';
 import { delaiSelonWorkers, ligneWorkers, workersSelonCharge } from '../../scripts/workers-charge.mjs'; // les workers d'une porte locale selon la charge de la machine
@@ -183,6 +183,8 @@ function mainTreeMoved(repo: string, sha: string): string | null {
  * le délai de chaque commande (GATE_TIMEOUT_MS pour la part pleine) est allongé d'autant, quatre fois au plus ;
  * sans elle le rejeu `--maxWorkers=$CADENCE_TEST_WORKERS` de `porte.testReplay` sortirait en erreur et ne prouverait rien.
  * La porte est toujours jouée, jamais reprise d'un verdict au même sha.
+ * Une seule porte locale à la fois par dépôt (L934, verrou `GATE_LOCK` de l'état commun aux worktrees) : une seconde, lancée pendant qu'une première
+ * tourne, est refusée en code 2 sans rien jouer ni noter, et la sortie nomme celle qui tourne. Les portes jouées sur l'hôte (`gate.host`) n'en prennent pas.
  * Le verdict (0 ou 1, pas 2) est noté par sha dans l'état partagé du dépôt
  * (`gate-verdict.ts`) : le hook pre-push refuse un push dont le sha n'a pas de verdict vert.
  * Le worktree est retiré dans tous les cas. 0 vert, 1 rouge (avec les tests en
@@ -280,6 +282,32 @@ function localGate(
   return { env, timeoutMs, ready, mem: { max: ctx.memoryMax ?? null, out: ctx.out, sonde: ctx.memoryProbe } };
 }
 
+/** Le verrou des portes d'un dépôt (L934), dans l'état commun aux worktrees : une seule `verify --gate` locale à la fois par dépôt. */
+export const GATE_LOCK = 'verify-gate.lock';
+
+/**
+ * Pose le verrou des portes du dépôt (L934) ; rend la fonction qui le retire, ou null quand une autre porte tourne déjà sur ce dépôt (la sortie le
+ * dit : son sha, son pid, son heure de départ). Deux portes en même temps sur le même dépôt se disputent la machine (la première finit en dépassement,
+ * code 124, et rend un rouge à tort) : la seconde est refusée sans rien jouer ni noter (code 2). Le verrou d'un processus mort est repris.
+ */
+function takeGateLock(ctx: GateCtx): (() => void) | null {
+  const short = ctx.sha.slice(0, 7);
+  const file = join(sharedStateDir(ctx.repo), GATE_LOCK);
+  const taken = takeLock(file, { pid: process.pid, wave: `verify --gate ${short}`, started: (ctx.now ?? (() => new Date()))().toISOString() });
+  if (!taken.ok) {
+    const h = taken.held;
+    ctx.out(`verify --gate ${short} : refusée, rien n'est joué — une porte tourne déjà sur ce dépôt (${h.wave}, pid ${h.pid}, depuis ${h.started}) ;`
+      + ' deux portes en même temps se disputent la machine et la première peut finir en dépassement : attendre la fin de celle-ci et lire son code, ne pas en relancer une');
+    return null;
+  }
+  const release = (): void => releaseLock(file, process.pid);
+  const forget = onTermination(release);
+  return () => {
+    forget();
+    release();
+  };
+}
+
 async function playGate(ctx: GateCtx): Promise<number> {
   const { repo, sha, config, out } = ctx;
   const allSteps = gateSteps(config);
@@ -296,6 +324,23 @@ async function playGate(ctx: GateCtx): Promise<number> {
   const mode = ctx.verify?.inPlace;
   const remote = await tryRemote(ctx, short, (exec, emit) => runSteps(allSteps, exec, emit, config, short));
   if (remote !== null) return remote;
+  // Une porte locale à la fois par dépôt (L934) ; les portes sur l'hôte (gate.host) jouent en parallèle par conception (L403 R17, L515).
+  const release = takeGateLock(ctx);
+  if (!release) return 2;
+  try {
+    return await playLocal(ctx, { allSteps, short, env, timeoutMs, ready, mem, obstacle, mode });
+  } finally {
+    release();
+  }
+}
+
+/** La porte jouée sur cette machine, en place ou dans une copie jetable, verrou des portes du dépôt tenu. */
+async function playLocal(ctx: GateCtx, o: {
+  allSteps: Step[]; short: string; env: Record<string, string | undefined>; timeoutMs: number; ready: (cwd: string, from?: string) => boolean;
+  mem: Memoire; obstacle: string | null; mode: boolean | undefined;
+}): Promise<number> {
+  const { repo, sha, config, out } = ctx;
+  const { allSteps, short, env, timeoutMs, ready, mem, obstacle, mode } = o;
   if (mode === true && obstacle) {
     out(`verify --gate : verify.inPlace demande l'arbre principal, mais ${obstacle} — rien n'est joué`);
     return 2;

@@ -528,6 +528,15 @@ still reads the workflows of the tree.
 **The gate is always played (L854).** Until 3.0.0 `cadence verify --gate` took over the verdict a wave had recorded at the same sha
 (L397, L444, L450, L566) instead of replaying it; that reading left with the waves. The gate is now played at the sha asked, every time.
 
+**One gate at a time per repository (L934).** A gate takes several minutes; on 27-11 a delivery agent launched it in a shell call with the
+default delay (120 s), the call went to the background, the agent launched a second gate beside it on the same tree, and the first ended in a timeout
+(`npm test`, code 124), handed back as a red it was not. `cadence verify --gate` now takes a lock of the repository (`verify-gate.lock` in
+`<git-common-dir>/cadence/`, shared by its worktrees) for the whole gate: a second gate started while one runs plays nothing, records no verdict and
+exits 2 with `verify --gate <sha> : refusée, rien n'est joué — une porte tourne déjà sur ce dépôt (verify --gate <sha>, pid <pid>, depuis <heure>) ; …`.
+Wait for the running gate and read its exit code. The lock of a gate whose process died is taken over. A gate played on `porte.gate.host`
+([remote-gate](remote-gate.md)) takes no lock: gates there run side by side by design (L403); its local fallback takes it. An agent launches the gate with a delay of
+600000 ms, or in the background and waits for its notification ([`agents/livreur.md`](../agents/livreur.md)).
+
 **On another machine (L403).** With `porte.gate.host` in `cadence.yaml` the gate is played by ssh on that host, at the sha pushed there, with a dependency cache; it falls back to the local gate when the host does not answer, and replays locally a command whose connection was lost: [docs/remote-gate.md](remote-gate.md).
 
 **A test that reads the plan (L450).** `porte.gate.readsPlan` is still read, by the pre-push and the plan-side rule: see [porte](porte.md).

@@ -2,7 +2,9 @@
 // quand un fichier dérivé du plan est modifié (L939) : le lead commite sinon le plan seul et la copie publiée part périmée.
 import { printDerivedPlanCommit } from '../plan/plan-uncommitted.js';
 import { pendingAction } from './attente-commit.js';
-import type { PlanSettings } from '../plan/plan.js';
+import { gitRoot } from '../git.js';
+import { newsDerived, newsPaths } from '../plan/derived-guard.js';
+import type { Plan } from '../plan/plan.js';
 import type { Ctx } from './context.js';
 
 /** Les écritures du plan sans ligne « à commiter » à elles (`done`, `archive`, `ux`, `review` et `plan` impriment déjà la leur). */
@@ -22,12 +24,15 @@ export function withDerivedHint(c: Ctx, cmd: (c: Ctx) => number | Promise<number
 
 /**
  * Après `cadence news new` : l'entrée n'est qu'un squelette, la régénérer tout de suite publierait « Ce qui change pour l'utilisateur. » ;
- * dire plutôt, quand le projet publie ses Nouveautés (`plan.generated`, `plan.onWrite.files`), ce qui doit partir avec elle et la commande
- * qui le régénère (`plan.regenerate`). Le pre-commit refuse l'entrée commitée sans (L939, codex L113 le 27-11).
+ * dire plutôt, quand le projet publie ses Nouveautés (un nouveautes.json de `cadence news build`, déclaré ou non, ou `plan.generated` :
+ * voir `newsDerived`), ce qui doit partir avec elle et la commande qui le régénère (`plan.regenerate`). Le pre-commit refuse l'entrée
+ * commitée sans (L939, codex L113 le 27-11). Le plan.json de `plan.onWrite.files` n'en dérive pas : jamais nommé ici.
  */
-export function sayNewsDerived(settings: PlanSettings, out: (line: string) => void): void {
-  const derived = [...new Set([...(settings.onWrite?.files ?? []), ...(settings.generated ?? [])])];
+export function sayNewsDerived(root: string, plan: Plan, newsDir: string, out: (line: string) => void): void {
+  // Dans une session de cadence run, l'entrée va dans le worktree du run (L807) : c'est lui qui la commite, lui qu'on lit.
+  const derived = newsPaths(newsDerived(gitRoot(newsDir) ?? root, plan, newsDir));
   if (derived.length === 0) return;
+  const settings = plan.settings;
   const how = settings.regenerate ? `régénérer (${settings.regenerate}) puis ` : 'régénérer (aucune commande : déclarer plan.regenerate) puis ';
   out(`l'entrée écrite, avant son commit : ${how}commiter avec elle ${derived.join(', ')}`);
 }

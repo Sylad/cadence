@@ -106,7 +106,6 @@ function news(
       const title = (values.title ?? plan.lot(args[0]).public ?? plan.lot(args[0]).title).replace(/\s+/g, ' ').trim();
       refuseLongTitle(title, values.title === undefined ? ' — donner un titre court : cadence news new <lot> --title "…"' : '');
       io.out(newEntry(dir, args, title, today, io.now()));
-      sayNewsDerived(plan.settings, io.out);
       return 0;
     }
     case 'stamp': {
@@ -253,7 +252,10 @@ export function cmdNow(c: Ctx): number {
 /** raf news … : les entrées Nouveautés. */
 export function cmdNews(c: Ctx): number {
   const { rest, values, io, today, root, configPath, loadPlan, newsDir, refuseLongTitle } = c;
-  const code = news(rest, loadPlan(), newsDir, today, values, io, refuseLongTitle, () => hypothesesOf(root, configPath, loadPlan().refs));
+  const plan = loadPlan();
+  const code = news(rest, plan, newsDir, today, values, io, refuseLongTitle, () => hypothesesOf(root, configPath, loadPlan().refs));
+  // Après l'entrée écrite : ce qui doit partir avec elle (L939).
+  if (rest[0] === 'new' && code === 0) sayNewsDerived(root, plan, newsDir, io.out);
   // Après « raf news check », les phrases longues, passives ou à point-virgule des entrées, en avertissement (clé ecriture:, docs/ecriture.md)
   writingCheck(rest[0], configPath, newsDir, io.out);
   return code;

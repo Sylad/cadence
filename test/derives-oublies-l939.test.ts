@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { buildNews, loadEntries, newsData } from '../src/news/news.js';
 import { git } from './session-harness.js';
-import { cleanupTempDirs, gitRepo } from './helpers.js';
+import { cleanupTempDirs, gitRepo, tempDir } from './helpers.js';
 
 // L939 — fichiers dérivés oubliés au commit du lead, vécu deux fois le 27-11 : codex L113 (entrée docs/nouveautes commitée sans
 // frontend/public/nouveautes-data/nouveautes.json régénéré) et ol-companion L273 (« git commit -- .cadence/raf.yaml » sans le plan.json
@@ -181,5 +181,100 @@ describe('(3) le pre-commit refuse le plan ou une entrée commités sans le dér
     const repo = depot('');
     git(repo, 'add', entry(repo, 'Texte.'));
     expect(preCommit(repo).code).toBe(0);
+  });
+});
+
+// Revue L939 (passe 1) : les Nouveautés publiées se cherchent aussi dans plan.files (ol-companion, warhammer40k), et sans rien
+// déclarer (codex) ; un plan.json de plan.onWrite.files ne dérive pas des Nouveautés ; un projet dans un sous-dossier du dépôt est gardé.
+describe('revue L939 : où le projet publie ses Nouveautés', () => {
+  const OL = `${ONWRITE}  files: [${NEWS_JSON}]\n`;
+
+  /** Le dépôt `config` avec pub/news publié (entrée `Avant.` commitée si `withEntry`), puis l'entrée réécrite à `Après.` et seule dans l'index. */
+  function entryStagedAlone(config: string, withEntry = true) {
+    const repo = depot(config);
+    const file = withEntry ? entry(repo, 'Avant.') : null;
+    publish(repo);
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-q', '-m', 'docs: nouveautés');
+    const staged = entry(repo, 'Après.');
+    git(repo, 'add', staged);
+    return { repo, file: file ?? staged };
+  }
+
+  it('ol-companion : nouveautes.json dans plan.files, plan.json seul dans onWrite.files — refusé pour nouveautes.json, jamais pour plan.json', () => {
+    const { repo, file } = entryStagedAlone(OL);
+    const r = preCommit(repo);
+    expect(r.code).not.toBe(0);
+    expect(r.err).toContain(`commit de ${file} sans ${NEWS_JSON} à jour`);
+    expect(r.err).not.toContain('pub/plan.json');
+    publish(repo);
+    git(repo, 'add', NEWS_JSON);
+    expect(preCommit(repo).code).toBe(0);
+  });
+
+  it('plan.onWrite seul (plan.json), aucun nouveautes.json : une entrée seule passe (le plan.json n\'est pas réclamé)', () => {
+    const repo = depot(ONWRITE);
+    git(repo, 'add', entry(repo, 'Texte.'));
+    const r = preCommit(repo);
+    expect(r.err).toBe('');
+    expect(r.code).toBe(0);
+  });
+
+  it('codex : rien de déclaré, un nouveautes.json suivi publie ce dossier — refusé tant qu\'il n\'est pas régénéré', () => {
+    const { repo, file } = entryStagedAlone('');
+    expect(preCommit(repo).err).toContain(`commit de ${file} sans ${NEWS_JSON} à jour`);
+    publish(repo);
+    git(repo, 'add', 'pub/news');
+    expect(preCommit(repo).code).toBe(0);
+  });
+
+  it('codex : un nouveautes.json suivi qui publie autre chose (slug absent du dossier) ou rien n\'est pas pris pour la copie', () => {
+    const repo = depot('');
+    mkdirSync(join(repo, 'fixtures/a'), { recursive: true });
+    mkdirSync(join(repo, 'fixtures/b'), { recursive: true });
+    writeFileSync(join(repo, 'fixtures/a/nouveautes.json'), JSON.stringify({ entries: [{ slug: 'ailleurs', title: 'x' }] }));
+    writeFileSync(join(repo, 'fixtures/b/nouveautes.json'), JSON.stringify({ entries: [] }));
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-q', '-m', 'test: fixtures');
+    git(repo, 'add', entry(repo, 'Texte.'));
+    expect(preCommit(repo).code).toBe(0);
+    expect(cli(repo, 'news', 'new', 'L1', '--title', 'Autre').out.split('\n')).toHaveLength(1);
+  });
+
+  it('cadence news new nomme le nouveautes.json (plan.files ou non déclaré), jamais le plan.json de onWrite', () => {
+    const { repo } = entryStagedAlone(OL);
+    const said = cli(repo, 'news', 'new', 'L1', '--title', 'Autre').out;
+    expect(said).toContain(`commiter avec elle ${NEWS_JSON}`);
+    expect(said).not.toContain('pub/plan.json');
+    const codex = entryStagedAlone('').repo;
+    expect(cli(codex, 'news', 'new', 'L1', '--title', 'Autre').out).toContain(`déclarer plan.regenerate) puis commiter avec elle ${NEWS_JSON}`);
+  });
+
+  it('pre-commit lancé depuis un sous-dossier du dépôt : la racine reste celle de git, le plan et l\'entrée sont gardés pareil', () => {
+    const repo = depot(ONWRITE);
+    cli(repo, 'start', 'L1');
+    git(repo, 'add', '.cadence/raf.yaml');
+    mkdirSync(join(repo, 'src/a'), { recursive: true });
+    const sub = join(repo, 'src/a');
+    expect(cli(sub, 'hook', 'pre-commit').err).toContain('git add -- pub/plan.json');
+    git(repo, 'add', 'pub/plan.json');
+    expect(cli(sub, 'hook', 'pre-commit').code).toBe(0);
+    const { repo: codex, file } = entryStagedAlone('');
+    mkdirSync(join(codex, 'src'), { recursive: true });
+    expect(cli(join(codex, 'src'), 'hook', 'pre-commit').err).toContain(`commit de ${file} sans ${NEWS_JSON} à jour`);
+  });
+
+  it('cadence news new dans une session de cadence run (L807) : lit le worktree du run, où l\'entrée va et où vit le nouveautes.json', () => {
+    const main = depot('');
+    const wt = join(tempDir(), 'demo-run');
+    git(main, 'worktree', 'add', '-q', '-b', 'cadence/run-1', wt, 'HEAD');
+    entry(wt, 'Texte.');
+    publish(wt);
+    git(wt, 'add', '-A');
+    git(wt, 'commit', '-q', '-m', 'docs: nouveauté du run');
+    const out: string[] = [];
+    const code = run(['news', 'new', 'L1', '--title', 'Autre'], { cwd: main, env: { RAF_TODAY: '2026-12-08', CADENCE_CLONE: wt }, out: (l) => out.push(l), err: (l) => out.push(l), now: () => new Date('2026-12-08T10:00:00Z') });
+    expect(code).toBe(0);
+    expect(out.join('\n')).toContain(`commiter avec elle ${NEWS_JSON}`);
   });
 });

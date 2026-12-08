@@ -145,8 +145,8 @@ message (the reason is required) says the lines stay true. Other commits (`feat(
 
 Lived twice on 27-11: codex L113 committed a `docs/nouveautes` entry without regenerating
 `frontend/public/nouveautes-data/nouveautes.json`, and ol-companion L273 ran `git commit -- .cadence/raf.yaml` without the
-`plan.json` that `plan.onWrite` had just regenerated; both times the deliverer's gate turned red. Three guards, active as soon
-as the project declares a derived file (`plan.onWrite.files`, `plan.generated`):
+`plan.json` that `plan.onWrite` had just regenerated; both times the deliverer's gate turned red. Three guards, for the plan as
+soon as the project declares `plan.onWrite.files`, for the News as soon as it publishes them (see the list below):
 
 - Every other write of `raf` (`add`, `start`, `drop`, `todo`, `note`, `title`, `uses`, `move`, `public`, `apres`, `screen`,
   `estimate`, `visible`) prints the same `plan non commité … à commiter` line as `raf done` when a derived file is modified,
@@ -159,8 +159,19 @@ as the project declares a derived file (`plan.onWrite.files`, `plan.generated`):
   file of `plan.onWrite.files` stays modified outside the commit (`commit du plan sans <file>, que plan.onWrite a régénéré`;
   it works for `git commit -- <path>` too), and a commit that stages a News entry (`docs/nouveautes/*.md`, added, changed or
   removed) while a `nouveautes.json` written by `cadence news build` among the derived paths does not publish it as the
-  commit's index holds it (same title, date, lots, captures and rendered text; its `generated` stamp is not compared). A derived
-  path in another format cannot be read: then one of the derived paths must be in the commit.
+  commit's index holds it (same title, date, lots, captures and rendered text; its `generated` stamp is not compared).
+
+Where the News are published, for the hook and for `cadence news new` alike: a tracked `nouveautes.json` written by
+`cadence news build`
+- under a declared path, whatever the key: `plan.generated`, `plan.onWrite.files` or `plan.files` (ol-companion and warhammer40k
+  declare theirs in `plan.files`: nothing to migrate);
+- anywhere in the repository without being declared (codex): taken as the copy when it publishes at least one entry and every one
+  of them is a file of `docs/nouveautes` (in `HEAD` or the index). A fixture that publishes other entries, or none, is not.
+
+Without such a file, `plan.generated` alone stands for the News: a path in another format cannot be read, so one of these paths
+must be in the commit. A `plan.onWrite.files` that is not a `nouveautes.json` (the published `plan.json`) never derives from the
+News: an entry committed without it passes. A project whose first entry is not published yet is guarded once its
+`nouveautes.json` is committed, or right away if it declares the output folder in `plan.generated`.
 
 ### A branch held by a program: the pending plan (L695)
 

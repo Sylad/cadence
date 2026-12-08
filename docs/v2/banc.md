@@ -92,6 +92,16 @@ Vécu du 01-12 : sur mini-blue, le court du banc complet est rouge à 14 h 33, l
 
 Mesure : aucun banc complet qui continue après un rouge définitif (dans `run.log`, aucune ligne de séquence après une ligne « SAUTÉ — banc complet arrêté ») ; le lead voit un rouge en moins de 2 min (sondage d'`attendre` chaque minute). Tests : `v2/test/garde-proportionnee-l730.test.ts` (un court rouge ne lance aucune séquence), `v2/test/sequence-cli.test.ts` (`--arret-au-rouge`), `v2/test/banc-mini-blue-rouge-l985.test.ts` (`etat` affiche la ligne ROUGE, `attendre` sort 7).
 
+## Jusqu'au bout sur demande, et aucun serveur laissé par un bras (L900)
+
+Vécu du 26-11 : banc complet lancé à 10 h 59, verdict rouge acquis dès 15 h 56, il aurait fini vers 21 h ; à l'arrêt, 5 serveurs de dev (`ng serve`, `vite`) lancés par des bras depuis 11 h et 13 h vivaient encore, dans des clones effacés.
+
+- **`--jusquau-bout`.** L'arrêt au premier rouge définitif (section précédente) est la règle. `cadence2 bench complet --jusquau-bout` la lève : chaque partie et chaque répétition se jouent (les séquences sans `--arret-au-rouge`), pour voir tous les rouges d'une version d'un coup. Le premier rouge est daté quand il tombe (ligne « PREMIER ROUGE — », `premier-rouge.jsonl`) et une ligne `ROUGE — banc complet définitivement rouge (<cause>), joué jusqu'au bout (--jusquau-bout) : N partie(s) restante(s)` le dit tout de suite (`banc-mini-blue.sh attendre` la remonte). Un court refusé (code 2) arrête tout, avec ou sans l'option.
+- **Les processus d'un bras.** L'enveloppe de session tue déjà le groupe de processus de la session (`setsid`, `session/claude.ts`), mais un serveur lancé en arrière-plan, par `setsid` ou `nohup` en sort. Chaque étape d'un bras (`lancerBras`, `bench/bras.ts`) pose donc dans l'environnement de ses sessions la marque des runs (`CADENCE_RUN_PROCESSUS`, [L837](2026-11-09-cadence-run.md)), propre au bras et au clone (`banc-<pid du banc>-<bras>-<empreinte du clone>`), et à la fin de l'étape, réussie ou non, arrête tout processus qui la porte : SIGTERM, 3 s, puis SIGKILL. Le passage le dit : `<séquence> étape <k> : bras <b> : processus du run banc-… arrêtés (N) : <pid> (<commande>), …`. Un autre bras, un autre clone ou un processus sans marque ne sont pas touchés.
+- **Le constat de fin.** À la fin du banc complet, une ligne `⚠ banc complet fini, N processus encore vivant(s) sous <racine>/runs : …` nomme tout processus dont le dossier courant est sous `runs/` (clone effacé compris), sans le tuer : un autre banc peut jouer sous la même racine. Rien n'est dit quand rien ne reste.
+
+Mesure : la durée d'un banc complet rouge (`premier-rouge.jsonl` contre la fin du journal) ; aucun processus dont le dossier courant est sous `~/bench-cadence/runs` après le banc (aucune ligne ⚠ de fin). Test : `v2/test/banc-arret-l900.test.ts`.
+
 ## Pré-vol, ordre et reprise du banc complet (L987)
 
 Vécu du 01-12 (demande D-53) : le banc complet rouge, des heures perdues avant de le savoir. L985 arrête le banc au premier rouge définitif ; L987 fait venir ce rouge plus tôt, et évite de rejouer ce qui est déjà vert.

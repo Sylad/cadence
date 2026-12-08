@@ -11,13 +11,16 @@ import { ajouterSession, claudeVide, type ClaudeBras } from '../session/environn
 import { reglagesClaude } from './environnement.js';
 import { argsVanilla, defVanilla, executeurIsole } from './vanilla.js';
 import { VARIABLE_BANC } from './notifications.js';
+import { arreterProcessusDuRun, lignesArret, MARQUE } from '../processus.js';
 
 export interface Mesure { bras: string; banc: string; debut: string; fin: string; duree_s: number; releve?: Releve; // releve : ce que claude -p a rendu en dernier pour la dernière session (coût et tokens CUMULÉS depuis son début, reprises et /compact compris), repris par l'étape suivante d'un bras « suite »
   tokens: number; cout_usd: number; questions: number; questions_texte: string[]; sessions: string[]; echec: string | null; taille_declaree?: string;
   /** Empreinte de ce que le bras a reçu (brief hors chemins du clone, modèle, réglages, pièces) ; deux bras de même empreinte sont identiques et mesurent le bruit du banc. */
   empreinte_bras?: string;
   /** Version, modèle exact, contexte max et réglages, tels que les sessions du bras les ont dits (../session/environnement.ts). */
-  claude?: ClaudeBras } export type Releve = { session: string; cout: number; tokens: number };
+  claude?: ClaudeBras;
+  /** L900 : ce que la fin de l'étape dit des processus laissés par le bras (serveurs de dev détachés), arrêtés ; absent quand il n'a rien laissé. */
+  processus?: string[] } export type Releve = { session: string; cout: number; tokens: number };
 
 const QUESTIONS_MAX = 3;
 const SANS_REPONSE = 'Pas de réponse de Sylvain : décide toi-même, note ton hypothèse dans le message de commit, et termine.';
@@ -57,7 +60,25 @@ export function brasLance(b: Banc, d: DefBras, clone: string, garde: Garde): { d
   if (d.aiguillage) { const a = aiguiller(lireDemande(b), clone, garde.pieces.map((p) => relative(clone, p))); d = { ...a.bras, nom: d.nom, modele: d.modele, ...(d.suite ? { suite: d.suite } : {}) }; garde = { ...garde, pieces: a.pieces.map((p) => join(clone, p)) }; }
   return { d: reglagesAuBanc(d), garde };
 }
+/** La marque (MARQUE de ../processus.ts) des processus d'un bras dans un clone : unique par banc en cours et par clone, deux bras en parallèle ne se touchent pas. */
+export const marqueBras = (nom: string, clone: string): string => `banc-${process.pid}-${nom}-${createHash('sha1').update(clone).digest('hex').slice(0, 10)}`;
+
+/**
+ * Lance le bras sur l'étape, puis arrête tout ce que ses sessions ont laissé vivre (L900) : l'enveloppe tue le groupe de la session, mais un serveur de dev
+ * (`ng serve`, `vite`) lancé en arrière-plan, par setsid ou nohup sort de ce groupe et survivait au banc, dans un clone effacé. Toutes les sessions du bras
+ * portent la marque `marqueBras` ; à la fin de l'étape, chaque processus qui la porte reçoit SIGTERM puis SIGKILL (arreterProcessusDuRun), dit dans `processus`.
+ */
 export function lancerBras(b: Banc, d: DefBras, clone: string, exec: Executeur, horloge = () => new Date(), garde: Garde = { pieces: [], racine: '' }, reprise?: Releve): Mesure {
+  const id = marqueBras(d.nom, clone);
+  let m: Mesure | undefined;
+  try { m = jouerBras({ b, d, clone, exec, horloge, garde, reprise, marque: id }); return m; } finally {
+    const lignes = lignesArret(id, arreterProcessusDuRun(id));
+    if (m && lignes.length) m.processus = lignes;
+  }
+}
+
+type Lancement = { b: Banc; d: DefBras; clone: string; exec: Executeur; horloge: () => Date; garde: Garde; reprise: Releve | undefined; marque: string };
+function jouerBras({ b, d, clone, exec, horloge, garde, reprise, marque }: Lancement): Mesure {
   ({ d, garde } = brasLance(b, d, clone, garde));
   exec = executeurIsole(d, exec); // un bras vanilla vérifie son isolation sur le flux de chaque session
   const question = `${clone}.question.md`;
@@ -66,7 +87,7 @@ export function lancerBras(b: Banc, d: DefBras, clone: string, exec: Executeur, 
   const vanille = argsVanilla(d, b, process.env); // isolation et CLAUDE.md court du bras vanilla ; vide pour un autre bras
   const empreinte_bras = createHash('sha1').update([texte, d.modele, d.settings ? readFileSync(d.settings, 'utf8') : '', ...garde.pieces.map((p) => relative(clone, p)), ...vanille].join('\0')).digest('hex').slice(0, 12);
   const commun = [...argsClaude(d, clone), ...vanille];
-  const o = { cwd: clone, env: { ...environnementNeutre(process.env), ...(d.settings ? { CADENCE_CLONE: clone, CADENCE_PIECES: JSON.stringify(garde.pieces), CADENCE_BANC_RACINE: garde.racine, CADENCE_LECTURE_BORNEE: b.id, ...(garde.zones ? { CADENCE_LECTURE_ZONES: JSON.stringify({ autorises: garde.zones.autorises, certains: garde.zones.certains }) } : {}) } : {}) } }; // au banc, le hook refuse aussi les lectures hors du clone
+  const o = { cwd: clone, env: { ...environnementNeutre(process.env), [MARQUE]: marque, ...(d.settings ? { CADENCE_CLONE: clone, CADENCE_PIECES: JSON.stringify(garde.pieces), CADENCE_BANC_RACINE: garde.racine, CADENCE_LECTURE_BORNEE: b.id, ...(garde.zones ? { CADENCE_LECTURE_ZONES: JSON.stringify({ autorises: garde.zones.autorises, certains: garde.zones.certains }) } : {}) } : {}) } }; // au banc, le hook refuse aussi les lectures hors du clone
   const reponse = b.reponses ? lireReponses(b) : SANS_REPONSE;
   const claude = claudeVide(reglagesClaude(o.env, d.settings)), ex = (a: string[]) => { const s = exec(a, o); ajouterSession(claude, s.stdout); return s; };
   const debut = horloge();

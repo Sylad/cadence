@@ -14,7 +14,7 @@ const AIDE = `cadence2 — noyau de cadence 2 (en construction)
   cadence2 bench court|hebdo|eclair|micro|mecanique|lancer|bruit|statut|verifier-publication|ajouter [--paralleles N] [--malgre-charge]   banc de mesure (docs/v2/banc.md)
   cadence2 bench comparer <a> <b>   l'environnement de deux rapports (Claude Code, modèles, réglages), puis leurs titres (docs/v2/banc.md)
   cadence2 bench bilan [--semaines N]   rouges du banc classés en régressions réelles, présumées ou bruit, bancs joués et heures de machine sur 4 semaines (docs/v2/banc.md, L912)
-  cadence2 bench complet [--sequences id1,id2]   banc complet, avant une publication seulement (L975) : bruit à remesurer (A contre A), court avec juges puis séquences, cadence-run contre A (docs/v2/banc.md)
+  cadence2 bench complet [--sequences id1,id2] [--tout] [--jusquau-bout]   banc complet, avant une publication seulement (L975) : bruit à remesurer (A contre A), court avec juges puis séquences, cadence-run contre A ; s'arrête au premier rouge définitif sauf --jusquau-bout (L900, docs/v2/banc.md)
   cadence2 bench cible [--depuis ref] [--liste]   banc ciblé (L975) : les séquences que touche le diff de v2/ depuis ref (défaut : la dernière publication), une répétition, cadence-run contre A
   cadence2 bench sequence <id> [--candidat c] [--reference r] [--repetitions N] [--juge modèle]   banc séquence (docs/v2/banc.md)
 ${AIDE_RUN}`;

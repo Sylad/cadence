@@ -13,6 +13,7 @@
     "bench --md": "docs/v2/banc.md",
     "bench --preuves": "docs/v2/banc.md",
     "bench --tout": "docs/v2/banc.md",
+    "bench --jusquau-bout": "docs/v2/banc.md",
     "bench env CADENCE_BANC_LANCE": "docs/v2/banc.md",
     "bench --depuis": "docs/v2/banc.md",
     "bench --taille": "docs/v2/2026-11-07-cadence-2-design.md",

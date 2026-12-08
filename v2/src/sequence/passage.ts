@@ -190,6 +190,7 @@ function lancer(x: Ctx, e: Etape, b: string, avant: { head: string; sale: string
   const c = x.clones[b];
   try {
     const m = lancerBras(bancEtape(x.s, e, avant.head), x.bras[b], c, x.o.exec, x.o.horloge, { pieces, racine: x.o.racine, zones: reglesEtape(x, b, e.k) }, x.sessions?.[b]); // le hook du bras applique les règles de l'étape
+    for (const l of m.processus ?? []) x.o.out(`${x.s.id} étape ${e.k} : bras ${b} : ${l}`); // L900 : serveurs laissés par le bras, arrêtés à la fin de l'étape
     if (m.releve) (x.sessions ??= {})[b] = m.releve; // un bras « suite » reprend la session de l'étape d'avant et ne compte que l'écart à ce relevé
     m.echec ??= travailNonLivre(avant, etatGit(c));
     return m;

@@ -10,10 +10,11 @@ import { chargerBras } from './bras.js';
 import { bench, bruitDuSamedi, empreinte, numerosARemesurer, REPO } from './cli.js';
 import { COURT, ligneOrdre, ordreParRouges } from './ordre.js';
 import { prevol } from './prevol.js';
+import { direRestes } from './restes.js';
 import { construireV2, distPerime, effacerRefus, ENV_CONSTRUIT, nonCommite, noterRefus, relancerV2 } from './refus-complet.js';
 import { parisJour, PUBLIE, resteAJouer } from './verdict.js';
 
-export const USAGE_COMPLET = 'usage : cadence2 bench complet [--sequences id1,id2] [--juge modèle] [--tout]';
+export const USAGE_COMPLET = 'usage : cadence2 bench complet [--sequences id1,id2] [--juge modèle] [--tout] [--jusquau-bout]';
 /** Posée sur la relance après construction, l'heure du lancement du banc : le délai du premier rouge part de là, pas de la relance. */
 export const ENV_LANCE = 'CADENCE_BANC_LANCE';
 /** Un objet par banc complet, le délai entre son lancement et son premier rouge (ou sa fin verte), sous la racine du banc. */
@@ -43,6 +44,7 @@ const DEPS: Deps = { bench, sequence, bruit: bruitDuSamedi, construction: CONSTR
  * La garde (verdict.ts, gardeEnQuatreRegles) exige le dernier court vert et, pour chaque séquence, toutes les répétitions de son dernier run vertes :
  * un court rouge ou non mesurable, une répétition rouge, une séquence refusée rendent ce banc définitivement rouge. Les répétitions et séquences
  * restantes ne se jouent pas ; une ligne « SAUTÉ — » les nomme avec la cause ; `statut` tourne quand même (alerte au journal).
+ * `--jusquau-bout` (L900) force à tout jouer malgré un rouge définitif (chaque répétition, chaque séquence) : le premier rouge est daté quand il tombe.
  * Un v2/dist périmé est construit (`npm run build`), puis le banc se relance sur le dist neuf ; tout refus (code 2) ou toute erreur laisse sa cause
  * dans `complet-refus.txt`, que `bench statut` montre en ⚠ (hook de démarrage, tour du lead) jusqu'au prochain banc complet qui mesure.
  * Seul ce que la garde n'a pas encore vert sur l'empreinte se joue (`resteAJouer` ; `--tout` rejoue tout), ce qui rougit le plus
@@ -117,8 +119,10 @@ async function mesurer(args: string[], io: Io, d: Deps, racine: string): Promise
   const avorte = d.prevol ? await d.prevol(ordre, io) : null;
   if (avorte) { delai(avorte); return 2; }
   effacerRefus(racine); // le banc mesure : l'ancien refus n'est plus d'actualité
-  const cause = await jouerJusquAuRouge(ordre, o.bras, io, d, racine);
-  delai(cause === 2 ? 'court refusé' : cause); // un court refusé est aussi le premier rouge de ce banc
+  const ctx: Ctx = { bras: o.bras, io, d, racine, auBout: args.includes(JUSQU_AU_BOUT) };
+  const cause = await jouerJusquAuRouge(ordre, ctx, (c) => delai(c === 2 ? 'court refusé' : c)); // un court refusé est aussi le premier rouge de ce banc
+  if (cause === null) delai(null);
+  direRestes(racine, io);
   if (cause === 2) return 2;
   await d.bench(['statut'], io);
   return cause ? 1 : 0;
@@ -148,11 +152,14 @@ async function rienARejouer(io: Io, d: Deps): Promise<number> {
   return garde === 0 ? 0 : 1;
 }
 
+/** Ce que chaque partie du banc complet partage ; `auBout` : --jusquau-bout (L900). */
+type Ctx = { bras: string[]; io: Io; d: Deps; racine: string; auBout: boolean };
+
 /** Une partie du banc complet : la cause de son rouge, null si elle est verte, 2 si le court est refusé. Les bancs du court à remesurer
  * (A contre A) se jouent juste avant le court, où qu'il soit dans l'ordre. */
-async function jouerPartie(p: string, bras: string[], io: Io, d: Deps, racine: string): Promise<string | null | 2> {
+async function jouerPartie(p: string, { bras, io, d, racine, auBout }: Ctx): Promise<string | null | 2> {
   if (p !== COURT) {
-    const code = await d.sequence([p, '--repetitions', '2', ...bras, '--arret-au-rouge'], io);
+    const code = await d.sequence([p, '--repetitions', '2', ...bras, ...(auBout ? [] : ['--arret-au-rouge'])], io);
     return code === 0 ? null : `séquence ${p} ${code === 2 ? 'refusée' : 'rouge'}`;
   }
   const bruit = numerosARemesurer(racine, io.now());
@@ -162,18 +169,27 @@ async function jouerPartie(p: string, bras: string[], io: Io, d: Deps, racine: s
   return court === 0 ? null : `court ${court === 3 ? 'non mesurable' : 'rouge'}`;
 }
 
+/** Option de `bench complet` (L900) : jouer toutes les parties et toutes les répétitions même quand le verdict est déjà définitivement rouge. */
+export const JUSQU_AU_BOUT = '--jusquau-bout';
+
 /**
- * Chaque partie, tant que le verdict du banc complet peut encore être vert ; au premier rouge définitif, les parties restantes ne se jouent
- * pas et une ligne « SAUTÉ — » les nomme avec la cause. La cause du rouge, null si tout est vert, 2 si le court est refusé.
+ * Chaque partie, tant que le verdict du banc complet peut encore être vert ; au premier rouge définitif, `rouge` le date, les parties restantes ne se jouent
+ * pas et une ligne « SAUTÉ — » les nomme avec la cause. Avec `auBout` (--jusquau-bout), tout se joue quand même, sauf après un court refusé (le banc
+ * ne mesure rien : code 2). La cause du premier rouge, null si tout est vert, 2 si le court est refusé.
  */
-async function jouerJusquAuRouge(ordre: string[], bras: string[], io: Io, d: Deps, racine: string): Promise<string | null | 2> {
+async function jouerJusquAuRouge(ordre: string[], c: Ctx, rouge: (cause: string | 2) => void): Promise<string | null | 2> {
+  let premier: string | null = null;
   for (let k = 0; k < ordre.length; k++) {
-    const cause = await jouerPartie(ordre[k], bras, io, d, racine);
+    const cause = await jouerPartie(ordre[k], c);
     if (cause === null) continue;
-    if (cause !== 2) sautees(ordre.slice(k + 1), cause, io);
-    return cause;
+    if (premier === null) rouge(cause);
+    if (cause === 2) return 2;
+    premier ??= cause;
+    const reste = ordre.length - k - 1;
+    if (!c.auBout) { sautees(ordre.slice(k + 1), cause, c.io); return cause; }
+    if (reste) c.io.out(`ROUGE — banc complet définitivement rouge (${cause}), joué jusqu'au bout (${JUSQU_AU_BOUT}) : ${reste} partie(s) restante(s)`);
   }
-  return null;
+  return premier;
 }
 
 /** La ligne « SAUTÉ — » des parties non jouées après un rouge définitif, ou rien. */

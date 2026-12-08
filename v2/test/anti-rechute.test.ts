@@ -170,7 +170,7 @@ const BUDGET_R29: Record<string, { total: number; modules: Record<string, number
   // L745 (5e passe, changement de conception) : run 845 (-1), --clore archive chaque tête du run sous refs/cadence/archive/ avant de retirer quoi que ce soit, --liste
   // ne fait qu'afficher (merge-base --is-ancestor), cadence run --archives ; patch-id, tableau de reconnaissance et --force retirés, sans ligne tassée
   // L748 : run 881 (+36), escalade.ts lit aussi les revues du lot mises en attente (.cadence/plan-en-attente.yaml), sans ligne tassée
-  mesure: { total: 3958, modules: { bench: 2971, sequence: 987 } }, // L689 : bench relevé de 800 à 984 plutôt que tassé (décision de Sylvain du 13-11) ; issue #57 : 998, bras.ts détassé, erreur nommée
+  mesure: { total: 4025, modules: { bench: 3037, sequence: 988 } }, // L689 : bench relevé de 800 à 984 plutôt que tassé (décision de Sylvain du 13-11) ; issue #57 : 998, bras.ts détassé, erreur nommée
   // L730 (D-22) : bench 1080, garde proportionnée (banc mécanique avant publication, alerte du banc complet du samedi) et complet.ts, sans ligne tassée
   // L730 (revue) : bench 1090, l'alerte ne tombe que sur un banc complet vert qui rejoue chaque rouge en attente (même séquence)
   // L730 (revue 2) : bench 1100, la garde en quatre règles (le banc rouge rejoué sur l'empreinte à publier, refus nommant les bancs à rejouer)
@@ -330,6 +330,8 @@ const BUDGET_R29: Record<string, { total: number; modules: Record<string, number
   // scripts/jetons-session.mjs, sans ligne tassée.
   // L874 : run 1784 (+24 : +18 au lot, +6 à sa revue), noyau 3177 : l'escalade vers Fable compte aussi les revues UX (raf ux) et la passe de correction
   // qu'elles ouvrent ; une revue UX se reconnaît à son verdict et au dernier run intégré avant le run qui la voit (escalade.ts), sans ligne tassée.
+  // L900 : bench 3037 (+66), sequence 988 (+1), mesure 4025 : chaque étape d'un bras porte la marque des runs (L837) et arrête à sa fin ce que ses sessions
+  // ont laissé (lancerBras, marqueBras), --jusquau-bout au banc complet (Ctx, jouerJusquAuRouge) et le constat de fin sous runs/ (restes.ts), sans ligne tassée.
 };
 function reglesBudget(f: Fichiers): string[] {
   const b = JSON.parse(f['budget.json']) as Record<string, { total: number; modules: Record<string, number> }>;
@@ -426,14 +428,14 @@ const mutations: [string, string, string, (t: string) => string][] = [
   ['C2', "modele: 'sonnet'", 'src/bench/bras.ts', ajout("const d = { modele: 'sonnet' };")],
   ['C3', 'trois portes', 'src/bench/banc.ts', ajout('porte(1);\ngate(2);\nverifyAll(3);')],
   ['C3', 'budget porte 400', 'budget.json', remplace('"porte": 250', '"porte": 400')],
-  ['C4', 'total mesure relevé', 'budget.json', remplace('"total": 3958', '"total": 3965')],
+  ['C4', 'total mesure relevé', 'budget.json', remplace('"total": 4025', '"total": 4032')],
   ['C4', 'total noyau relevé', 'budget.json', remplace('"total": 3181', '"total": 3500')],
-  ['C4', 'budget sequence relevé', 'budget.json', remplace('"sequence": 987', '"sequence": 994')],
+  ['C4', 'budget sequence relevé', 'budget.json', remplace('"sequence": 988', '"sequence": 995')],
   ['C4', 'budget plan relevé sous le total', 'budget.json', remplace('"plan": 350', '"plan": 1000')],
   ['C4', 'budget hooks relevé (R32)', 'budget.json', remplace('"hooks": 518', '"hooks": 519')],
   ['C4', 'budget session relevé (L1038)', 'budget.json', remplace('"session": 88', '"session": 89')],
-  ['C4', 'hooks déplacé dans la mesure', 'budget.json', (t) => t.replace('"deliver": 276, "hooks": 485', '"deliver": 276').replace('"sequence": 987', '"sequence": 987, "hooks": 485')],
-  ['C4', 'module sans budget R29', 'budget.json', remplace('"bench": 2971', '"bench": 2971, "outil": 100')],
+  ['C4', 'hooks déplacé dans la mesure', 'budget.json', (t) => t.replace('"deliver": 276, "hooks": 485', '"deliver": 276').replace('"sequence": 988', '"sequence": 988, "hooks": 485')],
+  ['C4', 'module sans budget R29', 'budget.json', remplace('"bench": 3037', '"bench": 3037, "outil": 100')],
   ['C4', 'groupe de budget ajouté', 'budget.json', remplace(/\n}\s*$/, ',\n  "autre": { "total": 900, "modules": {} }\n}')],
   ['C4', "option(reste,'zzz') sans entrée", 'src/bench/cli.ts', remplace("option(reste, 'taille')", "option(reste, 'zzz')")],
   ['C4', 'chemin options.json inexistant', 'options.json', remplace('"bench --juge": "docs/v2/2026-11-07-cadence-2-design.md"', '"bench --juge": "docs/v2/mesures/rien.md"')],

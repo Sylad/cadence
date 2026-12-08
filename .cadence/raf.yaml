@@ -5413,13 +5413,15 @@ lots:
     finished: 2026-12-08
   - id: L939
     title: "Fichiers dérivés oubliés au commit du lead (2e occurrence le 27-11) : codex L113 — entrée docs/nouveautes commitée sans régénérer frontend/public/nouveautes-data/nouveautes.json (porte rouge au livreur, 10 min) ; ol-companion L273 — « git commit -- .cadence/raf.yaml » sans frontend/public/plan-data/plan.json régénéré par plan.onWrite (porte rouge au livreur). Mécanisme : (1) la ligne « à commiter » de raf cite aussi les fichiers de plan.onWrite.files ; (2) cadence news new / raf ux régénèrent le JSON des Nouveautés ou impriment la commande ; (3) un pre-commit refuse un commit qui touche docs/nouveautes/*.md ou le plan sans le fichier dérivé à jour. Mesure : aucune porte de livreur rouge sur un fichier dérivé pendant 2 semaines."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-11-27
     notes:
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L845 (JSON Nouveautés non régénéré : fichier dérivé oublié) — titre d'origine : (D-33, étude docs/etudes/2026-11-25-temps-lot-prod-et-tests.md §5 P6) Données générées dans la porte : la commande build régénère les JSON Nouveautés (cadence news build) au lieu d'un geste à la main — 3 rouges et l'oubli qui les cause. Mesure : 0 rouge « JSON Nouveautés »" }
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L860 (plan.json périmé : fichier dérivé oublié) — titre d'origine : Un commit de plan du lead (raf todo/start/done) laisse périmé le plan.json publié par le projet (warhammer frontend/public/plan-data/plan.json) : vécu 25-11, L259 rouvert → porte de L254 rouge (plan-data.test.mjs), une passe de correction et un refus d'intégration. Déclarer dans cadence.yaml la commande qui régénère les données dérivées du plan (plan: derive:) et la jouer à chaque écriture de raf, ou la vérifier au pre-commit. Mesure : aucune porte rouge pour un plan.json périmé." }
-    review: { date: 2026-12-08, verdict: "non conforme : revue auto 1685d6b9 (.cadence/revues/cadence-L939.md), reporté sur main f044470c", commit: f044470ccc80fa3b9e62bffad3dba8c6d512371a }
+    review: { date: 2026-12-08, verdict: "conforme : revue auto 56071e88 (.cadence/revues/cadence-L939.md), reporté sur main 7300b677", commit: 7300b6774d7a5e4b172848d95e4c1fc38a44a890 }
+    started: 2026-12-08
+    finished: 2026-12-08
   - id: L940
     title: "Le hook pre-push prend pour un commit du lot tout identifiant cité dans le message : le 27-11, d838467 « L113: titre … (test L62 R8) » a été refusé comme commit de L62 sans revue, et il a fallu un faux verdict de revue sur L62 pour livrer L113. Ne rattacher un commit qu'au lot de son préfixe (« L113: », « feat(L113) »), une citation entre parenthèses restant une citation. Mesure : aucun push refusé pour un lot seulement cité, sur le journal des refus du hook"
     status: dropped
@@ -6765,6 +6767,11 @@ lots:
     created: 2026-12-08
   - id: L1113
     title: "Mesure du bras témoin (D-46, suite de L946) : deux répétitions contre cadence-run sur aether-b68-court et les bancs ol-companion, critères 1 à 6 côte à côte, rapport pour la revue de fin décembre. Geste du lead au banc (un run ne peut pas la faire : revue L946 non conforme deux fois pour ce seul motif). Mesure : rapport écrit avec les chiffres des deux bras."
+    status: todo
+    estimate: 1
+    created: 2026-12-08
+  - id: L1114
+    title: "cadence run rendu « refus-integration » après 3 rebases (main bougé à chaque porte) : poser les commits sur une branche nommée (run/<lot>) et le dire dans la ligne de fin, au lieu de les laisser dans un worktree gardé que personne ne relit. Vécu 08-12 : L939 sur dark-blue, 1 h 40 et 6,32 $, commits retrouvés à la main ; le moteur l'aurait relancé de zéro. Mesure : 0 run refus-integration dont les commits sont refaits."
     status: todo
     estimate: 1
     created: 2026-12-08

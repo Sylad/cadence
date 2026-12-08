@@ -5349,11 +5349,14 @@ lots:
     finished: 2026-11-27
   - id: L932
     title: "Porte : un outil d'analyse tué par un signal (code ≥ 128, ex. V8 « Trace/breakpoint trap » 133 sans rapport) est rejoué une fois avant de passer la porte au rouge, et la correction n'est jamais lancée sur ce cas. Vécu 27-11 codex L110 : ESLint planté une fois (15 passes saines ensuite), la session de correction a changé la commande eslint de cadence.yaml (refusé par analyse --contre), 9,18 $ et un run rendu. Mesure : aucun run rendu en porte-rouge pour un outil tué par signal."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-11-27
     notes:
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L879 (même plantage de node par signal) — titre d'origine : Porte : distinguer une mort de node par signal (SIGTRAP/SIGSEGV, « Trace/breakpoint trap », pile native V8) d'une porte rouge, et rejouer une fois avant de rendre la session. Vécu 26-11 : run L872 correctif 2, tsc+qualite planté en signal 5 (node v22.23.5), 12 verts sur 13 rejoués, une passe de correction Fable dépensée pour rien. Mesure : aucune passe de correction lancée sur un plantage de node non reproduit." }
+    review: { date: 2026-12-08, verdict: "conforme : revue auto decc763a (.cadence/revues/cadence-L932.md), reporté sur main 524c49f6", commit: 524c49f6c46711be8c0cd13528188ce76465919b }
+    started: 2026-12-08
+    finished: 2026-12-08
   - id: L933
     title: "cadence suivant : un lot d'un plan à états projetés dont l'état natif n'est pas « en cours » (teste, bloque) n'est pas « à reprendre » — vu le 27-11 : maritime-atlas:UX-WEB1 (etat teste, revue faite le 18-11) rendu « à reprendre » ; aucun test sur un plan à états projetés (revue de L931 passe 2). Mesure : test sur un plan projeté, UX-WEB1 absent des « à reprendre »"
     status: todo

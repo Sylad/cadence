@@ -130,10 +130,10 @@ function construireFixture(racine, env, pkg) {
  * Un instant n'est jamais masqué : l'horloge figée ne bouge pas pendant un cas, ses secondes et ses millisecondes sont celles qu'écrit la commande.
  */
 export function normaliser(texte, { racine, pkg, version, chemins = [], commits = [], objets = [] }) {
-  // « retiré (3.1.0) » est la version d'un retrait, écrite dans le code : elle ne bouge pas avec le paquet (08-12, 3.1.0 refusée dans son
-  // clone : le commit de version la masquait et rompait le golden master)
+  // « retiré (3.1.0) », « plus lu depuis 3.1.0 », « retirées en 3.1.0 » : version d'un retrait écrite dans le code, qui ne bouge pas avec
+  // le paquet (08-12 : le commit de version 3.1.0 la masquait et rompait le golden master dans le clone de release)
   const v = version && version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  let t = version ? texte.replace(new RegExp(`(?<!retiré \\()${v}`, 'g'), '<version>') : texte;
+  let t = version ? texte.replace(new RegExp(`(?<!\\(|depuis |en )${v}`, 'g'), '<version>') : texte;
   t = t.split(pkg).join('<PAQUET>');
   for (const [chemin, etiquette] of chemins) t = t.split(chemin).join(etiquette);
   return t

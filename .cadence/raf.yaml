@@ -4350,12 +4350,14 @@ lots:
     review: { date: 2026-12-08, verdict: "08-12 07 h 09 : conforme après 1 correction — mineurs : src/perf/perf.ts:506 somme partielle d'un lot quand un de ses runs n'a pas de jetons (dire n/d ou le signaler) ; src/perf/perf-runs.ts:43 cite v2/src/session/jetons.ts inexistant (scripts/jetons-session.mjs) ; commentaire faux src/perf/perf.ts:546.", commit: null }
   - id: L816
     title: "Audit du respect des consignes : sur les transcriptions du banc, mesurer pour chaque consigne observable du brief et du CLAUDE.md son taux de respect ; retirer ou changer en hook celles jamais suivies (veille #71 P2, arXiv 2611.13709)"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-11-23
-    review: { date: 2026-12-08, verdict: "08-12 07 h 08 : non conforme — l'outil scripts/respect-consignes.mjs marche (69 sessions, 24 consignes), mais la mesure n'a pas tourné dans l'étude et aucune consigne n'est retirée ni changée en hook (but du lot). Mesure prise par la revue : captures-hors-depot suivie 6/21 (29 %) → sous-tâche hook.", commit: f8f46e2136f41cac67f2d8628285df7a816978fb }
+    review: { date: 2026-12-08, verdict: "conforme : défauts corrigés par L816/t1 (d89f3a23, revue conforme)", commit: d89f3a23058d12ab7f65ceb1d7be8bec6fddc05e }
     tasks:
-      - { id: t1, title: "Hook PreToolUse contre les captures écrites dans le dépôt (captures-hors-depot respectée 6/21, 29 %, au banc) ; chiffres reportés dans docs/etudes/respect-consignes-L816.md", status: todo }
+      - { id: t1, title: "Hook PreToolUse contre les captures écrites dans le dépôt (captures-hors-depot respectée 6/21, 29 %, au banc) ; chiffres reportés dans docs/etudes/respect-consignes-L816.md", status: done }
+    started: 2026-12-08
+    finished: 2026-12-08
   - id: L821
     title: "Suites mineures de L795 (revue tmp/revue-cadence-L795.md) : un même run (id) lu dans deux fichiers d'état compté deux fois ; lot de vague sans compteur chiffré 0 au lieu de n/d sans grille de prix ; date d'un lot (doc : fin du dernier run, code : début du premier) ; purge run.purgeAfterDays non documentée ; trois branches sans test"
     status: dropped
@@ -4829,15 +4831,17 @@ lots:
     review: { date: 2026-12-08, verdict: "08-12 07 h 09 : conforme après 1 correction — majeur : docs/v2/2026-11-09-cadence-run.md:101 ne mentionne pas la revue UX ; mineur : v2/src/run/escalade.ts:34 dédoublonne les verdicts UX par leur texte (deux « non conforme » identiques comptent pour un, pas de Fable).", commit: null }
   - id: L875
     title: "Écran neuf : maquette validée par l'humain avant tout code (idée de Sylvain, 25-11 : la revue UX se fait sur la maquette, avant le dev). Pour un lot qui ajoute un écran, le run produit d'abord une maquette statique 1440/390 et s'arrête en question ; l'humain valide ou corrige ; le code part de la maquette validée et de la demande brute, sans fiche figée ni tests scellés (cause 1 de l'échec V1). Mesure au banc sur des lots d'écran neuf : écarts trouvés après livraison (UX, QA, Sylvain) et temps total contre cadence run sans maquette ; retiré sans gain"
-    status: todo
+    status: done
     estimate: 1
     planned: { from: 2026-11-26, to: 2026-11-28 }
     created: 2026-11-25
     notes:
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L788 (même idée (état ou maquette avant le code) ; D-29 reste ouverte, servie par L875) — titre d'origine : Lots visibles : fiche d'états avant le code (D-29) — pour un lot visible, cadence run fait écrire d'abord une fiche courte (chaque état de l'écran × chaque largeur 320/390/840/1440/paysage, la règle d'interface qui s'applique, ce qui ne doit pas changer), en tire les sondes d'acceptation avant le code (comme spec: true), et la fait relire avant de coder ; mesure sur une semaine : passes par lot visible (UXW-11 : 5, LAYER-FIND1 : 2+ le 19-11) et défauts UX trouvés après le code ; essai sur UXW-12, UXW-13, TYPO-1 ; retiré sans gain ; précision de Sylvain : ne pas ralentir comme cadence V1, la spec sert à moins de maintenance — fiche par ÉCRAN réutilisée par les lots, pas une fiche neuve par lot ; au-dessus, une charte d interface PAR PROJET (principes, palette, composants, motifs d interaction) que chaque spec d écran cite et ne contredit pas — maritime a docs/charte-graphique.md, les autres projets n en ont pas ; les tests fonctionnels (sondes d acceptation) sont écrits d après la spec par une AUTRE session que celle qui code, en parallèle du code — mesure aussi le temps total et le coût par lot visible" }
-    review: { date: 2026-12-08, verdict: "08-12 07 h 08 : non conforme — brief contradictoire pour screen: page : verificationsSpec (scripts/commandes-du-brief.mjs:63-76) demande fiche.yaml, spec check et tests scellés alors que la consigne maquette (scripts/maquette-du-run.mjs:38-40) les interdit ; aucun test d'absence (v2/test/run-maquette-l875.test.ts:42-50).", commit: 2342541e164676dc99c591e13aff9b0ea8c489df }
+    review: { date: 2026-12-08, verdict: "conforme : défauts corrigés par L875/t1 (f5576976, revue conforme)", commit: f5576976ea7d0121cea82262fe48209af41b3205 }
     tasks:
-      - { id: t1, title: "Brief d'un lot screen: page : ne plus demander fiche.yaml, spec check ni tests scellés quand l'étape maquette est active ; test d'absence du paragraphe (revue du 08-12)", status: todo }
+      - { id: t1, title: "Brief d'un lot screen: page : ne plus demander fiche.yaml, spec check ni tests scellés quand l'étape maquette est active ; test d'absence du paragraphe (revue du 08-12)", status: done }
+    started: 2026-12-08
+    finished: 2026-12-08
   - id: L876
     title: "Banc de séquence : « pente de duplication -0.1 point contre -0.1 point » jugée ROUGE (séquence aether-b68 du 26-11) — v2/src/sequence/verdict.ts:43 compare les valeurs brutes (pc <= pr) mais affiche l'arrondi au dixième : afficher la précision qui départage, et juger contre un seuil de bruit mesuré (rejouer A contre A) plutôt qu'à l'égalité stricte ; même examen pour la pente des fichiers > 400. Test : deux pentes égales à l'arrondi, verdict et affichage cohérents. Mesure : plus aucun critère rouge dont les deux valeurs affichées sont identiques"
     status: done

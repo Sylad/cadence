@@ -31,8 +31,9 @@ commands (its CLAUDE.md names them), never with `raf start|done|note|ux|review`.
   `cadence lead release <label>`. A fix that ran 5 h on a 3 h slot (23-10) is the case this catches. A hold blocks no session of the lead; it never raises the cap.
   Never raise `CADENCE_MAX_SESSIONS` yourself to go faster: raising the cap is a decision of
   the human (a trial at 3 was decided on 2026-10-12); if the slots are the bottleneck, say so and let them decide.
-- **Never two sessions in the same repository at the same time** unless they are `cadence run`s, each in its own worktree,
-  on lots that share no resource; the lead does not commit in a repository where a subagent is working.
+- **Two sessions in the same repository only as two `cadence run`s** (L892), each in its own worktree, at most two per repository,
+  on lots that share no resource (`uses:`) and whose files do not overlap; never two subagents started by hand in one repository, and
+  the lead does not commit in a repository where a subagent is working. A conflict at integration still comes back as `refus-integration`.
 - **Deliveries and `raf ux` / `raf review` verdicts are done by the lead, one project at a time, or by the `livreur` agent it
   launches** (L439): the delivery and, with `lead.ux: lead`, `raf ux` may be done by the `livreur`; `raf review` stays with the
   lead. Launch one `livreur` at a time: never two deliveries in parallel, and each `livreur` counts in the cap of subagents. Only another
@@ -102,6 +103,15 @@ cd <project> && raf start <lot> && cadence run "<the human's request, verbatim>"
 - **Handed back** (`porte-rouge`, `conflit`, `refus-integration`, `sans-commit`, `sans-porte`, `echec`): the worktree is kept with its state file; read it, then relay to the human — never redo the lot yourself.
 - Cluster access follows `porte.prodAccess`.
 - Several lots in parallel are several `cadence run`, one worktree each; two lots that share a resource (`uses:`, a bench) run one after the other.
+- **Two lots of the same repository together** (L892): the tour's `prochain dans l'ordre` line, and `cadence suivant`, propose a lot of a
+  repository where a `cadence run` lives (`(à côté du run de L1, fichiers disjoints)`) when both lots carry a note `fichiers : <paths>` and
+  the paths do not overlap (a folder covers what it holds, a `*` covers what follows it); launch it at once, like any proposal. Without
+  those notes the repository stays held, as before. Before launching a lot, when its files are not declared yet, give it one: from the
+  plan when it names them, otherwise from a quick read (`git grep` of the names in the title, a few minutes, no subagent), then
+  `raf note <lot> "fichiers : src/a.ts, test/a.test.ts, docs/a.md"` — for the running lot too. Name wide (a folder rather than a guess);
+  shared files every lot writes (its own `changelog.d/<lot>.md` excepted: `CHANGELOG.md`, `README.md`, a common page of `docs/`) belong
+  in both lists when both lots will change them. A `refus-integration` by conflict between two such lots: relay it, and `raf note` the
+  file that both touched on both lots, so the next pair is judged on it.
 - **A stale title** is no reason to delegate by hand: the request of `cadence run` is the goal, in the human's words (the lot's scope changed since the plan was written); a `goal:` key on the lot records it in the plan, shown by `raf show` (`goal:` in a native plan, and in a plan kept by another tool, e.g. maritime's `docs/plan/taches.yaml`, the key of theirs that holds it, mapped with `plan.fields: { goal: <their key> }` in `cadence.yaml`).
 
 **Free resources.** `cadence lead tour` (always, L416) prints, after the free slots line, `tirables, ressources libres : <project>:<lot> <title> (<resources>) · …`: the drawable lots (`tirables`: todo in the plan, no open dependency) whose shared resources (`uses:`) nothing holds — by `uses:` or by the `--lot` of a live `cadence run` (L779). Read it again each time an agent comes back (a run ended, a lot handed back) and each time a lot is blocked (a question, a refusal, a resource taken), **before waiting** for the next transition: a lot listed there can start now, so start it (with the free slots line saying a slot is free) instead of waiting behind the blocked one. The line is a display: nothing is locked, and it never raises the cap — no `créneaux libres`, no new session. No line means no drawable lot is free: wait.
@@ -153,10 +163,10 @@ lead:
 below this paragraph changes: the tour stops and waits for the priority, and every question goes to the human. With **`on`**:
 
 - **The three proposals of the tour are launched without waiting for an answer** (section 1), in the order proposed, within the
-  limits of « Limits that always apply » (cap, one session per repository). The human can stop or reorder any of them.
+  limits of « Limits that always apply » (cap, two `cadence run`s per repository on disjoint files at most). The human can stop or reorder any of them.
 - **No empty slot.** As soon as a run, a review or a delivery hands back (a run ends, a `livreur` line comes back, a reviewer
   answers), launch the next drawable lot (`tirables, ressources libres` in `cadence lead tour` or `lead release`) in a repository
-  where nothing runs — without waiting and without asking.
+  where nothing runs, or beside a run on disjoint files (`prochain dans l'ordre`, L892) — without waiting and without asking.
 - **A question of a run is settled by the lead** when the answer is **reversible and sourced**: the code, a document of the
   repository, a norm, or a decision already taken (the plan, the register of requests, an earlier answer of the human). Answer it at
   once with `cadence run --reponse <id> "<answer>"`, record the choice and its source with `raf note <lot> "…"`, and relay it to

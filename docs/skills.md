@@ -62,7 +62,7 @@ A new file the plugin must load goes under `skills/`, `agents/` or `hooks/`, or 
   one project at a time; a delivery that changes what a page shows or what it is
   served is then checked in the running app by the `qa-reviewer` agent, whose
   blocking findings come back to you. As many
-  subagents as the session cap at most (2 by default, `CADENCE_MAX_SESSIONS`), the ones it starts by hand declared with `cadence lead hold`, never two in the same repository. The whole flow is drawn in
+  subagents as the session cap at most (2 by default, `CADENCE_MAX_SESSIONS`), the ones it starts by hand declared with `cadence lead hold`, never two in the same repository but two `cadence run`s on lots whose declared files do not overlap (L892, [lead](lead.md#two-lots-of-one-repository)). The whole flow is drawn in
   [docs/lead.md](lead.md); how a lot, a run, the lead and the service of cadence itself fit together, in three figures, is in
   [docs/fonctionnement.md](fonctionnement.md).
 - The **orchestrate** skill and the `spec-writer`, `acceptance-writer` and `precheck-reader` agents were removed with the waves in 3.0.0 (L856).

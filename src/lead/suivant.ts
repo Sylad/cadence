@@ -1,7 +1,7 @@
 // `cadence suivant`. Sans modèle et sans rien lancer, il dit depuis un dossier parent le prochain `projet:lot` à
 // lancer, ou « rien » avec la raison. Il ne recalcule ni l'ordre ni les lots tirables : il lit le tour
 // (`leadTourEntries`, la ligne « tirables, ressources libres ») et y ajoute ce que le tour ne tranche pas — créneaux,
-// dépôts tenus (run, tâche locale, livraison, porte, banc), lots en cours sans run ni commit.
+// dépôts tenus (run, tâche locale, livraison, porte, banc ; un run aux fichiers disjoints du lot ne tient pas le dépôt, L892), lots en cours sans run ni commit.
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { planLoader } from '../plan/plan-config.js';
@@ -13,6 +13,7 @@ import type { FreeLot } from '../plan/ready-free.js';
 import type { Lot, Plan } from '../plan/plan.js';
 import { isRecurring } from '../plan/recurring.js';
 import { decisionPending, drawFilter } from './tirage.js';
+import { filesOverlap, lotFiles } from '../plan/lot-files.js';
 import { cadenceHome, freeSlots, liveRuns, outsideSessions } from '../registre/registry.js';
 import { repoHolders } from '../repo/repo-held.js';
 import { localHolding } from '../repo/repo-busy.js';
@@ -37,6 +38,8 @@ interface NextLot {
   head?: string;
   /** La machine où le lancer, retenue par les sondes de la clé `lancement:` ; absente sans la clé. */
   machine?: string;
+  /** L892 : les lots des runs vivants du même dépôt à côté desquels il part, fichiers disjoints ; absent dans un dépôt libre. */
+  beside?: string[];
 }
 
 export interface Suivant {
@@ -58,19 +61,56 @@ export interface Suivant {
  */
 const benchHolding = (root: string, env: NodeJS.ProcessEnv): boolean => existsSync(join(root, 'v2', 'bin', 'cadence2.js')) && passageEnCours(racineBanc(env)) !== null;
 
-/** Pourquoi le dépôt de `dir` est tenu, ou null : un run par dépôt (cadence run vivant), une tâche locale du lead, une livraison (verrou de cadence deliver,
- * comme la colonne du tour), une porte (publication, verify --gate), un banc. */
-function repoHeldReason(dir: string, env: NodeJS.ProcessEnv, home = cadenceHome()): string | null {
+type LiveRun = ReturnType<typeof liveRuns>[number];
+
+/** Au plus deux cadence run vivants dans un même dépôt (L892) : un troisième lot du dépôt attend. */
+const RUNS_PER_REPO = 2;
+
+/** « cadence run r1 (L1) vivant » : un run vivant nommé dans la raison d'un dépôt tenu. */
+const runText = (run: LiveRun): string => `cadence run ${run.id}${run.lot ? ` (${run.lot})` : ''} vivant`;
+
+/**
+ * Ce qui tient le dépôt de `dir` : une raison quand une tâche locale du lead, une livraison (verrou de cadence deliver, comme la colonne du tour),
+ * une porte (publication, verify --gate) ou un banc le tient ; ses cadence run vivants quand eux seuls le tiennent (L892 : un autre lot du dépôt
+ * peut partir à côté si leurs fichiers ne se recoupent pas, voir `parallelOf`) ; null quand rien ne le tient.
+ */
+function repoHold(dir: string, env: NodeJS.ProcessEnv, home = cadenceHome()): { reason: string } | { runs: LiveRun[] } | null {
   const root = gitRoot(dir) ?? resolve(dir);
-  const run = liveRuns(home).find((r) => resolve(r.repo) === resolve(root));
-  if (run) return `cadence run ${run.id}${run.lot ? ` (${run.lot})` : ''} vivant`;
   const local = localHolding(root);
-  if (local) return `tâche locale ${localLotOf(local.wave)} en cours (pid ${local.pid})`;
-  if (lockStatus(sharedStateDir(root))?.live) return 'livraison en cours (cadence deliver)';
+  if (local) return { reason: `tâche locale ${localLotOf(local.wave)} en cours (pid ${local.pid})` };
+  if (lockStatus(sharedStateDir(root))?.live) return { reason: 'livraison en cours (cadence deliver)' };
   const holder = repoHolders(root, false).find((h) => h.kind !== 'run');
-  if (holder) return `tenu par ${holder.label} depuis ${holder.since.slice(11, 16)}`;
-  if (benchHolding(root, env)) return 'banc en cours';
-  return null;
+  if (holder) return { reason: `tenu par ${holder.label} depuis ${holder.since.slice(11, 16)}` };
+  if (benchHolding(root, env)) return { reason: 'banc en cours' };
+  const runs = liveRuns(home).filter((r) => resolve(r.repo) === resolve(root));
+  return runs.length ? { runs } : null;
+}
+
+/** Les lots des runs vivants d'un dépôt et leurs fichiers déclarés, quand un lot de plus peut partir à côté. */
+interface Parallel {
+  running: { id: string; files: string[] }[];
+}
+
+/**
+ * L892 : un dépôt que seuls des cadence run tiennent reste ouvert à un lot de plus quand chaque run sert un lot du plan dont la note
+ * « fichiers : … » déclare les fichiers (`lotFiles`), et qu'il y a moins de RUNS_PER_REPO runs ; sinon la raison pour laquelle il est tenu.
+ */
+function parallelOf(runs: LiveRun[], plan: Plan): Parallel | string {
+  if (runs.length >= RUNS_PER_REPO) return `${runs.map(runText).join(', ')} (${RUNS_PER_REPO} runs au plus par dépôt)`;
+  const running: Parallel['running'] = [];
+  for (const run of runs) {
+    const lot = run.lot ? plan.lots().find((l) => l.id === run.lot) : undefined;
+    const files = lot ? lotFiles(lot) : null;
+    if (!files) return runText(run);
+    running.push({ id: lot!.id, files });
+  }
+  return { running };
+}
+
+/** Le lot peut-il partir à côté des runs du dépôt : ses fichiers déclarés ne recoupent ceux d'aucun run. Sans fichiers déclarés, non. */
+function fitsBeside(lot: Lot, p: Parallel): boolean {
+  const files = lotFiles(lot);
+  return files !== null && p.running.every((r) => filesOverlap(files, r.files) === null);
 }
 
 /**
@@ -87,7 +127,8 @@ function drawSetting(dir: string) {
 }
 
 /** Le lot est-il écarté du tirage (« à décider », continue.exclude, « non tirable », maxEstimate) ? */
-const excluded = (lot: Lot, x: Pick<OpenRepo, 'setting' | 'ecarte'>): boolean => decisionPending(lot) || drawFilter(lot, x.setting) !== null || x.ecarte(lot);
+const excluded = (lot: Lot, x: Pick<OpenRepo, 'setting' | 'ecarte' | 'parallel'>): boolean =>
+  decisionPending(lot) || drawFilter(lot, x.setting) !== null || x.ecarte(lot) || (x.parallel !== undefined && !fitsBeside(lot, x.parallel));
 
 /**
  * Les lots `doing` du plan qu'aucun run vivant ni `raf start` en attente ne sert, partagés en deux. `waiting` : le lot a un run du registre (intégré, rendu,
@@ -130,7 +171,7 @@ function workByLotId(plan: Plan, root: string): Map<string, unknown[]> {
 /**
  * Le prochain `projet:lot` à lancer depuis `parent`, sans rien lancer ni écrire au plan. Ordre : celui du tour
  * (`priority:` du cadence.yaml du dossier, puis alphabétique). Créneaux libres du registre à 0 : rien. Un dépôt tenu
- * est sauté. Un lot en cours sans run (vivant ou fini) ni commit, dans l'ordre des projets, passe avant tout lot neuf ;
+ * est sauté ; un dépôt que seuls des cadence run tiennent, aux fichiers déclarés, n'offre que les lots aux fichiers disjoints des leurs (L892). Un lot en cours sans run (vivant ou fini) ni commit, dans l'ordre des projets, passe avant tout lot neuf ;
  * puis un lot en tête des tirables (validé par l'humain, ou son événement `apres:` passé), dans l'ordre des projets ;
  * sinon le premier lot de la ligne « tirables, ressources libres » que le réglage de tirage du projet n'écarte pas.
  * `entries` : le tour déjà calculé (lead tour l'a), sinon il est lu ici. Avec la clé `lancement:`, le lot trouvé porte
@@ -172,7 +213,10 @@ export function prochainLot(parent: string, today: Day, o: Tirage): Suivant {
   const { open, skipped } = openRepos(entries, o, home);
   const waiting: Suivant['waiting'] = [];
   const pick = (x: OpenRepo, l: Pick<Lot, 'id' | 'title'>, kind: NextLot['kind'], head?: string): Suivant => ({
-    next: { project: x.project, lot: l.id, title: l.title, kind, dir: x.dir, ...(head ? { head } : {}) }, slots, skipped, waiting,
+    next: {
+      project: x.project, lot: l.id, title: l.title, kind, dir: x.dir, ...(head ? { head } : {}),
+      ...(x.parallel ? { beside: x.parallel.running.map((r) => r.id) } : {}),
+    }, slots, skipped, waiting,
   });
   for (const x of open) {
     const d = doingLots(x, home);
@@ -209,6 +253,8 @@ interface OpenRepo {
   setting: ReturnType<typeof drawSetting>;
   /** Le filtre du moteur de lots sur ce projet (`Tirage.ecarte`) ; toujours faux pour `cadence suivant`. */
   ecarte: (lot: Lot) => boolean;
+  /** L892 : le dépôt n'est tenu que par des cadence run aux fichiers déclarés ; seul un lot aux fichiers disjoints des leurs est tiré. */
+  parallel?: Parallel;
 }
 
 /** Les projets du tour, dans son ordre, partagés entre dépôts libres et projets sautés (dépôt tenu, plan illisible) avec leur raison. */
@@ -217,24 +263,31 @@ function openRepos(entries: TourEntry[], o: Pick<Tirage, 'env' | 'tenus' | 'ecar
   const skipped: Suivant['skipped'] = [];
   for (const { dir, row } of entries) {
     if (!dir) continue; // ligne d'erreur du cadence.yaml du dossier : l'ordre retombe sur l'alphabétique, le tour la dit
-    const held = row.error ? null : (o.tenus?.get(row.project) ?? repoHeldReason(dir, o.env, home));
-    if (held) {
-      skipped.push({ project: row.project, reason: `dépôt tenu : ${held}` });
-      continue;
-    }
-    try {
-      if (row.error) throw new Error(row.error);
-      open.push({
-        project: row.project, dir, plan: planLoader(gitRoot(dir) ?? dir)(), free: row.free ?? [],
-        head: new Map((row.head ?? []).map((h) => [h.id, h.why])), setting: drawSetting(dir),
-        ecarte: (lot) => o.ecarte?.(row.project, lot) ?? false,
-      });
-    } catch (err) {
-      if (err instanceof PorteRefusee) skipped.push({ project: row.project, reason: porteRefuseeTexte(err.refus) });
-      else skipped.push({ project: row.project, reason: `plan illisible : ${(err as Error).message.split('\n')[0]}` });
-    }
+    const elsewhere = o.tenus?.get(row.project);
+    const held = row.error ? null : elsewhere ? { reason: elsewhere } : repoHold(dir, o.env, home);
+    const x = held && 'reason' in held ? `dépôt tenu : ${held.reason}` : openRepo(dir, row, held, o);
+    if (typeof x === 'string') skipped.push({ project: row.project, reason: x });
+    else open.push(x);
   }
   return { open, skipped };
+}
+
+/** Le projet ouvert au tirage, à côté de ses runs vivants (`runs`, L892) s'il en a, ou la raison pour laquelle il est sauté. */
+function openRepo(dir: string, row: TourEntry['row'], runs: { runs: LiveRun[] } | null, o: Pick<Tirage, 'ecarte'>): OpenRepo | string {
+  try {
+    if (row.error) throw new Error(row.error);
+    const plan = planLoader(gitRoot(dir) ?? dir)();
+    const parallel = runs ? parallelOf(runs.runs, plan) : undefined;
+    if (typeof parallel === 'string') return `dépôt tenu : ${parallel}`;
+    return {
+      project: row.project, dir, plan, free: row.free ?? [],
+      head: new Map((row.head ?? []).map((h) => [h.id, h.why])), setting: drawSetting(dir),
+      ecarte: (lot) => o.ecarte?.(row.project, lot) ?? false, ...(parallel ? { parallel } : {}),
+    };
+  } catch (err) {
+    if (err instanceof PorteRefusee) return porteRefuseeTexte(err.refus);
+    return `plan illisible : ${(err as Error).message.split('\n')[0]}`;
+  }
 }
 
 /** La ligne du tour : « prochain dans l'ordre : projet:lot titre (en cours sans run ni commit : à reprendre) », ou « rien (raison) ». */
@@ -245,12 +298,17 @@ export function suivantLine(s: Suivant): string {
 
 /** La parenthèse de la ligne du tour : lot en cours à reprendre, ou lot en tête et pourquoi. */
 const nextNote = (n: NextLot): string =>
-  n.kind === 'en cours' ? ' (en cours sans run ni commit : à reprendre)' : n.head ? ` (en tête : ${n.head})` : '';
+  (n.kind === 'en cours' ? ' (en cours sans run ni commit : à reprendre)' : n.head ? ` (en tête : ${n.head})` : '') + (n.beside ? ` (${besideText(n.beside)})` : '');
+
+/** « à côté du run de L1, fichiers disjoints » : le lot part dans un dépôt où tournent déjà ces lots (L892). */
+const besideText = (lots: string[]): string => `à côté du run de ${lots.join(', ')}, fichiers disjoints`;
 
 /** La sortie texte de `cadence suivant` : le lot ou « rien », puis une ligne par projet sauté et par lot en cours qui attend sa revue. */
 export function suivantLines(s: Suivant): string[] {
+  const kind = (n: NextLot): string => (n.kind === 'en cours' ? 'en cours sans run ni commit : à reprendre' : n.head ? `neuf, en tête : ${n.head}` : 'neuf');
   const head = s.next
-    ? `${s.next.project}:${s.next.lot} · ${truncate(s.next.title, TITLE_MAX)} · ${s.next.kind === 'en cours' ? 'en cours sans run ni commit : à reprendre' : s.next.head ? `neuf, en tête : ${s.next.head}` : 'neuf'} · créneaux libres ${s.slots.free} sur ${s.slots.cap}`
+    ? `${s.next.project}:${s.next.lot} · ${truncate(s.next.title, TITLE_MAX)} · ${kind(s.next)}${s.next.beside ? ` · ${besideText(s.next.beside)}` : ''}`
+      + ` · créneaux libres ${s.slots.free} sur ${s.slots.cap}`
     : `rien : ${s.reason} · créneaux libres ${s.slots.free} sur ${s.slots.cap}`;
   return [
     s.next?.machine ? `${head} · sur ${s.next.machine}` : head, ...(s.machine ? machineLines(s.machine) : []),

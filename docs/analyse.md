@@ -84,6 +84,11 @@ way the tool itself recognises its directive, whatever the layout of the comment
 - Formatters: `prettier-ignore` (and `prettier-ignore-start`, not `-end`) in the files Prettier formats; `# fmt: off`,
   `# fmt: skip` and `# yapf: disable` for ruff format; `spotless:off` for Spotless (.java, .kt, .kts, .groovy, .scala).
 
+**`.cadence/` is never measured (L1108).** The files under `.cadence/` at the root of the repository (baselines, request
+register, plan) are cadence's tooling, not the project's code: neither their directives nor the findings a tool reports in
+them count. A baseline quotes the keys it counts (`src/a.ts|directive:prettier-ignore`); read as a project file, the
+baseline frozen at the first pass made its own directives appear (`0 → 2` against `main`, a red gate with no fault).
+
 ## The ratchet
 
 1. `cadence analyse --init` measures once and writes one baseline per tool (`.cadence/analyse/<name>.json`, keys sorted),

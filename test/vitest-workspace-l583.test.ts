@@ -56,6 +56,15 @@ describe('L583 — les projets de vitest.config.ts (vitest.workspace.ts jusqu\'�
     expect([sous3.test.maxWorkers, lourds3.test.maxWorkers]).toEqual([3, 1]);
   });
 
+  it('R3 bis — « principal » prend la part de machine de la session (L350), jamais un seul fork imposé ; « lourds » reste à 1 quelle que soit la part', async () => {
+    // La porte joue la suite sous CADENCE_TEST_WORKERS (1 au rejeu des rouges, L842) : la règle se vérifie à part fixée, pas sous l'environnement du moment.
+    for (const [part, attendu] of [[undefined, undefined], ['4', 4], ['1', 1], ['0', undefined], ['abc', undefined]] as const) {
+      const [principal, lourds] = await projetsSous(part);
+      expect(principal.test.maxWorkers, `CADENCE_TEST_WORKERS=${part}`).toBe(attendu);
+      expect(lourds.test.maxWorkers, `CADENCE_TEST_WORKERS=${part}`).toBe(1);
+    }
+  });
+
   it('R4 — « principal » ne joue pas les lourds, et chaque test de la suite est joué par un projet et un seul', async () => {
     const [principal, lourds] = (await projets()) as Projet[];
     for (const f of TOUS) {

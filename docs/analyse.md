@@ -179,6 +179,9 @@ Detection reads the root of the repository, one formatter per technology (`scrip
   before the gate would enter the measure. The Prettier command therefore excludes every path git ignores
   (`git ls-files -o -i --exclude-standard --directory`: `dist/`, `build/`, a `*.local.js`) as `!dist/**` patterns, which
   both versions read on the command line. ruff reads `.gitignore`; google-java-format and gofmt get their files from git.
+  The `prettier-ignore` directives are counted in the same files Prettier reads: a file `.prettierignore` excludes
+  (gitignore syntax, relative to the folder of that `.prettierignore`) is never opened by Prettier, so its comments count
+  for nothing, and `.cadence/` (baselines, plan) is never measured.
 - **Spotless may download on its first pass.** `mvn spotless:check` and `gradle spotlessCheck` resolve the Spotless plugin
   and its formatter (google-java-format, palantir…) from the Maven repositories the first time, as any build does. A gate
   without network and without them in the local repository (`~/.m2`, `~/.gradle`) ends with exit 2 (« build failed »):

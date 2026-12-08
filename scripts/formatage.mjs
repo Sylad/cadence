@@ -2,6 +2,7 @@
 // Spotless ou google-java-format (Java) — et joué en vérification, sans écrire ; chaque fichier non formaté compte `fichier|format` (1), un fichier que le
 // formateur ne sait pas lire `fichier|syntax-error`. Le formateur détecté est un outil de plus de la clé analyse:, jugé par le même cliquet que les
 // autres (ligne de base .cadence/analyse/format-<formateur>.json, adoption déclarée, identité gardée). Rien de propre à un dépôt : docs/analyse.md#formatting.
+import { spawnSync } from 'node:child_process';
 import { isAbsolute, join, relative } from 'node:path';
 
 const ajouter = (m, cle, n = 1) => { m[cle] = (m[cle] ?? 0) + n; };
@@ -99,9 +100,22 @@ export const LECTEURS_FORMAT = {
 // les extensions que Prettier formate (et où il lit `prettier-ignore`)
 const EXT_PRETTIER_FORMATE = new Set(['js', 'cjs', 'mjs', 'jsx', 'ts', 'cts', 'mts', 'tsx', 'vue', 'svelte', 'astro', 'css', 'scss', 'sass', 'less', 'html',
   'htm', 'md', 'mdx', 'yaml', 'yml', 'json', 'json5', 'graphql', 'gql', 'hbs', 'handlebars']);
-/** Les commentaires qui retirent du code au formateur, comptés comme les directives des autres outils (`fichier|directive:<nom>`). */
+/**
+ * Les fichiers suivis sous `dir` que `.prettierignore` exclut (L1115) : Prettier ne les ouvre jamais, leurs `prettier-ignore` ne comptent pas. git lit
+ * chaque `.prettierignore` avec la syntaxe de .gitignore, relatif à son dossier (celui de la racine de l'outil, le seul que Prettier lit en pratique).
+ */
+function horsPrettier(racine, dir) {
+  const r = spawnSync('git', ['ls-files', '-z', '-c', '-i', '--exclude-per-directory=.prettierignore', '--', dir], { cwd: racine, encoding: 'utf8', maxBuffer: 256 << 20 });
+  if (r.status !== 0) throw new Error(`git ls-files (.prettierignore) a échoué dans ${racine} : ${r.stderr?.trim() || r.error?.message}`);
+  return new Set(r.stdout.split('\0').filter(Boolean));
+}
+
+/**
+ * Les commentaires qui retirent du code au formateur, comptés comme les directives des autres outils (`fichier|directive:<nom>`). Le troisième terme rend
+ * les fichiers que le formateur n'ouvre pas (L1115) : ils n'ont pas de directive pour lui.
+ */
 export const DIRECTIVES_FORMAT = {
-  'prettier-list': [{ test: (f) => EXT_PRETTIER_FORMATE.has(f.slice(f.lastIndexOf('.') + 1)) }, { 'prettier-ignore': /prettier-ignore(?!-end)/g }],
+  'prettier-list': [{ test: (f) => EXT_PRETTIER_FORMATE.has(f.slice(f.lastIndexOf('.') + 1)) }, { 'prettier-ignore': /prettier-ignore(?!-end)/g }, horsPrettier],
   'ruff-format': [/\.pyi?$/, { 'fmt-off': /#[ \t]*(?:fmt:[ \t]*(?:off|skip)|yapf:[ \t]*disable)\b/g }],
   spotless: [/\.(?:java|kts?|groovy|scala)$/, { 'spotless-off': /spotless:off/g }],
   'google-java-format': [/\.java$/, {}],

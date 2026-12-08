@@ -212,13 +212,17 @@ const DIRECTIVES = {
   ...DIRECTIVES_FORMAT,
 };
 
-/** Les directives du format dans les fichiers suivis par git sous `dir`, hors `.cadence/` : `fichier|directive:<nom>` → occurrences. */
+/**
+ * Les directives du format dans les fichiers suivis par git sous `dir`, hors `.cadence/` et hors des fichiers que le formateur n'ouvre pas
+ * (`.prettierignore`, L1115 : troisième terme de DIRECTIVES_FORMAT) : `fichier|directive:<nom>` → occurrences.
+ */
 export function lireDirectives(racine, dir, format) {
-  const [extension, motifs] = DIRECTIVES[format];
+  const [extension, motifs, horsFormateur] = DIRECTIVES[format];
   const r = spawnSync('git', ['ls-files', '-z', '--', dir, ':(top,exclude).cadence'], { cwd: racine, encoding: 'utf8', maxBuffer: 256 << 20 });
   if (r.status !== 0) throw new Error(`git ls-files a échoué dans ${racine} : ${r.stderr?.trim() || r.error?.message}`);
+  const ignores = horsFormateur?.(racine, dir) ?? new Set();
   const m = {};
-  for (const f of r.stdout.split('\0').filter((x) => extension.test(x) && existsSync(join(racine, x)))) {
+  for (const f of r.stdout.split('\0').filter((x) => extension.test(x) && !ignores.has(x) && existsSync(join(racine, x)))) {
     const t = readFileSync(join(racine, f), 'utf8');
     for (const [nom, re] of Object.entries(motifs)) { const n = t.match(re)?.length ?? 0; if (n) ajouter(m, `${f}|directive:${nom}`, n); }
   }

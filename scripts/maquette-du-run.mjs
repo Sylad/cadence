@@ -22,6 +22,11 @@ export function lotEcranNeuf(repo, lot) {
   return typeof s === 'string' && s.trim() === 'page';
 }
 
+/** L'étape maquette est active pour ce run : le lot ajoute un écran et le run n'est pas le bras témoin (`--sans-maquette`). Lue par la consigne
+ * (v2/src/run/lot-visible.ts) et par le paragraphe des vérifications du brief, qui ne demande alors ni fiche, ni `cadence spec check`, ni tests
+ * scellés (scripts/commandes-du-brief.mjs, L875/t1). */
+export const etapeMaquette = (repo, lot, sansMaquette = false) => !sansMaquette && lotEcranNeuf(repo, lot);
+
 /** L'état de départ de l'étape, posé au lancement d'un run de lot d'écran neuf (`maquette` de l'état du run). */
 export const maquetteDemandee = (worktree, maintenant = new Date()) => ({ etat: 'demandee', dossier: dossierMaquette(worktree), demandee: maintenant.toISOString() });
 

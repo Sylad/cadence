@@ -14,6 +14,7 @@ import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { lireEtapes } from './etapes-porte.mjs';
+import { etapeMaquette } from './maquette-du-run.mjs';
 import { lotDuPlan } from './nouveautes-du-run.mjs';
 
 /** Les outils de bin/cadence.js hors `spec` (ses verbes autres que check|qa sont refusés par le hook) ; une session de run n'en lance aucun, sauf ceux
@@ -50,15 +51,26 @@ export function lotAFiches(repo, lot) {
 
 /**
  * Le paragraphe du brief (`texte`, vide quand ni la demande, ni le dépôt, ni le lot du plan n'ont de fiches) et s'il nomme `cadence spec check` (`nommeSpec`).
- * `{ valeur }` : la clé `porte:` du cadence.yaml du worktree du run, déjà lue (clePorte) ; `lot` : le lot
+ * `{ valeur, sansMaquette }` : la clé `porte:` du cadence.yaml du worktree du run, déjà lue (clePorte), et `sansMaquette` (le bras témoin) ; `lot` : le lot
  * du plan du run, s'il en a un. Suivi du paragraphe sur
  * `cadence analyse` (consigneAnalyse) ; `analyse` : le brief la nomme ; `pieces` : celles du run, docs/analyse.md ajoutée quand la demande ou le lot la cite.
+ * L'étape maquette d'un écran neuf active (L875, etapeMaquette de scripts/maquette-du-run.mjs) : sa consigne interdit fiche et tests scellés pour le lot,
+ * le paragraphe ne garde donc que le build et les tests, sans fiche, sans `cadence spec check` ni tests d'acceptation (revue du 08-12, L875/t1).
  */
-export function commandesNommees(repo, { valeur } = {}, demande, lot, pieces = []) {
+export function commandesNommees(repo, { valeur, sansMaquette } = {}, demande, lot, pieces = []) {
   const a = consigneAnalyse(repo, demande, lot, analyseDeclaree(repo));
   const analyse = { analyse: a.nomme, pieces: a.piece && !pieces.includes(a.piece) ? [...pieces, a.piece] : pieces };
-  const spec = verificationsSpec(repo, valeur, demande, lot);
+  const spec = etapeMaquette(repo, lot, sansMaquette) ? verificationsMaquette(valeur) : verificationsSpec(repo, valeur, demande, lot);
   return { texte: `${spec.texte}${a.texte}`, nommeSpec: spec.nommeSpec, ...analyse };
+}
+const TETE_VERIFICATIONS = 'Vérifications du projet (lues dans cadence.yaml) : lance-les toi-même et fie-toi à leur sortie, jamais à une relecture des règles '
+  + '(code, historique git)';
+/** Les lignes du build et des tests de la porte. */
+const lignesPorte = (o) => (lireEtapes(o).etapes ?? []).map((e) => `- ${e.nom === 'build' ? 'Build (porte.build)' : 'Tests (porte.test)'} : ${code(e.commandes)}.`);
+/** Écran neuf avec maquette : le build et les tests seuls (rien quand la porte n'en déclare pas), `cadence spec` reste interdite. */
+function verificationsMaquette(porte) {
+  const lignes = lignesPorte(porte ?? {});
+  return { texte: lignes.length ? `${[`${TETE_VERIFICATIONS}.`, ...lignes].join('\n')}\n\n` : '', nommeSpec: false };
 }
 function verificationsSpec(repo, porte, demande, lot) {
   const o = porte ?? {}, dir = dossierSpecs(o), n = fichesPresentes(repo, dir);
@@ -67,14 +79,12 @@ function verificationsSpec(repo, porte, demande, lot) {
     `- Fiches d'écran (\`${dir}/<écran>/fiche.yaml\`, ${n ? `${n} dans le dépôt` : 'aucune encore'}) : \`cadence spec check <fiche.yaml>\`, une fiche par appel ; `
     + 'code 0 et son résumé quand elle est valide, sinon une ligne « ✗ … » par écart et code 1. '
     + `Toutes : \`for f in ${dir}/*/fiche.yaml; do cadence spec check "$f"; done\`. C'est la seule commande \`cadence\` permise dans cette session.`,
+    ...lignesPorte(o),
   ];
-  const etapes = lireEtapes(o);
-  for (const e of etapes.etapes ?? []) lignes.push(`- ${e.nom === 'build' ? 'Build (porte.build)' : 'Tests (porte.test)'} : ${code(e.commandes)}.`);
   const accept = (typeof o.accept === 'string' ? [o.accept] : Array.isArray(o.accept) ? o.accept : []).filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim());
   if (accept.length) lignes.push(`- Tests d'acceptation (porte.accept) : ${code(accept)} ; ils ne lancent que les tests listés par \`CADENCE_ACCEPTATION\` `
     + `(chemin de \`${dir}/<écran>/acceptation-<lot>.json\`, aussi substitué à \`{acceptation}\`).`);
-  const tete = 'Vérifications du projet (lues dans cadence.yaml) : lance-les toi-même et fie-toi à leur sortie, jamais à une relecture des règles '
-    + '(code, historique git) ; ne dis pas qu\'une fiche est valide tant que `cadence spec check` ne l\'a pas dit.';
+  const tete = `${TETE_VERIFICATIONS} ; ne dis pas qu'une fiche est valide tant que \`cadence spec check\` ne l'a pas dit.`;
   return { texte: `${[tete, ...lignes].join('\n')}\n\n`, nommeSpec: true };
 }
 

@@ -159,9 +159,10 @@ describe('L792 : vérifications nommées dans le brief de cadence run', () => {
   it('m1 (revue r1) : un lot du plan à spec (spec: true ou screen: page) nomme spec check sans fiche ni mot de la demande', () => {
     const plan = 'version: 1\nproject: x\nprefix: L\nlots:\n  - id: L1\n    title: a\n    status: todo\n    spec: true\n  - id: L2\n    title: b\n    status: todo\n'
       + '    screen: page\n  - id: L3\n    title: c\n    status: todo\n    tasks:\n      - { id: L3/1, title: d, status: todo, spec: true }\n  - id: L4\n    title: e\n    status: todo\n';
-    for (const [i, [lot, nomme]] of ([['L1', true], ['L2', true], ['L3/1', true], ['L4', false], ['L9', false]] as const).entries()) {
+    // L875/t1 : screen: page sans fiche quand l'étape maquette est active (run-maquette-l875.test.ts) ; avec --sans-maquette, comme spec: true
+    for (const [i, [lot, nomme, sansMaquette]] of ([['L1', true], ['L2', false], ['L2', true, true], ['L3/1', true], ['L4', false], ['L9', false]] as const).entries()) {
       const repo = avec(depot(), { '.cadence/raf.yaml': plan }), appels: Appel[] = [];
-      const e = executerRun({ id: `20261120090000-${100 + i}`, repo, demande: 'Écris la spec de l\'écran Compte', lot, exec: fauxClaude([commite('fait.txt')], appels), out: () => {} });
+      const e = executerRun({ id: `20261120090000-${100 + i}`, repo, demande: 'Écris la spec de l\'écran Compte', lot, exec: fauxClaude([commite('fait.txt')], appels), out: () => {}, sansMaquette });
       expect(e.spec_check === true, lot).toBe(nomme);
       expect(prompt(appels[0]).includes('`cadence spec check <fiche.yaml>`'), lot).toBe(nomme);
     }

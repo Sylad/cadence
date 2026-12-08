@@ -48,7 +48,8 @@ const AUTORISES_C1: Record<string, Record<string, number>> = { 'src/bench/ajoute
   // L875 (idée de Sylvain du 25-11) : la maquette d'un écran neuf, validée par l'HUMAIN avant le code, puis le code d'après elle et la demande brute,
   // sans fiche figée ni tests scellés — l'inverse de la cause 1 ; aucune conformité vérifiée par une machine. Le texte du brief vit dans
   // scripts/maquette-du-run.mjs ; ici, les seuls noms de l'étape (option --sans-maquette, état `maquette`, fonctions de lot-visible.ts).
-  'src/run/cli.ts': { maquette: 6 }, 'src/run/run.ts': { maquette: 15 }, 'src/run/lot-visible.ts': { maquette: 27 } };
+  // L875/t1 (+2 chacun) : run.ts passe sansMaquette au paragraphe des vérifications, lot-visible.ts lit etapeMaquette (la règle partagée avec lui).
+  'src/run/cli.ts': { maquette: 6 }, 'src/run/run.ts': { maquette: 17 }, 'src/run/lot-visible.ts': { maquette: 29 } };
 const MOTS_C1: [string, RegExp][] = [['scell', /scell/i], ['acceptation', /acceptation/i], ['fiche', /fiche/i], ['maquette', /maquette/i],
   ['spec:', /(?<![\w])spec:/i], ['contrat', /contrat/i], ['gabarit', /gabarit/i], ['seal', /seal/i], ['golden', /golden/i],
   ['snapshot', /snapshot/i], ['conformit', /conformit/i]]; // `spec:` = clé de fiche, pas BARRE_SPEC:

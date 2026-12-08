@@ -484,7 +484,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   mkdirSync(runs, { recursive: true });
   git(repo, 'worktree', 'add', '-q', '-b', `cadence/run-${id}`, worktree, 'HEAD');
   copierDeps(repo, worktree);
-  const nommees = commandesNommees(worktree, cleLue(cadenceYaml(worktree)), a.demande, a.lot, pieces); // lues au commit du run (docs/analyse.md jointe si citée)
+  const nommees = commandesNommees(worktree, { ...cleLue(cadenceYaml(worktree)), sansMaquette: a.sansMaquette }, a.demande, a.lot, pieces); // L875/t1
   const aig = aiguiller(a.demande, worktree, nommees.pieces, a.complet);
   const visible = lotVisible(worktree, a.lot); // visible: true ou screen dans le plan du run
   const e: Etat = { id, repo, branche: `cadence/run-${id}`, cible, base: git(worktree, 'rev-parse', 'HEAD'), worktree, fichier: join(runs, `${basename(repo)}-${id}.json`),

@@ -3,7 +3,7 @@
 // Les règles vivent dans scripts/nouveautes-du-run.mjs et scripts/maquette-du-run.mjs ; ici, seulement ce qu'elles lisent et écrivent de l'état du run.
 import { existsSync } from 'node:fs';
 import { consigneNouveautes, entreesQuiCitent } from '../../../scripts/nouveautes-du-run.mjs';
-import { apresReponse, apresSession, consigneMaquette, lotEcranNeuf, maquetteDemandee, type Maquette } from '../../../scripts/maquette-du-run.mjs';
+import { apresReponse, apresSession, consigneMaquette, etapeMaquette, maquetteDemandee, type Maquette } from '../../../scripts/maquette-du-run.mjs';
 
 export type { Maquette };
 /** Ce que ce module lit et écrit de l'état du run (Etat, run.ts). */
@@ -24,7 +24,7 @@ export function noterNouveautes(e: EtatLot): void {
 export function consignesLotVisible(e: EtatLot, o: { sansMaquette?: boolean; maintenant?: () => Date; regenere: () => boolean }): string {
   if (!e.lot || !e.lot_visible) return '';
   const quand = (o.maintenant ?? (() => new Date()))();
-  if (!o.sansMaquette && lotEcranNeuf(e.worktree, e.lot)) e.maquette = maquetteDemandee(e.worktree, quand);
+  if (etapeMaquette(e.worktree, e.lot, o.sansMaquette)) e.maquette = maquetteDemandee(e.worktree, quand);
   return `${e.maquette ? consigneMaquette(e.lot, e.maquette.dossier) : ''}${consigneNouveautes(e.lot, { maintenant: quand, regenere: o.regenere() })}`;
 }
 

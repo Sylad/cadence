@@ -16,8 +16,9 @@ const prompt = (a: Appel) => a.args[a.args.indexOf('-p') + 1];
 const relire = (e: Etat) => JSON.parse(readFileSync(e.fichier, 'utf8')) as Etat;
 const plan = (champs: string) => `version: 1\nproject: x\nprefix: L\nlots:\n  - id: L1\n    title: Écran des marées\n    status: todo\n${champs}`;
 const PAGE = '    visible: true\n    screen: page\n';
-function avecPlan(champs: string): string {
+function avecPlan(champs: string, avant: (repo: string) => void = () => {}): string {
   const repo = depot();
+  avant(repo);
   mkdirSync(join(repo, '.cadence'), { recursive: true }); writeFileSync(join(repo, '.cadence', 'raf.yaml'), plan(champs));
   git(repo, 'add', '-A'); git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'plan');
   return repo;
@@ -50,6 +51,31 @@ describe('L875 : écran neuf — maquette validée avant tout code', () => {
     expect(p).toContain('N\'écris pour ce lot ni fiche d\'écran (`fiche.yaml`) ni tests d\'acceptation scellés');
     expect(p.indexOf("Maquette d'abord")).toBeGreaterThan(p.indexOf('Ajoute l écran des marées')); // après la demande brute, avant les règles du brief
     expect(p.indexOf("Maquette d'abord")).toBeLessThan(p.indexOf('\n---\n'));
+  });
+
+  it('L875/t1 : avec l étape maquette, le paragraphe des vérifications ne demande ni fiche, ni cadence spec check, ni tests scellés ; --sans-maquette les garde', () => {
+    const brief = (o: { sansMaquette?: boolean }) => {
+      const repo = avecPlan(PAGE, (r) => { // le dépôt a déjà des fiches d'écran et une porte d'acceptation, la demande parle de fiche.yaml
+        writeFileSync(join(r, 'cadence.yaml'), 'porte:\n  test: test -f fait.txt\n  accept: npx vitest run acceptation\n');
+        mkdirSync(join(r, 'docs', 'specs', 'marees'), { recursive: true }); writeFileSync(join(r, 'docs', 'specs', 'marees', 'fiche.yaml'), 'ecran: marees\n');
+      });
+      const appels: Appel[] = [];
+      const e = executerRun({ repo, demande: 'Ajoute l écran des marées (fiche.yaml)', lot: 'L1', exec: fauxClaude([suite(maquette(), question())], appels), out: () => {}, attendre: null, ...o });
+      return { p: prompt(appels[0]), args: appels[0].args, e: relire(e) };
+    };
+    const { p, args, e } = brief({});
+    expect(p).toContain("Maquette d'abord (obligatoire)");
+    expect(p).toContain('Vérifications du projet (lues dans cadence.yaml) : lance-les toi-même et fie-toi à leur sortie, jamais à une relecture des règles (code, historique git).\n'
+      + '- Tests (porte.test) : `test -f fait.txt`.');
+    for (const absent of ["Fiches d'écran (", 'cadence spec check', 'porte.accept', 'CADENCE_ACCEPTATION', 'acceptation-<lot>.json', "ne dis pas qu'une fiche est valide"]) expect(p).not.toContain(absent);
+    expect(p.split('fiche.yaml').length - 1).toBe(2); // la demande brute et l'interdit de la consigne maquette, rien d'autre
+    expect(e.spec_check).toBeUndefined();
+    expect(args.join(' ')).toContain('Bash(cadence spec:*)'); // cadence spec reste interdite à la session
+    const temoin = brief({ sansMaquette: true });
+    expect(temoin.p).not.toContain("Maquette d'abord");
+    expect(temoin.p).toContain('`cadence spec check <fiche.yaml>`');
+    expect(temoin.p).toContain("- Tests d'acceptation (porte.accept) : `npx vitest run acceptation`");
+    expect(temoin.e.spec_check).toBe(true);
   });
 
   it('maquette soumise en question : le run s arrête en attente, rien n est intégré ; la réponse reprend la même session, qui code, puis intégration', () => {

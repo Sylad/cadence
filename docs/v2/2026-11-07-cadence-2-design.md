@@ -196,6 +196,8 @@ Skills : `lead`, `deliver`, `bench`. Rien d'autre au départ.
 
 Règles :
 - La CI compte les lignes de `src/v2/` et échoue au-dessus du budget.
+  Depuis L951 (`v2/budget.json`, tests `v2/test/budget.test.ts` et `v2/test/anti-rechute.test.ts`), seul un module présent a un budget (`racine` : les fichiers à la racine de `v2/src`), et chaque total est la somme de ses modules : il n'y a plus de réserve où puiser. Les budgets `deliver`, `plan`, `accueil` et `porte` (modules absents) sont retirés ; `deliver` avait servi de réserve à des hausses de `run` et de `hooks` sans décision du lead (de L923 à L983).
+  Un module qui dépasse son budget ne prend pas sur un autre : c'est une décision du lead, soit un lot de découpe, soit une hausse motivée. Une hausse est une entrée `{ lot, module, budget }` de `hausses` dans `v2/budget.json`, et le lot cité porte au plan une note du lead qui dit « budget <module> <n> ». Sans cette note, le test rougit et la session rend le dépassement dans son rapport.
 - Un module, une option ou un agent neuf n'entre qu'avec un rapport de banc où il gagne.
 - Une option n'existe que si un vrai usage la réclame.
 

@@ -1,22 +1,26 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // R29 : deux budgets distincts. Le noyau (le produit) reste petit ; la mesure (banc, séquence) a le sien.
 // Les fichiers à la racine de src/ (cli.ts) comptent dans le noyau. R32 : v2/hooks (*.mjs, hors src) est le module `hooks` du noyau.
+// L951 : seuls les modules présents ont un budget (« racine » : les fichiers à la racine de src/), chaque total est la somme de ses modules, et une hausse
+// d'un module cite le lot dont une note du lead dit « budget <module> <n> » (hausses ; plafonds de base dans anti-rechute.test.ts, BUDGET_R29).
 type Groupe = { total: number; modules: Record<string, number> };
+type Hausse = { lot: string; module: string; budget: number };
 const racine = join(import.meta.dirname, '..');
-const budget = JSON.parse(readFileSync(join(racine, 'budget.json'), 'utf8')) as Record<'noyau' | 'mesure', Groupe>;
+const { hausses, ...budget } = JSON.parse(readFileSync(join(racine, 'budget.json'), 'utf8')) as Record<'noyau' | 'mesure', Groupe> & { hausses: Hausse[] };
 const src = join(racine, 'src');
 
 function lignes(chemin: string): number {
+  if (chemin === join(src, 'racine')) return fichiersRacine.reduce((n, f) => n + lignes(join(src, f)), 0); // module « racine » (L951)
   if (statSync(chemin).isDirectory()) return readdirSync(chemin).reduce((n, e) => n + lignes(join(chemin, e)), 0);
   return /\.(ts|mjs)$/.test(chemin) && !chemin.endsWith('.d.ts') ? readFileSync(chemin, 'utf8').split('\n').length : 0;
 }
 const entrees = readdirSync(src);
 const dossiers = entrees.filter((e) => statSync(join(src, e)).isDirectory());
 const chemin = (d: string) => (d === 'hooks' ? join(racine, 'hooks') : join(src, d)); // hooks : seul module hors de src
-const modules = [...dossiers, 'hooks'];
+const modules = [...dossiers, 'hooks', 'racine'];
 const fichiersRacine = entrees.filter((e) => !dossiers.includes(e));
 
 describe('budget de lignes de v2/src (cause C4 de l\'échec du 07-11, R29)', () => {
@@ -272,24 +276,59 @@ describe('budget de lignes de v2/src (cause C4 de l\'échec du 07-11, R29)', () 
   // (revue de code et UX en sous-agents de la même session, correction au plus 2 passes, verdicts raf review|ux, push, deliver et QA) ; ses règles vivent
   // dans scripts/boucle-du-run.mjs, sans ligne tassée. Revue L947 (refait depuis main) : run 2132 (+13 : boucle.ts +13, run.ts inchangé), noyau 3573 : reprise en revue
   // sans porte en plus (M1), tête non remise dite (m1), livraison et QA dites après la ligne de fin (m2).
-  it('les totaux sont ceux de R29 : noyau 3573, mesure 4629 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987, L992, L995, L983, L1014, revue L1014, L1038, L1067, L1077, revue L1077, L1074, revue L1077 r2, L1080, L1075, revue L1080, L1082, revue L1082, L1098, revue L1098, L875, L882, L820, L874, L816/t1, L900, L897, L919, revue L919, L902, L930, L1101, L932, L937, L938, L946, L947, revue L947)', () => {
+  it('les groupes sont ceux de R29 (noyau, mesure) et chaque total est la somme de ses modules (L951 : plus de budget fictif où puiser)', () => {
     expect(Object.keys(budget).sort()).toEqual(['mesure', 'noyau']);
-    expect([budget.noyau.total, budget.mesure.total]).toEqual([3573, 4629]);
+    for (const g of Object.values(budget)) expect(g.total).toBe(Object.values(g.modules).reduce((a, b) => a + b, 0));
   });
+  it('seuls les modules présents ont un budget (L951 : deliver, plan, accueil, porte retirés)', () =>
+    expect(Object.values(budget).flatMap((g) => Object.keys(g.modules)).filter((m) => !modules.includes(m))).toEqual([]));
   for (const [nom, g] of Object.entries(budget)) {
-    it(`groupe ${nom} : la somme des budgets ne dépasse pas ${g.total}`, () =>
-      expect(Object.values(g.modules).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(g.total));
     it(`groupe ${nom} : ses lignes tiennent dans ${g.total}`, () => {
-      const n = modules.filter((d) => d in g.modules).reduce((a, d) => a + lignes(chemin(d)), 0)
-        + (nom === 'noyau' ? fichiersRacine.reduce((a, f) => a + lignes(join(src, f)), 0) : 0);
+      const n = modules.filter((d) => d in g.modules).reduce((a, d) => a + lignes(chemin(d)), 0);
       expect(n).toBeLessThanOrEqual(g.total);
     });
   }
+  it('chaque hausse cite un lot dont une note du lead dit « budget <module> <n> » (L951)', () => expect(haussesSansNote(hausses, plans())).toEqual([]));
   for (const e of modules) {
     it(`le module ${e} appartient à un seul groupe et tient son budget`, () => {
       const groupes = Object.values(budget).filter((g) => e in g.modules);
-      expect(groupes.length, `module ${e} sans budget (ou dans deux groupes) : un module neuf demande un rapport de banc où il gagne`).toBe(1);
-      expect(lignes(chemin(e))).toBeLessThanOrEqual(groupes[0].modules[e]);
+      expect(groupes.length, `module ${e} sans budget (ou dans deux groupes) : un module neuf demande un rapport de banc où il gagne, et une note du lead (L951)`).toBe(1);
+      expect(lignes(chemin(e)), depassement(e)).toBeLessThanOrEqual(groupes[0].modules[e]);
     });
   }
+});
+
+// L951 : un dépassement n'est pas un transfert. Le message le rend au lead au lieu d'inviter à prendre sur un autre module.
+function depassement(m: string): string {
+  return `${m} dépasse son budget : ne prends pas sur un autre module. C'est une décision du lead (lot de découpe, ou hausse motivée) : sans une note `
+    + `du lead « budget ${m} <n> » sur un lot du plan, arrête-toi et rends le dépassement dans ton rapport ; avec elle, ajoute { lot, module, budget } `
+    + 'à « hausses » de v2/budget.json, le module et le total à ce budget (L951).';
+}
+/** Les plans du dépôt (en cours et archive), où vivent les notes du lead. */
+function plans(): string {
+  const cadence = join(racine, '..', '.cadence');
+  const archive = join(cadence, 'archive');
+  const archives = existsSync(archive) ? readdirSync(archive).filter((f) => f.endsWith('.yaml')).map((f) => join(archive, f)) : [];
+  return [join(cadence, 'raf.yaml'), ...archives].filter(existsSync).map((f) => readFileSync(f, 'utf8')).join('\n');
+}
+/** Les hausses sans note du lead : le bloc du lot au plan doit avoir une note (ligne « - { date: …, text: … } ») qui dit « budget <module> <n> ». */
+function haussesSansNote(hs: Hausse[], plan: string): string[] {
+  return hs.filter((h) => {
+    const debut = plan.search(new RegExp(`^  - id: ${h.lot}\\s*$`, 'm'));
+    if (debut < 0) return true;
+    const suite = plan.slice(debut + 1).search(/^  - id: /m);
+    const bloc = plan.slice(debut, suite < 0 ? undefined : debut + 1 + suite);
+    return !bloc.split('\n').some((l) => /^\s+- \{ date: /.test(l) && new RegExp(`\\bbudget ${h.module} ${h.budget}\\b`).test(l));
+  }).map((h) => `${h.lot} : ${h.module} ${h.budget} sans note du lead « budget ${h.module} ${h.budget} » au plan`);
+}
+
+describe('haussesSansNote (L951)', () => {
+  const plan = ['lots:', '  - id: L1', '    notes:', '      - { date: 2026-12-08, text: "(lead) budget run 2150 : hausse motivée, découpe en L2" }',
+    '  - id: L2', '    title: "budget run 2160 dans le titre, pas dans une note"', '  - id: L3', '    notes:', '      - { date: 2026-12-08, text: "budget run 21600" }'].join('\n');
+  it('une hausse citée par une note du lead passe', () => expect(haussesSansNote([{ lot: 'L1', module: 'run', budget: 2150 }], plan)).toEqual([]));
+  it('sans note, avec un autre chiffre, hors des notes, ou sur un lot absent : refusée', () => {
+    const hs = [{ lot: 'L1', module: 'run', budget: 2151 }, { lot: 'L1', module: 'hooks', budget: 2150 }, { lot: 'L2', module: 'run', budget: 2160 },
+      { lot: 'L3', module: 'run', budget: 2160 }, { lot: 'L9', module: 'run', budget: 2150 }];
+    expect(haussesSansNote(hs, plan)).toHaveLength(5);
+  });
 });

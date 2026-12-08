@@ -5486,11 +5486,14 @@ lots:
     finished: 2026-12-08
   - id: L947
     title: "D-47 — cadence run enchaîne la boucle seul : après la porte verte, revue de code (agent code-reviewer) et revue UX si le lot est visible (agent ux-reviewer), puis correction des écarts DANS LA MÊME SESSION (pas de session neuve, cause C2), au plus 2 passes, puis verdicts raf review/ux posés et, si deliver est déclaré, livraison et QA ; s'arrête seulement sur une question à l'humain ou un rouge persistant. Garde-fous V1 : aucune porte en plus (C3), revue en sous-agent de la même session, temps de la boucle compté. Mesure : gestes du lead entre le lancement et la livraison = 0 sur 5 lots, part de verdicts conformes au premier coup et défauts trouvés en QA inchangés ou meilleurs, coût par lot ≤ boucle manuelle actuelle"
-    status: todo
+    status: done
     estimate: 2
     created: 2026-11-29
     notes:
       - { date: 2026-12-08, text: "08-12 : prototype hors session dans le dossier parent (revue auto + intégration + correction en tête) — voir le lot du moteur créé le même jour ; ses mesures diront si la boucle dans la session (L947) apporte en plus." }
+    review: { date: 2026-12-08, verdict: "conforme : revue auto f810e747 (.cadence/revues/cadence-L947.md), reporté sur main ba0c3658", commit: ba0c3658dcc68c793a41a3d936f35e56e3997dcc }
+    started: 2026-12-08
+    finished: 2026-12-08
   - id: L948
     title: "raf drop écrit le plan de main pendant qu'un cadence run tient la branche, alors que raf add et raf demande sont mis en attente (plan-en-attente.yaml) — vécu le 29-11 à 11 h 33, 34 drops du tri D-48 écrits et commités sur main pendant le run 20261129102446-2302268 de L943 ; mesure : toute écriture de raf (drop, todo, note, status, review, ux) suit la même règle d'attente, un test par commande"
     status: done

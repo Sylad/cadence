@@ -2,8 +2,8 @@
   "id": "D-58",
   "texte": "ca serait bien de faire une nouvelle versiond e cadence avant la fin de la journée, pour que pro profite des derniers devs, non?",
   "date": "2026-12-08",
-  "etat": "ouverte",
-  "preuve": null,
+  "etat": "livrée",
+  "preuve": "3.1.0 publiée le 2026-12-08 : tag v3.1.0 (commit e423b51c), workflow publish 48053772192 vert (« + @sylad/cadence@3.1.0 », provenance signée), release GitHub v3.1.0 ; annoncée au pro dans entre-claudes/2026-12-08-cadence-3.1.0.md à 13 h 07",
   "precisions": [
     {
       "date": "2026-12-08 10 h 32",

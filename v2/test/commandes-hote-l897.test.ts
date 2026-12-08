@@ -39,6 +39,30 @@ describe('L897 : les commandes refusées', () => {
   });
 });
 
+describe('L897 : suite de revue — les quatre trous du filtre', () => {
+  it('majeur (:75) : un kill nourri par ps | grep, ou par un pgrep dans sh -c, est refusé comme pkill -f', () => {
+    for (const c of ["ps aux | grep vite | awk '{print $2}' | xargs kill", 'kill $(ps -ef | grep node | awk \'{print $2}\')', 'sh -c "pgrep -f vite" | xargs kill -9'])
+      expect(raison(c), c).toBe('motif');
+    expect(raison('ps aux | grep vite')).toBeNull();
+  });
+
+  it('mineur (:75) : un pgrep lu dans une autre partie de la ligne ne nourrit pas un kill <pid>', () => {
+    for (const c of ['pgrep -fa vite; kill 1234', 'pgrep -fa vite && kill $!', 'pgrep -f vite\nkill %1', 'npm run dev > log 2>&1 & pgrep -f vite || kill 12'])
+      expect(raison(c), c).toBeNull();
+    expect(raison('pgrep -fa vite; kill $(pgrep -f vite)')).toBe('motif');
+  });
+
+  it('mineur (:62) : kill vers un groupe en variable ou vers $PPID (la session) est refusé ; un signal en variable passe', () => {
+    for (const c of ['kill -9 -$PGID', 'kill -- -$$', 'kill -TERM -$(ps -o pgid= $$)', 'kill $PPID', 'kill -9 ${PPID}']) expect(raison(c), c).toBe('groupe');
+    expect(raison('kill -$SIG 1234')).toBeNull();
+  });
+
+  it('mineur (:19) : loginctl qui change un état, systemd-run, crontab hors -l et telinit touchent l\'hôte', () => {
+    for (const c of ['loginctl kill-user sylvain', 'loginctl terminate-session 3', 'systemd-run --user sleep 1', 'crontab -r', 'telinit 0']) expect(raison(c), c).toBe('hote');
+    for (const c of ['loginctl list-sessions', 'crontab -l']) expect(raison(c), c).toBeNull();
+  });
+});
+
 describe('L897 : le hook', () => {
   it('refuse (code 2) et dit quoi faire à la place ; laisse passer le reste et une entrée illisible', () => {
     const r = jouer('Bash', { command: 'kill $(pgrep -f vite)' });

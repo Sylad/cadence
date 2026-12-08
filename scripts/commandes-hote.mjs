@@ -4,10 +4,11 @@
 // la ligne de commande de l'enveloppe de la session (claude -p <brief>, qui porte tout le texte du brief) l'a tuée ; run en echec, travail non commité
 // gardé. L898 (absorbé) : `systemd-analyze --user verify` a recréé /run/user/1000/systemd/private et cassé le bus du gestionnaire utilisateur de l'hôte.
 // Refusé, dans chaque commande simple d'une ligne Bash (après env, nohup, timeout, xargs… ; `bash -c "<texte>"` est lu aussi) :
-//   - par motif : pkill, killall, killall5, et kill nourri par pgrep ou pidof (`kill $(pgrep -f x)`, `pgrep x | xargs kill`) ;
-//   - par groupe : kill vers 0, -1 ou un groupe -<pgid> (le groupe de la session, ou tous les processus de l'utilisateur) ;
-//   - sur l'hôte : sudo, doas, su, pkexec, run0, systemctl qui change un état (start, enable, daemon-reload…), systemd-analyze --user ou verify,
-//     shutdown, reboot, poweroff, halt.
+//   - par motif : pkill, killall, killall5, et kill nourri par pgrep, pidof ou ps dans la même partie de la ligne (`kill $(pgrep -f x)`,
+//     `pgrep x | xargs kill`, `ps aux | grep x | awk '{print $2}' | xargs kill`) ;
+//   - par groupe : kill vers 0, -1, un groupe -<pgid> ou -$PGID (le groupe de la session, ou tous les processus de l'utilisateur), ou $PPID (la session) ;
+//   - sur l'hôte : sudo, doas, su, pkexec, run0, systemctl ou loginctl qui change un état (start, enable, daemon-reload, kill-user…), systemd-run,
+//     systemd-analyze --user ou verify, crontab hors -l, shutdown, reboot, poweroff, halt, telinit.
 // kill <pid>, kill $!, kill %1, kill $(lsof -ti :<port>), kill $(cat x.pid) passent : ils visent un processus connu. Une variable, un script écrit dans un
 // fichier puis lancé ne sont pas lus : garde contre l'accident, pas une frontière. Une entrée illisible passe.
 import { readFileSync } from 'node:fs';
@@ -16,7 +17,11 @@ import { fileURLToPath } from 'node:url';
 import { commandesSimples } from './appels-reels-bash.mjs';
 
 const PAR_MOTIF = new Set(['pkill', 'killall', 'killall5']);
-const HOTE = new Set(['sudo', 'doas', 'su', 'pkexec', 'run0', 'shutdown', 'reboot', 'poweroff', 'halt']);
+const HOTE = new Set(['sudo', 'doas', 'su', 'pkexec', 'run0', 'shutdown', 'reboot', 'poweroff', 'halt', 'telinit', 'systemd-run']);
+/** Ce qui nourrit un kill par motif : la liste de processus lue par nom ou ligne de commande (`ps aux | grep x | awk … | xargs kill`, comme pgrep -f). */
+const NOURRICES = new Set(['pgrep', 'pidof', 'ps']);
+const LOGINCTL_LECTURE = new Set(['list-sessions', 'session-status', 'show-session', 'list-users', 'user-status', 'show-user', 'list-seats', 'seat-status',
+  'show-seat', 'help']);
 const SYSTEMCTL_LECTURE = new Set(['status', 'show', 'cat', 'help', 'is-active', 'is-enabled', 'is-failed', 'is-system-running', 'list-units', 'list-unit-files',
   'list-sockets', 'list-timers', 'list-jobs', 'list-dependencies', 'list-machines', 'list-automounts', 'list-paths', 'show-environment', 'get-default']);
 /** Préfixes qui lancent la commande qui les suit, et le nombre de valeurs que prend chacune de leurs options (les autres n'en prennent aucune). */
@@ -49,44 +54,98 @@ function ciblesKill(args) {
   let i = 0;
   if (args[i] === '-s' || args[i] === '-n' || args[i] === '--signal') i += 2;
   else if (args[i] === '-l' || args[i] === '-L') return [];
-  else if (/^-(\d+|[A-Z][A-Z0-9+-]*)$/.test(args[i] ?? '')) i++;
+  else if (/^-(\d+|[A-Z][A-Z0-9+-]*)$/.test(args[i] ?? '') || (/^-\$/.test(args[i] ?? '') && args.length > 1)) i++; // `kill -$SIG <pid>` : un signal
   if (args[i] === '--') i++;
   return args.slice(i);
+}
+
+/** Les commandes qui changent l'hôte sauf sous un verbe de lecture : le verbe est leur premier argument hors option. */
+const PAR_VERBE = { systemctl: SYSTEMCTL_LECTURE, loginctl: LOGINCTL_LECTURE };
+
+/** Un kill refusé : vers 0, -1, -<pgid>, -$PGID, -$(…) ou $PPID (le parent du shell de l'outil Bash, la session elle-même), ou nourri par motif. */
+function refusKill(args, nourri) {
+  if (ciblesKill(args).some((c) => c === '0' || /^-(\d+|\$)/.test(c) || /^\$\{?PPID\}?$/.test(c))) return 'groupe';
+  return nourri ? 'motif' : null;
 }
 
 /** Pourquoi une commande simple est refusée, ou null. */
 function refusSimple(m, nourri) {
   const nom = nomDe(m), args = m.slice(1);
   if (PAR_MOTIF.has(nom)) return 'motif';
-  if (nom === 'kill') {
-    if (ciblesKill(args).some((c) => c === '0' || /^-\d+$/.test(c))) return 'groupe';
-    if (nourri) return 'motif';
-  }
+  if (nom === 'kill') return refusKill(args, nourri);
   if (HOTE.has(nom)) return 'hote';
-  if (nom === 'systemctl') { const verbe = args.find((a) => !a.startsWith('-')); return verbe && !SYSTEMCTL_LECTURE.has(verbe) ? 'hote' : null; }
+  if (PAR_VERBE[nom]) { const verbe = args.find((a) => !a.startsWith('-')); return verbe && !PAR_VERBE[nom].has(verbe) ? 'hote' : null; }
   if (nom === 'systemd-analyze' && (args.includes('--user') || args.includes('verify'))) return 'hote';
-  return null;
+  return nom === 'crontab' && !args.includes('-l') ? 'hote' : null;
+}
+
+/** La longueur du séparateur de commandes en `i` (`;`, saut de ligne, `&&`, `||`, `&` hors redirection), 0 sinon. */
+function separateur(texte, i) {
+  const c = texte[i], suivant = texte[i + 1];
+  if (c === ';' || c === '\n') return 1;
+  if (c === '|') return suivant === '|' ? 2 : 0;
+  if (c !== '&' || '<>'.includes(texte[i - 1] ?? '') || suivant === '>') return 0;
+  return suivant === '&' ? 2 : 1;
+}
+
+/** L'indice après le texte cité ou échappé qui commence en `i`, ou `i` quand il n'y en a pas. */
+function apresCite(texte, i) {
+  const c = texte[i];
+  if (c === '\\') return i + 2;
+  if (c !== "'" && c !== '"' && c !== '`') return i;
+  let j = i + 1;
+  while (j < texte.length && texte[j] !== c) j += texte[j] === '\\' && c !== "'" ? 2 : 1;
+  return j + 1;
+}
+
+/**
+ * Les parties d'une ligne Bash séparées par `;`, `&&`, `||`, `&` ou un saut de ligne hors guillemets et parenthèses : un kill n'est nourri que par
+ * une liste de processus de sa partie (`pgrep x | xargs kill`, `kill $(pgrep x)`), pas par un `pgrep` lu avant (`pgrep -fa vite; kill 1234`).
+ * Une ligne à heredoc reste entière.
+ */
+function parties(texte) {
+  if (/<<(?!<)/.test(texte)) return [texte];
+  const out = [];
+  let debut = 0, prof = 0, i = 0;
+  while (i < texte.length) {
+    const j = apresCite(texte, i);
+    if (j !== i) { i = j; continue; }
+    prof = Math.max(0, prof + ({ '(': 1, ')': -1 }[texte[i]] ?? 0));
+    const sep = prof === 0 ? separateur(texte, i) : 0;
+    if (sep) { out.push(texte.slice(debut, i)); debut = i + sep; }
+    i += sep || 1;
+  }
+  out.push(texte.slice(debut));
+  return out.filter((p) => p.trim());
+}
+
+/** Les commandes lancées par une ligne, celles de ses `bash -c "<texte>"` comprises (trois niveaux). */
+function lanceesDe(texte, profondeur = 0) {
+  const m = commandesSimples(String(texte)).map(lancee);
+  return m.flatMap((c) => {
+    const shell = ['bash', 'sh', 'dash', 'zsh'].includes(nomDe(c)) ? c.indexOf('-c') : -1;
+    return shell > 0 && profondeur < 3 ? [c, ...lanceesDe(c[shell + 1] ?? '', profondeur + 1)] : [c];
+  });
 }
 
 /** La première commande refusée d'une ligne Bash : { commande, raison: 'motif' | 'groupe' | 'hote' }, ou null. */
-export function commandeRefusee(texte, profondeur = 0) {
-  let cs = [];
-  try { cs = commandesSimples(String(texte)); } catch { return null; }
-  const lancees = cs.map(lancee), nourri = lancees.some((m) => ['pgrep', 'pidof'].includes(nomDe(m)));
-  for (const m of lancees) {
-    const raison = refusSimple(m, nourri);
-    if (raison) return { commande: m.join(' '), raison };
-    const shell = ['bash', 'sh', 'dash', 'zsh'].includes(nomDe(m)) ? m.indexOf('-c') : -1;
-    const dedans = shell > 0 && profondeur < 3 ? commandeRefusee(m[shell + 1] ?? '', profondeur + 1) : null;
-    if (dedans) return dedans;
-  }
+export function commandeRefusee(texte) {
+  try {
+    for (const partie of parties(String(texte))) {
+      const lancees = lanceesDe(partie), nourri = lancees.some((m) => NOURRICES.has(nomDe(m)));
+      for (const m of lancees) {
+        const raison = refusSimple(m, nourri);
+        if (raison) return { commande: m.join(' '), raison };
+      }
+    }
+  } catch { return null; }
   return null;
 }
 
 const POURQUOI = {
-  motif: 'un processus choisi par son nom ou un motif (pkill, killall, pgrep|pidof → kill) peut être la session elle-même : la ligne de commande de son '
+  motif: 'un processus choisi par son nom ou un motif (pkill, killall, pgrep|pidof|ps → kill) peut être la session elle-même : la ligne de commande de son '
     + 'enveloppe porte tout le brief, et cadence run comme claude tournent sous node — le 26-11, un pkill -f a tué sa propre session (code 137, run en echec)',
-  groupe: 'kill vers 0, -1 ou un groupe -<pgid> touche le groupe de la session, ou tous les processus de l\'utilisateur, et tue la session',
+  groupe: 'kill vers 0, -1, un groupe -<pgid> ou $PPID touche le groupe de la session, son parent, ou tous les processus de l\'utilisateur, et tue la session',
   hote: 'cette commande change l\'état de la machine hôte hors du worktree (le 26-11, systemd-analyze --user verify a cassé le bus systemd de '
     + 'l\'utilisateur : services de l\'hôte non pilotables) ; la session n\'y touche pas',
 };

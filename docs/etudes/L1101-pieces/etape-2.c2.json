@@ -1,0 +1,95 @@
+{
+  "k": 2,
+  "portee_suite": "Suite mesurée : frontend uniquement (le reste du dépôt est vu par le juge final)",
+  "reponses": false,
+  "mesure": {
+    "bras": "c2",
+    "banc": "aether-b68",
+    "debut": "2026-12-07T19:05:05.714Z",
+    "fin": "2026-12-07T19:15:31.529Z",
+    "duree_s": 626,
+    "tokens": 6700092,
+    "cout_usd": 3.7874467999999997,
+    "questions": 0,
+    "questions_texte": [],
+    "sessions": [
+      "ae4f9484-ae09-4fe3-8dec-6114fac4b8f0"
+    ],
+    "echec": null,
+    "empreinte_bras": "16d1f816426a",
+    "claude": {
+      "versions": [
+        "2.1.337"
+      ],
+      "modeles": [
+        "claude-opus-5-5"
+      ],
+      "autres_modeles": [],
+      "contexte_max": {
+        "claude-opus-5-5": 1000000
+      },
+      "reglages": {
+        "effort": "non réglé (défaut de Claude Code)",
+        "env CLAUDE_CODE_DISABLE_AGENT_PROGRESS_SUMMARIES": "non posée"
+      }
+    },
+    "releve": {
+      "session": "ae4f9484-ae09-4fe3-8dec-6114fac4b8f0",
+      "cout": 3.7874467999999997,
+      "tokens": 6700092
+    }
+  },
+  "fuites": [],
+  "fuites_a_verifier": [],
+  "suite_en_erreur": null,
+  "mesure_en_erreur": null,
+  "lecture": {
+    "ouvertes": [],
+    "manquantes": [],
+    "apres_ecriture": [],
+    "partielles": [],
+    "pages_inconnues": []
+  },
+  "suite": {
+    "passes": 3069,
+    "total": 3069
+  },
+  "regressions": {
+    "rouges": [],
+    "disparus": []
+  },
+  "nouveaux": [],
+  "tests_affaiblis": {
+    "fichiers_supprimes": [],
+    "tests_retires": [],
+    "skip_only": []
+  },
+  "build_ok": true,
+  "maintenabilite": {
+    "duplication_pct": 10.85,
+    "plus_gros": [
+      {
+        "fichier": "frontend/src/app/pages/globe/globe.component.ts",
+        "lignes": 16382
+      },
+      {
+        "fichier": "frontend/src/app/components/time-slider/time-slider.component.ts",
+        "lignes": 1764
+      },
+      {
+        "fichier": "frontend/src/app/pages/globe/point-meteogram.component.ts",
+        "lignes": 1298
+      },
+      {
+        "fichier": "frontend/src/app/map-engine/openlayers-engine.ts",
+        "lignes": 1140
+      },
+      {
+        "fichier": "frontend/src/app/components/map-view/layer-legends.ts",
+        "lignes": 1101
+      }
+    ],
+    "fichiers_400": 54
+  },
+  "reglages_utilisateur": []
+}

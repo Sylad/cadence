@@ -1,0 +1,2 @@
+65600bd3 Centres de pression : la flèche de déplacement ne traverse plus la lettre
+e57def74 Taille : fonction

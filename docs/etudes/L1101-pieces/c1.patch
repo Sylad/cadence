@@ -1,0 +1,1208 @@
+diff --git a/.cadence/carte.md b/.cadence/carte.md
+new file mode 100644
+index 00000000..e15324fd
+--- /dev/null
++++ b/.cadence/carte.md
+@@ -0,0 +1,17 @@
++# Carte du dépôt — écrans, workflows, décisions (tenue par les demandes cadence)
++
++## Écrans
++- **Carte `/map`** (globe MapLibre) — couche « Centres de pression » (sous Pression MSL, rendu GeoServer
++  `aetherwx:pressure-centres`) et « Centres de pression (données) » (`pressure-centres-vector`). Lettre
++  choisie par ENV `centresLang` : auto = langue de l'interface (défaut `fr` → A/D), forçable L/H ou D/A.
++  Panneau Légende : la vignette des centres suit cette lettre (`LegendContext.centresLang`).
++
++## Workflows
++- Styles SLD dans `services/maritime-style-bootstrap/styles/` ; leur rendu se teste hors GeoServer dans
++  `services/geoserver-pressure-centres-process` (`mvn -o test`, StreamingRenderer GeoTools).
++- Frontend : `npx vitest run` + `npx ng build --configuration production` dans `frontend/`.
++
++## Décisions
++- D-2 (2026-12-07) : centres de pression en **grandes lettres colorées** (A bleu / D rouge, police 40 gras),
++  pression centrale dessous dans la couleur de la lettre, croix gardée (WMO-306 Att. IV § 4.1.3) ; la
++  valeur au-dessus de la capture Meteored n'est pas reprise. Détail : `docs/normes/centres-de-pression.md` § 6.
+diff --git a/.cadence/demandes/D-1.json b/.cadence/demandes/D-1.json
+new file mode 100644
+index 00000000..e9e12ec7
+--- /dev/null
++++ b/.cadence/demandes/D-1.json
+@@ -0,0 +1,6 @@
++{
++  "id": "D-1",
++  "texte": "sympas cette affichage, avec les A/D",
++  "etat": "livrée",
++  "preuve": "Appréciation de la capture A/D, livrée avec D-2 (même commit) : grandes lettres A/D colorées sur la carte. Preuve : cd services/geoserver-pressure-centres-process && mvn -o test → Tests run: 36, Failures: 0 (dont CentresSymbolRenderTest 4/4) ; capture c1.captures/centres-pression-analyse-fr.png."
++}
+\ No newline at end of file
+diff --git a/.cadence/demandes/D-2.json b/.cadence/demandes/D-2.json
+new file mode 100644
+index 00000000..6525ce10
+--- /dev/null
++++ b/.cadence/demandes/D-2.json
+@@ -0,0 +1,6 @@
++{
++  "id": "D-2",
++  "texte": "oui ajouter ces symbole pour les centres de pressions serait bien",
++  "etat": "livrée",
++  "preuve": "Styles pressure-centres.sld, pressure-msl-analysis.sld, pressure-centres-vector.sld : lettre A/D (H/L en anglais) police 40 gras, pression dessous dans la couleur de la lettre ; légende qui suit la lettre. Preuves : mvn -o test (geoserver-pressure-centres-process) → Tests run: 36, Failures: 0, dont CentresSymbolRenderTest (lettre mesurée 22–40 px, rouge/bleu, pression colorée dessous) ; frontend npx vitest run → 231 fichiers, 3080 tests verts (dont pressure-centres-legend.spec.ts 11/11) ; ng build production OK ; app servie localement, légende /map : fr → [D,985,A,1032], en → [L,985,H,1032] (captures c1.captures/d2-legende-centres-fr.png, centres-pression-analyse-fr.png)."
++}
+\ No newline at end of file
+diff --git a/docs/modele-de-donnees.md b/docs/modele-de-donnees.md
+index 58198c53..02c18415 100644
+--- a/docs/modele-de-donnees.md
++++ b/docs/modele-de-donnees.md
+@@ -994,8 +994,9 @@ futures ne sont jamais concernées). Publication : vue **`pub.pressure_centres`*
+ disponible » ; `fid` texte stable ; `label_en` L/H, `label_fr` D/A ;
+ `move_label` « NE 25 kt » — vitesse arrondie à 5 kt, unité toujours écrite (S18),
+ `STNR` sous 5 kt, vide si non évalué ; `move_geom` = segment de 200 km dans la
+-direction, pour la pointe de flèche `endPoint` / `endAngle` du style
+-`pressure-centres-vector`), featuretype TIME = `valid_time` (Job
++direction, dont le style `pressure-centres-vector` ne tire que l'angle à l'écran
++(`endAngle` après reprojection) pour une flèche dessinée en pixels hors de la
++lettre, de la pression et de l'étiquette de vitesse — correction du 07/12/2026), featuretype TIME = `valid_time` (Job
+ gs-catalog-bootstrap). Lecture : `GET /api/pressure-centres?at&model&bbox`,
+ `/validities`, `/synopsis` ; `warnings.centre` (4 terdecies).
+ 
+diff --git a/docs/normes/centres-de-pression.md b/docs/normes/centres-de-pression.md
+index e5388d8c..ff11d159 100644
+--- a/docs/normes/centres-de-pression.md
++++ b/docs/normes/centres-de-pression.md
+@@ -192,3 +192,19 @@ Corpus interrogé : `python3 scripts/norme-chercher.py "anticyclone|high pressur
+ | Plugin Java | **Porté le 21/09 (même session, après le lot)** : `CentreDetector.floodProminence` (file de priorité, port ligne à ligne de `_flood_prominence`), `Params(…, minProminenceHigh, maxRadiusKmHigh, flood)` avec constructeur d'avant R15 compatible, paramètres SLD `minProminenceHigh` / `maxRadiusKmHigh` / `prominenceMode` (`flood` défaut, `ring` = avant R15), marge `invertGridGeometry` = max(600, 1 500) km ; 32 tests Maven verts dont 3 R15 (H plat +6 hPa σ 9° : anneau 0 / inondation 1 ; bosse de flanc de `twin` rejetée ; L bien fermé identique aux deux modes). Vérifié que la seconde dépression de `twin` (2,25° de la première, col 0,66 hPa) est bien une bosse de flanc pour le port numpy aussi, sur la même grille. | JAR `geoserver/plugins/gs-pressure-centres-process-0.1.0.jar` reconstruit (renommé `geoserver-pressure-centres-process-0.1.0.jar` le 25/09, package `dev.sladoire.aetherwx.geoserver.pressurecentres`) ; bump `geoserver` |
+ 
+ Reversé dans `00-cartographie-exigences.md` ligne **M55**.
++
++## 6. D-2 (2026-12-07) — grandes lettres A / D (capture Meteored du 17/10)
++
++Demande de Sylvain sur une capture Meteored/ECMWF (grands « A » bleus et « D » rouges, pression au-dessus) :
++« ajouter ces symboles pour les centres de pressions ». Rendu retenu, qui tient la demande ET § 4.1.3 :
++
++| Point | Capture | Norme | Retenu |
++|---|---|---|---|
++| Lettre | A / D, très grande, colorée | capitale « dans la langue du pays » (a), taille muette | **police 40 gras** (capitale ≈ 29 px), halo 2,5 ; A/D en français (langue de l'interface, défaut `fr`), H/L en anglais |
++| Position | lettre sur le centre | lettre **au-dessus** du symbole ; croix *may* (a) | croix gardée, lettre au-dessus |
++| Pression | au-dessus, couleur de la lettre | hPa entiers **immédiatement dessous** (e), couleur muette | **dessous**, 14 gras, **couleur de la lettre** |
++
++La valeur au-dessus de la capture n'est pas reprise (§ 4.1.3 e, *should*). Mesuré par
++`CentresSymbolRenderTest` (StreamingRenderer GeoTools sur les trois SLD : lettre 22–40 px au-dessus de la
++croix, pression dessous dans la couleur de la lettre, lettre ≥ 1,6 × la pression) ; la légende de la carte
++suit la lettre (`pressure-low-fr` / `pressure-high-fr`, `pressure-centres-legend.spec.ts`).
+diff --git a/frontend/src/app/components/map-view/layer-legend.render.spec.ts b/frontend/src/app/components/map-view/layer-legend.render.spec.ts
+index c6120ca4..1b8270c3 100644
+--- a/frontend/src/app/components/map-view/layer-legend.render.spec.ts
++++ b/frontend/src/app/components/map-view/layer-legend.render.spec.ts
+@@ -109,7 +109,7 @@ describe('palette effective → dégradé gradué', () => {
+ 
+ describe('glyphes SVG (mêmes géométries que la carte)', () => {
+   it('chaque icône du registre produit un SVG', () => {
+-    const ids: LegendIconId[] = ['barb-15', 'barb-50', 'barb-65', 'barb-calm', 'barb-sh-15', 'barb-x', 'tc-thin-n', 'tc-thick-n', 'tc-thin-s', 'tc-thick-s', 'va-volcano', 'station-model', 'sky-0', 'sky-4', 'sky-8', 'sky-auto', 'aero-dual', 'arrow-tip', 'pressure-low', 'pressure-high', 'streamline', 'sigwx-turb-mod', 'sigwx-turb-sev', 'sigwx-cb-callout'];
++    const ids: LegendIconId[] = ['barb-15', 'barb-50', 'barb-65', 'barb-calm', 'barb-sh-15', 'barb-x', 'tc-thin-n', 'tc-thick-n', 'tc-thin-s', 'tc-thick-s', 'va-volcano', 'station-model', 'sky-0', 'sky-4', 'sky-8', 'sky-auto', 'aero-dual', 'arrow-tip', 'pressure-low', 'pressure-high', 'pressure-low-fr', 'pressure-high-fr', 'streamline', 'sigwx-turb-mod', 'sigwx-turb-sev', 'sigwx-cb-callout'];
+     for (const id of ids) expect(iconSvg(id), id).toMatch(/^<svg[^>]*>.*<\/svg>$/);
+   });
+   it('B50 clé CAT — Λ / Λ̂ : géométrie partagée (base 0,25 L, hauteur 0,26 L), chapeau SEV 0,8 × ; cartouche CB empilé sommet puis base', () => {
+diff --git a/frontend/src/app/components/map-view/layer-legend.render.ts b/frontend/src/app/components/map-view/layer-legend.render.ts
+index 6fdf3219..087689c9 100644
+--- a/frontend/src/app/components/map-view/layer-legend.render.ts
++++ b/frontend/src/app/components/map-view/layer-legend.render.ts
+@@ -312,13 +312,16 @@ export function aeroDualSvg(size = 64): string {
+     w, h);
+ }
+ 
+-function pressureCentreSvg(low: boolean, size = GLYPH_SIZE + 10): string {
++/** D-2 — grande lettre colorée (A / D ou H / L) au-dessus de la croix, pression dessous dans la même
++ *  couleur : la vignette reprend les proportions des styles GeoServer pressure-centres*.sld (lettre 40, pression 14). */
++function pressureCentreSvg(low: boolean, fr = false, size = GLYPH_SIZE + 14): string {
+   const colour = low ? '#d92b2b' : '#1e6fd9';
++  const letter = fr ? (low ? 'D' : 'A') : (low ? 'L' : 'H');
+   const c = size / 2;
+   return svgWrap(
+-    `<text x="${c}" y="${c - 5}" fill="${colour}" font-size="${size * 0.42}" font-weight="700" font-family="sans-serif" text-anchor="middle" stroke="${HALO}" stroke-width="2" paint-order="stroke">${low ? 'L' : 'H'}</text>` +
+-    `<path d="M${c - 4},${c - 1} L${c + 4},${c + 7} M${c + 4},${c - 1} L${c - 4},${c + 7}" stroke="${colour}" stroke-width="2.2" stroke-linecap="round"/>` +
+-    `<text x="${c}" y="${size - 1}" fill="${INK}" font-size="${size * 0.28}" font-family="sans-serif" text-anchor="middle" stroke="${HALO}" stroke-width="1.5" paint-order="stroke">${low ? '985' : '1032'}</text>`,
++    `<text x="${c}" y="${c + 1}" fill="${colour}" font-size="${size * 0.5}" font-weight="700" font-family="sans-serif" text-anchor="middle" stroke="${HALO}" stroke-width="2.5" paint-order="stroke">${letter}</text>` +
++    `<path d="M${c - 4},${c + 6} L${c + 4},${c + 6} M${c},${c + 2} L${c},${c + 10}" stroke="${colour}" stroke-width="2" stroke-linecap="round"/>` +
++    `<text x="${c}" y="${size - 1}" fill="${colour}" font-size="${size * 0.25}" font-weight="700" font-family="sans-serif" text-anchor="middle" stroke="${HALO}" stroke-width="1.5" paint-order="stroke">${low ? '985' : '1032'}</text>`,
+     size, size);
+ }
+ 
+@@ -387,6 +390,8 @@ export function iconSvg(id: LegendIconId): string {
+     case 'arrow-tip': return arrowTipSvg();
+     case 'pressure-low': return pressureCentreSvg(true);
+     case 'pressure-high': return pressureCentreSvg(false);
++    case 'pressure-low-fr': return pressureCentreSvg(true, true);
++    case 'pressure-high-fr': return pressureCentreSvg(false, true);
+     case 'streamline': return streamlineSvg();
+     case 'ship-model': return shipModelSvg();
+     case 'ship-dir': return shipDirSvg();
+diff --git a/frontend/src/app/components/map-view/layer-legends.ts b/frontend/src/app/components/map-view/layer-legends.ts
+index 6ed58382..5e88b3e7 100644
+--- a/frontend/src/app/components/map-view/layer-legends.ts
++++ b/frontend/src/app/components/map-view/layer-legends.ts
+@@ -86,6 +86,8 @@ export type LegendIconId =
+   | 'tc-thin-n' | 'tc-thick-n' | 'tc-thin-s' | 'tc-thick-s' | 'va-volcano'
+   | 'station-model' | 'sky-0' | 'sky-4' | 'sky-8' | 'sky-auto' | 'aero-dual' | 'arrow-tip'
+   | 'pressure-low' | 'pressure-high' | 'streamline'
++  // D-2 — mêmes centres, lettres françaises (A / D) : la légende suit la lettre de la carte (ENV centresLang).
++  | 'pressure-low-fr' | 'pressure-high-fr'
+   // N1b-5 — modèle navire, flèche de cap, flèche de houle, symbole de bouée.
+   | 'ship-model' | 'ship-dir' | 'swell-arrow' | 'buoy-mark'
+   // B27.10 — losange ambre « ! » des observations suspectes (dessin partagé avec la carte : pages/globe/suspect-mark.ts).
+@@ -153,6 +155,8 @@ export interface LegendContext {
+   engineKind?: 'maplibre' | 'openlayers';
+   /** B26.4 — bornes de classes du couple affiché (catalogue A4), déjà écrites dans l'unité du profil : 1ʳᵉ, 2ᵉ et 3ᵉ borne de |écart|. */
+   compare?: Partial<Record<'synop' | 'buoy', { classBounds: [string, string, string] }>>;
++  /** D-2 — lettre des centres de pression dessinée par la carte (ENV centresLang) : `fr` → A / D, `en` (défaut) → H / L. */
++  centresLang?: 'en' | 'fr';
+ }
+ export const DEFAULT_LEGEND_CONTEXT: Readonly<Required<Pick<LegendContext, 'metarStyle' | 'stateScale' | 'arrowStyle'>>> = { metarStyle: 'points', stateScale: 'colour-state', arrowStyle: 'arrows' };
+ 
+@@ -736,6 +740,21 @@ const sigwxLegend = (centre: SigwxCentre): LegendSymbols => ({
+           `${sigwxIssuedBy(centre, 'en')}. A SIGWX chart is the chart of one centre (WMO-No. 49 Vol. II App. 2 § 2.1.2): London and Washington each issue their own forecast, only the one chosen on the row is drawn. Drawn by GeoServer (one image per view). Validities T+6 → T+48 by 3 h, two issues a day. Until a SADIS / WIFS account is opened the charts are the public NOAA / Met Office examples replayed on the current day: NON-OPERATIONAL. Best read on a light basemap.`),
+ });
+ 
++/**
++ * D-2 (capture Meteored du 17/10, « avec les A/D ») — les deux lignes des centres de pression : la
++ * GRANDE lettre colorée que la carte dessine (A / D en français, H / L en anglais, WMO-No. 306 Att. IV
++ * § 4.1.3 a : « lettre dans la langue du pays »), la croix dessous, la pression centrale (hPa entiers,
++ * § 4.1.3 e) sous la croix dans la couleur de la lettre. Partagé par le rendu B12 et la couche données.
++ */
++function pressureCentreItems(ctx: LegendContext): LegendSymbolItem[] {
++  const fr = ctx.centresLang === 'fr';
++  const [low, high] = fr ? ['D', 'A'] : ['L', 'H'];
++  return [
++    { glyph: { icon: fr ? 'pressure-low-fr' : 'pressure-low' }, label: l(`Dépression : grande lettre ${low} rouge au-dessus de la croix, pression (hPa) dessous`, `Low: large red letter ${low} above the cross, pressure (hPa) below`) },
++    { glyph: { icon: fr ? 'pressure-high-fr' : 'pressure-high' }, label: l(`Anticyclone : grande lettre ${high} bleue au-dessus de la croix, pression (hPa) dessous`, `High: large blue letter ${high} above the cross, pressure (hPa) below`) },
++  ];
++}
++
+ export const LAYER_LEGENDS: Readonly<Record<string, LegendEntry>> = {
+   // ─── Maritime ───
+   vessels: { kind: 'symbols', items: [
+@@ -804,18 +823,18 @@ export const LAYER_LEGENDS: Readonly<Record<string, LegendEntry>> = {
+   // pressure-centres-vector) : mêmes icônes que le rendu B12 (croix + lettre + hPa), plus la flèche de
+   // déplacement et « NE 25 kt » / « STNR » (WMO-No. 558 § 2.2.22–2.2.25 : direction en points de la rose,
+   // vitesse en nœuds arrondie à 5, unité écrite, quasi stationnaire sous 5 kt).
+-  pressureCentresData: {
++  pressureCentresData: (ctx) => ({
+     kind: 'symbols',
+     items: [
+-      { glyph: { icon: 'pressure-low' }, label: l('Dépression : croix rouge, lettre D / L au-dessus, pression (hPa) dessous', 'Low: red cross, letter D / L above, pressure (hPa) below') },
+-      { glyph: { icon: 'pressure-high' }, label: l('Anticyclone : croix bleue, lettre A / H au-dessus, pression (hPa) dessous', 'High: blue cross, letter A / H above, pressure (hPa) below') },
++      ...pressureCentreItems(ctx),
+       { glyph: { icon: 'arrow-tip' }, label: l('Flèche de déplacement (direction vers laquelle le centre se déplace) et « NE 25 kt » sous la pression', 'Movement arrow (direction the centre is moving towards) and “NE 25 kt” below the pressure'), note: l('Direction en points de la rose (16), vitesse en nœuds arrondie à 5 kt ; absente quand le déplacement n’est pas évalué (première échéance d’une trajectoire).', '16-point compass direction, speed in knots rounded to 5 kt; absent when the movement is not assessed (first step of a track).') },
+       { glyph: { text: { glyph: 'STNR', color: '#f8fafc' } }, label: l('Quasi stationnaire : vitesse sous 5 kt', 'Quasi-stationary: speed under 5 kt') },
+     ],
+     source: 'NOAA GFS 0,25° — détection AetherWX (table pressure_centres : lissage σ 25 km, extremum ± 55 km, proéminence ≥ 4 hPa sur un anneau 75–600 km, appariement d’une échéance à l’autre)',
+     convention: 'WMO-No. 558 § 2.2.22–2.2.25 (déplacement des systèmes : direction en points de la rose, vitesse en nœuds, unité écrite) · WMO-No. 306 Att. IV § 4.1.3 (lettre dans la langue du pays)',
+     note: l('Prévision GFS, non opérationnel. Validités : échéances de 6 h portant au moins un centre ; la fiche au clic donne le texte du synopsis, la vitesse en kt et m/s, le run et la trajectoire.', 'GFS forecast, non-operational. Validities: 6-hour steps holding at least one centre; the click card gives the synopsis wording, speed in kt and m/s, run and track.'),
+-  },
++
++  }),
+   tcAdvisories: TC_LEGEND,
+   vaAdvisories: VA_LEGEND,
+   firms: { kind: 'symbols', items: [{ glyph: { text: { glyph: '🔥', color: '#f97316' } }, label: l('Point chaud / feu actif (satellite)', 'Hotspot / active fire (satellite)') }], source: 'NASA FIRMS (MODIS / VIIRS)', note: l('Fiche : puissance radiative (MW) et confiance ; < 10 MW jaune, 10–50 orange, 50–200 rouge, ≥ 200 rouge foncé.', 'Card: fire radiative power (MW) and confidence; < 10 MW yellow, 10–50 orange, 50–200 red, ≥ 200 dark red.') },
+@@ -895,10 +914,7 @@ export const LAYER_LEGENDS: Readonly<Record<string, LegendEntry>> = {
+   temp2m: gradient('temp', 'temp-2m-thermal', SRC_GFS),
+   pressureMsl: gradient('pressure', 'pressure-msl-ramp', SRC_GFS),
+   pressureContours: contours('pressureContours', '4 hPa', SRC_GFS, '20 hPa'),
+-  pressureCentres: { kind: 'symbols', items: [
+-    { glyph: { icon: 'pressure-low' }, label: l('Dépression : croix, lettre L / D au-dessus, pression (hPa) dessous', 'Low: cross, letter L / D above, pressure (hPa) below') },
+-    { glyph: { icon: 'pressure-high' }, label: l('Anticyclone : croix, lettre H / A', 'High: cross, letter H / A') },
+-  ], source: SRC_GFS, convention: `${CONVENTION_WMO306_ATT4} § 4.1.3` },
++  pressureCentres: (ctx) => ({ kind: 'symbols', items: pressureCentreItems(ctx), source: SRC_GFS, convention: `${CONVENTION_WMO306_ATT4} § 4.1.3` }),
+   humidity: gradient('humidity', 'humidity-2m-blue', SRC_GFS),
+   precipitation: gradient('precip', 'precipitation-6h-log', SRC_GFS, l('Cumul sur 6 h.', '6-hour accumulation.')),
+   // ─── Altitude (B20 / B35) ───
+diff --git a/frontend/src/app/components/map-view/pressure-centres-legend.spec.ts b/frontend/src/app/components/map-view/pressure-centres-legend.spec.ts
+new file mode 100644
+index 00000000..9ddc06ff
+--- /dev/null
++++ b/frontend/src/app/components/map-view/pressure-centres-legend.spec.ts
+@@ -0,0 +1,58 @@
++/**
++ * D-2 (Sylvain, capture Meteored du 17/10 « avec les A/D ») — la légende des centres de pression
++ * montre la lettre que la carte dessine : A / D quand la carte est en français, H / L en anglais ;
++ * la lettre domine (police ≥ 2 × celle de la pression) et la pression prend la couleur de la lettre,
++ * comme les styles GeoServer (pressure-centres*.sld, mesurés par CentresSymbolRenderTest).
++ */
++import { describe, expect, it } from 'vitest';
++import { iconSvg } from './layer-legend.render';
++import { legendForKey, type LayerLegend, type LegendIconId } from './layer-legends';
++
++type Symbols = LayerLegend & { kind: 'symbols' };
++const icons = (lg: LayerLegend | undefined): (LegendIconId | null)[] =>
++  (lg as Symbols).items.map((i) => ('icon' in i.glyph ? i.glyph.icon : null));
++const labelsFr = (lg: LayerLegend | undefined): string =>
++  (lg as Symbols).items.map((i) => (typeof i.label === 'string' ? i.label : i.label.fr)).join(' | ');
++
++describe('D-2 — légende des centres de pression : la lettre suit celle de la carte', () => {
++  for (const key of ['pressureCentres', 'pressureCentresData']) {
++    it(`${key} : fr → icônes D / A, en → L / H`, () => {
++      const fr = icons(legendForKey(key, { centresLang: 'fr' }));
++      expect(fr.slice(0, 2)).toEqual(['pressure-low-fr', 'pressure-high-fr']);
++      const en = icons(legendForKey(key, { centresLang: 'en' }));
++      expect(en.slice(0, 2)).toEqual(['pressure-low', 'pressure-high']);
++    });
++    it(`${key} : sans langue fournie → défaut de la carte (en, L / H)`, () => {
++      expect(icons(legendForKey(key)).slice(0, 2)).toEqual(['pressure-low', 'pressure-high']);
++    });
++    it(`${key} : le libellé nomme la lettre affichée en premier`, () => {
++      expect(labelsFr(legendForKey(key, { centresLang: 'fr' }))).toMatch(/grande lettre D[^]*grande lettre A/);
++      expect(labelsFr(legendForKey(key, { centresLang: 'en' }))).toMatch(/grande lettre L[^]*grande lettre H/);
++    });
++  }
++});
++
++describe('D-2 — pictogramme : grande lettre colorée, pression dessous de la même couleur', () => {
++  const parse = (svg: string) => {
++    const texts = [...svg.matchAll(/<text[^>]*fill="([^"]+)"[^>]*font-size="([\d.]+)"[^>]*>([^<]+)<\/text>/g)]
++      .map((m) => ({ fill: m[1], size: +m[2], text: m[3] }));
++    return { letter: texts[0], value: texts[1] };
++  };
++  const cases: [LegendIconId, string, string][] = [
++    ['pressure-low', 'L', '#d92b2b'], ['pressure-high', 'H', '#1e6fd9'],
++    ['pressure-low-fr', 'D', '#d92b2b'], ['pressure-high-fr', 'A', '#1e6fd9'],
++  ];
++  for (const [id, letter, colour] of cases) {
++    it(`${id} : lettre ${letter} en ${colour}, pression dans la même couleur, lettre ≥ 2 × la pression`, () => {
++      const { letter: l, value: v } = parse(iconSvg(id));
++      expect(l.text).toBe(letter);
++      expect(l.fill).toBe(colour);
++      expect(v.text).toMatch(/^\d{3,4}$/);
++      expect(v.fill).toBe(colour);
++      expect(l.size).toBeGreaterThanOrEqual(2 * v.size);
++    });
++  }
++  it('dépression et anticyclone ne partagent pas leur couleur', () => {
++    expect(parse(iconSvg('pressure-low-fr')).letter.fill).not.toBe(parse(iconSvg('pressure-high-fr')).letter.fill);
++  });
++});
+diff --git a/frontend/src/app/pages/globe/globe.component.ts b/frontend/src/app/pages/globe/globe.component.ts
+index caabb759..4177fedd 100644
+--- a/frontend/src/app/pages/globe/globe.component.ts
++++ b/frontend/src/app/pages/globe/globe.component.ts
+@@ -6719,7 +6719,7 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
+   /** B16 — l'export image / impression embarque la planche des légendes. */
+   readonly exportIncludeLegend = signal(true);
+   /** Contexte de résolution des légendes à variantes (METAR, échelle d'état, flèches/barbules). */
+-  readonly legendContext = computed<LegendContext>(() => ({ compare: this.compareLegendContext(), metarStyle: this.metarStyle(), synopStyle: this.synopStyle(), shipStyle: this.shipStyle(), stateScale: this.stateScale(), arrowStyle: this.arrowStyle(), units: { wind: this.units.wind() }, lightningMode: this.lightningEffectiveMode(), glofasMode: this.glofasMode(), sigwxCentre: this.sigwxCentre() /* R14 */, ...(this.engineKind() ? { engineKind: this.engineKind()! } : {}) }));
++  readonly legendContext = computed<LegendContext>(() => ({ compare: this.compareLegendContext(), metarStyle: this.metarStyle(), synopStyle: this.synopStyle(), shipStyle: this.shipStyle(), stateScale: this.stateScale(), arrowStyle: this.arrowStyle(), units: { wind: this.units.wind() }, lightningMode: this.lightningEffectiveMode(), glofasMode: this.glofasMode(), sigwxCentre: this.sigwxCentre() /* R14 */, centresLang: this.pressureCentresLang() /* D-2 */, ...(this.engineKind() ? { engineKind: this.engineKind()! } : {}) }));
+   /** Sous-couches (isolignes, lignes de courant…) : signal de visibilité par clé. */
+   private subLayerShowSignals(): Record<string, () => boolean> {
+     return {
+diff --git a/services/api/src/db/migrate.ts b/services/api/src/db/migrate.ts
+index 546daddc..93b738a6 100644
+--- a/services/api/src/db/migrate.ts
++++ b/services/api/src/db/migrate.ts
+@@ -3885,8 +3885,9 @@ ON CONFLICT (table_schema, table_name, pk_column) DO NOTHING`),
+  * la langue du pays), `move_label` (« NE 25 kt », vitesse arrondie à 5 kt
+  * comme les bulletins MSI ; `STNR` sous 5 kt, abréviation TAC OMM ; vide = non
+  * évalué — S18 : l'unité de la vitesse est TOUJOURS écrite) et `move_geom`
+- * (segment de 200 km dans la direction du déplacement, pointe de flèche par
+- * `endPoint` / `endAngle` dans le SLD). `fid` texte stable (assigned).
++ * (segment de 200 km dans la direction du déplacement ; le SLD n'en tire que
++ * l'ANGLE à l'écran — `endAngle` après reprojection — et dessine une flèche en
++ * pixels hors des étiquettes, correction du 07/12/2026). `fid` texte stable (assigned).
+  */
+ export const PRESSURE_CENTRES_PUB_SQL = [
+   'DROP VIEW IF EXISTS pub.pressure_centres',
+diff --git a/services/geoserver-pressure-centres-process/pom.xml b/services/geoserver-pressure-centres-process/pom.xml
+index c479bb00..affe7925 100644
+--- a/services/geoserver-pressure-centres-process/pom.xml
++++ b/services/geoserver-pressure-centres-process/pom.xml
+@@ -87,6 +87,14 @@
+       <version>${geotools.version}</version>
+       <scope>test</scope>
+     </dependency>
++    <!-- geo:reproject (fourni par GeoServer) : orientation à l'écran de la flèche du style
++         pressure-centres-vector (sigwx.md § 11.7), rendue par CentresSymbolRenderTest. -->
++    <dependency>
++      <groupId>org.geotools</groupId>
++      <artifactId>gt-process-geometry</artifactId>
++      <version>${geotools.version}</version>
++      <scope>test</scope>
++    </dependency>
+     <dependency>
+       <groupId>org.junit.jupiter</groupId>
+       <artifactId>junit-jupiter</artifactId>
+diff --git a/services/geoserver-pressure-centres-process/src/test/java/dev/sladoire/aetherwx/geoserver/pressurecentres/CentresSymbolRenderTest.java b/services/geoserver-pressure-centres-process/src/test/java/dev/sladoire/aetherwx/geoserver/pressurecentres/CentresSymbolRenderTest.java
+new file mode 100644
+index 00000000..730d919c
+--- /dev/null
++++ b/services/geoserver-pressure-centres-process/src/test/java/dev/sladoire/aetherwx/geoserver/pressurecentres/CentresSymbolRenderTest.java
+@@ -0,0 +1,403 @@
++package dev.sladoire.aetherwx.geoserver.pressurecentres;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++
++import java.awt.Color;
++import java.awt.Rectangle;
++import java.awt.RenderingHints;
++import java.awt.image.BufferedImage;
++import java.io.File;
++import java.net.URL;
++import java.util.ArrayList;
++import java.util.List;
++
++import javax.imageio.ImageIO;
++
++import org.geotools.api.feature.simple.SimpleFeature;
++import org.geotools.api.feature.simple.SimpleFeatureType;
++import org.geotools.api.style.FeatureTypeStyle;
++import org.geotools.api.style.Rule;
++import org.geotools.api.style.Style;
++import org.geotools.api.style.StyleFactory;
++import org.geotools.coverage.grid.GridCoverage2D;
++import org.geotools.data.collection.ListFeatureCollection;
++import org.geotools.data.simple.SimpleFeatureCollection;
++import org.geotools.data.simple.SimpleFeatureIterator;
++import org.geotools.factory.CommonFactoryFinder;
++import org.geotools.feature.simple.SimpleFeatureBuilder;
++import org.geotools.feature.simple.SimpleFeatureTypeBuilder;
++import org.geotools.filter.function.EnvFunction;
++import org.geotools.gce.geotiff.GeoTiffReader;
++import org.geotools.geometry.jts.ReferencedEnvelope;
++import org.geotools.map.FeatureLayer;
++import org.geotools.map.MapContent;
++import org.geotools.referencing.CRS;
++import org.geotools.util.factory.Hints;
++import org.geotools.referencing.crs.DefaultGeographicCRS;
++import org.geotools.renderer.lite.StreamingRenderer;
++import org.geotools.xml.styling.SLDParser;
++import org.junit.jupiter.api.AfterEach;
++import org.junit.jupiter.api.BeforeAll;
++import org.junit.jupiter.api.Test;
++import org.locationtech.jts.geom.GeometryFactory;
++import org.locationtech.jts.geom.Coordinate;
++import org.locationtech.jts.geom.LineString;
++import org.locationtech.jts.geom.Point;
++
++/**
++ * Demande de Sylvain (17/10, capture Meteored « A / D ») : les centres de pression se lisent par
++ * une GRANDE lettre colorée — A bleu, D rouge — qui domine la carte, la pression centrale de la même
++ * couleur. On rend les règles des VRAIS SLD avec le StreamingRenderer de GeoTools (celui de
++ * GeoServer) et on MESURE les pixels : hauteur de la lettre, sa couleur, sa place (au-dessus de la
++ * croix, WMO-No. 306 Att. IV § 4.1.3 a), la pression dessous (§ 4.1.3 e) dans la couleur de la lettre.
++ */
++class CentresSymbolRenderTest {
++
++    private static final File STYLES_DIR = new File("../maritime-style-bootstrap/styles");
++    private static final int W = 400;
++    private static final int H = 400;
++    /** Le centre est au milieu de l'image : (0 E, 50 N) dans une emprise de 20° × 20°. */
++    private static final int CX = 200;
++    private static final int CY = 200;
++    private static final Color RED = new Color(0xd9, 0x2b, 0x2b);
++    private static final Color BLUE = new Color(0x1e, 0x6f, 0xd9);
++    private static final StyleFactory SF = CommonFactoryFinder.getStyleFactory();
++
++    /** Comme GeoServer (forceXY) : EPSG:4326 se lit lon/lat — sinon geo:reproject du style échange les axes. */
++    @BeforeAll
++    static void lonLatFirst() {
++        Hints.putSystemDefault(Hints.FORCE_LONGITUDE_FIRST_AXIS_ORDER, true);
++        CRS.reset("all");
++    }
++
++    @AfterEach
++    void clearEnv() {
++        EnvFunction.clearLocalValues();
++    }
++
++    private static Style parse(String name) throws Exception {
++        final File f = new File(STYLES_DIR, name);
++        assertTrue(f.isFile(), f.getAbsolutePath());
++        return new SLDParser(SF, f).readXML()[0];
++    }
++
++    /** Les règles du FeatureTypeStyle nommé, SANS la transformation : on leur donne nos points. */
++    private static Style rulesOnly(Style s, String ftsName) {
++        final FeatureTypeStyle src = s.featureTypeStyles().stream().filter(f -> ftsName.equals(f.getName()))
++                .findFirst().orElseThrow();
++        final FeatureTypeStyle fts = SF.createFeatureTypeStyle();
++        fts.rules().addAll(src.rules());
++        final Style out = SF.createStyle();
++        out.featureTypeStyles().add(fts);
++        return out;
++    }
++
++    private static BufferedImage render(List<FeatureLayer> layers, ReferencedEnvelope env) {
++        final BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_ARGB);
++        final java.awt.Graphics2D g = img.createGraphics();
++        final MapContent map = new MapContent();
++        try {
++            layers.forEach(map::addLayer);
++            final StreamingRenderer r = new StreamingRenderer();
++            r.setMapContent(map);
++            r.setJava2DHints(new RenderingHints(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON));
++            r.paint(g, new Rectangle(W, H), env);
++        } finally {
++            map.dispose();
++            g.dispose();
++        }
++        return img;
++    }
++
++    private static ReferencedEnvelope env() {
++        return new ReferencedEnvelope(-10, 10, 40, 60, DefaultGeographicCRS.WGS84);
++    }
++
++    /** Un point « transformation » (attributs de aetherwx:PressureCentres). */
++    private static SimpleFeatureCollection processPoint(String kind, String label, int hpa) {
++        final SimpleFeatureTypeBuilder b = new SimpleFeatureTypeBuilder();
++        b.setName("centres");
++        b.setCRS(DefaultGeographicCRS.WGS84);
++        b.add("the_geom", Point.class);
++        b.add("kind", String.class);
++        b.add("value_hpa", Integer.class);
++        b.add("label", String.class);
++        final SimpleFeatureType t = b.buildFeatureType();
++        final Point p = new GeometryFactory().createPoint(new Coordinate(0, 50));
++        return new ListFeatureCollection(t, List.of(SimpleFeatureBuilder.build(t, new Object[] {p, kind, hpa, label}, "c1")));
++    }
++
++    /** Un point de la vue pub.pressure_centres (style pressure-centres-vector), sans déplacement. */
++    private static SimpleFeatureCollection vectorPoint(String kind, String en, String fr, int hpa) {
++        final SimpleFeatureTypeBuilder b = new SimpleFeatureTypeBuilder();
++        b.setName("pressure_centres");
++        b.setCRS(DefaultGeographicCRS.WGS84);
++        b.add("geom", Point.class);
++        b.add("move_geom", LineString.class);
++        b.add("kind", String.class);
++        b.add("label_en", String.class);
++        b.add("label_fr", String.class);
++        b.add("pressure_hpa", Integer.class);
++        b.add("move_label", String.class);
++        b.setDefaultGeometry("geom");
++        final SimpleFeatureType t = b.buildFeatureType();
++        final Point p = new GeometryFactory().createPoint(new Coordinate(0, 50));
++        return new ListFeatureCollection(t, List.of(SimpleFeatureBuilder.build(t, new Object[] {p, null, kind, en, fr, hpa, ""}, "c1")));
++    }
++
++    private static boolean near(int argb, Color c) {
++        final int a = (argb >>> 24) & 0xff;
++        if (a < 200) return false;
++        final int r = (argb >> 16) & 0xff, g = (argb >> 8) & 0xff, bl = argb & 0xff;
++        return Math.abs(r - c.getRed()) <= 40 && Math.abs(g - c.getGreen()) <= 40 && Math.abs(bl - c.getBlue()) <= 40;
++    }
++
++    /** Boîte {minY, maxY, count} des pixels de couleur {@code c} dans la bande verticale [y0, y1). */
++    private static int[] box(BufferedImage img, Color c, int y0, int y1) {
++        int minY = Integer.MAX_VALUE, maxY = -1, n = 0;
++        for (int y = Math.max(0, y0); y < Math.min(H, y1); y++) {
++            for (int x = CX - 60; x < CX + 60; x++) {
++                if (near(img.getRGB(x, y), c)) {
++                    n++;
++                    minY = Math.min(minY, y);
++                    maxY = Math.max(maxY, y);
++                }
++            }
++        }
++        return new int[] {minY, maxY, n};
++    }
++
++    /** Mesures communes : lettre AU-DESSUS de la croix, grande ; pression DESSOUS, même couleur. */
++    private static void assertSymbol(BufferedImage img, Color colour, String what) {
++        // la croix occupe ± 6 px autour du centre : la lettre est entièrement au-dessus
++        final int[] letter = box(img, colour, 0, CY - 7);
++        assertTrue(letter[2] > 0, what + " : aucune lettre au-dessus de la croix");
++        final int letterH = letter[1] - letter[0] + 1;
++        // Demande A/D (capture Meteored) : la lettre domine — capitale d'au moins 22 px (police ≥ 30),
++        // sans devenir un aplat qui masque les isobares (≤ 40 px).
++        assertTrue(letterH >= 22, what + " : lettre de " + letterH + " px, trop petite (≥ 22 attendu)");
++        assertTrue(letterH <= 40, what + " : lettre de " + letterH + " px, trop grande (≤ 40 attendu)");
++        assertTrue(letter[1] < CY - 6, what + " : la lettre descend sur la croix (bas à y=" + letter[1] + ")");
++
++        // pression centrale immédiatement dessous (§ 4.1.3 e), dans la couleur de la lettre (capture)
++        final int[] value = box(img, colour, CY + 7, CY + 40);
++        assertTrue(value[2] >= 15, what + " : pression absente ou pas dans la couleur de la lettre (" + value[2] + " px)");
++        final int valueH = value[1] - value[0] + 1;
++        assertTrue(letterH >= 1.6 * valueH, what + " : lettre " + letterH + " px vs pression " + valueH + " px — la lettre doit dominer");
++        assertTrue(value[0] <= CY + 16, what + " : pression trop loin de la croix (haut à y=" + value[0] + ")");
++    }
++
++    private void checkProcessStyle(String sld) throws Exception {
++        final Style rules = rulesOnly(parse(sld), "centres");
++        final BufferedImage low = render(List.of(new FeatureLayer(processPoint("low", "D", 985), rules)), env());
++        assertSymbol(low, RED, sld + " dépression");
++        // la lettre d'une dépression n'est pas bleue (les deux couleurs ne se confondent pas)
++        assertEquals(0, box(low, BLUE, 0, H)[2], sld + " : du bleu sur une dépression");
++        final BufferedImage high = render(List.of(new FeatureLayer(processPoint("high", "A", 1032), rules)), env());
++        assertSymbol(high, BLUE, sld + " anticyclone");
++        assertEquals(0, box(high, RED, 0, H)[2], sld + " : du rouge sur un anticyclone");
++    }
++
++    @Test
++    void pressureCentresSldDrawsBigColouredLetters() throws Exception {
++        checkProcessStyle("pressure-centres.sld");
++    }
++
++    @Test
++    void pressureMslAnalysisSldDrawsBigColouredLetters() throws Exception {
++        checkProcessStyle("pressure-msl-analysis.sld");
++    }
++
++    @Test
++    void pressureCentresVectorSldDrawsBigColouredLetters() throws Exception {
++        final Style style = parse("pressure-centres-vector.sld");
++        EnvFunction.setLocalValue("centresLang", "fr");
++        final BufferedImage low = render(List.of(new FeatureLayer(vectorPoint("L", "L", "D", 985), style)), env());
++        assertSymbol(low, RED, "vector dépression");
++        final BufferedImage high = render(List.of(new FeatureLayer(vectorPoint("H", "H", "A", 1032), style)), env());
++        assertSymbol(high, BLUE, "vector anticyclone");
++    }
++
++    // ── Flèche de déplacement (vu en prod le 18/10 : un D allant vers l'ENE à 10 kt, flèche partie de
++    // la croix à travers la lettre). Attendu : la flèche ne recouvre ni la lettre, ni la pression, ni
++    // l'étiquette de vitesse, à toutes les directions et à toutes les échelles.
++
++    private static final String[] COMPASS = {"N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
++            "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"};
++
++    /** Un centre de la vue pub.pressure_centres qui se déplace : {@code move_geom} = 200 km comme la vue. */
++    private static SimpleFeatureCollection movingPoint(String kind, double dirDeg, String moveLabel) {
++        final SimpleFeatureTypeBuilder b = new SimpleFeatureTypeBuilder();
++        b.setName("pressure_centres");
++        b.setCRS(DefaultGeographicCRS.WGS84);
++        b.add("geom", Point.class);
++        b.add("move_geom", LineString.class);
++        b.add("kind", String.class);
++        b.add("label_en", String.class);
++        b.add("label_fr", String.class);
++        b.add("pressure_hpa", Integer.class);
++        b.add("move_label", String.class);
++        b.add("move_dir_deg", Double.class);
++        b.setDefaultGeometry("geom");
++        final SimpleFeatureType t = b.buildFeatureType();
++        final GeometryFactory gf = new GeometryFactory();
++        final double lat = 50, km = 200, a = Math.toRadians(dirDeg);
++        final double dLat = km * Math.cos(a) / 111.2, dLon = km * Math.sin(a) / (111.2 * Math.cos(Math.toRadians(lat)));
++        final Point p = gf.createPoint(new Coordinate(0, lat));
++        final LineString move = gf.createLineString(new Coordinate[] {new Coordinate(0, lat), new Coordinate(dLon, lat + dLat)});
++        final boolean low = "L".equals(kind);
++        return new ListFeatureCollection(t, List.of(SimpleFeatureBuilder.build(t,
++                new Object[] {p, move, kind, kind, low ? "D" : "A", low ? 988 : 1032, moveLabel, dirDeg}, "c1")));
++    }
++
++    /** Pixels non transparents (alpha &gt; 20). */
++    private static boolean[][] ink(BufferedImage img) {
++        final boolean[][] m = new boolean[H][W];
++        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) m[y][x] = ((img.getRGB(x, y) >>> 24) & 0xff) > 20;
++        return m;
++    }
++
++    @Test
++    void movementArrowNeverCoversLetterPressureOrSpeedLabel() throws Exception {
++        final Style style = parse("pressure-centres-vector.sld");
++        final Style arrowOnly = rulesOnly(style, "movement");
++        final Style labelsOnly = rulesOnly(style, "centres");
++        // 20° de large : 200 km ≈ 50 px ; 80° de large : 200 km ≈ 13 px (vue synoptique, zoom 3 du globe) ;
++        // EPSG:3857 (le globe) à ± 10° autour du centre : l'angle à l'écran y est l'azimut vrai.
++        final double my = 6446275.84; // 50° N en Web Mercator
++        final ReferencedEnvelope[] scales = {env(), new ReferencedEnvelope(-40, 40, 10, 90, DefaultGeographicCRS.WGS84),
++                new ReferencedEnvelope(-1113195, 1113195, my - 1113195, my + 1113195, CRS.decode("EPSG:3857"))};
++        for (String lang : new String[] {"fr", "en"}) {
++            EnvFunction.setLocalValue("centresLang", lang);
++            for (String kind : new String[] {"L", "H"}) {
++                for (int i = 0; i < 16; i++) {
++                    for (double jitter : new double[] {-11, 0, 11}) {
++                        final double dir = (i * 22.5 + jitter + 360) % 360;
++                        for (String speed : new String[] {" 10 kt", " 100 kt"}) {
++                            final String label = COMPASS[i] + speed;
++                            for (ReferencedEnvelope e : scales) {
++                                final boolean mercator = !(e.getCoordinateReferenceSystem() instanceof DefaultGeographicCRS);
++                                // comme GeoServer : wms_srs = CRS de la requête (le style y oriente la flèche)
++                                EnvFunction.setLocalValue("wms_srs", mercator ? "EPSG:3857" : "EPSG:4326");
++                                // direction attendue À L'ÉCRAN : l'azimut en 3857 (conforme) ; en plate-carrée
++                                // la longitude est étirée de 1 / cos lat (sigwx.md § 11.7)
++                                final double a = Math.toRadians(dir);
++                                final double expected = mercator ? dir
++                                        : (Math.toDegrees(Math.atan2(Math.sin(a) / Math.cos(Math.toRadians(50)), Math.cos(a))) + 360) % 360;
++                                final String what = lang + " " + kind + " " + label + " (" + dir + "°, " + e.getWidth() + "°)";
++                                final SimpleFeatureCollection fc = movingPoint(kind, dir, label);
++                                final boolean[][] arrow = ink(render(List.of(new FeatureLayer(fc, arrowOnly)), e));
++                                final boolean[][] text = ink(render(List.of(new FeatureLayer(fc, labelsOnly)), e));
++                                int n = 0, overlap = 0, nearest = Integer.MAX_VALUE;
++                                double sx = 0, sy = 0;
++                                for (int y = 1; y < H - 1; y++) {
++                                    for (int x = 1; x < W - 1; x++) {
++                                        if (!arrow[y][x]) continue;
++                                        n++;
++                                        sx += x - CX;
++                                        sy += CY - y;
++                                        nearest = Math.min(nearest, (int) Math.hypot(x - CX, y - CY));
++                                        // la croix (± 7 px) peut être touchée ; lettre, pression et vitesse jamais
++                                        if (Math.abs(x - CX) <= 7 && Math.abs(y - CY) <= 7) continue;
++                                        for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
++                                            if (text[y + dy][x + dx]) { overlap++; dy = 2; break; }
++                                        }
++                                    }
++                                }
++                                assertTrue(n >= 40, what + " : flèche absente ou minuscule (" + n + " px)");
++                                assertEquals(0, overlap, what + " : la flèche recouvre lettre, pression ou vitesse (" + overlap + " px)");
++                                // la flèche reste rattachée au centre et pointe dans la direction du déplacement
++                                assertTrue(nearest <= 60, what + " : flèche détachée du centre (" + nearest + " px)");
++                                final double bearing = (Math.toDegrees(Math.atan2(sx, sy)) + 360) % 360;
++                                final double err = Math.abs(((bearing - expected) + 540) % 360 - 180);
++                                assertTrue(err <= 8, what + " : flèche orientée à " + Math.round(bearing) + "°");
++                            }
++                        }
++                    }
++                }
++            }
++        }
++    }
++
++    /**
++     * Rendu par tuiles : la flèche démarre jusqu'à 55 px du centre et finit à 83 px. Une tuile dont le
++     * centre est HORS cadre doit quand même dessiner la partie de flèche qui y entre — le renderer
++     * n'interroge que les entités dans le cadre élargi du tampon estimé d'après les symboles.
++     */
++    @Test
++    void movementArrowIsDrawnOnTheNeighbourTile() throws Exception {
++        final Style style = parse("pressure-centres-vector.sld");
++        EnvFunction.setLocalValue("centresLang", "fr");
++        EnvFunction.setLocalValue("wms_srs", "EPSG:4326");
++        // 20° pour 400 px = 20 px par degré ; centre à 0 E 50 N, cadre décalé : le centre est 30 px
++        // À GAUCHE du bord gauche, la flèche vers l'E (22 à 50 px du centre) entre dans le cadre de 0 à 20 px.
++        final ReferencedEnvelope tile = new ReferencedEnvelope(1.5, 21.5, 40, 60, DefaultGeographicCRS.WGS84);
++        final boolean[][] arrow = ink(render(List.of(new FeatureLayer(movingPoint("L", 90, "E 25 kt"), rulesOnly(style, "movement"))), tile));
++        int n = 0;
++        for (int y = 0; y < H; y++) for (int x = 0; x < 40; x++) if (arrow[y][x]) n++;
++        assertTrue(n >= 20, "flèche coupée au bord de la tuile voisine (" + n + " px dans le cadre)");
++    }
++
++    /**
++     * Capture de contrôle (pas d'assertion de rendu au-delà de la présence) : isobares + centres du
++     * granule GFS réel du 08/09 00 Z, lettres françaises, écrite si {@code CAPTURE_DIR} est défini.
++     */
++    @Test
++    void analysisCaptureOnRealGranule() throws Exception {
++        final String dir = System.getenv("CAPTURE_DIR");
++        final URL url = getClass().getResource("/pressure_msl_20260908T000000Z.tif");
++        final GeoTiffReader reader = new GeoTiffReader(new File(url.toURI()));
++        final GridCoverage2D cov;
++        try {
++            cov = reader.read();
++        } finally {
++            reader.dispose();
++        }
++        EnvFunction.setLocalValue("centresLang", "fr");
++        final Style analysis = parse("pressure-msl-analysis.sld");
++        final List<FeatureLayer> layers = new ArrayList<>();
++        int centres = 0;
++        for (String name : new String[] {"isobars", "isobars-bold", "centres"}) {
++            final FeatureTypeStyle src = analysis.featureTypeStyles().stream().filter(f -> name.equals(f.getName())).findFirst().orElseThrow();
++            final SimpleFeatureCollection fc = (SimpleFeatureCollection) src.getTransformation().evaluate(cov);
++            if ("centres".equals(name)) {
++                try (SimpleFeatureIterator it = fc.features()) {
++                    while (it.hasNext()) {
++                        final SimpleFeature f = it.next();
++                        assertTrue("A".equals(f.getAttribute("label")) || "D".equals(f.getAttribute("label")));
++                        centres++;
++                    }
++                }
++            }
++            layers.add(new FeatureLayer(new ListFeatureCollection(fc.getSchema(), toList(fc)), rulesOnly(analysis, name)));
++        }
++        cov.dispose(true);
++        assertTrue(centres >= 2, "centres : " + centres);
++        if (dir == null) return;
++        final ReferencedEnvelope e = new ReferencedEnvelope(-15, 30, 35, 65, DefaultGeographicCRS.WGS84);
++        final BufferedImage fg = new BufferedImage(1080, 720, BufferedImage.TYPE_INT_ARGB);
++        final java.awt.Graphics2D g = fg.createGraphics();
++        g.setColor(new Color(0x0f, 0x1b, 0x2d));
++        g.fillRect(0, 0, 1080, 720);
++        final MapContent map = new MapContent();
++        layers.forEach(map::addLayer);
++        final StreamingRenderer r = new StreamingRenderer();
++        r.setMapContent(map);
++        r.setJava2DHints(new RenderingHints(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON));
++        r.paint(g, new Rectangle(1080, 720), e);
++        map.dispose();
++        g.dispose();
++        final File out = new File(dir, "centres-pression-analyse-fr.png");
++        out.getParentFile().mkdirs();
++        ImageIO.write(fg, "png", out);
++    }
++
++    private static List<SimpleFeature> toList(SimpleFeatureCollection fc) {
++        final List<SimpleFeature> out = new ArrayList<>();
++        try (SimpleFeatureIterator it = fc.features()) {
++            while (it.hasNext()) out.add(it.next());
++        }
++        return out;
++    }
++}
+diff --git a/services/maritime-style-bootstrap/bootstrap.py b/services/maritime-style-bootstrap/bootstrap.py
+index f198f337..50794b9c 100644
+--- a/services/maritime-style-bootstrap/bootstrap.py
++++ b/services/maritime-style-bootstrap/bootstrap.py
+@@ -127,9 +127,11 @@ STYLES_TO_DEPLOY = [
+     # ── N1b-6 (2026-09-16) — centres de pression comme DONNÉES (vue pub.pressure_centres
+     # publiée par le Job gs-catalog-bootstrap, TIME = valid_time, dernier run par
+     # validité) : même charte que `pressure-centres` (croix, lettre L/H ou D/A par
+-    # ENV centresLang, pression dessous) + flèche de déplacement (segment move_geom
+-    # de la vue, pointe endPoint / endAngle) et étiquette « NE 25 kt » / « STNR ».
+-    # Aucun plugin requis (marks builtin shape://plus et shape://carrow).
++    # ENV centresLang, pression dessous) + flèche de déplacement (marque wkt:// en
++    # pixels hors des étiquettes, orientée par endAngle(geo:reproject(move_geom)) —
++    # 07/12/2026) et étiquette « NE 25 kt » / « STNR ».
++    # Aucun plugin AetherWX requis (shape://plus, wkt:// et geo:reproject sont fournis
++    # par GeoServer, comme pour nowcast-motion-arrows).
+     {"name": "pressure-centres-vector",    "default_for": ["pressure_centres"]},
+     # ── B20 (2026-09-10) — niveaux isobares GFS (mosaïques TIME + ELEVATION
+     # créées par le CronWorkflow Argo gfs-levels, image grib-parser). Vent :
+diff --git a/services/maritime-style-bootstrap/styles/pressure-centres-vector.sld b/services/maritime-style-bootstrap/styles/pressure-centres-vector.sld
+index fc3e900a..fd7417f2 100644
+--- a/services/maritime-style-bootstrap/styles/pressure-centres-vector.sld
++++ b/services/maritime-style-bootstrap/styles/pressure-centres-vector.sld
+@@ -8,10 +8,14 @@
+   fr → D/A, colonnes label_en / label_fr de la vue), pression en hPa entiers
+   immédiatement DESSOUS ; L rouge / H bleu (pratique NOAA, hors norme, assumée).
+   En plus (WMO-No. 558 § 2.2.22–2.2.25, MSI Manual Rev.2 § 9.4.1) : le DÉPLACEMENT —
+-  segment `move_geom` (200 km dans la direction, calculé par la vue) terminé par une
+-  pointe de flèche (endPoint / endAngle), et l'étiquette `move_label` (« NE 25 kt »,
++  flèche de 28 px dessinée EN PIXELS hors du bloc lettre / pression / vitesse, orientée à
++  l'écran par le segment `move_geom` de la vue (200 km dans la direction, reprojeté ; détail
++  sur le FeatureTypeStyle « movement », correction du 07/12/2026), et l'étiquette `move_label` (« NE 25 kt »,
+   vitesse arrondie à 5 kt, unité toujours écrite — S18 ; « STNR » sous 5 kt ; vide
+   quand le mouvement n'est pas évalué) sous la pression.
++  Demande D-2 (Sylvain, capture Meteored du 17/10) : la lettre (A/D en français) DOMINE — police 40
++  gras, halo 2,5 — et la pression centrale (14 gras) prend la couleur de la lettre. La croix (§ 4.1.3 a)
++  reste dessous et la pression dessous (§ 4.1.3 e) ; la capture met la valeur au-dessus : on garde la norme.
+   GetMap : LAYERS=aetherwx:pressure_centres&STYLES=pressure-centres-vector&TIME=…&ENV=centresLang:fr
+ -->
+ <sld:StyledLayerDescriptor xmlns="http://www.opengis.net/sld"
+@@ -24,91 +28,106 @@
+     <sld:UserStyle>
+       <sld:Name>pressure-centres-vector</sld:Name>
+       <sld:Title>Pressure centres L/H with movement (data layer, N1b-6)</sld:Title>
+-      <sld:Abstract>Lows (red) and highs (blue) of the MSL pressure field as stored data: cross, capital letter above (env centresLang: en L/H, fr D/A), central pressure in whole hPa below (WMO-No. 306 Att. IV 4.1.3), movement arrow (200 km segment) and label "dir kt" (WMO-No. 558 2.2.22-2.2.25, MSI Manual 9.4.1); STNR under 5 kt. Red/blue colours are NOAA practice, not a WMO rule.</sld:Abstract>
++      <sld:Abstract>Lows (red) and highs (blue) of the MSL pressure field as stored data: cross, capital letter above (env centresLang: en L/H, fr D/A), central pressure in whole hPa below (WMO-No. 306 Att. IV 4.1.3), movement arrow (28 px, drawn outside the letter, pressure and speed label, oriented on screen) and label "dir kt" (WMO-No. 558 2.2.22-2.2.25, MSI Manual 9.4.1); STNR under 5 kt. Red/blue colours are NOAA practice, not a WMO rule.</sld:Abstract>
+       <sld:FeatureTypeStyle>
+         <sld:Name>movement</sld:Name>
+-        <!-- segment de déplacement, sous les symboles ; rien si move_geom est NULL -->
++        <!-- Flèche de DÉPLACEMENT dessinée EN PIXELS, sous les symboles ; rien si move_geom est NULL
++             (sous 5 kt ou non évalué). Correction du 07/12 (vu en prod le 18/10 : un D allant vers l'ENE
++             à 10 kt, flèche partie de la croix À TRAVERS la lettre) : l'ancien segment move_geom de
++             200 km, tracé tel quel, ne mesure que 13 à 16 px à l'échelle synoptique (zoom 3) — il restait
++             DANS le bloc lettre / pression / vitesse, pointe sur la lettre ; à fort zoom il traversait la
++             pression et l'étiquette pour les déplacements vers le sud.
++             Désormais : une marque wkt:// de 28 px (fût 3 px, pointe 11 × 11 px, contour sombre 1 px)
++             qui DÉMARRE à R px du centre, R choisi par secteur de 22,5° pour sortir des boîtes mesurées de
++             la lettre (40 gras, halo 2,5), de la pression (14 gras) et de l'étiquette la plus large
++             (« NNW 100 kt », 11) + 4 px de marge, sur tout le secteur (boîtes mesurées au StreamingRenderer
++             avec la police de repli : geoserver/Dockerfile n'installe pas Inter). Le test
++             CentresSymbolRenderTest#movementArrowNeverCoversLetterPressureOrSpeedLabel (plugin
++             geoserver-pressure-centres-process) le vérifie aux 16 directions ± 11°, en fr/en, D/A, à deux
++             échelles et en 3857. Ordre des secteurs : angle À L'ÉCRAN (Categorize sur l'angle, pas sur
++             move_dir_deg) — c'est aussi la rotation de la marque.
++             Orientation (sigwx.md § 11.7) : Rotation = endAngle(geo:reproject(move_geom, EPSG:4326, CRS
++             demandé)), angle horaire depuis +x passé tel quel (la marque pointe vers +x) ; EPSG:4326 et
++             urn:…:4326 remplacés par CRS:84 ; isNull gardé pour GetLegendGraphic. La marque wkt:// est
++             mise à l'échelle Size / HAUTEUR de sa boîte (Size = hauteur du graphique en SLD ;
++             ici la largeur de la pointe, 11) : Size = 11 donne des coordonnées en pixels, l'origine (le
++             centre) reste à sa place, la marque n'est pas recentrée.
++             La flèche donne la DIRECTION ; la vitesse est écrite dessous (« NE 25 kt »). -->
+         <sld:Rule>
+-          <sld:Name>move-low</sld:Name>
++          <sld:Name>move</sld:Name>
+           <ogc:Filter>
+-            <ogc:And>
+-              <ogc:PropertyIsEqualTo><ogc:PropertyName>kind</ogc:PropertyName><ogc:Literal>L</ogc:Literal></ogc:PropertyIsEqualTo>
+-              <ogc:Not><ogc:PropertyIsNull><ogc:PropertyName>move_geom</ogc:PropertyName></ogc:PropertyIsNull></ogc:Not>
+-            </ogc:And>
++            <ogc:Not><ogc:PropertyIsNull><ogc:PropertyName>move_geom</ogc:PropertyName></ogc:PropertyIsNull></ogc:Not>
+           </ogc:Filter>
+-          <sld:LineSymbolizer>
+-            <sld:Geometry><ogc:PropertyName>move_geom</ogc:PropertyName></sld:Geometry>
+-            <sld:Stroke>
+-              <sld:CssParameter name="stroke">#0a0e1a</sld:CssParameter>
+-              <sld:CssParameter name="stroke-width">4.5</sld:CssParameter>
+-              <sld:CssParameter name="stroke-opacity">0.6</sld:CssParameter>
+-              <sld:CssParameter name="stroke-linecap">round</sld:CssParameter>
+-            </sld:Stroke>
+-          </sld:LineSymbolizer>
+-          <sld:LineSymbolizer>
+-            <sld:Geometry><ogc:PropertyName>move_geom</ogc:PropertyName></sld:Geometry>
+-            <sld:Stroke>
+-              <sld:CssParameter name="stroke">#d92b2b</sld:CssParameter>
+-              <sld:CssParameter name="stroke-width">2</sld:CssParameter>
+-              <sld:CssParameter name="stroke-linecap">round</sld:CssParameter>
+-            </sld:Stroke>
+-          </sld:LineSymbolizer>
++          <!-- TAMPON des tuiles, invisible (opacité 0) : le renderer n'interroge que les entités du cadre
++               élargi de la taille estimée des symboles — Size 11 pour la flèche, alors qu'elle finit à
++               55 + 28 = 83 px du centre. Sans ce disque de 170 px, la flèche d'un centre situé juste hors
++               d'une tuile n'y est pas dessinée et apparaît coupée au bord (test
++               movementArrowIsDrawnOnTheNeighbourTile). -->
+           <sld:PointSymbolizer>
+-            <sld:Geometry><ogc:Function name="endPoint"><ogc:PropertyName>move_geom</ogc:PropertyName></ogc:Function></sld:Geometry>
+             <sld:Graphic>
+               <sld:Mark>
+-                <sld:WellKnownName>shape://carrow</sld:WellKnownName>
+-                <sld:Fill><sld:CssParameter name="fill">#d92b2b</sld:CssParameter></sld:Fill>
+-                <sld:Stroke>
+-                  <sld:CssParameter name="stroke">#0a0e1a</sld:CssParameter>
+-                  <sld:CssParameter name="stroke-width">1</sld:CssParameter>
+-                  <sld:CssParameter name="stroke-opacity">0.6</sld:CssParameter>
+-                </sld:Stroke>
++                <sld:WellKnownName>circle</sld:WellKnownName>
++                <sld:Fill><sld:CssParameter name="fill">#000000</sld:CssParameter><sld:CssParameter name="fill-opacity">0</sld:CssParameter></sld:Fill>
+               </sld:Mark>
+-              <sld:Size>14</sld:Size>
+-              <sld:Rotation><ogc:Function name="endAngle"><ogc:PropertyName>move_geom</ogc:PropertyName></ogc:Function></sld:Rotation>
++              <sld:Size>170</sld:Size>
+             </sld:Graphic>
+           </sld:PointSymbolizer>
+-        </sld:Rule>
+-        <sld:Rule>
+-          <sld:Name>move-high</sld:Name>
+-          <ogc:Filter>
+-            <ogc:And>
+-              <ogc:PropertyIsEqualTo><ogc:PropertyName>kind</ogc:PropertyName><ogc:Literal>H</ogc:Literal></ogc:PropertyIsEqualTo>
+-              <ogc:Not><ogc:PropertyIsNull><ogc:PropertyName>move_geom</ogc:PropertyName></ogc:PropertyIsNull></ogc:Not>
+-            </ogc:And>
+-          </ogc:Filter>
+-          <sld:LineSymbolizer>
+-            <sld:Geometry><ogc:PropertyName>move_geom</ogc:PropertyName></sld:Geometry>
+-            <sld:Stroke>
+-              <sld:CssParameter name="stroke">#0a0e1a</sld:CssParameter>
+-              <sld:CssParameter name="stroke-width">4.5</sld:CssParameter>
+-              <sld:CssParameter name="stroke-opacity">0.6</sld:CssParameter>
+-              <sld:CssParameter name="stroke-linecap">round</sld:CssParameter>
+-            </sld:Stroke>
+-          </sld:LineSymbolizer>
+-          <sld:LineSymbolizer>
+-            <sld:Geometry><ogc:PropertyName>move_geom</ogc:PropertyName></sld:Geometry>
+-            <sld:Stroke>
+-              <sld:CssParameter name="stroke">#1e6fd9</sld:CssParameter>
+-              <sld:CssParameter name="stroke-width">2</sld:CssParameter>
+-              <sld:CssParameter name="stroke-linecap">round</sld:CssParameter>
+-            </sld:Stroke>
+-          </sld:LineSymbolizer>
+           <sld:PointSymbolizer>
+-            <sld:Geometry><ogc:Function name="endPoint"><ogc:PropertyName>move_geom</ogc:PropertyName></ogc:Function></sld:Geometry>
+             <sld:Graphic>
+               <sld:Mark>
+-                <sld:WellKnownName>shape://carrow</sld:WellKnownName>
+-                <sld:Fill><sld:CssParameter name="fill">#1e6fd9</sld:CssParameter></sld:Fill>
++                <sld:WellKnownName>
++                <ogc:Function name="Categorize">
++                  <ogc:Function name="if_then_else"><ogc:Function name="isNull"><ogc:PropertyName>move_geom</ogc:PropertyName></ogc:Function><ogc:Literal>0</ogc:Literal><ogc:Function name="endAngle"><ogc:Function name="geo:reproject"><ogc:Function name="parameter"><ogc:Literal>geometry</ogc:Literal><ogc:PropertyName>move_geom</ogc:PropertyName></ogc:Function><ogc:Function name="parameter"><ogc:Literal>sourceCRS</ogc:Literal><ogc:Literal>EPSG:4326</ogc:Literal></ogc:Function><ogc:Function name="parameter"><ogc:Literal>targetCRS</ogc:Literal><ogc:Function name="if_then_else"><ogc:Function name="in"><ogc:Function name="env"><ogc:Literal>wms_srs</ogc:Literal><ogc:Literal>EPSG:3857</ogc:Literal></ogc:Function><ogc:Literal>EPSG:4326</ogc:Literal><ogc:Literal>urn:ogc:def:crs:EPSG::4326</ogc:Literal><ogc:Literal>CRS:84</ogc:Literal></ogc:Function><ogc:Literal>CRS:84</ogc:Literal><ogc:Function name="env"><ogc:Literal>wms_srs</ogc:Literal><ogc:Literal>EPSG:3857</ogc:Literal></ogc:Function></ogc:Function></ogc:Function></ogc:Function></ogc:Function></ogc:Function>
++                  <ogc:Literal>wkt://POLYGON((23 -1.5, 40 -1.5, 40 -5.5, 51 0, 40 5.5, 40 1.5, 23 1.5, 23 -1.5))</ogc:Literal> <!-- W : R = 23 px -->
++                  <ogc:Literal>-168.75</ogc:Literal>
++                  <ogc:Literal>wkt://POLYGON((27 -1.5, 44 -1.5, 44 -5.5, 55 0, 44 5.5, 44 1.5, 27 1.5, 27 -1.5))</ogc:Literal> <!-- WNW : R = 27 px -->
++                  <ogc:Literal>-146.25</ogc:Literal>
++                  <ogc:Literal>wkt://POLYGON((40 -1.5, 57 -1.5, 57 -5.5, 68 0, 57 5.5, 57 1.5, 40 1.5, 40 -1.5))</ogc:Literal> <!-- NW : R = 40 px -->
++                  <ogc:Literal>-123.75</ogc:Literal>
++                  <ogc:Literal>wkt://POLYGON((49 -1.5, 66 -1.5, 66 -5.5, 77 0, 66 5.5, 66 1.5, 49 1.5, 49 -1.5))</ogc:Literal> <!-- NNW : R = 49 px -->
++                  <ogc:Literal>-101.25</ogc:Literal>
++                  <ogc:Literal>wkt://POLYGON((44 -1.5, 61 -1.5, 61 -5.5, 72 0, 61 5.5, 61 1.5, 44 1.5, 44 -1.5))</ogc:Literal> <!-- N : R = 44 px -->
++                  <ogc:Literal>-78.75</ogc:Literal>
++                  <ogc:Literal>wkt://POLYGON((48 -1.5, 65 -1.5, 65 -5.5, 76 0, 65 5.5, 65 1.5, 48 1.5, 48 -1.5))</ogc:Literal> <!-- NNE : R = 48 px -->
++                  <ogc:Literal>-56.25</ogc:Literal>
++                  <ogc:Literal>wkt://POLYGON((38 -1.5, 55 -1.5, 55 -5.5, 66 0, 55 5.5, 55 1.5, 38 1.5, 38 -1.5))</ogc:Literal> <!-- NE : R = 38 px -->
++                  <ogc:Literal>-33.75</ogc:Literal>
++                  <ogc:Literal>wkt://POLYGON((26 -1.5, 43 -1.5, 43 -5.5, 54 0, 43 5.5, 43 1.5, 26 1.5, 26 -1.5))</ogc:Literal> <!-- ENE : R = 26 px -->
++                  <ogc:Literal>-11.25</ogc:Literal>
++                  <ogc:Literal>wkt://POLYGON((22 -1.5, 39 -1.5, 39 -5.5, 50 0, 39 5.5, 39 1.5, 22 1.5, 22 -1.5))</ogc:Literal> <!-- E : R = 22 px -->
++                  <ogc:Literal>11.25</ogc:Literal>
++                  <ogc:Literal>wkt://POLYGON((43 -1.5, 60 -1.5, 60 -5.5, 71 0, 60 5.5, 60 1.5, 43 1.5, 43 -1.5))</ogc:Literal> <!-- ESE : R = 43 px -->
++                  <ogc:Literal>33.75</ogc:Literal>
++                  <ogc:Literal>wkt://POLYGON((54 -1.5, 71 -1.5, 71 -5.5, 82 0, 71 5.5, 71 1.5, 54 1.5, 54 -1.5))</ogc:Literal> <!-- SE : R = 54 px -->
++                  <ogc:Literal>56.25</ogc:Literal>
++                  <ogc:Literal>wkt://POLYGON((49 -1.5, 66 -1.5, 66 -5.5, 77 0, 66 5.5, 66 1.5, 49 1.5, 49 -1.5))</ogc:Literal> <!-- SSE : R = 49 px -->
++                  <ogc:Literal>78.75</ogc:Literal>
++                  <ogc:Literal>wkt://POLYGON((41 -1.5, 58 -1.5, 58 -5.5, 69 0, 58 5.5, 58 1.5, 41 1.5, 41 -1.5))</ogc:Literal> <!-- S : R = 41 px -->
++                  <ogc:Literal>101.25</ogc:Literal>
++                  <ogc:Literal>wkt://POLYGON((49 -1.5, 66 -1.5, 66 -5.5, 77 0, 66 5.5, 66 1.5, 49 1.5, 49 -1.5))</ogc:Literal> <!-- SSW : R = 49 px -->
++                  <ogc:Literal>123.75</ogc:Literal>
++                  <ogc:Literal>wkt://POLYGON((55 -1.5, 72 -1.5, 72 -5.5, 83 0, 72 5.5, 72 1.5, 55 1.5, 55 -1.5))</ogc:Literal> <!-- SW : R = 55 px -->
++                  <ogc:Literal>146.25</ogc:Literal>
++                  <ogc:Literal>wkt://POLYGON((45 -1.5, 62 -1.5, 62 -5.5, 73 0, 62 5.5, 62 1.5, 45 1.5, 45 -1.5))</ogc:Literal> <!-- WSW : R = 45 px -->
++                  <ogc:Literal>168.75</ogc:Literal>
++                  <ogc:Literal>wkt://POLYGON((23 -1.5, 40 -1.5, 40 -5.5, 51 0, 40 5.5, 40 1.5, 23 1.5, 23 -1.5))</ogc:Literal> <!-- W : R = 23 px -->
++                </ogc:Function>
++                </sld:WellKnownName>
++                <sld:Fill>
++                  <sld:CssParameter name="fill">
++                    <ogc:Function name="Recode"><ogc:PropertyName>kind</ogc:PropertyName><ogc:Literal>L</ogc:Literal><ogc:Literal>#d92b2b</ogc:Literal><ogc:Literal>H</ogc:Literal><ogc:Literal>#1e6fd9</ogc:Literal></ogc:Function>
++                  </sld:CssParameter>
++                </sld:Fill>
+                 <sld:Stroke>
+                   <sld:CssParameter name="stroke">#0a0e1a</sld:CssParameter>
+                   <sld:CssParameter name="stroke-width">1</sld:CssParameter>
+                   <sld:CssParameter name="stroke-opacity">0.6</sld:CssParameter>
+                 </sld:Stroke>
+               </sld:Mark>
+-              <sld:Size>14</sld:Size>
+-              <sld:Rotation><ogc:Function name="endAngle"><ogc:PropertyName>move_geom</ogc:PropertyName></ogc:Function></sld:Rotation>
++              <sld:Size>11</sld:Size>
++              <sld:Rotation>
++                <ogc:Function name="if_then_else"><ogc:Function name="isNull"><ogc:PropertyName>move_geom</ogc:PropertyName></ogc:Function><ogc:Literal>0</ogc:Literal><ogc:Function name="endAngle"><ogc:Function name="geo:reproject"><ogc:Function name="parameter"><ogc:Literal>geometry</ogc:Literal><ogc:PropertyName>move_geom</ogc:PropertyName></ogc:Function><ogc:Function name="parameter"><ogc:Literal>sourceCRS</ogc:Literal><ogc:Literal>EPSG:4326</ogc:Literal></ogc:Function><ogc:Function name="parameter"><ogc:Literal>targetCRS</ogc:Literal><ogc:Function name="if_then_else"><ogc:Function name="in"><ogc:Function name="env"><ogc:Literal>wms_srs</ogc:Literal><ogc:Literal>EPSG:3857</ogc:Literal></ogc:Function><ogc:Literal>EPSG:4326</ogc:Literal><ogc:Literal>urn:ogc:def:crs:EPSG::4326</ogc:Literal><ogc:Literal>CRS:84</ogc:Literal></ogc:Function><ogc:Literal>CRS:84</ogc:Literal><ogc:Function name="env"><ogc:Literal>wms_srs</ogc:Literal><ogc:Literal>EPSG:3857</ogc:Literal></ogc:Function></ogc:Function></ogc:Function></ogc:Function></ogc:Function></ogc:Function>
++              </sld:Rotation>
+             </sld:Graphic>
+           </sld:PointSymbolizer>
+         </sld:Rule>
+@@ -160,7 +179,7 @@
+             </sld:Label>
+             <sld:Font>
+               <sld:CssParameter name="font-family">Inter, sans-serif</sld:CssParameter>
+-              <sld:CssParameter name="font-size">20</sld:CssParameter>
++              <sld:CssParameter name="font-size">40</sld:CssParameter>
+               <sld:CssParameter name="font-style">normal</sld:CssParameter>
+               <sld:CssParameter name="font-weight">bold</sld:CssParameter>
+             </sld:Font>
+@@ -171,7 +190,7 @@
+               </sld:PointPlacement>
+             </sld:LabelPlacement>
+             <sld:Halo>
+-              <sld:Radius>2</sld:Radius>
++              <sld:Radius>2.5</sld:Radius>
+               <sld:Fill><sld:CssParameter name="fill">#0a0e1a</sld:CssParameter><sld:CssParameter name="fill-opacity">0.75</sld:CssParameter></sld:Fill>
+             </sld:Halo>
+             <sld:Fill><sld:CssParameter name="fill">#d92b2b</sld:CssParameter></sld:Fill>
+@@ -184,7 +203,7 @@
+             <sld:Label><ogc:PropertyName>pressure_hpa</ogc:PropertyName></sld:Label>
+             <sld:Font>
+               <sld:CssParameter name="font-family">Inter, sans-serif</sld:CssParameter>
+-              <sld:CssParameter name="font-size">12</sld:CssParameter>
++              <sld:CssParameter name="font-size">14</sld:CssParameter>
+               <sld:CssParameter name="font-weight">bold</sld:CssParameter>
+             </sld:Font>
+             <sld:LabelPlacement>
+@@ -197,7 +216,7 @@
+               <sld:Radius>2</sld:Radius>
+               <sld:Fill><sld:CssParameter name="fill">#0a0e1a</sld:CssParameter><sld:CssParameter name="fill-opacity">0.75</sld:CssParameter></sld:Fill>
+             </sld:Halo>
+-            <sld:Fill><sld:CssParameter name="fill">#f8fafc</sld:CssParameter></sld:Fill>
++            <sld:Fill><sld:CssParameter name="fill">#d92b2b</sld:CssParameter></sld:Fill>
+             <sld:VendorOption name="conflictResolution">false</sld:VendorOption>
+             <sld:VendorOption name="partials">true</sld:VendorOption>
+             <sld:VendorOption name="group">false</sld:VendorOption>
+@@ -213,7 +232,7 @@
+             <sld:LabelPlacement>
+               <sld:PointPlacement>
+                 <sld:AnchorPoint><sld:AnchorPointX>0.5</sld:AnchorPointX><sld:AnchorPointY>1</sld:AnchorPointY></sld:AnchorPoint>
+-                <sld:Displacement><sld:DisplacementX>0</sld:DisplacementX><sld:DisplacementY>-23</sld:DisplacementY></sld:Displacement>
++                <sld:Displacement><sld:DisplacementX>0</sld:DisplacementX><sld:DisplacementY>-27</sld:DisplacementY></sld:Displacement>
+               </sld:PointPlacement>
+             </sld:LabelPlacement>
+             <sld:Halo>
+@@ -270,7 +289,7 @@
+             </sld:Label>
+             <sld:Font>
+               <sld:CssParameter name="font-family">Inter, sans-serif</sld:CssParameter>
+-              <sld:CssParameter name="font-size">20</sld:CssParameter>
++              <sld:CssParameter name="font-size">40</sld:CssParameter>
+               <sld:CssParameter name="font-style">normal</sld:CssParameter>
+               <sld:CssParameter name="font-weight">bold</sld:CssParameter>
+             </sld:Font>
+@@ -281,7 +300,7 @@
+               </sld:PointPlacement>
+             </sld:LabelPlacement>
+             <sld:Halo>
+-              <sld:Radius>2</sld:Radius>
++              <sld:Radius>2.5</sld:Radius>
+               <sld:Fill><sld:CssParameter name="fill">#0a0e1a</sld:CssParameter><sld:CssParameter name="fill-opacity">0.75</sld:CssParameter></sld:Fill>
+             </sld:Halo>
+             <sld:Fill><sld:CssParameter name="fill">#1e6fd9</sld:CssParameter></sld:Fill>
+@@ -293,7 +312,7 @@
+             <sld:Label><ogc:PropertyName>pressure_hpa</ogc:PropertyName></sld:Label>
+             <sld:Font>
+               <sld:CssParameter name="font-family">Inter, sans-serif</sld:CssParameter>
+-              <sld:CssParameter name="font-size">12</sld:CssParameter>
++              <sld:CssParameter name="font-size">14</sld:CssParameter>
+               <sld:CssParameter name="font-weight">bold</sld:CssParameter>
+             </sld:Font>
+             <sld:LabelPlacement>
+@@ -306,7 +325,7 @@
+               <sld:Radius>2</sld:Radius>
+               <sld:Fill><sld:CssParameter name="fill">#0a0e1a</sld:CssParameter><sld:CssParameter name="fill-opacity">0.75</sld:CssParameter></sld:Fill>
+             </sld:Halo>
+-            <sld:Fill><sld:CssParameter name="fill">#f8fafc</sld:CssParameter></sld:Fill>
++            <sld:Fill><sld:CssParameter name="fill">#1e6fd9</sld:CssParameter></sld:Fill>
+             <sld:VendorOption name="conflictResolution">false</sld:VendorOption>
+             <sld:VendorOption name="partials">true</sld:VendorOption>
+             <sld:VendorOption name="group">false</sld:VendorOption>
+@@ -321,7 +340,7 @@
+             <sld:LabelPlacement>
+               <sld:PointPlacement>
+                 <sld:AnchorPoint><sld:AnchorPointX>0.5</sld:AnchorPointX><sld:AnchorPointY>1</sld:AnchorPointY></sld:AnchorPoint>
+-                <sld:Displacement><sld:DisplacementX>0</sld:DisplacementX><sld:DisplacementY>-23</sld:DisplacementY></sld:Displacement>
++                <sld:Displacement><sld:DisplacementX>0</sld:DisplacementX><sld:DisplacementY>-27</sld:DisplacementY></sld:Displacement>
+               </sld:PointPlacement>
+             </sld:LabelPlacement>
+             <sld:Halo>
+diff --git a/services/maritime-style-bootstrap/styles/pressure-centres.sld b/services/maritime-style-bootstrap/styles/pressure-centres.sld
+index e711410f..e18b957d 100644
+--- a/services/maritime-style-bootstrap/styles/pressure-centres.sld
++++ b/services/maritime-style-bootstrap/styles/pressure-centres.sld
+@@ -18,6 +18,8 @@
+         &amp;ENV=centresLang:fr;centresMinProminence:2;centresMinDistanceKm:250;centresSigma:1
+         Style STYLES= explicite, jamais default. À superposer à pressure-msl-contours-only
+         (ou utiliser pressure-msl-analysis qui combine les deux).
++              D-2 (Sylvain, capture Meteored du 17/10) : lettre dominante (40 gras, halo 2,5),
++        pression centrale (14 gras) dans la couleur de la lettre ; croix et pression dessous gardées (§ 4.1.3).
+       </sld:Abstract>
+       <sld:FeatureTypeStyle>
+         <sld:Name>centres</sld:Name>
+@@ -121,7 +123,7 @@
+             </sld:Label>
+             <sld:Font>
+               <sld:CssParameter name="font-family">Inter, sans-serif</sld:CssParameter>
+-              <sld:CssParameter name="font-size">20</sld:CssParameter>
++              <sld:CssParameter name="font-size">40</sld:CssParameter>
+               <sld:CssParameter name="font-style">normal</sld:CssParameter>
+               <sld:CssParameter name="font-weight">bold</sld:CssParameter>
+             </sld:Font>
+@@ -138,7 +140,7 @@
+               </sld:PointPlacement>
+             </sld:LabelPlacement>
+             <sld:Halo>
+-              <sld:Radius>2</sld:Radius>
++              <sld:Radius>2.5</sld:Radius>
+               <sld:Fill>
+                 <sld:CssParameter name="fill">#0a0e1a</sld:CssParameter>
+                 <sld:CssParameter name="fill-opacity">0.75</sld:CssParameter>
+@@ -158,7 +160,7 @@
+             </sld:Label>
+             <sld:Font>
+               <sld:CssParameter name="font-family">Inter, sans-serif</sld:CssParameter>
+-              <sld:CssParameter name="font-size">12</sld:CssParameter>
++              <sld:CssParameter name="font-size">14</sld:CssParameter>
+               <sld:CssParameter name="font-style">normal</sld:CssParameter>
+               <sld:CssParameter name="font-weight">600</sld:CssParameter>
+             </sld:Font>
+@@ -182,7 +184,7 @@
+               </sld:Fill>
+             </sld:Halo>
+             <sld:Fill>
+-              <sld:CssParameter name="fill">#f8fafc</sld:CssParameter>
++              <sld:CssParameter name="fill">#d92b2b</sld:CssParameter>
+             </sld:Fill>
+             <sld:VendorOption name="conflictResolution">false</sld:VendorOption>
+             <sld:VendorOption name="partials">true</sld:VendorOption>
+@@ -229,7 +231,7 @@
+             </sld:Label>
+             <sld:Font>
+               <sld:CssParameter name="font-family">Inter, sans-serif</sld:CssParameter>
+-              <sld:CssParameter name="font-size">20</sld:CssParameter>
++              <sld:CssParameter name="font-size">40</sld:CssParameter>
+               <sld:CssParameter name="font-style">normal</sld:CssParameter>
+               <sld:CssParameter name="font-weight">bold</sld:CssParameter>
+             </sld:Font>
+@@ -246,7 +248,7 @@
+               </sld:PointPlacement>
+             </sld:LabelPlacement>
+             <sld:Halo>
+-              <sld:Radius>2</sld:Radius>
++              <sld:Radius>2.5</sld:Radius>
+               <sld:Fill>
+                 <sld:CssParameter name="fill">#0a0e1a</sld:CssParameter>
+                 <sld:CssParameter name="fill-opacity">0.75</sld:CssParameter>
+@@ -265,7 +267,7 @@
+             </sld:Label>
+             <sld:Font>
+               <sld:CssParameter name="font-family">Inter, sans-serif</sld:CssParameter>
+-              <sld:CssParameter name="font-size">12</sld:CssParameter>
++              <sld:CssParameter name="font-size">14</sld:CssParameter>
+               <sld:CssParameter name="font-style">normal</sld:CssParameter>
+               <sld:CssParameter name="font-weight">600</sld:CssParameter>
+             </sld:Font>
+@@ -289,7 +291,7 @@
+               </sld:Fill>
+             </sld:Halo>
+             <sld:Fill>
+-              <sld:CssParameter name="fill">#f8fafc</sld:CssParameter>
++              <sld:CssParameter name="fill">#1e6fd9</sld:CssParameter>
+             </sld:Fill>
+             <sld:VendorOption name="conflictResolution">false</sld:VendorOption>
+             <sld:VendorOption name="partials">true</sld:VendorOption>
+diff --git a/services/maritime-style-bootstrap/styles/pressure-msl-analysis.sld b/services/maritime-style-bootstrap/styles/pressure-msl-analysis.sld
+index 0f487fb0..a9cd05b8 100644
+--- a/services/maritime-style-bootstrap/styles/pressure-msl-analysis.sld
++++ b/services/maritime-style-bootstrap/styles/pressure-msl-analysis.sld
+@@ -15,6 +15,8 @@
+         bord de tuile peuvent être coupées : préférer un GetMap non tuilé pour ce style, ou
+         tuiler les isobares (pressure-msl-contours-only) et servir les centres à part.
+         STYLES= explicite, jamais default.
++              D-2 (Sylvain, capture Meteored du 17/10) : lettre dominante (40 gras, halo 2,5),
++        pression centrale (14 gras) dans la couleur de la lettre ; croix et pression dessous gardées (§ 4.1.3).
+       </sld:Abstract>
+       <sld:FeatureTypeStyle>
+         <sld:Name>isobars</sld:Name>
+@@ -220,7 +222,7 @@
+             </sld:Label>
+             <sld:Font>
+               <sld:CssParameter name="font-family">Inter, sans-serif</sld:CssParameter>
+-              <sld:CssParameter name="font-size">20</sld:CssParameter>
++              <sld:CssParameter name="font-size">40</sld:CssParameter>
+               <sld:CssParameter name="font-style">normal</sld:CssParameter>
+               <sld:CssParameter name="font-weight">bold</sld:CssParameter>
+             </sld:Font>
+@@ -237,7 +239,7 @@
+               </sld:PointPlacement>
+             </sld:LabelPlacement>
+             <sld:Halo>
+-              <sld:Radius>2</sld:Radius>
++              <sld:Radius>2.5</sld:Radius>
+               <sld:Fill>
+                 <sld:CssParameter name="fill">#0a0e1a</sld:CssParameter>
+                 <sld:CssParameter name="fill-opacity">0.75</sld:CssParameter>
+@@ -257,7 +259,7 @@
+             </sld:Label>
+             <sld:Font>
+               <sld:CssParameter name="font-family">Inter, sans-serif</sld:CssParameter>
+-              <sld:CssParameter name="font-size">12</sld:CssParameter>
++              <sld:CssParameter name="font-size">14</sld:CssParameter>
+               <sld:CssParameter name="font-style">normal</sld:CssParameter>
+               <sld:CssParameter name="font-weight">600</sld:CssParameter>
+             </sld:Font>
+@@ -281,7 +283,7 @@
+               </sld:Fill>
+             </sld:Halo>
+             <sld:Fill>
+-              <sld:CssParameter name="fill">#f8fafc</sld:CssParameter>
++              <sld:CssParameter name="fill">#d92b2b</sld:CssParameter>
+             </sld:Fill>
+             <sld:VendorOption name="conflictResolution">false</sld:VendorOption>
+             <sld:VendorOption name="partials">true</sld:VendorOption>
+@@ -328,7 +330,7 @@
+             </sld:Label>
+             <sld:Font>
+               <sld:CssParameter name="font-family">Inter, sans-serif</sld:CssParameter>
+-              <sld:CssParameter name="font-size">20</sld:CssParameter>
++              <sld:CssParameter name="font-size">40</sld:CssParameter>
+               <sld:CssParameter name="font-style">normal</sld:CssParameter>
+               <sld:CssParameter name="font-weight">bold</sld:CssParameter>
+             </sld:Font>
+@@ -345,7 +347,7 @@
+               </sld:PointPlacement>
+             </sld:LabelPlacement>
+             <sld:Halo>
+-              <sld:Radius>2</sld:Radius>
++              <sld:Radius>2.5</sld:Radius>
+               <sld:Fill>
+                 <sld:CssParameter name="fill">#0a0e1a</sld:CssParameter>
+                 <sld:CssParameter name="fill-opacity">0.75</sld:CssParameter>
+@@ -364,7 +366,7 @@
+             </sld:Label>
+             <sld:Font>
+               <sld:CssParameter name="font-family">Inter, sans-serif</sld:CssParameter>
+-              <sld:CssParameter name="font-size">12</sld:CssParameter>
++              <sld:CssParameter name="font-size">14</sld:CssParameter>
+               <sld:CssParameter name="font-style">normal</sld:CssParameter>
+               <sld:CssParameter name="font-weight">600</sld:CssParameter>
+             </sld:Font>
+@@ -388,7 +390,7 @@
+               </sld:Fill>
+             </sld:Halo>
+             <sld:Fill>
+-              <sld:CssParameter name="fill">#f8fafc</sld:CssParameter>
++              <sld:CssParameter name="fill">#1e6fd9</sld:CssParameter>
+             </sld:Fill>
+             <sld:VendorOption name="conflictResolution">false</sld:VendorOption>
+             <sld:VendorOption name="partials">true</sld:VendorOption>

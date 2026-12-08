@@ -125,11 +125,11 @@ const reglagesChanges = (x: Ctx) => { const e = empreinteUtilisateur(x.o.home); 
 
 const nomClone = (x: Ctx, b: string) => `c${x.noms.indexOf(b) + 1}`;
 
-function signaler(x: Ctx, k: number, phase: string, termines: number): void {
-  const f = join(x.o.racine, 'en-cours.json');
-  writeFileSync(`${f}.tmp`, JSON.stringify({ run: x.run, debut: x.debut, candidat: x.o.cand, reference: x.o.ref, bancs_total: 1, banc: x.s.id,
+export function signaler(x: Ctx, k: number, phase: string, termines: number): void {
+  const f = join(x.o.racine, 'en-cours.json'), t = `${f}.${process.pid}.tmp`; // L902 : r1 et r2 en même temps, un temporaire par processus (sinon l'un renomme celui de l'autre : ENOENT)
+  writeFileSync(t, JSON.stringify({ run: x.run, debut: x.debut, candidat: x.o.cand, reference: x.o.ref, bancs_total: 1, banc: x.s.id,
     etape: `${k}/${x.s.etapes.length}`, repetition: x.o.repetition ?? 1, repetitions: x.o.repetitions ?? 1, phase, phase_debut: new Date().toISOString(), termines }));
-  renameSync(`${f}.tmp`, f);
+  renameSync(t, f);
 }
 
 /** Suite du projet du clone ; JSON brut gardé dans le dossier du run (jamais dans le clone), erreur écrite à sa place. */

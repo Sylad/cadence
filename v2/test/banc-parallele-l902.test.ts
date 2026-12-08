@@ -175,6 +175,25 @@ const depSeq = (r: string, bin: string, decision = admis): Dep => ({ pret: () =>
   enfants: { lanceur: LANCEUR, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, pas_horloge_ms: 60_000 } });
 const histo = (r: string) => readFileSync(join(r, 'historique.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 
+describe('3e revue L902 : en-cours.json écrit par r1 et r2 en même temps', () => {
+  it('deux processus qui signalent leur phase dans la même racine ne se volent pas le temporaire (ENOENT au renommage : r1 rouge 1 fois sur 3)', async () => {
+    const r = dossierTemp('banc-l902-encours-'), f = join(r, 'signale.mjs'), passage = join(import.meta.dirname, '..', 'src', 'sequence', 'passage.ts');
+    writeFileSync(f, `import { signaler } from ${JSON.stringify(passage)};
+const x = { o: { racine: ${JSON.stringify(r)}, cand: 'c', ref: 'A', repetition: Number(process.argv[2]), repetitions: 2 }, s: { id: 's1', etapes: [1, 2] }, run: 'r', debut: '' };
+while (Date.now() < Number(process.argv[3])); // départ commun : les deux écrivent pendant la même seconde
+for (let i = 0; i < 2000; i++) signaler(x, 1, 'bras', i);
+`);
+    const depart = String(Date.now() + 2000), codes = await Promise.all([1, 2].map((k) => new Promise<number | null>((ok) => {
+      const p = spawn(process.execPath, ['--import', join(FOND, 'ts.mjs'), f, String(k), depart], { stdio: ['ignore', 'ignore', 'pipe'] });
+      let err = ''; p.stderr.on('data', (b: Buffer) => { err += String(b); });
+      p.on('close', (c) => { if (c) console.error(err); ok(c); });
+    })));
+    expect(codes).toEqual([0, 0]);
+    expect(JSON.parse(readFileSync(join(r, 'en-cours.json'), 'utf8'))).toMatchObject({ banc: 's1', etape: '1/2', termines: 1999 });
+    expect(readdirSync(r).filter((n) => n.endsWith('.tmp'))).toEqual([]);
+  }, 30_000);
+});
+
 describe('bench sequence --paralleles 2 : les répétitions r1 et r2 en même temps, chacune avec ses clones et ses ports (L902)', () => {
   it('refusé (code 2) quand le banc de bruit n\'admet pas le parallèle ; --paralleles invalide : usage', async () => {
     const r = racineSequence(), io = ioTest({ BENCH_ROOT: r, HOME: r });

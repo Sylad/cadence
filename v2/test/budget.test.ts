@@ -246,9 +246,11 @@ describe('budget de lignes de v2/src (cause C4 de l\'échec du 07-11, R29)', () 
   // L919 (D-41) : bench 3040 (+3), mesure 4028, run 1786 (+1), noyau 3195 (+10 : run.ts +1, rapport.ts +9) : le bilan du banc rend une ligne par cause C1–C5
   // de la V1 (import et appel dans bilan.ts) ; l'état du run note chaque --reponse du lead (noterReponse, EtatRapport.reponses) ; le calcul vit dans
   // scripts/causes-v1.mjs, sans ligne tassée.
-  it('les totaux sont ceux de R29 : noyau 3195, mesure 4028 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987, L992, L995, L983, L1014, revue L1014, L1038, L1067, L1077, revue L1077, L1074, revue L1077 r2, L1080, L1075, revue L1080, L1082, revue L1082, L1098, revue L1098, L875, L882, L820, L874, L816/t1, L900, L897, L919)', () => {
+  // Revue L919 : noyau 3211 (+16, rapport.ts ; run.ts inchangé) : le run note chaque tronçon de travail (reprendreTravail par tenu, noterTravail par fin,
+  // EtatRapport.travail) ; le bilan les somme au lieu de mesurer jusqu'à la dernière écriture de l'état (un --reponse ou --clore tardif), sans ligne tassée.
+  it('les totaux sont ceux de R29 : noyau 3211, mesure 4028 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987, L992, L995, L983, L1014, revue L1014, L1038, L1067, L1077, revue L1077, L1074, revue L1077 r2, L1080, L1075, revue L1080, L1082, revue L1082, L1098, revue L1098, L875, L882, L820, L874, L816/t1, L900, L897, L919, revue L919)', () => {
     expect(Object.keys(budget).sort()).toEqual(['mesure', 'noyau']);
-    expect([budget.noyau.total, budget.mesure.total]).toEqual([3195, 4028]);
+    expect([budget.noyau.total, budget.mesure.total]).toEqual([3211, 4028]);
   });
   for (const [nom, g] of Object.entries(budget)) {
     it(`groupe ${nom} : la somme des budgets ne dépasse pas ${g.total}`, () =>

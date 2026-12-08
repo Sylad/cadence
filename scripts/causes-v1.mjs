@@ -65,16 +65,24 @@ function portee(portes, ciblee) {
   return `${l.length} ${ciblee ? 'ciblée(s)' : 'complète(s)'} dont ${r} rouge(s)${l.length && !r ? ' (sans rouge)' : ''}`;
 }
 
-/** C3 : temps de porte contre temps de travail (durée du run moins ses portes), portes rouges par portée, runs à plus de PORTES_MAX portes. */
+/** Temps de travail d'un run : la somme de ses tronçons de travail (`travail`, noté par cadence run depuis la revue de L919), sans l'attente du lead
+ * entre une fin et un --reponse, ni ce qui suit la dernière fin (--clore, réécriture de l'état) ; null pour un état d'avant, qui ne les note pas. */
+export function tempsTravail(r) {
+  if (!Array.isArray(r.travail)) return null;
+  return somme(r.travail, (x) => Math.max(0, (Date.parse(x.fin) - Date.parse(x.debut)) / 1000) || 0);
+}
+
+/** C3 : temps de porte contre temps de travail (tronçons de travail du run moins ses portes), portes rouges par portée, runs à plus de PORTES_MAX portes. */
 export function ligneC3(runs) {
-  const portes = runs.flatMap((r) => r.portes ?? []);
-  const finis = runs.filter((r) => r.fin && r.portes?.length && Date.parse(r.fin) > Date.parse(r.debut));
-  const porte = dureePortes(finis.flatMap((r) => r.portes));
-  const travail = Math.max(0, somme(finis, (r) => (Date.parse(r.fin) - Date.parse(r.debut)) / 1000) - porte);
+  const portes = runs.flatMap((r) => r.portes ?? []), avecPortes = runs.filter((r) => r.portes?.length);
+  const mesures = avecPortes.filter((r) => tempsTravail(r) !== null);
+  const porte = dureePortes(mesures.flatMap((r) => r.portes));
+  const travail = somme(mesures, (r) => Math.max(0, tempsTravail(r) - dureePortes(r.portes)));
   const rapport = travail > 0 ? `${heures(travail)} de travail (${fr(porte / travail, 2)} h de porte par heure de travail)` : 'un travail non mesuré';
+  const notes = mesures.length < avecPortes.length ? ` (travail noté sur ${mesures.length} run(s) à porte sur ${avecPortes.length}, noté depuis la revue de L919)` : '';
   const empiles = runs.filter((r) => (r.portes?.length ?? 0) > PORTES_MAX).length;
   return `- C3 portes empilées : ${portes.length} porte(s) jouée(s) : ${portee(portes, true)}, ${portee(portes, false)} ;`
-    + ` temps de porte ${heures(porte)} pour ${rapport} ; runs à plus de ${PORTES_MAX} portes : ${empiles} — ${V1.C3}`;
+    + ` temps de porte ${heures(porte)} pour ${rapport}${notes} ; runs à plus de ${PORTES_MAX} portes : ${empiles} — ${V1.C3}`;
 }
 
 /** C4 : lignes de v2/ ajoutées et retirées sur la fenêtre, options ajoutées à v2/options.json sans rapport de banc (hors docs/v2/mesures/). */
@@ -110,14 +118,14 @@ export function lignesCausesV1({ runs, depuis, jusqua, c4 }) {
 }
 
 const estEtat = (e) => !!e && typeof e === 'object' && typeof e.id === 'string' && typeof e.debut === 'string' && typeof e.etat === 'string';
-/** Les états de `cadence run` d'un dossier de runs (`.cadence-run/`) ; un fichier illisible ou qui n'est pas un état est ignoré.
- * `fin` : la dernière écriture de l'état, que fin() du run sauve en dernier (--clore la repousse à la clôture). */
+/** Les états de `cadence run` d'un dossier de runs (`.cadence-run/`) ; un fichier illisible ou qui n'est pas un état est ignoré. La date du fichier
+ * n'est pas lue : --clore ou un --reponse tardif la repoussent (revue L919), le temps de travail vient des tronçons notés (`travail`). */
 export function lireRuns(dossier) {
   if (!existsSync(dossier)) return [];
   return readdirSync(dossier).filter((f) => f.endsWith('.json')).flatMap((f) => {
     try {
       const e = JSON.parse(readFileSync(join(dossier, f), 'utf8'));
-      return estEtat(e) ? [{ ...e, fin: statSync(join(dossier, f)).mtime.toISOString() }] : [];
+      return estEtat(e) ? [e] : [];
     } catch { return []; }
   });
 }

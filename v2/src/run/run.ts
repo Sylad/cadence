@@ -16,7 +16,7 @@ import { champsDepart, correctionAuPlafond, plafondDuDepot, renduAuLancement, ro
 import { heureLocale, nomLimite, reconnaitreQuota, type Quota } from './quota.js';
 import { causeSession, ligneCause } from '../trace.js'; import { echecOuReprise, lignesReprisesApi, type EtatApi } from '../../../scripts/reprise-api.mjs'; // erreur d'API passagère, la même session reprise
 import { arreterGroupe, dansGroupe, dormir, type AvecGroupe } from '../processus.js';
-import { CONSIGNE_FINI, garderRapport, noterReponse, origineRapport, type EtatRapport } from '../rapport.js';
+import { CONSIGNE_FINI, garderRapport, noterReponse, noterTravail, origineRapport, reprendreTravail, type EtatRapport } from '../rapport.js';
 import { cheminWorktree, HOOKS, OUTILS_DU_LEAD, reglagesRun } from '../socle.js';
 import { briefRegistre, entreeCommitee, lignesEtatsRemis, preparerRegistre, registreAIntegrer, registreOuvert } from '../registre.js';
 import { fichiersNonCommites, nommerFichiers } from '../../../scripts/arbre-non-commite.mjs'; // même lecture que src/repo/repo-held.ts
@@ -107,7 +107,7 @@ function tenir(e: Etat): void {
  * Un run tué par un signal ne passe pas ici : son fichier reste, mais un porteur mort (pid absent ou repris, `start` à l'appui) ne tient rien.
  */
 function tenu(e: Etat, o: Opts, corps: () => Etat): Etat {
-  tenir(e); const retirer = inscrireCreneau(e); // le run vivant prend un créneau de sessions (../verrou.ts)
+  tenir(reprendreTravail(e)); const retirer = inscrireCreneau(e); // le run vivant prend un créneau de sessions (../verrou.ts)
   try {
     return dansGroupe(e, o.out, corps); // ce qu'un run tué a laissé est arrêté ; tout ce que le run lance porte sa marque, fin() l'arrête
   } catch (x) {
@@ -445,7 +445,7 @@ function fin(e: Etat, o: Opts, registre = registreOuvert(e.worktree)): Etat {
   arreterGroupe(e, o.out); // tout ce que le run a lancé est arrêté, à chaque fin
   if (e.etat !== 'integre' && existsSync(e.worktree)) { e.tete = essaiGit(e.worktree, 'rev-parse', 'HEAD').stdout.trim() || e.tete; noterNouveautes(e); }
   rmSync(fichierTenu(e.repo), { force: true }); // rend la branche, puis raf applique le plan mis en attente pendant le run (refusé si un autre programme la tient)
-  const attente = appliquerAttente(e, o.raf); // ses lignes sont dites après la ligne de fin
+  const attente = appliquerAttente(noterTravail(e), o.raf); // ses lignes sont dites après la ligne de fin ; le tronçon de travail finit ici (revue L919)
   const duree = Math.round((Date.now() - Date.parse(e.debut)) / 1000);
   const ou = e.integre ? ` (${e.cible} = ${e.integre})` : '', rapport = e.rapport_tour ? ` · ${origineRapport(e)}` : '';
   o.out(`cadence run ${e.id} : ${e.etat}${ou} · ${duree} s · ${e.cout_usd.toFixed(2)} $${rapport}${e.detail ? `\n${e.detail}` : ''}`);

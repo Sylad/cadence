@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { c4DuDepot, lignesCausesV1, lireRuns, type RunCause } from '../../scripts/causes-v1.mjs';
+import { c4DuDepot, lignesCausesV1, lireRuns, tempsTravail, type RunCause } from '../../scripts/causes-v1.mjs';
 import { bench } from '../src/bench/cli.js';
 import { executerRun, repondreRun, type Etat } from '../src/run/run.js';
 import { ioTest } from './cli.test.js';
@@ -21,11 +21,11 @@ const ligne = (runs: RunCause[], c: string, c4: Parameters<typeof lignesCausesV1
 describe('les 5 causes de la V1 : une ligne chacune, chiffres prêts à lire', () => {
   const runs: RunCause[] = [
     // L1 : livré en une session, deux portes vertes
-    run('1', { lot: 'L1', fin: '2026-11-20T11:00:00Z', portes: [{ ciblee: true, ok: true, duree_s: 300 }, { ciblee: false, ok: true, duree_s: 600 }] }),
+    run('1', { lot: 'L1', travail: [{ debut: '2026-11-20T10:00:00Z', fin: '2026-11-20T11:00:00Z' }], portes: [{ ciblee: true, ok: true, duree_s: 300 }, { ciblee: false, ok: true, duree_s: 600 }] }),
     // L2 : rendu par une revue qui parle de la fiche, relancé (correction après revue), sur fable ; trois portes dans le 2e run
     run('2a', { lot: 'L2' }),
     run('2b', { lot: 'L2', correction_revue: true, revue: NC('non conforme : la fiche docs/specs/x/fiche.yaml a 3 écarts'), passes: [{ modele: 'opus' }, { modele: 'fable' }],
-      fin: '2026-11-21T12:00:00Z', debut: '2026-11-21T10:00:00Z', portes: [{ ciblee: false, ok: false, duree_s: 1200 }, { ciblee: false, ok: false, duree_s: 1200 }, { ciblee: false, ok: true, duree_s: 1200 }],
+      travail: [{ debut: '2026-11-21T10:00:00Z', fin: '2026-11-21T12:00:00Z' }], debut: '2026-11-21T10:00:00Z', portes: [{ ciblee: false, ok: false, duree_s: 1200 }, { ciblee: false, ok: false, duree_s: 1200 }, { ciblee: false, ok: true, duree_s: 1200 }],
       reponses: [{ date: '2026-11-21T11:00:00Z', etat: 'porte-rouge' }, { date: '2026-11-21T11:30:00Z', etat: 'attente' }] }),
     // L3 : rendu par une revue sur la demande, puis clos à la main
     run('3a', { lot: 'L3' }), run('3b', { lot: 'L3', correction_revue: true, revue: NC('non conforme : le bouton demandé manque'), clos: { date: '2026-11-22' }, reponses: [] }),
@@ -51,6 +51,21 @@ describe('les 5 causes de la V1 : une ligne chacune, chiffres prêts à lire', (
       + ' temps de porte 1,3 h pour 1,8 h de travail (0,71 h de porte par heure de travail) ; runs à plus de 2 portes : 1'
       + ' — V1 : 24 min de porte pour 4 min de travail, porte « fin de lot » à 0 rouge ; visé : 2 portes au plus par run');
   });
+  it('C3 (revue L919) : l\'attente du lead avant un --reponse tardif et un --clore tardif ne comptent pas comme du travail', () => {
+    // rendu porte rouge à 10:30, le lead répond à 15:00, la session reprend jusqu'à 15:20, rendu de nouveau, clos à 18:00 (la dernière écriture de l'état)
+    const tardif = run('t', { lot: 'L5', etat: 'porte-rouge', debut: '2026-11-23T10:00:00Z', clos: { date: '2026-11-23T18:00:00Z' },
+      reponses: [{ date: '2026-11-23T15:00:00Z', etat: 'porte-rouge' }], portes: [{ ciblee: false, ok: false, duree_s: 300 }, { ciblee: false, ok: false, duree_s: 300 }],
+      travail: [{ debut: '2026-11-23T10:00:00Z', fin: '2026-11-23T10:30:00Z' }, { debut: '2026-11-23T15:00:00Z', fin: '2026-11-23T15:20:00Z' }] });
+    expect(tempsTravail(tardif)).toBe(50 * 60); // et non 8 h, du départ à la clôture
+    // 600 s de porte pour 3000 − 600 = 2400 s de travail
+    expect(ligne([tardif], 'C3')).toContain('temps de porte 0,2 h pour 0,7 h de travail (0,25 h de porte par heure de travail) ;');
+    // un état d'avant la revue ne note pas ses tronçons : hors de la mesure, et la ligne le dit
+    const ancien = run('a', { lot: 'L6', portes: [{ ciblee: true, ok: true, duree_s: 60 }] });
+    expect(tempsTravail(ancien)).toBeNull();
+    expect(ligne([tardif, ancien], 'C3')).toContain('temps de porte 0,2 h pour 0,7 h de travail (0,25 h de porte par heure de travail)'
+      + ' (travail noté sur 1 run(s) à porte sur 2, noté depuis la revue de L919) ;');
+    expect(ligne([ancien], 'C3')).toContain('temps de porte 0,0 h pour un travail non mesuré (travail noté sur 0 run(s) à porte sur 1');
+  });
   it('C4 : lignes de v2/ et options ajoutées sans rapport de banc ; sans git : non mesuré', () => {
     const c4 = { ajoutees: 120, retirees: 30, lignes: 7000, budget: 7206, optionsAjoutees: [['bench --x', 'docs/v2/banc.md'], ['run --y', 'docs/v2/mesures/y.md']] as [string, string][] };
     expect(ligne(runs, 'C4', c4)).toBe('- C4 mécanismes sans mesure : v2/ +120 −30 lignes sur la fenêtre (7000 aujourd\'hui, budget 7206) ; options ajoutées : 2, dont 1 sans rapport de banc (bench --x)'
@@ -70,14 +85,14 @@ describe('les 5 causes de la V1 : une ligne chacune, chiffres prêts à lire', (
 });
 
 describe('lecture : états de cadence run et historique de v2/', () => {
-  it('lireRuns ignore un fichier illisible ou qui n\'est pas un état ; la fin du run : la dernière écriture de son état', () => {
+  it('lireRuns ignore un fichier illisible ou qui n\'est pas un état ; la date du fichier (repoussée par --clore) n\'est pas lue', () => {
     const d = dossierTemp('runs-l919-');
     writeFileSync(join(d, 'a-1.json'), JSON.stringify({ id: '1', debut: '2026-11-20T10:00:00Z', etat: 'integre' }));
     utimesSync(join(d, 'a-1.json'), new Date('2026-11-20T12:00:00Z'), new Date('2026-11-20T12:00:00Z'));
     writeFileSync(join(d, 'a-3.json'), '{ illisible');
     writeFileSync(join(d, 'verrou.json'), JSON.stringify({ id: 'x', repo: '/p', fichier: '/p/x.json' }));
     writeFileSync(join(d, 'a-1.verrou'), '{}');
-    expect(lireRuns(d).map((r) => [r.id, r.fin])).toEqual([['1', '2026-11-20T12:00:00.000Z']]);
+    expect(lireRuns(d)).toEqual([{ id: '1', debut: '2026-11-20T10:00:00Z', etat: 'integre' }]);
     expect(lireRuns(join(d, 'absent'))).toEqual([]);
   });
   it('c4DuDepot : lignes ajoutées et retirées de v2/src et v2/hooks depuis la fenêtre, options apparues', () => {
@@ -108,6 +123,9 @@ describe('cadence run note les réponses du lead (C5), et bench bilan rend les 5
     expect(e2.etat).toBe('integre');
     const etat = JSON.parse(readFileSync(e2.fichier, 'utf8')) as Etat;
     expect(etat.reponses).toEqual([{ date: new Date(t + 30 * 60_000).toISOString(), etat: 'porte-rouge' }]);
+    // revue L919 : un tronçon de travail par passage (lancement, puis reprise par --reponse), sans les 30 min d'attente du lead entre les deux
+    const lance = new Date(t).toISOString(), repris = new Date(t + 30 * 60_000).toISOString();
+    expect(etat.travail).toEqual([{ debut: lance, fin: lance }, { debut: repris, fin: repris }]);
     const racine = dossierTemp('banc-l919-'), io = ioTest({ BENCH_ROOT: racine }); io.now = () => new Date('2026-11-29T00:00:00Z');
     expect(await bench(['bilan'], io, repo)).toBe(0);
     const i = io.sortie.findIndex((l) => l.startsWith('Les 5 causes de l\'échec de la V1'));

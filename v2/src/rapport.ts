@@ -120,10 +120,26 @@ export function garderRapport(e: EtatRapport, messages: Message[], out: (l: stri
 export interface EtatRapport {
   rapport?: string; rapport_tour?: number; rapport_sans_marqueur?: true; messages?: Message[];
   reponses?: { date: string; etat: string }[];
+  /** Revue L919 : chaque tronçon où le run travaille (de la prise de la branche à sa fin), sans l'attente du lead entre deux ni la clôture. */
+  travail?: { debut: string; fin: string }[];
 }
 /** Note la réponse du lead à un run rendu, avant qu'il ne reparte ; rend l'état. */
 export function noterReponse<E extends EtatRapport & { etat: string }>(e: E): E {
   e.reponses = [...(e.reponses ?? []), { date: new Date().toISOString(), etat: e.etat }];
+  return e;
+}
+/** Le début du tronçon de travail en cours de chaque état (run/run.ts : pris par tenu, fermé par fin ; l'attente du lead entre deux n'en est pas). */
+const reprises = new WeakMap<EtatRapport, string>();
+export function reprendreTravail<E extends EtatRapport>(e: E): E {
+  reprises.set(e, new Date().toISOString());
+  return e;
+}
+/** Note le tronçon de travail qui finit maintenant ; le bilan du banc somme ces tronçons (C3). Rend l'état. */
+export function noterTravail<E extends EtatRapport>(e: E): E {
+  const debut = reprises.get(e);
+  if (!debut) return e;
+  e.travail = [...(e.travail ?? []), { debut, fin: new Date().toISOString() }];
+  reprises.delete(e);
   return e;
 }
 const SANS_MARQUEUR = 'rapport sans marqueur : à vérifier dans le journal';

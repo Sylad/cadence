@@ -5512,9 +5512,12 @@ lots:
     finished: 2026-12-08
   - id: L950
     title: "Suite de L865 (revue 29-11, bilans/2026-11-29/L865-code.md) : le test à deux processus reste vert sans le verrou (le réessai suffit) — écrire un test qui échoue sans le verrou (cas « modifications non commitées » de L774), corriger la phrase « sans le verrou, 3 fois sur 3 » (docs/v2/2026-11-09-cadence-run.md:65), et ne réessayer que index.lock / ref verrouillée transitoires (VERROU_GIT, integration.ts:17 rejoue un conflit de dossier durable 5 s) ; mesure : le nouveau test rougit sans le verrou"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-11-29
+    review: { date: 2026-12-08, verdict: "conforme : revue auto da99f523 (.cadence/revues/cadence-L950.md), reporté sur main 4e0f3d11", commit: 4e0f3d1160900d23a34eb30e4b350ee90da7708d }
+    started: 2026-12-08
+    finished: 2026-12-08
   - id: L951
     title: "Budget de lignes de v2/src contourné : le 29-11, trois lots (L865, L943 ou L923, L864) ont chacun monté run (1478 → 1540 → 1546) en prenant sur deliver, module absent de v2/src — le budget ne borne plus rien. Retirer le budget fictif de deliver (somme réelle), et qu'un dépassement de run ouvre une décision du lead (lot de découpe ou hausse motivée) au lieu d'un transfert en silence ; mesure : plus aucun transfert de budget sans note du lead sur 2 semaines"
     status: todo

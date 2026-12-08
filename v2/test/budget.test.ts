@@ -276,6 +276,8 @@ describe('budget de lignes de v2/src (cause C4 de l\'échec du 07-11, R29)', () 
   // (revue de code et UX en sous-agents de la même session, correction au plus 2 passes, verdicts raf review|ux, push, deliver et QA) ; ses règles vivent
   // dans scripts/boucle-du-run.mjs, sans ligne tassée. Revue L947 (refait depuis main) : run 2132 (+13 : boucle.ts +13, run.ts inchangé), noyau 3573 : reprise en revue
   // sans porte en plus (M1), tête non remise dite (m1), livraison et QA dites après la ligne de fin (m2).
+  // L953 : hooks 527 (+7, hausse du lead du 08-12 dans « hausses »), noyau 3580 : cadence-permise.mjs refuse tout gh hors lecture (Bash(gh:*) levé pour lire
+  // l'issue citée par la demande) ; la règle (ghHorsLecture : sous-commandes de lecture, gh api en GET) vit dans scripts/commandes-du-brief.mjs, sans ligne tassée.
   it('les groupes sont ceux de R29 (noyau, mesure) et chaque total est la somme de ses modules (L951 : plus de budget fictif où puiser)', () => {
     expect(Object.keys(budget).sort()).toEqual(['mesure', 'noyau']);
     for (const g of Object.values(budget)) expect(g.total).toBe(Object.values(g.modules).reduce((a, b) => a + b, 0));

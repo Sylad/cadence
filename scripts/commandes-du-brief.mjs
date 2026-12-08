@@ -126,15 +126,15 @@ export function consigneAnalyse(repo, demande, lot, declare) {
 
 /** Les interdits de la session : `Bash(cadence:*)` remplacé par chaque outil de cadence sauf ceux d'OUTILS_PERMIS ; `spec` (fiches nommées au
  * brief, `specCheck`) : `cadence spec` permise sauf ses verbes du lead, le reste (`<lot> on|off`, qui écrit le plan)
- * refusé par le hook ; sinon `cadence spec` interdite.
+ * refusé par le hook ; sinon `cadence spec` interdite. `Bash(gh:*)` levé (L953) : gh hors lecture est refusé par le même hook (ghHorsLecture).
  */
 export const interditsDuRun = (interdits, { specCheck = false } = {}) => interdits.flatMap((x) => (x === 'Bash(cadence:*)'
   ? [...OUTILS_CADENCE.filter((t) => !OUTILS_PERMIS.includes(t)).map((t) => `Bash(cadence ${t}:*)`),
-    ...(specCheck ? SPEC_DU_LEAD.map((v) => `Bash(cadence spec ${v}:*)`) : ['Bash(cadence spec:*)'])] : [x]));
+    ...(specCheck ? SPEC_DU_LEAD.map((v) => `Bash(cadence spec ${v}:*)`) : ['Bash(cadence spec:*)'])] : x === 'Bash(gh:*)' ? [] : [x]));
 
 /**
- * Les réglages de la session avec le hook PreToolUse qui refuse tout cadence ou raf hors `cadence analyse` bornée et, avec `specCheck`, `cadence spec check|qa`
- * (`hooks` : le dossier v2/hooks). */
+ * Les réglages de la session avec le hook PreToolUse qui refuse tout cadence ou raf hors `cadence analyse` bornée et, avec `specCheck`, `cadence spec check|qa`,
+ * et tout gh hors lecture (L953) (`hooks` : le dossier v2/hooks). */
 export const avecRefusCadence = (reglages, hooks, { specCheck = false } = {}) => ({ ...reglages, hooks: { ...reglages.hooks, PreToolUse: [...(reglages.hooks?.PreToolUse ?? []),
   { matcher: 'Bash', hooks: [{ type: 'command', command: `node "${join(hooks, 'cadence-permise.mjs')}"${specCheck ? ' --spec' : ''}`, timeout: 10 }] }] } });
 
@@ -228,12 +228,12 @@ function permise(programme, args, specCheck) {
   return specCheck && args[0] === 'spec' && (args[1] === 'check' || args[1] === 'qa');
 }
 
-/** Le premier segment de `commande` qui lance cadence ou raf autrement que `cadence analyse` bornée ou, avec `specCheck`, `cadence spec check|qa`, ou
- * null. `cwd` : le dossier de la session (chemins relatifs de `node …/dist/cli.js`). Lecture du texte : variables, `eval`, `xargs`, `sh -c '…'` /
- * `bash -c '…'` ne sont pas ouverts. */
-export function cadenceHorsPermises(commande, cwd, { specCheck = false } = {}) {
+/** Un mot du shell : texte entre guillemets compris (`-H "Accept: x"` fait deux mots, pas trois). */
+const MOT = /(?:"[^"]*"?|'[^']*'?|[^\s"'])+/g;
+/** Les mots de chaque segment de `commande`, sans redirections ni ce qui précède le programme (affectations, env, sudo, npx…). */
+function* programmes(commande, cwd) {
   for (const segment of segmentsDe(String(commande))) {
-    const mots = sansRedirections(segment.trim().replace(/(?:npm|pnpm|yarn)\s+(?:exec|dlx)\b/g, 'npx').split(/\s+/).filter(Boolean))
+    const mots = sansRedirections(segment.trim().replace(/(?:npm|pnpm|yarn)\s+(?:exec|dlx)\b/g, 'npx').match(MOT) ?? [])
       .map((w) => w.replace(/^["']|["']$/g, ''));
     let avant = '';
     while (mots.length && PREFIXE.test(mots[0]) && !programmeDe(mots[0], cwd)) {
@@ -241,8 +241,49 @@ export function cadenceHorsPermises(commande, cwd, { specCheck = false } = {}) {
       if (!mot.startsWith('-')) avant = mot.replace(/^\S*\//, '');
       else if (AVEC_VALEUR[avant]?.has(mot)) mots.shift();
     }
-    const programme = programmeDe(mots[0] ?? '', cwd);
-    if (programme && !permise(programme, mots.slice(1), specCheck)) return segment.trim();
+    yield { segment: segment.trim(), mots };
   }
+}
+
+/** Le premier segment de `commande` qui lance cadence ou raf autrement que `cadence analyse` bornée ou, avec `specCheck`, `cadence spec check|qa`, ou
+ * null. `cwd` : le dossier de la session (chemins relatifs de `node …/dist/cli.js`). Lecture du texte : variables, `eval`, `xargs`, `sh -c '…'` /
+ * `bash -c '…'` ne sont pas ouverts. */
+export function cadenceHorsPermises(commande, cwd, { specCheck = false } = {}) {
+  for (const { segment, mots } of programmes(commande, cwd)) {
+    const programme = programmeDe(mots[0] ?? '', cwd);
+    if (programme && !permise(programme, mots.slice(1), specCheck)) return segment;
+  }
+  return null;
+}
+
+/** L953 : gh en lecture seule dans une session de run (lire l'issue citée par la demande). Les sous-commandes qui ne font que lire, toutes options
+ * permises ; `gh api` en GET seulement : sans -f, -F, --field, --raw-field, --input (qui passent en POST), sans -X autre que GET, sans `graphql`
+ * (une mutation y passe), sans en-tête qui change la méthode. Tout le reste de gh (issue create|comment|close, pr merge, auth token, alias,
+ * extension…) est refusé. */
+const GH_LECTURE = new Set(['issue view', 'issue list', 'issue status', 'pr view', 'pr list', 'pr diff', 'pr checks', 'pr status', 'repo view',
+  'release view', 'release list', 'run view', 'run list', 'search issues', 'search prs', 'search code', 'search repos', 'search commits', 'label list']);
+const GH_API_OPTIONS = new Set(['--paginate', '--slurp', '-i', '--include', '--silent', '--verbose']);
+const GH_API_VALEUR = new Set(['-q', '--jq', '-t', '--template', '-H', '--header', '--cache', '--hostname', '-X', '--method']);
+/** `--option=valeur` coupé en deux mots. */
+const coupe = (a) => (a.startsWith('--') && a.includes('=') ? [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)] : [a]);
+/** La valeur d'une option de `gh api` : présente, GET pour -X, et un en-tête qui ne nomme pas de méthode (X-HTTP-Method-Override). */
+const valeurPermise = (o, v) => v !== undefined && (!['-X', '--method'].includes(o) || v.toUpperCase() === 'GET')
+  && (!['-H', '--header'].includes(o) || !/method/i.test(v));
+function ghApiLecture(args) {
+  const mots = args.flatMap(coupe), chemins = [];
+  for (let i = 0; i < mots.length; i++) {
+    if (!mots[i].startsWith('-')) chemins.push(mots[i]);
+    else if (GH_API_VALEUR.has(mots[i])) {
+      if (!valeurPermise(mots[i], mots[++i])) return false;
+    } else if (!GH_API_OPTIONS.has(mots[i])) return false;
+  }
+  return chemins.length === 1 && chemins[0] !== 'graphql';
+}
+const ghLecture = (args) => (args[0] === 'api' ? ghApiLecture(args.slice(1)) : GH_LECTURE.has(`${args[0]} ${args[1]}`));
+
+/** Le premier segment de `commande` qui lance gh autrement qu'en lecture (GH_LECTURE, `gh api` en GET), ou null ; même lecture du texte que
+ * cadenceHorsPermises. */
+export function ghHorsLecture(commande, cwd) {
+  for (const { segment, mots } of programmes(commande, cwd)) if (/^(?:\S*\/)?gh$/.test(mots[0] ?? '') && !ghLecture(mots.slice(1))) return segment;
   return null;
 }

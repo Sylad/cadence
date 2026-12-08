@@ -5452,6 +5452,8 @@ lots:
     status: todo
     estimate: 2
     created: 2026-11-29
+    notes:
+      - { date: 2026-12-08, text: "08-12 : prototype hors session dans le dossier parent (revue auto + intégration + correction en tête) — voir le lot du moteur créé le même jour ; ses mesures diront si la boucle dans la session (L947) apporte en plus." }
   - id: L948
     title: "raf drop écrit le plan de main pendant qu'un cadence run tient la branche, alors que raf add et raf demande sont mis en attente (plan-en-attente.yaml) — vécu le 29-11 à 11 h 33, 34 drops du tri D-48 écrits et commités sur main pendant le run 20261129102446-2302268 de L943 ; mesure : toute écriture de raf (drop, todo, note, status, review, ux) suit la même règle d'attente, un test par commande"
     status: done
@@ -6673,6 +6675,11 @@ lots:
     started: 2026-12-08
     review: { date: 2026-12-08, verdict: "conforme : revue auto de l'intégration L1103 au sha 6f500333 (.cadence/revues/cadence-L1103.md)", commit: null }
     finished: 2026-12-08
+  - id: L1104
+    title: "Moteur de lots (L1081) : la suite d'un lot rendu sans le lead — revue automatique (agent code-reviewer sans tête, worktree jetable, tests ciblés), puis selon le verdict : conforme → report de la branche sur main, tests ciblés, cas d'éval exigés, raf review/done ; non conforme → code reporté sur main et correction en tête de la file (refaire depuis main s'il ne se reporte pas), arrêt au 3e non conforme du jour. Reprend le prototype du dossier parent du 08-12 (scripts/revue-auto.sh, integrer-revu.sh, fusion-budget.py). Vécu 08-12 : ~60 lots rendus par jour, ~15 relus à la main ; 18 verdicts en 45 min avec la revue auto, puis 7 intégrations à la main par heure. Mesure : délai FINI → intégré (cible < 1 h), lots en attente de revue à 12 h (cible < 5), défauts échappés inchangés. Lien : L947 fait la même boucle DANS la session du run."
+    status: todo
+    estimate: 1
+    created: 2026-12-08
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

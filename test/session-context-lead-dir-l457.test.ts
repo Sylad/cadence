@@ -46,10 +46,10 @@ describe('session context depuis un sous-projet (L457)', () => {
     expect(r.out).not.toContain('lu dans')
   })
 
-  it('R4 — aucun parent ne porte lead: ni priority: : le dossier courant et le défaut 150000', async () => {
+  it('R4 — aucun parent ne porte lead: ni priority: : le dossier courant et le défaut 120000 (L938)', async () => {
     const t = tree('depth: 2\n', 'name: x\n')
     expect(findLeadDir(t.sub)).toBe(t.sub)
-    expect((await ctx(t.sub, 390_000)).out).toContain('seuil 150000 tokens : atteint')
+    expect((await ctx(t.sub, 390_000)).out).toContain('seuil 120000 tokens : atteint')
   })
 
   it('R5 — un yaml illisible en chemin est sauté ; la valeur invalide du lead trouvé reste refusée (exit 2)', async () => {

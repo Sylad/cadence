@@ -6,3 +6,4 @@ export function rendre(r: { total: Compte; parProjet: Record<string, Compte> }, 
 /** Ce qu'une correction après porte rouge a commité. */
 export interface Commits { commits?: number; fichiers?: string[] }
 export function avecMesure<T>(corrections: Commits[] | undefined, cwd: string, actif: boolean, f: () => T): T;
+export function mesureDesRuns<R>(argv: string[], mesure: (etats: Record<string, unknown>[]) => R, rendu: (r: R, dossier: string, depuis?: string) => string): string;

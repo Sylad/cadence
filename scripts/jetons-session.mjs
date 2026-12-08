@@ -1,6 +1,7 @@
 // L820 : les jetons d'une session de cadence run (v2/src/session/claude.ts, `lire`), gardés dans chaque passe de son état (`passes[].jetons`) pour que
 // `cadence perf` (src/perf/perf-runs.ts) remplisse « tokens par lot » et « part des tokens de revue » d'un lot fait par run.
 // JavaScript sans dépendance, comme scripts/plafond-escalade.mjs : v2 l'importe hors de son rootDir (le budget de lignes de v2/src, R29, garde la colle seule).
+import { contexteDeSession } from './contexte-session.mjs'; // L938 : le contexte de chaque appel et ce qui l'a fait grossir
 
 /** Un agent de revue : cadence:code-reviewer, ux-reviewer, qa-reviewer, un relecteur… */
 const AGENT_DE_REVUE = /review|revue|relect/i;
@@ -44,10 +45,14 @@ export function jetonsDeRevue(stdout) {
 
 /**
  * Les jetons d'une session qui a rendu son result : les quatre compteurs et `revue`, la part de ses agents de revue ; undefined quand le result n'a pas
- * de `modelUsage` (sortie json d'une version ancienne) : des jetons inconnus ne sont jamais 0.
+ * de `modelUsage` (sortie json d'une version ancienne) : des jetons inconnus ne sont jamais 0. L938 : `contexte`, le contexte de ses appels
+ * (scripts/contexte-session.mjs), absent quand le flux ne chiffre aucun appel.
  */
-export const jetonsDeSession = (modelUsage, stdout) =>
-  (modelUsage && typeof modelUsage === 'object' ? { ...jetonsDuResult(modelUsage), revue: jetonsDeRevue(stdout) } : undefined);
+export function jetonsDeSession(modelUsage, stdout) {
+  if (!modelUsage || typeof modelUsage !== 'object') return undefined;
+  const contexte = contexteDeSession(stdout);
+  return { ...jetonsDuResult(modelUsage), revue: jetonsDeRevue(stdout), ...(contexte ? { contexte } : {}) };
+}
 
 /** Note dans la passe d'un run l'id exact du modèle de sa session (issue #61) et ses jetons (L820) ; rien de ce que la sortie ne dit pas. */
 export function noterPasse(passe, id, jetons) {

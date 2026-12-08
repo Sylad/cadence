@@ -102,17 +102,19 @@ export function rendre(r, dossier, depuis) {
     'Avant L842 (étude du 25-11) : 22 corrections de porte sur 54 venaient de tests sensibles à la charge. La part « sans commit de code » ne compte que les passes mesurées.'].join('\n');
 }
 
-function principal(argv) {
+/** Une mesure sur les états des runs en ligne de commande (`[--runs <dossier .cadence-run>] [--depuis <date ISO>] [--json]`), partagée avec
+ * scripts/contexte-runs.mjs ; `mesure` lit les états, `rendu` en fait le texte. */
+export function mesureDesRuns(argv, mesure, rendu) {
   const o = { runs: join(dirname(process.cwd()), '.cadence-run') };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--json') o.json = true;
     else if (argv[i] === '--runs' || argv[i] === '--depuis') o[argv[i].slice(2)] = argv[++i];
     else throw new Error(`option inconnue : ${argv[i]} (attendu : --runs <dossier>, --depuis <date ISO>, --json)`);
   }
-  const r = mesurer(lireEtats(resolve(o.runs), o.depuis));
-  return o.json ? JSON.stringify(r, null, 2) : rendre(r, resolve(o.runs), o.depuis);
+  const r = mesure(lireEtats(resolve(o.runs), o.depuis));
+  return o.json ? JSON.stringify(r, null, 2) : rendu(r, resolve(o.runs), o.depuis);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try { console.log(principal(process.argv.slice(2))); } catch (err) { console.error(`passes-porte-rouge : ${err.message}`); process.exit(2); }
+  try { console.log(mesureDesRuns(process.argv.slice(2), mesurer, rendre)); } catch (err) { console.error(`passes-porte-rouge : ${err.message}`); process.exit(2); }
 }

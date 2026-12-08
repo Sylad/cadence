@@ -59,8 +59,8 @@ sessions (precheck, spec, mockup, accept, implement, review, UX); they were remo
 7. **Threshold and chaining.** Before every new run the lead reads `cadence session context`. While the context is under
    the threshold it chains: [`cadence suivant`](#suivant) answers the next lot to launch, in the
    declared priority, without asking the human « next? ». The threshold is in tokens, not in %: `lead.contextThreshold` in the `cadence.yaml` of the folder where the lead runs
-   (an integer ≥ 1, `150000` by default, because 60 % of a 1M window is 600k), and `session context` prints its verdict on a
-   second line (`seuil 150000 tokens : sous le seuil` or `atteint`). When it is reached, or when the figure cannot
+   (an integer ≥ 1, `120000` by default since L938, `150000` before, because 60 % of a 1M window is 600k), and `session context` prints its verdict on a
+   second line (`seuil 120000 tokens : sous le seuil` or `atteint`). When it is reached, or when the figure cannot
    be read (exit code 2: the band is not loaded, or its figure is stale), it starts nothing. A lot
    that came back handed back or not compliant is reported, not chained over; a question or a UX reservation
    pending on a lot never stops the chain on the other lots.

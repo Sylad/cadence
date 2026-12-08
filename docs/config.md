@@ -72,7 +72,7 @@ project's own file. `cadence lead tour` prints the settings it reads, so the lea
 lead:
   chain: on                 # on | off — default on (L772)
   ux: human                 # human | lead — default human (L197)
-  contextThreshold: 150000  # tokens of context from which the lead starts nothing new (L437)
+  contextThreshold: 120000  # tokens of context from which the lead starts nothing new (L437; 150000 before L938)
   arret: 19:30/20:00        # the evening deadlines, local time — absent by default (L904)
 ```
 
@@ -80,7 +80,7 @@ lead:
 |---|---|---|---|
 | `chain` | `on` | `on`: the three proposals of the tour are launched without waiting for an answer; no empty slot (as soon as a run, a review or a delivery hands back, the next drawable lot is launched); a question of a run that is reversible and sourced (code, doc, norm, decision already taken) is settled by the lead with `cadence run --reponse`, noted in the plan and relayed in one line; only the irreversible, a spending, a visual taste without a rule or a contradiction with the register of requests goes up to the human. `off`: the tour stops and waits for the priority, every question goes to the human. `true` and `false` are read as `on` and `off` | `enchaînement : on (…)` or `enchaînement : off (…)`, always |
 | `ux` | `human` | who records `raf ux` for a visible lot ([lead](lead.md)) | `verdict UX : lead …` when `lead`, last line |
-| `contextThreshold` | `150000` | an integer ≥ 1 read by `cadence session context` ([lead](lead.md)) | none |
+| `contextThreshold` | `120000` | an integer ≥ 1 read by `cadence session context` ([lead](lead.md)); `150000` until L938, lowered for shorter lead sessions | none |
 | `arret` | none | one or more local times `hh:mm` separated by `/`: the deadlines of the evening; `00:00` (or `24:00`) is the end of the day, not its start. The slots line of `lead tour` and `lead release` then gives the time and what is left before each deadline, with `⚠ trop tard pour un run de ~N min` when less than the median run (the `run` wall time of `cadence perf`, 30 min without one) is left ([lead](lead.md#the-evening-deadlines-leadarret)) | `… · créneaux libres : 1 sur 3 · il est 19:05 · 19:30 dans 25 min ⚠ trop tard pour un run de ~30 min · 20:00 dans 55 min` |
 
 Any other value is refused with the key at fault (`cadence.yaml · ✗ erreur : lead.chain doit être « on » ou « off », pas "parfois"`
@@ -271,7 +271,16 @@ run:
     keepAgents: [gis-expert]      # agents of the user or of a kept plugin (cadence:code-reviewer) the run may call
     keepSkills: [norme-etude]     # user skills kept even when nothing names them
     keepMcpServers: [context7]    # user MCP servers kept
+    bashOutputMax: 15000          # default 15000 (L938): characters kept of a Bash output, cut in the middle beyond; false: Claude Code's 30000
+    compactWindow: 160000         # default 160000 (L938): the window, in tokens, on which auto-compaction is decided; false: the model's (1M)
+    freshFix: true                # default true (L938): the red-gate fix of a light run in a new session with a summary; false: the same session
 ```
+
+**A bounded context (L938, D-45).** On 27-11 a call of a run carried 175k tokens on average (266k at most), and 41 % of its cost was
+the re-reading of that context. `bashOutputMax` and `compactWindow` go to the `env` key of the run's settings (`BASH_MAX_OUTPUT_LENGTH`,
+`CLAUDE_CODE_AUTO_COMPACT_WINDOW`): on a 1M window Claude Code never compacted a run. `freshFix` opens the fix after a red gate of a
+light run in a new session whose request is the fix, with the work's commits, files and report; a full run keeps resuming its session
+(a new one would have to read every piece again). The measure: `node scripts/contexte-runs.mjs` ([cadence run](v2/2026-11-09-cadence-run.md)).
 
 A skill is kept when the request, the brief or a kept `CLAUDE.md` names it as a word. It is cut when only something else names it: an
 `@import`, a page or script of the repository, another skill, the excluded parent `CLAUDE.md`. If a run of the project needs such a

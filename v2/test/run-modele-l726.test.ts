@@ -40,7 +40,7 @@ describe('cadence run : modèle de chaque passe (L726)', () => {
     expect(l).toContain('modèles : travail : Opus (par défaut) → id non lu');
   });
 
-  it('3e correction de porte rouge dans un même run : bascule sur fable, même session, et la fin le dit passe par passe', () => {
+  it('3e correction de porte rouge dans un même run : bascule sur fable (L938 : session neuve en mode léger), et la fin le dit passe par passe', () => {
     const repo = depot(), appels: Appels = [], { l, out } = io();
     const exec = fauxClaude([commite('a.txt'), commite('b.txt'), commite('c.txt'), commite('fait.txt')], appels);
     const e1 = executerRun({ repo, demande: 'x', exec, out: () => {} });
@@ -48,8 +48,10 @@ describe('cadence run : modèle de chaque passe (L726)', () => {
     const e3 = repondreRun(e1.id, repo, 'corrige', { exec, out }); // correction 2 (la réponse) rouge, puis correction 3 par le run lui-même
     expect(e3.etat).toBe('integre');
     expect(modeles(appels)).toEqual(['opus', 'opus', 'opus', 'fable']);
-    expect(appels[3].args).toEqual(expect.arrayContaining(['--resume', 's3'])); // la même session
-    expect(l).toContain('3e passe de correction : bascule sur fable, même session');
+    expect(appels[2].args).toEqual(expect.arrayContaining(['--resume', 's2'])); // la réponse du lead : la session de la correction 1
+    expect(appels[3].args).toContain('--session-id'); // L938 : la correction ouverte par le run léger, session neuve
+    expect(appels[3].args).not.toContain('--resume');
+    expect(l).toContain('3e passe de correction : bascule sur fable');
     expect(relire(e3).passes).toEqual([
       { quoi: 'travail', modele: 'opus', raison: 'par défaut' },
       { quoi: 'correction 1 (porte rouge)', modele: 'opus', raison: 'par défaut' },

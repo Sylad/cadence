@@ -27,11 +27,11 @@ async function ctx(dir: string, home: string) {
 }
 
 describe('lead.contextThreshold en tokens (L437)', () => {
-  it('R1 — sans réglage, le seuil est de 150000 tokens, quelle que soit la fenêtre (460k sur 1M = atteint, 100k = sous le seuil)', async () => {
+  it('R1 — sans réglage, le seuil est de 120000 tokens (L938, 150000 avant), quelle que soit la fenêtre (460k sur 1M = atteint, 100k = sous le seuil)', async () => {
     const hi = setup(null, 460_000)
-    expect((await ctx(hi.dir, hi.home)).out).toBe('ctx 46 % (460000/1000000)\nseuil 150000 tokens : atteint')
+    expect((await ctx(hi.dir, hi.home)).out).toBe('ctx 46 % (460000/1000000)\nseuil 120000 tokens : atteint')
     const lo = setup(null, 100_000)
-    expect((await ctx(lo.dir, lo.home)).out).toBe('ctx 10 % (100000/1000000)\nseuil 150000 tokens : sous le seuil')
+    expect((await ctx(lo.dir, lo.home)).out).toBe('ctx 10 % (100000/1000000)\nseuil 120000 tokens : sous le seuil')
   })
 
   it('R2 — le seuil du cadence.yaml du dossier remplace le défaut', async () => {
@@ -52,7 +52,7 @@ describe('lead.contextThreshold en tokens (L437)', () => {
     for (const y of [null, '', 'lead:\n', 'lead:\n  ux: lead\n', 'lead:\n  contextThreshold:\n', 'depth: 2\n']) {
       const d = tempDir()
       if (y !== null) writeFileSync(join(d, 'cadence.yaml'), y)
-      expect(readLeadContextThreshold(d), JSON.stringify(y)).toBe(150_000)
+      expect(readLeadContextThreshold(d), JSON.stringify(y)).toBe(120_000)
     }
   })
 
@@ -94,7 +94,7 @@ describe('lead.contextThreshold en tokens (L437)', () => {
     for (const p of ['skills/lead/SKILL.md', 'docs/lead.md']) {
       const md = read(p)
       expect(md, p).toContain('lead.contextThreshold')
-      expect(md, p).toContain('150000')
+      expect(md, p).toContain('120000')
       expect(md, p).not.toMatch(/\*\*60 %\*\*|from 60 %/i)
     }
     expect(read('docs/session.md')).toContain('lead.contextThreshold')

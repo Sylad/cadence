@@ -37,7 +37,7 @@ function pluginsActifs(worktree: string, env: NodeJS.ProcessEnv): string[] {
 export function reglagesRun(worktree: string, env: NodeJS.ProcessEnv = process.env, bras?: string, cites = ''): Record<string, unknown> {
   const actifs = pluginsActifs(worktree, env), coupes = actifs.filter((id) => !PLUGINS_GARDES.includes(id.split('@')[0]));
   return { ...(coupes.length ? { enabledPlugins: Object.fromEntries(coupes.map((id) => [id, false])) } : {}), disableClaudeAiConnectors: true, autoMemoryEnabled: false,
-    ...coupesSession(worktree, env, actifs.filter((id) => !coupes.includes(id)), cites), ...premierPlan(bras) };
+    ...coupesSession(worktree, env, actifs.filter((id) => !coupes.includes(id)), cites), ...premierPlan(bras, worktree) };
 }
 
 /**
@@ -135,11 +135,21 @@ export const HOTE = { matcher: 'Bash', hooks: [{ type: 'command', command: `node
  * son fichier de réglages, `{{HOOKS}}` remplacé comme le fait ecrireReglages) sont gardés : une clé du socle remplace celle du bras, elle ne s'y ajoute pas.
  * L816/t1 : le hook `scripts/captures-hors-depot.mjs` refuse une capture écrite dans le dépôt (Bash et outils MCP ; le dépôt : CLAUDE_PROJECT_DIR).
  * L897 : le hook `scripts/commandes-hote.mjs` refuse une commande qui tuerait la session (pkill -f…) ou changerait l'hôte (sudo, systemctl --user start…).
+ * L938 : le contexte borné par la même clé `env` (`run.session.bashOutputMax`, `compactWindow`) : sortie d'un Bash coupée au milieu au-delà de
+ * BASH_MAX_OUTPUT_LENGTH caractères, compactage automatique décidé sur une fenêtre de CLAUDE_CODE_AUTO_COMPACT_WINDOW jetons (non posées : `false`).
  */
-function premierPlan(bras?: string): { hooks: Record<string, unknown[]>; env: Record<string, string> } {
+function premierPlan(bras: string | undefined, worktree: string): { hooks: Record<string, unknown[]>; env: Record<string, string> } {
   const duBras = (bras ? (JSON.parse(readFileSync(bras, 'utf8').replaceAll('{{HOOKS}}', JSON.stringify(HOOKS).slice(1, -1))) as { hooks?: Record<string, unknown[]> }).hooks : undefined) ?? {};
   const hook = { matcher: 'Bash', hooks: [{ type: 'command', command: `node "${join(HOOKS, 'premier-plan.mjs')}"`, timeout: 10 }] };
-  return { hooks: { ...duBras, PreToolUse: [...(duBras.PreToolUse ?? []), hook, CAPTURES, HOTE] }, env: { BASH_MAX_TIMEOUT_MS: String(BASH_MAX_MS) } };
+  const env = { BASH_MAX_TIMEOUT_MS: String(BASH_MAX_MS), ...envContexte(optionsSession(worktree)) };
+  return { hooks: { ...duBras, PreToolUse: [...(duBras.PreToolUse ?? []), hook, CAPTURES, HOTE] }, env };
+}
+/** L938 : les variables de Claude Code qui bornent le contexte d'une session, selon `run.session` (une valeur `false` n'en pose aucune). */
+function envContexte(o: SessionRun): Record<string, string> {
+  const env: Record<string, string> = {};
+  if (o.bashOutputMax) env.BASH_MAX_OUTPUT_LENGTH = String(o.bashOutputMax);
+  if (o.compactWindow) env.CLAUDE_CODE_AUTO_COMPACT_WINDOW = String(o.compactWindow);
+  return env;
 }
 
 /** C1 : `run.worktreeOutside: true` dans le cadence.yaml du dépôt (une autre valeur que true ou false est refusée avant toute création) met le worktree sous

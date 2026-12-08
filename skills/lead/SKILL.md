@@ -101,6 +101,7 @@ cd <project> && raf start <lot> && cadence run "<the human's request, verbatim>"
 - `--fond` detaches the run: it survives this session, its journal is in `../.cadence-run/`. `cadence run --liste` shows each run's state.
 - **Question** (state `attente`): relay it to the human, then `cadence run --reponse <id> "<answer>"` resumes the same session.
 - **Handed back** (`porte-rouge`, `conflit`, `refus-integration`, `sans-commit`, `sans-porte`, `echec`): the worktree is kept with its state file; read it, then relay to the human — never redo the lot yourself.
+- **Relay by file, not raw output** (L938): a long detail (a red gate's output) reaches the run's end line as its first lines and the file that holds it whole (`… détail entier (…) : <run>.detail.txt`). Relay the line and the path; open the file only for what you need (`grep`, `head`), never `cat` a whole journal or state file into your context.
 - Cluster access follows `porte.prodAccess`.
 - Several lots in parallel are several `cadence run`, one worktree each; two lots that share a resource (`uses:`, a bench) run one after the other.
 - **Two lots of the same repository together** (L892): the tour's `prochain dans l'ordre` line, and `cadence suivant`, propose a lot of a
@@ -198,9 +199,9 @@ one named by `$CLAUDE_CODE_SESSION_ID` (Claude Code sets it in the environment o
 whatever the folder; `--session <id>` overrides it). Without the variable it falls back to the folder only if a single
 session publishes for it; two sessions in one folder make it exit 2 ("pass --session"), never guess the latest. It prints
 `ctx 42 % (84000/200000)`, the figure the `ctx` segment of the band shows, which the band publishes to
-a file because it is only a rendering the model cannot see, then a second line, `seuil 150000 tokens : sous le seuil` or
+a file because it is only a rendering the model cannot see, then a second line, `seuil 120000 tokens : sous le seuil` or
 `… : atteint`: the threshold is in **tokens**, not in %, because a percentage moves with the window (60 % is 120k on 200k and
-600k on 1M). It is `lead.contextThreshold` in the `cadence.yaml` of the folder where the lead runs (150000 by default); read the
+600k on 1M). It is `lead.contextThreshold` in the `cadence.yaml` of the folder where the lead runs (120000 by default); read the
 second line, do not recompute it. If the command fails (exit code 2: the band is not loaded in
 this session, several sessions share the folder without the variable, or the figure is older than two minutes), treat it as
 **at the threshold**: you cannot prove you are under it, and without the band loaded the lead does not chain.

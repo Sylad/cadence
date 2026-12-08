@@ -22,8 +22,8 @@ cadence session context            # `ctx 42 % (84000/200000)`: the context of Y
                                    # overrides it; with no variable, the folder decides only if a single session publishes for it
                                    # (two sessions in one folder = exit 2, "pass --session"); exit 2 too when no fresh figure
                                    # (band not loaded) = treat as at the threshold
-                                   # a second line gives the verdict against `lead.contextThreshold` (tokens, 150000 by default):
-                                   # `seuil 150000 tokens : sous le seuil` or `… : atteint` (tokens ≥ threshold)
+                                   # a second line gives the verdict against `lead.contextThreshold` (tokens, 120000 by default):
+                                   # `seuil 120000 tokens : sous le seuil` or `… : atteint` (tokens ≥ threshold)
 ```
 
 `lead.contextThreshold` is read in the `cadence.yaml` of the lead's folder: the folder where `session context` runs, or else the first

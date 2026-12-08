@@ -31,7 +31,7 @@ import { etapeTests, lirePorteRapide as lireTestsTouches, type PorteRapide } fro
 import { ligneNouveautes, lotVisible } from '../../../scripts/nouveautes-du-run.mjs'; // entrée Nouveautés d'un lot visible
 import { arretMaquette, consignesLotVisible, noterNouveautes, reponseMaquette, type Maquette } from './lot-visible.js'; // Nouveautés (L794), maquette d'un écran neuf (L875)
 import { appliquerAttente, sousTachesDesCommits, sousTachesDuRun, type EtatAttente } from '../../../scripts/attente-fin-run.mjs'; // sous_taches et attente_restee de l'état
-import { avancerSurDerives, commiterStart, lignesDerives } from './derives.js'; // un fichier dérivé du plan n'empêche pas l'intégration ; commit de départ du lot
+import { avancerSurDerives, commiterStart, lignesDerives } from './derives.js'; import { passeCorrection } from './correction.js'; import { relaiDuDetail } from './relais.js'; // un fichier dérivé du plan n'empêche pas l'intégration ; commit de départ du lot
 import { gitAvecReessai, sousVerrouIntegration } from './integration.js'; // intégration sérialisée par dépôt, verrou git réessayé
 import { argsUnion, attributsUnion, ligneUnion, unionsARelire } from './union.js'; // carte, notes de version et run.union fusionnés par union au rebase
 import { debutProcessus, inscrireCreneau, occupantVivant, prendreVerrou, rendreVerrou, roleVerrou } from '../verrou.js';
@@ -387,7 +387,7 @@ function suite(e: Etat, o: Opts): Etat {
       if ((g && !g.ok ? rougesRegeneration++ : rouges++) === 1) { if (attendue) attendue.verte = false; e.etat = 'porte-rouge'; e.detail = p.sortie; return fin(e, o); }
       if (ouvrirCorrection(e, p.sortie, o.out, false, signalDe(p))) return fin(e, o); // plafond de coût du lot, la session n'est pas relancée sur Fable
       o.out(`porte rouge : reprise de la session pour corriger :\n${p.sortie}`);
-      if (!session(e, `La porte ${quelleSuite(e)} est rouge après ton travail :\n${p.sortie}\nCorrige la cause (sans affaiblir aucun test), commite, ${CONSIGNE_FINI}.`, o, false, SUJET_CORRECTION)) return fin(e, o);
+      const c2 = passeCorrection(e, p.sortie, quelleSuite(e)); if (!session(e, c2.prompt, o, c2.neuve, SUJET_CORRECTION)) return fin(e, o); // L938 : run léger, session neuve avec un résumé du travail
     }
     let refus = integrer(e, br, cible, o.out), rejouer = false;
     // La cible a avancé sur des fichiers disjoints : rebase ; plan ou registre seuls, avance rapide sans porte ; sinon porte rejouée sur le sha rebasé,
@@ -448,7 +448,7 @@ function fin(e: Etat, o: Opts, registre = registreOuvert(e.worktree)): Etat {
   const attente = appliquerAttente(noterTravail(e), o.raf); // ses lignes sont dites après la ligne de fin ; le tronçon de travail finit ici (revue L919)
   const duree = Math.round((Date.now() - Date.parse(e.debut)) / 1000);
   const ou = e.integre ? ` (${e.cible} = ${e.integre})` : '', rapport = e.rapport_tour ? ` · ${origineRapport(e)}` : '';
-  o.out(`cadence run ${e.id} : ${e.etat}${ou} · ${duree} s · ${e.cout_usd.toFixed(2)} $${rapport}${e.detail ? `\n${e.detail}` : ''}`);
+  o.out(`cadence run ${e.id} : ${e.etat}${ou} · ${duree} s · ${e.cout_usd.toFixed(2)} $${rapport}${relaiDuDetail(e)}`); // L938 : un détail long va à un fichier, le lead lit son début et le chemin
   if (e.passes?.length) o.out(lignePasses(e.passes)); // quel modèle a joué chaque passe, et pourquoi
   if (e.lot && e.nouveautes) o.out(ligneNouveautes(e.lot, e.nouveautes.entrees)); // « Nouveautés manquante » pour un lot visible sans entrée
   for (const r of registre) o.out(`registre : ${r}`);

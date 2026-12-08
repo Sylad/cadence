@@ -44,7 +44,7 @@ describe('L763 (1) : le hook refuse run_in_background dans une session de cadenc
       let r: Reglages | undefined;
       const e = executerRun({ repo: depot(), demande: 'Crée fait.txt', exec: fauxClaude([(cwd, a) => { r = reglagesLus(a); commite('fait.txt')(cwd); }]), out: () => {} });
       expect(e.etat).toBe('integre');
-      expect(r!.env).toEqual({ BASH_MAX_TIMEOUT_MS: String(BASH_MAX_MS) });
+      expect(r!.env).toEqual({ BASH_MAX_TIMEOUT_MS: String(BASH_MAX_MS), BASH_MAX_OUTPUT_LENGTH: '15000', CLAUDE_CODE_AUTO_COMPACT_WINDOW: '160000' }); // L938
       expect(r!.hooks.PreToolUse).toEqual([{ matcher: 'Bash', hooks: [{ type: 'command', command: `node "${HOOK}"`, timeout: 10 }] }, CAPTURES, HOTE, // L816/t1, L897
         { matcher: 'Bash', hooks: [{ type: 'command', command: `node "${join(HOOKS, 'cadence-permise.mjs')}"`, timeout: 10 }] }]); // L840
       const commande = r!.hooks.PreToolUse[0].hooks[0].command;

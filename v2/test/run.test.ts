@@ -34,13 +34,16 @@ describe('cadence run', () => {
     for (const a of appels) { expect(a.env.CADENCE_LECTURE_BORNEE).toBeUndefined(); expect(a.env.CADENCE_LECTURE_ZONES).toBeUndefined(); expect(a.env.CADENCE_CLONE).toBe(e!.worktree); }
   });
 
-  it('porte rouge : la même session est reprise une fois avec la sortie de la porte, puis intégration', () => {
-    const repo = depot(), appels: { args: string[]; env: NodeJS.ProcessEnv }[] = [];
-    const exec = fauxClaude([commite('autre.txt'), commite('fait.txt')], appels);
-    const e = executerRun({ repo, demande: 'Crée fait.txt', exec, out: () => {} });
-    expect(e.etat).toBe('integre');
-    expect(appels[1].args).toEqual(expect.arrayContaining(['--resume', 's1']));
-    expect(appels[1].args[appels[1].args.indexOf('-p') + 1]).toMatch(/porte complète est rouge/);
+  it('porte rouge : la même session est reprise une fois avec la sortie de la porte, puis intégration (mode complet ; L938 : run.session.freshFix false en léger)', () => {
+    for (const [pieces, yaml] of [[['cadence.yaml'], ''], [[], 'run:\n  session:\n    freshFix: false\n']] as const) {
+      const repo = depot(), appels: { args: string[]; env: NodeJS.ProcessEnv }[] = [];
+      if (yaml) { writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test: test -f fait.txt\n${yaml}`); git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qam', 'freshFix'); }
+      const exec = fauxClaude([commite('autre.txt'), commite('fait.txt')], appels);
+      const e = executerRun({ repo, demande: 'Crée fait.txt', pieces: [...pieces], exec, out: () => {} });
+      expect(e.etat).toBe('integre');
+      expect(appels[1].args).toEqual(expect.arrayContaining(['--resume', 's1']));
+      expect(appels[1].args[appels[1].args.indexOf('-p') + 1]).toMatch(/^La porte complète est rouge après ton travail/);
+    }
   });
 
   it('porte encore rouge après la reprise : rien n intégré, worktree gardé', () => {

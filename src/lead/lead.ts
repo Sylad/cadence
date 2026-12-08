@@ -101,8 +101,9 @@ export function findLeadDir(start: string): string {
   }
 }
 
-/** Seuil de contexte du lead quand `lead.contextThreshold` n'est pas posé. */
-const CONTEXT_THRESHOLD_DEFAULT = 150_000;
+/** Seuil de contexte du lead quand `lead.contextThreshold` n'est pas posé. L938 (D-45) : 150k → 120k, des sessions lead plus courtes (198k en moyenne
+ * au bilan d'usage du 27-11 : chaque appel relit tout le contexte du cache). */
+const CONTEXT_THRESHOLD_DEFAULT = 120_000;
 
 /**
  * Clé `lead.contextThreshold` du cadence.yaml du dossier : le nombre de tokens de contexte à partir duquel le lead ne lance plus de lot. En tokens et

@@ -262,9 +262,12 @@ describe('budget de lignes de v2/src (cause C4 de l\'échec du 07-11, R29)', () 
   // L937 (D-45, piste 2) : bench 3345 (+105), mesure 4542 : le banc de semaine (bench cible) ne joue que les séquences touchées qui tiennent sous un plafond
   // de coût, 2 % du quota hebdo, estimé sur leurs derniers rapports (semaine.ts : plafondSemaine, coutsMesures, sousPlafond), et ni lui ni le mécanique ne
   // partent après 20 h en semaine (refusSoir, --malgre-heure), sans ligne tassée.
-  it('les totaux sont ceux de R29 : noyau 3313, mesure 4542 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987, L992, L995, L983, L1014, revue L1014, L1038, L1067, L1077, revue L1077, L1074, revue L1077 r2, L1080, L1075, revue L1080, L1082, revue L1082, L1098, revue L1098, L875, L882, L820, L874, L816/t1, L900, L897, L919, revue L919, L902, L930, L1101, L932, L937)', () => {
+  // L938 : run 1957 (+71 : correction.ts +50, relais.ts +21, run.ts inchangé), noyau 3394 (+81, socle.ts +10) : la correction d'un run léger dans une
+  // session neuve avec un résumé du travail (correction.ts), la ligne de fin qui relaie un détail long par fichier (relais.ts), les bornes de contexte
+  // posées dans la clé env du socle (socle.ts) ; la mesure du contexte vit dans scripts/contexte-session.mjs et scripts/contexte-runs.mjs, sans ligne tassée.
+  it('les totaux sont ceux de R29 : noyau 3394, mesure 4542 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987, L992, L995, L983, L1014, revue L1014, L1038, L1067, L1077, revue L1077, L1074, revue L1077 r2, L1080, L1075, revue L1080, L1082, revue L1082, L1098, revue L1098, L875, L882, L820, L874, L816/t1, L900, L897, L919, revue L919, L902, L930, L1101, L932, L937, L938)', () => {
     expect(Object.keys(budget).sort()).toEqual(['mesure', 'noyau']);
-    expect([budget.noyau.total, budget.mesure.total]).toEqual([3313, 4542]);
+    expect([budget.noyau.total, budget.mesure.total]).toEqual([3394, 4542]);
   });
   for (const [nom, g] of Object.entries(budget)) {
     it(`groupe ${nom} : la somme des budgets ne dépasse pas ${g.total}`, () =>

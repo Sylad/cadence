@@ -178,6 +178,9 @@ describe('cadence run : le rapport est le dernier message qui commence par le ma
     expect(CONSIGNE_FINI).toContain(`« ${MARQUEUR} »`);
     const run = readFileSync(join(import.meta.dirname, '..', 'src', 'run', 'run.ts'), 'utf8');
     expect(run).not.toMatch(/dis « fini »/); // quota, bascule, conflit, correction : la même consigne, par CONSIGNE_FINI
-    expect(run.match(/\$\{CONSIGNE_FINI\}/g)).toHaveLength(4);
+    expect(run.match(/\$\{CONSIGNE_FINI\}/g)).toHaveLength(3); // L938 : la consigne de correction après porte rouge est dans correction.ts
+    const correction = readFileSync(join(import.meta.dirname, '..', 'src', 'run', 'correction.ts'), 'utf8');
+    expect(correction).not.toMatch(/dis « fini »/);
+    expect(correction.match(/\$\{CONSIGNE_FINI\}/g)).toHaveLength(1); // la session neuve reçoit le brief léger, qui demande le marqueur
   });
 });

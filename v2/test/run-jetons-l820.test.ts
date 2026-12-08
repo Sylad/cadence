@@ -42,7 +42,7 @@ describe('jetons d\'une session (L820)', () => {
 
   it('lire rend les jetons d\'une session qui a son result, aucun sans result', () => {
     const fini = lire({ stdout: [tache('t1', 'ux-reviewer'), parle('r1', 't1'), result('s1')].join('\n'), code: 0 });
-    expect(fini.jetons).toEqual({ entree: 110, ecriture_cache: 400, lecture_cache: 300, sortie: 200, revue: 28 });
+    expect(fini.jetons).toEqual({ entree: 110, ecriture_cache: 400, lecture_cache: 300, sortie: 200, revue: 28, contexte: { appels: 1, moyen: 3, max: 3, au_dela_200k: 0, compactages: 0, sources: {}, plus_gros: [] } }); // L938 : l'appel de t1 est du fil principal
     expect(lire({ stdout: parle('m0', null), code: 143 }).jetons).toBeUndefined();
     // un result sans modelUsage (sortie json d'une version ancienne) : jetons inconnus, jamais 0
     expect(lire({ stdout: j({ session_id: 's1', total_cost_usd: 0.1, result: 'fini', subtype: 'success' }), code: 0 }).jetons).toBeUndefined();
@@ -67,7 +67,7 @@ describe('cadence run garde les jetons de chaque passe dans son état (L820)', (
     expect(e.etat).toBe('integre');
     expect(relire(e).passes?.map((p) => p.jetons)).toEqual([
       { entree: 100, ecriture_cache: 400, lecture_cache: 300, sortie: 200, revue: 0 },
-      { entree: 7, ecriture_cache: 28, lecture_cache: 21, sortie: 14, revue: 28 },
+      { entree: 7, ecriture_cache: 28, lecture_cache: 21, sortie: 14, revue: 28, contexte: { appels: 1, moyen: 3, max: 3, au_dela_200k: 0, compactages: 0, sources: {}, plus_gros: [] } },
     ]);
   });
 

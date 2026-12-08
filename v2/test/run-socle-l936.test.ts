@@ -103,13 +103,14 @@ describe('L936 : socle allégé de cadence run', () => {
       [{ parentClaudeMd: 'oui' }, 'run.session.parentClaudeMd : true ou false attendu (reçu « oui »)'],
       [{ keepAgents: 'expert' }, 'run.session.keepAgents : liste de noms attendue'],
       [{ keepSkills: [''] }, 'run.session.keepSkills : liste de noms attendue'],
-      [{ garder: [] }, 'run.session.garder inconnu (attendu : parentClaudeMd, userClaudeMd, keepAgents, keepSkills, keepMcpServers)'],
+      [{ garder: [] }, 'run.session.garder inconnu (attendu : parentClaudeMd, userClaudeMd, keepAgents, keepSkills, keepMcpServers, bashOutputMax, compactWindow, freshFix)'],
       [[], 'run.session doit être un objet'],
     ] as const) {
       expect(() => lireSessionRun({ session }, 'cadence.yaml')).toThrow(`cadence.yaml : ${attendu}`);
       expect(() => lireRegeneration({ session }, 'cadence.yaml')).toThrow(`cadence.yaml : ${attendu}`);
     }
-    expect(lireSessionRun(undefined, 'f')).toEqual({ parentClaudeMd: false, userClaudeMd: true, keepAgents: [], keepSkills: [], keepMcpServers: [] });
+    expect(lireSessionRun(undefined, 'f')).toEqual({ parentClaudeMd: false, userClaudeMd: true, keepAgents: [], keepSkills: [], keepMcpServers: [],
+      bashOutputMax: 15_000, compactWindow: 160_000, freshFix: true }); // L938
   });
 
   it('revue M1 : un serveur MCP de navigateur de l\'utilisateur (claude mcp add playwright) reste par défaut, les autres sont refusés', () => {

@@ -84,7 +84,7 @@ export function correctionAuPlafond(e, rouge, out, o) {
   else if (escalade) {
     e.modele = 'fable';
     e.modele_raison = escalade;
-    out(`${escalade} : bascule sur fable, même session`);
+    out(`${escalade} : bascule sur fable`); // L938 : même session pour une réponse du lead ou un run complet, session neuve pour la correction d'un run léger
   }
   return false;
 }

@@ -5030,6 +5030,7 @@ lots:
     status: todo
     estimate: 1
     created: 2026-11-26
+    review: { date: 2026-12-08, verdict: "conforme : revue auto 48102ed3 (.cadence/revues/cadence-L895.md), reporté sur main, tests ciblés verts", commit: 9c656abbcc3e21148365764ebeeff2747fa74f0f }
   - id: L896
     title: "Banc court : verdict rouge tranché par un seul banc et une seule répétition, sous charge (26-11 : retouches 296 s contre 180 s sur 1-ol-companion-L239 seul, mutations 10/13 contre 11/13 sur L241 seul, load 38 en fin, bruit A/A-bis 1,06-1,11) — exiger que l'écart dépasse le bruit mesuré du jour ou se retrouve sur ≥ 2 bancs avant de rougir, sinon « à rejouer ». Mesure : faux rouges rejoués verts sans changement de code, cible 0"
     status: dropped
@@ -5045,6 +5046,7 @@ lots:
     created: 2026-11-26
     notes:
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L898 (interdire dans le hook de run les commandes qui touchent l'hôte) — titre d'origine : cadence run : interdire dans le hook de run les commandes qui touchent l'état de la machine hôte hors du worktree — systemd-analyze --user verify (recrée /run/user/1000/systemd/private et casse le bus du gestionnaire utilisateur : vécu blue-fleet L7 le 26-11, node-exporter et process-exporter de Big-Blue non pilotables), systemctl --user enable/start, sudo ; mesure : aucun service de l'hôte cassé par un run (avec L897)" }
+    review: { date: 2026-12-08, verdict: "non conforme : revue auto 16aa160c (.cadence/revues/cadence-L897.md), quatre trous du filtre ; reporté sur main 73f3684a, correction en tête du moteur", commit: 73f3684a02e7853ecc18ccd30e8602436f1421f3 }
   - id: L898
     title: "cadence run : interdire dans le hook de run les commandes qui touchent l'état de la machine hôte hors du worktree — systemd-analyze --user verify (recrée /run/user/1000/systemd/private et casse le bus du gestionnaire utilisateur : vécu blue-fleet L7 le 26-11, node-exporter et process-exporter de Big-Blue non pilotables), systemctl --user enable/start, sudo ; mesure : aucun service de l'hôte cassé par un run (avec L897)"
     status: dropped
@@ -5065,9 +5067,12 @@ lots:
     finished: 2026-11-26
   - id: L900
     title: "Banc : s'arrêter dès que le verdict ne peut plus être vert, et ne laisser aucun serveur derrière soi — vécu le 26-11 : banc complet lancé à 10 h 59, verdict rouge acquis dès 15 h 56 (banc court et aether-b68 r1), il aurait fini vers 21 h (> 10 h) ; à l'arrêt, 5 serveurs de dev (ng serve, vite) laissés par des bras depuis 11 h et 13 h dans des dossiers effacés. (1) bench complet coupe les séquences restantes quand un critère est rouge sur toutes les répétitions possibles, avec --jusquau-bout pour forcer ; (2) chaque bras tue le groupe de processus de sa session à la fin de l'étape. Mesure : durée d'un banc rouge, 0 processus dont le cwd est sous ~/bench-cadence/runs après le banc"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-11-26
+    review: { date: 2026-12-08, verdict: "conforme : revue auto 0695dab0 (.cadence/revues/cadence-L900.md), reporté sur main, tests ciblés verts", commit: b8ab7b06eed74c965785b5b1b2ebc179673381a7 }
+    started: 2026-12-08
+    finished: 2026-12-08
   - id: L901
     title: "D-39 Banc sur mini-blue : lancer bench court et complet DÉTACHÉS sur mini-blue (20 fils, 23 Go libres, inoccupée) depuis Big-Blue, à partir d'une copie figée de cadence (empreinte v2/), comme scripts/mini-blue-run.sh ; rapports ramenés dans ~/bench-cadence/rapports ; Big-Blue garde ses créneaux et le dépôt de cadence n'est plus tenu pendant un banc (la règle D-3 « aucun run pendant un banc » tombe : un lot qui touche v2/ après le banc va à la version suivante). Vécu 26-11 : banc court 2 h sous la charge de Big-Blue contre 28 min les 19 et 21-11 au calme. Mesure : durée du banc court ≤ 35 min, 0 h de dépôt cadence tenu par un banc en semaine"
     status: done

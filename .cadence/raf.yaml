@@ -5100,11 +5100,14 @@ lots:
     finished: 2026-11-26
   - id: L904
     title: "Heure et échéance du soir dans lead tour et lead release : clé lead.arret (ex. « 19:30/20:00 ») ; quand elle est posée, la ligne des créneaux dit l'heure et le temps restant avant chaque échéance, et « ⚠ trop tard pour un run de ~30 min » quand il reste moins que la durée médiane d'un run (cadence perf). Vécu 26-11 (D-34 du registre parent) : le lead avait lu 17:23 sans en tenir compte et Sylvain a dû le lui rappeler. Mesure : aucun rappel de l'heure par l'humain sur 2 semaines ; aucun run lancé qui finit après l'échéance."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-11-26
     notes:
       - { date: 2026-11-26, text: "26-11, remarque du compte pro : une échéance à 00:00 (règle pro : arrêt à minuit) doit valoir la fin du jour (1440), pas 0 — à tester dans lead.arret." }
+    review: { date: 2026-12-08, verdict: "conforme : revue auto 696e9f6f (.cadence/revues/cadence-L904.md), reporté sur main e4297836", commit: e4297836e0dfda601ab5b5522bf36365338efe18 }
+    started: 2026-12-08
+    finished: 2026-12-08
   - id: L905
     title: "Banc mécanique : le critère « tests d'origine verts » (≥ A test par test, sans marge, L777) bascule au hasard sur 7-ol-companion-L160 — rouge puis vert à la même empreinte le 19-11 (11 h 46 / 12 h 57), rouge le 20-11 et le 26-11 (17 contre 20 sur ~680 tests, les deux bras ratant 52 à 55 tests de la page FM). Un écart de 3 tests entre deux tirages du modèle n'est pas un recul de cadence : comparer sur plusieurs tirages, ou exclure du critère un cas où A lui-même rate plus de N % des tests d'origine. Vécu 26-11 (D-39) : 2.0.19 retardée d'un banc de 25 min. Mesure : sur 4 semaines, aucun banc rouge sur ce seul critère qui repasse vert à la même empreinte."
     status: done

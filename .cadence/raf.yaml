@@ -6727,10 +6727,12 @@ lots:
     created: 2026-12-08
   - id: L1108
     title: "L1108 analyse : les fichiers de .cadence/ ne comptent jamais dans la mesure des directives de formatage (issue #80, retour du pro)"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-12-08
     started: 2026-12-08
+    review: { date: 2026-12-08, verdict: "conforme (lead) : pathspec :(top,exclude).cadence dans lireDirectives + filtre des clés .cadence/ dans trier ; test L1108 reproduit base gelée → aucune clé nouvelle ; diff 35 lignes ciblé", commit: f057f9ac80ed5175c4a8beb417a0d9094206a810 }
+    finished: 2026-12-08
   - id: L1109
     title: "verify --gate --sha : jouer toujours dans un worktree jetable, même quand le sha est HEAD — vécu 08-12 maritime : porte verte jugée non probante parce qu'un commit de plan (raf, moteur) a fait bouger HEAD pendant qu'elle jouait dans l'arbre principal ; 30 min perdues. Mesure : aucun verdict non probant pour un HEAD bougé"
     status: todo

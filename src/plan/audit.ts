@@ -19,7 +19,7 @@ import { isRecurring } from './recurring.js';
 import { resourceIssues } from './resources.js';
 import { windowIssues } from './plan-window.js';
 import { isFragmentPath } from '../news/changelog-fragments.js';
-import { planSideAt } from './plan-side.js';
+import { isRequestFile, planSideAt } from './plan-side.js';
 import { rebasedCopies, runBranchCommits } from '../review/review-copy.js';
 import { isOpen, type Lot, type Plan, type Ref, type Verdict } from './plan.js';
 
@@ -102,7 +102,8 @@ export function planCommits(plan: Plan, root: string, opts: { since?: string; ra
  * plan publié par exemple —, les attendus QA et la configuration lue, mais celle-ci seulement quand la clé `plan:` est
  * la seule à changer, ou qu'elle naît dans le commit avec les seules clés de INIT_CONFIG_KEYS : deliver/session/…
  * modifiés sont du travail ; et, de ce que `raf init` écrit, .cadence/notes/.gitkeep et les lignes qu'il ajoute à
- * .gitignore, pour que le commit qui suit `raf init` n'ouvre pas d'écart). Les fichiers décident, jamais le sujet : «
+ * .gitignore, pour que le commit qui suit `raf init` n'ouvre pas d'écart) ; le registre des demandes (`.cadence/demandes/D-<n>.json`, L909) en est
+ * aussi : un commit « registre: » n'est le travail d'aucun lot, ni dans `raf commits` ni à la porte. Les fichiers décident, jamais le sujet : «
  * chore(plan): … » qui touche un fichier source est un commit comme un autre.
  */
 export function isPlanOnly(sha: string, plan: Plan, root: string): boolean {
@@ -111,7 +112,8 @@ export function isPlanOnly(sha: string, plan: Plan, root: string): boolean {
   const files = changedFiles(root, sha);
   const created = (f: string) => fileAt(root, `${sha}^`, f) === null && onlyInitKeys(fileAt(root, sha, f)); // cadence.yaml naît avec le plan : `raf init` puis la porte de tests, un seul commit
   const initScaffold = (f: string) => f === '.gitignore' && onlyInitGitignore(root, sha, f);
-  return files.length > 0 && files.every((f) => initScaffold(f) || (own.has(f) && (f !== config || created(f) || onlyPlanKeyChanged(root, sha, f))));
+  const ownFile = (f: string) => own.has(f) && (f !== config || created(f) || onlyPlanKeyChanged(root, sha, f));
+  return files.length > 0 && files.every((f) => initScaffold(f) || isRequestFile(f) || ownFile(f));
 }
 
 /**

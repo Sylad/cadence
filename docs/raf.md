@@ -13,14 +13,19 @@
   When the subject has a scope that cites lots (`feat(L3): …`,
   `chore(L31,L32): …`), **the scope alone decides**: a passing mention
   (`page équipe (L27)`), a range (`L28–L31`, `L45 à L48`) or the body does not
-  count. Without a scope citing a lot, the whole message is read as before.
+  count. Without a scope citing a lot, the **subject** decides, never the body (L806, rule of L909): the prefix
+  before the colon when it cites ids (`L113: …`), none for a `registre:` commit
+  (`registre: D-6 — UXW-41 vérifié, reste UXW-45`), for a `plan:` commit only the ids that open its description
+  (`plan: L3 clos` is L3's, `plan: L743 et L758 …` both, `plan: crée L2 (L1 cité)` no lot's), otherwise every id of the subject.
+  `raf commits`, `raf check`, the review gate, the push guard and `cadence deliver` read it the same way.
 - `raf check` audits drift between the plan and the history.
 - Plan upkeep needs no lot. A commit is plan upkeep when **every file it
   touches is a plan file**: the plan itself, its Gantt page (only at its default place, `gantt.html` next to the plan — written elsewhere with `raf gantt -o`, declare it under `plan.files`), with the default plan `.cadence/raf.yaml`, also the legacy `docs/plan/raf.yaml` and `docs/plan/gantt.html` (so that the old commits of the plan stay plan upkeep after the `git mv`), the `plan:` key of the config file in use (`cadence.yaml`, or
   the `--config` file; a change to `deliver:`/`session:` is work), or a file the
   project lists under `plan.files` in `cadence.yaml` (a page it generates from
   the plan, a journal), or the QA expectations file (`docs/qa/expectations.md`,
-  or the file named by `qa.expectations`; the lead commits the `qa-reviewer`'s draft of it). Such a commit is never a "commit without a lot", and it
+  or the file named by `qa.expectations`; the lead commits the `qa-reviewer`'s draft of it), or a document of the request register
+  (`.cadence/demandes/D-<n>.json`, L806). Such a commit is never a "commit without a lot", and it
   does not count as work on the lots it cites: it is absent from `raf commits`,
   does not start a `todo` lot, does not make a code review stale, is not in the commit
   count that `raf now`, `cadence lead tour` and `cadence session start` show for a lot in
@@ -654,7 +659,7 @@ plan:
 - `spec` is the exception to « a left-out field is read under its own name »: a read-only plan's `spec:` is often the path of a spec document, so it is read only when `plan.fields.spec` maps it, and then only `true` counts (any other value is neither an error nor a spec step). Natively, `spec:` stays `true` or `false` (L198), or `revue` (L650). Consequence for a `gate: { count: N, spec: true }` in a read-only plan: it counts only lots whose `spec` is mapped by `plan.fields.spec`; without that mapping the count stays 0 and the lot waits for good, with no `raf check` problem. `gate: { count: N, screen: page }` has no such condition.
 - `deliveredStatuses` (L530) is a key of `plan:` next to `statuses`: `deliveredStatuses: [deploye, valide]` (a state, or a list) names the states of the tool's own file that mean « delivered », for the lots it passes to those states outside `cadence deliver` (`livrer.sh`, a hand-made GitOps bump). It is read **before** the translation into raf's statuses, so two states that both map to `done` can differ here. List **every** state a deployed lot can reach: when the tool's own transitions make one of them follow the other (maritime's `raf.py`: `valide` comes only after `deploye`, once the deployment is checked in production), leaving the later one out puts a deployed lot back among the « clos non livrés » the day it is validated. A closed lot in one of those states is delivered (`lot.delivered`, dated on its `finished` day, with no sha); the HUD panel of the lots (`Dernière livraison par projet`) then no longer counts it as « clos non livré ». Each listed state must be a key of `plan.statuses` (an unknown one is refused when `cadence.yaml` is read). `raf import --from-config` does not copy it: the native plan carries `delivered:` per lot only when `cadence deliver` writes it.
 - `parent`: an entry `B33/t1-fusion` whose parent is `B33` becomes the sub-task `t1-fusion` of `B33`.
-- Ids need no prefix: a commit belongs to a lot when its message cites one of the plan's ids as a
+- Ids need no prefix: a commit belongs to a lot when its subject cites one of the plan's ids as a
   whole word (`E-A2`, `NC2.4`, `B33/t1-fusion`).
   An id that is not in the plan cannot be told from ordinary text: such a commit counts as
   "without a lot", never as an unknown reference.

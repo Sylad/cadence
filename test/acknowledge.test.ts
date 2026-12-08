@@ -44,7 +44,7 @@ describe('raf ignore : acquitter un commit sans réécrire l\'historique', () =>
 
   it('couvre aussi un identifiant cité inconnu', () => {
     const dir = repo();
-    commit(dir, 'plan: cadence L95', '2026-09-28T10:00:00');
+    commit(dir, 'chore: cadence L95', '2026-09-28T10:00:00');
     expect(raf(dir, 'check').out).toContain('L95 inconnu');
     expect(raf(dir, 'ignore', head(dir)).code).toBe(0);
     expect(raf(dir, 'check').code).toBe(0);
@@ -121,7 +121,7 @@ describe('raf ignore : acquitter un commit sans réécrire l\'historique', () =>
 
   it('R1 — un commit qui cite un lot connu sans y travailler, acquitté, ne le fait plus compter comme commencé', () => {
     const dir = repo();
-    commit(dir, 'plan: crée L1 (réglage cité)', '2026-09-28T10:00:00');
+    commit(dir, 'chore: crée L1 (réglage cité)', '2026-09-28T10:00:00');
     const sha = head(dir);
     expect(raf(dir, 'check').out).toContain('L1 a 1 commit(s) mais est encore todo');
     expect(raf(dir, 'ignore', sha, '--reason', 'création de lots').code).toBe(0);
@@ -138,11 +138,11 @@ describe('raf ignore : acquitter un commit sans réécrire l\'historique', () =>
     rafOn('2026-09-29', dir, 'done', 'L1');
     rafOn('2026-09-29', dir, 'add', 'Deux');
     rafOn('2026-09-29', dir, 'start', 'L2');
-    commit(dir, 'plan: crée L2 (L1 cité en réglage)', '2026-09-29T11:00:00');
+    commit(dir, 'chore: crée L2 (L1 cité en réglage)', '2026-09-29T11:00:00');
     expect(rafOn('2026-09-30', dir, 'check').out).toContain('L1 est terminé avec 1 commit(s) postérieur(s) à sa revue de code');
     rafOn('2026-09-30', dir, 'ignore', head(dir), '--reason', 'création de lots');
     expect(rafOn('2026-09-30', dir, 'check').out).toContain('plan et historique cohérents');
-    expect(raf(dir, 'commits', 'L1').out).not.toContain('plan: crée L2');
+    expect(raf(dir, 'commits', 'L1').out).not.toContain('chore: crée L2');
   });
 
   it('R3 — n\'acquitte que ce commit : le suivant qui cite le lot compte de nouveau', () => {

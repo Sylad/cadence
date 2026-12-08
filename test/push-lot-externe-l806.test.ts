@@ -194,9 +194,12 @@ describe('subjectLots : les lots d\'un sujet et leur projet (L806, L909, L940)',
     expect(lots('fix(qualite): un lot écrit son fragment (L1)')).toEqual({ local: ['L1'], siblings: [] });
   });
 
-  it('un commit registre: ou plan: ne désigne un lot que par sa portée (L909)', () => {
+  it('un commit registre: ne désigne un lot que par sa portée, un plan: aussi par les lots qui ouvrent sa description (L909)', () => {
     expect(lots('registre: D-6 — UXW-41 vérifié, reste UXW-45')).toEqual({ local: [], siblings: [] });
-    expect(lots('plan: L5 terminé')).toEqual({ local: [], siblings: [] });
+    expect(lots('plan: L5 terminé')).toEqual({ local: ['L5'], siblings: [] });
+    expect(lots('plan: L5, L6 ouverts')).toEqual({ local: ['L5', 'L6'], siblings: [] });
+    expect(lots('plan: crée L2 (L1 cité en réglage)')).toEqual({ local: [], siblings: [] });
+    expect(lots('plan: revues auto — L806 non conforme, L1082 conforme')).toEqual({ local: [], siblings: [] });
     expect(lots('plan(L269): sous-tâches')).toEqual({ local: ['L269'], siblings: [] });
   });
 

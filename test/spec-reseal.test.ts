@@ -634,11 +634,15 @@ describe('cadence spec reseal avec une fiche amendée dans le lot (L217)', () =>
     }
   });
 
-  it('R8 — lot en cours : commit dont seul le corps évoque le lot en passant, lu comme citedRefs', () => {
+  it('R8 — lot en cours : le sujet cite le lot, lu comme citedRefs ; le corps seul ne le cite pas (L909)', () => {
+    const sujet = lot();
+    amende(sujet.repo, sujet.a.fiche, 'docs: fiche (L1)');
+    corrige(sujet.repo, sujet.a.test);
+    expect(() => resealAcceptation(sujet.repo, sujet.a.json, sujet.a.test, 'x', '2026-10-15', undefined, refsL)).not.toThrow();
     const corpsSeul = lot();
     amende(corpsSeul.repo, corpsSeul.a.fiche, 'docs: fiche\n\nvu avec L1');
     corrige(corpsSeul.repo, corpsSeul.a.test);
-    expect(() => resealAcceptation(corpsSeul.repo, corpsSeul.a.json, corpsSeul.a.test, 'x', '2026-10-15', undefined, refsL)).not.toThrow();
+    expect(() => resealAcceptation(corpsSeul.repo, corpsSeul.a.json, corpsSeul.a.test, 'x', '2026-10-15', undefined, refsL)).toThrow(/L1/);
     const autrePortee = lot();
     amende(autrePortee.repo, autrePortee.a.fiche, 'docs(L2): fiche\n\nvu avec L1');
     corrige(autrePortee.repo, autrePortee.a.test);

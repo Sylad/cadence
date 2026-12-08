@@ -23,6 +23,7 @@ import { avecPorts } from './ports.js';
 import { SUFFIXE_BRUIT_PARALLELE, SUFFIXE_BRUIT_PARALLELE_MAIN, type DecisionParallele } from './parallele.js';
 import { commandeBruit, decisionCourt } from './bruit.js';
 import { mesurerSansJuge, sansLivrable } from './sans-juge.js';
+import { refusSoir } from './semaine.js';
 import { BANCS_COURT, BARRE_SPEC, banBase, LIBELLE_COURT, bruitParBanc, ecartPaire, SUFFIXE_BRUIT_COMPTE, SUFFIXE_BRUIT_MAIN, ligneHistorique, titreVerdict, parisJour, PUBLIE, rapport, statut, verdict, verdictSansJuge, type MesureSansJuge, type PassageLu, type ResultatBanc, type Verdict } from './verdict.js';
 
 export const REPO = join(import.meta.dirname, '..', '..', '..');
@@ -446,9 +447,11 @@ export async function bench(args: string[], io: Io, repo = REPO, machine: Machin
   if (sous === 'bruit') return commandeBruit(racine, reste, io, repo); // bruit.ts ; --paralleles N : en parallèle, à la main, jamais compté (L902)
   const choix = sous === 'lancer' ? (bancs ? { numeros: bancs.split(',') } : null) : Object.hasOwn(SOUS, sous ?? '') ? SOUS[sous!] : null;
   if (choix === null) {
-    io.err('usage : cadence2 bench micro|mecanique|court|hebdo|eclair|lancer --bancs 1,3|bruit [--bancs 3,7] [--paralleles N]|complet|cible [--depuis ref] [--liste]|statut|verifier-publication|comparer <a> <b>|bilan [--semaines N]|ajouter [--candidat c] [--reference r] [--repetitions N] [--paralleles N] [--garder-clones] [--malgre-charge] [--attendre [min]]');
+    io.err('usage : cadence2 bench micro|mecanique|court|hebdo|eclair|lancer --bancs 1,3|bruit [--bancs 3,7] [--paralleles N]|complet|cible [--depuis ref] [--liste]|statut|verifier-publication|comparer <a> <b>|bilan [--semaines N]|ajouter [--candidat c] [--reference r] [--repetitions N] [--paralleles N] [--garder-clones] [--malgre-charge] [--attendre [min]] [--malgre-heure]');
     return 2;
   }
+  const soir = choix.niveau === 'mecanique' && !reste.includes('--malgre-heure') ? refusSoir(io.now()) : null; // L937 : le mécanique de semaine, pas après 20 h
+  if (soir) { io.err(soir); return 2; }
   const rep = entierOption(reste, 'repetitions', 1);
   const demande = option(reste, 'paralleles') === undefined ? undefined : entierOption(reste, 'paralleles', 1);
   if (rep === null || demande === null) { io.err('usage : --repetitions N et --paralleles N (entiers ≥ 1) avec micro|mecanique|court|hebdo|eclair|lancer'); return 2; }

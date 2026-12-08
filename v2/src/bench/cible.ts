@@ -11,9 +11,10 @@ import { racineBanc, sequencesDe } from './banc.js';
 import { REPO } from './cli.js';
 import { CONSTRUCTION, construireAvant, type Construction } from './complet.js';
 import { noterRefus } from './refus-complet.js';
+import { coutsMesures, plafondSemaine, refusSoir, sousPlafond } from './semaine.js';
 import { PUBLIE } from './verdict.js';
 
-export const USAGE_CIBLE = 'usage : cadence2 bench cible [--depuis <ref>] [--liste] [--juge modèle]';
+export const USAGE_CIBLE = 'usage : cadence2 bench cible [--depuis <ref>] [--liste] [--juge modèle] [--sans-plafond] [--malgre-heure]';
 
 /** Ce que le candidat (`cadence run`) exécute à coup sûr : les briefs, les hooks, la CLI et tout v2/src/run/ ; le reste de v2/src seulement s'il en
  * est importé (`codeDuCandidat`). Le code du banc seul (v2/src/bench, v2/src/sequence hors imports du run), les tests, les scripts et la doc ne
@@ -82,12 +83,17 @@ type Deps = { repo: string; sequence: typeof sequence; construction?: Constructi
  * `cadence2 bench cible [--depuis <ref>] [--liste] [--juge m]` : les séquences que touche le diff de v2/ depuis `<ref>` (défaut : la dernière
  * publication), une répétition chacune, cadence-run contre A. `--liste` dit lesquelles sans rien jouer. 0 si rien n'est touché ou si tout est
  * vert, 1 si une séquence est rouge, 2 pour un usage faux ou un refus. Un rouge lève l'alerte de la garde comme au banc complet ; un vert la lève
- * pour cette séquence. Il n'autorise jamais seul la publication : il ne joue ni le court ni les séquences non touchées.
+ * pour cette séquence. Il n'autorise jamais seul la publication : il ne joue ni le court ni les séquences non touchées. L937 : seules les séquences
+ * touchées qui tiennent sous le plafond de coût (semaine.ts) sont jouées, et il refuse de partir après l'arrêt du soir en semaine (--malgre-heure).
  */
 export async function cible(args: string[], io: Io, d: Deps = { repo: REPO, sequence, construction: CONSTRUCTION }): Promise<number> {
   const o = optionsCible(args);
   if (!o) { io.err(USAGE_CIBLE); return 2; }
   const racine = racineBanc(io.env);
+  const soir = o.liste || o.malgreHeure ? null : refusSoir(io.now()); // L937 : pas de banc de semaine lancé après l'arrêt du soir
+  if (soir) { io.err(soir); return 2; }
+  const plafond = plafondSemaine(io.env);
+  if (typeof plafond === 'string') { io.err(`bench cible refusé : ${plafond}`); return 2; }
   if (!o.liste) { // le minuteur ne mesure jamais un dist périmé
     const refuser = () => { noterRefus(racine, io.now(), 'banc ciblé : v2/dist périmé, non construit (journal : ~/bench-cadence/cible.log)'); return 2; };
     const construit = await construireAvant({ sous: 'cible', args, io, suivi: io, racine, c: d.construction, refuser });
@@ -96,16 +102,33 @@ export async function cible(args: string[], io: Io, d: Deps = { repo: REPO, sequ
   const touchees = choisir(d.repo, racine, o.depuis, io);
   if (typeof touchees === 'number') return touchees;
   for (const t of touchees) io.out(`banc ciblé : séquence ${t.id} (touchée par ${t.par})`);
-  return o.liste ? 0 : jouer(touchees.map((t) => t.id), o.juge, io, d.sequence);
+  const ids = o.sansPlafond ? touchees.map((t) => t.id) : plafonner(racine, touchees.map((t) => t.id), plafond, io);
+  if (o.liste || !ids.length) return 0;
+  const rc = await jouer(ids, o.juge, io, d.sequence);
+  const hist = historique(racine), mesure = ids.map((id) => coutsMesures(racine, hist, id).at(-1) ?? 0).reduce((a, b) => a + b, 0);
+  io.out(`banc ciblé : coût mesuré des bras ${Math.round(mesure)} $ (plafond ${plafond} $, L937)`);
+  return rc;
+}
+
+const historique = (racine: string): string[] => (existsSync(join(racine, 'historique.jsonl')) ? readFileSync(join(racine, 'historique.jsonl'), 'utf8').split('\n') : []);
+
+/** L937 : les séquences touchées qui tiennent sous le plafond de coût du banc de semaine ; les autres restent au banc complet de la publication. */
+function plafonner(racine: string, ids: string[], plafond: number, io: Io): string[] {
+  const hist = historique(racine), s = sousPlafond(racine, hist, ids, plafond);
+  for (const l of s.laissees) io.out(`banc ciblé : séquence ${l.id} laissée au banc complet de la publication (${l.raison})`);
+  const total = s.jouees.reduce((a, j) => a + j.cout, 0);
+  io.out(s.jouees.length ? `banc ciblé : ${s.jouees.map((j) => `${j.id} ~${Math.round(j.cout)} $`).join(', ')} ; coût estimé ${Math.round(total)} $ sous le plafond de ${plafond} $ (2 % du quota hebdo, L937 ; --sans-plafond pour tout jouer)`
+    : `banc ciblé : aucune séquence touchée ne tient sous le plafond de ${plafond} $ (L937) ; rien joué, le banc complet de la publication les mesurera (--sans-plafond pour les jouer)`);
+  return s.jouees.map((j) => j.id);
 }
 
 /** Les options, ou null sur un usage faux (option inconnue, sans valeur, argument en trop). */
-function optionsCible(args: string[]): { depuis?: string; juge?: string; liste: boolean } | null {
-  const opt = (n: string) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : undefined);
+function optionsCible(args: string[]): { depuis?: string; juge?: string; liste: boolean; sansPlafond: boolean; malgreHeure: boolean } | null {
+  const opt = (n: string) => { const v = args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : undefined; return v?.startsWith('--') ? undefined : v; };
   const depuis = opt('depuis'), juge = opt('juge'), avecValeur = ['--depuis', '--juge'];
-  const faux = args.some((a, i) => (a.startsWith('--') ? !['--liste', ...avecValeur].includes(a) : !avecValeur.includes(args[i - 1])));
+  const faux = args.some((a, i) => (a.startsWith('--') ? !['--liste', '--sans-plafond', '--malgre-heure', ...avecValeur].includes(a) : !avecValeur.includes(args[i - 1])));
   if (faux || (args.includes('--depuis') && !depuis) || (args.includes('--juge') && !juge)) return null;
-  return { depuis, juge, liste: args.includes('--liste') };
+  return { depuis, juge, liste: args.includes('--liste'), sansPlafond: args.includes('--sans-plafond'), malgreHeure: args.includes('--malgre-heure') };
 }
 
 /** Les séquences touchées depuis `depuis` (défaut : la dernière publication) ; un code quand il n'y a rien à jouer (0) ou un refus (2). */

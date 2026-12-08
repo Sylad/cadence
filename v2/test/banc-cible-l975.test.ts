@@ -61,7 +61,8 @@ describe('cadence2 bench cible (L975)', () => {
     const appels: string[][] = [];
     const lancer = async (args: string[], code = 0) => {
       const io = ioTest({ BENCH_ROOT: racine, HOME: racine });
-      const rc = await cible(args, io, { repo: depot, sequence: async (a) => { appels.push(a); return code; } });
+      // L937 : ces séquences n'ont aucun coût mesuré ; --sans-plafond garde la règle de L975 seule (le plafond : banc-semaine-l937.test.ts)
+      const rc = await cible([...args, '--sans-plafond'], io, { repo: depot, sequence: async (a) => { appels.push(a); return code; } });
       return { rc, io, appels };
     };
     return { depot, lancer };

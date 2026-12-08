@@ -5027,10 +5027,12 @@ lots:
     finished: 2026-11-29
   - id: L895
     title: "Délai entre un lot fini et sa publication, visible au tour : cadence lead tour affiche, par dépôt publié (npm), le nombre de lots done non publiés et l'âge du plus ancien, avec ⚠ au-delà de 3 jours ; les issues GitHub dont tous les lots sont done mais pas publiés sont comptées à part (« en attente de publication ») et non comme du retard. Vécu 26-11 : 10 issues ouvertes dont 7 aux lots finis, bloquées par 2.0.19 (dernière publication 21-11, banc court rouge le 25-11) ; Sylvain y a vu un problème d'avancement. Mesure : aucun lot done non publié depuis plus de 3 jours sans ⚠ au tour, et l'âge médian done → publié."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-11-26
     review: { date: 2026-12-08, verdict: "conforme : revue auto 48102ed3 (.cadence/revues/cadence-L895.md), reporté sur main, tests ciblés verts", commit: 9c656abbcc3e21148365764ebeeff2747fa74f0f }
+    started: 2026-12-08
+    finished: 2026-12-08
   - id: L896
     title: "Banc court : verdict rouge tranché par un seul banc et une seule répétition, sous charge (26-11 : retouches 296 s contre 180 s sur 1-ol-companion-L239 seul, mutations 10/13 contre 11/13 sur L241 seul, load 38 en fin, bruit A/A-bis 1,06-1,11) — exiger que l'écart dépasse le bruit mesuré du jour ou se retrouve sur ≥ 2 bancs avant de rougir, sinon « à rejouer ». Mesure : faux rouges rejoués verts sans changement de code, cible 0"
     status: dropped

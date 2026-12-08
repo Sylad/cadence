@@ -13,10 +13,10 @@ import { prendreVerrou, rendreVerrou } from '../verrou.js';
 /** Attente du verrou d'intégration tenu par un autre run vivant ; une intégration dure quelques secondes, au-delà le lot est rendu en le nommant. */
 export const ATTENTE_INTEGRATION_MS = 120_000;
 const PAS_MS = 200;
-/** Nouveaux essais d'une commande git qui trouve un verrou git (index.lock, ref verrouillée) posé par un autre processus. */
+/** Nouveaux essais sur un verrou git présent (« File exists » : index.lock, ref) ; un échec durable (« 'refs/heads/a' exists ») est rendu sans attendre (L950). */
 export const ESSAIS_VERROU_GIT = 10;
 const PAUSE_VERROU_GIT_MS = 500;
-const VERROU_GIT = /index\.lock|cannot lock ref|Unable to create '[^']*\.lock'/i;
+const VERROU_GIT = /Unable to create '[^']*\.lock': File exists/i;
 
 const attenteMax = (env: NodeJS.ProcessEnv) => {
   const n = env.CADENCE_INTEGRATION_ATTENTE_MS ? Number(env.CADENCE_INTEGRATION_ATTENTE_MS) : Number.NaN;

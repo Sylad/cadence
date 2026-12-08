@@ -123,16 +123,20 @@ export const BASH_MAX_MS = delaiMaxSelonWorkers(PORTE_MS);
 /** Dossier des hooks (v2/hooks), depuis src/ comme depuis dist/. */
 export const HOOKS = join(import.meta.dirname, '..', 'hooks');
 
+/** L816/t1 : hook PreToolUse qui refuse une capture écrite dans le dépôt (la règle et le message : scripts/captures-hors-depot.mjs). */
+export const CAPTURES = { matcher: 'Bash|mcp__.*', hooks: [{ type: 'command', command: `node "${join(HOOKS, '..', '..', 'scripts', 'captures-hors-depot.mjs')}"`, timeout: 10 }] };
+
 /**
  * Issue #63 : une session claude -p n'est jamais réveillée par la fin d'une commande lancée en arrière-plan (le run reste bloqué).
  * Le hook PreToolUse `premier-plan.mjs` refuse Bash avec run_in_background et dit de jouer au premier plan ; `BASH_MAX_TIMEOUT_MS` (variable de
  * Claude Code, posée par la clé `env` des réglages) relève le plafond du timeout d'un Bash à celui d'une commande de la porte. Les hooks du bras (`bras` :
  * son fichier de réglages, `{{HOOKS}}` remplacé comme le fait ecrireReglages) sont gardés : une clé du socle remplace celle du bras, elle ne s'y ajoute pas.
+ * L816/t1 : le hook `scripts/captures-hors-depot.mjs` refuse une capture écrite dans le dépôt (Bash et outils MCP ; le dépôt : CLAUDE_PROJECT_DIR).
  */
 function premierPlan(bras?: string): { hooks: Record<string, unknown[]>; env: Record<string, string> } {
   const duBras = (bras ? (JSON.parse(readFileSync(bras, 'utf8').replaceAll('{{HOOKS}}', JSON.stringify(HOOKS).slice(1, -1))) as { hooks?: Record<string, unknown[]> }).hooks : undefined) ?? {};
   const hook = { matcher: 'Bash', hooks: [{ type: 'command', command: `node "${join(HOOKS, 'premier-plan.mjs')}"`, timeout: 10 }] };
-  return { hooks: { ...duBras, PreToolUse: [...(duBras.PreToolUse ?? []), hook] }, env: { BASH_MAX_TIMEOUT_MS: String(BASH_MAX_MS) } };
+  return { hooks: { ...duBras, PreToolUse: [...(duBras.PreToolUse ?? []), hook, CAPTURES] }, env: { BASH_MAX_TIMEOUT_MS: String(BASH_MAX_MS) } };
 }
 
 /** C1 : `run.worktreeOutside: true` dans le cadence.yaml du dépôt (une autre valeur que true ou false est refusée avant toute création) met le worktree sous

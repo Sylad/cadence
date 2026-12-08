@@ -110,6 +110,8 @@
     "scripts/verrou-git-orphelin.d.mts",
     "scripts/registre-etats.mjs",
     "scripts/registre-etats.d.mts",
+    "scripts/captures-hors-depot.mjs",
+    "scripts/appels-reels-bash.mjs",
     ".claude-plugin",
     "README.md",
     "NOTICE",

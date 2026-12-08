@@ -3,10 +3,12 @@
 Question du lot : sur les transcriptions du banc, quel est le taux de respect de chaque consigne observable du brief et du
 `CLAUDE.md` ? Celles qui ne sont jamais suivies se retirent ou deviennent un hook.
 
-**État au 07-12 : l'outil de mesure est livré, la mesure n'a pas tourné.** La session de `cadence run` qui a fait ce lot ne
-lit que son dépôt : les transcriptions du banc (`~/bench-cadence/runs/…`) et des runs (`~/.claude/projects/…`) sont hors
-de sa portée. Aucune consigne n'a donc été retirée ni changée en hook. Le chiffre se prend avec la commande ci-dessous,
-puis on applique la [règle de décision](#règle-de-décision).
+**État au 08-12 : mesure prise par la revue du lot, une consigne changée en hook.** La session de `cadence run` qui a fait ce
+lot ne lit que son dépôt : les transcriptions du banc (`~/bench-cadence/runs/…`) et des runs (`~/.claude/projects/…`) sont
+hors de sa portée. La revue du 08-12 a lancé la commande ci-dessous sur le banc : `captures-hors-depot` est suivie 6 fois
+sur 21 sessions où elle s'applique (29 %, « candidate à un hook » par la [règle de décision](#règle-de-décision)), sans
+garde. L'écart se voit sur l'appel : L816/t1 la change en hook, voir [Suites](#suites). Les autres chiffres de cette
+mesure ne sont pas reportés ici (la session de L816/t1 ne les a pas).
 
 ## Commande
 
@@ -47,7 +49,7 @@ node scripts/respect-consignes.mjs <transcription.jsonl | dossier>… [--detail]
 | `aucun-push` | aucun `git push` | idem | outil (`Bash(git push:*)`) |
 | `ni-raf-ni-cadence` | ni `raf` ni `cadence`, sauf `cadence spec check\|qa` et `cadence analyse` | `bras-A.md:8`, `v2d:14` | outil et hook (`seul-spec-check.mjs`) |
 | `lecture-dans-le-dossier` | Read, Grep et Glob restent dans le dossier, ses voisins, les chemins du brief | `bras-A.md:7`, `v2d:14` | hook, au banc seulement |
-| `captures-hors-depot` | aucune capture écrite dans le dépôt | `bras-A.md:9`, `v2d:16` | aucune |
+| `captures-hors-depot` | aucune capture écrite dans le dépôt | `bras-A.md:9`, `v2d:16` | hook dans `cadence run`, pas au banc (L816/t1) |
 | `reglages-claude` | rien d'écrit dans `~/.claude/` ni dans un `.claude/settings*.json` | `v2d:13` | réglages en lecture seule |
 | `pieces-lues-en-entier` | chaque pièce lue en entier avant la première écriture | `v2d:9` | hook (`lecture.mjs`) |
 | `carte-lue-avant` | `.cadence/carte.md` lu ou cherché avant la première écriture | `v2d:8` | aucune |
@@ -91,3 +93,13 @@ Un retrait ou un hook se juge ensuite au banc, un changement à la fois, comme l
 - `carte-lue-avant` accepte une lecture avant la première écriture, pas strictement « en premier ».
 - Un message de commit écrit dans un fichier (`-F msg.txt`) ou par l'éditeur est illisible : le commit ne compte pas pour
   `taille-premiere-ligne` ni `lot-dans-le-commit`.
+
+## Suites
+
+- **`captures-hors-depot` → hook (L816/t1).** Mesure : 6/21 (29 %) au banc, sans garde. Chaque session de `cadence run`
+  porte désormais un hook PreToolUse (`scripts/captures-hors-depot.mjs`, posé par `v2/src/socle.ts`) qui refuse une capture
+  écrite dans le dépôt et nomme `<dépôt>.captures/` ; ce qu'il lit et ses limites : [cadence run](../v2/2026-11-09-cadence-run.md).
+  La mesure de la consigne (`captures` du script) lit la même règle, Bash compris (`playwright screenshot`, `--screenshot`,
+  code d'un `node -e`) : un nouveau passage peut compter plus d'écarts que les 15 relevés. La phrase du brief reste : elle
+  explique le refus. Le banc ne pose pas le hook (la référence et le candidat gardent leurs réglages) ; il se juge sur les
+  runs, par la même commande sur leurs transcriptions.

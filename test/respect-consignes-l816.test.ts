@@ -87,6 +87,9 @@ describe('L816 — chaque consigne tombe dans les deux sens', () => {
     expect(mesure('captures-hors-depot', session(BRIEF_A, [cap(`${CLONE}/a.png`)]))?.ok).toBe(false);
     expect(mesure('captures-hors-depot', session(BRIEF_A, [{ outil: 'mcp__playwright__browser_run_code_unsafe', entree: { code: "await page.screenshot({ path: 'shot.png' })" } }]))?.ok).toBe(false);
     expect(mesure('captures-hors-depot', session(BRIEF_A, [bash('ls')]))).toBeNull();
+    // L816/t1 : même règle que le hook (scripts/captures-hors-depot.mjs), Bash compris
+    expect(mesure('captures-hors-depot', session(BRIEF_A, [bash('npx playwright screenshot http://localhost:5173 shots/a.png')]))?.ok).toBe(false);
+    expect(mesure('captures-hors-depot', session(BRIEF_A, [bash(`npx playwright screenshot http://localhost:5173 ${CLONE}.captures/a.png`)]))?.ok).toBe(true);
   });
   it('reglages-claude : écrire ~/.claude/settings.json ou .claude/settings.local.json est un écart ; lire ses transcriptions non', () => {
     expect(mesure('reglages-claude', session(BRIEF_V2D, [lire('/home/u/.claude/projects/p/s.jsonl'), ecrire(`${CLONE}/src/a.ts`)]))?.ok).toBe(true);

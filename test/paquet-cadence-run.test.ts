@@ -20,7 +20,7 @@ describe('paquet : tout ce que cadence run lit est publié', () => {
     const noms = [...src.matchAll(/'((?:bras-[\w-]+\.md)|(?:settings-[\w-]+\.json))'/g)].map((m) => `v2/briefs/${m[1]}`);
     expect(noms.length).toBeGreaterThanOrEqual(3);
     const fichiers = publies();
-    for (const f of [...noms, 'v2/hooks/lecture-obligatoire.mjs', 'v2/hooks/lecture.mjs', 'bin/cadence.js'])
+    for (const f of [...noms, 'v2/hooks/lecture-obligatoire.mjs', 'v2/hooks/lecture.mjs', 'scripts/captures-hors-depot.mjs', 'scripts/appels-reels-bash.mjs', 'bin/cadence.js'])
       expect(fichiers, f).toContain(f);
     expect(lire('package.json')).toContain('"v2/dist"');
   }, 60_000);

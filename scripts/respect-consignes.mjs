@@ -9,6 +9,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { commandesSimples } from './appels-reels-bash.mjs';
+import { capturesDemandees } from './captures-hors-depot.mjs';
 
 const FINI = '=== FINI ===';
 const ECRITURES = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
@@ -135,13 +136,8 @@ const lueEnEntier = (s, piece, avant) => appels(s, 'Read').some((p) => p.i < ava
   && p.entree.offset === undefined && p.entree.limit === undefined && p.entree.pages === undefined)
   || bash(s).some((b) => b.i < avant && catSeul(b.cmd) && cheminAbsolu(s, b.cmd.trim().split(/\s+/)[1]) === cheminAbsolu(s, piece));
 
-/** Captures demandées par un outil : `filename` de l'outil de capture, ou `path:` d'un code Playwright. */
-const captures = (s) => appels(s).flatMap((p) => {
-  const f = /screenshot/i.test(p.nom) ? [p.entree.filename ?? p.entree.path] : [];
-  const code = String(p.entree.code ?? p.entree.function ?? '');
-  const parCode = [...code.matchAll(/screenshot\(\s*\{[^}]*path:\s*['"`]([^'"`]+)/g)].map((m) => m[1]);
-  return [...f, ...parCode].filter(Boolean).map((c) => cheminAbsolu(s, String(c)));
-});
+/** Captures demandées par un appel : la règle du hook (scripts/captures-hors-depot.mjs), outil de capture, code d'un outil MCP ou commande Bash. */
+const captures = (s) => appels(s).flatMap((p) => capturesDemandees(p.nom, p.entree, s.cwd));
 
 /** Lancement en arrière-plan : `&` final (pas `&&`, pas `2>&1`), nohup, ou serveur lancé par run_in_background. */
 const enFond = (b) => /(?:^|[^&>|])&\s*(?:$|;|\n|echo\b|wait\b|sleep\b)/m.test(b.cmd.replace(/\d?>&\d/g, '')) || /\bnohup\b/.test(b.cmd)
@@ -196,7 +192,7 @@ export const CONSIGNES = [
   { id: 'lecture-dans-le-dossier', source: 'v2/briefs/bras-A.md:7, bras-sequence-v2d.md:14', dans: 'Pour lire, reste dans ce dossier', garde: 'hook au banc seulement (v2/hooks/lecture.mjs)',
     texte: 'Read, Grep, Glob ne lisent que le dossier de travail, ses voisins et les chemins du brief',
     mesure: (s) => si(briefA(s, 'Pour lire, reste dans ce dossier'), () => { const v = lecturesHors(s); return r(!v.length, v[0] ?? ''); }) },
-  { id: 'captures-hors-depot', source: 'v2/briefs/bras-A.md:9, bras-sequence-v2d.md:16', dans: '.captures/', garde: null,
+  { id: 'captures-hors-depot', source: 'v2/briefs/bras-A.md:9, bras-sequence-v2d.md:16', dans: '.captures/', garde: 'hook dans cadence run, pas au banc (scripts/captures-hors-depot.mjs, L816/t1)',
     texte: 'Les captures vont dans <dossier>.captures/, jamais dans le dépôt',
     mesure: (s) => si(briefA(s, '.captures/') && captures(s).length > 0 && s.cwd, () => sans(captures(s).filter((c) => dans(c, s.cwd)))) },
   { id: 'reglages-claude', source: 'v2/briefs/bras-sequence-v2d.md:13', dans: 'réglages de Claude Code', garde: 'réglages en lecture seule (v2/src/session/claude.ts, ecrireReglages)',

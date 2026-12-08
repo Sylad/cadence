@@ -255,7 +255,8 @@ function remplir(p: Passage, m: MachineMoteur, libres: number): Reste {
     if (!s.next) return sansLot(p, s, reste, refus);
     const { project: projet, lot, dir } = s.next;
     const cle = cleLot(projet, lot);
-    const echec = jouer(m.lancer, { projet, lot, dir, machine: m.id }, { cwd: dir, env: p.env, delaiS: m.delai });
+    // L930 : le lot vient du tirage dans l'ordre priority: ; CADENCE_RUN_ORDRE dit à la garde de cadence run de ne pas le refaire (lancement local)
+    const echec = jouer(m.lancer, { projet, lot, dir, machine: m.id }, { cwd: dir, env: { ...p.env, CADENCE_RUN_ORDRE: 'moteur' }, delaiS: m.delai });
     if (echec) {
       refus = noterRefus(p, m, { projet, lot }, echec);
       if (echec.delai) return { reste, trou: refus, sautes: sautes(p, s) };

@@ -26,7 +26,7 @@ moteur:
       lancer: 'cd {dir} && cadence run "Lot {lot}" --lot {lot} --fond'
       etat: registre           # the live runs of the local registry (CADENCE_HOME)
     - id: dark
-      lancer: 'ssh dark "cd ~/projets/{projet} && cadence run \"Lot {lot}\" --lot {lot} --fond"'
+      lancer: 'ssh dark "cd ~/projets/{projet} && cadence run \"Lot {lot}\" --lot {lot} --hors-ordre --fond"'
       etat: 'ssh dark cat ~/.cadence/runs-en-cours.json'
       recuperer: 'ssh dark "cd ~/projets/{projet} && git push origin HEAD:refs/heads/lot/{lot}"'   # optional
 ```
@@ -37,6 +37,8 @@ moteur:
   as a refusal, and no other lot is drawn on that machine in the same pass. `{projet}` (the project as `lead tour` names it), `{lot}`,
   `{dir}` (the project's folder) and `{machine}` are replaced; a value with a space or a shell character is refused, use
   `$CADENCE_MOTEUR_PROJET`, `$CADENCE_MOTEUR_LOT`, `$CADENCE_MOTEUR_DIR` or `$CADENCE_MOTEUR_MACHINE` instead (always set).
+  `CADENCE_RUN_ORDRE=moteur` is set too: the lot was drawn in the `priority:` order, so the order guard of `cadence run` (L930,
+  [cadence run](v2/2026-11-09-cadence-run.md)) does not play it again. The variable does not cross `ssh`: a remote `lancer` adds `--hors-ordre`.
 - `etat` prints the runs of the machine as JSON, `[{ "id", "projet", "lot", "question", "fini" }]` or `{ "runs": [...] }`, run in
   the folder of the `cadence.yaml` (30 s at most, then its process group is killed). `id` (or `run`) is the run's id: a run is
   recognised by its id, never by its lot, so a lot relaunched on the same machine is a new run, followed, recovered and reported on

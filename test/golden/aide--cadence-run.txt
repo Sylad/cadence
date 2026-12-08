@@ -2,7 +2,7 @@ $ cadence run --help
 code: 0
 == stdout
 usage :
-  cadence run "<demande>" [--piece chemin]… [--lot L12] [--demande-humaine | --registre D-n] [--taille retouche|fonction] [--complet] [--modele opus|fable] [--sans-porte] [--sans-maquette] [--fond]   une demande, une session (mode complet si références), porte, intégration
+  cadence run "<demande>" [--piece chemin]… [--lot L12] [--demande-humaine | --registre D-n] [--taille retouche|fonction] [--complet] [--modele opus|fable] [--sans-porte] [--sans-maquette] [--hors-ordre] [--fond]   une demande, une session (mode complet si références), porte, intégration
   cadence run --reponse <id> "<texte>" [--fond]   reprend un run en attente, en quota ou rendu, dans la même session
   cadence run --liste [--inactif <min>]  les runs du dépôt et leur état ; « interrompu » : en-cours, processus mort (L709) : --reponse reprend la même session ;
                                          « session bloquée ? » (L763, issue #63) : session vivante sans commande en cours ni écriture depuis <min> minutes
@@ -29,5 +29,7 @@ usage :
            « You've hit your Opus limit » bascule sur fable dans la même session (jamais sur la limite hebdo, qui bloque tous les modèles)
   L875 : un lot qui ajoute un écran (--lot, screen: page au plan) fait d'abord une maquette 1440/390 hors du dépôt et s'arrête en question ;
            rien n'est jugé ni intégré avant qu'elle soit soumise ; la réponse reprend la session, qui code d'après elle ; --sans-maquette retire l'étape
+  L930 : quand le cadence.yaml du dossier parent déclare priority: et qu'un projet placé plus haut a le prochain lot tirable dans un dépôt libre
+           (cadence suivant), le lancement est refusé avec ⚠ et ce lot ; --hors-ordre lance quand même, la sortie le dit (le moteur de lots pose CADENCE_RUN_ORDRE)
   --fond : le run se détache (il survit à la session qui l'a lancé), son journal est dans ../.cadence-run/ ; L711 : pid, pgid, sid, ppid, cgroup du run et chaque signal reçu
   L709 : ses sessions claude ne gardent aucun lien avec la session Claude Code lanceuse (pid, socket, auth par l'hôte) ; l'id de session est dans l'état dès le lancement

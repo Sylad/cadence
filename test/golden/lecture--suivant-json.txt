@@ -20,5 +20,11 @@ code: 0
       "lot": "L1",
       "reason": "L1 attend la revue (1 commit, sans run)"
     }
+  ],
+  "order": [
+    {
+      "project": "projet",
+      "dir": "<RACINE>/cas-lecture--suivant-json/travail/projet"
+    }
   ]
 }

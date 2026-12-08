@@ -42,6 +42,8 @@
     "cadence2 --taille": "docs/v2/2026-11-09-cadence-run.md",
     "cadence2 --sans-porte": "docs/v2/2026-11-09-cadence-run.md",
     "cadence2 --sans-maquette": "docs/v2/2026-11-09-cadence-run.md",
+    "cadence2 --hors-ordre": "docs/v2/2026-11-09-cadence-run.md",
+    "cadence2 env CADENCE_RUN_ORDRE": "docs/v2/2026-11-09-cadence-run.md",
     "cadence2 --reponse": "docs/v2/2026-11-09-cadence-run.md",
     "cadence2 --liste": "docs/v2/2026-11-09-cadence-run.md",
     "cadence2 --inactif": "docs/v2/2026-11-09-cadence-run.md",

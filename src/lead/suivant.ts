@@ -53,6 +53,8 @@ export interface Suivant {
   waiting: { project: string; lot: string; reason: string }[];
   /** La disponibilité des machines lue pour le lot rendu (clé `lancement:`) ; absente sans la clé ou sans lot à lancer. */
   machine?: Disponibilite;
+  /** L930 : les projets du tour dans l'ordre priority:, avec leur dossier ; la garde de cadence run y situe son dépôt par rapport au lot rendu. */
+  order: { project: string; dir: string }[];
 }
 
 /**
@@ -208,15 +210,16 @@ export function prochainLot(parent: string, today: Day, o: Tirage): Suivant {
   const free = freeSlots(o.cap, outsideSessions(home, o.now));
   const slots = { free, cap: o.cap };
   const entries = o.entries ?? leadTourEntries(parent, today, undefined, o.depth);
-  if (!entries.some((e) => e.dir)) return { next: null, reason: `aucun projet sous ${parent}`, slots, skipped: [], waiting: [] };
-  if (free <= 0) return { next: null, reason: `créneaux pleins, ${free} libre sur ${o.cap}`, slots, skipped: [], waiting: [] };
+  const order = entries.flatMap((e) => (e.dir ? [{ project: e.row.project, dir: e.dir }] : []));
+  if (!order.length) return { next: null, reason: `aucun projet sous ${parent}`, slots, skipped: [], waiting: [], order };
+  if (free <= 0) return { next: null, reason: `créneaux pleins, ${free} libre sur ${o.cap}`, slots, skipped: [], waiting: [], order };
   const { open, skipped } = openRepos(entries, o, home);
   const waiting: Suivant['waiting'] = [];
   const pick = (x: OpenRepo, l: Pick<Lot, 'id' | 'title'>, kind: NextLot['kind'], head?: string): Suivant => ({
     next: {
       project: x.project, lot: l.id, title: l.title, kind, dir: x.dir, ...(head ? { head } : {}),
       ...(x.parallel ? { beside: x.parallel.running.map((r) => r.id) } : {}),
-    }, slots, skipped, waiting,
+    }, slots, skipped, waiting, order,
   });
   for (const x of open) {
     const d = doingLots(x, home);
@@ -239,7 +242,8 @@ export function prochainLot(parent: string, today: Day, o: Tirage): Suivant {
     const ready = drawable(x)[0];
     if (ready) return pick(x, ready, 'neuf');
   }
-  return { next: null, reason: skipped.length ? 'aucun lot tirable aux ressources libres dans un dépôt libre' : 'aucun lot tirable aux ressources libres', slots, skipped, waiting };
+  const reason = skipped.length ? 'aucun lot tirable aux ressources libres dans un dépôt libre' : 'aucun lot tirable aux ressources libres';
+  return { next: null, reason, slots, skipped, waiting, order };
 }
 
 /** Un projet du tour dont le dépôt est libre, avec son plan lu et son réglage de tirage. */

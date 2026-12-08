@@ -49,13 +49,14 @@ async function project(parent: string, name: string, lots: LotDecl[]): Promise<s
 
 /**
  * Un dossier parent dont les machines sont des scripts : l'état de chaque machine est le fichier `etat-<id>.json` (une liste de runs), le
- * lancement ajoute `<machine> <projet>:<lot>` à `lances.log` et refuse les lots listés dans `refus.txt`.
+ * lancement ajoute `<machine> <projet>:<lot>` à `lances.log` et refuse les lots listés dans `refus.txt`. L930 : il refuse aussi un lancement sans
+ * CADENCE_RUN_ORDRE=moteur (la garde d'ordre de cadence run rejouerait le tirage), « garde d'ordre » dans la cause.
  */
 function parent(machines: { id: string; places?: number }[], extra = ''): string {
   const p = tempDir();
   for (const m of machines) writeFileSync(join(p, `etat-${m.id}.json`), '[]');
   writeFileSync(join(p, 'refus.txt'), '');
-  const lancer = `grep -qx "$CADENCE_MOTEUR_PROJET:$CADENCE_MOTEUR_LOT" ${p}/refus.txt && { echo "dépôt sale" >&2; exit 3; }; echo "{machine} {projet}:{lot}" >> ${p}/lances.log`;
+  const lancer = `[ "$CADENCE_RUN_ORDRE" = moteur ] || { echo "garde d ordre" >&2; exit 4; }; grep -qx "$CADENCE_MOTEUR_PROJET:$CADENCE_MOTEUR_LOT" ${p}/refus.txt && { echo "dépôt sale" >&2; exit 3; }; echo "{machine} {projet}:{lot}" >> ${p}/lances.log`;
   const yaml = ['moteur:', '  machines:', ...machines.flatMap((m) => [
     `    - id: ${m.id}`, `      places: ${m.places ?? 1}`, `      lancer: '${lancer}'`, `      etat: 'cat etat-${m.id}.json'`,
     `      recuperer: 'echo "{projet}:{lot}" >> ${p}/recuperes.log'`,

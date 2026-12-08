@@ -53,7 +53,7 @@ const parentWith = (yaml?: string): string => {
 
 const suivant = async (parent: string, env: Record<string, string> = {}) => {
   const r = await cad(parent, { CADENCE_MAX_SESSIONS: '3', ...env }, 'suivant', '--json');
-  return { code: r.code, s: JSON.parse(r.out) as { next: { project: string; lot: string; kind: string } | null; reason?: string; slots: { free: number; cap: number }; skipped: { project: string; reason: string }[]; waiting: { project: string; lot: string; reason: string }[] } };
+  return { code: r.code, s: JSON.parse(r.out) as { next: { project: string; lot: string; kind: string } | null; reason?: string; slots: { free: number; cap: number }; skipped: { project: string; reason: string }[]; waiting: { project: string; lot: string; reason: string }[]; order: { project: string; dir: string }[] } };
 };
 
 describe('L931 — cadence suivant', () => {
@@ -65,6 +65,8 @@ describe('L931 — cadence suivant', () => {
     expect(code).toBe(0);
     expect(s.next).toMatchObject({ project: 'beta', lot: 'L1', kind: 'neuf' });
     expect(s.slots).toEqual({ free: 3, cap: 3 });
+    // L930 : l'ordre des projets, où la garde de cadence run situe son dépôt
+    expect(s.order.map((o) => [o.project, o.dir])).toEqual([['beta', join(p, 'beta')], ['alpha', join(p, 'alpha')]]);
   });
 
   it('R2 — priority: absente : l\'ordre du tour (alphabétique)', async () => {

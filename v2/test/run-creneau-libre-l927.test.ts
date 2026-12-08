@@ -21,7 +21,7 @@ describe('créneau libre à la fin d\'un run intégré (L927)', () => {
     const vus: string[] = [];
     const { code, l, creneau } = await lancer(repo, (p) => { vus.push(p); return reponse({ project: 'projet', lot: 'L2', title: 'Suite', kind: 'neuf', dir: repo })(p); });
     expect(code).toBe(0);
-    expect(vus).toEqual([parent]);
+    expect(vus).toEqual([parent, parent]); // L930 : la garde d'ordre le lit au lancement (priority: déclarée), la ligne de fin à l'intégration
     expect(creneau).toHaveLength(1);
     expect(creneau[0]).toMatch(/^créneau libre à \d\d:\d\d \(lead\.chain: on, L927\) : prochain tirable projet:L2 « Suite » — à lancer par le lead : cadence run --fond --lot L2 "<brief>"$/);
     expect(l.at(-1)).toBe(creneau[0]);

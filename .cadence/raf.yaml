@@ -4222,7 +4222,7 @@ lots:
     finished: 2026-11-23
   - id: L806
     title: "Hook pre-push : un commit qui cite le lot d'un AUTRE dépôt (« lot du plan de <app> », articles écrits dans codex) est confondu avec le lot homonyme du dépôt courant et le push est refusé faute de verdict (vécu 22-11 : evatosorus L41 vs codex L41) — reconnaître la référence externe et lire le verdict dans le plan de l'app"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-11-22
     notes:
@@ -4233,6 +4233,8 @@ lots:
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L935 (suites de la revue L920 : détection des commits de registre) — titre d'origine : Suites de la revue de L920 (27-11) : 1) preloadChangedFiles (src/git.ts) lit git log --name-only, qui suit les renommages et garde le nouveau nom : pendant une vague, un commit qui renomme du code vers .cadence/demandes/ passe pour un commit de registre seul (défaut antérieur à L920, étendu aux projets readsPlan) → --no-renames ou --name-status ; 2) isRequestFile n'accepte que D-<n>.json (pas tout *.json) ; 3) la moitié .md de R17 (push-plan-seul-l784-l786.test.ts:212) ne peut pas échouer : la tester seule. Rapport : bilans/2026-11-27/L920-code.md" }
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L940 (attribution d'un lot par simple citation) — titre d'origine : Le hook pre-push prend pour un commit du lot tout identifiant cité dans le message : le 27-11, d838467 « L113: titre … (test L62 R8) » a été refusé comme commit de L62 sans revue, et il a fallu un faux verdict de revue sur L62 pour livrer L113. Ne rattacher un commit qu'au lot de son préfixe (« L113: », « feat(L113) »), une citation entre parenthèses restant une citation. Mesure : aucun push refusé pour un lot seulement cité, sur le journal des refus du hook" }
     review: { date: 2026-12-08, verdict: "conforme : revue auto r2 51d98f63 (.cadence/revues/cadence-L806.md), reporté sur main 7fbd712d, tests ciblés verts (123)", commit: 7fbd712d0952bcfc4ab2c83e12ec79bb73b2566d }
+    started: 2026-12-08
+    finished: 2026-12-08
   - id: L807
     title: "cadence news new <lot> lancé par un cadence run écrit l'entrée dans l'arbre principal au lieu du worktree du run : le 22-11 (warhammer L98 r1) le squelette laissé dans l'arbre principal a fait refuser l'intégration (refus-integration, fichier que le run modifie aussi) — écrire dans le dossier courant du run, ou faire ignorer à l'intégration un squelette identique à celui que news new produit"
     status: done

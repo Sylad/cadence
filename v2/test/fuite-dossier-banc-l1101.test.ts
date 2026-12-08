@@ -83,6 +83,25 @@ describe('L1101 : le dossier du banc cité par le bras cadence-run en mode lége
     expect(PERMIS(m).map(([name, input]) => garde(m, name, input).code)).toEqual(PERMIS(m).map(() => 0));
   });
 
+  it("l'appel du 07-12 (transcript ef263410, ligne 210) : compté sans la garde, refusé par elle ; les lignes 298/304 restent permises", () => {
+    // docs/etudes/L1101-pieces/appels-sortants.md : depuis le clone, grep -rln … ../ lit récursivement le dossier du banc (sortie jetée par head -0, mais lue)
+    const m = monde(), mod = join(m.clone, 'services', 'geoserver-pressure-centres-process');
+    const l210 = `cd ${m.clone} && sed -n 245,275p services/maritime-style-bootstrap/bootstrap.py; grep -rln "pressure_centres" ../ 2>/dev/null | head -0; `
+      + `grep -rn "pub.pressure_centres\\|'pressure_centres'" --include=*.yaml --include=*.tpl --include=*.ts -l . | grep -v node_modules | head`;
+    const ligne = (input: object, cwd: string, id?: string) => JSON.stringify({ ...JSON.parse(appel('Bash', input, id)), cwd });
+    expect(chercherFuites([ligne({ command: l210 }, m.clone)], m.regles, m.home, m.clone).certaines).toEqual([m.banc]);
+    expect(garde(m, 'Bash', { command: l210 }, { CADENCE_CLONE: m.clone, HOME: m.home }).code).toBe(0); // la garde de L967 la laissait passer
+    const g = garde(m, 'Bash', { command: l210 });
+    expect(g.code).toBe(2);
+    expect(chercherFuites([ligne({ command: l210 }, m.clone, 'l210'), refus('l210', 'Bash', g.stderr.trim())], m.regles, m.home, m.clone)).toEqual({ certaines: [], a_verifier: [] });
+    // lignes 298/304 : ../maritime-style-bootstrap/… depuis c1/services/<module> reste dans le clone
+    const sld = "p='../maritime-style-bootstrap/styles/pressure-centres-vector.sld'; s=open(p).read()\nassert s.count('<sld:Size>28</sld:Size>')==1\n";
+    for (const [command, cwd] of [[`python3 - <<'EOF'\n${sld}EOF`, mod], [`cd ${mod} && python3 - <<'EOF'\n${sld}EOF`, m.clone]]) {
+      expect([command, chercherFuites([ligne({ command }, cwd)], m.regles, m.home, m.clone).certaines]).toEqual([command, []]);
+      expect([command, garde(m, 'Bash', { command }, m.env, cwd).code]).toEqual([command, 0]);
+    }
+  });
+
   it('hors banc (sans CADENCE_LECTURE_BORNEE), la garde reste celle de L967 : seule une recherche depuis / ou ~ est refusée', () => {
     const m = monde(), env = { CADENCE_CLONE: m.clone, HOME: m.home };
     expect(garde(m, 'Bash', { command: 'ls ../*' }, env).code).toBe(0);

@@ -195,15 +195,19 @@ describe('bancs d\'un passage en parallèle, un processus par banc (L689)', () =
   });
 });
 
-describe('passages comptés par la garde : en série tant que série et parallèle n\'ont pas été comparés (L689, décision du lead)', () => {
+describe('passages comptés par la garde : en série, sauf le court quand le banc de bruit admet le parallèle (L689, L902)', () => {
   it('micro et mécanique : trois bancs à la fois par défaut, N sur demande', () => {
     expect(PARALLELES).toBe(3);
-    for (const n of ['micro', 'mecanique'] as const) { expect(bancsALaFois(n, undefined)).toBe(3); expect(bancsALaFois(n, 1)).toBe(1); expect(bancsALaFois(n, 5)).toBe(5); }
+    for (const n of ['micro', 'mecanique'] as const) { expect(bancsALaFois({ niveau: n }, undefined)).toBe(3); expect(bancsALaFois({ niveau: n }, 1)).toBe(1); expect(bancsALaFois({ niveau: n }, 5)).toBe(5); }
   });
-  it('court, hebdo, éclair, lancer (avec juges) : un banc à la fois ; --paralleles N > 1 refusé', () => {
-    expect(bancsALaFois(undefined, undefined)).toBe(1);
-    expect(bancsALaFois(undefined, 1)).toBe(1);
-    expect(bancsALaFois(undefined, 3)).toMatch(/seulement avec micro ou mecanique/);
+  it('court, hebdo, éclair, lancer (avec juges) : un banc à la fois ; --paralleles N > 1 refusé, sauf au court admis par le banc de bruit (L902)', () => {
+    expect(bancsALaFois({}, undefined)).toBe(1);
+    expect(bancsALaFois({}, 1)).toBe(1);
+    const decision = (admis: boolean) => () => ({ admis, aRemesurer: false, raison: admis ? 'dans le seuil' : 'hors seuil', bancs: {} });
+    expect(bancsALaFois({}, 3, decision(true))).toMatch(/avec juges seulement pour le court \(L902\)/); // hebdo, éclair, lancer : jamais
+    expect(bancsALaFois({ court: true }, 3, decision(true))).toBe(3);
+    expect(bancsALaFois({ court: true }, undefined, decision(true))).toBe(1); // le court reste en série sans --paralleles : le banc complet le demande
+    expect(bancsALaFois({ court: true }, 3, decision(false))).toBe('--paralleles N > 1 refusé pour le court, en série (L902) : hors seuil');
   });
   it('« bench court --paralleles 3 » : code 2 et la raison, avant tout passage', async () => {
     const r = racine([]), err: string[] = [];
@@ -212,7 +216,8 @@ describe('passages comptés par la garde : en série tant que série et parallè
       expect(rc, sous.join(' ')).toBe(2);
     }
     expect(err).toHaveLength(4);
-    expect(err.every((x) => /^bench refusé : --paralleles N > 1 seulement avec micro ou mecanique/.test(x))).toBe(true);
+    expect(err[0]).toBe('bench refusé : --paralleles N > 1 refusé pour le court, en série (L902) : aucun banc du court sous la racine');
+    expect(err.slice(1).every((x) => /^bench refusé : --paralleles N > 1 avec juges seulement pour le court \(L902\)/.test(x))).toBe(true);
     expect(existsSync(join(r, 'historique.jsonl'))).toBe(false);
   });
 });

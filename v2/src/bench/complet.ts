@@ -7,7 +7,9 @@ import { sequence } from '../sequence/cli.js';
 import { chargerSequence } from '../sequence/sequence.js';
 import { racineBanc, sequencesDe } from './banc.js';
 import { chargerBras } from './bras.js';
-import { bench, bruitDuSamedi, empreinte, numerosARemesurer, REPO } from './cli.js';
+import { bench, empreinte, PARALLELES, REPO } from './cli.js';
+import { bruitDuSamedi, bruitParalleleDuComplet, decisionCourt, ligneDecision, numerosARemesurer } from './bruit.js';
+import type { DecisionParallele } from './parallele.js';
 import { COURT, ligneOrdre, ordreParRouges } from './ordre.js';
 import { prevol } from './prevol.js';
 import { direRestes } from './restes.js';
@@ -32,11 +34,36 @@ export const CONSTRUCTION: Construction = { repo: REPO, perime: distPerime, nonC
 /** `verifier` : charge chaque séquence avant tout bras (chemins introuvables ou d'un autre utilisateur refusés) ; absent, rien n'est vérifié.
  * `prevol`, le pré-vol (null s'il passe, sinon sa cause) ; `empreinte`, celle du code mesuré, pour la reprise : absents, ni pré-vol ni reprise. */
 type Deps = { bench: typeof bench; sequence: typeof sequence; bruit: typeof bruitDuSamedi; construction?: Construction; verifier?: (racine: string, id: string) => unknown;
-  prevol?: (parties: string[], io: Io) => Promise<string | null>; empreinte?: () => string };
-const DEPS: Deps = { bench, sequence, bruit: bruitDuSamedi, construction: CONSTRUCTION, verifier: chargerSequence, prevol: (p, io) => prevol(p, io), empreinte: () => empreinte(REPO) };
+  prevol?: (parties: string[], io: Io) => Promise<string | null>; empreinte?: () => string;
+  /** L902 : la décision du parallèle (absente : tout en série) et le banc de bruit en parallèle qui la mesure. */
+  decision?: (racine: string, maintenant: Date) => DecisionParallele; bruitParallele?: (io: Io) => Promise<number> };
+const DEPS: Deps = { bench, sequence, bruit: bruitDuSamedi, construction: CONSTRUCTION, verifier: chargerSequence, prevol: (p, io) => prevol(p, io),
+  empreinte: () => empreinte(REPO), decision: decisionCourt, bruitParallele: (io) => bruitParalleleDuComplet(io) };
+
+/** Les options de parallèle du court et des séquences (L902), vides en série. */
+type Parallele = { court: string[]; sequence: string[] };
+/** Répétitions d'une séquence au banc complet, jouées ensemble quand le parallèle est admis. */
+export const REPETITIONS_COMPLET = 2;
 
 /**
- * `cadence2 bench complet` : d'abord, s'il y en a, les bancs du court à remesurer (`bench bruit`, A contre A sans juge, sur chaque banc bruité ou dont
+ * L902 : le court (3 bancs à la fois) et les deux répétitions de chaque séquence en même temps, seulement si le banc de bruit l'admet
+ * (`decisionParallele`). Si la décision manque de paires parallèles, ou que la dernière a 7 jours, le banc de bruit en parallèle (A contre A, bancs
+ * du court, 3 à la fois, 3 répétitions) se joue d'abord, puis la décision se relit. Sinon, tout en série, comme avant. Son code ne compte pas.
+ */
+async function paralleleDuComplet(io: Io, d: Deps, racine: string): Promise<Parallele> {
+  if (!d.decision) return { court: [], sequence: [] };
+  let dec = d.decision(racine, io.now());
+  if (dec.aRemesurer && d.bruitParallele) {
+    io.out(`banc complet : banc de bruit en parallèle d'abord (L902, A contre A, bancs du court ${PARALLELES} à la fois) — ${dec.raison}`);
+    await d.bruitParallele(io);
+    dec = d.decision(racine, io.now());
+  }
+  io.out(`banc complet : parallèle ${ligneDecision(dec)}`);
+  return dec.admis ? { court: ['--paralleles', String(PARALLELES)], sequence: ['--paralleles', String(REPETITIONS_COMPLET)] } : { court: [], sequence: [] };
+}
+
+/**
+ * `cadence2 bench complet` : le court et les répétitions des séquences en parallèle quand le banc de bruit l'admet (L902, `paralleleDuComplet`) ; d'abord, s'il y en a, les bancs du court à remesurer (`bench bruit`, A contre A sans juge, sur chaque banc bruité ou dont
  * le bruit expire sous 7 jours, seul passage A contre A compté pour le seuil ; joué avant le court pour que son verdict lise un bruit frais, hors du code
  * de retour), puis le court (1, 3 et 7, avec juges, en série), puis chaque séquence (`--sequences`, défaut : celles de la racine), deux répétitions,
  * cadence-run contre A ; puis `statut`, dont les lignes ⚠ portent une alerte au journal. 0 si tout vert, 2 si le court est refusé (séquences aussi), 1 sinon.
@@ -119,7 +146,8 @@ async function mesurer(args: string[], io: Io, d: Deps, racine: string): Promise
   const avorte = d.prevol ? await d.prevol(ordre, io) : null;
   if (avorte) { delai(avorte); return 2; }
   effacerRefus(racine); // le banc mesure : l'ancien refus n'est plus d'actualité
-  const ctx: Ctx = { bras: o.bras, io, d, racine, auBout: args.includes(JUSQU_AU_BOUT) };
+  const par = await paralleleDuComplet(io, d, racine);
+  const ctx: Ctx = { bras: o.bras, par, io, d, racine, auBout: args.includes(JUSQU_AU_BOUT) };
   const cause = await jouerJusquAuRouge(ordre, ctx, (c) => delai(c === 2 ? 'court refusé' : c)); // un court refusé est aussi le premier rouge de ce banc
   if (cause === null) delai(null);
   direRestes(racine, io);
@@ -152,19 +180,19 @@ async function rienARejouer(io: Io, d: Deps): Promise<number> {
   return garde === 0 ? 0 : 1;
 }
 
-/** Ce que chaque partie du banc complet partage ; `auBout` : --jusquau-bout (L900). */
-type Ctx = { bras: string[]; io: Io; d: Deps; racine: string; auBout: boolean };
+/** Ce que chaque partie du banc complet partage : les bras (et le juge), le parallèle (L902) ; `auBout` : --jusquau-bout (L900). */
+type Ctx = { bras: string[]; par: Parallele; io: Io; d: Deps; racine: string; auBout: boolean };
 
 /** Une partie du banc complet : la cause de son rouge, null si elle est verte, 2 si le court est refusé. Les bancs du court à remesurer
  * (A contre A) se jouent juste avant le court, où qu'il soit dans l'ordre. */
-async function jouerPartie(p: string, { bras, io, d, racine, auBout }: Ctx): Promise<string | null | 2> {
+async function jouerPartie(p: string, { bras, par, io, d, racine, auBout }: Ctx): Promise<string | null | 2> {
   if (p !== COURT) {
-    const code = await d.sequence([p, '--repetitions', '2', ...bras, ...(auBout ? [] : ['--arret-au-rouge'])], io);
+    const code = await d.sequence([p, '--repetitions', String(REPETITIONS_COMPLET), ...bras, ...par.sequence, ...(auBout ? [] : ['--arret-au-rouge'])], io);
     return code === 0 ? null : `séquence ${p} ${code === 2 ? 'refusée' : 'rouge'}`;
   }
   const bruit = numerosARemesurer(racine, io.now());
   if (bruit.length) await d.bruit(bruit, io); // seul ce passage compte pour le bruit, pas `bench bruit` à la main
-  const court = await d.bench(['court', ...bras], io);
+  const court = await d.bench(['court', ...bras, ...par.court], io);
   if (court === 2) return 2;
   return court === 0 ? null : `court ${court === 3 ? 'non mesurable' : 'rouge'}`;
 }

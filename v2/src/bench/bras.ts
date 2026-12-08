@@ -12,6 +12,7 @@ import { reglagesClaude } from './environnement.js';
 import { argsVanilla, defVanilla, executeurIsole } from './vanilla.js';
 import { VARIABLE_BANC } from './notifications.js';
 import { arreterProcessusDuRun, lignesArret, MARQUE } from '../processus.js';
+import { consignePorts } from './ports.js';
 
 export interface Mesure { bras: string; banc: string; debut: string; fin: string; duree_s: number; releve?: Releve; // releve : ce que claude -p a rendu en dernier pour la dernière session (coût et tokens CUMULÉS depuis son début, reprises et /compact compris), repris par l'étape suivante d'un bras « suite »
   tokens: number; cout_usd: number; questions: number; questions_texte: string[]; sessions: string[]; echec: string | null; taille_declaree?: string;
@@ -83,7 +84,8 @@ function jouerBras({ b, d, clone, exec, horloge, garde, reprise, marque }: Lance
   exec = executeurIsole(d, exec); // un bras vanilla vérifie son isolation sur le flux de chaque session
   const question = `${clone}.question.md`;
   const texte = readFileSync(d.brief, 'utf8').replaceAll('{{DEMANDE}}', lireDemande(b)).replaceAll('{{BASE}}', b.base).replaceAll('{{TAILLE}}', b.taille === 'retouche' ? 'retouche' : 'fonction'); // taille fixée par le gardien ; banc court sans retouche : fonction
-  const brief = avecPiecesALire(texte.replaceAll('{{CLONE}}', clone).replaceAll('{{QUESTION}}', question), garde.pieces); // les pièces que le hook exige, nommées
+  // les pièces que le hook exige, nommées ; L902 : les ports de la voie, en parallèle (hors de l'empreinte, comme le clone)
+  const brief = avecPiecesALire(texte.replaceAll('{{CLONE}}', clone).replaceAll('{{QUESTION}}', question), garde.pieces) + consignePorts();
   const vanille = argsVanilla(d, b, process.env); // isolation et CLAUDE.md court du bras vanilla ; vide pour un autre bras
   const empreinte_bras = createHash('sha1').update([texte, d.modele, d.settings ? readFileSync(d.settings, 'utf8') : '', ...garde.pieces.map((p) => relative(clone, p)), ...vanille].join('\0')).digest('hex').slice(0, 12);
   const commun = [...argsClaude(d, clone), ...vanille];

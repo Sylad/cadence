@@ -248,9 +248,13 @@ describe('budget de lignes de v2/src (cause C4 de l\'échec du 07-11, R29)', () 
   // scripts/causes-v1.mjs, sans ligne tassée.
   // Revue L919 : noyau 3211 (+16, rapport.ts ; run.ts inchangé) : le run note chaque tronçon de travail (reprendreTravail par tenu, noterTravail par fin,
   // EtatRapport.travail) ; le bilan les somme au lieu de mesurer jusqu'à la dernière écriture de l'état (un --reponse ou --clore tardif), sans ligne tassée.
-  it('les totaux sont ceux de R29 : noyau 3211, mesure 4028 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987, L992, L995, L983, L1014, revue L1014, L1038, L1067, L1077, revue L1077, L1074, revue L1077 r2, L1080, L1075, revue L1080, L1082, revue L1082, L1098, revue L1098, L875, L882, L820, L874, L816/t1, L900, L897, L919, revue L919)', () => {
+  // L902 (D-39, refait sur L900 après revue) : bench 3240 (+200), sequence 1197 (+209), mesure 4437 : le court et les répétitions d'une séquence en parallèle
+  // quand le banc de bruit l'admet (parallele.ts : decisionParallele, seuilParallele resserré à la moitié de la marge ; ports.ts : une plage de ports par voie ;
+  // bruit.ts, le passage A contre A sorti de cli.ts ; sequence/parallele.ts, un processus par répétition, arrêté au rouge et sur SIGINT/SIGTERM du parent ;
+  // complet.ts décide avant les parties, Ctx de L900 gardé), sans ligne tassée.
+  it('les totaux sont ceux de R29 : noyau 3211, mesure 4437 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987, L992, L995, L983, L1014, revue L1014, L1038, L1067, L1077, revue L1077, L1074, revue L1077 r2, L1080, L1075, revue L1080, L1082, revue L1082, L1098, revue L1098, L875, L882, L820, L874, L816/t1, L900, L897, L919, revue L919, L902)', () => {
     expect(Object.keys(budget).sort()).toEqual(['mesure', 'noyau']);
-    expect([budget.noyau.total, budget.mesure.total]).toEqual([3211, 4028]);
+    expect([budget.noyau.total, budget.mesure.total]).toEqual([3211, 4437]);
   });
   for (const [nom, g] of Object.entries(budget)) {
     it(`groupe ${nom} : la somme des budgets ne dépasse pas ${g.total}`, () =>

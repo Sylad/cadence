@@ -3,6 +3,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path';
 import { lireDemande, type Banc } from './banc.js';
 import { environnementNeutre } from './bras.js';
+import { consignePorts } from './ports.js';
 import { OUTILS_INTERDITS, type Executeur } from '../session/claude.js';
 import { ajouterSession, claudeVide, type ClaudeBras } from '../session/environnement.js';
 
@@ -150,7 +151,7 @@ const raison = (erreurs: string[], a: Appel, sessions: string[]) =>
 function demander(brief: string, sortie: string, valider: (o: unknown) => string[], cwd: string, modele: string, exec: Executeur, vu?: ClaudeBras): Rendu {
   const commun = ['--output-format', 'stream-json', '--verbose', '--model', modele, '--permission-mode', 'bypassPermissions', '--disallowedTools', OUTILS_INTERDITS.join(',')];
   const o = { cwd, env: environnementNeutre(process.env) };
-  let a = appeler(exec, ['-p', brief, ...commun], o, vu); const sessions = [a.session || '?'];
+  let a = appeler(exec, ['-p', brief + consignePorts(), ...commun], o, vu); const sessions = [a.session || '?']; // L902 : en parallèle, l'app de chaque copie sur les ports de la voie
   for (let essai = 0; ; essai++) {
     let res: unknown = null;
     try { res = JSON.parse(readFileSync(sortie, 'utf8')); } catch { /* absent ou illisible */ }

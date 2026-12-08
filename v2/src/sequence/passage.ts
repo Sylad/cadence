@@ -288,3 +288,6 @@ function passer(o: Opt, bras: Record<string, DefBras>, s: Sequence): ResultatSeq
     for (const b of noms) if (o.garderClones) libererReglages(x.clones[b]); else archiver(x.clones[b], heads[b]);
   }
 }
+
+/** Pour les répétitions jouées en parallèle (./parallele.ts, L902) : une répétition, son run id et ses options. */
+export { passer, runId, type Opt };

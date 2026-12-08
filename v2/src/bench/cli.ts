@@ -19,8 +19,11 @@ import { preparer } from './preparer.js';
 import { distPerime, ligneRefus, nonCommite } from './refus-complet.js';
 import { signalerHooksNotification } from './notifications.js';
 import { lignesUnites } from './unites.js';
+import { avecPorts } from './ports.js';
+import { SUFFIXE_BRUIT_PARALLELE, SUFFIXE_BRUIT_PARALLELE_MAIN, type DecisionParallele } from './parallele.js';
+import { commandeBruit, decisionCourt } from './bruit.js';
 import { mesurerSansJuge, sansLivrable } from './sans-juge.js';
-import { BANCS_COURT, BARRE_SPEC, banBase, LIBELLE_COURT, bancsARemesurer, bruitParBanc, ecartPaire, SUFFIXE_BRUIT_COMPTE, SUFFIXE_BRUIT_MAIN, ligneHistorique, titreVerdict, parisJour, PUBLIE, rapport, statut, verdict, verdictSansJuge, type MesureSansJuge, type PassageLu, type ResultatBanc, type Verdict } from './verdict.js';
+import { BANCS_COURT, BARRE_SPEC, banBase, LIBELLE_COURT, bruitParBanc, ecartPaire, SUFFIXE_BRUIT_COMPTE, SUFFIXE_BRUIT_MAIN, ligneHistorique, titreVerdict, parisJour, PUBLIE, rapport, statut, verdict, verdictSansJuge, type MesureSansJuge, type PassageLu, type ResultatBanc, type Verdict } from './verdict.js';
 
 export const REPO = join(import.meta.dirname, '..', '..', '..');
 
@@ -192,8 +195,9 @@ export function bancEnfant(f: string, out: (l: string) => void): number {
   return 0;
 }
 
-/** Un banc dans un processus enfant. Un enfant qui ne démarre pas, meurt sans résultat ou en laisse un illisible met les deux bras en échec ; le passage continue. */
-function bancDansEnfant(t: Tache, e: Enfants, dir: string, out: (l: string) => void, signaler: (phase: string) => void): Promise<Joue> {
+/** Un banc dans un processus enfant, sur les ports de sa voie (`e.voie`, L902). Un enfant qui ne démarre pas, meurt sans résultat ou en laisse un illisible
+ * met les deux bras en échec ; le passage continue. */
+function bancDansEnfant(t: Tache, e: Enfants & { voie: number }, dir: string, out: (l: string) => void, signaler: (phase: string) => void): Promise<Joue> {
   return new Promise((fin) => {
     const id = idTache(t); const f = join(dir, `${id.replace('#', '-r')}.tache.json`);
     writeFileSync(f, JSON.stringify(e.pas_horloge_ms ? { ...t, pas_horloge_ms: e.pas_horloge_ms } : t));
@@ -208,7 +212,7 @@ function bancDansEnfant(t: Tache, e: Enfants, dir: string, out: (l: string) => v
       const mesures = { [t.ref]: enEchec(t.ref, id, t.maintenant, cause), [t.cand]: enEchec(t.cand, id, t.maintenant, cause) };
       fin({ r: { banc: id, taille: 'fonction', visible: false, reponses: false, frais: false, mesures, jugement: null, fuites: { [t.ref]: [], [t.cand]: [] } }, clones: {} });
     };
-    const p = spawn(e.lanceur[0], [...e.lanceur.slice(1), 'bench', '_banc', f], { env: e.env ?? process.env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn(e.lanceur[0], [...e.lanceur.slice(1), 'bench', '_banc', f], { env: avecPorts(e.env ?? process.env, e.voie), stdio: ['ignore', 'pipe', 'pipe'] });
     for (const flux of [p.stdout, p.stderr]) createInterface({ input: flux }).on('line', (l) => (l.startsWith(PHASE) ? signaler(l.slice(PHASE.length)) : out(l)));
     p.on('error', (x) => { erreur = x.message; if (p.pid === undefined) finir(`processus du banc non démarré (${erreur})`); }); // sans écouteur, l'erreur ferait tomber le passage entier
     p.on('close', (code, signal) => {
@@ -218,11 +222,11 @@ function bancDansEnfant(t: Tache, e: Enfants, dir: string, out: (l: string) => v
   });
 }
 
-/** Au plus `n` tâches à la fois ; les résultats gardent l'ordre des tâches. */
-export async function enParallele<T, R>(taches: T[], n: number, jouer: (t: T) => Promise<R>): Promise<R[]> {
+/** Au plus `n` tâches à la fois ; les résultats gardent l'ordre des tâches. `voie` (0 à n-1) : la file qui joue la tâche, pour ses ports (L902). */
+export async function enParallele<T, R>(taches: T[], n: number, jouer: (t: T, voie: number) => Promise<R>): Promise<R[]> {
   const res: R[] = []; let suivant = 0;
-  const file = async () => { for (let i = suivant++; i < taches.length; i = suivant++) res[i] = await jouer(taches[i]); };
-  await Promise.all(Array.from({ length: Math.max(1, Math.min(n, taches.length)) }, file));
+  const file = async (voie: number) => { for (let i = suivant++; i < taches.length; i = suivant++) res[i] = await jouer(taches[i], voie); };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(n, taches.length)) }, (_, v) => file(v)));
   return res;
 }
 
@@ -253,8 +257,10 @@ export function lirePassages(racine: string): PassageLu[] {
   });
 }
 
-/** Le suffixe du nom d'un passage : `-bruit` (compté, banc complet) ou `-bruit-main` pour A contre A ; `-prevol` pour le pré-vol. */
+/** Le suffixe du nom d'un passage : `-bruit` (compté, banc complet) ou `-bruit-main` pour A contre A, `-bruit-parallele` ou `-bruit-parallele-main`
+ * quand ses bancs tournent en même temps (L902) ; `-prevol` pour le pré-vol. */
 const suffixePassage = (o: OptPassage): string => {
+  if (o.niveau === 'bruit' && o.enfants) return o.bruitCompte ? SUFFIXE_BRUIT_PARALLELE : SUFFIXE_BRUIT_PARALLELE_MAIN;
   if (o.niveau === 'bruit') return o.bruitCompte ? SUFFIXE_BRUIT_COMPTE : SUFFIXE_BRUIT_MAIN;
   return o.prevol ? '-prevol' : '';
 };
@@ -291,7 +297,7 @@ async function passageVerrouille(o: OptPassage): Promise<Verdict & { eclair_ok?:
     signalerHooksNotification({ ...process.env, HOME: o.home }, o.out); } // L1074 : un hook de notification qui ne se tait pas sous CADENCE_BANC
   const enfants = o.enfants;
   const joues = await charge.pendant(() => (enfants
-    ? enParallele(taches, enfants.paralleles, async (t) => fini(t, await bancDansEnfant(t, enfants, dirTaches, o.out, signaler(t))))
+    ? enParallele(taches, enfants.paralleles, async (t, voie) => fini(t, await bancDansEnfant(t, { ...enfants, voie }, dirTaches, o.out, signaler(t))))
     : taches.map((t) => fini(t, jouerBanc(t, o.exec, o.prep, o.out, signaler(t), o.horloge)))));
   const { ch, marque } = charge.finir(o.malgreCharge, o.out); // fin des bancs mesurés, avant les rejeux seuls, qui ne sont pas des temps
   rejouerSuites(joues, o.racine, o.garderClones ?? false, o.out);
@@ -322,35 +328,6 @@ async function passageVerrouille(o: OptPassage): Promise<Verdict & { eclair_ok?:
   return { ...v, eclair_ok: e?.ok };
 }
 
-/** Les numéros des bancs du court que le banc complet remesure (`bancsARemesurer`). */
-export const numerosARemesurer = (racine: string, maintenant: Date): string[] =>
-  bancsARemesurer(lirePassages(racine), maintenant, listerBancs(racine, BANCS_COURT)).map((id) => id.split('-')[0]);
-
-/**
- * `cadence2 bench bruit [--bancs 3,7]`, passage A contre A sans juge (A et son jumeau, même empreinte de bras), un banc après l'autre,
- * sur les bancs donnés ou ceux à remesurer. 0 si chaque banc a mesuré son écart, 1 sinon, 2 si refusé ; rien à remesurer : 0. À la main,
- * le passage est `-bruit-main`, jamais compté ; `bruitCompte` (`bruitDuSamedi`, appelé par `complet` seulement, aucune sous-commande) le nomme `-bruit`, compté.
- */
-async function remesurerBruit(racine: string, bancs: string | undefined, emp: string, repo: string, io: Io, bruitCompte = false): Promise<number> {
-  const numeros = bancs ? bancs.split(',').filter(Boolean) : numerosARemesurer(racine, io.now());
-  if (!numeros.length) { io.out('bruit : aucun banc à remesurer (aucun banc bruité, aucun bruit qui expire dans les 7 jours)'); return 0; }
-  const ref = PUBLIE.reference, cand = jumeau(ref);
-  let refus: string | null;
-  try {
-    const tous = chargerBras(racine);
-    refus = !tous[ref] ? `bras ${ref} absent de ${racine}/bras.yaml` : tous[cand] ? `bras ${cand} déjà défini dans ${racine}/bras.yaml : il est réservé au jumeau de ${ref}`
-      : emp === 'inconnue' ? 'empreinte inconnue (pas de dépôt git)' : pretAPasser(repo, { [ref]: tous[ref] }, racine);
-  } catch (e) { refus = e instanceof Error ? e.message : String(e); }
-  if (refus) { io.err(`bench bruit refusé : ${refus}`); return 2; }
-  const v = await passage({ racine, numeros, niveau: 'bruit', ref, cand, hebdo: false, juge: 'opus', exec: executeurClaude, prep: preparer,
-    maintenant: io.now(), empreinte: emp, home: io.env.HOME ?? '', out: io.out, depot: depotMesure(repo), bruitCompte,
-    reglagesCharge: { seuil: seuilCharge(nombreCoeurs(), io.env) } }); // le seuil lu dans io.env
-  return v.vert ? 0 : 1;
-}
-
-/** Le passage A contre A du banc complet, seul compté pour le bruit ; à la main, `bench bruit` ne peut pas débloquer la garde de publication. */
-export const bruitDuSamedi = (numeros: string[], io: Io, repo = REPO): Promise<number> => remesurerBruit(racineBanc(io.env), numeros.join(','), empreinte(repo), repo, io, true);
-
 /** Banc éclair : deux contrôles rapides sur le banc 1 (temps ≤ 1,2 × A, aucune question du candidat). */
 export function controlesEclair(res: ResultatBanc[], ref: string, cand: string): { lignes: string[]; ok: boolean } {
   const rouge = (cause: string) => ({ ok: false, lignes: [`temps candidat ≤ ${BARRE_SPEC.temps_max_retouche.toString().replace('.', ',')} × A : ROUGE (${cause})`, `questions du candidat : 0 / ? ROUGE (${cause})`] });
@@ -374,12 +351,15 @@ const entierOption = (args: string[], nom: string, defaut: number): number | nul
 /** Trois bancs à la fois par défaut pour micro et mécanique. */
 export const PARALLELES = 3;
 
-/** Bancs joués en même temps (décision du lead) : micro et mécanique en parallèle ; les passages avec juges, que la garde compte, en série tant
- * qu'aucun vrai passage n'a comparé série et parallèle (dans le court, A est premier bras 2 bancs sur 3, donc sous plus de charge). Le nombre, ou la raison du refus. */
-export function bancsALaFois(niveau: Niveau | undefined, demande: number | undefined): number | string {
-  if (niveau) return demande ?? PARALLELES;
-  if (demande !== undefined && demande > 1) return '--paralleles N > 1 seulement avec micro ou mecanique : les passages avec juges, comptés par la garde de publication, tournent en série tant qu\'aucun vrai passage n\'a comparé série et parallèle';
-  return 1;
+/** Bancs joués en même temps : micro et mécanique en parallèle ; les passages avec juges, que la garde compte, en série, sauf le court quand le banc
+ * de bruit admet le parallèle (L902, `decisionParallele` : deux bras identiques joués en parallèle restent dans le seuil de temps de chaque banc).
+ * `decision` : lue pour le seul passage `court` (`choix.court`). Le nombre, ou la raison du refus. */
+export function bancsALaFois(choix: { niveau?: Niveau; court?: boolean }, demande: number | undefined, decision?: () => DecisionParallele): number | string {
+  if (choix.niveau) return demande ?? PARALLELES;
+  if (demande === undefined || demande <= 1) return 1;
+  const d = choix.court && decision?.();
+  if (!d) return '--paralleles N > 1 avec juges seulement pour le court (L902) ; hebdo, éclair et lancer tournent en série';
+  return d.admis ? demande : `--paralleles N > 1 refusé pour le court, en série (L902) : ${d.raison}`;
 }
 
 /** La commande qui lance le banc de CE dépôt, celui dont la garde de publication lit l'empreinte. */
@@ -406,7 +386,9 @@ export const ligneAlerte = (s: ReturnType<typeof statut>, repo = REPO): string[]
 /** Les lignes ⚠ de la garde : ni « samedi manqué » ni « aucun banc complet », puisque le banc complet ne tourne que pour publier. */
 export const alertesGarde = (s: ReturnType<typeof statut>, repo = REPO): string[] => ligneAlerte(s, repo);
 
-export const SOUS: Record<string, { numeros?: string[]; niveau?: Niveau }> = { court: { numeros: BANCS_COURT }, hebdo: {}, eclair: { numeros: ['1'] }, micro: { numeros: ['1'], niveau: 'micro' }, mecanique: { numeros: BANCS_COURT, niveau: 'mecanique' } };
+export const SOUS: Record<string, { numeros?: string[]; niveau?: Niveau; court?: boolean }> = {
+  court: { numeros: BANCS_COURT, court: true }, hebdo: {}, eclair: { numeros: ['1'] },
+  micro: { numeros: ['1'], niveau: 'micro' }, mecanique: { numeros: BANCS_COURT, niveau: 'mecanique' } };
 
 /** `cadence2 bench comparer <a> <b>` (noms de rapports/, .json ou .md tolérés) dit d'abord si l'environnement de b diffère de celui de a, puis le titre de
  * chaque rapport. 0 environnements identiques, 1 différents ou non comparables, 2 usage ou rapport illisible. */
@@ -461,16 +443,16 @@ export async function bench(args: string[], io: Io, repo = REPO, machine: Machin
   if (sous === 'comparer') return comparer(racine, reste, io);
   if (sous === 'bilan' || sous === '--bilan') return commandeBilan(racine, reste, io, repo); // régressions réelles contre bruit, sur 4 semaines
   const bancs = option(reste, 'bancs');
-  if (sous === 'bruit') return remesurerBruit(racine, bancs, emp, repo, io);
+  if (sous === 'bruit') return commandeBruit(racine, reste, io, repo); // bruit.ts ; --paralleles N : en parallèle, à la main, jamais compté (L902)
   const choix = sous === 'lancer' ? (bancs ? { numeros: bancs.split(',') } : null) : Object.hasOwn(SOUS, sous ?? '') ? SOUS[sous!] : null;
   if (choix === null) {
-    io.err('usage : cadence2 bench micro|mecanique|court|hebdo|eclair|lancer --bancs 1,3|bruit [--bancs 3,7]|complet|cible [--depuis ref] [--liste]|statut|verifier-publication|comparer <a> <b>|bilan [--semaines N]|ajouter [--candidat c] [--reference r] [--repetitions N] [--paralleles N] [--garder-clones] [--malgre-charge] [--attendre [min]]');
+    io.err('usage : cadence2 bench micro|mecanique|court|hebdo|eclair|lancer --bancs 1,3|bruit [--bancs 3,7] [--paralleles N]|complet|cible [--depuis ref] [--liste]|statut|verifier-publication|comparer <a> <b>|bilan [--semaines N]|ajouter [--candidat c] [--reference r] [--repetitions N] [--paralleles N] [--garder-clones] [--malgre-charge] [--attendre [min]]');
     return 2;
   }
   const rep = entierOption(reste, 'repetitions', 1);
   const demande = option(reste, 'paralleles') === undefined ? undefined : entierOption(reste, 'paralleles', 1);
   if (rep === null || demande === null) { io.err('usage : --repetitions N et --paralleles N (entiers ≥ 1) avec micro|mecanique|court|hebdo|eclair|lancer'); return 2; }
-  const par = bancsALaFois(choix.niveau, demande);
+  const par = bancsALaFois(choix, demande, () => decisionCourt(racine, io.now()));
   if (typeof par === 'string') { io.err(`bench refusé : ${par}`); return 2; }
   const avant = await avantLeBanc(reste, choix.niveau, io, machine); // pas de banc mécanique sous la charge (refus, --attendre, --malgre-charge)
   if ('refus' in avant) { io.err(`bench refusé : ${avant.refus}`); return 2; }

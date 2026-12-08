@@ -4347,6 +4347,7 @@ lots:
     created: 2026-11-24
     notes:
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L821 (suites mineures de L795 sur le même comptage de jetons) — titre d'origine : Suites mineures de L795 (revue tmp/revue-cadence-L795.md) : un même run (id) lu dans deux fichiers d'état compté deux fois ; lot de vague sans compteur chiffré 0 au lieu de n/d sans grille de prix ; date d'un lot (doc : fin du dernier run, code : début du premier) ; purge run.purgeAfterDays non documentée ; trois branches sans test" }
+    review: { date: 2026-12-08, verdict: "08-12 07 h 09 : conforme après 1 correction — mineurs : src/perf/perf.ts:506 somme partielle d'un lot quand un de ses runs n'a pas de jetons (dire n/d ou le signaler) ; src/perf/perf-runs.ts:43 cite v2/src/session/jetons.ts inexistant (scripts/jetons-session.mjs) ; commentaire faux src/perf/perf.ts:546.", commit: null }
   - id: L816
     title: "Audit du respect des consignes : sur les transcriptions du banc, mesurer pour chaque consigne observable du brief et du CLAUDE.md son taux de respect ; retirer ou changer en hook celles jamais suivies (veille #71 P2, arXiv 2611.13709)"
     status: todo
@@ -4825,6 +4826,7 @@ lots:
     notes:
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L782 (même défaut : bascule sur Fable non déclenchée) — titre d'origine : cadence run : la bascule sur Fable « après deux revues non conformes » (L726) ne s'est pas faite pour L778 — r1 et r2 non conformes, la correction du 18-11 13 h 38 a tourné sur Opus ; le plan ne garde qu'un champ review (le dernier verdict), l'historique des revues n'est donc pas compté. Test qui échoue sur ce cas." }
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L819 (même défaut (codex L88, 24-11)) — titre d'origine : L726 ne bascule pas sur Fable : codex L88, 4e run du lot le 24-11 (3e passe de correction, 3 verdicts UX non conformes de suite), lancé sur « Opus (par défaut) » ; le plan ne garde que le dernier verdict (review conforme, ux non conforme) et le compte des passes ne voit pas les runs précédents du lot — compter les runs du lot dans ../.cadence-run/ et l'historique des verdicts ux comme review, avec un test" }
+    review: { date: 2026-12-08, verdict: "08-12 07 h 09 : conforme après 1 correction — majeur : docs/v2/2026-11-09-cadence-run.md:101 ne mentionne pas la revue UX ; mineur : v2/src/run/escalade.ts:34 dédoublonne les verdicts UX par leur texte (deux « non conforme » identiques comptent pour un, pas de Fable).", commit: null }
   - id: L875
     title: "Écran neuf : maquette validée par l'humain avant tout code (idée de Sylvain, 25-11 : la revue UX se fait sur la maquette, avant le dev). Pour un lot qui ajoute un écran, le run produit d'abord une maquette statique 1440/390 et s'arrête en question ; l'humain valide ou corrige ; le code part de la maquette validée et de la demande brute, sans fiche figée ni tests scellés (cause 1 de l'échec V1). Mesure au banc sur des lots d'écran neuf : écarts trouvés après livraison (UX, QA, Sylvain) et temps total contre cadence run sans maquette ; retiré sans gain"
     status: todo
@@ -4895,6 +4897,7 @@ lots:
     estimate: 1
     planned: { from: 2026-11-27, to: 2026-12-04 }
     created: 2026-11-26
+    review: { date: 2026-12-08, verdict: "08-12 07 h 09 : conforme (relirePreuves, --preuves branché, cas du 22-11 testé ; 196 tests). Mineur : docs/v2/banc.md:345 phrase HUD déplacée en fin de « Verdict d'une sortie ». Mesure du lot (rejuger 7 rapports réels) non jouée. Conflit budget avec main → intégration par L1103.", commit: null }
   - id: L883
     title: 'Parité porte ↔ CI (signalé par le compte pro le 26-11, cadence 2.0.18) : faux « la CI joue npx ng test --no-watch que orchestrate.test ne joue pas » alors que orchestrate.test = npm run gate et package.json gate = "npm run lint && npm run format:check && npm run build && ng test --no-watch". Le dépliage de src/orchestrate/ci-parity.ts existe (L564, L780) : reproduire ce cas exact (script npm qui enchaîne plusieurs npm run puis ng test), trouver où il rate, corriger, test sur cette fixture. Mesure : le tour ne signale plus ce dépôt, et un vrai écart reste signalé.'
     status: done
@@ -4918,6 +4921,7 @@ lots:
     estimate: 1
     after: [ L884 ]
     created: 2026-11-26
+    review: { date: 2026-12-08, verdict: "08-12 07 h 09 : conforme après 1 correction — majeur : docs/what-we-measured.md:13, :89, :92, le « 58 % du surcoût » n'a aucune source dans le dépôt (vient de la mémoire privée du 08-11, où il couvre la relecture ET ses corrections) : citer une source du dépôt ou corriger la définition. Publication codex et partage HN/Reddit/LinkedIn non faits (hors dépôt). Contient le commit de L882.", commit: fdecef9884a84c400d3044e988b0aca6f8bbae07 }
   - id: L886
     title: "Taux de livraisons intégrées sans retouche, mesuré sur l'usage réel (veille outils #77, idée 5 ; besoin 3 non-régression, critère 7 de D-30). Seul indicateur que des tiers publient pour Codex (≈82 %), Cursor (≈68 %), Devin (43-63 %) : part des PR fusionnées sans retouche. Chez nous, depuis git et le plan : pour chaque lot livré, les commits fix/correctifs et lots de suite qui touchent la même zone dans les 30 jours ; par projet et par mode (cadence run léger / complet, vague v1). Script sans modèle, sortie CSV + résumé. Mesure : le chiffre existe pour la revue du 29-11 ; ensuite comparé aux verdicts du banc pour voir s'ils prédisent l'usage réel."
     status: todo
@@ -6624,6 +6628,11 @@ lots:
     title: "Lot config: true : knip sur v2, ESLint sur v2/bin et v2/hooks (suite de L832 ; mesures du 07-12 : +358 constats ESLint v2/hooks, 102 exports morts knip)"
     status: todo
     estimate: 1
+    created: 2026-12-08
+  - id: L1103
+    title: "Intégrer sur main les branches revues du 08-12, dans l'ordre dark-blue/L882 (conforme), dark-blue/L885 (contient L882), dark-blue/L820, dark-blue/L874 : cherry-pick, conflits v2/budget.json + v2/test/budget.test.ts + v2/test/anti-rechute.test.ts (totaux recalculés), puis les corrections de revue notées en L882, L885, L820, L874"
+    status: todo
+    estimate: 0.5
     created: 2026-12-08
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }

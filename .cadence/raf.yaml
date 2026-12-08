@@ -5230,9 +5230,12 @@ lots:
     finished: 2026-11-27
   - id: L918
     title: "cadence release --dry-run rejoue aussi la CI de publication sur un commit de version SIMULÉ (fragments changelog.d consommés, version montée), dans un clone jetable, sans tag ni écriture : le 27-11, deux refus de publication (L913 couleur, L917 fragment L839) n'ont été vus qu'au vrai release après un dry-run vert ; un run de correctif pourrait le jouer comme preuve. Mesure : aucun refus de release après un dry-run vert sur 5 publications"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-11-27
+    review: { date: 2026-12-08, verdict: "conforme : revue auto e9360bf9 (.cadence/revues/cadence-L918.md), reporté sur main 594ce0a7", commit: 594ce0a79a6e4237a70349dc0891bb5853c00dfd }
+    started: 2026-12-08
+    finished: 2026-12-08
   - id: L919
     title: "D-41 : le rapport du banc rend une ligne par cause C1–C5 de l'échec V1 — mesures de revues-cadence/criteres.md (C1 lots rendus pour écart à une fiche contre écarts à la demande, C2 sessions qui codent par lot et leur modèle, C3 temps de porte / temps de travail et portes sans rouge, C4 lignes de v2/ et options ajoutées sans banc, C5 gestes du lead par lot) ; vécu 27-11 : Sylvain veut vérifier au re-test de la V2 que les 5 causes sont réglées ; mesure : la revue D-30 lit ces lignes sans calcul à la main"
     status: todo

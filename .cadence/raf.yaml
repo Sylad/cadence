@@ -5367,6 +5367,8 @@ lots:
     review: { date: 2026-12-08, verdict: "conforme revue auto conforme (.cadence/revues/cadence-L933.md) ; contenu identique à d1dcaefb déjà sur main (cherry-pick vide), branche mini-blue/L933 non intégrée", commit: null }
     started: 2026-12-08
     finished: 2026-12-08
+    notes:
+      - { date: 2026-12-08, text: "08-12 13 h 07 : correction de la clôture — le travail du lot (0b4c18c1) est reporté sur main en 7dc8fc4a (22 tests ciblés verts, tsc vert) ; seul le 2e commit (C4) était déjà sur main par d1dcaefb" }
   - id: L934
     title: "livreur : cadence verify --gate lancé dans un Bash au délai par défaut (120-180 s) passe en arrière-plan, le livreur relance une seconde porte en parallèle sur le même arbre ; la première finit en dépassement (npm test code 124) et rend une Question à tort — vécu 27-11 L111 codex. Geste : l'agent livreur lance la porte avec timeout 600000 (ou run_in_background + attente de la notification), jamais deux portes sur le même arbre ; verify refuse une seconde porte concurrente sur le même dépôt. Mesure : aucune Question du livreur pour une porte doublée"
     status: done

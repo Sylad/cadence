@@ -5364,7 +5364,7 @@ lots:
     status: done
     estimate: 1
     created: 2026-11-27
-    review: { date: 2026-12-08, verdict: "conforme revue auto conforme (.cadence/revues/cadence-L933.md) ; contenu identique à d1dcaefb déjà sur main (cherry-pick vide), branche mini-blue/L933 non intégrée", commit: null }
+    review: { date: 2026-12-08, verdict: "conforme — report 7dc8fc4a revu (agent code-reviewer) : 3/3 tests ciblés, tsc 0 erreur ; mineur : foreignState sort aussi dans raf list --json, non noté dans docs/stabilite.md", commit: 7dc8fc4a5c6a91ac7c2b0a42106a8e35db272e38 }
     started: 2026-12-08
     finished: 2026-12-08
     notes:

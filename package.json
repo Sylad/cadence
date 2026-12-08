@@ -49,6 +49,8 @@
     "scripts/plafond-memoire.mjs",
     "scripts/plafond-memoire.d.mts",
     "scripts/attente-fin-run.mjs",
+    "scripts/creneau-run.mjs",
+    "scripts/creneau-run.d.mts",
     "scripts/attente-fin-run.d.mts",
     "scripts/reponse-fond.mjs",
     "scripts/reponse-fond.d.mts",

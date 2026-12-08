@@ -3,39 +3,29 @@
 // (le journal d'un run --fond) le prochain lot à lancer, tel que `cadence suivant` le dit : même ordre (priority:), mêmes créneaux, mêmes dépôts tenus.
 // Le run ne lance rien lui-même : un lancement automatique changerait la dépense (quota hebdo, plafond de créneaux) et partirait sans le brief du lead.
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parse } from 'yaml';
+import { enchainement, titreCourt } from '../../../scripts/creneau-run.mjs'; // lead.chain lu comme le tour, titre coupé (L958)
 
 /** Ce que `cadence suivant <parent> --json` a rendu : code 0 un lot, 1 rien ; autre chose est une erreur. */
 export type Suivant = (parent: string) => { code: number | null; sortie: string };
 interface Reponse { next: { project: string; lot: string; title: string; kind: string; dir: string; machine?: string } | null; reason?: string; slots?: { free: number; cap: number } }
 
 export const CADENCE = fileURLToPath(new URL('../../../bin/cadence.js', import.meta.url));
-/** Le vrai `cadence suivant`, borné à une minute (le tour lit les plans de tous les projets). */
-export const suivantCadence: Suivant = (parent) => {
-  const r = spawnSync(process.execPath, [CADENCE, 'suivant', parent, '--json'], { cwd: parent, encoding: 'utf8', timeout: 60_000 });
+/** Le vrai `cadence suivant`, borné à une minute (le tour lit les plans de tous les projets) ; les tests passent le binaire du paquet jetable et un délai. */
+export const suivantCadence = (parent: string, bin = CADENCE, delaiMs = 60_000): ReturnType<Suivant> => {
+  const r = spawnSync(process.execPath, [bin, 'suivant', parent, '--json'], { cwd: parent, encoding: 'utf8', timeout: delaiMs });
   return { code: r.status, sortie: r.status === 0 || r.status === 1 ? r.stdout : `${r.stderr || r.error?.message || ''}`.trim() };
 };
 
-/** `lead.chain` du cadence.yaml de `parent` (même lecture que src/lead/lead.ts readLeadChain) ; null sans cadence.yaml : pas un dossier de lead. */
-export function enchainement(parent: string): 'on' | 'off' | null {
-  const f = join(parent, 'cadence.yaml');
-  if (!existsSync(f)) return null;
-  try {
-    const c = (parse(readFileSync(f, 'utf8')) as { lead?: { chain?: unknown } } | null)?.lead?.chain;
-    return c === 'off' || c === false ? 'off' : 'on';
-  } catch { return 'on'; } // illisible : le tour le dit ; ici on donne quand même la ligne, rien n'est lancé
-}
-
 const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
-/** La ligne de fin d'un run intégré du dépôt `repo` (racine git), ou null : dossier parent sans cadence.yaml, ou lead.chain: off. */
+/** La ligne de fin d'un run intégré du dépôt `repo`, ou null (parent sans cadence.yaml, lead.chain: off) ; un lead.chain refusé la dit sans cadence suivant. */
 export function ligneCreneau(repo: string, o: { suivant?: Suivant; maintenant?: Date } = {}): string | null {
-  const parent = dirname(repo);
-  if (enchainement(parent) !== 'on') return null;
-  const tete = `créneau libre à ${hhmm(o.maintenant ?? new Date())} (lead.chain: on, L927)`;
+  const parent = dirname(repo), chain = enchainement(parent), heure = hhmm(o.maintenant ?? new Date());
+  if (chain instanceof Object) return `créneau libre à ${heure} : lead.chain refusé (${chain.refus}) — le tour du lead le refuse aussi ; à corriger, puis : cadence suivant ${parent}`;
+  if (chain !== 'on') return null;
+  const tete = `créneau libre à ${heure} (lead.chain: on, L927)`;
   const r = (o.suivant ?? suivantCadence)(parent);
   let s: Reponse;
   try {
@@ -47,5 +37,5 @@ export function ligneCreneau(repo: string, o: { suivant?: Suivant; maintenant?: 
   if (!s.next) return `${tete} : rien à tirer (${s.reason ?? 'raison non dite'})`;
   const n = s.next, ailleurs = resolve(n.dir) === resolve(repo) ? '' : ` (dépôt ${n.dir})`;
   const reprise = n.kind === 'en cours' ? ', en cours sans run ni commit : à reprendre' : '';
-  return `${tete} : prochain tirable ${n.project}:${n.lot} « ${n.title} »${ailleurs}${reprise}${n.machine ? ` · sur ${n.machine}` : ''} — à lancer par le lead : cadence run --fond --lot ${n.lot} "<brief>"`;
+  return `${tete} : prochain tirable ${n.project}:${n.lot} « ${titreCourt(n.title)} »${ailleurs}${reprise}${n.machine ? ` · sur ${n.machine}` : ''} — à lancer par le lead : cadence run --fond --lot ${n.lot} "<brief>"`;
 }

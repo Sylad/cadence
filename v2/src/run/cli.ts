@@ -61,11 +61,11 @@ function finRun(e: Etat, out: (l: string) => void, suivant?: Suivant): number {
 }
 
 /** `cadence run --reponse <id> "<texte>" [--fond]` ; une reprise --fond rend la main aussitôt et reprend dans le journal du run. */
-function cmdReponse(rep: Reponse, io: Io, suivant?: Suivant): number {
+function cmdReponse(rep: Reponse, io: Io, exec?: Executeur, suivant?: Suivant): number {
   if (!rep.id || !rep.texte) { io.err('usage : cadence run --reponse <id> "<texte>" [--fond]'); return 2; }
   if (rep.fond) { const f = fichierRun(io.cwd, rep.id), r = reprendreAuFond(io.cwd, rep, f, occupantRun(f), io.out); (r.code ? io.err : io.out)(r.ligne); return r.code; }
   if (io.env.CADENCE_RUN_JOURNAL) io.out(identite()); // comme au lancement d'un run --fond
-  return finRun(repondreRun(rep.id, io.cwd, rep.texte, { out: io.out }), io.out, suivant);
+  return finRun(repondreRun(rep.id, io.cwd, rep.texte, { exec, out: io.out }), io.out, suivant);
 }
 
 /** `exec` : l'exécuteur de la session, pour les tests (claude par défaut) ; `suivant` : la lecture du prochain lot (`cadence suivant` par défaut). */
@@ -106,7 +106,7 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
     if (a[0] === '--archives') { for (const l of archives(io.cwd)) out(l); return 0; }
     if (a[0] === '--veilleur') return veiller(['run', ...a.slice(1)], io.env, io.cwd, out); // le parent d'un run --fond, lancé par --fond seul
     const rep = lireReponse(a); // --fond, avant ou après --reponse, détache la reprise ; il ne va jamais dans le texte de la réponse
-    if (rep) return cmdReponse(rep, io, suivant);
+    if (rep) return cmdReponse(rep, io, exec, suivant);
     const pieces: string[] = [], mots: string[] = [], registres: string[] = []; let taille: string | undefined, lot: string | undefined, choix: string | undefined, sansPorte = false, complet = false;
     for (let i = 0; i < a.length; i++) {
       if (a[i] === '--piece') pieces.push(a[++i]);

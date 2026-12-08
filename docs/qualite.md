@@ -142,7 +142,8 @@ anything, and the ratchet closes them:
   commit, with no code or rule behind it, is refused, the key named `base → measure`; a measure that cannot be taken exits with code 2,
   never a credit. A tool upgrade later in the range can make that old measure differ: the run is then refused, write its baseline again
   in the lot that upgrades the tool. Any other rise, a code lot's included, stays refused. Without `--plage` (the gates) none of this applies: the plan is
-  read at the start only, and a code commit in the range closes the way to a rise (L824).
+  read at the start only, and a code commit in the range closes the way to a rise (L824). The refusal names the plan it read
+  (« — plan lu à main (1a2b3c4) » or « — plan lu à 5e6f7a8 (commit de plan de la plage) », L928).
   **The lot is judged on its net diff** (L826): a file counts only if it still differs from the start (`git diff` from the
   merge-base, plus new untracked files). A commit that puts a doc or code file back as it was at the start (a revert, a
   `fix(L1): …` that undoes it) is enough, with no squash; the refusal names only the files of the net diff.

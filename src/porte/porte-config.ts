@@ -142,9 +142,10 @@ export function porteWarnings(file: string): string[] {
 }
 
 /** Clé `porte:` de cadence.yaml. Absente : les défauts. Une clé inconnue est ignorée et dite (`porteWarnings`) sur le `err` du CLI. */
-export function readPorteConfig(file: string): PorteConfig {
+export function readPorteConfig(file: string, nom = file): PorteConfig {
   const config = resolvePorte(file);
-  if (porteNotice) for (const l of porteWarnings(file)) if (!porteNoticed.has(l)) { porteNoticed.add(l); porteNotice(l); }
+  // `nom` : ce que l'avertissement appelle le fichier (« cadence.yaml de 3db3f71 » quand `file` est sa copie jetable, L928)
+  if (porteNotice) for (const l of porteWarnings(file).map((x) => x.replace(file, nom))) if (!porteNoticed.has(l)) { porteNoticed.add(l); porteNotice(l); }
   return config;
 }
 

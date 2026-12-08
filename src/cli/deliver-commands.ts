@@ -1,6 +1,6 @@
 // deliver, verify (et sa porte --gate) et local : la livraison du projet.
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { readDocsConfig } from '../docsync/docs-config.js';
 import { readPorteConfig } from '../porte/porte-config.js';
 import { readPlanConfig } from '../plan/plan-config.js';
@@ -12,6 +12,7 @@ import { constat, readDeployed, realConstatDeps } from '../deliver/deliver-const
 import { planAtSha } from '../deliver/deliver-lots.js';
 import { defaultTarget, realCheckDeps, verifyCommand } from '../verify/verify.js';
 import { verifyGate } from '../verify/verify-gate.js';
+import { lireConfigAuSha } from '../verify/config-au-sha.js';
 import { gitRoot, resolveCommit } from '../git.js';
 import { loadEntries } from '../news/news.js';
 import { type Lot, Plan, RafError } from '../plan/plan.js';
@@ -72,11 +73,15 @@ async function verifyGateCommand(values: { sha?: string; project?: string; retry
   const top = gitRoot(dir);
   if (!top) throw new RafError('verify --gate : à lancer dans un dépôt git (ou --project vers le dossier d\'un projet)');
   if (values.project !== undefined && realpathSync(top) !== realpathSync(dir)) throw new RafError(`verify --gate : ${values.project} n'a pas son propre dépôt git (dépôt parent : ${top})`);
-  const configPath = resolve(io.cwd, values.config ?? join(top, 'cadence.yaml'));
   const sha = resolveCommit(top, values.sha);
   if (!sha) throw new RafError(`verify --gate : --sha ${values.sha} : commit introuvable dans ${top}`);
-  const memoryMax = memoireDeLaPorte(configPath); // run.memoryMax (défaut 8G, CADENCE_MEMORY_MAX le remplace)
-  return verifyGate({ repo: top, sha, config: readPorteConfig(configPath), verify: readVerifyConfig(configPath), memoryMax, now: io.now, out: io.out });
+  // la porte, verify: et run.memoryMax (défaut 8G, CADENCE_MEMORY_MAX le remplace) du cadence.yaml du sha vérifié (L928) ;
+  // --config nomme un autre fichier, lu tel quel
+  const lire = (fichier: string, nom: string) => ({
+    memoryMax: memoireDeLaPorte(fichier), config: readPorteConfig(fichier, nom), verify: readVerifyConfig(fichier),
+  });
+  const lu = values.config === undefined ? lireConfigAuSha(top, sha, io.out, lire) : lire(resolve(io.cwd, values.config), resolve(io.cwd, values.config));
+  return verifyGate({ repo: top, sha, ...lu, now: io.now, out: io.out });
 }
 
 /**

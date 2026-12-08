@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { sharedStateDir } from '../src/session/state.js';
-import { cleanupTempDirs, gitRepo } from './helpers.js';
+import { cleanupTempDirs, gitRepo, tempDir } from './helpers.js';
 
 afterEach(cleanupTempDirs);
 
@@ -46,9 +46,11 @@ describe('verify --gate enregistre son verdict par sha (L426)', () => {
     const { repo, head } = project('false');
     expect((await cli(repo, '', {}, 'verify', '--gate', '--sha', head)).code).toBe(1);
     expect(verdicts(repo)[head]!.code).toBe(1);
-    writeFileSync(join(repo, 'cadence.yaml'), 'porte:\n  test: "true"\nverify:\n  inPlace: false\n');
-    // le sha reste le même : la config n'est pas versionnée ici, seul le verdict le plus récent compte
-    expect((await cli(repo, '', {}, 'verify', '--gate', '--sha', head)).code).toBe(0);
+    // le sha reste le même, sa porte vient d'un autre fichier (--config : depuis L928 un cadence.yaml non commité ne change plus la porte du sha) ;
+    // seul le verdict le plus récent compte
+    const verte = join(tempDir(), 'porte-verte.yaml');
+    writeFileSync(verte, 'porte:\n  test: "true"\nverify:\n  inPlace: false\n');
+    expect((await cli(repo, '', {}, 'verify', '--gate', '--sha', head, '--config', verte)).code).toBe(0);
     expect(verdicts(repo)[head]!.code).toBe(0);
   });
 

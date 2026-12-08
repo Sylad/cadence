@@ -511,6 +511,14 @@ cadence verify --gate --sha 6b0d9aa                  # in the project
 cadence verify --gate --sha 6b0d9aa --project app    # from the parent folder, the project `app` (its own git repository)
 ```
 
+**The gate of the sha, not of the tree (L928).** The gate, `verify:` and `run.memoryMax` are read from the `cadence.yaml` **committed at the sha**
+(`git show <sha>:cadence.yaml`), not from the file of the current tree: on 27-11 the gate of HEAD called `scripts/ci-skipped_test.sh`, absent at the
+older sha being verified, and `verify --gate` was red with « not found » (the workaround was `git checkout --detach <sha>`). When that file differs
+from the tree's (later commit, uncommitted change), the output says so first: `verify --gate 3db3f71 : porte lue dans le cadence.yaml de 3db3f71,
+qui diffère de celui de l'arbre courant`. A sha that has no `cadence.yaml` yet is played with the tree's file, said too (`… : cadence.yaml absent de
+3db3f71 — porte lue dans l'arbre courant (/path/app/cadence.yaml)`). `--config <file>` still names a file read as it is. The CI parity line (L499)
+still reads the workflows of the tree.
+
 **Where the gate runs (L389).** The line of the output that starts `verify --gate <sha> :` says it (the first one, unless a `parité porte ↔ CI` line (L499) comes before it):
 
 - the main tree is **clean and at the sha** (`git status --porcelain` empty, `HEAD` equal to the sha): the gate runs **there**, in the repository itself, with its own `node_modules` and its real paths (`verify --gate 6b0d9aa : porte jouée dans l'arbre principal /path/app (propre, au sha)`). A tool that refuses a `node_modules` linked from another tree (Astro: « Could not load …/node_modules/astro/… »), or a test that reads files by a path relative to the checkout, is red in a copy for reasons that have nothing to do with the sha; on 27-10 avatar-pandora and finance-tracker's ux-demo.spec were both green in the main tree and red in the copy. The commands may write their usual ignored outputs there (`dist`, caches);

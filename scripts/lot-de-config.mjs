@@ -58,10 +58,14 @@ const estDeConfig = (c, ref) => lotsCites(c).length > 0 && lotsCites(c).every((i
  * qu'avait la porte de son lot. `commits` est dans l'ordre de `git log` (récents d'abord) ; rendu annoté, dans le même ordre.
  */
 export function declarationsEnChemin(commits, depart, planA) {
-  let vus = depart;
+  let vus = depart, planLu;
   for (const c of [...commits].reverse()) {
     c.lotsConfig = vus;
-    if (c.sha && !lotsCites(c).length && c.fichiers.some((f) => PLANS.includes(f))) vus = lotsDeConfig((f) => planA(c.sha, f));
+    if (planLu) c.planLu = planLu; // le commit de plan dont il voit le plan (absent : celui du départ), que le refus nomme (L928)
+    if (c.sha && !lotsCites(c).length && c.fichiers.some((f) => PLANS.includes(f))) {
+      vus = lotsDeConfig((f) => planA(c.sha, f));
+      planLu = `${c.sha.slice(0, 7)} (commit de plan de la plage)`;
+    }
   }
   return commits;
 }
@@ -98,6 +102,13 @@ function deLotsDeConfig(libelle, commits, ref) {
   return touchants.length > 0 && touchants.every((c) => estDeConfig(c, ref));
 }
 
+// L928 (L929) : où le refus a lu le plan. Vécu 27-11 : un lot passé de config: true à ordinaire dans la plage restait jugé config: true (plan lu au
+// départ, `--contre <base>`), et rien ne le disait ; trois poussées pour comprendre.
+const TOUCHE_CONFIG = 'un lot déclaré « config: true » au plan ne touche que les fichiers de config et leurs tests (le reste est du code : un autre lot)';
+const PAS_DANS_L_ARBRE = "pas dans l'arbre : un lot qui a gagné ou perdu « config: true » depuis y est jugé comme là, "
+  + "jusqu'à ce que ce changement du plan y soit (le pousser seul, avant le lot)";
+const planLuA = (sources) => ` — plan lu à ${[...new Set(sources)].join(' et ')}, ${PAS_DANS_L_ARBRE}`;
+
 /**
  * Refus (code 1) si une config que les outils lisent diffère de celle du point de départ du lot (apparue, disparue ou modifiée), null sinon. `jeu` dit ce
  * qu'un cliquet juge (scripts/qualite.mjs et scripts/analyse.mjs ont chacun le leur) : `actif`, `changees()` (les libellés « fichier[#clé] (état) » qui diffèrent du départ),
@@ -108,16 +119,19 @@ export function configChangee(racine, ref, jeu) {
   // un lot déclaré de config au plan peut changer les configs, à condition de ne rien toucher d'autre ; les autres mesures le jugent toujours
   if (ref.lotConfig) {
     const hors = (ref.touches?.() ?? []).filter(horsConfig([ref.lotConfig], jeu.estConfig));
-    return hors.length ? { code: 1, texte: `${hors.join(', ')} : un lot déclaré « config: true » au plan ne touche que les fichiers de config et leurs tests (le reste est du code : un autre lot).` } : null;
+    return hors.length ? { code: 1, texte: `${hors.join(', ')} : ${TOUCHE_CONFIG}${planLuA([ref.nom])}.` } : null;
   }
   const commits = ref.commits?.() ?? [];
   const changees = jeu.changees().filter((libelle) => !deLotsDeConfig(libelle, commits, ref));
   // jugé sur le diff NET depuis le départ : un fichier hors config qu'un commit de correction a ramené à son état de départ ne compte plus
   const net = diffNet(ref);
-  const hors = commits.filter((c) => estDeConfig(c, ref)).flatMap((c) => c.fichiers.filter(horsConfig(lotsCites(c), jeu.estConfig)).filter(net).filter(laisseParSonLot(c, commits, ref)));
-  if (hors.length) return { code: 1, texte: `${[...new Set(hors)].join(', ')} : un lot déclaré « config: true » au plan ne touche que les fichiers de config et leurs tests (le reste est du code : un autre lot).` };
+  const horsDe = (c) => c.fichiers.filter(horsConfig(lotsCites(c), jeu.estConfig)).filter(net).filter(laisseParSonLot(c, commits, ref));
+  const fautifs = commits.filter((c) => estDeConfig(c, ref)).map((c) => ({ c, hors: horsDe(c) })).filter((x) => x.hors.length);
+  const hors = fautifs.flatMap((x) => x.hors);
+  if (hors.length) return { code: 1, texte: `${[...new Set(hors)].join(', ')} : ${TOUCHE_CONFIG}${planLuA(fautifs.map((x) => x.c.planLu ?? ref.nom))}.` };
   if (!changees.length) return null;
-  return { code: 1, texte: `${changees.join(', ')} diffère(nt) de ${ref.nom} : ${jeu.raison}.` };
+  // sans plan natif au départ aucun lot n'y est config: true (scripts/analyse.mjs ouvre alors sa voie déclarée) : rien à dire du plan
+  return { code: 1, texte: `${changees.join(', ')} diffère(nt) de ${ref.nom} : ${jeu.raison}${planNatif(ref.config) ? planLuA([ref.nom]) : ''}.` };
 }
 
 /** Les libellés « fichier (nouveau|supprimé|modifié) » des fichiers qui diffèrent du départ (`ref.config`), pour un `jeu` de configChangee. */

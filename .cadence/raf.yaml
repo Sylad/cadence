@@ -5536,11 +5536,14 @@ lots:
     finished: 2026-11-29
   - id: L953
     title: "cadence run : la session ne peut pas lire l'issue citée par la demande (gh issue view refusé par les permissions du run, vécu 29-11 sur L864 et L910, tickets du compte pro) — elle travaille sur le seul titre du lot ; autoriser gh issue view / gh api en lecture dans les permissions du run (jamais en écriture) ; mesure : un run de ticket pro cite le texte de l'issue dans son rapport"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-11-29
     notes:
       - { date: 2026-12-08, text: "budget hooks 527 — hausse accordée par le lead (08-12 18 h 40) : +7 pour le refus de tout gh hors lecture dans cadence-permise.mjs, garde de sécurité. À refaire depuis main : L951 a gelé les budgets (hooks 520), la hausse s'écrit en entrée de « hausses » dans v2/budget.json citant L953." }
+    review: { date: 2026-12-08, verdict: "conforme : revue auto 7d50d6a7 (.cadence/revues/cadence-L953.md), reporté sur main 4735c9d5", commit: 4735c9d56452d117c3539dadec59ce24a9332cb3 }
+    started: 2026-12-08
+    finished: 2026-12-08
   - id: L954
     title: "Suite de L910 (revue 29-11) : src/repo-held.ts:188 dit « le plan est modifié, à commiter » quand l'attente n'a écrit que le registre, déjà commité — taire ce message dans ce cas ; mesure : test d'une attente qui n'écrit qu'une demande"
     status: done

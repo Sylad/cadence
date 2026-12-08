@@ -141,6 +141,8 @@ const FLAGS_CLI: Record<string, string[]> = {
   // L970 : union.ts lit le fichier d'attributs de l'utilisateur (git config --path --get core.attributesFile) et range le sien dans git rev-parse --absolute-git-dir
   // revue L970 (m1) : git diff --name-only (fichiers modifiés des deux côtés), git merge-file --diff3 (fusion à trois sans union, blocs de la base)
   'src/run/union.ts': ['path', 'get', 'absolute-git-dir', 'name-only', 'diff3'],
+  // L947 : boucle.ts compte les commits de correction d'une passe (git rev-list --count) et remet la tête jugée par la porte (git reset --keep)
+  'src/run/boucle.ts': ['count', 'keep'],
   'src/run/escalade.ts': ['json'], // L726 : raf list --json, la revue de code du lot dans le plan
   'src/registre.ts': ['name-only', 'diff-filter'], // git diff --name-only, --diff-filter=A (L701 : le registre touché sans option, entrée neuve avec --registre)
   'src/bench/sans-juge.ts': ['name-only'], // L733 : git diff --name-only base..HEAD, les fichiers que le bras a livrés
@@ -151,7 +153,7 @@ const FLAGS_CLI: Record<string, string[]> = {
 const prefixe = (k: string) => (k.startsWith('src/bench/') || k === 'src/sequence/cli.ts' || k === 'src/cli.ts' ? 'bench' : 'cadence2'); // l'aide de cli.ts et le banc séquence décrivent les options de « bench »
 // Budgets de R29 : relever un total ou un module (même sous le total) est une violation ; le baisser est permis.
 const BUDGET_R29: Record<string, { total: number; modules: Record<string, number> }> = {
-  noyau: { total: 3396, modules: { plan: 350, accueil: 161, run: 1957, porte: 250, deliver: 8, hooks: 520, session: 90 } }, // R32 : hooks, mécanisme du bras candidat ; issue #57 : run 455, run.ts détassé, messages gardés à toute fin ; L722 : run 466 (+11), le départ nomme les fichiers non commités de l'arbre principal (pas de ligne tassée)
+  noyau: { total: 3573, modules: { plan: 350, accueil: 161, run: 2132, porte: 250, deliver: 8, hooks: 520, session: 90 } }, // R32 : hooks, mécanisme du bras candidat ; issue #57 : run 455, run.ts détassé, messages gardés à toute fin ; L722 : run 466 (+11), le départ nomme les fichiers non commités de l'arbre principal (pas de ligne tassée)
   // L723 : run 520, rebase seul quand la cible avance pendant la porte (conflit rendu à la session, porte rejouée, arbre principal sale nommé), sans ligne tassée
   // L723 (revue, M1) : run 539, un conflit de rebase résolu est ajouté à l'état (conflits, détail de fin) et au journal sans remplacer le rapport du travail, sans ligne tassée
   // L722 (revue r1) : run 532 (-7), la lecture des fichiers non commités vient de scripts/arbre-non-commite.mjs, partagée avec src (copie retirée de run.ts)
@@ -357,6 +359,10 @@ const BUDGET_R29: Record<string, { total: number; modules: Record<string, number
   // L946 (D-46) : bench 3430 (+85), sequence 1199 (+2), mesure 4629 ; session 90 (+2), noyau 3315 : le bras témoin (temoin.ts : isolé comme le vanilla, CLAUDE.md
   // d'exigences suivi de celui du clone, hook des pièces seul permis, agents code-reviewer et ux-reviewer par --agents), son sceau R31 pris sur les réglages
   // reçus (passage.ts) et le bloc env fusionné par ecrireReglages (claude.ts, revue L946), sans ligne tassée.
+  // L947 (D-47) : run 2119 (+162 : boucle.ts +144, deps.ts +15, run.ts +1), noyau 3560 (+164, socle.ts +2) : la boucle de run.loop (revue et UX en sous-agents de la même
+  // session, correction au plus 2 passes, verdicts raf, push, deliver et QA) ; ses règles vivent dans scripts/boucle-du-run.mjs, sans ligne tassée.
+  // L947 (revue, refait depuis main) : run 2132 (+13 : boucle.ts +13, run.ts inchangé), noyau 3573 : reprise en revue sans porte en plus (M1), tête non remise
+  // dite (m1), livraison et QA dites après la ligne de fin (m2), sans ligne tassée.
 };
 function reglesBudget(f: Fichiers): string[] {
   const b = JSON.parse(f['budget.json']) as Record<string, { total: number; modules: Record<string, number> }>;
@@ -454,7 +460,7 @@ const mutations: [string, string, string, (t: string) => string][] = [
   ['C3', 'trois portes', 'src/bench/banc.ts', ajout('porte(1);\ngate(2);\nverifyAll(3);')],
   ['C3', 'budget porte 400', 'budget.json', remplace('"porte": 250', '"porte": 400')],
   ['C4', 'total mesure relevé', 'budget.json', remplace('"total": 4629', '"total": 4636')],
-  ['C4', 'total noyau relevé', 'budget.json', remplace('"total": 3396', '"total": 3500')],
+  ['C4', 'total noyau relevé', 'budget.json', remplace('"total": 3573', '"total": 3600')],
   ['C4', 'budget sequence relevé', 'budget.json', remplace('"sequence": 1199', '"sequence": 1204')],
   ['C4', 'budget plan relevé sous le total', 'budget.json', remplace('"plan": 350', '"plan": 1000')],
   ['C4', 'budget hooks relevé (R32)', 'budget.json', remplace('"hooks": 520', '"hooks": 521')],

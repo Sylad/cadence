@@ -5,8 +5,8 @@
 // JavaScript sans dépendance, comme scripts/references.mjs : src et v2 l'importent hors de leur rootDir. Il lit la valeur déjà analysée (pas de yaml ici).
 import { totalmem } from 'node:os'; // le défaut de run.memoryMax suit la mémoire de la machine
 
-const FORME = 'run: { purgeAfterDays: <jours>, worktreeOutside: <true|false>, regenerate: [{ command: <commande>, dir: <dossier du dépôt> }], fastGate: <true|{ command, dir, full }>, union: [<motif de chemin>], escalationCostCap: <dollars|false>, memoryMax: <taille|false>, session: { parentClaudeMd, userClaudeMd, keepAgents, keepSkills, keepMcpServers, bashOutputMax, compactWindow, freshFix } }';
-const CLES_RUN = ['purgeAfterDays', 'worktreeOutside', 'regenerate', 'fastGate', 'union', 'escalationCostCap', 'memoryMax', 'session']; // les clés de run: lues ailleurs : v2/src/run/purger.ts, v2/src/socle.ts ; fastGate : scripts/porte-rapide.mjs ; session : ici, lue par v2/src/socle.ts ; union : ici, lue par v2/src/run/union.ts ; escalationCostCap : ici, lue par v2/src/run/plafond.ts ; memoryMax : ici, lue par scripts/plafond-memoire.mjs
+const FORME = 'run: { purgeAfterDays: <jours>, worktreeOutside: <true|false>, regenerate: [{ command: <commande>, dir: <dossier du dépôt> }], fastGate: <true|{ command, dir, full }>, union: [<motif de chemin>], escalationCostCap: <dollars|false>, memoryMax: <taille|false>, loop: <true|false|{ passes: <1|2>, deliver: <true|false> }>, session: { parentClaudeMd, userClaudeMd, keepAgents, keepSkills, keepMcpServers, bashOutputMax, compactWindow, freshFix } }';
+const CLES_RUN = ['purgeAfterDays', 'worktreeOutside', 'regenerate', 'fastGate', 'union', 'escalationCostCap', 'memoryMax', 'loop', 'session']; // loop : ici, lue par v2/src/run/boucle.ts ; les clés de run: lues ailleurs : v2/src/run/purger.ts, v2/src/socle.ts ; fastGate : scripts/porte-rapide.mjs ; session : ici, lue par v2/src/socle.ts ; union : ici, lue par v2/src/run/union.ts ; escalationCostCap : ici, lue par v2/src/run/plafond.ts ; memoryMax : ici, lue par scripts/plafond-memoire.mjs
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const texte = (v) => typeof v === 'string' && v.trim() !== '';
 
@@ -32,6 +32,7 @@ export function lireRegeneration(valeur, fichier) {
     unionRun(valeur.union);
     plafondRun(valeur.escalationCostCap);
     memoireRun(valeur.memoryMax);
+    boucleRun(valeur.loop);
     const r = valeur.regenerate;
     if (r == null) return [];
     if (!Array.isArray(r) || r.length === 0) throw new Error('run.regenerate : liste non vide de { command, dir } attendue');
@@ -184,6 +185,34 @@ export function lirePlafondMemoire(valeur, fichier, totale = totalmem()) {
   try {
     if (valeur != null && !estObjet(valeur)) throw new Error(`run doit être un objet ${FORME}`);
     return memoireRun(valeur?.memoryMax, totale);
+  } catch (e) {
+    throw new Error(`${fichier} : ${e.message}`);
+  }
+}
+
+// L947 (D-47) : la boucle que cadence run enchaîne seul après sa porte verte (v2/src/run/boucle.ts) : revue de code et revue UX d'un lot visible
+// en sous-agents de la même session, correction des écarts dans cette session (au plus `passes` passes), verdicts `raf review|ux` posés, puis, si
+// `deliver:` est déclaré et `deliver` n'est pas false, push, `cadence deliver` et QA. Sans la clé (ou `false`) : aucune boucle, le run de toujours ;
+// `true` : 2 passes et la livraison. La boucle reste à mesurer sur 5 lots (gestes du lead, verdicts conformes au premier coup, défauts en QA, coût).
+export const PASSES_BOUCLE_MAX = 2;
+const CLES_BOUCLE = ['passes', 'deliver'];
+function boucleRun(v) {
+  if (v == null || v === false) return null;
+  if (v === true) return { passes: PASSES_BOUCLE_MAX, deliver: true };
+  if (!estObjet(v)) throw new Error(`run.loop : true, false ou { passes: <1|2>, deliver: <true|false> } attendu (reçu « ${String(v)} »)`);
+  const inconnue = Object.keys(v).find((k) => !CLES_BOUCLE.includes(k));
+  if (inconnue) throw new Error(`run.loop.${inconnue} inconnu (attendu : ${CLES_BOUCLE.join(', ')})`);
+  if (v.passes != null && !(Number.isInteger(v.passes) && v.passes >= 1 && v.passes <= PASSES_BOUCLE_MAX))
+    throw new Error(`run.loop.passes : 1 ou ${PASSES_BOUCLE_MAX} attendu (reçu « ${String(v.passes)} ») : au-delà, le lead reprend la main`);
+  if (v.deliver != null && typeof v.deliver !== 'boolean') throw new Error(`run.loop.deliver : true ou false attendu (reçu « ${String(v.deliver)} »)`);
+  return { passes: v.passes ?? PASSES_BOUCLE_MAX, deliver: v.deliver ?? true };
+}
+
+/** `valeur` : ce que le YAML donne sous `run:`. Rend les options de la boucle (`run.loop`), null sans elle ; une forme mal formée lève une Error `fichier : …`. */
+export function lireBoucle(valeur, fichier) {
+  try {
+    if (valeur != null && !estObjet(valeur)) throw new Error(`run doit être un objet ${FORME}`);
+    return boucleRun(valeur?.loop);
   } catch (e) {
     throw new Error(`${fichier} : ${e.message}`);
   }

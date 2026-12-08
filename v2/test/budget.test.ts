@@ -268,9 +268,13 @@ describe('budget de lignes de v2/src (cause C4 de l\'échec du 07-11, R29)', () 
   // L946 (D-46) : bench 3430 (+85), sequence 1199 (+2), mesure 4629 ; session 90 (+2), noyau 3315 : le bras témoin (temoin.ts : isolé comme le vanilla, CLAUDE.md
   // d'exigences suivi de celui du clone, hook des pièces seul permis, agents code-reviewer et ux-reviewer par --agents), son sceau R31 pris sur les réglages
   // reçus (passage.ts) et le bloc env fusionné par ecrireReglages (claude.ts, revue L946), sans ligne tassée.
-  it('les totaux sont ceux de R29 : noyau 3396, mesure 4629 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987, L992, L995, L983, L1014, revue L1014, L1038, L1067, L1077, revue L1077, L1074, revue L1077 r2, L1080, L1075, revue L1080, L1082, revue L1082, L1098, revue L1098, L875, L882, L820, L874, L816/t1, L900, L897, L919, revue L919, L902, L930, L1101, L932, L937, L938, L946)', () => {
+  // L947 (D-47) : run 2119 (+162 : boucle.ts +144, deps.ts +15, run.ts +1), noyau 3560 (+164, socle.ts +2) : cadence run enchaîne la boucle quand run.loop est déclarée
+  // (revue de code et UX en sous-agents de la même session, correction au plus 2 passes, verdicts raf review|ux, push, deliver et QA) ; ses règles vivent
+  // dans scripts/boucle-du-run.mjs, sans ligne tassée. Revue L947 (refait depuis main) : run 2132 (+13 : boucle.ts +13, run.ts inchangé), noyau 3573 : reprise en revue
+  // sans porte en plus (M1), tête non remise dite (m1), livraison et QA dites après la ligne de fin (m2).
+  it('les totaux sont ceux de R29 : noyau 3573, mesure 4629 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987, L992, L995, L983, L1014, revue L1014, L1038, L1067, L1077, revue L1077, L1074, revue L1077 r2, L1080, L1075, revue L1080, L1082, revue L1082, L1098, revue L1098, L875, L882, L820, L874, L816/t1, L900, L897, L919, revue L919, L902, L930, L1101, L932, L937, L938, L946, L947, revue L947)', () => {
     expect(Object.keys(budget).sort()).toEqual(['mesure', 'noyau']);
-    expect([budget.noyau.total, budget.mesure.total]).toEqual([3396, 4629]);
+    expect([budget.noyau.total, budget.mesure.total]).toEqual([3573, 4629]);
   });
   for (const [nom, g] of Object.entries(budget)) {
     it(`groupe ${nom} : la somme des budgets ne dépasse pas ${g.total}`, () =>

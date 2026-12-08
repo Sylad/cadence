@@ -9,6 +9,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { parse } from 'yaml';
 import { lireSessionRun, type SessionRun } from '../../scripts/regeneration.mjs';
 import { dossierCadence } from './verrou.js';
+import { boucleDeclaree } from './run/boucle.js'; import { AGENTS_BOUCLE } from '../../scripts/boucle-du-run.mjs';
 import { delaiMaxSelonWorkers } from '../../scripts/workers-charge.mjs'; // le délai d'une porte au plancher de workers
 
 /** Les plugins que la session garde : cadence (ses skills, son hook de bornes) et playwright (voir l'écran). */
@@ -94,7 +95,7 @@ function claudeMdParents(worktree: string, utilisateur: string): string[] {
  * Ce que le socle d'une session du run ne garde pas de la configuration de l'utilisateur, selon `run.session` (mesure :
  * docs/mesures/socle-run-2026-11-28.md). Rien n'y est propre à un dossier : tout se lit sur la machine et dans le cadence.yaml du dépôt.
  * - `claudeMdExcludes` : le CLAUDE.md des dossiers au-dessus du dépôt (destiné au lead), sauf `parentClaudeMd: true` ; celui de l'utilisateur si `userClaudeMd: false` ;
- * - `permissions.deny` `Agent(<nom>)` : agents de l'utilisateur (`<config>/agents`) et des plugins gardés, sauf `keepAgents` ; ceux du projet et les intégrés restent ;
+ * - `permissions.deny` `Agent(<nom>)` : agents de l'utilisateur (`<config>/agents`) et des plugins gardés, sauf `keepAgents` et, avec `run.loop`, ceux de la boucle (L947) ; ceux du projet et les intégrés restent ;
  * - `skillOverrides` `off` : skills de l'utilisateur (`<config>/skills`), sauf `keepSkills` et ceux que `cites` (demande et brief) ou un CLAUDE.md gardé
  *   nomment ; ceux du projet, des plugins (Claude Code 2.1.325 ne les coupe pas ainsi, mesuré : la liste les garde) et les intégrés restent ;
  * - `deniedMcpServers` : serveurs MCP de l'utilisateur (`mcpServers` de `.claude.json`), sauf `keepMcpServers` et ceux de navigateur (SERVEUR_NAVIGATEUR) ;
@@ -107,7 +108,8 @@ export function coupesSession(worktree: string, env: NodeJS.ProcessEnv, pluginsG
     ...['CLAUDE.md', 'CLAUDE.local.md', join('.claude', 'CLAUDE.md')].map((f) => join(worktree, f))];
   const texte = [cites, ...gardesMd.map(lu)].join('\n'), dePlugins = plugins(env, pluginsGardes);
   const cite = (nom: string) => new RegExp(`(^|[^\\w:-])${echappe(nom)}($|[^\\w-])`).test(texte);
-  const agents = [...agentsDe(join(conf, 'agents')), ...dePlugins.flatMap((p) => agentsDe(join(p.dossier, 'agents'), p.prefixe))].filter((n) => !o.keepAgents.includes(n));
+  const boucle = boucleDeclaree(worktree), garde = (n: string) => o.keepAgents.includes(n) || (boucle && AGENTS_BOUCLE.includes(n)); // L947 : run.loop, ses relecteurs
+  const agents = [...agentsDe(join(conf, 'agents')), ...dePlugins.flatMap((p) => agentsDe(join(p.dossier, 'agents'), p.prefixe))].filter((n) => !garde(n));
   const skills = skillsDe(join(conf, 'skills')).filter((n) => !o.keepSkills.includes(n) && !cite(n));
   let mcp: string[] = [];
   try { mcp = Object.keys((JSON.parse(readFileSync(env.CLAUDE_CONFIG_DIR ? join(conf, '.claude.json') : join(env.HOME || homedir(), '.claude.json'), 'utf8')) as { mcpServers?: object }).mcpServers ?? {}); } catch { /* sans fichier : aucun */ }

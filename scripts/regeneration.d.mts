@@ -9,3 +9,7 @@ export const PLAFOND_ESCALADE_DEFAUT: number;
 export function lirePlafondEscalade(valeur: unknown, fichier: string): number | null;
 export function plafondMemoireDefaut(totale?: number): string;
 export function lirePlafondMemoire(valeur: unknown, fichier: string, totale?: number): string | null;
+/** L947 : `run.loop`, la boucle revue → correction → verdicts → livraison et QA de cadence run ; null : aucune boucle. */
+export interface BoucleRun { passes: number; deliver: boolean }
+export const PASSES_BOUCLE_MAX: number;
+export function lireBoucle(valeur: unknown, fichier: string): BoucleRun | null;

@@ -90,6 +90,8 @@
     "scripts/nouveautes-du-run.d.mts",
     "scripts/maquette-du-run.mjs",
     "scripts/maquette-du-run.d.mts",
+    "scripts/boucle-du-run.mjs",
+    "scripts/boucle-du-run.d.mts",
     "scripts/revue-conseillee.mjs",
     "scripts/revue-conseillee.d.mts",
     "scripts/journal-relectures.mjs",

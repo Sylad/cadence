@@ -252,6 +252,37 @@ run:
 raises it. Code: `scripts/plafond-memoire.mjs`; tests: `test/plafond-memoire-l1056.test.ts`, `test/plafond-memoire-r2-l1056.test.ts`,
 `v2/test/run-plafond-memoire-l1056.test.ts`, `v2/test/run-plafond-memoire-r2-l1056.test.ts`.
 
+## The loop after a green gate: `run.loop`
+
+Until now the lead launched, after each `cadence run`, the code review, the UX review of a visible lot, the fix, the delivery and the QA by
+hand (D-47, 29-11). With `run.loop`, the run chains them on its own (L947):
+
+```yaml
+run:
+  loop: true                  # 2 passes and the delivery; false or absent: no loop (the default)
+  # loop: { passes: 1, deliver: false }
+```
+
+- **After the green gate**, the run resumes **the same session** (`--resume`, never a new one: cause C2, the context is not cut) and asks it to
+  run the agent `cadence:code-reviewer` on `git diff <start>..HEAD`, and `cadence:ux-reviewer` when the lot is visible, as subagents; to fix
+  each real finding there and commit; then to write its verdicts in `<worktree>.revue.json`. These agents are kept in the session base
+  (`run.session`) when `run.loop` is declared.
+- **No extra gate (C3)**: the gate is played again only when the pass committed fixes, as after a red-gate fix. A conforming pass costs no gate,
+  even when the pass was paused by a question or a quota and resumed. If git cannot put back the head the gate judged (an uncommitted file in
+  the way), the gate is played again and the run's log says why (`tete_refusee` in the pass).
+- **At most `passes` passes (2)**: non-conforming with fixes and a pass left, the review reads the fixes again; otherwise the loop stops and the
+  lot goes back to the lead with a non-conforming verdict. A question to Sylvain stops the run (`attente`), as during the work.
+- **After the integration**, `raf review <lot>` (and `raf ux <lot>` for a visible lot) are posted with the verdict of the last pass, its origin
+  and its pass number; the run's end line says the loop: passes, verdicts, time and cost of the loop (`boucle` in the run state).
+- **Delivery and QA**: when the lot is conforming (code, and UX if visible), `deliver:` is declared and `run.loop.deliver` is not `false`,
+  the run pushes its target branch to `origin`, plays `cadence deliver`, then, if `deliver.verify` gives a URL, resumes the same session for
+  `cadence:qa-reviewer` on it (`<worktree>.qa.json`); the worktree is removed after. The run stays `integre` whatever the delivery says;
+  the delivery and the QA come after the run's end line, so a last line `cadence run <id> : integre · livraison : … · QA : …` says them.
+
+The loop is to be measured on 5 lots before it becomes the default: lead gestures between the launch and the delivery (target 0), share of
+verdicts conforming at the first pass and QA defects (unchanged or better), cost per lot (≤ the manual loop). Any other key or value is
+refused by `cadence run` before the worktree and by the gate that validates `cadence.yaml`.
+
 ## Session base of a run: `run.session`
 
 Each session of `cadence run` keeps from the user's Claude Code configuration only what a run uses (L936). By default its `--settings`

@@ -33,6 +33,8 @@ import { arretMaquette, consignesLotVisible, noterNouveautes, reponseMaquette, t
 import { appliquerAttente, sousTachesDesCommits, sousTachesDuRun, type EtatAttente } from '../../../scripts/attente-fin-run.mjs'; // sous_taches et attente_restee de l'état
 import { avancerSurDerives, commiterStart, lignesDerives } from './derives.js'; import { passeCorrection } from './correction.js'; import { relaiDuDetail } from './relais.js'; // un fichier dérivé du plan n'empêche pas l'intégration ; commit de départ du lot
 import { gitAvecReessai, sousVerrouIntegration } from './integration.js'; // intégration sérialisée par dépôt, verrou git réessayé
+import { finBoucle, optionsBoucle, passeBoucle, repriseBoucle, type Boucle } from './boucle.js'; // L947 : revue, correction, verdicts, livraison et QA enchaînés (run.loop)
+import { copierDeps } from './deps.js'; // node_modules et .venv liés en dur dans le worktree
 import { argsUnion, attributsUnion, ligneUnion, unionsARelire } from './union.js'; // carte, notes de version et run.union fusionnés par union au rebase
 import { debutProcessus, inscrireCreneau, occupantVivant, prendreVerrou, rendreVerrou, roleVerrou } from '../verrou.js';
 
@@ -77,7 +79,7 @@ export interface Etat extends EtatRapport, AvecGroupe, EtatAttente, EtatApi, Ave
   /** Des fichiers dérivés du plan modifiés dans l'arbre principal et par le run, régénérés par plan.onWrite après l'avance rapide (la ligne du détail). */
   derives?: string; /** Les états du registre changés par la session et remis par le run (../registre.ts, remettreEtats), dits au rapport. */ etats_remis?: string[];
   /** Chaque rebase dont l'union a gardé les deux versions d'une même ligne (union.ts, ligneUnion), à relire. */
-  unions?: string[];
+  unions?: string[]; /** L947 : la boucle de run.loop (./boucle.ts), ses passes, ses verdicts, son temps et son coût, la livraison et la QA. */ boucle?: Boucle;
   clos?: { date: string; cible: string; tete: string; integre?: boolean; archives?: string[]; restes?: string[]; force?: true } }
 /** `maintenant` et `attendre` : l'horloge et l'attente du quota, simulées par les tests ; `attendre: null` rend la main sans attendre la remise à zéro
  * (la reprise après une erreur d'API passagère se fait alors sans attente). */
@@ -127,17 +129,6 @@ function verrouiller(e: Etat): void {
     + `pour reprendre maintenant : kill ${p.pid}, puis relance cette commande` : `cadence run : une session de ce run tourne déjà (processus ${p.pid}) : attends sa fin`);
 }
 
-/** Dépendances non suivies (node_modules, .venv) liées en dur dans le worktree : rapide, et les outils les voient chez eux. */
-function copierDeps(repo: string, wt: string): void {
-  const r = spawnSync('find', [repo, '-maxdepth', '4', '(', '-name', '.git', '-o', '-name', '.cadence-run', ')', '-prune', '-o', '(', '-name', 'node_modules', '-o', '-name', '.venv', ')', '-type', 'd', '-prune', '-print'], { encoding: 'utf8' });
-  for (const d of r.stdout.split('\n').filter(Boolean)) {
-    const cible = join(wt, d.slice(repo.length + 1));
-    if (existsSync(cible)) continue;
-    mkdirSync(dirname(cible), { recursive: true });
-    if (spawnSync('cp', ['-al', d, cible]).status !== 0) spawnSync('cp', ['-a', d, cible]);
-  }
-}
-
 const cadenceYaml = (repo: string) => (existsSync(join(repo, 'cadence.yaml')) ? parse(readFileSync(join(repo, 'cadence.yaml'), 'utf8')) as { porte?: object; analyse?: unknown; run?: unknown } | null : null);
 const cfg = (repo: string): { o: { prodAccess?: boolean }; refus?: string } => { const c = cleLue(cadenceYaml(repo)); return { o: (c.valeur ?? {}) as { prodAccess?: boolean }, refus: c.refus }; }; // refus : orchestrate: (ancien nom) là
 /** Les étapes de verify --gate (scripts/etapes-porte.mjs : build puis test, en chaîne ou en parties) ; `refus` : cadence.yaml que
@@ -171,7 +162,7 @@ function commandesDuRun(e: Etat, out: (l: string) => void): string[] {
 const LIEN_HOTE = /^CLAUDE_(PID|SSH_\w+|CODE_(CHILD_SESSION|MESSAGING_\w+|SDK_HAS_HOST_AUTH_REFRESH|HOST_SESSION_ID|SESSION_ID))$/;
 /** `sujet` : une session qui ne fait pas le travail demandé (la résolution d'un conflit) ; ses messages ne remplacent pas le rapport du travail. */
 function session(e: Etat, prompt: string, o: Opts, neuve = false, sujet?: string): boolean {
-  if (!neuve) retirerRegenerations(e.worktree, e.id, e.base); // la session ne travaille jamais par-dessus la régénération (rien pendant un rebase en cours)
+  if (!neuve && sujet !== SUJET_QA) retirerRegenerations(e.worktree, e.id, e.base); // la session ne travaille jamais par-dessus la régénération (rien pendant un rebase en cours) ; ni la QA (L947), après l'intégration
   const plafonnee = sessionPlafonnee(e.worktree, { sonde: o.sondeMemoire }), exec = o.exec ?? creerExecuteur('claude', 4 * 3600_000); // dans un scope systemd plafonné (run.memoryMax), la commande passée à l'exécuteur à chaque appel (les tests du run la voient)
   // Le modèle est celui du lancement, gardé dans l'état (une reprise par --reponse ne le change pas) ; un état ancien qui n'en a pas : opus.
   // porte.prodAccess (comme les vagues de la v1) : sans lui, ni kubectl, ni helm, ni KUBECONFIG ; avec lui, la session joue le banc du projet.
@@ -240,7 +231,8 @@ const consigneConflit = (e: Etat, fichiers: string[]) => `Le rebase de ta branch
 const SUJET_CONFLIT = 'résolution du conflit au rebase';
 // Même modèle pour la correction après porte rouge : son « fini » ne remplace pas le rapport du travail ; la porte rouge, ce que la session en
 // dit et la porte rejouée ensuite sont AJOUTÉS à l'état (`corrections`) et au journal.
-const SUJET_CORRECTION = 'correction après porte rouge';
+// L947 : les passes de la boucle (run.loop), la revue et ses corrections, puis la QA après livraison : leur « fini » ne remplace pas non plus le rapport.
+const SUJET_CORRECTION = 'correction après porte rouge', SUJET_REVUE = 'revue de la boucle', SUJET_QA = 'QA après livraison';
 /** Ouvre une correction ; une correction encore en attente de sa porte (reprise par --reponse) a été suivie d'une porte rouge : elle n'a pas rendu la porte verte.
  * À la 3e passe de correction du lot (celles des runs précédents du lot comprises), la session passe sur fable, la même session.
  * Sauf au-delà du plafond de coût du lot : le run ne relance pas la session (état plafond-cout, rend vrai) ; une réponse du lead (`parLead`) continue
@@ -255,13 +247,13 @@ function ouvrirCorrection(e: Etat, rouge: string, out: (l: string) => void, parL
 /** Ce que fait une session, pour la ligne des modèles du rapport. */
 function quoiPasse(e: Etat, neuve: boolean, sujet?: string): string {
   if (sujet === SUJET_CORRECTION) return `correction ${numeroCorrection(e)} (porte rouge)`;
-  if (sujet === SUJET_CONFLIT) return 'résolution du conflit au rebase';
+  if (sujet && sujet !== SUJET_CORRECTION) return sujet; // résolution du conflit au rebase, revue de la boucle, QA après livraison
   if (neuve) return e.correction_revue ? `correction ${(e.corrections_avant ?? 0) + 1} (après revue)` : 'travail';
   return 'reprise';
 }
 /** Une session reprise (--reponse, quota) pendant une résolution de conflit ou une correction la continue : même sujet, le rapport du travail reste. */
 const sujetEnCours = (e: Etat) => (e.conflits?.length && e.conflits.at(-1)?.resolu === undefined ? SUJET_CONFLIT
-  : e.corrections?.length && e.corrections.at(-1)?.verte === undefined ? SUJET_CORRECTION : undefined);
+  : e.corrections?.length && e.corrections.at(-1)?.verte === undefined ? SUJET_CORRECTION : e.boucle?.passes.at(-1)?.en_cours ? SUJET_REVUE : undefined);
 /** Les commandes de run.regenerate (cadence.yaml) jouées avant la porte et commitées en un commit du lot (./regenerer.ts). */
 function regenererRun(e: Etat, out: (l: string) => void): { ok: boolean; sortie: string } | null {
   const g = regenerer(e.worktree, e.id, e.lot);
@@ -273,6 +265,7 @@ const regenerations = (e: Etat, ...cles: string[]) => essaiGit(e.worktree, 'log'
   .split('\n').map((l) => l.split('\t')).filter(([, v]) => v?.trim() === e.id).map(([h]) => h);
 const enBref = (sortie: string) => { const l = sortie.split('\n').map((x) => x.trim()).filter(Boolean); return l.length > 1 ? `${l[0]} … ${l.at(-1)}` : l[0] ?? ''; };
 const correctionFaite = (c: Correction) => `porte rouge (${enBref(c.rouge)}) corrigée par la session, porte verte ensuite${c.message ? ` ; la session : ${c.message}` : ''}`;
+const correctionVerte = (e: Etat, c: Correction | undefined, out: (l: string) => void) => { if (c) { c.verte = true; sauver(e); out(correctionFaite(c)); } };
 const conflitResolu = (e: Etat, c: Conflit) => `conflit au rebase sur ${e.cible} (${c.sur.slice(0, 7)}) résolu par la session, fichiers : ${c.fichiers.join(', ')}`
   + `${c.message ? ` ; la session : ${c.message}` : ''}`;
 
@@ -369,8 +362,9 @@ function suite(e: Etat, o: Opts): Etat {
     let cible = git(e.repo, 'rev-parse', e.cible);
     const arret = rebaser(e, o, cible);
     if (arret) return arret;
+    const reprise = repriseBoucle(e, prets(e, o, SUJET_REVUE)); if (typeof reprise !== 'string') return reprise; // L947 (revue M1) : reprise en revue, porte rejouée sur ses seules corrections
     // Porte complète une fois ; rouge, la même session corrige une fois, la porte est rejouée (un seul site de porte) ; run.regenerate a sa propre correction.
-    for (let rouges = 0, rougesRegeneration = 0; ;) {
+    for (let rouges = 0, rougesRegeneration = 0; reprise === 'rejouer';) {
       const cmds = commandesDuRun(e, o.out); // relue à chaque essai, au commit qui sera intégré (après le rebase, après la correction)
       if (!cmds.length && !o.sansPorte) return arretSansCommande();
       const r = registreAIntegrer(e, cible, o.out); // sans option, rien au registre ; --registre D-n, aucune entrée neuve ; un état changé est remis
@@ -380,7 +374,7 @@ function suite(e: Etat, o: Opts): Etat {
       const p = r ? { ok: false, sortie: r } : g && !g.ok ? g : jouerPorte(cmds, e, o.out);
       const c = e.corrections?.at(-1), attendue = c?.verte === undefined ? c : undefined;
       if (p.ok) {
-        if (attendue) { attendue.verte = true; sauver(e); o.out(correctionFaite(attendue)); }
+        correctionVerte(e, attendue, o.out);
         break;
       }
       // Un échec de régénération a sa propre correction, il ne prend pas celle de la porte
@@ -389,6 +383,7 @@ function suite(e: Etat, o: Opts): Etat {
       o.out(`porte rouge : reprise de la session pour corriger :\n${p.sortie}`);
       const c2 = passeCorrection(e, p.sortie, quelleSuite(e)); if (!session(e, c2.prompt, o, c2.neuve, SUJET_CORRECTION)) return fin(e, o); // L938 : run léger, session neuve avec un résumé du travail
     }
+    const b = passeBoucle(e, prets(e, o, SUJET_REVUE)); if (b === 'rejouer') continue; else if (b !== 'suite') return b; // L947 : corrections de revue, porte rejouée
     let refus = integrer(e, br, cible, o.out), rejouer = false;
     // La cible a avancé sur des fichiers disjoints : rebase ; plan ou registre seuls, avance rapide sans porte ; sinon porte rejouée sur le sha rebasé,
     // sans compter parmi les rebases (un commit disjoint ne rend plus le lot, il coûte une porte)
@@ -409,18 +404,23 @@ function suite(e: Etat, o: Opts): Etat {
     o.out(`${e.cible} a avancé pendant la porte : rebase et porte rejouée (${rebase}/${REBASES_MAX})`);
   }
   e.integre = git(e.repo, 'rev-parse', '--short', e.cible); e.etat = 'integre';
+  e.detail = detailIntegre(e, o); noterNouveautes(e);
+  const registre = registreOuvert(e.worktree), retirer = () => sousVerrouIntegration(e.repo, e.id, o.out, () => retirerRun(e), () => retirerRun(e)); // branch -D, prune : refs
+  return finBoucle(e, { ...prets(e, o, SUJET_QA), retirer, fin: () => fin(e, o, registre) }); // L947 : verdicts, puis livraison et QA si prévues ; sinon retirer et fin
+}
+/** L947 : ce que run.ts prête à la boucle (./boucle.ts) : la session reprise sur le sujet de la passe, la question, la fin, l'état, le journal, raf. */
+const prets = (e: Etat, o: Opts, sujet: string) => ({ session: (pr: string) => session(e, pr, o, false, sujet), question: () => question(e, o),
+  fin: () => fin(e, o), sauver: () => sauver(e), out: o.out, raf: o.raf ?? RAF });
+
+/** Le détail de l'état integre : ce qui est à relire (porte changée, analyse, conflits résolus, corrections…) et la revue conseillée. */
+function detailIntegre(e: Etat, o: Opts): string {
   const regenere = regenerations(e, TRAILER_REGENERATION);
   // Intégré, mais une fusion écrite par la session est à relire ; de même pour une correction après porte rouge
-  e.detail = [...(e.porte_changee ? [`${e.porte_changee} — à relire : la porte qui a jugé le run est la sienne`] : []), ...(e.analyse_dite ?? []).map((l) => `${l} — à relire`), ...ligneTestsTouches(e),
+  return [...(e.porte_changee ? [`${e.porte_changee} — à relire : la porte qui a jugé le run est la sienne`] : []), ...(e.analyse_dite ?? []).map((l) => `${l} — à relire`), ...ligneTestsTouches(e),
     ...lignesSensibles(e.sensibles_charge), ...(e.cible_avancee ?? []).map((a) => cibleAvancee(e, a)), ...lignesDerives(e), ...lignesEtatsRemis(e),
     ...(e.conflits ?? []).filter((c) => c.resolu).map((c) => conflitResolu(e, c)), ...(e.unions ?? []), ...lignesReprisesApi(e, heureLocale), ...(e.corrections ?? []).filter((c) => c.verte).map(correctionFaite),
     ...(regenere.length ? [`fichiers générés régénérés par le run avant la porte (run.regenerate, L781) : commit ${regenere.join(', ')}`] : []), ...lignesGelCommite(regenerations(e, TRAILER_GEL)), ...revueDuLot(e, o)].join('\n');
-  const registre = registreOuvert(e.worktree);
-  noterNouveautes(e);
-  sousVerrouIntegration(e.repo, e.id, o.out, () => retirerRun(e), () => retirerRun(e)); // branch -D et worktree prune écrivent les refs du dépôt
-  return fin(e, o, registre);
 }
-
 const revueDuLot = (e: Etat, o: Opts) => (e.lot ? `${spawnSync(process.execPath, [o.raf ?? RAF, 'commits', e.lot, '--revue'], { cwd: e.repo, encoding: 'utf8', timeout: 60_000 }).stdout ?? ''}`.split('\n').filter((l) => l.startsWith('revue conseillée : ')) : []); // la mesure du tour (src/review/review-advice.ts), par raf sur le dépôt intégré
 /** run.regenerate déclarée (la consigne dit alors de ne pas régénérer) ; une clé mal formée n'est pas lue ici, la régénération la rendra. */
 const aRegenerer = (wt: string) => { try { return commandesDeRegeneration(wt).length > 0; } catch { return false; } };
@@ -469,6 +469,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   const repo = git(a.repo, 'rev-parse', '--show-toplevel'), cible = git(repo, 'rev-parse', '--abbrev-ref', 'HEAD');
   referencesDuDepot(repo); const pieces = piecesDuRun(repo, a.pieces); aiguiller(a.demande, repo, pieces); // references: mal formée refusée avant le worktree, comme un modèle inconnu, une pièce ou une référence illisible, au-delà de la borne aussi (L1068) ; les autres en chemins absolus de l'arbre principal (ce que la session lit), dossier et glob développés en leurs fichiers (le hook ne compte qu'un chemin exact)
   if (a.registre && a.registre !== 'humaine') entreeCommitee(repo, a.registre);
+  optionsBoucle(repo); // L947 : run.loop mal formée refusée avant le worktree
   const id = a.id ?? nouvelIdRun();
   if (!ID_RUN.test(id)) throw new Error(`cadence run : id de run mal formé : ${id}`);
   const runs = dossierRuns(repo), worktree = cheminWorktree(repo, runs, `${basename(repo)}-${id}`); // hors du dépôt avec run.worktreeOutside (run.session validé aussi) ; état, verrou, journal dans runs

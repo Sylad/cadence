@@ -6,14 +6,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { argsClaude } from '../src/session/claude.js';
 import { BRAS_COMPLET, BRAS_LEGER } from '../src/run/aiguillage.js';
 import { executerRun } from '../src/run/run.js';
-import { BASH_MAX_MS, CAPTURES, HOOKS, reglagesRun } from '../src/socle.js';
+import { BASH_MAX_MS, CAPTURES, HOOKS, HOTE, reglagesRun } from '../src/socle.js';
 import { commite, depot, fauxClaude, git } from './run-outils.js';
 import { dossierTemp } from './temp.js';
 
 const PLUGINS = { 'superpowers@claude-plugins-official': true, 'feature-dev@claude-plugins-official': true, 'cadence@cadence': true,
   'playwright@claude-plugins-official': true, 'context7@claude-plugins-official': false };
 const PREMIER_PLAN = { hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: `node "${join(HOOKS, 'premier-plan.mjs')}"`, timeout: 10 }] },
-  CAPTURES] }, // L816/t1 : refus d'une capture écrite dans le dépôt (captures-hors-depot-l816.test.ts)
+  CAPTURES, HOTE] }, // L816/t1 : refus d'une capture écrite dans le dépôt (captures-hors-depot-l816.test.ts) ; L897 : pkill -f, sudo… (commandes-hote-l897.test.ts)
   env: { BASH_MAX_TIMEOUT_MS: String(BASH_MAX_MS) } };
 // L840 : dans une session du run, le hook cadence-permise (cadence analyse bornée seule permise) suit celui du socle
 const SESSION = { ...PREMIER_PLAN, hooks: { PreToolUse: [...PREMIER_PLAN.hooks.PreToolUse,

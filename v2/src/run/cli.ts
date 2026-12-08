@@ -9,7 +9,7 @@ import { heureLocale, nomLimite, type Quota } from './quota.js';
 import { archives, clore, etatListe } from './clore.js';
 import { purger, PURGE_JOURS_DEFAUT } from './purger.js';
 import { origineRapport } from '../rapport.js';
-import { causeListe, identite, veiller } from '../trace.js';
+import { causeListe, identite, veiller } from '../trace.js'; import { noteTueuse } from '../../../scripts/commandes-hote.mjs'; // L897
 import { noteBloquee, SEUIL_INACTIF_MIN } from '../inactif.js';
 import { ligneCreneau, type Suivant } from './creneau.js';
 import { noteAttente } from '../../../scripts/attente-fin-run.mjs';
@@ -79,6 +79,7 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
         const vu = etatVu(e), interrompu = vu === 'interrompu', l = etatListe(e);
         const notes = [e.etat === 'quota' && e.quota ? quotaListe(e, e.quota) : '', e.rapport_tour ? origineRapport(e) : '',
           vu === 'en-cours' ? noteBloquee(e, occupantRun(e.fichier)?.pid, { seuilMin, env: io.env }) : '',
+          noteTueuse(e, vu), // L897 : une session tuée par sa propre commande (pkill -f…)
           e.nouveautes?.manquante ? `Nouveautés manquante (lot visible ${e.lot})` : '',
           noteAttente(e)].filter(Boolean);
         out(`${e.id}  ${l.etat}${interrompu ? ` (reprendre : cadence run --reponse ${e.id} "reprends")` : ''}  ${e.demande.split('\n')[0].slice(0, 80)}`

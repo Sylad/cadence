@@ -111,6 +111,8 @@
     "scripts/registre-etats.mjs",
     "scripts/registre-etats.d.mts",
     "scripts/captures-hors-depot.mjs",
+    "scripts/commandes-hote.mjs",
+    "scripts/commandes-hote.d.mts",
     "scripts/appels-reels-bash.mjs",
     ".claude-plugin",
     "README.md",

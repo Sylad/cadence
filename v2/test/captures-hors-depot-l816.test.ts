@@ -89,7 +89,7 @@ describe('L816/t1 : posé dans chaque session de cadence run', () => {
     const repo = depot();
     for (const bras of [undefined, BRAS_COMPLET.settings]) {
       const pre = (reglagesRun(repo, process.env, bras) as { hooks: { PreToolUse: { matcher: string; hooks: { command: string }[] }[] } }).hooks.PreToolUse;
-      expect(pre.at(-1)).toEqual(CAPTURES);
+      expect(pre.at(-2)).toEqual(CAPTURES); // L897 : le refus des commandes qui tuent la session ou changent l'hôte le suit
       expect(pre.filter((h) => JSON.stringify(h).includes('captures-hors-depot'))).toHaveLength(1);
       expect(new RegExp(`^(?:${CAPTURES.matcher})$`).test('mcp__plugin_playwright_playwright__browser_take_screenshot')).toBe(true);
       expect(new RegExp(`^(?:${CAPTURES.matcher})$`).test('Bash')).toBe(true);

@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cmdRun } from '../src/run/cli.js';
 import { executerRun, type Etat } from '../src/run/run.js';
 import { noteBloquee, sessionBloquee, type Proc } from '../src/inactif.js';
-import { BASH_MAX_MS, CAPTURES, HOOKS } from '../src/socle.js';
+import { BASH_MAX_MS, CAPTURES, HOOKS, HOTE } from '../src/socle.js';
 import { debutProcessus } from '../src/verrou.js';
 import { attendre, commite, depot, fauxClaude } from './run-outils.js';
 import { dossierTemp } from './temp.js';
@@ -45,7 +45,7 @@ describe('L763 (1) : le hook refuse run_in_background dans une session de cadenc
       const e = executerRun({ repo: depot(), demande: 'Crée fait.txt', exec: fauxClaude([(cwd, a) => { r = reglagesLus(a); commite('fait.txt')(cwd); }]), out: () => {} });
       expect(e.etat).toBe('integre');
       expect(r!.env).toEqual({ BASH_MAX_TIMEOUT_MS: String(BASH_MAX_MS) });
-      expect(r!.hooks.PreToolUse).toEqual([{ matcher: 'Bash', hooks: [{ type: 'command', command: `node "${HOOK}"`, timeout: 10 }] }, CAPTURES, // L816/t1
+      expect(r!.hooks.PreToolUse).toEqual([{ matcher: 'Bash', hooks: [{ type: 'command', command: `node "${HOOK}"`, timeout: 10 }] }, CAPTURES, HOTE, // L816/t1, L897
         { matcher: 'Bash', hooks: [{ type: 'command', command: `node "${join(HOOKS, 'cadence-permise.mjs')}"`, timeout: 10 }] }]); // L840
       const commande = r!.hooks.PreToolUse[0].hooks[0].command;
       expect(jouerHook(commande, bash({ run_in_background: true }), r!.env).status).toBe(2);
@@ -57,7 +57,7 @@ describe('L763 (1) : le hook refuse run_in_background dans une session de cadenc
       const e = executerRun({ repo: depot(), demande: 'Crée fait.txt', complet: true, exec: fauxClaude([(cwd, a) => { r = reglagesLus(a); commite('fait.txt')(cwd); }]), out: () => {} });
       expect(e.etat).toBe('integre');
       const commandes = r!.hooks.PreToolUse.map((h) => h.hooks[0].command);
-      expect(commandes).toEqual([`node "${join(HOOKS, 'lecture-obligatoire.mjs')}" || exit 2`, `node "${HOOK}"`, CAPTURES.hooks[0].command, // L816/t1
+      expect(commandes).toEqual([`node "${join(HOOKS, 'lecture-obligatoire.mjs')}" || exit 2`, `node "${HOOK}"`, CAPTURES.hooks[0].command, HOTE.hooks[0].command, // L816/t1, L897
         `node "${join(HOOKS, 'cadence-permise.mjs')}"`]); // L840
       expect(JSON.stringify(r)).not.toContain('{{HOOKS}}');
     });

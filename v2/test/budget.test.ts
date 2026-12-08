@@ -241,9 +241,11 @@ describe('budget de lignes de v2/src (cause C4 de l\'échec du 07-11, R29)', () 
   // de premierPlan) ; la règle vit dans scripts/captures-hors-depot.mjs, sans ligne tassée.
   // L900 : bench 3037 (+66), sequence 988 (+1), mesure 4025 : chaque étape d'un bras porte la marque des runs (L837) et arrête à sa fin ce que ses sessions
   // ont laissé (lancerBras, marqueBras), --jusquau-bout au banc complet (Ctx, jouerJusquAuRouge) et le constat de fin sous runs/ (restes.ts), sans ligne tassée.
-  it('les totaux sont ceux de R29 : noyau 3181, mesure 4025 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987, L992, L995, L983, L1014, revue L1014, L1038, L1067, L1077, revue L1077, L1074, revue L1077 r2, L1080, L1075, revue L1080, L1082, revue L1082, L1098, revue L1098, L875, L882, L820, L874, L816/t1, L900)', () => {
+  // L897 : run 1785 (+1), noyau 3185 (+4) : socle.ts pose le hook qui refuse pkill, killall, kill par motif ou vers un groupe et les commandes qui changent
+  // l'hôte (HOTE, +3) ; --liste nomme une session tuée par sa propre commande (cli.ts, +1) ; la règle vit dans scripts/commandes-hote.mjs, sans ligne tassée.
+  it('les totaux sont ceux de R29 : noyau 3185, mesure 4025 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987, L992, L995, L983, L1014, revue L1014, L1038, L1067, L1077, revue L1077, L1074, revue L1077 r2, L1080, L1075, revue L1080, L1082, revue L1082, L1098, revue L1098, L875, L882, L820, L874, L816/t1, L900, L897)', () => {
     expect(Object.keys(budget).sort()).toEqual(['mesure', 'noyau']);
-    expect([budget.noyau.total, budget.mesure.total]).toEqual([3181, 4025]);
+    expect([budget.noyau.total, budget.mesure.total]).toEqual([3185, 4025]);
   });
   for (const [nom, g] of Object.entries(budget)) {
     it(`groupe ${nom} : la somme des budgets ne dépasse pas ${g.total}`, () =>

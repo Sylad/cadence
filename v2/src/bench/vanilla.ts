@@ -58,8 +58,8 @@ export function ecartsIsolation(stdout: string): string[] {
   }
   return init ? [...new Set(ecarts)] : [SANS_INIT];
 }
-/** Bras vanilla : une session non isolée met le bras en échec, sortie retirée (rien d'elle n'est compté) ; une session non démarrée garde sa cause. */
-export const executeurIsole = (d: DefBras, exec: Executeur): Executeur => (!d.vanilla ? exec : (args, o) => {
-  const r = exec(args, o), e = ecartsIsolation(r.stdout);
-  return e.length && !(r.code && e[0] === SANS_INIT) ? { stdout: '', code: r.code || 1, erreur: `bras vanilla non isolé : ${e.join(', ')}` } : r;
+/** Bras vanilla ou témoin (`ecarts` : ecartsTemoin de ./temoin.ts) : une session non isolée met le bras en échec, sortie retirée (rien d'elle n'est compté) ; une session non démarrée garde sa cause. */
+export const executeurIsole = (d: DefBras, exec: Executeur, ecarts = ecartsIsolation): Executeur => (!d.vanilla && !d.temoin ? exec : (args, o) => {
+  const r = exec(args, o), e = ecarts(r.stdout);
+  return e.length && !(r.code && e[0] === SANS_INIT) ? { stdout: '', code: r.code || 1, erreur: `bras ${d.temoin ? 'témoin' : 'vanilla'} non isolé : ${e.join(', ')}` } : r;
 });

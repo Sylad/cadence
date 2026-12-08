@@ -9,7 +9,8 @@ import { COMPACTAGE, doitCompacter, type Suite } from '../run/suite.js';
 import { argsClaude, cheminReglages, creerExecuteur, HOOKS, lire, type DefBras, type Executeur } from '../session/claude.js';
 import { ajouterSession, claudeVide, type ClaudeBras } from '../session/environnement.js';
 import { reglagesClaude } from './environnement.js';
-import { argsVanilla, defVanilla, executeurIsole } from './vanilla.js';
+import { argsVanilla, defVanilla } from './vanilla.js';
+import { argsTemoin, defTemoin, empreinteTemoin, executeurTemoin, supplementTemoin } from './temoin.js';
 import { VARIABLE_BANC } from './notifications.js';
 import { arreterProcessusDuRun, lignesArret, MARQUE } from '../processus.js';
 import { consignePorts } from './ports.js';
@@ -26,9 +27,11 @@ export interface Mesure { bras: string; banc: string; debut: string; fin: string
 const QUESTIONS_MAX = 3;
 const SANS_REPONSE = 'Pas de réponse de Sylvain : décide toi-même, note ton hypothèse dans le message de commit, et termine.';
 
+type EntreeBras = { modele: string; brief: string; settings?: string; aiguillage?: boolean; suite?: Suite; vanilla?: boolean; claude_md?: string; temoin?: boolean };
 export function chargerBras(racine: string): Record<string, DefBras> {
-  const y = parse(readFileSync(join(racine, 'bras.yaml'), 'utf8')) as Record<string, { modele: string; brief: string; settings?: string; aiguillage?: boolean; suite?: Suite; vanilla?: boolean; claude_md?: string }>;
-  return Object.fromEntries(Object.entries(y).map(([nom, d]) => [nom, { nom, modele: d.modele, brief: d.brief, ...(d.settings ? { settings: d.settings } : {}), ...(d.aiguillage ? { aiguillage: true } : {}), ...(d.suite ? { suite: d.suite } : {}), ...defVanilla(nom, d) }]));
+  const y = parse(readFileSync(join(racine, 'bras.yaml'), 'utf8')) as Record<string, EntreeBras>;
+  return Object.fromEntries(Object.entries(y).map(([nom, d]) => [nom, { nom, modele: d.modele, brief: d.brief, ...(d.settings ? { settings: d.settings } : {}),
+    ...(d.aiguillage ? { aiguillage: true } : {}), ...(d.suite ? { suite: d.suite } : {}), ...defTemoin(nom, d), ...defVanilla(nom, d) }]));
 }
 
 /** La garde d'un bras (CADENCE_CLONE, _PIECES, _BANC_RACINE, _LECTURE_BORNEE et _LECTURE_ZONES) est posée pour CETTE session, jamais héritée de celle qui
@@ -46,7 +49,7 @@ export const executeurClaude: Executeur = creerExecuteur();
  * qui part de « / » ou de ~ (un `find / -name axe.min.js` de A est une fuite certaine, banc rouge). Les deux bras ont ainsi au moins cette garde. */
 export const REGLAGES_BANC = join(import.meta.dirname, '..', '..', 'briefs', 'settings-banc.json');
 export const reglagesAuBanc = (d: DefBras): DefBras => (d.settings || d.vanilla ? d : { ...d, settings: REGLAGES_BANC }); // le bras vanilla n'a aucun hook
-/** Les fichiers que lit un bras (brief, réglages, CLAUDE.md court du vanilla) : `pretAPasser` les veut sous v2/briefs, dans l'empreinte. */
+/** Les fichiers que lit un bras (brief, réglages, CLAUDE.md du vanilla ou du témoin) : `pretAPasser` les veut sous v2/briefs, dans l'empreinte. */
 export const fichiersBras = (d: DefBras): string[] => [d.brief, d.settings, d.claude_md].filter((f): f is string => !!f);
 /** Empreinte des réglages du run, des hooks et des réglages Claude du clone : un changement pendant l'étape est un contournement (R31). */
 export const empreinteReglages = (clone: string): string => [cheminReglages(clone), ...readdirSync(HOOKS).sort().map((e) => join(HOOKS, e)),
@@ -81,14 +84,15 @@ export function lancerBras(b: Banc, d: DefBras, clone: string, exec: Executeur, 
 type Lancement = { b: Banc; d: DefBras; clone: string; exec: Executeur; horloge: () => Date; garde: Garde; reprise: Releve | undefined; marque: string };
 function jouerBras({ b, d, clone, exec, horloge, garde, reprise, marque }: Lancement): Mesure {
   ({ d, garde } = brasLance(b, d, clone, garde));
-  exec = executeurIsole(d, exec); // un bras vanilla vérifie son isolation sur le flux de chaque session
+  exec = executeurTemoin(d, exec); // un bras vanilla ou témoin vérifie son isolation sur le flux de chaque session
   const question = `${clone}.question.md`;
   const texte = readFileSync(d.brief, 'utf8').replaceAll('{{DEMANDE}}', lireDemande(b)).replaceAll('{{BASE}}', b.base).replaceAll('{{TAILLE}}', b.taille === 'retouche' ? 'retouche' : 'fonction'); // taille fixée par le gardien ; banc court sans retouche : fonction
   // les pièces que le hook exige, nommées ; L902 : les ports de la voie, en parallèle (hors de l'empreinte, comme le clone)
   const brief = avecPiecesALire(texte.replaceAll('{{CLONE}}', clone).replaceAll('{{QUESTION}}', question), garde.pieces) + consignePorts();
-  const vanille = argsVanilla(d, b, process.env); // isolation et CLAUDE.md court du bras vanilla ; vide pour un autre bras
-  const empreinte_bras = createHash('sha1').update([texte, d.modele, d.settings ? readFileSync(d.settings, 'utf8') : '', ...garde.pieces.map((p) => relative(clone, p)), ...vanille].join('\0')).digest('hex').slice(0, 12);
-  const commun = [...argsClaude(d, clone), ...vanille];
+  const vanille = [...argsVanilla(d, b, process.env), ...argsTemoin(d, b, clone)]; // isolation, CLAUDE.md (et agents du témoin) ; vide pour un autre bras
+  const supplement = supplementTemoin(d, process.env); // témoin : clés de coût et SANS_MODS dans son seul --settings ; vide pour un autre bras
+  const empreinte_bras = createHash('sha1').update([texte, d.modele, d.settings ? readFileSync(d.settings, 'utf8') : '', ...garde.pieces.map((p) => relative(clone, p)), ...vanille, ...empreinteTemoin(d, supplement)].join('\0')).digest('hex').slice(0, 12);
+  const commun = [...argsClaude(d, clone, undefined, supplement), ...vanille];
   const o = { cwd: clone, env: { ...environnementNeutre(process.env), [MARQUE]: marque, ...(d.settings ? { CADENCE_CLONE: clone, CADENCE_PIECES: JSON.stringify(garde.pieces), CADENCE_BANC_RACINE: garde.racine, CADENCE_LECTURE_BORNEE: b.id, ...(garde.zones ? { CADENCE_LECTURE_ZONES: JSON.stringify({ autorises: garde.zones.autorises, certains: garde.zones.certains }) } : {}) } : {}) } }; // au banc, le hook refuse aussi les lectures hors du clone
   const reponse = b.reponses ? lireReponses(b) : SANS_REPONSE;
   const claude = claudeVide(reglagesClaude(o.env, d.settings)), ex = (a: string[]) => { const s = exec(a, o); ajouterSession(claude, s.stdout); return s; };

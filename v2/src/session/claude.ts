@@ -9,7 +9,7 @@ export { noterPasse } from '../../../scripts/jetons-session.mjs';
 // Le lancement d'une session claude -p : `cadence run` (../run/run.ts) et le banc (../bench/bras.ts) le partagent ; ce module n'importe rien du banc.
 
 export interface DefBras { nom: string; modele: string; brief: string; settings?: string; aiguillage?: boolean; suite?: Suite;
-  /** Bras témoin « Claude Code vanilla » (../bench/vanilla.ts) : ni plugin, ni skill, ni hook ; `claude_md`, son CLAUDE.md court. */ vanilla?: boolean; claude_md?: string } // aiguillage : le bras de cadence run ; suite : reprend la session de l'étape d'avant // settings : réglages Claude Code du bras (hooks)
+  /** Bras vanilla (../bench/vanilla.ts) ou témoin (../bench/temoin.ts) ; `claude_md`, leur CLAUDE.md. */ vanilla?: boolean; claude_md?: string; temoin?: boolean } // aiguillage : le bras de cadence run ; suite : reprend la session de l'étape d'avant // settings : réglages Claude Code du bras (hooks)
 export type Executeur = (args: string[], o: { cwd: string; env: NodeJS.ProcessEnv; commande?: string[] }) => { stdout: string; code: number; erreur?: string; delaiMs?: number }; // delaiMs : la session a dépassé ce délai et l'exécuteur l'a arrêtée
 
 export const OUTILS_INTERDITS = ['Bash(kubectl:*)', 'Bash(helm:*)', 'Bash(gh:*)', 'Bash(ssh:*)', 'Bash(scp:*)',
@@ -50,14 +50,16 @@ export function lire(e: { stdout: string; code: number; erreur?: string }): Lect
   if (e.code !== 0 && (!travailFini || !apres)) causes.push(`code ${e.code}${e.erreur ? ` (${e.erreur})` : ''}`);
   return { session, tokens, cout: fin.total_cost_usd ?? 0, resultat: travail.result ?? '', messages, echec: causes.join(', ') || null, statut: travail.api_error_status, jetons: jetonsDeSession(fin.modelUsage, e.stdout) }; // statut : le statut HTTP d'une erreur d'API
 }
+const fusion = (f: Record<string, unknown>, s: Record<string, unknown>) => // le bloc env fusionné, jamais remplacé (revue L946)
+  ({ ...f, ...s, ...(f.env && s.env ? { env: { ...f.env as object, ...s.env as object } } : {}) });
 export const HOOKS = join(import.meta.dirname, '..', '..', 'hooks');
 export const cheminReglages = (clone: string) => join(`${clone}.reglages`, 'settings.json');
 export const libererReglages = (clone: string) => { if (existsSync(`${clone}.reglages`)) chmodSync(`${clone}.reglages`, 0o700); }; // avant réécriture ou effacement
-/** Réglages du run, à côté du clone, en lecture seule (dossier 0500, fichier 0400) ; `{{HOOKS}}` devient le chemin absolu de v2/hooks. `supplement` (cadence run seul) : clés ajoutées à celles du bras ; sans lui, le fichier du bras tel quel (banc). */
+/** Réglages du run, à côté du clone, en lecture seule (dossier 0500, fichier 0400) ; `{{HOOKS}}` devient le chemin absolu de v2/hooks. `supplement` (cadence run, témoin) : clés ajoutées, `env` fusionné ; sans lui, le fichier du bras tel quel (banc). */
 export function ecrireReglages(modele: string | undefined, clone: string, supplement: Record<string, unknown> = {}): string {
   const f = cheminReglages(clone), texte = modele ? readFileSync(modele, 'utf8').replaceAll('{{HOOKS}}', JSON.stringify(HOOKS).slice(1, -1)) : '{}';
   libererReglages(clone); rmSync(dirname(f), { recursive: true, force: true }); mkdirSync(dirname(f));
-  writeFileSync(f, Object.keys(supplement).length ? JSON.stringify({ ...JSON.parse(texte), ...supplement }, null, 1) : texte, { mode: 0o400 }); chmodSync(dirname(f), 0o500);
+  writeFileSync(f, Object.keys(supplement).length ? JSON.stringify(fusion(JSON.parse(texte), supplement), null, 1) : texte, { mode: 0o400 }); chmodSync(dirname(f), 0o500);
   return f;
 }
 /** Arguments communs d'une session de bras ou de `cadence run` (stream-json : chaque message final de tour, issue #57) : même modèle, mêmes interdictions, mêmes réglages (hook de lecture). `supplement` : coupes du socle de cadence run (../run/socle.ts). */

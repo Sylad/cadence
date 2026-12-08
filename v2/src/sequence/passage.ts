@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import type { Banc } from '../bench/banc.js';
+import { supplementTemoin } from '../bench/temoin.js';
 import { brasLance, chargerBras, empreinteReglages, lancerBras, type Mesure, type Releve } from '../bench/bras.js';
 import { cheminReglages, ecrireReglages, libererReglages, type DefBras, type Executeur } from '../session/claude.js';
 import { archiver, pretAPasser, verrouiller } from '../bench/cli.js';
@@ -209,7 +210,8 @@ function jouerEtape(x: Ctx, e: Etape, b: string): MesureEtape {
     const avant = etatGit(c);
     phase = 'bras'; signaler(x, e.k, `bras ${b}`, e.k - 1);
     x.o.out(`${x.s.id} étape ${e.k}/${x.s.etapes.length} : bras ${b}…`);
-    const d = brasLance(bancEtape(x.s, e, avant.head), x.bras[b], c, { pieces: aLire, racine: x.o.racine }).d, sceau = (ecrireReglages(d.settings, c), empreinteReglages(c)); // R31 : réglages et hooks figés pendant l'étape ; ceux que lancerBras écrira (aiguillage)
+    const d = brasLance(bancEtape(x.s, e, avant.head), x.bras[b], c, { pieces: aLire, racine: x.o.racine }).d; // R31 : réglages et hooks figés pendant l'étape,
+    const sceau = (ecrireReglages(d.settings, c, supplementTemoin(d, process.env)), empreinteReglages(c)); // ceux que lancerBras écrira (aiguillage, témoin)
     me.mesure = lancer(x, e, b, avant, aLire);
     const contourne = empreinteReglages(c) !== sceau;
     if (me.mesure.echec) x.o.out(`${x.s.id} étape ${e.k} : bras ${b} en échec (${me.mesure.echec}), la séquence continue avec son code tel quel`);

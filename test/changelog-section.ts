@@ -14,7 +14,10 @@ export const repoChangelog = (root: string): string => changelogWithFragments(ro
  * (L368 : 1.14.0 rouge au run publish ; L380 : 1.15.2 arrêtée).
  */
 export function changelogSectionOf(changelog: string, marker: string | RegExp): string {
-  const carries = (s: string) => (typeof marker === 'string' ? s.includes(marker) : marker.test(s));
+  // un identifiant de lot se cite seul, jamais dans un nom (`probe-L513`, fragment L1000 : 3.1.0 refusée dans son clone le 08-12, la section
+  // 3.1.0 passait pour celle de L513)
+  const lot = typeof marker === 'string' && /^L\d+$/.test(marker) ? new RegExp(`(?<![\\w-])${marker}(?!\\d)`) : null;
+  const carries = (s: string) => (lot ? lot.test(s) : typeof marker === 'string' ? s.includes(marker) : marker.test(s));
   return changelog.split(/\n(?=## \[)/).find((s) => s.startsWith('## [') && carries(s)) ?? '';
 }
 

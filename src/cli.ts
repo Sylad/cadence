@@ -25,7 +25,8 @@ import { cmdEval } from './cli/eval-commands.js';
 import { cmdRelecture } from './cli/relecture-command.js';
 import { claudeHook } from './hook/claude-hook.js';
 import { refCommand } from './ref/command.js';
-import { release } from './release/release.js';
+import { releaseMarquee } from './release/release.js';
+import { cadenceHome } from './registre/registry.js';
 import { canalLine, distTags, releaseStable } from './release/release-stable.js';
 import { buildCtx, parseCli, type Ctx, type EarlyCtx, type Io } from './cli/context.js';
 import { withDerivedHint } from './cli/derived-hint.js';
@@ -211,7 +212,9 @@ const BEFORE_PLAN: Record<string, (c: EarlyCtx) => number | Promise<number> | nu
   // « release stable <x.y.z> » avance le canal stable (une fois par semaine, ou un correctif avec --reason) ; n'écrit rien.
   release: (c) => (c.rest[0] === 'stable'
     ? releaseStable(c.rest, c.values.reason as string | undefined, c.root, c.today, c.io.out)
-    : release(c.rest, !!c.values['dry-run'], c.root, c.today, c.io.out)),
+    : releaseMarquee({
+      rest: c.rest, dryRun: !!c.values['dry-run'], root: c.root, today: c.today, out: c.io.out, marque: { home: cadenceHome(c.io.env), now: c.io.now },
+    })),
   migrate: cmdMigrate,
   // Le hook du plugin « retour → geste » : sort toujours en 0, avant toute lecture du plan.
   'claude-hook': (c) => claudeHook(c.rest[0], () => (c.io.stdin ? c.io.stdin() : readFileSync(0, 'utf8')), c.io.out),

@@ -31,6 +31,15 @@ grouped by state (`  ne tourne plus : interrompu eywa:TYPO-1 ×2 · intégré ey
 finished ones listed as its equals, `créneaux libres : 4 sur 5` under a cap of 3, `session du lead échue : ux-L32` for a session that no longer ran) is
 replayed by `tests/hud-fermer-l802.test.tsx`, state by state.
 
+**A held repository (L956, D-49).** Right above that line, one orange `⏸` line per repository that a publication or the bench holds, in the words of
+`cadence lead tour`: `⏸ cadence tenu par la publication 2.0.21 (depuis 15:19, porte a1b2c3d) · bloqué : aucun run neuf · en cours : run r1 (L12),
+cadence verify --gate a1b2c3d`, or `⏸ cadence tenu par le banc <id> (depuis 13:11, juges) · bloqué : aucun run neuf` (Paris time). The collector reads
+the open publications in `<CADENCE_HOME>/publications/` (marked by `cadence release`, moved by `cadence verify --gate`, see
+[lead tour](lead.md#lead-tour)): a mark is left out 6 h after its last step, or once the tag `v<version>` is in a remote-tracking branch (one `git
+branch -r --contains`, run only while a mark exists); with it, the live runs of that repository and what holds its `.git/cadence/tenu/` besides
+runs (a gate). The bench comes from `en-cours.json`, read only while its pass lives. On 29-11 cadence stayed 35 min without a run during the
+publication of 2.0.20 and the band said nothing. Tested by `tests/hud.test.tsx` and `test/depot-tenu-publication-l956.test.ts` (the collector on real marks).
+
 The **sessions of the lead** (L276) — the ones started by hand and declared with `cadence lead hold <label>` — are drawn
 under the runs: the slots line and one line per session (label, age, time left):
 
@@ -283,8 +292,8 @@ UXW-41 · maritime                       12,78 $ · 3 h 30
   ✓ Run   ✓ Porte   ⟳ Code   ⟳ UX   ◌ Livraison   ◌ QA
 Attend : 2 revues (passe 2) depuis 11 h 05 · livrable 7108df7
 Bloquants · 1
-⚗ Banc en cours · cadence
-Retient 2.0.19 et 15 lots · juge · lancé à 10 h 40
+⏸ cadence tenu par le banc 2026-12-02-1040 (depuis 10:40, juge) · cadence
+bloqué : aucun run neuf · Retient 2.0.19 et 15 lots · lancé à 10 h 40
 En fond · 2
 ◎ Veille outils · édition 2 en cours
 ◎ Boîte du compte pro · rien de nouveau
@@ -308,7 +317,9 @@ Livré aujourd'hui · 2
   non-compliant verdict stays red until a correction run started that day or later); code review and UX verdict run together once the run is integrated;
   the delivery from the plan (`delivered:`) and the delivery journal; the QA from the lot's latest note that starts with `QA` (`raf note L84 "QA conforme"`,
   `QA : 2 bloquants` — « non conforme » or a « bloquant » makes it red; « 0 bloquant », « aucun bloquant », « non bloquant » do not, L888/t1).
-- **Bloquants**: the bench in progress (`en-cours.json`), else the last bench run if red, with what it holds back (its candidate version and the lots closed
+- **Bloquants**: first each repository an open publication holds (`⏸ cadence tenu par la publication 2.0.21 (depuis 15:19, <étape>)`, then
+  `bloqué : aucun run neuf · en cours : …`, L956, as in the band); then the bench in progress (`en-cours.json`: `⏸ cadence tenu par le banc <id> (depuis …, <phase>)`,
+  then `bloqué : aucun run neuf` and what it holds back), else the last bench run if red, with what it holds back (its candidate version and the lots closed
   since the last version tag, `unpublished` of the tour) and its start time. When the bench cannot be read (non-zero exit, 4 s timeout, unreadable
   output), the section says `lecture impossible : banc (…)` instead of `Rien ne bloque` (L888/t1).
 - **En fond**: what runs in the background, in secondary text: the `fond:` list under `hud:` of the nearest `cadence.yaml`, same form as `machines:`

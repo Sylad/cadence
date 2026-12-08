@@ -15,7 +15,7 @@ import { parseFondConfig } from './machines'
 import { findConfig, lastLine, readSource, REMOTE_MS } from './machines-pane'
 
 // L888 (D-37) : le panneau cadence, partie A (`/hud panneau`) : « À toi » (les décisions qui attendent la personne), « En cours » (la chaîne de chaque lot vivant
-// sur les 6 étapes), « Bloquants » (le banc), « En fond » (clé hud.fond), « Livré aujourd'hui ». Ses sources ne sont lues que panneau ouvert, toutes les 5 s comme
+// sur les 6 étapes), « Bloquants » (les dépôts tenus par une publication ou le banc, L956, puis le banc), « En fond » (clé hud.fond), « Livré aujourd'hui ». Ses sources ne sont lues que panneau ouvert, toutes les 5 s comme
 // la bande ; le tour (`cadence lead tour --json`, plusieurs secondes) au plus toutes les minutes ou quand un plan change ; les sources « En fond » toutes les 30 s.
 
 const PANE = 'cadence'
@@ -30,6 +30,7 @@ const liveRuns = atom({ plugin: 'cadence-hud', key: 'liveRuns' } as const, [])
 const slotCap = atom({ plugin: 'cadence-hud', key: 'slotCap' } as const, 2)
 const banc = atom({ plugin: 'cadence-hud', key: 'banc' } as const, null)
 const enCours = atom({ plugin: 'cadence-hud', key: 'enCours' } as const, null)
+const tenues = atom({ plugin: 'cadence-hud', key: 'publications' } as const, [])
 const bancErreur = atom({ plugin: 'cadence-hud', key: 'bancErreur' } as const, null)
 const now = atom({ plugin: 'cadence-hud', key: 'now' } as const, 0)
 
@@ -276,7 +277,7 @@ const drawRest = (el: Elements, view: CadenceView): RenderChildren[] => {
     ...bloquants.items.map((b, i) => (
       <Box key={`bloq-${i}`} flexDirection="column">
         <Text wrap="truncate-end">
-          ⚗ {b.title}
+          {b.kind === 'tenue' ? '⏸' : '⚗'} {b.title}
           {b.project ? <Text color="subtle"> · {b.project}</Text> : ''}
         </Text>
         {quiet(el, b.detail, `bloq-${i}-detail`)}
@@ -328,7 +329,9 @@ export function registerCadence(on: On): void {
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const [b, holds, runs, cap, passages, running, bancError, at] = await Promise.all([read($, board), read($, leadHolds), read($, liveRuns), read($, slotCap), read($, banc), read($, enCours), read($, bancErreur), read($, now)])
     const clock = b?.at ?? at
-    const view = buildCadence({ board: b, slots: { taken: runs.length + liveHolds(holds as LeadHold[], clock).length, cap }, banc: passages, bancError, enCours: running, now: clock })
+    const publications = await read($, tenues) // L956 : les dépôts tenus, lus par le collecteur de la bande
+    const slots = { taken: runs.length + liveHolds(holds as LeadHold[], clock).length, cap }
+    const view = buildCadence({ board: b, slots, banc: passages, bancError, enCours: running, publications, now: clock })
     const el = $.ui.resolve(e)
     if (e.props.placement === 'widget') {
       const { Text } = el

@@ -74,19 +74,19 @@ test('les nombres, barres et durées sont courts', () => {
 })
 
 test('le collecteur se lit, et une sortie étrange vaut aucune session du lead, aucun run et le plafond par défaut', () => {
-  expect(parseCollected(JSON.stringify({ holds: [], runs: [], shownRuns: [], cap: 3, capSetting: 3 }))).toEqual({ holds: [], runs: [], shownRuns: [], cap: 3, capSetting: 3 })
-  expect(parseCollected('{}')).toEqual({ holds: [], runs: [], shownRuns: [], cap: 2, capSetting: 2 })
-  expect(parseCollected('null')).toEqual({ holds: [], runs: [], shownRuns: [], cap: 2, capSetting: 2 })
+  expect(parseCollected(JSON.stringify({ holds: [], runs: [], shownRuns: [], cap: 3, capSetting: 3 }))).toEqual({ holds: [], runs: [], shownRuns: [], cap: 3, capSetting: 3, publications: [] })
+  expect(parseCollected('{}')).toEqual({ holds: [], runs: [], shownRuns: [], cap: 2, capSetting: 2, publications: [] })
+  expect(parseCollected('null')).toEqual({ holds: [], runs: [], shownRuns: [], cap: 2, capSetting: 2, publications: [] })
   expect(() => parseCollected('pas du json')).toThrow()
 })
 
 test('L855 — une sortie de collecteur d’avant le retrait (avec `waves` et `ended`, ou la liste de vagues seule) se lit sans aucune vague', () => {
   const ENDED_OLD = { ...WAVE, id: 'fini', live: false, ended: '2026-10-07T19:51:25.831Z' }
   const old = parseCollected(JSON.stringify({ waves: [WAVE], ended: [ENDED_OLD], holds: [], cap: 3 }))
-  expect(old).toEqual({ holds: [], runs: [], shownRuns: [], cap: 3, capSetting: 3 })
-  expect(Object.keys(old).sort()).toEqual(['cap', 'capSetting', 'holds', 'runs', 'shownRuns'])
+  expect(old).toEqual({ holds: [], runs: [], shownRuns: [], cap: 3, capSetting: 3, publications: [] })
+  expect(Object.keys(old).sort()).toEqual(['cap', 'capSetting', 'holds', 'publications', 'runs', 'shownRuns'])
   // le plus ancien format, la liste de vagues seule : rien, le plafond par défaut
-  expect(parseCollected(JSON.stringify([WAVE]))).toEqual({ holds: [], runs: [], shownRuns: [], cap: 2, capSetting: 2 })
+  expect(parseCollected(JSON.stringify([WAVE]))).toEqual({ holds: [], runs: [], shownRuns: [], cap: 2, capSetting: 2, publications: [] })
 })
 
 test('L855 — le script du collecteur ne lit plus les vagues : ni le registre `waves/`, ni `.cadence/runs/<vague>/wave.json`, ni de clé `waves` ou `ended` dans sa sortie', () => {
@@ -98,7 +98,7 @@ test('L855 — le script du collecteur ne lit plus les vagues : ni le registre `
   // ce qu'il lit encore : les sessions du lead, les runs de cadence run, le plafond
   expect(COLLECTOR).toMatch(/'holds'/)
   expect(COLLECTOR).toMatch(/'runs'/)
-  expect(COLLECTOR).toMatch(/print\(json\.dumps\(\{'holds': holds, 'runs': runs, 'shownRuns': shown, 'cap': cap, 'capSetting': setting\}\)\)/)
+  expect(COLLECTOR).toMatch(/print\(json\.dumps\(\{'holds': holds, 'runs': runs, 'shownRuns': shown, 'cap': cap, 'capSetting': setting, 'publications': publications\}\)\)/)
 })
 
 /** Répond aux lectures d'état du mod depuis la mémoire du test (le kit n'a pas d'écriture d'état). */
@@ -1358,7 +1358,7 @@ test('R5 — le collecteur rend les sessions du lead et le plafond ; une entrée
   expect(out.cap).toBe(3)
   expect(parseCollected(JSON.stringify({ holds: [], cap: 0 })).cap).toBe(2)
   expect(parseCollected(JSON.stringify({ cap: 1.5 })).cap).toBe(2)
-  expect(parseCollected('{}')).toEqual({ holds: [], runs: [], shownRuns: [], cap: 2, capSetting: 2 })
+  expect(parseCollected('{}')).toEqual({ holds: [], runs: [], shownRuns: [], cap: 2, capSetting: 2, publications: [] })
 })
 
 test('R6 — la bande affiche les sessions du lead et les créneaux sans aucune vague', async ($, on) => {
@@ -1447,4 +1447,22 @@ test('R10 — le rafraîchissement lit les sessions du lead et le plafond dans l
   await settle()
   expect(hud.state('leadHolds')).toEqual([HOLD])
   expect(hud.state('slotCap')).toBe(3)
+})
+
+// L956 (D-49) : le 29-11, cadence est resté 35 min sans run, tenu par la publication 2.0.20, sans que la bande le dise.
+test('L956 — un dépôt tenu par une publication ou le banc a sa ligne ⏸ dans la bande, avec ce qui reste bloqué et ce qui tourne ; rien sans tenue', async ($, on) => {
+  const PUB = { projet: 'cadence', version: '2.0.20', since: '2026-11-29T14:19:00Z', etape: 'porte a1b2c3d', runs: [{ id: 'r1', lot: 'L9' }], portes: ['cadence verify --gate a1b2c3d'] }
+  const BANC = { run: '2026-11-29-1311', debut: '2026-11-29T12:11:00Z', candidat: 'c', reference: 'A', bancs_total: 3, banc: 'b1', repetition: 1, phase: 'juges', phase_debut: '2026-11-29T12:30:00Z', termines: 0 }
+  seed(on, { ...EMPTY, usage: { percent: 42, window: 200_000, limits: [] }, publications: [PUB], enCours: BANC, now: Date.parse('2026-11-29T14:30:00Z') })
+  const ui = await $.ui.mount({ plugin: PLUGIN, surface: 'terminal', ...BAND })
+  expect(await ui.find({ type: 'Text', text: '⏸ cadence tenu par la publication 2.0.20 (depuis 15:19, porte a1b2c3d) · bloqué : aucun run neuf · en cours : run r1 (L9), cadence verify --gate a1b2c3d' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: '⏸ cadence tenu par le banc 2026-11-29-1311 (depuis 13:11, juges) · bloqué : aucun run neuf' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('L956 — sans publication ni banc, aucune ligne ⏸', async ($, on) => {
+  seed(on, { ...EMPTY, usage: { percent: 42, window: 200_000, limits: [] }, publications: [], enCours: null, now: Date.parse('2026-11-29T14:30:00Z') })
+  const ui = await $.ui.mount({ plugin: PLUGIN, surface: 'terminal', ...BAND })
+  expect(await ui.find({ type: 'Text', text: /⏸/ })).toBeUndefined()
+  await ui.unmount()
 })

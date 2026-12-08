@@ -1,4 +1,5 @@
-import type { LeadHold, LiveRun, ShownRun } from '../types'
+import type { LeadHold, LiveRun, PublicationTenue, ShownRun } from '../types'
+import { parsePublications } from './tenue'
 
 /**
  * Le collecteur de la bande, exécuté par python3 -I. L855 (retrait des vagues R6) : il ne lit plus les vagues (`<home>/waves/<pid>.json`, `<cwd>/.cadence/runs/<vague>/`) :
@@ -7,10 +8,12 @@ import type { LeadHold, LiveRun, ShownRun } from '../types'
  * sessions appliqué (`cap` : CADENCE_MAX_SESSIONS, 2 par défaut, borné par le plafond du lead de `plafond-lead.json`, L802) avec le réglage seul (`capSetting`), pour que la
  * ligne des créneaux dise l'écart. Il rend les runs de `cadence run` vivants (`<home>/runs/*.json`, L710) : ils prennent un créneau comme une session du lead ; et les runs à
  * montrer avec leur état (`shownRuns`, L687) : vivants, intégrés depuis moins de 30 min, ou en attente d'un geste depuis moins de 12 h.
- * Sortie : `{holds, runs, shownRuns, cap, capSetting}`.
+ * L956 : il rend les publications ouvertes (`<home>/publications/*.json`, posées par `cadence release`, src/repo/tenue.ts, même règle) : marque de moins de 6 h dont
+ * le tag v<version> n'est encore dans aucune branche distante, avec les runs vivants de leur dépôt et ce qui le tient hors des runs (`.git/cadence/tenu/`, porteur vivant).
+ * Sortie : `{holds, runs, shownRuns, cap, capSetting, publications}`.
  */
 export const COLLECTOR = `
-import json, os, glob, datetime, time
+import json, os, glob, datetime, time, subprocess
 
 home = os.environ.get('CADENCE_HOME') or os.path.join(os.path.expanduser('~'), '.cadence', 'orchestrate')
 
@@ -62,7 +65,7 @@ for rf in sorted(glob.glob(os.path.join(home, 'runs', '*.json'))):
     lock = load(r['fichier'][:-5] + '.verrou' if r['fichier'].endswith('.json') else r['fichier'])
     state = load(r['fichier'])
     if isinstance(lock, dict) and isinstance(lock.get('pid'), int) and holder_alive(lock['pid'], lock.get('start')) and isinstance(state, dict) and state.get('etat') == 'en-cours':
-        runs.append({'id': str(r.get('id')), 'repo': str(r.get('repo'))})
+        runs.append({'id': str(r.get('id')), 'repo': str(r.get('repo')), 'lot': state.get('lot') if isinstance(state.get('lot'), str) else None})
 
 # L687 (D-1) : les runs de cadence run À MONTRER, avec leur état : les fichiers d'état du dossier .cadence-run du cwd et de son parent (cadence run
 # les écrit à côté du dépôt : dirname(dépôt)/.cadence-run), et celui de chaque run inscrit. Un run dont un processus vivant tient le verrou se montre
@@ -115,13 +118,43 @@ setting = int(raw_cap) if raw_cap.isdigit() and int(raw_cap) >= 1 else 2
 lead_cap = load(os.path.join(home, 'plafond-lead.json'))
 lead_n = lead_cap.get('cap') if isinstance(lead_cap, dict) else None
 cap = min(setting, lead_n) if isinstance(lead_n, int) and not isinstance(lead_n, bool) and lead_n >= 1 else setting
-print(json.dumps({'holds': holds, 'runs': runs, 'shownRuns': shown, 'cap': cap, 'capSetting': setting}))
+
+# L956 : les publications ouvertes, comme publicationEnCours de src/repo/tenue.ts
+PUB_TTL = 6 * 3600
+publications = []
+for pf in sorted(glob.glob(os.path.join(home, 'publications', '*.json'))):
+    p = load(pf)
+    if not isinstance(p, dict) or not all(isinstance(p.get(k), str) for k in ('repo', 'version', 'since', 'etape', 'maj')):
+        continue
+    try:
+        maj = datetime.datetime.fromisoformat(p['maj'].replace('Z', '+00:00')).timestamp()
+    except Exception:
+        continue
+    if time.time() - maj > PUB_TTL or not os.path.isdir(p['repo']):
+        continue
+    try:
+        pushed = subprocess.run(['git', 'branch', '-r', '--contains', 'refs/tags/v' + p['version']], cwd=p['repo'], capture_output=True, text=True, timeout=2)
+        if pushed.returncode == 0 and pushed.stdout.strip():
+            continue
+    except Exception:
+        pass
+    real = os.path.realpath(p['repo'])
+    portes = []
+    for tf in sorted(glob.glob(os.path.join(real, '.git', 'cadence', 'tenu', '*.json'))):
+        t = load(tf)
+        if isinstance(t, dict) and t.get('kind') != 'run' and isinstance(t.get('label'), str) and isinstance(t.get('pid'), int) and holder_alive(t['pid'], t.get('start')):
+            portes.append(t['label'])
+    publications.append({
+        'projet': os.path.basename(real), 'version': p['version'], 'since': p['since'], 'etape': p['etape'],
+        'runs': [{'id': r['id'], 'lot': r['lot']} for r in runs if os.path.realpath(r['repo']) == real], 'portes': portes,
+    })
+print(json.dumps({'holds': holds, 'runs': runs, 'shownRuns': shown, 'cap': cap, 'capSetting': setting, 'publications': publications}))
 `
 
 /** Plafond de sessions quand le collecteur n'en donne pas de valide (le défaut de cadence). */
 export const DEFAULT_CAP = 2
 
-export type Collected = { holds: LeadHold[]; /** les runs de cadence run vivants (L710) */ runs: LiveRun[]; /** les runs à montrer avec leur état (L687) */ shownRuns: ShownRun[]; /** le plafond appliqué (L802) */ cap: number; /** le réglage CADENCE_MAX_SESSIONS, ≥ cap ; cap quand le collecteur ne le dit pas */ capSetting: number }
+export type Collected = { holds: LeadHold[]; /** les runs de cadence run vivants (L710) */ runs: LiveRun[]; /** les publications ouvertes (L956) */ publications: PublicationTenue[]; /** les runs à montrer avec leur état (L687) */ shownRuns: ShownRun[]; /** le plafond appliqué (L802) */ cap: number; /** le réglage CADENCE_MAX_SESSIONS, ≥ cap ; cap quand le collecteur ne le dit pas */ capSetting: number }
 
 /**
  * Lit la sortie du collecteur : `{holds, runs, shownRuns, cap, capSetting}`. Une sortie illisible (JSON invalide) lève ; une forme étrange vaut aucune session du lead,
@@ -141,7 +174,16 @@ export const parseCollected = (stdout: string): Collected => {
   ).map(r => ({ ...r, repo: typeof r.repo === 'string' ? r.repo : '', lot: typeof r.lot === 'string' ? r.lot : null, role: typeof r.role === 'string' ? r.role : null, titre: typeof r.titre === 'string' ? r.titre : '', ...(typeof r.question === 'string' ? { question: r.question } : {}) }))
   const cap = typeof obj.cap === 'number' && Number.isInteger(obj.cap) && obj.cap >= 1 ? obj.cap : DEFAULT_CAP
   const capSetting = typeof obj.capSetting === 'number' && Number.isInteger(obj.capSetting) && obj.capSetting >= cap ? obj.capSetting : cap
-  return { holds, runs, shownRuns, cap, capSetting }
+  return { holds, runs, shownRuns, cap, capSetting, publications: parsePublications(obj.publications) }
+}
+
+/** L956 : les publications ouvertes de la sortie du collecteur ; une sortie illisible n'en a aucune (parseCollected dit l'erreur). */
+export const publicationsOf = (stdout: string): PublicationTenue[] => {
+  try {
+    return parseCollected(stdout).publications
+  } catch {
+    return []
+  }
 }
 
 /**

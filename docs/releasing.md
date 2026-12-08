@@ -221,6 +221,11 @@ version files are written, the commit is not ready. `--dry-run` reads the forms 
 
 ### The lead's steps
 
+While a publication runs, its repository is held (L956): `cadence release` (not `--dry-run`) marks it in the registry from its first attempt, refused
+ones included, `cadence verify --gate` moves its step, and the mark stops holding once the tag is pushed (in a remote-tracking branch) or 6 h after its
+last step. `cadence lead tour`, `cadence suivant` and the cadence-hud band say `⏸ cadence tenu par la publication <version> (depuis hh:mm, <étape>)` with
+what stays blocked ([lead tour](lead.md#lead-tour)).
+
 It prints the lead's steps, in order, and runs none: the `git add` of exactly the files of the version commit and the commit,
 the provisional tag `git tag v<x.y.z>` (L508: made before the gate, removed by `git tag -d` when the gate or the evaluation is red),
 `cadence verify --gate --sha HEAD` (always printed, before the evaluation; the fresh-clone replay of L446 is no longer a step of the lead: the command played it itself, on the version commit and its tag, before writing — L698),

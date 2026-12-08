@@ -2,7 +2,6 @@
 // lancer, ou « rien » avec la raison. Il ne recalcule ni l'ordre ni les lots tirables : il lit le tour
 // (`leadTourEntries`, la ligne « tirables, ressources libres ») et y ajoute ce que le tour ne tranche pas — créneaux,
 // dépôts tenus (run, tâche locale, livraison, porte, banc ; un run aux fichiers disjoints du lot ne tient pas le dépôt, L892), lots en cours sans run ni commit.
-import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { planLoader } from '../plan/plan-config.js';
 import { PorteRefusee, porteRefuseeTexte, readPorteConfig } from '../porte/porte-config.js';
@@ -25,7 +24,7 @@ import { sharedStateDir } from '../session/state.js';
 import { lastRunByLot } from '../perf/perf-runs.js';
 import { linkCommits } from '../plan/link.js';
 import { planCommits, workCommits } from '../plan/audit.js';
-import { passageEnCours, racineBanc } from '../../scripts/verrou-banc.mjs';
+import { tenueDuDepot, tenueTexte } from '../repo/tenue.js';
 import { disponibilite, machineLines, raisonAttente, type Disponibilite } from './lancement.js';
 
 /** Le lot rendu : `en cours` (doing au plan, sans run ni commit : à reprendre) passe avant `neuf` (tirable, ressources libres). */
@@ -58,12 +57,6 @@ export interface Suivant {
   order: { project: string; dir: string }[];
 }
 
-/**
- * Le banc de cadence en cours sur ce dépôt : seul un dépôt qui porte un v2 construit est benché (comme `tourBancLines`)
- * ; le verrou du passage se lit comme v2 le pose (scripts/verrou-banc.mjs).
- */
-const benchHolding = (root: string, env: NodeJS.ProcessEnv): boolean => existsSync(join(root, 'v2', 'bin', 'cadence2.js')) && passageEnCours(racineBanc(env)) !== null;
-
 type LiveRun = ReturnType<typeof liveRuns>[number];
 
 /** Au plus deux cadence run vivants dans un même dépôt (L892) : un troisième lot du dépôt attend. */
@@ -74,17 +67,19 @@ const runText = (run: LiveRun): string => `cadence run ${run.id}${run.lot ? ` ($
 
 /**
  * Ce qui tient le dépôt de `dir` : une raison quand une tâche locale du lead, une livraison (verrou de cadence deliver, comme la colonne du tour),
- * une porte (publication, verify --gate) ou un banc le tient ; ses cadence run vivants quand eux seuls le tiennent (L892 : un autre lot du dépôt
+ * une publication ouverte ou un banc (L956, `tenueDuDepot` : « tenu par la publication 2.0.21 (depuis 15:19, porte a1b2c3d) »), une porte (verify --gate) le tient ; ses cadence run vivants quand eux seuls le tiennent (L892 : un autre lot du dépôt
  * peut partir à côté si leurs fichiers ne se recoupent pas, voir `parallelOf`) ; null quand rien ne le tient.
  */
-function repoHold(dir: string, env: NodeJS.ProcessEnv, home = cadenceHome()): { reason: string } | { runs: LiveRun[] } | null {
+function repoHold(dir: string, env: NodeJS.ProcessEnv, now: Date, home = cadenceHome()): { reason: string } | { runs: LiveRun[] } | null {
   const root = gitRoot(dir) ?? resolve(dir);
   const local = localHolding(root);
   if (local) return { reason: `tâche locale ${localLotOf(local.wave)} en cours (pid ${local.pid})` };
   if (lockStatus(sharedStateDir(root))?.live) return { reason: 'livraison en cours (cadence deliver)' };
+  // la publication avant sa porte : « tenu par la publication 2.0.21 (…, porte a1b2c3d) » dit pourquoi la porte tourne
+  const tenue = tenueDuDepot(root, home, env, now);
+  if (tenue) return { reason: tenueTexte(tenue) };
   const holder = repoHolders(root, false).find((h) => h.kind !== 'run');
   if (holder) return { reason: `tenu par ${holder.label} depuis ${holder.since.slice(11, 16)}` };
-  if (benchHolding(root, env)) return { reason: 'banc en cours' };
   const runs = liveRuns(home).filter((r) => resolve(r.repo) === resolve(root));
   return runs.length ? { runs } : null;
 }
@@ -285,13 +280,13 @@ interface OpenRepo {
 }
 
 /** Les projets du tour, dans son ordre, partagés entre dépôts libres et projets sautés (dépôt tenu, plan illisible) avec leur raison. */
-function openRepos(entries: TourEntry[], o: Pick<Tirage, 'env' | 'tenus' | 'ecarte'>, home: string): { open: OpenRepo[]; skipped: Suivant['skipped'] } {
+function openRepos(entries: TourEntry[], o: Pick<Tirage, 'env' | 'now' | 'tenus' | 'ecarte'>, home: string): { open: OpenRepo[]; skipped: Suivant['skipped'] } {
   const open: OpenRepo[] = [];
   const skipped: Suivant['skipped'] = [];
   for (const { dir, row } of entries) {
     if (!dir) continue; // ligne d'erreur du cadence.yaml du dossier : l'ordre retombe sur l'alphabétique, le tour la dit
     const elsewhere = o.tenus?.get(row.project);
-    const held = row.error ? null : elsewhere ? { reason: elsewhere } : repoHold(dir, o.env, home);
+    const held = row.error ? null : elsewhere ? { reason: elsewhere } : repoHold(dir, o.env, o.now, home);
     const x = held && 'reason' in held ? `dépôt tenu : ${held.reason}` : openRepo(dir, row, held, o);
     if (typeof x === 'string') skipped.push({ project: row.project, reason: x });
     else open.push(x);

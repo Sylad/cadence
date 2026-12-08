@@ -24,6 +24,7 @@ import { serviceVersionLines } from '../service-version.js';
 import { tourReviewLines } from '../review/review-advice.js';
 import { readPerf } from '../perf/perf-read.js';
 import { suivant, suivantLine, suivantLines } from '../lead/suivant.js';
+import { tourTenueLines } from '../lead/tenue-tour.js';
 import { tourMoteurLignes } from '../lead/moteur.js';
 import { slotsWithArret } from '../lead/arret.js';
 import { disponibilite, machineLines, raisonAttente } from '../lead/lancement.js';
@@ -223,6 +224,8 @@ export function cmdLead(c: EarlyCtx): number {
     for (const l of [
       ...expiredHoldLines(io.now()), ...localOverdueLines(roots, io.now()), ...tourQuotaLines(io.env, roots, io.now().getTime()),
       ...tourBancLines(roots, io.env),
+      // … puis les dépôts qu'une publication ou un banc tient (L956), avec ce qui reste bloqué : ceux que la ligne suivante saute (même registre)
+      ...tourTenueLines(entries, io.env, io.now(), cadenceHome()),
     ]) io.out(l);
     // … puis ce que cadence suivant rendrait : le même calcul sur les lignes du tour, dépôts tenus sautés, lot en cours sans run ni commit d'abord
     io.out(suivantLine(suivant(parent, today, { cap, env: io.env, now: io.now(), entries })));

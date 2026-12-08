@@ -3,14 +3,16 @@ import type { EngineInterface, Register, RenderChildren, Timer } from 'claude-co
 
 import type { AgentsSummary, CommandInfo, LeadHold, LiveRun, LotsNotice, ModelsSummary, ShownRun, Usage, Wave } from '../types'
 import { benchOf, clientOf, isGitRepo, isRecord, NOTICE_LOOK, onlyBooleans, planStamps, runLotsOf, shippedFolded } from './aides'
-import { CONTEXT_WRITER, COLLECTOR, QUOTA_WRITER, DEFAULT_CAP, DELIVERIES, LAST_DELIVERIES, LAUNCH_FOLDER, parseCollected } from './collect'
+import { CONTEXT_WRITER, COLLECTOR, QUOTA_WRITER, DEFAULT_CAP, DELIVERIES, LAST_DELIVERIES, LAUNCH_FOLDER, parseCollected, publicationsOf } from './collect'
 import { bancDetail, bancLine, enCoursLine, readBench } from './banc'
+import { tenues } from './tenue'
+import { runRowsOf } from './run-rows'
 import { buildDecisions, decisionsOf, parseDeliveries } from './decisions'
 import { buildDeliveries, deliveriesHeight, deliveriesOf, parseLastDeliveries } from './deliveries'
 import { buildSpend, spendHeight, spendOf } from './spend'
 import { attributeTurn, bar, closeLine, colorOfLot, colorOfPercent, commandLabel, commandsText, endedCommands, endedOwners, fit, expiredHolds,
   expiredHoldText, fitSegments, historyLine, holdAlive, holdText, isInside, k, launchFolder, limitLabel, liveHolds, modelsText, notifiedEnd,
-  parseAmbiguous, RESET_BACK, colorOfRun, isRunLive, runCells, RUNS_SHOWN, shortModel, slotsLine, splitCommands, staleHoldText,
+  parseAmbiguous, RESET_BACK, isRunLive, shortModel, slotsLine, splitCommands, staleHoldText,
   startedCommand, stoppedTask, tourDue, trackCommand, untilReset, withoutIds } from './format'
 
 import { lotRow } from './lot-row'
@@ -64,6 +66,7 @@ const lotsAt = atom({ plugin: 'cadence-hud', key: 'lotsAt' } as const, 0)
 const error = atom({ plugin: 'cadence-hud', key: 'error' } as const, null)
 const banc = atom({ plugin: 'cadence-hud', key: 'banc' } as const, null)
 const enCours = atom({ plugin: 'cadence-hud', key: 'enCours' } as const, null)
+const publications = atom({ plugin: 'cadence-hud', key: 'publications' } as const, [])
 const bancErreur = atom({ plugin: 'cadence-hud', key: 'bancErreur' } as const, null)
 const isHidden = atom({ plugin: 'cadence-hud', key: 'isHidden' } as const, false)
 const now = atom({ plugin: 'cadence-hud', key: 'now' } as const, 0)
@@ -230,6 +233,7 @@ export const register: Register = on => {
         await update($, agents, () => summary)
         await update($, leadHolds, () => foundHolds)
         await update($, liveRuns, () => foundRuns)
+        await update($, publications, () => (collected.exitCode === 0 ? publicationsOf(collected.stdout) : [])) // L956 : les dépôts tenus
         await update($, shownRuns, () => foundShown)
         // fermé par la croix du panneau, pas par /hud lots : la bande le voit au rafraîchissement suivant
         const open = await isLotsOpen($)
@@ -423,7 +427,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey || (await read($, isHidden))) return next(e)
 
-    const [u, a, cmds, cmdInfo, m, problem, at, allHolds, runs, cap, bench, running, allShownRuns, paneOpen, setting] = await Promise.all([
+    const [u, a, cmds, cmdInfo, m, problem, at, allHolds, runs, cap, bench, running, allShownRuns, paneOpen, setting, pubs] = await Promise.all([
       read($, usage),
       read($, agents),
       read($, commands),
@@ -439,6 +443,7 @@ export const register: Register = on => {
       read($, shownRuns),
       read($, lotsOpen),
       read($, slotSetting),
+      read($, publications),
     ])
     // L687 (D-1) : panneau des lots ouvert, la bande ne répète pas ce qu'il montre — les lots en cours de chaque projet (l'arbre) et l'historique du banc (son bloc « Banc »).
     // L716 : elle garde la ligne du banc en cours (vivante, comme les runs : le panneau ne la porte plus).
@@ -448,8 +453,9 @@ export const register: Register = on => {
     const runningLine = enCoursLine(running, at)
     const holds = liveHolds(allHolds, at)
     const lateHolds = expiredHolds(allHolds, at)
+    const held = tenues(pubs, running) // L956 (D-49) : un dépôt tenu par une publication ou le banc (dès que runningLine) se voit
     const rienAMontrer = u === null && problem === null && holds.length === 0 && runs.length === 0
-    if (rienAMontrer && allShownRuns.length === 0 && lateHolds.length === 0 && !benchLine && !runningLine) return next(e)
+    if (rienAMontrer && allShownRuns.length === 0 && lateHolds.length === 0 && !benchLine && held.length === 0) return next(e)
 
     const ambiguous = parseAmbiguous(await $.env.get('CADENCE_HUD_AMBIGUOUS'))
     const { Box, Text } = $.ui.resolve(e)
@@ -583,49 +589,9 @@ export const register: Register = on => {
       </Text>
     )
 
-    // L687 (D-1) : une ligne par run de cadence run, alignée comme les lots d'une vague : dépôt:lot, état, détail (modèle et durée ; coût), titre de la demande.
-    // L802 (D-30) : seuls les runs VIVANTS ont leur ligne (RUNS_SHOWN au plus puis « … +N runs ») ; les finis (intégrés, interrompus, en attente d'un geste)
-    // passent sur une ligne grise d'historique, sous la réponse à « puis-je fermer ? », au lieu d'être listés à égalité.
+    // L687 (D-1), L802 (D-30) : une ligne par run de cadence run VIVANT (run-rows.tsx) ; les finis passent sur la ligne grise d'historique
     const liveShown = allShownRuns.filter(isRunLive)
-    const runList = liveShown.slice(0, RUNS_SHOWN).map(run => ({ run, ...runCells(run, at) }))
-    const runLabelWidth = Math.max(0, ...runList.map(r => r.label.length))
-    const runStatusWidth = Math.max(0, ...runList.map(r => r.status.length))
-    const runDetailWidth = Math.max(0, ...runList.map(r => r.detail.length))
-    const runRows = runList.length > 0 && (
-      <Box key="runs" flexDirection="column">
-        {runList.map(r => (
-          <Box key={`run-${r.run.id}`} flexDirection="row">
-            <Box minWidth={6 + runLabelWidth} flexShrink={0}>
-              <Text wrap="truncate-end" bold color="claude">
-                ▶ run {r.label}
-              </Text>
-            </Box>
-            <Box minWidth={2 + runStatusWidth} paddingLeft={2} flexShrink={0}>
-              <Text wrap="truncate-end" color={colorOfRun(r.run)}>
-                {r.status}
-              </Text>
-            </Box>
-            {runDetailWidth > 0 && (
-              <Box minWidth={2 + runDetailWidth} paddingLeft={2} flexShrink={0}>
-                <Text wrap="truncate-end" dimColor>
-                  {r.detail}
-                </Text>
-              </Box>
-            )}
-            <Box flexGrow={1} flexShrink={1} paddingLeft={2}>
-              <Text wrap="truncate-end" color="subtle">
-                {r.title}
-              </Text>
-            </Box>
-          </Box>
-        ))}
-        {liveShown.length > RUNS_SHOWN && (
-          <Text color="subtle" wrap="truncate-end">
-            {'  '}… +{liveShown.length - RUNS_SHOWN} runs
-          </Text>
-        )}
-      </Box>
-    )
+    const runRows = runRowsOf($.ui.resolve(e), liveShown, at)
 
     // comme `cadence lead tour` : la ligne des créneaux (sur le plafond appliqué, L802), puis une ligne par session que le lead a inscrite.
     // Une session échue que rien de vivant ne porte (L802) n'est plus une alerte rouge parmi le travail en cours : elle descend, grise, dans l'historique.
@@ -673,6 +639,7 @@ export const register: Register = on => {
             {runningLine.text}
           </Text>
         )}
+        {held.map(t => <Text key={`tenu-${t.projet}`} color="warning" wrap="truncate-end">{`⏸ ${t.text}`}</Text>)}
         <Text key="fermer" color={verdict.live ? 'claude' : 'success'} bold wrap="truncate-end">
           {verdict.text}
         </Text>

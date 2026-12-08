@@ -13,6 +13,8 @@ import { failedTests, hasUnnamedFailure, unloadedSuites } from '../porte/baselin
 import { TEST_WORKERS_ENV } from '../porte/workers.js';
 import { delaiSelonWorkers, ligneWorkers, workersSelonCharge } from '../../scripts/workers-charge.mjs'; // les workers d'une porte locale selon la charge de la machine
 import { configuredCap } from '../registre/status.js';
+import { cadenceHome } from '../registre/registry.js';
+import { etapePublication } from '../repo/tenue.js';
 import { gateLabel, gateReplayable, gateUnnamed, replayGate, runGate, type GateTest } from '../porte/gate-parts.js';
 import { copyDeps, copyIgnoredFiles, git, gitFailure, ignoredDeps, isCopiedDep } from '../porte/worktree.js';
 import { reportCiParity } from '../porte/ci-parity.js';
@@ -191,7 +193,10 @@ function mainTreeMoved(repo: string, sha: string): string | null {
  * échec), 2 rien à rejouer, worktree impossible ou environnement périmé (rien joué).
  */
 export async function verifyGate(ctx: GateCtx): Promise<number> {
+  const short = ctx.sha.slice(0, 7);
+  marquerEtape(ctx, `porte ${short}`);
   const code = await playGate(ctx);
+  marquerEtape(ctx, code === 0 ? `porte ${short} verte, évals puis push` : code === 1 ? `porte ${short} rouge` : `porte ${short} non jouée ou non probante`);
   // Seuls 0 (vert) et 1 (rouge) sont des verdicts du sha ; 2 (rien à rejouer, verdict non probant) n'en est pas un. Le hook pre-push les lit.
   if (code === 0 || code === 1) {
     try {
@@ -202,6 +207,15 @@ export async function verifyGate(ctx: GateCtx): Promise<number> {
     }
   }
   return code;
+}
+
+/** L956 : la porte d'une publication ouverte (src/repo/tenue.ts) en avance l'étape ; une marque illisible ne change jamais la porte. */
+function marquerEtape(ctx: GateCtx, etape: string): void {
+  try {
+    etapePublication(cadenceHome(ctx.env ?? process.env), ctx.repo, etape, (ctx.now ?? (() => new Date()))());
+  } catch {
+    // le tour et la bande gardent l'étape d'avant
+  }
 }
 
 /**

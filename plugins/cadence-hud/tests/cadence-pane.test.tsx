@@ -53,7 +53,7 @@ type Setup = {
   yaml?: string | null
   fondCommand?: Out
   fondFile?: string | Error
-  collector?: { holds: unknown[]; runs: unknown[]; cap: number }
+  collector?: { holds: unknown[]; runs: unknown[]; cap: number; publications?: unknown[] }
 }
 const ok = (value: unknown): Out => ({ exitCode: 0, stdout: JSON.stringify(value), stderr: '' })
 const answer = (o: Out) => (o instanceof Error ? ({ deny: o.message } as never) : ({ value: o } as never))
@@ -119,7 +119,7 @@ const session = async ($: Parameters<TestBody>[0], on: On, setup: Setup = {}) =>
     if (code === LAUNCH_FOLDER) return answer({ exitCode: 0, stdout: '/srv/p\n', stderr: '' })
     if (code === COLLECTOR) {
       const c = setup.collector ?? { holds: [{ label: 'revue', since: at(10, 0), expires: at(12, 0) }, { label: 'vieille', since: at(6, 0), expires: at(7, 0) }], runs: [{ id: '3', repo: '/srv/p/cadence' }], cap: 3 }
-      return answer(ok({ holds: c.holds, runs: c.runs, shownRuns: [], cap: c.cap, capSetting: c.cap }))
+      return answer(ok({ holds: c.holds, runs: c.runs, shownRuns: [], cap: c.cap, capSetting: c.cap, publications: c.publications ?? [] }))
     }
     if (code === BANC_READER) return answer(setup.benchOut ?? ok(setup.bench ?? { h: null, c: JSON.stringify(EN_COURS) }))
     return answer({ exitCode: 1, stdout: '', stderr: '' })
@@ -246,8 +246,9 @@ test('A4 — « Bloquants » : le banc en cours, ce qu’il retient (version, lo
   await s.hud('panneau')
   const t = joined(await s.draw())
   expect(t).toContain('Bloquants · 1')
-  expect(t).toContain('⚗ Banc en cours · cadence')
-  expect(t).toContain('Retient 2.0.19 et 15 lots · juge · lancé à 10 h 40')
+  // L956 : le banc en cours tient le dépôt de cadence ; la ligne le dit (heure de Paris), avec ce qui reste bloqué
+  expect(t).toMatch(/⏸ cadence tenu par le banc b \(depuis \d\d:\d\d, juge\) · cadence/)
+  expect(t).toContain('bloqué : aucun run neuf · Retient 2.0.19 et 15 lots · lancé à 10 h 40')
 })
 
 test('A4 — sans banc en cours, le dernier passage rouge : ses critères rouges, ce qu’il retient, son heure de début', async ($, on) => {
@@ -397,4 +398,14 @@ test('A9 — fermé par sa croix (sans /hud panneau) : la lecture suivante voit 
   s.closeByHand()
   await s.advance(60_000)
   expect(s.calls.filter(c => c === 'runs').length).toBe(reads)
+})
+
+test('L956 — « Bloquants » : une publication ouverte tient son dépôt ; la ligne ⏸ dit sa version, depuis quand, son étape, ce qui reste bloqué et ce qui tourne', async ($, on) => {
+  const PUB = { projet: 'cadence', version: '2.0.20', since: '2026-11-29T14:19:00Z', etape: 'cadence release refusé : banc vert exigé', runs: [], portes: [] }
+  const s = await session($, on, { bench: { h: [], c: null }, collector: { holds: [], runs: [], cap: 3, publications: [PUB] } })
+  await s.hud('panneau')
+  const t = joined(await s.draw())
+  expect(t).toContain('Bloquants · 1')
+  expect(t).toContain('⏸ cadence tenu par la publication 2.0.20 (depuis 15:19, cadence release refusé : banc vert exigé)')
+  expect(t).toContain('bloqué : aucun run neuf')
 })

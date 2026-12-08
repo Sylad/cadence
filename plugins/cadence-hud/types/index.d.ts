@@ -99,7 +99,13 @@ export type Wave = {
 export type LeadHold = { label: string; since: string; expires: string }
 
 /** Un run de `cadence run` vivant (L710) : il prend un créneau de sessions comme une session du lead. */
-export type LiveRun = { id: string; repo: string }
+export type LiveRun = { id: string; repo: string; /** L956 : le lot du run, quand son état le dit. */ lot?: string | null }
+
+/**
+ * L956 : une publication ouverte (`cadence release`, marque `<CADENCE_HOME>/publications/*.json` de src/repo/tenue.ts) qui tient son dépôt, lue par le
+ * collecteur : son projet, sa version, depuis quand, son étape, et ce qui tourne encore dans le dépôt (runs vivants, porte qui le tient).
+ */
+export type PublicationTenue = { projet: string; version: string; since: string; etape: string; runs: { id: string; lot: string | null }[]; portes: string[] }
 
 /**
  * Un run de `cadence run` à montrer (L687, D-1), lu de son fichier d'état (`.cadence-run/<dépôt>-<id>.json`) et de son verrou : `etat` est celui de
@@ -253,6 +259,8 @@ declare module 'claude-code' {
       leadHolds: LeadHold[]
       /** Runs de `cadence run` vivants (L710) : ils comptent dans les créneaux. */
       liveRuns: LiveRun[]
+      /** L956 : les publications ouvertes qui tiennent leur dépôt (collecteur de la bande). */
+      publications: PublicationTenue[]
       /** Les runs de `cadence run` à montrer avec leur état (L687) : vivants, intégrés depuis moins de 30 min, en attente d'un geste depuis moins de 12 h. */
       shownRuns: ShownRun[]
       /** Le panneau des lots est ouvert (L687) : la bande ne répète pas l'historique du banc qu'il montre. */

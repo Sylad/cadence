@@ -21,6 +21,7 @@ the panel is open.
 - `⚙ 2 agents` — subagents of this session that work; `2 cmd` — background commands of this session;
 - one line per live `cadence run`; free slots on the cap applied (`cadence lead plafond`) and the sessions of the lead;
 - `✓ rien ne tourne : tu peux fermer` or `▶ tourne encore : …` (what lives), then, grey and indented, what no longer runs (finished runs, forgotten holds);
+- `⏸ cadence tenu par la publication 2.0.21 (depuis 15:19, porte a1b2c3d) · bloqué : …` — a repository held by a publication or the bench (L956);
 - the bench run in progress; the last bench verdict, left out while the lots panel (which shows the bench history) is open.
   The progress bar of each project is never in the band: it is in the lots panel, beside each project of the project order.
 

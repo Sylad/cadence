@@ -248,7 +248,7 @@ describe('L931 — cadence suivant', () => {
     lock(process.pid, bootId());
     const tenu = await suivant(p, env);
     expect(tenu.s.next).toMatchObject({ project: 'beta' });
-    expect(tenu.s.skipped).toEqual([{ project: 'cad', reason: 'dépôt tenu : banc en cours' }]);
+    expect(tenu.s.skipped).toEqual([{ project: 'cad', reason: 'dépôt tenu : tenu par le banc (depuis 10:00, en préparation)' }]);
     lock(dead(), bootId());
     expect((await suivant(p, env)).s.next).toMatchObject({ project: 'cad' });
     if (bootId()) {

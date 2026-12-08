@@ -7,6 +7,7 @@ import type { Day } from '../dates.js';
 import { releaseIssueLines } from '../lead/issues.js';
 import { commandesFumee, fumerPaquet } from './release-fumee.js';
 import { ciAvantEcriture } from './release-ci.js';
+import { noterPublication } from '../repo/tenue.js';
 import { hasEntries, nothingToRelease, releaseFileLine, removeFragments, versionSection } from '../news/changelog-fragments.js';
 import { draftWhatsNew, LONG_PARAGRAPH, SHORT_LINE_MAX, whatsNewStructureIssue, type WhatsNewDraft } from '../news/whats-new-forms.js';
 
@@ -400,11 +401,43 @@ function whatsNewReport(path: string, draft: WhatsNewDraft, version: string, dry
   return false;
 }
 
-/** `cadence release patch|minor|major [--dry-run]` : prépare le commit de version, sans rien publier. Rend le code de sortie. */
+/** Une `cadence release` : ses arguments, et (L956) la marque de la publication dans le registre commun (`<home>/publications/`, src/repo/tenue.ts). */
+interface Demande { rest: string[]; dryRun: boolean; root: string; today: Day; out: (l: string) => void; marque?: { home: string; now: () => Date } }
+
+/** La première ligne d'un refus de la release, coupée : l'étape de la publication la dit au tour et à la bande. */
+const refusCourt = (e: unknown): string => {
+  const l = (e instanceof Error ? e.message : String(e)).split('\n')[0]!.replace(/^release : /, '');
+  return l.length > 120 ? `${l.slice(0, 119)}…` : l;
+};
+
+/** `cadence release patch|minor|major [--dry-run]` : prépare le commit de version, sans rien publier, ni marquer la publication. Rend le code de sortie. */
 export function release(rest: string[], dryRun: boolean, root: string, today: Day, out: (l: string) => void): number {
-  const bump = rest[0] as Bump | undefined;
-  if (rest.length !== 1 || !bump || !BUMPS.includes(bump)) throw new RafError('usage : cadence release patch|minor|major [--dry-run]');
-  const p = plan(root, bump, today);
+  return releaseMarquee({ rest, dryRun, root, today, out });
+}
+
+/**
+ * `release`, et la publication qu'elle ouvre (L956) : sans --dry-run et avec `marque`, elle tient le dépôt dès la première release (banc, fumée, CI
+ * rejouée), refusée comprise — le lead la reprend, rien ne doit partir entre deux ; l'étape dit le refus ou la suite. Un --dry-run ne tient rien.
+ */
+export function releaseMarquee(d: Demande): number {
+  const bump = d.rest[0] as Bump | undefined;
+  if (d.rest.length !== 1 || !bump || !BUMPS.includes(bump)) throw new RafError('usage : cadence release patch|minor|major [--dry-run]');
+  const p = plan(d.root, bump, d.today);
+  const m = d.dryRun ? undefined : d.marque;
+  if (!m) return prepare(p, d);
+  noterPublication(m.home, d.root, p.version, 'cadence release', m.now());
+  try {
+    const code = prepare(p, d);
+    noterPublication(m.home, d.root, p.version, code === 0 ? 'commit de version, tag, porte, évals puis push' : 'cadence release : formes de whats-new à corriger', m.now());
+    return code;
+  } catch (e) {
+    noterPublication(m.home, d.root, p.version, `cadence release refusé : ${refusCourt(e)}`, m.now());
+    throw e;
+  }
+}
+
+/** La suite de `release`, une fois la version calculée. */
+function prepare(p: Planned, { dryRun, root, today, out }: Demande): number {
   refuseUnknownWhatsNew(root);
   const alertesBanc = gardeBancV2(p.version, () => {
     const r = spawnSync('node', [join(root, 'v2', 'bin', 'cadence2.js'), 'bench', 'verifier-publication'], { cwd: root, encoding: 'utf8', timeout: 60_000 });

@@ -1,4 +1,4 @@
-import type { BancPassage, CadenceBoard, ClosedLot, EnCours, LotsBoard, LotsRow, Lu, RunEtat, TourLot } from '../types'
+import type { BancPassage, CadenceBoard, ClosedLot, EnCours, LotsBoard, LotsRow, Lu, PublicationTenue, RunEtat, TourLot } from '../types'
 import { duree } from './banc'
 import { chainOf } from './cycle'
 import type { ChainStage, ChainStageName } from './cycle'
@@ -6,6 +6,7 @@ import { aToiOf } from './decisions'
 import type { AToi, AToiInput } from './decisions'
 import { runStateFr } from './format'
 import { isTask } from './lots'
+import { tenues } from './tenue'
 
 // ── L888 : le panneau cadence (`/hud panneau`), partie A — module pur : lecture des états de cadence run, lots vivants et sections du panneau ─────────
 // Rien n'y nomme un dossier, un projet ni une personne : tout vient des états de run, du plan (lead tour --json), du journal des livraisons et de cadence.yaml.
@@ -270,7 +271,7 @@ export const attenteOf = (v: LotVivant, chain: readonly ChainStage[], now: numbe
 
 export type LotView = { project: string; lot: string; cost: string; duration: string; chain: ChainStage[]; attente: string }
 export type Section<T> = { items: T[]; errors: string[] }
-export type Bloquant = { kind: 'banc'; title: string; project: string | null; detail: string }
+export type Bloquant = { kind: 'banc' | 'tenue'; title: string; project: string | null; detail: string }
 export type Livre = { project: string; lot: string; qa: string; ok: boolean | null }
 export type Fond = { name: string; text: string }
 
@@ -293,6 +294,8 @@ export type CadenceInput = {
   /** L888/t1 (A8) : pourquoi la dernière lecture du banc a échoué ; null (ou absent) quand elle a réussi. */
   bancError?: string | null
   enCours: EnCours | null
+  /** L956 : les publications ouvertes lues par le collecteur de la bande ; absentes, aucune. */
+  publications?: PublicationTenue[]
   now: number
 }
 
@@ -310,12 +313,19 @@ const retenus = (candidat: string, rows: readonly LotsRow[]): { text: string; pr
 
 const jjmm = (day: string): string => `${day.slice(8, 10)}-${day.slice(5, 7)}`
 
-/** Le banc en cours, sinon le dernier passage s'il est rouge. */
-const bloquantsOf = (input: CadenceInput, rows: readonly LotsRow[]): Bloquant[] => {
+/** L956 : d'abord les dépôts tenus (publication ouverte, banc en cours), avec ce qui reste bloqué ; puis le banc. */
+const bloquantsOf = (input: CadenceInput, rows: readonly LotsRow[]): Bloquant[] => [
+  ...tenues(input.publications ?? [], null).map((t): Bloquant => ({ kind: 'tenue', title: t.titre, project: null, detail: t.detail })),
+  ...bancBloquants(input, rows),
+]
+
+/** Le banc en cours (« cadence tenu par le banc … », ce qu'il bloque et ce qu'il retient), sinon le dernier passage s'il est rouge. */
+const bancBloquants = (input: CadenceInput, rows: readonly LotsRow[]): Bloquant[] => {
   const e = input.enCours
   if (e) {
     const r = retenus(e.candidat, rows)
-    return [{ kind: 'banc', title: 'Banc en cours', project: r.project, detail: `${r.text} · ${e.phase} · lancé à ${heure(Date.parse(e.debut))}` }]
+    const t = tenues([], e)[0]!
+    return [{ kind: 'tenue', title: t.titre, project: r.project, detail: `${t.detail} · ${r.text} · lancé à ${heure(Date.parse(e.debut))}` }]
   }
   const last = input.banc?.at(-1)
   if (!last || last.vert) return []

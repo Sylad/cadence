@@ -34,3 +34,18 @@ export function passageEnCours(racine) {
   try { contenu = readFileSync(fichierPassage(racine), 'utf8'); } catch { return null; }
   return tenantVivant(contenu) ? contenu.trim() : null;
 }
+
+/**
+ * L956 : le passage en cours sous `racine`, tel que le lead le nomme : son id (`run` de en-cours.json), depuis quand (`debut`, sinon la date du verrou)
+ * et sa phase ; null sans passage vivant. en-cours.json absent ou illisible (passage qui démarre) : id vide, depuis la date du verrou.
+ */
+export function bancEnCours(racine) {
+  const contenu = passageEnCours(racine);
+  if (contenu === null) return null;
+  const date = contenu.split(' ')[1] ?? '';
+  let e = {};
+  try { e = JSON.parse(readFileSync(join(racine, 'en-cours.json'), 'utf8')) ?? {}; } catch { /* passage qui démarre */ }
+  const id = typeof e.run === 'string' ? e.run : '';
+  const depuis = typeof e.debut === 'string' && e.debut ? e.debut : date;
+  return { id, depuis, ...(typeof e.phase === 'string' && e.phase ? { phase: e.phase } : {}) };
+}

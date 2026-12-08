@@ -77,6 +77,6 @@ describe('L967 : recherche qui part de / ou de ~, refusée par les hooks des bra
     expect(reglagesAuBanc({ nom: 'A', modele: 'opus', brief: '/b.md' }).settings).toBe(REGLAGES_BANC);
     expect(reglagesAuBanc({ nom: 'C', modele: 'opus', brief: '/b.md', settings: '/s.json' }).settings).toBe('/s.json');
     const j = JSON.parse(readFileSync(REGLAGES_BANC, 'utf8'));
-    expect(j.hooks.PreToolUse).toEqual([{ matcher: 'Bash|Glob|Grep', hooks: [{ type: 'command', command: 'node "{{HOOKS}}/lecture-obligatoire.mjs" --recherche || exit 2', timeout: 30 }] }]);
+    expect(j.hooks.PreToolUse).toEqual([{ matcher: 'Edit|Write|MultiEdit|NotebookEdit|Bash|Read|Glob|Grep', hooks: [{ type: 'command', command: 'node "{{HOOKS}}/lecture-obligatoire.mjs" --recherche || exit 2', timeout: 30 }] }]);
   });
 });

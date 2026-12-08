@@ -2,7 +2,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|Glob|Grep",
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|Read|Glob|Grep",
         "hooks": [{ "type": "command", "command": "node \"{{HOOKS}}/lecture-obligatoire.mjs\" --recherche || exit 2", "timeout": 30 }]
       }
     ]

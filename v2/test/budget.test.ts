@@ -256,9 +256,12 @@ describe('budget de lignes de v2/src (cause C4 de l\'échec du 07-11, R29)', () 
   // --hors-ordre, rien sans priority: ni sous le moteur de lots) ; cli.ts la branche avant --fond et l'aide la dit, sans ligne tassée.
   // L1101 : hooks 520 (+2), noyau 3213 (+2) : au banc (CADENCE_LECTURE_BORNEE), la garde minimale --recherche de la référence A et de cadence run en
   // mode léger refuse tout appel que le détecteur compte fuite certaine (deciderRecherche → lectureHorsClone), sans ligne tassée.
-  it('les totaux sont ceux de R29 : noyau 3280, mesure 4437 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987, L992, L995, L983, L1014, revue L1014, L1038, L1067, L1077, revue L1077, L1074, revue L1077 r2, L1080, L1075, revue L1080, L1082, revue L1082, L1098, revue L1098, L875, L882, L820, L874, L816/t1, L900, L897, L919, revue L919, L902, L930, L1101)', () => {
+  // L932 : run 1886 (+33 : rejeu.ts +22, porte-run.ts +11, run.ts inchangé), noyau 3313 : une commande de porte tuée par un signal est rejouée
+  // une fois (lancer, rejeu.ts) ; tuée encore, le run est rendu porte-rouge sans passe de correction (sansCorrectionSurSignal, porte-run.ts) ; le rejeu
+  // d'un outil d'analyse et la lecture du signal vivent dans scripts/signal-porte.mjs, sans ligne tassée.
+  it('les totaux sont ceux de R29 : noyau 3313, mesure 4437 (L689, issue #57, L730, L733, L734, L736, L737, L738, L739, L742, L752, L756, L762, L775, L777, L798, L804, L905, L911, L912, revue L911, revue L912, L943, revue L943, L975, L967, L986, L985, L987, revue L987, L992, L995, L983, L1014, revue L1014, L1038, L1067, L1077, revue L1077, L1074, revue L1077 r2, L1080, L1075, revue L1080, L1082, revue L1082, L1098, revue L1098, L875, L882, L820, L874, L816/t1, L900, L897, L919, revue L919, L902, L930, L1101, L932)', () => {
     expect(Object.keys(budget).sort()).toEqual(['mesure', 'noyau']);
-    expect([budget.noyau.total, budget.mesure.total]).toEqual([3280, 4437]);
+    expect([budget.noyau.total, budget.mesure.total]).toEqual([3313, 4437]);
   });
   for (const [nom, g] of Object.entries(budget)) {
     it(`groupe ${nom} : la somme des budgets ne dépasse pas ${g.total}`, () =>

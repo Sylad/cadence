@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleDuTexte } from '../../../scripts/cle-porte.mjs'; // porte: (son ancien nom orchestrate: n'est plus lu)
 import { lignesARelire } from '../../../scripts/analyse.mjs';
+import { codeDeSignal, DEJA_REJOUE, rejouerSurSignal, signalDit } from '../../../scripts/signal-porte.mjs'; // une commande tuée par un signal, rejouée une fois (L932)
 import { jouerRejeu, rejeuDeCommandeJouee, rejeuxDesTests, rejouerRouges } from '../../../scripts/rejeu-rouges.mjs';
 import { jouerSousPlafond, lignePlafondAtteint, plafondDuRun } from '../../../scripts/plafond-memoire.mjs'; // la commande et son rejeu dans un scope systemd plafonné
 import { delaiSelonWorkers, ligneWorkers, workersDeLaMachine, type WorkersPorte } from '../../../scripts/workers-charge.mjs'; // les workers de la porte selon la charge
@@ -45,13 +46,34 @@ function rejeuSeul(e: Joueur, c: string, sortie: string, out: (l: string) => voi
   return { vert: !j.rouges.length, dit: `\nrejeu seul des rouges (L842, ${rejeu?.forme}) : encore rouge(s) seul(s) : ${j.rouges.join(' ; ') || 'aucun'}${verts}` };
 }
 
-/** Une commande de la porte ; en échec (pas un délai dépassé), ses rouges sont rejoués seuls d'abord. `ok` : verte, ou rouge de tests sensibles seulement. */
-function jouerCommande(c: string, e: Joueur, out: (l: string) => void, ms: number, workers: number): { ok: boolean; sortie: string; stdout: string } {
-  const memoire = plafondDuRun(e.worktree);
-  const { r, plafond } = jouerSousPlafond(memoire, c, { cwd: e.worktree, env: { ...process.env, CADENCE_TEST_WORKERS: String(workers) }, encoding: 'utf8', timeout: ms, maxBuffer: 64 << 20 });
+/** La ligne d'une commande tuée deux fois par un signal : rouge, sans correction (L932). */
+export const ligneSignal = (c: string, code: number) => `porte du run : « ${c} » tuée par un signal (${signalDit(code)}) au rejeu aussi — un plantage de l'outil, `
+  + 'pas un rouge du code : aucune passe de correction lancée (L932) ; relancer le run, ou réparer l\'outil s\'il plante à chaque fois';
+
+/** Une commande de la porte sous le plafond mémoire du run ; tuée par un signal (pas au délai, pas au plafond), rejouée une fois, dit (L932) —
+ * sauf quand sa sortie dit qu'elle a déjà rejoué l'outil tué (scripts/analyse.mjs). `signal` : le code de la dernière passe, tuée elle aussi. */
+function lancer(c: string, e: Joueur, out: (l: string) => void, ms: number, workers: number) {
+  const memoire = plafondDuRun(e.worktree), env = { ...process.env, CADENCE_TEST_WORKERS: String(workers) };
+  const { x, signal } = rejouerSurSignal(() => jouerSousPlafond(memoire, c, { cwd: e.worktree, env, encoding: 'utf8', timeout: ms, maxBuffer: 64 << 20 }), {
+    code: (j) => (j.plafond ? null : codeDeSignal(j.r)),
+    dire: (n) => out(`porte du run : « ${c} » tuée par un signal (${signalDit(n)}) : ${DEJA_REJOUE}`),
+    deja: (j) => `${j.r.stdout ?? ''}${j.r.stderr ?? ''}`.includes(DEJA_REJOUE),
+  });
+  return { ...x, memoire, signal };
+}
+
+/** Une commande de la porte ; en échec (pas un délai dépassé, pas un signal), ses rouges sont rejoués seuls d'abord. `ok` : verte, ou rouge de tests
+ * sensibles seulement ; `signal` : tuée par un signal au rejeu aussi, aucune correction (L932). */
+type Jouee = { ok: boolean; sortie: string; stdout: string; signal?: number };
+function jouerCommande(c: string, e: Joueur, out: (l: string) => void, ms: number, workers: number): Jouee {
+  const { r, plafond, memoire, signal } = lancer(c, e, out, ms, workers);
   const stdout = r.stdout ?? '', tout = `${stdout}${r.stderr ?? ''}`;
   if (plafond) { out(`porte du run : ${lignePlafondAtteint(`« ${c} »`, memoire!)}`); return { ok: false, sortie: `$ ${c}\n${lignePlafondAtteint('la commande', memoire!)}\n${tout.slice(-4000)}`, stdout }; } // jamais rejouée ; rouge même sortie en 0 (un lanceur qui survit au worker tué)
   if (r.status === 0) return { ok: true, sortie: '', stdout };
+  if (signal !== null) {
+    out(ligneSignal(c, signal));
+    return { ok: false, sortie: `$ ${c}\n${tout.slice(-4000)}\n${ligneSignal(c, signal)}`, stdout, signal }; // aucune correction (L932)
+  }
   const seul = r.status === null ? { vert: false, dit: '' } : rejeuSeul(e, c, tout, out, memoire);
   return { ok: seul.vert, sortie: `$ ${c}\n${tout.slice(-4000)}${r.error ? `\n${r.error.message}` : ''}${seul.dit}`, stdout };
 }
@@ -59,14 +81,14 @@ function jouerCommande(c: string, e: Joueur, out: (l: string) => void, ms: numbe
 /** Les commandes de la porte jusqu'à la première rouge (`p`), avec CADENCE_TEST_WORKERS selon la charge lue au départ (`workers`, dit en une ligne) et
  * un délai `ms` (celui de la part pleine) allongé d'autant que les workers sont réduits, 4 fois au plus (`delaiSelonWorkers`) ; `dites` : ce que l'analyse
  * d'une porte verte dit à relire (scripts/analyse.mjs) ; `excuses` : un rouge excusé ne vaut pas une suite verte, aucun verdict au sha (verify --gate). */
-export function jouerCommandes(cmds: string[], e: Joueur, out: (l: string) => void, ms: number, workers: WorkersPorte = workersDeLaMachine(process.env)): { p: { ok: boolean; sortie: string }; dites: string[]; excuses: string[] } {
+export function jouerCommandes(cmds: string[], e: Joueur, out: (l: string) => void, ms: number, workers: WorkersPorte = workersDeLaMachine(process.env)): { p: Omit<Jouee, 'stdout'>; dites: string[]; excuses: string[] } {
   const dites: string[] = [], avant = e.sensibles_charge?.length ?? 0;
   const delai = delaiSelonWorkers(ms, workers);
   if (cmds.length) out(ligneWorkers('porte du run', workers, delai));
   const excuses = () => ((e.sensibles_charge?.length ?? 0) > avant ? ['des rouges de la suite ont été excusés, verts rejoués seuls (L842)'] : []);
   for (const c of cmds) {
     const r = jouerCommande(c, e, out, delai, workers.workers);
-    if (!r.ok) return { p: { ok: false, sortie: r.sortie }, dites, excuses: excuses() };
+    if (!r.ok) return { p: { ok: false, sortie: r.sortie, signal: r.signal }, dites, excuses: excuses() };
     dites.push(...lignesARelire(r.stdout));
   }
   return { p: { ok: true, sortie: '' }, dites, excuses: excuses() };

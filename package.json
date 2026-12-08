@@ -51,6 +51,8 @@
     "scripts/reprise-api.mjs",
     "scripts/reprise-api.d.mts",
     "scripts/analyse.mjs",
+    "scripts/signal-porte.mjs",
+    "scripts/signal-porte.d.mts",
     "scripts/analyse.d.mts",
     "scripts/formatage.mjs",
     "scripts/formatage.d.mts",

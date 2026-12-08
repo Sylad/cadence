@@ -23,7 +23,7 @@ import { fichiersNonCommites, nommerFichiers } from '../../../scripts/arbre-non-
 import { perimeDuRun, demarrerOuRefuser, refusReponse, type AvecPerimeAuLancement } from '../../../scripts/environnement-run.mjs'; // même lecture que src/verify/verify-gate.ts, au lancement aussi
 import { commandesDeRegeneration, regenerer, retirerRegenerations, TRAILER_REGENERATION } from './regenerer.js';
 import { avecRefusCadence, commandesNommees, interditsDuRun, leverPourCadence } from '../../../scripts/commandes-du-brief.mjs'; // commandes cadence permises
-import { jouerPorte, lignesGelCommite, ligneTestsTouches, quelleSuite, TRAILER_GEL } from './porte-run.js'; // la porte jouée, son verdict et sa mesure
+import { jouerPorte, lignesGelCommite, ligneTestsTouches, quelleSuite, sansCorrectionSurSignal, signalDe, TRAILER_GEL } from './porte-run.js'; // la porte jouée, son verdict et sa mesure
 import { clePorte as cleLue, lireEtapes } from '../../../scripts/etapes-porte.mjs'; // mêmes étapes que verify --gate ; porte: (orchestrate: refusée)
 import { etapeAnalyse } from '../../../scripts/analyse.mjs'; // l'étape analyse de la porte, cliquet par outil
 import { avecMesure, lignesRepli, lignesSensibles, plafondDuRun, plafondMemoireDuDepot, sessionPlafonnee, type Sensible, type Sonde } from './rejeu.js'; // rouges rejoués seuls avant correction, commits des corrections ; run.memoryMax
@@ -245,10 +245,10 @@ const SUJET_CORRECTION = 'correction après porte rouge';
  * À la 3e passe de correction du lot (celles des runs précédents du lot comprises), la session passe sur fable, la même session.
  * Sauf au-delà du plafond de coût du lot : le run ne relance pas la session (état plafond-cout, rend vrai) ; une réponse du lead (`parLead`) continue
  * sans escalade, sur le modèle actuel. */
-function ouvrirCorrection(e: Etat, rouge: string, out: (l: string) => void, parLead = false): boolean {
-  const c = e.corrections?.at(-1);
-  if (c && c.verte === undefined) c.verte = false;
-  const rendu = correctionAuPlafond(e, rouge, out, { numero: numeroCorrection(e) + 1, passe: PASSE_FABLE, parLead, runs: () => (e.lot ? runsDuLot(dirname(e.fichier), e.repo, e.lot, e.id) : []) });
+function ouvrirCorrection(e: Etat, rouge: string, out: (l: string) => void, parLead = false, signal?: number): boolean {
+  const c = e.corrections?.at(-1), runs = () => (e.lot ? runsDuLot(dirname(e.fichier), e.repo, e.lot, e.id) : []);
+  if (c && c.verte === undefined) c.verte = false; // L932 : une commande tuée par un signal au rejeu aussi n'ouvre aucune correction
+  const rendu = sansCorrectionSurSignal(e, rouge, signal, () => correctionAuPlafond(e, rouge, out, { numero: numeroCorrection(e) + 1, passe: PASSE_FABLE, parLead, runs }));
   sauver(e);
   return rendu;
 }
@@ -385,7 +385,7 @@ function suite(e: Etat, o: Opts): Etat {
       }
       // Un échec de régénération a sa propre correction, il ne prend pas celle de la porte
       if ((g && !g.ok ? rougesRegeneration++ : rouges++) === 1) { if (attendue) attendue.verte = false; e.etat = 'porte-rouge'; e.detail = p.sortie; return fin(e, o); }
-      if (ouvrirCorrection(e, p.sortie, o.out)) return fin(e, o); // plafond de coût du lot, la session n'est pas relancée sur Fable
+      if (ouvrirCorrection(e, p.sortie, o.out, false, signalDe(p))) return fin(e, o); // plafond de coût du lot, la session n'est pas relancée sur Fable
       o.out(`porte rouge : reprise de la session pour corriger :\n${p.sortie}`);
       if (!session(e, `La porte ${quelleSuite(e)} est rouge après ton travail :\n${p.sortie}\nCorrige la cause (sans affaiblir aucun test), commite, ${CONSIGNE_FINI}.`, o, false, SUJET_CORRECTION)) return fin(e, o);
     }

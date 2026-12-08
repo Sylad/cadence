@@ -61,6 +61,11 @@ déclarer en porte.test)`. The probable command is read from the repository, nev
   output names is replayed alone; green alone, it is *unstable under load*: said, not counted red. The gate of
   `cadence run` also deduces the replay from the launcher (vitest, jest, pytest, `dotnet test`); `verify --gate` replays
   only on the declared command. Otherwise a red stays red, and the gate says nothing was replayed.
+- **A command killed by a signal is replayed once (L932).** In the gate of `cadence run`, a command that dies of a signal
+  (exit 128 + n, such as V8's « Trace/breakpoint trap », 133; not a timeout, not the memory cap) is run again whole
+  before it counts; green then, the gate goes on. Killed again, the gate is red and the run is handed back (`porte-rouge`)
+  **without a correction pass**: a tool crash is not a fault of the code. `cadence analyse` replays a crashed tool
+  itself ([analyse.md](analyse.md)), and the gate does not replay its command a second time.
 - **A gate in parts (L512).** `test` may be a list of parts, each played in its folder, each red replayed by the `replay`
   of the part that printed it (`testReplay` is then refused). `node --test` names a red test by its title only: its
   file is read from the `location:` line (L514).

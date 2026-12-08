@@ -151,7 +151,7 @@ const FLAGS_CLI: Record<string, string[]> = {
 const prefixe = (k: string) => (k.startsWith('src/bench/') || k === 'src/sequence/cli.ts' || k === 'src/cli.ts' ? 'bench' : 'cadence2'); // l'aide de cli.ts et le banc séquence décrivent les options de « bench »
 // Budgets de R29 : relever un total ou un module (même sous le total) est une violation ; le baisser est permis.
 const BUDGET_R29: Record<string, { total: number; modules: Record<string, number> }> = {
-  noyau: { total: 3280, modules: { plan: 350, accueil: 161, run: 1853, porte: 250, deliver: 8, hooks: 520, session: 88 } }, // R32 : hooks, mécanisme du bras candidat ; issue #57 : run 455, run.ts détassé, messages gardés à toute fin ; L722 : run 466 (+11), le départ nomme les fichiers non commités de l'arbre principal (pas de ligne tassée)
+  noyau: { total: 3313, modules: { plan: 350, accueil: 161, run: 1886, porte: 250, deliver: 8, hooks: 520, session: 88 } }, // R32 : hooks, mécanisme du bras candidat ; issue #57 : run 455, run.ts détassé, messages gardés à toute fin ; L722 : run 466 (+11), le départ nomme les fichiers non commités de l'arbre principal (pas de ligne tassée)
   // L723 : run 520, rebase seul quand la cible avance pendant la porte (conflit rendu à la session, porte rejouée, arbre principal sale nommé), sans ligne tassée
   // L723 (revue, M1) : run 539, un conflit de rebase résolu est ajouté à l'état (conflits, détail de fin) et au journal sans remplacer le rapport du travail, sans ligne tassée
   // L722 (revue r1) : run 532 (-7), la lecture des fichiers non commités vient de scripts/arbre-non-commite.mjs, partagée avec src (copie retirée de run.ts)
@@ -347,6 +347,8 @@ const BUDGET_R29: Record<string, { total: number; modules: Record<string, number
   // --hors-ordre, rien sans priority: ni sous le moteur de lots) ; cli.ts la branche avant --fond et l'aide la dit, sans ligne tassée.
   // L1101 : hooks 520 (+2), noyau 3213 (+2) : au banc, la garde minimale --recherche (référence A, cadence run en mode léger) refuse tout appel que le
   // détecteur compte fuite certaine (deciderRecherche → lectureHorsClone), sans ligne tassée.
+  // L932 : run 1886 (+33 : rejeu.ts +22, porte-run.ts +11), noyau 3313 : une commande de porte tuée par un signal est rejouée une fois ; tuée encore, le run
+  // est rendu porte-rouge sans passe de correction ; le rejeu d'un outil d'analyse vit dans scripts/signal-porte.mjs, sans ligne tassée.
 };
 function reglesBudget(f: Fichiers): string[] {
   const b = JSON.parse(f['budget.json']) as Record<string, { total: number; modules: Record<string, number> }>;
@@ -444,7 +446,7 @@ const mutations: [string, string, string, (t: string) => string][] = [
   ['C3', 'trois portes', 'src/bench/banc.ts', ajout('porte(1);\ngate(2);\nverifyAll(3);')],
   ['C3', 'budget porte 400', 'budget.json', remplace('"porte": 250', '"porte": 400')],
   ['C4', 'total mesure relevé', 'budget.json', remplace('"total": 4437', '"total": 4444')],
-  ['C4', 'total noyau relevé', 'budget.json', remplace('"total": 3280', '"total": 3500')],
+  ['C4', 'total noyau relevé', 'budget.json', remplace('"total": 3313', '"total": 3500')],
   ['C4', 'budget sequence relevé', 'budget.json', remplace('"sequence": 1197', '"sequence": 1204')],
   ['C4', 'budget plan relevé sous le total', 'budget.json', remplace('"plan": 350', '"plan": 1000')],
   ['C4', 'budget hooks relevé (R32)', 'budget.json', remplace('"hooks": 520', '"hooks": 521')],

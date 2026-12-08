@@ -23,6 +23,17 @@ const compte = (t: string) => t.split('\n').length;
 export const quelleSuite = (e: EtatPorte) => (e.porte_rapide ? 'rapide (tests touchés)' : 'complète');
 export const ligneTestsTouches = (e: EtatPorte) => (e.porte_rapide ? [e.porte_rapide] : []);
 
+/** L932 : la porte rouge d'une commande tuée par un signal au rejeu aussi (`signal`) n'ouvre aucune correction ; le run est rendu porte-rouge (vrai).
+ * Sinon, la correction est ouverte par `corriger` (vrai : rendue au plafond de coût). */
+export function sansCorrectionSurSignal(e: { etat: string; detail: string }, rouge: string, signal: number | undefined, corriger: () => boolean): boolean {
+  if (signal === undefined) return corriger();
+  e.etat = 'porte-rouge';
+  e.detail = rouge;
+  return true;
+}
+/** Le code du signal d'un résultat de porte (jouerPorte), d'une régénération ou d'un refus du registre (aucun). */
+export const signalDe = (p: object): number | undefined => (p as { signal?: number }).signal;
+
 /** Pourquoi la porte n'a pas jugé le commit `sha` seul (vide : le verdict peut être noté). */
 function sansVerdict(cwd: string, sha: string, avant: string, rapide: boolean, excuses: string[]): string[] {
   const apres = horsCommit(cwd), tete = git(cwd, 'rev-parse', 'HEAD'), raisons: string[] = [];
@@ -34,11 +45,11 @@ function sansVerdict(cwd: string, sha: string, avant: string, rapide: boolean, e
 }
 
 /** Joue la porte du run dans son worktree, garde sa mesure (`portes`) et note le verdict du commit jugé quand il le peut. */
-export function jouerPorte(cmds: string[], e: EtatPorte, out: (l: string) => void): { ok: boolean; sortie: string } {
+export function jouerPorte(cmds: string[], e: EtatPorte, out: (l: string) => void): { ok: boolean; sortie: string; signal?: number } {
   // L1070/t1 : la base de formatage gelée au premier passage est commitée AVANT la porte, qui juge alors un arbre égal au commit intégré
   for (const l of commiterLeGel({ worktree: e.worktree, cible: e.cible, cmds, lot: e.lot, id: e.id })) out(l);
   const cwd = e.worktree, sha = git(cwd, 'rev-parse', 'HEAD'), avant = horsCommit(cwd), t0 = Date.now();
-  const { p: { ok, sortie }, dites, excuses } = jouerCommandes(cmds, e, out, PORTE_MS); // verts seuls, une commande rouge compte verte
+  const { p: { ok, sortie, signal }, dites, excuses } = jouerCommandes(cmds, e, out, PORTE_MS); // verts seuls, une commande rouge compte verte ; signal : L932
   if (!cmds.length) return { ok, sortie }; // --sans-porte : aucune porte n'a jugé, rien n'est noté
   // Une porte verte n'est pas muette — dit une fois par changement (comme porte_changee), gardé pour le détail de l'état integre.
   if (ok) {
@@ -49,5 +60,5 @@ export function jouerPorte(cmds: string[], e: EtatPorte, out: (l: string) => voi
   const raisons = sansVerdict(cwd, sha, avant, !!e.porte_rapide, excuses);
   if (!raisons.length) noterVerdict(cwd, sha, ok ? 0 : 1, new Date());
   else out(`porte du run : aucun verdict noté pour ${sha.slice(0, 7)} — ${raisons.join(' ; ')} : la porte n'a pas jugé ce commit seul, le hook pre-push exigera une porte de verify à ce sha`);
-  return { ok, sortie };
+  return { ok, sortie, signal };
 }

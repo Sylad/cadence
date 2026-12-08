@@ -5,7 +5,7 @@ export const DOSSIER_BASES: string;
 export const LECTEURS: Record<string, (texte: string, racine: string, dir: string, code: number | null, err?: string) => Mesure>;
 export function lireAnalyse(valeur: unknown, fichier: string): OutilAnalyse[];
 export function lireDirectives(racine: string, dir: string, format: string): Mesure;
-export function mesurerOutil(racine: string, outil: OutilAnalyse): Mesure;
+export function mesurerOutil(racine: string, outil: OutilAnalyse, dire?: (ligne: string) => void): Mesure;
 export function jugerOutil(racine: string, outil: OutilAnalyse, mode: 'verifier' | 'init' | 'ecrire' | 'migrer', mesure: Mesure, ref?: (import('./qualite.mjs').Ref & { analyse?: OutilAnalyse[] }) | null): { code: number; texte: string };
 /** Les outils de cadence.yaml au départ du lot (vide sans fichier, sans clé ou pour une clé mal formée). */
 export function outilsAuDepart(ref: import('./qualite.mjs').Ref, parse: (texte: string) => unknown): OutilAnalyse[];

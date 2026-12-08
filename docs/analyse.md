@@ -58,6 +58,11 @@ command did not write (it is deleted before each run, so an old one never counts
 `tsc` failing with no error line, all exit 2 with the tool's last output. The exit code of the tool itself is not judged:
 most of them exit 1 when they find something.
 
+**A tool killed by a signal is replayed once (L932).** A crash (exit 128 + n through the shell, such as V8's « Trace/breakpoint
+trap », 133) says nothing about the code: the tool is run again, and the line `analyse : <tool> tué par un signal (code 133,
+SIGTRAP) : rejoué une fois après un signal (L932)` says so. Killed again, the command exits with that code (128 + n, not 2),
+and the gate of `cadence run` hands the run back red without a correction pass ([porte.md](porte.md#what-the-gate-does-with-a-red)).
+
 **Suppression comments count as violations.** Per format, the files git tracks under `dir` are read and each directive is
 counted per file under `directive:<name>`; adding one makes the measure go up like a new finding. Each pattern follows the
 way the tool itself recognises its directive, whatever the layout of the comment, and counts too much rather than too little:

@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { AUCUN_FORMATEUR, avecFormateurs, DIRECTIVES_FORMAT, estFormateur, LECTEURS_FORMAT } from './formatage.mjs';
 import { ecrireGels, gelerAuPremierPassage, LIGNE_GEL } from './formatage-gel.mjs';
 import { configChangee, differences, fichiersDifferents, lireSiPresent, planNatif } from './lot-de-config.mjs';
+import { refusDErreur, rejouerOutil } from './signal-porte.mjs';
 import { comparer, comparerMigration, creerLien, ligne, lireEslint, lireRef, neufsAuDessus, remontees, retardSurBranche, serialiser } from './qualite.mjs';
 
 /** Le chemin de ce script : la porte de cadence run le lance par lui (`node <script> --contre <cible>`). */
@@ -228,13 +229,16 @@ export function lireDirectives(racine, dir, format) {
 
 const trier = (m) => Object.fromEntries(Object.entries(m).sort(([a], [b]) => (a < b ? -1 : 1)));
 
-/** Joue l'outil dans son dossier et rend sa mesure (violations et directives). Lève si l'outil ne rend aucun rapport lisible : jamais « zéro violation ». */
-export function mesurerOutil(racine, outil) {
+/** Joue l'outil dans son dossier et rend sa mesure (violations et directives). Lève si l'outil ne rend aucun rapport lisible : jamais « zéro violation ».
+ * `dire` : où écrire qu'un outil tué par un signal a été rejoué (L932). */
+export function mesurerOutil(racine, outil, dire) {
   const cwd = join(racine, outil.dir);
   if (!existsSync(cwd)) throw new Error(`${outil.name} : dossier absent : ${outil.dir}`);
   const rapport = outil.report && join(cwd, outil.report);
-  if (rapport) rmSync(rapport, { force: true }); // un rapport d'une passe précédente ne compte jamais pour celle-ci
-  const r = spawnSync('bash', ['-c', outil.command], { cwd, encoding: 'utf8', timeout: DELAI_OUTIL, maxBuffer: 256 << 20 });
+  // Le rapport d'une passe précédente est retiré avant chaque passe : il ne compte jamais pour celle-ci. L932 : tué par un signal, l'outil est rejoué
+  // une fois ; tué encore, l'erreur porte le code du signal, code de sortie de l'analyse.
+  const jouer = () => spawnSync('bash', ['-c', outil.command], { cwd, encoding: 'utf8', timeout: DELAI_OUTIL, maxBuffer: 256 << 20 });
+  const r = rejouerOutil(() => (rapport && rmSync(rapport, { force: true }), jouer()), outil, dire);
   if (r.error || r.status === null) throw new Error(`${outil.name} : « ${outil.command} » n'a pas fini (${r.error?.message ?? `signal ${r.signal}`})`);
   if (rapport && !existsSync(rapport)) throw new Error(`${outil.name} : « ${outil.command} » (code ${r.status}) n'a pas écrit son rapport ${join(outil.dir, outil.report)} : ${`${r.stderr}${r.stdout}`.trim().slice(-500)}`);
   const t = rapport ? readFileSync(rapport, 'utf8') : r.stdout;
@@ -490,7 +494,8 @@ function options(argv) {
   return o;
 }
 
-/** `cadence analyse` : joue chaque outil déclaré (ou `--outil`) depuis la racine `io.cwd` ; code 0 vert, 1 au moins un refus, 2 erreur. */
+/** `cadence analyse` : joue chaque outil déclaré (ou `--outil`) depuis la racine `io.cwd` ; code 0 vert, 1 au moins un refus, 2 erreur,
+ * 128 + n un outil tué deux fois par le signal n (L932). */
 export async function main(argv, io) {
   let o, tous, parse;
   try {
@@ -584,7 +589,8 @@ function jugerTout(io, o, tous, parse) {
   let code = 0;
   for (const outil of tous.filter((x) => !o.outil || x.name === o.outil)) {
     let r;
-    try { r = jugerOutil(io.cwd, outil, o.mode, mesurerOutil(io.cwd, outil), depart); } catch (e) { r = { code: 2, texte: e.message }; }
+    // un outil tué deux fois par un signal sort avec son code (128 + n, L932) : la porte de cadence run le lit comme un plantage, pas comme un refus
+    try { r = jugerOutil(io.cwd, outil, o.mode, mesurerOutil(io.cwd, outil, io.err), depart); } catch (e) { r = refusDErreur(e); }
     (r.code ? io.err : io.out)(`analyse : ${r.texte}`);
     code = Math.max(code, r.code);
   }

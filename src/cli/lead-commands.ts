@@ -8,7 +8,7 @@ import { issueLines } from '../lead/issues.js';
 import { configSet } from '../config/config-set.js';
 import { movePriority } from '../lead/priority.js';
 import {
-  findProjects, isProject, leadTour, leadTourEntries, readDepth, tourCiLines, tourFreeLines, tourLine, tourNoTestLines, tourSettingsLines,
+  findLeadDir, findProjects, isProject, leadTour, leadTourEntries, readDepth, tourCiLines, tourFreeLines, tourLine, tourNoTestLines, tourSettingsLines,
   tourStaleBranchLines, tourUnpublishedLines, tourWorktreeLines,
 } from '../lead/lead.js';
 import { tourMemoryLines } from '../session/memory-index.js';
@@ -25,6 +25,7 @@ import { tourReviewLines } from '../review/review-advice.js';
 import { readPerf } from '../perf/perf-read.js';
 import { suivant, suivantLine, suivantLines } from '../lead/suivant.js';
 import { tourMoteurLignes } from '../lead/moteur.js';
+import { slotsWithArret } from '../lead/arret.js';
 import { disponibilite, machineLines, raisonAttente } from '../lead/lancement.js';
 import { type EarlyCtx, type Io } from './context.js';
 import { expiredHoldLines, shownCap, slotsLine } from '../registre/status.js';
@@ -112,8 +113,11 @@ function leadHold(rest: string[], ttl: string | undefined, io: Io, today: Day): 
     // ce que la libération laisse : les créneaux, les lots prêts qui peuvent les prendre, et un ⚠ tant qu'un créneau reste vide
     const { cap, setting } = shownCap(io.env);
     const { line, free } = slotsLine(cap, io.now(), setting);
-    io.out(line);
-    for (const l of tourFreeLines(leadTour(resolve(io.cwd), today))) io.out(l); // et le lot en tête qui attend, à lancer dans le créneau rendu
+    // l'heure et les échéances du soir (lead.arret du dossier du lead, L904) : un créneau rendu à 19:50 ne se remplit pas d'un run de 30 min
+    // … puis le lot en tête qui attend, à lancer dans le créneau rendu
+    for (const l of [
+      ...slotsWithArret(line, findLeadDir(resolve(io.cwd)), io.now(), today), ...tourFreeLines(leadTour(resolve(io.cwd), today)),
+    ]) io.out(l);
     for (const l of freeSlotLines(free, cap, io)) io.out(l);
     return 0;
   }
@@ -207,10 +211,10 @@ export function cmdLead(c: EarlyCtx): number {
     // les créneaux libres viennent du registre, le lead les lit au lieu de les calculer
     // toujours imprimés, même sans run ni session du lead : un créneau vide se lit, il ne se déduit pas d'une ligne absente
     const { cap, setting } = shownCap(io.env);
-    io.out(slotsLine(cap, io.now(), setting).line);
+    // … suivis de l'heure et du temps restant avant chaque échéance de lead.arret (L904), ⚠ quand un run médian ne tient plus avant elle
     // en face des créneaux libres, les lots prêts dont aucune ressource n'est prise
     // … et les lots en tête des tirables qui attendent depuis plus d'un jour : validés par l'humain ou leur événement apres: passé
-    for (const l of tourFreeLines(rows)) io.out(l);
+    for (const l of [...slotsWithArret(slotsLine(cap, io.now(), setting).line, parent, io.now(), today), ...tourFreeLines(rows)]) io.out(l);
     // une session du lead dont le TTL est échu : rien ne l'arrête, le tour la signale (hors --json, comme les créneaux)
     // … et une tâche locale au-delà de son délai : le dépôt reste verrouillé, le tour le dit au lieu de le libérer en silence
     // … puis la jauge hebdo publiée par la bande cadence-hud (⚠ au-delà de 80 %) et les runs de cadence run en quota avec leur reprise

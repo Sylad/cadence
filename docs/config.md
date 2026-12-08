@@ -73,6 +73,7 @@ lead:
   chain: on                 # on | off — default on (L772)
   ux: human                 # human | lead — default human (L197)
   contextThreshold: 150000  # tokens of context from which the lead starts nothing new (L437)
+  arret: 19:30/20:00        # the evening deadlines, local time — absent by default (L904)
 ```
 
 | Key | Default | Effect | Tour line |
@@ -80,6 +81,7 @@ lead:
 | `chain` | `on` | `on`: the three proposals of the tour are launched without waiting for an answer; no empty slot (as soon as a run, a review or a delivery hands back, the next drawable lot is launched); a question of a run that is reversible and sourced (code, doc, norm, decision already taken) is settled by the lead with `cadence run --reponse`, noted in the plan and relayed in one line; only the irreversible, a spending, a visual taste without a rule or a contradiction with the register of requests goes up to the human. `off`: the tour stops and waits for the priority, every question goes to the human. `true` and `false` are read as `on` and `off` | `enchaînement : on (…)` or `enchaînement : off (…)`, always |
 | `ux` | `human` | who records `raf ux` for a visible lot ([lead](lead.md)) | `verdict UX : lead …` when `lead`, last line |
 | `contextThreshold` | `150000` | an integer ≥ 1 read by `cadence session context` ([lead](lead.md)) | none |
+| `arret` | none | one or more local times `hh:mm` separated by `/`: the deadlines of the evening; `00:00` (or `24:00`) is the end of the day, not its start. The slots line of `lead tour` and `lead release` then gives the time and what is left before each deadline, with `⚠ trop tard pour un run de ~N min` when less than the median run (the `run` wall time of `cadence perf`, 30 min without one) is left ([lead](lead.md#the-evening-deadlines-leadarret)) | `… · créneaux libres : 1 sur 3 · il est 19:05 · 19:30 dans 25 min ⚠ trop tard pour un run de ~30 min · 20:00 dans 55 min` |
 
 Any other value is refused with the key at fault (`cadence.yaml · ✗ erreur : lead.chain doit être « on » ou « off », pas "parfois"`
 in the tour; `cadence config set` refuses to write it). The skill `/lead` reads these lines and behaves accordingly ([lead](lead.md)).

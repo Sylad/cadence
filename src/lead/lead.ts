@@ -24,7 +24,7 @@ import { reviewAdviceField, type ReviewAdvice } from '../review/review-advice.js
 import { KEPT_TITLE, UNDECIDED_BRANCH_HOURS, ageText, branchStaleness, keptLine, keptTrees, staleRefusal, type KeptTree } from '../porte/worktree.js';
 
 /** Le bloc `lead:` du cadence.yaml du dossier parent (absent = `undefined`) ; un `lead` qui n'est pas une table est refusé en nommant `key`. */
-function readLeadBlock(parent: string, key: string, expected: string): { file: string; block: Record<string, unknown> } | undefined {
+export function readLeadBlock(parent: string, key: string, expected: string): { file: string; block: Record<string, unknown> } | undefined {
   const file = join(parent, 'cadence.yaml');
   const l = readYamlKey(file, 'lead');
   if (l == null) return undefined;

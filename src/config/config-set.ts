@@ -17,6 +17,7 @@ import type { Day } from '../dates.js';
 import { parseDeliverConfig } from '../deliver/deliver.js';
 import { commitPaths, dirtyPaths, gitRoot, restorePaths } from '../git.js';
 import { findProjects, isProject, readDepth, readLeadChain, readLeadContextThreshold, readLeadUx } from '../lead/lead.js';
+import { readLeadArret } from '../lead/arret.js';
 import { readEvalEntries } from '../lot-evals.js';
 import { lireRegeneration } from '../../scripts/regeneration.mjs';
 import { lirePorteRapide } from '../../scripts/porte-rapide.mjs';
@@ -67,6 +68,7 @@ export function validateConfig(file: string, root: string): void {
   readLeadUx(dirname(file));
   readLeadChain(dirname(file));
   readLeadContextThreshold(dirname(file));
+  readLeadArret(dirname(file));
   readDepth(dirname(file));
   readPriority(dirname(file));
   const text = readFileSync(file, 'utf8');

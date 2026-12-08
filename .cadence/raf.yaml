@@ -5088,6 +5088,7 @@ lots:
     status: todo
     estimate: 1
     created: 2026-11-26
+    review: { date: 2026-12-08, verdict: "non conforme : revue auto 4b64069d (.cadence/revues/cadence-L902.md) — branche en conflit de code avec L900 (complet.ts, bras.ts), répétitions détachées orphelines sur SIGINT/SIGTERM, doc banc.md:298 ; branche non reportée, lot à refaire depuis main", commit: ec30565cabd6067d5265745ab7991b5f68035341 }
   - id: L903
     title: "D-39 Garde de publication en semaine : une alerte du banc complet (rouge) ne bloque plus la publication en semaine. Le banc mécanique vert de l'empreinte suffit, avec l'alerte affichée dans la release et au tour, et les bancs rouges se rejouent au banc complet du week-end suivant. Changer la règle 3 de docs/v2/banc.md, verdict.ts (verifier-publication) et ses tests. Vécu 26-11 : 2.0.19 bloquée par l'alerte du banc complet du matin, rejeu demandé de 5 à 6 h (« presque une journée de taf »). Mesure : 0 h de dépôt cadence tenu par un banc en semaine ; délai entre lot clos et publication < 1 h."
     status: done

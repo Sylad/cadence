@@ -53,6 +53,8 @@ export interface Lot {
   status: Status;
   /** État détaillé du projet (clé `state:`, `plan.states`) ; absent sans déclaration ou pour un lot écrit avant elle. */
   state?: string;
+  /** L933 : plan tenu par un autre outil, l'état d'origine que `plan.statuses` traduit (« teste » → doing) ; absent ailleurs. */
+  foreignState?: string;
   /**
    * Livraison du lot (clé `delivered: { date, sha }`) : le jour et le sha de la livraison verte qui le contient ; absente tant que le lot n'est pas livré.
    * « Terminé » et « livré » sont deux faits.

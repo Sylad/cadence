@@ -12,6 +12,7 @@ import { leadTourEntries, TITLE_MAX, truncate, type TourEntry } from './lead.js'
 import type { FreeLot } from '../plan/ready-free.js';
 import type { Lot, Plan } from '../plan/plan.js';
 import { isRecurring } from '../plan/recurring.js';
+import { currentState } from '../plan/plan-states.js';
 import { decisionPending, drawFilter } from './tirage.js';
 import { filesOverlap, lotFiles } from '../plan/lot-files.js';
 import { cadenceHome, freeSlots, liveRuns, outsideSessions } from '../registre/registry.js';
@@ -140,15 +141,37 @@ const excluded = (lot: Lot, x: Pick<OpenRepo, 'setting' | 'ecarte' | 'parallel'>
 function doingLots(x: OpenRepo, home: string): { resume: Lot[]; waiting: { lot: string; reason: string }[] } {
   const root = gitRoot(x.dir) ?? resolve(x.dir);
   const started = startedElsewhere(root, home);
-  const candidates = x.plan.lots().filter((l) => l.status === 'doing' && !isRecurring(l) && !started.has(l.id) && !excluded(l, x));
-  if (!candidates.length) return { resume: [], waiting: [] };
+  const doing = x.plan.lots().filter((l) => l.status === 'doing' && !isRecurring(l) && !started.has(l.id) && !excluded(l, x));
+  // L933 : un lot d'un plan à états projetés dont l'état n'est pas « en cours » (teste, bloque) n'est pas à reprendre, run ou pas
+  const elsewhere = doing.flatMap((l) => {
+    const state = otherState(x.plan, l);
+    return state === null ? [] : [{ lot: l.id, reason: `${l.id} à l'état « ${state} », pas en cours : ni à reprendre ni à relancer` }];
+  });
+  const candidates = doing.filter((l) => otherState(x.plan, l) === null);
+  if (!candidates.length) return { resume: [], waiting: elsewhere };
   const runs = lastRunByLot(root);
   const commits = candidates.some((l) => !runs.has(l.id)) ? workByLotId(x.plan, root) : new Map<string, unknown[]>();
   const why = candidates.map((l) => ({ lot: l, reason: waitingReason(l.id, runs.get(l.id), commits.get(l.id)?.length ?? 0) }));
   return {
     resume: why.filter((w) => w.reason === null).map((w) => w.lot),
-    waiting: why.flatMap((w) => (w.reason === null ? [] : [{ lot: w.lot.id, reason: w.reason }])),
+    waiting: [...elsewhere, ...why.flatMap((w) => (w.reason === null ? [] : [{ lot: w.lot.id, reason: w.reason }]))],
   };
+}
+
+/**
+ * L933 : l'état d'un lot doing d'un plan à états projetés quand ce n'est pas l'état « en cours » (null sinon). L'état « en cours » est le premier
+ * état doing déclaré : dans `plan.states` (l'état bloqué mis à part ; un lot sans `state:` y est à l'état par défaut de son statut), ou parmi les
+ * états d'origine que `plan.statuses` traduit en doing (plan tenu par un autre outil). Un plan sans états projetés : tout lot doing est en cours.
+ */
+function otherState(plan: Plan, lot: Lot): string | null {
+  const model = plan.stateModel;
+  if (model) {
+    const state = currentState(model, lot);
+    return state === Object.keys(model.states).find((s) => model.states[s] === 'doing' && s !== model.blocked) ? null : state;
+  }
+  const statuses = plan.settings.format?.statuses ?? {};
+  const inProgress = Object.keys(statuses).find((s) => statuses[s] === 'doing');
+  return lot.foreignState === undefined || lot.foreignState === inProgress ? null : lot.foreignState;
 }
 
 /** Pourquoi un lot en cours n'est pas à relancer (son dernier run, sinon ses commits de travail), ou null : ni run ni commit, à reprendre. */

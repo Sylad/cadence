@@ -22,6 +22,10 @@ interface ForeignEntry {
 const deliveredBy = (lot: Lot, theirs: unknown, format: PlanFormat): Pick<Lot, 'delivered'> =>
   lot.finished !== undefined && theirs != null && format.deliveredStatuses?.includes(String(theirs)) ? { delivered: { date: lot.finished, sha: '' } } : {};
 
+/** L933 : l'état d'origine que `plan.statuses` traduit, gardé à côté du statut (`cadence suivant` ne reprend que l'état « en cours ») ; rien sans traduction. */
+const foreignStateOf = (theirs: unknown, format: PlanFormat): Pick<Lot, 'foreignState'> =>
+  theirs != null && Object.hasOwn(format.statuses, String(theirs)) ? { foreignState: String(theirs) } : {};
+
 /** Lit une entrée écrite dans un autre format ; `i` n'est que son rang, pour les messages. */
 export function readForeignEntry(r: Record<string, unknown>, i: number, format: PlanFormat): ForeignEntry {
   if (!r || typeof r !== 'object' || Array.isArray(r)) throw new RafError(`entrée n° ${i + 1} du plan : un objet est attendu`);
@@ -81,7 +85,7 @@ export function readForeignEntry(r: Record<string, unknown>, i: number, format: 
     problems,
   );
   const parent = pick('parent');
-  Object.assign(lot, deliveredBy(lot, theirs, format));
+  Object.assign(lot, deliveredBy(lot, theirs, format), foreignStateOf(theirs, format));
   return { lot, parent: parent == null ? undefined : String(parent), used };
 }
 

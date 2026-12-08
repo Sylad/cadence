@@ -1,0 +1,16 @@
+{
+  "id": "D-58",
+  "texte": "ca serait bien de faire une nouvelle versiond e cadence avant la fin de la journée, pour que pro profite des derniers devs, non?",
+  "date": "2026-12-08",
+  "etat": "ouverte",
+  "preuve": null,
+  "precisions": [
+    {
+      "date": "2026-12-08 10 h 32",
+      "texte": "Décision de Sylvain : « Dossier ce soir » — 3.1.0 publiée sur dossier (docs/v2/publications/3.1.0.md), sans banc complet (week-end seulement, quota à 91 %) ; gel de main vers 17 h 30, banc mécanique, publication et annonce au pro avant 20 h."
+    }
+  ],
+  "lots": [
+    "L1101"
+  ]
+}

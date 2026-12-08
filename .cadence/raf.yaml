@@ -6631,9 +6631,10 @@ lots:
     created: 2026-12-08
   - id: L1103
     title: "Intégrer sur main les branches revues du 08-12, dans l'ordre dark-blue/L882 (conforme), dark-blue/L885 (contient L882), dark-blue/L820, dark-blue/L874 : cherry-pick, conflits v2/budget.json + v2/test/budget.test.ts + v2/test/anti-rechute.test.ts (totaux recalculés), puis les corrections de revue notées en L882, L885, L820, L874"
-    status: todo
+    status: doing
     estimate: 0.5
     created: 2026-12-08
+    started: 2026-12-08
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

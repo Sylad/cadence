@@ -8,7 +8,7 @@
     {
       "name": "cadence",
       "description": "Session start and close rituals driven by a versioned plan (raf), and deliveries proven by their effect. Needs the cadence CLI (npm i -g @sylad/cadence).",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "source": "./plugins/cadence",
       "author": {
         "name": "Sylvain Ladoire"

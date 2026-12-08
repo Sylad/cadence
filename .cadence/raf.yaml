@@ -6595,6 +6595,13 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-07
+  - id: L1101
+    title: "Banc complet du 07-12 (b81debdadf54) arrêté au pré-vol : séquence aether-b68 étape 2, bras cadence-run (c1), fuite certaine = le dossier du banc lui-même (runs/2026-12-07-1938-b81debdadf54-prevol/aether-b68, sur mini-blue). Le patch c1 ne cite pas ce chemin : trouver l'appel d'outil qui l'a cité (transcripts du bras, chercherFuites, src/bench/fuites.ts) et trancher vraie fuite (corriger le bras ou le hook) ou faux positif (corriger la règle, test qui rejoue la ligne). Mesure : rebanc complet sans rouge au pré-vol."
+    status: todo
+    estimate: 0.5
+    created: 2026-12-08
+    notes:
+      - { date: 2026-12-08, text: "Accès aux pièces (08-12) : ssh -n sylva@192.168.1.26 'wsl -d Ubuntu-24.04 -- bash <script>' ; dossier /home/sylva/banc-mini-blue/racine/runs/2026-12-07-1938-b81debdadf54-prevol/aether-b68 (etape-2.c1.json : fuites, c1.patch, c1.commits.txt) ; rapport local ~/bench-cadence/rapports/2026-12-07-1916-b81debdadf54-prevol.md." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

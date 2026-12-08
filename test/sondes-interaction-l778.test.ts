@@ -413,10 +413,36 @@ describe.skipIf(!lance)('L778 revue r3 — les deux essais du relecteur rejoués
     }
   });
 
+  /**
+   * Une passe de l'essai prudent, rejouée (POPUP_ESSAIS fois au plus) quand Chromium a rendu le popup avant d'y jouer le script d'initialisation :
+   * vu sous charge dans la porte (08-12, 1 passe sur 24 à 8 navigateurs en parallèle). La garde fait alors ce que veut la revue r4 (fermé par
+   * défaut, testé dans sondes-fenetres-l778) et cette passe-là le prouve : rien reçu, le popup rendu null, la fenêtre fermée dite dans le rapport.
+   * Ce que le test tient ensuite (popup neuf gardé, fonctions absentes) se lit sur la première passe où le popup a reçu le script à temps.
+   */
+  const POPUP_ESSAIS = 3;
+  async function passePrudente(): Promise<{ srv: Awaited<ReturnType<typeof serveurSondes>>; r: Rapport }> {
+    for (let essai = 1; ; essai++) {
+      const srv = await serveurSondes(dossier, essaiPrudent());
+      try {
+        const r = await sonder(lance!.navigateur, `${srv.url}/p.html`, ESSAI, []);
+        const vus = rapports(srv.recu.http);
+        if (essai === POPUP_ESSAIS || !vus.includes('popup.SharedWorker=bloque')) return { srv, r };
+        expect(srv.recu.websocket).toEqual([]);
+        expect(ecrits(srv.recu.http)).toEqual([]);
+        for (const k of ['SharedWorker', 'WebSocketStream', 'WebTransport']) expect(vus).toContain(`popup.${k}=bloque`);
+        expect((r.fenetres ?? []).join('\n')).toMatch(/a ouvert une fenêtre \(about:blank\) où le script d'initialisation n'avait pas tourné/);
+        expect(codeSortie(r)).toBe(2);
+      } catch (e) {
+        await srv.fermer();
+        throw e;
+      }
+      await srv.fermer();
+    }
+  }
+
   it('la même app, prudente (elle teste chaque fonction) : boutons vivants, chaque fonction retirée est absente dans la page, un iframe et un popup neufs', async () => {
-    const srv = await serveurSondes(dossier, essaiPrudent());
+    const { srv, r } = await passePrudente();
     try {
-      const r = await sonder(lance!.navigateur, `${srv.url}/p.html`, ESSAI, []);
       expect(srv.recu.websocket).toEqual([]);
       expect(ecrits(srv.recu.http)).toEqual([]);
       expect(srv.recu.http.filter((l) => /\/(shared|sw)\.js/.test(l))).toEqual([]);
@@ -432,7 +458,7 @@ describe.skipIf(!lance)('L778 revue r3 — les deux essais du relecteur rejoués
     } finally {
       await srv.fermer();
     }
-  });
+  }, 120_000); // jusqu'à POPUP_ESSAIS passes sous charge
 
   it('essai large (exp3/run.mjs) : page, 4 sortes d\'iframe, popup, Workers de toute sorte, SharedWorker, service worker, ping, formulaire, CSP : rien n\'est reçu', async () => {
     const srv = await serveurSondes(dossier, essaiLarge(), ENTETES_LARGE);

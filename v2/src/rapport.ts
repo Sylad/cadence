@@ -115,8 +115,17 @@ export function garderRapport(e: EtatRapport, messages: Message[], out: (l: stri
   }
 }
 
-/** Ce que l'état garde du rapport (run/run.ts, Etat). */
-export interface EtatRapport { rapport?: string; rapport_tour?: number; rapport_sans_marqueur?: true; messages?: Message[] }
+/** Ce que l'état garde du rapport (run/run.ts, Etat) ; `reponses` : l'autre sens de l'échange, chaque réponse du lead (--reponse) et l'état du run
+ * qu'elle reprend (`attente` : une vraie question de la session), comptée par le bilan du banc (L919, cause C5 de la V1 : le lead qui rattrape la machine). */
+export interface EtatRapport {
+  rapport?: string; rapport_tour?: number; rapport_sans_marqueur?: true; messages?: Message[];
+  reponses?: { date: string; etat: string }[];
+}
+/** Note la réponse du lead à un run rendu, avant qu'il ne reparte ; rend l'état. */
+export function noterReponse<E extends EtatRapport & { etat: string }>(e: E): E {
+  e.reponses = [...(e.reponses ?? []), { date: new Date().toISOString(), etat: e.etat }];
+  return e;
+}
 const SANS_MARQUEUR = 'rapport sans marqueur : à vérifier dans le journal';
 const origineJournal = (m: Message) => (!m.marque ? ' (sans marqueur : le dernier message de la session, à vérifier)'
   : m.tour > 1 ? ` (marqué, tour ${m.tour})` : '');

@@ -16,7 +16,7 @@ import { champsDepart, correctionAuPlafond, plafondDuDepot, renduAuLancement, ro
 import { heureLocale, nomLimite, reconnaitreQuota, type Quota } from './quota.js';
 import { causeSession, ligneCause } from '../trace.js'; import { echecOuReprise, lignesReprisesApi, type EtatApi } from '../../../scripts/reprise-api.mjs'; // erreur d'API passagère, la même session reprise
 import { arreterGroupe, dansGroupe, dormir, type AvecGroupe } from '../processus.js';
-import { CONSIGNE_FINI, garderRapport, origineRapport, type EtatRapport } from '../rapport.js';
+import { CONSIGNE_FINI, garderRapport, noterReponse, origineRapport, type EtatRapport } from '../rapport.js';
 import { cheminWorktree, HOOKS, OUTILS_DU_LEAD, reglagesRun } from '../socle.js';
 import { briefRegistre, entreeCommitee, lignesEtatsRemis, preparerRegistre, registreAIntegrer, registreOuvert } from '../registre.js';
 import { fichiersNonCommites, nommerFichiers } from '../../../scripts/arbre-non-commite.mjs'; // même lecture que src/repo/repo-held.ts
@@ -519,8 +519,9 @@ export function repondreRun(id: string, repo: string, reponse: string, o: Opts):
     // Un run clos n'a plus sa branche ; la session partirait pour rien et réécrirait son état
     if (e.clos) throw new Error(`cadence run : ${id} est clos (--clore) le ${e.clos.date.slice(0, 10)} : sa branche est retirée, son travail archivé (cadence run --archives), rien à reprendre ; une suite : cadence run "<demande>"`);
     refusReponse(e, { out: o.out, texte: reponse, sauver }); // refusé au lancement, rien à reprendre ; rendu environnement-perime et toujours périmé, aucune session
-    // La réponse du lead à une porte rouge est une correction ; de même au plafond de coût, sans escalade
-    const rouge = rougeARepondre(e);
+    // La réponse du lead, notée avec l'état qu'elle reprend (L919, bilan du banc) ; à une porte rouge, c'est une correction ;
+    // de même au plafond de coût, sans escalade
+    const rouge = rougeARepondre(noterReponse(e));
     if (rouge !== undefined) ouvrirCorrection(e, rouge, o.out, true);
     reponseMaquette(e); // L875 : la réponse à une maquette soumise franchit l'étape
     e.etat = 'en-cours'; delete e.quota; sauver(e); lignesRepli(`cadence run ${id}`, plafondDuRun(e.worktree), { sonde: o.sondeMemoire, quoi: ['session', 'porte'] }).forEach((l) => o.out(l)); // un run interrompu reprend la même session (son id est dans l'état dès le lancement), même worktree ; la session reprise sans plafond le dit, comme au lancement

@@ -3,7 +3,8 @@
 // sur 4 semaines : des rouges dus à la charge (247 s contre 188) ne sont pas des régressions.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { c4DuDepot, lignesCausesV1, lireRuns } from '../../../scripts/causes-v1.mjs'; // L919 (D-41) : une ligne par cause C1–C5 de l'échec de la V1
 import type { Io } from '../io.js';
 import { chargeHaute, type Charge } from './charge.js';
 import { empreinteArbres } from './cli.js'; // appelé à l'exécution seulement : le cycle cli.ts ↔ bilan.ts est sans effet au chargement
@@ -202,12 +203,14 @@ export function lireRacine(racine: string): { passages: Passage[]; bruits: Passa
   return { passages, bruits, lire: (p) => json(nomRapport(p)), criteres, tranches };
 }
 
-/** `cadence2 bench bilan [--semaines N]` (aussi `bench --bilan`) : le bilan des N dernières semaines (4 par défaut). 0, ou 2 sur un usage faux. */
+/** `cadence2 bench bilan [--semaines N]` (aussi `bench --bilan`) : le bilan des N dernières semaines (4 par défaut), puis une ligne par cause C1–C5 de la V1. 0, ou 2 sur un usage faux. */
 export function commandeBilan(racine: string, reste: string[], io: Io, repo: string): number {
   const i = reste.indexOf('--semaines'), semaines = i < 0 ? 4 : Number(reste[i + 1]);
   if (!Number.isInteger(semaines) || semaines < 1) { io.err('usage : cadence2 bench bilan [--semaines N] (entier ≥ 1, 4 par défaut)'); return 2; }
   const r = lireRacine(racine), maintenant = io.now();
   const depuis = new Date(maintenant.getTime() - semaines * 7 * 86_400_000);
   for (const l of lignesBilan(bilan(r.passages, r.bruits, { maintenant, semaines, depot: depotGit(repo), lire: r.lire, criteres: r.criteres(depuis), tranches: r.tranches }))) io.out(l);
+  // Les états de cadence run rangés à côté du dépôt (../.cadence-run, comme run.ts), et l'historique git de v2/
+  for (const l of lignesCausesV1({ runs: lireRuns(join(dirname(repo), '.cadence-run')), depuis, jusqua: maintenant, c4: c4DuDepot(repo, depuis) })) io.out(l);
   return 0;
 }

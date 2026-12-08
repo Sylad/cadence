@@ -78,6 +78,8 @@
     "scripts/verrou-banc.d.mts",
     "scripts/commandes-du-brief.mjs",
     "scripts/commandes-du-brief.d.mts",
+    "scripts/causes-v1.mjs",
+    "scripts/causes-v1.d.mts",
     "scripts/nouveautes-du-run.mjs",
     "scripts/nouveautes-du-run.d.mts",
     "scripts/maquette-du-run.mjs",

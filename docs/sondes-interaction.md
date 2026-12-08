@@ -57,7 +57,8 @@ the pass, and Playwright's WebSocket routing):
 - WebSocket messages of the page and of its iframes: the connection opens and the page receives, the messages it sends are not
   forwarded (Playwright's WebSocket routing);
 - a dedicated `Worker` is attached paused at its start (nested ones too): the `send` of its WebSockets forwards nothing, even for a script
-  that keeps the native function in a variable, and `WebSocketStream` and `WebTransport` throw there;
+  that keeps the native function in a variable, and `WebSocketStream` and `WebTransport` throw there (the guard is replayed at every pause
+  until the worker's own script starts, since `WebTransport` only appears when that script is loaded: L949);
 - `RTCPeerConnection` throws in the page. `EventSource` only reads (a `GET`), so it passes.
 
 *Removed from the page* (third review, r3). Closing each writing API one by one did not converge: a `SharedWorker` started before the

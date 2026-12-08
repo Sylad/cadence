@@ -5,6 +5,9 @@ export interface Garde {
   fermerPasse(): { echecs: string[]; workers: Array<{ type: string; url: string }> };
   fermer(): void;
 }
+/** Ce qu'on envoie au navigateur : la méthode CDP, ses paramètres, la session (cible attachée). */
+export type EnvoiCdp = (method: string, params?: Record<string, unknown>, sessionId?: string) => Promise<Record<string, unknown>>;
+export function gardeSur(cdp: { envoyer: EnvoiCdp }): Garde & { evenement(m: { method: string; params: Record<string, unknown>; sessionId?: string }): void };
 export const ARG_DEBOGAGE: string;
 export const PRELUDE_WORKER: string;
 export function gardeDe(navigateur: unknown): Garde | undefined;

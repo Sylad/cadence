@@ -118,10 +118,8 @@ class Garde {
   evenement(m) {
     if (m.method === 'Target.attachedToTarget') this.attacher(m.params);
     else if (m.method === 'Fetch.requestPaused') this.requete(m.params);
-    else if (m.method === 'Debugger.paused' && m.sessionId) {
-      if (m.params.reason === 'instrumentation') this.avantPremierScript(m.sessionId);
-      else this.envoyer('Debugger.resume', {}, m.sessionId).catch(rien); // un `debugger;` du code de l'app pendant ce court instant
-    } else if (m.method === 'Runtime.bindingCalled' && m.params.name === LIAISON) {
+    else if (m.method === 'Debugger.paused' && m.sessionId) this.enPause(m.sessionId, m.params);
+    else if (m.method === 'Runtime.bindingCalled' && m.params.name === LIAISON) {
       try { this.noter(JSON.parse(m.params.payload)); } catch { /* charge illisible : rien */ }
     }
   }
@@ -146,7 +144,7 @@ class Garde {
     // le prélude est rejoué juste avant sa première ligne, à l'arrêt « beforeScriptExecution » (pause, rejeu, reprise).
     await this.envoyer('Debugger.enable', {}, sessionId);
     const { breakpointId } = await this.envoyer('Debugger.setInstrumentationBreakpoint', { instrumentation: 'beforeScriptExecution' }, sessionId);
-    this.avantScript.set(sessionId, { breakpointId, quoi: `${t.type} ${t.url}` });
+    this.avantScript.set(sessionId, { breakpointId, url: t.url, quoi: `${t.type} ${t.url}` });
     if (!this.passe) return;
     // Revue r3 : dans un SharedWorker le prélude arrive après la première ligne du script. Il est joué quand même, mais la passe n'est plus vérifiée.
     if (TYPES_NON_FERMES[t.type]) this.echecs.push(`${t.type} ${t.url} : démarré alors que ${TYPES_NON_FERMES[t.type]} ; la garde ne sait pas le couper avant sa première ligne`);
@@ -158,19 +156,30 @@ class Garde {
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
   }
 
-  /** Arrêt avant le premier script d'un worker : prélude rejoué, arrêt retiré, débogueur coupé, le worker repart. */
-  async avantPremierScript(sessionId) {
+  /**
+   * Une pause d'un worker gardé (L949). Tant que SON script n'a pas commencé, chaque pause rejoue le prélude, quelle que soit sa raison :
+   * « instrumentation », ou « ambiguous » quand une autre raison tombe au même instant. L'arrêt n'est retiré qu'à la pause d'avant le script du
+   * worker (son URL) : WebTransport n'est posé qu'à ce moment-là. Avant L949, la première pause venue retirait l'arrêt et une pause d'une autre
+   * raison repartait sans rejeu : le worker démarrait alors avec WebSocketStream coupé et WebTransport en place (sonde L778, porte de L865, 29-11).
+   */
+  enPause(sessionId, { reason, data }) {
     const a = this.avantScript.get(sessionId);
-    if (!a) return this.envoyer('Debugger.resume', {}, sessionId).catch(rien); // déjà traité
-    this.avantScript.delete(sessionId);
+    if (!a) return this.envoyer('Debugger.resume', {}, sessionId).catch(rien); // garde posée et retirée : un `debugger;` du code de l'app
+    const script = reason === 'instrumentation' ? data : data?.reasons?.find((r) => r.reason === 'instrumentation')?.auxData;
+    return this.rejouer(sessionId, a, script?.url === a.url);
+  }
+
+  /** Prélude rejoué, worker reparti ; à la pause d'avant son propre script (`sien`), l'arrêt est retiré et le débogueur coupé. */
+  async rejouer(sessionId, a, sien) {
+    if (sien) this.avantScript.delete(sessionId);
     try {
       await this.prelude(sessionId);
     } catch (e) {
       this.echec(a.quoi, e);
     } finally {
-      await this.envoyer('Debugger.removeBreakpoint', { breakpointId: a.breakpointId }, sessionId).catch(rien);
+      if (sien) await this.envoyer('Debugger.removeBreakpoint', { breakpointId: a.breakpointId }, sessionId).catch(rien);
       await this.envoyer('Debugger.resume', {}, sessionId).catch(rien);
-      await this.envoyer('Debugger.disable', {}, sessionId).catch(rien);
+      if (sien) await this.envoyer('Debugger.disable', {}, sessionId).catch(rien);
     }
   }
 
@@ -196,6 +205,13 @@ class Garde {
     this.passe = null;
     return bilan;
   }
+}
+
+/** Une garde parlant à `cdp` ({ envoyer }), sans navigateur : son protocole de pauses est testé ainsi (test/sondes-garde-pauses-l949.test.ts). */
+export function gardeSur(cdp) {
+  const garde = new Garde();
+  garde.cdp = cdp;
+  return garde;
 }
 
 /**

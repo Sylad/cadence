@@ -5403,9 +5403,11 @@ lots:
     review: { date: 2026-12-08, verdict: "non conforme : revue auto c2e71abd (.cadence/revues/cadence-L937.md), reporté sur main cf3ca462", commit: cf3ca4623e52de4e7671f671e8c80e8f5637ab40 }
   - id: L938
     title: "Contexte des runs et des sessions lead plus petit (D-45, piste 3). Bilan d'usage 7 j du 27-11 : contexte moyen 175k jetons par appel de run (max 266k), 14 % des appels au-delà de 200k ; sessions lead à 198k en moyenne. Le coût vient de la relecture (41 %) et de la réécriture du cache (38 %), la sortie ne pèse que 21 %. Mesurer où le contexte d'un run grossit (sorties de porte, lectures de fichiers entiers, reprises après correction), puis le borner : sorties de commandes tronquées ou résumées, compactage plus tôt, passe de correction dans une session neuve avec un résumé. Côté lead : relais par fichier plutôt que sorties brutes, sessions plus courtes. S'appuie sur les jetons par lot de L820. Mesure : contexte moyen d'un appel de run sous 120k et coût par lot réussi en baisse au banc, à réussite égale"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-11-27
+    started: 2026-12-08
+    review: { date: 2026-12-08, verdict: "conforme (revue auto du moteur, ~/projects/developpeur/.cadence/revues/cadence-L938.md) ; reporté à la main : budget fusionné, cfdc5919 sauté (même correctif déjà sur main par L937 cf3ca462) ; tests ciblés verts", commit: 7d27dd57955022c1c94ea84ba9937bb38fede626 }
   - id: L939
     title: "Fichiers dérivés oubliés au commit du lead (2e occurrence le 27-11) : codex L113 — entrée docs/nouveautes commitée sans régénérer frontend/public/nouveautes-data/nouveautes.json (porte rouge au livreur, 10 min) ; ol-companion L273 — « git commit -- .cadence/raf.yaml » sans frontend/public/plan-data/plan.json régénéré par plan.onWrite (porte rouge au livreur). Mécanisme : (1) la ligne « à commiter » de raf cite aussi les fichiers de plan.onWrite.files ; (2) cadence news new / raf ux régénèrent le JSON des Nouveautés ou impriment la commande ; (3) un pre-commit refuse un commit qui touche docs/nouveautes/*.md ou le plan sans le fichier dérivé à jour. Mesure : aucune porte de livreur rouge sur un fichier dérivé pendant 2 semaines."
     status: todo

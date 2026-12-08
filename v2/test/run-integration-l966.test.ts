@@ -96,6 +96,25 @@ describe('pourquoiPasOrphelin et gitsVivants (L966)', () => {
     expect(gitsVivants(ailleurs + '-x', join(ailleurs, 'rien'), dossierTemp('l966-proc-'))).toEqual([]);
   });
 
+  it('L958 : un git au dossier courant illisible dans un conteneur (espace de pid sous le nôtre) ne compte que si sa commande nomme le dépôt', () => {
+    // Vu sur la machine de la porte : Rancher lance toutes les 10 s un git root (NSpid à deux niveaux, cwd en EACCES) ; il rougissait le test d'intégration ci-dessus
+    const repo = depot(), proc = dossierTemp('l958-proc-'), soi = join(dossierTemp('l958-soi-'), 'status');
+    const proces = (pid: number, nspid: string | null, cmd: string[]) => {
+      const d = join(proc, String(pid)); mkdirSync(d);
+      writeFileSync(join(d, 'comm'), 'git\n'); writeFileSync(join(d, 'cmdline'), `${cmd.join('\0')}\0`); writeFileSync(join(d, 'cwd'), ''); // cwd illisible
+      if (nspid !== null) writeFileSync(join(d, 'status'), `Name:\tgit\nUid:\t0\t0\t0\t0\nNSpid:\t${nspid}\n`);
+    };
+    proces(21, '80990 6419', ['git', '-C', '/var/lib/rancher-data/local-catalogs/x', 'fetch']); // conteneur, ailleurs : ne tient rien
+    proces(22, '80991 6420', ['git', '-C', repo, 'status']); // conteneur, mais nomme le dépôt
+    proces(23, '80992', ['git', 'status']); // même espace de pid que nous : dans le doute, vivant
+    proces(24, null, ['git', 'status']); // status illisible : vivant
+    writeFileSync(soi, 'Name:\tnode\nNSpid:\t4242\n');
+    expect(gitsVivants(repo, join(repo, '.git'), proc, soi).sort()).toEqual([22, 23, 24]);
+    writeFileSync(soi, 'Name:\tnode\nNSpid:\t4242\t17\n'); // nous-mêmes dans un conteneur : le git d'un même niveau n'est pas « sous » nous
+    expect(gitsVivants(repo, join(repo, '.git'), proc, soi).sort()).toEqual([21, 22, 23, 24]);
+    expect(gitsVivants(repo, join(repo, '.git'), proc, join(proc, 'absent')).sort()).toEqual([21, 22, 23, 24]); // notre niveau illisible : tout compte
+  });
+
   it('revue M1 : sans /proc (macOS), tout git compte vivant ; un index.lock vieux et vide est gardé « peut-être vivant »', () => {
     const repo = depot(), absent = join(dossierTemp('l966-sans-proc-'), 'proc'), f = poser(repo, VIEUX);
     expect(gitsVivants(repo, join(repo, '.git'), absent)).toEqual([-1]);

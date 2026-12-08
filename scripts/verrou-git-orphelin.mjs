@@ -10,25 +10,36 @@ export const AGE_VERROU_ORPHELIN_MS = 120_000;
 
 const lireOu = (lire, sinon) => { try { return lire(); } catch { return sinon; } };
 const PARTI = Symbol('parti');
-/** La cible du lien `f` ; PARTI s'il n'existe plus (ENOENT), null s'il est illisible. */
-const lienOu = (f) => { try { return readlinkSync(f); } catch (e) { return e?.code === 'ENOENT' ? PARTI : null; } };
+/** La cible du lien `f` ; PARTI s'il n'existe plus (ENOENT, ou ESRCH : le processus est mort entre deux lectures), null s'il est illisible. */
+const lienOu = (f) => { try { return readlinkSync(f); } catch (e) { return e?.code === 'ENOENT' || e?.code === 'ESRCH' ? PARTI : null; } };
+/** Le nombre d'espaces de pid du processus (ligne NSpid de status) ; 0 s'il ne se lit pas. */
+const niveauxPid = (status) => {
+  const ligne = lireOu(() => readFileSync(status, 'utf8'), '').split('\n').find((l) => l.startsWith('NSpid:'));
+  return ligne ? ligne.slice('NSpid:'.length).trim().split(/\s+/).length : 0;
+};
 
 /**
  * Les pids des processus git vivants (git, git-*) qui tiennent le dépôt : leur dossier courant est dans l'arbre `repo` ou dans `gitDir` (le dossier du
  * verrou), ou leur commande les nomme (`git -C <repo>`). Dans le doute, un git compte : dossier courant illisible (processus d'un autre utilisateur), et
- * sans /proc (macOS) la liste est [-1] : un verrou n'est jamais retiré sous un git qui pourrait l'écrire. `proc` : pour les tests.
+ * sans /proc (macOS) la liste est [-1] : un verrou n'est jamais retiré sous un git qui pourrait l'écrire. `proc` : pour les tests ; `soi` : le status de ce
+ * processus. L958 : un git au dossier courant illisible mais dans un espace de pid imbriqué sous le nôtre (un conteneur : sur la machine de la porte,
+ * Rancher lance un git root toutes les 10 s) ne compte que si sa commande nomme le dépôt ; il rougissait le test d'intégration de L966.
  */
-export function gitsVivants(repo, gitDir, proc = '/proc') {
+export function gitsVivants(repo, gitDir, proc = '/proc', soi = '/proc/self/status') {
   const lieux = [repo, gitDir].map((d) => lireOu(() => realpathSync(d), d));
   const pids = lireOu(() => readdirSync(proc).filter((d) => /^\d+$/.test(d)), null);
   if (pids === null) return [-1];
+  const nous = niveauxPid(soi);
   return pids.filter((pid) => {
     if (!/^git(-|$)/.test(lireOu(() => readFileSync(`${proc}/${pid}/comm`, 'utf8').trim(), ''))) return false;
-    // ENOENT : le processus est parti (ou zombie) entre deux lectures, il ne tient rien ; autre erreur (EACCES, autre utilisateur) : illisible, vivant
+    // ENOENT, ESRCH : le processus est parti (ou zombie) entre deux lectures, il ne tient rien ; autre erreur (EACCES, autre utilisateur) : illisible
     const cwd = lienOu(`${proc}/${pid}/cwd`);
     if (cwd === PARTI) return false;
     const commande = lireOu(() => readFileSync(`${proc}/${pid}/cmdline`, 'utf8').split('\0').join(' '), '');
-    return cwd === null || lieux.some((l) => `${cwd}${sep}`.startsWith(`${l}${sep}`) || commande.includes(l));
+    if (lieux.some((l) => commande.includes(l))) return true;
+    if (cwd !== null) return lieux.some((l) => `${cwd}${sep}`.startsWith(`${l}${sep}`));
+    const niveaux = niveauxPid(`${proc}/${pid}/status`);
+    return !(nous > 0 && niveaux > nous); // illisible : vivant, sauf dans un conteneur sous le nôtre
   }).map(Number);
 }
 

@@ -1,5 +1,5 @@
 export const AGE_VERROU_ORPHELIN_MS: number;
-export function gitsVivants(repo: string, gitDir: string, proc?: string): number[];
+export function gitsVivants(repo: string, gitDir: string, proc?: string, soi?: string): number[];
 export function verrouNomme(stderr: string): string | null;
 export function pourquoiPasOrphelin(lock: string, repo: string, maintenant?: number, proc?: string): string | null;
 /** Ce que reessayerSurVerrou lit d'une commande git jouée (un SpawnSyncReturns<string>). */

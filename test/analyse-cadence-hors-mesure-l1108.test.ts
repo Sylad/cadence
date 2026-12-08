@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { horsMesure, lireDirectives, main } from '../scripts/analyse.mjs';
+import { lireDirectives, main } from '../scripts/analyse.mjs';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 
 afterAll(cleanupTempDirs);
@@ -78,6 +78,12 @@ describe('L1108 — .cadence/ hors de la mesure (issue #80)', () => {
     expect(porte.sortie).not.toContain('D-1.json');
     expect(porte.code).toBe(0);
     expect(lireDirectives(r, '.', 'prettier-list')).toEqual({ 'src/a.ts|directive:prettier-ignore': 1, 'src/b.ts|directive:prettier-ignore': 2 });
+    // .cadence/ à la racine seulement : un dossier voisin au nom proche compte
+    mkdirSync(join(r, '.cadencex'));
+    writeFileSync(join(r, '.cadencex/c.ts'), '// prettier-ignore\n');
+    git(r, 'add', '-A');
+    expect(lireDirectives(r, '.', 'prettier-list')['.cadencex/c.ts|directive:prettier-ignore']).toBe(1);
+    git(r, 'rm', '-rqf', '.cadencex');
     writeFileSync(join(r, 'src/D-1.json'), '{ "texte": "MAL // prettier-ignore" }\n');
     git(r, 'add', '-A'); git(r, 'commit', '-qm', 'feat: neuf');
     const rouge = await cadence(r, '--contre', 'main');
@@ -86,8 +92,4 @@ describe('L1108 — .cadence/ hors de la mesure (issue #80)', () => {
     expect(rouge.sortie).toContain('src/D-1.json|directive:prettier-ignore : 0 → 1');
   });
 
-  it('horsMesure : .cadence/ à la racine du dépôt seulement', () => {
-    expect(['.cadence/analyse/x.json|format', '.cadence/demandes/D-1.json|directive:noqa'].every(horsMesure)).toBe(true);
-    expect(['src/.cadence.ts|format', '.cadencex/a|format', 'src/a.ts|directive:prettier-ignore', '(global)|x'].some(horsMesure)).toBe(false);
-  });
 });

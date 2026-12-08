@@ -212,21 +212,13 @@ const DIRECTIVES = {
   ...DIRECTIVES_FORMAT,
 };
 
-/**
- * Vrai pour une clé de mesure (`fichier|…`) d'un fichier sous `.cadence/` (issue #80) : les lignes de base de l'analyse, le registre, le plan sont l'outillage
- * de cadence, pas le code du projet. Une base gelée cite les clés qu'elle compte (`src/a.ts|directive:prettier-ignore`) : lue comme un fichier du projet,
- * elle ferait naître les directives qu'elle mesure (0 → n contre la cible, porte rouge sans faute). Ni directive ni violation n'y compte.
- */
-export const horsMesure = (cle) => cle === '.cadence' || cle.startsWith('.cadence/') || cle.startsWith('.cadence|');
-const sansOutillage = (m) => Object.fromEntries(Object.entries(m).filter(([k]) => !horsMesure(k)));
-
 /** Les directives du format dans les fichiers suivis par git sous `dir`, hors `.cadence/` : `fichier|directive:<nom>` → occurrences. */
 export function lireDirectives(racine, dir, format) {
   const [extension, motifs] = DIRECTIVES[format];
-  const r = spawnSync('git', ['ls-files', '-z', '--', dir], { cwd: racine, encoding: 'utf8', maxBuffer: 256 << 20 });
+  const r = spawnSync('git', ['ls-files', '-z', '--', dir, ':(top,exclude).cadence'], { cwd: racine, encoding: 'utf8', maxBuffer: 256 << 20 });
   if (r.status !== 0) throw new Error(`git ls-files a échoué dans ${racine} : ${r.stderr?.trim() || r.error?.message}`);
   const m = {};
-  for (const f of r.stdout.split('\0').filter((x) => extension.test(x) && !horsMesure(x) && existsSync(join(racine, x)))) {
+  for (const f of r.stdout.split('\0').filter((x) => extension.test(x) && existsSync(join(racine, x)))) {
     const t = readFileSync(join(racine, f), 'utf8');
     for (const [nom, re] of Object.entries(motifs)) { const n = t.match(re)?.length ?? 0; if (n) ajouter(m, `${f}|directive:${nom}`, n); }
   }
@@ -235,7 +227,12 @@ export function lireDirectives(racine, dir, format) {
 
 // ── mesure : joue l'outil, lit son rapport ─────────────────────────────────────────────────────────────────────────────────────
 
-const trier = (m) => Object.fromEntries(Object.entries(m).sort(([a], [b]) => (a < b ? -1 : 1)));
+/**
+ * La mesure triée, sans les clés d'un fichier sous `.cadence/` (L1108, issue #80) : lignes de base, registre et plan sont l'outillage de cadence, pas le code
+ * du projet. Une base gelée cite les clés qu'elle compte (`src/a.ts|directive:prettier-ignore`) : lue comme un fichier du projet, elle ferait naître les
+ * directives qu'elle mesure (0 → n contre la cible, porte rouge sans faute). Ni directive ni violation n'y compte ; lireDirectives ne lit pas ce dossier.
+ */
+const trier = (m) => Object.fromEntries(Object.entries(m).filter(([k]) => !/^\.cadence[/|]/.test(k)).sort(([a], [b]) => (a < b ? -1 : 1)));
 
 /** Joue l'outil dans son dossier et rend sa mesure (violations et directives). Lève si l'outil ne rend aucun rapport lisible : jamais « zéro violation ».
  * `dire` : où écrire qu'un outil tué par un signal a été rejoué (L932). */
@@ -251,7 +248,7 @@ export function mesurerOutil(racine, outil, dire) {
   if (rapport && !existsSync(rapport)) throw new Error(`${outil.name} : « ${outil.command} » (code ${r.status}) n'a pas écrit son rapport ${join(outil.dir, outil.report)} : ${`${r.stderr}${r.stdout}`.trim().slice(-500)}`);
   const t = rapport ? readFileSync(rapport, 'utf8') : r.stdout;
   try {
-    return trier(sansOutillage({ ...LECTEURS[outil.format](t, racine, outil.dir, r.status, r.stderr), ...lireDirectives(racine, outil.dir, outil.format) }));
+    return trier({ ...LECTEURS[outil.format](t, racine, outil.dir, r.status, r.stderr), ...lireDirectives(racine, outil.dir, outil.format) });
   } catch (e) {
     throw new Error(`${outil.name} : ${e.message} — « ${outil.command} » (code ${r.status}) ; stderr : ${r.stderr.trim().slice(-300) || '(vide)'}`);
   }

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { changelogSectionOf } from './changelog-section.js';
@@ -76,11 +76,18 @@ describe('démarrage « lead multi-projets » en 10 minutes (L358)', () => {
     const d = tempDir();
     const bin = join(d, 'bin');
     mkdirSync(bin);
-    // raf lancé depuis les sources (vite-node), comme les autres tests : bin/raf.js importe dist/, absent d'un arbre sans build
-    const raf = join(d, 'raf-sources.ts');
-    writeFileSync(raf, `import { run } from '${join(root, 'src/cli.ts')}';\nprocess.exitCode = await run(process.argv.slice(2), { cwd: process.cwd(), env: process.env, out: (l) => console.log(l), err: (l) => console.error(l), now: () => new Date() });\n`);
-    const viteNode = join(root, 'node_modules/.bin/vite-node');
-    writeFileSync(join(bin, 'raf'), `#!/bin/sh\nexec ${viteNode} ${raf} -- "$@"\n`);
+    // raf lancé depuis les sources : bin/raf.js importe dist/, absent d'un arbre sans build. Le bloc appelle raf cinq fois (init, add, les hooks
+    // pre-commit et post-commit, check) : par vite-node, chacune retranspilait tout src/ (~1,5 s de CPU), et sous la charge de la porte le test
+    // passait ses 30 s. src/ est transpilé une fois (esbuild, ~0,1 s) dans une copie du paquet dont le reste est lié au dépôt (package.json,
+    // skills, scripts… restent où le code les cherche), puis chaque appel est un node simple.
+    const pkg = join(d, 'paquet');
+    mkdirSync(pkg);
+    const sources = readdirSync(join(root, 'src'), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts')).map((f) => join('src', f));
+    execFileSync(join(root, 'node_modules/.bin/esbuild'), [...sources, `--outdir=${join(pkg, 'src')}`, '--format=esm', '--platform=node', '--log-level=warning'], { cwd: root });
+    for (const f of readdirSync(root)) if (f !== 'src') symlinkSync(join(root, f), join(pkg, f));
+    const raf = join(d, 'raf-sources.mjs');
+    writeFileSync(raf, `import { run } from '${join(pkg, 'src/cli.js')}';\nprocess.exitCode = await run(process.argv.slice(2), { cwd: process.cwd(), env: process.env, out: (l) => console.log(l), err: (l) => console.error(l), now: () => new Date() });\n`);
+    writeFileSync(join(bin, 'raf'), `#!/bin/sh\nexec ${process.execPath} ${raf} "$@"\n`);
     chmodSync(join(bin, 'raf'), 0o755);
     const env = {
       ...process.env, PATH: `${bin}:${process.env.PATH}`, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t',

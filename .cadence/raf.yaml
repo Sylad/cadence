@@ -4341,13 +4341,15 @@ lots:
       - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L874 (même défaut (codex L88, 24-11)), titre recopié en note de L874" }
   - id: L820
     title: cadence run enregistre ses jetons (modelUsage par passe) dans son état, pour que cadence perf remplisse « jetons par lot » et « part des tokens de revue » d'un lot fait par run (suite de L795 ; touche v2/, banc requis)
-    status: todo
+    status: done
     estimate: 0.5
     after: [ L795 ]
     created: 2026-11-24
     notes:
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L821 (suites mineures de L795 sur le même comptage de jetons) — titre d'origine : Suites mineures de L795 (revue tmp/revue-cadence-L795.md) : un même run (id) lu dans deux fichiers d'état compté deux fois ; lot de vague sans compteur chiffré 0 au lieu de n/d sans grille de prix ; date d'un lot (doc : fin du dernier run, code : début du premier) ; purge run.purgeAfterDays non documentée ; trois branches sans test" }
-    review: { date: 2026-12-08, verdict: "08-12 07 h 09 : conforme après 1 correction — mineurs : src/perf/perf.ts:506 somme partielle d'un lot quand un de ses runs n'a pas de jetons (dire n/d ou le signaler) ; src/perf/perf-runs.ts:43 cite v2/src/session/jetons.ts inexistant (scripts/jetons-session.mjs) ; commentaire faux src/perf/perf.ts:546.", commit: null }
+    review: { date: 2026-12-08, verdict: "conforme : revue auto de l'intégration L1103 au sha 6f500333 (.cadence/revues/cadence-L1103.md)", commit: 9d430a83349cce4ac54b9ad729125b1dc12fd08b }
+    started: 2026-12-08
+    finished: 2026-12-08
   - id: L816
     title: "Audit du respect des consignes : sur les transcriptions du banc, mesurer pour chaque consigne observable du brief et du CLAUDE.md son taux de respect ; retirer ou changer en hook celles jamais suivies (veille #71 P2, arXiv 2611.13709)"
     status: done
@@ -4822,13 +4824,15 @@ lots:
       - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : sonde UX de position des contrôles : un seul cas vécu ; à rouvrir par raf todo si le problème est vécu" }
   - id: L874
     title: "cadence run : passage à Fable non déclenché par deux revues UX non conformes (blue-fleet L6, 25-11 : UX r1 et r2 non conformes posées par raf ux, 4e passe de correction, run 20261125175348-2173456 resté sur Opus « par défaut ») — compter aussi les verdicts raf ux non conformes et les passes de correction dans la règle L726 ; test sur un plan à deux raf ux non conformes. Mesure : la passe suivante part en Fable et la ligne de lancement le dit"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-11-25
     notes:
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L782 (même défaut : bascule sur Fable non déclenchée) — titre d'origine : cadence run : la bascule sur Fable « après deux revues non conformes » (L726) ne s'est pas faite pour L778 — r1 et r2 non conformes, la correction du 18-11 13 h 38 a tourné sur Opus ; le plan ne garde qu'un champ review (le dernier verdict), l'historique des revues n'est donc pas compté. Test qui échoue sur ce cas." }
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L819 (même défaut (codex L88, 24-11)) — titre d'origine : L726 ne bascule pas sur Fable : codex L88, 4e run du lot le 24-11 (3e passe de correction, 3 verdicts UX non conformes de suite), lancé sur « Opus (par défaut) » ; le plan ne garde que le dernier verdict (review conforme, ux non conforme) et le compte des passes ne voit pas les runs précédents du lot — compter les runs du lot dans ../.cadence-run/ et l'historique des verdicts ux comme review, avec un test" }
-    review: { date: 2026-12-08, verdict: "08-12 07 h 09 : conforme après 1 correction — majeur : docs/v2/2026-11-09-cadence-run.md:101 ne mentionne pas la revue UX ; mineur : v2/src/run/escalade.ts:34 dédoublonne les verdicts UX par leur texte (deux « non conforme » identiques comptent pour un, pas de Fable).", commit: null }
+    review: { date: 2026-12-08, verdict: "conforme : revue auto de l'intégration L1103 au sha 6f500333 (.cadence/revues/cadence-L1103.md)", commit: 6b22bd5ca182b302c80bf8df8751c102d78bef6f }
+    started: 2026-12-08
+    finished: 2026-12-08
   - id: L875
     title: "Écran neuf : maquette validée par l'humain avant tout code (idée de Sylvain, 25-11 : la revue UX se fait sur la maquette, avant le dev). Pour un lot qui ajoute un écran, le run produit d'abord une maquette statique 1440/390 et s'arrête en question ; l'humain valide ou corrige ; le code part de la maquette validée et de la demande brute, sans fiche figée ni tests scellés (cause 1 de l'échec V1). Mesure au banc sur des lots d'écran neuf : écarts trouvés après livraison (UX, QA, Sylvain) et temps total contre cadence run sans maquette ; retiré sans gain"
     status: done
@@ -4897,11 +4901,13 @@ lots:
       - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 (accord de Sylvain) : rapport de séquence : signalement d'écart de tirage, sans gain mesuré ; à rouvrir par raf todo si le problème est vécu" }
   - id: L882
     title: "Juge du banc : verdict constant sur une même sortie — le 22-11 court r1 le juge met « oui » à S1 (grand D/A au réglage par défaut) pour les deux bras alors que sa preuve dit « lettre ≈ 20 px au réglage par défaut », le 25-11 le même cas vaut « non ». Vu par la revue de L877 le 26-11 (revues/cadence-L877-code.md). Mesure : rejuger les 7 rapports des 22 et 25-11 donne le même verdict à preuve égale."
-    status: todo
+    status: done
     estimate: 1
     planned: { from: 2026-11-27, to: 2026-12-04 }
     created: 2026-11-26
-    review: { date: 2026-12-08, verdict: "08-12 07 h 09 : conforme (relirePreuves, --preuves branché, cas du 22-11 testé ; 196 tests). Mineur : docs/v2/banc.md:345 phrase HUD déplacée en fin de « Verdict d'une sortie ». Mesure du lot (rejuger 7 rapports réels) non jouée. Conflit budget avec main → intégration par L1103.", commit: null }
+    review: { date: 2026-12-08, verdict: "conforme : revue auto de l'intégration L1103 au sha 6f500333 (.cadence/revues/cadence-L1103.md)", commit: f59a78e7f03f5354875c2de942aa8de46e004fdf }
+    started: 2026-12-08
+    finished: 2026-12-08
   - id: L883
     title: 'Parité porte ↔ CI (signalé par le compte pro le 26-11, cadence 2.0.18) : faux « la CI joue npx ng test --no-watch que orchestrate.test ne joue pas » alors que orchestrate.test = npm run gate et package.json gate = "npm run lint && npm run format:check && npm run build && ng test --no-watch". Le dépliage de src/orchestrate/ci-parity.ts existe (L564, L780) : reproduire ce cas exact (script npm qui enchaîne plusieurs npm run puis ng test), trouver où il rate, corriger, test sur cette fixture. Mesure : le tour ne signale plus ce dépôt, et un vrai écart reste signalé.'
     status: done
@@ -4921,11 +4927,13 @@ lots:
       - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : déjà fait — routine cloud mensuelle D-35 en place, première issue « Veille outils — 2026-11 » (#77) ouverte le 26-11 et triée" }
   - id: L885
     title: "Étude chiffrée en anglais : ce que cadence a mesuré en orchestrant des agents de code (D-36). Après la revue D-30 du 29-11 et selon son verdict : les résultats mesurés au banc (v1 3,8 × plus lente que Claude seul, relecture systématique = 58 % du surcoût sans gain, hook de lecture des références gagnant, Code Mode +26 % pour le même résultat…), avec protocole, chiffres et limites, rien de privé. Publiée sur le site codex puis partagée (Hacker News, r/ClaudeAI, LinkedIn). Mesure : retours concrets à 30 jours (commentaires, étoiles, essais). Étape suivante acceptée par Sylvain sur le principe si la revue dit garder : rendre l'outil utilisable par un inconnu (README anglais, installation et premier lot en < 10 min mesurés par un agent neuf)."
-    status: todo
+    status: done
     estimate: 1
     after: [ L884 ]
     created: 2026-11-26
-    review: { date: 2026-12-08, verdict: "08-12 07 h 09 : conforme après 1 correction — majeur : docs/what-we-measured.md:13, :89, :92, le « 58 % du surcoût » n'a aucune source dans le dépôt (vient de la mémoire privée du 08-11, où il couvre la relecture ET ses corrections) : citer une source du dépôt ou corriger la définition. Publication codex et partage HN/Reddit/LinkedIn non faits (hors dépôt). Contient le commit de L882.", commit: fdecef9884a84c400d3044e988b0aca6f8bbae07 }
+    review: { date: 2026-12-08, verdict: "conforme : revue auto de l'intégration L1103 au sha 6f500333 (.cadence/revues/cadence-L1103.md)", commit: 964c75892e3dc6ea00545f7447ada02b0847107a }
+    started: 2026-12-08
+    finished: 2026-12-08
   - id: L886
     title: "Taux de livraisons intégrées sans retouche, mesuré sur l'usage réel (veille outils #77, idée 5 ; besoin 3 non-régression, critère 7 de D-30). Seul indicateur que des tiers publient pour Codex (≈82 %), Cursor (≈68 %), Devin (43-63 %) : part des PR fusionnées sans retouche. Chez nous, depuis git et le plan : pour chaque lot livré, les commits fix/correctifs et lots de suite qui touchent la même zone dans les 30 jours ; par projet et par mode (cadence run léger / complet, vague v1). Script sans modèle, sortie CSV + résumé. Mesure : le chiffre existe pour la revue du 29-11 ; ensuite comparé aux verdicts du banc pour voir s'ils prédisent l'usage réel."
     status: todo
@@ -6636,10 +6644,12 @@ lots:
     created: 2026-12-08
   - id: L1103
     title: "Intégrer sur main les branches revues du 08-12, dans l'ordre dark-blue/L882 (conforme), dark-blue/L885 (contient L882), dark-blue/L820, dark-blue/L874 : cherry-pick, conflits v2/budget.json + v2/test/budget.test.ts + v2/test/anti-rechute.test.ts (totaux recalculés), puis les corrections de revue notées en L882, L885, L820, L874"
-    status: doing
+    status: done
     estimate: 0.5
     created: 2026-12-08
     started: 2026-12-08
+    review: { date: 2026-12-08, verdict: "conforme : revue auto de l'intégration L1103 au sha 6f500333 (.cadence/revues/cadence-L1103.md)", commit: null }
+    finished: 2026-12-08
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

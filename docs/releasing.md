@@ -72,7 +72,7 @@ step 6.
 ## `cadence release`
 
 ```sh
-cadence release minor --dry-run   # says what it would write and prints the steps; writes nothing
+cadence release minor --dry-run   # replays the publication CI on the simulated version commit, says what it would write; writes nothing
 cadence release minor             # writes the version files and the missing forms of docs/whats-new.md, prints the steps
 ```
 
@@ -157,8 +157,11 @@ It refuses, with exit code 2 and nothing written:
   The npm cache (public packages) is shared, so `npm ci` does not download everything again, and `npm ci` reaches the public registry
   anonymously. Each replayed step is printed with its duration; the first red one refuses the release with the
   workflow file, the step, its command and the end of its output; the clone is removed, green or red. A repository with no workflow triggered
-  by a tag gets no replay, and the command says so. `--dry-run` clones too and lists the steps it would replay without playing them (the full
-  suite takes minutes). For cadence, the replay runs `npm ci` and `prepublishOnly` + `prepare`; the tag and CHANGELOG checks of `publish.yml`
+  by a tag gets no replay, and the command says so. `--dry-run` replays it too (L918), on the **simulated** version commit (fragments of
+  `changelog.d/` removed, version bumped, tag `v<version>`) in the same throwaway clone: nothing is committed, tagged or written in your
+  repository, and a red step refuses the dry-run (code 2) as it would refuse the release. Until L918 the dry-run only listed the steps, and
+  on 27-11 two refusals of the publication (L913, L917) were first seen at the real release after a green dry-run; a green dry-run now
+  answers for the CI, so a fix run can show it as proof (the full suite takes minutes). For cadence, the replay runs `npm ci` and `prepublishOnly` + `prepare`; the tag and CHANGELOG checks of `publish.yml`
   are shell scripts, not replayed (the command writes those files itself).
 - a **red smoke test of the installed package** (L696). Before writing anything, the command packs `HEAD` with `npm pack` in a detached
   `git worktree` (what is not committed does not get in; the repository's `node_modules` are linked so that `prepare` builds), installs the

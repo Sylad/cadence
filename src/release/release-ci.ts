@@ -352,11 +352,13 @@ function jouerEtape(fichier: string, e: EtapeCI & { commandes: string[][] }, clo
 }
 
 /** Rejoue les étapes reconnues de chaque workflow dans le clone, sans shell ; lève au premier rouge. */
-function rejouerCI(tmp: string, clone: string, workflows: WorkflowCI[], version: string, out: (l: string) => void): void {
+function rejouerCI(
+  tmp: string, clone: string, workflows: WorkflowCI[], { version, dryRun }: { version: string; dryRun: boolean }, out: (l: string) => void,
+): void {
   const env = environnementCI(tmp, clone, version);
   out(`Rejeu dans un environnement sans identifiants : HOME vide et temporaire, variables transmises : liste blanche (PATH, LANG, LC_*, TERM, TZ, TMPDIR, USER, LOGNAME, SHELL, NODE_DISABLE_COMPILE_CACHE), ${COMMANDES_COUPEES.join(', ')} coupés, ni .npmrc ni configuration git de l'utilisateur, origin du clone vers un chemin inexistant`);
   for (const wf of workflows) {
-    out(`CI de publication rejouée dans un clone neuf du commit de version (${wf.fichier}, tag v${version}) :`);
+    out(`CI de publication rejouée dans un clone neuf du commit de version${dryRun ? ' simulé' : ''} (${wf.fichier}, tag v${version}${dryRun ? ' ; --dry-run : ni commit ni tag dans le dépôt, clone retiré' : ''}) :`);
     for (const e of wf.etapes) {
       if (e.sautee !== undefined) out(`  – non rejouée : ${e.nom} (${e.sautee})`);
       else jouerEtape(wf.fichier, e, clone, env, out);
@@ -364,18 +366,11 @@ function rejouerCI(tmp: string, clone: string, workflows: WorkflowCI[], version:
   }
 }
 
-/** `--dry-run` : les étapes que la release rejouerait, sans les jouer (la suite complète peut durer plusieurs minutes). */
-function listerCI(workflows: WorkflowCI[], out: (l: string) => void): void {
-  for (const wf of workflows) {
-    out(`CI de publication (${wf.fichier}) : --dry-run ne la rejoue pas ; sans --dry-run, rejouée dans un clone neuf du commit de version :`);
-    for (const e of wf.etapes) out(e.sautee !== undefined ? `  – non rejouée : ${e.nom} (${e.sautee})` : `  ▸ ${e.nom}${e.dossier ? ` (dans ${e.dossier})` : ''}`);
-  }
-}
-
 /**
  * Ce que cadence release joue avant d'écrire : un clone neuf du commit de version, où les workflows sont lus (pas ceux de
- * l'arbre de travail, qu'un publish.yml modifié non commité ferait diverger de la CI), puis la CI rejouée, ou listée en --dry-run ; sans
- * workflow déclenché par un tag, le dit. Le clone est retiré, vert ou rouge.
+ * l'arbre de travail, qu'un publish.yml modifié non commité ferait diverger de la CI), puis la CI rejouée ; sans workflow déclenché par
+ * un tag, le dit. Le clone est retiré, vert ou rouge. --dry-run la rejoue aussi (L918) : le 27-11, deux refus de publication n'ont été
+ * vus qu'au vrai release après un dry-run vert qui ne faisait que lister les étapes ; un rouge refuse le dry-run comme la release.
  */
 export function ciAvantEcriture(root: string, dryRun: boolean, cv: CommitDeVersion, out: (l: string) => void): void {
   const tmp = mkdtempSync(join(tmpdir(), 'cadence-ci-'));
@@ -384,8 +379,7 @@ export function ciAvantEcriture(root: string, dryRun: boolean, cv: CommitDeVersi
     clonerCommitDeVersion(root, clone, cv);
     const workflows = workflowsCI(clone);
     if (workflows.length === 0) out('CI de publication : aucun workflow déclenché par un tag dans .github/workflows — rien à rejouer');
-    else if (dryRun) listerCI(workflows, out);
-    else rejouerCI(tmp, clone, workflows, cv.version, out);
+    else rejouerCI(tmp, clone, workflows, { version: cv.version, dryRun }, out);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

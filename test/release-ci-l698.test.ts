@@ -24,7 +24,7 @@ const sh = (c) => { try { return cp.execSync(c, { stdio: ['ignore', 'pipe', 'ign
 fs.writeFileSync(CIBLE, JSON.stringify({
   cwd: process.cwd(), version: require('./package.json').version, tag: sh('git describe --tags --exact-match'),
   nonSuivi: fs.existsSync('non-suivi.txt'), prepare: fs.existsSync('prepare.txt'), ref: process.env.GITHUB_REF_NAME, ci: process.env.CI,
-  whatsNew: fs.readFileSync('docs/whats-new.md', 'utf8'), cadenceVar: process.env.CADENCE_ESSAI ?? null, gitVar: process.env.GIT_AUTHOR_NAME ?? null,
+  whatsNew: fs.readFileSync('docs/whats-new.md', 'utf8'), changelog: fs.readFileSync('CHANGELOG.md', 'utf8'), fragments: fs.existsSync('changelog.d') ? fs.readdirSync('changelog.d') : [], cadenceVar: process.env.CADENCE_ESSAI ?? null, gitVar: process.env.GIT_AUTHOR_NAME ?? null,
   statut: sh('git status --porcelain'), head: sh('git rev-parse HEAD'),
   home: process.env.HOME, homeFichiers: fs.readdirSync(process.env.HOME), origine: sh('git remote get-url origin'), refsOrigine: sh('git branch -r'), pousse: sh('git push -q origin HEAD:refs/heads/essai'), gitGlobal: sh('git config --global --list'),
   jetons: ['NPM_TOKEN', 'NODE_AUTH_TOKEN', 'GH_TOKEN', 'GITHUB_TOKEN'].filter((v) => process.env[v] !== undefined),
@@ -176,18 +176,49 @@ describe('cadence release — la CI de publication rejouée dans un clone neuf d
     expect(version(dir)).toBe('1.0.0');
   }, 180_000);
 
-  it('--dry-run : les étapes qui seraient rejouées sont listées, aucune n’est jouée', () => {
+  // L918 : le 27-11, deux refus de publication (L913, L917) n'ont été vus qu'au vrai release après un dry-run vert, qui ne faisait que lister.
+  it('L918 — --dry-run rejoue la CI sur le commit de version simulé (fragments consommés, version montée, tag) dans un clone jetable ; le dépôt n’a ni commit, ni tag, ni écrit', () => {
     const lire = trace();
     const dir = paquet();
+    mkdirSync(join(dir, 'changelog.d'));
+    writeFileSync(join(dir, 'changelog.d/L9.md'), '### Fixed\n\n- Un correctif (L9).\n');
+    execFileSync('git', ['add', 'changelog.d'], { cwd: dir });
+    commit(dir, 'feat(L9): fragment');
+    const head = git(dir, 'rev-parse', 'HEAD');
+    const statut = git(dir, 'status', '--porcelain');
     const r = release(dir, 'patch', '--dry-run');
+    expect(r.err).toBe('');
     expect(r.code).toBe(0);
-    expect(r.out).toMatch(/CI de publication \(\.github\/workflows\/publish\.yml\) : --dry-run ne la rejoue pas ; sans --dry-run, rejouée dans un clone neuf du commit de version :/);
-    expect(r.out).toMatch(/▸ npm ci/);
-    expect(r.out).toMatch(/▸ Publier sur npm → npm run prepublishOnly/);
+    expect(r.out).toMatch(/CI de publication rejouée dans un clone neuf du commit de version simulé \(\.github\/workflows\/publish\.yml, tag v1\.0\.1 ; --dry-run : ni commit ni tag dans le dépôt, clone retiré\) :/);
+    expect(r.out).toMatch(/✓ npm ci/);
+    expect(r.out).toMatch(/✓ Publier sur npm → npm run prepublishOnly --if-present && npm pack --dry-run/);
     expect(r.out).toMatch(/– non rejouée : Release GitHub/);
-    expect(() => lire()).toThrow();
+    expect(r.out).not.toMatch(/ne la rejoue pas/);
+    expect(r.out.indexOf('✓ npm ci')).toBeLessThan(r.out.indexOf('release (--dry-run, rien n\'est écrit) : 1.0.0 → 1.0.1'));
+    // ce que la CI verrait : la version montée, le tag, le fragment consommé dans la section de la version
+    const t = lire();
+    expect(t.version).toBe('1.0.1');
+    expect(t.tag).toBe('v1.0.1');
+    expect(t.fragments).toEqual([]);
+    expect(t.changelog).toMatch(/## \[Unreleased\]\n\n## \[1\.0\.1\] - 2026-11-11\n[\s\S]*Un correctif \(L9\)/);
+    expect(existsSync(String(t.cwd))).toBe(false);
+    // le dépôt : rien n'a bougé
+    expect(git(dir, 'rev-parse', 'HEAD')).toBe(head);
+    expect(git(dir, 'tag', '--list')).toBe('');
+    expect(git(dir, 'status', '--porcelain')).toBe(statut);
     expect(version(dir)).toBe('1.0.0');
-  }, 60_000);
+    expect(existsSync(join(dir, 'changelog.d/L9.md'))).toBe(true);
+  }, 180_000);
+
+  it('L918 — --dry-run rouge : une étape qui échoue sur le commit simulé refuse le dry-run (code 2), comme la release', () => {
+    const dir = paquet({ test: 'echo "cassé sur le commit de version"; exit 3' });
+    const r = release(dir, 'patch', '--dry-run');
+    expect(r.code).toBe(2);
+    expect(r.err).toMatch(/la CI de publication rejouée dans un clone neuf est rouge, rien n'est écrit — \.github\/workflows\/publish\.yml, étape « npm test » \(code 3\)[\s\S]*cassé sur le commit de version/);
+    expect(r.out).not.toMatch(/release \(--dry-run/);
+    expect(version(dir)).toBe('1.0.0');
+    expect(git(dir, 'tag', '--list')).toBe('');
+  }, 180_000);
 
   it('sans workflow déclenché par un tag (publication à la main, ou workflow sur une branche) : rien à rejouer, et c’est dit', () => {
     const lire = trace();

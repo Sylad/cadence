@@ -5091,6 +5091,8 @@ lots:
     estimate: 1
     created: 2026-11-26
     review: { date: 2026-12-08, verdict: "non conforme : revue auto 4b64069d (.cadence/revues/cadence-L902.md) — branche en conflit de code avec L900 (complet.ts, bras.ts), répétitions détachées orphelines sur SIGINT/SIGTERM, doc banc.md:298 ; branche non reportée, lot à refaire depuis main", commit: ec30565cabd6067d5265745ab7991b5f68035341 }
+    notes:
+      - { date: 2026-12-08, text: "08-12 11 h 05 (lead) : aced7e8d (report non conforme sur main) met v2/test/anti-rechute.test.ts au rouge — C4 « total mesure relevé » et « budget sequence relevé » ne voient plus la régression (vert à 274d38b6). La correction doit le remettre au vert." }
   - id: L903
     title: "D-39 Garde de publication en semaine : une alerte du banc complet (rouge) ne bloque plus la publication en semaine. Le banc mécanique vert de l'empreinte suffit, avec l'alerte affichée dans la release et au tour, et les bancs rouges se rejouent au banc complet du week-end suivant. Changer la règle 3 de docs/v2/banc.md, verdict.ts (verifier-publication) et ses tests. Vécu 26-11 : 2.0.19 bloquée par l'alerte du banc complet du matin, rejeu demandé de 5 à 6 h (« presque une journée de taf »). Mesure : 0 h de dépôt cadence tenu par un banc en semaine ; délai entre lot clos et publication < 1 h."
     status: done
@@ -5329,11 +5331,14 @@ lots:
       - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : fusionné dans L928 (message de lecture du plan au sha vérifié, même zone), titre recopié en note de L928" }
   - id: L930
     title: "lead tour / cadence run : garde de l'ordre priority: — cadence run (ou raf start) d'un projet affiche ⚠ et demande --hors-ordre quand un projet placé plus haut dans priority: a un lot tirable et un dépôt libre ; le tour imprime « prochain dans l'ordre : <projet>:<lot> » — vécu 27-11 : le lead a lancé maritime UXW-46 alors que codex (L109-L111) et blue-fleet (L8-L12) avaient des lots tirables ; mesure : aucun run lancé hors ordre sans --hors-ordre"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-11-27
     notes:
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L866 (même garde de l'ordre priority:) — titre d'origine : Choix du lot suivant selon la priorité des projets : le 25-11 le lead a lancé fonds-ecran L11 alors que cadence, blue-fleet et ol-companion (plus haut dans priority:) avaient des lots tirables dans des dépôts libres — il choisissait de mémoire (« cadence > maritime > le reste »). Attendu : lead release / lead tour nomment « à lancer maintenant : <projet>:<lot> » = premier tirable dans l'ordre priority: d'un dépôt sans run ; un hook PreToolUse avertit quand un cadence run vise un projet plus bas que ce premier (raison à donner). Mesure : lancements hors ordre sans raison = 0 par jour" }
+    review: { date: 2026-12-08, verdict: "conforme : revue auto 22b82544 (.cadence/revues/cadence-L930.md), reporté sur main 4a156dae ; tests ciblés verts hors anti-rechute C4, rouge depuis aced7e8d (L902 non conforme)", commit: 4a156daeba0302724219aa7a2e1c12ddcff938ae }
+    started: 2026-12-08
+    finished: 2026-12-08
   - id: L931
     title: "cadence suivant (D-44) : orchestrateur minimal, sans modèle — rend le prochain projet:lot à lancer d'après l'ordre priority: du cadence.yaml parent, les runs et holds vivants (un run par dépôt, créneaux), les dépôts tenus (banc, publication) et les lots tirables (dépendances, exclusions, lot en cours à finir d'abord) ; ou « rien » avec la raison ; --json. Réutilise le calcul « tirables, ressources libres » du tour (src/lead.ts:354). Socle de L930 (garde d'ordre) et L927 (enchaîner après un run) — mesure : temps de créneau vide et runs lancés hors ordre, sur 3 jours"
     status: done

@@ -81,6 +81,17 @@ reached npm): what they brought is part of the first tagged release, 0.5.0.
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-12-08
+
+### Changed
+
+- `cadence verify --gate` plays one gate at a time per repository (L934, [docs/deliver.md](docs/deliver.md#verify---gate-replay-the-projects-gate-at-a-sha-l348)): a second gate started while one runs on the same repository (its worktrees included) plays nothing, records no verdict and exits 2, naming the running gate (`refusée, rien n'est joué — une porte tourne déjà sur ce dépôt (verify --gate <sha>, pid <pid>, depuis <heure>)`); the lock of a dead gate is taken over; a gate played on `porte.gate.host` takes no lock (its local fallback does). The `livreur` agent launches the gate with a 600000 ms delay, or in the background and waits for its notification, and never launches a second gate on the same tree: on 27-11 a gate sent to the background by the default 120 s delay was doubled, the first ended in a timeout (code 124) and was handed back as a question.
+
+### Fixed
+
+- `cadence analyse` never measures the files under `.cadence/` (L1108, issue #80, [docs/analyse.md](docs/analyse.md)): the baseline frozen at the first pass (`.cadence/analyse/format-prettier.json`) quotes the existing `prettier-ignore` directives in its keys and was counted as a project file, so the gate against `main` went red with no fault (`.cadence/analyse/format-prettier.json|directive:prettier-ignore : 0 → 2`). Neither directives nor findings of a file under `.cadence/` count any more.
+- `cadence suivant` and the `prochain dans l'ordre` line of `lead tour` no longer give as « à reprendre » a lot of a plan with projected states whose own state is not « in progress » (L933, [docs/lead.md](docs/lead.md#suivant)): in a plan kept by another tool (`plan.statuses`) or a native plan with `plan.states`, only a lot in the first declared `doing` state (the blocked state aside) is to be resumed; a lot in another `doing` state (`teste`, `bloque`) is listed under « pas à relancer » with its state. Seen on 27-11: `maritime-atlas:UX-WEB1`, state `teste`, reviewed on 18-11, was proposed again.
+
 ## [3.1.0] - 2026-12-08
 
 ### Added

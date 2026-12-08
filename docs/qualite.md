@@ -201,8 +201,10 @@ The baseline is also the project's list of cleanups: each cleanup lot is measure
   gives none (outage, new branch, rewritten history): the default branch for another branch; for the default branch, the pushed range
   (`github.event.before`, when it is a strict ancestor of HEAD), else the parent; no parent: the baseline alone. The last `v*` tag is no longer
   used (L1051): its range held hundreds of commits and config lots its plan did not declare yet, and main stayed red. Whatever its length, the
-  range is judged with `--plage`, lot by lot with the rule of their gates (config lots above). `test/qualite-ci-avant-l822.test.ts` and `test/qualite-ci-config-l1051.test.ts` play the
-  step as written, with a fake `gh`.
+  range is judged with `--plage`, lot by lot with the rule of their gates (config lots above). Every fallback writes a `::warning::` annotation
+  (L955), shown in the run summary: its cause (`gh api` failed, or no green run of the branch is an ancestor of HEAD) and the reference taken, so an
+  API outage no longer passes for a normal ratchet. With a green run found, the log says `Dernier run vert : <sha>` and nothing is annotated.
+  `test/qualite-ci-avant-l822.test.ts`, `test/qualite-ci-config-l1051.test.ts` and `test/qualite-ci-repli-l955.test.ts` play the step as written, with a fake `gh`.
 - **A stale `origin/main`** (L645): `--contre origin/<branch>` refuses with « origin/main est en retard de N commits sur main » when the local branch has commits `origin/<branch>` lacks, before measuring: the merge-base would be older than the start of the lot. Without a local branch of that name (the CI) nothing is checked. The « cliquet contre origin/main » test (`probe-L539-bords`) then compares to `main`, as the gate does (`refDepartLot`).
 
 ## Recipe for another project

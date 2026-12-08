@@ -86,6 +86,8 @@ jobs:
       # Replis quand l'API ne rend aucun run vert ancêtre de HEAD (panne, branche neuve, historique réécrit) : la branche par défaut pour une autre branche ;
       # pour la branche par défaut, la plage poussée (github.event.before, s'il est un ancêtre strict de HEAD), sinon le parent ; sans parent, la base seule.
       # Plus le dernier tag v* (L1051) : sa plage portait des centaines de commits et des lots config: true que son plan ne déclarait pas encore.
+      # Tout repli émet une annotation ::warning:: (L955), qui en dit la cause (API en échec ou aucun run vert ancêtre) et la référence prise : une panne de l'API
+      # se voit dans le résumé du run au lieu de passer pour un cliquet normal.
       # La plage, quelle qu'elle soit, est jugée avec la règle de la porte (docs/qualite.md, L1051) : chaque commit avec le plan qu'avait la porte de son lot.
       - name: Qualité du code (cliquet)
         env:
@@ -95,13 +97,16 @@ jobs:
         run: |
           TETE=$(git rev-parse HEAD)
           AVANT=""
-          for s in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/tests.yml/runs?branch=$GITHUB_REF_NAME&status=success&per_page=100" --jq '.workflow_runs[].head_sha' || true); do
+          if VERTS=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/tests.yml/runs?branch=$GITHUB_REF_NAME&status=success&per_page=100" --jq '.workflow_runs[].head_sha'); then CAUSE="aucun run vert de $GITHUB_REF_NAME n'est un ancêtre de HEAD"
+          else VERTS=""; CAUSE="l'API des runs n'a pas répondu (gh api en échec)"; fi
+          for s in $VERTS; do
             if [ "$s" != "$TETE" ] && git merge-base --is-ancestor "$s" HEAD 2>/dev/null; then AVANT=$s; echo "Dernier run vert : $s"; break; fi
           done
           if [ -z "$AVANT" ]; then
-            if [ "$TETE" != "$(git rev-parse "origin/$DEFAUT")" ]; then AVANT="origin/$DEFAUT"
-            elif [ -n "$POUSSE_AVANT" ] && [ "$POUSSE_AVANT" != "$TETE" ] && git merge-base --is-ancestor "$POUSSE_AVANT" HEAD 2>/dev/null; then AVANT=$POUSSE_AVANT; echo "Plage poussée : $AVANT..$TETE"
-            else AVANT=$(git rev-parse --verify --quiet HEAD~1 || true); fi
+            if [ "$TETE" != "$(git rev-parse "origin/$DEFAUT")" ]; then AVANT="origin/$DEFAUT"; REPLI="la branche par défaut (origin/$DEFAUT)"
+            elif [ -n "$POUSSE_AVANT" ] && [ "$POUSSE_AVANT" != "$TETE" ] && git merge-base --is-ancestor "$POUSSE_AVANT" HEAD 2>/dev/null; then AVANT=$POUSSE_AVANT; REPLI="la plage poussée ($AVANT..$TETE)"; echo "Plage poussée : $AVANT..$TETE"
+            else AVANT=$(git rev-parse --verify --quiet HEAD~1 || true); REPLI="${AVANT:+le parent ($AVANT)}"; REPLI="${REPLI:-la base seule, sans commit plus ancien}"; fi
+            echo "::warning title=Cliquet de qualité sans dernier run vert::$CAUSE ; repli sur $REPLI, pas sur le dernier état vérifié."
           fi
           echo "Cliquet contre ${AVANT:-la base seule, sans commit plus ancien}"
           npm run qualite -- ${AVANT:+--contre "$AVANT" --plage}

@@ -5043,12 +5043,14 @@ lots:
       - { date: 2026-11-29, text: "abandonné : tri D-48 du 29-11 : déjà fait par L911 (banc mécanique rouge sous charge, livré 27-11) et L912 (rouges classés régression réelle ou non, livré 27-11)" }
   - id: L897
     title: "cadence run : une session tuée par sa propre commande (blue-fleet L7 le 26-11 à 15 h 08 : « Error: Exit code 137 / killed <pid de l'enveloppe> », run en echec, travail non commité gardé) — garde dans le hook de run qui refuse pkill -f / killall / kill sur un motif large, et --liste qui nomme cette cause ; mesure : aucun run en echec par SIGTERM venu de sa propre session"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-11-26
     notes:
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L898 (interdire dans le hook de run les commandes qui touchent l'hôte) — titre d'origine : cadence run : interdire dans le hook de run les commandes qui touchent l'état de la machine hôte hors du worktree — systemd-analyze --user verify (recrée /run/user/1000/systemd/private et casse le bus du gestionnaire utilisateur : vécu blue-fleet L7 le 26-11, node-exporter et process-exporter de Big-Blue non pilotables), systemctl --user enable/start, sudo ; mesure : aucun service de l'hôte cassé par un run (avec L897)" }
-    review: { date: 2026-12-08, verdict: "non conforme : revue auto 16aa160c (.cadence/revues/cadence-L897.md), quatre trous du filtre ; reporté sur main 73f3684a, correction en tête du moteur", commit: 73f3684a02e7853ecc18ccd30e8602436f1421f3 }
+    review: { date: 2026-12-08, verdict: "conforme : revue auto 3300c0bc (.cadence/revues/cadence-L897.md), reporté sur main 9a788c20", commit: 357d2a27583e54a5c25e214459c9c8d12f8fdfa8 }
+    started: 2026-12-08
+    finished: 2026-12-08
   - id: L898
     title: "cadence run : interdire dans le hook de run les commandes qui touchent l'état de la machine hôte hors du worktree — systemd-analyze --user verify (recrée /run/user/1000/systemd/private et casse le bus du gestionnaire utilisateur : vécu blue-fleet L7 le 26-11, node-exporter et process-exporter de Big-Blue non pilotables), systemctl --user enable/start, sudo ; mesure : aucun service de l'hôte cassé par un run (avec L897)"
     status: dropped

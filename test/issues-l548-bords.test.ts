@@ -107,7 +107,7 @@ describe('cadence lead tour — issues, bords (L548)', () => {
     const dir = project(lot('L1', 'done', 'a (issue #14)') + lot('L2', 'dropped', 'b (issue #14)'), '# Changelog\n\n## [Unreleased]\n\n## [1.0.0] - 2026-10-01\n\n- (L1).\n');
     const { out } = await tour(dir, fakeGh(JSON.stringify([{ number: 14, title: 't' }])));
     expect(out).toMatch(/issue #14 « t » · ouverte, mais L1 est publié/);
-    expect(out).not.toMatch(/L2/);
+    expect(out).not.toMatch(/\bL2\b/); // mot entier : le dossier temporaire tiré au hasard peut contenir « L2 » (vu : cadence-CL2qC2)
   });
   it('une issue citée seulement par des lots abandonnés : « aucun lot du plan ne la cite »', async () => {
     const dir = project(lot('L3', 'dropped', 'c (issue #15)'));

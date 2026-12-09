@@ -5599,9 +5599,12 @@ lots:
     created: 2026-11-29
   - id: L961
     title: "Suite L894 : test — un commit du registre refusé arrête l'application de l'attente quand une écriture suit (src/cli/attente-commit.ts:56 ; seul cas test/demande-new-l910.test.ts:153 n'a qu'une écriture)"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-11-29
+    review: { date: 2026-12-09, verdict: "conforme : revue auto 85621806 (.cadence/revues/cadence-L961.md), reporté sur main 8320f022", commit: 8320f022afc1cb3e58300b4d451707d2aea0c81c }
+    started: 2026-12-09
+    finished: 2026-12-09
   - id: L962
     title: "Suite L894 : appliquer l'attente n'imprime plus « plan non commité … à commiter » avant « plan commité <sha> » (src/plan-uncommitted.ts:18) ; add --parent commité « plan: L2 ajouté » au lieu de L2/t1 (attente-commit.ts:32-36)"
     status: todo

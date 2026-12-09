@@ -6004,9 +6004,12 @@ lots:
     created: 2026-12-02
   - id: L1004
     title: "migrate --strict : ignorer les lignes de commentaire quand il cherche les tests qui lisent orchestrate (faux positifs), et isTestFile partagé avec docsync au lieu d'être en double ; docs/raf.md documente --strict (suite de L999, revue du 02-12 tmp/lead/revue-L999.md)"
-    status: todo
+    status: done
     estimate: 0.25
     created: 2026-12-02
+    review: { date: 2026-12-09, verdict: "conforme : revue auto 4800b8e8 (.cadence/revues/cadence-L1004.md), reporté sur main 5c9f3067", commit: 5c9f3067e72c6bfefc0ffeedae8085e33a81665b }
+    started: 2026-12-09
+    finished: 2026-12-09
   - id: L1005
     title: "Escalade Fable (L726) sur un plan en lecture seule : maritime UXW-4 a eu 2 revues non conformes (notées par scripts/raf.py note, pas raf review) et sa 3e passe a tourné en Opus le 02-12 ; le lead a dû passer --modele fable à la 4e. Attendu : cadence run compte les passes de correction intégrées du lot (runs --lot relancés), sans dépendre de raf review. Mesure : la 3e passe d'un lot de plan en lecture seule part en Fable d'office."
     status: todo

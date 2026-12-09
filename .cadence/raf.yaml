@@ -5776,13 +5776,15 @@ lots:
     finished: 2026-12-01
   - id: L980
     title: "Dettes du retrait des vagues (L856, après la 3.0.0) : entrée src/orchestrate/*.ts de knip.json (lot config: true, L586), code de vague du panneau des lots de cadence-hud, 11 commentaires orchestrate.<clé> dans src/, v2/src/, scripts/. Mesure : grep orchestrate. vide hors historique, knip sans entrée morte"
-    status: todo
+    status: done
     estimate: 1
     uses: [ cycle-ts ]
     created: 2026-12-01
-    review: { date: 2026-12-09, verdict: "non conforme : revue auto dbe1914d (.cadence/revues/cadence-L980.md), reporté sur main af01448f", commit: 660cb52d151591d00df24cf7e86775ea1e3fb6d1 }
+    review: { date: 2026-12-09, verdict: "conforme : revue auto d29d4b05 (.cadence/revues/cadence-L980.md), reporté sur main 5d3a7e8a", commit: 5d3a7e8a3fd4cf295962ed3634a551c980ff2bed }
     tasks:
       - { id: t1, title: "Lot config: true : retirer l'entrée src/orchestrate/*.ts de knip.json (hint « no matches », revue L980)", status: done }
+    started: 2026-12-09
+    finished: 2026-12-09
   - id: L981
     title: "Push du lead bloqué par les verdicts en attente : vécu 01-12 matin, L966/L967/L972 revus conformes, porte verte (efae1b49), mais leurs raf review restent dans plan-en-attente.yaml tant qu'un cadence run tient main (L972 puis L608, ~30 min chacun) ; le garde du push refuse alors ces lots « sans verdict » et le seul contournement (CADENCE_PUSH_UNREVIEWED) est à raison refusé par le mode auto. Le garde du push lit aussi les verdicts en attente (review --vu <sha> conforme), ou le lead peut commiter le plan en attente sans attendre la fin du run. Mesure : aucun push retardé par un verdict déjà rendu"
     status: done

@@ -3,18 +3,19 @@
 // versions du verrou à celles qu'elle trouve installées ; elle ne voit ni un paquet de trop, ni un verrou que npm ci refuse (package.json désaccordé),
 // ni ce qu'un « npm install » de la session a laissé. La CI, elle, joue npm ci depuis le verrou. Un verrou changé contre la référence (la cible du
 // run, origin/main pour verify --gate) fait donc jouer npm ci avant la porte, sauf si node_modules porte la marque d'un npm ci de la porte
-// fait depuis ce verrou exact. JavaScript sans dépendance, lu par environnement-porte.mjs ; sa déclaration est verrou-lot.d.mts.
+// fait depuis ce verrou exact. La marque vit dans node_modules et tient à ce node_modules (revue L963) : une marque commune au dépôt, hors de
+// node_modules, faisait sauter npm ci à une copie jetable de verify --gate dont les node_modules, recopiés de l'arbre principal, ne venaient pas
+// de ce verrou. JavaScript sans dépendance, lu par environnement-porte.mjs ; sa déclaration est verrou-lot.d.mts.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
-/** Dans node_modules, l'empreinte du package-lock.json depuis lequel la porte a joué npm ci. */
+/** Dans node_modules, l'empreinte du verrou depuis lequel la porte y a joué npm ci et du node_modules qui en est sorti. */
 export const MARQUE = '.cadence-verrou';
 /** Les références essayées par verify --gate, dans l'ordre : la première qui existe est celle du lot. */
 const REFERENCES = ['origin/HEAD', 'origin/main', 'main', 'origin/master', 'master'];
 
-const empreinte = (contenu) => createHash('sha256').update(contenu).digest('hex');
 const lire = (f) => {
   try {
     return readFileSync(f);
@@ -22,6 +23,16 @@ const lire = (f) => {
     return null;
   }
 };
+/**
+ * L'empreinte d'un node_modules installé depuis le verrou de `dossier` : package-lock.json et package.json (npm ci les juge ensemble), et
+ * node_modules/.package-lock.json, que npm réécrit à chaque installation (revue L963) : un npm install fait ensuite dans ce node_modules, même
+ * revenu ensuite au même verrou, ne porte plus la marque.
+ */
+function empreinte(dossier) {
+  const h = createHash('sha256');
+  for (const f of ['package-lock.json', 'package.json', join('node_modules', '.package-lock.json')]) h.update(lire(join(dossier, f)) ?? '').update('\0');
+  return h.digest('hex');
+}
 const existe = (racine, ref) => spawnSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { cwd: racine }).status === 0;
 
 /** La référence contre laquelle verify --gate lit les verrous changés : origin/HEAD, origin/main, main, origin/master ou master ; null hors d'un dépôt. */
@@ -37,7 +48,7 @@ export function referenceParDefaut(racine) {
 export function verrouChange(racine, dossier, reference) {
   if (!reference || !existsSync(join(dossier, 'node_modules'))) return null;
   const verrou = lire(join(dossier, 'package-lock.json'));
-  if (!verrou || lire(join(dossier, 'node_modules', MARQUE))?.toString().trim() === empreinte(verrou)) return null;
+  if (!verrou || lire(join(dossier, 'node_modules', MARQUE))?.toString().trim() === empreinte(dossier)) return null;
   if (!existe(racine, reference)) return null;
   const chemin = relative(racine, join(dossier, 'package-lock.json')).split(sep).join('/');
   const r = spawnSync('git', ['show', `${reference}:./${chemin}`], { cwd: racine, maxBuffer: 1 << 28 });
@@ -47,10 +58,10 @@ export function verrouChange(racine, dossier, reference) {
 /** Après un npm ci réussi de la porte : node_modules marqué de l'empreinte du verrou. La marque d'un node_modules copié par liens durs
  * (cp -al, worktree d'un run) est retirée avant d'être écrite, jamais écrite à travers le lien dans celle de l'arbre principal. */
 export function marquer(dossier) {
-  const verrou = lire(join(dossier, 'package-lock.json')), f = join(dossier, 'node_modules', MARQUE);
-  if (!verrou || !existsSync(join(dossier, 'node_modules'))) return;
+  const f = join(dossier, 'node_modules', MARQUE);
+  if (!existsSync(join(dossier, 'package-lock.json')) || !existsSync(join(dossier, 'node_modules'))) return;
   rmSync(f, { force: true });
-  writeFileSync(f, `${empreinte(verrou)}\n`);
+  writeFileSync(f, `${empreinte(dossier)}\n`);
 }
 
 /** Une sortie de npm ci qui dit le verrou lui-même refusé (désaccord avec package.json, version introuvable) : la CI échouera pareil. */

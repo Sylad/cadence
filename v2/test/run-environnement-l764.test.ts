@@ -57,11 +57,12 @@ describe('cadence run : environnement périmé avant la porte (L764 a, L906)', (
     writeFileSync(join(repo, 'node_modules', '.package-lock.json'), lockfile('3.4.17'));
     return repo;
   }
-  /** L906 : `f` joué avec un faux npm devant le PATH (`npm ci` note son dossier, puis refait node_modules d'après package-lock.json comme le vrai, ou échoue). */
+  /** L906 : `f` joué avec un faux npm devant le PATH (`npm ci` note son dossier, puis refait node_modules d'après package-lock.json comme le vrai, ou échoue
+   * comme un registre injoignable : revue L963, un ERESOLVE sur le verrou changé par la session est un rouge du lot, plus un environnement périmé). */
   function avecNpm<T>(echec: boolean, f: (appels: () => string[]) => T): T {
     const bin = join(dossierTemp('npm-'), 'bin'), log = join(bin, 'npm.log');
     mkdirSync(bin);
-    writeFileSync(join(bin, 'npm'), `#!/bin/sh\necho "$PWD $*" >> ${log}\n${echec ? 'rm -rf node_modules && mkdir node_modules && touch node_modules/partiel\necho "npm error ERESOLVE could not resolve"\nexit 1' : 'rm -rf node_modules && mkdir node_modules && cp package-lock.json node_modules/.package-lock.json'}\n`);
+    writeFileSync(join(bin, 'npm'), `#!/bin/sh\necho "$PWD $*" >> ${log}\n${echec ? 'rm -rf node_modules && mkdir node_modules && touch node_modules/partiel\necho "npm error code ENOTFOUND registre injoignable"\nexit 1' : 'rm -rf node_modules && mkdir node_modules && cp package-lock.json node_modules/.package-lock.json'}\n`);
     chmodSync(join(bin, 'npm'), 0o755);
     const avant = process.env.PATH;
     process.env.PATH = `${bin}:${avant}`;
@@ -91,7 +92,7 @@ describe('cadence run : environnement périmé avant la porte (L764 a, L906)', (
       expect(etat.detail).toContain(`cadence run ${e.id} (lancement) : environnement périmé, la porte du run le refuserait après le travail : aucune session lancée (0 $)`);
       expect(etat.detail).toContain('npm ci a échoué dans . (code 1');
       expect(etat.detail).toContain('tailwindcss 3.4.17 installé, 4.1.0 au lockfile');
-      expect(etat.detail).toContain('| npm error ERESOLVE could not resolve');
+      expect(etat.detail).toContain('| npm error code ENOTFOUND registre injoignable');
       expect(etat.detail).toContain(`remise à niveau : cd ${repo} && npm ci`); // le geste vise l'arbre principal, d'où le prochain run reprend ses node_modules
       expect(etat.detail).toContain('relance la même commande cadence run');
       expect(etat.detail).not.toContain('cadence run --reponse');

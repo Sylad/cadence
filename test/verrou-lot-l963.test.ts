@@ -2,7 +2,7 @@
 // Vécu finance L168 (29-11) : porte verte, CI rouge sur react-router 1.170 — les écarts de versions lus par la porte ne disaient rien, la CI a joué npm ci.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readPorteConfig } from '../src/porte/porte-config.js';
 import { readVerifyConfig } from '../src/verify/verify-config.js';
@@ -196,5 +196,120 @@ describe('verrou-lot.mjs', () => {
     marquer(copie);
     expect(readFileSync(join(repo, 'node_modules', MARQUE), 'utf8')).toBe('marque de l\'arbre principal\n');
     expect(readFileSync(join(copie, 'node_modules', MARQUE), 'utf8')).toMatch(/^[0-9a-f]{64}\n$/);
+  });
+});
+
+/** Revue L963 (majeur) : le lot monte react-router dans le verrou sans npm install ; node_modules reste en 1.160.0 : un écart. */
+function lotSansInstall(): { repo: string; sha: string } {
+  const { repo, sha } = lotQuiMonte();
+  writeFileSync(join(repo, 'node_modules', '.package-lock.json'), lockfile({ '@tanstack/react-router': '1.160.0' }));
+  return { repo, sha };
+}
+const RESEAU = 'npm error code ENOTFOUND\nnpm error network request to https://registry.npmjs.org failed';
+
+describe('revue L963 (majeur) : verrou du lot avec écart de versions', () => {
+  it('npm ci refuse le verrou : verrouRefuse aussi, la remise à niveau dit de corriger le lot', () => {
+    const { repo } = lotSansInstall(), npm = fauxNpm(EN_DESACCORD);
+    const r = remettreANiveau({ qui: 'q', racine: repo, env: npm.env, node: null, reference: 'main' });
+    expect(npm.appels()).toEqual([`${repo} ci`]);
+    expect(r.problemes).toHaveLength(1);
+    expect(r.problemes[0].verrouRefuse).toBe(true);
+    expect(r.problemes[0].probleme).toContain('1 écart(s) : @tanstack/react-router 1.160.0 installé, 1.170.0 au lockfile');
+    expect(r.problemes[0].remede).toContain('npm install dans ., puis commiter package.json et package-lock.json ensemble');
+  });
+
+  it('échec réseau : pas un refus du verrou', () => {
+    const { repo } = lotSansInstall(), npm = fauxNpm(RESEAU);
+    expect(remettreANiveau({ qui: 'q', racine: repo, env: npm.env, node: null, reference: 'main' }).problemes[0].verrouRefuse).toBeUndefined();
+  });
+
+  it('écart sur un verrou identique à la référence, npm ci qui refuse : pas un rouge du lot, remise à niveau npm ci seule', () => {
+    const { repo } = lotSansInstall(), npm = fauxNpm(EN_DESACCORD);
+    git(repo, 'branch', '-f', 'cible', 'lot');
+    const r = remettreANiveau({ qui: 'q', racine: repo, env: npm.env, node: null, reference: 'cible' });
+    expect(r.problemes[0].verrouRefuse).toBeUndefined();
+    expect(r.problemes[0].remede).toBe(`cd ${repo} && npm ci`);
+  });
+
+  it('npm ci réussi : la ligne dit l\'écart et le verrou changé', () => {
+    const { repo } = lotSansInstall(), npm = fauxNpm();
+    const r = remettreANiveau({ qui: 'q', racine: repo, env: npm.env, node: null, reference: 'main' });
+    expect(r.lignes[0]).toContain('q : ./node_modules en retard sur ./package-lock.json (1 écart(s)), ./package-lock.json changé par le lot (contre main) : npm ci joué');
+  });
+
+  it('dans cadence run : une porte rouge du lot, pas un environnement périmé', () => {
+    const { repo } = lotSansInstall(), npm = fauxNpm(EN_DESACCORD);
+    const r = environnementDuRun({ id: 'r1', worktree: repo, cible: 'main' }, () => {}, null, npm.env);
+    expect(r.vieux).toBeNull();
+    expect(r.rouge).toContain('porte du run : le package-lock.json du lot est refusé par npm ci');
+  });
+
+  it('verify --gate : la remise à niveau dit npm install puis commiter les deux fichiers', async () => {
+    const { repo, sha } = lotSansInstall(), npm = fauxNpm(EN_DESACCORD), lines: string[] = [], f = join(repo, 'cadence.yaml');
+    const code = await verifyGate({ repo, sha, config: readPorteConfig(f), verify: readVerifyConfig(f), out: (l) => lines.push(l), env: npm.env });
+    expect(code).toBe(2);
+    expect(lines.join('\n')).toContain('npm install dans ., puis commiter package.json et package-lock.json ensemble');
+  });
+});
+
+describe('revue L963 : la marque tient au node_modules installé, jamais au seul verrou', () => {
+  const gateCopie = (repo: string, env: Record<string, string | undefined>) => {
+    const sha = git(repo, 'rev-parse', 'HEAD'), f = join(repo, 'cadence.yaml'), l: string[] = [];
+    return verifyGate({ repo, sha, config: readPorteConfig(f), verify: readVerifyConfig(f), out: (x) => l.push(x), env }).then((code) => ({ code, text: l.join('\n') }));
+  };
+  const enCopie = (repo: string) => {
+    writeFileSync(join(repo, 'cadence.yaml'), 'porte:\n  test: "true"\nverify:\n  inPlace: false\n');
+    git(repo, 'commit', '-qam', 'copie');
+  };
+
+  it('copie jetable : l\'arbre principal ne vient pas de ce verrou, chaque porte y rejoue npm ci ; aucune marque hors de node_modules', async () => {
+    const { repo } = lotQuiMonte(), npm = fauxNpm();
+    enCopie(repo);
+    const r1 = await gateCopie(repo, npm.env);
+    expect(r1.code).toBe(0);
+    expect(r1.text).toContain('copie jetable');
+    expect(npm.appels()).toHaveLength(1);
+    expect(npm.appels()[0]).not.toBe(`${repo} ci`); // joué dans la copie, pas dans l'arbre principal
+    expect(existsSync(join(repo, 'node_modules', MARQUE))).toBe(false);
+    const r2 = await gateCopie(repo, npm.env);
+    expect(r2.code).toBe(0);
+    expect(npm.appels()).toHaveLength(2);
+    expect(readdirSync(join(repo, '.git')).filter((x) => x.startsWith('cadence-verrou'))).toEqual([]);
+  });
+
+  it('copie jetable d\'un arbre principal installé par la porte depuis ce verrou : sa marque suit node_modules, npm ci pas rejoué', async () => {
+    const { repo } = lotQuiMonte(), npm = fauxNpm();
+    enCopie(repo);
+    remettreANiveau({ qui: 'q', racine: repo, env: npm.env, node: null, reference: 'main' });
+    expect(npm.appels()).toEqual([`${repo} ci`]);
+    expect((await gateCopie(repo, npm.env)).code).toBe(0);
+    expect(npm.appels()).toHaveLength(1);
+  });
+
+  it('un autre worktree du dépôt au même verrou, sans marque dans son node_modules : verrou changé, npm ci joué', () => {
+    const { repo } = lotQuiMonte(), npm = fauxNpm(), autre = join(tempDir(), 'autre');
+    remettreANiveau({ qui: 'q', racine: repo, env: npm.env, node: null, reference: 'main' });
+    git(repo, 'worktree', 'add', '-q', '--detach', autre, 'HEAD');
+    mkdirSync(join(autre, 'node_modules'));
+    writeFileSync(join(autre, 'node_modules', '.package-lock.json'), lockfile({ '@tanstack/react-router': '1.170.0' }));
+    expect(verrouChange(autre, autre, 'main')).toBe('main');
+    expect(remettreANiveau({ qui: 'q', racine: autre, env: npm.env, node: null, reference: 'main' }).remis).toHaveLength(1);
+    expect(npm.appels()).toEqual([`${repo} ci`, `${autre} ci`]);
+  });
+
+  it('npm install fait après la marque (node_modules/.package-lock.json réécrit), même verrou : la marque ne vaut plus', () => {
+    const { repo } = lotQuiMonte(), npm = fauxNpm();
+    remettreANiveau({ qui: 'q', racine: repo, env: npm.env, node: null, reference: 'main' });
+    expect(verrouChange(repo, repo, 'main')).toBeNull();
+    writeFileSync(join(repo, 'node_modules', '.package-lock.json'), lockfile({ '@tanstack/react-router': '1.170.0', extra: '1.0.0' }));
+    expect(verrouChange(repo, repo, 'main')).toBe('main');
+  });
+
+  it('package.json changé après la marque, même verrou : npm ci rejoué', () => {
+    const { repo } = lotQuiMonte(), npm = fauxNpm();
+    remettreANiveau({ qui: 'q', racine: repo, env: npm.env, node: null, reference: 'main' });
+    writeFileSync(join(repo, 'package.json'), JSON.stringify({ name: 'x', description: 'autre' }));
+    remettreANiveau({ qui: 'q', racine: repo, env: npm.env, node: null, reference: 'main' });
+    expect(npm.appels()).toHaveLength(2);
   });
 });

@@ -102,6 +102,11 @@ porte:
   at creation or on a red acceptance, a fingerprint changed without a `resceaux` entry and its reason) makes the gate
   red (code 1, noted) without playing anything; each line names the commit and what to do
   ([acceptance](acceptation.md#sealed-by-the-session-that-codes-l990)).
+- **A `package-lock.json` changed by the lot is installed by `npm ci` before the gate (L963).** Against `origin/main`
+  (else `main`) for `verify --gate`, against its target for `cadence run`, with or without a version gap. The gate then
+  marks `node_modules` with `package-lock.json`, `package.json` and npm's `node_modules/.package-lock.json`: the mark
+  belongs to that `node_modules`, so a throwaway copy whose `node_modules` was not installed from the lockfile runs `npm ci`. When `npm ci` refuses the lot's lockfile, the fix says `npm install` then commit both
+  files; `cadence run` hands it to the session as a red gate ([deliver](deliver.md)). A network failure stays a stale environment.
 - **A test the CI plays and the gate does not (L499).** `cadence verify --gate` and `lead tour` read
   `.github/workflows/` and print `parité porte ↔ CI : la CI (<workflow>) joue « <command> », que porte.test et
   porte.build ne jouent pas`: a green gate says nothing about that test. An npm script on either side is unfolded through

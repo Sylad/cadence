@@ -282,12 +282,15 @@ function remiseLockfile(racine, arbre, d) {
 function perimesLockfile(racine, dirs, arbre, reference) {
   const problemes = [];
   for (const d of dirs.filter((x) => existsSync(join(x, 'package-lock.json')))) {
-    const e = ecartsLockfile(d), nom = nomRelatif(racine, d), ref = e.length ? null : verrouChange(racine, d, reference);
-    if (ref) problemes.push(perimeVerrou(racine, arbre, d, ref));
+    // Revue L963 : le verrou changé se lit aussi quand il y a des écarts (un lot qui monte une dépendance sans npm install) ; sinon un refus
+    // de npm ci y passait pour un environnement périmé, rendu au lead
+    const e = ecartsLockfile(d), nom = nomRelatif(racine, d), ref = verrouChange(racine, d, reference);
+    if (ref && !e.length) problemes.push(perimeVerrou(racine, arbre, d, ref));
     if (!e.length) continue;
     const dits = e.slice(0, NOMMES).join(' ; ') + (e.length > NOMMES ? ` ; et ${e.length - NOMMES} autre(s)` : '');
     const quoi = existsSync(join(d, 'node_modules')) ? `${nom}/node_modules n'est pas à jour de` : `${nom} n'a pas de node_modules et résout ses dépendances au-dessus, en retard sur`;
-    problemes.push({ probleme: `${quoi} ${nom}/package-lock.json (${e.length} écart(s) : ${dits})`, remede: remiseLockfile(racine, arbre, d), dossier: d, ecarts: e.length });
+    const lot = ref ? { remede: remedeVerrou(racine, arbre, d), verrou: ref } : { remede: remiseLockfile(racine, arbre, d) };
+    problemes.push({ probleme: `${quoi} ${nom}/package-lock.json (${e.length} écart(s) : ${dits})`, dossier: d, ecarts: e.length, ...lot });
   }
   return problemes;
 }
@@ -296,9 +299,12 @@ function perimesLockfile(racine, dirs, arbre, reference) {
 function perimeVerrou(racine, arbre, d, ref) {
   const nom = nomRelatif(racine, d);
   return { probleme: `${nom}/package-lock.json changé par le lot (contre ${ref}) : ${nom}/node_modules n'a pas été installé depuis ce verrou (la CI joue npm ci)`,
-    remede: `${remiseLockfile(racine, arbre, d)} ; s'il y échoue aussi, le verrou du lot n'est pas installable (la CI échouera pareil) : npm install dans ${nom}, `
-      + 'puis commiter package.json et package-lock.json ensemble', dossier: d, ecarts: 0, verrou: ref };
+    remede: remedeVerrou(racine, arbre, d), dossier: d, ecarts: 0, verrou: ref };
 }
+
+/** La remise à niveau d'un dossier au verrou changé par le lot : npm ci, et, s'il refuse le verrou, la correction du lot. */
+const remedeVerrou = (racine, arbre, d) => `${remiseLockfile(racine, arbre, d)} ; s'il y échoue aussi, le verrou du lot n'est pas installable (la CI échouera`
+  + ` pareil) : npm install dans ${nomRelatif(racine, d)}, puis commiter package.json et package-lock.json ensemble`;
 
 /** Les versions de Node demandées : .nvmrc et .node-version de la racine, engines.node de la racine et des projets installés
  * (un package.json de fixture de test ne dit rien du Node de la porte). */
@@ -427,8 +433,8 @@ function causeEchec(p, r, ou) {
 }
 
 /** Pourquoi la porte a joué npm ci dans `nom` : verrou changé par le lot (L963) ou node_modules en retard. */
-const pourquoiNpmCi = (p, nom) => (p.verrou ? `${nom}/package-lock.json changé par le lot (contre ${p.verrou})`
-  : `${nom}/node_modules en retard sur ${nom}/package-lock.json (${p.ecarts} écart(s))`);
+const pourquoiNpmCi = (p, nom) => [p.ecarts ? `${nom}/node_modules en retard sur ${nom}/package-lock.json (${p.ecarts} écart(s))` : '',
+  p.verrou ? `${nom}/package-lock.json changé par le lot (contre ${p.verrou})` : ''].filter(Boolean).join(', ');
 
 /**
  * L'environnement de la porte, remis à niveau d'abord : `npm ci` joué dans chaque dossier dont node_modules est en retard sur package-lock.json, puis

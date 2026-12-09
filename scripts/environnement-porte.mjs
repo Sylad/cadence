@@ -7,6 +7,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
+import { marquer, verrouChange, verrouRefuse } from './verrou-lot.mjs'; // L963 : verrou changé par le lot, npm ci avant la porte
 
 /** La variable qui fait jouer la porte malgré un environnement périmé (un faux positif ne bloque jamais une porte). */
 export const JOUER_QUAND_MEME = 'CADENCE_PORTE_ENV';
@@ -245,10 +246,11 @@ const RELANCER = 'puis relancer la porte depuis un shell où « node --version �
  * `nodeDuPath(env)`.
  */
 // `arbre` : le dossier qui fournit les dépendances de `racine` et que nomment les remises à niveau — l'arbre principal quand la porte
-// joue dans une copie jetable, retirée à la fin de la porte (src/verify/verify-gate.ts) ; `racine` elle-même sinon.
-export function environnementPerime(racine, env = process.env, node, { arbre = racine } = {}) {
+// joue dans une copie jetable, retirée à la fin de la porte (src/verify/verify-gate.ts) ; `racine` elle-même sinon. `reference` (L963) : la référence
+// git du lot (cible du run, origin/main) ; un package-lock.json changé contre elle demande node_modules installé depuis lui (scripts/verrou-lot.mjs).
+export function environnementPerime(racine, env = process.env, node, { arbre = racine, reference } = {}) {
   const dirs = dossiers(racine);
-  return [...perimesLockfile(racine, dirs, arbre), ...perimesNode(racine, dirs, env, node, arbre)];
+  return [...perimesLockfile(racine, dirs, arbre, reference), ...perimesNode(racine, dirs, env, node, arbre)];
 }
 
 const nomRelatif = (racine, d) => relative(racine, d) || '.';
@@ -276,17 +278,26 @@ function remiseLockfile(racine, arbre, d) {
     + ` (HEAD à un autre commit, ou lockfile modifié) — ${JOUER_QUAND_MEME}=jouer joue la porte quand même ; sinon la rejouer une fois l'arbre principal au sha et « cd ${shell(cible)} && npm ci » fait`;
 }
 
-/** (a) Les dossiers dont node_modules est en retard sur package-lock.json. */
-function perimesLockfile(racine, dirs, arbre) {
+/** (a) Les dossiers dont node_modules est en retard sur package-lock.json, ou n'en vient pas alors que le lot l'a changé (`reference`, L963). */
+function perimesLockfile(racine, dirs, arbre, reference) {
   const problemes = [];
   for (const d of dirs.filter((x) => existsSync(join(x, 'package-lock.json')))) {
-    const e = ecartsLockfile(d), nom = nomRelatif(racine, d);
+    const e = ecartsLockfile(d), nom = nomRelatif(racine, d), ref = e.length ? null : verrouChange(racine, d, reference);
+    if (ref) problemes.push(perimeVerrou(racine, arbre, d, ref));
     if (!e.length) continue;
     const dits = e.slice(0, NOMMES).join(' ; ') + (e.length > NOMMES ? ` ; et ${e.length - NOMMES} autre(s)` : '');
     const quoi = existsSync(join(d, 'node_modules')) ? `${nom}/node_modules n'est pas à jour de` : `${nom} n'a pas de node_modules et résout ses dépendances au-dessus, en retard sur`;
     problemes.push({ probleme: `${quoi} ${nom}/package-lock.json (${e.length} écart(s) : ${dits})`, remede: remiseLockfile(racine, arbre, d), dossier: d, ecarts: e.length });
   }
   return problemes;
+}
+
+/** L963 : le verrou de `d` changé par le lot contre `ref`, node_modules venu d'ailleurs ; npm ci en échec sur lui échouera aussi en CI. */
+function perimeVerrou(racine, arbre, d, ref) {
+  const nom = nomRelatif(racine, d);
+  return { probleme: `${nom}/package-lock.json changé par le lot (contre ${ref}) : ${nom}/node_modules n'a pas été installé depuis ce verrou (la CI joue npm ci)`,
+    remede: `${remiseLockfile(racine, arbre, d)} ; s'il y échoue aussi, le verrou du lot n'est pas installable (la CI échouera pareil) : npm install dans ${nom}, `
+      + 'puis commiter package.json et package-lock.json ensemble', dossier: d, ecarts: 0, verrou: ref };
 }
 
 /** Les versions de Node demandées : .nvmrc et .node-version de la racine, engines.node de la racine et des projets installés
@@ -407,6 +418,18 @@ function reprendreLesAnciens(dirs) {
   }
 }
 
+/** La cause d'un npm ci en échec (`ou` : dossier, code, temps, qui l'a joué), fin de sa sortie comprise ; L963 : `verrouRefuse` quand npm ci refuse
+ * le verrou changé par le lot (un rouge du lot, la CI échouera pareil). */
+function causeEchec(p, r, ou) {
+  const fin = r.sortie.trimEnd().split('\n').slice(-FIN_SORTIE).map((l) => `      | ${l}`).join('\n');
+  const cause = { probleme: `npm ci a échoué dans ${ou} parce que ${p.probleme}${fin ? ` :\n${fin}` : ''}`, remede: p.remede };
+  return p.verrou && verrouRefuse(r.sortie) ? { ...cause, verrouRefuse: true } : cause;
+}
+
+/** Pourquoi la porte a joué npm ci dans `nom` : verrou changé par le lot (L963) ou node_modules en retard. */
+const pourquoiNpmCi = (p, nom) => (p.verrou ? `${nom}/package-lock.json changé par le lot (contre ${p.verrou})`
+  : `${nom}/node_modules en retard sur ${nom}/package-lock.json (${p.ecarts} écart(s))`);
+
 /**
  * L'environnement de la porte, remis à niveau d'abord : `npm ci` joué dans chaque dossier dont node_modules est en retard sur package-lock.json, puis
  * l'environnement relu. Rend { problemes, remis, lignes } : `problemes`, ce qui reste périmé (rendu comme avant par lignesPerime), avec, si un npm ci a
@@ -415,9 +438,10 @@ function reprendreLesAnciens(dirs) {
  * environnementPerime ; `lancer` (tests) remplace `npmCi` ; `par` : qui joue npm ci, dit dans la cause d'un échec
  * (« la porte » par défaut, « le lancement du run ») ; `nodeDAbord` : un Node refusé rend sans jouer aucun npm ci.
  */
-export function remettreANiveau({ qui, racine, env = process.env, node, arbre = racine, out = () => {}, lancer = npmCi, par = 'la porte', nodeDAbord = false }) {
+export function remettreANiveau(a) {
+  const { qui, racine, env = process.env, node, arbre = racine, out = () => {}, lancer = npmCi, par = 'la porte', nodeDAbord = false, reference } = a;
   reprendreLesAnciens(dossiers(racine));
-  const o = { arbre }, avant = environnementPerime(racine, env, node, o);
+  const o = { arbre, reference }, avant = environnementPerime(racine, env, node, o);
   const retard = avant.filter((p) => p.dossier);
   // Au lancement d'un run (`nodeDAbord`), un Node refusé l'est avant tout npm ci, qui ne changerait rien au refus ; la porte, elle,
   // remet node_modules à niveau quand même (la porte suivante, relancée sous le bon Node, n'a plus à le faire)
@@ -426,14 +450,14 @@ export function remettreANiveau({ qui, racine, env = process.env, node, arbre = 
   for (const p of retard) {
     const nom = nomRelatif(racine, p.dossier), debut = Date.now(), r = aCoteDeLAncien(p.dossier, () => lancer(p.dossier, env)), ms = Date.now() - debut;
     if (r.code !== 0) {
-      const fin = r.sortie.trimEnd().split('\n').slice(-FIN_SORTIE).map((l) => `      | ${l}`).join('\n');
-      const cause = { probleme: `npm ci a échoué dans ${nom} (code ${r.code}, ${secondes(ms)}), joué par ${par} parce que ${p.probleme}${fin ? ` :\n${fin}` : ''}`, remede: p.remede };
+      const cause = causeEchec(p, r, `${nom} (code ${r.code}, ${secondes(ms)}), joué par ${par}`);
       dire(`${qui} : npm ci en échec dans ${nom} (code ${r.code}, ${secondes(ms)}), son node_modules d'avant remis en place — la porte n'est pas jouée`);
       // node_modules est celui d'avant (toujours en retard) : il n'est pas relu ; les dossiers non tentés et le Node restent dits.
       return { problemes: [cause, ...avant.filter((x) => x !== p && !remis.some((m) => m.dossier === x.dossier))], remis, lignes };
     }
+    marquer(p.dossier); // L963 : installé depuis ce verrou, la porte suivante ne rejoue pas npm ci
     remis.push({ dossier: p.dossier, ecarts: p.ecarts, ms });
-    dire(`${qui} : ${nom}/node_modules en retard sur ${nom}/package-lock.json (${p.ecarts} écart(s)) : npm ci joué dans ${p.dossier} (${secondes(ms)})`);
+    dire(`${qui} : ${pourquoiNpmCi(p, nom)} : npm ci joué dans ${p.dossier} (${secondes(ms)})${p.verrou ? ', la porte joue sur les node_modules de ce verrou' : ''}`);
   }
   const total = remis.reduce((a, m) => a + m.ms, 0);
   if (remis.length > 1) dire(`${qui} : remise à niveau, temps ajouté à la porte : ${secondes(total)}`);

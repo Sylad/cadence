@@ -20,7 +20,7 @@ import { CONSIGNE_FINI, garderRapport, noterReponse, noterTravail, origineRappor
 import { cheminWorktree, HOOKS, OUTILS_DU_LEAD, reglagesRun } from '../socle.js';
 import { briefRegistre, entreeCommitee, lignesEtatsRemis, preparerRegistre, registreAIntegrer, registreOuvert } from '../registre.js';
 import { fichiersNonCommites, nommerFichiers } from '../../../scripts/arbre-non-commite.mjs'; // même lecture que src/repo/repo-held.ts
-import { perimeDuRun, demarrerOuRefuser, refusReponse, type AvecPerimeAuLancement } from '../../../scripts/environnement-run.mjs'; // même lecture que src/verify/verify-gate.ts, au lancement aussi
+import { environnementDuRun, demarrerOuRefuser, refusReponse, type AvecPerimeAuLancement } from '../../../scripts/environnement-run.mjs'; // même lecture que src/verify/verify-gate.ts, au lancement aussi
 import { commandesDeRegeneration, regenerer, retirerRegenerations, TRAILER_REGENERATION } from './regenerer.js';
 import { avecRefusCadence, commandesNommees, interditsDuRun, leverPourCadence } from '../../../scripts/commandes-du-brief.mjs'; // commandes cadence permises
 import { jouerPorte, lignesGelCommite, ligneTestsTouches, quelleSuite, sansCorrectionSurSignal, signalDe, TRAILER_GEL } from './porte-run.js'; // la porte jouée, son verdict et sa mesure
@@ -368,10 +368,10 @@ function suite(e: Etat, o: Opts): Etat {
       const cmds = commandesDuRun(e, o.out); // relue à chaque essai, au commit qui sera intégré (après le rebase, après la correction)
       if (!cmds.length && !o.sansPorte) return arretSansCommande();
       const r = registreAIntegrer(e, cible, o.out); // sans option, rien au registre ; --registre D-n, aucune entrée neuve ; un état changé est remis
-      const vieux = r ? null : perimeDuRun(e, o.out); // npm ci joué ici, seul son échec est rendu (scripts/environnement-run.mjs)
+      const { vieux, rouge } = environnementDuRun(e, o.out, r); // npm ci joué ici sans r, seul son échec est rendu ; L963 : un verrou du lot que npm ci refuse est un rouge
       if (vieux) { e.etat = 'environnement-perime'; e.detail = vieux; return fin(e, o); } // pas de rouge trompeur, pas de correction demandée à la session
-      const g = r ? null : regenererRun(e, o.out); // avant la porte, qui juge le commit intégré, données générées comprises
-      const p = r ? { ok: false, sortie: r } : g && !g.ok ? g : jouerPorte(cmds, e, o.out);
+      const g = rouge ? null : regenererRun(e, o.out); // avant la porte, qui juge le commit intégré, données générées comprises
+      const p = rouge ? { ok: false, sortie: rouge } : g && !g.ok ? g : jouerPorte(cmds, e, o.out);
       const c = e.corrections?.at(-1), attendue = c?.verte === undefined ? c : undefined;
       if (p.ok) {
         correctionVerte(e, attendue, o.out);

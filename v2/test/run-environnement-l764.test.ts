@@ -191,18 +191,54 @@ describe('cadence run : environnement périmé avant la porte (L764 a, L906)', (
     });
   });
 
-  it('npm ci en échec à la porte, remis à niveau à la main puis --reponse : la porte est jouée et le run intégré, sans npm ci de plus', () => {
+  // L963 : le lot monte le verrou ; un npm ci fait à la main ne porte pas la marque de la porte (scripts/verrou-lot.mjs), la porte rejoue donc
+  // npm ci depuis le verrou du lot (comme la CI) avant de jouer, une seule fois : la porte suivante voit la marque.
+  it('npm ci en échec à la porte, remis à niveau à la main puis --reponse : npm ci rejoué sur le verrou du lot (L963), la porte jouée et le run intégré', () => {
     const repo = depotAJour(), exec = fauxClaude([monte, () => {}]);
-    avecNpm(true, (appels) => {
-      const e1 = executerRun({ repo, demande: 'x', exec, out: () => {} });
-      expect(e1.etat).toBe('environnement-perime');
-      rmSync(join(e1.worktree, 'node_modules'), { recursive: true }); // npm ci à la main : node_modules refait, sans écrire dans les fichiers liés à l'arbre principal
-      mkdirSync(join(e1.worktree, 'node_modules'));
-      writeFileSync(join(e1.worktree, 'node_modules', '.package-lock.json'), lockfile('4.1.0'));
+    const e1 = avecNpm(true, (appels) => {
+      const e = executerRun({ repo, demande: 'x', exec, out: () => {} });
+      expect(e.etat).toBe('environnement-perime');
+      expect(appels()).toHaveLength(1);
+      return e;
+    });
+    rmSync(join(e1.worktree, 'node_modules'), { recursive: true }); // npm ci à la main : node_modules refait, sans écrire dans les fichiers liés à l'arbre principal
+    mkdirSync(join(e1.worktree, 'node_modules'));
+    writeFileSync(join(e1.worktree, 'node_modules', '.package-lock.json'), lockfile('4.1.0'));
+    avecNpm(false, (appels) => {
       const e2 = repondreRun(e1.id, repo, 'environnement remis à niveau', { exec, out: () => {} });
       expect(relire(e2).etat).toBe('integre');
-      expect(appels()).toHaveLength(1);
+      expect(appels()).toEqual([`${e1.worktree} ci`]);
     });
+  });
+
+  it('L963 : verrou monté par la session (npm install, écarts nuls) que npm ci refuse : porte rouge rendue à la session, qui corrige, npm ci rejoué, intégré', () => {
+    const repo = depotAJour(), { l, out } = io(), appels: unknown[] = [];
+    const bin = join(dossierTemp('npm-'), 'bin'), log = join(bin, 'npm.log');
+    mkdirSync(bin); // npm ci refuse le verrou tant que le lot porte desaccord.txt (package.json et package-lock.json désaccordés)
+    writeFileSync(join(bin, 'npm'), `#!/bin/sh\necho "$PWD $*" >> ${log}\nif [ -f desaccord.txt ]; then echo "npm error \\\`npm ci\\\` can only install packages when your package.json and package-lock.json are in sync" >&2; exit 1; fi\n`
+      + 'rm -rf node_modules && mkdir node_modules && cp package-lock.json node_modules/.package-lock.json\n');
+    chmodSync(join(bin, 'npm'), 0o755);
+    const npmInstall = (cwd: string) => { // la session monte le verrou et node_modules par npm install : versions à jour, aucun écart lu
+      writeFileSync(join(cwd, 'package-lock.json'), lockfile('4.1.0'));
+      rmSync(join(cwd, 'node_modules', '.package-lock.json'));
+      writeFileSync(join(cwd, 'node_modules', '.package-lock.json'), lockfile('4.1.0'));
+      writeFileSync(join(cwd, 'desaccord.txt'), '');
+      commite('fait.txt')(cwd);
+    };
+    const corrige = (cwd: string) => { git(cwd, 'rm', '-q', 'desaccord.txt'); git(cwd, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'verrou accordé'); };
+    const avant = process.env.PATH;
+    process.env.PATH = `${bin}:${avant}`;
+    try {
+      const e = executerRun({ repo, demande: 'x', exec: fauxClaude([npmInstall, corrige], appels as never), out });
+      const etat = relire(e);
+      expect(etat.etat).toBe('integre');
+      expect(appels).toHaveLength(2); // le travail, puis la correction après porte rouge
+      expect(etat.corrections?.map((c) => c.verte)).toEqual([true]);
+      expect(etat.corrections?.[0].rouge).toContain('porte du run : le package-lock.json du lot est refusé par npm ci, comme il le sera en CI (L963)');
+      expect(readFileSync(log, 'utf8').trim().split('\n')).toEqual([`${e.worktree} ci`, `${e.worktree} ci`]);
+      expect(l.join('\n')).toContain('./package-lock.json changé par le lot (contre main) : npm ci joué');
+      expect(l.join('\n')).not.toContain('environnement-perime');
+    } finally { process.env.PATH = avant; }
   });
 });
 

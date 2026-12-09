@@ -30,6 +30,8 @@
     "scripts/derives-du-plan.d.mts",
     "scripts/environnement-porte.mjs",
     "scripts/environnement-porte.d.mts",
+    "scripts/verrou-lot.mjs",
+    "scripts/verrou-lot.d.mts",
     "scripts/environnement-run.mjs",
     "scripts/environnement-run.d.mts",
     "scripts/options-raf.mjs",

@@ -8,11 +8,15 @@ import { ignorerPerime, JOUER_QUAND_MEME, lignesPerime, remettreANiveau } from '
 
 /**
  * Avant la porte du run (npm ci joué ici, seul son échec est rendu) : la sortie à rendre quand l'environnement du worktree reste périmé,
- * null sinon (ou CADENCE_PORTE_ENV=jouer, dit dans le journal). `e` : l'état du run (id, worktree).
+ * null sinon (ou CADENCE_PORTE_ENV=jouer, dit dans le journal). `e` : l'état du run (id, worktree, cible). L963 : un package-lock.json changé par le
+ * lot contre la cible fait jouer npm ci (la porte joue sur les node_modules de ce verrou, comme la CI) ; npm ci qui refuse ce verrou rend
+ * `{ rouge }` : une porte rouge du lot, que la session corrige, pas un environnement à remettre à niveau par le lead.
  */
 export function perimeDuRun(e, out, env = process.env) {
-  const p = remettreANiveau({ qui: 'porte du run', racine: e.worktree, env, out }).problemes;
+  const p = remettreANiveau({ qui: 'porte du run', racine: e.worktree, env, out, reference: e.cible }).problemes;
   if (!p.length) return null;
+  const refuse = p.find((x) => x.verrouRefuse);
+  if (refuse) return { rouge: rougeDuVerrou(refuse) };
   const lignes = lignesPerime('porte du run', p);
   if (ignorerPerime(env)) {
     out(['porte du run : environnement périmé, porte jouée quand même (CADENCE_PORTE_ENV=jouer) — un rouge peut venir de lui :', ...lignes.slice(1, -1)].join('\n'));
@@ -21,6 +25,21 @@ export function perimeDuRun(e, out, env = process.env) {
   noterPerime(e, p);
   return [...lignes, `  après la remise à niveau : cadence run --reponse ${e.id} "environnement remis à niveau" (la session reprend, puis la porte est rejouée)`].join('\n');
 }
+
+/**
+ * Avant la porte du run, après le registre : `r`, le refus du registre (une porte rouge, perimeDuRun n'est alors pas joué). Rend `vieux`, l'environnement
+ * périmé à rendre au lead (état environnement-perime), et `rouge`, la sortie d'une porte rouge du lot (le refus du registre, ou L963 le verrou du lot
+ * que npm ci refuse) ; null chacun sinon.
+ */
+export function environnementDuRun(e, out, r, env = process.env) {
+  if (r) return { vieux: null, rouge: r };
+  const v = perimeDuRun(e, out, env);
+  return typeof v === 'string' ? { vieux: v, rouge: null } : { vieux: null, rouge: v?.rouge ?? null };
+}
+
+/** La sortie de porte rouge d'un verrou du lot que npm ci refuse : sa cause et le geste attendu de la session. */
+const rougeDuVerrou = (x) => [`porte du run : le package-lock.json du lot est refusé par npm ci, comme il le sera en CI (L963) :`, `  - ${x.probleme}`,
+  '  à corriger dans le lot : npm install dans ce dossier (package.json et package-lock.json accordés), puis commiter les deux ensemble'].join('\n');
 
 /**
  * Au lancement, avant la session. Lit (et remet à niveau par npm ci) l'environnement du worktree de `e`, dont les dépendances viennent de l'arbre

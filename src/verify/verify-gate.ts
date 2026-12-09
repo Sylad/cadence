@@ -21,6 +21,7 @@ import { reportCiParity } from '../porte/ci-parity.js';
 import { tryRemote } from './verify-gate-remote.js';
 import { GATE_TIMEOUT_MS, type Ran } from '../porte/remote-gate.js';
 import { ignorerPerime, lignesPerime, remettreANiveau } from '../../scripts/environnement-porte.mjs';
+import { referenceParDefaut } from '../../scripts/verrou-lot.mjs'; // L963 : la référence des verrous changés par le lot
 import { lignePlafondAtteint, ligneRepli, plafondAtteint, sousPlafond, type Sonde } from '../../scripts/plafond-memoire.mjs'; // run.memoryMax, chaque commande dans un scope systemd plafonné
 import { lireEtapes } from '../../scripts/etapes-porte.mjs'; // mêmes étapes que la porte de cadence run
 
@@ -38,7 +39,8 @@ const TAIL_LINES = 10;
  */
 function stale(dir: string, short: string, env: Record<string, string | undefined>, out: (line: string) => void, repo = dir): boolean {
   // Un node_modules en retard sur son package-lock.json est remis à niveau ici (npm ci du dossier, dans `dir`) ; seul un échec de npm ci est rendu.
-  const problems = remettreANiveau({ qui: `verify --gate ${short}`, racine: dir, env, arbre: repo, out }).problemes;
+  // L963 : un package-lock.json changé contre origin/main (ou main) fait jouer npm ci, la porte joue sur les node_modules de ce verrou comme la CI
+  const problems = remettreANiveau({ qui: `verify --gate ${short}`, racine: dir, env, arbre: repo, out, reference: referenceParDefaut(dir) }).problemes;
   if (!problems.length) return false;
   const lines = lignesPerime(`verify --gate ${short}`, problems);
   if (ignorerPerime(env)) {

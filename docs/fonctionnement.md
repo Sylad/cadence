@@ -70,7 +70,12 @@ Since `npm run service` refuses a sha with open lots under it, the copy did not 
 its `package.json` carries that version and the tag points exactly at the published commit (its sha equals the
 `gitHead` of `npm view <name>@<x.y.z> gitHead`), so it already passed the publication guards; any other sha still goes
 through it. An annotated tag proves nothing, nor does a tag moved to another commit; registry unreachable or without
-`gitHead`: no exception, the gate applies and the message says why (L984). `cadence lead tour`
+`gitHead`: no exception, the gate applies and the message says why (L984). A published tag also skips the
+ancestor-of-`HEAD` check: `git fetch --tags` is enough, the lead's checkout need not be pulled first; a tag missing
+locally is refused with `git fetch --tags` in the message (L964). The publication says the same on its day: the last
+step of `publish.yml` turns the run red when the registry does not give the tag's commit as `gitHead` (10 tries, 15 s
+apart), since `npm run service` would then refuse the version; and `cadence release` prints `npm run service --
+v<x.y.z>` right after `npm view`, in a repository that has a `service` script. `cadence lead tour`
 and `cadence session start` compare the version in service with the npm `latest` dist-tag (semver, prereleases
 included) and say ⚠ when it is behind, with the command to run: `cd <cadence repository> && git fetch --tags && npm run
 service -- v<latest>`. The registry is asked with a 3 s timeout and its answer kept one hour in

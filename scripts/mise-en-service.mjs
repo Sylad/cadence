@@ -94,7 +94,8 @@ export function checkAccepted(repo, rev) {
   try {
     sha = git(repo, 'rev-parse', '--verify', `${rev}^{commit}`);
   } catch {
-    throw new Error(`mise en service refusée : « ${rev} » n'est pas un commit du dépôt`);
+    const fetch = RELEASE_TAG.test(rev) ? ` (tag d'une version publiée absent d'ici : git fetch --tags d'abord)` : '';
+    throw new Error(`mise en service refusée : « ${rev} » n'est pas un commit du dépôt${fetch}`);
   }
   if (!gitOk(repo, 'merge-base', '--is-ancestor', sha, 'HEAD')) {
     throw new Error(`mise en service refusée : ${sha.slice(0, 7)} n'est pas un ancêtre de HEAD (code non accepté)`);
@@ -183,12 +184,14 @@ export function versionPubliee(repo, rev, gitHeadPublie = npmGitHead) {
   return { version: m[1], ref, refus: raison || ecart };
 }
 
-/** Les gardes d'entrée : un ancêtre de HEAD, et la porte des lots sauf pour le tag d'une version publiée. Rend le sha, la version publiée ou null, et `refus`
- * quand un tag de version n'a pas eu l'exception. */
+/** Les gardes d'entrée : un ancêtre de HEAD et la porte des lots, sauf pour le tag d'une version publiée, qui passe seul. Rend le sha, la version publiée ou null, et `refus`
+ * quand un tag de version n'a pas eu l'exception.
+ * L964 : une version publiée passe même quand HEAD ne la contient pas (dépôt du lead pas encore tiré après `git fetch --tags`, branche d'un run) :
+ * le commit publié a passé banc, porte et évals, et le tour donne `git fetch --tags && npm run service -- v<x.y.z>` sans pull. */
 function porte(repo, rev, root, gitHeadPublie) {
   const tag = versionPubliee(repo, rev, gitHeadPublie);
+  if (tag?.proof) return { sha: git(repo, 'rev-parse', '--verify', `${tag.ref}^{commit}`), published: tag };
   const sha = checkAccepted(repo, tag ? tag.ref : rev);
-  if (tag?.proof) return { sha, published: tag };
   const served = servedSha(root);
   const servedFull = served && existsSync(join(root, 'releases', served)) ? git(join(root, 'releases', served), 'rev-parse', 'HEAD') : undefined;
   const refus = tag ? `exception « version publiée » non appliquée à v${tag.version} : ${tag.refus} ; la porte des lots s'applique` : undefined;

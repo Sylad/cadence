@@ -54,7 +54,8 @@ The publication moves the npm dist-tag `latest` only; the `stable` channel moves
    tests and `prepare` builds `dist/`; a red suite or a measure that got worse stops the publication (fix the code, then `npm run qualite:cliquet` locks the gain); then it creates the GitHub release with that CHANGELOG section as its text. The trusted publisher is declared
    once on npmjs.com (package settings → Trusted Publisher → GitHub Actions, `Sylad/cadence`, `publish.yml`).
 5. Watch the run: `gh run watch` (or `gh run list --workflow publish.yml`).
-6. Check the effect: `npm view @sylad/cadence version` answers the new version.
+6. Check the effect: `npm view @sylad/cadence version` answers the new version. The last step of the publish run already checked that the registry
+   gives the tag's commit as `gitHead`, the proof `npm run service -- v<version>` needs (L964); put the version in service with that command.
    A run is safe to re-run, and two runs for one tag queue instead of racing (`concurrency` per ref, never cancelling the one that publishes):
    a version already on npm skips `npm publish`, and a GitHub release that is missing is created (`--verify-tag`)
    while an existing one is left alone. If the package is on npm but the release is still missing, re-run the job;
@@ -230,7 +231,8 @@ It prints the lead's steps, in order, and runs none: the `git add` of exactly th
 the provisional tag `git tag v<x.y.z>` (L508: made before the gate, removed by `git tag -d` when the gate or the evaluation is red),
 `cadence verify --gate --sha HEAD` (always printed, before the evaluation; the fresh-clone replay of L446 is no longer a step of the lead: the command played it itself, on the version commit and its tag, before writing — L698),
 `npm run eval:plugin -- --trust-plugin` (only when `package.json` has that script; prefixed by `node scripts/eval-plugin.mjs` when the repository has that file, which replays a case below the threshold once, L740), `git push origin <branch> v<x.y.z>`,
-`gh run watch`, `npm view <package> version` (not for a private package) and, only with a `.claude-plugin/plugin.json`,
+`gh run watch`, `npm view <package> version` (not for a private package), `npm run service -- v<x.y.z>` (only when `package.json` has a `service`
+script, as cadence's own repository does: the copy of cadence in service follows each publication the same day, L964) and, only with a `.claude-plugin/plugin.json`,
 the plugin update: `claude plugin marketplace update <marketplace>` first (without it the installed plugin stays at the old
 version; skipped when the marketplace has no name), then `claude plugin update <plugin>@<marketplace>`, then `/reload-plugins`
 in the open Claude Code session. The plugin installed by that update is the folder `plugins/cadence/` (links to `skills/`,

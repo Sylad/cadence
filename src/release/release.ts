@@ -85,6 +85,9 @@ export function refuseDuplicateTitles(body: string): void {
   }
 }
 
+/** Le package.json déclare le script npm `name`. */
+const aLeScript = (pkg: { scripts?: Record<string, unknown> }, name: string): boolean => typeof pkg.scripts?.[name] === 'string';
+
 interface Planned {
   version: string;
   /** Le corps de [Unreleased], celui qui devient la section de la version. */
@@ -104,6 +107,8 @@ interface Planned {
   hasEvalScript: boolean;
   /** Le dépôt a scripts/eval-plugin.mjs, qui rejoue une fois un cas sous le seuil avant de faire échouer l'éval. */
   hasEvalReplay: boolean;
+  /** Le dépôt a un script npm `service` (la copie de cadence en service, scripts/mise-en-service.mjs) : la version publiée y est mise le jour même (L964). */
+  hasServiceScript: boolean;
 }
 
 /** Un échec de git (hors dépôt, dépôt sans commit) est un refus, pas une trace de pile. */
@@ -250,8 +255,9 @@ function plan(root: string, bump: Bump, today: Day): Planned {
     marketplaceName,
     packageName: String(pkg.name ?? ''),
     isPrivate: pkg.private === true,
-    hasEvalScript: typeof pkg.scripts?.['eval:plugin'] === 'string',
+    hasEvalScript: aLeScript(pkg, 'eval:plugin'),
     hasEvalReplay: existsSync(join(root, EVAL_REPLAY)),
+    hasServiceScript: aLeScript(pkg, 'service'),
   };
 }
 
@@ -320,6 +326,7 @@ function steps(p: Planned, files: string[], branch: string): string[] {
     `git push origin ${branch} ${tag}    (le tag provisoire devient le tag de la release ; il lance le workflow de publication)`,
     'gh run watch    (jusqu\'à la fin du run de publication)',
     ...(p.isPrivate || p.packageName === '' ? [] : [`npm view ${p.packageName} version    (doit répondre ${p.version})`]),
+    ...(p.hasServiceScript ? [`npm run service -- ${tag}    (la version publiée en service le jour même : son tag passe sans la porte des lots quand le registre donne son commit pour gitHead, L964)`] : []),
     ...(p.pluginName ? [
       ...(p.marketplaceName ? [`claude plugin marketplace update ${p.marketplaceName}    (sans elle, le plugin installé reste à l'ancienne version)`] : []),
       `claude plugin update ${p.pluginName}${p.marketplaceName ? `@${p.marketplaceName}` : ''}    (le plugin se lit depuis le dépôt poussé)`,

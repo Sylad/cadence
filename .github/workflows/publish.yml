@@ -114,3 +114,21 @@ jobs:
           else
             echo "$out"; exit 1
           fi
+
+      # L964 : npm run service n'accepte un tag publié sans la porte des lots que si le registre donne, pour gitHead, le commit du tag.
+      # Une version publiée sans ce gitHead resterait hors service (vécu 29-11 : 2.0.18 en service, 2.0.21 refusée) : le run le dit
+      # rouge le jour de la publication. Le registre peut tarder à montrer la version : 10 essais, 15 s d'écart.
+      - name: Le registre donne le commit du tag (npm run service l'acceptera)
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          name="$(node -p "require('./package.json').name")"
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            head="$(npm view "$name@$v" gitHead 2>/dev/null || true)"
+            if [ "$head" = "$GITHUB_SHA" ]; then
+              echo "gitHead de $name@$v = $GITHUB_SHA : npm run service -- $GITHUB_REF_NAME l'acceptera."
+              exit 0
+            fi
+            [ "$i" = 10 ] || sleep "${PAUSE_REGISTRE:-15}"
+          done
+          echo "le registre donne « ${head:-aucun gitHead} » pour $name@$v, le tag $GITHUB_REF_NAME pointe $GITHUB_SHA : npm run service -- $GITHUB_REF_NAME refusera cette version (porte des lots)."
+          exit 1

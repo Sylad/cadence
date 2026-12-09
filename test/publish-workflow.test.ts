@@ -393,3 +393,58 @@ describe('L418 — le code de sortie d’une étape est le vrai (28-10 : un roug
     expect(workflow).toMatch(/grep -qE '\^npm \(error\|ERR!\) \(code EPUBLISHCONFLICT[^\n]*<<< "\$out" \|\| exit 1/);
   });
 });
+
+describe('le registre donne le commit du tag, que npm run service acceptera (L964)', () => {
+  const step = workflow.match(/- name: Le registre donne le commit du tag[^\n]*\n\s+run: \|\n((?:\s{10}.*\n|\n)+)/)?.[1];
+  const SHA = 'a'.repeat(40);
+
+  // Exécute le script de l'étape avec un faux `npm view` qui répond, appel après appel, les gitHead donnés (le dernier se répète).
+  const runGitHead = (reponses: string[]) => {
+    const dir = tempDir();
+    try {
+      mkdirSync(join(dir, 'bin'));
+      writeFileSync(join(dir, 'reponses'), reponses.join('\n') + '\n');
+      writeFileSync(
+        join(dir, 'bin', 'npm'),
+        `#!/bin/sh\necho "$@" >> "${dir}/npm-args"\nr="$(head -n 1 "${dir}/reponses")"\n[ "$(wc -l < "${dir}/reponses")" -gt 1 ] && sed -i 1d "${dir}/reponses"\necho "$r"\n`,
+        { mode: 0o755 },
+      );
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'cadence-x', version: '1.2.3' }));
+      const r = spawnSync('bash', ['-e', '-c', step!], {
+        cwd: dir,
+        env: { ...process.env, PATH: `${join(dir, 'bin')}:${process.env.PATH}`, GITHUB_REF_NAME: 'v1.2.3', GITHUB_SHA: SHA, PAUSE_REGISTRE: '0' },
+        encoding: 'utf8',
+      });
+      return { ...r, appels: readFileSync(join(dir, 'npm-args'), 'utf8').trim().split('\n') };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  it("trouve le script de l'étape, la dernière du workflow (après npm publish et la release)", () => {
+    expect(step).toBeTruthy();
+    expect(workflow.indexOf('- name: Le registre donne le commit du tag')).toBeGreaterThan(workflow.indexOf('gh release create'));
+  });
+
+  it('gitHead = commit du tag : vert, et dit que npm run service l’acceptera', () => {
+    const r = runGitHead([SHA]);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain(`npm run service -- v1.2.3 l'acceptera`);
+    expect(r.appels).toEqual(['view cadence-x@1.2.3 gitHead']);
+  });
+
+  it('registre en retard (rien, puis le gitHead) : redemande, puis vert', () => {
+    const r = runGitHead(['', '', SHA]);
+    expect(r.status).toBe(0);
+    expect(r.appels).toHaveLength(3);
+  });
+
+  it('gitHead absent ou autre commit après 10 essais : rouge, et dit que npm run service refusera la version', () => {
+    for (const [reponse, dit] of [['', 'aucun gitHead'], ['b'.repeat(40), 'b'.repeat(40)]]) {
+      const r = runGitHead([reponse]);
+      expect(r.status).toBe(1);
+      expect(r.appels).toHaveLength(10);
+      expect(r.stdout).toContain(`le registre donne « ${dit} » pour cadence-x@1.2.3, le tag v1.2.3 pointe ${SHA} : npm run service -- v1.2.3 refusera cette version`);
+    }
+  });
+});

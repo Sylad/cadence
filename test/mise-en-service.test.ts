@@ -264,6 +264,29 @@ describe('le code en service est une copie séparée du dépôt de travail (L195
       expect(r.refus).toBe(`exception « version publiée » non appliquée à v${version} : registre npm injoignable ; la porte des lots s'applique`);
     });
 
+    it("L964 : tag publié hors de HEAD (dépôt du lead pas tiré, seulement git fetch --tags) : accepté, la version du tag est en service", () => {
+      const { dir, root, binDir, release } = publieAvecLotsOuverts();
+      git(dir, 'reset', '-q', '--hard', 'HEAD~2'); // HEAD revient avant la release : le tag n'est plus un ancêtre de HEAD
+      expect(() => git(dir, 'merge-base', '--is-ancestor', release, 'HEAD')).toThrow();
+      const r = mettreEnService({ repo: dir, rev: `v${version}`, root, binDir, install, gitHeadPublie: registre(release) });
+      expect(r.published?.proof).toBe('registre npm');
+      expect(git(join(root, 'service'), 'rev-parse', 'HEAD')).toBe(release);
+    });
+
+    it("L964 : tag hors de HEAD sans preuve de publication : toujours refusé (code non accepté)", () => {
+      const { dir, root, binDir, first } = publieAvecLotsOuverts();
+      git(dir, 'reset', '-q', '--hard', 'HEAD~2');
+      expect(() => mettreEnService({ repo: dir, rev: `v${version}`, root, binDir, install, gitHeadPublie: () => ({ raison: 'registre npm injoignable' }) })).toThrow(/n'est pas un ancêtre de HEAD/);
+      expect(git(join(root, 'service'), 'rev-parse', 'HEAD')).toBe(first);
+    });
+
+    it("L964 : tag de version absent du dépôt local : le refus dit git fetch --tags", () => {
+      const { dir } = workRepo();
+      const { root, binDir } = places();
+      expect(() => mettreEnService({ repo: dir, rev: 'v99.0.0', root, binDir, install, gitHeadPublie: registre('0'.repeat(40)) })).toThrow(/« v99\.0\.0 » n'est pas un commit du dépôt \(tag d'une version publiée absent d'ici : git fetch --tags d'abord\)/);
+      expect(() => mettreEnService({ repo: dir, rev: 'nimporte', root, binDir, install })).toThrow(/n'est pas un commit du dépôt$/);
+    });
+
     it('versionPubliee : un tag dont le package.json ne porte pas la version, un nom hors forme ou une branche ne sont pas des tags de version', () => {
       const { dir, first } = workRepo();
       git(dir, 'tag', '-a', 'v0.0.1', '-m', 'faux');

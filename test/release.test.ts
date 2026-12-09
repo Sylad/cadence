@@ -333,6 +333,23 @@ describe('cadence release — rien n’est publié', () => {
     expect(r.out).toMatch(/node scripts\/eval-plugin\.mjs npm run eval:plugin -- --trust-plugin \|\| \{ git tag -d v1\.2\.4; false; \}/);
     expect(r.out).toContain('rejoué une fois');
   });
+
+  it('L964 — avec un script npm « service », la version publiée est mise en service juste après npm view ; sans lui, pas d’étape', () => {
+    const sans = release(project({ whatsNew: WHATS_NEW_DONE }), 'patch', '--dry-run');
+    expect(sans.out).not.toContain('npm run service');
+    const dir = project({ whatsNew: WHATS_NEW_DONE });
+    const pkg = json(dir, 'package.json') as { scripts?: Record<string, string> };
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ ...pkg, scripts: { ...pkg.scripts, service: 'node scripts/mise-en-service.mjs' } }, null, 2) + '\n');
+    git(dir, 'add', '.');
+    git(dir, 'commit', '-qm', 'chore: service');
+    const r = release(dir, 'patch', '--dry-run');
+    expect(r.code).toBe(0);
+    const view = r.out.indexOf(`npm view ${NAME} version`);
+    const service = r.out.indexOf('npm run service -- v1.2.4');
+    expect(view).toBeGreaterThan(-1);
+    expect(service).toBeGreaterThan(view);
+    expect(service).toBeLessThan(r.out.indexOf('claude plugin marketplace update'));
+  });
 });
 
 describe('cadence release — docs/whats-new.md', () => {

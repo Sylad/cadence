@@ -521,6 +521,7 @@ describe('publish.yml de cadence : ce que la release rejoue et ce qu’elle lais
       'sudo apt-get update (commande sudo)',
       'La version est-elle déjà au registre (lit le registre npm)',
       'Release GitHub avec la section du CHANGELOG (GitHub (gh))',
+      "Le registre donne le commit du tag (npm run service l'acceptera) (lit le registre npm)",
     ]);
     // la commande rejouée pour la publication est bien ce que npm publish joue avant d'envoyer, et prepublishOnly porte la suite
     const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { scripts: Record<string, string> };

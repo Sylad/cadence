@@ -5780,7 +5780,7 @@ lots:
     created: 2026-12-01
     review: { date: 2026-12-09, verdict: "non conforme : revue auto 794c055c (.cadence/revues/cadence-L980.md), reporté sur main 3e6b82c5", commit: a63186d04ffbe7d373d68160b19db05e36aaf96c }
     tasks:
-      - { id: t1, title: "Lot config: true : retirer l'entrée src/orchestrate/*.ts de knip.json (hint « no matches », revue L980)", status: todo }
+      - { id: t1, title: "Lot config: true : retirer l'entrée src/orchestrate/*.ts de knip.json (hint « no matches », revue L980)", status: done }
   - id: L981
     title: "Push du lead bloqué par les verdicts en attente : vécu 01-12 matin, L966/L967/L972 revus conformes, porte verte (efae1b49), mais leurs raf review restent dans plan-en-attente.yaml tant qu'un cadence run tient main (L972 puis L608, ~30 min chacun) ; le garde du push refuse alors ces lots « sans verdict » et le seul contournement (CADENCE_PUSH_UNREVIEWED) est à raison refusé par le mode auto. Le garde du push lit aussi les verdicts en attente (review --vu <sha> conforme), ou le lead peut commiter le plan en attente sans attendre la fin du run. Mesure : aucun push retardé par un verdict déjà rendu"
     status: done

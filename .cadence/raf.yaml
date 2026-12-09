@@ -5994,9 +5994,12 @@ lots:
     finished: 2026-12-02
   - id: L1002
     title: "Rejeu des rouges sous vitest ≥ 4.1 : le reporter « agent » (AI_AGENT, CLAUDECODE posés dans cadence run) n'écrit pas de ligne pour un fichier vert, donc rejeu-rouges.mjs / replayRanFile ne prouve jamais un vert. Vécu 02-12 (L994, it.fails dans v2/test/run-rejeu-seul-l842.test.ts). Mesure : un test sensible à la charge rejoué vert seul est reconnu vert sous vitest 4.1 ; l'it.fails passe en it."
-    status: todo
+    status: done
     estimate: 0.5
     created: 2026-12-02
+    review: { date: 2026-12-09, verdict: "conforme : revue auto b0d43b0a (.cadence/revues/cadence-L1002.md), reporté sur main 8fee494c", commit: 8fee494c8bc90d66f5c733ade2dff69b8e0485b4 }
+    started: 2026-12-09
+    finished: 2026-12-09
   - id: L1003
     title: "Vérifier si la porte de main a sauté les 16 fichiers du projet vitest « lourds » depuis L870 (vitest 3, vitest.workspace.ts : la suite d'avant la montée compte 554 fichiers, tous « principal »). Vécu 02-12 (rapport du run L994). Mesure : nombre de fichiers joués par la porte = nombre de fichiers de test déclarés, contrôlé par un test."
     status: todo

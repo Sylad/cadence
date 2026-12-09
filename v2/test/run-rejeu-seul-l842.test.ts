@@ -187,6 +187,22 @@ it('vide au depart', () => expect(cache).toHaveLength(0));\n`);
     expect(colore.j).toEqual(brut.j);
   }, 60_000);
 
+  // L1002 : sans agent et en couleur, vitest écrit le projet d'un espace de travail en étiquette colorée (« ESC[30mESC[42m principal ESC[49mESC[39m »),
+  // pas « |principal| » ; sans couleur il restait « principal  a.test.ts > … » et le rejeu visait le fichier « principal  a.test.ts », jamais joué.
+  it('espace de travail en couleur : le rouge d\'un projet nommé est rejoué par son fichier et reconnu sensible', () => {
+    const d = dossierVitest('rejeu-projet-');
+    writeFileSync(join(d, 'vitest.config.mjs'), `export default { test: { projects: [{ test: { name: 'principal', include: ['*.test.ts'] } }] } };\n`);
+    writeFileSync(join(d, 'a.test.ts'), `import { existsSync, writeFileSync } from 'node:fs';\nimport { describe, expect, it } from 'vitest';\ndescribe('s', () => {
+  it('charge (lente)', () => { const vu = existsSync('vu'); writeFileSync('vu', ''); expect(vu).toBe(true); });
+});\n`);
+    const suite = sortieVitest(['run'], d, envCouleur(true));
+    expect(suite).toMatch(/\u001b\[30m\u001b\[4\dm principal \u001b\[49m\u001b\[39m/); // l'étiquette colorée existe
+    const rejoues: string[] = [];
+    const j = rejouerRouges(suite, rejeuDeLaCommande('npx vitest run', undefined, d), (c) => { rejoues.push(c); return jouerRejeu(`FORCE_COLOR=1 ${c}`, d); });
+    expect(rejoues).toEqual(['npx vitest run a.test.ts']);
+    expect(j).toEqual({ sensibles: [{ test: '|principal| a.test.ts > s > charge (lente)', ms: expect.any(Number) }], rouges: [] });
+  }, 60_000);
+
   // L1002 (écart vu sous L994) : sous un agent, le reporter « agent » de vitest ≥ 4.1 n'écrit pas la ligne du fichier rejoué vert et replayRanFile
   // ne prouvait jamais le vert. Le rejeu joue sans les variables d'agent (envRejeu → envSansAgent) : sortie de CI, fichier vert nommé.
   it('sous un agent (AI_AGENT, CLAUDECODE, vitest ≥ 4.1), un rouge vert seul est reconnu sensible (L1002)', () => {

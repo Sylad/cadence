@@ -37,8 +37,14 @@ export const clean = (s) =>
     .replace(/\s*\(?\d+(?:\.\d+)?\s*m?s\)?\s*$/, '') // durée finale
     .trim();
 
-/** Sortie sans les séquences de couleur du lanceur. */
-export const stripAnsi = (s) => s.replace(ANSI, '');
+/**
+ * vitest, espace de travail en couleur : le projet en étiquette noire sur fond de couleur (« ESC[30mESC[42m principal ESC[49mESC[39m ») au lieu de
+ * « |principal| » (un nom de projet sans espace). Sans couleur il resterait « principal  test/a.test.ts », que rien ne distingue d'un chemin (L1002 : rejeu de « principal  test/… »).
+ */
+const VITEST_PROJECT_BADGE = /\u001b\[30m\u001b\[(?:4[0-7]|10[0-7])m (\S+) \u001b\[49m\u001b\[39m/g;
+
+/** Sortie sans les séquences de couleur du lanceur ; l'étiquette colorée d'un projet vitest redevient « |projet| », comme sans couleur. */
+export const stripAnsi = (s) => s.replace(VITEST_PROJECT_BADGE, '|$1|').replace(ANSI, '');
 
 /**
  * Identifiants des tests en échec lus dans la sortie d'un lanceur (triés, sans doublon). Vide quand rien n'est identifiable :

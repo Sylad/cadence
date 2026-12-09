@@ -2,13 +2,40 @@
 # Partie WSL de banc-mini-blue.sh (L901) ; copiée dans le dossier de chaque banc lancé, c'est cette copie qui tourne.
 #   banc-mini-blue-distant.sh lance <dossier-job>   copie figée de cadence, référentiel et sources, puis le banc ; écrit retour.tar.gz et fin.txt
 #   banc-mini-blue-distant.sh etat <dossier-job>    etat=en cours|fini rc=…|interrompu|jamais lancé, puis derniere=…, puis une ligne rouge=…
-#                                                   par ligne « ROUGE — » ou « SAUTÉ — » de run.log (L985 : un rouge se voit dès qu'il est écrit)
+#                                                   par ligne « ROUGE — » ou « SAUTÉ — » de run.log (L985 : un rouge se voit dès qu'il est écrit),
+#                                                   puis une ligne fuite=… par ligne « FUITE — » (L960 : processus laissés sous racine/runs, arrêtés)
 # Tout vit sous $BASE (défaut ~/banc-mini-blue) : cadence/ (la copie), racine/ (BENCH_ROOT du banc), sources/ (miroirs des sources).
 set -uo pipefail
 export PATH=$HOME/.local/bin:$PATH
 for d in "$HOME"/.local/share/node/*/bin; do [ -d "$d" ] && PATH=$d:$PATH; done
 
 vivant() { local p; p=$(cat "$1/pid" 2>/dev/null) || return 1; [ -n "$p" ] && kill -0 "$p" 2>/dev/null; }
+
+# L960 (vécu du 29-11 : 3 node d'un banc « fini rc=0 » vivaient encore 23 h à 1 j sous racine/runs) : « pid commande » de chaque processus dont le
+# dossier courant est sous $1 (clone effacé compris), hors de ce script et de ses sous-shells
+sous_dossier() {
+  local d=$1 p c n
+  for p in /proc/[0-9]*; do
+    n=${p#/proc/}; [ "$n" != $$ ] && [ "$n" != "$BASHPID" ] || continue
+    c=$(readlink "$p/cwd" 2>/dev/null) || continue; c=${c% (deleted)}
+    case $c in "$d"|"$d"/*) printf '%s %s\n' "$n" "$(tr '\0' ' ' < "$p/cmdline" 2>/dev/null | cut -c1-120)" ;; esac
+  done
+  return 0
+}
+# arreter_restes <dossier> <quand> : SIGTERM à ce qui vit sous le dossier, 3 s pour finir, puis SIGKILL ; une ligne « FUITE — » quand il y en avait
+# (une seule copie du banc tourne sur mini-blue à la fois : rien sous racine/runs n'est à un autre banc)
+arreter_restes() {
+  local d=$1 quand=$2 l pids reste noms= pid cmd
+  l=$(sous_dossier "$d"); [ -n "$l" ] || return 0
+  pids=$(cut -d' ' -f1 <<<"$l")
+  # shellcheck disable=SC2086
+  kill -TERM $pids 2>/dev/null
+  for _ in $(seq 1 30); do [ -n "$(sous_dossier "$d")" ] || break; sleep 0.1; done
+  reste=$(sous_dossier "$d"); [ -z "$reste" ] || { kill -KILL $(cut -d' ' -f1 <<<"$reste") 2>/dev/null; sleep 0.5; reste=$(sous_dossier "$d"); }
+  while read -r pid cmd; do noms+="${noms:+, }$pid${cmd:+ ($cmd)}"; done <<<"$l"
+  echo "FUITE — $quand : $(wc -l <<<"$l") processus vivant(s) sous $d, arrêté(s) : $noms"
+  [ -z "$reste" ] || echo "FUITE — $quand : ENCORE VIVANT(S) après SIGKILL : $(cut -d' ' -f1 <<<"$reste" | paste -sd' ' -) — kill -9 à la main"
+}
 
 # remplace chaque occurrence littérale de $2 par $3 dans le fichier $1 (aucun caractère spécial interprété)
 remplacer() {
@@ -87,10 +114,13 @@ lance() {
   [ -f "$R/bras.yaml" ] && sed -E -i "s#[^[:space:]\"']*/v2/(briefs|hooks)/#$(printf '%s' "$C" | sed 's/[#&\\]/\\&/g')/v2/\1/#g" "$R/bras.yaml"
 
   # 3. le banc ; tout ce qu'il écrit après ce repère revient à Big-Blue
+  arreter_restes "$R/runs" "avant le banc, reste d'un banc précédent"   # L960 : un banc interrompu n'a pas fait son ménage
   touch "$JOB/debut"; sleep 1
   echo "banc-mini-blue : cadence ${SHA:0:8} (empreinte $EMPREINTE) / node $(node --version) / $(claude --version 2>/dev/null || echo 'claude absent')"
   if [ -n "$COMMANDE" ]; then (cd "$C" && CADENCE_BANC_LANCE=${LANCE:-} BENCH_ROOT=$R bash -c "$COMMANDE") 2>&1 | tee "$JOB/run.log"; rc=${PIPESTATUS[0]}
   else (cd "$C" && CADENCE_BANC_LANCE=${LANCE:-} BENCH_ROOT=$R node v2/bin/cadence2.js bench "${BENCH_ARGS[@]}") 2>&1 | tee "$JOB/run.log"; rc=${PIPESTATUS[0]}; fi
+  # L960 : après le banc, plus aucun processus sous racine/runs ; ce qui restait est arrêté et signalé dans run.log (etat, recup : « ⚠ FUITE — »)
+  arreter_restes "$R/runs" "fin du banc" | tee -a "$JOB/run.log"
 
   # 4. retour : rapports et passages nés pendant le banc, lignes d'historique ajoutées, trace du banc complet
   local T; T=$(mktemp -d)
@@ -118,6 +148,7 @@ etat() {
   [ -n "$derniere" ] || derniere=$(tail -1 "$JOB/distant.log" 2>/dev/null)
   echo "derniere=$derniere"
   grep -E '^(ROUGE|SAUTÉ) — ' "$JOB/run.log" 2>/dev/null | sed 's/^/rouge=/' || true
+  grep -E '^FUITE — ' "$JOB/run.log" 2>/dev/null | sed 's/^/fuite=/' || true
 }
 
 case ${1:-} in

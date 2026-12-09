@@ -9,6 +9,7 @@
 #       --sans-construction : ni npm ci ni build de v2 là-bas (tests)
 #   banc-mini-blue.sh etat               une ligne par banc lancé : en cours, fini rc=…, interrompu, injoignable ; sa dernière ligne,
 #                                        puis chaque ligne « ROUGE — » ou « SAUTÉ — » déjà écrite (⚠, avec le chemin du rapport ; L985)
+#                                        et chaque « FUITE — » : processus laissés sous racine/runs, arrêtés là-bas à la fin du banc (L960)
 #   banc-mini-blue.sh recup              ramène chaque banc fini dans la racine locale (rapports/, runs/, historique.jsonl à sa date)
 #   banc-mini-blue.sh attendre [<job>]   attend la fin des bancs en cours (sondage chaque minute), puis recup ; à lancer en arrière-plan ;
 #                                        sort (7) dès qu'un rouge définitif paraît, sans attendre la fin du banc (L985)
@@ -48,7 +49,7 @@ else
   esac
 fi
 
-usage() { sed -n '5,18p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '5,19p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 # --- transport : ssh + scp vers le WSL de mini-blue, ou la même machine (tests) ---
 # En transport local, « mini-blue injoignable » = dossier d'échange absent : chaque geste rend alors 255, comme ssh.
@@ -137,12 +138,12 @@ referentiel() { # chemins relatifs à la racine du banc
   if [ -d "$RACINE/rapports" ]; then (cd "$RACINE" && find rapports -maxdepth 1 -name '*.json'); fi
 }
 
-etat_job() { distant "$ECH_WSL/$1/banc-mini-blue-distant.sh" etat "$ECH_WSL/$1"; } # etat=…, derniere=…, puis rouge=… (L985)
-# L985 : montrer_rouges : lit des lignes rouge=… sur l'entrée, écrit « ⚠ <ligne> », avec le rapport ici quand il a été ramené
+etat_job() { distant "$ECH_WSL/$1/banc-mini-blue-distant.sh" etat "$ECH_WSL/$1"; } # etat=…, derniere=…, puis rouge=… (L985) et fuite=… (L960)
+# L985 : montrer_rouges : lit des lignes rouge=… (et fuite=…, L960) sur l'entrée, écrit « ⚠ <ligne> », avec le rapport ici quand il a été ramené
 montrer_rouges() {
   local l f
   while IFS= read -r l; do
-    [[ $l == rouge=* ]] || continue; l=${l#rouge=}
+    [[ $l == rouge=* || $l == fuite=* ]] || continue; l=${l#*=}
     f=$(grep -oE '/rapports/[^[:space:]]+\.md' <<<"$l" | tail -1) || true
     if [ -n "$f" ] && [ -f "$RACINE$f" ]; then echo "    ⚠ $l (ici : $RACINE$f)"; else echo "    ⚠ $l"; fi
   done
@@ -301,11 +302,13 @@ recup_job() { # recup_job <job> <ligne etat=fini …> <ligne derniere=…>
     if [ -f "$T/x/complet-refus.txt" ]; then cp "$T/x/complet-refus.txt" "$RACINE/"; else rm -f "$RACINE/complet-refus.txt"; fi; }
   rc=$(sed -n 's/^rc=//p' "$T/x/fin.txt" 2>/dev/null)
   { echo "rc=$rc"; echo "historique=$n"; for f in $(cd "$T/x" && find rapports -type f -name '*.md' 2>/dev/null | sort); do echo "rapport=$RACINE/$f"; done
-    grep -E '^(ROUGE|SAUTÉ) — ' "$T/x/run.log" 2>/dev/null | sed 's/^/rouge=/' || true; } > "$JOBS/$j/recupere"
+    grep -E '^(ROUGE|SAUTÉ) — ' "$T/x/run.log" 2>/dev/null | sed 's/^/rouge=/' || true
+    grep -E '^FUITE — ' "$T/x/run.log" 2>/dev/null | sed 's/^/fuite=/' || true; } > "$JOBS/$j/recupere"
   echo "== $j : fini rc=$rc ; $n ligne(s) d'historique ajoutée(s) ; rapports :"
   sed -n 's/^rapport=/   /p' "$JOBS/$j/recupere"
   grep -v '^[[:space:]]*$' "$T/x/run.log" 2>/dev/null | tail -3 | sed 's/^/   | /' || true
-  if grep -q '^rouge=' "$JOBS/$j/recupere"; then RAMENES_ROUGES=1; echo "   rouge(s) :"; montrer_rouges < "$JOBS/$j/recupere"; fi
+  if grep -q '^rouge=' "$JOBS/$j/recupere"; then RAMENES_ROUGES=1; echo "   rouge(s) :"; montrer_rouges < <(grep '^rouge=' "$JOBS/$j/recupere"); fi
+  if grep -q '^fuite=' "$JOBS/$j/recupere"; then echo "   processus laissés par le banc (L960) :"; montrer_rouges < <(grep '^fuite=' "$JOBS/$j/recupere"); fi
   rm -rf "$T"
 }
 RAMENES_ROUGES=0

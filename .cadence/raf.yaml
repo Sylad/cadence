@@ -5578,9 +5578,12 @@ lots:
     finished: 2026-11-29
   - id: L958
     title: "Suite L927 : test de la reprise cadence run --reponse qui écrit la ligne « créneau libre » (v2/src/run/cli.ts:90), test du vrai appel suivantCadence (creneau.ts:17-20), lead.chain invalide lu comme on alors que le tour le refuse (creneau.ts:28-30), titre non tronqué (creneau.ts:50)"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-11-29
+    review: { date: 2026-12-09, verdict: "conforme : revue auto 42b4e1eb (.cadence/revues/cadence-L958.md), reporté sur main 994d1166", commit: 994d11661a2b98be719f71b318c3537eec4cb1ff }
+    started: 2026-12-09
+    finished: 2026-12-09
   - id: L959
     title: "Suite L927 : docs/config.md:79 — dire l'effet de lead.chain sur la fin de cadence run ; « dernière ligne du journal » inexacte (le veilleur écrit « fin du processus » après, trace.ts:64) dans docs/v2/2026-11-09-cadence-run.md:65 et changelog.d/L927.md:3"
     status: done

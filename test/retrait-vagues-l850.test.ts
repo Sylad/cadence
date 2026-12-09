@@ -59,13 +59,15 @@ describe('cadence orchestrate est retiré (L850, puis L1040)', () => {
 const EXTRAITS = ['src/porte/', 'src/acceptation/', 'src/registre/', 'src/session-claude/'];
 /** Les fichiers de la racine de src/ rangés dans src/porte/ avec les autres (organisation par domaine) : ils ne viennent pas de src/orchestrate/. */
 const VENUS_DE_LA_RACINE = ['src/porte/gate-config.ts', 'src/porte/gate-verdict.ts', 'src/porte/porte-config.ts', 'src/porte/remote-gate.ts'];
+/** Les fichiers écrits après le retrait dans ces dossiers : ils ne viennent pas de src/orchestrate/ (L990 : la porte et l'acceptation scellée par la session). */
+const ECRITS_APRES = ['src/acceptation/acceptation-scellee.ts'];
 const A_LA_RACINE = ['src/lead/tirage.ts', 'src/plan/notes-programme.ts', 'src/hook/geste.ts', 'src/duree.ts', 'src/perf/decision-constat.ts'];
 
 describe('le code sorti de src/orchestrate/ ne garde que du code vivant (mesure de docs/etudes/retrait-vagues.md §1)', () => {
   const bilan = mesurerDeclarations(RACINE);
 
   it('chaque fichier sorti de src/orchestrate/ porte au moins une déclaration atteinte depuis src/cli.ts, et src/orchestrate/ n\'a plus aucun fichier', () => {
-    const extraits = bilan.filter((b) => (EXTRAITS.some((d) => b.fichier.startsWith(d)) && !VENUS_DE_LA_RACINE.includes(b.fichier)) || A_LA_RACINE.includes(b.fichier));
+    const extraits = bilan.filter((b) => (EXTRAITS.some((d) => b.fichier.startsWith(d)) && ![...VENUS_DE_LA_RACINE, ...ECRITS_APRES].includes(b.fichier)) || A_LA_RACINE.includes(b.fichier));
     expect(extraits.length).toBe(25);
     expect(extraits.filter((b) => b.vivantes === 0).map((b) => b.fichier)).toEqual([]);
     expect(bilan.filter((b) => b.fichier.startsWith('src/orchestrate/'))).toEqual([]);

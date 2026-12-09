@@ -96,6 +96,12 @@ porte:
 - **A `node_modules` behind its `package-lock.json` is fixed by the gate (L906).** It runs `npm ci` in that folder,
   says the time added, then plays; it hands back only when `npm ci` fails, with its cause
   ([deliver](deliver.md#verify---gate-replay-the-projects-gate-at-a-sha-l348)). An up-to-date folder never sees `npm ci`.
+- **An acceptance test sealed by the session that codes (L990).** Before any step, `cadence verify --gate` reads the
+  commits the push would send (not under any remote ref; without remotes, not on `main`/`master`). A commit that
+  changes an `acceptation-<lot>.json` (beyond `vert`) together with code, or that writes `empreintes` itself (a seal
+  at creation or on a red acceptance, a fingerprint changed without a `resceaux` entry and its reason) makes the gate
+  red (code 1, noted) without playing anything; each line names the commit and what to do
+  ([acceptance](acceptation.md#sealed-by-the-session-that-codes-l990)).
 - **A test the CI plays and the gate does not (L499).** `cadence verify --gate` and `lead tour` read
   `.github/workflows/` and print `parité porte ↔ CI : la CI (<workflow>) joue « <command> », que porte.test et
   porte.build ne jouent pas`: a green gate says nothing about that test. An npm script on either side is unfolded through

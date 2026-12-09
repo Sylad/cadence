@@ -17,7 +17,7 @@ import { cadenceHome } from '../registre/registry.js';
 import { etapePublication } from '../repo/tenue.js';
 import { gateLabel, gateReplayable, gateUnnamed, replayGate, runGate, type GateTest } from '../porte/gate-parts.js';
 import { copyDeps, copyIgnoredFiles, git, gitFailure, ignoredDeps, isCopiedDep } from '../porte/worktree.js';
-import { reportCiParity } from '../porte/ci-parity.js';
+import { avantLaPorte } from './verify-gate-avant.js';
 import { tryRemote } from './verify-gate-remote.js';
 import { GATE_TIMEOUT_MS, type Ran } from '../porte/remote-gate.js';
 import { ignorerPerime, lignesPerime, remettreANiveau } from '../../scripts/environnement-porte.mjs';
@@ -191,6 +191,8 @@ function mainTreeMoved(repo: string, sha: string): string | null {
  * tourne, est refusée en code 2 sans rien jouer ni noter, et la sortie nomme celle qui tourne. Les portes jouées sur l'hôte (`gate.host`) n'en prennent pas.
  * Le verdict (0 ou 1, pas 2) est noté par sha dans l'état partagé du dépôt
  * (`gate-verdict.ts`) : le hook pre-push refuse un push dont le sha n'a pas de verdict vert.
+ * L990 : avant toute étape, une acceptation scellée par la session qui code dans les commits que le push enverrait
+ * (`verify-gate-avant.ts`) la rend rouge (code 1, noté), sans rien jouer.
  * Le worktree est retiré dans tous les cas. 0 vert, 1 rouge (avec les tests en
  * échec), 2 rien à rejouer, worktree impossible ou environnement périmé (rien joué).
  */
@@ -330,12 +332,9 @@ async function playGate(ctx: GateCtx): Promise<number> {
   const short = sha.slice(0, 7);
   const base = ctx.env ?? process.env;
   const { env, timeoutMs, ready, mem } = localGate(ctx, base, short);
-  if (allSteps.length === 0) {
-    out('verify --gate : ni porte.test ni porte.build déclarés dans cadence.yaml — rien à rejouer');
-    return 2;
-  }
-  // Ce que la CI joue et que la porte ne joue pas, dit avant le verdict.
-  reportCiParity(repo, out);
+  // Rien à rejouer, la parité porte ↔ CI, une acceptation scellée par la session qui code (L990) : dits avant de jouer.
+  const avant = avantLaPorte({ repo, sha, config, steps: allSteps.length, out });
+  if (avant !== null) return avant;
   const obstacle = mainTreeObstacle(repo, sha);
   const mode = ctx.verify?.inPlace;
   const remote = await tryRemote(ctx, short, (exec, emit) => runSteps(allSteps, exec, emit, config, short));

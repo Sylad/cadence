@@ -96,3 +96,23 @@ interchangeable. By hand: `CADENCE_ACCEPTATION=<path of the file> CADENCE_ACCEPT
 
 `cadence spec reseal` and `spec green` are the lead's gestures: refused in a session where `CADENCE_ORCHESTRATED` is set, and while
 a local task of the lead holds the repository (`cadence local start`).
+
+## Sealed by the session that codes (L990)
+
+`cadence verify --gate` refuses, before playing anything (red, code 1, verdict noted: the push is refused), a commit
+not yet pushed that:
+
+- changes an acceptation (beyond `vert`) **and the code** of the lot: anything but acceptation files, the listed tests,
+  the sheets folder (`spec.dir`), test tooling (`test/`, `tests/`, `__tests__/`, `e2e/`, `fixtures/`, `*.test.*`,
+  `*.spec.*`, a test runner's config at any depth: `vitest.config.*`, `playwright.config.*`, `jest.config.*`,
+  `cypress.config.*`, `*.acceptation.config.*`, L990/t1) and Markdown. The acceptance goes alone, red, before the code,
+  written by another session from the sheet: rewrite the unpushed commits to take the code out;
+- **seals by hand**: a fingerprint written when the file is created or while it is red (only `spec green` seals), or a
+  fingerprint changed without a new `resceaux` entry (`test`, `avant`, `apres`, non-empty `raison`). Rewrite the
+  faulty commit, still unpushed (`git rebase -i <sha>^`, mark it `edit`), so the acceptance keeps its parent's
+  `empreintes` and `resceaux` (L990/t2): one more commit that puts the fingerprint back changes it in turn, is refused
+  too, and leaves the faulty commit in the push. A test that contradicts the sheet is fixed, then resealed by the lead:
+  `cadence spec reseal <lot> <test> --reason "…"`.
+
+Lived on 01-12 (ol-companion L122: test sealed together with the code, then resealed after a change). Commits already
+pushed are not read again.

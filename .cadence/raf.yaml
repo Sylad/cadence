@@ -5586,6 +5586,7 @@ lots:
     status: todo
     estimate: 1
     created: 2026-11-29
+    review: { date: 2026-12-09, verdict: "conforme revue auto 08 h 19 (c0898605) ; conflit docs/lead.md avec L956 résolu par le lead, les deux changements gardés", commit: 09938a2987c82ec333ff795a9e6a7f82464eee1c }
   - id: L960
     title: "Banc sur mini-blue : serveurs laissés vivants après la fin du banc — le 29-11 à 16 h 55, 3 node orphelins tournaient depuis 23 h à 1 j (backend dist/main de 7-ol-companion-L160/c2 du run 2026-11-28-1311, serve.mjs du frontend aether-b68/r1/c1 du run 2026-11-28-1515), bancs pourtant « fini rc=0 recupere=oui ». Attendu : chaque passage tue l'arbre de ses processus (groupe ou cgroup) à sa fin, et le banc signale une fuite. Mesure : après un banc, aucun processus sous ~/banc-mini-blue/racine/runs"
     status: todo

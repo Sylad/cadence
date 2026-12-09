@@ -192,5 +192,22 @@ export function replayRanFile(output, file) {
     .some((line) => !LAUNCHER_ECHO.test(line) && re.test(line));
 }
 
+/**
+ * Les variables par lesquelles vitest ≥ 4.1 (std-env 4, `isAgent`) se sait lancé par un agent de code (Claude Code, Codex, Cursor…) : il prend alors le
+ * reporter « agent », qui n'écrit aucune ligne pour un fichier vert. Un rejeu vert n'y nomme donc pas son fichier et `replayRanFile` ne prouve jamais le
+ * vert (L1002, vécu sous L994 : `cadence run` pose AI_AGENT et CLAUDECODE). EDITOR (devin) et TERM_PROGRAM (kiro) ne comptent que pour ces valeurs.
+ */
+export const VARIABLES_AGENT = ['AI_AGENT', 'CLAUDECODE', 'CLAUDE_CODE', 'REPL_ID', 'GEMINI_CLI', 'CODEX_SANDBOX', 'CODEX_THREAD_ID', 'OPENCODE', 'AUGMENT_AGENT',
+  'GOOSE_PROVIDER', 'JUNIE_DATA', 'JUNIE_SHIM_PATH', 'COPILOT_AGENT', 'COPILOT_CLI', 'CURSOR_AGENT'];
+
+/** L'environnement d'un rejeu (ou d'une porte) sans les variables d'agent : le lanceur écrit la même sortie que sans agent, fichiers verts compris (L1002). */
+export function envSansAgent(env) {
+  const r = { ...env };
+  for (const v of VARIABLES_AGENT) delete r[v];
+  if (/devin/.test(r.EDITOR ?? '')) delete r.EDITOR;
+  if (/kiro/.test(r.TERM_PROGRAM ?? '')) delete r.TERM_PROGRAM;
+  return r;
+}
+
 /** Sortie d'un lanceur qui n'a trouvé aucun test à rejouer : la ligne de fin du lanceur (vitest « No test files found, exiting with code », jest « No tests found, exiting with code », pytest « no tests ran in »), en début de ligne — pas ces mots cités dans le titre ou la sortie d'un test. */
 export const NO_TEST_RAN = /^[^\w\n]{0,40}(?:no test files? found, exiting with code|no tests? found, exiting with code|no tests ran in)\b/im;

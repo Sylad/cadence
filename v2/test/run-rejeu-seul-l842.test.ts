@@ -6,6 +6,7 @@ import { readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { verdictPour } from '../../scripts/verdicts-porte.mjs';
+import { VARIABLES_AGENT } from '../../scripts/rouges-porte.mjs';
 import { jouerRejeu, envRejeu, rejeuDeLaCommande, rejeuxDesTests, rejouerRouges, rougesDotnet, testsReussis, type Joue, type Rejeu } from '../../scripts/rejeu-rouges.mjs';
 import { fichierDeCode, lireEtats, mesurer, rendre } from '../../scripts/passes-porte-rouge.mjs';
 import { executerRun, type Etat } from '../src/run/run.js';
@@ -59,6 +60,12 @@ describe('rejeu seul : la façon de filtrer un test, déclarée ou déduite (L84
     expect(envRejeu({ CADENCE_TEST_WORKERS: 'x', CADENCE_MAX_SESSIONS: '4' }, 32, 0).CADENCE_TEST_WORKERS).toBe('8');
     expect(envRejeu({}, 32, 79).CADENCE_TEST_WORKERS).toBe('4'); // L812/t1 : sous charge, le plancher de la porte, le même calcul
   });
+  it('L1002 : le rejeu joue sans les variables d\'agent (reporter « agent » de vitest ≥ 4.1), le reste de l\'environnement gardé', () => {
+    const env = envRejeu({ AI_AGENT: 'claude-code', CLAUDECODE: '1', CODEX_THREAD_ID: 'x', EDITOR: 'devin', TERM_PROGRAM: 'kiro', PATH: '/bin', CI: 'true' }, 8, 0);
+    for (const v of [...VARIABLES_AGENT, 'EDITOR', 'TERM_PROGRAM']) expect(env).not.toHaveProperty(v);
+    expect(env).toMatchObject({ PATH: '/bin', CI: 'true' });
+    expect(envRejeu({ EDITOR: 'vim', TERM_PROGRAM: 'vscode' }, 8, 0)).toMatchObject({ EDITOR: 'vim', TERM_PROGRAM: 'vscode' });
+  });
 });
 
 describe('rejeu seul : la preuve du vert et les rouges jamais rejoués (L842)', () => {
@@ -101,13 +108,9 @@ describe('rejeu seul : la preuve du vert et les rouges jamais rejoués (L842)', 
   });
 });
 
-/**
- * L994 : les variables par lesquelles vitest ≥ 4.1 (std-env 4, `isAgent`) se sait lancé par un agent de code (Claude Code, Codex, Cursor…). Il prend alors
- * le reporter « agent » : pas de ligne pour un fichier vert, pas de couleur, même avec FORCE_COLOR. La suite de cadence tourne sous un agent (porte d'un
- * cadence run) comme sans (CI) : les vitest imbriqués de ces tests jouent sans elles, pour juger la même sortie partout.
- */
-const VARIABLES_AGENT = ['AI_AGENT', 'CLAUDECODE', 'CLAUDE_CODE', 'REPL_ID', 'GEMINI_CLI', 'CODEX_SANDBOX', 'CODEX_THREAD_ID', 'OPENCODE', 'AUGMENT_AGENT',
-  'GOOSE_PROVIDER', 'JUNIE_DATA', 'JUNIE_SHIM_PATH', 'COPILOT_AGENT', 'COPILOT_CLI', 'CURSOR_AGENT'];
+// L994 : sous un agent (VARIABLES_AGENT), vitest ≥ 4.1 prend le reporter « agent » : pas de ligne pour un fichier vert, pas de couleur, même avec FORCE_COLOR.
+// La suite de cadence tourne sous un agent (porte d'un cadence run) comme sans (CI) : les vitest imbriqués de ces tests jouent sans elles, pour juger la
+// même sortie partout.
 /** L913 : l'environnement d'un vitest imbriqué, coloré ou non. CI=true (la CI, le rejeu de `cadence release`) force la couleur ; NO_COLOR l'emporte. */
 function envCouleur(couleur: boolean): NodeJS.ProcessEnv {
   const { FORCE_COLOR: _f, NO_COLOR: _n, ...env } = process.env;
@@ -184,11 +187,11 @@ it('vide au depart', () => expect(cache).toHaveLength(0));\n`);
     expect(colore.j).toEqual(brut.j);
   }, 60_000);
 
-  // L994, écart constaté et laissé à un lot de code : sous un agent, le reporter « agent » de vitest ≥ 4.1 n'écrit pas la ligne du fichier rejoué vert ;
-  // replayRanFile (scripts/rouges-porte.mjs) ne la trouve pas et le rejeu ne prouve jamais le vert (le rouge reste rouge : jamais un faux vert).
-  // it.fails : ce test passera au rouge le jour où le rejeu saura lire cette sortie, pour qu'on retire ce marqueur.
-  it.fails('sous un agent (AI_AGENT, vitest ≥ 4.1), un rouge vert seul est reconnu sensible', () => {
+  // L1002 (écart vu sous L994) : sous un agent, le reporter « agent » de vitest ≥ 4.1 n'écrit pas la ligne du fichier rejoué vert et replayRanFile
+  // ne prouvait jamais le vert. Le rejeu joue sans les variables d'agent (envRejeu → envSansAgent) : sortie de CI, fichier vert nommé.
+  it('sous un agent (AI_AGENT, CLAUDECODE, vitest ≥ 4.1), un rouge vert seul est reconnu sensible (L1002)', () => {
     vi.stubEnv('AI_AGENT', 'claude-code');
+    vi.stubEnv('CLAUDECODE', '1');
     const d = dossierVitest('rejeu-agent-');
     writeFileSync(join(d, 'a.test.ts'), `import { existsSync, writeFileSync } from 'node:fs';\nimport { describe, expect, it } from 'vitest';\ndescribe('s', () => {
   it('charge (lente)', () => { const vu = existsSync('vu'); writeFileSync('vu', ''); expect(vu).toBe(true); });

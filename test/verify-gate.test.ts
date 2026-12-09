@@ -405,6 +405,12 @@ describe('verify --gate applique orchestrate.testReplay comme la porte des vague
     expect(r.text).toContain('| w=3');
   });
 
+  it('L1002 — la porte et ses rejeux jouent sans les variables d\'agent (reporter « agent » de vitest ≥ 4.1, qui tait les fichiers verts)', async () => {
+    const { repo, sha } = project('porte:\n  test: "echo agent=$AI_AGENT$CLAUDECODE$CODEX_THREAD_ID chemin=${PATH:+oui}; exit 1"\n');
+    const r = await gateIn(repo, sha, { AI_AGENT: 'claude-code', CLAUDECODE: '1', CODEX_THREAD_ID: 'x' });
+    expect(r.text).toContain('| agent= chemin=oui');
+  });
+
   it('L812 — machine chargée (79 pour 32 cœurs) : la porte locale descend au plancher et le dit avant les étapes', async () => {
     const { repo, sha } = project('porte:\n  test: "echo w=$CADENCE_TEST_WORKERS; exit 1"\n');
     const r = await gateIn(repo, sha, {}, 32, 79);

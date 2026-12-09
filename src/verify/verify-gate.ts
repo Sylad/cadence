@@ -21,6 +21,7 @@ import { avantLaPorte } from './verify-gate-avant.js';
 import { tryRemote } from './verify-gate-remote.js';
 import { GATE_TIMEOUT_MS, type Ran } from '../porte/remote-gate.js';
 import { ignorerPerime, lignesPerime, remettreANiveau } from '../../scripts/environnement-porte.mjs';
+import { envSansAgent } from '../../scripts/rouges-porte.mjs';
 import { referenceParDefaut } from '../../scripts/verrou-lot.mjs'; // L963 : la référence des verrous changés par le lot
 import { lignePlafondAtteint, ligneRepli, plafondAtteint, sousPlafond, type Sonde } from '../../scripts/plafond-memoire.mjs'; // run.memoryMax, chaque commande dans un scope systemd plafonné
 import { lireEtapes } from '../../scripts/etapes-porte.mjs'; // mêmes étapes que la porte de cadence run
@@ -287,7 +288,9 @@ function localGate(
   const workers = workersSelonCharge({
     env: { ...base, CADENCE_MAX_SESSIONS: String(configuredCap(base)) }, coeurs: ctx.cores ?? availableParallelism(), charge: ctx.load ?? loadavg()[0],
   });
-  const env = { ...base, [TEST_WORKERS_ENV]: String(workers.workers) };
+  // L1002 : sans les variables d'agent, la porte et ses rejeux écrivent la sortie d'une CI ; sous le reporter « agent » de vitest ≥ 4.1, un fichier rejoué
+  // vert n'est pas nommé et replayRanFile ne prouverait jamais le vert
+  const env = { ...envSansAgent(base), [TEST_WORKERS_ENV]: String(workers.workers) };
   // Moins de workers, plus de temps ; GATE_TIMEOUT_MS vaut pour la part pleine (un délai passé par l'appelant reste le sien)
   const timeoutMs = ctx.timeoutMs ?? delaiSelonWorkers(GATE_TIMEOUT_MS, workers);
   const ready = (cwd: string, from?: string): boolean => {

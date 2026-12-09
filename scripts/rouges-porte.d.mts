@@ -13,3 +13,5 @@ export function replayFile(test: string): string | null;
 export function shellArg(s: string): string;
 export function isComposedGate(command: string): boolean;
 export function replayRanFile(output: string, file: string): boolean;
+export const VARIABLES_AGENT: string[];
+export function envSansAgent<T extends Record<string, string | undefined>>(env: T): T;

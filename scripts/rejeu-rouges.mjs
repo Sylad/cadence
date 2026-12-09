@@ -11,7 +11,9 @@ import { join } from 'node:path';
 import { commandeDePartie, lirePorteTest } from './etapes-porte.mjs';
 import { lirePorteJouee } from './porte-rapide.mjs';
 import { workersSelonCharge } from './workers-charge.mjs';
-import { failedTests, hasUnnamedFailure, isComposedGate, jestTestFiles, NO_TEST_RAN, nodeTestFiles, nodeTestRan, replayFile, replayRanFile, shellArg, stripAnsi } from './rouges-porte.mjs';
+import {
+  envSansAgent, failedTests, hasUnnamedFailure, isComposedGate, jestTestFiles, NO_TEST_RAN, nodeTestFiles, nodeTestRan, replayFile, replayRanFile, shellArg, stripAnsi,
+} from './rouges-porte.mjs';
 
 /** Au-delà de ce nombre de rouges dans une commande, rien n'est rejoué : la charge fait rougir quelques tests, pas une suite entière. */
 export const REJEUX_MAX = 10;
@@ -161,9 +163,10 @@ function prouveVert(r, nom, c) {
 
 /** `CADENCE_TEST_WORKERS` du rejeu, comme la porte locale : celui de l'environnement s'il est un entier positif, sinon la part de la machine
  * (cœurs ÷ CADENCE_MAX_SESSIONS, 2 par défaut) ramenée aux cœurs que la charge laisse libres — le calcul de scripts/workers-charge.mjs ; un
- * testReplay qui écrit `--maxWorkers=$CADENCE_TEST_WORKERS` (celui de cadence) ne sort pas en erreur dans un run. */
+ * testReplay qui écrit `--maxWorkers=$CADENCE_TEST_WORKERS` (celui de cadence) ne sort pas en erreur dans un run. Sans les variables d'agent
+ * (`envSansAgent`, L1002) : sous le reporter « agent » de vitest ≥ 4.1, un fichier rejoué vert ne serait pas nommé, le vert jamais prouvé. */
 export function envRejeu(env, coeurs = availableParallelism(), charge = loadavg()[0]) {
-  return { ...env, CADENCE_TEST_WORKERS: String(workersSelonCharge({ env, coeurs, charge }).workers) };
+  return { ...envSansAgent(env), CADENCE_TEST_WORKERS: String(workersSelonCharge({ env, coeurs, charge }).workers) };
 }
 
 /**

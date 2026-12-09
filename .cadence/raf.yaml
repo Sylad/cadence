@@ -5904,6 +5904,8 @@ lots:
     review: { date: 2026-12-02, verdict: "non conforme (1 correction) — tmp/lead/revue-L993.md : tempsEcran compte aussi tests, builds et commits (v2/src/bench/ecran.ts:53/67/69) alors que docs/v2/banc.md:328 les dit exclus ; mineur : vider ARGS_WEBGL laisse les tests verts", commit: null }
     tasks:
       - { id: t1, title: "Suite de L993 : tempsEcran exclut tests, builds et commits comme le dit docs/v2/banc.md:328 (ecran.ts:53/67/69) ; un test qui tombe si ARGS_WEBGL est vidé ; tmp/lead/revue-L993.md", status: todo }
+    notes:
+      - { date: 2026-12-09, text: "budget bench 3555 ; budget sequence 1204 — décision du lead 09-12 15 h 40 (option A) : la règle de temps d'écran reste dans v2/src/bench/ecran.ts, là où la revue l'a lue ; la sortir dans scripts/ pour passer sous R29 serait le contournement que L951 interdit" }
   - id: L994
     title: "Monter vitest 4 et eslint-plugin-sonarjs 4 (lot de config) : fermer les 6 alertes modérées @vitest/mocker restantes après L870, retirer les overrides tinypool et minimatch (revue L870, 02-12)"
     config: true

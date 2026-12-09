@@ -5900,7 +5900,7 @@ lots:
     finished: 2026-12-02
   - id: L993
     title: "Banc : recette de capture du globe WebGL sans tête sur mini-blue pour les bras (les deux bras y perdent 190 à 710 s par étape à faire marcher Playwright, 02-12, tmp/lead/diag-banc-3.0.0.md). Mesure : temps « app + Playwright » par étape avant et après"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-02
     review: { date: 2026-12-09, verdict: conforme — revue auto dark-blue/L993 a731649a (.cadence/revues/cadence-L993.md) ; code reporté sur main à la main (conflit du seul plan), commit: 60be142c08e3ed4d92ef012ada612cbba7592ce1 }
@@ -5908,6 +5908,8 @@ lots:
       - { id: t1, title: "Suite de L993 : tempsEcran exclut tests, builds et commits comme le dit docs/v2/banc.md:328 (ecran.ts:53/67/69) ; un test qui tombe si ARGS_WEBGL est vidé ; tmp/lead/revue-L993.md", status: done }
     notes:
       - { date: 2026-12-09, text: "budget bench 3555 ; budget sequence 1204 — décision du lead 09-12 15 h 40 (option A) : la règle de temps d'écran reste dans v2/src/bench/ecran.ts, là où la revue l'a lue ; la sortir dans scripts/ pour passer sous R29 serait le contournement que L951 interdit" }
+    started: 2026-12-09
+    finished: 2026-12-09
   - id: L994
     title: "Monter vitest 4 et eslint-plugin-sonarjs 4 (lot de config) : fermer les 6 alertes modérées @vitest/mocker restantes après L870, retirer les overrides tinypool et minimatch (revue L870, 02-12)"
     config: true

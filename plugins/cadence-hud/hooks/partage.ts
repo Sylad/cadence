@@ -1,15 +1,16 @@
 // ── L712 (D-20) : le partage de la hauteur du panneau des lots — l'arbre des lots d'abord, les blocs secondaires ensuite ───────────
 
 /** Les blocs secondaires du panneau, au-dessus de l'arbre des lots. */
-export type Bloc = 'banc' | 'livraisons' | 'depenses' | 'decisions'
+export type Bloc = 'banc' | 'livraisons' | 'decisions'
 
 /** L'ordre dans lequel les blocs cèdent leur place à l'arbre : le banc d'abord, les décisions en dernier. */
-export const CEDENT: readonly Bloc[] = ['banc', 'livraisons', 'depenses', 'decisions']
+export const CEDENT: readonly Bloc[] = ['banc', 'livraisons', 'decisions']
 
 /**
  * La hauteur laissée à chaque bloc dans un corps de `corps` lignes quand l'arbre en demande `arbre` : tant que l'arbre n'a pas sa part, les blocs se replient
  * en une ligne dans l'ordre CEDENT, puis cèdent leur dernière ligne dans le même ordre. `tailles` : la hauteur que chaque bloc prendrait seul (0 : absent) ;
- * `planchers` : les lignes qu'un bloc garde quoi qu'il arrive (la ligne ⚠ d'un lot en dépassement, L414 : le signal ne disparaît jamais faute de place).
+ * `planchers` : les lignes qu'un bloc garde quoi qu'il arrive (L717 : la ligne repliée du dernier verdict du banc).
+ * L980 : le bloc des dépenses (L414, lots de vague) est retiré avec les vagues ; une dépense des runs viendra avec son propre bloc.
  */
 export const partage = (corps: number, arbre: number, tailles: Readonly<Record<Bloc, number>>, planchers: Readonly<Partial<Record<Bloc, number>>> = {}): Record<Bloc, number> => {
   const h = { ...tailles }

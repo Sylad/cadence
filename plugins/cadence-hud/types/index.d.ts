@@ -283,8 +283,6 @@ declare module 'claude-code' {
       lotsDeliveries: FailedDelivery[]
       /** La dernière livraison de chaque projet lue pour le panneau des lots (L415). */
       lotsLast: LastDelivery[]
-      /** Le temps habituel d'un lot (minutes) par classe de taille, lu de `cadence perf --json` (L414) ; vide tant qu'il n'a pas répondu. */
-      lotsTypical: Record<string, number>
       /** Heure (ms) de la dernière lecture réussie du panneau des lots. */
       lotsAt: number
       /** L996 : le panneau des machines (`/hud machines`) : la dernière lecture des autres machines ; null avant la première. */

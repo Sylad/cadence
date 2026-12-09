@@ -10,6 +10,6 @@ if (entree?.tool_name === 'Bash' && entree.tool_input?.run_in_background === tru
   const max = Number(process.env.BASH_MAX_TIMEOUT_MS) || 600000;
   process.stderr.write(`Refusé par cadence run (issue #63) : dans cette session sans interface, la fin d'une commande en arrière-plan ne te réveille jamais `
     + `et le run attendrait sans fin. Relance la même commande au premier plan, sans run_in_background, avec un timeout en millisecondes à la hauteur `
-    + `de sa durée, porte du dépôt comprise (orchestrate.test de cadence.yaml), jusqu'à ${max} ms. Une commande plus longue : joue ses parties une à une.\n`);
+    + `de sa durée, porte du dépôt comprise (porte.test de cadence.yaml), jusqu'à ${max} ms. Une commande plus longue : joue ses parties une à une.\n`);
   process.exit(2);
 }

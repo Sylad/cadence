@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderChildren, Timer } from 'claude-code'
 
-import type { AgentsSummary, CommandInfo, LeadHold, LiveRun, LotsNotice, ModelsSummary, ShownRun, Usage, Wave } from '../types'
+import type { AgentsSummary, CommandInfo, LeadHold, LiveRun, LotsNotice, ModelsSummary, ShownRun, Usage } from '../types'
 import { benchOf, clientOf, isGitRepo, isRecord, NOTICE_LOOK, onlyBooleans, planStamps, runLotsOf, shippedFolded } from './aides'
 import { CONTEXT_WRITER, COLLECTOR, QUOTA_WRITER, DEFAULT_CAP, DELIVERIES, LAST_DELIVERIES, LAUNCH_FOLDER, parseCollected, publicationsOf } from './collect'
 import { bancDetail, bancLine, enCoursLine, readBench } from './banc'
@@ -9,7 +9,6 @@ import { tenues } from './tenue'
 import { runRowsOf } from './run-rows'
 import { buildDecisions, decisionsOf, parseDeliveries } from './decisions'
 import { buildDeliveries, deliveriesHeight, deliveriesOf, parseLastDeliveries } from './deliveries'
-import { buildSpend, spendHeight, spendOf } from './spend'
 import { attributeTurn, bar, closeLine, colorOfLot, colorOfPercent, commandLabel, commandsText, endedCommands, endedOwners, fit, expiredHolds,
   expiredHoldText, fitSegments, historyLine, holdAlive, holdText, isInside, k, launchFolder, limitLabel, liveHolds, modelsText, notifiedEnd,
   parseAmbiguous, RESET_BACK, isRunLive, shortModel, slotsLine, splitCommands, staleHoldText,
@@ -39,10 +38,9 @@ const owners = atom({ plugin: 'cadence-hud', key: 'commandOwners' } as const, {}
 const info = atom({ plugin: 'cadence-hud', key: 'commandInfo' } as const, {})
 const models = atom({ plugin: 'cadence-hud', key: 'models' } as const, { byModel: {}, usdSeen: 0 })
 /**
- * L855 (retrait des vagues R6) : le collecteur ne lit plus les vagues (aucune ne tourne depuis L850). La bande n'en montre plus ; le panneau des lots garde, pour
- * l'instant, ses entrées de vague (lots en cours de vague, dépense par lot de vague), qu'il reçoit vides.
+ * L855 (retrait des vagues R6) : le collecteur ne lit plus les vagues (aucune ne tourne depuis L850), ni la bande ni le panneau des lots n'en montrent ;
+ * L980 : le bloc « lots en cours : budget et durée » (L414), qui ne lisait que des lots de vague, est retiré avec elles.
  */
-const AUCUNE_VAGUE: readonly Wave[] = []
 const leadHolds = atom({ plugin: 'cadence-hud', key: 'leadHolds' } as const, [])
 const liveRuns = atom({ plugin: 'cadence-hud', key: 'liveRuns' } as const, [])
 /** Les runs de cadence run à montrer avec leur état (L687). */
@@ -60,8 +58,6 @@ const lotsNotice = atom({ plugin: 'cadence-hud', key: 'lotsNotice' } as const, n
 const lotsDeliveries = atom({ plugin: 'cadence-hud', key: 'lotsDeliveries' } as const, [])
 /** La dernière livraison de chaque projet (L415), lue du journal de `cadence deliver` avec les livraisons en échec. */
 const lotsLast = atom({ plugin: 'cadence-hud', key: 'lotsLast' } as const, [])
-/** Le temps habituel d'un lot par classe de taille (minutes), lu de `cadence perf --json` (L414) ; vide tant qu'il n'a pas répondu. */
-const lotsTypical = atom({ plugin: 'cadence-hud', key: 'lotsTypical' } as const, {})
 const lotsAt = atom({ plugin: 'cadence-hud', key: 'lotsAt' } as const, 0)
 const error = atom({ plugin: 'cadence-hud', key: 'error' } as const, null)
 const banc = atom({ plugin: 'cadence-hud', key: 'banc' } as const, null)
@@ -744,9 +740,9 @@ export const register: Register = on => {
 
   // Le panneau des lots (L401) : lecture seule, l'arbre des lots non clos de chaque projet du dossier (lead tour --json).
   on('ui.render', { component: 'Pane', requestId: LOTS_PANE }, async ($, e) => {
-    const [board, failed, readAt, at, folds, views, notice, deliveries, typical, latest, bench, runsNow] = await Promise.all([
+    const [board, failed, readAt, at, folds, views, notice, deliveries, latest, bench, runsNow] = await Promise.all([
       read($, lotsBoard), read($, lotsFailed), read($, lotsAt), read($, now), read($, lotsFolds), read($, lotsViews), read($, lotsNotice),
-      read($, lotsDeliveries), read($, lotsTypical), read($, lotsLast), read($, banc), read($, shownRuns),
+      read($, lotsDeliveries), read($, lotsLast), read($, banc), read($, shownRuns),
     ])
     const table = $.ui.resolve(e)
     const { Box, Text, Button } = table
@@ -775,29 +771,25 @@ export const register: Register = on => {
     // « ce qui attend une décision » (L412) : au plus la moitié du corps ; L855 : les livraisons en échec seules (les décisions de vague sont parties avec elles)
     const bodyRows = e.props.scroll.bodyRows
     const decisions = buildDecisions(decisionsOf(deliveries), columns, Math.max(3, Math.floor(bodyRows / 2)))
-    // « lots en cours : budget et durée » (L414), sous les décisions : au plus le quart du corps, décisions et dépenses ensemble au plus la moitié ; un lot en dépassement garde ses deux lignes (spendHeight)
-    const spendRows = spendOf(AUCUNE_VAGUE, typical, at)
-    const spend = buildSpend(spendRows, columns, spendHeight(spendRows, bodyRows, decisions.lines.length))
-    // « dernière livraison par projet » (L415), sous les dépenses : ce que décisions et dépenses laissent de la moitié du corps
+    // « dernière livraison par projet » (L415), sous les décisions : ce que les décisions laissent de la moitié du corps
     const deliveryRows = deliveriesOf(latest, board, at)
-    const shipped = buildDeliveries(deliveryRows, columns, deliveriesHeight(deliveryRows.length, bodyRows, decisions.lines.length + spend.lines.length))
+    const shipped = buildDeliveries(deliveryRows, columns, deliveriesHeight(deliveryRows.length, bodyRows, decisions.lines.length))
     // les 5 derniers passages du banc de cadence 2 (Task 16), sous les livraisons, et le passage en cours avant eux ; rien sans historique
     // L716 : la ligne du passage en cours est dans la bande, qui ne cède pas sa place ; le panneau garde l'historique
     const benchDetail = bench && bench.length > 0 ? bancDetail(bench) : []
     const { lines: benchLines, folded: benchFolded } = benchOf(benchDetail, bench?.length ?? 0)
 
-    // le partage de la hauteur (L712) : l'arbre des lots d'abord ; tant qu'il n'a pas de quoi montrer ses projets en cours, le banc, les livraisons, les dépenses puis les décisions
+    // le partage de la hauteur (L712) : l'arbre des lots d'abord ; tant qu'il n'a pas de quoi montrer ses projets en cours, le banc, les livraisons puis les décisions
     // se replient en une ligne, puis cèdent cette ligne, dans cet ordre
     // L687 : les lots que joue un run vivant de cadence run (le dossier de son dépôt fait le projet, comme pour une vague)
     const runLots = runLotsOf(runsNow)
     const panelInput = board && !board.outdated ? { rows: board.rows, columns, folds, views, runs: runLots } : undefined
     const treeNeed = panelInput ? besoinArbre(panelInput, bodyRows) : 1
-    const tailles = { decisions: decisions.lines.length, depenses: spend.lines.length, livraisons: shipped.lines.length, banc: benchLines.length }
-    const planchers = { depenses: spend.lines.some(l => l.tone === 'warning') ? 1 : 0 }
-    const cede = partage(bodyRows, treeNeed, tailles, planchers)
+    const tailles = { decisions: decisions.lines.length, livraisons: shipped.lines.length, banc: benchLines.length }
+    const cede = partage(bodyRows, treeNeed, tailles)
     // L717 : le dernier verdict du banc (la bande ne le montre pas panneau ouvert) garde sa ligne repliée, les autres blocs cédant la leur avant elle, mais seulement si
     // l'arbre a encore sa part : dans la hauteur qui lui reste, un lot et tous ses lots en cours (L712) ; sinon elle cède sa place, comme avant
-    const garde = cede.banc === 0 && benchLines.length > 0 && panelInput ? partage(bodyRows, treeNeed, tailles, { ...planchers, banc: 1 }) : undefined
+    const garde = cede.banc === 0 && benchLines.length > 0 && panelInput ? partage(bodyRows, treeNeed, tailles, { banc: 1 }) : undefined
     const arbreEntier = (h: Record<Bloc, number>) => {
       const panel = buildPanel({ ...panelInput!, height: bodyRows - CEDENT.reduce((n, b) => n + h[b], 0) })
       return panel.lines.length > 0 && panel.enCours === 0
@@ -805,7 +797,6 @@ export const register: Register = on => {
     const share = garde && arbreEntier(garde) ? garde : cede
     const rouges = deliveryRows.filter(r => r.status === 'rouge').length
     const decisionLines = lignesDuBloc(decisions.lines, decisions.lines[0], share.decisions)
-    const spendLines = lignesDuBloc(spend.lines, spend.lines.find(l => l.tone === 'warning') ?? spend.lines[0], share.depenses)
     const shippedLines = lignesDuBloc(shipped.lines, shippedFolded(shipped.lines[0], rouges, columns), share.livraisons)
     const benchShown = lignesDuBloc(benchLines, benchFolded, share.banc)
 
@@ -813,15 +804,6 @@ export const register: Register = on => {
       <Box key="decisions" flexDirection="column">
         {decisionLines.map((l, i) => (
           <Text key={`d${i}`} bold={l.tone === 'title'} dimColor={l.tone === 'subtle'} color={l.tone === 'error' ? 'error' : undefined} wrap="truncate-end">
-            {l.text}
-          </Text>
-        ))}
-      </Box>
-    )
-    const spendBlock = spendLines.length > 0 && (
-      <Box key="spend" flexDirection="column">
-        {spendLines.map((l, i) => (
-          <Text key={`s${i}`} bold={l.tone === 'title'} color={l.tone === 'warning' ? 'warning' : undefined} wrap="truncate-end">
             {l.text}
           </Text>
         ))}
@@ -855,7 +837,7 @@ export const register: Register = on => {
       // l'ordre des projets (L449) : une région de plus, une ligne par projet (et son titre), quand il y a un ordre à ranger (deux projets au moins) ;
       // elle prend ses lignes sur l'arbre et ne vient que s'il lui reste de quoi montrer le nom de chaque projet et un lot (2 lignes par projet), et ce que l'arbre demande (L712)
       const ranked = projectsOf(board.rows)
-      const room = bodyRows - decisionLines.length - spendLines.length - shippedLines.length - benchShown.length
+      const room = bodyRows - decisionLines.length - shippedLines.length - benchShown.length
       const showOrder = Client !== undefined && ranked.length >= 2 && room - (ranked.length + 1) >= Math.max(2 * ranked.length + 1, treeNeed)
       // D-1, suite de L716 : chaque projet de l'ordre porte sa barre d'avancement ; c'est le seul endroit où elle est dessinée (la bande ne la montre plus)
       const order = showOrder && (
@@ -965,7 +947,6 @@ export const register: Register = on => {
         {header}
         {result}
         {decisionBlock}
-        {spendBlock}
         {deliveriesBlock}
         {benchBlock}
         {body}

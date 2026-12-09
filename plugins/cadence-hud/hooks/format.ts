@@ -1,6 +1,6 @@
 import type { ThemeKey } from 'claude-code'
 
-import type { CommandInfo, LeadHold, LiveRun, ModelsSummary, ShownRun, Wave } from '../types'
+import type { CommandInfo, LeadHold, LiveRun, ModelsSummary, ShownRun } from '../types'
 
 /** Couleur d'un taux d'occupation (contexte, fenêtre, budget) : vert, puis orange, puis rouge. */
 export const colorOfPercent = (percent: number | undefined, warn = 60, bad = 85): ThemeKey =>
@@ -235,9 +235,6 @@ export const trackCommand = (ids: readonly string[], id: string, isRunning: bool
 /** Une commande sans fin vue depuis cette durée n'est plus comptée « en cours » : son avis de fin s'est sans doute perdu. */
 export const STALE_COMMAND_MS = 60 * 60_000
 
-/** Une vague terminée reste affichée (en gris) ce temps, puis la bande l'oublie. */
-export const WAVE_LINGER_MS = 30 * 60_000
-
 /** Le nom d'une commande d'arrière-plan sur une ligne : sa description, sinon sa commande, 50 caractères au plus. */
 export const commandLabel = (_tool: string, input: unknown): string => {
   if (typeof input !== 'object' || input === null) return ''
@@ -289,13 +286,6 @@ export const endedOwners = (owners: Readonly<Record<string, string>>, agents: re
     return s === undefined || s === 'completed' || s === 'failed' || s === 'killed'
   }
   return [...new Set(Object.values(owners))].filter(gone)
-}
-
-/** Une vague vivante s'affiche toujours ; une vague terminée jusqu'à `WAVE_LINGER_MS` après sa fin (date inconnue : affichée). */
-export const isWaveShown = (wave: Wave, now: number): boolean => {
-  if (wave.live || !wave.ended) return true
-  const t = Date.parse(wave.ended)
-  return !Number.isFinite(t) || now - t < WAVE_LINGER_MS
 }
 
 // ── L149 : avancement des plans par projet (D-1, suite de L716 : dessiné dans l'ordre des projets du panneau seulement) ──────────────────────────────────────────────────────────────────

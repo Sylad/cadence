@@ -9,14 +9,15 @@ import type { LotsRow, TourLot } from '../types'
 
 const lot = (id: string, status: 'todo' | 'doing' = 'todo'): TourLot => ({ id, title: `Titre ${id}`, status, after: [] })
 const row = (project: string, lots: TourLot[]): LotsRow => ({ project, lots })
-/** La capture du 12-11 : cadence a L679 en cours ; au-dessus de l'arbre, 3 lignes de décisions, 2 de dépenses, 3 de livraisons et le banc (titre et 5 passages). */
-const CAPTURE = { decisions: 3, depenses: 2, livraisons: 3, banc: 6 }
+/** La capture du 12-11 : cadence a L679 en cours ; au-dessus de l'arbre, 3 lignes de décisions, 3 de livraisons et le banc (titre et 5 passages).
+ *  Elle avait aussi 2 lignes de dépenses, bloc retiré par L980 : le corps de 18 lignes devient 16, pour la même place laissée à l'arbre. */
+const CAPTURE = { decisions: 3, livraisons: 3, banc: 6 }
 const BOARD = [row('cadence', [lot('L679', 'doing'), lot('L680'), lot('L681')]), row('ol', [lot('L80')])]
 const input = (rows: LotsRow[] = BOARD) => ({ rows, columns: 70 })
 const lotsOf = (rows: LotsRow[], height: number) => buildPanel({ ...input(rows), height }).lines.filter(l => l.kind === 'lot').map(l => (l as { id: string }).id)
 
 test('L712 — la répartition de la capture : avant L712 l’arbre n’avait plus de quoi montrer un lot', () => {
-  const corps = 18
+  const corps = 16
   const avant = corps - Object.values(CAPTURE).reduce((a, b) => a + b, 0)
   expect(lotsOf(BOARD, avant)).toEqual([]) // le panneau disait alors « Aucun lot non clos »
   const h = partage(corps, besoinArbre(input(), corps), CAPTURE)
@@ -26,24 +27,25 @@ test('L712 — la répartition de la capture : avant L712 l’arbre n’avait pl
   expect(h.decisions).toBe(CAPTURE.decisions) // les décisions, en dernier, restent entières
 })
 
-test('L712 — l’ordre de repli : banc, livraisons, dépenses, décisions en une ligne, puis à zéro dans le même ordre', () => {
-  expect(CEDENT).toEqual(['banc', 'livraisons', 'depenses', 'decisions'])
-  const t = { decisions: 4, depenses: 3, livraisons: 3, banc: 6 }
+test('L712 — l’ordre de repli : banc, livraisons, décisions en une ligne, puis à zéro dans le même ordre (L980 : sans bloc des dépenses)', () => {
+  expect(CEDENT).toEqual(['banc', 'livraisons', 'decisions'])
+  const t = { decisions: 4, livraisons: 3, banc: 6 }
   expect(partage(40, 10, t)).toEqual(t) // la place suffit : rien ne bouge
-  expect(partage(21, 10, t)).toEqual({ decisions: 4, depenses: 3, livraisons: 3, banc: 1 })
-  expect(partage(20, 10, t)).toEqual({ decisions: 4, depenses: 3, livraisons: 1, banc: 1 })
-  expect(partage(18, 10, t)).toEqual({ decisions: 4, depenses: 1, livraisons: 1, banc: 1 })
-  expect(partage(16, 10, t)).toEqual({ decisions: 1, depenses: 1, livraisons: 1, banc: 1 })
-  expect(partage(13, 10, t)).toEqual({ decisions: 1, depenses: 1, livraisons: 1, banc: 0 })
-  expect(partage(12, 10, t)).toEqual({ decisions: 1, depenses: 1, livraisons: 0, banc: 0 })
-  expect(partage(11, 10, t)).toEqual({ decisions: 1, depenses: 0, livraisons: 0, banc: 0 })
-  expect(partage(10, 10, t)).toEqual({ decisions: 0, depenses: 0, livraisons: 0, banc: 0 })
-  expect(partage(3, 10, t)).toEqual({ decisions: 0, depenses: 0, livraisons: 0, banc: 0 })
+  expect(partage(23, 10, t)).toEqual(t)
+  expect(partage(22, 10, t)).toEqual({ decisions: 4, livraisons: 3, banc: 1 })
+  expect(partage(18, 10, t)).toEqual({ decisions: 4, livraisons: 3, banc: 1 })
+  expect(partage(17, 10, t)).toEqual({ decisions: 4, livraisons: 1, banc: 1 })
+  expect(partage(15, 10, t)).toEqual({ decisions: 1, livraisons: 1, banc: 1 })
+  expect(partage(13, 10, t)).toEqual({ decisions: 1, livraisons: 1, banc: 1 })
+  expect(partage(12, 10, t)).toEqual({ decisions: 1, livraisons: 1, banc: 0 })
+  expect(partage(11, 10, t)).toEqual({ decisions: 1, livraisons: 0, banc: 0 })
+  expect(partage(10, 10, t)).toEqual({ decisions: 0, livraisons: 0, banc: 0 })
+  expect(partage(3, 10, t)).toEqual({ decisions: 0, livraisons: 0, banc: 0 })
 })
 
-test('L712 — un lot en dépassement garde sa ligne ⚠ (plancher, L414)', () => {
-  const t = { decisions: 4, depenses: 3, livraisons: 3, banc: 6 }
-  expect(partage(5, 10, t, { depenses: 1 })).toEqual({ decisions: 0, depenses: 1, livraisons: 0, banc: 0 })
+test('L712 — un bloc avec un plancher garde sa ligne (L717 : le dernier verdict du banc)', () => {
+  const t = { decisions: 4, livraisons: 3, banc: 6 }
+  expect(partage(5, 10, t, { banc: 1 })).toEqual({ decisions: 0, livraisons: 0, banc: 1 })
 })
 
 test('L712 — lignesDuBloc : toutes, la ligne repliée, ou rien', () => {

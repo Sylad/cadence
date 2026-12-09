@@ -167,4 +167,40 @@ describe('L910 : sur une branche tenue, mise en attente puis appliquée et commi
     expect(entry(dir, 'D-4').texte).toBe('neuve');
     expect(registryDirt(dir)).toBe(`?? ${DIR}/D-4.json`);
   });
+  // L961 : le cas ci-dessus n'a qu'une écriture ; quand d'autres la suivent, le commit refusé du registre arrête l'application là (attente-commit.ts).
+  it('un commit du registre refusé arrête l application : l entrée jouée reste à commiter, les écritures suivantes restent en attente', () => {
+    const dir = project();
+    const unhold = holdRepo(dir, 'porte', 'porte');
+    try {
+      expect(raf(dir, '2026-11-25', 'demande', 'new', 'refusée au commit').code).toBe(0);
+      expect(raf(dir, '2026-11-25', 'add', 'Lot d après').code).toBe(0);
+      expect(raf(dir, '2026-11-25', 'demande', 'new', 'ensuite').code).toBe(0);
+    } finally {
+      unhold();
+    }
+    const hooks = join(dir, '.git', 'hooks');
+    mkdirSync(hooks, { recursive: true });
+    writeFileSync(join(hooks, 'commit-msg'), '#!/bin/sh\nif grep -q "D-4 " "$1"; then echo "D-4 refusée" >&2; exit 1; fi\n', { mode: 0o755 });
+    const head = git(dir, 'rev-parse', 'HEAD');
+    const r = raf(dir, '2026-11-25', 'attente', 'appliquer');
+    expect(r.code).toBe(1);
+    expect(r.out).toMatch(/registre des demandes non commité \(D-4 refusée\) : \.cadence\/demandes\/D-4\.json à commiter/);
+    expect(r.out).toMatch(/1 écriture\(s\) appliquée\(s\), 2 restée\(s\) en attente \(registre des demandes non commité après raf demande new --id D-4 .*refusée au commit\)/);
+    expect(r.out).not.toMatch(/plan commité|D-5/);
+    // Rien n'est commité ; l'entrée jouée reste dans l'arbre, les suivantes ne sont pas jouées et restent en attente, dans l'ordre.
+    expect(git(dir, 'rev-parse', 'HEAD')).toBe(head);
+    expect(entry(dir, 'D-4').texte).toBe('refusée au commit');
+    expect(registryDirt(dir)).toBe(`?? ${DIR}/D-4.json`);
+    expect(ids(dir)).toEqual(['D-1.json', 'D-3.json', 'D-4.json']);
+    expect(raf(dir, '2026-11-25', 'list').out).not.toMatch(/Lot d après/);
+    expect(readPending(dir).map((w) => w.argv)).toEqual([
+      ['add', 'Lot d après'], ['demande', 'new', '--id', 'D-5', '--jour', '2026-11-25', '--', 'ensuite']]);
+    // Le hook levé, l'application reprend où elle s'était arrêtée.
+    writeFileSync(join(hooks, 'commit-msg'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    const ok = raf(dir, '2026-11-25', 'attente', 'appliquer');
+    expect(ok.code).toBe(0);
+    expect(ok.out).toMatch(/plan commité \w+ : plan: L1 ajouté\n.*registre des demandes commité \w+ : D-5/s);
+    expect(readPending(dir)).toEqual([]);
+    expect(registryDirt(dir)).toBe(`?? ${DIR}/D-4.json`);
+  });
 });

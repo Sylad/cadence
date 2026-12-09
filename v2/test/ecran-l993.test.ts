@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFailed } from 'vitest';
 import { BancInvalide, chargerBanc, type Banc } from '../src/bench/banc.js';
 import { lancerBras, type Executeur } from '../src/bench/bras.js';
 import { lireEcran, paragrapheEcran, poserRecette, RECETTE, tempsEcran, type Ecran } from '../src/bench/ecran.js';
@@ -198,9 +198,16 @@ const chemins = cheminsPlaywright(process.cwd(), process.env, ps, existsSync(npx
 const sonde = await (async () => { for (const c of chemins) { try { const pw = createRequire(join(c, 'package.json'))(c); const b = await pw.chromium.launch({ headless: true }); await b.close(); return { navigateur: true }; } catch { /* paquet suivant */ } } return {}; })();
 const largeurPng = (f: string) => readFileSync(f).readUInt32BE(16);
 
+// Le budget d'un test qui lance Chromium : la recette se donne elle-même 60 s pour charger la page (page.goto) et autant pour le sélecteur attendu ;
+// un test à 60 s était coupé par vitest avant que la recette ne dise où elle en est (porte du 09-12 : « Test timed out in 60000ms », rouge aussi rejoué seul,
+// vert en 1 à 2 s sur Big-Blue, même sous 40 processus qui occupent ses 20 cœurs).
+const NAVIGATEUR_MS = 120_000;
+
 describe.skipIf(!sonde.navigateur)('L993 — la recette jouée (navigateur réel, WebGL logiciel)', () => {
   const lancer = async (argv: string[], o: { ici?: string; chemins?: string[] } = {}) => {
     const sortie = dossierTemp('ecran-sortie-'), lignes: string[] = [];
+    // un rouge (délai dépassé compris) montre les lignes de la recette déjà écrites : l'étape où elle s'est arrêtée
+    onTestFailed(() => console.error(`recette d'écran, lignes écrites avant l'échec :\n${lignes.join('\n') || '(aucune)'}`));
     const code = await main([...argv, '--sortie', sortie, '--pause', '200'], { env: { ...process.env, CADENCE_PORT: '' }, cwd: process.cwd(), out: (l: string) => lignes.push(l), chemins: o.chemins ?? chemins, ici: o.ici ?? dossierTemp('ecran-ici-') });
     return { code, texte: lignes.join('\n'), sortie };
   };
@@ -220,13 +227,13 @@ describe.skipIf(!sonde.navigateur)('L993 — la recette jouée (navigateur réel
     const port = /port (\d+)/.exec(r.texte)![1];
     await new Promise((ok) => setTimeout(ok, 500));
     expect(await fetch(`http://127.0.0.1:${port}/`).then(() => 'répond', () => 'arrêtée')).toBe('arrêtée');
-  }, 120_000);
+  }, NAVIGATEUR_MS);
 
   it('un canvas que rien ne dessine est signalé', async () => {
     const r = await lancer(['--commande', ECRAN.commande, '--url', ECRAN.url, '--chemin', '/vide.html', '--largeurs', '800']);
     expect(r.code, r.texte).toBe(0);
     expect(r.texte).toMatch(/⚠ canvas 800×900 uniforme : rien n'y est dessiné/);
-  }, 60_000);
+  }, NAVIGATEUR_MS);
 
   it('l\'app qui s\'arrête avant de répondre : code 4, journal nommé, sans attendre le délai', async () => {
     const t = Date.now(), r = await lancer(['--commande', 'echo panne; exit 3', '--url', ECRAN.url, '--delai', '60']);
@@ -243,7 +250,7 @@ describe.skipIf(!sonde.navigateur)('L993 — la recette jouée (navigateur réel
     const sans = await lancerWebgl(chemins.slice(0, 1), ['--use-gl=disabled']);
     expect(sans).not.toHaveProperty('navigateur');
     expect(sans.essais).toEqual([`${chemins[0]} : Chromium lancé, mais sans WebGL`]);
-  }, 60_000);
+  }, NAVIGATEUR_MS);
 
   it('option inconnue : code 2 avant de lancer quoi que ce soit', async () => {
     const r = await lancer(['--port', '3']);

@@ -5562,9 +5562,12 @@ lots:
     finished: 2026-12-08
   - id: L956
     title: "Une publication ou un banc en cours se voit : cadence lead tour, la barre et le panneau affichent « cadence tenu par la publication 2.0.x (depuis hh:mm, étape) » ou « par le banc <id> », avec ce qui reste bloqué (runs, portes) — vécu 29-11 : 35 min sans run cadence, invisible pour Sylvain. Mesure : aucune attente de publication ou de banc que Sylvain découvre en demandant pourquoi rien ne tourne"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-11-29
+    review: { date: 2026-12-09, verdict: "conforme : revue auto f9b45269 (.cadence/revues/cadence-L956.md), reporté sur main 4a3f7a6c", commit: 4a3f7a6c78b08253d5c0029f1c5d981cac9cddef }
+    started: 2026-12-09
+    finished: 2026-12-09
   - id: L957
     title: "Publication 2.0.20 rouge en CI : v2/test/banc-mini-blue-l901.test.ts (2 tests, « banc arrêté avant de mesurer ») exige claude sur le PATH — banc-mini-blue-distant.sh:45 rend rc=93 « prérequis absents : claude » sur le runner GitHub au lieu du rc=94 attendu ; verts en local. Les tests doivent fournir un claude factice (PATH) ou BANC_MB_COMMANDE, et la porte locale doit attraper ce genre de dépendance à la machine (vécu 29-11, run 46274416158)"
     status: done

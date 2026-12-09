@@ -6018,9 +6018,12 @@ lots:
     finished: 2026-12-09
   - id: L1005
     title: "Escalade Fable (L726) sur un plan en lecture seule : maritime UXW-4 a eu 2 revues non conformes (notées par scripts/raf.py note, pas raf review) et sa 3e passe a tourné en Opus le 02-12 ; le lead a dû passer --modele fable à la 4e. Attendu : cadence run compte les passes de correction intégrées du lot (runs --lot relancés), sans dépendre de raf review. Mesure : la 3e passe d'un lot de plan en lecture seule part en Fable d'office."
-    status: todo
+    status: done
     estimate: 0.25
     created: 2026-12-02
+    review: { date: 2026-12-09, verdict: "conforme : revue auto f296fc9b (.cadence/revues/cadence-L1005.md), reporté sur main 9b0fc63d", commit: 9b0fc63d03af952797ac548c99a25c71aeb9cecf }
+    started: 2026-12-09
+    finished: 2026-12-09
   - id: L1006
     title: "cadence sondes à 390 px : 0 contrôle balayé sur claude-code-codex (code 4) — la passe se dit faite sans rien mesurer (QA L84-L85, 02-12, tmp/lead/qa-codex-L84-L85.md, tmp/qa-L84-L85/). Mesure : à 390, au moins les contrôles visibles de l'en-tête et du menu sont balayés, ou la passe est marquée partielle (code 3)"
     status: done

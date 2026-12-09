@@ -5607,9 +5607,12 @@ lots:
     finished: 2026-12-09
   - id: L962
     title: "Suite L894 : appliquer l'attente n'imprime plus « plan non commité … à commiter » avant « plan commité <sha> » (src/plan-uncommitted.ts:18) ; add --parent commité « plan: L2 ajouté » au lieu de L2/t1 (attente-commit.ts:32-36)"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-11-29
+    review: { date: 2026-12-09, verdict: "conforme : revue auto 1f06cab8 (.cadence/revues/cadence-L962.md), reporté sur main 20cbe63f", commit: 20cbe63f540ff03de1a5921e82be78accccc41b7 }
+    started: 2026-12-09
+    finished: 2026-12-09
   - id: L963
     title: "Porte d'un lot qui change un verrou de dépendances : la jouer sur des node_modules installés depuis ce verrou (vécu finance L168 du 29-11 : porte verte, CI rouge sur react-router 1.170 ; mesure : aucun lot vert à la porte puis rouge en CI pour une dépendance qu'il monte)"
     status: todo

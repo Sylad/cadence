@@ -2,6 +2,8 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { TestProject } from 'vitest/node';
+import { JOURNAL_ENV, JOURNAL_NOM, controlerFichiersJoues, lireJournal, suiteComplete } from './fichiers-joues.js';
 import { runCompiler } from './run-tsc.js';
 import { GIT_REPO_VARS } from './git-env-hygiene.js';
 import { sanitizePath } from './path-hygiene.js';
@@ -35,7 +37,7 @@ function buildThrowawayPackage(into: string): string {
  * En fin de run, tout ce qui reste est supprimé ET fait échouer la suite, bruyamment : un test qui crée
  * un dossier temporaire sans le nettoyer ne passe plus inaperçu.
  */
-export default function setup(): () => void {
+export default function setup(project?: TestProject): () => Promise<void> {
   // L355 : NODE_PATH (posé par une session de vague, jamais par un shell) fait résoudre « yaml » depuis n'importe quel paquet jetable :
   // les tests « yaml introuvable » du fichier paquet-jetable-hermetique passaient au vert dans un shell et au rouge en session. Les workers héritent de l'environnement nettoyé.
   // L677 : GIT_DIR, GIT_INDEX_FILE, GIT_WORK_TREE (exportés par git à un hook) retirés avant tout test ; restaurés en fin de run.
@@ -65,7 +67,15 @@ export default function setup(): () => void {
   if (previousPath !== undefined) process.env.PATH = sanitizePath(previousPath, REPO, mirrors).path;
   process.env.CADENCE_TEST_PACKAGE = buildThrowawayPackage(root);
   process.env.CADENCE_TEST_REAL_TMP = realTmp;
-  return () => {
+  // L1003 : le journal des fichiers joués jusqu'au bout (test/setup-env.ts), comparé en fin de run aux fichiers que la config déclare.
+  const journal = join(root, JOURNAL_NOM);
+  process.env[JOURNAL_ENV] = journal;
+  // lu au départ : la ligne de commande de CE vitest (le globalSetup tourne dans son processus principal)
+  const complete = suiteComplete(process.argv.slice(2));
+  return async () => {
+    delete process.env[JOURNAL_ENV];
+    const joues = lireJournal(journal);
+    removeTree(journal);
     for (const n of GIT_REPO_VARS) if (gitVars[n] !== undefined) process.env[n] = gitVars[n];
     if (nodePath !== undefined) process.env.NODE_PATH = nodePath;
     for (const n of names) {
@@ -78,11 +88,15 @@ export default function setup(): () => void {
     removeTree(join(root, 'package-jetable'));
     const left = leftovers(root);
     removeTree(root);
+    const erreurs: string[] = [];
+    const nonJoues = await controlerFichiersJoues({ racine: REPO, project, complete, joues });
+    if (nonJoues) erreurs.push(nonJoues);
     if (left.length) {
-      throw new Error(
+      erreurs.push(
         `La suite laisse ${left.length} dossier(s)/fichier(s) temporaire(s) (supprimés par cette vérification) :\n  ${left.join('\n  ')}\n` +
           'Un test doit créer ses dossiers avec tempDir() (test/helpers.ts) et nettoyer ce que le produit crée ailleurs.',
       );
     }
+    if (erreurs.length) throw new Error(erreurs.join('\n'));
   };
 }

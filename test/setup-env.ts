@@ -1,4 +1,5 @@
-import { afterAll, afterEach, vi } from 'vitest';
+import { afterAll, afterEach, expect, vi } from 'vitest';
+import { noterFichierJoue } from './fichiers-joues.js';
 import { cleanupTempDirs, delaiSousCharge, tempDir } from './helpers.js';
 import { retirerVariablesSession } from './variables-session.js';
 
@@ -21,6 +22,9 @@ afterEach(() => new Promise<void>((fini) => setImmediate(fini)));
 
 // Les dossiers créés par tempDir() ne survivent pas à leur fichier de test (L45).
 afterAll(cleanupTempDirs);
+
+// L1003 : le fichier allé au bout de ses tests (verts ou rouges) s'inscrit au journal, que la fin de run compare aux fichiers déclarés (test/fichiers-joues.ts).
+afterAll(() => noterFichierJoue(expect.getState().testPath));
 
 // Le registre des vagues et les créneaux de sessions (L71) sont communs à tout l'utilisateur : jamais ceux de la
 // vraie machine, où une vague peut tourner.

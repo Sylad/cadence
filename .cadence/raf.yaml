@@ -6890,6 +6890,11 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-09
+  - id: L1122
+    title: "D-61 : un seul arbre de sources — renommer v2/ (moteur de cadence run, banc, séquences) en un nom qui dit ce qu'il fait et le ranger avec src/ ; retirer du dépôt ce qui ne sert plus (briefs de bras du banc A/B, budget.json, options.json, docs/v2/publications 2.0.x, code mort repéré par knip), l'historique git le garde. Demande de Sylvain 09-12 : « je veux que l'on ait un code propre, l'ancien code est trouvable dans l'historique git, pas besoin de polluer les sources avec ça ». Mineure 3.x (règle du 03-12) : files du paquet npm, bin/cadence.js, CLAUDE.md, docs et tests mis à jour ; compte pro prévenu par la boîte avant la publication. Mesure : aucun chemin v2/ dans le dépôt ni dans le paquet publié (npm pack --dry-run), knip sans fichier inutilisé, porte verte, banc mécanique égal avant/après"
+    status: todo
+    estimate: 1
+    created: 2026-12-09
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

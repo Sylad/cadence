@@ -37,8 +37,18 @@ function uncommittedPlanCommand(plan: Plan, root: string, lot: string, template:
     + `( ${regenerate} ) && ${commitCommand(all, message)}`;
 }
 
+let committedNext = false;
+/**
+ * `raf attente appliquer` commite chaque écriture jouée aussitôt et le dit (« plan commité <sha> ») : pendant qu'il joue, la commande de commit
+ * n'est pas dite, elle précéderait le commit qui la rend caduque (L962). Un commit refusé ou un plan déjà modifié par le lead ont leur propre ligne.
+ */
+export function planCommittedNext(on: boolean): void {
+  committedNext = on;
+}
+
 /** Dit sur `out` la commande de commit du plan, quand il y a quelque chose à commiter (rien sinon). */
 export function printUncommittedPlan(out: (line: string) => void, ...args: Parameters<typeof uncommittedPlanCommand>): void {
+  if (committedNext) return;
   const command = uncommittedPlanCommand(...args);
   if (command) out(command);
 }

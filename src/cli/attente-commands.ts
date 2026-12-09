@@ -9,6 +9,7 @@ import { applyPending, deferPlanWrite, type Holder, holderHere, PENDING_PLAN, ty
 import { isOpen, type Plan, RafError, setPlanNotice } from '../plan/plan.js';
 import type { Status } from '../plan/plan-types.js';
 import { playedDry } from '../plan/plan-dry.js';
+import { planCommittedNext } from '../plan/plan-uncommitted.js';
 import { buildCtx, type EarlyCtx, type Io, planFileIn } from './context.js';
 
 type Run = (argv: string[], io: Io) => number | Promise<number>;
@@ -125,6 +126,7 @@ function apply(c: EarlyCtx, run: Run, first: PendingWrite[] = []): number {
   const commits = writeCommitter(c.root, () => freshPlan(c), planCommitTemplate(c));
   applying = true;
   registryCommittedNext(true);
+  planCommittedNext(true);
   try {
     return applyPending(c.root, (argv, later, w) => {
       const stale = staleStart(argv, c) ?? staleTaskDone(argv, c);
@@ -153,6 +155,7 @@ function apply(c: EarlyCtx, run: Run, first: PendingWrite[] = []): number {
     }, c.io.out, { doneNote: () => commits.leadDirt ?? 'chacune commitée', first, retained: retainedByFailedNew });
   } finally {
     registryCommittedNext(false);
+    planCommittedNext(false);
     applying = false;
   }
 }

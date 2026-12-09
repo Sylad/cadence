@@ -226,7 +226,9 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   first write of raf on the free branch applies the pending writes first. Each write played becomes its own plan commit,
   in order (L894: five writes used to land as one uncommitted diff of the plan, committed by hand): the plan files it
   changed, with the `plan.commit` template — `{lot}` the lots it created or changed, `{action}` the usual word of raf
-  (default `plan: L927 revue de code enregistrée`, `plan: L958 ajouté`, `plan: L927 terminé`, `plan: L3 note ajoutée`). A
+  (default `plan: L927 revue de code enregistrée`, `plan: L958 ajouté`, `plan: L927 terminé`, `plan: L3 note ajoutée`,
+  `plan: L2/t1 ajouté` for `raf add --parent L2`). Each prints `plan commité <sha> : <message>` alone: the « plan non
+  commité … à commiter » line that `raf done`, `review` or `ux` print outside the application is left out (L962). A
   replayed review keeps its `--vu <sha>`. The entries of the register that a write creates or modifies are committed the
   same way (L910, issue #74: a `D-<n>.json` left untracked made the fast-forward of the next run fail), their files alone
   (`{lot}`: their D-n; default `plan: D-4 registre des demandes écrit depuis le plan en attente`); an entry the lead had

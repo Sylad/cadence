@@ -13,6 +13,10 @@
     {
       "date": "2026-12-04T19:29",
       "texte": "Sylvain : « pon la priorité reste cadence! » puis « et surtout son nettoyage de code! » — L1040 est le premier lot de cadence après la publication de L1070, lancé demain matin en premier créneau"
+    },
+    {
+      "date": "2026-12-09T21:30",
+      "texte": "Le nettoyage L1029 (a-h) et L1040 a retiré le code mort et l'ancien orchestrate ; reste un seul arbre de sources (v2/ rangé avec src/) : L1122."
     }
   ],
   "lots": [
@@ -21,6 +25,7 @@
     "L1037",
     "L1038",
     "L1039",
-    "L1040"
+    "L1040",
+    "L1122"
   ]
 }

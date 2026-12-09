@@ -6895,6 +6895,8 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-09
+    notes:
+      - { date: 2026-12-09, text: "Précision 09-12 21:30 : ce lot ne refait pas le nettoyage de D-54/D-56 (L1029 et sous-lots a-h, L1040, faits du 03 au 05-12 : code mort, commentaires-récit, dossiers de src/, orchestrate retiré). Il fait la part que L1029 n'a pas faite : un seul arbre (v2/ rangé avec src/, un seul package.json, un seul tsconfig, un seul dossier de tests). Rien n'est retiré sur présomption : les briefs du banc encore lus (bras-A, bras-sequence-v2d, settings-*.json, publiés dans files) restent ; ce qui part doit être prouvé inutilisé par les outils de docs/etudes/nettoyage-L1029/ (v1.mjs, exports.mjs, graphe.mjs) rejoués." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

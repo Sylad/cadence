@@ -6,5 +6,11 @@
   "preuve": null,
   "lots": [
     "L1122"
+  ],
+  "precisions": [
+    {
+      "date": "2026-12-09T21:30",
+      "texte": "Suite de D-54/D-56 (L1029, L1040 faits) : L1122 ne couvre que l'arbre unique et ce que les outils de L1029 prouvent inutilisé."
+    }
   ]
 }

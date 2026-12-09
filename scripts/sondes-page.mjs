@@ -4,7 +4,9 @@
 
 /** Ce qu'un utilisateur peut cocher, basculer ou presser. */
 const CONTROLES = 'input[type=checkbox],input[type=radio],[role=checkbox],[role=switch],[role=radio],[role=menuitemcheckbox],[role=menuitemradio],[aria-pressed],'
-  + 'button,[role=button],summary';
+  + 'button,[role=button],[role=menuitem],[role=tab],summary';
+/** L'en-tête, la navigation et les menus (L1006) : leurs boutons sont balayés même hors d'une liste. À 390 px, l'en-tête n'a souvent que le bouton du menu. */
+const BANDEAUX = 'header,nav,[role=banner],[role=navigation],[role=menubar],[role=menu],[role=toolbar],[role=tablist]';
 /** Un bouton qui écrit, envoie, efface ou navigue hors de la session n'est jamais pressé par une sonde. */
 const RISQUE = /\b(suppr|delete|remove|retir|effac|clear|reset|r[ée]initiali|vider|envoy|send|submit|valider|validate|confirm|enregistr|save|publier|publish|pay|achet|buy|commander|logout|log out|d[ée]connex|sign ?out|sign ?up|sign ?in|inscri|login|connexion|install|t[ée]l[ée]charg|download|export|imprim|print|partag|share|copy|copier)/i;
 
@@ -61,11 +63,13 @@ function sdCouvert(el) {
  * Un contrôle que la sonde presserait : visible, actif, sans risque ; rend sa ligne de liste (ou null), la clé de sa liste, et s'il est couvert
  * (revue r1 : un couvert n'est pas pressé mais il est rendu, pour que le rapport le compte comme non mesurable au lieu de l'oublier).
  */
-function sdCandidat(el) {
+function sdCandidat(el, tous) {
   if (!sdVisible(el) || el.disabled || el.getAttribute('aria-disabled') === 'true' || sdRisque(el)) return null;
   const ligne = sdLigne(el);
   const dialogue = el.matches('[aria-haspopup]') && el.getAttribute('aria-haspopup') !== 'false';
-  if (!sdEstBascule(el) && !ligne && !dialogue) return null;
+  // L1006 : un ouvreur (aria-expanded, summary) et un bouton de l'en-tête ou d'un menu sont balayés ; `tous` : contrôle révélé par un clic, toujours retenu.
+  const ouvreur = el.matches('[aria-expanded],summary');
+  if (!tous && !sdEstBascule(el) && !ligne && !dialogue && !ouvreur && !el.closest(BANDEAUX)) return null;
   return { ligne, cle: ligne && ligne.parentElement ? ligne.parentElement : el.parentElement, couvert: sdCouvert(el) };
 }
 
@@ -75,12 +79,19 @@ function sdCandidat(el) {
  * les couverts (au plus `max`) ne sont pas pressés, le rapport les compte comme non mesurables.
  */
 function sdMarquer(max, parListe) {
+  // Les contrôles visibles avant tout clic : ce qu'un clic fera apparaître ensuite (un menu ouvert) est « révélé » (sdMarquerReveles).
+  window.__sondesVus = new WeakSet([...document.querySelectorAll(CONTROLES)].filter(sdVisible));
+  return sdMarquerParmi([...document.querySelectorAll(CONTROLES)], max, parListe, (k) => String(k), false);
+}
+
+/** Le marquage commun : candidats dans l'ordre donné, au plus `parListe` par liste et `max` en tout ; `ident(k)` donne l'id du k-ième retenu (à partir de 1). */
+function sdMarquerParmi(els, max, parListe, ident, tous) {
   const parListeVus = new Map();
   const out = [];
   const couverts = [];
-  for (const el of document.querySelectorAll(CONTROLES)) {
-    if (out.length >= max) break;
-    const c = sdCandidat(el);
+  let depasses = 0;
+  for (const el of els) {
+    const c = sdCandidat(el, tous);
     if (!c) continue;
     if (c.couvert) {
       if (couverts.length < max) couverts.push(sdFiche(el, c));
@@ -88,12 +99,31 @@ function sdMarquer(max, parListe) {
     }
     const n = parListeVus.get(c.cle) || 0;
     if (n >= parListe) continue;
+    if (out.length >= max) { depasses += 1; continue; }
     parListeVus.set(c.cle, n + 1);
-    const id = String(out.length + 1);
+    const id = ident(out.length + 1);
     el.setAttribute('data-sonde-id', id);
     out.push({ id, ...sdFiche(el, c) });
   }
-  return { controles: out, couverts };
+  return tous ? { controles: out, couverts, depasses } : { controles: out, couverts };
+}
+
+/**
+ * L1006 : les contrôles qu'un clic a fait apparaître (le menu ouvert par le bouton de l'en-tête à 390 px) : visibles maintenant, absents ou cachés
+ * avant le premier marquage, sans risque. Marqués `<prefixe>.<k>` ; `depasses` : ceux que le plafond `max` a laissés (la passe est alors partielle).
+ */
+function sdMarquerReveles(prefixe, max, parListe) {
+  const vus = window.__sondesVus || new WeakSet();
+  // Marqués à nouveau à chaque appel (menu rouvert, nœuds peut-être neufs) : mêmes ids dans l'ordre du document, jamais deux fois le même.
+  for (const e of document.querySelectorAll('[data-sonde-id^="' + prefixe + '."]')) e.removeAttribute('data-sonde-id');
+  const els = [...document.querySelectorAll(CONTROLES)].filter((el) => !vus.has(el) && !el.hasAttribute('data-sonde-id'));
+  return sdMarquerParmi(els, max, parListe, (k) => prefixe + '.' + k, true);
+}
+
+/** L'état d'un contrôle marqué (coché, pressé, déplié…), null s'il n'est plus là ; `visible` : s'il peut être cliqué. */
+function sdEtatDe(id) {
+  const el = document.querySelector(`[data-sonde-id="${id}"]`);
+  return el ? { etat: sdEtat(el), visible: sdVisible(el) } : null;
 }
 
 /** Ce que le rapport dit d'un contrôle : son nom, bascule ou bouton, et s'il est dans une liste. */
@@ -129,6 +159,7 @@ function sdEtat(el) {
 function sdAvant(id) {
   const el = document.querySelector(`[data-sonde-id="${id}"]`);
   if (!el) return 'élément disparu avant le clic';
+  if (!sdVisible(el)) return 'caché au moment du clic (menu refermé ?)';
   el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   const r = el.getBoundingClientRect();
   const x = r.left + r.width / 2;
@@ -138,7 +169,8 @@ function sdAvant(id) {
   const changes = [];
   const obs = new MutationObserver((recs) => { for (const r of recs) changes.push(r); });
   obs.observe(document.body, { childList: true, subtree: true, characterData: true });
-  window.__sondeEtat = { id, el, sig: sdSignature(el), top: el.getBoundingClientRect().top, defil: sdDefilements(), dialogues: sdDialogues(), etat: sdEtat(el), changes, obs, url: location.href };
+  window.__sondeEtat = { id, el, sig: sdSignature(el), top: el.getBoundingClientRect().top, defil: sdDefilements(), dialogues: sdDialogues(),
+    etat: sdEtat(el), changes, obs, url: location.href };
   return '';
 }
 
@@ -226,7 +258,7 @@ async function sdApres(ms) {
   const fin = performance.now() + ms;
   while (performance.now() < fin) {
     await new Promise((r) => requestAnimationFrame(() => r()));
-    if (suivre()) {
+    if (suivre() && sdVisible(el)) { // L1006 : un élément caché par son clic (menu refermé) n'a plus de place, pas un saut
       const d = el.getBoundingClientRect().top - s.top;
       if (Math.abs(d) > Math.abs(max)) max = d;
     }
@@ -248,10 +280,12 @@ async function sdApres(ms) {
     return { ...commun, sautMax: null, sautFinal: null, regions: null, etatChange: false,
       nonMesure: `élément remplacé par le clic, ${sdEquivalent(s.sig).nombre} équivalent(s) visible(s) au lieu d'un : saut non mesurable` };
   }
+  const cache = !sdVisible(el);
   return {
     ...commun,
+    ...(cache ? { cache: true } : {}),
     sautMax: Math.round(max * 10) / 10,
-    sautFinal: Math.round((el.getBoundingClientRect().top - s.top) * 10) / 10,
+    sautFinal: cache ? null : Math.round((el.getBoundingClientRect().top - s.top) * 10) / 10,
     regions: sdRegions(el, s.changes),
     etatChange: sdEtat(el) !== s.etat,
   };
@@ -286,13 +320,14 @@ function sdMarquerSelecteur(sel, n, prefixe) {
   return ids;
 }
 
-const FONCTIONS = [sdVisible, sdEstBascule, sdNom, sdLigne, sdRisque, sdCouvert, sdCandidat, sdMarquer, sdFiche, sdDefilements, sdDecrire, sdDialogues, sdEtat, sdAvant, sdSignature,
-  sdEquivalent, sdTouches, sdRegion, sdRegions, sdDefilementSubi, sdApres, sdApresEchap, sdRepos, sdMarquerSelecteur];
+const FONCTIONS = [sdVisible, sdEstBascule, sdNom, sdLigne, sdRisque, sdCouvert, sdCandidat, sdMarquer, sdMarquerParmi, sdMarquerReveles, sdEtatDe,
+  sdFiche, sdDefilements, sdDecrire, sdDialogues, sdEtat, sdAvant, sdSignature, sdEquivalent, sdTouches, sdRegion, sdRegions, sdDefilementSubi, sdApres, sdApresEchap, sdRepos, sdMarquerSelecteur];
 
 /** Le script d'initialisation : les constantes et les fonctions ci-dessus, exposées sous window.__sondes. */
 export const SCRIPT_SONDES = `(() => {
 const CONTROLES = ${JSON.stringify(CONTROLES)};
 const RISQUE = ${RISQUE.toString()};
+const BANDEAUX = ${JSON.stringify(BANDEAUX)};
 ${FONCTIONS.map((f) => f.toString()).join('\n')}
 window.__sondes = { ${FONCTIONS.map((f) => f.name).join(', ')} };
 })();`;

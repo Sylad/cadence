@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Sonde — en-tête de téléphone</title>
+<style>body{font:14px sans-serif;margin:0} header{display:flex;gap:8px;padding:8px;background:#eee} nav ul{list-style:none;margin:0;padding:8px} nav li{padding:6px 0} main{padding:16px}</style></head>
+<body>
+<!-- L1006 : à 390 px, l'en-tête n'a qu'un lien, un bouton d'aide et le bouton du menu ; le menu, caché au chargement, a un lien, un bouton qui le
+     referme et une bascule. Aucun n'est une case ni un bouton de liste visible au chargement : avant L1006, 0 contrôle balayé (code 4). -->
+<header>
+  <a href="autre.html">Accueil</a>
+  <button type="button" class="aide">Aide</button>
+  <button type="button" id="menu" aria-expanded="false" aria-controls="nav">Menu</button>
+</header>
+<nav id="nav" hidden>
+  <ul>
+    <li><a href="autre.html">Documentation</a></li>
+    <li><button type="button" id="langue">Langue</button></li>
+    <li><button type="button" id="theme" aria-pressed="false">Thème sombre</button></li>
+  </ul>
+</nav>
+<main><p>Une page de téléphone : tout se passe dans l'en-tête et le menu.</p></main>
+<script>
+  const menu = document.getElementById('menu');
+  const nav = document.getElementById('nav');
+  const ouvrir = (o) => { nav.hidden = !o; menu.setAttribute('aria-expanded', String(o)); };
+  menu.addEventListener('click', () => ouvrir(nav.hidden));
+  const theme = document.getElementById('theme');
+  theme.addEventListener('click', () => theme.setAttribute('aria-pressed', String(theme.getAttribute('aria-pressed') !== 'true')));
+  document.getElementById('langue').addEventListener('click', () => ouvrir(false)); // choisir referme le menu
+</script>
+</body></html>

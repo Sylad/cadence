@@ -106,6 +106,7 @@
     "scripts/sondes-garde.d.mts",
     "scripts/sondes-page.mjs",
     "scripts/sondes-page.d.mts",
+    "scripts/sondes-rapport.mjs",
     "scripts/sondes-options.mjs",
     "scripts/sondes-options.d.mts",
     "scripts/vitesse.mjs",

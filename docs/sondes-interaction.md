@@ -120,7 +120,13 @@ The page is opened, left to settle (`--charge`, 5 s), then:
 1. **Scroll at rest**: the scroll positions of the window and of every scrollable element, taken twice `--repos` ms apart (3 s) with no
    gesture. Any change is a finding: the page scrolls by itself.
 2. **The sweep**: every visible checkbox, radio, switch or pressed button, every button of a list (a `li`, `treeitem`, `row`, `option`, or
-   an element repeated among its siblings, which catches lists built from `div`s and `label`s), every button with `aria-haspopup`. A control
+   an element repeated among its siblings, which catches lists built from `div`s and `label`s), every button with `aria-haspopup`, every
+   opener (`aria-expanded`, `summary`) and every button of the header, the navigation or a menu (`header`, `nav`, `banner`, `navigation`,
+   `menubar`, `menu`, `toolbar`, `tablist`; L1006: at 390 px a header often holds nothing but the menu button, and the pass swept 0
+   control, code 4). When a click changes the state of a control (a menu opens), the controls it made appear are swept next, before the
+   return click, within the same `--max`: one closed by its own click is reopened before the next one, and a control that its own click
+   hides (« Langue » closes the menu) is measured while visible, not read as a jump. Revealed controls that `--max` leaves out are
+   counted (`? « Menu » — n contrôle(s) apparu(s) à son clic … non balayé(s)`) and make the pass partial (code 3). A control
    covered by another element at its centre (a folded panel, the map of a phone layout) is not pressed (the user cannot click it either) and
 is reported as not measurable at this viewport size. At most
    `--par-liste` per list (3) and `--max` in all (30), in document order. For each one:

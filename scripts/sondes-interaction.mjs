@@ -9,11 +9,13 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
-import { ARG_DEBOGAGE, armerGarde, couperLesEcritures, gardeDe, lectureSeule, surveillerFenetres } from './sondes-garde.mjs';
-import { libelleBarres, lireOptions, optionsBarres } from './sondes-options.mjs';
+import { ARG_DEBOGAGE, armerGarde, couperLesEcritures, gardeDe, surveillerFenetres } from './sondes-garde.mjs';
+import { lireOptions, optionsBarres } from './sondes-options.mjs';
+import { codeSortie, constatsClic, formater } from './sondes-rapport.mjs';
 import { SCRIPT_SONDES } from './sondes-page.mjs';
 
 export { DEFAUTS, lireOptions } from './sondes-options.mjs';
+export { clicsMesures, codeSortie, constatsClic, formater, nonMesures, tousLesConstats } from './sondes-rapport.mjs';
 
 const ETAPE = /^(cliquer|touche|attendre)\s+(.+?)(?:\s+[×x](\d+))?$/;
 
@@ -104,7 +106,10 @@ function chargerPlaywright(chemin) {
  * Les essais d'un rendu, dans l'ordre : le Chromium de chaque paquet, puis le Chrome installé UNE fois (c'est le même pour tous les paquets : chaque
  * essai qui ne rend aucune image coûte 2 s, et cinq paquets le relanceraient en vain avant d'atteindre un Chromium : 16 s de lancement).
  */
-export const essaisDeLancement = (modules) => [...modules.map((m) => ({ ...m, opts: {} })), ...modules.slice(0, 1).map((m) => ({ ...m, opts: { channel: 'chrome' } }))];
+export const essaisDeLancement = (modules) => [
+  ...modules.map((m) => ({ ...m, opts: {} })),
+  ...modules.slice(0, 1).map((m) => ({ ...m, opts: { channel: 'chrome' } })),
+];
 
 /** Le navigateur lancé avec `opts` et `args`, gardé seulement s'il affiche des images ; null sinon. */
 async function lancerQuiAffiche(pw, opts, args) {
@@ -143,41 +148,6 @@ export async function lancerNavigateur(env, cwd, { barres = false } = {}) {
   }
   rmSync(tmp, { recursive: true, force: true });
   return null;
-}
-
-const arrondi = (v) => Math.round(Math.abs(v));
-
-const decrireRegion = (quoi, p) => ` ; ${quoi} : ${p.cote}, à ${p.distance} px (${p.region}${p.texte ? ` « ${p.texte} »` : ''})`;
-const decrireDefilement = (d) => `${d.cible} ${d.dy ? `dy ${d.dy}` : `dx ${d.dx}`} px`;
-
-/** Le constat de saut, ou rien sous le seuil : il nomme la région changée la plus proche et, si elle diffère, la plus proche au-dessus. */
-function constatSaut(m, seuil) {
-  const saut = Math.max(Math.abs(m.sautMax ?? 0), Math.abs(m.sautFinal ?? 0));
-  if (saut <= seuil) return [];
-  const { proche, dessus } = m.regions ?? {};
-  let ou = proche ? decrireRegion('région changée la plus proche', proche) : '';
-  if (dessus && dessus !== proche) ou += decrireRegion('région changée au-dessus (un ajout au-dessus pousse l\'élément)', dessus);
-  return [{ type: 'saut', valeur: arrondi(saut), texte: `saut de ${arrondi(saut)} px de l'élément cliqué (seuil ${seuil} px)${ou}` }];
-}
-
-/** Les constats du dialogue ouvert par le clic : focus porté dedans, Échap qui le ferme, focus rendu. */
-function constatsDialogue(m) {
-  if (!m.dialogue) return [];
-  const nom = m.dialogue.nom;
-  const out = [];
-  if (!m.dialogue.focusDedans) out.push({ type: 'focus', valeur: 0, texte: `dialogue « ${nom} » ouvert sans y porter le focus (WCAG 2.4.3, motif Dialog de l'ARIA APG)` });
-  if (m.echap && !m.echap.ferme) out.push({ type: 'echap', valeur: 0, texte: `dialogue « ${nom} » : Échap ne le ferme pas (motif Dialog de l'ARIA APG, WCAG 2.1.2)` });
-  else if (m.echap && !m.echap.focusRendu) out.push({ type: 'focus-rendu', valeur: 0, texte: `dialogue « ${nom} » fermé par Échap sans rendre le focus à ce qui l'a ouvert (WCAG 2.4.3)` });
-  return out;
-}
-
-/** Les constats d'une mesure de clic : chacun nomme la mesure et la règle. Pur, testé sans navigateur. */
-export function constatsClic(m, seuil) {
-  if (!m) return [];
-  const out = constatSaut(m, seuil);
-  for (const d of m.defilement ?? []) out.push({ type: 'defilement', valeur: Math.abs(d.dy) + Math.abs(d.dx), texte: `défilement subi sans geste : ${decrireDefilement(d)}` });
-  if (m.regions?.horsVue) out.push({ type: 'hors-vue', valeur: m.regions.nombre, texte: `l'effet du clic est hors de la vue : ${m.regions.nombre} région(s) changée(s), aucune visible` });
-  return [...out, ...constatsDialogue(m)];
 }
 
 const premiereLigne = (e) => String(e?.message ?? e).split('\n')[0];
@@ -262,39 +232,115 @@ async function capturer(page, o, nom) {
 
 const ouControle = (c) => `« ${c.nom} » (${c.role}${c.liste ? ' de liste' : ''})`;
 
+const etatDe = (s, id) => s.page.evaluate((i) => window.__sondes.sdEtatDe(i), id);
+const auRetour = (k) => ({ ...k, texte: `au second clic (retour à l'état d'origine) : ${k.texte}` });
+
+/** Un clic mesuré sur le contrôle `c`, ses constats et leur capture ; rend la mesure. */
+async function cliquerControle(s, c) {
+  const m = await mesurerClic(s, c.id, ouControle(c));
+  c.mesure = m;
+  c.constats = constatsClic(m, s.o.seuil);
+  if (c.constats.length) c.capture = await capturer(s.page, s.o, `controle-${c.id}`);
+  return m;
+}
+
+/** Le second clic, qui remet le contrôle dans son état d'origine, mesuré lui aussi ; rend vrai s'il a navigué. */
+async function remettre(s, c) {
+  c.retour = await mesurerClic(s, c.id, ouControle(c));
+  c.constats.push(...constatsClic(c.retour, s.o.seuil).map(auRetour));
+  return !!c.retour.navigation;
+}
+
+/** Rouvre la page dans un onglet neuf et marque à nouveau ses contrôles. */
+async function rouvrirPage(s) {
+  await ouvrir(s);
+  await s.page.evaluate(([max, pl]) => window.__sondes.sdMarquer(max, pl), [s.o.max, s.o.parListe]);
+}
+
+/**
+ * Un contrôle du balayage : clic mesuré ; s'il a changé d'état (un menu ouvert), les contrôles apparus (balayerReveles), puis le second clic
+ * qui le remet dans son état, s'il n'y est pas revenu. Rend vrai quand la page doit être rouverte (navigation, ou page rouverte par un apparu).
+ */
+async function balayerUn(s, c, bilan) {
+  const avant = await etatDe(s, c.id);
+  const m = await cliquerControle(s, c);
+  if (m.navigation) return true;
+  if (!m.etatChange || m.dialogue) return false;
+  const r = await balayerReveles(s, c, s.o.max - bilan.marques - bilan.reveles.length);
+  bilan.reveles.push(...r.controles);
+  bilan.couverts.push(...r.couverts);
+  if (r.depasses) bilan.nonBalayes.push({ nom: c.nom, nombre: r.depasses });
+  if (r.rouverte) return true; // page neuve, menu rouvert par la sonde : on repart d'une page fermée
+  const apres = await etatDe(s, c.id);
+  return apres?.etat !== avant?.etat && apres && avant ? remettre(s, c) : false;
+}
+
 /**
  * Le balayage : chaque contrôle marqué est cliqué, mesuré, puis remis dans son état (second clic mesuré lui aussi) ; une navigation est défaite
  * (page rouverte, contrôles marqués à nouveau). Une erreur de la sonde sur un contrôle le rend non mesuré et rouvre la page : la passe continue.
+ * L1006 : quand le clic a changé l'état du contrôle (un menu ouvert), les contrôles qu'il a fait apparaître sont balayés avant le retour, dans la
+ * même limite `--max` ; ceux que la limite laisse sont comptés (`nonBalayes`) et rendent la passe partielle.
  */
 async function balayer(s) {
-  const { o } = s;
-  const marquer = () => s.page.evaluate(([max, pl]) => window.__sondes.sdMarquer(max, pl), [o.max, o.parListe]);
-  const { controles, couverts } = await marquer();
+  const { controles, couverts } = await s.page.evaluate(([max, pl]) => window.__sondes.sdMarquer(max, pl), [s.o.max, s.o.parListe]);
+  const bilan = { marques: controles.length, reveles: [], couverts, nonBalayes: [] };
+  const tous = [];
   for (const c of controles) {
-    let rouvrir = false;
+    const debut = bilan.reveles.length;
+    let rouvrir;
     try {
-      const m = await mesurerClic(s, c.id, ouControle(c));
-      c.mesure = m;
-      c.constats = constatsClic(m, o.seuil);
-      if (c.constats.length) c.capture = await capturer(s.page, o, `controle-${c.id}`);
-      if (m.navigation) rouvrir = true;
-      else if (m.etatChange && !m.dialogue) {
-        c.retour = await mesurerClic(s, c.id, ouControle(c));
-        c.constats.push(...constatsClic(c.retour, o.seuil).map((k) => ({ ...k, texte: `au second clic (retour à l'état d'origine) : ${k.texte}` })));
-        if (c.retour.navigation) rouvrir = true;
-      }
+      rouvrir = await balayerUn(s, c, bilan);
     } catch (e) {
       c.mesure = { nonMesure: `erreur de la sonde : ${premiereLigne(e)}` };
       c.constats ??= [];
       rouvrir = true;
     }
-    if (rouvrir) {
-      await ouvrir(s);
-      await marquer();
+    tous.push(c, ...bilan.reveles.slice(debut));
+    if (rouvrir) await rouvrirPage(s);
+    await s.page.waitForTimeout(150);
+  }
+  return { controles: tous, couverts, nonBalayes: bilan.nonBalayes };
+}
+
+/** Un contrôle apparu : menu rouvert s'il a été refermé, clic mesuré, second clic s'il a changé d'état et reste visible ; rend vrai s'il a navigué. */
+async function cliquerRevele(s, c, rouvrirMenu) {
+  if (!(await etatDe(s, c.id))?.visible) await rouvrirMenu();
+  const m = await cliquerControle(s, c);
+  if (m.navigation) return true;
+  const encore = m.etatChange && !m.dialogue ? await etatDe(s, c.id) : null;
+  return encore?.visible ? remettre(s, c) : false;
+}
+
+/**
+ * L1006 : les contrôles que le clic sur `ouvreur` a fait apparaître (le menu de l'en-tête à 390 px), chacun cliqué et mesuré, `place` au plus.
+ * Un clic qui referme le menu le fait rouvrir (clic non mesuré sur l'ouvreur) avant le suivant ; un clic qui navigue rouvre la page, puis le menu.
+ * Rend les contrôles mesurés, les couverts, le nombre laissé par la limite, et `rouverte` quand la page a été rouverte (l'ouvreur est alors fermé).
+ */
+async function balayerReveles(s, ouvreur, place) {
+  const marquerReveles = () => s.page.evaluate(([p, max, pl]) => window.__sondes.sdMarquerReveles(p, max, pl), [ouvreur.id, Math.max(0, place), s.o.parListe]);
+  // Rouvrir le menu : clic simple, non mesuré, sur son ouvreur, puis ses contrôles marqués à nouveau (mêmes ids, dans l'ordre du document).
+  const rouvrirMenu = async () => {
+    await s.page.click(`[data-sonde-id="${ouvreur.id}"]`, { timeout: 2500 }).catch(() => {});
+    await s.page.waitForTimeout(s.o.attente);
+    await marquerReveles();
+  };
+  const { controles, couverts, depasses } = await marquerReveles();
+  let rouverte = false;
+  for (const c of controles) {
+    c.revelePar = ouvreur.nom;
+    const navigue = await cliquerRevele(s, c, rouvrirMenu).catch((e) => {
+      c.mesure = { nonMesure: `erreur de la sonde : ${premiereLigne(e)}` };
+      c.constats ??= [];
+      return false;
+    });
+    if (navigue) {
+      rouverte = true;
+      await rouvrirPage(s);
+      await rouvrirMenu();
     }
     await s.page.waitForTimeout(150);
   }
-  return { controles, couverts };
+  return { controles, couverts, depasses: depasses ?? 0, rouverte };
 }
 
 async function etape(s, e, k) {
@@ -356,120 +402,19 @@ export async function sonder(navigateur, url, o, parcours) {
     const s = { contexte, page: null, url, o, ecritures, navigations: 0, surveillance };
     await ouvrir(s);
     const repos = await s.page.evaluate((ms) => window.__sondes.sdRepos(ms), o.repos);
-    const { controles, couverts } = o.sansBalayage ? { controles: [], couverts: [] } : await balayer(s);
+    const { controles, couverts, nonBalayes } = o.sansBalayage ? { controles: [], couverts: [], nonBalayes: [] } : await balayer(s);
     const parcoursMesures = await jouerParcours(s, parcours);
     await s.page.waitForTimeout(150); // une note de la garde partie à la fin est encore comptée
     for (const e of ecritures) e.ou ??= 'hors de tout clic (chargement, minuterie)';
     await surveillance.bilan();
     bilanGarde = garde.fermerPasse();
-    return { url, largeur: o.largeur, hauteur: o.hauteur, seuil: o.seuil, date: new Date().toISOString(), rendu: o.rendu, repos, controles, couverts, parcours: parcoursMesures,
-      ecrituresBloquees: ecritures.length, ecritures, workers: bilanGarde.workers, nonGardes: [...bilanGarde.echecs, ...restes], fenetres, coupees, erreursCoupees };
+    return { url, largeur: o.largeur, hauteur: o.hauteur, seuil: o.seuil, date: new Date().toISOString(), rendu: o.rendu, repos,
+      controles, couverts, nonBalayes, parcours: parcoursMesures, ecrituresBloquees: ecritures.length, ecritures, workers: bilanGarde.workers,
+      nonGardes: [...bilanGarde.echecs, ...restes], fenetres, coupees, erreursCoupees };
   } finally {
     if (!bilanGarde) garde.fermerPasse();
     await contexte.close();
   }
-}
-
-const nomDuPas = (p, s) => `parcours « ${p.nom} », ${s.etape}${s.nom ? ` « ${s.nom} »` : ''}`;
-
-/** Tous les constats d'un rapport, à plat : où, quoi. */
-export function tousLesConstats(r) {
-  const out = r.repos.map((d) => ({ ou: 'au repos', type: 'defilement', texte: `défilement subi sans geste, au repos : ${decrireDefilement(d)}` }));
-  for (const c of r.controles) for (const k of c.constats ?? []) out.push({ ou: `« ${c.nom} » (${c.role}${c.liste ? ' de liste' : ''})`, ...k });
-  for (const p of r.parcours) for (const s of p.pas) for (const k of s.constats) out.push({ ou: nomDuPas(p, s), ...k });
-  return out;
-}
-
-const echapFerme = (e) => (e?.ferme ? 'ferme' : 'ne ferme pas');
-
-/** La ligne d'un clic sans saut mesuré : non mesuré, navigation, touche ; null quand le saut a été mesuré. */
-function ligneSansSaut(m) {
-  if (m.nonMesure) return `non mesuré (${m.nonMesure})`;
-  if (m.sautMax !== undefined) return null;
-  if (m.navigation) return `navigue vers ${m.vers} (page rouverte)`;
-  return m.echap ? `Échap ${echapFerme(m.echap)} le dialogue` : 'fait';
-}
-
-/** La ligne de mesure d'un clic, constat ou non. */
-function ligneMesure(m = {}) {
-  const sans = ligneSansSaut(m);
-  if (sans) return sans;
-  const p = m.regions?.proche;
-  const dialogue = m.dialogue ? `, dialogue (focus ${m.dialogue.focusDedans ? 'dedans' : 'dehors'}, Échap ${echapFerme(m.echap)})` : '';
-  const remplace = m.remplace ? ', élément remplacé par le clic, suivi par son équivalent' : '';
-  return `saut ${m.sautMax ?? '—'} px, défilement ${m.defilement?.length ?? 0}, région la plus proche ${p ? `${p.cote} à ${p.distance} px` : 'aucune'}${remplace}${dialogue}`;
-}
-
-const decrireEcriture = (e) => `${e.voie}${e.cible && !e.detail.includes(e.cible) ? ` ${e.cible}` : ''}${e.detail ? ` « ${e.detail} »` : ''}`;
-const ecritesPar = (m) => (m?.ecritures?.length ? `le clic a tenté d'écrire, bloqué (${m.ecritures.map(decrireEcriture).join(' ; ')}) : son effet réel n'est pas vérifié` : '');
-
-/**
- * Les clics qui n'ont pas pu être mesurés, ou pas pour de vrai : élément disparu ou remplacé sans équivalent, clic refusé, contrôle couvert, éléments
- * de parcours manquants, clic qui a tenté d'écrire (bloqué, donc l'app n'a pas reçu sa réponse) : « où — pourquoi ».
- */
-export function nonMesures(r) {
-  const raisons = (ou, liste) => liste.filter(Boolean).map((pourquoi) => `${ou} — ${pourquoi}`);
-  const out = r.controles.flatMap((c) => raisons(`« ${c.nom} »`, [c.mesure?.nonMesure, ecritesPar(c.mesure), ecritesPar(c.retour)]));
-  for (const c of r.couverts ?? []) out.push(`« ${c.nom} » — couvert par un autre élément à cette taille de vue : non mesurable`);
-  for (const p of r.parcours) for (const s of p.pas) out.push(...raisons(nomDuPas(p, s), [s.nonMesure ?? s.mesure?.nonMesure, ecritesPar(s.mesure)]));
-  return out;
-}
-
-const mesure = (m) => !!m && !m.nonMesure && m.sautMax !== undefined && m.sautMax !== null;
-
-/** Les clics dont le saut a vraiment été mesuré (balayage et parcours) ; un contrôle qui navigue n'en est pas un. */
-export function clicsMesures(r) {
-  return r.controles.filter((c) => mesure(c.mesure)).length + r.parcours.reduce((n, p) => n + p.pas.filter((s) => !s.nonMesure && mesure(s.mesure)).length, 0);
-}
-
-/**
- * Le code de sortie : 2 quand une fenêtre (page, popup, iframe) n'a pas prouvé le script d'initialisation (revue r4) ou qu'une cible n'a pas pu être gardée (worker, SharedWorker ou service worker démarré, fonction non retirée : lecture seule non garantie : non vérifié), 1 avec constats, 4 non mesurable (aucun clic mesuré : rien n'est vérifié), 3 passe partielle (des clics non mesurés,
- * couverts ou qui ont tenté d'écrire, ou une erreur de la page sur une fonction coupée : revue r3), 0 tout mesuré sans constat. Les autres codes 2 (usage, navigateur, erreur de la passe) sont rendus par main.
- */
-export function codeSortie(r) {
-  if (r.nonGardes?.length || r.fenetres?.length) return 2;
-  if (tousLesConstats(r).length) return 1;
-  if (!clicsMesures(r)) return 4;
-  return nonMesures(r).length || r.erreursCoupees?.length ? 3 : 0;
-}
-
-/** La ligne de bilan : les constats, sinon « aucun constat » (passe partielle dite), sinon « non mesurable » quand aucun clic n'a été mesuré. */
-function bilan(constats, manques, mesures, erreurs = 0) {
-  if (constats) return `${constats} constat(s) :`;
-  if (!mesures) return 'aucun clic mesuré : non mesurable, rien n\'est vérifié';
-  if (manques) return 'aucun constat sur ce qui a été mesuré (passe partielle, voir les non-mesurés)';
-  return `aucun constat${erreurs ? ' sur ce qui a été mesuré (passe partielle : la page a levé une erreur sur une fonction coupée, voir « lecture seule »)' : ''}`;
-}
-
-/** Revue r4 : une fenêtre ou une cible non gardée se lit en tête de la ligne de bilan, jamais « aucun constat » seul. */
-function nonVerifiee(r) {
-  const n = (r.nonGardes ?? []).length + (r.fenetres ?? []).length;
-  return n ? `passe non vérifiée : ${n} fenêtre(s) ou cible(s) non gardée(s), voir « lecture seule » — ` : '';
-}
-
-/** Les deux lignes d'en-tête : page, taille, seuil, date (et rendu logiciel), puis les comptes. */
-function entete(r, manques, mesures) {
-  const rendu = r.rendu === 'logiciel' ? ' — rendu logiciel (le GPU de la machine ne rendait aucune image) : WebGL coupé, ce qu\'il dessine n\'est pas sondé' : '';
-  return [`sondes d'interaction — ${r.url} — ${r.largeur}×${r.hauteur} — ${libelleBarres(r.barres)} — seuil de saut ${r.seuil} px — ${r.date}${rendu}`,
-    `${r.controles.length} contrôle(s) balayé(s), ${(r.couverts ?? []).length} couvert(s), ${r.parcours.length} parcours, ${mesures} clic(s) mesuré(s), `
-      + `${manques} clic(s) non mesuré(s), ${r.ecrituresBloquees} écriture(s) tentée(s), bloquée(s)`];
-}
-
-/** Le compte rendu lisible : en-tête, constats, non-mesurés, écritures bloquées, puis une ligne par contrôle et par pas de parcours. */
-export function formater(r) {
-  const constats = tousLesConstats(r);
-  const manques = nonMesures(r);
-  const ecritures = r.ecritures ?? [];
-  const mesures = clicsMesures(r);
-  const lignes = [...entete(r, manques.length, mesures), nonVerifiee(r) + bilan(constats.length, manques.length, mesures, r.erreursCoupees?.length ?? 0)];
-  for (const k of constats) lignes.push(`  ✗ ${k.ou} : ${k.texte}`);
-  if (manques.length) lignes.push(`non mesuré(s) : ${manques.length}`, ...manques.map((m) => `  ? ${m}`));
-  lignes.push(...lectureSeule(r));
-  if (ecritures.length) lignes.push(`écriture(s) tentée(s), coupée(s) dans le navigateur avant d'en sortir : ${ecritures.length}`, ...ecritures.map((e) => `  ! ${e.ou} : ${decrireEcriture(e)}`));
-  lignes.push('mesures :');
-  for (const c of r.controles) lignes.push(`  ${c.id}. « ${c.nom} » (${c.role}) : ${ligneMesure(c.mesure)}`);
-  for (const p of r.parcours) for (const s of p.pas) lignes.push(`  ${nomDuPas(p, s)} : ${s.nonMesure ? `non mesuré (${s.nonMesure})` : ligneMesure(s.mesure)}`);
-  return lignes.join('\n');
 }
 
 /**

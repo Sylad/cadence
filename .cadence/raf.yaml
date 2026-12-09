@@ -6023,9 +6023,12 @@ lots:
     created: 2026-12-02
   - id: L1006
     title: "cadence sondes à 390 px : 0 contrôle balayé sur claude-code-codex (code 4) — la passe se dit faite sans rien mesurer (QA L84-L85, 02-12, tmp/lead/qa-codex-L84-L85.md, tmp/qa-L84-L85/). Mesure : à 390, au moins les contrôles visibles de l'en-tête et du menu sont balayés, ou la passe est marquée partielle (code 3)"
-    status: todo
+    status: done
     estimate: 0.25
     created: 2026-12-02
+    review: { date: 2026-12-09, verdict: "conforme : revue auto 64c089c9 (.cadence/revues/cadence-L1006.md), reporté sur main 7f31e74e", commit: 7f31e74e4b881bac83b9113fcf3591f68b2f35d1 }
+    started: 2026-12-09
+    finished: 2026-12-09
   - id: L1007
     title: "Commit de plan d'un run : le sujet nomme le lot (« plan: L812 terminé ») quand seule une sous-tâche est passée à done — fait croire le lot clos (vécu 02-12, 435ab3bd ; cause touchedLots, src/cli/attente-commit.ts:38). Mesure : sujet « plan: L812/t1 terminé » dans ce cas, test"
     status: done

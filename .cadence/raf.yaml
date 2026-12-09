@@ -5903,9 +5903,9 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-02
-    review: { date: 2026-12-02, verdict: "non conforme (1 correction) — tmp/lead/revue-L993.md : tempsEcran compte aussi tests, builds et commits (v2/src/bench/ecran.ts:53/67/69) alors que docs/v2/banc.md:328 les dit exclus ; mineur : vider ARGS_WEBGL laisse les tests verts", commit: null }
+    review: { date: 2026-12-09, verdict: conforme — revue auto dark-blue/L993 a731649a (.cadence/revues/cadence-L993.md) ; code reporté sur main à la main (conflit du seul plan), commit: 60be142c08e3ed4d92ef012ada612cbba7592ce1 }
     tasks:
-      - { id: t1, title: "Suite de L993 : tempsEcran exclut tests, builds et commits comme le dit docs/v2/banc.md:328 (ecran.ts:53/67/69) ; un test qui tombe si ARGS_WEBGL est vidé ; tmp/lead/revue-L993.md", status: todo }
+      - { id: t1, title: "Suite de L993 : tempsEcran exclut tests, builds et commits comme le dit docs/v2/banc.md:328 (ecran.ts:53/67/69) ; un test qui tombe si ARGS_WEBGL est vidé ; tmp/lead/revue-L993.md", status: done }
     notes:
       - { date: 2026-12-09, text: "budget bench 3555 ; budget sequence 1204 — décision du lead 09-12 15 h 40 (option A) : la règle de temps d'écran reste dans v2/src/bench/ecran.ts, là où la revue l'a lue ; la sortir dans scripts/ pour passer sous R29 serait le contournement que L951 interdit" }
   - id: L994

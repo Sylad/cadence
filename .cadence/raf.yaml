@@ -5950,11 +5950,14 @@ lots:
     finished: 2026-12-02
   - id: L997
     title: "cadence migrate : sur un dépôt dont le plan est déjà à .cadence/raf.yaml, ne pas refuser la migration pour des « lecteurs non traités » qui lisent le plan d'AUTRES dépôts (vécu 02-12 cluster-sante : tableau.py lit docs/plan/taches.yaml de maritime, test_tableau.sh en fabrique un) — le renommage orchestrate: → porte: ne déplace aucun plan, il ne devrait pas dépendre des lecteurs ; mesure : cluster-sante migre sans migrate.keep"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-02
     notes:
       - { date: 2026-12-03, text: "03-12 09 h 01 — compte pro (boîte, 2026-12-02-cadence-3.0.0.md) : cas réels sur canopy-map-ui en montant en 3.0.0 — RELEASE_NOTES.md:622 (note de version qui cite docs/plans) et src/app/repo-format.spec.ts:9-10 (test qui vérifie que docs/plans/ n'existe PAS) ; contourné par migrate.keep. À reprendre comme cas de test du lot." }
+    review: { date: 2026-12-09, verdict: "conforme : revue auto f74bb195 (.cadence/revues/cadence-L997.md), reporté sur main b9b9ae90", commit: b9b9ae90f1154ce544bfa3a262b7d42e1d8bf088 }
+    started: 2026-12-09
+    finished: 2026-12-09
   - id: L998
     title: "Suite de L995 : la doc (docs/v2/banc.md) et changelog.d/L995.md disent « 2 rapports cachés sur 17 » ; c'est 3 (aussi 25-11 21:47 r1, 1,66×, revue L995). Mesure : grep « 3 » rapports dans les deux fichiers, rejugement inchangé"
     status: done

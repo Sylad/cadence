@@ -24,7 +24,7 @@ porte:
     refs: [main, origin/main]
 
 # Porte rapide de cadence run (L838, D-33, étude L835 : docs/etudes/2026-11-25-temps-lot-prod-et-tests.md) : pendant un run, l'étape des tests ne joue
-# que les tests touchés par le diff du lot (vitest related, dérivée de orchestrate.test), plus les tests de bounds et ceux qui citent une page touchée ;
+# que les tests touchés par le diff du lot (vitest related, dérivée de porte.test), plus les tests de bounds et ceux qui citent une page touchée ;
 # la suite complète (11 min sous charge le 25-11) se joue une fois, à la porte de livraison (cadence verify --gate, exigée par le hook pre-push).
 # Toucher un de ces fichiers (ou supprimer, déplacer un fichier) joue la suite complète : ils règlent toute la suite sans être importés par un test.
 # package.json n'y est pas : presque chaque lot y ajoute un fichier publié (files), et ses tests (bounds) sont joués ; une dépendance change le lockfile.

@@ -1,7 +1,7 @@
 import type { LastDelivery, LotsBoard } from '../types'
 import { ellipsize } from './lots'
 
-// ── L415 : « dernière livraison par projet », sous les lots en cours du panneau des lots ─────────────────────────
+// ── L415 : « dernière livraison par projet », sous les décisions du panneau des lots ─────────────────────────
 
 export type DeliveryRow = {
   project: string
@@ -66,7 +66,7 @@ const textOf = (r: DeliveryRow): string => {
 export type DeliveryLine = { text: string; tone: 'title' | 'error' | 'text' }
 
 /**
- * La hauteur du bloc : le titre et un projet par ligne, dans ce que les décisions et les dépenses (`used` lignes) laissent de la moitié du corps — l'arbre garde le reste ;
+ * La hauteur du bloc : le titre et un projet par ligne, dans ce que les décisions (`used` lignes) laissent de la moitié du corps — l'arbre garde le reste ;
  * sous deux lignes (le titre et un projet), rien.
  */
 export const deliveriesHeight = (projects: number, bodyRows: number, used: number): number => {

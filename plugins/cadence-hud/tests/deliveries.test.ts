@@ -83,7 +83,7 @@ test('L415 R10 — rien à montrer : aucune ligne, pas même le titre ; hauteur 
   expect(buildDeliveries(rows, 100, 4).lines.map(l => l.text)).toEqual(['Dernière livraison par projet (4)', '✔ a  3f9a1c2 · il y a 2 j · verte', '✔ b  3f9a1c2 · il y a 2 j · verte', '… +2 projets'])
 })
 
-test('L415 R11 — la hauteur : un projet par ligne et le titre, dans ce que décisions et dépenses laissent de la moitié du corps ; moins de deux lignes → rien', () => {
+test('L415 R11 — la hauteur : un projet par ligne et le titre, dans ce que les décisions laissent de la moitié du corps ; moins de deux lignes → rien', () => {
   expect(deliveriesHeight(0, 40, 0)).toBe(0)
   expect(deliveriesHeight(3, 40, 0)).toBe(4)
   expect(deliveriesHeight(30, 40, 4)).toBe(16)

@@ -1194,7 +1194,7 @@ const LAST = JSON.stringify([
 ])
 const closedTour = JSON.stringify([{ ...TOUR[0], closed: [{ id: 'L390', finished: '1969-12-31' }, { id: 'L395', finished: '1970-01-01' }] }, { ...TOUR[1], closed: [{ id: 'L70', finished: '1969-12-01' }] }])
 
-test('L415 R12 — le panneau montre, sous les lots en cours, la dernière livraison de chaque projet : sha, âge, verte ou rouge, lots clos non livrés (rouge d’abord)', async ($, on) => {
+test('L415 R12 — le panneau montre, sous les décisions, la dernière livraison de chaque projet : sha, âge, verte ou rouge, lots clos non livrés (rouge d’abord)', async ($, on) => {
   const s = await session($, on, { last: () => LAST, tour: () => ({ exitCode: 0, stdout: closedTour }) })
   await s.advance(5_000)
   await s.hud('lots')
@@ -1528,7 +1528,7 @@ test('L712 — haut assez : tous les blocs entiers, le banc avec ses 5 passages,
   expect(text).toContain('L80')
 })
 
-test('L712 — les blocs cèdent dans l’ordre : le banc d’abord, puis les livraisons, les dépenses, les décisions en dernier ; le banc garde sa ligne repliée tant que l’arbre a sa part (L717)', async ($, on) => {
+test('L712 — les blocs cèdent dans l’ordre : le banc d’abord, puis les livraisons, les décisions en dernier ; le banc garde sa ligne repliée tant que l’arbre a sa part (L717)', async ($, on) => {
   const s = await crowded($, on)
   const at = async (rows: number) => (await s.draw(70, rows)).text
   const tall = await at(60)

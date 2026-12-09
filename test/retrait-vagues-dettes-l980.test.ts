@@ -6,7 +6,7 @@ import { CEDENT, partage } from '../plugins/cadence-hud/hooks/partage.js';
 
 // L980 : les dettes du retrait des vagues (L856). Plus de `orchestrate.<clé>` dans le code et ses commentaires (src/, v2/src/, scripts/),
 // sauf le nom du fichier de verrou de dépôt (`orchestrate.lock`, lu par un cadence d'une autre version qui tourne). L'entrée morte `src/orchestrate/*.ts`
-// de knip.json n'est pas de ce lot : une config ne change que dans un lot déclaré `config: true` au plan, qui ne touche rien d'autre (L586).
+// de knip.json est retirée par la sous-tâche L980/t1 ; les deux configs (knip.json, cadence.yaml) sont gardées plus bas.
 const root = join(import.meta.dirname, '..');
 
 function files(dir: string): string[] {
@@ -33,6 +33,17 @@ describe('L980 — dettes du retrait des vagues', () => {
       )
       .map(({ where, l }) => `${where}: ${l.trim()}`);
     expect(hits).toEqual([]);
+  });
+
+  // Suite de revue : knip.json n'a plus d'entrée vers src/orchestrate (dossier retiré avec les vagues, hint « no matches » de knip),
+  // et cadence.yaml ne cite plus de clé `orchestrate.<clé>`, commentaires compris (la porte se déclare sous `porte:` depuis la 3.1.0).
+  it('knip.json sans entrée src/orchestrate, cadence.yaml sans orchestrate.<clé>', () => {
+    expect(readFileSync(join(root, 'knip.json'), 'utf8')).not.toMatch(/src\/orchestrate/);
+    const yaml = readFileSync(join(root, 'cadence.yaml'), 'utf8')
+      .split('\n')
+      .map((l, i) => `cadence.yaml:${i + 1}: ${l.trim()}`)
+      .filter((l) => /orchestrate\.[A-Za-z]/.test(l.replace(/\.?orchestrate\.lock\b/g, '')));
+    expect(yaml).toEqual([]);
   });
 
   // Suite de revue (majeur) : le bloc « lots en cours : budget et durée » du panneau des lots ne lisait que des lots de vague, toujours vides depuis L855 ;

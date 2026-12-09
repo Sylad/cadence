@@ -1,7 +1,7 @@
 import { relative } from 'node:path';
 import { dirtyPaths, git, gitRoot } from '../git.js';
 import { PLAN_ACTIONS, planCommitMessage } from './plan-commit.js';
-import { commitCommand, dirtyDerived } from './plan-derived.js';
+import { commitCommand, dirtyDerived, regeneratedOnSave } from './plan-derived.js';
 import type { Plan } from './plan.js';
 
 /** Les chemins produits par une commande (`plan.onWrite.files`, `plan.generated`) que git suit déjà : ce que `plan.regenerate` peut changer. */
@@ -16,8 +16,9 @@ function trackedProduced(repo: string, plan: Plan): string[] {
  * `raf done`, `raf ux <lot>` et `raf review <lot>` écrivent le plan et ne le commitent jamais (voulu : raf n'a pas de réglage qui commite, docs/raf.md) :
  * la commande de commit du plan et des fichiers que `plan.onWrite` produit, et des fichiers dérivés que git voit modifiés (`plan.files`, `plan.generated`),
  * au gabarit `plan.commit` du projet. Null hors d'un dépôt git ou quand rien n'est à commiter.
- * Avec `plan.regenerate` (que raf ne joue pas), la commande la joue d'abord et commite aussi les chemins produits suivis (L939) : la Nouveauté
- * ou la copie publiée qu'elle rafraîchit part avec le plan.
+ * Avec `plan.regenerate`, raf l'a rejouée après son écriture (L991) : ses dérivés modifiés sont dans la commande. Quand elle n'a pas été rejouée
+ * ou a échoué, la commande la joue d'abord et commite aussi les chemins produits suivis (L939) : la Nouveauté ou la copie publiée qu'elle
+ * rafraîchit part avec le plan.
  */
 function uncommittedPlanCommand(plan: Plan, root: string, lot: string, template: string | undefined, action: string = PLAN_ACTIONS.done): string | null {
   const repo = gitRoot(root);
@@ -29,7 +30,7 @@ function uncommittedPlanCommand(plan: Plan, root: string, lot: string, template:
   if (paths.length === 0) return null;
   const message = planCommitMessage(template, { lot, action });
   const regenerate = plan.settings.regenerate;
-  if (!regenerate) return `plan non commité : raf ne commite jamais (voulu, ce n'est pas un réglage), à commiter :\n  ${commitCommand(paths, message)}`;
+  if (!regenerate || regeneratedOnSave() === 'ok') return `plan non commité : raf ne commite jamais (voulu, ce n'est pas un réglage), à commiter :\n  ${commitCommand(paths, message)}`;
   const produced = trackedProduced(repo, plan);
   // Un fichier sous un dossier produit part avec lui : ne pas le nommer deux fois.
   const all = [...new Set([...paths.filter((p) => !produced.some((d) => p.startsWith(`${d}/`))), ...produced])];
@@ -55,11 +56,12 @@ export function printUncommittedPlan(out: (line: string) => void, ...args: Param
 
 /**
  * Après les autres écritures de raf (`start`, `todo`, `drop`, `add`, `note`…) : la même commande, seulement quand un fichier dérivé du plan
- * (`plan.onWrite.files` surtout, que la commande vient de régénérer) est modifié — sinon un « git commit -- .cadence/raf.yaml » le laisse
- * derrière et la porte du livreur rougit sur la copie publiée périmée (ol-companion L273, 27-11, L939).
+ * (`plan.onWrite.files` ou ce que `plan.regenerate` vient de régénérer) est modifié — sinon un « git commit -- .cadence/raf.yaml » le laisse
+ * derrière et la porte du livreur rougit sur la copie publiée périmée (ol-companion L273, 27-11, L939) — ou quand `plan.regenerate` a échoué :
+ * la commande la rejoue avant le commit (L991).
  */
 export function printDerivedPlanCommit(out: (line: string) => void, ...args: Parameters<typeof uncommittedPlanCommand>): void {
   const [plan, root] = args;
   const repo = gitRoot(root);
-  if (repo && dirtyDerived(repo, plan).length > 0) printUncommittedPlan(out, ...args);
+  if (repo && (regeneratedOnSave() === 'failed' || dirtyDerived(repo, plan).length > 0)) printUncommittedPlan(out, ...args);
 }

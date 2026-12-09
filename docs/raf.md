@@ -151,8 +151,10 @@ soon as the project declares `plan.onWrite.files`, for the News as soon as it pu
 - Every other write of `raf` (`add`, `start`, `drop`, `todo`, `note`, `title`, `uses`, `move`, `public`, `apres`, `screen`,
   `estimate`, `visible`) prints the same `plan non commité … à commiter` line as `raf done` when a derived file is modified,
   so the produced file is in the command to copy. Without a modified derived file their output is unchanged.
-- With `plan.regenerate`, the command printed by `raf done|ux|review|archive` and the writes above runs it first, then commits
-  the plan with the tracked produced paths: `( <plan.regenerate> ) && git add -- .cadence/raf.yaml <derived> && git commit …`.
+- With `plan.regenerate`, `raf` runs it itself after each of its writes (L991, see [below](#regenerate-the-derived-files-planregenerate-l868)),
+  so the regenerated files are in the printed command. When it failed, the command printed by `raf done|ux|review|archive` and the
+  writes above runs it first, then commits the plan with the tracked produced paths:
+  `( <plan.regenerate> ) && git add -- .cadence/raf.yaml <derived> && git commit …`.
   `cadence news new` says what must leave with the entry once it is written (`l'entrée écrite, avant son commit : régénérer
   (<plan.regenerate>) puis commiter avec elle <derived>`); it does not regenerate a skeleton.
 - The **pre-commit** hook refuses (exit code 3, `--no-verify` bypasses it) a commit that stages the plan or its archive while a
@@ -641,8 +643,12 @@ plan:
 - `cadence run` replays it at integration, after `plan.onWrite`, when the only uncommitted files of the main tree that the run also changes are
   produced by a command (`plan.onWrite.files`, `plan.generated`) ([cadence run](v2/2026-11-09-cadence-run.md)). A file of `plan.files` alone (a journal)
   keeps the refusal: no command rebuilds it, and resetting it would drop the lines you added without committing.
-- `raf` never runs it (`plan.onWrite` is the command of every write), but the commit command that `raf done`, `raf ux`, `raf review` print includes
-  the derived files git sees modified, `plan.generated` ones included, and starts by running `plan.regenerate` (L939, [see below](#a-derived-file-left-out-of-the-commit-l939)).
+- `raf` runs it after **every** write of the plan (L991: `add`, `public`, `note`, `start`, `done`, `ux`, `review`, `archive`… not the pre-commit hook),
+  after `plan.onWrite`. Lived on 01-12 (ol-companion): `raf add` then `raf public L276` left `plan.json` (in `plan.files`) stale, as only the
+  command printed by `raf done` regenerated it; the gate turned red twice. A failing command never refuses the write: stderr says
+  `raf: plan.regenerate en échec (<command>, code 3) : <reason> — plan écrit, fichiers dérivés du plan laissés tels quels, à régénérer avant le
+  commit du plan`, and the printed commit command runs `plan.regenerate` first. Otherwise the commit command that every write prints when a
+  derived file is modified names the regenerated files, `plan.generated` ones included ([see above](#a-derived-file-left-out-of-the-commit-l939)).
 - Anything but a non-empty text is refused when `cadence.yaml` is read: `plan.regenerate doit être une commande`.
 
 A project that already keeps its plan with its own tool is read **without migrating it**: describe

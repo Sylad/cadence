@@ -6,6 +6,7 @@ import { initialContent } from './plan-init.js';
 import { dryLoaded, playingDry } from './plan-dry.js';
 import { assertFilesUnchanged, assertPlanUnchanged, withPlanLock } from './plan-lock.js';
 import { ON_WRITE_TIMEOUT_MS, failureMessage, noticeHookFiles } from './plan-onwrite.js';
+import { regenerateAfterSave } from './plan-derived.js';
 import { Document, isMap, isSeq, parseDocument, YAMLMap, YAMLSeq } from 'yaml';
 import { toDay, type Day } from '../dates.js';
 import { putApres } from './apres.js';
@@ -120,7 +121,7 @@ export class Plan {
   }
 
   /**
-   * Écrit le plan, puis lance `plan.onWrite` s'il est déclaré ; rien pendant un jeu à blanc, quel que soit le chemin qui a chargé ce plan.
+   * Écrit le plan, puis lance `plan.onWrite` s'il est déclaré (et, pour une écriture de raf, `plan.regenerate`, L991) ; rien pendant un jeu à blanc, quel que soit le chemin qui a chargé ce plan.
    * Chemin unique de toutes les écritures (raf, deliver, config set).
    * Sans perte, quelle que soit l'exception : les fichiers d'année sont écrits AVANT le plan — si le plan ne s'écrit pas ensuite, un lot
    * déplacé est au pire en double, ce que le chargement refuse en le nommant, jamais perdu — et toute exception d'écriture (EACCES, disque plein,
@@ -131,7 +132,9 @@ export class Plan {
 
   save(): void {
     this.writable();
-    if (!playingDry()) withPlanLock(`${this.path}.lock`, (m) => new RafError(m), () => this.saveLocked());
+    if (playingDry()) return;
+    withPlanLock(`${this.path}.lock`, (m) => new RafError(m), () => this.saveLocked());
+    regenerateAfterSave(this); // hors du verrou : la commande peut relire le plan (L991)
   }
 
   private saveLocked(): void {

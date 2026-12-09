@@ -3,6 +3,7 @@
 import { printDerivedPlanCommit } from '../plan/plan-uncommitted.js';
 import { pendingAction } from './attente-commit.js';
 import { gitRoot } from '../git.js';
+import { regenerateOnSave } from '../plan/plan-derived.js';
 import { newsDerived, newsPaths } from '../plan/derived-guard.js';
 import type { Plan } from '../plan/plan.js';
 import type { Ctx } from './context.js';
@@ -10,8 +11,34 @@ import type { Ctx } from './context.js';
 /** Les écritures du plan sans ligne « à commiter » à elles (`done`, `archive`, `ux`, `review` et `plan` impriment déjà la leur). */
 const WRITES = new Set(['add', 'start', 'drop', 'todo', 'note', 'title', 'uses', 'move', 'public', 'apres', 'screen', 'estimate', 'visible']);
 
-/** Joue `cmd`, puis, pour une écriture de `WRITES` réussie, la commande qui commite le plan avec ses dérivés modifiés. */
+/**
+ * Les écritures du plan après lesquelles raf rejoue `plan.regenerate` (L991) : `WRITES` et celles qui disent leur propre ligne « à commiter ».
+ * Pas `deliver` (il la rejoue lui-même), ni `hook` ni `session` (le pre-commit et la session ne régénèrent rien en passant).
+ */
+const REGENERATING = new Set([...WRITES, 'done', 'ux', 'review', 'archive', 'plan', 'ignore', 'docs-ok', 'spec', 'config', 'import', 'init']);
+
+/**
+ * Joue `cmd` ; pour une écriture du plan, `plan.regenerate` rejoué après chaque `save()` (L991 : la copie publiée suit toute écriture, pas
+ * seulement `done`), puis, pour une écriture de `WRITES` réussie, la commande qui commite le plan avec ses dérivés modifiés.
+ */
 export function withDerivedHint(c: Ctx, cmd: (c: Ctx) => number | Promise<number>): number | Promise<number> {
+  if (!REGENERATING.has(c.command)) return cmd(c);
+  regenerateOnSave({ root: c.root, err: c.io.err });
+  let code: number | Promise<number>;
+  try {
+    code = hinted(c, cmd);
+  } catch (e) {
+    regenerateOnSave(null);
+    throw e;
+  }
+  if (typeof code === 'number') {
+    regenerateOnSave(null);
+    return code;
+  }
+  return code.finally(() => regenerateOnSave(null));
+}
+
+function hinted(c: Ctx, cmd: (c: Ctx) => number | Promise<number>): number | Promise<number> {
   if (!WRITES.has(c.command)) return cmd(c);
   const said: string[] = [];
   const code = cmd({ ...c, io: { ...c.io, out: (line: string) => { said.push(line); c.io.out(line); } } });

@@ -28,6 +28,31 @@ function regenerateDerived(root: string, plan: Plan): string | null {
   return failed ? `plan.regenerate en échec (${failed})` : null;
 }
 
+/** raf rejoue `plan.regenerate` après chacune de ses écritures (L991), armé par son CLI : la racine du dépôt et la sortie d'erreur. */
+let rafWrite: { root: string; err: (line: string) => void } | null = null;
+/** Ce qu'a donné le dernier `plan.regenerate` rejoué par raf dans ce processus : null s'il n'a pas été rejoué. */
+let rafRegenerated: 'ok' | 'failed' | null = null;
+
+/**
+ * Arme (ou désarme, `null`) le rejeu de `plan.regenerate` après chaque `save()` du plan, pour une commande de raf qui l'écrit. Vécu 01-12
+ * ol-companion : `raf add` puis `raf public L276` laissaient plan.json (déclaré dans `plan.files`) périmé, la porte rougit deux fois.
+ */
+export function regenerateOnSave(on: { root: string; err: (line: string) => void } | null): void {
+  rafWrite = on;
+  rafRegenerated = null;
+}
+
+/** Après un `save()` du plan : `plan.regenerate` rejoué quand raf l'a armé ; un échec est dit, jamais levé (le plan reste écrit). */
+export function regenerateAfterSave(plan: Plan): void {
+  if (!rafWrite || !plan.settings.regenerate || playingDry()) return;
+  const failed = regenerateDerived(rafWrite.root, plan);
+  rafRegenerated = failed ? 'failed' : 'ok';
+  if (failed) rafWrite.err(`raf: ${failed} — plan écrit, fichiers dérivés du plan laissés tels quels, à régénérer avant le commit du plan`);
+}
+
+/** Ce qu'a donné le rejeu de `plan.regenerate` par raf dans cette commande (null : pas rejoué). */
+export const regeneratedOnSave = (): 'ok' | 'failed' | null => rafRegenerated;
+
 /**
  * Après une écriture du plan par cadence (hors raf) : `plan.regenerate` rejoué (un échec est dit sur `err`, jamais levé), puis ce qui part avec le plan :
  * les fichiers de `held` (le plan, son archive) que git voit modifiés et les fichiers dérivés modifiés.

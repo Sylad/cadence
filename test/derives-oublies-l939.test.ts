@@ -85,7 +85,7 @@ describe('(2) cadence news new et raf ux disent la commande qui régénère', ()
     expect(cli(depot(''), 'news', 'new', 'L1').out.split('\n')).toHaveLength(1);
   });
 
-  it('raf ux : la commande proposée joue plan.regenerate puis commite le plan avec le dossier des Nouveautés publiées', () => {
+  it('raf ux : plan.regenerate rejoué par raf (L991), la commande proposée commite le plan avec la Nouveauté publiée régénérée', () => {
     const repo = depot('plan:\n  generated: [pub/news]\n  regenerate: \'echo x >> pub/news/nouveautes.json\'\n');
     mkdirSync(join(repo, 'pub/news'), { recursive: true });
     writeFileSync(join(repo, NEWS_JSON), '{}\n');
@@ -94,7 +94,9 @@ describe('(2) cadence news new et raf ux disent la commande qui régénère', ()
     cli(repo, 'ux', 'enable');
     git(repo, 'commit', '-qam', 'chore: ux');
     const r = cli(repo, 'ux', 'L1', 'conforme');
-    expect(r.out).toContain("( echo x >> pub/news/nouveautes.json ) && git add -- .cadence/raf.yaml pub/news && git commit -m 'plan: L1 verdict UX enregistré'");
+    // Rejouée après `raf ux enable` (commité avec), puis après le verdict.
+    expect(readFileSync(join(repo, NEWS_JSON), 'utf8')).toBe('{}\nx\nx\n');
+    expect(r.out).toContain("git add -- .cadence/raf.yaml pub/news/nouveautes.json && git commit -m 'plan: L1 verdict UX enregistré'");
   });
 });
 

@@ -5777,7 +5777,7 @@ lots:
     estimate: 1
     uses: [ cycle-ts ]
     created: 2026-12-01
-    review: { date: 2026-12-08, verdict: "08-12 07 h 08 : conforme (code de vague du HUD retiré, test de garde retrait-vagues-dettes-l980)", commit: a63186d04ffbe7d373d68160b19db05e36aaf96c }
+    review: { date: 2026-12-09, verdict: "non conforme : revue auto 794c055c (.cadence/revues/cadence-L980.md), reporté sur main 3e6b82c5", commit: a63186d04ffbe7d373d68160b19db05e36aaf96c }
     tasks:
       - { id: t1, title: "Lot config: true : retirer l'entrée src/orchestrate/*.ts de knip.json (hint « no matches », revue L980)", status: todo }
   - id: L981

@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, lstatSync, readFileSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, readFileSync, readdirSync, realpathSync, rmSync, statfsSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { hostname } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
@@ -100,10 +100,15 @@ function gitEntryAbove(dir: string): string | undefined {
  * (reproduit hors vague, seul mécanisme qui donne cette signature : docs/mesures/orchestrate-snapshot-session-2026-10-26.md). Le TMPDIR
  * sale de ces sessions n'a pas été vu lui-même (supprimé avec la vague) : la garde couvre le mécanisme au départ de la suite, pas un
  * node_modules écrit dans TMPDIR pendant le run ; le test « R2 » de test/paquet-jetable-hermetique.test.ts nomme alors le fichier fautif.
+ * L960 (porte du 09-12 : quatre ENOSPC dans mise-en-service, /tmp en tmpfs à 89 % de ses inodes, 550 000 fichiers de node-compile-cache) :
+ * un candidat propre qui n'a pas `PLACE_MIN` libre (inodes et octets, `libre`) est écarté au profit du suivant, et `avertir` le dit ; si aucun
+ * candidat propre n'a cette place, le plus libre en inodes sert quand même (la suite part, et l'avertissement dit pourquoi elle peut tomber).
  * Aucun candidat propre : erreur qui les nomme.
  */
-export function pickRootBase(candidates: string[]): string {
+export function pickRootBase(candidates: string[], o: { libre?: (dir: string) => Place | null; avertir?: (ligne: string) => void } = {}): string {
   const seen: string[] = [];
+  const propres: { dir: string; place: Place | null }[] = [];
+  const libre = o.libre ?? placeLibre;
   for (const dir of candidates) {
     try {
       if (!statSync(dir).isDirectory()) continue;
@@ -112,13 +117,42 @@ export function pickRootBase(candidates: string[]): string {
     }
     const found = yamlResolvedFrom(dir);
     const git = gitEntryAbove(dir);
-    if (found === undefined && git === undefined) return dir;
+    if (found === undefined && git === undefined) {
+      const place = libre(dir);
+      if (!place || (place.inodes >= PLACE_MIN.inodes && place.octets >= PLACE_MIN.octets)) {
+        for (const p of propres) o.avertir?.(`[tests] ${p.dir} écarté pour la racine temporaire : ${decrire(p.place!)} libres, il en faut ${decrire(PLACE_MIN)} ; racine sous ${dir}`);
+        return dir;
+      }
+      propres.push({ dir, place });
+      continue;
+    }
     seen.push(found !== undefined ? `${dir} (« yaml » s'y résout : ${found})` : `${dir} (sous une entrée .git : ${git})`);
+  }
+  if (propres.length) {
+    const p = propres.reduce((a, b) => (b.place!.inodes > a.place!.inodes ? b : a));
+    o.avertir?.(`[tests] aucun dossier temporaire n'a ${decrire(PLACE_MIN)} libres (${propres.map((x) => `${x.dir} : ${decrire(x.place!)}`).join(' ; ')}) : racine sous ${p.dir}, des ENOSPC sont possibles`);
+    return p.dir;
   }
   throw new Error(
     `Aucun dossier temporaire propre : d'où « yaml » se résout, les tests « yaml introuvable » seraient faussés ; sous une entrée .git, les tests du nettoyage (scanStale). Écartés : ${seen.join(' ; ') || 'aucun dossier existant'}.`,
   );
 }
+
+/** Place libre d'un système de fichiers : inodes et octets disponibles pour l'utilisateur. */
+export interface Place { inodes: number; octets: number }
+/** Ce que la racine privée de la suite doit trouver de libre (L960) : la suite complète crée des centaines de milliers de fichiers en parallèle. */
+const PLACE_MIN: Place = { inodes: 300_000, octets: 2 * 1024 ** 3 };
+/** Place libre du système de fichiers de `dir` (statfs), ou null quand elle ne se lit pas (alors le dossier n'est pas écarté pour la place). */
+export function placeLibre(dir: string): Place | null {
+  try {
+    const s = statfsSync(dir);
+    // un système sans compte d'inodes (files = 0 : btrfs, certains montages) n'est jamais à court d'inodes
+    return { inodes: s.files === 0 ? Number.MAX_SAFE_INTEGER : s.ffree, octets: s.bavail * s.bsize };
+  } catch {
+    return null;
+  }
+}
+const decrire = (p: Place) => `${p.inodes >= Number.MAX_SAFE_INTEGER ? '∞' : p.inodes.toLocaleString('fr-FR')} inodes et ${(p.octets / 1024 ** 3).toFixed(1)} Gio`;
 
 /** Préfixe des racines privées de la suite, et fichier qui y note le pid du run qui l'a créée. */
 export const ROOT_PREFIX = 'cadence-tests-root-';

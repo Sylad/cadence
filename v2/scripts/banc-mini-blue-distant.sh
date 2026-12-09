@@ -12,14 +12,15 @@ for d in "$HOME"/.local/share/node/*/bin; do [ -d "$d" ] && PATH=$d:$PATH; done
 vivant() { local p; p=$(cat "$1/pid" 2>/dev/null) || return 1; [ -n "$p" ] && kill -0 "$p" 2>/dev/null; }
 
 # L960 (vécu du 29-11 : 3 node d'un banc « fini rc=0 » vivaient encore 23 h à 1 j sous racine/runs) : « pid commande » de chaque processus dont le
-# dossier courant est sous $1 (clone effacé compris), hors de ce script et de ses sous-shells
+# dossier courant est sous $1 (clone effacé compris), hors de ce script et de ses sous-shells. Un seul find pour toute la table : un readlink
+# par processus (des milliers de fork par balayage) passait la minute sous charge, balayage répété pendant la grâce (porte du 09-12).
 sous_dossier() {
-  local d=$1 p c n
-  for p in /proc/[0-9]*; do
-    n=${p#/proc/}; [ "$n" != $$ ] && [ "$n" != "$BASHPID" ] || continue
-    c=$(readlink "$p/cwd" 2>/dev/null) || continue; c=${c% (deleted)}
-    case $c in "$d"|"$d"/*) printf '%s %s\n' "$n" "$(tr '\0' ' ' < "$p/cmdline" 2>/dev/null | cut -c1-120)" ;; esac
-  done
+  local d=$1 p n
+  while IFS= read -r p; do
+    n=${p#/proc/}; n=${n%/cwd}
+    [[ $n =~ ^[0-9]+$ ]] && [ "$n" != $$ ] && [ "$n" != "$BASHPID" ] || continue
+    printf '%s %s\n' "$n" "$(tr '\0' ' ' < "/proc/$n/cmdline" 2>/dev/null | cut -c1-120)"
+  done < <(find /proc -mindepth 2 -maxdepth 2 -name cwd \( -lname "$d" -o -lname "$d/*" -o -lname "$d (deleted)" \) 2>/dev/null)
   return 0
 }
 # arreter_restes <dossier> <quand> : SIGTERM à ce qui vit sous le dossier, 3 s pour finir, puis SIGKILL ; une ligne « FUITE — » quand il y en avait

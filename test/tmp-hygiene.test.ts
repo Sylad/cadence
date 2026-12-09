@@ -5,7 +5,7 @@ import { hostname, tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cleanupTempDirs, removeDryRunBriefs, tempDir } from './helpers.js';
-import { PID_FILE, ROOT_PREFIX, findStaleRoots, isStaleRoot, leftovers, pidFileText, pickRootBase, removeStaleRoots, removeTree } from './tmp-hygiene.js';
+import { PID_FILE, ROOT_PREFIX, findStaleRoots, isStaleRoot, leftovers, pidFileText, pickRootBase, placeLibre, removeStaleRoots, removeTree, type Place } from './tmp-hygiene.js';
 
 /**
  * isStaleRoot dans un processus enfant à délai : un fichier pid FIFO ferait bloquer un readFileSync dans le worker,
@@ -303,6 +303,28 @@ describe('L360 — la racine temporaire ne dépend pas de l\'endroit où TMPDIR 
   it('R3 — aucun candidat propre : erreur qui nomme les dossiers écartés, jamais une suite lancée sur un TMPDIR qui fausse les tests', () => {
     const dirty = withYaml();
     expect(() => pickRootBase([dirty])).toThrow(new RegExp(`yaml.*${dirty.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+  });
+
+  // L960 (porte du 09-12) : /tmp en tmpfs à 89 % de ses inodes (node-compile-cache), quatre ENOSPC dans mise-en-service.test.ts.
+  it('R7 — un candidat propre sans place libre (inodes ou octets) est écarté et dit ; aucun n\'en a : le plus libre en inodes, dit aussi', () => {
+    const plein = tempDir(), petit = tempDir(), large = tempDir();
+    const places: Record<string, Place> = { [plein]: { inodes: 117_965, octets: 15 * 1024 ** 3 }, [petit]: { inodes: 5_000_000, octets: 1024 ** 3 }, [large]: { inodes: 5_971_525, octets: 24 * 1024 ** 3 } };
+    const lignes: string[] = [];
+    expect(pickRootBase([plein, petit, large], { libre: (d) => places[d], avertir: (l) => lignes.push(l) })).toBe(large);
+    expect(lignes).toEqual([
+      expect.stringMatching(new RegExp(`^\\[tests\\] ${plein} écarté pour la racine temporaire : 117\\s965 inodes et 15\\.0 Gio libres, il en faut 300\\s000 inodes et 2\\.0 Gio ; racine sous ${large}$`)),
+      expect.stringContaining(`${petit} écarté`),
+    ]);
+    const seuls: string[] = [];
+    expect(pickRootBase([petit, plein], { libre: (d) => places[d], avertir: (l) => seuls.push(l) })).toBe(petit);
+    expect(seuls).toEqual([expect.stringContaining('des ENOSPC sont possibles')]);
+    // place illisible : le candidat n'est pas écarté pour la place ; un dossier assez libre ne dit rien
+    const rien: string[] = [];
+    expect(pickRootBase([plein], { libre: () => null, avertir: (l) => rien.push(l) })).toBe(plein);
+    expect(pickRootBase([large], { libre: (d) => places[d], avertir: (l) => rien.push(l) })).toBe(large);
+    expect(rien).toEqual([]);
+    expect(placeLibre(large)).toEqual({ inodes: expect.any(Number), octets: expect.any(Number) });
+    expect(placeLibre(join(large, 'absent'))).toBeNull();
   });
 
   it('R5 — un NODE_PATH qui fournit « yaml » n\'écarte aucun candidat : seuls les node_modules des dossiers parents comptent', () => {

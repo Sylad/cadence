@@ -250,7 +250,10 @@ const ecrireBase = (racine, mesure) => writeFileSync(join(racine, BASELINE), ser
 function lancer(racine, bin, args, accepte) {
   // un outil absent ferait sortir node avec 1 et rien sur stdout, que le JSON.parse d'après lirait comme « Unexpected end of JSON input »
   if (!existsSync(join(racine, 'node_modules', bin))) throw new Error(`${bin.split('/')[0]} est absent de node_modules (${racine}) : lancer « npm install » puis relancer.`);
-  const r = spawnSync(process.execPath, [join(racine, 'node_modules', bin), ...args], { cwd: racine, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  // Le bin d'ESLint active le cache de compilation de Node (/tmp/node-compile-cache), clé = chemin du module : chaque worktree de run y laissait
+  // ~6 500 fichiers jamais repris, jusqu'à épuiser les inodes de /tmp et rougir la porte sur ENOSPC (L962, 551 370 fichiers le 09-12).
+  const env = { ...process.env, NODE_DISABLE_COMPILE_CACHE: '1' };
+  const r = spawnSync(process.execPath, [join(racine, 'node_modules', bin), ...args], { cwd: racine, env, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   // un outil qui plante ne doit jamais passer pour « zéro défaut »
   if (r.error || !accepte.includes(r.status)) throw new Error(`${bin} a échoué (code ${r.status}${r.signal ? `, tué par ${r.signal}` : ''}) : ${r.error?.message ?? r.stderr.slice(0, 500)}`);
   return r.stdout;

@@ -5618,10 +5618,12 @@ lots:
     finished: 2026-12-09
   - id: L963
     title: "Porte d'un lot qui change un verrou de dépendances : la jouer sur des node_modules installés depuis ce verrou (vécu finance L168 du 29-11 : porte verte, CI rouge sur react-router 1.170 ; mesure : aucun lot vert à la porte puis rouge en CI pour une dépendance qu'il monte)"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-11-29
     review: { date: 2026-12-09, verdict: conforme — revue auto dark-blue/L963 cd0824e4 (.cadence/revues/cadence-L963.md) ; reporté sur main à la main (conflit de la carte), commit: 0de7c9249f3948ca82165bedca48c6776e603135 }
+    started: 2026-12-09
+    finished: 2026-12-09
   - id: L964
     title: "Mise en service d'une version publiée : npm run service -- v2.0.21 refuse (« lot non accepté au-dessous de 7e0321e — L945 doing, L937, L938, L902 todo ») alors que le tag a passé banc, porte et évals ; le service reste en 2.0.18 depuis le 24-11 et les cadence run jouent un code vieux de trois versions (vécu 29-11). Attendu : un tag publié (vX.Y.Z poussé, version au registre) est accepté en service, ou la publication refuse dès le départ ce que le service refusera. Mesure : version du service = dernière publiée, chaque jour de publication"
     status: done

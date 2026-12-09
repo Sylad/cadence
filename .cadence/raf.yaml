@@ -5778,7 +5778,7 @@ lots:
     estimate: 1
     uses: [ cycle-ts ]
     created: 2026-12-01
-    review: { date: 2026-12-09, verdict: "non conforme : revue auto 794c055c (.cadence/revues/cadence-L980.md), reporté sur main 3e6b82c5", commit: a63186d04ffbe7d373d68160b19db05e36aaf96c }
+    review: { date: 2026-12-09, verdict: "non conforme : revue auto dbe1914d (.cadence/revues/cadence-L980.md), reporté sur main af01448f", commit: 660cb52d151591d00df24cf7e86775ea1e3fb6d1 }
     tasks:
       - { id: t1, title: "Lot config: true : retirer l'entrée src/orchestrate/*.ts de knip.json (hint « no matches », revue L980)", status: done }
   - id: L981

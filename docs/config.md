@@ -193,7 +193,7 @@ validates `cadence.yaml`.
 
 ## Cost cap before Fable: `run.escalationCostCap`
 
-`cadence run` moves a lot to Fable on its own at the 3rd correction pass or after two non-compliant reviews, code or UX (L726, L874). On the pro account
+`cadence run` moves a lot to Fable on its own at the 3rd correction pass or after two non-compliant reviews, code or UX (L726, L874), or on a read-only plan at the 3rd pass of the lot (L1005). On the pro account
 on 30-11, 21 escalated runs made 26 % of the spending for 8 % of the runs, and one lot cost 286 $ in 7 runs. Above a cap on the cost of
 the lot, summed over **all its runs** (the `cout_usd` of every run state of the lot in `.cadence-run/`, the current run included),
 the run no longer escalates (L971):

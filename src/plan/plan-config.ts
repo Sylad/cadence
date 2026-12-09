@@ -7,6 +7,7 @@ import { planCommitProblem } from './plan-commit.js';
 import { readDerived, readOnWrite } from '../config/config-onwrite.js';
 import { parseStates } from './plan-states.js';
 import { isObject, list, readYamlFile } from '../config/yaml-keys.js';
+import { FORMAT_KEYS } from '../../scripts/plan-lecture-seule.mjs'; // les clés d'un plan d'un autre outil, partagées avec cadence run (L1005)
 import { FIELDS, Plan, RafError, readIdPattern, STATUSES, type Field, type PlanFormat, type PlanSettings, type Status } from './plan.js';
 
 interface PlanConfig {
@@ -23,7 +24,6 @@ interface PlanConfig {
 }
 
 const KEYS = ['path', 'project', 'since', 'ignore', 'files', 'lots', 'fields', 'statuses', 'estimates', 'deliveredStatuses', 'add', 'onWrite', 'commit', 'states', 'transitions', 'doneState', 'deliveredState', 'blockedState', 'extras', 'idPattern', 'requirePlanned', 'journal', 'generated', 'regenerate'];
-const FORMAT_KEYS = ['lots', 'fields', 'statuses', 'estimates', 'deliveredStatuses'];
 
 
 /**

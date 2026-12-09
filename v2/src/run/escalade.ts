@@ -3,7 +3,8 @@
 // non conformes. Les passes et les revues se comptent sur les runs du même lot (`--lot`, états de ../.cadence-run/) et sur la revue de code du plan
 // (raf list --json) au lancement : le lead relance un run du lot après une revue non conforme. S'y ajoutent les revues du lot mises en attente
 // (.cadence/plan-en-attente.yaml) quand un autre programme tenait la branche : sans elles, deux revues se comptent pour une. L874 : la revue UX du plan
-// (`raf ux`, plan et plan en attente) compte comme la revue de code — deux revues UX non conformes passent le run suivant sur Fable.
+// (`raf ux`, plan et plan en attente) compte comme la revue de code — deux revues UX non conformes passent le run suivant sur Fable. L1005 : sur un plan en
+// lecture seule (sans raf review), chaque relance après un run intégré du lot est une passe de correction, et la 3e passe part en Fable.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,6 +14,7 @@ import { PLAN_EN_ATTENTE } from '../../../scripts/arbre-non-commite.mjs';
 import { OPTIONS_RAF } from '../../../scripts/options-raf.mjs';
 import type { Jetons } from '../../../scripts/jetons-session.mjs';
 import { departAuPlafond, type Plafond } from '../../../scripts/plafond-escalade.mjs'; // plafond de coût du lot avant Fable
+import { escaladeLectureSeule, planEnLectureSeule, runsIntegres } from '../../../scripts/plan-lecture-seule.mjs'; // L1005
 
 export const PASSE_FABLE = 3;
 export const REVUES_FABLE = 2;
@@ -60,8 +62,8 @@ export function revuesEnAttente(repo: string, lot: string): { revues: Revue[]; e
 }
 
 /** Les revues du lot au lancement : `revue` (de code) et `ux`, celles qui vaudront une fois l'attente appliquée ; `precedentes`, les non conformes
- * qu'elles remplaceront, écrites après la dernière revue conforme de leur sorte. */
-export interface RevuesDuPlan { revue?: Revue; ux?: Revue; precedentes?: Revue[]; erreur?: string }
+ * qu'elles remplaceront, écrites après la dernière revue conforme de leur sorte ; `lectureSeule` : plan tenu par un autre outil (L1005). */
+export interface RevuesDuPlan { revue?: Revue; ux?: Revue; precedentes?: Revue[]; erreur?: string; lectureSeule?: boolean }
 
 /** La dernière revue d'une sorte et les non conformes qu'elle remplace : une revue conforme remplace celles d'avant, comme au plan. */
 function chaine(toutes: Revue[]): { derniere?: Revue; precedentes: Revue[] } {
@@ -75,7 +77,7 @@ export function revueDuPlan(repo: string, lot: string, raf: string): RevuesDuPla
     const ux = chaine([...(p.ux ? [{ ...p.ux, ux: true as const }] : []), ...attente.revues.filter((r) => r.ux)]);
     const precedentes = [...code.precedentes, ...ux.precedentes], erreur = [p.erreur, attente.erreur].filter(Boolean).join(' ; ');
     return { ...(code.derniere ? { revue: code.derniere } : {}), ...(ux.derniere ? { ux: ux.derniere } : {}),
-      ...(precedentes.length ? { precedentes } : {}), ...(erreur ? { erreur } : {}) };
+      ...(precedentes.length ? { precedentes } : {}), ...(erreur ? { erreur } : {}), ...(planEnLectureSeule(repo) ? { lectureSeule: true } : {}) };
   };
   const r = spawnSync(process.execPath, [raf, 'list', '--json'], { cwd: repo, encoding: 'utf8', timeout: 60_000, maxBuffer: 64 << 20 });
   if (r.status !== 0) return avec({ erreur: `plan illisible (raf list : ${`${r.stderr ?? ''}`.trim().split('\n')[0] || r.error?.message || `code ${r.status}`})` });
@@ -123,20 +125,22 @@ export interface Depart {
 /**
  * Le modèle de la première session. `choisi` : celui de --modele, de CADENCE_RUN_MODELE ou du défaut, avec sa source. Sans lot, rien ne se compte.
  * Un run relancé sur une revue non conforme (de code ou UX) postérieure au dernier run intégré du lot est une passe de correction (après revue) ;
- * à la 3e, ou dès deux revues non conformes, Fable — sauf au plafond de coût du lot (`plafond` : run.escalationCostCap ; null : aucun).
+ * à la 3e, ou dès deux revues non conformes, Fable — sauf au plafond de coût du lot (`plafond` : run.escalationCostCap ; null : aucun). Sur un plan en
+ * lecture seule, qui ne reçoit pas de raf review (L1005), un run relancé après un run intégré du lot est une passe de correction ; la 3e passe du lot, Fable.
  */
 export function modeleDeDepart(choisi: { modele: string; raison: string }, lot: string | undefined, runs: RunDuLot[], plan: RevuesDuPlan, plafond: number | null = null): Depart {
   if (!lot) return { ...choisi, correctionRevue: false, correctionsAvant: 0 };
   const nc = (r?: Revue) => (r && nonConforme(r.verdict) ? r : undefined), revue = nc(plan.revue), revueUx = nc(plan.ux);
   const actuelles = [revue, revueUx].filter((r): r is Revue => !!r);
-  const correctionRevue = actuelles.some((r) => revueApresIntegre(runs, r));
+  const correctionRevue = actuelles.some((r) => revueApresIntegre(runs, r)) || (!!plan.lectureSeule && runsIntegres(runs) > 0);
   const avant = correctionsAvant(runs);
   const revues = revuesNonConformes(runs, actuelles, plan.precedentes);
   const d = { correctionRevue, correctionsAvant: avant, ...(revue ? { revue } : {}), ...(revueUx ? { revueUx } : {}) };
   if (choisi.modele === 'fable') return { ...choisi, ...d };
   const dite = (r: Revue) => `${r.date}${r.ux ? ' UX' : ''}${r.en_attente ? ' en attente' : ''}`;
   const escalade = revues.length >= REVUES_FABLE ? `${revues.length} revues non conformes du lot ${lot} (${revues.map(dite).join(', ')})`
-    : correctionRevue && avant + 1 >= PASSE_FABLE ? `${avant + 1}e passe de correction du lot ${lot}` : null;
+    : correctionRevue && avant + 1 >= PASSE_FABLE ? `${avant + 1}e passe de correction du lot ${lot}`
+    : plan.lectureSeule ? escaladeLectureSeule(lot, runs, PASSE_FABLE) : null;
   return departAuPlafond(choisi, escalade, d, { plafond, runs, erreur: plan.erreur });
 }
 /** Le départ d'un run du lot `lot` : ses runs précédents (états de `dossier`) et la revue du plan (raf `raf`) ; sans lot, rien ne se compte. */

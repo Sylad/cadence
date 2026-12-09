@@ -42,6 +42,8 @@
     "scripts/regeneration.d.mts",
     "scripts/plafond-escalade.mjs",
     "scripts/plafond-escalade.d.mts",
+    "scripts/plan-lecture-seule.mjs",
+    "scripts/plan-lecture-seule.d.mts",
     "scripts/jetons-session.mjs",
     "scripts/jetons-session.d.mts",
     "scripts/contexte-session.mjs",

@@ -5594,10 +5594,12 @@ lots:
     finished: 2026-12-09
   - id: L960
     title: "Banc sur mini-blue : serveurs laissés vivants après la fin du banc — le 29-11 à 16 h 55, 3 node orphelins tournaient depuis 23 h à 1 j (backend dist/main de 7-ol-companion-L160/c2 du run 2026-11-28-1311, serve.mjs du frontend aether-b68/r1/c1 du run 2026-11-28-1515), bancs pourtant « fini rc=0 recupere=oui ». Attendu : chaque passage tue l'arbre de ses processus (groupe ou cgroup) à sa fin, et le banc signale une fuite. Mesure : après un banc, aucun processus sous ~/banc-mini-blue/racine/runs"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-11-29
-    review: { date: 2026-12-09, verdict: "non conforme : revue auto 5fcc0e94 (.cadence/revues/cadence-L960.md), reporté sur main 38639231", commit: 38639231b4e429cfa5f2becd7ec108eeabb86327 }
+    review: { date: 2026-12-09, verdict: "conforme : revue auto f561c9d9 (.cadence/revues/cadence-L960.md), reporté sur main 671bb3dc", commit: 38639231b4e429cfa5f2becd7ec108eeabb86327 }
+    started: 2026-12-09
+    finished: 2026-12-09
   - id: L961
     title: "Suite L894 : test — un commit du registre refusé arrête l'application de l'attente quand une écriture suit (src/cli/attente-commit.ts:56 ; seul cas test/demande-new-l910.test.ts:153 n'a qu'une écriture)"
     status: done

@@ -297,6 +297,25 @@ describe('passage d\'une séquence', () => {
     expect(res.jugement).toBeNull(); // le faux juge n'a pas rendu les sorties : échec fermé
   });
 
+  it('L993 : séquence visible avec ecran: — la même recette au brief des deux bras à chaque étape, posée à côté de chaque clone ; temps « app + Playwright » par étape', () => {
+    const { r, d } = racine();
+    appendFileSync(join(d, 'sequence.yaml'), 'visible: true\necran: { commande: "npx ng serve --port {{PORT}}", url: "http://127.0.0.1:{{PORT}}/", dossier: frontend }\n');
+    const sonde = (debut: number, fin: number) => { const id = `p${debut}`, q = (s: number) => new Date(Date.UTC(2026, 10, 8, 12, 0, s)).toISOString();
+      return [JSON.stringify({ type: 'assistant', timestamp: q(debut), message: { content: [{ type: 'tool_use', id, name: 'Bash', input: { command: 'node probe.cjs # playwright' } }] } }),
+        JSON.stringify({ type: 'user', timestamp: q(fin), message: { content: [{ type: 'tool_result', tool_use_id: id }] } })]; };
+    const { exec } = faux(r, d, { C2: (c, ecrire) => ecrire([outil('Write', { file_path: join(c, 'src', 'app.js') }), ...sonde(0, 428)]) });
+    const prompts: string[] = [], clones = new Set<string>();
+    const res = passageSequence(opts(r, (args, o) => { if (!/dans \S+\.json/.test(args[args.indexOf('-p') + 1])) { prompts.push(args[args.indexOf('-p') + 1].replaceAll(o.cwd, '<clone>')); clones.add(o.cwd); } return exec(args, o); }));
+    const recette = (p: string) => p.slice(p.indexOf('Écran (recette du banc'));
+    expect(prompts).toHaveLength(6);
+    expect(new Set(prompts.map(recette)).size).toBe(1);
+    expect(recette(prompts[0])).toContain('`npx ng serve --port {{PORT}}` dans frontend/');
+    expect(recette(prompts[0])).toContain('node <clone>.captures/ecran.mjs');
+    for (const c of clones) expect(JSON.parse(readFileSync(`${c}.captures/ecran.json`, 'utf8'))).toMatchObject({ dossier: 'frontend' });
+    expect(res.etapes.C.map((e) => e.ecran_s)).toEqual([0, 428, 0]);
+    expect(res.etapes.A.map((e) => e.ecran_s)).toEqual([0, 0, 0]);
+  });
+
   it('refusé quand le dépôt n\'est pas prêt, sans verrou laissé', () => {
     const { r, d } = racine(); const { exec } = faux(r, d, {});
     expect(() => passageSequence({ ...opts(r, exec), pret: () => 'v2/src sale' })).toThrow(/séquence refusée : v2\/src sale/);

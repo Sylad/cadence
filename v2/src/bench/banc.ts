@@ -1,11 +1,13 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parse } from 'yaml';
+import { lireEcran, type Ecran } from './ecran.js';
 
 export type Taille = 'retouche' | 'fonction' | 'grosse';
 export interface Banc { id: string; dir: string; secrets: string; projet: string; source: string; base: string;
   install: string; tests: string; visible: boolean; taille: Taille; frais: boolean; reponses: boolean; /** demande déjà lue, variables résolues (étape de séquence) */ demande_texte?: string;
-  /** {{BANC}}, {{SEQUENCE}}, {{RACINE}}, {{SOURCE}} de demande.md et reponses.md, résolus sur la machine qui joue */ variables?: Record<string, string> }
+  /** {{BANC}}, {{SEQUENCE}}, {{RACINE}}, {{SOURCE}} de demande.md et reponses.md, résolus sur la machine qui joue */ variables?: Record<string, string>;
+  /** l'app que sert la recette d'écran des bras (clé `ecran:`) */ ecran?: Ecran }
 export class BancInvalide extends Error {}
 
 const TAILLES: Taille[] = ['retouche', 'fonction', 'grosse'];
@@ -21,9 +23,10 @@ export function chargerBanc(racine: string, id: string): Banc {
   const y = (parse(readFileSync(join(dir, 'banc.yaml'), 'utf8')) ?? {}) as Record<string, unknown>;
   for (const k of REQUIS) if (typeof y[k] !== 'string' || !y[k]) throw new BancInvalide(`banc ${id} : champ « ${k} » manquant`);
   if (!TAILLES.includes(y.taille as Taille)) throw new BancInvalide(`banc ${id} : taille « ${String(y.taille)} » inconnue (${TAILLES.join(', ')})`);
+  const ecran = lireEcran(y.ecran, (m) => { throw new BancInvalide(`banc ${id} : ${m}`); });
   return { id, dir, secrets: join(racine, 'secrets', id), projet: y.projet as string, source: y.source as string, base: y.base as string, install: y.install as string,
     tests: y.tests as string, visible: y.visible === true, taille: y.taille as Taille, frais: y.frais === true, reponses: existsSync(join(dir, 'reponses.md')),
-    variables: { BANC: dir, RACINE: resolve(racine), SOURCE: y.source as string } };
+    variables: { BANC: dir, RACINE: resolve(racine), SOURCE: y.source as string }, ...(ecran ? { ecran } : {}) };
 }
 
 /** Ids des bancs (dossiers de `bancs/`) ; chacun est chargé par le passage, où un banc invalide devient un échec. */

@@ -3,6 +3,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 import { parse } from 'yaml';
 import { BancInvalide, remplir } from '../bench/banc.js';
 import type { Sortie } from '../bench/juges.js';
+import { lireEcran, type Ecran } from '../bench/ecran.js';
 
 export type TailleEtape = 'retouche' | 'fonction';
 /** `references_depot` : documents présents dans le clone (relatifs au dépôt), à lire comme les pièces. */
@@ -11,7 +12,8 @@ export interface Etape { k: number; lot: string; demande: string; texte?: string
 export interface Cache { fichiers: string[]; commande: string }
 export interface Sequence { id: string; dir: string; secrets: string; projet: string; source: string; base: string;
   install: string; tests: string; visible: boolean; suite_projet: { vitest_json: string; build: string; portee: string }; etapes: Etape[]; caches: Record<number, Cache>;
-  regression: { a_partir_de: number; fichiers: string[]; commande: string }; /** R35 : sorties attendues cachées, dans l'ordre des étapes ([] : aucune). */ sorties: Sortie[] }
+  regression: { a_partir_de: number; fichiers: string[]; commande: string }; /** R35 : sorties attendues cachées, dans l'ordre des étapes ([] : aucune). */ sorties: Sortie[];
+  /** l'app que sert la recette d'écran des bras (clé `ecran:`) */ ecran?: Ecran }
 
 const TAILLES: TailleEtape[] = ['retouche', 'fonction'];
 const REQUIS = ['projet', 'source', 'base', 'install', 'tests'] as const;
@@ -76,7 +78,7 @@ export function chargerSequence(racine: string, id: string): Sequence {
   const secrets = join(racine, 'secrets', 'sequences', id);
   const y = lire(join(dir, 'sequence.yaml'));
   for (const k of REQUIS) if (!texte(y[k])) ko(`champ « ${k} » manquant`);
-  const { source, v, portable, sp } = champsPortables(y, dir, racine, ko); // chemins résolus sur la machine qui joue, refusés avant tout bras
+  const { source, v, portable, sp } = champsPortables(y, dir, racine, ko), ecran = lireEcran(y.ecran, ko); // résolus ici, refusés avant tout bras
   if (!texte(sp.vitest_json) || !sp.vitest_json.includes('<sortie>') || !texte(sp.build)) ko('« suite_projet » : vitest_json (avec <sortie>) et build requis');
   const dossier = /^cd (\S+) &&/.exec(sp.vitest_json as string)?.[1]; // portée affichée par étape : ce que la suite ne voit pas, seul le juge final le voit
   const portee = texte(sp.portee) ? sp.portee : `Suite mesurée : ${dossier ? `${dossier} uniquement (le reste du dépôt est vu par le juge final)` : 'tout le dépôt'}`;
@@ -126,6 +128,6 @@ export function chargerSequence(racine: string, id: string): Sequence {
   const sorties = etapes.flatMap((e) => (so[e.k] === undefined ? [] : liste(so[e.k])?.length ? liste(so[e.k])! : ko(`sorties ${e.k} : liste de textes non vides attendue`)).map((sortie) => ({ k: e.k, sortie })));
   const mesure = join(secrets, 'mesure.md'); // B1 : le juge lance l'app des copies comme le dit sa section Écran (sinon `npm start` peut viser la prod)
   if (sorties.length && !(existsSync(mesure) && /^#+ .*Écran/m.test(readFileSync(mesure, 'utf8')))) ko(`sorties déclarées : ${mesure} avec une section « Écran » (titre) requis, pour lancer l'app des copies`);
-  return { id, dir, secrets, projet: y.projet as string, source, base: y.base as string,
+  return { id, dir, secrets, ecran, projet: y.projet as string, source, base: y.base as string,
     install: y.install as string, tests: y.tests as string, visible: y.visible === true, suite_projet: { vitest_json: sp.vitest_json as string, build: sp.build as string, portee }, etapes, caches, regression: { a_partir_de: a as number, ...reg }, sorties };
 }

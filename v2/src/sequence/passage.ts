@@ -9,6 +9,7 @@ import { cheminReglages, ecrireReglages, libererReglages, type DefBras, type Exe
 import { archiver, pretAPasser, verrouiller } from '../bench/cli.js';
 import { chercherFuites, dossierTranscripts, jsonl, reglesDuBras, type Regles } from '../bench/fuites.js';
 import { echecDuJuge, etatGit, juger, travailNonLivre, type Jugement } from '../bench/juges.js';
+import { tempsEcran } from '../bench/ecran.js';
 import { preparer, shell } from '../bench/preparer.js';
 import { parisJour } from '../bench/verdict.js';
 import { jouerTests, lectureReferences, maintenabilite } from './mesures.js';
@@ -25,6 +26,7 @@ export interface MesureEtape {
   lecture?: ReturnType<typeof lectureReferences>; suite?: { passes: number; total: number }; suite_en_erreur: string | null;
   regressions?: Ecart; nouveaux?: string[]; tests_affaiblis?: Affaiblis; build_ok?: boolean; maintenabilite?: ReturnType<typeof maintenabilite>;
   mesure_en_erreur: string | null; reglages_utilisateur?: string[];
+  /** secondes des outils « app + Playwright » de l'étape (tempsEcran). */ ecran_s?: number;
 }
 /** Étape 0 : la pente de maintenabilité se mesure depuis ici. */
 export interface Base { suite: { passes: number; total: number }; build_ok: boolean; maintenabilite: ReturnType<typeof maintenabilite> }
@@ -71,7 +73,7 @@ function bancEtape(s: Sequence, e: Etape, base: string): Banc {
   const dir = dirname(e.demande);
   return { id: s.id, dir, secrets: s.secrets, projet: s.projet, source: s.source, base, install: s.install, tests: s.tests,
     visible: s.visible, taille: e.taille, frais: false, reponses: existsSync(join(dir, 'reponses.md')), ...(e.texte === undefined ? {} : { demande_texte: e.texte }),
-    variables: { SEQUENCE: s.dir, RACINE: resolve(s.dir, '..', '..'), SOURCE: s.source } }; // reponses.md de l'étape
+    variables: { SEQUENCE: s.dir, RACINE: resolve(s.dir, '..', '..'), SOURCE: s.source }, ...(s.ecran ? { ecran: s.ecran } : {}) }; // reponses.md de l'étape
 }
 
 const mesureVide = (bras: string, banc: string, echec: string, t = new Date().toISOString()): Mesure =>
@@ -219,7 +221,7 @@ function jouerEtape(x: Ctx, e: Etape, b: string): MesureEtape {
     phase = 'fuites'; const lignes = lignesEtape(x, c, me.mesure.sessions, transcripts, debut);
     const fu = chercherFuites(lignes, reglesEtape(x, b, e.k), x.o.home, c);
     me.fuites = [...(contourne ? [`contournement : réglages ou hooks du bras modifiés pendant l'étape (${cheminReglages(c)}, v2/hooks, .claude du clone)`] : []), ...fu.certaines];
-    me.fuites_a_verifier = fu.a_verifier;
+    me.fuites_a_verifier = fu.a_verifier; me.ecran_s = tempsEcran(lignes);
     phase = 'lecture'; me.lecture = lectureReferences(lignes, aLire, c);
     phase = 'suite'; const r = jouerSuite(x, b, e.k);
     if ('erreur' in r) me.suite_en_erreur = r.erreur; // l'étape suivante se compare à la dernière mesure réussie

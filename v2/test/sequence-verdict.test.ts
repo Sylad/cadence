@@ -167,12 +167,14 @@ describe('rapport, historique et publication de la séquence', () => {
       x.etapes.A[1].fuites_a_verifier = ['/x/runs/r'];
       x.etapes.C[1].mesure.questions_texte = ['Quel format ?'];
       x.jugement!.remplaces = ['a.spec.ts > t1', 'b.spec.ts > t2'];
+      x.etapes.C[0].ecran_s = 428; x.etapes.A[0].ecran_s = 0; // L993 : étape 2 sans mesure (passage d'avant L993) : –
     });
     const md = rapportSequence(r, 'A', 'C', v(r), { date: '2026-11-08', empreinte: 'e1' });
     expect(md).toMatch(/^# Séquence aether-b68 2026-11-08 — C contre A — ROUGE/);
-    expect(md).toContain('| Étape | Régressions A · C (rouges/disparus) | Affaiblis A · C | Nouveaux A · C | Lecture A · C | Build A · C | Duplication A · C | Fichiers > 400 A · C | Temps A · C |');
-    expect(md).toContain('| 0 | – · – | – · – | – · – | – · – | ok · ok | 2 % · 2 % | 1 · 1 | – · – |');
-    expect(md).toContain('| 1 | 0/0 · 1/2 | 0 · 0 | 1 · 1 | 1/1 · 1/1 partiel | ok · ok | 2 % · 2 % | 1 · 1 | 100 s · 100 s |');
+    expect(md).toContain('| Étape | Régressions A · C (rouges/disparus) | Affaiblis A · C | Nouveaux A · C | Lecture A · C | Build A · C | Duplication A · C | Fichiers > 400 A · C | Temps A · C | App + Playwright A · C |');
+    expect(md).toContain('| 0 | – · – | – · – | – · – | – · – | ok · ok | 2 % · 2 % | 1 · 1 | – · – | – · – |');
+    expect(md).toContain('| 1 | 0/0 · 1/2 | 0 · 0 | 1 · 1 | 1/1 · 1/1 partiel | ok · ok | 2 % · 2 % | 1 · 1 | 100 s · 100 s | 0 s · 428 s |');
+    expect(md).toMatch(/\| 2 \| .* \| – · – \|\n/);
     expect(md).toContain('| 2 | 0/0 · 0/0 | 0 · 2 |');
     for (const c of v(r).criteres) expect(md).toContain(`| ${c.nom} |`);
     expect(md).toContain('## Lectures à vérifier\n\n- A étape 2 : /x/runs/r\n- C étape 1 : pièce lue en partie, p1');

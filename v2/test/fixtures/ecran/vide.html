@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>vide</title>
+<style>body { margin: 0 } canvas { display: block; width: 100vw; height: 100vh }</style>
+<canvas id="globe"></canvas>
+<script>
+  // Le globe qui ne se dessine pas : le canvas WebGL est effacé d'une seule couleur.
+  const c = document.getElementById('globe'), g = c.getContext('webgl');
+  c.width = innerWidth; c.height = innerHeight;
+  const effacer = () => { g.clearColor(0, 0, 0.2, 1); g.clear(g.COLOR_BUFFER_BIT); requestAnimationFrame(effacer); };
+  effacer();
+</script>

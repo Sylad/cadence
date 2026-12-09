@@ -14,6 +14,7 @@ import { argsTemoin, defTemoin, empreinteTemoin, executeurTemoin, supplementTemo
 import { VARIABLE_BANC } from './notifications.js';
 import { arreterProcessusDuRun, lignesArret, MARQUE } from '../processus.js';
 import { consignePorts } from './ports.js';
+import { recetteDuBras } from './ecran.js';
 
 export interface Mesure { bras: string; banc: string; debut: string; fin: string; duree_s: number; releve?: Releve; // releve : ce que claude -p a rendu en dernier pour la dernière session (coût et tokens CUMULÉS depuis son début, reprises et /compact compris), repris par l'étape suivante d'un bras « suite »
   tokens: number; cout_usd: number; questions: number; questions_texte: string[]; sessions: string[]; echec: string | null; taille_declaree?: string;
@@ -86,7 +87,8 @@ function jouerBras({ b, d, clone, exec, horloge, garde, reprise, marque }: Lance
   ({ d, garde } = brasLance(b, d, clone, garde));
   exec = executeurTemoin(d, exec); // un bras vanilla ou témoin vérifie son isolation sur le flux de chaque session
   const question = `${clone}.question.md`;
-  const texte = readFileSync(d.brief, 'utf8').replaceAll('{{DEMANDE}}', lireDemande(b)).replaceAll('{{BASE}}', b.base).replaceAll('{{TAILLE}}', b.taille === 'retouche' ? 'retouche' : 'fonction'); // taille fixée par le gardien ; banc court sans retouche : fonction
+  const texte = readFileSync(d.brief, 'utf8').replaceAll('{{DEMANDE}}', lireDemande(b)).replaceAll('{{BASE}}', b.base).replaceAll('{{TAILLE}}', b.taille === 'retouche' ? 'retouche' : 'fonction') // taille fixée par le gardien ; banc court sans retouche : fonction
+    + recetteDuBras(b, clone); // la même recette d'écran pour chaque bras d'une étape visible, dans son empreinte
   // les pièces que le hook exige, nommées ; L902 : les ports de la voie, en parallèle (hors de l'empreinte, comme le clone)
   const brief = avecPiecesALire(texte.replaceAll('{{CLONE}}', clone).replaceAll('{{QUESTION}}', question), garde.pieces) + consignePorts();
   const vanille = [...argsVanilla(d, b, process.env), ...argsTemoin(d, b, clone)]; // isolation, CLAUDE.md (et agents du témoin) ; vide pour un autre bras

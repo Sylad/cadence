@@ -1,5 +1,5 @@
 {
   "noyau": { "total": 3580, "modules": { "racine": 831, "run": 2132, "hooks": 527, "session": 90 } },
-  "mesure": { "total": 4629, "modules": { "bench": 3430, "sequence": 1199 } },
-  "hausses": [{ "lot": "L953", "module": "hooks", "budget": 527 }]
+  "mesure": { "total": 4759, "modules": { "bench": 3555, "sequence": 1204 } },
+  "hausses": [{ "lot": "L953", "module": "hooks", "budget": 527 }, { "lot": "L993", "module": "bench", "budget": 3555 }, { "lot": "L993", "module": "sequence", "budget": 1204 }]
 }

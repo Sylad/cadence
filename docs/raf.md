@@ -443,7 +443,7 @@ rather than on the plan; it prints no legacy warning and never commits (review t
   tracked and not-ignored files (the whole folder, without `.git` and `node_modules`, outside a repository). Every occurrence is
   rewritten to `.cadence/raf.yaml`. The history is not a reader and is left alone: `CHANGELOG*`, `*.ndjson` journals and `.cadence/`.
 - **`--dry-run`** prints the move and every file it would touch, with its number of references, and changes nothing.
-- **It refuses** (code 2, nothing moved or written) while a reader is *not handled*: a file that cites `docs/plan` in a way a text
+- **It refuses** (code 2, nothing moved or written), when the plan is about to move, while a reader is *not handled*: a file that cites `docs/plan` in a way a text
   replacement cannot follow — another file of the folder (`docs/plan/journal.ndjson`), the folder itself, a path built piece by piece
   (`join(root, 'docs', 'plan', 'raf.yaml')`, even split over several lines, `Path("docs") / "plan"`; reported at the line where it starts), a binary file, a text file that is not UTF-8 (rewriting it would alter its bytes), or a file over 2 MiB that cites the path (too big to rewrite; a big file that does not cite it is ignored). Without `--dry-run`, a refusal prints nothing on stdout: nothing is announced as done. Each one is listed as `file:line`. Fix it by hand and run the command again, or
   declare a file that cites the path without reading the plan (a fixture, a document about the old place) under `migrate.keep` in
@@ -451,6 +451,11 @@ rather than on the plan; it prints no legacy warning and never commits (review t
 - **It refuses** when `docs/plan/raf.yaml` and `.cadence/raf.yaml` both exist, and when neither does.
 - **It can be run again**: with the plan already at `.cadence/raf.yaml` (moved by hand, or by a first run that stopped), it only handles the
   readers that remain, and says `rien à migrer` when there is none.
+- **A plan already in place never refuses for an unhandled reader** (L997): nothing moves, so a remaining mention of `docs/plan` cannot
+  break — often it reads the plan of *another* repository (a dashboard reading `docs/plan/taches.yaml` of a sibling project, the test
+  that fakes one). Such mentions are listed on stdout as left as they are, without `migrate.keep`; the readers of the exact old path are
+  still rewritten, and the `orchestrate:` → `porte:` rename goes through. A longer name is not the folder of the plan: `docs/plans`,
+  `docs/planning.md` are never readers.
 
 ```yaml
 migrate:

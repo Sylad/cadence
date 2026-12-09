@@ -15,8 +15,11 @@ const HISTORY = ['**/CHANGELOG*', '**/*.ndjson', '.cadence/**'];
 const REWRITABLE = /docs\/plan\/raf\.yaml(?![\w-]|\.\w)/g;
 /** Le chemin construit morceau par morceau : `'docs', 'plan'` (join, éventuellement sur plusieurs lignes) ou `Path('docs') / 'plan'` (pathlib). */
 const BUILT = /['"`]docs['"`]\s*\)?\s*[,/]\s*['"`]plan['"`]/;
-/** Toute autre façon de désigner docs/plan : un autre fichier du dossier, un dossier, un chemin construit morceau par morceau. */
-const OTHER = new RegExp(`docs/plan(?!/raf\\.yaml(?![\\w-]|\\.\\w))|${BUILT.source}`, 'g');
+/**
+ * Toute autre façon de désigner docs/plan : un autre fichier du dossier, un dossier, un chemin construit morceau par morceau.
+ * Pas un nom plus long : `docs/plans`, `docs/planning`, `docs/plan.md` ne sont pas le dossier du plan (L997, canopy-map-ui).
+ */
+const OTHER = new RegExp(`docs/plan(?![\\w-]|\\.\\w)(?!/raf\\.yaml(?![\\w-]|\\.\\w))|${BUILT.source}`, 'g');
 
 const MAX_BYTES = 2 * 1024 * 1024;
 
@@ -162,6 +165,19 @@ export function planMigration(root: string): Migration {
   return result;
 }
 
+/** Les lignes d'un lecteur non traité : `chemin:ligne  texte`. */
+const unhandledRows = (m: Migration): string[] => m.unhandled.map((u) => `  ${u.file}${u.line === undefined ? '' : `:${u.line}`}  ${u.text}`);
+
+/** Ce qui reste tel quel : les fichiers de migrate.keep, puis, le plan déjà à sa place, les mentions de docs/plan non traitées (L997). */
+function leftAsIs(m: Migration): string[] {
+  const out: string[] = [];
+  if (m.kept.length > 0) out.push(`laissés tels quels (migrate.keep) : ${m.kept.length} fichiers`, ...m.kept.map((f) => `  ${f}`));
+  if (!m.move && m.unhandled.length > 0) {
+    out.push(`laissés tels quels (le plan est déjà à ${PLAN_DEFAULT}, rien n'est déplacé) : ${m.unhandled.length} mention(s) de docs/plan`, ...unhandledRows(m));
+  }
+  return out;
+}
+
 /** Les lignes de la clé de la porte renommée : le renommage, puis les clés retirées. */
 const porteLines = (p: { retirees: string[] }): string[] => [
   'cadence.yaml : orchestrate: renommée porte:',
@@ -184,17 +200,17 @@ export function describeMigration(m: Migration | null, dryRun: boolean, porte: {
     out.push(`lecteurs mis à jour : ${m.readers.length} fichiers, ${refs} références`);
     for (const r of m.readers) out.push(`  ${r.file} (${r.count})`);
   }
-  if (m.kept.length > 0) {
-    out.push(`laissés tels quels (migrate.keep) : ${m.kept.length} fichiers`);
-    for (const f of m.kept) out.push(`  ${f}`);
-  }
+  out.push(...leftAsIs(m));
   return porte ? [...out, ...porteLines(porte)] : out;
 }
 
-/** Le refus : un lecteur reste non traité. */
-export function unhandledError(m: Migration): RafError {
-  const rows = m.unhandled.map((u) => `  ${u.file}${u.line === undefined ? '' : `:${u.line}`}  ${u.text}`);
-  return new RafError(`migration refusée, aucun fichier modifié : ${m.unhandled.length} lecteur(s) non traité(s) (à corriger à la main, ou à déclarer sous migrate.keep dans cadence.yaml s'ils ne lisent pas le plan) :\n${rows.join('\n')}`);
+/**
+ * Le refus : un lecteur reste non traité alors que le plan va quitter docs/plan. Null quand le plan est déjà à sa place (L997) : rien n'est déplacé,
+ * une mention restante de docs/plan ne peut rien casser (souvent le plan d'un AUTRE dépôt, comme tableau.py de cluster-sante qui lit celui de maritime).
+ */
+export function unhandledError(m: Migration): RafError | null {
+  if (!m.move || m.unhandled.length === 0) return null;
+  return new RafError(`migration refusée, aucun fichier modifié : ${m.unhandled.length} lecteur(s) non traité(s) (à corriger à la main, ou à déclarer sous migrate.keep dans cadence.yaml s'ils ne lisent pas le plan) :\n${unhandledRows(m).join('\n')}`);
 }
 
 /** Déplace le plan puis réécrit les lecteurs. L'appelant a vérifié qu'aucun lecteur n'est non traité. */

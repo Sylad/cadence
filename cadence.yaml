@@ -84,6 +84,7 @@ migrate:
     - test/golden/**                            # L1032 : sorties enregistrées (aide, cadence migrate) qui citent l'ancien chemin sans le lire
     - test/fixtures/critere-negatif-l759/**     # L759/t2 : plan figé au 07-12, des titres de lots citent l'ancien chemin sans le lire
     - test/migrate.test.ts
+    - test/migrate-plan-deplace-l997.test.ts    # L997 : dépôts jetables qui citent l'ancien dossier du plan (plan d'un autre dépôt)
     - test/plan-dossier-cache.test.ts
     - test/check.test.ts
     - test/lead-tour-perf.test.ts

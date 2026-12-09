@@ -61,8 +61,12 @@ function porteReadersError(readers: PorteReader[]): RafError {
   return new RafError(`migration refusée (--strict), aucun fichier modifié : ${files(readers)} fichier(s) de test lisent la clé orchestrate de cadence.yaml, à faire lire porte d'abord :\n${rows(readers).join('\n')}`);
 }
 
-/** Le refus de `cadence migrate`, s'il y en a un : un lecteur du plan non traité d'abord, puis (avec `--strict`) un test qui lit l'ancienne clé. */
+/**
+ * Le refus de `cadence migrate`, s'il y en a un : un lecteur du plan non traité d'abord (seulement quand le plan est déplacé), puis (avec `--strict`)
+ * un test qui lit l'ancienne clé.
+ */
 export function migrationRefusal(migration: Migration | null, readers: PorteReader[], strict: boolean): RafError | null {
-  if (migration && migration.unhandled.length > 0) return unhandledError(migration);
+  const unhandled = migration && unhandledError(migration);
+  if (unhandled) return unhandled;
   return strict && readers.length > 0 ? porteReadersError(readers) : null;
 }

@@ -2,9 +2,9 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import type { Io } from '../io.js';
-import type { Executeur } from '../session/claude.js';
+import { creerExecuteur, lire, type Executeur } from '../session/claude.js';
 import { aiguiller, MODELES, modeleRun, piecesDuRun } from './aiguillage.js';
-import { etatVu, executerRun, nouvelIdRun, fichierRun, occupantRun, repondreRun, type Etat } from './run.js';
+import { etatVu, executerRun, LIEN_HOTE, nouvelIdRun, fichierRun, occupantRun, repondreRun, type Etat } from './run.js';
 import { heureLocale, nomLimite, type Quota } from './quota.js';
 import { archives, clore, etatListe } from './clore.js';
 import { purger, PURGE_JOURS_DEFAUT } from './purger.js';
@@ -16,12 +16,16 @@ import { garderLancement } from './ordre.js';
 import { noteAttente } from '../../../scripts/attente-fin-run.mjs';
 import { detacher, lireReponse, reprendreAuFond, type Reponse } from '../../../scripts/reponse-fond.mjs';
 import { lignesListePerime } from '../../../scripts/environnement-run.mjs';
+import { relireBrief } from '../../../scripts/relecture-brief.mjs'; // L1009
+import { optionsLancement } from '../../../scripts/options-run.mjs';
 
 /** Ce que --liste dit d'un run en quota (une lecture rejetée dit sa raison) ; reprise seule si un processus vivant attend, sinon attente arrêtée. */
 const quotaListe = (e: Etat, q: Quota, l = nomLimite(q.limite), p = q.reprise ? occupantRun(e.fichier) : null) => (!q.reprise ? (q.raison ? `${l}, ${q.raison} : reprendre : cadence run --reponse ${e.id} "reprends"` : `${l}, heure de reprise illisible : cadence run --reponse`)
   : p ? `${l}, reprise seule après ${heureLocale(q.reprise)} (processus ${p.pid} en attente)` : `${l}, attente arrêtée (aucun processus n'attend ; reprise prévue ${heureLocale(q.reprise)}) : reprendre : cadence run --reponse ${e.id} "reprends"`);
 
 export const AIDE_RUN = `  cadence run "<demande>" [--piece chemin]… [--lot L12] [--demande-humaine | --registre D-n] [--taille retouche|fonction] [--complet] [--modele ${MODELES.join('|')}] [--sans-porte] [--sans-maquette] [--hors-ordre] [--fond]   une demande, une session (mode complet si références), porte, intégration
+  cadence run --relire "<demande>" [--piece chemin]… [--lot L12] [--modele ${MODELES.join('|')}]   avant de lancer (L1009) : un relecteur sans contexte (ni CLAUDE.md, ni code)
+                                         paraphrase la demande et liste les décisions qu'elle laisse à celui qui code ; ni worktree, ni état
   cadence run --reponse <id> "<texte>" [--fond]   reprend un run en attente, en quota ou rendu, dans la même session
   cadence run --liste [--inactif <min>]  les runs du dépôt et leur état ; « interrompu » : en-cours, processus mort (L709) : --reponse reprend la même session ;
                                          « session bloquée ? » (L763, issue #63) : session vivante sans commande en cours ni écriture depuis <min> minutes
@@ -107,24 +111,15 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
     if (a[0] === '--veilleur') return veiller(['run', ...a.slice(1)], io.env, io.cwd, out); // le parent d'un run --fond, lancé par --fond seul
     const rep = lireReponse(a); // --fond, avant ou après --reponse, détache la reprise ; il ne va jamais dans le texte de la réponse
     if (rep) return cmdReponse(rep, io, exec, suivant);
-    const pieces: string[] = [], mots: string[] = [], registres: string[] = []; let taille: string | undefined, lot: string | undefined, choix: string | undefined, sansPorte = false, complet = false;
-    for (let i = 0; i < a.length; i++) {
-      if (a[i] === '--piece') pieces.push(a[++i]);
-      else if (a[i] === '--taille') taille = a[++i];
-      else if (a[i] === '--sans-porte') sansPorte = true;
-      else if (a[i] === '--complet') complet = true;
-      else if (a[i] === '--lot') lot = a[++i];
-      else if (a[i] === '--demande-humaine') registres.push('humaine');
-      else if (a[i] === '--registre') registres.push(/^D-\d+$/.test(a[++i] ?? '') ? a[i] : ''); // une seule des deux, et un id D-<n>
-      else if (a[i] === '--modele') choix = a[++i] ?? '';
-      else if (!['--fond', '--sans-maquette', '--hors-ordre'].includes(a[i])) mots.push(a[i]);
-    }
+    const { pieces, mots, registres, taille, lot, choix, sansPorte, complet, relire } = optionsLancement(a);
     const inconnue = mots.find((m) => m.startsWith('-')); // une option mal tapée, ou une demande qui commence par « - », ne part pas en session
     if (inconnue) { io.err(`cadence run : option inconnue : ${inconnue}\nusage :\n${AIDE_RUN}`); return 2; }
     if (!mots.length || pieces.some((p) => !p) || (lot !== undefined && !lot) || registres.length > 1 || registres.includes('') || (taille && !['retouche', 'fonction'].includes(taille))) { io.err(`usage :\n${AIDE_RUN}`); return 2; }
     let modele: string; // l'option l'emporte sur la variable ; une valeur inconnue est refusée ici, avant le worktree et avant --fond
     try { modele = modeleRun(choix, io.env.CADENCE_RUN_MODELE); } catch (e) { io.err((e as Error).message); return 2; }
     const racine = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: io.cwd, encoding: 'utf8' }).trim();
+    if (relire) return relireBrief({ repo: racine, demande: mots.join(' '), lot, pieces: piecesDuRun(racine, pieces), modele, env: io.env, out, err: io.err },
+      { exec: exec ?? creerExecuteur('claude', 600_000), lire, lienHote: LIEN_HOTE }); // L1009 : ni worktree ni état
     aiguiller(mots.join(' '), racine, piecesDuRun(racine, pieces)); // pièce ou référence refusée avant --fond (code 1), sinon un run --fond ne le dirait que dans son journal
     garderLancement(racine, a, io, suivant); // L930 : un lancement hors de l'ordre priority: lève son refus (code 1) ; un run --fond est gardé avant de se détacher
     if (a.includes('--fond')) { // relancé détaché, sans --fond : sinon la session du lot meurt avec celle qui l'a lancée

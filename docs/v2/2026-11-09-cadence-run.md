@@ -4,6 +4,7 @@ Depuis le 2026-11-09, `cadence run` remplace `cadence orchestrate` pour faire un
 
 ```bash
 cadence run "<demande>" [--piece docs/norme.md]… [--lot L12] [--demande-humaine | --registre D-n] [--taille retouche|fonction] [--complet] [--modele opus|fable] [--sans-porte] [--sans-maquette] [--hors-ordre] [--fond]
+cadence run --relire "<demande>" [--piece docs/norme.md]… [--lot L12] [--modele opus|fable]
 cadence run --reponse <id> "<texte>" [--fond]
 cadence run --liste [--inactif <minutes>]
 cadence run --clore <id>
@@ -39,6 +40,17 @@ Le modèle, le mode et sa raison s'affichent au lancement (« session Fable en m
 **Un dossier qui atteint quand même le hook (L1067)** : vécu maritime UXW-5n (04-12), un dossier resté dans `CADENCE_PIECES` n'était jamais compté lu (`Read` répond EISDIR) et bloquait toute écriture, ses fichiers lus en entier. Le hook juge désormais lui-même un dossier fichier par fichier, avec les mêmes règles qu'au lancement (cachés et binaires écartés) : cela couvre l'état d'un run lancé avant L1042 et repris. Un document de `references.run` qui est un dossier est développé au lancement comme une `--piece`, ses fichiers nommés dans la ligne de lancement (« charte → …/a.md, …/b.md ») ; vide, il compte comme absent. Test : `v2/test/run-piece-dossier-l1067.test.ts` (le vrai hook : deux fichiers lus, écriture permise ; un seul, refusée).
 
 **Mêmes règles pour un document de `references.run` (L1068)** : la borne de 50 fichiers compte ensemble les pièces et les fichiers des références trouvées, refusée avec le même message que `--piece` (le compte par pièce et par document) ; un document illisible (droits, dossier sans droit x) est refusé au lancement (« référence refusée : … : illisible (…) ») au lieu d'être compté comme absent ; absent ou vide, il reste absent. Les deux refus tombent avant le worktree et avant `--fond`. Un dossier imbriqué donne les fichiers de ses sous-dossiers, un lien symbolique de fichier est gardé sous le chemin du lien, pour `--piece` comme pour `references.run`. Test : `v2/test/run-references-l1068.test.ts`.
+
+## Relire la demande avant de lancer : `--relire` (L1009)
+
+`cadence run --relire "<demande>"` ne lance rien : ni worktree, ni branche, ni état, ni registre. Un relecteur sans contexte lit la demande telle que la session la recevrait, et rend deux sections : **Paraphrase** (ce qu'il comprend qu'il faut livrer, et à quoi on saura que c'est fini) et **Décisions** (chaque point où deux personnes compétentes feraient des choix différents, numéroté, avec les options plausibles). La dernière ligne compte les décisions, avec la durée et le coût : `relecture du brief (opus, sans contexte) : 4 décision(s) laissée(s) à celui qui code · 21 s · 0.51 $`. Le lead tranche chaque décision dans sa demande, ou dit qu'elle est libre, puis lance le run. L'idée vient du modèle « éléphant et poisson rouge » : ce que le poisson rouge ne comprend pas, la session devra le deviner. Au banc `/test-tool` du 02-12, il a trouvé 4 décisions en 21 s pour 0,51 $ sur un plan flou.
+
+- **Ce qu'il lit** : le texte de la demande ; avec `--lot`, l'entrée du lot au plan (titre, notes, précisions, sous-tâches ; sans les clés de suivi `status`, `review`, dates, `estimate`), ou une ligne qui dit que le lot est absent du plan ; avec `--piece`, les pièces, développées et refusées comme au lancement d'un run, qu'il lit avec `Read`.
+- **Ce qu'il ne voit pas** : ni le CLAUDE.md du projet ou de l'utilisateur, ni le code, ni les hooks, greffons, skills ou MCP. Il tourne dans un dossier temporaire vide, retiré après, isolé comme le bras vanilla du banc (`--setting-sources ""`, `--strict-mcp-config`, `--disable-slash-commands`). Il n'a aucun outil sans pièce, `Read` seul avec des pièces. Aucune variable ne le lie à la session Claude Code qui l'a lancé.
+- **Modèle** : `--modele`, sinon `CADENCE_RUN_MODELE`, sinon Opus, comme un run.
+- **Sortie** : code 0 une fois la réponse rendue, quel que soit le nombre de décisions. Le résultat ne bloque jamais un run, qui ne lance pas de relecture de lui-même. Code 1 si la session échoue (la cause est donnée) ou si une pièce est refusée, avant tout appel.
+
+Code : `scripts/relecture-brief.mjs`. Test : `v2/test/run-relire-l1009.test.ts`.
 
 ## Déroulé
 

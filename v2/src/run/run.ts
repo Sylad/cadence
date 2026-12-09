@@ -159,7 +159,7 @@ function commandesDuRun(e: Etat, out: (l: string) => void): string[] {
   return [...cmds.slice(0, cmds.length - tests.length), ...t.commandes];
 }
 // Issue #55 : rien de ce qui lie un processus à la session Claude Code lanceuse (pid, socket, auth rafraîchie par l'hôte) ; `neuve` : 1re session.
-const LIEN_HOTE = /^CLAUDE_(PID|SSH_\w+|CODE_(CHILD_SESSION|MESSAGING_\w+|SDK_HAS_HOST_AUTH_REFRESH|HOST_SESSION_ID|SESSION_ID))$/;
+export const LIEN_HOTE = /^CLAUDE_(PID|SSH_\w+|CODE_(CHILD_SESSION|MESSAGING_\w+|SDK_HAS_HOST_AUTH_REFRESH|HOST_SESSION_ID|SESSION_ID))$/;
 /** `sujet` : une session qui ne fait pas le travail demandé (la résolution d'un conflit) ; ses messages ne remplacent pas le rapport du travail. */
 function session(e: Etat, prompt: string, o: Opts, neuve = false, sujet?: string): boolean {
   if (!neuve && sujet !== SUJET_QA) retirerRegenerations(e.worktree, e.id, e.base); // la session ne travaille jamais par-dessus la régénération (rien pendant un rebase en cours) ; ni la QA (L947), après l'intégration

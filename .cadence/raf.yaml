@@ -6002,9 +6002,12 @@ lots:
     finished: 2026-12-09
   - id: L1003
     title: "Vérifier si la porte de main a sauté les 16 fichiers du projet vitest « lourds » depuis L870 (vitest 3, vitest.workspace.ts : la suite d'avant la montée compte 554 fichiers, tous « principal »). Vécu 02-12 (rapport du run L994). Mesure : nombre de fichiers joués par la porte = nombre de fichiers de test déclarés, contrôlé par un test."
-    status: todo
+    status: done
     estimate: 0.25
     created: 2026-12-02
+    review: { date: 2026-12-09, verdict: "conforme : revue auto a2b18367 (.cadence/revues/cadence-L1003.md), reporté sur main d5b1a3a7", commit: d5b1a3a73c09a196b2bbc9e36e3465bc51acc32e }
+    started: 2026-12-09
+    finished: 2026-12-09
   - id: L1004
     title: "migrate --strict : ignorer les lignes de commentaire quand il cherche les tests qui lisent orchestrate (faux positifs), et isTestFile partagé avec docsync au lieu d'être en double ; docs/raf.md documente --strict (suite de L999, revue du 02-12 tmp/lead/revue-L999.md)"
     status: done

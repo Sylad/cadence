@@ -5874,7 +5874,7 @@ lots:
     review: { date: 2026-12-02, verdict: "non conforme — tmp/lead/revue-L990.md : 2 majeurs (faux positif sur la config du lanceur de tests, b840e81a d'ol refusé pour frontend/vitest.config.ts ; le remède du sceau laisse la porte rouge, un commit qui remet l'empreinte est lui-même refusé, mesuré sur c11a5c2)", commit: null }
     tasks:
       - { id: t1, title: "Suite de L990 (M1) : tolérer dans le commit rouge la config du lanceur de tests (vitest.config.*, playwright.config.*) — faux positif sur b840e81a d'ol-companion ; tmp/lead/revue-L990.md", status: done }
-      - { id: t2, title: "Suite de L990 (M2) : le remède du refus de sceau dit de réécrire le commit fautif (un commit qui remet l'empreinte est lui-même refusé, mesuré sur c11a5c2) ; tmp/lead/revue-L990.md", status: todo }
+      - { id: t2, title: "Suite de L990 (M2) : le remède du refus de sceau dit de réécrire le commit fautif (un commit qui remet l'empreinte est lui-même refusé, mesuré sur c11a5c2) ; tmp/lead/revue-L990.md", status: done }
   - id: L991
     title: "raf : régénérer le plan publié (plan.json des projets qui en ont un) après TOUTE écriture du plan (add, public, note, review, ux), pas seulement done — vécu 01-12 ol-companion : raf add puis raf public L276, porte rouge 2 fois (titre public absent, puis plan.json périmé), 2 relances de porte ; mesure : portes rouges « plan.json n'est pas à jour » sur 2 semaines (cible 0)"
     status: todo

@@ -2,21 +2,36 @@ import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Migration, unhandledError } from './migrate.js';
 import { RafError } from '../plan/plan.js';
+import { isTestFile } from '../test-files.js';
 
 // Renommer la clé de la porte rougit un test du projet qui la lit sous son ancien nom, et la porte ne le voit qu'au push de la migration.
 // `cadence migrate` nomme ces tests (chemin:ligne) avant de migrer ; `--strict` refuse.
 
-/** Un fichier de test : `*.test.*` / `*.spec.*`, `test_*.py`, `*_test.py|go`, ou rangé sous un dossier `test`, `tests`, `__tests__`, `spec`. */
-const TEST_NAMES = [/\.(test|spec)\.[cm]?[jt]sx?$/, /^test_.*\.py$/, /_test\.(py|go)$/];
-const TEST_DIRS = new Set(['test', 'tests', '__tests__', 'spec']);
-export function isTestFile(file: string): boolean {
-  const parts = file.split('/');
-  const name = parts.pop()!;
-  return TEST_NAMES.some((r) => r.test(name)) || parts.some((d) => TEST_DIRS.has(d));
-}
-
 /** La clé lue sous son ancien nom : le mot `orchestrate` seul (`config['orchestrate']`, `orchestrate:`, l'accès par point compris), pas `orchestrated`. */
 const KEY = /(?<![\w-])orchestrate(?![\w-])/;
+
+/** Une ligne de commentaire entière : `//`, `#`, `<!--`, un bloc `/* … *\/` sur la ligne ou la ligne `* …` d'un JSDoc. */
+const COMMENT_LINE = /^\s*(\/\/|#|<!--|\/\*.*\*\/\s*$|\*(\s|\/|$))/;
+
+/**
+ * Les lignes, une ligne de commentaire remplacée par `null` : elle ne lit pas la clé, et la nommer serait un faux positif
+ * (« // orchestrate: est l'ancien nom »). Les lignes d'un bloc `/* … *\/` ouvert sur une ligne et fermé plus bas en sont aussi.
+ * Un commentaire en fin de ligne de code ne la retire pas : la ligne reste nommée.
+ */
+function codeLines(lines: string[]): (string | null)[] {
+  let inBlock = false;
+  return lines.map((l) => {
+    if (inBlock) {
+      if (l.includes('*/')) inBlock = false;
+      return null;
+    }
+    if (/^\s*\/\*/.test(l) && !l.includes('*/')) {
+      inBlock = true;
+      return null;
+    }
+    return COMMENT_LINE.test(l) ? null : l;
+  });
+}
 
 const MAX_BYTES = 2 * 1024 * 1024;
 
@@ -37,8 +52,8 @@ export function porteReaders(root: string, files: string[]): PorteReader[] {
     if (buffer.includes(0)) continue;
     const text = buffer.toString('utf8');
     if (!text.includes('orchestrate')) continue;
-    text.split('\n').forEach((l, i) => {
-      if (KEY.test(l)) out.push({ file, line: i + 1, text: l.trim().slice(0, 160) });
+    codeLines(text.split('\n')).forEach((l, i) => {
+      if (l !== null && KEY.test(l)) out.push({ file, line: i + 1, text: l.trim().slice(0, 160) });
     });
   }
   return out;

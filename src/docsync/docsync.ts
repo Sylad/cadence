@@ -1,8 +1,8 @@
 import { changedFiles, changedLines, type Commit } from '../git.js';
+import { isTestFile } from '../test-files.js';
 
 const REFACTOR = /^refactor(\([^)]*\))?:/;
 const CORRECTION = /^(fix|test|chore|style)(\([^)]*\))?:/;
-const TEST_FILE = /(^|\/)(test|tests|__tests__)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
 /**
  * Une ligne qui ne change ni commande, ni clé, ni sortie : vide, commentaire (`//`, bloc fermé en fin de ligne ou
  * ouvert, fermeture seule, ligne `* …` de JSDoc) ou import d'une seule ligne et rien après. Une ligne `* …` qui se
@@ -16,7 +16,7 @@ const BREAKING = (c: Commit) => /^BREAKING[ -]CHANGE:/m.test(c.body);
 function isInertCorrection(root: string, c: Commit): boolean {
   if (!CORRECTION.test(c.subject) || BREAKING(c)) return false;
   for (const [file, lines] of changedLines(root, c.sha))
-    if (!TEST_FILE.test(file) && !withoutExportToggles(lines).every((l) => INERT_LINE.test(l))) return false;
+    if (!isTestFile(file) && !withoutExportToggles(lines).every((l) => INERT_LINE.test(l))) return false;
   return true;
 }
 

@@ -269,6 +269,15 @@ describe('docs.sync : un refactor suivi de corrections inertes ne demande pas de
     expect(code).toBe(0);
   });
 
+  it('R7b — un fix(test) sur un test Go, Python ou rangé sous spec/ est inerte aussi : la règle des fichiers de test est celle de cadence migrate (L1004)', async () => {
+    for (const file of ['src/pkg/conf_test.go', 'src/tests/test_conf.py', 'src/spec/helpers.ts']) {
+      const dir = await repo();
+      commitText(dir, 'refactor(L1): découpe', 'src/b.ts', BASE);
+      commitText(dir, 'fix(L1): test', file, 'export const k = 2;\n');
+      expect((await cad(dir, 'check')).out, file).not.toContain('documentation en retard');
+    }
+  });
+
   it('R8 — un fix qui change une ligne de code après le refactor garde l\'écart, sans les fichiers inertes', async () => {
     const dir = await repo();
     commitText(dir, 'refactor(L1): découpe', 'src/b.ts', BASE);

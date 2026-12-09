@@ -2,7 +2,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
-import { isTestFile } from '../src/migrate/migrate-lecteurs-porte.js';
+import { porteReaders } from '../src/migrate/migrate-lecteurs-porte.js';
+import { isTestFile } from '../src/test-files.js';
 import { gitRepo } from './helpers.js';
 
 // L999 : cadence migrate nomme (chemin:ligne) les tests du projet qui lisent la clé orchestrate de cadence.yaml, qui rougiraient après le renommage
@@ -75,6 +76,39 @@ describe('cadence migrate : les tests qui lisent la clé orchestrate (L999)', ()
     expect(readFileSync(join(repo, 'cadence.yaml'), 'utf8')).toBe(YAML);
     writeFileSync(join(repo, 'cadence.yaml'), 'porte:\n  test: npm test\n');
     expect((await migrate(repo)).err).toBe('');
+  });
+
+  it('--strict ne compte pas une ligne de commentaire entière : //, #, <!--, /* … */, JSDoc et bloc sur plusieurs lignes (L1004)', async () => {
+    const commentaires = {
+      'test/a.test.ts': [
+        "// orchestrate: est l'ancien nom de porte:",
+        '/* orchestrate */',
+        '/**',
+        ' * lisait orchestrate avant 3.0.0',
+        ' */',
+        '/*',
+        '   config.orchestrate.test, plus lu',
+        '*/',
+        "expect(config.porte.test).toBe('npm test');",
+      ].join('\n'),
+      'tests/test_conf.py': "# conf['orchestrate'] n'existe plus\nassert conf['porte']['test']\n",
+      'test/vue.spec.js': '<!-- orchestrate -->\n',
+    };
+    const repo = depot(commentaires);
+    const r = await migrate(repo, '--strict');
+    expect(r.code).toBe(0);
+    expect(r.err).toBe('');
+    expect(readFileSync(join(repo, 'cadence.yaml'), 'utf8')).toBe('porte:\n  test: npm test\n');
+  });
+
+  it('après un commentaire, le code qui lit orchestrate reste nommé, à son numéro de ligne ; un commentaire en fin de ligne ne la retire pas (L1004)', () => {
+    const repo = depot({
+      'test/a.test.ts': "/*\n orchestrate\n*/\nconst t = cfg.orchestrate.test;\n// orchestrate\nconst b = cfg.orchestrate.build; // ancien nom\n",
+    });
+    expect(porteReaders(repo, ['test/a.test.ts']).map((r) => `${r.line} ${r.text}`)).toEqual([
+      '4 const t = cfg.orchestrate.test;',
+      '6 const b = cfg.orchestrate.build; // ancien nom',
+    ]);
   });
 
   it('ce qui est un fichier de test', () => {

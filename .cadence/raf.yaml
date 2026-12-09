@@ -5597,6 +5597,7 @@ lots:
     status: todo
     estimate: 1
     created: 2026-11-29
+    review: { date: 2026-12-09, verdict: "non conforme : revue auto 5fcc0e94 (.cadence/revues/cadence-L960.md), reporté sur main 38639231", commit: 38639231b4e429cfa5f2becd7ec108eeabb86327 }
   - id: L961
     title: "Suite L894 : test — un commit du registre refusé arrête l'application de l'attente quand une écriture suit (src/cli/attente-commit.ts:56 ; seul cas test/demande-new-l910.test.ts:153 n'a qu'une écriture)"
     status: done

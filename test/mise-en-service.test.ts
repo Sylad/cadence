@@ -419,8 +419,7 @@ describe('le code en service est une copie séparée du dépôt de travail (L195
       expect(existsSync(join(root, 'releases', rest[0].slice(0, 12)))).toBe(true);
       cwdUser.kill();
       scriptUser.kill();
-      await new Promise((r) => cwdUser.once('exit', r));
-      await new Promise((r) => scriptUser.once('exit', r));
+      await Promise.all([sorti(cwdUser), sorti(scriptUser)]);
       enService(dir, root, binDir, ['g']);
       expect(existsSync(join(root, 'releases', first.slice(0, 12)))).toBe(false);
       expect(existsSync(join(root, 'releases', second.slice(0, 12)))).toBe(false);
@@ -446,7 +445,7 @@ describe('le code en service est une copie séparée du dépôt de travail (L195
       enService(dir, root, binDir, ['b', 'c', 'd', 'e']);
       expect(existsSync(copieA)).toBe(true);
       wave.kill();
-      await new Promise((r) => wave.once('exit', r));
+      await sorti(wave);
       enService(dir, root, binDir, ['f']);
       expect(existsSync(copieA)).toBe(false);
     } finally {
@@ -468,7 +467,7 @@ describe('le code en service est une copie séparée du dépôt de travail (L195
       enService(dir, lien, binDir, ['b', 'c', 'd', 'e']);
       expect(existsSync(join(reel, 'releases', first.slice(0, 12)))).toBe(true);
       user.kill();
-      await new Promise((r) => user.once('exit', r));
+      await sorti(user);
       enService(dir, lien, binDir, ['f']);
       expect(existsSync(join(reel, 'releases', first.slice(0, 12)))).toBe(false);
     } finally {
@@ -477,6 +476,13 @@ describe('le code en service est une copie séparée du dépôt de travail (L195
   }, delaiSousCharge(120_000));
 
   /** Attend que le processus lancé soit observable par la purge (/proc) : sous charge, 100 ms ne suffisent pas à ce que le fils ait fait son chdir/exec. */
+  // Un processus tué peut sortir avant qu'on s'abonne à 'exit' (sous charge, le second des deux tués d'un coup sort pendant qu'on attend le premier) :
+  // l'événement passé ne revient plus et l'attente durait jusqu'au délai du test (porte de L1043). Déjà sorti : rien à attendre.
+  const sorti = (p: { exitCode: number | null; signalCode: NodeJS.Signals | null; once: (e: 'exit', f: () => void) => unknown }) =>
+    new Promise<void>((r) => {
+      if (p.exitCode !== null || p.signalCode !== null) return r();
+      p.once('exit', () => r());
+    });
   const observable = async (ok: () => boolean) => {
     for (let i = 0; i < 400 && !ok(); i++) await new Promise((r) => setTimeout(r, 25));
     expect(ok()).toBe(true);

@@ -266,13 +266,14 @@ function lancer(racine, bin, args, accepte) {
 const lireJson = (racine, f) => JSON.parse(readFileSync(join(racine, f), 'utf8'));
 
 /** Les fichiers que chaque outil a analysés : ESLint et jscpd les listent dans leur sortie, knip se lit dans ses globs `project` moins `ignore`. */
-function perimetres(racine, eslint, jscpd) {
-  const knip = lireJson(racine, 'knip.json');
+export function perimetres(racine, eslint, jscpd) {
+  // le `!` final d'un motif knip le marque pour `knip --production` ; globSync le lirait comme un caractère du nom (L1045, L1046)
+  const knip = lireJson(racine, 'knip.json'), motifs = (cle) => (knip[cle] ?? []).map((m) => m.replace(/!$/, ''));
   const sources = Object.values(jscpd.statistics?.formats ?? {}).flatMap((f) => Object.keys(f.sources ?? {}));
   return {
     'eslint-disable': eslint.map((f) => chemin(racine, f.filePath)),
     'jscpd-ignore': sources.map((f) => chemin(racine, f)),
-    'knip-tag': globSync(knip.project ?? [], { cwd: racine, exclude: [...(knip.ignore ?? []), 'node_modules/**'] }).map((f) => f.split('\\').join('/')),
+    'knip-tag': globSync(motifs('project'), { cwd: racine, exclude: [...motifs('ignore'), 'node_modules/**'] }).map((f) => f.split('\\').join('/')),
   };
 }
 

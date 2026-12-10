@@ -4,6 +4,8 @@ export function lireEslint(json: { filePath: string; messages: { ruleId: string 
 export function lireKnip(json: { files?: string[]; issues?: Record<string, unknown>[] }, racine: string): Mesure;
 /** `perimetres[nom]` : les fichiers (relatifs à `racine`) que l'outil de la directive `nom` analyse. */
 export function lireDirectives(racine: string, perimetres: Record<string, Iterable<string>>): Mesure;
+/** Les fichiers que chaque outil a analysés ; pour knip, les globs `project` moins `ignore` de knip.json (le `!` final de production retiré). */
+export function perimetres(racine: string, eslint: { filePath: string }[], jscpd: { statistics?: { formats?: Record<string, { sources?: Record<string, unknown> }> } }): Record<'eslint-disable' | 'jscpd-ignore' | 'knip-tag', string[]>;
 export function lireJscpd(rapport: { duplicates?: { firstFile: { name: string }; secondFile: { name: string }; lines?: number }[] }): Mesure;
 export function comparer(base: Mesure, courant: Mesure): { pires: { cle: string; avant: number; apres: number }[]; mieux: { cle: string; avant: number; apres: number }[] };
 export function serialiser(mesure: Mesure): string;

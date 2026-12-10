@@ -360,18 +360,23 @@ entry: the cases are written in one place, never copied from the sheet into the 
 ```
 
 `raf start <lot>` says it on stderr, without refusing (the lot still goes to `doing`), when the title, the `goal:` or a note holds one of these
-markers, case ignored: `tout changement`, `toute modification`, `tous les cas`, `toutes les commandes`, `chaque commande`, `jamais un faux`,
+markers, case ignored, each text on its own (a title « Comparer tout » and a note « Changement prévu » make no marker): `tout changement`, `toute modification`, `tous les cas`, `toutes les commandes`, `chaque commande`, `jamais un faux`,
 `jamais de faux`, `aucun faux`, `any change`, `every command`, `all commands`, `never a false`. Two lines can follow:
 
 - `raf: L12 : critère ouvert (« jamais un faux ») sans liste finie de cas d'acceptation — écrire la section cas: de sa fiche (ecran.lot: L12)
-  ou la clé cas: du lot …` when the lot has no `cas:` and no sheet of the lot has a non-empty `cas:` section;
-- `raf: L12 : critère ouvert sur plusieurs outils (cadence run, cadence release) — couper un lot par outil …` when the title, the `goal:`
-  and the cases name more than one command (`cadence <x>`, `raf <x>`, where `<x>` is a command of `cadence --help`: « cadence peut lire »
-  names none).
+  ou la clé cas: du lot …` when the lot has no `cas:` and no sheet of the lot has a case with a `titre:` (`cas: [null]` is no list);
+- `raf: L12 : critère ouvert sur plusieurs outils (cadence run, cadence release) — couper un lot par outil …` when the title, the `goal:`,
+  the lot's cases and the cases of its sheets name more than one command (`cadence <x>` or `raf <x>` exactly as `cadence --help` documents
+  it: « cadence peut lire » names none, « cadence list » neither — only `raf list` is documented).
+
+The notice never fails the start: a sheet folder that is a file has no sheet, and a folder that cannot be read gives
+`raf: L12 : critère ouvert non vérifié (…) — le lot est bien passé à doing`. On a held branch, the notice is printed when `raf start` is
+queued and again when `raf attente appliquer` plays it.
 
 A criterion that holds none of the markers is not checked; a sub-lot (`L12/t1`) neither. `raf show` lists the cases (`cas 1 : …`), `raf list
 --json` exports `cas`, and `raf check` reports a `cas:` that is not a list of non-empty texts (the key is then ignored). A plan kept by another tool maps its own
-key with `plan.fields.cas` (read-only there: `raf show` lists the cases). What to measure on
+key with `plan.fields.cas` (read-only there: `raf show` lists the cases); `raf import` copies it to the native `cas:` and back, and a
+`cas: null` under the native name stays null instead of being refused. What to measure on
 the next lots of this kind: passes per lot and the share of time spent in review loops.
 
 ## A lot of the lead (local, L519)

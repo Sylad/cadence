@@ -256,8 +256,8 @@ const BEFORE_PLAN: Record<string, (c: EarlyCtx) => number | Promise<number> | nu
 const WITH_PLAN: Record<string, (c: Ctx) => number | Promise<number>> = {
   init: cmdInit,
   add: cmdAdd,
-  // L1044 : l'avis « plusieurs outils » du démarrage ne compte que les commandes que l'aide documente ou que `run` dispatche.
-  start: (c) => cmdSetStatus(c, new Set([...commandesDocumentees(HELP), ...COMMAND_TABLES])),
+  // L1044 : l'avis « plusieurs outils » du démarrage ne compte que les commandes que l'aide documente, sous leur outil (« raf list », pas « cadence list »).
+  start: (c) => cmdSetStatus(c, commandesDocumentees(HELP)),
   done: (c) => cmdSetStatus(c, new Set()),
   drop: (c) => cmdSetStatus(c, new Set()),
   archive: cmdArchive,

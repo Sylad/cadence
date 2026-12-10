@@ -120,7 +120,11 @@ function nativeEntry(r: Entry, i: number, how: { format: PlanFormat; renames: Re
   if (used.after) entry.after = [take('after')].flat().map(String);
   if (used.notes) entry.notes = nativeNotes(take('notes'), today);
   if (used.parent) entry.parent = e.parent;
-  putExtras(entry, r, new Set(Object.values(used)), renames, fail);
+  // Un champ recopié tel quel, écrit sous son nom natif et laissé vide (`cas: null`), est lu comme absent par le lecteur : il n'est pas une clé non
+  // mappée qui prendrait un nom du natif, il reste nul en natif et revient tel quel (L1044).
+  const nuls = VERBATIM.filter((f) => !used[f] && renames[f] === undefined && r[f] === null && (format.fields[f] ?? [f]).includes(f));
+  for (const f of nuls) entry[f] = null;
+  putExtras(entry, r, new Set([...Object.values(used), ...nuls]), renames, fail);
   const origin = originOf(entry, r, used, format);
   if (Object.keys(origin).length > 0) entry[ORIGIN] = origin;
   return entry;

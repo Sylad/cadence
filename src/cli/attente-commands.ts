@@ -11,6 +11,7 @@ import type { Status } from '../plan/plan-types.js';
 import { playedDry } from '../plan/plan-dry.js';
 import { planCommittedNext } from '../plan/plan-uncommitted.js';
 import { buildCtx, type EarlyCtx, type Io, planFileIn } from './context.js';
+import { estAvisCritereOuvert } from '../plan/critere-ouvert-avis.js';
 
 type Run = (argv: string[], io: Io) => number | Promise<number>;
 
@@ -144,6 +145,8 @@ function apply(c: EarlyCtx, run: Run, first: PendingWrite[] = []): number {
         if (moved) c.io.out(moved);
       }
       for (const l of outs) c.io.out(l);
+      // L1044 : l'avis de critère ouvert d'un start joué ici est dit, sinon le lot passerait à doing sans qu'il soit jamais montré.
+      if (code === 0) errs.filter(estAvisCritereOuvert).forEach((l) => c.io.err(l));
       // Un new renuméroté emmène les écritures en attente qui visaient son D-n réservé.
       for (const l of carryRenumbered(later)) c.io.out(l);
       // Les avertissements (cadence.yaml à migrer…) ne sont pas l'échec : la ligne « raf: » du refus seule, quand il y en a une.
@@ -178,8 +181,9 @@ function closedByRun(argv: string[], c: EarlyCtx, holder: Holder): string[][] {
  * dernière passe. Un start sans objet est sauté ; le registre des demandes (raf demande) a son propre contrôle. Rend la ligne qui dit une sous-tâche
  * laissée au run (closedByRun), ou ''.
  */
-function checkPlayed(argv: string[], c: EarlyCtx, run: Run, holder: Holder): { note: string; prevu?: string } {
+function checkPlayed(argv: string[], c: EarlyCtx, run: Run, holder: Holder): { note: string; prevu?: string; avis: string[] } {
   const errs: string[] = [], outs: string[] = [];
+  let avis: string[] = [];
   let playing: string[] | null = null;
   const io: Io = { ...c.io, out: (l) => { if (playing === argv) outs.push(l); }, err: (l) => errs.push(l), notice: () => {} };
   const quiet = { ...c, io };
@@ -196,6 +200,8 @@ function checkPlayed(argv: string[], c: EarlyCtx, run: Run, holder: Holder): { n
         playing = a;
         const code = run(a, io); // les écritures du plan sont synchrones
         playing = null;
+        // L1044 : l'avis de critère ouvert de l'écriture mise en attente, dit tout de suite (le lead est là, l'application viendra plus tard).
+        if (a === argv && (typeof code !== 'number' || code === 0)) avis = errs.filter(estAvisCritereOuvert);
         return typeof code !== 'number' || code === 0 ? 0 : { echec: errs.map((l) => l.replace(/^raf: /, '')).join(' ; ') || `raf ${a[0]} échouerait (code ${code})` };
       });
       if (failed.has(mine)) throw new RafError(`${failed.get(mine)!} — refusé avant la mise en attente, rien n'y est ajouté`);
@@ -207,7 +213,7 @@ function checkPlayed(argv: string[], c: EarlyCtx, run: Run, holder: Holder): { n
   const note = byRun.length ? `${holder.label} porte ${holder.lot} : ${byRun.map((a) => a[1]).join(', ')} ${byRun.length > 1 ? 'sont closes' : 'est close'} s'il s'intègre en la citant `
     + `(demande ou commit) ; sinon raf done ${holder.lot} restera en attente, dit à la fin du run (L982)` : '';
   const prevu = argv[0] === 'add' && !argv.some((a) => a === '--id' || a.startsWith('--id=')) ? outs.at(-1) : undefined;
-  return prevu === undefined ? { note } : { note, prevu };
+  return prevu === undefined ? { note, avis } : { note, prevu, avis };
 }
 
 /**
@@ -227,10 +233,10 @@ function renumbered(w: PendingWrite, outs: string[]): string | null {
  * Avant la mise en attente : une écriture invalide est refusée tout de suite, elle ne bloquerait plus à l'application les écritures
  * qui la suivent ; une revue fige ce qu'elle a relu (le dernier commit du lot et des dépôts voisins), rend les options qui le disent.
  */
-function checked(command: string, argv: string[], c: EarlyCtx, run: Run, holder: Holder): { args: string[]; note: string; prevu?: string } {
+function checked(command: string, argv: string[], c: EarlyCtx, run: Run, holder: Holder): { args: string[]; note: string; prevu?: string; avis: string[] } {
   if (command === 'demande') {
     checkRegistryWrite(c);
-    return { args: [], note: '' };
+    return { args: [], note: '', avis: [] };
   }
   // Joué à blanc, un second start du même lot dirait « déjà doing » : le message nomme l'attente, où est le premier.
   if (command === 'start' && readPending(c.root).some((w) => w.argv[0] === 'start' && w.argv[1] === c.rest[0])) throw new RafError(`${c.rest[0]} : raf start déjà en attente (raf attente le montre)`);
@@ -269,7 +275,8 @@ function refuseDayOption(command: string, c: EarlyCtx): void {
 /** Met l'écriture en attente (raf demande new y réserve son D-n) ; rend la ligne qui le dit, et ce que le run qui tient le dépôt doit clore. */
 function deferred(command: string, argv: string[], c: EarlyCtx, holder: Holder, run: Run): string {
   if (command === 'demande' && c.rest[0] === 'new') return deferNewDemande(c, holder);
-  const { args, note, prevu } = checked(command, argv, c, run, holder);
+  const { args, note, prevu, avis } = checked(command, argv, c, run, holder);
+  avis.forEach((l) => c.io.err(l));
   const notes = [note, prevu === undefined ? '' : announced(prevu)].filter(Boolean);
   return `${deferPlanWrite(c.root, holder, [...argv, ...args], c.io.now(), prevu)}${notes.map((n) => `\n  ${n}`).join('')}`;
 }

@@ -1,10 +1,12 @@
 // L1044 : un lot à critère ouvert porte une liste finie de cas (`cas:`) avant le code, et un lot ne couvre qu'un outil — `raf start` le dit.
 // Un `it` par cas d'acceptation du lot.
 import { describe, expect, it } from 'vitest';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { commandesDocumentees } from '../src/plan/critere-ouvert-avis.js';
+import { parse } from 'yaml';
+import { holdRepo } from '../src/repo/repo-held.js';
 import { gitRepo } from './helpers.js';
 
 function raf(dir: string, ...argv: string[]) {
@@ -147,7 +149,7 @@ describe('L1044 revue r1 — un outil est une commande documentée', () => {
 describe('L1044 revue r1 — commandes lues dans l\'aide', () => {
   it('C17 : début de ligne, 2e colonne et alternatives a|b comptent ; la prose de l\'aide, non', () => {
     const aide = 'titre : cadence fait\n  raf start <id>        raf done <id>\n  cadence x|y   ce que cadence peut lire, raf le dit\n';
-    expect([...commandesDocumentees(aide)].sort()).toEqual(['done', 'start', 'x', 'y']);
+    expect([...commandesDocumentees(aide)].sort()).toEqual(['cadence x', 'cadence y', 'raf done', 'raf start']);
   });
 });
 
@@ -161,5 +163,135 @@ describe('L1044 revue r1 — plan tenu par un autre outil', () => {
     expect(raf(dir, 'show', 'L1').out).toContain('cas 1 : aucun fragment : refus');
     writeFileSync(join(dir, 'cadence.yaml'), config(''));
     expect(raf(dir, 'show', 'L1').out).not.toContain('cas 1');
+  });
+});
+
+// Revue r2 (.cadence/revues/cadence-L1044.md) : un test par scénario de la revue, Claude puis Codex.
+describe('L1044 revue r2 — import d\'un plan étranger qui porte des cas', () => {
+  const config = (cas: string) => `plan:\n  path: suivi/taches.yaml\n  project: demo\n  lots: taches\n  fields:\n    title: titre\n${cas}`;
+  const projet = (source: string, cas: string) => {
+    const dir = gitRepo();
+    mkdirSync(join(dir, 'suivi'), { recursive: true });
+    writeFileSync(join(dir, 'suivi/taches.yaml'), source);
+    writeFileSync(join(dir, 'cadence.yaml'), config(cas));
+    return dir;
+  };
+  const natif = (dir: string) => (parse(readFileSync(join(dir, 'tmp/natif.yaml'), 'utf8')) as { lots: Record<string, unknown>[] }).lots;
+
+  it('R2-1 (Claude, majeur 1) : la clé mappée est recopiée en cas: natif, et revient sous sa clé d\'origine', () => {
+    const dir = projet('taches:\n  - { id: L1, titre: "Tout changement est vu", status: todo, acceptation: ["aucun fragment : refus", "un Fixed : patch"] }\n', '    cas: acceptation\n');
+    const r = raf(dir, 'import', '--from-config', '--verify', '--out', 'tmp/natif.yaml');
+    expect(r.code, r.err).toBe(0);
+    expect(r.out).toMatch(/sans perte/);
+    expect(natif(dir)[0]!.cas).toEqual(['aucun fragment : refus', 'un Fixed : patch']);
+    expect(natif(dir)[0]).not.toHaveProperty('acceptation');
+    expect(raf(dir, 'import', '--from-config', '--out', '.cadence/raf.yaml', '--force').code).toBe(0);
+    writeFileSync(join(dir, 'origine.yaml'), config('    cas: acceptation\n'));
+    writeFileSync(join(dir, 'cadence.yaml'), '');
+    expect(raf(dir, 'import', '--to-config', '--config', 'origine.yaml', '--out', 'tmp/retour.yaml').code).toBe(0);
+    const retour = (parse(readFileSync(join(dir, 'tmp/retour.yaml'), 'utf8')) as { taches: Record<string, unknown>[] }).taches;
+    expect(retour[0]!.acceptation).toEqual(['aucun fragment : refus', 'un Fixed : patch']);
+  });
+
+  it('R2-2 (Codex) : cas: null non mappé n\'est pas refusé comme clé native, il reste nul et le contrôle dit sans perte', () => {
+    const dir = projet('taches:\n  - { id: L1, titre: "Lot", status: todo, cas: null }\n', '');
+    const sec = raf(dir, 'import', '--from-config', '--dry-run', '--out', 'tmp/natif.yaml');
+    expect(sec.code, sec.err).toBe(0);
+    const r = raf(dir, 'import', '--from-config', '--verify', '--out', 'tmp/natif.yaml');
+    expect(r.code, r.err).toBe(0);
+    expect(r.out).toMatch(/sans perte/);
+    expect(natif(dir)[0]!.cas).toBeNull();
+    // Une liste sous `cas` non mappée est lue sous son propre nom : recopiée.
+    const liste = projet('taches:\n  - { id: L1, titre: "Lot", status: todo, cas: ["x"] }\n', '');
+    expect(raf(liste, 'import', '--from-config', '--verify', '--out', 'tmp/natif.yaml').code).toBe(0);
+    expect(natif(liste)[0]!.cas).toEqual(['x']);
+  });
+});
+
+describe('L1044 revue r2 — une lecture des fiches qui casse ne fait pas échouer raf start', () => {
+  it('R2-3 (Claude mineur 3, Codex) : docs/specs est un fichier → code 0, lot doing, l\'avis « sans cas » seul', () => {
+    const dir = planAvec('Golden master : jamais un faux zéro');
+    mkdirSync(join(dir, 'docs'), { recursive: true });
+    writeFileSync(join(dir, 'docs/specs'), 'pas un dossier\n');
+    const r = raf(dir, 'start', 'L1');
+    expect(r.code).toBe(0);
+    expect(r.out).toBe('L1 → doing');
+    expect(r.err).toMatch(/^raf: L1 : critère ouvert \(« jamais un faux »\) sans liste finie de cas/);
+    expect(readFileSync(join(dir, '.cadence/raf.yaml'), 'utf8')).toContain('status: doing');
+  });
+
+  it.skipIf(process.getuid?.() === 0)('R2-3b : dossier des fiches illisible → code 0, l\'avis dit que la vérification n\'a pas eu lieu et que le lot est démarré', () => {
+    const dir = planAvec('Golden master : jamais un faux zéro');
+    mkdirSync(join(dir, 'docs/specs'), { recursive: true });
+    chmodSync(join(dir, 'docs/specs'), 0o000);
+    try {
+      const r = raf(dir, 'start', 'L1');
+      expect(r.code).toBe(0);
+      expect(r.out).toBe('L1 → doing');
+      expect(r.err).toMatch(/^raf: L1 : critère ouvert non vérifié \(.*EACCES.*\) — le lot est bien passé à doing$/);
+    } finally {
+      chmodSync(join(dir, 'docs/specs'), 0o755);
+    }
+  });
+});
+
+describe('L1044 revue r2 — raf start mis en attente sur une branche tenue', () => {
+  it('R2-4 (Codex) : l\'avis est dit à la mise en attente, puis à l\'application quand le lot passe à doing', () => {
+    const dir = planAvec('Golden master : jamais un faux zéro');
+    const unhold = holdRepo(dir, 'porte', 'cadence verify --gate abc1234');
+    let attente;
+    try {
+      attente = raf(dir, 'start', 'L1');
+    } finally {
+      unhold();
+    }
+    expect(attente.code, attente.err).toBe(0);
+    expect(attente.out).toMatch(/mis en attente/);
+    expect(attente.err).toMatch(/^raf: L1 : critère ouvert \(« jamais un faux »\) sans liste finie de cas/m);
+    expect(readFileSync(join(dir, '.cadence/raf.yaml'), 'utf8')).not.toContain('status: doing');
+    const app = raf(dir, 'attente', 'appliquer');
+    expect(app.code, app.out + app.err).toBe(0);
+    expect(app.out).toMatch(/L1 → doing/);
+    expect(app.err).toMatch(/^raf: L1 : critère ouvert \(« jamais un faux »\) sans liste finie de cas/m);
+    expect(readFileSync(join(dir, '.cadence/raf.yaml'), 'utf8')).toContain('status: doing');
+  });
+});
+
+/** Une fiche `docs/specs/golden/fiche.yaml` du lot L1 dont la section cas: est le YAML donné. */
+function ficheBrute(dir: string, cas: string): void {
+  mkdirSync(join(dir, 'docs/specs/golden'), { recursive: true });
+  writeFileSync(join(dir, 'docs/specs/golden/fiche.yaml'), `sujet:\n  lot: L1\ncas: ${cas}\n`);
+}
+
+describe('L1044 revue r2 — les cas de la fiche comptent pour les outils, et seulement s\'ils sont des cas', () => {
+  it('R2-5 (Codex) : lot sur cadence run, cas de fiche sur cadence release → avis « plusieurs outils »', () => {
+    const dir = planAvec('Tout changement de cadence run est vu');
+    ficheBrute(dir, '[{ id: C1, titre: "cadence release sans fragment : refus", nominal: ["raf start L1"] }]');
+    expect(raf(dir, 'start', 'L1').err).toBe('raf: L1 : critère ouvert sur plusieurs outils (cadence run, cadence release, raf start) — couper un lot par outil (docs/raf.md#open-criterion-a-finite-list-of-cases-l1044)');
+  });
+
+  it('R2-6 (Codex) : fiche liée avec cas: [null], [{}] ou un cas sans titre → l\'avis « sans cas » reste', () => {
+    for (const cas of ['[null]', '[{}]', '[{ id: C1, titre: "  " }]', '["un texte"]']) {
+      const dir = planAvec('Golden master : jamais un faux zéro');
+      ficheBrute(dir, cas);
+      expect(raf(dir, 'start', 'L1').err, cas).toMatch(/sans liste finie de cas/);
+    }
+  });
+});
+
+describe('L1044 revue r2 — un outil est une commande documentée sous cet outil', () => {
+  it('R2-7 (Codex, Claude mineur 2) : « raf list » et « cadence list », « cadence release (raf release) » ne font qu\'un outil réel → aucun avis', () => {
+    expect(raf(planAvec('Tout changement de raf list et cadence list', ['cas: ["un"]']), 'start', 'L1').err).toBe('');
+    expect(raf(planAvec('Tout changement de cadence release (raf release)', ['cas: ["un"]']), 'start', 'L1').err).toBe('');
+    // Deux outils réels gardent l'avis.
+    expect(raf(planAvec('Tout changement de raf list et cadence release', ['cas: ["un"]']), 'start', 'L1').err).toMatch(/plusieurs outils \(raf list, cadence release\)/);
+  });
+});
+
+describe('L1044 revue r2 — un marqueur est cherché dans chaque texte à part', () => {
+  it('R2-8 (Codex) : titre « Comparer tout » et note « Changement planifié » → aucun avis ; le marqueur entier dans une note, si', () => {
+    expect(raf(planAvec('Comparer tout', ['notes:', '  - { date: 2026-12-03, text: "Changement planifié pour demain" }']), 'start', 'L1').err).toBe('');
+    expect(raf(planAvec('Comparer tout', ['goal: "changement de sortie"']), 'start', 'L1').err).toBe('');
+    expect(raf(planAvec('Comparer', ['notes:', '  - { date: 2026-12-03, text: "Tout changement planifié" }']), 'start', 'L1').err).toMatch(/« tout changement »/);
   });
 });

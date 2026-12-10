@@ -3,57 +3,58 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Salle des machines — cadence</title>
+<title>Salle des machines</title>
 <link rel="preload" href="polices/B612-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="salle.css">
 </head>
-<body>
-<main class="band"><div class="wrap">
-  <header class="top">
+<body class="charge">
+<div class="band"><div class="wrap">
+  <div class="top">
     <div>
       <h1>Salle des machines</h1>
-      <p class="sub" id="sous-titre">lecture des machines…</p>
+      <p class="sub" id="sous-titre"><span class="sq" style="width:60%"></span></p>
     </div>
     <div class="ro" id="chiffres">
-      <div class="r zero" data-k="vol"><b>–</b><span>runs en vol</span></div>
-      <div class="r zero" data-k="bloque"><b>–</b><span>bloqué</span></div>
-      <div class="r zero" data-k="attend"><b>–</b><span>attend réponse</span></div>
-      <div class="r zero" data-k="integres"><b>–</b><span>intégrés aujourd'hui</span></div>
+      <div class="r"><b id="enVol">–</b><span>runs en vol</span></div>
+      <div class="r c"><b id="lances">–</b><span>lancés aujourd'hui</span></div>
+      <div class="r m"><b id="integres">–</b><span>intégrés seuls</span></div>
+      <div class="r a"><b id="revues">–</b><span>revues de code</span></div>
     </div>
-  </header>
+  </div>
   <div id="connexion" class="connexion" role="status" hidden></div>
-  <div id="alertes" class="alertes" aria-live="polite"><div class="calme"><span class="ic">…</span><span class="tx">lecture des machines…</span><span class="cmd"></span></div></div>
+  <div id="question" class="question" role="status" hidden></div>
   <section id="panne" class="panne" hidden>
     <h2>La salle ne peut rien lire</h2>
     <p class="dim">Erreur dans cadence.yaml. Corrige-la puis relance <code>cadence salle</code>.</p>
     <pre id="panne-texte"></pre>
   </section>
-  <section class="nd" id="carte-bloc" aria-label="Carte des machines : chaque run est à la balise de son étape">
-    <div class="fig" id="fig"><svg id="carte" role="img" aria-label="Carte des routes"></svg></div>
+
+  <div class="nd" id="carte-bloc">
+    <div class="fig" id="fig"><svg id="carte" role="img" aria-label="Carte des machines : chaque run avance d'étape en étape"></svg>
+      <div class="squelette"><span class="sq"></span><span class="sq"></span><span class="sq"></span></div></div>
     <div id="cartes-etroites" class="cartes-etroites"></div>
-    <div class="legende"><span><i style="background:var(--green)"></i>en vol</span><span><i style="background:var(--amber)"></i>attend une réponse</span><span><i style="background:var(--red)"></i>bloqué</span><span><i style="background:var(--mag)"></i>intégré (éclair)</span><span><i style="background:var(--cyan)"></i>balise = étape du run</span><span>un appareil glisse vers une balise quand son étape change, jamais entre deux</span></div>
-  </section>
-
-  <section class="bord sans-run" id="bord">
-    <div class="bh"><h2>À bord de <span id="bord-nom">—</span></h2><span class="bm" id="bord-meta"></span></div>
-    <div class="bord-corps">
-      <div class="chain" id="chaine"></div>
-      <ul class="blog" id="bord-journal"></ul>
-      <div id="vide" class="vide" hidden>
-        <p>Aucun run en vol. La salle lit les runs de <code>cadence run --liste</code> dans ce dossier et dans les projets du dossier parent.</p>
-        <p class="dim">Lancer un lot : <code>cadence run "…"</code>. Suivre d'autres machines : les déclarer sous <code>salle.machines</code> dans cadence.yaml (docs/salle.md).</p>
-      </div>
-    </div>
-  </section>
-
-  <div class="low">
-    <section class="box"><h2>Fil de bord <small>états des runs et sources déclarées</small></h2><ul class="feed" id="fil"></ul></section>
-    <section class="box"><h2>Échelle des projets <small>ordre priority: · commits sur 30 jours</small></h2><div class="bars" id="echelle"></div>
-      <p class="note">✈ run en vol (couleur de son état) · ✓ intégré aujourd'hui</p></section>
+    <p id="vide" class="sous-ciel" hidden>Aucun run en vol</p>
+    <details id="abandonnes" class="sous-ciel" hidden><summary></summary><ul></ul></details>
   </div>
-  <p class="note">Chaque mouvement de cette page vient d'un événement du fil : un appareil qui change de balise, un éclair à l'intégration, une ligne qui entre. Sans événement, rien ne bouge.</p>
+
+  <div class="bord" id="bord">
+    <div class="bh"><h2>À bord de <span id="bord-nom">—</span></h2><span class="bm" id="bord-meta"></span></div>
+    <div class="chain" id="chaine"><span class="sq"></span><span class="sq"></span><span class="sq"></span></div>
+    <ul class="blog" id="bord-journal"></ul>
+  </div>
+
+  <div class="low" id="bas">
+    <div class="box">
+      <h2>Fil de bord</h2>
+      <ul class="feed" id="fil"><li class="squelette"><span class="sq"></span></li><li class="squelette"><span class="sq"></span></li><li class="squelette"><span class="sq"></span></li></ul>
+    </div>
+    <div class="box">
+      <h2>L'océan : commits des 30 derniers jours</h2>
+      <div class="bars" id="echelle"><span class="sq"></span><span class="sq"></span><span class="sq"></span></div>
+    </div>
+  </div>
   <pre id="mesure" hidden></pre>
-</div></main>
+</div></div>
 <script type="module" src="salle.js"></script>
 </body>
 </html>

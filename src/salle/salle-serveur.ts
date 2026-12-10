@@ -6,7 +6,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { extname, join } from 'node:path';
 import { PACKAGE_ROOT } from '../session-claude/snapshot.js';
 import type { ConfigSalle, MachineConfig } from './salle-config.js';
-import { etapesDesSources, filDeBord } from './salle-evenements.js';
+import { compteursDuJour, etapesDesSources, filDeBord, livraisonConnue } from './salle-evenements.js';
 import { aLInstant, suivreLu, type SuiviLu } from './salle-fige.js';
 import { runsLocaux } from './salle-local.js';
 import { commits30, echelle } from './salle-projets.js';
@@ -19,7 +19,7 @@ const TYPES: Record<string, string> = {
   '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
 };
 /** Les fichiers servis : rien d'autre ne sort du dossier de la page. */
-const FICHIERS = new Set(['index.html', 'salle.css', 'salle.js', 'disposition.mjs', 'polices/B612-Regular.woff2', 'polices/B612-Bold.woff2',
+const FICHIERS = new Set(['index.html', 'salle.css', 'salle.js', 'disposition.mjs', 'bord.mjs', 'polices/B612-Regular.woff2', 'polices/B612-Bold.woff2',
   'polices/B612Mono-Regular.woff2', 'polices/B612Mono-Bold.woff2', 'polices/OFL.txt']);
 
 interface EntreesSalle {
@@ -58,6 +58,8 @@ function composerVue(machines: (MachineSalle | undefined)[], sources: Evenement[
     maintenant: o.maintenant.toISOString(), machines: vues, bloqueApresMin: o.config.bloqueApresMin,
     evenements: filDeBord(runs, sources, o.config.bloqueApresMin),
     projets: echelle(o.projets, o.commits, runs, o.maintenant), ...(o.erreur ? { erreur: o.erreur } : {}),
+    compteurs: compteursDuJour(runs, sources, o.maintenant), prod: livraisonConnue(runs, sources),
+    sources: [...new Set(o.config.sources.map((s) => s.nom ?? 'moteur'))],
   };
 }
 

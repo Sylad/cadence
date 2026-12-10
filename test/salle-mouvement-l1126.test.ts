@@ -37,7 +37,7 @@ async function page(largeur: number, premiere: VueSalle) {
   const n = await navigateur(largeur);
   fermer.push(n.fermer);
   await n.aller(s.url);
-  await n.eval(attendreQue(`document.querySelector('#alertes .calme, #alertes .alerte') && document.fonts.status === 'loaded' && window.salleEtat`));
+  await n.eval(attendreQue(`document.body && !document.body.classList.contains('charge') && document.fonts.status === 'loaded' && window.salleEtat`));
   await n.eval(attendreQue('window.salleEtat().vues >= 1'));
   /** Pousse une vue et attend que la page l'ait rendue. */
   const pousser = async (v: VueSalle) => {
@@ -54,7 +54,7 @@ const attendreQue = (cond: string, ensuite = '') => `new Promise((ok, ko) => { c
 
 /** Les blocs de la page : haut et hauteur de chacun. */
 const BLOCS = `(() => { const r = (s) => { const e = document.querySelector(s).getBoundingClientRect(); return [Math.round(e.top), Math.round(e.height)]; };
-  return { alertes: r('#alertes'), carte: r('#carte-bloc'), bord: r('#bord'), bas: r('.low')[0] }; })()`; // le fil, en bas, grandit vers le bas : seul son haut compte
+  return { carte: r('#carte-bloc'), bord: r('#bord'), bas: r('.low')[0] }; })()`; // le fil, en bas, grandit vers le bas : seul son haut compte
 /** La position (fin de trajet) de chaque appareil, par clé. */
 const POSITIONS = `Object.fromEntries([...document.querySelectorAll('#avions .appareil')].map((g) => { const m = new DOMMatrix(getComputedStyle(g).transform); return [g.dataset.run, [Math.round(m.e), Math.round(m.f)]]; }))`;
 
@@ -91,7 +91,9 @@ describe('L1126/t1 rangées : un appareil garde sa rangée, une route garde sa h
   it('le 4e run d’une machine arrive sans déplacer les trois autres ni la machine suivante ; étiquettes d’une ligne, sans recouvrement', () => {
     const memoire = memoireCarte(), t = Date.now();
     const runs = (n: number) => Array.from({ length: n }, (_, i) => run('tour', `r${i}`, 'Porte', { lance: 40 - i }));
-    const carte = (n: number) => disposerCarte([{ nom: 'tour', runs: runs(n) }, { nom: 'ci', runs: [run('ci', 'z', 'Session')] }], 1200, mesure, t, memoire);
+    // les mêmes runs d'une vue à l'autre (mêmes heures d'étape : le glissement dans la colonne en dépend)
+    const tous = runs(4), ci = run('ci', 'z', 'Session');
+    const carte = (n: number) => disposerCarte([{ nom: 'tour', runs: tous.slice(0, n) }, { nom: 'ci', runs: [ci] }], 1200, mesure, t, memoire);
     const pos = (c: { appareils: { id: string; x: number; y: number }[] }) => Object.fromEntries(c.appareils.map((a) => [a.id, [a.x, a.y]]));
     const p3 = pos(carte(3)), c4 = carte(4), p4 = pos(c4);
     for (const id of Object.keys(p3)) expect(p4[id], id).toEqual(p3[id]);
@@ -99,18 +101,42 @@ describe('L1126/t1 rangées : un appareil garde sa rangée, une route garde sa h
     for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) expect(recouvre(b[i], b[j])).toBe(false);
   });
 
-  it('les colonnes de cadence run sont là d’emblée : une étape Revue qui apparaît ne déplace aucun appareil resté à son étape', () => {
-    const memoire = memoireCarte(), t = Date.now(), six = ['Lancé', 'Maquette', 'Session', 'Porte', 'Revue', 'Intégré'];
-    const avantRevue = disposerCarte([{ nom: 'tour', runs: [run('tour', 'a', 'Session'), run('tour', 'b', 'Porte', { lance: 20 })] }], 1200, mesure, t, memoire);
-    expect(avantRevue.colonnes.map((c: { nom: string }) => c.nom)).toEqual(six);
-    const apres = disposerCarte([{ nom: 'tour', runs: [run('tour', 'a', 'Session'), run('tour', 'b', 'Revue', { lance: 20, noms: six })] }], 1200, mesure, t, memoire);
+  // passe « maquette + spec » (10-12) : les colonnes sont celles de la maquette ; « Revue » n'existe que prouvée (source de moteur déclarée, ou un
+  // run qui a une revue), puis reste ; une étape déclarée par une source (« Pré-lecture ») n'a pas de colonne, elle se lit dans « À bord »
+  it('les colonnes de la maquette sont là d’emblée : avec une source de moteur, une Revue qui commence ne déplace aucun appareil resté à son étape', () => {
+    const t = Date.now(), base = ['Lecture', 'Code', 'Tests', 'Porte', 'Intégré'], six = ['Lecture', 'Code', 'Tests', 'Porte', 'Revue', 'Intégré'];
+    const noms = (c: { colonnes: { nom: string }[] }) => c.colonnes.map((k) => k.nom);
+    const chaine = ['Lancé', 'Session', 'Porte', 'Revue', 'Intégré'], memoire = memoireCarte();
+    const avantRevue = disposerCarte([{ nom: 'tour', runs: [run('tour', 'a', 'Session'), run('tour', 'b', 'Porte', { lance: 20 })] }], 1200, mesure, t, memoire, { revue: true });
+    expect(noms(avantRevue)).toEqual(six);
+    const apres = disposerCarte([{ nom: 'tour', runs: [run('tour', 'a', 'Session'), run('tour', 'b', 'Revue', { lance: 20, noms: chaine })] }], 1200, mesure, t, memoire, { revue: true });
     const x = (c: { appareils: { id: string; x: number }[] }, id: string) => c.appareils.find((a) => a.id === id)!.x;
     expect(x(apres, 'tour/a')).toBe(x(avantRevue, 'tour/a'));
     expect(x(apres, 'tour/b')).toBeGreaterThan(x(avantRevue, 'tour/b'));
-    // une étape hors de la chaîne de cadence run (une source la déclare) entre quand un run l'a, puis reste
-    const pre = disposerCarte([{ nom: 'tour', runs: [run('tour', 'a', 'Session', { noms: ['Pré-lecture', ...BASE] })] }], 1200, mesure, t, memoire);
-    expect(pre.colonnes.map((c: { nom: string }) => c.nom)).toEqual(['Pré-lecture', ...six]);
-    expect(disposerCarte([{ nom: 'tour', runs: [] }], 1200, mesure, t, memoire).colonnes.map((c: { nom: string }) => c.nom)).toEqual(['Pré-lecture', ...six]);
+    // sans source de moteur ni revue : pas de colonne Revue (absente, pas vide) ; un run qui en a une la fait entrer, et elle reste
+    const m2 = memoireCarte();
+    expect(noms(disposerCarte([{ nom: 'tour', runs: [run('tour', 'a', 'Session')] }], 1200, mesure, t, m2))).toEqual(base);
+    expect(noms(disposerCarte([{ nom: 'tour', runs: [run('tour', 'a', 'Revue', { noms: chaine })] }], 1200, mesure, t, m2))).toEqual(six);
+    expect(noms(disposerCarte([{ nom: 'tour', runs: [] }], 1200, mesure, t, m2))).toEqual(six);
+    // « En prod » : seulement avec une livraison connue
+    expect(noms(disposerCarte([{ nom: 'tour', runs: [] }], 1200, mesure, t, memoireCarte(), { prod: true }))).toEqual([...base, 'En prod']);
+    // une étape déclarée par une source n'ajoute aucune colonne
+    expect(noms(disposerCarte([{ nom: 'tour', runs: [run('tour', 'a', 'Session', { noms: ['Pré-lecture', ...BASE] })] }], 1200, mesure, t, memoireCarte()))).toEqual(base);
+  });
+
+  it('un appareil glisse dans sa colonne avec le temps passé dans son étape, sans jamais atteindre la suivante ; bloqué ou plus lu, il ne glisse plus', () => {
+    const t = Date.now(), x = (r: RunSalle, quand = t, plus = {}) => { const c = disposerCarte([{ nom: 'tour', runs: [r], ...plus }], 1200, mesure, quand, memoireCarte());
+      return { x: c.appareils[0].x as number, code: c.colonnes[1].x as number, tests: c.colonnes[2].x as number }; };
+    const r = { ...run('tour', 'a', 'Session', { lance: 0 }), dernier: new Date(t).toISOString() };
+    r.etapes[1]!.debut = new Date(t).toISOString();
+    const p0 = x(r), p10 = x(r, t + 10 * 60_000), p600 = x(r, t + 600 * 60_000);
+    expect(p0.x).toBe(p0.code); // à l'entrée dans l'étape : sur sa balise
+    expect(p10.x).toBeGreaterThan(p0.x + 20);
+    expect(p600.x).toBeGreaterThan(p10.x);
+    expect(p600.x).toBeLessThan(p600.tests - 20); // dix heures plus tard : toujours avant la colonne suivante
+    // un run bloqué, ou d'une machine qu'on ne lit plus, reste où son dernier signe de vie l'a laissé
+    expect(x({ ...r, statut: 'bloque' }, t + 600 * 60_000).x).toBe(p0.x);
+    expect(x(r, t + 600 * 60_000, { erreur: 'ssh', lu: new Date(t).toISOString() }).x).toBe(p0.x);
   });
 
   it('la route passe entre deux rangées : aucune traînée sur elle, avec 1, 2, 3 ou 4 rangées', () => {
@@ -135,20 +161,23 @@ describe('L1126/t1 rangées : un appareil garde sa rangée, une route garde sa h
     expect(disposerCarte([{ nom: 'tour', runs: [sans] }], 1200, mesure).appareils).toEqual([]);
   });
 
-  it('la traînée part de la balise Lancé, même quand une source déclare une étape avant elle', () => {
+  it('la traînée part de la première balise (Lecture), même quand une source déclare une étape avant le lancement', () => {
     const noms = ['Pré-lecture', ...BASE];
     const c = disposerCarte([{ nom: 'tour', runs: [run('tour', 'a', 'Porte', { noms })] }], 1200, mesure);
-    const x = (n: string) => c.colonnes.find((k: { nom: string }) => k.nom === n).x;
-    expect(c.appareils[0].depart).toBe(x('Lancé'));
-    expect(c.appareils[0].depart).toBeGreaterThan(x('Pré-lecture'));
+    expect(c.colonnes[0].nom).toBe('Lecture');
+    expect(c.appareils[0].depart).toBe(c.colonnes[0].x);
+    expect(c.appareils[0].x).toBeGreaterThan(c.colonnes[3].x - 1); // dans la colonne Porte
   });
 
-  it('l’étiquette dit le temps de vol depuis le lancement, pas « 0 min » à l’entrée d’une étape ; « < 1 min » au départ', () => {
+  // passe « maquette + spec » : l'étiquette d'un run en vol est son nom seul (maquette) ; un bloqué dit depuis quand (« < 1 min », jamais « 0 min »)
+  it('l’étiquette d’un run en vol ne dit que son nom ; bloqué, elle dit « bloqué depuis N min », « < 1 min » au départ', () => {
     const t = Date.now(), r1 = run('tour', 'a', 'Porte', { lance: 7 });
-    r1.etapes[2]!.debut = new Date(t - 10_000).toISOString(); // entré en porte il y a 10 s
-    expect(sousEtiquette(r1, t)).toBe('porte · en vol 7 min');
-    expect(sousEtiquette({ ...r1, debut: new Date(t - 20_000).toISOString() }, t)).toBe('porte · en vol < 1 min');
-    expect(sousEtiquette({ ...r1, debut: avant(75, t) }, t)).toBe('porte · en vol 1 h 15');
+    expect(sousEtiquette(r1, t)).toBe('');
+    const b = (dernier: string) => sousEtiquette({ ...r1, statut: 'bloque', dernier }, t);
+    expect(b(avant(7, t))).toBe('bloqué depuis 7 min');
+    expect(b(new Date(t - 20_000).toISOString())).toBe('bloqué depuis < 1 min');
+    expect(b(avant(75, t))).toBe('bloqué depuis 1 h 15');
+    expect(sousEtiquette({ ...r1, statut: 'attend', raison: 'question posée' }, t)).toBe('question posée');
   });
 });
 
@@ -156,7 +185,7 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 mouvement dans un vrai navigateur', () =
   it('changement d’étape : un trajet continu de ~0,6 s le long de la rangée ; la traînée part de Lancé et s’allonge avec l’appareil', async () => {
     const { n, s } = await page(1440, vue([{ nom: 'tour', runs: [run('tour', 'a', 'Session'), run('tour', 'b', 'Lancé', { lance: 5 })] }]));
     await n.eval(attendreQue(`document.querySelectorAll('#avions .appareil').length === 2`));
-    const lance = await n.eval<number>(`+[...document.querySelectorAll('.lib-col')].find((t) => t.textContent === 'Lancé').getAttribute('x')`);
+    const lance = await n.eval<number>(`+[...document.querySelectorAll('.lib-col')].find((t) => t.textContent === 'Lecture').getAttribute('x')`);
     await n.eval(`void (window.__ech = (async () => { const g = document.querySelector('#avions [data-run="tour/a"]'), t = document.querySelector('#trainees [data-run="tour/a"]');
       const out = []; const x0 = new DOMMatrix(getComputedStyle(g).transform).e;
       for (let i = 0; i < 1000 && new DOMMatrix(getComputedStyle(g).transform).e === x0; i++) await new Promise((r) => setTimeout(r, 5));
@@ -204,23 +233,28 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 mouvement dans un vrai navigateur', () =
         ys.set(id, y);
       }
     }
-    expect(await n.eval<number>(`document.querySelectorAll('#alertes [data-run]').length`)).toBe(0); // la dernière vue n'a plus de bloqué
+    expect(await n.eval<number>(`document.querySelectorAll('#avions .appareil[data-statut="bloque"], .lr.bloque').length`)).toBe(0); // la dernière vue n'a plus de bloqué
     if (largeur >= 600) expect([...ys.keys()].sort()).toEqual(['ci/z', 'tour/a', 'tour/b', 'tour/c', 'tour/d']);
   }, 90_000);
 
-  it('deux runs bloqués : la ligne d’alerte garde sa hauteur, nomme les deux, et chacun se choisit d’un clic', async () => {
+  // passe « maquette + spec » : plus de ligne d'alerte (absente de la maquette) ; un run bloqué est un avion rouge qui dit « bloqué depuis N min »
+  it('deux runs bloqués : chacun est rouge et dit « bloqué depuis », la carte ne saute pas, et chacun se choisit d’un clic', async () => {
     const v = (bloques: number) => vue([{ nom: 'tour', runs: [run('tour', 'a', 'Porte', { statut: bloques > 0 ? 'bloque' : 'vol', lance: 40 }),
       run('tour', 'b', 'Session', { statut: bloques > 1 ? 'bloque' : 'vol', lance: 20 })] }]);
     for (const largeur of [1440, 700, 390]) {
       const { n, pousser } = await page(largeur, v(0));
-      const h = await n.eval<number>(`document.getElementById('alertes').getBoundingClientRect().height`);
+      const sel = largeur < 600 ? '.lr.bloque' : '#avions .appareil[data-statut="bloque"]';
+      const blocs = await n.eval(BLOCS);
+      expect(await n.eval<number>(`document.querySelectorAll('${sel}').length`)).toBe(0);
       await pousser(v(1));
-      expect(await n.eval<number>(`document.getElementById('alertes').getBoundingClientRect().height`)).toBe(h);
+      expect(await n.eval(`[...document.querySelectorAll('${sel}')].map((e) => e.dataset.run)`)).toEqual(['tour/a']);
       await pousser(v(2));
-      expect(await n.eval<number>(`document.getElementById('alertes').getBoundingClientRect().height`)).toBe(h);
-      expect(await n.eval(`[...document.querySelectorAll('#alertes [data-run]')].map((e) => e.dataset.run)`)).toEqual(['tour/a', 'tour/b']);
-      await n.eval(`document.querySelector('#alertes .puce').click()`);
-      expect(await n.eval(`document.getElementById('bord-nom').textContent`)).toBe('atlas:b');
+      expect(await n.eval(BLOCS)).toEqual(blocs);
+      expect(await n.eval(`[...document.querySelectorAll('${sel}')].map((e) => [e.dataset.run, /bloqué depuis (< )?1 min/.test(e.textContent)])`)).toEqual([['tour/a', true], ['tour/b', true]]);
+      if (largeur >= 600) expect(await n.eval(`[...document.querySelectorAll('${sel} path')].map((p) => p.getAttribute('fill'))`)).toEqual(['#ff5a5a', '#ff5a5a']);
+      expect(await n.eval(`document.getElementById('bord-nom').textContent`)).toBe('atlas:b'); // par défaut : le plus récent
+      await n.eval(`document.querySelector('${sel}').dispatchEvent(new MouseEvent('click', { bubbles: true }))`);
+      expect(await n.eval(`document.getElementById('bord-nom').textContent`)).toBe('atlas:a');
       await fermer.splice(0).reverse().reduce((p, f) => p.then(f), Promise.resolve());
     }
   }, 120_000);
@@ -251,17 +285,17 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 mouvement dans un vrai navigateur', () =
     expect(await n.eval(`document.querySelectorAll('#trainees .trainee').length`)).toBe(2);
     await n.eval(`document.querySelector('#avions [data-run="ci/20261210100000-42"]').dispatchEvent(new MouseEvent('click', { bubbles: true }))`);
     expect(await n.eval(`document.getElementById('bord-meta').textContent.split(' · ')[0]`)).toBe('ci');
-    expect(await n.eval(`[...document.querySelectorAll('#chaine .st.actif b')].map((b) => b.textContent)`)).toEqual(['Session']);
+    expect(await n.eval(`[...document.querySelectorAll('#chaine .st.on b')].map((b) => b.textContent)`)).toEqual(['Session']);
   }, 60_000);
 
-  it('Maquette et Revue : sur la route (balises) et dans « À bord » quand le run les a ; absentes sinon', async () => {
+  it('Revue : sur la route (colonne) et dans « À bord » (case « Revue auto ») quand le run en a une ; absente de « À bord » sinon', async () => {
     const six = ['Lancé', 'Maquette', 'Session', 'Porte', 'Revue', 'Intégré'];
-    const { n } = await page(1440, vue([{ nom: 'tour', runs: [run('tour', 'a', 'Revue', { noms: six })] }, { nom: 'ci', runs: [run('ci', 'b', 'Porte')] }]));
+    const { n } = await page(1440, vue([{ nom: 'tour', runs: [run('tour', 'a', 'Revue', { noms: six, lance: 5 })] }, { nom: 'ci', runs: [run('ci', 'b', 'Porte')] }]));
     await n.eval(attendreQue(`document.querySelectorAll('#avions .appareil').length === 2`));
-    expect(await n.eval(`[...document.querySelectorAll('.lib-col')].map((t) => t.textContent)`)).toEqual(six);
-    expect(await n.eval(`[...document.querySelectorAll('#chaine .st b')].map((b) => b.textContent)`)).toEqual(six);
+    expect(await n.eval(`[...document.querySelectorAll('.lib-col')].map((t) => t.textContent)`)).toEqual(['Lecture', 'Code', 'Tests', 'Porte', 'Revue', 'Intégré']);
+    expect(await n.eval(`[...document.querySelectorAll('#chaine .st b')].map((b) => b.textContent)`)).toEqual(['Session', 'Porte', 'Revue auto', 'Lead']);
     await n.eval(`document.querySelector('#avions [data-run="ci/b"]').dispatchEvent(new MouseEvent('click', { bubbles: true }))`);
-    expect(await n.eval(`[...document.querySelectorAll('#chaine .st b')].map((b) => b.textContent)`)).toEqual(BASE);
+    expect(await n.eval(`[...document.querySelectorAll('#chaine .st b')].map((b) => b.textContent)`)).toEqual(['Session', 'Porte', 'Lead']);
   }, 60_000);
 
   it('30 runs sur trois machines : aucune étiquette n’en recouvre une autre ; une nuit de 300 vues ne fait rien croître', async () => {
@@ -295,12 +329,13 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 la page dit les pannes : source illisibl
     return { ...v, evenements: [...(avecPanne ? [panne(avant(300))] : []), ...recents] };
   }
 
-  it('une source illisible sous 200 événements plus récents : le titre la compte, le fil la montre en tête ; guérie, ni l’un ni l’autre', async () => {
+  // passe « maquette + spec » : la phrase du titre est celle de la spec (« N machines, M projets : … ») ; la panne se lit en tête du fil
+  it('une source illisible sous 200 événements plus récents : le fil la montre en tête, et n’en garde que 12 lignes ; guérie, plus rien', async () => {
     const { n, pousser } = await page(1440, chargee(true));
-    expect(await n.eval<string>(`document.getElementById('sous-titre').textContent`)).toMatch(/· 1 source illisible ·/);
+    expect(await n.eval<string>(`document.getElementById('sous-titre').textContent`)).toBe('1 machine, 0 projet : ce qui vole en ce moment, et l\'altitude atteinte aujourd\'hui.');
+    expect(await n.eval<number>(`document.querySelectorAll('#fil li').length`)).toBe(12);
     expect(await n.eval(`(() => { const li = document.querySelector('#fil li'); return [li.classList.contains('panne'), li.textContent.includes('/srv/moteur.log illisible')]; })()`)).toEqual([true, true]);
     await pousser(chargee(false));
-    expect(await n.eval<string>(`document.getElementById('sous-titre').textContent`)).not.toMatch(/illisible/);
     expect(await n.eval<number>(`document.querySelectorAll('#fil li.panne').length`)).toBe(0);
   }, 60_000);
 
@@ -310,26 +345,32 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 la page dit les pannes : source illisibl
   };
   const ERREUR = 'ssh: connect to host tour port 22: Connection refused';
 
-  it('à 1440 px : une machine injoignable le dit dans la marge de sa route (avec ses derniers runs) et dans le titre ; lue, rien de tel', async () => {
+  // passe « maquette + spec » : « injoignable depuis HH:MM » (l'heure de la dernière lecture réussie), l'erreur au survol, ses avions grisés
+  const DEPUIS = `injoignable depuis ${new Date('2026-12-10T14:27:41.000Z').toTimeString().slice(0, 5)}`;
+  const ROUTES = `[...document.querySelectorAll('.etat-route')].map((t) => [t.querySelector('title').textContent, t.lastChild.textContent])`;
+  it('à 1440 px : une machine injoignable le dit sous sa route en pointillé ambre (ses derniers avions grisés, les autres non) ; lue, rien de tel', async () => {
     const { n, pousser } = await page(1440, injoignable([run('tour', 't', 'Porte')], ERREUR));
-    expect(await n.eval(`[...document.querySelectorAll('.etat-route')].map((t) => t.textContent)`)).toEqual([`injoignable : ${ERREUR}`]);
+    expect(await n.eval(ROUTES)).toEqual([[`injoignable : ${ERREUR}`, DEPUIS]]);
     expect(await n.eval<number>(`document.querySelectorAll('#avions .appareil').length`)).toBe(2); // ses derniers runs restent
-    expect(await n.eval<string>(`document.getElementById('sous-titre').textContent`)).toMatch(/· 1 injoignable ·/);
+    expect(await n.eval(`[...document.querySelectorAll('#avions .appareil')].map((g) => [g.dataset.run, g.classList.contains('grise'), g.querySelector('path').getAttribute('fill')])`))
+      .toEqual([['portable/p', false, '#3ee07a'], ['tour/t', true, '#8a9aab']]);
+    expect(await n.eval(`[...document.querySelectorAll('line.route')].map((l) => [l.classList.contains('panne'), l.getAttribute('stroke'), l.getAttribute('stroke-dasharray')])`))
+      .toEqual([[false, '#ff5ad9', null], [true, '#ffb627', '6 6']]);
     // le texte de la marge ne recouvre aucune étiquette d'appareil
     expect(await n.eval(`(() => { const t = document.querySelector('.etat-route').getBoundingClientRect();
       return [...document.querySelectorAll('#avions [data-etiquette]')].filter((e) => { const b = e.getBoundingClientRect(); return t.left < b.right && b.left < t.right && t.top < b.bottom && b.top < t.bottom; }).length; })()`)).toBe(0);
     await pousser(injoignable([], ERREUR)); // sans aucun run lu : la route en pointillés le dit
-    expect(await n.eval(`[...document.querySelectorAll('.etat-route')].map((t) => t.textContent)`)).toEqual([`injoignable : ${ERREUR}`]);
+    expect(await n.eval(ROUTES)).toEqual([[`injoignable : ${ERREUR}`, DEPUIS]]);
     await pousser(injoignable([run('tour', 't', 'Porte')]));
     expect(await n.eval<number>(`document.querySelectorAll('.etat-route').length`)).toBe(0);
-    expect(await n.eval<string>(`document.getElementById('sous-titre').textContent`)).not.toMatch(/injoignable/);
+    expect(await n.eval<number>(`document.querySelectorAll('#avions .appareil.grise, line.route.panne').length`)).toBe(0);
   }, 60_000);
 
-  it('à 390 px : la carte de la machine en panne dit l’erreur et l’heure de sa dernière lecture ; lue, son libellé', async () => {
+  it('à 390 px : la carte de la machine en panne dit « injoignable depuis » l’heure de sa dernière lecture (l’erreur au survol) ; lue, son sous-titre', async () => {
     const { n, pousser } = await page(390, injoignable([run('tour', 't', 'Porte')], ERREUR));
-    const heure = new Date('2026-12-10T14:27:41.000Z').toTimeString().slice(0, 8);
-    expect(await n.eval(`[...document.querySelectorAll('#cartes-etroites .machine')].map((m) => [m.querySelector('.mt b').textContent, m.classList.contains('panne-m'), m.querySelector('.md').textContent])`))
-      .toEqual([['portable', false, 'local'], ['tour', true, `injoignable : ${ERREUR} · dernière lecture ${heure}`]]);
+    expect(await n.eval(`[...document.querySelectorAll('#cartes-etroites .machine')].map((m) => [m.querySelector('.mt b').textContent, m.classList.contains('panne-m'), m.querySelector('.md').textContent, m.querySelector('.md').title])`))
+      .toEqual([['portable', false, '', ''], ['tour', true, DEPUIS, `injoignable : ${ERREUR}`]]);
+    expect(await n.eval<number>(`document.querySelectorAll('#cartes-etroites .machine.panne-m .lr.grise').length`)).toBe(1); // grisés
     expect(await n.eval<number>(`document.querySelectorAll('#cartes-etroites .machine.panne-m .lr').length`)).toBe(1); // ses derniers runs restent
     await pousser(injoignable([run('tour', 't', 'Porte')]));
     expect(await n.eval<number>(`document.querySelectorAll('#cartes-etroites .panne-m').length`)).toBe(0);
@@ -337,9 +378,9 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 la page dit les pannes : source illisibl
 });
 
 describe.skipIf(!AVEC_CHROME)('L1126/t1 téléphone : les balises d’une machine dans l’ordre de la chaîne', () => {
-  it('à 390 px, un run avec Maquette après un run sans : Maquette entre Lancé et Session, pas en dernier', async () => {
+  it('à 390 px : les balises sont les colonnes de la maquette, dans son ordre (Revue avant Intégré quand un run en a une)', async () => {
     const six = ['Lancé', 'Maquette', 'Session', 'Porte', 'Revue', 'Intégré'];
     const { n } = await page(390, vue([{ nom: 'tour', runs: [run('tour', 'a', 'Porte'), run('tour', 'b', 'Maquette', { noms: six, lance: 5 })] }]));
-    expect(await n.eval(`[...document.querySelectorAll('#cartes-etroites .balise')].map((b) => b.textContent)`)).toEqual(six);
+    expect(await n.eval(`[...document.querySelectorAll('#cartes-etroites .balise')].map((b) => b.textContent)`)).toEqual(['Lecture', 'Code', 'Tests', 'Porte', 'Revue', 'Intégré']);
   }, 60_000);
 });

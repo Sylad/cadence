@@ -48,6 +48,8 @@ export interface Evenement {
   texte: string;
   /** Le run qu'il concerne, quand il en concerne un (son id ; la page le distingue d'un run d'une autre machine par `machine`). */
   run?: string;
+  /** Le nom de la source déclarée qui l'a écrit (`salle.sources[].nom` : « moteur », « pré-lecture »). */
+  source?: string;
   /** Une source illisible : un état qui dure, daté de l'apparition de son message, montré tant qu'il dure (même au-delà de 24 h). */
   panne?: boolean;
 }
@@ -88,6 +90,12 @@ export interface VueSalle {
   /** Une erreur qui empêche toute lecture (cadence.yaml mal formé) : la page entière la dit. */
   erreur?: string;
   bloqueApresMin: number;
+  /** Les compteurs du jour (maquette) : runs lancés, intégrations sans geste du lead, revues de code. */
+  compteurs?: { lances: number; integresSeuls: number; revues: number };
+  /** Les noms des sources déclarées : sans « moteur » ni « pré-lecture », leurs cases et colonnes sont absentes de la page. */
+  sources?: string[];
+  /** Une livraison est connue (ligne LIVRÉ d'une source, QA d'un run) : la colonne « En prod » existe. */
+  prod?: boolean;
 }
 
 /** Ce que `cadence salle --etat` imprime : les runs d'une machine vus par elle-même (lue par ssh, fichier ou commande ailleurs). */

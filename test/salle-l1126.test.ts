@@ -196,8 +196,12 @@ describe('L1126 « passager de l’avion » : un run bloqué se voit d’un coup
   it('rien ne bouge sans événement : pas de boucle d’animation, chaque animation CSS ne joue qu’une fois (sauf le squelette de chargement)', () => {
     const js = readFileSync(join(PAGE, 'salle.js'), 'utf8'), cssTexte = readFileSync(join(PAGE, 'salle.css'), 'utf8');
     expect(js).not.toMatch(/requestAnimationFrame|Math\.random/);
-    expect([...js.matchAll(/setInterval\(([^,]+),/g)].map((m) => m[1])).toEqual(['rendre']);
-    const animations = [...cssTexte.matchAll(/animation:([^;}]+)/g)].map((m) => m[1]!.trim()).filter((a) => a !== 'none!important');
+    expect([...js.matchAll(/setInterval\(([^,]+),/g)].map((m) => m[1])).toEqual(['relire']);
+    // passe « maquette + spec » : le style de la maquette est recopié tel quel (elle anime chaque ligne qu'elle ajoute à ses listes) ; la page
+    // réécrit ses listes à chaque vue, elle coupe donc ces deux animations et n'anime que la ligne neuve, une fois
+    const ajouts = cssTexte.slice(cssTexte.indexOf('maquette : fin'));
+    expect(ajouts).toContain('.blog li,.feed li{animation:none}');
+    const animations = [...ajouts.matchAll(/animation:([^;}]+)/g)].map((m) => m[1]!.trim()).filter((a) => a !== 'none!important' && a !== 'none');
     expect(animations.filter((a) => !/ 1$/.test(a))).toEqual(['sq 1.4s linear infinite']);
     expect(cssTexte).toContain('prefers-reduced-motion:reduce');
   });
@@ -294,7 +298,7 @@ const dom = (url: string, largeur: number): Promise<string> => new Promise((ok, 
 });
 
 describe.skipIf(!CHROME || !existsSync(CHROME))('L1126 mesure dans un vrai navigateur (getBoundingClientRect)', () => {
-  it.each([1440, 390, 320])('à %i px : aucune étiquette n’en recouvre une autre, aucun défilement horizontal, chaque bloqué a son bandeau', async (largeur) => {
+  it.each([1440, 390, 320])('à %i px : aucune étiquette n’en recouvre une autre, aucun défilement horizontal, chaque bloqué est marqué', async (largeur) => {
     const p = dossier(), { racine } = troisMachines(p, MAINTENANT), url = await salle(racine);
     for (let i = 0; i < 50 && (await vueDe(url)).machines.some((m) => m.enLecture); i++) await new Promise((ok) => setTimeout(ok, 100));
     const html = await dom(`${url}?mesure`, largeur);
@@ -311,7 +315,6 @@ describe.skipIf(!CHROME || !existsSync(CHROME))('L1126 mesure dans un vrai navig
   it('une machine sans run : le message d’état vide est affiché', async () => {
     const url = await salle(sansRun(dossier()).racine);
     const html = await dom(`${url}?mesure`, 1440);
-    expect(html).toMatch(/<div id="vide" class="vide">/);
-    expect(html).toContain('Aucun run en vol.');
+    expect(html).toMatch(/<p id="vide" class="sous-ciel">Aucun run en vol<\/p>/); // sous le ciel, montré (sans attribut hidden)
   }, 90_000);
 });

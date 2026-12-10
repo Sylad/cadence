@@ -98,15 +98,30 @@ export function heureDe(champ: string, maintenant: Date): string | null {
 
 const vide = (s: string | undefined) => (!s || s === '-' ? '' : s.trim());
 
+/**
+ * Une ligne de journal de moteur, séparée par des espaces : `AAAA-MM-JJ HH:MM MOT [machine] projet:lot texte…` (« 2026-12-10 11:16 LANCÉ portable
+ * majordome:L10 », « 2026-12-10 11:20 REVUE veille-web:L9/t1 : conforme »). Le lot est le premier des deux mots qui suivent MOT à porter « : » ;
+ * le mot d'avant, s'il y en a un, nomme la machine.
+ */
+function ligneEspaces(ligne: string): [string, string, string, string, string] | null {
+  const [jour, h, mot, ...mots] = ligne.trim().replace(/^(\d{4}-\d{2}-\d{2})T/, '$1 ').split(/\s+/);
+  if (!jour || !h || !mot || !/^\d{4}-\d{2}-\d{2}$/.test(jour) || !/^\d{1,2}:\d{2}(:\d{2})?$/.test(h)) return null;
+  const m = ['', jour, h, mot], estLot = (x: string | undefined) => !!x && /^[\w.@-]+:\S+$/.test(x);
+  const i = estLot(mots[0]) ? 0 : estLot(mots[1]) ? 1 : -1;
+  const machine = i === 1 ? mots[0]! : '', lot = i >= 0 ? mots[i]! : '', texte = mots.slice(i + 1).join(' ').replace(/^:\s*/, '');
+  return [`${m[1]}T${m[2]}`, m[3]!, machine, lot, texte || m[3]!.toLowerCase()];
+}
+
 /** Les lignes d'un journal au format documenté ; une ligne mal formée (moins de cinq champs, heure illisible) est sautée. */
-export function lireJournal(texte: string, o: { machine?: string; maintenant: Date }): Evenement[] {
+export function lireJournal(texte: string, o: { machine?: string; maintenant: Date; source?: string }): Evenement[] {
   const evs: Evenement[] = [];
   for (const ligne of texte.split('\n')) {
     if (!ligne.trim() || ligne.startsWith('#')) continue;
-    const [h, type, machine, lot, ...reste] = ligne.split('\t');
+    const [h, type, machine, lot, ...reste] = ligne.includes('\t') ? ligne.split('\t') : (ligneEspaces(ligne) ?? []);
     const heure = h ? heureDe(h.trim(), o.maintenant) : null;
     if (!heure || !vide(type) || reste.length === 0) continue;
-    evs.push({ heure, type: vide(type).toLowerCase(), machine: vide(machine) || o.machine || '', lot: vide(lot), texte: reste.join('\t').trim() });
+    const source = o.source ? { source: o.source } : {};
+    evs.push({ heure, type: vide(type).toLowerCase(), machine: vide(machine) || o.machine || '', lot: vide(lot), texte: reste.join('\t').trim(), ...source });
   }
   return evs;
 }
@@ -146,7 +161,7 @@ export function lireSources(sources: SourceConfig[], maintenant: Date, pannes: P
   sources.forEach((s, i) => {
     const cle = `source ${i} ${s.fichier}`;
     try {
-      ok.push(...lireJournal(finDe(s.fichier), { ...(s.machine ? { machine: s.machine } : {}), maintenant }));
+      ok.push(...lireJournal(finDe(s.fichier), { ...(s.machine ? { machine: s.machine } : {}), maintenant, source: s.nom ?? 'moteur' }));
       pannes.delete(cle);
     } catch (e) {
       const texte = `${s.fichier} illisible : ${(e as Error).message}`;

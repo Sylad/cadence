@@ -96,11 +96,12 @@ describe('L1126/t1 passe 4, majeur 1 : un fichier d’état figé', () => {
     expect(resume((await voir(a(19))).machines[0]!)).toEqual([undefined, 'ENOENT: no such file', 'bloque', 'sans événement depuis 20 min']);
   });
 
-  it('l’étiquette d’un run en vol d’une machine figée dit quand il a été vu, plus son temps de vol ; un bloqué garde « BLOQUÉ »', () => {
+  // passe « maquette + spec » (10-12) : l'étiquette d'un run en vol est son nom seul ; sur une machine figée l'appareil est grisé (test de page plus bas)
+  it('l’étiquette d’un run en vol ne compte aucun temps de vol, machine figée ou non ; un bloqué dit « bloqué depuis »', () => {
     const r = runDistant('r1', 'atlas', 'L1', 'Porte', 'vol', a(0)), vu = a(-6).toISOString();
-    expect(sousEtiquette(r, T0)).toBe('porte · en vol 1 h 00');
-    expect(sousEtiquette(r, T0, vu)).toBe(`porte · vu à ${hhmm(vu)}`);
-    expect(sousEtiquette({ ...r, statut: 'bloque' }, T0, vu)).toMatch(/^BLOQUÉ /);
+    expect(sousEtiquette(r, T0)).toBe('');
+    expect(sousEtiquette(r, T0, vu)).toBe('');
+    expect(sousEtiquette({ ...r, statut: 'bloque' }, T0, vu)).toMatch(/^bloqué depuis /);
   });
 });
 
@@ -164,12 +165,14 @@ function chargee(maintenant: Date, lotA = 'L1'): RunSalle[] {
   return [
     r('a', lotA, 'Session', 'vol', 50), // rangée 0 : son étiquette file vers la colonne Porte
     r('b', 'L2', 'Porte', 'vol', 40), // rangée 1, colonne suivante : sur le chemin de l'étiquette de a
-    r('c', 'L3', 'Porte', 'bloque', 30), // rangée 2, même colonne que b : son disque couvre le départ de l'étiquette de b
+    r('c', 'L3', 'Porte', 'bloque', 30, { dernier: il(0) }), // rangée 2, même colonne que b, au même point de son glissement : son disque couvre le départ de l'étiquette de b
     r('d', 'L4', 'Intégré', 'fini', 20, { integre: 'abc1234', fin: il(1) }), // rangée 3 : anneaux de 30 px, étiquette à gauche
     r('e', 'L5', 'Revue', 'vol', 10), // rangée 4 : sous elle, à sa droite, les anneaux de d
   ];
 }
-const seul = (maintenant: Date) => [chargee(maintenant)[0]!];
+const seul = (maintenant: Date, lotA = 'L1') => [chargee(maintenant, lotA)[0]!];
+/** Passe « maquette + spec » : l'étiquette d'un run en vol est son nom seul ; pour qu'elle atteigne son voisin, le lot de a est long (selon la largeur). */
+const LOT_LONG: Record<number, string> = { 1440: 'lot-au-nom-vraiment-tres-long-qui-file-jusque-sous-son-voisin-de-droite', 700: 'lot-au-nom-vraiment-long' };
 
 describe('L1126/t1 passe 4, mineur 5 : une étiquette ne passe ni sous un appareil voisin ni sous son halo (disposition)', () => {
   const mesure = (t: string, taille = 13) => t.length * taille * 0.62;
@@ -188,14 +191,14 @@ describe('L1126/t1 passe 4, mineur 5 : une étiquette ne passe ni sous un appare
 
   it.each([1440, 700])('à %i px : l’étiquette de a, arrêtée avant l’appareil b, est coupée (…) et garde son texte entier ; seul sur sa route, a l’a entière', (largeur) => {
     const de = (runs: RunSalle[]) => (carte(runs, largeur).appareils as Appareil[]).find((x) => x.id === 'tour/a')!;
-    const entier = 'atlas:L1 · session · en vol 50 min';
-    const coupee = de(chargee(maintenant)), libre = de(seul(maintenant));
+    const entier = `atlas:${LOT_LONG[largeur]!}`;
+    const coupee = de(chargee(maintenant, LOT_LONG[largeur])), libre = de(seul(maintenant, LOT_LONG[largeur]));
     expect([libre.etiquette.coupee, `${libre.etiquette.titre}${libre.etiquette.suite}`]).toEqual([false, entier]);
     expect(coupee.etiquette.coupee).toBe(true);
     expect(coupee.etiquette.complet).toBe(entier);
     const montre = `${coupee.etiquette.titre}${coupee.etiquette.suite}`;
-    // le début du texte, suivi de « … » ; ou le lot entier sans sa suite quand « … » ne tient pas après lui
-    expect(entier.startsWith(montre.replace(/…$/, '')) && montre.length < entier.length && (montre.endsWith('…') || montre === 'atlas:L1'), montre).toBe(true);
+    // le début du texte, suivi de « … »
+    expect(entier.startsWith(montre.replace(/…$/, '')) && montre.length < entier.length && montre.endsWith('…'), montre).toBe(true);
     expect(coupee.largeur).toBeLessThan(libre.largeur);
   });
 
@@ -220,16 +223,16 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 passe 4 : mesuré dans un vrai navigateu
   const ETIQUETTE = (id: string) => `(() => { const g = document.querySelector('#avions [data-run="${id}"]'); return { texte: g.querySelector('.etiquette text').textContent, survol: g.querySelector('.etiquette title')?.textContent ?? null }; })()`;
 
   it.each([1440, 700])('à %i px : aucune étiquette sous un appareil voisin ni sous son halo ; coupée, elle porte son texte entier au survol', async (largeur) => {
-    const { n, pousser } = await pageDeVues(largeur, vue(chargee(new Date())), fermer);
+    const { n, pousser } = await pageDeVues(largeur, vue(chargee(new Date(), LOT_LONG[largeur])), fermer);
     await attendre(700);
     const m = await n.eval<{ formes: number[]; sous: string[] }>(SOUS_UN_APPAREIL);
     expect(m.formes.every((f) => f >= 2) && m.formes.length === 6, JSON.stringify(m.formes)).toBe(true); // la mesure voit bien l'avion et ce qui l'entoure
     expect(m.sous).toEqual([]);
-    const entier = 'atlas:L1 · session · en vol 50 min';
+    const entier = `atlas:${LOT_LONG[largeur]!}`;
     const coupee = await n.eval<{ texte: string; survol: string | null }>(ETIQUETTE('tour/a'));
     expect(coupee.survol).toBe(entier);
-    expect(entier.startsWith(coupee.texte.replace(/…$/, '')) && coupee.texte.length < entier.length && (coupee.texte.endsWith('…') || coupee.texte === 'atlas:L1'), coupee.texte).toBe(true);
-    await pousser(vue(seul(new Date()))); // plus de voisin sur son chemin : entière, sans titre de survol
+    expect(entier.startsWith(coupee.texte.replace(/…$/, '')) && coupee.texte.length < entier.length && coupee.texte.endsWith('…'), coupee.texte).toBe(true);
+    await pousser(vue(seul(new Date(), LOT_LONG[largeur]))); // plus de voisin sur son chemin : entière, sans titre de survol
     expect(await n.eval(ETIQUETTE('tour/a'))).toEqual({ texte: entier, survol: null });
   }, 60_000);
 
@@ -244,26 +247,28 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 passe 4 : mesuré dans un vrai navigateu
         nom: { coupe: nom.scrollWidth > nom.clientWidth, texte: nom.textContent, survol: nom.getAttribute('title') }, etat: [etat.textContent, etat.getAttribute('title')] }; })()`);
     expect([m.lignes, m.sous]).toEqual([6, 0]);
     expect(m.nom).toEqual({ coupe: true, texte: 'atlas:lot-au-nom-vraiment-tres-long', survol: 'atlas:lot-au-nom-vraiment-tres-long' });
-    expect(m.etat).toEqual(['session · en vol 50 min', 'session · en vol 50 min']);
+    expect(m.etat).toEqual(['session', 'session']);
   }, 60_000);
 
   const figee = (depuis?: string) => vue([runDistant('t', 'atlas', 'L1', 'Porte', 'vol', new Date(), { machine: 'tour' })], depuis ? { figeDepuis: depuis, lu: depuis } : {});
   const DEPUIS = '2026-12-10T14:27:41.000Z';
 
-  it('à 1440 px : une machine figée le dit sous sa route et dans le titre, son run dit « vu à » ; relue, plus rien de tel et le run est « en vol »', async () => {
+  // passe « maquette + spec » : « figée depuis HH:MM » sur sa ligne (le détail au survol), ses avions grisés ; plus rien dans la phrase du titre
+  it('à 1440 px : une machine figée le dit sur sa ligne (pointillé ambre) et son run est grisé, pas celui des autres ; relue, plus rien de tel', async () => {
     const { n, pousser } = await pageDeVues(1440, figee(DEPUIS), fermer);
-    const lire = () => n.eval(`[[...document.querySelectorAll('.etat-route')].map((t) => t.textContent), document.getElementById('sous-titre').textContent.includes('· 1 figée ·'),
-      document.querySelector('#avions [data-run="tour/t"] .etiquette text').textContent, document.querySelector('#avions [data-run="portable/p"] .etiquette text').textContent]`);
-    expect(await lire()).toEqual([[`figée depuis ${hhmm(DEPUIS)} : son état n’est plus réécrit`], true, `atlas:L1 · porte · vu à ${hhmm(DEPUIS)}`, 'atlas:L9 · session · en vol 1 h 00']);
+    const lire = () => n.eval(`[[...document.querySelectorAll('.etat-route')].map((t) => [t.querySelector('title').textContent, t.lastChild.textContent]),
+      [...document.querySelectorAll('line.route')].map((l) => l.getAttribute('stroke-dasharray')),
+      ...['tour/t', 'portable/p'].map((id) => { const g = document.querySelector('#avions [data-run="' + id + '"]'); return [g.classList.contains('grise'), g.querySelector('path').getAttribute('fill'), g.querySelector('.etiquette text').textContent]; })]`);
+    expect(await lire()).toEqual([[[`figée depuis ${hhmm(DEPUIS)} : son état n’est plus réécrit`, `figée depuis ${hhmm(DEPUIS)}`]], [null, '6 6'], [true, '#8a9aab', 'atlas:L1'], [false, '#3ee07a', 'atlas:L9']]);
     await pousser(figee());
-    expect(await lire()).toEqual([[], false, 'atlas:L1 · porte · en vol 1 h 00', 'atlas:L9 · session · en vol 1 h 00']);
+    expect(await lire()).toEqual([[], [null, null], [false, '#3ee07a', 'atlas:L1'], [false, '#3ee07a', 'atlas:L9']]);
   }, 60_000);
 
-  it('à 390 px : la carte de la machine figée le dit, la ligne de son run dit « vu à » ; relue, son libellé et « en vol »', async () => {
+  it('à 390 px : la carte de la machine figée le dit, la ligne de son run est grisée et dit « vu à » ; relue, plus rien de tel', async () => {
     const { n, pousser } = await pageDeVues(390, figee(DEPUIS), fermer);
-    const lire = () => n.eval(`[...document.querySelectorAll('#cartes-etroites .machine')].map((m) => [m.classList.contains('panne-m'), m.querySelector('.md').textContent, m.querySelector('.lr .e').textContent])`);
-    expect(await lire()).toEqual([[false, 'local', 'session · en vol 1 h 00'], [true, `figée depuis ${hhmm(DEPUIS)} : son état n’est plus réécrit`, `porte · vu à ${hhmm(DEPUIS)}`]]);
+    const lire = () => n.eval(`[...document.querySelectorAll('#cartes-etroites .machine')].map((m) => [m.classList.contains('panne-m'), m.querySelector('.md').textContent, m.querySelector('.lr').classList.contains('grise'), m.querySelector('.lr .e').textContent])`);
+    expect(await lire()).toEqual([[false, '', false, 'session'], [true, `figée depuis ${hhmm(DEPUIS)}`, true, `porte · vu à ${hhmm(DEPUIS)}`]]);
     await pousser(figee());
-    expect(await lire()).toEqual([[false, 'local', 'session · en vol 1 h 00'], [false, 'fichier', 'porte · en vol 1 h 00']]);
+    expect(await lire()).toEqual([[false, '', false, 'session'], [false, '', false, 'porte']]);
   }, 60_000);
 });

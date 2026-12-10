@@ -4,15 +4,15 @@
 - the runs in flight on each machine;
 - the chain of one run, step by step;
 - the log of events (*fil de bord*);
-- the ladder of projects.
+- the commits of each project over the last 30 days (*l'océan*).
 
 The page looks like the navigation display of an airliner, but nothing on it is decoration. Every movement is an event:
 - A plane moves to the next beacon when its run enters a new step.
 - A flash marks an integration.
 - A new line enters the log.
 
-With no event, nothing moves, and nothing jumps (below, « Movement »). A blocked run shows in three places at once: the alert
-line under the title turns red, the « bloqué » figure turns red, and its plane turns red with its blocked time on the map.
+With no event, nothing moves, and nothing jumps (below, « Movement »). The page follows the validated mock-up
+(`docs/maquettes/salle/demo-v2.html`): same zones, same style, real data (below, « The page, zone by zone »).
 
 ```sh
 cadence salle               # http://127.0.0.1:4317/ ; Ctrl-C to stop
@@ -38,15 +38,18 @@ labels and the way to read each one come from here.
 ```yaml
 salle:
   machines:
-    - { nom: portable, libelle: my laptop, lire: local, creneaux: 3 }
-    - { nom: tour, libelle: office machine, lire: ssh, hote: tour, dossier: ~/projects }
-    - { nom: ci, libelle: shared runner, lire: fichier, fichier: /mnt/share/ci-salle.json }
+    - { nom: portable, description: my laptop, lire: local, creneaux: 3 }
+    - { nom: tour, description: office machine, lire: ssh, hote: tour, dossier: ~/projects }
+    - { nom: ci, description: shared runner, lire: fichier, fichier: /mnt/share/ci-salle.json }
     - { nom: runner, lire: commande, commande: "docker exec runner cadence salle --etat" }
   sources:
-    - { fichier: ~/.cadence/moteur/journal.tsv, machine: tour }
+    - { nom: moteur, fichier: ~/.cadence/moteur/journal.log, machine: tour }
   bloqueApres: 20          # minutes without any sign of life before a running run is « bloqué » (20)
   port: 4317
 ```
+
+`description` is the line under the machine's name on the map (`libelle` is still read). `sources[].nom` names the tool that
+writes the log (default `moteur`): « lancé par le moteur » in « À bord » comes from it.
 
 | `lire` | How the machine is read |
 |---|---|
@@ -72,11 +75,21 @@ N min »), since its machine is no longer there to say so.
 
 ## Steps: what the route shows
 
-The beacons of a route are the steps of the runs, never a fixed list:
-- `Lancé`, `Session` and `Porte` belong to every `cadence run`; `Intégré` too, except for a run launched with `--sans-integration`.
-  `Intégré` is ticked only once the run is integrated: a gate replayed after a refused integration puts it back to come.
-- `Maquette` appears for a run that asked for a mockup.
-- `Revue` appears for a run with a review loop (`run.loop`).
+The columns are those of the mock-up, and a run's step says which one its plane is in:
+
+| Column | Step of the run |
+|---|---|
+| `Lecture` | `Lancé`, `Maquette` |
+| `Code` | `Session` |
+| `Tests` | a `Tests` step, when a run or a source notes one |
+| `Porte` | `Porte` |
+| `Revue` | `Revue`: shown only when a source is declared or a run has a review step |
+| `Intégré` | `Intégré`, ticked only once the run is integrated |
+| `En prod` | `QA`, `En prod`: shown only when a delivery is known (a `LIVRÉ` line of a source, a run at that step) |
+
+A column without a source is absent, not empty; once shown, it stays while the page is open. Inside its column, a plane in
+flight glides slowly towards the next beacon with the time spent in the step (it never reaches it); a run that is not in
+flight, or whose machine is not read, does not glide.
 
 `cadence run` writes each step it enters, with its time, in the `etapes` field of its state (session, porte, revue, integration, fin).
 A session that resolves a conflict at the rebase stays in the run's current step: at the integration, the plane stays on `Intégré`.
@@ -97,7 +110,9 @@ of life; a closed one (`cadence run --clore`) leaves it.
 
 ## More sources: `salle.sources`
 
-A source is a log file, of which the room reads the last megabyte. **One line = time, type, machine, lot, text**, separated by tabs;
+A source is a log file, of which the room reads the last megabyte. **One line = time, type, machine, lot, text**, separated by tabs,
+or an engine's line with spaces, `2026-12-10 11:16 LANCÉ [machine] project:lot text` (the word in capitals is the type; `REVUE` and
+`LIVRÉ` lines feed the `Revue` and `En prod` columns and the counters of the day);
 `#` starts a comment, and a malformed line is skipped:
 
 ```
@@ -122,34 +137,47 @@ midnight, not this morning. A step declared by a source goes to one run only: th
 after it (the engine picks the lot, then launches), on its machine when the line names one, on any machine otherwise; two runs of a
 lot never share it, on one machine or on two.
 
-## The ladder of projects
+## The page, zone by zone
 
-The ladder lists the projects of the folder in `priority:` order, then by name. Each one gets a bar of its commits over the last 30
-days, a plane mark when a run is in flight (in the colour of its status), and the count of runs integrated today.
+- **Title and counters**: « N machines, M projets… » from the config and the folder; four counters: runs in flight, launched
+  today, integrated today, reviews today (the last one only when a source gives review lines).
+- **The sky**: one route per machine, its name and `description`, the columns above. Green in flight, amber for a question,
+  red for a blocked run (« bloqué depuis N min »), magenta once integrated.
+- **« À bord »**: the run launched last, or the one clicked. Six boxes (Moteur, Session, Porte, Revue auto, Pré-lecture
+  locale, Lead), each done, running, red or waiting; a box without a source is absent. Under them, the last 4 lines of this run.
+- **Fil de bord**: the last 12 events. **L'océan**: the commits of each project over the last 30 days.
+
+| State | What the page shows |
+|---|---|
+| no run | the routes, and « Aucun run en vol » under the sky |
+| machine out of reach or frozen | dashed amber route, « injoignable depuis HH:MM » / « figée depuis HH:MM », its planes greyed |
+| question | amber plane, a light banner under the title with the command to answer |
+| blocked, less than 24 h | red plane in the sky, « bloqué depuis N min » |
+| no sign of life for more than 24 h | out of the sky, in a folded line under it with `cadence run --clore <id>` |
+| no source for a box or a column | the box or the column is absent |
+| loading | grey shapes for 1 s at most, then « connexion… » |
+| wrong `salle:` key | the error and the path of the key, instead of the page |
 
 ## Movement
 
 - **One row per plane.** Each run in flight on a machine has its own row above the route, the oldest launched right above it. It keeps
   that row as long as it is on the map; a new run takes the first free row. Planes never swap rows.
 - **A trip, not a jump.** When a run enters a step, its plane slides along its row to the new beacon in 0.6 s, and its trail,
-  which always starts at the `Lancé` beacon, grows with it.
+  which always starts at the first beacon, grows with it.
 - **The flash comes on arrival.** A run integrated while the page is open slides to `Intégré`, then flashes. Choosing another
   run meanwhile does not cut the flash. Two runs integrated at once each make their trip.
 - **Nothing jumps.** A route reserves its rows (`creneaux`, else 5, 26 px apart) and never shrinks while the page is open; it grows only when
-  a run arrives beyond them. The alert line is always there, calm (« Aucun run bloqué ») or red, at the same height, whether one
-  run or five are blocked: the oldest is shown whole, the others named after it, each one clickable. « À bord » keeps its height
+  a run arrives beyond them. « À bord » keeps its height
   whatever run it follows: its chain is one row that scrolls sideways when it is too long. On a phone, each machine card
   reserves its lines the same way.
-- **Columns from the start.** The map shows the whole chain of `cadence run` from the first view (`Lancé`, `Maquette`,
-  `Session`, `Porte`, `Revue`, `Intégré`): a run entering `Revue` moves no other plane. A step outside it (`QA`, a step declared
-  by a source) gets its column when a run has it, and keeps it.
-- **One line per label**, above its plane as in the v2 mock-up: the lot, then the step and the time (or `BLOQUÉ`). It never
+- **Columns from the start.** The map shows the columns of `cadence run` from the first view (`Lecture`, `Code`, `Tests`,
+  `Porte`, `Intégré`): `Revue` and `En prod` enter when their source exists, and stay.
+- **One line per label**, above its plane as in the v2 mock-up: the lot alone in flight (the column says the step), then « bloqué depuis N min » or the reason it waits. It never
   crosses the route or a trail; a remote machine that cannot be read, or whose state is frozen, says so under its route.
 - **Never under a neighbour.** A label passes neither under another plane nor under what surrounds it (its halo, the disc of a
   blocked run, the rings of an integrated one): it starts after the one that covers its start and stops before the next, cut
   with « … »; hovering a cut label shows its whole text. It never leaves the map either.
-- **The time on a plane** is the time in flight since launch (« porte · en vol 12 min », « < 1 min » at first); the time in the
-  current step is in « À bord ».
+- **The time in the current step** is in « À bord ».
 
 ## Reliability and cost
 

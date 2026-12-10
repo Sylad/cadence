@@ -13,7 +13,37 @@
  * Les colonnes de la carte dès la première vue : la chaîne que note cadence run (salle-etapes.ts), dans son ordre. Une étape qu'aucune ne porte
  * (QA, une étape déclarée par une source) s'y insère quand un run l'a, puis reste.
  */
-export const COLONNES_CADENCE = ['Lancé', 'Maquette', 'Session', 'Porte', 'Revue', 'Intégré'];
+export const COLONNES_CADENCE = ['Lecture', 'Code', 'Tests', 'Porte', 'Intégré'];
+/**
+ * Passe « maquette + spec » (10-12) : les colonnes sont celles de la maquette, dans son ordre. « Revue » n'est là que si une source de moteur est
+ * déclarée ou qu'un run a une revue ; « En prod » que si une livraison est connue (spec, tableau des états) : absentes, pas vides.
+ */
+export const COLONNES = ['Lecture', 'Code', 'Tests', 'Porte', 'Revue', 'Intégré', 'En prod'];
+/** La colonne d'une étape de run : le lancement et la maquette à valider précèdent le code ; la session code ; une QA ou une livraison est en prod. */
+const COLONNE_DE = { Lancé: 'Lecture', Maquette: 'Lecture', Lecture: 'Lecture', Session: 'Code', Code: 'Code', Tests: 'Tests', Porte: 'Porte', Revue: 'Revue',
+  Intégré: 'Intégré', QA: 'En prod', 'En prod': 'En prod' };
+/** La colonne d'une étape, ou rien pour une étape qui n'en a pas (déclarée par une source : elle se lit dans « À bord »). */
+export const colonneDe = (nom) => COLONNE_DE[nom];
+/** Les colonnes à montrer : la base, plus « Revue » et « En prod » quand la vue les prouve (`o.revue`, `o.prod`) ou qu'un run y est passé ; une colonne vue reste. */
+export function colonnesDe(machines, o = {}, vues = []) {
+  const passees = new Set(machines.flatMap((m) => m.runs.flatMap((r) => r.etapes.map((e) => colonneDe(e.nom)))));
+  const facultatives = { Revue: o.revue, 'En prod': o.prod };
+  return COLONNES.filter((n) => !(n in facultatives) || facultatives[n] || passees.has(n) || vues.includes(n));
+}
+/** Un run qui ne bouge plus depuis plus de 24 h n'est plus dans le ciel : il est compté sous le ciel (« N runs abandonnés »). */
+const ABANDON_MS = 24 * 3600_000;
+export const abandonne = (r, maintenant = Date.now()) => r.statut !== 'fini' && r.statut !== 'vol' && maintenant - Date.parse(r.fin ?? r.dernier) > ABANDON_MS;
+export const abandonnes = (machines, maintenant = Date.now()) => machines.flatMap((m) => m.runs.filter((r) => abandonne(r, maintenant)));
+/**
+ * Le glissement d'un appareil dans sa colonne, de 0 (sur sa balise) à 0,8 au plus (jamais sur la suivante : il n'y saute que quand l'étape
+ * change) : il suit le temps passé dans l'étape (la moitié du chemin en 14 min). Un run qui ne vole plus, ou qu'on ne voit plus (`fige`), reste
+ * où son dernier signe de vie l'a laissé.
+ */
+export function glisse(r, maintenant = Date.now(), fige = false) {
+  const debut = Date.parse(r.etapes.find((e) => e.nom === r.etape)?.debut ?? r.debut);
+  const fin = r.statut === 'vol' && !fige ? maintenant : Math.min(maintenant, Date.parse(r.dernier));
+  return 0.8 * (1 - Math.exp(-Math.max(0, fin - debut) / 60_000 / 20));
+}
 /** Les rangées qu'une route réserve quand la config ne dit pas ses créneaux. */
 export const RANGEES_DEFAUT = 5;
 /** L'écart entre deux rangées : celui de la maquette v2 ; une étiquette d'une ligne et le halo d'un bloqué y tiennent. */
@@ -52,7 +82,7 @@ export const cleRun = (r) => `${encodeURIComponent(r.machine)}/${encodeURICompon
 export const eclairRecent = (r, maintenant = Date.now()) => r.statut === 'fini' && !!r.integre && !!r.fin && maintenant - Date.parse(r.fin) < ECLAIR_MS;
 
 /** Les runs d'une machine posés sur la carte : ceux qui volent, attendent ou sont bloqués, et chaque intégré récent ; dans l'ordre de lancement. */
-export const surLaCarte = (m, maintenant = Date.now()) => m.runs.filter((r) => r.statut !== 'fini' || eclairRecent(r, maintenant))
+export const surLaCarte = (m, maintenant = Date.now()) => m.runs.filter((r) => (r.statut !== 'fini' || eclairRecent(r, maintenant)) && !abandonne(r, maintenant))
   .sort((a, b) => a.debut.localeCompare(b.debut) || a.id.localeCompare(b.id));
 
 /**
@@ -98,11 +128,11 @@ export const memoireCarte = () => ({ rangs: new Map(), reserve: new Map(), colon
  * rend la largeur en px d'un texte dans la police de la page. `memoire` (memoireCarte()) est mise à jour : la page la garde d'une vue à l'autre ;
  * sans elle, chaque vue est disposée seule.
  */
-export function disposerCarte(machines, largeur, mesurer, maintenant = Date.now(), memoire = memoireCarte()) {
+export function disposerCarte(machines, largeur, mesurer, maintenant = Date.now(), memoire = memoireCarte(), o = {}) {
   const etroit = largeur < 760;
   const gauche = Math.min(200, Math.max(120, ...machines.map((m) => mesurer(m.nom, 16) + 28))), droite = 40;
   // les colonnes de cadence run d'emblée ; une colonne vue reste (un run qui part ne fait pas glisser les autres) ; une étape neuve s'insère à sa place
-  const noms = ordreColonnes([COLONNES_CADENCE, memoire.colonnes, ...machines.flatMap((m) => m.runs.map((r) => r.etapes.map((e) => e.nom)))]);
+  const noms = colonnesDe(machines, o, memoire.colonnes);
   memoire.colonnes = noms;
   const pas = noms.length > 1 ? (largeur - gauche - droite) / (noms.length - 1) : 0;
   const colonnes = noms.map((nom, i) => ({ nom, x: noms.length > 1 ? gauche + pas * i : (gauche + largeur - droite) / 2 }));
@@ -121,13 +151,16 @@ export function disposerCarte(machines, largeur, mesurer, maintenant = Date.now(
     const hauteur = n * HAUTEUR_RANGEE + MARGE_ROUTE, yLigne = y + hauteur - MARGE_BAS;
     // chaque route porte toutes les colonnes : une balise ne naît pas sous un appareil d'une autre route
     routes.push({ nom: m.nom, y: yLigne, haut: y, hauteur, rangees: n, balises: colonnes.map((c) => ({ nom: c.nom, x: c.x })) });
-    const xLance = xDe.get('Lancé') ?? colonnes[0].x;
+    const xLance = colonnes[0].x;
     for (const r of runs) {
       const id = cleRun(r), rang = aRangs.get(id), eclair = r.statut === 'fini';
-      const x = xDe.get(eclair ? 'Intégré' : r.etape) ?? colonnes[0].x;
+      // intégré : sur sa balise (« En prod » une fois livré) ; sinon dans la colonne de son étape, glissé du temps qu'il y a passé
+      const nom = eclair ? (r.etapes.some((e) => colonneDe(e.nom) === 'En prod' && e.etat === 'fait') && xDe.has('En prod') ? 'En prod' : 'Intégré') : (colonneDe(r.etape) ?? 'Code');
+      const i = Math.max(0, noms.indexOf(nom)), x0 = colonnes[i].x, x1 = colonnes[i + 1]?.x ?? x0;
+      const x = eclair ? x0 : x0 + (x1 - x0) * glisse(r, maintenant, !!perimeDepuis(m));
       rangs.set(id, rang);
       appareils.push({ id, run: r, machine: m.nom, rang, x, y: yLigne - HAUTEUR_RANGEE / 2 - rang * HAUTEUR_RANGEE, eclair, depart: Math.min(xLance, x),
-        vuA: perimeDepuis(m) });
+        vuA: perimeDepuis(m), colonne: nom, balise: x0 });
     }
     y += hauteur;
   }
@@ -159,11 +192,10 @@ export const etiquetteRun = (r, eclair = false) => `${eclair ? '⚡ ' : ''}${r.l
  * de vol, il dit quand il a été vu pour la dernière fois.
  */
 export function sousEtiquette(r, maintenant = Date.now(), vuA = undefined) {
-  if (r.statut === 'bloque') return `BLOQUÉ ${duree(minutesDepuis(depuisBloque(r), maintenant))}`;
+  if (r.statut === 'bloque') return `bloqué depuis ${duree(minutesDepuis(depuisBloque(r), maintenant))}`;
   if (r.statut === 'attend') return r.raison;
   if (r.statut === 'fini') return r.integre && r.fin ? `intégré à ${hhmm(r.fin)}` : r.raison;
-  if (vuA) return `${r.etape.toLowerCase()} · vu à ${hhmm(vuA)}`;
-  return `${r.etape.toLowerCase()} · en vol ${duree(minutesDepuis(r.debut, maintenant))}`;
+  return ''; // en vol : son nom seul, comme la maquette (machine figée ou injoignable : l'appareil est grisé, `vuA` reste dit au survol)
 }
 
 /** Ce qui entoure un appareil sur la carte (salle.js le dessine) : son halo, le disque d'un bloqué, les anneaux d'un intégré. */
@@ -209,7 +241,7 @@ function placeLibre(u0, u1, obstacles) {
  * autre appareil ni sous son halo (revue L1126/t1, mineur 5) : coupée (…) si la place manque, le texte entier restant dit au survol (`complet`).
  */
 function poserEtiquette(a, appareils, largeur, mesurer, maintenant) {
-  const r = a.run, titre = etiquetteRun(r, a.eclair), suite = ` · ${sousEtiquette(r, maintenant, a.vuA)}`;
+  const r = a.run, titre = etiquetteRun(r, a.eclair), sous = sousEtiquette(r, maintenant, a.vuA), suite = sous ? ` · ${sous}` : '';
   const entiere = mesurer(titre, 13) + mesurer(suite, 12, true), ecart = ecartEtiquette(r);
   // à droite si elle y tient entière ; sinon à gauche si elle y tient, ou s'il y a là plus de place (elle sera coupée)
   const aDroite = largeur - 8 - a.x - ecart, aGauche = a.x - ecart - 8;

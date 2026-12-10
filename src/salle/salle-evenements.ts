@@ -36,6 +36,9 @@ function placer(etapes: EtapeRun[], e: EtapeRun): EtapeRun[] {
   return [...etapes.slice(0, i), e, ...etapes.slice(i)];
 }
 
+/** Les mots d'une source qui valent une étape de la chaîne. */
+const ETAPE_DE_TYPE: Record<string, string> = { revue: 'Revue', 'livré': 'En prod', livre: 'En prod' };
+
 /** Une étape de source peut précéder le lancement de son run (le moteur choisit le lot, puis lance) : de 10 min au plus. */
 const AVANCE_ETAPE_MS = 10 * 60_000;
 
@@ -58,7 +61,8 @@ function runDeLEtape(runs: RunSalle[], e: Evenement): RunSalle | undefined {
  * une source la déclare.
  */
 export function etapesDesSources(runs: RunSalle[], evs: Evenement[]): RunSalle[] {
-  const decl = evs.filter((e) => e.type === 'etape' && e.texte);
+  // une ligne REVUE d'une source est l'étape « Revue » de son run, une ligne LIVRÉ son étape « En prod » (passe « maquette + spec »)
+  const decl = evs.flatMap((e) => (e.type === 'etape' && e.texte ? [e] : ETAPE_DE_TYPE[e.type] ? [{ ...e, texte: ETAPE_DE_TYPE[e.type]! }] : []));
   if (!decl.length) return runs;
   const proprietaire = new Map(decl.map((e) => [e, runDeLEtape(runs, e)]));
   return runs.map((r) => {
@@ -84,3 +88,26 @@ export function filDeBord(runs: RunSalle[], sources: Evenement[], bloqueApresMin
     .sort((a, b) => b.heure.localeCompare(a.heure));
   return [...tries.filter((e) => e.panne), ...tries.filter((e) => !e.panne).slice(0, FIL_MAX)];
 }
+
+const memeJour = (iso: string, maintenant: Date) => new Date(iso).toDateString() === maintenant.toDateString();
+
+/**
+ * Les compteurs du jour : les runs lancés (un run et la ligne LANCÉ de son lot comptent une fois), les intégrations faites sans geste du lead
+ * (run intégré par cadence run, ou ligne INTÉGRÉ… d'une source pour un lot sans run intégré), les revues (lignes REVUE, et revue notée par un run).
+ */
+export function compteursDuJour(runs: RunSalle[], sources: Evenement[], maintenant: Date): { lances: number; integresSeuls: number; revues: number } {
+  const lignes = sources.filter((e) => !e.panne && memeJour(e.heure, maintenant));
+  const lances = runs.filter((r) => memeJour(r.debut, maintenant));
+  const integres = runs.filter((r) => r.statut === 'fini' && !!r.integre && !!r.fin && memeJour(r.fin, maintenant));
+  const sans = (liste: RunSalle[]) => (e: Evenement) => !liste.some((r) => duLot(e, r));
+  return {
+    lances: lances.length + lignes.filter((e) => /^lanc[ée]$/.test(e.type)).filter(sans(lances)).length,
+    integresSeuls: integres.length + lignes.filter((e) => /^int[ée]gr[ée]/.test(e.type)).filter(sans(integres)).length,
+    revues: lignes.filter((e) => e.type === 'revue').length
+      + runs.filter((r) => r.etapes.some((x) => x.nom === 'Revue' && !x.source && !!x.debut && memeJour(x.debut, maintenant))).length,
+  };
+}
+
+/** Une livraison est-elle connue : une ligne LIVRÉ d'une source, ou une étape de run rangée « En prod » (QA après livraison). */
+export const livraisonConnue = (runs: RunSalle[], sources: Evenement[]): boolean =>
+  sources.some((e) => ETAPE_DE_TYPE[e.type] === 'En prod') || runs.some((r) => r.etapes.some((x) => x.nom === 'QA' || x.nom === 'En prod'));

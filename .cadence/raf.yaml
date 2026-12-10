@@ -6068,6 +6068,10 @@ lots:
     estimate: 0.5
     uses: [ banc ]
     created: 2026-12-02
+    tasks:
+      - { id: t1, title: "Jouer bench court et sequence aether-b68-court, A-petit contre A, 2 répétitions, puis adopter ou retirer selon docs/v2/banc.md", status: todo }
+    notes:
+      - { date: 2026-12-10, text: "Revue détaillée 10-12 : dispositif conforme (74/74 tests ciblés), intégré ; mesure A/B pas jouée → t1" }
   - id: L1012
     title: "Migrer le cadence.yaml de cadence lui-même (3.0.0) : orchestrate: devient porte:, v2 sous migrate.keep ; le test L855 lit une copie figée du cadence.yaml d'avant migration"
     status: done
@@ -6912,6 +6916,10 @@ lots:
     started: 2026-12-10
     review: { date: 2026-12-10, verdict: "conforme : revue auto d02881b5 (.cadence/revues/cadence-L1123.md), reporté sur main d02881b5", commit: d02881b50ad58df3c21a0e49a4dc6f1b4c8b9e75 }
     finished: 2026-12-10
+    tasks:
+      - { id: t1, title: "fini-sans-integration compté comme fin réussie (ready) dans src/perf/perf-runs.ts:58 STATUS, src/inspect/inspect.ts:136 et scripts/passes-sans-commit.mjs:26 FINIS ; tests du chemin conflit et de la reprise d'une question en attente avec l'option (revue du 10-12)", status: todo }
+    notes:
+      - { date: 2026-12-10, text: "Revue détaillée 10-12 : non conforme, 1 majeur (état absent de perf/inspect/passes-sans-commit, fausse la mesure) → sous-tâche ; main inchangé vérifié sur porte verte et rouge" }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

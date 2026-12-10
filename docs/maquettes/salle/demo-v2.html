@@ -1,0 +1,180 @@
+<title>Salle des machines</title>
+<meta name="claude:search" content="Maquette d'un écran de pilotage animé, façon écran de cockpit d'avion de ligne : trois machines et leurs runs d'IA qui avancent d'étape en étape (lecture, code, tests, porte, revue, intégration, prod), un fil d'événements qui défile et l'échelle des projets. Fond nuit, couleurs d'avionique. Aussi appelé tableau de bord des agents, vue de vol, salle de contrôle.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=B612+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work, mais fait pour impressionner : l'écran d'un poste de pilotage
+   IDEA l'écran de navigation d'un avion de ligne : trois routes (les machines), des balises (les étapes), des appareils qui avancent (les runs)
+   PICTURE la carte des trois routes, pleine largeur, runs en mouvement, éclair à chaque intégration
+   COLOUR nuit #05080d, vert avionique, cyan, magenta (route active), ambre (attention)
+   TYPE B612 (police dessinée pour les cockpits Airbus) + B612 Mono pour les chiffres
+   LAYOUT titre et chiffres de vol en haut ; carte des routes pleine largeur ; dessous fil d'événements et échelle des projets côte à côte ; téléphone : tout empilé, la carte d'abord */
+:root{color-scheme:dark;--bg:#05080d;--panel:#0a1018;--edge:#1b2633;--ink:#e8eef5;--dim:#8a9aab;--green:#3ee07a;--cyan:#3cd3f0;--mag:#ff5ad9;--amber:#ffb627;--red:#ff5a5a}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font:16px/1.5 "B612",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700}
+.demo{font-size:15px;vertical-align:middle;letter-spacing:0;color:#05080d;background:var(--amber);border-radius:4px;padding:3px 8px;font-weight:700}
+.sub{color:var(--dim);margin:6px 0 0;font-size:15px}
+.ro{display:grid;grid-template-columns:repeat(4,max-content);gap:10px}
+.r{border:1px solid var(--edge);background:var(--panel);border-radius:6px;padding:8px 14px;text-align:right}
+.r b{display:block;font:700 clamp(22px,3vw,30px)/1.1 "B612 Mono",monospace;color:var(--green);font-variant-numeric:tabular-nums}
+.r span{font-size:13px;color:var(--dim)}
+.r.c b{color:var(--cyan)}.r.m b{color:var(--mag)}.r.a b{color:var(--amber)}
+.nd{margin-top:22px;border:1px solid var(--edge);border-radius:10px;background:radial-gradient(120% 140% at 50% 0%,#0c1622 0%,#05080d 70%);overflow:hidden}
+.fig{position:relative;height:clamp(360px,42vw,470px)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font-family:"B612",sans-serif;paint-order:stroke;stroke:#05080d;stroke-width:4px}
+.low{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;margin-top:22px}
+.box{border:1px solid var(--edge);background:var(--panel);border-radius:10px;padding:16px 18px}
+.box h2{font-size:18px;margin:0 0 10px;font-weight:700}
+.feed{list-style:none;margin:0;padding:0;font:14px/1.45 "B612",sans-serif;font-variant-numeric:tabular-nums;height:330px;overflow:hidden}
+.feed li{display:grid;grid-template-columns:3em 8.6em minmax(0,1fr);gap:8px;padding:5px 0;border-bottom:1px solid #111a24;animation:in .5s ease-out}
+.feed .t{color:var(--dim)}.feed .k{font-weight:700}
+.feed .x{overflow-wrap:anywhere}
+.k.LANCÉ{color:var(--cyan)}.k.FINI{color:var(--green)}.k.REVUE{color:var(--ink)}.k.INTÉGRÉ-AUTO{color:var(--mag)}.k.CORRECTION-AUTO{color:var(--amber)}
+@keyframes in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+.bars{display:grid;gap:5px}
+.bar{display:grid;grid-template-columns:9.5em minmax(0,1fr) 3.6em;gap:10px;align-items:center;font-size:14px}
+.bar .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .v{font:700 14px "B612 Mono",monospace;text-align:right;color:var(--dim);font-variant-numeric:tabular-nums}
+.track{height:12px;background:#0f1822;border-radius:2px;overflow:hidden}
+.fill{height:100%;background:linear-gradient(90deg,#1c7a45,var(--green));border-radius:2px}
+.note{color:var(--dim);font-size:13px;margin:14px 0 0}
+.bord{margin-top:22px;border:1px solid var(--edge);background:var(--panel);border-radius:10px;padding:16px 18px}
+.bh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 16px}
+.bh h2{font-size:18px;margin:0}.bh h2 span{color:var(--cyan)}.bm{color:var(--dim);font-size:14px}
+.chain{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:14px;position:relative}
+.st{border:1.5px solid var(--edge);border-radius:6px;padding:10px 12px;background:#070c13;transition:border-color .4s}
+.st.on{border-color:var(--c)}.st.ok{border-color:#1d3a2a}
+.st b{display:block;font-size:14px;color:var(--c)}.st i{display:block;font-style:normal;font-size:12px;color:var(--dim);min-height:2.6em}
+.st .pb{height:8px;background:#0f1822;border-radius:2px;margin:8px 0 6px;overflow:hidden}.st .pb>span{display:block;height:100%;background:var(--c);transition:width .3s}
+.st .ss{font-size:12px;color:var(--dim)}.st.on .ss{color:var(--c)}.st.ok .ss{color:var(--green)}
+.blog{list-style:none;margin:14px 0 0;padding:10px 0 0;border-top:1px solid var(--edge);font-size:13px;font-variant-numeric:tabular-nums;height:7.6em;overflow:hidden}
+.blog li{display:grid;grid-template-columns:5.2em 9em minmax(0,1fr);gap:8px;padding:2px 0;animation:in .4s ease-out}
+.blog .t{color:var(--dim)}
+@media(max-width:820px){.chain{grid-template-columns:repeat(2,minmax(0,1fr))}.blog li{grid-template-columns:5.2em minmax(0,1fr)}.blog li span:last-child{grid-column:2}}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}.ro{grid-template-columns:repeat(2,minmax(0,1fr))}.low{grid-template-columns:minmax(0,1fr)}.fig{height:430px}.feed li{grid-template-columns:3em minmax(0,1fr)}.feed .x{grid-column:2}}
+@media(prefers-reduced-motion:reduce){.feed li{animation:none}}
+</style>
+
+<div class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Salle des machines <span class="demo">démo</span></h1>
+      <p class="sub">Trois machines, seize projets : ce qui vole en ce moment, et l'altitude atteinte aujourd'hui.</p>
+    </div>
+    <div class="ro">
+      <div class="r"><b id="enVol">5</b><span>runs en vol</span></div>
+      <div class="r c"><b id="lances">21</b><span>lancés aujourd'hui</span></div>
+      <div class="r m"><b id="integres">11</b><span>intégrés seuls</span></div>
+      <div class="r a"><b id="revues">30</b><span>revues de code</span></div>
+    </div>
+  </div>
+
+  <div class="nd"><div class="fig" id="fig"><svg id="nav" aria-label="Carte des trois machines : chaque run avance d'étape en étape"></svg></div></div>
+
+  <div class="bord">
+    <div class="bh"><h2>À bord de <span id="bnom">majordome:L10</span></h2><span class="bm" id="bmach">portable · lancé par le moteur à 11 h 16</span></div>
+    <div class="chain" id="chain"></div>
+    <ul class="blog" id="blog"></ul>
+  </div>
+
+  <div class="low">
+    <div class="box">
+      <h2>Fil de bord</h2>
+      <ul class="feed" id="feed"></ul>
+    </div>
+    <div class="box">
+      <h2>L'océan : commits des 30 derniers jours</h2>
+      <div class="bars" id="bars"></div>
+    </div>
+  </div>
+  <p class="note">Démo : rien ici n'est en direct. Les chiffres et le fil sont un instantané du 10-12 à 11 h 50 ; les runs qui avancent et la vue « À bord » sont rejoués en boucle. La vraie salle (cadence, lot L1126) ne bougera que sur de vrais événements.</p>
+</div></div>
+
+<script>
+{
+const EV=[["10:08", "LANCÉ", "ci-runner cadence:L1017"], ["10:08", "REVUE", "cadence:L1010 : conforme"], ["10:08", "INTÉGRÉ-AUTO", "cadence:L1010 : plan commité"], ["10:22", "LANCÉ", "tour cadence:L1020"], ["10:24", "REVUE", "cadence:L922 : conforme"], ["10:25", "INTÉGRÉ-AUTO", "cadence:L922 : plan commité"], ["10:36", "FINI", "portable majordome:L7 fini rc=integre"], ["10:37", "REVUE", "majordome:L7 (main 02515ca) : non conforme"], ["10:48", "LANCÉ", "portable veille-web:L9"], ["10:50", "LANCÉ", "ci-runner cadence:L1023"], ["10:53", "REVUE", "cadence:L1017 : conforme"], ["10:56", "LANCÉ", "tour cadence:L1024"], ["10:57", "REVUE", "cadence:L1020 : conforme"], ["10:58", "INTÉGRÉ-AUTO", "cadence:L1020 : plan commité"], ["11:03", "FINI", "portable veille-web:L9 fini rc=integre"], ["11:05", "REVUE", "veille-web:L9 (main 820e02e) : conforme"], ["11:16", "LANCÉ", "portable majordome:L10"], ["11:19", "FINI", "portable majordome:L8 fini rc=integre"], ["11:20", "REVUE", "veille-web:L9/t1 : conforme"], ["11:20", "REVUE", "majordome:L8 (main 7fe6d1e) : non conforme"], ["11:22", "FINI", "portable cadence:L922 fini rc=integre"], ["11:25", "REVUE", "cadence:L922 (main 939d07b2) : conforme"], ["11:27", "LANCÉ", "ci-runner atlas-web:N0/colour-state-black"], ["11:28", "REVUE", "cadence:L1023 : conforme"], ["11:29", "INTÉGRÉ-AUTO", "cadence:L1023"], ["11:43", "REVUE", "cadence:L924 : non conforme"], ["11:43", "CORRECTION-AUTO", "cadence:L924 : en tête du moteur (non conforme n° 2)"], ["11:43", "LANCÉ", "tour cadence:L1026"], ["11:49", "FINI", "portable majordome:L8/t2 fini rc=integre"], ["11:50", "REVUE", "majordome:L8/t2 (main cac3318) : non conforme"]];
+const PROJ=[["cadence",1687],["atlas-web",1575],["claude-code-codex",618],["warhammer40k",556],["avatar-pandora",306],["ol-companion",255],["finance-tracker",237],["developpeur-gitops",163],["blue-fleet",153],["fonds-ecran",120],["aetherwx-gitops",119],["cluster-sante",113],["evatosorus",111],["jobmail-assistant",110],["majordome",97],["expertise-gis",75]];
+const STAGES=["Lecture","Code","Tests","Porte","Revue","Intégré","En prod"];
+const LANES=[["portable","poste principal"],["tour","serveur"],["ci-runner","i9 · 32 Go"]];
+const QUEUE=[[0,"majordome:L11"],[1,"cadence:L1124"],[2,"atlas-web:E-NC1"],[1,"cadence:L1013"],[0,"majordome:L8/t4"],[2,"fonds-ecran:L18"],[1,"cadence:L1125"]];
+let runs=[{l:0,n:"majordome:L10",p:1.6},{l:0,n:"majordome:L8/t3",p:.7},{l:1,n:"cadence:L1026",p:.9},{l:1,n:"cadence:L924",p:3.2},{l:2,n:"atlas-web:N0/colour-state",p:2.3}];
+let qi=0,flashes=[],integ=11,lanc=21;
+const s=document.getElementById('fig'),svg=document.getElementById('nav');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+document.getElementById('bars').innerHTML=PROJ.map(([n,v])=>`<div class="bar"><span class="n">${n}</span><span class="track"><span class="fill" style="width:${(v/PROJ[0][1]*100).toFixed(1)}%;display:block"></span></span><span class="v">${v}</span></div>`).join('');
+const feed=document.getElementById('feed');let ei=0;
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function push(){const [t,k,x]=EV[ei%EV.length];ei++;const li=document.createElement('li');li.innerHTML=`<span class="t">${esc(t)}</span><span class="k ${esc(k)}">${esc(k)}</span><span class="x">${esc(x)}</span>`;feed.prepend(li);while(feed.children.length>14)feed.lastChild.remove();}
+for(let i=0;i<10;i++)push();
+function draw(){
+  const W=s.clientWidth,H=s.clientHeight,narrow=W<620;
+  const left=narrow?92:150,right=34,top=58,bot=28;
+  const x=i=>left+(W-left-right)*i/(STAGES.length-1);
+  const ly=l=>top+(H-top-bot)*(l+.5)/LANES.length;
+  const G=css('--green'),C=css('--cyan'),M=css('--mag'),A=css('--amber'),D=css('--dim'),E=css('--edge');
+  let o='';
+  for(let r=1;r<=4;r++)o+=`<circle cx="${W/2}" cy="${H*1.9}" r="${H*0.5*r}" fill="none" stroke="${E}" stroke-dasharray="2 7"/>`;
+  STAGES.forEach((st,i)=>{const X=x(i);o+=`<line x1="${X}" y1="${top-14}" x2="${X}" y2="${H-bot+6}" stroke="${E}"/>`;
+    o+=`<text x="${X}" y="${top-24}" text-anchor="middle" fill="${i>=5?M:D}" font-size="${narrow?11:13}" ${narrow?`transform="rotate(-28 ${X} ${top-24})"`:''}>${st}</text>`;});
+  LANES.forEach(([n,d],l)=>{const Y=ly(l);
+    o+=`<line x1="${x(0)}" y1="${Y}" x2="${x(STAGES.length-1)}" y2="${Y}" stroke="${M}" stroke-opacity=".45" stroke-width="2"/>`;
+    STAGES.forEach((_,i)=>o+=`<path d="M${x(i)} ${Y-6}l6 6-6 6-6-6z" fill="#05080d" stroke="${i>=5?M:C}" stroke-width="1.5"/>`);
+    o+=`<text x="14" y="${Y-4}" fill="${G}" font-size="${narrow?13:16}" font-weight="700">${n}</text>`;
+    if(!narrow)o+=`<text x="14" y="${Y+16}" fill="${D}" font-size="12">${d}</text>`;});
+  const per=runs.reduce((m,r)=>(m[r.l]=(m[r.l]||0)+1,m),{}),seen={};
+  runs.forEach(r=>{const k=seen[r.l]=(seen[r.l]||0)+1,off=(k-(per[r.l]+1)/2)*26;
+    const i=Math.min(Math.floor(r.p),STAGES.length-2),f=r.p-i,X=x(i)+(x(i+1)-x(i))*f,Y=ly(r.l)+off;
+    const col=r.p>=5?M:(r.p>=3?A:G);
+    o+=`<line x1="${x(0)}" y1="${Y}" x2="${X}" y2="${Y}" stroke="${col}" stroke-width="3" stroke-opacity=".55"/>`;
+    o+=`<g transform="translate(${X} ${Y})"><path d="M10 0L-7 -7L-3 0L-7 7Z" fill="${col}"/><circle r="13" fill="none" stroke="${col}" stroke-opacity=".35"/></g>`;
+    o+=`<text x="${X+16}" y="${Y-9}" fill="${css('--ink')}" font-size="${narrow?11:13}">${esc(r.n)}</text>`;});
+  flashes.forEach(fl=>{o+=`<circle cx="${x(fl.i)}" cy="${ly(fl.l)}" r="${10+fl.a*60}" fill="none" stroke="${M}" stroke-width="2" stroke-opacity="${1-fl.a}"/>`;});
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=o;
+}
+const ro=new ResizeObserver(draw);ro.observe(s);
+let last=performance.now();
+function tick(now){const dt=Math.min(.1,(now-last)/1000);last=now;
+  runs.forEach(r=>{r.p+=dt*(0.09+0.05*Math.sin(r.n.length+now/4000));
+    if(r.p>=5&&!r.i){r.i=1;flashes.push({l:r.l,i:5,a:0});}
+    if(r.p>=6&&!r.d){r.d=1;flashes.push({l:r.l,i:6,a:0});}});
+  runs=runs.filter(r=>r.p<6.25);
+  while(runs.length<5){const [l,n]=QUEUE[qi++%QUEUE.length];runs.push({l,n,p:0});}
+  document.getElementById('enVol').textContent=runs.length;
+  flashes.forEach(f=>f.a+=dt*.9);flashes=flashes.filter(f=>f.a<1);
+  draw();requestAnimationFrame(tick);}
+// À bord d'un run : la vraie chaîne de cadence, étape par étape (rejouée)
+const CH=[
+ ["Moteur","choisit le lot (cadence suivant), la machine froide","--cyan"],
+ ["Session Opus","lit, code, lance les tests ciblés","--green"],
+ ["Porte","compilation + suite complète, une fois","--amber"],
+ ["Revue auto","Opus en lecture seule, verdict","--ink"],
+ ["IA locale","pré-lecture du diff, pistes au lead","--dim"],
+ ["Lead","verdict, intégration, mise en prod","--mag"]];
+const LOGS=[
+ [0,"cadence suivant → majordome:L10 (D-2), portable froide"],[1,"lit docs/design.md, CLAUDE.md, cadence.yaml"],[1,"écrit README.md : schéma Mermaid des flux"],
+ [1,"docs.sync : majordome/** → README.md, docs/*.md"],[1,"pytest tests/test_docs.py → 4 passés"],[2,"tsc · ruff · pytest -q → 453 passés"],
+ [3,"relit 3 commits, exigences (a) à (e) : tenues"],[3,"VERDICT : conforme"],[4,"qwen3 : 0 majeur, 1 piste (lien mort ?)"],[5,"lead : relu, poussé, livré sha-xxxxxxx"]];
+const chain=document.getElementById('chain'),blog=document.getElementById('blog');
+chain.innerHTML=CH.map(([n,d,c],i)=>`<div class="st" id="st${i}" style="--c:var(${c})"><b>${n}</b><i>${d}</i><div class="pb"><span id="pb${i}" style="width:0"></span></div><span class="ss" id="ss${i}">en attente</span></div>`).join('');
+const NOMS=[["majordome:L10","portable · lancé par le moteur à 11 h 16"],["cadence:L1026","tour · lancé par le moteur à 11 h 43"],["atlas-web:N0/colour-state","ci-runner · lancé par le moteur à 11 h 27"]];
+let bi=0,bs=0,bp=0,li=0,bn=0;
+function bord(dt){bp+=dt*0.45;
+  if(bp>=1){bp=0;const st=document.getElementById('st'+bs);st.className='st ok';document.getElementById('ss'+bs).textContent='✓ fait';bs++;
+    if(bs>=CH.length){bs=0;bn=(bn+1)%NOMS.length;document.getElementById('bnom').textContent=NOMS[bn][0];document.getElementById('bmach').textContent=NOMS[bn][1];
+      CH.forEach((_,i)=>{document.getElementById('st'+i).className='st';document.getElementById('pb'+i).style.width='0';document.getElementById('ss'+i).textContent='en attente';});}}
+  const st=document.getElementById('st'+bs);st.className='st on';document.getElementById('pb'+bs).style.width=Math.round(bp*100)+'%';document.getElementById('ss'+bs).textContent='● en cours '+Math.round(bp*100)+' %';
+  while(li<LOGS.length&&LOGS[li][0]<=bs&&(LOGS[li][0]<bs||bp>((li%2)?.6:.15))){const [k,x]=LOGS[li];const e=document.createElement('li');
+    const d=new Date();e.innerHTML=`<span class="t">${d.toTimeString().slice(0,8)}</span><span style="color:var(${CH[k][2]})">${CH[k][0]}</span><span>${esc(x)}</span>`;blog.prepend(e);while(blog.children.length>5)blog.lastChild.remove();li++;}
+  if(bs===0&&bp<.05)li=0;}
+let lb=performance.now();function btick(n){bord(Math.min(.1,(n-lb)/1000));lb=n;requestAnimationFrame(btick);}
+if(!reduce){requestAnimationFrame(tick);setInterval(push,2600);requestAnimationFrame(btick);}else{draw();bord(0);}
+}
+</script>

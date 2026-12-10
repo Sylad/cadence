@@ -6047,9 +6047,12 @@ lots:
     created: 2026-12-02
   - id: L1009
     title: "Relecture du brief par un relecteur sans contexte avant cadence run : il paraphrase la demande et liste les décisions laissées à celui qui code (idée d'elephant-goldfish-model, banc /test-tool du 02-12 : 4 décisions trouvées en 21 s pour 0,51 $ sur un plan flou)"
-    status: todo
+    status: done
     estimate: 0.5
     created: 2026-12-02
+    review: { date: 2026-12-10, verdict: "conforme : revue auto 2ee627ef (.cadence/revues/cadence-L1009.md), reporté sur main 0c29e6ae", commit: 0c29e6ae4b9a6b8b0581391560e64b8d404f9664 }
+    started: 2026-12-10
+    finished: 2026-12-10
   - id: L1010
     title: "omitClaudeMd: true pour le filtre de L969 et le reference-verifier (pas le code-reviewer) : un relecteur sans le CLAUDE.md du projet juge le texte seul (idée d'elephant-goldfish-model, 02-12). Mesure : précision du filtre avec et sans, sur les mêmes constats"
     status: todo

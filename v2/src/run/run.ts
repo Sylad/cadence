@@ -5,7 +5,7 @@
 // Le plan (raf) et deliver restent ceux de la v1.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path'; import { abandonnerRebase, retirerGelsNonSuivis } from '../../../scripts/gel-du-run.mjs'; // L1076
 import { fileURLToPath } from 'node:url'; import type { VerifierConnexion } from '../../../scripts/connexion-run.mjs';
 import { parse } from 'yaml'; import { noterTueuse } from '../../../scripts/commandes-hote.mjs'; // L897 : une session tuée par sa propre commande
 import { argsClaude, creerExecuteur, libererReglages, lire, noterPasse, OUTILS_INTERDITS, type Executeur } from '../session/claude.js';
@@ -23,7 +23,7 @@ import { fichiersNonCommites, nommerFichiers } from '../../../scripts/arbre-non-
 import { environnementDuRun, demarrerOuRefuser, refusReponse, type AvecPerimeAuLancement } from '../../../scripts/environnement-run.mjs'; // même lecture que src/verify/verify-gate.ts, au lancement aussi
 import { commandesDeRegeneration, regenerer, retirerRegenerations, TRAILER_REGENERATION } from './regenerer.js';
 import { avecRefusCadence, commandesNommees, interditsDuRun, leverPourCadence } from '../../../scripts/commandes-du-brief.mjs'; // commandes cadence permises
-import { jouerPorte, lignesGelCommite, ligneTestsTouches, retirerGelsNonSuivis, quelleSuite, sansCorrectionSurSignal, signalDe, TRAILER_GEL } from './porte-run.js'; // la porte jouée, son verdict et sa mesure
+import { jouerPorte, lignesGelCommite, ligneTestsTouches, quelleSuite, sansCorrectionSurSignal, signalDe, TRAILER_GEL } from './porte-run.js'; // la porte jouée, son verdict et sa mesure
 import { clePorte as cleLue, lireEtapes } from '../../../scripts/etapes-porte.mjs'; // mêmes étapes que verify --gate ; porte: (orchestrate: refusée)
 import { etapeAnalyse } from '../../../scripts/analyse.mjs'; // l'étape analyse de la porte, cliquet par outil
 import { avecMesure, lignesRejoues, lignesRepli, plafondDuRun, plafondMemoireDuDepot, sessionPlafonnee, type Rejoues, type Sonde } from './rejeu.js'; // rouges rejoués seuls avant correction, commits des corrections ; run.memoryMax
@@ -274,7 +274,7 @@ const conflitResolu = (e: Etat, c: Conflit) => `conflit au rebase sur ${e.cible}
  * Le conflit est AJOUTÉ à l'état (`conflits`) et au journal, résolu ou non ; le rapport du travail reste celui du travail (sujet de la session, ../rapport.ts).
  */
 function rebaser(e: Etat, o: Opts, cible: string): Etat | null {
-  if (rebaseEnCours(e.worktree)) essaiGit(e.worktree, 'rebase', '--abort'); // une résolution coupée (quota, signal) repart de zéro
+  abandonnerRebase(e.worktree).forEach((l) => o.out(l)); // une résolution coupée (quota, signal) repart de zéro ; L1076 : bases mises de côté rendues
   const coupe = e.conflits?.at(-1);
   if (coupe && coupe.resolu === undefined) coupe.resolu = false; // le conflit de la résolution coupée n'est pas résolu ; le rebase rejoué ouvre le sien
   retirerRegenerations(e.worktree, e.id, e.base); retirerGelsNonSuivis(e.worktree, cible).forEach((l) => o.out(l)); // rejouée après le rebase ; L1076 : base non suivie
@@ -289,7 +289,7 @@ function rebaser(e: Etat, o: Opts, cible: string): Etat | null {
   e.conflits = [...(e.conflits ?? []), c]; sauver(e);
   o.out(`conflit au rebase sur ${e.cible} (${fichiers.join(', ')}) : reprise de la session pour le résoudre`);
   const repondu = session(e, consigneConflit(e, fichiers), o, false, SUJET_CONFLIT), enCours = rebaseEnCours(e.worktree);
-  if (enCours) essaiGit(e.worktree, 'rebase', '--abort');
+  abandonnerRebase(e.worktree).forEach((l) => o.out(l)); // L1076 : un rebase qui n'aboutit pas rend les bases mises de côté
   if (!repondu) return fin(e, o);
   const q = question(e, o);
   if (q) return q;
@@ -335,7 +335,7 @@ function rebaserDisjoint(e: Etat, cible: string, nouvelle: string, out: (l: stri
   const leurs = fichiersGit(e.repo, 'diff', '--name-only', '--no-renames', cible, nouvelle);
   if (leurs.includes('cadence.yaml') || leurs.some((f) => run.has(f))) return null;
   const porte = git(e.worktree, 'rev-parse', '--short', 'HEAD'); retirerGelsNonSuivis(e.worktree, nouvelle).forEach((l) => out(l)); // L1076 : avant le rebase
-  if (essaiGit(e.worktree, 'rebase', '-q', nouvelle).status !== 0) { if (rebaseEnCours(e.worktree)) essaiGit(e.worktree, 'rebase', '--abort'); return null; }
+  if (essaiGit(e.worktree, 'rebase', '-q', nouvelle).status !== 0) { abandonnerRebase(e.worktree).forEach((l) => out(l)); return null; }
   return { sur: nouvelle, commits: Number(git(e.repo, 'rev-list', '--count', `${cible}..${nouvelle}`)), fichiers: leurs, porte, plan_seul: leurs.every(dePlan) };
 }
 const cibleAvancee = (e: Etat, a: NonNullable<Etat['cible_avancee']>[number]) => `${e.cible} a avancé pendant la porte sur des fichiers que le run ne touche pas `

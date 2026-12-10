@@ -5,8 +5,8 @@
 // intégré, base comprise, et la cible la reçoit avec le lot. Le commit porte un trailer : le run le retire avant un rebase ou une reprise de session
 // (v2/src/run/regenerer.ts, comme une régénération), puis le geste est rejoué sur la cible à jour — si la base y est arrivée, il n'y a plus rien à geler.
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, rmSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { commandePorte, lireAnalyse, mesurerOutil, outilsAuDepart } from './analyse.mjs';
 import { nommerFichiers } from './arbre-non-commite.mjs';
@@ -60,26 +60,78 @@ export function commiterLeGel({ worktree, cible, cmds, lot, id }) {
 // L1076 (revue r3 de L1070) : un commit de gel refusé (hook) laisse la porte écrire la base, non suivie ; si la cible la reçoit entre-temps (un autre lot),
 // git refuse le rebase (« untracked working tree files would be overwritten ») et le run le prenait pour un conflit sans fichier. Seule la base du formatage
 // est retirée : jamais intégrée (non suivie), elle n'a plus d'objet quand la cible porte la sienne, versionnée, que la porte rejouée lira au départ.
+// Revue r1 : elle est mise de côté (dans le dossier git du worktree), pas effacée, et remise en place si le rebase n'aboutit pas (un autre fichier non suivi
+// bloque le checkout, conflit abandonné) ; la présence sur la cible se lit sans charger le blob (une base de 4 Mio dépassait le tampon : ENOBUFS).
 const BASE_FORMAT = /^\.cadence\/analyse\/format-[^/]+\.json$/;
+const DE_COTE = 'cadence-gels-l1076';
+const gitIci = (worktree) => (...a) => spawnSync('git', ['-c', 'core.quotePath=false', ...a], { cwd: worktree, encoding: 'utf8' });
+const cheminGit = (worktree, nom) => resolve(worktree, gitIci(worktree)('rev-parse', '--git-path', nom).stdout.trim());
+const enRebase = (worktree) => ['rebase-merge', 'rebase-apply'].some((d) => existsSync(cheminGit(worktree, d)));
+/** Même mesure (JSON relu, clés triées) : deux écritures d'une même base sont égales ; un JSON illisible n'égale que lui-même, octet pour octet. */
+const memeMesure = (a, b) => { try { return serialiser(JSON.parse(a)) === serialiser(JSON.parse(b)); } catch { return a === b; } };
+
+/** La base de `sha` comparée au fichier `f` du worktree : identique (empreinte ou mesure), différente, ou non comparée (blob illisible). */
+function comparer(git, worktree, sha, f) {
+  if (git('rev-parse', `${sha}:${f}`).stdout.trim() === git('hash-object', '--', f).stdout.trim()) return ', identique';
+  const taille = Number(git('cat-file', '-s', `${sha}:${f}`).stdout.trim()) || 0;
+  const leur = spawnSync('git', ['cat-file', 'blob', `${sha}:${f}`], { cwd: worktree, encoding: 'utf8', maxBuffer: taille + 1024 });
+  if (leur.status !== 0 || leur.error) return `, non comparée (${leur.error?.message ?? fin(leur.stderr)}) : celle de la cible fait foi`;
+  return memeMesure(readFileSync(join(worktree, f), 'utf8'), leur.stdout) ? ', identique' : ', différente de celle du worktree : celle de la cible fait foi';
+}
 
 /**
- * Avant un rebase du worktree sur `cible` (un sha ou une ref, lu une fois) : retire les bases de formatage non suivies que `cible` porte. Tout autre
- * fichier non suivi est laissé (le rebase le dira). Rend les lignes à dire au journal, une par base retirée, en disant si elle différait de celle de la cible.
+ * Avant un rebase du worktree sur `cible` (un sha ou une ref, lu une fois) : met de côté les bases de formatage non suivies que `cible` porte. Tout autre
+ * fichier non suivi est laissé (le rebase le dira). Rend les lignes à dire au journal, une par base ; `remettreGelsDeCote` la rend si le rebase n'aboutit pas.
  */
 export function retirerGelsNonSuivis(worktree, cible) {
-  const git = (...a) => spawnSync('git', ['-c', 'core.quotePath=false', ...a], { cwd: worktree, encoding: 'utf8' });
+  const git = gitIci(worktree);
   const sha = git('rev-parse', '--verify', '-q', `${cible}^{commit}`).stdout.trim();
   if (!sha) return [];
   const lignes = [];
   for (const f of git('ls-files', '-z', '--others', '--exclude-standard', '--', '.cadence/analyse').stdout.split('\0').filter((x) => BASE_FORMAT.test(x))) {
-    const leur = spawnSync('git', ['cat-file', 'blob', `${sha}:${f}`], { cwd: worktree });
-    if (leur.status !== 0) continue; // la cible ne la porte pas : le rebase passe, la base reste à la porte
-    const egale = readFileSync(join(worktree, f)).equals(leur.stdout);
+    if (git('cat-file', '-e', `${sha}:${f}`).status !== 0) continue; // la cible ne la porte pas : le rebase passe, la base reste à la porte
+    const dit = comparer(git, worktree, sha, f), copie = join(cheminGit(worktree, DE_COTE), f);
+    try {
+      mkdirSync(dirname(copie), { recursive: true });
+      copyFileSync(join(worktree, f), copie); // une copie plus ancienne du même chemin est remplacée : celle du worktree est la plus récente
+    } catch (e) {
+      lignes.push(`base de formatage non suivie gardée (L1076) : ${f} — mise de côté impossible (${e.message}) : le rebase sur ${sha.slice(0, 7)} la trouvera`);
+      continue;
+    }
     rmSync(join(worktree, f), { force: true });
-    lignes.push(`base de formatage non suivie retirée avant le rebase (L1076) : ${f} — ${sha.slice(0, 7)} la porte déjà, versionnée`
-      + `${egale ? ', identique' : ', différente de celle du worktree : celle de la cible fait foi'}`);
+    lignes.push(`base de formatage non suivie retirée avant le rebase (L1076) : ${f} — ${sha.slice(0, 7)} la porte déjà, versionnée${dit}`);
   }
   return lignes;
+}
+
+/**
+ * Hors d'un rebase en cours : rend au worktree chaque base mise de côté dont la place est libre et que HEAD ne suit pas (le rebase n'a pas abouti) ;
+ * oublie celles que HEAD porte (rebase passé : celle de la cible fait foi) ou qu'un fichier plus récent remplace. Rend les lignes à dire au journal.
+ */
+function remettreGelsDeCote(worktree) {
+  const dossier = cheminGit(worktree, DE_COTE);
+  if (!existsSync(dossier) || enRebase(worktree)) return [];
+  const git = gitIci(worktree), lignes = [];
+  for (const f of readdirSync(dossier, { recursive: true }).map(String).filter((x) => BASE_FORMAT.test(x))) {
+    const ici = join(worktree, f);
+    if (!existsSync(ici) && git('cat-file', '-e', `HEAD:${f}`).status !== 0) {
+      try {
+        mkdirSync(dirname(ici), { recursive: true }); copyFileSync(join(dossier, f), ici);
+        lignes.push(`base de formatage non suivie remise en place (L1076) : ${f} — le rebase n'a pas abouti`);
+      } catch (e) {
+        lignes.push(`base de formatage non suivie NON remise en place (L1076) : ${f} — ${e.message} ; sa copie reste dans ${join(dossier, f)}`);
+        continue;
+      }
+    }
+    rmSync(join(dossier, f), { force: true });
+  }
+  return lignes;
+}
+
+/** Abandonne un rebase en cours (une résolution coupée ou ratée), puis rend les bases mises de côté (`remettreGelsDeCote`) ; rend les lignes au journal. */
+export function abandonnerRebase(worktree) {
+  if (enRebase(worktree)) gitIci(worktree)('rebase', '--abort');
+  return remettreGelsDeCote(worktree);
 }
 
 /** Le gel seul, sans rien juger : les bases que la porte `--contre <contre>` gèlerait au premier passage (les outils, le départ et la mesure de la porte). */

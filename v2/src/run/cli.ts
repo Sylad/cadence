@@ -127,7 +127,7 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
     aiguiller(mots.join(' '), racine, piecesDuRun(racine, pieces)); // pièce ou référence refusée avant --fond (code 1), sinon un run --fond ne le dirait que dans son journal
     garderLancement(racine, a, io, suivant); // L930 : un lancement hors de l'ordre priority: lève son refus (code 1) ; un run --fond est gardé avant de se détacher
     if (a.includes('--fond')) { // relancé détaché, sans --fond : sinon la session du lot meurt avec celle qui l'a lancée
-      const id = nouvelIdRun(), journal = detacher(io.cwd, a.filter((x) => x !== '--fond'), id, 'wx'); // un veilleur lance le run ; le journal porte l'id du run
+      const id = nouvelIdRun(process.pid, io.now()), journal = detacher(io.cwd, a.filter((x) => x !== '--fond'), id, 'wx'); // un veilleur lance le run ; le journal porte l'id du run
       out(`cadence run ${id} lancé en arrière-plan ; journal : ${journal} ; état : cadence run --liste`);
       return 0;
     }

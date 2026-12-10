@@ -4,7 +4,7 @@ import { basename, dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cmdRun } from '../src/run/cli.js';
 import { purger } from '../src/run/purger.js';
-import { executerRun, nouvelIdRun, type Etat } from '../src/run/run.js';
+import { executerRun, nouvelIdRun, occupantRun, type Etat } from '../src/run/run.js';
 import { attendre, depot, etats, fauxClaude, git } from './run-outils.js';
 import { dossierTemp } from './temp.js';
 
@@ -26,29 +26,31 @@ printf '{"session_id":"%s","total_cost_usd":0,"result":"=== FINI ===\\\\nfini","
   return dirname(bin);
 }
 
-/** Lance un `cadence run --fond` dans un vrai processus ; rend sa sortie quand le lanceur a rendu la main. */
-const lancer = (repo: string, bin: string, demande: string) => new Promise<string>((fini) => {
+/** Lance un `cadence run --fond` dans un vrai processus, son horloge figée à `maintenant` (test/fond/cadence.mjs) ; rend sa sortie quand le lanceur a rendu la main. */
+const lancer = (repo: string, bin: string, demande: string, maintenant: string) => new Promise<string>((fini) => {
   const p = spawn(process.execPath, ['--import', join(FOND, 'ts.mjs'), join(FOND, 'cadence.mjs'), 'run', demande, '--fond'],
-    { cwd: repo, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
+    { cwd: repo, env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, CADENCE_TEST_MAINTENANT: maintenant } });
   let s = ''; p.stdout.on('data', (d) => { s += d; }); p.stderr.on('data', (d) => { s += d; }); p.on('exit', () => fini(s));
 });
 
 describe('un journal par run --fond, nommé d\'après l\'id du run (L773, issue #64)', { timeout: 4 * PLAFOND }, () => {
   it('deux runs --fond lancés dans la même seconde : deux journaux distincts, chacun cité par son run, retrouvés par --liste et --purger', async () => {
     const bin = fauxClaudeUnique();
-    let repo = '', sorties: string[] = [];
-    for (let essai = 0; essai < 5; essai++) { // les deux lancements doivent tomber dans la même seconde, le cas de l'issue
-      repo = depot('ls fait-*');
-      sorties = await Promise.all([lancer(repo, bin, 'Crée le premier'), lancer(repo, bin, 'Crée le second')]);
-      const ids = sorties.map((s) => /cadence run (\S+) lancé en arrière-plan/.exec(s)?.[1]);
-      if (ids.every(Boolean) && ids[0]!.slice(0, 14) === ids[1]!.slice(0, 14)) break;
-    }
+    // Les deux lancements tombent dans la même seconde, le cas de l'issue : leur horloge est figée à la même heure. L1048 : cinq essais à l'heure réelle
+    // ne suffisaient plus sous une charge de 100 sur 20 cœurs (deux démarrages de node à plus d'une seconde d'écart).
+    const repo = depot('ls fait-*'), maintenant = new Date().toISOString();
+    const sorties = await Promise.all([lancer(repo, bin, 'Crée le premier', maintenant), lancer(repo, bin, 'Crée le second', maintenant)]);
     const lances = sorties.map((s) => { const m = /cadence run (\S+) lancé en arrière-plan ; journal : (\S+) ;/.exec(s); expect(m, s).toBeTruthy(); return { id: m![1], journal: m![2] }; });
     expect(lances[0].id.slice(0, 14)).toBe(lances[1].id.slice(0, 14)); // même seconde
     expect(lances[0].id).not.toBe(lances[1].id);
     for (const l of lances) expect(basename(l.journal)).toBe(`fond-${l.id}.log`);
 
-    const finis = await attendre(() => { const x = etats(repo); return x.length === 2 && x.every((e) => e.etat !== 'en-cours') ? x : undefined; }, PLAFOND, 'les deux runs n\'ont pas fini');
+    // L1048 : un état final écrit ne dit pas que le run a fini ; son processus relâche le verrou `<run>.verrou` après (executerRun, finally). Sous charge,
+    // --purger passait dans cet intervalle (« processus … tient son verrou »). On attend donc la fin réelle : état final ET aucun processus vivant sur le verrou.
+    const finis = await attendre(() => {
+      const x = etats(repo);
+      return x.length === 2 && x.every((e) => e.etat !== 'en-cours' && !occupantRun(e.fichier)) ? x : undefined;
+    }, PLAFOND, 'les deux runs n\'ont pas fini (état en cours ou verrou encore tenu par un processus vivant)');
     for (const l of lances) {
       const e = finis.find((x) => x.id === l.id)!;
       expect(e, `aucun état pour ${l.id}`).toBeTruthy();

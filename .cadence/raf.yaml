@@ -5324,6 +5324,7 @@ lots:
       - { date: 2026-12-10, text: "Critère de Sylvain (10-12 12 h 01) : « beau, mais efficace pour nous… que je me sente sinon pilote, au moins passager de l'avion ». Les écrans « 99,9 % wahou » (Grok, Anthropic team) sont des contre-exemples : rien derrière ; la maquette réaliste et exploitable est la référence." }
       - { date: 2026-12-10, text: "10-12 12 h 47, Sylvain : une fois l'écran fait, GIF ou courte vidéo de quelques secondes dans le README de cadence (« l'effet wahou aide à attirer des gens »). Tourné sur de VRAIS événements (règle : pas d'animation pour l'animation), sans nom de nos machines ; poids léger (< 2 Mo), avec une image fixe de repli." }
       - { date: 2026-12-10, text: "[L1126/t1] Mouvement des flèches jugé « très bizarre » par Sylvain (10-12 16 h 12). Mesuré sur le GIF (planche tmp/salle-l1126/planche-fleches.png) : (1) les runs d'une même machine changent de rangée d'une image à l'autre (api-gateway au-dessus puis en dessous de shop-front) — l'ordre des rangées doit être stable (ordre de lancement) ; (2) l'appareil saute d'une balise à l'autre sans trajet, puis la traînée réapparaît d'un coup — il faut un déplacement animé court (~0,6 s) le long de la route vers la nouvelle balise ; (3) les traînées partent d'avant la balise Lancé et se superposent à la route ; (4) toute la carte saute verticalement quand le panneau « À bord » apparaît ou change de hauteur — hauteur réservée. Critère : sur une vidéo de 4 runs, aucune permutation de rangée, aucun saut de mise en page, chaque changement d'étape montre un trajet continu." }
+      - { date: 2026-12-10, text: "[L1126/t1] Résultat attendu : docs/maquettes/salle/demo-v2.html (démo animée validée par Sylvain le 10-12) et demo-v2-1440.png. La passe la reçoit en --piece et la revue compare la page à cette démo, côte à côte, au même instant (Sylvain 16 h 16 : « tu as fait la démo, tu as exactement tout ce qu'il te faut comme résultat attendu »)." }
     review: { date: 2026-12-10, verdict: "non conforme : revue auto 7b0f5b83 (.cadence/revues/cadence-L1126.md), reporté sur main 47323395", commit: 473233958262c8d1dca9fe100971dff258b25ee4 }
     tasks:
       - { id: t1, title: "Salle : rapprocher le rendu de la maquette v2 validée — étiquettes des appareils qui se chevauchent près d'Intégré (vu sur le GIF), durée « 0 min » sur des runs de plusieurs minutes, étapes Maquette et Revue absentes de la route et d'« À bord » quand le run les a, GIF tourné à 1440 px au lieu de 880 ; avis de Sylvain le 10-12 : « pas aussi jolie que ta maquette, mais c'est pas mal »", status: todo }
@@ -6439,6 +6440,7 @@ lots:
     created: 2026-12-03
   - id: L1047
     title: "Suite de L1045 (2/2, config: true, après le lot de code perimetres()) : suffixe ! sur les entrées et le projet de knip.json ; mesure attendue : npx knip --production rend src/doc-readers.ts, 129 exports et 13 types sans le faux yaml ; knip normal 0 constat ; R11 vert."
+    after: [L1046]
     status: todo
     config: true
     estimate: 0.1
@@ -7006,6 +7008,11 @@ lots:
     created: 2026-12-10
   - id: L1128
     title: "cadence run : une passe de correction d'un lot dont la maquette a déjà été validée ne redemande pas de maquette (garde L875) — vécu 10-12 sur L1126, 2 fois, ~45 min perdues en attente ; mesure : 0 attente « maquette non soumise » sur une passe de correction"
+    status: todo
+    estimate: 1
+    created: 2026-12-10
+  - id: L1129
+    title: "cadence suivant : ne pas tirer un lot dont le titre ou une clé after: nomme un lot pas encore intégré (vécu 10-12 : L1047 « après le lot de code perimetres() » lancé pendant que L1046 tournait, run perdu) ; mesure : 0 run rendu « lot préalable non fait »"
     status: todo
     estimate: 1
     created: 2026-12-10

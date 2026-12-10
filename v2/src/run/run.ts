@@ -113,8 +113,7 @@ function tenir(e: Etat): void {
 function tenu(e: Etat, o: Opts, corps: () => Etat): Etat {
   tenir(reprendreTravail(e)); const retirer = inscrireCreneau(e); // le run vivant prend un créneau de sessions (../verrou.ts)
   try {
-    rendreGelsDeCote(e.worktree).forEach((l) => o.out(l)); // L1076 (revue r2) : un run coupé entre le retrait et le rebase reprend sur un worktree complet, avant toute session
-    return dansGroupe(e, o.out, corps); // ce qu'un run tué a laissé est arrêté ; tout ce que le run lance porte sa marque, fin() l'arrête
+    rendreGelsDeCote(e.worktree).forEach((l) => o.out(l)); return dansGroupe(e, o.out, corps); // L1076 (revue r2) : un run coupé entre le retrait et le rebase reprend sur un worktree complet, avant toute session ; ce qu'un run tué a laissé est arrêté ; tout ce que le run lance porte sa marque, fin() l'arrête
   } catch (x) {
     e.etat = 'echec'; e.detail = `erreur pendant le run : ${(x as Error).message ?? x}`;
     return fin(e, o);

@@ -6965,6 +6965,13 @@ lots:
     estimate: 1
     uses: [ banc ]
     created: 2026-12-10
+  - id: L1126
+    title: "Salle des machines (D-82) : page animée qui montre les runs en vol sur chaque machine, la chaîne d'un run étape par étape (moteur, session, porte, revue, lead), le fil de bord et l'échelle des projets — chaque mouvement = un vrai événement du journal, rien qui bouge sans raison ; maquette validée par Sylvain le 10-12 : https://claude.ai/artifact/DHsEMYcgHFM6mL7s11KHSs ; mesure : Sylvain dit « wahou, je veux ça » sur la vraie page, et voit d'un coup d'œil un run bloqué"
+    status: todo
+    estimate: 2
+    visible: true
+    screen: page
+    created: 2026-12-10
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

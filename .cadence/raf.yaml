@@ -5278,7 +5278,7 @@ lots:
     started: 2026-12-10
     tasks:
       - { id: t1, title: "`cadence init` (socle) — Commande neuve : `raf init` s'il manque, `cadence.yaml` avec la clé `gardes:` et les réglages par défaut commentés, bloc de règles génériques dans CLAUDE.md (méthode besoin/mécanisme et autres règles génériques de l inventaire) (couvre H10, H11, R3, R4 (règle), P1, P11, S2 ; détail docs/etudes/mecanismes-L922.md)", status: done }
-      - { id: t2, title: "Garde d'arrêt à heure fixe — Hook PreToolUse Bash et Agent du greffon ; `lead.arret` + `lead.reprise`, exception `CADENCE_ACCORD_ARRET` (couvre H2, R5 ; détail docs/etudes/mecanismes-L922.md)", status: todo }
+      - { id: t2, title: "Garde d'arrêt à heure fixe — Hook PreToolUse Bash et Agent du greffon ; `lead.arret` + `lead.reprise`, exception `CADENCE_ACCORD_ARRET` (couvre H2, R5 ; détail docs/etudes/mecanismes-L922.md)", status: done }
       - { id: t3, title: "Heure, échéances et moteur dans le contexte — Hook UserPromptSubmit et PostToolUse (espacé) du greffon ; ajoute `cadence moteur lu` quand `moteur:` est déclaré (couvre H3a, H3b ; détail docs/etudes/mecanismes-L922.md)", status: todo }
       - { id: t4, title: "Refus d'arrêter un processus par nom ou par port — Hook PreToolUse Bash du greffon, qui remplace le rappel de `claude-hook attente` par un refus (couvre H1 ; détail docs/etudes/mecanismes-L922.md)", status: todo }
       - { id: t5, title: "Consigne de compactage — Hook PreCompact du greffon : consigne fixe, runs non finis des projets du dossier, demandes ouvertes (couvre H6 ; détail docs/etudes/mecanismes-L922.md)", status: todo }

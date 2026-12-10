@@ -1,0 +1,99 @@
+// L1020 : `cadence suivant` voit les runs lancés sur une autre machine. Le registre local (CADENCE_HOME) ne connaît que les runs de cette
+// machine : un lot qui tourne sur une machine distante restait « en cours sans run ni commit : à reprendre ». Les machines sont celles de la
+// clé `moteur:` (L1081) : la commande `etat` de chacune dit ses runs, et les lots que le moteur vient de lancer comptent pendant sa grâce
+// (le run démarre, sa machine ne le montre pas encore). Rien ici ne nomme une machine ni un projet.
+import { dirname } from 'node:path';
+import type { Lot } from '../plan/plan.js';
+import type { TourEntry } from './lead.js';
+import { trouverMoteur, type ConfigMoteur } from './moteur-config.js';
+import { etatMachine, projetsParRacine, type RunVu } from './moteur-machines.js';
+import { cleLot, lireEtat, minutesEntre } from './moteur-etat.js';
+
+/** Ce que les machines déclarées disent des runs qui ne sont pas dans le registre local. */
+interface RunsDistants {
+  /** projet → pourquoi son dépôt est tenu ailleurs (« run L12 en cours sur dark »). */
+  tenus: Map<string, string>;
+  /** `projet:lot` vu sur une machine, run fini (à récupérer, à intégrer) : ni à reprendre ni à tirer. */
+  finis: Map<string, string>;
+  /** Les machines dont l'état n'a pas pu être lu, avec la cause : un lot en cours y tourne peut-être, aucun n'est proposé à reprendre. */
+  illisibles: string[];
+}
+
+type Etat = ReturnType<typeof lireEtat>;
+const vide = (): RunsDistants => ({ tenus: new Map(), finis: new Map(), illisibles: [] });
+
+/**
+ * Les runs distants vus depuis `parent` ; null sans clé `moteur:`. Une machine `etat: registre` est sautée : ses runs sont ceux du registre
+ * local, que `cadence suivant` lit déjà (fichiers disjoints, L892). Une commande d'état en échec ou illisible n'est jamais lue comme une
+ * machine vide, ni une clé `moteur:` mal formée comme une absence : la cause va dans `illisibles`.
+ */
+export function runsDistants(parent: string, entries: TourEntry[], o: { env: NodeJS.ProcessEnv; now: Date; home: string }): RunsDistants | null {
+  let cfg: ConfigMoteur | null;
+  try {
+    cfg = trouverMoteur(parent);
+  } catch (e) {
+    return { ...vide(), illisibles: [`clé moteur: illisible (${(e as Error).message.split('\n')[0]})`] };
+  }
+  if (!cfg) return null;
+  const r = vide();
+  const etat = lireEtat(o.home);
+  const projets = projetsParRacine(entries);
+  for (const m of cfg.machines.filter((x) => x.etat.trim() !== 'registre')) {
+    const v = etatMachine(m, { cwd: dirname(cfg.file), env: o.env, home: o.home, projets });
+    if ('erreur' in v) r.illisibles.push(`${m.id} : ${v.erreur}`);
+    else for (const run of v.runs) noterRun(r, m.id, run, etat);
+  }
+  noterLances(r, etat, cfg.grace, o.now);
+  return r;
+}
+
+/** Un run vu sur `machine` : en cours, il tient son projet ; fini, son lot attend d'être récupéré (sauf si le lead l'a fait oublier au moteur). */
+function noterRun(r: RunsDistants, machine: string, run: RunVu, etat: Etat): void {
+  const quoi = `run ${run.lot ? `${run.lot} ` : ''}${run.fini ? 'fini' : 'en cours'} sur ${machine}${run.id ? ` (${run.id})` : ''}`;
+  if (!run.fini) r.tenus.set(run.projet, quoi);
+  // un run fini dont le lead a fait oublier le lot au moteur ne le retient plus (reconnu par son id)
+  else if (run.lot && !(run.id && etat.runsIgnores.includes(run.id))) r.finis.set(cleLot(run.projet, run.lot), quoi);
+}
+
+/**
+ * Les lots lancés par le moteur (son état, posé au lancement) : pendant la grâce, sa machine ne le montre pas encore, il tient son dépôt ;
+ * après, absent de sa machine ou marqué fini, son run est fini : il attend d'être récupéré et intégré, jamais repris.
+ */
+function noterLances(r: RunsDistants, etat: Etat, grace: number, now: Date): void {
+  for (const l of etat.lances) {
+    const a = `${l.a.slice(11, 16)} UTC`;
+    const cle = cleLot(l.projet, l.lot);
+    if (!l.fini && minutesEntre(l.a, now) < grace) {
+      if (!r.tenus.has(l.projet)) r.tenus.set(l.projet, `${l.lot} lancé sur ${l.machine} à ${a}`);
+    } else if (!r.finis.has(cle)) r.finis.set(cle, `lancé sur ${l.machine} à ${a} par le moteur, run fini`);
+  }
+}
+
+/** Un lot en cours écarté du tirage par les runs distants, et pourquoi (une ligne « pas à relancer »). */
+interface Ecarte {
+  project: string;
+  lot: string;
+  reason: string;
+}
+
+/**
+ * Le filtre du tirage pour les runs distants, et ce qu'il a écarté parmi les lots en cours (ils passent dans « pas à relancer ») : un lot
+ * vu fini sur une machine n'est ni repris ni tiré ; avec une machine illisible, aucun lot en cours n'est proposé à reprendre (il y tourne
+ * peut-être), les lots neufs restent tirables.
+ */
+export function filtreDistant(d: RunsDistants): { ecarte: (project: string, lot: Lot) => boolean; ecartes: Map<string, Ecarte> } {
+  const ecartes = new Map<string, Ecarte>();
+  const ecarte = (project: string, lot: Lot): boolean => {
+    const cle = cleLot(project, lot.id);
+    const fini = d.finis.get(cle);
+    const reason = fini
+      ? `${lot.id} : ${fini}, à récupérer et intégrer`
+      : lot.status === 'doing' && d.illisibles.length
+        ? `${lot.id} en cours sans run local : peut tourner sur une machine à l'état illisible (${d.illisibles.join(' ; ')})`
+        : null;
+    if (reason === null) return false;
+    if (lot.status === 'doing') ecartes.set(cle, { project, lot: lot.id, reason });
+    return true;
+  };
+  return { ecarte, ecartes };
+}

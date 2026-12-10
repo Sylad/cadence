@@ -48,6 +48,7 @@ moteur:
   its own. `question` (true or a text) is a run waiting for an answer; `fini: true` is a run that is over (it takes no place, but its
   lot is never drawn again until `cadence moteur oublier`). `etat: registre` reads the live `cadence run` of this machine, ids
   included. A failing or unreadable `etat` is never read as an empty machine: nothing is launched there, and it is a hole.
+  [`cadence suivant`](lead.md#suivant) runs the same commands (L1020): a lot running on a machine is never proposed to resume.
 - `recuperer` is run once when a lot the engine launched is no longer running on its machine (after `grace`).
 - A step proper to one plan (starting the lot in a plan kept by another tool, for instance) belongs to `lancer` or to the plan's
   adapter, not to the engine. The engine writes nothing to any plan.

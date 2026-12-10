@@ -1,7 +1,8 @@
 // `cadence suivant`. Sans modèle et sans rien lancer, il dit depuis un dossier parent le prochain `projet:lot` à
 // lancer, ou « rien » avec la raison. Il ne recalcule ni l'ordre ni les lots tirables : il lit le tour
 // (`leadTourEntries`, la ligne « tirables, ressources libres ») et y ajoute ce que le tour ne tranche pas — créneaux,
-// dépôts tenus (run, tâche locale, livraison, porte, banc ; un run aux fichiers disjoints du lot ne tient pas le dépôt, L892), lots en cours sans run ni commit.
+// dépôts tenus (run, tâche locale, livraison, porte, banc ; un run aux fichiers disjoints du lot ne tient pas le dépôt, L892), lots en cours sans run ni commit,
+// runs des autres machines déclarées (clé `moteur:`, L1020 : un lot qui tourne ailleurs n'est jamais « à reprendre »).
 import { join, resolve } from 'node:path';
 import { planLoader } from '../plan/plan-config.js';
 import { PorteRefusee, porteRefuseeTexte, readPorteConfig } from '../porte/porte-config.js';
@@ -26,6 +27,7 @@ import { linkCommits } from '../plan/link.js';
 import { planCommits, workCommits } from '../plan/audit.js';
 import { tenueDuDepot, tenueTexte } from '../repo/tenue.js';
 import { disponibilite, machineLines, raisonAttente, type Disponibilite } from './lancement.js';
+import { filtreDistant, runsDistants } from './runs-distants.js';
 
 /** Le lot rendu : `en cours` (doing au plan, sans run ni commit : à reprendre) passe avant `neuf` (tirable, ressources libres). */
 interface NextLot {
@@ -55,6 +57,8 @@ export interface Suivant {
   machine?: Disponibilite;
   /** L930 : les projets du tour dans l'ordre priority:, avec leur dossier ; la garde de cadence run y situe son dépôt par rapport au lot rendu. */
   order: { project: string; dir: string }[];
+  /** L1020 : les machines de la clé `moteur:` dont l'état n'a pu être lu, avec la cause ; absent quand toutes l'ont été (ou sans la clé). */
+  illisibles?: string[];
 }
 
 type LiveRun = ReturnType<typeof liveRuns>[number];
@@ -198,13 +202,27 @@ function workByLotId(plan: Plan, root: string): Map<string, unknown[]> {
  * la machine retenue par les sondes ; aucune machine sous ses seuils, ou sondes illisibles : rien, « attendre ».
  */
 export function suivant(parent: string, today: Day, o: { cap: number; env: NodeJS.ProcessEnv; now: Date; depth?: number; entries?: TourEntry[] }): Suivant {
-  const s = prochainLot(parent, today, o);
+  const s = avecDistants(parent, today, o);
   // La disponibilité des machines décide le lancement, après le plafond (garde-fou) ; les sondes ne sont lues que s'il y a un lot à lancer
   if (!s.next) return s;
   const d = disponibilite(parent, o.env);
   if (!d) return s;
   if (d.choix) return { ...s, next: { ...s.next, machine: d.choix }, machine: d };
   return { ...s, next: null, reason: `attendre, ${raisonAttente(d)} (${s.next.project}:${s.next.lot} attend)`, machine: d };
+}
+
+/**
+ * L1020 : le tirage de `cadence suivant` avec les runs des autres machines (clé `moteur:`, `runsDistants`) : un run distant tient son dépôt
+ * comme un run du registre, un lot vu fini ailleurs attend d'être récupéré, et une machine illisible empêche de proposer un lot à reprendre.
+ * Sans la clé : le tirage seul.
+ */
+function avecDistants(parent: string, today: Day, o: Omit<Tirage, 'tenus' | 'ecarte'>): Suivant {
+  const entries = o.entries ?? leadTourEntries(parent, today, undefined, o.depth);
+  const d = runsDistants(parent, entries, { env: o.env, now: o.now, home: cadenceHome() });
+  if (!d) return prochainLot(parent, today, { ...o, entries });
+  const f = filtreDistant(d);
+  const s = prochainLot(parent, today, { ...o, entries, tenus: d.tenus, ecarte: f.ecarte });
+  return { ...s, waiting: [...s.waiting, ...f.ecartes.values()], ...(d.illisibles.length ? { illisibles: d.illisibles } : {}) };
 }
 
 /**
@@ -335,5 +353,6 @@ export function suivantLines(s: Suivant): string[] {
   return [
     s.next?.machine ? `${head} · sur ${s.next.machine}` : head, ...(s.machine ? machineLines(s.machine) : []),
     ...s.skipped.map((k) => `  sauté ${k.project} : ${k.reason}`), ...s.waiting.map((w) => `  pas à relancer ${w.project}:${w.reason}`),
+    ...(s.illisibles ?? []).map((m) => `  machine ${m} : aucun lot en cours proposé à reprendre`),
   ];
 }

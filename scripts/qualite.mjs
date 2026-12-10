@@ -6,6 +6,7 @@ import { existsSync, globSync, lstatSync, mkdtempSync, readdirSync, readFileSync
 import { tmpdir } from 'node:os';
 import { basename, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { codeDeSignal, signalDit } from './signal-porte.mjs';
 import { configChangee, declarationsEnChemin, differences, ecartsALaMesure, fichiersDifferents, haussesDeConfig, lireSiPresent, lotDeConfigQuiMonte, lotsDeConfig, mesurerAuCommit } from './lot-de-config.mjs';
 
 export const BASELINE = 'qualite-baseline.json';
@@ -254,8 +255,11 @@ function lancer(racine, bin, args, accepte) {
   // ~6 500 fichiers jamais repris, jusqu'à épuiser les inodes de /tmp et rougir la porte sur ENOSPC (L962, 551 370 fichiers le 09-12).
   const env = { ...process.env, NODE_DISABLE_COMPILE_CACHE: '1' };
   const r = spawnSync(process.execPath, [join(racine, 'node_modules', bin), ...args], { cwd: racine, env, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
-  // un outil qui plante ne doit jamais passer pour « zéro défaut »
-  if (r.error || !accepte.includes(r.status)) throw new Error(`${bin} a échoué (code ${r.status}${r.signal ? `, tué par ${r.signal}` : ''}) : ${r.error?.message ?? r.stderr.slice(0, 500)}`);
+  // un outil qui plante ne doit jamais passer pour « zéro défaut » ; tué par un signal, rien n'est mesuré : le script sort avec 128 + n et la porte
+  // de cadence run rejoue la commande entière une fois et le note (L932, L1026) — jamais de rejeu ici, il jetterait le plantage au vert (L851, 299fea53)
+  const signal = codeDeSignal(r), plante = signal ? ` — un plantage de l'outil (${signalDit(signal)}), pas une mesure : la porte de cadence run rejoue la commande une fois (L1026)` : '';
+  const echec = `${bin} a échoué (code ${r.status}${r.signal ? `, tué par ${r.signal}` : ''})${plante} : ${r.error?.message ?? r.stderr.slice(0, 500)}`;
+  if (r.error || !accepte.includes(r.status)) throw Object.assign(new Error(echec), { signal });
   return r.stdout;
 }
 
@@ -566,6 +570,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.exit(code);
   } catch (e) {
     console.error(e.message);
-    process.exit(2);
+    process.exit(e.signal ?? 2); // 128 + n quand un outil a été tué par un signal (L1026)
   }
 }

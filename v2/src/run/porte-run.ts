@@ -6,13 +6,15 @@ import { commiterLeGel } from '../../../scripts/gel-du-run.mjs'; // la base de f
 export { lignesGelCommite, TRAILER_GEL } from '../../../scripts/gel-du-run.mjs'; // pour run.ts : ses commits de gel, relus à l'intégration
 import { noterVerdict } from '../../../scripts/verdicts-porte.mjs'; // même écriture que src/porte/gate-verdict.ts (verify --gate)
 import { PORTE_MS } from '../socle.js';
+import type { SignalRejoue } from '../../../scripts/signal-porte.mjs'; // L1026 : les plantages rejoués, notés à l'état
 import { jouerCommandes, type Sensible } from './rejeu.js'; // une commande de test rouge rejoue seuls ses rouges
 
 /** Ce que le gel du formatage lit du run : sa cible, son id, son lot (le commit de gel les cite). */
 interface EtatGel { cible: string; id: string; lot?: string }
 /** Ce que la porte lit et écrit de l'état du run. */
 export interface EtatPorte extends EtatGel {
-  worktree: string; analyse_dite?: string[]; sensibles_charge?: Sensible[]; porte_rapide?: string; portes?: { ciblee: boolean; ok: boolean; duree_s: number }[] }
+  worktree: string; analyse_dite?: string[]; sensibles_charge?: Sensible[]; porte_rapide?: string; portes?: { ciblee: boolean; ok: boolean; duree_s: number }[];
+  signaux_rejoues?: SignalRejoue[] }
 
 const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 /** Les fichiers du worktree hors du commit (modifiés, indexés, non suivis même cachés ; les ignorés exceptés), '' s'il est propre ; git muet : sale. */

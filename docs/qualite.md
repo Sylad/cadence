@@ -57,6 +57,8 @@ threshold until it means nothing, or sprinkle `eslint-disable`. The ratchet keep
    baseline — and refuses, leaving the file untouched, if anything got worse. `--init` refuses to run when the baseline
    exists: the baseline never goes up, it is only ever lowered.
 4. A tool that crashes or whose output cannot be read fails the command (exit 2); it never counts as « zero finding ».
+   A tool killed by a signal (ESLint by SIGSEGV under load) exits 128 + n instead (139), and is not replayed by the
+   script: the gate of `cadence run` replays the whole command once and notes it ([porte.md](porte.md), L932, L1026).
    A missing baseline also exits 2, and says how to create it.
 
 Counts, not line numbers, are compared: moving code inside a file does not move anything.

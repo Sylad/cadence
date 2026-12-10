@@ -65,7 +65,11 @@ déclarer en porte.test)`. The probable command is read from the repository, nev
   (exit 128 + n, such as V8's « Trace/breakpoint trap », 133; not a timeout, not the memory cap) is run again whole
   before it counts; green then, the gate goes on. Killed again, the gate is red and the run is handed back (`porte-rouge`)
   **without a correction pass**: a tool crash is not a fault of the code. `cadence analyse` replays a crashed tool
-  itself ([analyse.md](analyse.md)), and the gate does not replay its command a second time.
+  itself ([analyse.md](analyse.md)), and the gate does not replay its command a second time. A crash replayed green is
+  not dropped (L1026): it goes to the run state (`signaux_rejoues`: command, code, tool) and to the end detail of an
+  `integre` run, one `plantage rejoué : …` line each. The replay lives in the gate, never inside a tool script: L851 had
+  put one in `scripts/qualite.mjs` and took it out (299fea53), because there the crash ended as one stderr line thrown
+  away with the green.
 - **A gate in parts (L512).** `test` may be a list of parts, each played in its folder, each red replayed by the `replay`
   of the part that printed it (`testReplay` is then refused). `node --test` names a red test by its title only: its
   file is read from the `location:` line (L514).

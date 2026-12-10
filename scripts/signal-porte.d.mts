@@ -10,5 +10,11 @@ export function signalDit(code: number): string;
 export function rejouerSurSignal<T>(jouer: () => T, o: { code: (x: T) => number | null; dire: (code: number) => void; deja?: (x: T) => boolean }): { x: T; signal: number | null };
 /** Un outil d'analyse joué par `jouer()` : tué par un signal, rejoué une fois (dit par `dire`) ; tué encore, lève une erreur qui porte `signal`. */
 export function rejouerOutil<T extends { stderr?: string | null }>(jouer: () => T, outil: { name: string; command: string }, dire?: (ligne: string) => void): T;
+/** Un plantage rejoué une fois : la commande de porte, le code 128 + n, l'outil d'analyse qui s'est rejoué lui-même (L1026). */
+export type SignalRejoue = { commande: string; code: number; outil?: string };
+/** L1026 : les outils qu'une sortie d'analyse dit avoir rejoués elle-même après un signal. */
+export function outilsRejoues(texte: string): { outil: string; code: number }[];
+/** L1026 : la ligne d'un plantage rejoué, gardée dans l'état du run et reprise au détail de fin. */
+export function ligneSignalRejoue(x: SignalRejoue): string;
 /** Le refus d'un outil qui a levé : code 2, ou le code du signal qui l'a tué deux fois (L932). */
 export function refusDErreur(e: Error & { signal?: number }): { code: number; texte: string };

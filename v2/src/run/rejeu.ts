@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleDuTexte } from '../../../scripts/cle-porte.mjs'; // porte: (son ancien nom orchestrate: n'est plus lu)
 import { lignesARelire } from '../../../scripts/analyse.mjs';
-import { codeDeSignal, DEJA_REJOUE, rejouerSurSignal, signalDit } from '../../../scripts/signal-porte.mjs'; // une commande tuée par un signal, rejouée une fois (L932)
+import { codeDeSignal, DEJA_REJOUE, ligneSignalRejoue, outilsRejoues, rejouerSurSignal, signalDit, type SignalRejoue } from '../../../scripts/signal-porte.mjs'; // une commande tuée par un signal, rejouée une fois (L932) et notée (L1026)
 import { jouerRejeu, rejeuDeCommandeJouee, rejeuxDesTests, rejouerRouges } from '../../../scripts/rejeu-rouges.mjs';
 import { jouerSousPlafond, lignePlafondAtteint, plafondDuRun } from '../../../scripts/plafond-memoire.mjs'; // la commande et son rejeu dans un scope systemd plafonné
 import { delaiSelonWorkers, ligneWorkers, workersDeLaMachine, type WorkersPorte } from '../../../scripts/workers-charge.mjs'; // les workers de la porte selon la charge
@@ -13,11 +13,14 @@ export { lignesRepli, plafondDuRun, plafondMemoireDuDepot, sessionPlafonnee, typ
 export { avecMesure } from '../../../scripts/passes-porte-rouge.mjs'; // les commits d'une correction, écrits à côté de la mesure qui les lit
 
 export interface Sensible { test: string; ms: number; commande: string } // un test rouge dans la suite de la porte, vert rejoué seul
-type Joueur = { worktree: string; sensibles_charge?: Sensible[] }; // le run qui joue sa porte : son worktree et les tests sensibles déjà notés
+/** Ce que la porte note à l'état du run : les tests sensibles à la charge (L842) et les commandes ou outils tués par un signal, rejoués une fois (L1026). */
+export interface Rejoues { sensibles_charge?: Sensible[]; signaux_rejoues?: SignalRejoue[] }
+type Joueur = Rejoues & { worktree: string }; // le run qui joue sa porte : son worktree et ce qu'il a déjà noté
 
 export const ligneSensible = (x: Sensible) =>
   `test sensible à la charge : ${x.test} — rouge dans la suite, vert rejoué seul (${(x.ms / 1000).toFixed(1)} s) : compté vert, aucune correction pour lui (L842)`;
-export const lignesSensibles = (liste: Sensible[] = []) => liste.map(ligneSensible);
+/** Au détail de fin : les sensibles, puis les plantages rejoués — un rejeu vert ne jette pas le plantage (L1026, la raison du retrait de L851). */
+export const lignesRejoues = (e: Rejoues) => [...(e.sensibles_charge ?? []).map(ligneSensible), ...(e.signaux_rejoues ?? []).map(ligneSignalRejoue)];
 
 /** Les rejeux des commandes de test, lus dans le cadence.yaml du worktree (celui du commit jugé, comme la porte). */
 function rejeux(cwd: string) {
@@ -50,13 +53,18 @@ function rejeuSeul(e: Joueur, c: string, sortie: string, out: (l: string) => voi
 export const ligneSignal = (c: string, code: number) => `porte du run : « ${c} » tuée par un signal (${signalDit(code)}) au rejeu aussi — un plantage de l'outil, `
   + 'pas un rouge du code : aucune passe de correction lancée (L932) ; relancer le run, ou réparer l\'outil s\'il plante à chaque fois';
 
+/** L1026 : chaque plantage rejoué va à l'état du run (signaux_rejoues), pas seulement au journal. */
+function noterPlantages(e: Joueur, x: SignalRejoue[]) {
+  if (x.length) e.signaux_rejoues = [...(e.signaux_rejoues ?? []), ...x];
+}
+
 /** Une commande de la porte sous le plafond mémoire du run ; tuée par un signal (pas au délai, pas au plafond), rejouée une fois, dit (L932) —
  * sauf quand sa sortie dit qu'elle a déjà rejoué l'outil tué (scripts/analyse.mjs). `signal` : le code de la dernière passe, tuée elle aussi. */
 function lancer(c: string, e: Joueur, out: (l: string) => void, ms: number, workers: number) {
   const memoire = plafondDuRun(e.worktree), env = { ...process.env, CADENCE_TEST_WORKERS: String(workers) };
   const { x, signal } = rejouerSurSignal(() => jouerSousPlafond(memoire, c, { cwd: e.worktree, env, encoding: 'utf8', timeout: ms, maxBuffer: 64 << 20 }), {
     code: (j) => (j.plafond ? null : codeDeSignal(j.r)),
-    dire: (n) => out(`porte du run : « ${c} » tuée par un signal (${signalDit(n)}) : ${DEJA_REJOUE}`),
+    dire: (n) => { out(`porte du run : « ${c} » tuée par un signal (${signalDit(n)}) : ${DEJA_REJOUE}`); noterPlantages(e, [{ commande: c, code: n }]); },
     deja: (j) => `${j.r.stdout ?? ''}${j.r.stderr ?? ''}`.includes(DEJA_REJOUE),
   });
   return { ...x, memoire, signal };
@@ -68,6 +76,7 @@ type Jouee = { ok: boolean; sortie: string; stdout: string; signal?: number };
 function jouerCommande(c: string, e: Joueur, out: (l: string) => void, ms: number, workers: number): Jouee {
   const { r, plafond, memoire, signal } = lancer(c, e, out, ms, workers);
   const stdout = r.stdout ?? '', tout = `${stdout}${r.stderr ?? ''}`;
+  noterPlantages(e, outilsRejoues(tout).map((x) => ({ commande: c, ...x }))); // l'analyse a rejoué elle-même un outil tué (scripts/analyse.mjs)
   if (plafond) { out(`porte du run : ${lignePlafondAtteint(`« ${c} »`, memoire!)}`); return { ok: false, sortie: `$ ${c}\n${lignePlafondAtteint('la commande', memoire!)}\n${tout.slice(-4000)}`, stdout }; } // jamais rejouée ; rouge même sortie en 0 (un lanceur qui survit au worker tué)
   if (r.status === 0) return { ok: true, sortie: '', stdout };
   if (signal !== null) {

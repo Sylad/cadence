@@ -50,5 +50,19 @@ export function rejouerOutil(jouer, outil, dire = () => {}) {
   throw Object.assign(new Error(`${outil.name} : « ${outil.command} » ${raison} : ${`${x.stderr ?? ''}`.trim().slice(-300) || '(stderr vide)'}`), { signal });
 }
 
+const DEJA_LU = new RegExp(`^analyse : (.+) tué par un signal \\(code (\\d+), [^)]*\\) : ${DEJA_REJOUE.replace(/[()]/g, '\\$&')}$`, 'gm');
+/** L1026 : les outils qu'une sortie d'analyse dit avoir rejoués elle-même après un signal (rejouerOutil), `{ outil, code }` chacun. */
+export const outilsRejoues = (texte) => [...texte.matchAll(DEJA_LU)].map((m) => ({ outil: m[1], code: Number(m[2]) }));
+
+/**
+ * L1026 : la ligne d'un plantage rejoué (une commande de porte, ou un outil de son analyse), gardée dans l'état du run et reprise au détail de fin :
+ * un rejeu vert ne jette pas le plantage (L851 avait retiré pour cela son rejeu de scripts/qualite.mjs, 299fea53, qui ne le disait que sur stderr).
+ */
+export function ligneSignalRejoue({ commande, code, outil }) {
+  const qui = outil ? `« ${commande} », l'outil ${outil} tué` : `« ${commande} » tuée`, e = outil ? '' : 'e';
+  return `plantage rejoué : ${qui} par un signal (${signalDit(code)}), rejoué${e} une fois sans passe de correction (L932) — un plantage de l'outil, `
+    + 'à réparer s\'il revient d\'un run à l\'autre (L1026)';
+}
+
 /** Le refus d'un outil qui a levé : code 2 (rapport absent ou illisible), ou le code du signal qui l'a tué deux fois (L932). */
 export const refusDErreur = (e) => ({ code: e.signal ?? 2, texte: e.message });

@@ -5,9 +5,10 @@
 // tranche les mêmes constats sans voir la vérité. Mesure : part des constats fondés par relecteur, avant et après filtre, et coût.
 //   node scripts/precision-relecteurs.mjs --ajouter <releve.json> <rapport.md> --lot L --relecteur r --bras temoin|cadence [--projet p] [--cout $] [--duree s]
 //   node scripts/precision-relecteurs.mjs --trancher <releve.json> --revue N C1=fonde C2=sans-defaut C3=preexistant
-//   node scripts/precision-relecteurs.mjs --filtrer <releve.json> --revue N --depot <d> [--modele sonnet] [--a-blanc]
+//   node scripts/precision-relecteurs.mjs --filtrer <releve.json> --revue N --depot <d> [--modele sonnet] [--avec-claude-md] [--a-blanc]
 //   node scripts/precision-relecteurs.mjs --resumer <releve.json>
-// --filtrer lance une session `claude -p` facturée. Mode d'emploi : docs/mesures/precision-relecteurs-l969.md.
+// --filtrer lance une session `claude -p` facturée. Le filtre juge sans les CLAUDE.md du projet ni de l'utilisateur (`omitClaudeMd` de son
+// agent, L1010) ; --avec-claude-md joue le bras de comparaison, avec eux, sur les mêmes constats. Mode d'emploi : docs/mesures/precision-relecteurs-l969.md.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -18,6 +19,11 @@ const RACINE = join(fileURLToPath(import.meta.url), '..', '..');
 export const AGENT_FILTRE = join(RACINE, 'docs/mesures/precision-relecteurs-l969/filtre-constats.md');
 export const STATUTS = ['fonde', 'sans-defaut', 'preexistant'];
 export const BRAS = ['temoin', 'cadence'];
+/**
+ * `claudeMdExcludes` d'une session sans aucun CLAUDE.md (le même que `SANS_CLAUDE_MD` de src/session-claude/launch.ts) : `omitClaudeMd`
+ * ne s'applique qu'à un sous-agent, or le filtre est l'agent principal de sa session (`--agent`) ; mesuré en Claude Code 2.1.337.
+ */
+export const SANS_CLAUDE_MD = ['**/CLAUDE.md', '**/CLAUDE.local.md'];
 const GRAVITES = { blocking: 'blocking', bloquant: 'blocking', major: 'major', majeur: 'major', minor: 'minor', mineur: 'minor' };
 
 /** Le libellé d'une ligne, sans puce, dièses ni gras en tête : « - **Not verified**: x » → « not verified**: x ». */
@@ -153,11 +159,20 @@ export const briefDuFiltre = (depot, revue) => [
   ...revue.constats.map((c) => `${c.id}. ${c.texte}`),
 ].join('\n');
 
-export const argsFiltre = (brief, definition, modele) => [
-  '-p', brief, '--output-format', 'json', '--model', modele,
-  '--agents', JSON.stringify({ 'filtre-constats': definition }), '--agent', 'filtre-constats',
-  '--permission-mode', 'bypassPermissions', '--disallowedTools', 'Edit', 'Write', 'NotebookEdit', 'Bash(git push:*)',
-];
+/**
+ * Arguments de la session du filtre. Un agent `omitClaudeMd` reçoit `claudeMdExcludes` (SANS_CLAUDE_MD) dans `--settings` ;
+ * `avecClaudeMd` (bras de comparaison, L1010) le lui retire : même agent, même brief, avec les CLAUDE.md.
+ */
+export function argsFiltre(brief, definition, modele, avecClaudeMd = false) {
+  const { omitClaudeMd, ...sansDrapeau } = definition;
+  const sansClaudeMd = Boolean(omitClaudeMd) && !avecClaudeMd;
+  return [
+    '-p', brief, '--output-format', 'json', '--model', modele,
+    '--agents', JSON.stringify({ 'filtre-constats': sansClaudeMd ? definition : sansDrapeau }), '--agent', 'filtre-constats',
+    ...(sansClaudeMd ? ['--settings', JSON.stringify({ claudeMdExcludes: SANS_CLAUDE_MD })] : []),
+    '--permission-mode', 'bypassPermissions', '--disallowedTools', 'Edit', 'Write', 'NotebookEdit', 'Bash(git push:*)',
+  ];
+}
 
 /** Les statuts du filtre : le dernier bloc ```json de sa réponse, un statut par constat de la revue. */
 export function statutsDuFiltre(reponse, revue) {
@@ -173,24 +188,36 @@ export function statutsDuFiltre(reponse, revue) {
   return paires;
 }
 
-/** `--filtrer` : une session neuve tranche les constats d'une revue ; statuts, coût et durée vont au relevé. */
-export function filtrer(fichier, n, { depot, modele = 'sonnet', aBlanc = false }) {
-  if (!depot) throw new Error('--depot est requis : le clone du projet au commit relu');
-  const releve = lireReleve(fichier);
-  const revue = revueN(releve, n);
-  if (!revue.constats.length) return `revue n° ${n} : aucun constat, rien à filtrer`;
-  const args = argsFiltre(briefDuFiltre(depot, revue), definitionAgent(readFileSync(AGENT_FILTRE, 'utf8')), modele);
-  if (aBlanc) return `(cd ${guillemets(depot)} && claude ${args.map(guillemets).join(' ')})`;
+/** La session `claude -p` du filtre, dans le dépôt : sa sortie JSON et sa durée ; une sortie illisible ou un échec lève une erreur. */
+function sessionFiltre(args, depot) {
   const debut = Date.now();
   const p = spawnSync('claude', args, { cwd: depot, encoding: 'utf8', timeout: 30 * 60_000, maxBuffer: 64 * 1024 * 1024 });
   const dureeS = Math.round((Date.now() - debut) / 1000);
   let json = null;
   try { json = JSON.parse(p.stdout); } catch { /* sortie illisible : l'erreur ci-dessous la cite */ }
   if (p.status !== 0 || typeof json?.result !== 'string') throw new Error(`claude a échoué (code ${p.status}) : ${(p.stderr || p.stdout).slice(0, 300)}`);
-  appliquerStatuts(revue, statutsDuFiltre(json.result, revue), 'filtre');
-  revue.filtre = { modele, coutUsd: json.total_cost_usd ?? null, dureeS, reponse: json.result };
+  return { json, dureeS };
+}
+
+/**
+ * `--filtrer` : une session neuve tranche les constats d'une revue ; statuts, coût et durée vont au relevé, sous `filtre` (sans
+ * CLAUDE.md, `claudeMd: false`) ou, avec `avecClaudeMd`, sous `filtreAvecClaudeMd` (le bras de comparaison de L1010).
+ */
+export function filtrer(fichier, n, { depot, modele = 'sonnet', aBlanc = false, avecClaudeMd = false }) {
+  if (!depot) throw new Error('--depot est requis : le clone du projet au commit relu');
+  const releve = lireReleve(fichier);
+  const revue = revueN(releve, n);
+  if (!revue.constats.length) return `revue n° ${n} : aucun constat, rien à filtrer`;
+  const definition = definitionAgent(readFileSync(AGENT_FILTRE, 'utf8'));
+  const args = argsFiltre(briefDuFiltre(depot, revue), definition, modele, avecClaudeMd);
+  if (aBlanc) return `(cd ${guillemets(depot)} && claude ${args.map(guillemets).join(' ')})`;
+  const { json, dureeS } = sessionFiltre(args, depot);
+  const champ = avecClaudeMd ? 'filtreAvecClaudeMd' : 'filtre';
+  appliquerStatuts(revue, statutsDuFiltre(json.result, revue), champ);
+  revue[champ] = { modele, claudeMd: avecClaudeMd || !definition.omitClaudeMd, coutUsd: json.total_cost_usd ?? null, dureeS, reponse: json.result };
   ecrireReleve(fichier, releve);
-  return `revue n° ${n} filtrée : ${revue.constats.filter((c) => c.filtre === 'fonde').length}/${revue.constats.length} gardé(s), ${revue.filtre.coutUsd ?? '?'} $, ${dureeS} s`;
+  const bras = revue[champ].claudeMd ? 'avec CLAUDE.md' : 'sans CLAUDE.md';
+  return `revue n° ${n} filtrée (${bras}) : ${revue.constats.filter((c) => c[champ] === 'fonde').length}/${revue.constats.length} gardé(s), ${revue[champ].coutUsd ?? '?'} $, ${dureeS} s`;
 }
 
 const pct = (a, b) => (b ? `${Math.round((100 * a) / b)} %` : 'n/d');
@@ -222,7 +249,29 @@ export function chiffres(revues) {
   };
 }
 
-/** `--resumer` : une ligne par relecteur et par bras du témoin, puis le total. */
+/**
+ * Le filtre sans CLAUDE.md contre le filtre avec (L1010), sur les MÊMES constats : ceux que la vérité a tranchés et que les deux bras
+ * ont filtrés. Seules comptent les revues dont `filtre` a tourné sans CLAUDE.md (`claudeMd: false`) et qui ont `filtreAvecClaudeMd` ;
+ * un `filtre` d'avant L1010 (sans `claudeMd`) tournait avec, il est à rejouer. Coûts : ceux des deux sessions de ces revues.
+ */
+export function comparerClaudeMd(revues) {
+  const paires = revues.filter((r) => r.filtre?.claudeMd === false && r.filtreAvecClaudeMd?.claudeMd === true);
+  const communs = paires.flatMap((r) => r.constats.filter((c) => c.verite && c.filtre && c.filtreAvecClaudeMd));
+  const bras = (champ) => {
+    const gardes = communs.filter((c) => c[champ] === 'fonde');
+    const perdus = communs.filter((c) => c.verite === 'fonde' && c[champ] !== 'fonde');
+    const precision = pct(gardes.filter((c) => c.verite === 'fonde').length, gardes.length);
+    return { gardes: gardes.length, precision, perdus: perdus.length, perdusGraves: perdus.filter(grave).length };
+  };
+  return {
+    revues: paires.length, constats: communs.length, fondes: communs.filter((c) => c.verite === 'fonde').length,
+    sans: { ...bras('filtre'), coutUsd: somme(paires.map((r) => r.filtre.coutUsd)) },
+    avec: { ...bras('filtreAvecClaudeMd'), coutUsd: somme(paires.map((r) => r.filtreAvecClaudeMd.coutUsd)) },
+    desaccords: communs.filter((c) => c.filtre !== c.filtreAvecClaudeMd).length,
+  };
+}
+
+/** `--resumer` : une ligne par relecteur et par bras du témoin, puis le total ; puis, dès qu'un bras avec CLAUDE.md a tourné, la comparaison de L1010. */
 export function resumer(releve) {
   const groupes = new Map();
   for (const r of releve.revues) {
@@ -237,11 +286,21 @@ export function resumer(releve) {
     const c = chiffres(revues);
     lignes.push(`| ${cle} | ${c.revues} | ${c.constats} (${c.tranches}) | ${c.fondes} | ${c.sansDefaut} | ${c.preexistantsBloquants} | ${c.precision} | ${c.gardes}/${c.filtres} | ${c.precisionFiltre} | ${c.perdus} (${c.perdusGraves}) | ${c.coutRevuesUsd.toFixed(2)} | ${c.coutFiltreUsd.toFixed(2)} |`);
   }
+  if (releve.revues.some((r) => r.filtreAvecClaudeMd)) {
+    lignes.push('', 'Filtre sans contre avec CLAUDE.md (L1010), sur les mêmes constats :', '',
+      '| Relecteur · bras | Revues | Constats communs | Fondés | Sans : gardés | Sans : précision | Sans : perdus (graves) | Avec : gardés | Avec : précision | Avec : perdus (graves) | Désaccords | Coût sans ($) | Coût avec ($) |',
+      '|---|---|---|---|---|---|---|---|---|---|---|---|---|');
+    for (const [cle, revues] of [...[...groupes].sort(), ['total', releve.revues]]) {
+      const c = comparerClaudeMd(revues);
+      const bras = (b) => `${b.gardes} | ${b.precision} | ${b.perdus} (${b.perdusGraves})`;
+      lignes.push(`| ${cle} | ${c.revues} | ${c.constats} | ${c.fondes} | ${bras(c.sans)} | ${bras(c.avec)} | ${c.desaccords} | ${c.sans.coutUsd.toFixed(2)} | ${c.avec.coutUsd.toFixed(2)} |`);
+    }
+  }
   return `${lignes.join('\n')}\n`;
 }
 
 const option = (argv, nom) => { const i = argv.indexOf(nom); return i >= 0 ? argv[i + 1] : undefined; };
-const USAGE = 'usage : --ajouter <releve> <rapport> --lot L --relecteur r --bras temoin|cadence | --trancher <releve> --revue N C1=fonde … | --filtrer <releve> --revue N --depot d [--modele m] [--a-blanc] | --resumer <releve>';
+const USAGE = 'usage : --ajouter <releve> <rapport> --lot L --relecteur r --bras temoin|cadence | --trancher <releve> --revue N C1=fonde … | --filtrer <releve> --revue N --depot d [--modele m] [--avec-claude-md] [--a-blanc] | --resumer <releve>';
 
 export function main(argv) {
   const commande = ['--ajouter', '--trancher', '--filtrer', '--resumer'].find((c) => argv.includes(c));
@@ -254,7 +313,7 @@ export function main(argv) {
     return ajouter(releve, rapport, { lot: option(argv, '--lot'), relecteur: option(argv, '--relecteur'), bras: option(argv, '--bras'), projet: option(argv, '--projet'), cout: option(argv, '--cout'), duree: option(argv, '--duree') });
   }
   if (commande === '--trancher') return trancher(releve, option(argv, '--revue'), argv.filter((a) => /^C\d+=/.test(a)));
-  return filtrer(releve, option(argv, '--revue'), { depot: option(argv, '--depot'), modele: option(argv, '--modele'), aBlanc: argv.includes('--a-blanc') });
+  return filtrer(releve, option(argv, '--revue'), { depot: option(argv, '--depot'), modele: option(argv, '--modele'), aBlanc: argv.includes('--a-blanc'), avecClaudeMd: argv.includes('--avec-claude-md') });
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

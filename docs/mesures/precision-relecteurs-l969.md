@@ -56,6 +56,38 @@ un constat, et laisse alors le relevé tel quel. `--a-blanc` donne la commande s
 Les préexistants signalés graves se comptent à part. S'ils restent au-dessus de zéro, la règle L891 (constat du lot ou
 préexistant) doit s'étendre au `code-reviewer`.
 
+## Le filtre sans CLAUDE.md (L1010)
+
+Idée d'elephant-goldfish-model (02-12) : un relecteur qui n'a pas le `CLAUDE.md` du projet juge le texte seul, sans les
+règles et l'histoire que la session d'écriture avait aussi. Le filtre porte donc `omitClaudeMd: true`, comme
+le `reference-verifier` de `cadence ref analyse`. Le `code-reviewer` garde le `CLAUDE.md` : les règles du projet font partie
+de ce qu'il relit.
+
+Claude Code n'applique `omitClaudeMd` qu'à un sous-agent. Le filtre et le `reference-verifier` sont l'agent principal de leur
+session (`--agent`). Le drapeau seul est alors sans effet : L138 l'a mesuré en 2.1.271, et la mesure a été refaite en 2.1.337,
+avec un dépôt dont le `CLAUDE.md` porte un mot secret, cité par la session avec ou sans le drapeau. La session
+reçoit donc aussi `claudeMdExcludes: ["**/CLAUDE.md", "**/CLAUDE.local.md"]` dans son `--settings`. Avec ce réglage, le mot
+secret n'est plus cité, ni ceux de `.claude/CLAUDE.md` et `CLAUDE.local.md` d'un sous-dossier. Le filtre peut encore ouvrir
+le `CLAUDE.md` avec `Read` quand un constat cite une règle du projet ; il ne l'a simplement plus d'office dans son contexte.
+
+Mesure : la précision du filtre avec et sans `CLAUDE.md`, **sur les mêmes constats**. Après le `--filtrer` habituel (sans
+`CLAUDE.md`), jouer le bras de comparaison sur la même revue :
+
+```sh
+node scripts/precision-relecteurs.mjs --filtrer $R --revue 3 --depot ~/projets/aether --avec-claude-md
+```
+
+Ses statuts vont sous `filtreAvecClaudeMd`, à côté de ceux du filtre, qui ne bougent pas. `--resumer` ajoute alors une
+seconde table. Elle ne compte que les constats tranchés par la vérité et filtrés par les deux bras. Pour chaque bras, elle
+donne les gardés, la précision, les fondés perdus (dont graves) et le coût, puis le nombre de désaccords entre les deux bras.
+Un filtre joué avant L1010 avait le `CLAUDE.md` (son relevé ne porte pas `claudeMd: false`) : il n'entre pas dans la
+comparaison, et cette revue se rejoue.
+
+Règle : le filtre reste sans `CLAUDE.md` si sa précision est au moins celle du bras avec, à 5 points près, et s'il ne perd
+pas plus de fondés graves. Sinon, `omitClaudeMd` est retiré de son agent. Le `reference-verifier` suit la même décision, sauf
+si la mesure de `ref analyse` dit le contraire.
+
 ## Résultats
 
-Pas encore relevé : la mesure commence avec les lots du témoin D-46.
+Pas encore relevé : la mesure commence avec les lots du témoin D-46. La comparaison avec et sans `CLAUDE.md` (L1010)
+attend elle aussi les premières revues tranchées.

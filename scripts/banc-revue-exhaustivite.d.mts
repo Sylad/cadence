@@ -29,7 +29,7 @@ export const BRAS: string[];
 export function lireCas(dossier?: string): Cas[];
 export function monterCas(cas: Cas, cible: string): string;
 export function briefDeRevue(depot: string, cas: Cas): string;
-export function definitionAgent(texte: string): { description: string; prompt: string; tools?: string[] };
+export function definitionAgent(texte: string): { description: string; prompt: string; tools?: string[]; omitClaudeMd?: true };
 export function textesDesBras(racine?: string, ref?: string): { avec: string; sans: string };
 export function argsClaude(brief: string, definition: object, modele: string): string[];
 export function verdictDe(rapport: string): string;

@@ -74,7 +74,8 @@ export function definitionAgent(texte) {
   const champ = (nom) => new RegExp(`^${nom}: (.+)$`, 'm').exec(m[1])?.[1].trim();
   const description = champ('description'), tools = champ('tools');
   if (!description) throw new Error('agent sans description');
-  return { description, prompt: m[2].trim(), ...(tools ? { tools: tools.split(',').map((t) => t.trim()) } : {}) };
+  const omit = champ('omitClaudeMd') === 'true' ? { omitClaudeMd: true } : {};
+  return { description, prompt: m[2].trim(), ...(tools ? { tools: tools.split(',').map((t) => t.trim()) } : {}), ...omit };
 }
 
 /** Texte de l'agent pour chaque bras : `avec` celui du dépôt, `sans` celui de `ref` ou, par défaut, du parent du commit qui a ajouté la marque. */

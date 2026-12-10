@@ -75,7 +75,19 @@ export interface AgentDef {
   description: string;
   prompt: string;
   tools?: string[];
+  /**
+   * `omitClaudeMd: true` du frontmatter (L1010) : l'agent juge sans les CLAUDE.md du projet, de ses dossiers parents ni de l'utilisateur.
+   * Claude Code ne l'applique qu'à un sous-agent ; lancé par `--agent`, l'agent est l'agent principal et le CLAUDE.md reste chargé
+   * (mesuré en 2.1.271 par L138, revérifié en 2.1.337) : la session reçoit donc aussi `claudeMdExcludes` (`SANS_CLAUDE_MD`) dans son `--settings`.
+   */
+  omitClaudeMd?: true;
 }
+
+/**
+ * Les motifs `claudeMdExcludes` d'une session sans aucun CLAUDE.md : ceux du projet, de ses sous-dossiers et de ses parents, et celui
+ * de l'utilisateur (mesuré en 2.1.337 : les trois fichiers d'un dépôt de test ne sont plus dans le contexte, ni leurs jetons).
+ */
+export const SANS_CLAUDE_MD = ['**/CLAUDE.md', '**/CLAUDE.local.md'];
 
 export interface LaunchOutcome {
   code: number;
@@ -190,16 +202,17 @@ export function enabledPlugins(files: string[]): string[] {
 export const BOUNDS_HOOK = { matcher: 'Write|Edit|MultiEdit', hooks: [{ type: 'command', command: 'command -v cadence >/dev/null 2>&1 && cadence claude-hook bornes || true' }] };
 
 /**
- * `--settings` d'une session : un JSON qui ne porte que les plugins de l'utilisateur et du projet à `false` et, pour
- * une étape qui écrit les fichiers du lot, le hook de bornes (`BOUNDS_HOOK`). Un plugin désactivé n'enregistre ni ses
+ * `--settings` d'une session : un JSON qui ne porte que les plugins de l'utilisateur et du projet à `false`, pour
+ * une étape qui écrit les fichiers du lot, le hook de bornes (`BOUNDS_HOOK`) et, pour un agent `omitClaudeMd`, `claudeMdExcludes`. Un plugin désactivé n'enregistre ni ses
  * hooks (celui de démarrage de superpowers injecte 3,4 ko) ni ses skills : le contexte qu'une session, qui n'en appelle
  * aucun, ne paie plus (mesure : `docs/mesures/contexte-session-2026-10-28.md`). Rien d'autre n'est touché ni relayé :
  * les réglages de l'utilisateur et du projet s'appliquent avec leur précédence normale (`--settings` l'emporte sur un
  * projet qui active le plugin, vérifié), ses hooks compris. En argument, pas dans un fichier : des identifiants
  * seulement (`nom@marketplace`, aucun secret), 1 000 plugins pèsent 50 ko sous la limite d'un argument Linux (128 ko).
  */
-const settingsArgs = (spec: StepSpec): string[] => {
+const settingsArgs = (spec: StepSpec, agents: Record<string, AgentDef>): string[] => {
   const settings: Record<string, unknown> = {};
+  if (agentOf(spec, agents)?.omitClaudeMd) settings.claudeMdExcludes = SANS_CLAUDE_MD;
   if (spec.disablePlugins?.length) settings.enabledPlugins = Object.fromEntries(spec.disablePlugins.map((id) => [id, false]));
   if (spec.boundsHook) settings.hooks = { PostToolUse: [BOUNDS_HOOK] };
   return Object.keys(settings).length ? ['--settings', JSON.stringify(settings)] : [];
@@ -220,7 +233,7 @@ function claudeArgs(spec: StepSpec, agents: Record<string, AgentDef>, prompt: st
   }
   args.push(...session, '--permission-mode', spec.permissionMode);
   for (const d of spec.addDirs) args.push('--add-dir', d);
-  args.push(...settingsArgs(spec), '--disallowedTools', ...DISALLOWED);
+  args.push(...settingsArgs(spec, agents), '--disallowedTools', ...DISALLOWED);
   if (spec.mcpConfig) args.push('--strict-mcp-config', '--mcp-config', spec.mcpConfig);
   return args;
 }
@@ -251,13 +264,14 @@ export function readAgents(dir: string): Record<string, AgentDef> {
     const text = readFileSync(join(dir, f), 'utf8');
     const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(text);
     if (!m) continue;
-    const meta = parse(m[1]) as { name?: string; description?: string; tools?: string };
+    const meta = parse(m[1]) as { name?: string; description?: string; tools?: string; omitClaudeMd?: unknown };
     if (!meta?.name || !meta.description) continue;
     out[meta.name] = {
       description: meta.description,
       prompt: m[2].trim(),
       // Outils restreints : StructuredOutput ajouté, sinon --json-schema reste sans effet (la session finit en texte).
       ...(meta.tools ? { tools: [...String(meta.tools).split(',').map((t) => t.trim()).filter(Boolean), 'StructuredOutput'] } : {}),
+      ...(meta.omitClaudeMd === true ? { omitClaudeMd: true as const } : {}),
     };
   }
   return out;

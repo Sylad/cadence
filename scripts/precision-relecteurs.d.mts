@@ -6,6 +6,16 @@ export interface Constat {
   texte: string;
   verite: Statut | null;
   filtre: Statut | null;
+  /** Statut du bras de comparaison de L1010 (filtre avec les CLAUDE.md), absent tant qu'il n'a pas tourné. */
+  filtreAvecClaudeMd?: Statut | null;
+}
+export interface SessionFiltre {
+  modele: string;
+  /** La session avait les CLAUDE.md ; absent (avant L1010) : elle les avait. */
+  claudeMd?: boolean;
+  coutUsd: number | null;
+  dureeS: number;
+  reponse: string;
 }
 export interface Revue {
   lot: string;
@@ -15,7 +25,8 @@ export interface Revue {
   rapport: string;
   coutUsd: number | null;
   dureeS: number | null;
-  filtre: { modele: string; coutUsd: number | null; dureeS: number; reponse: string } | null;
+  filtre: SessionFiltre | null;
+  filtreAvecClaudeMd?: SessionFiltre | null;
   constats: Constat[];
 }
 export interface Releve {
@@ -37,7 +48,23 @@ export interface Chiffres {
   coutRevuesUsd: number;
   coutFiltreUsd: number;
 }
+export interface BrasFiltre {
+  gardes: number;
+  precision: string;
+  perdus: number;
+  perdusGraves: number;
+  coutUsd: number;
+}
+export interface ComparaisonClaudeMd {
+  revues: number;
+  constats: number;
+  fondes: number;
+  sans: BrasFiltre;
+  avec: BrasFiltre;
+  desaccords: number;
+}
 export const AGENT_FILTRE: string;
+export const SANS_CLAUDE_MD: string[];
 export const STATUTS: Statut[];
 export const BRAS: string[];
 export function extraireConstats(rapport: string): Constat[];
@@ -49,9 +76,10 @@ export function ajouter(
 ): string;
 export function trancher(fichier: string, n: string | undefined, paires: string[]): string;
 export function briefDuFiltre(depot: string, revue: Revue): string;
-export function argsFiltre(brief: string, definition: object, modele: string): string[];
+export function argsFiltre(brief: string, definition: { omitClaudeMd?: true } & object, modele: string, avecClaudeMd?: boolean): string[];
 export function statutsDuFiltre(reponse: string, revue: Revue): string[];
-export function filtrer(fichier: string, n: string | undefined, o: { depot?: string; modele?: string; aBlanc?: boolean }): string;
+export function filtrer(fichier: string, n: string | undefined, o: { depot?: string; modele?: string; aBlanc?: boolean; avecClaudeMd?: boolean }): string;
 export function chiffres(revues: Revue[]): Chiffres;
+export function comparerClaudeMd(revues: Revue[]): ComparaisonClaudeMd;
 export function resumer(releve: Releve): string;
 export function main(argv: string[]): string;

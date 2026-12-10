@@ -30,7 +30,11 @@ describe('L768 — aucune porte n\'attend un créneau de porte', () => {
   });
 
   it('verify --gate ne prend de porte.gate que host, install et refs', () => {
-    expect(lire('src/verify/verify-gate-remote.ts')).toContain('const { host, install, refs } = config.gate ?? {};');
+    // L1030 : host est lu à part (il l'emporte sur la machine que retient lancement:), install et refs ensemble ; ni overflow ni maxParallel
+    const src = lire('src/verify/verify-gate-remote.ts');
+    expect(src).toContain('const { install, refs } = config.gate ?? {};');
+    expect(src).toContain('const fixe = ctx.config.gate?.host;');
+    expect(src).not.toMatch(/overflow|maxParallel/);
   });
 
   it('docs/remote-gate.md le dit, et ne promet plus qu\'une porte attend', () => {

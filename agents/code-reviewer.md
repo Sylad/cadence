@@ -36,7 +36,9 @@ fact. If the path or the id is missing, or the lot has no commit to review, say 
    calls it, far enough to know whether a caller is broken.
 5. **Run what verifies**: the project's tests, type check and linter, with the commands found in
    step 1. When the brief says the program already ran the tests and the build, take those results as given: do not rerun them
-   (nor rebuild), and run only a check they do not cover. A linter or coverage tool the project does not have goes under "not verified": it is
+   (nor rebuild), and run only a check they do not cover. In a cadence project (a `cadence.yaml` with `porte:`), play the targeted
+   tests with `cadence verify --gate --sha <sha> --tests <file1>,<file2>` (needs `porte.testReplay`) and the full gate with `cadence verify --gate --sha <sha>`
+   rather than the runner itself: they run where the gate runs (`porte.gate.host`, or the machine the `lancement:` key keeps, L1030), not on the lead's machine. A linter or coverage tool the project does not have goes under "not verified": it is
    not a finding. Do not run a command that deploys, publishes, pushes, migrates data or reaches a
    remote system, and never run a build whose output directory is used live — the hint is an
    output directory that a `bin` entry or a symlink on the PATH points to; list what you did not

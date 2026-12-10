@@ -10,7 +10,7 @@ import { sharedStateDir } from '../session/state.js';
 import { holdRepo, namedFiles, uncommittedFiles } from '../repo/repo-held.js';
 import { activeLock, releaseLock, REPO_LOCK, takeLock } from '../porte/lock.js';
 import { failedTests, hasUnnamedFailure, unloadedSuites } from '../porte/baseline.js';
-import { TEST_WORKERS_ENV } from '../porte/workers.js';
+import { shellArg, TEST_WORKERS_ENV } from '../porte/workers.js';
 import { delaiSelonWorkers, ligneWorkers, workersSelonCharge } from '../../scripts/workers-charge.mjs'; // les workers d'une porte locale selon la charge de la machine
 import { configuredCap } from '../registre/status.js';
 import { cadenceHome } from '../registre/registry.js';
@@ -18,6 +18,7 @@ import { etapePublication } from '../repo/tenue.js';
 import { gateLabel, gateReplayable, gateUnnamed, replayGate, runGate, type GateTest } from '../porte/gate-parts.js';
 import { copyDeps, copyIgnoredFiles, git, gitFailure, ignoredDeps, isCopiedDep } from '../porte/worktree.js';
 import { avantLaPorte } from './verify-gate-avant.js';
+import type { MachineDePorte } from '../lead/lancement.js';
 import { tryRemote } from './verify-gate-remote.js';
 import { GATE_TIMEOUT_MS, type Ran } from '../porte/remote-gate.js';
 import { ignorerPerime, lignesPerime, remettreANiveau } from '../../scripts/environnement-porte.mjs';
@@ -126,6 +127,8 @@ export interface GateCtx {
   memoryMax?: string | null;
   /** La sonde du systemd de l'utilisateur, pour les tests (défaut : essayée avec les options exactes du lancement). */
   memoryProbe?: Sonde;
+  /** L1030 : la machine de la porte selon la clé `lancement:` (défaut : les sondes de cette clé, lancées seulement si une machine déclare `porte`). */
+  machineDePorte?: (start: string, env: NodeJS.ProcessEnv) => MachineDePorte | null;
   /** Charge de la machine, load average à 1 min (défaut : celle du système) ; sert au calcul de CADENCE_TEST_WORKERS d'une porte locale. */
   load?: number;
 }
@@ -343,26 +346,56 @@ function takeGateLock(ctx: GateCtx): (() => void) | null {
 }
 
 async function playGate(ctx: GateCtx): Promise<number> {
-  const { repo, sha, config, out } = ctx;
-  const allSteps = gateSteps(config);
-  const short = sha.slice(0, 7);
-  const base = ctx.env ?? process.env;
-  const { env, timeoutMs, ready, mem } = localGate(ctx, base, short);
+  const allSteps = gateSteps(ctx.config);
   // Rien à rejouer, la parité porte ↔ CI, une acceptation scellée par la session qui code (L990) : dits avant de jouer.
-  const avant = avantLaPorte({ repo, sha, config, steps: allSteps.length, out });
+  const avant = avantLaPorte({ repo: ctx.repo, sha: ctx.sha, config: ctx.config, steps: allSteps.length, out: ctx.out });
   if (avant !== null) return avant;
+  return playSteps(ctx, allSteps, ctx.config, true);
+}
+
+/**
+ * Les étapes jouées sur l'hôte (`gate.host`, ou la machine que retient `lancement:`, L1030), sinon sur cette machine ; `verrou` : une porte locale
+ * à la fois par dépôt (L934) ; les portes sur un hôte jouent en parallèle par conception (L403 R17, L515).
+ */
+async function playSteps(ctx: GateCtx, allSteps: Step[], config: PorteConfig, verrou: boolean): Promise<number> {
+  const { repo, sha } = ctx;
+  const short = sha.slice(0, 7);
+  const { env, timeoutMs, ready, mem } = localGate(ctx, ctx.env ?? process.env, short);
   const obstacle = mainTreeObstacle(repo, sha);
   const mode = ctx.verify?.inPlace;
   const remote = await tryRemote(ctx, short, (exec, emit) => runSteps(allSteps, exec, emit, config, short));
   if (remote !== null) return remote;
-  // Une porte locale à la fois par dépôt (L934) ; les portes sur l'hôte (gate.host) jouent en parallèle par conception (L403 R17, L515).
-  const release = takeGateLock(ctx);
+  const release = verrou ? takeGateLock(ctx) : () => {};
   if (!release) return 2;
   try {
-    return await playLocal(ctx, { allSteps, short, env, timeoutMs, ready, mem, obstacle, mode });
+    return await playLocal({ ...ctx, config }, { allSteps, short, env, timeoutMs, ready, mem, obstacle, mode });
   } finally {
     release();
   }
+}
+
+/**
+ * `cadence verify --gate --sha <sha> --tests a,b` (L1030) : les tests ciblés d'une revue, joués là où la porte joue (`gate.host`, la machine que
+ * retient `lancement:`, sinon une copie jetable de cette machine) au sha, par `porte.testReplay` où `{files}` devient les fichiers donnés. Ni build,
+ * ni rejeu des rouges, ni verdict noté : ce n'est pas la porte du sha, le hook pre-push n'en lit rien. 0 vert, 1 rouge, 2 rien joué (pas de
+ * `testReplay`, liste vide ou chemin refusé).
+ */
+export async function verifyTests(ctx: GateCtx, files: string[]): Promise<number> {
+  const short = ctx.sha.slice(0, 7);
+  const replay = ctx.config.testReplay;
+  if (!replay) {
+    ctx.out(`verify --gate ${short} --tests : porte.testReplay absent de cadence.yaml (commande à {files}) — rien n'est joué`);
+    return 2;
+  }
+  const refuse = files.find((f) => !f || f.startsWith('/') || f.startsWith('-') || f.split('/').includes('..'));
+  if (!files.length || refuse !== undefined) {
+    ctx.out(`verify --gate ${short} --tests : ${files.length ? `chemin refusé « ${refuse} » (relatif au dépôt, sans « .. »)` : 'aucun fichier'} — rien n'est joué`);
+    return 2;
+  }
+  const cmd = replay.replaceAll('{files}', () => files.map(shellArg).join(' ')); // comme le rejeu seul des rouges (workers.ts)
+  ctx.out(`verify --gate ${short} --tests : ${files.length} fichier(s) de test, porte.testReplay ; aucun verdict noté pour le sha`);
+  // sans testReplay dans la config jouée : un rouge ciblé n'est pas rejoué seul, il est le résultat demandé
+  return playSteps(ctx, [{ name: 'tests', cmd, gate: cmd }], { ...ctx.config, testReplay: undefined }, false);
 }
 
 /** La porte jouée sur cette machine, en place ou dans une copie jetable, verrou des portes du dépôt tenu. */

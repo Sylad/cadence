@@ -22,13 +22,23 @@ const SYSTEMES_DEFAUT = ['linux', 'wsl'];
 /** Délai de la commande des sondes : au-delà, la disponibilité est inconnue. */
 const DELAI_SONDES_MS = 15_000;
 
+/**
+ * Une machine déclarée ; `porte` (L1030) : où `cadence verify --gate` joue la porte quand elle la retient, une destination ssh (`dark-wsl`,
+ * `user@machine`) ou `local` (cette machine, celle qui lance la porte).
+ */
+interface MachineDeclaree {
+  id: string;
+  seuils: Seuils;
+  porte?: string;
+}
+
 interface Lancement {
   /** Le cadence.yaml qui déclare la clé. */
   file: string;
   /** Commande lancée par `sh -c` dans le dossier de ce fichier ; sa sortie est le JSON des sondes. */
   sondes: string;
   /** Les machines retenues, dans l'ordre déclaré (départage à processeur égal), avec leurs seuils ; null : toutes celles de la sortie. */
-  machines: { id: string; seuils: Seuils }[] | null;
+  machines: MachineDeclaree[] | null;
   systemes: string[];
   seuils: Seuils;
 }
@@ -66,13 +76,20 @@ function lireSeuils(v: unknown, chemin: string, base: Seuils): Seuils {
   return out;
 }
 
-/** Une entrée de `lancement.machines` : un id, ou `{ id, seuils }` dont les seuils se posent sur ceux de `lancement.seuils`. */
-function lireMachine(m: unknown, i: number, seuils: Seuils): { id: string; seuils: Seuils } {
+/** `porte` d'une machine : `local`, ou une destination ssh sans espace qui ne commence pas par « - » (ssh la lirait comme une option). */
+function lirePorte(v: unknown, chemin: string): string {
+  if (typeof v === 'string' && v.trim() && !/\s/.test(v.trim()) && !v.trim().startsWith('-')) return v.trim();
+  throw new Error(`${chemin}.porte doit être « local » ou une destination ssh (machine, user@machine), pas ${JSON.stringify(v)}`);
+}
+
+/** Une entrée de `lancement.machines` : un id, ou `{ id, seuils, porte }` dont les seuils se posent sur ceux de `lancement.seuils`. */
+function lireMachine(m: unknown, i: number, seuils: Seuils): MachineDeclaree {
   if (typeof m === 'string' && m.trim()) return { id: m, seuils };
-  if (isObject(m) && typeof m.id === 'string' && m.id.trim() && Object.keys(m).every((k) => k === 'id' || k === 'seuils')) {
-    return { id: m.id, seuils: lireSeuils(m.seuils, `lancement.machines[${i}].seuils`, seuils) };
+  if (isObject(m) && typeof m.id === 'string' && m.id.trim() && Object.keys(m).every((k) => ['id', 'seuils', 'porte'].includes(k))) {
+    const chemin = `lancement.machines[${i}]`;
+    return { id: m.id, seuils: lireSeuils(m.seuils, `${chemin}.seuils`, seuils), ...(m.porte == null ? {} : { porte: lirePorte(m.porte, chemin) }) };
   }
-  throw new Error(`lancement.machines[${i}] doit être un id ou { id, seuils }, pas ${JSON.stringify(m)}`);
+  throw new Error(`lancement.machines[${i}] doit être un id ou { id, seuils, porte }, pas ${JSON.stringify(m)}`);
 }
 
 /** La clé `lancement:` lue dans `file`, ou l'erreur qui la refuse. */
@@ -177,6 +194,30 @@ export function jugerSondes(json: unknown, cfg: Omit<Lancement, 'file' | 'sondes
   return { choix: choix?.id ?? null, machines };
 }
 
+/** La sortie des sondes de `cfg`, lue en JSON, ou la cause qui empêche de la lire. */
+function lireSondes(cfg: Lancement, env: NodeJS.ProcessEnv): { json: unknown } | { erreur: string } {
+  const r = spawnSync('sh', ['-c', cfg.sondes], { cwd: dirname(cfg.file), env: { ...process.env, ...env }, encoding: 'utf8', timeout: DELAI_SONDES_MS });
+  const derniere = (r.stderr ?? '').trim().split('\n').pop() ?? '';
+  if (r.error || r.signal) return { erreur: `sondes sans réponse en ${DELAI_SONDES_MS / 1000} s ou non lancées (${r.error?.message ?? r.signal})` };
+  if (r.status !== 0) return { erreur: `sondes en échec (code ${r.status})${derniere ? ` : ${derniere}` : ''}` };
+  try {
+    return { json: JSON.parse(r.stdout) };
+  } catch (e) {
+    return { erreur: `sortie des sondes illisible (${(e as Error).message.split('\n')[0]})` };
+  }
+}
+
+/** Les sondes de `cfg` jugées pour `machines` ; une commande en échec ou une sortie illisible : `erreur`, aucun choix. */
+function juge(cfg: Lancement, machines: MachineDeclaree[] | null, env: NodeJS.ProcessEnv): Disponibilite {
+  const lu = lireSondes(cfg, env);
+  if ('erreur' in lu) return { file: cfg.file, choix: null, machines: [], erreur: lu.erreur };
+  try {
+    return { file: cfg.file, ...jugerSondes(lu.json, { ...cfg, machines }) };
+  } catch (e) {
+    return { file: cfg.file, choix: null, machines: [], erreur: `sortie des sondes illisible (${(e as Error).message.split('\n')[0]})` };
+  }
+}
+
 /**
  * Lance la commande des sondes et juge sa sortie. Sans clé `lancement:` : null (rien ne change). Clé mal formée,
  * commande en échec, sortie illisible : `erreur`, aucun choix.
@@ -184,17 +225,29 @@ export function jugerSondes(json: unknown, cfg: Omit<Lancement, 'file' | 'sondes
 export function disponibilite(start: string, env: NodeJS.ProcessEnv): Disponibilite | null {
   const cfg = trouverLancement(start);
   if (cfg === null) return null;
-  const sans = (erreur: string): Disponibilite => ({ file: cfg.file, choix: null, machines: [], erreur });
-  if ('erreur' in cfg) return sans(cfg.erreur);
-  const r = spawnSync('sh', ['-c', cfg.sondes], { cwd: dirname(cfg.file), env: { ...process.env, ...env }, encoding: 'utf8', timeout: DELAI_SONDES_MS });
-  const derniere = (r.stderr ?? '').trim().split('\n').pop() ?? '';
-  if (r.error || r.signal) return sans(`sondes sans réponse en ${DELAI_SONDES_MS / 1000} s ou non lancées (${r.error?.message ?? r.signal})`);
-  if (r.status !== 0) return sans(`sondes en échec (code ${r.status})${derniere ? ` : ${derniere}` : ''}`);
-  try {
-    return { file: cfg.file, ...jugerSondes(JSON.parse(r.stdout), cfg) };
-  } catch (e) {
-    return sans(`sortie des sondes illisible (${(e as Error).message.split('\n')[0]})`);
-  }
+  if ('erreur' in cfg) return { file: cfg.file, choix: null, machines: [], erreur: cfg.erreur };
+  return juge(cfg, cfg.machines, env);
+}
+
+/** Où jouer la porte (L1030) : la disponibilité jugée parmi les machines qui déclarent `porte`, et la destination de la machine retenue. */
+export interface MachineDePorte extends Disponibilite {
+  /** `local` (cette machine) ou une destination ssh ; null : aucune machine retenue (la porte joue ici, la sortie dit pourquoi). */
+  porte: string | null;
+}
+
+/**
+ * La machine où `cadence verify --gate` joue la porte, d'après la clé `lancement:` trouvée depuis `start` (L1030) : les sondes jugées parmi
+ * les seules machines qui déclarent `porte`, avec les mêmes seuils que les lancements de runs. Null quand rien ne change : pas de clé, ou
+ * aucune machine n'y déclare `porte` (les sondes ne sont alors pas lancées). Une clé mal formée est dite (`erreur`), jamais devinée.
+ */
+export function machineDePorte(start: string, env: NodeJS.ProcessEnv): MachineDePorte | null {
+  const cfg = trouverLancement(start);
+  if (cfg === null) return null;
+  if ('erreur' in cfg) return { file: cfg.file, choix: null, machines: [], erreur: cfg.erreur, porte: null };
+  const avecPorte = (cfg.machines ?? []).filter((m) => m.porte !== undefined);
+  if (avecPorte.length === 0) return null;
+  const d = juge(cfg, avecPorte, env);
+  return { ...d, porte: avecPorte.find((m) => m.id === d.choix)?.porte ?? null };
 }
 
 /** Pourquoi on attend, quand aucune machine n'est retenue. */

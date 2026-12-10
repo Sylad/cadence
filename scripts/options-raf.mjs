@@ -52,6 +52,8 @@ export const OPTIONS_RAF = Object.freeze({
     constat: { type: 'boolean' },
     retry: { type: 'string' },
     gate: { type: 'boolean' },
+    // cadence verify --gate --sha <sha> --tests a,b (L1030) : les tests ciblés d'une revue, joués là où joue la porte.
+    tests: { type: 'string' },
     clear: { type: 'boolean' },
     off: { type: 'boolean' },
     'from-config': { type: 'boolean' },

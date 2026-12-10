@@ -254,7 +254,7 @@ describe('L1022 — la clé lancement: lue', () => {
     expect(refus('lancement:\n  sondes: cat sondes.json\n  hote: x\n')).toBe('lancement.hote inconnue (attendu : sondes, machines, systemes, seuils)');
     expect(refus('lancement:\n  sondes: ""\n')).toMatch(/^lancement\.sondes doit être la commande/);
     expect(refus('lancement:\n  sondes: cat sondes.json\n  machines: []\n')).toMatch(/^lancement\.machines doit être une liste non vide/);
-    expect(refus('lancement:\n  sondes: cat sondes.json\n  machines: [{ id: a, poids: 2 }]\n')).toMatch(/^lancement\.machines\[0\] doit être un id ou \{ id, seuils \}/);
+    expect(refus('lancement:\n  sondes: cat sondes.json\n  machines: [{ id: a, poids: 2 }]\n')).toMatch(/^lancement\.machines\[0\] doit être un id ou \{ id, seuils, porte \}/);
     expect(refus('lancement:\n  sondes: cat sondes.json\n  machines: [{ id: a, seuils: { processeur: -1 } }]\n')).toBe('lancement.machines[0].seuils.processeur doit être un nombre ≥ 0, pas -1');
     expect(refus('lancement:\n  sondes: cat sondes.json\n  seuils: 80\n')).toMatch(/^lancement\.seuils doit être une table/);
     expect(refus('lancement:\n  sondes: cat sondes.json\n  systemes: []\n')).toMatch(/^lancement\.systemes doit être une liste non vide/);

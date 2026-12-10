@@ -11,7 +11,7 @@ import { deliver, type DeliveredCtx, parseDeliverConfig, realDeps } from '../del
 import { constat, readDeployed, realConstatDeps } from '../deliver/deliver-constat.js';
 import { planAtSha } from '../deliver/deliver-lots.js';
 import { defaultTarget, realCheckDeps, verifyCommand } from '../verify/verify.js';
-import { verifyGate } from '../verify/verify-gate.js';
+import { verifyGate, verifyTests } from '../verify/verify-gate.js';
 import { lireConfigAuSha } from '../verify/config-au-sha.js';
 import { gitRoot, resolveCommit } from '../git.js';
 import { loadEntries } from '../news/news.js';
@@ -62,10 +62,10 @@ function memoireDeLaPorte(configPath: string): string | null {
 }
 
 /**
- * `verify --gate --sha rév [--project dossier]` : la porte du projet rejouée au sha ; `--project` est un sous-dossier du dossier courant qui a son propre
+ * `verify --gate --sha rév [--project dossier] [--tests a,b]` : la porte du projet rejouée au sha (ou les tests ciblés `--tests`, L1030) ; `--project` est un sous-dossier du dossier courant qui a son propre
  * dépôt.
  */
-async function verifyGateCommand(values: { sha?: string; project?: string; retry?: string; config?: string }, io: Io): Promise<number> {
+async function verifyGateCommand(values: { sha?: string; project?: string; retry?: string; config?: string; tests?: string }, io: Io): Promise<number> {
   if (values.sha === undefined) throw new RafError('verify --gate : --sha obligatoire (le sha à re-vérifier, jamais une tête mouvante)');
   if (values.retry !== undefined) throw new RafError('verify --gate : --retry ne va qu\'à verify seul (deliver.verify)');
   const dir = values.project === undefined ? io.cwd : resolve(io.cwd, values.project);
@@ -81,7 +81,10 @@ async function verifyGateCommand(values: { sha?: string; project?: string; retry
     memoryMax: memoireDeLaPorte(fichier), config: readPorteConfig(fichier, nom), verify: readVerifyConfig(fichier),
   });
   const lu = values.config === undefined ? lireConfigAuSha(top, sha, io.out, lire) : lire(resolve(io.cwd, values.config), resolve(io.cwd, values.config));
-  return verifyGate({ repo: top, sha, ...lu, now: io.now, out: io.out });
+  const ctx = { repo: top, sha, ...lu, now: io.now, out: io.out };
+  // L1030 : --tests, les tests ciblés d'une revue, joués là où joue la porte, sans verdict noté
+  if (values.tests !== undefined) return verifyTests(ctx, values.tests.split(',').map((f) => f.trim()).filter(Boolean));
+  return verifyGate(ctx);
 }
 
 /**
@@ -126,6 +129,7 @@ export function cmdDeliver(c: Ctx): number | Promise<number> {
 export function cmdVerify(c: Ctx): number | Promise<number> {
   const { values, io, today, root, configPath, planPath, loadPlan, newsDir } = c;
   if (values.gate) return verifyGateCommand(values, io);
+  if (values.tests !== undefined) throw new RafError('verify : --tests ne va qu\'avec --gate --sha (les tests ciblés d\'une revue, L1030)');
   if (!gitRoot(io.cwd)) throw new RafError('verify : à lancer dans un dépôt git');
   if (!existsSync(configPath)) throw new RafError(`pas de configuration : ${configPath} (voir « cadence.yaml » dans docs/deliver.md du paquet @sylad/cadence)`);
   const retry = values.retry === undefined ? 0 : Number(values.retry);

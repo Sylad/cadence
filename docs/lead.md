@@ -138,6 +138,7 @@ A conflict when the second run integrates is still handed back as `refus-integra
 lancement:
   sondes: curl -s -m 8 http://fleet.local/api/overview   # run with sh -c in this file's folder (15 s at most); prints the JSON below
   machines: [big, dark, { id: mini, seuils: { processeur: 60 } }]   # optional: every machine of the output; order breaks ties
+  # { id: dark, porte: dark-wsl }: where `cadence verify --gate` plays the gate when it keeps this machine (L1030, remote-gate.md)
   systemes: [linux, wsl]      # optional: the systems where runs go (their free memory counts), linux and wsl by default
   seuils: { temperature: 85, processeur: 75, memoireLibreGo: 8 }   # the defaults
 ```

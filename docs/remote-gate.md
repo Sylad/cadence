@@ -28,13 +28,52 @@ Nothing in cadence names a machine: the host comes from this key, and the work f
 Played on the host, at the sha, in a throwaway worktree: `porte.build` then `porte.test` of `cadence verify --gate`
 (`docs/deliver.md`, [porte](porte.md)) and the replay alone of the red tests (`porte.testReplay`, or the `replay` of each part of a gate declared as a list, L512: each part and its replay run in their `dir` of the host's worktree). The commands are those of `cadence.yaml`, unchanged; the verdict is read as a local one
 (0 green, 1 red with the tests named), and the verdict of a sha is noted in the local shared state as before.
-The gate of `cadence run` stays local. Until 3.0.0 a wave played the gate of each lot on the host too; that part left with the waves (L850-L856).
+The gate of `cadence run` stays local (the run itself goes to the machine `lancement:` keeps). Without `gate.host`, the machine kept by the `lancement:` key plays it (L1030, [below](#on-the-machine-the-lancement-key-keeps-l1030)). Until 3.0.0 a wave played the gate of each lot on the host too; that part left with the waves (L850-L856).
 
 The first line of the gate says where it ran:
 `verify --gate 6b0d9aa : porte jouée sur l'hôte build-box (sha 6b0d9aa, cache utilisé (empreinte 1a2b3c4d))`.
 
 `verify.inPlace: true` wins over the host: the gate runs in the main tree and the output says `l'hôte … est ignoré`.
 `inPlace: false` or absent lets the host come before the throwaway copy.
+
+## On the machine the lancement key keeps (L1030)
+
+On 02-12 the lead's machine stayed above 95 °C most of the day while the runs were delegated: the full gates (`verify --gate`, the whole
+vitest), the builds and the tests of the reviewers ran on it. Without `gate.host`, the gate can go to the machine that the
+[`lancement:` key](lead.md#where-to-launch-the-lancement-key) keeps, as a launched run does. Each machine that may play gates says where:
+
+```yaml
+# cadence.yaml of the lead's folder (or of a parent)
+lancement:
+  sondes: curl -s -m 8 http://fleet.local/api/overview
+  machines:
+    - { id: big, porte: local }        # this machine: the gate plays here, in a throwaway copy
+    - { id: dark, porte: dark-wsl }    # an ssh destination, as gate.host
+    - mini                             # no porte: never chosen for a gate
+```
+
+`porte` is `local` or an ssh destination (no space, not starting with `-`); anything else makes the key unreadable, said, never guessed.
+`cadence verify --gate --sha` then runs the probes, judges only the machines that declare `porte` with their thresholds (temperature,
+processor, free memory), and plays the gate on the one kept: on its destination as a remote gate (everything above applies: `gate.install`,
+`gate.refs`, the cache, the fallback to the local gate), or here for `local`. The verdict of the sha is noted locally, the pre-push hook reads it
+as before. The first line says the choice, then one line per machine:
+
+```
+verify --gate 6b0d9aa : lancement: (/home/me/projects/cadence.yaml) retient dark : porte jouée sur dark-wsl
+  machine big : processeur 77 % · 98 Go libres · 90 °C — écartée : CPU 90 °C ≥ 85, processeur 77 % ≥ 75
+  machine dark : processeur 12 % · 30 Go libres · 61 °C — retenue
+```
+
+No machine under its thresholds, or probes that fail: the gate plays here, and the line says why (`… — aucune machine sous les seuils pour
+la porte : porte jouée sur cette machine`). `gate.host` wins: the probes are not run. `verify.inPlace: true` too. Without a machine that
+declares `porte`, nothing changes and the probes are not run.
+
+**The targeted tests of a review.** `cadence verify --gate --sha <sha> --tests a.test.ts,b.test.ts` plays the files named, at the sha, where the
+gate would play (`gate.host`, the machine kept, otherwise a throwaway copy here), through `porte.testReplay` with `{files}` replaced by them. No
+build, no replay of the reds, and no verdict is noted: it is not the gate of the sha. 0 green, 1 red, 2 nothing played (no `testReplay`, no
+file, a path that is absolute or contains `..`). A reviewer runs it instead of `npx vitest run <files>` on the lead's machine.
+
+Measure: minutes per day of the lead's machine above the temperature threshold, duration of the gate, lots delivered per day.
 
 ## No gate waits for a gate slot (L768)
 

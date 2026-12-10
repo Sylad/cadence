@@ -3,7 +3,7 @@ import { chmodSync, copyFileSync, existsSync, readdirSync, readFileSync, writeFi
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { executerRun, type Etat } from '../src/run/run.js';
-import { attendre, etats, depot, fauxClaude, vivant } from './run-outils.js';
+import { attendre, etats, depot, fauxClaude, sortieProcessus, vivant } from './run-outils.js';
 import { dossierTemp } from './temp.js';
 
 // L1058 (retour du compte pro du 03-12) : « cadence run --reponse <id> "…" --fond » restait au premier plan : la branche --reponse rendait avant de lire
@@ -39,7 +39,7 @@ printf '{"session_id":"%s","total_cost_usd":0,"result":"fini","subtype":"success
 const lancer = (repo: string, bin: string, args: string[]) => new Promise<{ sortie: string; code: number | null; ms: number }>((fini) => {
   const debut = Date.now();
   const p = spawn(process.execPath, ['--import', join(FOND, 'ts.mjs'), join(FOND, 'cadence.mjs'), 'run', ...args], { cwd: repo, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
-  let s = ''; p.stdout.on('data', (d) => { s += d; }); p.stderr.on('data', (d) => { s += d; }); p.on('exit', (code) => fini({ sortie: s, code, ms: Date.now() - debut }));
+  void sortieProcessus(p).then((r) => fini({ sortie: r.sortie + r.err, code: r.code, ms: Date.now() - debut })); // L1048 : sur 'close', pas 'exit'
 });
 
 describe('cadence run --reponse … --fond détache toujours la reprise (L1058)', { timeout: 60_000 }, () => {

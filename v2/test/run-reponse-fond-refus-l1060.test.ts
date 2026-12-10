@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { executerRun, fichierVerrou, type Etat } from '../src/run/run.js';
 import { debutProcessus } from '../src/verrou.js';
-import { commite, depot, fauxClaude } from './run-outils.js';
+import { commite, depot, fauxClaude, sortieProcessus } from './run-outils.js';
 import { dossierTemp } from './temp.js';
 
 // L1060 (revue de L1058, 04-12) : « cadence run --reponse <id> "…" --fond » sur un run intégré, clos ou refusé au lancement (L1057) répondait
@@ -40,7 +40,7 @@ const reprendreAuFond = (repo: string, id: string) => new Promise<{ sortie: stri
   writeFileSync(join(bin, 'claude'), '#!/bin/sh\necho "claude appelé" >&2; exit 3\n', { mode: 0o755 });
   const p = spawn(process.execPath, ['--import', join(FOND, 'ts.mjs'), join(FOND, 'cadence.mjs'), 'run', '--reponse', id, 'reprends', '--fond'],
     { cwd: repo, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
-  let s = '', err = ''; p.stdout.on('data', (d) => { s += d; }); p.stderr.on('data', (d) => { err += d; }); p.on('exit', (code) => fini({ sortie: s, err, code }));
+  void sortieProcessus(p).then(({ sortie, err, code }) => fini({ sortie, err, code })); // L1048 : sur 'close', pas 'exit'
 });
 
 /** Le refus attendu : code 1, l'état dit en erreur, 0 « repris », aucun journal ouvert, l'état du run inchangé. */

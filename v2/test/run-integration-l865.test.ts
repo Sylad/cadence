@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { ESSAIS_VERROU_GIT, fichierIntegration, gitAvecReessai } from '../src/run/integration.js';
 import { executerRun } from '../src/run/run.js';
 import { debutProcessus } from '../src/verrou.js';
-import { attendre, commite, depot, etats, fauxClaude, git, io } from './run-outils.js';
+import { attendre, commite, depot, etats, fauxClaude, git, io, sortieProcessus } from './run-outils.js';
 import { dossierTemp } from './temp.js';
 
 const FOND = join(import.meta.dirname, 'fond');
@@ -28,11 +28,11 @@ printf '{"session_id":"%s","total_cost_usd":0,"result":"=== FINI ===\\\\nfini","
   chmodSync(bin, 0o755);
   return dirname(bin);
 }
-const lancer = (repo: string, bin: string, demande: string) => new Promise<string>((fini) => {
-  const p = spawn(process.execPath, ['--import', join(FOND, 'ts.mjs'), join(FOND, 'cadence.mjs'), 'run', demande, '--fond'],
-    { cwd: repo, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
-  let s = ''; p.stdout.on('data', (d) => { s += d; }); p.stderr.on('data', (d) => { s += d; }); p.on('exit', () => fini(s));
-});
+const lancer = async (repo: string, bin: string, demande: string) => { // L1048 : sortie lue sur 'close', l'annonce peut suivre 'exit'
+  const { sortie, err } = await sortieProcessus(spawn(process.execPath, ['--import', join(FOND, 'ts.mjs'), join(FOND, 'cadence.mjs'), 'run', demande, '--fond'],
+    { cwd: repo, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } }));
+  return sortie + err;
+};
 /** Porte qui attend que les deux runs l'aient atteinte (barrière) : leurs intégrations partent à quelques millisecondes d'écart, le cas de l'issue. */
 const porteBarriere = (barriere: string) => `ls lot-* && touch ${barriere}/$(basename $PWD) && for i in $(seq 600); do test $(ls ${barriere} | wc -l) -ge 2 && break; sleep 0.05; done`;
 

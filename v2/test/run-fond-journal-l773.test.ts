@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { cmdRun } from '../src/run/cli.js';
 import { purger } from '../src/run/purger.js';
 import { executerRun, nouvelIdRun, occupantRun, type Etat } from '../src/run/run.js';
-import { attendre, depot, etats, fauxClaude, git } from './run-outils.js';
+import { attendre, depot, etats, fauxClaude, git, sortieProcessus } from './run-outils.js';
 import { dossierTemp } from './temp.js';
 
 // L773 (issue #64 du compte pro) : deux `cadence run --fond` lancés dans la même seconde depuis le même dépôt écrivaient dans le même journal
@@ -26,12 +26,12 @@ printf '{"session_id":"%s","total_cost_usd":0,"result":"=== FINI ===\\\\nfini","
   return dirname(bin);
 }
 
-/** Lance un `cadence run --fond` dans un vrai processus, son horloge figée à `maintenant` (test/fond/cadence.mjs) ; rend sa sortie quand le lanceur a rendu la main. */
-const lancer = (repo: string, bin: string, demande: string, maintenant: string) => new Promise<string>((fini) => {
-  const p = spawn(process.execPath, ['--import', join(FOND, 'ts.mjs'), join(FOND, 'cadence.mjs'), 'run', demande, '--fond'],
-    { cwd: repo, env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, CADENCE_TEST_MAINTENANT: maintenant } });
-  let s = ''; p.stdout.on('data', (d) => { s += d; }); p.stderr.on('data', (d) => { s += d; }); p.on('exit', () => fini(s));
-});
+/** Lance un `cadence run --fond` dans un vrai processus, son horloge figée à `maintenant` (test/fond/cadence.mjs) ; rend sa sortie entière, tubes fermés (L1048 : pas sur 'exit'). */
+const lancer = async (repo: string, bin: string, demande: string, maintenant: string) => {
+  const { sortie, err } = await sortieProcessus(spawn(process.execPath, ['--import', join(FOND, 'ts.mjs'), join(FOND, 'cadence.mjs'), 'run', demande, '--fond'],
+    { cwd: repo, env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, CADENCE_TEST_MAINTENANT: maintenant } }));
+  return sortie + err;
+};
 
 describe('un journal par run --fond, nommé d\'après l\'id du run (L773, issue #64)', { timeout: 4 * PLAFOND }, () => {
   it('deux runs --fond lancés dans la même seconde : deux journaux distincts, chacun cité par son run, retrouvés par --liste et --purger', async () => {
@@ -97,5 +97,21 @@ describe('l\'id du run (L773)', () => {
     const repo2 = depot();
     expect(() => executerRun({ id: '../x', repo: repo2, demande: 'Crée fait.txt', exec, out: () => {}, attendre: null })).toThrow(/id de run mal formé/);
     expect(existsSync(join(dirname(repo2), '.cadence-run'))).toBe(false);
+  });
+});
+
+describe('la sortie d\'un lancement est lue entière (L1048, second avis de la revue)', () => {
+  // Le scénario de la revue : la ligne d'annonce arrive dans le tube après la fin du processus. Ici un sous-shell qui garde stdout l'écrit 300 ms après
+  // la sortie de son parent : lue sur 'exit', elle manque (le défaut, reproduit à coup sûr) ; lue par sortieProcessus, sur 'close', elle y est.
+  const tardif = () => spawn('sh', ['-c', '(sleep 0.3; echo "cadence run 20261210120000-1 lancé en arrière-plan ; journal : j ;"; echo tard >&2) & exit 0']);
+  it('lue sur exit, l\'annonce tardive manque', async () => {
+    const s = await new Promise<string>((fini) => { const p = tardif(); let s = ''; p.stdout.on('data', (d) => { s += d; }); p.on('exit', () => fini(s)); });
+    expect(s).not.toContain('lancé en arrière-plan');
+  });
+  it('sortieProcessus attend la fermeture des tubes : annonce et erreur tardives sont là, avec le code', async () => {
+    const r = await sortieProcessus(tardif());
+    expect(r.sortie).toMatch(/cadence run (\S+) lancé en arrière-plan ; journal : (\S+) ;/);
+    expect(r.err).toBe('tard\n');
+    expect(r.code).toBe(0);
   });
 });

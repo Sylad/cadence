@@ -1,5 +1,5 @@
 // Outils des tests de cadence run : un dépôt jetable, un faux claude, un commit dans le worktree.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, type ChildProcess } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Executeur } from '../src/session/claude.js';
@@ -46,6 +46,11 @@ export async function attendre<T>(quoi: () => T | undefined, ms: number, sinon: 
   for (const fin = Date.now() + ms; Date.now() < fin; await new Promise((r) => setTimeout(r, 100))) { const v = quoi(); if (v !== undefined) return v; }
   throw new Error(sinon);
 }
+/** L1048 (second avis de sa revue) : la sortie entière d'un processus lancé par un test, rendue sur 'close' (stdout et stderr fermés) et non sur 'exit',
+ * qui peut arriver avant les dernières données du tube : sous charge, la ligne d'annonce d'un run --fond manquait alors à un lancement réussi. */
+export const sortieProcessus = (p: ChildProcess) => new Promise<{ sortie: string; err: string; code: number | null; sig: NodeJS.Signals | null }>((fini) => {
+  let sortie = '', err = ''; p.stdout?.on('data', (d) => { sortie += d; }); p.stderr?.on('data', (d) => { err += d; }); p.on('close', (code, sig) => fini({ sortie, err, code, sig }));
+});
 export const etats = (repo: string) => { const d = join(dirname(repo), '.cadence-run'); return existsSync(d) ? readdirSync(d).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(join(d, f), 'utf8')) as Etat) : []; };
 
 /** Faux claude : note son pid, ses arguments et son environnement, attend le signal du test, puis commite fait.txt et rend l'id de --session-id. */

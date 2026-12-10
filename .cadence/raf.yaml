@@ -6474,6 +6474,8 @@ lots:
     status: todo
     estimate: 0.25
     created: 2026-12-03
+    tasks:
+      - { id: t1, title: "Course moteur / lead : écrire lances après chaque lancement ou lire l'état sous verrou, avec un test de course (revue L1049 r4, majeur 2, cas du 03-12)", status: todo }
   - id: L1050
     title: "cadence run : une erreur d'API passagère (« API Error: No response from API (waited 3m, then 10m on the retry) ») tue le run en « echec » alors que le travail est là. Vécu 03-12 sur mini-blue, 2 fois en 2 h : L1034 (45 fichiers écrits non commités, perdus pour le run, repris à la main par le lead avec le diff en pièce) et L277 r2 (commit fait, la porte n'a jamais tourné). Le run doit reprendre la même session (--resume) une ou deux fois après une erreur de ce type, avec une attente, avant de rendre ; l'état dit les reprises. Mesure : sur une semaine, aucun run rendu en « echec » pour une erreur d'API passagère."
     status: done
@@ -7044,6 +7046,11 @@ lots:
       - { date: 2026-12-10, text: "10-12 18 h 45 : en attendant le lot, la revue automatique du dossier parent passe en --effort xhigh (scripts/revue-auto.sh) ; à mesurer sur les 10 revues suivantes (désaccords Codex seul), à reprendre dans l'agent générique si le gain se voit." }
   - id: L1131
     title: "Journal des pertes de temps (D-88) : cadence perte add « ce qui s'est passé » --cout --cause --mecanisme --mesure --relire <date>, cadence perte liste (relectures échues en tête), et cadence lead tour qui signale une relecture échue ou une perte sans mécanisme ; générique (pro compris). Vécu 10-12 : 7 pertes étudiées à la main dans le dossier parent (lots rendus 49 %, revue qui laisse passer, intégrations bloquées 1 h, runs VIDE à tort, rc=8) ; la méthode a marché mais vit dans un fichier maison. Mesure : chaque perte du mois a son mécanisme et sa relecture faite, 0 relecture échue au tour."
+    status: todo
+    estimate: 1
+    created: 2026-12-10
+  - id: L1132
+    title: "cadence run : compter les revues d'une sous-tâche (L12/t1) pour la bascule Fable de L726 — vécu 10-12 20 h 52 : L1126/t1 à sa 3e passe (2 non conformes) lancé en Opus, « revues non comptées : lot L1126/t1 absent du plan ». Mesure : 0 ligne « revues non comptées » pour une sous-tâche du plan."
     status: todo
     estimate: 1
     created: 2026-12-10

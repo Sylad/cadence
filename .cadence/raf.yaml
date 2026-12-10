@@ -6093,6 +6093,7 @@ lots:
       - { id: t1, title: "Jouer bench court et sequence aether-b68-court, A-petit contre A, 2 répétitions, puis adopter ou retirer selon docs/v2/banc.md", status: todo }
     notes:
       - { date: 2026-12-10, text: "Revue détaillée 10-12 : dispositif conforme (74/74 tests ciblés), intégré ; mesure A/B pas jouée → t1" }
+    review: { date: 2026-12-10, verdict: "conforme relu par le lead le 10-12 : le dispositif (bras A-petit, doc, test) est conforme et n'agit que sur le banc ; le lot reste ouvert jusqu'à la mesure A/B (revue auto : indécis pour cette seule raison)", commit: 7988208d2a2b80fb3080e7522178d0a351203c8b }
   - id: L1012
     title: "Migrer le cadence.yaml de cadence lui-même (3.0.0) : orchestrate: devient porte:, v2 sous migrate.keep ; le test L855 lit une copie figée du cadence.yaml d'avant migration"
     status: done

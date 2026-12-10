@@ -9,6 +9,8 @@
 // et un motif qui passe par un dossier illisible sont refusés par un message qui dit quoi faire, au lieu d'une erreur brute ou de « aucun fichier ».
 import { accessSync, closeSync, constants, existsSync, globSync, openSync, readSync, readdirSync, statSync } from 'node:fs';
 import { dirname, extname, join } from 'node:path';
+// L1017 : les figures qu'une pièce cite sont à lire comme elle ; aiguillage.ts les prend ici, avec les pièces (budget de lignes de v2/src).
+export { avecFigures } from './figures.mjs';
 
 class Illisible extends Error {}
 const QUOI_FAIRE = 'rétablir l\'accès (chmod, chown) ou retirer la pièce';

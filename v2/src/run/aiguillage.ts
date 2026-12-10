@@ -7,8 +7,7 @@ import { join, resolve } from 'node:path';
 import { parse } from 'yaml';
 import type { DefBras } from '../session/claude.js';
 import { lireReferences } from '../../../scripts/references.mjs';
-import { piecesALire, referencesALire } from '../../../scripts/pieces-run.mjs';
-import { avecFigures } from '../../../scripts/figures.mjs';
+import { avecFigures, piecesALire, referencesALire } from '../../../scripts/pieces-run.mjs';
 
 const BRIEFS = join(import.meta.dirname, '..', '..', 'briefs');
 export const BRAS_COMPLET: DefBras = { nom: 'sequence-v2d', modele: 'opus', brief: join(BRIEFS, 'bras-sequence-v2d.md'), settings: join(BRIEFS, 'settings-sequence-v2.json') };

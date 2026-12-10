@@ -6229,9 +6229,12 @@ lots:
     created: 2026-12-02
   - id: L1026
     title: "Commande de porte tuée par un signal (SIGSEGV, trap V8 : 6 passes, étude L1019 § 6) relancée une fois au niveau de la porte du run ; relire d'abord pourquoi L851 l'a retiré (299fea53)"
-    status: todo
+    status: done
     estimate: 0.5
     created: 2026-12-02
+    review: { date: 2026-12-10, verdict: "conforme : revue auto 39db8805 (.cadence/revues/cadence-L1026.md), reporté sur main e2bdd5ff", commit: e2bdd5ff13bc1048f5802a092ce9ce57cb170ae7 }
+    started: 2026-12-10
+    finished: 2026-12-10
   - id: L1027
     title: testReplay déclaré dans maritime-atlas et claude-code-codex (lanceurs non reconnus, étude L1019 § 6) — configuration propre à chaque projet, lot à porter dans leurs plans
     status: todo

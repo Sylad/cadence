@@ -107,6 +107,14 @@ Each line appears in the log of the page, next to the events of the runs.
 The ladder lists the projects of the folder in `priority:` order, then by name. Each one gets a bar of its commits over the last 30
 days, a plane mark when a run is in flight (in the colour of its status), and the count of runs integrated today.
 
+## The GIF of the README
+
+`salle-des-machines.gif` (with `salle-des-machines.png`, its still image for readers who ask for reduced motion) was filmed on real
+runs: four `cadence run` in four throw-away projects, on two machines named by the `salle:` key (`laptop`, read locally, and
+`workstation`, read from a file as `cadence salle --etat` writes it). Only the Claude Code session was stubbed: it waits a few seconds
+and commits a file. Gates, corrections, integrations and the red gate with no correction left are those of `cadence run`, and every
+movement of the GIF is a step that a run wrote. 28 s, about 3 images per second, 880 px wide, under 500 KB.
+
 ## Narrow screens and checks
 
 Under 600 px, each machine becomes a card: a row of beacons, then one line per run (plane, lot, step, time). Labels never

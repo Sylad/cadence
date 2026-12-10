@@ -36,7 +36,8 @@ import { gitAvecReessai, sousVerrouIntegration } from './integration.js'; // int
 import { finBoucle, optionsBoucle, passeBoucle, repriseBoucle, type Boucle } from './boucle.js'; // L947 : revue, correction, verdicts, livraison et QA enchaînés (run.loop)
 import { copierDeps } from './deps.js'; import { connaissancesDuRun } from '../../../scripts/connaissances-run.mjs'; // node_modules et .venv liés en dur dans le worktree ; L1016 : les pièges vécus du projet
 import { argsUnion, attributsUnion, ligneUnion, unionsARelire } from './union.js'; // carte, notes de version et run.union fusionnés par union au rebase
-import { debutProcessus, inscrireCreneau, occupantVivant, prendreVerrou, rendreVerrou, roleVerrou } from '../verrou.js'; import { etapeDeSujet, noterEtape } from '../../../scripts/etapes-du-run.mjs';
+import { debutProcessus, inscrireCreneau, occupantVivant, prendreVerrou, rendreVerrou, roleVerrou } from '../verrou.js';
+import { etapeDeSujet, noterEtape, SUJET_CONFLIT, SUJET_QA, SUJET_REVUE } from '../../../scripts/etapes-du-run.mjs';
 
 /** Le run reprend une minute après l'heure de remise à zéro annoncée, relit son état au plus tard toutes les 10 min (une reprise par --reponse arrête
  * l'attente), et ne reprend pas plus de 5 fois de suite sur un quota (une heure de remise à zéro qui ne remet rien à zéro ne boucle pas). */
@@ -228,11 +229,10 @@ const consigneConflit = (e: Etat, fichiers: string[]) => `Le rebase de ta branch
   + `\`GIT_EDITOR=true git -c core.attributesFile='${attributsUnion(e.worktree)}' rebase --continue\` (L970 : garde la fusion par union des fichiers où chaque lot `
   + `ajoute ses lignes), jusqu'à la fin du rebase, sans --skip ni --abort. Ne commite rien d'autre, ${CONSIGNE_FINI}.`;
 
-const SUJET_CONFLIT = 'résolution du conflit au rebase';
 // Même modèle pour la correction après porte rouge : son « fini » ne remplace pas le rapport du travail ; la porte rouge, ce que la session en
 // dit et la porte rejouée ensuite sont AJOUTÉS à l'état (`corrections`) et au journal.
 // L947 : les passes de la boucle (run.loop), la revue et ses corrections, puis la QA après livraison : leur « fini » ne remplace pas non plus le rapport.
-const SUJET_CORRECTION = 'correction après porte rouge', SUJET_REVUE = 'revue de la boucle', SUJET_QA = 'QA après livraison';
+const SUJET_CORRECTION = 'correction après porte rouge'; // les autres sujets : scripts/etapes-du-run.mjs
 /** Ouvre une correction ; une correction encore en attente de sa porte (reprise par --reponse) a été suivie d'une porte rouge : elle n'a pas rendu la porte verte.
  * À la 3e passe de correction du lot (celles des runs précédents du lot comprises), la session passe sur fable, la même session.
  * Sauf au-delà du plafond de coût du lot : le run ne relance pas la session (état plafond-cout, rend vrai) ; une réponse du lead (`parLead`) continue

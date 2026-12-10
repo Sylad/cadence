@@ -147,7 +147,11 @@ describe('README en page d’accueil (L232)', () => {
     const lignes = readme.split('\n');
     expect(lignes.length).toBeLessThanOrEqual(64);
     for (const l of lignes.filter((x) => !x.trim().startsWith('<'))) expect(l.length, l.slice(0, 50)).toBeLessThanOrEqual(160);
-    expect(readme.match(/<picture>/g)?.length).toBe(1);
+    // L1126 (revue 7b0f5b83) : le GIF de la salle (docs/salle-des-machines.gif, demandé par Sylvain le 10-12) est une image animée, pas un schéma ;
+    // un seul <picture> porte un schéma (SVG), et le seul autre est le GIF
+    const pictures = readme.match(/<picture>(?:(?!<\/picture>)[\s\S])*<\/picture>/g) ?? [];
+    expect(pictures.filter((p) => p.includes('.svg')).length).toBe(1);
+    expect(pictures.filter((p) => !p.includes('.svg')).map((p) => /src="([^"]+)"/.exec(p)?.[1])).toEqual(['docs/salle-des-machines.gif']);
   });
 
   it('R10 — lisibilité : aucune option détaillée dans le README (TMPDIR, worktrees, clés de configuration, drapeaux, migrate)', () => {

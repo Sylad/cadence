@@ -244,7 +244,7 @@ function mesurer2() {
 
 document.addEventListener('click', (ev) => { const el = ev.target.closest('[data-run]'); if (el) choisir(el.dataset.run); });
 document.addEventListener('keydown', (ev) => { const el = ev.target.closest?.('[data-run]'); if (el && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); choisir(el.dataset.run); } });
-new ResizeObserver(() => carte()).observe($('fig'));
+new ResizeObserver(() => { if (vue) carte(); }).observe($('fig')); // avant la première vue, rien à dessiner
 if (!UNE_FOIS) setInterval(rendre, 60_000); // les durées (« depuis 12 min ») ; aucune position ne change sans vue neuve
 
 /** ?une-fois (captures, mesure) : une seule lecture de /vue, sans flux ouvert ; sinon le flux en direct. */

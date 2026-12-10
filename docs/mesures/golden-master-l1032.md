@@ -65,7 +65,14 @@ diff dit déjà, normalisé (L1043).
 **Empreintes sur le contenu normalisé (L1043).** Toute empreinte (`contenu :` d'un commit, fichier de plus de 60
 lignes, binaire) porte sur le contenu après la même normalisation que le texte rendu ; un binaire est normalisé sur
 ses octets. Un cas qui écrit le chemin du cas ou la version du paquet dans un fichier suivi garde le même golden
-d'une racine temporaire, d'une machine ou d'une publication à l'autre.
+d'une racine temporaire, d'une machine ou d'une publication à l'autre. Les chemins sont remplacés avant la version :
+un `TMPDIR` qui contient la version (`/scratch/cadence-3.1.1`) reste reconnu (second avis de L1043).
+
+**Diff infidèle (second avis de L1043).** Quand le diff ne dit pas un changement fidèlement, une ligne en donne
+l'empreinte du contenu normalisé : un fichier non UTF-8 sans octet nul (le diff rend chaque octet invalide par le
+même `�`) s'écrit `--- non UTF-8 : a.txt (binaire, 8 octets, empreinte …)` ; un fichier forcé binaire par
+`.gitattributes` et resté texte, `--- binaire : x.dat (texte désormais, 11 octets, empreinte …)`. Un fichier neuf ou
+photographié non UTF-8 s'écrit comme un binaire. Tests : `test/golden-master-fidele-l1043.test.ts`.
 
 **Ce qui n'est ni effacé ni confondu (revues r2 et r3).** Rien d'autre n'est normalisé, et aucun contenu n'est rogné
 (sortie, fichier, commits, diff) :

@@ -593,3 +593,9 @@
 - Fait : `!` sur les entrées et le projet de production de `knip.json` ; entrée `src/salle/salle-commande.ts!` ajoutée (bin/cadence.js la charge par `dist/`, que knip ne relie pas à `src/` : sans elle, 9 fichiers de `src/salle/` faussement inutilisés en `--production`).
 - Mesure (sha 2889a7bd) : `npx knip` 0 → 0 ; `npx knip --production` 1 faux (`yaml`) → 0 fichier, 141 exports et 14 types cités par les seuls tests ; R11 de test/qualite-l462.test.ts vert. Les chiffres de §6 (129 exports, 13 types, doc-readers.ts) sont périmés depuis L1034 (docs/etudes/nettoyage-L1029.md §14).
 - Test : test/knip-production-l1047.test.ts — src/, scripts/, bin/ suffixés `!` à l'entrée et au projet, test/ jamais ; chaque module que `bin/*.js` charge par `../dist/` est une entrée de production (sinon son sous-arbre sort faussement inutilisé).
+
+## Golden master : diff infidèle et racine qui contient la version (L1043, second avis Codex)
+
+- `normaliser` (scripts/golden-master.mjs) remplace les chemins (paquet, chemins du cas, racine, dépôt) **avant** la version : un TMPDIR `/scratch/cadence-3.1.1` reste `<RACINE>`.
+- `etatGit` ajoute, sous le diff, une empreinte du contenu normalisé quand le diff n'est pas fidèle : `--- non UTF-8 : f (binaire, N octets, empreinte …)` (octets invalides rendus par le même `�`), `--- binaire : f (texte désormais, N octets, empreinte …)` (forcé binaire par .gitattributes). Un texte UTF-8 diffé n'a rien de plus.
+- Décision : `entreeDe` (golden-master-rendu.mjs) traite tout contenu non UTF-8 comme un binaire, aussi pour les fichiers neufs et photographiés (même défaut). Aucun des 31 golden ne change. Test : test/golden-master-fidele-l1043.test.ts.

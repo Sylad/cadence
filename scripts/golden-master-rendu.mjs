@@ -59,12 +59,17 @@ export function contenuNormalise(brut, norm = IDENTITE) {
   return texte !== undefined && Buffer.from(texte, 'utf8').equals(brut) ? Buffer.from(norm.texte(texte), 'utf8') : norm.octets(brut);
 }
 
-/** Ce qu'un fichier contient : { texte } (UTF-8), { binaire, brut } (un octet nul), { lien } (sa cible) ; `exec` dit le bit exécutable. */
+/**
+ * Ce qu'un fichier contient : { texte } (UTF-8 valide sans octet nul), { binaire, brut } (tout autre contenu : un octet invalide décodé deviendrait
+ * le caractère de remplacement, et deux contenus différents se confondraient — L1043, second avis), { lien } (sa cible) ; `exec` dit le bit exécutable.
+ */
 export function entreeDe(p) {
   const st = lstatSync(p);
   if (st.isSymbolicLink()) return { lien: readlinkSync(p), exec: false };
   const brut = readFileSync(p);
-  return { ...(brut.includes(0) ? { binaire: binaire(brut), brut } : { texte: brut.toString('utf8') }), exec: (st.mode & 0o111) !== 0 };
+  const texte = brut.includes(0) ? undefined : brut.toString('utf8');
+  const fidele = texte !== undefined && Buffer.from(texte, 'utf8').equals(brut);
+  return { ...(fidele ? { texte } : { binaire: binaire(brut), brut }), exec: (st.mode & 0o111) !== 0 };
 }
 
 /** Le rendu d'un binaire, sur son contenu normalisé quand l'entrée porte ses octets (`brut`). */

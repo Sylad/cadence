@@ -6950,6 +6950,11 @@ lots:
       - { id: t1, title: "fini-sans-integration compté comme fin réussie (ready) dans src/perf/perf-runs.ts:58 STATUS, src/inspect/inspect.ts:136 et scripts/passes-sans-commit.mjs:26 FINIS ; tests du chemin conflit et de la reprise d'une question en attente avec l'option (revue du 10-12)", status: todo }
     notes:
       - { date: 2026-12-10, text: "Revue détaillée 10-12 : non conforme, 1 majeur (état absent de perf/inspect/passes-sans-commit, fausse la mesure) → sous-tâche ; main inchangé vérifié sur porte verte et rouge" }
+  - id: L1124
+    title: "Doc tenue avec le code, vue par cadence (idée du 10-12, consigne de Sylvain devenue règle globale) : cadence lead tour et cadence session start signalent un projet sans README ou sans clé docs.sync (une ligne « doc · <projet> : … ») ; cadence init propose un README minimal (rôle, briques, schéma Mermaid à remplir) et une clé docs.sync par défaut. Vécu : alfred créé le 05-12 sans README ni docs.sync, vu par Sylvain le 10-12 ; contrôle provisoire dans scripts/doc-projets.sh du dossier parent. Mesure : aucun projet du tour sans README ni docs.sync"
+    status: todo
+    estimate: 1
+    created: 2026-12-10
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

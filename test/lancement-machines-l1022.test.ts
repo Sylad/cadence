@@ -37,7 +37,7 @@ const sys = (os: string, o: { up?: boolean; cpu?: number; memGo?: number; temp?:
 });
 const machine = (id: string, ...systems: ReturnType<typeof sys>[]) => ({ id, systems });
 
-const SEUILS = { temperature: 85, processeur: 75, memoireLibreGo: 8 };
+const SEUILS = { temperature: 85, processeur: 75, memoireLibreGo: 8, chargeParCoeur: 1.5 };
 const cfg = (o: { machines?: { id: string; seuils?: Partial<typeof SEUILS> }[] | null; systemes?: string[] } = {}) => ({
   machines: o.machines === undefined || o.machines === null ? null : o.machines.map((m) => ({ id: m.id, seuils: { ...SEUILS, ...m.seuils } })),
   systemes: o.systemes ?? ['linux', 'wsl'],
@@ -149,9 +149,9 @@ describe('L1022 — cadence suivant nomme la machine', () => {
     const r = await cad(p, {}, 'suivant');
     expect(r.code).toBe(0);
     expect(r.out.split('\n')[0]).toMatch(/^proj:L1 · Lot prêt · neuf · créneaux libres 3 sur 3 · sur petite$/);
-    expect(r.out).toContain('  machine grosse : processeur 77 % · 98 Go libres · 90 °C — écartée : CPU 90 °C ≥ 85, processeur 77 % ≥ 75');
-    expect(r.out).toContain('  machine petite : processeur 29 % · 17 Go libres · temp. ? — retenue');
-    expect(r.out).toContain('  machine moyenne : processeur 40 % · 22 Go libres · temp. ? — possible');
+    expect(r.out).toContain('  machine grosse : processeur 77 % · 98 Go libres · 90 °C · charge ? — écartée : CPU 90 °C ≥ 85, processeur 77 % ≥ 75');
+    expect(r.out).toContain('  machine petite : processeur 29 % · 17 Go libres · temp. ? · charge ? — retenue');
+    expect(r.out).toContain('  machine moyenne : processeur 40 % · 22 Go libres · temp. ? · charge ? — possible');
     const j = JSON.parse((await cad(p, {}, 'suivant', '--json')).out);
     expect(j.next.machine).toBe('petite');
     expect(j.machine.choix).toBe('petite');
@@ -162,7 +162,7 @@ describe('L1022 — cadence suivant nomme la machine', () => {
     const r = await cad(p, {}, 'suivant');
     expect(r.code).toBe(1);
     expect(r.out.split('\n')[0]).toBe('rien : attendre, aucune machine sous les seuils (proj:L1 attend) · créneaux libres 3 sur 3');
-    expect(r.out).toContain('  machine petite : processeur 29 % · 17 Go libres · temp. ? — écartée : processeur 29 % ≥ 20');
+    expect(r.out).toContain('  machine petite : processeur 29 % · 17 Go libres · temp. ? · charge ? — écartée : processeur 29 % ≥ 20');
   });
 
   it('R9 — sondes en échec, sortie illisible, clé mal formée : disponibilité inconnue, rien n\'est lancé', async () => {
@@ -174,7 +174,7 @@ describe('L1022 — cadence suivant nomme la machine', () => {
     expect(illisible.out).toContain('sortie des sondes illisible');
     const mal = await cad(await lead('lancement:\n  sondes: cat sondes.json\n  seuils: { chaleur: 80 }\n', FLOTTE), {}, 'suivant');
     expect(mal.code).toBe(1);
-    expect(mal.out).toContain('disponibilité des machines inconnue : lancement.seuils.chaleur inconnue (attendu : temperature, processeur, memoireLibreGo)');
+    expect(mal.out).toContain('disponibilité des machines inconnue : lancement.seuils.chaleur inconnue (attendu : temperature, processeur, memoireLibreGo, chargeParCoeur, runs)');
   });
 
   it('R10 — sans clé lancement: rien ne change (aucune machine, aucune ligne) ; la clé se lit aussi dans un parent', async () => {
@@ -254,7 +254,7 @@ describe('L1022 — la clé lancement: lue', () => {
     expect(refus('lancement:\n  sondes: cat sondes.json\n  hote: x\n')).toBe('lancement.hote inconnue (attendu : sondes, machines, systemes, seuils)');
     expect(refus('lancement:\n  sondes: ""\n')).toMatch(/^lancement\.sondes doit être la commande/);
     expect(refus('lancement:\n  sondes: cat sondes.json\n  machines: []\n')).toMatch(/^lancement\.machines doit être une liste non vide/);
-    expect(refus('lancement:\n  sondes: cat sondes.json\n  machines: [{ id: a, poids: 2 }]\n')).toMatch(/^lancement\.machines\[0\] doit être un id ou \{ id, seuils, porte \}/);
+    expect(refus('lancement:\n  sondes: cat sondes.json\n  machines: [{ id: a, poids: 2 }]\n')).toMatch(/^lancement\.machines\[0\] doit être un id ou \{ id, seuils, porte, coeurs \}/);
     expect(refus('lancement:\n  sondes: cat sondes.json\n  machines: [{ id: a, seuils: { processeur: -1 } }]\n')).toBe('lancement.machines[0].seuils.processeur doit être un nombre ≥ 0, pas -1');
     expect(refus('lancement:\n  sondes: cat sondes.json\n  seuils: 80\n')).toMatch(/^lancement\.seuils doit être une table/);
     expect(refus('lancement:\n  sondes: cat sondes.json\n  systemes: []\n')).toMatch(/^lancement\.systemes doit être une liste non vide/);
@@ -269,7 +269,7 @@ describe('L1022 — lead release nomme la machine du créneau rendu', () => {
     await cad(p, {}, 'lead', 'hold', 'revue');
     const out = (await cad(p, {}, 'lead', 'release', 'revue')).out;
     expect(out).toContain('lancer sur : petite');
-    expect(out).toContain('  machine grosse : processeur 77 % · 98 Go libres · 90 °C — écartée');
+    expect(out).toContain('  machine grosse : processeur 77 % · 98 Go libres · 90 °C · charge ? — écartée');
     expect(out).toContain('⚠ 3 créneaux libres sur 3');
   });
 
@@ -278,7 +278,7 @@ describe('L1022 — lead release nomme la machine du créneau rendu', () => {
     await cad(p, {}, 'lead', 'hold', 'revue');
     const out = (await cad(p, {}, 'lead', 'release', 'revue')).out;
     expect(out).toContain('attendre : aucune machine sous les seuils');
-    expect(out).toContain('  machine petite : processeur 29 % · 17 Go libres · temp. ? — écartée : 17 Go libres < 200');
+    expect(out).toContain('  machine petite : processeur 29 % · 17 Go libres · temp. ? · charge ? — écartée : 17 Go libres < 200');
     expect(out).not.toContain('⚠');
     expect(out).not.toContain('lancer sur');
   });

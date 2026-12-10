@@ -6,7 +6,7 @@ import { dirname } from 'node:path';
 import type { Lot } from '../plan/plan.js';
 import type { TourEntry } from './lead.js';
 import { trouverMoteur, type ConfigMoteur } from './moteur-config.js';
-import { etatMachine, projetsParRacine, type RunVu } from './moteur-machines.js';
+import { enCours, etatMachine, projetsParRacine, vuSur, type RunVu } from './moteur-machines.js';
 import { cleLot, lireEtat, minutesEntre } from './moteur-etat.js';
 
 /** Ce que les machines déclarées disent des runs qui ne sont pas dans le registre local. */
@@ -67,6 +67,33 @@ function noterLances(r: RunsDistants, etat: Etat, grace: number, now: Date): voi
       if (!r.tenus.has(l.projet)) r.tenus.set(l.projet, `${l.lot} lancé sur ${l.machine} à ${a}`);
     } else if (!r.finis.has(cle)) r.finis.set(cle, `lancé sur ${l.machine} à ${a} par le moteur, run fini`);
   }
+}
+
+/** Les runs vivants de chaque machine de la clé `moteur:` (L1049) : un nombre, ou la cause qui empêche de les compter. */
+export type RunsParMachine = Map<string, number | string>;
+
+/**
+ * Les runs vivants par machine de la clé `moteur:` trouvée depuis `start` (L1049), pour le plafond de runs de la clé `lancement:` :
+ * les runs en cours que montre sa commande `etat` (`etat: registre` : les runs vivants du registre local), plus les lots que le moteur y a
+ * lancés depuis moins de `grace` minutes et qu'elle ne montre pas encore (le run démarre), quel que soit son `etat`. Une commande d'état en
+ * échec ou illisible rend sa cause, jamais 0 ; une clé `moteur:` illisible : la même cause pour chaque machine. Sans clé : aucune machine.
+ */
+export function runsVivantsParMachine(start: string, o: { env: NodeJS.ProcessEnv; now: Date; home: string }): RunsParMachine {
+  let cfg: ConfigMoteur | null;
+  try {
+    cfg = trouverMoteur(start);
+  } catch (e) {
+    return new Map([['*', `clé moteur: illisible (${(e as Error).message.split('\n')[0]})`]]);
+  }
+  if (!cfg) return new Map();
+  const etat = lireEtat(o.home);
+  const { file, grace } = cfg;
+  return new Map(cfg.machines.map((m): [string, number | string] => {
+    const v = etatMachine(m, { cwd: dirname(file), env: o.env, home: o.home, projets: new Map() });
+    if ('erreur' in v) return [m.id, v.erreur];
+    const enGrace = etat.lances.filter((l) => !l.fini && l.machine === m.id && minutesEntre(l.a, o.now) < grace && !vuSur(l, v.runs));
+    return [m.id, enCours(v.runs).length + enGrace.length];
+  }));
 }
 
 /** Un lot en cours écarté du tirage par les runs distants, et pourquoi (une ligne « pas à relancer »). */

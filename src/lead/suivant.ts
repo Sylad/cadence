@@ -205,7 +205,7 @@ export function suivant(parent: string, today: Day, o: { cap: number; env: NodeJ
   const s = avecDistants(parent, today, o);
   // La disponibilité des machines décide le lancement, après le plafond (garde-fou) ; les sondes ne sont lues que s'il y a un lot à lancer
   if (!s.next) return s;
-  const d = disponibilite(parent, o.env);
+  const d = disponibilite(parent, o.env, { home: cadenceHome(), now: o.now });
   if (!d) return s;
   if (d.choix) return { ...s, next: { ...s.next, machine: d.choix }, machine: d };
   return { ...s, next: null, reason: `attendre, ${raisonAttente(d)} (${s.next.project}:${s.next.lot} attend)`, machine: d };

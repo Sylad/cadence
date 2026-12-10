@@ -21,6 +21,13 @@ export interface RunVu {
 
 export type EtatMachine = { runs: RunVu[] } | { erreur: string };
 
+/** Les runs en cours d'une machine. */
+export const enCours = (runs: RunVu[]): RunVu[] => runs.filter((r) => !r.fini);
+
+/** Le lot lancé est-il en cours sur sa machine ? Par l'id de son run quand il est connu (jamais par le lot : un ancien run du même lot n'est pas lui). */
+export const vuSur = (l: { projet: string; lot: string; run?: string }, runs: RunVu[]): boolean =>
+  enCours(runs).some((r) => (l.run ? r.id === l.run : r.projet === l.projet && (r.lot === undefined || r.lot === l.lot)));
+
 /** Délai de la commande d'état et de la récupération (celui d'un lancement est celui de la machine, `delai`). */
 const DELAI_ETAT_MS = 30_000;
 

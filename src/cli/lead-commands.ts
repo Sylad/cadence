@@ -96,7 +96,7 @@ function refuseLiveRun(label: string): void {
  */
 function freeSlotLines(free: number, cap: number, io: Io): string[] {
   if (free <= 0) return [];
-  const d = disponibilite(io.cwd, io.env);
+  const d = disponibilite(io.cwd, io.env, { home: cadenceHome(), now: io.now() });
   const machine = d ? [d.choix ? `lancer sur : ${d.choix}` : `attendre : ${raisonAttente(d)}`, ...machineLines(d)] : [];
   if (d && !d.choix) return machine;
   return [...machine, `⚠ ${free} ${free === 1 ? 'créneau libre' : 'créneaux libres'} sur ${cap} : lancer un lot prêt ou une session, un créneau vide ne sert à rien`];

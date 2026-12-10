@@ -1,20 +1,32 @@
 // Sur quelle machine lancer le prochain run. La disponibilité des machines (processeur, mémoire libre, température)
 // décide chaque lancement ; le plafond de sessions (CADENCE_MAX_SESSIONS) reste un garde-fou. Rien ici ne nomme une machine ni une source :
 // la clé `lancement:` du cadence.yaml du dossier du lead (ou d'un de ses parents) donne la commande des sondes, les machines et les seuils.
+// L1049 : le processeur instantané ne suffit pas (03-12 : mini-blue « possible » à 70 % portait déjà 3 runs, le 4e a mené la charge à 109
+// sur 20 cœurs) ; la charge moyenne sur 1 et 5 min, rapportée aux cœurs, et le compte des runs vivants sous un plafond déclaré comptent aussi.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { isObject, readYamlFile } from '../config/yaml-keys.js';
+import { cadenceHome } from '../registre/registry.js';
+import { runsVivantsParMachine, type RunsParMachine } from './runs-distants.js';
 
-/** Les seuils d'une machine : écartée à `temperature` °C ou plus, à `processeur` % ou plus, sous `memoireLibreGo` Go libres. */
+/**
+ * Les seuils d'une machine : écartée à `temperature` °C ou plus, à `processeur` % ou plus, sous `memoireLibreGo` Go libres, à une charge
+ * moyenne (1 ou 5 min) de `chargeParCoeur` × ses cœurs ou plus, et à `runs` runs vivants ou plus (L1049 ; absent : pas de plafond).
+ */
 interface Seuils {
   temperature: number;
   processeur: number;
   memoireLibreGo: number;
+  chargeParCoeur: number;
+  runs?: number;
 }
 
-/** Les seuils par défaut (85 °C : 94 à 98 °C mesurés avec un seuil à 90 ; 75 % ; 8 Go). */
-const SEUILS_DEFAUT: Seuils = { temperature: 85, processeur: 75, memoireLibreGo: 8 };
+/**
+ * Les seuils par défaut (85 °C : 94 à 98 °C mesurés avec un seuil à 90 ; 75 % ; 8 Go ; 1,5 × les cœurs : la mesure de L1049 est
+ * « jamais au-dessus de 2 × », la marge est pour le run qu'on lance et ses portes). Aucun plafond de runs par défaut.
+ */
+const SEUILS_DEFAUT: Seuils = { temperature: 85, processeur: 75, memoireLibreGo: 8, chargeParCoeur: 1.5 };
 
 /** Les systèmes d'une machine où tournent les runs (leur mémoire compte), quand la sonde en rend plusieurs (Windows et WSL, par exemple). */
 const SYSTEMES_DEFAUT = ['linux', 'wsl'];
@@ -30,6 +42,8 @@ interface MachineDeclaree {
   id: string;
   seuils: Seuils;
   porte?: string;
+  /** Cœurs de la machine quand la sonde ne les rend pas (L1049). */
+  coeurs?: number;
 }
 
 interface Lancement {
@@ -49,6 +63,14 @@ interface Machine {
   processeur: number | null;
   memoireLibreGo: number | null;
   temperature: number | null;
+  /** Charge moyenne sur 1 et 5 min, et les cœurs (de la sonde, sinon déclarés) ; null : non mesurés (L1049). */
+  charge1?: number | null;
+  charge5?: number | null;
+  coeurs?: number | null;
+  /** Runs vivants retenus : le plus haut entre la sonde (`runs`) et la clé `moteur:` ; null : non comptés. */
+  runs?: number | null;
+  /** Le plafond de runs appliqué (absent : aucun). */
+  plafondRuns?: number;
   raisons: string[];
 }
 
@@ -61,9 +83,12 @@ export interface Disponibilite {
 }
 
 const CLES = ['sondes', 'machines', 'systemes', 'seuils'];
-const CLES_SEUILS = Object.keys(SEUILS_DEFAUT) as (keyof Seuils)[];
+const CLES_SEUILS: (keyof Seuils)[] = ['temperature', 'processeur', 'memoireLibreGo', 'chargeParCoeur', 'runs'];
 
-/** Les seuils écrits sous `chemin`, posés sur `base` ; une clé inconnue ou une valeur qui n'est pas un nombre ≥ 0 est refusée. */
+/**
+ * Les seuils écrits sous `chemin`, posés sur `base` ; une clé inconnue ou une valeur qui n'est pas un nombre ≥ 0 est refusée, et `runs`
+ * (le plafond de runs vivants) doit être un entier ≥ 1.
+ */
 function lireSeuils(v: unknown, chemin: string, base: Seuils): Seuils {
   if (v == null) return base;
   if (!isObject(v)) throw new Error(`${chemin} doit être une table (${CLES_SEUILS.join(', ')})`);
@@ -71,6 +96,7 @@ function lireSeuils(v: unknown, chemin: string, base: Seuils): Seuils {
   for (const [k, x] of Object.entries(v)) {
     if (!CLES_SEUILS.includes(k as keyof Seuils)) throw new Error(`${chemin}.${k} inconnue (attendu : ${CLES_SEUILS.join(', ')})`);
     if (typeof x !== 'number' || !Number.isFinite(x) || x < 0) throw new Error(`${chemin}.${k} doit être un nombre ≥ 0, pas ${JSON.stringify(x)}`);
+    if (k === 'runs' && (!Number.isInteger(x) || x < 1)) throw new Error(`${chemin}.runs doit être un entier ≥ 1 (le plafond de runs vivants), pas ${JSON.stringify(x)}`);
     out[k as keyof Seuils] = x;
   }
   return out;
@@ -82,14 +108,23 @@ function lirePorte(v: unknown, chemin: string): string {
   throw new Error(`${chemin}.porte doit être « local » ou une destination ssh (machine, user@machine), pas ${JSON.stringify(v)}`);
 }
 
-/** Une entrée de `lancement.machines` : un id, ou `{ id, seuils, porte }` dont les seuils se posent sur ceux de `lancement.seuils`. */
+/** `coeurs` d'une machine : un entier ≥ 1. */
+function lireCoeurs(v: unknown, chemin: string): number {
+  if (typeof v === 'number' && Number.isInteger(v) && v >= 1) return v;
+  throw new Error(`${chemin}.coeurs doit être un entier ≥ 1 (les cœurs de la machine), pas ${JSON.stringify(v)}`);
+}
+
+/** Une entrée de `lancement.machines` : un id, ou `{ id, seuils, porte, coeurs }` dont les seuils se posent sur ceux de `lancement.seuils`. */
 function lireMachine(m: unknown, i: number, seuils: Seuils): MachineDeclaree {
   if (typeof m === 'string' && m.trim()) return { id: m, seuils };
-  if (isObject(m) && typeof m.id === 'string' && m.id.trim() && Object.keys(m).every((k) => ['id', 'seuils', 'porte'].includes(k))) {
+  if (isObject(m) && typeof m.id === 'string' && m.id.trim() && Object.keys(m).every((k) => ['id', 'seuils', 'porte', 'coeurs'].includes(k))) {
     const chemin = `lancement.machines[${i}]`;
-    return { id: m.id, seuils: lireSeuils(m.seuils, `${chemin}.seuils`, seuils), ...(m.porte == null ? {} : { porte: lirePorte(m.porte, chemin) }) };
+    return {
+      id: m.id, seuils: lireSeuils(m.seuils, `${chemin}.seuils`, seuils),
+      ...(m.porte == null ? {} : { porte: lirePorte(m.porte, chemin) }), ...(m.coeurs == null ? {} : { coeurs: lireCoeurs(m.coeurs, chemin) }),
+    };
   }
-  throw new Error(`lancement.machines[${i}] doit être un id ou { id, seuils, porte }, pas ${JSON.stringify(m)}`);
+  throw new Error(`lancement.machines[${i}] doit être un id ou { id, seuils, porte, coeurs }, pas ${JSON.stringify(m)}`);
 }
 
 /** La clé `lancement:` lue dans `file`, ou l'erreur qui la refuse. */
@@ -152,11 +187,49 @@ function raisonsDe(processeur: number | null, memoireLibreGo: number | null, tem
   return raisons;
 }
 
+/** Arrondi à une décimale, pour dire une charge. */
+const dixieme = (x: number): string => String(Math.round(x * 10) / 10).replace('.', ',');
+
+/**
+ * La charge (L1049) : écartée quand la moyenne sur 1 min ou sur 5 min atteint `chargeParCoeur` × les cœurs. Charge ou cœurs inconnus :
+ * le critère ne joue pas (la ligne dit « charge ? »), comme une température absente.
+ */
+function raisonCharge(charge1: number | null, charge5: number | null, coeurs: number | null, seuils: Seuils): string[] {
+  if (coeurs === null) return [];
+  const limite = (seuils.chargeParCoeur ?? SEUILS_DEFAUT.chargeParCoeur) * coeurs;
+  const haute = [['1', charge1], ['5', charge5]].find(([, c]) => c !== null && (c as number) >= limite);
+  return haute ? [`charge ${haute[0]} min ${dixieme(haute[1] as number)} ≥ ${dixieme(limite)} (${dixieme(seuils.chargeParCoeur ?? SEUILS_DEFAUT.chargeParCoeur)} × ${coeurs} cœurs)`] : [];
+}
+
+/**
+ * Le plafond de runs (L1049) : écartée à `runs` runs vivants ou plus, ou quand on ne peut pas les compter (jamais un compte deviné) ;
+ * `cause` : pourquoi la clé `moteur:` ne les a pas comptés.
+ */
+function raisonRuns(runs: number | null, plafond: number | undefined, cause: string | undefined): string[] {
+  if (plafond === undefined) return [];
+  if (runs === null) return [`runs vivants non comptés (plafond ${plafond}${cause ? ` ; ${cause}` : ''})`];
+  return runs >= plafond ? [`${runs} runs vivants ≥ plafond ${plafond}`] : [];
+}
+
+/** `loadAverage` d'une sonde : `[1 min, 5 min, 15 min]` ; null pour une valeur absente. */
+function chargesDe(s: Record<string, unknown> | undefined): [number | null, number | null] {
+  const l = s?.loadAverage;
+  return Array.isArray(l) ? [nombre(l[0]), nombre(l[1])] : [null, null];
+}
+
+/** Ce que juger() reçoit en plus des mesures : les cœurs déclarés, le compte de runs de la clé `moteur:`, et si le plafond de runs joue. */
+interface Contexte {
+  coeurs?: number;
+  /** Les runs vivants comptés hors sonde (clé `moteur:`) : un nombre, ou la cause qui empêche de les compter ; undefined : machine inconnue. */
+  runsMoteur: () => number | string | undefined;
+  plafondRuns: boolean;
+}
+
 /**
  * Une machine de la sortie, jugée : processeur = le plus haut de ses systèmes joignables, mémoire = celle du système
  * des runs, température = la plus haute lue.
  */
-function juger(m: Record<string, unknown>, id: string, systemesDesRuns: string[], seuils: Seuils): Machine {
+function juger(m: Record<string, unknown>, id: string, systemesDesRuns: string[], seuils: Seuils, ctx: Contexte): Machine {
   // une machine sans `systems` est son propre système (une sonde simple : une entrée par machine)
   const plate = !Array.isArray(m.systems);
   const systemes = (plate ? [m] : (m.systems as unknown[])).filter(isObject);
@@ -169,24 +242,63 @@ function juger(m: Record<string, unknown>, id: string, systemesDesRuns: string[]
   const octets = isObject(desRuns.memory) ? nombre(desRuns.memory.availableBytes) : null;
   const memoireLibreGo = octets === null ? null : octets / 1e9;
   const temperature = maxi(systemes.map((s) => (isObject(s.temperatures) ? nombre(s.temperatures.cpuCelsius) : null)));
-  return { id, processeur, memoireLibreGo, temperature, raisons: raisonsDe(processeur, memoireLibreGo, temperature, seuils) };
+  const charge = chargeEtRuns(m, desRuns, seuils, ctx);
+  return {
+    id, processeur, memoireLibreGo, temperature, ...charge.mesures,
+    raisons: [...raisonsDe(processeur, memoireLibreGo, temperature, seuils), ...charge.raisons],
+  };
 }
 
 /**
- * Le jugement des sondes (pur) : `json` est
- * `{ machines: [{ id, systems?: [{ os, up, cpuPercent, memory: { availableBytes }, temperatures: { cpuCelsius } }] }] }`
- * (sans `systems`, ces champs sur la machine elle-même). Écartée : température ≥ seuil, processeur ≥ seuil, mémoire
- * libre < seuil, une mesure de processeur ou de mémoire absente, le système des runs injoignable ou absent, une machine
- * déclarée absente de la sortie. Parmi les autres : le processeur le plus bas, l'ordre déclaré à égalité. Aucune :
- * `choix` null (attendre).
+ * Charge, cœurs et runs vivants d'une machine (L1049), et les raisons qu'ils donnent. Charge et cœurs : ceux du système des runs, sinon ceux
+ * de la machine ; cœurs déclarés faute de sonde. Runs : le plus haut entre la sonde et la clé moteur:, lue seulement sous un plafond.
  */
-export function jugerSondes(json: unknown, cfg: Omit<Lancement, 'file' | 'sondes'>): { choix: string | null; machines: Machine[] } {
+type Sonde = Record<string, unknown>;
+function chargeEtRuns(m: Sonde, desRuns: Sonde, seuils: Seuils, ctx: Contexte): { mesures: Partial<Machine>; raisons: string[] } {
+  const [c1, c5] = chargesDe(desRuns);
+  const [m1, m5] = chargesDe(m);
+  const charge1 = c1 ?? m1;
+  const charge5 = c5 ?? m5;
+  const coeurs = nombre(desRuns.cores) ?? nombre(m.cores) ?? ctx.coeurs ?? null;
+  const plafond = ctx.plafondRuns ? seuils.runs : undefined;
+  const sonde = nombre(m.runs) ?? nombre(desRuns.runs);
+  const moteur = plafond === undefined ? undefined : ctx.runsMoteur();
+  const runs = maxi([sonde, typeof moteur === 'number' ? moteur : null]);
+  const cause = typeof moteur === 'string' ? moteur : undefined;
+  return {
+    mesures: { charge1, charge5, coeurs, runs, ...(plafond === undefined ? {} : { plafondRuns: plafond }) },
+    raisons: [...raisonCharge(charge1, charge5, coeurs, seuils), ...raisonRuns(runs, plafond, cause)],
+  };
+}
+
+/** Les options du jugement (L1049) : les runs comptés hors sonde par machine, et si le plafond de runs joue (pas pour une porte). */
+interface OptionsJugement {
+  runsMoteur?: () => RunsParMachine;
+  plafondRuns?: boolean;
+}
+
+/**
+ * Le jugement des sondes (pur, hors `runsMoteur`) : `json` est
+ * `{ machines: [{ id, runs?, cores?, loadAverage?, systems?: [{ os, up, cpuPercent, memory: { availableBytes }, temperatures: { cpuCelsius },
+ * loadAverage: [1 min, 5 min, 15 min], cores }] }] }` (sans `systems`, ces champs sur la machine elle-même). Écartée : température ≥ seuil,
+ * processeur ≥ seuil, mémoire libre < seuil, charge sur 1 ou 5 min ≥ `chargeParCoeur` × cœurs, runs vivants ≥ plafond ou non comptés sous
+ * un plafond, une mesure de processeur ou de mémoire absente, le système des runs injoignable ou absent, une machine déclarée absente de la
+ * sortie. Parmi les autres : le processeur le plus bas, l'ordre déclaré à égalité. Aucune : `choix` null (attendre).
+ */
+export function jugerSondes(json: unknown, cfg: Omit<Lancement, 'file' | 'sondes'>, o: OptionsJugement = {}): { choix: string | null; machines: Machine[] } {
   if (!isObject(json) || !Array.isArray(json.machines)) throw new Error('la sortie n\'a pas de liste « machines »');
   const lues = json.machines.filter(isObject).filter((m) => typeof m.id === 'string');
-  const voulues = cfg.machines ?? lues.map((m) => ({ id: m.id as string, seuils: cfg.seuils }));
-  const machines = voulues.map(({ id, seuils }) => {
+  const voulues: MachineDeclaree[] = cfg.machines ?? lues.map((m) => ({ id: m.id as string, seuils: cfg.seuils }));
+  // le compte de la clé moteur: est lu au plus une fois, et seulement si une machine a un plafond de runs
+  let comptes: RunsParMachine | undefined;
+  const runsMoteur = (id: string) => (): number | string | undefined => {
+    comptes ??= o.runsMoteur?.() ?? new Map();
+    return comptes.get(id) ?? comptes.get('*');
+  };
+  const machines = voulues.map(({ id, seuils, coeurs }) => {
     const m = lues.find((x) => x.id === id);
-    return m ? juger(m, id, cfg.systemes, seuils) : { id, processeur: null, memoireLibreGo: null, temperature: null, raisons: ['absente des sondes'] };
+    const ctx: Contexte = { ...(coeurs === undefined ? {} : { coeurs }), runsMoteur: runsMoteur(id), plafondRuns: o.plafondRuns ?? true };
+    return m ? juger(m, id, cfg.systemes, seuils, ctx) : { id, processeur: null, memoireLibreGo: null, temperature: null, raisons: ['absente des sondes'] };
   });
   const choix = machines
     .filter((m) => m.raisons.length === 0)
@@ -208,25 +320,30 @@ function lireSondes(cfg: Lancement, env: NodeJS.ProcessEnv): { json: unknown } |
 }
 
 /** Les sondes de `cfg` jugées pour `machines` ; une commande en échec ou une sortie illisible : `erreur`, aucun choix. */
-function juge(cfg: Lancement, machines: MachineDeclaree[] | null, env: NodeJS.ProcessEnv): Disponibilite {
+function juge(cfg: Lancement, machines: MachineDeclaree[] | null, env: NodeJS.ProcessEnv, o: OptionsJugement): Disponibilite {
   const lu = lireSondes(cfg, env);
   if ('erreur' in lu) return { file: cfg.file, choix: null, machines: [], erreur: lu.erreur };
   try {
-    return { file: cfg.file, ...jugerSondes(lu.json, { ...cfg, machines }) };
+    return { file: cfg.file, ...jugerSondes(lu.json, { ...cfg, machines }, o) };
   } catch (e) {
     return { file: cfg.file, choix: null, machines: [], erreur: `sortie des sondes illisible (${(e as Error).message.split('\n')[0]})` };
   }
 }
 
+/** D'où viennent les runs vivants comptés hors sonde : le compte déjà fait (le moteur l'a), sinon la clé `moteur:` lue avec `home` et `now`. */
+type SourceRuns = { runs: RunsParMachine } | { home: string; now: Date };
+
 /**
  * Lance la commande des sondes et juge sa sortie. Sans clé `lancement:` : null (rien ne change). Clé mal formée,
- * commande en échec, sortie illisible : `erreur`, aucun choix.
+ * commande en échec, sortie illisible : `erreur`, aucun choix. Les runs vivants d'une machine sous plafond sont aussi comptés par la clé
+ * `moteur:` (`source`), le plus haut des deux comptes retenu (L1049).
  */
-export function disponibilite(start: string, env: NodeJS.ProcessEnv): Disponibilite | null {
+export function disponibilite(start: string, env: NodeJS.ProcessEnv, source: SourceRuns = { home: cadenceHome(), now: new Date() }): Disponibilite | null {
   const cfg = trouverLancement(start);
   if (cfg === null) return null;
   if ('erreur' in cfg) return { file: cfg.file, choix: null, machines: [], erreur: cfg.erreur };
-  return juge(cfg, cfg.machines, env);
+  const runsMoteur = (): RunsParMachine => ('runs' in source ? source.runs : runsVivantsParMachine(start, { env, ...source }));
+  return juge(cfg, cfg.machines, env, { runsMoteur });
 }
 
 /** Où jouer la porte (L1030) : la disponibilité jugée parmi les machines qui déclarent `porte`, et la destination de la machine retenue. */
@@ -237,8 +354,10 @@ export interface MachineDePorte extends Disponibilite {
 
 /**
  * La machine où `cadence verify --gate` joue la porte, d'après la clé `lancement:` trouvée depuis `start` (L1030) : les sondes jugées parmi
- * les seules machines qui déclarent `porte`, avec les mêmes seuils que les lancements de runs. Null quand rien ne change : pas de clé, ou
- * aucune machine n'y déclare `porte` (les sondes ne sont alors pas lancées). Une clé mal formée est dite (`erreur`), jamais devinée.
+ * les seules machines qui déclarent `porte`, avec les mêmes seuils que les lancements de runs, sauf le plafond de runs (L1049) : une porte
+ * n'est pas un run, la charge sur 1 et 5 min la protège ; sinon une machine dont on ne compte pas les runs ne prendrait plus aucune porte.
+ * Null quand rien ne change : pas de clé, ou aucune machine n'y déclare `porte` (les sondes ne sont alors pas lancées). Une clé mal formée
+ * est dite (`erreur`), jamais devinée.
  */
 export function machineDePorte(start: string, env: NodeJS.ProcessEnv): MachineDePorte | null {
   const cfg = trouverLancement(start);
@@ -246,8 +365,22 @@ export function machineDePorte(start: string, env: NodeJS.ProcessEnv): MachineDe
   if ('erreur' in cfg) return { file: cfg.file, choix: null, machines: [], erreur: cfg.erreur, porte: null };
   const avecPorte = (cfg.machines ?? []).filter((m) => m.porte !== undefined);
   if (avecPorte.length === 0) return null;
-  const d = juge(cfg, avecPorte, env);
+  const d = juge(cfg, avecPorte, env, { plafondRuns: false });
   return { ...d, porte: avecPorte.find((m) => m.id === d.choix)?.porte ?? null };
+}
+
+/** La charge d'une machine jugée, pour sa ligne : `charge 12 / 9 sur 20 cœurs`, `charge ?` sans mesure. */
+function texteCharge(m: Machine): string {
+  if ((m.charge1 ?? null) === null && (m.charge5 ?? null) === null) return 'charge ?';
+  const c = (x: number | null | undefined): string => (x == null ? '?' : dixieme(x));
+  return `charge ${c(m.charge1)} / ${c(m.charge5)} ${m.coeurs == null ? '(cœurs ?)' : `sur ${m.coeurs} cœurs`}`;
+}
+
+/** Les runs d'une machine jugée, pour sa ligne : `3 runs sur 3`, `runs ? sur 3`, `2 runs` sans plafond ; rien sans compte ni plafond. */
+function texteRuns(m: Machine): string[] {
+  const n = m.runs ?? null;
+  if (m.plafondRuns === undefined) return n === null ? [] : [`${n} run${n > 1 ? 's' : ''}`];
+  return [`${n === null ? 'runs ?' : `${n} run${n > 1 ? 's' : ''}`} sur ${m.plafondRuns}`];
 }
 
 /** Pourquoi on attend, quand aucune machine n'est retenue. */
@@ -261,6 +394,7 @@ export function machineLines(d: Disponibilite): string[] {
       m.processeur === null ? 'processeur ?' : `processeur ${Math.round(m.processeur)} %`,
       m.memoireLibreGo === null ? 'mémoire ?' : `${Math.round(m.memoireLibreGo)} Go libres`,
       m.temperature === null ? 'temp. ?' : `${Math.round(m.temperature)} °C`,
+      ...(m.raisons[0] === 'absente des sondes' ? [] : [texteCharge(m), ...texteRuns(m)]),
     ].join(' · ');
     const etat = m.raisons.length ? `écartée : ${m.raisons.join(', ')}` : m.id === d.choix ? 'retenue' : 'possible';
     return `  machine ${m.id} : ${mesures} — ${etat}`;

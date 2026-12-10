@@ -11,7 +11,7 @@ import { leadTourEntries, type TourEntry } from './lead.js';
 import { prochainLot, type Suivant } from './suivant.js';
 import { disponibilite, type Disponibilite } from './lancement.js';
 import { heureOuverte, trouverMoteur, type ConfigMoteur, type MachineMoteur } from './moteur-config.js';
-import { etatMachine, jouer, projetsParRacine, type Echec, type EtatMachine, type RunVu } from './moteur-machines.js';
+import { enCours, etatMachine, jouer, projetsParRacine, vuSur, type Echec, type EtatMachine, type RunVu } from './moteur-machines.js';
 import {
   cleLot, ecrireEtat, journaliser, lireEtat, lireJournal, minutesEntre, moteurConnu, prendreVerrou, type EtatMoteur, type Lance, type Saute, type Trou,
 } from './moteur-etat.js';
@@ -85,10 +85,6 @@ function lireMachines(p: Passage): Map<string, EtatMachine> {
   return new Map(p.cfg.machines.map((m) => [m.id, etatMachine(m, { cwd: dirname(p.cfg.file), env: p.env, home: p.home, projets })]));
 }
 
-const enCours = (runs: RunVu[]): RunVu[] => runs.filter((r) => !r.fini);
-/** Le lot lancé est-il en cours sur sa machine ? Par l'id de son run quand il est connu (jamais par le lot : un ancien run du même lot n'est pas lui). */
-const vuSur = (l: Lance, runs: RunVu[]): boolean =>
-  enCours(runs).some((r) => (l.run ? r.id === l.run : r.projet === l.projet && (r.lot === undefined || r.lot === l.lot)));
 
 /**
  * Donne à chaque lot lancé sans run connu l'id du run en cours que sa machine montre pour lui (même projet et même lot, id que ne porte
@@ -188,12 +184,20 @@ function prises(p: Passage, m: MachineMoteur, runs: RunVu[]): number {
   return enCours(runs).length + p.etat.lances.filter((l) => !l.fini && l.machine === m.id && !vuSur(l, runs)).length;
 }
 
-/** Pourquoi la machine est chaude (raison valable), null si elle est froide ou non jugée ; `inconnue` : sondes illisibles (pas une raison valable). */
-function chaleur(d: Disponibilite | null, id: string): { chaude?: string; inconnue?: string } {
+/** Une raison du plafond de runs (L1049), pas de la chaleur. */
+const raisonDeRuns = (r: string): boolean => / runs vivants ≥ plafond |^runs vivants non comptés/.test(r);
+
+/**
+ * Pourquoi la machine est écartée par les sondes (raison valable), null si elle est froide ou non jugée ; `inconnue` : sondes illisibles
+ * (pas une raison valable) ; `sousPlafond` : les runs qu'elle peut encore prendre sous son plafond de runs (L1049), d'après le compte retenu
+ * par le jugement (le plus haut entre la sonde et les places prises vues ici).
+ */
+function chaleur(d: Disponibilite | null, id: string): { chaude?: string; inconnue?: string; sousPlafond?: number } {
   if (!d) return {};
   if (d.erreur) return { inconnue: `chaleur inconnue : ${d.erreur}` };
   const m = d.machines.find((x) => x.id === id);
-  return m?.raisons.length ? { chaude: m.raisons.join(', ') } : {};
+  if (m?.raisons.length) return { chaude: `${m.raisons.every(raisonDeRuns) ? 'plafond de runs' : 'machine chaude'} : ${m.raisons.join(', ')}` };
+  return m?.plafondRuns !== undefined && m.runs != null ? { sousPlafond: m.plafondRuns - m.runs } : {};
 }
 
 /**
@@ -319,16 +323,31 @@ function passerMachine(p: Passage, m: MachineMoteur, v: EtatMachine, d: () => Di
   }
   if (!ouverte) return libre('heure fermée', null);
   const c = chaleur(d(), m.id);
-  if (c.chaude) return libre(`machine chaude : ${c.chaude}`, null);
+  if (c.chaude) return libre(c.chaude, null);
   if (c.inconnue) return libre(c.inconnue, c.inconnue);
-  const r = remplir(p, m, libres);
-  if (r.vide) return libre(`plan sans lot tirable (${r.vide})`, null);
+  remplirMachine(p, m, { pris, libres, sousPlafond: c.sousPlafond, etatLigne });
+}
+
+/**
+ * Remplit les places libres d'une machine froide à l'heure ouverte, et dit ce qui reste. L1049 : sous un plafond de runs, pas plus de
+ * lancements qu'il n'en reste sous le plafond (la sonde peut voir plus de runs que l'état).
+ */
+function remplirMachine(p: Passage, m: MachineMoteur, o: { pris: number; libres: number; sousPlafond: number | undefined; etatLigne: string }): void {
+  const permis = Math.min(o.libres, o.sousPlafond ?? o.libres);
+  const r = remplir(p, m, permis);
+  if (r.vide) {
+    p.lignes.push(`${o.etatLigne} — libre, plan sans lot tirable (${r.vide})`);
+    return majTrou(p, m.id, null);
+  }
   if (r.reste === 0) {
-    p.lignes.push(`machine ${m.id} : ${m.places}/${m.places} places prises`);
+    const laissees = o.libres - permis;
+    const s = laissees > 1 ? 's' : '';
+    const plafonne = laissees > 0 ? ` — plafond de runs atteint (${laissees} place${s} laissée${s} libre${s})` : '';
+    p.lignes.push(`machine ${m.id} : ${o.pris + permis}/${m.places} places prises${plafonne}`);
     return majTrou(p, m.id, null);
   }
   const cause = r.trou ?? 'place libre sans lancement';
-  p.lignes.push(`${etatLigne} — ${r.reste} libre, trou : ${cause}`);
+  p.lignes.push(`${o.etatLigne} — ${r.reste} libre, trou : ${cause}`);
   if (r.trou?.startsWith('lancement') && r.sautes?.length) p.lignes.push(`  projets sautés : ${texteSautes(r.sautes)}`);
   majTrou(p, m.id, cause, r.sautes ?? []);
 }
@@ -355,8 +374,13 @@ export function passage(parent: string, today: Day, o: { env: NodeJS.ProcessEnv;
     const ouverte = heureOuverte(cfg.heures, o.now);
     // les sondes ne sont lues qu'une fois, et seulement si une machine a une place libre à l'heure ouverte
     const sondes: { lu?: Disponibilite | null } = {};
+    // L1049 : le plafond de runs de lancement: compte les places prises vues ici (runs en cours, lots lancés pas encore montrés)
+    const runs = new Map(cfg.machines.map((m): [string, number | string] => {
+      const v = vues.get(m.id)!;
+      return [m.id, 'erreur' in v ? v.erreur : prises(p, m, v.runs)];
+    }));
     const d = (): Disponibilite | null => {
-      if (!('lu' in sondes)) sondes.lu = disponibilite(parent, o.env);
+      if (!('lu' in sondes)) sondes.lu = disponibilite(parent, o.env, { runs });
       return sondes.lu ?? null;
     };
     for (const m of cfg.machines) passerMachine(p, m, vues.get(m.id)!, d, ouverte);

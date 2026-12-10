@@ -54,14 +54,14 @@ lancement:
 
 `porte` is `local` or an ssh destination (no space, not starting with `-`); anything else makes the key unreadable, said, never guessed.
 `cadence verify --gate --sha` then runs the probes, judges only the machines that declare `porte` with their thresholds (temperature,
-processor, free memory), and plays the gate on the one kept: on its destination as a remote gate (everything above applies: `gate.install`,
+processor, free memory, load over 1 and 5 min; not the live runs cap of L1049: a gate is not a run), and plays the gate on the one kept: on its destination as a remote gate (everything above applies: `gate.install`,
 `gate.refs`, the cache, the fallback to the local gate), or here for `local`. The verdict of the sha is noted locally, the pre-push hook reads it
 as before. The first line says the choice, then one line per machine:
 
 ```
 verify --gate 6b0d9aa : lancement: (/home/me/projects/cadence.yaml) retient dark : porte jouée sur dark-wsl
-  machine big : processeur 77 % · 98 Go libres · 90 °C — écartée : CPU 90 °C ≥ 85, processeur 77 % ≥ 75
-  machine dark : processeur 12 % · 30 Go libres · 61 °C — retenue
+  machine big : processeur 77 % · 98 Go libres · 90 °C · charge ? — écartée : CPU 90 °C ≥ 85, processeur 77 % ≥ 75
+  machine dark : processeur 12 % · 30 Go libres · 61 °C · charge 3 / 4 sur 16 cœurs — retenue
 ```
 
 No machine under its thresholds, or probes that fail: the gate plays here, and the line says why (`… — aucune machine sous les seuils pour

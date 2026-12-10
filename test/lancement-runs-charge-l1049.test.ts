@@ -484,3 +484,69 @@ describe('L1049 r2 — un lancement en échec sous le plafond (Codex 4)', () => 
     expect(r.out).not.toContain('connexion ssh coupée');
   });
 });
+
+describe('L1049 r3 — sous un plafond, seul un lancement qui a pu démarrer prend une place (majeur r3)', () => {
+  /** mini sous un plafond de 3 runs, la sonde en voit `runs`, 5 places ; `lancer` reçoit {projet} ; `delai` en secondes. */
+  const plafonne = (lancer: string, o: { runs?: number; delai?: number } = {}): string => {
+    const p = tempDir();
+    writeFileSync(join(p, 'sondes.json'), JSON.stringify({ machines: [sonde('mini', { runs: o.runs ?? 2 })] }));
+    writeFileSync(join(p, 'etat-mini.json'), '[]');
+    writeFileSync(join(p, 'cadence.yaml'), [
+      'lancement:', '  sondes: cat sondes.json', '  machines: [{ id: mini, seuils: { runs: 3 } }]',
+      'moteur:', '  machines:', '    - id: mini', '      places: 5', ...(o.delai ? [`      delai: ${o.delai}`] : []),
+      `      lancer: 'echo {machine} {projet}:{lot} >> ${p}/lances.log; ${lancer}'`, "      etat: 'cat etat-mini.json'", '',
+    ].join('\n'));
+    return p;
+  };
+  const lances = (p: string): string[] => readFileSync(join(p, 'lances.log'), 'utf8').trim().split('\n');
+
+  it('R16 — plafond 3, 2 runs : alpha refusé en code 1, beta part ; la ligne ne parle pas d\'un échec qui a pu démarrer', async () => {
+    const p = plafonne('test {projet} != alpha');
+    for (const n of ['alpha', 'beta', 'gamma']) await projet(p, n, ['Lot']);
+    const r = await cad(p, T0, 'moteur', 'passe');
+    expect(lances(p)).toEqual(['mini alpha:L1', 'mini beta:L1']);
+    expect(r.out).toContain('refusé alpha:L1 sur mini (1/2) : code 1 — lot suivant');
+    expect(r.out).toContain('lancé beta:L1 sur mini');
+    expect(r.out).toContain('machine mini : 1/5 places prises — plafond de runs atteint (4 places laissées libres)');
+    expect(r.out).not.toContain('qui a pu démarrer');
+    expect(r.out).not.toContain('connexion ssh coupée');
+  });
+
+  it('R17 — code 127 (commande introuvable) et refus de la garde (code 1 avec sa raison) rendent aussi la place', async () => {
+    const p = plafonne('case {projet} in alpha) commande-introuvable-l1049;; beta) echo "garde : lot déjà en cours" >&2; exit 1;; esac');
+    for (const n of ['alpha', 'beta', 'gamma']) await projet(p, n, ['Lot']);
+    const r = await cad(p, T0, 'moteur', 'passe');
+    expect(lances(p)).toEqual(['mini alpha:L1', 'mini beta:L1', 'mini gamma:L1']);
+    expect(r.out).toMatch(/refusé alpha:L1 sur mini \(1\/2\) : code 127\b/);
+    expect(r.out).toContain('refusé beta:L1 sur mini (1/2) : code 1 : garde : lot déjà en cours — lot suivant');
+    expect(r.out).toContain('lancé gamma:L1 sur mini');
+    expect(r.out).not.toContain('qui a pu démarrer');
+  });
+
+  it('R18 — tous refusés en code 1 sous le plafond : la place reste libre, c\'est un trou, pas « plafond de runs atteint »', async () => {
+    const p = plafonne('exit 1');
+    for (const n of ['alpha', 'beta']) await projet(p, n, ['Lot']);
+    const r = await cad(p, T0, 'moteur', 'passe');
+    expect(lances(p)).toEqual(['mini alpha:L1', 'mini beta:L1']);
+    expect(r.out).toContain('machine mini : 0/5 places prises — 1 libre, trou : lancement de beta:L1 refusé : code 1');
+    expect(r.out).not.toContain('plafond de runs atteint');
+    expect(lireEtat(home).trous.mini?.cause).toBe('lancement de beta:L1 refusé : code 1');
+  });
+
+  it('R19 — deux places sous le plafond : alpha code 1 la rend, beta 255 en prend une, delta prend l\'autre, gamma attend', async () => {
+    const p = plafonne('case {projet} in alpha) exit 1;; beta) echo Connection closed >&2; exit 255;; esac', { runs: 1 });
+    // tirage par ordre alphabétique : alpha, beta, delta, gamma
+    for (const n of ['alpha', 'beta', 'gamma', 'delta']) await projet(p, n, ['Lot']);
+    const r = await cad(p, T0, 'moteur', 'passe');
+    expect(lances(p)).toEqual(['mini alpha:L1', 'mini beta:L1', 'mini delta:L1']);
+    expect(r.out).toContain('machine mini : 1/5 places prises — plafond de runs atteint (4 places laissées libres, dont 1 pour un lancement en échec qui a pu démarrer)');
+  });
+
+  it('R20 — délai dépassé sous le plafond : la place est prise, la ligne dit que le lancement a pu démarrer', async () => {
+    const p = plafonne('sleep 5', { delai: 1 });
+    for (const n of ['alpha', 'beta']) await projet(p, n, ['Lot']);
+    const r = await cad(p, T0, 'moteur', 'passe');
+    expect(lances(p)).toEqual(['mini alpha:L1']);
+    expect(r.out).toContain('plafond de runs atteint (5 places laissées libres, dont 1 pour un lancement en échec qui a pu démarrer)');
+  }, 20_000);
+});

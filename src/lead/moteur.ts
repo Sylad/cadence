@@ -238,6 +238,12 @@ function sansLot(p: Passage, s: Suivant, reste: number, refus: string | undefine
   return { reste, vide: s.reason ?? 'aucun lot tirable' };
 }
 
+/**
+ * L1049 : le lancement en échec a-t-il pu démarrer le run ? Oui pour un délai dépassé (groupe tué, le run a pu partir) et pour le code 255
+ * de ssh (connexion coupée avant ou après le démarrage) ; non pour un refus franc (code 1, 127, refus de la garde, commande non formée).
+ */
+const aPuDemarrer = (echec: Echec): boolean => echec.delai === true || /^code 255\b/.test(echec.cause);
+
 /** Un lancement refusé : compté, journalisé, dit ; rend la cause du trou qu'il laisse. Après un délai, plus rien n'est tiré sur la machine. */
 function noterRefus(p: Passage, m: MachineMoteur, x: { projet: string; lot: string }, echec: Echec): string {
   const cle = cleLot(x.projet, x.lot);
@@ -272,8 +278,9 @@ function remplir(p: Passage, m: MachineMoteur, libres: number, plafonne = false)
     const echec = jouer(m.lancer, { projet, lot, dir, machine: m.id }, { cwd: dir, env: { ...p.env, CADENCE_RUN_ORDRE: 'moteur' }, delaiS: m.delai });
     if (echec) {
       refus = noterRefus(p, m, { projet, lot }, echec);
-      // L1049 : sous un plafond de runs, un lancement en échec prend sa place pour ce passage (le run a pu démarrer, la réponse perdue)
-      if (plafonne) {
+      // L1049 : sous un plafond de runs, un lancement en échec qui a pu démarrer (code 255, délai) prend sa place pour ce passage ; un
+      // refus franc la rend, le lot suivant la prend
+      if (plafonne && aPuDemarrer(echec)) {
         reste--;
         comptes++;
       }

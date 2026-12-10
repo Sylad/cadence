@@ -451,6 +451,13 @@
 - Écran `--liste` : sous un run `environnement-perime`, `    cause : …` (1re ligne, sans la sortie de npm) et `    remise à niveau : …` par problème (`perime` de l'état).
 - Geste copiable : chemin entre apostrophes dès qu'il a autre chose que `[\w./-]` ; engines.node → `nvm install <majeur>` (aucune borne haute dans le majeur) ou la borne basse exacte, sinon « nvm ls-remote », jamais `<version>`. Tests : test/environnement-porte-l1057.test.ts, v2/test/run-environnement-l1057.test.ts.
 
+## cadence run : suite de L1057 (L1061)
+
+- Ctrl-C au lancement : `remettreANiveau` (`nodeDAbord`, lancement et reprise) joue npm ci sous `survivreAuSignal` (écouteurs SIGINT/SIGTERM le temps du spawnSync seul) ; npm tué par signal ou code 130/143 → `interrompu` sur la cause. `perimeAuLancement` le refuse avant `CADENCE_PORTE_ENV` : `interrompu_au_lancement`, geste « relance la même commande cadence run ».
+- `demarrerOuRefuser` écrit `lancement: true` avant la vérification et le retire avant la session : un lanceur tué net laisse un run que `--liste` (`repriseListe`), `--reponse` (`refusReponse`) et `--clore` (`vuReprise`) traitent comme « arrêté avant toute session ». Décision : logique dans scripts/environnement-run.mjs, v2/src/run au budget R29 (aucune ligne ajoutée).
+- Dossier sans node_modules : dès qu'une dépendance directe se résout au-dessus, une autre non résolue est « absent » ; aucune résolue → non jugé. Node : `choisirNvm` donne une version unique (.nvmrc d'abord, puis engines ; majeur seul si tout le majeur tient), sinon « les accorder dans le dépôt ».
+- Reprise à rejouer : `commandeReprise` (apostrophes, --fond gardé : `fond` de reponse-fond.mjs, `CADENCE_RUN_JOURNAL` dans le veilleur). `--liste` relit `detail` quand `perime` manque. Tests : test/environnement-l1061.test.ts, v2/test/run-environnement-l1061.test.ts.
+
 ## Traces des vagues dans les noms (L1035, sous-lot d du nettoyage L1029, D-56)
 
 - Tests : les 51 fichiers `test/orchestrate-*` (et `docs-sans-orchestrate-l856`) renommés d'après leur sujet par `git mv` (correspondance : docs/etudes/nettoyage-L1029.md §9) ; aides `test/session-harness.ts` (ex orchestrate-harness) et `test/worktree-harness.ts`. `migrate.keep` de cadence.yaml suit. Les 8 cas `*orchestrate*` du golden gardent leur nom (surfaces de L1040).

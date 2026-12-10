@@ -520,7 +520,7 @@ export function repondreRun(id: string, repo: string, reponse: string, o: Opts):
     if (e.etat === 'integre') throw new Error(`cadence run : ${id} est déjà intégré`);
     // Un run clos n'a plus sa branche ; la session partirait pour rien et réécrirait son état
     if (e.clos) throw new Error(`cadence run : ${id} est clos (--clore) le ${e.clos.date.slice(0, 10)} : sa branche est retirée, son travail archivé (cadence run --archives), rien à reprendre ; une suite : cadence run "<demande>"`);
-    refusReponse(e, { out: o.out, texte: reponse, sauver }); // refusé au lancement, rien à reprendre ; rendu environnement-perime et toujours périmé, aucune session
+    refusReponse(e, { out: o.out, texte: reponse, sauver, fond: Boolean(process.env.CADENCE_RUN_JOURNAL) }); // refusé au lancement, rien à reprendre ; rendu environnement-perime et toujours périmé, aucune session
     // La réponse du lead, notée avec l'état qu'elle reprend (L919, bilan du banc) ; à une porte rouge, c'est une correction ;
     // de même au plafond de coût, sans escalade
     const rouge = rougeARepondre(noterReponse(e));

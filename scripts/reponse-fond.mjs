@@ -44,7 +44,7 @@ function refusAvantDetacher(e, rep, fichier, out) {
   if (e.clos) return `cadence run : ${rep.id} est clos (--clore) le ${e.clos.date.slice(0, 10)} : sa branche est retirée, son travail archivé (cadence run --archives), `
     + 'rien à reprendre, aucune reprise lancée ; une suite : cadence run "<demande>"';
   try {
-    refusReponse(e, { out, texte: rep.texte, sauver: (x) => { ecrire(fichier, x); return x; } });
+    refusReponse(e, { out, texte: rep.texte, fond: true, sauver: (x) => { ecrire(fichier, x); return x; } });
     return null;
   } catch (err) { return err.message; }
 }

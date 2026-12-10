@@ -15,7 +15,7 @@ import { ligneCreneau, type Suivant } from './creneau.js';
 import { garderLancement } from './ordre.js';
 import { noteAttente } from '../../../scripts/attente-fin-run.mjs';
 import { detacher, lireReponse, reprendreAuFond, type Reponse } from '../../../scripts/reponse-fond.mjs';
-import { lignesListePerime } from '../../../scripts/environnement-run.mjs';
+import { lignesListePerime, repriseListe } from '../../../scripts/environnement-run.mjs';
 import { relireBrief } from '../../../scripts/relecture-brief.mjs'; // L1009
 import { AIDE_SANS_INTEGRATION, optionsLancement, refusLancement, refusSansIntegration } from '../../../scripts/options-run.mjs';
 
@@ -87,12 +87,12 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
       const racine = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: io.cwd, encoding: 'utf8' }).trim(), d = join(dirname(racine), '.cadence-run');
       const etats = existsSync(d) ? readdirSync(d).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(join(d, f), 'utf8')) as Etat).filter((e) => e.repo === racine) : [];
       for (const e of etats) {
-        const vu = etatVu(e), interrompu = vu === 'interrompu', l = etatListe(e);
+        const vu = etatVu(e), r = repriseListe(e, vu), interrompu = r.interrompu, l = etatListe(e);
         const notes = [e.etat === 'quota' && e.quota ? quotaListe(e, e.quota) : '', e.rapport_tour ? origineRapport(e) : '',
           vu === 'en-cours' ? noteBloquee(e, occupantRun(e.fichier)?.pid, { seuilMin, env: io.env }) : '',
           noteTueuse(e, vu), // L897 : une session tuée par sa propre commande (pkill -f…)
           e.nouveautes?.manquante ? `Nouveautés manquante (lot visible ${e.lot})` : '',
-          noteAttente(e)].filter(Boolean);
+          noteAttente(e), r.note].filter(Boolean);
         out(`${e.id}  ${l.etat}${interrompu ? ` (reprendre : cadence run --reponse ${e.id} "reprends")` : ''}  ${e.demande.split('\n')[0].slice(0, 80)}`
           + `${notes.map((n) => `  · ${n}`).join('')}${interrompu ? causeListe(e.journal) : ''}`);
         lignesListePerime(e).forEach((x) => out(x)); // la cause et la commande d'un refus pour l'environnement

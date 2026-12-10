@@ -53,6 +53,7 @@ export function perimeAuLancement(e, out, env = process.env) {
   const p = remettreANiveau({ qui, racine: e.worktree, arbre: e.repo, env, out, par: 'le lancement du run', nodeDAbord: true }).problemes;
   if (!p.length) return null;
   const problemes = lignesPerime(qui, p).slice(1, -1);
+  if (p.some((x) => x.interrompu)) return interrompuAuLancement(e, qui, p); // L1061 : Ctrl-C n'est pas un faux positif, CADENCE_PORTE_ENV n'y change rien
   if (ignorerPerime(env)) {
     out([`${qui} : environnement périmé, session lancée quand même (${JOUER_QUAND_MEME}=jouer) — la porte le dira aussi :`, ...problemes].join('\n'));
     return null;
@@ -66,12 +67,29 @@ export function perimeAuLancement(e, out, env = process.env) {
   ].join('\n');
 }
 
+/** Le relancement d'un run arrêté avant sa session : rien à reprendre par --reponse (la session n'existe pas). */
+const RELANCER_RUN = 'relance la même commande cadence run (rien à reprendre par --reponse : aucune session n\'a été lancée)';
+
+/** L1061 : npm ci du lancement interrompu (Ctrl-C, kill) : le run est refusé comme un environnement périmé, son geste est de relancer. */
+function interrompuAuLancement(e, qui, p) {
+  noterPerime(e, p);
+  e.interrompu_au_lancement = true;
+  return [`${qui} : npm ci interrompu pendant la vérification de l'environnement : aucune session lancée (0 $), worktree et branche retirés :`,
+    ...lignesPerime(qui, p.filter((x) => x.interrompu)).slice(1, -1), `  ensuite : ${RELANCER_RUN}`].join('\n');
+}
+
+/** Une commande collée telle quelle dans bash : entre apostrophes (ni $, ni `, ni ! interprétés), une apostrophe fermée, échappée, rouverte. */
+const cite = (t) => `'${String(t).replaceAll("'", "'\\''")}'`;
+
+/** La commande qui rejoue une reprise : réponse citée pour le shell, --fond gardé quand la reprise l'avait (L1061). */
+export const commandeReprise = (id, texte, fond) => `cadence run --reponse ${id} ${cite(texte)}${fond ? ' --fond' : ''}`;
+
 /**
  * --reponse sur un run rendu environnement-perime à la porte. Avant d'appeler Claude, l'environnement du worktree est relu et remis à
  * niveau comme à la porte (npm ci, Node d'abord) ; s'il reste périmé, rend le détail du refus (aucune session, 0 $, le geste puis la même reprise), null sinon
  * (à jour, ou CADENCE_PORTE_ENV=jouer, dit par `out`). Un run dans un autre état n'est pas relu ici. `texte` : la réponse, redonnée dans la commande à rejouer.
  */
-export function perimeALaReprise(e, out, texte, env = process.env) {
+export function perimeALaReprise(e, out, texte, env = process.env, fond = false) {
   if (e.etat !== 'environnement-perime' || e.perime_au_lancement) return null;
   const qui = `cadence run ${e.id} (reprise)`;
   const p = remettreANiveau({ qui, racine: e.worktree, env, out, par: 'la reprise du run', nodeDAbord: true }).problemes;
@@ -85,7 +103,7 @@ export function perimeALaReprise(e, out, texte, env = process.env) {
   return [
     `${qui} : environnement toujours périmé : aucune session lancée (0 $), le run reste environnement-perime :`,
     ...problemes,
-    `  après la remise à niveau, puis : cadence run --reponse ${e.id} ${JSON.stringify(texte)}`,
+    `  après la remise à niveau, puis : ${commandeReprise(e.id, texte, fond)}`,
     `  (faux positif : ${JOUER_QUAND_MEME}=jouer reprend la session quand même)`,
   ].join('\n');
 }
@@ -96,7 +114,21 @@ function noterPerime(e, p) {
 }
 
 /** --liste : sous un run environnement-perime, la cause et la commande de chaque problème noté ; [] sinon. */
-export const lignesListePerime = (e) => (e.etat === 'environnement-perime' ? (e.perime ?? []).flatMap((x) => [`    cause : ${x.probleme}`, `    remise à niveau : ${x.remede}`]) : []);
+export const lignesListePerime = (e) => (e.etat === 'environnement-perime' ? (e.perime ?? perimeDuDetail(e.detail)).flatMap((x) => [`    cause : ${x.probleme}`, `    remise à niveau : ${x.remede}`]) : []);
+
+/**
+ * L1061 : un état écrit avant L1057 r1 n'a pas `perime` ; ses problèmes sont relus dans son détail (lignesPerime : « - <cause> » sur la ligne
+ * qui l'ouvre, puis « remise à niveau : <commande> »), la sortie de npm ci (lignes « | ») laissée.
+ */
+function perimeDuDetail(detail) {
+  const lus = [];
+  for (const l of String(detail ?? '').split('\n')) {
+    const cause = /^ {2}- (.*)$/.exec(l), remede = /^ {4}remise à niveau : (.*)$/.exec(l);
+    if (cause) lus.push({ probleme: cause[1].replace(/ :$/, ''), remede: '' });
+    else if (remede && lus.length && !lus.at(-1).remede) lus.at(-1).remede = remede[1];
+  }
+  return lus.filter((x) => x.remede);
+}
 
 /**
  * Le run `e` refusé au lancement (`detail`, rendu par perimeAuLancement) : `retirer` enlève worktree, branche et réglages, l'état est sauvé
@@ -114,6 +146,7 @@ export function refuserAuLancement(e, detail, o) {
  * son environnement lu ; rend l'état refusé (verrou rendu) quand il reste périmé, null pour lancer la session (le verrou reste à l'appelant).
  */
 export function demarrerOuRefuser(e, o) {
+  e.lancement = true; // L1061 : un processus tué pendant la vérification (kill -9, PC éteint) laisse un run sans session : --liste et --reponse le disent
   o.sauver(e);
   o.verrouiller(e);
   let vieux;
@@ -121,8 +154,11 @@ export function demarrerOuRefuser(e, o) {
     // L922/t11 : la connexion de Claude Code d'abord (`o.a`, les arguments du run) ; perdue, le run est rendu sans session
     const perdue = o.a ? connexionPerdue(e.repo, o.a) : null;
     vieux = perdue ?? perimeAuLancement(e, o.out);
+    delete e.lancement;
     if (perdue) return refuserPourConnexion(e, perdue, o);
-    return vieux ? refuserAuLancement(e, vieux, o) : null;
+    if (vieux) return refuserAuLancement(e, vieux, o);
+    o.sauver(e);
+    return null;
   } finally {
     if (vieux !== null) o.rendre();
   }
@@ -134,8 +170,13 @@ export function demarrerOuRefuser(e, o) {
  */
 export function refusReponse(e, o) {
   refusReponseConnexion(e); // L922/t11 : rendu pour la connexion au lancement, rien à reprendre
+  if (e.lancement) {
+    throw new Error(`cadence run : ${e.id} s'est arrêté pendant son lancement (vérification de l'environnement), avant toute session (L1061) : rien à reprendre ; `
+      + `retire son worktree et sa branche (cadence run --clore ${e.id}), puis ${RELANCER_RUN}`);
+  }
+  if (e.interrompu_au_lancement) throw new Error(`cadence run : ${e.id} n'a lancé aucune session (npm ci interrompu au lancement, L1061) : ${RELANCER_RUN}`);
   if (!e.perime_au_lancement) {
-    const vieux = o ? perimeALaReprise(e, o.out, o.texte) : null;
+    const vieux = o ? perimeALaReprise(e, o.out, o.texte, undefined, o.fond) : null;
     if (!vieux) return;
     e.detail = vieux;
     o.sauver(e);
@@ -146,6 +187,22 @@ export function refusReponse(e, o) {
 }
 
 /** --liste : un run refusé au lancement n'a ni branche ni worktree, son état le dit au lieu d'un « commits absents : inconnu ». */
-export const listePerimeAuLancement = (e) => (e.perime_au_lancement
-  ? `${e.etat} (L1057 : refusé au lancement, aucune session, 0 $, ni worktree ni branche ; relancer après la remise à niveau)`
-  : null);
+export const listePerimeAuLancement = (e) => {
+  if (e.interrompu_au_lancement) return `${e.etat} (L1061 : npm ci interrompu au lancement, aucune session, 0 $, ni worktree ni branche ; relancer la même commande cadence run)`;
+  return e.perime_au_lancement ? `${e.etat} (L1057 : refusé au lancement, aucune session, 0 $, ni worktree ni branche ; relancer après la remise à niveau)` : null;
+};
+
+/**
+ * --liste : `interrompu`, un run dont la session se reprend par --reponse (en-cours, processus mort) ; `note`, le geste d'un run arrêté pendant son
+ * lancement, avant toute session (L1061), au lieu d'un « reprendre : --reponse » vers une session qui n'existe pas. `vu` : l'état vu (etatVu).
+ */
+export function repriseListe(e, vu) {
+  const lancement = vu === 'interrompu' && e.lancement === true;
+  return { interrompu: vu === 'interrompu' && !lancement, note: lancement ? noteLancementInterrompu(e) : '' };
+}
+
+/** --clore : un run arrêté pendant son lancement (L1061) n'a aucune session à reprendre, il se clôt ; sinon son état vu. */
+export const vuReprise = (e, vu) => (e.lancement ? 'arrete-au-lancement' : vu);
+
+const noteLancementInterrompu = (e) => `arrêté pendant son lancement, avant toute session (L1061) : rien à reprendre ; worktree et branche : cadence run --clore ${e.id}, `
+  + 'puis relancer la même commande cadence run';

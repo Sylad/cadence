@@ -1,6 +1,8 @@
 import type { VerifierConnexion } from './connexion-run.mjs';
 /** Un run refusé au lancement pour son environnement : aucune session, ni worktree ni branche. */
-export interface AvecPerimeAuLancement { perime_au_lancement?: true; /** Cause et commande de chaque problème, lues par --liste. */ perime?: { probleme: string; remede: string }[] }
+export interface AvecPerimeAuLancement { perime_au_lancement?: true; /** Cause et commande de chaque problème, lues par --liste. */ perime?: { probleme: string; remede: string }[];
+  /** L1061 : npm ci du lancement interrompu (Ctrl-C) ; `lancement` : état écrit pendant la vérification du lancement, avant la session. */
+  interrompu_au_lancement?: true; lancement?: true }
 type Env = Record<string, string | undefined>;
 /** L963 : `{ rouge }` quand npm ci refuse le package-lock.json changé par le lot contre `e.cible` : une porte rouge du lot. */
 export function perimeDuRun(e: AvecPerimeAuLancement & { id: string; worktree: string; cible?: string }, out: (l: string) => void, env?: Env): string | { rouge: string } | null;
@@ -8,12 +10,17 @@ export function perimeDuRun(e: AvecPerimeAuLancement & { id: string; worktree: s
 export function environnementDuRun(e: AvecPerimeAuLancement & { id: string; worktree: string; cible?: string }, out: (l: string) => void, r: string | null, env?: Env): { vieux: string | null; rouge: string | null };
 export function perimeAuLancement(e: AvecPerimeAuLancement & { id: string; worktree: string; repo: string }, out: (l: string) => void, env?: Env): string | null;
 export function refuserAuLancement<E extends { id: string }>(e: E, detail: string, o: { retirer: (e: E) => void; sauver: (e: E) => E; out: (l: string) => void }): E;
-export function refusReponse<E extends AvecPerimeAuLancement & { id: string; worktree: string; etat: string; detail: string }>(e: E, o?: { out: (l: string) => void; texte: string; sauver: (e: E) => E }): void;
+export function refusReponse<E extends AvecPerimeAuLancement & { id: string; worktree: string; etat: string; detail: string }>(e: E, o?: { out: (l: string) => void; texte: string; sauver: (e: E) => E; fond?: boolean }): void;
 /** L922/t11 : `o.a`, les arguments du run (exec, connexion, out) ; une connexion de Claude Code perdue rend le run en état « connexion ». */
 export function demarrerOuRefuser<E extends AvecPerimeAuLancement & { id: string; worktree: string; repo: string; fichier: string }>(e: E, o: {
   sauver: (e: E) => E; verrouiller: (e: E) => void; rendre: () => void; retirer: (e: E) => void; out: (l: string) => void;
   a?: { exec?: unknown; connexion?: VerifierConnexion; out: (l: string) => void };
 }): E | null;
 export function listePerimeAuLancement(e: AvecPerimeAuLancement & { etat: string }): string | null;
-export function perimeALaReprise(e: AvecPerimeAuLancement & { id: string; worktree: string; etat: string }, out: (l: string) => void, texte: string, env?: Env): string | null;
-export function lignesListePerime(e: AvecPerimeAuLancement & { etat: string }): string[];
+export function perimeALaReprise(e: AvecPerimeAuLancement & { id: string; worktree: string; etat: string }, out: (l: string) => void, texte: string, env?: Env, fond?: boolean): string | null;
+/** L1061 : la commande d'une reprise, réponse entre apostrophes pour le shell, --fond gardé. */
+export function commandeReprise(id: string, texte: string, fond?: boolean): string;
+export function vuReprise(e: { lancement?: true }, vu: string): string;
+export function repriseListe(e: { id: string; lancement?: true }, vu: string): { interrompu: boolean; note: string };
+/** L1061 : sans `perime` (état écrit avant L1057 r1), les problèmes sont relus dans `detail`. */
+export function lignesListePerime(e: AvecPerimeAuLancement & { etat: string; detail?: string }): string[];

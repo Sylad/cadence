@@ -91,7 +91,7 @@ describe('L1057 r1 (M2) : --reponse sur un run rendu environnement-perime revér
       const cout = relire(e1).cout_usd, { l, out } = io();
       expect(cout).toBeGreaterThan(0);
       expect(() => repondreRun(e1.id, repo, 'environnement remis à niveau', { exec, out })).toThrow(
-        new RegExp(`cadence run ${e1.id} \\(reprise\\) : environnement toujours périmé : aucune session lancée \\(0 \\$\\)[^]*remise à niveau : cd ${e1.worktree} && npm ci[^]*puis : cadence run --reponse ${e1.id} "environnement remis à niveau"`));
+        new RegExp(`cadence run ${e1.id} \\(reprise\\) : environnement toujours périmé : aucune session lancée \\(0 \\$\\)[^]*remise à niveau : cd ${e1.worktree} && npm ci[^]*puis : cadence run --reponse ${e1.id} 'environnement remis à niveau'`));
       expect(appels).toHaveLength(1);
       expect(relire(e1)).toMatchObject({ etat: 'environnement-perime', cout_usd: cout });
       expect(relire(e1).detail).toContain(`cadence run ${e1.id} (reprise) : environnement toujours périmé`);
@@ -182,7 +182,7 @@ describe('L1057 r1 (m5) : l\'état avant le npm ci du lancement, le Node avant n
         expect(appels).toHaveLength(0);
         expect(npm()).toEqual([]);
         expect(relire(e).detail).toContain('le Node du PATH de la porte est v22.22.3, package.json (engines.node) demande >=24');
-        expect(relire(e).detail).toContain('(nvm install 24 && nvm use 24)');
+        expect(relire(e).detail).toContain(`remise à niveau : cd ${repo} && nvm install 24 && nvm use 24, puis relancer`); // L1061 : même forme que .nvmrc
       } finally { process.env.PATH = avant; }
     });
   });

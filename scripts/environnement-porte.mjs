@@ -109,12 +109,16 @@ export function ecartsLockfile(dossier) {
 /**
  * Un dossier sans node_modules d'un monorepo aux dépendances remontées résout ses paquets dans un node_modules au-dessus, qui peut être en retard
  * sur son propre verrou (frontend résout yaml 2.8.2 à la racine, son verrou demande 2.9.0).
- * Chaque dépendance directe que Node résout est comparée au verrou ; une dépendance que rien ne résout n'est pas jugée (un sous-projet jamais installé).
+ * Chaque dépendance directe que Node résout est comparée au verrou. L1061 : dès qu'une dépendance directe est résolue (le dossier vit de l'installation
+ * du dessus), une autre que rien ne résout est absente, comme dans un node_modules à lui ; quand aucune ne l'est, le dossier n'est pas jugé (un
+ * sous-projet jamais installé).
  */
 function ecartsResolus(dossier, verrou) {
-  return directes(verrou).flatMap((nom) => {
-    const cle = `node_modules/${nom}`, voulu = verrou.packages[cle], installe = voulu && installeDirect(dossier, nom);
-    const e = installe ? ecart(cle, voulu, installe) : null;
+  const lus = directes(verrou).map((nom) => ({ cle: `node_modules/${nom}`, voulu: verrou.packages[`node_modules/${nom}`], installe: installeDirect(dossier, nom) }))
+    .filter((x) => x.voulu);
+  if (!lus.some((x) => x.installe)) return [];
+  return lus.flatMap((x) => {
+    const e = ecart(x.cle, x.voulu, x.installe);
     return e ? [e] : [];
   });
 }
@@ -316,26 +320,49 @@ const remedeVerrou = (racine, arbre, d) => `${remiseLockfile(racine, arbre, d)} 
   + ` pareil) : npm install dans ${nomRelatif(racine, d)}, puis commiter package.json et package-lock.json ensemble`;
 
 /** Les versions de Node demandées : .nvmrc et .node-version de la racine, engines.node de la racine et des projets installés
- * (un package.json de fixture de test ne dit rien du Node de la porte). */
+ * (un package.json de fixture de test ne dit rien du Node de la porte). L1061 : une seule commande nvm pour toutes (choisirNvm), la même sous chaque
+ * problème ; avant, .nvmrc disait sa version exacte et engines.node son majeur, deux gestes pour un seul Node. */
 function exigencesNode(racine, dirs, arbre) {
   const engines = [];
   for (const d of dirs.filter((x) => x === racine || existsSync(join(x, 'package-lock.json')))) {
     const plage = lireJson(join(d, 'package.json'))?.engines?.node, nom = nomRelatif(racine, d);
     if (typeof plage !== 'string' || !plage.trim()) continue;
-    engines.push({ ou: `${nom === '.' ? '' : `${nom}/`}package.json (engines.node)`, voulu: plage.trim(), juge: (v) => satisfait(v, plage), installer: installerPlage(plage.trim()) });
+    engines.push({ ou: `${nom === '.' ? '' : `${nom}/`}package.json (engines.node)`, voulu: plage.trim(), juge: (v) => satisfait(v, plage), nvm: versionNvm(plage.trim()) });
   }
   const nvmrc = [];
   for (const f of ['.nvmrc', '.node-version'].filter((x) => existsSync(join(racine, x)))) {
-    const voulu = readFileSync(join(racine, f), 'utf8').split('\n')[0].trim();
-    if (voulu) nvmrc.push({ ou: f, voulu, juge: (v) => tientNvmrc(v, voulu, engines.length > 0), installer: `cd ${shell(arbre)} && nvm install ${voulu} && nvm use ${voulu}` });
+    const voulu = readFileSync(join(racine, f), 'utf8').split('\n')[0].trim(), n = partielle(voulu);
+    const nvm = n?.length ? { v: voulu, bas: pleine(n), majeur: n.length === 1 } : null; // un alias (lts/*) ne donne aucune version
+    if (voulu) nvmrc.push({ ou: f, voulu, juge: (v) => tientNvmrc(v, voulu, engines.length > 0), nvm });
   }
-  return [...nvmrc, ...engines];
+  const toutes = [...nvmrc, ...engines], v = choisirNvm(toutes);
+  return toutes.map(({ nvm, ...x }) => ({ ...x, installer: v ? `cd ${shell(arbre)} && nvm install ${v} && nvm use ${v}` : sansVersion(x, nvm, toutes) }));
 }
 
 /**
- * La version à donner à nvm pour une engines.node, jamais « <version> » (bash le lit comme une redirection). Le dernier ensemble de la
- * plage (le plus récent d'ordinaire) dont la borne basse est lisible : son majeur seul quand aucune borne haute ne coupe ce majeur (nvm prend le plus récent
- * du majeur), sinon la borne basse exacte ; null sans borne basse (« <18 »).
+ * La version à donner à nvm que tiennent toutes les exigences : celle de .nvmrc d'abord (nvm use la lit aussi), puis celle de chaque engines.node ; un
+ * majeur seul (nvm prend le plus récent du majeur) quand le bas et le haut du majeur tiennent tout, sinon sa borne basse exacte. null si aucune ne tient tout.
+ */
+function choisirNvm(toutes) {
+  const tientTout = (n) => toutes.every((x) => x.juge(`v${n.join('.')}`) !== false);
+  for (const c of toutes.map((x) => x.nvm).filter(Boolean)) {
+    if (c.majeur && tientTout(c.bas) && tientTout([c.bas[0], 999, 999])) return c.v;
+    if (tientTout(c.bas)) return c.majeur ? c.bas.join('.') : c.v;
+  }
+  return null;
+}
+
+/** Sans version commune : la raison, jamais une commande inventée ni « <version> » (bash le lit comme une redirection). */
+function sansVersion(x, nvm, toutes) {
+  if (toutes.filter((t) => t.nvm).length > 1) return `aucune version de Node ne tient à la fois ${toutes.map((t) => `${t.ou} (${t.voulu})`).join(' et ')} : les accorder dans le dépôt`;
+  if (nvm) return `nvm install ${nvm.v} && nvm use ${nvm.v}`;
+  return `installer et activer un Node dans « ${x.voulu} » (aucune borne basse lisible : choisir sa version dans « nvm ls-remote »)`;
+}
+
+/**
+ * La version à donner à nvm pour une engines.node, jamais « <version> ». Le dernier ensemble de la plage (le plus récent d'ordinaire) dont la borne basse
+ * est lisible : { v, bas, majeur } — son majeur seul quand aucune borne haute ne coupe ce majeur (nvm prend le plus récent du majeur), sinon la borne basse
+ * exacte ; null sans borne basse (« <18 »).
  */
 function versionNvm(plage) {
   for (const ens of String(plage).split('||').map((x) => x.trim()).reverse()) {
@@ -345,13 +372,10 @@ function versionNvm(plage) {
     const c = b.flat(), bas = c.filter(([op]) => op === '>=' || op === '>' || op === '=').map(([op, v]) => (op === '>' ? [v[0], v[1], v[2] + 1] : v)).sort(cmp).at(-1);
     if (!bas) continue;
     const majeur = [bas[0] + 1, 0, 0], coupe = c.some(([op, v]) => op === '=' || (op === '<' && cmp(v, majeur) < 0) || (op === '<=' && cmp(v, majeur) < 0));
-    const v = coupe ? bas.join('.') : String(bas[0]);
-    if (satisfait(`v${bas.join('.')}`, plage)) return v;
+    if (satisfait(`v${bas.join('.')}`, plage)) return { v: coupe ? bas.join('.') : String(bas[0]), bas, majeur: !coupe };
   }
   return null;
 }
-const installerPlage = (plage, v = versionNvm(plage)) => `installer et activer un Node dans « ${plage} » `
-  + (v ? `(nvm install ${v} && nvm use ${v})` : '(aucune borne basse lisible : choisir sa version dans « nvm ls-remote »)');
 
 /** (b) Le Node du PATH de la porte hors des versions demandées ; `node` : la version déjà lue (tests), sinon lue sur le PATH de `env`. */
 function perimesNode(racine, dirs, env, node, arbre) {
@@ -377,9 +401,30 @@ const FIN_SORTIE = 8;
  */
 function npmCi(dossier, env) {
   const r = spawnSync('npm', ['ci'], { cwd: dossier, env, encoding: 'utf8', timeout: DELAI_NPM_CI_MS, maxBuffer: 64 * 1024 * 1024 });
+  if (interrompu(r)) return { code: 130, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}\nnpm ci interrompu (${r.signal ?? `code ${r.status}`})`, interrompu: true };
   if (r.error?.code === 'ETIMEDOUT') return { code: 124, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}\ndélai dépassé (${DELAI_NPM_CI_MS / 60_000} min)` };
   if (r.error) return { code: 127, sortie: r.error.message };
   return { code: r.status ?? 1, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}` };
+}
+
+/** npm ci arrêté par Ctrl-C ou kill (signal reçu, ou code 130 / 143 de npm qui l'a attrapé), pas par le délai. */
+const interrompu = (r) => r.error?.code !== 'ETIMEDOUT' && (r.signal === 'SIGINT' || r.signal === 'SIGTERM' || r.status === 130 || r.status === 143);
+
+/**
+ * L1061 : `f` joué en survivant à SIGINT et SIGTERM (Ctrl-C au terminal les envoie aussi à npm, qui s'arrête ; npmCi le rend `interrompu`). Sans cela,
+ * le processus du run mourait pendant npm ci : état « en-cours » d'un run sans session, que --liste disait de reprendre par --reponse. Les écouteurs ne
+ * vivent que le temps de `f` (un Ctrl-C ailleurs garde son effet).
+ */
+function survivreAuSignal(f) {
+  const rien = () => {};
+  process.on('SIGINT', rien);
+  process.on('SIGTERM', rien);
+  try {
+    return f();
+  } finally {
+    process.off('SIGINT', rien);
+    process.off('SIGTERM', rien);
+  }
 }
 
 const secondes = (ms) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
@@ -437,7 +482,7 @@ function reprendreLesAnciens(dirs) {
  * le verrou changé par le lot (un rouge du lot, la CI échouera pareil). */
 function causeEchec(p, r, ou) {
   const fin = r.sortie.trimEnd().split('\n').slice(-FIN_SORTIE).map((l) => `      | ${l}`).join('\n');
-  const cause = { probleme: `npm ci a échoué dans ${ou} parce que ${p.probleme}${fin ? ` :\n${fin}` : ''}`, remede: p.remede };
+  const cause = { probleme: `npm ci a échoué dans ${ou} parce que ${p.probleme}${fin ? ` :\n${fin}` : ''}`, remede: p.remede, ...(r.interrompu ? { interrompu: true } : {}) };
   return p.verrou && verrouRefuse(r.sortie) ? { ...cause, verrouRefuse: true } : cause;
 }
 
@@ -452,7 +497,8 @@ const pourquoiNpmCi = (p, nom) => [p.ecarts ? `${nom}/node_modules en retard sur
  * échoué, sa cause (code et fin de sortie) en tête ; `remis`, les npm ci réussis ({ dossier, ecarts, ms }) ; `lignes`, ce que la porte en dit, préfixé par
  * `qui`, avec le temps ajouté, chacune passée aussi à `out` quand il est donné. Un dossier à jour ne voit jamais npm ci. `env`, `node`, `arbre` : comme
  * environnementPerime ; `lancer` (tests) remplace `npmCi` ; `par` : qui joue npm ci, dit dans la cause d'un échec
- * (« la porte » par défaut, « le lancement du run ») ; `nodeDAbord` : un Node refusé rend sans jouer aucun npm ci.
+ * (« la porte » par défaut, « le lancement du run ») ; `nodeDAbord` (lancement et reprise d'un run) : un Node refusé rend sans jouer aucun npm ci, et un
+ * Ctrl-C pendant npm ci l'arrête sans tuer le run (L1061) : sa cause porte `interrompu`.
  */
 export function remettreANiveau(a) {
   const { qui, racine, env = process.env, node, arbre = racine, out = () => {}, lancer = npmCi, par = 'la porte', nodeDAbord = false, reference } = a;
@@ -464,10 +510,11 @@ export function remettreANiveau(a) {
   if (!retard.length || (nodeDAbord && retard.length < avant.length)) return { problemes: avant, remis: [], lignes: [] };
   const remis = [], lignes = [], dire = (l) => { lignes.push(l); out(l); };
   for (const p of retard) {
-    const nom = nomRelatif(racine, p.dossier), debut = Date.now(), r = aCoteDeLAncien(p.dossier, () => lancer(p.dossier, env)), ms = Date.now() - debut;
+    const nom = nomRelatif(racine, p.dossier), debut = Date.now(), jouer = () => lancer(p.dossier, env);
+    const r = aCoteDeLAncien(p.dossier, () => (nodeDAbord ? survivreAuSignal(jouer) : jouer())), ms = Date.now() - debut;
     if (r.code !== 0) {
       const cause = causeEchec(p, r, `${nom} (code ${r.code}, ${secondes(ms)}), joué par ${par}`);
-      dire(`${qui} : npm ci en échec dans ${nom} (code ${r.code}, ${secondes(ms)}), son node_modules d'avant remis en place — la porte n'est pas jouée`);
+      dire(`${qui} : npm ci ${r.interrompu ? 'interrompu' : 'en échec'} dans ${nom} (code ${r.code}, ${secondes(ms)}), son node_modules d'avant remis en place — la porte n'est pas jouée`);
       // node_modules est celui d'avant (toujours en retard) : il n'est pas relu ; les dossiers non tentés et le Node restent dits.
       return { problemes: [cause, ...avant.filter((x) => x !== p && !remis.some((m) => m.dossier === x.dossier))], remis, lignes };
     }

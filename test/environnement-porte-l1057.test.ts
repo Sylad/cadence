@@ -35,10 +35,10 @@ describe('L1057 r1 (M1) : un dossier sans node_modules est jugé sur ce qu\'il r
     expect(p[0].dossier).toBe(front);
   });
 
-  it('même version résolue : rien ; un paquet que rien ne résout n\'est pas jugé (sous-projet jamais installé)', () => {
+  it('même version résolue : rien ; un sous-projet dont rien ne se résout n\'est pas jugé (jamais installé)', () => {
     expect(environnementPerime(monorepo('2.8.2').racine, process.env, null)).toEqual([]);
     const { racine, front } = monorepo('2.8.2');
-    writeFileSync(join(front, 'package-lock.json'), verrou({ yaml: '2.8.2', 'jamais-installe': '1.0.0' }));
+    writeFileSync(join(front, 'package-lock.json'), verrou({ 'jamais-installe': '1.0.0', 'autre-absent': '2.0.0' }));
     expect(environnementPerime(racine, process.env, null)).toEqual([]);
   });
 
@@ -91,7 +91,7 @@ describe('L1057 r1 (m3) : le geste se copie dans bash tel quel', () => {
     writeFileSync(join(racine, 'package.json'), JSON.stringify({ name: 'x', engines: { node: plage } }));
     const [p] = environnementPerime(racine, process.env, 'v18.0.0');
     expect(p.remede).not.toContain('<version>');
-    expect(p.remede).toContain(`(nvm install ${version} && nvm use ${version})`);
+    expect(p.remede).toContain(`cd ${racine} && nvm install ${version} && nvm use ${version}, puis relancer`); // L1061 : même forme que .nvmrc
     expect(jouer(`nvm install ${version} && nvm use ${version}`).code).toBe(0);
   });
 

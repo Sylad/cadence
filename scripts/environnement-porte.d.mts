@@ -1,11 +1,12 @@
 /** `dossier` et `ecarts` : un node_modules en retard sur son package-lock.json (le dossier, absolu, et le nombre d'écarts). */
 export interface Perime { probleme: string; remede: string; dossier?: string; ecarts?: number;
   /** L963 : le package-lock.json changé par le lot contre cette référence, node_modules venu d'ailleurs. */ verrou?: string;
-  /** L963 : npm ci a refusé le verrou changé par le lot (désaccord avec package.json, version introuvable) : la CI échouera pareil. */ verrouRefuse?: true }
+  /** L963 : npm ci a refusé le verrou changé par le lot (désaccord avec package.json, version introuvable) : la CI échouera pareil. */ verrouRefuse?: true;
+  /** L1061 : npm ci arrêté par un signal (Ctrl-C, kill), joué au lancement ou à la reprise d'un run. */ interrompu?: true }
 /** Un npm ci joué par la porte. */
 export interface Remis { dossier: string; ecarts: number; ms: number }
 export function remettreANiveau(o: { qui: string; racine: string; env?: Record<string, string | undefined>; node?: string | null; arbre?: string; out?: (ligne: string) => void;
-  lancer?: (dossier: string, env: Record<string, string | undefined>) => { code: number; sortie: string }; par?: string; nodeDAbord?: boolean;
+  lancer?: (dossier: string, env: Record<string, string | undefined>) => { code: number; sortie: string; interrompu?: true }; par?: string; nodeDAbord?: boolean;
   /** L963 : la référence git du lot (cible du run, origin/main) ; un package-lock.json changé contre elle fait jouer npm ci. */ reference?: string | null }): { problemes: Perime[]; remis: Remis[]; lignes: string[] };
 export const JOUER_QUAND_MEME: string;
 /** Le nom, dans le dossier, du node_modules mis de côté pendant le npm ci de la porte. */

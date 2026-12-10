@@ -79,6 +79,7 @@ describe('cadence run --reponse … --fond refuse au premier plan un run qui ne 
     const r = await reprendreAuFond(repo, e.id), tout = r.sortie + r.err;
     expect(r.code, tout).toBe(1);
     expect(r.err).toMatch(/environnement toujours périmé : aucune session lancée/);
+    expect(r.err).toContain(`puis : cadence run --reponse ${e.id} 'reprends' --fond`); // L1061 : citée pour le shell, --fond gardé
     expect(tout).not.toMatch(/repris en arrière-plan|claude appelé/);
     expect(existsSync(join(dirname(repo), '.cadence-run', `fond-${e.id}.log`))).toBe(false);
   });

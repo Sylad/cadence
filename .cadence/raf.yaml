@@ -6248,6 +6248,7 @@ lots:
     status: todo
     estimate: 0.25
     created: 2026-12-02
+    review: { date: 2026-12-10, verdict: "non conforme : revue auto e73278d0 (.cadence/revues/cadence-L1027.md), reporté sur main 4b1ce64b", commit: 4b1ce64b21b3d2a3993521c969ceef0c910df499 }
   - id: L1028
     title: "deliver : « aucun run CI pour ce sha après 5 min » alors que gh run list montre 2 runs de ce sha créés 2 s après le début de l'attente (warhammer 9ab0b56, 02-12 18 h 04, livraison relancée à la main) ; trouver pourquoi l'attente ne les voit pas (filtre, cache, heure) et la corriger ; mesure : aucun faux « aucun run CI » sur une semaine"
     status: done

@@ -19,6 +19,8 @@ par une commande (« les tests du front veulent `TZ=UTC`, la CI la pose »). Pas
 - Le `code-reviewer` termine son rapport, s'il y a lieu, par une section **Lived pitfall** : une ligne au plus, apprise du lot.
   Sa réponse courte la redonne sur une ligne `Pitfall: …`. Il n'écrit pas le fichier (`agents/code-reviewer.md`).
 - Le lead ajoute cette ligne au fichier et la commite avec le plan (`skills/lead/SKILL.md`, section 3, point 3).
+  Ce commit suit `raf done` et cite le lot : le fichier compte comme fichier du plan (`isKnowledgeFile`, `src/plan/plan-side.ts`), le
+  commit n'est pas du travail du lot et ne rouvre pas sa revue. Avec un autre fichier hors du plan, il en est.
 - Une session de run ne le modifie pas : son brief le lui dit.
 
 ## Ce que le run en fait
@@ -28,6 +30,7 @@ par une commande (« les tests du front veulent `TZ=UTC`, la CI la pose »). Pas
 n'est pas donné à la session et le run le dit : `connaissances du projet : .cadence/connaissances.md non donné à la session,
 ~2 400 jetons au-delà de la borne de 2000 : à raccourcir`. Donné, le run l'écrit aussi (`… donné à la session (~350 jetons)`) et
 note le compte dans son état (`connaissances_jetons`) : c'est le coût par session.
+Le texte entre tel quel : un `$'` ou un `$&` écrit dans un piège n'est pas lu comme un motif de remplacement.
 
 ## La mesure
 

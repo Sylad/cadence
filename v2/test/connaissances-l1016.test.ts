@@ -12,6 +12,7 @@ import { commite, depot, etats, fauxClaude, git, io } from './run-outils.js';
 import { dossierTemp } from './temp.js';
 
 const PIEGE = '- Les tests du front veulent TZ=UTC ; la CI la pose, pas npm test.';
+const PIEGE_SHELL = "- Un saut de ligne en bash : `$'\\n'` ; `$&` et `$$` restent tels quels.";
 const ecrire = (dossier: string, texte: string) => { mkdirSync(join(dossier, '.cadence'), { recursive: true }); writeFileSync(join(dossier, FICHIER_CONNAISSANCES), texte); };
 const commiter = (repo: string) => { git(repo, 'add', '-A'); git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'connaissances'); };
 const promptDe = (appels: { args: string[] }[]) => appels[0].args[appels[0].args.indexOf('-p') + 1];
@@ -73,6 +74,27 @@ describe('L1016 — cadence run', () => {
     expect(o.l.some((l) => l.includes('non donné à la session') && l.includes('à raccourcir'))).toBe(true);
   });
 
+  it('revue 5cb96bf0 : un piège shell ($\' $& $$) arrive tel quel, la demande aussi, sans motif de remplacement interprété', () => {
+    const repo = depot(); ecrire(repo, `# Connaissances du projet\n\n${PIEGE_SHELL}\n`); commiter(repo);
+    const appels: { args: string[]; env: NodeJS.ProcessEnv }[] = [];
+    executerRun({ repo, demande: 'Crée fait.txt avec $& et $$', registre: 'humaine', exec: fauxClaude([commite('fait.txt')], appels), out: () => {} });
+    const p = promptDe(appels);
+    expect(p).toContain(PIEGE_SHELL);
+    expect(p).toContain('Crée fait.txt avec $& et $$');
+    expect(p).not.toContain('{{DEMANDE}}');
+  });
+
+  it('revue 5cb96bf0, même motif : la correction en session neuve garde tels quels les $& et $$ de la sortie de la porte', () => {
+    const repo = depot(), appels: { args: string[]; env: NodeJS.ProcessEnv }[] = [];
+    writeFileSync(join(repo, 'cadence.yaml'), 'porte:\n  test: "echo \'piege $& $$ fin\' && test -f fait.txt"\n');
+    git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qam', 'porte');
+    executerRun({ repo, demande: 'Crée fait.txt', exec: fauxClaude([commite('autre.txt'), commite('fait.txt')], appels), out: () => {} });
+    const p = promptDe([appels[1]]);
+    expect(p).toMatch(/^Passe de correction \(session neuve\)/);
+    expect(p).toContain('piege $& $$ fin');
+    expect(p).not.toContain('{{DEMANDE}}');
+  });
+
   it('non commité dans l\'arbre principal : le worktree part du commit, le fichier n\'est pas donné', () => {
     const repo = depot(); ecrire(repo, PIEGE);
     const appels: { args: string[]; env: NodeJS.ProcessEnv }[] = [];
@@ -83,10 +105,10 @@ describe('L1016 — cadence run', () => {
 
 describe('L1016 — banc : le bras `connaissances: true`', () => {
   const BRIEFS = join(import.meta.dirname, '..', 'briefs');
-  function lancer(d: DefBras): { p: string; empreinte?: string } {
+  function lancer(d: DefBras, piege = PIEGE): { p: string; empreinte?: string } {
     const r = dossierTemp('l1016-banc-'), dir = join(r, 'bancs', '1-t'); mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'demande.md'), 'le classement est faux');
-    const clone = join(r, 'runs', 'x', '1-t', 'c1'); mkdirSync(clone, { recursive: true }); ecrire(clone, PIEGE);
+    const clone = join(r, 'runs', 'x', '1-t', 'c1'); mkdirSync(clone, { recursive: true }); ecrire(clone, piege);
     const b: Banc = { id: '1-t', dir, secrets: join(r, 's'), projet: 't', source: '/s', base: 'abc1234', install: 'true', tests: 'true', visible: false, taille: 'fonction', frais: false, reponses: false };
     const p: string[] = [];
     const exec: Executeur = (args) => { p.push(args[args.indexOf('-p') + 1]); return { stdout: JSON.stringify({ session_id: 's', total_cost_usd: 0, modelUsage: {} }), code: 0 }; };
@@ -102,6 +124,12 @@ describe('L1016 — banc : le bras `connaissances: true`', () => {
     expect(avec.p).not.toContain('{{');
     expect(sans.p).not.toContain(PIEGE);
     expect(avec.empreinte).not.toBe(sans.empreinte);
+  });
+
+  it('revue 5cb96bf0 : un piège shell ($\' $& $$) arrive tel quel dans le brief du bras', () => {
+    const { p } = lancer({ ...base, connaissances: true }, PIEGE_SHELL);
+    expect(p).toContain(PIEGE_SHELL);
+    expect(p).not.toContain('{{');
   });
 
   it('bras.yaml : `connaissances: true` lu, toute autre valeur ignorée', () => {

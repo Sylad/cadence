@@ -7,6 +7,7 @@
 // Une seule définition pour la revue (src/plan/audit.ts) et la porte (src/push/push-guard.ts), et `plan.onWrite.files` lu dans le cadence.yaml du
 // commit jugé, jamais dans l'arbre courant : une sortie déclarée après coup ne fait pas hériter du code d'un verdict rendu sans elle.
 import { parse } from 'yaml';
+import { FICHIER_CONNAISSANCES } from '../../scripts/connaissances-run.mjs';
 import { lireDerives } from '../../scripts/derives-du-plan.mjs';
 import { fileAt } from '../git.js';
 
@@ -20,6 +21,14 @@ const CADENCE_DIR = '.cadence/';
  */
 export function isRequestFile(file: string): boolean {
   return /^\.cadence\/demandes\/D-\d+\.json$/.test(file);
+}
+
+/**
+ * Le fichier des connaissances du projet (`.cadence/connaissances.md`, L1016) : le lead y ajoute le piège « Pitfall: » d'une revue et le commite avec
+ * le plan, après `raf done`. Ce commit cite le lot sans en être le travail : il ne rouvre pas la revue du lot (isPlanOnly), comme au hook pre-push.
+ */
+export function isKnowledgeFile(file: string): boolean {
+  return file === FICHIER_CONNAISSANCES.replaceAll('\\', '/'); // git nomme ses chemins avec des /
 }
 
 /** Le plan et la configuration, chemins relatifs à la racine du dépôt. */

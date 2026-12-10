@@ -86,7 +86,7 @@ type Lancement = { b: Banc; d: DefBras; clone: string; exec: Executeur; horloge:
 function jouerBras({ b, d, clone, exec, horloge, garde, reprise, marque }: Lancement): Mesure {
   const savoir = connaissancesDuBras(d, clone); ({ d, garde } = brasLance(b, d, clone, garde)); // L1016 : `connaissances: true` lu avant l'aiguillage, qui rend un autre bras
   exec = executeurTemoin(d, exec); const question = `${clone}.question.md`; // un bras vanilla ou témoin vérifie son isolation sur le flux de chaque session
-  const texte = readFileSync(d.brief, 'utf8').replaceAll('{{DEMANDE}}', lireDemande(b) + savoir) // L1016 : les connaissances après la demande, comme cadence run
+  const texte = readFileSync(d.brief, 'utf8').replaceAll('{{DEMANDE}}', () => lireDemande(b) + savoir) // L1016 : les connaissances après la demande, comme cadence run ; par fonction : $' ou $& d'un piège restent tels quels
     .replaceAll('{{BASE}}', b.base).replaceAll('{{TAILLE}}', b.taille === 'retouche' ? 'retouche' : 'fonction') // taille fixée par le gardien ; banc court sans retouche : fonction
     + recetteDuBras(b, clone); // la même recette d'écran pour chaque bras d'une étape visible, dans son empreinte
   // les pièces que le hook exige, nommées ; L902 : les ports de la voie, en parallèle (hors de l'empreinte, comme le clone)

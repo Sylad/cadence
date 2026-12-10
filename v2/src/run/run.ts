@@ -503,9 +503,9 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   const nouveautes = consignesLotVisible(e, { sansMaquette: a.sansMaquette, maintenant: a.maintenant, regenere: () => aRegenerer(worktree) }); // L794, L875
   const demande = `${a.demande}\n\n${a.lot ? `Lot du plan : ${a.lot}. Cite-le dans chaque message de commit, selon les conventions de commit du dépôt (par exemple feat(${a.lot}): …).\n\n` : ''}${sousTaches.consigne}${nommees.texte}${nouveautes}`
     + preparerRegistre(worktree, a.registre, { demande: a.demande, lot: a.lot, run: id }) + connaissancesDuRun(e, a.out); // la demande de l'humain seule entre au registre ; L1016 : connaissances du worktree, bornées, à la suite
-  const brut = readFileSync(aig.bras.brief, 'utf8');
-  const brief = avecPiecesALire(briefEnvoye(brut, a.registre, { specCheck: nommees.nommeSpec, analyse: nommees.analyse }).replaceAll('{{DEMANDE}}', demande).replaceAll('{{CLONE}}', worktree)
-    .replaceAll('{{QUESTION}}', `${worktree}.question.md`).replaceAll('{{BASE}}', e.base).replaceAll('{{TAILLE}}', e.taille), e.pieces); // les pièces que le hook exige, nommées dans le brief
+  const envoye = briefEnvoye(readFileSync(aig.bras.brief, 'utf8'), a.registre, { specCheck: nommees.nommeSpec, analyse: nommees.analyse });
+  const brief = avecPiecesALire(envoye.replaceAll('{{DEMANDE}}', () => demande).replaceAll('{{CLONE}}', worktree)
+    .replaceAll('{{QUESTION}}', `${worktree}.question.md`).replaceAll('{{BASE}}', e.base).replaceAll('{{TAILLE}}', e.taille), e.pieces); // les pièces que le hook exige, nommées dans le brief ; {{DEMANDE}} remplacé par fonction : $' ou $& restent tels quels
   const o = { exec: a.exec, out: a.out, sansPorte: a.sansPorte, raf: a.raf, maintenant: a.maintenant, attendre: a.attendre, sondeMemoire: a.sondeMemoire };
   try { return attendreQuota(tenu(e, o, () => (session(e, brief, o, true) ? suite(e, o) : fin(e, o))), o); } finally { rendreVerrou(fichierVerrou(e.fichier)); }
 }

@@ -270,7 +270,7 @@ A `retour → geste :` or `rappel :` line that the cadence plugin's hook adds to
    verdict, or a verdict older than its latest commit: a fix made after the review means a new
    review of the lot, not an edited verdict.
    **Lived pitfall (L1016, trial)**: when the reviewer's reply has a `Pitfall:` line, append it as one bullet to the project's
-   `.cadence/connaissances.md` (create it with a `# Connaissances du projet` title), and commit it with the plan. `cadence run` gives that
+   `.cadence/connaissances.md` (create it with a `# Connaissances du projet` title), and commit it with the plan, nothing else in that commit (a plan commit then, not work of the lot it cites). `cadence run` gives that
    file to every session of the project, up to 2,000 estimated tokens; past that it skips it and says so: drop the stale bullets.
    See [docs/v2/connaissances.md](../../docs/v2/connaissances.md). A read-only plan has no gate in `raf` (a `uxSince` or `reviewSince` written in it is
    ignored): the verdict goes into the project's own tool.

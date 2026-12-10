@@ -45,5 +45,5 @@ export function passeCorrection(e: EtatCorrection, sortie: string, suite: string
     + `${e.lot ? `Lot du plan : ${e.lot}. Cite-le dans chaque message de commit, selon les conventions de commit du dépôt (par exemple fix(${e.lot}): …).\n\n` : ''}`
     + `Résumé du travail déjà fait :\n\n${resumeDuTravail(e)}`;
   const brief = briefRegistre(e.registre)(leverPourCadence(readFileSync(BRAS_LEGER.brief, 'utf8'), { specCheck: e.spec_check }));
-  return { prompt: brief.replaceAll('{{DEMANDE}}', demande).replaceAll('{{CLONE}}', e.worktree).replaceAll('{{QUESTION}}', `${e.worktree}.question.md`), neuve: true };
+  return { prompt: brief.replaceAll('{{DEMANDE}}', () => demande).replaceAll('{{CLONE}}', e.worktree).replaceAll('{{QUESTION}}', `${e.worktree}.question.md`), neuve: true };
 }

@@ -546,3 +546,9 @@
 - Revue (majeur) : `verrouChange` est lu même avec des écarts ; le problème d'écarts porte alors `verrou` et la remise à niveau du lot (`remedeVerrou`) : un refus de npm ci y est `verrouRefuse` (porte rouge rendue à la session dans cadence run).
 - Revue (majeur, refaite depuis main) : pas de marque commune au dépôt (elle sautait npm ci sur des node_modules recopiés jamais installés depuis le verrou). La marque `node_modules/.cadence-verrou` = sha256(package-lock.json, package.json, node_modules/.package-lock.json) : liée au node_modules réellement installé. Décision : un npm ci par porte dans une copie jetable, sauf arbre principal installé par la porte depuis ce verrou. Un npm install fait à la main reste rejoué (test L764).
 - Tests : test/verrou-lot-l963.test.ts (ceux de main + revue), v2/test/run-verrou-lot-l963.test.ts.
+
+## Connaissances par projet : suite de la revue 5cb96bf0 (L1016)
+
+- Workflow : le lead commite le `Pitfall:` de la revue dans `.cadence/connaissances.md` avec le plan, après `raf done`. Décision : ce fichier est un fichier du plan pour `isPlanOnly` (`isKnowledgeFile`, src/plan/plan-side.ts, chemin exact, voisins exclus) ; le commit n'est plus du travail du lot (`raf commits`, « postérieur à sa revue » de `raf check`), comme au hook pre-push. Avec un fichier de code, il reste du travail. Test : test/connaissances-plan-l1016.test.ts.
+- `{{DEMANDE}}` remplacé par fonction dans `cadence run`, sa correction en session neuve et le banc : `$'`, `$&`, `$$` d'une demande, d'un piège ou d'une sortie de porte arrivent tels quels (v2/test/connaissances-l1016.test.ts).
+- Reste ouvert : le banc séquence aether-b68 avec contre sans connaissances (mesure du lot, décision garder ou retirer).

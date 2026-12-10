@@ -6585,10 +6585,12 @@ lots:
     review: { date: 2026-12-10, verdict: "non conforme : revue auto c608de70 (.cadence/revues/cadence-L1061.md), reporté sur main ae24e4ec", commit: ae24e4ec774f8fe9445e0ce40c803b9875a5e0b3 }
   - id: L1062
     title: "Garde : un git cherry-pick, merge ou commit du lead dans l'arbre principal pendant qu'un cadence verify --gate y tourne passe sans refus (vécu 04-12 14 h : intégration de L1031 pendant la porte de L1038 → verdict non probant, porte rejouée, ~5 min de Big-Blue perdues). raf écrit déjà en attente ; étendre la tenue de main à git (hook reference-transaction ou pre-commit qui refuse, avec le geste : attendre, ou intégrer sur une branche). Mesure : 0 porte « non probante » pour HEAD déplacé par le lead."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-04
-    review: { date: 2026-12-10, verdict: "non conforme : revue auto bde3787f (.cadence/revues/cadence-L1062.md), reporté sur main eeba4c38", commit: 68acd5bf50519c94ea6c649027a6e51ccc4a51e6 }
+    review: { date: 2026-12-10, verdict: "conforme : revue auto 5d4f93c2 (.cadence/revues/cadence-L1062.md), reporté sur main 3c07a3ab", commit: 3c07a3ab430dd90313dd19d3bc826abf64713af1 }
+    started: 2026-12-10
+    finished: 2026-12-10
   - id: L1063
     title: "Test instable : test/qualite-ci-mesure-l1051.test.ts (« L994 : … le worktree jetable est retiré ») compare git worktree list entier avant/après ; un run ou une porte concurrents qui créent ou retirent un worktree le font rougir (vécu 04-12 14 h : porte de L1038 rouge dans une copie jetable, vert rejoué seul). Ne comparer que les worktrees créés par le test (chemin ou préfixe du worktree jetable). Mesure : 0 rouge de ce test sur un sha vert rejoué seul."
     status: done

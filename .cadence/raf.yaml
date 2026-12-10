@@ -6391,9 +6391,12 @@ lots:
     finished: 2026-12-05
   - id: L1041
     title: "cadence release : le niveau suit le CHANGELOG — refuser patch quand les fragments en attente ont un « Added » (minor attendu) et refuser patch/minor quand ils ont un « Removed » ou une rupture d'une surface garantie de docs/stabilite.md (major attendu) ; --force-niveau <raison> pour passer outre, dit dans la note de version. Vécu 03-12 (Sylvain) : 2.0.0 → 2.0.22 tout en patch malgré 14 sections Added (cadence suivant, sondes, analyse…). Mesure : sur les 10 prochaines publications, 0 niveau en dessous de celui que dicte le CHANGELOG"
-    status: todo
+    status: done
     estimate: 0.5
     created: 2026-12-03
+    review: { date: 2026-12-10, verdict: "conforme : revue auto b278371c (.cadence/revues/cadence-L1041.md), reporté sur main d6a24539", commit: d6a245390b9dfe79ddd4f3f5b526e0517ac1639f }
+    started: 2026-12-10
+    finished: 2026-12-10
   - id: L1042
     title: "cadence run : refuser au lancement une pièce introuvable ou un motif qui ne désigne aucun fichier (dossier vide, glob non développé), au lieu d'armer le hook de lecture sur un chemin impossible. Vécu 03-12 L1032 : CADENCE_PIECES=[\".../cadence-L1032/*\"] sur un dossier vide, run bloqué en attente avant toute écriture (2,23 $ perdus). Mesure : 0 run rendu pour une pièce illisible"
     status: done

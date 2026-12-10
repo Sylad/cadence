@@ -23,7 +23,7 @@ export const CAUSES = {
 };
 const ISSUES = ['code', 'hors-code', 'vide', 'aucun'];
 /** Les fins de run que `cadence corrections` compte (STATUS de src/perf/perf-runs.ts). */
-const FINIS = new Set(['integre', 'porte-rouge', 'sans-commit', 'conflit', 'sans-porte', 'refus-integration', 'environnement-perime', 'plafond-cout', 'echec']);
+const FINIS = new Set(['integre', 'porte-rouge', 'sans-commit', 'conflit', 'sans-porte', 'refus-integration', 'environnement-perime', 'plafond-cout', 'connexion', 'echec']);
 
 /** Les passes « porte rouge » des états, comme cadence corrections les compte. */
 export function passesDesEtats(etats) {

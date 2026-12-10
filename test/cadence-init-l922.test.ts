@@ -29,8 +29,13 @@ describe('L922/t1 — cadence init dans un projet neuf', () => {
     expect(lire(join(dir, '.cadence', 'raf.yaml'))).toMatch(/^project: "demo"$/m);
     const yaml = join(dir, 'cadence.yaml');
     expect(r.out).toMatch(/cadence\.yaml : gardes, lead, session, securite, bounds posés/);
-    expect(readGardes(yaml).off.size).toBe(0);
+    expect(readGardes(yaml).on.size).toBe(6);
     expect(parse(lire(yaml)).gardes).toEqual({ processus: 'on', arret: 'on', heure: 'on', compactage: 'on', modeleAgents: 'on', connexion: 'on' });
+    // revue L922/t13 : les échéances en commentaire seulement, aucun arrêt actif ; décommentées, elles se lisent
+    expect(parse(lire(yaml)).lead).toBeUndefined();
+    expect(readLeadArret(dir)).toBeNull();
+    expect(lire(yaml)).toMatch(/^# lead:\n#   arret: "19:30\/20:00"/m);
+    writeFileSync(yaml, lire(yaml).replace(/^# lead:\n#   arret: (\S+).*\n#   reprise: (\S+).*$/m, 'lead:\n  arret: $1\n  reprise: $2'));
     expect(readLeadArret(dir)).toEqual([1170, 1200]);
     expect(readLeadReprise(dir)).toBe(360);
     expect(readSessionConfig(yaml).memoire).toEqual({ tasser: true });
@@ -64,7 +69,7 @@ describe('L922/t1 — cadence init dans un projet neuf', () => {
     const r2 = await init(autre);
     expect(r2.out).toMatch(/cadence\.yaml : gardes déjà là, gardé/);
     expect(r2.out).toMatch(/cadence\.yaml : bounds déjà là, gardé/);
-    expect(readGardes(join(autre, 'cadence.yaml')).off).toEqual(new Set(['heure']));
+    expect(readGardes(join(autre, 'cadence.yaml')).on).toEqual(new Set());
     expect(readBounds(join(autre, 'cadence.yaml'))).toEqual([{ paths: ['README.md'], lines: 80, tests: [] }]);
     expect(lire(join(autre, 'cadence.yaml'))).toMatch(/^gardes:\n  heure: off\nbounds:/);
     expect(lire(join(autre, 'CLAUDE.md'))).toMatch(/^# Mon projet\n\nMa règle à moi\.\n\n<!-- cadence:regles -->/);
@@ -84,6 +89,27 @@ describe('L922/t1 — cadence init dans un projet neuf', () => {
     expect(existsSync(join(horsGit, '.cadence', 'raf.yaml'))).toBe(false);
     expect(parse(lire(join(horsGit, 'cadence.yaml'))).gardes.processus).toBe('on');
     expect(existsSync(join(horsGit, '.gitignore'))).toBe(false);
+  });
+
+  it('revue L922/t13 : rejoué, le bloc lead en commentaire n\'est pas recopié', async () => {
+    const dir = gitRepo();
+    await init(dir);
+    await init(dir);
+    expect(lire(join(dir, 'cadence.yaml')).match(/^# lead:$/gm)).toHaveLength(1);
+  });
+
+  it('revue L922/t13 : la borne de CLAUDE.md est mesurée avant d\'être posée, jamais déjà dépassée', async () => {
+    const court = gitRepo();
+    await init(court);
+    expect(readBounds(join(court, 'cadence.yaml'))).toEqual([{ paths: ['CLAUDE.md'], lines: 120, tests: [] }]);
+    const long = gitRepo();
+    writeFileSync(join(long, 'CLAUDE.md'), `# Long\n\n${'une règle\n'.repeat(200)}`);
+    const r = await init(long);
+    const n = lire(join(long, 'CLAUDE.md')).split('\n').length; // compté comme la porte des bornes, après le bloc regles
+    expect(n).toBeGreaterThan(200);
+    expect(readBounds(join(long, 'cadence.yaml'))).toEqual([{ paths: ['CLAUDE.md'], lines: n, tests: [] }]);
+    expect(r.out).toContain(`cadence.yaml : borne de CLAUDE.md posée à ${n} lignes (sa longueur), cible 120`);
+    expect(lire(join(long, 'cadence.yaml'))).toMatch(new RegExp(`lines: ${n} +# mesuré à ${n} lignes par cadence init ; cible 120`));
   });
 
   it('refuse un argument en trop, une option avec --verifier, un cadence.yaml qui n\'est pas une table', async () => {
@@ -129,7 +155,7 @@ describe('L922/t12 — cadence init --regles carte|ecran', () => {
 });
 
 describe('L922 — mesure : un projet neuf avec cadence init a les mécanismes génériques actifs sans geste', () => {
-  it('après le seul cadence init, chaque garde agit dans le projet', async () => {
+  it('après le seul cadence init, chaque garde agit dans le projet ; arret et heure attendent les échéances décommentées', async () => {
     const dir = gitRepo();
     await init(dir);
     const home = tempDir();
@@ -141,6 +167,10 @@ describe('L922 — mesure : un projet neuf avec cadence init a les mécanismes g
     };
     const bash = (command: string) => ({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } });
     expect(await hook('processus', bash('pkill -f vite'))).toMatch(/"permissionDecision":"deny"/);
+    expect(await hook('arret', bash('cadence run "x"'))).toBe(''); // lead.arret en commentaire : rien n'est arrêté
+    expect(await hook('heure', { hook_event_name: 'UserPromptSubmit' }, new Date(2026, 11, 10, 17, 23))).toBe('');
+    const yaml = join(dir, 'cadence.yaml');
+    writeFileSync(yaml, lire(yaml).replace(/^# lead:\n#   arret: (\S+).*\n#   reprise: (\S+).*$/m, 'lead:\n  arret: $1\n  reprise: $2'));
     expect(await hook('arret', bash('cadence run "x"'))).toMatch(/"permissionDecision":"deny".*de 20:00 à 06:00/);
     expect(await hook('arret', bash('cadence run "x"'), new Date(2026, 11, 10, 10))).toBe('');
     expect(await hook('heure', { hook_event_name: 'UserPromptSubmit' }, new Date(2026, 11, 10, 17, 23))).toMatch(/il est 17:23 · 19:30 dans 2 h 07 min/);

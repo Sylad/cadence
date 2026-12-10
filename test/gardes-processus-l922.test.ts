@@ -31,7 +31,9 @@ describe('L922/t4 — garde processus', () => {
     ['fuser -vk 3000/tcp', /fuser -k/],
     ['kill $(lsof -t -i:3000)', /lecture de port/],
     ['lsof -ti:5173 | xargs kill -9', /lecture de port/],
-    ['ss -ltnp | grep 3000 && kill 1234', /lecture de port/],
+    ['PID=$(lsof -t -i:3000); kill -9 $PID', /lecture de port/],
+    ['for p in $(ss -ltnp | awk \'{print $6}\'); do kill "$p"; done', /lecture de port/],
+    ['lsof -t -i:3000 | while read p; do kill ${p}; done', /lecture de port/],
     ['pgrep -f x | xargs pkill', /pgrep -f|pkill/],
   ])('refuse « %s »', (command, raison) => {
     const r = refusProcessus(command, aucun);
@@ -72,8 +74,25 @@ describe('L922/t4 — garde processus', () => {
     expect(refusProcessus(`kill ${process.pid}`)).toMatch(/session elle-même/);
   });
 
+  it('revue L922/t13 : lire un port et arrêter un pid écrit en clair dans la même commande n\'a pas de lien, permis', () => {
+    expect(refusProcessus('ss -ltnp | grep 3000 && kill 1234', aucun)).toBeNull();
+    expect(refusProcessus('lsof -i:3000; kill -- -4242', aucun)).toBeNull();
+    expect(refusProcessus('kill 4242; netstat -tlnp', aucun)).toBeNull();
+    expect(refusProcessus('PID=$(cat serveur.pid); lsof -i:3000; kill $PID', aucun)).toBeNull();
+  });
+
+  it('revue L922/t13 : sans clé gardes: (ou sans processus: on), le hook ne refuse rien', async () => {
+    const dir = tempDir();
+    expect((await hook('pkill -f vite', dir)).out).toBe('');
+    writeFileSync(join(dir, 'cadence.yaml'), 'porte:\n  test: vitest\n');
+    expect((await hook('pkill -f vite', dir)).out).toBe('');
+    writeFileSync(join(dir, 'cadence.yaml'), 'gardes:\n  heure: on\n');
+    expect((await hook('pkill -f vite', dir)).out).toBe('');
+  });
+
   it('le hook répond deny en JSON, se tait pour une commande permise, et s\'éteint par gardes.processus: off', async () => {
     const dir = tempDir();
+    writeFileSync(join(dir, 'cadence.yaml'), 'gardes:\n  processus: on\n');
     const r = await hook('pkill -f vite', dir);
     expect(r.code).toBe(0);
     const o = JSON.parse(r.out).hookSpecificOutput;

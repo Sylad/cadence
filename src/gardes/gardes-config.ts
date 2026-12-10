@@ -1,6 +1,8 @@
 // L922 (D-43) : la clé `gardes:` de cadence.yaml. Chaque garde du greffon (hooks/hooks.json) lit son réglage dans le cadence.yaml le plus proche en
-// remontant les dossiers depuis celui de la session ; absente, la garde est active ; `off` l'éteint. `cadence init` pose chaque réglage à `on`, commenté.
-import { existsSync } from 'node:fs';
+// remontant les dossiers depuis celui de la session (le premier qui porte la clé `gardes:`). Opt-in (revue L922/t13) : sans clé `gardes:`, aucune garde
+// n'est active ; une garde ne joue que sous `gardes.<nom>: on` (ou une table pour modeleAgents). cadence sert aussi à d'autres comptes : rien ne s'y
+// active sans qu'on l'ait demandé. `cadence init` pose chaque réglage à `on`, commenté.
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { isObject, readYamlKey } from '../config/yaml-keys.js';
 import { RafError } from '../plan/plan.js';
@@ -18,7 +20,8 @@ const MODELES = ['haiku', 'sonnet', 'opus', 'fable'];
  */
 const MODELE_AGENTS_DEFAUT: Readonly<Record<string, string>> = Object.freeze({ Explore: 'haiku', 'web-fetch': 'haiku', Plan: 'sonnet' });
 
-interface Gardes { off: Set<Garde>; modeleAgents: Record<string, string> }
+/** `on` : les gardes demandées ; une garde absente de l'ensemble ne joue pas. */
+interface Gardes { on: Set<Garde>; modeleAgents: Record<string, string> }
 
 const onOff = (v: unknown): 'on' | 'off' | null => (v === 'on' || v === true ? 'on' : v === 'off' || v === false ? 'off' : null);
 
@@ -34,43 +37,48 @@ function tableModeles(file: string, v: Record<string, unknown>): Record<string, 
   return table;
 }
 
-/** Clé `gardes:` d'un cadence.yaml : les gardes éteintes et la table des modèles d'agents ; absente = tout actif, table par défaut. */
+/** Aucune garde active : pas de clé `gardes:`, ou un réglage illisible. */
+const aucune = (): Gardes => ({ on: new Set(), modeleAgents: { ...MODELE_AGENTS_DEFAUT } });
+
+/** Clé `gardes:` d'un cadence.yaml : les gardes demandées (`on`) et la table des modèles d'agents ; absente = aucune garde active. */
 export function readGardes(file: string): Gardes {
   const g = readYamlKey(file, 'gardes');
-  const result: Gardes = { off: new Set(), modeleAgents: { ...MODELE_AGENTS_DEFAUT } };
+  const result = aucune();
   if (g == null) return result;
   if (!isObject(g)) throw new RafError(`${file} : gardes doit être un objet { ${GARDES.join(', ')} }`);
   for (const [k, v] of Object.entries(g)) {
     if (!(GARDES as readonly string[]).includes(k)) throw new RafError(`${file} : gardes.${k} inconnu (attendu : ${GARDES.join(', ')})`);
     if (k === 'modeleAgents' && isObject(v)) {
       result.modeleAgents = tableModeles(file, v);
+      result.on.add('modeleAgents');
       continue;
     }
     const s = onOff(v);
     if (!s) throw new RafError(`${file} : gardes.${k} doit être « on » ou « off »${k === 'modeleAgents' ? ' ou une table type d\'agent → modèle' : ''}, pas ${JSON.stringify(v)}`);
-    if (s === 'off') result.off.add(k as Garde);
+    if (s === 'on') result.on.add(k as Garde);
   }
   return result;
 }
 
-/** Le cadence.yaml le plus proche de `start` en remontant les dossiers, ou null. */
+/** Le cadence.yaml le plus proche de `start` qui porte la clé `gardes:`, en remontant les dossiers (un projet sans la clé suit son dossier de lead), ou null. */
 function nearestYaml(start: string): string | null {
   for (let dir = start; ; dir = dirname(dir)) {
     const file = join(dir, 'cadence.yaml');
-    if (existsSync(file)) return file;
+    if (existsSync(file) && /^gardes\s*:/m.test(readFileSync(file, 'utf8'))) return file;
     if (dirname(dir) === dir) return null;
   }
 }
 
 /**
- * Le réglage des gardes vu depuis `start` : celui du cadence.yaml le plus proche ; aucun fichier = tout actif. Un fichier illisible ou une clé
- * refusée laissent les gardes actives : un hook ne se tait pas sur une faute de frappe (`cadence config` et `raf check` la disent).
+ * Le réglage des gardes vu depuis `start` : celui du cadence.yaml le plus proche qui porte `gardes:` ; aucun = aucune garde active. Un fichier
+ * illisible ou une clé refusée n'activent rien non plus (opt-in) : `cadence config set` nomme la faute, `cadence init --verifier` dit les gardes actives.
  */
 export function gardesFrom(start: string): Gardes {
   const file = nearestYaml(start);
+  if (!file) return aucune();
   try {
-    return readGardes(file ?? '');
+    return readGardes(file);
   } catch {
-    return { off: new Set(), modeleAgents: { ...MODELE_AGENTS_DEFAUT } };
+    return aucune();
   }
 }

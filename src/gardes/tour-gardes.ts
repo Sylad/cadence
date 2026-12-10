@@ -33,5 +33,5 @@ function lignesGardes(parent: string, env: NodeJS.ProcessEnv): string[] {
 
 /** Les lignes ⚠ de L922 dans `lead tour`, après la jauge du quota. */
 export function tourGardesLines(parent: string, env: NodeJS.ProcessEnv, roots: string[], now: Date): string[] {
-  return [...lignesGardes(parent, env), ...lignesConnexion(roots), ...tourSecuriteLines(roots, env, now)];
+  return [...lignesGardes(parent, env), ...lignesConnexion(roots), ...tourSecuriteLines(roots, parent, env, now)];
 }

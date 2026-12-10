@@ -61,8 +61,10 @@ export function verifierGardes(dir: string, env: NodeJS.ProcessEnv): Constat[] {
   out.push(cadenceSurLePath(env)
     ? { niveau: 'ok', texte: 'cadence sur le PATH (les hooks du greffon le lancent)' }
     : { niveau: 'warn', texte: 'cadence absent du PATH : chaque hook du greffon se tait (npm i -g @sylad/cadence)' });
-  const off = gardesFrom(dir).off;
-  out.push({ niveau: 'info', texte: `gardes : ${GARDES.map((g) => `${g} ${off.has(g) ? 'off' : 'on'}`).join(' · ')}` });
+  const on = gardesFrom(dir).on;
+  out.push({ niveau: 'info', texte: on.size
+    ? `gardes : ${GARDES.map((g) => `${g} ${on.has(g) ? 'on' : 'off'}`).join(' · ')}`
+    : 'gardes : aucune active (aucune clé gardes: avec « on » dans cadence.yaml)' });
   const envUser = lu.etat === 'ok' && lu.json.env && typeof lu.json.env === 'object' ? lu.json.env : {};
   for (const [k, v] of Object.entries(ENV_PROPOSE)) {
     if (envUser[k] === undefined && env[k] === undefined) out.push({ niveau: 'info', texte: `proposé : « "${k}": "${v}" » dans l'env de ${user}` });

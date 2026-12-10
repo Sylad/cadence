@@ -1,6 +1,7 @@
 // L922/t10 (L16) : les failles connues des dépendances. Chaque semaine (`securite.jours`, 7 par défaut), `lead tour` joue l'audit de chaque projet,
-// toutes dépendances et production seule, retient le relevé dans le foyer de cadence et dit en ⚠ ce qui reste critique ou haut. La commande vient de
-// la clé `securite:` du cadence.yaml du projet, sinon du gestionnaire de paquets (package-lock.json : npm, pnpm-lock.yaml : pnpm) ; `securite: off` l'éteint.
+// toutes dépendances et production seule, retient le relevé dans le foyer de cadence et dit en ⚠ ce qui reste critique ou haut. Opt-in (revue L922/t13) :
+// un audit va sur le réseau, il ne joue que sous une clé `securite:` (`on` ou un objet) du cadence.yaml du projet, sinon de celui du dossier du lead ;
+// la commande vient de la clé, sinon du gestionnaire de paquets (package-lock.json : npm, pnpm-lock.yaml : pnpm) ; `securite: off` l'éteint.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
@@ -12,14 +13,24 @@ const JOUR_MS = 86_400_000;
 /** Le relevé de tous les projets, dans le foyer de cadence (jamais dans un dépôt : il ne se commite pas). */
 const FICHIER = 'securite.json';
 
-interface ConfigSecurite { off?: true; commande?: string; production?: string; jours?: number }
+/** `absente` : le fichier n'a pas de clé `securite:` (le dossier du lead décide, sinon aucun audit). */
+interface ConfigSecurite { off?: true; absente?: true; commande?: string; production?: string; jours?: number }
 
-/** Clé `securite:` d'un cadence.yaml : `off`, ou { commande, production, jours } ; absente = défaut du gestionnaire de paquets, chaque semaine. */
+/**
+ * Clé `securite:` d'un cadence.yaml : `off`, `on` (défaut du gestionnaire de paquets, chaque semaine) ou { commande, production, jours } ;
+ * absente = `{ absente: true }`.
+ */
 export function readSecurite(file: string): ConfigSecurite {
   const s = readYamlKey(file, 'securite');
-  if (s == null) return {};
+  if (s == null) return { absente: true };
   if (s === 'off' || s === false) return { off: true };
-  if (!isObject(s)) throw new RafError(`${file} : securite doit être « off » ou un objet { commande, production, jours }`);
+  if (s === 'on' || s === true) return {};
+  if (!isObject(s)) throw new RafError(`${file} : securite doit être « on », « off » ou un objet { commande, production, jours }`);
+  return champsSecurite(file, s);
+}
+
+/** Les champs de la forme objet de `securite:`, chacun vérifié. */
+function champsSecurite(file: string, s: Record<string, unknown>): ConfigSecurite {
   const out: ConfigSecurite = {};
   for (const [k, v] of Object.entries(s)) {
     if (k === 'commande' || k === 'production') {
@@ -94,14 +105,27 @@ function ligne(root: string, r: Releve, now: Date): string | null {
   return `⚠ failles : ${basename(root)} · ${t.critique} critique, ${t.haute} haute${prod}${vieille} · relevé du ${jjmm(r.date)} (${r.commande})`;
 }
 
-/** Les commandes et la période d'audit d'un projet, null sans audit (off, aucun gestionnaire), ou la ligne d'erreur d'une clé refusée. */
-function projetSecurite(root: string): { cmds: { toutes: string; production?: string }; jours: number } | string | null {
+/**
+ * Les commandes et la période d'audit d'un projet, null sans audit (aucune clé au projet ni au dossier du lead, `duLead`, off, aucun gestionnaire), ou
+ * la ligne d'erreur d'une clé refusée. La clé du projet prime sur celle du dossier du lead.
+ */
+function projetSecurite(root: string, duLead: ConfigSecurite): { cmds: { toutes: string; production?: string }; jours: number } | string | null {
   try {
-    const c = readSecurite(join(root, 'cadence.yaml'));
-    const cmds = c.off ? null : commandesAudit(root, c);
+    const projet = readSecurite(join(root, 'cadence.yaml'));
+    const c = projet.absente ? duLead : projet;
+    const cmds = c.off || c.absente ? null : commandesAudit(root, c);
     return cmds ? { cmds, jours: c.jours ?? 7 } : null;
   } catch (e) {
     return `cadence.yaml · ✗ erreur : ${(e as Error).message.replace(/^.*cadence\.yaml : /, '')}`;
+  }
+}
+
+/** La clé `securite:` du dossier du lead ; absente quand il n'y en a pas ou qu'elle est illisible. */
+function securiteDuLead(lead: string | null): ConfigSecurite {
+  try {
+    return lead ? readSecurite(join(lead, 'cadence.yaml')) : { absente: true };
+  } catch {
+    return { absente: true };
   }
 }
 
@@ -110,16 +134,18 @@ const aRelever = (avant: Releve | undefined, p: { cmds: { toutes: string }; jour
   !avant || avant.commande !== p.cmds.toutes || now.getTime() - Date.parse(avant.date) >= p.jours * JOUR_MS;
 
 /**
- * Les lignes ⚠ des failles des projets `roots` : chaque relevé de plus de `securite.jours` est rejoué (CADENCE_SECURITE=off : jamais, la suite de
+ * Les lignes ⚠ des failles des projets `roots` (`lead` : leur dossier de lead, dont la clé `securite:` vaut pour un projet qui n'a pas la sienne ; illisible,
+ * elle compte absente : son erreur a déjà sa ligne en tête de lead tour) : chaque relevé de plus de `securite.jours` est rejoué (CADENCE_SECURITE=off : jamais, la suite de
  * tests ne joue pas d'audit réseau), puis retenu dans le foyer de cadence. Une clé `securite:` refusée donne sa ligne d'erreur.
  */
-export function tourSecuriteLines(roots: string[], env: NodeJS.ProcessEnv, now: Date, lancer: Lanceur = lanceurSysteme): string[] {
+export function tourSecuriteLines(roots: string[], lead: string | null, env: NodeJS.ProcessEnv, now: Date, lancer: Lanceur = lanceurSysteme): string[] {
   const home = cadenceHome(env);
   const releves = lireReleves(home);
   const lignes: string[] = [];
   let change = false;
+  const duLead = securiteDuLead(lead);
   for (const root of roots) {
-    const p = projetSecurite(root);
+    const p = projetSecurite(root, duLead);
     if (typeof p === 'string') lignes.push(p);
     if (!p || typeof p === 'string') continue;
     const avant = releves[root];

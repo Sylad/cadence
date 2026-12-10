@@ -23,7 +23,7 @@ const USAGE = 'usage : cadence init [--project nom] [--prefix L] [--no-hook] [--
 
 /** Les blocs de cadence.yaml que `cadence init` pose, par clé racine : chacun n'est ajouté que si la clé manque. */
 const BLOCS: Record<string, string> = {
-  gardes: `# Gardes du greffon cadence (L922, docs/gardes.md) : chacune lit ici son réglage, « off » l'éteint.
+  gardes: `# Gardes du greffon cadence (L922, docs/gardes.md) : opt-in, seule une garde à « on » agit ; « off » ou une ligne retirée l'éteint.
 gardes:
   processus: on      # refuse pkill, killall, pgrep -f, fuser -k, un kill par port ou qui vise la session elle-même
   arret: on          # refuse un lancement (run, livraison, sous-agent) entre lead.arret et lead.reprise
@@ -33,11 +33,13 @@ gardes:
   # modeleAgents: { Explore: haiku, web-fetch: haiku, Plan: sonnet }   # ou la table type d'agent → modèle
   connexion: on      # cadence run vérifie la connexion de Claude Code avant d'ouvrir la session
 `,
-  lead: `# Les échéances du soir et la reprise du matin (gardes arret et heure, lead tour) ; à régler sur vos heures.
-lead:
-  arret: "19:30/20:00"   # plus de run neuf à la première échéance, plus rien de lancé à la seconde
-  reprise: "06:00"       # les lancements reprennent à cette heure
-  # rythme: off          # éteint le ⚠ de lead tour quand le quota hebdo serait vide avant la remise à zéro
+  // en commentaire seulement (revue L922/t13) : des heures actives refuseraient tout lancement le soir à qui ne les a pas choisies
+  lead: `# Les échéances du soir et la reprise du matin (gardes arret et heure, lead tour) : rien n'est arrêté tant que ces lignes restent en
+# commentaire ; décommenter et régler sur vos heures.
+# lead:
+#   arret: "19:30/20:00"   # plus de run neuf à la première échéance, plus rien de lancé à la seconde
+#   reprise: "06:00"       # les lancements reprennent à cette heure
+#   rythme: off            # éteint le ⚠ de lead tour quand le quota hebdo serait vide avant la remise à zéro
 `,
   session: `# L'index MEMORY.md de Claude Code tassé sous son seuil à chaque reprise et clôture (entrées datées seulement, rien supprimé).
 session:
@@ -46,19 +48,34 @@ session:
 # memory:
 #   indexMaxBytes: 12000   # le seuil de l'index MEMORY.md
 `,
-  securite: `# Failles connues des dépendances, relevées chaque semaine par lead tour : défaut npm audit (package-lock.json) ou pnpm audit
-# (pnpm-lock.yaml) ; « securite: off » l'éteint.
+  securite: `# Failles connues des dépendances, relevées chaque semaine par lead tour (l'audit va sur le réseau) : rien tant que ces lignes restent en
+# commentaire ; « securite: on » prend npm audit (package-lock.json) ou pnpm audit (pnpm-lock.yaml), ou un objet :
 # securite:
 #   commande: npm audit --json
 #   production: npm audit --json --omit=dev
 #   jours: 7
 `,
-  bounds: `# Un CLAUDE.md long est payé à chaque tour de chaque session : le reste va dans docs/ ou regles/*.md.
-bounds:
-  - paths: [CLAUDE.md]
-    lines: 120
-`,
+  bounds: '', // borneClaude : la borne dépend de la longueur mesurée de CLAUDE.md
 };
+
+/** La borne visée pour CLAUDE.md (P11). */
+const BORNE_CLAUDE = 120;
+
+/** Le nombre de lignes de CLAUDE.md, compté comme la porte des bornes (src/hook/bounds.ts), 0 s'il manque. */
+const lignesClaude = (dir: string): number => {
+  const f = join(dir, 'CLAUDE.md');
+  return existsSync(f) ? readFileSync(f, 'utf8').split('\n').length : 0;
+};
+
+/**
+ * Le bloc `bounds` de CLAUDE.md, mesuré avant d'être posé (revue L922/t13) : 120 lignes, ou la longueur actuelle d'un CLAUDE.md déjà plus long
+ * (une borne déjà dépassée rougirait la porte au premier commit) avec la cible en commentaire.
+ */
+function borneClaude(n: number): string {
+  const tete = '# Un CLAUDE.md long est payé à chaque tour de chaque session : le reste va dans docs/ ou regles/*.md.\n';
+  const lignes = n > BORNE_CLAUDE ? `${n}   # mesuré à ${n} lignes par cadence init ; cible ${BORNE_CLAUDE}, à baisser en déplaçant le reste` : `${BORNE_CLAUDE}`;
+  return `${tete}bounds:\n  - paths: [CLAUDE.md]\n    lines: ${lignes}\n`;
+}
 
 /** Le bloc de CLAUDE.md d'un jeu de règles, entre ses balises. */
 const bloc = (nom: string, texte: string): string => `<!-- cadence:${nom} -->\n${texte.trimEnd()}\n<!-- /cadence:${nom} -->\n`;
@@ -72,11 +89,13 @@ function poserBloc(file: string, nom: string, texte: string, titre: string): str
   return `${basename(file)} : bloc ${nom} ${avant === null ? 'créé' : 'ajouté'}`;
 }
 
+/** Les blocs tout en commentaire : leur ligne « # <clé>: » dit qu'ils sont déjà posés. */
+const COMMENTES = new Set(['lead', 'securite']);
+
 /** Les blocs de cadence.yaml à poser : ceux dont la clé manque ; `lead` seulement quand aucun dossier parent ne porte déjà les échéances. */
 function blocsAPoser(dir: string, doc: Record<string, unknown>, texte: string): string[] {
   const leadAuDessus = findLeadDir(dirname(dir)) !== dirname(dir) || isLeadDir(dirname(dir));
-  // le bloc securite est tout en commentaire : sa ligne « # securite: » dit qu'il est déjà posé
-  return Object.keys(BLOCS).filter((k) => !(k in doc) && !(k === 'lead' && leadAuDessus) && !(k === 'securite' && /^# securite:/m.test(texte)));
+  return Object.keys(BLOCS).filter((k) => !(k in doc) && !(k === 'lead' && leadAuDessus) && !(COMMENTES.has(k) && new RegExp(`^# ${k}:`, 'm').test(texte)));
 }
 
 function isLeadDir(dir: string): boolean {
@@ -88,20 +107,28 @@ function isLeadDir(dir: string): boolean {
   }
 }
 
-/** Pose les blocs manquants de cadence.yaml ; rend les lignes du rapport. */
-function poserYaml(dir: string): string[] {
+/** La table de cadence.yaml (vide s'il manque) ; lève, avant toute écriture, quand ce n'est pas une table. */
+function tableYaml(dir: string): Record<string, unknown> {
   const file = join(dir, 'cadence.yaml');
   const doc = readYamlFile(file);
   if (doc !== undefined && doc !== null && !isObject(doc)) throw new RafError(`${file} : une table yaml attendue, cadence init n'y écrit rien`);
-  const table = (doc ?? {}) as Record<string, unknown>;
+  return (doc ?? {}) as Record<string, unknown>;
+}
+
+/** Pose les blocs manquants de cadence.yaml, après CLAUDE.md (sa borne le mesure) ; rend les lignes du rapport. */
+function poserYaml(dir: string): string[] {
+  const file = join(dir, 'cadence.yaml');
+  const table = tableYaml(dir);
   const avant = existsSync(file) ? readFileSync(file, 'utf8') : '';
   const cles = blocsAPoser(dir, table, avant);
   const gardees = Object.keys(BLOCS).filter((k) => k in table).map((k) => `cadence.yaml : ${k} déjà là, gardé`);
   if (!cles.length) return gardees;
   const tete = avant === '' ? '# cadence.yaml — réglages posés par cadence init (L922) ; chaque réglage est commenté, à garder ou couper.\n\n' : `${avant}${avant.endsWith('\n') ? '' : '\n'}\n`;
-  writeFileSync(file, `${tete}${cles.map((k) => BLOCS[k]).join('\n')}`);
+  const n = lignesClaude(dir);
+  writeFileSync(file, `${tete}${cles.map((k) => (k === 'bounds' ? borneClaude(n) : BLOCS[k])).join('\n')}`);
   const lead = cles.includes('lead') || 'lead' in table ? [] : ['cadence.yaml : lead non posé, les échéances se lisent dans le cadence.yaml du dossier parent'];
-  return [...gardees, `cadence.yaml : ${cles.join(', ')} posé${cles.length > 1 ? 's' : ''}`, ...lead];
+  const borne = cles.includes('bounds') && n > BORNE_CLAUDE ? [`cadence.yaml : borne de CLAUDE.md posée à ${n} lignes (sa longueur), cible ${BORNE_CLAUDE}`] : [];
+  return [...gardees, `cadence.yaml : ${cles.join(', ')} posé${cles.length > 1 ? 's' : ''}`, ...lead, ...borne];
 }
 
 /** Pose un jeu de règles de domaine : `carte` (bloc de CLAUDE.md), `ecran` (skill du projet et bloc de CLAUDE.md). */
@@ -134,10 +161,11 @@ type Valeurs = ReturnType<typeof parseCli>['values'];
 /** Après le plan : cadence.yaml, CLAUDE.md, `tmp/` ignoré, les règles de domaine demandées, et la vérification des gardes. */
 function poserTout(dir: string, git: boolean, values: Valeurs, io: Io): number {
   const titre = values.project ?? basename(dir);
-  for (const l of poserYaml(dir)) io.out(l);
+  tableYaml(dir);
   io.out(poserBloc(join(dir, 'CLAUDE.md'), 'regles', gabarit('regles.md'), titre));
-  if (git && ensureGitignore(dir, 'tmp/')) io.out('.gitignore : tmp/');
   for (const r of values.regles ?? []) for (const l of poserRegles(dir, r, titre)) io.out(l);
+  for (const l of poserYaml(dir)) io.out(l);
+  if (git && ensureGitignore(dir, 'tmp/')) io.out('.gitignore : tmp/');
   for (const c of verifierGardes(dir, io.env)) io.out(marque(c));
   if (Object.keys(ENV_PROPOSE).some((k) => io.env[k] === undefined)) io.out('(proposé : à ajouter vous-même ; cadence ne modifie pas les réglages de Claude Code)');
   return 0;

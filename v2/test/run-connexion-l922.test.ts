@@ -5,11 +5,18 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { executerRun, repondreRun, type Etat } from '../src/run/run.js';
 import { etatListe } from '../src/run/clore.js';
-import { verifierConnexion, connexionEteinte } from '../../scripts/connexion-run.mjs';
+import { verifierConnexion, connexionActive } from '../../scripts/connexion-run.mjs';
 import { commite, depot, fauxClaude, git, io } from './run-outils.js';
 import { dossierTemp } from './temp.js';
 
 const deconnecte = () => ({ ok: false as const, raison: '« claude auth status » : Not logged in · Please run /login' });
+/** Un dépôt dont le cadence.yaml demande la vérification (opt-in, revue L922/t13), commité. */
+function depotVerifie(valeur = 'on'): string {
+  const repo = depot();
+  writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test: test -f fait.txt\ngardes:\n  connexion: ${valeur}\n`);
+  git(repo, 'add', '.'); git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', valeur);
+  return repo;
+}
 
 describe('L922/t11 — la vérification de la connexion', () => {
   it('reconnaît un CLI déconnecté (texte ou JSON), laisse passer un CLI connecté, absent ou à la sortie inconnue', () => {
@@ -35,17 +42,26 @@ describe('L922/t11 — la vérification de la connexion', () => {
     expect(n).toBe(3);
   });
 
-  it('gardes.connexion: off dans le cadence.yaml le plus proche l\'éteint', () => {
+  it('revue L922/t13 : opt-in, seule gardes.connexion: on l\'allume ; un projet sans clé gardes: suit son dossier de lead', () => {
     const repo = depot();
-    expect(connexionEteinte(repo)).toBe(false);
+    expect(connexionActive(repo)).toBe(false); // un cadence.yaml sans clé gardes:
     writeFileSync(join(repo, 'cadence.yaml'), 'porte:\n  test: test -f fait.txt\ngardes:\n  connexion: off\n');
-    expect(connexionEteinte(repo)).toBe(true);
+    expect(connexionActive(repo)).toBe(false);
+    writeFileSync(join(repo, 'cadence.yaml'), 'gardes:\n  heure: on\n');
+    expect(connexionActive(repo)).toBe(false);
+    writeFileSync(join(repo, 'cadence.yaml'), 'gardes: { connexion: on }\n');
+    expect(connexionActive(repo)).toBe(true);
+    writeFileSync(join(repo, 'cadence.yaml'), 'porte:\n  test: x\ngardes:\n  processus: on\n  connexion: on\n');
+    expect(connexionActive(repo)).toBe(true);
+    writeFileSync(join(repo, 'cadence.yaml'), 'porte:\n  test: x\n');
+    writeFileSync(join(dirname(repo), 'cadence.yaml'), 'priority: [projet]\ngardes:\n  connexion: on\n');
+    expect(connexionActive(repo)).toBe(true);
   });
 });
 
 describe('L922/t11 — cadence run rendu pour la connexion', () => {
   it('connexion perdue : état « connexion », ni worktree ni branche ni session, 0 $, le geste dit ; --reponse refusé', () => {
-    const repo = depot();
+    const repo = depotVerifie();
     const appels: { args: string[]; env: NodeJS.ProcessEnv }[] = [];
     const o = io();
     const e = executerRun({ repo, demande: 'ajoute fait.txt', exec: fauxClaude([commite('fait.txt')], appels), connexion: deconnecte, out: o.out });
@@ -62,21 +78,20 @@ describe('L922/t11 — cadence run rendu pour la connexion', () => {
     expect(etatListe(sauve)).toEqual({ etat: expect.stringMatching(/^connexion \(L922 : aucune session lancée, ni worktree ni branche ; se reconnecter/) });
   });
 
-  it('connexion là : le run part comme avant ; éteinte par gardes.connexion: off, la vérification n\'est pas jouée', () => {
-    const repo = depot();
+  it('connexion là : le run part comme avant ; sans gardes.connexion: on (clé absente ou off), la vérification n\'est pas jouée', () => {
+    const repo = depotVerifie();
     const ok = executerRun({ repo, demande: 'x', exec: fauxClaude([commite('fait.txt')]), connexion: () => ({ ok: true }), out: () => {} });
     expect(ok.etat).toBe('integre');
-    const eteint = depot();
-    writeFileSync(join(eteint, 'cadence.yaml'), 'porte:\n  test: test -f fait.txt\ngardes:\n  connexion: off\n');
-    git(eteint, 'add', '.'); git(eteint, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'off');
-    let jouee = false;
-    const e = executerRun({ repo: eteint, demande: 'x', exec: fauxClaude([commite('fait.txt')]), connexion: () => { jouee = true; return deconnecte(); }, out: () => {} });
-    expect(jouee).toBe(false);
-    expect(e.etat).toBe('integre');
+    for (const eteint of [depot(), depotVerifie('off')]) {
+      let jouee = false;
+      const e = executerRun({ repo: eteint, demande: 'x', exec: fauxClaude([commite('fait.txt')]), connexion: () => { jouee = true; return deconnecte(); }, out: () => {} });
+      expect(jouee).toBe(false);
+      expect(e.etat).toBe('integre');
+    }
   });
 
   it('un CLI qu\'on ne sait pas lire : le run part, la note le dit', () => {
-    const repo = depot();
+    const repo = depotVerifie();
     const o = io();
     const e = executerRun({ repo, demande: 'x', exec: fauxClaude([commite('fait.txt')]), connexion: () => ({ ok: true, note: 'connexion non vérifiée (« claude auth status » sort en 1)' }), out: o.out });
     expect(e.etat).toBe('integre');

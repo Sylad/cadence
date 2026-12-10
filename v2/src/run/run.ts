@@ -51,7 +51,7 @@ export interface Conflit { cible: string; sur: string; fichiers: string[]; resol
  * `verte` : la porte rejouée après la correction, absente tant qu'elle n'a pas été rejouée. `commits` et `fichiers`, ce que ses sessions ont commité
  * (la mesure des passes « porte rouge » sans commit de code, scripts/passes-porte-rouge.mjs). */
 export interface Correction { rouge: string; message?: string; verte?: boolean; commits?: number; fichiers?: string[] }
-export type EtatRun = 'en-cours' | 'interrompu' | 'attente' | 'quota' | 'sans-commit' | 'echec' | 'conflit' | 'porte-rouge' | 'environnement-perime' | 'sans-porte' | 'refus-integration' | 'integre' | 'plafond-cout' | 'fini-sans-integration';
+export type EtatRun = 'en-cours' | 'interrompu' | 'attente' | 'quota' | 'sans-commit' | 'echec' | 'conflit' | 'porte-rouge' | 'environnement-perime' | 'sans-porte' | 'refus-integration' | 'integre' | 'plafond-cout' | 'fini-sans-integration' | 'connexion';
 /** `rapport`, `rapport_tour`, `rapport_sans_marqueur`, `messages` : ../rapport.ts (EtatRapport, issues #57 et #58). */
 export interface Etat extends EtatRapport, AvecGroupe, EtatAttente, EtatApi, AvecPerimeAuLancement { id: string; repo: string; branche: string; cible: string; base: string; worktree: string; fichier: string; demande: string;
   pieces: string[]; taille: string; mode: 'complet' | 'leger'; modele?: string; acces_cluster: boolean; registre?: string; lot?: string; session: string; cout_usd: number;

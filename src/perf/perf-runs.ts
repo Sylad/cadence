@@ -64,6 +64,7 @@ const STATUS: Record<string, string> = {
   'refus-integration': 'handed-back',
   'environnement-perime': 'handed-back',
   'plafond-cout': 'handed-back',
+  connexion: 'handed-back',
   echec: 'failed',
 };
 /** Les fins où la session a commité un travail (la porte l'a jugé, ou l'intégration l'a tenté) : l'équivalent d'une étape implement aboutie. */

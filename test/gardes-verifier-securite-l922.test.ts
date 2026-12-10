@@ -24,8 +24,9 @@ const niveaux = (dir: string, env: NodeJS.ProcessEnv) => verifierGardes(dir, env
 describe('L922/t9 — cadence init --verifier', () => {
   it('une machine saine : aucun ⚠, code 0 ; les gardes éteintes se lisent', async () => {
     const dir = tempDir();
-    writeFileSync(join(dir, 'cadence.yaml'), 'gardes:\n  heure: off\n');
     const env = machine(SAIN);
+    expect(verifierGardes(dir, env)).toContainEqual({ niveau: 'info', texte: 'gardes : aucune active (aucune clé gardes: avec « on » dans cadence.yaml)' });
+    writeFileSync(join(dir, 'cadence.yaml'), 'gardes:\n  processus: on\n  arret: on\n  heure: off\n  compactage: on\n  modeleAgents: on\n  connexion: on\n');
     expect(niveaux(dir, env)).toEqual([]);
     const out: string[] = [];
     const { initCadence } = await import('../src/cli.js');
@@ -60,7 +61,7 @@ describe('L922/t10 — failles des dépendances', () => {
   it('la clé securite: et la commande par défaut selon le gestionnaire de paquets', () => {
     const dir = tempDir();
     const f = join(dir, 'cadence.yaml');
-    expect(readSecurite(f)).toEqual({});
+    expect(readSecurite(f)).toEqual({ absente: true });
     expect(commandesAudit(dir, {})).toBeNull();
     writeFileSync(join(dir, 'pnpm-lock.yaml'), '');
     expect(commandesAudit(dir, {})).toEqual({ toutes: 'pnpm audit --json', production: 'pnpm audit --json --prod' });
@@ -69,6 +70,8 @@ describe('L922/t10 — failles des dépendances', () => {
     expect(commandesAudit(dir, { commande: 'mon-audit' })).toEqual({ toutes: 'mon-audit' });
     writeFileSync(f, 'securite: off\n');
     expect(readSecurite(f)).toEqual({ off: true });
+    writeFileSync(f, 'securite: on\n');
+    expect(readSecurite(f)).toEqual({});
     writeFileSync(f, 'securite:\n  jours: 0\n');
     expect(() => readSecurite(f)).toThrow(/securite\.jours/);
     writeFileSync(f, 'securite:\n  outil: npm\n');
@@ -80,37 +83,59 @@ describe('L922/t10 — failles des dépendances', () => {
   it('relève chaque semaine, retient le relevé, dit les ⚠ et l\'âge d\'une critique de production', () => {
     const p = tempDir();
     writeFileSync(join(p, 'package-lock.json'), '{}');
+    writeFileSync(join(p, 'cadence.yaml'), 'securite: on\n');
     const env = { CADENCE_HOME: tempDir() };
     const appels: string[] = [];
     const lanceur = (prod: string, toutes: string): Lanceur => (c) => { appels.push(c); return { sortie: c.includes('omit=dev') ? prod : toutes }; };
     const j1 = new Date('2026-12-01T09:00:00Z');
-    const l1 = tourSecuriteLines([p], env, j1, lanceur(audit(1, 0), audit(1, 4)));
+    const l1 = tourSecuriteLines([p], null, env, j1, lanceur(audit(1, 0), audit(1, 4)));
     expect(appels).toEqual(['npm audit --json', 'npm audit --json --omit=dev']);
     expect(l1).toEqual([expect.stringMatching(/^⚠ failles : \S+ · 1 critique, 4 haute \(production : 1 critique, 0 haute\) · critique en production depuis le 01-12 · relevé du 01-12 \(npm audit --json\)$/)]);
     // trois jours plus tard : pas de nouvel audit, le relevé retenu parle
-    const l2 = tourSecuriteLines([p], env, new Date('2026-12-04T09:00:00Z'), lanceur(audit(0, 0), audit(0, 0)));
+    const l2 = tourSecuriteLines([p], null, env, new Date('2026-12-04T09:00:00Z'), lanceur(audit(0, 0), audit(0, 0)));
     expect(appels).toHaveLength(2);
     expect(l2).toEqual(l1);
     // huit jours plus tard : rejoué ; la critique est toujours là, son âge passe 7 jours
-    const l3 = tourSecuriteLines([p], env, new Date('2026-12-09T09:00:00Z'), lanceur(audit(1, 0), audit(1, 0)));
+    const l3 = tourSecuriteLines([p], null, env, new Date('2026-12-09T09:00:00Z'), lanceur(audit(1, 0), audit(1, 0)));
     expect(appels).toHaveLength(4);
     expect(l3[0]).toMatch(/critique en production depuis le 01-12 \(8 j, au-delà de 7 j\)/);
     // tout corrigé : plus de ligne
-    expect(tourSecuriteLines([p], env, new Date('2026-12-17T09:00:00Z'), lanceur(audit(0, 0), audit(0, 0)))).toEqual([]);
+    expect(tourSecuriteLines([p], null, env, new Date('2026-12-17T09:00:00Z'), lanceur(audit(0, 0), audit(0, 0)))).toEqual([]);
     expect(JSON.parse(readFileSync(join(env.CADENCE_HOME, 'securite.json'), 'utf8'))[p].toutes).toEqual({ critique: 0, haute: 0 });
   });
 
   it('un audit illisible le dit ; securite: off, aucun gestionnaire ou CADENCE_SECURITE=off : aucun audit', () => {
     const p = tempDir();
     writeFileSync(join(p, 'package-lock.json'), '{}');
+    writeFileSync(join(p, 'cadence.yaml'), 'securite: on\n');
     const appels: string[] = [];
     const lanceur: Lanceur = (c) => { appels.push(c); return { sortie: 'npm ERR! network' }; };
-    expect(tourSecuriteLines([p], { CADENCE_HOME: tempDir() }, new Date(), lanceur)).toEqual([expect.stringMatching(/relevé impossible \(npm audit --json : sortie non lue/)]);
-    expect(tourSecuriteLines([p], { CADENCE_HOME: tempDir(), CADENCE_SECURITE: 'off' }, new Date(), lanceur)).toEqual([]);
+    expect(tourSecuriteLines([p], null, { CADENCE_HOME: tempDir() }, new Date(), lanceur)).toEqual([expect.stringMatching(/relevé impossible \(npm audit --json : sortie non lue/)]);
+    expect(tourSecuriteLines([p], null, { CADENCE_HOME: tempDir(), CADENCE_SECURITE: 'off' }, new Date(), lanceur)).toEqual([]);
     writeFileSync(join(p, 'cadence.yaml'), 'securite: off\n');
-    expect(tourSecuriteLines([p], { CADENCE_HOME: tempDir() }, new Date(), lanceur)).toEqual([]);
-    expect(tourSecuriteLines([tempDir()], { CADENCE_HOME: tempDir() }, new Date(), lanceur)).toEqual([]);
+    expect(tourSecuriteLines([p], null, { CADENCE_HOME: tempDir() }, new Date(), lanceur)).toEqual([]);
+    const sansGestionnaire = tempDir();
+    writeFileSync(join(sansGestionnaire, 'cadence.yaml'), 'securite: on\n');
+    expect(tourSecuriteLines([sansGestionnaire], null, { CADENCE_HOME: tempDir() }, new Date(), lanceur)).toEqual([]);
     expect(appels).toHaveLength(1);
+  });
+
+  it('revue L922/t13 : sans clé securite: au projet ni au dossier du lead, aucun audit (réseau) ; la clé du lead vaut pour ses projets, celle du projet prime', () => {
+    const lead = tempDir();
+    const p = join(lead, 'app');
+    mkdirSync(p);
+    writeFileSync(join(p, 'package-lock.json'), '{}');
+    const appels: string[] = [];
+    const lanceur: Lanceur = (c) => { appels.push(c); return { sortie: JSON.stringify({ metadata: { vulnerabilities: { high: 1, critical: 0 } } }) }; };
+    expect(tourSecuriteLines([p], lead, { CADENCE_HOME: tempDir() }, new Date(), lanceur)).toEqual([]);
+    writeFileSync(join(lead, 'cadence.yaml'), 'priority: [app]\n');
+    expect(tourSecuriteLines([p], lead, { CADENCE_HOME: tempDir() }, new Date(), lanceur)).toEqual([]);
+    expect(appels).toEqual([]); // ni clé au projet, ni clé au dossier du lead : rien ne part sur le réseau
+    writeFileSync(join(lead, 'cadence.yaml'), 'priority: [app]\nsecurite:\n  commande: audit-du-lead\n');
+    expect(tourSecuriteLines([p], lead, { CADENCE_HOME: tempDir() }, new Date(), lanceur)).toEqual([expect.stringMatching(/⚠ failles : app · 0 critique, 1 haute .*\(audit-du-lead\)/)]);
+    writeFileSync(join(p, 'cadence.yaml'), 'securite: off\n');
+    expect(tourSecuriteLines([p], lead, { CADENCE_HOME: tempDir() }, new Date(), lanceur)).toEqual([]);
+    expect(appels).toEqual(['audit-du-lead']);
   });
 });
 

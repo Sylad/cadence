@@ -20,10 +20,10 @@ plan alone. Then, writing nothing that is already there:
 | What | Where | Covers |
 |---|---|---|
 | `gardes:` with every guard `on`, commented | `cadence.yaml` | the hooks below |
-| `lead.arret: "19:30/20:00"` and `lead.reprise: "06:00"`, to adjust — not written when a parent folder already holds `lead:` or `priority:` | `cadence.yaml` | R5, H2, H3a |
+| `lead.arret: "19:30/20:00"` and `lead.reprise: "06:00"`, **as comments only**: nothing stops until you uncomment them and set your own hours — not written when a parent folder already holds `lead:` or `priority:` | `cadence.yaml` | R5, H2, H3a |
 | `session.memoire.tasser: on` and the commented `memory.indexMaxBytes` | `cadence.yaml` | S13 |
-| a commented `securite:` block | `cadence.yaml` | L16 |
-| a bound of 120 lines for `CLAUDE.md` in `bounds:` | `cadence.yaml` | P11 |
+| a commented `securite:` block (no audit until uncommented) | `cadence.yaml` | L16 |
+| a bound for `CLAUDE.md` in `bounds:`: 120 lines, or the measured length of a longer existing `CLAUDE.md` (a bound already exceeded would fail the gate), with the target in a comment | `cadence.yaml` | P11 |
 | the generic rules: need first then mechanism, register of requests (`raf demande new`), temporary files in `tmp/`, a thin `CLAUDE.md`, stop at a fixed time, stop a process by its group | `CLAUDE.md`, between `<!-- cadence:regles -->` markers | R3, R4, P1, P11 |
 | `tmp/` | `.gitignore` | P1 |
 
@@ -49,8 +49,11 @@ of the project, and `cadence` is on the `PATH` (every hook starts with `command 
 
 ## The guards of the plugin (`gardes:`)
 
-Each hook reads its setting in the nearest `cadence.yaml`, walking up from the folder of the session. Absent, a guard is on;
-`off` turns it off. An unreadable file or a refused value leaves the guards on (`cadence config set` names the fault).
+**Opt-in.** cadence also serves accounts that never asked for these guards: nothing is on until asked. Each hook reads its
+setting in the nearest `cadence.yaml` that holds a `gardes:` key, walking up from the folder of the session (a project without
+the key follows its lead folder). A guard acts only under `gardes.<name>: on` (or a table for `modeleAgents`); without the key,
+under `off`, with an unreadable file or a refused value, it does nothing (`cadence config set` names the fault, `cadence init
+--verifier` lists the guards on).
 
 ```yaml
 gardes:
@@ -64,16 +67,16 @@ gardes:
 
 | Guard | Hook | What it does |
 |---|---|---|
-| `processus` (H1) | `cadence claude-hook processus`, PreToolUse Bash | refuses `pkill`, `killall`, `pgrep -f` (`pgrep` alone passes), `fuser -k`, a `kill` whose pid comes from `ss`, `lsof`, `fuser` or `netstat` in the same command, and a `kill` of an ancestor of the command, of a Claude Code process or of the session's own group; `kill -- -<group>` of a group you launched passes. It runs after the reminder of `cadence claude-hook attente`, which refuses nothing |
+| `processus` (H1) | `cadence claude-hook processus`, PreToolUse Bash | refuses `pkill`, `killall`, `pgrep -f` (`pgrep` alone passes), `fuser -k`, a `kill` whose pid comes from `ss`, `lsof`, `fuser` or `netstat` (substitution `kill $(lsof -t …)`, pipe `lsof -t … \| xargs kill`, or a variable filled by the reading; reading a port then killing a pid written out is allowed), and a `kill` of an ancestor of the command, of a Claude Code process or of the session's own group; `kill -- -<group>` of a group you launched passes. It runs after the reminder of `cadence claude-hook attente`, which refuses nothing |
 | `arret` (H2, R5) | `cadence claude-hook arret`, PreToolUse Bash and Agent | between the last deadline of `lead.arret` and `lead.reprise` (`06:00` by default), refuses `cadence run` (but `--liste`, `--clore`, `--archives`), `cadence moteur passe`, `cadence deliver` (not `--dry-run`), `cadence local start`, `claude -p` and any sub-agent; reading and closing stay allowed. A launch agreed with the human carries `CADENCE_ACCORD_ARRET` in its command or in the sub-agent's prompt. No `lead.arret`: off. The session of a run (`CADENCE_ORCHESTRATED`) finishes its work |
 | `heure` (H3a, H3b) | `cadence claude-hook heure`, UserPromptSubmit, and PostToolUse after 16:00 at most every 15 min | `heure (cadence) : il est 17:23 · 19:30 dans 2 h 07 min · 20:00 dans 2 h 37 min`, with `⚠ trop tard pour un run de ~N min`; when the lead folder declares `moteur:`, the engine lines this session has not seen yet and `⚠ moteur : aucun run vivant` outside the stop window. Its state per session lives in `<CADENCE_HOME>/heure/` |
 | `compactage` (H6) | `cadence claude-hook compactage`, PreCompact | prints the list the summary keeps word for word (background work, open questions, lots waiting for a step, requests touched), then the unfinished runs of the projects of the lead folder and the open requests (`.cadence/demandes`) |
-| `modeleAgents` (L8, L9) | `cadence claude-hook modele-agent`, PreToolUse Agent | an agent that reads (`Explore`, `web-fetch`: `haiku`; `Plan`: `sonnet`) launched without `model` gets the model of the table; a call that gives its model, or a type outside the table (`general-purpose` can write code), is left alone. The `qa-reviewer` agent declares `model: sonnet` |
+| `modeleAgents` (L8, L9) | `cadence claude-hook modele-agent`, PreToolUse Agent | an agent that reads (`Explore`, `web-fetch`: `haiku`; `Plan`: `sonnet`) launched without `model` gets the model of the table (`updatedInput` only, never a `permissionDecision`: an `ask` or `deny` rule of the user still applies); a call that gives its model, or a type outside the table (`general-purpose` can write code), is left alone. The `qa-reviewer` agent declares `model: sonnet` |
 | `connexion` (S4) | none: read by `cadence run` | see below |
 
 ## In `cadence run`: the connection first (S4)
 
-Before the worktree, `cadence run` plays `claude auth status` (`CADENCE_CONNEXION` replaces the command; a success is kept 6 h
+Under `gardes.connexion: on` only, before the worktree, `cadence run` plays `claude auth status` (`CADENCE_CONNEXION` replaces the command; a success is kept 6 h
 in `.cadence-run/connexion.json`). When the CLI says it is logged out, the run is handed back in the state `connexion`: no
 worktree, no branch, no session, 0 $, with the step (`claude`, then `/login`, then the same `cadence run`). A missing CLI or an
 output it cannot read never blocks a run: `cadence run : connexion non vérifiée (…)`. `--reponse` on such a run is refused,
@@ -86,11 +89,12 @@ output it cannot read never blocks a run: `cadence run : connexion non vérifié
   the reset, `⚠ rythme du quota : … le quota serait vide vers jeu. 10-12 19:00, avant la remise à zéro (sam. 12-12 09:00) ·
   plafond conseillé : 1 créneau sur 5 (cadence lead plafond 1)`. The tour sets no ceiling. Silent when the quota holds, before
   two working hours since the reset, or without a reading of the band.
-- **Known flaws of dependencies** (L16), weekly (`securite.jours`): the audit of every project, all dependencies then production
+- **Known flaws of dependencies** (L16), weekly (`securite.jours`), only under a `securite:` key (`on` or an object) of the project, else
+  of the lead folder (an audit goes over the network: none without the key): the audit of every project, all dependencies then production
   only, kept in `<CADENCE_HOME>/securite.json`; `⚠ failles : <projet> · 1 critique, 4 haute (production : 1 critique, 0 haute) ·
   critique en production depuis le 01-12 (8 j, au-delà de 7 j) · relevé du 09-12 (npm audit --json)`. The command comes from
   `securite:` (`commande`, `production`, `jours`), else `npm audit --json` with a `package-lock.json`, `pnpm audit --json` with a
-  `pnpm-lock.yaml`; `securite: off` turns it off, no lock file means no audit.
+  `pnpm-lock.yaml`; the project's key wins over the lead folder's, `securite: off` turns it off, no lock file means no audit.
 - **Guards unplugged** and **runs handed back for the connection**: see above.
 
 ## In `cadence session`: packing the memory index (S13)

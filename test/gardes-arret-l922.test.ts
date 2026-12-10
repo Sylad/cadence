@@ -10,7 +10,7 @@ const a = (h: number, m = 0) => new Date(2026, 11, 10, h, m);
 
 function dossier(yaml = 'lead:\n  arret: "19:30/20:00"\n'): string {
   const dir = tempDir();
-  writeFileSync(join(dir, 'cadence.yaml'), yaml);
+  writeFileSync(join(dir, 'cadence.yaml'), yaml.includes('gardes:') ? yaml : `${yaml}gardes:\n  arret: on\n`);
   return dir;
 }
 
@@ -94,6 +94,24 @@ describe('L922/t2 — le hook arret', () => {
     expect(await hook(dossier(), a(20, 5), cmd, 'Bash', { CADENCE_ORCHESTRATED: 'run-1' })).toBe('');
     // la reprise posée plus tard : à 06:30 c'est encore l'arrêt
     expect(refuse(await hook(dossier('lead:\n  arret: "20:00"\n  reprise: "07:00"\n'), a(6, 30), cmd))).toMatch(/de 20:00 à 07:00/);
+  });
+
+  it('revue L922/t13 : sans gardes.arret: on, rien n\'est refusé, même avec lead.arret et dans la fenêtre', async () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, 'cadence.yaml'), 'lead:\n  arret: "19:30/20:00"\n');
+    expect(await hook(dir, a(22), { command: 'cadence run "x"' })).toBe('');
+    expect(await hook(dir, a(22), { subagent_type: 'Explore', prompt: 'lis' }, 'Agent')).toBe('');
+  });
+
+  it('un projet sans clé gardes: suit celle de son dossier de lead ; la sienne prime', async () => {
+    const lead = dossier('lead:\n  arret: "18:30"\npriority: []\n');
+    const projet = join(lead, 'app');
+    const { mkdirSync } = await import('node:fs');
+    mkdirSync(projet);
+    writeFileSync(join(projet, 'cadence.yaml'), 'porte:\n  test: vitest\n');
+    expect(refuse(await hook(projet, a(18, 45), { command: 'cadence run "x"' }))).toMatch(/de 18:30/);
+    writeFileSync(join(projet, 'cadence.yaml'), 'gardes:\n  arret: off\n');
+    expect(await hook(projet, a(18, 45), { command: 'cadence run "x"' })).toBe('');
   });
 
   it('lit lead.arret dans le dossier du lead au-dessus du projet', async () => {

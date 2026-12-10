@@ -1,6 +1,6 @@
 // L922/t11 (S4) : la connexion de Claude Code vérifiée avant d'ouvrir la session d'un run. Vécu : un run en échec en 4 s, la connexion du CLI avait
 // expiré, et rien ne le disait. `cadence run` joue `claude auth status` (une réussite est retenue 6 h) ; une connexion perdue rend le run en état
-// « connexion », sans worktree ni session, 0 $, avec le geste ; `lead tour` le signale. `gardes.connexion: off` (cadence.yaml) l'éteint.
+// « connexion », sans worktree ni session, 0 $, avec le geste ; `lead tour` le signale. Seule `gardes.connexion: on` (cadence.yaml) l'allume.
 // JavaScript sans dépendance, importé par scripts/environnement-run.mjs (le refus au lancement) et v2/src/run/clore.ts ; sa déclaration est connexion-run.d.mts.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -16,26 +16,33 @@ const DECONNECTE = [/not logged in/i, /logged ?in"?\s*:\s*false/i, /not authenti
   /invalid api key/i, /unauthori[sz]ed/i];
 const deconnecte = (ligne) => DECONNECTE.some((re) => re.test(ligne));
 
-/** Vrai quand le texte d'un cadence.yaml porte `gardes.connexion: off` (bloc indenté, ou forme en ligne `gardes: { … }`), lu ligne à ligne. */
-function eteinteDans(texte) {
+/**
+ * `gardes.connexion` d'un texte de cadence.yaml, lu ligne à ligne (bloc indenté, ou forme en ligne `gardes: { … }`) : true pour `on`, false sinon,
+ * null quand le texte n'a pas de clé `gardes:`.
+ */
+function connexionDans(texte) {
   let dansGardes = false;
+  let vu = false;
   for (const ligne of texte.split('\n')) {
-    if (ligne.startsWith('gardes:')) {
-      if (ligne.includes('{')) return /\bconnexion:\s*(?:off|false)\b/.test(ligne);
+    if (/^gardes\s*:/.test(ligne)) {
+      if (ligne.includes('{')) return /\bconnexion:\s*(?:on|true)\b/.test(ligne);
       dansGardes = true;
+      vu = true;
     } else if (/^\S/.test(ligne)) dansGardes = false;
-    else if (dansGardes && /^\s+connexion:\s*(?:off|false)\b/.test(ligne)) return true;
+    else if (dansGardes && /^\s+connexion:\s*(?:on|true)\b/.test(ligne)) return true;
   }
-  return false;
+  return vu ? false : null;
 }
 
-/** Vrai quand le cadence.yaml le plus proche de `repo` (en remontant) éteint la vérification par `gardes.connexion: off` ; lu sans dépendance. */
-export function connexionEteinte(repo) {
+/**
+ * Vrai quand le cadence.yaml le plus proche de `repo` qui porte `gardes:` (en remontant : un projet sans la clé suit son dossier de lead) demande la
+ * vérification par `gardes.connexion: on` ; opt-in (revue L922/t13) : sans la clé, rien n'est vérifié. Lu sans dépendance.
+ */
+export function connexionActive(repo) {
   for (let d = repo; ; d = dirname(d)) {
     const f = join(d, 'cadence.yaml');
-    if (existsSync(f)) {
-      return eteinteDans(readFileSync(f, 'utf8'));
-    }
+    const v = existsSync(f) ? connexionDans(readFileSync(f, 'utf8')) : null;
+    if (v !== null) return v;
     if (dirname(d) === d) return false;
   }
 }
@@ -92,11 +99,11 @@ export const listeConnexion = (e) => (e.connexion_au_lancement ? `connexion (L92
 
 /**
  * La raison d'une connexion perdue au départ d'un run, ou null pour lancer. `a` : les arguments du run (exec, connexion, out). Rien n'est vérifié
- * sous `gardes.connexion: off`, ni avec un exécuteur de test sans vérification simulée (`a.connexion`). La réussite est retenue dans
+ * sans `gardes.connexion: on`, ni avec un exécuteur de test sans vérification simulée (`a.connexion`). La réussite est retenue dans
  * `<CADENCE_HOME>/connexion.json` (hors du dossier des runs, dont chaque .json est un état).
  */
 export function connexionPerdue(repo, a, env = process.env) {
-  if ((a.exec && !a.connexion) || connexionEteinte(repo)) return null;
+  if ((a.exec && !a.connexion) || !connexionActive(repo)) return null;
   const v = (a.connexion ?? verifierConnexion)({ cache: join(env.CADENCE_HOME || join(env.HOME || homedir(), '.cadence', 'orchestrate'), 'connexion.json') });
   if (v.note) a.out(`cadence run : ${v.note}`);
   return v.ok ? null : v.raison;

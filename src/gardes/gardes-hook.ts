@@ -1,5 +1,5 @@
 // L922 : les gardes du greffon, appelées par hooks/hooks.json (`cadence claude-hook processus|arret|heure|compactage|modele-agent`). Chacune lit son
-// réglage (`gardes.<nom>: off` l'éteint) dans le cadence.yaml le plus proche du dossier de la session, et ne gêne jamais sur une entrée illisible.
+// réglage (opt-in : seule `gardes.<nom>: on` l'allume) dans le cadence.yaml le plus proche du dossier de la session, et ne gêne jamais sur une entrée illisible.
 import { RUN_SESSION_VAR } from '../proc.js';
 import { refusArret } from './arret-garde.js';
 import { consigneCompactage } from './compactage.js';
@@ -30,10 +30,14 @@ function heure(a: Appel): ReponseGarde | null {
   return t ? { json: { hookSpecificOutput: { hookEventName: event, additionalContext: t } } } : null;
 }
 
+/**
+ * Le modèle posé sur l'entrée, sans décision de permission : jamais `allow` (revue L922/t13), qui passerait outre une règle `ask` ou `deny` de
+ * l'utilisateur ou d'un autre hook ; l'appel suit son chemin de permission habituel.
+ */
 function modele(a: Appel): ReponseGarde | null {
   const m = modeleAgent(a.input, a.modeles);
   if (!m) return null;
-  return { json: { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', permissionDecisionReason: m.raison, updatedInput: m.input } } };
+  return { json: { hookSpecificOutput: { hookEventName: 'PreToolUse', updatedInput: m } } };
 }
 
 /** Chaque sous-commande de `cadence claude-hook` qui est une garde : son réglage et sa réponse. */
@@ -51,7 +55,7 @@ const GARDES_HOOK: Readonly<Record<string, { garde: Garde; repondre: (a: Appel) 
 
 /**
  * `cadence claude-hook <garde>` : rend null quand `name` n'est pas une garde (cli.ts passe alors à claude-hook.ts), sinon 0 après avoir écrit la
- * réponse (JSON du hook, ou texte brut pour PreCompact). Une garde éteinte, une entrée vide ou illisible ne disent rien.
+ * réponse (JSON du hook, ou texte brut pour PreCompact). Une garde non demandée, une entrée vide ou illisible ne disent rien.
  */
 export function claudeHookGarde(name: string | undefined, readInput: () => string, out: (line: string) => void, c: ContexteGarde): number | null {
   const g = name !== undefined && Object.hasOwn(GARDES_HOOK, name) ? GARDES_HOOK[name]! : null;
@@ -62,7 +66,7 @@ export function claudeHookGarde(name: string | undefined, readInput: () => strin
     const d = data as Record<string, unknown>;
     const cwd = champ(d, 'cwd') || process.cwd();
     const reglage = gardesFrom(cwd);
-    if (reglage.off.has(g.garde)) return 0;
+    if (!reglage.on.has(g.garde)) return 0;
     const r = g.repondre({ data: d, input: (d.tool_input ?? {}) as Record<string, unknown>, cwd, tool: champ(d, 'tool_name'), modeles: reglage.modeleAgents, c });
     if (r) out('texte' in r ? r.texte : JSON.stringify(r.json));
   } catch {

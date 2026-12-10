@@ -32,6 +32,7 @@ describe('L922/t5 — garde compactage', () => {
     writeFileSync(join(lead, '.cadence', 'demandes', 'D-2.json'), JSON.stringify({ id: 'D-2', etat: 'ouverte', texte: 'refaire la carte' }));
     writeFileSync(join(lead, '.cadence', 'demandes', 'D-10.json'), JSON.stringify({ id: 'D-10', etat: 'ouverte', texte: 'garder les gardes' }));
     writeFileSync(join(lead, '.cadence', 'demandes', 'D-3.json'), JSON.stringify({ id: 'D-3', etat: 'livrée', texte: 'déjà fait' }));
+    writeFileSync(join(lead, 'cadence.yaml'), 'priority: [app]\ngardes:\n  compactage: on\n');
     const t = await hook('compactage', { hook_event_name: 'PreCompact', trigger: 'auto' }, lead);
     expect(t).toMatch(/^Consigne de compactage \(cadence\)/);
     expect(t).toMatch(/travail lancé en fond/);
@@ -47,6 +48,8 @@ describe('L922/t5 — garde compactage', () => {
 
   it('dit « aucun » quand rien n\'est en cours, et se tait sous gardes.compactage: off', async () => {
     const dir = tempDir();
+    expect(await hook('compactage', { hook_event_name: 'PreCompact' }, dir)).toBe(''); // opt-in (revue L922/t13) : sans clé gardes:, rien
+    writeFileSync(join(dir, 'cadence.yaml'), 'gardes:\n  compactage: on\n');
     const t = await hook('compactage', { hook_event_name: 'PreCompact' }, dir);
     expect(t).toMatch(/- aucun run non fini\n- aucune demande ouverte$/);
     writeFileSync(join(dir, 'cadence.yaml'), 'gardes:\n  compactage: off\n');
@@ -59,15 +62,26 @@ describe('L922/t6 — garde modele-agent', () => {
 
   it('pose haiku sur un Explore lancé sans modèle, sonnet sur un Plan, garde le reste de l\'entrée', async () => {
     const dir = tempDir();
+    writeFileSync(join(dir, 'cadence.yaml'), 'gardes:\n  modeleAgents: on\n');
     const o = JSON.parse(await hook('modele-agent', agent({ subagent_type: 'Explore', prompt: 'trouve X', description: 'cherche' }), dir)).hookSpecificOutput;
-    expect(o).toMatchObject({ hookEventName: 'PreToolUse', permissionDecision: 'allow' });
-    expect(o.updatedInput).toEqual({ subagent_type: 'Explore', prompt: 'trouve X', description: 'cherche', model: 'haiku' });
-    expect(o.permissionDecisionReason).toMatch(/Explore lancé sur haiku/);
+    expect(o).toEqual({ hookEventName: 'PreToolUse', updatedInput: { subagent_type: 'Explore', prompt: 'trouve X', description: 'cherche', model: 'haiku' } });
     expect(JSON.parse(await hook('modele-agent', agent({ subagent_type: 'Plan', prompt: 'p' }), dir)).hookSpecificOutput.updatedInput.model).toBe('sonnet');
+  });
+
+  it('revue L922/t13 : ne répond jamais allow (une règle ask ou deny de l\'utilisateur reste maîtresse), ni rien sans gardes.modeleAgents', async () => {
+    const dir = tempDir();
+    expect(await hook('modele-agent', agent({ subagent_type: 'Explore', prompt: 'p' }), dir)).toBe(''); // sans clé gardes: : le modèle de l'appel reste
+    writeFileSync(join(dir, 'cadence.yaml'), 'gardes:\n  modeleAgents: { Explore: haiku, Plan: sonnet }\n');
+    for (const type of ['Explore', 'Plan']) {
+      const sortie = await hook('modele-agent', agent({ subagent_type: type, prompt: 'p' }), dir);
+      expect(sortie).not.toMatch(/permissionDecision|allow/);
+      expect(JSON.parse(sortie).hookSpecificOutput.updatedInput.subagent_type).toBe(type);
+    }
   });
 
   it('ne touche ni un appel qui donne son modèle, ni un agent qui peut coder, ni un appel sans type', async () => {
     const dir = tempDir();
+    writeFileSync(join(dir, 'cadence.yaml'), 'gardes:\n  modeleAgents: on\n');
     expect(await hook('modele-agent', agent({ subagent_type: 'Explore', model: 'opus', prompt: 'p' }), dir)).toBe('');
     expect(await hook('modele-agent', agent({ subagent_type: 'general-purpose', prompt: 'p' }), dir)).toBe('');
     expect(await hook('modele-agent', agent({ prompt: 'p' }), dir)).toBe('');
@@ -93,7 +107,8 @@ describe('L922/t6 — garde modele-agent', () => {
     writeFileSync(f, 'gardes:\n  heure: peut-être\n');
     expect(() => readGardes(f)).toThrow(/gardes\.heure doit être « on » ou « off »/);
     writeFileSync(f, 'gardes:\n  heure: off\n  arret: on\n');
-    expect([...readGardes(f).off]).toEqual(['heure']);
+    expect([...readGardes(f).on]).toEqual(['arret']);
+    expect(readGardes(join(dir, 'absent.yaml')).on.size).toBe(0); // revue L922/t13 : sans clé gardes:, aucune garde active
   });
 
   it('qa-reviewer, agent mécanique, déclare model: sonnet (L8)', () => {

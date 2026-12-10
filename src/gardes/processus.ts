@@ -90,10 +90,39 @@ function refusSegment(mots: string[], p: Processus): string | null {
   return prog === 'kill' ? killDeSoi(mots, p) : null;
 }
 
-/** Un kill dont le pid sort d'une lecture de port (ss, lsof, fuser, netstat) dans la même commande. */
-function killParPort(segs: string[][]): boolean {
-  const progs = segs.map((m) => nom(m[0]!));
-  return progs.includes('kill') && progs.some((x) => ['ss', 'lsof', 'fuser', 'netstat'].includes(x));
+/** Une lecture de port : ss, lsof, fuser, netstat. */
+const LECTURE_PORT = String.raw`\b(?:ss|lsof|fuser|netstat)\b`;
+/** Un `kill` joué (en tête de commande, après un séparateur, un `xargs` ou une ouverture de substitution). */
+const KILL = String.raw`(?:^|[\s|;&({\`/])kill\b`;
+
+/** Les variables remplies par une lecture de port : `PID=$(lsof -t -i:3000)`, `for p in $(ss …)`, `lsof … | while read p`. */
+function variablesDePort(command: string): string[] {
+  const formes = [
+    String.raw`\b([A-Za-z_]\w*)=(?:\$\(|\`)[^)\`]*${LECTURE_PORT}`,
+    String.raw`\bfor\s+([A-Za-z_]\w*)\s+in\s+[^;]*${LECTURE_PORT}`,
+    String.raw`${LECTURE_PORT}[^;&]*\|\s*while\s+read\s+(?:-\w+\s+)*([A-Za-z_]\w*)`,
+  ];
+  return formes.flatMap((f) => [...command.matchAll(new RegExp(f, 'g'))].map((m) => m[1]!));
+}
+
+/** Vrai quand un pipeline de `command` passe la sortie d'une lecture de port à un `kill` (`lsof -t … | xargs kill`). */
+function pipelineVersKill(command: string): boolean {
+  return command.split(/;|&&|\|\||\n/).some((pl) => {
+    const i = pl.search(new RegExp(LECTURE_PORT));
+    const tube = i < 0 ? -1 : pl.indexOf('|', i);
+    return tube >= 0 && new RegExp(KILL).test(pl.slice(tube));
+  });
+}
+
+/**
+ * Un kill dont le pid sort d'une lecture de port (ss, lsof, fuser, netstat) : par substitution (`kill $(lsof -t …)`), par un pipeline
+ * (`lsof -t … | xargs kill`) ou par une variable remplie par la lecture. Lire un port puis arrêter un pid écrit en clair n'a pas de lien : permis
+ * (revue L922/t13).
+ */
+function killParPort(command: string): boolean {
+  if (new RegExp(String.raw`${KILL}[^;&|\n]*(?:\$\(|\`)[^)\`]*${LECTURE_PORT}`).test(command)) return true;
+  if (pipelineVersKill(command)) return true;
+  return variablesDePort(command).some((v) => new RegExp(String.raw`${KILL}[^;&|\n]*\$\{?${v}\b`).test(command));
 }
 
 const CONSIGNE = 'Arrêter un processus que tu as lancé : le lancer dans son propre groupe (« set -m; <commande> > <journal> 2>&1 & echo $! ») '
@@ -106,5 +135,5 @@ export function refusProcessus(command: string, p: Processus = PROCESSUS_SYSTEME
     const r = refusSegment(mots, p);
     if (r) return `refusé : ${r}. ${CONSIGNE}`;
   }
-  return killParPort(segs) ? `refusé : un kill dont le pid sort d'une lecture de port (ss, lsof, fuser, netstat) arrête ce qui tient le port, peut-être une autre session. ${CONSIGNE}` : null;
+  return killParPort(command) ? `refusé : un kill dont le pid sort d'une lecture de port (ss, lsof, fuser, netstat) arrête ce qui tient le port, peut-être une autre session. ${CONSIGNE}` : null;
 }

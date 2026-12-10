@@ -60,7 +60,7 @@ describe('L922/t3 — garde heure', () => {
   });
 
   it('par la CLI : l\'état de la session va sous CADENCE_HOME/heure, jamais dans le dossier temporaire', async () => {
-    const dir = lead();
+    const dir = lead('lead:\n  arret: "19:30/20:00"\ngardes:\n  heure: on\n');
     const home = tempDir();
     const out: string[] = [];
     await run(['claude-hook', 'heure'], { cwd: dir, env: { CADENCE_HOME: home }, out: (l) => out.push(l), err: () => {}, now: () => a(17, 23),

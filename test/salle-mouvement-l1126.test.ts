@@ -5,7 +5,7 @@
 // Mesuré dans un vrai Chrome sans tête, piloté par CDP (test/salle-navigateur.ts) : le test pousse les vues une à une et lit la page.
 import { afterEach, describe, expect, it } from 'vitest';
 // @ts-expect-error module de la page, sans déclaration de types
-import { attribuerRangs, disposerCarte, memoireCarte, sousEtiquette } from '../templates/salle/disposition.mjs';
+import { attribuerRangs, boitesEtiquettes, disposerCarte, memoireCarte, recouvre, sousEtiquette } from '../templates/salle/disposition.mjs';
 import type { EtapeRun, RunSalle, VueSalle } from '../src/salle/salle-types.js';
 import { AVEC_CHROME, navigateur, serveurDeVues } from './salle-navigateur.js';
 
@@ -70,7 +70,7 @@ describe('L1126/t1 rangées : un appareil garde sa rangée, une route garde sa h
     expect([c.get('m/e'), c.get('m/f')]).toEqual([3, 4]);
   });
 
-  it('la route réserve ses créneaux (3 sans config) et ne rétrécit pas quand un run s’intègre puis part (l’éclair ne la fait pas grandir)', () => {
+  it('la route réserve ses créneaux (5 rangées sans config) et ne rétrécit pas quand un run s’intègre puis part (l’éclair ne la fait pas grandir)', () => {
     const memoire = memoireCarte(), t = Date.now();
     const m = (runs: RunSalle[], creneaux?: number) => [{ nom: 'tour', runs, ...(creneaux ? { creneaux } : {}) }];
     const h = (runs: RunSalle[], creneaux?: number) => disposerCarte(m(runs, creneaux), 1200, mesure, t, memoire).hauteur;
@@ -78,21 +78,46 @@ describe('L1126/t1 rangées : un appareil garde sa rangée, une route garde sa h
     const h0 = h(deux, 2);
     expect(h([run('tour', 'a', 'Intégré', { statut: 'fini' }), deux[1]!], 2)).toBe(h0); // a s'intègre : son éclair est sur sa rangée
     expect(h([deux[1]!], 2)).toBe(h0); // a parti (éclair expiré) : la route ne rétrécit pas
-    expect(h([...deux, run('tour', 'c', 'Lancé')], 2)).toBeGreaterThan(h0); // un troisième run au-delà des 2 créneaux : elle grandit, une fois
-    // sans créneaux déclarés : 3 rangées réservées, la 4e en ajoute une
-    const sans = memoireCarte(), hs = (runs: RunSalle[]) => disposerCarte(m(runs), 1200, mesure, t, sans).hauteur;
-    const h1 = hs([run('tour', 'a', 'Porte')]);
-    expect(hs([run('tour', 'a', 'Porte'), run('tour', 'b', 'Porte'), run('tour', 'c', 'Porte')])).toBe(h1);
-    const h4 = hs([run('tour', 'a', 'Porte'), run('tour', 'b', 'Porte'), run('tour', 'c', 'Porte'), run('tour', 'd', 'Porte')]);
-    expect(h4).toBeGreaterThan(h1);
-    expect(hs([run('tour', 'a', 'Porte')])).toBe(h4); // b, c et d partis : la 4e rangée reste réservée, rien ne remonte
+    expect(h([...deux, run('tour', 'c', 'Lancé')], 2)).toBeGreaterThan(h0); // un troisième run au-delà des 2 créneaux déclarés : elle grandit, une fois
+    // revue L1126/t1 (second avis) : sans créneaux déclarés, 5 rangées réservées — le 4e et le 5e run n'agrandissent pas la carte, le 6e oui
+    const sans = memoireCarte(), hs = (n: number) => disposerCarte(m(Array.from({ length: n }, (_, i) => run('tour', `r${i}`, 'Porte', { lance: 40 - i }))), 1200, mesure, t, sans).hauteur;
+    const h1 = hs(1);
+    expect([hs(3), hs(4), hs(5)]).toEqual([h1, h1, h1]);
+    const h6 = hs(6);
+    expect(h6).toBeGreaterThan(h1);
+    expect(hs(1)).toBe(h6); // les autres partis : la 6e rangée reste réservée, rien ne remonte
+  });
+
+  it('le 4e run d’une machine arrive sans déplacer les trois autres ni la machine suivante ; étiquettes d’une ligne, sans recouvrement', () => {
+    const memoire = memoireCarte(), t = Date.now();
+    const runs = (n: number) => Array.from({ length: n }, (_, i) => run('tour', `r${i}`, 'Porte', { lance: 40 - i }));
+    const carte = (n: number) => disposerCarte([{ nom: 'tour', runs: runs(n) }, { nom: 'ci', runs: [run('ci', 'z', 'Session')] }], 1200, mesure, t, memoire);
+    const pos = (c: { appareils: { id: string; x: number; y: number }[] }) => Object.fromEntries(c.appareils.map((a) => [a.id, [a.x, a.y]]));
+    const p3 = pos(carte(3)), c4 = carte(4), p4 = pos(c4);
+    for (const id of Object.keys(p3)) expect(p4[id], id).toEqual(p3[id]);
+    const b = boitesEtiquettes(c4) as { x: number; y: number; l: number; h: number }[];
+    for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) expect(recouvre(b[i], b[j])).toBe(false);
+  });
+
+  it('les colonnes de cadence run sont là d’emblée : une étape Revue qui apparaît ne déplace aucun appareil resté à son étape', () => {
+    const memoire = memoireCarte(), t = Date.now(), six = ['Lancé', 'Maquette', 'Session', 'Porte', 'Revue', 'Intégré'];
+    const avantRevue = disposerCarte([{ nom: 'tour', runs: [run('tour', 'a', 'Session'), run('tour', 'b', 'Porte', { lance: 20 })] }], 1200, mesure, t, memoire);
+    expect(avantRevue.colonnes.map((c: { nom: string }) => c.nom)).toEqual(six);
+    const apres = disposerCarte([{ nom: 'tour', runs: [run('tour', 'a', 'Session'), run('tour', 'b', 'Revue', { lance: 20, noms: six })] }], 1200, mesure, t, memoire);
+    const x = (c: { appareils: { id: string; x: number }[] }, id: string) => c.appareils.find((a) => a.id === id)!.x;
+    expect(x(apres, 'tour/a')).toBe(x(avantRevue, 'tour/a'));
+    expect(x(apres, 'tour/b')).toBeGreaterThan(x(avantRevue, 'tour/b'));
+    // une étape hors de la chaîne de cadence run (une source la déclare) entre quand un run l'a, puis reste
+    const pre = disposerCarte([{ nom: 'tour', runs: [run('tour', 'a', 'Session', { noms: ['Pré-lecture', ...BASE] })] }], 1200, mesure, t, memoire);
+    expect(pre.colonnes.map((c: { nom: string }) => c.nom)).toEqual(['Pré-lecture', ...six]);
+    expect(disposerCarte([{ nom: 'tour', runs: [] }], 1200, mesure, t, memoire).colonnes.map((c: { nom: string }) => c.nom)).toEqual(['Pré-lecture', ...six]);
   });
 
   it('la route passe entre deux rangées : aucune traînée sur elle, avec 1, 2, 3 ou 4 rangées', () => {
     for (const creneaux of [1, 2, 3, 4]) {
       const runs = Array.from({ length: creneaux }, (_, i) => run('tour', `r${i}`, 'Porte', { lance: 40 - i }));
       const c = disposerCarte([{ nom: 'tour', creneaux, runs }], 1200, mesure);
-      for (const a of c.appareils) expect(Math.abs(a.y - c.routes[0].y), `${creneaux} rangées, ${a.id}`).toBeGreaterThanOrEqual(19);
+      for (const a of c.appareils) expect(Math.abs(a.y - c.routes[0].y), `${creneaux} rangées, ${a.id}`).toBeGreaterThanOrEqual(13); // une demi-rangée (26 px depuis la revue L1126/t1)
     }
   });
 
@@ -154,7 +179,8 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 mouvement dans un vrai navigateur', () =
     expect(b.tx).toBeCloseTo(lance, 0); // la traînée de b (à Lancé) aussi : comparée à la colonne, pas à celle de a
   }, 60_000);
 
-  it.each([1440, 700, 390])('à %i px, une suite de 4 runs : aucune permutation de rangée, aucun bloc qui saute (blocages, « À bord », éclair, départ)', async (largeur) => {
+  // revue L1126/t1 (second avis) : aussi avec la réserve par défaut (3 rangées), où le 4e run arrive en cours de suite
+  it.each([[1440, 4], [1440, undefined], [700, undefined], [390, undefined]])('à %i px (créneaux : %s), une suite de 4 runs : aucune permutation de rangée, aucun bloc qui saute (blocages, « À bord », éclair, départ)', async (largeur, creneaux) => {
     const six = ['Lancé', 'Maquette', 'Session', 'Porte', 'Revue', 'Intégré'];
     const suite = [
       [run('tour', 'a', 'Session', { lance: 40 }), run('tour', 'b', 'Session', { lance: 30 }), run('tour', 'c', 'Lancé', { lance: 20, noms: six })],
@@ -162,7 +188,7 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 mouvement dans un vrai navigateur', () =
       [run('tour', 'a', 'Intégré', { lance: 40, statut: 'fini' }), run('tour', 'b', 'Porte', { lance: 30 }), run('tour', 'c', 'Revue', { lance: 20, noms: six, statut: 'bloque' }), run('tour', 'd', 'Session', { lance: 1 })],
       [run('tour', 'a', 'Intégré', { lance: 40, statut: 'fini' }), run('tour', 'b', 'Intégré', { lance: 30 }), run('tour', 'c', 'Revue', { lance: 20, noms: six, statut: 'bloque' }), run('tour', 'd', 'Porte', { lance: 1, statut: 'bloque' })],
       [run('tour', 'a', 'Intégré', { lance: 40, statut: 'fini', fin: 16 }), run('tour', 'b', 'Intégré', { lance: 30, statut: 'fini' }), run('tour', 'c', 'Revue', { lance: 20, noms: six }), run('tour', 'd', 'Porte', { lance: 1 })],
-    ].map((runs) => vue([{ nom: 'tour', creneaux: 4, runs }, { nom: 'ci', runs: [run('ci', 'z', 'Porte', { lance: 50 })] }]));
+    ].map((runs) => vue([{ nom: 'tour', ...(creneaux ? { creneaux } : {}), runs }, { nom: 'ci', runs: [run('ci', 'z', 'Porte', { lance: 50 })] }]));
     const { n, pousser } = await page(largeur, suite[0]!);
     const blocs0 = await n.eval<Record<string, number[]>>(BLOCS);
     const ys = new Map<string, number>();
@@ -172,7 +198,7 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 mouvement dans un vrai navigateur', () =
       expect(await n.eval(BLOCS), `vue ${i + 1}`).toEqual(blocs0);
       if (largeur < 600) continue;
       const pos = await n.eval<Record<string, [number, number]>>(POSITIONS);
-      if (i === 0) expect(pos['tour/a']![1] < pos['tour/b']![1] && pos['tour/b']![1] < pos['tour/c']![1]).toBe(true); // l'ordre de lancement
+      if (i === 0) expect(pos['tour/a']![1] > pos['tour/b']![1] && pos['tour/b']![1] > pos['tour/c']![1]).toBe(true); // l'ordre de lancement, le plus ancien contre la route
       for (const [id, [, y]] of Object.entries(pos)) {
         if (ys.has(id)) expect(y, `${id}, vue ${i + 1}`).toBe(ys.get(id));
         ys.set(id, y);
@@ -238,7 +264,7 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 mouvement dans un vrai navigateur', () =
     expect(await n.eval(`[...document.querySelectorAll('#chaine .st b')].map((b) => b.textContent)`)).toEqual(BASE);
   }, 60_000);
 
-  it('30 runs sur trois machines : aucune étiquette n’en recouvre une autre, rendu sous 100 ms ; une nuit de 300 vues ne fait rien croître', async () => {
+  it('30 runs sur trois machines : aucune étiquette n’en recouvre une autre ; une nuit de 300 vues ne fait rien croître', async () => {
     const trente = (k: number) => vue(['portable', 'tour', 'ci'].map((m, j) => ({ nom: m, runs: Array.from({ length: 10 }, (_, i) =>
       run(m, `r${k}-${j}-${i}`, BASE[(i + k) % 3]!, { lance: 5 + i * 3, statut: i % 7 === 3 ? 'bloque' : i === 9 ? 'attend' : 'vol' })) })));
     const { n, pousser } = await page(1440, trente(0));
@@ -247,7 +273,7 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 mouvement dans un vrai navigateur', () =
       for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) { const p = b[i][1], q = b[j][1];
         if (p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom) out.push(b[i][0] + ' / ' + b[j][0]); } return out; })()`);
     expect(chev).toEqual([]);
-    expect(await n.eval<number>('window.salleEtat().rendreMs')).toBeLessThan(100);
+    // revue L1126/t1 (mineur) : aucun seuil de durée de rendu ici — un chiffre de perf sorti du Chrome sans tête ne prouve rien (règle du 21-11)
     // une nuit : des runs qui avancent, partent et arrivent (ids neufs) ; on compare l'état gardé et le tas entre la vue 50 et la vue 300
     for (let k = 1; k <= 50; k++) await pousser(trente(k));
     const t50 = await n.tas(), e50 = await n.eval<Record<string, number>>('window.salleEtat()');
@@ -257,4 +283,63 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 mouvement dans un vrai navigateur', () =
     expect(e300.rangs).toBe(30);
     expect(t300 - t50, `tas : ${t50} → ${t300} octets`).toBeLessThan(1_000_000);
   }, 180_000);
+});
+
+// Revue L1126/t1 (majeur 4) : le critère de 18 h 47 (2) veut que « la page le dise » ; ces tests lisent ce que la page montre, pas la vue.
+describe.skipIf(!AVEC_CHROME)('L1126/t1 la page dit les pannes : source illisible, machine injoignable', () => {
+  const panne = (heure: string) => ({ heure, type: 'source', machine: 'tour', lot: '', texte: '/srv/moteur.log illisible : ENOENT', panne: true });
+  /** Une vue chargée : la panne d'abord (le serveur la met en tête, filDeBord), puis 200 événements plus récents qu'elle. */
+  function chargee(avecPanne: boolean): VueSalle {
+    const v = vue([{ nom: 'tour', runs: [run('tour', 'a', 'Porte')] }]);
+    const recents = Array.from({ length: 200 }, (_, i) => ({ heure: avant(i / 10), type: 'lance', machine: 'tour', lot: `atlas:L${i}`, texte: `ligne ${i}` }));
+    return { ...v, evenements: [...(avecPanne ? [panne(avant(300))] : []), ...recents] };
+  }
+
+  it('une source illisible sous 200 événements plus récents : le titre la compte, le fil la montre en tête ; guérie, ni l’un ni l’autre', async () => {
+    const { n, pousser } = await page(1440, chargee(true));
+    expect(await n.eval<string>(`document.getElementById('sous-titre').textContent`)).toMatch(/· 1 source illisible ·/);
+    expect(await n.eval(`(() => { const li = document.querySelector('#fil li'); return [li.classList.contains('panne'), li.textContent.includes('/srv/moteur.log illisible')]; })()`)).toEqual([true, true]);
+    await pousser(chargee(false));
+    expect(await n.eval<string>(`document.getElementById('sous-titre').textContent`)).not.toMatch(/illisible/);
+    expect(await n.eval<number>(`document.querySelectorAll('#fil li.panne').length`)).toBe(0);
+  }, 60_000);
+
+  const injoignable = (runs: RunSalle[], erreur?: string): VueSalle => {
+    const v = vue([{ nom: 'portable', runs: [run('portable', 'p', 'Session')] }, { nom: 'tour', runs }]);
+    return { ...v, machines: v.machines.map((m) => (m.nom === 'tour' && erreur ? { ...m, lire: 'ssh' as const, erreur, lu: '2026-12-10T14:27:41.000Z' } : m)) };
+  };
+  const ERREUR = 'ssh: connect to host tour port 22: Connection refused';
+
+  it('à 1440 px : une machine injoignable le dit dans la marge de sa route (avec ses derniers runs) et dans le titre ; lue, rien de tel', async () => {
+    const { n, pousser } = await page(1440, injoignable([run('tour', 't', 'Porte')], ERREUR));
+    expect(await n.eval(`[...document.querySelectorAll('.etat-route')].map((t) => t.textContent)`)).toEqual([`injoignable : ${ERREUR}`]);
+    expect(await n.eval<number>(`document.querySelectorAll('#avions .appareil').length`)).toBe(2); // ses derniers runs restent
+    expect(await n.eval<string>(`document.getElementById('sous-titre').textContent`)).toMatch(/· 1 injoignable ·/);
+    // le texte de la marge ne recouvre aucune étiquette d'appareil
+    expect(await n.eval(`(() => { const t = document.querySelector('.etat-route').getBoundingClientRect();
+      return [...document.querySelectorAll('#avions [data-etiquette]')].filter((e) => { const b = e.getBoundingClientRect(); return t.left < b.right && b.left < t.right && t.top < b.bottom && b.top < t.bottom; }).length; })()`)).toBe(0);
+    await pousser(injoignable([], ERREUR)); // sans aucun run lu : la route en pointillés le dit
+    expect(await n.eval(`[...document.querySelectorAll('.etat-route')].map((t) => t.textContent)`)).toEqual([`injoignable : ${ERREUR}`]);
+    await pousser(injoignable([run('tour', 't', 'Porte')]));
+    expect(await n.eval<number>(`document.querySelectorAll('.etat-route').length`)).toBe(0);
+    expect(await n.eval<string>(`document.getElementById('sous-titre').textContent`)).not.toMatch(/injoignable/);
+  }, 60_000);
+
+  it('à 390 px : la carte de la machine en panne dit l’erreur et l’heure de sa dernière lecture ; lue, son libellé', async () => {
+    const { n, pousser } = await page(390, injoignable([run('tour', 't', 'Porte')], ERREUR));
+    const heure = new Date('2026-12-10T14:27:41.000Z').toTimeString().slice(0, 8);
+    expect(await n.eval(`[...document.querySelectorAll('#cartes-etroites .machine')].map((m) => [m.querySelector('.mt b').textContent, m.classList.contains('panne-m'), m.querySelector('.md').textContent])`))
+      .toEqual([['portable', false, 'local'], ['tour', true, `injoignable : ${ERREUR} · dernière lecture ${heure}`]]);
+    expect(await n.eval<number>(`document.querySelectorAll('#cartes-etroites .machine.panne-m .lr').length`)).toBe(1); // ses derniers runs restent
+    await pousser(injoignable([run('tour', 't', 'Porte')]));
+    expect(await n.eval<number>(`document.querySelectorAll('#cartes-etroites .panne-m').length`)).toBe(0);
+  }, 60_000);
+});
+
+describe.skipIf(!AVEC_CHROME)('L1126/t1 téléphone : les balises d’une machine dans l’ordre de la chaîne', () => {
+  it('à 390 px, un run avec Maquette après un run sans : Maquette entre Lancé et Session, pas en dernier', async () => {
+    const six = ['Lancé', 'Maquette', 'Session', 'Porte', 'Revue', 'Intégré'];
+    const { n } = await page(390, vue([{ nom: 'tour', runs: [run('tour', 'a', 'Porte'), run('tour', 'b', 'Maquette', { noms: six, lance: 5 })] }]));
+    expect(await n.eval(`[...document.querySelectorAll('#cartes-etroites .balise')].map((b) => b.textContent)`)).toEqual(six);
+  }, 60_000);
 });

@@ -1,15 +1,24 @@
 // La disposition de la carte des routes de la salle des machines (L1126) : où va chaque balise, chaque appareil et chaque étiquette.
 // Sans DOM : la page lui passe une fonction qui mesure un texte (canvas measureText) ; les tests lui en passent une autre.
 // L1126/t1 (mouvement jugé « très bizarre » par Sylvain le 10-12) : chaque appareil a sa rangée, gardée tant qu'il est sur la carte (pas de
-// permutation d'une vue à l'autre) ; une route réserve ses rangées et ne rétrécit jamais tant que la page est ouverte (rien ne saute quand un
+// permutation d'une vue à l'autre ; la plus ancienne juste au-dessus de la route) ; une route réserve ses rangées et ne rétrécit jamais tant que la page est ouverte (rien ne saute quand un
 // run s'intègre, part ou arrive dans une rangée libre) ; la traînée part de la balise Lancé.
+// Revue L1126/t1 : les colonnes de la chaîne de cadence run sont là dès la première vue (une étape « Revue » qui apparaît ne déplace plus les
+// appareils des autres colonnes) ; l'étiquette tient sur une ligne, comme dans la maquette v2, et une route réserve 5 rangées de 26 px (la
+// hauteur des 3 rangées de 38 px d'avant) : le 4e et le 5e run d'une machine entrent dans une rangée libre, rien ne pousse la page.
 
-/** Les étapes de base d'une route sans run : celles de tout run de cadence run. */
-export const ETAPES_BASE = ['Lancé', 'Session', 'Porte', 'Intégré'];
+/**
+ * Les colonnes de la carte dès la première vue : la chaîne que note cadence run (salle-etapes.ts), dans son ordre. Une étape qu'aucune ne porte
+ * (QA, une étape déclarée par une source) s'y insère quand un run l'a, puis reste.
+ */
+export const COLONNES_CADENCE = ['Lancé', 'Maquette', 'Session', 'Porte', 'Revue', 'Intégré'];
 /** Les rangées qu'une route réserve quand la config ne dit pas ses créneaux. */
-export const RANGEES_DEFAUT = 3;
-const HAUTEUR_RANGEE = 38;
-const MARGE_ROUTE = 30;
+export const RANGEES_DEFAUT = 5;
+/** L'écart entre deux rangées : celui de la maquette v2 ; une étiquette d'une ligne et le halo d'un bloqué y tiennent. */
+const HAUTEUR_RANGEE = 26;
+const MARGE_ROUTE = 34;
+/** Sous la route : le nom et le libellé de la machine, à gauche ; une panne de lecture, le long de la route. */
+const MARGE_BAS = 20;
 /** Un run intégré reste sur la balise Intégré, avec son éclair, 15 min. */
 const ECLAIR_MS = 15 * 60_000;
 
@@ -30,12 +39,6 @@ export function ordreColonnes(chaines) {
   }
   return ordre;
 }
-
-/** Les balises d'une machine : les étapes de ses runs, ou celles de base quand elle n'en a pas. */
-export const balisesDe = (machine) => {
-  const noms = new Set(machine.runs.flatMap((r) => r.etapes.map((e) => e.nom)));
-  return noms.size ? [...noms] : ETAPES_BASE;
-};
 
 /** Deux boîtes { x, y, l, h } se recouvrent-elles (bord contre bord ne compte pas). */
 export const recouvre = (a, b) => a.x < b.x + b.l && b.x < a.x + a.l && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -96,8 +99,8 @@ export const memoireCarte = () => ({ rangs: new Map(), reserve: new Map(), colon
 export function disposerCarte(machines, largeur, mesurer, maintenant = Date.now(), memoire = memoireCarte()) {
   const etroit = largeur < 760;
   const gauche = Math.min(200, Math.max(120, ...machines.map((m) => mesurer(m.nom, 16) + 28))), droite = 40;
-  // une colonne vue reste (un run qui part ne fait pas glisser les autres) ; une étape neuve s'insère à sa place
-  const noms = ordreColonnes([memoire.colonnes, ...machines.flatMap((m) => m.runs.map((r) => r.etapes.map((e) => e.nom))), ...machines.map(balisesDe)]);
+  // les colonnes de cadence run d'emblée ; une colonne vue reste (un run qui part ne fait pas glisser les autres) ; une étape neuve s'insère à sa place
+  const noms = ordreColonnes([COLONNES_CADENCE, memoire.colonnes, ...machines.flatMap((m) => m.runs.map((r) => r.etapes.map((e) => e.nom)))]);
   memoire.colonnes = noms;
   const pas = noms.length > 1 ? (largeur - gauche - droite) / (noms.length - 1) : 0;
   const colonnes = noms.map((nom, i) => ({ nom, x: noms.length > 1 ? gauche + pas * i : (gauche + largeur - droite) / 2 }));
@@ -111,22 +114,24 @@ export function disposerCarte(machines, largeur, mesurer, maintenant = Date.now(
     const runs = surLaCarte(m, maintenant), aRangs = attribuerRangs(memoire.rangs, runs);
     const n = Math.max(m.creneaux ?? RANGEES_DEFAUT, memoire.reserve.get(m.nom) ?? 0, ...[...aRangs.values()].map((r) => r + 1));
     memoire.reserve.set(m.nom, n);
-    // la route passe entre deux rangées, jamais sous une traînée (avec un nombre impair de rangées, celle du milieu serait dessus)
-    const hauteur = n * HAUTEUR_RANGEE + MARGE_ROUTE, yRoute = y + hauteur / 2, yLigne = yRoute + (n % 2 ? HAUTEUR_RANGEE / 2 : 0);
-    routes.push({ nom: m.nom, y: yLigne, haut: y, hauteur, rangees: n, balises: balisesDe(m).map((b) => ({ nom: b, x: xDe.get(b) })).sort((a, b) => a.x - b.x) });
+    // la route passe sous ses rangées : la rangée 0 (le plus ancien) juste au-dessus d'elle, les suivantes au-dessus ; une étiquette, posée
+    // au-dessus de son appareil, ne croise ainsi ni la route ni une traînée
+    const hauteur = n * HAUTEUR_RANGEE + MARGE_ROUTE, yLigne = y + hauteur - MARGE_BAS;
+    // chaque route porte toutes les colonnes : une balise ne naît pas sous un appareil d'une autre route
+    routes.push({ nom: m.nom, y: yLigne, haut: y, hauteur, rangees: n, balises: colonnes.map((c) => ({ nom: c.nom, x: c.x })) });
     const xLance = xDe.get('Lancé') ?? colonnes[0].x;
     for (const r of runs) {
       const id = cleRun(r), rang = aRangs.get(id), eclair = r.statut === 'fini';
       const x = xDe.get(eclair ? 'Intégré' : r.etape) ?? colonnes[0].x;
-      const largeurEtiquette = Math.max(mesurer(etiquetteRun(r, eclair), 13), mesurer(sousEtiquette(r, maintenant), 12));
+      const largeurEtiquette = mesurer(etiquetteRun(r, eclair), 13) + mesurer(` · ${sousEtiquette(r, maintenant)}`, 12);
       rangs.set(id, rang);
-      appareils.push({ id, run: r, machine: m.nom, rang, x, y: yRoute + (rang - (n - 1) / 2) * HAUTEUR_RANGEE, eclair, depart: Math.min(xLance, x),
+      appareils.push({ id, run: r, machine: m.nom, rang, x, y: yLigne - HAUTEUR_RANGEE / 2 - rang * HAUTEUR_RANGEE, eclair, depart: Math.min(xLance, x),
         largeur: largeurEtiquette, gauche: x + ecartEtiquette(r) + largeurEtiquette > largeur - 8 });
     }
     y += hauteur;
   }
   memoire.rangs = rangs;
-  return { largeur, hauteur: y + 10, gauche, haut, colonnes, libelles: { lignes: libelles.lignes, n: memoire.lignes }, routes, appareils };
+  return { largeur, hauteur: y + 14, gauche, haut, colonnes, libelles: { lignes: libelles.lignes, n: memoire.lignes }, routes, appareils };
 }
 
 const hhmm = (iso) => new Date(iso).toTimeString().slice(0, 5);
@@ -156,5 +161,6 @@ export const ecartEtiquette = (r) => (r.statut === 'bloque' ? 24 : 18);
 
 /** Les boîtes des étiquettes posées (pour la vérification par mesure : aucune ne recouvre une autre). */
 export function boitesEtiquettes(carte) {
-  return carte.appareils.map((a) => ({ id: a.id, x: a.gauche ? a.x - ecartEtiquette(a.run) - a.largeur : a.x + ecartEtiquette(a.run), y: a.y - 20, l: a.largeur, h: 34 }));
+  return carte.appareils.map((a) => ({ id: a.id, x: a.gauche ? a.x - ecartEtiquette(a.run) - a.largeur : a.x + ecartEtiquette(a.run),
+    y: a.y - 22, l: a.largeur, h: 18 }));
 }

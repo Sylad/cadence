@@ -2,7 +2,7 @@
 // un appareil glisse vers la balise de sa nouvelle étape (0,6 s, sa traînée avec lui), un éclair marque une intégration quand l'appareil arrive
 // à Intégré, une ligne neuve entre dans le fil. Rien d'autre ne bouge, et rien ne saute : la ligne d'alerte, la carte et « À bord » gardent leur
 // hauteur quelle que soit la vue (L1126/t1).
-import { boitesEtiquettes, cleRun, ecartEtiquette, depuisBloque, disposerCarte, duree, etiquetteRun, memoireCarte, minutesDepuis, recouvre, sousEtiquette } from './disposition.mjs';
+import { boitesEtiquettes, cleRun, COLONNES_CADENCE, ordreColonnes, ecartEtiquette, depuisBloque, disposerCarte, duree, etiquetteRun, memoireCarte, minutesDepuis, RANGEES_DEFAUT, recouvre, sousEtiquette } from './disposition.mjs';
 
 const $ = (id) => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
@@ -123,12 +123,12 @@ function route(r, m, c, C) {
   if (m.enLecture || (m.erreur && !m.runs.length)) {
     o += `<line x1="${x0}" y1="${r.y}" x2="${x1}" y2="${r.y}" stroke="${C(m.erreur ? '--amber' : '--edge')}" stroke-width="2" stroke-dasharray="6 6"/>`;
     const t = m.erreur ? `injoignable : ${m.erreur}` : 'lecture…';
-    return `${o}<text class="etat-route" data-etiquette x="${x0}" y="${r.y + 22}" fill="${C(m.erreur ? '--amber' : '--dim')}" font-size="12">${esc(couper(t, x1 - x0, 12))}</text>`;
+    return `${o}<text class="etat-route" data-etiquette x="${x0}" y="${r.y + 16}" fill="${C(m.erreur ? '--amber' : '--dim')}" font-size="12">${esc(couper(t, x1 - x0, 12))}</text>`;
   }
   o += `<line x1="${x0}" y1="${r.y}" x2="${x1}" y2="${r.y}" stroke="${C(m.erreur ? '--amber' : '--mag')}" stroke-opacity=".45" stroke-width="2"${m.erreur ? ' stroke-dasharray="6 6"' : ''}/>`;
   for (const b of r.balises) o += `<path d="M${b.x} ${r.y - 6}l6 6-6 6-6-6z" fill="#05080d" stroke="${C(b.nom === 'Intégré' ? '--mag' : '--cyan')}" stroke-width="1.5"/>`;
-  // en haut de la route, dans sa marge : jamais sur une rangée d'appareil
-  if (m.erreur) o += `<text class="etat-route" data-etiquette x="${x0}" y="${r.haut + 11}" fill="${C('--amber')}" font-size="11">${esc(couper(`injoignable : ${m.erreur}`, x1 - x0, 11))}</text>`;
+  // sous la route, dans sa marge : jamais sur une rangée d'appareil ni sur une étiquette
+  if (m.erreur) o += `<text class="etat-route" data-etiquette x="${x0}" y="${r.y + 16}" fill="${C('--amber')}" font-size="11">${esc(couper(`injoignable : ${m.erreur}`, x1 - x0, 11))}</text>`;
   return o;
 }
 
@@ -171,14 +171,16 @@ function appareils(avions, trainees, c, C) {
     g.classList.toggle('choisi', a.id === suiviId);
     // le contenu n'est réécrit que s'il change : choisir un run, ou relire la même vue, n'interrompt ni trajet ni éclair
     const sous = sousEtiquette(r), titre = etiquetteRun(r, a.eclair), sig = JSON.stringify([r.statut, a.eclair, col, tx, sous, titre]);
+    // une ligne au-dessus de l'appareil, comme la maquette v2 (jamais sur sa traînée) : le lot, puis l'étape et le temps (ou le blocage)
+    const texte = `<text x="${tx}" y="-9" text-anchor="${ancre}" font-size="13"><tspan fill="${a.eclair ? col : C('--ink')}">${esc(titre)}</tspan>`
+      + `<tspan class="mono" fill="${col}" font-size="12"${r.statut === 'bloque' ? ' font-weight="700"' : ''}> · ${esc(sous)}</tspan></text>`;
     if (g.dataset.sig !== sig) {
       g.dataset.sig = sig;
       g.innerHTML = (r.statut === 'bloque' ? `<circle r="20" fill="${col}" fill-opacity=".15" stroke="${col}" stroke-width="1.5"/>` : '')
         + (a.eclair ? `<g class="anneaux"><circle r="16" fill="none" stroke="${col}" stroke-width="2.5"/><circle r="30" fill="none" stroke="${col}" stroke-width="1.5" stroke-opacity=".5"/></g>`
           + `<circle class="eclat" r="16" fill="none" stroke="${col}" stroke-width="3"/>` : '')
         + `<path d="M10 0L-7 -7L-3 0L-7 7Z" fill="${col}"/><circle class="halo" r="13" fill="none" stroke="${col}" stroke-opacity=".4"/>`
-        + `<g class="etiquette" data-etiquette><text x="${tx}" y="-6" text-anchor="${ancre}" fill="${a.eclair ? col : C('--ink')}" font-size="13">${esc(titre)}</text>`
-        + `<text class="mono" x="${tx}" y="10" text-anchor="${ancre}" fill="${col}" font-size="12"${r.statut === 'bloque' ? ' font-weight="700"' : ''}>${esc(sous)}</text></g>`;
+        + `<g class="etiquette" data-etiquette>${texte}</g>`;
     }
     g.style.transform = `translate(${a.x}px, ${a.y}px)`;
     t.style.transform = `translate(${a.depart}px, ${a.y}px)`;
@@ -191,14 +193,15 @@ function appareils(avions, trainees, c, C) {
 
 /**
  * Téléphone : une carte par machine, sa route en rangée de balises, un run par ligne. Chaque ligne a une hauteur fixe et la carte d'une machine
- * réserve ses lignes comme la route réserve ses rangées (créneaux, 3 par défaut, jamais moins que le plus haut compte vu) : rien ne saute.
+ * réserve ses lignes comme la route réserve ses rangées (créneaux, 5 par défaut, jamais moins que le plus haut compte vu) : rien ne saute.
  */
 const lignesVues = new Map();
 function cartesEtroites() {
   const suivi = runSuivi(), suiviId = suivi && cleRun(suivi);
   $('cartes-etroites').innerHTML = vue.machines.map((m) => {
-    const balises = (m.runs.length ? [...new Set(m.runs.flatMap((r) => r.etapes.map((e) => e.nom)))] : ['Lancé', 'Session', 'Porte', 'Intégré']);
-    const n = Math.max(m.creneaux ?? 3, lignesVues.get(m.nom) ?? 0, m.runs.length);
+    const vues = new Set(m.runs.flatMap((r) => r.etapes.map((e) => e.nom))); // dans l'ordre des colonnes de la carte (Maquette avant Session)
+    const balises = m.runs.length ? ordreColonnes([COLONNES_CADENCE, ...m.runs.map((r) => r.etapes.map((e) => e.nom))]).filter((b) => vues.has(b)) : ['Lancé', 'Session', 'Porte', 'Intégré'];
+    const n = Math.max(m.creneaux ?? RANGEES_DEFAUT, lignesVues.get(m.nom) ?? 0, m.runs.length);
     lignesVues.set(m.nom, n);
     const detail = m.erreur ? `injoignable : ${m.erreur}${m.lu ? ` · dernière lecture ${hhmmss(m.lu)}` : ''}` : [m.libelle, m.lire].filter(Boolean).join(' · ');
     const corps = m.enLecture ? '<p class="libre">lecture…</p>'

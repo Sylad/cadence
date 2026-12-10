@@ -73,12 +73,19 @@ export async function lireMachineDistante(m: MachineConfig): Promise<EtatMachine
   return lireSortie(await lancer('ssh', ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', m.hote!, distante]), m.nom);
 }
 
-/** « 14:27 » ou « 14:27:41 » : aujourd'hui à cette heure locale ; sinon une date ISO. */
-function heureDe(champ: string, maintenant: Date): string | null {
+/** Une heure sans date jusqu'à 10 min dans le futur est d'aujourd'hui (horloges de deux machines un peu décalées) ; au-delà, d'hier. */
+const AVANCE_HORLOGE_MS = 10 * 60_000;
+
+/**
+ * « 14:27 » ou « 14:27:41 » : la dernière fois qu'il a été cette heure locale — aujourd'hui, sauf si c'est plus de 10 min dans le futur : alors
+ * hier (revue L1126/t1 : à 00 h 01, une ligne « 23:58 » est d'hier, pas de demain) ; sinon une date ISO.
+ */
+export function heureDe(champ: string, maintenant: Date): string | null {
   const hm = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(champ);
   if (hm) {
     const d = new Date(maintenant);
     d.setHours(Number(hm[1]), Number(hm[2]), Number(hm[3] ?? 0), 0);
+    if (d.getTime() - maintenant.getTime() > AVANCE_HORLOGE_MS) d.setDate(d.getDate() - 1);
     return d.toISOString();
   }
   const t = Date.parse(champ);

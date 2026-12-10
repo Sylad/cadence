@@ -108,7 +108,10 @@ A source is a log file, of which the room reads the last megabyte. **One line = 
 Each line appears in the log of the page, next to the events of the runs. The room reads whole lines only: a last line still being
 written waits for the next read. An unreadable source (missing, a folder, no right to read) gives one `source` line, dated from
 when its message appeared: read again every 2 s, it stays the same line and pushes nothing to the page; the title counts it
-(« 1 source illisible ») as long as it lasts, even past 24 h.
+(« 1 source illisible ») as long as it lasts, even past 24 h, and the log keeps it at the top, even under 200 newer events.
+A line with a time only (`23:58`) is the last time it was that hour: read at 00:01, it is yesterday's (up to 10 minutes ahead
+counts as today, for clocks a little off). A step declared by a source goes to one run only: the last run of that machine and
+lot launched at most 10 minutes after it (the engine picks the lot, then launches); two successive runs of a lot never share it.
 
 ## The ladder of projects
 
@@ -117,23 +120,29 @@ days, a plane mark when a run is in flight (in the colour of its status), and th
 
 ## Movement
 
-- **One row per plane.** Each run in flight on a machine has its own row of the route, the oldest launched at the top. It keeps
+- **One row per plane.** Each run in flight on a machine has its own row above the route, the oldest launched right above it. It keeps
   that row as long as it is on the map; a new run takes the first free row. Planes never swap rows.
 - **A trip, not a jump.** When a run enters a step, its plane slides along its row to the new beacon in 0.6 s, and its trail,
   which always starts at the `Lancé` beacon, grows with it.
 - **The flash comes on arrival.** A run integrated while the page is open slides to `Intégré`, then flashes. Choosing another
   run meanwhile does not cut the flash. Two runs integrated at once each make their trip.
-- **Nothing jumps.** A route reserves its rows (`creneaux`, else 3) and never shrinks while the page is open; it grows only when
+- **Nothing jumps.** A route reserves its rows (`creneaux`, else 5, 26 px apart) and never shrinks while the page is open; it grows only when
   a run arrives beyond them. The alert line is always there, calm (« Aucun run bloqué ») or red, at the same height, whether one
   run or five are blocked: the oldest is shown whole, the others named after it, each one clickable. « À bord » keeps its height
   whatever run it follows: its chain is one row that scrolls sideways when it is too long. On a phone, each machine card
   reserves its lines the same way.
+- **Columns from the start.** The map shows the whole chain of `cadence run` from the first view (`Lancé`, `Maquette`,
+  `Session`, `Porte`, `Revue`, `Intégré`): a run entering `Revue` moves no other plane. A step outside it (`QA`, a step declared
+  by a source) gets its column when a run has it, and keeps it.
+- **One line per label**, above its plane as in the v2 mock-up: the lot, then the step and the time (or `BLOQUÉ`). It never
+  crosses the route or a trail; a remote machine that cannot be read says so under its route.
 - **The time on a plane** is the time in flight since launch (« porte · en vol 12 min », « < 1 min » at first); the time in the
   current step is in « À bord ».
 
 ## Reliability and cost
 
 The room reads the state files and the sources every 2 s:
+- A remote snapshot older than the one shown (a file synced late) does not replace it.
 - A state file caught while it is being written (cut JSON) gives the run of the previous read, not a run that vanishes and
   comes back.
 - With 0 runs, the page explains how to launch one; with 30 runs, every one is on the map, labels apart.

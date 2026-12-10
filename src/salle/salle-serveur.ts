@@ -134,9 +134,15 @@ export function serveurSalle(e: EntreesSalle) {
     if (enCours.has(m.nom) || ferme) return;
     enCours.add(m.nom);
     try {
-      const lu = await lireDistante(m);
-      evsDistants.set(m.nom, lu.evenements ?? []);
-      machines.set(m.nom, { ...enTete(m), lu: lu.lu, runs: lu.runs });
+      const lu = await lireDistante(m), avant = machines.get(m.nom);
+      // revue L1126/t1 : un instantané plus ancien que celui affiché (fichier synchronisé en retard) ne le remplace pas. Si la dernière lecture
+      // avait échoué, son erreur ne dit plus vrai : la machine dit qu'elle ne rend qu'un instantané plus ancien que les données dessinées.
+      if (avant?.lu && Date.parse(lu.lu) < Date.parse(avant.lu)) {
+        if (avant.erreur) machines.set(m.nom, { ...avant, erreur: `instantané du ${new Date(lu.lu).toTimeString().slice(0, 8)}, plus ancien que celui affiché` });
+      } else {
+        evsDistants.set(m.nom, lu.evenements ?? []);
+        machines.set(m.nom, { ...enTete(m), lu: lu.lu, runs: lu.runs });
+      }
     } catch (x) {
       const avant = machines.get(m.nom); // la dernière lecture réussie reste à l'écran, avec l'erreur et son heure
       machines.set(m.nom, { ...enTete(m), ...(avant?.lu ? { lu: avant.lu } : {}), runs: avant?.runs ?? [], erreur: (x as Error).message });

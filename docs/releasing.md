@@ -77,6 +77,8 @@ step 6.
 ```sh
 cadence release minor --dry-run   # replays the publication CI on the simulated version commit, says what it would write; writes nothing
 cadence release minor             # writes the version files and the missing forms of docs/whats-new.md, prints the steps
+cadence release minor --suite     # the same, then plays the lead's steps itself, stopping at the first red one (L924)
+cadence release --suite           # resumes a prepared release where git shows it
 ```
 
 It computes the next `x.y.z` from `package.json` and writes it, **only the version fields**, in `package.json`,
@@ -229,7 +231,7 @@ ones included, `cadence verify --gate` moves its step, and the mark stops holdin
 last step. `cadence lead tour`, `cadence suivant` and the cadence-hud band say `⏸ cadence tenu par la publication <version> (depuis hh:mm, <étape>)` with
 what stays blocked ([lead tour](lead.md#lead-tour)).
 
-It prints the lead's steps, in order, and runs none: the `git add` of exactly the files of the version commit and the commit,
+Without `--suite` it prints the lead's steps, in order, and runs none: the `git add` of exactly the files of the version commit and the commit,
 the provisional tag `git tag v<x.y.z>` (L508: made before the gate, removed by `git tag -d` when the gate or the evaluation is red),
 `cadence verify --gate --sha HEAD` (always printed, before the evaluation; the fresh-clone replay of L446 is no longer a step of the lead: the command played it itself, on the version commit and its tag, before writing — L698),
 `npm run eval:plugin -- --trust-plugin` (only when `package.json` has that script; prefixed by `node scripts/eval-plugin.mjs` when the repository has that file, which replays a case below the threshold once, L740), `git push origin <branch> v<x.y.z>`,
@@ -241,6 +243,36 @@ in the open Claude Code session. The plugin installed by that update is the fold
 `agents/`, `hooks/` and `plugin.json`, L1079), not the whole repository: no build step, see
 [What the installed plugin holds](skills.md#what-the-installed-plugin-holds). The 2026-10-25 releases (1.10.0 to 1.12.1) were this chain done four times by hand,
 once with the long paragraph inserted at the wrong place of `docs/whats-new.md`.
+
+### Playing the steps: `--suite`
+
+`cadence release patch|minor|major --suite` (L924) prepares the version as above, then **plays the steps itself**, in order, instead of
+printing them to be copied: `git add` of the version files and `git commit -m "release: x.y.z"`, `git tag v<x.y.z>`, the gate
+(`cadence verify --gate --sha HEAD`, through the `bin/cadence.js` of the running package), the evaluation with its replay wrapper
+(`node scripts/eval-plugin.mjs npm run eval:plugin -- --trust-plugin` when the repository has that file), `git push origin <branch> v<x.y.z>`,
+the publish run of the tag (found with `gh run list --branch v<x.y.z>`, waited for up to two minutes, then `gh run watch <id> --exit-status`),
+`npm view <package> version` (read again up to six times, ten seconds apart, until it answers the version), `npm run service -- v<x.y.z>`,
+`claude plugin marketplace update` and `claude plugin update`. Commands run without a shell, their output under the lead's eyes; each step
+moves the publication mark (`suite : étape n/N, <commande>`). `/reload-plugins` is left to do by hand, in the open session.
+
+It stops at the first red step (exit 1) and says how to go on. A red gate or evaluation removes the provisional tag and keeps the version
+commit, as the printed `|| { git tag -d …; false; }` did. Lived on 27-11: the evaluation step was copied without its wrapper, a case at 0.83
+by chance removed the tag, $2.10 and 7 min were lost; played by the command, neither the wrapper nor the tag removal can be dropped.
+
+`cadence release --suite`, with no bump, resumes where git shows the release:
+- the version is written and not committed (a whats-new form fixed by hand after an exit 1): the forms are checked again, then the commit
+  takes only the files a release writes (version files, `CHANGELOG.md`, `docs/whats-new.md`, the marketplace plugins' `plugin.json`, the removed
+  fragments of `changelog.d/`, read with `git status -z` so accented paths stay whole); any other modified tracked file is refused;
+- a `release: x.y.z` commit is in the history and the version has no tag (red gate or evaluation, with or without a fix committed on top):
+  from the tag, set on `HEAD`, the fix included;
+- the tag is on `HEAD` and not pushed: from the push when the gate and the evaluation were noted green for that very commit
+  (`.git/cadence-release-verte`, written just before the push), so a red push (network, rights) replays neither the gate nor the billed
+  evaluation; from the gate otherwise. A push refused as non-fast-forward needs a rebase, which changes the commit: `git tag -d`, then the
+  resume goes from the tag and replays the gate and the evaluation;
+- the tag is pushed: from the publish run.
+
+Nothing prepared, a tag not on `HEAD`, or `--suite` with `--dry-run`: refused (exit 2); a refusal of the resume is the last step of the open
+publication's mark, and opens none. Logic in `src/release/release-suite.ts`, tested by `test/release-suite-l924.test.ts`.
 
 ## Evaluating the plugin (before a release)
 

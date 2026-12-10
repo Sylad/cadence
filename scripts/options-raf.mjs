@@ -43,6 +43,8 @@ export const OPTIONS_RAF = Object.freeze({
     output: { type: 'string', short: 'o' },
     config: { type: 'string' },
     'dry-run': { type: 'boolean' },
+    // cadence release --suite (L924) : la commande joue les étapes de la publication au lieu de les imprimer.
+    suite: { type: 'boolean' },
     // cadence migrate --strict refuse tant qu'un test du projet lit la clé orchestrate (ancien nom de porte).
     strict: { type: 'boolean' },
     sha: { type: 'string' },

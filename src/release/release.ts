@@ -7,7 +7,11 @@ import type { Day } from '../dates.js';
 import { releaseIssueLines } from '../lead/issues.js';
 import { commandesFumee, fumerPaquet } from './release-fumee.js';
 import { ciAvantEcriture } from './release-ci.js';
-import { noterPublication } from '../repo/tenue.js';
+import { etapePublication, noterPublication } from '../repo/tenue.js';
+import {
+  EVAL_REPLAY, executantReel, infoDuDepot, jouerSuite, LIBELLES, lignesEtapes, noterVerte, pointDeReprise, sectionDe,
+  type Depuis, type Executant, type InfoSuite,
+} from './release-suite.js';
 import { hasEntries, nothingToRelease, releaseFileLine, removeFragments, versionSection } from '../news/changelog-fragments.js';
 import { draftWhatsNew, LONG_PARAGRAPH, SHORT_LINE_MAX, whatsNewStructureIssue, type WhatsNewDraft } from '../news/whats-new-forms.js';
 
@@ -309,35 +313,8 @@ function whatsNewIssues(text: string, version: string): string[] {
   return issues;
 }
 
-// L'enveloppe de l'éval qui rejoue une fois un cas sous le seuil (un seul run sous le seuil sur six suffisait à arrêter une release)
-const EVAL_REPLAY = 'scripts/eval-plugin.mjs';
-
-/** Les étapes que le lead joue, dans l'ordre : la commande n'en fait aucune. */
-function steps(p: Planned, files: string[], branch: string): string[] {
-  const tag = `v${p.version}`;
-  // Rouge à la porte ou à l'éval : le tag provisoire est retiré, la release n'a pas eu lieu. Le passage en clone neuf n'est pas
-  // une étape du lead : la commande l'a joué elle-même, sur le commit de version et son tag, avant d'écrire (src/release/release-ci.ts).
-  const untag = `{ git tag -d ${tag}; false; }`;
-  const out = [
-    `git add ${files.join(' ')} && git commit -m "release: ${p.version}"`,
-    `git tag ${tag}    (tag local provisoire sur le commit de version : les tests qui lisent le dernier tag, comme test/changelog.test.ts, voient la version publiée ; retiré si une des deux étapes suivantes est rouge, jamais poussé avant)`,
-    `cadence verify --gate --sha HEAD || ${untag}    (la suite et le build rejoués sur le commit de version, où le CHANGELOG n'a plus de [Unreleased] plein ; rouge = tag retiré, pas d'éval)`,
-    ...(p.hasEvalScript ? [`${p.hasEvalReplay ? `node ${EVAL_REPLAY} ` : ''}npm run eval:plugin -- --trust-plugin || ${untag}    (facturé ; ${p.hasEvalReplay ? 'un cas sous le seuil est rejoué une fois, runs « with » seuls (L740), et seul un cas resté sous le seuil' : 'un cas sous le seuil'} arrête la release et retire le tag ; si la lecture du rapport le juge faux, reposer le tag de l’étape 2 avant le push)`] : []),
-    `git push origin ${branch} ${tag}    (le tag provisoire devient le tag de la release ; il lance le workflow de publication)`,
-    'gh run watch    (jusqu\'à la fin du run de publication)',
-    ...(p.isPrivate || p.packageName === '' ? [] : [`npm view ${p.packageName} version    (doit répondre ${p.version})`]),
-    ...(p.hasServiceScript ? [`npm run service -- ${tag}    (la version publiée en service le jour même : son tag passe sans la porte des lots quand le registre donne son commit pour gitHead, L964)`] : []),
-    ...(p.pluginName ? [
-      ...(p.marketplaceName ? [`claude plugin marketplace update ${p.marketplaceName}    (sans elle, le plugin installé reste à l'ancienne version)`] : []),
-      `claude plugin update ${p.pluginName}${p.marketplaceName ? `@${p.marketplaceName}` : ''}    (le plugin se lit depuis le dépôt poussé)`,
-      '/reload-plugins    (dans la session Claude Code ouverte, pour charger la nouvelle version)',
-    ] : []),
-  ];
-  return out.map((s, i) => `  ${i + 1}. ${s}`);
-}
-
 /** La publication avance latest seul ; le canal stable (une version par semaine) se règle à part, par sa commande. */
-function canalNote(p: Planned): string[] {
+function canalNote(p: InfoSuite): string[] {
   if (p.isPrivate || p.packageName === '') return [];
   return [`la publication avance le dist-tag latest seul ; le canal stable, s'il est tenu, avance à part : cadence release stable ${p.version} (une fois par semaine, après le banc du samedi ; un correctif bloquant avec --reason)`];
 }
@@ -408,8 +385,14 @@ function whatsNewReport(path: string, draft: WhatsNewDraft, version: string, dry
   return false;
 }
 
-/** Une `cadence release` : ses arguments, et (L956) la marque de la publication dans le registre commun (`<home>/publications/`, src/repo/tenue.ts). */
-interface Demande { rest: string[]; dryRun: boolean; root: string; today: Day; out: (l: string) => void; marque?: { home: string; now: () => Date } }
+/**
+ * Une `cadence release` : ses arguments, et (L956) la marque de la publication dans le registre commun (`<home>/publications/`, src/repo/tenue.ts).
+ * `suite` (L924) : la commande joue elle-même les étapes du lead ; `executant` les joue à la place des vraies commandes (tests).
+ */
+interface Demande {
+  rest: string[]; dryRun: boolean; root: string; today: Day; out: (l: string) => void; marque?: { home: string; now: () => Date };
+  suite?: boolean; executant?: Executant;
+}
 
 /** La première ligne d'un refus de la release, coupée : l'étape de la publication la dit au tour et à la bande. */
 const refusCourt = (e: unknown): string => {
@@ -422,20 +405,29 @@ export function release(rest: string[], dryRun: boolean, root: string, today: Da
   return releaseMarquee({ rest, dryRun, root, today, out });
 }
 
+const USAGE = 'usage : cadence release patch|minor|major [--dry-run | --suite] | cadence release --suite (reprend une release préparée)';
+
+/** L'étape de la publication, posée dans sa marque quand elle en a une. */
+const etapeDe = (d: Demande, version: string) => (texte: string): void => {
+  if (d.marque && !d.dryRun) noterPublication(d.marque.home, d.root, version, texte, d.marque.now());
+};
+
 /**
  * `release`, et la publication qu'elle ouvre (L956) : sans --dry-run et avec `marque`, elle tient le dépôt dès la première release (banc, fumée, CI
  * rejouée), refusée comprise — le lead la reprend, rien ne doit partir entre deux ; l'étape dit le refus ou la suite. Un --dry-run ne tient rien.
  */
 export function releaseMarquee(d: Demande): number {
+  if (d.suite && d.dryRun) throw new RafError(`release : --suite joue les étapes, --dry-run n'écrit rien — l'un ou l'autre (${USAGE})`);
+  if (d.suite && d.rest.length === 0) return reprendre(d);
   const bump = d.rest[0] as Bump | undefined;
-  if (d.rest.length !== 1 || !bump || !BUMPS.includes(bump)) throw new RafError('usage : cadence release patch|minor|major [--dry-run]');
+  if (d.rest.length !== 1 || !bump || !BUMPS.includes(bump)) throw new RafError(USAGE);
   const p = plan(d.root, bump, d.today);
   const m = d.dryRun ? undefined : d.marque;
   if (!m) return prepare(p, d);
   noterPublication(m.home, d.root, p.version, 'cadence release', m.now());
   try {
     const code = prepare(p, d);
-    noterPublication(m.home, d.root, p.version, code === 0 ? 'commit de version, tag, porte, évals puis push' : 'cadence release : formes de whats-new à corriger', m.now());
+    if (!d.suite) noterPublication(m.home, d.root, p.version, code === 0 ? 'commit de version, tag, porte, évals puis push' : 'cadence release : formes de whats-new à corriger', m.now());
     return code;
   } catch (e) {
     noterPublication(m.home, d.root, p.version, `cadence release refusé : ${refusCourt(e)}`, m.now());
@@ -443,8 +435,55 @@ export function releaseMarquee(d: Demande): number {
   }
 }
 
+/** Ce qui suit les étapes : la note du canal stable, et les issues à fermer une fois la publication vérifiée (la commande n'en ferme aucune). */
+function apresEtapes(p: InfoSuite, body: string, root: string, out: (l: string) => void): void {
+  canalNote(p).forEach((l) => out(l));
+  releaseIssueLines(root, body, p.version).forEach((l) => out(l));
+}
+
+/** Les étapes jouées par la commande (L924), de `depuis` ; porte et éval vertes notées avant le push (src/release/release-suite.ts, noterVerte). */
+const jouer = (d: Demande, p: InfoSuite, files: string[], branch: string, depuis: Depuis): number =>
+  jouerSuite(p, { files, branch, depuis, verte: () => noterVerte(d.root, p.version) }, d.executant ?? executantReel(d.root), d.out,
+    etapeDe(d, p.version));
+
+/**
+ * `cadence release --suite` sans patch|minor|major (L924) : reprend la release préparée là où git la montre (src/release/release-suite.ts,
+ * pointDeReprise) et joue la suite. Avant le commit de version, les deux formes de whats-new sont relues : la reprise suit leur correction à la main.
+ */
+function reprendre(d: Demande): number {
+  const info = infoDuDepot(d.root);
+  const etape = etapeDe(d, info.version);
+  try {
+    return reprendreDepuis(d, info, etape);
+  } catch (e) {
+    // Un refus de la reprise avance la publication ouverte (sa marque le dit au tour et à la bande) ; il n'en ouvre pas une.
+    if (d.marque) etapePublication(d.marque.home, d.root, `cadence release --suite refusé : ${refusCourt(e)}`, d.marque.now());
+    throw e;
+  }
+}
+
+function reprendreDepuis(d: Demande, info: InfoSuite, etape: (texte: string) => void): number {
+  const { depuis, files } = pointDeReprise(d.root, info.version);
+  d.out(`release --suite : reprise de ${info.version} ${LIBELLES[depuis]}`);
+  const wn = join(d.root, WHATS_NEW);
+  if (depuis === 'commit' && existsSync(wn)) {
+    const issues = whatsNewIssues(readFileSync(wn, 'utf8'), info.version);
+    if (issues.length > 0) {
+      issues.forEach((i) => d.out(`  ${i}`));
+      d.out('  suite non jouée : le commit de version n\'est pas prêt ; corriger ces formes, puis relancer cadence release --suite');
+      etape('cadence release --suite : formes de whats-new à corriger');
+      return 1;
+    }
+  }
+  const branch = inGit('la lecture de la branche', () => currentBranch(d.root)) ?? 'main';
+  const code = jouer(d, info, files, branch, depuis);
+  apresEtapes(info, sectionDe(d.root, info.version), d.root, d.out);
+  return code;
+}
+
 /** La suite de `release`, une fois la version calculée. */
-function prepare(p: Planned, { dryRun, root, today, out }: Demande): number {
+function prepare(p: Planned, d: Demande): number {
+  const { dryRun, root, today, out } = d;
   refuseUnknownWhatsNew(root);
   const alertesBanc = gardeBancV2(p.version, () => {
     const r = spawnSync('node', [join(root, 'v2', 'bin', 'cadence2.js'), 'bench', 'verifier-publication'], { cwd: root, encoding: 'utf8', timeout: 60_000 });
@@ -472,10 +511,19 @@ function prepare(p: Planned, { dryRun, root, today, out }: Demande): number {
 
   const ready = wn.draft ? whatsNewReport(join(root, WHATS_NEW), wn.draft, p.version, dryRun, out) : true;
 
-  out('étapes du lead, dans l\'ordre (la commande n\'en joue aucune ; chacune se lit par son code de sortie : jamais de pipe (`| tail`, `| grep`) derrière une commande dont le code de sortie compte, il lui substitue celui du filtre) :');
-  for (const s of steps(p, files, branch)) out(s);
-  canalNote(p).forEach((l) => out(l));
+  if (d.suite) {
+    // L924 : la commande joue les étapes elle-même ; rien à recopier, ni l'enveloppe de l'éval, ni le retrait du tag.
+    if (!ready) {
+      out('  suite non jouée : corriger ces formes, puis cadence release --suite (sans patch|minor|major) la reprend au commit de version');
+      return 1;
+    }
+    const code = jouer(d, p, files, branch, 'commit');
+    apresEtapes(p, p.body, root, out);
+    return code;
+  }
+  out('étapes du lead, dans l\'ordre (la commande n\'en joue aucune — cadence release --suite les joue ; chacune se lit par son code de sortie : jamais de pipe (`| tail`, `| grep`) derrière une commande dont le code de sortie compte, il lui substitue celui du filtre) :');
+  for (const s of lignesEtapes(p, files, branch)) out(s);
   // les lots de la version qui citent une issue GitHub : le lead ferme, une fois la publication vérifiée ; la commande n'en ferme aucune
-  releaseIssueLines(root, p.body, p.version).forEach((l) => out(l));
+  apresEtapes(p, p.body, root, out);
   return ready ? 0 : 1;
 }

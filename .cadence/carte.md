@@ -559,3 +559,9 @@
 - lead tour : rythme du quota (src/lead/rythme.ts, `lead.rythme`), gardes débranchées, failles (src/gardes/securite.ts, relevé hebdo dans CADENCE_HOME), runs rendus pour la connexion.
 - cadence run : connexion vérifiée dans `demarrerOuRefuser` (scripts/connexion-run.mjs, réussite retenue 6 h dans CADENCE_HOME/connexion.json, hors du dossier des runs) ; état `connexion`, --reponse refusé. run.ts ne grandit pas (cliquet).
 - Session : `--tasser` / `session.memoire.tasser` (memory-index.ts `tasserIndex`). Tests : test/*-l922.test.ts, v2/test/run-connexion-l922.test.ts.
+
+## cadence release --suite : la commande joue les étapes du lead (L924, refait depuis main après la revue)
+
+- Écran : `cadence release patch|minor|major --suite` prépare puis joue commit de version, tag, porte, éval par `scripts/eval-plugin.mjs`, push, `gh run watch <id> --exit-status`, npm view, service, marketplace/plugin update ; arrêtée au premier rouge (tag retiré à la porte ou à l'éval). `cadence release --suite` seul reprend (src/release/release-suite.ts `pointDeReprise`). Sans `--suite`, les étapes restent imprimées.
+- Décisions de la revue : un commit « release: x.y.z » dans l'historique sans tag = reprise au tag (une correction commitée par-dessus comprise) ; porte et éval vertes notées `<version> <sha>` dans `.git/cadence-release-verte` juste avant le push, donc un push rouge reprend au push sans rejouer l'éval facturée (autre sha : porte rejouée) ; le commit de reprise ne prend que les fichiers qu'une release écrit (`git status -z`), refus sur tout autre fichier suivi modifié et sur une liste vide ; un refus de reprise avance la marque de la publication ouverte (`etapePublication`), n'en ouvre pas.
+- Tests : test/release-suite-l924.test.ts. Doc : docs/releasing.md « Playing the steps: --suite ».

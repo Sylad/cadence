@@ -38,7 +38,7 @@ function lire(f: string): Publication | null {
 }
 
 /** Le tag v<version> est-il dans une branche distante (le push de la publication est fait) ? Tag absent ou git illisible : non. */
-function tagPousse(repo: string, version: string): boolean {
+export function tagPousse(repo: string, version: string): boolean {
   const r = spawnSync('git', ['branch', '-r', '--contains', `refs/tags/v${version}`], { cwd: repo, encoding: 'utf8' });
   return r.status === 0 && r.stdout.trim() !== '';
 }

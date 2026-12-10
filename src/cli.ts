@@ -122,6 +122,7 @@ Une seule aide : « raf --help », « cadence --help » et « cadence help » im
   cadence release stable <x.y.z> [--reason "<correctif bloquant>"]   avance le canal stable (dist-tag npm) sur une version publiée, une fois par semaine après le banc du samedi (refus à moins de 6 jours de la précédente ou en arrière, sauf correctif avec sa raison) ; n'écrit rien, imprime le tag stable/v<x.y.z> et le npm dist-tag add du lead (L972, docs/canaux.md)
   cadence --version --canal   la version installée et son canal npm (stable, latest ou hors canal), lu au registre
   cadence release patch|minor|major [--dry-run]   prépare le commit de version (package.json, package-lock.json, plugin.json, marketplace.json, CHANGELOG.md, qui assemble les fragments de changelog.d/ s'il existe et les retire) sans commiter ni publier ; écrit les formes manquantes de docs/whats-new.md (L753) et les vérifie, rejoue la CI de publication dans un clone jetable du commit de version (--dry-run aussi, sur le commit simulé, L918) et imprime les étapes du lead : refus sur un arbre sale, un [Unreleased] vide sans fragment, un fragment mal formé ou une version déjà taguée
+  cadence release patch|minor|major --suite | release --suite   prépare puis joue elle-même les étapes du lead (commit de version, tag, porte, éval enveloppée par scripts/eval-plugin.mjs, push, suivi du run, npm view, mise à jour du plugin), arrêtée au premier rouge (tag retiré à la porte ou à l'éval) ; sans patch|minor|major, reprend la release préparée là où git la montre (L924)
   cadence verify [--retry s] [--sha rév]   rejoue deliver.verify hors livraison : 0 vert (et, au sha de la dernière livraison rouge, l’inscrit au journal des livraisons), 1 effet rouge, 2 rien à vérifier
   cadence verify --gate --sha rév [--project dossier]   porte du projet (porte.build puis porte.test), jouée au sha dans un worktree jetable aux dépendances copiées (porte.worktreeDeps), même l'arbre principal propre au sha (verify.inPlace: true : l'arbre principal), puis le retire : 0 vert, 1 rouge avec les tests en échec, 2 rien à rejouer ; le verdict (0 ou 1) est noté par sha et le hook pre-push refuse un push dont le sha n'a pas de verdict vert (CADENCE_PUSH_UNGATED=1 passe outre)
   cadence eval <lot> [--dry-run]   rejoue, bras « with » seul, les cas d'éval du plugin (evals/) que la clé evals de cadence.yaml lie aux fichiers des commits du lot, et note chaque verdict au sha de HEAD (facturé, ~0,40 $ et ~1 min par cas) ; raf done refuse un lot dont un de ces cas n'a pas de verdict vert pour le contenu actuel de ses fichiers (L755) ; refus si un fichier couvert n'est pas commité ; 0 tous verts ou rien à rejouer, 1 un cas rouge ; --dry-run dit les cas et les commandes
@@ -227,12 +228,13 @@ const BEFORE_PLAN: Record<string, (c: EarlyCtx) => number | Promise<number> | nu
   inspect: (c) => inspect(c.rest, c.values, c.io),
   cost: (c) => cost(c.rest, c.values, c.io),
   ref: (c) => (c.rest[0] === 'coverage' ? null : refCommand(c.rest, c.values, c.root, c.io)),
-  // Prépare le commit de version : écrit les fichiers de version, ne commite ni ne publie rien.
+  // Prépare le commit de version : écrit les fichiers de version, ne commite ni ne publie rien ; avec --suite (L924), joue ensuite les étapes du lead.
   // « release stable <x.y.z> » avance le canal stable (une fois par semaine, ou un correctif avec --reason) ; n'écrit rien.
   release: (c) => (c.rest[0] === 'stable'
     ? releaseStable(c.rest, c.values.reason as string | undefined, c.root, c.today, c.io.out)
     : releaseMarquee({
-      rest: c.rest, dryRun: !!c.values['dry-run'], root: c.root, today: c.today, out: c.io.out, marque: { home: cadenceHome(c.io.env), now: c.io.now },
+      rest: c.rest, dryRun: !!c.values['dry-run'], suite: !!c.values.suite, root: c.root, today: c.today, out: c.io.out,
+      marque: { home: cadenceHome(c.io.env), now: c.io.now },
     })),
   migrate: cmdMigrate,
   // Le hook du plugin « retour → geste » : sort toujours en 0, avant toute lecture du plan.

@@ -1,0 +1,4 @@
+$ cadence salle --help
+code: 0
+== stdout
+usage : cadence salle [--port <n>] | cadence salle --etat

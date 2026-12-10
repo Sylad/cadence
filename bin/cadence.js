@@ -30,6 +30,10 @@ if (tool === 'run') {
   // Mesure de vitesse en vrai Chrome joint par CDP (L1013) : un script sans dépendance, comme les sondes ; jamais de Chromium sans tête.
   const vitesse = await import('../scripts/vitesse.mjs');
   process.exitCode = await vitesse.main(args, io);
+} else if (tool === 'salle') {
+  // La salle des machines (L1126) : un serveur local et sa page, hors de la table des commandes du plan (ses options lui sont propres).
+  const salle = await import('../dist/salle/salle-commande.js');
+  process.exitCode = await salle.cmdSalle(args, io);
 } else if (tool === 'init') {
   // Le socle des mécanismes génériques (L922) : raf init s'il manque un plan, puis gardes, règles et réglages ; « raf init » reste le plan seul.
   process.exitCode = await initCadence(args, io);

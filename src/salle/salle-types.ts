@@ -1,0 +1,91 @@
+// La salle des machines (L1126) : ce que le serveur de `cadence salle` envoie à la page. Rien n'y est propre à une machine ni à un dossier :
+// les machines viennent de la clé salle: de cadence.yaml, les étapes des états de cadence run et des sources déclarées (docs/salle.md).
+
+/** Un run vole (session, porte… en cours), attend une réponse ou un quota, est bloqué, ou a fini (intégré, ou fini sans intégration). */
+export type StatutRun = 'vol' | 'attend' | 'bloque' | 'fini';
+
+/** Une étape de la chaîne d'un run : faite, en cours, rouge (là où il s'est arrêté), ou à venir. */
+export interface EtapeRun {
+  nom: string;
+  etat: 'fait' | 'actif' | 'rouge' | 'avenir';
+  debut?: string;
+  fin?: string;
+  /** Déclarée par une source du journal (salle.sources), pas par cadence run. */
+  source?: string;
+}
+
+export interface RunSalle {
+  id: string;
+  projet: string;
+  lot?: string;
+  demande: string;
+  machine: string;
+  statut: StatutRun;
+  /** Pourquoi ce statut, dit à l'humain : « porte rouge, corrections épuisées », « question posée », « sans événement depuis 24 min ». */
+  raison: string;
+  /** Le nom de l'étape où il est (la balise de la carte). */
+  etape: string;
+  etapes: EtapeRun[];
+  debut: string;
+  /** Le dernier signe de vie : écriture de l'état, du journal ou de la session. */
+  dernier: string;
+  fin?: string;
+  /** Intégré : le sha de la cible. */
+  integre?: string;
+  modele?: string;
+  cout?: number;
+  /** Pour reprendre un run bloqué ou en attente. */
+  reprendre?: string;
+}
+
+/** Un événement du fil de bord : une ligne du journal documenté (heure, type, machine, lot, texte). */
+export interface Evenement {
+  heure: string;
+  type: string;
+  machine: string;
+  /** « projet:lot », « projet », ou vide. */
+  lot: string;
+  texte: string;
+  /** Le run qu'il concerne, quand il en concerne un. */
+  run?: string;
+}
+
+export interface MachineSalle {
+  nom: string;
+  libelle: string;
+  lire: 'local' | 'ssh' | 'fichier' | 'commande';
+  creneaux?: number;
+  /** Heure de la dernière lecture réussie. */
+  lu?: string;
+  /** La dernière lecture a échoué : pourquoi ; `runs` reste celui de la dernière lecture réussie. */
+  erreur?: string;
+  /** Pas encore lue (la première lecture d'une machine distante est en cours). */
+  enLecture?: boolean;
+  runs: RunSalle[];
+}
+
+export interface ProjetSalle {
+  nom: string;
+  rang: number;
+  commits30: number | null;
+  integresAujourdhui: number;
+}
+
+/** Ce que la page reçoit à chaque lecture. */
+export interface VueSalle {
+  maintenant: string;
+  /** Dans l'ordre de la config ; une machine pas encore lue porte `enLecture`. */
+  machines: MachineSalle[];
+  evenements: Evenement[];
+  projets: ProjetSalle[];
+  /** Une erreur qui empêche toute lecture (cadence.yaml mal formé) : la page entière la dit. */
+  erreur?: string;
+  bloqueApresMin: number;
+}
+
+/** Ce que `cadence salle --etat` imprime : les runs d'une machine vus par elle-même (lue par ssh, fichier ou commande ailleurs). */
+export interface EtatMachine {
+  lu: string;
+  runs: RunSalle[];
+  evenements?: Evenement[];
+}

@@ -1,0 +1,76 @@
+// L1126 : les runs de cette machine, lus comme `cadence run --liste` les lit : les états ../.cadence-run/<dépôt>-<id>.json des dossiers donnés
+// (le dossier courant et le dossier parent de ses projets). Le signe de vie d'un run est la dernière écriture de son état, de son verrou, de son
+// journal --fond ou de la transcription de sa session Claude Code : une session qui travaille écrit, une session muette ne bouge plus.
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { holderAlive } from '../porte/lock.js';
+import { claudeConfigDir } from '../session-claude/launch.js';
+import { runDeEtat, type EtatBrut } from './salle-etapes.js';
+import type { RunSalle } from './salle-types.js';
+
+/** Un run fini ou arrêté reste dans la salle tant que son dernier signe de vie a moins de 24 h ; un run qui vole, attend ou tourne y est toujours. */
+const FENETRE_MS = 24 * 3600_000;
+const VIVANTS = new Set(['en-cours', 'attente', 'quota']);
+
+const mtime = (f: string | undefined): number => {
+  if (!f) return 0;
+  try { return statSync(f).mtimeMs; } catch { return 0; }
+};
+
+const lireJson = (f: string): unknown => {
+  try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; }
+};
+
+const estEtat = (x: unknown): x is EtatBrut & { fichier?: string; journal?: string; session?: string; worktree?: string } => {
+  const e = x as Record<string, unknown> | null;
+  return !!e && typeof e.id === 'string' && typeof e.repo === 'string' && typeof e.etat === 'string' && typeof e.debut === 'string';
+};
+
+/** La transcription de la session Claude Code d'un run : ~/.claude/projects/<chemin du worktree, chaque signe non alphanumérique en « - »>/<session>.jsonl. */
+function transcription(worktree: string, session: string, env: NodeJS.ProcessEnv): string {
+  return join(claudeConfigDir(env), 'projects', worktree.replace(/[^a-zA-Z0-9]/g, '-'), `${session}.jsonl`);
+}
+
+/** Le porteur du verrou du run vit-il encore (pid et heure de démarrage, comme --liste). */
+function verrouVivant(verrou: string): boolean {
+  const v = lireJson(verrou) as { pid?: unknown; start?: unknown } | null;
+  return !!v && Number.isInteger(v.pid) && holderAlive(v.pid as number, typeof v.start === 'string' ? v.start : undefined);
+}
+
+interface LectureLocale {
+  dossiers: string[];
+  machine: string;
+  maintenant: Date;
+  bloqueApresMin: number;
+  env: NodeJS.ProcessEnv;
+}
+
+/** Le run d'un fichier d'état, ou null (pas un état, déjà vu, fini depuis plus de 24 h, clos). */
+function runDuFichier(f: string, o: LectureLocale, vus: Set<string>): RunSalle | null {
+  const e = lireJson(f);
+  if (!estEtat(e) || vus.has(e.id)) return null;
+  const verrou = f.replace(/\.json$/, '.verrou');
+  const session = e.worktree && e.session ? mtime(transcription(e.worktree, e.session, o.env)) : 0;
+  const dernierMs = Math.max(mtime(f), mtime(verrou), mtime(e.journal), session);
+  if (!VIVANTS.has(e.etat) && o.maintenant.getTime() - dernierMs > FENETRE_MS) return null;
+  return runDeEtat(e, {
+    vivant: e.etat !== 'en-cours' || verrouVivant(verrou), dernier: new Date(dernierMs || Date.parse(e.debut)).toISOString(),
+    maintenant: o.maintenant, bloqueApresMin: o.bloqueApresMin, machine: o.machine,
+  });
+}
+
+const etatsDu = (d: string): string[] => {
+  try { return readdirSync(d).filter((n) => n.endsWith('.json')).map((n) => join(d, n)); } catch { return []; }
+};
+
+/** Les runs de cette machine, du plus récent au plus ancien ; un même run vu par deux dossiers n'est compté qu'une fois. */
+export function runsLocaux(o: LectureLocale): RunSalle[] {
+  const vus = new Map<string, RunSalle>(), ids = new Set<string>();
+  for (const d of new Set(o.dossiers.map((x) => join(x, '.cadence-run')))) {
+    for (const f of etatsDu(d)) {
+      const r = runDuFichier(f, o, ids);
+      if (r) { vus.set(r.id, r); ids.add(r.id); }
+    }
+  }
+  return [...vus.values()].sort((a, b) => b.debut.localeCompare(a.debut));
+}

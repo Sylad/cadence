@@ -36,7 +36,7 @@ import { gitAvecReessai, sousVerrouIntegration } from './integration.js'; // int
 import { finBoucle, optionsBoucle, passeBoucle, repriseBoucle, type Boucle } from './boucle.js'; // L947 : revue, correction, verdicts, livraison et QA enchaînés (run.loop)
 import { copierDeps } from './deps.js'; import { connaissancesDuRun } from '../../../scripts/connaissances-run.mjs'; // node_modules et .venv liés en dur dans le worktree ; L1016 : les pièges vécus du projet
 import { argsUnion, attributsUnion, ligneUnion, unionsARelire } from './union.js'; // carte, notes de version et run.union fusionnés par union au rebase
-import { debutProcessus, inscrireCreneau, occupantVivant, prendreVerrou, rendreVerrou, roleVerrou } from '../verrou.js';
+import { debutProcessus, inscrireCreneau, occupantVivant, prendreVerrou, rendreVerrou, roleVerrou } from '../verrou.js'; import { etapeDeSujet, noterEtape } from '../../../scripts/etapes-du-run.mjs';
 
 /** Le run reprend une minute après l'heure de remise à zéro annoncée, relit son état au plus tard toutes les 10 min (une reprise par --reponse arrête
  * l'attente), et ne reprend pas plus de 5 fois de suite sur un quota (une heure de remise à zéro qui ne remet rien à zéro ne boucle pas). */
@@ -170,7 +170,7 @@ function session(e: Etat, prompt: string, o: Opts, neuve = false, sujet?: string
   const coupes = e.acces_cluster ? OUTILS_INTERDITS.filter((x) => !/kubectl|helm/.test(x)) : OUTILS_INTERDITS;
   const interdits = [...interditsDuRun(coupes, { specCheck: e.spec_check }), ...OUTILS_DU_LEAD]; // cadence analyse permise ; cadence spec check aussi quand le brief la nomme ; les outils du lead coupés
   e.passes = [...(e.passes ?? []), { quoi: quoiPasse(e, neuve, sujet), modele: e.modele ?? 'opus', raison: e.modele_raison ?? (e.modele ? 'choisi au lancement' : 'par défaut') }];
-  sauver(e);
+  sauver(noterEtape(e, etapeDeSujet(sujet))); // L1126 : la salle des machines lit l'étape
   const bras = { ...(e.mode === 'leger' ? BRAS_LEGER : BRAS_COMPLET), modele: e.modele ?? 'opus' }; // ses hooks s'ajoutent à ceux du socle
   const socle = reglagesRun(e.worktree, process.env, bras.settings, `${e.demande}\n${readFileSync(bras.brief, 'utf8')}`); // skills cités par la demande ou le brief gardés, les mêmes à chaque session du run
   const reglages = avecRefusCadence(socle, HOOKS, { specCheck: e.spec_check }); // tout cadence ou raf hors analyse bornée et spec check|qa refusé par hook
@@ -367,7 +367,7 @@ function suite(e: Etat, o: Opts): Etat {
     for (let rouges = 0, rougesRegeneration = 0; reprise === 'rejouer';) {
       const cmds = commandesDuRun(e, o.out); // relue à chaque essai, au commit qui sera intégré (après le rebase, après la correction)
       if (!cmds.length && !o.sansPorte) return arretSansCommande();
-      const r = registreAIntegrer(e, cible, o.out); // sans option, rien au registre ; --registre D-n, aucune entrée neuve ; un état changé est remis
+      sauver(noterEtape(e, 'porte')); const r = registreAIntegrer(e, cible, o.out); // sans option, rien au registre ; --registre D-n, aucune entrée neuve ; un état changé est remis
       const { vieux, rouge } = environnementDuRun(e, o.out, r); // npm ci joué ici sans r, seul son échec est rendu ; L963 : un verrou du lot que npm ci refuse est un rouge
       if (vieux) { e.etat = 'environnement-perime'; e.detail = vieux; return fin(e, o); } // pas de rouge trompeur, pas de correction demandée à la session
       const g = rouge ? null : regenererRun(e, o.out); // avant la porte, qui juge le commit intégré, données générées comprises
@@ -385,7 +385,7 @@ function suite(e: Etat, o: Opts): Etat {
     }
     // L947 : corrections de revue, porte rejouée ; L1123 : un run --sans-integration finit ici, ni avance rapide ni retrait (laisserCible)
     const p = prets(e, o, SUJET_REVUE), b = laisserCible(e, cible, p, passeBoucle(e, p)); if (b === 'rejouer') continue; else if (b !== 'suite') return b;
-    let refus = integrer(e, br, cible, o.out), rejouer = false;
+    sauver(noterEtape(e, 'integration')); let refus = integrer(e, br, cible, o.out), rejouer = false;
     // La cible a avancé sur des fichiers disjoints : rebase ; plan ou registre seuls, avance rapide sans porte ; sinon porte rejouée sur le sha rebasé,
     // sans compter parmi les rebases (un commit disjoint ne rend plus le lot, il coûte une porte)
     while (refus?.avance && disjoints < DISJOINTS_MAX) {
@@ -446,7 +446,7 @@ function fin(e: Etat, o: Opts, registre = registreOuvert(e.worktree)): Etat {
   arreterGroupe(e, o.out); // tout ce que le run a lancé est arrêté, à chaque fin
   if (e.etat !== 'integre' && existsSync(e.worktree)) { e.tete = essaiGit(e.worktree, 'rev-parse', 'HEAD').stdout.trim() || e.tete; noterNouveautes(e); }
   rmSync(fichierTenu(e.repo), { force: true }); // rend la branche, puis raf applique le plan mis en attente pendant le run (refusé si un autre programme la tient)
-  const attente = appliquerAttente(noterTravail(e), o.raf); // ses lignes sont dites après la ligne de fin ; le tronçon de travail finit ici (revue L919)
+  const attente = appliquerAttente(noterTravail(noterEtape(e, 'fin')), o.raf); // ses lignes sont dites après la ligne de fin ; le tronçon de travail finit ici (revue L919)
   const duree = Math.round((Date.now() - Date.parse(e.debut)) / 1000);
   const ou = e.integre ? ` (${e.cible} = ${e.integre})` : '', rapport = e.rapport_tour ? ` · ${origineRapport(e)}` : '';
   o.out(`cadence run ${e.id} : ${e.etat}${ou} · ${duree} s · ${e.cout_usd.toFixed(2)} $${rapport}${relaiDuDetail(e)}`); // L938 : un détail long va à un fichier, le lead lit son début et le chemin

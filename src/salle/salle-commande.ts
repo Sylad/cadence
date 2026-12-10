@@ -1,0 +1,50 @@
+// L1126 : `cadence salle [--port n]` ouvre la salle des machines sur 127.0.0.1 ; `cadence salle --etat` imprime les runs de cette machine
+// (ce qu'une autre salle lit par ssh, fichier ou commande). Méthode et configuration : docs/salle.md.
+import { dirname } from 'node:path';
+import { parseArgs } from 'node:util';
+import { gitRoot } from '../git.js';
+import type { Io } from '../cli/context.js';
+import { trouverSalle, type ConfigSalle } from './salle-config.js';
+import { filDeBord } from './salle-evenements.js';
+import { runsLocaux } from './salle-local.js';
+import { dossierDesProjets, projetsDuDossier } from './salle-projets.js';
+import { serveurSalle } from './salle-serveur.js';
+import { lireSources } from './salle-sources.js';
+import type { EtatMachine } from './salle-types.js';
+
+const USAGE = 'usage : cadence salle [--port <n>] | cadence salle --etat';
+
+/** Les runs de cette machine et les événements de ses sources, pour une autre salle. */
+function etatDeCetteMachine(config: ConfigSalle, dossiers: string[], env: NodeJS.ProcessEnv, maintenant: Date): EtatMachine {
+  const runs = runsLocaux({ dossiers, machine: 'locale', maintenant, bloqueApresMin: config.bloqueApresMin, env });
+  return { lu: maintenant.toISOString(), runs, evenements: filDeBord([], lireSources(config.sources, maintenant), config.bloqueApresMin) };
+}
+
+/** Attend Ctrl-C (ou SIGTERM), puis ferme le serveur. */
+const attendreArret = (fermer: () => Promise<void>): Promise<number> => new Promise((ok) => {
+  const stop = () => { process.off('SIGINT', stop); process.off('SIGTERM', stop); void fermer().then(() => ok(0)); };
+  process.on('SIGINT', stop); process.on('SIGTERM', stop);
+});
+
+export async function cmdSalle(args: string[], io: Io): Promise<number> {
+  let v: { port?: string; etat?: boolean; help?: boolean };
+  try {
+    v = parseArgs({ args, options: { port: { type: 'string' }, etat: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } }).values;
+  } catch (e) { io.err(`cadence salle : ${(e as Error).message}\n${USAGE}`); return 2; }
+  if (v.help) { io.out(USAGE); return 0; }
+  const racine = gitRoot(io.cwd) ?? io.cwd, dossierProjets = dossierDesProjets(racine), dossiers = [...new Set([dirname(racine), dossierProjets])];
+  let config: ConfigSalle, erreur: string | undefined;
+  try { config = trouverSalle([...new Set([dossierProjets, racine])]); } catch (e) {
+    if (v.etat) { io.err((e as Error).message); return 2; }
+    erreur = (e as Error).message; config = trouverSalle([]);
+  }
+  if (v.etat) { io.out(JSON.stringify(etatDeCetteMachine(config, dossiers, io.env, io.now()))); return 0; }
+  const port = v.port === undefined ? config.port : Number(v.port);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) { io.err(`cadence salle : --port invalide : ${v.port}\n${USAGE}`); return 2; }
+  const s = serveurSalle({ config, dossiers, projets: projetsDuDossier(dossierProjets, racine), env: io.env, ...(erreur ? { erreur } : {}) });
+  let url: string;
+  try { url = await s.ecouter(port); } catch (e) { io.err(`cadence salle : port ${port} indisponible (${(e as Error).message}) ; --port <n> pour un autre`); return 1; }
+  const quoi = config.fichier ? `${config.machines.length} machine(s) de ${config.fichier}` : 'zéro config : la machine locale';
+  io.out(`salle des machines : ${url} (${quoi}) ; Ctrl-C pour arrêter`);
+  return attendreArret(s.fermer);
+}

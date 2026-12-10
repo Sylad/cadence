@@ -21,7 +21,7 @@ Then `raf start L1`, commit with `feat(L1): …`, `raf now` to see where you are
 ## Lead several projects in 10 minutes
 
 A parent folder, a plan in each project, a `/cadence:lead` session that picks the lots, a `cadence run` per lot that does the work.
-[docs/quickstart.md](docs/quickstart.md) goes from install to the first run, and lists the usual stops.
+[docs/quickstart.md](docs/quickstart.md) goes from install to the first run; [`cadence salle`](docs/salle.md) shows the runs live.
 Something broken or missing? [Open an issue](https://github.com/Sylad/cadence/issues/new/choose).
 
 <picture>

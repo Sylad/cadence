@@ -26,3 +26,8 @@ written in our own words with their own thresholds and charter exceptions; the
 script is neither bundled nor run, and no text of the original is copied.
 
 The package itself stays under the MIT licence (see LICENSE).
+
+Fonts: templates/salle/polices/ (B612 and B612 Mono, the page of `cadence salle`)
+Copyright 2012 The B612 Project Authors (https://github.com/polarsys/b612).
+Licence:     SIL Open Font License, Version 1.1 — the full text is in
+             templates/salle/polices/OFL.txt. Latin subset in WOFF2, as served by Google Fonts.

@@ -1,0 +1,102 @@
+// L1126 : la clé salle: de cadence.yaml (docs/salle.md). Sans elle, une seule machine, la locale. Aucun nom de machine n'est écrit dans le code.
+import { hostname, homedir } from 'node:os';
+import { join } from 'node:path';
+import { isObject, readYamlFile } from '../config/yaml-keys.js';
+import { RafError } from '../plan/plan.js';
+
+export interface MachineConfig {
+  nom: string;
+  libelle: string;
+  lire: 'local' | 'ssh' | 'fichier' | 'commande';
+  creneaux?: number;
+  /** ssh : l'hôte (un alias de ~/.ssh/config convient) ; `dossier` : où lancer `cadence salle --etat` sur lui. */
+  hote?: string;
+  dossier?: string;
+  /** fichier : un fichier écrit par `cadence salle --etat` sur l'autre machine (partage, synchro). */
+  fichier?: string;
+  /** commande : une commande qui imprime ce que `cadence salle --etat` imprime. */
+  commande?: string;
+}
+
+export interface SourceConfig {
+  fichier: string;
+  /** La machine des lignes qui n'en nomment pas. */
+  machine?: string;
+}
+
+export interface ConfigSalle {
+  machines: MachineConfig[];
+  sources: SourceConfig[];
+  bloqueApresMin: number;
+  port: number;
+  /** Le fichier qui porte la clé, ou null (zéro config). */
+  fichier: string | null;
+}
+
+const BLOQUE_APRES_MIN = 20;
+const PORT_SALLE = 4317;
+const LIRES = ['local', 'ssh', 'fichier', 'commande'] as const;
+
+const tilde = (p: string) => (p.startsWith('~/') ? join(homedir(), p.slice(2)) : p);
+
+/** La machine locale de zéro config : elle porte le nom de l'hôte comme libellé, jamais un nom écrit ici. */
+const machineLocale = (): MachineConfig => ({ nom: 'locale', libelle: `cette machine (${hostname()})`, lire: 'local' });
+
+function texte(v: unknown, ou: string, requis: boolean): string | undefined {
+  if (v == null && !requis) return undefined;
+  if (typeof v !== 'string' || !v.trim()) throw new RafError(`${ou} doit être un texte non vide`);
+  return v.trim();
+}
+
+function entier(v: unknown, ou: string, defaut: number): number {
+  if (v == null) return defaut;
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 1) throw new RafError(`${ou} doit être un entier ≥ 1, pas ${JSON.stringify(v)}`);
+  return v;
+}
+
+function lireMachine(v: unknown, ou: string): MachineConfig {
+  if (!isObject(v)) throw new RafError(`${ou} doit être une table (nom, libelle, lire)`);
+  const lire = v.lire ?? 'local';
+  if (!LIRES.includes(lire as MachineConfig['lire'])) throw new RafError(`${ou} : « lire » doit valoir ${LIRES.join(', ')} (lu : « ${String(lire)} »)`);
+  const m: MachineConfig = { nom: texte(v.nom, `${ou}.nom`, true)!, libelle: texte(v.libelle, `${ou}.libelle`, false) ?? '', lire: lire as MachineConfig['lire'] };
+  if (v.creneaux != null) m.creneaux = entier(v.creneaux, `${ou}.creneaux`, 1);
+  const champ = { ssh: 'hote', fichier: 'fichier', commande: 'commande' }[m.lire as Exclude<MachineConfig['lire'], 'local'>];
+  if (champ) (m as unknown as Record<string, string>)[champ] = texte(v[champ], `${ou}.${champ}`, true)!;
+  const dossier = texte(v.dossier, `${ou}.dossier`, false);
+  if (dossier) m.dossier = dossier;
+  if (m.fichier) m.fichier = tilde(m.fichier);
+  return m;
+}
+
+/** La salle déclarée sous `salle:` dans `doc` (le document de `fichier`), validée ; une erreur dit le chemin de la clé fautive. */
+export function lireSalle(doc: unknown, fichier: string): ConfigSalle {
+  const s = isObject(doc) ? doc.salle : undefined;
+  if (s == null) return { machines: [machineLocale()], sources: [], bloqueApresMin: BLOQUE_APRES_MIN, port: PORT_SALLE, fichier: null };
+  if (!isObject(s)) throw new RafError(`${fichier} : salle doit être une table (machines, sources, bloqueApres, port)`);
+  const brutes = s.machines ?? [];
+  if (!Array.isArray(brutes)) throw new RafError(`${fichier} : salle.machines doit être une liste`);
+  const machines = brutes.map((m, i) => lireMachine(m, `${fichier} : salle.machines[${i}]`));
+  const noms = machines.map((m) => m.nom), double = noms.find((n, i) => noms.indexOf(n) !== i);
+  if (double) throw new RafError(`${fichier} : salle.machines : le nom « ${double} » est donné deux fois`);
+  const sourcesBrutes = s.sources ?? [];
+  if (!Array.isArray(sourcesBrutes)) throw new RafError(`${fichier} : salle.sources doit être une liste`);
+  const sources = sourcesBrutes.map((x, i): SourceConfig => {
+    const ou = `${fichier} : salle.sources[${i}]`;
+    if (!isObject(x)) throw new RafError(`${ou} doit être une table (fichier, machine)`);
+    const machine = texte(x.machine, `${ou}.machine`, false);
+    return { fichier: tilde(texte(x.fichier, `${ou}.fichier`, true)!), ...(machine ? { machine } : {}) };
+  });
+  return {
+    machines: machines.length ? machines : [machineLocale()], sources, fichier,
+    bloqueApresMin: entier(s.bloqueApres, `${fichier} : salle.bloqueApres`, BLOQUE_APRES_MIN), port: entier(s.port, `${fichier} : salle.port`, PORT_SALLE),
+  };
+}
+
+/** La salle du premier cadence.yaml qui porte la clé salle:, parmi `dossiers` (le dossier du lead, puis le dépôt) ; aucune : zéro config. */
+export function trouverSalle(dossiers: string[]): ConfigSalle {
+  for (const d of dossiers) {
+    const f = join(d, 'cadence.yaml'), doc = readYamlFile(f);
+    if (isObject(doc) && doc.salle != null) return lireSalle(doc, f);
+  }
+  return lireSalle(undefined, '');
+}

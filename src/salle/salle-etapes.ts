@@ -1,0 +1,122 @@
+// L1126 : d'un état de cadence run (le JSON de ../.cadence-run/<dépôt>-<id>.json) au run de la salle : son statut, sa raison et la chaîne de ses
+// étapes. Les étapes sont celles que le run a notées (v2/src/run/etapes.ts) et celles que son état prouve (lancement, maquette, intégration) :
+// aucune étape n'est inventée, une étape « Revue » n'apparaît que si le run a une revue.
+import { basename } from 'node:path';
+import type { EtapeRun, RunSalle, StatutRun } from './salle-types.js';
+
+/** Ce que la salle lit d'un état de cadence run (sous-ensemble de Etat, v2/src/run/run.ts ; v2 ne se lit pas depuis src/). */
+export interface EtatBrut {
+  id: string;
+  repo: string;
+  lot?: string;
+  demande?: string;
+  etat: string;
+  debut: string;
+  modele?: string;
+  cout_usd?: number;
+  integre?: string;
+  maquette?: { etat: string; demandee?: string; reponses?: string[] };
+  etapes?: { nom: string; depuis: string }[];
+  travail?: { debut: string; fin: string }[];
+  boucle?: unknown;
+  quota?: { reprise?: string | null };
+  clos?: unknown;
+}
+
+/** Ce qu'on sait du run hors de son état : un processus vivant tient-il son verrou, et quand a-t-il donné signe de vie pour la dernière fois. */
+interface Signaux {
+  vivant: boolean;
+  dernier: string;
+  maintenant: Date;
+  bloqueApresMin: number;
+  machine: string;
+}
+
+/** Les états de fin qui attendent quelqu'un : la raison dite à l'humain, et l'étape où le run s'est arrêté. */
+const ARRETS: Record<string, { raison: string; etape: string }> = {
+  'porte-rouge': { raison: 'porte rouge, corrections épuisées', etape: 'porte' },
+  conflit: { raison: 'conflit au rebase non résolu', etape: 'integration' },
+  'refus-integration': { raison: 'intégration refusée', etape: 'integration' },
+  echec: { raison: 'échec de la session', etape: 'session' },
+  'sans-commit': { raison: "la session n'a rien commité", etape: 'session' },
+  'sans-porte': { raison: 'aucune porte déclarée dans cadence.yaml', etape: 'porte' },
+  'plafond-cout': { raison: 'plafond de coût atteint', etape: 'session' },
+  'environnement-perime': { raison: 'environnement périmé (npm ci refusé)', etape: 'porte' },
+  connexion: { raison: "connexion à l'API perdue", etape: 'session' },
+  interrompu: { raison: 'processus du run arrêté', etape: 'session' },
+};
+const FINIS = new Set(['integre', 'fini-sans-integration']);
+
+/** Le nom affiché d'une étape notée par cadence run ; une étape inconnue garde son nom. */
+const NOMS: Record<string, string> = { lance: 'Lancé', maquette: 'Maquette', session: 'Session', porte: 'Porte', revue: 'Revue', integration: 'Intégré', qa: 'QA' };
+const ORDRE = ['lance', 'maquette', 'session', 'porte', 'revue', 'integration', 'qa'];
+
+const minutes = (depuis: string, maintenant: Date) => Math.floor((maintenant.getTime() - Date.parse(depuis)) / 60_000);
+const heure = (iso: string) => new Date(iso).toTimeString().slice(0, 5);
+
+/** Le statut d'un run qui attend : une question (la maquette à valider en est une) ou un quota. */
+function attente(e: EtatBrut): { statut: StatutRun; raison: string } | null {
+  if (e.etat === 'attente') return { statut: 'attend', raison: e.maquette && e.maquette.etat !== 'repondue' ? 'maquette à valider' : 'question posée' };
+  if (e.etat === 'quota') return { statut: 'attend', raison: `quota${e.quota?.reprise ? ` : reprise à ${heure(e.quota.reprise)}` : ''}` };
+  return null;
+}
+
+/** Le statut et sa raison. */
+export function statutDuRun(e: EtatBrut, s: Signaux): { statut: StatutRun; raison: string } {
+  if (FINIS.has(e.etat)) return { statut: 'fini', raison: e.etat === 'integre' ? `intégré${e.integre ? ` (${e.integre})` : ''}` : 'fini sans intégration' };
+  const a = attente(e);
+  if (a) return a;
+  if (e.etat !== 'en-cours') return { statut: 'bloque', raison: ARRETS[e.etat]?.raison ?? e.etat };
+  if (!s.vivant) return { statut: 'bloque', raison: ARRETS.interrompu!.raison };
+  const muet = minutes(s.dernier, s.maintenant);
+  return muet >= s.bloqueApresMin ? { statut: 'bloque', raison: `sans événement depuis ${muet} min` } : { statut: 'vol', raison: '' };
+}
+
+/** La première heure où le run est entré dans chaque étape notée. */
+function debuts(e: EtatBrut): Map<string, string> {
+  const m = new Map<string, string>([['lance', e.debut]]);
+  if (e.maquette?.demandee) m.set('maquette', e.maquette.demandee);
+  for (const x of e.etapes ?? []) if (x.nom !== 'fin' && !m.has(x.nom)) m.set(x.nom, x.depuis);
+  return m;
+}
+
+/** L'étape courante : la dernière notée, sinon la maquette tant qu'elle n'est pas répondue, sinon la session. */
+function etapeCourante(e: EtatBrut): string {
+  if (e.etat === 'integre') return 'integration';
+  const arret = ARRETS[e.etat];
+  if (arret && !(e.etapes ?? []).some((x) => x.nom === arret.etape)) return arret.etape;
+  const notees = (e.etapes ?? []).filter((x) => x.nom !== 'fin');
+  if (notees.length) return notees.at(-1)!.nom;
+  return e.maquette && e.maquette.etat !== 'repondue' ? 'maquette' : 'session';
+}
+
+/** La fin du run : l'étape « fin » notée, sinon le dernier tronçon de travail. */
+function finDuRun(e: EtatBrut): string | undefined {
+  return e.etapes?.filter((x) => x.nom === 'fin').at(-1)?.depuis ?? e.travail?.at(-1)?.fin;
+}
+
+/** La chaîne des étapes : celles qu'a le run, dans l'ordre de cadence run ; la courante est active (rouge si le run est bloqué). */
+export function chaineDuRun(e: EtatBrut, statut: StatutRun): { etape: string; etapes: EtapeRun[] } {
+  const vus = debuts(e), courante = etapeCourante(e);
+  const presentes = ORDRE.filter((n) => ['lance', 'session', 'porte', 'integration'].includes(n) || vus.has(n) || n === courante || (n === 'revue' && !!e.boucle));
+  const ici = presentes.indexOf(courante), fin = finDuRun(e);
+  const etapes = presentes.map((n, i): EtapeRun => {
+    const etat = statut === 'fini' || i < ici ? 'fait' : i === ici ? (statut === 'bloque' ? 'rouge' : 'actif') : vus.has(n) ? 'fait' : 'avenir';
+    const suivante = presentes.slice(i + 1).map((x) => vus.get(x)).find(Boolean);
+    return { nom: NOMS[n] ?? n, etat, ...(vus.get(n) ? { debut: vus.get(n) } : {}), ...(etat === 'fait' && (suivante ?? fin) ? { fin: suivante ?? fin } : {}) };
+  });
+  return { etape: NOMS[courante] ?? courante, etapes };
+}
+
+/** Le run de la salle, ou null pour un run clos (--clore). */
+export function runDeEtat(e: EtatBrut, s: Signaux): RunSalle | null {
+  if (e.clos) return null;
+  const { statut, raison } = statutDuRun(e, s), { etape, etapes } = chaineDuRun(e, statut);
+  const fin = statut === 'fini' || (statut === 'bloque' && e.etat !== 'en-cours') ? finDuRun(e) : undefined;
+  return {
+    id: e.id, projet: basename(e.repo), ...(e.lot ? { lot: e.lot } : {}), demande: (e.demande ?? '').split('\n')[0]!.slice(0, 120), machine: s.machine,
+    statut, raison, etape, etapes, debut: e.debut, dernier: s.dernier, ...(fin ? { fin } : {}), ...(e.integre ? { integre: e.integre } : {}),
+    ...(e.modele ? { modele: e.modele } : {}), ...(typeof e.cout_usd === 'number' ? { cout: e.cout_usd } : {}),
+    ...(statut === 'bloque' || statut === 'attend' ? { reprendre: `cadence run --reponse ${e.id} "…"` } : {}),
+  };
+}

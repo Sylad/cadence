@@ -6681,6 +6681,7 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-04
+    review: { date: 2026-12-10, verdict: "non conforme : revue auto bbda7f60 (.cadence/revues/cadence-L1073.md), reporté sur main fed30ed0", commit: fed30ed08f4cbd031b6007ad20139122b514a572 }
   - id: L1074
     title: "Banc : les sessions des bras (claude -p) déclenchent le hook de notification Discord de l'utilisateur — vécu 05-12 10 h 19 à 10 h 34 : « [perso] c1/c2 === FINI === … centres de pression » reçus par Sylvain en plein jeu, commits inexistants dans le vrai dépôt. Les bras doivent tourner sans les hooks de notification de l'utilisateur (variable d'environnement du banc lue par le hook, ou réglages isolés). Mesure : aucun message Discord pendant un banc"
     status: done

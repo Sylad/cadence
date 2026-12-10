@@ -75,6 +75,8 @@ export interface Lot {
   public?: string;
   /** Objectif du lot (clé `goal:`) : dit l'objectif quand le titre est périmé (`raf show`, `cadence ref`) ; absent = le titre. */
   goal?: string;
+  /** Cas d'acceptation du lot (clé `cas:`, L1044) : la liste finie qu'un lot à critère ouvert porte avant le code ; absente sans clé ou mal formée. */
+  cas?: string[];
   /** Périodicité en jours : le lot est récurrent, il reste `todo` et se refait (`last:`, posé à la main dans le plan). */
   every?: number;
   /** Dernier passage d'un lot récurrent ; absent = jamais fait. */

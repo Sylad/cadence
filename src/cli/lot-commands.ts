@@ -1,6 +1,7 @@
 // Les commandes qui écrivent le plan, un lot à la fois.
 import { relative } from 'node:path';
 import { refuseRedAcceptation, refuseUnevaluatedPlugin } from '../plan/raf-close-checks.js';
+import { avisDeDemarrage } from '../plan/critere-ouvert.js';
 import { statusCommand } from '../plan/raf-status.js';
 import { audit, isNonConformingVerdict, lotWork, planCommits, unreviewedWork } from '../plan/audit.js';
 import { short } from '../plan/check.js';
@@ -53,6 +54,8 @@ export function cmdSetStatus(c: Ctx): number | Promise<number> {
   if (command === 'drop' && values.reason) plan.note(rest[0], `abandonné : ${values.reason}`, today);
   plan.save();
   io.out(`${rest[0]} → ${status}`);
+  // L1044 : un critère ouvert sans liste finie de cas, ou sur plusieurs outils, se dit au démarrage — avant le code, pas à la 5e relecture.
+  avisDeDemarrage(plan, rest[0], status).forEach((l) => io.err(l));
   delivery.forEach((line) => io.out(line));
   touchedLot(plan, rest[0], values.verbose, io);
   if (status === 'done' && !rest[0].includes('/')) {

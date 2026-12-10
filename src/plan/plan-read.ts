@@ -1,6 +1,7 @@
 import { readApres } from './apres.js';
 import { isDay, type Day } from '../dates.js';
 import { RESOURCE_NAME, RESOURCES_BAD_LIST, SCREENS, STATUSES, type Gate, type Lot, type LotRepoDecl, type Screen, type Status, type Verdict } from './plan.js';
+import { readCas } from './critere-ouvert.js';
 import { readParent } from './plan-ids.js';
 import { readPlanned } from './plan-window.js';
 
@@ -94,6 +95,7 @@ export function normalizeLot(raw: Record<string, unknown>, problems: string[] = 
     ...(gate ? { gate } : {}),
     ...(typeof raw.public === 'string' && raw.public.trim() !== '' ? { public: raw.public.trim() } : {}),
     ...(typeof raw.goal === 'string' && raw.goal.trim() !== '' ? { goal: raw.goal.trim() } : {}),
+    ...readCas(raw.cas, problems),
     ...(Number.isInteger(raw.every) && (raw.every as number) > 0 ? { every: raw.every as number } : {}),
     ...(last ? { last } : {}),
     after,

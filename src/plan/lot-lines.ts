@@ -20,6 +20,7 @@ function headLines(lot: Lot, lots: Lot[]): string[] {
   const lines = [`${lot.id}  ${lot.status}  ${lot.title}`];
   if (lot.state) lines.push(`état : ${lot.state}`);
   if (lot.goal) lines.push(`goal : ${lot.goal}`);
+  (lot.cas ?? []).forEach((c, i) => lines.push(`cas ${i + 1} : ${c}`));
   const dates = [['créé', lot.created], ['démarré', lot.started], [lot.status === 'dropped' ? 'abandonné' : 'terminé', lot.finished]].filter(([, d]) => d);
   if (dates.length) lines.push(dates.map(([k, d]) => `${k} : ${d}`).join('  '));
   if (lot.delivered) lines.push(`livré : ${lot.delivered.date} ${lot.delivered.sha.slice(0, 7)}`);

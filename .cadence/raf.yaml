@@ -5272,7 +5272,7 @@ lots:
     finished: 2026-11-27
   - id: L922
     title: "D-43 : retrouver les mécanismes en installant cadence — inventaire des mécanismes du dossier developpeur (hooks, règles des CLAUDE.md, scripts, gardes) avec pour chacun générique ou personnel ; les génériques entrent dans le plugin et cadence init (désactivables dans cadence.yaml), ex. arrêt à heure fixe, modèle peu coûteux des agents de recherche, tassement de MEMORY.md, garde de rythme du quota ; vécu 27-11 : Sylvain, en changeant de PC, devrait tout retrouver ; mesure : un projet neuf avec cadence init sur mini-blue a les mécanismes génériques actifs sans geste manuel"
-    status: doing
+    status: done
     estimate: 3
     created: 2026-11-27
     started: 2026-12-10
@@ -5291,6 +5291,8 @@ lots:
       - { id: t12, title: "Règles de domaine optionnelles — `cadence init --regles carte` ou `--regles ecran` : jeu de règles et skill d'interface livrés par le greffon, posés à la demande (couvre R1, R2 ; détail docs/etudes/mecanismes-L922.md)", status: done }
     notes:
       - { date: 2026-12-10, text: "Revue 10-12 : 1re tranche (inventaire) conforme ; le portage et la mesure restent à t1-t12, le lot reste ouvert ; titres t1/t12 rétablis" }
+    review: { date: 2026-12-10, verdict: "conforme : revue auto e3d948db (.cadence/revues/cadence-L922.md), reporté sur main 0485fccd", commit: 3dfa19897d25ebf710b7a79aadf463f657a307eb }
+    finished: 2026-12-10
   - id: L923
     title: "raf start régénère un fichier dérivé du plan suivi par git (warhammer : frontend/public/plan-data/plan.json) dans l'arbre principal, puis cadence run refuse l'intégration parce que le run change le même fichier — vécu 27-11 L133 (refus-integration après 40 min, geste du lead : checkout du fichier + --reponse intègre) ; le run doit traiter un fichier dérivé du plan comme le plan lui-même (régénéré à l'intégration, pas un conflit) ; mesure : aucun refus-integration sur un fichier dérivé du plan"
     status: done

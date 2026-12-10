@@ -6224,9 +6224,12 @@ lots:
     finished: 2026-12-10
   - id: L1024
     title: "Rejeu après une erreur vitest non rattachée à un test (Timeout calling onTaskUpdate, 7 passes, étude L1019 § 6) : rejouer une fois les fichiers en cours, à workers réduits ; mesure : 0 passe L1001-like"
-    status: todo
+    status: done
     estimate: 0.5
     created: 2026-12-02
+    review: { date: 2026-12-10, verdict: "conforme : revue auto 3763ccc4 (.cadence/revues/cadence-L1024.md), reporté sur main 70fc1c99", commit: 70fc1c99501fbeca86e94c3731f5b69e49c3288d }
+    started: 2026-12-10
+    finished: 2026-12-10
   - id: L1025
     title: "Rejeu seul différé quand la charge est haute (service-version-l984, 3 passes, étude L1019 § 6) : attendre que la charge redescende sous un seuil ou rejouer deux fois ; à décider avec L1022"
     status: todo

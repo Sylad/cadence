@@ -13,10 +13,11 @@ afterAll(cleanupTempDirs);
 // n'a pas parlé ; le modèle d'une étape d'orchestrate reste celui de son --model ; scripts/jetons-agents.mjs lit les jetons par livraison.
 const root = join(import.meta.dirname, '..');
 const frontmatter = (f: string) => parse(/^---\n([\s\S]*?)\n---/.exec(readFileSync(join(root, 'agents', f), 'utf8'))![1]) as Record<string, unknown>;
-const MECANIQUES: Record<string, string> = { 'livreur.md': 'sonnet', 'precheck-reader.md': 'sonnet' };
+// L922/t6 : qa-reviewer (lecture et mesure dans un navigateur, sans jugement de code) passe aussi sur sonnet.
+const MECANIQUES: Record<string, string> = { 'livreur.md': 'sonnet', 'precheck-reader.md': 'sonnet', 'qa-reviewer.md': 'sonnet' };
 
 describe('L757 — modèle des agents du plugin', () => {
-  it('livreur et precheck-reader déclarent sonnet ; les autres, juges compris, ne déclarent aucun modèle (ils héritent)', () => {
+  it('livreur, precheck-reader et qa-reviewer (L922/t6) déclarent sonnet ; les autres, juges compris, ne déclarent aucun modèle (ils héritent)', () => {
     const agents = readdirSync(join(root, 'agents')).filter((f) => f.endsWith('.md'));
     expect(agents).toContain('code-reviewer.md');
     for (const f of agents) expect([f, frontmatter(f).model]).toEqual([f, MECANIQUES[f]]);

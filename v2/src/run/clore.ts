@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { etatVu, occupantRun, oublierReglages, sauver, type Etat } from './run.js';
 import { arreterEtDire } from '../processus.js';
 import { listePlafond } from '../../../scripts/plafond-escalade.mjs';
+import { listeConnexion } from '../../../scripts/connexion-run.mjs';
 import { listePerimeAuLancement } from '../../../scripts/environnement-run.mjs';
 import { etatAReviser } from '../../../scripts/sans-integration-run.mjs';
 
@@ -78,13 +79,16 @@ export function integration(e: Etat): { integre: boolean; cible: string; absents
   } catch (x) { return { integre: false, cible: '', absents: `inconnu (${(x as Error).message})` }; }
 }
 
+/** Un run rendu dès son lancement (plafond de coût, environnement périmé, connexion perdue) : la ligne de --liste, ou null. */
+const renduAuLancement = (e: Etat): string | null => listePlafond(e) ?? listePerimeAuLancement(e) ?? listeConnexion(e);
+
 /** L'état que --liste montre, et pour un run fini non intégré le nombre de ses commits absents de la cible. */
 export function etatListe(e: Etat): { etat: string; absents?: string } {
   if (e.clos) {
     const quand = `clos le ${e.clos.date.slice(0, 10)}`, etait = `était ${e.etat}${e.clos.restes?.length ? ` ; ${e.clos.restes.join(' ; ')}` : ''}`;
     return { etat: e.clos.integre ?? !e.clos.force ? `integre a la main (${e.cible} = ${e.clos.cible.slice(0, 7)}), ${quand} (${etait})` : `${quand} sans intégration, travail archivé : cadence run --archives (${etait})` };
   }
-  const plafond = listePlafond(e) ?? listePerimeAuLancement(e); // rendu au plafond dès son lancement, ou refusé pour son environnement : ni branche ni worktree
+  const plafond = renduAuLancement(e); // rendu au plafond dès son lancement, refusé pour son environnement ou sa connexion (L922) : ni branche ni worktree
   if (plafond) return { etat: plafond };
   const vu = etatVu(e);
   if (vu === 'integre' || vu === 'en-cours') return { etat: vu };

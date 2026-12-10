@@ -12,6 +12,7 @@ import { cmdPlan } from './cli/plan-commands.js';
 import { cmdCheck, cmdCommits, cmdEvents, cmdExport, cmdGantt, cmdList, cmdNews, cmdNow, cmdRef, cmdShow } from './cli/read-commands.js';
 import { cmdGate, cmdHook } from './cli/gates.js';
 import { cmdInit, cmdMigrate, cmdSkills } from './cli/setup-commands.js';
+import { cadenceInit } from './cli/init-cadence.js';
 import { cmdSpec, cmdSpecChecks } from './cli/spec-commands.js';
 import { cmdSession, cmdSessionAll } from './cli/session-commands.js';
 import { cmdConstat, cmdDeliver, cmdMarquer, cmdLocal, cmdVerify } from './cli/deliver-commands.js';
@@ -24,6 +25,7 @@ import { cmdDemande } from './cli/demande-commands.js';
 import { cmdEval } from './cli/eval-commands.js';
 import { cmdRelecture } from './cli/relecture-command.js';
 import { claudeHook } from './hook/claude-hook.js';
+import { claudeHookGarde } from './gardes/gardes-hook.js';
 import { refCommand } from './ref/command.js';
 import { releaseMarquee } from './release/release.js';
 import { cadenceHome } from './registre/registry.js';
@@ -39,7 +41,7 @@ const HELP = `cadence — une méthode de travail qui vit dans le dépôt ; raf 
 
 Une seule aide : « raf --help », « cadence --help » et « cadence help » impriment ce texte. « cadence raf … » est « raf … ».
 
-  raf init [--project nom] [--prefix L] [--no-hook]
+  raf init [--project nom] [--prefix L] [--no-hook]   le plan seul ; cadence init y ajoute les mécanismes génériques (L922)
   raf add "titre" [--estimate j] [--quickwin] [--visible [--screen page|component|journey]] [--spec] [--local] [--public "titre public"] [--every jours] [--after L2,L4] [--uses banc,passerelle] [--planned AAAA-MM-JJ..AAAA-MM-JJ] [--set champ=valeur]… [--parent L3] [--id AB-1.2 [--under AB-1]]
   raf estimate <id> <jours>   remplace l'estimation d'un lot existant (archivé compris) ; --id pose un identifiant libre conforme à plan.idPattern (cadence.yaml), --under en fait un sous-lot à plat (parent: AB-1, hors préfixe), --parent une sous-tâche
   raf public <id> "titre public" | --clear   titre du lot dans le langage du public (pages Nouveautés et Plan)
@@ -66,7 +68,8 @@ Une seule aide : « raf --help », « cadence --help » et « cadence help » im
   cadence vitesse [--cdp http://hôte:9222] [--route /chemin] [--json] [--sans-garder]   mesure de vitesse en vrai Chrome (L1013) : joue les pages de la clé vitesse: de cadence.yaml (à défaut les routes du fichier d'attendus QA) dans le Chrome à écran joint par CDP (vitesse.cdp), CPU ralenti 4× et réseau 4G, relève LCP, CLS et INP (interaction déclarée par page), les compare au budget et à la mesure précédente (.cadence/vitesse/mesures.json) ; code 1 dépassement ou régression, 3 passe partielle, 2 refus, dont aucun Chrome CDP joignable ou un Chrome sans tête : jamais de repli headless (docs/vitesse.md)
   cadence ecriture [chemin…] [--nouveautes] [--dir docs/nouveautes] [--jour J | --depuis J] [--seuil 25] [--seuil-consigne 20] [--json | --resume] [--strict]   écriture courte contrôlée (L803) : signale sans réécrire les phrases de plus de 25 mots (20 pour une consigne), la voix passive et le point-virgule des Nouveautés (sans chemin) ou des fichiers donnés (rapports de revue .md, .txt, .json), puis donne la moyenne de mots par phrase ; seuils de la clé ecriture: de cadence.yaml ; code 1 avec --strict et un signal, 2 option ou fichier illisible (docs/ecriture.md)
   cadence analyse [--init | --ecrire | --migrer] [--contre <ref>] [--outil <nom>]   analyse statique par techno (L801) : joue chaque outil de la clé analyse: de cadence.yaml (ESLint, tsc, ruff, Checkstyle, PMD, CPD, SpotBugs, SARIF) et le formateur détecté du projet (L1070 : Prettier, ruff format, Spotless, google-java-format, gofmt, en vérification, base gelée au premier passage ; sinon il le dit), compte ses violations par fichier et règle contre sa ligne de base versionnée (.cadence/analyse/<nom>.json) ; seules les nouvelles font échouer (code 1), --ecrire fige une baisse, une hausse jamais ; la porte de cadence run la joue contre la cible ; code 2 si un outil ne rend aucun rapport lisible (docs/analyse.md)
-  cadence claude-hook retour|attente|pipe|bornes   hook du plugin (hooks/hooks.json) : lit le JSON de Claude Code sur l'entrée standard ; retour imprime le geste d'un refus connu, attente le rappel contre la boucle d'attente, pipe le refus du pipe qui masque le code de sortie, bornes (après Write|Edit) la ligne et la limite d'un fichier qui dépasse sa borne de cadence.yaml « bounds » ; sort toujours en 0
+  cadence claude-hook retour|attente|pipe|bornes|processus|arret|heure|compactage|modele-agent   hook du plugin (hooks/hooks.json) : lit le JSON de Claude Code sur l'entrée standard ; retour imprime le geste d'un refus connu, attente le rappel contre la boucle d'attente, pipe le refus du pipe qui masque le code de sortie, bornes (après Write|Edit) la ligne et la limite d'un fichier qui dépasse sa borne de cadence.yaml « bounds » ; les gardes de L922 (clé gardes:, docs/gardes.md) : processus refuse pkill, killall, pgrep -f, fuser -k et un kill par port ou de la session, arret refuse un lancement entre lead.arret et lead.reprise (sauf CADENCE_ACCORD_ARRET), heure donne l'heure et les échéances, compactage la consigne de PreCompact, modele-agent le modèle d'un agent de lecture lancé sans modèle ; sort toujours en 0
+  cadence init [--project nom] [--prefix L] [--no-hook] [--regles carte|ecran]… | init --verifier   socle des mécanismes génériques (L922, docs/gardes.md) : raf init s'il manque un plan, cadence.yaml (gardes:, lead.arret et reprise, session.memoire.tasser, borne de CLAUDE.md, réglages commentés), bloc de règles génériques dans CLAUDE.md, tmp/ ignoré ; n'écrase rien ; --regles pose les règles d'une carte ou le skill d'écran ; --verifier dit si les gardes sont toujours branchées (greffon activé, cadence sur le PATH), code 1 sinon
   cadence run "<demande>" [--piece chemin]… [--modele opus|fable] | run --reponse <id> "<texte>" | run --liste | run --clore <id> | run --archives   cadence 2 : une demande, une session (Opus par défaut ; brief gagnant du banc, hook de lecture ; registre des demandes : --demande-humaine ou --registre D-n, rien sans elles), porte complète une fois, intégration en avance rapide ; le plan et deliver restent ceux-ci
   cadence local start <lot> [--ttl minutes] | local done <lot> | local abort <lot>   tâche locale du lead (lot posé par raf add --local) : start verrouille le dépôt (deliver, raf move, spec reseal et green y sont refusés) et passe le lot à doing (mis en attente comme raf start sur une branche tenue, L948), refusé si un autre porteur du verrou ou un autre lot du dépôt est en cours ; le verrou est déclaré (60 min par défaut), tenu sans processus jusqu'à done ou abort, signalé en ⚠ par lead tour au-delà du délai ; done joue la porte du projet UNE fois, libère le dépôt si elle est verte (la capture, la revue du diff, cadence deliver et raf done restent au lead) et le garde verrouillé sinon ; abort libère sans porte
   raf start <id>        raf done <id> [--force]        raf drop <id> [--reason texte]
@@ -182,6 +185,22 @@ export function run(argv: string[], io: Io): number | Promise<number> {
   }
 }
 
+/** `cadence init` (L922) : le socle des mécanismes génériques, hors de la table des commandes de raf (`raf init` reste le plan seul). */
+export function initCadence(argv: string[], io: Io): number | Promise<number> {
+  setPlanNotice(io.err);
+  setConfigNotice(io.err);
+  if (argv.includes('--help') || argv.includes('-h')) {
+    io.out(HELP);
+    return 0;
+  }
+  try {
+    const result = cadenceInit(argv, io, run);
+    return result instanceof Promise ? result.catch((e: unknown) => failure(e, io)) : result;
+  } catch (e) {
+    return failure(e, io);
+  }
+}
+
 function failure(e: unknown, io: Io): number {
   if (e instanceof RafError) {
     io.err(`raf: ${e.message}`);
@@ -217,7 +236,11 @@ const BEFORE_PLAN: Record<string, (c: EarlyCtx) => number | Promise<number> | nu
     })),
   migrate: cmdMigrate,
   // Le hook du plugin « retour → geste » : sort toujours en 0, avant toute lecture du plan.
-  'claude-hook': (c) => claudeHook(c.rest[0], () => (c.io.stdin ? c.io.stdin() : readFileSync(0, 'utf8')), c.io.out),
+  'claude-hook': (c) => {
+    const input = () => (c.io.stdin ? c.io.stdin() : readFileSync(0, 'utf8'));
+    // L922 : les gardes du greffon (processus, arret, heure, compactage, modele-agent), puis les hooks d'avant
+    return claudeHookGarde(c.rest[0], input, c.io.out, { env: c.io.env, now: c.io.now() }) ?? claudeHook(c.rest[0], input, c.io.out);
+  },
   spec: cmdSpecChecks,
   session: (c) => cmdSessionAll(c, run),
   attente: (c) => cmdAttente(c, run),

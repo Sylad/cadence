@@ -40,7 +40,34 @@ export function readLeadArret(parent: string): number[] | null {
   return [...new Set(minutes as number[])].sort((x, y) => x - y);
 }
 
-const hhmm = (minutes: number): string => {
+/** L922/t2 : l'heure de reprise du matin quand `lead.reprise` n'est pas posée. */
+const REPRISE_DEFAUT = 6 * 60;
+
+/**
+ * Clé `lead.reprise` du cadence.yaml du dossier du lead (L922/t2) : l'heure « hh:mm » où les lancements reprennent le matin, après la dernière
+ * échéance de `lead.arret` ; absente = 06:00. Une autre valeur est refusée en nommant la clé.
+ */
+export function readLeadReprise(parent: string): number {
+  const found = readLeadBlock(parent, 'lead.reprise', 'une heure « hh:mm »');
+  const r = found?.block.reprise;
+  if (r == null) return REPRISE_DEFAUT;
+  const m = typeof r === 'string' ? arretMinutes(r) : null;
+  if (m === null || m === DAY_MINUTES) throw new RafError(`${found!.file} : lead.reprise doit être une heure « hh:mm » (ex. « 06:00 »), pas ${JSON.stringify(r)}`);
+  return m;
+}
+
+/**
+ * Vrai quand `now` tombe dans la fenêtre d'arrêt : de la dernière échéance de `arrets` jusqu'à `reprise` le lendemain matin. Une dernière échéance à
+ * minuit (1440) ne couvre que la nuit, de 00:00 à la reprise.
+ */
+export function dansArret(arrets: readonly number[], reprise: number, now: Date): boolean {
+  const last = arrets.at(-1);
+  if (last === undefined) return false;
+  const m = now.getHours() * 60 + now.getMinutes();
+  return last <= reprise ? m >= last && m < reprise : m >= last || m < reprise;
+}
+
+export const hhmm = (minutes: number): string => {
   const m = minutes % DAY_MINUTES;
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 };
@@ -61,7 +88,7 @@ export function arretSuffix(arrets: readonly number[], now: Date, runMinutes: nu
 }
 
 /** La durée médiane d'un run (minutes) que cadence perf lit sous `dir`, fenêtre courante ; `null` sans run fini ou quand perf ne lit pas le dossier. */
-function runMedianMinutes(dir: string, today: Day): number | null {
+export function runMedianMinutes(dir: string, today: Day): number | null {
   try {
     const m = readPerf(dir, today, undefined, () => {}).durations.run?.current;
     return typeof m === 'number' && Number.isFinite(m) && m > 0 ? m : null;

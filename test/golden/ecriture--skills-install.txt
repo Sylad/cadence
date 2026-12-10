@@ -54,7 +54,7 @@ has none.
   the brief had no report file: a verdict whose evidence nobody can read is lost.
 - With no `Report file:` line in the brief, give the complete report in your reply.
 --- neuf : .claude/agents/cadence-livreur.md (76 lignes, empreinte 2fMjORfhabC3-5SNFDgHHy)
---- neuf : .claude/agents/cadence-qa-reviewer.md (227 lignes, empreinte o0EWSxH9WAmFFvljCd3_L_)
+--- neuf : .claude/agents/cadence-qa-reviewer.md (228 lignes, empreinte 182A3J-k9lfSEvAWJqds_r)
 --- neuf : .claude/agents/cadence-reference-analyst.md
 ---
 name: cadence-reference-analyst

@@ -36,3 +36,11 @@ process.env.CADENCE_SERVICE_ROOT = tempDir();
 // L1056 : sans plafond mémoire (run.memoryMax) dans la suite : ni scope systemd par commande de porte, ni ligne de repli sur une machine sans systemd ;
 // les tests du plafond (plafond-memoire-l1056) le posent eux-mêmes.
 process.env.CADENCE_MEMORY_MAX = 'false';
+
+// L922/t10 : lead tour joue chaque semaine l'audit des dépendances des projets (npm audit, réseau) ; jamais dans la suite. Les tests des failles
+// passent leur propre lanceur à tourSecuriteLines et retirent la variable.
+process.env.CADENCE_SECURITE = 'off';
+
+// L922/t11 : cadence run vérifie la connexion de Claude Code (claude auth status) avant d'ouvrir la session ; dans la suite, le faux claude des tests
+// ne sait pas répondre à cette commande : la vérification joue `true` (connecté). Les tests de la connexion posent leur propre commande.
+process.env.CADENCE_CONNEXION = 'true';

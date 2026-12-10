@@ -20,7 +20,7 @@ import { lotDuPlan } from './nouveautes-du-run.mjs';
 /** Les outils de bin/cadence.js hors `spec` (ses verbes autres que check|qa sont refusés par le hook) ; une session de run n'en lance aucun, sauf ceux
  * d'OUTILS_PERMIS dans les limites du hook. */
 export const OUTILS_CADENCE = ['run', 'sondes', 'analyse', 'ecriture', 'vitesse', 'raf', 'news', 'session', 'deliver', 'verify', 'eval', 'skills', 'lead', 'suivant', 'moteur', 'corrections', 'perf',
-  'cost', 'inspect', 'ref', 'config', 'release', 'local', 'claude-hook', 'migrate', 'relecture'];
+  'cost', 'inspect', 'ref', 'config', 'release', 'local', 'claude-hook', 'migrate', 'relecture', 'init'];
 const SPEC_DU_LEAD = ['green', 'reseal'];
 /** Les outils de cadence qu'une session de run peut lancer, options bornées par le hook (cadence-permise.mjs). */
 export const OUTILS_PERMIS = ['analyse'];

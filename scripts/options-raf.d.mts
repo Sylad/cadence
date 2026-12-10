@@ -72,6 +72,9 @@ export declare const OPTIONS_RAF: {
   readonly 'sans-rendu': { readonly type: 'boolean' };
   readonly out: { readonly type: 'string' };
   readonly seuil: { readonly type: 'string' };
+  readonly tasser: { readonly type: 'boolean' };
+  readonly verifier: { readonly type: 'boolean' };
+  readonly regles: { readonly type: 'string'; readonly multiple: true };
   readonly 'model-b': { readonly type: 'string' };
   readonly double: { readonly type: 'boolean' };
   readonly largeur: { readonly type: 'string' };

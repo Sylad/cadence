@@ -19,6 +19,8 @@ import { addHold, cadenceHome, liveRuns, releaseHold, runNamedBy } from '../regi
 import { perfHeader } from '../perf/perf.js';
 import { tourInspectLines } from '../inspect/inspect-read.js';
 import { tourQuotaLines } from '../lead/quota-tour.js';
+import { tourRythmeLines } from '../lead/rythme.js';
+import { tourGardesLines } from '../gardes/tour-gardes.js';
 import { tourBancLines } from '../lead/bench-tour.js';
 import { serviceVersionLines } from '../service-version.js';
 import { tourReviewLines } from '../review/review-advice.js';
@@ -223,6 +225,8 @@ export function cmdLead(c: EarlyCtx): number {
     // … puis l'alerte de la garde de publication : un banc complet rouge (avant une publication) ou un banc ciblé rouge, à rejouer
     for (const l of [
       ...expiredHoldLines(io.now()), ...localOverdueLines(roots, io.now()), ...tourQuotaLines(io.env, roots, io.now().getTime()),
+      // … L922 : le rythme du quota (⚠ quand la projection tombe avant la remise à zéro), les gardes débranchées, la connexion et les failles
+      ...tourRythmeLines(io.env, parent, io.now().getTime(), cap), ...tourGardesLines(parent, io.env, roots, io.now()),
       ...tourBancLines(roots, io.env),
       // … puis les dépôts qu'une publication ou un banc tient (L956), avec ce qui reste bloqué : ceux que la ligne suivante saute (même registre)
       ...tourTenueLines(entries, io.env, io.now(), cadenceHome()),

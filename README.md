@@ -53,7 +53,7 @@ Details: [docs/skills.md](docs/skills.md) and [docs/cadence-hud.md](docs/cadence
 - [docs/deliver.md](docs/deliver.md): CI, deploy, verify, mark lots delivered (≠ finished); [remote gate](docs/remote-gate.md); [page speed](docs/vitesse.md).
 - [docs/spec.md](docs/spec.md): sheets; [`cadence inspect`](docs/perf.md#inspection-of-a-days-runs-l627-l854); [`cadence cost`](docs/cost.md) before a bench.
 - [docs/ref.md](docs/ref.md): reference documents and their coverage by the lots; [static analysis](docs/analyse.md); [short writing](docs/ecriture.md).
-- [docs/lead.md](docs/lead.md): the lead workflow, the `livreur` agent, and [the memory index warning](docs/session.md#memory-index-size-l442) (L442).
+- [docs/lead.md](docs/lead.md): the lead, `livreur` agent, [memory index](docs/session.md#memory-index-size-l442), [guards, `cadence init`](docs/gardes.md).
 - [docs/overview.md](docs/overview.md): the longer introduction and the map of every page; [docs/fonctionnement.md](docs/fonctionnement.md): how it works.
 - [docs/stabilite.md](docs/stabilite.md): guaranteed, [English names, French messages](docs/stabilite.md#languages); [docs/qualite.md](docs/qualite.md).
 - [docs/whats-new.md](docs/whats-new.md) and [CHANGELOG.md](CHANGELOG.md): what changed; [docs/config.md](docs/config.md): where cadence writes.

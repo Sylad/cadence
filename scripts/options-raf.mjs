@@ -78,6 +78,10 @@ export const OPTIONS_RAF = Object.freeze({
     'sans-rendu': { type: 'boolean' },
     out: { type: 'string' },
     seuil: { type: 'string' },
+    // L922 : cadence session close --tasser (index MEMORY.md), cadence init --verifier et --regles carte|ecran.
+    tasser: { type: 'boolean' },
+    verifier: { type: 'boolean' },
+    regles: { type: 'string', multiple: true },
     'model-b': { type: 'string' },
     double: { type: 'boolean' },
     largeur: { type: 'string' },

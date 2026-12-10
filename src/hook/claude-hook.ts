@@ -33,7 +33,7 @@ const SHELL_TOKEN = /"(?:\\[\s\S]|[^"\\])*"?|'[^']*'?|\\[\s\S]|&&|\|\||\|&|[;|\n
 const SEPARATOR = /^(?:&&|\|\||\|&|[;|\n])$/;
 
 /** Découpe la commande aux séparateurs du shell hors guillemets : le premier mot de chaque segment est la commande jouée. */
-function splitSegments(command: string): string[] {
+export function splitSegments(command: string): string[] {
   const segments = [''];
   for (const [token] of command.matchAll(SHELL_TOKEN)) {
     if (SEPARATOR.test(token)) segments.push('');
@@ -50,7 +50,7 @@ function splitSegments(command: string): string[] {
 const COMMAND_PREFIX = /^(?:[A-Za-z_]\w*=\$\(|[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|[^\s"'])*\s+|[({!]+\s*|(?:if|then|elif|else|do|while|until|time|command|exec|sudo|nohup|env|npx|(?:npm|pnpm|yarn)\s+(?:exec|dlx))\s+(?:-[-\w=]*\s+)*)/;
 
 /** Les mots d'un segment après ses préfixes (COMMAND_PREFIX), sans les `)` et `}` fermants collés au dernier mot. */
-function commandWords(segment: string): string[] {
+export function commandWords(segment: string): string[] {
   let rest = segment.trim();
   for (;;) {
     const next = rest.replace(COMMAND_PREFIX, '');
@@ -61,7 +61,7 @@ function commandWords(segment: string): string[] {
 }
 
 /** Un segment cadence/raf : le premier mot est cadence ou raf (avec ou sans chemin). Rend le programme (cadence ou raf) suivi de ses mots, ou null. */
-function cadenceArgs(segment: string): string[] | null {
+export function cadenceArgs(segment: string): string[] | null {
   const words = commandWords(segment);
   const program = /^(?:\S*\/)?(cadence|raf)$/.exec(words[0]!)?.[1];
   return program ? [program, ...words.slice(1)] : null;

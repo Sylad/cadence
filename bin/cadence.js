@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { COMMANDES_RETIREES, run } from '../dist/cli.js';
+import { COMMANDES_RETIREES, initCadence, run } from '../dist/cli.js';
 
 const [tool, ...args] = process.argv.slice(2);
 const io = {
@@ -30,6 +30,9 @@ if (tool === 'run') {
   // Mesure de vitesse en vrai Chrome joint par CDP (L1013) : un script sans dépendance, comme les sondes ; jamais de Chromium sans tête.
   const vitesse = await import('../scripts/vitesse.mjs');
   process.exitCode = await vitesse.main(args, io);
+} else if (tool === 'init') {
+  // Le socle des mécanismes génériques (L922) : raf init s'il manque un plan, puis gardes, règles et réglages ; « raf init » reste le plan seul.
+  process.exitCode = await initCadence(args, io);
 } else if (tool === 'raf') {
   process.exitCode = await run(args, io);
 } else if (['news', 'session', 'deliver', 'verify', 'eval', 'skills', 'lead', 'suivant', 'moteur', 'corrections', 'perf', 'cost', 'inspect', 'spec', 'ref', 'config', 'release', 'local', 'claude-hook', 'migrate', 'relecture'].includes(tool)) {

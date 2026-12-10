@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { parse } from 'yaml';
 import { RafError } from '../plan/plan.js';
 import { claudeConfigDir, projectLogDir } from '../session-claude/launch.js';
@@ -112,4 +112,55 @@ export function tourMemoryLines(env: MemoryEnv, parent: string): string[] {
     const message = (e as Error).message;
     return / : memory/.test(message) ? [`cadence.yaml · ✗ erreur : ${message.replace(/^.*cadence\.yaml : /, '')}`] : [];
   }
+}
+
+/** L922/t8 : l'index secondaire où le tassement déplace les entrées datées, à côté de MEMORY.md. */
+const SECONDAIRE = 'index-secondaire.md';
+/** Une ligne qui dit une règle de comportement : jamais déplacée, même datée. */
+const REGLE = /\b(?:règle|toujours|jamais|ne pas|interdit|obligatoire|doit|must|never|always)\b/i;
+const POINTEUR = `- [Index secondaire](${SECONDAIRE}) : entrées datées tassées par cadence session close --tasser (aucune note supprimée)`;
+
+/** Les lignes que le tassement peut déplacer : datées, sans ⚠, sans règle de comportement ; dans l'ordre du fichier (les plus anciennes en tête). */
+const deplacable = (line: string): boolean => DATED.test(line.replace(/\r$/, '')) && !line.includes('⚠') && !REGLE.test(line);
+
+/**
+ * L922/t8 (S13) : tasse l'index MEMORY.md du dossier `dir` sous `max` octets, sans modèle. Déplace vers `index-secondaire.md` (à côté) des entrées
+ * datées, dans l'ordre du fichier, jamais une ligne ⚠ ni une règle de comportement ; aucune note n'est supprimée, MEMORY.md garde une ligne vers
+ * l'index secondaire. Écrit l'index secondaire avant MEMORY.md : une coupure laisse un doublon, jamais une perte. Rend les lignes du rapport.
+ */
+export function tasserIndex(env: MemoryEnv, dir: string, max: number, today: string): string[] {
+  const file = memoryIndexPath(env, dir);
+  let text: string;
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'ENOENT' ? [] : [`\nMémoire : tassement impossible, MEMORY.md illisible (${(e as Error).message.split('\n')[0]})`];
+  }
+  const avant = Buffer.byteLength(text);
+  if (avant <= max) return [];
+  const lines = text.split('\n');
+  const pointeur = lines.some((l) => l.includes(`(${SECONDAIRE})`)) ? [] : [POINTEUR];
+  const gardees = [...lines];
+  const deplacees: string[] = [];
+  const taille = () => Buffer.byteLength([...pointeur, ...gardees].join('\n'));
+  for (let i = 0; i < gardees.length && taille() > max;) {
+    if (deplacable(gardees[i]!)) deplacees.push(...gardees.splice(i, 1));
+    else i++;
+  }
+  if (!deplacees.length) return [`\nMémoire : MEMORY.md pèse ${avant} octets (seuil ${max}) et n'a aucune entrée datée à tasser (règles, ⚠ et lignes non datées restent) — à l'humain de regrouper`];
+  const secondaire = join(dirname(file), SECONDAIRE);
+  appendFileSync(secondaire, `${existsSync(secondaire) ? '\n' : '# Index secondaire de la mémoire\n\n'}## Tassé le ${today}\n\n${deplacees.join('\n')}\n`);
+  const titre = gardees.findIndex((l) => l.trim() !== '');
+  gardees.splice(titre >= 0 && /^#/.test(gardees[titre]!) ? titre + 1 : 0, 0, ...pointeur);
+  writeFileSync(file, gardees.join('\n'));
+  const apres = Buffer.byteLength(gardees.join('\n'));
+  return [
+    `\nMémoire : index tassé : ${deplacees.length} entrée(s) datée(s) déplacée(s) vers ${SECONDAIRE}, MEMORY.md ${avant} → ${apres} octets (seuil ${max})`,
+    ...(apres > max ? ['  encore au-dessus du seuil : ce qui reste est règle, ⚠ ou non daté — à l\'humain de regrouper'] : []),
+  ];
+}
+
+/** Le tassement de `session close --tasser` (ou de `session.memoire.tasser: on`), au seuil du cadence.yaml lu. */
+export function tasserLines(env: MemoryEnv, dir: string, configFile: string, today: string): string[] {
+  return tasserIndex(env, dir, readMemoryIndexMax(configFile) ?? MEMORY_INDEX_MAX_BYTES, today);
 }

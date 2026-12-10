@@ -11,3 +11,6 @@ process.env.CADENCE_HOME = dossierTemp('cadence-home-');
 // L1056 : sans plafond mémoire (run.memoryMax) dans la suite : ni scope systemd par commande de porte, ni ligne de repli sur une machine sans systemd ;
 // les tests du plafond (plafond-memoire-l1056) le posent eux-mêmes.
 process.env.CADENCE_MEMORY_MAX = 'false';
+
+// L922/t11 : la vérification de la connexion de cadence run joue `true` dans la suite (le faux claude des tests ne connaît pas « auth status »).
+process.env.CADENCE_CONNEXION = 'true';

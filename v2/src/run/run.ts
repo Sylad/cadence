@@ -6,7 +6,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath } from 'node:url'; import type { VerifierConnexion } from '../../../scripts/connexion-run.mjs';
 import { parse } from 'yaml'; import { noterTueuse } from '../../../scripts/commandes-hote.mjs'; // L897 : une session tuée par sa propre commande
 import { argsClaude, creerExecuteur, libererReglages, lire, noterPasse, OUTILS_INTERDITS, type Executeur } from '../session/claude.js';
 import { ajouterSession, claudeVide } from '../session/environnement.js';
@@ -465,7 +465,7 @@ export const nouvelIdRun = (pid = process.pid, quand = new Date()) => `${quand.t
 export const ID_RUN = /^\d{14}-\d+$/;
 /** `modeleRaison` : d'où vient `modele` (--modele, CADENCE_RUN_MODELE) ; sans `modele`, opus « par défaut ». `id` : celui que le lanceur --fond a choisi. */
 export function executerRun(a: { id?: string; repo: string; demande: string; pieces?: string[]; taille?: string; complet?: boolean; lot?: string; registre?: string; modele?: string; modeleRaison?: string; exec?: Executeur;
-  sansMaquette?: boolean; sansIntegration?: boolean; // L875 : le bras témoin de la mesure de l'étape maquette ; L1123 : porte verte, la cible ne bouge pas
+  sansMaquette?: boolean; sansIntegration?: boolean; connexion?: VerifierConnexion; // L875 : le bras témoin de la mesure de l'étape maquette ; L1123 : porte verte, la cible ne bouge pas
   out: (l: string) => void; sansPorte?: boolean; raf?: string; maintenant?: () => Date; attendre?: ((ms: number) => void) | null; journal?: string; sondeMemoire?: Sonde }): Etat {
   const choisi = modeleRun(a.modele); // avant le worktree : un modèle inconnu ne crée rien, une entrée --registre absente non plus
   const repo = git(a.repo, 'rev-parse', '--show-toplevel'), cible = git(repo, 'rev-parse', '--abbrev-ref', 'HEAD');
@@ -494,7 +494,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
     demande: a.demande, pieces: aig.pieces.map((p) => chemin(worktree, p)), taille: a.taille ?? 'fonction', mode: aig.mode, modele, acces_cluster: cfg(worktree).o.prodAccess === true, registre: a.registre, ...(a.lot ? { lot: a.lot } : {}),
     ...(nommees.nommeSpec ? { spec_check: true } : {}), ...(visible ? { lot_visible: true } : {}), ...champsSansIntegration(a.sansIntegration),
     ...champsDepart(depart, plafond), ...sousTaches.champs, ...(a.journal ? { journal: a.journal } : {}), session: crypto.randomUUID(), cout_usd: 0, etat: 'en-cours', detail: '', debut: new Date().toISOString() };
-  const refuse = demarrerOuRefuser(e, { sauver, verrouiller, rendre: () => rendreVerrou(fichierVerrou(e.fichier)), retirer: retirerRun, out: a.out }); // refusé avant la session, 0 $ ; état écrit et verrouillé avant npm ci
+  const refuse = demarrerOuRefuser(e, { sauver, verrouiller, rendre: () => rendreVerrou(fichierVerrou(e.fichier)), retirer: retirerRun, out: a.out, a }); // refusé avant la session, 0 $ ; état écrit et verrouillé avant npm ci
   if (refuse) return refuse;
   a.out(`cadence run ${id} : session ${modeleDit(modele, depart.raison)} en mode ${aig.mode} (${aig.raison}) dans ${worktree}${aig.migration ? ` ; cadence.yaml : ${aig.migration}` : ''}`);
   [...sousTaches.lignes, ...lignesRepli(`cadence run ${id}`, memoire, { sonde: a.sondeMemoire, quoi: ['session', 'porte'] })].forEach((l) => a.out(l)); // sans systemd utilisateur (macOS), le plafond non appliqué, dit une fois

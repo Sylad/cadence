@@ -74,6 +74,8 @@ lead:
   ux: human                 # human | lead — default human (L197)
   contextThreshold: 120000  # tokens of context from which the lead starts nothing new (L437; 150000 before L938)
   arret: 19:30/20:00        # the evening deadlines, local time — absent by default (L904)
+  reprise: "06:00"          # launches resume in the morning — default 06:00 (L922)
+  rythme: on                # on | off — the quota pace line of lead tour, default on (L922)
 ```
 
 | Key | Default | Effect | Tour line |
@@ -82,6 +84,9 @@ lead:
 | `ux` | `human` | who records `raf ux` for a visible lot ([lead](lead.md)) | `verdict UX : lead …` when `lead`, last line |
 | `contextThreshold` | `120000` | an integer ≥ 1 read by `cadence session context` ([lead](lead.md)); `150000` until L938, lowered for shorter lead sessions | none |
 | `arret` | none | one or more local times `hh:mm` separated by `/`: the deadlines of the evening; `00:00` (or `24:00`) is the end of the day, not its start. The slots line of `lead tour` and `lead release` then gives the time and what is left before each deadline, with `⚠ trop tard pour un run de ~N min` when less than the median run (the `run` wall time of `cadence perf`, 30 min without one) is left ([lead](lead.md#the-evening-deadlines-leadarret)) | `… · créneaux libres : 1 sur 3 · il est 19:05 · 19:30 dans 25 min ⚠ trop tard pour un run de ~30 min · 20:00 dans 55 min` |
+
+`reprise` and `rythme` (L922) feed the guard `arret` and the quota pace line of `lead tour`: [gardes](gardes.md). The keys `gardes:`
+and `securite:` of a project or a lead folder, and `session.memoire.tasser`, are described there too; `cadence init` writes them.
 
 Any other value is refused with the key at fault (`cadence.yaml · ✗ erreur : lead.chain doit être « on » ou « off », pas "parfois"`
 in the tour; `cadence config set` refuses to write it). The skill `/lead` reads these lines and behaves accordingly ([lead](lead.md)).

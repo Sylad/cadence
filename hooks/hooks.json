@@ -2,10 +2,16 @@
   "hooks": {
     "PostToolUse": [
       { "matcher": "Bash", "hooks": [{ "type": "command", "command": "command -v cadence >/dev/null 2>&1 && cadence claude-hook retour || true" }] },
-      { "matcher": "Write|Edit|MultiEdit", "hooks": [{ "type": "command", "command": "command -v cadence >/dev/null 2>&1 && cadence claude-hook bornes || true" }] }
+      { "matcher": "Write|Edit|MultiEdit", "hooks": [{ "type": "command", "command": "command -v cadence >/dev/null 2>&1 && cadence claude-hook bornes || true" }] },
+      { "matcher": "*", "hooks": [{ "type": "command", "timeout": 5, "command": "command -v cadence >/dev/null 2>&1 && [ \"$(date +%H)\" -ge 16 ] && cadence claude-hook heure || true" }] }
     ],
     "SessionStart": [{ "hooks": [{ "type": "command", "timeout": 5, "command": "command -v cadence2 >/dev/null 2>&1 && { cadence2 bench statut | grep '⚠' || true; } || true" }] }],
     "PostToolUseFailure": [{ "matcher": "Bash", "hooks": [{ "type": "command", "command": "command -v cadence >/dev/null 2>&1 && cadence claude-hook retour || true" }] }],
-    "PreToolUse": [{ "matcher": "Bash", "hooks": [{ "type": "command", "command": "command -v cadence >/dev/null 2>&1 && cadence claude-hook attente || true" }, { "type": "command", "command": "command -v cadence >/dev/null 2>&1 && cadence claude-hook pipe || true" }] }]
+    "PreToolUse": [
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "command -v cadence >/dev/null 2>&1 && cadence claude-hook attente || true" }, { "type": "command", "command": "command -v cadence >/dev/null 2>&1 && cadence claude-hook processus || true" }, { "type": "command", "command": "command -v cadence >/dev/null 2>&1 && cadence claude-hook pipe || true" }, { "type": "command", "command": "command -v cadence >/dev/null 2>&1 && cadence claude-hook arret || true" }] },
+      { "matcher": "Agent|Task", "hooks": [{ "type": "command", "command": "command -v cadence >/dev/null 2>&1 && cadence claude-hook arret || true" }, { "type": "command", "command": "command -v cadence >/dev/null 2>&1 && cadence claude-hook modele-agent || true" }] }
+    ],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "timeout": 5, "command": "command -v cadence >/dev/null 2>&1 && cadence claude-hook heure || true" }] }],
+    "PreCompact": [{ "hooks": [{ "type": "command", "timeout": 10, "command": "command -v cadence >/dev/null 2>&1 && cadence claude-hook compactage || true" }] }]
   }
 }

@@ -21,15 +21,20 @@ function span(ms: number): string {
   return h < 24 ? `${h} h ${String(min % 60).padStart(2, '0')}` : `${Math.floor(h / 24)} j ${h % 24} h`;
 }
 
+/** Le relevé de la bande (`hud-quota.json`) tel qu'écrit, ou null quand il manque ou ne se lit pas. */
+export function readQuotaFile(env: NodeJS.ProcessEnv): { percent?: unknown; resetsAt?: unknown; at?: unknown } | null {
+  try {
+    return JSON.parse(readFileSync(join(cadenceHome(env), QUOTA_FILE), 'utf8')) as { percent?: unknown; resetsAt?: unknown; at?: unknown };
+  } catch {
+    return null;
+  }
+}
+
 /** La ligne de la jauge hebdo. Aucune valeur affirmée sans relevé, ni une valeur d'avant la remise à zéro. */
 export function tourQuotaLine(env: NodeJS.ProcessEnv, now: number): string {
   const unknown = 'quota hebdo : inconnu (la bande cadence-hud ne l\'a pas publié)';
-  let q: { percent?: unknown; resetsAt?: unknown; at?: unknown };
-  try {
-    q = JSON.parse(readFileSync(join(cadenceHome(env), QUOTA_FILE), 'utf8')) as typeof q;
-  } catch {
-    return unknown;
-  }
+  const q = readQuotaFile(env);
+  if (!q) return unknown;
   if (typeof q?.percent !== 'number' || !Number.isFinite(q.percent)) return unknown;
   const reset = typeof q.resetsAt === 'string' ? Date.parse(q.resetsAt) : NaN, at = typeof q.at === 'number' ? q.at : NaN;
   if (Number.isFinite(reset) && reset <= now) return 'quota hebdo : relevé périmé (remise à zéro passée depuis), la bande cadence-hud ne l\'a pas encore republié';

@@ -1,3 +1,4 @@
+import type { VerifierConnexion } from './connexion-run.mjs';
 /** Un run refusé au lancement pour son environnement : aucune session, ni worktree ni branche. */
 export interface AvecPerimeAuLancement { perime_au_lancement?: true; /** Cause et commande de chaque problème, lues par --liste. */ perime?: { probleme: string; remede: string }[] }
 type Env = Record<string, string | undefined>;
@@ -8,7 +9,11 @@ export function environnementDuRun(e: AvecPerimeAuLancement & { id: string; work
 export function perimeAuLancement(e: AvecPerimeAuLancement & { id: string; worktree: string; repo: string }, out: (l: string) => void, env?: Env): string | null;
 export function refuserAuLancement<E extends { id: string }>(e: E, detail: string, o: { retirer: (e: E) => void; sauver: (e: E) => E; out: (l: string) => void }): E;
 export function refusReponse<E extends AvecPerimeAuLancement & { id: string; worktree: string; etat: string; detail: string }>(e: E, o?: { out: (l: string) => void; texte: string; sauver: (e: E) => E }): void;
-export function demarrerOuRefuser<E extends AvecPerimeAuLancement & { id: string; worktree: string; repo: string }>(e: E, o: { sauver: (e: E) => E; verrouiller: (e: E) => void; rendre: () => void; retirer: (e: E) => void; out: (l: string) => void }): E | null;
+/** L922/t11 : `o.a`, les arguments du run (exec, connexion, out) ; une connexion de Claude Code perdue rend le run en état « connexion ». */
+export function demarrerOuRefuser<E extends AvecPerimeAuLancement & { id: string; worktree: string; repo: string; fichier: string }>(e: E, o: {
+  sauver: (e: E) => E; verrouiller: (e: E) => void; rendre: () => void; retirer: (e: E) => void; out: (l: string) => void;
+  a?: { exec?: unknown; connexion?: VerifierConnexion; out: (l: string) => void };
+}): E | null;
 export function listePerimeAuLancement(e: AvecPerimeAuLancement & { etat: string }): string | null;
 export function perimeALaReprise(e: AvecPerimeAuLancement & { id: string; worktree: string; etat: string }, out: (l: string) => void, texte: string, env?: Env): string | null;
 export function lignesListePerime(e: AvecPerimeAuLancement & { etat: string }): string[];

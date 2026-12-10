@@ -552,3 +552,10 @@
 - Workflow : le lead commite le `Pitfall:` de la revue dans `.cadence/connaissances.md` avec le plan, après `raf done`. Décision : ce fichier est un fichier du plan pour `isPlanOnly` (`isKnowledgeFile`, src/plan/plan-side.ts, chemin exact, voisins exclus) ; le commit n'est plus du travail du lot (`raf commits`, « postérieur à sa revue » de `raf check`), comme au hook pre-push. Avec un fichier de code, il reste du travail. Test : test/connaissances-plan-l1016.test.ts.
 - `{{DEMANDE}}` remplacé par fonction dans `cadence run`, sa correction en session neuve et le banc : `$'`, `$&`, `$$` d'une demande, d'un piège ou d'une sortie de porte arrivent tels quels (v2/test/connaissances-l1016.test.ts).
 - Reste ouvert : le banc séquence aether-b68 avec contre sans connaissances (mesure du lot, décision garder ou retirer).
+## Mécanismes du poste dans le greffon et `cadence init` (L922, D-43)
+
+- Workflow : `cadence init` (src/cli/init-cadence.ts, gabarits templates/init/) pose `raf init` s'il manque, les blocs `gardes`/`lead`/`session`/`securite`/`bounds` de cadence.yaml, le bloc `<!-- cadence:regles -->` de CLAUDE.md, `tmp/` ignoré ; `--regles carte|ecran`, `--verifier` (code 1 sur ⚠). Rien n'écrit les réglages de Claude Code : les variables d'env sont proposées.
+- Gardes (src/gardes/, `cadence claude-hook processus|arret|heure|compactage|modele-agent`, hooks/hooks.json) : chacune lit `gardes.<nom>` du cadence.yaml le plus proche ; absente = active. `attente` reste devant `processus`.
+- lead tour : rythme du quota (src/lead/rythme.ts, `lead.rythme`), gardes débranchées, failles (src/gardes/securite.ts, relevé hebdo dans CADENCE_HOME), runs rendus pour la connexion.
+- cadence run : connexion vérifiée dans `demarrerOuRefuser` (scripts/connexion-run.mjs, réussite retenue 6 h dans CADENCE_HOME/connexion.json, hors du dossier des runs) ; état `connexion`, --reponse refusé. run.ts ne grandit pas (cliquet).
+- Session : `--tasser` / `session.memoire.tasser` (memory-index.ts `tasserIndex`). Tests : test/*-l922.test.ts, v2/test/run-connexion-l922.test.ts.

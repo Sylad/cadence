@@ -127,7 +127,7 @@ describe('skills install', () => {
     expect(code).toBe(0);
     expect(out.join('\n')).toContain('cadence-qa-reviewer (agent) : installé');
     const agent = readFileSync(join(dir, '.claude/agents/cadence-qa-reviewer.md'), 'utf8');
-    expect(agent).toMatch(/^---\nname: cadence-qa-reviewer\ndescription: .+\ntools: Read, Grep, Glob, Bash, mcp__playwright, mcp__plugin_playwright_playwright\n---\n/);
+    expect(agent).toMatch(/^---\nname: cadence-qa-reviewer\ndescription: .+\ntools: Read, Grep, Glob, Bash, mcp__playwright, mcp__plugin_playwright_playwright\nmodel: sonnet\n---\n/); // L922/t6 : model: sonnet
     expect(agent).not.toMatch(/^tools:.*\b(Edit|Write)\b/m);
   });
 

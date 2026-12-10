@@ -153,6 +153,9 @@ Mémoire : l'index MEMORY.md pèse 15700 octets (seuil 12000)
 - **What it does not do.** It is a proposal, not a condition: the exit code and the « prêt à fermer » line are those of
   a close without the warning, and cadence never writes the memory. The [session-close skill](skills.md) proposes the
   grouping and moves the entries only after the human agrees.
+- **Packing on request (L922).** `cadence session close --tasser`, or `session.memoire.tasser: on` (at every start and
+  close, written by `cadence init`), moves dated entries to `index-secondaire.md` until the index is under its threshold:
+  never a ⚠ line, a rule of behaviour or an undated line, nothing deleted ([gardes](gardes.md#in-cadence-session-packing-the-memory-index-s13)).
 - **Unreadable index** (a folder, no read permission): one line `Mémoire : l'index MEMORY.md est illisible (<cause>), sa taille n'est pas contrôlée`; the rest of the report is printed.
 
 ```yaml

@@ -5,6 +5,7 @@
 // plus à le faire) ; ce qui reste périmé refuse le run sans session, 0 $, ni worktree ni branche, avec le geste. JavaScript sans dépendance ; sa
 // déclaration est environnement-run.d.mts.
 import { ignorerPerime, JOUER_QUAND_MEME, lignesPerime, remettreANiveau } from './environnement-porte.mjs';
+import { connexionPerdue, refuserPourConnexion, refusReponseConnexion } from './connexion-run.mjs';
 
 /**
  * Avant la porte du run (npm ci joué ici, seul son échec est rendu) : la sortie à rendre quand l'environnement du worktree reste périmé,
@@ -117,7 +118,10 @@ export function demarrerOuRefuser(e, o) {
   o.verrouiller(e);
   let vieux;
   try {
-    vieux = perimeAuLancement(e, o.out);
+    // L922/t11 : la connexion de Claude Code d'abord (`o.a`, les arguments du run) ; perdue, le run est rendu sans session
+    const perdue = o.a ? connexionPerdue(e.repo, o.a) : null;
+    vieux = perdue ?? perimeAuLancement(e, o.out);
+    if (perdue) return refuserPourConnexion(e, perdue, o);
     return vieux ? refuserAuLancement(e, vieux, o) : null;
   } finally {
     if (vieux !== null) o.rendre();
@@ -129,6 +133,7 @@ export function demarrerOuRefuser(e, o) {
  * perimeALaReprise avant d'appeler Claude ; toujours périmé, son détail devient le refus, sauvé par `o.sauver`, et la reprise lève sans session.
  */
 export function refusReponse(e, o) {
+  refusReponseConnexion(e); // L922/t11 : rendu pour la connexion au lancement, rien à reprendre
   if (!e.perime_au_lancement) {
     const vieux = o ? perimeALaReprise(e, o.out, o.texte) : null;
     if (!vieux) return;

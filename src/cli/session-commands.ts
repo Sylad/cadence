@@ -6,7 +6,7 @@ import { parseDeliverConfig } from '../deliver/deliver.js';
 import { defaultTarget, effectLines, realCheckDeps } from '../verify/verify.js';
 import { gitRoot } from '../git.js';
 import { RafError } from '../plan/plan.js';
-import { closeMemoryLines } from '../session/memory-index.js';
+import { closeMemoryLines, tasserLines } from '../session/memory-index.js';
 import { findLeadDir, findProjects, readLeadContextThreshold } from '../lead/lead.js';
 import { readHudContext } from '../lead/hud-context.js';
 import { sessionClose, type SessionCtx, sessionStart } from '../session/session.js';
@@ -128,6 +128,20 @@ function session([sub, ...args]: string[], ctx: SessionCtx, values: { since?: st
   }
 }
 
+/**
+ * L922/t8 : le tassement de l'index MEMORY.md, à la clôture (--tasser ou session.memoire.tasser: on, dit avec la mesure de l'index)
+ * et à la reprise (le réglage seul, dit d'emblée). --tasser hors de la clôture est refusé.
+ */
+function tasserMemoire(c: Ctx, sctx: SessionCtx, regle: boolean): void {
+  const { rest, values, io, today, configPath } = c;
+  if (values.tasser && rest[0] !== 'close') throw new RafError('--tasser ne va qu\'avec session close');
+  const lignes = () => tasserLines(io.env, io.cwd, configPath, today);
+  if (rest[0] === 'close' && (values.tasser || regle)) {
+    const mesure = sctx.memory!;
+    sctx.memory = () => [...lignes(), ...mesure()];
+  } else if (rest[0] === 'start' && regle) for (const l of lignes()) io.out(l.replace(/^\n/, ''));
+}
+
 /** cadence session start|close|next|context. */
 export function cmdSession(c: Ctx): number | Promise<number> {
   const { rest, values, io, today, root, configPath, loadPlan, newsDir } = c;
@@ -142,6 +156,7 @@ export function cmdSession(c: Ctx): number | Promise<number> {
     plan: loadPlan(), root, newsDir, state: stateDir(root), shared: sharedStateDir(root), today, now: io.now(), out: io.out, facts, clean,
     memory: closeMemoryLines(io.env, io.cwd, configPath),
   };
+  tasserMemoire(c, sctx, sconf.memoire?.tasser === true);
   if (rest[0] !== 'start') return session(rest, sctx, values);
   // la reprise dit aussi la version de cadence lancée contre la dernière publiée
   sctx.version = serviceVersionLines(io.env);

@@ -2,15 +2,15 @@
 // pousse la vue à la page (flux SSE) quand elle a changé ; la page n'anime que ce qui a changé. Il n'écoute que 127.0.0.1 et ne charge rien du
 // réseau : la page, son script et ses polices (B612, OFL) viennent du paquet.
 import { readFileSync } from 'node:fs';
-import { createServer, type Server, type ServerResponse } from 'node:http';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { extname, join } from 'node:path';
 import { PACKAGE_ROOT } from '../session-claude/snapshot.js';
 import type { ConfigSalle, MachineConfig } from './salle-config.js';
 import { etapesDesSources, filDeBord } from './salle-evenements.js';
 import { runsLocaux } from './salle-local.js';
 import { commits30, echelle } from './salle-projets.js';
-import { lireMachineDistante, lireSources } from './salle-sources.js';
-import type { Evenement, MachineSalle, VueSalle } from './salle-types.js';
+import { heurePanne, lireMachineDistante, lireSources, type Pannes } from './salle-sources.js';
+import type { EtatMachine, Evenement, MachineSalle, VueSalle } from './salle-types.js';
 
 const DOSSIER_PAGE = join(PACKAGE_ROOT, 'templates', 'salle');
 const TYPES: Record<string, string> = {
@@ -30,14 +30,17 @@ interface EntreesSalle {
   maintenant?: () => Date;
   /** cadence.yaml mal formé : la page entière le dit. */
   erreur?: string;
+  /** Pour les tests : la lecture d'une machine distante et le compte des commits d'un projet. */
+  lireDistante?: (m: MachineConfig) => Promise<EtatMachine>;
+  compterCommits?: (dir: string) => Promise<number | null>;
 }
 
 /** Ce qu'une machine de la salle reprend de sa config. */
 const enTete = (m: MachineConfig) => ({ nom: m.nom, libelle: m.libelle, lire: m.lire, ...(m.creneaux ? { creneaux: m.creneaux } : {}) });
 
 /** Une lecture de machine locale, rendue comme une machine de la salle. */
-function machineLocale(m: MachineConfig, e: EntreesSalle, maintenant: Date): MachineSalle {
-  const runs = runsLocaux({ dossiers: e.dossiers, machine: m.nom, maintenant, bloqueApresMin: e.config.bloqueApresMin, env: e.env });
+function machineLocale(m: MachineConfig, e: EntreesSalle, maintenant: Date, memoire: Map<string, unknown>): MachineSalle {
+  const runs = runsLocaux({ dossiers: e.dossiers, machine: m.nom, maintenant, bloqueApresMin: e.config.bloqueApresMin, env: e.env, memoire });
   return { nom: m.nom, libelle: m.libelle, lire: 'local', ...(m.creneaux ? { creneaux: m.creneaux } : {}), lu: maintenant.toISOString(), runs };
 }
 
@@ -57,68 +60,104 @@ function composerVue(machines: (MachineSalle | undefined)[], sources: Evenement[
   };
 }
 
-/** La vue sans ses heures de lecture : relire sans rien de neuf ne pousse rien à la page. */
-const sansHeure = (v: VueSalle) => JSON.stringify({ ...v, maintenant: '', machines: v.machines.map((m) => ({ ...m, lu: '' })) });
+/**
+ * La vue sans ses heures de lecture : relire sans rien de neuf ne pousse rien à la page. L'heure de lecture d'une machine en panne reste : la page
+ * la montre (« dernière lecture 14:27:41 »).
+ */
+export const sansHeure = (v: VueSalle) => JSON.stringify({ ...v, maintenant: '', machines: v.machines.map((m) => ({ ...m, lu: m.erreur ? m.lu : '' })) });
+
+/**
+ * Les événements des machines distantes. Leurs pannes de source, que leur salle date à chacune de ses lectures, sont datées ici de leur apparition
+ * (clé : la machine et le message, jamais celle d'une source locale) ; une panne finie est oubliée : revenue plus tard, elle est neuve.
+ */
+function evenementsDistants(evsDistants: Map<string, Evenement[]>, pannes: Pannes, maintenant: Date): Evenement[] {
+  const vues = new Set<string>();
+  const evs = [...evsDistants.entries()].flatMap(([machine, liste]) => liste.map((ev) => {
+    if (!ev.panne) return ev;
+    const cle = `distant ${machine} ${ev.texte}`;
+    vues.add(cle);
+    return { ...ev, heure: heurePanne(pannes, cle, ev.texte, maintenant) };
+  }));
+  for (const k of pannes.keys()) if (!vues.has(k)) pannes.delete(k);
+  return evs;
+}
 
 /** Le fichier demandé ; une adresse mal encodée (`/%E0`) n'en nomme aucun : null, rendu 404 (revue L1126 : decodeURIComponent levait et arrêtait le serveur). */
 function cheminDe(url: string | undefined): string | null {
   try { return decodeURIComponent((url ?? '/').split('?')[0]!).replace(/^\/+/, '') || 'index.html'; } catch { return null; }
 }
 
-/** Le serveur : `ecouter()` rend l'adresse ; `fermer()` arrête lectures et connexions. */
+/** Une requête : la vue (/vue), le flux des vues (/flux, gardé dans `clients`), un fichier de la page, ou 404. */
+function repondre(req: IncomingMessage, res: ServerResponse, vue: VueSalle, clients: Set<ServerResponse>): void {
+  const chemin = cheminDe(req.url);
+  if (chemin === 'vue') { res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(vue)); return; }
+  if (chemin === 'flux') {
+    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
+    res.write(`data: ${JSON.stringify(vue)}\n\n`);
+    clients.add(res);
+    req.on('close', () => clients.delete(res));
+    return;
+  }
+  if (chemin === null || !FICHIERS.has(chemin)) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); res.end('introuvable'); return; }
+  res.writeHead(200, { 'content-type': TYPES[extname(chemin)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
+  res.end(readFileSync(join(DOSSIER_PAGE, chemin)));
+}
+
+/**
+ * Le serveur : `ecouter()` rend l'adresse ; `fermer()` arrête lectures et connexions ; `relire()` relit les machines locales et les sources et
+ * rend la vue (ce que fait la minuterie de 2 s ; les tests mesurent sa durée).
+ */
 export function serveurSalle(e: EntreesSalle) {
   const maintenant = e.maintenant ?? (() => new Date());
+  const lireDistante = e.lireDistante ?? lireMachineDistante, compter = e.compterCommits ?? commits30;
   const machines = new Map<string, MachineSalle>(), evsDistants = new Map<string, Evenement[]>();
   const commits = new Map<string, number | null>(), clients = new Set<ServerResponse>();
+  const memoire = new Map<string, unknown>(), pannes: Pannes = new Map(), pannesDistantes: Pannes = new Map();
   let vue = composerVue(e.config.machines.map(() => undefined), [], { config: e.config, projets: e.projets, commits, maintenant: maintenant() });
-  let envoyee = '', enCours = false, ferme = false;
+  let envoyee = '', comptage = false, ferme = false;
+  /** Une lecture en cours par machine distante : une machine lente ne retarde pas les autres, et deux lectures d'une même machine ne se croisent pas. */
+  const enCours = new Set<string>();
   const minuteries: NodeJS.Timeout[] = [];
 
-  const recomposer = () => {
+  const recomposer = (): VueSalle => {
+    if (ferme) return vue;
     const t = maintenant();
-    for (const m of e.config.machines) if (m.lire === 'local') machines.set(m.nom, machineLocale(m, e, t));
-    const sources = [...lireSources(e.config.sources, t), ...[...evsDistants.values()].flat()];
+    for (const m of e.config.machines) if (m.lire === 'local') machines.set(m.nom, machineLocale(m, e, t, memoire));
+    const sources = [...lireSources(e.config.sources, t, pannes), ...evenementsDistants(evsDistants, pannesDistantes, t)];
     vue = composerVue(e.config.machines.map((m) => machines.get(m.nom)), sources, { config: e.config, projets: e.projets, commits, maintenant: t,
       ...(e.erreur ? { erreur: e.erreur } : {}) });
     const s = sansHeure(vue);
     if (s !== envoyee) { envoyee = s; const data = `data: ${JSON.stringify(vue)}\n\n`; for (const c of clients) c.write(data); }
+    return vue;
   };
-  const lireDistantes = async () => {
-    if (enCours) return;
-    enCours = true;
-    await Promise.all(e.config.machines.filter((m) => m.lire !== 'local').map(async (m) => {
-      const avant = machines.get(m.nom);
-      try {
-        const lu = await lireMachineDistante(m);
-        evsDistants.set(m.nom, lu.evenements ?? []);
-        machines.set(m.nom, { ...enTete(m), lu: lu.lu, runs: lu.runs });
-      } catch (x) {
-        machines.set(m.nom, { ...enTete(m), ...(avant?.lu ? { lu: avant.lu } : {}), runs: avant?.runs ?? [], erreur: (x as Error).message });
-      }
-    }));
-    enCours = false;
+  const lireUne = async (m: MachineConfig) => {
+    if (enCours.has(m.nom) || ferme) return;
+    enCours.add(m.nom);
+    try {
+      const lu = await lireDistante(m);
+      evsDistants.set(m.nom, lu.evenements ?? []);
+      machines.set(m.nom, { ...enTete(m), lu: lu.lu, runs: lu.runs });
+    } catch (x) {
+      const avant = machines.get(m.nom); // la dernière lecture réussie reste à l'écran, avec l'erreur et son heure
+      machines.set(m.nom, { ...enTete(m), ...(avant?.lu ? { lu: avant.lu } : {}), runs: avant?.runs ?? [], erreur: (x as Error).message });
+    } finally {
+      enCours.delete(m.nom);
+    }
     recomposer();
   };
+  const lireDistantes = () => { for (const m of e.config.machines) if (m.lire !== 'local') void lireUne(m); };
   const lireCommits = async () => {
-    const lus = await Promise.all(e.projets.map(async (d) => [d, await commits30(d)] as const));
-    for (const [d, n] of lus) commits.set(d, n);
+    if (comptage) return; // un compte lent (15 s par projet au plus) ne se croise pas avec le suivant
+    comptage = true;
+    try {
+      for (const d of e.projets) if (!ferme) commits.set(d, await compter(d));
+    } finally {
+      comptage = false;
+    }
     recomposer();
   };
 
-  const server: Server = createServer((req, res) => {
-    const chemin = cheminDe(req.url);
-    if (chemin === 'vue') { res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(vue)); return; }
-    if (chemin === 'flux') {
-      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
-      res.write(`data: ${JSON.stringify(vue)}\n\n`);
-      clients.add(res);
-      req.on('close', () => clients.delete(res));
-      return;
-    }
-    if (chemin === null || !FICHIERS.has(chemin)) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); res.end('introuvable'); return; }
-    res.writeHead(200, { 'content-type': TYPES[extname(chemin)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
-    res.end(readFileSync(join(DOSSIER_PAGE, chemin)));
-  });
+  const server: Server = createServer((req, res) => repondre(req, res, vue, clients));
 
   return {
     ecouter: (port: number): Promise<string> => new Promise((ok, ko) => {
@@ -129,12 +168,15 @@ export function serveurSalle(e: EntreesSalle) {
         // illisible ») le temps de la lecture, puis changeait d'elle-même : une page ouverte tout de suite recevait une poussée sans rien de neuf.
         await lireCommits();
         if (ferme) return ok(`http://127.0.0.1:${typeof a === 'object' && a ? a.port : port}/`); // fermé pendant la lecture : aucune minuterie
-        void lireDistantes();
-        minuteries.push(setInterval(recomposer, 2_000), setInterval(() => void lireDistantes(), 10_000), setInterval(() => void lireCommits(), 300_000),
+        lireDistantes();
+        minuteries.push(setInterval(recomposer, 2_000), setInterval(lireDistantes, 10_000), setInterval(() => void lireCommits(), 300_000),
           setInterval(() => { for (const c of clients) c.write(': veille\n\n'); }, 15_000));
         ok(`http://127.0.0.1:${typeof a === 'object' && a ? a.port : port}/`);
       });
     }),
+    relire: recomposer,
+    relireDistantes: lireDistantes,
+    relireCommits: lireCommits,
     fermer: (): Promise<void> => new Promise((ok) => {
       ferme = true;
       minuteries.forEach(clearInterval);

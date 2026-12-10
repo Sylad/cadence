@@ -11,8 +11,8 @@ The page looks like the navigation display of an airliner, but nothing on it is 
 - A flash marks an integration.
 - A new line enters the log.
 
-With no event, nothing moves. A blocked run shows in three places at once: a red banner under the title, the red « bloqué »
-figure, and a red plane with its blocked time on the map.
+With no event, nothing moves, and nothing jumps (below, « Movement »). A blocked run shows in three places at once: the alert
+line under the title turns red, the « bloqué » figure turns red, and its plane turns red with its blocked time on the map.
 
 ```sh
 cadence salle               # http://127.0.0.1:4317/ ; Ctrl-C to stop
@@ -41,7 +41,7 @@ salle:
     - { nom: portable, libelle: my laptop, lire: local, creneaux: 3 }
     - { nom: tour, libelle: office machine, lire: ssh, hote: tour, dossier: ~/projects }
     - { nom: ci, libelle: shared runner, lire: fichier, fichier: /mnt/share/ci-salle.json }
-    - { nom: autre, lire: commande, commande: "curl -s http://autre:4317/vue-etat" }
+    - { nom: runner, lire: commande, commande: "docker exec runner cadence salle --etat" }
   sources:
     - { fichier: ~/.cadence/moteur/journal.tsv, machine: tour }
   bloqueApres: 20          # minutes without any sign of life before a running run is « bloqué » (20)
@@ -53,10 +53,15 @@ salle:
 | `local` | the state files on this machine (as in zero config) |
 | `ssh` | `ssh <hote> cadence salle --etat`, run in `dossier` when given; batch mode, 10 s to connect |
 | `fichier` | a file that the machine writes with `cadence salle --etat > file` (a share, a sync) |
-| `commande` | any command that prints what `cadence salle --etat` prints |
+| `commande` | any command, run by `sh -c`, that prints what `cadence salle --etat` prints (above: inside a container) |
 
-A remote machine is read every 10 s. Out of reach, its route turns amber and dashed, with the error and the time of its last good
-read. The other machines stay on the page. A wrong `salle:` key fills the whole page with the error and the path of the key.
+A remote machine is read every 10 s, each one on its own: a machine that does not answer delays no other. Out of reach, its route
+turns amber and dashed, with the error and the time of its last good read; its last runs stay on the page. The error says what
+happened: the command's own message (`ssh: connect to host … Connection refused`), `pas de réponse en 30 s`, `coupé pendant la
+lecture (N octets reçus)` when the connection dropped in the middle of the answer, `réponse tronquée ou illisible` when the
+answer is not whole. An answer that arrived whole is read even if the connection dropped right after it. A `fichier` read while
+it is being rewritten is read again 300 ms later before being called unreadable. A wrong `salle:` key fills the whole page with
+the error and the path of the key.
 
 ## Steps: what the route shows
 
@@ -77,7 +82,7 @@ A run's status:
 | en vol (green) | `en-cours`, its process alive, a sign of life less than `bloqueApres` minutes ago |
 | attend (amber) | a question is waiting for an answer (`attente`), or a quota |
 | bloqué (red) | red gate with no correction left, unresolved conflict, refused integration, failed session, no commit, cost cap, dead process, or `bloqueApres` minutes without a sign of life |
-| intégré (magenta) | integrated; its flash stays 15 min on the `Intégré` beacon |
+| intégré (magenta) | integrated; its plane stays 15 min on the `Intégré` beacon, with its flash |
 
 A sign of life is the last write of the run's state, lock or `--fond` log, or of the transcript of its Claude Code session. A session
 that works writes, so a quiet hour of coding is not « bloqué ». A finished or stopped run stays on the page 24 h after its last sign
@@ -100,12 +105,45 @@ A source is a log file, of which the room reads the last megabyte. **One line = 
 - **lot**: `project:lot`, the lot alone, or `-`.
 - **texte**: the rest of the line.
 
-Each line appears in the log of the page, next to the events of the runs.
+Each line appears in the log of the page, next to the events of the runs. The room reads whole lines only: a last line still being
+written waits for the next read. An unreadable source (missing, a folder, no right to read) gives one `source` line, dated from
+when its message appeared: read again every 2 s, it stays the same line and pushes nothing to the page; the title counts it
+(« 1 source illisible ») as long as it lasts, even past 24 h.
 
 ## The ladder of projects
 
 The ladder lists the projects of the folder in `priority:` order, then by name. Each one gets a bar of its commits over the last 30
 days, a plane mark when a run is in flight (in the colour of its status), and the count of runs integrated today.
+
+## Movement
+
+- **One row per plane.** Each run in flight on a machine has its own row of the route, the oldest launched at the top. It keeps
+  that row as long as it is on the map; a new run takes the first free row. Planes never swap rows.
+- **A trip, not a jump.** When a run enters a step, its plane slides along its row to the new beacon in 0.6 s, and its trail,
+  which always starts at the `Lancé` beacon, grows with it.
+- **The flash comes on arrival.** A run integrated while the page is open slides to `Intégré`, then flashes. Choosing another
+  run meanwhile does not cut the flash. Two runs integrated at once each make their trip.
+- **Nothing jumps.** A route reserves its rows (`creneaux`, else 3) and never shrinks while the page is open; it grows only when
+  a run arrives beyond them. The alert line is always there, calm (« Aucun run bloqué ») or red, at the same height, whether one
+  run or five are blocked: the oldest is shown whole, the others named after it, each one clickable. « À bord » keeps its height
+  whatever run it follows: its chain is one row that scrolls sideways when it is too long. On a phone, each machine card
+  reserves its lines the same way.
+- **The time on a plane** is the time in flight since launch (« porte · en vol 12 min », « < 1 min » at first); the time in the
+  current step is in « À bord ».
+
+## Reliability and cost
+
+The room reads the state files and the sources every 2 s:
+- A state file caught while it is being written (cut JSON) gives the run of the previous read, not a run that vanishes and
+  comes back.
+- With 0 runs, the page explains how to launch one; with 30 runs, every one is on the map, labels apart.
+- Measured by `test/salle-moteur-l1126.test.ts` outside any browser: one read of 30 runs and a 2,000-line source under 200 ms;
+  the server, idle with a page connected, under 2 % of one core.
+- Measured in headless Chrome by `test/salle-mouvement-l1126.test.ts`: 300 views in a row (runs that advance, leave and arrive)
+  leave the page with the same number of DOM nodes and the same kept state as after 50, and a heap that grew by less than 1 MB.
+
+What the room shows is what `cadence run --liste` says: the same runs (minus the closed ones), the same state, the same launch
+time, and the steps with the times written in each run's state. `test/salle-moteur-l1126.test.ts` compares them.
 
 ## The GIF of the README
 
@@ -119,5 +157,6 @@ movement of the GIF is a step that a run wrote. 28 s, about 3 images per second,
 
 Under 600 px, each machine becomes a card: a row of beacons, then one line per run (plane, lot, step, time). Labels never
 overlap. The tests measure the labels in a real headless browser (`getBoundingClientRect`) at 1440, 390 and 320 px, and check that
-the page never scrolls sideways (`test/salle-l1126.test.ts`). `?une-fois` reads the room once without the live stream, for
+the page never scrolls sideways (`test/salle-l1126.test.ts`); they push views one by one and measure each trip and each block
+at 1440, 700 and 390 px (`test/salle-mouvement-l1126.test.ts`). `?une-fois` reads the room once without the live stream, for
 screenshots.

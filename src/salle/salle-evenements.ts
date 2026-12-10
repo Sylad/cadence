@@ -57,7 +57,7 @@ export function filDeBord(runs: RunSalle[], sources: Evenement[], bloqueApresMin
   const vus = new Set<string>();
   return tous
     .filter((e) => {
-      const k = `${e.heure}|${e.type}|${e.machine}|${e.lot}|${e.texte}`;
+      const k = JSON.stringify([e.heure, e.type, e.machine, e.lot, e.texte, e.run ?? '']); // deux runs d'un même lot lancés à la même seconde restent deux
       return !vus.has(k) && !!vus.add(k);
     })
     .sort((a, b) => b.heure.localeCompare(a.heure))

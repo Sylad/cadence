@@ -43,11 +43,19 @@ interface LectureLocale {
   maintenant: Date;
   bloqueApresMin: number;
   env: NodeJS.ProcessEnv;
+  /**
+   * La dernière lecture entière de chaque fichier d'état, gardée d'une lecture à l'autre par le serveur : un état lu pendant qu'il s'écrit
+   * (JSON tronqué) rend le run de la lecture d'avant au lieu de le faire disparaître puis revenir. Elle ne sert qu'à ce repli : un fichier
+   * lisible est toujours relu.
+   */
+  memoire?: Map<string, unknown>;
 }
 
 /** Le run d'un fichier d'état, ou null (pas un état, déjà vu, fini depuis plus de 24 h, clos). */
 function runDuFichier(f: string, o: LectureLocale, vus: Set<string>): RunSalle | null {
-  const e = lireJson(f);
+  const lu = lireJson(f);
+  if (estEtat(lu)) o.memoire?.set(f, lu);
+  const e = estEtat(lu) ? lu : o.memoire?.get(f);
   if (!estEtat(e) || vus.has(e.id)) return null;
   const verrou = f.replace(/\.json$/, '.verrou');
   const session = e.worktree && e.session ? mtime(transcription(e.worktree, e.session, o.env)) : 0;
@@ -65,12 +73,14 @@ const etatsDu = (d: string): string[] => {
 
 /** Les runs de cette machine, du plus récent au plus ancien ; un même run vu par deux dossiers n'est compté qu'une fois. */
 export function runsLocaux(o: LectureLocale): RunSalle[] {
-  const vus = new Map<string, RunSalle>(), ids = new Set<string>();
+  const vus = new Map<string, RunSalle>(), ids = new Set<string>(), presents = new Set<string>();
   for (const d of new Set(o.dossiers.map((x) => join(x, '.cadence-run')))) {
     for (const f of etatsDu(d)) {
+      presents.add(f);
       const r = runDuFichier(f, o, ids);
       if (r) { vus.set(r.id, r); ids.add(r.id); }
     }
   }
+  for (const f of o.memoire?.keys() ?? []) if (!presents.has(f)) o.memoire!.delete(f); // un état retiré (--purger) ne revient pas de la mémoire
   return [...vus.values()].sort((a, b) => b.debut.localeCompare(a.debut));
 }

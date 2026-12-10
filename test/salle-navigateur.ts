@@ -1,0 +1,80 @@
+// L1126/t1 : un vrai navigateur piloté par le protocole de Chrome (CDP), sans Playwright : la page de la salle reçoit des vues poussées par le test,
+// une à une, et le test lit ce qu'elle montre pendant et après chaque mouvement (positions, hauteurs, animations, mémoire).
+import { spawn, type ChildProcess } from 'node:child_process';
+import { existsSync, globSync, readFileSync, realpathSync } from 'node:fs';
+import { createServer, type ServerResponse } from 'node:http';
+import { extname, join } from 'node:path';
+import type { VueSalle } from '../src/salle/salle-types.js';
+import { tempDir } from './helpers.js';
+
+const PAGE = join(import.meta.dirname, '..', 'templates', 'salle');
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.woff2': 'font/woff2' };
+
+/** Le Chrome sans tête de la machine (CADENCE_CHROME, sinon celui du cache de Playwright) ; aucun : les tests qui en ont besoin sont sautés. */
+const CHROME = process.env.CADENCE_CHROME
+  ?? globSync(join(process.env.HOME ?? '', '.cache/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell')).sort().at(-1);
+export const AVEC_CHROME = !!CHROME && existsSync(CHROME);
+
+/** Un serveur de la page : ses fichiers, et un flux /flux où le test pousse les vues qu'il veut. */
+export async function serveurDeVues() {
+  const clients = new Set<ServerResponse>();
+  let derniere: VueSalle | null = null;
+  const server = createServer((req, res) => {
+    const chemin = (req.url ?? '/').split('?')[0]!.replace(/^\/+/, '') || 'index.html';
+    if (chemin === 'flux') {
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
+      if (derniere) res.write(`data: ${JSON.stringify(derniere)}\n\n`);
+      clients.add(res);
+      req.on('close', () => clients.delete(res));
+      return;
+    }
+    if (chemin.includes('..') || !existsSync(join(PAGE, chemin))) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'content-type': TYPES[extname(chemin)] ?? 'application/octet-stream' });
+    res.end(readFileSync(join(PAGE, chemin)));
+  });
+  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  const a = server.address() as { port: number };
+  return {
+    url: `http://127.0.0.1:${a.port}/`,
+    pousser: (v: VueSalle) => { derniere = v; for (const c of clients) c.write(`data: ${JSON.stringify(v)}\n\n`); },
+    fermer: () => new Promise<void>((ok) => { for (const c of clients) c.end(); server.close(() => ok()); }),
+  };
+}
+
+interface Reponse { id?: number; result?: { result?: { value?: unknown; description?: string }; exceptionDetails?: { text: string; exception?: { description?: string } } } & Record<string, unknown>; error?: { message: string } }
+
+/** Un onglet de Chrome sans tête, de `largeur` × `hauteur` px. */
+export async function navigateur(largeur: number, hauteur = 1400) {
+  const profil = realpathSync(tempDir());
+  const chrome: ChildProcess = spawn(CHROME!, ['--headless', '--no-sandbox', '--remote-debugging-port=0', `--user-data-dir=${profil}`, '--hide-scrollbars',
+    `--window-size=${largeur},${hauteur}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const port = await new Promise<string>((ok, ko) => {
+    let err = '';
+    const t = setTimeout(() => ko(new Error(`Chrome ne démarre pas : ${err}`)), 20_000);
+    chrome.stderr!.on('data', (d: Buffer) => { err += String(d); const m = /DevTools listening on ws:\/\/[^:]+:(\d+)\//.exec(err); if (m) { clearTimeout(t); ok(m[1]!); } });
+  });
+  const cibles = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json() as { type: string; webSocketDebuggerUrl: string }[];
+  const ws = new WebSocket(cibles.find((c) => c.type === 'page')!.webSocketDebuggerUrl);
+  await new Promise((ok, ko) => { ws.onopen = ok; ws.onerror = ko; });
+  let n = 0;
+  const attentes = new Map<number, (r: Reponse) => void>();
+  ws.onmessage = (m) => { const r = JSON.parse(String(m.data)) as Reponse; if (r.id && attentes.has(r.id)) { attentes.get(r.id)!(r); attentes.delete(r.id); } };
+  const envoyer = (method: string, params: Record<string, unknown> = {}) => new Promise<Reponse>((ok) => { const id = ++n; attentes.set(id, ok); ws.send(JSON.stringify({ id, method, params })); });
+  await envoyer('Emulation.setDeviceMetricsOverride', { width: largeur, height: hauteur, deviceScaleFactor: 1, mobile: false });
+  return {
+    aller: async (url: string) => { await envoyer('Page.enable'); await envoyer('Page.navigate', { url }); },
+    /** Évalue une expression (une promesse est attendue) et rend sa valeur ; une exception lève avec son message. */
+    eval: async <T>(expression: string): Promise<T> => {
+      const r = await envoyer('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (r.error) throw new Error(r.error.message);
+      if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? r.result.exceptionDetails.text);
+      return r.result?.result?.value as T;
+    },
+    largeur: (l: number, h = hauteur) => envoyer('Emulation.setDeviceMetricsOverride', { width: l, height: h, deviceScaleFactor: 1, mobile: false }),
+    /** Le tas JavaScript de la page après un ramasse-miettes, en octets. */
+    tas: async () => { await envoyer('HeapProfiler.collectGarbage'); return ((await envoyer('Runtime.getHeapUsage')).result as unknown as { usedSize: number }).usedSize; },
+    /** Une capture PNG de la page entière, en base 64. */
+    capture: async () => ((await envoyer('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true })).result as unknown as { data: string }).data,
+    fermer: async () => { ws.close(); chrome.kill('SIGKILL'); await new Promise((ok) => chrome.once('exit', ok)); },
+  };
+}

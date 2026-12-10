@@ -1,9 +1,17 @@
 // La disposition de la carte des routes de la salle des machines (L1126) : où va chaque balise, chaque appareil et chaque étiquette.
-// Sans DOM : la page lui passe une fonction qui mesure un texte (canvas measureText) ; les tests lui en passent une autre. Deux étiquettes
-// ne se recouvrent jamais : les appareils d'une même route se rangent en rangées, une rangée n'accueille une étiquette que si sa place est libre.
+// Sans DOM : la page lui passe une fonction qui mesure un texte (canvas measureText) ; les tests lui en passent une autre.
+// L1126/t1 (mouvement jugé « très bizarre » par Sylvain le 10-12) : chaque appareil a sa rangée, gardée tant qu'il est sur la carte (pas de
+// permutation d'une vue à l'autre) ; une route réserve ses rangées et ne rétrécit jamais tant que la page est ouverte (rien ne saute quand un
+// run s'intègre, part ou arrive dans une rangée libre) ; la traînée part de la balise Lancé.
 
 /** Les étapes de base d'une route sans run : celles de tout run de cadence run. */
 export const ETAPES_BASE = ['Lancé', 'Session', 'Porte', 'Intégré'];
+/** Les rangées qu'une route réserve quand la config ne dit pas ses créneaux. */
+export const RANGEES_DEFAUT = 3;
+const HAUTEUR_RANGEE = 38;
+const MARGE_ROUTE = 30;
+/** Un run intégré reste sur la balise Intégré, avec son éclair, 15 min. */
+const ECLAIR_MS = 15 * 60_000;
 
 /**
  * L'ordre des colonnes : chaque chaîne de run garde son ordre, une étape neuve se place juste après celle qui la précède dans sa chaîne
@@ -32,28 +40,34 @@ export const balisesDe = (machine) => {
 /** Deux boîtes { x, y, l, h } se recouvrent-elles (bord contre bord ne compte pas). */
 export const recouvre = (a, b) => a.x < b.x + b.l && b.x < a.x + a.l && a.y < b.y + b.h && b.y < a.y + a.h;
 
-/** Les rangées d'une route : 0, puis une au-dessous, une au-dessus, deux au-dessous… */
-const decalage = (rang) => (rang === 0 ? 0 : (rang % 2 ? 1 : -1) * Math.ceil(rang / 2));
+/** La clé d'un run sur la page : sa machine et son id (deux machines peuvent donner le même id à deux runs, même seconde et même pid). */
+export const cleRun = (r) => `${encodeURIComponent(r.machine)}/${encodeURIComponent(r.id)}`;
+
+/** Un run intégré depuis moins de 15 min : il reste sur la carte, à la balise Intégré, avec son éclair. */
+export const eclairRecent = (r, maintenant = Date.now()) => r.statut === 'fini' && !!r.integre && !!r.fin && maintenant - Date.parse(r.fin) < ECLAIR_MS;
+
+/** Les runs d'une machine posés sur la carte : ceux qui volent, attendent ou sont bloqués, et chaque intégré récent ; dans l'ordre de lancement. */
+export const surLaCarte = (m, maintenant = Date.now()) => m.runs.filter((r) => r.statut !== 'fini' || eclairRecent(r, maintenant))
+  .sort((a, b) => a.debut.localeCompare(b.debut) || a.id.localeCompare(b.id));
 
 /**
- * Range les étiquettes d'une route : chaque élément { id, x, largeur } (x : l'appareil ; largeur : celle de son étiquette) reçoit une rangée et un
- * côté (droite, ou gauche près du bord droit). Une rangée garde l'intervalle horizontal qu'occupent ses étiquettes ; l'élément prend la première
- * rangée libre sur le sien. Rend { places: Map(id → { rang, gauche, x0, x1 }), rangees }.
+ * Les rangées des appareils d'une route : un appareil déjà posé garde la sienne ; un nouveau prend la première libre, dans l'ordre de lancement.
+ * `precedents` : Map(clé → rang) de la vue d'avant ; rend celle de cette vue (les runs partis libèrent leur rangée).
  */
-export function rangerRoute(elements, o) {
-  const { bordDroit, ecart = 18, marge = 8 } = o;
-  const occupees = []; // par rang : liste d'intervalles [x0, x1]
-  const places = new Map();
-  for (const el of [...elements].sort((a, b) => a.x - b.x || String(a.id).localeCompare(String(b.id)))) {
-    const gauche = el.x + ecart + el.largeur > bordDroit;
-    const x0 = gauche ? el.x - ecart - el.largeur - marge : el.x - 14 - marge;
-    const x1 = gauche ? el.x + 14 + marge : el.x + ecart + el.largeur + marge;
-    let rang = 0;
-    while ((occupees[rang] ?? []).some(([a, b]) => x0 < b && a < x1)) rang++;
-    (occupees[rang] ??= []).push([x0, x1]);
-    places.set(el.id, { rang, gauche, x0, x1 });
+export function attribuerRangs(precedents, runs) {
+  const rangs = new Map(), pris = new Set();
+  for (const r of runs) {
+    const k = cleRun(r), avant = precedents.get(k);
+    if (avant !== undefined && !pris.has(avant)) { rangs.set(k, avant); pris.add(avant); }
   }
-  return { places, rangees: Math.max(1, occupees.length) };
+  for (const r of runs) {
+    const k = cleRun(r);
+    if (rangs.has(k)) continue;
+    let rang = 0;
+    while (pris.has(rang)) rang++;
+    rangs.set(k, rang); pris.add(rang);
+  }
+  return rangs;
 }
 
 /**
@@ -71,68 +85,76 @@ export function lignesLibelles(colonnes, mesurer, ecart = 10) {
   return { lignes, n: lignes.includes(1) ? 2 : 1 };
 }
 
-const HAUTEUR_RANGEE = 38;
-const MARGE_ROUTE = 30;
+/** La mémoire de la carte d'une vue à l'autre : rangées des appareils, rangées réservées par route, colonnes vues, lignes de libellés. */
+export const memoireCarte = () => ({ rangs: new Map(), reserve: new Map(), colonnes: [], lignes: 1 });
 
 /**
  * La carte entière pour une largeur : colonnes (x de chaque étape), routes (y, hauteur, balises) et appareils (x, y, étiquette). `mesurer(texte, taille)`
- * rend la largeur en px d'un texte dans la police de la page.
+ * rend la largeur en px d'un texte dans la police de la page. `memoire` (memoireCarte()) est mise à jour : la page la garde d'une vue à l'autre ;
+ * sans elle, chaque vue est disposée seule.
  */
-export function disposerCarte(machines, largeur, mesurer, maintenant = Date.now()) {
+export function disposerCarte(machines, largeur, mesurer, maintenant = Date.now(), memoire = memoireCarte()) {
   const etroit = largeur < 760;
   const gauche = Math.min(200, Math.max(120, ...machines.map((m) => mesurer(m.nom, 16) + 28))), droite = 40;
-  const noms = ordreColonnes([...machines.flatMap((m) => m.runs.map((r) => r.etapes.map((e) => e.nom))), ...machines.map(balisesDe)]);
+  // une colonne vue reste (un run qui part ne fait pas glisser les autres) ; une étape neuve s'insère à sa place
+  const noms = ordreColonnes([memoire.colonnes, ...machines.flatMap((m) => m.runs.map((r) => r.etapes.map((e) => e.nom))), ...machines.map(balisesDe)]);
+  memoire.colonnes = noms;
   const pas = noms.length > 1 ? (largeur - gauche - droite) / (noms.length - 1) : 0;
   const colonnes = noms.map((nom, i) => ({ nom, x: noms.length > 1 ? gauche + pas * i : (gauche + largeur - droite) / 2 }));
   const xDe = new Map(colonnes.map((c) => [c.nom, c.x]));
   const libelles = lignesLibelles(colonnes, (t) => mesurer(t, etroit ? 11 : 13));
-  let y = 26 + libelles.n * 18 + 18;
-  const routes = [], appareils = [], eclairs = [];
+  memoire.lignes = Math.max(memoire.lignes, libelles.n);
+  const haut = 26 + memoire.lignes * 18;
+  let y = haut + 18;
+  const routes = [], appareils = [], rangs = new Map();
   for (const m of machines) {
-    const enVol = m.runs.filter((r) => r.statut !== 'fini'), eclair = dernierEclair(m, maintenant);
-    const elements = enVol.map((r) => ({ id: r.id, x: xDe.get(r.etape) ?? colonnes[0].x, largeur: Math.max(mesurer(etiquetteRun(r), 13), mesurer(sousEtiquette(r, maintenant), 12)) }));
-    if (eclair) elements.push({ id: `eclair:${eclair.id}`, x: xDe.get('Intégré') ?? colonnes.at(-1).x, largeur: mesurer(texteEclair(eclair), 12) });
-    const { places, rangees } = rangerRoute(elements, { bordDroit: largeur - 8 });
-    const hauts = Math.floor((rangees - 1) / 2), plein = rangees * HAUTEUR_RANGEE + MARGE_ROUTE, hauteur = Math.max(96, plein);
-    const yRoute = y + MARGE_ROUTE / 2 + (hauteur - plein) / 2 + hauts * HAUTEUR_RANGEE + HAUTEUR_RANGEE / 2;
-    routes.push({ nom: m.nom, y: yRoute, haut: y, hauteur, balises: balisesDe(m).map((n) => ({ nom: n, x: xDe.get(n) })).sort((a, b) => a.x - b.x) });
-    for (const el of elements) {
-      const p = places.get(el.id), yEl = yRoute + decalage(p.rang) * HAUTEUR_RANGEE;
-      if (eclair && el.id === `eclair:${eclair.id}`) { eclairs.push({ id: eclair.id, run: eclair, x: el.x, y: yRoute, yEtiquette: yEl, gauche: p.gauche, largeur: el.largeur }); continue; }
-      const r = enVol.find((x) => x.id === el.id);
-      appareils.push({ id: el.id, run: r, machine: m.nom, x: el.x, y: yEl, gauche: p.gauche, largeur: el.largeur, depart: xDe.get(r.etapes[0]?.nom) ?? el.x });
+    const runs = surLaCarte(m, maintenant), aRangs = attribuerRangs(memoire.rangs, runs);
+    const n = Math.max(m.creneaux ?? RANGEES_DEFAUT, memoire.reserve.get(m.nom) ?? 0, ...[...aRangs.values()].map((r) => r + 1));
+    memoire.reserve.set(m.nom, n);
+    // la route passe entre deux rangées, jamais sous une traînée (avec un nombre impair de rangées, celle du milieu serait dessus)
+    const hauteur = n * HAUTEUR_RANGEE + MARGE_ROUTE, yRoute = y + hauteur / 2, yLigne = yRoute + (n % 2 ? HAUTEUR_RANGEE / 2 : 0);
+    routes.push({ nom: m.nom, y: yLigne, haut: y, hauteur, rangees: n, balises: balisesDe(m).map((b) => ({ nom: b, x: xDe.get(b) })).sort((a, b) => a.x - b.x) });
+    const xLance = xDe.get('Lancé') ?? colonnes[0].x;
+    for (const r of runs) {
+      const id = cleRun(r), rang = aRangs.get(id), eclair = r.statut === 'fini';
+      const x = xDe.get(eclair ? 'Intégré' : r.etape) ?? colonnes[0].x;
+      const largeurEtiquette = Math.max(mesurer(etiquetteRun(r, eclair), 13), mesurer(sousEtiquette(r, maintenant), 12));
+      rangs.set(id, rang);
+      appareils.push({ id, run: r, machine: m.nom, rang, x, y: yRoute + (rang - (n - 1) / 2) * HAUTEUR_RANGEE, eclair, depart: Math.min(xLance, x),
+        largeur: largeurEtiquette, gauche: x + ecartEtiquette(r) + largeurEtiquette > largeur - 8 });
     }
     y += hauteur;
   }
-  return { largeur, hauteur: y + 10, gauche, colonnes, libelles, routes, appareils, eclairs };
+  memoire.rangs = rangs;
+  return { largeur, hauteur: y + 10, gauche, haut, colonnes, libelles: { lignes: libelles.lignes, n: memoire.lignes }, routes, appareils };
 }
 
-/** L'éclair d'une route : son dernier run intégré depuis moins de 15 min. */
-const ECLAIR_MS = 15 * 60_000;
-export function dernierEclair(machine, maintenant = Date.now()) {
-  return machine.runs.filter((r) => r.statut === 'fini' && r.integre && r.fin && maintenant - Date.parse(r.fin) < ECLAIR_MS)
-    .sort((a, b) => b.fin.localeCompare(a.fin))[0];
-}
 const hhmm = (iso) => new Date(iso).toTimeString().slice(0, 5);
-export const texteEclair = (r) => `⚡ ${etiquetteRun(r)} · ${hhmm(r.fin)}`;
 
 /** Depuis quand un run est bloqué : sa fin s'il s'est arrêté, sinon son dernier signe de vie. */
 export const depuisBloque = (r) => r.fin ?? r.dernier;
 
-/** Les deux lignes de l'étiquette d'un appareil. */
-export const etiquetteRun = (r) => (r.lot ? `${r.projet}:${r.lot}` : r.projet);
+/** Une durée en minutes, dite à l'humain : « < 1 min » plutôt que « 0 min » (revue L1126/t1 : « 0 min » sur des runs de plusieurs minutes). */
+export const duree = (m) => (m < 1 ? '< 1 min' : m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`);
+export const minutesDepuis = (iso, maintenant = Date.now()) => Math.max(0, Math.floor((maintenant - Date.parse(iso)) / 60_000));
+
+/** Les deux lignes de l'étiquette d'un appareil ; un run intégré porte l'éclair. */
+export const etiquetteRun = (r, eclair = false) => `${eclair ? '⚡ ' : ''}${r.lot ? `${r.projet}:${r.lot}` : r.projet}`;
+/**
+ * La seconde ligne : l'étape et le temps de vol depuis le lancement (celui de l'étape est dans « À bord ») ; bloqué : depuis quand ;
+ * intégré : à quelle heure.
+ */
 export function sousEtiquette(r, maintenant = Date.now()) {
-  const min = (iso) => Math.max(0, Math.floor((maintenant - Date.parse(iso)) / 60_000));
-  const duree = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`);
-  if (r.statut === 'bloque') return `BLOQUÉ ${duree(min(depuisBloque(r)))}`;
+  if (r.statut === 'bloque') return `BLOQUÉ ${duree(minutesDepuis(depuisBloque(r), maintenant))}`;
   if (r.statut === 'attend') return r.raison;
-  if (r.statut === 'fini') return r.raison;
-  const debut = r.etapes.find((e) => e.nom === r.etape)?.debut ?? r.debut;
-  return `${r.etape.toLowerCase()} · ${duree(min(debut))}`;
+  if (r.statut === 'fini') return r.integre && r.fin ? `intégré à ${hhmm(r.fin)}` : r.raison;
+  return `${r.etape.toLowerCase()} · en vol ${duree(minutesDepuis(r.debut, maintenant))}`;
 }
+
+/** L'écart entre l'appareil et son étiquette : plus grand pour un bloqué, que cerne un halo rouge. */
+export const ecartEtiquette = (r) => (r.statut === 'bloque' ? 24 : 18);
 
 /** Les boîtes des étiquettes posées (pour la vérification par mesure : aucune ne recouvre une autre). */
 export function boitesEtiquettes(carte) {
-  const boite = (id, x, y, gauche, l) => ({ id, x: gauche ? x - 18 - l : x + 18, y: y - 20, l, h: 34 });
-  return [...carte.appareils.map((a) => boite(a.id, a.x, a.y, a.gauche, a.largeur)), ...carte.eclairs.map((e) => boite(`eclair:${e.id}`, e.x, e.yEtiquette, e.gauche, e.largeur))];
+  return carte.appareils.map((a) => ({ id: a.id, x: a.gauche ? a.x - ecartEtiquette(a.run) - a.largeur : a.x + ecartEtiquette(a.run), y: a.y - 20, l: a.largeur, h: 34 }));
 }

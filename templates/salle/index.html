@@ -21,8 +21,8 @@
       <div class="r zero" data-k="integres"><b>–</b><span>intégrés aujourd'hui</span></div>
     </div>
   </header>
-  <div id="connexion" class="connexion" hidden></div>
-  <div id="alertes"></div>
+  <div id="connexion" class="connexion" role="status" hidden></div>
+  <div id="alertes" class="alertes" aria-live="polite"><div class="calme"><span class="ic">…</span><span class="tx">lecture des machines…</span><span class="cmd"></span></div></div>
   <section id="panne" class="panne" hidden>
     <h2>La salle ne peut rien lire</h2>
     <p class="dim">Erreur dans cadence.yaml. Corrige-la puis relance <code>cadence salle</code>.</p>
@@ -31,17 +31,19 @@
   <section class="nd" id="carte-bloc" aria-label="Carte des machines : chaque run est à la balise de son étape">
     <div class="fig" id="fig"><svg id="carte" role="img" aria-label="Carte des routes"></svg></div>
     <div id="cartes-etroites" class="cartes-etroites"></div>
-    <div id="vide" class="vide" hidden>
-      <p>Aucun run en vol. La salle lit les runs de <code>cadence run --liste</code> dans ce dossier et dans les projets du dossier parent.</p>
-      <p class="dim">Lancer un lot : <code>cadence run "…"</code>. Suivre d'autres machines : les déclarer sous <code>salle.machines</code> dans cadence.yaml (docs/salle.md).</p>
-    </div>
-    <div class="legende"><span><i style="background:var(--green)"></i>en vol</span><span><i style="background:var(--amber)"></i>attend une réponse</span><span><i style="background:var(--red)"></i>bloqué</span><span><i style="background:var(--mag)"></i>intégré (éclair)</span><span><i style="background:var(--cyan)"></i>balise = étape du run</span><span>un appareil change de balise quand son étape change, jamais entre deux</span></div>
+    <div class="legende"><span><i style="background:var(--green)"></i>en vol</span><span><i style="background:var(--amber)"></i>attend une réponse</span><span><i style="background:var(--red)"></i>bloqué</span><span><i style="background:var(--mag)"></i>intégré (éclair)</span><span><i style="background:var(--cyan)"></i>balise = étape du run</span><span>un appareil glisse vers une balise quand son étape change, jamais entre deux</span></div>
   </section>
 
-  <section class="bord" id="bord" hidden>
-    <div class="bh"><h2>À bord de <span id="bord-nom"></span></h2><span class="bm" id="bord-meta"></span></div>
-    <div class="chain" id="chaine"></div>
-    <ul class="blog" id="bord-journal"></ul>
+  <section class="bord sans-run" id="bord">
+    <div class="bh"><h2>À bord de <span id="bord-nom">—</span></h2><span class="bm" id="bord-meta"></span></div>
+    <div class="bord-corps">
+      <div class="chain" id="chaine"></div>
+      <ul class="blog" id="bord-journal"></ul>
+      <div id="vide" class="vide" hidden>
+        <p>Aucun run en vol. La salle lit les runs de <code>cadence run --liste</code> dans ce dossier et dans les projets du dossier parent.</p>
+        <p class="dim">Lancer un lot : <code>cadence run "…"</code>. Suivre d'autres machines : les déclarer sous <code>salle.machines</code> dans cadence.yaml (docs/salle.md).</p>
+      </div>
+    </div>
   </section>
 
   <div class="low">

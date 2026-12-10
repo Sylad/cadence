@@ -15,7 +15,7 @@ import { lireJournal } from '../src/salle/salle-sources.js';
 import type { VueSalle } from '../src/salle/salle-types.js';
 import { etapeDeSujet, noterEtape } from '../scripts/etapes-du-run.mjs';
 // @ts-expect-error module de la page, sans déclaration de types
-import { boitesEtiquettes, disposerCarte, lignesLibelles, ordreColonnes, rangerRoute, recouvre } from '../templates/salle/disposition.mjs';
+import { attribuerRangs, boitesEtiquettes, disposerCarte, lignesLibelles, ordreColonnes, recouvre } from '../templates/salle/disposition.mjs';
 import { tempDir } from './helpers.js';
 import { etatRun, projet, runDistant, sansMoteur, sansRun, troisMachines } from './salle-helpers.js';
 
@@ -252,10 +252,12 @@ describe('L1126 disposition : deux étiquettes ne se recouvrent jamais', () => {
   const mesure = (t: string, taille = 13) => t.length * taille * 0.62;
   const machine = (nom: string, runs: ReturnType<typeof runDistant>[]) => ({ nom, runs });
 
-  it('plusieurs runs sur une même balise ou des balises voisines se rangent en rangées', () => {
-    const { places, rangees } = rangerRoute([{ id: 'a', x: 500, largeur: 160 }, { id: 'b', x: 500, largeur: 220 }, { id: 'c', x: 560, largeur: 90 }, { id: 'd', x: 900, largeur: 90 }], { bordDroit: 1200 });
-    expect(rangees).toBe(3);
-    expect(places.get('d').rang).toBe(0);
+  // L1126/t1 : chaque appareil a sa rangée (rangerRoute, qui partageait une rangée entre étiquettes éloignées, faisait changer les runs de rangée
+  // d'une vue à l'autre ; ce test le remplace) ; les rangées gardées d'une vue à l'autre sont testées dans salle-mouvement-l1126.test.ts.
+  it('plusieurs runs sur une même balise ou des balises voisines ont chacun leur rangée, dans l’ordre de lancement', () => {
+    const r = (id: string, min: number) => ({ id, machine: 'm', debut: avant(min) });
+    const rangs = attribuerRangs(new Map(), [r('a', 50), r('b', 40), r('c', 30), r('d', 20)]);
+    expect([...rangs.entries()]).toEqual([['m/a', 0], ['m/b', 1], ['m/c', 2], ['m/d', 3]]);
   });
 
   it('la carte d’une route chargée n’a aucune boîte d’étiquette qui en recouvre une autre (1440, 1000, 760, 600 px)', () => {
@@ -301,7 +303,7 @@ describe.skipIf(!CHROME || !existsSync(CHROME))('L1126 mesure dans un vrai navig
     expect(m.defilement).toBe(false);
     expect(m.bloques).toBe(2);
     expect(m.police).toBe(true);
-    if (largeur >= 600) expect(m.appareils).toBe(6);
+    if (largeur >= 600) expect(m.appareils).toBe(7); // L1126/t1 : le run intégré il y a 5 min est un appareil à Intégré (avec son éclair), plus un éclair seul
     else expect(m.lignes).toBe(7);
   }, 90_000);
 

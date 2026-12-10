@@ -46,8 +46,10 @@ export interface Evenement {
   /** « projet:lot », « projet », ou vide. */
   lot: string;
   texte: string;
-  /** Le run qu'il concerne, quand il en concerne un. */
+  /** Le run qu'il concerne, quand il en concerne un (son id ; la page le distingue d'un run d'une autre machine par `machine`). */
   run?: string;
+  /** Une source illisible : un état qui dure, daté de l'apparition de son message, montré tant qu'il dure (même au-delà de 24 h). */
+  panne?: boolean;
 }
 
 export interface MachineSalle {

@@ -6959,6 +6959,12 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-10
+  - id: L1125
+    title: "Banc A/B : recherches et audits sur Haiku, relecture sur Opus (« Sonnet construit, Haiku cherche, Opus relit », tweet relayé par Sylvain le 10-12 ; --advisor n'existe pas dans Claude Code 2.1.337, seul le modèle par agent) — bras B = agents de lecture (Explore, web-fetch, recherche de la session) forcés sur Haiku, comparé au bras A actuel sur la séquence courte ; mesure : jetons et coût par lot, part conforme du premier coup, tests gardés ; adopté (gardes.modeleAgents) seulement si le coût baisse sans perte de conformité, sinon retiré"
+    status: todo
+    estimate: 1
+    uses: [ banc ]
+    created: 2026-12-10
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

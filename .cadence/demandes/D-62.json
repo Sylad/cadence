@@ -1,0 +1,16 @@
+{
+ "id": "D-62",
+ "texte": "Oui, au plan",
+ "date": "2026-12-10",
+ "etat": "ouverte",
+ "preuve": null,
+ "lots": [
+  "L1125"
+ ],
+ "precisions": [
+  {
+   "date": "2026-12-10",
+   "texte": "réponse à la question du lead : « J'ajoute au plan de cadence la mesure « Haiku cherche, Opus relit » ? » (mesure au banc de runs dont recherches et audits passent par Haiku, contre les runs actuels, en jetons et qualité des lots)"
+  }
+ ]
+}

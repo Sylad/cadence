@@ -15,6 +15,8 @@ export interface EtatBrut {
   modele?: string;
   cout_usd?: number;
   integre?: string;
+  /** Lancé avec --sans-integration (L1123) : il finit porte verte, sans intégration ; sa chaîne n'a pas d'étape « Intégré ». */
+  sans_integration?: boolean;
   maquette?: { etat: string; demandee?: string; reponses?: string[] };
   etapes?: { nom: string; depuis: string }[];
   travail?: { debut: string; fin: string }[];
@@ -98,10 +100,13 @@ function finDuRun(e: EtatBrut): string | undefined {
 /** La chaîne des étapes : celles qu'a le run, dans l'ordre de cadence run ; la courante est active (rouge si le run est bloqué). */
 export function chaineDuRun(e: EtatBrut, statut: StatutRun): { etape: string; etapes: EtapeRun[] } {
   const vus = debuts(e), courante = etapeCourante(e);
-  const presentes = ORDRE.filter((n) => ['lance', 'session', 'porte', 'integration'].includes(n) || vus.has(n) || n === courante || (n === 'revue' && !!e.boucle));
+  const sansIntegration = !!e.sans_integration || e.etat === 'fini-sans-integration';
+  const toujours = sansIntegration ? ['lance', 'session', 'porte'] : ['lance', 'session', 'porte', 'integration'];
+  const presentes = ORDRE.filter((n) => toujours.includes(n) || vus.has(n) || n === courante || (n === 'revue' && !!e.boucle));
   const ici = presentes.indexOf(courante), fin = finDuRun(e);
+  // Revue L1126 : une étape notée après la courante (la revue d'une porte rejouée) reste faite, sauf l'intégration, faite seulement une fois intégré
   const etapes = presentes.map((n, i): EtapeRun => {
-    const etat = statut === 'fini' || i < ici ? 'fait' : i === ici ? (statut === 'bloque' ? 'rouge' : 'actif') : vus.has(n) ? 'fait' : 'avenir';
+    const etat = statut === 'fini' || i < ici ? 'fait' : i === ici ? (statut === 'bloque' ? 'rouge' : 'actif') : vus.has(n) && n !== 'integration' ? 'fait' : 'avenir';
     const suivante = presentes.slice(i + 1).map((x) => vus.get(x)).find(Boolean);
     return { nom: NOMS[n] ?? n, etat, ...(vus.get(n) ? { debut: vus.get(n) } : {}), ...(etat === 'fait' && (suivante ?? fin) ? { fin: suivante ?? fin } : {}) };
   });

@@ -163,10 +163,11 @@ function cartesEtroites() {
 }
 
 function ligneRun(r) {
-  const av = { vol: '✈', attend: '✈', bloque: '⛔', fini: '⚡' }[r.statut];
+  const sans = r.statut === 'fini' && !r.integre; // fini sans intégration : ni éclair ni magenta, réservés à l'intégration (revue L1126)
+  const av = sans ? '✓' : { vol: '✈', attend: '✈', bloque: '⛔', fini: '⚡' }[r.statut];
   const d = duree(minutes(r.etapes.find((e) => e.nom === r.etape)?.debut ?? r.debut));
   const etat = r.statut === 'vol' ? `${r.etape.toLowerCase()} · ${d}` : `${r.etape.toLowerCase()} · ${r.statut === 'bloque' ? `BLOQUÉ ${duree(minutes(depuisBloque(r)))} · ` : ''}${r.raison}`;
-  return `<li class="lr ${r.statut}${r.id === runSuivi()?.id ? ' choisi' : ''}" data-run="${esc(r.id)}" role="button" tabindex="0"><span class="av" aria-hidden="true">${av}</span>`
+  return `<li class="lr ${r.statut}${sans ? ' sans' : ''}${r.id === runSuivi()?.id ? ' choisi' : ''}" data-run="${esc(r.id)}" role="button" tabindex="0"><span class="av" aria-hidden="true">${av}</span>`
     + `<span class="n" data-etiquette>${esc(etiquetteRun(r))}</span><span class="d" data-etiquette>${esc(hhmm(r.debut))}</span>`
     + `<span class="e" data-etiquette>${esc(etat)}</span></li>`;
 }

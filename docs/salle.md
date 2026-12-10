@@ -61,11 +61,13 @@ read. The other machines stay on the page. A wrong `salle:` key fills the whole 
 ## Steps: what the route shows
 
 The beacons of a route are the steps of the runs, never a fixed list:
-- `Lancé`, `Session`, `Porte` and `Intégré` belong to every `cadence run`.
+- `Lancé`, `Session` and `Porte` belong to every `cadence run`; `Intégré` too, except for a run launched with `--sans-integration`.
+  `Intégré` is ticked only once the run is integrated: a gate replayed after a refused integration puts it back to come.
 - `Maquette` appears for a run that asked for a mockup.
 - `Revue` appears for a run with a review loop (`run.loop`).
 
 `cadence run` writes each step it enters, with its time, in the `etapes` field of its state (session, porte, revue, integration, fin).
+A session that resolves a conflict at the rebase stays in the run's current step: at the integration, the plane stays on `Intégré`.
 A step of another tool, such as a pre-reading by a lot engine, appears only when a source declares it (below).
 
 A run's status:

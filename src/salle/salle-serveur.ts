@@ -60,6 +60,11 @@ function composerVue(machines: (MachineSalle | undefined)[], sources: Evenement[
 /** La vue sans ses heures de lecture : relire sans rien de neuf ne pousse rien à la page. */
 const sansHeure = (v: VueSalle) => JSON.stringify({ ...v, maintenant: '', machines: v.machines.map((m) => ({ ...m, lu: '' })) });
 
+/** Le fichier demandé ; une adresse mal encodée (`/%E0`) n'en nomme aucun : null, rendu 404 (revue L1126 : decodeURIComponent levait et arrêtait le serveur). */
+function cheminDe(url: string | undefined): string | null {
+  try { return decodeURIComponent((url ?? '/').split('?')[0]!).replace(/^\/+/, '') || 'index.html'; } catch { return null; }
+}
+
 /** Le serveur : `ecouter()` rend l'adresse ; `fermer()` arrête lectures et connexions. */
 export function serveurSalle(e: EntreesSalle) {
   const maintenant = e.maintenant ?? (() => new Date());
@@ -100,7 +105,7 @@ export function serveurSalle(e: EntreesSalle) {
   };
 
   const server: Server = createServer((req, res) => {
-    const chemin = decodeURIComponent((req.url ?? '/').split('?')[0]!).replace(/^\/+/, '') || 'index.html';
+    const chemin = cheminDe(req.url);
     if (chemin === 'vue') { res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(vue)); return; }
     if (chemin === 'flux') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
@@ -109,7 +114,7 @@ export function serveurSalle(e: EntreesSalle) {
       req.on('close', () => clients.delete(res));
       return;
     }
-    if (!FICHIERS.has(chemin)) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); res.end('introuvable'); return; }
+    if (chemin === null || !FICHIERS.has(chemin)) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); res.end('introuvable'); return; }
     res.writeHead(200, { 'content-type': TYPES[extname(chemin)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
     res.end(readFileSync(join(DOSSIER_PAGE, chemin)));
   });

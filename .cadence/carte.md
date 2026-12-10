@@ -571,3 +571,10 @@
 - Écran (raison « rouges non rejoués seuls ») : chaîne seule → « déclarer porte.testReplay avec {files} » ; partie d'une porte en parties → « déclarer le replay de la partie « <dir> » avec {files} » (testReplay y est refusé par checkTestReplay) ; chaîne en `&&`/`||`/sous-shell → porte en parties. `scripts/rejeu-rouges.mjs` `rejeuDeLaCommande`.
 - Vérifié par test : un rouge nommé `porte::<suite>` (maritime-atlas) ne donne aucun fichier à `{files}` ; la recette de l'étude § 6 le dit.
 - Décision : inscrire le lot dans les plans de maritime-atlas et claude-code-codex (majeur de la revue) est hors de ce dépôt ; laissé au lead, recettes dans docs/etudes/passes-sans-commit-2026-12-02.md § 6.
+## cadence salle : la salle des machines (L1126, revue 77674431)
+
+- Écran : page locale (127.0.0.1) de `cadence salle`, maquette validée par Sylvain le 10-12 ; routes par machine, balises = étapes notées par `cadence run` (champ `etapes` de l'état : session, porte, revue, integration, fin ; scripts/etapes-du-run.mjs), vue « À bord », fil de bord, échelle des projets.
+- Revue r1 : une adresse mal encodée (`/%E0`) rend 404 au lieu d'arrêter le serveur (src/salle/salle-serveur.ts `cheminDe`).
+- Décision revue r1 : un run `--sans-integration` (ou `fini-sans-integration`) n'a pas d'étape « Intégré » ; « Intégré » n'est coché qu'une fois le run intégré (porte rejouée après un refus d'intégration : « à venir »), alors qu'une revue déjà passée reste cochée. Sous 600 px, sa ligne a ✓ en gris (classe `sans`) au lieu de ⚡ magenta.
+- Décision revue r1 : une session de résolution de conflit au rebase reste dans l'étape du run (la dernière notée hors fin, `etapeDeSujet(sujet, etapes)`) : au rebase de l'intégration, l'appareil reste sur « Intégré ». Une correction de porte rouge reste une « Session ».
+- Tests : test/salle-l1126.test.ts, test/salle-revue-l1126.test.ts, v2/test/run-etapes-l1126.test.ts (vrais runs : intégré, sans intégration, porte rouge corrigée et épuisée, run.loop, conflit après intégration).

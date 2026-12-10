@@ -8,7 +8,7 @@ captures:
 ---
 `cadence salle` ouvre une page locale, la salle des machines, qui montre en direct ce qui tourne sur chacune de tes machines.
 
-Chaque machine a sa route, jalonnée des étapes des runs : Lancé, Session, Porte, Intégré, plus Maquette ou Revue quand un run en a. Chaque run est un appareil posé sur la balise de son étape. Il avance quand son étape change, un éclair marque chaque intégration, et une ligne neuve entre au fil de bord. Sans événement, rien ne bouge.
+Chaque machine a sa route, jalonnée des étapes des runs : Lancé, Session, Porte, Intégré (sauf pour un run lancé sans intégration), plus Maquette ou Revue quand un run en a. Chaque run est un appareil posé sur la balise de son étape. Il avance quand son étape change, un éclair marque chaque intégration, et une ligne neuve entre au fil de bord. Sans événement, rien ne bouge.
 
 Un run bloqué se voit au premier coup d'œil : un bandeau rouge sous le titre, avec depuis quand et pourquoi, la case « bloqué » en rouge, et un appareil rouge sur la carte. Un run compte comme bloqué sur une porte rouge sans correction restante, un conflit, une intégration refusée, un échec, un processus arrêté, ou 20 minutes sans aucun signe de vie. Un run qui attend ta réponse est en ambre.
 

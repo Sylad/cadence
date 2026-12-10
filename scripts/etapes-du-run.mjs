@@ -9,5 +9,14 @@ export function noterEtape(e, nom, maintenant = new Date()) {
 }
 
 const ETAPE_DU_SUJET = { 'revue de la boucle': 'revue', 'QA après livraison': 'qa' };
-/** L'étape d'une session selon son sujet : une passe de revue de la boucle (run.loop) est la revue, la QA après livraison est la QA. */
-export const etapeDeSujet = (sujet) => (sujet && ETAPE_DU_SUJET[sujet]) || 'session';
+/** Le sujet de la session qui résout un conflit au rebase (SUJET_CONFLIT de v2/src/run/run.ts). */
+const SUJET_CONFLIT = 'résolution du conflit au rebase';
+/**
+ * L'étape d'une session selon son sujet : une passe de revue de la boucle (run.loop) est la revue, la QA après livraison est la QA. La résolution
+ * d'un conflit au rebase reste dans l'étape où se trouve le run (la dernière que `e` a notée, hors fin) : au rebase de
+ * l'intégration, il reste à l'intégration au lieu de revenir à « Session » (revue L1126). Toute autre session est la session.
+ */
+export function etapeDeSujet(sujet, e) {
+  if (sujet === SUJET_CONFLIT) return (e?.etapes ?? []).filter((x) => x.nom !== 'fin').at(-1)?.nom ?? 'session';
+  return (sujet && ETAPE_DU_SUJET[sujet]) || 'session';
+}

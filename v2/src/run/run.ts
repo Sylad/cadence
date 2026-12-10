@@ -170,7 +170,7 @@ function session(e: Etat, prompt: string, o: Opts, neuve = false, sujet?: string
   const coupes = e.acces_cluster ? OUTILS_INTERDITS.filter((x) => !/kubectl|helm/.test(x)) : OUTILS_INTERDITS;
   const interdits = [...interditsDuRun(coupes, { specCheck: e.spec_check }), ...OUTILS_DU_LEAD]; // cadence analyse permise ; cadence spec check aussi quand le brief la nomme ; les outils du lead coupés
   e.passes = [...(e.passes ?? []), { quoi: quoiPasse(e, neuve, sujet), modele: e.modele ?? 'opus', raison: e.modele_raison ?? (e.modele ? 'choisi au lancement' : 'par défaut') }];
-  sauver(noterEtape(e, etapeDeSujet(sujet))); // L1126 : la salle des machines lit l'étape
+  sauver(noterEtape(e, etapeDeSujet(sujet, e))); // L1126 : lue par la salle
   const bras = { ...(e.mode === 'leger' ? BRAS_LEGER : BRAS_COMPLET), modele: e.modele ?? 'opus' }; // ses hooks s'ajoutent à ceux du socle
   const socle = reglagesRun(e.worktree, process.env, bras.settings, `${e.demande}\n${readFileSync(bras.brief, 'utf8')}`); // skills cités par la demande ou le brief gardés, les mêmes à chaque session du run
   const reglages = avecRefusCadence(socle, HOOKS, { specCheck: e.spec_check }); // tout cadence ou raf hors analyse bornée et spec check|qa refusé par hook

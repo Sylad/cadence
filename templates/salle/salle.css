@@ -68,7 +68,7 @@ svg .choisi .halo{stroke-opacity:1;stroke-width:2}
 .lr .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
 .lr .d{font:12px "B612 Mono",monospace;color:var(--dim);white-space:nowrap}
 .lr .e{grid-column:2/4;font:12px "B612 Mono",monospace;overflow-wrap:anywhere}
-.lr.vol .av,.lr.vol .e{color:var(--green)}.lr.attend .av,.lr.attend .e{color:var(--amber)}.lr.bloque .av,.lr.bloque .e{color:var(--red)}.lr.fini .av,.lr.fini .e{color:var(--mag)}
+.lr.vol .av,.lr.vol .e{color:var(--green)}.lr.attend .av,.lr.attend .e{color:var(--amber)}.lr.bloque .av,.lr.bloque .e{color:var(--red)}.lr.fini .av,.lr.fini .e{color:var(--mag)}.lr.fini.sans .av,.lr.fini.sans .e{color:var(--dim)}
 .machine .libre,.machine .err-m{font-size:13px;color:var(--dim);margin:4px 0}
 .machine .err-m{color:var(--amber);overflow-wrap:anywhere}
 

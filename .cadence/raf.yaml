@@ -6199,10 +6199,12 @@ lots:
     finished: 2026-12-02
   - id: L1023
     title: "Copie du run à jour des dépendances (étude L1019 § 6, 13 passes : 9 node_modules, 2 dist/, 2 .termes-prives) : npm ci dans le worktree quand le verrou diffère de celui de l'installation, et fichiers ignorés nommés de L789 ; mesure : zéro porte rouge pour fichier absent ou rapport JSON illisible"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-02
     review: { date: 2026-12-10, verdict: "conforme : revue auto b25c7b39 (.cadence/revues/cadence-L1023.md), reporté sur main e5f30809", commit: e5f30809cdad65a4b2af3db45655cada4e2639aa }
+    started: 2026-12-10
+    finished: 2026-12-10
   - id: L1024
     title: "Rejeu après une erreur vitest non rattachée à un test (Timeout calling onTaskUpdate, 7 passes, étude L1019 § 6) : rejouer une fois les fichiers en cours, à workers réduits ; mesure : 0 passe L1001-like"
     status: todo

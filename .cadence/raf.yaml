@@ -5277,7 +5277,7 @@ lots:
     created: 2026-11-27
     started: 2026-12-10
     tasks:
-      - { id: t1, title: "`cadence init` (socle) — Commande neuve : `raf init` s'il manque, `cadence.yaml` avec la clé `gardes:` et les réglages par défaut commentés, bloc de règles génériques d (couvre H10, H11, R3, R4 (règle), P1, P11, S2 ; détail docs/etudes/mecanismes-L922.md)", status: todo }
+      - { id: t1, title: "`cadence init` (socle) — Commande neuve : `raf init` s'il manque, `cadence.yaml` avec la clé `gardes:` et les réglages par défaut commentés, bloc de règles génériques dans CLAUDE.md (méthode besoin/mécanisme et autres règles génériques de l inventaire) (couvre H10, H11, R3, R4 (règle), P1, P11, S2 ; détail docs/etudes/mecanismes-L922.md)", status: todo }
       - { id: t2, title: "Garde d'arrêt à heure fixe — Hook PreToolUse Bash et Agent du greffon ; `lead.arret` + `lead.reprise`, exception `CADENCE_ACCORD_ARRET` (couvre H2, R5 ; détail docs/etudes/mecanismes-L922.md)", status: todo }
       - { id: t3, title: "Heure, échéances et moteur dans le contexte — Hook UserPromptSubmit et PostToolUse (espacé) du greffon ; ajoute `cadence moteur lu` quand `moteur:` est déclaré (couvre H3a, H3b ; détail docs/etudes/mecanismes-L922.md)", status: todo }
       - { id: t4, title: "Refus d'arrêter un processus par nom ou par port — Hook PreToolUse Bash du greffon, qui remplace le rappel de `claude-hook attente` par un refus (couvre H1 ; détail docs/etudes/mecanismes-L922.md)", status: todo }
@@ -5288,7 +5288,7 @@ lots:
       - { id: t9, title: "Vérification des gardes installées — `cadence init --verifier` et ligne ⚠ de `lead tour`, hors du greffon (couvre S6 ; détail docs/etudes/mecanismes-L922.md)", status: todo }
       - { id: t10, title: "Failles connues des dépendances — Réglage `securite:` (commande d'audit par projet, défaut selon le gestionnaire de paquets), relevé hebdomadaire et ligne ⚠ dans `lead tour` (couvre L16 ; détail docs/etudes/mecanismes-L922.md)", status: todo }
       - { id: t11, title: "Connexion du CLI avant un run — `cadence run` vérifie la connexion avant d'ouvrir la session, rend un état « connexion » clair ; ligne ⚠ dans `lead tour` (couvre S4 ; détail docs/etudes/mecanismes-L922.md)", status: todo }
-      - { id: t12, title: "Règles de domaine optionnelles — `cadence init --regles carte (couvre R1, R2 ; détail docs/etudes/mecanismes-L922.md)", status: todo }
+      - { id: t12, title: "Règles de domaine optionnelles — `cadence init --regles carte` ou `--regles ecran` : jeu de règles et skill d'interface livrés par le greffon, posés à la demande (couvre R1, R2 ; détail docs/etudes/mecanismes-L922.md)", status: todo }
     notes:
       - { date: 2026-12-10, text: "Revue 10-12 : 1re tranche (inventaire) conforme ; le portage et la mesure restent à t1-t12, le lot reste ouvert ; titres t1/t12 rétablis" }
   - id: L923

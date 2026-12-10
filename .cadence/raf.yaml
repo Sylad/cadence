@@ -7032,6 +7032,11 @@ lots:
     created: 2026-12-10
     notes:
       - { date: 2026-12-10, text: "10-12 18 h 45 : en attendant le lot, la revue automatique du dossier parent passe en --effort xhigh (scripts/revue-auto.sh) ; à mesurer sur les 10 revues suivantes (désaccords Codex seul), à reprendre dans l'agent générique si le gain se voit." }
+  - id: L1131
+    title: "Journal des pertes de temps (D-88) : cadence perte add « ce qui s'est passé » --cout --cause --mecanisme --mesure --relire <date>, cadence perte liste (relectures échues en tête), et cadence lead tour qui signale une relecture échue ou une perte sans mécanisme ; générique (pro compris). Vécu 10-12 : 7 pertes étudiées à la main dans le dossier parent (lots rendus 49 %, revue qui laisse passer, intégrations bloquées 1 h, runs VIDE à tort, rc=8) ; la méthode a marché mais vit dans un fichier maison. Mesure : chaque perte du mois a son mécanisme et sa relecture faite, 0 relecture échue au tour."
+    status: todo
+    estimate: 1
+    created: 2026-12-10
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

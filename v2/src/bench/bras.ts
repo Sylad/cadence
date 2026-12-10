@@ -14,7 +14,7 @@ import { argsTemoin, defTemoin, empreinteTemoin, executeurTemoin, supplementTemo
 import { VARIABLE_BANC } from './notifications.js';
 import { arreterProcessusDuRun, lignesArret, MARQUE } from '../processus.js';
 import { consignePorts } from './ports.js';
-import { recetteDuBras } from './ecran.js';
+import { recetteDuBras } from './ecran.js'; import { connaissancesDuBras, defPieges } from '../../../scripts/connaissances-run.mjs'; // L1016
 
 export interface Mesure { bras: string; banc: string; debut: string; fin: string; duree_s: number; releve?: Releve; // releve : ce que claude -p a rendu en dernier pour la dernière session (coût et tokens CUMULÉS depuis son début, reprises et /compact compris), repris par l'étape suivante d'un bras « suite »
   tokens: number; cout_usd: number; questions: number; questions_texte: string[]; sessions: string[]; echec: string | null; taille_declaree?: string;
@@ -32,7 +32,7 @@ type EntreeBras = { modele: string; brief: string; settings?: string; aiguillage
 export function chargerBras(racine: string): Record<string, DefBras> {
   const y = parse(readFileSync(join(racine, 'bras.yaml'), 'utf8')) as Record<string, EntreeBras>;
   return Object.fromEntries(Object.entries(y).map(([nom, d]) => [nom, { nom, modele: d.modele, brief: d.brief, ...(d.settings ? { settings: d.settings } : {}),
-    ...(d.aiguillage ? { aiguillage: true } : {}), ...(d.suite ? { suite: d.suite } : {}), ...defTemoin(nom, d), ...defVanilla(nom, d) }]));
+    ...(d.aiguillage ? { aiguillage: true } : {}), ...(d.suite ? { suite: d.suite } : {}), ...defTemoin(nom, d), ...defVanilla(nom, d), ...defPieges(d) }]));
 }
 
 /** La garde d'un bras (CADENCE_CLONE, _PIECES, _BANC_RACINE, _LECTURE_BORNEE et _LECTURE_ZONES) est posée pour CETTE session, jamais héritée de celle qui
@@ -84,10 +84,10 @@ export function lancerBras(b: Banc, d: DefBras, clone: string, exec: Executeur, 
 
 type Lancement = { b: Banc; d: DefBras; clone: string; exec: Executeur; horloge: () => Date; garde: Garde; reprise: Releve | undefined; marque: string };
 function jouerBras({ b, d, clone, exec, horloge, garde, reprise, marque }: Lancement): Mesure {
-  ({ d, garde } = brasLance(b, d, clone, garde));
-  exec = executeurTemoin(d, exec); // un bras vanilla ou témoin vérifie son isolation sur le flux de chaque session
-  const question = `${clone}.question.md`;
-  const texte = readFileSync(d.brief, 'utf8').replaceAll('{{DEMANDE}}', lireDemande(b)).replaceAll('{{BASE}}', b.base).replaceAll('{{TAILLE}}', b.taille === 'retouche' ? 'retouche' : 'fonction') // taille fixée par le gardien ; banc court sans retouche : fonction
+  const savoir = connaissancesDuBras(d, clone); ({ d, garde } = brasLance(b, d, clone, garde)); // L1016 : `connaissances: true` lu avant l'aiguillage, qui rend un autre bras
+  exec = executeurTemoin(d, exec); const question = `${clone}.question.md`; // un bras vanilla ou témoin vérifie son isolation sur le flux de chaque session
+  const texte = readFileSync(d.brief, 'utf8').replaceAll('{{DEMANDE}}', lireDemande(b) + savoir) // L1016 : les connaissances après la demande, comme cadence run
+    .replaceAll('{{BASE}}', b.base).replaceAll('{{TAILLE}}', b.taille === 'retouche' ? 'retouche' : 'fonction') // taille fixée par le gardien ; banc court sans retouche : fonction
     + recetteDuBras(b, clone); // la même recette d'écran pour chaque bras d'une étape visible, dans son empreinte
   // les pièces que le hook exige, nommées ; L902 : les ports de la voie, en parallèle (hors de l'empreinte, comme le clone)
   const brief = avecPiecesALire(texte.replaceAll('{{CLONE}}', clone).replaceAll('{{QUESTION}}', question), garde.pieces) + consignePorts();

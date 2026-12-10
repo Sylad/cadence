@@ -9,7 +9,7 @@ export { noterPasse } from '../../../scripts/jetons-session.mjs';
 // Le lancement d'une session claude -p : `cadence run` (../run/run.ts) et le banc (../bench/bras.ts) le partagent ; ce module n'importe rien du banc.
 
 export interface DefBras { nom: string; modele: string; brief: string; settings?: string; aiguillage?: boolean; suite?: Suite;
-  /** Bras vanilla (../bench/vanilla.ts) ou témoin (../bench/temoin.ts) ; `claude_md`, leur CLAUDE.md. */ vanilla?: boolean; claude_md?: string; temoin?: boolean } // aiguillage : le bras de cadence run ; suite : reprend la session de l'étape d'avant // settings : réglages Claude Code du bras (hooks)
+  /** Bras vanilla (../bench/vanilla.ts) ou témoin (../bench/temoin.ts) ; `claude_md`, leur CLAUDE.md. */ vanilla?: boolean; claude_md?: string; temoin?: boolean; connaissances?: boolean } // aiguillage : le bras de cadence run ; connaissances (L1016) : les connaissances du clone après la demande, comme cadence run ; suite : reprend la session de l'étape d'avant // settings : réglages Claude Code du bras (hooks)
 export type Executeur = (args: string[], o: { cwd: string; env: NodeJS.ProcessEnv; commande?: string[] }) => { stdout: string; code: number; erreur?: string; delaiMs?: number }; // delaiMs : la session a dépassé ce délai et l'exécuteur l'a arrêtée
 
 export const OUTILS_INTERDITS = ['Bash(kubectl:*)', 'Bash(helm:*)', 'Bash(gh:*)', 'Bash(ssh:*)', 'Bash(scp:*)',

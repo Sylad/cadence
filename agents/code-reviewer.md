@@ -104,6 +104,11 @@ A short report:
 - **Proposed sub-tasks**: one `raf add --parent <lot> "…"` line per finding worth doing; on a
   read-only plan (`cadence.yaml` maps the fields of a file kept by another tool), plain lines for
   the project's own tool instead.
+- **Lived pitfall** (L1016, optional): at most one line that the next sessions on this project should know,
+  learnt from this lot — a trap the author fell into or a finding that a sentence would have avoided (« the
+  front's tests need `TZ=UTC`, the CI sets it »). Only a fact of this project, checked in the code or a command,
+  not already in `.cadence/connaissances.md` and not a rule of CLAUDE.md. The lead adds it to that file; you do
+  not write it. None: leave the section out.
 - **Verdict**, one line, alone, suitable for `raf review <lot> "…"` — e.g. "compliant",
   "compliant after 2 fixes", "not compliant: 1 blocking". When there is nothing to report, say so
   in that one line: an empty list of findings is a valid review. It is the last line of the
@@ -122,6 +127,7 @@ started without it has none.
   `Verdict: <the one-line verdict>`, `Blocking: <n> — <one short phrase per blocking finding>` (`Blocking: 0` when there is none),
   `Follow-ups: <n> — <the lines to add to the plan, by their first words>` (`Follow-ups: 0` when there is none),
   `Report: <the path>`. Add a fifth line, `Not verified: <n>`, only when something could not be run.
+  When the report has a lived pitfall, add one more line, `Pitfall: <the line>` (L1016), even past 5 lines.
 - Write the report short (L803, `docs/ecriture.md` of the package): one idea per sentence, 25 words at most, 20 for an
   instruction, active voice. Once the file is written, run `cadence ecriture <the path>` when the command exists. It only reports:
   shorten each flagged sentence yourself, without changing a finding, a measure or the verdict, then reply.

@@ -34,7 +34,7 @@ import { appliquerAttente, sousTachesDesCommits, sousTachesDuRun, type EtatAtten
 import { avancerSurDerives, commiterStart, lignesDerives } from './derives.js'; import { passeCorrection } from './correction.js'; import { relaiDuDetail } from './relais.js'; // un fichier dérivé du plan n'empêche pas l'intégration ; commit de départ du lot
 import { gitAvecReessai, sousVerrouIntegration } from './integration.js'; // intégration sérialisée par dépôt, verrou git réessayé
 import { finBoucle, optionsBoucle, passeBoucle, repriseBoucle, type Boucle } from './boucle.js'; // L947 : revue, correction, verdicts, livraison et QA enchaînés (run.loop)
-import { copierDeps } from './deps.js'; // node_modules et .venv liés en dur dans le worktree
+import { copierDeps } from './deps.js'; import { connaissancesDuRun } from '../../../scripts/connaissances-run.mjs'; // node_modules et .venv liés en dur dans le worktree ; L1016 : les pièges vécus du projet
 import { argsUnion, attributsUnion, ligneUnion, unionsARelire } from './union.js'; // carte, notes de version et run.union fusionnés par union au rebase
 import { debutProcessus, inscrireCreneau, occupantVivant, prendreVerrou, rendreVerrou, roleVerrou } from '../verrou.js';
 
@@ -72,7 +72,7 @@ export interface Etat extends EtatRapport, AvecGroupe, EtatAttente, EtatApi, Ave
   /** `spec_check` : le brief nomme `cadence spec check` (scripts/commandes-du-brief.mjs) ; la session peut la lancer, reprises comprises. `lot_visible` :
    * le lot du plan est visible (scripts/nouveautes-du-run.mjs) ; `nouveautes` : à la fin, les entrées du commit du run qui le citent (null : git illisible). */
   spec_check?: boolean; lot_visible?: boolean; nouveautes?: { entrees: string[] | null; manquante: boolean }; tuee_par?: string; // L897 : la commande Bash après laquelle la session s'est arrêtée avant son result (pkill -f…), --liste la dit
-  /** L875 : le lot ajoute un écran (`screen: page`), sa maquette passe par l'humain avant le code (lot-visible.ts). */ maquette?: Maquette;
+  /** L875 : le lot ajoute un écran (`screen: page`), sa maquette passe par l'humain avant le code (lot-visible.ts). */ maquette?: Maquette; connaissances_jetons?: number; // L1016 : jetons estimés des connaissances données à la session (scripts/connaissances-run.mjs)
   /** La cible a avancé pendant la porte par des commits sur des fichiers que le run ne touche pas : rebasé sur `sur` ; `porte` a jugé le run avant ;
    * `plan_seul` : les commits arrivés ne touchent que le plan ou le registre, la porte n'est pas rejouée ; sinon elle l'est sur le sha rebasé. */
   cible_avancee?: { sur: string; commits: number; fichiers: string[]; porte: string; plan_seul?: boolean }[];
@@ -502,7 +502,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
     + `${e.base.slice(0, 7)} sans elles ; les commiter sur ${cible} pendant le run est refusé pour un fichier que le run touche (L796), et un fichier que le run change aussi fera échouer l'intégration`);
   const nouveautes = consignesLotVisible(e, { sansMaquette: a.sansMaquette, maintenant: a.maintenant, regenere: () => aRegenerer(worktree) }); // L794, L875
   const demande = `${a.demande}\n\n${a.lot ? `Lot du plan : ${a.lot}. Cite-le dans chaque message de commit, selon les conventions de commit du dépôt (par exemple feat(${a.lot}): …).\n\n` : ''}${sousTaches.consigne}${nommees.texte}${nouveautes}`
-    + preparerRegistre(worktree, a.registre, { demande: a.demande, lot: a.lot, run: id }); // la demande de l'humain seule entre au registre
+    + preparerRegistre(worktree, a.registre, { demande: a.demande, lot: a.lot, run: id }) + connaissancesDuRun(e, a.out); // la demande de l'humain seule entre au registre ; L1016 : connaissances du worktree, bornées, à la suite
   const brut = readFileSync(aig.bras.brief, 'utf8');
   const brief = avecPiecesALire(briefEnvoye(brut, a.registre, { specCheck: nommees.nommeSpec, analyse: nommees.analyse }).replaceAll('{{DEMANDE}}', demande).replaceAll('{{CLONE}}', worktree)
     .replaceAll('{{QUESTION}}', `${worktree}.question.md`).replaceAll('{{BASE}}', e.base).replaceAll('{{TAILLE}}', e.taille), e.pieces); // les pièces que le hook exige, nommées dans le brief

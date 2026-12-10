@@ -6127,10 +6127,12 @@ lots:
     finished: 2026-12-02
   - id: L1016
     title: "Connaissances par projet pour les runs (idée de Sylvain du 02-12, inspirée de la mémoire de Hermes) : les runs tournent sans mémoire (autoMemoryEnabled: false, socle.ts) et les pièges vécus d'un projet restent dans la mémoire du lead (713 fiches) ; essayer un fichier court par dépôt (.cadence/connaissances.md, ≤ 2 k jetons) que la revue de chaque lot enrichit d'un piège vécu et que le run lit. Mesure au banc séquence aether-b68 (6 lots d'un même projet) : régressions et sorties attendues avec contre sans, coût en jetons ; retiré sans gain"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-02
-    review: { date: 2026-12-10, verdict: "non conforme : revue auto 5cb96bf0 (.cadence/revues/cadence-L1016.md), reporté sur main 3d764da3", commit: 3d764da3961dd421b894e3f8dfeaf08d95e72081 }
+    review: { date: 2026-12-10, verdict: "conforme : revue auto 1c4fb71b (.cadence/revues/cadence-L1016.md), reporté sur main 8ada7490", commit: 8ada7490cb51ed9a4d9fea99e7ffde8f06ebb379 }
+    started: 2026-12-10
+    finished: 2026-12-10
   - id: L1017
     title: "Lecture obligatoire : les images citées par une pièce comptent (constat de Sylvain du 02-12 : « 90 % du temps la doc était pas lue, tronquée, les images ignorées »). Aujourd'hui le hook (v2/hooks/lecture.mjs) exige la pièce en entier, ses pages de PDF et les images données comme pièces, mais pas les figures qu'un document Markdown ou HTML cite (![…](fig.png)) : un .md lu en entier passe sans ses figures. Ajouter ces images à la liste exigée, test avec une norme à figures ; mesure : pièces et figures lues avant le code au banc séquence"
     status: todo

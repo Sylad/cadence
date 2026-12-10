@@ -32,10 +32,25 @@ raf_push_input_end
 fi
 ${END}
 `,
+  // L1062 : une commande git qui déplace une branche tenue (cherry-pick, merge, pull, rebase, reset…) est refusée dans l'état « prepared ».
+  // Rien n'est lancé sans fichier de tenue (le hook tourne à chaque transaction de réfs) ; l'entrée est rendue au script maison qui suit.
+  'reference-transaction': `${BEGIN}
+if [ "$1" = prepared ] && command -v raf >/dev/null 2>&1; then
+  raf_refs=$(cat)
+  if ls "$(git rev-parse --git-common-dir 2>/dev/null)"/cadence/tenu/*.json >/dev/null 2>&1; then
+    printf '%s\\n' "$raf_refs" | raf hook reference-transaction
+    [ $? -ne ${REFUSED} ] || exit 1
+  fi
+  exec 0<<raf_refs_end
+$raf_refs
+raf_refs_end
+fi
+${END}
+`,
 };
 
 /**
- * Adds the raf blocks to post-commit, pre-commit and pre-push without touching anything else already there.
+ * Adds the raf blocks to post-commit, pre-commit, pre-push and reference-transaction (L1062) without touching anything else already there.
  * The pre-commit block goes at the HEAD of the script: a hand-written pre-commit that exits early (`exit 0` when nothing
  * it checks is staged) would never reach a block appended at the end, and a commit on a held branch would go through.
  * A block already there but lower is moved to the head, never duplicated.
@@ -44,12 +59,13 @@ export function installHook(cwd: string): { path: string; changed: boolean; move
   const post = installBlock(cwd, 'post-commit');
   const pre = installBlock(cwd, 'pre-commit');
   const push = installBlock(cwd, 'pre-push');
-  const moved = [pre, push].filter((b) => b.moved).map((b) => b.path);
-  return { path: post.path, changed: post.changed || pre.changed || push.changed, moved: moved.length ? moved.join(', ') : null };
+  const refs = installBlock(cwd, 'reference-transaction');
+  const moved = [pre, push, refs].filter((b) => b.moved).map((b) => b.path);
+  return { path: post.path, changed: post.changed || pre.changed || push.changed || refs.changed, moved: moved.length ? moved.join(', ') : null };
 }
 
 /** Where each block goes in an existing script: pre-commit at the head (after the shebang), post-commit at the end (read-only, never refuses). */
-const AT_HEAD: Record<keyof typeof BLOCKS, boolean> = { 'pre-commit': true, 'post-commit': false, 'pre-push': true };
+const AT_HEAD: Record<keyof typeof BLOCKS, boolean> = { 'pre-commit': true, 'post-commit': false, 'pre-push': true, 'reference-transaction': true };
 
 /**
  * Un hook pre-push posé par cadence avant 3.0.0 : il ne porte aucune règle du projet, le bloc durable le remplace
@@ -139,7 +155,7 @@ export function messageFromArgv(argv: string[]): string | null {
 }
 
 /** Arguments du processus `pid` (Linux : /proc) ; null si illisibles. */
-function argvOf(pid: number): string[] | null {
+export function argvOf(pid: number): string[] | null {
   try {
     return readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0').slice(0, -1);
   } catch {
@@ -147,7 +163,7 @@ function argvOf(pid: number): string[] | null {
   }
 }
 
-function parentOf(pid: number): number | null {
+export function parentOf(pid: number): number | null {
   try {
     const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
     const ppid = Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1]);

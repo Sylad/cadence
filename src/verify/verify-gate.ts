@@ -416,7 +416,8 @@ async function playLocal(ctx: GateCtx, o: {
     out(`verify --gate ${short} : porte jouée dans l'arbre principal ${repo} (propre, au sha)`);
     if (!ready(repo)) return 2;
     const group: { pgid?: number } = {};
-    // Un commit du lead sur la branche pendant la porte la rendrait non probante : le pre-commit le refuse tant qu'elle tourne.
+    // Un commit, un cherry-pick ou un merge du lead sur la branche pendant la porte la rendrait non probante : le pre-commit et le hook
+    // reference-transaction (L1062, ref-guard.ts) les refusent tant qu'elle tourne.
     const unhold = holdRepo(repo, 'porte', `cadence verify --gate ${short}`);
     const forget = onTermination(() => {
       unhold();

@@ -26,3 +26,17 @@ $raf_push_input
 raf_push_input_end
 fi
 # <<< raf (cadence)
+--- neuf : .git/hooks/reference-transaction (exécutable)
+#!/bin/sh
+# >>> raf (cadence)
+if [ "$1" = prepared ] && command -v raf >/dev/null 2>&1; then
+  raf_refs=$(cat)
+  if ls "$(git rev-parse --git-common-dir 2>/dev/null)"/cadence/tenu/*.json >/dev/null 2>&1; then
+    printf '%s\n' "$raf_refs" | raf hook reference-transaction
+    [ $? -ne 3 ] || exit 1
+  fi
+  exec 0<<raf_refs_end
+$raf_refs
+raf_refs_end
+fi
+# <<< raf (cadence)

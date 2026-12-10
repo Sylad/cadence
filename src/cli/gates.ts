@@ -21,6 +21,7 @@ import { Plan, RafError } from '../plan/plan.js';
 import { dueLine, isRecurring } from '../plan/recurring.js';
 import { TITLE_MAX, truncate } from '../lead/lead.js';
 import { commitRefusal, readPending } from '../repo/repo-held.js';
+import { PASS_HELD_ENV, refRefusal } from '../repo/ref-guard.js';
 import { type Ctx, type Io, parseCli, planFileIn, touchedLot } from './context.js';
 
 const GATES = {
@@ -282,7 +283,27 @@ function staleDerived(load: (() => Plan) | null, root: string, newsDir: string, 
   return REFUSED;
 }
 
-/** raf hook install|pre-commit|post-commit|pre-push. */
+/**
+ * Reference-transaction (L1062) : une commande git qui déplace une branche tenue (cherry-pick, merge, pull, rebase…) est refusée, avec le geste ;
+ * `PASS_HELD_ENV=1` la laisse passer en le disant. Une panne laisse passer la transaction.
+ */
+function heldRefs(io: Io): number {
+  let refusal: ReturnType<typeof refRefusal> = null;
+  try {
+    refusal = refRefusal(io.cwd, io.stdin ? io.stdin() : readFileSync(0, 'utf8'), io.env);
+  } catch {
+    return 0;
+  }
+  if (!refusal) return 0;
+  if (io.env[PASS_HELD_ENV] === '1') {
+    io.err(`raf: ${refusal.passed}`);
+    return 0;
+  }
+  io.err(`raf: ${refusal.text}`);
+  return REFUSED;
+}
+
+/** raf hook install|pre-commit|post-commit|pre-push|reference-transaction. */
 export function cmdHook(c: Ctx): number | Promise<number> {
   const { rest, values, io, today, root, configPath, planPath, loadPlan, newsDir } = c;
   if (rest[0] === 'install') {
@@ -305,8 +326,13 @@ export function cmdHook(c: Ctx): number | Promise<number> {
     const loadAt = (path: string) => Plan.load(path, { ...c.planConfig?.settings, config: configPath });
     return prePush(io, { root, remoteName: rest[1], configPath, planFile, review: { root, planFile, loadAt, load: existsSync(planPath) ? loadPlan : null } });
   }
-  throw new RafError('usage : raf hook install|pre-commit|post-commit|pre-push');
+  return (OTHER_HOOKS[rest[0] ?? ''] ?? hookUsage)(io);
 }
+
+const hookUsage = (): never => {
+  throw new RafError('usage : raf hook install|pre-commit|post-commit|pre-push|reference-transaction');
+};
+const OTHER_HOOKS: Record<string, (io: Io) => number> = { 'reference-transaction': heldRefs };
 
 /** Les options internes d'une revue mise en attente : `--vu <sha|aucun>` et `--vu-depot <dépôt>=<sha|aucun>`, une par dépôt voisin. */
 const NONE = 'aucun';

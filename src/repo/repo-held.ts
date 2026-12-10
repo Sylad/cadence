@@ -1,5 +1,6 @@
 // Dépôt tenu : pendant qu'un programme (cadence run, porte jouée dans l'arbre principal) va intégrer ou lire une branche, le lead n'y commite pas.
-// Le programme pose un fichier dans <git-common-dir>/cadence/tenu/ ; le pre-commit refuse un commit sur cette branche, et
+// Le programme pose un fichier dans <git-common-dir>/cadence/tenu/ ; le pre-commit refuse un commit sur cette branche (et le hook
+// reference-transaction toute commande git qui la déplace, L1062, ref-guard.ts), et
 // `raf add|note|start|done|review|ux|demande` mettent leur écriture dans .cadence/plan-en-attente.yaml, que le programme fait appliquer
 // (`raf attente appliquer`) une fois le dépôt rendu.
 // Le format du fichier est partagé avec v2/src/run/run.ts, qui l'écrit lui-même (v2 ne lit pas src/) : { pid, start?, kind, label, branch, since }.
@@ -32,7 +33,7 @@ export interface PendingWrite { date: string; tenu: string; argv: string[]; prev
 const heldDir = (root: string) => join(sharedStateDir(root), HELD_DIR);
 
 /** La branche où un commit fait dans `cwd` atterrirait ; null en tête détachée ou hors dépôt. */
-const branchOf = (cwd: string): string | null => tryGit(cwd, ['symbolic-ref', '-q', '--short', 'HEAD'])?.trim() || null;
+export const branchOf = (cwd: string): string | null => tryGit(cwd, ['symbolic-ref', '-q', '--short', 'HEAD'])?.trim() || null;
 
 /** Tient la branche courante de `root` pour ce processus ; rend la fonction qui la libère. */
 export function holdRepo(root: string, kind: string, label: string): () => void {
@@ -70,7 +71,7 @@ export function holderHere(cwd: string): Holder | null {
   return branch ? (repoHolders(cwd).find((h) => h.branch === branch) ?? null) : null;
 }
 
-const since = (h: Holder) => h.since.slice(11, 16);
+export const since = (h: Holder) => h.since.slice(11, 16);
 
 /** Qui applique l'attente : cadence run en rendant le dépôt ; après une porte, la prochaine écriture de raf ou `raf attente appliquer`. */
 const applier = (h: Holder) => (h.kind === 'run' ? 'appliqué par le run quand il rend le dépôt' : 'appliqué à la première écriture de raf après sa fin, ou par raf attente appliquer');
@@ -80,7 +81,7 @@ const applier = (h: Holder) => (h.kind === 'run' ? 'appliqué par le run quand i
  * (depuis leur ancêtre commun : après un rebase, pas ceux des commits de la branche), commités ou non, et ses fichiers non suivis ; null si illisible.
  * Git est appelé sans les variables GIT_* du hook (GIT_INDEX_FILE désigne l'index de l'arbre principal).
  */
-function runFiles(h: Holder): Set<string> | null {
+export function runFiles(h: Holder): Set<string> | null {
   if (!h.worktree || !existsSync(h.worktree)) return null;
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
   const g = (...a: string[]) => { const r = spawnSync('git', a, { cwd: h.worktree, env, encoding: 'utf8' }); return r.status === 0 ? r.stdout : null; };

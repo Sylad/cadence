@@ -15,11 +15,11 @@ interface ContexteAvis {
 
 /**
  * Les commandes qu'une aide documente, avec leur outil : « cadence <cmd> » ou « raf <a>|<b> » en début de ligne indentée ou après une colonne
- * (deux espaces ou plus, « raf start <id>        raf done <id> ») — la prose de l'aide n'en compte pas. Un « cadence <x> » ou « raf <x> » d'un lot
+ * (deux espaces ou plus, « raf start <id>        raf done <id> ») ou après « | » (« raf migrate … | cadence migrate … ») — la prose de l'aide n'en compte pas. Un « cadence <x> » ou « raf <x> » d'un lot
  * n'est un outil que s'il est documenté sous ce nom-là : « cadence list » n'en est pas un (seul « raf list » l'est), « cadence peut lire » non plus.
  */
 export function commandesDocumentees(aide: string): Set<string> {
-  return new Set([...aide.matchAll(/(?:^|\s{2})(cadence|raf) ([a-z][a-z-]*(?:\|[a-z][a-z-]*)*)/gm)].flatMap((m) => m[2]!.split('|').map((c) => `${m[1]} ${c}`)));
+  return new Set([...aide.matchAll(/(?:^|\s{2}|\| )(cadence|raf) ([a-z][a-z-]*(?:\|[a-z][a-z-]*)*)/gm)].flatMap((m) => m[2]!.split('|').map((c) => `${m[1]} ${c}`)));
 }
 
 /** Le début de chaque ligne d'avis : l'attente (raf attente) la reconnaît pour la montrer à la mise en attente et à l'application. */
@@ -35,12 +35,29 @@ const MARQUEURS_OUVERTS = [
   'any change', 'every command', 'all commands', 'never a false',
 ] as const;
 
+/**
+ * Les locutions qui contiennent un marqueur sans porter de critère : « retiré dans tous les cas » dit « toujours », pas « une liste de cas ».
+ * Elles sont effacées du texte avant la recherche ; le reste du texte garde ses marqueurs.
+ */
+const LOCUTIONS_EXCLUES = ['dans tous les cas', 'en tous les cas'] as const;
+
 const norm = (s: string) => s.toLowerCase().replace(/[’`]/g, '\'').replace(/\s+/g, ' ');
+
+/** Un marqueur en mots entiers : ni lettre ni chiffre collé avant ou après (« many changes » ne contient pas « any change »). */
+const enMotsEntiers = (m: string) => new RegExp(`(?<![\\p{L}\\p{N}_])${m}(?![\\p{L}\\p{N}_])`, 'u');
+const MOTIFS = MARQUEURS_OUVERTS.map((m) => [m, enMotsEntiers(m)] as const);
+const SANS_LOCUTIONS = new RegExp(LOCUTIONS_EXCLUES.map((l) => enMotsEntiers(l).source).join('|'), 'gu');
+
+/** Le premier marqueur de critère ouvert d'un texte, en mots entiers et hors locutions exclues ; null s'il n'en porte pas. */
+export function marqueurOuvert(texte: string): string | null {
+  const t = norm(texte).replace(SANS_LOCUTIONS, ' ');
+  return MOTIFS.find(([, re]) => re.test(t))?.[0] ?? null;
+}
 
 /** Le premier marqueur de critère ouvert du lot, cherché dans chaque texte à part (titre, goal, chaque note) : deux textes voisins n'en fabriquent pas un. */
 function critereOuvert(lot: Lot): string | null {
-  const textes = [lot.title, lot.goal ?? '', ...lot.notes.map((n) => n.text)].map(norm);
-  return MARQUEURS_OUVERTS.find((m) => textes.some((t) => t.includes(m))) ?? null;
+  const trouves = [lot.title, lot.goal ?? '', ...lot.notes.map((n) => n.text)].map(marqueurOuvert);
+  return MARQUEURS_OUVERTS.find((m) => trouves.includes(m)) ?? null;
 }
 
 /** Les outils distincts que des textes nomment (`cadence run`, `raf start`, commandes documentées sous cet outil seulement), dans l'ordre de première mention. */
@@ -78,6 +95,11 @@ function casDesFiches(lot: string, { root, configPath }: ContexteAvis): unknown[
     .flatMap(({ doc }) => (Array.isArray(doc.cas) ? doc.cas.filter(casValide) : []));
 }
 
+/** La fin de l'avis « non vérifié » quand le start est joué : le lot est démarré. */
+export const LOT_DEMARRE = 'le lot est bien passé à doing';
+/** La même fin quand le start n'est que mis en attente (raf attente) : le lot n'est pas encore démarré. */
+export const LOT_EN_ATTENTE = 'le start reste en attente, le lot n\'est pas encore démarré';
+
 /**
  * Les avertissements du passage de `id` à `status` : seulement au démarrage (`doing`) d'un lot de premier niveau. Lus après l'écriture du
  * plan, ils ne la font jamais échouer : une lecture qui casse (fiche, dossier) se dit en une ligne, le lot reste démarré.
@@ -87,7 +109,7 @@ export function avisDeDemarrage(plan: Plan, id: string, status: Status, ctx: Con
   try {
     return avisCritereOuvert(plan.lot(id), ctx);
   } catch (e) {
-    return [`raf: ${id} : critère ouvert non vérifié (${e instanceof Error ? e.message : String(e)}) — le lot est bien passé à doing`];
+    return [`raf: ${id} : critère ouvert non vérifié (${e instanceof Error ? e.message : String(e)}) — ${LOT_DEMARRE}`];
   }
 }
 

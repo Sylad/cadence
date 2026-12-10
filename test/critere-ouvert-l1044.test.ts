@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
-import { commandesDocumentees } from '../src/plan/critere-ouvert-avis.js';
+import { commandesDocumentees, marqueurOuvert } from '../src/plan/critere-ouvert-avis.js';
 import { parse } from 'yaml';
 import { holdRepo } from '../src/repo/repo-held.js';
 import { gitRepo } from './helpers.js';
@@ -293,5 +293,69 @@ describe('L1044 revue r2 — un marqueur est cherché dans chaque texte à part'
     expect(raf(planAvec('Comparer tout', ['notes:', '  - { date: 2026-12-03, text: "Changement planifié pour demain" }']), 'start', 'L1').err).toBe('');
     expect(raf(planAvec('Comparer tout', ['goal: "changement de sortie"']), 'start', 'L1').err).toBe('');
     expect(raf(planAvec('Comparer', ['notes:', '  - { date: 2026-12-03, text: "Tout changement planifié" }']), 'start', 'L1').err).toMatch(/« tout changement »/);
+  });
+});
+
+describe('L1044 passe 4 — revue du 10-12', () => {
+  it('P4-1 (majeur 1) : un lot sans critère ouvert dont une note dit « dans tous les cas » → aucun avis ; les deux notes réelles du plan non plus', () => {
+    const note = 'Revue — mineur : la grille s\'applique dans tous les cas.';
+    expect(raf(planAvec('Golden master', ['notes:', `  - { date: 2026-12-10, text: ${JSON.stringify(note)} }`]), 'start', 'L1').err).toBe('');
+    const reel = readFileSync(join(__dirname, '../.cadence/raf.yaml'), 'utf8').split('\n')
+      .filter((l) => /retiré dans tous les cas|s'applique dans tous les cas/.test(l));
+    expect(reel.length).toBeGreaterThanOrEqual(2);
+    for (const l of reel) expect(marqueurOuvert(l), l).toBeNull();
+    expect(marqueurOuvert('En tous les cas, rien.')).toBeNull();
+  });
+
+  it('P4-1b : mots entiers — « many changes », « install commands », « atous les cas » ne portent aucun marqueur ; le marqueur seul, si', () => {
+    for (const t of ['many changes to the help', 'install commands first', 'atous les cas', 'tout changements']) expect(marqueurOuvert(t), t).toBeNull();
+    expect(raf(planAvec('Golden : many changes to install commands'), 'start', 'L1').err).toBe('');
+    expect(marqueurOuvert('Any change of output is seen')).toBe('any change');
+    expect(marqueurOuvert('run all commands.')).toBe('all commands');
+    expect(marqueurOuvert('« tous les cas » listés')).toBe('tous les cas');
+    // Une locution exclue n'efface que sa propre occurrence : le marqueur ailleurs dans le même texte reste.
+    expect(marqueurOuvert('dans tous les cas, couvrir tous les cas')).toBe('tous les cas');
+  });
+
+  it('P4-2 (mineur 2) : une commande après « | » dans l\'aide compte — cadence migrate et cadence run → avis plusieurs outils', () => {
+    expect(commandesDocumentees(raf(gitRepo(), '--help').out).has('cadence migrate')).toBe(true);
+    expect([...commandesDocumentees('  raf migrate [--x] | cadence migrate [--x]   texte | ce que raf dit\n')].sort()).toEqual(['cadence migrate', 'raf migrate']);
+    expect(raf(planAvec('Tout changement de cadence migrate et de cadence run', ['cas: ["un"]']), 'start', 'L1').err).toMatch(/plusieurs outils \(cadence migrate, cadence run\)/);
+  });
+
+  it('P4-3 (mineur 3) : la carte ne dit plus que les commandes viennent des tables de run', () => {
+    const carte = readFileSync(join(__dirname, '../.cadence/carte.md'), 'utf8');
+    const debut = carte.indexOf('## raf start : lot à critère ouvert (L1044');
+    expect(debut).toBeGreaterThan(-1);
+    const fin = carte.indexOf('\n## ', debut + 3);
+    const section = carte.slice(debut, fin === -1 ? undefined : fin);
+    expect(section).toMatch(/lue seulement dans `HELP`/);
+    expect(section).not.toMatch(/tables de `?run/);
+  });
+
+  it.skipIf(process.getuid?.() === 0)('P4-4 (mineur 4) : mis en attente avec un dossier de fiches illisible → l\'avis dit le start en attente, pas « passé à doing » ; à l\'application, passé à doing', () => {
+    const dir = planAvec('Golden master : jamais un faux zéro');
+    mkdirSync(join(dir, 'docs/specs'), { recursive: true });
+    chmodSync(join(dir, 'docs/specs'), 0o000);
+    try {
+      const unhold = holdRepo(dir, 'porte', 'cadence verify --gate abc1234');
+      let attente;
+      try {
+        attente = raf(dir, 'start', 'L1');
+      } finally {
+        unhold();
+      }
+      expect(attente.code, attente.err).toBe(0);
+      expect(attente.out).toMatch(/mis en attente/);
+      expect(attente.err).toMatch(/^raf: L1 : critère ouvert non vérifié \(.*EACCES.*\) — le start reste en attente, le lot n'est pas encore démarré$/m);
+      expect(attente.err).not.toMatch(/passé à doing/);
+      expect(readFileSync(join(dir, '.cadence/raf.yaml'), 'utf8')).not.toContain('status: doing');
+      const app = raf(dir, 'attente', 'appliquer');
+      expect(app.code, app.out + app.err).toBe(0);
+      expect(app.err).toMatch(/^raf: L1 : critère ouvert non vérifié \(.*EACCES.*\) — le lot est bien passé à doing$/m);
+      expect(readFileSync(join(dir, '.cadence/raf.yaml'), 'utf8')).toContain('status: doing');
+    } finally {
+      chmodSync(join(dir, 'docs/specs'), 0o755);
+    }
   });
 });

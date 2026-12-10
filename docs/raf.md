@@ -360,7 +360,8 @@ entry: the cases are written in one place, never copied from the sheet into the 
 ```
 
 `raf start <lot>` says it on stderr, without refusing (the lot still goes to `doing`), when the title, the `goal:` or a note holds one of these
-markers, case ignored, each text on its own (a title « Comparer tout » and a note « Changement prévu » make no marker): `tout changement`, `toute modification`, `tous les cas`, `toutes les commandes`, `chaque commande`, `jamais un faux`,
+markers, case ignored, in whole words, each text on its own (a title « Comparer tout » and a note « Changement prévu » make no marker;
+« many changes » or « install commands » neither; the phrases « dans tous les cas » and « en tous les cas », which mean « always », are skipped): `tout changement`, `toute modification`, `tous les cas`, `toutes les commandes`, `chaque commande`, `jamais un faux`,
 `jamais de faux`, `aucun faux`, `any change`, `every command`, `all commands`, `never a false`. Two lines can follow:
 
 - `raf: L12 : critère ouvert (« jamais un faux ») sans liste finie de cas d'acceptation — écrire la section cas: de sa fiche (ecran.lot: L12)
@@ -371,7 +372,8 @@ markers, case ignored, each text on its own (a title « Comparer tout » and a n
 
 The notice never fails the start: a sheet folder that is a file has no sheet, and a folder that cannot be read gives
 `raf: L12 : critère ouvert non vérifié (…) — le lot est bien passé à doing`. On a held branch, the notice is printed when `raf start` is
-queued and again when `raf attente appliquer` plays it.
+queued (then ending with « le start reste en attente, le lot n'est pas encore démarré ») and again when `raf attente appliquer` plays it.
+A command written after « | » in the help (`raf migrate … | cadence migrate …`) is documented too.
 
 A criterion that holds none of the markers is not checked; a sub-lot (`L12/t1`) neither. `raf show` lists the cases (`cas 1 : …`), `raf list
 --json` exports `cas`, and `raf check` reports a `cas:` that is not a list of non-empty texts (the key is then ignored). A plan kept by another tool maps its own

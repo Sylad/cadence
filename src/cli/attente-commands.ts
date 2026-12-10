@@ -11,7 +11,7 @@ import type { Status } from '../plan/plan-types.js';
 import { playedDry } from '../plan/plan-dry.js';
 import { planCommittedNext } from '../plan/plan-uncommitted.js';
 import { buildCtx, type EarlyCtx, type Io, planFileIn } from './context.js';
-import { estAvisCritereOuvert } from '../plan/critere-ouvert-avis.js';
+import { estAvisCritereOuvert, LOT_DEMARRE, LOT_EN_ATTENTE } from '../plan/critere-ouvert-avis.js';
 
 type Run = (argv: string[], io: Io) => number | Promise<number>;
 
@@ -201,7 +201,8 @@ function checkPlayed(argv: string[], c: EarlyCtx, run: Run, holder: Holder): { n
         const code = run(a, io); // les écritures du plan sont synchrones
         playing = null;
         // L1044 : l'avis de critère ouvert de l'écriture mise en attente, dit tout de suite (le lead est là, l'application viendra plus tard).
-        if (a === argv && (typeof code !== 'number' || code === 0)) avis = errs.filter(estAvisCritereOuvert);
+        // Joué à blanc, le start n'a rien démarré : l'avis le dit en attente, pas « passé à doing ».
+        if (a === argv && (typeof code !== 'number' || code === 0)) avis = errs.filter(estAvisCritereOuvert).map((l) => l.replace(LOT_DEMARRE, LOT_EN_ATTENTE));
         return typeof code !== 'number' || code === 0 ? 0 : { echec: errs.map((l) => l.replace(/^raf: /, '')).join(' ; ') || `raf ${a[0]} échouerait (code ${code})` };
       });
       if (failed.has(mine)) throw new RafError(`${failed.get(mine)!} — refusé avant la mise en attente, rien n'y est ajouté`);

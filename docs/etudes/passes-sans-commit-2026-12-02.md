@@ -93,3 +93,11 @@ Lots proposés, du plus au moins de passes servies :
    un commit neuf est dans HEAD, ni dans la tête d'avant la session ni dans une autre branche (la cible), et son patch-id (pour un commit vide : auteur,
    date, sujet) n'est celui d'aucun commit sorti de la branche (`avecMesure`, `scripts/passes-porte-rouge.mjs`).
 6. **`testReplay` déclaré dans maritime-atlas et claude-code-codex** (2 lanceurs non reconnus) : de la configuration propre à chaque projet.
+   **L1027 (10-12)**, côté cadence : la porte du run conseillait `porte.testReplay` pour une commande enchaînée par `&&`, clé que la lecture de
+   `cadence.yaml` y refuse ; elle conseille maintenant une porte en parties, et joue un `testReplay` déclaré partout où la lecture l'accepte (un `;`
+   ou un tube compris, comme `verify --gate`). À porter dans le plan de chaque projet, après relecture de sa commande `porte.test` :
+   - maritime-atlas (`bash scripts/porte-tests.sh`) : `testReplay: "bash scripts/porte-tests.sh {files}"` si le script transmet ses arguments au
+     lanceur, sinon la commande du lanceur lui-même avec `{files}` ;
+   - claude-code-codex (commande enchaînée) : avec `&&`, `||` ou un sous-shell, `porte.test` en parties `[{ dir, run, replay }]`, un `replay` avec
+     `{files}` par lanceur ; avec un `;` ou un tube seulement, `testReplay` suffit.
+   Mesure : plus aucune ligne « rouges non rejoués seuls (L842) — … lanceur non reconnu » ni « enchaîne plusieurs commandes » dans leurs états.

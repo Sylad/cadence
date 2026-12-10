@@ -12,6 +12,7 @@ import { fichierDeCode, lireEtats, mesurer, rendre } from '../../scripts/passes-
 import { executerRun, type Etat } from '../src/run/run.js';
 import { commite, fauxClaude, git, io } from './run-outils.js';
 import { dossierTemp } from './temp.js';
+import { checkTestReplay } from '../../src/porte/gate-parts.js';
 
 const cible = (r: Rejeu, nom: string, sortie = '') => r.cible?.(nom, sortie) ?? null;
 const joue = (code: number, sortie: string): Joue => ({ code, sortie, ms: 1200 });
@@ -42,9 +43,20 @@ describe('rejeu seul : la façon de filtrer un test, déclarée ou déduite (L84
     expect(rejeuDeLaCommande('npm run e2e', undefined, d).raison).toMatch(/lanceur non reconnu/);
   });
   it('rien à déduire : commande composée ou lanceur inconnu, la raison le dit et nomme la déclaration', () => {
-    expect(rejeuDeLaCommande('cd front && npx vitest run', undefined, '/x').raison).toMatch(/enchaîne plusieurs commandes : déclarer porte\.testReplay/);
+    expect(rejeuDeLaCommande('cd front && npx vitest run', undefined, '/x').raison).toMatch(/enchaîne plusieurs commandes : déclarer porte\.test en parties/);
+    expect(rejeuDeLaCommande('npx vitest run | tee porte.log', undefined, '/x').raison).toMatch(/enchaîne plusieurs commandes : déclarer porte\.testReplay/);
     expect(rejeuDeLaCommande('make check', undefined, '/x').raison).toMatch(/« make check » : lanceur non reconnu .* déclarer porte\.testReplay/);
-    expect(rejeuDeLaCommande('a && b', 'x {files}', '/x').raison).toMatch(/commande composée : testReplay ne vaut que pour un lanceur unique/);
+    expect(rejeuDeLaCommande('a && b', 'x {files}', '/x').raison).toMatch(/commande composée : testReplay ne vaut que pour un lanceur unique .* déclarer porte\.test en parties/);
+    const partie = { dir: 'front', run: 'npm ci && npx vitest run' };
+    expect(rejeuDeLaCommande(partie.run, undefined, '/x/front', partie).raison).toMatch(/déclarer porte\.testReplay \(ou le replay de la partie\)/);
+  });
+  it('L1027 : le conseil de la porte du run ne mène jamais à une clé que la lecture de cadence.yaml refuse, ni une clé acceptée n\'y reste muette', () => {
+    const refus = (run: string) => { try { checkTestReplay(run, 'x {files}', (m) => new Error(m)); return false; } catch { return true; } };
+    for (const run of ['npx vitest run', 'bash scripts/porte-tests.sh', 'a ; b', 'npx vitest run 2>&1 | tee porte.log', 'a && b', 'a || b', '(cd front; npx vitest run)', 'cd front && npx vitest run']) {
+      const declare = rejeuDeLaCommande(run, 'x {files}', '/x'), seul = rejeuDeLaCommande(run, undefined, '/x');
+      expect(!!declare.raison, run).toBe(refus(run)); // testReplay accepté à la lecture ⇔ joué par la porte du run (verify --gate fait de même)
+      if (seul.raison) expect(seul.raison.includes('déclarer porte.testReplay'), run).toBe(!refus(run)); // conseillé seulement là où il est accepté
+    }
   });
   it('déclaré : testReplay ({files}) pour une porte en chaîne, le replay de chaque partie dans son dossier, la déduction pour une partie sans replay', () => {
     const chaine = rejeuxDesTests({ test: 'npx vitest run', testReplay: 'npx vitest run --maxWorkers=$CADENCE_TEST_WORKERS {files}' }, '/r');

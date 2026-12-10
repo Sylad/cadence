@@ -60,7 +60,11 @@ déclarer en porte.test)`. The probable command is read from the repository, nev
 - **A red test is replayed alone before it counts (L354, L842).** With `testReplay` (`{files}` required), a red test the
   output names is replayed alone; green alone, it is *unstable under load*: said, not counted red. The gate of
   `cadence run` also deduces the replay from the launcher (vitest, jest, pytest, `dotnet test`); `verify --gate` replays
-  only on the declared command. Otherwise a red stays red, and the gate says nothing was replayed.
+  only on the declared command. Otherwise a red stays red, and the gate says nothing was replayed, and what to declare
+  (L1027): `porte.testReplay` for an unknown launcher (`bash scripts/porte-tests.sh` → `bash scripts/porte-tests.sh
+  {files}`, if the script passes its arguments on), a list of parts for a gate chained by `&&`, `||` or a sub-shell, where
+  `testReplay` is refused. The run gate plays a declared `testReplay` wherever the reading of `cadence.yaml` accepts it
+  (a `;` or a pipe included), as `verify --gate` does.
 - **A vitest internal call timed out under load: the files in progress are replayed once (L1024).** `Timeout calling
   "onTaskUpdate"` (vitest 3) or `[birpc] timeout on calling "onTaskUpdate"` (vitest 4) is an unhandled error that names
   no test. In the gate of `cadence run`, when every unhandled error of the output is such a timeout and names its file

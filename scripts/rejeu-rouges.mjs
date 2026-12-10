@@ -23,6 +23,9 @@ export const REJEU_MS = 5 * 60_000;
 const LANCEURS = [['vitest', /\bvitest\b/], ['jest', /\bjest\b/], ['pytest', /\bpy\.?test\b/], ['dotnet', /\bdotnet\s+test\b/]];
 const SCRIPT_NPM = /^npm\s+(?:t|test|run(?:-script)?\s+(\S+))(\s.*)?$/;
 
+/** Le conseil pour une porte composée (&&, ||, sous-shell), où porte.testReplay est refusé à la lecture de cadence.yaml (L1027). */
+const EN_PARTIES = 'déclarer porte.test en parties, une par lanceur : [{ dir, run, replay }], replay avec {files} (porte.testReplay y est refusé)';
+
 /** Une commande qui enchaîne plusieurs commandes (&&, ||, ;, tube, sous-shell) : rejouer un de ses tests ne dirait rien du reste. */
 const composee = (c) => isComposedGate(c) || c.includes(';') || c.includes('|');
 
@@ -79,10 +82,12 @@ function cibleDeclaree(nom, sortie, gabarit) {
 export function rejeuDeLaCommande(run, declare, dossier, partie) {
   const dans = (c) => (partie ? commandeDePartie(partie, c) : c);
   if (declare) {
-    if (!partie && composee(run)) return { raison: `porte.test est une commande composée : testReplay ne vaut que pour un lanceur unique (L354)` };
+    // Même règle que la lecture de cadence.yaml (checkTestReplay, verify --gate) : seule une porte composée au sens d'isComposedGate refuse testReplay ;
+    // un `;` ou un tube, acceptés à la lecture, ne rendent pas la clé muette à la porte du run (L1027).
+    if (!partie && isComposedGate(run)) return { raison: `porte.test est une commande composée : testReplay ne vaut que pour un lanceur unique (L354) ; ${EN_PARTIES}` };
     return { forme: `${declare} (déclaré)`, cible: (nom, sortie) => { const c = cibleDeclaree(nom, sortie, declare); return c && { ...c, commande: dans(c.commande) }; } };
   }
-  if (composee(run)) return { raison: `« ${run} » enchaîne plusieurs commandes : déclarer porte.testReplay (ou le replay de la partie) avec {files}` };
+  if (composee(run)) return { raison: `« ${run} » enchaîne plusieurs commandes : ${partie || !isComposedGate(run) ? 'déclarer porte.testReplay (ou le replay de la partie) avec {files}' : EN_PARTIES}` };
   const lance = lanceur(run, dossier);
   if (!lance) return { raison: `« ${run} » : lanceur non reconnu (vitest, jest, pytest, dotnet test, ou un script npm qui en lance un) ; déclarer porte.testReplay (ou le replay de la partie) avec {files}` };
   return { forme: `${lance.nom}, déduit de « ${run} »`, cible: (nom, sortie) => { const c = cibleDeduite(nom, sortie, lance); return c && { ...c, commande: dans(c.commande), filtre: c.filtre ?? true }; } };

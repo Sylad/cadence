@@ -6416,6 +6416,7 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-03
+    review: { date: 2026-12-10, verdict: "indécis : revue auto 639bafb8 (.cadence/revues/cadence-L1043.md), reporté sur main 1b4c9025", commit: 1b4c9025397648e66c7f6c7e038acda7fdc61962 }
   - id: L1044
     title: "Lot à critère ouvert (« tout changement », « jamais un faux zéro ») : avant le code, la fiche porte une liste FINIE de cas d'acceptation, et le lot est coupé par outil — vécu L1032 (03-12) : 5 passes, ~3 h de boucles relecture/correction pour 25 min de 1re version, chaque relecture trouvant une nouvelle classe de trou. Mesure : passes par lot et part du temps en boucles sur les lots suivants de ce type."
     status: todo

@@ -6141,9 +6141,12 @@ lots:
     finished: 2026-12-10
   - id: L1017
     title: "Lecture obligatoire : les images citées par une pièce comptent (constat de Sylvain du 02-12 : « 90 % du temps la doc était pas lue, tronquée, les images ignorées »). Aujourd'hui le hook (v2/hooks/lecture.mjs) exige la pièce en entier, ses pages de PDF et les images données comme pièces, mais pas les figures qu'un document Markdown ou HTML cite (![…](fig.png)) : un .md lu en entier passe sans ses figures. Ajouter ces images à la liste exigée, test avec une norme à figures ; mesure : pièces et figures lues avant le code au banc séquence"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-02
+    review: { date: 2026-12-10, verdict: "conforme revue auto conforme ; intégré à la main par le lead après SUITE-ÉCHEC du moteur, 146 tests ciblés verts", commit: add39edf79f7896b2e499c44af18cbeb45e7d3cc }
+    started: 2026-12-10
+    finished: 2026-12-10
   - id: L1018
     title: "Un lot « à lancer dès <événement> » ne s'oublie plus : vécu 02-12, L888 (maquette validée par Sylvain le 26-11, « à lancer dès la fin du banc complet ») est resté 6 jours en todo. Une clé apres: <événement|lot> au plan, et lead tour signale le lot dès que l'événement est passé (banc fini, lot done). Mesure : aucun lot validé par l'humain qui attend plus d'un jour après son événement"
     status: done

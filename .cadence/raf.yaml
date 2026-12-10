@@ -6435,12 +6435,15 @@ lots:
     finished: 2026-12-03
   - id: L1046
     title: "Suite de L1045 (1/2, code) : perimetres() de scripts/qualite.mjs retire le ! final de chaque motif de knip.json avant globSync (aujourd'hui lu comme un caractère du nom : le périmètre knip-tag tomberait de 772 à 533 fichiers, R11 de test/qualite-l462.test.ts rouge) ; test qui rougit sans la correction. Mesuré par L1045 et confirmé par Codex le 03-12 (docs/etudes/nettoyage-L1029.md §7)."
-    status: todo
+    status: done
     estimate: 0.25
     created: 2026-12-03
+    review: { date: 2026-12-10, verdict: "conforme : revue auto 23db16ff (.cadence/revues/cadence-L1046.md), reporté sur main 9b69148a", commit: 9b69148a8f552b2d9d4315b1ade7752f8c56b7ba }
+    started: 2026-12-10
+    finished: 2026-12-10
   - id: L1047
     title: "Suite de L1045 (2/2, config: true, après le lot de code perimetres()) : suffixe ! sur les entrées et le projet de knip.json ; mesure attendue : npx knip --production rend src/doc-readers.ts, 129 exports et 13 types sans le faux yaml ; knip normal 0 constat ; R11 vert."
-    after: [L1046]
+    after: [ L1046 ]
     status: todo
     config: true
     estimate: 0.1

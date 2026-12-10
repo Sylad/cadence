@@ -6042,9 +6042,12 @@ lots:
     finished: 2026-12-02
   - id: L1008
     title: "La porte ne se laisse plus invalider par un commit du lead : quand --sha vaut HEAD, verify --gate joue elle aussi dans un worktree jetable (comme pour un sha ancêtre), si bien qu'un commit de plan, un cherry-pick ou un raf d'un plan tiers pendant qu'elle tourne ne rend plus le verdict « non probant »"
-    status: todo
+    status: done
     estimate: 0.5
     created: 2026-12-02
+    review: { date: 2026-12-10, verdict: "conforme : revue auto d0fabdd8 (.cadence/revues/cadence-L1008.md), reporté sur main 87d3243c", commit: 87d3243cc717bca749ad8ee45c1730ee03eecc47 }
+    started: 2026-12-10
+    finished: 2026-12-10
   - id: L1009
     title: "Relecture du brief par un relecteur sans contexte avant cadence run : il paraphrase la demande et liste les décisions laissées à celui qui code (idée d'elephant-goldfish-model, banc /test-tool du 02-12 : 4 décisions trouvées en 21 s pour 0,51 $ sur un plan flou)"
     status: done

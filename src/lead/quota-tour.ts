@@ -6,8 +6,10 @@ import { basename, dirname, join } from 'node:path';
 import { holderAlive } from '../porte/lock.js';
 import { cadenceHome } from '../registre/registry.js';
 
-/** Fichier que la bande écrit dans CADENCE_HOME à chaque rafraîchissement : { percent, resetsAt, at }. */
+/** Fichier que la bande écrit dans CADENCE_HOME à chaque rafraîchissement : { window, percent, resetsAt, at }. */
 export const QUOTA_FILE = 'hud-quota.json';
+/** La fenêtre de la jauge hebdo, écrite par la bande (L1064) : un relevé d'une autre fenêtre, ou sans fenêtre, n'est pas la jauge hebdo. */
+const QUOTA_WINDOW = 'seven_day';
 /** Au-delà, le lead ne lance pas un banc coûteux sans y penser : la ligne prend un ⚠. */
 const QUOTA_WARN_PERCENT = 80;
 /** La bande rafraîchit toutes les 5 s quand une session est ouverte ; un relevé plus vieux que cela dit son âge. */
@@ -21,21 +23,32 @@ function span(ms: number): string {
   return h < 24 ? `${h} h ${String(min % 60).padStart(2, '0')}` : `${Math.floor(h / 24)} j ${h % 24} h`;
 }
 
+interface QuotaReading { window?: unknown; percent?: unknown; resetsAt?: unknown; at?: unknown }
+
 /** Le relevé de la bande (`hud-quota.json`) tel qu'écrit, ou null quand il manque ou ne se lit pas. */
-export function readQuotaFile(env: NodeJS.ProcessEnv): { percent?: unknown; resetsAt?: unknown; at?: unknown } | null {
+export function readQuotaFile(env: NodeJS.ProcessEnv): QuotaReading | null {
   try {
-    return JSON.parse(readFileSync(join(cadenceHome(env), QUOTA_FILE), 'utf8')) as { percent?: unknown; resetsAt?: unknown; at?: unknown };
+    const q = JSON.parse(readFileSync(join(cadenceHome(env), QUOTA_FILE), 'utf8')) as unknown;
+    return q && typeof q === 'object' && !Array.isArray(q) ? (q as QuotaReading) : null;
   } catch {
     return null;
   }
 }
+
+/** Le relevé est-il celui de la jauge hebdo ? Lu dans `window` (L1064), jamais deviné d'après l'écart à la remise. */
+export const isWeeklyReading = (q: QuotaReading | null): boolean => q?.window === QUOTA_WINDOW;
 
 /** La ligne de la jauge hebdo. Aucune valeur affirmée sans relevé, ni une valeur d'avant la remise à zéro. */
 export function tourQuotaLine(env: NodeJS.ProcessEnv, now: number): string {
   const unknown = 'quota hebdo : inconnu (la bande cadence-hud ne l\'a pas publié)';
   const q = readQuotaFile(env);
   if (!q) return unknown;
-  if (typeof q?.percent !== 'number' || !Number.isFinite(q.percent)) return unknown;
+  if (!isWeeklyReading(q)) {
+    return typeof q.window === 'string'
+      ? `quota hebdo : inconnu (le relevé de la bande porte la fenêtre ${JSON.stringify(q.window).slice(0, 40)}, pas ${QUOTA_WINDOW})`
+      : 'quota hebdo : inconnu (relevé sans fenêtre : bande cadence-hud d\'avant L1064, à recharger)';
+  }
+  if (typeof q.percent !== 'number' || !Number.isFinite(q.percent)) return unknown;
   const reset = typeof q.resetsAt === 'string' ? Date.parse(q.resetsAt) : NaN, at = typeof q.at === 'number' ? q.at : NaN;
   if (Number.isFinite(reset) && reset <= now) return 'quota hebdo : relevé périmé (remise à zéro passée depuis), la bande cadence-hud ne l\'a pas encore republié';
   const pct = Math.round(q.percent), warn = q.percent > QUOTA_WARN_PERCENT;

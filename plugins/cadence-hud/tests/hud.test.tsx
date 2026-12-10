@@ -1062,7 +1062,7 @@ test('la bande publie la jauge hebdo pour `cadence lead tour` (L700) ; sans limi
   const published = runs.filter(a => a.some(x => x.includes('hud-quota.json')))
   expect(published.length).toBeGreaterThan(0)
   const body = JSON.parse(published[published.length - 1]![published[published.length - 1]!.length - 1]!)
-  expect(body).toMatchObject({ percent: 83, resetsAt: '2026-11-13T08:00:00Z' })
+  expect(body).toMatchObject({ window: 'seven_day', percent: 83, resetsAt: '2026-11-13T08:00:00Z' }) // L1064 : la fenêtre est écrite, pas devinée
   expect(typeof body.at).toBe('number')
   limits.current = [{ kind: 'five_hour', percentUsed: 10 }]
   runs.length = 0

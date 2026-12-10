@@ -219,10 +219,11 @@ export const register: Register = on => {
             await $.process.run(['python3', '-I', '-c', CONTEXT_WRITER, published], { timeoutMs: 4_000 }).catch(() => undefined)
           }
         }
-        // la jauge hebdo sort aussi de la bande : `cadence lead tour` la lit pour ne pas lancer un banc coûteux près de la limite (L700, D-15)
+        // la jauge hebdo sort aussi de la bande : `cadence lead tour` la lit pour ne pas lancer un banc coûteux près de la limite (L700, D-15) ;
+        // sa fenêtre est écrite (L1064), les lecteurs ne la devinent pas
         const week = nextUsage?.limits.find(l => l.kind === 'seven_day')
         if (week && Number.isFinite(week.percentUsed)) {
-          const published = JSON.stringify({ percent: week.percentUsed, resetsAt: week.resetsAt, at })
+          const published = JSON.stringify({ window: 'seven_day', percent: week.percentUsed, resetsAt: week.resetsAt, at })
           await $.process.run(['python3', '-I', '-c', QUOTA_WRITER, published], { timeoutMs: 4_000 }).catch(() => undefined)
         }
         await update($, usage, () => nextUsage)

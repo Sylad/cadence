@@ -152,7 +152,7 @@ describe('L922 — les lignes de lead tour : gardes débranchées, run rendu pou
     const env = { ...machine('{"enabledPl'), RAF_TODAY: '2026-12-10' };
     const now = new Date(2026, 11, 10, 12, 0);
     writeFileSync(join(env.CADENCE_HOME, 'securite.json'), JSON.stringify({ [app]: { date: now.toISOString(), commande: 'mon-audit', toutes: { critique: 0, haute: 2 } } }));
-    writeFileSync(join(env.CADENCE_HOME, 'hud-quota.json'), JSON.stringify({ percent: 90, resetsAt: new Date(2026, 11, 12, 9).toISOString(), at: now.getTime() }));
+    writeFileSync(join(env.CADENCE_HOME, 'hud-quota.json'), JSON.stringify({ window: 'seven_day', percent: 90, resetsAt: new Date(2026, 11, 12, 9).toISOString(), at: now.getTime() }));
     mkdirSync(join(lead, '.cadence-run'));
     writeFileSync(join(lead, '.cadence-run', 'depot-1.json'), JSON.stringify({ id: '20261210-1', repo: app, etat: 'connexion', demande: 'x' }));
     const out: string[] = [];

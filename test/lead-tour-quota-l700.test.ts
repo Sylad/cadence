@@ -10,7 +10,7 @@ const NOW = Date.parse('2026-11-11T16:00:00Z');
 const MIN = 60_000;
 function home(body?: object): NodeJS.ProcessEnv {
   const h = tempDir();
-  if (body) writeFileSync(join(h, QUOTA_FILE), JSON.stringify(body));
+  if (body) writeFileSync(join(h, QUOTA_FILE), JSON.stringify({ window: 'seven_day', ...body }));
   return { CADENCE_HOME: h };
 }
 

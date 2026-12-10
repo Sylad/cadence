@@ -41,7 +41,7 @@ describe('L922/t7 — rythme du quota', () => {
   });
 
   it('lead tour : la ligne ⚠ avec la date et le plafond conseillé ; rien sans relevé, relevé périmé, quota qui tient, lead.rythme: off', () => {
-    const q = { percent: 90, resetsAt: new Date(reset).toISOString(), at: t(10, 12) };
+    const q = { window: 'seven_day', percent: 90, resetsAt: new Date(reset).toISOString(), at: t(10, 12) };
     const { lead, env } = dossier('', q);
     expect(tourRythmeLines(env, lead, t(10, 12), 5)).toEqual([
       '⚠ rythme du quota : 90 % en 63 h de travail (08:00–20:00) depuis la remise à zéro, le quota serait vide vers jeu. 10-12 19:00, avant la remise à zéro (sam. 12-12 09:00) · plafond conseillé : 1 créneau sur 5 (cadence lead plafond 1)',
@@ -49,6 +49,10 @@ describe('L922/t7 — rythme du quota', () => {
     expect(tourRythmeLines(dossier('').env, lead, t(10, 12), 5)).toEqual([]);
     expect(tourRythmeLines(dossier('', { ...q, percent: 50 }).env, lead, t(10, 12), 5)).toEqual([]);
     expect(tourRythmeLines(env, lead, t(12, 10), 5)).toEqual([]);
+    // L1064 : la fenêtre se lit dans le relevé ; sans elle, ou d'une autre fenêtre, pas de projection sur une semaine
+    const { window: _w, ...sansFenetre } = q;
+    expect(tourRythmeLines(dossier('', sansFenetre).env, lead, t(10, 12), 5)).toEqual([]);
+    expect(tourRythmeLines(dossier('', { ...q, window: 'five_hour' }).env, lead, t(10, 12), 5)).toEqual([]);
     const off = dossier('lead:\n  rythme: off\n', q);
     expect(tourRythmeLines(off.env, off.lead, t(10, 12), 5)).toEqual([]);
     const faux = dossier('lead:\n  rythme: vite\n', q);

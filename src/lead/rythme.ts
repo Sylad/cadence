@@ -4,7 +4,7 @@
 import { RafError } from '../plan/plan.js';
 import { hhmm, readLeadArret, readLeadReprise } from './arret.js';
 import { readLeadBlock } from './lead.js';
-import { readQuotaFile } from './quota-tour.js';
+import { isWeeklyReading, readQuotaFile } from './quota-tour.js';
 
 const HEURE_MS = 3_600_000;
 const SEMAINE_MS = 7 * 24 * HEURE_MS;
@@ -87,9 +87,10 @@ export function projection(q: Releve, f: Fenetre, cap: number): { vide: number; 
   return { vide, plafond: Math.max(1, Math.floor(cap * (tenable / rythme))), heures: Math.round(travail / HEURE_MS) };
 }
 
-/** Le relevé de la bande encore valable à `now` (pourcentage, instant, remise à zéro), ou null : absent, illisible, périmé. */
+/** Le relevé hebdo de la bande encore valable à `now` (pourcentage, instant, remise à zéro), ou null : absent, illisible, périmé, d'une autre fenêtre. */
 function releveQuota(env: NodeJS.ProcessEnv, now: number): Releve | null {
   const q = readQuotaFile(env.CADENCE_HOME ? env : process.env);
+  if (!q || !isWeeklyReading(q)) return null; // la projection compte une semaine : seulement sur la fenêtre seven_day écrite par la bande (L1064)
   const reset = typeof q?.resetsAt === 'string' ? Date.parse(q.resetsAt) : NaN;
   if (typeof q?.percent !== 'number' || !Number.isFinite(q.percent) || !Number.isFinite(reset) || reset <= now) return null;
   return { percent: q.percent, at: typeof q.at === 'number' && q.at <= now ? q.at : now, reset };

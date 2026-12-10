@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { isObject, readYamlFile } from '../config/yaml-keys.js';
 import { cadenceHome } from '../registre/registry.js';
-import { runsVivantsParMachine, type RunsParMachine } from './runs-distants.js';
+import { runsVivantsParMachine, type CompteRuns, type RunsParMachine } from './runs-distants.js';
 
 /**
  * Les seuils d'une machine : écartée à `temperature` °C ou plus, à `processeur` % ou plus, sous `memoireLibreGo` Go libres, à une charge
@@ -44,6 +44,11 @@ interface MachineDeclaree {
   porte?: string;
   /** Cœurs de la machine quand la sonde ne les rend pas (L1049). */
   coeurs?: number;
+  /**
+   * Commande qui mesure la charge quand la sonde ne la rend pas (L1049 : la sonde blue-fleet ne publie que le processeur) : sa sortie
+   * commence par la ligne de /proc/loadavg (1, 5, 15 min), suivie d'une ligne de cœurs facultative (`ssh m 'cat /proc/loadavg; nproc'`).
+   */
+  charge?: string;
 }
 
 interface Lancement {
@@ -114,17 +119,24 @@ function lireCoeurs(v: unknown, chemin: string): number {
   throw new Error(`${chemin}.coeurs doit être un entier ≥ 1 (les cœurs de la machine), pas ${JSON.stringify(v)}`);
 }
 
-/** Une entrée de `lancement.machines` : un id, ou `{ id, seuils, porte, coeurs }` dont les seuils se posent sur ceux de `lancement.seuils`. */
+/** `charge` d'une machine : une commande non vide. */
+function lireCommandeCharge(v: unknown, chemin: string): string {
+  if (typeof v === 'string' && v.trim()) return v;
+  throw new Error(`${chemin}.charge doit être la commande qui rend /proc/loadavg (et les cœurs), pas ${JSON.stringify(v)}`);
+}
+
+/** Une entrée de `lancement.machines` : un id, ou `{ id, seuils, porte, coeurs, charge }` dont les seuils se posent sur ceux de `lancement.seuils`. */
 function lireMachine(m: unknown, i: number, seuils: Seuils): MachineDeclaree {
   if (typeof m === 'string' && m.trim()) return { id: m, seuils };
-  if (isObject(m) && typeof m.id === 'string' && m.id.trim() && Object.keys(m).every((k) => ['id', 'seuils', 'porte', 'coeurs'].includes(k))) {
+  if (isObject(m) && typeof m.id === 'string' && m.id.trim() && Object.keys(m).every((k) => ['id', 'seuils', 'porte', 'coeurs', 'charge'].includes(k))) {
     const chemin = `lancement.machines[${i}]`;
     return {
       id: m.id, seuils: lireSeuils(m.seuils, `${chemin}.seuils`, seuils),
       ...(m.porte == null ? {} : { porte: lirePorte(m.porte, chemin) }), ...(m.coeurs == null ? {} : { coeurs: lireCoeurs(m.coeurs, chemin) }),
+      ...(m.charge == null ? {} : { charge: lireCommandeCharge(m.charge, chemin) }),
     };
   }
-  throw new Error(`lancement.machines[${i}] doit être un id ou { id, seuils, porte, coeurs }, pas ${JSON.stringify(m)}`);
+  throw new Error(`lancement.machines[${i}] doit être un id ou { id, seuils, porte, coeurs, charge }, pas ${JSON.stringify(m)}`);
 }
 
 /** La clé `lancement:` lue dans `file`, ou l'erreur qui la refuse. */
@@ -217,12 +229,20 @@ function chargesDe(s: Record<string, unknown> | undefined): [number | null, numb
   return Array.isArray(l) ? [nombre(l[0]), nombre(l[1])] : [null, null];
 }
 
+/** La charge lue par la commande `charge` d'une machine : 1 et 5 min, cœurs (null : ligne absente), ou la cause qui empêche de la lire. */
+type ChargeMesuree = { charge1: number; charge5: number; coeurs: number | null } | { erreur: string };
+
+/** Le compte de runs d'une machine par la clé `moteur:`, la cause qui l'empêche, ou undefined (machine inconnue). */
+type CompteOuCause = CompteRuns | string | undefined;
+
 /** Ce que juger() reçoit en plus des mesures : les cœurs déclarés, le compte de runs de la clé `moteur:`, et si le plafond de runs joue. */
 interface Contexte {
   coeurs?: number;
-  /** Les runs vivants comptés hors sonde (clé `moteur:`) : un nombre, ou la cause qui empêche de les compter ; undefined : machine inconnue. */
-  runsMoteur: () => number | string | undefined;
+  /** Les runs vivants comptés hors sonde (clé `moteur:`) : un compte, ou la cause qui empêche de les compter ; undefined : machine inconnue. */
+  runsMoteur: () => CompteOuCause;
   plafondRuns: boolean;
+  /** La charge mesurée par la commande `charge` de la machine, quand elle en déclare une (L1049). */
+  charge?: () => ChargeMesuree;
 }
 
 /**
@@ -255,26 +275,47 @@ function juger(m: Record<string, unknown>, id: string, systemesDesRuns: string[]
  */
 type Sonde = Record<string, unknown>;
 function chargeEtRuns(m: Sonde, desRuns: Sonde, seuils: Seuils, ctx: Contexte): { mesures: Partial<Machine>; raisons: string[] } {
-  const [c1, c5] = chargesDe(desRuns);
-  const [m1, m5] = chargesDe(m);
-  const charge1 = c1 ?? m1;
-  const charge5 = c5 ?? m5;
-  const coeurs = nombre(desRuns.cores) ?? nombre(m.cores) ?? ctx.coeurs ?? null;
+  const { charge1, charge5, coeurs, raisons } = chargeDe(m, desRuns, ctx);
   const plafond = ctx.plafondRuns ? seuils.runs : undefined;
-  const sonde = nombre(m.runs) ?? nombre(desRuns.runs);
   const moteur = plafond === undefined ? undefined : ctx.runsMoteur();
-  const runs = maxi([sonde, typeof moteur === 'number' ? moteur : null]);
+  const runs = compteRetenu(nombre(m.runs) ?? nombre(desRuns.runs), moteur);
   const cause = typeof moteur === 'string' ? moteur : undefined;
   return {
     mesures: { charge1, charge5, coeurs, runs, ...(plafond === undefined ? {} : { plafondRuns: plafond }) },
-    raisons: [...raisonCharge(charge1, charge5, coeurs, seuils), ...raisonRuns(runs, plafond, cause)],
+    raisons: [...raisons, ...raisonCharge(charge1, charge5, coeurs, seuils), ...raisonRuns(runs, plafond, cause)],
   };
+}
+
+/**
+ * La charge et les cœurs d'une machine : ceux de la sonde (système des runs, sinon machine) ; sans charge dans la sonde, la commande
+ * `charge` de la machine (déclarée et en échec : la raison qui l'écarte) ; cœurs déclarés en dernier.
+ */
+function chargeDe(m: Sonde, desRuns: Sonde, ctx: Contexte): { charge1: number | null; charge5: number | null; coeurs: number | null; raisons: string[] } {
+  const [c1, c5] = chargesDe(desRuns);
+  const [m1, m5] = chargesDe(m);
+  const sonde = { charge1: c1 ?? m1, charge5: c5 ?? m5, coeurs: nombre(desRuns.cores) ?? nombre(m.cores) };
+  if (sonde.charge1 !== null || sonde.charge5 !== null || !ctx.charge) return { ...sonde, coeurs: sonde.coeurs ?? ctx.coeurs ?? null, raisons: [] };
+  const lu = ctx.charge();
+  if ('erreur' in lu) return { ...sonde, coeurs: sonde.coeurs ?? ctx.coeurs ?? null, raisons: [`charge non mesurée (${lu.erreur})`] };
+  return { charge1: lu.charge1, charge5: lu.charge5, coeurs: sonde.coeurs ?? lu.coeurs ?? ctx.coeurs ?? null, raisons: [] };
+}
+
+/**
+ * Les runs retenus : la sonde et l'état se recouvrent (le plus haut) ; un lot lancé pendant la grâce, que ni l'une ni l'autre ne montre
+ * forcément encore, s'ajoute (compté deux fois au pire pendant la grâce, jamais oublié).
+ */
+function compteRetenu(sonde: number | null, moteur: CompteOuCause): number | null {
+  const compte = typeof moteur === 'object' ? moteur : undefined;
+  const vus = maxi([sonde, compte ? compte.enCours : null]);
+  return vus === null ? null : vus + (compte?.enGrace ?? 0);
 }
 
 /** Les options du jugement (L1049) : les runs comptés hors sonde par machine, et si le plafond de runs joue (pas pour une porte). */
 interface OptionsJugement {
   runsMoteur?: () => RunsParMachine;
   plafondRuns?: boolean;
+  /** Joue la commande `charge` d'une machine (L1049). */
+  mesurerCharge?: (id: string, commande: string) => ChargeMesuree;
 }
 
 /**
@@ -291,13 +332,16 @@ export function jugerSondes(json: unknown, cfg: Omit<Lancement, 'file' | 'sondes
   const voulues: MachineDeclaree[] = cfg.machines ?? lues.map((m) => ({ id: m.id as string, seuils: cfg.seuils }));
   // le compte de la clé moteur: est lu au plus une fois, et seulement si une machine a un plafond de runs
   let comptes: RunsParMachine | undefined;
-  const runsMoteur = (id: string) => (): number | string | undefined => {
-    comptes ??= o.runsMoteur?.() ?? new Map();
-    return comptes.get(id) ?? comptes.get('*');
-  };
-  const machines = voulues.map(({ id, seuils, coeurs }) => {
+  const lireComptes = (): RunsParMachine => (comptes ??= o.runsMoteur?.() ?? new Map());
+  const runsMoteur = (id: string) => (): CompteOuCause => lireComptes().get(id) ?? lireComptes().get('*');
+  // L1049 : sous un plafond global sans liste de machines, une machine de la clé moteur: que la sonde omet n'échappe pas au plafond
+  if (cfg.machines === null && cfg.seuils.runs !== undefined && (o.plafondRuns ?? true)) {
+    for (const id of lireComptes().keys()) if (id !== '*' && !voulues.some((v) => v.id === id)) voulues.push({ id, seuils: cfg.seuils });
+  }
+  const machines = voulues.map(({ id, seuils, coeurs, charge }) => {
     const m = lues.find((x) => x.id === id);
-    const ctx: Contexte = { ...(coeurs === undefined ? {} : { coeurs }), runsMoteur: runsMoteur(id), plafondRuns: o.plafondRuns ?? true };
+    const mesurer = charge && o.mesurerCharge ? { charge: () => o.mesurerCharge!(id, charge) } : {};
+    const ctx: Contexte = { ...(coeurs === undefined ? {} : { coeurs }), runsMoteur: runsMoteur(id), plafondRuns: o.plafondRuns ?? true, ...mesurer };
     return m ? juger(m, id, cfg.systemes, seuils, ctx) : { id, processeur: null, memoireLibreGo: null, temperature: null, raisons: ['absente des sondes'] };
   });
   const choix = machines
@@ -319,12 +363,36 @@ function lireSondes(cfg: Lancement, env: NodeJS.ProcessEnv): { json: unknown } |
   }
 }
 
+/**
+ * La sortie de la commande `charge` lue (pur) : la première ligne commence par la charge sur 1, 5 et 15 min (/proc/loadavg), une seconde
+ * ligne facultative donne les cœurs. Autre chose : l'erreur, jamais une charge devinée.
+ */
+export function lireCharge(stdout: string): ChargeMesuree {
+  const [ligne = '', ligneCoeurs] = stdout.trim().split('\n').map((l) => l.trim());
+  const m = /^(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s/.exec(`${ligne} `);
+  if (!m) return { erreur: `sortie illisible, attendu la ligne de /proc/loadavg (« ${ligne.slice(0, 40)} »)` };
+  if (ligneCoeurs !== undefined && !/^[1-9]\d*$/.test(ligneCoeurs)) return { erreur: `cœurs illisibles (« ${ligneCoeurs.slice(0, 20)} »)` };
+  return { charge1: Number(m[1]), charge5: Number(m[2]), coeurs: ligneCoeurs === undefined ? null : Number(ligneCoeurs) };
+}
+
+/** Joue la commande `charge` d'une machine dans le dossier de `file` (même délai que les sondes). */
+function mesurerCharge(file: string, env: NodeJS.ProcessEnv): (id: string, commande: string) => ChargeMesuree {
+  return (id, commande) => {
+    const r = spawnSync('sh', ['-c', commande], {
+      cwd: dirname(file), env: { ...process.env, ...env, CADENCE_LANCEMENT_MACHINE: id }, encoding: 'utf8', timeout: DELAI_SONDES_MS,
+    });
+    if (r.error || r.signal) return { erreur: `sans réponse en ${DELAI_SONDES_MS / 1000} s` };
+    if (r.status !== 0) return { erreur: `code ${r.status}${(r.stderr ?? '').trim() ? ` : ${(r.stderr ?? '').trim().split('\n').pop()}` : ''}` };
+    return lireCharge(r.stdout);
+  };
+}
+
 /** Les sondes de `cfg` jugées pour `machines` ; une commande en échec ou une sortie illisible : `erreur`, aucun choix. */
 function juge(cfg: Lancement, machines: MachineDeclaree[] | null, env: NodeJS.ProcessEnv, o: OptionsJugement): Disponibilite {
   const lu = lireSondes(cfg, env);
   if ('erreur' in lu) return { file: cfg.file, choix: null, machines: [], erreur: lu.erreur };
   try {
-    return { file: cfg.file, ...jugerSondes(lu.json, { ...cfg, machines }, o) };
+    return { file: cfg.file, ...jugerSondes(lu.json, { ...cfg, machines }, { mesurerCharge: mesurerCharge(cfg.file, env), ...o }) };
   } catch (e) {
     return { file: cfg.file, choix: null, machines: [], erreur: `sortie des sondes illisible (${(e as Error).message.split('\n')[0]})` };
   }

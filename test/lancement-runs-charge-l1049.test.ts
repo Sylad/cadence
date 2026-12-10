@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { run } from '../src/cli.js';
 import { Plan } from '../src/plan/plan.js';
-import { disponibilite, jugerSondes, machineDePorte, machineLines } from '../src/lead/lancement.js';
-import { runsVivantsParMachine } from '../src/lead/runs-distants.js';
+import { disponibilite, jugerSondes, lireCharge, machineDePorte, machineLines } from '../src/lead/lancement.js';
+import { runsVivantsParMachine, type CompteRuns, type RunsParMachine } from '../src/lead/runs-distants.js';
 import { ecrireEtat, lireEtat } from '../src/lead/moteur-etat.js';
 import { dead, reap, writeRun } from './creneaux-libres-commun-l598.js';
 import { tempDir } from './helpers.js';
@@ -44,8 +44,11 @@ const cfg = (machines: { id: string; seuils?: S; coeurs?: number }[]) => ({
   systemes: ['linux', 'wsl'],
   seuils: BASE,
 });
-const juge1 = (m: ReturnType<typeof sonde>, decl: { seuils?: S; coeurs?: number } = {}, runs?: Map<string, number | string>) =>
-  jugerSondes({ machines: [m] }, cfg([{ id: m.id, ...decl }]), runs ? { runsMoteur: () => runs } : {});
+/** Un compte de la clé moteur: : un nombre vaut des runs en cours (aucun lot en grâce), une chaîne une cause. */
+const comptes = (runs: Map<string, number | string | CompteRuns>): RunsParMachine =>
+  new Map([...runs].map(([k, v]) => [k, typeof v === 'number' ? { enCours: v, enGrace: 0 } : v]));
+const juge1 = (m: ReturnType<typeof sonde>, decl: { seuils?: S; coeurs?: number } = {}, runs?: Map<string, number | string | CompteRuns>) =>
+  jugerSondes({ machines: [m] }, cfg([{ id: m.id, ...decl }]), runs ? { runsMoteur: () => comptes(runs) } : {});
 
 describe('L1049 — charge sur 1 et 5 min rapportée aux cœurs', () => {
   it('C1 — écartée quand la charge 1 min atteint 1,5 × les cœurs, gardée juste en dessous', () => {
@@ -120,9 +123,9 @@ describe('L1049 — plafond de runs vivants', () => {
 
   it('C8 — sans plafond, la clé moteur: n\'est pas lue ; avec un plafond, elle l\'est une seule fois pour toutes les machines', () => {
     const lu = vi.fn(() => new Map<string, number | string>([['a', 0], ['b', 0]]));
-    jugerSondes({ machines: [sonde('a'), sonde('b')] }, cfg([{ id: 'a' }, { id: 'b' }]), { runsMoteur: lu });
+    jugerSondes({ machines: [sonde('a'), sonde('b')] }, cfg([{ id: 'a' }, { id: 'b' }]), { runsMoteur: () => comptes(lu()) });
     expect(lu).not.toHaveBeenCalled();
-    jugerSondes({ machines: [sonde('a'), sonde('b')] }, cfg([{ id: 'a', seuils: { runs: 2 } }, { id: 'b', seuils: { runs: 2 } }]), { runsMoteur: lu });
+    jugerSondes({ machines: [sonde('a'), sonde('b')] }, cfg([{ id: 'a', seuils: { runs: 2 } }, { id: 'b', seuils: { runs: 2 } }]), { runsMoteur: () => comptes(lu()) });
     expect(lu).toHaveBeenCalledTimes(1);
   });
 });
@@ -159,7 +162,7 @@ describe('L1049 — runsVivantsParMachine : le compte de la clé moteur:', () =>
     const p = dossier({ machines: '[m1]', sonde: { machines: [] }, moteur: moteur({ id: 'm1', etat: 'cat etat-m1.json' }, { id: 'm2', etat: 'exit 7' }) });
     writeFileSync(join(p, 'etat-m1.json'), runsJson('L1', 'L2', 'L3!'));
     const c = runsVivantsParMachine(p, { env: {}, now: T0, home });
-    expect(c.get('m1')).toBe(2);
+    expect(c.get('m1')).toEqual({ enCours: 2, enGrace: 0 });
     expect(c.get('m2')).toMatch(/^état en échec \(code 7\)/);
   });
 
@@ -169,7 +172,7 @@ describe('L1049 — runsVivantsParMachine : le compte de la clé moteur:', () =>
     writeRun(home, d, 'r1', { lot: 'L1' });
     writeRun(home, d, 'r2', { lot: 'L2' });
     writeRun(home, d, 'r3', { lot: 'L3', pid: dead() });
-    expect(runsVivantsParMachine(p, { env: {}, now: T0, home }).get('ici')).toBe(2);
+    expect(runsVivantsParMachine(p, { env: {}, now: T0, home }).get('ici')).toEqual({ enCours: 2, enGrace: 0 });
   });
 
   it('C12 — un lot lancé par le moteur pendant la grâce compte +1, sur une machine à commande comme au registre ; après la grâce ou fini : non', () => {
@@ -181,11 +184,11 @@ describe('L1049 — runsVivantsParMachine : le compte de la clé moteur:', () =>
     e.lances.push({ projet: 'gamma', lot: 'L7', machine: 'm1', a: T0.toISOString(), fini: T0.toISOString() });
     ecrireEtat(home, e);
     const pendant = runsVivantsParMachine(p, { env: {}, now: plus(1), home });
-    expect(pendant.get('m1')).toBe(2);
-    expect(pendant.get('ici')).toBe(1);
+    expect(pendant.get('m1')).toEqual({ enCours: 1, enGrace: 1 });
+    expect(pendant.get('ici')).toEqual({ enCours: 0, enGrace: 1 });
     const apres = runsVivantsParMachine(p, { env: {}, now: plus(4), home });
-    expect(apres.get('m1')).toBe(1);
-    expect(apres.get('ici')).toBe(0);
+    expect(apres.get('m1')).toEqual({ enCours: 1, enGrace: 0 });
+    expect(apres.get('ici')).toEqual({ enCours: 0, enGrace: 0 });
   });
 
   it('C13 — un lot lancé que sa machine montre déjà (par l\'id de son run) n\'est pas compté deux fois', () => {
@@ -194,7 +197,7 @@ describe('L1049 — runsVivantsParMachine : le compte de la clé moteur:', () =>
     const e = lireEtat(home);
     e.lances.push({ projet: 'alpha', lot: 'L5', machine: 'm1', a: T0.toISOString(), run: 'run-5' });
     ecrireEtat(home, e);
-    expect(runsVivantsParMachine(p, { env: {}, now: plus(1), home }).get('m1')).toBe(1);
+    expect(runsVivantsParMachine(p, { env: {}, now: plus(1), home }).get('m1')).toEqual({ enCours: 1, enGrace: 0 });
   });
 
   it('C14 — clé moteur: illisible : une seule cause pour toutes ; sans clé : aucune machine', () => {
@@ -310,5 +313,174 @@ describe('L1049 — la porte (revue r1, majeur 1)', () => {
     expect(r.choix).toBeNull();
     expect(r.porte).toBeNull();
     expect(r.machines[0]!.raisons).toEqual(['charge 1 min 30 ≥ 30 (1,5 × 20 cœurs)']);
+  });
+});
+
+// Revue r2 (10-12, Claude et Codex) : chaque défaut retenu avec le scénario de la revue.
+describe('L1049 r2 — la charge mesurée quand la sonde ne la publie pas (majeur 1)', () => {
+  /** La sonde réelle de blue-fleet : processeur, mémoire, température, ni loadAverage ni cores. */
+  const REELLE = { machines: [{ id: 'mini', cpuPercent: 70, memory: { availableBytes: 64e9 }, temperatures: { cpuCelsius: 84 } }] };
+  const lead = (machine: string): string => {
+    const p = tempDir();
+    writeFileSync(join(p, 'sondes.json'), JSON.stringify(REELLE));
+    writeFileSync(join(p, 'cadence.yaml'), `lancement:\n  sondes: cat sondes.json\n  machines:\n    - ${machine}\n`);
+    return p;
+  };
+
+  it('R1 — le 03-12 rejoué avec la sonde réelle : 109 sur 20 cœurs lus par la commande charge → écartée', () => {
+    const p = lead(`{ id: mini, charge: "printf '109.00 80.00 50.00 3/900 1234\\\\n20\\\\n'" }`);
+    const d = disponibilite(p, {}, { runs: new Map() })!;
+    expect(d.choix).toBeNull();
+    expect(d.machines[0]!.raisons).toEqual(['charge 1 min 109 ≥ 30 (1,5 × 20 cœurs)']);
+    expect(machineLines(d)[0]).toContain('· charge 109 / 80 sur 20 cœurs — écartée');
+  });
+
+  it('R2 — la commande charge rend une charge basse : retenue ; ses cœurs passent après ceux de la sonde, avant les déclarés', () => {
+    expect(disponibilite(lead(`{ id: mini, coeurs: 4, charge: "printf '12 9 5 1/2 3\\\\n20\\\\n'" }`), {}, { runs: new Map() })!.choix).toBe('mini');
+    // sans ligne de cœurs : les cœurs déclarés (4) jugent 12 ≥ 6
+    const d = disponibilite(lead(`{ id: mini, coeurs: 4, charge: "printf '12 9 5 1/2 3\\\\n'" }`), {}, { runs: new Map() })!;
+    expect(d.machines[0]!.raisons).toEqual(['charge 1 min 12 ≥ 6 (1,5 × 4 cœurs)']);
+  });
+
+  it('R3 — commande charge déclarée en échec ou illisible : écartée avec la cause, jamais une charge devinée', () => {
+    const coupee = disponibilite(lead('{ id: mini, charge: "echo ssh: connexion refusée >&2; exit 255" }'), {}, { runs: new Map() })!;
+    expect(coupee.choix).toBeNull();
+    expect(coupee.machines[0]!.raisons).toEqual(['charge non mesurée (code 255 : ssh: connexion refusée)']);
+    const illisible = disponibilite(lead('{ id: mini, charge: "echo bonjour" }'), {}, { runs: new Map() })!;
+    expect(illisible.machines[0]!.raisons[0]).toMatch(/^charge non mesurée \(sortie illisible/);
+  });
+
+  it('R4 — lireCharge : /proc/loadavg et cœurs ; deux sorties différentes ne donnent pas la même mesure', () => {
+    expect(lireCharge('109.00 80.00 50.00 3/900 1234\n20\n')).toEqual({ charge1: 109, charge5: 80, coeurs: 20 });
+    expect(lireCharge('80.00 109.00 50.00 3/900 1234\n')).toEqual({ charge1: 80, charge5: 109, coeurs: null });
+    expect(lireCharge('')).toMatchObject({ erreur: expect.stringMatching(/^sortie illisible/) });
+    expect(lireCharge('1 2 3\n0\n')).toMatchObject({ erreur: expect.stringMatching(/^cœurs illisibles/) });
+    expect(lireCharge('1 2 3\nvingt\n')).toMatchObject({ erreur: expect.stringMatching(/^cœurs illisibles/) });
+  });
+
+  it('R5 — la charge de la sonde, quand elle existe, prime : la commande n\'est pas jouée', () => {
+    const p = tempDir();
+    writeFileSync(join(p, 'sondes.json'), JSON.stringify({ machines: [sonde('mini', { load: [2, 2, 2], cores: 20 })] }));
+    writeFileSync(join(p, 'cadence.yaml'), `lancement:\n  sondes: cat sondes.json\n  machines: [{ id: mini, charge: "touch ${join(p, 'joue')}; echo x" }]\n`);
+    expect(disponibilite(p, {}, { runs: new Map() })!.choix).toBe('mini');
+    expect(existsSync(join(p, 'joue'))).toBe(false);
+  });
+
+  it('R6 — la porte mesure la charge par la même commande (sonde sans charge)', () => {
+    const p = tempDir();
+    writeFileSync(join(p, 'sondes.json'), JSON.stringify(REELLE));
+    writeFileSync(join(p, 'cadence.yaml'), `lancement:\n  sondes: cat sondes.json\n  machines: [{ id: mini, porte: local, seuils: { processeur: 80 }, charge: "printf '45 40 30 1/2 3\\\\n20\\\\n'" }]\n`);
+    const r = machineDePorte(p, {})!;
+    expect(r.porte).toBeNull();
+    expect(r.machines[0]!.raisons).toEqual(['charge 1 min 45 ≥ 30 (1,5 × 20 cœurs)']);
+  });
+});
+
+describe('L1049 r2 — le compte des runs vivants', () => {
+  it('R7 (majeur 2) — registre : plafond 3, deux runs vivants dont un lancé il y a une minute par le moteur → 2, la place libre reste', async () => {
+    const p = dossier({ machines: '[{ id: ici, seuils: { runs: 3 } }]', sonde: { machines: [sonde('ici')] }, moteur: moteur({ id: 'ici', etat: 'registre', places: 5 }) });
+    const d = tempDir();
+    writeRun(home, d, 'r1', { lot: 'L1' });
+    writeRun(home, d, 'r2', { lot: 'L2' });
+    const e = lireEtat(home);
+    // le moteur a lancé proj:L2 (sans id de run encore), son dépôt noté au lancement ; le registre le montre déjà
+    e.lances.push({ projet: 'proj', lot: 'L2', machine: 'ici', a: T0.toISOString(), depot: join(d, 'proj') });
+    ecrireEtat(home, e);
+    expect(runsVivantsParMachine(p, { env: {}, now: plus(1), home }).get('ici')).toEqual({ enCours: 2, enGrace: 0 });
+    const dispo = disponibilite(p, {}, { home, now: plus(1) })!;
+    expect(dispo.choix).toBe('ici');
+    expect(machineLines(dispo)[0]).toContain('· 2 runs sur 3 — retenue');
+    // même lot dans un autre dépôt : ce n'est pas lui, il compte en grâce
+    e.lances[0]!.depot = join(d, 'autre');
+    ecrireEtat(home, e);
+    expect(runsVivantsParMachine(p, { env: {}, now: plus(1), home }).get('ici')).toEqual({ enCours: 2, enGrace: 1 });
+  });
+
+  it('R8 — le moteur note le dépôt du lot qu\'il lance (pour le reconnaître au registre)', async () => {
+    const p = dossier({ machines: '[mini]', sonde: { machines: [sonde('mini')] }, moteur: moteur({ id: 'mini', etat: 'echo []' }) });
+    await projet(p, 'alpha', ['Lot']);
+    await cad(p, T0, 'moteur', 'passe');
+    const racine = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: join(p, 'alpha'), encoding: 'utf8' }).trim();
+    expect(lireEtat(home).lances).toMatchObject([{ projet: 'alpha', lot: 'L1', machine: 'mini', depot: racine }]);
+  });
+
+  it('R9 (Codex 2) — la sonde voit 2 runs, le moteur vient d\'en lancer un 3e invisible : 3 sous un plafond de 3, écartée', () => {
+    const r = juge1(sonde('m', { runs: 2 }), { seuils: { runs: 3 } }, new Map([['m', { enCours: 0, enGrace: 1 }]]));
+    expect(r.machines[0]!.raisons).toEqual(['3 runs vivants ≥ plafond 3']);
+    // l'état montre les 2 runs que voit la sonde : ils ne s'additionnent pas
+    expect(juge1(sonde('m', { runs: 2 }), { seuils: { runs: 4 } }, new Map([['m', { enCours: 2, enGrace: 1 }]])).machines[0]!.runs).toBe(3);
+  });
+
+  it('R10 (Codex 3) — plafond global sans liste de machines : une machine de moteur: absente des sondes est écartée', () => {
+    const r = jugerSondes({ machines: [sonde('big')] }, { machines: null, systemes: ['linux'], seuils: { ...BASE, runs: 3 } }, {
+      runsMoteur: () => comptes(new Map([['big', 0], ['mini', 3]])),
+    });
+    expect(r.choix).toBe('big');
+    expect(r.machines.find((m) => m.id === 'mini')!.raisons).toEqual(['absente des sondes']);
+  });
+
+  it('R11 (Codex 3) — moteur : plafond global 3, sonde sans mini, 3 runs vivants et 5 places : aucun lancement', async () => {
+    const p = tempDir();
+    writeFileSync(join(p, 'sondes.json'), JSON.stringify({ machines: [] }));
+    writeFileSync(join(p, 'cadence.yaml'), `lancement:\n  sondes: cat sondes.json\n  seuils: { runs: 3 }\n${moteur({ id: 'mini', etat: 'cat etat-mini.json', places: 5 }).replaceAll('@P', p)}`);
+    writeFileSync(join(p, 'etat-mini.json'), runsJson('L1', 'L2', 'L3'));
+    for (const n of ['alpha', 'beta']) await projet(p, n, ['Lot']);
+    const r = await cad(p, T0, 'moteur', 'passe');
+    expect(existsSync(join(p, 'lances.log'))).toBe(false);
+    expect(r.out).toContain('machine mini : 3/5 places prises — libre, machine chaude : absente des sondes');
+  });
+
+  it('R12 (Codex 6) — état avec « project » au lieu de « projet » : la cause, jamais 0 sous un plafond', () => {
+    const p = dossier({ machines: '[{ id: m1, seuils: { runs: 3 } }]', sonde: { machines: [sonde('m1')] }, moteur: moteur({ id: 'm1', etat: 'cat etat-m1.json' }) });
+    writeFileSync(join(p, 'etat-m1.json'), JSON.stringify({ runs: [1, 2, 3].map((i) => ({ id: `r${i}`, project: 'x', lot: `L${i}` })) }));
+    expect(runsVivantsParMachine(p, { env: {}, now: T0, home }).get('m1')).toMatch(/^état illisible \(entrée 0 sans « projet »/);
+    const d = disponibilite(p, {}, { home, now: T0 })!;
+    expect(d.choix).toBeNull();
+    expect(d.machines[0]!.raisons[0]).toMatch(/^runs vivants non comptés \(plafond 3 ; état illisible/);
+  });
+
+  it('R13 (mineur 3) — après la grâce, un lot lancé jamais montré sort du compte du lead comme de celui du moteur', async () => {
+    const p = dossier({ machines: '[{ id: mini, seuils: { runs: 3 } }]', sonde: { machines: [sonde('mini')] }, moteur: `${moteur({ id: 'mini', etat: 'cat etat-mini.json', places: 5 })}  grace: 3\n` });
+    writeFileSync(join(p, 'etat-mini.json'), runsJson('L1', 'L2'));
+    const e = lireEtat(home);
+    e.lances.push({ projet: 'fantome', lot: 'L9', machine: 'mini', a: T0.toISOString() });
+    ecrireEtat(home, e);
+    expect(runsVivantsParMachine(p, { env: {}, now: plus(2), home }).get('mini')).toEqual({ enCours: 2, enGrace: 1 });
+    expect(runsVivantsParMachine(p, { env: {}, now: plus(4), home }).get('mini')).toEqual({ enCours: 2, enGrace: 0 });
+    await projet(p, 'alpha', ['Lot']);
+    // le moteur, après la grâce : 2 runs, une place sous le plafond, un lancement
+    await cad(p, plus(4), 'moteur', 'passe');
+    expect(readFileSync(join(p, 'lances.log'), 'utf8').trim().split('\n')).toEqual(['mini alpha:L1']);
+  });
+});
+
+describe('L1049 r2 — un lancement en échec sous le plafond (Codex 4)', () => {
+  it('R14 — ssh rend 255 après avoir lancé le run : la place est prise, pas de 2e lancement, le message dit que le run a pu démarrer', async () => {
+    const p = tempDir();
+    writeFileSync(join(p, 'sondes.json'), JSON.stringify({ machines: [sonde('mini', { runs: 2 })] }));
+    writeFileSync(join(p, 'etat-mini.json'), '[]');
+    writeFileSync(join(p, 'cadence.yaml'), [
+      'lancement:', '  sondes: cat sondes.json', '  machines: [{ id: mini, seuils: { runs: 3 } }]',
+      'moteur:', '  machines:', '    - id: mini', '      places: 5',
+      `      lancer: 'echo {machine} {projet}:{lot} >> ${p}/lances.log; echo Connection closed >&2; exit 255'`, "      etat: 'cat etat-mini.json'", '',
+    ].join('\n'));
+    for (const n of ['alpha', 'beta', 'gamma']) await projet(p, n, ['Lot']);
+    const r = await cad(p, T0, 'moteur', 'passe');
+    expect(readFileSync(join(p, 'lances.log'), 'utf8').trim().split('\n')).toEqual(['mini alpha:L1']);
+    expect(r.out).toContain('refusé alpha:L1 sur mini (1/2) : code 255 : Connection closed (connexion ssh coupée : le run a peut-être démarré, vérifier sur mini) — lot suivant');
+    expect(r.out).toContain('plafond de runs atteint (5 places laissées libres, dont 1 pour un lancement en échec qui a pu démarrer)');
+  });
+
+  it('R15 — sans plafond, un refus franc (code 1) passe au lot suivant comme avant', async () => {
+    const p = tempDir();
+    writeFileSync(join(p, 'etat-mini.json'), '[]');
+    writeFileSync(join(p, 'cadence.yaml'), [
+      'moteur:', '  machines:', '    - id: mini', '      places: 1',
+      `      lancer: 'echo {machine} {projet}:{lot} >> ${p}/lances.log; test {projet} = beta'`, "      etat: 'cat etat-mini.json'", '',
+    ].join('\n'));
+    for (const n of ['alpha', 'beta']) await projet(p, n, ['Lot']);
+    const r = await cad(p, T0, 'moteur', 'passe');
+    expect(readFileSync(join(p, 'lances.log'), 'utf8').trim().split('\n')).toEqual(['mini alpha:L1', 'mini beta:L1']);
+    expect(r.out).not.toContain('connexion ssh coupée');
   });
 });

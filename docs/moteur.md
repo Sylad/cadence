@@ -57,7 +57,9 @@ The heat of a machine is read by the probes of the [`lancement:` key](lead.md#wh
 ids: a machine set aside there (temperature, processor, memory, load, live runs cap) stays free for a valid reason
 (`libre, machine chaude : …`, or `libre, plafond de runs : 3 runs vivants ≥ plafond 3` when only the cap sets it aside). Under a
 runs cap (`seuils.runs`, L1049) the engine launches no more lots than the cap leaves, counted from the highest of the probe's `runs`
-and the places taken it sees (`machine mini : 3/5 places prises — plafond de runs atteint (2 places laissées libres)`). Without `lancement:` no heat is
+and the places taken it sees (`machine mini : 3/5 places prises — plafond de runs atteint (2 places laissées libres)`). Under a cap a failed
+launch takes its place for the rest of the passage (ssh may lose the answer after the run started: code 255 says `connexion ssh coupée : le
+run a peut-être démarré`). Without `lancement:` no heat is
 checked; with probes that fail, nothing is launched and it is a hole (`chaleur inconnue : …`). The session cap
 (`CADENCE_MAX_SESSIONS`) is not used: the places are the declared resources.
 

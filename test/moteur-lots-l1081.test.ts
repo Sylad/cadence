@@ -321,7 +321,9 @@ describe('L1081 — pièces du moteur', () => {
   it('les commandes : valeurs posées, une valeur non sûre refusée ; la sortie d\'état en liste ou en { runs }', () => {
     expect(substituer('go {projet} {lot}', { projet: 'a/b', lot: 'L1', dir: '/x y', machine: 'm' })).toEqual({ cmd: 'go a/b L1' });
     expect(substituer('cd {dir}', { projet: 'a', lot: 'L1', dir: '/x y', machine: 'm' })).toMatchObject({ erreur: expect.stringContaining('$CADENCE_MOTEUR_DIR') });
-    expect(lireRuns('{"runs":[{"projet":"a","lot":"L1","question":true},{"lot":"L2"}]}')).toEqual([{ projet: 'a', lot: 'L1', question: 'question en attente' }]);
+    expect(lireRuns('{"runs":[{"projet":"a","lot":"L1","question":true}]}')).toEqual([{ projet: 'a', lot: 'L1', question: 'question en attente' }]);
+    // L1049 : une entrée sans projet n'est plus omise (une machine pleine lue vide) : la sortie est refusée
+    expect(() => lireRuns('{"runs":[{"projet":"a","lot":"L1"},{"lot":"L2"}]}')).toThrow('entrée 1 sans « projet »');
     expect(lireRuns('[{"id":"r1","projet":"a"},{"run":"r2","projet":"b","fini":true}]')).toEqual([{ id: 'r1', projet: 'a' }, { id: 'r2', projet: 'b', fini: true }]);
     expect(() => lireRuns('{}')).toThrow('ni liste');
   });

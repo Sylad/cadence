@@ -6,7 +6,7 @@ import { dirname } from 'node:path';
 import type { Lot } from '../plan/plan.js';
 import type { TourEntry } from './lead.js';
 import { trouverMoteur, type ConfigMoteur } from './moteur-config.js';
-import { enCours, etatMachine, projetsParRacine, vuSur, type RunVu } from './moteur-machines.js';
+import { enCours, enGraceNonVus, etatMachine, projetsParRacine, type RunVu } from './moteur-machines.js';
 import { cleLot, lireEtat, minutesEntre } from './moteur-etat.js';
 
 /** Ce que les machines déclarées disent des runs qui ne sont pas dans le registre local. */
@@ -69,14 +69,25 @@ function noterLances(r: RunsDistants, etat: Etat, grace: number, now: Date): voi
   }
 }
 
-/** Les runs vivants de chaque machine de la clé `moteur:` (L1049) : un nombre, ou la cause qui empêche de les compter. */
-export type RunsParMachine = Map<string, number | string>;
+/**
+ * Les runs vivants d'une machine (L1049) : ceux que montre son état, et à part les lots que le moteur y a lancés pendant la grâce sans
+ * qu'elle les montre encore ; ils s'additionnent au compte de la sonde, qui ne les voit pas forcément non plus.
+ */
+export interface CompteRuns {
+  enCours: number;
+  enGrace: number;
+}
+
+/** Les runs vivants de chaque machine de la clé `moteur:` (L1049) : un compte, ou la cause qui empêche de les compter. */
+export type RunsParMachine = Map<string, CompteRuns | string>;
 
 /**
  * Les runs vivants par machine de la clé `moteur:` trouvée depuis `start` (L1049), pour le plafond de runs de la clé `lancement:` :
- * les runs en cours que montre sa commande `etat` (`etat: registre` : les runs vivants du registre local), plus les lots que le moteur y a
- * lancés depuis moins de `grace` minutes et qu'elle ne montre pas encore (le run démarre), quel que soit son `etat`. Une commande d'état en
- * échec ou illisible rend sa cause, jamais 0 ; une clé `moteur:` illisible : la même cause pour chaque machine. Sans clé : aucune machine.
+ * les runs en cours que montre sa commande `etat` (`etat: registre` : les runs vivants du registre local), et les lots que le moteur y a
+ * lancés depuis moins de `grace` minutes et qu'elle ne montre pas encore (le run démarre), quel que soit son `etat` — la même règle que le
+ * moteur (`enGraceNonVus`). Un lot lancé se reconnaît par l'id de son run, sinon par son projet ou son dépôt (un run du registre porte le
+ * chemin de son dépôt) : il n'est jamais compté deux fois. Une commande d'état en échec ou illisible rend sa cause, jamais 0 ; une clé
+ * `moteur:` illisible : la même cause pour chaque machine. Sans clé : aucune machine.
  */
 export function runsVivantsParMachine(start: string, o: { env: NodeJS.ProcessEnv; now: Date; home: string }): RunsParMachine {
   let cfg: ConfigMoteur | null;
@@ -88,11 +99,10 @@ export function runsVivantsParMachine(start: string, o: { env: NodeJS.ProcessEnv
   if (!cfg) return new Map();
   const etat = lireEtat(o.home);
   const { file, grace } = cfg;
-  return new Map(cfg.machines.map((m): [string, number | string] => {
+  return new Map(cfg.machines.map((m): [string, CompteRuns | string] => {
     const v = etatMachine(m, { cwd: dirname(file), env: o.env, home: o.home, projets: new Map() });
     if ('erreur' in v) return [m.id, v.erreur];
-    const enGrace = etat.lances.filter((l) => !l.fini && l.machine === m.id && minutesEntre(l.a, o.now) < grace && !vuSur(l, v.runs));
-    return [m.id, enCours(v.runs).length + enGrace.length];
+    return [m.id, { enCours: enCours(v.runs).length, enGrace: enGraceNonVus(etat.lances, m.id, v.runs, { grace, now: o.now, minutes: minutesEntre }).length }];
   }));
 }
 

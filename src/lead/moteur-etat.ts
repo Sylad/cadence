@@ -18,6 +18,8 @@ export interface Lance {
   run?: string;
   fini?: string;
   lu?: string;
+  /** La racine du dépôt du lot lancé, pour le reconnaître parmi les runs du registre local (L1049). */
+  depot?: string;
 }
 
 /** Un projet sauté par le tirage pendant un trou, et pourquoi (dépôt tenu, plan illisible, porte refusée, lot refusé deux fois, lot à intégrer). */

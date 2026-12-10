@@ -17,6 +17,8 @@ export interface RunVu {
   lot?: string;
   question?: string;
   fini?: boolean;
+  /** Le dépôt du run (`etat: registre` : la racine du dépôt écrite au registre), pour le reconnaître sans le nom du tour (L1049). */
+  depot?: string;
 }
 
 export type EtatMachine = { runs: RunVu[] } | { erreur: string };
@@ -24,9 +26,23 @@ export type EtatMachine = { runs: RunVu[] } | { erreur: string };
 /** Les runs en cours d'une machine. */
 export const enCours = (runs: RunVu[]): RunVu[] => runs.filter((r) => !r.fini);
 
-/** Le lot lancé est-il en cours sur sa machine ? Par l'id de son run quand il est connu (jamais par le lot : un ancien run du même lot n'est pas lui). */
-export const vuSur = (l: { projet: string; lot: string; run?: string }, runs: RunVu[]): boolean =>
-  enCours(runs).some((r) => (l.run ? r.id === l.run : r.projet === l.projet && (r.lot === undefined || r.lot === l.lot)));
+/**
+ * Le lot lancé est-il en cours sur sa machine ? Par l'id de son run quand il est connu (jamais par le lot : un ancien run du même lot n'est
+ * pas lui) ; sinon par son projet, ou par son dépôt quand le run vient du registre sans nom de tour (L1049 : un run du registre porte le
+ * chemin de son dépôt, le lot lancé le nom du projet).
+ */
+export const vuSur = (l: { projet: string; lot: string; run?: string; depot?: string }, runs: RunVu[]): boolean =>
+  enCours(runs).some((r) => (l.run
+    ? r.id === l.run
+    : (r.projet === l.projet || (l.depot !== undefined && r.depot === l.depot)) && (r.lot === undefined || r.lot === l.lot)));
+
+/**
+ * Les lots lancés par le moteur sur `machine` qu'elle ne montre pas encore, pendant la grâce (L1049) : la même règle pour le moteur et
+ * pour le lead (après la grâce, le moteur les passe finis).
+ */
+export const enGraceNonVus = <L extends { projet: string; lot: string; run?: string; depot?: string; machine: string; a: string; fini?: string }>(
+  lances: L[], machine: string, runs: RunVu[], o: { grace: number; now: Date; minutes: (a: string, now: Date) => number },
+): L[] => lances.filter((l) => !l.fini && l.machine === machine && o.minutes(l.a, o.now) < o.grace && !vuSur(l, runs));
 
 /** Délai de la commande d'état et de la récupération (celui d'un lancement est celui de la machine, `delai`). */
 const DELAI_ETAT_MS = 30_000;
@@ -96,9 +112,12 @@ export function jouer(cmd: string, v: Valeurs, o: { cwd: string; env: NodeJS.Pro
 /** Un texte non vide, sinon undefined. */
 const texteOu = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
 
-/** Un run de la sortie de `etat`, ou null s'il n'a pas de projet. */
-function runVu(x: unknown): RunVu | null {
-  if (!isObject(x) || typeof x.projet !== 'string' || !x.projet) return null;
+/**
+ * Un run de la sortie de `etat` ; une entrée sans projet est refusée (L1049 : `project` au lieu de `projet` lirait trois runs comme une
+ * machine vide, et le plafond de runs la croirait libre).
+ */
+function runVu(x: unknown, i: number): RunVu {
+  if (!isObject(x) || typeof x.projet !== 'string' || !x.projet) throw new Error(`entrée ${i} sans « projet » (${JSON.stringify(x).slice(0, 80)})`);
   const question = x.question === true ? 'question en attente' : texteOu(x.question);
   const id = texteOu(x.id) ?? texteOu(x.run);
   return {
@@ -115,7 +134,7 @@ export function lireRuns(stdout: string): RunVu[] {
   const json = JSON.parse(stdout) as unknown;
   const liste = Array.isArray(json) ? json : isObject(json) && Array.isArray(json.runs) ? json.runs : null;
   if (!liste) throw new Error('ni liste ni { runs: [...] }');
-  return liste.flatMap((x) => runVu(x) ?? []);
+  return liste.map((x, i) => runVu(x, i));
 }
 
 /**
@@ -124,7 +143,11 @@ export function lireRuns(stdout: string): RunVu[] {
  */
 export function etatMachine(m: MachineMoteur, o: { cwd: string; env: NodeJS.ProcessEnv; home: string; projets: Map<string, string> }): EtatMachine {
   if (m.etat.trim() === 'registre') {
-    return { runs: liveRuns(o.home).map((r) => ({ id: r.id, projet: o.projets.get(resolve(r.repo)) ?? r.repo, ...(r.lot ? { lot: r.lot } : {}) })) };
+    const duRegistre = (r: { id: string; repo: string; lot?: string }): RunVu => {
+      const depot = resolve(r.repo);
+      return { id: r.id, projet: o.projets.get(depot) ?? r.repo, depot, ...(r.lot ? { lot: r.lot } : {}) };
+    };
+    return { runs: liveRuns(o.home).map(duRegistre) };
   }
   const r = jouerGroupe(m.etat, { cwd: o.cwd, env: { ...process.env, ...o.env, CADENCE_MOTEUR_MACHINE: m.id }, delaiMs: DELAI_ETAT_MS });
   if (r.error || r.signal) return { erreur: `état sans réponse en ${DELAI_ETAT_MS / 1000} s (${r.error?.message ?? r.signal})` };

@@ -11,7 +11,9 @@ import { leadTourEntries, type TourEntry } from './lead.js';
 import { prochainLot, type Suivant } from './suivant.js';
 import { disponibilite, type Disponibilite } from './lancement.js';
 import { heureOuverte, trouverMoteur, type ConfigMoteur, type MachineMoteur } from './moteur-config.js';
-import { enCours, etatMachine, jouer, projetsParRacine, vuSur, type Echec, type EtatMachine, type RunVu } from './moteur-machines.js';
+import { enCours, enGraceNonVus, etatMachine, jouer, projetsParRacine, vuSur, type Echec, type EtatMachine, type RunVu } from './moteur-machines.js';
+import { gitRoot } from '../git.js';
+import { resolve } from 'node:path';
 import {
   cleLot, ecrireEtat, journaliser, lireEtat, lireJournal, minutesEntre, moteurConnu, prendreVerrou, type EtatMoteur, type Lance, type Saute, type Trou,
 } from './moteur-etat.js';
@@ -179,10 +181,14 @@ function ignorerOublies(p: Passage, vues: Map<string, EtatMachine>): void {
   if ([...vues.values()].every((v) => !('erreur' in v))) p.etat.oublies = [];
 }
 
-/** Places prises sur la machine : ses runs en cours, plus les lots lancés par le moteur qu'elle ne montre pas encore (grâce). */
-function prises(p: Passage, m: MachineMoteur, runs: RunVu[]): number {
-  return enCours(runs).length + p.etat.lances.filter((l) => !l.fini && l.machine === m.id && !vuSur(l, runs)).length;
+/**
+ * Places prises sur la machine : ses runs en cours, plus les lots lancés par le moteur qu'elle ne montre pas encore pendant la grâce
+ * (après, `recupererFinis` les a passés finis) — la règle du lead (`runsVivantsParMachine`), L1049.
+ */
+function prises(p: Passage, m: MachineMoteur, runs: RunVu[]): { enCours: number; enGrace: number } {
+  return { enCours: enCours(runs).length, enGrace: enGraceNonVus(p.etat.lances, m.id, runs, { grace: p.cfg.grace, now: p.now, minutes: minutesEntre }).length };
 }
+const total = (c: { enCours: number; enGrace: number }): number => c.enCours + c.enGrace;
 
 /** Une raison du plafond de runs (L1049), pas de la chaleur. */
 const raisonDeRuns = (r: string): boolean => / runs vivants ≥ plafond |^runs vivants non comptés/.test(r);
@@ -236,11 +242,13 @@ function sansLot(p: Passage, s: Suivant, reste: number, refus: string | undefine
 function noterRefus(p: Passage, m: MachineMoteur, x: { projet: string; lot: string }, echec: Echec): string {
   const cle = cleLot(x.projet, x.lot);
   p.etat.refus[cle] = (p.etat.refus[cle] ?? 0) + 1;
-  p.refusesIci.set(cle, echec.cause);
-  journaliser(p.home, { a: iso(p.now), type: 'refus', machine: m.id, ...x, cause: echec.cause });
+  // L1049 : ssh rend 255 quand la connexion tombe, avant ou après que le run distant a démarré : ne pas dire « refusé » seulement
+  const cause = /^code 255\b/.test(echec.cause) ? `${echec.cause} (connexion ssh coupée : le run a peut-être démarré, vérifier sur ${m.id})` : echec.cause;
+  p.refusesIci.set(cle, cause);
+  journaliser(p.home, { a: iso(p.now), type: 'refus', machine: m.id, ...x, cause });
   const suite = echec.delai ? `plus de lancement sur ${m.id} à ce passage` : 'lot suivant';
-  p.lignes.push(`refusé ${cle} sur ${m.id} (${p.etat.refus[cle]}/${REFUS_MAX}) : ${echec.cause} — ${suite}`);
-  return `lancement de ${cle} refusé : ${echec.cause}`;
+  p.lignes.push(`refusé ${cle} sur ${m.id} (${p.etat.refus[cle]}/${REFUS_MAX}) : ${cause} — ${suite}`);
+  return `lancement de ${cle} refusé : ${cause}`;
 }
 
 /**
@@ -248,31 +256,37 @@ function noterRefus(p: Passage, m: MachineMoteur, x: { projet: string; lot: stri
  * au lot suivant ; un lancement sans réponse dans le délai de la machine (groupe tué) arrête la machine pour ce passage : un second lot
  * n'y est pas tiré. Plus de lot : raison valable seulement si aucun projet n'a été sauté.
  */
-function remplir(p: Passage, m: MachineMoteur, libres: number): Reste {
+function remplir(p: Passage, m: MachineMoteur, libres: number, plafonne = false): Reste & { comptes: number } {
   let reste = libres;
+  let comptes = 0;
   let refus: string | undefined;
   while (reste > 0) {
     p.ecartes.clear();
     const s: Suivant = prochainLot(p.parent, p.today, {
       cap: Number.POSITIVE_INFINITY, env: p.env, now: p.now, entries: p.entries, tenus: p.tenus, ecarte: (projet, lot) => ecarte(p, projet, lot),
     });
-    if (!s.next) return sansLot(p, s, reste, refus);
+    if (!s.next) return { ...sansLot(p, s, reste, refus), comptes };
     const { project: projet, lot, dir } = s.next;
     const cle = cleLot(projet, lot);
     // L930 : le lot vient du tirage dans l'ordre priority: ; CADENCE_RUN_ORDRE dit à la garde de cadence run de ne pas le refaire (lancement local)
     const echec = jouer(m.lancer, { projet, lot, dir, machine: m.id }, { cwd: dir, env: { ...p.env, CADENCE_RUN_ORDRE: 'moteur' }, delaiS: m.delai });
     if (echec) {
       refus = noterRefus(p, m, { projet, lot }, echec);
-      if (echec.delai) return { reste, trou: refus, sautes: sautes(p, s) };
+      // L1049 : sous un plafond de runs, un lancement en échec prend sa place pour ce passage (le run a pu démarrer, la réponse perdue)
+      if (plafonne) {
+        reste--;
+        comptes++;
+      }
+      if (echec.delai) return { reste, trou: refus, sautes: sautes(p, s), comptes };
       continue;
     }
-    p.etat.lances.push({ projet, lot, machine: m.id, a: iso(p.now) });
+    p.etat.lances.push({ projet, lot, machine: m.id, a: iso(p.now), depot: resolve(gitRoot(dir) ?? dir) });
     p.tenus.set(projet, `${lot} lancé sur ${m.id} à l'instant`);
     journaliser(p.home, { a: iso(p.now), type: 'lance', machine: m.id, projet, lot });
     p.lignes.push(`lancé ${cle} sur ${m.id}${s.next.kind === 'en cours' ? ' (en cours sans run ni commit : à reprendre)' : ''} · ${s.next.title}`);
     reste--;
   }
-  return { reste };
+  return { reste, comptes };
 }
 
 /**
@@ -310,7 +324,7 @@ function passerMachine(p: Passage, m: MachineMoteur, v: EtatMachine, d: () => Di
     majTrou(p, m.id, ouverte ? v.erreur : null);
     return;
   }
-  const pris = prises(p, m, v.runs);
+  const pris = total(prises(p, m, v.runs));
   const libres = m.places - pris;
   const etatLigne = `machine ${m.id} : ${pris}/${m.places} places prises`;
   const libre = (raison: string, trou: string | null): void => {
@@ -334,16 +348,18 @@ function passerMachine(p: Passage, m: MachineMoteur, v: EtatMachine, d: () => Di
  */
 function remplirMachine(p: Passage, m: MachineMoteur, o: { pris: number; libres: number; sousPlafond: number | undefined; etatLigne: string }): void {
   const permis = Math.min(o.libres, o.sousPlafond ?? o.libres);
-  const r = remplir(p, m, permis);
+  const r = remplir(p, m, permis, o.sousPlafond !== undefined);
   if (r.vide) {
     p.lignes.push(`${o.etatLigne} — libre, plan sans lot tirable (${r.vide})`);
     return majTrou(p, m.id, null);
   }
   if (r.reste === 0) {
-    const laissees = o.libres - permis;
+    const laissees = o.libres - permis + r.comptes;
     const s = laissees > 1 ? 's' : '';
-    const plafonne = laissees > 0 ? ` — plafond de runs atteint (${laissees} place${s} laissée${s} libre${s})` : '';
-    p.lignes.push(`machine ${m.id} : ${o.pris + permis}/${m.places} places prises${plafonne}`);
+    const c = r.comptes > 1 ? 's' : '';
+    const enEchec = r.comptes > 0 ? `, dont ${r.comptes} pour ${r.comptes > 1 ? 'des' : 'un'} lancement${c} en échec qui a pu démarrer` : '';
+    const plafonne = laissees > 0 ? ` — plafond de runs atteint (${laissees} place${s} laissée${s} libre${s}${enEchec})` : '';
+    p.lignes.push(`machine ${m.id} : ${o.pris + permis - r.comptes}/${m.places} places prises${plafonne}`);
     return majTrou(p, m.id, null);
   }
   const cause = r.trou ?? 'place libre sans lancement';
@@ -375,7 +391,7 @@ export function passage(parent: string, today: Day, o: { env: NodeJS.ProcessEnv;
     // les sondes ne sont lues qu'une fois, et seulement si une machine a une place libre à l'heure ouverte
     const sondes: { lu?: Disponibilite | null } = {};
     // L1049 : le plafond de runs de lancement: compte les places prises vues ici (runs en cours, lots lancés pas encore montrés)
-    const runs = new Map(cfg.machines.map((m): [string, number | string] => {
+    const runs = new Map(cfg.machines.map((m): [string, { enCours: number; enGrace: number } | string] => {
       const v = vues.get(m.id)!;
       return [m.id, 'erreur' in v ? v.erreur : prises(p, m, v.runs)];
     }));

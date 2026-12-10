@@ -5,7 +5,7 @@
 // Le plan (raf) et deliver restent ceux de la v1.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path'; import { abandonnerRebase, retirerGelsNonSuivis } from '../../../scripts/gel-du-run.mjs'; // L1076
+import { basename, dirname, join, resolve } from 'node:path'; import { abandonnerRebase, rendreGelsDeCote, retirerGelsNonSuivis } from '../../../scripts/gel-du-run.mjs'; // L1076
 import { fileURLToPath } from 'node:url'; import type { VerifierConnexion } from '../../../scripts/connexion-run.mjs';
 import { parse } from 'yaml'; import { noterTueuse } from '../../../scripts/commandes-hote.mjs'; // L897 : une session tuée par sa propre commande
 import { argsClaude, creerExecuteur, libererReglages, lire, noterPasse, OUTILS_INTERDITS, type Executeur } from '../session/claude.js';
@@ -113,6 +113,7 @@ function tenir(e: Etat): void {
 function tenu(e: Etat, o: Opts, corps: () => Etat): Etat {
   tenir(reprendreTravail(e)); const retirer = inscrireCreneau(e); // le run vivant prend un créneau de sessions (../verrou.ts)
   try {
+    rendreGelsDeCote(e.worktree).forEach((l) => o.out(l)); // L1076 (revue r2) : un run coupé entre le retrait et le rebase reprend sur un worktree complet, avant toute session
     return dansGroupe(e, o.out, corps); // ce qu'un run tué a laissé est arrêté ; tout ce que le run lance porte sa marque, fin() l'arrête
   } catch (x) {
     e.etat = 'echec'; e.detail = `erreur pendant le run : ${(x as Error).message ?? x}`;
@@ -282,7 +283,7 @@ function rebaser(e: Etat, o: Opts, cible: string): Etat | null {
   const aRelire = unionsARelire(e.worktree, cible); // une ligne modifiée des deux côtés, gardée deux fois par l'union, est dite au journal
   const unionDite = () => {
     if (aRelire.length) { const l = ligneUnion(e.cible, cible, aRelire); e.unions = [...(e.unions ?? []), l]; sauver(e); o.out(l); }
-    return null;
+    rendreGelsDeCote(e.worktree).forEach((l) => o.out(l)); return null; // le rebase a abouti ; L1076 (revue r2) : les bases mises de côté pour lui sont oubliées
   };
   if (essaiGit(e.worktree, ...argsUnion(e.worktree), 'rebase', '-q', cible).status === 0) return unionDite(); // sans conflit où chacun ajoute à la fin
   const fichiers = fichiersGit(e.worktree, 'diff', '--name-only', '--diff-filter=U');
@@ -336,7 +337,7 @@ function rebaserDisjoint(e: Etat, cible: string, nouvelle: string, out: (l: stri
   const leurs = fichiersGit(e.repo, 'diff', '--name-only', '--no-renames', cible, nouvelle);
   if (leurs.includes('cadence.yaml') || leurs.some((f) => run.has(f))) return null;
   const porte = git(e.worktree, 'rev-parse', '--short', 'HEAD'); retirerGelsNonSuivis(e.worktree, nouvelle).forEach((l) => out(l)); // L1076 : avant le rebase
-  if (essaiGit(e.worktree, 'rebase', '-q', nouvelle).status !== 0) { abandonnerRebase(e.worktree).forEach((l) => out(l)); return null; }
+  const passe = essaiGit(e.worktree, 'rebase', '-q', nouvelle).status === 0; abandonnerRebase(e.worktree).forEach((l) => out(l)); if (!passe) return null; // L1076 : passé, les copies sont oubliées ; sinon rendues
   return { sur: nouvelle, commits: Number(git(e.repo, 'rev-list', '--count', `${cible}..${nouvelle}`)), fichiers: leurs, porte, plan_seul: leurs.every(dePlan) };
 }
 const cibleAvancee = (e: Etat, a: NonNullable<Etat['cible_avancee']>[number]) => `${e.cible} a avancé pendant la porte sur des fichiers que le run ne touche pas `

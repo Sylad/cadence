@@ -2,12 +2,12 @@
 // rapport, par cadence run : (a) aucun verdict noté, (b) rien ne prévenait le lead et la base partait avec le worktree, (c) le rebase cassait quand la
 // base arrivait sur la cible pendant le run, (d) un fichier mal formaté commité hors porte était gelé sans bruit par le lot suivant.
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SCRIPT } from '../../scripts/analyse.mjs';
 import { verdictPour } from '../../scripts/verdicts-porte.mjs';
-import { executerRun } from '../src/run/run.js';
+import { executerRun, repondreRun } from '../src/run/run.js';
 import { depot, fauxClaude, git, io } from './run-outils.js';
 import { dossierTemp } from './temp.js';
 
@@ -171,6 +171,50 @@ describe('cadence run : la base de formatage gelée au premier passage est commi
     expect(remises, journal).toHaveLength(retraits.length); // chaque retrait suivi d'un rebase raté est rendu
     expect(git(e.worktree, 'status', '--porcelain', '--untracked-files=all').split('\n').sort()).toEqual([`?? ${BASE}`, '?? report.json']);
     expect(JSON.parse(readFileSync(join(e.worktree, BASE), 'utf8'))).toEqual({ 'src/vieux.py|format': 1 });
+  });
+
+  // Revue r2 de L1076 (second avis, majeur) : après un rebase PASSÉ, la copie mise de côté restait ; la cible supprimait la base pendant la porte suivante,
+  // le rebase disjoint appliquait la suppression, puis le rebase d'après ressuscitait la vieille base en disant « le rebase n'a pas abouti ».
+  it('L1076 r2 : la cible reçoit la base (rebase passé), puis la supprime pendant la porte suivante : la base mise de côté n\'est pas ressuscitée, rien n\'est dit « remis »', () => {
+    const repo = refusEtBase((r) => `printf '# le lead\\n' >> ${r}/cadence.yaml`);
+    // second passage de la porte : le lead retire la base de la cible, par un commit disjoint des fichiers du run
+    const retire = `( test ! -f ${repo}/../avance || test -f ${repo}/../avance2 || { touch ${repo}/../avance2 && git -C ${repo} rm -q ${BASE} && git -C ${repo} ${ID.join(' ')} commit -qm 'chore: sans base'; } )`;
+    const yaml = readFileSync(join(repo, 'cadence.yaml'), 'utf8');
+    writeFileSync(join(repo, 'cadence.yaml'), yaml.replace('test: "', `test: "${retire.replace(/"/g, '\\"')} && `));
+    expect(readFileSync(join(repo, 'cadence.yaml'), 'utf8')).not.toBe(yaml);
+    git(repo, 'add', '-A'); git(repo, ...ID, 'commit', '-qm', 'porte : puis la base est retirée');
+    const { l, out } = io();
+    const e = executerRun({ repo, demande: 'Ajoute b', lot: 'L9', exec: fauxClaude([ecrit('src/b.py', 'y = 2\n'), () => {}]), out });
+    const journal = l.join('\n');
+    expect(l.filter((x) => x.startsWith(`base de formatage non suivie retirée avant le rebase (L1076) : ${BASE} — `)), journal).toHaveLength(1); // le premier rebase l'a mise de côté
+    expect(e.cible_avancee?.map((a) => a.fichiers), journal).toEqual([[BASE]]); // la suppression est passée par l'avance disjointe
+    expect(journal).not.toContain('remise en place'); // aucun rebase n'a échoué : le dire serait faux
+    expect(e.etat, journal).toBe('integre');
+    expect(git(repo, 'ls-tree', '-r', '--name-only', 'main')).not.toContain('format-ruff.json'); // la cible a retiré la base : elle n'y revient pas
+    expect(git(repo, 'log', '-1', '--format=%s', 'main')).toBe('feat(L9): src/b.py');
+  });
+
+  // Revue r2 de L1076 (second avis, majeur) : une coupure après le retrait et avant le rebase laissait la base dans la copie ; `--reponse` relançait la
+  // session avant toute remise, et la session lisait un worktree sans sa base (ENOENT).
+  it('L1076 r2 : run coupé entre le retrait et le rebase, puis --reponse : la base est rendue AVANT la session reprise, qui la lit ; le run finit intégré', () => {
+    const repo = refusEtBase(() => 'true');
+    const { l, out } = io();
+    const coupure = (x: string) => { out(x); if (x.startsWith('base de formatage non suivie retirée avant le rebase (L1076)')) throw new Error('coupure simulée après le retrait'); };
+    const e = executerRun({ repo, demande: 'Ajoute b', lot: 'L9', exec: fauxClaude([ecrit('src/b.py', 'y = 2\n')]), out: coupure });
+    expect(e.etat, l.join('\n')).toBe('echec');
+    expect(e.detail).toContain('coupure simulée');
+    expect(existsSync(join(e.worktree, BASE))).toBe(false); // l'état laissé par la coupure : la base est dans la copie, pas dans le worktree
+    const reprise = io(), vue: (string | null)[] = [];
+    const lit = (cwd: string) => { vue.push(existsSync(join(cwd, BASE)) ? readFileSync(join(cwd, BASE), 'utf8') : null); reprise.out('<session reprise>'); };
+    const e2 = repondreRun(e.id, repo, 'reprends', { exec: fauxClaude([lit]), out: reprise.out });
+    const journal = reprise.l.join('\n');
+    expect(vue.map((v) => v && JSON.parse(v)), journal).toEqual([{ 'src/vieux.py|format': 1 }]); // la session reprise lit la base, entière
+    const remise = reprise.l.indexOf(`base de formatage non suivie remise en place (L1076) : ${BASE} — le rebase n'a pas abouti`);
+    expect(remise, journal).toBeGreaterThanOrEqual(0);
+    expect(remise).toBeLessThan(reprise.l.indexOf('<session reprise>')); // dite avant que la session parte
+    expect(e2.etat, journal).toBe('integre');
+    expect(git(repo, 'show', `main:${BASE}`)).toBe('{"src/vieux.py|format":1}');
+    expect(git(repo, 'log', '-1', '--format=%s', 'main')).toBe('feat(L9): src/b.py');
   });
 
   it('la cible avance pendant la porte sur un fichier que le run ne touche pas : le gel est refait sur le nouveau départ (chemin du rebase, pas l\'avance disjointe)', () => {

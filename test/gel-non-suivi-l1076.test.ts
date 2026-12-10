@@ -1,10 +1,10 @@
 // L1076 (revue r3 de L1070) : un hook refuse le commit de gel, la porte écrit la base non suivie, la cible la reçoit pendant la porte : le rebase cassait
 // (« untracked working tree files would be overwritten »). retirerGelsNonSuivis retire, avant le rebase, la seule base du formatage que la cible porte.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { abandonnerRebase, retirerGelsNonSuivis } from '../scripts/gel-du-run.mjs';
+import { abandonnerRebase, rendreGelsDeCote, retirerGelsNonSuivis } from '../scripts/gel-du-run.mjs';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 
 const git = (cwd: string, ...a: string[]) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, encoding: 'utf8' }).trim();
@@ -27,6 +27,9 @@ function scene(nonSuivis: Record<string, string>, surMain: Record<string, string
 }
 /** Le dossier où le retrait met les bases de côté (dossier git propre au worktree). */
 const deCote = (wt: string) => resolve(wt, git(wt, 'rev-parse', '--git-path', 'cadence-gels-l1076'));
+/** Les copies mises de côté (chemins relatifs au dossier, `<sha visé>/<base>` depuis la revue r2) ; aucune : []. */
+const copies = (wt: string) => (existsSync(deCote(wt)) && statSync(deCote(wt)).isDirectory()
+  ? readdirSync(deCote(wt), { recursive: true }).map(String).filter((x) => statSync(join(deCote(wt), x)).isFile()).sort() : []);
 const rebase = (wt: string, sur: string) => spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'rebase', '-q', sur], { cwd: wt, encoding: 'utf8' });
 
 describe('L1076 — la base de formatage non suivie ne casse plus le rebase', () => {
@@ -137,7 +140,7 @@ describe('L1076, revue r1 (second avis) — une base retirée revient si le reba
     expect(git(wt, 'rev-parse', 'HEAD')).toBe(tete);
     expect(abandonnerRebase(wt)).toEqual([REMISE]);
     expect(readFileSync(join(wt, BASE), 'utf8')).toBe(LOCALE);
-    expect(existsSync(join(deCote(wt), BASE))).toBe(false); // la copie est rendue, pas gardée en double
+    expect(copies(wt)).toEqual([]); // la copie est rendue, pas gardée en double
     expect(abandonnerRebase(wt)).toEqual([]); // un second appel ne dit rien de plus
   });
 
@@ -158,7 +161,7 @@ describe('L1076, revue r1 (second avis) — une base retirée revient si le reba
     expect(rebase(wt, 'main').status).toBe(0);
     expect(abandonnerRebase(wt)).toEqual([]);
     expect(readFileSync(join(wt, BASE), 'utf8')).toBe('{}\n');
-    expect(existsSync(join(deCote(wt), BASE))).toBe(false);
+    expect(copies(wt)).toEqual([]);
   });
 
   it('une base réécrite après le retrait (la porte rejouée) est plus récente : gardée, la copie est oubliée', () => {
@@ -167,16 +170,19 @@ describe('L1076, revue r1 (second avis) — une base retirée revient si le reba
     ecrire(wt, BASE, '{"neuve|format":1}\n');
     expect(abandonnerRebase(wt)).toEqual([]);
     expect(readFileSync(join(wt, BASE), 'utf8')).toBe('{"neuve|format":1}\n');
-    expect(existsSync(join(deCote(wt), BASE))).toBe(false);
+    expect(copies(wt)).toEqual([]);
   });
 
   it('deux retraits de suite : le second ne trouve rien et ne touche pas la copie ; un retrait après réécriture remplace la copie par la plus récente', () => {
     const { wt } = scene({ [BASE]: LOCALE }, { [BASE]: '{}\n' });
+    const sha = git(wt, 'rev-parse', 'main');
     expect(retirerGelsNonSuivis(wt, 'main')).toHaveLength(1);
+    expect(copies(wt)).toEqual([`${sha}/${BASE}`]); // rangée sous le sha visé (revue r2)
     expect(retirerGelsNonSuivis(wt, 'main')).toEqual([]);
-    expect(readFileSync(join(deCote(wt), BASE), 'utf8')).toBe(LOCALE);
+    expect(readFileSync(join(deCote(wt), sha, BASE), 'utf8')).toBe(LOCALE);
     ecrire(wt, BASE, '{"neuve|format":1}\n');
     expect(retirerGelsNonSuivis(wt, 'main')).toHaveLength(1);
+    expect(copies(wt)).toEqual([`${sha}/${BASE}`]);
     expect(abandonnerRebase(wt)).toEqual([REMISE]);
     expect(readFileSync(join(wt, BASE), 'utf8')).toBe('{"neuve|format":1}\n');
   });
@@ -191,8 +197,132 @@ describe('L1076, revue r1 (second avis) — une base retirée revient si le reba
     const b = scene({ [BASE]: LOCALE }, { [BASE]: '{}\n' });
     retirerGelsNonSuivis(b.wt, 'main');
     rmSync(join(b.wt, '.cadence'), { recursive: true, force: true }); writeFileSync(join(b.wt, '.cadence'), 'fichier'); // sa place est bloquée
-    const copie = join(deCote(b.wt), BASE);
+    const copie = join(deCote(b.wt), git(b.wt, 'rev-parse', 'main'), BASE);
     expect(abandonnerRebase(b.wt)).toEqual([expect.stringMatching(new RegExp(`NON remise en place \\(L1076\\) : .* ; sa copie reste dans ${copie.replace(/[.\\/]/g, '\\$&')}$`))]);
     expect(readFileSync(copie, 'utf8')).toBe(LOCALE);
+  });
+});
+
+// Revue r2 (revue et second avis) : chaque défaut par son scénario.
+describe('L1076, revue r2 — la copie mise de côté ne survit pas à un rebase passé, la comparaison ne confond pas deux bases', () => {
+  const LOCALE = '{"y|format":7}\n';
+  const REMISE = `base de formatage non suivie remise en place (L1076) : ${BASE} — le rebase n'a pas abouti`;
+  const supprimeSurMain = (repo: string) => { git(repo, 'rm', '-q', BASE); git(repo, 'commit', '-qm', 'chore: la cible retire la base'); };
+
+  it('base obsolète (majeur) : le rebase passe sur la cible qui porte la base, puis la cible la supprime et un second rebase passe : la vieille copie n\'est jamais rendue', () => {
+    const { repo, wt } = scene({ [BASE]: LOCALE }, { [BASE]: '{}\n' });
+    expect(retirerGelsNonSuivis(wt, 'main')).toHaveLength(1);
+    expect(rebase(wt, 'main').status).toBe(0); // aucun appel entre les deux : la copie est encore là, comme quand le run ne l'oubliait pas
+    expect(copies(wt)).toHaveLength(1);
+    supprimeSurMain(repo);
+    expect(retirerGelsNonSuivis(wt, 'main')).toEqual([]);
+    expect(rebase(wt, 'main').status).toBe(0);
+    expect(existsSync(join(wt, BASE))).toBe(false); // HEAD ne suit plus la base, sa place est libre : l'ancienne règle la rendait ici
+    expect(abandonnerRebase(wt)).toEqual([]); // rien de dit : « le rebase n'a pas abouti » serait faux
+    expect(existsSync(join(wt, BASE))).toBe(false);
+    expect(git(wt, 'status', '--porcelain', '--untracked-files=all')).toBe('');
+    expect(copies(wt)).toEqual([]);
+  });
+
+  it('après un rebase passé, rendreGelsDeCote oublie la copie tout de suite ; la cible peut ensuite supprimer la base sans qu\'elle revienne', () => {
+    const { repo, wt } = scene({ [BASE]: LOCALE }, { [BASE]: '{}\n' });
+    retirerGelsNonSuivis(wt, 'main');
+    expect(rebase(wt, 'main').status).toBe(0);
+    expect(rendreGelsDeCote(wt)).toEqual([]);
+    expect([copies(wt), existsSync(deCote(wt))]).toEqual([[], false]); // le dossier vide est retiré avec elle
+    supprimeSurMain(repo);
+    expect(rebase(wt, 'main').status).toBe(0);
+    expect(abandonnerRebase(wt)).toEqual([]);
+    expect(existsSync(join(wt, BASE))).toBe(false);
+  });
+
+  it('le rebase passé, puis la cible supprime la base ET le rebase suivant est bloqué (report.json) : la copie du premier rebase reste oubliée, seule une base réécrite depuis revient', () => {
+    const { repo, wt } = scene({ [BASE]: LOCALE }, { [BASE]: '{}\n' });
+    retirerGelsNonSuivis(wt, 'main');
+    expect(rebase(wt, 'main').status).toBe(0);
+    supprimeSurMain(repo);
+    ecrire(repo, 'report.json', 'cible\n'); git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'chore: report');
+    ecrire(wt, 'report.json', 'local\n');
+    expect(rebase(wt, 'main').status).not.toBe(0);
+    expect(abandonnerRebase(wt)).toEqual([]); // HEAD descend du sha visé par la copie : oubliée, bien que HEAD suive encore la base de la cible
+    expect(readFileSync(join(wt, BASE), 'utf8')).toBe('{}\n');
+    expect(copies(wt)).toEqual([]);
+  });
+
+  it('coupure entre le retrait et le rebase (majeur) : sans rebase, rendreGelsDeCote rend la base telle quelle et le dit ; un second appel ne dit plus rien', () => {
+    const { wt } = scene({ [BASE]: LOCALE }, { [BASE]: '{}\n' });
+    expect(retirerGelsNonSuivis(wt, 'main')).toHaveLength(1);
+    expect(existsSync(join(wt, BASE))).toBe(false);
+    expect(rendreGelsDeCote(wt)).toEqual([REMISE]);
+    expect(readFileSync(join(wt, BASE), 'utf8')).toBe(LOCALE);
+    expect([rendreGelsDeCote(wt), copies(wt)]).toEqual([[], []]);
+  });
+
+  it('rendreGelsDeCote ne rend rien pendant un rebase en cours (la base de la cible est dans l\'arbre), et tout après l\'abandon', () => {
+    const { wt } = scene({ [BASE]: LOCALE }, { [BASE]: '{}\n', 'b.txt': 'autre\n' });
+    retirerGelsNonSuivis(wt, 'main');
+    expect(rebase(wt, 'main').status).not.toBe(0);
+    expect(rendreGelsDeCote(wt)).toEqual([]);
+    expect([readFileSync(join(wt, BASE), 'utf8'), copies(wt).length]).toEqual(['{}\n', 1]);
+    expect(abandonnerRebase(wt)).toEqual([REMISE]);
+    expect(readFileSync(join(wt, BASE), 'utf8')).toBe(LOCALE);
+  });
+
+  it('HEAD descend déjà de la cible (le lot a retiré la base de la cible, la porte l\'a réécrite) : le rebase ne change rien, la base non suivie n\'est pas touchée', () => {
+    const { wt } = scene({}, { [BASE]: '{}\n' });
+    expect(rebase(wt, 'main').status).toBe(0);
+    git(wt, 'rm', '-q', BASE); git(wt, 'commit', '-qm', 'feat(L9): sans base');
+    ecrire(wt, BASE, LOCALE);
+    expect(git(wt, 'status', '--porcelain', '--untracked-files=all')).toBe(`?? ${BASE}`);
+    expect(retirerGelsNonSuivis(wt, 'main')).toEqual([]); // sans cette garde, elle serait mise de côté puis oubliée (HEAD descend du sha visé)
+    expect(rebase(wt, 'main').status).toBe(0);
+    expect(abandonnerRebase(wt)).toEqual([]);
+    expect(readFileSync(join(wt, BASE), 'utf8')).toBe(LOCALE);
+  });
+
+  it('un retrait pour une autre cible remplace la copie d\'une cible plus ancienne : une seule copie, la plus récente, rendue si le rebase n\'aboutit pas', () => {
+    const { repo, wt } = scene({ [BASE]: LOCALE }, { [BASE]: '{}\n' });
+    const sha1 = git(repo, 'rev-parse', 'main');
+    retirerGelsNonSuivis(wt, sha1); // coupé ici : ni rebase, ni remise
+    ecrire(repo, 'c.txt', 'c\n'); git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'chore: c');
+    const sha2 = git(repo, 'rev-parse', 'main');
+    ecrire(wt, BASE, '{"neuve|format":1}\n'); // la porte rejouée l'a réécrite
+    expect(retirerGelsNonSuivis(wt, sha2)).toHaveLength(1);
+    expect(copies(wt)).toEqual([`${sha2}/${BASE}`]);
+    expect(abandonnerRebase(wt)).toEqual([REMISE]);
+    expect(readFileSync(join(wt, BASE), 'utf8')).toBe('{"neuve|format":1}\n');
+  });
+
+  it('deux copies de la même base (coupure entre le déplacement et l\'oubli de l\'ancienne) : la plus récemment écrite est rendue, dans un ordre comme dans l\'autre', () => {
+    for (const [vieux, neuf] of [['a'.repeat(40), 'b'.repeat(40)], ['b'.repeat(40), 'a'.repeat(40)]]) {
+      const { wt } = scene({}, { 'c.txt': 'c\n' });
+      ecrire(deCote(wt), `${vieux}/${BASE}`, '{"vieille|format":1}\n'); utimesSync(join(deCote(wt), vieux, BASE), new Date('2026-01-01'), new Date('2026-01-01'));
+      ecrire(deCote(wt), `${neuf}/${BASE}`, '{"neuve|format":1}\n'); utimesSync(join(deCote(wt), neuf, BASE), new Date('2026-06-01'), new Date('2026-06-01'));
+      expect(rendreGelsDeCote(wt)).toEqual([REMISE]);
+      expect(readFileSync(join(wt, BASE), 'utf8')).toBe('{"neuve|format":1}\n');
+      expect(copies(wt)).toEqual([]);
+    }
+  });
+
+  it('une copie mise de côté avant la revue r2 (sans sha) est encore rendue si HEAD ne suit pas la base, oubliée sinon ; un autre fichier du dossier n\'est jamais posé', () => {
+    const a = scene({}, { 'c.txt': 'c\n' });
+    ecrire(deCote(a.wt), BASE, LOCALE); ecrire(deCote(a.wt), 'notes.txt', 'n\n'); ecrire(deCote(a.wt), `${'a'.repeat(40)}/.cadence/analyse/lint.json`, '{}\n');
+    expect(rendreGelsDeCote(a.wt)).toEqual([REMISE]);
+    expect(readFileSync(join(a.wt, BASE), 'utf8')).toBe(LOCALE);
+    expect(git(a.wt, 'status', '--porcelain', '--untracked-files=all')).toBe(`?? ${BASE}`);
+    const b = scene({}, { [BASE]: '{}\n' });
+    expect(rebase(b.wt, 'main').status).toBe(0);
+    ecrire(deCote(b.wt), BASE, LOCALE);
+    rmSync(join(b.wt, BASE)); // place libre, mais HEAD la suit : la copie est oubliée
+    expect(rendreGelsDeCote(b.wt)).toEqual([]);
+    expect([existsSync(join(b.wt, BASE)), copies(b.wt)]).toEqual([false, []]);
+  });
+
+  it('comparaison (mineur) : `42` et `{}` ne sont pas « identiques », ni aucune paire de natures différentes ; une même mesure imbriquée, écrite autrement, l\'est', () => {
+    const dit = (locale: string, cible: string) => retirerGelsNonSuivis(scene({ [BASE]: locale }, { [BASE]: cible }).wt, 'main')[0];
+    const DIFFERENTE = /, différente de celle du worktree : celle de la cible fait foi$/, IDENTIQUE = /versionnée, identique$/;
+    for (const [a, b] of [['42', '{}'], ['{}', '42'], ['[]', '{}'], ['null', '{}'], ['"x"', '{}'], ['null', '1e400'], ['{"__proto__":1}', '{}'], ['[1,2]', '[2,1]'],
+      ['{"a":{"x":1}}', '{"a":{"x":2}}'], ['{"a":{"x":1}}', '{"a":{}}'], ['{"a":1}', '{"a":"1"}'], ['{"a":[]}', '{"a":{}}'], ['{"a":null}', '{}'], ['true', '1']]) expect(dit(a, b), `${a} / ${b}`).toMatch(DIFFERENTE);
+    for (const [a, b] of [['42', '42.0'], ['{"a":{"x":1,"y":[1,{"p":1,"q":2}]},"b":2}', '{ "b": 2, "a": { "y": [1, { "q": 2, "p": 1 }], "x": 1 } }'], ['[]', '[ ]']]) expect(dit(a, b), `${a} / ${b}`).toMatch(IDENTIQUE);
   });
 });

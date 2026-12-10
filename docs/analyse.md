@@ -169,7 +169,11 @@ Detection reads the root of the repository, one formatter per technology (`scrip
   baseline meanwhile, the run sets the untracked one aside before rebasing (the target's, versioned, is authoritative) and
   says so in its log (« base de formatage non suivie retirée avant le rebase (L1076) », « identique » when both hold the same
   measure, however written), instead of a conflict with no file. If the rebase does not go through (another untracked file
-  blocks it, a conflict is abandoned), the baseline is put back as it was (« … remise en place (L1076) »). A formatter the lot **adds** (no formatter at the start), or one declared under `analyse:`, is born
+  blocks it, a conflict is abandoned), the baseline is put back as it was (« … remise en place (L1076) »); a run cut between
+  the two gets it back before its session resumes. Once a rebase has gone through, the copy set aside is forgotten for good:
+  a target that later deletes the baseline does not see the old one come back. The baseline is moved, never copied then
+  deleted, and put back without overwriting: a baseline written meanwhile (the gate, an editor) is the one kept.
+  A formatter the lot **adds** (no formatter at the start), or one declared under `analyse:`, is born
   like any other tool ([Adopting a tool](#adopting-a-tool)): `cadence analyse --init --outil format-prettier`, then
   `Analyse-adoption: format-prettier`.
 - **Its identity is guarded** like a declared one: the formatter config files found at the root (`.prettierrc*`,

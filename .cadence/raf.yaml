@@ -6272,9 +6272,12 @@ lots:
     finished: 2026-12-03
   - id: L1030
     title: "Porte et tests des relecteurs hors de la machine du lead (D-61 parent, 02-12) : Big-Blue est restée > 95 °C presque toute la journée alors que les runs étaient délégués ; la charge venait des portes complètes (verify --gate, vitest entier), des builds et des tests joués par les relecteurs en local. verify --gate --sha (et les tests ciblés d'une revue) joués sur la machine que désigne la clé lancement:, comme cadence run, avec le verdict rapatrié. Mesure : minutes de la machine du lead au-dessus du seuil de température par jour, durée de la porte, lots livrés par jour."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-02
+    review: { date: 2026-12-10, verdict: "conforme : revue auto 785fe4e8 (.cadence/revues/cadence-L1030.md), reporté sur main 72170c1f", commit: 72170c1fc1abcc05a91f1a7bddc07d693367dc79 }
+    started: 2026-12-10
+    finished: 2026-12-10
   - id: L1031
     title: "Commit de cadence.yaml produit par cadence migrate : le pre-push exige un verdict de porte pour ce sha (« aucun verdict de la porte pour ce sha »), donc une porte complète (Maven chez canopy-geoserver, compte pro, 03-12) pour un simple renommage de clé. migrate sait que son changement est mécanique : qu'il le prouve (même porte résolue avant/après, seuls cadence.yaml et ses lecteurs déclarés touchés) et pose un verdict hérité du sha parent vert, que pre-push accepte ; toute autre modification de cadence.yaml garde la porte. Mesure : 0 porte complète jouée pour un commit de migrate, et aucun push de config qui change réellement la porte sans porte."
     status: done

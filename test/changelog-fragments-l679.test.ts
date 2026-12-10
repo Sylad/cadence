@@ -88,13 +88,13 @@ describe('L679 — cadence release assemble les fragments', () => {
     const code = run(['release', ...argv], { cwd: dir, env: { RAF_TODAY: '2026-11-12' }, out: (l) => out.push(l), err: (l) => out.push(l), now: () => new Date('2026-11-12T09:00:00') }) as number;
     return { code, out: out.join('\n') };
   };
-  const SECTION = '## [1.2.4] - 2026-11-12\n\n### Added\n\n- Une autre chose (L11).\n- Une chose (L10).\n\n### Fixed\n\n- Un correctif (L11).\n\n';
+  const SECTION = '## [1.3.0] - 2026-11-12\n\n### Added\n\n- Une autre chose (L11).\n- Une chose (L10).\n\n### Fixed\n\n- Un correctif (L11).\n\n';
 
   it('R5 — --dry-run annonce la section assemblée et les fragments retirés, sans rien écrire', () => {
     const dir = projet();
-    const { code, out } = release(dir, 'patch', '--dry-run');
+    const { code, out } = release(dir, 'minor', '--dry-run');
     expect(code).toBe(0);
-    expect(out).toContain('écrirait : CHANGELOG.md ([Unreleased] et 2 fragment(s) de changelog.d/ → [1.2.4] - 2026-11-12');
+    expect(out).toContain('écrirait : CHANGELOG.md ([Unreleased] et 2 fragment(s) de changelog.d/ → [1.3.0] - 2026-11-12');
     expect(out).toContain('retirerait : changelog.d/L10.md');
     expect(out).toContain('retirerait : changelog.d/L11.md');
     expect(readFileSync(join(dir, 'CHANGELOG.md'), 'utf8')).toBe(CHANGELOG);
@@ -103,7 +103,7 @@ describe('L679 — cadence release assemble les fragments', () => {
 
   it('R6 — la release écrit la section (même forme qu\'à la main), retire les fragments, garde le dossier, et les étapes les ajoutent au commit', () => {
     const dir = projet();
-    const { code, out } = release(dir, 'patch');
+    const { code, out } = release(dir, 'minor');
     expect(code).toBe(0);
     const log = readFileSync(join(dir, 'CHANGELOG.md'), 'utf8');
     expect(log).toBe(CHANGELOG.replace('## [1.2.3]', `${SECTION}## [1.2.3]`));
@@ -115,7 +115,7 @@ describe('L679 — cadence release assemble les fragments', () => {
 
   it('R7 — une entrée restée sous [Unreleased] passe avec les fragments, sous sa rubrique', () => {
     const dir = projet('\n### Fixed\n\n- Restée là (L9).\n\n');
-    expect(release(dir, 'patch').code).toBe(0);
+    expect(release(dir, 'minor').code).toBe(0);
     expect(readFileSync(join(dir, 'CHANGELOG.md'), 'utf8')).toContain('### Fixed\n\n- Restée là (L9).\n- Un correctif (L11).\n\n## [1.2.3]');
   });
 

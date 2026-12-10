@@ -38,11 +38,11 @@ describe('L568 probe — release refuse un titre de section dupliqué', () => {
     expect(code).toBe(2);
   });
   it('titres distincts, un seul chacun : accepté', () => {
-    const { code } = play(project('### Added\n\n- A (L1).\n\n### Fixed\n\n- B (L2).\n'), '--dry-run');
+    const { code } = play(project('### Changed\n\n- A (L1).\n\n### Fixed\n\n- B (L2).\n'), '--dry-run');
     expect(code).toBe(0);
   });
   it('#### sous-titre répété sous deux ### différents : pas un doublon', () => {
-    const { code } = play(project('### Added\n\n#### Notes\n\n- A (L1).\n\n### Fixed\n\n#### Notes\n\n- B (L2).\n'), '--dry-run');
+    const { code } = play(project('### Changed\n\n#### Notes\n\n- A (L1).\n\n### Fixed\n\n#### Notes\n\n- B (L2).\n'), '--dry-run');
     expect(code).toBe(0);
   });
   it('« ### Fixed » dans un bloc de code d\'une entrée : pas un doublon', () => {

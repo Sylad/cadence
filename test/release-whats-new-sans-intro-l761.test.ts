@@ -59,7 +59,7 @@ describe('L761 — cadence release', () => {
     put('package.json', `${JSON.stringify({ name: 'acme-l761', version: '1.2.3', private: true }, null, 2)}\n`);
     put('CHANGELOG.md', '# Changelog\n\n## [Unreleased]\n\n## [1.2.3] - 2026-10-01\n\n### Fixed\n\n- Old fix.\n');
     put('changelog.d/README.md', 'mode d’emploi\n');
-    put('changelog.d/L10.md', '### Added\n\n- A new thing (L10).\n');
+    put('changelog.d/L10.md', '### Changed\n\n- A new thing (L10).\n');
     put('docs/whats-new.md', whatsNew);
     execFileSync('git', ['add', '.'], { cwd: dir });
     commit(dir, 'chore: initial');

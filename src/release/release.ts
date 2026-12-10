@@ -12,11 +12,10 @@ import {
   EVAL_REPLAY, executantReel, infoDuDepot, jouerSuite, LIBELLES, lignesEtapes, noterVerte, pointDeReprise, sectionDe,
   type Depuis, type Executant, type InfoSuite,
 } from './release-suite.js';
-import { hasEntries, nothingToRelease, releaseFileLine, removeFragments, versionSection } from '../news/changelog-fragments.js';
+import { hasEntries, nothingToRelease, pendingSources, releaseFileLine, removeFragments, versionSection } from '../news/changelog-fragments.js';
 import { draftWhatsNew, LONG_PARAGRAPH, SHORT_LINE_MAX, whatsNewStructureIssue, type WhatsNewDraft } from '../news/whats-new-forms.js';
 
-const BUMPS = ['patch', 'minor', 'major'] as const;
-type Bump = (typeof BUMPS)[number];
+import { BUMPS, niveauDeLaRelease, type Bump } from './release-niveau.js';
 
 const PACKAGE = 'package.json';
 const LOCK = 'package-lock.json';
@@ -45,9 +44,7 @@ function readJson(root: string, file: string): Json {
 }
 
 /** Remplace la première capture d'un motif `(préfixe)(ancienne)(suffixe)` ; null si le motif est absent. */
-function swap(text: string, pattern: RegExp, version: string): string | null {
-  return pattern.test(text) ? text.replace(pattern, `$1${version}$3`) : null;
-}
+const swap = (text: string, pattern: RegExp, version: string): string | null => (pattern.test(text) ? text.replace(pattern, `$1${version}$3`) : null);
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -104,13 +101,13 @@ interface Planned {
   files: string[];
   /** Les autres plugins du marketplace dont la version a monté (code changé depuis la dernière release). */
   autres: string[];
-  pluginName: string | null;
-  marketplaceName: string | null;
-  packageName: string;
-  isPrivate: boolean;
+  pluginName: string | null; marketplaceName: string | null;
+  packageName: string; isPrivate: boolean;
   hasEvalScript: boolean;
   /** Le dépôt a scripts/eval-plugin.mjs, qui rejoue une fois un cas sous le seuil avant de faire échouer l'éval. */
   hasEvalReplay: boolean;
+  /** Ce que la release dit de son niveau (L1041) : celui que dicte le CHANGELOG, ou le niveau forcé et sa raison. */
+  niveau: string;
   /** Le dépôt a un script npm `service` (la copie de cadence en service, scripts/mise-en-service.mjs) : la version publiée y est mise le jour même (L964). */
   hasServiceScript: boolean;
 }
@@ -172,7 +169,7 @@ function verifierRelecture(writes: Map<string, string>, version: string): void {
   }
 }
 
-function plan(root: string, bump: Bump, today: Day): Planned {
+function plan(root: string, bump: Bump, today: Day, forceNiveau?: string): Planned {
   if (!existsSync(join(root, PACKAGE))) throw new RafError(`release : ${PACKAGE} introuvable dans ${root}`);
   const pkg = readJson(root, PACKAGE);
   const current = String(pkg.version ?? '');
@@ -241,8 +238,10 @@ function plan(root: string, bump: Bump, today: Day): Planned {
   // de ce que [Unreleased] porte encore, et sont retirés par le commit de version.
   const { body, removes } = versionSection(root, own);
   if (!hasEntries(body)) throw new RafError(nothingToRelease(root));
+  // L1041 : le niveau suit les entrées en attente (Added → minor, Removed ou **Breaking** → major) ; plus bas, --force-niveau et sa raison, dite dans la section.
+  const niveau = niveauDeLaRelease(bump, pendingSources(root, own), forceNiveau);
   // Une section [Unreleased] vide reste au-dessus : les lots suivants y écrivent (leurs fragments sont assemblés sous la version).
-  put(CHANGELOG, `${before}## [Unreleased]\n\n## [${version}] - ${today}\n${body}${after}`);
+  put(CHANGELOG, `${before}## [Unreleased]\n\n## [${version}] - ${today}\n${niveau.note}${body}${after}`);
   files.push(...removes);
 
   verifierRelecture(writes, version);
@@ -251,6 +250,7 @@ function plan(root: string, bump: Bump, today: Day): Planned {
     version,
     body,
     current,
+    niveau: niveau.ligne,
     writes,
     removes,
     files,
@@ -392,6 +392,8 @@ function whatsNewReport(path: string, draft: WhatsNewDraft, version: string, dry
 interface Demande {
   rest: string[]; dryRun: boolean; root: string; today: Day; out: (l: string) => void; marque?: { home: string; now: () => Date };
   suite?: boolean; executant?: Executant;
+  /** `--force-niveau <raison>` (L1041) : publier sous le niveau que dicte le CHANGELOG, la raison écrite dans la section de la version. */
+  forceNiveau?: string;
 }
 
 /** La première ligne d'un refus de la release, coupée : l'étape de la publication la dit au tour et à la bande. */
@@ -401,11 +403,10 @@ const refusCourt = (e: unknown): string => {
 };
 
 /** `cadence release patch|minor|major [--dry-run]` : prépare le commit de version, sans rien publier, ni marquer la publication. Rend le code de sortie. */
-export function release(rest: string[], dryRun: boolean, root: string, today: Day, out: (l: string) => void): number {
-  return releaseMarquee({ rest, dryRun, root, today, out });
-}
+export const release = (rest: string[], dryRun: boolean, root: string, today: Day, out: (l: string) => void): number =>
+  releaseMarquee({ rest, dryRun, root, today, out });
 
-const USAGE = 'usage : cadence release patch|minor|major [--dry-run | --suite] | cadence release --suite (reprend une release préparée)';
+const USAGE = 'usage : cadence release patch|minor|major [--dry-run | --suite] [--force-niveau "<raison>"] | cadence release --suite (reprend une release préparée)';
 
 /** L'étape de la publication, posée dans sa marque quand elle en a une. */
 const etapeDe = (d: Demande, version: string) => (texte: string): void => {
@@ -421,7 +422,7 @@ export function releaseMarquee(d: Demande): number {
   if (d.suite && d.rest.length === 0) return reprendre(d);
   const bump = d.rest[0] as Bump | undefined;
   if (d.rest.length !== 1 || !bump || !BUMPS.includes(bump)) throw new RafError(USAGE);
-  const p = plan(d.root, bump, d.today);
+  const p = plan(d.root, bump, d.today, d.forceNiveau);
   const m = d.dryRun ? undefined : d.marque;
   if (!m) return prepare(p, d);
   noterPublication(m.home, d.root, p.version, 'cadence release', m.now());
@@ -451,6 +452,7 @@ const jouer = (d: Demande, p: InfoSuite, files: string[], branch: string, depuis
  * pointDeReprise) et joue la suite. Avant le commit de version, les deux formes de whats-new sont relues : la reprise suit leur correction à la main.
  */
 function reprendre(d: Demande): number {
+  if (d.forceNiveau !== undefined) throw new RafError(`release : --force-niveau se donne à la préparation (cadence release patch|minor|major), la reprise ne change plus le niveau (${USAGE})`);
   const info = infoDuDepot(d.root);
   const etape = etapeDe(d, info.version);
   try {
@@ -503,6 +505,7 @@ function prepare(p: Planned, d: Demande): number {
   out(`${dryRun ? 'release (--dry-run, rien n\'est écrit)' : 'release'} : ${p.current} → ${p.version}`);
   alertesBanc.forEach((a) => out(`  ${a}`)); // l'alerte d'un banc complet d'une autre empreinte ne bloque pas, elle se lit ici
   for (const x of p.autres) out(`  ${x}`);
+  out(p.niveau);
   for (const f of p.files) out(releaseFileLine(f, { version: p.version, today, removes: p.removes, dryRun }));
   if (!dryRun) {
     for (const [file, text] of p.writes) writeFileSync(join(root, file), text);

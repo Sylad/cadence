@@ -12,7 +12,7 @@ import { cleanupTempDirs, commit, gitRepo, tempDir } from './helpers.js';
 // cadence release essaie le paquet réel avant le tag : npm pack de HEAD, installation dans un dossier vide, commandes de fumée.
 afterEach(() => { vi.unstubAllEnvs(); cleanupTempDirs(); });
 
-const CHANGELOG = '# Changelog\n\n## [Unreleased]\n\n### Added\n\n- A thing (L7).\n\n## [1.0.0] - 2026-10-01\n\n- Old.\n';
+const CHANGELOG = '# Changelog\n\n## [Unreleased]\n\n### Fixed\n\n- A thing (L7).\n\n## [1.0.0] - 2026-10-01\n\n- Old.\n';
 
 /** Un paquet jouet sans dépendance : `acme` lit lib/msg.txt, que `files` publie ou non. */
 function paquet(o: { files?: string[]; smoke?: string[]; msgSuivi?: boolean; bin?: Record<string, string> } = {}): string {

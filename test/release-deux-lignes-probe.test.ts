@@ -8,7 +8,7 @@ import { commit, gitRepo } from './helpers.js';
 // Sonde L418 : le contrôle « In two lines » de `cadence release` face au test R5 de test/readme-accueil.test.ts.
 const PKG = { name: 'acme-tool', version: '1.2.3', scripts: { test: 'vitest run' } };
 const LOCK = { name: 'acme-tool', version: '1.2.3', lockfileVersion: 3, packages: { '': { name: 'acme-tool', version: '1.2.3' } } };
-const CHANGELOG = '# Changelog\n\n## [Unreleased]\n\n### Added\n\n- A (L7).\n\n## [1.2.3] - 2026-10-01\n\n### Fixed\n\n- Old.\n';
+const CHANGELOG = '# Changelog\n\n## [Unreleased]\n\n### Fixed\n\n- A (L7).\n\n## [1.2.3] - 2026-10-01\n\n### Fixed\n\n- Old.\n';
 
 function project(whatsNew: string): string {
   const dir = gitRepo();

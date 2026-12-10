@@ -45,6 +45,8 @@ export const OPTIONS_RAF = Object.freeze({
     'dry-run': { type: 'boolean' },
     // cadence release --suite (L924) : la commande joue les étapes de la publication au lieu de les imprimer.
     suite: { type: 'boolean' },
+    // cadence release --force-niveau <raison> (L1041) : publier sous le niveau que dicte le CHANGELOG, la raison dite dans la section de la version.
+    'force-niveau': { type: 'string' },
     // cadence migrate --strict refuse tant qu'un test du projet lit la clé orchestrate (ancien nom de porte).
     strict: { type: 'boolean' },
     sha: { type: 'string' },

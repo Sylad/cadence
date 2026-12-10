@@ -54,7 +54,7 @@ Intro.
 
 ## [Unreleased]
 
-### Added
+### Fixed
 
 - A new thing (L7).
 
@@ -204,12 +204,12 @@ describe('cadence release — le CHANGELOG', () => {
     const dir = project();
     release(dir, 'patch');
     const text = read(dir, 'CHANGELOG.md');
-    expect(text).toContain('## [Unreleased]\n\n## [1.2.4] - 2026-10-26\n\n### Added\n\n- A new thing (L7).\n\n## [1.2.3] - 2026-10-01');
+    expect(text).toContain('## [Unreleased]\n\n## [1.2.4] - 2026-10-26\n\n### Fixed\n\n- A new thing (L7).\n\n## [1.2.3] - 2026-10-01');
     expect(text.match(/^## \[Unreleased\]/gm)).toHaveLength(1);
   });
 
   it('R4 — un [Unreleased] vide est refusé (titres de sous-section sans entrée compris)', () => {
-    for (const changelog of [CHANGELOG.replace(/### Added\n\n- A new thing \(L7\)\.\n\n/, ''), CHANGELOG.replace('- A new thing (L7).', '')]) {
+    for (const changelog of [CHANGELOG.replace(/### Fixed\n\n- A new thing \(L7\)\.\n\n/, ''), CHANGELOG.replace('- A new thing (L7).', '')]) {
       const dir = project({ changelog });
       const r = release(dir, 'patch');
       expect(r.code).toBe(2);
@@ -236,7 +236,7 @@ describe('cadence release — le CHANGELOG', () => {
   });
 
   it('R4 — un [Unreleased] vide ne tombe pas sur l’entrée de la version précédente', () => {
-    const dir = project({ changelog: CHANGELOG.replace(/### Added\n\n- A new thing \(L7\)\.\n\n/, '') });
+    const dir = project({ changelog: CHANGELOG.replace(/### Fixed\n\n- A new thing \(L7\)\.\n\n/, '') });
     expect(release(dir, 'patch').code).toBe(2);
     expect(read(dir, 'CHANGELOG.md')).not.toContain('[1.2.4]');
   });

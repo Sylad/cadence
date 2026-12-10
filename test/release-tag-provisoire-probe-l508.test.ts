@@ -11,7 +11,7 @@ function repo(version: string, pkgExtra: object = {}): string {
   const dir = gitRepo();
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'acme-tool', version: '1.2.3', scripts: { test: 'vitest run', typecheck: 'tsc --noEmit', 'eval:plugin': 'x' }, ...pkgExtra }, null, 2) + '\n');
   writeFileSync(join(dir, 'package-lock.json'), JSON.stringify({ name: 'acme-tool', version: '1.2.3', lockfileVersion: 3, packages: { '': { name: 'acme-tool', version: '1.2.3' } } }, null, 2) + '\n');
-  writeFileSync(join(dir, 'CHANGELOG.md'), '# Changelog\n\n## [Unreleased]\n\n### Added\n\n- A thing (L7).\n\n## [1.2.3] - 2026-10-01\n\n### Fixed\n\n- Old.\n');
+  writeFileSync(join(dir, 'CHANGELOG.md'), '# Changelog\n\n## [Unreleased]\n\n### Fixed\n\n- A thing (L7).\n\n## [1.2.3] - 2026-10-01\n\n### Fixed\n\n- Old.\n');
   mkdirSync(join(dir, 'docs'), { recursive: true });
   writeFileSync(join(dir, 'docs/whats-new.md'), `# What's new\n\n## In two lines\n\n- **${version}**: a.\n- **1.2.3**: old.\n\n## Version by version\n\nIntro.\n\n**${version}**: long.\n\n**1.2.3**: old long.\n`);
   execFileSync('git', ['add', '.'], { cwd: dir });

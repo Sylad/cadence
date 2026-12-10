@@ -93,7 +93,7 @@ describe('L753 — cadence release dans un dépôt à fragments', () => {
     put('package.json', `${JSON.stringify({ name: 'acme-l753', version: '1.2.3', private: true }, null, 2)}\n`);
     put('CHANGELOG.md', '# Changelog\n\n## [Unreleased]\n\n## [1.2.3] - 2026-10-01\n\n### Fixed\n\n- Old fix.\n');
     put('changelog.d/README.md', 'mode d’emploi\n');
-    put('changelog.d/L10.md', '### Added\n\n- `cadence eval <lot>` replays the cases, see [releasing](docs/releasing.md#x) (L10).\n');
+    put('changelog.d/L10.md', '### Changed\n\n- `cadence eval <lot>` replays the cases, see [releasing](docs/releasing.md#x) (L10).\n');
     put('changelog.d/L11.md', '### Fixed\n\n- The deliver skill no longer says « nothing to deliver » (L11).\n');
     put('docs/whats-new.md', WHATS_NEW);
     execFileSync('git', ['add', '.'], { cwd: dir });

@@ -101,6 +101,18 @@ export function versionSection(root: string, own: string): { body: string; remov
   return { body: assembleFragments(all), removes: fragments.map((f) => f.file) };
 }
 
+/**
+ * Les textes en attente de la prochaine release, chacun avec sa source : ce que [Unreleased] porte encore, puis chaque fragment de
+ * `changelog.d/` (L1041 : le niveau de la release se lit dessus, et le refus nomme le fichier qui le dicte).
+ */
+export function pendingSources(root: string, own: string): Array<{ file: string; text: string }> {
+  const fragments = hasFragments(root)
+    ? readdirSync(join(root, FRAGMENTS_DIR)).filter(isFragmentFile).sort(compareFragments)
+      .map((name) => ({ file: `${FRAGMENTS_DIR}/${name}`, text: readFileSync(join(root, FRAGMENTS_DIR, name), 'utf8') }))
+    : [];
+  return hasEntries(own) ? [{ file: 'CHANGELOG.md [Unreleased]', text: own }, ...fragments] : fragments;
+}
+
 /** Le refus d'une release sans rien à publier, selon que le dépôt écrit en fragments ou sous [Unreleased]. */
 export function nothingToRelease(root: string): string {
   return hasFragments(root)

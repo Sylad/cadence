@@ -14,7 +14,7 @@ const OWN = JSON.parse(readFileSync(new URL('../package.json', import.meta.url),
 function project(): string {
   const dir = gitRepo();
   writeFileSync(join(dir, 'package.json'), `${JSON.stringify({ name: PKG, version: '1.4.0' }, null, 2)}\n`);
-  writeFileSync(join(dir, 'CHANGELOG.md'), '# Changelog\n\n## [Unreleased]\n\n### Added\n\n- A thing (L1).\n\n## [1.4.0] - 2026-11-20\n\n### Fixed\n\n- Old.\n');
+  writeFileSync(join(dir, 'CHANGELOG.md'), '# Changelog\n\n## [Unreleased]\n\n### Fixed\n\n- A thing (L1).\n\n## [1.4.0] - 2026-11-20\n\n### Fixed\n\n- Old.\n');
   execFileSync('git', ['add', '.'], { cwd: dir });
   commit(dir, 'chore: initial');
   for (const v of ['1.1.0', '1.2.0', '1.3.0', '1.4.0']) execFileSync('git', ['tag', `v${v}`], { cwd: dir });

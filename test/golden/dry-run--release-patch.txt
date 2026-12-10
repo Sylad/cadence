@@ -3,6 +3,7 @@ code: 0
 == stdout
 CI de publication : aucun workflow déclenché par un tag dans .github/workflows — rien à rejouer
 release (--dry-run, rien n'est écrit) : 1.2.3 → 1.2.4
+  niveau : patch, celui que dicte le CHANGELOG (ni « ### Added », ni « ### Removed », ni entrée « **Breaking** »)
   écrirait : package.json (version)
   écrirait : CHANGELOG.md ([Unreleased] et 1 fragment(s) de changelog.d/ → [1.2.4] - 2026-12-01, une section [Unreleased] vide au-dessus)
   retirerait : changelog.d/L1.md (assemblé dans [1.2.4])

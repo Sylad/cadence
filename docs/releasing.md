@@ -79,6 +79,7 @@ cadence release minor --dry-run   # replays the publication CI on the simulated 
 cadence release minor             # writes the version files and the missing forms of docs/whats-new.md, prints the steps
 cadence release minor --suite     # the same, then plays the lead's steps itself, stopping at the first red one (L924)
 cadence release --suite           # resumes a prepared release where git shows it
+cadence release patch --force-niveau "<reason>"   # below the level the CHANGELOG calls for, the reason written in the section (L1041)
 ```
 
 It computes the next `x.y.z` from `package.json` and writes it, **only the version fields**, in `package.json`,
@@ -116,6 +117,8 @@ It refuses, with exit code 2 and nothing written:
 - a fragment of `changelog.d/` with an unknown section title, text before its first title, or no entry (the message names the file);
 - an `[Unreleased]` section that is missing or holds nothing but sub-section titles (and, with `changelog.d/`, no fragment either), or that carries the same sub-section title (`### Fixed`, case aside) twice (L568: the trace of a lot merge that copied the section; published, the entries would be doubled);
 - a version already tagged (`v<x.y.z>`);
+- a level below the one the pending entries call for (L1041, see [the level follows the CHANGELOG](#the-level-follows-the-changelog)),
+  without `--force-niveau "<reason>"`;
 - a `package-lock.json` that is not at the version of `package.json`, or whose dependencies differ from those of `package.json`
   (a `npm install` would move them: commit that apart, before the release);
 - a version in `package.json` that is not `x.y.z`.
@@ -195,6 +198,25 @@ The check reads the whole « In two lines » list, as `test/readme-accueil.test.
 The steps it prints are read by their exit code, never through a pipe: a `| tail` or a trailing `| grep` after the suite hands the shell the filter's code, and a red suite looks green (28-10, 29-10). The same holds for the workflows: `publish.yml` and `tests.yml` read the output of `npm publish` (and the diagnostics) with `grep … <<< "$out"`, no pipe (`test/publish-workflow.test.ts`), because under `set -o pipefail` a `printf | grep -q` over the long output of the suite would fail on a `SIGPIPE`.
 
 After the steps, when a lot named in the version's section (the `[Unreleased]` body that becomes `## [x.y.z]`, matched on the whole lot id, so `L52` is not `L526`) cites a GitHub issue in its title or notes as `issue #n` (L548), the command prints `issues à fermer, une fois la publication vérifiée` and, for each issue, `gh issue close n --comment "Réglée par L526, publiée en x.y.z"` (one command per issue, naming every lot of the version that cites it). Nothing is closed by the command (it does not even call `gh`): the lead runs them once the publication is checked. `--dry-run` prints them too. No plan, or no lot citing an issue: nothing is printed. `cadence lead tour` lists the issues that stay open although their lot is published ([lead tour](lead.md#lead-tour)).
+
+### The level follows the CHANGELOG
+
+From 2.0.0 to 2.0.22 every release went out as a patch although fourteen of them carried an `### Added` section (L1041).
+The pending entries — the fragments of `changelog.d/` and what `[Unreleased]` still holds — now set the lowest level the
+command accepts, after semantic versioning and [Stability](stabilite.md):
+
+- `### Removed`, or an entry that starts with `**Breaking**` (`- **Breaking**: …`, any case, `**Breaking change**` too) under any
+  section, calls for a **major**: write `**Breaking**` at the head of an entry that breaks a surface listed as *Guaranteed*;
+- `### Added` calls for a **minor**;
+- anything else (`Changed`, `Deprecated`, `Fixed`, `Security`) allows a **patch**.
+
+A level below is refused (exit code 2, nothing written, `--dry-run` included), the message naming the level, the section and the
+fragments that carry it. A higher level is always allowed. `--force-niveau "<reason>"` releases below the level anyway, when the
+lead decides it (a removed surface that was experimental, say): the output says the level is forced, and the version's section
+opens with a line that keeps the reason, `> Released as a patch although its entries call for a minor (Added): <reason>`. An empty
+reason is refused, and so is `--force-niveau` with a level that is already high enough (the line would not be true) or on the
+resume `cadence release --suite`, which no longer chooses the level. The output of every release says the level and what set it
+(`niveau : minor, celui que dicte le CHANGELOG (« ### Added » dans changelog.d/L931.md)`).
 
 ### The two forms of whats-new
 

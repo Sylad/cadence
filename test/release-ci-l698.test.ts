@@ -14,7 +14,7 @@ afterEach(() => { vi.unstubAllEnvs(); cleanupTempDirs(); });
 let cible = '';
 beforeEach(() => { cible = join(tempDir(), 'trace.json'); });
 
-const CHANGELOG = '# Changelog\n\n## [Unreleased]\n\n### Added\n\n- A thing (L7).\n\n## [1.0.0] - 2026-10-01\n\n- Old.\n';
+const CHANGELOG = '# Changelog\n\n## [Unreleased]\n\n### Fixed\n\n- A thing (L7).\n\n## [1.0.0] - 2026-10-01\n\n- Old.\n';
 const WHATS_NEW_SANS = "# What's new\n\n## In two lines\n\n- **1.0.0**: old.\n\n## Version by version\n\nIntro.\n\n**1.0.0**: old long.\n";
 const WHATS_NEW_AVEC = "# What's new\n\n## In two lines\n\n- **1.0.1**: new.\n- **1.0.0**: old.\n\n## Version by version\n\nIntro.\n\n**1.0.1**: new long.\n\n**1.0.0**: old long.\n";
 

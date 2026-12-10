@@ -21,7 +21,7 @@ function depot(): string {
     '.claude-plugin/plugin.json': JSON.stringify({ name: 'acme', version: '1.2.3' }, null, 2) + '\n',
     '.claude-plugin/marketplace.json': JSON.stringify({ name: 'mk', plugins: [{ name: 'acme', version: '1.2.3' }] }, null, 2) + '\n',
     'scripts/eval-plugin.mjs': '// enveloppe\n',
-    'CHANGELOG.md': '# Changelog\n\n## [Unreleased]\n\n### Added\n\n- A thing (L7).\n\n## [1.2.3] - 2026-10-01\n\n### Fixed\n\n- Old.\n',
+    'CHANGELOG.md': '# Changelog\n\n## [Unreleased]\n\n### Fixed\n\n- A thing (L7).\n\n## [1.2.3] - 2026-10-01\n\n### Fixed\n\n- Old.\n',
     'docs/whats-new.md': '# What\'s new\n\n## In two lines\n\n- **1.2.4**: a.\n- **1.2.3**: old.\n\n## Version by version\n\nIntro.\n\n**1.2.4**: long.\n\n**1.2.3**: old long.\n',
   };
   for (const [f, t] of Object.entries(files)) {

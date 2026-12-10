@@ -41,6 +41,7 @@ export declare const OPTIONS_RAF: {
   readonly config: { readonly type: 'string' };
   readonly 'dry-run': { readonly type: 'boolean' };
   readonly suite: { readonly type: 'boolean' };
+  readonly 'force-niveau': { readonly type: 'string' };
   readonly strict: { readonly type: 'boolean' };
   readonly sha: { readonly type: 'string' };
   readonly block: { readonly type: 'string' };

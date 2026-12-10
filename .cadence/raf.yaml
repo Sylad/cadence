@@ -6172,9 +6172,12 @@ lots:
       - { id: t2, title: "docs/corrections.md : décrire la ligne « N mesurées » et la clé nonMesurees du --json ; scripts/passes-sans-commit.mjs : dossier par défaut indépendant du dossier courant, erreur si aucun état trouvé", status: todo }
   - id: L1020
     title: "cadence suivant ne voit pas les runs lancés sur mini-blue ou dark-blue : le 02-12 à 16 h 55 il propose « cadence:L1015 en cours sans run ni commit : à reprendre » alors que L1015 tourne sur mini-blue depuis 16 h 49 — lire l'état des runs distants (mini-blue-recup / dark-blue.sh, ou un fichier d'état posé au lancement) ; mesure : aucun lot distant proposé à reprendre"
-    status: todo
+    status: done
     estimate: 0.5
     created: 2026-12-02
+    review: { date: 2026-12-10, verdict: "conforme : revue auto d8135417 (.cadence/revues/cadence-L1020.md), reporté sur main f997167b", commit: f997167be3f98818f243f31d9b8fc7f10308ab79 }
+    started: 2026-12-10
+    finished: 2026-12-10
   - id: L1021
     title: "Captures Playwright qui expirent à 30 s sur mini-blue : 62 s perdus sur 495 à l'étape 1 du banc du 01-12 (étude L1015), sur les deux bras, 9 sessions c1 et 8 c2 depuis le 01-12 — trouver la cause (polices, réseau, page qui ne se stabilise pas) et la supprimer ; mesure : 0 capture expirée sur un banc court"
     status: doing

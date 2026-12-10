@@ -1,7 +1,7 @@
 // L1126 — la salle des machines. Critères d'acceptation tirés de la note de généricité du lot (a à f) et du critère « passager de l'avion » :
 // voir d'un coup d'œil un run bloqué, rien qui bouge sans événement, une page qui sert (polices embarquées, aucune requête réseau).
 import { execFile } from 'node:child_process';
-import { existsSync, globSync, mkdirSync, readFileSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, globSync, mkdirSync, readFileSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { lireSalle, trouverSalle } from '../src/salle/salle-config.js';
@@ -207,6 +207,29 @@ describe('L1126 « passager de l’avion » : un run bloqué se voit d’un coup
     const ctl = new AbortController(), r = await fetch(`${url}flux`, { signal: ctl.signal }), lecteur = r.body!.getReader();
     const premier = new TextDecoder().decode((await lecteur.read()).value);
     expect(premier).toMatch(/^data: \{/);
+    const suite = await Promise.race([lecteur.read().then(() => 'poussée'), new Promise((ok) => setTimeout(() => ok('rien'), 4_500))]);
+    ctl.abort();
+    expect(suite).toBe('rien');
+  });
+
+  it('L1044 (porte du 10-12) : avec un git lent, la première vue a déjà ses commits et rien n’est poussé ensuite', async () => {
+    const p = dossier(), { racine } = sansRun(p), bin = join(p, 'bin-lent');
+    mkdirSync(bin);
+    const vrai = await new Promise<string>((ok) => execFile('sh', ['-c', 'command -v git'], (_e, out) => ok(String(out).trim())));
+    writeFileSync(join(bin, 'git'), `#!/bin/sh\ncase "$*" in *rev-list*) sleep 1;; esac\nexec ${vrai} "$@"\n`);
+    chmodSync(join(bin, 'git'), 0o755);
+    const path = process.env.PATH;
+    process.env.PATH = `${bin}:${path}`;
+    let url: string;
+    try {
+      url = await salle(racine);
+    } finally {
+      process.env.PATH = path;
+    }
+    const ctl = new AbortController(), r = await fetch(`${url}flux`, { signal: ctl.signal }), lecteur = r.body!.getReader();
+    const premier = JSON.parse(new TextDecoder().decode((await lecteur.read()).value).replace(/^data: /, '')) as VueSalle;
+    expect(premier.projets.length).toBeGreaterThan(0);
+    expect(premier.projets.map((x) => x.commits30)).not.toContain(null);
     const suite = await Promise.race([lecteur.read().then(() => 'poussée'), new Promise((ok) => setTimeout(() => ok('rien'), 4_500))]);
     ctl.abort();
     expect(suite).toBe('rien');

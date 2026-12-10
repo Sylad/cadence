@@ -71,7 +71,7 @@ export function serveurSalle(e: EntreesSalle) {
   const machines = new Map<string, MachineSalle>(), evsDistants = new Map<string, Evenement[]>();
   const commits = new Map<string, number | null>(), clients = new Set<ServerResponse>();
   let vue = composerVue(e.config.machines.map(() => undefined), [], { config: e.config, projets: e.projets, commits, maintenant: maintenant() });
-  let envoyee = '', enCours = false;
+  let envoyee = '', enCours = false, ferme = false;
   const minuteries: NodeJS.Timeout[] = [];
 
   const recomposer = () => {
@@ -100,7 +100,8 @@ export function serveurSalle(e: EntreesSalle) {
     recomposer();
   };
   const lireCommits = async () => {
-    for (const d of e.projets) commits.set(d, await commits30(d));
+    const lus = await Promise.all(e.projets.map(async (d) => [d, await commits30(d)] as const));
+    for (const [d, n] of lus) commits.set(d, n);
     recomposer();
   };
 
@@ -122,16 +123,20 @@ export function serveurSalle(e: EntreesSalle) {
   return {
     ecouter: (port: number): Promise<string> => new Promise((ok, ko) => {
       server.once('error', ko);
-      server.listen(port, '127.0.0.1', () => {
+      server.listen(port, '127.0.0.1', async () => {
         const a = server.address();
-        recomposer();
-        void lireDistantes(); void lireCommits();
+        // L1044 (porte du 10-12) : les commits sont lus avant de rendre l'adresse. Sinon la première vue disait commits30: null (« git
+        // illisible ») le temps de la lecture, puis changeait d'elle-même : une page ouverte tout de suite recevait une poussée sans rien de neuf.
+        await lireCommits();
+        if (ferme) return ok(`http://127.0.0.1:${typeof a === 'object' && a ? a.port : port}/`); // fermé pendant la lecture : aucune minuterie
+        void lireDistantes();
         minuteries.push(setInterval(recomposer, 2_000), setInterval(() => void lireDistantes(), 10_000), setInterval(() => void lireCommits(), 300_000),
           setInterval(() => { for (const c of clients) c.write(': veille\n\n'); }, 15_000));
         ok(`http://127.0.0.1:${typeof a === 'object' && a ? a.port : port}/`);
       });
     }),
     fermer: (): Promise<void> => new Promise((ok) => {
+      ferme = true;
       minuteries.forEach(clearInterval);
       for (const c of clients) c.end();
       server.close(() => ok());

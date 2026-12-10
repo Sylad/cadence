@@ -87,9 +87,11 @@ export function rejeuDeLaCommande(run, declare, dossier, partie) {
     if (!partie && isComposedGate(run)) return { raison: `porte.test est une commande composée : testReplay ne vaut que pour un lanceur unique (L354) ; ${EN_PARTIES}` };
     return { forme: `${declare} (déclaré)`, cible: (nom, sortie) => { const c = cibleDeclaree(nom, sortie, declare); return c && { ...c, commande: dans(c.commande) }; } };
   }
-  if (composee(run)) return { raison: `« ${run} » enchaîne plusieurs commandes : ${partie || !isComposedGate(run) ? 'déclarer porte.testReplay (ou le replay de la partie) avec {files}' : EN_PARTIES}` };
+  // La clé conseillée est celle que la lecture accepte : le replay de la partie en mode parties (testReplay y est refusé, checkTestReplay), testReplay sinon.
+  const aDeclarer = partie ? `déclarer le replay de la partie « ${partie.dir} » avec {files}` : 'déclarer porte.testReplay avec {files}';
+  if (composee(run)) return { raison: `« ${run} » enchaîne plusieurs commandes : ${partie || !isComposedGate(run) ? aDeclarer : EN_PARTIES}` };
   const lance = lanceur(run, dossier);
-  if (!lance) return { raison: `« ${run} » : lanceur non reconnu (vitest, jest, pytest, dotnet test, ou un script npm qui en lance un) ; déclarer porte.testReplay (ou le replay de la partie) avec {files}` };
+  if (!lance) return { raison: `« ${run} » : lanceur non reconnu (vitest, jest, pytest, dotnet test, ou un script npm qui en lance un) ; ${aDeclarer}` };
   return { forme: `${lance.nom}, déduit de « ${run} »`, cible: (nom, sortie) => { const c = cibleDeduite(nom, sortie, lance); return c && { ...c, commande: dans(c.commande), filtre: c.filtre ?? true }; } };
 }
 

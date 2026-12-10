@@ -565,3 +565,9 @@
 - Écran : `cadence release patch|minor|major --suite` prépare puis joue commit de version, tag, porte, éval par `scripts/eval-plugin.mjs`, push, `gh run watch <id> --exit-status`, npm view, service, marketplace/plugin update ; arrêtée au premier rouge (tag retiré à la porte ou à l'éval). `cadence release --suite` seul reprend (src/release/release-suite.ts `pointDeReprise`). Sans `--suite`, les étapes restent imprimées.
 - Décisions de la revue : un commit « release: x.y.z » dans l'historique sans tag = reprise au tag (une correction commitée par-dessus comprise) ; porte et éval vertes notées `<version> <sha>` dans `.git/cadence-release-verte` juste avant le push, donc un push rouge reprend au push sans rejouer l'éval facturée (autre sha : porte rejouée) ; le commit de reprise ne prend que les fichiers qu'une release écrit (`git status -z`), refus sur tout autre fichier suivi modifié et sur une liste vide ; un refus de reprise avance la marque de la publication ouverte (`etapePublication`), n'en ouvre pas.
 - Tests : test/release-suite-l924.test.ts. Doc : docs/releasing.md « Playing the steps: --suite ».
+
+## Porte du run : conseil de rejeu selon la clé que la lecture accepte (L1027, revue r1)
+
+- Écran (raison « rouges non rejoués seuls ») : chaîne seule → « déclarer porte.testReplay avec {files} » ; partie d'une porte en parties → « déclarer le replay de la partie « <dir> » avec {files} » (testReplay y est refusé par checkTestReplay) ; chaîne en `&&`/`||`/sous-shell → porte en parties. `scripts/rejeu-rouges.mjs` `rejeuDeLaCommande`.
+- Vérifié par test : un rouge nommé `porte::<suite>` (maritime-atlas) ne donne aucun fichier à `{files}` ; la recette de l'étude § 6 le dit.
+- Décision : inscrire le lot dans les plans de maritime-atlas et claude-code-codex (majeur de la revue) est hors de ce dépôt ; laissé au lead, recettes dans docs/etudes/passes-sans-commit-2026-12-02.md § 6.

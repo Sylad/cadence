@@ -48,7 +48,7 @@ describe('rejeu seul : la façon de filtrer un test, déclarée ou déduite (L84
     expect(rejeuDeLaCommande('make check', undefined, '/x').raison).toMatch(/« make check » : lanceur non reconnu .* déclarer porte\.testReplay/);
     expect(rejeuDeLaCommande('a && b', 'x {files}', '/x').raison).toMatch(/commande composée : testReplay ne vaut que pour un lanceur unique .* déclarer porte\.test en parties/);
     const partie = { dir: 'front', run: 'npm ci && npx vitest run' };
-    expect(rejeuDeLaCommande(partie.run, undefined, '/x/front', partie).raison).toMatch(/déclarer porte\.testReplay \(ou le replay de la partie\)/);
+    expect(rejeuDeLaCommande(partie.run, undefined, '/x/front', partie).raison).toMatch(/enchaîne plusieurs commandes : déclarer le replay de la partie « front » avec \{files\}/);
   });
   it('L1027 : le conseil de la porte du run ne mène jamais à une clé que la lecture de cadence.yaml refuse, ni une clé acceptée n\'y reste muette', () => {
     const refus = (run: string) => { try { checkTestReplay(run, 'x {files}', (m) => new Error(m)); return false; } catch { return true; } };
@@ -57,6 +57,26 @@ describe('rejeu seul : la façon de filtrer un test, déclarée ou déduite (L84
       expect(!!declare.raison, run).toBe(refus(run)); // testReplay accepté à la lecture ⇔ joué par la porte du run (verify --gate fait de même)
       if (seul.raison) expect(seul.raison.includes('déclarer porte.testReplay'), run).toBe(!refus(run)); // conseillé seulement là où il est accepté
     }
+  });
+  it('L1027 (revue) : une partie sans replay ni lanceur reconnu conseille le replay de la partie, jamais porte.testReplay que la lecture refuse en mode parties', () => {
+    const parties = [{ dir: 'front', run: 'npm ci && npx vitest run' }, { dir: 'back', run: 'make check' }, { dir: 'outils', run: 'npx vitest run | tee porte.log' }];
+    for (const p of parties) {
+      expect(() => checkTestReplay([p], 'x {files}', (m) => new Error(m)), p.run).toThrow(/refusé quand test est une liste de parties/);
+      const raison = rejeuDeLaCommande(p.run, undefined, `/x/${p.dir}`, p).raison ?? '';
+      expect(raison, p.run).toContain(`déclarer le replay de la partie « ${p.dir} » avec {files}`);
+      expect(raison, p.run).not.toMatch(/testReplay/);
+    }
+    // hors parties, le même lanceur non reconnu conseille toujours porte.testReplay, accepté à la lecture
+    expect(rejeuDeLaCommande('make check', undefined, '/x').raison).toMatch(/déclarer porte\.testReplay avec \{files\}/);
+    expect(rejeuDeLaCommande('make check', undefined, '/x').raison).not.toMatch(/replay de la partie/);
+  });
+  it('L1027 (revue) : testReplay déclaré sur un script de porte, {files} ne reçoit un fichier que si le rouge nomme un fichier de test (« porte::<suite> » : rien)', () => {
+    const d = rejeuDeLaCommande('bash scripts/porte-tests.sh', 'bash scripts/porte-tests.sh {files}', '/x');
+    expect(d.raison).toBeUndefined();
+    // rouge de maritime-atlas tel que son cadence.yaml le nomme : pas de fichier, le replay déclaré ne rejoue rien
+    expect(d.cible?.('porte::front', 'FAILED porte::front\n')).toBeNull();
+    // le même script, s'il nommait le fichier du test rouge, serait rejoué sur ce fichier
+    expect(d.cible?.('tests/test_front.py::test_a', 'FAILED tests/test_front.py::test_a\n')?.commande).toBe('bash scripts/porte-tests.sh tests/test_front.py');
   });
   it('déclaré : testReplay ({files}) pour une porte en chaîne, le replay de chaque partie dans son dossier, la déduction pour une partie sans replay', () => {
     const chaine = rejeuxDesTests({ test: 'npx vitest run', testReplay: 'npx vitest run --maxWorkers=$CADENCE_TEST_WORKERS {files}' }, '/r');

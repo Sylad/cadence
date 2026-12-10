@@ -6600,7 +6600,7 @@ lots:
     status: todo
     estimate: 0.1
     created: 2026-12-04
-    review: { date: 2026-12-10, verdict: "non conforme : revue auto 35540522 (.cadence/revues/cadence-L1064.md), reporté sur main 72779a6d", commit: 72779a6d8d56050348bb50cf957488d5b2eb3d77 }
+    review: { date: 2026-12-10, verdict: "non conforme : revue auto 5ac911ca (.cadence/revues/cadence-L1064.md), reporté sur main 247e0f6f", commit: 72779a6d8d56050348bb50cf957488d5b2eb3d77 }
   - id: L1065
     title: "D-56 : raccourcir les lignes de code trop longues de src/ (795 lignes > 160, dont 669 hors cliquet à cause d'ignoreStrings, revue L1039 du 04-12), par fichier, sans changer le comportement ; mesure : max-len du cliquet à 0"
     status: done

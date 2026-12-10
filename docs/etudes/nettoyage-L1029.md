@@ -750,3 +750,29 @@ avant le découpage, au `'done'` près : `doneInWindow` le partage entre deux fi
 
 **Au passage**, la base fige quatre gains : `perf.ts` `max-lines-per-function|total` 240 → 232, `plan.ts`
 `max-lines|total` 717 → 716, et `analyse.ts` `complexity|total` 37 → 36, `sonarjs/cognitive-complexity|total` 39 → 38.
+
+## 14. Fait par le lot de config L1047
+
+Le 10-12, au sha `2889a7bd` de `main` (mesure refaite à la reprise du lot), après L1046 (`perimetres()` retire le `!`
+final avant `globSync`). Les entrées et le projet de production de `knip.json` portent le suffixe `!` : `src/cli.ts`,
+`scripts/*.mjs`, `bin/*.js` en entrée, `src/**/*.ts`, `scripts/*.mjs`, `bin/*.js` au projet.
+
+Une entrée est ajoutée : `src/salle/salle-commande.ts!`. `bin/cadence.js` charge la salle (L1126) par
+`import('../dist/salle/salle-commande.js')`, que knip ne relie pas à `src/`. Sans cette entrée, `knip --production`
+rend les 9 fichiers de `src/salle/` « inutilisés », un faux constat comme l'était `yaml`. En mode normal, les tests les
+atteignaient déjà.
+
+| Commande | Avant | Après |
+|---|---|---|
+| `npx knip` | 0 constat (code 0) | 0 constat (code 0) |
+| `npx knip --production` | 1 (`yaml` « inutilisé », faux) | 0 fichier, 141 exports et 14 types cités par les seuls tests ; plus de faux `yaml` |
+| `npx knip --production`, `!` sans l'entrée de la salle | | 9 fichiers (`src/salle/`, faux), 137 exports et 14 types |
+| R11 de `test/qualite-l462.test.ts` | vert | vert |
+
+Les chiffres de §6 (129 exports, 13 types, `src/doc-readers.ts`) sont périmés : L1034 a retiré `doc-readers.ts`, et
+`main` a apporté du code depuis. Les 141 exports sont à trier comme les 129 l'étaient (§6, sous-lot **c**). Le mode
+`--production` n'est toujours pas joué par la porte.
+
+Le test `test/knip-production-l1047.test.ts` tient ces deux règles : `src/`, `scripts/` et `bin/` suffixés de `!` à
+l'entrée comme au projet (`test/` jamais), et chaque module que `bin/*.js` charge par `../dist/` déclaré en entrée de
+production. Il rougit sur le `knip.json` d'avant et sans l'entrée de la salle.

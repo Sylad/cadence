@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
-  "entry": ["src/cli.ts", "scripts/*.mjs", "bin/*.js", "test/**/*.test.ts"],
-  "project": ["src/**/*.ts", "scripts/*.mjs", "bin/*.js", "test/**/*.ts"],
+  "entry": ["src/cli.ts!", "src/salle/salle-commande.ts!", "scripts/*.mjs!", "bin/*.js!", "test/**/*.test.ts"],
+  "project": ["src/**/*.ts!", "scripts/*.mjs!", "bin/*.js!", "test/**/*.ts"],
   "ignore": ["plugins/**", "scripts/*.d.mts"],
   "ignoreBinaries": ["claude"],
   "ignoreDependencies": ["jscpd", "vite-node"]

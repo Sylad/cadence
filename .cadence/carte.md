@@ -587,3 +587,9 @@
 - Tests : test/salle-l1126.test.ts, test/salle-revue-l1126.test.ts, v2/test/run-etapes-l1126.test.ts (vrais runs : intégré, sans intégration, porte rouge corrigée et épuisée, run.loop, conflit après intégration).
 - Revue r2 (7b0f5b83) : le README montre la salle en GIF (docs/salle-des-machines.gif, 454 Ko, repli docs/salle-des-machines.png en prefers-reduced-motion), tourné sur 4 vrais runs (session claude simulée) dans des projets jetables, machines `laptop`/`workstation` déclarées sous `salle:` ; méthode dans docs/salle.md « The GIF of the README ». Le test R10 du README compte désormais un seul schéma SVG plus ce GIF.
 - Décision r2 : les sujets SUJET_CONFLIT/REVUE/QA sont définis dans scripts/etapes-du-run.mjs seulement, run.ts les importe. La page ne dessine plus la carte avant la première vue (erreur de console au chargement). Test : test/salle-suite-l1126.test.ts.
+
+## Config de la porte qualité : suffixe `!` de production dans knip.json (L1047, suite de L1045 et L1046)
+
+- Fait : `!` sur les entrées et le projet de production de `knip.json` ; entrée `src/salle/salle-commande.ts!` ajoutée (bin/cadence.js la charge par `dist/`, que knip ne relie pas à `src/` : sans elle, 9 fichiers de `src/salle/` faussement inutilisés en `--production`).
+- Mesure (sha 2889a7bd) : `npx knip` 0 → 0 ; `npx knip --production` 1 faux (`yaml`) → 0 fichier, 141 exports et 14 types cités par les seuls tests ; R11 de test/qualite-l462.test.ts vert. Les chiffres de §6 (129 exports, 13 types, doc-readers.ts) sont périmés depuis L1034 (docs/etudes/nettoyage-L1029.md §14).
+- Test : test/knip-production-l1047.test.ts — src/, scripts/, bin/ suffixés `!` à l'entrée et au projet, test/ jamais ; chaque module que `bin/*.js` charge par `../dist/` est une entrée de production (sinon son sous-arbre sort faussement inutilisé).

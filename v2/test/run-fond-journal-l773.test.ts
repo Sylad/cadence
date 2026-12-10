@@ -100,18 +100,39 @@ describe('l\'id du run (L773)', () => {
   });
 });
 
-describe('la sortie d\'un lancement est lue entière (L1048, second avis de la revue)', () => {
-  // Le scénario de la revue : la ligne d'annonce arrive dans le tube après la fin du processus. Ici un sous-shell qui garde stdout l'écrit 300 ms après
-  // la sortie de son parent : lue sur 'exit', elle manque (le défaut, reproduit à coup sûr) ; lue par sortieProcessus, sur 'close', elle y est.
-  const tardif = () => spawn('sh', ['-c', '(sleep 0.3; echo "cadence run 20261210120000-1 lancé en arrière-plan ; journal : j ;"; echo tard >&2) & exit 0']);
-  it('lue sur exit, l\'annonce tardive manque', async () => {
-    const s = await new Promise<string>((fini) => { const p = tardif(); let s = ''; p.stdout.on('data', (d) => { s += d; }); p.on('exit', () => fini(s)); });
-    expect(s).not.toContain('lancé en arrière-plan');
-  });
-  it('sortieProcessus attend la fermeture des tubes : annonce et erreur tardives sont là, avec le code', async () => {
-    const r = await sortieProcessus(tardif());
-    expect(r.sortie).toMatch(/cadence run (\S+) lancé en arrière-plan ; journal : (\S+) ;/);
-    expect(r.err).toBe('tard\n');
-    expect(r.code).toBe(0);
-  });
+describe('la sortie d\'un lancement est lue entière (L1048, second avis de la revue)', { timeout: PLAFOND }, () => {
+  // Le scénario de la revue : la ligne d'annonce arrive dans le tube après la fin du processus. Un sous-shell qui garde stdout et stderr l'écrit quand
+  // le fichier `go` paraît, et le test ne crée `go` qu'une fois 'exit' reçu : l'ordre ne dépend d'aucun délai (revue du 10-12 : une marge de 300 ms
+  // laissait l'annonce arriver avant 'exit' dès que la boucle d'événements était suspendue, et le test rougissait sans défaut). Sans `go`, le sous-shell
+  // s'arrête seul au bout de 30 s.
+  const ANNONCE = /cadence run (\S+) lancé en arrière-plan ; journal : (\S+) ;/;
+  const tardif = (go: string) => spawn('sh', ['-c',
+    '(i=0; until [ -f "$0" ] || [ $i -ge 600 ]; do sleep 0.05; i=$((i+1)); done; echo "cadence run 20261210120000-1 lancé en arrière-plan ; journal : j ;"; echo tard >&2) & exit 0', go]);
+  const go = () => join(dossierTemp('l1048-go-'), 'go');
+  /** Le scénario du second avis : la boucle d'événements suspendue 700 ms juste après le lancement (charge), fin du processus et données traitées ensemble. */
+  const suspendre = (ms: number) => { for (const fin = Date.now() + ms; Date.now() < fin;); };
+
+  for (const [nom, ms] of [['sans charge', 0], ['boucle d\'événements suspendue 700 ms (scénario de la revue)', 700]] as const) {
+    it(`lue sur exit, l'annonce tardive manque ; elle est là à la fermeture des tubes — ${nom}`, async () => {
+      const g = go(), p = tardif(g);
+      let s = ''; p.stdout.on('data', (d) => { s += d; });
+      const ferme = new Promise<void>((fini) => p.on('close', () => fini()));
+      const surExit = new Promise<string>((fini) => p.on('exit', () => fini(s)));
+      suspendre(ms);
+      expect(await surExit).toBe(''); // rien n'a pu être écrit : `go` n'existe pas encore
+      writeFileSync(g, '');
+      await ferme;
+      expect(s).toMatch(ANNONCE);
+    });
+    it(`sortieProcessus attend la fermeture des tubes : annonce et erreur tardives sont là, avec le code — ${nom}`, async () => {
+      const g = go(), p = tardif(g);
+      p.on('exit', () => writeFileSync(g, '')); // l'annonce n'est écrite qu'après la fin du processus
+      const attendu = sortieProcessus(p);
+      suspendre(ms);
+      const r = await attendu;
+      expect(r.sortie).toMatch(ANNONCE);
+      expect(r.err).toBe('tard\n');
+      expect(r.code).toBe(0);
+    });
+  }
 });

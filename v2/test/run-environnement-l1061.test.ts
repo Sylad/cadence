@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { type Etat } from '../src/run/run.js';
 import { cmdRun } from '../src/run/cli.js';
-import { depot, git } from './run-outils.js';
+import { depot, git, sortieProcessus } from './run-outils.js';
 import { dossierTemp } from './temp.js';
 
 const FOND = join(import.meta.dirname, 'fond');
@@ -32,14 +32,16 @@ function monorepo(): string {
  * `cadence run x` dans un vrai processus, chef de son groupe (comme au terminal) ; le faux npm joue `signal` (« kill -INT 0 » : Ctrl-C, tout le
  * groupe ; « kill -KILL $PPID » : le lanceur tué net), un claude qui échoue s'il était appelé.
  */
-const lancer = (repo: string, signal: string) => new Promise<{ sortie: string; code: number | null; sig: string | null }>((fini) => {
+const lancer = async (repo: string, signal: string) => {
   const bin = dossierTemp('l1061-bin-');
   writeFileSync(join(bin, 'claude'), '#!/bin/sh\necho "claude appelé" >&2; exit 3\n', { mode: 0o755 });
   writeFileSync(join(bin, 'npm'), `#!/bin/sh\nmkdir -p node_modules && touch node_modules/partiel\n${signal}\nsleep 5\n`, { mode: 0o755 });
-  const p = spawn(process.execPath, ['--import', join(FOND, 'ts.mjs'), join(FOND, 'cadence.mjs'), 'run', 'x'],
-    { cwd: repo, detached: true, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
-  let s = ''; p.stdout.on('data', (d) => { s += d; }); p.stderr.on('data', (d) => { s += d; }); p.on('exit', (code, sig) => fini({ sortie: s, code, sig }));
-});
+  // L1048 (revue du 10-12) : sortie lue tubes fermés ('close'), pas sur 'exit' qui peut précéder la dernière ligne (« relance la même commande… ») sous
+  // charge. Mesuré le 10-12 : le cas kill -9 n'attend pas le sleep 5 du faux npm (test en 0,4 s) ; s'il tenait les tubes, ce serait 5 s sous un plafond de 60 s.
+  const r = await sortieProcessus(spawn(process.execPath, ['--import', join(FOND, 'ts.mjs'), join(FOND, 'cadence.mjs'), 'run', 'x'],
+    { cwd: repo, detached: true, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } }));
+  return { sortie: r.sortie + r.err, code: r.code, sig: r.sig };
+};
 
 const etatDuRun = (repo: string): Etat => { const d = join(dirname(repo), '.cadence-run'); return JSON.parse(readFileSync(join(d, readdirSync(d).find((f) => f.endsWith('.json'))!), 'utf8')) as Etat; };
 const appel = async (repo: string, a: string[]) => { const sortie: string[] = []; const code = await cmdRun(a, { cwd: repo, env: {}, now: () => new Date(), out: (l: string) => sortie.push(l), err: (l: string) => sortie.push(l) } as never); return { code, sortie: sortie.join('\n') }; };

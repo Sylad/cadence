@@ -6453,6 +6453,7 @@ lots:
     notes:
       - { date: 2026-12-03, text: "03-12 (relecture Codex de L1034) : le critère « knip signale src/doc-readers.ts et 129 exports » est périmé depuis L1034 (34c35fea) — la même mesure avec les suffixes ! donne 0 fichier inutilisé, 118 exports et 13 types. Le critère à tenir : refaire la mesure sur main au moment du lot et la noter, pas ces chiffres." }
       - { date: 2026-12-10, text: "10-12 16 h 15 : lancé par le moteur avant L1046 (dont il dépend, écrit en texte seulement) ; arrêté sans commit. À relancer après l'intégration de L1046." }
+    review: { date: 2026-12-10, verdict: "non conforme : revue auto f2603b81 (.cadence/revues/cadence-L1047.md), reporté sur main 998612dc", commit: 998612dcb724ece04c7aa1c6dcbb00960a8cbafe }
   - id: L1048
     title: "Test instable sous charge : v2/test/run-fond-journal-l773.test.ts (« deux runs --fond lancés dans la même seconde ») rouge à la porte de L1045 le 03-12 (« processus … tient son verrou » : --purger passe avant la fin d'un run de fond), rouge aussi au rejeu seul pendant la charge, vert seul ensuite (Big-Blue 92-97 °C). Attendre la fin réelle des runs (pid, verrou relâché) au lieu d'un délai ; mesure : 0 rouge de ce test sur 10 rejeux sous charge (stress-ng ou suite en parallèle)."
     status: todo

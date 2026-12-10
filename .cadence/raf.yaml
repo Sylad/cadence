@@ -6074,9 +6074,12 @@ lots:
     finished: 2026-12-10
   - id: L1010
     title: "omitClaudeMd: true pour le filtre de L969 et le reference-verifier (pas le code-reviewer) : un relecteur sans le CLAUDE.md du projet juge le texte seul (idée d'elephant-goldfish-model, 02-12). Mesure : précision du filtre avec et sans, sur les mêmes constats"
-    status: todo
+    status: done
     estimate: 0.25
     created: 2026-12-02
+    review: { date: 2026-12-10, verdict: "conforme : revue auto 37fbba2f (.cadence/revues/cadence-L1010.md), reporté sur main 50a19c11", commit: 50a19c119cfad06e9b8c925a31d03fdb32133b03 }
+    started: 2026-12-10
+    finished: 2026-12-10
   - id: L1011
     title: "A/B au banc : l'échelle « plus petit changement complet » de ponytail (~30 lignes) dans le brief implement ; adoptée seulement si la part conforme du premier coup monte sans perdre de tests (banc /test-tool du 02-12 : −29 % de code mais 4 tests au lieu de 8, un seul essai)"
     status: todo

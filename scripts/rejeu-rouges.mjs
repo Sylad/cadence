@@ -169,13 +169,60 @@ export function envRejeu(env, coeurs = availableParallelism(), charge = loadavg(
   return { ...envSansAgent(env), CADENCE_TEST_WORKERS: String(workersSelonCharge({ env, coeurs, charge }).workers) };
 }
 
+/** Les workers du rejeu d'un fichier en cours lors d'une erreur de l'appel interne de vitest (L1024) : un seul, la charge qui l'a fait expirer en moins. */
+export const WORKERS_REDUITS = 1;
+
+/** L'appel interne (RPC) de vitest entre un worker et le processus principal qui expire sous la charge : « [birpc] timeout on calling "onTaskUpdate" »
+ * (vitest 4), « [vitest-worker]: Timeout calling "onTaskUpdate" » (vitest 3). Le message, pas un test : vitest ne le rattache à aucun. */
+const RPC_EXPIRE = /\[birpc\] timeout on calling "(\w+)"|\[vitest-worker\]: Timeout calling "(\w+)"/;
+/** La bannière d'une erreur non gérée dans la section « Unhandled Errors » de vitest (une par erreur ; pas celle de la section, au pluriel). */
+const BANNIERE = /^\s*⎯+\s+(?:Unhandled Error|Unhandled Rejection|Uncaught Exception)\s+⎯+\s*$/;
+const SECTION = /^\s*⎯+\s+Unhandled Errors\s+⎯+\s*$/;
+const TRAIT = /^\s*⎯+\s*$/;
+const ORIGINE = /This error originated in "([^"]+)" test file/;
+const COMPTE = /Vitest caught (\d+) unhandled errors?/;
+
+/** La section « Unhandled Errors » de vitest, de sa bannière au trait qui la ferme : ses erreurs (`blocs`, une par bannière) et le reste de la sortie. */
+function sectionErreurs(lignes) {
+  const blocs = [], reste = [];
+  let dans = false;
+  for (const l of lignes) {
+    if (SECTION.test(l)) dans = true;
+    else if (dans && TRAIT.test(l)) dans = false;
+    else if (!dans) reste.push(l);
+    else if (BANNIERE.test(l)) blocs.push([]);
+    else blocs.at(-1)?.push(l);
+  }
+  return { blocs, reste: reste.join('\n') };
+}
+
+/** Une erreur de la section : l'appel interne expiré et le fichier en cours (`{ appel, fichier }`), ou null pour toute autre erreur ou sans fichier. */
+function erreurRpc(bloc) {
+  const t = bloc.join('\n'), rpc = RPC_EXPIRE.exec(t), fichier = ORIGINE.exec(t)?.[1];
+  return rpc && fichier ? { appel: `Timeout calling "${rpc[1] ?? rpc[2]}"`, fichier } : null;
+}
+
+/**
+ * Les fichiers en cours lors d'erreurs vitest non rattachées à un test, quand TOUTES sont un appel interne expiré (RPC_EXPIRE, L1024) : `{ fichiers, appel }`
+ * (sans doublon, dans l'ordre ; `appel` : celui de la première, « Timeout calling "onTaskUpdate" »), ou null. Null aussi quand une erreur ne nomme pas
+ * le fichier en cours (« This error originated in ») ou qu'un autre échec sans nom reste (fichier qui ne se charge pas, seuil de couverture) : rien à rejouer.
+ * `sortie` : sans couleur.
+ */
+export function fichiersEnCoursRpc(sortie) {
+  const n = Number(COMPTE.exec(sortie)?.[1] ?? 0), { blocs, reste } = sectionErreurs(sortie.split('\n'));
+  const erreurs = blocs.map(erreurRpc);
+  if (!n || erreurs.length !== n || erreurs.some((e) => !e) || hasUnnamedFailure(reste)) return null;
+  return { fichiers: [...new Set(erreurs.map((e) => e.fichier))], appel: erreurs[0].appel };
+}
+
 /**
  * Joue une commande de rejeu dans `cwd` ; son code, sa sortie et sa durée. Sous le plafond mémoire `memoire` (run.memoryMax du run),
  * dans un scope systemd comme la commande de la porte (un mutant grossit souvent au rejeu) ; tué au plafond : `plafond: true`, la sortie le dit.
  * `o` : la sonde et la lecture du scope, pour les tests.
  */
 export function jouerRejeu(commande, cwd, memoire = null, o = {}) {
-  const debut = Date.now(), { r, plafond } = jouerSousPlafond(memoire, commande, { cwd, env: envRejeu(process.env), encoding: 'utf8', timeout: REJEU_MS, maxBuffer: 64 << 20 }, o);
+  const env = { ...envRejeu(process.env), ...(o.workers ? { CADENCE_TEST_WORKERS: String(o.workers) } : {}) }; // `o.workers` : rejeu à workers réduits (L1024)
+  const debut = Date.now(), { r, plafond } = jouerSousPlafond(memoire, commande, { cwd, env, encoding: 'utf8', timeout: REJEU_MS, maxBuffer: 64 << 20 }, o);
   const sortie = `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? `\n${r.error.message}` : ''}${plafond ? `\n${lignePlafondAtteint('le rejeu', memoire)}` : ''}`;
   return { code: plafond ? r.status || 137 : r.status ?? 1, sortie, ms: Date.now() - debut, ...(plafond ? { plafond: true } : {}) }; // tué au plafond : jamais un code 0, même si le shell a survécu
 }
@@ -184,25 +231,34 @@ export function jouerRejeu(commande, cwd, memoire = null, o = {}) {
  * Rejoue SEUL chaque test rouge de `sortie` (la sortie entière d'une commande de test rouge de la porte), par `rejeu` (rejeuDeLaCommande) et `jouer`.
  * Rend `{ sensibles: [{ test, ms }], rouges: [noms encore rouges], raison? }` : `raison` dit pourquoi rien n'a été rejoué (la commande reste rouge) ; une sortie
  * sans test rouge nommé rend deux listes vides, sans raison : la commande reste rouge (seul un rouge nommé et vert seul l'excuse).
- * Un échec que la sortie ne rattache à aucun test (erreur non gérée, fichier qui ne se charge pas, seuil de couverture) n'est jamais rejoué.
+ * Un échec que la sortie ne rattache à aucun test (erreur non gérée, fichier qui ne se charge pas, seuil de couverture) n'est jamais rejoué, sauf
+ * l'appel interne de vitest expiré sous la charge (L1024, `fichiersEnCoursRpc`) : chaque fichier en cours lors de l'erreur est rejoué une fois, entier,
+ * à workers réduits (`jouer(commande, { workers: WORKERS_REDUITS })`) ; vert, il est sensible (`erreur` : l'appel expiré), sinon il reste rouge.
  * Une sortie colorée (codes ANSI) donne les mêmes rouges qu'une sortie sans couleur.
  */
 export function rejouerRouges(sortieBrute, rejeu, jouer) {
   // Les codes de couleur retirés une fois, ici, pour tout ce qui lit la sortie (noms, fichiers jest, titres node --test, échec sans nom)
   const sortie = stripAnsi(sortieBrute);
   const noms = [...new Set([...failedTests(sortie), ...rougesDotnet(sortie)])];
-  const sans = (raison) => ({ sensibles: [], rouges: noms, raison });
-  if (hasUnnamedFailure(sortie)) return sans('un échec que la sortie ne rattache à aucun test (erreur non gérée, fichier qui ne se charge pas, seuil de couverture)');
-  if (!noms.length) return { sensibles: [], rouges: [] }; // aucun test nommé (build, commande introuvable) : rien à rejouer, rien à dire
+  const sansNom = hasUnnamedFailure(sortie), rpc = sansNom ? fichiersEnCoursRpc(sortie) : null;
+  const tous = [...(rpc?.fichiers ?? []), ...noms];
+  const sans = (raison) => ({ sensibles: [], rouges: tous, raison });
+  if (sansNom && !rpc) return sans('un échec que la sortie ne rattache à aucun test (erreur non gérée, fichier qui ne se charge pas, seuil de couverture)');
+  if (!tous.length) return { sensibles: [], rouges: [] }; // aucun test nommé (build, commande introuvable) : rien à rejouer, rien à dire
   if (!rejeu) return sans('commande de test inconnue de la porte');
   if (rejeu.raison) return sans(rejeu.raison);
-  if (noms.length > REJEUX_MAX) return sans(`${noms.length} tests rouges, plus de ${REJEUX_MAX} : ce n'est pas la charge`);
+  if (tous.length > REJEUX_MAX) return sans(`${tous.length} tests rouges, plus de ${REJEUX_MAX} : ce n'est pas la charge`);
+  return rejouerCibles(tous, rpc, rejeu, sortie, jouer);
+}
+
+/** Le rejeu de chaque nom (`rejouerRouges`) : un fichier en cours d'une erreur RPC (`rpc`) à workers réduits, noté avec l'appel expiré (L1024). */
+function rejouerCibles(tous, rpc, rejeu, sortie, jouer) {
   const sensibles = [], rouges = [], joues = new Map(); // une même commande (plusieurs rouges d'un fichier rejoué entier) n'est jouée qu'une fois
-  for (const nom of noms) {
-    const c = rejeu.cible(nom, sortie);
-    if (c && !joues.has(c.commande)) joues.set(c.commande, jouer(c.commande));
+  for (const nom of tous) {
+    const erreur = rpc?.fichiers.includes(nom) ? { erreur: rpc.appel } : {}, c = rejeu.cible(nom, sortie);
+    if (c && !joues.has(c.commande)) joues.set(c.commande, erreur.erreur ? jouer(c.commande, { workers: WORKERS_REDUITS }) : jouer(c.commande));
     const r = c ? joues.get(c.commande) : null;
-    if (r && prouveVert(r, nom, c)) sensibles.push({ test: nom, ms: r.ms });
+    if (r && prouveVert(r, nom, c)) sensibles.push({ test: nom, ms: r.ms, ...erreur });
     else rouges.push(nom);
   }
   return { sensibles, rouges };

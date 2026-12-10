@@ -6,19 +6,21 @@ import { join } from 'node:path';
 import { cleDuTexte } from '../../../scripts/cle-porte.mjs'; // porte: (son ancien nom orchestrate: n'est plus lu)
 import { lignesARelire } from '../../../scripts/analyse.mjs';
 import { codeDeSignal, DEJA_REJOUE, ligneSignalRejoue, outilsRejoues, rejouerSurSignal, signalDit, type SignalRejoue } from '../../../scripts/signal-porte.mjs'; // une commande tuée par un signal, rejouée une fois (L932) et notée (L1026)
-import { jouerRejeu, rejeuDeCommandeJouee, rejeuxDesTests, rejouerRouges } from '../../../scripts/rejeu-rouges.mjs';
+import { jouerRejeu, rejeuDeCommandeJouee, rejeuxDesTests, rejouerRouges, WORKERS_REDUITS } from '../../../scripts/rejeu-rouges.mjs';
 import { jouerSousPlafond, lignePlafondAtteint, plafondDuRun } from '../../../scripts/plafond-memoire.mjs'; // la commande et son rejeu dans un scope systemd plafonné
 import { delaiSelonWorkers, ligneWorkers, workersDeLaMachine, type WorkersPorte } from '../../../scripts/workers-charge.mjs'; // les workers de la porte selon la charge
 export { lignesRepli, plafondDuRun, plafondMemoireDuDepot, sessionPlafonnee, type Sonde } from '../../../scripts/plafond-memoire.mjs'; // pour run.ts, la session et le lancement sous run.memoryMax
 export { avecMesure } from '../../../scripts/passes-porte-rouge.mjs'; // les commits d'une correction, écrits à côté de la mesure qui les lit
 
-export interface Sensible { test: string; ms: number; commande: string } // un test rouge dans la suite de la porte, vert rejoué seul
+// un test rouge dans la suite de la porte, vert rejoué seul ; `erreur` : un fichier en cours lors d'un appel interne de vitest expiré (L1024), vert rejoué
+export interface Sensible { test: string; ms: number; commande: string; erreur?: string }
 /** Ce que la porte note à l'état du run : les tests sensibles à la charge (L842) et les commandes ou outils tués par un signal, rejoués une fois (L1026). */
 export interface Rejoues { sensibles_charge?: Sensible[]; signaux_rejoues?: SignalRejoue[] }
 type Joueur = Rejoues & { worktree: string }; // le run qui joue sa porte : son worktree et ce qu'il a déjà noté
 
-export const ligneSensible = (x: Sensible) =>
-  `test sensible à la charge : ${x.test} — rouge dans la suite, vert rejoué seul (${(x.ms / 1000).toFixed(1)} s) : compté vert, aucune correction pour lui (L842)`;
+export const ligneSensible = (x: Sensible) => x.erreur
+  ? `fichier sensible à la charge : ${x.test} — en cours lors de l'erreur vitest non rattachée à un test « ${x.erreur} », vert rejoué seul à ${WORKERS_REDUITS} worker (${(x.ms / 1000).toFixed(1)} s) : compté vert, aucune correction pour lui (L1024)`
+  : `test sensible à la charge : ${x.test} — rouge dans la suite, vert rejoué seul (${(x.ms / 1000).toFixed(1)} s) : compté vert, aucune correction pour lui (L842)`;
 /** Au détail de fin : les sensibles, puis les plantages rejoués — un rejeu vert ne jette pas le plantage (L1026, la raison du retrait de L851). */
 export const lignesRejoues = (e: Rejoues) => [...(e.sensibles_charge ?? []).map(ligneSensible), ...(e.signaux_rejoues ?? []).map(ligneSignalRejoue)];
 
@@ -31,8 +33,8 @@ function rejeux(cwd: string) {
  * Chaque rejeu sous le plafond `memoire` de la commande ; un rejeu tué au plafond laisse la commande rouge, quels que soient les autres. */
 function rejeuSeul(e: Joueur, c: string, sortie: string, out: (l: string) => void, memoire: string | null): { vert: boolean; dit: string } {
   let auPlafond = false;
-  const rejeu = rejeuDeCommandeJouee(rejeux(e.worktree), c), j = rejouerRouges(sortie, rejeu, (x) => {
-    const r = jouerRejeu(x, e.worktree, memoire);
+  const rejeu = rejeuDeCommandeJouee(rejeux(e.worktree), c), j = rejouerRouges(sortie, rejeu, (x, o) => {
+    const r = jouerRejeu(x, e.worktree, memoire, o);
     if (r.plafond && !auPlafond) { auPlafond = true; out(`porte du run : ${lignePlafondAtteint(`le rejeu « ${x} »`, memoire!)}`); }
     return r;
   });

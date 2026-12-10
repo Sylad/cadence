@@ -9,7 +9,9 @@ export function rejeuDeCommandeJouee(rejeux: Map<string, Rejeu>, commande: strin
 export function testsReussis(sortie: string): number;
 export function rougesDotnet(sortie: string): string[];
 export function envRejeu(env: NodeJS.ProcessEnv, coeurs?: number, charge?: number): NodeJS.ProcessEnv;
+export const WORKERS_REDUITS: number;
+export function fichiersEnCoursRpc(sortie: string): { fichiers: string[]; appel: string } | null;
 export interface Joue { code: number; sortie: string; ms: number; plafond?: true }
-export function jouerRejeu(commande: string, cwd: string, memoire?: string | null, o?: { sonde?: import("./plafond-memoire.mjs").Sonde; lire?: (unite: string) => string | null }): Joue;
-export interface Rejoue { sensibles: { test: string; ms: number }[]; rouges: string[]; raison?: string }
-export function rejouerRouges(sortie: string, rejeu: Rejeu | undefined, jouer: (commande: string) => Joue): Rejoue;
+export function jouerRejeu(commande: string, cwd: string, memoire?: string | null, o?: { sonde?: import("./plafond-memoire.mjs").Sonde; lire?: (unite: string) => string | null; workers?: number }): Joue;
+export interface Rejoue { sensibles: { test: string; ms: number; erreur?: string }[]; rouges: string[]; raison?: string }
+export function rejouerRouges(sortie: string, rejeu: Rejeu | undefined, jouer: (commande: string, o?: { workers: number }) => Joue): Rejoue;

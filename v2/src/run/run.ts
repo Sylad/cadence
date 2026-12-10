@@ -23,7 +23,7 @@ import { fichiersNonCommites, nommerFichiers } from '../../../scripts/arbre-non-
 import { environnementDuRun, demarrerOuRefuser, refusReponse, type AvecPerimeAuLancement } from '../../../scripts/environnement-run.mjs'; // même lecture que src/verify/verify-gate.ts, au lancement aussi
 import { commandesDeRegeneration, regenerer, retirerRegenerations, TRAILER_REGENERATION } from './regenerer.js';
 import { avecRefusCadence, commandesNommees, interditsDuRun, leverPourCadence } from '../../../scripts/commandes-du-brief.mjs'; // commandes cadence permises
-import { jouerPorte, lignesGelCommite, ligneTestsTouches, quelleSuite, sansCorrectionSurSignal, signalDe, TRAILER_GEL } from './porte-run.js'; // la porte jouée, son verdict et sa mesure
+import { jouerPorte, lignesGelCommite, ligneTestsTouches, retirerGelsNonSuivis, quelleSuite, sansCorrectionSurSignal, signalDe, TRAILER_GEL } from './porte-run.js'; // la porte jouée, son verdict et sa mesure
 import { clePorte as cleLue, lireEtapes } from '../../../scripts/etapes-porte.mjs'; // mêmes étapes que verify --gate ; porte: (orchestrate: refusée)
 import { etapeAnalyse } from '../../../scripts/analyse.mjs'; // l'étape analyse de la porte, cliquet par outil
 import { avecMesure, lignesRejoues, lignesRepli, plafondDuRun, plafondMemoireDuDepot, sessionPlafonnee, type Rejoues, type Sonde } from './rejeu.js'; // rouges rejoués seuls avant correction, commits des corrections ; run.memoryMax
@@ -277,7 +277,7 @@ function rebaser(e: Etat, o: Opts, cible: string): Etat | null {
   if (rebaseEnCours(e.worktree)) essaiGit(e.worktree, 'rebase', '--abort'); // une résolution coupée (quota, signal) repart de zéro
   const coupe = e.conflits?.at(-1);
   if (coupe && coupe.resolu === undefined) coupe.resolu = false; // le conflit de la résolution coupée n'est pas résolu ; le rebase rejoué ouvre le sien
-  retirerRegenerations(e.worktree, e.id, e.base); // rejouée après le rebase, sur la cible à jour (sans conflit sur un fichier généré)
+  retirerRegenerations(e.worktree, e.id, e.base); retirerGelsNonSuivis(e.worktree, cible).forEach((l) => o.out(l)); // rejouée après le rebase ; L1076 : base non suivie
   const aRelire = unionsARelire(e.worktree, cible); // une ligne modifiée des deux côtés, gardée deux fois par l'union, est dite au journal
   const unionDite = () => {
     if (aRelire.length) { const l = ligneUnion(e.cible, cible, aRelire); e.unions = [...(e.unions ?? []), l]; sauver(e); o.out(l); }
@@ -329,12 +329,12 @@ const integrer = (e: Etat, br: string, cible: string, out: (l: string) => void) 
 const dePlan = (f: string) => f === '.cadence/raf.yaml' || f.startsWith('docs/plan/') || f.startsWith('.cadence/demandes/');
 /** Issue #70 : la cible est passée de `cible` (vue par la porte) à `nouvelle` par des commits disjoints des fichiers du run, sans cadence.yaml (la porte) :
  * rebase sans conflit possible. Un run à commits de régénération ou de gel du formatage garde le chemin du rebase à porte rejouée (ils dépendent du départ). */
-function rebaserDisjoint(e: Etat, cible: string, nouvelle: string): NonNullable<Etat['cible_avancee']>[number] | null {
+function rebaserDisjoint(e: Etat, cible: string, nouvelle: string, out: (l: string) => void): NonNullable<Etat['cible_avancee']>[number] | null {
   if (regenerations(e, TRAILER_REGENERATION, TRAILER_GEL).length) return null;
   const run = new Set(fichiersGit(e.worktree, 'diff', '--name-only', '--no-renames', cible, 'HEAD'));
   const leurs = fichiersGit(e.repo, 'diff', '--name-only', '--no-renames', cible, nouvelle);
   if (leurs.includes('cadence.yaml') || leurs.some((f) => run.has(f))) return null;
-  const porte = git(e.worktree, 'rev-parse', '--short', 'HEAD');
+  const porte = git(e.worktree, 'rev-parse', '--short', 'HEAD'); retirerGelsNonSuivis(e.worktree, nouvelle).forEach((l) => out(l)); // L1076 : avant le rebase
   if (essaiGit(e.worktree, 'rebase', '-q', nouvelle).status !== 0) { if (rebaseEnCours(e.worktree)) essaiGit(e.worktree, 'rebase', '--abort'); return null; }
   return { sur: nouvelle, commits: Number(git(e.repo, 'rev-list', '--count', `${cible}..${nouvelle}`)), fichiers: leurs, porte, plan_seul: leurs.every(dePlan) };
 }
@@ -389,7 +389,7 @@ function suite(e: Etat, o: Opts): Etat {
     // La cible a avancé sur des fichiers disjoints : rebase ; plan ou registre seuls, avance rapide sans porte ; sinon porte rejouée sur le sha rebasé,
     // sans compter parmi les rebases (un commit disjoint ne rend plus le lot, il coûte une porte)
     while (refus?.avance && disjoints < DISJOINTS_MAX) {
-      const a = rebaserDisjoint(e, cible, git(e.repo, 'rev-parse', e.cible));
+      const a = rebaserDisjoint(e, cible, git(e.repo, 'rev-parse', e.cible), o.out);
       if (!a) break;
       disjoints++;
       e.cible_avancee = [...(e.cible_avancee ?? []), a]; sauver(e); o.out(cibleAvancee(e, a));

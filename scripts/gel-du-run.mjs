@@ -57,6 +57,31 @@ export function commiterLeGel({ worktree, cible, cmds, lot, id }) {
   return [`${COMMITEE} : commit ${git('rev-parse', '--short', 'HEAD').stdout.trim()} (${nommerFichiers(fichiers)})`];
 }
 
+// L1076 (revue r3 de L1070) : un commit de gel refusé (hook) laisse la porte écrire la base, non suivie ; si la cible la reçoit entre-temps (un autre lot),
+// git refuse le rebase (« untracked working tree files would be overwritten ») et le run le prenait pour un conflit sans fichier. Seule la base du formatage
+// est retirée : jamais intégrée (non suivie), elle n'a plus d'objet quand la cible porte la sienne, versionnée, que la porte rejouée lira au départ.
+const BASE_FORMAT = /^\.cadence\/analyse\/format-[^/]+\.json$/;
+
+/**
+ * Avant un rebase du worktree sur `cible` (un sha ou une ref, lu une fois) : retire les bases de formatage non suivies que `cible` porte. Tout autre
+ * fichier non suivi est laissé (le rebase le dira). Rend les lignes à dire au journal, une par base retirée, en disant si elle différait de celle de la cible.
+ */
+export function retirerGelsNonSuivis(worktree, cible) {
+  const git = (...a) => spawnSync('git', ['-c', 'core.quotePath=false', ...a], { cwd: worktree, encoding: 'utf8' });
+  const sha = git('rev-parse', '--verify', '-q', `${cible}^{commit}`).stdout.trim();
+  if (!sha) return [];
+  const lignes = [];
+  for (const f of git('ls-files', '-z', '--others', '--exclude-standard', '--', '.cadence/analyse').stdout.split('\0').filter((x) => BASE_FORMAT.test(x))) {
+    const leur = spawnSync('git', ['cat-file', 'blob', `${sha}:${f}`], { cwd: worktree });
+    if (leur.status !== 0) continue; // la cible ne la porte pas : le rebase passe, la base reste à la porte
+    const egale = readFileSync(join(worktree, f)).equals(leur.stdout);
+    rmSync(join(worktree, f), { force: true });
+    lignes.push(`base de formatage non suivie retirée avant le rebase (L1076) : ${f} — ${sha.slice(0, 7)} la porte déjà, versionnée`
+      + `${egale ? ', identique' : ', différente de celle du worktree : celle de la cible fait foi'}`);
+  }
+  return lignes;
+}
+
 /** Le gel seul, sans rien juger : les bases que la porte `--contre <contre>` gèlerait au premier passage (les outils, le départ et la mesure de la porte). */
 async function gelerSeul(cwd, contre) {
   const { parse } = await import('yaml');

@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { fichiersNonCommites } from '../../../scripts/arbre-non-commite.mjs';
 import { commiterLeGel } from '../../../scripts/gel-du-run.mjs'; // la base de formatage gelée au premier passage, commitée avant la porte (L1070/t1)
-export { lignesGelCommite, TRAILER_GEL } from '../../../scripts/gel-du-run.mjs'; // pour run.ts : ses commits de gel, relus à l'intégration
+export { lignesGelCommite, retirerGelsNonSuivis, TRAILER_GEL } from '../../../scripts/gel-du-run.mjs'; // pour run.ts : ses commits de gel, relus à l'intégration
 import { noterVerdict } from '../../../scripts/verdicts-porte.mjs'; // même écriture que src/porte/gate-verdict.ts (verify --gate)
 import { PORTE_MS } from '../socle.js';
 import type { SignalRejoue } from '../../../scripts/signal-porte.mjs'; // L1026 : les plantages rejoués, notés à l'état

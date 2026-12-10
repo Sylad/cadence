@@ -97,6 +97,32 @@ describe('cadence run : la base de formatage gelée au premier passage est commi
     expect(verdictPour(repo, git(repo, 'rev-parse', 'main'))?.code).toBe(0);
   });
 
+  it('L1076 : un hook refuse le commit de gel, la porte écrit la base non suivie et la cible la reçoit pendant la porte : la base non suivie est retirée, le rebase passe, le lot s\'intègre', () => {
+    // le hook du dépôt (partagé avec le worktree) refuse la base dans un worktree, la laisse passer dans l'arbre principal (le lead)
+    const lead = (repo: string) => `( test -f ${repo}/../avance || { touch ${repo}/../avance && mkdir -p ${repo}/.cadence/analyse `
+      + `&& printf '{"src/vieux.py|format":1}' > ${repo}/${BASE} && git -C ${repo} add ${BASE} && git -C ${repo} ${ID.join(' ')} commit -qm 'chore: base du formatage'; } )`;
+    const repo = projet();
+    writeFileSync(join(repo, '.git/hooks/pre-commit'), '#!/bin/sh\ncase "$(git rev-parse --git-dir)" in */worktrees/*) '
+      + 'git diff --cached --name-only | grep -q format-ruff && { echo "hook : pas de base ici" >&2; exit 1; } ;; esac\nexit 0\n');
+    chmodSync(join(repo, '.git/hooks/pre-commit'), 0o755);
+    writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test: ${JSON.stringify(lead(repo))}\nanalyse:\n  - { name: lint, command: "echo []", format: eslint-json }\n`);
+    git(repo, 'add', '-A'); git(repo, ...ID, 'commit', '-qm', 'porte');
+    const { l, out } = io();
+    const e = executerRun({ repo, demande: 'Ajoute b', lot: 'L9', exec: fauxClaude([ecrit('src/b.py', 'y = 2\n'), () => {}]), out });
+    const journal = l.join('\n');
+    expect(journal).toContain('base de formatage gelée NON commitée avant la porte (L1070)');
+    expect(journal).toContain('hook : pas de base ici');
+    expect(e.conflits, journal).toBeUndefined();
+    expect(e.etat, journal).toBe('integre');
+    expect(l.filter((x) => x.startsWith('base de formatage non suivie retirée avant le rebase (L1076) : .cadence/analyse/format-ruff.json — '))).toEqual([
+      expect.stringMatching(/ — [0-9a-f]{7} la porte déjà, versionnée, différente de celle du worktree : celle de la cible fait foi$/)]);
+    // la base de la cible reste celle du lead ; aucun commit de gel du run ; la porte rejouée a jugé le sha intégré
+    expect(git(repo, 'show', `main:${BASE}`)).toBe('{"src/vieux.py|format":1}');
+    expect(git(repo, 'log', '--format=%s', 'main')).not.toContain('gèle la base');
+    expect(git(repo, 'log', '-1', '--format=%s', 'main')).toBe('feat(L9): src/b.py');
+    expect(verdictPour(repo, git(repo, 'rev-parse', 'main'))?.code).toBe(0);
+  });
+
   it('la cible avance pendant la porte sur un fichier que le run ne touche pas : le gel est refait sur le nouveau départ (chemin du rebase, pas l\'avance disjointe)', () => {
     // sans base sur la cible, l'existant du nouveau départ passe encore (premier passage) : le fichier du lead, mal formaté, est gelé avec le reste
     const lead = (repo: string) => `( test -f ${repo}/../avance || { touch ${repo}/../avance && echo 'h=0 # MAL' > ${repo}/src/hors.py `

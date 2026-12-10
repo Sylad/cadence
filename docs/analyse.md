@@ -164,7 +164,10 @@ Detection reads the root of the repository, one formatter per technology (`scrip
   The run removes that commit before a rebase and freezes again on the updated target, so a baseline that reached the
   target meanwhile never conflicts. The line « base gelée au premier passage » goes to the run's log and to the detail
   of its `integre` state (« … — à relire »), with the commit. A baseline the session left untracked is committed when it
-  equals the measure of the start; a different one is left to the gate, which refuses it. A formatter the lot **adds** (no formatter at the start), or one declared under `analyse:`, is born
+  equals the measure of the start; a different one is left to the gate, which refuses it.
+  When a repository hook refuses that commit, the gate writes the baseline untracked; if the target receives its own
+  baseline meanwhile, the run deletes the untracked one before rebasing (the target's, versioned, is authoritative) and
+  says so in its log (« base de formatage non suivie retirée avant le rebase (L1076) »), instead of a conflict with no file. A formatter the lot **adds** (no formatter at the start), or one declared under `analyse:`, is born
   like any other tool ([Adopting a tool](#adopting-a-tool)): `cadence analyse --init --outil format-prettier`, then
   `Analyse-adoption: format-prettier`.
 - **Its identity is guarded** like a declared one: the formatter config files found at the root (`.prettierrc*`,

@@ -86,6 +86,8 @@
     "scripts/pieces-run.d.mts",
     "scripts/connaissances-run.mjs",
     "scripts/connaissances-run.d.mts",
+    "scripts/copie-run.mjs",
+    "scripts/copie-run.d.mts",
     "scripts/ecriture.mjs",
     "scripts/ecriture.d.mts",
     "scripts/lot-de-config.mjs",

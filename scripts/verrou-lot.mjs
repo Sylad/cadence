@@ -55,6 +55,31 @@ export function verrouChange(racine, dossier, reference) {
   return r.status === 0 && r.stdout.equals(verrou) ? null : reference;
 }
 
+/**
+ * L1023 : dans une copie (worktree d'un run, copie jetable de verify --gate) dont les node_modules de `dossier` viennent de `source` (le même dossier
+ * dans l'arbre principal), le package-lock.json de la copie n'est pas celui depuis lequel ces node_modules ont été installés (arbre principal à un autre
+ * commit, verrou modifié sans commit) : rend `source`, sinon null. Les écarts de versions ne voient ni un paquet en trop ni un paquet au même numéro
+ * venu d'ailleurs (9 passes de l'étude L1019 sur des node_modules périmés). Rien sans node_modules ; rien quand node_modules porte la marque d'un npm ci
+ * fait depuis ce verrou exact ; rien quand `source` est `dossier` lui-même ; rien pour un verrou sans `packages` (pas un verrou npm v2+, comme
+ * ecartsLockfile : on ne peut rien en dire).
+ */
+export function verrouDeLInstallation(dossier, source) {
+  if (!source || source === dossier || !existsSync(join(dossier, 'node_modules'))) return null;
+  const verrou = lire(join(dossier, 'package-lock.json'));
+  if (!verrou || !lisible(verrou) || lire(join(dossier, 'node_modules', MARQUE))?.toString().trim() === empreinte(dossier)) return null;
+  const installe = lire(join(source, 'package-lock.json'));
+  return installe && installe.equals(verrou) ? null : source;
+}
+
+/** Un package-lock.json v2+ (clé `packages`), le seul dont npm ci et la lecture des écarts disent quelque chose. */
+function lisible(octets) {
+  try {
+    return typeof JSON.parse(octets.toString('utf8'))?.packages === 'object';
+  } catch {
+    return false;
+  }
+}
+
 /** Après un npm ci réussi de la porte : node_modules marqué de l'empreinte du verrou. La marque d'un node_modules copié par liens durs
  * (cp -al, worktree d'un run) est retirée avant d'être écrite, jamais écrite à travers le lien dans celle de l'arbre principal. */
 export function marquer(dossier) {

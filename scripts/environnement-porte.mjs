@@ -7,7 +7,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
-import { marquer, verrouChange, verrouRefuse } from './verrou-lot.mjs'; // L963 : verrou changé par le lot, npm ci avant la porte
+import { marquer, verrouChange, verrouDeLInstallation, verrouRefuse } from './verrou-lot.mjs'; // L963 : verrou changé par le lot, npm ci avant la porte ; L1023 : verrou de la copie autre que celui de l'installation
 
 /** La variable qui fait jouer la porte malgré un environnement périmé (un faux positif ne bloque jamais une porte). */
 export const JOUER_QUAND_MEME = 'CADENCE_PORTE_ENV';
@@ -286,6 +286,7 @@ function perimesLockfile(racine, dirs, arbre, reference) {
     // de npm ci y passait pour un environnement périmé, rendu au lead
     const e = ecartsLockfile(d), nom = nomRelatif(racine, d), ref = verrouChange(racine, d, reference);
     if (ref && !e.length) problemes.push(perimeVerrou(racine, arbre, d, ref));
+    else if (!e.length && verrouDeLInstallation(d, dansArbre(racine, arbre, d))) problemes.push(perimeCopie(racine, arbre, d));
     if (!e.length) continue;
     const dits = e.slice(0, NOMMES).join(' ; ') + (e.length > NOMMES ? ` ; et ${e.length - NOMMES} autre(s)` : '');
     const quoi = existsSync(join(d, 'node_modules')) ? `${nom}/node_modules n'est pas à jour de` : `${nom} n'a pas de node_modules et résout ses dépendances au-dessus, en retard sur`;
@@ -300,6 +301,14 @@ function perimeVerrou(racine, arbre, d, ref) {
   const nom = nomRelatif(racine, d);
   return { probleme: `${nom}/package-lock.json changé par le lot (contre ${ref}) : ${nom}/node_modules n'a pas été installé depuis ce verrou (la CI joue npm ci)`,
     remede: remedeVerrou(racine, arbre, d), dossier: d, ecarts: 0, verrou: ref };
+}
+
+/** L1023 : node_modules de `d` copié de l'arbre principal, où il a été installé depuis un autre verrou ; npm ci dans la copie l'en sort (la copie,
+ * jetable ou retirée au refus, n'est pas un lieu de geste : en échec, le geste est celui de l'arbre principal). */
+function perimeCopie(racine, arbre, d) {
+  const nom = nomRelatif(racine, d);
+  return { probleme: `${nom}/node_modules vient de l'arbre principal ${arbre}, installé depuis un autre ${nom}/package-lock.json que celui de la copie`,
+    remede: remiseLockfile(racine, arbre, d), dossier: d, ecarts: 0, copie: true };
 }
 
 /** La remise à niveau d'un dossier au verrou changé par le lot : npm ci, et, s'il refuse le verrou, la correction du lot. */
@@ -434,7 +443,8 @@ function causeEchec(p, r, ou) {
 
 /** Pourquoi la porte a joué npm ci dans `nom` : verrou changé par le lot (L963) ou node_modules en retard. */
 const pourquoiNpmCi = (p, nom) => [p.ecarts ? `${nom}/node_modules en retard sur ${nom}/package-lock.json (${p.ecarts} écart(s))` : '',
-  p.verrou ? `${nom}/package-lock.json changé par le lot (contre ${p.verrou})` : ''].filter(Boolean).join(', ');
+  p.verrou ? `${nom}/package-lock.json changé par le lot (contre ${p.verrou})` : '',
+  p.copie ? `${nom}/node_modules copié de l'arbre principal, installé depuis un autre ${nom}/package-lock.json (L1023)` : ''].filter(Boolean).join(', ');
 
 /**
  * L'environnement de la porte, remis à niveau d'abord : `npm ci` joué dans chaque dossier dont node_modules est en retard sur package-lock.json, puis

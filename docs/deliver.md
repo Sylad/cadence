@@ -571,6 +571,7 @@ porte:
 - a named path absent from the main tree is reported on its own line and the gate still plays and gives its verdict: `⚠ porte.worktreeFiles : absent(s) de l'arbre principal /path/app, non copié(s) : .termes-prives — un test qui les lit sera rouge dans la copie`;
 - a named path already in the copy at the sha (a tracked file) is never overwritten by the main tree's version, and the line says so;
 - the copied ones are named: `fichiers ignorés copiés (porte.worktreeFiles) : .termes-prives`;
+- the worktree of a `cadence run` takes them too, before the session (L1023; study L1019 § 6: 4 correction passes on a `.termes-prives` or a `dist/` missing from the run), copied the same way, with the same `fichiers ignorés copiés …` line after the launch line; the folders of `porte.worktreeDeps` are hard-linked there like `node_modules`. A built output the tests read (`frontend/dist`) goes in `worktreeFiles`, copied: a hard link would let a build in the run rewrite the main tree's files;
 - the [remote gate](remote-gate.md) (`porte.gate.host`) does not send them to the host (they are often private): it says so on a `⚠ porte.worktreeFiles non copiés sur l'hôte …` line.
 
 ```
@@ -622,6 +623,12 @@ verify --gate 6b0d9aa : environnement périmé, rien n'est joué (ses rouges ser
 
 ```
 verify --gate 6b0d9aa : ./package-lock.json changé par le lot (contre origin/main) : npm ci joué dans /path/app (38,5 s), la porte joue sur les node_modules de ce verrou
+```
+
+**A copy whose lockfile is not the one its `node_modules` came from gets `npm ci` (L1023).** The throwaway copy of `verify --gate` and the worktree of a `cadence run` take their `node_modules` from the main tree, installed there from the main tree's lockfile. When the copy's `package-lock.json` differs (main tree at another commit, lockfile changed without a commit), the gap reading of (a) still misses an extra package or a package at the same version from elsewhere (study L1019 § 6: 9 correction passes on a stale `node_modules`). Such a folder, with a `node_modules` and no mark of an `npm ci` from that exact lockfile, now gets `npm ci` in the copy, like a stale one, with its own line; the main tree is untouched. At a run's launch it happens before the session; a failure hands the run back at 0 $, with the main tree's gesture:
+
+```
+cadence run 20261210095011-42 (lancement) : ./node_modules copié de l'arbre principal, installé depuis un autre ./package-lock.json (L1023) : npm ci joué dans /path/.cadence-run/app-20261210095011-42 (37,9 s)
 ```
 
 After each `npm ci` it plays, the gate writes the lockfile's sha256 to `node_modules/.cadence-verrou` (replaced, never written through a hard link to the main tree's): the next gate on the same lockfile does not run it again. A lockfile equal to the reference's, a folder without `node_modules`, or no reference (outside a git repository) changes nothing. When `npm ci` refuses the lot's lockfile (`EUSAGE`, « in sync », `Missing: … from lock file`, `ERESOLVE`, `ETARGET`…), the fix line says to run `npm install` in the folder and commit `package.json` and `package-lock.json` together, since CI will fail the same way; `verify --gate` stops with code 2, and a `cadence run` turns it into a red gate that the session fixes ([cadence run](v2/2026-11-09-cadence-run.md)). A network failure stays a stale environment. Code: `scripts/verrou-lot.mjs`; tests: `test/verrou-lot-l963.test.ts`, `v2/test/run-environnement-l764.test.ts`.

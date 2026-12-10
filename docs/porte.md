@@ -25,7 +25,7 @@ porte:
   testReplay: "npx vitest run --minWorkers=1 --maxWorkers=$CADENCE_TEST_WORKERS {files}"   # a red test replayed alone
   testRelated: "npx vitest related --run {files}"   # the targeted gate of cadence run (run.fastGate)
   worktreeDeps: [node_modules]     # what a throwaway copy takes from the main tree
-  worktreeFiles: [.termes-prives]  # ignored files the tests read, copied into the throwaway copy too (L789)
+  worktreeFiles: [.termes-prives]  # ignored files the tests read, copied into the throwaway copy and the run's worktree too (L789, L1023)
 ```
 
 The known keys are `test`, `build`, `testReplay`, `testRelated`, `worktreeDeps`, `worktreeFiles`, `gate` (where it is played),

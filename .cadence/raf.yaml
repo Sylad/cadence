@@ -6458,6 +6458,7 @@ lots:
     status: todo
     estimate: 0.25
     created: 2026-12-03
+    review: { date: 2026-12-10, verdict: "non conforme : revue auto 6ae16f8e (.cadence/revues/cadence-L1048.md), reporté sur main 4fc7effb", commit: 4fc7effba7de16effe17843ec338a0d16d59c534 }
   - id: L1049
     title: "Où lancer (suite de D-58, L1022) : le 03-12 à 15 h 10, ou-lancer.sh a dit mini-blue « possible » (processeur 70 %, 84 °C) alors qu'elle portait déjà 3 runs ; le 4e (L1034) a fait monter la charge à 109 sur 20 cœurs en 15 min (portes simultanées) et le tableau de blue-fleet n'a plus pu la lire. Compter les runs vivants par machine (plafond déclaré, 3 pour mini-blue) et la charge moyenne sur 1 et 5 min, pas seulement le processeur instantané ; mesure : aucune machine au-dessus de 2× ses cœurs pendant une journée de runs."
     status: todo

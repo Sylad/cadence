@@ -5289,6 +5289,8 @@ lots:
       - { id: t10, title: "Failles connues des dépendances — Réglage `securite:` (commande d'audit par projet, défaut selon le gestionnaire de paquets), relevé hebdomadaire et ligne ⚠ dans `lead tour` (couvre L16 ; détail docs/etudes/mecanismes-L922.md)", status: todo }
       - { id: t11, title: "Connexion du CLI avant un run — `cadence run` vérifie la connexion avant d'ouvrir la session, rend un état « connexion » clair ; ligne ⚠ dans `lead tour` (couvre S4 ; détail docs/etudes/mecanismes-L922.md)", status: todo }
       - { id: t12, title: "Règles de domaine optionnelles — `cadence init --regles carte (couvre R1, R2 ; détail docs/etudes/mecanismes-L922.md)", status: todo }
+    notes:
+      - { date: 2026-12-10, text: "Revue 10-12 : 1re tranche (inventaire) conforme ; le portage et la mesure restent à t1-t12, le lot reste ouvert ; titres t1/t12 rétablis" }
   - id: L923
     title: "raf start régénère un fichier dérivé du plan suivi par git (warhammer : frontend/public/plan-data/plan.json) dans l'arbre principal, puis cadence run refuse l'intégration parce que le run change le même fichier — vécu 27-11 L133 (refus-integration après 40 min, geste du lead : checkout du fichier + --reponse intègre) ; le run doit traiter un fichier dérivé du plan comme le plan lui-même (régénéré à l'intégration, pas un conflit) ; mesure : aucun refus-integration sur un fichier dérivé du plan"
     status: done

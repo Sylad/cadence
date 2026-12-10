@@ -6414,10 +6414,12 @@ lots:
     finished: 2026-12-03
   - id: L1043
     title: "Golden master (L1032) : les empreintes « contenu : » et du blob non indexé (scripts/golden-master.mjs:264) portent sur le contenu AVANT normalisation — une commande qui écrirait un chemin absolu ou la version du paquet dans un fichier suivi romprait le golden à chaque machine ou publication (relectures r5 de Claude et de Codex, 03-12). Mesure : un cas qui écrit le chemin du cas dans un fichier suivi reste stable entre deux racines temporaires."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-03
-    review: { date: 2026-12-10, verdict: "non conforme : revue auto 9d986268 (.cadence/revues/cadence-L1043.md), reporté sur main 9447fdcd", commit: 1b4c9025397648e66c7f6c7e038acda7fdc61962 }
+    review: { date: 2026-12-10, verdict: "conforme : revue auto eb6608a2 (.cadence/revues/cadence-L1043.md), reporté sur main ad812622", commit: ad8126221bcdc7e11fdad1ef98a22fb781e4c910 }
+    started: 2026-12-10
+    finished: 2026-12-10
   - id: L1044
     title: "Lot à critère ouvert (« tout changement », « jamais un faux zéro ») : avant le code, la fiche porte une liste FINIE de cas d'acceptation, et le lot est coupé par outil — vécu L1032 (03-12) : 5 passes, ~3 h de boucles relecture/correction pour 25 min de 1re version, chaque relecture trouvant une nouvelle classe de trou. Mesure : passes par lot et part du temps en boucles sur les lots suivants de ce type."
     status: todo

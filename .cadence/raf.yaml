@@ -5308,6 +5308,15 @@ lots:
     status: todo
     estimate: 1
     created: 2026-11-27
+  - id: L1126
+    title: "Salle des machines (D-82) : page animée qui montre les runs en vol sur chaque machine, la chaîne d'un run étape par étape (moteur, session, porte, revue, lead), le fil de bord et l'échelle des projets — chaque mouvement = un vrai événement du journal, rien qui bouge sans raison ; maquette validée par Sylvain le 10-12 : https://claude.ai/artifact/DHsEMYcgHFM6mL7s11KHSs ; mesure : Sylvain dit « wahou, je veux ça » sur la vraie page, et voit d'un coup d'œil un run bloqué"
+    status: todo
+    estimate: 2
+    visible: true
+    screen: page
+    created: 2026-12-10
+    notes:
+      - { date: 2026-12-10, text: "Lieu tranché par Sylvain le 10-12 à 11 h 59 : « Oui, dans cadence » (pour tous, compte pro compris). Sources de données génériques : cadence run --liste, journaux des runs, raf ; le moteur de notre dossier parent n'est qu'une source optionnelle déclarée en config (rien de propre à notre dossier dans le code, règle du 24-10)." }
   - id: L925
     title: "Publication 2.0.19 rouge en CI : v2/test/run-rejeu-seul-l842.test.ts:166 (L913) affirme que la sortie colorée de vitest ne contient pas le nom brut « a.test.ts > s > charge » ; vrai en local, faux sous GitHub Actions (run 45984624353 : le nom brut apparaît dans la sortie colorée) — une précondition qui dépend de l'environnement, pas du comportement ; la retirer ou la rendre conditionnelle sans affaiblir les assertions de comportement (colore.j == brut.j) ; mesure : workflow publish vert sur v2.0.19"
     status: done
@@ -6964,13 +6973,6 @@ lots:
     status: todo
     estimate: 1
     uses: [ banc ]
-    created: 2026-12-10
-  - id: L1126
-    title: "Salle des machines (D-82) : page animée qui montre les runs en vol sur chaque machine, la chaîne d'un run étape par étape (moteur, session, porte, revue, lead), le fil de bord et l'échelle des projets — chaque mouvement = un vrai événement du journal, rien qui bouge sans raison ; maquette validée par Sylvain le 10-12 : https://claude.ai/artifact/DHsEMYcgHFM6mL7s11KHSs ; mesure : Sylvain dit « wahou, je veux ça » sur la vraie page, et voit d'un coup d'œil un run bloqué"
-    status: todo
-    estimate: 2
-    visible: true
-    screen: page
     created: 2026-12-10
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }

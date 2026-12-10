@@ -4,7 +4,7 @@ code: 0
  M .cadence/raf.yaml
 == diff
 diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
-index <sha>..67c47a8 100644
+index <sha>..<sha> 100644
 --- a/.cadence/raf.yaml
 +++ b/.cadence/raf.yaml
 @@ -45,5 +45,5 @@ lots:

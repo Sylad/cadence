@@ -14,7 +14,10 @@ import { availableParallelism, tmpdir } from 'node:os';
 import { delimiter, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CAS, preparerFixture } from './golden-master-cas.mjs';
-import { SANS_SAUT_FINAL, VIDE, binaire, blancsVisibles, echapper, empreinte, entreeDe, exact, fichierNeuf, memeEntree, rendu } from './golden-master-rendu.mjs';
+import { empreinteArbre } from './golden-master-arbre.mjs';
+import {
+  IDENTITE, SANS_SAUT_FINAL, VIDE, binaire, binaireNormalise, blancsVisibles, echapper, entreeDe, exact, fichierNeuf, memeEntree, rendu,
+} from './golden-master-rendu.mjs';
 
 export { SANS_SAUT_FINAL, VIDE, binaire, blancsVisibles, echapper, exact, fichierNeuf, rendu };
 
@@ -129,18 +132,31 @@ function construireFixture(racine, env, pkg) {
  * objetsDuDepot : arbre, blob, tag) `<sha>`. Tout autre hexadécimal reste tel quel (revue r4 : `count=1234567` n'est pas un sha).
  * Un instant n'est jamais masqué : l'horloge figée ne bouge pas pendant un cas, ses secondes et ses millisecondes sont celles qu'écrit la commande.
  */
-export function normaliser(texte, { racine, pkg, version, chemins = [], commits = [], objets = [] }) {
+export function normaliser(texte, { racine, pkg, version, chemins = [], commits = [], objets = [], latin1 = false }) {
+  // `latin1` : le texte est un binaire lu octet par octet (normaliseur) ; un chemin s'y cherche par ses octets UTF-8.
+  const o = latin1 ? (s) => Buffer.from(s, 'utf8').toString('latin1') : (s) => s;
   // « retiré (3.1.0) », « plus lu depuis 3.1.0 », « retirées en 3.1.0 » : version d'un retrait écrite dans le code, qui ne bouge pas avec
   // le paquet (08-12 : le commit de version 3.1.0 la masquait et rompait le golden master dans le clone de release)
   const v = version && version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   let t = version ? texte.replace(new RegExp(`(?<!\\(|depuis |en )${v}`, 'g'), '<version>') : texte;
-  t = t.split(pkg).join('<PAQUET>');
-  for (const [chemin, etiquette] of chemins) t = t.split(chemin).join(etiquette);
+  t = t.split(o(pkg)).join('<PAQUET>');
+  for (const [chemin, etiquette] of chemins) t = t.split(o(chemin)).join(etiquette);
   return t
-    .split(racine).join('<RACINE>')
-    .split(DEPOT).join('<DEPOT>')
+    .split(o(racine)).join('<RACINE>')
+    .split(o(DEPOT)).join('<DEPOT>')
     .replace(/\b[0-9a-f]{7,40}\b/g, (h) => commits.find(([sha]) => sha.startsWith(h))?.[1] ?? (objets.some((o) => o.startsWith(h)) ? '<sha>' : h))
     .replace(/(?<![\w.,])\d+(?:[.,]\d+)? ?(?:ms|s)(?![\w'’])/g, '<durée>');
+}
+
+/**
+ * La normalisation d'un contenu avant son empreinte (L1043) : celle de normaliser, sur un texte ou sur les octets d'un binaire. Une empreinte prise
+ * sur le contenu brut changerait avec la racine temporaire ou la version du paquet, que le texte rendu, lui, masque.
+ */
+export function normaliseur(ctx) {
+  return {
+    texte: (t) => normaliser(t, ctx),
+    octets: (b) => Buffer.from(normaliser(b.toString('latin1'), { ...ctx, latin1: true }), 'latin1'),
+  };
 }
 
 /** Ce qui, dans .git, n'est pas lu ici : les objets et l'index (les commits et le diff le disent), les refs (lues par for-each-ref), les journaux. */
@@ -201,7 +217,7 @@ export function photographier({ projet, home, service, tmp, parent, cas, env = p
 }
 
 /** Les écarts entre deux photographies : refs ajoutées (+), retirées (-), déplacées (~) ; fichiers neufs, modifiés (mode compris), retirés. */
-export function ecartsHorsArbre(avant, apres) {
+export function ecartsHorsArbre(avant, apres, norm = IDENTITE) {
   const refs = [...new Set([...Object.keys(avant.refs), ...Object.keys(apres.refs)])].sort().flatMap((r) => {
     const [a, b] = [avant.refs[r], apres.refs[r]];
     if (a === b) return [];
@@ -212,7 +228,7 @@ export function ecartsHorsArbre(avant, apres) {
     const [a, b] = [avant.fichiers[f], apres.fichiers[f]];
     if (!b) return [`--- retiré : ${f}`];
     if (a && memeEntree(a, b)) return [];
-    return [fichierNeuf(f, b, { genre: a ? 'modifié' : 'neuf', marque: b.exec ? ' (exécutable)' : '' })];
+    return [fichierNeuf(f, b, { genre: a ? 'modifié' : 'neuf', marque: b.exec ? ' (exécutable)' : '', norm })];
   });
   return [refs.length > 0 && `== refs\n${refs.join('\n')}`, fichiers.length > 0 && `== hors de l'arbre suivi\n${fichiers.join('\n')}`].filter(Boolean).join('\n');
 }
@@ -259,22 +275,26 @@ export function objetsDuDepot(projet, env = process.env) {
  * Ce que le cas a laissé dans le dépôt (`base` : la ref de départ) : commits créés (étiquette, parent, sujet, empreinte du CONTENU de leur arbre,
  * auteur, committer, leurs dates, corps), état de l'index et de l'arbre (`git status --porcelain`, fichiers suivis : `MM a.txt`), diff depuis la
  * base (commité ou non), puis chaque binaire changé par sa taille et l'empreinte de son contenu (le diff n'en donne que l'id de blob, remplacé par
- * `<sha>`), fichiers neufs non suivis. Tout est rendu par rendu() : rien de rogné.
+ * `<sha>`), fichiers neufs non suivis. Tout est rendu par rendu() : rien de rogné. Chaque empreinte porte sur le contenu normalisé (`norm`,
+ * normaliseur : L1043), jamais sur le brut : un chemin du cas ou la version du paquet écrits dans un fichier suivi ne la changent pas.
  */
-export function etatGit(cwd, env, base = 'golden-base') {
+export function etatGit(cwd, env, base = 'golden-base', norm = IDENTITE) {
   const format = 'commit %H (parent %P) : %s%n%x00%T%nauteur : %an <%ae> %ad · commit : %cn <%ce> %cd%n%b';
-  // Le contenu d'un commit : l'empreinte de son arbre entier (chemins, modes, blobs), jamais le sha de l'arbre, que normaliser masquerait.
-  const contenu = (arbre) => `contenu : ${empreinte(git(cwd, env, 'ls-tree', '-r', '-z', '--full-tree', arbre))}`;
+  // Le contenu d'un commit : l'empreinte de son arbre, sur le contenu NORMALISÉ de chaque blob (scripts/golden-master-arbre.mjs).
+  const empreintes = new Map();
+  const contenu = (arbre) => `contenu : ${empreinteArbre(cwd, env, arbre, norm, empreintes)}`;
   const commits = git(cwd, env, 'log', '--reverse', `--date=format:${DATE_GIT}`, `--format=${format}`, `${base}..HEAD`)
     .replace(/\0([0-9a-f]+)$/gm, (_, arbre) => contenu(arbre)); // `%x00` : un corps de message ne contient pas d'octet nul
   const status = git(cwd, env, 'status', '--porcelain=v1', '--untracked-files=no');
-  const diff = git(cwd, env, 'diff', base, '--', '.');
+  // Les ids de blob d'en-tête (`index a..b`) : `<sha>`, toujours. Celui d'un fichier non indexé n'est pas un objet du dépôt, et il change avec
+  // le contenu brut (L1043) ; le corps du diff dit le contenu, normalisé, et un binaire est dit plus bas par sa taille et son empreinte.
+  const diff = git(cwd, env, 'diff', base, '--', '.').replace(/^index [0-9a-f]+\.\.[0-9a-f]+/gm, 'index <sha>..<sha>');
   const binaires = git(cwd, env, 'diff', '--numstat', '--no-renames', '-z', base, '--', '.').split('\0').filter((l) => l.startsWith('-\t-\t')).map((l) => {
     const f = l.slice(4);
-    return `--- binaire : ${f} (${existsSync(join(cwd, f)) ? entreeDe(join(cwd, f)).binaire ?? 'texte désormais' : 'retiré'})`;
+    return `--- binaire : ${f} (${existsSync(join(cwd, f)) ? (binaireNormalise(entreeDe(join(cwd, f)), norm) ?? 'texte désormais') : 'retiré'})`;
   });
   const neufs = noms(cwd, env, 'ls-files', '--others', '--exclude-standard');
-  const textes = neufs.map((f) => fichierNeuf(f, entreeDe(join(cwd, f))));
+  const textes = neufs.map((f) => fichierNeuf(f, entreeDe(join(cwd, f)), { norm }));
   return [
     commits && `== commits\n${rendu(commits)}`,
     status && `== status\n${rendu(status)}`,
@@ -342,8 +362,9 @@ async function jouerCas(cas, ctx) {
   const avant = photographier(zones);
   const bin = join(ctx.pkg, 'bin', `${cas.outil}.js`);
   const r = await lancer(process.execPath, [bin, ...cas.args], { cwd: cas.dans === 'dossier' ? dossier : projet, env: cadre.env });
-  const etat = [etatGit(projet, cadre.env), ecartsHorsArbre(avant, photographier(zones))].filter(Boolean).join('\n');
   const n = { ...ctx, chemins: cadre.chemins, commits: etiquettesCommits(projet, cadre.env), objets: objetsDuDepot(projet, cadre.env) };
+  const norm = normaliseur(n);
+  const etat = [etatGit(projet, cadre.env, 'golden-base', norm), ecartsHorsArbre(avant, photographier(zones), norm)].filter(Boolean).join('\n');
   const lignes = [`$ ${[cas.outil, ...cas.args.map(enMot)].join(' ')}${cas.dans === 'dossier' ? '   (depuis le dossier du projet)' : ''}`, `code: ${r.status ?? r.signal}`];
   const stdout = normaliser(r.stdout, n);
   if (stdout) lignes.push(ctx.aide !== undefined && stdout === ctx.aide ? RENVOI_AIDE : `== stdout\n${rendu(stdout)}`);

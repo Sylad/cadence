@@ -58,8 +58,14 @@ le numéro de version du paquet : une publication ne rompt pas le golden master.
 devient `<commit N>`, N étant sa génération dans le dépôt du cas (départagée par le sujet : `<commit N.2>`). Un sha
 qui nommerait un autre commit change donc d'étiquette. Un autre objet du dépôt du cas (arbre, blob, tag annoté, lus
 par `git cat-file --batch-all-objects`) devient `<sha>`. Tout autre hexadécimal reste tel quel (revue r4) :
-`count=1234567` et `count=2345678` ne se confondent plus. L'empreinte de blob d'un fichier modifié mais non indexé
-(`index <sha>..5c017f5`) n'est pas un objet du dépôt : elle reste, et ne dépend que du contenu.
+`count=1234567` et `count=2345678` ne se confondent plus. Les ids de blob d'en-tête d'un diff sont toujours `<sha>`,
+même celui d'un fichier modifié mais non indexé (`index <sha>..<sha>`) : il dépend du contenu brut, que le corps du
+diff dit déjà, normalisé (L1043).
+
+**Empreintes sur le contenu normalisé (L1043).** Toute empreinte (`contenu :` d'un commit, fichier de plus de 60
+lignes, binaire) porte sur le contenu après la même normalisation que le texte rendu ; un binaire est normalisé sur
+ses octets. Un cas qui écrit le chemin du cas ou la version du paquet dans un fichier suivi garde le même golden
+d'une racine temporaire, d'une machine ou d'une publication à l'autre.
 
 **Ce qui n'est ni effacé ni confondu (revues r2 et r3).** Rien d'autre n'est normalisé, et aucun contenu n'est rogné
 (sortie, fichier, commits, diff) :
@@ -79,7 +85,7 @@ par `git cat-file --batch-all-objects`) devient `<sha>`. Tout autre hexadécimal
 **Ce qui est enregistré.** Pour chaque cas : la commande, le code, stdout, stderr. Pour une écriture :
 
 - les commits créés, chacun avec son étiquette, son parent, l'empreinte du contenu de son arbre (`contenu : …`,
-  chemins, modes et blobs : un fichier ajouté puis retiré ne se confond pas avec un autre contenu), son auteur, son
+  chemins, modes et contenu normalisé de chaque blob : un fichier ajouté puis retiré ne se confond pas avec un autre contenu), son auteur, son
   committer et leurs deux dates (figées), son sujet et son corps ;
 - l'état de l'index et de l'arbre (`== status`, `git status --porcelain`, fichiers suivis) : `MM a.txt` dit un
   contenu indexé que l'arbre a rétabli, que le diff depuis la base ne montre pas (revue r4) ;

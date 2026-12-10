@@ -8,7 +8,7 @@ plan non commité : raf ne commite jamais (voulu, ce n'est pas un réglage), à 
  M .cadence/raf.yaml
 == diff
 diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
-index <sha>..6be09c2 100644
+index <sha>..<sha> 100644
 --- a/.cadence/raf.yaml
 +++ b/.cadence/raf.yaml
 @@ -19,13 +19,6 @@ lots:

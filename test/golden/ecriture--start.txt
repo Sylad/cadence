@@ -6,7 +6,7 @@ L2 → doing
  M .cadence/raf.yaml
 == diff
 diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
-index <sha>..dae77ba 100644
+index <sha>..<sha> 100644
 --- a/.cadence/raf.yaml
 +++ b/.cadence/raf.yaml
 @@ -16,9 +16,10 @@ lots:

@@ -6,7 +6,7 @@ L2 → dropped
  M .cadence/raf.yaml
 == diff
 diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
-index <sha>..16bb647 100644
+index <sha>..<sha> 100644
 --- a/.cadence/raf.yaml
 +++ b/.cadence/raf.yaml
 @@ -16,9 +16,12 @@ lots:

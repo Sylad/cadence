@@ -6,7 +6,7 @@ L7
  M .cadence/raf.yaml
 == diff
 diff --git a/.cadence/raf.yaml b/.cadence/raf.yaml
-index <sha>..8894aef 100644
+index <sha>..<sha> 100644
 --- a/.cadence/raf.yaml
 +++ b/.cadence/raf.yaml
 @@ -47,3 +47,9 @@ lots:

@@ -6905,10 +6905,12 @@ lots:
       - { date: 2026-12-09, text: "Précision 09-12 21:30 : ce lot ne refait pas le nettoyage de D-54/D-56 (L1029 et sous-lots a-h, L1040, faits du 03 au 05-12 : code mort, commentaires-récit, dossiers de src/, orchestrate retiré). Il fait la part que L1029 n'a pas faite : un seul arbre (v2/ rangé avec src/, un seul package.json, un seul tsconfig, un seul dossier de tests). Rien n'est retiré sur présomption : les briefs du banc encore lus (bras-A, bras-sequence-v2d, settings-*.json, publiés dans files) restent ; ce qui part doit être prouvé inutilisé par les outils de docs/etudes/nettoyage-L1029/ (v1.mjs, exports.mjs, graphe.mjs) rejoués." }
   - id: L1123
     title: "cadence run --sans-integration : le run garde ses commits sur sa branche (porte jouée, rien sur main), comme un run délégué, pour la revue d'abord (D-57). Vécu 10-12 07 h 47-07 h 54 : TROU big-blue 2 puis 3 places, aucun lot lançable — cadence et maritime « délégué seulement » parce que cadence run intègre lui-même sur main ; les autres projets de priority: n'ont presque plus de lot (0 à 3 todo). Le moteur lancera alors cadence et maritime sur Big-Blue avec l'option. Mesure : lignes TROU big-blue du moteur.log, cible 0 tant qu'un lot cadence/maritime est tirable ; flux rendu par jour (17,6 le 10-12, −31 %)"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-12-10
     started: 2026-12-10
+    review: { date: 2026-12-10, verdict: "conforme : revue auto d02881b5 (.cadence/revues/cadence-L1123.md), reporté sur main d02881b5", commit: d02881b50ad58df3c21a0e49a4dc6f1b4c8b9e75 }
+    finished: 2026-12-10
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

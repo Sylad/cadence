@@ -6418,6 +6418,7 @@ lots:
     created: 2026-12-03
     notes:
       - { date: 2026-12-03, text: "03-12 Sylvain : découper selon le critère (livrables indépendants, critère ouvert), pas selon la taille — chaque lot a un coût fixe (porte, 2 relectures, livraison). Règle posée dans regles/rituels-lead.md du dossier parent ; cadence pourrait le signaler au raf start (fiche sans liste finie de cas, ou plusieurs livrables)." }
+    review: { date: 2026-12-10, verdict: "non conforme : revue auto 0b966650 (.cadence/revues/cadence-L1044.md), reporté sur main f4ba7cd7", commit: f4ba7cd771e0533666bce4f28f9678e017ac1077 }
   - id: L1045
     title: "L1029 — b2. Config de la porte qualité (suite de L1033, mesurée dans docs/etudes/nettoyage-L1029.md §6) : knip.json sans l'entrée src/orchestrate/*.ts, suffixe ! sur les entrées et le projet (knip --production sans le faux yaml), .jscpd.json avec v2/src ; aucun autre changement"
     status: done

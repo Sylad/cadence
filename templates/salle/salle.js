@@ -2,7 +2,7 @@
 // un appareil glisse vers la balise de sa nouvelle étape (0,6 s, sa traînée avec lui), un éclair marque une intégration quand l'appareil arrive
 // à Intégré, une ligne neuve entre dans le fil. Rien d'autre ne bouge, et rien ne saute : la ligne d'alerte, la carte et « À bord » gardent leur
 // hauteur quelle que soit la vue (L1126/t1).
-import { boitesEtiquettes, cleRun, COLONNES_CADENCE, ordreColonnes, ecartEtiquette, depuisBloque, disposerCarte, duree, etiquetteRun, memoireCarte, minutesDepuis, RANGEES_DEFAUT, recouvre, sousEtiquette } from './disposition.mjs';
+import { boitesEtiquettes, cleRun, COLONNES_CADENCE, couper as couperTexte, ordreColonnes, depuisBloque, disposerCarte, duree, etiquetteRun, memoireCarte, minutesDepuis, perimeDepuis, RANGEES_DEFAUT, recouvre, sousEtiquette } from './disposition.mjs';
 
 const $ = (id) => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
@@ -24,7 +24,7 @@ const ETAPES = {
 const TRAJET_MS = 600;
 
 const canvas = document.createElement('canvas').getContext('2d');
-const mesurer = (t, taille = 13) => { canvas.font = `${taille}px B612, sans-serif`; return canvas.measureText(t).width; };
+const mesurer = (t, taille = 13, mono = false) => { canvas.font = `${taille}px ${mono ? '"B612 Mono", monospace' : 'B612, sans-serif'}`; return canvas.measureText(t).width; };
 
 let vue = null, choisi = null, evVus = null, dernierEv = '', dureeRendu = 0, vuesRecues = 0;
 /** Rangées, réserves et colonnes de la carte, gardées d'une vue à l'autre (disposition.mjs). */
@@ -35,6 +35,13 @@ const cle = (e) => JSON.stringify([e.heure, e.type, e.machine, e.lot, e.texte, e
 /** La clé du run d'un événement : celle de cleRun pour son run. */
 const cleEv = (e) => (e.run ? cleRun({ machine: e.machine, id: e.run }) : '');
 const tousRuns = () => (vue?.machines ?? []).flatMap((m) => m.runs);
+/**
+ * Ce qu'une machine dit quand ses runs ne sont plus actuels : injoignable (la lecture échoue), ou figée (lue, mais son instantané n'est plus
+ * réécrit : portable fermé, synchro arrêtée) ; rien pour une machine lue.
+ */
+const panneDe = (m) => (m.erreur ? `injoignable : ${m.erreur}` : m.figeDepuis ? `figée depuis ${hhmm(m.figeDepuis)} : son état n’est plus réécrit` : '');
+/** Depuis quand le run suivi n'est plus actuel (machine figée ou injoignable). */
+const vuADe = (r) => { const m = vue.machines.find((x) => x.nom === r.machine); return m && perimeDepuis(m); };
 
 function choisir(id) {
   choisi = id;
@@ -52,15 +59,17 @@ function enTete() {
   const runs = tousRuns(), n = (s) => runs.filter((r) => r.statut === s).length;
   const integres = vue.projets.reduce((t, p) => t + p.integresAujourdhui, 0);
   const lecture = vue.machines.filter((m) => m.enLecture), injoignables = vue.machines.filter((m) => m.erreur).length;
+  const figees = vue.machines.filter((m) => !m.erreur && m.figeDepuis).length;
   const pannes = vue.evenements.filter((e) => e.panne).length;
   const dernier = vue.evenements.find((e) => !e.panne), neuf = dernier && cle(dernier) !== dernierEv && dernierEv !== '';
   if (dernier) dernierEv = cle(dernier);
   const parts = [`${vue.machines.length} machine${vue.machines.length > 1 ? 's' : ''}`, `${vue.projets.length} projet${vue.projets.length > 1 ? 's' : ''}`];
   if (injoignables) parts.push(`${injoignables} injoignable${injoignables > 1 ? 's' : ''}`);
+  if (figees) parts.push(`${figees} figée${figees > 1 ? 's' : ''}`);
   if (pannes) parts.push(`${pannes} source${pannes > 1 ? 's' : ''} illisible${pannes > 1 ? 's' : ''}`);
   if (lecture.length) parts.push(`lecture de ${lecture.map((m) => m.nom).join(', ')}…`);
   parts.push(dernier ? `dernier événement ${hhmmss(dernier.heure)}` : 'aucun événement aujourd’hui');
-  $('sous-titre').innerHTML = `<span class="pouls${neuf ? ' bat' : ''}${injoignables || pannes ? ' ambre' : ''}"></span>${esc(parts.join(' · '))}`;
+  $('sous-titre').innerHTML = `<span class="pouls${neuf ? ' bat' : ''}${injoignables || figees || pannes ? ' ambre' : ''}"></span>${esc(parts.join(' · '))}`;
   $('sous-titre').title = parts.join(' · ');
   const chiffres = { vol: [n('vol'), ''], bloque: [n('bloque'), 'rouge'], attend: [n('attend'), 'a'], integres: [integres, 'm'] };
   for (const [k, [v, c]] of Object.entries(chiffres)) {
@@ -115,30 +124,25 @@ function carte() {
 }
 
 function route(r, m, c, C) {
-  const x0 = r.balises[0]?.x ?? c.gauche, x1 = r.balises.at(-1)?.x ?? c.largeur - 40, place = c.gauche - 24;
-  let o = `<text class="nom-machine" data-etiquette x="14" y="${r.y - 4}" fill="${C(m.erreur ? '--amber' : '--green')}" font-size="16" font-weight="700">${esc(couper(m.nom, place, 16))}</text>`;
+  const x0 = r.balises[0]?.x ?? c.gauche, x1 = r.balises.at(-1)?.x ?? c.largeur - 40, place = c.gauche - 24, panne = panneDe(m);
+  let o = `<text class="nom-machine" data-etiquette x="14" y="${r.y - 4}" fill="${C(panne ? '--amber' : '--green')}" font-size="16" font-weight="700">${esc(couper(m.nom, place, 16))}</text>`;
   const detail = [m.lire, m.creneaux ? `${m.creneaux} créneau${m.creneaux > 1 ? 'x' : ''}` : '', m.erreur && m.lu ? `dernière lecture ${hhmmss(m.lu)}` : ''].filter(Boolean).join(' · ');
   o += `<text x="14" y="${r.y + 14}" fill="${C('--dim')}" font-size="12">${esc(couper(m.libelle || detail, place, 12))}</text>`;
   if (m.libelle) o += `<text x="14" y="${r.y + 30}" fill="${C('--dim')}" font-size="11">${esc(couper(detail, place, 11))}</text>`;
   if (m.enLecture || (m.erreur && !m.runs.length)) {
     o += `<line x1="${x0}" y1="${r.y}" x2="${x1}" y2="${r.y}" stroke="${C(m.erreur ? '--amber' : '--edge')}" stroke-width="2" stroke-dasharray="6 6"/>`;
-    const t = m.erreur ? `injoignable : ${m.erreur}` : 'lecture…';
+    const t = panne || 'lecture…';
     return `${o}<text class="etat-route" data-etiquette x="${x0}" y="${r.y + 16}" fill="${C(m.erreur ? '--amber' : '--dim')}" font-size="12">${esc(couper(t, x1 - x0, 12))}</text>`;
   }
-  o += `<line x1="${x0}" y1="${r.y}" x2="${x1}" y2="${r.y}" stroke="${C(m.erreur ? '--amber' : '--mag')}" stroke-opacity=".45" stroke-width="2"${m.erreur ? ' stroke-dasharray="6 6"' : ''}/>`;
+  o += `<line x1="${x0}" y1="${r.y}" x2="${x1}" y2="${r.y}" stroke="${C(panne ? '--amber' : '--mag')}" stroke-opacity=".45" stroke-width="2"${panne ? ' stroke-dasharray="6 6"' : ''}/>`;
   for (const b of r.balises) o += `<path d="M${b.x} ${r.y - 6}l6 6-6 6-6-6z" fill="#05080d" stroke="${C(b.nom === 'Intégré' ? '--mag' : '--cyan')}" stroke-width="1.5"/>`;
   // sous la route, dans sa marge : jamais sur une rangée d'appareil ni sur une étiquette
-  if (m.erreur) o += `<text class="etat-route" data-etiquette x="${x0}" y="${r.y + 16}" fill="${C('--amber')}" font-size="11">${esc(couper(`injoignable : ${m.erreur}`, x1 - x0, 11))}</text>`;
+  if (panne) o += `<text class="etat-route" data-etiquette x="${x0}" y="${r.y + 16}" fill="${C('--amber')}" font-size="11">${esc(couper(panne, x1 - x0, 11))}</text>`;
   return o;
 }
 
 /** Un texte coupé (…) pour tenir dans `max` px. */
-function couper(t, max, taille) {
-  if (mesurer(t, taille) <= max) return t;
-  let s = t;
-  while (s.length > 1 && mesurer(`${s}…`, taille) > max) s = s.slice(0, -1);
-  return `${s}…`;
-}
+const couper = (t, max, taille) => couperTexte(t, max, (x) => mesurer(x, taille));
 
 /** Un élément SVG gardé d'une vue à l'autre (clé data-run), créé sans transition : un appareil neuf apparaît à sa place, il ne glisse pas depuis 0. */
 function garde(parent, id, classe, gardes) {
@@ -155,7 +159,7 @@ function garde(parent, id, classe, gardes) {
 function appareils(avions, trainees, c, C) {
   const gardes = new Set(), suivi = runSuivi(), suiviId = suivi && cleRun(suivi), neufs = [];
   for (const a of c.appareils) {
-    const r = a.run, col = C(COULEUR[r.statut]), ecart = ecartEtiquette(r), tx = a.gauche ? -ecart : ecart, ancre = a.gauche ? 'end' : 'start';
+    const r = a.run, col = C(COULEUR[r.statut]), e = a.etiquette, tx = (a.gauche ? e.fin : e.debut) - a.x, ancre = a.gauche ? 'end' : 'start';
     // la traînée part de la balise Lancé et s'allonge avec l'appareil (sa largeur glisse en même temps que lui)
     const { g: t } = garde(trainees, a.id, 'trainee', gardes);
     if (!t.firstChild) t.innerHTML = '<rect x="0" y="-1.5" height="3" rx="1.5" fill-opacity=".5"/>';
@@ -167,13 +171,14 @@ function appareils(avions, trainees, c, C) {
       g.classList.add('arrive');
       setTimeout(() => g.classList.remove('arrive'), TRAJET_MS + 1_200);
     }
-    g.setAttribute('aria-label', `${etiquetteRun(r)} : ${a.eclair ? 'intégré' : r.etape}, ${r.statut === 'vol' ? 'en vol' : r.raison}`);
+    g.setAttribute('aria-label', `${etiquetteRun(r)} : ${a.eclair ? 'intégré' : r.etape}, ${r.statut !== 'vol' ? r.raison : a.vuA ? `vu à ${hhmm(a.vuA)}` : 'en vol'}`);
     g.classList.toggle('choisi', a.id === suiviId);
     // le contenu n'est réécrit que s'il change : choisir un run, ou relire la même vue, n'interrompt ni trajet ni éclair
-    const sous = sousEtiquette(r), titre = etiquetteRun(r, a.eclair), sig = JSON.stringify([r.statut, a.eclair, col, tx, sous, titre]);
-    // une ligne au-dessus de l'appareil, comme la maquette v2 (jamais sur sa traînée) : le lot, puis l'étape et le temps (ou le blocage)
-    const texte = `<text x="${tx}" y="-9" text-anchor="${ancre}" font-size="13"><tspan fill="${a.eclair ? col : C('--ink')}">${esc(titre)}</tspan>`
-      + `<tspan class="mono" fill="${col}" font-size="12"${r.statut === 'bloque' ? ' font-weight="700"' : ''}> · ${esc(sous)}</tspan></text>`;
+    const sig = JSON.stringify([r.statut, a.eclair, col, tx, ancre, e.titre, e.suite, e.complet]);
+    // une ligne au-dessus de l'appareil, comme la maquette v2 (jamais sur sa traînée) : le lot, puis l'étape et le temps (ou le blocage) ;
+    // coupée par la disposition quand un appareil voisin est sur son chemin, elle dit alors son texte entier au survol (title)
+    const texte = `${e.coupee ? `<title>${esc(e.complet)}</title>` : ''}<text x="${tx}" y="-9" text-anchor="${ancre}" font-size="13"><tspan fill="${a.eclair ? col : C('--ink')}">${esc(e.titre)}</tspan>`
+      + `<tspan class="mono" fill="${col}" font-size="12"${r.statut === 'bloque' ? ' font-weight="700"' : ''}>${esc(e.suite)}</tspan></text>`;
     if (g.dataset.sig !== sig) {
       g.dataset.sig = sig;
       g.innerHTML = (r.statut === 'bloque' ? `<circle r="20" fill="${col}" fill-opacity=".15" stroke="${col}" stroke-width="1.5"/>` : '')
@@ -203,22 +208,23 @@ function cartesEtroites() {
     const balises = m.runs.length ? ordreColonnes([COLONNES_CADENCE, ...m.runs.map((r) => r.etapes.map((e) => e.nom))]).filter((b) => vues.has(b)) : ['Lancé', 'Session', 'Porte', 'Intégré'];
     const n = Math.max(m.creneaux ?? RANGEES_DEFAUT, lignesVues.get(m.nom) ?? 0, m.runs.length);
     lignesVues.set(m.nom, n);
-    const detail = m.erreur ? `injoignable : ${m.erreur}${m.lu ? ` · dernière lecture ${hhmmss(m.lu)}` : ''}` : [m.libelle, m.lire].filter(Boolean).join(' · ');
+    const panne = panneDe(m);
+    const detail = panne ? `${panne}${m.erreur && m.lu ? ` · dernière lecture ${hhmmss(m.lu)}` : ''}` : [m.libelle, m.lire].filter(Boolean).join(' · ');
     const corps = m.enLecture ? '<p class="libre">lecture…</p>'
-      : m.runs.length ? `<ul class="lignes-runs">${m.runs.map((r) => ligneRun(r, suiviId)).join('')}</ul>` : '<p class="libre">libre · aucun run</p>';
-    return `<div class="machine${m.erreur ? ' panne-m' : ''}"><div class="mt"><b>${esc(m.nom)}</b><span class="md" title="${esc(detail)}">${esc(detail)}</span></div>`
+      : m.runs.length ? `<ul class="lignes-runs">${m.runs.map((r) => ligneRun(r, suiviId, perimeDepuis(m))).join('')}</ul>` : '<p class="libre">libre · aucun run</p>';
+    return `<div class="machine${panne ? ' panne-m' : ''}"><div class="mt"><b>${esc(m.nom)}</b><span class="md" title="${esc(detail)}">${esc(detail)}</span></div>`
       + `<div class="balises">${balises.map((b) => `<span class="balise${b === 'Intégré' ? ' integ' : ''}" title="${esc(b)}">${esc(b)}</span>`).join('')}</div>`
       + `<div class="corps" style="--lignes:${n}">${corps}</div></div>`;
   }).join('');
 }
 
-function ligneRun(r, suiviId) {
+function ligneRun(r, suiviId, vuA) {
   const sans = r.statut === 'fini' && !r.integre; // fini sans intégration : ni éclair ni magenta, réservés à l'intégration (revue L1126)
   const av = sans ? '✓' : { vol: '✈', attend: '✈', bloque: '⛔', fini: '⚡' }[r.statut];
-  const etat = r.statut === 'vol' ? sousEtiquette(r) : `${r.etape.toLowerCase()} · ${r.statut === 'bloque' ? `BLOQUÉ ${duree(minutes(depuisBloque(r)))} · ` : ''}${r.raison}`;
+  const etat = r.statut === 'vol' ? sousEtiquette(r, Date.now(), vuA) : `${r.etape.toLowerCase()} · ${r.statut === 'bloque' ? `BLOQUÉ ${duree(minutes(depuisBloque(r)))} · ` : ''}${r.raison}`;
   return `<li class="lr ${r.statut}${sans ? ' sans' : ''}${cleRun(r) === suiviId ? ' choisi' : ''}" data-run="${esc(cleRun(r))}" role="button" tabindex="0"><span class="av" aria-hidden="true">${av}</span>`
-    + `<span class="n" data-etiquette>${esc(etiquetteRun(r))}</span><span class="d" data-etiquette>${esc(hhmm(r.debut))}</span>`
-    + `<span class="e" data-etiquette>${esc(etat)}</span></li>`;
+    + `<span class="n" data-etiquette title="${esc(etiquetteRun(r))}">${esc(etiquetteRun(r))}</span><span class="d" data-etiquette>${esc(hhmm(r.debut))}</span>`
+    + `<span class="e" data-etiquette title="${esc(etat)}">${esc(etat)}</span></li>`;
 }
 
 /**
@@ -237,14 +243,15 @@ function aBord() {
     return;
   }
   $('bord-nom').textContent = etiquetteRun(r);
-  $('bord-meta').textContent = [r.machine, r.modele, typeof r.cout === 'number' ? `${r.cout.toFixed(2).replace('.', ',')} $` : '', `lancé à ${hhmm(r.debut).replace(':', ' h ')}`]
+  const vuA = vuADe(r);
+  $('bord-meta').textContent = [vuA ? `${r.machine} (vu à ${hhmm(vuA)})` : r.machine, r.modele, typeof r.cout === 'number' ? `${r.cout.toFixed(2).replace('.', ',')} $` : '', `lancé à ${hhmm(r.debut).replace(':', ' h ')}`]
     .filter(Boolean).join(' · ');
   const chaine = $('chaine');
   chaine.innerHTML = r.etapes.map((e) => {
     const [c, quoi] = ETAPES[e.nom] ?? ['--dim', e.source ? 'déclarée par une source' : ''];
     let ss = 'en attente';
     if (e.etat === 'fait') ss = `✓ ${e.debut ? hhmm(e.debut) : ''}${e.debut && e.fin ? ` → ${hhmm(e.fin)}` : ''}`;
-    if (e.etat === 'actif') ss = `● depuis ${e.debut ? `${hhmm(e.debut)} (${duree(minutes(e.debut))})` : hhmm(r.debut)}`;
+    if (e.etat === 'actif') ss = `● depuis ${e.debut ? `${hhmm(e.debut)}${vuA ? '' : ` (${duree(minutes(e.debut))})`}` : hhmm(r.debut)}`; // pas de durée qui court sur un run qu'on ne voit plus
     if (e.etat === 'rouge') ss = `✕ ${r.raison}`;
     return `<div class="st ${e.etat}" style="--c:var(${c})"><b title="${esc(e.nom)}">${esc(e.nom)}</b><i>${esc(quoi)}</i><div class="pb"><span></span></div>`
       + `<span class="ss" title="${esc(ss)}">${esc(ss)}</span></div>`;
@@ -301,10 +308,18 @@ function mesurer2() {
     const a = visibles[i].b, b = visibles[j].b;
     if (recouvre({ x: a.x, y: a.y, l: a.width, h: a.height }, { x: b.x, y: b.y, l: b.width, h: b.height })) chevauchements.push([visibles[i].el.textContent, visibles[j].el.textContent]);
   }
-  $('mesure').textContent = JSON.stringify({ largeur: innerWidth, etiquettes: visibles.length, chevauchements,
+  $('mesure').textContent = JSON.stringify({ largeur: innerWidth, etiquettes: visibles.length, chevauchements, sousAppareil: sousAppareils(),
     defilement: document.documentElement.scrollWidth > innerWidth, appareils: document.querySelectorAll('#avions .appareil').length,
     lignes: document.querySelectorAll('.lr').length, bloques: new Set([...document.querySelectorAll('#alertes [data-run]')].map((el) => el.dataset.run)).size,
     police: document.fonts.check('13px B612'), rendreMs: Math.round(dureeRendu) });
+}
+
+/** Les étiquettes d'appareil qui passent sous un autre appareil ou ce qui l'entoure (halo, disque d'un bloqué, anneaux) : boîtes posées. */
+function sousAppareils() {
+  const apps = [...document.querySelectorAll('#avions .appareil')].map((g) => ({ g, e: g.querySelector('[data-etiquette]').getBoundingClientRect(),
+    formes: [...g.querySelectorAll(':scope > path, :scope > circle:not(.eclat), :scope > .anneaux circle')].map((f) => f.getBoundingClientRect()) }));
+  const touche = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  return apps.flatMap((a) => apps.filter((b) => b !== a && a.e.width && b.formes.some((f) => touche(a.e, f))).map((b) => [a.g.dataset.run, b.g.dataset.run]));
 }
 
 /** Pour les tests dans un vrai navigateur : la durée du dernier rendu et ce que la page garde d'une vue à l'autre (rien ne doit croître). */

@@ -6,6 +6,8 @@
 // Revue L1126/t1 : les colonnes de la chaîne de cadence run sont là dès la première vue (une étape « Revue » qui apparaît ne déplace plus les
 // appareils des autres colonnes) ; l'étiquette tient sur une ligne, comme dans la maquette v2, et une route réserve 5 rangées de 26 px (la
 // hauteur des 3 rangées de 38 px d'avant) : le 4e et le 5e run d'une machine entrent dans une rangée libre, rien ne pousse la page.
+// Passe 4 (revue du 10-12 21 h 42) : une étiquette ne passe ni sous un appareil voisin ni sous son halo — elle commence après celui qui couvre
+// son départ et s'arrête, coupée (…), avant le suivant (poserEtiquette) ; les runs d'une machine figée ou injoignable disent « vu à HH:MM ».
 
 /**
  * Les colonnes de la carte dès la première vue : la chaîne que note cadence run (salle-etapes.ts), dans son ordre. Une étape qu'aucune ne porte
@@ -123,14 +125,14 @@ export function disposerCarte(machines, largeur, mesurer, maintenant = Date.now(
     for (const r of runs) {
       const id = cleRun(r), rang = aRangs.get(id), eclair = r.statut === 'fini';
       const x = xDe.get(eclair ? 'Intégré' : r.etape) ?? colonnes[0].x;
-      const largeurEtiquette = mesurer(etiquetteRun(r, eclair), 13) + mesurer(` · ${sousEtiquette(r, maintenant)}`, 12);
       rangs.set(id, rang);
       appareils.push({ id, run: r, machine: m.nom, rang, x, y: yLigne - HAUTEUR_RANGEE / 2 - rang * HAUTEUR_RANGEE, eclair, depart: Math.min(xLance, x),
-        largeur: largeurEtiquette, gauche: x + ecartEtiquette(r) + largeurEtiquette > largeur - 8 });
+        vuA: perimeDepuis(m) });
     }
     y += hauteur;
   }
   memoire.rangs = rangs;
+  for (const a of appareils) Object.assign(a, poserEtiquette(a, appareils, largeur, mesurer, maintenant));
   return { largeur, hauteur: y + 14, gauche, haut, colonnes, libelles: { lignes: libelles.lignes, n: memoire.lignes }, routes, appareils };
 }
 
@@ -143,24 +145,90 @@ export const depuisBloque = (r) => r.fin ?? r.dernier;
 export const duree = (m) => (m < 1 ? '< 1 min' : m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`);
 export const minutesDepuis = (iso, maintenant = Date.now()) => Math.max(0, Math.floor((maintenant - Date.parse(iso)) / 60_000));
 
-/** Les deux lignes de l'étiquette d'un appareil ; un run intégré porte l'éclair. */
+/**
+ * Depuis quand les runs d'une machine ne sont plus actuels : l'heure de son dernier instantané quand il est figé (`figeDepuis`, posé par le
+ * serveur) ou quand elle est injoignable ; rien pour une machine lue.
+ */
+export const perimeDepuis = (m) => m.figeDepuis ?? (m.erreur ? m.lu : undefined);
+
+/** Le début de l'étiquette d'un appareil ; un run intégré porte l'éclair. */
 export const etiquetteRun = (r, eclair = false) => `${eclair ? '⚡ ' : ''}${r.lot ? `${r.projet}:${r.lot}` : r.projet}`;
 /**
- * La seconde ligne : l'étape et le temps de vol depuis le lancement (celui de l'étape est dans « À bord ») ; bloqué : depuis quand ;
- * intégré : à quelle heure.
+ * La suite : l'étape et le temps de vol depuis le lancement (celui de l'étape est dans « À bord ») ; bloqué : depuis quand ;
+ * intégré : à quelle heure. `vuA` (perimeDepuis de sa machine) : un run en vol d'une machine figée ou injoignable ne compte plus son temps
+ * de vol, il dit quand il a été vu pour la dernière fois.
  */
-export function sousEtiquette(r, maintenant = Date.now()) {
+export function sousEtiquette(r, maintenant = Date.now(), vuA = undefined) {
   if (r.statut === 'bloque') return `BLOQUÉ ${duree(minutesDepuis(depuisBloque(r), maintenant))}`;
   if (r.statut === 'attend') return r.raison;
   if (r.statut === 'fini') return r.integre && r.fin ? `intégré à ${hhmm(r.fin)}` : r.raison;
+  if (vuA) return `${r.etape.toLowerCase()} · vu à ${hhmm(vuA)}`;
   return `${r.etape.toLowerCase()} · en vol ${duree(minutesDepuis(r.debut, maintenant))}`;
 }
 
-/** L'écart entre l'appareil et son étiquette : plus grand pour un bloqué, que cerne un halo rouge. */
-export const ecartEtiquette = (r) => (r.statut === 'bloque' ? 24 : 18);
+/** Ce qui entoure un appareil sur la carte (salle.js le dessine) : son halo, le disque d'un bloqué, les anneaux d'un intégré. */
+export const rayonAppareil = (r) => (r.statut === 'bloque' ? 20 : r.statut === 'fini' ? 30 : 13);
+/** L'écart entre l'appareil et son étiquette : au-delà de ce qui l'entoure. */
+export const ecartEtiquette = (r) => (r.statut === 'bloque' ? 24 : r.statut === 'fini' ? 36 : 18);
+/** Le vide gardé entre une étiquette et ce qui entoure un appareil voisin ; la boîte d'une étiquette, au-dessus de son appareil. */
+const JEU = 6, HAUT_ETIQUETTE = 22, BAS_ETIQUETTE = 4, MARGE_BANDE = 3;
 
-/** Les boîtes des étiquettes posées (pour la vérification par mesure : aucune ne recouvre une autre). */
+/** Un texte coupé (…) pour tenir dans `max` px ; vide quand même « … » n'y tient pas. */
+export function couper(t, max, mesure) {
+  if (mesure(t) <= max) return t;
+  let s = t;
+  while (s.length > 0 && mesure(`${s}…`) > max) s = s.slice(0, -1);
+  return s || mesure('…') <= max ? `${s}…` : '';
+}
+
+/** L'étiquette dans `max` px : entière, sinon sa suite coupée, sinon son titre coupé seul (la suite n'est jamais montrée sans le titre). */
+function couperEtiquette(titre, suite, max, mesurer) {
+  const l1 = mesurer(titre, 13), mono = (t) => mesurer(t, 12, true);
+  if (l1 + mono(suite) <= max) return { titre, suite, largeur: l1 + mono(suite), coupee: false };
+  if (l1 + mono('…') <= max) { const s = couper(suite, max - l1, mono).replace(/[ ·]+…$/, '…'); return { titre, suite: s, largeur: l1 + mono(s), coupee: true }; }
+  const t = couper(titre, max, (x) => mesurer(x, 13));
+  return { titre: t, suite: '', largeur: t ? mesurer(t, 13) : 0, coupee: true };
+}
+
+/**
+ * La place libre d'une étiquette, comptée dans son sens (vers la droite, ou vers la gauche quand `sens` vaut -1) : de `u0` à `u1`. Chaque
+ * `obstacle` [début, fin] est un appareil voisin avec ce qui l'entoure : celui qui couvre le départ le repousse, le suivant l'arrête.
+ */
+function placeLibre(u0, u1, obstacles) {
+  let debut = u0, fin = u1;
+  for (const [o0, o1] of obstacles.sort((p, q) => p[0] - q[0])) {
+    if (o1 <= debut) continue;
+    if (o0 > debut) { fin = Math.min(fin, o0); break; }
+    debut = o1;
+  }
+  return [debut, Math.max(debut, fin)];
+}
+
+/**
+ * L'étiquette d'un appareil, sur une ligne au-dessus de lui : à droite, ou à gauche quand elle sortirait de la carte ; jamais hors de la carte. Elle ne passe sous aucun
+ * autre appareil ni sous son halo (revue L1126/t1, mineur 5) : coupée (…) si la place manque, le texte entier restant dit au survol (`complet`).
+ */
+function poserEtiquette(a, appareils, largeur, mesurer, maintenant) {
+  const r = a.run, titre = etiquetteRun(r, a.eclair), suite = ` · ${sousEtiquette(r, maintenant, a.vuA)}`;
+  const entiere = mesurer(titre, 13) + mesurer(suite, 12, true), ecart = ecartEtiquette(r);
+  // à droite si elle y tient entière ; sinon à gauche si elle y tient, ou s'il y a là plus de place (elle sera coupée)
+  const aDroite = largeur - 8 - a.x - ecart, aGauche = a.x - ecart - 8;
+  const gauche = entiere > aDroite && (entiere <= aGauche || aGauche > aDroite), sens = gauche ? -1 : 1;
+  const haut = a.y - HAUT_ETIQUETTE - MARGE_BANDE, bas = a.y - BAS_ETIQUETTE + MARGE_BANDE;
+  const obstacles = appareils.filter((b) => b !== a && b.y - rayonAppareil(b.run) < bas && haut < b.y + rayonAppareil(b.run))
+    .map((b) => [sens * b.x - rayonAppareil(b.run) - JEU, sens * b.x + rayonAppareil(b.run) + JEU]);
+  const [u0, u1] = placeLibre(sens * a.x + ecart, gauche ? -8 : largeur - 8, obstacles);
+  const e = couperEtiquette(titre, suite, u1 - u0, mesurer);
+  return { gauche, largeur: e.largeur, etiquette: { titre: e.titre, suite: e.suite, coupee: e.coupee, complet: `${titre}${suite}`,
+    debut: gauche ? -u0 - e.largeur : u0, fin: gauche ? -u0 : u0 + e.largeur } };
+}
+
+/** Les boîtes des étiquettes posées (pour la vérification par mesure : aucune ne recouvre une autre, ni un appareil voisin). */
 export function boitesEtiquettes(carte) {
-  return carte.appareils.map((a) => ({ id: a.id, x: a.gauche ? a.x - ecartEtiquette(a.run) - a.largeur : a.x + ecartEtiquette(a.run),
-    y: a.y - 22, l: a.largeur, h: 18 }));
+  return carte.appareils.map((a) => ({ id: a.id, x: a.etiquette.debut, y: a.y - HAUT_ETIQUETTE, l: a.largeur, h: HAUT_ETIQUETTE - BAS_ETIQUETTE }));
+}
+
+/** Les boîtes des appareils avec ce qui les entoure (halo, disque d'un bloqué, anneaux d'un intégré). */
+export function boitesAppareils(carte) {
+  return carte.appareils.map((a) => { const n = rayonAppareil(a.run); return { id: a.id, x: a.x - n, y: a.y - n, l: 2 * n, h: 2 * n }; });
 }

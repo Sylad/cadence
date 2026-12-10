@@ -300,6 +300,7 @@ describe.skipIf(!CHROME || !existsSync(CHROME))('L1126 mesure dans un vrai navig
     const html = await dom(`${url}?mesure`, largeur);
     const m = JSON.parse(/<pre id="mesure"[^>]*>([^<]*)<\/pre>/.exec(html)![1]!.replace(/&quot;/g, '"').replace(/&amp;/g, '&')) as Record<string, unknown>;
     expect(m.chevauchements).toEqual([]);
+    expect(m.sousAppareil).toEqual([]); // passe 4 : ni sous un appareil voisin, ni sous son halo, son disque ou ses anneaux
     expect(m.defilement).toBe(false);
     expect(m.bloques).toBe(2);
     expect(m.police).toBe(true);

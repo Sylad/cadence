@@ -73,18 +73,22 @@ export async function lireMachineDistante(m: MachineConfig): Promise<EtatMachine
   return lireSortie(await lancer('ssh', ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', m.hote!, distante]), m.nom);
 }
 
-/** Une heure sans date jusqu'à 10 min dans le futur est d'aujourd'hui (horloges de deux machines un peu décalées) ; au-delà, d'hier. */
+/** Une heure sans date jusqu'à 10 min dans le futur est acceptée telle quelle (horloges de deux machines un peu décalées). */
 const AVANCE_HORLOGE_MS = 10 * 60_000;
 
 /**
- * « 14:27 » ou « 14:27:41 » : la dernière fois qu'il a été cette heure locale — aujourd'hui, sauf si c'est plus de 10 min dans le futur : alors
- * hier (revue L1126/t1 : à 00 h 01, une ligne « 23:58 » est d'hier, pas de demain) ; sinon une date ISO.
+ * « 14:27 » ou « 14:27:41 » : la dernière fois qu'il a été cette heure locale, à 10 min d'avance près — aujourd'hui ; hier si c'est plus de
+ * 10 min dans le futur (revue L1126/t1 : à 00 h 01, une ligne « 23:58 » est d'hier) ; demain si c'est alors dans moins de 10 min (passe 4 :
+ * « 00:02 » écrit par une horloge en avance et lu à 23 h 55 est de la minute qui vient, pas d'il y a 23 h 53) ; sinon une date ISO.
  */
 export function heureDe(champ: string, maintenant: Date): string | null {
   const hm = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(champ);
   if (hm) {
     const d = new Date(maintenant);
     d.setHours(Number(hm[1]), Number(hm[2]), Number(hm[3] ?? 0), 0);
+    const demain = new Date(d);
+    demain.setDate(d.getDate() + 1);
+    if (demain.getTime() - maintenant.getTime() <= AVANCE_HORLOGE_MS) return demain.toISOString();
     if (d.getTime() - maintenant.getTime() > AVANCE_HORLOGE_MS) d.setDate(d.getDate() - 1);
     return d.toISOString();
   }

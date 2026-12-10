@@ -78,3 +78,27 @@ export async function navigateur(largeur: number, hauteur = 1400) {
     fermer: async () => { ws.close(); chrome.kill('SIGKILL'); await new Promise((ok) => chrome.once('exit', ok)); },
   };
 }
+
+/** Une expression qui attend (au plus 5 s) que `cond` soit vraie dans la page. */
+const quand = (cond: string) => `new Promise((ok, ko) => { const t0 = performance.now(); (function f() {
+  if (${cond}) ok(true); else if (performance.now() - t0 > 5000) ko(new Error('attente : ${cond.replace(/'/g, '')}')); else requestAnimationFrame(f); })(); })`;
+
+/**
+ * La page de la salle ouverte à `largeur` px sur un serveur de vues, sa première vue rendue ; `pousser` envoie une vue et attend son rendu.
+ * `fermer` reçoit de quoi tout arrêter (le test le joue dans son afterEach).
+ */
+export async function pageDeVues(largeur: number, premiere: VueSalle, fermer: (() => Promise<void>)[]) {
+  const s = await serveurDeVues();
+  fermer.push(s.fermer);
+  s.pousser(premiere);
+  const n = await navigateur(largeur);
+  fermer.push(n.fermer);
+  await n.aller(s.url);
+  await n.eval(quand(`document.fonts.status === 'loaded' && window.salleEtat && window.salleEtat().vues >= 1`));
+  const pousser = async (v: VueSalle) => {
+    const vues = await n.eval<number>('window.salleEtat().vues');
+    s.pousser(v);
+    await n.eval(quand(`window.salleEtat().vues > ${vues}`));
+  };
+  return { n, pousser };
+}

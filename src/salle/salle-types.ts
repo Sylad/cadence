@@ -61,6 +61,11 @@ export interface MachineSalle {
   lu?: string;
   /** La dernière lecture a échoué : pourquoi ; `runs` reste celui de la dernière lecture réussie. */
   erreur?: string;
+  /**
+   * Lue, mais son instantané n'est plus réécrit (portable fermé, synchro arrêtée) : l'heure de cet instantané, posée par la salle qui le lit
+   * quand il a plus de 5 min et ne change plus (salle-fige.ts). La page dit « figée depuis HH:MM ».
+   */
+  figeDepuis?: string;
   /** Pas encore lue (la première lecture d'une machine distante est en cours). */
   enLecture?: boolean;
   runs: RunSalle[];

@@ -7,6 +7,7 @@ import { extname, join } from 'node:path';
 import { PACKAGE_ROOT } from '../session-claude/snapshot.js';
 import type { ConfigSalle, MachineConfig } from './salle-config.js';
 import { etapesDesSources, filDeBord } from './salle-evenements.js';
+import { aLInstant, suivreLu, type SuiviLu } from './salle-fige.js';
 import { runsLocaux } from './salle-local.js';
 import { commits30, echelle } from './salle-projets.js';
 import { heurePanne, lireMachineDistante, lireSources, type Pannes } from './salle-sources.js';
@@ -47,12 +48,12 @@ function machineLocale(m: MachineConfig, e: EntreesSalle, maintenant: Date, memo
 /** La vue : les machines dans l'ordre de la config, leurs runs enrichis des étapes de source, le fil et l'échelle. */
 function composerVue(machines: (MachineSalle | undefined)[], sources: Evenement[], o: { config: ConfigSalle; projets: string[];
   commits: Map<string, number | null>; maintenant: Date; erreur?: string }): VueSalle {
-  const vues = o.config.machines.map((m, i): MachineSalle => {
-    const lue = machines[i];
-    if (!lue) return { nom: m.nom, libelle: m.libelle, lire: m.lire, ...(m.creneaux ? { creneaux: m.creneaux } : {}), runs: [], enLecture: true };
-    return { ...lue, runs: etapesDesSources(lue.runs, sources) };
-  });
-  const runs = vues.flatMap((m) => m.runs);
+  const lues = o.config.machines.map((m, i): MachineSalle => machines[i] ?? { ...enTete(m), runs: [], enLecture: true });
+  // revue L1126/t1 (majeur 2) : les étapes de source sont réparties sur les runs de toutes les machines à la fois — une ligne sans machine va à
+  // un seul run de son lot, pas à un run par machine
+  const runs = etapesDesSources(lues.flatMap((m) => m.runs), sources);
+  let i = 0;
+  const vues = lues.map((m): MachineSalle => ({ ...m, runs: m.runs.map(() => runs[i++]!) }));
   return {
     maintenant: o.maintenant.toISOString(), machines: vues, bloqueApresMin: o.config.bloqueApresMin,
     evenements: filDeBord(runs, sources, o.config.bloqueApresMin),
@@ -113,6 +114,9 @@ export function serveurSalle(e: EntreesSalle) {
   const machines = new Map<string, MachineSalle>(), evsDistants = new Map<string, Evenement[]>();
   const commits = new Map<string, number | null>(), clients = new Set<ServerResponse>();
   const memoire = new Map<string, unknown>(), pannes: Pannes = new Map(), pannesDistantes: Pannes = new Map();
+  /** L'heure `lu` de chaque machine distante, suivie d'une lecture à l'autre : un instantané qui ne change plus est figé (salle-fige.ts). */
+  const suivi = new Map<string, SuiviLu>();
+
   let vue = composerVue(e.config.machines.map(() => undefined), [], { config: e.config, projets: e.projets, commits, maintenant: maintenant() });
   let envoyee = '', comptage = false, ferme = false;
   /** Une lecture en cours par machine distante : une machine lente ne retarde pas les autres, et deux lectures d'une même machine ne se croisent pas. */
@@ -124,8 +128,8 @@ export function serveurSalle(e: EntreesSalle) {
     const t = maintenant();
     for (const m of e.config.machines) if (m.lire === 'local') machines.set(m.nom, machineLocale(m, e, t, memoire));
     const sources = [...lireSources(e.config.sources, t, pannes), ...evenementsDistants(evsDistants, pannesDistantes, t)];
-    vue = composerVue(e.config.machines.map((m) => machines.get(m.nom)), sources, { config: e.config, projets: e.projets, commits, maintenant: t,
-      ...(e.erreur ? { erreur: e.erreur } : {}) });
+    const vues = e.config.machines.map((m) => aLInstant(machines.get(m.nom), suivi.get(m.nom), t, e.config.bloqueApresMin));
+    vue = composerVue(vues, sources, { config: e.config, projets: e.projets, commits, maintenant: t, ...(e.erreur ? { erreur: e.erreur } : {}) });
     const s = sansHeure(vue);
     if (s !== envoyee) { envoyee = s; const data = `data: ${JSON.stringify(vue)}\n\n`; for (const c of clients) c.write(data); }
     return vue;
@@ -141,6 +145,7 @@ export function serveurSalle(e: EntreesSalle) {
         if (avant.erreur) machines.set(m.nom, { ...avant, erreur: `instantané du ${new Date(lu.lu).toTimeString().slice(0, 8)}, plus ancien que celui affiché` });
       } else {
         evsDistants.set(m.nom, lu.evenements ?? []);
+        suivi.set(m.nom, suivreLu(suivi.get(m.nom), lu.lu, maintenant().getTime()));
         machines.set(m.nom, { ...enTete(m), lu: lu.lu, runs: lu.runs });
       }
     } catch (x) {

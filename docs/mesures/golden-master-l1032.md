@@ -74,6 +74,17 @@ même `�`) s'écrit `--- non UTF-8 : a.txt (binaire, 8 octets, empreinte …)`
 `.gitattributes` et resté texte, `--- binaire : x.dat (texte désormais, 11 octets, empreinte …)`. Un fichier neuf ou
 photographié non UTF-8 s'écrit comme un binaire. Tests : `test/golden-master-fidele-l1043.test.ts`.
 
+**Ce que git cache (revue de L1043).** Le diff se lit sans textconv ni pilote externe (`--no-textconv --no-ext-diff`).
+Un fichier suivi que git filtre (clean de `.gitattributes`, fins de ligne) s'écrit
+`--- sur disque : x.f (filtré par git, N octets, empreinte …)`. L'index s'écrit dans une section `== index` (diff
+depuis la base et `contenu : <empreinte>` normalisée) quand il diffère de l'arbre de travail et de `HEAD` ; sinon il
+est l'un des deux, et le status dit lequel : aucun golden enregistré ne change. Une cible de lien non UTF-8 s'écrit
+`lien, cible non UTF-8 : binaire, N octets, empreinte …`. Un nom de fichier garde son en-tête sur une ligne (`␤`
+pour un saut de ligne). Un fichier suivi devenu dossier est retiré ; un dépôt git imbriqué non suivi s'écrit
+`--- neuf : sub/ (dépôt git imbriqué, .git non lu)` puis ses fichiers. La version du paquet n'est gardée que dans
+les phrases de retrait (`retiré (x.y.z)`, `retirées en x.y.z`, `lu depuis x.y.z`) : `Cadence (3.1.1)` est masqué.
+Tests : `test/golden-master-revue-l1043.test.ts`.
+
 **Ce qui n'est ni effacé ni confondu (revues r2 et r3).** Rien d'autre n'est normalisé, et aucun contenu n'est rogné
 (sortie, fichier, commits, diff) :
 

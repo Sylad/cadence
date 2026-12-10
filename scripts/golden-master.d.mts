@@ -7,7 +7,7 @@ export function optionsNode(module: string): string;
 export const DELAI_CAS: number;
 export const PAS_HORLOGE: number;
 export const DATE_GIT: string;
-export interface Entree { texte?: string; binaire?: string; brut?: Buffer; lien?: string; exec: boolean }
+export interface Entree { texte?: string; binaire?: string; brut?: Buffer; lien?: string; lienBrut?: Buffer; dossier?: boolean; exec: boolean }
 /** La normalisation d'un contenu avant son empreinte (L1043). */
 export interface Normaliseur { texte: (t: string) => string; octets: (b: Buffer) => Buffer }
 export interface Photographie { fichiers: Record<string, Entree>; refs: Record<string, string> }
@@ -21,6 +21,10 @@ export function exact(texte: string): string;
 export function blancsVisibles(texte: string): string;
 export function rendu(texte: string): string;
 export function binaire(brut: Buffer): string;
+export function texteFidele(brut: Buffer): string | undefined;
+export function contenuNormalise(brut: Buffer, norm?: Normaliseur): Buffer;
+export function entreeDe(chemin: string): Entree;
+export function nomVisible(nom: string): string;
 export function fichierNeuf(chemin: string, entree: Entree, options?: { genre?: string; marque?: string; norm?: Normaliseur }): string;
 export function etatGit(cwd: string, env: NodeJS.ProcessEnv, base?: string, norm?: Normaliseur): string;
 export function ecartsHorsArbre(avant: Photographie, apres: Photographie, norm?: Normaliseur): string;

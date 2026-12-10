@@ -30,6 +30,25 @@ export function empreinteArbre(cwd, env, arbre, norm, cache = new Map()) {
     const [mode, type, sha] = l.slice(0, tab).split(' ');
     return { mode, type, sha, chemin: l.slice(tab + 1) };
   });
+  return empreinteEntrees(cwd, env, entrees, norm, cache);
+}
+
+/**
+ * L'empreinte de l'index (revue L1043) : mode, étape de fusion, empreinte du contenu normalisé de chaque blob indexé, chemin. L'arbre de travail
+ * peut cacher l'index (« staged A » puis le contenu de base rétabli sur disque : `MM a.txt` et le même diff qu'avec « staged B ») ; sans rien écrire
+ * dans le dépôt du cas (ni `write-tree`, ni objet).
+ */
+export function empreinteIndex(cwd, env, norm, cache = new Map()) {
+  const liste = execFileSync('git', ['-c', 'core.quotePath=false', 'ls-files', '--stage', '-z'], { cwd, env, encoding: 'utf8', stdio: 'pipe' });
+  const entrees = liste.split('\0').filter(Boolean).map((l) => {
+    const tab = l.indexOf('\t');
+    const [mode, sha, etape] = l.slice(0, tab).split(' ');
+    return { mode: etape === '0' ? mode : `${mode}:${etape}`, type: mode === '160000' ? 'commit' : 'blob', sha, chemin: l.slice(tab + 1) };
+  });
+  return empreinteEntrees(cwd, env, entrees, norm, cache);
+}
+
+function empreinteEntrees(cwd, env, entrees, norm, cache) {
   const lus = lireBlobs(cwd, env, entrees.filter((e) => e.type === 'blob' && !cache.has(e.sha)).map((e) => e.sha));
   for (const [sha, brut] of lus) cache.set(sha, empreinte(contenuNormalise(brut, norm)));
   const lignes = entrees.map((e) => `${e.mode} ${e.type} ${e.type === 'blob' ? cache.get(e.sha) : norm.texte(e.sha)}\t${norm.texte(e.chemin)}`);

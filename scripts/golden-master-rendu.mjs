@@ -53,37 +53,69 @@ export const binaire = (brut) => `binaire, ${brut.length} octets, empreinte ${em
  */
 export const IDENTITE = { texte: (t) => t, octets: (b) => b };
 
-/** Un contenu brut, normalisé : un UTF-8 valide sans octet nul est un texte ; tout autre contenu, des octets (rien n'est perdu au décodage). */
+/**
+ * Le texte d'un contenu brut s'il en est un fidèle : UTF-8 valide sans octet nul (décodé puis réencodé, il redonne les mêmes octets) ; sinon
+ * undefined. Le seul critère du rendu (entreeDe) et de l'empreinte (contenuNormalise) : un octet invalide décodé deviendrait le caractère de
+ * remplacement, et deux contenus différents se confondraient (L1043, second avis).
+ */
+export function texteFidele(brut) {
+  if (brut.includes(0)) return undefined;
+  const texte = brut.toString('utf8');
+  return Buffer.from(texte, 'utf8').equals(brut) ? texte : undefined;
+}
+
+/** Un contenu brut, normalisé : un texte fidèle (texteFidele) est normalisé comme un texte ; tout autre contenu, comme des octets. */
 export function contenuNormalise(brut, norm = IDENTITE) {
-  const texte = brut.includes(0) ? undefined : brut.toString('utf8');
-  return texte !== undefined && Buffer.from(texte, 'utf8').equals(brut) ? Buffer.from(norm.texte(texte), 'utf8') : norm.octets(brut);
+  const texte = texteFidele(brut);
+  return texte !== undefined ? Buffer.from(norm.texte(texte), 'utf8') : norm.octets(brut);
 }
 
 /**
- * Ce qu'un fichier contient : { texte } (UTF-8 valide sans octet nul), { binaire, brut } (tout autre contenu : un octet invalide décodé deviendrait
- * le caractère de remplacement, et deux contenus différents se confondraient — L1043, second avis), { lien } (sa cible) ; `exec` dit le bit exécutable.
+ * Ce qu'un chemin contient : { texte } (texteFidele), { binaire, brut } (tout autre contenu), { lien } (sa cible ; `lienBrut` porte ses octets
+ * quand elle n'est pas un texte fidèle : deux cibles FE et FD ne se confondent pas — revue L1043), { dossier } (un dépôt git imbriqué que
+ * `ls-files --others` rend comme « sub/ » : jamais lu comme un fichier) ; `exec` dit le bit exécutable.
  */
 export function entreeDe(p) {
   const st = lstatSync(p);
-  if (st.isSymbolicLink()) return { lien: readlinkSync(p), exec: false };
+  if (st.isSymbolicLink()) {
+    const cible = readlinkSync(p, { encoding: 'buffer' });
+    const texte = texteFidele(cible);
+    return texte !== undefined ? { lien: texte, exec: false } : { lien: '', lienBrut: cible, exec: false };
+  }
+  if (st.isDirectory()) return { dossier: true, exec: false };
   const brut = readFileSync(p);
-  const texte = brut.includes(0) ? undefined : brut.toString('utf8');
-  const fidele = texte !== undefined && Buffer.from(texte, 'utf8').equals(brut);
-  return { ...(fidele ? { texte } : { binaire: binaire(brut), brut }), exec: (st.mode & 0o111) !== 0 };
+  const texte = texteFidele(brut);
+  return { ...(texte !== undefined ? { texte } : { binaire: binaire(brut), brut }), exec: (st.mode & 0o111) !== 0 };
 }
+
+/**
+ * Un lien tel qu'il s'écrit : « lien vers <cible> » en clair, ou « lien, cible non UTF-8 : » et les octets normalisés de sa cible (taille et
+ * empreinte) quand elle n'est pas un texte fidèle ; une cible en texte ne peut pas imiter cette seconde forme (« lien, » contre « lien vers »).
+ */
+export const lienVu = (entree, norm = IDENTITE) =>
+  (entree.lienBrut ? `lien, cible non UTF-8 : ${binaire(norm.octets(entree.lienBrut))}` : `lien vers ${entree.lien}`);
+
+/**
+ * Un nom de fichier sur une seule ligne : les signes du rendu échappés, puis chaque saut de ligne écrit `␤` (revue L1043 : un nom qui contient
+ * « \n--- binaire : y » ne fabrique pas une ligne d'en-tête). Deux noms différents restent différents.
+ */
+export const nomVisible = (nom) => echapper(nom).replace(/\n/g, '␤');
 
 /** Le rendu d'un binaire, sur son contenu normalisé quand l'entrée porte ses octets (`brut`). */
 export const binaireNormalise = (entree, norm = IDENTITE) => (entree.brut ? binaire(norm.octets(entree.brut)) : entree.binaire);
 
-export const memeEntree = (a, b) => a.texte === b.texte && a.binaire === b.binaire && a.lien === b.lien && a.exec === b.exec;
+export const memeEntree = (a, b) =>
+  a.texte === b.texte && a.binaire === b.binaire && a.lien === b.lien && a.dossier === b.dossier && a.exec === b.exec
+  && (a.lienBrut === b.lienBrut || (a.lienBrut !== undefined && b.lienBrut !== undefined && a.lienBrut.equals(b.lienBrut)));
 
 /**
  * Un fichier neuf (ou modifié) : son texte rendu (rendu()), ou au-delà de LIGNES_NEUF lignes rendues (skills copiés…) leur nombre et une empreinte du
- * contenu normalisé (`norm`) ; un binaire, sa taille et son empreinte normalisées ; un lien, sa cible. Ces deux derniers sur la ligne d'en-tête, hors du contenu.
+ * contenu normalisé (`norm`) ; un binaire, sa taille et son empreinte normalisées ; un lien, sa cible (lienVu) ; un dépôt git imbriqué non suivi. Ces derniers sur la ligne d'en-tête, hors du contenu.
  */
 export function fichierNeuf(chemin, entree, { genre = 'neuf', marque = '', norm = IDENTITE } = {}) {
-  const tete = `--- ${genre} : ${chemin}${marque}`;
-  if (entree.lien !== undefined) return `${tete} (lien vers ${entree.lien})`;
+  const tete = `--- ${genre} : ${nomVisible(chemin)}${marque}`;
+  if (entree.lien !== undefined) return `${tete} (${lienVu(entree, norm)})`;
+  if (entree.dossier) return `${tete} (dépôt git imbriqué, .git non lu)`;
   if (entree.binaire !== undefined) return `${tete} (${binaireNormalise(entree, norm)})`;
   const texte = rendu(entree.texte);
   const lignes = texte.split('\n').length;

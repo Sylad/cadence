@@ -15,11 +15,13 @@ import { delimiter, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CAS, preparerFixture } from './golden-master-cas.mjs';
 import { empreinteArbre } from './golden-master-arbre.mjs';
+import { diffEtIndex } from './golden-master-diff.mjs';
 import {
-  IDENTITE, SANS_SAUT_FINAL, VIDE, binaire, binaireNormalise, blancsVisibles, echapper, empreinte, entreeDe, exact, fichierNeuf, memeEntree, rendu,
+  IDENTITE, SANS_SAUT_FINAL, VIDE, binaire, blancsVisibles, contenuNormalise, echapper, entreeDe, exact, fichierNeuf, memeEntree, nomVisible, rendu,
 } from './golden-master-rendu.mjs';
 
-export { SANS_SAUT_FINAL, VIDE, binaire, blancsVisibles, echapper, exact, fichierNeuf, rendu };
+export { SANS_SAUT_FINAL, VIDE, binaire, blancsVisibles, contenuNormalise, echapper, entreeDe, exact, fichierNeuf, nomVisible, rendu };
+export { texteFidele } from './golden-master-rendu.mjs';
 
 const DEPOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const GOLDEN = join(DEPOT, 'test', 'golden');
@@ -141,9 +143,10 @@ export function normaliser(texte, { racine, pkg, version, chemins = [], commits 
   for (const [chemin, etiquette] of chemins) t = t.split(o(chemin)).join(etiquette);
   t = t.split(o(racine)).join('<RACINE>').split(o(DEPOT)).join('<DEPOT>');
   // « retiré (3.1.0) », « plus lu depuis 3.1.0 », « retirées en 3.1.0 » : version d'un retrait écrite dans le code, qui ne bouge pas avec
-  // le paquet (08-12 : le commit de version 3.1.0 la masquait et rompait le golden master dans le clone de release)
+  // le paquet (08-12 : le commit de version 3.1.0 la masquait et rompait le golden master dans le clone de release). Seules ces phrases-là
+  // (revue L1043) : « Cadence (3.1.1) » ou « publiée en 3.1.1 », écrits par une commande, suivent le paquet et sont masqués.
   const v = version && version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  if (version) t = t.replace(new RegExp(`(?<!\\(|depuis |en )${v}`, 'g'), '<version>');
+  if (version) t = t.replace(new RegExp(`(?<!retiré(?:e|s|es)? \\(|retiré(?:e|s|es)? en |lue?s? depuis )${v}`, 'g'), '<version>');
   return t
     .replace(/\b[0-9a-f]{7,40}\b/g, (h) => commits.find(([sha]) => sha.startsWith(h))?.[1] ?? (objets.some((o) => o.startsWith(h)) ? '<sha>' : h))
     .replace(/(?<![\w.,])\d+(?:[.,]\d+)? ?(?:ms|s)(?![\w'’])/g, '<durée>');
@@ -273,20 +276,6 @@ export function objetsDuDepot(projet, env = process.env) {
 }
 
 /**
- * Ce que le diff ne dit pas fidèlement d'un fichier changé (L1043, second avis), dit par une empreinte de son contenu normalisé : un binaire pour
- * git (octet nul, ou `binary` de .gitattributes : « texte désormais », que le diff ne montre pas) et un texte qui n'est pas de l'UTF-8 valide (le
- * diff, lu en UTF-8, rend chaque octet invalide par le même caractère de remplacement). Un texte UTF-8 diffé est fidèle : rien de plus.
- */
-function infidele(f, binaireGit, entree, norm) {
-  if (!entree) return binaireGit ? [`--- binaire : ${f} (retiré)`] : [];
-  if (entree.lien !== undefined) return binaireGit ? [`--- binaire : ${f} (lien vers ${entree.lien})`] : [];
-  if (entree.brut) return [`--- ${binaireGit ? 'binaire' : 'non UTF-8'} : ${f} (${binaireNormalise(entree, norm)})`];
-  if (!binaireGit) return [];
-  const texte = Buffer.from(norm.texte(entree.texte), 'utf8');
-  return [`--- binaire : ${f} (texte désormais, ${texte.length} octets, empreinte ${empreinte(texte)})`];
-}
-
-/**
  * Ce que le cas a laissé dans le dépôt (`base` : la ref de départ) : commits créés (étiquette, parent, sujet, empreinte du CONTENU de leur arbre,
  * auteur, committer, leurs dates, corps), état de l'index et de l'arbre (`git status --porcelain`, fichiers suivis : `MM a.txt`), diff depuis la
  * base (commité ou non), puis chaque binaire changé par sa taille et l'empreinte de son contenu (le diff n'en donne que l'id de blob, remplacé par
@@ -301,20 +290,19 @@ export function etatGit(cwd, env, base = 'golden-base', norm = IDENTITE) {
   const commits = git(cwd, env, 'log', '--reverse', `--date=format:${DATE_GIT}`, `--format=${format}`, `${base}..HEAD`)
     .replace(/\0([0-9a-f]+)$/gm, (_, arbre) => contenu(arbre)); // `%x00` : un corps de message ne contient pas d'octet nul
   const status = git(cwd, env, 'status', '--porcelain=v1', '--untracked-files=no');
-  // Les ids de blob d'en-tête (`index a..b`) : `<sha>`, toujours. Celui d'un fichier non indexé n'est pas un objet du dépôt, et il change avec
-  // le contenu brut (L1043) ; le corps du diff dit le contenu, normalisé, et un binaire est dit plus bas par sa taille et son empreinte.
-  const diff = git(cwd, env, 'diff', base, '--', '.').replace(/^index [0-9a-f]+\.\.[0-9a-f]+/gm, 'index <sha>..<sha>');
-  const binaires = git(cwd, env, 'diff', '--numstat', '--no-renames', '-z', base, '--', '.').split('\0').filter(Boolean).flatMap((l) => {
-    const binaireGit = l.startsWith('-\t-\t');
-    const f = l.split('\t').slice(2).join('\t');
-    return infidele(f, binaireGit, existsSync(join(cwd, f)) ? entreeDe(join(cwd, f)) : undefined, norm);
-  });
+  const { diff, index } = diffEtIndex(cwd, env, base, norm, empreintes);
   const neufs = noms(cwd, env, 'ls-files', '--others', '--exclude-standard');
-  const textes = neufs.map((f) => fichierNeuf(f, entreeDe(join(cwd, f)), { norm }));
+  // Un dépôt git imbriqué (« sub/ ») : son en-tête, puis ses fichiers hors de son .git (revue L1043 : lu comme un fichier, il levait EISDIR).
+  const textes = neufs.flatMap((f) => {
+    const entree = entreeDe(join(cwd, f));
+    const dedans = entree.dossier ? Object.entries(fichiersSous(join(cwd, f), (rel) => rel.split('/')[0] !== '.git')) : [];
+    return [fichierNeuf(f, entree, { norm }), ...dedans.map(([rel, e]) => fichierNeuf(`${f}${rel}`, e, { norm }))];
+  });
   return [
     commits && `== commits\n${rendu(commits)}`,
     status && `== status\n${rendu(status)}`,
-    diff && `== diff\n${[rendu(diff), ...binaires].join('\n')}`,
+    diff && `== diff\n${diff}`,
+    index && `== index\n${index}`,
     textes.length > 0 && `== fichiers neufs\n${textes.join('\n')}`,
   ].filter(Boolean).join('\n');
 }

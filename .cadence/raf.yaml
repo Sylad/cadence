@@ -6115,6 +6115,7 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-02
+    review: { date: 2026-12-10, verdict: "non conforme : revue auto 5cb96bf0 (.cadence/revues/cadence-L1016.md), reporté sur main 3d764da3", commit: 3d764da3961dd421b894e3f8dfeaf08d95e72081 }
   - id: L1017
     title: "Lecture obligatoire : les images citées par une pièce comptent (constat de Sylvain du 02-12 : « 90 % du temps la doc était pas lue, tronquée, les images ignorées »). Aujourd'hui le hook (v2/hooks/lecture.mjs) exige la pièce en entier, ses pages de PDF et les images données comme pièces, mais pas les figures qu'un document Markdown ou HTML cite (![…](fig.png)) : un .md lu en entier passe sans ses figures. Ajouter ces images à la liste exigée, test avec une norme à figures ; mesure : pièces et figures lues avant le code au banc séquence"
     status: todo

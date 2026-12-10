@@ -1,2 +1,5 @@
 export function optionsLancement(a: string[]): { pieces: string[]; mots: string[]; registres: string[]; taille: string | undefined; lot: string | undefined;
-  choix: string | undefined; sansPorte: boolean; complet: boolean; relire: boolean };
+  choix: string | undefined; sansPorte: boolean; complet: boolean; relire: boolean; sansIntegration: boolean };
+export function refusSansIntegration(a: string[]): string | null;
+export const AIDE_SANS_INTEGRATION: string;
+export function refusLancement(a: string[], mots: string[], aide: string): string | null;

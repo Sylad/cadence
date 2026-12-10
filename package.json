@@ -62,6 +62,8 @@
     "scripts/relecture-brief.d.mts",
     "scripts/options-run.mjs",
     "scripts/options-run.d.mts",
+    "scripts/sans-integration-run.mjs",
+    "scripts/sans-integration-run.d.mts",
     "scripts/reprise-api.mjs",
     "scripts/reprise-api.d.mts",
     "scripts/analyse.mjs",

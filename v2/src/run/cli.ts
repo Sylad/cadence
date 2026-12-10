@@ -17,13 +17,13 @@ import { noteAttente } from '../../../scripts/attente-fin-run.mjs';
 import { detacher, lireReponse, reprendreAuFond, type Reponse } from '../../../scripts/reponse-fond.mjs';
 import { lignesListePerime } from '../../../scripts/environnement-run.mjs';
 import { relireBrief } from '../../../scripts/relecture-brief.mjs'; // L1009
-import { optionsLancement } from '../../../scripts/options-run.mjs';
+import { AIDE_SANS_INTEGRATION, optionsLancement, refusLancement, refusSansIntegration } from '../../../scripts/options-run.mjs';
 
 /** Ce que --liste dit d'un run en quota (une lecture rejetée dit sa raison) ; reprise seule si un processus vivant attend, sinon attente arrêtée. */
 const quotaListe = (e: Etat, q: Quota, l = nomLimite(q.limite), p = q.reprise ? occupantRun(e.fichier) : null) => (!q.reprise ? (q.raison ? `${l}, ${q.raison} : reprendre : cadence run --reponse ${e.id} "reprends"` : `${l}, heure de reprise illisible : cadence run --reponse`)
   : p ? `${l}, reprise seule après ${heureLocale(q.reprise)} (processus ${p.pid} en attente)` : `${l}, attente arrêtée (aucun processus n'attend ; reprise prévue ${heureLocale(q.reprise)}) : reprendre : cadence run --reponse ${e.id} "reprends"`);
 
-export const AIDE_RUN = `  cadence run "<demande>" [--piece chemin]… [--lot L12] [--demande-humaine | --registre D-n] [--taille retouche|fonction] [--complet] [--modele ${MODELES.join('|')}] [--sans-porte] [--sans-maquette] [--hors-ordre] [--fond]   une demande, une session (mode complet si références), porte, intégration
+export const AIDE_RUN = `  cadence run "<demande>" [--piece chemin]… [--lot L12] [--demande-humaine | --registre D-n] [--taille retouche|fonction] [--complet] [--modele ${MODELES.join('|')}] [--sans-porte] [--sans-maquette] [--hors-ordre] [--sans-integration] [--fond]   une demande, une session (mode complet si références), porte, intégration
   cadence run --relire "<demande>" [--piece chemin]… [--lot L12] [--modele ${MODELES.join('|')}]   avant de lancer (L1009) : un relecteur sans contexte (ni CLAUDE.md, ni code)
                                          paraphrase la demande et liste les décisions qu'elle laisse à celui qui code ; ni worktree, ni état
   cadence run --reponse <id> "<texte>" [--fond]   reprend un run en attente, en quota ou rendu, dans la même session
@@ -54,11 +54,13 @@ export const AIDE_RUN = `  cadence run "<demande>" [--piece chemin]… [--lot L1
            rien n'est jugé ni intégré avant qu'elle soit soumise ; la réponse reprend la session, qui code d'après elle ; --sans-maquette retire l'étape
   L930 : quand le cadence.yaml du dossier parent déclare priority: et qu'un projet placé plus haut a le prochain lot tirable dans un dépôt libre
            (cadence suivant), le lancement est refusé avec ⚠ et ce lot ; --hors-ordre lance quand même, la sortie le dit (le moteur de lots pose CADENCE_RUN_ORDRE)
+${AIDE_SANS_INTEGRATION}
   --fond : le run se détache (il survit à la session qui l'a lancé), son journal est dans ../.cadence-run/ ; L711 : pid, pgid, sid, ppid, cgroup du run et chaque signal reçu
   L709 : ses sessions claude ne gardent aucun lien avec la session Claude Code lanceuse (pid, socket, auth par l'hôte) ; l'id de session est dans l'état dès le lancement`;
 
 /** Un run intégré dit le créneau qu'il libère et le prochain lot à y lancer (creneau.ts) ; tout autre état rend 1. */
 function finRun(e: Etat, out: (l: string) => void, suivant?: Suivant): number {
+  if (e.etat === 'fini-sans-integration') return 0; // L1123 : fini comme demandé, rien n'est libéré sur la cible
   if (e.etat !== 'integre') return 1;
   try { const l = ligneCreneau(e.repo, { suivant }); if (l) out(l); } catch (x) { out(`créneau libre (L927) : prochain tirable non calculé (${(x as Error).message})`); }
   return 0;
@@ -67,6 +69,8 @@ function finRun(e: Etat, out: (l: string) => void, suivant?: Suivant): number {
 /** `cadence run --reponse <id> "<texte>" [--fond]` ; une reprise --fond rend la main aussitôt et reprend dans le journal du run. */
 function cmdReponse(rep: Reponse, io: Io, exec?: Executeur, suivant?: Suivant): number {
   if (!rep.id || !rep.texte) { io.err('usage : cadence run --reponse <id> "<texte>" [--fond]'); return 2; }
+  const contredit = refusSansIntegration(rep.args); // L1123 : l'option partirait comme un mot de la réponse
+  if (contredit) { io.err(contredit); return 2; }
   if (rep.fond) { const f = fichierRun(io.cwd, rep.id), r = reprendreAuFond(io.cwd, rep, f, occupantRun(f), io.out); (r.code ? io.err : io.out)(r.ligne); return r.code; }
   if (io.env.CADENCE_RUN_JOURNAL) io.out(identite()); // comme au lancement d'un run --fond
   return finRun(repondreRun(rep.id, io.cwd, rep.texte, { exec, out: io.out }), io.out, suivant);
@@ -111,9 +115,9 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
     if (a[0] === '--veilleur') return veiller(['run', ...a.slice(1)], io.env, io.cwd, out); // le parent d'un run --fond, lancé par --fond seul
     const rep = lireReponse(a); // --fond, avant ou après --reponse, détache la reprise ; il ne va jamais dans le texte de la réponse
     if (rep) return cmdReponse(rep, io, exec, suivant);
-    const { pieces, mots, registres, taille, lot, choix, sansPorte, complet, relire } = optionsLancement(a);
-    const inconnue = mots.find((m) => m.startsWith('-')); // une option mal tapée, ou une demande qui commence par « - », ne part pas en session
-    if (inconnue) { io.err(`cadence run : option inconnue : ${inconnue}\nusage :\n${AIDE_RUN}`); return 2; }
+    const { pieces, mots, registres, taille, lot, choix, sansPorte, complet, relire, sansIntegration } = optionsLancement(a);
+    const refus = refusLancement(a, mots, AIDE_RUN); // une option mal tapée, une demande qui commence par « - », --sans-integration contredit (L1123)
+    if (refus) { io.err(refus); return 2; }
     if (!mots.length || pieces.some((p) => !p) || (lot !== undefined && !lot) || registres.length > 1 || registres.includes('') || (taille && !['retouche', 'fonction'].includes(taille))) { io.err(`usage :\n${AIDE_RUN}`); return 2; }
     let modele: string; // l'option l'emporte sur la variable ; une valeur inconnue est refusée ici, avant le worktree et avant --fond
     try { modele = modeleRun(choix, io.env.CADENCE_RUN_MODELE); } catch (e) { io.err((e as Error).message); return 2; }
@@ -130,7 +134,7 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
     if (io.env.CADENCE_RUN_JOURNAL) out(identite()); // au lancement d'un run --fond, de quoi savoir au prochain arrêt inexpliqué où il vivait
     const modeleRaison = choix !== undefined ? '--modele' : io.env.CADENCE_RUN_MODELE ? 'CADENCE_RUN_MODELE' : undefined;
     return finRun(executerRun({ id: io.env.CADENCE_RUN_JOURNAL ? io.env.CADENCE_RUN_ID || undefined : undefined, repo: io.cwd, demande: mots.join(' '), pieces, taille, complet,
-      lot, registre: registres[0], modele: modeleRaison ? modele : undefined, modeleRaison, exec, out, sansPorte, sansMaquette: a.includes('--sans-maquette'),
+      lot, registre: registres[0], modele: modeleRaison ? modele : undefined, modeleRaison, exec, out, sansPorte, sansMaquette: a.includes('--sans-maquette'), sansIntegration,
       journal: io.env.CADENCE_RUN_JOURNAL || undefined }), out, suivant);
   } catch (e) { io.err(String((e as Error).message ?? e)); return 1; }
 }

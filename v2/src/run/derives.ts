@@ -72,8 +72,8 @@ function startSeul(repo: string, plan: string, lot: string): boolean {
 /** Issue #70 : un `raf start` laissé non commité fait rendre son lot refus-integration. Un plan qui ne diffère de HEAD QUE par le statut
  * du lot (et `started`) est commité par le run, hooks compris, au modèle `plan.commit` du projet ; sinon rien, l'avertissement des fichiers non commités reste.
  * Les fichiers dérivés du plan que raf start vient de régénérer partent avec lui, comme au commit de raf done. */
-export function commiterStart(repo: string, lot: string | undefined, id: string, out: (l: string) => void): void {
-  if (!lot) return; // un run sans lot n'a pas de raf start à commiter (branche sortie d'executerRun, au plafond de complexité)
+export function commiterStart(repo: string, lot: string | undefined, id: string, out: (l: string) => void, sansIntegration?: boolean): void {
+  if (!lot || sansIntegration) return; // un run sans lot n'a pas de raf start à commiter (branche sortie d'executerRun, au plafond de complexité) ; L1123 : un run --sans-integration ne commite rien sur la cible
   const d = derivesDuPlan(repo), sales = fichiersNonCommites(repo) ?? [];
   if (!sales.includes(d.plan) || !startSeul(repo, d.plan, lot)) return;
   const derives = sales.filter((f) => estDerive(d, f) && suivi(repo, f));

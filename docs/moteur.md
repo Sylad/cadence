@@ -39,6 +39,9 @@ moteur:
   `$CADENCE_MOTEUR_PROJET`, `$CADENCE_MOTEUR_LOT`, `$CADENCE_MOTEUR_DIR` or `$CADENCE_MOTEUR_MACHINE` instead (always set).
   `CADENCE_RUN_ORDRE=moteur` is set too: the lot was drawn in the `priority:` order, so the order guard of `cadence run` (L930,
   [cadence run](v2/2026-11-09-cadence-run.md)) does not play it again. The variable does not cross `ssh`: a remote `lancer` adds `--hors-ordre`.
+  A machine whose clone is not the lead's starting branch adds `--sans-integration` (L1123): the run plays its gate but leaves `main`
+  as it is, its commits stay on its branch (`fini-sans-integration`), and the lead integrates them after the review
+  ([cadence run](v2/2026-11-09-cadence-run.md#run-fini-sans-intégration----sans-integration-l1123)).
 - `etat` prints the runs of the machine as JSON, `[{ "id", "projet", "lot", "question", "fini" }]` or `{ "runs": [...] }`, run in
   the folder of the `cadence.yaml` (30 s at most, then its process group is killed). `id` (or `run`) is the run's id: a run is
   recognised by its id, never by its lot, so a lot relaunched on the same machine is a new run, followed, recovered and reported on

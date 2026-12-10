@@ -7,6 +7,7 @@ import { etatVu, occupantRun, oublierReglages, sauver, type Etat } from './run.j
 import { arreterEtDire } from '../processus.js';
 import { listePlafond } from '../../../scripts/plafond-escalade.mjs';
 import { listePerimeAuLancement } from '../../../scripts/environnement-run.mjs';
+import { etatAReviser } from '../../../scripts/sans-integration-run.mjs';
 
 /** Un run qui vit ou se reprend (--reponse) n'est ni « intégré à la main » ni clos, sauf sans processus vivant et sa tête déjà sur la cible. */
 const REPRENABLES = ['en-cours', 'interrompu', 'attente', 'quota'];
@@ -92,7 +93,7 @@ export function etatListe(e: Etat): { etat: string; absents?: string } {
     return { etat: i?.integre ? `${vu}, sa tête est sur ${e.cible} (${i.cible.slice(0, 7)}) : intégré à la main ? worktree et branche : cadence run --clore ${e.id}` : vu };
   }
   const i = integration(e);
-  return i.integre ? { etat: `integre a la main (était ${vu} ; worktree et branche : cadence run --clore ${e.id})` } : { etat: vu, absents: i.absents };
+  return i.integre ? { etat: `integre a la main (était ${vu} ; worktree et branche : cadence run --clore ${e.id})` } : { etat: etatAReviser(e, vu), absents: i.absents }; // L1123
 }
 
 /** cadence run --clore <id> : archive chaque tête connue du run, vérifie les archives, puis retire la branche et, s'il est propre, le dossier du worktree.

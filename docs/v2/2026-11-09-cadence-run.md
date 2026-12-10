@@ -3,7 +3,7 @@
 Depuis le 2026-11-09, `cadence run` remplace `cadence orchestrate` pour faire une demande. Il joue exactement ce que le banc a mesuré gagnant (docs/v2/banc.md), et rien d'autre.
 
 ```bash
-cadence run "<demande>" [--piece docs/norme.md]… [--lot L12] [--demande-humaine | --registre D-n] [--taille retouche|fonction] [--complet] [--modele opus|fable] [--sans-porte] [--sans-maquette] [--hors-ordre] [--fond]
+cadence run "<demande>" [--piece docs/norme.md]… [--lot L12] [--demande-humaine | --registre D-n] [--taille retouche|fonction] [--complet] [--modele opus|fable] [--sans-porte] [--sans-maquette] [--hors-ordre] [--sans-integration] [--fond]
 cadence run --relire "<demande>" [--piece docs/norme.md]… [--lot L12] [--modele opus|fable]
 cadence run --reponse <id> "<texte>" [--fond]
 cadence run --liste [--inactif <minutes>]
@@ -146,6 +146,17 @@ La garde est mécanique, pas une consigne seule : tant que la maquette n'a pas �
 
 Quatre passes ont cherché à **prouver** qu'un run était intégré avant de le supprimer (commits ancêtres de la cible, contenu des fichiers, patch-id, tableau de dix cas), et quatre revues ont trouvé chaque fois un cas où la preuve était fausse et où `--clore` supprimait la seule copie d'un travail. La cinquième passe change la conception : **`--liste` ne fait qu'afficher, et `--clore` ne retire rien qu'il n'ait d'abord archivé**. Il n'y a plus de preuve à établir, donc plus de patch-id, plus de reconnaissance par le contenu, plus de tableau, et `--force` n'existe plus : il servait à passer un refus, et `--clore` ne refuse plus un run parce qu'il n'est pas intégré. Code : `v2/src/run/clore.ts` ; tests : `v2/test/run-clore-l745.test.ts` (chaque cas des quatre revues y finit avec le travail encore atteignable par une référence).
 
+### Run fini sans intégration : `--sans-integration` (L1123)
+
+Le moteur de lots lance des runs sur une autre machine (Big-Blue) dont le clone n'est pas la branche de départ du lead : un run qui y avance `main` fait diverger les deux `main`, et le moteur laissait ces places vides (lignes `TROU big-blue`). `cadence run "<demande>" --sans-integration` fait tout comme d'habitude — worktree, session, rebase sur la cible, porte complète, correction si elle est rouge, boucle de revue (L947) — mais n'intègre pas : pas d'avance rapide, la cible garde son commit, le worktree et la branche du run restent. C'est un run délégué que le lead intègre après la revue (D-57).
+
+- **L'état final** est `fini-sans-integration`, code 0. Son détail commence par `fini sans intégration, branche cadence/run-<id> à revoir : N commits absents de main, laissée inchangée (--sans-integration, L1123) ; après la revue, intégrer la branche à la main puis : cadence run --clore <id>`, suivi de ce que le détail d'un run intégré dit à relire (corrections, conflits résolus, porte changée…). L'état garde le choix (`sans_integration: true`) dès le lancement. Une porte rouge deux fois, un conflit, une question finissent comme d'habitude (`porte-rouge`, `conflit`, `attente`).
+- **Rien n'est commité sur la cible** : un `raf start` laissé non commité dans l'arbre principal n'est pas commité par le run (L796 le fait pour un run qui s'intègre) ; il reste au lead. Le plan mis en attente pendant le run est appliqué à la fin comme pour tout run : c'est l'écriture du lead, pas celle du run. Ni livraison, ni QA, ni verdict posé au plan par la boucle : ils suivent une intégration.
+- **`--liste`** le montre `fini-sans-integration (L1123) : branche cadence/run-<id> à revoir`, avec la ligne `commits absents de la cible : N` et la commande `--clore` ; une fois la branche intégrée à la main, `integre a la main (était fini-sans-integration ; …)`, comme tout run fini sans intégration (ci-dessous). **`--clore`** archive puis retire, intégré ou non. **`--reponse`** reprend la session et garde le choix : la porte rejouée, le run finit encore sans intégration.
+- **Refus** (code 2, rien de créé) : avec `--sans-porte` (qui sert à intégrer sans porte), `--relire` (qui ne lance aucun run) et `--reponse` (un run repris garde le choix de son lancement ; sans ce refus, l'option partirait comme un mot de la réponse).
+
+Code : `scripts/sans-integration-run.mjs`, `scripts/options-run.mjs` (option, refus, aide) ; tests : `v2/test/run-sans-integration-l1123.test.ts`.
+
 ### `--liste` : affichage seul
 
 - `integre a la main (était conflit ; worktree et branche : cadence run --clore <id>)` seulement quand la tête de la branche du run est un **ancêtre** de la cible (`git merge-base --is-ancestor`) et que le run a au moins un commit. Branche retirée à la main : la tête notée dans l'état à la fin du run (`tete`) en tient lieu.
@@ -267,6 +278,7 @@ En cas d'échec, le worktree est gardé avec l'état du run (`../.cadence-run/<p
 | `--purger`, `run.purgeAfterDays` | Le dossier des runs grossit sans fin (51 dossiers de captures, 174 états le 17-11) : retirer les fichiers des runs finis depuis N jours, jamais ceux d'un run qui se reprend ou dont le worktree est gardé ; `--dry-run` pour lister d'abord (L767). |
 | `--sans-maquette` | Retirer l'étape maquette d'un lot d'écran neuf (L875) : le bras témoin de sa mesure au banc, ou un écran dont la maquette a déjà été validée hors du run. |
 | `--hors-ordre`, `CADENCE_RUN_ORDRE` | Lancer un run alors qu'un projet placé plus haut dans `priority:` a le prochain lot tirable dans un dépôt libre (L930) : le lead dit pourquoi. `CADENCE_RUN_ORDRE` est posée par le moteur de lots, qui a déjà tiré dans l'ordre. |
+| `--sans-integration` | Faire jouer un lot sur une machine dont le clone n'est pas la branche de départ du lead (moteur de lots, Big-Blue) : le travail reste sur la branche du run, que le lead revoit puis intègre (L1123, D-57). |
 | `--sans-porte` | Un dépôt sans porte déclarée n'est pas intégré en silence : il faut le choisir explicitement. |
 | `--help`, `-h` | L'usage, sans rien créer (issue #54 : « --help » partait en demande, laissait worktree, branche et état). Un autre argument qui commence par `-` est refusé en code 2 avant toute création. |
 

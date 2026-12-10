@@ -1,15 +1,17 @@
 // Les options d'un lancement de `cadence run "<demande>"` (ou de --relire, L1009) et les mots de la demande. `--fond`, `--sans-maquette`, `--hors-ordre`
 // sont relus dans les arguments par v2/src/run/cli.ts. JavaScript, comme scripts/reponse-fond.mjs (lireReponse) : le budget de lignes de v2/src (R29).
 
+/** Les options sans valeur et le champ qu'elles posent. */
+const DRAPEAUX = { '--sans-porte': 'sansPorte', '--complet': 'complet', '--relire': 'relire', '--sans-integration': 'sansIntegration' };
+
 /** Les options lues ; une valeur manquante reste vide ou undefined, cli.ts refuse alors l'usage. */
 export function optionsLancement(a) {
-  const o = { pieces: [], mots: [], registres: [], taille: undefined, lot: undefined, choix: undefined, sansPorte: false, complet: false, relire: false };
+  const o = { pieces: [], mots: [], registres: [], taille: undefined, lot: undefined, choix: undefined,
+    sansPorte: false, complet: false, relire: false, sansIntegration: false };
   for (let i = 0; i < a.length; i++) {
     if (a[i] === '--piece') o.pieces.push(a[++i]);
     else if (a[i] === '--taille') o.taille = a[++i];
-    else if (a[i] === '--sans-porte') o.sansPorte = true;
-    else if (a[i] === '--complet') o.complet = true;
-    else if (a[i] === '--relire') o.relire = true;
+    else if (DRAPEAUX[a[i]]) o[DRAPEAUX[a[i]]] = true;
     else if (a[i] === '--lot') o.lot = a[++i];
     else if (a[i] === '--demande-humaine') o.registres.push('humaine');
     else if (a[i] === '--registre') o.registres.push(/^D-\d+$/.test(a[++i] ?? '') ? a[i] : ''); // une seule des deux, et un id D-<n>
@@ -18,3 +20,32 @@ export function optionsLancement(a) {
   }
   return o;
 }
+
+/**
+ * L1123 : `--sans-integration` avec une option qui le contredit, ou ailleurs qu'au lancement d'un run ; null quand la combinaison a un sens.
+ * --sans-porte n'existe que pour intégrer sans porte ; --relire ne lance aucun run ; un run repris (--reponse) garde le choix fait à son lancement.
+ */
+export function refusSansIntegration(a) {
+  if (!a.includes('--sans-integration')) return null;
+  const avec = ['--sans-porte', '--relire', '--reponse'].find((x) => a.includes(x));
+  if (!avec) return null;
+  const pourquoi = avec === '--sans-porte' ? '--sans-porte sert à intégrer un run sans porte, --sans-integration garde la porte et n\'intègre pas'
+    : avec === '--relire' ? '--relire ne lance aucun run, il n\'y a rien à intégrer'
+      : 'un run repris garde le choix fait à son lancement ; --sans-integration se donne au lancement (cadence run "<demande>" --sans-integration)';
+  return `cadence run : --sans-integration et ${avec} ne vont pas ensemble : ${pourquoi} (L1123)`;
+}
+
+
+/**
+ * Le refus d'un lancement, message complet, ou null : --sans-integration contredit par une autre option (L1123), puis une option inconnue (un mot de
+ * `mots` qui commence par « - » : une option mal tapée, ou une demande qui commence par « - », ne part pas en session).
+ */
+export function refusLancement(a, mots, aide) {
+  const inconnue = mots.find((m) => m.startsWith('-'));
+  return refusSansIntegration(a) ?? (inconnue ? `cadence run : option inconnue : ${inconnue}\nusage :\n${aide}` : null);
+}
+
+/** L1123 : les lignes de l'aide de cadence run (AIDE_RUN, v2/src/run/cli.ts) qui disent --sans-integration. */
+export const AIDE_SANS_INTEGRATION = `  --sans-integration (L1123) : tout comme d'habitude (worktree, session, porte complète, correction si rouge) mais la cible ne bouge pas : les commits restent
+           sur la branche du run, état fini-sans-integration (« fini sans intégration, branche <nom> à revoir », code 0), intégrés par le lead après la revue ;
+           --liste et --clore le traitent comme un run fini sans intégration (L745) ; refusé avec --sans-porte, --relire ou --reponse`;

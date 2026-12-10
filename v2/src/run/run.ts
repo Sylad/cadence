@@ -13,7 +13,7 @@ import { ajouterSession, claudeVide } from '../session/environnement.js';
 import { aiguiller, avecPiecesALire, piecesDuRun, BRAS_COMPLET, BRAS_LEGER, chemin, modeleRun, referencesDuDepot } from './aiguillage.js';
 import { departDuLot, lignePasses, modeleDit, numeroCorrection, PASSE_FABLE, runsDuLot, type Passe, type Revue } from './escalade.js';
 import { champsDepart, correctionAuPlafond, plafondDuDepot, renduAuLancement, rougeARepondre, type Plafond } from '../../../scripts/plafond-escalade.mjs'; // plafond de coût du lot avant Fable
-import { heureLocale, nomLimite, reconnaitreQuota, type Quota } from './quota.js';
+import { heureLocale, nomLimite, reconnaitreQuota, type Quota } from './quota.js'; import { champsSansIntegration, laisserCible } from '../../../scripts/sans-integration-run.mjs'; // L1123
 import { causeSession, ligneCause } from '../trace.js'; import { echecOuReprise, lignesReprisesApi, type EtatApi } from '../../../scripts/reprise-api.mjs'; // erreur d'API passagère, la même session reprise
 import { arreterGroupe, dansGroupe, dormir, type AvecGroupe } from '../processus.js';
 import { CONSIGNE_FINI, garderRapport, noterReponse, noterTravail, origineRapport, reprendreTravail, type EtatRapport } from '../rapport.js';
@@ -51,7 +51,7 @@ export interface Conflit { cible: string; sur: string; fichiers: string[]; resol
  * `verte` : la porte rejouée après la correction, absente tant qu'elle n'a pas été rejouée. `commits` et `fichiers`, ce que ses sessions ont commité
  * (la mesure des passes « porte rouge » sans commit de code, scripts/passes-porte-rouge.mjs). */
 export interface Correction { rouge: string; message?: string; verte?: boolean; commits?: number; fichiers?: string[] }
-export type EtatRun = 'en-cours' | 'interrompu' | 'attente' | 'quota' | 'sans-commit' | 'echec' | 'conflit' | 'porte-rouge' | 'environnement-perime' | 'sans-porte' | 'refus-integration' | 'integre' | 'plafond-cout';
+export type EtatRun = 'en-cours' | 'interrompu' | 'attente' | 'quota' | 'sans-commit' | 'echec' | 'conflit' | 'porte-rouge' | 'environnement-perime' | 'sans-porte' | 'refus-integration' | 'integre' | 'plafond-cout' | 'fini-sans-integration';
 /** `rapport`, `rapport_tour`, `rapport_sans_marqueur`, `messages` : ../rapport.ts (EtatRapport, issues #57 et #58). */
 export interface Etat extends EtatRapport, AvecGroupe, EtatAttente, EtatApi, AvecPerimeAuLancement { id: string; repo: string; branche: string; cible: string; base: string; worktree: string; fichier: string; demande: string;
   pieces: string[]; taille: string; mode: 'complet' | 'leger'; modele?: string; acces_cluster: boolean; registre?: string; lot?: string; session: string; cout_usd: number;
@@ -80,7 +80,8 @@ export interface Etat extends EtatRapport, AvecGroupe, EtatAttente, EtatApi, Ave
   derives?: string; /** Les états du registre changés par la session et remis par le run (../registre.ts, remettreEtats), dits au rapport. */ etats_remis?: string[];
   /** Chaque rebase dont l'union a gardé les deux versions d'une même ligne (union.ts, ligneUnion), à relire. */
   unions?: string[]; /** L947 : la boucle de run.loop (./boucle.ts), ses passes, ses verdicts, son temps et son coût, la livraison et la QA. */ boucle?: Boucle;
-  clos?: { date: string; cible: string; tete: string; integre?: boolean; archives?: string[]; restes?: string[]; force?: true } }
+  /** `sans_integration` (L1123) : lancé avec --sans-integration, sa porte verte finit en fini-sans-integration, la cible inchangée ; gardé pour --reponse. */
+  clos?: { date: string; cible: string; tete: string; integre?: boolean; archives?: string[]; restes?: string[]; force?: true }; sans_integration?: true }
 /** `maintenant` et `attendre` : l'horloge et l'attente du quota, simulées par les tests ; `attendre: null` rend la main sans attendre la remise à zéro
  * (la reprise après une erreur d'API passagère se fait alors sans attente). */
 interface Opts { exec?: Executeur; out: (l: string) => void; sansPorte?: boolean; raf?: string; maintenant?: () => Date; attendre?: ((ms: number) => void) | null; sondeMemoire?: Sonde } // sondeMemoire : la sonde du plafond mémoire, pour les tests
@@ -383,7 +384,8 @@ function suite(e: Etat, o: Opts): Etat {
       o.out(`porte rouge : reprise de la session pour corriger :\n${p.sortie}`);
       const c2 = passeCorrection(e, p.sortie, quelleSuite(e)); if (!session(e, c2.prompt, o, c2.neuve, SUJET_CORRECTION)) return fin(e, o); // L938 : run léger, session neuve avec un résumé du travail
     }
-    const b = passeBoucle(e, prets(e, o, SUJET_REVUE)); if (b === 'rejouer') continue; else if (b !== 'suite') return b; // L947 : corrections de revue, porte rejouée
+    // L947 : corrections de revue, porte rejouée ; L1123 : un run --sans-integration finit ici, ni avance rapide ni retrait (laisserCible)
+    const p = prets(e, o, SUJET_REVUE), b = laisserCible(e, cible, p, passeBoucle(e, p)); if (b === 'rejouer') continue; else if (b !== 'suite') return b;
     let refus = integrer(e, br, cible, o.out), rejouer = false;
     // La cible a avancé sur des fichiers disjoints : rebase ; plan ou registre seuls, avance rapide sans porte ; sinon porte rejouée sur le sha rebasé,
     // sans compter parmi les rebases (un commit disjoint ne rend plus le lot, il coûte une porte)
@@ -410,7 +412,7 @@ function suite(e: Etat, o: Opts): Etat {
 }
 /** L947 : ce que run.ts prête à la boucle (./boucle.ts) : la session reprise sur le sujet de la passe, la question, la fin, l'état, le journal, raf. */
 const prets = (e: Etat, o: Opts, sujet: string) => ({ session: (pr: string) => session(e, pr, o, false, sujet), question: () => question(e, o),
-  fin: () => fin(e, o), sauver: () => sauver(e), out: o.out, raf: o.raf ?? RAF });
+  fin: () => fin(e, o), sauver: () => sauver(e), out: o.out, raf: o.raf ?? RAF, detail: () => detailIntegre(e, o) });
 
 /** Le détail de l'état integre : ce qui est à relire (porte changée, analyse, conflits résolus, corrections…) et la revue conseillée. */
 function detailIntegre(e: Etat, o: Opts): string {
@@ -463,7 +465,7 @@ export const nouvelIdRun = (pid = process.pid, quand = new Date()) => `${quand.t
 export const ID_RUN = /^\d{14}-\d+$/;
 /** `modeleRaison` : d'où vient `modele` (--modele, CADENCE_RUN_MODELE) ; sans `modele`, opus « par défaut ». `id` : celui que le lanceur --fond a choisi. */
 export function executerRun(a: { id?: string; repo: string; demande: string; pieces?: string[]; taille?: string; complet?: boolean; lot?: string; registre?: string; modele?: string; modeleRaison?: string; exec?: Executeur;
-  sansMaquette?: boolean; // L875 : le bras témoin de la mesure de l'étape maquette
+  sansMaquette?: boolean; sansIntegration?: boolean; // L875 : le bras témoin de la mesure de l'étape maquette ; L1123 : porte verte, la cible ne bouge pas
   out: (l: string) => void; sansPorte?: boolean; raf?: string; maintenant?: () => Date; attendre?: ((ms: number) => void) | null; journal?: string; sondeMemoire?: Sonde }): Etat {
   const choisi = modeleRun(a.modele); // avant le worktree : un modèle inconnu ne crée rien, une entrée --registre absente non plus
   const repo = git(a.repo, 'rev-parse', '--show-toplevel'), cible = git(repo, 'rev-parse', '--abbrev-ref', 'HEAD');
@@ -477,7 +479,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   // pas au-delà du plafond de coût du lot (run.escalationCostCap, refusé mal formé avant tout) : le run est rendu au lead sans session ; run.memoryMax aussi
   const memoire = plafondMemoireDuDepot(repo), plafond = plafondDuDepot(repo), depart = departDuLot({ modele: choisi, raison: a.modele ? a.modeleRaison ?? '--modele' : 'par défaut' }, a.lot, { dossier: runs, repo, id, raf: a.raf ?? RAF, plafond });
   if (depart.rendu) return renduAuLancement({ id, repo, cible, base: git(repo, 'rev-parse', 'HEAD'), worktree, fichier: join(runs, `${basename(repo)}-${id}.json`), demande: a.demande, lot: a.lot, journal: a.journal }, depart, { sauver, out: a.out });
-  commiterStart(repo, a.lot, id, a.out); // avant le worktree, qui part du commit ; sans lot, rien
+  commiterStart(repo, a.lot, id, a.out, a.sansIntegration); // avant le worktree, qui part du commit ; sans lot, rien ; L1123 : sans intégration, rien sur la cible
   // Un fichier modifié à la main pendant un run peut faire refuser l'intégration : ce qui n'est pas commité au départ est nommé (lu avant le worktree).
   const sales = fichiersNonCommites(repo) ?? [];
   const modele = depart.modele;
@@ -490,7 +492,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   const visible = lotVisible(worktree, a.lot); // visible: true ou screen dans le plan du run
   const e: Etat = { id, repo, branche: `cadence/run-${id}`, cible, base: git(worktree, 'rev-parse', 'HEAD'), worktree, fichier: join(runs, `${basename(repo)}-${id}.json`),
     demande: a.demande, pieces: aig.pieces.map((p) => chemin(worktree, p)), taille: a.taille ?? 'fonction', mode: aig.mode, modele, acces_cluster: cfg(worktree).o.prodAccess === true, registre: a.registre, ...(a.lot ? { lot: a.lot } : {}),
-    ...(nommees.nommeSpec ? { spec_check: true } : {}), ...(visible ? { lot_visible: true } : {}),
+    ...(nommees.nommeSpec ? { spec_check: true } : {}), ...(visible ? { lot_visible: true } : {}), ...champsSansIntegration(a.sansIntegration),
     ...champsDepart(depart, plafond), ...sousTaches.champs, ...(a.journal ? { journal: a.journal } : {}), session: crypto.randomUUID(), cout_usd: 0, etat: 'en-cours', detail: '', debut: new Date().toISOString() };
   const refuse = demarrerOuRefuser(e, { sauver, verrouiller, rendre: () => rendreVerrou(fichierVerrou(e.fichier)), retirer: retirerRun, out: a.out }); // refusé avant la session, 0 $ ; état écrit et verrouillé avant npm ci
   if (refuse) return refuse;

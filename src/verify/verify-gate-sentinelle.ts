@@ -31,16 +31,16 @@ function drift(repo: string, sha: string): string | null {
 const hhmmss = (d: Date) => d.toTimeString().slice(0, 8);
 
 /** Lance la relecture de l'arbre de `repo` (au `sha` de la porte) ; l'index et HEAD de son dossier git sont surveillés. */
-export function watchGateTree(repo: string, sha: string, o: { now?: () => Date; intervalMs?: number } = {}): Sentinel {
+export function watchGateTree(repo: string, sha: string): Sentinel {
   const gitDir = tryGit(repo, ['rev-parse', '--absolute-git-dir']);
   let first: string | null = null;
   const check = () => {
     if (first !== null) return;
     const d = drift(repo, sha);
-    if (d !== null) first = `écrit (à ${hhmmss((o.now ?? (() => new Date()))())} : ${d})`;
+    if (d !== null) first = `écrit (à ${hhmmss(new Date())} : ${d})`;
   };
   check();
-  const timer = setInterval(check, o.intervalMs ?? SENTINEL_INTERVAL_MS);
+  const timer = setInterval(check, SENTINEL_INTERVAL_MS);
   timer.unref();
   let watcher: FSWatcher | null = null;
   try {

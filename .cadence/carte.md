@@ -629,3 +629,4 @@
 - Geste du refus : `git worktree add -b <branche> <dossier> main`, jamais `git switch -c` ; après un `git reset` refusé, `git reset` (--mixed) ou `git reset --merge` (--hard/--keep/--merge) selon les arguments tapés.
 - `git commit` tapé : laissé au pre-commit seulement s'il a démarré après la tenue (`processStartedAt`, src/proc.ts) et hors de l'arbre d'une porte ; ouvert dans l'éditeur avant la tenue, il est refusé à la validation.
 - Tests : test/tenue-git-l1062.test.ts (porte réelle `withGate` ; le test « cherry-pick refusé puis rendu → verte » devient « → non probante »).
+- Passe 4 (revue 0152ebff) : le test du script maison accepte les deux formes de git (2.43 passe `prepared … HEAD` avant `refs/heads/main`, 2.45+ non) ; `watchGateTree` n'a plus d'options `now`/`intervalMs` (jamais passées).

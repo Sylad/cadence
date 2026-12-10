@@ -298,14 +298,14 @@ describe('L1062 : la garde jouée par git (hook reference-transaction installé,
       return { dir, seen };
     };
     const commit = (dir: string, f: string) => { writeFileSync(join(dir, f), f); sh(dir, env, 'add', f); return sh(dir, env, 'commit', '-qm', f).status; };
-    // ce que git donne au script maison seul (témoin) : les lignes dépendent de la version de git (2.53 ne passe plus HEAD, passe AUTO_MERGE)
+    // ce que git donne au script maison seul (témoin) : les lignes dépendent de la version de git (2.43 passe la ligne HEAD avant refs/heads/main ; 2.53 ne passe plus HEAD, passe AUTO_MERGE)
     const sans = (t: string) => t.replace(/\b[0-9a-f]{40}\b/g, '<sha>');
     const temoin = depot(false), d = depot(true);
     const script = readFileSync(join(d.dir, '.git', 'hooks', 'reference-transaction'), 'utf8');
     expect(script.indexOf('# >>> raf (cadence)')).toBeLessThan(script.indexOf('maison'));
     expect([commit(temoin.dir, 'x'), commit(d.dir, 'x')]).toEqual([0, 0]);
     expect(existsSync(log) ? readFileSync(log, 'utf8') : '').not.toMatch(/reference-transaction/); // pre- et post-commit l'appellent
-    expect(readFileSync(d.seen, 'utf8')).toMatch(/^prepared \w+ \w+ refs\/heads\/main$/m);
+    expect(readFileSync(d.seen, 'utf8')).toMatch(/^prepared \w+ \w+ (HEAD\n\w+ \w+ )?refs\/heads\/main$/m); // git 2.43 passe HEAD d'abord, 2.45+ non
     expect(sans(readFileSync(d.seen, 'utf8'))).toBe(sans(readFileSync(temoin.seen, 'utf8'))); // reçue entière, telle que git la donne
     // avec un fichier de tenue, raf reçoit les lignes, et le script maison les reçoit encore après lui
     hold(d.dir, { pid: stranger() });

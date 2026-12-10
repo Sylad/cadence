@@ -5305,9 +5305,12 @@ lots:
     finished: 2026-11-27
   - id: L924
     title: "cadence release --suite : joue elle-même les étapes du lead (commit de version, tag, porte, éval enveloppée par scripts/eval-plugin.mjs, push, gh run watch, npm view, marketplace update, plugin update) au lieu de les imprimer pour qu'on les recopie — vécu 27-11 : l'étape 4 recopiée sans son enveloppe de rejeu, un cas à 0,83 par aléa a retiré le tag, 2,10 $ et 7 min perdus ; mesure : aucune étape de publication recopiée à la main, aucune éval relancée pour une recopie"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-11-27
+    review: { date: 2026-12-10, verdict: "conforme : revue auto 7b3f3f75 (.cadence/revues/cadence-L924.md), reporté sur main 4c7e9bd4", commit: 4c7e9bd49bd84f4e903c4b736e99db69a85c019f }
+    started: 2026-12-10
+    finished: 2026-12-10
   - id: L1126
     title: "Salle des machines (D-82) : page animée qui montre les runs en vol sur chaque machine, la chaîne d'un run étape par étape (moteur, session, porte, revue, lead), le fil de bord et l'échelle des projets — chaque mouvement = un vrai événement du journal, rien qui bouge sans raison ; maquette validée par Sylvain le 10-12 : https://claude.ai/artifact/DHsEMYcgHFM6mL7s11KHSs ; mesure : Sylvain dit « wahou, je veux ça » sur la vraie page, et voit d'un coup d'œil un run bloqué"
     status: todo

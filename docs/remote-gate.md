@@ -34,7 +34,7 @@ The first line of the gate says where it ran:
 `verify --gate 6b0d9aa : porte jouée sur l'hôte build-box (sha 6b0d9aa, cache utilisé (empreinte 1a2b3c4d))`.
 
 `verify.inPlace: true` wins over the host: the gate runs in the main tree and the output says `l'hôte … est ignoré`.
-`inPlace: false` or absent lets the host come before the main tree and the throwaway copy.
+`inPlace: false` or absent lets the host come before the throwaway copy.
 
 ## No gate waits for a gate slot (L768)
 

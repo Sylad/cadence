@@ -157,8 +157,8 @@ async function gate(repo: string, sha: string, env: Record<string, string | unde
 
 describe('verify --gate : environnement périmé détecté avant de jouer', () => {
   // L906 : node_modules en retard est remis à niveau par la porte (npm ci) ; le Node du PATH hors de engines.node reste rendu.
-  it('dans l\'arbre principal : npm ci joué, le Node reste périmé : rien n\'est joué, code 2 (pas un verdict), sa remise à niveau dite', async () => {
-    const { repo, sha } = depotPerime();
+  it('dans l\'arbre principal (verify.inPlace: true) : npm ci joué, le Node reste périmé : rien n\'est joué, code 2 (pas un verdict), sa remise à niveau dite', async () => {
+    const { repo, sha } = depotPerime('porte:\n  test: "true"\nverify:\n  inPlace: true\n');
     const r = await gate(repo, sha, pathNode('v22.22.3'));
     expect(r.code).toBe(2);
     expect(r.text).toMatch(new RegExp(`node_modules en retard sur \\./package-lock\\.json \\(1 écart\\(s\\)\\) : npm ci joué dans ${repo} \\(\\d+,\\d s\\)`));

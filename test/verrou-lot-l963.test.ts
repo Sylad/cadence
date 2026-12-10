@@ -147,10 +147,10 @@ describe('verify --gate (L963)', () => {
     return { code, text: lines.join('\n') };
   }
 
-  it('branche dont le verrou diffère de main : npm ci joué avant la porte, puis vert', async () => {
+  it('branche dont le verrou diffère de main : npm ci joué avant la porte (dans la copie jetable, L1008), puis vert', async () => {
     const { repo, sha } = lotQuiMonte(), npm = fauxNpm();
     const r = await gate(repo, sha, npm.env);
-    expect(npm.appels()).toEqual([`${repo} ci`]);
+    expect(npm.appels()).toEqual([expect.stringMatching(/cadence-verify-[^/]+ ci$/)]);
     expect(r.code).toBe(0);
     expect(r.text).toContain('package-lock.json changé par le lot (contre main) : npm ci joué');
   });

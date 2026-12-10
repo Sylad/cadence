@@ -140,9 +140,9 @@ describe('remettreANiveau : un npm ci en échec laisse le node_modules d\'avant 
 });
 
 /** Un dépôt propre dont la porte est `true` et dont node_modules est en retard sur package-lock.json. */
-function depotEnRetard(): { repo: string; sha: string } {
+function depotEnRetard(yaml = 'porte:\n  test: "true"\n'): { repo: string; sha: string } {
   const repo = gitRepo();
-  writeFileSync(join(repo, 'cadence.yaml'), 'porte:\n  test: "true"\n');
+  writeFileSync(join(repo, 'cadence.yaml'), yaml);
   writeFileSync(join(repo, '.gitignore'), 'node_modules/\n');
   writeFileSync(join(repo, 'package-lock.json'), lockfile({ tailwindcss: '4.1.0' }));
   writeFileSync(join(repo, 'package.json'), JSON.stringify({ name: 'x' }));
@@ -161,10 +161,10 @@ async function gate(repo: string, sha: string, env: Record<string, string | unde
 }
 
 describe('verify --gate (L906)', () => {
-  it('node_modules en retard : npm ci joué dans le dossier, puis la porte jouée (vert)', async () => {
+  it('node_modules en retard : npm ci joué dans le dossier où la porte joue (la copie jetable, L1008), puis la porte jouée (vert)', async () => {
     const { repo, sha } = depotEnRetard(), npm = fauxNpm();
     const r = await gate(repo, sha, npm.env);
-    expect(npm.appels()).toEqual([`${repo} ci`]);
+    expect(npm.appels()).toEqual([expect.stringMatching(/cadence-verify-[^/]+ ci$/)]);
     expect(r.code).toBe(0);
     const ci = r.lines.findIndex((l) => l.includes('npm ci joué dans')), vert = r.lines.indexOf(`verify --gate ${sha.slice(0, 7)} : vert`);
     expect(ci).toBeGreaterThan(-1);
@@ -185,8 +185,8 @@ describe('verify --gate (L906)', () => {
     expect(r.text).not.toMatch(/✓|✗/);
   });
 
-  it('L906/t1 : npm ci en échec en place : le node_modules de l\'arbre principal reste celui d\'avant, utilisable', async () => {
-    const { repo, sha } = depotEnRetard(), npm = fauxNpm(true);
+  it('L906/t1 : npm ci en échec en place (verify.inPlace: true) : le node_modules de l\'arbre principal reste celui d\'avant, utilisable', async () => {
+    const { repo, sha } = depotEnRetard('porte:\n  test: "true"\nverify:\n  inPlace: true\n'), npm = fauxNpm(true);
     mkdirSync(join(repo, 'node_modules', 'tailwindcss'));
     writeFileSync(join(repo, 'node_modules', 'tailwindcss', 'index.js'), 'v3');
     const r = await gate(repo, sha, npm.env);

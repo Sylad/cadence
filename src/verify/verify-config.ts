@@ -4,9 +4,8 @@ import { RafError } from '../plan/plan.js';
 /** Clé `verify:` de cadence.yaml. */
 export interface VerifyConfig {
   /**
-   * Où `cadence verify --gate` joue la porte : absent, dans l'arbre principal quand il est propre et à ce sha, sinon
-   * dans une copie jetable aux dépendances copiées ; `true` exige l'arbre principal (refus s'il n'est pas propre au
-   * sha), `false` joue toujours dans la copie jetable.
+   * Où `cadence verify --gate` joue la porte : absent ou `false`, toujours dans une copie jetable aux dépendances copiées,
+   * même quand l'arbre principal est propre au sha (L1008) ; `true` exige l'arbre principal (refus s'il n'est pas propre au sha).
    */
   inPlace?: boolean;
 }

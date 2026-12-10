@@ -171,15 +171,16 @@ function mainTreeMoved(repo: string, sha: string): string | null {
 
 /**
  * `cadence verify --gate` : la porte du projet (`porte.build`, puis `porte.test`, dans cet ordre : les tests lisent ce que le build produit)
- * rejouée au `sha` dans l'arbre principal quand il est propre et à ce sha (les
- * outils qui refusent un `node_modules` venu d'un autre arbre y tournent chez eux) ;
- * sinon (arbre non propre ou à un autre commit, ou dépôt tenu par une tâche locale) dans un worktree jetable, hors du dépôt,
+ * rejouée au `sha` dans un worktree jetable, hors du dépôt, même quand l'arbre principal est propre et à ce sha (L1008 : un commit de plan,
+ * un cherry-pick ou un raf du lead pendant la porte ne la rend plus « non probante » ; la ligne dit pourquoi la copie : arbre non propre ou à un
+ * autre commit, dépôt tenu, ou arbre propre qui peut bouger),
  * dont les dépendances non suivies sont copiées depuis le dépôt vivant (`porte.worktreeDeps`, sinon les `node_modules` de tout niveau et le `.venv` ;
  * les autres dossiers ignorés (données, `.env`) sont absents de la copie, sauf ceux que nomme `porte.worktreeFiles`, copiés ;
  * la copie est asynchrone pour que Ctrl-C la coupe).
- * `verify.inPlace` impose l'un (`true`, refus si l'arbre n'est pas propre au sha) ou l'autre (`false`).
+ * `verify.inPlace: true` la joue dans l'arbre principal (refus s'il n'est pas propre au sha ; les outils qui refusent un `node_modules` venu d'un
+ * autre arbre y tournent chez eux) ; `false` dit la copie, comme l'absence.
  * Une ligne `parité porte ↔ CI` vient d'abord quand la CI joue un test que la porte ne joue pas ; la première ligne qui suit dit où la porte a tourné.
- * En place, HEAD et `git status` sont relus après les étapes ; si l'arbre a bougé (HEAD avancé, status sale), la sortie dit ce qui a changé,
+ * En place (`inPlace: true`), HEAD et `git status` sont relus après les étapes ; si l'arbre a bougé (HEAD avancé, status sale), la sortie dit ce qui a changé,
  * que le verdict n'est pas celui du sha, et sort en code 2, rouge ou vert ; la ligne « vert » / « rouge » n'est alors pas écrite.
  * Les deux commandes sont rejouées même si la première est rouge : le compte rendu est entier.
  * Chaque commande reçoit `CADENCE_TEST_WORKERS` : la valeur de l'environnement de l'appelant si c'est un entier positif, sinon cœurs ÷ plafond de sessions
@@ -229,6 +230,18 @@ function marquerEtape(ctx: GateCtx, etape: string): void {
  */
 function gateSteps(config: PorteConfig): Step[] {
   return (lireEtapes(config).etapes ?? []).map((e) => ({ name: e.nom, cmd: e.nom === 'tests' ? gateLabel(e.porte) : (e.porte as string), gate: e.porte }));
+}
+
+/**
+ * Pourquoi la porte joue dans la copie jetable, dit sur sa première ligne : `verify.inPlace: false`, l'obstacle de l'arbre principal, le dépôt tenu,
+ * sinon (arbre propre au sha, L1008) que l'arbre principal peut bouger pendant la porte sans toucher à la copie.
+ */
+function copyReason(repo: string, mode: boolean | undefined, obstacle: string | null): string {
+  if (mode === false) return 'verify.inPlace: false';
+  if (obstacle) return obstacle;
+  const holder = repoHolderOf(repo);
+  if (holder !== null) return `le dépôt est tenu (${holder}) : HEAD et le plan y bougent`;
+  return "l'arbre principal est propre au sha, mais un commit de plan, un cherry-pick ou un raf peut y arriver pendant la porte : la copie n'en voit rien";
 }
 
 /** Ce qui tient le dépôt (une tâche locale du lead, ou un porteur d'avant 3.0.0 encore vivant), null sinon ou si le verrou est illisible. */
@@ -363,10 +376,9 @@ async function playLocal(ctx: GateCtx, o: {
     out(`verify --gate : verify.inPlace demande l'arbre principal, mais ${obstacle} — rien n'est joué`);
     return 2;
   }
-  // Un dépôt tenu (tâche locale du lead) voit HEAD et le plan bouger : l'arbre principal n'est pas un lieu stable, la porte joue dans une copie ;
-  // `verify.inPlace: true` reste obéi.
-  const holder = repoHolderOf(repo);
-  const inPlace = mode === true || (mode === undefined && obstacle === null && holder === null);
+  // L1008 : sans `verify.inPlace: true`, la porte joue toujours dans une copie jetable, même l'arbre principal propre au sha : un commit de plan,
+  // un cherry-pick ou un raf du lead pendant qu'elle tourne n'y change rien, le verdict reste celui du sha (en place, il serait « non probant »).
+  const inPlace = mode === true;
   if (inPlace) {
     out(`verify --gate ${short} : porte jouée dans l'arbre principal ${repo} (propre, au sha)`);
     if (!ready(repo)) return 2;
@@ -417,7 +429,7 @@ async function playLocal(ctx: GateCtx, o: {
       return 2;
     }
     const { copied, notes } = await copyGateDeps(repo, dir, config);
-    const why = mode === false ? 'verify.inPlace: false' : (obstacle ?? `le dépôt est tenu (${holder}) : HEAD et le plan y bougent`);
+    const why = copyReason(repo, mode, obstacle);
     out(`verify --gate ${short} : porte jouée dans une copie jetable ${dir} (${why}) ; dépendances copiées : ${copied.length ? copied.join(', ') : 'aucune'}`);
     // Sans verify.inPlace: false ni dépôt tenu, `why` les nomme déjà ; sinon la ligne qui suit.
     if (why !== obstacle) sayDirty(repo, short, out);

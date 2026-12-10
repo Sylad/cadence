@@ -112,9 +112,9 @@ porte:
   porte.build ne jouent pas`: a green gate says nothing about that test. An npm script on either side is unfolded through
   its package.json, whatever the shape of the call (L883): `npm run gate 2>&1 | tail -40`, `npm run -s gate`, `npm --prefix app
   run gate`, `bash -c "npm run gate"`; `--workspace` or `--filter` stays unfolded.
-- **Where it is played.** In the main tree when it is clean at the sha, else in a throwaway copy whose dependencies come
-  from `worktreeDeps` (default: every `node_modules` and `.venv`), plus the ignored files named by `worktreeFiles`;
-  `verify.inPlace` forces one or the other
+- **Where it is played.** In a throwaway copy of the sha, even when the main tree is clean at it (L1008: a commit of the lead
+  during the gate no longer makes it « non probant »), whose dependencies come from `worktreeDeps` (default: every
+  `node_modules` and `.venv`), plus the ignored files named by `worktreeFiles`; `verify.inPlace: true` plays it in the main tree
   ([deliver](deliver.md#verify---gate-replay-the-projects-gate-at-a-sha-l348)). With `porte.gate.host` the gate runs by
   ssh on another machine; no gate waits for a gate slot (L768): [remote gate](remote-gate.md).
 - **A memory cap (L1056).** Each gate command, and the replay alone of a red test, plays in a systemd user scope capped at

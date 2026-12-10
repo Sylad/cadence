@@ -118,7 +118,7 @@ regles:
     tests: ["R8 — rouge distant : même sortie ✗ et mêmes tests nommés qu'en local", "R8 — vert distant : verdict noté pour le sha dans l'état local", "R8 — rejeu seul des rouges joué sur l'hôte"]
   - id: R9
     cas: [C1]
-    enonce: "verify.inPlace: true impose l'arbre principal : l'hôte est alors ignoré et la sortie le dit ; verify.inPlace: false ou absent laisse l'hôte passer avant l'arbre principal et la copie jetable."
+    enonce: "verify.inPlace: true impose l'arbre principal : l'hôte est alors ignoré et la sortie le dit ; verify.inPlace: false ou absent laisse l'hôte passer avant la copie jetable (L1008 : sans inPlace: true, la porte locale joue toujours dans la copie)."
     statut: hypothese
     si_faux: "Si l'hôte doit l'emporter sur inPlace: true, la porte irait à distance malgré la demande du lead ; seule la précédence change."
     tests: ["R9 — inPlace true et host : porte dans l'arbre principal, hôte ignoré, dit", "R9 — inPlace absent et host : porte sur l'hôte"]

@@ -10,6 +10,7 @@ import { copyDeps } from '../src/porte/worktree.js';
 import { verifyGate } from '../src/verify/verify-gate.js';
 import { REPO_LOCK } from '../src/porte/lock.js';
 import { sharedStateDir } from '../src/session/state.js';
+import { verdictFor } from '../src/porte/gate-verdict.js';
 import { cleanupTempDirs, gitRepo, isRunning, tempDir } from './helpers.js';
 
 afterEach(cleanupTempDirs);
@@ -19,7 +20,7 @@ const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd,
 /** Dépôt dont `.gitignore` écarte node_modules et .venv, avec une dépendance présente dans l'arbre principal seulement. */
 function project(yaml: string, inPlace = false): { repo: string; sha: string } {
   const repo = gitRepo();
-  // Les tests de la copie jetable (L348) forcent `verify.inPlace: false` : l'arbre est propre au sha, la porte jouerait sinon dans l'arbre principal (L389).
+  // `inPlace` faux : `verify.inPlace: false` est ajouté (la copie jetable, comme l'absence depuis L1008) ; vrai : le yaml est pris tel quel.
   writeFileSync(join(repo, 'cadence.yaml'), inPlace ? yaml : `${yaml}verify:\n  inPlace: false\n`);
   writeFileSync(join(repo, '.gitignore'), 'node_modules/\n.venv/\n');
   writeFileSync(join(repo, 'valeur.txt'), 'v1\n');
@@ -208,7 +209,7 @@ describe('verifyGate : délai, noms des suites, signal (L348)', () => {
   });
 
   it.each([['SIGINT', false], ['SIGTERM', false], ['SIGINT', true]] as const)('%s reçu par cadence (en place : %s) : la commande de la porte meurt et le worktree est retiré', async (sig, inPlace) => {
-    const { repo, sha } = project('porte:\n  test: "echo $$ > pid.txt; exec sleep 30"\n', inPlace);
+    const { repo, sha } = project(`porte:\n  test: "echo $$ > pid.txt; exec sleep 30"\n${inPlace ? 'verify:\n  inPlace: true\n' : ''}`, inPlace);
     const probe = join(tempDir(), 'probe.ts');
     writeFileSync(
       probe,
@@ -433,8 +434,8 @@ describe('verify --gate applique orchestrate.testReplay comme la porte des vague
 describe('verifyGate : où la porte tourne (L389)', () => {
   const here = (r: { text: string }) => r.text.split('\n')[0];
 
-  it('L389 R1 — arbre principal propre et au sha : la porte y est jouée, sans worktree, et la sortie le dit', async () => {
-    const { repo, sha } = project(`porte:\n  test: test -f node_modules/dep/index.js && test ! -L node_modules/dep\n`, true);
+  it('L389 R1 — verify.inPlace: true, arbre principal propre et au sha : la porte y est jouée, sans worktree, et la sortie le dit', async () => {
+    const { repo, sha } = project(`porte:\n  test: test -f node_modules/dep/index.js && test ! -L node_modules/dep\nverify:\n  inPlace: true\n`, true);
     const r = await gate(repo, sha);
     expect(r.code).toBe(0);
     expect(here(r)).toMatch(/arbre principal/);
@@ -442,9 +443,9 @@ describe('verifyGate : où la porte tourne (L389)', () => {
     expect(r.text).not.toMatch(/copie jetable/);
   });
 
-  it('L389 R2 — en place, la commande tourne dans la racine du dépôt', async () => {
+  it('L389 R2 — en place (verify.inPlace: true), la commande tourne dans la racine du dépôt', async () => {
     const out = join(tempDir(), 'cwd.txt');
-    const { repo, sha } = project(`porte:\n  test: pwd > ${out}\n`, true);
+    const { repo, sha } = project(`porte:\n  test: pwd > ${out}\nverify:\n  inPlace: true\n`, true);
     await gate(repo, sha);
     expect(readFileSync(out, 'utf8').trim()).toBe(execFileSync('pwd', { cwd: repo, encoding: 'utf8' }).trim());
     expect(existsSync(join(repo, 'valeur.txt'))).toBe(true);
@@ -525,10 +526,13 @@ describe('verifyGate : où la porte tourne (L389)', () => {
     expect(r.text).not.toMatch(/arbre principal/);
   });
 
-  it('L431 R2 — le verrou d\'une vague morte (pid disparu) ne compte pas : la porte reste jouée en place', async () => {
+  it('L431 R2 — le verrou d\'une vague morte (pid disparu) ne compte pas : la copie n\'est pas dite « dépôt tenu »', async () => {
     const { repo, sha } = project('porte:\n  test: "true"\n', true);
     holdWave(repo, 2 ** 22 + 12345);
-    expect(here(await gate(repo, sha))).toMatch(/arbre principal/);
+    const r = await gate(repo, sha);
+    expect(r.code).toBe(0);
+    expect(here(r)).toMatch(/copie jetable/);
+    expect(here(r)).not.toMatch(/tenu/);
   });
 
   it('L431 R3 — verify.inPlace: true reste obéi pendant une vague vivante (choix explicite du projet)', async () => {
@@ -658,14 +662,14 @@ describe('verifyGate : où la porte tourne (L389)', () => {
   });
 
   it('L389 R6 — l\'arbre principal bouge pendant la porte en place (HEAD avancé par une intégration) : le verdict est dit non probant, code 2', async () => {
-    const { repo, sha } = project('porte:\n  test: git commit -q --allow-empty -m integre\n', true);
+    const { repo, sha } = project('porte:\n  test: git commit -q --allow-empty -m integre\nverify:\n  inPlace: true\n', true);
     const r = await gate(repo, sha);
     expect(r.code).toBe(2);
     expect(r.text).toMatch(/non probant/);
   });
 
   it('L393 R1 — HEAD avancé pendant la porte : la sortie dit que le verdict n\'est pas celui du sha et nomme le nouveau HEAD', async () => {
-    const { repo, sha } = project('porte:\n  test: git commit -q --allow-empty -m plan\n', true);
+    const { repo, sha } = project('porte:\n  test: git commit -q --allow-empty -m plan\nverify:\n  inPlace: true\n', true);
     const r = await gate(repo, sha);
     const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim();
     expect(r.code).toBe(2);
@@ -676,7 +680,7 @@ describe('verifyGate : où la porte tourne (L389)', () => {
   });
 
   it('L393 R2 — git status devenu sale pendant la porte (fichier non suivi écrit par une commande), HEAD inchangé : non probant, code 2, le dit', async () => {
-    const { repo, sha } = project('porte:\n  test: echo x > ecrit-par-la-porte.txt\n', true);
+    const { repo, sha } = project('porte:\n  test: echo x > ecrit-par-la-porte.txt\nverify:\n  inPlace: true\n', true);
     const r = await gate(repo, sha);
     expect(r.code).toBe(2);
     expect(r.text).toMatch(/verdict non probant/);
@@ -685,7 +689,7 @@ describe('verifyGate : où la porte tourne (L389)', () => {
   });
 
   it('L393 R3 — un rouge dont l\'arbre a bougé est aussi non probant (code 2, pas 1) : on ne présente pas un rouge d\'un mélange de commits comme celui du sha', async () => {
-    const { repo, sha } = project('porte:\n  test: git commit -q --allow-empty -m plan; exit 1\n', true);
+    const { repo, sha } = project('porte:\n  test: git commit -q --allow-empty -m plan; exit 1\nverify:\n  inPlace: true\n', true);
     const r = await gate(repo, sha);
     expect(r.code).toBe(2);
     expect(r.text).toMatch(/verdict non probant/);
@@ -693,7 +697,7 @@ describe('verifyGate : où la porte tourne (L389)', () => {
   });
 
   it('L389 R6 — l\'arbre principal ne bouge pas pendant la porte en place : le verdict reste probant', async () => {
-    const { repo, sha } = project('porte:\n  test: "true"\n', true);
+    const { repo, sha } = project('porte:\n  test: "true"\nverify:\n  inPlace: true\n', true);
     const r = await gate(repo, sha);
     expect(r.code).toBe(0);
     expect(r.text).not.toMatch(/non probant/);
@@ -703,6 +707,61 @@ describe('verifyGate : où la porte tourne (L389)', () => {
     const { repo, sha } = project('porte:\n  test: rm -rf node_modules/dep\n');
     await gate(repo, sha);
     expect(existsSync(join(repo, 'node_modules', 'dep', 'index.js'))).toBe(true);
+  });
+});
+
+describe('verifyGate : sans verify.inPlace, la porte au sha de HEAD joue aussi dans une copie jetable (L1008)', () => {
+  const here = (r: { text: string }) => r.text.split('\n')[0];
+  const head = (repo: string) => git(repo, 'rev-parse', 'HEAD').trim();
+
+  it('L1008 R1 — arbre principal propre et au sha, sans clé verify : copie jetable, hors de la racine du dépôt, et la première ligne dit pourquoi', async () => {
+    const out = join(tempDir(), 'cwd.txt');
+    const { repo, sha } = project(`porte:\n  test: pwd > ${out} && test -f node_modules/dep/index.js && test ! -L node_modules\n`, true);
+    expect(head(repo)).toBe(sha);
+    const r = await gate(repo, sha);
+    expect(r.code).toBe(0);
+    expect(here(r)).toMatch(/copie jetable/);
+    expect(here(r)).toContain("l'arbre principal est propre au sha, mais un commit de plan, un cherry-pick ou un raf peut y arriver pendant la porte");
+    expect(here(r)).toContain('dépendances copiées : .venv, node_modules');
+    expect(r.text).not.toMatch(/porte jouée dans l'arbre principal/);
+    expect(readFileSync(out, 'utf8').trim()).toMatch(/cadence-verify-/);
+    expect(leftovers(repo)).toBe(1);
+  });
+
+  it('L1008 R2 — un commit de plan dans l\'arbre principal pendant la porte : le verdict reste celui du sha (vert, noté), jamais « non probant »', async () => {
+    const { repo, sha } = project('porte:\n  test: "true"\n', true);
+    // La commande de la porte joue le lead : elle commite dans l'arbre principal (pas dans la copie) pendant qu'elle tourne.
+    writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test: git -C ${JSON.stringify(repo)} commit -q --allow-empty -m plan && echo x > ${JSON.stringify(join(repo, 'raf-ecrit.txt'))}\n`);
+    git(repo, 'commit', '-q', '-a', '-m', 'porte');
+    const au = head(repo);
+    const r = await gate(repo, au);
+    expect(head(repo)).not.toBe(au);
+    expect(r.code).toBe(0);
+    expect(r.text).not.toMatch(/non probant/);
+    expect(r.text).toMatch(new RegExp(`verify --gate ${au.slice(0, 7)} : vert$`, 'm'));
+    expect(verdictFor(repo, au)?.code).toBe(0);
+    expect(sha).not.toBe(au);
+  });
+
+  it('L1008 R3 — un rouge pendant lequel le lead a commité reste un rouge du sha (code 1, noté), pas un code 2', async () => {
+    const { repo } = project('porte:\n  test: "true"\n', true);
+    writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test: git -C ${JSON.stringify(repo)} commit -q --allow-empty -m cherry; exit 1\n`);
+    git(repo, 'commit', '-q', '-a', '-m', 'porte');
+    const au = head(repo);
+    const r = await gate(repo, au);
+    expect(r.code).toBe(1);
+    expect(r.text).toMatch(/: rouge \(1 étape sur 1\)/);
+    expect(verdictFor(repo, au)?.code).toBe(1);
+  });
+
+  it('L1008 R4 — la porte en copie ne tient pas la branche : le pre-commit laisse le lead commiter pendant qu\'elle tourne', async () => {
+    const { repo, sha } = project('porte:\n  test: "true"\n', true);
+    const held = join(sharedStateDir(repo), 'tenu');
+    writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test: test -z "$(ls ${JSON.stringify(held)} 2>/dev/null)"\n`);
+    git(repo, 'commit', '-q', '-a', '-m', 'porte');
+    const r = await gate(repo, head(repo));
+    expect(r.code).toBe(0);
+    expect(sha).not.toBe(head(repo));
   });
 });
 

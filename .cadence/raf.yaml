@@ -6582,7 +6582,7 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-04
-    review: { date: 2026-12-10, verdict: "non conforme : revue auto e533a42c (.cadence/revues/cadence-L1062.md), reporté sur main 68acd5bf", commit: 68acd5bf50519c94ea6c649027a6e51ccc4a51e6 }
+    review: { date: 2026-12-10, verdict: "non conforme : revue auto bde3787f (.cadence/revues/cadence-L1062.md), reporté sur main eeba4c38", commit: 68acd5bf50519c94ea6c649027a6e51ccc4a51e6 }
   - id: L1063
     title: "Test instable : test/qualite-ci-mesure-l1051.test.ts (« L994 : … le worktree jetable est retiré ») compare git worktree list entier avant/après ; un run ou une porte concurrents qui créent ou retirent un worktree le font rougir (vécu 04-12 14 h : porte de L1038 rouge dans une copie jetable, vert rejoué seul). Ne comparer que les worktrees créés par le test (chemin ou préfixe du worktree jetable). Mesure : 0 rouge de ce test sur un sha vert rejoué seul."
     status: done

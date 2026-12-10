@@ -29,6 +29,7 @@ moteur:
       lancer: 'ssh dark "cd ~/projets/{projet} && cadence run \"Lot {lot}\" --lot {lot} --hors-ordre --fond"'
       etat: 'ssh dark cat ~/.cadence/runs-en-cours.json'
       recuperer: 'ssh dark "cd ~/projets/{projet} && git push origin HEAD:refs/heads/lot/{lot}"'   # optional
+      version: 'ssh dark cadence --version'   # optional: nothing is launched there unless it prints the lead's version
 ```
 
 - `lancer` is run with `sh -c` in the project's folder and must hand back within the machine's `delai` (600 s by default, room
@@ -50,6 +51,15 @@ moteur:
   included. A failing or unreadable `etat` is never read as an empty machine: nothing is launched there, and it is a hole.
   [`cadence suivant`](lead.md#suivant) runs the same commands (L1020): a lot running on a machine is never proposed to resume.
 - `recuperer` is run once when a lot the engine launched is no longer running on its machine (after `grace`).
+- `version` (L1073) prints the cadence version of the machine (30 s at most). The run there plays its gate with that cadence, the
+  lead delivers with its own: on 04-12 a `porte.testReplay` on a composed gate was accepted by a remote 2.0.x and refused at the
+  lead's gate (code 2) after a green run. Read again before each pass that would launch on the machine (never kept), it must be the
+  lead's version exactly (`3.1.1` is not `3.1.10` nor `3.1.1-rc1`; a leading `v` is allowed), alone on the last line of the output;
+  otherwise the place stays free and it is a hole: `cadence 2.0.21 sur dark, 3.1.1 ici : rien lancé : …` (update the machine). A
+  failing or unreadable command (ssh down: `version de cadence en échec (code 255 : …)`) is never read as a version: nothing is
+  launched. Without the key nothing is checked. Limit: two builds with the same version number (a lead on an unpublished dev copy)
+  look the same. Independently of this key, a project whose `cadence.yaml` the lead's delivery gate would refuse is skipped by
+  [`cadence suivant`](lead.md#suivant), so the engine never launches it.
 - A step proper to one plan (starting the lot in a plan kept by another tool, for instance) belongs to `lancer` or to the plan's
   adapter, not to the engine. The engine writes nothing to any plan.
 

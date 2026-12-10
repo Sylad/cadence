@@ -11,7 +11,7 @@ import { leadTourEntries, type TourEntry } from './lead.js';
 import { prochainLot, type Suivant } from './suivant.js';
 import { disponibilite, type Disponibilite } from './lancement.js';
 import { heureOuverte, trouverMoteur, type ConfigMoteur, type MachineMoteur } from './moteur-config.js';
-import { enCours, enGraceNonVus, etatMachine, jouer, projetsParRacine, vuSur, type Echec, type EtatMachine, type RunVu } from './moteur-machines.js';
+import { ecartDeVersion, enCours, enGraceNonVus, etatMachine, jouer, projetsParRacine, versionIci, vuSur, type Echec, type EtatMachine, type RunVu } from './moteur-machines.js';
 import { gitRoot } from '../git.js';
 import { resolve } from 'node:path';
 import {
@@ -346,6 +346,9 @@ function passerMachine(p: Passage, m: MachineMoteur, v: EtatMachine, d: () => Di
   const c = chaleur(d(), m.id);
   if (c.chaude) return libre(c.chaude, null);
   if (c.inconnue) return libre(c.inconnue, c.inconnue);
+  // L1073 : relue à chaque passage, jamais gardée : une machine mise à jour entre deux passages est vue au suivant
+  const version = ecartDeVersion(m, versionIci(), { cwd: dirname(p.cfg.file), env: p.env });
+  if (version) return libre(version, version);
   remplirMachine(p, m, { pris, libres, sousPlafond: c.sousPlafond, etatLigne });
 }
 

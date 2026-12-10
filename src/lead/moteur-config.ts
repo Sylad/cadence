@@ -17,6 +17,11 @@ export interface MachineMoteur {
   etat: string;
   /** Commande jouée une fois quand un run lancé par le moteur n'est plus en cours (rapatrier sa branche, son journal) ; absente : rien. */
   recuperer?: string;
+  /**
+   * Commande qui imprime la version de cadence de la machine (`ssh dark cadence --version`) ; elle doit être celle de ce lead, sinon rien n'y est
+   * lancé (L1073 : la porte du run, jouée par la cadence de la machine, accepterait une config que la porte du lead refuse). Absente : rien de vérifié.
+   */
+  version?: string;
   /** Secondes laissées à `lancer` pour rendre la main (600 : un lancement délégué passe par ssh) ; au-delà, son groupe de processus est tué. */
   delai: number;
 }
@@ -37,7 +42,7 @@ export interface ConfigMoteur {
 }
 
 const CLES = ['machines', 'heures', 'signal', 'grace'];
-const CLES_MACHINE = ['id', 'places', 'lancer', 'etat', 'recuperer', 'delai'];
+const CLES_MACHINE = ['id', 'places', 'lancer', 'etat', 'recuperer', 'version', 'delai'];
 
 /** `HH:MM` → minutes depuis minuit ; `24:00` admis comme fin de journée. */
 function minutes(h: string, chemin: string): number {
@@ -72,9 +77,10 @@ function lireMachine(v: unknown, i: number): MachineMoteur {
   const places = v.places ?? 1;
   if (typeof places !== 'number' || !Number.isInteger(places) || places < 1) throw new RafError(`${chemin}.places doit être un entier ≥ 1`);
   for (const k of ['lancer', 'etat'] as const) if (!texte(v[k])) throw new RafError(`${chemin}.${k} doit être une commande non vide`);
-  if (v.recuperer != null && !texte(v.recuperer)) throw new RafError(`${chemin}.recuperer doit être une commande non vide`);
+  for (const k of ['recuperer', 'version'] as const) if (v[k] != null && !texte(v[k])) throw new RafError(`${chemin}.${k} doit être une commande non vide`);
   const delai = lireDelai(v.delai, chemin);
-  return { id: v.id, places, lancer: v.lancer as string, etat: v.etat as string, ...(v.recuperer ? { recuperer: v.recuperer as string } : {}), delai };
+  const options = { ...(v.recuperer ? { recuperer: v.recuperer as string } : {}), ...(v.version ? { version: v.version as string } : {}) };
+  return { id: v.id, places, lancer: v.lancer as string, etat: v.etat as string, ...options, delai };
 }
 
 function minutesCle(v: unknown, cle: string, defaut: number): number {

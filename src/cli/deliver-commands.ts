@@ -2,9 +2,8 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { readDocsConfig } from '../docsync/docs-config.js';
-import { readPorteConfig } from '../porte/porte-config.js';
+import { lireConfigDeLaPorte } from '../porte/porte-du-lead.js';
 import { readPlanConfig } from '../plan/plan-config.js';
-import { readVerifyConfig } from '../verify/verify-config.js';
 import { type Day } from '../dates.js';
 import { blockProblem } from '../deliver/deliver-blocks.js';
 import { deliver, type DeliveredCtx, parseDeliverConfig, realDeps } from '../deliver/deliver.js';
@@ -23,7 +22,6 @@ import { type Ctx, type EarlyCtx, type Io } from './context.js';
 import { deferredMark, deferredStart } from './attente-commands.js';
 import { markDelivered } from '../deliver/deliver-mark.js';
 import { refreshArticles } from '../deliver/deliver-articles.js';
-import { plafondMemoireDuFichier } from '../../scripts/plafond-memoire.mjs';
 
 /**
  * Ce qu'une livraison verte annonce et ouvre (lots livrés, article à rafraîchir) : pour `cadence deliver` et pour la ligne verte
@@ -52,15 +50,6 @@ export function cmdMarquer(c: Ctx): number {
   return 0;
 }
 
-/** `run.memoryMax` du cadence.yaml lu par verify --gate (défaut 8G, CADENCE_MEMORY_MAX le remplace) ; mal formé, refusé avant la porte. */
-function memoireDeLaPorte(configPath: string): string | null {
-  try {
-    return plafondMemoireDuFichier(configPath);
-  } catch (e) {
-    throw new RafError(`verify --gate : ${(e as Error).message}`);
-  }
-}
-
 /**
  * `verify --gate --sha rév [--project dossier] [--tests a,b]` : la porte du projet rejouée au sha (ou les tests ciblés `--tests`, L1030) ; `--project` est un sous-dossier du dossier courant qui a son propre
  * dépôt.
@@ -76,11 +65,8 @@ async function verifyGateCommand(values: { sha?: string; project?: string; retry
   const sha = resolveCommit(top, values.sha);
   if (!sha) throw new RafError(`verify --gate : --sha ${values.sha} : commit introuvable dans ${top}`);
   // la porte, verify: et run.memoryMax (défaut 8G, CADENCE_MEMORY_MAX le remplace) du cadence.yaml du sha vérifié (L928) ;
-  // --config nomme un autre fichier, lu tel quel
-  const lire = (fichier: string, nom: string) => ({
-    memoryMax: memoireDeLaPorte(fichier), config: readPorteConfig(fichier, nom), verify: readVerifyConfig(fichier),
-  });
-  const lu = values.config === undefined ? lireConfigAuSha(top, sha, io.out, lire) : lire(resolve(io.cwd, values.config), resolve(io.cwd, values.config));
+  // --config nomme un autre fichier, lu tel quel ; le tirage lit le même (L1073, porte-du-lead.ts)
+  const lu = values.config === undefined ? lireConfigAuSha(top, sha, io.out, lireConfigDeLaPorte) : lireConfigDeLaPorte(resolve(io.cwd, values.config));
   const ctx = { repo: top, sha, ...lu, now: io.now, out: io.out };
   // L1030 : --tests, les tests ciblés d'une revue, joués là où joue la porte, sans verdict noté
   if (values.tests !== undefined) return verifyTests(ctx, values.tests.split(',').map((f) => f.trim()).filter(Boolean));

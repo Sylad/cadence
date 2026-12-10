@@ -1,5 +1,6 @@
 // Ce que le moteur de lots (L1081) demande à une machine déclarée : ses runs (commande `etat`, ou le registre local), lancer un lot
 // (commande `lancer`), récupérer un run fini (commande `recuperer`). Les commandes sont celles de la configuration ; rien n'est propre à une machine.
+import { readFileSync } from 'node:fs';
 import { spawnSync, type SpawnSyncOptionsWithStringEncoding, type SpawnSyncReturns } from 'node:child_process';
 import { resolve } from 'node:path';
 import { gitRoot } from '../git.js';
@@ -162,3 +163,32 @@ export function etatMachine(m: MachineMoteur, o: { cwd: string; env: NodeJS.Proc
 /** Racine git du dossier de chaque projet du tour → son nom, pour nommer les runs du registre comme le tour. */
 export const projetsParRacine = (entries: { dir?: string; row: { project: string } }[]): Map<string, string> =>
   new Map(entries.flatMap((e) => (e.dir ? [[resolve(gitRoot(e.dir) ?? e.dir), e.row.project] as [string, string]] : [])));
+
+/** La version de cadence qui joue ce moteur (et la porte du lead), lue dans son package.json. */
+export const versionIci = (): string => (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version;
+
+/**
+ * La version imprimée par la commande `version` d'une machine (pur) : sa dernière ligne non vide, une version x.y.z (pré-version comprise, « v »
+ * initial retiré) et rien d'autre ; null sinon. Jamais un nombre pris au milieu d'un texte : « node v22.1.0 » n'est pas une version de cadence.
+ */
+export function versionLue(stdout: string): string | null {
+  const m = /^v?(\d+\.\d+\.\d+(?:-[\w.-]+)?)$/.exec(derniere(stdout));
+  return m ? m[1]! : null;
+}
+
+/**
+ * L1073 : pourquoi rien n'est lancé sur `m` à cause de sa version de cadence, ou null (même version que `ici`, ou pas de commande `version`).
+ * Comparaison exacte : 3.1.1 et 3.1.10, 3.1.1 et 3.1.1-rc1 diffèrent. Une commande en échec ou une sortie illisible n'est jamais lue comme la
+ * même version (ni comme une autre) : elle le dit, rien n'est lancé.
+ */
+export function ecartDeVersion(m: MachineMoteur, ici: string, o: { cwd: string; env: NodeJS.ProcessEnv }): string | null {
+  if (!m.version) return null;
+  const r = jouerGroupe(m.version, { cwd: o.cwd, env: { ...process.env, ...o.env, CADENCE_MOTEUR_MACHINE: m.id }, delaiMs: DELAI_ETAT_MS });
+  const suite = `rien lancé : la porte du lead (cadence ${ici}) pourrait refuser à la livraison ce que la porte du run accepte là-bas`;
+  if (r.error || r.signal) return `version de cadence sans réponse en ${DELAI_ETAT_MS / 1000} s (${r.error?.message ?? r.signal}), ${suite}`;
+  if (r.status !== 0) return `version de cadence en échec (code ${r.status}${derniere(r.stderr) ? ` : ${derniere(r.stderr)}` : ''}), ${suite}`;
+  const v = versionLue(r.stdout);
+  if (v === null) return `version de cadence illisible (« ${derniere(r.stdout).slice(0, 60)} », x.y.z attendu), ${suite}`;
+  if (v === ici) return null;
+  return `cadence ${v} sur ${m.id}, ${ici} ici : ${suite} — mettre ${m.id} en ${ici}`;
+}

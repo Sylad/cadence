@@ -5,7 +5,8 @@
 // runs des autres machines déclarées (clé `moteur:`, L1020 : un lot qui tourne ailleurs n'est jamais « à reprendre »).
 import { join, resolve } from 'node:path';
 import { planLoader } from '../plan/plan-config.js';
-import { PorteRefusee, porteRefuseeTexte, readPorteConfig } from '../porte/porte-config.js';
+import { PorteRefusee, porteRefuseeTexte } from '../porte/porte-config.js';
+import { porteDuTirage } from '../porte/porte-du-lead.js';
 import { gitRoot } from '../git.js';
 import type { Day } from '../dates.js';
 import { leadTourEntries, TITLE_MAX, truncate, type TourEntry } from './lead.js';
@@ -116,17 +117,12 @@ function fitsBeside(lot: Lot, p: Parallel): boolean {
 }
 
 /**
- * Le réglage de tirage du projet (`porte.continue`) ; cadence.yaml illisible ou absent : aucun. Une porte refusée pour son ancien nom `orchestrate:`
- * (`PorteRefusee`) lève : le projet est sauté avec la raison (son run serait refusé, sans porte).
+ * Le réglage de tirage du projet (`porte.continue`) ; cadence.yaml absent : aucun. Un cadence.yaml que la porte de livraison de cette cadence
+ * refuserait (ancien nom `orchestrate:`, porte.testReplay sur une porte composée, YAML illisible…) lève `PorteRefusee` : le projet est sauté avec
+ * la raison. L1073 : avant, seul l'ancien nom sautait le projet ; le reste était tu, le lot partait sur une machine dont la cadence l'acceptait
+ * et la porte du lead le refusait à la livraison, après un run vert.
  */
-function drawSetting(dir: string) {
-  try {
-    return readPorteConfig(join(gitRoot(dir) ?? dir, 'cadence.yaml')).continue;
-  } catch (e) {
-    if (e instanceof PorteRefusee) throw e;
-    return undefined;
-  }
-}
+const drawSetting = (dir: string) => porteDuTirage(join(gitRoot(dir) ?? dir, 'cadence.yaml'));
 
 /** Le lot est-il écarté du tirage (« à décider », continue.exclude, « non tirable », maxEstimate) ? */
 const excluded = (lot: Lot, x: Pick<OpenRepo, 'setting' | 'ecarte' | 'parallel'>): boolean =>

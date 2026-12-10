@@ -60,7 +60,7 @@ const EXTRAITS = ['src/porte/', 'src/acceptation/', 'src/registre/', 'src/sessio
 /** Les fichiers de la racine de src/ rangés dans src/porte/ avec les autres (organisation par domaine) : ils ne viennent pas de src/orchestrate/. */
 const VENUS_DE_LA_RACINE = ['src/porte/gate-config.ts', 'src/porte/gate-verdict.ts', 'src/porte/porte-config.ts', 'src/porte/remote-gate.ts'];
 /** Les fichiers écrits après le retrait dans ces dossiers : ils ne viennent pas de src/orchestrate/ (L990 : la porte et l'acceptation scellée par la session). */
-const ECRITS_APRES = ['src/acceptation/acceptation-scellee.ts'];
+const ECRITS_APRES = ['src/acceptation/acceptation-scellee.ts', 'src/porte/porte-du-lead.ts' /* L1073 */];
 const A_LA_RACINE = ['src/lead/tirage.ts', 'src/plan/notes-programme.ts', 'src/hook/geste.ts', 'src/duree.ts', 'src/perf/decision-constat.ts'];
 
 describe('le code sorti de src/orchestrate/ ne garde que du code vivant (mesure de docs/etudes/retrait-vagues.md §1)', () => {

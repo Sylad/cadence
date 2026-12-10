@@ -6422,12 +6422,14 @@ lots:
     finished: 2026-12-10
   - id: L1044
     title: "Lot à critère ouvert (« tout changement », « jamais un faux zéro ») : avant le code, la fiche porte une liste FINIE de cas d'acceptation, et le lot est coupé par outil — vécu L1032 (03-12) : 5 passes, ~3 h de boucles relecture/correction pour 25 min de 1re version, chaque relecture trouvant une nouvelle classe de trou. Mesure : passes par lot et part du temps en boucles sur les lots suivants de ce type."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-03
     notes:
       - { date: 2026-12-03, text: "03-12 Sylvain : découper selon le critère (livrables indépendants, critère ouvert), pas selon la taille — chaque lot a un coût fixe (porte, 2 relectures, livraison). Règle posée dans regles/rituels-lead.md du dossier parent ; cadence pourrait le signaler au raf start (fiche sans liste finie de cas, ou plusieurs livrables)." }
-    review: { date: 2026-12-10, verdict: "non conforme : revue auto 76ea70a7 (.cadence/revues/cadence-L1044.md), reporté sur main 686a3308", commit: f4ba7cd771e0533666bce4f28f9678e017ac1077 }
+    review: { date: 2026-12-10, verdict: "conforme : revue auto 1a94abde (.cadence/revues/cadence-L1044.md), reporté sur main 5f2aba57", commit: 5f2aba57921cf12604be7d0669c571935ddae6c8 }
+    started: 2026-12-10
+    finished: 2026-12-10
   - id: L1045
     title: "L1029 — b2. Config de la porte qualité (suite de L1033, mesurée dans docs/etudes/nettoyage-L1029.md §6) : knip.json sans l'entrée src/orchestrate/*.ts, suffixe ! sur les entrées et le projet (knip --production sans le faux yaml), .jscpd.json avec v2/src ; aucun autre changement"
     status: done

@@ -1,14 +1,18 @@
 // L1062 : la tenue d'une branche étendue à toute commande git qui la déplace (cherry-pick, merge, pull, rebase, revert, reset, update-ref…),
 // pas seulement à `git commit` (le pre-commit de repo-held.ts). Le hook reference-transaction de git appelle `raf hook reference-transaction`
 // dans l'état `prepared` avec les lignes « <ancien> <nouveau> <réf> » ; un refus annule toute la transaction (la branche ne bouge pas).
-// Mesuré avec git 2.43 : merge et pull écrivent ORIG_HEAD avant de toucher l'arbre (refusés là, rien ne change) ; cherry-pick, revert, rebase,
-// reset et checkout écrivent l'arbre avant la réf (refusés à HEAD : la branche ne bouge pas, l'arbre garde leur écriture, le message dit le geste).
+// Mesuré avec git 2.43 (et 2.53, qui ne passe plus la ligne HEAD d'un commit mais passe les réfs symboliques et AUTO_MERGE) : merge et pull
+// écrivent ORIG_HEAD avant de toucher l'arbre, en tête détachée aussi (refusés là, rien ne change) ; cherry-pick, revert, rebase, reset --mixed
+// et checkout écrivent l'arbre avant la réf (refusés à HEAD : la branche ne bouge pas, l'arbre garde leur écriture, le message dit le geste) ;
+// reset --soft n'écrit rien ; cherry-pick -n et merge --squash écrivent l'arbre sans déplacer de réf : rien à refuser, la porte en place les
+// voit en relisant son arbre (verify-gate-sentinelle.ts).
+import { realpathSync } from 'node:fs';
 import { basename } from 'node:path';
 import { argvOf, parentOf } from '../hook/hook.js';
 import { PROGRAM_COMMIT_VAR, tryGit } from '../git.js';
-import { readPsProcs } from '../proc.js';
+import { processStartedAt, readPsProcs } from '../proc.js';
 import { nommerFichiers } from '../../scripts/arbre-non-commite.mjs';
-import { branchOf, type Holder, repoHolders, runFiles, since } from './repo-held.js';
+import { branchOf, branchOfTree, type Holder, repoHolders, runFiles, since } from './repo-held.js';
 
 /** Posée à 1, elle laisse passer une commande git qui déplace une branche tenue (le pre-commit garde --no-verify). */
 export const PASS_HELD_ENV = 'CADENCE_PASSER_TENUE';
@@ -57,30 +61,85 @@ export function gitSubcommand(argv: string[]): string | null {
   return null;
 }
 
-/** Les sous-commandes git parmi les ancêtres, de la plus proche (celle qui écrit la réf) à la plus lointaine (celle que l'on a tapée). */
-export function gitCommands(chain: number[], read: (pid: number) => string[] | null = argvOf): string[] {
+/** Les commandes git parmi les ancêtres (pid et sous-commande), de la plus proche (celle qui écrit la réf) à la plus lointaine (celle que l'on a tapée). */
+function gitCalls(chain: number[], read: (pid: number) => string[] | null): { pid: number; sub: string; argv: string[] }[] {
   return chain.flatMap((pid) => {
     const argv = read(pid);
     const sub = argv ? gitSubcommand(argv) : null;
-    return sub ? [sub] : [];
+    return argv && sub ? [{ pid, sub, argv }] : [];
   });
 }
 
-/** Ce que la garde sait de la commande en cours : ses ancêtres et ses sous-commandes git ; null : rien n'est lisible. */
-interface Actor { chain: number[]; commands: string[] }
+/** Les sous-commandes git parmi les ancêtres, de la plus proche (celle qui écrit la réf) à la plus lointaine (celle que l'on a tapée). */
+export function gitCommands(chain: number[], read: (pid: number) => string[] | null = argvOf): string[] {
+  return gitCalls(chain, read).map((c) => c.sub);
+}
+
+/**
+ * Ce que la garde sait de la commande en cours : ses ancêtres, ses sous-commandes git, et l'heure où la commande tapée a démarré (`typedStart`,
+ * ms ; null si illisible) ; null : rien n'est lisible.
+ */
+interface Actor { chain: number[]; commands: string[]; typedStart?: number | null; typedArgv?: string[] }
 
 function currentActor(): Actor | null {
   const chain = ancestry();
-  return chain ? { chain, commands: gitCommands(chain) } : null;
+  if (!chain) return null;
+  const calls = gitCalls(chain, argvOf);
+  const typed = calls.at(-1);
+  return { chain, commands: calls.map((c) => c.sub), typedStart: typed ? processStartedAt(typed.pid) : null, typedArgv: typed?.argv };
 }
 
-/** Une ligne qui déplace une branche tenue : la branche, son porteur, et si c'est l'annonce d'un merge (ORIG_HEAD, arbre encore intact). */
-interface Move { line: RefLine; branch: string; holder: Holder; early: boolean }
+/**
+ * Une ligne qui déplace une branche tenue : la branche (vide : HEAD détaché), son porteur, si c'est l'annonce d'un merge (ORIG_HEAD, arbre encore
+ * intact), et `tree` : visée parce qu'elle touche l'arbre d'une porte en place (HEAD de cet arbre, ou la branche qu'il porte), pas parce que sa
+ * branche est la branche tenue.
+ */
+interface Move { line: RefLine; branch: string; holder: Holder; early: boolean; tree: boolean }
 
-/** La branche que vise la ligne : refs/heads/<b>, ou celle de HEAD (et d'ORIG_HEAD) dans l'arbre du hook. */
-function targetBranch(line: RefLine, cwdBranch: () => string | null): string | null {
-  if (line.ref.startsWith('refs/heads/')) return line.ref.slice('refs/heads/'.length);
-  return line.ref === 'HEAD' || line.ref === 'ORIG_HEAD' ? cwdBranch() : null;
+/** Ce que la garde lit de l'arbre où tourne la commande, une fois chacun : sa branche, sa racine réelle. */
+interface Here { branch: () => string | null; tree: () => string | null }
+
+function once<T>(f: () => T): () => T {
+  let v: { x: T } | undefined;
+  return () => {
+    v ??= { x: f() };
+    return v.x;
+  };
+}
+
+/** La racine réelle (liens résolus) de l'arbre de `cwd` ; null hors dépôt. */
+function realTop(cwd: string): string | null {
+  const top = tryGit(cwd, ['rev-parse', '--show-toplevel']);
+  try {
+    return top ? realpathSync(top) : null;
+  } catch {
+    return null;
+  }
+}
+
+const hereOf = (cwd: string): Here => ({ branch: once(() => branchOf(cwd)), tree: once(() => realTop(cwd)) });
+
+type Target = Omit<Move, 'line' | 'early'>;
+
+/**
+ * Le porteur que vise la ligne : celui de la branche (refs/heads/<b>, ou celle de HEAD et d'ORIG_HEAD dans l'arbre du hook), sinon la porte
+ * dont c'est l'arbre (HEAD ou ORIG_HEAD écrits dans son arbre, même détaché ; la branche que son arbre porte maintenant, prise par
+ * `git switch -c` après son départ) ; null : la ligne passe.
+ */
+function targetOf(line: RefLine, holders: Holder[], here: Here): Target | null {
+  const byBranch = (b: string | null): Target | null => {
+    const holder = b ? holders.find((h) => h.branch === b) : undefined;
+    return b && holder ? { branch: b, holder, tree: false } : null;
+  };
+  if (line.ref.startsWith('refs/heads/')) {
+    const b = line.ref.slice('refs/heads/'.length);
+    const gate = holders.find((h) => h.arbre && branchOfTree(h.arbre) === b);
+    return byBranch(b) ?? (gate ? { branch: b, holder: gate, tree: true } : null);
+  }
+  if (line.ref !== 'HEAD' && line.ref !== 'ORIG_HEAD') return null;
+  const tree = here.tree();
+  const gate = tree ? holders.find((h) => h.arbre === tree) : undefined;
+  return byBranch(here.branch()) ?? (gate ? { branch: here.branch() ?? '', holder: gate, tree: true } : null);
 }
 
 /** Les fichiers que change le déplacement de `from` à `to` ; null si illisibles (suppression de la branche, objet absent). */
@@ -99,76 +158,115 @@ function sharedWithRun(cwd: string, h: Holder, from: string | null, to: string):
 
 interface Judged { move: Move; shared: string[] | null }
 
-/** Le jugement d'une ligne qui vise `branch`, tenue par `holder` ; null : elle passe. */
-function judgeLine(cwd: string, line: RefLine, branch: string, holder: Holder, nearest: string | undefined): Judged | null {
+/** Le jugement d'une ligne qui vise `target` ; null : elle passe. */
+function judgeLine(cwd: string, line: RefLine, target: Target, nearest: string | undefined): Judged | null {
+  const { holder } = target;
   if (line.ref === 'ORIG_HEAD') {
     // L'annonce d'un merge ou d'un pull, avant qu'il touche l'arbre ; un reset, un rebase ou un am l'écrivent aussi, mais après l'arbre :
     // ceux-là sont jugés à leur ligne HEAD, et `git reset --merge` (le geste qui rend l'arbre) passe.
-    return holder.kind !== 'run' && nearest === 'merge' ? { move: { line, branch, holder, early: true }, shared: null } : null;
+    return holder.kind !== 'run' && nearest === 'merge' ? { move: { ...target, line, early: true }, shared: null } : null;
   }
-  const current = tryGit(cwd, ['rev-parse', '-q', '--verify', `refs/heads/${branch}^{commit}`]);
+  // en tête détachée (arbre d'une porte), le commit que porte HEAD ; sinon la branche
+  const current = tryGit(cwd, ['rev-parse', '-q', '--verify', `${target.branch ? `refs/heads/${target.branch}` : 'HEAD'}^{commit}`]);
   if (current === line.new) return null; // ne déplace rien
   const shared = holder.kind === 'run' ? sharedWithRun(cwd, holder, current, line.new) : null;
-  return shared?.length === 0 ? null : { move: { line, branch, holder, early: false }, shared };
+  return shared?.length === 0 ? null : { move: { ...target, line, early: false }, shared };
 }
 
-/** La première ligne refusée, ou null. */
-function judge(cwd: string, lines: RefLine[], holders: Holder[], nearest: string | undefined): Judged | null {
-  const cache: { branch?: string | null } = {};
-  const cwdBranch = () => {
-    if (!('branch' in cache)) cache.branch = branchOf(cwd);
-    return cache.branch ?? null;
-  };
+/** Un `git commit` parti à `start` (ms) a-t-il passé son pre-commit avec la tenue de `h` déjà là ? Départ illisible : oui (la règle d'avant). */
+const judgedByPreCommit = (start: number | null, h: Holder): boolean => start === null || start > Date.parse(h.since);
+
+/**
+ * La première ligne refusée, ou null. `typedCommit` : l'heure de départ d'un `git commit` tapé (undefined pour une autre commande) ; sa ligne
+ * sur une branche tenue depuis avant son départ passe (son pre-commit l'a jugée, --no-verify compris) ; dans l'arbre d'une porte, ou sur une
+ * branche tenue depuis après son départ (ouvert dans l'éditeur avant la tenue), elle est jugée : le pre-commit ne l'a pas vue.
+ */
+function judge(cwd: string, lines: RefLine[], holders: Holder[], nearest: string | undefined, typedCommit: number | null | undefined): Judged | null {
+  const here = hereOf(cwd);
   for (const line of lines) {
-    const branch = targetBranch(line, cwdBranch);
-    const holder = branch ? holders.find((h) => h.branch === branch) : undefined;
-    const j = branch && holder ? judgeLine(cwd, line, branch, holder, nearest) : null;
+    // git 2.45+ passe aussi les mises à jour de réf symbolique (« <ancien> ref:refs/heads/main HEAD ») : rattacher HEAD à une branche ne la
+    // déplace pas (git rebase --abort le fait pour rendre main ; mesuré avec git 2.53, il était refusé)
+    if (line.new.startsWith('ref:') || line.old.startsWith('ref:')) continue;
+    const target = targetOf(line, holders, here);
+    const preCommitted = target !== null && typedCommit !== undefined && !target.tree && judgedByPreCommit(typedCommit, target.holder);
+    const j = target && !preCommitted ? judgeLine(cwd, line, target, nearest) : null;
     if (j) return j;
   }
   return null;
 }
 
-/** Le geste qui rend l'arbre, d'après la commande git qui a laissé son état (un `pull --rebase` laisse un rebase en cours). */
-function undoOf(commands: string[]): string {
+/**
+ * Le geste qui rend l'arbre, d'après la commande git qui a laissé son état (un `pull --rebase` laisse un rebase en cours) et les arguments de
+ * celle tapée : un `git reset` (--mixed, le mode par défaut) n'a écrit que l'index, `git reset` le rend (`--merge` refuse : l'arbre de travail
+ * diffère de l'index) ; --hard, --keep et --merge ont écrit l'arbre, `git reset --merge` le rend.
+ */
+function undoOf(commands: string[], typedArgv: string[] = []): string {
   const left = commands.find((c) => ['rebase', 'am', 'cherry-pick', 'revert'].includes(c));
   if (left === 'rebase' || left === 'am') return `\`git ${left} --abort\``;
+  if (!left && commands.at(-1) === 'reset' && !typedArgv.some((a) => ['--hard', '--keep', '--merge'].includes(a))) return '`git reset`';
   return `\`git reset --merge\`${left ? ` puis \`git ${left} --quit\`` : ''}`;
 }
 
-/** Ce que la commande refusée a laissé, et le geste qui le rend. */
-function leftState(cwd: string, j: Judged, commands: string[]): string {
+/** La commande tourne-t-elle dans l'arbre que lit la porte `h` ? */
+const inGateTree = (cwd: string, h: Holder): boolean => h.arbre !== undefined && realTop(cwd) === h.arbre;
+
+/**
+ * Ce que la commande refusée a laissé, et le geste qui le rend ; dans l'arbre d'une porte, ce qu'elle en verra : elle relit son arbre pendant ses
+ * étapes, une écriture même rendue la fait finir non probante (verify-gate-sentinelle.ts).
+ */
+function leftState(cwd: string, j: Judged, who: Actor): string {
+  const { commands } = who;
   if (j.move.early) return 'Rien n\'a changé, ni la branche ni l\'arbre.';
-  const status = tryGit(cwd, ['status', '--porcelain', '--untracked-files=no']);
-  if (!status) return `${j.move.branch} n'a pas bougé et l'arbre est propre.`;
+  const where = j.move.branch || 'HEAD';
   const typed = commands.at(-1);
-  return `${j.move.branch} n'a pas bougé, mais l'arbre diffère de HEAD (${status.split('\n').length} fichier(s), git status) : `
-    + `${typed ? `git ${typed}` : 'la commande'} écrit l'arbre avant la branche ; ${undoOf(commands)} le rend (tes changements non indexés restent).`;
+  if (typed === 'commit') return `${where} n'a pas bougé : le commit n'est pas fait, ses changements restent dans l'index (git status).`;
+  const status = tryGit(cwd, ['status', '--porcelain', '--untracked-files=no']);
+  const seen = j.move.holder.kind !== 'run' && inGateTree(cwd, j.move.holder);
+  if (!status) return `${where} n'a pas bougé et l'arbre est propre${seen ? ' : la porte n\'a rien vu' : ''}.`;
+  return `${where} n'a pas bougé, mais l'arbre diffère de HEAD (${status.split('\n').length} fichier(s), git status) : `
+    + `${typed ? `git ${typed}` : 'la commande'} écrit l'arbre avant la branche ; ${undoOf(commands, who.typedArgv)} le rend (tes changements non indexés restent)`
+    + `${seen ? ' ; la porte a pu lire cette écriture : elle finira non probante, la rejouer une fois l\'arbre rendu' : ''}.`;
 }
 
 /** Le refus et le geste (`text`) ; `passed` : la ligne dite quand PASS_HELD_ENV le laisse passer. */
 interface RefRefusal { text: string; passed: string }
 
-function refusalText(cwd: string, j: Judged, commands: string[]): RefRefusal {
+/** Qui tient, et ce que déplacer ici gâcherait. */
+function heldWhy(j: Judged): string {
+  const { holder: h, branch, tree } = j.move;
+  const by = `${h.label} (pid ${h.pid}, depuis ${since(h)})`;
+  if (tree) return `l'arbre ${h.arbre} est celui de ${by}, ${h.branch ? `qui tient ${h.branch}` : 'en tête détachée'} — y changer HEAD rendrait sa porte non probante.`;
+  const held = `la branche ${branch} est tenue par ${by}`;
+  return h.kind === 'run'
+    ? `${held} sur des fichiers que le run touche aussi${j.shared ? ` : ${nommerFichiers(j.shared)}` : ''} — déplacer ${branch} ici lui ferait échouer son intégration.`
+    : `${held} — déplacer ${branch} maintenant rendrait sa porte non probante.`;
+}
+
+function refusalText(cwd: string, j: Judged, who: Actor): RefRefusal {
+  const { commands, typedStart } = who;
   const { holder: h, branch } = j.move;
   const typed = commands.at(-1);
   const what = typed ? `git ${typed}` : `mise à jour de ${j.move.line.ref}`;
-  const held = `la branche ${branch} est tenue par ${h.label} (pid ${h.pid}, depuis ${since(h)})`;
-  const why = h.kind === 'run'
-    ? ` sur des fichiers que le run touche aussi${j.shared ? ` : ${nommerFichiers(j.shared)}` : ''} — déplacer ${branch} ici lui ferait échouer son intégration.`
-    : ` — déplacer ${branch} maintenant rendrait sa porte non probante.`;
+  const late = typed === 'commit' && typedStart !== undefined && !judgedByPreCommit(typedStart, h);
+  const why = `${heldWhy(j)}${late ? ` (${what} commencé avant la tenue : le pre-commit ne l'a pas jugé)` : ''}`;
   const wait = h.kind === 'run' ? 'cadence run --liste' : 'la fin de la porte';
+  // Un autre worktree, jamais `git switch -c` : dans l'arbre d'une porte, changer de branche puis y intégrer écrit l'arbre qu'elle lit (revue bde3787f).
+  const onto = branch || h.branch || '<branche tenue>';
   return {
-    text: `${what} refusé : ${held}${why} ${leftState(cwd, j, commands)} `
-      + `À faire : attendre sa fin (${wait}) puis rejouer la commande, ou intégrer sur une autre branche (git switch -c <branche>, ${what} là, `
-      + `puis l'amener sur ${branch} après) ; le plan et le registre des demandes s'écrivent en attente (raf attente) ; ${PASS_HELD_ENV}=1 pour passer outre.`,
-    passed: `${what} passé outre (${PASS_HELD_ENV}=1) : ${held}${why}`,
+    text: `${what} refusé : ${why} ${leftState(cwd, j, who)} `
+      + `À faire : attendre sa fin (${wait}) puis rejouer la commande, ou intégrer dans un autre worktree (git worktree add -b <branche> <dossier> ${onto}, `
+      + `${what} dans <dossier>, puis l'amener sur ${onto} après) ; le plan et le registre des demandes s'écrivent en attente (raf attente) ; `
+      + `${PASS_HELD_ENV}=1 pour passer outre.`,
+    passed: `${what} passé outre (${PASS_HELD_ENV}=1) : ${why}`,
   };
 }
 
 /**
- * Le refus du hook reference-transaction (état `prepared`) quand une ligne déplace une branche tenue, avec le geste ; null sinon.
+ * Le refus du hook reference-transaction (état `prepared`) quand une ligne déplace une branche tenue, ou HEAD dans l'arbre d'une porte en place,
+ * avec le geste ; null sinon.
  * Passent : un programme (`PROGRAM_COMMIT_VAR`), `PASS_HELD_ENV=1` (que l'appelant dit), un porteur et ses descendants (l'intégration du run,
- * même sur une branche qu'un autre run tient, les commandes de la porte), un `git commit` tapé (le pre-commit l'a jugé, --no-verify compris), une ligne qui ne déplace pas la branche,
+ * même sur une branche qu'un autre run tient, les commandes de la porte), un `git commit` tapé après la tenue (le pre-commit l'a jugé, --no-verify
+ * compris ; pas dans l'arbre d'une porte, que le pre-commit ne connaît pas), une ligne qui ne déplace pas la branche,
  * et sous un cadence run, un déplacement disjoint de ses fichiers. Ancêtres illisibles : tout passe.
  */
 export function refRefusal(cwd: string, input: string, env: NodeJS.ProcessEnv, actor: () => Actor | null = currentActor): RefRefusal | null {
@@ -179,7 +277,8 @@ export function refRefusal(cwd: string, input: string, env: NodeJS.ProcessEnv, a
   if (!who) return null;
   // Un programme qui tient le dépôt (ou l'un de ses descendants) passe, même sur la branche qu'un autre tient : deux cadence run sur la même
   // cible s'intègrent l'un après l'autre, le second se rebase (la règle d'avant L1062) ; la garde vise le lead.
-  if (holders.some((h) => who.chain.includes(Number(h.pid))) || who.commands.at(-1) === 'commit') return null;
-  const j = judge(cwd, parseRefLines(input), holders, who.commands[0]);
-  return j ? refusalText(cwd, j, who.commands) : null;
+  if (holders.some((h) => who.chain.includes(Number(h.pid)))) return null;
+  const typedCommit = who.commands.at(-1) === 'commit' ? (who.typedStart ?? null) : undefined;
+  const j = judge(cwd, parseRefLines(input), holders, who.commands[0], typedCommit);
+  return j ? refusalText(cwd, j, who) : null;
 }

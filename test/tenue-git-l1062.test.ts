@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { installHook } from '../src/hook/hook.js';
-import { processStart } from '../src/proc.js';
+import { processStart, processStartedAt } from '../src/proc.js';
 import { gitCommands, gitSubcommand, parseRefLines, PASS_HELD_ENV, refRefusal } from '../src/repo/ref-guard.js';
 import { HELD_DIR } from '../src/repo/repo-held.js';
 import { gitRepo, tempDir, testPackage } from './helpers.js';
@@ -119,6 +119,11 @@ describe('L1062 : refRefusal, cas aux bords', () => {
     const who = () => ({ chain: [], commands: ['reset'] });
     expect(refRefusal(dir, `${rev(dir)} ${rev(dir)} HEAD\n`, {}, who)).toBeNull();
     expect(refRefusal(dir, `${rev(dir)} ${rev(dir, 'f')} refs/heads/f\n`, {}, who)).toBeNull();
+    // git 2.45+ : rattacher HEAD à main (git rebase --abort) est une réf symbolique, elle ne déplace pas main ; HEAD déplacé vers un autre commit, si
+    const rebase = () => ({ chain: [], commands: ['rebase'] });
+    expect(refRefusal(dir, `0000000000000000000000000000000000000000 ref:refs/heads/main HEAD\n`, {}, rebase)).toBeNull();
+    expect(refRefusal(dir, `ref:refs/heads/f ref:refs/heads/main HEAD\n`, {}, rebase)).toBeNull();
+    expect(refRefusal(dir, `${rev(dir)} ${rev(dir, 'f')} HEAD\n`, {}, rebase)?.text).toMatch(/^git rebase refusé/);
     // ORIG_HEAD n'annonce un déplacement que sous un merge (pull compris) : un reset --merge, le geste qui rend l'arbre, passe
     expect(refRefusal(dir, `0000000000000000000000000000000000000000 ${rev(dir)} ORIG_HEAD\n`, {}, who)).toBeNull();
     expect(refRefusal(dir, `0000000000000000000000000000000000000000 ${rev(dir)} ORIG_HEAD\n`, {}, () => ({ chain: [], commands: ['merge', 'pull'] }))?.text)
@@ -143,13 +148,27 @@ describe('L1062 : la garde jouée par git (hook reference-transaction installé,
     expect(rev(dir)).toBe(head);
     expect(r.stderr).toMatch(/raf: git cherry-pick refusé : la branche main est tenue par cadence verify --gate abc1234 \(pid \d+, depuis 14:00\) — déplacer main maintenant rendrait sa porte non probante\./);
     expect(r.stderr).toMatch(/main n'a pas bougé, mais l'arbre diffère de HEAD \(1 fichier\(s\), git status\) : git cherry-pick écrit l'arbre avant la branche ; `git reset --merge` puis `git cherry-pick --quit` le rend/);
-    expect(r.stderr).toMatch(/À faire : attendre sa fin \(la fin de la porte\) puis rejouer la commande, ou intégrer sur une autre branche .* CADENCE_PASSER_TENUE=1 pour passer outre\./);
+    // revue bde3787f : un autre worktree, plus « git switch -c » (dans l'arbre d'une porte, il y écrivait)
+    expect(r.stderr).toMatch(/À faire : attendre sa fin \(la fin de la porte\) puis rejouer la commande, ou intégrer dans un autre worktree \(git worktree add -b <branche> <dossier> main, git cherry-pick dans <dossier>, puis l'amener sur main après\) ; .* CADENCE_PASSER_TENUE=1 pour passer outre\./);
     expect(status(dir)).toBe('A  b.txt'); // ce que dit le message est vrai
     expect(sh(dir, env, 'reset', '--merge').status).toBe(0);
     expect(sh(dir, env, 'cherry-pick', '--quit').status).toBe(0);
     expect(status(dir)).toBe('');
     expect(rev(dir)).toBe(head);
   });
+
+  it.each([['--hard', '`git reset --merge`'], ['--keep', '`git reset --merge`'], ['--mixed', '`git reset`'], ['', '`git reset`']])(
+    'git reset %s refusé : le geste dit (%s) passe et rend l arbre propre', (mode, gesture) => {
+      const { dir, env } = repo();
+      hold(dir, { pid: stranger() });
+      const head = rev(dir);
+      const r = sh(dir, env, 'reset', ...(mode ? [mode] : []), 'f');
+      expect(r.status).not.toBe(0);
+      expect(r.stderr).toContain(`git reset écrit l'arbre avant la branche ; ${gesture} le rend`);
+      expect(status(dir)).not.toBe('');
+      expect(sh(dir, env, ...gesture.slice(5, -1).split(' ')).status).toBe(0);
+      expect([rev(dir), status(dir)]).toEqual([head, '']);
+    });
 
   it('git cherry-pick de deux commits : le premier est refusé, la séquence s arrête, main ne bouge pas', () => {
     const { dir, env } = repo();
@@ -264,75 +283,276 @@ describe('L1062 : la garde jouée par git (hook reference-transaction installé,
   });
 
   it('sans fichier de tenue, raf n est pas lancé (le hook tourne à chaque transaction) ; un script maison après le bloc reçoit toujours l entrée', () => {
-    const dir = gitRepo(tempDir());
     const bin = tempDir();
     const log = join(tempDir(), 'raf.log');
     writeFileSync(join(bin, 'raf'), `#!/bin/sh\necho "$@" >> ${log}\ncat >> ${log}\n`);
     chmodSync(join(bin, 'raf'), 0o755);
     const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
-    const seen = join(tempDir(), 'maison.log');
-    const hooks = join(dir, '.git', 'hooks');
-    mkdirSync(hooks, { recursive: true });
-    writeFileSync(join(hooks, 'reference-transaction'), `#!/bin/sh\necho "$1 $(cat)" >> ${seen}\n`);
-    chmodSync(join(hooks, 'reference-transaction'), 0o755);
-    installHook(dir);
-    const script = readFileSync(join(hooks, 'reference-transaction'), 'utf8');
+    /** Un dépôt avec le script maison (qui note chaque transaction), avec ou sans le bloc raf devant lui ; rend le chemin de ses notes. */
+    const depot = (avecRaf: boolean) => {
+      const dir = gitRepo(tempDir()), seen = join(tempDir(), 'maison.log'), hooks = join(dir, '.git', 'hooks');
+      mkdirSync(hooks, { recursive: true });
+      writeFileSync(join(hooks, 'reference-transaction'), `#!/bin/sh\necho "$1 $(cat)" >> ${seen}\n`);
+      chmodSync(join(hooks, 'reference-transaction'), 0o755);
+      if (avecRaf) installHook(dir);
+      return { dir, seen };
+    };
+    const commit = (dir: string, f: string) => { writeFileSync(join(dir, f), f); sh(dir, env, 'add', f); return sh(dir, env, 'commit', '-qm', f).status; };
+    // ce que git donne au script maison seul (témoin) : les lignes dépendent de la version de git (2.53 ne passe plus HEAD, passe AUTO_MERGE)
+    const sans = (t: string) => t.replace(/\b[0-9a-f]{40}\b/g, '<sha>');
+    const temoin = depot(false), d = depot(true);
+    const script = readFileSync(join(d.dir, '.git', 'hooks', 'reference-transaction'), 'utf8');
     expect(script.indexOf('# >>> raf (cadence)')).toBeLessThan(script.indexOf('maison'));
-    writeFileSync(join(dir, 'x'), 'x');
-    sh(dir, env, 'add', 'x');
-    expect(sh(dir, env, 'commit', '-qm', 'x').status).toBe(0);
+    expect([commit(temoin.dir, 'x'), commit(d.dir, 'x')]).toEqual([0, 0]);
     expect(existsSync(log) ? readFileSync(log, 'utf8') : '').not.toMatch(/reference-transaction/); // pre- et post-commit l'appellent
-    expect(readFileSync(seen, 'utf8')).toMatch(/^prepared \w+ \w+ HEAD\n\w+ \w+ refs\/heads\/main$/m);
-    // avec un fichier de tenue, raf reçoit les lignes
-    hold(dir, { pid: stranger() });
-    writeFileSync(join(dir, 'y'), 'y');
-    sh(dir, env, 'add', 'y');
-    sh(dir, env, 'commit', '-qm', 'y');
-    expect(readFileSync(log, 'utf8')).toMatch(/^hook reference-transaction\n\w+ \w+ HEAD$/m);
-    expect(readFileSync(seen, 'utf8').match(/^prepared \w+ \w+ HEAD\n\w+ \w+ refs\/heads\/main$/gm)).toHaveLength(2); // rendue après raf
+    expect(readFileSync(d.seen, 'utf8')).toMatch(/^prepared \w+ \w+ refs\/heads\/main$/m);
+    expect(sans(readFileSync(d.seen, 'utf8'))).toBe(sans(readFileSync(temoin.seen, 'utf8'))); // reçue entière, telle que git la donne
+    // avec un fichier de tenue, raf reçoit les lignes, et le script maison les reçoit encore après lui
+    hold(d.dir, { pid: stranger() });
+    const avant = rev(d.dir);
+    expect([commit(temoin.dir, 'y'), commit(d.dir, 'y')]).toEqual([0, 0]);
+    expect(readFileSync(log, 'utf8')).toMatch(new RegExp(`^hook reference-transaction\\n(\\S+ \\S+ \\S+\\n)*${avant} ${rev(d.dir)} refs/heads/main$`, 'm'));
+    expect(sans(readFileSync(d.seen, 'utf8'))).toBe(sans(readFileSync(temoin.seen, 'utf8')));
   });
 });
 
+/** Une porte en place (verifyGate réel, verify.inPlace: true) dont l'étape attend un drapeau ; `during` joue pendant qu'elle tient l'arbre. */
+/** Plus que l'intervalle où la porte relit son arbre (1 s) : une écriture laissée ce temps-là est vue, sans dépendre des événements du système. */
+const SEEN_MS = 1_500;
+const pause = (ms: number) => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
+
+/** Commite la config de la porte (son étape attend `flag` après avoir touché `started`). */
+function gateConfig(dir: string, env: NodeJS.ProcessEnv): { flag: string; started: string } {
+  const flag = join(tempDir(), 'fin');
+  const started = join(tempDir(), 'debut');
+  writeFileSync(join(dir, 'cadence.yaml'), `porte:\n  test: ${JSON.stringify(`touch ${started}; while [ ! -f ${flag} ]; do sleep 0.1; done`)}\nverify:\n  inPlace: true\n`);
+  sh(dir, env, 'add', 'cadence.yaml');
+  sh(dir, env, 'commit', '-qm', 'porte');
+  return { flag, started };
+}
+
+async function withGate(
+  dir: string, env: NodeJS.ProcessEnv, during: (sha: string) => void | Promise<void>, config = gateConfig(dir, env),
+): Promise<{ sha: string; out: string; code: string }> {
+  const { flag, started } = config;
+  const sha = rev(dir);
+  const out = join(tempDir(), 'porte.out');
+  const f = join(tempDir(), 'porte.ts');
+  writeFileSync(f, `import { writeFileSync, appendFileSync } from 'node:fs';\n`
+    + `import { verifyGate } from ${src('src/verify/verify-gate.ts')};\n`
+    + `import { readPorteConfig } from ${src('src/porte/porte-config.ts')};\n`
+    + `import { readVerifyConfig } from ${src('src/verify/verify-config.ts')};\n`
+    + `const y = ${JSON.stringify(join(dir, 'cadence.yaml'))};\n`
+    + `const code = await verifyGate({ repo: ${JSON.stringify(dir)}, sha: ${JSON.stringify(sha)}, config: readPorteConfig(y), verify: readVerifyConfig(y), out: (l) => appendFileSync(${JSON.stringify(out)}, l + '\\n') });\n`
+    + `writeFileSync(${JSON.stringify(out)} + '.code', String(code));\n`);
+  const c = spawn(VITE_NODE, [f], { stdio: 'ignore' });
+  const done = new Promise((r) => c.on('exit', r));
+  try {
+    const t0 = Date.now();
+    while (!existsSync(started) && Date.now() - t0 < 60_000) await new Promise((r) => setTimeout(r, 50));
+    expect(readdirSync(join(dir, '.git', 'cadence', HELD_DIR))).toHaveLength(1);
+    await during(sha);
+  } finally {
+    writeFileSync(flag, '');
+    await done;
+  }
+  return { sha, out: readFileSync(out, 'utf8'), code: readFileSync(`${out}.code`, 'utf8') };
+}
+
 describe('L1062, la mesure : une porte en place n est plus rendue non probante par un cherry-pick ou un merge du lead', () => {
-  it('pendant verify --gate en place, merge et cherry-pick du lead refusés ; le lead rend l arbre ; la porte finit verte (code 0, pas 2)', async () => {
+  it('pendant verify --gate en place, le merge du lead est refusé avant l arbre : la porte finit verte (code 0, pas 2)', async () => {
     const { dir, env } = repo();
-    const flag = join(tempDir(), 'fin');
-    const started = join(tempDir(), 'debut');
-    writeFileSync(join(dir, 'cadence.yaml'), `porte:\n  test: ${JSON.stringify(`touch ${started}; while [ ! -f ${flag} ]; do sleep 0.1; done`)}\nverify:\n  inPlace: true\n`);
-    sh(dir, env, 'add', 'cadence.yaml');
-    sh(dir, env, 'commit', '-qm', 'porte');
-    const sha = rev(dir);
-    const out = join(tempDir(), 'porte.out');
-    const f = join(tempDir(), 'porte.ts');
-    writeFileSync(f, `import { writeFileSync, appendFileSync } from 'node:fs';\n`
-      + `import { verifyGate } from ${src('src/verify/verify-gate.ts')};\n`
-      + `import { readPorteConfig } from ${src('src/porte/porte-config.ts')};\n`
-      + `import { readVerifyConfig } from ${src('src/verify/verify-config.ts')};\n`
-      + `const y = ${JSON.stringify(join(dir, 'cadence.yaml'))};\n`
-      + `const code = await verifyGate({ repo: ${JSON.stringify(dir)}, sha: ${JSON.stringify(sha)}, config: readPorteConfig(y), verify: readVerifyConfig(y), out: (l) => appendFileSync(${JSON.stringify(out)}, l + '\\n') });\n`
-      + `writeFileSync(${JSON.stringify(out)} + '.code', String(code));\n`);
-    const c = spawn(VITE_NODE, [f], { stdio: 'ignore' });
-    const done = new Promise((r) => c.on('exit', r));
-    try {
-      const t0 = Date.now();
-      while (!existsSync(started) && Date.now() - t0 < 60_000) await new Promise((r) => setTimeout(r, 50));
-      expect(readdirSync(join(dir, '.git', 'cadence', HELD_DIR))).toHaveLength(1);
+    const g = await withGate(dir, env, (sha) => {
       const merge = sh(dir, env, 'merge', '--ff-only', 'f');
       expect(merge.status).not.toBe(0);
       expect(merge.stderr).toMatch(new RegExp(`git merge refusé : la branche main est tenue par cadence verify --gate ${sha.slice(0, 7)}`));
-      const pick = sh(dir, env, 'cherry-pick', 'f~1');
-      expect(pick.status).not.toBe(0);
-      expect(sh(dir, env, 'reset', '--merge').status).toBe(0);
-      expect(sh(dir, env, 'cherry-pick', '--quit').status).toBe(0);
-    } finally {
-      writeFileSync(flag, '');
-      await done;
-    }
-    expect(readFileSync(out, 'utf8')).not.toMatch(/non probant/);
-    expect(readFileSync(`${out}.code`, 'utf8')).toBe('0');
-    expect(rev(dir)).toBe(sha);
+    });
+    expect(g.out).not.toMatch(/non probant/);
+    expect(g.code).toBe('0');
+    expect(rev(dir)).toBe(g.sha);
     // la porte rendue, la même commande passe
     expect(sh(dir, env, 'cherry-pick', 'f~1').status).toBe(0);
+  });
+
+  // Mis à jour par la revue (bde3787f, mineur 3 et second avis) : un cherry-pick refusé a écrit l'arbre avant d'être refusé ; rendu ensuite par
+  // git reset --merge, les étapes de la porte ont pu le lire. La porte finissait verte : elle finit non probante, et le message du refus le disait.
+  it('un cherry-pick refusé écrit l arbre avant la branche : même rendu, la porte finit non probante (code 2), comme le refus l annonce', async () => {
+    const { dir, env } = repo();
+    let said = '';
+    const g = await withGate(dir, env, () => {
+      const pick = sh(dir, env, 'cherry-pick', 'f~1');
+      expect(pick.status).not.toBe(0);
+      said = pick.stderr;
+      pause(SEEN_MS);
+      expect(sh(dir, env, 'reset', '--merge').status).toBe(0);
+      expect(sh(dir, env, 'cherry-pick', '--quit').status).toBe(0);
+      expect(status(dir)).toBe('');
+    });
+    expect(said).toMatch(/la porte a pu lire cette écriture : elle finira non probante, la rejouer une fois l'arbre rendu/);
+    expect(g.code).toBe('2');
+    expect(g.out).toMatch(/verdict non probant — l'arbre principal a été écrit \(à \d\d:\d\d:\d\d : A {2}b\.txt\) puis rendu pendant la porte/);
+    expect(rev(dir)).toBe(g.sha);
+  });
+});
+
+describe('L1062, revue bde3787f : le geste conseillé, l arbre de la porte, les écritures sans réf, le commit commencé avant la tenue', () => {
+  it('majeur 1 : le refus conseille un autre worktree (pas git switch -c) ; le geste suivi passe et la porte finit verte', async () => {
+    const { dir, env } = repo();
+    const wt = join(tempDir(), 'integ');
+    const g = await withGate(dir, env, () => {
+      const merge = sh(dir, env, 'merge', '--ff-only', 'f');
+      expect(merge.status).not.toBe(0);
+      expect(merge.stderr).toMatch(/intégrer dans un autre worktree \(git worktree add -b <branche> <dossier> main, git merge dans <dossier>, puis l'amener sur main après\)/);
+      expect(merge.stderr).not.toMatch(/switch/);
+      // le geste, à la lettre
+      expect(sh(dir, env, 'worktree', 'add', '-q', '-b', 'integ', wt, 'main').status).toBe(0);
+      const there = sh(wt, env, 'merge', '-q', '--no-edit', 'f');
+      expect(there.stderr).toBe('');
+      expect(there.status).toBe(0);
+      expect(existsSync(join(wt, 'b.txt'))).toBe(true);
+      pause(SEEN_MS);
+    });
+    expect(g.out).not.toMatch(/non probant/);
+    expect(g.code).toBe('0');
+    expect([rev(dir), status(dir)]).toEqual([g.sha, '']);
+    expect(rev(wt, 'HEAD^2')).toBe(rev(dir, 'f'));
+  });
+
+  it('majeur 1, l ancien geste : git switch -c dans l arbre de la porte passe (HEAD reste au sha), le merge qui suit y est refusé avant l arbre', async () => {
+    const { dir, env } = repo();
+    const g = await withGate(dir, env, () => {
+      expect(sh(dir, env, 'switch', '-qc', 'integ').status).toBe(0);
+      const merge = sh(dir, env, 'merge', '--no-edit', 'f');
+      expect(merge.status).not.toBe(0);
+      expect(merge.stderr).toMatch(/git merge refusé : l'arbre .* est celui de cadence verify --gate \w+ \(pid \d+, depuis \d\d:\d\d\), qui tient main — y changer HEAD rendrait sa porte non probante\. Rien n'a changé, ni la branche ni l'arbre\./);
+      expect([rev(dir, 'integ'), status(dir)]).toEqual([rev(dir, 'main'), '']);
+      // une mise à jour directe de la branche que l'arbre porte maintenant : refusée aussi
+      expect(sh(dir, env, 'update-ref', 'refs/heads/integ', 'f').status).not.toBe(0);
+      expect(sh(dir, env, 'switch', '-q', 'main').status).toBe(0);
+      pause(SEEN_MS);
+    });
+    expect(g.out).not.toMatch(/non probant/);
+    expect(g.code).toBe('0');
+    // la porte rendue, la branche integ bouge librement
+    expect(sh(dir, env, 'update-ref', 'refs/heads/integ', 'f').status).toBe(0);
+  });
+
+  it('mineur 2 : un git reset --soft refusé n écrit rien ; le message le dit sans se contredire, la porte finit verte', async () => {
+    const { dir, env } = repo();
+    const g = await withGate(dir, env, () => {
+      const r = sh(dir, env, 'reset', '--soft', 'HEAD~1');
+      expect(r.status).not.toBe(0);
+      expect(r.stderr).toMatch(/main n'a pas bougé et l'arbre est propre : la porte n'a rien vu\./);
+      expect(r.stderr).not.toMatch(/non probante, la rejouer|finira non probante/);
+      pause(SEEN_MS);
+    });
+    expect(g.out).not.toMatch(/non probant/);
+    expect(g.code).toBe('0');
+  });
+
+  it('mineur 2, l autre côté : un git reset --mixed refusé a écrit l index ; rendu, la porte finit non probante', async () => {
+    const { dir, env } = repo();
+    const g = await withGate(dir, env, () => {
+      const r = sh(dir, env, 'reset', '--mixed', 'f');
+      expect(r.status).not.toBe(0);
+      expect(r.stderr).toMatch(/l'arbre diffère de HEAD .* `git reset` le rend .* elle finira non probante/);
+      pause(SEEN_MS);
+      expect(sh(dir, env, 'reset', '-q').status).toBe(0);
+      expect(status(dir)).toBe('');
+    });
+    expect(g.code).toBe('2');
+    expect(g.out).toMatch(/verdict non probant — l'arbre principal a été écrit \(à [\d:]+ : .*a\.txt.*\) puis rendu pendant la porte/);
+  });
+
+  it('mineur 3 : git cherry-pick -n ne déplace aucune réf (rien à refuser) ; écrit puis rendu par git reset --merge, la porte finit non probante', async () => {
+    const { dir, env } = repo();
+    const g = await withGate(dir, env, () => {
+      const r = sh(dir, env, 'cherry-pick', '-n', 'f~1');
+      expect(r.status).toBe(0);
+      expect(status(dir)).toBe('A  b.txt');
+      pause(SEEN_MS);
+      expect(sh(dir, env, 'reset', '-q', '--merge').status).toBe(0);
+      expect(status(dir)).toBe('');
+    });
+    expect(g.code).toBe('2');
+    expect(g.out).toMatch(/verdict non probant — l'arbre principal a été écrit \(à \d\d:\d\d:\d\d : A {2}b\.txt\) puis rendu pendant la porte/);
+    expect(g.out).not.toMatch(/porte \w+ verte|✓ .* vert/);
+  });
+
+  it('second avis : un git commit ouvert dans l éditeur avant la tenue, validé pendant, est refusé (le pre-commit ne l a pas vu) ; la porte finit verte', async () => {
+    const { dir, env } = repo();
+    const config = gateConfig(dir, env);
+    const editing = join(tempDir(), 'edite'), release = join(tempDir(), 'valide');
+    const editor = join(tempDir(), 'editeur.sh');
+    writeFileSync(editor, `#!/bin/sh\ntouch ${editing}\nwhile [ ! -f ${release} ]; do sleep 0.05; done\necho "z" > "$1"\n`);
+    chmodSync(editor, 0o755);
+    // un commit vide : l'arbre reste propre, la porte en place peut partir pendant qu'il attend dans l'éditeur
+    const c = spawn('git', ['commit', '--allow-empty'], { cwd: dir, env: { ...env, GIT_EDITOR: editor }, stdio: ['ignore', 'ignore', 'pipe'] });
+    let err = '';
+    c.stderr.on('data', (d) => { err += String(d); });
+    const committed = new Promise<number | null>((r) => c.on('exit', r));
+    try {
+      const t0 = Date.now();
+      while (!existsSync(editing) && Date.now() - t0 < 30_000) pause(50);
+      // le commit attend : son pre-commit est passé (aucune tenue). La porte prend l'arbre, puis le lead valide le message.
+      const g = await withGate(dir, env, async () => {
+        const before = rev(dir);
+        writeFileSync(release, '');
+        expect(await committed).not.toBe(0);
+        expect(err).toMatch(/git commit refusé : la branche main est tenue par cadence verify --gate \w+ .* \(git commit commencé avant la tenue : le pre-commit ne l'a pas jugé\)/);
+        expect(err).toMatch(/le commit n'est pas fait/);
+        expect(rev(dir)).toBe(before);
+      }, config);
+      expect(g.code).toBe('0');
+      expect(rev(dir)).toBe(g.sha);
+    } finally {
+      writeFileSync(release, '');
+      c.kill();
+    }
+  });
+
+  it('second avis : en tête détachée, la porte tient son arbre ; un merge y est refusé avant l arbre (aussi par un chemin à lien symbolique)', async () => {
+    const { dir, env } = repo();
+    sh(dir, env, 'switch', '-q', '--detach');
+    const link = join(tempDir(), 'lien');
+    symlinkSync(dir, link);
+    const g = await withGate(dir, env, () => {
+      const held = JSON.parse(readFileSync(join(dir, '.git', 'cadence', HELD_DIR, readdirSync(join(dir, '.git', 'cadence', HELD_DIR))[0]!), 'utf8'));
+      expect(held).toMatchObject({ kind: 'porte', branch: '', arbre: realpathSync(dir) });
+      for (const cwd of [dir, link]) {
+        const merge = sh(cwd, env, 'merge', '--no-edit', 'f');
+        expect(merge.status).not.toBe(0);
+        expect(merge.stderr).toMatch(/git merge refusé : l'arbre .* est celui de cadence verify --gate \w+ .*, en tête détachée — y changer HEAD rendrait sa porte non probante\. Rien n'a changé/);
+      }
+      expect(status(dir)).toBe('');
+      pause(SEEN_MS);
+    });
+    expect(g.code).toBe('0');
+    expect(rev(dir)).toBe(g.sha);
+  });
+});
+
+describe('L1062, revue bde3787f : refRefusal d un git commit selon son départ', () => {
+  const line = (dir: string) => `${rev(dir)} ${rev(dir, 'f')} refs/heads/main\n`;
+  const since = Date.parse('2026-12-10T14:00:00.000Z');
+  it('commencé avant la tenue : jugé et refusé ; après : laissé au pre-commit ; départ illisible : laissé au pre-commit (comme avant)', () => {
+    const { dir } = repo();
+    hold(dir, { pid: stranger() });
+    const commit = (typedStart: number | null) => () => ({ chain: [], commands: ['commit'], typedStart });
+    expect(refRefusal(dir, line(dir), {}, commit(since - 1))?.text).toMatch(/^git commit refusé .* \(git commit commencé avant la tenue/);
+    expect(refRefusal(dir, line(dir), {}, commit(since + 1))).toBeNull();
+    expect(refRefusal(dir, line(dir), {}, commit(null))).toBeNull();
+    // un cherry-pick, quel que soit son départ, est toujours jugé
+    expect(refRefusal(dir, line(dir), {}, () => ({ chain: [], commands: ['cherry-pick'], typedStart: since + 1 }))?.text).toMatch(/^git cherry-pick refusé/);
+  });
+
+  it('processStartedAt : l heure de départ d un processus vivant, à la seconde près ; null pour un pid absent', () => {
+    const t0 = Date.now();
+    const pid = stranger();
+    const at = processStartedAt(pid);
+    expect(at).not.toBeNull();
+    expect(Math.abs(at! - t0)).toBeLessThan(2_000);
+    expect(processStartedAt(spawnSync('true').pid!)).toBeNull();
   });
 });
 

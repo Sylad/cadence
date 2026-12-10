@@ -18,6 +18,7 @@ import { etapePublication } from '../repo/tenue.js';
 import { gateLabel, gateReplayable, gateUnnamed, replayGate, runGate, type GateTest } from '../porte/gate-parts.js';
 import { copyDeps, copyIgnoredFiles, git, gitFailure, ignoredDeps, isCopiedDep } from '../porte/worktree.js';
 import { avantLaPorte } from './verify-gate-avant.js';
+import { watchGateTree } from './verify-gate-sentinelle.js';
 import type { MachineDePorte } from '../lead/lancement.js';
 import { tryRemote } from './verify-gate-remote.js';
 import { GATE_TIMEOUT_MS, type Ran } from '../porte/remote-gate.js';
@@ -183,7 +184,8 @@ function mainTreeMoved(repo: string, sha: string): string | null {
  * `verify.inPlace: true` la joue dans l'arbre principal (refus s'il n'est pas propre au sha ; les outils qui refusent un `node_modules` venu d'un
  * autre arbre y tournent chez eux) ; `false` dit la copie, comme l'absence.
  * Une ligne `parité porte ↔ CI` vient d'abord quand la CI joue un test que la porte ne joue pas ; la première ligne qui suit dit où la porte a tourné.
- * En place (`inPlace: true`), HEAD et `git status` sont relus après les étapes ; si l'arbre a bougé (HEAD avancé, status sale), la sortie dit ce qui a changé,
+ * En place (`inPlace: true`), HEAD et `git status` sont relus après les étapes, et pendant (L1062, verify-gate-sentinelle.ts : une écriture
+ * rendue avant la fin compte) ; si l'arbre a bougé (HEAD avancé, status sale), la sortie dit ce qui a changé,
  * que le verdict n'est pas celui du sha, et sort en code 2, rouge ou vert ; la ligne « vert » / « rouge » n'est alors pas écrite.
  * Les deux commandes sont rejouées même si la première est rouge : le compte rendu est entier.
  * Chaque commande reçoit `CADENCE_TEST_WORKERS` : la valeur de l'environnement de l'appelant si c'est un entier positif, sinon cœurs ÷ plafond de sessions
@@ -419,6 +421,8 @@ async function playLocal(ctx: GateCtx, o: {
     // Un commit, un cherry-pick ou un merge du lead sur la branche pendant la porte la rendrait non probante : le pre-commit et le hook
     // reference-transaction (L1062, ref-guard.ts) les refusent tant qu'elle tourne.
     const unhold = holdRepo(repo, 'porte', `cadence verify --gate ${short}`);
+    // Une écriture rendue avant la fin (cherry-pick refusé puis git reset --merge, cherry-pick -n) : la relecture de fin ne la voit plus, la sentinelle si.
+    const sentinel = watchGateTree(repo, sha);
     const forget = onTermination(() => {
       unhold();
       if (group.pgid !== undefined) killGroup(group.pgid);
@@ -426,7 +430,7 @@ async function playLocal(ctx: GateCtx, o: {
     try {
       const { code, summary } = await runSteps(allSteps, (cmd) => sh(cmd, repo, { timeoutMs, group, env, mem }), ctx.out, config, short);
       // Un autre processus peut avancer cet arbre ou y commiter le plan : s'il a bougé pendant la porte, les commandes ont lu un mélange de commits.
-      const moved = mainTreeMoved(repo, sha);
+      const moved = mainTreeMoved(repo, sha) ?? sentinel.moved();
       if (moved === null) {
         out(summary);
         return code;
@@ -434,6 +438,7 @@ async function playLocal(ctx: GateCtx, o: {
       out(`verify --gate ${short} : verdict non probant — ${moved} pendant la porte (un lot a pu être intégré ou le plan commité pendant qu'elle tournait, ou une commande a écrit hors des dossiers ignorés) ; les ✓/✗ ci-dessus ne sont pas ceux de ${short} ; la rejouer`);
       return 2;
     } finally {
+      sentinel.stop();
       unhold();
       forget();
     }

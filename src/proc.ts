@@ -109,6 +109,27 @@ export function readProcs(): Map<number, ProcInfo> | null {
   return procs;
 }
 
+/**
+ * L'heure (ms depuis l'époque) où un processus a démarré, à la seconde près ; null s'il est sorti ou illisible. Sous Linux : btime de /proc/stat
+ * (secondes, arrondi bas) plus le champ 22 de son stat, en tops USER_HZ (100 par seconde sur Linux, quelle que soit l'horloge du noyau) ;
+ * ailleurs, lstart de ps. Sert à dire si une commande a commencé avant un instant noté en heure murale (la tenue d'une porte, L1062).
+ */
+export function processStartedAt(pid: number, procRoot = '/proc'): number | null {
+  if (!Number.isInteger(pid) || pid <= 0) return null;
+  const st = readStat(procRoot, pid);
+  if (st) {
+    try {
+      const btime = /^btime (\d+)$/m.exec(readFileSync(`${procRoot}/stat`, 'utf8'));
+      return btime ? Number(btime[1]) * 1000 + Number(st.start) * 10 : null;
+    } catch {
+      return null;
+    }
+  }
+  const lstart = processStart(pid);
+  const at = lstart === null || /^\d+$/.test(lstart) ? Number.NaN : Date.parse(lstart);
+  return Number.isNaN(at) ? null : at;
+}
+
 /** Heure de démarrage d'un processus (son identité : un pid se réutilise) ; null s'il est mort ou illisible. */
 export function processStart(pid: number): string | null {
   if (!Number.isInteger(pid) || pid <= 0) return null;

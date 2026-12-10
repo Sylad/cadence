@@ -196,15 +196,28 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   branch, not only `git commit`: `cherry-pick`, `merge`, `pull`, `rebase`, `revert`, `reset`, `update-ref` from any worktree
   (vécu 04-12: L1031 cherry-picked during the in-place gate of L1038, verdict « non probant », gate replayed). Git aborts the
   whole transaction, the branch does not move, and raf says what was left and what to do: `merge` and `pull` are stopped
-  before they touch the tree (`Rien n'a changé`); `cherry-pick`, `revert`, `rebase` write the tree before the branch, the
-  message counts the files and gives the gesture that restores it (`git reset --merge` then `git cherry-pick --quit`, or
-  `git rebase --abort`); then wait for the end of the program, or integrate on another branch. Under a `cadence run`, only a
-  move that changes a file the run touches is refused (the commit rule). Through: a program that holds the repository and its
-  descendants (a run's fast-forward, even on a branch another run holds; the gate's commands), `CADENCE_COMMIT_PROGRAMME=1`, a typed `git commit` (judged by the
-  pre-commit, `--no-verify` included), a line that does not move the branch, `CADENCE_PASSER_TENUE=1` (says so). The block
-  starts raf only when a hold file exists (git runs the hook on every ref transaction) and hands git's input back to an
-  existing script. Not seen: a `git switch` to another branch (git 2.43 does not pass symbolic refs to the hook), and a
-  machine without `/proc` nor `ps` (everything goes through).
+  before they touch the tree (`Rien n'a changé`); `cherry-pick`, `revert`, `rebase`, `reset --mixed|--hard` write the tree
+  before the branch, the message counts the files and gives the gesture that restores it (`git reset --merge` then
+  `git cherry-pick --quit`, `git rebase --abort`, or `git reset` after a `reset --mixed`); `reset --soft` writes nothing
+  (`l'arbre est propre : la porte n'a rien vu`). Then wait for the end of the program, or integrate **in another worktree**
+  (`git worktree add -b <branche> <dossier> main`, the command there, then bring it to `main` afterwards): never
+  `git switch -c` in the gate's tree, whose files the gate reads (review of L1062). Under a `cadence run`, only a move that
+  changes a file the run touches is refused (the commit rule). Through: a program that holds the repository and its
+  descendants (a run's fast-forward, even on a branch another run holds; the gate's commands), `CADENCE_COMMIT_PROGRAMME=1`,
+  a typed `git commit` started after the hold (judged by the pre-commit, `--no-verify` included; one opened in the editor
+  before the hold is judged here: `commencé avant la tenue`), a line that does not move the branch, a symbolic-ref update
+  (git 2.45+: `git rebase --abort` reattaching HEAD), `CADENCE_PASSER_TENUE=1` (says so). The block starts raf only when a
+  hold file exists (git runs the hook on every ref transaction) and hands git's input back to an existing script.
+- **The tree of an in-place gate** (review of L1062): the gate's hold file also names its tree (`arbre`, real path), and
+  holds it on a detached HEAD too (`branch` empty). In that tree, HEAD does not move whatever branch it carries: after a
+  `git switch -c integ` there, a merge on `integ` is refused before the tree, like one on `main`; a `git commit` there is
+  judged by this hook (the pre-commit only knows the held branch). The gate reads its tree **during** its steps too (every
+  second, and as soon as git rewrites its index or HEAD; `git --no-optional-locks status`, never the index lock): a write
+  restored before the end (a refused `cherry-pick` then `git reset --merge`; a `cherry-pick -n` or `merge --squash`, which
+  move no ref and are never refused) makes it end « non probant » (`l'arbre principal a été écrit (à 20:31:05 : A  b.txt)
+  puis rendu pendant la porte`, exit 2), and the refusal says so when it left the tree written. Not seen: a `git switch`
+  to another branch or a `git restore` (no ref moves, or only a symbolic one), caught by that re-reading, not refused; an
+  untracked file created then removed between two readings; a machine without `/proc` nor `ps` (everything goes through).
 - Every write of raf (L893: `add`, `note`, `start` (L779), `done`, `drop`, `todo`, `title`, `uses`, `move`, `public`,
   `screen`, `estimate`, `visible`, `ignore`, `docs-ok`, `status <lot> …`, `plan <lot> …`, `archive`, `review`, `ux`, `spec <lot> on|off`
   and the writes of `raf demande`, L722) on a held branch writes nothing in the plan or the register: it appends its command line

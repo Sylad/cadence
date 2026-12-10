@@ -5,7 +5,7 @@
 // (`raf attente appliquer`) une fois le dépôt rendu.
 // Le format du fichier est partagé avec v2/src/run/run.ts, qui l'écrit lui-même (v2 ne lit pas src/) : { pid, start?, kind, label, branch, since }.
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parse, stringify } from 'yaml';
 import { nommerFichiers, PLAN_EN_ATTENTE } from '../../scripts/arbre-non-commite.mjs';
@@ -25,8 +25,12 @@ const DEFERRED_WRITES = 'les écritures de raf (add, note, start, done, drop, to
 /**
  * `worktree` : le worktree d'un cadence run ; le run ne tient alors que les fichiers qu'il y touche. Sans lui (porte dans l'arbre principal), toute la branche.
  * `lot` : le lot du run, dont il clôt en s'intégrant les sous-tâches citées.
+ * `arbre` : l'arbre d'une porte en place (chemin réel de sa racine), qu'elle lit (L1062, revue bde3787f) : HEAD n'y bouge pas, quelle que soit la
+ * branche qu'il porte (une branche prise par `git switch -c` après le départ de la porte, ou aucune : `branch` vide en tête détachée).
  */
-export interface Holder { pid: number; start?: string; kind: string; label: string; branch: string; since: string; worktree?: string; lot?: string }
+export interface Holder {
+  pid: number; start?: string; kind: string; label: string; branch: string; since: string; worktree?: string; lot?: string; arbre?: string;
+}
 /** Une écriture en attente ; `prevu` : l'id qu'un `raf add` sans --id aurait reçu à la mise en attente, comparé à l'application (L828). */
 export interface PendingWrite { date: string; tenu: string; argv: string[]; prevu?: string }
 
@@ -35,14 +39,18 @@ const heldDir = (root: string) => join(sharedStateDir(root), HELD_DIR);
 /** La branche où un commit fait dans `cwd` atterrirait ; null en tête détachée ou hors dépôt. */
 export const branchOf = (cwd: string): string | null => tryGit(cwd, ['symbolic-ref', '-q', '--short', 'HEAD'])?.trim() || null;
 
-/** Tient la branche courante de `root` pour ce processus ; rend la fonction qui la libère. */
+/**
+ * Tient la branche courante de `root` et son arbre (`arbre`) pour ce processus ; rend la fonction qui la libère. En tête détachée, l'arbre seul
+ * (`branch` vide : aucune branche n'est tenue, HEAD ne bouge pas dans cet arbre).
+ */
 export function holdRepo(root: string, kind: string, label: string): () => void {
-  const branch = branchOf(root);
-  if (!branch) return () => {};
+  const top = tryGit(root, ['rev-parse', '--show-toplevel']);
+  if (!top) return () => {};
   const file = join(heldDir(root), `${kind}-${process.pid}.json`);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify({
-    pid: process.pid, start: processStart(process.pid) ?? undefined, kind, label, branch, since: new Date().toISOString(),
+    pid: process.pid, start: processStart(process.pid) ?? undefined, kind, label, branch: branchOf(root) ?? '', since: new Date().toISOString(),
+    arbre: realpathSync(top),
   } satisfies Holder));
   return () => rmSync(file, { force: true });
 }
@@ -77,14 +85,26 @@ export const since = (h: Holder) => h.since.slice(11, 16);
 const applier = (h: Holder) => (h.kind === 'run' ? 'appliqué par le run quand il rend le dépôt' : 'appliqué à la première écriture de raf après sa fin, ou par raf attente appliquer');
 
 /**
+ * Git lancé dans un autre arbre que celui d'un hook, sans les variables GIT_* que git donne au hook (GIT_DIR, GIT_INDEX_FILE désignent l'arbre
+ * du hook) ; sa sortie, ou null s'il échoue.
+ */
+function gitElsewhere(cwd: string, args: string[]): string | null {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+  const r = spawnSync('git', args, { cwd, env, encoding: 'utf8' });
+  return r.status === 0 ? r.stdout : null;
+}
+
+/** La branche que porte l'arbre `tree` (celui d'une porte, lu depuis le hook d'un autre arbre) ; null en tête détachée ou s'il est illisible. */
+export const branchOfTree = (tree: string): string | null => gitElsewhere(tree, ['symbolic-ref', '-q', '--short', 'HEAD'])?.trim() || null;
+
+/**
  * Issue #70 : les fichiers qu'un cadence run touche, lus dans son worktree au moment du commit du lead : ceux qu'il change depuis la branche tenue
  * (depuis leur ancêtre commun : après un rebase, pas ceux des commits de la branche), commités ou non, et ses fichiers non suivis ; null si illisible.
  * Git est appelé sans les variables GIT_* du hook (GIT_INDEX_FILE désigne l'index de l'arbre principal).
  */
 export function runFiles(h: Holder): Set<string> | null {
   if (!h.worktree || !existsSync(h.worktree)) return null;
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
-  const g = (...a: string[]) => { const r = spawnSync('git', a, { cwd: h.worktree, env, encoding: 'utf8' }); return r.status === 0 ? r.stdout : null; };
+  const g = (...a: string[]) => gitElsewhere(h.worktree!, a);
   const base = g('merge-base', h.branch, 'HEAD')?.trim();
   const diff = base ? g('diff', '--name-only', '--no-renames', '-z', base) : null, others = g('ls-files', '--others', '--exclude-standard', '-z');
   return diff === null || others === null ? null : new Set(`${diff}\0${others}`.split('\0').filter(Boolean));

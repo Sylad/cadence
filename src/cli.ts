@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { isDay, toDay, type Day } from './dates.js';
 import { gitRoot } from './git.js';
 import { RafError, setPlanNotice } from './plan/plan.js';
+import { commandesDocumentees } from './plan/critere-ouvert-avis.js';
 import { setConfigNotice } from './porte/porte-config.js';
 import {
   cmdAdd, cmdArchive, cmdDocsOk, cmdEstimate, cmdIgnore, cmdMove, cmdNote, cmdApres, cmdPublic, cmdScreen, cmdSetStatus, cmdStatus, cmdTitle,
@@ -255,9 +256,10 @@ const BEFORE_PLAN: Record<string, (c: EarlyCtx) => number | Promise<number> | nu
 const WITH_PLAN: Record<string, (c: Ctx) => number | Promise<number>> = {
   init: cmdInit,
   add: cmdAdd,
-  start: cmdSetStatus,
-  done: cmdSetStatus,
-  drop: cmdSetStatus,
+  // L1044 : l'avis « plusieurs outils » du démarrage ne compte que les commandes que l'aide documente ou que `run` dispatche.
+  start: (c) => cmdSetStatus(c, new Set([...commandesDocumentees(HELP), ...COMMAND_TABLES])),
+  done: (c) => cmdSetStatus(c, new Set()),
+  drop: (c) => cmdSetStatus(c, new Set()),
   archive: cmdArchive,
   status: cmdStatus,
   todo: cmdTodo,

@@ -81,6 +81,7 @@ export function readForeignEntry(r: Record<string, unknown>, i: number, format: 
       repos: pick('repos'),
       gate: pick('gate'),
       goal: pick('goal'),
+      cas: pick('cas'),
     },
     problems,
   );

@@ -347,8 +347,9 @@ read: `raf check` reports it, and the lot is never drawn; plan the event as a lo
 
 A lot whose criterion is open (« tout changement », « jamais un faux zéro ») has no end a review can reach: each reading finds a new class of
 hole. On 03-12, L1032 (a golden master of every documented command) took 5 passes, about 3 hours of review and fix loops for a first version
-written in 25 minutes. Such a lot carries, **before the code**, a finite list of acceptance cases in its `cas:` key, one case per entry, and
-covers **one tool**: a lot is cut by deliverable and by tool, not by size (each lot has a fixed cost: gate, two reviews, delivery).
+written in 25 minutes. Such a lot carries, **before the code**, a finite list of acceptance cases — the `cas:` section of its screen sheet
+(`docs/specs/<screen>/fiche.yaml` linked by `ecran.lot` or `sujet.lot`, in `porte.spec.dir`), or else its own `cas:` key, one case per
+entry: the cases are written in one place, never copied from the sheet into the plan — and covers **one tool**: a lot is cut by deliverable and by tool, not by size (each lot has a fixed cost: gate, two reviews, delivery).
 
 ```yaml
   - id: L12
@@ -362,12 +363,15 @@ covers **one tool**: a lot is cut by deliverable and by tool, not by size (each 
 markers, case ignored: `tout changement`, `toute modification`, `tous les cas`, `toutes les commandes`, `chaque commande`, `jamais un faux`,
 `jamais de faux`, `aucun faux`, `any change`, `every command`, `all commands`, `never a false`. Two lines can follow:
 
-- `raf: L12 : critère ouvert (« jamais un faux ») sans liste finie de cas d'acceptation — …` when the lot has no `cas:`;
+- `raf: L12 : critère ouvert (« jamais un faux ») sans liste finie de cas d'acceptation — écrire la section cas: de sa fiche (ecran.lot: L12)
+  ou la clé cas: du lot …` when the lot has no `cas:` and no sheet of the lot has a non-empty `cas:` section;
 - `raf: L12 : critère ouvert sur plusieurs outils (cadence run, cadence release) — couper un lot par outil …` when the title, the `goal:`
-  and the cases name more than one command (`cadence <x>`, `raf <x>`).
+  and the cases name more than one command (`cadence <x>`, `raf <x>`, where `<x>` is a command of `cadence --help`: « cadence peut lire »
+  names none).
 
 A criterion that holds none of the markers is not checked; a sub-lot (`L12/t1`) neither. `raf show` lists the cases (`cas 1 : …`), `raf list
---json` exports `cas`, and `raf check` reports a `cas:` that is not a list of non-empty texts (the key is then ignored). What to measure on
+--json` exports `cas`, and `raf check` reports a `cas:` that is not a list of non-empty texts (the key is then ignored). A plan kept by another tool maps its own
+key with `plan.fields.cas` (read-only there: `raf show` lists the cases). What to measure on
 the next lots of this kind: passes per lot and the share of time spent in review loops.
 
 ## A lot of the lead (local, L519)
@@ -743,7 +747,7 @@ plan:
 ```
 
 - Fields: `id`, `title`, `status`, `estimate`, `quickwin`, `visible`, `screen`, `spec`, `public`, `every`, `last`, `after`, `created`, `started`,
-  `finished`, `notes`, `repos`, `parent`, `gate`, `goal` (L258: the objective that replaces a stale title); one left out is read under its own name. A timestamp counts for
+  `finished`, `notes`, `repos`, `parent`, `gate`, `goal` (L258: the objective that replaces a stale title), `cas` (L1044: the acceptance cases of an open criterion); one left out is read under its own name. A timestamp counts for
   its day; a note written as plain text is one note.
 - `gate` (L219) is a drawing condition added to `after`: `gate: { count: N, spec: true }` or `gate: { count: N, screen: page }` (N an integer ≥ 1, one criterion). It is written by hand in the plan (no `raf add` option). The count is the number of `done` lots of the same plan that carry the criterion (`todo`, `doing`, `dropped` lots and sub-tasks do not count; recurring lots do). Until the count reaches N, a `todo` lot is *waiting*, never *ready*: `raf now` lists it on a line `en attente de condition de tirage : L190 (2/8 lots spec: true faits)` (the existing `en attente de dépendances : …` line stays for lots waiting on `after`), `cadence session start` adds an `En attente` section (nothing when no lot is gated) and leaves the lot out of `À suivre` and of the proposals, `cadence lead tour` skips it for `prochain` and adds `attend L190` to the project's line (and `waiting` to `--json`, only when a lot waits), and `raf show` prints `gate : 8 lots spec: true faits`. Once the count is reached the lot is ready like any other (the field stays in the plan); a lot already `doing` is not refused for its condition. A malformed `gate` is reported by `raf check` (`gate invalide : …`) and the lot is never drawable. A plan without `gate` behaves exactly as before; `after` read by the Gantt scheduling is unchanged.
 - `spec` is the exception to « a left-out field is read under its own name »: a read-only plan's `spec:` is often the path of a spec document, so it is read only when `plan.fields.spec` maps it, and then only `true` counts (any other value is neither an error nor a spec step). Natively, `spec:` stays `true` or `false` (L198), or `revue` (L650). Consequence for a `gate: { count: N, spec: true }` in a read-only plan: it counts only lots whose `spec` is mapped by `plan.fields.spec`; without that mapping the count stays 0 and the lot waits for good, with no `raf check` problem. `gate: { count: N, screen: page }` has no such condition.

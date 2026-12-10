@@ -1,7 +1,7 @@
 // Les commandes qui écrivent le plan, un lot à la fois.
 import { relative } from 'node:path';
 import { refuseRedAcceptation, refuseUnevaluatedPlugin } from '../plan/raf-close-checks.js';
-import { avisDeDemarrage } from '../plan/critere-ouvert.js';
+import { avisDeDemarrage } from '../plan/critere-ouvert-avis.js';
 import { statusCommand } from '../plan/raf-status.js';
 import { audit, isNonConformingVerdict, lotWork, planCommits, unreviewedWork } from '../plan/audit.js';
 import { short } from '../plan/check.js';
@@ -29,7 +29,7 @@ export function cmdAdd(c: Ctx): number | Promise<number> {
 }
 
 /** raf start|done|drop <id> : pose le statut du lot, sous les refus de la porte de revue, de l'acceptation et du titre public. */
-export function cmdSetStatus(c: Ctx): number | Promise<number> {
+export function cmdSetStatus(c: Ctx, commandes: ReadonlySet<string>): number | Promise<number> {
   const { rest, values, io, today, root, configPath, planConfig, loadPlan, newsDir, refuseLongTitle, need, command } = c;
   need(1, `${command} <id>`);
   const plan = loadPlan();
@@ -55,7 +55,7 @@ export function cmdSetStatus(c: Ctx): number | Promise<number> {
   plan.save();
   io.out(`${rest[0]} → ${status}`);
   // L1044 : un critère ouvert sans liste finie de cas, ou sur plusieurs outils, se dit au démarrage — avant le code, pas à la 5e relecture.
-  avisDeDemarrage(plan, rest[0], status).forEach((l) => io.err(l));
+  avisDeDemarrage(plan, rest[0], status, { root, configPath, commandes }).forEach((l) => io.err(l));
   delivery.forEach((line) => io.out(line));
   touchedLot(plan, rest[0], values.verbose, io);
   if (status === 'done' && !rest[0].includes('/')) {

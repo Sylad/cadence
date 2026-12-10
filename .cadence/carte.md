@@ -601,3 +601,11 @@
 - Décision : `entreeDe` (golden-master-rendu.mjs) traite tout contenu non UTF-8 comme un binaire, aussi pour les fichiers neufs et photographiés (même défaut). Aucun des 31 golden ne change. Test : test/golden-master-fidele-l1043.test.ts.
 - Revue L1043 (10-12) : diff de `etatGit` déplacé dans scripts/golden-master-diff.mjs (`diffEtIndex`) ; `--no-textconv --no-ext-diff` ; ligne `--- sur disque` pour un fichier suivi que git filtre (`hash-object` avec et sans filtre) ; section `== index` (diff --cached depuis la base + `empreinteIndex`, scripts/golden-master-arbre.mjs) seulement quand l'index diffère de l'arbre ET de HEAD (sinon le status dit lequel : aucun golden ne change) ; fichier suivi devenu dossier = retiré, dépôt imbriqué non suivi lu hors de son .git ; `texteFidele` seul critère texte/binaire ; `lienVu` (cible non UTF-8 par empreinte), `nomVisible` (saut de ligne d'un nom → `␤`) ; version gardée seulement dans « retiré(e)(s) (x) », « retiré(e)(s) en x », « lu(e)(s) depuis x ». Test : test/golden-master-revue-l1043.test.ts.
 - Non traité : un nom de fichier qui contient « (… » peut imiter la parenthèse d'en-tête (`--- neuf : a (lien vers b)`), ambiguïté antérieure ; `etatGit` ne lit pas un dépôt imbriqué suivi (sous-module : son sha).
+
+## raf start : lot à critère ouvert (L1044, revue r1)
+
+- Workflow : `raf start <lot>` (lot de premier niveau) avertit sur stderr, sans refuser, quand le titre, le goal ou une note porte un marqueur ouvert (« tout changement », « jamais un faux »…) et qu'aucune liste finie de cas n'existe ; ou quand le lot nomme plusieurs outils.
+- Décision revue r1 : la liste vaut d'abord la section `cas:` de la fiche du lot (`<porte.spec.dir>/<écran>/fiche.yaml`, liée par `ecran.lot` ou `sujet.lot`), sinon la clé `cas:` du lot — jamais recopiée de l'une à l'autre. Avis : « … écrire la section cas: de sa fiche (ecran.lot: L12) ou la clé cas: du lot … ».
+- Un « outil » n'est `cadence <x>`/`raf <x>` que si `<x>` est une commande de l'aide (début de ligne, 2e colonne, `a|b`) ou des tables de `run` (src/plan/critere-ouvert-avis.ts) : « cadence peut lire » n'en est pas un.
+- Plan étranger : `cas` est un champ mappable (`plan.fields.cas`), lu par `raf show` et l'import. Les autres passages à `doing` (local, gates, config set) n'avertissent pas (hors lot).
+- Tests : test/critere-ouvert-l1044.test.ts (C1–C17).

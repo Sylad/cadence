@@ -20,7 +20,7 @@ type Entry = Record<string, unknown>;
 const ORIGIN = 'origin';
 const RESERVED = new Set<string>([...FIELDS, 'apres', 'state', 'state_before', 'delivered', 'uses', 'planned', 'local', 'ux', 'review', 'docs_ok', 'tasks', PLACE_KEY, 'estimate_label', ORIGIN]);
 /** Les champs recopiés tels quels (la valeur du fichier d'origine fait foi). */
-const VERBATIM: Field[] = ['quickwin', 'visible', 'screen', 'spec', 'public', 'every', 'repos', 'gate', 'goal'];
+const VERBATIM: Field[] = ['quickwin', 'visible', 'screen', 'spec', 'public', 'every', 'repos', 'gate', 'goal', 'cas'];
 const DAYS: Field[] = ['last', 'created', 'started', 'finished'];
 /**
  * Ce que le natif tient sous ses clés propres (`tasks:` compris, rendu en entrées à plat) : le reste d'une entrée
@@ -284,11 +284,11 @@ export function roundTripDiff(raw: Entry[], back: Entry[], format: PlanFormat): 
 /** Ce qu'un lot veut dire pour raf, hors dates des notes et états détaillés : sert à comparer le plan lu dans l'autre format au plan natif relu. */
 function meaning(lot: Lot, parent: string | undefined): Record<string, unknown> {
   const {
-    id, title, status, estimate, unestimated, quickwin, visible, screen, spec, public: pub, every, last, after, created, started, finished, goal, gate,
+    id, title, status, estimate, unestimated, quickwin, visible, screen, spec, public: pub, every, last, after, created, started, finished, goal, gate, cas,
     repos,
   } = lot;
   return {
-    id, title, status, estimate, unestimated, quickwin, visible, screen, spec, public: pub, every, last, after, created, started, finished, goal, gate,
+    id, title, status, estimate, unestimated, quickwin, visible, screen, spec, public: pub, every, last, after, created, started, finished, goal, gate, cas,
     repos, parent, notes: lot.notes.map((n) => n.text),
   };
 }

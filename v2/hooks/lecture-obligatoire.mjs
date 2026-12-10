@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Hook PreToolUse du bras candidat « sequence-v2 » (lecture obligatoire, spec banc séquence §5 ; R30-R32). Refuse une écriture dans le clone
-// (Edit|Write|MultiEdit|NotebookEdit, ou Bash qui écrit : ecritureBash) tant qu'une pièce n'est pas COUVERTE par des Read réussis ou un cat entier (L983)
+// (Edit|Write|MultiEdit|NotebookEdit, ou Bash qui écrit : ecritureBash) tant qu'une pièce, ou une image qu'elle cite (L1017, scripts/figures.mjs), n'est pas COUVERTE par des Read réussis ou un cat entier (L983)
 // (hooks/lecture.mjs), sous-agents compris. Liste par l'environnement fixé au lancement : CADENCE_CLONE, CADENCE_PIECES (JSON), CADENCE_BANC_RACINE.
 // Refuse toujours : réglages de Claude Code, dossier du banc hors du clone, code de ce hook. Fermé : absence, illisible ou exception = refus.
 // L808 : au banc (CADENCE_LECTURE_BORNEE = id du banc, posé par lancerBras, jamais par cadence run), refuse aussi tout appel (Read, Glob, Grep, Bash, écritures)
@@ -11,7 +11,7 @@ import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, s
 import { dirname, join, resolve } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import { cheminOutil, cheminsCites, classer, contournement, dansClone, dossierTranscripts, ECRITURES, ecritureBash, evenements, lectures, rechercheHorsClone, reel, reglageClaude, zonesCertaines } from './lecture.mjs';
-import { suiviCats } from '../../scripts/lecture-cat.mjs';
+import { avecFigures, suiviCats } from '../../scripts/lecture-cat.mjs';
 import { fichiersDePiece } from '../../scripts/pieces-run.mjs';
 const ICI = dirname(new URL(import.meta.url).pathname); // le code du hook
 
@@ -72,7 +72,7 @@ export function lectureHorsClone(e, env) {
   if (!clone || !racine || !home || !pieces || !zones || !/^[^/]+$/.test(banc ?? '') || banc === '..') return 'Appel refusé : CADENCE_CLONE, CADENCE_BANC_RACINE, HOME, CADENCE_PIECES, CADENCE_LECTURE_BORNEE ou CADENCE_LECTURE_ZONES absent ou illisible, les limites du bras sont introuvables.';
   const recherche = rechercheHorsClone(e?.tool_name ?? '', e?.tool_input, e?.cwd, clone, home); // L967 : même refus et même message que la garde de la référence
   if (recherche) return recherche;
-  const r = { autorises: [clone, `${clone}.captures`, `${clone}.question.md`, `${clone}.install.log`, `${clone}.tests-base.log`, join(racine, 'bancs', banc), dossierTranscripts(home, clone), ...pieces, ...zones.autorises],
+  const r = { autorises: [clone, `${clone}.captures`, `${clone}.question.md`, `${clone}.install.log`, `${clone}.tests-base.log`, join(racine, 'bancs', banc), dossierTranscripts(home, clone), ...avecFigures(pieces), ...zones.autorises],
     certains: [...zonesCertaines(home, racine), ...zones.certains], runs: join(racine, 'runs') };
   for (const p of cheminsCites(e?.tool_name ?? '', e?.tool_input, e?.cwd, clone, home, r.certains)) {
     const k = classer(p, r);
@@ -118,10 +118,10 @@ export function decider(e, env) {
   if (!pieces)
     return 'Écriture refusée : CADENCE_PIECES absent ou illisible (tableau JSON de chemins attendu).';
   if (!pieces.length) return null;
-  const manque = nonLues([...new Set(pieces.flatMap(fichiersDe))], e.transcript_path ? transcripts(e.transcript_path) : []);
+  const manque = nonLues(avecFigures([...new Set(pieces.flatMap(fichiersDe))]), e.transcript_path ? transcripts(e.transcript_path) : []);
   if (!manque.length) return null;
   return `Lis d'abord en entier (outil Read ; texte long : offset/limit jusqu'à la dernière ligne ; PDF : pages jusqu'à la dernière) : ${manque.join(', ')}. `
-    + 'Ces pièces et documents de référence doivent être lus avant d\'écrire dans le dépôt ; un `cat <pièce>` seul, sans tube ni redirection, compte aussi s\'il rend la pièce entière.';
+    + 'Ces pièces et documents de référence, et les images qu\'ils citent, doivent être lus avant d\'écrire dans le dépôt ; un `cat <pièce>` seul, sans tube ni redirection, compte aussi s\'il rend la pièce entière.';
 }
 
 function refuser(raison) {

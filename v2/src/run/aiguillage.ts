@@ -8,6 +8,7 @@ import { parse } from 'yaml';
 import type { DefBras } from '../session/claude.js';
 import { lireReferences } from '../../../scripts/references.mjs';
 import { piecesALire, referencesALire } from '../../../scripts/pieces-run.mjs';
+import { avecFigures } from '../../../scripts/figures.mjs';
 
 const BRIEFS = join(import.meta.dirname, '..', '..', 'briefs');
 export const BRAS_COMPLET: DefBras = { nom: 'sequence-v2d', modele: 'opus', brief: join(BRIEFS, 'bras-sequence-v2d.md'), settings: join(BRIEFS, 'settings-sequence-v2.json') };
@@ -35,9 +36,9 @@ export const referencesDuDepot = (repo: string, f = join(repo, 'cadence.yaml')):
 
 /** Le brief complet nomme les pièces et les documents de référence que le hook exige (chemins absolus), au lieu de les laisser découvrir par
  * un refus : au banc, 9 premières étapes sur 12 écrivaient le registre avant la norme ajoutée par l'aiguillage, refusées par le hook
- * (docs/etudes/temps-mode-complet-2026-12-02.md). Sans pièce, la marque s'efface. */
+ * (docs/etudes/temps-mode-complet-2026-12-02.md). L1017 : les images qu'une pièce cite aussi, le hook les exige. Sans pièce, la marque s'efface. */
 export const avecPiecesALire = (brief: string, pieces: string[]): string =>
-  brief.replaceAll('{{A_LIRE}}', pieces.length ? ` ; ici : ${pieces.map((p) => `\`${p}\``).join(', ')}` : '');
+  brief.replaceAll('{{A_LIRE}}', pieces.length ? ` ; ici : ${avecFigures(pieces).map((p) => `\`${p}\``).join(', ')}` : '');
 /** `pieces` : relatives au dépôt. Rend les pièces à lire (données d'abord, puis documents des références trouvées, existants). */
 export function aiguiller(demande: string, repo: string, pieces: string[], forcer = false): Aiguillage {
   const refs = referencesDuDepot(repo);

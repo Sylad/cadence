@@ -1,4 +1,5 @@
 type Appel = { id?: string; name: string; input: Record<string, unknown>; cwd?: string };
+export { avecFigures } from './figures.mjs';
 export function catSeul(cmd: unknown, cwd?: string): string | null;
 export function estCat(a: Appel | undefined): boolean;
 export function sorties(ligne: string, ids: Set<string | undefined>): { id: string; texte: string }[];

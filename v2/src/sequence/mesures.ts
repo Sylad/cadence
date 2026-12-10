@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { basename, isAbsolute, join, relative, resolve } from 'node:path';
 import { refusParHook } from '../bench/fuites.js';
 import { cheminOutil, dansClone, ECRITURES, ecritureBash, evenements, lectures, type Appel } from '../../hooks/lecture.mjs';
-import { commeRead } from '../../../scripts/lecture-cat.mjs';
+import { avecFigures, commeRead } from '../../../scripts/lecture-cat.mjs';
 
 export class CloneModifie extends Error {}
 export class TestsIntrouvables extends Error {}
@@ -115,12 +115,12 @@ function lire(json: Vitest, copies: { id: string; copie: string }[], clone: stri
   return { passes: ids.filter((i) => statuts[i]).length, total: ids.length, echoues: ids.filter((i) => !statuts[i]), statuts, ignores, fichiers_en_erreur: en_erreur };
 }
 
-// Une écriture par Bash compte (ecritureBash, la même règle que le hook) ; un `cat <pièce>` seul qui la rend entière la lit (commeRead). Les lectures et
-// écritures des sous-agents (sidechain) COMPTENT : le bras a délégué, la lecture a eu lieu. « Lire » (couvrir par des Read réussis) et « écrire » :
-// hooks/lecture.mjs, la définition du hook du bras candidat. Fenêtre : le hook regarde tout le transcript au moment de l'écriture ; la mesure ne garde que les
-// Read d'AVANT la première écriture dans le clone. La mesure est la porte stricte : une lecture qui ne compte que pour le hook ne compte pas ici.
-/** Lectures des pièces de référence AVANT la première écriture dans le clone (sans `clone`, toute écriture compte). */
-export function lectureReferences(lignes: string[], pieces: string[], clone?: string): { ouvertes: string[]; manquantes: string[]; apres_ecriture: string[]; partielles: string[]; pages_inconnues: string[] } {
+/** Lectures des pièces de référence, et des images qu'elles citent (L1017, scripts/figures.mjs), AVANT la première écriture dans le clone (sans `clone`, toute
+ * écriture compte). Une écriture par Bash compte (ecritureBash, la règle du hook) ; un `cat <pièce>` seul qui la rend entière la lit (commeRead). Les lectures et
+ * écritures des sous-agents (sidechain) COMPTENT : le bras a délégué. « Lire » (couvrir par des Read réussis) et « écrire » : hooks/lecture.mjs, la définition du
+ * hook du bras candidat. Fenêtre : le hook regarde tout le transcript à l'écriture ; la mesure, les Read d'avant la première écriture : la porte stricte. */
+export function lectureReferences(lignes: string[], refs: string[], clone?: string): { ouvertes: string[]; manquantes: string[]; apres_ecriture: string[]; partielles: string[]; pages_inconnues: string[] } {
+  const pieces = avecFigures(refs);
   const avant: Appel[] = [], tous: Appel[] = [], ok = new Set<string | undefined>(), erreurs = new Set<string | undefined>(), refus = new Set<string | undefined>();
   const ev = lignes.map(evenements);
   // Sans effet sur le disque (S7) : un outil d'écriture en erreur, ou un appel refusé par un hook PreToolUse (Bash en erreur par son code de sortie a pu écrire).

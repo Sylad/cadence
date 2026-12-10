@@ -80,6 +80,8 @@
     "scripts/gel-du-run.d.mts",
     "scripts/lecture-cat.mjs",
     "scripts/lecture-cat.d.mts",
+    "scripts/figures.mjs",
+    "scripts/figures.d.mts",
     "scripts/pieces-run.mjs",
     "scripts/pieces-run.d.mts",
     "scripts/connaissances-run.mjs",

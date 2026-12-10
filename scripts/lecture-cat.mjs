@@ -6,6 +6,8 @@
 // JavaScript sans dépendance : le hook tourne sous node nu.
 import { readFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
+// L1017 : les figures qu'une pièce cite sont à lire comme elle ; le hook et la mesure les prennent ici, avec la lecture par cat.
+export { avecFigures } from './figures.mjs';
 
 /** Fichier lu par une commande Bash qui n'est que `cat <fichier>` (un seul chemin, sans tube, redirection, option, glob ni variable) :
  * son chemin absolu (relatif : depuis `cwd`, le dossier courant de l'appel), sinon null. */

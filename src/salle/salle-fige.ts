@@ -1,7 +1,7 @@
 // L1126/t1 (revue du 10-12 21 h 42, majeur 1) : une machine distante dont l'instantané n'est plus réécrit. Un fichier d'état reste lisible quand
 // la machine qui l'écrit s'arrête (portable fermé, synchro coupée) : sans cette règle, ses runs resteraient « en vol » sans fin. Au-delà de
-// 5 min, l'instantané est dit figé. L1126/t7 : les runs d'une machine figée ou injoignable ne sont plus jamais dits « bloqués » pour leur âge ;
-// ils sont marqués `cache` (restés de sa dernière lecture), et c'est la machine qui dit qu'elle n'est plus lue.
+// 5 min, l'instantané est dit figé. Les runs d'une machine figée ou injoignable ne sont jamais dits « bloqués » pour leur âge (L1126/t7) : ils
+// restent ceux de sa dernière lecture, et c'est la machine qui dit qu'elle n'est plus lue.
 import type { MachineSalle } from './salle-types.js';
 
 /** L'âge au-delà duquel un instantané qui ne change plus est dit figé (une machine distante est relue toutes les 10 s). */
@@ -27,13 +27,11 @@ function estFigee(s: SuiviLu, maintenant: number): boolean {
 
 /**
  * Une machine telle que la vue la montre à l'instant `t` (`suivi` : ce qu'on a vu de son heure `lu`, rien pour une machine locale) : figée, elle
- * porte l'heure de son instantané. Figée ou injoignable, ses runs pas finis sont marqués `cache` : ils restent de sa dernière lecture, rien ne
- * prouve qu'ils volent encore. L1126/t7 (revue de t6, majeur 2) : aucun n'est plus dit « bloqué » pour son âge — un run sain dure 93 à 124 min
- * sans un signe, et c'est la machine qui n'est plus lue, pas le run qui s'est arrêté : cela se dit sur la machine (« non lue depuis HH:MM »,
- * « figée depuis HH:MM »), pas sur ses runs.
+ * porte l'heure de son instantané. L1126/t8 (décision de Sylvain, 11-12) : ses runs restent ceux de sa dernière lecture, tels quels — aucun état
+ * n'est déduit de leur âge, ni d'un journal ; c'est la machine qui dit qu'elle n'est plus lue (« non lue depuis HH:MM », « figée depuis HH:MM »),
+ * et la page les dessine en contour, « lue à HH:MM ».
  */
 export function aLInstant(lue: MachineSalle | undefined, suivi: SuiviLu | undefined, t: Date): MachineSalle | undefined {
   const figee = !!lue && !lue.erreur && !!suivi && estFigee(suivi, t.getTime());
-  if (!lue || (!figee && !lue.erreur)) return lue;
-  return { ...lue, ...(figee ? { figeDepuis: suivi!.lu } : {}), runs: lue.runs.map((r) => (r.statut === 'fini' ? r : { ...r, cache: true })) };
+  return lue && figee ? { ...lue, figeDepuis: suivi!.lu } : lue;
 }

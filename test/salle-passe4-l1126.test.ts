@@ -13,7 +13,7 @@ import { serveurSalle } from '../src/salle/salle-serveur.js';
 import { heureDe, lireJournal } from '../src/salle/salle-sources.js';
 import type { EtatMachine, MachineSalle, RunSalle, VueSalle } from '../src/salle/salle-types.js';
 // @ts-expect-error module de la page, sans déclaration de types
-import { abandonne, boitesAppareils, boitesEtiquettes, disposerCarte, recouvre, sousEtiquette } from '../templates/salle/disposition.mjs';
+import { abandonne, boitesAppareils, boitesEtiquettes, disposerCarte, lueA, recouvre, sousEtiquette, texteLueA } from '../templates/salle/disposition.mjs';
 import { tempDir } from './helpers.js';
 import { runDistant } from './salle-helpers.js';
 import { AVEC_CHROME, pageDeVues } from './salle-navigateur.js';
@@ -52,30 +52,28 @@ describe('L1126/t1 passe 4, majeur 1 : un fichier d’état figé', () => {
   });
 
   // L1126/t7 (revue de t6, majeur 2, décision du lead) : ce test disait « muets depuis bloqueApres (20 min), ils sont bloqués ». Plus aucun
-  // « bloqué » ne se déduit d'un âge : la machine dit « figée depuis », ses runs restent tels qu'ils ont été lus, marqués `cache`, et la page
-  // les replie 24 h après leur dernier signe de vie.
-  it('ses runs ne sont jamais dits bloqués pour leur âge (17 min, 60 min, 23 h 59) : en vol, marqués `cache` ; 24 h après leur dernier signe, repliés par la page', async () => {
+  // « bloqué » ne se déduit d'un âge : la machine dit « figée depuis », ses runs restent tels qu'ils ont été lus. L1126/t8 (décision de Sylvain) :
+  // la marque `cache` et le repli à 24 h sont retirés — aucun état n'est déduit de l'âge ; la page dessine ces runs en contour, « lue à HH:MM ».
+  it('ses runs ne sont jamais dits bloqués ni repliés pour leur âge (17 min, 60 min, 23 h 59, 24 h 01) : en vol, tels que lus, « lue à HH:MM »', async () => {
     const fige = instantane(a(-2), a(-3)), { voir } = await salle([tour], () => fige);
-    for (const t of [a(17), a(60), a(24 * 60 - 4)]) {
-      const v = await voir(t), r = v.machines[0]!.runs[0]!;
-      expect(resume(v.machines[0]!)).toEqual([a(-2).toISOString(), undefined, 'vol', '']);
-      expect([r.cache, r.etapes.find((e) => e.nom === 'Porte')!.etat, r.dernier]).toEqual([true, 'actif', a(-3).toISOString()]);
+    for (const t of [a(17), a(60), a(24 * 60 - 4), a(24 * 60 - 2)]) {
+      const v = await voir(t), m = v.machines[0]!, r = m.runs[0]!;
+      expect(resume(m)).toEqual([a(-2).toISOString(), undefined, 'vol', '']);
+      expect([r.etapes.find((e) => e.nom === 'Porte')!.etat, r.dernier]).toEqual(['actif', a(-3).toISOString()]);
       expect(v.evenements.filter((e) => e.type === 'bloque')).toEqual([]);
-      expect(abandonne(r, t.getTime())).toBe(false);
+      expect([lueA(m, r), abandonne(r, t.getTime(), lueA(m, r))]).toEqual([a(-2).toISOString(), false]);
     }
-    const tard = a(24 * 60 - 2), r = (await voir(tard)).machines[0]!.runs[0]!;
-    expect([r.statut, abandonne(r, tard.getTime())]).toEqual(['vol', true]);
   });
 
-  it('réécrit, il redevient actuel : plus de « figée », le run n’est plus marqué `cache`', async () => {
+  it('réécrit, il redevient actuel : plus de « figée », le run n’est plus « lue à »', async () => {
     let etat = instantane(a(-2), a(-3));
     const { voir } = await salle([tour], () => etat);
     const fige = (await voir(a(30))).machines[0]!;
-    expect([fige.figeDepuis, fige.runs[0]!.statut, fige.runs[0]!.cache]).toEqual([a(-2).toISOString(), 'vol', true]);
+    expect([fige.figeDepuis, fige.runs[0]!.statut, lueA(fige, fige.runs[0]!)]).toEqual([a(-2).toISOString(), 'vol', a(-2).toISOString()]);
     etat = instantane(a(30), a(29));
     const relue = (await voir(a(30))).machines[0]!;
     expect(resume(relue)).toEqual([undefined, undefined, 'vol', '']);
-    expect(relue.runs[0]!.cache).toBeUndefined();
+    expect(lueA(relue, relue.runs[0]!)).toBeUndefined();
   });
 
   it('un fichier déjà vieux au démarrage est figé dès la première vue, son run en vol reste en vol (jamais « sans événement depuis 601 min »)', async () => {
@@ -96,7 +94,7 @@ describe('L1126/t1 passe 4, majeur 1 : un fichier d’état figé', () => {
   });
 
   // L1126/t7 : disait « bloque, sans événement depuis 20 min » à 15 h 19 ; l'injoignable se dit sur la machine, pas sur ses runs
-  it('une machine injoignable n’est pas dite figée (elle dit son erreur) ; ses derniers runs ne sont pas bloqués pour leur âge, ils sont marqués `cache`', async () => {
+  it('une machine injoignable n’est pas dite figée (elle dit son erreur) ; ses derniers runs ne sont pas bloqués pour leur âge, ils restent ceux de sa dernière lecture', async () => {
     let panne = false;
     const { voir } = await salle([tour], () => (panne ? new Error('ENOENT: no such file') : instantane(a(0), a(-1))));
     await voir(a(0));
@@ -105,16 +103,18 @@ describe('L1126/t1 passe 4, majeur 1 : un fichier d’état figé', () => {
     for (const t of [a(19), a(125)]) {
       const m = (await voir(t)).machines[0]!;
       expect(resume(m)).toEqual([undefined, 'ENOENT: no such file', 'vol', '']);
-      expect([m.runs[0]!.cache, m.erreurDepuis]).toEqual([true, a(18).toISOString()]);
+      expect([lueA(m, m.runs[0]!), m.erreurDepuis]).toEqual([a(0).toISOString(), a(18).toISOString()]);
     }
   });
 
   // passe « maquette + spec » (10-12) : l'étiquette d'un run en vol est son nom seul ; sur une machine figée l'appareil est grisé (test de page plus bas)
-  it('l’étiquette d’un run en vol ne compte aucun temps de vol, machine figée ou non ; un bloqué dit « bloqué depuis »', () => {
+  // L1126/t8 : sur une machine figée, l'étiquette date la lecture (« lue à HH:MM ») et ne compte plus aucune durée, pas même pour un bloqué
+  it('l’étiquette d’un run en vol ne compte aucun temps de vol ; machine figée : « lue à HH:MM » ; un bloqué dit « bloqué depuis », figé « bloqué · lue à »', () => {
     const r = runDistant('r1', 'atlas', 'L1', 'Porte', 'vol', a(0)), vu = a(-6).toISOString();
     expect(sousEtiquette(r, T0)).toBe('');
-    expect(sousEtiquette(r, T0, vu)).toBe('');
-    expect(sousEtiquette({ ...r, statut: 'bloque' }, T0, vu)).toMatch(/^bloqué depuis /);
+    expect(sousEtiquette(r, T0, vu)).toBe(texteLueA(vu, T0));
+    expect(sousEtiquette({ ...r, statut: 'bloque' }, T0)).toMatch(/^bloqué depuis /);
+    expect(sousEtiquette({ ...r, statut: 'bloque' }, T0, vu)).toBe(`bloqué · ${texteLueA(vu, T0)}`);
   });
 });
 
@@ -268,22 +268,24 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 passe 4 : mesuré dans un vrai navigateu
   const figee = (depuis?: string) => vue([runDistant('t', 'atlas', 'L1', 'Porte', 'vol', new Date(), { machine: 'tour' })], depuis ? { figeDepuis: depuis, lu: depuis } : {});
   const DEPUIS = '2026-12-10T14:27:41.000Z';
 
-  // passe « maquette + spec » : « figée depuis HH:MM » sur sa ligne (le détail au survol), ses avions grisés ; plus rien dans la phrase du titre
+  // passe « maquette + spec » : « figée depuis HH:MM » sur sa ligne (le détail au survol), ses avions grisés ; plus rien dans la phrase du titre.
+  // L1126/t8 : l'avion est en contour (fond de la carte, trait gris) et son étiquette date la lecture (« lue à HH:MM »).
   it('à 1440 px : une machine figée le dit sur sa ligne (pointillé ambre) et son run est grisé, pas celui des autres ; relue, plus rien de tel', async () => {
     const { n, pousser } = await pageDeVues(1440, figee(DEPUIS), fermer);
     const lire = () => n.eval(`[[...document.querySelectorAll('.etat-route')].map((t) => [t.querySelector('title').textContent, [...t.querySelectorAll('tspan')].map((s) => s.textContent).join(' ')]),
       [...document.querySelectorAll('line.route')].map((l) => l.getAttribute('stroke-dasharray')),
       ...['tour/t', 'portable/p'].map((id) => { const g = document.querySelector('#avions [data-run="' + id + '"]'); return [g.classList.contains('grise'), g.querySelector('path').getAttribute('fill'), g.querySelector('.etiquette text').textContent]; })]`);
-    expect(await lire()).toEqual([[[`figée depuis ${hhmm(DEPUIS)} : son état n’est plus réécrit`, `figée depuis ${hhmm(DEPUIS)}`]], [null, '6 6'], [true, '#8a9aab', 'atlas:L1'], [false, '#3ee07a', 'atlas:L9']]);
+    expect(await lire()).toEqual([[[`figée depuis ${hhmm(DEPUIS)} : son état n’est plus réécrit`, `figée depuis ${hhmm(DEPUIS)}`]], [null, '6 6'], [true, '#05080d', `atlas:L1 · ${texteLueA(DEPUIS)}`], [false, '#3ee07a', 'atlas:L9']]);
+    expect(await n.eval(`document.querySelector('#avions [data-run="tour/t"] path').getAttribute('stroke')`)).toBe('#8a9aab');
     await pousser(figee());
     // L1126/t2 : relu, son avion à Porte prend la couleur de l'étape (ambre, comme la maquette)
     expect(await lire()).toEqual([[], [null, null], [false, '#ffb627', 'atlas:L1'], [false, '#3ee07a', 'atlas:L9']]);
   }, 60_000);
 
-  it('à 390 px : la carte de la machine figée le dit, la ligne de son run est grisée et dit « vu à » ; relue, plus rien de tel', async () => {
+  it('à 390 px : la carte de la machine figée le dit, la ligne de son run est grisée et dit « lue à » ; relue, plus rien de tel', async () => {
     const { n, pousser } = await pageDeVues(390, figee(DEPUIS), fermer);
     const lire = () => n.eval(`[...document.querySelectorAll('#cartes-etroites .machine')].map((m) => [m.classList.contains('panne-m'), m.querySelector('.md').textContent, m.querySelector('.lr').classList.contains('grise'), m.querySelector('.lr .e').textContent])`);
-    expect(await lire()).toEqual([[false, '', false, 'session'], [true, `figée depuis ${hhmm(DEPUIS)}`, true, `porte · vu à ${hhmm(DEPUIS)}`]]);
+    expect(await lire()).toEqual([[false, '', false, 'session'], [true, `figée depuis ${hhmm(DEPUIS)}`, true, `porte · ${texteLueA(DEPUIS)}`]]);
     await pousser(figee());
     expect(await lire()).toEqual([[false, '', false, 'session'], [false, '', false, 'porte']]);
   }, 60_000);

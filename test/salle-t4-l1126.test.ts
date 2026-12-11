@@ -1,13 +1,14 @@
 // L1126/t4 : la revue de la passe t3 (.cadence/revues/cadence-L1126_t3.md, 11-12 09 h 59). Un test par défaut : les 4 majeurs (projets fusionnés par
 // préfixe, « lancés aujourd'hui » qui perdait des lancements, run du journal resté « en vol » sans fin, doc en retard) et les mineurs 5 à 8.
-// Chacun a été vu rouge sur le code de la passe t3.
+// Chacun a été vu rouge sur le code de la passe t3. L1126/t8 (décision de Sylvain du 11-12) : plus aucun run n'est tiré du journal du moteur —
+// les tests du majeur 3 (un run du journal sans FINI) sont retirés avec ce comportement ; ceux des compteurs, signaux de bord, restent.
 process.env.TZ = 'Europe/Paris';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ConfigSalle, MachineConfig } from '../src/salle/salle-config.js';
-import { compteursDuJour, lotConnu, projetConnu, runsDuMoteur } from '../src/salle/salle-evenements.js';
+import { compteursDuJour, lotConnu, projetConnu } from '../src/salle/salle-evenements.js';
 import { dossierGitCommun, journalDeLivraisons, worktreesDesProjets } from '../src/salle/salle-projets.js';
 import { serveurSalle } from '../src/salle/salle-serveur.js';
 import type { EtatMachine, Evenement, MachineSalle, RunSalle, VueSalle } from '../src/salle/salle-types.js';
@@ -84,11 +85,9 @@ describe('L1126/t4 majeur 1 : un nom ne se rattache qu’à un projet exact ou a
 });
 
 describe('L1126/t4 majeur 2 : « lancés aujourd’hui » compte chaque ligne LANCÉ', () => {
-  it('cadence:L1083 lancé à 07:52 puis à 08:47 compte 2, que son run soit tiré du journal ou lu sur la machine', () => {
+  it('cadence:L1083 lancé à 07:52 puis à 08:47 compte 2, que sa machine soit lue (son run est là) ou non (aucun run)', () => {
     const T = a('09:11'), lignes = [ligne('07:52', 'lancé', 'tour', 'cadence:L1083'), ligne('08:47', 'lancé', 'tour', 'cadence:L1083')];
-    const duJournal = runsDuMoteur('tour', lignes, []);
-    expect(duJournal.map(cle)).toEqual(['cadence:L1083']);
-    expect(compteursDuJour(duJournal, lignes, T).lances).toBe(2);
+    expect(compteursDuJour([], lignes, T).lances).toBe(2);
     const lu = run({ id: 'l', projet: 'cadence', lot: 'L1083', debut: a('08:47:40').toISOString() });
     expect(compteursDuJour([lu], lignes, T).lances).toBe(2);
     // l'autre côté : un run lu sans ligne compte ; deux runs lus pour une ligne comptent deux ; une ligne et son run, un
@@ -104,44 +103,14 @@ describe('L1126/t4 majeur 2 : « lancés aujourd’hui » compte chaque ligne LA
   });
 });
 
-// L1126/t6 (décision du lead après la revue de t5) : un run tiré du journal n'est plus jamais bloqué par une durée de silence (les bornes de
-// 20 min de t4 et de 90 min de t5 avaient chacune leur contre-exemple réel) ; les deux tests ci-dessous sont mis à jour en ce sens : il vole,
-// sort de « en vol » et se replie 24 h après sa dernière ligne (test/salle-t6-l1126.test.ts).
-describe('L1126/t4 majeur 3 : un run tiré du journal sans FINI ne vole pas pour toujours', () => {
-  it('muet depuis 90 min, 16 h : toujours en vol, jamais « sans événement depuis N min » ; `dernier` est sa dernière ligne à lui', () => {
-    const lignes = [ligne('08:00', 'lancé', 'tour', 'p:L1')];
-    const etat = (l = lignes) => runsDuMoteur('tour', l, []).map((r) => [r.statut, r.raison, r.etapes[1]!.etat, r.dernier]);
-    expect(etat()).toEqual([['vol', '', 'actif', a('08:00').toISOString()]]);
-    // une ligne d'une autre machine ou d'un autre lot n'est pas la sienne ; une ligne de son lot, si
-    const autreLot = [...lignes, ligne('09:15', 'a_revoir', 'ci-runner', 'p:L2')], sienne = [...lignes, ligne('09:15', 'revue', '', 'p:L1')];
-    expect(etat(autreLot)[0]![3]).toBe(a('08:00').toISOString());
-    expect(etat(sienne)[0]).toEqual(['vol', '', 'actif', a('09:15').toISOString()]);
-  });
-
-  it('la vraie salle figée : à 09:20 comme à 10:20 les 3 runs du journal volent et comptent « en vol » ; 24 h après leur dernière ligne ils sont repliés', async () => {
-    const duJournal = (v: VueSalle) => v.machines.flatMap((m) => m.runs).filter((r) => r.moteur);
-    const tot = await vueFigee(a('09:20')), tard = await vueFigee(a('10:20'));
-    expect(duJournal(tot).map((r) => r.statut)).toEqual(['vol', 'vol', 'vol']);
-    expect(duJournal(tard).map((r) => [cle(r), r.statut])).toEqual(duJournal(tot).map((r) => [cle(r), 'vol']));
-    const nonLues = (v: VueSalle) => ({ ...v, machines: v.machines.filter((m) => m.erreur) });
-    expect([etatsDeLaVue(nonLues(tot), a('09:20').getTime()).enVol, etatsDeLaVue(nonLues(tard), a('10:20').getTime()).enVol]).toEqual([3, 3]);
-    // replié 24 h après sa dernière ligne (ses LANCÉ de 08:33, 08:47, 08:49) : hors du ciel et de « en vol »
-    expect(duJournal(tard).map((r) => abandonne(r, a('08:50', 12).getTime()))).toEqual([true, true, true]);
-    expect(duJournal(tard).map((r) => abandonne(r, a('08:32', 12).getTime()))).toEqual([false, false, false]);
-    expect(etatsDeLaVue(nonLues(tard), a('08:50', 12).getTime()).enVol).toBe(0);
-  });
-});
-
 describe('L1126/t4 majeur 4 : docs/salle.md dit ce que fait le code', () => {
   const doc = readFileSync(join(racine, 'docs', 'salle.md'), 'utf8');
-  it('repli à 24 h : bloqué ou attente de quota, jamais une question ; « machine » d’une source ; borne du run du journal ; lancés ; projet par git', () => {
+  it('repli à 24 h : bloqué ou attente de quota, jamais une question ; « machine » d’une source ; lancés ; projet par git', () => {
     const ligneEtat = doc.split('\n').find((l) => /more than 24 h/.test(l) && l.startsWith('|'))!;
     expect(ligneEtat).toMatch(/blocked or waiting for quota/);
     expect(ligneEtat).toMatch(/a question never folds/);
     expect(doc).not.toMatch(/\| no sign of life for more than 24 h \|/);
     expect(doc).toMatch(/`sources\[\]\.machine` \(optional\) only names the\s+machine of the source's own failure line/);
-    // L1126/t6 : plus aucune borne de silence pour un run du journal (t4 : 20 min, t5 : 90 min, chacune avec son contre-exemple réel)
-    expect(doc).toMatch(/such a run is never « bloqué » for being silent/);
     expect(doc).toMatch(/counts every `LANCÉ` line of the day/);
     expect(doc).toMatch(/never a project whose name it merely starts with/);
   });
@@ -191,6 +160,8 @@ describe('L1126/t4 mineurs', () => {
   });
 });
 
-it('la vraie salle figée à 09:11:30 reste celle de la maquette v3 : 5 runs en vol', async () => {
-  expect(etatsDeLaVue(await vueFigee(), MAINTENANT.getTime()).enVol).toBe(5);
+// L1126/t8 : 5 comptait les 3 runs tirés du journal pour tour et ci-runner ; seuls les 2 runs lus sur portable sont « en vol », les deux autres
+// machines disent « runs inconnus : machine non lue » (test/salle-t8-l1126.test.ts)
+it('la vraie salle figée à 09:11:30 : 2 runs en vol, ceux lus sur portable', async () => {
+  expect(etatsDeLaVue(await vueFigee(), MAINTENANT.getTime()).enVol).toBe(2);
 });

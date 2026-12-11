@@ -3,9 +3,9 @@
 // sa colonne avec le temps passé dans son étape, saute à la colonne suivante quand l'étape change (0,6 s, sa traînée avec lui), un éclair marque
 // une intégration, une ligne neuve entre dans le fil, un compteur qui change s'anime. Les règles (colonnes, cases, états) sont dans
 // disposition.mjs et bord.mjs, sans DOM.
-import { bandeauNonLues, caseDeLigne, casesDuRun, couleurDuMot, etatsDeLaVue, journalDuRun, ligneRepliee, metaDuRun, motDe, nonLueDepuis, raisonNonLue, reponseQuestion, texteQuestion, titreReplies } from './bord.mjs';
-import { boitesEtiquettes, cleRun, colonnesDe, couleurAppareil, couper as couperTexte, disposerCarte, etiquetteRun, horsDuCiel, memoireCarte, perimeDepuis,
-  RANGEES_DEFAUT, recouvre, sousEtiquette, surLaCarte } from './disposition.mjs';
+import { bandeauNonLues, caseDeLigne, casesDuRun, cielInconnu, couleurDuMot, etatsDeLaVue, journalDuRun, ligneRepliee, metaDuRun, motDe, nonLueDepuis, raisonNonLue, reponseQuestion, texteQuestion, titreReplies } from './bord.mjs';
+import { boitesEtiquettes, cleRun, colonnesDe, couleurAppareil, couper as couperTexte, disposerCarte, etiquetteRun, horsDuCiel, lueA, memoireCarte,
+  RANGEES_DEFAUT, recouvre, sousEtiquette, surLaCarte, texteLueA } from './disposition.mjs';
 
 const $ = (id) => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
@@ -54,8 +54,8 @@ const preuves = () => ({ revue: (vue.sources ?? []).includes('moteur'), prod: !!
  */
 const panneDe = (m) => (m.erreur ? `non lue${nonLueDepuis(m) ? ` depuis ${hhmm(nonLueDepuis(m))}` : ''}` : m.figeDepuis ? `figée depuis ${hhmm(m.figeDepuis)}` : '');
 const detailPanne = (m) => (m.erreur ? `non lue : ${raisonNonLue(m)}${raisonNonLue(m).endsWith(m.erreur) ? '' : ` (${m.erreur})`}` : m.figeDepuis ? `figée depuis ${hhmm(m.figeDepuis)} : son état n’est plus réécrit` : '');
-/** Une machine non lue dont les runs viennent du journal du moteur (spec v3, R2) le dit sous son nom. */
-const duMoteur = (m) => surLaCarte(m, horloge(), tousRuns()).some((r) => r.moteur);
+/** L'heure de la lecture dont vient un run quand sa machine n'est plus lue à jour (L1126/t8 : dessiné en contour, « lue à HH:MM ») ; sinon rien. */
+const lueADuRun = (r) => lueA(machineDe(r), r);
 const machineDe = (r) => vue.machines.find((x) => x.nom === r.machine);
 
 function choisir(id) {
@@ -64,9 +64,9 @@ function choisir(id) {
   if (!MESURE) $('bord').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
 }
 
-/** Le run suivi par « À bord » : celui qu'on a choisi, sinon le plus récent des runs lus (spec v3 : pas un run vu par le moteur seulement). */
+/** Le run suivi par « À bord » : celui qu'on a choisi, sinon le plus récent des runs lus à jour (à défaut, de ceux d'une machine qu'on ne lit plus). */
 function runSuivi() {
-  const runs = tousRuns(), lus = runs.filter((r) => !r.moteur);
+  const runs = tousRuns(), lus = runs.filter((r) => !lueADuRun(r));
   return runs.find((r) => cleRun(r) === choisi) ?? [...(lus.length ? lus : runs)].sort((a, b) => b.debut.localeCompare(a.debut) || b.id.localeCompare(a.id))[0];
 }
 
@@ -84,6 +84,8 @@ function enTete(etats) {
   const jour = (iso) => new Date(iso).toDateString() === new Date(vue.maintenant).toDateString();
   $('sous-titre').textContent = `${pluriel(vue.machines.length, 'machine')}, ${pluriel(vue.projets.length, 'projet')} : ce qui vole en ce moment, et l'altitude atteinte aujourd'hui.`;
   compteur('enVol', etats.enVol);
+  // jamais un compte affirmé pour une machine qu'on ne lit pas (L1126/t8) : le libellé dit sur quoi il porte
+  $('enVol-lib').textContent = etats.nonLues.length ? 'runs en vol (machines lues)' : 'runs en vol';
   compteur('lances', vue.compteurs?.lances ?? tousRuns().filter((r) => jour(r.debut)).length);
   compteur('integres', vue.compteurs?.integresSeuls ?? vue.projets.reduce((t, p) => t + p.integresAujourdhui, 0));
   compteur('revues', vue.compteurs?.revues ?? 0);
@@ -91,8 +93,8 @@ function enTete(etats) {
   const q = $('question');
   q.hidden = etats.question.length === 0;
   q.innerHTML = etats.question.map((r) => { const rep = reponseQuestion(r); return `<div><span data-run="${esc(cleRun(r))}" role="button" tabindex="0">${esc(etiquetteRun(r))}</span>`
-    + `<span>${esc(texteQuestion(r, horloge()))} — ${esc(rep.texte)}</span>${rep.commande ? `<code>${esc(rep.commande)}</code>` : ''}</div>`; }).join('');
-  // puis les machines non lues : depuis quand, pourquoi, et d'où viennent leurs runs (R2)
+    + `<span>${esc(texteQuestion(r, horloge(), lueADuRun(r)))} — ${esc(rep.texte)}</span>${rep.commande ? `<code>${esc(rep.commande)}</code>` : ''}</div>`; }).join('');
+  // puis les machines qu'on ne lit pas à jour : depuis quand, pourquoi, et ce que montre leur ciel (runs inconnus, ou dernière lecture en contour)
   const nl = bandeauNonLues(vue, horloge()), b = $('nonlues');
   b.hidden = nl.length === 0;
   b.innerHTML = nl.map((g) => `<div>${g.noms.map((n) => `<b>${esc(n)}</b>`).join(' et ')} ${esc(g.texte)}</div>`).join('');
@@ -136,11 +138,13 @@ function route(r, m, c, C, rose) {
   const trait = panne || m.enLecture ? ' stroke-dasharray="6 6"' : '';
   o += `<line class="route${panne ? ' panne' : ''}" x1="${x0}" y1="${r.y}" x2="${x1}" y2="${r.y}" stroke="${C(panne ? '--amber' : m.enLecture ? '--edge' : '--mag')}" stroke-opacity="${panne ? 1 : 0.45}" stroke-width="2"${trait}/>`;
   if (!m.enLecture) for (const b of r.balises) o += `<path d="M${b.x} ${r.y - 6}l6 6-6 6-6-6z" fill="#05080d" stroke="${C(rose(b.nom) ? '--mag' : '--cyan')}" stroke-width="1.5"/>`;
-  // « non lue depuis 09:00 » (sur deux lignes quand la marge est étroite), puis « runs du journal du moteur » quand ils en viennent (R2) ; le détail au survol
-  const lignes = [...(t && mesurer(t, 12) > place && t.includes(' depuis ') ? [t.slice(0, t.indexOf(' depuis ')), t.slice(t.indexOf(' depuis ') + 1)] : [t]),
-    ...((m.erreur || m.figeDepuis) && duMoteur(m) ? ['runs du journal du moteur'] : [])];
+  // « non lue depuis 09:00 » (sur deux lignes quand la marge est étroite) ; le détail au survol
+  const lignes = t && mesurer(t, 12) > place && t.includes(' depuis ') ? [t.slice(0, t.indexOf(' depuis ')), t.slice(t.indexOf(' depuis ') + 1)] : [t];
   if (t) o += `<text class="etat-route" data-etiquette x="14" y="${r.y + 16}" fill="${C(panne ? '--amber' : '--dim')}" font-size="12"><title>${esc(detailPanne(m) || t)}</title>`
     + `${lignes.map((l, i) => `<tspan x="14" dy="${i ? 15 : 0}">${esc(couper(l, place, 12))}</tspan>`).join('')}</text>`;
+  // L1126/t8 : le ciel d'une machine qu'on ne lit pas n'est jamais vide et muet — sans appareil dessiné, il dit que ses runs sont inconnus
+  const inconnu = cielInconnu(m);
+  if (inconnu && !surLaCarte(m, instant(), tousRuns()).length) o += `<text class="ciel-inconnu" data-etiquette x="${(x0 + x1) / 2}" y="${r.y - 12}" text-anchor="middle" fill="${C('--amber')}" font-size="13">${esc(couper(inconnu, x1 - x0, 13))}</text>`;
   return o;
 }
 
@@ -177,34 +181,32 @@ function appareils(avions, trainees, c, C) {
       g.classList.add('arrive');
       setTimeout(() => g.classList.remove('arrive'), TRAJET_MS + 1_200);
     }
-    const dit = a.eclair ? 'intégré' : `${a.colonne}, ${r.moteur || r.statut !== 'vol' ? sousEtiquette(r, horloge()) || r.raison : 'en vol'}${grise ? `, vu à ${hhmm(a.vuA)}` : ''}`;
+    const dit = a.eclair ? 'intégré' : grise ? `${a.colonne}, ${sousEtiquette(r, horloge(), a.vuA)}` : `${a.colonne}, ${r.statut !== 'vol' ? sousEtiquette(r, horloge()) || r.raison : 'en vol'}`;
     g.setAttribute('aria-label', `${etiquetteRun(r)} : ${dit}`);
     g.classList.toggle('choisi', a.id === suiviId);
     g.classList.toggle('grise', grise);
-    g.classList.toggle('contour', !!r.moteur);
+    g.classList.toggle('contour', grise);
     g.dataset.statut = r.statut; g.dataset.colonne = a.colonne;
     // le contenu n'est réécrit que s'il change : choisir un run, ou relire la même vue, n'interrompt ni trajet ni éclair
-    const sig = JSON.stringify([r.statut, a.eclair, col, tx, ancre, e.titre, e.suite, e.complet, !!r.moteur]);
+    const sig = JSON.stringify([r.statut, a.eclair, col, tx, ancre, e.titre, e.suite, e.complet, grise]);
     // une ligne au-dessus de l'appareil, comme la maquette : le nom projet:lot, puis ce qu'il faut savoir (question posée, bloqué depuis N min) ;
     // coupée par la disposition quand un appareil voisin est sur son chemin, elle dit alors son texte entier au survol (title)
     const texte = `${e.coupee ? `<title>${esc(e.complet)}</title>` : ''}<text x="${tx}" y="-9" text-anchor="${ancre}" font-size="13"><tspan fill="${a.eclair || grise ? col : C('--ink')}">${esc(e.titre)}</tspan>`
-      // « · vu par le moteur » dans la police du nom, comme la maquette v3 ; les autres suites (question, bloqué) dans la couleur de l'appareil
-      + (r.moteur && r.statut === 'vol' ? `<tspan fill="${C('--ink')}">${esc(e.suite)}</tspan></text>`
-        : `<tspan class="mono" fill="${col}" font-size="12"${r.statut === 'bloque' ? ' font-weight="700"' : ''}>${esc(e.suite)}</tspan></text>`);
+      // la suite (question, bloqué, « lue à HH:MM ») dans la couleur de l'appareil
+      + `<tspan class="mono" fill="${col}" font-size="12"${r.statut === 'bloque' ? ' font-weight="700"' : ''}>${esc(e.suite)}</tspan></text>`;
     if (g.dataset.sig !== sig) {
       g.dataset.sig = sig;
       g.innerHTML = (r.statut === 'bloque' ? `<circle r="20" fill="${col}" fill-opacity=".15" stroke="${col}" stroke-width="1.5"/>` : '')
         + (a.eclair ? `<g class="anneaux"><circle r="16" fill="none" stroke="${col}" stroke-width="2.5"/><circle r="30" fill="none" stroke="${col}" stroke-width="1.5" stroke-opacity=".5"/></g>`
           + `<circle class="eclat" r="16" fill="none" stroke="${col}" stroke-width="3"/>` : '')
-        // vu par le moteur seulement (R2) : l'avion en contour, son halo en pointillés, comme la maquette v3
-        + (r.moteur ? `<path d="M10 0L-7 -7L-3 0L-7 7Z" fill="#05080d" stroke="${col}" stroke-width="1.6"/><circle class="halo" r="13" fill="none" stroke="${col}" stroke-opacity=".35" stroke-dasharray="3 3"/>`
+        // resté de la dernière lecture d'une machine qu'on ne lit plus (L1126/t8) : l'avion en contour, son halo en pointillés
+        + (grise ? `<path d="M10 0L-7 -7L-3 0L-7 7Z" fill="#05080d" stroke="${col}" stroke-width="1.6"/><circle class="halo" r="13" fill="none" stroke="${col}" stroke-opacity=".35" stroke-dasharray="3 3"/>`
           : `<path d="M10 0L-7 -7L-3 0L-7 7Z" fill="${col}"/><circle class="halo" r="13" fill="none" stroke="${col}" stroke-opacity=".35"/>`)
         + `<g class="etiquette" data-etiquette>${texte}</g>`;
     }
     g.style.transform = `translate(${a.x}px, ${a.y}px)`;
     t.style.transform = `translate(${a.depart}px, ${a.y}px)`;
-    // un run vu par le moteur n'a pas de traînée (maquette v3) : on ne sait pas d'où il est parti, seulement qu'il vole
-    t.firstChild.style.width = `${r.moteur ? 0 : Math.max(0, a.x - a.depart)}px`;
+    t.firstChild.style.width = `${Math.max(0, a.x - a.depart)}px`;
   }
   for (const g of [...avions.children, ...trainees.children]) if (!gardes.has(g.dataset.run)) g.remove();
   if (neufs.length) { avions.getBoundingClientRect(); for (const el of neufs) el.style.transition = ''; }
@@ -220,12 +222,14 @@ function cartesEtroites() {
   const suivi = runSuivi(), suiviId = suivi && cleRun(suivi), balises = colonnesDe(vue.machines, preuves(), memoire.colonnes);
   memoire.colonnes = balises;
   $('cartes-etroites').innerHTML = vue.machines.map((m) => {
-    const runs = m.runs.filter((r) => !horsDuCiel(r, horloge(), tousRuns())); // ses runs du jour, finis compris ; abandonnés et remplacés sont sous le ciel
+    const runs = m.runs.filter((r) => !horsDuCiel(r, horloge(), tousRuns(), lueA(m, r))); // ses runs du jour, finis compris ; abandonnés et remplacés sont sous le ciel
     const n = Math.max(m.creneaux ?? RANGEES_DEFAUT, lignesVues.get(m.nom) ?? 0, runs.length);
     lignesVues.set(m.nom, n);
     const panne = panneDe(m), detail = panne || m.libelle;
     const corps = m.enLecture ? '<p class="libre">lecture…</p>'
-      : runs.length ? `<ul class="lignes-runs">${runs.map((r) => ligneRun(r, suiviId, perimeDepuis(m))).join('')}</ul>` : '<p class="libre">aucun run</p>';
+      : runs.length ? `<ul class="lignes-runs">${runs.map((r) => ligneRun(r, suiviId, lueA(m, r))).join('')}</ul>`
+        // une machine qu'on ne lit pas ne dit jamais « aucun run » (L1126/t8)
+        : `<p class="libre${cielInconnu(m) ? ' inconnu' : ''}">${esc(cielInconnu(m) || 'aucun run')}</p>`;
     return `<div class="machine${panne ? ' panne-m' : ''}"><div class="mt"><b>${esc(m.nom)}</b><span class="md" title="${esc(detailPanne(m) || detail)}">${esc(detail)}</span></div>`
       + `<div class="balises">${balises.map((b) => `<span class="balise${b === 'Intégré' || b === 'En prod' ? ' integ' : ''}" title="${esc(b)}">${esc(b)}</span>`).join('')}</div>`
       + `<div class="corps" style="--lignes:${n}">${corps}</div></div>`;
@@ -235,8 +239,8 @@ function cartesEtroites() {
 function ligneRun(r, suiviId, vuA) {
   const sans = r.statut === 'fini' && !r.integre; // fini sans intégration : ni éclair ni magenta, réservés à l'intégration (revue L1126)
   const av = sans ? '✓' : { vol: '✈', attend: '✈', bloque: '⛔', fini: '⚡' }[r.statut];
-  const etat = [r.etape.toLowerCase(), sousEtiquette(r, horloge()) || (r.statut === 'vol' ? '' : r.raison), vuA && r.statut !== 'fini' ? `vu à ${hhmm(vuA)}` : ''].filter(Boolean).join(' · ');
-  return `<li class="lr ${r.statut}${sans ? ' sans' : ''}${vuA && r.statut !== 'fini' ? ' grise' : ''}${cleRun(r) === suiviId ? ' choisi' : ''}" data-run="${esc(cleRun(r))}" role="button" tabindex="0"><span class="av" aria-hidden="true">${av}</span>`
+  const etat = [r.etape.toLowerCase(), sousEtiquette(r, horloge(), vuA) || (r.statut === 'vol' ? '' : r.raison)].filter(Boolean).join(' · ');
+  return `<li class="lr ${r.statut}${sans ? ' sans' : ''}${vuA ? ' grise' : ''}${cleRun(r) === suiviId ? ' choisi' : ''}" data-run="${esc(cleRun(r))}" role="button" tabindex="0"><span class="av" aria-hidden="true">${av}</span>`
     + `<span class="n" data-etiquette title="${esc(etiquetteRun(r))}">${esc(etiquetteRun(r))}</span><span class="d" data-etiquette>${esc(hhmm(r.debut))}</span>`
     + `<span class="e" data-etiquette title="${esc(etat)}">${esc(etat)}</span></li>`;
 }
@@ -244,10 +248,10 @@ function ligneRun(r, suiviId, vuA) {
 /** Sous le ciel : « Aucun run en vol » quand il est vide, et la ligne repliée des runs abandonnés, avec la commande pour nettoyer chacun. */
 function sousLeCiel(etats) {
   $('vide').hidden = !etats.aucun;
+  $('vide').textContent = etats.vide;
   const el = $('abandonnes'), n = etats.abandonnes.length;
   el.hidden = n === 0;
   el.querySelector('summary').textContent = titreReplies(etats.abandonnes);
-  // un run vu par le moteur seulement n'a pas de commande (L1126/t6) : « run du moteur sans fin écrite — vérifier sur <machine> »
   el.querySelector('ul').innerHTML = etats.abandonnes.map((x) => { const l = ligneRepliee(x, horloge()); return `<li>${esc(l.texte)}${l.commande ? ` <code>${esc(l.commande)}</code>` : ''}</li>`; }).join('');
 }
 
@@ -255,9 +259,11 @@ function sousLeCiel(etats) {
 function aBord() {
   const r = runSuivi();
   $('bord-nom').textContent = r ? etiquetteRun(r) : '—';
-  $('bord-meta').textContent = r ? metaDuRun(r, vue) : '';
+  const vuA = r && lueADuRun(r);
+  $('bord-meta').textContent = r ? `${metaDuRun(r, vue)}${vuA ? ` · ${texteLueA(vuA, horloge())}` : ''}` : '';
+  $('bord-meta').title = $('bord-meta').textContent;
   if (!r) { $('chaine').innerHTML = ''; $('bord-journal').innerHTML = ''; return; }
-  const cases = casesDuRun(r, vue, horloge(), !!perimeDepuis(machineDe(r) ?? {}) && !r.moteur);
+  const cases = casesDuRun(r, vue, horloge(), !!vuA);
   $('chaine').style.gridTemplateColumns = matchMedia('(max-width:820px)').matches ? '' : `repeat(${cases.length},minmax(0,1fr))`;
   $('chaine').innerHTML = cases.map((c) => `<div class="st ${c.etat}" style="--c:var(${c.couleur})"><b>${esc(c.nom)}</b><i>${esc(c.quoi)}</i><div class="pb"><span></span></div>`
     + `<span class="ss" title="${esc(c.texte)}">${esc(c.texte)}</span></div>`).join('');

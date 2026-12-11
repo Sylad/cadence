@@ -364,7 +364,8 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 la page dit les pannes : source illisibl
     expect(await n.eval(ROUTES)).toEqual([[`non lue : ssh : ${ERREUR}`, DEPUIS]]);
     expect(await n.eval<number>(`document.querySelectorAll('#avions .appareil').length`)).toBe(2); // ses derniers runs restent
     expect(await n.eval(`[...document.querySelectorAll('#avions .appareil')].map((g) => [g.dataset.run, g.classList.contains('grise'), g.querySelector('path').getAttribute('fill')])`))
-      .toEqual([['portable/p', false, '#3ee07a'], ['tour/t', true, '#8a9aab']]);
+      .toEqual([['portable/p', false, '#3ee07a'], ['tour/t', true, '#05080d']]); // L1126/t8 : en contour (fond de la carte, trait gris)
+    expect(await n.eval(`document.querySelector('#avions [data-run="tour/t"] path').getAttribute('stroke')`)).toBe('#8a9aab');
     expect(await n.eval(`[...document.querySelectorAll('line.route')].map((l) => [l.classList.contains('panne'), l.getAttribute('stroke'), l.getAttribute('stroke-dasharray')])`))
       .toEqual([[false, '#ff5ad9', null], [true, '#ffb627', '6 6']]);
     // le texte de la marge ne recouvre aucune étiquette d'appareil

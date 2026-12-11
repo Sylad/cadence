@@ -1,7 +1,7 @@
 // « À bord » d'un run et les états de la salle des machines (L1126/t1, passe « maquette + spec » du 10-12) : ce que la page montre pour une vue,
 // sans DOM (les tests jouent chaque ligne du tableau des états de la spec ici, puis sur la page). Les cases sont celles de la maquette ; celles
 // que remplit une source déclarée (`salle.sources[].nom` : « moteur », « pré-lecture ») sont absentes quand la source ne l'est pas.
-import { colonneDe, depuisBloque, duree, estQuestion, etiquetteRun, horsDuCiel, minutesDepuis, questionAncienne, remplacant } from './disposition.mjs';
+import { colonneDe, depuisBloque, duree, estQuestion, etiquetteRun, horsDuCiel, lueA, minutesDepuis, questionAncienne, remplacant, surLaCarte, texteLueA } from './disposition.mjs';
 
 const runsDe = (vue) => (vue.machines ?? []).flatMap((m) => m.runs);
 const hhmm = (iso) => new Date(iso).toTimeString().slice(0, 5);
@@ -64,16 +64,14 @@ function etatDe(etapes) {
 }
 
 /**
- * Les cases de « À bord » pour un run : { nom, quoi, couleur, etat, texte }, `etat` = ok (fait), on (en cours), rouge, attente, ou na (détail non lu : run vu par
- * le moteur seulement, spec v3 R2). `sources` : les noms des sources déclarées ; `fige` : la machine du run n'est plus lue (aucune durée ne court).
+ * Les cases de « À bord » pour un run : { nom, quoi, couleur, etat, texte }, `etat` = ok (fait), on (en cours), rouge ou attente.
+ * `sources` : les noms des sources déclarées ; `fige` : la machine du run n'est plus lue (aucune durée ne court : « en cours à la dernière lecture »).
  */
 export function casesDuRun(r, vue, maintenant = Date.now(), fige = false) {
   const sources = vue.sources ?? [], lignes = lignesDuRun(r, vue.evenements ?? [], runsDe(vue));
   const etapes = (noms) => r.etapes.filter((e) => noms.includes(e.nom));
-  // spec v3, R2 : un run vu par le moteur seulement — ce que seule sa machine sait (session, porte) n'est pas lu ; le journal remplit le reste
-  const nonLu = (base) => ({ ...base, etat: 'na', texte: 'détail non lu (machine non lue)' });
-  const depuis = (es) => { const d = es.find((e) => e.etat === 'actif')?.debut ?? es.find((e) => e.debut)?.debut; return d && !fige ? ` · ${duree(minutesDepuis(d, maintenant))}` : ''; };
-  const texte = (etat, es, fait = '') => ({ ok: `✓ fait${fait ? ` · ${fait}` : ''}`, on: `● en cours${depuis(es)}`, rouge: `✕ ${r.raison}`, attente: 'en attente' })[etat];
+  const depuis = (es) => { const d = es.find((e) => e.etat === 'actif')?.debut ?? es.find((e) => e.debut)?.debut; return d ? ` · ${duree(minutesDepuis(d, maintenant))}` : ''; };
+  const texte = (etat, es, fait = '') => ({ ok: `✓ fait${fait ? ` · ${fait}` : ''}`, on: `● en cours${fige ? ' à la dernière lecture' : depuis(es)}`, rouge: `✕ ${r.raison}`, attente: 'en attente' })[etat];
   const cases = [];
   for (const c of CASES) {
     const base = { nom: c.nom, quoi: c.quoi, couleur: c.couleur };
@@ -81,8 +79,6 @@ export function casesDuRun(r, vue, maintenant = Date.now(), fige = false) {
       if (!sources.includes('moteur')) continue;
       const l = lignes.find((e) => e.source === 'moteur' && estLance(e));
       cases.push({ ...base, etat: 'ok', texte: l ? `✓ fait · ${hhmm(l.heure)}` : 'lancé à la main par le lead' }); // maquette v3 : fait, à la main
-    } else if (r.moteur && (c.nom === 'Session' || c.nom === 'Porte')) {
-      cases.push(nonLu(base));
     } else if (c.nom === 'Session') {
       const es = etapes(['Session', 'Lecture', 'Code', 'Tests']), etat = etatDe(es);
       cases.push({ ...base, quoi: r.modele ? `${r.modele} · ${c.quoi}` : c.quoi, etat, texte: texte(etat, es) });
@@ -134,54 +130,44 @@ export function journalDuRun(r, evenements, n = 4, runs = [r]) {
  * Les états de la page pour une vue (tableau de la spec) : ce qui est montré sous le titre et sous le ciel.
  * - `question` : les runs qui attendent une réponse (bandeau sous le titre, avec la commande pour répondre) ;
  * - `abandonnes` : ceux qui ne bougent plus depuis plus de 24 h, dont le lot a été relancé depuis (`relance` : l'heure du run qui le remplace) ou
- *   dont le processus est arrêté (`arrete` : son dernier signe de vie) :
- *   hors du ciel, ligne repliée, commande pour nettoyer (`nettoyer`, absente pour un run vu par le moteur seulement) ;
- * - `enVol` : les runs vivants qui avancent (revue du 10-12 23 h 45 : ni un bloqué, ni une question, ni un run arrêté) ;
- * - `aucun` : le ciel est vide (« Aucun run en vol »).
+ *   dont le processus est arrêté (`arrete` : son dernier signe de vie) : hors du ciel, ligne repliée, commande pour nettoyer (`nettoyer`) ;
+ * - `enVol` : les runs vivants qui avancent (revue du 10-12 23 h 45 : ni un bloqué, ni une question, ni un run arrêté), lus sur leur machine —
+ *   L1126/t8 : un run resté de la dernière lecture d'une machine qu'on ne lit plus n'est pas compté, rien ne dit qu'il vole encore ;
+ * - `aucun` : le ciel est vide ; `vide` : ce que la page écrit alors (« Aucun run en vol », ou ce qu'on ignore quand une machine n'est pas lue) ;
+ * - `nonLues` : les noms des machines qu'on ne lit pas à jour (injoignables ou figées).
  */
 export function etatsDeLaVue(vue, maintenant = Date.now()) {
-  const runs = vue.machines.flatMap((m) => m.runs), perdus = runs.filter((r) => horsDuCiel(r, maintenant, runs));
-  const ciel = runs.filter((r) => r.statut !== 'fini' && !horsDuCiel(r, maintenant, runs));
+  const runs = vue.machines.flatMap((m) => m.runs), lue = new Map(vue.machines.flatMap((m) => m.runs.map((r) => [r, lueA(m, r)])));
+  const hors = (r) => horsDuCiel(r, maintenant, runs, lue.get(r));
+  const perdus = runs.filter(hors), ciel = runs.filter((r) => r.statut !== 'fini' && !hors(r));
+  const nonLues = vue.machines.filter((m) => m.erreur || m.figeDepuis).map((m) => m.nom);
+  // revue de L1126/t3 (mineur 5) : une question de plus de 2 h n'est plus dans le ciel (R5) ; seule, elle laisse le ciel vide
+  const aucun = ciel.every((r) => questionAncienne(r, maintenant));
   return {
-    // les runs vus par le moteur sur une machine non lue comptent (spec v3, R2) : ils sont dans le ciel, en vol. Revue de L1126/t3 (mineur 5) : une
-    // question de plus de 2 h n'est plus dans le ciel (R5) ; seule, elle laisse le ciel vide (« Aucun run en vol »)
-    enVol: ciel.filter((r) => r.statut === 'vol').length, aucun: ciel.every((r) => questionAncienne(r, maintenant)),
+    enVol: ciel.filter((r) => r.statut === 'vol' && !lue.get(r)).length, aucun, nonLues,
+    // jamais « Aucun run en vol » affirmé d'une machine qu'on ne lit pas (L1126/t8)
+    vide: !nonLues.length ? 'Aucun run en vol' : nonLues.length === vue.machines.length ? 'Runs inconnus : aucune machine lue'
+      : `Aucun run en vol sur les machines lues · runs inconnus sur ${nonLues.join(', ')}`,
     // toutes les questions en attente, même sorties du ciel (R5 : plus de 2 h), la plus ancienne d'abord
     question: ciel.filter((r) => r.statut === 'attend').sort((a, b) => a.dernier.localeCompare(b.dernier)),
-    // revue de L1126/t5 (majeur 2) : un run vu par le moteur seulement n'est pas un run de `cadence run` — aucune commande `--clore` pour lui
-    abandonnes: perdus.map((r) => { const x = remplacant(r, runs); return { run: r, ...(r.moteur ? {} : { nettoyer: `cadence run --clore ${r.id}` }), ...(x ? { relance: x.debut } : r.arrete ? { arrete: r.fin ?? r.dernier } : {}) }; }),
+    abandonnes: perdus.map((r) => { const x = remplacant(r, runs); return { run: r, nettoyer: `cadence run --clore ${r.id}`, ...(x ? { relance: x.debut } : r.arrete ? { arrete: r.fin ?? r.dernier } : {}) }; }),
   };
 }
 
-/** Un run vu par le moteur seulement, que le journal dit arrêté par le lead (« ARRÊT <machine> <lot> : … par le lead »). */
-export const arretDuLead = (r) => !!r.moteur && r.statut === 'bloque' && /^arr[êe]t écrit par le moteur\b.*\bpar le lead\b/i.test(r.raison ?? '');
-
-/**
- * La ligne repliée d'un run sorti du ciel : `texte`, et `commande` quand une commande le nettoie. Un run vu par le moteur seulement (L1126/t6) :
- * « run du moteur sans fin écrite — vérifier sur <machine> », sans commande (ce n'est pas un run de `cadence run`).
- */
+/** La ligne repliée d'un run sorti du ciel : `texte`, et `commande`, celle qui le nettoie. */
 export function ligneRepliee({ run: r, nettoyer, relance, arrete }, maintenant = Date.now()) {
-  const ou = `${etiquetteRun(r)} sur ${r.machine}, `;
-  // L1126/t7 (revue de t6, mineur 4) : relancé depuis, ou arrêté par le lead (« ARRÊT … par le lead » au journal), on sait ce qu'il est devenu
-  if (r.moteur) return { texte: relance ? `${ou}relancé à ${hhmm(relance)}` : arretDuLead(r) ? `${ou}arrêté par le lead` : `${ou}run du moteur sans fin écrite — vérifier sur ${r.machine}` };
   const quoi = relance ? `relancé à ${hhmm(relance)}` : arrete ? `arrêté vers ${hhmm(arrete)}` : `sans bouger depuis ${duree(minutesDepuis(depuisBloque(r), maintenant))}`;
-  return { texte: `${ou}${quoi} — nettoyer :`, commande: nettoyer };
+  return { texte: `${etiquetteRun(r)} sur ${r.machine}, ${quoi} — nettoyer :`, commande: nettoyer };
 }
 
-/**
- * Le titre de la ligne repliée : « 2 runs abandonnés » (plus de 24 h sans bouger), « arrêtés » dès que l'un y est parce que son processus est
- * arrêté ou son lot relancé ; les runs vus par le moteur seulement sont comptés à part (on ne sait pas s'ils sont arrêtés : L1126/t6).
- */
+/** Le titre de la ligne repliée : « 2 runs abandonnés » (plus de 24 h sans bouger), « arrêtés » dès que l'un y est parce que son processus est arrêté ou son lot relancé. */
 export function titreReplies(abandonnes) {
-  // un run du moteur relancé depuis, ou arrêté par le lead, n'est pas « sans fin écrite » : il est arrêté, compté avec les autres (L1126/t7)
-  const sansFin = (x) => !!x.run.moteur && !x.relance && !arretDuLead(x.run);
-  const lus = abandonnes.filter((x) => !sansFin(x)), nm = abandonnes.length - lus.length, s = (n) => (n > 1 ? 's' : '');
-  const mot = lus.every((x) => !x.relance && !x.arrete && !x.run.moteur) ? 'abandonné' : 'arrêté';
-  return [lus.length ? `${lus.length} run${s(lus.length)} ${mot}${s(lus.length)}` : '', nm ? `${nm} run${s(nm)} du moteur sans fin écrite` : ''].filter(Boolean).join(' · ');
+  const n = abandonnes.length, s = n > 1 ? 's' : '', mot = abandonnes.every((x) => !x.relance && !x.arrete) ? 'abandonné' : 'arrêté';
+  return n ? `${n} run${s} ${mot}${s}` : '';
 }
 
-/** Répondre à une question : la commande du run ; pour un run vu par le moteur seulement, sa machine (aucune commande d'ici ne l'atteint). */
-export const reponseQuestion = (r) => (r.moteur ? { texte: `vue par le moteur — répondre sur ${r.machine}` } : { texte: 'répondre :', commande: r.reprendre ?? `cadence run --reponse ${r.id} "…"` });
+/** Répondre à une question : la commande du run. */
+export const reponseQuestion = (r) => ({ texte: 'répondre :', commande: r.reprendre ?? `cadence run --reponse ${r.id} "…"` });
 
 const hm = (iso) => hhmm(iso).replace(':', ' h ');
 /** « depuis hier 18 h 11 », « depuis 08 h 40 », « depuis le 09/12 à 18 h 11 » : l'heure d'un fait, dite par rapport au jour de `maintenant`. */
@@ -193,35 +179,47 @@ export function depuisQuand(iso, maintenant = Date.now()) {
   return `depuis le ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} à ${hm(iso)}`;
 }
 
-/** Le bandeau d'une question (spec v3, R5) : « question posée depuis hier 18 h 11 · hors place ». */
-export const texteQuestion = (r, maintenant = Date.now()) => `${r.raison} ${depuisQuand(r.dernier, maintenant)}${estQuestion(r) ? ' · hors place' : ''}`;
+/**
+ * Le bandeau d'une question (spec v3, R5) : « question posée depuis hier 18 h 11 · hors place » ; `vuA` (lueA) : sa machine n'est plus lue, la
+ * question est celle de sa dernière lecture (« · lue à 09:12 » : on ne sait pas si elle attend encore).
+ */
+export const texteQuestion = (r, maintenant = Date.now(), vuA = undefined) => `${r.raison} ${depuisQuand(r.dernier, maintenant)}${estQuestion(r) ? ' · hors place' : ''}${vuA ? ` · ${texteLueA(vuA, maintenant)}` : ''}`;
 
-/** Pourquoi une machine n'est pas lue, en quelques mots (spec v3, R2) : « ssh : cadence absent » pour « bash: cadence: command not found ». */
+/**
+ * Pourquoi une machine n'est pas lue, en quelques mots : « ssh : cadence absent » pour « bash: cadence: command not found », « ssh : version
+ * de cadence sans salle » pour une version qui ne connaît pas la commande, sinon le message de la lecture.
+ */
 export function raisonNonLue(m) {
   const e = m.erreur ?? '', par = m.lire === 'local' ? 'lecture' : m.lire;
   if (/\bcadence\b.*(command not found|not found|introuvable)|(command not found|introuvable).*\bcadence\b/i.test(e)) return `${par} : cadence absent`;
+  if (/(commande inconnue|unknown command)\s*:?\s*['"«]?\s*salle\b/i.test(e)) return `${par} : version de cadence sans salle`;
   return `${par} : ${e}`;
 }
 
 /** Depuis quand une machine n'est pas lue : sa dernière lecture réussie, sinon le premier échec (« non lue depuis 09:00 »). */
 export const nonLueDepuis = (m) => m.lu ?? m.erreurDepuis;
 
+/** Ce qu'une machine qu'on ne lit pas à jour dit de ses runs quand aucun n'est dessiné dans son ciel (L1126/t8) : jamais un ciel vide muet. */
+export const cielInconnu = (m) => (m.erreur ? 'runs inconnus : machine non lue' : m.figeDepuis ? 'runs inconnus : machine figée' : '');
+
 /**
- * Le bandeau des machines non lues (spec v3, zone 2) : une ligne par (heure, raison), ses machines nommées ensemble ; `moteur` quand leurs runs
- * viennent du journal du moteur et sont dans le ciel.
+ * Le bandeau des machines qu'on ne lit pas à jour (spec v3, zone 2 ; L1126/t8) : une ligne par (heure, raison, ce qui est dessiné), ses
+ * machines nommées ensemble — « non lue depuis HH:MM — <raison> », « figée depuis HH:MM — son état n'est plus réécrit ». La suite dit ce que
+ * montre leur ciel, comme une légende : « runs inconnus », ou les runs de la dernière lecture, « dessinés en contour ».
  */
 export function bandeauNonLues(vue, maintenant = Date.now()) {
-  // L1126/t7 : « dessinés en contour » ne se dit que d'un run du journal encore dans le ciel (replié — relancé, 24 h — il n'y est plus dessiné)
-  const groupes = new Map(), tous = runsDe(vue), auCiel = (r) => !!r.moteur && !horsDuCiel(r, maintenant, tous) && !questionAncienne(r, maintenant);
-  for (const m of vue.machines.filter((x) => x.erreur)) {
-    const depuis = nonLueDepuis(m), raison = raisonNonLue(m), k = `${depuis ? hhmm(depuis) : ''}|${raison}`;
-    const g = groupes.get(k) ?? { noms: [], depuis: depuis ? hhmm(depuis) : '', raison, moteur: false };
-    g.noms.push(m.nom); g.moteur ||= m.runs.some(auCiel);
+  const groupes = new Map(), tous = runsDe(vue);
+  for (const m of vue.machines.filter((x) => x.erreur || x.figeDepuis)) {
+    const iso = m.erreur ? nonLueDepuis(m) : m.figeDepuis, depuis = iso ? hhmm(iso) : '';
+    const raison = m.erreur ? raisonNonLue(m) : 'son état n’est plus réécrit', figee = !m.erreur;
+    const contour = surLaCarte(m, maintenant, tous).some((r) => r.statut !== 'fini'), k = JSON.stringify([figee, depuis, raison, contour]);
+    const g = groupes.get(k) ?? { noms: [], depuis, raison, figee, contour };
+    g.noms.push(m.nom);
     groupes.set(k, g);
   }
   return [...groupes.values()].map((g) => {
-    const n = g.noms.length;
-    return { ...g, texte: `${n > 1 ? 'non lues' : 'non lue'}${g.depuis ? ` depuis ${g.depuis}` : ''} (${g.raison})`
-      + (g.moteur ? ` — ${n > 1 ? 'leurs' : 'ses'} runs viennent du journal du moteur, dessinés en contour` : '') };
+    const p = g.noms.length > 1, mot = g.figee ? (p ? 'figées' : 'figée') : (p ? 'non lues' : 'non lue');
+    return { ...g, texte: `${mot}${g.depuis ? ` depuis ${g.depuis}` : ''} — ${g.raison} · `
+      + (g.contour ? `les runs de ${p ? 'leur' : 'sa'} dernière lecture restent dessinés en contour (« lue à… »)` : 'runs inconnus') };
   });
 }

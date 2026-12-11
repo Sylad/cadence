@@ -10,7 +10,7 @@ import type { EtatMachine, Evenement, RunSalle } from './salle-types.js';
 const DELAI_MS = 30_000;
 /** On ne lit que la fin d'un journal : 1 Mo suffit à une journée de lignes. */
 const FIN_JOURNAL = 1024 * 1024;
-export const JOUR_MS = 24 * 3600_000;
+const JOUR_MS = 24 * 3600_000;
 
 /** Une valeur passée au shell distant entre apostrophes. */
 const cite = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
@@ -167,11 +167,10 @@ export function heurePanne(pannes: Pannes, cle: string, texte: string, maintenan
 }
 
 /**
- * Les événements des sources déclarées des dernières `fenetreMs` (24 h par défaut ; le serveur lit 48 h, pour les runs du journal du moteur
- * seulement : revue de L1126/t4, mineur 3) ; une source illisible le dit par un événement « source » marqué `panne`, daté de
+ * Les événements des sources déclarées des dernières 24 h ; une source illisible le dit par un événement « source » marqué `panne`, daté de
  * l'apparition de son message (`pannes`, gardé d'une lecture à l'autre par le serveur ; la clé est la place de la source dans la config).
  */
-export function lireSources(sources: SourceConfig[], maintenant: Date, pannes: Pannes = new Map(), fenetreMs = JOUR_MS): Evenement[] {
+export function lireSources(sources: SourceConfig[], maintenant: Date, pannes: Pannes = new Map()): Evenement[] {
   const evs: Evenement[] = [], ok: Evenement[] = [];
   sources.forEach((s, i) => {
     const cle = `source ${i} ${s.fichier}`;
@@ -183,5 +182,5 @@ export function lireSources(sources: SourceConfig[], maintenant: Date, pannes: P
       evs.push({ heure: heurePanne(pannes, cle, texte, maintenant), type: 'source', machine: s.machine ?? '', lot: '', texte, panne: true });
     }
   });
-  return [...evs, ...ok.filter((e) => maintenant.getTime() - Date.parse(e.heure) <= fenetreMs)];
+  return [...evs, ...ok.filter((e) => maintenant.getTime() - Date.parse(e.heure) <= JOUR_MS)];
 }

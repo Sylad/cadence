@@ -12,7 +12,7 @@ import type { EtapeRun, Evenement, MachineSalle, RunSalle, VueSalle } from '../s
 // @ts-expect-error module de la page, sans déclaration de types
 import { CASES, casesDuRun, etatsDeLaVue, journalDuRun, metaDuRun } from '../templates/salle/bord.mjs';
 // @ts-expect-error module de la page, sans déclaration de types
-import { abandonne, COLONNES, disposerCarte } from '../templates/salle/disposition.mjs';
+import { abandonne, COLONNES, disposerCarte, texteLueA } from '../templates/salle/disposition.mjs';
 import { AVEC_CHROME, navigateur, pageDeVues, serveurDeVues } from './salle-navigateur.js';
 
 const racine = join(import.meta.dirname, '..');
@@ -47,7 +47,8 @@ describe('L1126/t1 maquette : la structure de la page est celle de demo-v2.html'
   it('même titre, mêmes 4 compteurs (libellés, ordre, couleurs, identifiants), mêmes titres de panneaux', () => {
     expect(textes(page, /<h1>(.*?)<\/h1>/g)).toEqual(['Salle des machines']);
     expect(textes(maquette, /<h1>(.*?)<span/g)).toEqual(['Salle des machines']);
-    const compteurs = (html: string) => [...html.matchAll(/<div class="(r[^"]*)"><b id="(\w+)">[^<]*<\/b><span>([^<]+)<\/span><\/div>/g)].map((m) => m.slice(1, 4));
+    // L1126/t8 : le libellé de « runs en vol » porte un identifiant (il dit « (machines lues) » quand une machine n'est pas lue)
+    const compteurs = (html: string) => [...html.matchAll(/<div class="(r[^"]*)"><b id="(\w+)">[^<]*<\/b><span(?: id="enVol-lib")?>([^<]+)<\/span><\/div>/g)].map((m) => m.slice(1, 4));
     expect(compteurs(maquette)).toEqual([['r', 'enVol', 'runs en vol'], ['r c', 'lances', 'lancés aujourd\'hui'], ['r m', 'integres', 'intégrés seuls'], ['r a', 'revues', 'revues de code']]);
     expect(compteurs(page)).toEqual(compteurs(maquette));
     // les panneaux : « À bord de … », « Fil de bord », « L'océan : commits des 30 derniers jours », dans cet ordre (la page n'en a pas d'autre)
@@ -169,7 +170,9 @@ describe('L1126/t1 maquette : les vraies données', () => {
 // ——— Acceptation 3 : chaque ligne du tableau des états (spec, section 3), lue sur la page ———
 const AVIONS = `[...document.querySelectorAll('#avions .appareil')].map((g) => [g.dataset.run.split('/')[1], g.querySelector('path').getAttribute('fill'), g.querySelector('.etiquette text').textContent])`;
 const montre = (sel: string) => `(() => { const e = document.querySelector('${sel}'); return !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 0; })()`;
-const VERT = '#3ee07a', AMBRE = '#ffb627', ROUGE = '#ff5a5a', GRIS = '#8a9aab';
+const VERT = '#3ee07a', AMBRE = '#ffb627', ROUGE = '#ff5a5a', GRIS = '#8a9aab', FOND = '#05080d';
+/** Le trait de l'avion d'un run (L1126/t8 : en contour gris, sur le fond de la carte, quand sa machine n'est plus lue). */
+const TRAITS = `[...document.querySelectorAll('#avions .appareil')].map((g) => g.querySelector('path').getAttribute('stroke'))`;
 
 describe.skipIf(!AVEC_CHROME)('L1126/t1 maquette : le tableau des états, sur la page à 1440 px', () => {
   const ouvrir = (v: VueSalle) => pageDeVues(1440, v, fermer);
@@ -185,19 +188,21 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 maquette : le tableau des états, sur la
     expect(await lire()).toEqual([false, 'Aucun run en vol', 2, 1, ['1', '3', '2', '4'], 1, true]);
   }, 60_000);
 
-  it('machine non lue (spec v3, était « injoignable ») : sa ligne en pointillé ambre, « non lue depuis HH:MM », ses derniers avions grisés ; les autres continuent', async () => {
+  it('machine non lue (spec v3, était « injoignable ») : sa ligne en pointillé ambre, « non lue depuis HH:MM », ses derniers avions en contour gris « lue à HH:MM » ; les autres continuent', async () => {
     const lu = il(12), { n } = await ouvrir(vue([machine('portable', [run('portable', 'api', 'L1', 'Session')]),
       machine('tour', [run('tour', 'api', 'L2', 'Porte')], { lire: 'ssh', erreur: 'Connection refused', lu })]));
     expect(await n.eval(`[...document.querySelectorAll('line.route')].map((l) => [l.getAttribute('stroke'), l.getAttribute('stroke-dasharray')])`)).toEqual([['#ff5ad9', null], [AMBRE, '6 6']]);
     expect(await n.eval(`[...document.querySelectorAll('.etat-route')].map((t) => [...t.querySelectorAll('tspan')].map((s) => s.textContent).join(' '))`)).toEqual([`non lue depuis ${hhmm(lu)}`]);
-    expect(await n.eval(AVIONS)).toEqual([['api-L1', VERT, 'api:L1'], ['api-L2', GRIS, 'api:L2']]);
+    expect(await n.eval(AVIONS)).toEqual([['api-L1', VERT, 'api:L1'], ['api-L2', FOND, `api:L2 · ${texteLueA(lu)}`]]);
+    expect(await n.eval(TRAITS)).toEqual([null, GRIS]);
   }, 60_000);
 
   it('source figée (état non réécrit depuis plus de 5 min) : « figée depuis HH:MM » sur sa ligne, ses avions grisés, pas ceux des autres', async () => {
     const depuis = il(9), { n } = await ouvrir(vue([machine('portable', [run('portable', 'api', 'L1', 'Session')]),
       machine('tour', [run('tour', 'api', 'L2', 'Porte')], { lire: 'fichier', figeDepuis: depuis, lu: depuis })]));
     expect(await n.eval(`[...document.querySelectorAll('.etat-route')].map((t) => [...t.querySelectorAll('tspan')].map((s) => s.textContent).join(' '))`)).toEqual([`figée depuis ${hhmm(depuis)}`]);
-    expect(await n.eval(AVIONS)).toEqual([['api-L1', VERT, 'api:L1'], ['api-L2', GRIS, 'api:L2']]);
+    expect(await n.eval(AVIONS)).toEqual([['api-L1', VERT, 'api:L1'], ['api-L2', FOND, `api:L2 · ${texteLueA(depuis)}`]]);
+    expect(await n.eval(TRAITS)).toEqual([null, GRIS]);
   }, 60_000);
 
   it('run en question : avion ambre, étiquette « question posée », bandeau léger sous le titre avec la commande pour répondre ; sans question, pas de bandeau', async () => {

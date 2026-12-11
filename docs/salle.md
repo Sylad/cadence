@@ -61,7 +61,7 @@ its own, or none (below).
 | `commande` | any command, run by `sh -c`, that prints what `cadence salle --etat` prints (above: inside a container) |
 
 A remote machine is read every 10 s, each one on its own: a machine that does not answer delays no other. Out of reach, its route
-turns amber and dashed, with the error and the time of its last good read; its last runs stay on the page. The error says what
+turns amber and dashed, with the error and the time of its last good read (below, « A machine that cannot be read »). The error says what
 happened: the command's own message (`ssh: connect to host … Connection refused`), `pas de réponse en 30 s`, `coupé pendant la
 lecture (N octets reçus)` when the connection dropped in the middle of the answer, `réponse tronquée ou illisible` when the
 answer is not whole. An answer that arrived whole is read even if the connection dropped right after it. A `fichier` read while
@@ -70,12 +70,10 @@ the error and the path of the key.
 
 A machine that stops writing its state (a closed laptop, a sync that stopped) leaves a file that still reads. Past 5 minutes, a
 snapshot that no longer changes is called frozen: the route turns amber and dashed, « figée depuis 14:27 » under it and « 1 figée »
-in the title, and its runs in flight say « vu à 14:27 » instead of a flight time that keeps growing. A machine whose clock is late
+in the title, and its runs in flight say « lue à 14:27 » instead of a flight time that keeps growing. A machine whose clock is late
 but whose snapshot changes at each read is not frozen. The runs left from the last read of a frozen or unreachable machine are
 never « bloqué » for their age: a healthy run lasts 93 to 124 min without a sign, and it is the machine that is no longer read, not
-the run that stopped. The machine says so (« non lue depuis HH:MM », « figée depuis HH:MM », and the grey banner); its runs stay as
-they were read, in grey, until the engine's log says otherwise (below), a newer run of their lot exists, or 24 h have passed since
-their last sign of life (they then leave the sky for the folded line).
+the run that stopped. They stay as they were read, in outline, until the machine is read again.
 
 ## Steps: what the route shows
 
@@ -149,39 +147,46 @@ machine) is one line: same time, type, lot and text. An ISO time with `Z`, an of
 
 ## A machine that cannot be read
 
-When the room cannot read a machine (`ssh` refused, `cadence` absent on it…), it keeps what the engine's log knows: a `LANCÉ <machine>
-<project>:<lot>` line whose lot the log has not ended since is a run in flight there. Its plane is an outline with a dotted
-halo and no trail, in the `Code` column, named `project:lot · vu par le moteur, dernière ligne il y a N min`; it counts in « runs en vol », and « À bord » says
-« détail non lu (machine non lue) » for its Session and Porte boxes. The margin says « non lue depuis HH:MM » (the first failure in a
-row) and « runs du journal du moteur »; a grey banner names the machines not read, with the reason in a few words
-(« ssh : cadence absent »). A run already read is never added twice. Such a run is judged on its own lines only: its `LANCÉ` and the
-later lines of its lot that name its machine or none (a `REVUE`), never the other runs of the log. The engine writes nothing while a
-run works, and healthy runs have lasted 93 to 124 min without a line, so such a run is never « bloqué » for being silent: it flies, and
-its label says how old its last line is (« vu par le moteur, dernière ligne il y a N min »). Only a word of the engine for its lot
-changes its state: `FINI`, `INTÉGRÉ…`, `A_REVOIR`, `RELANCE` or `VIDE` ends it (it leaves the room), as does a later `LANCÉ` of the
-same lot on another machine; `QUESTION`, naming its machine or not, makes it wait (« question posée », amber, in the banner with the
-machine where to answer); `ÉCHEC`, `ARRÊT` or `REFUS` blocks it (red, « bloqué depuis N min » since that line); any other line is a
-sign of life. With no end written 24 h after its last line, it leaves the sky and « runs en vol » for the folded line:
-« run du moteur sans fin écrite — vérifier sur <machine> », with no command (it is not a run of `cadence run`, `--clore` cannot
-close it). The room keeps 48 h of the log for these runs only; the log and the counters keep 24 h. `cadence salle --etat` exports
-the lines of the last 48 h, all of them, so a log read through another machine folds its runs the same way.
-The same words apply to the runs left from the last read of a machine no longer read (unreachable or frozen): the engine's log wins
-over what is left of its last read. A run the log says finished (`FINI`, `INTÉGRÉ…`, `RELANCE`…) or launched again (a later `LANCÉ` of
-its lot, on its machine or another) leaves the room, and the relaunch enters it as a run of the log; `QUESTION`, `ÉCHEC`, `ARRÊT` or
-`REFUS` changes its state as above. A run's own `LANCÉ` is the one of its machine written from 10 min before its start to 1 min after.
-A run in flight that nothing proves (known from the log only, or left from the last read of such a machine) also leaves the sky and
-« runs en vol » as soon as a newer run of the same `project:lot` exists on any machine — a lot launched again by hand elsewhere writes
-no `LANCÉ` — and the folded line says « relancé à HH:MM »; a run of the log stopped by an `ARRÊT … par le lead` line says « arrêté
-par le lead » once folded. Two runs in flight of one lot, both read on their machines, stay two planes. Two `LANCÉ` of one lot in
-the same minute on two machines are two lines: a line read through several machines counts once only when its machine is the same. An engine restarted
-after being killed cannot be told from a silent one: a `LANCÉ` left without `FINI` flies until its 24 h, and the new engine's lines
-for other lots are not that run's. Its project is the one the line names: a project of the folder, or the main repository of a worktree of one of them (read in
+**The runs of a machine come only from its own state**: the state files read on it, or what its `cadence salle --etat` answers (the
+runs of `cadence run --liste`). The engine's log, like every source, feeds the log of the page, the counters of the day and the
+steps it declares; it never creates, removes, blocks, replaces or suspends a run.
+
+When the room cannot read a machine (`ssh` refused, `cadence` absent on it, a version of cadence without `salle`…), it says so and
+guesses nothing:
+
+- The margin of the route says « non lue depuis HH:MM » (the first failure in a row), and a grey banner under the title names the
+  machine: « non lue depuis HH:MM — <reason> », the reason in a few words (« ssh : cadence absent », « version de cadence sans salle »).
+- A machine never read has an empty sky that says « runs inconnus : machine non lue » (on a phone, the same words in its card). No
+  plane is drawn from the log, and the banner ends with « runs inconnus ».
+- A machine read before keeps the runs of its last good read, marked: outline planes with a dotted halo, labelled « lue à HH:MM »
+  (« lue hier à HH:MM » past midnight). They keep the state they were read in; nothing is deduced from their age: they never turn
+  « bloqué », never fold, never leave for a line of the log. They glide no more, and « À bord » says « en cours à la dernière
+  lecture ». A run read finished stays a finished run.
+- « Runs en vol » counts the runs of the machines that are read, and its label says so: « runs en vol (machines lues) ».
+- A frozen machine (above) is treated the same way: « figée depuis HH:MM — son état n’est plus réécrit », its runs in outline
+  « lue à HH:MM », or « runs inconnus : machine figée ».
+
+At the next good read, the machine shows what it answers, as any other. A run in flight read on its machine is « bloqué » only by
+that machine's own count (`bloqueApres`, above).
+
+When `cadence` is not on the `PATH` of a non-interactive `ssh` (the usual cause of « ssh : cadence absent »), read the machine with
+`lire: commande` and the full path:
+
+```yaml
+    - { nom: tour, lire: commande, commande: "ssh -o BatchMode=yes tour /home/me/.npm-global/bin/cadence salle --etat" }
+```
+
+`cadence salle --etat` prints the runs of this machine and the lines of its sources of the last 24 h, all of them: the room that
+reads it adds them to its log and its counters.
+
+The project of a run or of a line is the one it names: a project of the folder, or the main repository of a worktree of one of them (read in
 git: `cadence-L1126_t1`, a worktree of `cadence`, is `cadence`); a worktree already removed by its name, when it is a project of the
 folder followed by the lot, without the `.<machine>-` prefix and the `-lead` and `--passe-<n>` suffixes (`atlas-web-Q4_admin-6-lead`
-for lot `Q4/admin-6` is `atlas-web`; `cadence-L1126_t1` for lot `L1126/t2`, a sibling task, is `cadence`) — the same for the project of
-a run; never a project whose name it merely starts with (`atlas-web-admin` stays `atlas-web-admin`). « Lancés aujourd'hui »
+for lot `Q4/admin-6` is `atlas-web`; `cadence-L1126_t1` for lot `L1126/t2`, a sibling task, is `cadence`);
+never a project whose name it merely starts with (`atlas-web-admin` stays `atlas-web-admin`). « Lancés aujourd'hui »
 counts every `LANCÉ` line of the day, plus each run read that no such line names (same lot, 10 min apart at most): a lot launched
-twice counts twice, and the count is the same whether its machine is read or not.
+twice counts twice, and the count is the same whether its machine is read or not. Two `LANCÉ` of one lot in the same minute on two
+machines are two lines: a line read through several machines counts once only when its machine is the same.
 
 ## The page, zone by zone
 
@@ -204,13 +209,12 @@ twice counts twice, and the count is the same whether its machine is read or not
 
 | State | What the page shows |
 |---|---|
-| no run | the routes, and « Aucun run en vol » under the sky |
-| machine not read or frozen | dashed amber route, « non lue depuis HH:MM » / « figée depuis HH:MM », a grey banner with the reason; runs the engine's log says in flight drawn as outlines (below) |
+| no run | the routes, and « Aucun run en vol » under the sky; with a machine not read, « Aucun run en vol sur les machines lues · runs inconnus sur <machine> »; with none read, « Runs inconnus : aucune machine lue » |
+| machine not read or frozen | dashed amber route, « non lue depuis HH:MM » / « figée depuis HH:MM », a grey banner with the reason; its sky says « runs inconnus : machine non lue », or shows its last read as outlines « lue à HH:MM » (below) |
 | question | amber plane « question posée · hors place », a light banner under the title with the command to answer; past 2 h, the banner only |
 | blocked, less than 24 h | red plane in the sky, « bloqué depuis N min » |
 | stopped (process interrupted or dead) | out of the sky, in the folded line « N runs arrêtés », « arrêté vers HH:MM » |
 | blocked or waiting for quota, no sign of life for more than 24 h | out of the sky, in a folded line under it with `cadence run --clore <id>`; a question never folds: past 2 h it is in the banner only |
-| seen by the engine only, no end written 24 h after its last line | out of the sky, in the folded line: « run du moteur sans fin écrite — vérifier sur <machine> », no command |
 | no source for a box or a column | the box or the column is absent |
 | loading | grey shapes for 1 s at most, then « connexion… » |
 | wrong `salle:` key | the error and the path of the key, instead of the page |
@@ -230,9 +234,9 @@ twice counts twice, and the count is the same whether its machine is read or not
   reserves its lines the same way.
 - **Columns from the start.** The map shows the columns of `cadence run` from the first view (`Lecture`, `Code`, `Tests`,
   `Porte`, `Intégré`): `Revue` and `En prod` enter when their source exists, and stay.
-- **One line per label**, above its plane as in the v2 mock-up: the lot alone in flight (the column says the step), then « bloqué depuis N min » or the reason it waits. It never
-  crosses a trail; a remote machine that cannot be read, or whose state is frozen, says so in the margin under its name, in place
-  of its description (« non lue depuis HH:MM », the detail on hover).
+- **One line per label**, above its plane as in the v2 mock-up: the lot alone in flight (the column says the step), then « bloqué depuis N min » or the reason it waits;
+  a run kept from the last read of a machine no longer read adds « lue à HH:MM ». It never crosses a trail; a machine that cannot be read, or whose state is
+  frozen, says so in the margin under its name, in place of its description (« non lue depuis HH:MM », the detail on hover).
 - **Never under a neighbour.** A label passes neither under another plane nor under what surrounds it (its halo, the disc of a
   blocked run, the rings of an integrated one): it starts after the one that covers its start and stops before the next, cut
   with « … »; hovering a cut label shows its whole text. It never leaves the map either.

@@ -7,7 +7,7 @@
 // appareils des autres colonnes) ; l'étiquette tient sur une ligne, comme dans la maquette v2, et une route réserve 5 rangées de 26 px (la
 // hauteur des 3 rangées de 38 px d'avant) : le 4e et le 5e run d'une machine entrent dans une rangée libre, rien ne pousse la page.
 // Passe 4 (revue du 10-12 21 h 42) : une étiquette ne passe ni sous un appareil voisin ni sous son halo — elle commence après celui qui couvre
-// son départ et s'arrête, coupée (…), avant le suivant (poserEtiquette) ; les runs d'une machine figée ou injoignable disent « vu à HH:MM ».
+// son départ et s'arrête, coupée (…), avant le suivant (poserEtiquette) ; les runs d'une machine figée ou injoignable disent « lue à HH:MM ».
 
 /**
  * Les colonnes de la carte dès la première vue : la chaîne que note cadence run (salle-etapes.ts), dans son ordre. Une étape qu'aucune ne porte
@@ -35,17 +35,11 @@ export const estQuestion = (r) => r.statut === 'attend' && !/^quota/.test(r.rais
 /**
  * Un run qui ne bouge plus depuis plus de 24 h n'est plus dans le ciel : il est compté sous le ciel (« N runs abandonnés »). Bloqué, ou en attente
  * de quota (revue de L1126/t3, mineur 6 : la décision de garder au bandeau ne parlait que des questions) ; une question n'est jamais abandonnée.
- * Un run vu par le moteur seulement (L1126/t6) n'est jamais bloqué par son silence : il vole, puis 24 h après sa dernière ligne il est replié
- * lui aussi (« run du moteur sans fin écrite »).
+ * Un run en vol ne l'est jamais. `lueA` (L1126/t8) : le run reste de la dernière lecture d'une machine qu'on ne lit plus — aucun état n'est
+ * déduit de son âge, il reste dessiné en contour, « lue à HH:MM ».
  */
 const ABANDON_MS = 24 * 3600_000;
-/**
- * Un run dont rien ne prouve qu'il vole encore (L1126/t7) : vu par le moteur seulement, ou resté de la dernière lecture d'une machine qu'on ne
- * lit plus (`cache`, posé par le serveur). Il n'est jamais dit bloqué pour son âge ; en vol, il se replie 24 h après son dernier signe, ou dès
- * qu'un run plus récent de son lot existe (remplacant).
- */
-export const nonProuve = (r) => !!r.moteur || !!r.cache;
-export const abandonne = (r, maintenant = Date.now()) => (r.statut === 'bloque' || (r.statut === 'attend' && !estQuestion(r)) || (nonProuve(r) && r.statut === 'vol'))
+export const abandonne = (r, maintenant = Date.now(), lueA = undefined) => !lueA && (r.statut === 'bloque' || (r.statut === 'attend' && !estQuestion(r)))
   && maintenant - Date.parse(r.fin ?? r.dernier) > ABANDON_MS;
 /** Une question posée il y a plus de 2 h (spec v3, R5) : elle sort du ciel et reste dans le bandeau du haut, en ambre, tant qu'on n'y a pas répondu. */
 const QUESTION_ANCIENNE_MS = 2 * 3600_000;
@@ -53,19 +47,19 @@ export const questionAncienne = (r, maintenant = Date.now()) => estQuestion(r) &
 /**
  * Un run arrêté (bloqué ou en attente) dont le lot a été relancé depuis, sur quelque machine que ce soit : remplacé, il n'est plus dans le ciel
  * (revue du 10-12 23 h 45 : trois runs arrêtés d'un lot relancé restaient dans le ciel et comptaient « en vol »). Rend le run qui l'a remplacé.
- * L1126/t7 (revue de t6, majeur 1) : un run en vol que rien ne prouve (vu par le moteur seulement, ou resté en cache d'une machine qu'on ne lit
- * plus) est remplacé de même — le lot relancé à la main sur une autre machine n'écrit aucune ligne `LANCÉ`, seul le run lu là-bas le dit. Un run
- * en vol lu sur sa machine ne l'est jamais : deux runs vivants d'un même lot sont deux avions.
+ * Un run en vol ne l'est jamais : deux runs en vol d'un même lot sont deux avions (L1126/t8 : rien n'est deviné, pas même pour le run resté de
+ * la dernière lecture d'une machine qu'on ne lit plus).
  */
-export const remplacant = (r, tous = []) => (r.statut === 'bloque' || r.statut === 'attend' || (r.statut === 'vol' && nonProuve(r))) && r.lot
+export const remplacant = (r, tous = []) => (r.statut === 'bloque' || r.statut === 'attend') && r.lot
   ? tous.filter((x) => x !== r && x.projet === r.projet && x.lot === r.lot && x.debut > r.debut).sort((a, b) => b.debut.localeCompare(a.debut))[0] : undefined;
 /**
  * Hors du ciel, dans la ligne repliée sous lui : abandonné (plus de 24 h sans bouger), remplacé par un run plus récent du même lot, ou arrêté
  * (son processus ne tourne plus : « un run arrêté n'est ni en vol ni dans le ciel », revue du 10-12 23 h 45, point 9). Un run bloqué dont le
  * processus attend le lead (porte rouge, conflit, intégration refusée…) reste rouge dans le ciel.
  */
-export const horsDuCiel = (r, maintenant = Date.now(), tous = []) => !!r.arrete || abandonne(r, maintenant) || !!remplacant(r, tous);
-export const abandonnes = (machines, maintenant = Date.now()) => { const tous = machines.flatMap((m) => m.runs); return tous.filter((r) => horsDuCiel(r, maintenant, tous)); };
+export const horsDuCiel = (r, maintenant = Date.now(), tous = [], lueA = undefined) => !!r.arrete || abandonne(r, maintenant, lueA) || !!remplacant(r, tous);
+export const abandonnes = (machines, maintenant = Date.now()) => { const tous = machines.flatMap((m) => m.runs);
+  return machines.flatMap((m) => m.runs.filter((r) => horsDuCiel(r, maintenant, tous, lueA(m, r)))); };
 /**
  * Le glissement d'un appareil dans sa colonne, de 0 (sur sa balise) à 0,8 au plus (jamais sur la suivante : il n'y saute que quand l'étape
  * change) : il suit le temps passé dans l'étape (la moitié du chemin en 14 min). Un run qui ne vole plus, ou qu'on ne voit plus (`fige`), reste
@@ -146,7 +140,7 @@ export const eclairRecent = (r, maintenant = Date.now()) => r.statut === 'fini' 
  * dans l'ordre de lancement.
  */
 export const surLaCarte = (m, maintenant = Date.now(), tous = m.runs) => m.runs.filter((r) => (r.statut !== 'fini' || eclairRecent(r, maintenant))
-  && !questionAncienne(r, maintenant) && !horsDuCiel(r, maintenant, tous))
+  && !questionAncienne(r, maintenant) && !horsDuCiel(r, maintenant, tous, lueA(m, r)))
   .sort((a, b) => a.debut.localeCompare(b.debut) || a.id.localeCompare(b.id));
 
 /**
@@ -227,8 +221,8 @@ export function disposerCarte(machines, largeur, mesurer, maintenant = Date.now(
       // intégré : sur sa balise (« En prod » une fois livré) ; sinon dans la colonne de son étape, glissé du temps qu'il y a passé
       const nom = eclair ? (r.etapes.some((e) => colonneDe(e.nom) === 'En prod' && e.etat === 'fait') && xDe.has('En prod') ? 'En prod' : 'Intégré') : (colonneDe(r.etape) ?? 'Code');
       const i = Math.max(0, noms.indexOf(nom)), x0 = colonnes[i].x, x1 = colonnes[i + 1]?.x ?? x0;
-      // un run vu par le moteur (R2) vole : il glisse avec le temps, même si sa machine n'est pas lue
-      const vuA = r.moteur ? undefined : perimeDepuis(m), x = eclair ? x0 : x0 + (x1 - x0) * glisse(r, maintenant, !!vuA);
+      // resté de la dernière lecture d'une machine qu'on ne lit plus (L1126/t8) : il ne glisse plus, il est là où cette lecture l'a laissé
+      const vuA = lueA(m, r), x = eclair ? x0 : x0 + (x1 - x0) * glisse(r, maintenant, !!vuA);
       rangs.set(id, rang);
       appareils.push({ id, run: r, machine: m.nom, rang, x, y: yLigne + decalageRangee(rang), eclair, depart: Math.min(xLance, x),
         vuA, colonne: nom, balise: x0 });
@@ -254,21 +248,34 @@ export const minutesDepuis = (iso, maintenant = Date.now()) => Math.max(0, Math.
  * serveur) ou quand elle est injoignable ; rien pour une machine lue.
  */
 export const perimeDepuis = (m) => m.figeDepuis ?? (m.erreur ? m.lu : undefined);
+/**
+ * L'heure de la lecture dont vient un run d'une machine qu'on ne lit plus à jour (L1126/t8, décision de Sylvain du 11-12) ; rien pour un run
+ * d'une machine lue, ni pour un run fini (ce qui est fini l'est resté). Un tel run est dessiné en contour, « lue à HH:MM » : il est ce que sa
+ * machine a dit à cette heure-là, rien n'est déduit de son âge ni d'un journal.
+ */
+export const lueA = (m, r) => (m && r.statut !== 'fini' ? perimeDepuis(m) : undefined);
+/** « lue à 09:12 », « lue hier à 09:12 », « lue le 09/12 à 09:12 » : l'heure d'une lecture, dite par rapport au jour de `maintenant`. */
+export function texteLueA(iso, maintenant = Date.now()) {
+  const d = new Date(iso), jour = new Date(maintenant), hier = new Date(maintenant);
+  hier.setDate(jour.getDate() - 1);
+  if (d.toDateString() === jour.toDateString()) return `lue à ${hhmm(iso)}`;
+  if (d.toDateString() === hier.toDateString()) return `lue hier à ${hhmm(iso)}`;
+  return `lue le ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} à ${hhmm(iso)}`;
+}
 
 /** Le début de l'étiquette d'un appareil ; un run intégré porte l'éclair. */
 export const etiquetteRun = (r, eclair = false) => `${eclair ? '⚡ ' : ''}${r.lot ? `${r.projet}:${r.lot}` : r.projet}`;
 /**
  * La suite : l'étape et le temps de vol depuis le lancement (celui de l'étape est dans « À bord ») ; bloqué : depuis quand ;
- * intégré : à quelle heure. `vuA` (perimeDepuis de sa machine) : un run en vol d'une machine figée ou injoignable ne compte plus son temps
- * de vol, il dit quand il a été vu pour la dernière fois.
+ * intégré : à quelle heure. `vuA` (lueA : l'heure de la dernière lecture de sa machine, figée ou injoignable) : le run dit l'état lu alors, sans
+ * durée qui court (« bloqué », jamais « bloqué depuis N min »), puis « lue à HH:MM ».
  */
 export function sousEtiquette(r, maintenant = Date.now(), vuA = undefined) {
+  if (vuA && r.statut !== 'fini') return [r.statut === 'bloque' ? 'bloqué' : r.statut === 'attend' ? r.raison : '', texteLueA(vuA, maintenant)].filter(Boolean).join(' · ');
   if (r.statut === 'bloque') return `bloqué depuis ${duree(minutesDepuis(depuisBloque(r), maintenant))}`;
   if (r.statut === 'attend') return estQuestion(r) ? `${r.raison} · hors place` : r.raison;
-  // L1126/t6 : vu par le moteur seulement, il vole tant que le moteur n'écrit pas sa fin ; l'âge de sa dernière ligne est dit, jamais « bloqué »
-  if (r.moteur) return `vu par le moteur, dernière ligne il y a ${duree(minutesDepuis(r.dernier, maintenant))}`;
   if (r.statut === 'fini') return r.integre && r.fin ? `intégré à ${hhmm(r.fin)}` : r.raison;
-  return ''; // en vol : son nom seul, comme la maquette (machine figée ou injoignable : l'appareil est grisé, `vuA` reste dit au survol)
+  return ''; // en vol : son nom seul, comme la maquette
 }
 
 /** Ce qui entoure un appareil sur la carte (salle.js le dessine) : son halo, le disque d'un bloqué, les anneaux d'un intégré. */

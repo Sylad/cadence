@@ -38,17 +38,6 @@ export interface RunSalle {
   reprendre?: string;
   /** Son processus est arrêté (interrompu, ou mort en cours de route) : ni en vol ni dans le ciel, dans la ligne repliée sous lui (L1126/t2, point 9). */
   arrete?: boolean;
-  /**
-   * Vu par le journal du moteur seulement (spec v3, R2) : une ligne `LANCÉ <machine> <projet>:<lot>` sans fin écrite pour ce lot, sur une
-   * machine qu'on ne lit pas. Dessiné en contour, son détail (session, porte) n'est pas lu ; jamais bloqué par une durée de silence (L1126/t6).
-   */
-  moteur?: boolean;
-  /**
-   * Resté de la dernière lecture réussie d'une machine qu'on ne lit plus à jour (injoignable ou figée), et pas fini alors (L1126/t7) : rien ne
-   * prouve qu'il vole encore. Jamais bloqué par son âge ; le journal du moteur l'emporte sur lui (salle-evenements.ts, runsDuCache), un run plus
-   * récent de son lot le sort du ciel, et la page le replie 24 h après son dernier signe de vie.
-   */
-  cache?: boolean;
 }
 
 /** Un événement du fil de bord : une ligne du journal documenté (heure, type, machine, lot, texte). */
@@ -74,7 +63,10 @@ export interface MachineSalle {
   creneaux?: number;
   /** Heure de la dernière lecture réussie. */
   lu?: string;
-  /** La dernière lecture a échoué : pourquoi ; `runs` reste celui de la dernière lecture réussie. */
+  /**
+   * La dernière lecture a échoué : pourquoi ; `runs` reste celui de la dernière lecture réussie (`lu`), tel quel. L1126/t8 : la page le dessine
+   * en contour, « lue à HH:MM », sans rien en déduire ; sans lecture réussie, `runs` est vide et la page dit « runs inconnus : machine non lue ».
+   */
   erreur?: string;
   /** Depuis quand la lecture échoue sans relâche (spec v3, R2 : « non lue depuis 09:00 ») : l'heure du premier échec de la suite en cours. */
   erreurDepuis?: string;

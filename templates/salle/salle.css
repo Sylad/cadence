@@ -107,6 +107,8 @@ svg .arrive .anneaux{opacity:0;animation:apparait .3s ease-out .6s 1;animation-f
 .st.rouge .pb>span{width:100%;background:var(--red)}
 /* Rien ne saute quand le run suivi change : chaque case garde sa hauteur (textes sur une ligne, coupés, entiers au survol). */
 .bh{flex-wrap:nowrap}.bh h2,.bm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* L1126/t8 : le nom du run passe avant sa ligne de détail (allongée de « · lue à HH:MM ») : c'est elle qui est coupée d'abord, entière au survol */
+.bm{flex:1 1 0;min-width:0;text-align:right}
 .st{height:112px;overflow:hidden}
 .st b,.st .ss{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .st i{height:2.6em;overflow:hidden}
@@ -164,6 +166,7 @@ body.faux #chiffres,body.faux #sous-titre,body.faux #carte-bloc,body.faux #bord,
 .lr.vol .av,.lr.vol .e{color:var(--green)}.lr.attend .av,.lr.attend .e{color:var(--amber)}.lr.bloque .av,.lr.bloque .e{color:var(--red)}.lr.fini .av,.lr.fini .e{color:var(--mag)}.lr.fini.sans .av,.lr.fini.sans .e{color:var(--dim)}
 .lr.grise .av,.lr.grise .e,.lr.grise .n{color:var(--dim)}
 .machine .libre{font-size:13px;color:var(--dim);margin:4px 0}
+.machine .libre.inconnu{color:var(--amber)}
 @media(max-width:599px){
   #fig{display:none}
   .cartes-etroites{display:block}

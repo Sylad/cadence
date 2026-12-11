@@ -5,13 +5,12 @@ process.env.TZ = 'Europe/Paris'; // les heures de la fixture sont celles de nos 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { runsDuMoteur } from '../src/salle/salle-evenements.js';
-import type { Evenement, MachineSalle, RunSalle, VueSalle } from '../src/salle/salle-types.js';
+import type { MachineSalle, RunSalle, VueSalle } from '../src/salle/salle-types.js';
 import { DEMARRAGE, ERREUR_SSH, MAINTENANT, PROJETS, vueFigee } from './salle-fixture-11-12.js';
 import { AVEC_CHROME, pageDeVues } from './salle-navigateur.js';
 
 const PAGE = '../templates/salle/';
-const { bandeauNonLues, casesDuRun, etatsDeLaVue, raisonNonLue, texteQuestion } = await import(`${PAGE}bord.mjs`);
+const { bandeauNonLues, casesDuRun, cielInconnu, etatsDeLaVue, raisonNonLue, texteQuestion } = await import(`${PAGE}bord.mjs`);
 const { boitesEtiquettes, colonnesDe, disposerCarte, recouvre, sousEtiquette, surLaCarte } = await import(`${PAGE}disposition.mjs`);
 
 const mesure = (t: string, taille = 13) => t.length * taille * 0.6;
@@ -39,43 +38,24 @@ describe('L1126/t3 spec v3, R1 : le projet d’un run est son dépôt, jamais le
   });
 });
 
-describe('L1126/t3 spec v3, R2 : une machine non lue garde les runs que le journal du moteur dit en vol', () => {
-  it('tour : cadence:L1083 et L1084 ; ci-runner : cadence:L1085 — en contour, « vu par le moteur », en colonne Code ; 5 runs en vol', () => {
-    const vus = (nom: string) => machine(v0, nom).runs.map((r) => [cle(r), r.moteur, r.statut, r.etape]);
-    expect(vus('tour').sort()).toEqual([['cadence:L1083', true, 'vol', 'Session'], ['cadence:L1084', true, 'vol', 'Session']]);
-    expect(vus('ci-runner')).toEqual([['cadence:L1085', true, 'vol', 'Session']]);
-    // dans l'ordre de lancement : L1084 (08:33) avant L1083, relancé à 08:47 après sa revue non conforme
-    // cadence:L1061 (LANCÉ 07:48, A_REVOIR 08:47) et atlas-web:Q4/a-propos-2 (LANCÉ 08:26, A_REVOIR 08:47) ont fini : pas en vol
-    expect(ciel(v0).filter((x: string) => !x.startsWith('portable'))).toEqual(['tour cadence:L1084 · vu par le moteur, dernière ligne il y a 38 min',
-      'tour cadence:L1083 · vu par le moteur, dernière ligne il y a 24 min', 'ci-runner cadence:L1085 · vu par le moteur, dernière ligne il y a 22 min']); // L1126/t6 : l'âge de la dernière ligne est dit
-    expect(etatsDeLaVue(v0, MAINTENANT.getTime()).enVol).toBe(5); // 2 lus sur portable + 3 du journal
-    const c = disposerCarte(v0.machines, 1440, mesure, MAINTENANT.getTime(), undefined, { revue: true, prod: true });
-    expect(new Set(c.appareils.filter((x: { run: RunSalle }) => x.run.moteur).map((x: { colonne: string }) => x.colonne))).toEqual(new Set(['Code']));
+// L1126/t8 (décision de Sylvain du 11-12 13 h 15) : le passage de la spec v3 sur les runs du journal (R2) est remplacé — une machine non lue
+// n'a aucun run tiré du journal du moteur ; elle dit « non lue depuis HH:MM — <raison> » et son ciel « runs inconnus : machine non lue ». Les
+// tests de R2 qui jouaient runsDuMoteur, « vu par le moteur » et « détail non lu » sont retirés avec ce comportement.
+describe('L1126/t3 spec v3, R2 remplacé par la décision du 11-12 (L1126/t8) : une machine non lue le dit, ses runs sont inconnus', () => {
+  it('tour et ci-runner : aucun run, aucun avion, « runs inconnus : machine non lue » ; 2 runs en vol, ceux lus sur portable', () => {
+    expect([machine(v0, 'tour').runs, machine(v0, 'ci-runner').runs]).toEqual([[], []]);
+    expect(ciel(v0).filter((x: string) => !x.startsWith('portable'))).toEqual([]);
+    expect(['tour', 'ci-runner', 'portable'].map((n) => cielInconnu(machine(v0, n)))).toEqual(['runs inconnus : machine non lue', 'runs inconnus : machine non lue', '']);
+    expect(etatsDeLaVue(v0, MAINTENANT.getTime()).enVol).toBe(2);
   });
 
-  it('« non lue depuis 09:00 (ssh : cadence absent) » : l’heure du premier échec, la raison en quelques mots, le bandeau qui les nomme ensemble', () => {
+  it('« non lues depuis 09:00 — ssh : cadence absent » : l’heure du premier échec, la raison en quelques mots, le bandeau qui les nomme ensemble', () => {
     expect(machine(v0, 'tour').erreur).toBe(ERREUR_SSH);
     expect(machine(v0, 'tour').erreurDepuis).toBe(DEMARRAGE.toISOString()); // relue en échec à 09:11:30 : la panne date toujours de 09:00
     expect(raisonNonLue(machine(v0, 'tour'))).toBe('ssh : cadence absent');
     expect(raisonNonLue({ lire: 'ssh', erreur: 'ssh: connect to host tour port 22: Connection refused' })).toBe('ssh : ssh: connect to host tour port 22: Connection refused');
-    expect(bandeauNonLues(v0)).toEqual([{ noms: ['tour', 'ci-runner'], depuis: '09:00', raison: 'ssh : cadence absent', moteur: true,
-      texte: 'non lues depuis 09:00 (ssh : cadence absent) — leurs runs viennent du journal du moteur, dessinés en contour' }]);
-    expect(machine(v0, 'portable').runs.some((r) => r.moteur)).toBe(false); // lue : aucun run tiré du journal
-  });
-
-  it('un run déjà lu n’est pas ajouté une seconde fois ; une ligne qui suit le LANCÉ le termine ; une ligne sans machine ne compte pas', () => {
-    const l = (hm: string, type: string, m: string, lot: string): Evenement => ({ heure: a(hm).toISOString(), type, machine: m, lot, texte: '', source: 'moteur' });
-    const lignes = [l('08:00', 'lancé', 'tour', 'p:L1'), l('08:00', 'lancé', 'tour', 'p:L2'), l('08:30', 'a_revoir', 'tour', 'p:L2'), l('08:40', 'revue', '', 'p:L1'),
-      l('08:00', 'lancé', 'ci-runner', 'p:L3')];
-    expect(runsDuMoteur('tour', lignes, []).map(cle)).toEqual(['p:L1']);
-    const lu = { projet: 'p', lot: 'L1', machine: 'tour', debut: a('08:01').toISOString() } as RunSalle;
-    expect(runsDuMoteur('tour', lignes, [lu])).toEqual([]);
-  });
-
-  it('« À bord » d’un run vu par le moteur : session et porte « détail non lu », le moteur rempli par sa ligne LANCÉ', () => {
-    const r = machine(v0, 'tour').runs.find((x) => x.lot === 'L1084')!;
-    expect(casesDuRun(r, v0, MAINTENANT.getTime()).map((c: { nom: string; etat: string; texte: string }) => [c.nom, c.etat, c.texte]).slice(0, 3))
-      .toEqual([['Moteur', 'ok', '✓ fait · 08:33'], ['Session', 'na', 'détail non lu (machine non lue)'], ['Porte', 'na', 'détail non lu (machine non lue)']]);
+    expect(bandeauNonLues(v0, MAINTENANT.getTime())).toEqual([{ noms: ['tour', 'ci-runner'], depuis: '09:00', raison: 'ssh : cadence absent', figee: false, contour: false,
+      texte: 'non lues depuis 09:00 — ssh : cadence absent · runs inconnus' }]);
   });
 });
 
@@ -166,13 +146,13 @@ describe.skipIf(!AVEC_CHROME)('L1126/t3 la page nourrie de la vraie salle figée
       }; })()`);
     expect(lu).toEqual({
       // lancés : les 10 lignes LANCÉ du jour (tour, ci-runner) + les 5 runs lus sur portable qu'aucune ne nomme (revue de t3, majeur 2 : 12 perdait des lancements)
-      compteurs: ['5', '15', '4', '8'],
+      // L1126/t8 : en vol, les 2 runs lus sur portable (5 comptait 3 runs tirés du journal, retirés)
+      compteurs: ['2', '15', '4', '8'],
       question: ['atlas-web:Q4/admin-5question posée depuis hier 19 h 12 · hors place — répondre :cadence run --reponse 20261210181110-2171670 "…"'],
-      nonlues: ['tour et ci-runner non lues depuis 09:00 (ssh : cadence absent) — leurs runs viennent du journal du moteur, dessinés en contour'],
+      nonlues: ['tour et ci-runner non lues depuis 09:00 — ssh : cadence absent · runs inconnus'],
       colonnes: ['Lecture', 'Code', 'Tests', 'Porte', 'Revue', 'Intégré', 'En prod'], machines: ['portable', 'tour', 'ci-runner'],
-      marges: [['RTX 5090', '32 cœurs'], ['non lue depuis 09:00', 'runs du journal du moteur'], ['non lue depuis 09:00', 'runs du journal du moteur']],
-      avions: [['atlas-web:N0/taf-echelle', false], ['atlas-web:Q4/admin-6', false], ['cadence:L1084 · vu par le moteur, dernière ligne il y a 38 min', true],
-        ['cadence:L1083 · vu par le moteur, dernière ligne il y a 24 min', true], ['cadence:L1085 · vu par le moteur, dernière ligne il y a 22 min', true]],
+      marges: [['RTX 5090', '32 cœurs'], ['non lue depuis 09:00'], ['non lue depuis 09:00']],
+      avions: [['atlas-web:N0/taf-echelle', false], ['atlas-web:Q4/admin-6', false]],
       bord: 'atlas-web:Q4/admin-6', cases: ['Moteur', 'Session', 'Porte', 'Revue auto', 'IA locale', 'Lead'],
       // le plus récent en haut : les lancements de 09:06 (portable), puis les lignes du moteur sans machine (R3)
       fil: ['portable', 'portable', 'status:L23', 'status:L23'],
@@ -190,8 +170,8 @@ describe.skipIf(!AVEC_CHROME)('L1126/t3 la page nourrie de la vraie salle figée
   }, 90_000);
 });
 
-// la machine non lue sans run du journal : le bandeau ne dit pas d'où viendraient ses runs
-it('L1126/t3 une seule machine non lue, sans run du journal : « non lue depuis HH:MM (raison) », sans phrase sur le contour', () => {
+// la machine non lue jamais lue : le bandeau dit que ses runs sont inconnus, sans phrase sur le contour (aucun avion dessiné)
+it('L1126/t3 une seule machine non lue, jamais lue : « non lue depuis HH:MM — raison · runs inconnus », sans phrase sur le contour', () => {
   const m = { nom: 'tour', lire: 'ssh', erreur: ERREUR_SSH, erreurDepuis: DEMARRAGE.toISOString(), runs: [] } as unknown as MachineSalle;
-  expect(bandeauNonLues({ machines: [m] }).map((g: { texte: string }) => g.texte)).toEqual(['non lue depuis 09:00 (ssh : cadence absent)']);
+  expect(bandeauNonLues({ machines: [m] }).map((g: { texte: string }) => g.texte)).toEqual(['non lue depuis 09:00 — ssh : cadence absent · runs inconnus']);
 });

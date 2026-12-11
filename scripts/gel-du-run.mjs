@@ -5,7 +5,7 @@
 // intégré, base comprise, et la cible la reçoit avec le lot. Le commit porte un trailer : le run le retire avant un rebase ou une reprise de session
 // (v2/src/run/regenerer.ts, comme une régénération), puis le geste est rejoué sur la cible à jour — si la base y est arrivée, il n'y a plus rien à geler.
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs';
+import { closeSync, copyFileSync, existsSync, linkSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { commandePorte, lireAnalyse, mesurerOutil, outilsAuDepart } from './analyse.mjs';
@@ -66,6 +66,8 @@ export function commiterLeGel({ worktree, cible, cmds, lot, id }) {
 // elle est oubliée, quoi que la cible fasse ensuite de la base (une copie gardée ressuscitait une base que la cible avait supprimée). Le retrait est un
 // déplacement (rename), pas une copie puis un effacement : ce qu'un autre écrit entre les deux n'est plus perdu, et la comparaison dite au journal est
 // celle du fichier mis de côté. La remise pose la base par un lien (atomique, refuse une place prise) : ni fichier tronqué, ni base plus récente écrasée.
+// Revue r3 : la remise a lieu avant CHAQUE session du run (`session()` de v2/src/run/run.ts), celle du conflit comprise, plus seulement au départ ; sans
+// liens physiques, la base est créée en exclusivité (jamais un rename par-dessus) ; la base « prise » à côté de sa place par un arrêt en EXDEV est retrouvée.
 const BASE_FORMAT = /^\.cadence\/analyse\/format-[^/]+\.json$/;
 const COPIE = /^(?:([0-9a-f]{40,64})\/)?(\.cadence\/analyse\/format-[^/]+\.json)$/; // sans sha : une copie mise de côté avant la revue r2
 const DE_COTE = 'cadence-gels-l1076';
@@ -76,12 +78,26 @@ const cheminGit = (worktree, nom) => {
   return r.status === 0 && r.stdout.trim() ? resolve(worktree, r.stdout.trim()) : null;
 };
 const enRebase = (worktree) => ['rebase-merge', 'rebase-apply'].some((d) => { const c = cheminGit(worktree, d); return c !== null && existsSync(c); });
+/**
+ * Un nombre JSON tel qu'il est ÉCRIT, sous une forme décimale exacte (signe, chiffres sans zéro de tête ni de queue, exposant) : `1`, `1.0` et `10e-1` sont
+ * égaux ; `1e400` et `2e400` (tous deux Infinity une fois lus), 2^53 et 2^53+1 (le même flottant) ne le sont pas. Revue r3 : plus de `String(valeur)`.
+ */
+const decimal = (ecrit) => {
+  const m = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(ecrit);
+  if (!m) return ecrit;
+  const chiffres = `${m[2]}${m[3] ?? ''}`.replace(/^0+/, '');
+  let fin = chiffres.length;
+  while (fin && chiffres[fin - 1] === '0') fin -= 1; // les zéros de queue passent dans l'exposant
+  return fin ? `${m[1]}${chiffres.slice(0, fin)}e${BigInt(m[4] ?? 0) - BigInt((m[3] ?? '').length) + BigInt(chiffres.length - fin)}` : '0';
+};
+class Nombre { constructor(ecrit) { this.ecrit = ecrit; } }
+/** Le JSON relu, chaque nombre gardé avec son texte d'origine (`source` du reviver, Node ≥ 21 ; à défaut sa valeur). */
+const relire = (texte) => JSON.parse(texte, (_, v, contexte) => (typeof v === 'number' ? new Nombre(contexte?.source ?? String(v)) : v));
 /** Forme canonique d'un JSON relu : clés triées à chaque niveau, chaque nature étiquetée (`42`, `{}`, `[]`, `null` et `1e400` ne se confondent pas). */
-const canon = (v) => (Array.isArray(v) ? ['liste', v.map(canon)]
-  : v && typeof v === 'object' ? ['objet', Object.keys(v).sort().map((k) => [k, canon(v[k])])]
-    : typeof v === 'number' ? ['nombre', String(v)] : ['valeur', v]);
+const canon = (v) => (v instanceof Nombre ? ['nombre', decimal(v.ecrit)] : Array.isArray(v) ? ['liste', v.map(canon)]
+  : v && typeof v === 'object' ? ['objet', Object.keys(v).sort().map((k) => [k, canon(v[k])])] : ['valeur', v]);
 /** Même mesure (JSON relu, clés triées) : deux écritures d'une même base sont égales ; un JSON illisible n'égale que lui-même, octet pour octet. */
-const memeMesure = (a, b) => { try { return JSON.stringify(canon(JSON.parse(a))) === JSON.stringify(canon(JSON.parse(b))); } catch { return a === b; } };
+const memeMesure = (a, b) => { try { return JSON.stringify(canon(relire(a))) === JSON.stringify(canon(relire(b))); } catch { return a === b; } };
 /** Un fichier de travail à côté de `chemin`, sur son volume ; `role` distingue la base prise de la copie en cours (elles peuvent être voisines). */
 const voisin = (chemin, role) => join(dirname(chemin), `.${basename(chemin)}.l1076-${role}-${process.pid}`);
 
@@ -100,6 +116,8 @@ function comparer(git, worktree, sha, f, fichier) {
 /**
  * Pose `source` à `place` sans jamais écraser ce qui s'y trouve ni y laisser un fichier à moitié écrit : un lien (atomique, refusé si la place est prise) ;
  * sur un autre volume, une copie complète à côté de la place, puis le lien. Rend false si la place est prise (ce qui y est, plus récent, est gardé).
+ * Sur un volume sans liens physiques (revue r3) : la place est créée en exclusivité (`wx`, refusée si elle est prise, même à l'instant) puis écrite ; un
+ * échec d'écriture retire ce fichier, qui est le nôtre. Jamais un rename, qui remplaçait une base écrite entre le test et lui.
  */
 function poserSansEcraser(source, place) {
   mkdirSync(dirname(place), { recursive: true });
@@ -107,11 +125,22 @@ function poserSansEcraser(source, place) {
   const tmp = voisin(place, 'copie');
   try {
     copyFileSync(source, tmp);
-    try { linkSync(tmp, place); return true; } catch (e) {
-      if (e.code === 'EEXIST' || existsSync(place)) return false;
-      renameSync(tmp, place); return true; // un volume sans liens : la copie, complète, prend sa place d'un seul geste
-    }
+    try { linkSync(tmp, place); return true; } catch (e) { if (e.code === 'EEXIST') return false; }
+    return creerSeul(place, readFileSync(tmp));
   } finally { rmSync(tmp, { force: true }); }
+}
+/** Crée `place` en exclusivité et y écrit `contenu` ; false si la place est prise ; un échec d'écriture retire le fichier créé (le nôtre) et lève. */
+function creerSeul(place, contenu) {
+  let fd;
+  try { fd = openSync(place, 'wx'); } catch (e) {
+    if (e.code === 'EEXIST') return false;
+    throw e;
+  }
+  try { writeFileSync(fd, contenu); } catch (e) {
+    rmSync(place, { force: true });
+    throw e;
+  } finally { closeSync(fd); }
+  return true;
 }
 
 /**
@@ -137,6 +166,17 @@ function copiesDeCote(dossier) {
   const quand = (c) => { try { return statSync(c).mtimeMs; } catch { return 0; } };
   return readdirSync(dossier, { recursive: true }).map((x) => COPIE.exec(String(x).split(sep).join('/'))).filter(Boolean)
     .map(([nom, sha, f]) => ({ sha, f, chemin: join(dossier, nom), quand: quand(join(dossier, nom)) })).sort((a, b) => b.quand - a.quand);
+}
+
+// Revue r3 : ce qu'un arrêt laisse à côté de la base, dans le worktree. `prise` : la base elle-même, renommée par `deplacer` (EXDEV) et jamais rendue ni
+// effacée — elle est entière ; `copie` : une copie de travail de `poserSansEcraser`, peut-être partielle, jamais posée.
+const RESTE = /^\.(format-[^/]+\.json)\.l1076-(prise|copie)-\d+$/;
+function restesACote(worktree) {
+  const d = join(worktree, '.cadence', 'analyse'), quand = (c) => { try { return statSync(c).mtimeMs; } catch { return 0; } };
+  let noms;
+  try { noms = readdirSync(d); } catch { return []; }
+  return noms.map((n) => RESTE.exec(n)).filter(Boolean)
+    .map(([nom, base, role]) => ({ f: `.cadence/analyse/${base}`, chemin: join(d, nom), role, quand: quand(join(d, nom)) })).sort((a, b) => b.quand - a.quand);
 }
 
 /**
@@ -175,29 +215,34 @@ export function retirerGelsNonSuivis(worktree, cible) {
   return lignes;
 }
 
+/** La remise de `c` est due : ce n'est pas une copie de travail, son rebase n'a pas abouti, la place est libre et HEAD ne suit pas la base. */
+const due = (git, worktree, c) => c.role !== 'copie' && !(c.sha && git('merge-base', '--is-ancestor', c.sha, 'HEAD').status === 0)
+  && !existsSync(join(worktree, c.f)) && git('cat-file', '-e', `HEAD:${c.f}`).status !== 0;
+
 /**
  * Hors d'un rebase en cours : rend au worktree chaque base mise de côté dont le rebase n'a pas abouti (HEAD ne descend pas du sha visé), que HEAD ne suit
  * pas et dont la place est libre ; oublie les autres (rebase passé : celle de la cible fait foi, même si la cible la supprime ensuite ; ou un fichier plus
- * récent à sa place). À appeler après un rebase, réussi ou non, et avant de reprendre une session (un run coupé entre le retrait et le rebase).
- * Rend les lignes à dire au journal.
+ * récent à sa place). À appeler après un rebase, réussi ou non, et avant CHAQUE session du run (revue r3 : celle du conflit comprise, et un run coupé entre
+ * le retrait et le rebase). Les copies rangées passent d'abord ; puis ce qu'un arrêt a laissé à côté de la base (`restesACote`) : une base « prise » est
+ * rendue aux mêmes conditions, une copie de travail est effacée. Rend les lignes à dire au journal.
  */
 export function rendreGelsDeCote(worktree) {
   const dossier = cheminGit(worktree, DE_COTE);
-  if (!dossier || !existsSync(dossier) || !statSync(dossier).isDirectory() || enRebase(worktree)) return [];
+  if (!dossier) return [];
+  const rangees = existsSync(dossier) && statSync(dossier).isDirectory(), aVoir = [...(rangees ? copiesDeCote(dossier) : []), ...restesACote(worktree)];
+  if (!aVoir.length || enRebase(worktree)) return [];
   const git = gitIci(worktree), lignes = [];
-  for (const c of copiesDeCote(dossier)) {
-    const ici = join(worktree, c.f), abouti = Boolean(c.sha) && git('merge-base', '--is-ancestor', c.sha, 'HEAD').status === 0;
-    if (!abouti && !existsSync(ici) && git('cat-file', '-e', `HEAD:${c.f}`).status !== 0) {
-      try {
-        if (poserSansEcraser(c.chemin, ici)) lignes.push(`base de formatage non suivie remise en place (L1076) : ${c.f} — le rebase n'a pas abouti`);
-      } catch (e) {
-        lignes.push(`base de formatage non suivie NON remise en place (L1076) : ${c.f} — ${e.message} ; sa copie reste dans ${c.chemin}`);
-        continue;
-      }
+  for (const c of aVoir) {
+    try {
+      const pourquoi = c.role === 'prise' ? 'retrouvée à côté de sa place après un arrêt pendant sa mise de côté' : 'le rebase n\'a pas abouti';
+      const posee = due(git, worktree, c) && poserSansEcraser(c.chemin, join(worktree, c.f));
+      rmSync(c.chemin, { force: true });
+      if (posee) lignes.push(`base de formatage non suivie remise en place (L1076) : ${c.f} — ${pourquoi}`);
+    } catch (e) {
+      lignes.push(`base de formatage non suivie NON remise en place (L1076) : ${c.f} — ${e.message} ; sa copie reste dans ${c.chemin}`);
     }
-    rmSync(c.chemin, { force: true });
   }
-  if (!copiesDeCote(dossier).length) rmSync(dossier, { recursive: true, force: true });
+  if (rangees && !copiesDeCote(dossier).length) rmSync(dossier, { recursive: true, force: true });
   return lignes;
 }
 

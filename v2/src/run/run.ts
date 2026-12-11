@@ -113,7 +113,7 @@ function tenir(e: Etat): void {
 function tenu(e: Etat, o: Opts, corps: () => Etat): Etat {
   tenir(reprendreTravail(e)); const retirer = inscrireCreneau(e); // le run vivant prend un créneau de sessions (../verrou.ts)
   try {
-    rendreGelsDeCote(e.worktree).forEach((l) => o.out(l)); return dansGroupe(e, o.out, corps); // L1076 (revue r2) : un run coupé entre le retrait et le rebase reprend sur un worktree complet, avant toute session ; ce qu'un run tué a laissé est arrêté ; tout ce que le run lance porte sa marque, fin() l'arrête
+    return dansGroupe(e, o.out, corps); // ce qu'un run tué a laissé est arrêté ; tout ce que le run lance porte sa marque, fin() l'arrête
   } catch (x) {
     e.etat = 'echec'; e.detail = `erreur pendant le run : ${(x as Error).message ?? x}`;
     return fin(e, o);
@@ -164,7 +164,7 @@ function commandesDuRun(e: Etat, out: (l: string) => void): string[] {
 export const LIEN_HOTE = /^CLAUDE_(PID|SSH_\w+|CODE_(CHILD_SESSION|MESSAGING_\w+|SDK_HAS_HOST_AUTH_REFRESH|HOST_SESSION_ID|SESSION_ID))$/;
 /** `sujet` : une session qui ne fait pas le travail demandé (la résolution d'un conflit) ; ses messages ne remplacent pas le rapport du travail. */
 function session(e: Etat, prompt: string, o: Opts, neuve = false, sujet?: string): boolean {
-  if (!neuve && sujet !== SUJET_QA) retirerRegenerations(e.worktree, e.id, e.base); // la session ne travaille jamais par-dessus la régénération (rien pendant un rebase en cours) ; ni la QA (L947), après l'intégration
+  rendreGelsDeCote(e.worktree).forEach((l) => o.out(l)); if (!neuve && sujet !== SUJET_QA) retirerRegenerations(e.worktree, e.id, e.base); // L1076 (revue r3) : la base mise de côté est rendue avant CHAQUE session (travail, reprise, correction, conflit refusé sans rebase en cours) ; la session ne travaille jamais par-dessus la régénération (rien pendant un rebase en cours) ; ni la QA (L947), après l'intégration
   const plafonnee = sessionPlafonnee(e.worktree, { sonde: o.sondeMemoire }), exec = o.exec ?? creerExecuteur('claude', 4 * 3600_000); // dans un scope systemd plafonné (run.memoryMax), la commande passée à l'exécuteur à chaque appel (les tests du run la voient)
   // Le modèle est celui du lancement, gardé dans l'état (une reprise par --reponse ne le change pas) ; un état ancien qui n'en a pas : opus.
   // porte.prodAccess (comme les vagues de la v1) : sans lui, ni kubectl, ni helm, ni KUBECONFIG ; avec lui, la session joue le banc du projet.

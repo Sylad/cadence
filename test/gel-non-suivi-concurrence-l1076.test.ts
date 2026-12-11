@@ -12,6 +12,8 @@ const pannes = vi.hoisted(() => ({
   rename: null as null | ((de: string, vers: string, reel: (a: string, b: string) => void) => void),
   copie: null as null | ((de: string, vers: string, reel: (a: string, b: string) => void) => void),
   lien: null as null | ((de: string, vers: string, reel: (a: string, b: string) => void) => void),
+  ouvre: null as null | ((chemin: string, mode: string, reel: () => number) => number), // openSync en création exclusive (revue r3)
+  ecrit: null as null | ((fd: number, contenu: Buffer, reel: (c: Buffer) => void) => void), // writeFileSync sur un descripteur (revue r3)
 }));
 vi.mock('node:fs', async (orig) => {
   const fs = await orig<Fs>();
@@ -20,6 +22,8 @@ vi.mock('node:fs', async (orig) => {
     renameSync: (a: string, b: string) => (pannes.rename ? pannes.rename(a, b, fs.renameSync) : fs.renameSync(a, b)),
     copyFileSync: (a: string, b: string) => (pannes.copie ? pannes.copie(a, b, fs.copyFileSync) : fs.copyFileSync(a, b)),
     linkSync: (a: string, b: string) => (pannes.lien ? pannes.lien(a, b, fs.linkSync) : fs.linkSync(a, b)),
+    openSync: (c: string, m: string) => (pannes.ouvre ? pannes.ouvre(c, m, () => fs.openSync(c, m)) : fs.openSync(c, m)),
+    writeFileSync: (c: string | number, d: Buffer, ...r: []) => (typeof c === 'number' && pannes.ecrit ? pannes.ecrit(c, d, (x) => fs.writeFileSync(c, x)) : fs.writeFileSync(c, d, ...r)),
   };
 });
 const { abandonnerRebase, rendreGelsDeCote, retirerGelsNonSuivis } = await import('../scripts/gel-du-run.mjs');
@@ -30,7 +34,7 @@ const LOCALE = '{"y|format":7}\n', NEUVE = '{"sauvee-pendant|format":1}\n';
 const REMISE = `base de formatage non suivie remise en place (L1076) : ${BASE} — le rebase n'a pas abouti`;
 const ecrire = (r: string, f: string, texte: string) => { mkdirSync(join(r, f, '..'), { recursive: true }); writeFileSync(join(r, f), texte); };
 const erreur = (code: string) => Object.assign(new Error(`${code}: panne simulée`), { code });
-afterEach(() => { pannes.rename = null; pannes.copie = null; pannes.lien = null; });
+afterEach(() => { pannes.rename = null; pannes.copie = null; pannes.lien = null; pannes.ouvre = null; pannes.ecrit = null; });
 afterAll(() => cleanupTempDirs());
 
 /** main et un worktree `lot` qui porte la base non suivie `LOCALE` ; main reçoit la sienne (`{}`) : le rebase la demande. */
@@ -187,6 +191,43 @@ describe('L1076, revue r2 — remise en place (mineur) : ni fichier tronqué, ni
     expect([readFileSync(b.ici, 'utf8'), fichiers(join(b.wt, '.cadence')), fichiers(deCote(b.wt))]).toEqual([NEUVE, ['analyse/format-ruff.json'], []]);
   });
 
+  // Revue r3 (mineur, gel-du-run.mjs:111-112) : sans liens, le code testait existsSync(place) puis faisait renameSync(tmp, place) ; une base écrite entre les
+  // deux était remplacée. La place est maintenant créée en exclusivité : aucun rename ne vise jamais la place de la base.
+  it('volume sans liens (revue r3) : une base écrite entre le test et la pose n\'est jamais écrasée — aucun rename vers la place, création exclusive refusée, base neuve gardée', () => {
+    const a = aRendre(); // la fenêtre d'avant : l'écriture arrive juste avant le rename vers la place
+    const vers: string[] = [];
+    pannes.lien = () => { throw erreur('EPERM'); };
+    pannes.rename = (de, v, reel) => { vers.push(v); if (v === a.ici) writeFileSync(a.ici, NEUVE); reel(de, v); };
+    const lignes = rendreGelsDeCote(a.wt);
+    expect(vers).not.toContain(a.ici); // un rename remplace ce qu'il trouve : il n'y en a plus vers la place
+    expect([lignes, readFileSync(a.ici, 'utf8')]).toEqual([[REMISE], LOCALE]); // personne n'a écrit : la base est rendue
+
+    const b = aRendre(); // la fenêtre d'aujourd'hui : l'écriture arrive juste avant la création exclusive
+    const modes: string[] = [];
+    pannes.lien = () => { throw erreur('EPERM'); };
+    pannes.ouvre = (c, m, reel) => { if (c === b.ici) { modes.push(m); writeFileSync(b.ici, NEUVE); } return reel(); };
+    expect(rendreGelsDeCote(b.wt)).toEqual([]); // rien n'est dit « remis »
+    expect(modes).toEqual(['wx']);
+    expect([readFileSync(b.ici, 'utf8'), fichiers(join(b.wt, '.cadence')), fichiers(deCote(b.wt))]).toEqual([NEUVE, ['analyse/format-ruff.json'], []]);
+  });
+
+  it('volume sans liens (revue r3) : disque plein pendant l\'écriture de la place — rien de tronqué n\'y reste, la copie est gardée et dite ; une place refusée pour une autre raison ne retire rien', () => {
+    const a = aRendre(), copie = join(deCote(a.wt), a.sha, BASE);
+    pannes.lien = () => { throw erreur('EPERM'); };
+    pannes.ecrit = (_fd, contenu, reel) => { reel(contenu.subarray(0, contenu.length >> 1)); throw erreur('ENOSPC'); };
+    expect(rendreGelsDeCote(a.wt)).toEqual([`base de formatage non suivie NON remise en place (L1076) : ${BASE} — ENOSPC: panne simulée ; sa copie reste dans ${copie}`]);
+    expect([existsSync(a.ici), fichiers(join(a.wt, '.cadence')), readFileSync(copie, 'utf8')]).toEqual([false, [], LOCALE]);
+    pannes.ecrit = null;
+    expect(rendreGelsDeCote(a.wt)).toEqual([REMISE]); // le passage suivant la rend entière
+    expect(readFileSync(a.ici, 'utf8')).toBe(LOCALE);
+
+    const b = aRendre(), copieB = join(deCote(b.wt), b.sha, BASE);
+    pannes.lien = () => { throw erreur('EPERM'); };
+    pannes.ouvre = (c, _m, reel) => { if (c === b.ici) { writeFileSync(b.ici, NEUVE); throw erreur('EACCES'); } return reel(); };
+    expect(rendreGelsDeCote(b.wt)).toEqual([`base de formatage non suivie NON remise en place (L1076) : ${BASE} — EACCES: panne simulée ; sa copie reste dans ${copieB}`]);
+    expect([readFileSync(b.ici, 'utf8'), readFileSync(copieB, 'utf8')]).toEqual([NEUVE, LOCALE]); // ce fichier n'est pas le nôtre : il n'est pas retiré
+  });
+
   it('une base réécrite entre le constat « place libre » et la pose (la porte rejouée, un éditeur) : elle est gardée, rien n\'est dit remis, la copie est oubliée', () => {
     for (const autreVol of [false, true]) {
       const { wt, ici, sha } = aRendre();
@@ -200,5 +241,75 @@ describe('L1076, revue r2 — remise en place (mineur) : ni fichier tronqué, ni
       expect([readFileSync(ici, 'utf8'), fichiers(join(wt, '.cadence')), fichiers(deCote(wt))]).toEqual([NEUVE, ['analyse/format-ruff.json'], []]);
       pannes.lien = null;
     }
+  });
+});
+
+// Revue r3 (mineur, gel-du-run.mjs:124-125) : en EXDEV, la base est d'abord renommée à côté d'elle (`.format-*.json.l1076-prise-<pid>`). Un arrêt juste après
+// la laissait là : ni à sa place, ni dans les copies, et rien ne la retrouvait.
+describe('L1076, revue r3 — arrêt pendant une mise de côté en EXDEV : la base « prise » à côté de sa place est retrouvée', () => {
+  const PRISE = '.cadence/analyse/.format-ruff.json.l1076-prise-424242';
+  const RETROUVEE = `base de formatage non suivie remise en place (L1076) : ${BASE} — retrouvée à côté de sa place après un arrêt pendant sa mise de côté`;
+  /** L'état qu'un arrêt laisse. Le nom de la base prise est celui que `deplacer` pose vraiment (lu au rename), au pid près ; `apresCopie` : la copie est rangée. */
+  const arret = (apresCopie: boolean) => {
+    const s = scene(), volume = autreVolume(s.wt);
+    let prise = '';
+    pannes.rename = (de, vers, reel) => { volume(de, vers, reel); if (de === s.ici) prise = vers; };
+    if (!apresCopie) pannes.copie = disquePlein; // la copie n'aboutit pas : le code rend la base, l'arrêt ne l'aurait pas fait
+    retirerGelsNonSuivis(s.wt, 'main');
+    expect(prise).toMatch(/\.cadence\/analyse\/\.format-ruff\.json\.l1076-prise-\d+$/);
+    expect(prise.replace(/\d+$/, '424242')).toBe(join(s.wt, PRISE));
+    if (!apresCopie) rmSync(s.ici);
+    writeFileSync(join(s.wt, PRISE), LOCALE);
+    pannes.rename = null; pannes.copie = null;
+    return s;
+  };
+
+  it('arrêt juste après la prise (ni base à sa place, ni copie) : la base est rendue telle quelle et dite, le reste est effacé ; un second appel ne dit plus rien', () => {
+    const { wt, ici } = arret(false);
+    expect([existsSync(ici), fichiers(deCote(wt)), fichiers(join(wt, '.cadence'))]).toEqual([false, [], [PRISE.slice('.cadence/'.length)]]);
+    expect(rendreGelsDeCote(wt)).toEqual([RETROUVEE]);
+    expect([readFileSync(ici, 'utf8'), fichiers(join(wt, '.cadence'))]).toEqual([LOCALE, ['analyse/format-ruff.json']]);
+    expect(rendreGelsDeCote(wt)).toEqual([]);
+    expect(readFileSync(ici, 'utf8')).toBe(LOCALE);
+  });
+
+  it('arrêt après la copie rangée, avant l\'effacement de la base prise : la base est rendue une seule fois (par sa copie), le reste est effacé', () => {
+    const { wt, ici } = arret(true);
+    expect(fichiers(deCote(wt))).toHaveLength(1);
+    expect(rendreGelsDeCote(wt)).toEqual([REMISE]);
+    expect([readFileSync(ici, 'utf8'), fichiers(join(wt, '.cadence')), fichiers(deCote(wt))]).toEqual([LOCALE, ['analyse/format-ruff.json'], []]);
+  });
+
+  it('le rebase a passé depuis (HEAD suit la base de la cible) : la base prise est oubliée, celle de la cible n\'est pas touchée', () => {
+    const { wt, ici } = arret(true);
+    rmSync(join(wt, PRISE)); // git refuserait le rebase ? non : ce nom n'est pas sur la cible ; on le retire puis le remet pour ne mesurer que la remise
+    expect(rebase(wt).status).toBe(0);
+    writeFileSync(join(wt, PRISE), LOCALE);
+    expect(rendreGelsDeCote(wt)).toEqual([]);
+    expect([readFileSync(ici, 'utf8'), git(wt, 'status', '--porcelain', '--untracked-files=all'), fichiers(deCote(wt))]).toEqual(['{}\n', '', []]);
+  });
+
+  it('une base plus récente a pris la place : elle est gardée, la base prise est oubliée, rien n\'est dit ; pendant un rebase en cours, rien n\'est touché', () => {
+    const a = arret(false);
+    writeFileSync(a.ici, NEUVE);
+    expect(rendreGelsDeCote(a.wt)).toEqual([]);
+    expect([readFileSync(a.ici, 'utf8'), fichiers(join(a.wt, '.cadence'))]).toEqual([NEUVE, ['analyse/format-ruff.json']]);
+
+    const b = arret(false), enCours = resolve(b.wt, git(b.wt, 'rev-parse', '--git-path', 'rebase-merge'));
+    mkdirSync(enCours);
+    expect(rendreGelsDeCote(b.wt)).toEqual([]);
+    expect([existsSync(b.ici), readFileSync(join(b.wt, PRISE), 'utf8')]).toEqual([false, LOCALE]);
+    rmSync(enCours, { recursive: true });
+    expect(rendreGelsDeCote(b.wt)).toEqual([RETROUVEE]);
+  });
+
+  it('seuls les restes de la mise de côté sont lus : une copie de travail (peut-être partielle) est effacée, jamais posée ; un voisin d\'un autre nom reste', () => {
+    const { wt, ici } = scene();
+    rmSync(ici);
+    const voisins = ['.format-ruff.json.l1076-copie-7', '.format-ruff.json.l1076-prise-x', '.lint.json.l1076-prise-7', 'format-ruff.json.l1076-prise-7', '.format-ruff.json.l1076-prise-7.bak'];
+    for (const v of voisins) writeFileSync(join(wt, '.cadence/analyse', v), '{"tronqu');
+    expect(rendreGelsDeCote(wt)).toEqual([]);
+    expect(existsSync(ici)).toBe(false);
+    expect(fichiers(join(wt, '.cadence/analyse'))).toEqual(voisins.slice(1).sort());
   });
 });

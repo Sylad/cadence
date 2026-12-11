@@ -6,7 +6,7 @@ export function lignesGelCommite(commits: string[]): string[];
 export function commiterLeGel(p: { worktree: string; cible: string; cmds: string[]; lot?: string; id: string }): string[];
 /** Avant un rebase sur `cible` : met de côté les bases de formatage non suivies que la cible porte déjà (L1076) ; rend les lignes à dire au journal. */
 export function retirerGelsNonSuivis(worktree: string, cible: string): string[];
-/** Hors d'un rebase en cours : rend les bases mises de côté dont le rebase n'a pas abouti (HEAD ne descend pas du sha visé), oublie les autres (L1076, revue r2). */
+/** Hors d'un rebase en cours : rend les bases mises de côté dont le rebase n'a pas abouti (HEAD ne descend pas du sha visé), oublie les autres (L1076, revue r2) ; retrouve aussi la base laissée à côté de sa place par un arrêt en EXDEV. À appeler avant chaque session du run (revue r3). */
 export function rendreGelsDeCote(worktree: string): string[];
 /** Abandonne un rebase en cours, puis rend les bases mises de côté (`rendreGelsDeCote`, L1076) ; rend les lignes à dire au journal. */
 export function abandonnerRebase(worktree: string): string[];

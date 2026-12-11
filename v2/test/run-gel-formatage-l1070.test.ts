@@ -160,10 +160,18 @@ describe('cadence run : la base de formatage gelée au premier passage est commi
     const yaml = (r: string) => `( [ "$(pwd -P)" = "$(cd ${r} && pwd -P)" ] || echo local > report.json ) && `;
     writeFileSync(join(repo, 'cadence.yaml'), readFileSync(join(repo, 'cadence.yaml'), 'utf8').replace('test: "', `test: "${yaml(repo).replace(/"/g, '\\"')}`));
     git(repo, 'add', '-A'); git(repo, ...ID, 'commit', '-qm', 'porte : report.json');
-    const { l, out } = io();
-    const e = executerRun({ repo, demande: 'Ajoute b', lot: 'L9', exec: fauxClaude([ecrit('src/b.py', 'y = 2\n'), () => {}]), out });
+    // Revue r3 (majeur) : la session de conflit lancée après ce rebase refusé tournait sur un worktree SANS la base (rendue seulement après elle).
+    const { l, out } = io(), vue: (string | null)[] = [];
+    const lit = (cwd: string) => { vue.push(existsSync(join(cwd, BASE)) ? readFileSync(join(cwd, BASE), 'utf8') : null); out('<session de conflit>'); };
+    const e = executerRun({ repo, demande: 'Ajoute b', lot: 'L9', exec: fauxClaude([ecrit('src/b.py', 'y = 2\n'), lit]), out });
     const journal = l.join('\n');
     expect(e.etat, journal).toBe('conflit');
+    expect(e.conflits?.map((c) => c.fichiers), journal).toEqual([[]]); // refusé sans conflit : c'est bien la session de conflit qui a tourné
+    expect(vue.map((v) => v && JSON.parse(v)), journal).toEqual([{ 'src/vieux.py|format': 1 }]); // elle lit la base, entière
+    expect(vue[0]).not.toBe('{"src/vieux.py|format":1}'); // la sienne (écrite par la porte), pas celle de la cible
+    const dite = l.indexOf(`base de formatage non suivie remise en place (L1076) : ${BASE} — le rebase n'a pas abouti`);
+    expect(dite, journal).toBeGreaterThanOrEqual(0);
+    expect(dite).toBeLessThan(l.indexOf('<session de conflit>')); // rendue et dite AVANT que la session parte
     expect(git(repo, 'log', '--format=%s', 'main')).not.toContain('feat(L9): src/b.py');
     const retraits = l.filter((x) => x.startsWith(`base de formatage non suivie retirée avant le rebase (L1076) : ${BASE}`));
     const remises = l.filter((x) => x === `base de formatage non suivie remise en place (L1076) : ${BASE} — le rebase n'a pas abouti`);
@@ -171,6 +179,23 @@ describe('cadence run : la base de formatage gelée au premier passage est commi
     expect(remises, journal).toHaveLength(retraits.length); // chaque retrait suivi d'un rebase raté est rendu
     expect(git(e.worktree, 'status', '--porcelain', '--untracked-files=all').split('\n').sort()).toEqual([`?? ${BASE}`, '?? report.json']);
     expect(JSON.parse(readFileSync(join(e.worktree, BASE), 'utf8'))).toEqual({ 'src/vieux.py|format': 1 });
+  });
+
+  it('L1076 r3 : vrai conflit (rebase en cours) : la session de conflit voit la base de la cible, rien n\'est rendu par-dessus ; résolu, le lot s\'intègre', () => {
+    const repo = refusEtBase((r) => `echo 'y = 3' > ${r}/src/b.py`); // la cible ajoute le même fichier que le run : conflit d'ajout
+    const { l, out } = io(), vue: (string | null)[] = [];
+    const resout = (cwd: string) => {
+      vue.push(existsSync(join(cwd, BASE)) ? readFileSync(join(cwd, BASE), 'utf8') : null);
+      writeFileSync(join(cwd, 'src/b.py'), 'y = 2\ny = 3\n'); git(cwd, 'add', 'src/b.py');
+      execFileSync('git', [...ID, 'rebase', '--continue'], { cwd, env: { ...process.env, GIT_EDITOR: 'true' } });
+    };
+    const e = executerRun({ repo, demande: 'Ajoute b', lot: 'L9', exec: fauxClaude([ecrit('src/b.py', 'y = 2\n'), resout, () => {}]), out });
+    const journal = l.join('\n');
+    expect(e.conflits?.map((c) => [c.fichiers, c.resolu]), journal).toEqual([[['src/b.py'], true]]);
+    expect(vue, journal).toEqual(['{"src/vieux.py|format":1}']); // celle de la cible, que le rebase en cours a posée
+    expect(journal).not.toContain('remise en place');
+    expect(e.etat, journal).toBe('integre');
+    expect(git(repo, 'show', `main:${BASE}`)).toBe('{"src/vieux.py|format":1}');
   });
 
   // Revue r2 de L1076 (second avis, majeur) : après un rebase PASSÉ, la copie mise de côté restait ; la cible supprimait la base pendant la porte suivante,

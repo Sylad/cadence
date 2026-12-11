@@ -325,4 +325,15 @@ describe('L1076, revue r2 — la copie mise de côté ne survit pas à un rebase
       ['{"a":{"x":1}}', '{"a":{"x":2}}'], ['{"a":{"x":1}}', '{"a":{}}'], ['{"a":1}', '{"a":"1"}'], ['{"a":[]}', '{"a":{}}'], ['{"a":null}', '{}'], ['true', '1']]) expect(dit(a, b), `${a} / ${b}`).toMatch(DIFFERENTE);
     for (const [a, b] of [['42', '42.0'], ['{"a":{"x":1,"y":[1,{"p":1,"q":2}]},"b":2}', '{ "b": 2, "a": { "y": [1, { "q": 2, "p": 1 }], "x": 1 } }'], ['[]', '[ ]']]) expect(dit(a, b), `${a} / ${b}`).toMatch(IDENTIQUE);
   });
+
+  // Revue r3 (mineur) : les nombres étaient comparés par String(valeur lue) : deux nombres que JavaScript lit pareil (Infinity, le même flottant) étaient
+  // dits « identique ». Ils sont comparés tels qu'ils sont écrits, sous une forme décimale exacte.
+  it('comparaison des nombres (revue r3) : tels qu\'écrits — 1e400 et 2e400, 2^53 et 2^53+1 sont « différente » ; 1, 1.0, 10e-1 et 0.1e1 sont « identique »', () => {
+    const dit = (locale: string, cible: string) => retirerGelsNonSuivis(scene({ [BASE]: locale }, { [BASE]: cible }).wt, 'main')[0];
+    const DIFFERENTE = /, différente de celle du worktree : celle de la cible fait foi$/, IDENTIQUE = /versionnée, identique$/;
+    for (const [a, b] of [['1e400', '2e400'], ['{"x|format":9007199254740992}', '{"x|format":9007199254740993}'], ['-1e400', '1e400'], ['1e-400', '2e-400'],
+      ['0.1', '0.10000000000000000001'], ['[1]', '[10]'], ['1', '-1'], ['1e2', '1e3'], ['12', '21'], ['100', '1']]) expect(dit(a, b), `${a} / ${b}`).toMatch(DIFFERENTE);
+    for (const [a, b] of [['1', '1.0'], ['1', '10e-1'], ['1', '0.1e1'], ['1e400', '10e399'], ['{"a":1E2}', '{"a":100}'], ['{"a":1e+2}', '{"a":100.00}'], ['0', '0.0'], ['0', '-0'], ['0e5', '0'],
+      ['-2.50', '-25e-1'], ['9007199254740993', '9007199254740993.0'], ['[1200]', '[1.2e3]']]) expect(dit(a, b), `${a} / ${b}`).toMatch(IDENTIQUE);
+  });
 });

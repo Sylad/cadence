@@ -2,8 +2,8 @@
   "id": "D-63",
   "texte": "l'océan dees commit sur la maquettee me semble etre trié par ordre décroissant de commit",
   "date": "2026-12-11T15:14",
-  "etat": "ouverte",
-  "preuve": null,
+  "etat": "livrée",
+  "preuve": "cadence main 699411c9 (L1126/t4, revue conforme 9b85edcb) ; capture de la vraie salle tmp/salle/t4-ocean-1440.png le 11-12 15 h 48 : océan trié par commits décroissants, sélecteur « Trier : commits · priorité »",
   "lots": [
     "L1126/t4"
   ],

@@ -15,6 +15,10 @@
     {
       "date": "2026-12-11T15:15",
       "texte": "Sylvain : « ok reco » → l'océan est trié par commits décroissants (comme la maquette) ; la spec v3 est alignée."
+    },
+    {
+      "date": "2026-12-11T15:16",
+      "texte": "Sylvain : « limite avoir le choix du tris, ca pourrait être util » → un sélecteur de tri sur l'océan : commits (décroissant, par défaut) ou priorité (`priority:`), choix gardé dans le navigateur."
     }
   ]
 }

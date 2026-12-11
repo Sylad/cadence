@@ -39,7 +39,13 @@ export const estQuestion = (r) => r.statut === 'attend' && !/^quota/.test(r.rais
  * lui aussi (« run du moteur sans fin écrite »).
  */
 const ABANDON_MS = 24 * 3600_000;
-export const abandonne = (r, maintenant = Date.now()) => (r.statut === 'bloque' || (r.statut === 'attend' && !estQuestion(r)) || (!!r.moteur && r.statut === 'vol'))
+/**
+ * Un run dont rien ne prouve qu'il vole encore (L1126/t7) : vu par le moteur seulement, ou resté de la dernière lecture d'une machine qu'on ne
+ * lit plus (`cache`, posé par le serveur). Il n'est jamais dit bloqué pour son âge ; en vol, il se replie 24 h après son dernier signe, ou dès
+ * qu'un run plus récent de son lot existe (remplacant).
+ */
+export const nonProuve = (r) => !!r.moteur || !!r.cache;
+export const abandonne = (r, maintenant = Date.now()) => (r.statut === 'bloque' || (r.statut === 'attend' && !estQuestion(r)) || (nonProuve(r) && r.statut === 'vol'))
   && maintenant - Date.parse(r.fin ?? r.dernier) > ABANDON_MS;
 /** Une question posée il y a plus de 2 h (spec v3, R5) : elle sort du ciel et reste dans le bandeau du haut, en ambre, tant qu'on n'y a pas répondu. */
 const QUESTION_ANCIENNE_MS = 2 * 3600_000;
@@ -47,8 +53,11 @@ export const questionAncienne = (r, maintenant = Date.now()) => estQuestion(r) &
 /**
  * Un run arrêté (bloqué ou en attente) dont le lot a été relancé depuis, sur quelque machine que ce soit : remplacé, il n'est plus dans le ciel
  * (revue du 10-12 23 h 45 : trois runs arrêtés d'un lot relancé restaient dans le ciel et comptaient « en vol »). Rend le run qui l'a remplacé.
+ * L1126/t7 (revue de t6, majeur 1) : un run en vol que rien ne prouve (vu par le moteur seulement, ou resté en cache d'une machine qu'on ne lit
+ * plus) est remplacé de même — le lot relancé à la main sur une autre machine n'écrit aucune ligne `LANCÉ`, seul le run lu là-bas le dit. Un run
+ * en vol lu sur sa machine ne l'est jamais : deux runs vivants d'un même lot sont deux avions.
  */
-export const remplacant = (r, tous = []) => (r.statut === 'bloque' || r.statut === 'attend') && r.lot
+export const remplacant = (r, tous = []) => (r.statut === 'bloque' || r.statut === 'attend' || (r.statut === 'vol' && nonProuve(r))) && r.lot
   ? tous.filter((x) => x !== r && x.projet === r.projet && x.lot === r.lot && x.debut > r.debut).sort((a, b) => b.debut.localeCompare(a.debut))[0] : undefined;
 /**
  * Hors du ciel, dans la ligne repliée sous lui : abandonné (plus de 24 h sans bouger), remplacé par un run plus récent du même lot, ou arrêté

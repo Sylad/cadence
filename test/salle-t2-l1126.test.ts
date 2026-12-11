@@ -155,10 +155,11 @@ describe('L1126/t2, vu par le lead sur la vraie salle (10-12 23 h 45)', () => {
   it('8. compteurs : une ligne portée par deux sources ou deux machines compte une fois, un run vu par deux machines aussi ; rien d’hier', () => {
     const hier = new Date(2026, 11, 9, 23, 50).toISOString();
     const L = (heure: string, type: string, lot: string, machine = '') => ({ ...ligne(heure, type, 'x', { lot, machine }) });
-    // la même ligne lue ici (machine nommée par la source) et exportée par deux autres machines (leur nom), puis une ligne d'hier
-    const sources = [L(a(9), 'revue', 'api:L2', 'portable'), L(a(9), 'revue', 'api:L2', 'tour'), L(a(9), 'revue', 'api:L2', 'ci'), L(hier, 'revue', 'api:L3'),
-      L(a(9, 5), 'lancé', 'api:L9', 'portable'), L(a(9, 5), 'lancé', 'api:L9', 'tour'), L(hier, 'lancé', 'api:L8'),
-      L(a(10), 'intégré-auto', 'api:L9', 'portable'), L(a(10), 'intégré-auto', 'api:L9', 'ci')];
+    // la même ligne lue ici et exportée par deux autres machines, puis une ligne d'hier. L1126/t7 (revue de t6, mineur 3) : la machine d'une ligne
+    // est celle que la ligne écrit (spec v3, R3), la même d'où qu'on la lise — ce test donnait à chaque copie le nom de la machine qui la lisait
+    const sources = [L(a(9), 'revue', 'api:L2'), L(a(9), 'revue', 'api:L2'), L(a(9), 'revue', 'api:L2'), L(hier, 'revue', 'api:L3'),
+      L(a(9, 5), 'lancé', 'api:L9', 'portable'), L(a(9, 5), 'lancé', 'api:L9', 'portable'), L(hier, 'lancé', 'api:L8'),
+      L(a(10), 'intégré-auto', 'api:L9'), L(a(10), 'intégré-auto', 'api:L9')];
     const r1 = { ...run('r1', a(8)), lot: 'L1' }, fini = { ...run('r2', a(8, 30)), lot: 'L2', statut: 'fini' as const, integre: 'abc', fin: a(9, 30) };
     const runs = [r1, { ...r1, machine: 'ci' }, fini, { ...fini, machine: 'portable' }, { ...run('r0', hier), lot: 'L0', statut: 'fini' as const, integre: 'def', fin: hier }];
     expect(compteursDuJour(runs, sources, T)).toEqual({ lances: 3, integresSeuls: 2, revues: 1 }); // r1, r2, L9 ; r2 et L9 ; la revue de L2
@@ -167,6 +168,10 @@ describe('L1126/t2, vu par le lead sur la vraie salle (10-12 23 h 45)', () => {
     // minuit local : une ligne de 00 h 01 compte, celle de 23 h 59 la veille non
     expect(compteursDuJour([], [L(new Date(2026, 11, 10, 0, 1).toISOString(), 'revue', 'api:L4'), L(new Date(2026, 11, 9, 23, 59).toISOString(), 'revue', 'api:L5')], T).revues).toBe(1);
     expect(dedoublonner(sources).length).toBe(5);
+    // l'autre côté (L1126/t7) : la même heure, le même lot, le même texte sur deux machines sont deux lignes, et deux lancements
+    const deux = [L(a(9, 5), 'lancé', 'api:L9', 'portable'), L(a(9, 5), 'lancé', 'api:L9', 'tour')];
+    expect(dedoublonner(deux).length).toBe(2);
+    expect(compteursDuJour([], deux, T).lances).toBe(2);
   });
 
   it('8. le serveur : un journal lu ici et exporté par une machine distante donne une ligne au fil et compte une fois', async () => {

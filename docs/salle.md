@@ -71,9 +71,11 @@ the error and the path of the key.
 A machine that stops writing its state (a closed laptop, a sync that stopped) leaves a file that still reads. Past 5 minutes, a
 snapshot that no longer changes is called frozen: the route turns amber and dashed, « figée depuis 14:27 » under it and « 1 figée »
 in the title, and its runs in flight say « vu à 14:27 » instead of a flight time that keeps growing. A machine whose clock is late
-but whose snapshot changes at each read is not frozen. The runs of a frozen or unreachable machine do not stay in flight for ever:
-with no sign of life for `bloqueApres` minutes on the room's own clock, a run in flight is « bloqué » (« sans événement depuis
-N min »), since its machine is no longer there to say so.
+but whose snapshot changes at each read is not frozen. The runs left from the last read of a frozen or unreachable machine are
+never « bloqué » for their age: a healthy run lasts 93 to 124 min without a sign, and it is the machine that is no longer read, not
+the run that stopped. The machine says so (« non lue depuis HH:MM », « figée depuis HH:MM », and the grey banner); its runs stay as
+they were read, in grey, until the engine's log says otherwise (below), a newer run of their lot exists, or 24 h have passed since
+their last sign of life (they then leave the sky for the folded line).
 
 ## Steps: what the route shows
 
@@ -103,7 +105,7 @@ A run's status:
 |---|---|
 | en vol (green) | `en-cours`, its process alive, a sign of life less than `bloqueApres` minutes ago |
 | attend (amber) | a question is waiting for an answer (`attente`), or a quota; a question older than 2 h leaves the sky and stays in the amber banner (« question posée depuis hier 19 h 12 · hors place ») |
-| bloqué (red) | red gate with no correction left, unresolved conflict, refused integration, failed session, no commit, cost cap, dead process, or `bloqueApres` minutes without a sign of life (also on a frozen or unreachable machine, counted by the room) |
+| bloqué (red) | red gate with no correction left, unresolved conflict, refused integration, failed session, no commit, cost cap, dead process, or `bloqueApres` minutes without a sign of life, counted by the machine that runs it — never by the room for a machine it no longer reads |
 | intégré (magenta) | integrated; its plane flashes on the `Intégré` beacon and leaves the sky 2 min later |
 
 A sign of life is the last write of the run's state, lock or `--fond` log, or of the transcript of its Claude Code session. A session
@@ -148,7 +150,7 @@ machine) is one line: same time, type, lot and text. An ISO time with `Z`, an of
 ## A machine that cannot be read
 
 When the room cannot read a machine (`ssh` refused, `cadence` absent on it…), it keeps what the engine's log knows: a `LANCÉ <machine>
-<project>:<lot>` line with no later line of that lot on that machine is a run in flight there. Its plane is an outline with a dotted
+<project>:<lot>` line whose lot the log has not ended since is a run in flight there. Its plane is an outline with a dotted
 halo and no trail, in the `Code` column, named `project:lot · vu par le moteur, dernière ligne il y a N min`; it counts in « runs en vol », and « À bord » says
 « détail non lu (machine non lue) » for its Session and Porte boxes. The margin says « non lue depuis HH:MM » (the first failure in a
 row) and « runs du journal du moteur »; a grey banner names the machines not read, with the reason in a few words
@@ -162,7 +164,16 @@ machine where to answer); `ÉCHEC`, `ARRÊT` or `REFUS` blocks it (red, « bloqu
 sign of life. With no end written 24 h after its last line, it leaves the sky and « runs en vol » for the folded line:
 « run du moteur sans fin écrite — vérifier sur <machine> », with no command (it is not a run of `cadence run`, `--clore` cannot
 close it). The room keeps 48 h of the log for these runs only; the log and the counters keep 24 h. `cadence salle --etat` exports
-the lines of the last 48 h, all of them, so a log read through another machine folds its runs the same way. An engine restarted
+the lines of the last 48 h, all of them, so a log read through another machine folds its runs the same way.
+The same words apply to the runs left from the last read of a machine no longer read (unreachable or frozen): the engine's log wins
+over what is left of its last read. A run the log says finished (`FINI`, `INTÉGRÉ…`, `RELANCE`…) or launched again (a later `LANCÉ` of
+its lot, on its machine or another) leaves the room, and the relaunch enters it as a run of the log; `QUESTION`, `ÉCHEC`, `ARRÊT` or
+`REFUS` changes its state as above. A run's own `LANCÉ` is the one of its machine written from 10 min before its start to 1 min after.
+A run in flight that nothing proves (known from the log only, or left from the last read of such a machine) also leaves the sky and
+« runs en vol » as soon as a newer run of the same `project:lot` exists on any machine — a lot launched again by hand elsewhere writes
+no `LANCÉ` — and the folded line says « relancé à HH:MM »; a run of the log stopped by an `ARRÊT … par le lead` line says « arrêté
+par le lead » once folded. Two runs in flight of one lot, both read on their machines, stay two planes. Two `LANCÉ` of one lot in
+the same minute on two machines are two lines: a line read through several machines counts once only when its machine is the same. An engine restarted
 after being killed cannot be told from a silent one: a `LANCÉ` left without `FINI` flies until its 24 h, and the new engine's lines
 for other lots are not that run's. Its project is the one the line names: a project of the folder, or the main repository of a worktree of one of them (read in
 git: `cadence-L1126_t1`, a worktree of `cadence`, is `cadence`); a worktree already removed by its name, when it is a project of the

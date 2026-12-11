@@ -153,13 +153,17 @@ export function etatsDeLaVue(vue, maintenant = Date.now()) {
   };
 }
 
+/** Un run vu par le moteur seulement, que le journal dit arrêté par le lead (« ARRÊT <machine> <lot> : … par le lead »). */
+export const arretDuLead = (r) => !!r.moteur && r.statut === 'bloque' && /^arr[êe]t écrit par le moteur\b.*\bpar le lead\b/i.test(r.raison ?? '');
+
 /**
  * La ligne repliée d'un run sorti du ciel : `texte`, et `commande` quand une commande le nettoie. Un run vu par le moteur seulement (L1126/t6) :
  * « run du moteur sans fin écrite — vérifier sur <machine> », sans commande (ce n'est pas un run de `cadence run`).
  */
 export function ligneRepliee({ run: r, nettoyer, relance, arrete }, maintenant = Date.now()) {
   const ou = `${etiquetteRun(r)} sur ${r.machine}, `;
-  if (r.moteur) return { texte: `${ou}run du moteur sans fin écrite — vérifier sur ${r.machine}` };
+  // L1126/t7 (revue de t6, mineur 4) : relancé depuis, ou arrêté par le lead (« ARRÊT … par le lead » au journal), on sait ce qu'il est devenu
+  if (r.moteur) return { texte: relance ? `${ou}relancé à ${hhmm(relance)}` : arretDuLead(r) ? `${ou}arrêté par le lead` : `${ou}run du moteur sans fin écrite — vérifier sur ${r.machine}` };
   const quoi = relance ? `relancé à ${hhmm(relance)}` : arrete ? `arrêté vers ${hhmm(arrete)}` : `sans bouger depuis ${duree(minutesDepuis(depuisBloque(r), maintenant))}`;
   return { texte: `${ou}${quoi} — nettoyer :`, commande: nettoyer };
 }
@@ -169,8 +173,10 @@ export function ligneRepliee({ run: r, nettoyer, relance, arrete }, maintenant =
  * arrêté ou son lot relancé ; les runs vus par le moteur seulement sont comptés à part (on ne sait pas s'ils sont arrêtés : L1126/t6).
  */
 export function titreReplies(abandonnes) {
-  const lus = abandonnes.filter((x) => !x.run.moteur), nm = abandonnes.length - lus.length, s = (n) => (n > 1 ? 's' : '');
-  const mot = lus.every((x) => !x.relance && !x.arrete) ? 'abandonné' : 'arrêté';
+  // un run du moteur relancé depuis, ou arrêté par le lead, n'est pas « sans fin écrite » : il est arrêté, compté avec les autres (L1126/t7)
+  const sansFin = (x) => !!x.run.moteur && !x.relance && !arretDuLead(x.run);
+  const lus = abandonnes.filter((x) => !sansFin(x)), nm = abandonnes.length - lus.length, s = (n) => (n > 1 ? 's' : '');
+  const mot = lus.every((x) => !x.relance && !x.arrete && !x.run.moteur) ? 'abandonné' : 'arrêté';
   return [lus.length ? `${lus.length} run${s(lus.length)} ${mot}${s(lus.length)}` : '', nm ? `${nm} run${s(nm)} du moteur sans fin écrite` : ''].filter(Boolean).join(' · ');
 }
 
@@ -202,14 +208,15 @@ export const nonLueDepuis = (m) => m.lu ?? m.erreurDepuis;
 
 /**
  * Le bandeau des machines non lues (spec v3, zone 2) : une ligne par (heure, raison), ses machines nommées ensemble ; `moteur` quand leurs runs
- * viennent du journal du moteur.
+ * viennent du journal du moteur et sont dans le ciel.
  */
-export function bandeauNonLues(vue) {
-  const groupes = new Map();
+export function bandeauNonLues(vue, maintenant = Date.now()) {
+  // L1126/t7 : « dessinés en contour » ne se dit que d'un run du journal encore dans le ciel (replié — relancé, 24 h — il n'y est plus dessiné)
+  const groupes = new Map(), tous = runsDe(vue), auCiel = (r) => !!r.moteur && !horsDuCiel(r, maintenant, tous) && !questionAncienne(r, maintenant);
   for (const m of vue.machines.filter((x) => x.erreur)) {
     const depuis = nonLueDepuis(m), raison = raisonNonLue(m), k = `${depuis ? hhmm(depuis) : ''}|${raison}`;
     const g = groupes.get(k) ?? { noms: [], depuis: depuis ? hhmm(depuis) : '', raison, moteur: false };
-    g.noms.push(m.nom); g.moteur ||= m.runs.some((r) => r.moteur);
+    g.noms.push(m.nom); g.moteur ||= m.runs.some(auCiel);
     groupes.set(k, g);
   }
   return [...groupes.values()].map((g) => {

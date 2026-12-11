@@ -43,6 +43,12 @@ export interface RunSalle {
    * machine qu'on ne lit pas. Dessiné en contour, son détail (session, porte) n'est pas lu ; jamais bloqué par une durée de silence (L1126/t6).
    */
   moteur?: boolean;
+  /**
+   * Resté de la dernière lecture réussie d'une machine qu'on ne lit plus à jour (injoignable ou figée), et pas fini alors (L1126/t7) : rien ne
+   * prouve qu'il vole encore. Jamais bloqué par son âge ; le journal du moteur l'emporte sur lui (salle-evenements.ts, runsDuCache), un run plus
+   * récent de son lot le sort du ciel, et la page le replie 24 h après son dernier signe de vie.
+   */
+  cache?: boolean;
 }
 
 /** Un événement du fil de bord : une ligne du journal documenté (heure, type, machine, lot, texte). */

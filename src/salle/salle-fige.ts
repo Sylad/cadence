@@ -1,8 +1,8 @@
 // L1126/t1 (revue du 10-12 21 h 42, majeur 1) : une machine distante dont l'instantané n'est plus réécrit. Un fichier d'état reste lisible quand
 // la machine qui l'écrit s'arrête (portable fermé, synchro coupée) : sans cette règle, ses runs resteraient « en vol » sans fin. Au-delà de
-// 5 min, l'instantané est dit figé ; et les runs d'une machine figée ou injoignable reçoivent ici la règle que leur machine n'applique plus :
-// sans signe de vie depuis `bloqueApres` minutes, un run en vol est bloqué.
-import type { MachineSalle, RunSalle } from './salle-types.js';
+// 5 min, l'instantané est dit figé. L1126/t7 : les runs d'une machine figée ou injoignable ne sont plus jamais dits « bloqués » pour leur âge ;
+// ils sont marqués `cache` (restés de sa dernière lecture), et c'est la machine qui dit qu'elle n'est plus lue.
+import type { MachineSalle } from './salle-types.js';
 
 /** L'âge au-delà duquel un instantané qui ne change plus est dit figé (une machine distante est relue toutes les 10 s). */
 export const FIGE_APRES_MS = 5 * 60_000;
@@ -26,24 +26,14 @@ function estFigee(s: SuiviLu, maintenant: number): boolean {
 }
 
 /**
- * Les runs d'une machine qu'on ne lit plus à jour (figée, injoignable) : un run « en vol » sans signe de vie depuis `bloqueApresMin` minutes, à
- * l'horloge de la salle, est bloqué, avec la raison et la reprise d'un run muet lu sur place (salle-etapes.ts). Les autres restent tels quels.
- */
-function runsPerimes(runs: RunSalle[], maintenant: Date, bloqueApresMin: number): RunSalle[] {
-  return runs.map((r): RunSalle => {
-    const muet = Math.floor((maintenant.getTime() - Date.parse(r.dernier)) / 60_000);
-    if (r.statut !== 'vol' || muet < bloqueApresMin) return r;
-    return { ...r, statut: 'bloque', raison: `sans événement depuis ${muet} min`, reprendre: r.reprendre ?? `cadence run --reponse ${r.id} "…"`,
-      etapes: r.etapes.map((e) => (e.etat === 'actif' ? { ...e, etat: 'rouge' } : e)) };
-  });
-}
-
-/**
  * Une machine telle que la vue la montre à l'instant `t` (`suivi` : ce qu'on a vu de son heure `lu`, rien pour une machine locale) : figée, elle
- * porte l'heure de son instantané ; figée ou injoignable, ses runs en vol muets depuis `bloqueApres` minutes sont bloqués.
+ * porte l'heure de son instantané. Figée ou injoignable, ses runs pas finis sont marqués `cache` : ils restent de sa dernière lecture, rien ne
+ * prouve qu'ils volent encore. L1126/t7 (revue de t6, majeur 2) : aucun n'est plus dit « bloqué » pour son âge — un run sain dure 93 à 124 min
+ * sans un signe, et c'est la machine qui n'est plus lue, pas le run qui s'est arrêté : cela se dit sur la machine (« non lue depuis HH:MM »,
+ * « figée depuis HH:MM »), pas sur ses runs.
  */
-export function aLInstant(lue: MachineSalle | undefined, suivi: SuiviLu | undefined, t: Date, bloqueApresMin: number): MachineSalle | undefined {
+export function aLInstant(lue: MachineSalle | undefined, suivi: SuiviLu | undefined, t: Date): MachineSalle | undefined {
   const figee = !!lue && !lue.erreur && !!suivi && estFigee(suivi, t.getTime());
   if (!lue || (!figee && !lue.erreur)) return lue;
-  return { ...lue, ...(figee ? { figeDepuis: suivi!.lu } : {}), runs: runsPerimes(lue.runs, t, bloqueApresMin) };
+  return { ...lue, ...(figee ? { figeDepuis: suivi!.lu } : {}), runs: lue.runs.map((r) => (r.statut === 'fini' ? r : { ...r, cache: true })) };
 }

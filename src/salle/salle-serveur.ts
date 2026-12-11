@@ -6,7 +6,9 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { basename, extname, join } from 'node:path';
 import { PACKAGE_ROOT } from '../session-claude/snapshot.js';
 import type { ConfigSalle, MachineConfig } from './salle-config.js';
-import { compteursDuJour, dedoublonner, etapesDesSources, filDeBord, livraisonConnue, lotConnu, prelectureConnue, projetConnu, runsDuMoteur } from './salle-evenements.js';
+import {
+  compteursDuJour, dedoublonner, etapesDesSources, filDeBord, livraisonConnue, lotConnu, prelectureConnue, projetConnu, runsDuCache, runsDuMoteur,
+} from './salle-evenements.js';
 import { aLInstant, suivreLu, type SuiviLu } from './salle-fige.js';
 import { runsLocaux } from './salle-local.js';
 import { commits30, echelle, journalDeLivraisons, worktreesDesProjets } from './salle-projets.js';
@@ -73,9 +75,13 @@ function composerVue(machines: (MachineSalle | undefined)[], lues0: Evenement[],
   };
   const lues = o.config.machines.map((m, i): MachineSalle => {
     const lue0 = machines[i] ?? { ...enTete(m), runs: [], enLecture: true }, lue = { ...lue0, runs: lue0.runs.map(leProjet) };
-    // spec v3, R2 : une machine qu'on ne lit pas garde les runs que le journal du moteur dit en vol sur elle (L1126/t6 : leur état vient des
-    // mots du moteur pour leur lot, jamais d'une durée de silence)
-    return lue.erreur ? { ...lue, runs: [...lue.runs, ...runsDuMoteur(m.nom, toutes, lue.runs)] } : lue;
+    // spec v3, R2 : une machine qu'on ne lit pas (ou plus à jour : figée) garde les runs que le journal du moteur dit en vol sur elle (L1126/t6 :
+    // leur état vient des mots du moteur pour leur lot, jamais d'une durée de silence). L1126/t7 (revue de t6, majeur 2) : le journal l'emporte
+    // aussi sur ce qui reste de sa dernière lecture — un run que le journal dit fini ou relancé quitte la salle, avant qu'on y cherche les runs
+    // du journal (la relance n'est plus masquée par l'ancien run resté en cache).
+    if (!lue.erreur && !lue.figeDepuis) return lue;
+    const cache = runsDuCache(m.nom, toutes, lue.runs);
+    return { ...lue, runs: [...cache, ...runsDuMoteur(m.nom, toutes, cache)] };
   });
   // revue L1126/t1 (majeur 2) : les étapes de source sont réparties sur les runs de toutes les machines à la fois — une ligne sans machine va à
   // un seul run de son lot, pas à un run par machine
@@ -162,7 +168,7 @@ export function serveurSalle(e: EntreesSalle) {
     const t = maintenant();
     for (const m of e.config.machines) if (m.lire === 'local') machines.set(m.nom, machineLocale(m, e, t, memoire));
     const sources = [...lireSources(e.config.sources, t, pannes, 2 * JOUR_MS), ...evenementsDistants(evsDistants, pannesDistantes, t)];
-    const vues = e.config.machines.map((m) => aLInstant(machines.get(m.nom), suivi.get(m.nom), t, e.config.bloqueApresMin));
+    const vues = e.config.machines.map((m) => aLInstant(machines.get(m.nom), suivi.get(m.nom), t));
     vue = composerVue(vues, sources, { config: e.config, projets: e.projets, commits, maintenant: t, sourcesDistantes: [...sourcesDistantes.values()].flat(),
       livraisons, worktrees: worktreesDesProjets(e.projets), ...(e.erreur ? { erreur: e.erreur } : {}) });
     const s = sansHeure(vue);

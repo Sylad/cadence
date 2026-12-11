@@ -172,8 +172,13 @@ describe.skipIf(!AVEC_CHROME)('L1126/t5 la page nourrie de la vraie salle, workt
     const { n: n2 } = await pageDeVues(1440, await vueFigee(a('08:25'), { journal: jusque }), fermer);
     const rouges = await n2.eval<string[]>(`[...document.querySelectorAll('#avions .appareil')].filter((g) => g.querySelector('[data-etiquette]').textContent.includes('vu par le moteur'))
       .map((g) => g.querySelector('[data-etiquette]').textContent)`);
-    expect(rouges).toEqual(['cadence:L1061 · vu par le moteur, dernière ligne il y a 37 min', 'cadence:L1083 · vu par le moteur, dernière ligne il y a 33 min',
-      'atlas-web:Q4/admin-7 · vu par le moteur, dernière ligne il y a 24 min']); // aucun « bloqué depuis »
+    // L1126/t7 (revue de t6, majeur 1) : atlas-web:Q4/admin-7, LANCÉ ci-runner à 08:01, n'est plus un avion — les états de la fixture (figés à
+    // 09:01) portent le run de ce lot relancé à la main sur portable à 08:34 (aucune ligne LANCÉ portable au journal, seulement son FINI) : un
+    // run plus récent du lot existe, celui du journal est replié « relancé à 08:34 »
+    expect(rouges).toEqual(['cadence:L1061 · vu par le moteur, dernière ligne il y a 37 min', 'cadence:L1083 · vu par le moteur, dernière ligne il y a 33 min']); // aucun « bloqué depuis »
+    await n2.eval(`document.querySelector('#abandonnes').open = true`);
+    expect(await n2.eval<string[]>(`[...document.querySelectorAll('#abandonnes li')].map((li) => li.textContent).filter((t) => t.includes('Q4/admin-7'))`))
+      .toEqual(['atlas-web:Q4/admin-7 sur ci-runner, relancé à 08:34']);
     if (process.env.SALLE_CAPTURES) writeFileSync(join(process.env.SALLE_CAPTURES, 'salle-t5-silence-0825-1440.png'), Buffer.from(await n2.capture(), 'base64'));
   }, 90_000);
 });

@@ -13,7 +13,7 @@ import { serveurSalle } from '../src/salle/salle-serveur.js';
 import { heureDe, lireJournal } from '../src/salle/salle-sources.js';
 import type { EtatMachine, MachineSalle, RunSalle, VueSalle } from '../src/salle/salle-types.js';
 // @ts-expect-error module de la page, sans déclaration de types
-import { boitesAppareils, boitesEtiquettes, disposerCarte, recouvre, sousEtiquette } from '../templates/salle/disposition.mjs';
+import { abandonne, boitesAppareils, boitesEtiquettes, disposerCarte, recouvre, sousEtiquette } from '../templates/salle/disposition.mjs';
 import { tempDir } from './helpers.js';
 import { runDistant } from './salle-helpers.js';
 import { AVEC_CHROME, pageDeVues } from './salle-navigateur.js';
@@ -51,28 +51,36 @@ describe('L1126/t1 passe 4, majeur 1 : un fichier d’état figé', () => {
     expect(resume((await voir(new Date(a(-2).getTime() + FIGE_APRES_MS + 1000))).machines[0]!)).toEqual([a(-2).toISOString(), undefined, 'vol', '']);
   });
 
-  it('ses runs ne restent pas « en vol » sans fin : muets depuis bloqueApres (20 min) à l’horloge de la salle, ils sont bloqués, datés dans le fil', async () => {
+  // L1126/t7 (revue de t6, majeur 2, décision du lead) : ce test disait « muets depuis bloqueApres (20 min), ils sont bloqués ». Plus aucun
+  // « bloqué » ne se déduit d'un âge : la machine dit « figée depuis », ses runs restent tels qu'ils ont été lus, marqués `cache`, et la page
+  // les replie 24 h après leur dernier signe de vie.
+  it('ses runs ne sont jamais dits bloqués pour leur âge (17 min, 60 min, 23 h 59) : en vol, marqués `cache` ; 24 h après leur dernier signe, repliés par la page', async () => {
     const fige = instantane(a(-2), a(-3)), { voir } = await salle([tour], () => fige);
-    expect(resume((await voir(new Date(a(17).getTime() - 1000))).machines[0]!)).toEqual([a(-2).toISOString(), undefined, 'vol', '']);
-    const v = await voir(a(17)), r = v.machines[0]!.runs[0]!;
-    expect(resume(v.machines[0]!)).toEqual([a(-2).toISOString(), undefined, 'bloque', 'sans événement depuis 20 min']);
-    expect(r.etapes.find((e) => e.nom === 'Porte')!.etat).toBe('rouge');
-    expect(r.reprendre).toBe('cadence run --reponse r1 "…"');
-    expect(v.evenements.filter((e) => e.type === 'bloque').map((e) => [e.heure, e.run])).toEqual([[a(17).toISOString(), 'r1']]);
-    expect(resume((await voir(a(60))).machines[0]!)[3]).toBe('sans événement depuis 63 min');
+    for (const t of [a(17), a(60), a(24 * 60 - 4)]) {
+      const v = await voir(t), r = v.machines[0]!.runs[0]!;
+      expect(resume(v.machines[0]!)).toEqual([a(-2).toISOString(), undefined, 'vol', '']);
+      expect([r.cache, r.etapes.find((e) => e.nom === 'Porte')!.etat, r.dernier]).toEqual([true, 'actif', a(-3).toISOString()]);
+      expect(v.evenements.filter((e) => e.type === 'bloque')).toEqual([]);
+      expect(abandonne(r, t.getTime())).toBe(false);
+    }
+    const tard = a(24 * 60 - 2), r = (await voir(tard)).machines[0]!.runs[0]!;
+    expect([r.statut, abandonne(r, tard.getTime())]).toEqual(['vol', true]);
   });
 
-  it('réécrit, il redevient actuel : plus de « figée », le run revole', async () => {
+  it('réécrit, il redevient actuel : plus de « figée », le run n’est plus marqué `cache`', async () => {
     let etat = instantane(a(-2), a(-3));
     const { voir } = await salle([tour], () => etat);
-    expect(resume((await voir(a(30))).machines[0]!)[2]).toBe('bloque');
+    const fige = (await voir(a(30))).machines[0]!;
+    expect([fige.figeDepuis, fige.runs[0]!.statut, fige.runs[0]!.cache]).toEqual([a(-2).toISOString(), 'vol', true]);
     etat = instantane(a(30), a(29));
-    expect(resume((await voir(a(30))).machines[0]!)).toEqual([undefined, undefined, 'vol', '']);
+    const relue = (await voir(a(30))).machines[0]!;
+    expect(resume(relue)).toEqual([undefined, undefined, 'vol', '']);
+    expect(relue.runs[0]!.cache).toBeUndefined();
   });
 
-  it('un fichier déjà vieux au démarrage est figé dès la première vue', async () => {
+  it('un fichier déjà vieux au démarrage est figé dès la première vue, son run en vol reste en vol (jamais « sans événement depuis 601 min »)', async () => {
     const hier = instantane(a(-600), a(-601)), { voir } = await salle([tour], () => hier);
-    expect(resume((await voir(a(0))).machines[0]!)).toEqual([a(-600).toISOString(), undefined, 'bloque', 'sans événement depuis 601 min']);
+    expect(resume((await voir(a(0))).machines[0]!)).toEqual([a(-600).toISOString(), undefined, 'vol', '']);
   });
 
   it('une machine vivante dont l’horloge retarde de 7 min n’est pas figée tant que son instantané change ; arrêtée, elle l’est 5 min après son dernier changement', async () => {
@@ -87,13 +95,18 @@ describe('L1126/t1 passe 4, majeur 1 : un fichier d’état figé', () => {
     expect((await voir2(new Date(a(7).getTime() + 1000))).machines[0]!.figeDepuis).toBe(a(-5).toISOString());
   });
 
-  it('une machine injoignable n’est pas dite figée (elle dit son erreur), mais ses derniers runs ne restent pas non plus en vol sans fin', async () => {
+  // L1126/t7 : disait « bloque, sans événement depuis 20 min » à 15 h 19 ; l'injoignable se dit sur la machine, pas sur ses runs
+  it('une machine injoignable n’est pas dite figée (elle dit son erreur) ; ses derniers runs ne sont pas bloqués pour leur âge, ils sont marqués `cache`', async () => {
     let panne = false;
     const { voir } = await salle([tour], () => (panne ? new Error('ENOENT: no such file') : instantane(a(0), a(-1))));
     await voir(a(0));
     panne = true;
     expect(resume((await voir(a(18))).machines[0]!)).toEqual([undefined, 'ENOENT: no such file', 'vol', '']);
-    expect(resume((await voir(a(19))).machines[0]!)).toEqual([undefined, 'ENOENT: no such file', 'bloque', 'sans événement depuis 20 min']);
+    for (const t of [a(19), a(125)]) {
+      const m = (await voir(t)).machines[0]!;
+      expect(resume(m)).toEqual([undefined, 'ENOENT: no such file', 'vol', '']);
+      expect([m.runs[0]!.cache, m.erreurDepuis]).toEqual([true, a(18).toISOString()]);
+    }
   });
 
   // passe « maquette + spec » (10-12) : l'étiquette d'un run en vol est son nom seul ; sur une machine figée l'appareil est grisé (test de page plus bas)

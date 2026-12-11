@@ -5,7 +5,7 @@
 // disposition.mjs et bord.mjs, sans DOM.
 import { bandeauNonLues, caseDeLigne, casesDuRun, couleurDuMot, etatsDeLaVue, journalDuRun, ligneRepliee, metaDuRun, motDe, nonLueDepuis, raisonNonLue, reponseQuestion, texteQuestion, titreReplies } from './bord.mjs';
 import { boitesEtiquettes, cleRun, colonnesDe, couleurAppareil, couper as couperTexte, disposerCarte, etiquetteRun, horsDuCiel, memoireCarte, perimeDepuis,
-  RANGEES_DEFAUT, recouvre, sousEtiquette } from './disposition.mjs';
+  RANGEES_DEFAUT, recouvre, sousEtiquette, surLaCarte } from './disposition.mjs';
 
 const $ = (id) => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
@@ -55,7 +55,7 @@ const preuves = () => ({ revue: (vue.sources ?? []).includes('moteur'), prod: !!
 const panneDe = (m) => (m.erreur ? `non lue${nonLueDepuis(m) ? ` depuis ${hhmm(nonLueDepuis(m))}` : ''}` : m.figeDepuis ? `figée depuis ${hhmm(m.figeDepuis)}` : '');
 const detailPanne = (m) => (m.erreur ? `non lue : ${raisonNonLue(m)}${raisonNonLue(m).endsWith(m.erreur) ? '' : ` (${m.erreur})`}` : m.figeDepuis ? `figée depuis ${hhmm(m.figeDepuis)} : son état n’est plus réécrit` : '');
 /** Une machine non lue dont les runs viennent du journal du moteur (spec v3, R2) le dit sous son nom. */
-const duMoteur = (m) => m.runs.some((r) => r.moteur);
+const duMoteur = (m) => surLaCarte(m, horloge(), tousRuns()).some((r) => r.moteur);
 const machineDe = (r) => vue.machines.find((x) => x.nom === r.machine);
 
 function choisir(id) {
@@ -93,7 +93,7 @@ function enTete(etats) {
   q.innerHTML = etats.question.map((r) => { const rep = reponseQuestion(r); return `<div><span data-run="${esc(cleRun(r))}" role="button" tabindex="0">${esc(etiquetteRun(r))}</span>`
     + `<span>${esc(texteQuestion(r, horloge()))} — ${esc(rep.texte)}</span>${rep.commande ? `<code>${esc(rep.commande)}</code>` : ''}</div>`; }).join('');
   // puis les machines non lues : depuis quand, pourquoi, et d'où viennent leurs runs (R2)
-  const nl = bandeauNonLues(vue), b = $('nonlues');
+  const nl = bandeauNonLues(vue, horloge()), b = $('nonlues');
   b.hidden = nl.length === 0;
   b.innerHTML = nl.map((g) => `<div>${g.noms.map((n) => `<b>${esc(n)}</b>`).join(' et ')} ${esc(g.texte)}</div>`).join('');
 }
@@ -138,7 +138,7 @@ function route(r, m, c, C, rose) {
   if (!m.enLecture) for (const b of r.balises) o += `<path d="M${b.x} ${r.y - 6}l6 6-6 6-6-6z" fill="#05080d" stroke="${C(rose(b.nom) ? '--mag' : '--cyan')}" stroke-width="1.5"/>`;
   // « non lue depuis 09:00 » (sur deux lignes quand la marge est étroite), puis « runs du journal du moteur » quand ils en viennent (R2) ; le détail au survol
   const lignes = [...(t && mesurer(t, 12) > place && t.includes(' depuis ') ? [t.slice(0, t.indexOf(' depuis ')), t.slice(t.indexOf(' depuis ') + 1)] : [t]),
-    ...(m.erreur && duMoteur(m) ? ['runs du journal du moteur'] : [])];
+    ...((m.erreur || m.figeDepuis) && duMoteur(m) ? ['runs du journal du moteur'] : [])];
   if (t) o += `<text class="etat-route" data-etiquette x="14" y="${r.y + 16}" fill="${C(panne ? '--amber' : '--dim')}" font-size="12"><title>${esc(detailPanne(m) || t)}</title>`
     + `${lignes.map((l, i) => `<tspan x="14" dy="${i ? 15 : 0}">${esc(couper(l, place, 12))}</tspan>`).join('')}</text>`;
   return o;

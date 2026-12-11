@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Partie WSL de banc-mini-blue.sh (L901) ; copiée dans le dossier de chaque banc lancé, c'est cette copie qui tourne.
-#   banc-mini-blue-distant.sh lance <dossier-job>   copie figée de cadence, référentiel et sources, puis le banc ; écrit retour.tar.gz et fin.txt
-#   banc-mini-blue-distant.sh etat <dossier-job>    etat=en cours|fini rc=…|interrompu|jamais lancé, puis derniere=…, puis une ligne rouge=…
-#                                                   par ligne « ROUGE — » ou « SAUTÉ — » de run.log (L985 : un rouge se voit dès qu'il est écrit),
-#                                                   puis une ligne fuite=… par ligne « FUITE — » (L960 : processus laissés sous racine/runs, arrêtés),
-#                                                   et retour=<octets> une fois retour.tar.gz écrit (L1084)
+#   banc-mini-blue-distant.sh lance <dossier-job>   copie figée de cadence, référentiel et sources, puis le banc ; écrit fin.txt puis retour.tar.gz
+#   banc-mini-blue-distant.sh etat <dossier-job>    etat=en cours|fini rc=…|interrompu|jamais lancé, puis derniere=…, puis retour=<octets> une
+#                                                   fois retour.tar.gz écrit, ou retour=absent si le banc a joué sans qu'il soit écrit (L1084),
+#                                                   puis une ligne rouge=… par ligne « ROUGE — » ou « SAUTÉ — » de run.log (L985 : un rouge se voit
+#                                                   dès qu'il est écrit), puis une ligne fuite=… par ligne « FUITE — » (L960 : processus laissés
+#                                                   sous racine/runs, arrêtés)
+#   banc-mini-blue-distant.sh archive <dossier-job> réécrit retour.tar.gz d'un banc fini dont le retour manque (disque plein, L1084), sous
+#                                                   verrou : une réécriture déjà partie (ssh coupé) est attendue ; écrit retour=<octets>
 # Tout vit sous $BASE (défaut ~/banc-mini-blue) : cadence/ (la copie), racine/ (BENCH_ROOT du banc), sources/ (miroirs des sources).
 set -uo pipefail
 export PATH=$HOME/.local/bin:$PATH
@@ -65,45 +68,105 @@ resourcer() {
 # (<id>.jsonl, et son dossier <id>/ : sous-agents) écrite depuis le repère et lancée dans ce passage ; index : <cible>/sessions.tsv (session, bras|juges,
 # cwd relatif). Le nom du dossier de projet (tout caractère hors [A-Za-z0-9] devenu « - ») ne fait que trier : …/runs/<run>-prevol, …/runs/a_b et
 # …/runs/a-b y donnent le même préfixe ; seul le cwd écrit dans la session, normalisé, décide. Rien n'est écrasé ; écrit le nombre de sessions.
+# Revue L1084 (Codex) : un dossier ou une session illisible (droits, disque) n'est plus sauté en silence : une ligne « <chemin> (<code>) » par
+# échec sur la sortie d'erreur, et code 3 ; les sessions lisibles sont copiées quand même. Un dossier projects absent : Claude jamais lancé, 0.
 transcripts() {
   node -e '
     const fs = require("fs"), p = require("path"); const [, proj, racine, run, cible, repere] = process.argv;
     const slug = (s) => s.replace(/[^A-Za-z0-9]/g, "-"), t0 = fs.statSync(repere).mtimeMs;
     let R; try { R = fs.realpathSync(racine); } catch { R = p.resolve(racine); } // le cwd d une session est un chemin physique
     const zones = [["bras", p.join(R, "runs", run)], ["juges", p.join(R, "eval", run)]];
+    const echecs = []; const echec = (f, e) => echecs.push(`${f} (${(e && e.code) || (e && e.message) || e})`);
     const cwdDe = (f) => { for (const l of fs.readFileSync(f, "utf8").split("\n")) { try { const j = JSON.parse(l); if (j && typeof j.cwd === "string") return j.cwd; } catch {} } return null; };
-    let dossiers = []; try { dossiers = fs.readdirSync(proj); } catch {}
+    let dossiers = []; try { dossiers = fs.readdirSync(proj); } catch (e) { if (e.code !== "ENOENT") echec(proj, e); }
     const index = []; let n = 0;
     for (const d of dossiers) {
       if (!zones.some(([, z]) => d === slug(z) || d.startsWith(slug(z) + "-"))) continue;
-      let fichiers = []; try { fichiers = fs.readdirSync(p.join(proj, d)).filter((f) => f.endsWith(".jsonl")); } catch { continue; }
+      let fichiers = []; try { fichiers = fs.readdirSync(p.join(proj, d)).filter((f) => f.endsWith(".jsonl")); } catch (e) { echec(p.join(proj, d), e); continue; }
       for (const f of fichiers) {
         const src = p.join(proj, d, f), id = f.slice(0, -6);
-        if (fs.statSync(src).mtimeMs < t0) continue; // une session d un banc précédent
-        const c = cwdDe(src); if (c === null || !p.isAbsolute(c)) continue;
-        const cwd = p.resolve(c), z = zones.find(([, r]) => cwd === r || cwd.startsWith(r + "/")); if (!z) continue;
-        const rel = p.relative(z[1], cwd), dest = p.join(cible, z[0], rel);
-        fs.mkdirSync(dest, { recursive: true });
-        if (!fs.existsSync(p.join(dest, f))) fs.copyFileSync(src, p.join(dest, f));
-        if (fs.existsSync(p.join(proj, d, id))) fs.cpSync(p.join(proj, d, id), p.join(dest, id), { recursive: true, force: false });
-        index.push([id, z[0], rel || "."].join("\t")); n++;
+        try {
+          if (fs.statSync(src).mtimeMs < t0) continue; // une session d un banc précédent
+          const c = cwdDe(src); if (c === null || !p.isAbsolute(c)) continue;
+          const cwd = p.resolve(c), z = zones.find(([, r]) => cwd === r || cwd.startsWith(r + "/")); if (!z) continue;
+          const rel = p.relative(z[1], cwd), dest = p.join(cible, z[0], rel);
+          fs.mkdirSync(dest, { recursive: true });
+          if (!fs.existsSync(p.join(dest, f))) fs.copyFileSync(src, p.join(dest, f));
+          if (fs.existsSync(p.join(proj, d, id))) fs.cpSync(p.join(proj, d, id), p.join(dest, id), { recursive: true, force: false });
+          index.push([id, z[0], rel || "."].join("\t")); n++;
+        } catch (e) { echec(src, e); }
       }
     }
     if (n > 0) fs.writeFileSync(p.join(cible, "sessions.tsv"), index.sort().map((l) => l + "\n").join(""));
     process.stdout.write(String(n));
+    for (const l of echecs) process.stderr.write(l + "\n");
+    process.exitCode = echecs.length > 0 ? 3 : 0;
   ' "$@"
+}
+
+# fin.txt de ce banc lisible (rc=<nombre> en première ligne) : un fin.txt vide ou tronqué (disque plein) n'est pas une fin (revue L1084, Codex)
+fin_valide() { sed -n 1p "$1/fin.txt" 2>/dev/null | grep -qE '^rc=[0-9]+$'; }
+# ecrire_fin <job> <rc> <cause> : d'un bloc (fichier temporaire puis mv) ; rend 0 seulement si fin.txt se relit
+ecrire_fin() {
+  { printf 'rc=%s\nfin=%s\n%s\n' "$2" "$(date '+%F %T')" "$3" > "$1/fin.txt.tmp" && mv -f "$1/fin.txt.tmp" "$1/fin.txt"; } 2>/dev/null
+  fin_valide "$1"
+}
+
+# L1084 : preparer <dossier vide> <job> <racine> <rc> : ce qui revient à Big-Blue (rapports et passages nés pendant le banc, leurs sessions,
+# lignes d'historique ajoutées, trace du banc complet, run.log, fin.txt). Rejouable tant qu'aucun autre banc n'a tourné : lance (Big-Blue)
+# refuse un nouveau banc tant qu'un retour manque (code 4). Rend 1 si une copie a échoué (disque plein…) : jamais une archive incomplète.
+preparer() {
+  local T=$1 JOB=$2 R=$3 rc=$4 run err ok=0
+  mkdir -p "$T/rapports" "$T/runs" || return 1
+  (cd "$R" && [ -d rapports ] && find rapports -maxdepth 1 -type f -newer "$JOB/debut" -exec cp -t "$T/rapports/" {} +) || [ ! -d "$R/rapports" ] || ok=1
+  (cd "$R" && [ -d runs ] && find runs -mindepth 1 -maxdepth 1 -type d -newer "$JOB/debut" -print0 \
+    | tar -cf - --null --exclude=node_modules --exclude=.git -T - | tar -xf - -C "$T") || [ ! -d "$R/runs" ] || ok=1
+  # L1084 : les sessions des bras et des juges de chaque passage ramené, dans eval/<passage>/transcripts/ : zone certaine du banc comme eval/ et
+  # ~/.claude/projects (une session de juge cite les tests cachés ; sous runs/, zone « à vérifier », un bras suivant la lirait). Une session
+  # illisible n'arrête pas le retour : elle est nommée dans avertissements.txt, que recup montre (⚠) et garde dans recupere.
+  for run in "$T"/runs/*/; do
+    [ -d "$run" ] || continue; run=$(basename "$run")
+    err=$(transcripts "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects" "$R" "$run" "$T/eval/$run/transcripts" "$JOB/debut" 2>&1 >/dev/null) && continue
+    # disque plein en copiant : retour impossible, pas « session illisible » (recup réécrira l'archive une fois la place faite)
+    if grep -qE 'ENOSPC|EDQUOT|EROFS' <<<"$err"; then ok=1; continue; fi
+    printf 'TRANSCRIPTS — passage %s : session(s) illisible(s) sur mini-blue, absente(s) du retour : %s\n' "$run" \
+      "$(printf '%s' "${err:-erreur inconnue}" | paste -sd';' - | sed 's/;/ ; /g')" >> "$T/avertissements.txt" || ok=1
+  done
+  if [ -f "$R/historique.jsonl" ]; then tail -n +"$((HISTORIQUE_LIGNES + 1))" "$R/historique.jsonl" > "$T/historique-nouveau.jsonl" || ok=1; fi
+  if [ -f "$R/complet-refus.txt" ]; then cp "$R/complet-refus.txt" "$T/" || ok=1; fi
+  if [ "$R/premier-rouge.jsonl" -nt "$JOB/debut" ]; then tail -n 1 "$R/premier-rouge.jsonl" > "$T/premier-rouge-nouveau.jsonl" || ok=1; fi   # L987 : la ligne de ce banc complet
+  cp "$JOB/run.log" "$T/" 2>/dev/null || [ ! -f "$JOB/run.log" ] || ok=1
+  printf 'rc=%s\n' "$rc" > "$T/fin.txt" || ok=1
+  return "$ok"
+}
+
+# archiver <job> <racine> <rc> : retour.tar.gz écrit d'un bloc (préparé dans un dossier propre au processus, archive temporaire à son pid,
+# puis mv), sous un verrou par job côté Linux ($BASE : flock n'est pas sûr sur /mnt/c). Revue L1084 : ssh coupé pendant une réécriture,
+# le processus distant continue ; la suivante attend le verrou puis trouve l'archive écrite, au lieu d'effacer ce que l'autre prépare.
+# 0 archive là ; 1 écriture impossible (disque plein…), rien publié ; 75 verrou tenu plus de BANC_MB_ARCHIVE_S secondes (défaut 900).
+archiver() {
+  local JOB=$1 R=$2 rc=$3 T e=0 tmp
+  mkdir -p "$BASE" && exec 8>"$BASE/archive-$(basename "$JOB").verrou" || return 1
+  flock -w "${BANC_MB_ARCHIVE_S:-900}" 8 || return 75
+  [ ! -f "$JOB/retour.tar.gz" ] || return 0
+  tmp=$JOB/retour.tar.gz.tmp.$$
+  T=$(mktemp -d) || return 1
+  { preparer "$T" "$JOB" "$R" "$rc" && tar -czf "$tmp" -C "$T" . && mv -f "$tmp" "$JOB/retour.tar.gz"; } || e=1
+  rm -rf "$T" "$tmp"
+  return "$e"
 }
 
 lance() {
   local JOB=$1 rc
   exec >"$JOB/distant.log" 2>&1 </dev/null
   echo $$ > "$JOB/pid"
-  rm -f "$JOB/fin.txt" "$JOB/retour.tar.gz" "$JOB/run.log"
+  rm -f "$JOB/fin.txt" "$JOB/retour.tar.gz" "$JOB/run.log" "$JOB/debut"
   # shellcheck disable=SC1091
   . "$JOB/args.sh"
   BASE=${BASE:-$HOME/banc-mini-blue}
   local C=$BASE/cadence R=$BASE/racine
-  fin() { printf 'rc=%s\nfin=%s\n%s\n' "$1" "$(date '+%F %T')" "$2" > "$JOB/fin.txt"; rm -f "$JOB/pid"; exit 0; }
+  # revue L1084 (Codex) : le pid n'est retiré qu'une fois fin.txt relu ; disque plein, il reste, et etat dit « interrompu », jamais « jamais lancé »
+  fin() { ecrire_fin "$JOB" "$1" "$2" && rm -f "$JOB/pid"; exit 0; }
   local manque=() o
   for o in git node npm tar awk; do command -v "$o" >/dev/null || manque+=("$o"); done
   [ -n "$COMMANDE" ] || command -v claude >/dev/null || manque+=(claude)
@@ -158,49 +221,56 @@ lance() {
   # L960 : après le banc, plus aucun processus sous racine/runs ; ce qui restait est arrêté et signalé dans run.log (etat, recup : « ⚠ FUITE — »)
   arreter_restes "$R/runs" "fin du banc" | tee -a "$JOB/run.log"
 
-  # 4. retour : rapports et passages nés pendant le banc, lignes d'historique ajoutées, trace du banc complet
-  local T; T=$(mktemp -d)
-  mkdir -p "$T/rapports" "$T/runs"
-  (cd "$R" && [ -d rapports ] && find rapports -maxdepth 1 -type f -newer "$JOB/debut" -exec cp {} "$T/rapports/" \;)
-  (cd "$R" && [ -d runs ] && find runs -mindepth 1 -maxdepth 1 -type d -newer "$JOB/debut" -print0 \
-    | tar -cf - --null --exclude=node_modules --exclude=.git -T - | tar -xf - -C "$T")
-  # L1084 : les sessions des bras et des juges de chaque passage ramené, dans eval/<passage>/transcripts/ : zone certaine du banc comme eval/ et
-  # ~/.claude/projects (une session de juge cite les tests cachés ; sous runs/, zone « à vérifier », un bras suivant la lirait) ; une copie ratée
-  # n'arrête pas le retour
-  local run
-  for run in "$T"/runs/*/; do
-    [ -d "$run" ] || continue; run=$(basename "$run")
-    transcripts "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects" "$R" "$run" "$T/eval/$run/transcripts" "$JOB/debut" >/dev/null ||
-      echo "banc-mini-blue : transcripts du passage $run incomplets" >&2
-  done
-  [ -f "$R/historique.jsonl" ] && tail -n +"$((HISTORIQUE_LIGNES + 1))" "$R/historique.jsonl" > "$T/historique-nouveau.jsonl"
-  [ -f "$R/complet-refus.txt" ] && cp "$R/complet-refus.txt" "$T/"
-  [ "$R/premier-rouge.jsonl" -nt "$JOB/debut" ] && tail -n 1 "$R/premier-rouge.jsonl" > "$T/premier-rouge-nouveau.jsonl"   # L987 : la ligne de ce banc complet
-  cp "$JOB/run.log" "$T/"
-  printf 'rc=%s\n' "$rc" > "$T/fin.txt"
-  # écrit d'un bloc : etat ne donne retour=<octets> que d'une archive entière (L1084)
-  tar -czf "$JOB/retour.tar.gz.tmp" -C "$T" . && mv "$JOB/retour.tar.gz.tmp" "$JOB/retour.tar.gz" && rm -rf "$T"
-  fin "$rc" "derniere=$(grep -v '^[[:space:]]*$' "$JOB/run.log" | tail -1)"
+  # 4. fin.txt d'abord (quelques octets), puis le retour ; le pid ne part qu'après les deux : etat dit « en cours » jusque-là. Une archive
+  # impossible (disque plein) laisse fin.txt et rien de publié : etat donne retour=absent, recup demande la réécriture (archive), lance
+  # refuse un nouveau banc d'ici là (L1084)
+  local derniere; derniere="derniere=$(grep -v '^[[:space:]]*$' "$JOB/run.log" | tail -1)"
+  ecrire_fin "$JOB" "$rc" "$derniere" || true
+  archiver "$JOB" "$R" "$rc" || echo "banc-mini-blue : retour.tar.gz non écrit (disque plein ?) : banc-mini-blue.sh recup le réécrira"
+  if fin_valide "$JOB"; then rm -f "$JOB/pid"; fi
+  exit 0
 }
 
+# rc_archive <job> : le rc écrit dans fin.txt de retour.tar.gz (vide si l'archive n'en a pas de lisible)
+rc_archive() { tar -xzOf "$1/retour.tar.gz" ./fin.txt 2>/dev/null | sed -n '1s/^rc=\([0-9][0-9]*\)$/\1/p'; }
+
 etat() {
-  local JOB=$1 derniere
+  local JOB=$1 derniere r
   if vivant "$JOB"; then echo "etat=en cours (pid $(cat "$JOB/pid"))"
-  elif [ -f "$JOB/fin.txt" ]; then echo "etat=fini $(sed -n 1p "$JOB/fin.txt") $(sed -n 2p "$JOB/fin.txt")"
-  elif [ -f "$JOB/pid" ]; then echo "etat=interrompu (processus mort sans fin.txt)"
+  elif fin_valide "$JOB"; then echo "etat=fini $(sed -n 1p "$JOB/fin.txt") $(sed -n 2p "$JOB/fin.txt")"
+  # revue L1084 (Codex) : fin.txt vide ou non écrit (disque plein) mais le retour écrit avant : le banc a fini, son rc est dans l'archive
+  elif [ -f "$JOB/retour.tar.gz" ] && r=$(rc_archive "$JOB") && [ -n "$r" ]; then echo "etat=fini rc=$r (fin.txt illisible sur mini-blue : disque plein ?)"
+  elif [ -f "$JOB/pid" ] || [ -f "$JOB/debut" ]; then echo "etat=interrompu (processus mort sans fin.txt : arrêté, ou disque plein sur mini-blue)"
   else echo "etat=jamais lancé"; fi
   derniere=$(grep -v '^[[:space:]]*$' "$JOB/run.log" 2>/dev/null | tail -1)
   [ -n "$derniere" ] || derniere=$(sed -n 3p "$JOB/fin.txt" 2>/dev/null)   # arrêté avant le banc : la cause écrite par fin()
   [ -n "$derniere" ] || derniere=$(tail -1 "$JOB/distant.log" 2>/dev/null)
   echo "derniere=$derniere"
-  # L1084 : retour écrit, et sa taille : recup distingue « rien à ramener » d'une réception coupée ou tronquée (transcripts : retour de plusieurs Mo)
-  [ -f "$JOB/fin.txt" ] && [ -f "$JOB/retour.tar.gz" ] && echo "retour=$(stat -c %s "$JOB/retour.tar.gz" 2>/dev/null || echo '?')"
+  # L1084 : retour écrit, et sa taille : recup distingue « rien à ramener » (arrêté avant le banc : ni debut ni retour) d'une réception coupée
+  # ou tronquée ; retour=absent : le banc a joué (debut) et fini, mais son archive manque (disque plein) : recup la fait réécrire
+  if [ -f "$JOB/retour.tar.gz" ] && ! vivant "$JOB"; then echo "retour=$(stat -c %s "$JOB/retour.tar.gz" 2>/dev/null || echo '?')"
+  elif [ -f "$JOB/debut" ] && fin_valide "$JOB" && ! vivant "$JOB"; then echo "retour=absent"; fi
   grep -E '^(ROUGE|SAUTÉ) — ' "$JOB/run.log" 2>/dev/null | sed 's/^/rouge=/' || true
   grep -E '^FUITE — ' "$JOB/run.log" 2>/dev/null | sed 's/^/fuite=/' || true
+}
+
+# L1084 : archive <job> : réécrit le retour d'un banc fini dont l'archive manque ; écrit retour=<octets>. Codes : 0 ; 1 écriture impossible
+# (disque plein) ; 2 aucun banc joué et fini dans ce job ; 3 banc encore en cours ; 75 une autre réécriture tient le verrou trop longtemps.
+archive() {
+  local JOB=$1 rc
+  ! vivant "$JOB" || { echo "archive : banc encore en cours dans $JOB" >&2; exit 3; }
+  [ -f "$JOB/debut" ] && fin_valide "$JOB" || { echo "archive : aucun banc joué et fini dans $JOB" >&2; exit 2; }
+  # shellcheck disable=SC1091
+  . "$JOB/args.sh"
+  BASE=${BASE:-$HOME/banc-mini-blue}
+  rc=$(sed -n '1s/^rc=//p' "$JOB/fin.txt")
+  archiver "$JOB" "$BASE/racine" "$rc" || { r=$?; echo "archive : retour.tar.gz non écrit dans $JOB (code $r$( [ "$r" != 75 ] || echo ' : une autre réécriture tient le verrou'))" >&2; exit "$r"; }
+  echo "retour=$(stat -c %s "$JOB/retour.tar.gz")"
 }
 
 case ${1:-} in
   lance) lance "$2" ;;
   etat) etat "$2" ;;
-  *) sed -n '2,4p' "$0"; exit 2 ;;
+  archive) archive "$2" ;;
+  *) awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"; exit 2 ;;   # tout l'en-tête : revue L1084, l'aide coupait « archive »
 esac

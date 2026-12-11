@@ -1,0 +1,406 @@
+// Revue de L1084 (11-12) : chaque défaut a son scénario. Le retour d'un banc joué n'est jamais perdu ni faussé : archive impossible là-bas
+// (disque plein) réécrite sous verrou, même quand le ssh tombe pendant la réécriture ; fin.txt vide ou non écrit ; session illisible signalée ;
+// passage de même nom venu d'un autre banc ; copie interrompue ; trace de refus périmée ; compte d'historique après reprise ; place manquante
+// ici ; deux recup à la fois. Transport local, ou faux ssh/scp (même machine) pour la coupure ; commande de fumée, aucun modèle lancé.
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
+import { delimiter, join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { dossierTemp } from './temp.js';
+
+const SCRIPT = join(import.meta.dirname, '..', 'scripts', 'banc-mini-blue.sh');
+const DISTANT = join(import.meta.dirname, '..', 'scripts', 'banc-mini-blue-distant.sh');
+const TAR = execFileSync('bash', ['-c', 'command -v tar'], { encoding: 'utf8' }).trim();
+const git = (cwd: string, ...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd, encoding: 'utf8' }).trim();
+const lire = (f: string) => readFileSync(f, 'utf8');
+const attendreMs = (ms: number) => execFileSync('sleep', [String(ms / 1000)]);
+
+/** Faux ssh : joue la commande ici. Le fichier $FAUX_COUPE présent, une commande « archive » part détachée (le processus distant continue) et
+ * ssh rend 255 (réseau tombé). Faux scp : « hôte:mini-blue-banc/… » est le dossier d'échange ; $FAUX_PLEIN_ICI présent, la réception écrit
+ * 100 octets puis « No space left on device ». Faux tar : $FAUX_PLEIN_LA, l'archive du retour ne s'écrit pas ; $FAUX_LENT, elle met 2 s ;
+ * $FAUX_PLEIN_X, l'extraction locale échoue (disque plein). Un claude factice (jamais lancé : prérequis du banc sans --commande). */
+function outils(bin: string) {
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(bin, 'ssh'), String.raw`#!/usr/bin/env bash
+echo "ssh $*" >> "$FAUX_JOURNAL"
+while [ $# -gt 0 ]; do case $1 in -n) shift ;; -o) shift 2 ;; *) break ;; esac; done
+shift
+cmd=$1
+case $cmd in
+  "wsl -d "*" -- "*) cmd=${'$'}{cmd#*-- } ;;
+  powershell*) set -- $cmd; n=$#; s=${'$'}{!n}; j=$s; s=${'$'}{@:n-1:1}; setsid nohup bash "$s" lance "$j" </dev/null >/dev/null 2>&1 8>&- 9>&- & exit 0 ;;
+esac
+if [ -f "$FAUX_COUPE" ] && [[ $cmd == *" archive "* ]]; then
+  setsid nohup bash -c "$cmd" </dev/null >/dev/null 2>&1 9>&- &
+  sleep 0.3; echo "client_loop: send disconnect: Broken pipe" >&2; exit 255
+fi
+bash -c "$cmd" 9>&-
+`, { mode: 0o755 });
+  writeFileSync(join(bin, 'scp'), String.raw`#!/usr/bin/env bash
+echo "scp $*" >> "$FAUX_JOURNAL"
+a=(); while [ $# -gt 0 ]; do case $1 in -q|-r) shift ;; -o) shift 2 ;; *) a+=("$1"); shift ;; esac; done
+lieu() { local x=$1; if [[ $x == *:* ]]; then x=${'$'}{x#*:}; x=$FAUX_ECHANGE/${'$'}{x#mini-blue-banc/}; fi; printf '%s' "$x"; }
+s=$(lieu "${'$'}{a[0]}"); d=$(lieu "${'$'}{a[1]}")
+if [ -f "$FAUX_PLEIN_ICI" ] && [[ ${'$'}{a[0]} == *:* ]]; then head -c 100 "$s" > "$d"; echo "scp: $d: No space left on device" >&2; exit 1; fi
+cp -r "$s" "$d"
+`, { mode: 0o755 });
+  writeFileSync(join(bin, 'tar'), `#!/usr/bin/env bash
+case " $* " in *retour.tar.gz.tmp*)
+  if [ -f "$FAUX_PLEIN_LA" ]; then echo "tar: retour.tar.gz.tmp: Wrote only 4096 of 10240 bytes: No space left on device" >&2; exit 2; fi
+  if [ -f "$FAUX_LENT" ]; then sleep 2; fi ;;
+esac
+if [ "$1" = -xzf ] && [ -f "$FAUX_PLEIN_X" ]; then echo "tar: ./runs/p1: Cannot mkdir: No space left on device" >&2; exit 2; fi
+exec ${TAR} "$@"
+`, { mode: 0o755 });
+  writeFileSync(join(bin, 'claude'), '#!/bin/sh\necho "claude factice" >&2\nexit 1\n', { mode: 0o755 });
+}
+
+/** Le dépôt de « cadence » a un faux v2/bin/cadence2.js : `bench complet <passage> [--refus]` écrit le passage, et pose complet-refus.txt
+ * (--refus) ou le retire (le banc a mesuré), comme le vrai banc complet (L804). */
+function banc(prefixe: string, transport: 'local' | 'ssh' = 'local') {
+  const t = dossierTemp(prefixe), depot = join(t, 'cadence'), racine = join(t, 'bench-cadence'), claude = join(t, 'claude-mb'), echange = join(t, 'echange');
+  for (const [f, c] of Object.entries({
+    'v2/src/a.ts': '\n', 'v2/briefs/b.md': '\n',
+    'v2/bin/cadence2.js': `const fs = require('fs'), p = require('path'); const [, , , niveau, nom, refus] = process.argv; const R = process.env.BENCH_ROOT;
+fs.mkdirSync(p.join(R, 'runs', nom, 'b1'), { recursive: true }); fs.writeFileSync(p.join(R, 'runs', nom, 'b1', 'resultat.json'), '{"' + nom + '":1}\\n');
+if (refus === '--refus') fs.writeFileSync(p.join(R, 'complet-refus.txt'), '2026-12-11T10:00:00.000Z\\nrefusé ' + nom + '\\n'); else fs.rmSync(p.join(R, 'complet-refus.txt'), { force: true });
+console.log('banc ' + niveau + ' ' + nom + (refus ? ' refusé' : ' mesuré'));\n`,
+  })) { mkdirSync(join(depot, f, '..'), { recursive: true }); writeFileSync(join(depot, f), c); }
+  git(depot, 'init', '-q', '-b', 'main'); git(depot, 'add', '.'); git(depot, 'commit', '-qm', 'base');
+  mkdirSync(racine); writeFileSync(join(racine, 'bras.yaml'), 'A: {}\n'); mkdirSync(echange); mkdirSync(join(t, 'tmp'));
+  const bin = join(t, 'bin'); outils(bin);
+  const f = (n: string) => join(t, n);
+  const env: Record<string, string> = { ...process.env as Record<string, string>, BANC_MB_TRANSPORT: transport, BANC_MB_JOBS: join(t, 'jobs'), BANC_MB_BASE: join(t, 'mb'),
+    BENCH_ROOT: racine, BANC_MB_PAS: '1', CLAUDE_CONFIG_DIR: claude, PATH: `${bin}${delimiter}${process.env.PATH ?? ''}`, TMPDIR: join(t, 'tmp'),
+    FAUX_JOURNAL: f('journal'), FAUX_ECHANGE: echange, FAUX_COUPE: f('coupe'), FAUX_PLEIN_ICI: f('plein-ici'), FAUX_PLEIN_LA: f('plein-la'),
+    FAUX_LENT: f('lent'), FAUX_PLEIN_X: f('plein-x') };
+  if (transport === 'local') env.BANC_MB_ECHANGE = echange;
+  else { env.MINI_BLUE_HOTE = 't@faux'; env.MINI_BLUE_ECHANGE_WSL = echange; }
+  const sh = (...a: string[]) => spawnSync('bash', [SCRIPT, ...a], { env, encoding: 'utf8', timeout: 90_000 });
+  const poser = (n: string) => writeFileSync(f(n), '');
+  const lancer = (commande: string, ...args: string[]) => {
+    const avant = new Set(existsSync(join(t, 'jobs')) ? readdirSync(join(t, 'jobs')) : []);
+    const l = commande ? sh('lance', '--depot', depot, '--sans-construction', '--commande', commande, ...args) : sh('lance', '--depot', depot, '--sans-construction', ...args);
+    expect(l.status, l.stderr).toBe(0);
+    const job = readdirSync(join(t, 'jobs')).find((j) => !avant.has(j))!;
+    for (let i = 0; i < 60 && !/etat=fini/.test(sh('etat').stdout.split('\n').find((x) => x.includes(job)) ?? ''); i++) attendreMs(500);
+    expect(sh('etat').stdout.split('\n').find((x) => x.includes(job))).toMatch(/etat=fini/);
+    attendreMs(1100); // deux jobs ne partagent jamais leur seconde de lancement
+    return job;
+  };
+  return { t, depot, racine, echange, env, sh, poser, lancer, f, jobs: join(t, 'jobs') };
+}
+
+/** Un passage p1 : deux bras, un juge, un sous-agent (6 sessions), une ligne d'historique datée, une ligne de premier rouge. */
+const FAUX_BANC = String.raw`set -e
+P=$CLAUDE_CONFIG_DIR/projects
+session() { local d; d=$P/$(printf '%s' "$1" | sed 's/[^A-Za-z0-9]/-/g'); mkdir -p "$d"
+  printf '{"type":"summary"}\n{"type":"user","cwd":"%s","sessionId":"%s","message":{"content":"bonjour"}}\n' "$1" "$2" > "$d/$2.jsonl"; }
+R=$BENCH_ROOT
+mkdir -p "$R/runs/p1/b1/c1" "$R/runs/p1/b1/c2" "$R/runs/p1/a_b/c1" "$R/runs/p1/a-b/c1" "$R/eval/p1/b1/ordre-1"
+session "$R/runs/p1/b1/c1" s-bras-c1; session "$R/runs/p1/b1/c2" s-bras-c2; session "$R/runs/p1/a_b/c1" s-souligne; session "$R/runs/p1/a-b/c1" s-tiret
+session "$R/eval/p1/b1/ordre-1" s-juge
+d=$P/$(printf '%s' "$R/runs/p1/b1/c1" | sed 's/[^A-Za-z0-9]/-/g'); mkdir -p "$d/s-bras-c1/subagents"; echo '{"type":"assistant"}' > "$d/s-bras-c1/subagents/agent-1.jsonl"
+echo '{"resultat":1}' > "$R/runs/p1/b1/resultat.json"
+echo '{"date":"2026-12-11T09:00:00.000Z","run":"p1"}' >> "$R/historique.jsonl"
+echo '{"lancement":"2026-12-11T09:00:00Z","cause":"court rouge"}' >> "$R/premier-rouge.jsonl"
+echo "VERT — 12 s"`;
+
+const SESSIONS = ['s-bras-c1\tbras\tb1/c1', 's-bras-c2\tbras\tb1/c2', 's-juge\tjuges\tb1/ordre-1', 's-souligne\tbras\ta_b/c1', 's-tiret\tbras\ta-b/c1'].map((l) => `${l}\n`).join('');
+const recupere = (jobs: string, job: string) => lire(join(jobs, job, 'recupere'));
+const parts = (d: string) => execFileSync('find', [d, '-name', '*.part-*'], { encoding: 'utf8' }).trim();
+
+describe('revue L1084 (majeur) : retour non écrit là-bas, réécrit sous verrou, ssh coupé pendant la réécriture', () => {
+  it('ssh tombé pendant « archive » : message vrai, rien marqué ; la relance attend la réécriture déjà partie et ramène un retour entier', () => {
+    const { echange, racine, sh, poser, lancer, f, jobs, depot } = banc('l1084r-coupe-', 'ssh');
+    const job = lancer(FAUX_BANC, 'court');
+    expect(lire(f('journal'))).toMatch(/ssh -n -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 t@faux/); // revue : plus de ssh pendu
+    rmSync(join(echange, job, 'retour.tar.gz')); // le banc a fini, son archive n'a pas pu s'écrire (disque plein)
+    expect(sh('etat').stdout).toContain('⚠ retour non écrit sur mini-blue (disque plein ?) : banc-mini-blue.sh recup le fait réécrire');
+    const l = sh('lance', '--depot', depot, '--sans-construction', '--commande', 'true', 'court');
+    expect(l.status).toBe(4); // un nouveau banc remplacerait la racine d'où le retour se réécrit
+    expect(l.stderr).toContain(`${job} fini sur mini-blue mais son retour n'a pas pu y être écrit (disque plein ?) : rien lancé`);
+
+    poser('coupe'); poser('lent');
+    const coupe = sh('recup');
+    expect(coupe.status).toBe(5);
+    expect(coupe.stderr).toContain(`${job} fini, mini-blue injoignable pendant la réécriture de son retour : rien ramené ; une réécriture déjà partie là-bas finit seule, relancer banc-mini-blue.sh recup`);
+    expect(existsSync(join(jobs, job, 'recupere'))).toBe(false);
+    expect(existsSync(join(racine, 'runs', 'p1'))).toBe(false);
+
+    rmSync(f('coupe')); // la réécriture orpheline tourne encore (tar lent) : la seconde attend son verrou, puis trouve l'archive écrite
+    const reprise = sh('recup');
+    expect(reprise.status, reprise.stderr).toBe(0);
+    expect(lire(join(racine, 'eval', 'p1', 'transcripts', 'sessions.tsv'))).toBe(SESSIONS);
+    expect(recupere(jobs, job)).toMatch(/^transcripts=5$/m);
+    expect(recupere(jobs, job)).toMatch(/^historique=1$/m);
+    expect(readdirSync(join(echange, job)).filter((x) => x.includes('.tmp'))).toEqual([]); // aucune archive à moitié écrite laissée là-bas
+    expect(lire(f('journal')).match(/ archive /g)?.length).toBe(2);
+    expect(sh('lance', '--depot', depot, '--sans-construction', '--commande', 'true', 'court').status).toBe(0); // ramené : lance libre
+  });
+
+  it('deux « archive » à la fois sur le même job : un seul retour, entier, et les deux disent sa taille', () => {
+    const { echange, sh, poser, lancer, env } = banc('l1084r-deux-archives-');
+    const job = lancer(FAUX_BANC, 'court');
+    rmSync(join(echange, job, 'retour.tar.gz')); poser('lent');
+    const a = (): Promise<{ code: number | null; out: string }> => new Promise((ok) => {
+      const p = spawn('bash', [join(echange, job, 'banc-mini-blue-distant.sh'), 'archive', join(echange, job)], { env }); let out = '';
+      p.stdout.on('data', (d) => { out += String(d); }); p.on('close', (code) => ok({ code, out }));
+    });
+    return Promise.all([a(), a()]).then(([x, y]) => {
+      const taille = readFileSync(join(echange, job, 'retour.tar.gz')).length;
+      expect([x.code, y.code]).toEqual([0, 0]);
+      expect([x.out.trim(), y.out.trim()]).toEqual([`retour=${taille}`, `retour=${taille}`]);
+      expect(execFileSync(TAR, ['-tzf', join(echange, job, 'retour.tar.gz')], { encoding: 'utf8' })).toContain('./eval/p1/transcripts/sessions.tsv');
+      expect(readdirSync(join(echange, job)).filter((x) => x.includes('.tmp'))).toEqual([]);
+      expect(sh('recup').status).toBe(0);
+    });
+  });
+
+  it('disque plein là-bas à l\'archive : retour=absent, lance refuse (4), recup dit la cause (4) ; la place faite, recup réécrit et ramène', () => {
+    const { racine, sh, poser, lancer, f, jobs, depot } = banc('l1084r-plein-la-');
+    poser('plein-la');
+    const job = lancer(FAUX_BANC, 'court');
+    expect(sh('lance', '--depot', depot, '--sans-construction', '--commande', 'true', 'court').status).toBe(4);
+    const plein = sh('recup');
+    expect(plein.status).toBe(4);
+    expect(plein.stderr).toContain(`${job} fini, retour non écrit sur mini-blue et sa réécriture impossible (disque plein ?) : archive : retour.tar.gz non écrit`);
+    expect(plein.stdout).not.toContain('rien à ramener');
+    expect(existsSync(join(jobs, job, 'recupere'))).toBe(false);
+    rmSync(f('plein-la'));
+    const reprise = sh('recup');
+    expect(reprise.status, reprise.stderr).toBe(0);
+    expect(existsSync(join(racine, 'eval', 'p1', 'transcripts', 'juges', 'b1', 'ordre-1', 's-juge.jsonl'))).toBe(true);
+    expect(recupere(jobs, job)).toMatch(/^transcripts=5$/m);
+  });
+});
+
+describe('revue L1084 (Codex) : fin.txt vide ou non écrit sur mini-blue', () => {
+  it('fin.txt non écrit (disque plein) mais retour écrit : « fini » avec le rc de l\'archive, jamais « jamais lancé », et ramené', () => {
+    const { echange, sh, lancer, jobs } = banc('l1084r-fin-');
+    const job = lancer(`${FAUX_BANC}\nmkdir "$(echo "$BANC_MB_ECHANGE"/*)/fin.txt.tmp"\nexit 3`, 'court');
+    expect(existsSync(join(echange, job, 'fin.txt'))).toBe(false);
+    expect(existsSync(join(echange, job, 'pid'))).toBe(true); // le pid reste : sans fin.txt, jamais « jamais lancé »
+    expect(sh('etat').stdout).toContain(`JOB ${job} etat=fini rc=3 (fin.txt illisible sur mini-blue : disque plein ?)`);
+    const r = sh('recup');
+    expect(r.status, r.stderr).toBe(0);
+    expect(recupere(jobs, job)).toMatch(/^rc=3$/m);
+  });
+
+  it('fin.txt vide : rc lu dans l\'archive (jamais « rc= ») ; sans archive non plus : « interrompu », rien ramené', () => {
+    const { echange, sh, lancer, jobs } = banc('l1084r-fin-vide-');
+    const job = lancer(FAUX_BANC, 'court');
+    truncateSync(join(echange, job, 'fin.txt'), 0);
+    expect(sh('etat').stdout).toContain(`JOB ${job} etat=fini rc=0 (fin.txt illisible`);
+    const archive = readFileSync(join(echange, job, 'retour.tar.gz'));
+    rmSync(join(echange, job, 'retour.tar.gz'));
+    const e = sh('etat').stdout;
+    expect(e).toContain(`JOB ${job} etat=interrompu (processus mort sans fin.txt : arrêté, ou disque plein sur mini-blue)`);
+    expect(e).not.toContain('jamais lancé');
+    expect(sh('recup').stdout).toContain('aucun banc fini à ramener');
+    expect(existsSync(join(jobs, job, 'recupere'))).toBe(false);
+    writeFileSync(join(echange, job, 'retour.tar.gz'), archive);
+    expect(sh('recup').status).toBe(0);
+    expect(recupere(jobs, job)).toMatch(/^rc=0$/m);
+  });
+});
+
+describe('revue L1084 (Codex) : une session illisible sur mini-blue est signalée, plus sautée en silence', () => {
+  it('dossier de projet sans droit de lecture : les autres sessions reviennent, recup avertit et le note dans recupere', () => {
+    const { racine, sh, lancer, jobs } = banc('l1084r-illisible-');
+    const job = lancer(`${FAUX_BANC}\nmkdir -p "$R/runs/p1/b2/c1"; session "$R/runs/p1/b2/c1" s-cachee; chmod 000 "$(dirname "$P/x")/$(printf '%s' "$R/runs/p1/b2/c1" | sed 's/[^A-Za-z0-9]/-/g')"`, 'court');
+    const r = sh('recup');
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toMatch(/⚠ sessions manquantes :\n {5}TRANSCRIPTS — passage p1 : session\(s\) illisible\(s\) sur mini-blue, absente\(s\) du retour : .*runs-p1-b2-c1 \(EACCES\)/);
+    expect(recupere(jobs, job)).toMatch(/^avertissement=TRANSCRIPTS — passage p1 : .*EACCES/m);
+    expect(lire(join(racine, 'eval', 'p1', 'transcripts', 'sessions.tsv'))).toBe(SESSIONS);
+  });
+
+  it('toutes lisibles : aucun avertissement', () => {
+    const { sh, lancer, jobs } = banc('l1084r-lisible-');
+    const job = lancer(FAUX_BANC, 'court');
+    const r = sh('recup');
+    expect(r.stdout).not.toContain('sessions manquantes');
+    expect(recupere(jobs, job)).not.toContain('avertissement=');
+  });
+});
+
+describe('revue L1084 (Codex) : passage de même nom, copie interrompue', () => {
+  it('runs/p1 déjà ici avec un autre resultat.json (autre banc, même minute, même empreinte) : rien fusionné, retour gardé entier à part', () => {
+    const { racine, sh, lancer, jobs } = banc('l1084r-conflit-');
+    const job = lancer(FAUX_BANC, 'court');
+    mkdirSync(join(racine, 'runs', 'p1', 'b1'), { recursive: true });
+    writeFileSync(join(racine, 'runs', 'p1', 'b1', 'resultat.json'), '{"autre banc":1}\n');
+    const r = sh('recup');
+    expect(r.status, r.stderr).toBe(0);
+    expect(lire(join(racine, 'runs', 'p1', 'b1', 'resultat.json'))).toBe('{"autre banc":1}\n');
+    expect(existsSync(join(racine, 'eval', 'p1'))).toBe(false); // les sessions du second ne s'attachent pas au résultat du premier
+    const aPart = join(racine, 'eval', '.conflits', job);
+    expect(lire(join(aPart, 'runs', 'p1', 'b1', 'resultat.json'))).toBe('{"resultat":1}\n');
+    expect(lire(join(aPart, 'eval', 'p1', 'transcripts', 'sessions.tsv'))).toBe(SESSIONS);
+    expect(recupere(jobs, job)).toMatch(/^conflit=runs\/p1\/b1\/resultat\.json$/m);
+    expect(r.stdout).toContain(`⚠ déjà ici avec un autre contenu (un autre banc de la même minute et de la même empreinte ?) : rien fusionné, retour entier gardé sous ${aPart}/`);
+  });
+
+  it('fichier identique déjà là : pas un conflit ; transcript tronqué d\'une copie d\'avant : complété', () => {
+    const { racine, sh, lancer, jobs } = banc('l1084r-tronque-');
+    const job = lancer(FAUX_BANC, 'court');
+    mkdirSync(join(racine, 'runs', 'p1', 'b1'), { recursive: true });
+    writeFileSync(join(racine, 'runs', 'p1', 'b1', 'resultat.json'), '{"resultat":1}\n');
+    const juge = join(racine, 'eval', 'p1', 'transcripts', 'juges', 'b1', 'ordre-1', 's-juge.jsonl');
+    mkdirSync(join(juge, '..'), { recursive: true }); writeFileSync(juge, '{"type":"s');
+    const r = sh('recup');
+    expect(r.status, r.stderr).toBe(0);
+    expect(recupere(jobs, job)).not.toContain('conflit=');
+    expect(lire(juge)).toMatch(/^\{"type":"summary"\}\n\{"type":"user","cwd":".*","sessionId":"s-juge"/);
+  });
+
+  it('copie interrompue ici : code 4, aucun fichier partiel à sa place ; la reprise complète', () => {
+    const { racine, sh, lancer, jobs } = banc('l1084r-interrompu-');
+    const job = lancer(FAUX_BANC, 'court');
+    const bloque = join(racine, 'eval', 'p1', 'transcripts', 'bras', 'b1', 'c2');
+    mkdirSync(bloque, { recursive: true }); chmodSync(bloque, 0o555);
+    const r = sh('recup');
+    chmodSync(bloque, 0o755);
+    expect(r.status).toBe(4);
+    expect(r.stderr).toContain(`${job} fini, copie dans ${racine} impossible : EACCES`);
+    expect(r.stderr).toContain('rien marqué ramené');
+    expect(existsSync(join(jobs, job, 'recupere'))).toBe(false);
+    expect(parts(racine)).toBe('');
+    expect(readdirSync(bloque)).toEqual([]);
+    const reprise = sh('recup');
+    expect(reprise.status, reprise.stderr).toBe(0);
+    expect(lire(join(racine, 'eval', 'p1', 'transcripts', 'sessions.tsv'))).toBe(SESSIONS);
+    expect(readdirSync(bloque)).toEqual(['s-bras-c2.jsonl']);
+  });
+});
+
+describe('revue L1084 : compte d\'historique et premier rouge après une reprise', () => {
+  it('échec après l\'insertion de l\'historique : la reprise dit 1 ligne ajoutée (pas 0), sans doublon d\'historique ni de premier rouge', () => {
+    const { racine, sh, lancer, jobs } = banc('l1084r-historique-');
+    const job = lancer(FAUX_BANC, 'court');
+    writeFileSync(join(racine, 'premier-rouge.jsonl'), ''); chmodSync(join(racine, 'premier-rouge.jsonl'), 0o444);
+    const r = sh('recup');
+    chmodSync(join(racine, 'premier-rouge.jsonl'), 0o644);
+    expect(r.status).toBe(4);
+    expect(r.stderr).toContain(`${job} fini, premier-rouge.jsonl non écrit`);
+    expect(lire(join(racine, 'historique.jsonl'))).toBe('{"date":"2026-12-11T09:00:00.000Z","run":"p1"}\n'); // déjà insérée
+    // deuxième échec, plus loin : historique et premier rouge déjà écrits, l'état local ne s'écrit pas
+    mkdirSync(join(jobs, job, 'recupere.tmp'));
+    const r2 = sh('recup');
+    rmSync(join(jobs, job, 'recupere.tmp'), { recursive: true });
+    expect(r2.status, r2.stderr + r2.stdout).toBe(4);
+    expect(r2.stderr).toContain(`${job} fini, état local non écrit`);
+    expect(existsSync(join(jobs, job, 'recupere'))).toBe(false);
+    expect(lire(join(racine, 'premier-rouge.jsonl'))).toBe('{"lancement":"2026-12-11T09:00:00Z","cause":"court rouge"}\n');
+    const reprise = sh('recup');
+    expect(reprise.status, reprise.stderr).toBe(0);
+    expect(reprise.stdout).toContain('fini rc=0 ; 1 ligne(s) d\'historique ajoutée(s)');
+    expect(recupere(jobs, job)).toMatch(/^historique=1$/m);
+    expect(lire(join(racine, 'historique.jsonl'))).toBe('{"date":"2026-12-11T09:00:00.000Z","run":"p1"}\n');
+    expect(lire(join(racine, 'premier-rouge.jsonl'))).toBe('{"lancement":"2026-12-11T09:00:00Z","cause":"court rouge"}\n');
+  });
+});
+
+describe('revue L1084 : place manquante ici', () => {
+  it('réception : « place manquante ici » et l\'erreur du disque (4), pas « réseau coupé » ; extraction : 4, rien laissé dans le dossier temporaire', () => {
+    const { t, racine, sh, poser, lancer, f, jobs } = banc('l1084r-plein-ici-', 'ssh');
+    const job = lancer(FAUX_BANC, 'court');
+    poser('plein-ici');
+    const r = sh('recup');
+    expect(r.status).toBe(4);
+    expect(r.stderr).toMatch(new RegExp(`${job} fini, place manquante ici pour recevoir son retour de \\d+ octets \\(${join(t, 'tmp')}\\) : scp: .*No space left on device`));
+    expect(r.stderr).not.toContain('réseau coupé');
+    rmSync(f('plein-ici')); poser('plein-x');
+    const x = sh('recup');
+    expect(x.status).toBe(4);
+    expect(x.stderr).toContain(`${job} fini, extraction de son retour impossible ici (${join(t, 'tmp')}) : tar: ./runs/p1: Cannot mkdir: No space left on device`);
+    expect(readdirSync(join(t, 'tmp'))).toEqual([]);
+    expect(existsSync(join(jobs, job, 'recupere'))).toBe(false);
+    rmSync(f('plein-x'));
+    expect(sh('recup').status).toBe(0);
+    expect(existsSync(join(racine, 'runs', 'p1', 'b1', 'resultat.json'))).toBe(true);
+  });
+
+  it('coupure réelle (fichier coupé sans erreur de disque) : toujours « reçu incomplet (réseau coupé ?) », code 5', () => {
+    const { echange, sh, lancer } = banc('l1084r-coupure-', 'ssh');
+    const job = lancer(FAUX_BANC, 'court');
+    chmodSync(join(echange, job, 'retour.tar.gz'), 0o000);
+    const r = sh('recup');
+    chmodSync(join(echange, job, 'retour.tar.gz'), 0o644);
+    expect(r.status).toBe(5);
+    expect(r.stderr).toContain('reçu incomplet (réseau coupé ?)');
+  });
+});
+
+describe('revue L1084 : un seul recup à la fois, attente dite et bornée', () => {
+  it('verrou tenu : recup le dit, attend, puis sort 8 après BANC_MB_VERROU_S ; libéré à temps : il ramène', () => {
+    const { sh, lancer, jobs, env } = banc('l1084r-verrou-');
+    const job = lancer(FAUX_BANC, 'court');
+    const tenu = spawn('flock', [`${jobs}.recup.verrou`, 'sleep', '3'], { stdio: 'ignore' });
+    attendreMs(300);
+    const court = spawnSync('bash', [SCRIPT, 'recup'], { env: { ...env, BANC_MB_VERROU_S: '1' }, encoding: 'utf8' });
+    expect(court.status).toBe(8);
+    expect(court.stderr).toContain(`un autre recup ramène déjà (verrou ${jobs}.recup.verrou) : attente, au plus 1 s`);
+    expect(court.stderr).toContain('verrou de recup encore tenu après 1 s (un recup pendu ?) : rien ramené');
+    expect(existsSync(join(jobs, job, 'recupere'))).toBe(false);
+    const long = spawnSync('bash', [SCRIPT, 'recup'], { env: { ...env, BANC_MB_VERROU_S: '20' }, encoding: 'utf8' });
+    tenu.kill();
+    expect(long.status, long.stderr).toBe(0);
+    expect(long.stderr).toContain('un autre recup ramène déjà');
+    expect(recupere(jobs, job)).toMatch(/^transcripts=5$/m);
+    expect(sh('recup').stderr).not.toContain('un autre recup'); // verrou libre : aucune attente annoncée
+  });
+
+  it('deux recup lancés ensemble : un seul ramène, historique et premier rouge une seule fois', async () => {
+    const { racine, lancer, env, jobs } = banc('l1084r-deux-recup-');
+    const job = lancer(FAUX_BANC, 'court');
+    const r = (): Promise<{ code: number | null; out: string }> => new Promise((ok) => {
+      const p = spawn('bash', [SCRIPT, 'recup'], { env }); let out = '';
+      p.stdout.on('data', (d) => { out += String(d); }); p.on('close', (code) => ok({ code, out }));
+    });
+    const [a, b] = await Promise.all([r(), r()]);
+    expect([a.code, b.code]).toEqual([0, 0]);
+    expect([a.out, b.out].filter((o) => o.includes(`== ${job} : fini`)).length).toBe(1);
+    expect(lire(join(racine, 'historique.jsonl')).split('\n').filter(Boolean)).toHaveLength(1);
+    expect(lire(join(racine, 'premier-rouge.jsonl')).split('\n').filter(Boolean)).toHaveLength(1);
+    expect(recupere(jobs, job)).toMatch(/^historique=1$/m);
+  });
+});
+
+describe('revue L1084 (Codex) : la trace de refus d\'un banc complet plus ancien ne revient pas après un plus récent', () => {
+  it('ancien refusé coupé, récent qui a mesuré ramené : la reprise de l\'ancien ne repose pas le refus ; un refus plus récent, si', () => {
+    const { racine, echange, sh, lancer, jobs } = banc('l1084r-refus-');
+    const ancien = lancer('', 'complet', 'pa', '--refus');
+    const recent = lancer('', 'complet', 'pb');
+    chmodSync(join(echange, ancien, 'retour.tar.gz'), 0o000);
+    const r1 = sh('recup');
+    chmodSync(join(echange, ancien, 'retour.tar.gz'), 0o644);
+    expect(r1.status).toBe(5);
+    expect(existsSync(join(jobs, recent, 'recupere'))).toBe(true);
+    expect(existsSync(join(racine, 'complet-refus.txt'))).toBe(false); // le récent a mesuré
+    const r2 = sh('recup');
+    expect(r2.status, r2.stderr).toBe(0);
+    expect(existsSync(join(jobs, ancien, 'recupere'))).toBe(true);
+    expect(existsSync(join(racine, 'runs', 'pa', 'b1', 'resultat.json'))).toBe(true);
+    expect(existsSync(join(racine, 'complet-refus.txt'))).toBe(false);
+    expect(r2.stdout).toContain(`trace de refus du banc complet non reprise : un banc complet plus récent (${recent}) en a déjà dit l'état`);
+    lancer('', 'complet', 'pc', '--refus');
+    expect(sh('recup').status).toBe(0);
+    expect(lire(join(racine, 'complet-refus.txt'))).toContain('refusé pc'); // plus récent : posé
+  });
+});
+
+describe('revue L1084 : aides entières', () => {
+  it('l\'aide du script distant nomme archive et finit ses phrases ; celle de banc-mini-blue.sh donne tous les codes', () => {
+    const d = spawnSync('bash', [DISTANT], { encoding: 'utf8' });
+    expect(d.status).toBe(2);
+    expect(d.stdout).toContain('banc-mini-blue-distant.sh archive <dossier-job> réécrit retour.tar.gz');
+    expect(d.stdout).toContain('sous racine/runs, arrêtés)');
+    expect(d.stdout.trim().split('\n').at(-1)).toBe('Tout vit sous $BASE (défaut ~/banc-mini-blue) : cadence/ (la copie), racine/ (BENCH_ROOT du banc), sources/ (miroirs des sources).');
+    const l = spawnSync('bash', [SCRIPT], { encoding: 'utf8', env: { ...process.env, BANC_MB_TRANSPORT: 'local', BANC_MB_ECHANGE: '/nulle-part' } });
+    expect(l.status).toBe(2);
+    expect(l.stdout).toContain('8 recup : un autre recup tient le verrou plus de BANC_MB_VERROU_S secondes');
+    expect(l.stdout).not.toContain('Hôte :');
+  });
+});

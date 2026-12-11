@@ -14,10 +14,13 @@
 #                                        sessions des bras et des juges dans eval/<passage>/transcripts/ (L1084)
 #   banc-mini-blue.sh attendre [<job>]   attend la fin des bancs en cours (sondage chaque minute), puis recup ; à lancer en arrière-plan ;
 #                                        sort (7) dès qu'un rouge définitif paraît, sans attendre la fin du banc (L985)
-# Codes : 3 un banc tourne déjà ; 5 mini-blue injoignable, état d'un banc inconnu, envoi impossible, retour reçu incomplet (recup, L1084) ;
+# Codes : 3 un banc tourne déjà ; 5 mini-blue injoignable, état d'un banc inconnu, envoi impossible, retour reçu incomplet ou coupé pendant
+# sa réécriture (recup, L1084) ; 4 place manquante (L1084) : lance, un banc fini dont le retour n'a pas pu s'écrire sur mini-blue (recup
+# d'abord) ; recup, retour non réécrit là-bas, ou réception, extraction ou copie impossible ici ;
 # 6 attendre : mini-blue injoignable à BANC_MB_ESSAIS sondages de suite (défaut 15). Injoignable n'est jamais pris pour fini.
 # 7 attendre : rouge définitif (ligne « ROUGE — » ou « SAUTÉ — » de run.log) : neuf pendant le banc (relancer attendre pour ramener ses
 # rapports à la fin : un rouge déjà montré n'arrête plus), ou porté par un banc ramené.
+# 8 recup : un autre recup tient le verrou plus de BANC_MB_VERROU_S secondes (défaut 600 ; L1084).
 # Hôte : MINI_BLUE_HOTE, sinon la première ligne de ~/.config/cadence/mini-blue-hote ; aucun défaut (code 2 sans l'un ni l'autre).
 #
 # Copie figée : le commit HEAD du dépôt (git bundle), jamais l'arbre de travail ; l'empreinte de v2/ est celle de ce commit, et le dépôt
@@ -36,6 +39,9 @@ TRANSPORT=${BANC_MB_TRANSPORT:-ssh}   # ssh (mini-blue) ou local (tests : même 
 ICI=$(cd "$(dirname "$0")" && pwd)
 RACINE=${BENCH_ROOT:-$HOME/bench-cadence}
 JOBS=${BANC_MB_JOBS:-${XDG_CACHE_HOME:-$HOME/.cache}/cadence/banc-mini-blue}
+JOBS=${JOBS%/}
+VERROU=$JOBS.recup.verrou            # L1084 : à côté du dossier des jobs, qui ne contient que des jobs
+COMPLET_DERNIER=$JOBS.complet-dernier # L1084 : dernier job complet qui a dit l'état de complet-refus.txt
 PAS=${BANC_MB_PAS:-60}
 ESSAIS=${BANC_MB_ESSAIS:-15}
 if [ "$TRANSPORT" = local ]; then
@@ -50,31 +56,34 @@ else
   esac
 fi
 
-usage() { sed -n '5,20p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { awk 'NR >= 5 && /^# Hôte/ { exit } NR >= 5 { sub(/^# ?/, ""); print }' "$0"; exit 2; }
 
 # --- transport : ssh + scp vers le WSL de mini-blue, ou la même machine (tests) ---
 # En transport local, « mini-blue injoignable » = dossier d'échange absent : chaque geste rend alors 255, comme ssh.
+# Revue L1084 : ServerAliveInterval, un ssh ou un scp dont le réseau tombe sans fermer la connexion rend la main en une minute (255), au lieu
+# de pendre et de garder le verrou de recup
+SSH_O=(-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
 joignable_local() { [ -d "$ECH_WSL" ] || return 255; }
 distant() { # distant <script> <args…> : bash <script> <args…> là-bas (aucun espace dans les arguments : ils traversent cmd.exe)
   # code : celui du script ; 255 ssh en échec (injoignable) ; 127 script absent là-bas (job inconnu de mini-blue)
-  if [ "$TRANSPORT" = local ]; then joignable_local && bash "$@"; else ssh -n -o BatchMode=yes -o ConnectTimeout=10 "$HOTE" "wsl -d $DISTRO -- bash $*" | tr -d '\r'; fi
+  if [ "$TRANSPORT" = local ]; then joignable_local && bash "$@"; else ssh -n "${SSH_O[@]}" "$HOTE" "wsl -d $DISTRO -- bash $*" | tr -d '\r'; fi
 }
 envoyer() { # envoyer <dossier local> <job>
   if [ "$TRANSPORT" = local ]; then joignable_local && mkdir -p "$ECH_WSL/$2" && cp -r "$1/." "$ECH_WSL/$2/"
   else
-    ssh -n -o BatchMode=yes -o ConnectTimeout=10 "$HOTE" "wsl -d $DISTRO -- mkdir -p $ECH_WSL/$2" &&
-      scp -q -r -o BatchMode=yes "$1/." "$HOTE:$ECH_SCP/$2/"
+    ssh -n "${SSH_O[@]}" "$HOTE" "wsl -d $DISTRO -- mkdir -p $ECH_WSL/$2" &&
+      scp -q -r "${SSH_O[@]}" "$1/." "$HOTE:$ECH_SCP/$2/"
   fi
 }
 recevoir() { # recevoir <job> <fichier> <cible locale>
-  if [ "$TRANSPORT" = local ]; then joignable_local && cp "$ECH_WSL/$1/$2" "$3"; else scp -q -o BatchMode=yes "$HOTE:$ECH_SCP/$1/$2" "$3"; fi
+  if [ "$TRANSPORT" = local ]; then joignable_local && cp "$ECH_WSL/$1/$2" "$3"; else scp -q "${SSH_O[@]}" "$HOTE:$ECH_SCP/$1/$2" "$3"; fi
 }
 detacher() { # le banc vit sans la session qui l'a lancé
   local s="$ECH_WSL/$1/banc-mini-blue-distant.sh" j="$ECH_WSL/$1"
-  if [ "$TRANSPORT" = local ]; then setsid nohup bash "$s" lance "$j" </dev/null >/dev/null 2>&1 &
+  if [ "$TRANSPORT" = local ]; then setsid nohup bash "$s" lance "$j" </dev/null >/dev/null 2>&1 8>&- 9>&- &
   else # Win32_Process.Create sort wsl.exe de l'objet job de la session ssh (mini-blue-lance.ps1)
-    scp -q -o BatchMode=yes "$ICI/banc-mini-blue-lance.ps1" "$HOTE:$ECH_SCP/$1/"
-    ssh -n -o BatchMode=yes -o ConnectTimeout=10 "$HOTE" "powershell -NoProfile -ExecutionPolicy Bypass -File $ECH_SCP\\$1\\banc-mini-blue-lance.ps1 $DISTRO $s $j" | tr -d '\r'
+    scp -q "${SSH_O[@]}" "$ICI/banc-mini-blue-lance.ps1" "$HOTE:$ECH_SCP/$1/"
+    ssh -n "${SSH_O[@]}" "$HOTE" "powershell -NoProfile -ExecutionPolicy Bypass -File $ECH_SCP\\$1\\banc-mini-blue-lance.ps1 $DISTRO $s $j" | tr -d '\r'
   fi
 }
 
@@ -195,6 +204,10 @@ lance() {
     if [ "$c" = 0 ]; then echo "banc-mini-blue : un banc tourne déjà sur mini-blue ($j) : banc-mini-blue.sh etat" >&2; exit 3; fi
     # injoignable : un second banc réinitialiserait la copie sous celui qui tourne peut-être encore
     if [ "$c" = 2 ]; then echo "banc-mini-blue : mini-blue injoignable, état de $j inconnu : rien lancé (banc-mini-blue.sh etat)" >&2; exit 5; fi
+    # L1084 : banc fini dont l'archive n'a pas pu s'écrire là-bas ; recup la fait réécrire depuis la racine de mini-blue, qu'un nouveau banc remplacerait
+    if grep -qx 'retour=absent' <<<"$ETAT"; then
+      echo "banc-mini-blue : $j fini sur mini-blue mais son retour n'a pas pu y être écrit (disque plein ?) : rien lancé ; banc-mini-blue.sh recup d'abord (un nouveau banc remplacerait ce qu'il reste à ramener)" >&2; exit 4
+    fi
   done
   local SHA EMP JOB L
   SHA=$(git -C "$DEPOT" rev-parse HEAD); EMP=$(empreinte "$DEPOT" "$SHA")
@@ -252,7 +265,8 @@ etat() {
     fi
     c=0; sonde "$j" || c=$?
     case $c in
-      0) echo "JOB $j $(sed -n 1p <<<"$ETAT") recupere=non"; echo "    $(sed -n 2p <<<"$ETAT")"; montrer_rouges <<<"$ETAT" ;;
+      0) echo "JOB $j $(sed -n 1p <<<"$ETAT") recupere=non"; echo "    $(sed -n 2p <<<"$ETAT")"; montrer_rouges <<<"$ETAT"
+         if grep -qx 'retour=absent' <<<"$ETAT"; then echo "    ⚠ retour non écrit sur mini-blue (disque plein ?) : banc-mini-blue.sh recup le fait réécrire (L1084)"; fi ;;
       3) echo "JOB $j etat=absent de mini-blue (envoi interrompu ou dossier effacé) recupere=non : le prochain lance ou recup l'écarte" ;;
       *) echo "JOB $j etat=injoignable recupere=non" ;;
     esac
@@ -280,53 +294,160 @@ inserer_historique() {
   ' "$1" "$2"
 }
 
-# ramène un banc fini : rapports et runs sans rien écraser, lignes d'historique absentes ajoutées, trace du banc complet
+# L1084 (revue, Codex) : integrer <extrait> <racine> <conflits> : fusionne rapports/, runs/ et eval/ de l'extrait dans la racine. Chaque fichier
+# s'écrit à côté de sa cible (<cible>.part-<pid>) puis mv : une copie interrompue (disque plein, ^C) ne laisse jamais un fichier tronqué à sa
+# place. Déjà là et identique : rien ; déjà là et préfixe strict du nouveau (copie tronquée d'avant ce correctif) : remplacé. Déjà là avec un
+# autre contenu (autre banc de la même minute et de la même empreinte : même nom de passage) : RIEN n'est fusionné, l'extrait entier va
+# sous <conflits>, une ligne conflit=<chemin> par fichier en conflit. Code 4 et le message de l'erreur si une copie échoue (la reprise
+# complète sans doublon).
+integrer() {
+  node -e '
+    const fs = require("fs"), p = require("path"); const [, x, racine, conflits] = process.argv;
+    const fichiers = [], dossiers = [];
+    const parcourir = (rel) => { const a = p.join(x, rel); if (fs.lstatSync(a).isDirectory()) { dossiers.push(rel); for (const e of fs.readdirSync(a).sort()) parcourir(p.join(rel, e)); } else fichiers.push(rel); };
+    const etat = (rel, base) => { // absent | egal | prefixe | autre
+      const a = p.join(x, rel), b = p.join(base, rel); let sb; try { sb = fs.lstatSync(b); } catch (e) { if (e.code === "ENOENT") return "absent"; throw e; }
+      const sa = fs.lstatSync(a);
+      if (sa.isSymbolicLink() || sb.isSymbolicLink()) return sa.isSymbolicLink() && sb.isSymbolicLink() && fs.readlinkSync(a) === fs.readlinkSync(b) ? "egal" : "autre";
+      if (!sb.isFile()) return "autre";
+      const A = fs.readFileSync(a), B = fs.readFileSync(b);
+      if (A.equals(B)) return "egal";
+      return B.length < A.length && A.subarray(0, B.length).equals(B) ? "prefixe" : "autre";
+    };
+    const poser = (rel, base) => {
+      const a = p.join(x, rel), b = p.join(base, rel), t = `${b}.part-${process.pid}`;
+      fs.mkdirSync(p.dirname(b), { recursive: true });
+      try { if (fs.lstatSync(a).isSymbolicLink()) fs.symlinkSync(fs.readlinkSync(a), t); else fs.copyFileSync(a, t); fs.renameSync(t, b); }
+      catch (e) { fs.rmSync(t, { force: true }); throw e; }
+    };
+    try {
+      for (const z of ["rapports", "runs", "eval"]) if (fs.existsSync(p.join(x, z))) parcourir(z);
+      const vus = fichiers.map((f) => [f, etat(f, racine)]), autres = vus.filter(([, e]) => e === "autre").map(([f]) => f);
+      const base = autres.length > 0 ? conflits : racine;
+      for (const d of dossiers) fs.mkdirSync(p.join(base, d), { recursive: true });
+      for (const [f, e] of vus) if (base === conflits ? etat(f, conflits) !== "egal" : e !== "egal") poser(f, base);
+      for (const f of autres) process.stdout.write(`conflit=${f}\n`);
+    } catch (e) { process.stderr.write(`${e.message}\n`); process.exit(4); }
+  ' "$@"
+}
+
+# L1084 (revue, Codex : l'ancien refus d'un banc complet, ramené après un banc complet plus récent qui a mesuré, reposait sa trace périmée) :
+# refus_a_jour <job> : 0 si aucun banc complet plus récent que ce job n'a déjà dit l'état de complet-refus.txt (noms de job : date d'abord)
+refus_a_jour() { local d; d=$(cat "$COMPLET_DERNIER" 2>/dev/null) || d=; [ -z "$d" ] || [ "$1" = "$d" ] || [[ $1 > $d ]]; }
+refus_perime() { echo "   trace de refus du banc complet non reprise : un banc complet plus récent ($(cat "$COMPLET_DERNIER")) en a déjà dit l'état (L804)"; }
+
+# echec_ici <job> <cause> : place ou écriture impossible de ce côté (L1084, revue : « No space left on device » n'est plus pris pour une coupure)
+echec_ici() { echo "banc-mini-blue : $1 fini, $2 : rien marqué ramené, faire de la place puis relancer banc-mini-blue.sh recup (la reprise complète sans doublon)" >&2; COUPEE=4; }
+plein() { grep -qiE 'No space left on device|Disk quota exceeded|ENOSPC|EDQUOT' <<<"$1"; }
+
+# ramène un banc fini : rapports, runs et sessions sans rien écraser (integrer), lignes d'historique absentes ajoutées, trace du banc complet
 # L1084 : <octets> (ligne retour= de l'état, scripts distants depuis L1084) : le retour existe là-bas ; une réception en échec, tronquée ou
-# illisible est alors une coupure, pas « rien à ramener » : le job n'est pas marqué ramené, recup le reprendra (code 5).
-# Pose alors COUPEE=1 et rend 0 : appelée sous if ou ||, la fonction perdrait set -e (un cp en échec passerait pour ramené).
-recup_job() { # recup_job <job> <ligne etat=fini …> <ligne derniere=…> [<octets du retour>]
-  local j=$1 T rc f n=0 complet=0 octets=${4:-} nt
+# illisible est alors une coupure, pas « rien à ramener » : le job n'est pas marqué ramené, recup le reprendra (code 5). « absent » : le banc a
+# joué mais son archive n'a pas pu s'écrire là-bas (disque plein) : recup demande sa réécriture (banc-mini-blue-distant.sh archive) d'abord.
+# Pose COUPEE (0 ramené, 5 coupure, 4 place) et rend 0 : appelée sous if ou ||, la fonction perdrait set -e (un cp en échec passerait pour ramené).
+recup_job() { # recup_job <job> <ligne etat=fini …> <ligne derniere=…> [<octets du retour> | absent]
+  local j=$1 T rc f n=0 complet=0 octets=${4:-} nt err sortie c=0 conflits prev l
   ( . "$JOBS/$j/args.sh"; [ -z "$COMMANDE" ] && [ "${BENCH_ARGS[0]:-}" = complet ] ) && complet=1
-  T=$(mktemp -d)
+  if [ "$octets" = absent ]; then
+    sortie=$(distant "$ECH_WSL/$j/banc-mini-blue-distant.sh" archive "$ECH_WSL/$j" 2>&1) || c=$?
+    octets=$(sed -n 's/^retour=\([0-9][0-9]*\)$/\1/p' <<<"$sortie" | tail -1)
+    if [ "$c" = 255 ]; then # ssh tombé : là-bas, la réécriture a pu finir, ou continue ; la suivante attend son verrou puis la trouve écrite
+      echo "banc-mini-blue : $j fini, mini-blue injoignable pendant la réécriture de son retour : rien ramené ; une réécriture déjà partie là-bas finit seule, relancer banc-mini-blue.sh recup (il l'attend, puis ramène)" >&2
+      COUPEE=5; return 0
+    elif [ "$c" = 75 ]; then
+      echo "banc-mini-blue : $j fini, une autre réécriture de son retour tient encore le verrou sur mini-blue : rien ramené, relancer banc-mini-blue.sh recup plus tard" >&2
+      COUPEE=5; return 0
+    elif [ "$c" != 0 ] || [ -z "$octets" ]; then
+      echo "banc-mini-blue : $j fini, retour non écrit sur mini-blue et sa réécriture impossible (disque plein ?) : $(tail -1 <<<"$sortie") ; rien ramené, faire de la place sur mini-blue puis relancer banc-mini-blue.sh recup" >&2
+      COUPEE=4; return 0
+    fi
+  fi
+  T=$(mktemp -d) || { echec_ici "$j" "dossier temporaire impossible ici (${TMPDIR:-/tmp})"; return 0; }
   if [ -n "$octets" ]; then
-    if ! recevoir "$j" retour.tar.gz "$T/retour.tar.gz" 2>/dev/null || [ "$(wc -c < "$T/retour.tar.gz" 2>/dev/null | tr -d ' ')" != "$octets" ] ||
-      ! tar -tzf "$T/retour.tar.gz" >/dev/null 2>&1; then
-      echo "banc-mini-blue : $j fini, retour de $octets octets écrit sur mini-blue mais reçu incomplet (réseau coupé ?) : rien ramené, relancer banc-mini-blue.sh recup" >&2
-      rm -rf "$T"; COUPEE=1; return 0
+    c=0; err=$(recevoir "$j" retour.tar.gz "$T/retour.tar.gz" 2>&1) || c=$?
+    if [ "$c" != 0 ] || [ "$(wc -c < "$T/retour.tar.gz" 2>/dev/null | tr -d ' ')" != "$octets" ] || ! tar -tzf "$T/retour.tar.gz" >/dev/null 2>&1; then
+      if plein "$err"; then echec_ici "$j" "place manquante ici pour recevoir son retour de $octets octets (${T%/*}) : $(tail -1 <<<"$err")"
+      else
+        echo "banc-mini-blue : $j fini, retour de $octets octets écrit sur mini-blue mais reçu incomplet (réseau coupé ?) : rien ramené, relancer banc-mini-blue.sh recup${err:+ ($(tail -1 <<<"$err"))}" >&2
+        COUPEE=5
+      fi
+      rm -rf "${T:?}"; return 0
     fi
   elif ! recevoir "$j" retour.tar.gz "$T/retour.tar.gz" 2>/dev/null; then # arrêté avant le banc (prérequis, copie, référentiel) : rien à ramener
     rc=$(sed -n 's/^etat=fini rc=\([0-9]*\).*/\1/p' <<<"$2")
     printf 'rc=%s\nhistorique=0\n' "$rc" > "$JOBS/$j/recupere"
+    echo "== $j : fini rc=$rc avant le banc, rien à ramener : ${3#derniere=}"; rm -rf "${T:?}"
     # un banc complet qui n'a pas mesuré laisse sa trace (L804), au format de noterRefus : date ISO, puis la cause
-    [ "$complet" = 0 ] || printf '%s\nbanc complet sur mini-blue (%s) arrêté avant de mesurer, rc=%s : %s\n' \
-      "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" "$j" "$rc" "${3#derniere=}" > "$RACINE/complet-refus.txt"
-    echo "== $j : fini rc=$rc avant le banc, rien à ramener : ${3#derniere=}"; rm -rf "$T"; return 0
+    if [ "$complet" = 1 ]; then
+      if refus_a_jour "$j"; then
+        printf '%s\nbanc complet sur mini-blue (%s) arrêté avant de mesurer, rc=%s : %s\n' \
+          "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" "$j" "$rc" "${3#derniere=}" > "$RACINE/complet-refus.txt"; printf '%s\n' "$j" > "$COMPLET_DERNIER"
+      else refus_perime; fi
+    fi
+    return 0
   fi
-  mkdir -p "$T/x" "$RACINE/rapports" "$RACINE/runs"; tar -xzf "$T/retour.tar.gz" -C "$T/x"
-  [ -d "$T/x/rapports" ] && cp -r --update=none "$T/x/rapports/." "$RACINE/rapports/"
-  [ -d "$T/x/runs" ] && cp -r --update=none "$T/x/runs/." "$RACINE/runs/"
-  [ -d "$T/x/eval" ] && mkdir -p "$RACINE/eval" && cp -r --update=none "$T/x/eval/." "$RACINE/eval/"   # L1084 : sessions des bras et des juges
-  [ -s "$T/x/historique-nouveau.jsonl" ] && n=$(inserer_historique "$RACINE/historique.jsonl" "$T/x/historique-nouveau.jsonl")
-  [ -s "$T/x/premier-rouge-nouveau.jsonl" ] && cat "$T/x/premier-rouge-nouveau.jsonl" >> "$RACINE/premier-rouge.jsonl"   # L987 : délai du premier rouge
-  # un banc complet là-bas dit l'état de la trace de refus (L804) : posée s'il n'a pas mesuré, retirée s'il a mesuré
-  [ "$complet" = 0 ] || {
-    if [ -f "$T/x/complet-refus.txt" ]; then cp "$T/x/complet-refus.txt" "$RACINE/"; else rm -f "$RACINE/complet-refus.txt"; fi; }
+  mkdir -p "$T/x"; c=0; err=$(tar -xzf "$T/retour.tar.gz" -C "$T/x" 2>&1) || c=$?
+  if [ "$c" != 0 ]; then echec_ici "$j" "extraction de son retour impossible ici (${T%/*}) : $(tail -1 <<<"$err")"; rm -rf "${T:?}"; return 0; fi
+  c=0; sortie=$(mkdir -p "$RACINE/rapports" "$RACINE/runs" 2>&1 && integrer "$T/x" "$RACINE" "$RACINE/eval/.conflits/$j" 2>&1) || c=$?
+  if [ "$c" != 0 ]; then echec_ici "$j" "copie dans $RACINE impossible : $(tail -1 <<<"$sortie")"; rm -rf "${T:?}"; return 0; fi
+  conflits=$(sed -n 's/^conflit=//p' <<<"$sortie")
+  # revue L1084 : le compte d'historique survit à une reprise (les lignes déjà insérées ne le sont plus, elles restent comptées)
+  if [ -s "$T/x/historique-nouveau.jsonl" ]; then
+    c=0; err=$(inserer_historique "$RACINE/historique.jsonl" "$T/x/historique-nouveau.jsonl" 2>&1) || c=$?
+    if [ "$c" != 0 ]; then echec_ici "$j" "historique non écrit : $(tail -1 <<<"$err")"; rm -rf "${T:?}"; return 0; fi
+    prev=$(cat "$JOBS/$j/historique-ajoute" 2>/dev/null) || prev=0
+    n=$((${prev:-0} + err)); printf '%s\n' "$n" > "$JOBS/$j/historique-ajoute" || true
+  fi
+  if [ -s "$T/x/premier-rouge-nouveau.jsonl" ]; then # L987 : délai du premier rouge ; une ligne déjà ramenée ne l'est pas deux fois
+    while IFS= read -r l; do
+      [ -n "$l" ] || continue
+      grep -qxF -- "$l" "$RACINE/premier-rouge.jsonl" 2>/dev/null || printf '%s\n' "$l" >> "$RACINE/premier-rouge.jsonl" ||
+        { echec_ici "$j" "premier-rouge.jsonl non écrit"; rm -rf "${T:?}"; return 0; }
+    done < "$T/x/premier-rouge-nouveau.jsonl"
+  fi
+  # un banc complet là-bas dit l'état de la trace de refus (L804) : posée s'il n'a pas mesuré, retirée s'il a mesuré ; jamais après un plus récent
+  if [ "$complet" = 1 ]; then
+    if refus_a_jour "$j"; then
+      { if [ -f "$T/x/complet-refus.txt" ]; then cp "$T/x/complet-refus.txt" "$RACINE/"; else rm -f "${RACINE:?}/complet-refus.txt"; fi &&
+        printf '%s\n' "$j" > "$COMPLET_DERNIER"; } || { echec_ici "$j" "complet-refus.txt non écrit"; rm -rf "${T:?}"; return 0; }
+    else refus_perime; fi
+  fi
   rc=$(sed -n 's/^rc=//p' "$T/x/fin.txt" 2>/dev/null)
   nt=$({ find "$T/x/eval" -mindepth 3 -path '*/transcripts/*' -name '*.jsonl' -not -path '*/subagents/*' 2>/dev/null || true; } | wc -l | tr -d ' ')   # L1084
   { echo "rc=$rc"; echo "historique=$n"; echo "transcripts=$nt"; for f in $(cd "$T/x" && find rapports -type f -name '*.md' 2>/dev/null | sort); do echo "rapport=$RACINE/$f"; done
     grep -E '^(ROUGE|SAUTÉ) — ' "$T/x/run.log" 2>/dev/null | sed 's/^/rouge=/' || true
-    grep -E '^FUITE — ' "$T/x/run.log" 2>/dev/null | sed 's/^/fuite=/' || true; } > "$JOBS/$j/recupere"
+    grep -E '^FUITE — ' "$T/x/run.log" 2>/dev/null | sed 's/^/fuite=/' || true
+    sed 's/^/avertissement=/' "$T/x/avertissements.txt" 2>/dev/null || true
+    [ -z "$conflits" ] || sed 's/^/conflit=/' <<<"$conflits"; } > "$JOBS/$j/recupere.tmp" && mv -f "$JOBS/$j/recupere.tmp" "$JOBS/$j/recupere" ||
+    { rm -f "${JOBS:?}/${j:?}/recupere.tmp" 2>/dev/null || true; echec_ici "$j" "état local non écrit ($JOBS/$j)"; rm -rf "${T:?}"; return 0; }
   echo "== $j : fini rc=$rc ; $n ligne(s) d'historique ajoutée(s) ; $nt session(s) de bras et de juges dans eval/<passage>/transcripts/ ; rapports :"
   sed -n 's/^rapport=/   /p' "$JOBS/$j/recupere"
   grep -v '^[[:space:]]*$' "$T/x/run.log" 2>/dev/null | tail -3 | sed 's/^/   | /' || true
+  if [ -n "$conflits" ]; then
+    echo "   ⚠ déjà ici avec un autre contenu (un autre banc de la même minute et de la même empreinte ?) : rien fusionné, retour entier gardé sous $RACINE/eval/.conflits/$j/ :"
+    sed 's/^/     /' <<<"$conflits"
+  fi
+  if grep -q '^avertissement=' "$JOBS/$j/recupere"; then echo "   ⚠ sessions manquantes :"; sed -n 's/^avertissement=/     /p' "$JOBS/$j/recupere"; fi
   if grep -q '^rouge=' "$JOBS/$j/recupere"; then RAMENES_ROUGES=1; echo "   rouge(s) :"; montrer_rouges < <(grep '^rouge=' "$JOBS/$j/recupere"); fi
   if grep -q '^fuite=' "$JOBS/$j/recupere"; then echo "   processus laissés par le banc (L960) :"; montrer_rouges < <(grep '^fuite=' "$JOBS/$j/recupere"); fi
-  rm -rf "$T"
+  rm -rf "${T:?}"
 }
 RAMENES_ROUGES=0
 
+# L1084 (revue : deux recup à la fois insèreraient deux fois ; un flock sans délai pendait en silence) : un seul recup à la fois sur cette
+# machine, l'attente dite, bornée à BANC_MB_VERROU_S secondes (code 8)
+VERROU_S=${BANC_MB_VERROU_S:-600}
+verrou_recup() {
+  mkdir -p "$JOBS"; exec 9>"$VERROU"
+  if flock -n 9; then return 0; fi
+  echo "banc-mini-blue : un autre recup ramène déjà (verrou $VERROU) : attente, au plus $VERROU_S s" >&2
+  if flock -w "$VERROU_S" 9; then return 0; fi
+  echo "banc-mini-blue : verrou de recup encore tenu après $VERROU_S s (un recup pendu ?) : rien ramené, relancer banc-mini-blue.sh recup" >&2; exit 8
+}
+
 recup() {
-  local j c vus=0 inj=0
+  verrou_recup
+  local j c vus=0 inj=0 place=0
   for j in $(ls "$JOBS" 2>/dev/null); do
     [ -f "$JOBS/$j/recupere" ] && continue
     c=0; sonde "$j" || c=$?
@@ -336,10 +457,11 @@ recup() {
     fi
     case $ETAT in "etat=fini "*)
       COUPEE=0; recup_job "$j" "$(sed -n 1p <<<"$ETAT")" "$(sed -n 2p <<<"$ETAT")" "$(sed -n 's/^retour=//p' <<<"$ETAT")"
-      if [ "$COUPEE" = 0 ]; then vus=$((vus + 1)); else inj=$((inj + 1)); fi ;;
+      case $COUPEE in 0) vus=$((vus + 1)) ;; 4) place=$((place + 1)) ;; *) inj=$((inj + 1)) ;; esac ;;
     esac
   done
-  [ "$vus" -gt 0 ] || [ "$inj" -gt 0 ] || echo "banc-mini-blue : aucun banc fini à ramener"
+  [ "$vus" -gt 0 ] || [ "$inj" -gt 0 ] || [ "$place" -gt 0 ] || echo "banc-mini-blue : aucun banc fini à ramener"
+  [ "$place" = 0 ] || exit 4
   [ "$inj" = 0 ] || exit 5
 }
 

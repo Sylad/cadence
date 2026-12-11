@@ -165,7 +165,7 @@ function apply(c: EarlyCtx, run: Run, first: PendingWrite[] = []): number {
 
 /**
  * Le done du lot que porte le run qui tient le dépôt, refusé pour ses sous-tâches ouvertes, est accepté dans l'attente : le run
- * clôt en s'intégrant celles que sa demande ou les titres de ses commits citent comme faites (L1083), avant que l'attente se joue. Rend les `raf done <lot>/<tâche>` à jouer à blanc avant
+ * clôt en s'intégrant celles que sa demande nomme et qu'un de ses commits déclare faites (L1083), avant que l'attente se joue. Rend les `raf done <lot>/<tâche>` à jouer à blanc avant
  * lui ; [] pour toute autre écriture.
  */
 function closedByRun(argv: string[], c: EarlyCtx, holder: Holder): string[][] {

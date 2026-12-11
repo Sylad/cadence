@@ -1,8 +1,8 @@
 // La fin d'un cadence run et le plan en attente. Un « raf done » mis en attente peut échouer sur une sous-tâche encore ouverte que le run
 // a pourtant faite ; les écritures suivantes restent alors en attente, et si la fin du run ne le dit qu'au milieu du journal,
 // le lead découvre le plan non à jour au moment de pousser.
-// Deux choses ici : un run qui fait une sous-tâche la clôt en s'intégrant (nommée par la demande ou citée par le titre d'un commit du run, sans
-// négation — L1083 —, close par `raf attente appliquer --sous-taches`), et ce que l'attente laisse est dit APRÈS la ligne de fin, gardé dans
+// Deux choses ici : un run qui fait une sous-tâche la clôt en s'intégrant (nommée par la demande ET déclarée par une ligne « Sous-taches-faites: … »
+// d'un commit du run — L1083 —, close par `raf attente appliquer --sous-taches`), et ce que l'attente laisse est dit APRÈS la ligne de fin, gardé dans
 // l'état (`attente_restee`) et rappelé par `cadence run --liste`.
 // JavaScript sans autre dépendance que yaml, comme scripts/plafond-escalade.mjs : v2 l'importe hors de son rootDir (le budget de lignes de v2/src, R29, garde la colle seule).
 import { spawnSync } from 'node:child_process';
@@ -34,131 +34,98 @@ function lireOuvertes(repo, lot, raf) {
 }
 
 // L1083 : une citation n'est pas une preuve. Vécu 07-12 (fonds-ecran L13, deux runs) : le commit disait « L13/t1 non faite » et la sous-tâche a été
-// close. Revue r1 : la négation est celle qui porte sur la citation, pas un mot de la phrase (« affichage sans scintillement (L1/t1) », « ne suit
-// jamais un lien » décrivent le travail fait : 47 titres de main sur 162 lus niés). Une phrase (ligne, ou morceau entre ; ! ? et un point suivi d'une
-// espace — jamais celui de `X3.4/t1` ni de `v1.2`) nie ce qu'elle cite quand elle porte un état « pas fait » (NON_FAIT), qu'un mot d'exclusion
-// précède une citation (EXCLUSION, « pas la mesure L1/t1 ») ou qu'un état ouvert la suit (ETAT_OUVERT, « L1/t1 reportée ») ; elle nie alors toutes
-// les sous-tâches qu'elle cite. À tort ouverte, la sous-tâche est nommée à la fin du run et se clôt d'un raf done ; à tort close, le lot est clos
-// sur un travail non fait.
-// Revue r2 : l'id est lu dans ses parenthèses, crochets, backticks, guillemets ou étoiles (« pas la mesure (L1/t1) », « `L1/t1` reportée » : la forme
-// que le brief suggère) ; l'état ouvert suit aussi « : », un auxiliaire (« a été reportée », « n'a pas été faite ») et compte les mots du vécu
-// (« attend mini-blue », « en cours », « bloquée », « partielle », « pending », « WIP L1/t1 ») ; un état de report collé devant la citation la nie
-// (« mesure reportée (L1/t1) », ETAT_AVANT). Un « non faites » au pluriel (épithète) placé avant une citation unique, sans la toucher, décrit autre chose
-// qu'elle (« les tâches non faites restent ouvertes (L1/t1) ») : il ne la nie pas ; au singulier, attribut (« ne sont pas faites »), collé ou après elle, il la nie.
-const FIN = String.raw`(?![\p{L}\p{N}_'’-])`;
-const DEBUT = String.raw`(?<![\p{L}\p{N}_])`;
-const NON_FAIT = new RegExp(String.raw`${DEBUT}(?:(?:non|pas|not|jamais|never)\s+(?:encore\s+|yet\s+)?(?:été\s+|been\s+)?|(?:sera|seront|will\s+be)\s+)`
-  + String.raw`(?:faite?s?|done|traitée?s?|commencée?s?|finie?s?|terminée?s?|réalisée?s?|livrée?s?|started|finished|completed)${FIN}`
-  + String.raw`|${DEBUT}à\s+(?:faire|valider|reprendre|mesurer|finir)${FIN}`, 'giu');
+// close. Trois revues non conformes sur une même cause : lire dans la phrase si la citation est niée demande une liste de mots, et un mot hors de la
+// liste vaut « fait » (« seuil non validé (L13/t1) », « en attente », « sans toucher à L13/t1 »…). Le principe est inversé, sans liste de mots :
+// une sous-tâche n'est close que si (1) la demande du run la nomme (son id y est cité) ET (2) un commit du run la déclare faite par une ligne à elle
+// seule, « Sous-taches-faites: L13/t1 ». Une phrase qui cite l'id (titre, corps, « L13/t1 non faite », « mesure bloquée (L13/t1) ») ne déclare rien :
+// quels que soient ses mots, la sous-tâche reste ouverte. Ce que la demande écarte (« sans toucher à L13/t1 ») n'est pas lu par un programme : la
+// session, à qui le brief le dit, ne le déclare pas. À tort ouverte, la sous-tâche est nommée à la fin du run et se clôt d'un raf done ; à tort close,
+// le lot est clos sur un travail non fait.
 const ID = String.raw`[\p{L}\p{N}_.-]+\/[\p{L}\p{N}_.-]+`;
-const BARRE_D_ID = /(?<=[\p{L}\p{N}_.-])\/(?=[\p{L}\p{N}_.-])/gu; // une par `<lot>/<tâche>` de la phrase
-const OUVRANTS = String.raw`[(\[{\x60"«“*_]`, FERMANTS = String.raw`[)\]}\x60"”*_]*(?:\s*»)?`;
-// Le nom qui peut séparer l'exclusion de l'id suit un article défini (« sans la mesure L1/t1 ») : « pas de scintillement (L1/t1) » décrit le travail.
-const DET = String.raw`(?:de\s+la|du|des|la|le|les|l'|the|sa|son|ses|cette|ce|ces|à\s+la|à|au|aux)`;
-const EXCLUSION = new RegExp(String.raw`${DEBUT}(?:sans|hors|sauf|excepté|hormis|ni|pas|non|not|without|except|annule|revert|wip|todo|reste(?:nt)?|manque(?:nt)?|`
-  + String.raw`laisse[rz]?|ignore[rz]?|saute[rz]?|reporte[rz]?|skip)(?:\s*:\s*|\s+)(?:(?:de|d')\s*|${DET}\s*(?:[\p{L}-]+\s+)?)?$`, 'iu');
-const ETAT_AVANT = new RegExp(String.raw`${DEBUT}(?:reportée?s?|repoussée?s?|différée?s?|plus\s+tard|postponed|deferred|skipped)(?:\s*:\s*|\s+)$`, 'iu');
-const AUTRES = String.raw`${FERMANTS}(?:\s*(?:,|et|and|&|ou|or)\s*${OUVRANTS}*${ID}${FERMANTS})*(?:\s*[-–—:=,→]\s*|\s+)`;
-const ETAT_OUVERT = new RegExp(String.raw`^${AUTRES}(?:(?:(?:est|sont|reste|restent|a\s+été|ont\s+été|sera|seront|is|are|was|were|has\s+been|have\s+been|will\s+be|stays?|remains?)\s+)?`
-  + String.raw`(?:(?:encore|toujours|still)\s+)?(?:ouverte?s?|laissée?s?|reportée?s?|repoussée?s?|différée?s?|abandonnée?s?|annulée?s?|suspendue?s?|bloquée?s?|exclue?s?|ignorée?s?|`
-  + String.raw`sautée?s?|commencée?s?|entamée?s?|presque|à\s+moitié|en\s+partie|partiel(?:le)?s?|partiellement|incomplète?s?|todo|wip|plus\s+tard|en\s+attente|en\s+cours|en\s+suspens|hors\s+\p{L}+|attend(?:ent|ra|ront)?|skip(?:ped)?|won['’]?t|later|`
-  + String.raw`pending|postponed|deferred|blocked|partial|in\s+progress|on\s+hold|reste(?:nt)?)`
-  + String.raw`|(?:n['’]\s*|ne\s+)?(?:(?:est|sont|a|ont|sera|seront|is|are|was|were|has|have|will|did|does)\s+)?(?:non|pas|not|jamais|never)|\p{L}+n['’]t)${FIN}`, 'iu');
-const phrases = (texte) => texte.split(/[\n;!?]+|\.(?=\s|$)/);
 // Un id de lot peut porter un point ou un tiret (plan.idPattern : `X3.4`, `AB-1.2`) : `X3.4/t1` n'est lu ni dans `AX3.4/t1`, ni dans `B-X3.4/t1`.
-const citation = (id) => new RegExp(`(?<![\\p{L}\\p{N}_/.-])${echappe(id)}(?![\\p{L}\\p{N}_/-]|\\.[\\p{L}\\p{N}_])`, 'gu');
-const cite = (id, phrase) => citation(id).test(phrase);
-/** La phrase nie-t-elle une des sous-tâches de `ids` qu'elle cite ? */
-function nie(ids, phrase) {
-  const citations = ids.flatMap((id) => [...phrase.matchAll(citation(id))]);
-  const devant = (m) => `${phrase.slice(0, m.index).replace(new RegExp(`(?:\\s|${OUVRANTS})+$`, 'u'), '')} `;
-  if (citations.some((m) => EXCLUSION.test(devant(m)) || ETAT_AVANT.test(devant(m)) || ETAT_OUVERT.test(phrase.slice(m.index + m[0].length)))) return true;
-  // Une seule sous-tâche dans la phrase (celles déjà closes comptent : `ID`, pas `ids`) : un pluriel placé avant elle sans la toucher ne s'y accorde pas.
-  const seule = citations.length === 1 && phrase.match(BARRE_D_ID).length === 1 ? citations[0] : null;
-  const ailleurs = (m) => seule && /^non\s/i.test(m[0]) && /s$/i.test(m[0]) && m.index < seule.index && /[\p{L}\p{N}]/u.test(phrase.slice(m.index + m[0].length, seule.index));
-  return citations.length > 0 && [...phrase.matchAll(NON_FAIT)].some((m) => !ailleurs(m));
+const citation = (id) => new RegExp(`(?<![\\p{L}\\p{N}_/.-])${echappe(id)}(?![\\p{L}\\p{N}_/-]|\\.[\\p{L}\\p{N}_])`, 'u');
+
+/** Les sous-tâches de `ouvertes` dont `texte` cite l'id (`L972/t1`, jamais lu dans `L972/t10` ni `L19/t1`), quels que soient les mots autour. */
+export const sousTachesCitees = (ouvertes, texte) => ouvertes.filter((id) => citation(id).test(texte));
+
+// La ligne de déclaration : la clé, puis des ids et rien d'autre (« Sous-taches-faites: L1/t1 (sauf la mesure) » ne déclare rien), dès la première colonne
+// (une ligne citée, en retrait ou derrière « > », ne déclare rien). La clé se lit avec ou sans accent, en majuscules ou non ; aucun autre mot ne compte.
+export const CLE_DECLARATION = 'Sous-taches-faites';
+const DECLARATION = new RegExp(String.raw`^sous-t[aâ]ches-faites ?: *(${ID}(?: *, *${ID})*) *$`, 'iu');
+const declares = (ligne) => DECLARATION.exec(ligne)?.[1].split(',').map((id) => id.trim()) ?? [];
+/** Le titre visé par un titre de revert (`Revert "<titre>"` de git, `revert: <titre>`, `revert(L1): <titre>`) ; null pour tout autre titre. */
+function titreAnnule(titre) {
+  const m = /^Revert +"(.*)$/i.exec(titre) ?? /^revert(?:\([^)]*\))?!?:(.*)$/i.exec(titre);
+  return m ? m[1].trim().replace(/"$/, '').trim() : null;
 }
 
 /**
- * Une ligne ôtée de ses `Revert "…"` (et `Reapply "…"`, le revert d'un revert selon git ≥ 2.43), avec leur nombre : impair, le travail cité est
- * annulé ; pair, rétabli (revue r1 : `Revert "Revert "feat(L1): x (L1/t1)""` est fait). Lu sur la ligne entière, avant les phrases : un titre
- * `Revert "fix: fond v1.2 (L13/t1)"` ne perd pas son marqueur au point de `v1.2`.
+ * Ce que les messages des commits du run (du plus ancien au plus récent) déclarent des sous-tâches de `ouvertes` : `declarees`, par une ligne
+ * « Sous-taches-faites: … » d'un commit que rien n'annule ; `annulees`, déclarées puis annulées par un revert et pas redéclarées depuis. Un revert annule
+ * les déclarations des commits antérieurs qui portent le titre qu'il vise ; quand aucun ne le porte (titre libre, commit hors du run), le doute annule
+ * toutes les déclarations antérieures. Le commit qui rétablit le travail (revert du revert, `Reapply`) ne rétablit rien : il redéclare, par sa ligne.
  */
-function sansReverts(ligne) {
-  let reste = ligne.trim(), n = 0;
-  for (;;) {
-    const m = /^(Revert|Reapply) +"(.*)$/i.exec(reste) ?? /^(revert)(?:\([^)]*\))?!?:(.*)$/i.exec(reste);
-    if (!m) return { reste, annule: n % 2 === 1 };
-    if (/^revert/i.test(m[1])) n++;
-    reste = m[2].replace(/"$/, '').trim();
-  }
-}
-
-/**
- * Ce que `texte` dit des sous-tâches de `ouvertes` (`L972/t1`, jamais lue dans `L972/t10` ni `L19/t1`) : `niees`, citées dans une phrase qui les nie
- * (« L13/t1 non faite », « hors L13/t1 », « L13/t1 reportée ») ou dans une ligne qu'un revert annule ; `faites`, citées et jamais niées.
- */
-export function lectureSousTaches(ouvertes, texte) {
-  const niees = new Set(), citees = new Set();
-  for (const ligne of texte.split('\n')) {
-    const { reste, annule } = sansReverts(ligne);
-    for (const p of phrases(reste)) {
-      const ids = ouvertes.filter((id) => cite(id, p));
-      ids.forEach((id) => citees.add(id));
-      if (annule || nie(ids, p)) ids.forEach((id) => niees.add(id));
+export function sousTachesDeclarees(ouvertes, messages) {
+  const commits = [], annulees = new Set();
+  for (const message of messages) {
+    const lignes = message.normalize('NFC').split('\n').map((l) => l.replace(/\r$/, ''));
+    const titre = lignes[0].trim(), vise = titreAnnule(titre);
+    if (vise !== null) {
+      const vises = commits.filter((c) => c.titre === vise);
+      for (const c of vises.length ? vises : commits) { c.ids.forEach((id) => annulees.add(id)); c.ids = []; }
     }
+    commits.push({ titre, ids: lignes.flatMap(declares) });
   }
-  return { faites: ouvertes.filter((id) => citees.has(id) && !niees.has(id)), niees: ouvertes.filter((id) => niees.has(id)) };
+  const declarees = new Set(commits.flatMap((c) => c.ids));
+  return { declarees: ouvertes.filter((id) => declarees.has(id)), annulees: ouvertes.filter((id) => annulees.has(id) && !declarees.has(id)) };
 }
 
-/** Les sous-tâches de `ouvertes` que `texte` cite comme faites (lectureSousTaches) : une citation niée ne compte pas. */
-export const sousTachesCitees = (ouvertes, texte) => lectureSousTaches(ouvertes, texte).faites;
-
 /**
- * Au lancement d'un run du lot `lot` : les sous-tâches que la demande cite (`sous_taches`, closes quand le run s'intègre), la ligne qui les nomme, et la
- * consigne du brief qui nomme les ouvertes et demande de citer dans le titre du commit celle que le run fait. Une sous-tâche ni citée comme
- * faite par la demande ni par un titre de commit du run reste ouverte, même pour une correction après revue (le run ne prouve pas l'avoir traitée).
+ * Au lancement d'un run du lot `lot` : la ligne qui nomme les sous-tâches ouvertes que la demande cite, et la consigne du brief qui nomme les ouvertes,
+ * dit celles que la demande nomme et donne la ligne de déclaration. Rien n'est gardé dans l'état : à l'intégration, la demande est relue contre les
+ * sous-tâches ouvertes à ce moment-là (une liste notée au lancement serait périmée si le lead en clôt ou en ajoute une pendant le run).
  */
 export function sousTachesDuRun(a) {
   const ouvertes = a.lot ? sousTachesOuvertes(a.repo, a.lot, a.raf) : [];
+  if (!ouvertes.length) return { champs: {}, lignes: [], consigne: '' };
   const ids = sousTachesCitees(ouvertes, a.demande);
-  const consigne = ouvertes.length ? `Sous-tâches ouvertes du lot : ${ouvertes.join(', ')}. Cite l'id de chacune que tu fais dans le titre (première ligne) du commit qui la fait `
-    + `(par exemple fix(${a.lot}): … (${ouvertes[0]})) : le run la clôt en s'intégrant. Ne cite dans aucun titre de commit une sous-tâche que tu ne fais pas `
-    + `(dis-le dans le corps ou dans le rapport) ; une sous-tâche que ni la demande ni un titre de commit ne cite comme faite reste ouverte, la fin du run la nomme.\n\n` : '';
+  const ligne = `${CLE_DECLARATION}: ${ids[0] ?? ouvertes[0]}`;
+  const consigne = `Sous-tâches ouvertes du lot : ${ouvertes.join(', ')}. ${ids.length ? `La demande nomme : ${ids.join(', ')}` : 'La demande n\'en nomme aucune'}. `
+    + `Quand tu as fait en entier une sous-tâche, écris dans le message du commit qui la finit une ligne à elle seule, sans rien d'autre sur la ligne : `
+    + `« ${ligne} » (plusieurs ids : séparés par des virgules). Le run ne clôt en s'intégrant qu'une sous-tâche que la demande nomme et que cette ligne déclare ; `
+    + `la citer ailleurs (titre du commit, phrase) ne clôt rien. N'écris pas cette ligne pour une sous-tâche non faite, partielle, en attente ou que la demande `
+    + `écarte (dis-le dans une phrase ou dans le rapport) : elle reste ouverte, la fin du run la nomme et le lead la ferme.\n\n`;
   if (!ids.length) return { champs: {}, lignes: [], consigne };
-  return { champs: { sous_taches: ids }, lignes: [`cadence run ${a.id} : sous-tâche(s) citée(s) par la demande, closes quand le run s'intègre (L982) : ${ids.join(', ')}`], consigne };
+  return { champs: {}, lignes: [`cadence run ${a.id} : sous-tâche(s) nommée(s) par la demande : ${ids.join(', ')} — close(s) quand le run s'intègre si un de ses commits `
+    + `la déclare faite (ligne « ${ligne} », L1083)`], consigne };
 }
 
+const CHAMPS = ['sous_taches', 'sous_taches_non_lues', 'sous_taches_hors_demande', 'sous_taches_annulees'];
+const poser = (e, champ, ids) => { if (ids.length) e[champ] = ids; };
+
 /**
- * À l'intégration : `e.sous_taches` (celles que la demande nomme) revu par les titres des commits du run (`depuis..HEAD` dans son worktree, rebasé sur
- * `depuis` : ses seuls commits, jamais ceux du lead ni d'un autre run), du plus ancien au plus récent ; le dernier titre qui cite une sous-tâche a le
- * dernier mot (L1083) : cité comme fait, elle est close ; cité nié (« non faite », un revert), elle reste ouverte, même nommée par la demande.
- * Le corps d'un commit ne clôt rien : il raconte (« t1 : la mesure attend mini-blue ») plus qu'il n'atteste.
+ * À l'intégration : `e.sous_taches`, les sous-tâches que le run clôt — ouvertes dans le plan à cet instant, nommées par la demande (`e.demande`) ET
+ * déclarées par un commit du run (`depuis..HEAD` dans son worktree, rebasé sur `depuis` : ses seuls commits, jamais ceux du lead ni d'un autre run).
+ * Tout est recalculé à chaque appel, rien ne survit d'un calcul précédent (reprise, état écrit par une version d'avant). Déclarées hors de la demande :
+ * `sous_taches_hors_demande` ; déclaration annulée par un revert : `sous_taches_annulees` — la fin du run les dit. Une lecture manquée (git log, raf
+ * list) ne clôt rien et sa raison est gardée (`sous_taches_non_lues`).
  */
 export function sousTachesDesCommits(e, depuis, raf = RAF) {
-  delete e.sous_taches_non_lues;
+  CHAMPS.forEach((c) => delete e[c]);
   if (!e.lot) return;
-  // Le titre est la première ligne du message, pas `%s` : git y joint tout le premier paragraphe (une deuxième ligne sans ligne blanche après le titre).
-  // `-z` : les messages sont séparés par un NUL, qu'aucun message ne peut porter (revue r2 : un 0x1e copié dans un corps ouvrait un faux titre).
+  // `-z` : les messages sont séparés par un NUL, qu'aucun message ne peut porter (revue r2 : un 0x1e copié dans un corps ouvrait un faux message).
   const log = spawnSync('git', ['log', '--reverse', '-z', '--format=%B', `${depuis}..HEAD`], { cwd: e.worktree, encoding: 'utf8', maxBuffer: 1 << 30 });
   if (log.status !== 0) {
-    // Revue r2 : des titres non lus (corps au-delà du tampon, ref absente) ne laissent pas close une sous-tâche qu'un titre a pu nier — rien n'est clos.
     e.sous_taches_non_lues = `git log : ${`${log.stderr ?? ''}`.trim().split('\n')[0] || log.error?.message || `code ${log.status ?? log.signal}`}`;
-    delete e.sous_taches;
     return;
   }
-  // Plan illisible : les titres sont lus quand même contre les sous-tâches que la demande nomme (un titre peut les nier) ; aucune autre n'est close.
   const lu = lireOuvertes(e.repo, e.lot, raf);
-  if (lu.erreur) e.sous_taches_non_lues = `raf list : ${lu.erreur}`;
-  const ouvertes = lu.erreur ? e.sous_taches ?? [] : lu.ids;
-  const ids = new Set(e.sous_taches ?? []);
-  for (const titre of log.stdout.split('\0').map((m) => m.split('\n')[0])) {
-    const { faites, niees } = lectureSousTaches(ouvertes, titre);
-    faites.forEach((id) => ids.add(id));
-    niees.forEach((id) => ids.delete(id));
-  }
-  if (ids.size) e.sous_taches = [...ids];
-  else delete e.sous_taches;
+  if (lu.erreur) { e.sous_taches_non_lues = `raf list : ${lu.erreur}`; return; }
+  const { declarees, annulees } = sousTachesDeclarees(lu.ids, log.stdout.split('\0'));
+  const nommees = sousTachesCitees(lu.ids, `${e.demande ?? ''}`);
+  poser(e, 'sous_taches', declarees.filter((id) => nommees.includes(id)));
+  poser(e, 'sous_taches_hors_demande', declarees.filter((id) => !nommees.includes(id)));
+  poser(e, 'sous_taches_annulees', annulees);
 }
 
 /**
@@ -185,7 +152,8 @@ export function appliquerAttente(e, raf = RAF) {
  * elle a échoué (`appliquee` faux), celles encore ouvertes sont dites à part : retenues dans l'attente (la rejouer les clôt), ou jamais enregistrées
  * (raf interrompu avant elles : seul un raf done les clôt). Un plan illisible est dit, plutôt qu'une liste vide qui ne nomme rien.
  * Revue r2 : la file est lue avant et après le plan, et la lecture reprise tant qu'elle a changé entre les deux (le lead qui rejoue l'attente pendant
- * la lecture : la sous-tâche qu'il vient de clore n'est dite ni ouverte ni perdue) ; des titres non lus à l'intégration sont la raison dite.
+ * la lecture : la sous-tâche qu'il vient de clore n'est dite ni ouverte ni perdue) ; des messages non lus à l'intégration sont la raison dite.
+ * Celles que le run a déclarées sans que la demande les nomme, et celles dont un revert a annulé la déclaration, sont dites à la suite.
  */
 function laissees(e, clore, appliquee, raf) {
   delete e.sous_taches_ouvertes;
@@ -197,10 +165,12 @@ function laissees(e, clore, appliquee, raf) {
   const ids = lu.ids.filter((id) => !clore.includes(id));
   const enAttente = appliquee ? [] : lu.ids.filter((id) => clore.includes(id));
   const lignes = [];
-  const pourquoiOuvertes = e.sous_taches_non_lues ? ` : les titres des commits du run n'ont pas été lus (${e.sous_taches_non_lues})`
-    : ', ni nommée(s) par la demande ni citée(s) comme faite(s) par un titre de commit du run';
-  if (ids.length) lignes.push(`sous-tâche(s) laissée(s) ouverte(s)${pourquoiOuvertes} (L1083) : ${ids.join(', ')}`
-    + ` — chacune faite : raf done <lot>/<tâche> ; ${e.lot} ne se clôt qu'ensuite`);
+  const pourquoi = e.sous_taches_non_lues ? `les messages des commits du run n'ont pas été lus (${e.sous_taches_non_lues})`
+    : `le run ne clôt que celles que la demande nomme et qu'un de ses commits déclare par une ligne « ${CLE_DECLARATION}: <id> »`;
+  const dont = (texte, champ) => { const l = (e[champ] ?? []).filter((id) => ids.includes(id)); return l.length ? ` ; ${texte} : ${l.join(', ')}` : ''; };
+  if (ids.length) lignes.push(`sous-tâche(s) laissée(s) ouverte(s) (L1083 : ${pourquoi}) : ${ids.join(', ')}`
+    + dont('déclarée(s) faite(s) par le run mais pas nommée(s) par la demande', 'sous_taches_hors_demande')
+    + dont('déclaration annulée par un revert du run', 'sous_taches_annulees') + ` — chacune faite : raf done <lot>/<tâche> ; ${e.lot} ne se clôt qu'ensuite`);
   if (enAttente.length) lignes.push(...clotureEnSuspens(enAttente, file));
   const ouvertes = [...ids, ...enAttente];
   if (ouvertes.length) e.sous_taches_ouvertes = ouvertes;
@@ -226,9 +196,9 @@ function clotureEnSuspens(enAttente, file) {
   const retenues = file === null ? [] : enAttente.filter((id) => file.some((w) => w.length === 2 && w[0] === 'done' && w[1] === id));
   const perdues = enAttente.filter((id) => !retenues.includes(id));
   const lignes = [];
-  if (retenues.length) lignes.push(`sous-tâche(s) citée(s) comme faite(s) par le run, encore ouverte(s), leur clôture retenue dans l'attente : ${retenues.join(', ')} — raf attente appliquer`);
+  if (retenues.length) lignes.push(`sous-tâche(s) déclarée(s) faite(s) par le run, encore ouverte(s), leur clôture retenue dans l'attente : ${retenues.join(', ')} — raf attente appliquer`);
   const pourquoi = file === null ? 'non retrouvée dans l\'attente, illisible' : 'jamais enregistrée : raf arrêté avant elle';
-  if (perdues.length) lignes.push(`sous-tâche(s) citée(s) comme faite(s) par le run, encore ouverte(s), leur clôture ${pourquoi} : ${perdues.join(', ')}`
+  if (perdues.length) lignes.push(`sous-tâche(s) déclarée(s) faite(s) par le run, encore ouverte(s), leur clôture ${pourquoi} : ${perdues.join(', ')}`
     + ` — chacune : ${perdues.map((id) => `raf done ${id}`).join(' ; ')}`);
   return lignes;
 }

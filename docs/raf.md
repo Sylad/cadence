@@ -295,33 +295,30 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   it (review L982 r1): it is not played until the `new` passes, and its line says which write holds it. The check made
   when a write is deferred plays the pending writes in passes too, as the application does: a write refused there
   would also stay pending at the application.
-- A run closes, when it integrates, the open subtasks of its `--lot` that it cites as done (L982, review r1; L1083): in
-  the request (`L972/t1`, named on the launch line) or in the subject line (first line) of one of its own commits. A
-  citation is negated only when the negation bears on it (review r1 of L1083): a "not done" state in its sentence
-  (`non faite`, `pas faite`, `sera faite`, `à faire`, `à valider`…), an exclusion right before it (`sans L13/t1`,
-  `pas la mesure L13/t1`), or an open state right after it (`L13/t1 reportée`, `reste ouverte`, `todo`, `plus tard`…);
-  a negation describing the work (`affichage sans scintillement (L1/t1)`, `Corrige L1/t1 : la légende ne suit pas le
-  rendu`) does not. The id is read inside its parentheses, brackets, backticks or quotes (review r2: `pas la mesure
-  (L13/t1)`, `` `L13/t1` reportée ``, `mesure (L13/t1) reste ouverte`); the open state may follow a colon or an
-  auxiliary (`L13/t1 : non réalisée`, `a été reportée`, `n'a pas été faite`) and covers `attend …`, `en cours`,
-  `bloquée`, `partielle`, `presque`, `pending`, as `WIP L13/t1` or `reste L13/t1` before the id; a postponement right
-  before the id negates too (`mesure reportée (L13/t1)`). A plural `non faites` standing before a single citation
-  without touching it describes something else (`les tâches non faites restent ouvertes (L13/t1)` is done). This
-  reading is a guard, not a parser: a bare negation right after the id leaves it open even when it describes the work
-  (`Corrige L1/t1 : pas de légende`), named at the end of the run and closed by one `raf done`; an open state worded
-  otherwise is not seen. A negated sentence closes none of the subtasks it cites. An odd number of `Revert "…"` on a line
-  cancels what it cites, an even number (or `Reapply "…"`) restores it. Lot ids with a dot or a dash (`plan.idPattern`:
-  `X3.4/t1`) are cited like the others. The most recent commit subject that cites a subtask has the last word
-  (`L13/t1 non faite` after the request named it keeps it open); a commit body closes nothing. The brief lists the open subtasks and asks to cite
-  the id of each one done in the subject of its commit, and never one it did not do; a subtask cited nowhere stays
-  open, even for a correction after a review (nothing shows the run did it), and the end of the run names the ones
-  left open (`sous-tâche(s) laissée(s) ouverte(s) … : L13/t1`, kept as `sous_taches_ouvertes` in the run state). When
+- A run closes, when it integrates, an open subtask of its `--lot` only when both hold (L982; L1083, principle changed
+  after three reviews): (1) the request names it — its id (`L972/t1`) is cited in the request, shown on the launch
+  line — and (2) a commit of the run declares it done by a line of its own in the commit message,
+  `Sous-taches-faites: L972/t1` (several ids: comma-separated; the key with or without the accent, any case). Nothing
+  else closes a subtask, and no wording is read: a sentence that cites the id, in a commit subject or body, declares
+  nothing whatever its words (`L13/t1 non faite`, `seuil non validé (L13/t1)`, `mesure bloquée (L13/t1)` and
+  `mesure faite (L13/t1)` alike), so no list of negation words decides. The declaration line holds the key, the ids
+  and nothing more, from the first column: `Sous-taches-faites: L13/t1 (sauf la mesure)`, an indented or quoted
+  line, `Sous-taches-non-faites: …` declare nothing. What the request sets aside (`Fais L13/t2 sans toucher à
+  L13/t1`) is not read by a program either: the brief tells the session which subtasks the request names and not to
+  write the line for one that is not done, partial, waiting, or set aside by the request. A revert in the run
+  (`Revert "<subject>"`, `revert: <subject>`) cancels the declarations of the earlier commits of the run that bear
+  that subject, or of all its earlier commits when none bears it; the commit that restores the work declares again.
+  Lot ids with a dot or a dash (`plan.idPattern`: `X3.4/t1`) are read like the others, never inside another id. The
+  request is read again at integration against the subtasks open then, and nothing is kept from an earlier
+  computation. Every other subtask stays open and the end of the run names it after its end line (`sous-tâche(s)
+  laissée(s) ouverte(s) (L1083 : …) : L13/t1`, kept as `sous_taches_ouvertes` in the run state), saying apart the ones
+  the run declared but the request did not name (`sous_taches_hors_demande`) and the ones whose declaration a revert
+  cancelled (`sous_taches_annulees`): the lead closes each with `raf done <lot>/<task>`. When
   the application fails, the ones the run closes and that are still open are named apart: kept in the pending writes
   (`raf attente appliquer` closes them), or never recorded because raf stopped before them (`raf done L13/t2`). A plan
-  that `raf list` cannot read after the application is said, rather than naming nothing. Review r2: commit subjects
-  that could not be read at integration close nothing on their word — `git log` failing closes no subtask at all, the
-  plan unreadable closes only the ones the request names (a subject can still negate them) — and the end line gives
-  that reason (`les titres des commits du run n'ont pas été lus (git log : …)`, `sous_taches_non_lues` in the run
+  that `raf list` cannot read after the application is said, rather than naming nothing. Commit messages or a plan
+  that could not be read at integration (`git log` or `raf list` failing) close nothing, and the end line gives
+  that reason (`les messages des commits du run n'ont pas été lus (git log : …)`, `sous_taches_non_lues` in the run
   state); a close counts as kept only when the pending file holds the write `done <lot>/<task>` itself, the pending
   file and the plan are read as one snapshot (read again when the pending file changed meanwhile), and when the
   application fails with nothing left pending the line says so (`plus rien n'est en attente : rien à rejouer`)
@@ -329,7 +326,7 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   (internal option, refused elsewhere) before the pending writes, each its own plan commit; one already closed is
   dropped with a line. While another program still holds the branch, they go to its pending writes instead.
   `raf done <lot>`, deferred while a run of that same lot holds the branch, is accepted despite open subtasks (the run
-  file names its lot): the line says which ones the run must cite; if it does not, the `done` stays pending and the end
+  file names its lot): the line says which ones the run must close; if it does not, the `done` stays pending and the end
   of the run says so. Under a gate or a run of another lot, it is still refused on entry (code 2). Appending and applying take the same lock
   (`<git-common-dir>/cadence/plan-en-attente.lock`, the plan lock's rules): a write deferred during an application
   waits for it instead of being erased, and two applications never play the same write twice.

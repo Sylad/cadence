@@ -149,12 +149,13 @@ describe('L982 : la fin du run', () => {
     return { e, lignes };
   };
 
-  it('un run qui traite la sous-tâche (citée par la demande) la clôt en s intégrant : le done du lead passe, plus rien en attente', () => {
+  // L1083 : nommée par la demande ET déclarée par un commit du run (avant : la demande seule suffisait).
+  it('un run qui traite la sous-tâche (nommée par la demande, déclarée par son commit) la clôt en s intégrant : le done du lead passe, plus rien en attente', () => {
     const dir = project();
-    const { e, lignes } = lancer(dir, 'Corrige L1/t1, l écart de la revue');
+    const { e, lignes } = lancer(dir, 'Corrige L1/t1, l écart de la revue', 'fix(L1): écart de la revue corrigé\n\nSous-taches-faites: L1/t1');
     expect(e.etat, lignes.join('\n')).toBe('integre');
     expect(e.sous_taches).toEqual(['L1/t1']);
-    expect(lignes.join('\n')).toMatch(/sous-tâche\(s\) citée\(s\) par la demande, closes quand le run s'intègre \(L982\) : L1\/t1/);
+    expect(lignes.join('\n')).toMatch(/sous-tâche\(s\) nommée\(s\) par la demande : L1\/t1 — close\(s\) quand le run s'intègre si un de ses commits la déclare faite/);
     expect(lot(dir, 'L1').tasks[0]!.status).toBe('done');
     expect(lot(dir, 'L1').status).toBe('done');
     expect(lot(dir, 'L3').title).toBe('Friction du push');
@@ -181,7 +182,7 @@ describe('L982 : la fin du run', () => {
     // Les écritures qui suivaient l'échec sont passées.
     expect(lot(dir, 'L3').title).toBe('Friction du push');
     expect(readPending(dir).map((w) => w.argv)).toEqual([['done', 'L1']]);
-    // Non citée (ni par la demande ni par un commit du run) : la sous-tâche reste ouverte (revue L982 r1, M1).
+    // Ni nommée par la demande ni déclarée par un commit du run : la sous-tâche reste ouverte (revue L982 r1, M1).
     expect(lot(dir, 'L1').tasks[0]!.status).toBe('todo');
   });
 
@@ -200,17 +201,18 @@ describe('L982 : la fin du run', () => {
     expect(await liste()).not.toContain('plan en attente non appliqué');
   });
 
-  it('revue L982 r1 (M1) : une sous-tâche citée par un commit du run est close en s intégrant ; le brief nomme les ouvertes', () => {
+  // L1083 : la citation dans le titre ne suffit plus ; la sous-tâche est nommée par la demande et déclarée par une ligne du commit.
+  it('revue L982 r1 (M1) : une sous-tâche nommée par la demande et déclarée par un commit du run est close en s intégrant ; le brief nomme les ouvertes', () => {
     const dir = project();
     raf(dir, 'add', 'suite mineure', '--parent', 'L1');
     git(dir, 'commit', '-qam', 'chore: plan');
     briefs.length = 0;
-    const { e, lignes } = lancer(dir, 'Corrige le bloquant de la revue', 'fix(L1): bloquant de la revue corrigé (L1/t1)');
+    const { e, lignes } = lancer(dir, 'Corrige le bloquant de la revue (L1/t1)', 'fix(L1): bloquant de la revue corrigé (L1/t1)\n\nSous-taches-faites: L1/t1');
     expect(e.etat, lignes.join('\n')).toBe('integre');
-    expect(briefs[0]).toContain('Sous-tâches ouvertes du lot : L1/t1, L1/t2. Cite l\'id de chacune que tu fais dans le titre (première ligne) du commit');
+    expect(briefs[0]).toContain('Sous-tâches ouvertes du lot : L1/t1, L1/t2. La demande nomme : L1/t1. Quand tu as fait en entier une sous-tâche, écris dans le message du commit');
     expect(e.sous_taches).toEqual(['L1/t1']);
     expect(lot(dir, 'L1').tasks.map((t) => t.status)).toEqual(['done', 'todo']);
-    // L1/t2 non citée reste ouverte : le done du lead reste en attente, dit à la fin du run.
+    // L1/t2, ni nommée ni déclarée, reste ouverte : le done du lead reste en attente, dit à la fin du run.
     expect(readPending(dir).map((w) => w.argv)).toEqual([['done', 'L1']]);
     expect(lignes.join('\n')).toMatch(/raf done L1 : sous-tâches encore ouvertes : L1\/t2/);
   });
@@ -282,7 +284,7 @@ describe('revue L982 r1 : les dépendances et l essai à la mise en attente', ()
 
 describe('L982 : les sous-tâches qu un run clôt', () => {
   const ouvertes = ['L9/t1', 'L9/t2'];
-  it('celles que le texte (demande, messages des commits) cite, et elles seules', () => {
+  it('celles que le texte de la demande cite, et elles seules', () => {
     expect(sousTachesCitees(ouvertes, 'Corrige L9/t2 (revue r1)')).toEqual(['L9/t2']);
     expect(sousTachesCitees(ouvertes, 'Corrige L9/t2 et L9/t1')).toEqual(['L9/t1', 'L9/t2']);
     expect(sousTachesCitees(ouvertes, 'fix(L9): corrige les écarts de la revue')).toEqual([]);

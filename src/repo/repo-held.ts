@@ -24,7 +24,7 @@ const DEFERRED_WRITES = 'les écritures de raf (add, note, start, done, drop, to
 
 /**
  * `worktree` : le worktree d'un cadence run ; le run ne tient alors que les fichiers qu'il y touche. Sans lui (porte dans l'arbre principal), toute la branche.
- * `lot` : le lot du run, dont il clôt en s'intégrant les sous-tâches citées.
+ * `lot` : le lot du run, dont il clôt en s'intégrant les sous-tâches nommées par sa demande et déclarées par ses commits.
  * `arbre` : l'arbre d'une porte en place (chemin réel de sa racine), qu'elle lit (L1062, revue bde3787f) : HEAD n'y bouge pas, quelle que soit la
  * branche qu'il porte (une branche prise par `git switch -c` après le départ de la porte, ou aucune : `branch` vide en tête détachée).
  */

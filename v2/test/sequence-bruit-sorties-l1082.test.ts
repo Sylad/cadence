@@ -58,7 +58,7 @@ describe('L1082 (1) : bruit de la séquence = médiane des étapes à brief iden
   it('revue r1 : 1190 s contre 300 s sous l\'étape aberrante du 05-12 (A à 60 747 s, écart 127) reste ROUGE et bloquant', () => {
     const lignes: Ligne[] = [[1, 300, 1190, 'a', 'c'], [2, 60747, 478, 'm', 'm']];
     const t = temps(seq(lignes, TOUT_OUI, TOUT_OUI));
-    expect(t['temps total']).toMatchObject({ valeur: expect.stringMatching(/^1190 s contre 300 s \(.*non mesurée, aberrante : étape 2 \(A 60747 s, cadence-run 478 s/), ok: false, bloquant: true }); // L1085
+    expect(t['temps total']).toMatchObject({ valeur: expect.stringMatching(/^1190 s contre 300 s \(.*bruit non mesuré \(étape 2 : non mesurée, aberrante \(A 60747 s, cadence-run 478 s/), ok: false, bloquant: true }); // L1085
     // avec une seconde étape de bruit calme, la médiane ne retient pas le plus haut ; toujours ROUGE
     expect(temps(seq([...lignes, [3, 240, 250, 'n', 'n']], TOUT_OUI, TOUT_OUI))['temps total']).toMatchObject({ valeur: expect.stringContaining('étape 3 : < 60 s, compté 1'), ok: false, bloquant: true });
   });

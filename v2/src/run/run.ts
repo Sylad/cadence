@@ -398,7 +398,7 @@ function suite(e: Etat, o: Opts): Etat {
       cible = a.sur; refus = integrer(e, br, cible, o.out);
     }
     if (rejouer) continue;
-    if (!refus) { sousTachesDesCommits(e, cible, o.raf); break; } // les sous-tâches que citent ses commits, closes en rendant le dépôt
+    if (!refus) { sousTachesDesCommits(e, cible, o.raf); break; } // les sous-tâches que la demande nomme ET qu'un commit du run déclare (Sous-taches-faites:), closes en rendant le dépôt
     if (!refus.avance || rebase === REBASES_MAX) {
       e.etat = 'refus-integration'; e.detail = refus.avance ? `${e.cible} a encore avancé après ${REBASES_MAX} rebases : ${refus.raison}` : refus.raison; return fin(e, o);
     }

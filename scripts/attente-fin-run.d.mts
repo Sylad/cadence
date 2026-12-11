@@ -2,6 +2,8 @@
 export interface EtatAttente { sous_taches?: string[]; attente_restee?: string; sous_taches_ouvertes?: string[]; sous_taches_non_lues?: string; sous_taches_hors_demande?: string[]; sous_taches_annulees?: string[] }
 export function sousTachesOuvertes(repo: string, lot: string, raf?: string): string[];
 export const CLE_DECLARATION: string;
+export function ligneDeclaration(ids: string[]): string;
+export function regleCloture(ids: string[]): string;
 export function sousTachesDeclarees(ouvertes: string[], messages: string[]): { declarees: string[]; annulees: string[] };
 export function sousTachesCitees(ouvertes: string[], texte: string): string[];
 export function sousTachesDuRun(a: { id: string; repo: string; lot?: string; demande: string; raf?: string }): { champs: EtatAttente; lignes: string[]; consigne: string };

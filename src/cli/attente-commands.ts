@@ -11,6 +11,7 @@ import type { Status } from '../plan/plan-types.js';
 import { playedDry } from '../plan/plan-dry.js';
 import { planCommittedNext } from '../plan/plan-uncommitted.js';
 import { buildCtx, type EarlyCtx, type Io, planFileIn } from './context.js';
+import { regleCloture } from '../../scripts/attente-fin-run.mjs';
 import { estAvisCritereOuvert, LOT_DEMARRE, LOT_EN_ATTENTE } from '../plan/critere-ouvert-avis.js';
 
 type Run = (argv: string[], io: Io) => number | Promise<number>;
@@ -211,8 +212,8 @@ function checkPlayed(argv: string[], c: EarlyCtx, run: Run, holder: Holder): { n
     applying = false;
     setPlanNotice(c.io.err);
   }
-  const note = byRun.length ? `${holder.label} porte ${holder.lot} : ${byRun.map((a) => a[1]).join(', ')} ${byRun.length > 1 ? 'sont closes' : 'est close'} s'il s'intègre en la citant `
-    + `comme faite (demande, ou titre d'un commit du run, sans négation : L1083) ; sinon raf done ${holder.lot} restera en attente, dit à la fin du run (L982)` : '';
+  // Revue L1083 r4 : la règle est dite par le module qui l'applique (regleCloture), plus par un texte écrit ici.
+  const note = byRun.length ? `${holder.label} porte ${holder.lot} : ${regleCloture(byRun.map((a) => a[1]!))} ; sinon raf done ${holder.lot} restera en attente, dit à la fin du run (L982)` : '';
   const prevu = argv[0] === 'add' && !argv.some((a) => a === '--id' || a.startsWith('--id=')) ? outs.at(-1) : undefined;
   return prevu === undefined ? { note, avis } : { note, prevu, avis };
 }

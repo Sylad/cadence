@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { run } from '../src/cli.js';
 import { Plan } from '../src/plan/plan.js';
-import { PENDING_PLAN, readPending } from '../src/repo/repo-held.js';
+import { holdRepo, PENDING_PLAN, readPending } from '../src/repo/repo-held.js';
 import { executerRun } from '../v2/src/run/run.js';
-import { appliquerAttente, sousTachesCitees, sousTachesDeclarees, sousTachesDesCommits } from '../scripts/attente-fin-run.mjs';
+import { appliquerAttente, ligneDeclaration, regleCloture, sousTachesCitees, sousTachesDeclarees, sousTachesDesCommits } from '../scripts/attente-fin-run.mjs';
 import type { Executeur } from '../v2/src/session/claude.js';
 import { gitRepo, tempDir, testPackage } from './helpers.js';
 
@@ -456,5 +456,79 @@ describe('L1083 revue r2 : ce que la fin du run dit de l attente', () => {
     const e = { ...integre(dir), attente_restee: 'raf done L1 refusé' as string | undefined };
     appliquerAttente(e, RAF_JS());
     expect(e.attente_restee).toBeUndefined();
+  });
+});
+
+// Revue L1083 r4 : « raf done L1 » pendant un run de L1 disait encore l'ancienne règle (« close s'il s'intègre en la citant … titre d'un commit »). Le
+// lead qui s'y fiait faisait citer la sous-tâche dans un titre : elle restait ouverte. Le message est comparé ici à la règle que le run applique : la
+// ligne qu'il donne est jouée par un vrai run, et ce qu'il dit ne rien clore aussi.
+describe('L1083 revue r4 : ce que raf done <lot> annonce pendant un run du lot est la règle que le run applique', () => {
+  /** La note de `raf done <lot>` mis en attente pendant qu'un run de ce lot tient le dépôt, et la ligne de déclaration qu'elle donne entre « ». */
+  function annonce(dir: string, lot = 'L1') {
+    const unhold = holdRepo(dir, 'run', 'cadence run R1');
+    try {
+      const tenu = join(dir, '.git/cadence/tenu');
+      const f = join(tenu, readdirSync(tenu).find((x) => x.startsWith('run-'))!);
+      writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, 'utf8')), lot }));
+      const r = raf(dir, 'done', lot);
+      expect(r.code, r.err).toBe(0);
+      const note = r.out.split('\n').find((l) => l.includes(`cadence run R1 porte ${lot} :`))!;
+      expect(note, r.out).toBeDefined();
+      return { note, ligne: /« ([^»]+) »/.exec(note)![1]! };
+    } finally {
+      unhold();
+    }
+  }
+
+  it('deux sous-tâches ouvertes : la note est la phrase du module qui applique la règle, et sa ligne, écrite dans un commit, clôt ce que la demande nomme', () => {
+    const dir = project();
+    const { note, ligne } = annonce(dir);
+    expect(note).toContain(`cadence run R1 porte L1 : ${regleCloture(['L1/t1', 'L1/t2'])} ; sinon raf done L1 restera en attente`);
+    expect(note).toContain('ne sont closes à son intégration que si la demande du run les nomme ET qu\'un de ses commits les déclare faites');
+    expect(note).not.toMatch(/en la citant|titre d'un commit du run, sans négation/);
+    expect(ligne).toBe(ligneDeclaration(['L1/t1', 'L1/t2']));
+    // La ligne du message, lue par le lecteur du run : elle déclare ; la même derrière un autre mot, non.
+    expect(sousTachesDeclarees(['L1/t1', 'L1/t2'], [`feat(L1): fond\n\n${ligne}`]).declarees).toEqual(['L1/t1', 'L1/t2']);
+    expect(sousTachesDeclarees(['L1/t1', 'L1/t2'], [`feat(L1): fond\n\nvoir ${ligne}`]).declarees).toEqual([]);
+    // Jouée par un vrai run dont la demande nomme les deux : closes, le done du lead (déjà en attente) passe.
+    const { texte } = lancer(dir, 'Fais L1/t1 et L1/t2', [`feat(L1): fond\n\n${ligne}`], false);
+    expect(taches(dir), texte).toEqual(['t1:done', 't2:done']);
+    expect(statut(dir)).toBe('done');
+    expect(readPending(dir)).toEqual([]);
+  });
+
+  it('les deux « ET » de la note, un à un : sa ligne sans que la demande nomme, ou la demande sans sa ligne (citée dans un titre, l ancienne règle), ne clôt rien', () => {
+    const horsDemande = project();
+    const a = annonce(horsDemande);
+    lancer(horsDemande, 'Fais le code du fond', [`feat(L1): fond\n\n${a.ligne}`], false);
+    expect(taches(horsDemande)).toEqual(['t1:todo', 't2:todo']);
+    expect(readPending(horsDemande).map((w) => w.argv)).toEqual([['done', 'L1']]);
+
+    const titre = project();
+    annonce(titre);
+    lancer(titre, 'Fais L1/t1 et L1/t2', ['feat(L1): L1/t1 et L1/t2 faites'], false);
+    expect(taches(titre)).toEqual(['t1:todo', 't2:todo']);
+    expect(statut(titre)).toBe('doing');
+  });
+
+  it('une seule sous-tâche ouverte : la note est au singulier et sa ligne clôt la sous-tâche nommée', () => {
+    const dir = project();
+    expect(raf(dir, 'done', 'L1/t1').code).toBe(0);
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-qm', 'plan: t1 close');
+    const { note, ligne } = annonce(dir);
+    expect(note).toContain(`cadence run R1 porte L1 : ${regleCloture(['L1/t2'])} ;`);
+    expect(note).toContain('L1/t2 n\'est close à son intégration que si la demande du run la nomme ET qu\'un de ses commits la déclare faite');
+    expect(ligne).toBe('Sous-taches-faites: L1/t2');
+    lancer(dir, 'Fais le code L1/t2', [`feat(L1): fond\n\n${ligne}`], false);
+    expect(taches(dir)).toEqual(['t1:done', 't2:done']);
+    expect(statut(dir)).toBe('done');
+  });
+
+  it('la clé lue par le run est la clé dite : la ligne de ligneDeclaration déclare, avec ou sans accent ; une autre clé, non', () => {
+    expect(sousTachesDeclarees(['L1/t1'], [`x\n\n${ligneDeclaration(['L1/t1'])}`]).declarees).toEqual(['L1/t1']);
+    expect(sousTachesDeclarees(['L1/t1'], ['x\n\nSous-tâches-faites: L1/t1']).declarees).toEqual(['L1/t1']);
+    expect(sousTachesDeclarees(['L1/t1'], ['x\n\nSous-taches-fâites: L1/t1']).declarees).toEqual([]);
+    expect(sousTachesDeclarees(['L1/t1'], ['x\n\nSous-taches-non-faites: L1/t1']).declarees).toEqual([]);
   });
 });

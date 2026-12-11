@@ -326,8 +326,11 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   (internal option, refused elsewhere) before the pending writes, each its own plan commit; one already closed is
   dropped with a line. While another program still holds the branch, they go to its pending writes instead.
   `raf done <lot>`, deferred while a run of that same lot holds the branch, is accepted despite open subtasks (the run
-  file names its lot): the line says which ones the run must close; if it does not, the `done` stays pending and the end
-  of the run says so. Under a gate or a run of another lot, it is still refused on entry (code 2). Appending and applying take the same lock
+  file names its lot): the line names them and says the rule above, with the declaration line to write (`L972/t1 n'est
+  close à son intégration que si la demande du run la nomme ET qu'un de ses commits la déclare faite par une ligne à
+  elle seule de son message, « Sous-taches-faites: L972/t1 »`; the sentence comes from the module that applies the
+  rule, `scripts/attente-fin-run.mjs`); if the run does not close them, the `done` stays pending and the end of the
+  run says so. Under a gate or a run of another lot, it is still refused on entry (code 2). Appending and applying take the same lock
   (`<git-common-dir>/cadence/plan-en-attente.lock`, the plan lock's rules): a write deferred during an application
   waits for it instead of being erased, and two applications never play the same write twice.
 

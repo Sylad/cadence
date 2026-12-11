@@ -274,7 +274,11 @@ describe('revue L982 r1 : les dépendances et l essai à la mise en attente', ()
       const r = raf(dir, 'done', 'L1');
       expect(r.code, r.err).toBe(0);
       expect(r.out).toMatch(/mis en attente : raf done L1/);
-      expect(r.out).toMatch(/cadence run R1 porte L1 : L1\/t1 est close s'il s'intègre en la citant/);
+      // Revue L1083 r4 : la note dit la règle actuelle (nommée par la demande ET déclarée par une ligne Sous-taches-faites:), plus « en la citant ».
+      expect(r.out).toContain('cadence run R1 porte L1 : L1/t1 n\'est close à son intégration que si la demande du run la nomme ET qu\'un de ses commits la déclare faite '
+        + 'par une ligne à elle seule de son message, « Sous-taches-faites: L1/t1 » (la citer dans un titre ou une phrase ne clôt rien : L1083) ; '
+        + 'sinon raf done L1 restera en attente, dit à la fin du run (L982)');
+      expect(r.out).not.toMatch(/en la citant|titre d'un commit du run, sans négation/);
     } finally {
       unhold();
     }

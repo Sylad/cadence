@@ -51,7 +51,19 @@ export const sousTachesCitees = (ouvertes, texte) => ouvertes.filter((id) => cit
 // La ligne de déclaration : la clé, puis des ids et rien d'autre (« Sous-taches-faites: L1/t1 (sauf la mesure) » ne déclare rien), dès la première colonne
 // (une ligne citée, en retrait ou derrière « > », ne déclare rien). La clé se lit avec ou sans accent, en majuscules ou non ; aucun autre mot ne compte.
 export const CLE_DECLARATION = 'Sous-taches-faites';
-const DECLARATION = new RegExp(String.raw`^sous-t[aâ]ches-faites ?: *(${ID}(?: *, *${ID})*) *$`, 'iu');
+// La clé lue est celle qui est dite (CLE_DECLARATION, son « a » de « taches » lu avec ou sans accent) : la ligne que donnent le brief, la fin du run et raf est celle qui clôt.
+const DECLARATION = new RegExp(String.raw`^${echappe(CLE_DECLARATION).replace('a', '[aâ]')} ?: *(${ID}(?: *, *${ID})*) *$`, 'iu');
+/** La ligne qui déclare `ids` faites dans un message de commit, telle que `sousTachesDeclarees` la lit. */
+export const ligneDeclaration = (ids) => `${CLE_DECLARATION}: ${ids.join(', ')}`;
+/**
+ * La règle de clôture dite pour `ids` (revue L1083 r4) : ce qu'annonce `raf done <lot>` mis en attente pendant un run du lot. Écrite ici, à côté de la
+ * règle appliquée (`sousTachesDesCommits`), avec la ligne de `ligneDeclaration` : le message de raf ne peut plus décrire une autre règle que celle du run.
+ */
+export function regleCloture(ids) {
+  const p = ids.length > 1;
+  return `${ids.join(', ')} ${p ? 'ne sont closes' : 'n\'est close'} à son intégration que si la demande du run ${p ? 'les' : 'la'} nomme ET qu'un de ses commits `
+    + `${p ? 'les' : 'la'} déclare ${p ? 'faites' : 'faite'} par une ligne à elle seule de son message, « ${ligneDeclaration(ids)} » (${p ? 'les' : 'la'} citer dans un titre ou une phrase ne clôt rien : L1083)`;
+}
 const declares = (ligne) => DECLARATION.exec(ligne)?.[1].split(',').map((id) => id.trim()) ?? [];
 /** Le titre visé par un titre de revert (`Revert "<titre>"` de git, `revert: <titre>`, `revert(L1): <titre>`) ; null pour tout autre titre. */
 function titreAnnule(titre) {
@@ -89,7 +101,7 @@ export function sousTachesDuRun(a) {
   const ouvertes = a.lot ? sousTachesOuvertes(a.repo, a.lot, a.raf) : [];
   if (!ouvertes.length) return { champs: {}, lignes: [], consigne: '' };
   const ids = sousTachesCitees(ouvertes, a.demande);
-  const ligne = `${CLE_DECLARATION}: ${ids[0] ?? ouvertes[0]}`;
+  const ligne = ligneDeclaration([ids[0] ?? ouvertes[0]]);
   const consigne = `Sous-tâches ouvertes du lot : ${ouvertes.join(', ')}. ${ids.length ? `La demande nomme : ${ids.join(', ')}` : 'La demande n\'en nomme aucune'}. `
     + `Quand tu as fait en entier une sous-tâche, écris dans le message du commit qui la finit une ligne à elle seule, sans rien d'autre sur la ligne : `
     + `« ${ligne} » (plusieurs ids : séparés par des virgules). Le run ne clôt en s'intégrant qu'une sous-tâche que la demande nomme et que cette ligne déclare ; `
@@ -166,7 +178,7 @@ function laissees(e, clore, appliquee, raf) {
   const enAttente = appliquee ? [] : lu.ids.filter((id) => clore.includes(id));
   const lignes = [];
   const pourquoi = e.sous_taches_non_lues ? `les messages des commits du run n'ont pas été lus (${e.sous_taches_non_lues})`
-    : `le run ne clôt que celles que la demande nomme et qu'un de ses commits déclare par une ligne « ${CLE_DECLARATION}: <id> »`;
+    : `le run ne clôt que celles que la demande nomme et qu'un de ses commits déclare par une ligne « ${ligneDeclaration(['<id>'])} »`;
   const dont = (texte, champ) => { const l = (e[champ] ?? []).filter((id) => ids.includes(id)); return l.length ? ` ; ${texte} : ${l.join(', ')}` : ''; };
   if (ids.length) lignes.push(`sous-tâche(s) laissée(s) ouverte(s) (L1083 : ${pourquoi}) : ${ids.join(', ')}`
     + dont('déclarée(s) faite(s) par le run mais pas nommée(s) par la demande', 'sous_taches_hors_demande')

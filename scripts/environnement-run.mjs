@@ -95,6 +95,7 @@ export function perimeALaReprise(e, out, texte, env = process.env, fond = false)
   const p = remettreANiveau({ qui, racine: e.worktree, env, out, par: 'la reprise du run', nodeDAbord: true }).problemes;
   if (!p.length) { delete e.perime; return null; }
   const problemes = lignesPerime(qui, p).slice(1, -1);
+  if (p.some((x) => x.interrompu)) return interrompuALaReprise(e, qui, p, commandeReprise(e.id, texte, fond)); // revue du 10-12 : Ctrl-C n'est pas un faux positif
   if (ignorerPerime(env)) {
     out([`${qui} : environnement périmé, session reprise quand même (${JOUER_QUAND_MEME}=jouer) — la porte le dira aussi :`, ...problemes].join('\n'));
     return null;
@@ -106,6 +107,27 @@ export function perimeALaReprise(e, out, texte, env = process.env, fond = false)
     `  après la remise à niveau, puis : ${commandeReprise(e.id, texte, fond)}`,
     `  (faux positif : ${JOUER_QUAND_MEME}=jouer reprend la session quand même)`,
   ].join('\n');
+}
+
+/**
+ * Revue du 10-12 : npm ci de la reprise interrompu (Ctrl-C) ; avant, le refus disait « environnement toujours périmé » et CADENCE_PORTE_ENV=jouer
+ * reprenait la session malgré l'arrêt demandé. L'environnement n'a pas été jugé : le geste est de rejouer la même reprise.
+ */
+function interrompuALaReprise(e, qui, p, reprise) {
+  noterPerime(e, p);
+  return [`${qui} : npm ci interrompu pendant la vérification de l'environnement : aucune session lancée (0 $), le run reste environnement-perime :`,
+    ...lignesPerime(qui, p.filter((x) => x.interrompu)).slice(1, -1), `  ensuite, la même reprise : ${reprise}`].join('\n');
+}
+
+/**
+ * Revue du 10-12 : le verrou d'un run tenu sans session, par son lancement (rôle `lancement` : vérification de l'environnement, npm ci) ou par une
+ * reprise --fond qui le relit avant de se détacher (rôle `reprise`, scripts/reponse-fond.mjs) ; le refus le dit au lieu d'« une session tourne déjà ».
+ * `p` : le porteur vivant (pid, rôle) ; pour un autre rôle, `sinon` (null par défaut). Sans le préfixe « cadence run : ».
+ */
+export function refusTenuSansSession(id, p, sinon = null) {
+  if (p?.role === 'lancement') return `${id} vérifie son environnement au lancement (processus ${p.pid}, npm ci possible), aucune session encore : attends la fin du lancement`;
+  if (p?.role === 'reprise') return `une reprise --fond de ${id} relit son environnement avant de partir (processus ${p.pid}, npm ci possible) : attends sa fin`;
+  return sinon;
 }
 
 /** La cause (première ligne, sans la fin de sortie de npm) et la commande de chaque problème, gardées dans l'état pour --liste. */
@@ -148,7 +170,7 @@ export function refuserAuLancement(e, detail, o) {
 export function demarrerOuRefuser(e, o) {
   e.lancement = true; // L1061 : un processus tué pendant la vérification (kill -9, PC éteint) laisse un run sans session : --liste et --reponse le disent
   o.sauver(e);
-  o.verrouiller(e);
+  o.verrouiller(e, 'lancement'); // revue du 10-12 : un --reponse ou --clore pendant ce temps dit le lancement, pas « une session tourne déjà »
   let vieux;
   try {
     // L922/t11 : la connexion de Claude Code d'abord (`o.a`, les arguments du run) ; perdue, le run est rendu sans session

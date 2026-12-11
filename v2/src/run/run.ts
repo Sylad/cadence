@@ -20,7 +20,7 @@ import { CONSIGNE_FINI, garderRapport, noterReponse, noterTravail, origineRappor
 import { cheminWorktree, HOOKS, OUTILS_DU_LEAD, reglagesRun } from '../socle.js';
 import { briefRegistre, entreeCommitee, lignesEtatsRemis, preparerRegistre, registreAIntegrer, registreOuvert } from '../registre.js';
 import { fichiersNonCommites, nommerFichiers } from '../../../scripts/arbre-non-commite.mjs'; // même lecture que src/repo/repo-held.ts
-import { environnementDuRun, demarrerOuRefuser, refusReponse, type AvecPerimeAuLancement } from '../../../scripts/environnement-run.mjs'; // même lecture que src/verify/verify-gate.ts, au lancement aussi
+import { environnementDuRun, demarrerOuRefuser, refusReponse, refusTenuSansSession, type AvecPerimeAuLancement } from '../../../scripts/environnement-run.mjs'; // même lecture que src/verify/verify-gate.ts, au lancement aussi
 import { commandesDeRegeneration, regenerer, retirerRegenerations, TRAILER_REGENERATION } from './regenerer.js';
 import { avecRefusCadence, commandesNommees, interditsDuRun, leverPourCadence } from '../../../scripts/commandes-du-brief.mjs'; // commandes cadence permises
 import { jouerPorte, lignesGelCommite, ligneTestsTouches, quelleSuite, sansCorrectionSurSignal, signalDe, TRAILER_GEL } from './porte-run.js'; // la porte jouée, son verdict et sa mesure
@@ -124,10 +124,10 @@ function tenu(e: Etat, o: Opts, corps: () => Etat): Etat {
 export const fichierVerrou = (fichier: string) => fichier.replace(/\.json$/, '.verrou');
 export const occupantRun = (fichier: string) => occupantVivant(fichierVerrou(fichier));
 export const etatVu = (e: Etat): EtatRun => (e.etat === 'en-cours' && !occupantRun(e.fichier) ? 'interrompu' : e.etat); // processus mort (lanceur fermé, kill, PC éteint) ; sur disque, en-cours
-function verrouiller(e: Etat): void {
-  const p = prendreVerrou(fichierVerrou(e.fichier), 'session'), quand = e.quota?.reprise ? ` après ${heureLocale(e.quota.reprise)}` : '';
-  if (p) throw new Error(p.role === 'attente' ? `cadence run : le processus ${p.pid} attend la remise à zéro du quota de ${e.id} et reprendra seul la session${quand} ; `
-    + `pour reprendre maintenant : kill ${p.pid}, puis relance cette commande` : `cadence run : une session de ce run tourne déjà (processus ${p.pid}) : attends sa fin`);
+function verrouiller(e: Etat, role = 'session'): void { // L1061 : « lancement » le temps de la vérification de l'environnement, aucune session encore
+  const p = prendreVerrou(fichierVerrou(e.fichier), role), quand = e.quota?.reprise ? ` après ${heureLocale(e.quota.reprise)}` : '';
+  if (p) throw new Error(`cadence run : ${refusTenuSansSession(e.id, p, p.role === 'attente' ? `le processus ${p.pid} attend la remise à zéro du quota de ${e.id} et reprendra seul la session${quand} ; `
+    + `pour reprendre maintenant : kill ${p.pid}, puis relance cette commande` : `une session de ce run tourne déjà (processus ${p.pid}) : attends sa fin`)}`);
 }
 
 const cadenceYaml = (repo: string) => (existsSync(join(repo, 'cadence.yaml')) ? parse(readFileSync(join(repo, 'cadence.yaml'), 'utf8')) as { porte?: object; analyse?: unknown; run?: unknown } | null : null);
@@ -494,7 +494,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
     ...(nommees.nommeSpec ? { spec_check: true } : {}), ...(visible ? { lot_visible: true } : {}), ...champsSansIntegration(a.sansIntegration),
     ...champsDepart(depart, plafond), ...sousTaches.champs, ...(a.journal ? { journal: a.journal } : {}), session: crypto.randomUUID(), cout_usd: 0, etat: 'en-cours', detail: '', debut: new Date().toISOString() };
   const refuse = demarrerOuRefuser(e, { sauver, verrouiller, rendre: () => rendreVerrou(fichierVerrou(e.fichier)), retirer: retirerRun, out: a.out, a }); // refusé avant la session, 0 $ ; état écrit et verrouillé avant npm ci
-  if (refuse) return refuse;
+  if (refuse) return refuse; roleVerrou(fichierVerrou(e.fichier), 'session'); // la vérification passée, le verrou tient la session
   a.out(`cadence run ${id} : session ${modeleDit(modele, depart.raison)} en mode ${aig.mode} (${aig.raison}) dans ${worktree}${aig.migration ? ` ; cadence.yaml : ${aig.migration}` : ''}`);
   [...copie.map((l) => `cadence run ${id} : ${l}`), ...sousTaches.lignes, ...lignesRepli(`cadence run ${id}`, memoire, { sonde: a.sondeMemoire, quoi: ['session', 'porte'] })].forEach((l) => a.out(l)); // sans systemd utilisateur (macOS), le plafond non appliqué, dit une fois
   if (sales.length) a.out(`cadence run ${id} : l'arbre principal a des modifications non commitées (hors plan en attente) : ${nommerFichiers(sales)} — le run part de `

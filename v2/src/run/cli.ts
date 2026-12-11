@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import type { Io } from '../io.js';
+import type { Io } from '../io.js'; import { prendreVerrou, rendreVerrou } from '../verrou.js';
 import { creerExecuteur, lire, type Executeur } from '../session/claude.js';
 import { aiguiller, MODELES, modeleRun, piecesDuRun } from './aiguillage.js';
 import { etatVu, executerRun, LIEN_HOTE, nouvelIdRun, fichierRun, occupantRun, repondreRun, type Etat } from './run.js';
@@ -71,7 +71,7 @@ function cmdReponse(rep: Reponse, io: Io, exec?: Executeur, suivant?: Suivant): 
   if (!rep.id || !rep.texte) { io.err('usage : cadence run --reponse <id> "<texte>" [--fond]'); return 2; }
   const contredit = refusSansIntegration(rep.args); // L1123 : l'option partirait comme un mot de la réponse
   if (contredit) { io.err(contredit); return 2; }
-  if (rep.fond) { const f = fichierRun(io.cwd, rep.id), r = reprendreAuFond(io.cwd, rep, f, occupantRun(f), io.out); (r.code ? io.err : io.out)(r.ligne); return r.code; }
+  if (rep.fond) return reprendreAuFond(io, rep, fichierRun(io.cwd, rep.id), { prendreVerrou, rendreVerrou }); // verrou du run tenu pendant la relecture (L1061)
   if (io.env.CADENCE_RUN_JOURNAL) io.out(identite()); // comme au lancement d'un run --fond
   return finRun(repondreRun(rep.id, io.cwd, rep.texte, { exec, out: io.out }), io.out, suivant);
 }

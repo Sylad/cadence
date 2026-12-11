@@ -6,7 +6,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { refusReponse } from './environnement-run.mjs';
+import { refusReponse, refusTenuSansSession } from './environnement-run.mjs';
 
 /** ../.cadence-run à côté de la racine du dépôt qui contient `cwd` : états, verrous et journaux des runs. */
 const dossierRuns = (cwd) => join(dirname(execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd, encoding: 'utf8' }).trim()), '.cadence-run');
@@ -49,30 +49,51 @@ function refusAvantDetacher(e, rep, fichier, out) {
   } catch (err) { return err.message; }
 }
 
-/** Même écriture atomique que sauver (v2/src/run/run.ts) ; aucun processus ne tient le run quand elle a lieu. */
+/** Même écriture atomique que sauver (v2/src/run/run.ts) ; faite sous le verrou du run, pris par reprendreAuFond. */
 function ecrire(fichier, e) {
   const t = `${fichier}.${process.pid}.tmp`;
   writeFileSync(t, JSON.stringify(e, null, 1)); renameSync(t, fichier);
 }
 
 /**
- * Une reprise --fond : refusée avant de se détacher (code 1, avec l'état du run) quand le run est inconnu, tenu par un processus vivant (`occupant` :
- * session en cours, ou attente du quota), intégré, clos, refusé au lancement ou toujours périmé (L1060) ; sinon elle ne le dirait que dans son journal.
+ * Une reprise --fond : refusée avant de se détacher (code 1, avec l'état du run) quand le run est inconnu, tenu par un processus vivant (session en
+ * cours, attente du quota, lancement), intégré, clos, refusé au lancement ou toujours périmé (L1060) ; sinon elle ne le dirait que dans son journal.
  * « repris en arrière-plan » n'est dit que d'une reprise qui part. Rend le code et la ligne à écrire (erreur si code 1) ;
- * `out` : la sortie de la remise à niveau d'un run périmé (npm ci).
+ * `out` : la sortie de la remise à niveau d'un run périmé (npm ci). `verrou` : le verrou du run, pris (rôle `reprise`) le temps de la relecture
+ * (revue du 10-12 : sans lui, un --reponse au premier plan jouait npm ci dans le même worktree pendant celui-ci, et l'état relu avant ce npm ci,
+ * réécrit après, effaçait ce que l'autre avait écrit entre-temps) ; rendu avant de se détacher, le veilleur prend le sien. `prendre` rend le porteur
+ * vivant qui le tient, null quand il est pris.
  */
-export function reprendreAuFond(cwd, rep, fichier, occupant, out) {
+function reprendre(cwd, rep, fichier, verrou, out) {
   if (!existsSync(fichier)) return { code: 1, ligne: `cadence run : run inconnu : ${rep.id} (${fichier})` };
+  const occupant = verrou.prendre();
   if (occupant) {
-    return { code: 1, ligne: occupant.role === 'attente'
+    const sansSession = refusTenuSansSession(rep.id, occupant);
+    return { code: 1, ligne: sansSession ? `cadence run : ${sansSession} ; aucune reprise lancée` : occupant.role === 'attente'
       ? `cadence run : le processus ${occupant.pid} attend la remise à zéro du quota de ${rep.id} et reprendra seul la session : aucune reprise lancée ; pour reprendre maintenant : kill ${occupant.pid}, puis relance cette commande`
       : `cadence run : une session de ${rep.id} tourne déjà (processus ${occupant.pid}) : aucune reprise lancée ; attends sa fin, ou kill ${occupant.pid}` };
   }
-  const e = JSON.parse(readFileSync(fichier, 'utf8')), refus = refusAvantDetacher(e, rep, fichier, out);
-  if (refus) return { code: 1, ligne: refus };
-  // L'état cite le journal de la reprise (un run lancé au premier plan n'en avait pas) : --liste y lit la cause d'un arrêt, --purger le retire avec le run.
-  const journal = join(dossierRuns(cwd), `fond-${rep.id}.log`), lu = JSON.parse(readFileSync(fichier, 'utf8'));
-  if (lu.journal !== journal) ecrire(fichier, { ...lu, journal });
-  detacher(cwd, rep.args, rep.id, 'a');
-  return { code: 0, ligne: `cadence run ${rep.id} repris en arrière-plan ; journal : ${journal} ; état : cadence run --liste` };
+  try {
+    const e = JSON.parse(readFileSync(fichier, 'utf8')), refus = refusAvantDetacher(e, rep, fichier, out);
+    if (refus) return { code: 1, ligne: refus };
+    // L'état cite le journal de la reprise (un run lancé au premier plan n'en avait pas) : --liste y lit la cause d'un arrêt, --purger le retire avec le run.
+    const journal = join(dossierRuns(cwd), `fond-${rep.id}.log`), lu = JSON.parse(readFileSync(fichier, 'utf8'));
+    if (lu.journal !== journal) ecrire(fichier, { ...lu, journal });
+    verrou.rendre();
+    detacher(cwd, rep.args, rep.id, 'a');
+    return { code: 0, ligne: `cadence run ${rep.id} repris en arrière-plan ; journal : ${journal} ; état : cadence run --liste` };
+  } finally {
+    verrou.rendre(); // seulement s'il est encore à ce processus (le veilleur a pu prendre le sien)
+  }
+}
+
+/**
+ * `cadence run --reponse <id> "…" --fond` (v2/src/run/cli.ts) : la reprise ou son refus, dit sur `io.out` ou `io.err` ; rend le code. `v` : prendreVerrou
+ * et rendreVerrou de v2/src/verrou.ts, appliqués au verrou du run (`<run>.verrou`, comme fichierVerrou de run.ts), pris au rôle `reprise`.
+ */
+export function reprendreAuFond(io, rep, fichier, v) {
+  const f = fichier.replace(/\.json$/, '.verrou');
+  const r = reprendre(io.cwd, rep, fichier, { prendre: () => v.prendreVerrou(f, 'reprise'), rendre: () => v.rendreVerrou(f) }, io.out);
+  (r.code ? io.err : io.out)(r.ligne);
+  return r.code;
 }

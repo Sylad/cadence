@@ -3,7 +3,7 @@
 // vers une session qui n'a jamais existé. Maintenant : run refusé au lancement (0 $, ni worktree ni branche), geste « relancer la même commande ».
 // Un lanceur tué sans pouvoir rien écrire (kill -9) laisse l'état du lancement : --liste et --reponse disent de relancer, --clore le retire.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { type Etat } from '../src/run/run.js';
@@ -83,5 +83,73 @@ describe('L1061 : Ctrl-C pendant le npm ci du lancement', { timeout: 60_000 }, (
     const c = await appel(repo, ['--clore', e.id]);
     expect(c.code, c.sortie).toBe(0);
     expect(git(repo, 'branch', '--list', e.branche)).toBe('');
+  });
+});
+
+// Revue du 10-12 (D-87) : un signal au run seul, un --reponse pendant un lancement vivant, deux reprises qui se chevauchent sur le même worktree.
+
+/** `cadence run <args>` dans un vrai processus, `npm` et un claude qui échoue s'il était appelé sur le PATH ; rend le processus. */
+function cadence(repo: string, args: string[], npm: string) {
+  const bin = dossierTemp('l1061-revue-bin-');
+  writeFileSync(join(bin, 'claude'), '#!/bin/sh\necho "claude appelé" >&2; exit 3\n', { mode: 0o755 });
+  writeFileSync(join(bin, 'npm'), `#!/bin/sh\n${npm}\n`, { mode: 0o755 });
+  return spawn(process.execPath, ['--import', join(FOND, 'ts.mjs'), join(FOND, 'cadence.mjs'), 'run', ...args], { cwd: repo, detached: true, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
+}
+
+/** Attend qu'un fichier existe (le faux npm l'écrit en démarrant). */
+async function attendreFichier(f: string): Promise<void> {
+  for (const fin = Date.now() + 20_000; !existsSync(f); await new Promise((r) => setTimeout(r, 50))) if (Date.now() > fin) throw new Error(`${f} jamais écrit`);
+}
+
+/** Le faux npm de frontend : note son appel dans `trace`, écrit `go`, attend `ms`, puis installe yaml 2.9.0 (le verrou de frontend). */
+const npmLent = (trace: string, go: string, s: number, apres = '') => `echo "npm $PWD" >> ${trace}; touch ${go}; sleep ${s}; ${apres}`
+  + 'mkdir -p node_modules/yaml && echo \'{"name":"yaml","version":"2.9.0"}\' > node_modules/yaml/package.json';
+
+describe('L1061, revue du 10-12 : signal au run seul, lancement vivant, reprises qui se chevauchent', { timeout: 60_000 }, () => {
+  it('SIGTERM au run seul pendant npm ci (npm, lui, finit) : le run s\'arrête, aucune session ; avant, le signal était avalé et la session partait', async () => {
+    const repo = monorepo(), t = dossierTemp('l1061-sigterm-');
+    const r = await sortieProcessus(cadence(repo, ['x'], npmLent(join(t, 'trace'), join(t, 'go'), 0, 'kill -TERM $PPID; sleep 1; ')));
+    expect(r.sig, r.sortie + r.err).toBe('SIGTERM');
+    expect(r.sortie + r.err).not.toContain('claude appelé');
+    expect(etatDuRun(repo)).toMatchObject({ etat: 'en-cours', lancement: true }); // --liste : --clore puis relancer (cas kill -9 plus haut)
+  });
+
+  it('--reponse, --reponse --fond et --clore pendant un lancement vivant : « vérifie son environnement au lancement », pas « une session tourne déjà »', async () => {
+    const repo = monorepo(), t = dossierTemp('l1061-lancement-'), lanceur = cadence(repo, ['x'], npmLent(join(t, 'trace'), join(t, 'go'), 20));
+    try {
+      await attendreFichier(join(t, 'go'));
+      const e = etatDuRun(repo), motif = `${e.id} vérifie son environnement au lancement (processus ${lanceur.pid}, npm ci possible), aucune session encore`;
+      const rep = await appel(repo, ['--reponse', e.id, 'reprends']);
+      expect(rep).toMatchObject({ code: 1 });
+      expect(rep.sortie).toContain(motif);
+      const fond = await sortieProcessus(cadence(repo, ['--reponse', e.id, 'reprends', '--fond'], 'exit 9'));
+      expect(fond.code).toBe(1);
+      expect(fond.err).toContain(`${motif} : attends la fin du lancement ; aucune reprise lancée`);
+      const c = await appel(repo, ['--clore', e.id]);
+      expect(c.code).toBe(1);
+      expect(c.sortie).toContain(`cadence run --clore ${e.id} refusé : ${motif}`);
+      expect(readFileSync(join(t, 'trace'), 'utf8').trim().split('\n')).toHaveLength(1); // aucun second npm ci
+    } finally { process.kill(-lanceur.pid!, 'SIGKILL'); }
+  });
+
+  it('une reprise --fond tient le verrou pendant son npm ci : un --reponse au premier plan est refusé, aucun second npm ci dans le même worktree', async () => {
+    const repo = monorepo(), t = dossierTemp('l1061-fond-'), trace = join(t, 'trace');
+    // Un run rendu environnement-perime à la porte : le lancement passe (npm ci rapide), la session échoue (faux claude), l'état est mis à la main
+    const lance = await sortieProcessus(cadence(repo, ['x'], npmLent(trace, join(t, 'go0'), 0)));
+    const e = etatDuRun(repo);
+    expect(e.worktree && existsSync(e.worktree), lance.sortie + lance.err).toBe(true);
+    writeFileSync(e.fichier, JSON.stringify({ ...JSON.parse(readFileSync(e.fichier, 'utf8')), etat: 'environnement-perime', detail: 'porte du run : environnement périmé' }, null, 1));
+    rmSync(join(e.worktree, 'frontend', 'node_modules'), { recursive: true, force: true }); // frontend de nouveau à remettre à niveau
+    writeFileSync(trace, '');
+    const fond = cadence(repo, ['--reponse', e.id, 'reprends', '--fond'], npmLent(trace, join(t, 'go'), 3));
+    try {
+      await attendreFichier(join(t, 'go'));
+      const rep = await sortieProcessus(cadence(repo, ['--reponse', e.id, 'autre'], npmLent(trace, join(t, 'go2'), 0)));
+      expect(rep.code, rep.sortie + rep.err).toBe(1);
+      expect(rep.err).toContain(`une reprise --fond de ${e.id} relit son environnement avant de partir (processus ${fond.pid}, npm ci possible) : attends sa fin`);
+      const f = await sortieProcessus(fond);
+      expect(f.sortie).toContain(`cadence run ${e.id} repris en arrière-plan`);
+      expect(readFileSync(trace, 'utf8').trim().split('\n'), 'un seul npm ci pendant la relecture').toHaveLength(1);
+    } finally { try { process.kill(-fond.pid!, 'SIGKILL'); } catch { /* fini */ } }
   });
 });

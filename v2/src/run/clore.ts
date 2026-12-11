@@ -7,7 +7,7 @@ import { etatVu, occupantRun, oublierReglages, sauver, type Etat } from './run.j
 import { arreterEtDire } from '../processus.js';
 import { listePlafond } from '../../../scripts/plafond-escalade.mjs';
 import { listeConnexion } from '../../../scripts/connexion-run.mjs';
-import { listePerimeAuLancement, vuReprise } from '../../../scripts/environnement-run.mjs';
+import { listePerimeAuLancement, refusTenuSansSession, vuReprise } from '../../../scripts/environnement-run.mjs';
 import { etatAReviser } from '../../../scripts/sans-integration-run.mjs';
 
 /** Un run qui vit ou se reprend (--reponse) n'est ni « intégré à la main » ni clos, sauf sans processus vivant et sa tête déjà sur la cible. */
@@ -109,7 +109,7 @@ export function clore(e: Etat, out: (l: string) => void): number {
   if (vu === 'integre') return refus('intégré par cadence run, son worktree et sa branche sont déjà retirés');
   const p = occupantRun(e.fichier);
   // Un run qui se reprend se clôt seulement quand aucun processus ne le tient et que sa tête est déjà sur la cible (intégré à la main)
-  if (p || (REPRENABLES.includes(vuReprise(e, vu)) && !integration(e).integre)) return refus(`le run est ${vu}${p ? ` (processus ${p.pid})` : ''} : il se reprend (cadence run --reponse ${e.id} "…") ou s'attend, il ne se clôt pas`);
+  if (p || (REPRENABLES.includes(vuReprise(e, vu)) && !integration(e).integre)) return refus(refusTenuSansSession(e.id, p, `le run est ${vu}${p ? ` (processus ${p.pid})` : ''} : il se reprend (cadence run --reponse ${e.id} "…") ou s'attend, il ne se clôt pas`));
   arreterEtDire(e.id, out); // un run tué peut laisser sa session ou un serveur ; aucun processus ne tient le run
   let wt: ReturnType<typeof worktreeConnu>, tetes: Tete[];
   try {

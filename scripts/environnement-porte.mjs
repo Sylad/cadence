@@ -336,7 +336,8 @@ function exigencesNode(racine, dirs, arbre) {
     if (voulu) nvmrc.push({ ou: f, voulu, juge: (v) => tientNvmrc(v, voulu, engines.length > 0), nvm });
   }
   const toutes = [...nvmrc, ...engines], v = choisirNvm(toutes);
-  return toutes.map(({ nvm, ...x }) => ({ ...x, installer: v ? `cd ${shell(arbre)} && nvm install ${v} && nvm use ${v}` : sansVersion(x, nvm, toutes) }));
+  const sansNvm = (t) => Object.fromEntries(Object.entries(t).filter(([k]) => k !== 'nvm'));
+  return toutes.map((t) => ({ ...sansNvm(t), installer: v ? `cd ${shell(arbre)} && nvm install ${v} && nvm use ${v}` : sansVersion(t, toutes) }));
 }
 
 /**
@@ -352,10 +353,15 @@ function choisirNvm(toutes) {
   return null;
 }
 
-/** Sans version commune : la raison, jamais une commande inventée ni « <version> » (bash le lit comme une redirection). */
-function sansVersion(x, nvm, toutes) {
-  if (toutes.filter((t) => t.nvm).length > 1) return `aucune version de Node ne tient à la fois ${toutes.map((t) => `${t.ou} (${t.voulu})`).join(' et ')} : les accorder dans le dépôt`;
-  if (nvm) return `nvm install ${nvm.v} && nvm use ${nvm.v}`;
+/**
+ * Sans version commune : la raison, jamais une commande inventée ni « <version> » (bash le lit comme une redirection). Une version candidate existe
+ * (`.nvmrc`, ou la borne basse d'une engines.node, qui se tiennent elles-mêmes) et aucune ne tient tout : les exigences se contredisent, même quand
+ * une seule donne une version (revue du 10-12 : .nvmrc 20 et engines.node « <18 » donnaient « nvm install 20 » sous les deux problèmes, et le second
+ * restait après le geste). Sans aucune candidate (alias lts/*, plage sans borne basse), la plage elle-même.
+ */
+function sansVersion(x, toutes) {
+  const juges = toutes.filter((t) => t.nvm || t.ou.endsWith('(engines.node)'));
+  if (toutes.some((t) => t.nvm)) return `aucune version de Node ne tient à la fois ${juges.map((t) => `${t.ou} (${t.voulu})`).join(' et ')} : les accorder dans le dépôt`;
   return `installer et activer un Node dans « ${x.voulu} » (aucune borne basse lisible : choisir sa version dans « nvm ls-remote »)`;
 }
 
@@ -411,19 +417,19 @@ function npmCi(dossier, env) {
 const interrompu = (r) => r.error?.code !== 'ETIMEDOUT' && (r.signal === 'SIGINT' || r.signal === 'SIGTERM' || r.status === 130 || r.status === 143);
 
 /**
- * L1061 : `f` joué en survivant à SIGINT et SIGTERM (Ctrl-C au terminal les envoie aussi à npm, qui s'arrête ; npmCi le rend `interrompu`). Sans cela,
- * le processus du run mourait pendant npm ci : état « en-cours » d'un run sans session, que --liste disait de reprendre par --reponse. Les écouteurs ne
- * vivent que le temps de `f` (un Ctrl-C ailleurs garde son effet).
+ * L1061 : `f` joué en survivant à SIGINT : Ctrl-C au terminal l'envoie à tout le groupe, npm compris, qui s'arrête (npmCi le rend `interrompu`) et le
+ * run écrit son refus. Sans cela, le processus du run mourait pendant npm ci : état « en-cours » d'un run sans session, que --liste disait de reprendre
+ * par --reponse. SIGTERM n'est pas retenu (revue du 10-12) : un signal reçu pendant spawnSync n'atteint jamais l'écouteur (la boucle d'événements est
+ * bloquée, mesuré), et un `kill <pid>` du run seul, npm laissé finir, aurait été avalé : le run lançait sa session payante malgré l'arrêt demandé (un `kill -INT` du run seul reste avalé : aucun terminal ne l'envoie ainsi). Tué
+ * par SIGTERM, le run laisse `lancement` dans son état (--liste : --clore puis relancer), comme un kill -9. L'écouteur ne vit que le temps de `f`.
  */
 function survivreAuSignal(f) {
   const rien = () => {};
   process.on('SIGINT', rien);
-  process.on('SIGTERM', rien);
   try {
     return f();
   } finally {
     process.off('SIGINT', rien);
-    process.off('SIGTERM', rien);
   }
 }
 
@@ -482,7 +488,7 @@ function reprendreLesAnciens(dirs) {
  * le verrou changé par le lot (un rouge du lot, la CI échouera pareil). */
 function causeEchec(p, r, ou) {
   const fin = r.sortie.trimEnd().split('\n').slice(-FIN_SORTIE).map((l) => `      | ${l}`).join('\n');
-  const cause = { probleme: `npm ci a échoué dans ${ou} parce que ${p.probleme}${fin ? ` :\n${fin}` : ''}`, remede: p.remede, ...(r.interrompu ? { interrompu: true } : {}) };
+  const cause = { probleme: `npm ci ${r.interrompu ? 'interrompu' : 'a échoué'} dans ${ou} parce que ${p.probleme}${fin ? ` :\n${fin}` : ''}`, remede: p.remede, ...(r.interrompu ? { interrompu: true } : {}) };
   return p.verrou && verrouRefuse(r.sortie) ? { ...cause, verrouRefuse: true } : cause;
 }
 

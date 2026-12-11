@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { environnementPerime, lignesPerime, remettreANiveau } from '../scripts/environnement-porte.mjs';
-import { commandeReprise, lignesListePerime } from '../scripts/environnement-run.mjs';
+import { commandeReprise, lignesListePerime, perimeALaReprise } from '../scripts/environnement-run.mjs';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 
 afterEach(cleanupTempDirs);
@@ -56,10 +56,25 @@ describe('L1061 (2) : npm ci arrêté par un signal est interrompu, pas « en é
     chmodSync(join(bin, 'npm'), 0o755);
     const r = remettreANiveau({ qui: 'q', racine, node: null, nodeDAbord: true, out: (l) => lignes.push(l), env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
     expect(r.problemes[0]).toMatchObject({ interrompu: true });
-    expect(r.problemes[0].probleme).toContain('npm ci a échoué dans frontend (code 130');
+    expect(r.problemes[0].probleme).toContain('npm ci interrompu dans frontend (code 130'); // revue du 10-12 : pas « a échoué »
     expect(r.problemes[0].probleme).toContain('npm ci interrompu (SIGINT)');
     expect(lignes[0]).toMatch(/^q : npm ci interrompu dans frontend \(code 130/);
     expect(spawnSync('ls', [join(front, 'node_modules')]).status).not.toBe(0);
+  });
+
+  it('revue du 10-12 : npm ci de la reprise interrompu, CADENCE_PORTE_ENV=jouer ou non : refusé, « interrompu » (pas « toujours périmé »), la même reprise à rejouer', () => {
+    for (const jouer of [true, false]) {
+      const { racine } = monorepo({ yaml: '2.9.0' }), bin = tempDir(), dits: string[] = [];
+      writeFileSync(join(bin, 'npm'), '#!/bin/sh\nmkdir -p node_modules && touch node_modules/partiel\nkill -INT $$\nsleep 5\n');
+      chmodSync(join(bin, 'npm'), 0o755);
+      const e: Record<string, unknown> = { id: '20261210-1', etat: 'environnement-perime', worktree: racine };
+      const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, ...(jouer ? { CADENCE_PORTE_ENV: 'jouer' } : {}) };
+      const refus = perimeALaReprise(e as never, (l) => dits.push(l), "c'est bon", env, true);
+      expect(refus, `jouer=${jouer} : ${dits.join('\n')}`).toContain('cadence run 20261210-1 (reprise) : npm ci interrompu pendant la vérification de l\'environnement : aucune session lancée (0 $), le run reste environnement-perime :');
+      expect(refus).toContain("  ensuite, la même reprise : cadence run --reponse 20261210-1 'c'\\''est bon' --fond");
+      expect(refus).not.toContain('toujours périmé');
+      expect(e.perime).toEqual([expect.objectContaining({ probleme: expect.stringMatching(/^npm ci interrompu dans frontend \(code 130/) })]);
+    }
   });
 
   it('un échec ordinaire n\'est pas interrompu', () => {
@@ -95,6 +110,19 @@ describe('L1061 (3) : un seul geste nvm pour .nvmrc et engines.node', () => {
     const { racine, remedes } = gestes(nvmrc, engines), attendu = `cd ${racine} && nvm install ${version} && nvm use ${version}`;
     expect(remedes).toEqual([attendu, attendu]);
     expect(jouer(attendu)).toEqual({ code: 0, sortie: `nvm install ${version} @ ${racine}\nnvm use ${version} @ ${racine}\n` });
+  });
+
+  it('revue du 10-12 : .nvmrc 20 et engines « <18 » (une seule version candidate) ne se tiennent pas : le dire, pas « nvm install 20 » sous les deux', () => {
+    const { remedes } = gestes('20', '<18');
+    expect(remedes).toEqual(Array(2).fill('aucune version de Node ne tient à la fois .nvmrc (20) et package.json (engines.node) (<18) : les accorder dans le dépôt'));
+  });
+
+  it('un alias (lts/*) ne contredit rien : engines seule donne la version', () => {
+    const racine = tempDir();
+    writeFileSync(join(racine, '.nvmrc'), 'lts/*\n');
+    writeFileSync(join(racine, 'package.json'), JSON.stringify({ name: 'x', engines: { node: '>=22.12' } }));
+    const p = environnementPerime(racine, process.env, 'v18.0.0');
+    expect(p.map((x) => x.remede.split(', puis relancer')[0])).toEqual([`cd ${racine} && nvm install 22 && nvm use 22`]);
   });
 
   it('.nvmrc 20 et engines >=22 ne se tiennent pas : le dire, aucune commande inventée', () => {

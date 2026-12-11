@@ -6774,6 +6774,8 @@ lots:
     estimate: 1
     created: 2026-12-07
     review: { date: 2026-12-11, verdict: "non conforme : revue auto 73c306b5 (.cadence/revues/cadence-L1083.md), reporté sur main deb0a1de", commit: deb0a1de119a5d71895729e453aefa166edee966 }
+    notes:
+      - { date: 2026-12-11, text: "11-12 10 h 55 (lead) : 3 non conformes, même cause (liste de mots, un mot inconnu vaut fait) → principe inversé : done seulement si nommée par la demande ET citée par un commit ; le reste reste ouvert." }
   - id: L1084
     title: "Banc : rapatrier avec chaque run les transcripts des sessions des bras et des juges (proposé par L1082 le 07-12 : le rôle de la porte dans la séquence aether-b68-court n'a pas pu être tranché, seuls patchs, captures et fichiers d'étape reviennent de mini-blue). Mesure : un banc rapatrié permet de citer la session d'une sortie ratée"
     status: todo
@@ -7108,6 +7110,13 @@ lots:
     created: 2026-12-11
     notes:
       - { date: 2026-12-11, text: "11-12 10 h (lead) : même famille — la correction automatique d'une passe non conforme repart de main même quand la passe vit sur une branche non intégrée (L1126/t3) ; et cadence salle lit dist/ que la passe ne recompile pas (capture t3 sur le dist de la veille)." }
+  - id: L1140
+    title: "cadence run : la montée en Fable après deux revues non conformes (L726) ne voit pas les revues écrites hors de raf review — vécu le 11-12 : L1061 (3 non conformes du moteur) et L23 relancés en Opus « par défaut ». Lire aussi les verdicts que la revue automatique dépose (fichier de revue avec VERDICT) ou exiger qu'elle passe par raf review. Mesure : un lot à 2 revues non conformes repart en Fable, ligne de lancement à l'appui."
+    status: todo
+    estimate: 1
+    created: 2026-12-11
+    notes:
+      - { date: 2026-12-11, text: "11-12 11 h (lead, après « c'est pas la première fois », Sylvain) — 3 causes mesurées sur L1061 : (1) le plan ne garde qu'UNE revue (champ review écrasé à chaque raf review) : 3 non conformes → 1 vue ; (2) les états des runs délégués (dark-blue, mini-blue) restent sur leur machine, runsDuLot n'en voit aucun ; (3) un run lancé depuis un worktree a repo = le worktree, pas le dépôt (filtre e.repo === repo, même famille que L1139). Correctif proposé : raf review garde l'historique (reviews: liste, ou compte des non conformes depuis la dernière conforme) et l'escalade le lit ; repo normalisé par git-common-dir. Garde en attendant : moteur-lots.sh passe --modele fable à ≥ 2 REVUE non conformes de son journal." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

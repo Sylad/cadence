@@ -104,5 +104,6 @@ Lots proposés, du plus au moins de passes servies :
      `{files}` par lanceur ; avec un `;` ou un tube seulement, `testReplay` suffit. Une partie sans `replay` ni lanceur reconnu se voit conseiller le
      `replay` de la partie, jamais `porte.testReplay`, refusé en mode parties (revue de L1027).
    Mesure : plus aucune ligne « rouges non rejoués seuls (L842) — … lanceur non reconnu » ni « enchaîne plusieurs commandes » dans leurs états.
-   **Reste à faire hors de ce dépôt** : la revue de L1027 (10-12) constate qu'aucun des deux plans ne porte encore ce lot. Une session de cadence ne
-   lit ni n'écrit hors de son dépôt : l'inscrire dans le plan de chaque projet revient au lead, avec les recettes ci-dessus.
+   **Porté hors de ce dépôt le 11-12** par le lead, avec les recettes ci-dessus : lot L140 de claude-code-codex (`porte.test` en parties, un
+   `replay` par lanceur) et lot Q-REPLAY1 de maritime-atlas (la porte nomme d'abord le fichier du test rouge, puis le script transmet ses
+   arguments). Une session de cadence ne lit ni n'écrit hors de son dépôt : la suite de ces deux lots revient à leurs projets.

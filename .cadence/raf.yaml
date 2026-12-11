@@ -6267,6 +6267,8 @@ lots:
     estimate: 0.25
     created: 2026-12-02
     review: { date: 2026-12-10, verdict: "non conforme : revue auto e73278d0 (.cadence/revues/cadence-L1027.md), reporté sur main 4b1ce64b", commit: 4b1ce64b21b3d2a3993521c969ceef0c910df499 }
+    notes:
+      - { date: 2026-12-11, text: "(lead, 11-12) Portage fait : claude-code-codex L140 (b0379fd, recadré sur la recette : porte.test en parties) et maritime-atlas Q-REPLAY1 (ff8b1eb6f, note de recette). Étude mise à jour. Hors périmètre de la revue du 11-12 18 h 40 → lot à part." }
   - id: L1028
     title: "deliver : « aucun run CI pour ce sha après 5 min » alors que gh run list montre 2 runs de ce sha créés 2 s après le début de l'attente (warhammer 9ab0b56, 02-12 18 h 04, livraison relancée à la main) ; trouver pourquoi l'attente ne les voit pas (filtre, cache, heure) et la corriger ; mesure : aucun faux « aucun run CI » sur une semaine"
     status: done
@@ -7161,6 +7163,11 @@ lots:
     created: 2026-12-11
     notes:
       - { date: 2026-12-11, text: "Détail et scénarios : .cadence/revues/cadence-L1126.md du dossier parent (revue auto 18 h 07 sur 0707c4c4). Majeurs : salle-commande.ts:24 + salle-evenements.ts:89 (etape « (source) » doublé via --etat, cleLigne l.109), salle-sources.ts:88-101 (HH:MM d'hier). Mineurs : salle-commande.ts:53, salle-evenements.ts:150, templates/salle/salle.js:355/364, salle-serveur.ts:137 (rebinding DNS)." }
+  - id: L1144
+    title: "Porte : quand un rejeu déclaré ne trouve aucun rouge à rejouer, dire pourquoi (scripts/rejeu-rouges.mjs:265-269) — sinon les rouges restent comptés sans explication et la ligne « lanceur non reconnu » disparaît à tort (hors périmètre de la revue L1027 du 11-12)"
+    status: todo
+    estimate: 0.2
+    created: 2026-12-11
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

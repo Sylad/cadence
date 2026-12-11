@@ -1,7 +1,7 @@
 // « À bord » d'un run et les états de la salle des machines (L1126/t1, passe « maquette + spec » du 10-12) : ce que la page montre pour une vue,
 // sans DOM (les tests jouent chaque ligne du tableau des états de la spec ici, puis sur la page). Les cases sont celles de la maquette ; celles
 // que remplit une source déclarée (`salle.sources[].nom` : « moteur », « pré-lecture ») sont absentes quand la source ne l'est pas.
-import { colonneDe, duree, estQuestion, horsDuCiel, minutesDepuis, questionAncienne, remplacant } from './disposition.mjs';
+import { colonneDe, depuisBloque, duree, estQuestion, etiquetteRun, horsDuCiel, minutesDepuis, questionAncienne, remplacant } from './disposition.mjs';
 
 const runsDe = (vue) => (vue.machines ?? []).flatMap((m) => m.runs);
 const hhmm = (iso) => new Date(iso).toTimeString().slice(0, 5);
@@ -135,7 +135,7 @@ export function journalDuRun(r, evenements, n = 4, runs = [r]) {
  * - `question` : les runs qui attendent une réponse (bandeau sous le titre, avec la commande pour répondre) ;
  * - `abandonnes` : ceux qui ne bougent plus depuis plus de 24 h, dont le lot a été relancé depuis (`relance` : l'heure du run qui le remplace) ou
  *   dont le processus est arrêté (`arrete` : son dernier signe de vie) :
- *   hors du ciel, ligne repliée, commande pour nettoyer ;
+ *   hors du ciel, ligne repliée, commande pour nettoyer (`nettoyer`, absente pour un run vu par le moteur seulement) ;
  * - `enVol` : les runs vivants qui avancent (revue du 10-12 23 h 45 : ni un bloqué, ni une question, ni un run arrêté) ;
  * - `aucun` : le ciel est vide (« Aucun run en vol »).
  */
@@ -148,9 +148,34 @@ export function etatsDeLaVue(vue, maintenant = Date.now()) {
     enVol: ciel.filter((r) => r.statut === 'vol').length, aucun: ciel.every((r) => questionAncienne(r, maintenant)),
     // toutes les questions en attente, même sorties du ciel (R5 : plus de 2 h), la plus ancienne d'abord
     question: ciel.filter((r) => r.statut === 'attend').sort((a, b) => a.dernier.localeCompare(b.dernier)),
-    abandonnes: perdus.map((r) => { const x = remplacant(r, runs); return { run: r, nettoyer: `cadence run --clore ${r.id}`, ...(x ? { relance: x.debut } : r.arrete ? { arrete: r.fin ?? r.dernier } : {}) }; }),
+    // revue de L1126/t5 (majeur 2) : un run vu par le moteur seulement n'est pas un run de `cadence run` — aucune commande `--clore` pour lui
+    abandonnes: perdus.map((r) => { const x = remplacant(r, runs); return { run: r, ...(r.moteur ? {} : { nettoyer: `cadence run --clore ${r.id}` }), ...(x ? { relance: x.debut } : r.arrete ? { arrete: r.fin ?? r.dernier } : {}) }; }),
   };
 }
+
+/**
+ * La ligne repliée d'un run sorti du ciel : `texte`, et `commande` quand une commande le nettoie. Un run vu par le moteur seulement (L1126/t6) :
+ * « run du moteur sans fin écrite — vérifier sur <machine> », sans commande (ce n'est pas un run de `cadence run`).
+ */
+export function ligneRepliee({ run: r, nettoyer, relance, arrete }, maintenant = Date.now()) {
+  const ou = `${etiquetteRun(r)} sur ${r.machine}, `;
+  if (r.moteur) return { texte: `${ou}run du moteur sans fin écrite — vérifier sur ${r.machine}` };
+  const quoi = relance ? `relancé à ${hhmm(relance)}` : arrete ? `arrêté vers ${hhmm(arrete)}` : `sans bouger depuis ${duree(minutesDepuis(depuisBloque(r), maintenant))}`;
+  return { texte: `${ou}${quoi} — nettoyer :`, commande: nettoyer };
+}
+
+/**
+ * Le titre de la ligne repliée : « 2 runs abandonnés » (plus de 24 h sans bouger), « arrêtés » dès que l'un y est parce que son processus est
+ * arrêté ou son lot relancé ; les runs vus par le moteur seulement sont comptés à part (on ne sait pas s'ils sont arrêtés : L1126/t6).
+ */
+export function titreReplies(abandonnes) {
+  const lus = abandonnes.filter((x) => !x.run.moteur), nm = abandonnes.length - lus.length, s = (n) => (n > 1 ? 's' : '');
+  const mot = lus.every((x) => !x.relance && !x.arrete) ? 'abandonné' : 'arrêté';
+  return [lus.length ? `${lus.length} run${s(lus.length)} ${mot}${s(lus.length)}` : '', nm ? `${nm} run${s(nm)} du moteur sans fin écrite` : ''].filter(Boolean).join(' · ');
+}
+
+/** Répondre à une question : la commande du run ; pour un run vu par le moteur seulement, sa machine (aucune commande d'ici ne l'atteint). */
+export const reponseQuestion = (r) => (r.moteur ? { texte: `vue par le moteur — répondre sur ${r.machine}` } : { texte: 'répondre :', commande: r.reprendre ?? `cadence run --reponse ${r.id} "…"` });
 
 const hm = (iso) => hhmm(iso).replace(':', ' h ');
 /** « depuis hier 18 h 11 », « depuis 08 h 40 », « depuis le 09/12 à 18 h 11 » : l'heure d'un fait, dite par rapport au jour de `maintenant`. */

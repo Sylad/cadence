@@ -149,16 +149,22 @@ machine) is one line: same time, type, lot and text. An ISO time with `Z`, an of
 
 When the room cannot read a machine (`ssh` refused, `cadence` absent on it…), it keeps what the engine's log knows: a `LANCÉ <machine>
 <project>:<lot>` line with no later line of that lot on that machine is a run in flight there. Its plane is an outline with a dotted
-halo and no trail, in the `Code` column, named `project:lot · vu par le moteur`; it counts in « runs en vol », and « À bord » says
+halo and no trail, in the `Code` column, named `project:lot · vu par le moteur, dernière ligne il y a N min`; it counts in « runs en vol », and « À bord » says
 « détail non lu (machine non lue) » for its Session and Porte boxes. The margin says « non lue depuis HH:MM » (the first failure in a
 row) and « runs du journal du moteur »; a grey banner names the machines not read, with the reason in a few words
 (« ssh : cadence absent »). A run already read is never added twice. Such a run is judged on its own lines only: its `LANCÉ` and the
-later lines of its lot (any machine, or none: a `REVUE`), never the other runs of the log. The engine writes nothing while a run works,
-and a healthy run lasts 40 to 50 min, so it turns « bloqué » (« sans événement depuis N min ») only after 90 min without a line of its own
-(or `bloqueApres` if longer): it stops moving, leaves « runs en vol », and folds under the sky 24 h after its last line like any blocked
-run (the room keeps 48 h of the log for these runs only; the log and the counters keep 24 h). An engine restarted after being killed
-does not bring back a `LANCÉ` left without `FINI`: its new lines are not that run's; a later `LANCÉ` of the same lot on another machine
-ends it. Its project is the one the line names: a project of the folder, or the main repository of a worktree of one of them (read in
+later lines of its lot that name its machine or none (a `REVUE`), never the other runs of the log. The engine writes nothing while a
+run works, and healthy runs have lasted 93 to 124 min without a line, so such a run is never « bloqué » for being silent: it flies, and
+its label says how old its last line is (« vu par le moteur, dernière ligne il y a N min »). Only a word of the engine for its lot
+changes its state: `FINI`, `INTÉGRÉ…`, `A_REVOIR`, `RELANCE` or `VIDE` ends it (it leaves the room), as does a later `LANCÉ` of the
+same lot on another machine; `QUESTION`, naming its machine or not, makes it wait (« question posée », amber, in the banner with the
+machine where to answer); `ÉCHEC`, `ARRÊT` or `REFUS` blocks it (red, « bloqué depuis N min » since that line); any other line is a
+sign of life. With no end written 24 h after its last line, it leaves the sky and « runs en vol » for the folded line:
+« run du moteur sans fin écrite — vérifier sur <machine> », with no command (it is not a run of `cadence run`, `--clore` cannot
+close it). The room keeps 48 h of the log for these runs only; the log and the counters keep 24 h. `cadence salle --etat` exports
+the lines of the last 48 h, all of them, so a log read through another machine folds its runs the same way. An engine restarted
+after being killed cannot be told from a silent one: a `LANCÉ` left without `FINI` flies until its 24 h, and the new engine's lines
+for other lots are not that run's. Its project is the one the line names: a project of the folder, or the main repository of a worktree of one of them (read in
 git: `cadence-L1126_t1`, a worktree of `cadence`, is `cadence`); a worktree already removed by its name, when it is a project of the
 folder followed by the lot, without the `.<machine>-` prefix and the `-lead` and `--passe-<n>` suffixes (`atlas-web-Q4_admin-6-lead`
 for lot `Q4/admin-6` is `atlas-web`; `cadence-L1126_t1` for lot `L1126/t2`, a sibling task, is `cadence`) — the same for the project of
@@ -193,6 +199,7 @@ twice counts twice, and the count is the same whether its machine is read or not
 | blocked, less than 24 h | red plane in the sky, « bloqué depuis N min » |
 | stopped (process interrupted or dead) | out of the sky, in the folded line « N runs arrêtés », « arrêté vers HH:MM » |
 | blocked or waiting for quota, no sign of life for more than 24 h | out of the sky, in a folded line under it with `cadence run --clore <id>`; a question never folds: past 2 h it is in the banner only |
+| seen by the engine only, no end written 24 h after its last line | out of the sky, in the folded line: « run du moteur sans fin écrite — vérifier sur <machine> », no command |
 | no source for a box or a column | the box or the column is absent |
 | loading | grey shapes for 1 s at most, then « connexion… » |
 | wrong `salle:` key | the error and the path of the key, instead of the page |

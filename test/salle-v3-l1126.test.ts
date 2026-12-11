@@ -46,8 +46,8 @@ describe('L1126/t3 spec v3, R2 : une machine non lue garde les runs que le journ
     expect(vus('ci-runner')).toEqual([['cadence:L1085', true, 'vol', 'Session']]);
     // dans l'ordre de lancement : L1084 (08:33) avant L1083, relancé à 08:47 après sa revue non conforme
     // cadence:L1061 (LANCÉ 07:48, A_REVOIR 08:47) et atlas-web:Q4/a-propos-2 (LANCÉ 08:26, A_REVOIR 08:47) ont fini : pas en vol
-    expect(ciel(v0).filter((x: string) => !x.startsWith('portable'))).toEqual(['tour cadence:L1084 · vu par le moteur', 'tour cadence:L1083 · vu par le moteur',
-      'ci-runner cadence:L1085 · vu par le moteur']);
+    expect(ciel(v0).filter((x: string) => !x.startsWith('portable'))).toEqual(['tour cadence:L1084 · vu par le moteur, dernière ligne il y a 38 min',
+      'tour cadence:L1083 · vu par le moteur, dernière ligne il y a 24 min', 'ci-runner cadence:L1085 · vu par le moteur, dernière ligne il y a 22 min']); // L1126/t6 : l'âge de la dernière ligne est dit
     expect(etatsDeLaVue(v0, MAINTENANT.getTime()).enVol).toBe(5); // 2 lus sur portable + 3 du journal
     const c = disposerCarte(v0.machines, 1440, mesure, MAINTENANT.getTime(), undefined, { revue: true, prod: true });
     expect(new Set(c.appareils.filter((x: { run: RunSalle }) => x.run.moteur).map((x: { colonne: string }) => x.colonne))).toEqual(new Set(['Code']));
@@ -67,9 +67,9 @@ describe('L1126/t3 spec v3, R2 : une machine non lue garde les runs que le journ
     const l = (hm: string, type: string, m: string, lot: string): Evenement => ({ heure: a(hm).toISOString(), type, machine: m, lot, texte: '', source: 'moteur' });
     const lignes = [l('08:00', 'lancé', 'tour', 'p:L1'), l('08:00', 'lancé', 'tour', 'p:L2'), l('08:30', 'a_revoir', 'tour', 'p:L2'), l('08:40', 'revue', '', 'p:L1'),
       l('08:00', 'lancé', 'ci-runner', 'p:L3')];
-    expect(runsDuMoteur('tour', lignes, [], a('08:10'), 20).map(cle)).toEqual(['p:L1']);
+    expect(runsDuMoteur('tour', lignes, []).map(cle)).toEqual(['p:L1']);
     const lu = { projet: 'p', lot: 'L1', machine: 'tour', debut: a('08:01').toISOString() } as RunSalle;
-    expect(runsDuMoteur('tour', lignes, [lu], a('08:10'), 20)).toEqual([]);
+    expect(runsDuMoteur('tour', lignes, [lu])).toEqual([]);
   });
 
   it('« À bord » d’un run vu par le moteur : session et porte « détail non lu », le moteur rempli par sa ligne LANCÉ', () => {
@@ -171,8 +171,8 @@ describe.skipIf(!AVEC_CHROME)('L1126/t3 la page nourrie de la vraie salle figée
       nonlues: ['tour et ci-runner non lues depuis 09:00 (ssh : cadence absent) — leurs runs viennent du journal du moteur, dessinés en contour'],
       colonnes: ['Lecture', 'Code', 'Tests', 'Porte', 'Revue', 'Intégré', 'En prod'], machines: ['portable', 'tour', 'ci-runner'],
       marges: [['RTX 5090', '32 cœurs'], ['non lue depuis 09:00', 'runs du journal du moteur'], ['non lue depuis 09:00', 'runs du journal du moteur']],
-      avions: [['atlas-web:N0/taf-echelle', false], ['atlas-web:Q4/admin-6', false], ['cadence:L1084 · vu par le moteur', true],
-        ['cadence:L1083 · vu par le moteur', true], ['cadence:L1085 · vu par le moteur', true]],
+      avions: [['atlas-web:N0/taf-echelle', false], ['atlas-web:Q4/admin-6', false], ['cadence:L1084 · vu par le moteur, dernière ligne il y a 38 min', true],
+        ['cadence:L1083 · vu par le moteur, dernière ligne il y a 24 min', true], ['cadence:L1085 · vu par le moteur, dernière ligne il y a 22 min', true]],
       bord: 'atlas-web:Q4/admin-6', cases: ['Moteur', 'Session', 'Porte', 'Revue auto', 'IA locale', 'Lead'],
       // le plus récent en haut : les lancements de 09:06 (portable), puis les lignes du moteur sans machine (R3)
       fil: ['portable', 'portable', 'status:L23', 'status:L23'],

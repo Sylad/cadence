@@ -81,9 +81,10 @@ export function etapesDesSources(runs: RunSalle[], evs: Evenement[]): RunSalle[]
 
 /**
  * Le fil : les pannes de source en cours d'abord (revue L1126/t1 : datées de leur apparition, elles ne sortent pas du fil sous 200 événements
- * plus récents tant qu'elles durent), puis les autres événements, du plus récent au plus ancien, sans doublon, 200 au plus.
+ * plus récents tant qu'elles durent), puis les autres événements, du plus récent au plus ancien, sans doublon, 200 au plus (`max` : `cadence
+ * salle --etat` les exporte tous, L1126/t6).
  */
-export function filDeBord(runs: RunSalle[], sources: Evenement[], bloqueApresMin: number): Evenement[] {
+export function filDeBord(runs: RunSalle[], sources: Evenement[], bloqueApresMin: number, max = FIL_MAX): Evenement[] {
   // un run vu par le moteur seulement ne prouve rien de plus que les lignes du moteur (spec v3, R2)
   const tous = [...runs.filter((r) => !r.moteur).flatMap((r) => evenementsDuRun(r, bloqueApresMin)),
     ...sources.map((e) => (e.type === 'etape' ? { ...e, texte: `${e.texte} (source)` } : e))];
@@ -94,7 +95,7 @@ export function filDeBord(runs: RunSalle[], sources: Evenement[], bloqueApresMin
       return !vus.has(k) && !!vus.add(k);
     })
     .sort((a, b) => b.heure.localeCompare(a.heure));
-  return [...tries.filter((e) => e.panne), ...tries.filter((e) => !e.panne).slice(0, FIL_MAX)];
+  return [...tries.filter((e) => e.panne), ...tries.filter((e) => !e.panne).slice(0, max)];
 }
 
 const memeJour = (iso: string, maintenant: Date) => new Date(iso).toDateString() === new Date(maintenant).toDateString();
@@ -172,39 +173,45 @@ export function lotConnu(lot: string, connus: readonly string[], worktrees: Read
   return i <= 0 ? lot : `${projetConnu(lot.slice(0, i), connus, worktrees, lot.slice(i + 1))}${lot.slice(i)}`;
 }
 
-/**
- * Un run du moteur ne passe « bloqué » qu'après MOTEUR_MUET_MIN minutes sans ligne à lui (revue de L1126/t4, majeur 1) : le moteur n'écrit rien
- * pendant qu'un run tourne, et un run sain dure 40 à 50 min (vrai journal du 11-12 : L1084 08:33→09:14, L1083 08:47→09:34). La borne d'un run
- * lu (`bloqueApres`, 20 min par défaut) vaut pour un run qui écrit ses étapes, pas pour celui-ci ; une borne plus longue en config l'emporte.
- */
-export const MOTEUR_MUET_MIN = 90;
+/** Les mots du moteur qui finissent le run d'un lot : il quitte la salle. */
+const FIN_MOTEUR = /^(fini|int[ée]gr[ée].*|a_revoir|relance|vide)$/;
+/** Ceux qui l'arrêtent sans le finir : une question (il attend), un échec, un arrêt, un refus (il est bloqué). */
+const BLOCAGE_MOTEUR = /^([ée]chec|arr[êe]t|refus)$/;
+const estSignal = (e: Evenement) => e.type === 'question' || BLOCAGE_MOTEUR.test(e.type);
 
 /**
- * Les runs d'une machine qu'on ne lit pas, connus par le journal du moteur (spec v3, R2) : pour chaque lot, la dernière ligne qui nomme cette
- * machine ; si c'est un `LANCÉ`, le run vole encore (toute autre ligne de la machine sur ce lot — FINI, A_REVOIR, VIDE, RELANCE, ARRÊT… — l'a fini ;
- * un `LANCÉ` plus récent du même lot sur une autre machine aussi : le moteur ne joue pas un lot deux fois à la fois).
- * Un run déjà lu (même lot, lancé à 10 min près) n'est pas ajouté deux fois. Posé en Session (colonne Code), son détail n'est pas lu.
+ * Les runs d'une machine qu'on ne lit pas, connus par le journal du moteur (spec v3, R2) : pour chaque lot, le dernier `LANCÉ` qui nomme cette
+ * machine. Ses lignes sont celles de son lot écrites après lui, qui nomment sa machine ou aucune (une `REVUE`) ; celles d'une autre machine
+ * sont à un autre run. Un run déjà lu (même lot, lancé à 10 min près, pas fini avant la ligne) n'est pas ajouté deux fois. Posé en Session
+ * (colonne Code), son détail n'est pas lu.
  *
- * Revue de L1126/t4 (majeur 1) : il se juge sur SES lignes, jamais sur celles des autres runs. Son dernier signe de vie est la plus récente des
- * lignes de son lot écrites depuis son `LANCÉ` (son `LANCÉ` compris, toute machine ou aucune) ; muet depuis `max(bloqueApresMin, MOTEUR_MUET_MIN)`
- * minutes, il est bloqué : figé, hors de « runs en vol », replié 24 h plus tard comme un run lu. Un moteur relancé qui écrit pour d'autres lots ne
- * rend donc pas « en vol » un run tué avec l'ancien (le journal n'a pas de ligne de démarrage du moteur : rien d'autre ne le dit).
+ * Décision du lead (L1126/t6, après trois passes où chaque borne de silence avait son contre-exemple : runs sains de 93 à 124 min sans une
+ * ligne) : un tel run n'est JAMAIS dit bloqué par une durée. Seul un mot du moteur pour son lot change son état :
+ * - `FINI`, `INTÉGRÉ…`, `A_REVOIR`, `RELANCE`, `VIDE` : il a fini, il quitte la salle ; un `LANCÉ` plus récent du même lot sur une autre machine
+ *   aussi (le moteur ne joue pas un lot deux fois à la fois) ;
+ * - `QUESTION` : il attend (« question posée »), que la ligne nomme sa machine ou non ;
+ * - `ÉCHEC`, `ARRÊT`, `REFUS` : il est bloqué, depuis cette ligne ; le dernier de ces mots l'emporte ;
+ * - toute autre ligne (une étape, une `REVUE`…) est un signe de vie : il vole, et `dernier` dit de quand date sa dernière ligne. La page le
+ *   replie 24 h après elle (« run du moteur sans fin écrite »).
  */
-export function runsDuMoteur(machine: string, lignes: Evenement[], lus: RunSalle[], maintenant: Date, bloqueApresMin: number): RunSalle[] {
+export function runsDuMoteur(machine: string, lignes: Evenement[], lus: RunSalle[]): RunSalle[] {
   const valides = lignes.filter((x) => !x.panne && x.lot.includes(':')).sort((a, b) => a.heure.localeCompare(b.heure));
-  const derniere = new Map<string, Evenement>();
-  for (const e of valides) if (e.machine === machine) derniere.set(e.lot, e);
-  const deja = (e: Evenement) => lus.some((r) => cleLot(r) === e.lot && Math.abs(Date.parse(r.debut) - Date.parse(e.heure)) <= AVANCE_ETAPE_MS);
-  const relanceAilleurs = (e: Evenement) => valides.some((x) => x.lot === e.lot && estLance(x) && x.machine !== machine && x.heure > e.heure);
-  /** Le dernier signe de vie d'un run du journal : la plus récente des lignes de son lot depuis son LANCÉ. */
-  const vieDe = (e: Evenement) => valides.filter((x) => x.lot === e.lot && x.heure >= e.heure).reduce((m, x) => (x.heure > m ? x.heure : m), e.heure);
-  const borne = Math.max(bloqueApresMin, MOTEUR_MUET_MIN);
-  return [...derniere.values()].filter((e) => estLance(e) && !deja(e) && !relanceAilleurs(e)).map((e): RunSalle => {
-    const i = e.lot.indexOf(':'), dernier = vieDe(e), muet = Math.floor((maintenant.getTime() - Date.parse(dernier)) / 60_000), bloque = muet >= borne;
-    return { id: `moteur ${e.heure} ${e.lot}`, projet: e.lot.slice(0, i), lot: e.lot.slice(i + 1), demande: '', machine, statut: bloque ? 'bloque' : 'vol',
-      raison: bloque ? `sans événement depuis ${muet} min` : '', etape: 'Session',
-      etapes: [{ nom: 'Lancé', etat: 'fait', debut: e.heure, source: 'journal' }, { nom: 'Session', etat: bloque ? 'rouge' : 'actif', debut: e.heure, source: 'journal' }],
-      debut: e.heure, dernier, moteur: true };
+  const lances = new Map<string, number>();
+  valides.forEach((e, i) => { if (e.machine === machine && estLance(e)) lances.set(e.lot, i); });
+  const deja = (e: Evenement) => lus.some((r) => cleLot(r) === e.lot && Math.abs(Date.parse(r.debut) - Date.parse(e.heure)) <= AVANCE_ETAPE_MS
+    && !(r.fin && Date.parse(e.heure) > Date.parse(r.fin)));
+  return [...lances.values()].flatMap((n): RunSalle[] => {
+    const e = valides[n]!, suite = valides.slice(n + 1).filter((x) => x.lot === e.lot);
+    const siennes = suite.filter((x) => !x.machine || x.machine === machine);
+    if (deja(e) || suite.some((x) => estLance(x) && x.machine !== machine) || siennes.some((x) => FIN_MOTEUR.test(x.type))) return [];
+    const signal = siennes.filter(estSignal).at(-1), i = e.lot.indexOf(':');
+    const statut = !signal ? 'vol' : signal.type === 'question' ? 'attend' : 'bloque';
+    const dit = signal && signal.texte && signal.texte !== signal.type ? ` : ${signal.texte}` : '';
+    return [{ id: `moteur ${e.heure} ${e.lot}`, projet: e.lot.slice(0, i), lot: e.lot.slice(i + 1), demande: '', machine, statut,
+      raison: !signal ? '' : statut === 'attend' ? 'question posée' : `${signal.type} écrit par le moteur${dit}`, etape: 'Session',
+      etapes: [{ nom: 'Lancé', etat: 'fait', debut: e.heure, source: 'journal' },
+        { nom: 'Session', etat: statut === 'bloque' ? 'rouge' : 'actif', debut: e.heure, source: 'journal' }],
+      debut: e.heure, dernier: (signal ?? siennes.at(-1) ?? e).heure, moteur: true }];
   });
 }
 

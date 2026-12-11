@@ -9,15 +9,20 @@ import { filDeBord } from './salle-evenements.js';
 import { runsLocaux } from './salle-local.js';
 import { dossierDesProjets, projetsDuDossier } from './salle-projets.js';
 import { serveurSalle } from './salle-serveur.js';
-import { lireSources } from './salle-sources.js';
+import { JOUR_MS, lireSources } from './salle-sources.js';
 import type { EtatMachine } from './salle-types.js';
 
 const USAGE = 'usage : cadence salle [--port <n>] | cadence salle --etat';
 
-/** Les runs de cette machine et les événements de ses sources, pour une autre salle. */
-function etatDeCetteMachine(config: ConfigSalle, dossiers: string[], env: NodeJS.ProcessEnv, maintenant: Date): EtatMachine {
+/**
+ * Les runs de cette machine et les événements de ses sources, pour une autre salle. Revue de L1126/t5 (mineur 3) : les lignes des 48 dernières
+ * heures, toutes (ni 24 h, ni 200 lignes au plus) — la salle qui les lit y cherche les runs du journal du moteur comme dans un journal local
+ * (un `LANCÉ` sans fin écrite se replie 24 h après sa dernière ligne) ; son fil et ses compteurs n'en gardent que 24 h.
+ */
+export function etatDeCetteMachine(config: ConfigSalle, dossiers: string[], env: NodeJS.ProcessEnv, maintenant: Date): EtatMachine {
   const runs = runsLocaux({ dossiers, machine: 'locale', maintenant, bloqueApresMin: config.bloqueApresMin, env });
-  return { lu: maintenant.toISOString(), runs, evenements: filDeBord([], lireSources(config.sources, maintenant), config.bloqueApresMin),
+  const lignes = lireSources(config.sources, maintenant, new Map(), 2 * JOUR_MS);
+  return { lu: maintenant.toISOString(), runs, evenements: filDeBord([], lignes, config.bloqueApresMin, Infinity),
     sources: [...new Set(config.sources.map((s) => s.nom ?? 'moteur'))] };
 }
 

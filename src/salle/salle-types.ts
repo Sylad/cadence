@@ -39,8 +39,8 @@ export interface RunSalle {
   /** Son processus est arrêté (interrompu, ou mort en cours de route) : ni en vol ni dans le ciel, dans la ligne repliée sous lui (L1126/t2, point 9). */
   arrete?: boolean;
   /**
-   * Vu par le journal du moteur seulement (spec v3, R2) : une ligne `LANCÉ <machine> <projet>:<lot>` sans ligne ultérieure de ce lot sur cette
-   * machine, sur une machine qu'on ne lit pas. Dessiné en contour, son détail (session, porte) n'est pas lu.
+   * Vu par le journal du moteur seulement (spec v3, R2) : une ligne `LANCÉ <machine> <projet>:<lot>` sans fin écrite pour ce lot, sur une
+   * machine qu'on ne lit pas. Dessiné en contour, son détail (session, porte) n'est pas lu ; jamais bloqué par une durée de silence (L1126/t6).
    */
   moteur?: boolean;
 }

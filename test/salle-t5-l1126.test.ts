@@ -6,7 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, afterEach } from 'vitest';
 import type { ConfigSalle, MachineConfig } from '../src/salle/salle-config.js';
-import { MOTEUR_MUET_MIN, lotConnu, projetConnu, runsDuMoteur } from '../src/salle/salle-evenements.js';
+import { lotConnu, projetConnu, runsDuMoteur } from '../src/salle/salle-evenements.js';
 import { nomDuProjet, projetDuDossier } from '../src/salle/salle-etapes.js';
 import { serveurSalle } from '../src/salle/salle-serveur.js';
 import type { EtatMachine, Evenement, RunSalle, VueSalle } from '../src/salle/salle-types.js';
@@ -26,43 +26,32 @@ const etats = (v: VueSalle) => duJournal(v).map((r) => [r.machine, cle(r), r.sta
 const fermer: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const f of fermer.splice(0).reverse()) await f(); });
 
-describe('L1126/t5 majeur 1 : un run tiré du journal se juge sur ses propres lignes, à une borne réaliste', () => {
-  const etat = (hm: string, lignes: Evenement[], bloqueApres = 20) => runsDuMoteur('tour', lignes, [], a(hm), bloqueApres).map((r) => [cle(r), r.statut, r.raison]);
+// L1126/t6 (décision du lead après la revue de t5) : la borne de 90 min est supprimée — un run tiré du journal n'est jamais bloqué par une durée
+// de silence. Les tests de ce bloc gardent ce que t5 a établi (ses propres lignes, reprise du moteur) et sont mis à jour pour le reste.
+describe('L1126/t5 majeur 1 : un run tiré du journal se juge sur ses propres lignes', () => {
+  const etat = (lignes: Evenement[]) => runsDuMoteur('tour', lignes, []).map((r) => [cle(r), r.statut, r.raison]);
 
-  it(`run sain pendant un silence du journal : en vol jusqu’à ${MOTEUR_MUET_MIN} min sans ligne à lui, puis bloqué`, () => {
-    const lignes = [ligne('08:00', 'lancé', 'tour', 'p:L1')];
-    expect(MOTEUR_MUET_MIN).toBe(90);
-    expect(etat('08:21', lignes)).toEqual([['p:L1', 'vol', '']]); // 21 min de silence (le journal du 11-12, 08:05 → 08:26)
-    expect(etat('09:29', lignes)).toEqual([['p:L1', 'vol', '']]);
-    expect(etat('09:30', lignes)).toEqual([['p:L1', 'bloque', 'sans événement depuis 90 min']]);
-    // une borne de config plus longue l'emporte
-    expect(etat('09:30', lignes, 120)[0]![1]).toBe('vol');
-    expect(etat('10:00', lignes, 120)[0]![1]).toBe('bloque');
-  });
-
-  it('seules ses lignes (même lot, depuis son LANCÉ) le font vivre : pas celles des autres runs du journal', () => {
+  it('seules ses lignes (même lot, depuis son LANCÉ) datent son dernier signe de vie : pas celles des autres runs du journal', () => {
     const autres = [ligne('08:00', 'lancé', 'tour', 'p:L1'), ligne('09:20', 'a_revoir', 'ci-runner', 'p:L2'), ligne('09:25', 'lancé', 'tour', 'p:L3')];
-    expect(etat('09:30', autres).find((r) => r[0] === 'p:L1')![1]).toBe('bloque'); // t4 : « vol » (dernière ligne de la source à 09:25)
-    expect(etat('09:30', autres).find((r) => r[0] === 'p:L3')![1]).toBe('vol');
+    expect(runsDuMoteur('tour', autres, []).map((r) => [cle(r), r.dernier])).toEqual([['p:L1', a('08:00').toISOString()], ['p:L3', a('09:25').toISOString()]]);
     // une ligne de son lot après son LANCÉ (sans machine : une REVUE) est un signe de vie ; une d'avant son LANCÉ ne l'est pas
     const sienne = [ligne('07:00', 'revue', '', 'p:L1'), ligne('08:00', 'lancé', 'tour', 'p:L1'), ligne('09:00', 'revue', '', 'p:L1')];
-    expect(etat('10:29', sienne)).toEqual([['p:L1', 'vol', '']]);
-    expect(etat('10:30', sienne)).toEqual([['p:L1', 'bloque', 'sans événement depuis 90 min']]);
-    expect(runsDuMoteur('tour', sienne, [], a('09:10'), 20)[0]!.dernier).toBe(a('09:00').toISOString());
-    expect(runsDuMoteur('tour', sienne.slice(0, 2), [], a('09:10'), 20)[0]!.dernier).toBe(a('08:00').toISOString());
+    expect(etat(sienne)).toEqual([['p:L1', 'vol', '']]);
+    expect(runsDuMoteur('tour', sienne, [])[0]!.dernier).toBe(a('09:00').toISOString());
+    expect(runsDuMoteur('tour', sienne.slice(0, 2), [])[0]!.dernier).toBe(a('08:00').toISOString());
   });
 
-  it('reprise du moteur : un LANCÉ resté sans FINI d’avant le redémarrage ne redevient pas « en vol »', () => {
+  it('reprise du moteur : un LANCÉ resté sans FINI reste « en vol » (rien ne dit qu’il est mort), les lignes du moteur relancé ne sont pas les siennes', () => {
     // le moteur est tué à 06:30 pendant p:L1 (lancé à 06:00) ; relancé à 08:00, il lance p:L2 et écrit pour d'autres machines
     const lignes = [ligne('06:00', 'lancé', 'tour', 'p:L1'), ligne('08:00', 'lancé', 'tour', 'p:L2'), ligne('08:10', 'a_revoir', 'ci-runner', 'p:L3')];
-    expect(etat('08:15', lignes)).toEqual([['p:L1', 'bloque', 'sans événement depuis 135 min'], ['p:L2', 'vol', '']]);
-    expect(etat('12:00', lignes).map((r) => r[1])).toEqual(['bloque', 'bloque']);
+    expect(etat(lignes)).toEqual([['p:L1', 'vol', ''], ['p:L2', 'vol', '']]);
+    expect(runsDuMoteur('tour', lignes, [])[0]!.dernier).toBe(a('06:00').toISOString());
     // le moteur relancé rejoue p:L1 sur une autre machine : le run de tour est fini, celui de ci-runner vole
     const rejoue = [...lignes, ligne('08:05', 'lancé', 'ci-runner', 'p:L1')];
-    expect(etat('08:15', rejoue).map((r) => r[0])).toEqual(['p:L2']);
-    expect(runsDuMoteur('ci-runner', rejoue, [], a('08:15'), 20).map((r) => [cle(r), r.statut])).toEqual([['p:L1', 'vol']]);
+    expect(etat(rejoue).map((r) => r[0])).toEqual(['p:L2']);
+    expect(runsDuMoteur('ci-runner', rejoue, []).map((r) => [cle(r), r.statut])).toEqual([['p:L1', 'vol']]);
     // rejoué sur la même machine : un seul run, le plus récent
-    expect(runsDuMoteur('tour', [...lignes, ligne('08:05', 'lancé', 'tour', 'p:L1')], [], a('08:15'), 20).map((r) => [r.debut, r.statut]))
+    expect(runsDuMoteur('tour', [...lignes, ligne('08:05', 'lancé', 'tour', 'p:L1')], []).map((r) => [r.debut, r.statut]))
       .toEqual([[a('08:05').toISOString(), 'vol'], [a('08:00').toISOString(), 'vol']]);
   });
 
@@ -72,9 +61,9 @@ describe('L1126/t5 majeur 1 : un run tiré du journal se juge sur ses propres li
     expect(etats(v)).toEqual([['tour', 'cadence:L1061', 'vol'], ['tour', 'cadence:L1083', 'vol'], ['ci-runner', 'atlas-web:Q4/admin-7', 'vol']]);
   });
 
-  it('la vraie salle figée : les runs de 08:33, 08:47, 08:49 volent à 10:02, et passent bloqués chacun 90 min après son LANCÉ', async () => {
-    expect(etats(await vueFigee(a('10:02')))).toEqual([['tour', 'cadence:L1083', 'vol'], ['tour', 'cadence:L1084', 'vol'], ['ci-runner', 'cadence:L1085', 'vol']]);
-    expect(etats(await vueFigee(a('10:17')))).toEqual([['tour', 'cadence:L1083', 'bloque'], ['tour', 'cadence:L1084', 'bloque'], ['ci-runner', 'cadence:L1085', 'vol']]);
+  it('la vraie salle figée : les runs de 08:33, 08:47, 08:49 volent à 10:02, à 10:17 et encore à 12:00 (t5 : bloqués 90 min après leur LANCÉ)', async () => {
+    for (const hm of ['10:02', '10:17', '12:00'])
+      expect(etats(await vueFigee(a(hm)))).toEqual([['tour', 'cadence:L1083', 'vol'], ['tour', 'cadence:L1084', 'vol'], ['ci-runner', 'cadence:L1085', 'vol']]);
   });
 });
 
@@ -137,10 +126,10 @@ describe('L1126/t5 majeur 2 : le projet d’un run dont le worktree est retiré 
   });
 });
 
-describe('L1126/t5 mineur 3 : un run du journal muet se replie 24 h après sa dernière ligne, sur la vue du serveur', () => {
-  it('le 12-12 à 09:00, les 3 runs du journal de la veille sont encore dans la vue, bloqués et repliés ; le fil ne garde que 24 h', async () => {
+describe('L1126/t5 mineur 3 : un run du journal sans fin écrite se replie 24 h après sa dernière ligne, sur la vue du serveur', () => {
+  it('le 12-12 à 09:00, les 3 runs du journal de la veille sont encore dans la vue (en vol : L1126/t6) et repliés ; le fil ne garde que 24 h', async () => {
     const v = await vueFigee(a('09:00', 12)), t = a('09:00', 12).getTime();
-    expect(etats(v)).toEqual([['tour', 'cadence:L1083', 'bloque'], ['tour', 'cadence:L1084', 'bloque'], ['ci-runner', 'cadence:L1085', 'bloque']]);
+    expect(etats(v)).toEqual([['tour', 'cadence:L1083', 'vol'], ['tour', 'cadence:L1084', 'vol'], ['ci-runner', 'cadence:L1085', 'vol']]);
     expect(duJournal(v).map((r) => abandonne(r, t))).toEqual([true, true, true]);
     const replies = etatsDeLaVue(v, t).abandonnes.map((x: { run: RunSalle }) => x.run).filter((r: RunSalle) => r.moteur).map(cle);
     expect(replies.sort()).toEqual(['cadence:L1083', 'cadence:L1084', 'cadence:L1085']);
@@ -154,14 +143,12 @@ describe('L1126/t5 mineur 3 : un run du journal muet se replie 24 h après sa de
   });
 });
 
-it('docs/salle.md dit ce que fait le code : ses propres lignes, 90 min, 48 h du journal, reprise du moteur, worktree retiré', () => {
+it('docs/salle.md dit ce que fait le code : ses propres lignes, 48 h du journal, reprise du moteur, worktree retiré (la borne de 90 min : retirée en t6)', () => {
   const doc = readFileSync(join(import.meta.dirname, '..', 'docs', 'salle.md'), 'utf8').replace(/\s+/g, ' ');
-  expect(doc).toMatch(/judged on its own lines only/);
-  expect(doc).toMatch(/only after 90 min without a line of its own \(or `bloqueApres` if longer\)/);
   expect(doc).toMatch(/keeps 48 h of the log for these runs only/);
-  expect(doc).toMatch(/An engine restarted after being killed does not bring back a `LANCÉ` left without `FINI`/);
   expect(doc).toMatch(/`atlas-web-Q4_admin-6-lead` for lot `Q4\/admin-6` is `atlas-web`/);
   expect(doc).not.toMatch(/its last sign of life is the last line of its log/);
+  expect(doc).not.toMatch(/90 min/);
 });
 
 describe.skipIf(!AVEC_CHROME)('L1126/t5 la page nourrie de la vraie salle, worktrees retirés, à 1440 px', () => {
@@ -172,8 +159,8 @@ describe.skipIf(!AVEC_CHROME)('L1126/t5 la page nourrie de la vraie salle, workt
     const lu = await n.eval<{ avions: string[]; fil: string[] }>(`(() => ({
       avions: [...document.querySelectorAll('#avions .appareil [data-etiquette]')].map((e) => e.textContent),
       fil: [...document.querySelectorAll('#fil li')].map((li) => li.textContent) }))()`);
-    expect(lu.avions).toEqual(['atlas-web:N0/taf-echelle', 'atlas-web:Q4/admin-6', 'cadence:L1084 · vu par le moteur', 'cadence:L1083 · vu par le moteur',
-      'cadence:L1085 · vu par le moteur']);
+    expect(lu.avions).toEqual(['atlas-web:N0/taf-echelle', 'atlas-web:Q4/admin-6', 'cadence:L1084 · vu par le moteur, dernière ligne il y a 38 min',
+      'cadence:L1083 · vu par le moteur, dernière ligne il y a 24 min', 'cadence:L1085 · vu par le moteur, dernière ligne il y a 22 min']);
     expect(lu.fil.join('\n')).toContain('atlas-web:Q4/admin-6');
     expect(lu.fil.filter((l) => /-lead|L1126_t1:/.test(l))).toEqual([]);
     if (process.env.SALLE_CAPTURES) {
@@ -185,7 +172,8 @@ describe.skipIf(!AVEC_CHROME)('L1126/t5 la page nourrie de la vraie salle, workt
     const { n: n2 } = await pageDeVues(1440, await vueFigee(a('08:25'), { journal: jusque }), fermer);
     const rouges = await n2.eval<string[]>(`[...document.querySelectorAll('#avions .appareil')].filter((g) => g.querySelector('[data-etiquette]').textContent.includes('vu par le moteur'))
       .map((g) => g.querySelector('[data-etiquette]').textContent)`);
-    expect(rouges).toEqual(['cadence:L1061 · vu par le moteur', 'cadence:L1083 · vu par le moteur', 'atlas-web:Q4/admin-7 · vu par le moteur']); // aucun « bloqué depuis »
+    expect(rouges).toEqual(['cadence:L1061 · vu par le moteur, dernière ligne il y a 37 min', 'cadence:L1083 · vu par le moteur, dernière ligne il y a 33 min',
+      'atlas-web:Q4/admin-7 · vu par le moteur, dernière ligne il y a 24 min']); // aucun « bloqué depuis »
     if (process.env.SALLE_CAPTURES) writeFileSync(join(process.env.SALLE_CAPTURES, 'salle-t5-silence-0825-1440.png'), Buffer.from(await n2.capture(), 'base64'));
   }, 90_000);
 });

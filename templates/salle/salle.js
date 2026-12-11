@@ -3,8 +3,8 @@
 // sa colonne avec le temps passé dans son étape, saute à la colonne suivante quand l'étape change (0,6 s, sa traînée avec lui), un éclair marque
 // une intégration, une ligne neuve entre dans le fil, un compteur qui change s'anime. Les règles (colonnes, cases, états) sont dans
 // disposition.mjs et bord.mjs, sans DOM.
-import { bandeauNonLues, caseDeLigne, casesDuRun, couleurDuMot, etatsDeLaVue, journalDuRun, metaDuRun, motDe, nonLueDepuis, raisonNonLue, texteQuestion } from './bord.mjs';
-import { boitesEtiquettes, cleRun, colonnesDe, couleurAppareil, couper as couperTexte, depuisBloque, disposerCarte, duree, etiquetteRun, horsDuCiel, memoireCarte, minutesDepuis, perimeDepuis,
+import { bandeauNonLues, caseDeLigne, casesDuRun, couleurDuMot, etatsDeLaVue, journalDuRun, ligneRepliee, metaDuRun, motDe, nonLueDepuis, raisonNonLue, reponseQuestion, texteQuestion, titreReplies } from './bord.mjs';
+import { boitesEtiquettes, cleRun, colonnesDe, couleurAppareil, couper as couperTexte, disposerCarte, etiquetteRun, horsDuCiel, memoireCarte, perimeDepuis,
   RANGEES_DEFAUT, recouvre, sousEtiquette } from './disposition.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -90,8 +90,8 @@ function enTete(etats) {
   // le bandeau sous le titre : chaque question en attente, la plus ancienne d'abord, même sortie du ciel (spec v3, R5), avec la commande pour répondre
   const q = $('question');
   q.hidden = etats.question.length === 0;
-  q.innerHTML = etats.question.map((r) => `<div><span data-run="${esc(cleRun(r))}" role="button" tabindex="0">${esc(etiquetteRun(r))}</span>`
-    + `<span>${esc(texteQuestion(r, horloge()))} — répondre :</span><code>${esc(r.reprendre ?? `cadence run --reponse ${r.id} "…"`)}</code></div>`).join('');
+  q.innerHTML = etats.question.map((r) => { const rep = reponseQuestion(r); return `<div><span data-run="${esc(cleRun(r))}" role="button" tabindex="0">${esc(etiquetteRun(r))}</span>`
+    + `<span>${esc(texteQuestion(r, horloge()))} — ${esc(rep.texte)}</span>${rep.commande ? `<code>${esc(rep.commande)}</code>` : ''}</div>`; }).join('');
   // puis les machines non lues : depuis quand, pourquoi, et d'où viennent leurs runs (R2)
   const nl = bandeauNonLues(vue), b = $('nonlues');
   b.hidden = nl.length === 0;
@@ -177,7 +177,7 @@ function appareils(avions, trainees, c, C) {
       g.classList.add('arrive');
       setTimeout(() => g.classList.remove('arrive'), TRAJET_MS + 1_200);
     }
-    const dit = a.eclair ? 'intégré' : `${a.colonne}, ${r.moteur ? 'vu par le moteur' : r.statut !== 'vol' ? sousEtiquette(r, horloge()) || r.raison : 'en vol'}${grise ? `, vu à ${hhmm(a.vuA)}` : ''}`;
+    const dit = a.eclair ? 'intégré' : `${a.colonne}, ${r.moteur || r.statut !== 'vol' ? sousEtiquette(r, horloge()) || r.raison : 'en vol'}${grise ? `, vu à ${hhmm(a.vuA)}` : ''}`;
     g.setAttribute('aria-label', `${etiquetteRun(r)} : ${dit}`);
     g.classList.toggle('choisi', a.id === suiviId);
     g.classList.toggle('grise', grise);
@@ -189,7 +189,7 @@ function appareils(avions, trainees, c, C) {
     // coupée par la disposition quand un appareil voisin est sur son chemin, elle dit alors son texte entier au survol (title)
     const texte = `${e.coupee ? `<title>${esc(e.complet)}</title>` : ''}<text x="${tx}" y="-9" text-anchor="${ancre}" font-size="13"><tspan fill="${a.eclair || grise ? col : C('--ink')}">${esc(e.titre)}</tspan>`
       // « · vu par le moteur » dans la police du nom, comme la maquette v3 ; les autres suites (question, bloqué) dans la couleur de l'appareil
-      + (r.moteur ? `<tspan fill="${C('--ink')}">${esc(e.suite)}</tspan></text>`
+      + (r.moteur && r.statut === 'vol' ? `<tspan fill="${C('--ink')}">${esc(e.suite)}</tspan></text>`
         : `<tspan class="mono" fill="${col}" font-size="12"${r.statut === 'bloque' ? ' font-weight="700"' : ''}>${esc(e.suite)}</tspan></text>`);
     if (g.dataset.sig !== sig) {
       g.dataset.sig = sig;
@@ -246,12 +246,9 @@ function sousLeCiel(etats) {
   $('vide').hidden = !etats.aucun;
   const el = $('abandonnes'), n = etats.abandonnes.length;
   el.hidden = n === 0;
-  // « abandonnés » : plus de 24 h sans bouger ; dès qu'un run y est parce que son processus est arrêté ou son lot relancé, « arrêtés »
-  const mot = etats.abandonnes.every((x) => !x.relance && !x.arrete) ? 'abandonné' : 'arrêté';
-  el.querySelector('summary').textContent = `${pluriel(n, 'run')} ${mot}${n > 1 ? 's' : ''}`;
-  el.querySelector('ul').innerHTML = etats.abandonnes.map(({ run: r, nettoyer, relance, arrete }) => `<li>${esc(etiquetteRun(r))} sur ${esc(r.machine)}, `
-    + `${relance ? `relancé à ${hhmm(relance)}` : arrete ? `arrêté vers ${hhmm(arrete)}` : `sans bouger depuis ${duree(minutesDepuis(depuisBloque(r), horloge()))}`}`
-    + ` — nettoyer : <code>${esc(nettoyer)}</code></li>`).join('');
+  el.querySelector('summary').textContent = titreReplies(etats.abandonnes);
+  // un run vu par le moteur seulement n'a pas de commande (L1126/t6) : « run du moteur sans fin écrite — vérifier sur <machine> »
+  el.querySelector('ul').innerHTML = etats.abandonnes.map((x) => { const l = ligneRepliee(x, horloge()); return `<li>${esc(l.texte)}${l.commande ? ` <code>${esc(l.commande)}</code>` : ''}</li>`; }).join('');
 }
 
 /** « À bord » : le run suivi, les cases de la maquette (celles qu'une source non déclarée remplirait sont absentes), les 4 dernières lignes de son journal. */

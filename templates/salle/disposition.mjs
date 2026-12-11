@@ -35,9 +35,11 @@ export const estQuestion = (r) => r.statut === 'attend' && !/^quota/.test(r.rais
 /**
  * Un run qui ne bouge plus depuis plus de 24 h n'est plus dans le ciel : il est compté sous le ciel (« N runs abandonnés »). Bloqué, ou en attente
  * de quota (revue de L1126/t3, mineur 6 : la décision de garder au bandeau ne parlait que des questions) ; une question n'est jamais abandonnée.
+ * Un run vu par le moteur seulement (L1126/t6) n'est jamais bloqué par son silence : il vole, puis 24 h après sa dernière ligne il est replié
+ * lui aussi (« run du moteur sans fin écrite »).
  */
 const ABANDON_MS = 24 * 3600_000;
-export const abandonne = (r, maintenant = Date.now()) => (r.statut === 'bloque' || (r.statut === 'attend' && !estQuestion(r)))
+export const abandonne = (r, maintenant = Date.now()) => (r.statut === 'bloque' || (r.statut === 'attend' && !estQuestion(r)) || (!!r.moteur && r.statut === 'vol'))
   && maintenant - Date.parse(r.fin ?? r.dernier) > ABANDON_MS;
 /** Une question posée il y a plus de 2 h (spec v3, R5) : elle sort du ciel et reste dans le bandeau du haut, en ambre, tant qu'on n'y a pas répondu. */
 const QUESTION_ANCIENNE_MS = 2 * 3600_000;
@@ -253,8 +255,9 @@ export const etiquetteRun = (r, eclair = false) => `${eclair ? '⚡ ' : ''}${r.l
  */
 export function sousEtiquette(r, maintenant = Date.now(), vuA = undefined) {
   if (r.statut === 'bloque') return `bloqué depuis ${duree(minutesDepuis(depuisBloque(r), maintenant))}`;
-  if (r.moteur) return 'vu par le moteur';
   if (r.statut === 'attend') return estQuestion(r) ? `${r.raison} · hors place` : r.raison;
+  // L1126/t6 : vu par le moteur seulement, il vole tant que le moteur n'écrit pas sa fin ; l'âge de sa dernière ligne est dit, jamais « bloqué »
+  if (r.moteur) return `vu par le moteur, dernière ligne il y a ${duree(minutesDepuis(r.dernier, maintenant))}`;
   if (r.statut === 'fini') return r.integre && r.fin ? `intégré à ${hhmm(r.fin)}` : r.raison;
   return ''; // en vol : son nom seul, comme la maquette (machine figée ou injoignable : l'appareil est grisé, `vuA` reste dit au survol)
 }

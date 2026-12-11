@@ -63,7 +63,7 @@ function composerVue(machines: (MachineSalle | undefined)[], lues0: Evenement[],
   // distante d'une version plus ancienne rend « atlas-web-Q4_admin-6-lead »).
   const connus = o.projets.map((d) => basename(d));
   // un journal partagé, lu ici et par d'autres machines : chaque ligne une fois (revue du 10-12 23 h 45). Les lignes de 24 à 48 h ne servent
-  // qu'aux runs du journal du moteur (revue de L1126/t4, mineur 3 : un run muet se replie 24 h après sa dernière ligne, sa ligne LANCÉ doit
+  // qu'aux runs du journal du moteur (revue de L1126/t4, mineur 3 : un run sans fin écrite se replie 24 h après sa dernière ligne, sa ligne LANCÉ doit
   // encore être lue) ; le fil, les compteurs et les étapes ne prennent que les 24 dernières heures.
   const toutes = dedoublonner(lues0.map((e) => (e.lot ? { ...e, lot: lotConnu(e.lot, connus, o.worktrees) } : e)));
   const sources = toutes.filter((e) => e.panne || o.maintenant.getTime() - Date.parse(e.heure) <= JOUR_MS);
@@ -73,9 +73,9 @@ function composerVue(machines: (MachineSalle | undefined)[], lues0: Evenement[],
   };
   const lues = o.config.machines.map((m, i): MachineSalle => {
     const lue0 = machines[i] ?? { ...enTete(m), runs: [], enLecture: true }, lue = { ...lue0, runs: lue0.runs.map(leProjet) };
-    // spec v3, R2 : une machine qu'on ne lit pas garde les runs que le journal du moteur dit en vol sur elle (revue de L1126/t4, majeur 1 : jugés
-    // sur leurs propres lignes)
-    return lue.erreur ? { ...lue, runs: [...lue.runs, ...runsDuMoteur(m.nom, toutes, lue.runs, o.maintenant, o.config.bloqueApresMin)] } : lue;
+    // spec v3, R2 : une machine qu'on ne lit pas garde les runs que le journal du moteur dit en vol sur elle (L1126/t6 : leur état vient des
+    // mots du moteur pour leur lot, jamais d'une durée de silence)
+    return lue.erreur ? { ...lue, runs: [...lue.runs, ...runsDuMoteur(m.nom, toutes, lue.runs)] } : lue;
   });
   // revue L1126/t1 (majeur 2) : les étapes de source sont réparties sur les runs de toutes les machines à la fois — une ligne sans machine va à
   // un seul run de son lot, pas à un run par machine

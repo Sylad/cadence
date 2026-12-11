@@ -7,7 +7,7 @@ import type { Lot } from '../plan/plan.js';
 import type { TourEntry } from './lead.js';
 import { trouverMoteur, type ConfigMoteur } from './moteur-config.js';
 import { enCours, enGraceNonVus, etatMachine, projetsParRacine, type EtatMachine, type RunVu } from './moteur-machines.js';
-import { cleLot, lireEtat, minutesEntre } from './moteur-etat.js';
+import { cleLot, lancementVivant, lireEtat, minutesEntre } from './moteur-etat.js';
 
 /** Ce que les machines déclarées disent des runs qui ne sont pas dans le registre local. */
 interface RunsDistants {
@@ -61,15 +61,18 @@ function noterRun(r: RunsDistants, machine: string, run: RunVu, etat: Etat): voi
 /**
  * Les lots lancés par le moteur (son état, posé au lancement) : pendant la grâce, sa machine ne le montre pas encore, il tient son dépôt ;
  * après, absent de sa machine ou marqué fini, son run est fini : il attend d'être récupéré et intégré, jamais repris. Un lancement en échec
- * qui a pu démarrer (`douteux`) tient son dépôt pendant la grâce comme un autre ; après, jamais vu, il n'a rien à récupérer.
+ * qui a pu démarrer (`douteux`) tient son dépôt pendant la grâce comme un autre ; après, jamais vu, il n'a rien à récupérer. Un lot en
+ * lancement (sa commande `lancer` joue, son passage vit) tient son dépôt quelle que soit la grâce et n'est jamais « fini » ; resté « en
+ * lancement » après la mort de son passage, il est traité comme un douteux (le passage suivant le reprend ainsi).
  */
 function noterLances(r: RunsDistants, etat: Etat, grace: number, now: Date): void {
   for (const l of etat.lances) {
     const a = `${l.a.slice(11, 16)} UTC`;
     const cle = cleLot(l.projet, l.lot);
-    if (!l.fini && minutesEntre(l.a, now) < grace) {
-      if (!r.tenus.has(l.projet)) r.tenus.set(l.projet, `${l.lot} lancé sur ${l.machine} à ${a}`);
-    } else if (!l.douteux && !r.finis.has(cle)) r.finis.set(cle, `lancé sur ${l.machine} à ${a} par le moteur, run fini`);
+    const vivant = lancementVivant(l);
+    if (!l.fini && (vivant || minutesEntre(l.a, now) < grace)) {
+      if (!r.tenus.has(l.projet)) r.tenus.set(l.projet, vivant ? `${l.lot} en lancement sur ${l.machine} depuis ${a}` : `${l.lot} lancé sur ${l.machine} à ${a}`);
+    } else if (!l.douteux && !l.enLancement && !r.finis.has(cle)) r.finis.set(cle, `lancé sur ${l.machine} à ${a} par le moteur, run fini`);
   }
 }
 
@@ -89,7 +92,7 @@ export type RunsParMachine = Map<string, CompteRuns | string>;
  * Les runs vivants par machine de la clé `moteur:` trouvée depuis `start` (L1049), pour le plafond de runs de la clé `lancement:` :
  * les runs en cours que montre sa commande `etat` (`etat: registre` : les runs vivants du registre local), et les lots que le moteur y a
  * lancés depuis moins de `grace` minutes et qu'elle ne montre pas encore (le run démarre), quel que soit son `etat` — la même règle que le
- * moteur (`enGraceNonVus`). Un lot lancé se reconnaît par l'id de son run, sinon par son projet ou son dépôt (un run du registre porte le
+ * moteur (`enGraceNonVus`) ; un lot en lancement compte tant que sa commande joue, quelle que soit la grâce. Un lot lancé se reconnaît par l'id de son run, sinon par son projet ou son dépôt (un run du registre porte le
  * chemin de son dépôt) : il n'est jamais compté deux fois. Une commande d'état en échec ou illisible rend sa cause, jamais 0 ; une clé
  * `moteur:` illisible : la même cause pour chaque machine. Sans clé : aucune machine.
  */

@@ -72,9 +72,10 @@ launch that may have started takes its place, with or without a cap: code 255 (s
 says `connexion ssh coupée : le run a peut-être démarré`) or no answer in `delai`. The lot is kept in the state as launched
 (`douteux`): it holds its place and its repository during `grace` and is not launched again
 (`machine mini : 2/2 places prises, dont 1 par un lancement en échec qui a pu démarrer`; `plafond de runs atteint` is said only when
-the cap, not the places, bounded the launches). Seen running on its machine, it is a launch like any other (`démarré proj:L12 sur mini
-(run …)`, the refusal is no longer counted); never seen once `grace` is over, it did not start: no FINI, no `recuperer`, the lot can
-be drawn again (`non démarré proj:L12 sur mini : … — de nouveau tirable`).
+the cap, not the places, bounded the launches). Such a launch is neither launched nor refused yet: the journal writes it `douteux`.
+Seen running on its machine, it is a launch like any other (`démarré proj:L12 sur mini (run …)`, journal `lance`, never counted as a
+refusal by `cadence moteur bilan`); never seen once `grace` is over, it did not start: no FINI, no `recuperer`, the lot can be drawn
+again (`non démarré proj:L12 sur mini : … — de nouveau tirable`), and only then is it a refused launch (journal `refus`).
 A plain refusal (code 1, code 127, the run's guard saying no) hands the place back: the next lot takes it, else it is a hole. Without `lancement:` no heat is
 checked; with probes that fail, nothing is launched and it is a hole (`chaleur inconnue : …`). The session cap
 (`CADENCE_MAX_SESSIONS`) is not used: the places are the declared resources.
@@ -104,11 +105,21 @@ checked; with probes that fail, nothing is launched and it is a hole (`chaleur i
    `signal` minutes it is reported once: `⚠ trou de 11 min sur dark (place libre, heure ouverte, sans raison valable) : …`.
 
 The state (`CADENCE_HOME/moteur/etat.json`: lots launched, refusals, open holes, questions already reported) and the journal
-(`CADENCE_HOME/moteur/journal.jsonl`: `lance`, `refus`, `fini` and `recupere` with the run's id, `question`, and for each hole
+(`CADENCE_HOME/moteur/journal.jsonl`: `lance`, `refus`, `douteux`, `fini` and `recupere` with the run's id, `question`, and for each hole
 `ouverture`, `signal` and `trou` once closed, with its start, cause, minutes and `sautes`, the skipped projects and their cause) are
 written at each pass. The state is written whole (temporary file, then rename) by the holder of the pass lock only, and each lot is
 written to it **before** its `lancer` command runs (a plain refusal takes it out): `cadence suivant` and the runs cap, which read
 the state without the lock, after the machines' `etat`, never miss a run already started while a launch waits for ssh.
+
+A launch has a state of its own. Just before `lancer` runs, the lot is written **in launch** (`enLancement`: the pid and start time
+of the pass), dated with the real time, not the start of the pass. While it is in launch it counts as a run and holds its repository
+**whatever `grace` is** (`lancer` may wait up to `delai`, 600 s, far longer than `grace`), and it is never shown as finished
+(`cadence suivant` says `L12 en lancement sur mini depuis 15:12 UTC`). When `lancer` returns, the lot is launched (its `grace` starts
+then), taken out (plain refusal) or kept `douteux`. A pass killed while `lancer` runs leaves the lot in launch: readers treat it as
+`douteux` once that pass is dead (it counts during `grace`, then no longer, and is never « à récupérer »), and the next pass says so
+(`⚠ lancement de proj:L12 sur mini à 15:12 UTC interrompu (passage arrêté pendant la commande) : le run a peut-être démarré, vérifier
+sur mini`) and follows it as any `douteux` launch: seen running, a launch like any other; never seen, taken out with no FINI and no
+`recuperer`.
 
 ## Bilan and oublier
 

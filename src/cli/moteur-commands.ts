@@ -21,7 +21,7 @@ function passe(c: EarlyCtx, home: string): number {
   if (!existsSync(parent)) throw new RafError(`moteur : dossier introuvable : ${parent}`);
   const now = io.now();
   io.out(`passage du moteur à ${now.toISOString().slice(0, 16).replace('T', ' ')} UTC`);
-  for (const l of passage(parent, today, { env: io.env, now, home, depth })) io.out(l);
+  for (const l of passage(parent, today, { env: io.env, now, horloge: io.now, home, depth })) io.out(l);
   return 0;
 }
 

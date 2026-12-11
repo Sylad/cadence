@@ -7,6 +7,7 @@ import { gitRoot } from '../git.js';
 import { isObject } from '../config/yaml-keys.js';
 import { liveRuns } from '../registre/registry.js';
 import type { MachineMoteur } from './moteur-config.js';
+import { lancementVivant } from './moteur-etat.js';
 
 /**
  * Un run vu sur une machine : son id (ce qui l'identifie, jamais le lot : un lot relancé a un autre run), son projet (nommé comme le tour),
@@ -39,11 +40,14 @@ export const vuSur = (l: { projet: string; lot: string; run?: string; depot?: st
 
 /**
  * Les lots lancés par le moteur sur `machine` qu'elle ne montre pas encore, pendant la grâce (L1049) : la même règle pour le moteur et
- * pour le lead (après la grâce, le moteur les passe finis).
+ * pour le lead (après la grâce, le moteur les passe finis). Un lot en lancement (sa commande `lancer` joue, son passage vit) compte quelle
+ * que soit la grâce : la commande peut attendre plus longtemps qu'elle.
  */
-export const enGraceNonVus = <L extends { projet: string; lot: string; run?: string; depot?: string; machine: string; a: string; fini?: string }>(
+export const enGraceNonVus = <L extends {
+  projet: string; lot: string; run?: string; depot?: string; machine: string; a: string; fini?: string; enLancement?: { pid: number; start?: string };
+}>(
   lances: L[], machine: string, runs: RunVu[], o: { grace: number; now: Date; minutes: (a: string, now: Date) => number },
-): L[] => lances.filter((l) => !l.fini && l.machine === machine && o.minutes(l.a, o.now) < o.grace && !vuSur(l, runs));
+): L[] => lances.filter((l) => !l.fini && l.machine === machine && (lancementVivant(l) || o.minutes(l.a, o.now) < o.grace) && !vuSur(l, runs));
 
 /** Délai de la commande d'état et de la récupération (celui d'un lancement est celui de la machine, `delai`). */
 const DELAI_ETAT_MS = 30_000;

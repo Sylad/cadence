@@ -15,7 +15,8 @@ import { ecartDeVersion, enCours, enGraceNonVus, etatMachine, jouer, projetsParR
 import { gitRoot } from '../git.js';
 import { resolve } from 'node:path';
 import {
-  cleLot, ecrireEtat, journaliser, lireEtat, lireJournal, minutesEntre, moteurConnu, prendreVerrou, type EtatMoteur, type Lance, type Saute, type Trou,
+  cleLot, ecrireEtat, journaliser, lireEtat, lireJournal, minutesEntre, moteurConnu, porteurIci, prendreVerrou,
+  type EtatMoteur, type Lance, type Saute, type Trou,
 } from './moteur-etat.js';
 
 /** Un lot refusé ce nombre de fois n'est plus tiré (jusqu'à `cadence moteur oublier`). */
@@ -32,6 +33,8 @@ interface Passage {
   parent: string;
   today: Day;
   now: Date;
+  /** L'heure réelle, lue au moment d'un lancement (`now` est l'heure du début du passage, un lancement peut jouer bien après). */
+  horloge: () => Date;
   env: NodeJS.ProcessEnv;
   home: string;
   cfg: ConfigMoteur;
@@ -132,7 +135,7 @@ function recupererFinis(p: Passage, vues: Map<string, EtatMachine>): void {
 
 /**
  * Un lancement en échec qui avait pu démarrer (`douteux`) est vu en cours sur sa machine : c'est un lancement comme un autre (journalisé
- * `lance`), et ce n'était pas un refus (son compte est rendu).
+ * `lance`), et ce n'était pas un refus (son compte est rendu ; le journal n'a qu'une ligne `douteux` pour lui, jamais `refus`).
  */
 function confirmer(p: Passage, l: Lance): void {
   if (!l.douteux) return;
@@ -144,9 +147,33 @@ function confirmer(p: Passage, l: Lance): void {
   p.lignes.push(`démarré ${cle} sur ${l.machine}${l.run ? ` (run ${l.run})` : ''} : le lancement en échec de ${l.a.slice(11, 16)} UTC avait bien démarré`);
 }
 
-/** Un lancement douteux que sa machine n'a jamais montré, la grâce passée : il n'a pas démarré. Ni FINI ni récupération ; le lot redevient tirable. */
+/** La cause d'un lot repris d'un passage mort en plein lancement. */
+const PASSAGE_ARRETE = 'passage arrêté pendant le lancement';
+
+/**
+ * Les lots restés « en lancement » dans l'état : ce passage tient le verrou, donc le passage qui les lançait est mort pendant la commande
+ * (machine arrêtée, processus tué), même si son pid a été repris. Le run a pu démarrer ou non : le lot devient `douteux`, comme après un
+ * code 255 (place et dépôt tenus pendant la grâce ; vu en cours : un lancement comme un autre ; jamais vu : retiré, ni FINI ni récupération).
+ */
+function reprendreLancements(p: Passage): void {
+  for (const l of p.etat.lances.filter((x) => x.enLancement)) {
+    delete l.enLancement;
+    if (l.fini) continue;
+    l.douteux = PASSAGE_ARRETE;
+    const cle = cleLot(l.projet, l.lot);
+    p.etat.refus[cle] = (p.etat.refus[cle] ?? 0) + 1;
+    journaliser(p.home, { a: iso(p.now), type: 'douteux', machine: l.machine, projet: l.projet, lot: l.lot, cause: PASSAGE_ARRETE });
+    p.lignes.push(`⚠ lancement de ${cle} sur ${l.machine} à ${l.a.slice(11, 16)} UTC interrompu (passage arrêté pendant la commande) : le run a peut-être démarré, vérifier sur ${l.machine}`);
+  }
+}
+
+/**
+ * Un lancement douteux que sa machine n'a jamais montré, la grâce passée : il n'a pas démarré. Ni FINI ni récupération ; le lot redevient
+ * tirable, et c'est maintenant seulement qu'il est journalisé `refus` (à l'heure du lancement : le bilan le compte ce jour-là).
+ */
 function retirerDouteux(p: Passage, l: Lance): void {
   p.etat.lances = p.etat.lances.filter((x) => x !== l);
+  journaliser(p.home, { a: l.a, type: 'refus', machine: l.machine, projet: l.projet, lot: l.lot, cause: `${l.douteux} — aucun run vu pendant la grâce` });
   p.lignes.push(`non démarré ${cleLot(l.projet, l.lot)} sur ${l.machine} : lancement en échec à ${l.a.slice(11, 16)} UTC, aucun run vu depuis (${p.cfg.grace} min de grâce) — de nouveau tirable`);
 }
 
@@ -279,7 +306,8 @@ function noterRefus(p: Passage, m: MachineMoteur, x: { projet: string; lot: stri
   // L1049 : ssh rend 255 quand la connexion tombe, avant ou après que le run distant a démarré : ne pas dire « refusé » seulement
   const cause = /^code 255\b/.test(echec.cause) ? `${echec.cause} (connexion ssh coupée : le run a peut-être démarré, vérifier sur ${m.id})` : echec.cause;
   p.refusesIci.set(cle, cause);
-  journaliser(p.home, { a: iso(p.now), type: 'refus', machine: m.id, ...x, cause });
+  // un lancement qui a pu démarrer n'est pas encore un refus (docs/moteur.md) : `douteux`, puis `lance` s'il est vu, `refus` s'il ne l'est jamais
+  journaliser(p.home, { a: iso(p.horloge()), type: aPuDemarrer(echec) ? 'douteux' : 'refus', machine: m.id, ...x, cause });
   const suite = echec.delai ? `plus de lancement sur ${m.id} à ce passage` : 'lot suivant';
   p.lignes.push(`refusé ${cle} sur ${m.id} (${p.etat.refus[cle]}/${REFUS_MAX}) : ${cause} — ${suite}`);
 }
@@ -311,20 +339,25 @@ function remplir(p: Passage, m: MachineMoteur, libres: number): Reste & { douteu
 }
 
 /**
- * Lance un lot sur la machine ; rend l'échec du lancement, ou null. Revue L1049 du 11-12 : le lot est écrit dans l'état AVANT que la commande
- * joue (elle peut attendre ssh longtemps : `cadence suivant` et le plafond de runs, qui lisent l'état sans verrou, le voient déjà). Un refus
- * franc le retire ; un échec qui a pu démarrer (code 255, délai) le garde, `douteux` : il tient sa place et son dépôt, avec ou sans plafond.
+ * Lance un lot sur la machine ; rend l'échec du lancement, ou null. Revues L1049 du 11-12 : le lot est écrit dans l'état AVANT que la commande
+ * joue, « en lancement » (`enLancement` : ce passage) et daté de l'heure réelle, pas du début du passage. La commande peut attendre `delai`
+ * (600 s), plus que la grâce : `cadence suivant` et le plafond de runs, qui lisent l'état sans verrou, comptent ce lot tant qu'il est en
+ * lancement. Au retour il n'est plus en lancement et sa grâce part de là : lancé (code 0), retiré (refus franc), ou gardé `douteux` (code 255,
+ * délai : il a pu démarrer, il tient sa place et son dépôt, avec ou sans plafond).
  */
 function lancer(p: Passage, m: MachineMoteur, x: NonNullable<Suivant['next']>): Echec | null {
   const { project: projet, lot, dir } = x;
-  const l: Lance = { projet, lot, machine: m.id, a: iso(p.now), depot: resolve(gitRoot(dir) ?? dir) };
+  const l: Lance = { projet, lot, machine: m.id, a: iso(p.horloge()), depot: resolve(gitRoot(dir) ?? dir), enLancement: porteurIci() };
   p.etat.lances.push(l);
   ecrireEtat(p.home, p.etat);
   // L930 : le lot vient du tirage dans l'ordre priority: ; CADENCE_RUN_ORDRE dit à la garde de cadence run de ne pas le refaire (lancement local)
   const echec = jouer(m.lancer, { projet, lot, dir, machine: m.id }, { cwd: dir, env: { ...p.env, CADENCE_RUN_ORDRE: 'moteur' }, delaiS: m.delai });
+  delete l.enLancement;
+  l.a = iso(p.horloge());
   if (!echec) {
     p.tenus.set(projet, `${lot} lancé sur ${m.id} à l'instant`);
-    journaliser(p.home, { a: iso(p.now), type: 'lance', machine: m.id, projet, lot });
+    journaliser(p.home, { a: l.a, type: 'lance', machine: m.id, projet, lot });
+    ecrireEtat(p.home, p.etat);
     p.lignes.push(`lancé ${cleLot(projet, lot)} sur ${m.id}${x.kind === 'en cours' ? ' (en cours sans run ni commit : à reprendre)' : ''} · ${x.title}`);
     return null;
   }
@@ -424,20 +457,25 @@ const texteDouteux = (n: number): string =>
   n === 0 ? '' : `, dont ${n} par ${n > 1 ? 'des lancements en échec qui ont pu démarrer' : 'un lancement en échec qui a pu démarrer'}`;
 
 /**
- * Un passage du moteur depuis le dossier parent `parent` : lit la clé `moteur:` (refus sans elle), prend le verrou du passage (un autre passage
+ * Un passage du moteur depuis le dossier parent `parent` (`now` : son début ; `horloge` : l'heure réelle, lue à chaque lancement) : lit la clé
+ * `moteur:` (refus sans elle), prend le verrou du passage (un autre passage
  * vivant : rien, la ligne le dit), lit les machines, récupère les runs finis, remplit les places libres des machines froides aux heures ouvertes,
  * met les trous à jour et écrit l'état. Rend les lignes à imprimer.
  */
-export function passage(parent: string, today: Day, o: { env: NodeJS.ProcessEnv; now: Date; home: string; depth?: number }): string[] {
+export function passage(
+  parent: string, today: Day, o: { env: NodeJS.ProcessEnv; now: Date; horloge: () => Date; home: string; depth?: number },
+): string[] {
   const cfg = trouverMoteur(parent);
   if (!cfg) throw new RafError(`moteur : aucune clé moteur: dans le cadence.yaml de ${parent} ni de ses parents (docs/moteur.md)`);
   const rendre = prendreVerrou(o.home);
   if (!rendre) return ['passage déjà en cours (verrou du moteur tenu par un processus vivant) : rien'];
   try {
     const p: Passage = {
-      parent, today, now: o.now, env: o.env, home: o.home, cfg, etat: lireEtat(o.home), entries: leadTourEntries(parent, today, undefined, o.depth),
+      parent, today, now: o.now, horloge: o.horloge, env: o.env, home: o.home, cfg, etat: lireEtat(o.home),
+      entries: leadTourEntries(parent, today, undefined, o.depth),
       lignes: [], tenus: new Map(), vusAilleurs: new Map(), refusesIci: new Map(), ecartes: new Map(),
     };
+    reprendreLancements(p);
     const vues = lireMachines(p);
     nommerRuns(p, vues);
     recupererFinis(p, vues);

@@ -25,7 +25,24 @@ export interface Lance {
    * la grâce ; vu en cours sur sa machine, c'est un lancement comme un autre ; jamais vu après la grâce, il est retiré (revue L1049 du 11-12).
    */
   douteux?: string;
+  /**
+   * La commande `lancer` du lot joue en ce moment (revue L1049 du 11-12, 19 h 09) : le porteur du passage qui l'a écrit, juste avant de la
+   * jouer, avec l'heure réelle dans `a`. Tant que ce passage vit, le lot compte comme un run quelle que soit la grâce (la commande peut
+   * attendre `delai`, 600 s) et n'est jamais « fini » ; au retour de la commande le champ est retiré (lot lancé, douteux ou refusé). Resté
+   * dans l'état d'un passage mort, le lot est repris `douteux` par le passage suivant.
+   */
+  enLancement?: { pid: number; start?: string };
 }
+
+/** Le porteur d'un passage joué par ce processus : son pid et son heure de démarrage (comme le verrou du passage). */
+export const porteurIci = (): { pid: number; start?: string } => {
+  const start = processStart(process.pid);
+  return { pid: process.pid, ...(start ? { start } : {}) };
+};
+
+/** Le lot est-il en lancement, sa commande `lancer` en train de jouer ? Oui tant que le passage qui l'a écrit vit (pid et heure de démarrage). */
+export const lancementVivant = (l: Pick<Lance, 'enLancement'>): boolean =>
+  l.enLancement !== undefined && holderAlive(l.enLancement.pid, l.enLancement.start);
 
 /** Un projet sauté par le tirage pendant un trou, et pourquoi (dépôt tenu, plan illisible, porte refusée, lot refusé deux fois, lot à intégrer). */
 export interface Saute {
@@ -55,10 +72,13 @@ export interface EtatMoteur {
   runsIgnores: string[];
 }
 
-/** Une ligne du journal (JSONL) ; `type` dit ce qui s'est passé, `minutes` la durée d'un trou refermé. */
+/**
+ * Une ligne du journal (JSONL) ; `type` dit ce qui s'est passé, `minutes` la durée d'un trou refermé. `douteux` : un lancement en échec qui a
+ * pu démarrer (ni lancé ni refusé tant qu'on ne sait pas) ; il devient `lance` s'il est vu en cours, `refus` s'il n'est jamais vu.
+ */
 interface Evenement {
   a: string;
-  type: 'lance' | 'refus' | 'fini' | 'recupere' | 'ouverture' | 'trou' | 'signal' | 'question';
+  type: 'lance' | 'refus' | 'douteux' | 'fini' | 'recupere' | 'ouverture' | 'trou' | 'signal' | 'question';
   machine?: string;
   projet?: string;
   lot?: string;

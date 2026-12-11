@@ -6246,7 +6246,7 @@ lots:
     status: done
     estimate: 0.5
     created: 2026-12-02
-    review: { date: 2026-12-10, verdict: "conforme : revue auto 3763ccc4 (.cadence/revues/cadence-L1024.md), reporté sur main 70fc1c99", commit: 70fc1c99501fbeca86e94c3731f5b69e49c3288d }
+    review: { date: 2026-12-11, verdict: "conforme (revue auto du 11-12 21 h 41 sur 89616cab : .cadence/revues/cadence-L1024.md du dossier parent)", commit: 89616cabf754aa740f21237788e86f8b8bd920a1 }
     started: 2026-12-10
     finished: 2026-12-10
   - id: L1025
@@ -7233,6 +7233,21 @@ lots:
     title: "cadence run (run.ts:228-231, :288-292) : un rebase refusé sans conflit (fichier non suivi comme report.json qui serait écrasé) ne dit plus à la session « en conflit sur : . Le rebase est en cours » ni ne demande rebase --continue ; il nomme le fichier et la vraie cause — hors périmètre de la revue L1076 du 11-12 20 h 41"
     status: todo
     estimate: 0.1
+    created: 2026-12-11
+  - id: L1154
+    title: "Salle : un run clos (cadence run --clore) reste affiché en vol avec son ancien état — vécu 11-12 21 h 35 : 20261211191457-1096015 (L1126), clos et intégré à la main à 20 h 33, montré « question 1 h 19 » sous Big-Blue ; son fichier d'état garde etat: attente avec clos: {integre: true}. La salle doit lire clos comme une fin (ni question ni en vol). Mesure : aucun run clos dans « Runs sur <machine> »."
+    status: todo
+    estimate: 1
+    created: 2026-12-11
+  - id: L1155
+    title: "release : le rejeu de la CI de publication pose les variables de GitHub Actions (GITHUB_ACTIONS=true, CI=true) — vécu 11-12 21 h 31 : la 3.2.0 n'a pas atteint npm, le job publish a échoué sur v2/test/run-rejeu-rpc-l1024.test.ts qui ne rougit qu'avec GITHUB_ACTIONS=true (rapporteur github-actions du vitest lancé par le test) ; le rejeu de cadence release --dry-run tourne avec une liste blanche de variables qui les exclut. Mesure : un test qui dépend de GITHUB_ACTIONS rougit le dry-run avant le push du tag."
+    status: todo
+    estimate: 1
+    created: 2026-12-11
+  - id: L1156
+    title: "Salle : le test de part de processeur (test/salle-moteur-l1126.test.ts:363, seuil 2 % sur 8 s) rougit la CI tests sous Node 22 à 2,07 % (166 ms en 8 000 ms, run 48866797244 du 11-12) ; vert sous Node 24 et en local. Mesure stable : seuil lu sur plusieurs fenêtres ou marge sur le runner partagé, sans perdre ce qu'il garde (la salle ne relit pas les commits en boucle)."
+    status: todo
+    estimate: 1
     created: 2026-12-11
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }

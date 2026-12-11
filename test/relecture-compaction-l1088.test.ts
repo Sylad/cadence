@@ -311,13 +311,14 @@ describe('L1088 : revue 78eb5b0c', () => {
       expect(mesure('git checkout autre -- docs/p.md')).toMatchObject({ ecritures: 2, sans_relecture: 2, incertaines: 0, manquantes: [p] });
       expect(mesure(`git restore ${p}`)).toMatchObject({ ecritures: 2, sans_relecture: 2 });
     });
-    it('git stash, git checkout d\'une autre branche, patch, eslint --fix . : la pièce a pu changer, l\'Edit qui suit est incertain ; jamais relu', () => {
-      for (const cmd of ['git stash', 'git checkout autre', 'patch -p1 < x.diff', 'npx eslint --fix .']) expect(mesure(cmd), cmd).toMatchObject({ ecritures: 2, sans_relecture: 1, incertaines: 1 });
+    it('git stash, git checkout d\'une autre branche, patch, eslint --fix . ne nomment pas la pièce : sans effet, les deux moitiés se réunissent pour l\'Edit qui suit (revue 5c2d4486 ; avant : incertain)', () => {
+      // la commande elle-même est une écriture du clone, faite avec une moitié : sans relecture ; l'Edit qui suit est relu
+      for (const cmd of ['git stash', 'git checkout autre', 'patch -p1 < x.diff', 'npx eslint --fix .']) expect(mesure(cmd), cmd).toMatchObject({ ecritures: 2, sans_relecture: 1, incertaines: 0 });
     });
     it('git qui n\'écrit pas, ou dans un dépôt qui ne contient pas la pièce : les deux moitiés se réunissent, relue', () => {
       for (const cmd of ['git status', 'git stash list', `git -C ${dir}/ailleurs checkout -- docs/p.md`, 'cd docs && ls']) expect(mesure(cmd), cmd).toMatchObject({ ecritures: 1, sans_relecture: 0, incertaines: 0, premiere: 'relue' });
     });
-    it('après le git incertain, une relecture entière : relue', () => {
+    it('après un git stash, une relecture entière : relue', () => {
       const r = mesurerFil([...lire('r1', {}, 10, p), compaction(), ...bash('g1', 'git stash'), ...lire('r2', {}, 10, p), ...editer('e1')], [p], clone);
       expect(r.fenetres[0]).toMatchObject({ ecritures: 2, incertaines: 0, sans_relecture: 1 }); // le git stash lui-même précède la relecture
       expect(mesurerFil([...lire('r1', {}, 10, p), compaction(), ...lire('r0', {}, 10, p), ...bash('g1', 'git stash'), ...lire('r2', {}, 10, p), ...editer('e1')], [p], clone).fenetres[0]).toMatchObject({ ecritures: 2, incertaines: 0, sans_relecture: 0 });
@@ -409,86 +410,163 @@ describe('L1088 : revue 78eb5b0c', () => {
   });
 });
 
-// Revue 81e57495 (11-12 17 h 51) : une commande n'est une réécriture de la pièce que si elle la vise ; « doute » seulement quand elle agit sur un dossier
-// qui la contient. Chaque scénario de la revue, dans les deux sens. La pièce `docs/p.md` est dans le clone, relue en entier, puis la commande, puis un Edit.
-describe('L1088 : revue 81e57495', () => {
+// Revue 81e57495 (11-12 17 h 51), relue sous la règle de la revue 5c2d4486 (11-12 20 h 27, cause de fond) : une commande Bash ne compte que si elle NOMME
+// la pièce dans une forme de la liste fermée (redirection, tee, sed -i, rm, mv ou cp vers elle, git checkout ou restore) ; sinon elle est sans effet.
+// La pièce `docs/p.md` est dans le clone, relue en entier, puis la commande, puis un Edit. Les cas qui attendaient « incertaine » (dossier qui contient
+// la pièce) ou « sans relecture » hors de la liste (--write, git rm, git stash push, texte d'un script) attendent désormais « relue ».
+describe('L1088 : revue 81e57495, sous la règle de la revue 5c2d4486', () => {
   let p: string;
   const bash = (id: string, command: string, cwd = clone) => [appel(id, 'Bash', { command }, { cwd }), resultat(id)];
   const apres = (cmd: string, cwd?: string) => mesurerFil([...lire('r1', {}, 10, p), compaction(), ...lire('r2', {}, 10, p), ...bash('b1', cmd, cwd), ...editer('e1')], [p], clone).fenetres[0];
-  const RELUE = { sans_relecture: 0, incertaines: 0, premiere: 'relue' }, DOUTE = { sans_relecture: 0, incertaines: 1 }, reecrite = () => ({ sans_relecture: 1, incertaines: 0, manquantes: [p] });
+  const RELUE = { sans_relecture: 0, incertaines: 0, premiere: 'relue' }, reecrite = () => ({ sans_relecture: 1, incertaines: 0, manquantes: [p] });
+  const heredoc = (corps: string, lanceur = 'python3 -') => `${lanceur} <<'EOF'\n${corps}\nEOF`;
   beforeEach(() => { mkdirSync(join(clone, 'docs')); mkdirSync(join(clone, 'src')); p = join(clone, 'docs', 'p.md'); writeFileSync(p, `${Array.from({ length: 10 }, (_, i) => `règle ${i + 1}`).join('\n')}\n`); });
 
-  describe('majeur : --fix et --write', () => {
+  describe('--fix et --write : hors de la liste fermée, jamais une réécriture', () => {
     it.each(['npx eslint --fix src/a.ts', 'npx prettier --write src/a.ts', 'prettier --write "src/**/*.ts"', 'pnpm exec eslint --fix src', 'cd src && npx eslint --fix .', 'ruff check --fix src'])(
       'une autre cible, la pièce reste relue : %s', (cmd) => expect(apres(cmd), cmd).toMatchObject(RELUE));
     it.each(['npx eslint --fix .', 'npx prettier --write docs', 'prettier --write "docs/*.md"', 'npx prettier --write "**/*.md"', 'npx eslint --fix', 'ruff check --fix', 'npm run lint -- --fix', 'cd docs && npx prettier --write .'])(
-      'un dossier qui contient la pièce, ou aucune cible : incertaine : %s', (cmd) => expect(apres(cmd), cmd).toMatchObject(DOUTE));
+      'un dossier qui contient la pièce, ou aucune cible : la pièce n\'est pas nommée, relue (avant : incertaine) : %s', (cmd) => expect(apres(cmd), cmd).toMatchObject(RELUE));
     it.each(['npx prettier --write docs/p.md', 'npx eslint --fix src/a.ts docs/p.md', 'cd docs && npx prettier --write p.md'])(
-      'la pièce nommée : réécrite, sans relecture : %s', (cmd) => expect(apres(cmd), cmd).toMatchObject(reecrite()));
+      'la pièce nommée, forme hors de la liste : une lecture, relue (avant : sans relecture) : %s', (cmd) => expect(apres(cmd), cmd).toMatchObject(RELUE));
     it('lancé hors du dossier de la pièce, sans la nommer : relue', () => expect(apres('npx eslint --fix', join(clone, 'src'))).toMatchObject(RELUE));
   });
 
-  describe('majeur : git', () => {
+  describe('git : seuls checkout et restore de la pièce nommée', () => {
     it.each(['git checkout -b feat', 'git switch -c feat', 'git checkout -- a.ts', 'git checkout autre -- src/a.ts', 'git restore src/a.ts', 'git restore --source HEAD~1 src', 'git rm src/a.ts',
       'git reset HEAD docs/p.md', 'git reset', 'git stash drop', 'git stash push -- src/a.ts', 'git apply --check x.diff', 'git clean -fd src'])(
       'ne touche pas la pièce : relue : %s', (cmd) => expect(apres(cmd), cmd).toMatchObject(RELUE));
     it.each(['git checkout feat', 'git checkout -b feat origin/main', 'git switch feat', 'git checkout -- docs', 'git checkout -- .', 'git restore .', 'git reset --hard', 'git stash', 'git stash pop',
       'git stash push -- docs', 'git apply x.diff', 'git merge autre', 'git clean -fd', 'git -c core.x=y checkout feat'])(
-      'tout un dossier qui contient la pièce : incertaine : %s', (cmd) => expect(apres(cmd), cmd).toMatchObject(DOUTE));
-    it.each(['git checkout -- docs/p.md', 'git checkout docs/p.md', 'git restore docs/p.md', 'git rm docs/p.md', 'git stash push -- docs/p.md'])(
-      'la pièce nommée : réécrite, sans relecture : %s', (cmd) => expect(apres(cmd), cmd).toMatchObject(reecrite()));
+      'tout un dossier qui contient la pièce : elle n\'est pas nommée, relue (avant : incertaine) : %s', (cmd) => expect(apres(cmd), cmd).toMatchObject(RELUE));
+    it.each(['git checkout -- docs/p.md', 'git checkout docs/p.md', 'git restore docs/p.md', 'git checkout autre -- docs/p.md', 'git restore --source HEAD~1 docs/p.md', 'git -c core.x=y checkout -- docs/p.md'])(
+      'checkout ou restore de la pièce nommée : réécrite, sans relecture : %s', (cmd) => expect(apres(cmd), cmd).toMatchObject(reecrite()));
+    it.each(['git rm docs/p.md', 'git stash push -- docs/p.md', 'git add docs/p.md', 'git diff docs/p.md'])(
+      'la pièce nommée, sous-commande hors de la liste : relue (git rm et git stash push, avant : sans relecture) : %s', (cmd) => expect(apres(cmd), cmd).toMatchObject(RELUE));
   });
 
-  describe('majeur et mineur (l.150) : python et node, en ligne ou par heredoc', () => {
-    const heredoc = (corps: string, lanceur = 'python3 -') => `${lanceur} <<'EOF'\n${corps}\nEOF`;
+  describe('python et node, en ligne ou par heredoc : le texte d\'un script n\'est plus lu', () => {
     it('heredoc d\'analyse qui n\'écrit rien, ou qui écrit ailleurs sans nommer la pièce ni son dossier : relue', () => {
       expect(apres(heredoc('import json, os\nfor d, _, fs in os.walk("."):\n    print(d, len(fs))'))).toMatchObject(RELUE);
       expect(apres(heredoc('import sys\nsys.stdout.write(open("docs/p.md").read())'))).toMatchObject(RELUE);
       expect(apres(heredoc('open("src/sortie.txt", "w").write("x")'))).toMatchObject(RELUE);
     });
-    it('heredoc qui écrit dans un dossier contenant la pièce sans la nommer : incertaine ; qui écrit la pièce : sans relecture', () => {
-      expect(apres(heredoc('from pathlib import Path\nfor f in Path("docs").glob("*.md"):\n    f.write_text(f.read_text().upper())'))).toMatchObject(DOUTE);
-      expect(apres(heredoc('from pathlib import Path\nPath("docs/p.md").write_text("x")'))).toMatchObject(reecrite());
-      expect(apres(heredoc('open("docs/p.md", "w").write("x")'))).toMatchObject(reecrite());
-      expect(apres(heredoc(`require('fs').writeFileSync('${p}', 'x')`, 'node -'))).toMatchObject(reecrite());
+    it('heredoc qui écrit dans le dossier de la pièce, ou la pièce elle-même par une fonction : relue (avant : incertaine, sans relecture) — limite écrite dans la doc', () => {
+      expect(apres(heredoc('from pathlib import Path\nfor f in Path("docs").glob("*.md"):\n    f.write_text(f.read_text().upper())'))).toMatchObject(RELUE);
+      expect(apres(heredoc('from pathlib import Path\nPath("docs/p.md").write_text("x")'))).toMatchObject(RELUE);
+      expect(apres(heredoc('open("docs/p.md", "w").write("x")'))).toMatchObject(RELUE);
+      expect(apres(heredoc(`require('fs').writeFileSync('${p}', 'x')`, 'node -'))).toMatchObject(RELUE);
     });
-    it('mineur : node -e ou python -c d\'une ligne qui lit la pièce et écrit ailleurs n\'est pas une réécriture (avant : sans relecture)', () => {
+    it('node -e ou python -c d\'une ligne qui lit la pièce et écrit ailleurs n\'est pas une réécriture', () => {
       expect(apres(`node -e "require('fs').writeFileSync('sortie.txt', require('fs').readFileSync('${p}', 'utf8'))"`)).toMatchObject(RELUE);
       expect(apres(`python3 -c "open('sortie.txt', 'w').write(open('docs/p.md').read())"`)).toMatchObject(RELUE);
       expect(apres(`node -e "const fs = require('fs'); fs.writeFileSync('sortie.txt', fs.readFileSync('docs/p.md', 'utf8').length + '')"`)).toMatchObject(RELUE);
     });
-    it('mineur, autre sens : la ligne qui écrit la pièce est une réécriture ; la pièce nommée sans qu\'on sache si elle est écrite : incertaine', () => {
-      expect(apres(`node -e "require('fs').writeFileSync('${p}', 'x')"`)).toMatchObject(reecrite());
-      expect(apres(`python3 -c "open('docs/p.md', 'w').write('x')"`)).toMatchObject(reecrite());
-      expect(apres(`node -e "require('fs').copyFileSync('autre.md', 'docs/p.md')"`)).toMatchObject(reecrite());
-      expect(apres(`node -e "const f = 'docs/p.md'; require('fs').writeFileSync(f, 'x')"`)).toMatchObject(DOUTE);
+    it('la ligne qui écrit la pièce par une fonction, ou par une variable : relue (avant : sans relecture, incertaine) — limite écrite dans la doc', () => {
+      expect(apres(`node -e "require('fs').writeFileSync('${p}', 'x')"`)).toMatchObject(RELUE);
+      expect(apres(`python3 -c "open('docs/p.md', 'w').write('x')"`)).toMatchObject(RELUE);
+      expect(apres(`node -e "require('fs').copyFileSync('autre.md', 'docs/p.md')"`)).toMatchObject(RELUE);
+      expect(apres(`node -e "const f = 'docs/p.md'; require('fs').writeFileSync(f, 'x')"`)).toMatchObject(RELUE);
     });
     it('le corps d\'un heredoc n\'est pas une commande ; ce qui suit sa fermeture en est une ; un heredoc jamais fermé reste lu', () => {
       expect(apres('cat > notes.txt <<EOF\ngit checkout -- docs/p.md\nEOF')).toMatchObject(RELUE);
       expect(apres('cat > notes.txt <<EOF\nnote\nEOF\ngit checkout -- docs/p.md')).toMatchObject(reecrite());
       expect(apres('cat > notes.txt <<EOF\ngit checkout -- docs/p.md')).toMatchObject(reecrite());
     });
-    it('un script lancé par son fichier, ou une ligne qui ne nomme pas la pièce : relue', () => {
+    it('un script lancé par son fichier, ou une ligne qui ne nomme pas la pièce : relue ; la redirection d\'un interprète vers la pièce : réécrite', () => {
       expect(apres('node scripts/analyse.mjs docs/p.md')).toMatchObject(RELUE);
       expect(apres('node -e "console.log(1 + 1)"')).toMatchObject(RELUE);
-      expect(apres(`python3 -c "print(open('docs/p.md').read())" > ${p}`)).toMatchObject(reecrite()); // la redirection, elle, réécrit la pièce
+      expect(apres(`python3 -c "print(open('docs/p.md').read())" > ${p}`)).toMatchObject(reecrite());
+      expect(apres(`python3 -c "print(open('docs/p.md').read())" > ${p}.bak`)).toMatchObject(RELUE);
     });
   });
 
-  describe('mineur (l.152) : la pièce nommée depuis le dossier du cd précédent, ou de git -C', () => {
+  describe('la pièce nommée depuis le dossier du cd précédent, ou de git -C', () => {
     it.each(['cd docs && git checkout -- p.md', 'git -C docs checkout -- p.md', 'cd docs; git restore p.md', 'cd src && git -C ../docs checkout autre -- p.md', 'cd docs && echo x > p.md'])(
-      'la pièce est réécrite : sans relecture (avant : incertaine) : %s', (cmd) => expect(apres(cmd), cmd).toMatchObject(reecrite()));
+      'la pièce est réécrite : sans relecture : %s', (cmd) => expect(apres(cmd), cmd).toMatchObject(reecrite()));
     it.each(['cd src && git checkout -- p.md', 'git -C src checkout -- p.md', 'git -C docs checkout -- autre.md', 'cd docs && git checkout -- autre.md'])(
       'un autre fichier du même nom, ou un autre fichier du dossier : relue : %s', (cmd) => expect(apres(cmd), cmd).toMatchObject(RELUE));
-    it('git -C vers un dépôt, ou git lancé depuis un dépôt, qui ne contient pas la pièce : relue, même pour tout le dépôt ; un dossier au-dessus : incertaine', () => {
+    it('git sur tout un dépôt, qu\'il contienne la pièce ou non : relue (le dossier au-dessus, avant : incertaine)', () => {
       expect(apres(`git -C ${dir}/ailleurs stash`)).toMatchObject(RELUE);
       expect(apres('git stash', join(dir, 'ailleurs'))).toMatchObject(RELUE);
-      expect(apres(`git -C ${dir} stash`, join(dir, 'ailleurs'))).toMatchObject(DOUTE);
+      expect(apres(`git -C ${dir} stash`, join(dir, 'ailleurs'))).toMatchObject(RELUE);
     });
   });
 
   it('le hook de lecture garde sa règle : la mesure d\'une écriture du clone ne change pas (git checkout -b, eslint --fix d\'un autre fichier restent des écritures du clone)', () => {
     for (const cmd of ['git checkout -b feat', 'npx eslint --fix src/a.ts']) expect(apres(cmd), cmd).toMatchObject({ ecritures: 2 });
     expect(apres('git status')).toMatchObject({ ecritures: 1 });
+  });
+
+  // Les scénarios rejoués par la revue 5c2d4486, tels quels : pièce relue en entier, la commande, puis un Edit.
+  describe('revue 5c2d4486 : scénarios de la revue', () => {
+    it('majeur : cd absolu + python -c qui lit un autre fichier (open(x, encoding=…)) : relue, avec ou sans le cd', () => {
+      const lecture = `python3 -c "print(open('package.json', encoding='utf-8').read())"`;
+      expect(apres(`cd ${clone} && ${lecture}`)).toMatchObject(RELUE);
+      expect(apres(lecture)).toMatchObject(RELUE);
+    });
+    it('majeur : cd absolu + node -e execSync, cd absolu + heredoc python d\'analyse : relue', () => {
+      expect(apres(`cd ${clone} && node -e "const { execSync } = require('child_process'); console.log(execSync('git status').toString())"`)).toMatchObject(RELUE);
+      expect(apres(`cd ${clone} && ${heredoc('import os, subprocess\nfor d, _, fs in os.walk("."):\n    print(d, len(fs))')}`)).toMatchObject(RELUE);
+    });
+    it('majeur : un « / » de division dans un script qui écrit ailleurs : relue', () => {
+      expect(apres(`node -e "require('fs').writeFileSync('/tmp/o.txt', String(6 / 2))"`)).toMatchObject(RELUE);
+    });
+    it('mineur : normpath( et normalize( sur le chemin de la pièce ne sont pas des rm : relue', () => {
+      expect(apres(`python3 -c "import os; print(os.path.normpath('docs/p.md'))"`)).toMatchObject(RELUE);
+      expect(apres(`node -e "console.log(require('path').normalize('docs/p.md'))"`)).toMatchObject(RELUE);
+      expect(apres(`python3 -c "print('{}'.format('docs/p.md'))"`)).toMatchObject(RELUE);
+    });
+    it('mineur : (cd docs && git checkout -- p.md) et pushd docs && git checkout -- p.md réécrivent la pièce : sans relecture', () => {
+      expect(apres('(cd docs && git checkout -- p.md)')).toMatchObject(reecrite());
+      expect(apres('pushd docs && git checkout -- p.md')).toMatchObject(reecrite());
+    });
+    it('hors périmètre de la revue, demandé par le lead : git restore --staged ne touche que l\'index : relue ; avec --worktree : réécrite', () => {
+      for (const cmd of ['git restore --staged docs/p.md', 'git restore -S docs/p.md', 'cd docs && git restore --staged p.md']) expect(apres(cmd), cmd).toMatchObject(RELUE);
+      for (const cmd of ['git restore --staged --worktree docs/p.md', 'git restore -SW docs/p.md', 'git restore -W docs/p.md', 'git restore --source HEAD docs/p.md']) expect(apres(cmd), cmd).toMatchObject(reecrite());
+    });
+  });
+
+  describe('revue 5c2d4486 : la liste fermée, chaque forme dans les deux sens', () => {
+    it.each(['echo x > docs/p.md', 'echo x >> docs/p.md', 'echo x >"docs/p.md"', 'echo x 2> docs/p.md', 'echo x | tee docs/p.md', 'echo x | tee -a autre.md docs/p.md', 'sed -i s/a/b/ docs/p.md', 'sed -i.bak -e s/a/b/ docs/p.md',
+      'sed --in-place s/a/b/ docs/p.md', 'rm docs/p.md', 'rm -f src/a.ts docs/p.md', 'mv autre.md docs/p.md', 'cp -f autre.md docs/p.md', '/bin/rm docs/p.md', 'FORCE=1 rm docs/p.md', 'ls && (echo x > docs/p.md)'])(
+      'la pièce nommée par un chemin relatif : réécrite : %s', (cmd) => expect(apres(cmd), cmd).toMatchObject(reecrite()));
+    it('la pièce nommée par son chemin absolu, quel que soit le dossier courant : réécrite', () => {
+      for (const cmd of [`echo x > ${p}`, `rm ${p}`, `cp autre.md '${p}'`, `git checkout -- ${p}`, `cd src && sed -i s/a/b/ ${p}`, `cd "$RACINE" && rm ${p}`]) expect(apres(cmd), cmd).toMatchObject(reecrite());
+      expect(apres(`rm ${p}`, join(dir, 'ailleurs'))).toMatchObject(reecrite());
+    });
+    it.each(['echo x > docs/q.md', 'echo x >> docs/p.md.bak', 'echo x | tee docs/q.md', 'sed -i s/a/b/ docs/q.md', 'sed -n 1,5p docs/p.md', 'sed s/a/b/ docs/p.md', 'rm docs/q.md', 'rm docs/*.md', 'rm -rf docs',
+      'mv autre.md docs/q.md', 'mv docs/p.md docs/q.md', 'cp docs/p.md /tmp/copie.md', 'cp autre.md docs', 'echo docs/p.md', 'grep règle docs/p.md', 'wc -l < docs/p.md', 'touch docs/p.md', 'cd src && rm docs/p.md'])(
+      'une autre cible, la pièce seulement lue ou source, un dossier ou un glob, une forme hors de la liste : relue : %s', (cmd) => expect(apres(cmd), cmd).toMatchObject(RELUE));
+    it('une forme de la liste en échec : elle a peut-être eu lieu, incertaine', () => {
+      const rate = [appel('b1', 'Bash', { command: 'cd docs && rm p.md' }, { cwd: clone }), resultat('b1', { erreur: true, texte: 'Exit code 1' })];
+      const r = mesurerFil([...lire('r1', {}, 10, p), compaction(), ...lire('r2', {}, 10, p), ...rate, ...editer('e1')], [p], clone).fenetres[0];
+      expect(r).toMatchObject({ sans_relecture: 0, incertaines: 1, premiere: 'relue' }); // la commande en échec est décidée avec la pièce relue ; l'Edit qui suit est incertain
+      const sansNom = [appel('b1', 'Bash', { command: 'cd docs && rm *.md' }, { cwd: clone }), resultat('b1', { erreur: true, texte: 'Exit code 1' })];
+      expect(mesurerFil([...lire('r1', {}, 10, p), compaction(), ...lire('r2', {}, 10, p), ...sansNom, ...editer('e1')], [p], clone).fenetres[0]).toMatchObject(RELUE);
+    });
+  });
+
+  describe('revue 5c2d4486 : le dossier courant connu', () => {
+    it.each(['(cd docs && rm p.md)', '( cd docs && rm p.md )', '(cd docs; (cd ../src && ls); rm p.md)', 'pushd docs; rm p.md', 'pushd src && pushd ../docs && popd && popd && rm docs/p.md', '(cd docs && ls); rm docs/p.md',
+      '((cd docs && ls) && rm docs/p.md)', '{ cd docs; rm p.md; }', '{ cd docs; ls; }; rm p.md', 'cd docs && ls | tee p.md', 'echo "a)" && cd docs && rm p.md'])(
+      'cd, pushd, popd, sous-shell et accolades suivis : réécrite : %s', (cmd) => expect(apres(cmd), cmd).toMatchObject(reecrite()));
+    it.each(['(cd docs && ls) && rm p.md', '(cd docs && ls); git checkout -- p.md', '(cd src && rm p.md)', 'pushd docs && popd && rm p.md', 'pushd docs && cd ../src && popd && rm p.md', '(cd docs && (cd ../src && rm p.md))'])(
+      'le dossier rendu par la fin du sous-shell ou par popd : un autre p.md, relue : %s', (cmd) => expect(apres(cmd), cmd).toMatchObject(RELUE));
+    it.each(['cd "$RACINE/docs" && rm p.md', 'cd $RACINE && rm docs/p.md', 'cd - && rm docs/p.md', 'cd && rm docs/p.md', 'cd ~ && rm docs/p.md', 'popd && rm docs/p.md', 'cd `pwd` && rm docs/p.md',
+      'git -C "$RACINE" checkout -- docs/p.md', 'cd $RACINE && git -C docs checkout -- p.md', 'rm "$RACINE/docs/p.md"',
+      // lus au pied de la lettre, ces chemins retomberaient sur la pièce
+      'cd $RACINE/.. && rm docs/p.md', 'rm $RACINE/../docs/p.md', 'cd ~/.. && rm docs/p.md', 'cd docs && cd - && rm ../p.md', 'cd `pwd`/.. && rm docs/p.md', 'git -C $RACINE/.. checkout -- docs/p.md'])(
+      'dossier courant inconnu (variable, cd -, cd seul, ~, popd sans pushd) : un chemin relatif ne nomme plus la pièce, relue : %s', (cmd) => expect(apres(cmd), cmd).toMatchObject(RELUE));
+    it('dossier courant inconnu : un chemin relatif n\'est pas lu depuis la racine du disque', () => {
+      const racine = '/piece-absente-l1088.md'; // absente d'ici : la couverture vient de totalLines
+      const fil = (cmd: string) => mesurerFil([...lire('r1', {}, 10, racine), compaction(), ...lire('r2', {}, 10, racine), ...bash('b1', cmd), ...editer('e1')], [racine], clone).fenetres[0];
+      expect(fil('cd $RACINE && rm piece-absente-l1088.md')).toMatchObject(RELUE);
+      expect(fil('cd / && rm piece-absente-l1088.md')).toMatchObject({ sans_relecture: 1, incertaines: 0, manquantes: [racine] });
+    });
+    it('le dossier inconnu redevient connu par un cd absolu', () => {
+      expect(apres(`cd $RACINE && cd ${clone}/docs && rm p.md`)).toMatchObject(reecrite());
+      expect(apres(`cd $RACINE && git -C ${clone} checkout -- docs/p.md`)).toMatchObject(reecrite());
+    });
   });
 });

@@ -11,8 +11,8 @@
 // n'est pas la compaction qui l'a retirée du contexte. Une lecture ne compte que si son résultat est écrit avant l'appel jugé (Read et Edit du
 // même tour : l'Edit a été décidé sans la pièce), et de même une écriture de la pièce. Une écriture de la pièce depuis la compaction sépare deux
 // versions, dont les lectures partielles ne se réunissent pas ; couverte en entier puis modifiée par un Edit ou un Write du fil, elle reste relue (il
-// connaît son changement) ; réécrite par Bash ou par un sous-agent, elle ne l'est plus ; écriture douteuse (commande en échec, git ou patch sur
-// tout le dossier) : jugée dans les deux cas, « incertaine » s'ils diffèrent. Une pièce ne compte qu'à partir de la ligne qui la désigne.
+// connaît son changement) ; réécrite par Bash (commande qui la nomme, liste fermée plus bas) ou par un sous-agent, elle ne l'est plus ; écriture douteuse
+// (cette commande en échec) : jugée dans les deux cas, « incertaine » s'ils diffèrent. Une pièce ne compte qu'à partir de la ligne qui la désigne.
 //
 // Couverture : le nombre de lignes est celui que la session a vu (`toolUseResult.file.totalLines` du dernier Read de la pièce ; un Read qui en a
 // vu un autre lisait une autre version), sinon celui du fichier ici. Sans l'un ni l'autre (session d'une autre machine, pièce absente ici), ou
@@ -29,7 +29,7 @@
 // 1 un fichier illisible (mesure incomplète, rien n'est conclu) ; 2 usage.
 // JavaScript sans dépendance, comme les hooks qu'il réutilise.
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cheminOutil, couverture, couvreTexte, dansClone, ECRITURES, ecritureBash, evenements, IMAGE, reel } from '../v2/hooks/lecture.mjs';
 import { catSeul, estCat, sortiesCat } from './lecture-cat.mjs';
@@ -143,11 +143,13 @@ function etatLectures(piece, lus, ix) {
 const ORDRE = ['absente', 'partielle', 'inconnue', 'entiere'];
 const meilleur = (a, b) => (ORDRE.indexOf(a) >= ORDRE.indexOf(b) ? a : b);
 
-// ─── Une commande Bash réécrit-elle la pièce ? (revue 81e57495) ─────────────────────────────────────────────────────────────────────────────────
-// 'autre' : elle la vise (redirection, rm, cp, sed -i… vers elle ; git, patch, --fix, script qui la nomme comme cible) ; 'doute' : elle agit sur un
-// dossier qui la contient sans la nommer (git stash, git checkout <branche>, eslint --fix ., script qui écrit sous ce dossier) ; null : elle nomme
-// d'autres cibles, ou n'écrit pas de fichier de travail. Le hook, lui, garde sa règle large pour le clone (ecritureBash : dans le doute, oui) ;
-// v2/hooks/lecture.mjs n'est pas modifié par ce lot.
+// ─── Une commande Bash réécrit-elle la pièce ? (revue 5c2d4486 : cause de fond) ─────────────────────────────────────────────────────────────────
+// Règle : une commande ne compte que si elle NOMME la pièce, c'est-à-dire si son chemin (absolu, ou relatif au dossier courant connu : celui de
+// l'appel, puis les `cd`, `pushd`, `popd` et `(cd …)` d'avant, ou `git -C`) est un mot de la commande, dans une des formes de la liste fermée :
+// redirection `>` ou `>>` vers la pièce, `tee`, `sed -i`, `rm` de la pièce, `mv` ou `cp` vers la pièce, `git checkout` ou `git restore` de la pièce
+// (sauf `--staged` seul : l'index). Toute autre commande est sans effet sur la mesure, qu'elle nomme la pièce (une lecture) ou non : on ne devine
+// pas ce que fait un script, un `--fix` ou un git lancé sur tout un dossier (quatre passes l'ont tenté, chacune a créé de faux « doute » ou de faux
+// positifs). Le hook, lui, garde sa règle large pour le clone (ecritureBash : dans le doute, oui) ; v2/hooks/lecture.mjs n'est pas modifié par ce lot.
 const sansGuillemets = (t) => t.replace(/^(['"])(.*)\1$/, '$2');
 
 /** La commande sans le corps de ses heredocs (de la ligne du « <<MOT » à la ligne « MOT ») ; un heredoc jamais fermé reste entier. */
@@ -163,131 +165,84 @@ function sansHeredocs(cmd) {
   return gardees.join('\n');
 }
 
+/** Chemin que désigne le mot `t` depuis `dir`, ou null quand on ne le sait pas : mot absent (`cd` seul, `cd -` : une option n'est pas un nom), `~`,
+ * variable, substitution, ou chemin relatif sans dossier courant connu (`dir` null). */
+function chemin(t, dir) {
+  const s = sansGuillemets(t ?? '');
+  if (!s || s.startsWith('~') || /[$`]/.test(s) || (dir === null && !isAbsolute(s))) return null;
+  return resolve(dir ?? '/', s);
+}
+/** Le mot `t`, lu depuis `dir`, est-il le chemin de la pièce (chemin réel `r`) ? */
+const nomme = (t, dir, r) => { const p = chemin(t, dir); return p !== null && reel(p) === r; };
+
+const combien = (texte, signe) => texte.split(signe).length - 1;
+/** Un segment sans ses parenthèses de sous-shell ni ses accolades : ses mots, les « ( » qu'il ouvre et les « ) » qu'il ferme (`ouverts` : sous-shells
+ * déjà ouverts ; sans sous-shell ouvert, un « ) » final est un mot comme un autre). */
+function motsDuSegment(seg, ouverts) {
+  const tete = /^[\s({]*/.exec(seg)[0], ouvre = combien(tete, '(');
+  const corps = seg.slice(tete.length);
+  let fin = corps.length;
+  while (ouverts + ouvre > 0 && fin > 0 && /[\s)}]/.test(corps[fin - 1])) fin--;
+  const queue = corps.slice(fin), mots = corps.slice(0, fin).match(/'[^']*'|"[^"]*"|\S+/g) ?? [];
+  while (/^\w+=/.test(mots[0] ?? '')) mots.shift();
+  return { mots, ouvre, ferme: Math.min(combien(queue, ')'), ouverts + ouvre) };
+}
+
 /** Segments d'une commande Bash, découpée comme par ecritureBash du hook (corps des heredocs retirés, guillemets qui cachent un opérateur vidés) :
- * texte, commande, arguments, et le dossier courant `dir` après les `cd` des segments d'avant. Écrit ici plutôt que partagé : v2/hooks ne change
- * pas avec la mesure (l'empreinte du banc couvre ce dossier). */
+ * texte, commande, arguments, et le dossier courant `dir` connu à cet endroit — après les `cd` et `pushd` des segments d'avant, rendu par `popd` et
+ * par la fin d'un sous-shell `( … )` ; null quand il n'est plus connu (`cd $X`, `cd -`, `cd` seul). Écrit ici plutôt que partagé : v2/hooks ne
+ * change pas avec la mesure (l'empreinte du banc couvre ce dossier). */
 function* segmentsBash(cmd, cwd) {
   let dir = cwd;
+  const sousShells = [], pile = [];
   const texte = sansHeredocs(cmd).replace(/'[^']*'|"[^"]*"/g, (q) => (/[>|;&\n]/.test(q) ? '""' : q));
   for (const seg of texte.split(/&&|\|\|?|;|\n/)) {
-    const mots = seg.match(/'[^']*'|"[^"]*"|\S+/g) ?? [];
-    while (/^\w+=/.test(mots[0] ?? '')) mots.shift();
-    const [c, ...args] = mots, noms = args.filter((a) => !a.startsWith('-'));
+    const { mots: [c, ...args], ouvre, ferme } = motsDuSegment(seg, sousShells.length);
+    for (let k = 0; k < ouvre; k++) sousShells.push(dir);
+    const noms = args.filter((a) => !a.startsWith('-'));
     yield { seg, c, args, noms, opts: args.filter((a) => a.startsWith('-')), dir };
-    if (c === 'cd' && noms[0]) dir = resolve(dir, sansGuillemets(noms[0]));
+    if (c === 'pushd') pile.push(dir);
+    if (c === 'cd' || c === 'pushd') dir = chemin(noms[0], dir);
+    if (c === 'popd') dir = pile.pop() ?? null;
+    for (let k = 0; k < ferme; k++) dir = sousShells.pop();
   }
 }
 
-/** Ce qu'un argument désigne pour la pièce `r`, depuis `dir` : 'piece', 'dossier' (un dossier qui la contient, ou un glob dont le préfixe littéral
- * en est un, comme `docs/*.md` ou un glob sans dossier), ou null. */
-function vise(t, dir, r) {
-  const s = sansGuillemets(t), g = s.search(/[*?[{]/);
-  if (g >= 0) return dansClone(r, resolve(dir, s.slice(0, s.lastIndexOf('/', g) + 1) || '.')) ? 'dossier' : null;
-  const p = reel(resolve(dir, s));
-  if (p === r) return 'piece';
-  return dansClone(r, p) ? 'dossier' : null;
-}
-
-/** Verdict d'une commande d'après ses cibles ; `vide` : ce qu'elle vaut sans aucune cible (tout le dossier courant : 'doute', ou rien : null). */
-function parCibles(cibles, dir, r, vide = null) {
-  const v = cibles.map((t) => vise(t, dir, r));
-  if (v.includes('piece')) return 'autre';
-  return v.includes('dossier') ? 'doute' : (cibles.length ? null : vide);
-}
-const ici = (dir, r) => (dansClone(r, dir) ? 'doute' : null);
-
-const OPTION_GIT = /^-/, NOUVELLE_BRANCHE = /^(-[bBcC]|--orphan)$/, SANS_ARBRE = /^(list|show|drop|clear)$/;
-/** Sous-commandes de git qui écrivent l'arbre de travail : verdict d'après ce qui suit la sous-commande (`noms` avant « -- », `chemins` après,
- * `opts`). Un chemin est nommé depuis le dossier de git (`cd` d'avant, `-C`). */
-const GIT = {
-  checkout: ({ noms, opts, chemins, juger }) => {
-    if (chemins) return juger(chemins);
-    if (opts.some((o) => NOUVELLE_BRANCHE.test(o)) && noms.length <= 1) return null; // branche neuve posée sur HEAD : aucun fichier ne change
-    return juger(noms) === 'autre' ? 'autre' : 'doute'; // une branche, ou un chemin sans « -- » : tout l'arbre a pu changer
-  },
-  restore: ({ noms, chemins, juger }) => juger(chemins ?? noms),
-  rm: ({ noms, chemins, juger }) => juger(chemins ?? noms),
-  mv: ({ noms, chemins, juger }) => juger(chemins ?? noms),
-  clean: ({ noms, chemins, juger }) => juger(chemins ?? noms, 'doute'),
-  reset: ({ opts }) => (opts.some((o) => /^--(hard|merge|keep)$/.test(o)) ? 'doute' : null), // sinon l'index seul
-  stash: ({ noms, chemins, juger }) => (SANS_ARBRE.test(noms[0] ?? '') ? null : juger(chemins ?? [], 'doute')),
-  apply: ({ opts }) => (opts.some((o) => /^--(check|stat|numstat|summary)$/.test(o)) ? null : 'doute'),
-};
-GIT.switch = GIT.checkout;
-for (const s of ['merge', 'pull', 'rebase', 'cherry-pick', 'revert', 'am']) GIT[s] = () => 'doute';
-
-/** `git [-C <dossier>] [-c k=v] <sous-commande> …` réécrit-il la pièce ? Rien quand le dossier de git ne la contient pas. */
-function gitEcritPiece(args, dir, r) {
+const REDIRECTION = /(?<![<>=-])(?:\d|&)?>>?\s*([^\s;&|<>()]+)/g; // celle du hook
+/** `git [-C <dossier>] [-c k=v] checkout|restore … <pièce>` : la pièce, nommée depuis le dossier de git, est remise dans l'arbre de travail.
+ * `restore --staged` sans `--worktree` ne touche que l'index. */
+function gitRemetPiece(args, dir, r) {
   let g = dir, k = 0;
-  for (; k < args.length && OPTION_GIT.test(args[k]); k++) {
-    if (args[k] === '-C') g = resolve(g, sansGuillemets(args[k + 1] ?? '.'));
+  for (; k < args.length && args[k].startsWith('-'); k++) {
+    if (args[k] === '-C') g = chemin(args[k + 1], g);
     if (/^-[Cc]$/.test(args[k])) k++;
   }
-  const regle = Object.hasOwn(GIT, args[k] ?? '') ? GIT[args[k]] : null, reste = args.slice(k + 1), sep = reste.indexOf('--');
-  if (!regle || !dansClone(r, g)) return null;
-  const avant = sep >= 0 ? reste.slice(0, sep) : reste;
-  return regle({ noms: avant.filter((a) => !OPTION_GIT.test(a)), opts: avant.filter((a) => OPTION_GIT.test(a)), chemins: sep >= 0 ? reste.slice(sep + 1) : null,
-    juger: (cibles, vide) => parCibles(cibles, g, r, vide) });
+  const reste = args.slice(k + 1), a = (longue, courte) => reste.some((o) => o === longue || (/^-[a-zA-Z]+$/.test(o) && o.includes(courte)));
+  if (!/^(checkout|restore)$/.test(args[k] ?? '')) return false;
+  if (args[k] === 'restore' && a('--staged', 'S') && !a('--worktree', 'W')) return false;
+  return reste.some((t) => !t.startsWith('-') && nomme(t, g, r));
 }
 
-const OUTIL = /^(eslint|prettier|stylelint|biome|ruff|oxlint|markdownlint(-cli2?)?)$/, SOUS_COMMANDE = /^(check|format|lint)$/;
-/** `--fix` ou `--write` : un outil connu lancé sur des cibles n'écrit que celles-ci (aucune : le dossier courant) ; un lanceur (npm run lint -- --fix),
- * on ne sait pas : le dossier courant. */
-function fixEcritPiece(c, noms, dir, r) {
-  const mots = [c, ...noms], k = mots.findIndex((m) => OUTIL.test(basename(m)));
-  return k < 0 ? ici(dir, r) : parCibles(mots.slice(k + 1).filter((m) => !SOUS_COMMANDE.test(m)), dir, r, ici(dir, r));
+/** Un segment de la commande réécrit-il la pièce ? Seulement par une forme de la liste fermée qui la nomme. */
+function segmentEcritPiece({ seg, c, args, noms, opts, dir }, r) {
+  const ici = (t) => nomme(t, dir, r), outil = basename(c ?? '');
+  for (const m of seg.matchAll(REDIRECTION)) if (ici(m[1])) return true;
+  if (outil === 'tee' || outil === 'rm') return noms.some(ici);
+  if (outil === 'mv' || outil === 'cp') return noms.length > 1 && ici(noms.at(-1));
+  if (outil === 'sed') return opts.some((o) => /^-[a-zA-Z]*i|^--in-place/.test(o)) && noms.some(ici);
+  return outil === 'git' && gitRemetPiece(args, dir, r);
 }
 
-const JETON = /[^\s'"`(),;=<>|&]+/g;
-// Avant le chemin : premier argument d'une écriture (writeFileSync('p'), os.remove('p')), ou destination d'une copie (copyFile(x, 'p')).
-const ECRIT_AVANT = [/(write\w*|append\w*|truncate\w*|unlink\w*|rm\w*|remove|createWriteStream)\s*\(\s*['"`]$/, /(copy\w*|rename\w*|move|replace)\s*\([^()]*,\s*['"`]$/];
-// Après le chemin : mode d'écriture (open('p', 'w')), ou méthode qui écrit (Path('p').write_text(…)).
-const ECRIT_APRES = [/^['"`]\s*,\s*['"`](r\+|[wax])/, /^['"`]\s*\)\s*\.\s*(write_\w+|unlink|touch|rename|replace)/, /^['"`]\s*\)\s*\.\s*open\(\s*['"`][wax]/];
-const LU_AVANT = /(read\w*|createReadStream|open|Path|load\w*|exists\w*|stat\w*|require)\s*\(\s*['"`]$/;
-// Le script écrit-il quelque part ? (process.stdout.write n'écrit aucun fichier.)
-const ECRIT = [/(?<!stdout\.|stderr\.)write/i, /append|truncate|unlink|\brm|remove|rename|copy|move/i, /open\s*\([^)]*,|exec|spawn|system|subprocess/];
-const un = (motifs, s) => motifs.some((m) => m.test(s));
-
-/** Script donné à python ou node (`-c`, `-e`, ou `-` et son heredoc), lu dans la commande entière : la pièce cible d'une écriture (writeFileSync('p'),
- * open('p', 'w'), Path('p').write_text, copyFile(x, 'p')) : 'autre' ; seulement lue (readFileSync('p'), open('p')) : null ; nommée sans qu'on sache
- * (variable), ou un dossier qui la contient nommé, dans un script qui écrit : 'doute'. Un chemin construit par le script n'est pas vu. */
-function scriptEcritPiece(cmd, dir, r) {
-  const occ = [...cmd.matchAll(JETON)].filter((m) => !/[*?[{]/.test(m[0]) || m[0].includes('/')).map((m) => {
-    const fin = m.index + m[0].length;
-    return { v: vise(m[0], dir, r), avant: cmd.slice(Math.max(0, m.index - 80), m.index), apres: cmd.slice(fin, fin + 40) };
-  });
-  const sur = occ.filter((o) => o.v === 'piece');
-  if (sur.some((o) => un(ECRIT_AVANT, o.avant) || un(ECRIT_APRES, o.apres))) return 'autre';
-  const flou = sur.length ? sur.some((o) => !LU_AVANT.test(o.avant)) : occ.some((o) => o.v === 'dossier');
-  return flou && un(ECRIT, cmd) ? 'doute' : null;
-}
-
-/** Un segment de la commande (segmentsBash : son dossier courant suit les `cd` d'avant) réécrit-il la pièce ? */
-function segmentEcritPiece({ seg, c, args, noms, opts, dir }, r, cmd) {
-  const interprete = /^(python3?|node)$/.test(c ?? '');
-  // cible directe (règle du hook, la pièce pour « clone ») ; d'un interprète, seule sa redirection est jugée ici, son script l'est plus bas
-  if (ecritureBash(interprete ? seg.replace(c, ':') : seg, r, dir)) return 'autre';
-  if (interprete) return opts.some((o) => /^-[ce]?$/.test(o)) ? scriptEcritPiece(cmd, dir, r) : null;
-  if (c === 'git') return gitEcritPiece(args, dir, r);
-  if (opts.some((o) => /^--(write|fix)(=|$)/.test(o))) return fixEcritPiece(c, noms, dir, r);
-  const genere = /^(ng|nest)$/.test(c === 'npx' ? noms[0] : c) && noms.some((a) => /^(g|generate)$/.test(a));
-  return c === 'patch' || genere ? ici(dir, r) : null;
-}
-
-/** La commande Bash écrit-elle la pièce (chemin réel `r`) ? 'autre', 'doute' ou null : le plus fort de ses segments. */
+/** La commande Bash réécrit-elle la pièce (chemin réel `r`) ? 'autre' (un de ses segments la nomme dans une forme de la liste fermée) ou null. */
 function bashEcritPiece(cmd, r, cwd) {
-  let v = null;
-  for (const s of segmentsBash(cmd, cwd)) {
-    const e = segmentEcritPiece(s, r, cmd);
-    if (e === 'autre') return e;
-    v = e ?? v;
-  }
-  return v;
+  for (const s of segmentsBash(cmd, cwd)) if (segmentEcritPiece(s, r)) return 'autre';
+  return null;
 }
 
 /** Écriture de la pièce (chemin réel `r`) par l'appel `a`, qui a un résultat : 'outil' (Edit, Write… réussi du fil : il connaît son changement),
- * 'autre' (contenu que le fil n'a pas vu : Bash, sous-agent de l'ancien format), 'doute' (elle a peut-être eu lieu : commande en échec — `false &&
- * echo x > pièce` n'a rien écrit, `echo x > pièce ; false` si —, git ou patch sur tout le dossier), ou null. Mis en cache par appel et pièce. */
+ * 'autre' (contenu que le fil n'a pas vu : Bash qui la nomme dans une forme de la liste fermée, sous-agent de l'ancien format), 'doute' (cette
+ * commande Bash a peut-être eu lieu : elle est en échec — `false && echo x > pièce` n'a rien écrit, `echo x > pièce ; false` si), ou null. Mis en
+ * cache par appel et pièce. */
 function ecriturePiece(a, r, ix) {
   if (!ECRITURES.includes(a.name) && a.name !== 'Bash') return null;
   const cle = `${a.i}\0${a.id}\0${r}`;

@@ -194,8 +194,17 @@ exports.chromium = { launch: async (o) => { exports.recus.push(o.args); const gl
 const npx = join(process.env.HOME ?? '/', '.npm', '_npx');
 const ps = (() => { try { return execFileSync('ps', ['-eo', 'args'], { encoding: 'utf8' }).split('\n'); } catch { return []; } })();
 const chemins = cheminsPlaywright(process.cwd(), process.env, ps, existsSync(npx) ? readdirSync(npx).map((x) => join(npx, x, 'node_modules', 'playwright')) : []).filter((c) => existsSync(c));
-// Le test ne passe outre que sans Chromium du tout : lancé sans les drapeaux de la recette, pour qu'un drapeau qui coupe WebGL fasse tomber les tests, pas les sauter.
-const sonde = await (async () => { for (const c of chemins) { try { const pw = createRequire(join(c, 'package.json'))(c); const b = await pw.chromium.launch({ headless: true }); await b.close(); return { navigateur: true }; } catch { /* paquet suivant */ } } return {}; })();
+// `navigateur` : le premier paquet dont le Chromium se lance (porte du 11-12 : le premier paquet trouvé, un cache npx dont le Chromium n'est pas installé,
+// faisait tomber le test « sans WebGL » sur « Chromium ne se lance pas »). Le test ne passe outre que sans Chromium du tout : lancé sans les drapeaux de la recette, pour qu'un drapeau qui coupe WebGL fasse tomber les tests, pas les sauter.
+// Un lancement raté laisse ses dossiers playwright-artifacts-* et playwright_chromiumdev_profile-* dans os.tmpdir() : la sonde essaie sous un TMPDIR à elle
+// (dossierTemp, retiré en fin de fichier), et la recette ne reçoit que le paquet qui se lance (porte du 11-12 : 9 lancements ratés, 18 dossiers laissés).
+const sonde = await (async () => {
+  const tmp = process.env.TMPDIR; process.env.TMPDIR = dossierTemp('ecran-sonde-');
+  try {
+    for (const c of chemins) { try { const pw = createRequire(join(c, 'package.json'))(c); const b = await pw.chromium.launch({ headless: true }); await b.close(); return { navigateur: c }; } catch { /* paquet suivant */ } }
+    return {};
+  } finally { if (tmp === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = tmp; }
+})();
 const largeurPng = (f: string) => readFileSync(f).readUInt32BE(16);
 
 // Le budget d'un test qui lance Chromium : la recette se donne elle-même 60 s pour charger la page (page.goto) et autant pour le sélecteur attendu ;
@@ -208,7 +217,7 @@ describe.skipIf(!sonde.navigateur)('L993 — la recette jouée (navigateur réel
     const sortie = dossierTemp('ecran-sortie-'), lignes: string[] = [];
     // un rouge (délai dépassé compris) montre les lignes de la recette déjà écrites : l'étape où elle s'est arrêtée
     onTestFailed(() => console.error(`recette d'écran, lignes écrites avant l'échec :\n${lignes.join('\n') || '(aucune)'}`));
-    const code = await main([...argv, '--sortie', sortie, '--pause', '200'], { env: { ...process.env, CADENCE_PORT: '' }, cwd: process.cwd(), out: (l: string) => lignes.push(l), chemins: o.chemins ?? chemins, ici: o.ici ?? dossierTemp('ecran-ici-') });
+    const code = await main([...argv, '--sortie', sortie, '--pause', '200'], { env: { ...process.env, CADENCE_PORT: '' }, cwd: process.cwd(), out: (l: string) => lignes.push(l), chemins: o.chemins ?? [sonde.navigateur!], ici: o.ici ?? dossierTemp('ecran-ici-') });
     return { code, texte: lignes.join('\n'), sortie };
   };
 
@@ -247,9 +256,9 @@ describe.skipIf(!sonde.navigateur)('L993 — la recette jouée (navigateur réel
     const r = await lancer(['--commande', ECRAN.commande, '--url', ECRAN.url], { chemins: ['/nulle/part/playwright'] });
     expect(r.code).toBe(3);
     expect(r.texte).toContain('aucun Chromium avec WebGL ; essayés : aucun paquet Playwright trouvé');
-    const sans = await lancerWebgl(chemins.slice(0, 1), ['--use-gl=disabled']);
+    const sans = await lancerWebgl([sonde.navigateur!], ['--use-gl=disabled']);
     expect(sans).not.toHaveProperty('navigateur');
-    expect(sans.essais).toEqual([`${chemins[0]} : Chromium lancé, mais sans WebGL`]);
+    expect(sans.essais).toEqual([`${sonde.navigateur} : Chromium lancé, mais sans WebGL`]);
   }, NAVIGATEUR_MS);
 
   it('option inconnue : code 2 avant de lancer quoi que ce soit', async () => {

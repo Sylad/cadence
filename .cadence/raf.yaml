@@ -6585,7 +6585,7 @@ lots:
     estimate: 0.5
     after: [ L1057 ]
     created: 2026-12-04
-    review: { date: 2026-12-10, verdict: "non conforme : revue auto c608de70 (.cadence/revues/cadence-L1061.md), reporté sur main ae24e4ec", commit: ae24e4ec774f8fe9445e0ce40c803b9875a5e0b3 }
+    review: { date: 2026-12-11, verdict: "non conforme : revue auto 03d2f833 (.cadence/revues/cadence-L1061.md), reporté sur main 9694001c", commit: 9694001cbacab9e7e7a3b178f4ac7b74a56f69c1 }
   - id: L1062
     title: "Garde : un git cherry-pick, merge ou commit du lead dans l'arbre principal pendant qu'un cadence verify --gate y tourne passe sans refus (vécu 04-12 14 h : intégration de L1031 pendant la porte de L1038 → verdict non probant, porte rejouée, ~5 min de Big-Blue perdues). raf écrit déjà en attente ; étendre la tenue de main à git (hook reference-transaction ou pre-commit qui refuse, avec le geste : attendre, ou intégrer sur une branche). Mesure : 0 porte « non probante » pour HEAD déplacé par le lead."
     status: done

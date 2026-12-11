@@ -6815,7 +6815,7 @@ lots:
     estimate: 1
     uses: [ banc ]
     created: 2026-12-07
-    review: { date: 2026-12-11, verdict: "conforme : revue auto 322563df (.cadence/revues/cadence-L1086.md), reporté sur main 322563df", commit: 6e2d5ee475b1c5ffe4c98977c6e8e2acaf5a6b51 }
+    review: { date: 2026-12-11, verdict: "conforme (revue auto du 11-12 19 h 51 sur 322563df : .cadence/revues/cadence-L1086.md du dossier parent)", commit: 6e2d5ee475b1c5ffe4c98977c6e8e2acaf5a6b51 }
     tasks:
       - { id: t1, title: "banc-mini-blue.sh : empreinte avec v2/scripts/ecran.mjs comme cli.ts (mesuré : 441e4b805fe9 contre 890705430360) ; test l901 avec la recette dans le dépôt factice — après L1084, même fichier", status: done }
     started: 2026-12-11

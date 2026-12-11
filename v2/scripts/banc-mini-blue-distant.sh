@@ -3,7 +3,8 @@
 #   banc-mini-blue-distant.sh lance <dossier-job>   copie figée de cadence, référentiel et sources, puis le banc ; écrit retour.tar.gz et fin.txt
 #   banc-mini-blue-distant.sh etat <dossier-job>    etat=en cours|fini rc=…|interrompu|jamais lancé, puis derniere=…, puis une ligne rouge=…
 #                                                   par ligne « ROUGE — » ou « SAUTÉ — » de run.log (L985 : un rouge se voit dès qu'il est écrit),
-#                                                   puis une ligne fuite=… par ligne « FUITE — » (L960 : processus laissés sous racine/runs, arrêtés)
+#                                                   puis une ligne fuite=… par ligne « FUITE — » (L960 : processus laissés sous racine/runs, arrêtés),
+#                                                   et retour=<octets> une fois retour.tar.gz écrit (L1084)
 # Tout vit sous $BASE (défaut ~/banc-mini-blue) : cadence/ (la copie), racine/ (BENCH_ROOT du banc), sources/ (miroirs des sources).
 set -uo pipefail
 export PATH=$HOME/.local/bin:$PATH
@@ -57,6 +58,40 @@ resourcer() {
     }
     print r s
   }' "$1" > "$1.tmp" && mv "$1.tmp" "$1"
+}
+
+# L1084 (vécu de L1082 : le rôle de la porte dans aether-b68-court non tranché, faute de sessions) : transcripts <projects> <racine> <run> <cible> <repère>
+# copie dans <cible>/bras/<cwd relatif à racine/runs/<run>>/ et <cible>/juges/<cwd relatif à racine/eval/<run>>/ chaque session de Claude Code
+# (<id>.jsonl, et son dossier <id>/ : sous-agents) écrite depuis le repère et lancée dans ce passage ; index : <cible>/sessions.tsv (session, bras|juges,
+# cwd relatif). Le nom du dossier de projet (tout caractère hors [A-Za-z0-9] devenu « - ») ne fait que trier : …/runs/<run>-prevol, …/runs/a_b et
+# …/runs/a-b y donnent le même préfixe ; seul le cwd écrit dans la session, normalisé, décide. Rien n'est écrasé ; écrit le nombre de sessions.
+transcripts() {
+  node -e '
+    const fs = require("fs"), p = require("path"); const [, proj, racine, run, cible, repere] = process.argv;
+    const slug = (s) => s.replace(/[^A-Za-z0-9]/g, "-"), t0 = fs.statSync(repere).mtimeMs;
+    let R; try { R = fs.realpathSync(racine); } catch { R = p.resolve(racine); } // le cwd d une session est un chemin physique
+    const zones = [["bras", p.join(R, "runs", run)], ["juges", p.join(R, "eval", run)]];
+    const cwdDe = (f) => { for (const l of fs.readFileSync(f, "utf8").split("\n")) { try { const j = JSON.parse(l); if (j && typeof j.cwd === "string") return j.cwd; } catch {} } return null; };
+    let dossiers = []; try { dossiers = fs.readdirSync(proj); } catch {}
+    const index = []; let n = 0;
+    for (const d of dossiers) {
+      if (!zones.some(([, z]) => d === slug(z) || d.startsWith(slug(z) + "-"))) continue;
+      let fichiers = []; try { fichiers = fs.readdirSync(p.join(proj, d)).filter((f) => f.endsWith(".jsonl")); } catch { continue; }
+      for (const f of fichiers) {
+        const src = p.join(proj, d, f), id = f.slice(0, -6);
+        if (fs.statSync(src).mtimeMs < t0) continue; // une session d un banc précédent
+        const c = cwdDe(src); if (c === null || !p.isAbsolute(c)) continue;
+        const cwd = p.resolve(c), z = zones.find(([, r]) => cwd === r || cwd.startsWith(r + "/")); if (!z) continue;
+        const rel = p.relative(z[1], cwd), dest = p.join(cible, z[0], rel);
+        fs.mkdirSync(dest, { recursive: true });
+        if (!fs.existsSync(p.join(dest, f))) fs.copyFileSync(src, p.join(dest, f));
+        if (fs.existsSync(p.join(proj, d, id))) fs.cpSync(p.join(proj, d, id), p.join(dest, id), { recursive: true, force: false });
+        index.push([id, z[0], rel || "."].join("\t")); n++;
+      }
+    }
+    if (n > 0) fs.writeFileSync(p.join(cible, "sessions.tsv"), index.sort().map((l) => l + "\n").join(""));
+    process.stdout.write(String(n));
+  ' "$@"
 }
 
 lance() {
@@ -129,12 +164,22 @@ lance() {
   (cd "$R" && [ -d rapports ] && find rapports -maxdepth 1 -type f -newer "$JOB/debut" -exec cp {} "$T/rapports/" \;)
   (cd "$R" && [ -d runs ] && find runs -mindepth 1 -maxdepth 1 -type d -newer "$JOB/debut" -print0 \
     | tar -cf - --null --exclude=node_modules --exclude=.git -T - | tar -xf - -C "$T")
+  # L1084 : les sessions des bras et des juges de chaque passage ramené, dans eval/<passage>/transcripts/ : zone certaine du banc comme eval/ et
+  # ~/.claude/projects (une session de juge cite les tests cachés ; sous runs/, zone « à vérifier », un bras suivant la lirait) ; une copie ratée
+  # n'arrête pas le retour
+  local run
+  for run in "$T"/runs/*/; do
+    [ -d "$run" ] || continue; run=$(basename "$run")
+    transcripts "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects" "$R" "$run" "$T/eval/$run/transcripts" "$JOB/debut" >/dev/null ||
+      echo "banc-mini-blue : transcripts du passage $run incomplets" >&2
+  done
   [ -f "$R/historique.jsonl" ] && tail -n +"$((HISTORIQUE_LIGNES + 1))" "$R/historique.jsonl" > "$T/historique-nouveau.jsonl"
   [ -f "$R/complet-refus.txt" ] && cp "$R/complet-refus.txt" "$T/"
   [ "$R/premier-rouge.jsonl" -nt "$JOB/debut" ] && tail -n 1 "$R/premier-rouge.jsonl" > "$T/premier-rouge-nouveau.jsonl"   # L987 : la ligne de ce banc complet
   cp "$JOB/run.log" "$T/"
   printf 'rc=%s\n' "$rc" > "$T/fin.txt"
-  tar -czf "$JOB/retour.tar.gz" -C "$T" . && rm -rf "$T"
+  # écrit d'un bloc : etat ne donne retour=<octets> que d'une archive entière (L1084)
+  tar -czf "$JOB/retour.tar.gz.tmp" -C "$T" . && mv "$JOB/retour.tar.gz.tmp" "$JOB/retour.tar.gz" && rm -rf "$T"
   fin "$rc" "derniere=$(grep -v '^[[:space:]]*$' "$JOB/run.log" | tail -1)"
 }
 
@@ -148,6 +193,8 @@ etat() {
   [ -n "$derniere" ] || derniere=$(sed -n 3p "$JOB/fin.txt" 2>/dev/null)   # arrêté avant le banc : la cause écrite par fin()
   [ -n "$derniere" ] || derniere=$(tail -1 "$JOB/distant.log" 2>/dev/null)
   echo "derniere=$derniere"
+  # L1084 : retour écrit, et sa taille : recup distingue « rien à ramener » d'une réception coupée ou tronquée (transcripts : retour de plusieurs Mo)
+  [ -f "$JOB/fin.txt" ] && [ -f "$JOB/retour.tar.gz" ] && echo "retour=$(stat -c %s "$JOB/retour.tar.gz" 2>/dev/null || echo '?')"
   grep -E '^(ROUGE|SAUTÉ) — ' "$JOB/run.log" 2>/dev/null | sed 's/^/rouge=/' || true
   grep -E '^FUITE — ' "$JOB/run.log" 2>/dev/null | sed 's/^/fuite=/' || true
 }

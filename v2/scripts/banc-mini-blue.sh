@@ -10,10 +10,11 @@
 #   banc-mini-blue.sh etat               une ligne par banc lancé : en cours, fini rc=…, interrompu, injoignable ; sa dernière ligne,
 #                                        puis chaque ligne « ROUGE — » ou « SAUTÉ — » déjà écrite (⚠, avec le chemin du rapport ; L985)
 #                                        et chaque « FUITE — » : processus laissés sous racine/runs, arrêtés là-bas à la fin du banc (L960)
-#   banc-mini-blue.sh recup              ramène chaque banc fini dans la racine locale (rapports/, runs/, historique.jsonl à sa date)
+#   banc-mini-blue.sh recup              ramène chaque banc fini dans la racine locale (rapports/, runs/, historique.jsonl à sa date) ; les
+#                                        sessions des bras et des juges dans eval/<passage>/transcripts/ (L1084)
 #   banc-mini-blue.sh attendre [<job>]   attend la fin des bancs en cours (sondage chaque minute), puis recup ; à lancer en arrière-plan ;
 #                                        sort (7) dès qu'un rouge définitif paraît, sans attendre la fin du banc (L985)
-# Codes : 3 un banc tourne déjà ; 5 mini-blue injoignable, état d'un banc inconnu ou envoi impossible (lance refuse, recup le dit) ;
+# Codes : 3 un banc tourne déjà ; 5 mini-blue injoignable, état d'un banc inconnu, envoi impossible, retour reçu incomplet (recup, L1084) ;
 # 6 attendre : mini-blue injoignable à BANC_MB_ESSAIS sondages de suite (défaut 15). Injoignable n'est jamais pris pour fini.
 # 7 attendre : rouge définitif (ligne « ROUGE — » ou « SAUTÉ — » de run.log) : neuf pendant le banc (relancer attendre pour ramener ses
 # rapports à la fin : un rouge déjà montré n'arrête plus), ou porté par un banc ramené.
@@ -49,7 +50,7 @@ else
   esac
 fi
 
-usage() { sed -n '5,19p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '5,20p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 # --- transport : ssh + scp vers le WSL de mini-blue, ou la même machine (tests) ---
 # En transport local, « mini-blue injoignable » = dossier d'échange absent : chaque geste rend alors 255, comme ssh.
@@ -280,11 +281,20 @@ inserer_historique() {
 }
 
 # ramène un banc fini : rapports et runs sans rien écraser, lignes d'historique absentes ajoutées, trace du banc complet
-recup_job() { # recup_job <job> <ligne etat=fini …> <ligne derniere=…>
-  local j=$1 T rc f n=0 complet=0
+# L1084 : <octets> (ligne retour= de l'état, scripts distants depuis L1084) : le retour existe là-bas ; une réception en échec, tronquée ou
+# illisible est alors une coupure, pas « rien à ramener » : le job n'est pas marqué ramené, recup le reprendra (code 5).
+# Pose alors COUPEE=1 et rend 0 : appelée sous if ou ||, la fonction perdrait set -e (un cp en échec passerait pour ramené).
+recup_job() { # recup_job <job> <ligne etat=fini …> <ligne derniere=…> [<octets du retour>]
+  local j=$1 T rc f n=0 complet=0 octets=${4:-} nt
   ( . "$JOBS/$j/args.sh"; [ -z "$COMMANDE" ] && [ "${BENCH_ARGS[0]:-}" = complet ] ) && complet=1
   T=$(mktemp -d)
-  if ! recevoir "$j" retour.tar.gz "$T/retour.tar.gz" 2>/dev/null; then # arrêté avant le banc (prérequis, copie, référentiel) : rien à ramener
+  if [ -n "$octets" ]; then
+    if ! recevoir "$j" retour.tar.gz "$T/retour.tar.gz" 2>/dev/null || [ "$(wc -c < "$T/retour.tar.gz" 2>/dev/null | tr -d ' ')" != "$octets" ] ||
+      ! tar -tzf "$T/retour.tar.gz" >/dev/null 2>&1; then
+      echo "banc-mini-blue : $j fini, retour de $octets octets écrit sur mini-blue mais reçu incomplet (réseau coupé ?) : rien ramené, relancer banc-mini-blue.sh recup" >&2
+      rm -rf "$T"; COUPEE=1; return 0
+    fi
+  elif ! recevoir "$j" retour.tar.gz "$T/retour.tar.gz" 2>/dev/null; then # arrêté avant le banc (prérequis, copie, référentiel) : rien à ramener
     rc=$(sed -n 's/^etat=fini rc=\([0-9]*\).*/\1/p' <<<"$2")
     printf 'rc=%s\nhistorique=0\n' "$rc" > "$JOBS/$j/recupere"
     # un banc complet qui n'a pas mesuré laisse sa trace (L804), au format de noterRefus : date ISO, puis la cause
@@ -295,16 +305,18 @@ recup_job() { # recup_job <job> <ligne etat=fini …> <ligne derniere=…>
   mkdir -p "$T/x" "$RACINE/rapports" "$RACINE/runs"; tar -xzf "$T/retour.tar.gz" -C "$T/x"
   [ -d "$T/x/rapports" ] && cp -r --update=none "$T/x/rapports/." "$RACINE/rapports/"
   [ -d "$T/x/runs" ] && cp -r --update=none "$T/x/runs/." "$RACINE/runs/"
+  [ -d "$T/x/eval" ] && mkdir -p "$RACINE/eval" && cp -r --update=none "$T/x/eval/." "$RACINE/eval/"   # L1084 : sessions des bras et des juges
   [ -s "$T/x/historique-nouveau.jsonl" ] && n=$(inserer_historique "$RACINE/historique.jsonl" "$T/x/historique-nouveau.jsonl")
   [ -s "$T/x/premier-rouge-nouveau.jsonl" ] && cat "$T/x/premier-rouge-nouveau.jsonl" >> "$RACINE/premier-rouge.jsonl"   # L987 : délai du premier rouge
   # un banc complet là-bas dit l'état de la trace de refus (L804) : posée s'il n'a pas mesuré, retirée s'il a mesuré
   [ "$complet" = 0 ] || {
     if [ -f "$T/x/complet-refus.txt" ]; then cp "$T/x/complet-refus.txt" "$RACINE/"; else rm -f "$RACINE/complet-refus.txt"; fi; }
   rc=$(sed -n 's/^rc=//p' "$T/x/fin.txt" 2>/dev/null)
-  { echo "rc=$rc"; echo "historique=$n"; for f in $(cd "$T/x" && find rapports -type f -name '*.md' 2>/dev/null | sort); do echo "rapport=$RACINE/$f"; done
+  nt=$({ find "$T/x/eval" -mindepth 3 -path '*/transcripts/*' -name '*.jsonl' -not -path '*/subagents/*' 2>/dev/null || true; } | wc -l | tr -d ' ')   # L1084
+  { echo "rc=$rc"; echo "historique=$n"; echo "transcripts=$nt"; for f in $(cd "$T/x" && find rapports -type f -name '*.md' 2>/dev/null | sort); do echo "rapport=$RACINE/$f"; done
     grep -E '^(ROUGE|SAUTÉ) — ' "$T/x/run.log" 2>/dev/null | sed 's/^/rouge=/' || true
     grep -E '^FUITE — ' "$T/x/run.log" 2>/dev/null | sed 's/^/fuite=/' || true; } > "$JOBS/$j/recupere"
-  echo "== $j : fini rc=$rc ; $n ligne(s) d'historique ajoutée(s) ; rapports :"
+  echo "== $j : fini rc=$rc ; $n ligne(s) d'historique ajoutée(s) ; $nt session(s) de bras et de juges dans eval/<passage>/transcripts/ ; rapports :"
   sed -n 's/^rapport=/   /p' "$JOBS/$j/recupere"
   grep -v '^[[:space:]]*$' "$T/x/run.log" 2>/dev/null | tail -3 | sed 's/^/   | /' || true
   if grep -q '^rouge=' "$JOBS/$j/recupere"; then RAMENES_ROUGES=1; echo "   rouge(s) :"; montrer_rouges < <(grep '^rouge=' "$JOBS/$j/recupere"); fi
@@ -322,7 +334,10 @@ recup() {
     if [ "$c" != 0 ]; then
       echo "banc-mini-blue : mini-blue injoignable, état de $j inconnu : rien ramené" >&2; inj=$((inj + 1)); continue
     fi
-    case $ETAT in "etat=fini "*) recup_job "$j" "$(sed -n 1p <<<"$ETAT")" "$(sed -n 2p <<<"$ETAT")"; vus=$((vus + 1)) ;; esac
+    case $ETAT in "etat=fini "*)
+      COUPEE=0; recup_job "$j" "$(sed -n 1p <<<"$ETAT")" "$(sed -n 2p <<<"$ETAT")" "$(sed -n 's/^retour=//p' <<<"$ETAT")"
+      if [ "$COUPEE" = 0 ]; then vus=$((vus + 1)); else inj=$((inj + 1)); fi ;;
+    esac
   done
   [ "$vus" -gt 0 ] || [ "$inj" -gt 0 ] || echo "banc-mini-blue : aucun banc fini à ramener"
   [ "$inj" = 0 ] || exit 5

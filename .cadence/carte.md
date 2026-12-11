@@ -771,3 +771,19 @@
 - Projets : la relecture (`projetsDuDossier(…, strict)`) lève sur un cadence.yaml mal formé → liste gardée ; `projetsRelus` (salle-serveur.ts) ne prend une liste qui perd un projet ou change l'ordre que si la relecture suivante rend la même (`seulementDesAjouts`, ~20 s pour un retrait) ; un ajout seul entre tout de suite.
 - Écran inchangé (pas de maquette pour cette passe). Tests : test/salle-revue-11-12-l1126.test.ts, blocs « 19 h 26 » (scénario de la revue sans et avec ligne de date ; vrai lecteur sur un vrai dossier). Quatre tests de la passe d'avant mis à jour (chaîne retirée, retrait confirmé).
 
+## Mesure des écritures après compaction : suite de la revue 78eb5b0c (L1088)
+
+- Décision (majeur) : chaque écriture de la pièce depuis la compaction sépare deux versions (`etat`, scripts/relecture-compaction.mjs). Relue en entier puis modifiée par un Edit ou un Write du fil : reste relue. Réécrite par Bash ou un sous-agent de l'ancien format : plus rien d'acquis. Écriture douteuse (Bash en échec ; git, patch, --fix sur le dossier de la pièce sans la nommer) : jugée dans les deux cas, « incertaine » s'ils diffèrent. Une écriture de la pièce ne compte, comme une lecture, qu'une fois son résultat écrit avant l'appel jugé.
+- (Le paramètre `large` ajouté à `ecritureBash` par cette passe est retiré par la revue 81e57495, section suivante.)
+- Décision : `premieres_sans_relecture` compte les fenêtres `refus_hook` (règle du hook : pas de séparation des versions), plus `premiere === 'sans_relecture'`. Une pièce ne compte qu'à partir de la ligne qui la désigne (`piecesDatees` ; horodatage pour un sous-agent). `totalLines` : seule la dernière suite de Read au même nombre de lignes couvre. Dernière ligne coupée écartée. Sortie déportée = commence par `<persisted-output>` puis « Output too large ». Fil principal illisible d'un sous-agent : `incomplet`. CLI : `process.exitCode` (sortie entière sous un tube).
+- La mesure sur `eval/` du banc n'est toujours pas faite (hors du dépôt, lecture interdite à la session) : elle revient au lead.
+- Tests : test/relecture-compaction-l1088.test.ts (bloc « revue 78eb5b0c »).
+
+## Mesure des écritures après compaction : suite de la revue 81e57495 (L1088)
+
+- Décision (majeur) : une commande Bash ne réécrit la pièce que si elle la vise (`bashEcritPiece`, scripts/relecture-compaction.mjs) : 'autre' (pièce nommée ou cible), 'doute' (elle agit sur un dossier qui la contient : `eslint --fix .`, `git checkout <branche>`, `git stash`, script qui écrit sous ce dossier), sinon rien (`eslint --fix src/a.ts`, `git checkout -b feat`, `git checkout -- a.ts`, heredoc d'analyse). Tableau complet : docs/mesures/relecture-compaction-l1088.md, « Commande Bash et pièce ».
+- Décision (mineurs) : un `node -e` / `python -c` / heredoc est lu : pièce cible d'une écriture = réécrite, seulement lue = rien, nommée sans qu'on sache dans un script qui écrit = doute. Les chemins se lisent depuis le dossier du segment (`cd` d'avant) et de `git -C`.
+- Décision : v2/hooks/lecture.mjs est remis comme sur main (plus de paramètre `large`) : le découpage en segments est recopié dans le script (`segmentsBash`), pour que la mesure ne change ni le hook, ni son budget (527, atteint), ni l'empreinte du banc avant la publication 3.2.0. « Écrit dans le clone » garde la règle large du hook.
+- Test mis à jour : `git checkout -- a.ts` (un autre fichier nommé) n'est plus « incertaine » ; le cas douteux du test est `git checkout autre`.
+- La passe 81e57495 n'était pas sur main : reprise par cherry-pick dans ce run ; le fragment changelog.d/L1088.md ne porte que les corrections (l'entrée d'origine est publiée dans 3.2.0).
+- Tests : test/relecture-compaction-l1088.test.ts (bloc « revue 81e57495 »). La mesure sur `eval/` du banc reste à faire par le lead.

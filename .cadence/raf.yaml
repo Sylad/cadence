@@ -7184,6 +7184,16 @@ lots:
     status: todo
     estimate: 0.2
     created: 2026-12-11
+  - id: L1147
+    title: "Banc v2 : scripts/connaissances-run.mjs (importé par v2/scripts/perimetre.mjs:11 et bras.ts) entre dans l'empreinte et dans nonCommite ; v2/vitest.config.ts pose NODEVICE_SELECT pour la suite v2 lancée seule (ecran-juge-l1086 attend 120 s sous WSLg) — hors périmètre de la revue L1090 du 11-12 19 h 43 (recréé : le 1er commit ed27673a a été effacé par un reset de integrer-revu.sh)"
+    status: todo
+    estimate: 0.2
+    created: 2026-12-11
+  - id: L1148
+    title: "Garde de tenue (ref-guard.ts:242, leftState) : quand l'arbre est sale avant la commande refusée (update-ref, branch -f, symbolic-ref), ne plus attribuer le travail en cours à cette commande ni conseiller git reset --merge (qui vide l'index) — hors périmètre de la revue L1064 du 11-12 20 h 28"
+    status: todo
+    estimate: 0.1
+    created: 2026-12-11
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

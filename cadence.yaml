@@ -80,6 +80,7 @@ migrate:
     - docs/perf/**
     - docs/etudes/**
     - changelog.d/**                            # L1040 : un fragment de CHANGELOG est de l'historique, comme CHANGELOG.md une fois publié
+    - docs/whats-new.md                         # 3.2.0 : l'historique des versions, écrit par cadence release depuis changelog.d/ (même statut)
     - scripts/golden-master-cas.mjs             # L1032 : la fixture du golden master pose un plan à l'ancien chemin pour jouer cadence migrate
     - test/golden/**                            # L1032 : sorties enregistrées (aide, cadence migrate) qui citent l'ancien chemin sans le lire
     - test/fixtures/critere-negatif-l759/**     # L759/t2 : plan figé au 07-12, des titres de lots citent l'ancien chemin sans le lire

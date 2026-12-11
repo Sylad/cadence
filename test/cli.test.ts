@@ -339,7 +339,7 @@ describe('raf show', () => {
   it('l\'aide et le README ne promettent pas « en entier » : ils listent ce que show affiche', () => {
     const aide = raf(gitRepo(), '--help').out;
     expect(aide).not.toContain('en entier');
-    expect(docText()).not.toMatch(/raf show[^\n]*in full/);
+    expect(docText()).not.toMatch(/raf show[^\n.]*in full/); // 3.2.0 : une même phrase ; whats-new met une version entière sur une ligne
   });
 
   it('README — la liste des champs renommables de plan.fields cite gate et goal, et dit que spec: true d\'un gate demande plan.fields.spec', () => {

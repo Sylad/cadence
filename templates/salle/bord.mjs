@@ -49,10 +49,16 @@ export function runDeLaLigne(e, runs) {
   return runs.filter((r) => duLot(e, r) && Date.parse(r.debut) <= t).sort((a, b) => b.debut.localeCompare(a.debut) || b.id.localeCompare(a.id))[0];
 }
 
-/** Les lignes des sources déclarées qui parlent de ce run : celles dont il est le run (runDeLaLigne), parmi tous les runs de la vue (`runs`). */
+/** Ce que dit, au survol de son heure, une ligne du fil dont le jour n'est pas sûr (`heureSeule`). */
+export const TITRE_HEURE_SEULE = 'heure sans date dans le journal : ligne hors des compteurs du jour et des runs';
+
+/**
+ * Les lignes des sources déclarées qui parlent de ce run : celles dont il est le run (runDeLaLigne), parmi tous les runs de la vue (`runs`). Une ligne
+ * d'heure seule (`heureSeule` : jour pas sûr) n'est à aucun run.
+ */
 export function lignesDuRun(r, evenements, runs = [r]) {
   const meme = (x) => !!x && x.id === r.id && x.machine === r.machine, tous = runs.some(meme) ? runs : [...runs, r];
-  return evenements.filter((e) => e.source && !e.panne && meme(runDeLaLigne(e, tous)));
+  return evenements.filter((e) => e.source && !e.panne && !e.heureSeule && meme(runDeLaLigne(e, tous)));
 }
 
 /** L'état d'une case d'après des étapes du run : rouge ou en cours si l'une l'est, faite si toutes le sont, sinon en attente. */

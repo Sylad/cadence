@@ -68,7 +68,9 @@ function runDeLEtape(runs: RunSalle[], e: Evenement): RunSalle | undefined {
  */
 export function etapesDesSources(runs: RunSalle[], evs: Evenement[]): RunSalle[] {
   // une ligne REVUE d'une source est l'étape « Revue » de son run, une ligne LIVRÉ son étape « En prod » (passe « maquette + spec »)
-  const decl = evs.flatMap((e) => (e.type === 'etape' && e.texte ? [e] : ETAPE_DE_TYPE[e.type] ? [{ ...e, texte: ETAPE_DE_TYPE[e.type]! }] : []));
+  // revue du 11-12 20 h 14 : une ligne d'heure seule (jour pas sûr) ne s'accroche à aucun run
+  const decl = evs.filter((e) => !e.heureSeule)
+    .flatMap((e) => (e.type === 'etape' && e.texte ? [e] : ETAPE_DE_TYPE[e.type] ? [{ ...e, texte: ETAPE_DE_TYPE[e.type]! }] : []));
   if (!decl.length) return runs;
   const proprietaire = new Map(decl.map((e) => [e, runDeLEtape(runs, e)]));
   return runs.map((r) => {
@@ -151,7 +153,7 @@ const memeLot = (e: Evenement, r: RunSalle) => e.lot === cleLot(r) || (!!r.lot &
 
 /**
  * Les compteurs du jour, minuit local (revue du 10-12 23 h 45) : chaque run une fois, même vu par plusieurs machines ; chaque ligne une fois, même
- * lue dans plusieurs sources ; rien d'hier.
+ * lue dans plusieurs sources ; rien d'hier, et aucune ligne d'heure seule (`heureSeule` : son jour n'est pas sûr, revue du 11-12 20 h 14).
  * - Lancés (revue de L1126/t3, majeur 2) : chaque ligne LANCÉ du jour, plus chaque run lu lancé aujourd'hui qu'aucune d'elles ne nomme (même lot,
  *   à 10 min près, une ligne pour un run) : un lot lancé deux fois compte deux. Les lignes ne font que compter (L1126/t8) : aucune ne crée,
  *   ne retire ni ne change un run.
@@ -159,7 +161,7 @@ const memeLot = (e: Evenement, r: RunSalle) => e.lot === cleLot(r) || (!!r.lot &
  * - Revues : les lignes REVUE, plus la revue notée par un run quand aucune ligne REVUE de son lot n'est du jour.
  */
 export function compteursDuJour(runs: RunSalle[], sources: Evenement[], maintenant: Date): { lances: number; integresSeuls: number; revues: number } {
-  const lignes = dedoublonner(sources).filter((e) => !e.panne && memeJour(e.heure, maintenant)), tous = uniques(runs);
+  const lignes = dedoublonner(sources).filter((e) => !e.panne && !e.heureSeule && memeJour(e.heure, maintenant)), tous = uniques(runs);
   const lances = tous.filter((r) => memeJour(r.debut, maintenant));
   const lancees = lignes.filter(estLance), prises = new Set<Evenement>();
   const sansLigne = lances.filter((r) => {

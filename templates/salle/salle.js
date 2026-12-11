@@ -3,7 +3,7 @@
 // sa colonne avec le temps passé dans son étape, saute à la colonne suivante quand l'étape change (0,6 s, sa traînée avec lui), un éclair marque
 // une intégration, une ligne neuve entre dans le fil, un compteur qui change s'anime. Les règles (colonnes, cases, états) sont dans
 // disposition.mjs et bord.mjs, sans DOM.
-import { bandeauNonLues, caseDeLigne, casesDuRun, cielInconnu, CLE_TRI_OCEAN, couleurDuMot, etatsDeLaVue, journalDuRun, libelleEnVol, ligneRepliee, metaDuRun, motDe, panneDe as panneDeLaMachine, raisonNonLue, reponseQuestion, texteQuestion, titreReplies, trierOcean, triOcean } from './bord.mjs';
+import { bandeauNonLues, caseDeLigne, casesDuRun, cielInconnu, CLE_TRI_OCEAN, couleurDuMot, etatsDeLaVue, journalDuRun, libelleEnVol, ligneRepliee, metaDuRun, motDe, panneDe as panneDeLaMachine, raisonNonLue, reponseQuestion, texteQuestion, TITRE_HEURE_SEULE, titreReplies, trierOcean, triOcean } from './bord.mjs';
 import { boitesEtiquettes, cleRun, colonnesDe, couleurAppareil, couper as couperTexte, disposerCarte, etiquetteRun, horsDuCiel, lueA, memoireCarte,
   RANGEES_DEFAUT, recouvre, sousEtiquette, surLaCarte, texteLueA } from './disposition.mjs';
 
@@ -281,7 +281,7 @@ function fil() {
   const evs = vue.evenements.slice(0, FIL);
   $('fil').innerHTML = evs.length ? evs.map((e) => {
     const neuf = evVus && !evVus.has(cle(e));
-    return `<li class="${neuf ? 'neuf' : ''}${e.panne ? ' panne' : ''}"${e.run ? ` data-run="${esc(cleEv(e))}"` : ''}><span class="t">${hhmm(e.heure)}</span>`
+    return `<li class="${neuf ? 'neuf' : ''}${e.panne ? ' panne' : ''}"${e.run ? ` data-run="${esc(cleEv(e))}"` : ''}><span class="t"${e.heureSeule ? ` title="${esc(TITRE_HEURE_SEULE)}"` : ''}>${hhmm(e.heure)}</span>`
       + `<span class="k" style="color:var(${couleurDuMot(e.type)})">${esc(motDe(e.type))}</span><span class="x" title="${esc([e.machine, e.lot, e.texte].filter(Boolean).join(' '))}">${esc([e.machine, e.lot, e.texte].filter(Boolean).join(' '))}</span></li>`;
   }).join('') : '<li class="vide-fil">Aucun événement dans les dernières 24 h.</li>';
   evVus = new Set(vue.evenements.map(cle));

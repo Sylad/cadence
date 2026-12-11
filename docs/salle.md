@@ -124,10 +124,11 @@ or an engine's line with spaces, `2026-12-10 11:16 LANCÉ [machine] project:lot 
 
 ```
 2026-12-10T14:27:41+01:00	lance	tour	atlas-web:L212	launched by the engine
-14:26	etape	tour	atlas-web:L212	Pré-lecture
+2026-12-10 14:26	etape	tour	atlas-web:L212	Pré-lecture
 ```
 
-- **heure**: ISO 8601, or `HH:MM[:SS]`, local time (dated as told below). Lines older than 24 h are left out.
+- **heure**: the full date, ISO 8601 or `YYYY-MM-DD HH:MM[:SS]` in local time; `HH:MM[:SS]` alone is read too, but counts only
+  when a date line dates it (below). Lines older than 24 h are left out.
 - **type**: free (`lance`, `question`…). The type `etape` declares a step named by the text: it enters the chain of the run with the
   same machine and lot, at its time.
 - **machine**: the name of a declared machine; `-` or empty: no machine. A line is never given the machine of its source (an engine
@@ -139,16 +140,23 @@ Each line appears in the log of the page, next to the events of the runs. The ro
 written waits for the next read. An unreadable source (missing, a folder, no right to read) gives one `source` line, dated from
 when its message appeared: read again every 2 s, it stays the same line and pushes nothing to the page; the title counts it
 (« 1 source illisible ») as long as it lasts, even past 24 h, and the log keeps it at the top, even under 200 newer events.
-A line with a time only (`23:58`) is dated on its own, never from the lines around it: a line written late or out of order
-(`14:15` after `14:30`) moves no other line. After a **date line**, `2026-12-10` alone on its line (or `# 2026-12-10`), it is of
-that day, up to the next date line. Before any date line, it is of the day the file was last modified when its hour is not after
-that time, of the day before otherwise: a log written yesterday at 09:00 and read today at 10:00 holds a line of yesterday, 25 h
-old, left out. Up to 10 minutes ahead of the file is accepted as written, for clocks a little off, on both sides of midnight:
-`00:02` in a file modified at 23:55 is two minutes past the coming midnight, not this morning. An ISO time is read as written and
-dates no other line. Two limits. Without a date line, in a log kept for more than a day, a line of a past day whose hour is not
-after the time of the file is read as of the day of the file (`09:00` yesterday, in a file written today at 09:40). With date
-lines, a line written after midnight under yesterday's date line stays of yesterday. So write a date line at the start of each
-day, or ISO times, in a log you keep for more than a day. A step declared by a source goes to one run only: the last run of that lot launched at most 10 minutes
+**Write the full date on each line** (`2026-12-10 14:27`, or ISO): such a line is dated for good, wherever it sits in the file.
+A line with a time only (`23:58`) has no date of its own, and the room does not guess one. It is dated for good in one case:
+a **date line**, `2026-12-10` alone on its line (or `# 2026-12-10`), comes before it in the part of the file that is read, and
+its hour does not go back under that date line. An hour that goes back (`14:15` after `14:30`) is still of that day when the next
+day at that hour had not come yet when the file was last modified: it can only be a line written late.
+
+Every other time-only line is a **time alone**: no date line before it (none in the file, or the megabyte read starts after
+it, or the first date line was added below it), or an hour that goes back under a date line once the next day has come (written
+after midnight, or written late: the room cannot tell). A time alone **stays in the log of the page**, shown with its hour, which
+says so on hover; it enters **no counter of the day** (« Lancés aujourd'hui », « intégrés », « revues »), **no step of a run** and
+no « À bord » box or log. Its place in the log is the only thing the room works out, each line on its own, so a line written late
+moves no other: with no date line at all, the last time it was that hour when the file was last modified (up to 10 minutes ahead
+of the file is accepted, for clocks a little off; a log written yesterday at 09:00 and read today at 10:00 holds a line 25 h old,
+left out); before the first date line read, the day before that date; under a date line, the day after it. A machine whose
+cadence is older than this rule exports its lines without the mark: they count as dated.
+
+A step declared by a source goes to one run only: the last run of that lot launched at most 10 minutes
 after it (the engine picks the lot, then launches), on its machine when the line names one, on any machine otherwise; two runs of a
 lot never share it, on one machine or on two.
 

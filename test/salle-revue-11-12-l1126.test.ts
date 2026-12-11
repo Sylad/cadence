@@ -21,6 +21,8 @@ import type { EtatMachine, Evenement, RunSalle, VueSalle } from '../src/salle/sa
 import { tempDir } from './helpers.js';
 import { runDistant } from './salle-helpers.js';
 import { AVEC_CHROME, pageDeVues } from './salle-navigateur.js';
+// @ts-expect-error module de la page, sans types
+import { journalDuRun, lignesDuRun, TITRE_HEURE_SEULE } from '../templates/salle/bord.mjs';
 
 const a = (hm: string, jour = 11) => new Date(`2026-12-${String(jour).padStart(2, '0')}T${hm}:00+01:00`);
 const fermer: (() => Promise<void>)[] = [];
@@ -50,7 +52,7 @@ const etapesDeSource = (v: VueSalle) => v.machines.flatMap((m) => m.runs).flatMa
 const filEtapes = (v: VueSalle) => v.evenements.filter((e) => e.type === 'etape').map((e) => e.texte);
 
 describe('revue du 11-12 (1) : cadence salle --etat exporte la ligne brute, la salle qui la lit la fusionne avec la sienne', () => {
-  const T = a('14:40'), LIGNES = ['14:26\tetape\ttour\tatlas-web:L212\tPré-lecture', '14:27\tlance\ttour\tatlas-web:L212\tlancé par le moteur'];
+  const T = a('14:40'), LIGNES = ['2026-12-11 14:26\tetape\ttour\tatlas-web:L212\tPré-lecture', '2026-12-11 14:27\tlance\ttour\tatlas-web:L212\tlancé par le moteur'];
   const L212 = run('t1', 'atlas-web:L212', a('14:27'));
 
   it('--etat rend « Pré-lecture », sans « (source) » : le texte de la ligne du journal', () => {
@@ -82,7 +84,7 @@ describe('revue du 11-12 (1) : cadence salle --etat exporte la ligne brute, la s
   });
 
   it('deux étapes différentes du même lot restent deux lignes et deux étapes (la fusion ne mange que la même ligne)', async () => {
-    const f = journal([...LIGNES, '14:30\tetape\ttour\tatlas-web:L212\tRelecture'], T);
+    const f = journal([...LIGNES, '2026-12-11 14:30\tetape\ttour\tatlas-web:L212\tRelecture'], T);
     const v = await salle({ sources: [{ fichier: f }], distante: (t) => ({ ...etatDeCetteMachine(config([{ fichier: f }]), [], {}, t), runs: [L212] }), maintenant: T });
     expect(filEtapes(v)).toEqual(['Relecture (source)', 'Pré-lecture (source)']);
     expect(etapesDeSource(v).sort()).toEqual(['Pré-lecture', 'Relecture']);
@@ -90,6 +92,7 @@ describe('revue du 11-12 (1) : cadence salle --etat exporte la ligne brute, la s
 });
 
 describe('revue du 11-12 (2) : une heure HH:MM ne date jamais d’aujourd’hui une ligne d’hier', () => {
+  const SANS_DATE = ['09:00\tlance\ttour\tp:L1\tlancé', '09:10\tetape\ttour\tp:L1\tPré-lecture', '18:00\tfini\ttour\tp:L1\tfini', '09:05\tlance\ttour\tp:L1\trelancé'];
   const heures = (f: string, t: Date) => lireSources([{ fichier: f }], t).map((e) => `${new Date(e.heure).getDate()} ${new Date(e.heure).toTimeString().slice(0, 5)} ${e.type}`);
 
   it('journal écrit hier à 9 h, lu aujourd’hui à 10 h : la ligne « 09:00 » est d’hier (25 h), elle n’est plus lue ; écrite ce matin à 9 h, elle l’est', () => {
@@ -111,9 +114,37 @@ describe('revue du 11-12 (2) : une heure HH:MM ne date jamais d’aujourd’hui 
     expect(heures(f, a('10:00'))).toEqual(['10 18:00 fini', '11 09:05 lance']);
   });
 
-  it('le même journal sans ligne de date : l’heure d’après celle du fichier est d’hier, celles d’hier matin sont lues du jour du fichier (limite écrite dans la doc)', () => {
-    const f = journal(['09:00\tlance\ttour\tp:L1\tlancé', '09:10\tetape\ttour\tp:L1\tPré-lecture', '18:00\tfini\ttour\tp:L1\tfini', '09:05\tlance\ttour\tp:L1\trelancé'], a('09:05'));
+  // revue du 11-12 20 h 14 : sans ligne de date, aucune de ces lignes n'a de jour sûr — elles restent au fil, placées par le fichier, marquées
+  // d'heure seule ; plus rien n'en est déduit (ce test disait « lues du jour du fichier (limite écrite dans la doc) » : la limite n'existe plus)
+  it('le même journal sans ligne de date : les quatre lignes restent lues, placées par le fichier, toutes marquées d’heure seule', () => {
+    const f = journal(SANS_DATE, a('09:05'));
     expect(heures(f, a('10:00'))).toEqual(['11 09:00 lance', '11 09:10 etape', '10 18:00 fini', '11 09:05 lance']);
+    expect(lireSources([{ fichier: f }], a('10:00')).map((e) => e.heureSeule)).toEqual([true, true, true, true]);
+  });
+
+  // le scénario de la revue de 18 h 07 (majeur 2), tel quel, sans ligne de date : hier « 09:00 lance », « 09:10 etape », « 18:00 fini », aujourd'hui « 09:05 lance »
+  it('dans la salle, ce journal jamais vidé SANS ligne de date : « Lancés aujourd’hui » vaut 1 (pas 2), l’étape d’hier ne s’accroche pas au run de 09:05 ; les lignes restent au fil', async () => {
+    const distante = (t: Date): EtatMachine => ({ lu: t.toISOString(), runs: [run('t2', 'p:L1', a('09:05'))] });
+    const v = await salle({ sources: [{ fichier: journal(SANS_DATE, a('09:05')) }], distante, maintenant: a('10:00') });
+    expect([v.compteurs!.lances, etapesDeSource(v)]).toEqual([1, []]);
+    const fil = v.evenements.filter((e) => e.source);
+    expect(fil.map((e) => e.texte).sort()).toEqual(['Pré-lecture (source)', 'fini', 'lancé', 'relancé']);
+    expect(fil.every((e) => e.heureSeule === true)).toBe(true);
+    // sans le run lu sur la machine, aucune ligne d'heure seule ne compte : 0 lancé
+    const sansRun = await salle({ sources: [{ fichier: journal(SANS_DATE, a('09:05')) }], distante: (t) => ({ lu: t.toISOString(), runs: [] }), maintenant: a('10:00') });
+    expect(sansRun.compteurs!.lances).toBe(0);
+  });
+
+  it('l’autre sens : les mêmes lignes avec la date sur chaque ligne (« AAAA-MM-JJ HH:MM », ou ISO) comptent et s’accrochent, chacune à son jour', async () => {
+    const distante = (t: Date): EtatMachine => ({ lu: t.toISOString(), runs: [run('t2', 'p:L1', a('09:05'))] });
+    const datees = ['2026-12-10 09:00\tlance\ttour\tp:L1\tlancé', '2026-12-10 09:10\tetape\ttour\tp:L1\tPré-lecture', '2026-12-10T18:00:00+01:00\tfini\ttour\tp:L1\tfini',
+      '2026-12-11 09:03\tetape\ttour\tp:L1\tRelecture', '2026-12-11 09:05\tlance\ttour\tp:L1\trelancé'];
+    const v = await salle({ sources: [{ fichier: journal(datees, a('09:05')) }], distante, maintenant: a('10:00') });
+    expect([v.compteurs!.lances, etapesDeSource(v), v.evenements.filter((e) => e.source).map((e) => [e.texte, e.heureSeule])])
+      .toEqual([1, ['Relecture'], [['relancé', undefined], ['Relecture (source)', undefined], ['fini', undefined]]]);
+    // deux lancements datés du jour comptent deux : c'est bien la date de la ligne qui fait compter
+    const deux = [...datees, '2026-12-11 09:20\tlance\ttour\tp:L1\tencore'];
+    expect((await salle({ sources: [{ fichier: journal(deux, a('09:20')) }], distante, maintenant: a('10:00') })).compteurs!.lances).toBe(2);
   });
 
   it('dans la salle : la ligne LANCÉ d’hier ne compte pas dans « Lancés aujourd’hui », l’étape d’hier ne s’accroche pas au run d’aujourd’hui du même lot', async () => {
@@ -121,10 +152,14 @@ describe('revue du 11-12 (2) : une heure HH:MM ne date jamais d’aujourd’hui 
     const distante = (t: Date): EtatMachine => ({ lu: t.toISOString(), runs: [run('t2', 'p:L1', a('09:05'))] });
     const v = await salle({ sources: [{ fichier: journal([...hier, '09:05\tlance\ttour\tp:L1\trelancé'], a('09:05')) }], distante, maintenant: a('10:00') });
     expect([v.compteurs!.lances, etapesDeSource(v), v.evenements.filter((e) => e.source).map((e) => e.texte)]).toEqual([1, [], ['relancé', 'fini']]);
-    // l'autre sens : les mêmes heures écrites ce matin (rien ne recule) sont d'aujourd'hui — deux lancements, l'étape au run
+    // l'autre sens : les mêmes heures écrites ce matin sous la ligne de date du jour sont d'aujourd'hui — deux lancements, l'étape au run
     const matin = ['09:00\tlance\ttour\tp:L1\tlancé', '09:03\tetape\ttour\tp:L1\tPré-lecture', '09:05\tlance\ttour\tp:L1\trelancé'];
-    const w = await salle({ sources: [{ fichier: journal(matin, a('09:05')) }], distante, maintenant: a('10:00') });
+    const w = await salle({ sources: [{ fichier: journal(['2026-12-11', ...matin], a('09:05')) }], distante, maintenant: a('10:00') });
     expect([w.compteurs!.lances, etapesDeSource(w)]).toEqual([2, ['Pré-lecture']]);
+    // revue du 11-12 20 h 14 (ce test attendait ici [2, ['Pré-lecture']]) : sans date sur la ligne ni ligne de date, rien ne prouve que « 09:00 »
+    // est de ce matin — les lignes restent au fil, sans compter ni s'accrocher ; seul le run lu sur la machine compte
+    const x = await salle({ sources: [{ fichier: journal(matin, a('09:05')) }], distante, maintenant: a('10:00') });
+    expect([x.compteurs!.lances, etapesDeSource(x), x.evenements.filter((e) => e.source).length]).toEqual([1, [], 3]);
   });
 
   it('lignes de date (« 2026-12-10 », « # 2026-12-11 ») : chaque heure est de son jour, même quand les heures montent d’un jour à l’autre', () => {
@@ -135,12 +170,69 @@ describe('revue du 11-12 (2) : une heure HH:MM ne date jamais d’aujourd’hui 
     expect(dates).toEqual([a('09:00', 10), a('18:00', 10), a('09:40')].map((d) => d.toISOString()));
   });
 
-  // revue du 11-12 19 h 26 : plus de chaîne — après une ligne de date une heure qui recule reste de ce jour, les lignes d'avant la première
-  // ligne de date se datent par le fichier, une heure ISO ne date pas ses voisines (ces deux tests disaient l'inverse avant cette revue)
-  it('après une ligne de date, toute heure est de ce jour, même celle qui recule ; une ligne d’avant la première ligne de date se date par le fichier', () => {
+  // revue du 11-12 20 h 14 : ce test est rétabli tel qu'il était avant la passe de 19 h 50, qui l'avait inversé (mêmes lignes, mêmes dates
+  // attendues) ; s'y ajoute ce qui est sûr et ce qui ne l'est pas
+  it('après une ligne de date, une heure qui recule est du jour suivant ; les lignes d’avant la première ligne de date sont d’avant ce jour', () => {
     const lignes = ['22:00\tlance\t-\tp:L1\tavant', '2026-12-10', '23:50\tlance\t-\tp:L1\tsoir', '00:10\tfini\t-\tp:L1\tnuit'];
-    const dates = lireJournal(lignes.map((l) => `${l}\n`).join(''), { maintenant: a('10:00') }).map((e) => e.heure);
-    expect(dates).toEqual([a('22:00', 10), a('23:50', 10), a('00:10', 10)].map((d) => d.toISOString()));
+    const lues = lireJournal(lignes.map((l) => `${l}\n`).join(''), { maintenant: a('10:00') });
+    expect(lues.map((e) => e.heure)).toEqual([a('22:00', 9), a('23:50', 10), a('00:10')].map((d) => d.toISOString()));
+    // seule « 23:50 » a un jour sûr ; les deux autres sont des heures seules, placées au fil
+    expect(lues.map((e) => e.heureSeule)).toEqual([true, undefined, true]);
+  });
+
+  it('« 00:10 » sous la date de la veille : lue le 11, elle reste au fil (heure seule, placée le 11) sans compter ; lue le 10 au soir, c’est une ligne en retard du 10', async () => {
+    const lignes = ['2026-12-10', '23:50\tlance\ttour\tp:L1\tsoir', '00:10\tlance\ttour\tp:L1\tnuit'];
+    const v = await salle({ sources: [{ fichier: journal(lignes, a('00:10')) }], distante: (t) => ({ lu: t.toISOString(), runs: [] }), maintenant: a('00:20') });
+    expect(v.evenements.filter((e) => e.source).map((e) => [e.texte, new Date(e.heure).getDate(), e.heureSeule])).toEqual([['nuit', 11, true], ['soir', 10, undefined]]);
+    expect(v.compteurs!.lances).toBe(0); // « soir » est d'hier, « nuit » n'a pas de jour sûr
+    // le lendemain à 00 h 10 n'a pas encore eu lieu quand le fichier est écrit le 10 à 23 h 52 : « 00:10 » ne peut être que du 10, c'est sûr
+    const leSoir = lireJournal(lignes.map((l) => `${l}\n`).join(''), { maintenant: a('23:55', 10), modifie: a('23:52', 10) });
+    expect(leSoir.map((e) => [e.heure, e.heureSeule])).toEqual([[a('23:50', 10).toISOString(), undefined], [a('00:10', 10).toISOString(), undefined]]);
+    // à la minute près : fichier écrit le 11 à 00 h 09, pas encore 00 h 10 → sûr, du 10 ; écrit à 00 h 10 → heure seule
+    const a0009 = lireJournal(lignes.map((l) => `${l}\n`).join(''), { maintenant: a('09:00'), modifie: a('00:09') });
+    const a0010 = lireJournal(lignes.map((l) => `${l}\n`).join(''), { maintenant: a('09:00'), modifie: a('00:10') });
+    expect([a0009[1]!.heureSeule, a0010[1]!.heureSeule]).toEqual([undefined, true]);
+  });
+
+  it('après une heure seule, une heure qui ne recule pas sous la même ligne de date reste sûre ; une nouvelle ligne de date repart de zéro', () => {
+    const lignes = ['2026-12-10', '14:30\tlance\t-\tp:L1\ta', '14:15\trevue\t-\tp:L1\ten retard ou demain', '14:36\tlance\t-\tp:L1\tb', '2026-12-11', '08:00\tlance\t-\tp:L1\tc'];
+    const lues = lireJournal(lignes.map((l) => `${l}\n`).join(''), { maintenant: a('16:00') });
+    expect(lues.map((e) => [new Date(e.heure).getDate(), e.heureSeule])).toEqual([[10, undefined], [11, true], [10, undefined], [11, undefined]]);
+  });
+
+  // revue du 11-12 20 h 14 (majeur 1) : la lecture de la fin d'un journal de plus de 1 Mio perd la ligne de date de son plus vieux jour
+  describe('journal de plus de 1 Mio, une ligne de date par jour : les lignes qui ont perdu leur ligne de date', () => {
+    const HIER = ['08:00\tlance\ttour\tp:L1\tlancé hier', '08:58\tetape\ttour\tp:L1\tPré-lecture', '23:30\tfini\ttour\tp:L1\tfini hier'];
+    const AUJOURDHUI = ['2026-12-11', '09:05\tlance\ttour\tp:L1\trelancé'];
+    const bourre = Array.from({ length: 11_000 }, (_, i) => `# ${String(i).padStart(6, '0')} ${'x'.repeat(90)}`); // 1,1 Mio de commentaires
+    const distante = (t: Date): EtatMachine => ({ lu: t.toISOString(), runs: [run('t2', 'p:L1', a('09:05'))] });
+    const lire = async (lignes: string[]) => {
+      const f = journal(lignes, a('09:05'));
+      const v = await salle({ sources: [{ fichier: f }], distante, maintenant: a('09:30') });
+      return { lances: v.compteurs!.lances, etapes: etapesDeSource(v), lues: lireSources([{ fichier: f }], a('09:30')).map((e) => `${new Date(e.heure).getDate()} ${e.texte}${e.heureSeule ? ' (heure seule)' : ''}`) };
+    };
+
+    it('« 2026-12-10 » sorti de la partie lue : ses lignes ne sont pas datées d’aujourd’hui — 1 lancé (pas 2), l’étape de 08:58 d’hier ne s’accroche pas au run de 09:05', async () => {
+      const r = await lire(['2026-12-10', ...bourre, ...HIER, ...AUJOURDHUI]);
+      expect([r.lances, r.etapes]).toEqual([1, []]);
+      // placées la veille de la première ligne de date lue, jamais au jour du fichier : celles de 08 h ont plus de 24 h, celle de 23:30 reste au fil
+      expect(r.lues).toEqual(['10 fini hier (heure seule)', '11 relancé']);
+    });
+
+    it('le même journal sous 1 Mio (la ligne de date est lue) : mêmes compteurs, et « 23:30 » est datée du 10 pour de bon', async () => {
+      const r = await lire(['2026-12-10', ...HIER, ...AUJOURDHUI]);
+      expect([r.lances, r.etapes, r.lues]).toEqual([1, [], ['10 fini hier', '11 relancé']]);
+    });
+
+    it('une première ligne de date ajoutée à un journal existant : les lignes d’avant elle sont d’avant ce jour, heures seules', async () => {
+      const r = await lire([...HIER, ...AUJOURDHUI]);
+      expect([r.lances, r.etapes, r.lues]).toEqual([1, [], ['10 fini hier (heure seule)', '11 relancé']]);
+    });
+
+    it('l’autre sens : sous la ligne de date du jour, les lignes comptent et s’accrochent (2 lancés, l’étape au run)', async () => {
+      const r = await lire(['2026-12-10', ...bourre, ...HIER, '2026-12-11', '09:00\tlance\ttour\tp:L1\tlancé', '09:03\tetape\ttour\tp:L1\tRelecture', '09:05\tlance\ttour\tp:L1\trelancé']);
+      expect([r.lances, r.etapes]).toEqual([2, ['Relecture']]);
+    });
   });
 
   it('une heure ISO est lue telle quelle et ne date pas ses voisines : la ligne HH:MM d’à côté se date par le fichier', () => {
@@ -196,9 +288,13 @@ describe('revue du 11-12 19 h 26 (majeur) : une ligne écrite en retard ne déca
   };
   const TOUT = [1, ['Relecture'], ['Relecture (source)', 'conforme', 'lancé']];
 
-  it('sans ligne de date : les trois lignes sont d’aujourd’hui ; le fil, « Lancés aujourd’hui » et l’étape « Relecture » les gardent', async () => {
+  // revue du 11-12 20 h 14 : le scénario est gardé tel quel (aucune ligne de date ajoutée) — la ligne en retard ne décale ni ne fait sortir
+  // aucune ligne du fil, « Lancés aujourd'hui » vaut 1. Seule attente changée : l'étape « Relecture » ne s'accroche plus (ce test attendait
+  // ['Relecture']) — une ligne sans date sûre ne s'accroche à aucun run, c'est la règle demandée ; avec la date, elle s'accroche (tests suivants)
+  it('sans ligne de date : les trois lignes restent au fil, placées aujourd’hui ; « Lancés aujourd’hui » vaut 1 ; heures seules, elles ne s’accrochent à aucun run', async () => {
     expect(jours(SCENARIO, a('14:35'), a('14:40'))).toEqual(['11 09:00 lance', '11 14:30 etape', '11 14:15 revue']);
-    expect(await dansLaSalle(SCENARIO)).toEqual(TOUT);
+    expect(await dansLaSalle(SCENARIO)).toEqual([1, [], TOUT[2]]);
+    expect(lireSources([{ fichier: journal(SCENARIO, a('14:35')) }], a('14:40')).map((e) => e.heureSeule)).toEqual([true, true, true]);
     // témoin : avant l'arrivée de la ligne en retard, les deux premières étaient lues pareil
     expect(jours(SCENARIO.slice(0, 2), a('14:30'), a('14:34'))).toEqual(['11 09:00 lance', '11 14:30 etape']);
   });
@@ -209,12 +305,19 @@ describe('revue du 11-12 19 h 26 (majeur) : une ligne écrite en retard ne déca
     expect(await dansLaSalle(['2026-12-11', ...SCENARIO])).toEqual(TOUT);
   });
 
+  it('la date sur chaque ligne (« 2026-12-11 14:15 » écrit après « 2026-12-11 14:30 ») : tout compte et s’accroche, rien ne bouge', async () => {
+    const datees = SCENARIO.map((l) => `2026-12-11 ${l}`);
+    expect(jours(datees, a('14:35'), a('14:40'))).toEqual(['11 09:00 lance', '11 14:30 etape', '11 14:15 revue']);
+    expect(await dansLaSalle(datees)).toEqual(TOUT);
+    expect(lireSources([{ fichier: journal(datees, a('14:35')) }], a('14:40')).some((e) => e.heureSeule)).toBe(false);
+  });
+
   it('la ligne de date fait foi, pas le fichier : les mêmes lignes sous « 2026-12-10 » sont d’hier (celle de 9 h a plus de 24 h, elle sort), sous celle du jour d’aujourd’hui', () => {
     expect(jours(['2026-12-10', ...SCENARIO], a('14:35'), a('14:12'))).toEqual(['10 14:30 etape', '10 14:15 revue']);
     expect(jours(['2026-12-10', '2026-12-11', ...SCENARIO], a('14:35'), a('14:40'))).toEqual(['11 09:00 lance', '11 14:30 etape', '11 14:15 revue']);
   });
 
-  it('sans ligne de date, chaque ligne se date seule par le fichier : jusqu’à 10 min après son heure elle est de son jour, au-delà de la veille', () => {
+  it('sans ligne de date, chaque heure seule est placée seule par le fichier : jusqu’à 10 min après son heure au jour du fichier, au-delà la veille', () => {
     const lignes = ['14:45\tlance\ttour\tp:A\tavance', '14:46\tlance\ttour\tp:A\tveille', '09:00\tlance\ttour\tp:A\tmatin'];
     expect(jours(lignes, a('14:35'), a('14:40'))).toEqual(['11 14:45 lance', '10 14:46 lance', '11 09:00 lance']);
     // une ligne de la veille au milieu ne change pas le jour de ses voisines, dans aucun ordre
@@ -433,4 +536,27 @@ describe.skipIf(!AVEC_CHROME)('revue du 11-12 (5) : flux coupé après la premi�
     await avancer(5);
     await quand(entre(N + 35));
   }, 90_000);
+});
+
+describe('revue du 11-12 20 h 14 : dans la page, une ligne d’heure seule reste au fil, marquée, et n’est à aucun run', () => {
+  const R = run('t2', 'p:L1', a('09:05'));
+  const ligne = (hm: string, texte: string, seule: boolean): Evenement =>
+    ({ heure: a(hm).toISOString(), type: 'etape', machine: 'tour', lot: 'p:L1', texte, source: 'moteur', ...(seule ? { heureSeule: true as const } : {}) });
+
+  it('« À bord » : la ligne datée du lot est au run, la même ligne en heure seule ne l’est pas', () => {
+    const evs = [ligne('09:10', 'Relecture', false), ligne('09:12', 'Pré-lecture', true)];
+    expect(lignesDuRun(R, evs, [R]).map((e: Evenement) => e.texte)).toEqual(['Relecture']);
+    expect(journalDuRun(R, evs, 4, [R]).map((e: Evenement) => e.texte)).toEqual(['Relecture']);
+    expect(lignesDuRun(R, evs.map(({ heureSeule: _, ...e }) => e), [R]).map((e: Evenement) => e.texte).sort()).toEqual(['Pré-lecture', 'Relecture']);
+  });
+
+  it.skipIf(!AVEC_CHROME)('le fil : les deux lignes sont affichées avec leur heure ; seule l’heure seule porte l’infobulle qui le dit', async () => {
+    const t0 = a('10:00').getTime();
+    const evenements = [ligne('09:12', 'Pré-lecture', true), ligne('09:10', 'Relecture', false)];
+    const vue: VueSalle = { maintenant: new Date(t0).toISOString(), bloqueApresMin: 20, evenements, projets: [], sources: ['moteur'],
+      compteurs: { lances: 1, integresSeuls: 0, revues: 0 }, machines: [{ nom: 'tour', libelle: '', lire: 'local', lu: new Date(t0).toISOString(), runs: [R] }] };
+    const { n } = await pageDeVues(1440, vue, fermer);
+    const lu = await n.eval<string>(`JSON.stringify([...document.querySelectorAll('#fil li')].map((li) => [li.querySelector('.t').textContent, li.querySelector('.t').getAttribute('title'), li.querySelector('.x').textContent]))`);
+    expect(JSON.parse(lu)).toEqual([['09:12', TITRE_HEURE_SEULE, 'tour p:L1 Pré-lecture'], ['09:10', null, 'tour p:L1 Relecture']]);
+  }, 60_000);
 });

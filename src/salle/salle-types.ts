@@ -52,6 +52,11 @@ export interface Evenement {
   run?: string;
   /** Le nom de la source déclarée qui l'a écrit (`salle.sources[].nom` : « moteur », « pré-lecture »). */
   source?: string;
+  /**
+   * Une ligne `HH:MM` d'un journal dont le jour n'est pas sûr (ni date sur la ligne, ni ligne de date sûre avant elle : salle-sources.ts, dater).
+   * `heure` ne fait que la placer dans le fil ; elle n'entre dans aucun compteur du jour et ne s'accroche à aucun run.
+   */
+  heureSeule?: true;
   /** Une source illisible : un état qui dure, daté de l'apparition de son message, montré tant qu'il dure (même au-delà de 24 h). */
   panne?: boolean;
   /**

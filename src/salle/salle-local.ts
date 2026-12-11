@@ -67,11 +67,18 @@ function runDuFichier(f: string, o: LectureLocale, vus: Set<string>): RunSalle |
   });
 }
 
+/**
+ * Les fichiers d'état d'un dossier. Un dossier absent n'a aucun run (aucun `cadence run` lancé ici) ; un dossier illisible (droits, pas un
+ * dossier…) lève : ses runs sont inconnus, la machine n'est pas lue (L1126/t9) — jamais une liste vide qui passerait pour « aucun run ».
+ */
 const etatsDu = (d: string): string[] => {
-  try { return readdirSync(d).filter((n) => n.endsWith('.json')).map((n) => join(d, n)); } catch { return []; }
+  try { return readdirSync(d).filter((n) => n.endsWith('.json')).map((n) => join(d, n)); } catch (x) {
+    if ((x as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw new Error(`${d} illisible : ${(x as Error).message}`);
+  }
 };
 
-/** Les runs de cette machine, du plus récent au plus ancien ; un même run vu par deux dossiers n'est compté qu'une fois. */
+/** Les runs de cette machine, du plus récent au plus ancien ; un même run vu par deux dossiers n'est compté qu'une fois. Lève si un dossier d'états est illisible. */
 export function runsLocaux(o: LectureLocale): RunSalle[] {
   const vus = new Map<string, RunSalle>(), ids = new Set<string>(), presents = new Set<string>();
   for (const d of new Set(o.dossiers.map((x) => join(x, '.cadence-run')))) {

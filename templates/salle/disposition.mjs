@@ -254,14 +254,22 @@ export const perimeDepuis = (m) => m.figeDepuis ?? (m.erreur ? m.lu : undefined)
  * machine a dit à cette heure-là, rien n'est déduit de son âge ni d'un journal.
  */
 export const lueA = (m, r) => (m && r.statut !== 'fini' ? perimeDepuis(m) : undefined);
-/** « lue à 09:12 », « lue hier à 09:12 », « lue le 09/12 à 09:12 » : l'heure d'une lecture, dite par rapport au jour de `maintenant`. */
-export function texteLueA(iso, maintenant = Date.now()) {
+/** Le jour d'une heure par rapport à celui de `maintenant` : rien pour aujourd'hui, « hier », sinon « le 09/12 ». */
+function jourDe(iso, maintenant) {
   const d = new Date(iso), jour = new Date(maintenant), hier = new Date(maintenant);
   hier.setDate(jour.getDate() - 1);
-  if (d.toDateString() === jour.toDateString()) return `lue à ${hhmm(iso)}`;
-  if (d.toDateString() === hier.toDateString()) return `lue hier à ${hhmm(iso)}`;
-  return `lue le ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} à ${hhmm(iso)}`;
+  if (d.toDateString() === jour.toDateString()) return '';
+  if (d.toDateString() === hier.toDateString()) return 'hier';
+  return `le ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
+/** « lue à 09:12 », « lue hier à 09:12 », « lue le 09/12 à 09:12 » : l'heure d'une lecture, dite par rapport au jour de `maintenant`. */
+export function texteLueA(iso, maintenant = Date.now()) { const j = jourDe(iso, maintenant); return `lue ${j ? `${j} ` : ''}à ${hhmm(iso)}`; }
+/**
+ * « depuis 09:12 », « depuis hier à 09:12 », « depuis le 09/12 à 09:12 » : depuis quand une machine n'est plus lue, avec les mêmes mots que
+ * « lue … » de ses avions (L1126/t9, revue de t8, mineur 4 : trois jours après, le bandeau disait « non lue depuis 08:05 » sans le jour).
+ */
+export function quandLe(iso, maintenant = Date.now()) { const j = jourDe(iso, maintenant); return `${j ? `${j} à ` : ''}${hhmm(iso)}`; }
+export const depuisLe = (iso, maintenant = Date.now()) => `depuis ${quandLe(iso, maintenant)}`;
 
 /** Le début de l'étiquette d'un appareil ; un run intégré porte l'éclair. */
 export const etiquetteRun = (r, eclair = false) => `${eclair ? '⚡ ' : ''}${r.lot ? `${r.projet}:${r.lot}` : r.projet}`;

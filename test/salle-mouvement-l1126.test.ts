@@ -5,7 +5,7 @@
 // Mesuré dans un vrai Chrome sans tête, piloté par CDP (test/salle-navigateur.ts) : le test pousse les vues une à une et lit la page.
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 // @ts-expect-error module de la page, sans déclaration de types
-import { attribuerRangs, boitesEtiquettes, disposerCarte, memoireCarte, recouvre, sousEtiquette } from '../templates/salle/disposition.mjs';
+import { attribuerRangs, boitesEtiquettes, depuisLe, disposerCarte, memoireCarte, recouvre, sousEtiquette } from '../templates/salle/disposition.mjs';
 import type { EtapeRun, RunSalle, VueSalle } from '../src/salle/salle-types.js';
 import { AVEC_CHROME, navigateur, serveurDeVues } from './salle-navigateur.js';
 
@@ -357,7 +357,8 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 la page dit les pannes : source illisibl
   const ERREUR = 'ssh: connect to host tour port 22: Connection refused';
 
   // spec v3, R2 (était « injoignable ») : « non lue depuis HH:MM » (l'heure de la dernière lecture réussie), l'erreur au survol, ses avions grisés
-  const DEPUIS = `non lue depuis ${new Date('2026-12-10T14:27:41.000Z').toTimeString().slice(0, 5)}`;
+  // L1126/t9 : avec le jour quand la dernière lecture n'est pas d'aujourd'hui (« depuis hier à 15:27 », « depuis le 10/12 à 15:27 »), comme l'avion
+  const DEPUIS = `non lue ${depuisLe('2026-12-10T14:27:41.000Z')}`;
   const ROUTES = `[...document.querySelectorAll('.etat-route')].map((t) => [t.querySelector('title').textContent, [...t.querySelectorAll('tspan')].map((s) => s.textContent).join(' ')])`;
   it('à 1440 px : une machine injoignable le dit sous sa route en pointillé ambre (ses derniers avions grisés, les autres non) ; lue, rien de tel', async () => {
     const { n, pousser } = await page(1440, injoignable([run('tour', 't', 'Porte')], ERREUR));

@@ -12,7 +12,7 @@ import {
 import { aLInstant, suivreLu, type SuiviLu } from './salle-fige.js';
 import { runsLocaux } from './salle-local.js';
 import { commits30, echelle, journalDeLivraisons, worktreesDesProjets } from './salle-projets.js';
-import { heurePanne, lireMachineDistante, lireSources, type Pannes } from './salle-sources.js';
+import { heurePanne, JOUR_MS, lireMachineDistante, lireSources, type Pannes } from './salle-sources.js';
 import type { EtatMachine, Evenement, MachineSalle, RunSalle, VueSalle } from './salle-types.js';
 
 const DOSSIER_PAGE = join(PACKAGE_ROOT, 'templates', 'salle');
@@ -49,10 +49,17 @@ function enPanne(tete: ReturnType<typeof enTete>, avant: MachineSalle | undefine
   return { ...tete, ...(avant?.lu ? { lu: avant.lu } : {}), runs: avant?.runs ?? [], erreur, erreurDepuis: depuis };
 }
 
-/** Une lecture de machine locale, rendue comme une machine de la salle. */
-function machineLocale(m: MachineConfig, e: EntreesSalle, maintenant: Date, memoire: Map<string, unknown>): MachineSalle {
-  const runs = runsLocaux({ dossiers: e.dossiers, machine: m.nom, maintenant, bloqueApresMin: e.config.bloqueApresMin, env: e.env, memoire });
-  return { nom: m.nom, libelle: m.libelle, lire: 'local', ...(m.creneaux ? { creneaux: m.creneaux } : {}), lu: maintenant.toISOString(), runs };
+/**
+ * Une lecture de machine locale, rendue comme une machine de la salle. L1126/t9 (revue de t8, second avis) : un dossier d'états illisible n'est pas
+ * « aucun run, lu à l'instant » — la machine est non lue, comme une machine distante dont la lecture échoue (`avant` : sa dernière lecture reste).
+ */
+function machineLocale(m: MachineConfig, e: EntreesSalle, maintenant: Date, memoire: Map<string, unknown>, avant: MachineSalle | undefined): MachineSalle {
+  try {
+    const runs = runsLocaux({ dossiers: e.dossiers, machine: m.nom, maintenant, bloqueApresMin: e.config.bloqueApresMin, env: e.env, memoire });
+    return { ...enTete(m), lire: 'local', lu: maintenant.toISOString(), runs };
+  } catch (x) {
+    return enPanne(enTete(m), avant, (x as Error).message, maintenant);
+  }
 }
 
 /** La vue : les machines dans l'ordre de la config, leurs runs enrichis des étapes de source, le fil et l'échelle. */
@@ -64,8 +71,11 @@ function composerVue(machines: (MachineSalle | undefined)[], lues0: Evenement[],
   // à son projet par son nom, quand il nomme un projet du dossier suivi du lot (projetConnu) — pour les lignes comme pour les runs (une machine
   // distante d'une version plus ancienne rend « atlas-web-Q4_admin-6-lead »).
   const connus = o.projets.map((d) => basename(d));
-  // un journal partagé, lu ici et par d'autres machines : chaque ligne une fois (revue du 10-12 23 h 45)
-  const sources = dedoublonner(lues0.map((e) => (e.lot ? { ...e, lot: lotConnu(e.lot, connus, o.worktrees) } : e)));
+  // un journal partagé, lu ici et par d'autres machines : chaque ligne une fois (revue du 10-12 23 h 45). L1126/t9 (revue de t8, majeur 1) : le fil,
+  // les compteurs et les étapes ne prennent que les 24 dernières heures (docs/salle.md), à l'horloge de CETTE lecture — les lignes d'une machine
+  // distante restent en mémoire quand sa lecture échoue ou que son instantané est figé, elles vieillissent ici. Une panne de source reste tant qu'elle dure.
+  const sources = dedoublonner(lues0.map((e) => (e.lot ? { ...e, lot: lotConnu(e.lot, connus, o.worktrees) } : e)))
+    .filter((e) => e.panne || o.maintenant.getTime() - Date.parse(e.heure) <= JOUR_MS);
   const leProjet = (r: RunSalle): RunSalle => {
     const p = projetConnu(r.projet, connus, o.worktrees, r.lot);
     return p === r.projet ? r : { ...r, projet: p };
@@ -161,7 +171,7 @@ export function serveurSalle(e: EntreesSalle) {
   const recomposer = (): VueSalle => {
     if (ferme) return vue;
     const t = maintenant();
-    for (const m of e.config.machines) if (m.lire === 'local') machines.set(m.nom, machineLocale(m, e, t, memoire));
+    for (const m of e.config.machines) if (m.lire === 'local') machines.set(m.nom, machineLocale(m, e, t, memoire, machines.get(m.nom)));
     const sources = [...lireSources(e.config.sources, t, pannes), ...evenementsDistants(evsDistants, pannesDistantes, t)];
     const vues = e.config.machines.map((m) => aLInstant(machines.get(m.nom), suivi.get(m.nom), t));
     vue = composerVue(vues, sources, { config: e.config, projets: e.projets, commits, maintenant: t, sourcesDistantes: [...sourcesDistantes.values()].flat(),

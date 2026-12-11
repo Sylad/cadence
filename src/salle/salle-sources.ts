@@ -10,7 +10,7 @@ import type { EtatMachine, Evenement, RunSalle } from './salle-types.js';
 const DELAI_MS = 30_000;
 /** On ne lit que la fin d'un journal : 1 Mo suffit à une journée de lignes. */
 const FIN_JOURNAL = 1024 * 1024;
-const JOUR_MS = 24 * 3600_000;
+export const JOUR_MS = 24 * 3600_000;
 
 /** Une valeur passée au shell distant entre apostrophes. */
 const cite = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;

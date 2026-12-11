@@ -1,7 +1,7 @@
 // « À bord » d'un run et les états de la salle des machines (L1126/t1, passe « maquette + spec » du 10-12) : ce que la page montre pour une vue,
 // sans DOM (les tests jouent chaque ligne du tableau des états de la spec ici, puis sur la page). Les cases sont celles de la maquette ; celles
 // que remplit une source déclarée (`salle.sources[].nom` : « moteur », « pré-lecture ») sont absentes quand la source ne l'est pas.
-import { colonneDe, depuisBloque, duree, estQuestion, etiquetteRun, horsDuCiel, lueA, minutesDepuis, questionAncienne, remplacant, surLaCarte, texteLueA } from './disposition.mjs';
+import { colonneDe, depuisBloque, depuisLe, duree, estQuestion, etiquetteRun, horsDuCiel, lueA, minutesDepuis, quandLe, questionAncienne, remplacant, surLaCarte, texteLueA } from './disposition.mjs';
 
 const runsDe = (vue) => (vue.machines ?? []).flatMap((m) => m.runs);
 const hhmm = (iso) => new Date(iso).toTimeString().slice(0, 5);
@@ -134,13 +134,14 @@ export function journalDuRun(r, evenements, n = 4, runs = [r]) {
  * - `enVol` : les runs vivants qui avancent (revue du 10-12 23 h 45 : ni un bloqué, ni une question, ni un run arrêté), lus sur leur machine —
  *   L1126/t8 : un run resté de la dernière lecture d'une machine qu'on ne lit plus n'est pas compté, rien ne dit qu'il vole encore ;
  * - `aucun` : le ciel est vide ; `vide` : ce que la page écrit alors (« Aucun run en vol », ou ce qu'on ignore quand une machine n'est pas lue) ;
- * - `nonLues` : les noms des machines qu'on ne lit pas à jour (injoignables ou figées).
+ * - `nonLues` : les noms des machines qu'on ne lit pas à jour — injoignables, figées, ou en première lecture (L1126/t9 : tant qu'une machine n'a
+ *   pas répondu, ses runs sont inconnus, la page ne dit ni « Aucun run en vol » tout court ni « runs en vol » sans « (machines lues) »).
  */
 export function etatsDeLaVue(vue, maintenant = Date.now()) {
   const runs = vue.machines.flatMap((m) => m.runs), lue = new Map(vue.machines.flatMap((m) => m.runs.map((r) => [r, lueA(m, r)])));
   const hors = (r) => horsDuCiel(r, maintenant, runs, lue.get(r));
   const perdus = runs.filter(hors), ciel = runs.filter((r) => r.statut !== 'fini' && !hors(r));
-  const nonLues = vue.machines.filter((m) => m.erreur || m.figeDepuis).map((m) => m.nom);
+  const nonLues = vue.machines.filter((m) => m.erreur || m.figeDepuis || m.enLecture).map((m) => m.nom);
   // revue de L1126/t3 (mineur 5) : une question de plus de 2 h n'est plus dans le ciel (R5) ; seule, elle laisse le ciel vide
   const aucun = ciel.every((r) => questionAncienne(r, maintenant));
   return {
@@ -153,6 +154,9 @@ export function etatsDeLaVue(vue, maintenant = Date.now()) {
     abandonnes: perdus.map((r) => { const x = remplacant(r, runs); return { run: r, nettoyer: `cadence run --clore ${r.id}`, ...(x ? { relance: x.debut } : r.arrete ? { arrete: r.fin ?? r.dernier } : {}) }; }),
   };
 }
+
+/** Le libellé du compteur « runs en vol » : il dit sur quoi il porte dès qu'une machine n'est pas lue à jour (L1126/t8), première lecture comprise (t9). */
+export const libelleEnVol = (etats) => (etats.nonLues.length ? 'runs en vol (machines lues)' : 'runs en vol');
 
 /** La ligne repliée d'un run sorti du ciel : `texte`, et `commande`, celle qui le nettoie. */
 export function ligneRepliee({ run: r, nettoyer, relance, arrete }, maintenant = Date.now()) {
@@ -187,30 +191,42 @@ export const texteQuestion = (r, maintenant = Date.now(), vuA = undefined) => `$
 
 /**
  * Pourquoi une machine n'est pas lue, en quelques mots : « ssh : cadence absent » pour « bash: cadence: command not found », « ssh : version
- * de cadence sans salle » pour une version qui ne connaît pas la commande, sinon le message de la lecture.
+ * de cadence sans salle (à mettre à jour) » pour une version qui ne connaît pas la commande — cadence 3.1.1 écrit « cadence : outil inconnu :
+ * salle (cadence --help) » (bin/cadence.js ; L1126/t9, revue de t8, majeur 2) —, sinon le message de la lecture.
  */
 export function raisonNonLue(m) {
   const e = m.erreur ?? '', par = m.lire === 'local' ? 'lecture' : m.lire;
   if (/\bcadence\b.*(command not found|not found|introuvable)|(command not found|introuvable).*\bcadence\b/i.test(e)) return `${par} : cadence absent`;
-  if (/(commande inconnue|unknown command)\s*:?\s*['"«]?\s*salle\b/i.test(e)) return `${par} : version de cadence sans salle`;
+  if (/(outil inconnu|commande inconnue|unknown command)\s*:?\s*['"«]?\s*salle\b/i.test(e)) return `${par} : version de cadence sans salle (à mettre à jour)`;
   return `${par} : ${e}`;
 }
 
 /** Depuis quand une machine n'est pas lue : sa dernière lecture réussie, sinon le premier échec (« non lue depuis 09:00 »). */
 export const nonLueDepuis = (m) => m.lu ?? m.erreurDepuis;
 
+/**
+ * Ce qu'une machine dit sur sa ligne quand ses runs ne sont plus actuels : « non lue depuis 09:00 » (la lecture échoue) ou « figée depuis 09:00 »
+ * (lue, mais son instantané n'est plus réécrit), avec le jour quand ce n'est pas aujourd'hui (« depuis hier à 09:00 », « depuis le 11/12 à
+ * 09:00 ») ; rien pour une machine lue.
+ */
+export function panneDe(m, maintenant = Date.now()) {
+  if (m.erreur) return `non lue${nonLueDepuis(m) ? ` ${depuisLe(nonLueDepuis(m), maintenant)}` : ''}`;
+  return m.figeDepuis ? `figée ${depuisLe(m.figeDepuis, maintenant)}` : '';
+}
+
 /** Ce qu'une machine qu'on ne lit pas à jour dit de ses runs quand aucun n'est dessiné dans son ciel (L1126/t8) : jamais un ciel vide muet. */
 export const cielInconnu = (m) => (m.erreur ? 'runs inconnus : machine non lue' : m.figeDepuis ? 'runs inconnus : machine figée' : '');
 
 /**
- * Le bandeau des machines qu'on ne lit pas à jour (spec v3, zone 2 ; L1126/t8) : une ligne par (heure, raison, ce qui est dessiné), ses
- * machines nommées ensemble — « non lue depuis HH:MM — <raison> », « figée depuis HH:MM — son état n'est plus réécrit ». La suite dit ce que
+ * Le bandeau des machines qu'on ne lit pas à jour (spec v3, zone 2 ; L1126/t8) : une ligne par (jour et heure, raison, ce qui est dessiné), ses
+ * machines nommées ensemble — « non lue depuis HH:MM — <raison> », « figée depuis HH:MM — son état n'est plus réécrit », avec le jour quand ce
+ * n'est pas aujourd'hui (depuisLe : les mots de « lue … » des avions ; deux machines non lues à la même heure de deux jours ont deux lignes). La suite dit ce que
  * montre leur ciel, comme une légende : « runs inconnus », ou les runs de la dernière lecture, « dessinés en contour ».
  */
 export function bandeauNonLues(vue, maintenant = Date.now()) {
   const groupes = new Map(), tous = runsDe(vue);
   for (const m of vue.machines.filter((x) => x.erreur || x.figeDepuis)) {
-    const iso = m.erreur ? nonLueDepuis(m) : m.figeDepuis, depuis = iso ? hhmm(iso) : '';
+    const iso = m.erreur ? nonLueDepuis(m) : m.figeDepuis, depuis = iso ? quandLe(iso, maintenant) : '';
     const raison = m.erreur ? raisonNonLue(m) : 'son état n’est plus réécrit', figee = !m.erreur;
     const contour = surLaCarte(m, maintenant, tous).some((r) => r.statut !== 'fini'), k = JSON.stringify([figee, depuis, raison, contour]);
     const g = groupes.get(k) ?? { noms: [], depuis, raison, figee, contour };

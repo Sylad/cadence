@@ -3,7 +3,7 @@
 // sa colonne avec le temps passé dans son étape, saute à la colonne suivante quand l'étape change (0,6 s, sa traînée avec lui), un éclair marque
 // une intégration, une ligne neuve entre dans le fil, un compteur qui change s'anime. Les règles (colonnes, cases, états) sont dans
 // disposition.mjs et bord.mjs, sans DOM.
-import { bandeauNonLues, caseDeLigne, casesDuRun, cielInconnu, couleurDuMot, etatsDeLaVue, journalDuRun, ligneRepliee, metaDuRun, motDe, nonLueDepuis, raisonNonLue, reponseQuestion, texteQuestion, titreReplies } from './bord.mjs';
+import { bandeauNonLues, caseDeLigne, casesDuRun, cielInconnu, couleurDuMot, etatsDeLaVue, journalDuRun, libelleEnVol, ligneRepliee, metaDuRun, motDe, panneDe as panneDeLaMachine, raisonNonLue, reponseQuestion, texteQuestion, titreReplies } from './bord.mjs';
 import { boitesEtiquettes, cleRun, colonnesDe, couleurAppareil, couper as couperTexte, disposerCarte, etiquetteRun, horsDuCiel, lueA, memoireCarte,
   RANGEES_DEFAUT, recouvre, sousEtiquette, surLaCarte, texteLueA } from './disposition.mjs';
 
@@ -52,8 +52,8 @@ const preuves = () => ({ revue: (vue.sources ?? []).includes('moteur'), prod: !!
  * Ce qu'une machine dit sur sa ligne quand ses runs ne sont plus actuels : injoignable (la lecture échoue) ou figée (lue, mais son instantané
  * n'est plus réécrit), depuis quand ; rien pour une machine lue. Le détail (l'erreur) se lit au survol.
  */
-const panneDe = (m) => (m.erreur ? `non lue${nonLueDepuis(m) ? ` depuis ${hhmm(nonLueDepuis(m))}` : ''}` : m.figeDepuis ? `figée depuis ${hhmm(m.figeDepuis)}` : '');
-const detailPanne = (m) => (m.erreur ? `non lue : ${raisonNonLue(m)}${raisonNonLue(m).endsWith(m.erreur) ? '' : ` (${m.erreur})`}` : m.figeDepuis ? `figée depuis ${hhmm(m.figeDepuis)} : son état n’est plus réécrit` : '');
+const panneDe = (m) => panneDeLaMachine(m, horloge());
+const detailPanne = (m) => (m.erreur ? `non lue : ${raisonNonLue(m)}${raisonNonLue(m).endsWith(m.erreur) ? '' : ` (${m.erreur})`}` : m.figeDepuis ? `${panneDe(m)} : son état n’est plus réécrit` : '');
 /** L'heure de la lecture dont vient un run quand sa machine n'est plus lue à jour (L1126/t8 : dessiné en contour, « lue à HH:MM ») ; sinon rien. */
 const lueADuRun = (r) => lueA(machineDe(r), r);
 const machineDe = (r) => vue.machines.find((x) => x.nom === r.machine);
@@ -85,7 +85,7 @@ function enTete(etats) {
   $('sous-titre').textContent = `${pluriel(vue.machines.length, 'machine')}, ${pluriel(vue.projets.length, 'projet')} : ce qui vole en ce moment, et l'altitude atteinte aujourd'hui.`;
   compteur('enVol', etats.enVol);
   // jamais un compte affirmé pour une machine qu'on ne lit pas (L1126/t8) : le libellé dit sur quoi il porte
-  $('enVol-lib').textContent = etats.nonLues.length ? 'runs en vol (machines lues)' : 'runs en vol';
+  $('enVol-lib').textContent = libelleEnVol(etats);
   compteur('lances', vue.compteurs?.lances ?? tousRuns().filter((r) => jour(r.debut)).length);
   compteur('integres', vue.compteurs?.integresSeuls ?? vue.projets.reduce((t, p) => t + p.integresAujourdhui, 0));
   compteur('revues', vue.compteurs?.revues ?? 0);

@@ -43,7 +43,11 @@ export async function cmdSalle(args: string[], io: Io): Promise<number> {
     if (v.etat) { io.err((e as Error).message); return 2; }
     erreur = (e as Error).message; config = trouverSalle([]);
   }
-  if (v.etat) { io.out(JSON.stringify(etatDeCetteMachine(config, dossiers, io.env, io.now()))); return 0; }
+  if (v.etat) {
+    // L1126/t9 : des états illisibles ne rendent pas « runs: [] » à la salle qui lit cette machine — la commande échoue et dit pourquoi (une
+    // ligne : c'est la dernière ligne d'erreur que la salle affiche, « non lue — … »)
+    try { io.out(JSON.stringify(etatDeCetteMachine(config, dossiers, io.env, io.now()))); return 0; } catch (e) { io.err(`cadence salle : ${(e as Error).message}`); return 1; }
+  }
   const port = v.port === undefined ? config.port : Number(v.port);
   if (!Number.isInteger(port) || port < 0 || port > 65535) { io.err(`cadence salle : --port invalide : ${v.port}\n${USAGE}`); return 2; }
   const s = serveurSalle({ config, dossiers, projets: projetsDuDossier(dossierProjets, racine), env: io.env, ...(erreur ? { erreur } : {}) });

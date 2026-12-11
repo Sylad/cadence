@@ -149,19 +149,32 @@ machine) is one line: same time, type, lot and text. An ISO time with `Z`, an of
 
 **The runs of a machine come only from its own state**: the state files read on it, or what its `cadence salle --etat` answers (the
 runs of `cadence run --liste`). The engine's log, like every source, feeds the log of the page, the counters of the day and the
-steps it declares; it never creates, removes, blocks, replaces or suspends a run.
+steps it declares; it never creates, removes, blocks, replaces or suspends a run. `REVUE`, `LIVRÉ` and `etape` lines may move a
+run forward through the steps that come after the end of the run (`Revue`, `Intégré`, `En prod`), which the state of the machine does
+not know: they add a step to the chain of a run that its machine has given, and they never create, remove, block or replace a run.
 
 When the room cannot read a machine (`ssh` refused, `cadence` absent on it, a version of cadence without `salle`…), it says so and
 guesses nothing:
 
-- The margin of the route says « non lue depuis HH:MM » (the first failure in a row), and a grey banner under the title names the
-  machine: « non lue depuis HH:MM — <reason> », the reason in a few words (« ssh : cadence absent », « version de cadence sans salle »).
+- The margin of the route says « non lue depuis HH:MM » (its last good read, else the first failure in a row), and a grey banner
+  under the title names the machine: « non lue depuis HH:MM — <reason> », the reason in a few words (« ssh : cadence absent »,
+  « version de cadence sans salle (à mettre à jour) » for a cadence that answers « outil inconnu : salle »). When that time is not
+  today, both say the day, with the words of the planes: « non lue depuis hier à HH:MM », « non lue depuis le 11/12 à HH:MM »; two
+  machines unread since the same hour of two different days have each their line in the banner.
+- A machine that has not answered its first read yet (« lecture… » in its margin) counts as unread: until it answers, the page
+  says « runs en vol (machines lues) » and never a bare « Aucun run en vol ».
+- A local machine whose state folder (`.cadence-run`) cannot be read (no right to read, not a folder) is unread too, « lecture :
+  … illisible », instead of a fresh empty list; `cadence salle --etat` then fails with that line. A missing folder is no run.
 - A machine never read has an empty sky that says « runs inconnus : machine non lue » (on a phone, the same words in its card). No
   plane is drawn from the log, and the banner ends with « runs inconnus ».
 - A machine read before keeps the runs of its last good read, marked: outline planes with a dotted halo, labelled « lue à HH:MM »
   (« lue hier à HH:MM » past midnight). They keep the state they were read in; nothing is deduced from their age: they never turn
-  « bloqué », never fold, never leave for a line of the log. They glide no more, and « À bord » says « en cours à la dernière
-  lecture ». A run read finished stays a finished run.
+  « bloqué », never fold for their age, never leave for a line of the log. They glide no more, and « À bord » says « en cours à la
+  dernière lecture ». A run read finished stays a finished run.
+- What was read still folds them, as on any machine: a run read stopped (its process dead) is in the folded line, and a run read
+  « bloqué » or waiting leaves the sky as soon as a newer run of its lot is read on any machine, folded as « relancé à HH:MM »; a
+  run read in flight is never replaced (two planes). The folded line shows `cadence run --clore <id>`, to run on the machine of the run:
+  typed here, it does not reach it. A question read more than 2 h ago is in the amber banner, « · lue à HH:MM », not in the sky.
 - « Runs en vol » counts the runs of the machines that are read, and its label says so: « runs en vol (machines lues) ».
 - A frozen machine (above) is treated the same way: « figée depuis HH:MM — son état n’est plus réécrit », its runs in outline
   « lue à HH:MM », or « runs inconnus : machine figée ».

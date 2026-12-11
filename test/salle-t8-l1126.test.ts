@@ -175,12 +175,13 @@ describe('L1126/t8 règle 3 : une machine illisible le dit, son ciel n’est jam
     const lue = await s.voir('08:05', []);
     expect(affiche(lue)).toMatchObject({ enVol: 1, ciel: ['tour | p:L1 | vol | '], bandeau: [] });
     s.etat.tour = SSH;
+    // L1126/t9 (revue de t8, mineur 4) : le bandeau dit le jour comme l'avion — ce test figeait « non lue depuis 08:05 » trois jours après
     const suites: string[] = [];
-    for (const [hm, jour] of [['08:25', 11], ['07:55', 12], ['08:15', 12], ['08:25', 14]] as const) {
+    for (const [hm, jour, depuis] of [['08:25', 11, '08:05'], ['07:55', 12, 'hier à 08:05'], ['08:15', 12, 'hier à 08:05'], ['08:25', 14, 'le 11/12 à 08:05']] as const) {
       const vu = await s.voir(hm, [], jour), e = affiche(vu);
       expect(tour(vu.v).runs).toEqual([{ ...dit, machine: 'tour' }]);
       expect([e.enVol, e.replies, e.inconnus, e.ciel.length]).toEqual([0, 0, ['big : '], 1]);
-      expect(e.bandeau).toEqual(['tour non lue depuis 08:05 — ssh : ssh: connect to host tour port 22: Connection refused · les runs de sa dernière lecture restent dessinés en contour (« lue à… »)']);
+      expect(e.bandeau).toEqual([`tour non lue depuis ${depuis} — ssh : ssh: connect to host tour port 22: Connection refused · les runs de sa dernière lecture restent dessinés en contour (« lue à… »)`]);
       suites.push(e.ciel[0]!);
     }
     expect(suites).toEqual(['tour | p:L1 | vol | lue à 08:05', 'tour | p:L1 | vol | lue hier à 08:05', 'tour | p:L1 | vol | lue hier à 08:05', 'tour | p:L1 | vol | lue le 11/12 à 08:05']);
@@ -230,7 +231,7 @@ describe('L1126/t8 règle 3 : une machine illisible le dit, son ciel n’est jam
     const m = (erreur: string, lire = 'ssh') => ({ nom: 'tour', lire, erreur, runs: [] });
     expect([raisonNonLue(m(SSH.message)), raisonNonLue(m(ERREUR_SSH)), raisonNonLue(m('commande inconnue : salle (cadence --help)')), raisonNonLue(m('error: unknown command \'salle\'', 'commande')),
       raisonNonLue(m('commande inconnue : sallex'))])
-      .toEqual(['ssh : ssh: connect to host tour port 22: Connection refused', 'ssh : cadence absent', 'ssh : version de cadence sans salle', 'commande : version de cadence sans salle',
+      .toEqual(['ssh : ssh: connect to host tour port 22: Connection refused', 'ssh : cadence absent', 'ssh : version de cadence sans salle (à mettre à jour)', 'commande : version de cadence sans salle (à mettre à jour)',
         'ssh : commande inconnue : sallex']);
   });
 

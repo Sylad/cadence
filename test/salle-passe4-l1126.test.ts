@@ -13,7 +13,7 @@ import { serveurSalle } from '../src/salle/salle-serveur.js';
 import { heureDe, lireJournal } from '../src/salle/salle-sources.js';
 import type { EtatMachine, MachineSalle, RunSalle, VueSalle } from '../src/salle/salle-types.js';
 // @ts-expect-error module de la page, sans déclaration de types
-import { abandonne, boitesAppareils, boitesEtiquettes, disposerCarte, lueA, recouvre, sousEtiquette, texteLueA } from '../templates/salle/disposition.mjs';
+import { abandonne, boitesAppareils, boitesEtiquettes, depuisLe, disposerCarte, lueA, recouvre, sousEtiquette, texteLueA } from '../templates/salle/disposition.mjs';
 import { tempDir } from './helpers.js';
 import { runDistant } from './salle-helpers.js';
 import { AVEC_CHROME, pageDeVues } from './salle-navigateur.js';
@@ -21,7 +21,6 @@ import { AVEC_CHROME, pageDeVues } from './salle-navigateur.js';
 const fermer: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const f of fermer.splice(0).reverse()) await f(); });
 const attendre = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
-const hhmm = (iso: string) => new Date(iso).toTimeString().slice(0, 5);
 const config = (machines: MachineConfig[], sources: ConfigSalle['sources'] = []): ConfigSalle => ({ machines, sources, bloqueApresMin: 20, port: 0, fichier: null });
 const T0 = Date.parse('2026-12-10T15:00:00.000Z');
 /** `n` minutes après 15 h 00 (avant, si n est négatif). */
@@ -270,12 +269,13 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 passe 4 : mesuré dans un vrai navigateu
 
   // passe « maquette + spec » : « figée depuis HH:MM » sur sa ligne (le détail au survol), ses avions grisés ; plus rien dans la phrase du titre.
   // L1126/t8 : l'avion est en contour (fond de la carte, trait gris) et son étiquette date la lecture (« lue à HH:MM »).
+  // L1126/t9 : « figée depuis » dit le jour quand ce n'est pas aujourd'hui, comme « lue … » (depuisLe).
   it('à 1440 px : une machine figée le dit sur sa ligne (pointillé ambre) et son run est grisé, pas celui des autres ; relue, plus rien de tel', async () => {
     const { n, pousser } = await pageDeVues(1440, figee(DEPUIS), fermer);
     const lire = () => n.eval(`[[...document.querySelectorAll('.etat-route')].map((t) => [t.querySelector('title').textContent, [...t.querySelectorAll('tspan')].map((s) => s.textContent).join(' ')]),
       [...document.querySelectorAll('line.route')].map((l) => l.getAttribute('stroke-dasharray')),
       ...['tour/t', 'portable/p'].map((id) => { const g = document.querySelector('#avions [data-run="' + id + '"]'); return [g.classList.contains('grise'), g.querySelector('path').getAttribute('fill'), g.querySelector('.etiquette text').textContent]; })]`);
-    expect(await lire()).toEqual([[[`figée depuis ${hhmm(DEPUIS)} : son état n’est plus réécrit`, `figée depuis ${hhmm(DEPUIS)}`]], [null, '6 6'], [true, '#05080d', `atlas:L1 · ${texteLueA(DEPUIS)}`], [false, '#3ee07a', 'atlas:L9']]);
+    expect(await lire()).toEqual([[[`figée ${depuisLe(DEPUIS)} : son état n’est plus réécrit`, `figée ${depuisLe(DEPUIS)}`]], [null, '6 6'], [true, '#05080d', `atlas:L1 · ${texteLueA(DEPUIS)}`], [false, '#3ee07a', 'atlas:L9']]);
     expect(await n.eval(`document.querySelector('#avions [data-run="tour/t"] path').getAttribute('stroke')`)).toBe('#8a9aab');
     await pousser(figee());
     // L1126/t2 : relu, son avion à Porte prend la couleur de l'étape (ambre, comme la maquette)
@@ -285,7 +285,7 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 passe 4 : mesuré dans un vrai navigateu
   it('à 390 px : la carte de la machine figée le dit, la ligne de son run est grisée et dit « lue à » ; relue, plus rien de tel', async () => {
     const { n, pousser } = await pageDeVues(390, figee(DEPUIS), fermer);
     const lire = () => n.eval(`[...document.querySelectorAll('#cartes-etroites .machine')].map((m) => [m.classList.contains('panne-m'), m.querySelector('.md').textContent, m.querySelector('.lr').classList.contains('grise'), m.querySelector('.lr .e').textContent])`);
-    expect(await lire()).toEqual([[false, '', false, 'session'], [true, `figée depuis ${hhmm(DEPUIS)}`, true, `porte · ${texteLueA(DEPUIS)}`]]);
+    expect(await lire()).toEqual([[false, '', false, 'session'], [true, `figée ${depuisLe(DEPUIS)}`, true, `porte · ${texteLueA(DEPUIS)}`]]);
     await pousser(figee());
     expect(await lire()).toEqual([[false, '', false, 'session'], [false, '', false, 'porte']]);
   }, 60_000);

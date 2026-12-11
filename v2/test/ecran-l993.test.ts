@@ -193,9 +193,22 @@ exports.chromium = { launch: async (o) => { exports.recus.push(o.args); const gl
 // Navigateur réel : le Playwright de la machine (serveur MCP en cours ou cache npx), comme la recette le cherche au banc.
 const npx = join(process.env.HOME ?? '/', '.npm', '_npx');
 const ps = (() => { try { return execFileSync('ps', ['-eo', 'args'], { encoding: 'utf8' }).split('\n'); } catch { return []; } })();
-const chemins = cheminsPlaywright(process.cwd(), process.env, ps, existsSync(npx) ? readdirSync(npx).map((x) => join(npx, x, 'node_modules', 'playwright')) : []).filter((c) => existsSync(c));
+const trouves = cheminsPlaywright(process.cwd(), process.env, ps, existsSync(npx) ? readdirSync(npx).map((x) => join(npx, x, 'node_modules', 'playwright')) : []).filter((c) => existsSync(c));
 // Le test ne passe outre que sans Chromium du tout : lancé sans les drapeaux de la recette, pour qu'un drapeau qui coupe WebGL fasse tomber les tests, pas les sauter.
-const sonde = await (async () => { for (const c of chemins) { try { const pw = createRequire(join(c, 'package.json'))(c); const b = await pw.chromium.launch({ headless: true }); await b.close(); return { navigateur: true }; } catch { /* paquet suivant */ } } return {}; })();
+const sonde = await (async () => {
+  for (const c of trouves) {
+    try {
+      const pw = createRequire(join(c, 'package.json'))(c);
+      // un paquet sans son navigateur n'est pas lancé : chaque lancement raté laisse ses dossiers temporaires (playwright-artifacts-*, *_profile-*)
+      if (!existsSync(pw.chromium.executablePath())) continue;
+      const b = await pw.chromium.launch({ headless: true }); await b.close(); return { navigateur: true, chemin: c };
+    } catch { /* paquet suivant */ }
+  }
+  return {};
+})();
+// Le paquet dont Chromium se lance d'abord, les autres ensuite (11-12 : un Playwright alpha arrivé dans le cache npx sans son navigateur, premier de la
+// liste, faisait dire « ne se lance pas » au lieu de « sans WebGL », et chaque lancement raté laissait ses dossiers temporaires)
+const chemins = sonde.chemin ? [sonde.chemin, ...trouves.filter((c) => c !== sonde.chemin)] : trouves;
 const largeurPng = (f: string) => readFileSync(f).readUInt32BE(16);
 
 // Le budget d'un test qui lance Chromium : la recette se donne elle-même 60 s pour charger la page (page.goto) et autant pour le sélecteur attendu ;

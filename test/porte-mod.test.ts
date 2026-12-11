@@ -123,5 +123,7 @@ describe('porte du mod cadence-hud (L417)', () => {
     const r = porteDuMod({ dir: join(REPO, 'plugins', 'cadence-hud') });
     expect(r.output.split('\n').filter((l) => /error TS|\(fail\)/.test(l))).toEqual([]);
     expect(r.ok).toBe(true);
-  }, 120_000);
+    // Délai : 300 s. Le 11-12 à 19 h 42, machine chargée (charge moyenne 70, plusieurs runs en même temps), la porte verte du mod (440 tests, tsc)
+    // a mis 100 s jouée seule et dépassé 120 s dans la suite : le délai mesure la machine, pas le mod. Les assertions ne changent pas.
+  }, 300_000);
 });

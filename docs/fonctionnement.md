@@ -44,7 +44,10 @@ What a run does not do stays with the lead, each step in a run or an agent of it
   third correction pass or after two non-compliant reviews (L726, under the cost ceiling of L971); code reviews (`raf review`) and
   UX reviews (`raf ux`) both count, and a run started again on a new non-compliant UX review is a correction pass too (L874).
   The reviews counted are those the plan keeps (the verdict and the non-compliant ones it replaced, `prior_reviews`,
-  L1140), those the earlier runs of the lot saw, runs started from a worktree of the repository included, and the pending ones.
+  L1140), those the earlier runs of the lot saw, runs started from a worktree of the repository included (removed since, too:
+  the repository notes where each run wrote its state), the pending ones, and the automatic review left in
+  `<parent>/.cadence/revues/<repository>-<lot>.md` (`VERDICT:` line), even when it never went through `raf review`
+  ([raf](raf.md)).
   A read-only plan gets no `raf review`: each run of the lot started again after an integrated run is a correction pass, and
   the 3rd pass goes to Fable (L1005).
 - for a `visible` lot, the **UX review** by the `ux-reviewer` (conformity to the mockup when there is one), and the UX

@@ -90,4 +90,52 @@ describe('raf review garde les revues non conformes remplacées (L1140)', () => 
     expect(cleVerdict({ date: '2026-12-11', verdict: 'non conforme', commit: null })).not.toBe(cleVerdict({ date: '2026-12-12', verdict: 'non conforme', commit: null }));
     expect(revuesRemplacees([], { date: 'd', verdict: 'conforme', commit: 'a' }, { date: 'd', verdict: 'non conforme', commit: 'b' })).toEqual([]);
   });
+
+  // Revue r1 (.cadence/revues/cadence-L1140.md) : un test par scénario.
+  it('r1 mineur — non conforme, non conforme, indécis, non conforme : l\'indécis n\'efface rien, trois revues non conformes restent ; une conforme efface', () => {
+    const { dir, f } = plan();
+    revoir(f, 'non conforme : a', 'aaa1111');
+    revoir(f, 'non conforme : b', 'bbb2222');
+    revoir(f, 'indécis : à revoir', 'ccc3333');
+    expect(listeJson(dir).prior_reviews).toHaveLength(2);
+    revoir(f, 'non conforme : d', 'ddd4444');
+    expect((listeJson(dir).prior_reviews as { commit: string }[]).map((v) => v.commit)).toEqual(['aaa1111', 'bbb2222']);
+    revoir(f, 'conforme après 1 correction', 'eee5555');
+    expect(listeJson(dir).prior_reviews).toBeUndefined();
+  });
+
+  it('r1 Codex — lot multidépôt : deux revues au même commit principal et aux voisins différents sont deux revues ; mêmes voisins, une', () => {
+    const { dir, f } = plan();
+    const voisin = (v: string, sha: string) => { const p = Plan.load(f); p.recordReview('L1', v, '2026-12-11', 'aaa1111', { '../front': sha }); p.save(); };
+    voisin('non conforme : a', 'f1');
+    voisin('non conforme : a précisé', 'f1');
+    expect(listeJson(dir).prior_reviews).toBeUndefined();
+    voisin('non conforme : b', 'f2');
+    expect(listeJson(dir).prior_reviews).toEqual([{ date: '2026-12-11', verdict: 'non conforme : a précisé', commit: 'aaa1111', repos: { '../front': 'f1' } }]);
+  });
+
+  it('r1 — deux revues auto reportées sur le même commit de main sont deux revues ; la même revue auto réécrite, une', () => {
+    const { dir, f } = plan();
+    revoir(f, 'non conforme : revue auto 1111aaaa (.cadence/revues/demo-L1.md), reporté sur main 9999', '9999fff');
+    revoir(f, 'non conforme : revue auto 1111aaaa, précisé', '9999fff');
+    expect(listeJson(dir).prior_reviews).toBeUndefined();
+    revoir(f, 'non conforme : revue auto r2 2222bbbb, reporté sur main 9999', '9999fff');
+    expect(listeJson(dir).prior_reviews).toHaveLength(1);
+  });
+
+  it('r1 Codex — un ancien verdict conforme appliqué en retard (ou rejoué) n\'écrase pas une non conforme plus récente : refusé, l\'historique reste', () => {
+    const { dir, f } = plan();
+    revoir(f, 'non conforme : a', 'aaa1111');
+    revoir(f, 'non conforme : b', 'bbb2222');
+    expect(() => revoir(f, 'conforme', 'aaa1111')).toThrow(/verdict périmé : la revue de L1 sur aaa1111 a déjà été remplacée par celle du 2026-12-11 sur bbb2222/);
+    const l = listeJson(dir);
+    expect((l.review as { commit: string }).commit).toBe('bbb2222');
+    expect(l.prior_reviews).toHaveLength(1);
+    // la revue courante, ou un commit neuf, déclarée conforme : acceptée, l'historique s'efface
+    revoir(f, 'conforme', 'bbb2222');
+    expect(listeJson(dir).prior_reviews).toBeUndefined();
+    revoir(f, 'non conforme : c', 'ccc3333'); revoir(f, 'non conforme : d', 'ddd4444');
+    revoir(f, 'conforme', 'eee5555');
+    expect(listeJson(dir).prior_reviews).toBeUndefined();
+  });
 });

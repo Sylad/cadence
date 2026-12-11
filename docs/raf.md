@@ -244,10 +244,21 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   (integrated by the run, a fix after a gate) stays unreviewed, and `raf done` refuses until the review is redone.
 - **History of the non-compliant reviews (L1140).** `raf review <lot>` and `raf ux <lot>` replace the lot's `review` (`ux`)
   verdict, but a non-compliant verdict they replace goes to `prior_reviews` (`prior_ux`), in order, until a compliant verdict
-  clears the list. A verdict written again on the same commit refines the same review and adds nothing; without a commit (a UX
-  review, a lot without commits) two different verdicts of the same day are two reviews. `raf list --json` exports both keys;
-  `cadence run` counts them for its move to Fable after two non-compliant reviews, so the reviews of runs played on another
-  machine count too (11-12: L1061, three non-compliant reviews, kept one in the plan and restarted on Opus).
+  (starting with « conforme » / « compliant ») clears the list; any other verdict (« indécis : … ») clears nothing. Two verdicts
+  are the same review by one rule, shared with `cadence run` (`scripts/revue-cle.mjs`): the automatic review they cite
+  (`revue auto <sha>`), else the commit reviewed with the sha of each neighbour repository (a lot with `repos:`), else the day
+  and the text. A verdict written again on the same review refines it and adds nothing; without a commit (a UX review, a lot
+  without commits) two different verdicts of the same day, or the same text on two days, are two reviews. A compliant verdict
+  on a review already replaced by a later one (applied late from the pending plan, or typed again after a cut) is refused
+  (`verdict périmé : …`, nothing written): it would clear the history and open `raf done` on a newer non-compliant review.
+  `raf list --json` exports both keys; `cadence run` counts them for its move to Fable after two non-compliant reviews, so the
+  reviews of runs played on another machine count too (11-12: L1061, three non-compliant reviews, kept one in the plan and
+  restarted on Opus). It also reads the automatic review the engine leaves next to the repository,
+  `<parent>/.cadence/revues/<repository>-<lot>.md` (header `projet:`, `lot:`, `sha:`, `date:` up to `---`, then a
+  `VERDICT: …` line), recorded by `raf review` or not: a run that sees it keeps it in its state, so the next automatic review,
+  which rewrites the file, makes two. Reviews seen by earlier runs of the lot still count after a compliant verdict (L874
+  decision: a lot that needed two non-compliant reviews gets Fable on its next correction). Limit: a UX review queued before
+  midnight and applied after it carries two days and counts twice (towards Fable, never against).
 - A queued `raf add` gets its id when it is applied, not when it is queued (L828, 24-11: L75 expected, L76 created, a commit
   message to amend). The queue line announces the id it would get (`id prévu : L76, attribué à l'application`) and keeps it
   in the pending file (`prevu:`); applied with another id because a write played before took that one, the add's output

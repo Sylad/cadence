@@ -4,7 +4,7 @@
 // qu'une revue (la troisième cause, src/plan/verdict.ts) et l'escalade ne lisait pas l'historique qu'il garde désormais (prior_reviews, prior_ux).
 // JavaScript sans dépendance de src/, comme scripts/plan-lecture-seule.mjs : v2 l'importe hors de son rootDir.
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 
 /** Un chemin tel que le disque le nomme (lien symbolique résolu, sans « / » final) ; le chemin résolu s'il n'existe plus. */
@@ -15,10 +15,33 @@ const reel = (p) => { try { return realpathSync(p); } catch { return resolve(p);
  * le chemin de `repo` lui-même hors git ou pour un dépôt nu.
  */
 export function depotPrincipal(repo) {
+  const commun = dossierCommun(repo);
+  return commun && basename(commun) === '.git' ? dirname(commun) : reel(repo);
+}
+
+/** Le git-common-dir de `repo` (le même pour le dépôt et ses worktrees), ou null hors git. */
+function dossierCommun(repo) {
   const r = spawnSync('git', ['rev-parse', '--git-common-dir'], { cwd: repo, encoding: 'utf8' });
-  if (r.status !== 0 || !r.stdout.trim()) return reel(repo);
-  const commun = reel(resolve(repo, r.stdout.trim()));
-  return basename(commun) === '.git' ? dirname(commun) : reel(repo);
+  return r.status !== 0 || !r.stdout.trim() ? null : reel(resolve(repo, r.stdout.trim()));
+}
+
+/** L1140 r1 : le registre des dossiers d'états des runs du dépôt, dans son git-common-dir (partagé par ses worktrees, jamais commité). */
+const REGISTRE = 'cadence-run-dossiers';
+const lignesRegistre = (f) => { try { return readFileSync(f, 'utf8').split('\n').filter(Boolean); } catch { return []; } };
+
+/**
+ * L1140 r1 : note `dossier` (le .cadence-run où un run lancé depuis `repo` écrit son état) dans le registre du dépôt. Un run lancé depuis un worktree
+ * placé sous un autre parent écrit son état à côté du worktree ; une fois le worktree retiré, `git worktree list` ne mène plus à ce dossier — le
+ * registre, si. Ajout en fin de fichier (deux lancements simultanés ajoutent chacun leur ligne ; un doublon se lit une fois). Rend false si
+ * l'écriture échoue (dépôt en lecture seule) : le run part quand même, son état ne se retrouvera que par `git worktree list` tant que le worktree existe.
+ */
+export function noterDossierRuns(repo, dossier) {
+  const commun = dossierCommun(repo);
+  if (!commun) return false;
+  const f = join(commun, REGISTRE), d = reel(dossier);
+  if (basename(commun) === '.git' && d === reel(join(dirname(dirname(commun)), '.cadence-run'))) return true; // le dossier du dépôt principal : toujours lu
+  if (lignesRegistre(f).includes(d)) return true;
+  try { appendFileSync(f, `${d}\n`); return true; } catch { return false; }
 }
 
 /** Les arbres de travail du dépôt (`git worktree list`), principal compris ; [] hors git. */
@@ -31,7 +54,8 @@ function arbres(repo) {
  * Les runs précédents du lot `lot` dans ce dépôt, hors `id`. Un état illisible est ignoré. Un run lancé depuis un worktree du dépôt garde le worktree
  * en `repo` et son état dans le `.cadence-run` voisin du worktree : il est du même dépôt quand son `depot` (écrit au lancement depuis L1140) est le
  * dépôt principal de `repo`, ou quand son `repo`, s'il existe encore, a le même dépôt principal. Les états se lisent dans `dossier` et dans le
- * `.cadence-run` voisin du dépôt principal et de chaque worktree ; un état lu deux fois compte une fois. Reste invisible : l'état d'un run d'avant
+ * `.cadence-run` voisin du dépôt principal et de chaque worktree, et dans ceux que le registre du dépôt a notés au lancement (noterDossierRuns, L1140 r1 :
+ * worktree retiré depuis) ; un état lu deux fois compte une fois. Reste invisible : l'état d'un run d'avant
  * L1140 lancé depuis un worktree retiré depuis (ni `depot` ni chemin à interroger), et celui d'un run joué sur une autre machine — ses revues, elles,
  * sont au plan (prior_reviews), qui voyage avec git.
  */
@@ -46,7 +70,8 @@ export function runsDuLot(dossier, repo, lot, id) {
     if (!principaux.has(r)) principaux.set(r, depotPrincipal(r));
     return principaux.get(r) === principal;
   };
-  const dossiers = [...new Set([reel(dossier), ...[principal, ...arbres(repo)].map((a) => reel(join(dirname(a), '.cadence-run')))])];
+  const commun = dossierCommun(repo), notes = commun ? lignesRegistre(join(commun, REGISTRE)) : [];
+  const dossiers = [...new Set([reel(dossier), ...[principal, ...arbres(repo)].map((a) => reel(join(dirname(a), '.cadence-run'))), ...notes.map(reel)])];
   const parId = new Map();
   for (const d of dossiers.filter((x) => existsSync(x))) {
     for (const f of readdirSync(d).filter((x) => x.endsWith('.json'))) {

@@ -5335,7 +5335,7 @@ lots:
       - { date: 2026-12-11, text: "11-12 13 h 15, décision de Sylvain (ok reco) : la salle ne reconstruit plus l'état des runs depuis le journal du moteur (7 revues sur ce repli) ; runs = état de chaque machine seulement, journal = fil de bord et compteurs ; machine illisible = bandeau sur la machine, ciel « runs inconnus ». Les machines distantes ne répondront qu'une fois la salle publiée (3.1.1 n'a pas « salle ») — la publication fait partie de la livraison. Passe t8 en Fable." }
       - { date: 2026-12-11, text: "11-12 14 h 15, lead : revue de t8 non conforme (3 majeurs introduits ou laissés par t8 : filtre 24 h retiré, message 3.1.1 non reconnu, première lecture comptée vide). t9 en Fable à périmètre fermé (7 points). Tranché : REVUE/LIVRÉ/etape du journal font avancer les étapes après la fin du run, jamais créer/retirer/bloquer un run." }
       - { date: 2026-12-11, text: "11-12 15 h 15 : t4 reçoit aussi D-63 (océan trié par commits décroissants, à égalité priority:, décision de Sylvain) en plus des 3 défauts hors périmètre de t9." }
-    review: { date: 2026-12-11, verdict: "conforme : revue auto 9b85edcb (.cadence/revues/cadence-L1126_t4.md), reporté sur main 699411c9", commit: 699411c94e24e7eab1a8de365ad1185b131a12ab }
+    review: { date: 2026-12-11, verdict: "conforme (revue auto du 11-12 20 h 39 sur 671f8ece : .cadence/revues/cadence-L1126.md du dossier parent)", commit: 671f8ece27641f934885eebc08f327a29f3b60f7 }
     tasks:
       - { id: t1, title: "Salle : rapprocher le rendu de la maquette v2 validée — étiquettes des appareils qui se chevauchent près d'Intégré (vu sur le GIF), durée « 0 min » sur des runs de plusieurs minutes, étapes Maquette et Revue absentes de la route et d'« À bord » quand le run les a, GIF tourné à 1440 px au lieu de 880 ; avis de Sylvain le 10-12 : « pas aussi jolie que ta maquette, mais c'est pas mal »", status: done }
       - { id: t2, title: "Salle, vu sur de vrais runs (10-12 22 h 26) : le nom du projet est pris du dossier de travail du run (« .bb-maritime-atlas-R-M14:R-M14 ») au lieu du dépôt ; le prendre du dépôt (nom du dépôt principal ou name: de cadence.yaml)", status: done }
@@ -7168,11 +7168,14 @@ lots:
     created: 2026-12-11
   - id: L1143
     title: "Salle des machines : défauts relevés par la revue complète du 11-12 18 h 07 (D-82) — lignes etape exportées par --etat avec « (source) » en double, heure HH:MM d'hier datée d'aujourd'hui, projets lus au démarrage seulement, Intégrés compté 1 au lieu de 2, flux coupé sans arrêt du mouvement, en-tête Host non contrôlé"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-11
     notes:
       - { date: 2026-12-11, text: "Détail et scénarios : .cadence/revues/cadence-L1126.md du dossier parent (revue auto 18 h 07 sur 0707c4c4). Majeurs : salle-commande.ts:24 + salle-evenements.ts:89 (etape « (source) » doublé via --etat, cleLigne l.109), salle-sources.ts:88-101 (HH:MM d'hier). Mineurs : salle-commande.ts:53, salle-evenements.ts:150, templates/salle/salle.js:355/364, salle-serveur.ts:137 (rebinding DNS)." }
+      - { date: 2026-12-11, text: "Couvert par L1126 (passes du 11-12 soir, revue conforme 20 h 39 sur 671f8ece)." }
+    started: 2026-12-11
+    finished: 2026-12-11
   - id: L1144
     title: "Porte : quand un rejeu déclaré ne trouve aucun rouge à rejouer, dire pourquoi (scripts/rejeu-rouges.mjs:265-269) — sinon les rouges restent comptés sans explication et la ligne « lanceur non reconnu » disparaît à tort (hors périmètre de la revue L1027 du 11-12)"
     status: todo
@@ -7210,6 +7213,11 @@ lots:
     created: 2026-12-11
   - id: L1151
     title: "Moteur (moteur-etat.ts:176-181) : le verrou de passage est écrit d'un coup (fichier temporaire puis rename, ou O_EXCL avec contenu) ; un passage qui lit un verrou vide ne le supprime plus — hors périmètre de la revue L1049 du 11-12 20 h 37"
+    status: todo
+    estimate: 0.1
+    created: 2026-12-11
+  - id: L1152
+    title: "Salle : une ligne datée dans le futur (ligne de date mal tapée) ne reste plus en tête du fil — salle-sources.ts:267 et salle-serveur.ts:80 bornent aussi l'avenir (tolérance de quelques minutes d'horloge) ; hors périmètre de la revue L1126 du 11-12 20 h 39"
     status: todo
     estimate: 0.1
     created: 2026-12-11

@@ -7,7 +7,7 @@ import { run } from '../src/cli.js';
 import { Plan } from '../src/plan/plan.js';
 import { PENDING_PLAN, readPending } from '../src/repo/repo-held.js';
 import { executerRun } from '../v2/src/run/run.js';
-import { appliquerAttente, lectureSousTaches, sousTachesCitees } from '../scripts/attente-fin-run.mjs';
+import { appliquerAttente, lectureSousTaches, sousTachesCitees, sousTachesDesCommits } from '../scripts/attente-fin-run.mjs';
 import type { Executeur } from '../v2/src/session/claude.js';
 import { gitRepo, tempDir, testPackage } from './helpers.js';
 
@@ -315,5 +315,198 @@ describe('L1083 revue r1 : lire une citation — deux textes proches, deux résu
   });
   it('le revert compte sur la ligne entière ; une autre ligne garde sa lecture', () => {
     expect(lit(['L1/t1', 'L1/t2'], 'Revert "fix: v1.2 (L1/t1)"\nfeat: fond (L1/t2)')).toEqual({ faites: ['L1/t2'], niees: ['L1/t1'] });
+  });
+});
+
+// Revue r2 de L1083 (73c306b5). Majeurs : l'id entre parenthèses, crochets ou backticks (la forme que le brief suggère) échappait à l'exclusion et à
+// l'état ouvert ; « L13/t1 : non réalisée », « attend mini-blue », « en cours », « bloquée », « partielle », « WIP », « pending » lus faits.
+// Mineurs : « non faites » au pluriel loin d'une citation unique la niait ; un raf list en échec à l'intégration donnait une raison fausse.
+// Second avis : « a été reportée », corps de plus de 1 Mio, 0x1e dans un corps, une note en attente qui contient « raf done L1/t1 », plan et file lus
+// à deux instants, attente vide annoncée « à rejouer ».
+describe('L1083 revue r2 : lire une citation entre parenthèses, crochets ou backticks', () => {
+  const lit = (t: string, ouvertes = ['L13/t1', 'L13/t2']) => lectureSousTaches(ouvertes, t);
+  it('majeur 1 : les titres mesurés par la revue sont lus niés ; les mêmes, où la négation décrit le travail, restent faits', () => {
+    for (const nie of ['docs(L13): mesure (L13/t1) reportée', 'docs(L13): la mesure (L13/t1) reste ouverte', 'docs(L13): mesure (L13/t1) laissée à Sylvain',
+      '`L13/t1` reportée', '[L13/t1] reportée', '**L13/t1** : reportée', '« L13/t1 » reportée', 'sans (L13/t1)', 'hors `L13/t1`', 'docs(L13): sans la mesure (L13/t1)',
+      'Ne fais pas la mesure (L13/t1)', 'docs(L13): mesure reportée (L13/t1)', 'docs(L13): mesure non faite (L13/t1)', 'docs(L13/t1): reportée, mini-blue injoignable']) {
+      expect(lit(nie), nie).toEqual({ faites: [], niees: ['L13/t1'] });
+    }
+    expect(lit('feat(L13): fond (L13/t2), sans la mesure (L13/t1)')).toEqual({ faites: [], niees: ['L13/t1', 'L13/t2'] });
+    expect(lit('docs(L13): (L13/t1, L13/t2) reportées')).toEqual({ faites: [], niees: ['L13/t1', 'L13/t2'] });
+    expect(lit('docs(L13): (L13/t1) et (L13/t2) reportées')).toEqual({ faites: [], niees: ['L13/t1', 'L13/t2'] });
+    for (const fait of ['feat(L13): mesure (L13/t1) faite', 'fix(L13): pas de scintillement (L13/t1)', 'fix(L13): affichage sans scintillement (L13/t1)',
+      'fix(L13): erreur reportée au journal (L13/t1)', 'fix(L13): la fenêtre reste ouverte au démarrage (L13/t1)', '`L13/t1` faite', 'fix(L13/t1): non-régression du rendu']) {
+      expect(lit(fait), fait).toEqual({ faites: ['L13/t1'], niees: [] });
+    }
+  });
+
+  it('majeur 1, le scénario : « Fais le code du fond (L1/t2), pas la mesure (L1/t1) » ne nomme pas t1, qui reste todo', () => {
+    const dir = project();
+    const { e } = lancer(dir, 'Fais le code du fond (L1/t2), pas la mesure (L1/t1)', ['feat(L1): fond d écran (L1/t2)']);
+    expect(taches(dir)).toEqual(['t1:todo', 't2:done']);
+    expect(e.sous_taches_ouvertes).toEqual(['L1/t1']);
+    // L'autre côté : nommée sans exclusion, entre parenthèses, elle est close.
+    const nommee = project();
+    lancer(nommee, 'Fais le code du fond (L1/t2) et la mesure (L1/t1)', ['feat(L1): fond d écran']);
+    expect(taches(nommee)).toEqual(['t1:done', 't2:done']);
+  });
+
+  it('majeur 2 : « : non réalisée » et les états courants (attend, en cours, bloquée, partielle, WIP, pending) nient', () => {
+    for (const nie of ['L13/t1 : non réalisée', 'L13/t1 non réalisée', 'L13/t1 attend mini-blue', 'L13/t1 en cours', 'L13/t1 : en cours', 'L13/t1 bloquée', 'L13/t1 partielle',
+      'WIP L13/t1', 'wip: L13/t1', 'L13/t1 pending', 'L13/t1 : pas encore', 'L13/t1 n\'a pas été faite', 'L13/t1 ne sera pas faite', 'L13/t1 isn\'t done', 'TODO : L13/t1',
+      'reste L13/t1', 'L13/t1 hors périmètre', 'L13/t1 in progress', 'L13/t1 presque faite', 'L13/t1 à moitié faite', 'L13/t1 commencée', 'L13/t1 wont fix',
+      'Ne touche pas à L13/t1', 'laisse L13/t1 de côté', 'L13/t1 (mesure sur mini-blue) non faite']) {
+      expect(lit(nie), nie).toEqual({ faites: [], niees: ['L13/t1'] });
+    }
+    for (const fait of ['L13/t1 : réalisée', 'L13/t1 attendue et faite', 'L13/t1 : encours affiché', 'L13/t1 : nonce géré', 'L13/t1 a été faite', 'Corrige L13/t1 : la légende ne suit pas le rendu']) {
+      expect(lit(fait), fait).toEqual({ faites: ['L13/t1'], niees: [] });
+    }
+  });
+
+  it('majeur 2, le scénario : « Fais le fond (L1/t2) ; L1/t1 attend mini-blue » clôt t2, laisse t1 ouverte', () => {
+    const dir = project();
+    const { e, texte } = lancer(dir, 'Fais le fond (L1/t2) ; L1/t1 attend mini-blue', ['feat(L1): fond d écran']);
+    expect(texte).toMatch(/citée\(s\) par la demande, closes quand le run s'intègre \(L982\) : L1\/t2$/m);
+    expect(taches(dir)).toEqual(['t1:todo', 't2:done']);
+    expect(e.sous_taches_ouvertes).toEqual(['L1/t1']);
+  });
+
+  it('mineur 1 : « les tâches non faites restent ouvertes (L13/t1) » décrit le travail, t1 est faite ; au singulier, collée ou après l id, la négation la nie', () => {
+    expect(lit('fix(L13): les tâches non faites restent ouvertes (L13/t1)')).toEqual({ faites: ['L13/t1'], niees: [] });
+    expect(lit('fix(L13): la tâche non faite reste à voir (L13/t1)').niees).toEqual(['L13/t1']); // singulier : peut porter sur elle
+    expect(lit('fix(L13): mesures non faites (L13/t1)').niees).toEqual(['L13/t1']); // collée à la citation
+    expect(lit('fix(L13): les mesures ne sont pas faites sur mini-blue (L13/t1)').niees).toEqual(['L13/t1']); // attribut, pas épithète : porte sur la mesure
+    expect(lit('L13/t1 : mesures non faites').niees).toEqual(['L13/t1']); // après la citation
+    expect(lit('fix(L13): les tâches non faites restent ouvertes (L13/t1, L13/t2)').niees).toEqual(['L13/t1', 'L13/t2']); // le pluriel s'accorde à deux citations
+    expect(lit('fix(L13): les tâches non faites restent ouvertes (L13/t1, L13/t9)').niees).toEqual(['L13/t1']); // la seconde, déjà close, compte pour l'accord
+  });
+
+  it('second avis : « L1/t1 a été reportée » après « Fais L1/t1 » la laisse ouverte ; « a été faite » la clôt', () => {
+    const dir = project();
+    lancer(dir, 'Fais L1/t1', ['feat(L1): fond (L1/t2)', 'docs(L1): L1/t1 a été reportée']);
+    expect(taches(dir)).toEqual(['t1:todo', 't2:done']);
+    const faite = project();
+    lancer(faite, 'Fais L1/t1', ['feat(L1): fond (L1/t2)', 'docs(L1): L1/t1 a été faite']);
+    expect(taches(faite)).toEqual(['t1:done', 't2:done']);
+  });
+});
+
+describe('L1083 revue r2 : les titres des commits, lus en entier ou pas du tout', () => {
+  it('second avis : un corps de plus de 1 Mio ne fait pas perdre le titre suivant « L1/t1 non faite »', () => {
+    const dir = project();
+    // Le corps passe par un fichier : un argument de 1,6 Mo dépasse ce qu'une ligne de commande porte.
+    const messages = tempDir();
+    const commiter = (cwd: string, n: number, message: string) => {
+      writeFileSync(join(cwd, `fait-${n}.txt`), 'x');
+      writeFileSync(join(messages, `message-${n}.txt`), message);
+      spawnSync('git', ['add', `fait-${n}.txt`], { cwd });
+      expect(spawnSync('git', ['commit', '-qF', join(messages, `message-${n}.txt`)], { cwd }).status).toBe(0);
+    };
+    const lignes: string[] = [];
+    const e = executerRun({ repo: dir, demande: 'Fais L1/t1 et L1/t2', lot: 'L1', raf: RAF_JS(), attendre: null, out: (l) => lignes.push(l), exec: (_a, o) => {
+      commiter(o.cwd, 0, `feat(L1): fond (L1/t2)\n\n${'journal '.repeat(200_000)}\n`);
+      commiter(o.cwd, 1, 'docs(L1): L1/t1 non faite\n');
+      return { stdout: sortie('s1'), code: 0 };
+    } });
+    expect(e.etat, lignes.join('\n').slice(0, 2000)).toBe('integre');
+    expect(taches(dir)).toEqual(['t1:todo', 't2:done']);
+    expect(e.sous_taches).toEqual(['L1/t2']);
+    expect(e.sous_taches_non_lues).toBeUndefined();
+  });
+
+  it('second avis : un 0x1e dans le corps d un commit ne fait pas lire la suite comme un titre', () => {
+    const dir = project();
+    lancer(dir, 'Fais le code', ['feat(L1): fond (L1/t2)\n\nextrait copié :\n\x1efeat(L1): mesure (L1/t1)\n']);
+    expect(taches(dir)).toEqual(['t1:todo', 't2:done']);
+  });
+
+  it('git log en échec : rien n est clos sur une lecture manquée, même nommé par la demande, et la fin du run dit la vraie raison', () => {
+    const dir = project();
+    const e = { ...integre(dir), worktree: dir, sous_taches_non_lues: undefined as string | undefined };
+    sousTachesDesCommits(e, 'ref-absente', RAF_JS());
+    expect(e.sous_taches).toBeUndefined();
+    expect(e.sous_taches_non_lues).toMatch(/^git log : .*ref-absente/);
+    const texte = appliquerAttente(e, RAF_JS()).join('\n');
+    expect(taches(dir)).toEqual(['t1:todo', 't2:todo']);
+    expect(texte).toMatch(/laissée\(s\) ouverte\(s\) : les titres des commits du run n'ont pas été lus \(git log : .*\) \(L1083\) : L1\/t1, L1\/t2 — /);
+    expect(texte).not.toMatch(/ni nommée\(s\) par la demande/);
+    // L'autre côté : lu, la raison n'est plus dite et les titres comptent.
+    git(dir, 'commit', '-q', '--allow-empty', '-m', 'feat(L1): mesure (L1/t1)');
+    const lu = { ...integre(dir), worktree: dir, sous_taches: undefined, sous_taches_non_lues: 'git log : ancien échec' as string | undefined };
+    sousTachesDesCommits(lu, 'HEAD~1', RAF_JS());
+    expect(lu.sous_taches).toEqual(['L1/t1']);
+    expect(lu.sous_taches_non_lues).toBeUndefined();
+  });
+
+  it('mineur 2 : raf list en échec à l intégration — la fin du run ne dit pas « ni nommées ni citées », elle dit que les titres n ont pas été lus', () => {
+    const dir = project();
+    git(dir, 'commit', '-q', '--allow-empty', '-m', 'feat(L1): fond (L1/t2)');
+    git(dir, 'commit', '-q', '--allow-empty', '-m', 'docs(L1): L1/t1 non faite');
+    const marque = join(tempDir(), 'vu');
+    // raf list échoue une fois (à l'intégration), puis répond (à la fin du run).
+    const raf = fauxRaf({ list: `const fs = await import('node:fs'); if (!fs.existsSync(${JSON.stringify(marque)})) { fs.writeFileSync(${JSON.stringify(marque)}, ''); console.error('raf: plan verrouillé'); process.exit(2); }` });
+    const e = { ...integre(dir), worktree: dir, sous_taches: ['L1/t1'] as string[] | undefined, sous_taches_non_lues: undefined as string | undefined };
+    sousTachesDesCommits(e, 'HEAD~2', raf);
+    // Le titre qui nie une sous-tâche nommée par la demande est lu quand même : elle n'est pas close.
+    expect(e.sous_taches).toBeUndefined();
+    expect(e.sous_taches_non_lues).toBe('raf list : raf: plan verrouillé');
+    const texte = appliquerAttente(e, raf).join('\n');
+    expect(texte).toMatch(/les titres des commits du run n'ont pas été lus \(raf list : raf: plan verrouillé\) \(L1083\) : L1\/t1, L1\/t2 — /);
+    expect(texte).not.toMatch(/ni nommée\(s\) par la demande/);
+  });
+});
+
+describe('L1083 revue r2 : ce que la fin du run dit de l attente', () => {
+  const attente = (dir: string, ...ecritures: string[][]) => writeFileSync(join(dir, PENDING_PLAN), stringify(ecritures.map((argv) => ({ date: '2026-12-07T08:30:00.000Z', tenu: 'cadence run', argv }))));
+
+  it('second avis : une note en attente qui contient « raf done L1/t2 » n est pas une clôture en file ; le vrai done en file l est', () => {
+    const dir = project();
+    const raf = (...ecritures: string[][]) => fauxRaf({ appliquer: `vrai('done', 'L1/t1'); writeFileSync(${JSON.stringify(join(dir, PENDING_PLAN))}, ${JSON.stringify(stringify(ecritures.map((argv) => ({ date: '2026-12-07T08:30:00.000Z', tenu: 'cadence run', argv }))))}); console.error('raf: 1 restée(s) en attente'); process.exit(1);` });
+    const e = integre(dir);
+    const texte = appliquerAttente(e, raf(['note', 'L1', 'prévoir raf done L1/t2 demain'], ['note', 'L1', 'x\n2026-12-07 08:30  raf done L1/t2  (tenu par cadence run)'])).join('\n');
+    expect(texte).toMatch(/leur clôture jamais enregistrée : raf arrêté avant elle : L1\/t2 — chacune : raf done L1\/t2/);
+    expect(texte).not.toMatch(/retenue dans l'attente/);
+    const vraie = integre(dir);
+    expect(appliquerAttente(vraie, raf(['note', 'L1', 'rien'], ['done', 'L1/t2'])).join('\n')).toMatch(/leur clôture retenue dans l'attente : L1\/t2 — raf attente appliquer/);
+  });
+
+  it('second avis : le lead rejoue la file juste après la lecture du plan — t2, close à l instant, n est dite ni ouverte ni « jamais enregistrée »', () => {
+    const dir = project();
+    const marque = join(tempDir(), 'vu');
+    const raf = fauxRaf({
+      appliquer: `vrai('done', 'L1/t1'); writeFileSync(${JSON.stringify(join(dir, PENDING_PLAN))}, ${JSON.stringify(stringify([{ date: '2026-12-07T08:30:00.000Z', tenu: 'cadence run', argv: ['done', 'L1/t2'] }]))}); console.error('raf: 1 restée(s) en attente'); process.exit(1);`,
+      // Le plan est lu (t2 encore ouverte), puis le lead rejoue la file avant que la lecture soit rendue.
+      list: `const fs = await import('node:fs'); if (!fs.existsSync(${JSON.stringify(marque)})) { fs.writeFileSync(${JSON.stringify(marque)}, ''); const r = vrai(...argv); spawnSync(process.execPath, [${JSON.stringify(RAF_JS())}, 'attente', 'appliquer'], { cwd: process.cwd() }); process.stdout.write(r.stdout); process.exit(0); }`,
+    });
+    const e = integre(dir);
+    const texte = appliquerAttente(e, raf).join('\n');
+    expect(taches(dir)).toEqual(['t1:done', 't2:done']);
+    expect(texte).not.toMatch(/L1\/t2/);
+    expect(e.sous_taches_ouvertes).toBeUndefined();
+  });
+
+  it('second avis (mineur) : raf interrompu après son dernier commit, file vide — la fin du run ne dit pas « des écritures restent en attente », ni de rejouer', () => {
+    const dir = project();
+    const raf = fauxRaf({ appliquer: "vrai('attente', 'appliquer', '--sous-taches', 'L1/t1,L1/t2'); process.kill(process.pid, 'SIGKILL');" });
+    const e = { ...integre(dir), attente_restee: undefined as string | undefined };
+    const texte = appliquerAttente(e, raf).join('\n');
+    expect(taches(dir)).toEqual(['t1:done', 't2:done']);
+    expect(texte).toBe('⚠ raf attente appliquer ne s\'est pas terminé (SIGKILL), mais plus rien n\'est en attente : rien à rejouer — raf list pour voir le plan');
+    expect(e.attente_restee).toBeUndefined();
+    // L'autre côté : une écriture restée dans la file, l'alerte et la commande qui la rejoue sont dites.
+    const reste = project();
+    attente(reste, ['done', 'L1']);
+    const r = { ...integre(reste), sous_taches: ['L1/t2'] as string[] | undefined, attente_restee: undefined as string | undefined };
+    const t = appliquerAttente(r, fauxRaf({ appliquer: "vrai('done', 'L1/t2'); process.kill(process.pid, 'SIGKILL');" })).join('\n');
+    expect(t).toMatch(/⚠ plan en attente : des écritures restent en attente à la fin du run/);
+    expect(t).toMatch(/puis : raf attente appliquer/);
+    expect(r.attente_restee).toBe('raf attente appliquer : code SIGKILL');
+  });
+
+  it('donnée périmée : une attente restée à une fin précédente n est plus rappelée quand la suivante passe', () => {
+    const dir = project();
+    const e = { ...integre(dir), attente_restee: 'raf done L1 refusé' as string | undefined };
+    appliquerAttente(e, RAF_JS());
+    expect(e.attente_restee).toBeUndefined();
   });
 });

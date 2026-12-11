@@ -301,7 +301,15 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   (`non faite`, `pas faite`, `sera faite`, `à faire`, `à valider`…), an exclusion right before it (`sans L13/t1`,
   `pas la mesure L13/t1`), or an open state right after it (`L13/t1 reportée`, `reste ouverte`, `todo`, `plus tard`…);
   a negation describing the work (`affichage sans scintillement (L1/t1)`, `Corrige L1/t1 : la légende ne suit pas le
-  rendu`) does not. A negated sentence closes none of the subtasks it cites. An odd number of `Revert "…"` on a line
+  rendu`) does not. The id is read inside its parentheses, brackets, backticks or quotes (review r2: `pas la mesure
+  (L13/t1)`, `` `L13/t1` reportée ``, `mesure (L13/t1) reste ouverte`); the open state may follow a colon or an
+  auxiliary (`L13/t1 : non réalisée`, `a été reportée`, `n'a pas été faite`) and covers `attend …`, `en cours`,
+  `bloquée`, `partielle`, `presque`, `pending`, as `WIP L13/t1` or `reste L13/t1` before the id; a postponement right
+  before the id negates too (`mesure reportée (L13/t1)`). A plural `non faites` standing before a single citation
+  without touching it describes something else (`les tâches non faites restent ouvertes (L13/t1)` is done). This
+  reading is a guard, not a parser: a bare negation right after the id leaves it open even when it describes the work
+  (`Corrige L1/t1 : pas de légende`), named at the end of the run and closed by one `raf done`; an open state worded
+  otherwise is not seen. A negated sentence closes none of the subtasks it cites. An odd number of `Revert "…"` on a line
   cancels what it cites, an even number (or `Reapply "…"`) restores it. Lot ids with a dot or a dash (`plan.idPattern`:
   `X3.4/t1`) are cited like the others. The most recent commit subject that cites a subtask has the last word
   (`L13/t1 non faite` after the request named it keeps it open); a commit body closes nothing. The brief lists the open subtasks and asks to cite
@@ -310,7 +318,14 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   left open (`sous-tâche(s) laissée(s) ouverte(s) … : L13/t1`, kept as `sous_taches_ouvertes` in the run state). When
   the application fails, the ones the run closes and that are still open are named apart: kept in the pending writes
   (`raf attente appliquer` closes them), or never recorded because raf stopped before them (`raf done L13/t2`). A plan
-  that `raf list` cannot read after the application is said, rather than naming nothing. They are closed by `raf attente appliquer --sous-taches L972/t1`
+  that `raf list` cannot read after the application is said, rather than naming nothing. Review r2: commit subjects
+  that could not be read at integration close nothing on their word — `git log` failing closes no subtask at all, the
+  plan unreadable closes only the ones the request names (a subject can still negate them) — and the end line gives
+  that reason (`les titres des commits du run n'ont pas été lus (git log : …)`, `sous_taches_non_lues` in the run
+  state); a close counts as kept only when the pending file holds the write `done <lot>/<task>` itself, the pending
+  file and the plan are read as one snapshot (read again when the pending file changed meanwhile), and when the
+  application fails with nothing left pending the line says so (`plus rien n'est en attente : rien à rejouer`)
+  instead of asking to replay. They are closed by `raf attente appliquer --sous-taches L972/t1`
   (internal option, refused elsewhere) before the pending writes, each its own plan commit; one already closed is
   dropped with a line. While another program still holds the branch, they go to its pending writes instead.
   `raf done <lot>`, deferred while a run of that same lot holds the branch, is accepted despite open subtasks (the run

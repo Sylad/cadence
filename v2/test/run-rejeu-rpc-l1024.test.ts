@@ -87,7 +87,8 @@ describe('rejeu des fichiers en cours (L1024)', () => {
 });
 
 describe('avec un vrai vitest (L1024)', () => {
-  beforeEach(() => { for (const v of VARIABLES_AGENT) vi.stubEnv(v, undefined); });
+  // GITHUB_ACTIONS ajoute le rapporteur github-actions au vitest du test : sa sortie n'est plus celle d'une porte locale (CI de publication 3.2.0)
+  beforeEach(() => { for (const v of [...VARIABLES_AGENT, 'GITHUB_ACTIONS']) vi.stubEnv(v, undefined); });
   afterEach(() => vi.unstubAllEnvs());
 
   it('l\'erreur RPC lancée pendant un test rougit la suite sans nommer de test ; le fichier en cours, vert rejoué, est sensible', () => {

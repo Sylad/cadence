@@ -6704,10 +6704,12 @@ lots:
     finished: 2026-12-06
   - id: L1073
     title: "Runs délégués : la config validée par le run distant (cadence publiée 2.0.x sur dark-blue) peut être refusée par la porte du lead (cadence de dev 3.0 sur Big-Blue) — vécu 04-12 evatosorus L57 : porte.testReplay sur une porte composée accepté là-bas, refusé ici (code 2) à la livraison. Mesure : aucun refus de config à la porte du lead après un run distant vert"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-04
     review: { date: 2026-12-11, verdict: "conforme (revue auto du 11-12 21 h 00 sur e45b21f5 : .cadence/revues/cadence-L1073.md du dossier parent)", commit: e45b21f58435c1edeeb21c56d245e28741869f41 }
+    started: 2026-12-11
+    finished: 2026-12-11
   - id: L1074
     title: "Banc : les sessions des bras (claude -p) déclenchent le hook de notification Discord de l'utilisateur — vécu 05-12 10 h 19 à 10 h 34 : « [perso] c1/c2 === FINI === … centres de pression » reçus par Sylvain en plein jeu, commits inexistants dans le vrai dépôt. Les bras doivent tourner sans les hooks de notification de l'utilisateur (variable d'environnement du banc lue par le hook, ou réglages isolés). Mesure : aucun message Discord pendant un banc"
     status: done

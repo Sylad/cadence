@@ -6832,6 +6832,8 @@ lots:
     estimate: 1
     uses: [ banc ]
     created: 2026-12-07
+    notes:
+      - { date: 2026-12-11, text: "11-12 15 h 43, lead : hausse acceptée — budget bench 3606, budget sequence 1220 (total mesure 4826) : +67 lignes pour les témoins de calibrage (D-87), bench et sequence étaient déjà au plafond, rien de tassable sous max-len. À faire après : les séquences de ~/bench-cadence qui déclarent des sorties doivent recevoir reference: dans sequence-secrets.yaml avant le prochain banc complet." }
   - id: L1090
     title: "A/B au banc : consigne courte de périmètre (« le changement minimal qui satisfait la demande, rien de non demandé ») sur Opus 5.5 (veille #79, proposition 3 ; arXiv 2612.04613 : patchs −40 %, réussite selon le modèle). Risque : correctif non étendu aux cas voisins. Mesure : taille du diff, sorties attendues et demandes tenues, coût, avec et sans ; une seule mesure à la fois, après le test en cours sur les sorties attendues"
     status: todo

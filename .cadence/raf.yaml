@@ -6789,6 +6789,8 @@ lots:
     uses: [ banc ]
     created: 2026-12-07
     review: { date: 2026-12-11, verdict: "non conforme : revue auto 0f733636 (.cadence/revues/cadence-L1084.md), reporté sur main 18612d89", commit: 3619f63f00f8aec59b99f4a4eac06c49e9b3654f }
+    notes:
+      - { date: 2026-12-11, text: "11-12 13 h 40, lead : 5 revues non conformes, chacune trouve un cas neuf dans un périmètre qui grandit. Passe 6 en Fable à périmètre FERMÉ (M1 + m1-m3 de la 5e revue) ; la 6e revue jugera seulement ces points — un cas neuf hors de ce périmètre devient un lot à part, pas une 7e passe." }
   - id: L1085
     title: "Banc : bruit de temps robuste — une étape de bruit aberrante (durée > 10 × l'autre bras, ou > 3 h) notée non mesurée au lieu de fixer le bruit (proposé par L1082 le 07-12). Mesure : test sur les JSON des bancs du 05 et 06-12"
     status: done

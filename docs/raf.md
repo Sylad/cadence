@@ -290,13 +290,21 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   when a write is deferred plays the pending writes in passes too, as the application does: a write refused there
   would also stay pending at the application.
 - A run closes, when it integrates, the open subtasks of its `--lot` that it cites as done (L982, review r1; L1083): in
-  the request (`L972/t1`, named on the launch line) or in the subject line of one of its own commits. A citation in a
-  sentence that negates (`non`, `pas`, `sans`, `hors`, `reste`, `à faire`, `à valider`, `todo`, a `Revert`…) closes
-  nothing it cites, and the most recent commit subject that cites a subtask has the last word (`L13/t1 non faite` after
-  the request named it keeps it open); a commit body closes nothing. The brief lists the open subtasks and asks to cite
+  the request (`L972/t1`, named on the launch line) or in the subject line (first line) of one of its own commits. A
+  citation is negated only when the negation bears on it (review r1 of L1083): a "not done" state in its sentence
+  (`non faite`, `pas faite`, `sera faite`, `à faire`, `à valider`…), an exclusion right before it (`sans L13/t1`,
+  `pas la mesure L13/t1`), or an open state right after it (`L13/t1 reportée`, `reste ouverte`, `todo`, `plus tard`…);
+  a negation describing the work (`affichage sans scintillement (L1/t1)`, `Corrige L1/t1 : la légende ne suit pas le
+  rendu`) does not. A negated sentence closes none of the subtasks it cites. An odd number of `Revert "…"` on a line
+  cancels what it cites, an even number (or `Reapply "…"`) restores it. Lot ids with a dot or a dash (`plan.idPattern`:
+  `X3.4/t1`) are cited like the others. The most recent commit subject that cites a subtask has the last word
+  (`L13/t1 non faite` after the request named it keeps it open); a commit body closes nothing. The brief lists the open subtasks and asks to cite
   the id of each one done in the subject of its commit, and never one it did not do; a subtask cited nowhere stays
   open, even for a correction after a review (nothing shows the run did it), and the end of the run names the ones
-  left open (`sous-tâche(s) laissée(s) ouverte(s) … : L13/t1`, kept as `sous_taches_ouvertes` in the run state). They are closed by `raf attente appliquer --sous-taches L972/t1`
+  left open (`sous-tâche(s) laissée(s) ouverte(s) … : L13/t1`, kept as `sous_taches_ouvertes` in the run state). When
+  the application fails, the ones the run closes and that are still open are named apart: kept in the pending writes
+  (`raf attente appliquer` closes them), or never recorded because raf stopped before them (`raf done L13/t2`). A plan
+  that `raf list` cannot read after the application is said, rather than naming nothing. They are closed by `raf attente appliquer --sous-taches L972/t1`
   (internal option, refused elsewhere) before the pending writes, each its own plan commit; one already closed is
   dropped with a line. While another program still holds the branch, they go to its pending writes instead.
   `raf done <lot>`, deferred while a run of that same lot holds the branch, is accepted despite open subtasks (the run

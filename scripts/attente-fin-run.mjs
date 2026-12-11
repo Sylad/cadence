@@ -16,34 +16,77 @@ const RAF = fileURLToPath(new URL('../bin/raf.js', import.meta.url));
 const ouverte = (status) => status === 'todo' || status === 'doing';
 const echappe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Les sous-tâches ouvertes du lot dans le plan (`raf list --json`), en `<lot>/<tâche>` ; [] quand le plan ne se lit pas (le run part quand même). */
-export function sousTachesOuvertes(repo, lot, raf = RAF) {
+/**
+ * Les sous-tâches ouvertes du lot dans le plan (`raf list --json`), en `<lot>/<tâche>` ; [] quand le plan ne se lit pas (le run part quand même).
+ * `lireOuvertes` dit en plus pourquoi la lecture a échoué (`erreur`), pour la fin du run qui ne doit pas taire une liste qu'elle n'a pas pu lire.
+ */
+export const sousTachesOuvertes = (repo, lot, raf = RAF) => lireOuvertes(repo, lot, raf).ids;
+function lireOuvertes(repo, lot, raf) {
   const r = spawnSync(process.execPath, [raf, 'list', '--json'], { cwd: repo, encoding: 'utf8', timeout: 60_000, maxBuffer: 64 << 20 });
-  if (r.status !== 0) return [];
+  if (r.status !== 0) return { ids: [], erreur: `${r.stderr ?? ''}`.trim().split('\n').at(-1) || r.error?.message || `code ${r.status ?? r.signal}` };
   try {
     const l = JSON.parse(r.stdout).find((x) => x.id === lot);
-    return (l?.tasks ?? []).filter((t) => ouverte(t.status)).map((t) => `${lot}/${t.id}`);
-  } catch {
-    return [];
+    return { ids: (l?.tasks ?? []).filter((t) => ouverte(t.status)).map((t) => `${lot}/${t.id}`) };
+  } catch (err) {
+    return { ids: [], erreur: `sortie illisible (${err.message})` };
   }
 }
 
 // L1083 : une citation n'est pas une preuve. Vécu 07-12 (fonds-ecran L13, deux runs) : le commit disait « L13/t1 non faite » et la sous-tâche a été
-// close. Une phrase (ligne, ou morceau entre . ; ! ?) qui porte une négation ne clôt rien de ce qu'elle cite, même une autre sous-tâche citée avec elle :
-// à tort ouverte, la sous-tâche est nommée à la fin du run et se clôt d'un raf done ; à tort close, le lot est clos sur un travail non fait.
-const NEGATION = new RegExp(String.raw`(?<![\p{L}\p{N}_])(?:non|pas|ni|sans|sauf|hors|aucune?|jamais|reste(?:nt)?|laissée?s?|ouverte?s?|todo|`
-  + String.raw`à (?:faire|valider|reprendre|mesurer)|plus tard|revert|not|skip(?:ped)?|won't)(?![\p{L}\p{N}_])`, 'iu');
-const phrases = (texte) => texte.split(/[\n.;!?]+/);
-const cite = (id, phrase) => new RegExp(`(?<![\\w/])${echappe(id)}(?![\\w/])`).test(phrase);
+// close. Revue r1 : la négation est celle qui porte sur la citation, pas un mot de la phrase (« affichage sans scintillement (L1/t1) », « ne suit
+// jamais un lien » décrivent le travail fait : 47 titres de main sur 162 lus niés). Une phrase (ligne, ou morceau entre ; ! ? et un point suivi d'une
+// espace — jamais celui de `X3.4/t1` ni de `v1.2`) nie ce qu'elle cite quand elle porte un état « pas fait » (NON_FAIT), qu'un mot d'exclusion
+// précède une citation (EXCLUSION, « pas la mesure L1/t1 ») ou qu'un état ouvert la suit (ETAT_OUVERT, « L1/t1 reportée ») ; elle nie alors toutes
+// les sous-tâches qu'elle cite. À tort ouverte, la sous-tâche est nommée à la fin du run et se clôt d'un raf done ; à tort close, le lot est clos
+// sur un travail non fait.
+const FIN = String.raw`(?![\p{L}\p{N}_'’-])`;
+const NON_FAIT = new RegExp(String.raw`(?<![\p{L}\p{N}_])(?:(?:non|pas|not|jamais|never)\s+(?:encore\s+|yet\s+)?|(?:sera|seront|will\s+be)\s+)`
+  + String.raw`(?:faite?s?|done|traitée?s?|commencée?s?|finie?s?|terminée?s?|started|finished)${FIN}|(?<![\p{L}\p{N}_])à\s+(?:faire|valider|reprendre|mesurer|finir)${FIN}`, 'iu');
+const DET = String.raw`(?:de\s+la|du|des|de|d'|la|le|les|l'|the|sa|son|ses)`;
+const EXCLUSION = new RegExp(String.raw`(?<![\p{L}\p{N}_])(?:sans|hors|sauf|excepté|hormis|ni|pas|non|not|without|except|annule|revert)\s+`
+  + String.raw`(?:${DET}\s*(?:[\p{L}-]+\s+)?)?$`, 'iu');
+const AUTRES = String.raw`(?:\s*(?:,|et|and|&)\s*[\p{L}\p{N}_.-]+\/[\p{L}\p{N}_.-]+)*`;
+const ETAT_OUVERT = new RegExp(String.raw`^${AUTRES}(?:\s*[-–—:]\s*|\s+)(?:(?:est|sont|reste|restent|is|are|stays?|remains?)\s+)?(?:(?:encore|toujours|still)\s+)?`
+  + String.raw`(?:ouverte?s?|laissée?s?|reportée?s?|différée?s?|abandonnée?s?|annulée?s?|todo|plus\s+tard|en\s+attente|skip(?:ped)?|won't|later|reste(?:nt)?)${FIN}`
+  + String.raw`|^${AUTRES}\s+(?:(?:est|sont|is|are)\s+)?(?:non|pas|not|jamais|never|n'est\s+pas|ne\s+sont\s+pas|isn't|aren't)${FIN}`, 'iu');
+const phrases = (texte) => texte.split(/[\n;!?]+|\.(?=\s|$)/);
+// Un id de lot peut porter un point ou un tiret (plan.idPattern : `X3.4`, `AB-1.2`) : `X3.4/t1` n'est lu ni dans `AX3.4/t1`, ni dans `B-X3.4/t1`.
+const citation = (id) => new RegExp(`(?<![\\p{L}\\p{N}_/.-])${echappe(id)}(?![\\p{L}\\p{N}_/-]|\\.[\\p{L}\\p{N}_])`, 'gu');
+const cite = (id, phrase) => citation(id).test(phrase);
+/** La phrase nie-t-elle une des sous-tâches de `ids` qu'elle cite ? */
+const nie = (ids, phrase) => NON_FAIT.test(phrase) || ids.some((id) => [...phrase.matchAll(citation(id))]
+  .some((m) => EXCLUSION.test(phrase.slice(0, m.index)) || ETAT_OUVERT.test(phrase.slice(m.index + m[0].length))));
 
 /**
- * Ce que `texte` dit des sous-tâches de `ouvertes` (`L972/t1`, jamais lue dans `L972/t10` ni `L19/t1`) : `niees`, citées dans une phrase qui porte une
- * négation (« L13/t1 non faite », « hors L13/t1 », un revert) ; `faites`, citées et jamais dans une telle phrase.
+ * Une ligne ôtée de ses `Revert "…"` (et `Reapply "…"`, le revert d'un revert selon git ≥ 2.43), avec leur nombre : impair, le travail cité est
+ * annulé ; pair, rétabli (revue r1 : `Revert "Revert "feat(L1): x (L1/t1)""` est fait). Lu sur la ligne entière, avant les phrases : un titre
+ * `Revert "fix: fond v1.2 (L13/t1)"` ne perd pas son marqueur au point de `v1.2`.
+ */
+function sansReverts(ligne) {
+  let reste = ligne.trim(), n = 0;
+  for (;;) {
+    const m = /^(Revert|Reapply) +"(.*)$/i.exec(reste) ?? /^(revert)(?:\([^)]*\))?!?:(.*)$/i.exec(reste);
+    if (!m) return { reste, annule: n % 2 === 1 };
+    if (/^revert/i.test(m[1])) n++;
+    reste = m[2].replace(/"$/, '').trim();
+  }
+}
+
+/**
+ * Ce que `texte` dit des sous-tâches de `ouvertes` (`L972/t1`, jamais lue dans `L972/t10` ni `L19/t1`) : `niees`, citées dans une phrase qui les nie
+ * (« L13/t1 non faite », « hors L13/t1 », « L13/t1 reportée ») ou dans une ligne qu'un revert annule ; `faites`, citées et jamais niées.
  */
 export function lectureSousTaches(ouvertes, texte) {
-  const ps = phrases(texte);
-  const niees = ouvertes.filter((id) => ps.some((p) => cite(id, p) && NEGATION.test(p)));
-  return { faites: ouvertes.filter((id) => !niees.includes(id) && ps.some((p) => cite(id, p))), niees };
+  const niees = new Set(), citees = new Set();
+  for (const ligne of texte.split('\n')) {
+    const { reste, annule } = sansReverts(ligne);
+    for (const p of phrases(reste)) {
+      const ids = ouvertes.filter((id) => cite(id, p));
+      ids.forEach((id) => citees.add(id));
+      if (annule || nie(ids, p)) ids.forEach((id) => niees.add(id));
+    }
+  }
+  return { faites: ouvertes.filter((id) => citees.has(id) && !niees.has(id)), niees: ouvertes.filter((id) => niees.has(id)) };
 }
 
 /** Les sous-tâches de `ouvertes` que `texte` cite comme faites (lectureSousTaches) : une citation niée ne compte pas. */
@@ -72,10 +115,11 @@ export function sousTachesDuRun(a) {
  */
 export function sousTachesDesCommits(e, depuis, raf = RAF) {
   if (!e.lot) return;
-  const log = spawnSync('git', ['log', '--reverse', '--format=%s', `${depuis}..HEAD`], { cwd: e.worktree, encoding: 'utf8' });
+  // Le titre est la première ligne du message, pas `%s` : git y joint tout le premier paragraphe (une deuxième ligne sans ligne blanche après le titre).
+  const log = spawnSync('git', ['log', '--reverse', '--format=%x1e%B', `${depuis}..HEAD`], { cwd: e.worktree, encoding: 'utf8' });
   const ouvertes = log.status === 0 ? sousTachesOuvertes(e.repo, e.lot, raf) : [];
   const ids = new Set(e.sous_taches ?? []);
-  for (const titre of log.status === 0 ? log.stdout.split('\n') : []) {
+  for (const titre of log.status === 0 ? log.stdout.split('\x1e').slice(1).map((m) => m.split('\n')[0]) : []) {
     const { faites, niees } = lectureSousTaches(ouvertes, titre);
     faites.forEach((id) => ids.add(id));
     niees.forEach((id) => ids.delete(id));
@@ -91,26 +135,51 @@ export function sousTachesDesCommits(e, depuis, raf = RAF) {
  */
 export function appliquerAttente(e, raf = RAF) {
   const clore = e.etat === 'integre' ? e.sous_taches ?? [] : [];
-  if (!clore.length && !existsSync(join(e.repo, PLAN_EN_ATTENTE))) return laissees(e, clore, raf);
+  if (!clore.length && !existsSync(join(e.repo, PLAN_EN_ATTENTE))) return laissees(e, clore, true, raf);
   const args = [raf, 'attente', 'appliquer', ...(clore.length ? ['--sous-taches', clore.join(',')] : [])];
   const r = spawnSync(process.execPath, args, { cwd: e.repo, encoding: 'utf8' });
   const sortie = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim();
-  if (r.status === 0) return [...(sortie ? [sortie] : []), ...laissees(e, clore, raf)];
-  return [...attenteRestee(e, sortie, sortie || r.error?.message || `code ${r.status}`, r.status), ...laissees(e, clore, raf)];
+  if (r.status === 0) return [...(sortie ? [sortie] : []), ...laissees(e, clore, true, raf)];
+  const code = r.status ?? r.signal;
+  return [...attenteRestee(e, sortie, sortie || r.error?.message || `code ${code}`, code), ...laissees(e, clore, false, raf)];
 }
 
 /**
  * L1083 : les sous-tâches du lot d'un run intégré qui restent ouvertes, relues dans le plan APRÈS l'attente (une close entre-temps par le lead n'est pas
- * nommée) ; celles que le run clôt mais que l'attente retient (dépôt encore tenu) n'en sont pas. Posées dans `e.sous_taches_ouvertes`, et la ligne qui les nomme.
+ * nommée), posées dans `e.sous_taches_ouvertes`, et les lignes qui les nomment. Celles que le run clôt n'en sont pas quand l'attente a réussi ; quand
+ * elle a échoué (`appliquee` faux), celles encore ouvertes sont dites à part : retenues dans l'attente (la rejouer les clôt), ou jamais enregistrées
+ * (raf interrompu avant elles : seul un raf done les clôt). Un plan illisible est dit, plutôt qu'une liste vide qui ne nomme rien.
  */
-function laissees(e, clore, raf) {
+function laissees(e, clore, appliquee, raf) {
   delete e.sous_taches_ouvertes;
   if (e.etat !== 'integre' || !e.lot) return [];
-  const ids = sousTachesOuvertes(e.repo, e.lot, raf).filter((id) => !clore.includes(id));
-  if (!ids.length) return [];
-  e.sous_taches_ouvertes = ids;
-  return [`sous-tâche(s) laissée(s) ouverte(s), ni nommée(s) par la demande ni citée(s) comme faite(s) par un titre de commit du run (L1083) : ${ids.join(', ')}`
-    + ` — chacune faite : raf done <lot>/<tâche> ; ${e.lot} ne se clôt qu'ensuite`];
+  const lu = lireOuvertes(e.repo, e.lot, raf);
+  if (lu.erreur) {
+    return [`⚠ sous-tâches de ${e.lot} non relues après l'attente (raf list : ${lu.erreur}) : celles laissées ouvertes ne sont pas nommées — raf list pour les voir`];
+  }
+  const ids = lu.ids.filter((id) => !clore.includes(id));
+  const enAttente = appliquee ? [] : lu.ids.filter((id) => clore.includes(id));
+  const lignes = [];
+  if (ids.length) lignes.push(`sous-tâche(s) laissée(s) ouverte(s), ni nommée(s) par la demande ni citée(s) comme faite(s) par un titre de commit du run (L1083) : ${ids.join(', ')}`
+    + ` — chacune faite : raf done <lot>/<tâche> ; ${e.lot} ne se clôt qu'ensuite`);
+  if (enAttente.length) {
+    const attente = lireAttente(e.repo, raf);
+    const retenues = attente === null ? [] : enAttente.filter((id) => attente.includes(`raf done ${id} `));
+    const perdues = enAttente.filter((id) => !retenues.includes(id));
+    if (retenues.length) lignes.push(`sous-tâche(s) citée(s) comme faite(s) par le run, encore ouverte(s), leur clôture retenue dans l'attente : ${retenues.join(', ')} — raf attente appliquer`);
+    const pourquoi = attente === null ? 'non retrouvée dans l\'attente, illisible' : 'jamais enregistrée : raf arrêté avant elle';
+    if (perdues.length) lignes.push(`sous-tâche(s) citée(s) comme faite(s) par le run, encore ouverte(s), leur clôture ${pourquoi} : ${perdues.join(', ')}`
+      + ` — chacune : ${perdues.map((id) => `raf done ${id}`).join(' ; ')}`);
+  }
+  const ouvertes = [...ids, ...enAttente];
+  if (ouvertes.length) e.sous_taches_ouvertes = ouvertes;
+  return lignes;
+}
+
+/** La liste de `raf attente` (une ligne `<date>  raf <écriture>  (tenu par …)` par écriture) ; null quand elle ne se lit pas. */
+function lireAttente(repo, raf) {
+  const r = spawnSync(process.execPath, [raf, 'attente'], { cwd: repo, encoding: 'utf8', timeout: 60_000 });
+  return r.status === 0 ? r.stdout : null;
 }
 
 /** Des écritures restées en attente : l'alerte, la sortie de raf, la commande qui les rejoue ; `e.attente_restee` posé pour l'état et --liste. */

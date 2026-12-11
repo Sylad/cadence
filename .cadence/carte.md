@@ -631,3 +631,10 @@
 - `git commit` tapé : laissé au pre-commit seulement s'il a démarré après la tenue (`processStartedAt`, src/proc.ts) et hors de l'arbre d'une porte ; ouvert dans l'éditeur avant la tenue, il est refusé à la validation.
 - Tests : test/tenue-git-l1062.test.ts (porte réelle `withGate` ; le test « cherry-pick refusé puis rendu → verte » devient « → non probante »).
 - Passe 4 (revue 0152ebff) : le test du script maison accepte les deux formes de git (2.43 passe `prepared … HEAD` avant `refs/heads/main`, 2.45+ non) ; `watchGateTree` n'a plus d'options `now`/`intervalMs` (jamais passées).
+
+## cadence run : ne clore que les sous-tâches citées comme faites (L1083, revue r1)
+
+- Workflow : à l'intégration, une sous-tâche du `--lot` est close si la demande la nomme ou si le **titre** (première ligne du message, plus `%s` qui joint le premier paragraphe) d'un commit du run la cite comme faite ; le titre le plus récent a le dernier mot, le corps ne clôt rien (scripts/attente-fin-run.mjs, `lectureSousTaches`).
+- Décision revue r1 : la négation porte sur la citation, pas sur un mot de la phrase : état « pas fait » dans la phrase (`non faite`, `sera faite`, `à valider`), exclusion juste avant (`sans L1/t1`, `pas la mesure L1/t1`), état ouvert juste après (`L1/t1 reportée`, `reste ouverte`, `todo`). Sur main : 7 titres sur 213 lus niés (avant : 47 sur 162), tous disent « reste ouverte », « abandonné » ou « reporté ». Une phrase niée nie toutes ses citations (le doute laisse ouvert, nommé à la fin).
+- Revert compté sur la ligne entière (impair annule, pair ou `Reapply` rétablit) ; phrases coupées au point suivi d'une espace : `X3.4/t1` (plan.idPattern) et `v1.2` restent entiers.
+- Écran de fin : `sous-tâche(s) laissée(s) ouverte(s) … : L1/t1` ; si l'attente échoue, les sous-tâches que le run clôt et encore ouvertes sont dites à part (« clôture retenue dans l'attente » ou « jamais enregistrée : raf arrêté avant elle … raf done L1/t2 ») ; `raf list` en échec : ligne ⚠ « non relues après l'attente ». Test : test/sous-taches-preuve-l1083.test.ts.

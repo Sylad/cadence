@@ -5313,7 +5313,7 @@ lots:
     finished: 2026-12-10
   - id: L1126
     title: "Salle des machines (D-82) : page animée qui montre les runs en vol sur chaque machine, la chaîne d'un run étape par étape (moteur, session, porte, revue, lead), le fil de bord et l'échelle des projets — chaque mouvement = un vrai événement du journal, rien qui bouge sans raison ; maquette validée par Sylvain le 10-12 : https://claude.ai/artifact/DHsEMYcgHFM6mL7s11KHSs ; mesure : Sylvain dit « wahou, je veux ça » sur la vraie page, et voit d'un coup d'œil un run bloqué"
-    status: todo
+    status: doing
     estimate: 2
     visible: true
     screen: page
@@ -5327,11 +5327,14 @@ lots:
       - { date: 2026-12-10, text: "[L1126/t1] Résultat attendu : docs/maquettes/salle/demo-v2.html (démo animée validée par Sylvain le 10-12) et demo-v2-1440.png. La passe la reçoit en --piece et la revue compare la page à cette démo, côte à côte, au même instant (Sylvain 16 h 16 : « tu as fait la démo, tu as exactement tout ce qu'il te faut comme résultat attendu »)." }
       - { date: 2026-12-10, text: "[L1126/t1] [L1126/t1] Revue auto 17 h 01 (sur 7767443, défauts toujours sur main 66f6be7d) : (1) docs/salle.md:44 — l'exemple « commande: curl -s http://autre:4317/vue-etat » est faux (pas de route vue-etat, serveur sur 127.0.0.1 seulement, /vue ne donne pas lu+runs) : donner un exemple qui marche, testé ; (2) salle-sources.ts:536 — une source illisible crée un événement daté de la lecture : la vue change et se repousse toutes les 2 s (pouls, « dernier événement » qui avance) — événement stable tant que l'état de la source ne change pas, avec test. Revue : .cadence/revues/cadence-L1126.md" }
       - { date: 2026-12-10, text: "Sylvain 10-12 18 h 47 : « il y a l'effet wahou, mais si une ferrari a un moteur de 2CV ça ne va pas plaire non plus ». Critères ajoutés : (1) données justes — chaque run, étape et heure affichés égalent cadence run --liste et les journaux au même instant (test qui compare) ; (2) robustesse — source illisible, machine injoignable, journal tronqué, 0 run, 30 runs : la page le dit et ne fige ni ne saute (tests) ; (3) coût — serveur sous 2 % d'un cœur et lecture des sources sous 200 ms avec 30 runs (mesuré hors Playwright), page qui tient une nuit ouverte sans dérive mémoire ; (4) la revue juge le moteur avant le décor." }
+      - { date: 2026-12-11, text: "[L1126/t2] 11-12 07 h 55 : passe t2 lancée sur big-blue/L1126_t1 (worktree .bb-cadence-L1126_t1), brief tmp/salle/brief-t2.md du dossier parent : 7 points de la revue 23 h 42 + 6 défauts vus par le lead sur la vraie salle (compteurs, en vol, noms, ciel, ambre Porte, journal vide)." }
+      - { date: 2026-12-11, text: "[L1126/t2] Sylvain 11-12 08 h 13 : « si la salle des machines est encore bancale, tu referas une maquette, avec texte explicatif cette fois pour faciliter les dev » → si la capture de t2 ne ressemble pas à demo-v2 ou que les données sont fausses : le lead refait la maquette ET son document de fonctionnement (règle du 11-12), les fait valider, puis relance." }
     review: { date: 2026-12-10, verdict: "conforme passe du GIF 5a94d8c6 relue : GIF + image de repli au README, sujets définis une fois, erreur de console corrigée ; 25 tests verts (salle-suite-l1126, readme-accueil). Écarts de mouvement avec la démo v2 reportés en L1126/t1", commit: 66f6be7d56dc68219ccb9e38dc99bc92c592f0aa }
     tasks:
       - { id: t1, title: "Salle : rapprocher le rendu de la maquette v2 validée — étiquettes des appareils qui se chevauchent près d'Intégré (vu sur le GIF), durée « 0 min » sur des runs de plusieurs minutes, étapes Maquette et Revue absentes de la route et d'« À bord » quand le run les a, GIF tourné à 1440 px au lieu de 880 ; avis de Sylvain le 10-12 : « pas aussi jolie que ta maquette, mais c'est pas mal »", status: todo }
       - { id: t2, title: "Salle, vu sur de vrais runs (10-12 22 h 26) : le nom du projet est pris du dossier de travail du run (« .bb-maritime-atlas-R-M14:R-M14 ») au lieu du dépôt ; le prendre du dépôt (nom du dépôt principal ou name: de cadence.yaml)", status: todo }
       - { id: t3, title: "Salle, vu sur de vrais runs (10-12 22 h 26) : six runs abandonnés depuis 6 à 199 h (processus arrêté) occupent la route et le bandeau BLOQUÉ en tête ; les ranger à part (« abandonnés », repliés, avec la commande pour nettoyer) au-delà d'un âge, sans les cacher", status: todo }
+    started: 2026-12-11
   - id: L925
     title: "Publication 2.0.19 rouge en CI : v2/test/run-rejeu-seul-l842.test.ts:166 (L913) affirme que la sortie colorée de vitest ne contient pas le nom brut « a.test.ts > s > charge » ; vrai en local, faux sous GitHub Actions (run 45984624353 : le nom brut apparaît dans la sortie colorée) — une précondition qui dépend de l'environnement, pas du comportement ; la retirer ou la rendre conditionnelle sans affaiblir les assertions de comportement (colore.j == brut.j) ; mesure : workflow publish vert sur v2.0.19"
     status: done
@@ -7067,6 +7070,28 @@ lots:
     created: 2026-12-10
     notes:
       - { date: 2026-12-10, text: "10-12 21 h 55 : adopté par Sylvain (« ok reco ») avec deux règles du lead (regles/rituels-lead.md) : lots visibles découpés, fiche d'états jointe à la maquette. Le lot porte la partie outillée : la revue lit la fiche d'états et classe un cas hors fiche en sous-lot." }
+  - id: L1134
+    title: "cadence run : une maquette (image ou page HTML passée en --piece) sans document de fonctionnement (spec .md) est refusée ou signalée au lancement (règle de Sylvain du 11-12 : une maquette va toujours avec un document qui explique son fonctionnement, destiné au développement ; vécu L1126 : 6 passes sur la maquette seule, ressemblance obtenue à la 1re passe avec maquette + spec)"
+    status: todo
+    estimate: 0.5
+    created: 2026-12-11
+    notes:
+      - { date: 2026-12-11, text: "11-12 07 h 57, compte pro : chez lui la fiche d'écran (fiche.yaml, étape spec de cadence) tient lieu de document de fonctionnement quand elle couvre tout ; elle part en --piece avec la maquette. Le contrôle doit donc accepter une fiche.yaml de spec comme document, pas seulement un .md." }
+  - id: L1135
+    title: "cadence run : vérifier au lancement que chaque outil appelé par la porte (porte.test, porte.build…) est trouvable dans le PATH du run, en quelques secondes, et donner la commande pour corriger (compte pro, pertes du 10-12 : run L267 rendu porte-rouge après 3 h 20 et 16,52 $ pour mvn absent du PATH)"
+    status: todo
+    estimate: 0.5
+    created: 2026-12-11
+  - id: L1136
+    title: "Lot qui cite le banc (« vérifié sur le banc » dans le titre ou les notes) : ne pas le laisser finir intègre sans preuve de banc — état « banc dû » après l'intégration, joué par le lead avant raf review, ou porte qui exige une preuve de banc nommée par le lot (compte pro, 10-12 : 4 corrections de revue sur 8 pour banc non joué ou test -banc manquant)"
+    status: todo
+    estimate: 1
+    created: 2026-12-11
+  - id: L1137
+    title: "État JSON d'un run rendu : champ cause d'une ligne (pourquoi il s'est arrêté), affiché par cadence run --liste à la place de « rapport sans marqueur : à vérifier dans le journal » (compte pro, 10-12 : il faut lire le journal pour savoir pourquoi un run s'est arrêté)"
+    status: todo
+    estimate: 0.5
+    created: 2026-12-11
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

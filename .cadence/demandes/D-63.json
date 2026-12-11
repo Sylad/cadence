@@ -1,0 +1,20 @@
+{
+  "id": "D-63",
+  "texte": "l'océan dees commit sur la maquettee me semble etre trié par ordre décroissant de commit",
+  "date": "2026-12-11T15:14",
+  "etat": "ouverte",
+  "preuve": null,
+  "lots": [
+    "L1126/t4"
+  ],
+  "precisions": [
+    {
+      "date": "2026-12-11T15:15",
+      "texte": "Lead : la maquette v3 (tmp/salle/demo-v3.html) trie l'océan presque par commits décroissants ; la spec v3 (ligne 39) dit « ordre priority: », et la page intégrée suit la spec. Désaccord maquette/spec à trancher par Sylvain."
+    },
+    {
+      "date": "2026-12-11T15:15",
+      "texte": "Sylvain : « ok reco » → l'océan est trié par commits décroissants (comme la maquette) ; la spec v3 est alignée."
+    }
+  ]
+}

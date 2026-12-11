@@ -6811,13 +6811,15 @@ lots:
     finished: 2026-12-11
   - id: L1086
     title: "Banc : fiche au clic mesurable — recette du juge pour dessiner MapLibre (Chrome de mini-blue par CDP, ou Chromium --use-angle=swiftshader --enable-unsafe-swiftshader) dans mesure.md, vérifiée par capture (proposé par L1082 le 07-12). Mesure : la sortie « fiche au clic » jugée oui/non, plus « incertaine »"
-    status: todo
+    status: done
     estimate: 1
     uses: [ banc ]
     created: 2026-12-07
-    review: { date: 2026-12-11, verdict: "conforme lead 11-12 13 h 58 : 3e revue, toutes les exigences du lot tenues ; l'unique majeur (empreinte du script de banc sans ecran.mjs) passe en sous-lot, à faire après L1084 qui modifie le même fichier (D-92 : pas de 4e passe)", commit: a572f5d094bcf3bdfccb44986c6b9c504f3db8e3 }
+    review: { date: 2026-12-11, verdict: "conforme : revue auto 322563df (.cadence/revues/cadence-L1086.md), reporté sur main 322563df", commit: 6e2d5ee475b1c5ffe4c98977c6e8e2acaf5a6b51 }
     tasks:
       - { id: t1, title: "banc-mini-blue.sh : empreinte avec v2/scripts/ecran.mjs comme cli.ts (mesuré : 441e4b805fe9 contre 890705430360) ; test l901 avec la recette dans le dépôt factice — après L1084, même fichier", status: done }
+    started: 2026-12-11
+    finished: 2026-12-11
   - id: L1087
     title: "Banc : environnement Claude Code fixé (veille #79) — poser CLAUDE_CODE_AUTO_COMPACT_WINDOW explicitement dans les deux bras (défaut passé vers 400K le 01-12, en -p aussi) ; exiger Claude Code ≥ 2.1.337 sur la machine du banc (hooks de greffon sautés ou perdus avant 2.1.336) ; relever par run que chaque hook de cadence a été appelé ; ne jamais prendre le code de sortie de claude -p pour le résultat (is_error sur action non contrôlée, 2.1.337) ; listes d'outils en une seule valeur. Mesure : la fiche d'environnement d'un banc nomme la fenêtre, la version et les hooks appelés"
     status: todo

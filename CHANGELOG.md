@@ -81,6 +81,12 @@ reached npm): what they brought is part of the first tagged release, 0.5.0.
 
 ## [Unreleased]
 
+## [3.2.1] - 2026-12-11
+
+### Fixed
+
+- Tests: the real-vitest test of the RPC replay (L1024) no longer depends on `GITHUB_ACTIONS`. Under GitHub Actions, the vitest it starts added the `github-actions` reporter, whose output a local gate never prints; the 3.2.0 publish job failed on it and 3.2.0 never reached npm. 3.2.1 carries the same code as 3.2.0.
+
 ## [3.2.0] - 2026-12-11
 
 ### Added

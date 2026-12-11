@@ -741,3 +741,11 @@
 - Décision : deux instantanés différents d'une machine distante au même `lu` (`enRetard`, src/salle/salle-fige.ts) : le plus avancé reste (dernier signe de vie, fin, étape ou ligne connue), à égalité celui dont le texte JSON est le plus grand — le même quel que soit l'ordre d'arrivée. Après une panne, l'erreur devient « instantané du HH:MM:SS, moins avancé que celui affiché, lu à la même heure ».
 - docs/salle.md : le tableau des états dit qu'une question n'est jamais repliée par l'âge mais l'est quand son lot est relancé (`remplacant`, disposition.mjs).
 - Tests : test/salle-d63-l1126.test.ts (dont la page dans Chrome à 320, 390, 600, 840, 1280 px et 844 × 390). Le registre (D-63) n'est pas touché par ce run : consigne du lead, le passage à « livrée » revient au lead.
+
+## Mesure des écritures après compaction sans relecture : suite de la revue 9533b5db (L1088)
+
+- Workflow : `node scripts/relecture-compaction.mjs [--pieces …] [--json] <eval/…/transcripts>` (pas d'écran). Un fichier `subagents/agent-*.jsonl` (`isSidechain` sur toutes ses lignes) est mesuré ; dans un fil principal, les lignes `isSidechain` restent celles de ses sous-agents (`filLateral` : le premier message dit si le fil est latéral).
+- Décision : une lecture ne compte que si son résultat est écrit avant l'appel jugé (Read + Edit du même tour : sans relecture) ; un appel d'écriture sans résultat n'a pas eu lieu ; une écriture de la pièce depuis la compaction rend caducs les Read d'avant, et un Read qui a vu un autre `totalLines` ne couvre pas la version courante. Lue puis modifiée avant la compaction, la pièce compte comme lue.
+- Décision : un `cat <pièce>` dont la sortie diffère du fichier ici donne « incertaine » (le test qui attendait « sans relecture » est mis à jour) ; une sortie `<persisted-output>` ne relit rien. Les pièces viennent de chaque message de l'utilisateur du fil principal (reprises comprises), pas du résumé de compaction.
+- `couvreTexte` et `IMAGE` sont exportés par v2/hooks/lecture.mjs (budget du module hooks tenu à 527). La mesure sur `eval/` du banc n'est toujours pas faite : hors du dépôt.
+- Tests : test/relecture-compaction-l1088.test.ts.

@@ -10,7 +10,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 /** Outils qui écrivent un fichier ; Bash : voir ecritureBash. */
 export const ECRITURES = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'];
 const LIMITE_READ = 2000; // défauts de Read : offset 1, limit 2000
-const IMAGE = /\.(png|jpe?g|gif|webp|bmp)$/i;
+export const IMAGE = /\.(png|jpe?g|gif|webp|bmp)$/i;
 
 export const cheminOutil = (input) => { const f = input?.file_path ?? input?.notebook_path; return typeof f === 'string' ? f : undefined; };
 
@@ -78,8 +78,9 @@ const lignesDe = (f) => memo(`l:${f}`, () => { const t = readFileSync(f, 'utf8')
 export const pagesDe = (f) => memo(`p:${f}`, () => Number(/^Pages:\s+(\d+)/m.exec(spawnSync('pdfinfo', [f], { encoding: 'utf8' }).stdout ?? '')?.[1])
   || (readFileSync(f, 'latin1').match(/\/Type\s*\/Page(?![a-zA-Z])/g) ?? []).length || null);
 const plages = (pages) => String(pages).split(',').map((s) => s.trim().split('-').map(Number)).map(([a, b]) => [a, b ?? a]);
-/** Les intervalles [a, b] couvrent-ils 1..n ? */
+/** Les intervalles [a, b] couvrent-ils 1..n ? couvreTexte : les Read d'un texte (offset, limit) ; aussi pour scripts/relecture-compaction.mjs (L1088). */
 const couvre = (iv, n) => [...iv].sort((x, y) => x[0] - y[0]).reduce((j, [a, b]) => (a > j + 1 ? j : Math.max(j, b)), 0) >= n;
+export const couvreTexte = (inputs, n) => couvre(inputs.map((i) => { const a = Math.max(1, Number(i.offset ?? 1)); return [a, a + Number(i.limit ?? LIMITE_READ) - 1]; }), n);
 
 /** Couverture d'un fichier par ses Read réussis : { entiere, pages_inconnues }. */
 export function couverture(f, inputs) {
@@ -92,8 +93,7 @@ export function couverture(f, inputs) {
     if (n !== null) return { entiere: couvre(iv, n), pages_inconnues: false };
     return { entiere: iv.length > 0 && couvre(iv, Math.max(...iv.map((x) => x[1]))), pages_inconnues: true };
   }
-  const iv = inputs.map((i) => { const a = Math.max(1, Number(i.offset ?? 1)); return [a, a + Number(i.limit ?? LIMITE_READ) - 1]; });
-  return { entiere: couvre(iv, lignesDe(f)), pages_inconnues: false };
+  return { entiere: couvreTexte(inputs, lignesDe(f)), pages_inconnues: false };
 }
 
 /** Pour chaque pièce : lue (au moins un Read réussi), entière (couverte), nombre de pages inconnu.

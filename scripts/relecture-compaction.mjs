@@ -3,19 +3,22 @@
 // combien d'écritures suivent une compaction sans relecture des documents de référence. Depuis Claude Code 2.1.333, les résultats d'outils
 // ne sont plus rattachés après compaction : une pièce lue avant n'est plus dans le contexte de celui qui écrit. Si le compte est 0, le lot tombe.
 //
-// Un FIL est un transcript (session principale, ou un sous-agent sous `<session>/subagents/`) : chacun a son contexte et ses compactions
-// (`{"type":"system","subtype":"compact_boundary"}`). Une écriture dans le dossier de départ du fil (Edit, Write, MultiEdit, NotebookEdit qui
-// n'a pas échoué ; Bash qui écrit, ecritureBash, non refusé par un hook), faite après la k-ième compaction, est SANS RELECTURE quand une
-// pièce LUE AVANT cette compaction (au moins un Read réussi ou un `cat <pièce>` seul) n'est pas couverte en entier par les Read (ou cat entiers)
-// faits depuis. Une pièce jamais lue avant ne compte pas : ce n'est pas la compaction qui l'a retirée du contexte.
+// Un FIL est un transcript (session principale, ou un sous-agent sous `<session>/subagents/`, dont toutes les lignes portent isSidechain) :
+// chacun a son contexte et ses compactions (`{"type":"system","subtype":"compact_boundary"}`). Une écriture dans le dossier de départ du fil
+// (Edit, Write, MultiEdit, NotebookEdit réussi ; Bash qui écrit, ecritureBash, avec un résultat non refusé par un hook ; sans résultat, rien
+// n'a eu lieu), faite après la k-ième compaction, est SANS RELECTURE quand une pièce LUE AVANT cette compaction (au moins un Read réussi ou un
+// `cat <pièce>` seul) n'est pas couverte en entier par les Read (ou cat entiers) faits depuis. Une pièce jamais lue avant ne compte pas : ce
+// n'est pas la compaction qui l'a retirée du contexte. Une lecture ne compte que si son résultat est écrit avant l'appel jugé (Read et Edit du
+// même tour : l'Edit a été décidé sans la pièce) ; une écriture de la pièce depuis la compaction rend caducs les Read d'avant.
 //
-// Couverture : le nombre de lignes est celui que la session a vu (`toolUseResult.file.totalLines` du dernier Read de la pièce), sinon celui du
-// fichier ici. Sans l'un ni l'autre (session d'une autre machine, pièce absente ici), ou pour un cat qu'on ne peut comparer au fichier, la
-// pièce est INCONNUE : l'écriture est comptée « incertaine », jamais « relue » ni « sans relecture ».
+// Couverture : le nombre de lignes est celui que la session a vu (`toolUseResult.file.totalLines` du dernier Read de la pièce ; un Read qui en a
+// vu un autre lisait une autre version), sinon celui du fichier ici. Sans l'un ni l'autre (session d'une autre machine, pièce absente ici), ou
+// pour un cat dont la sortie diffère du fichier ici (la pièce a pu changer depuis), la pièce est INCONNUE : l'écriture est comptée
+// « incertaine », jamais « relue » ni « sans relecture ».
 //
-// Pièces : `--pieces` (liste séparée par des virgules, ou tableau JSON), sinon celles que le fil principal nomme : brief du banc
-// (« ; ici : `a`, `b` », avecPiecesALire de v2/src/run/aiguillage.ts) et refus du hook (« Lis d'abord en entier (…) : a, b. »). Un fil sans
-// pièce n'est pas mesuré (les juges, par exemple) ; il est compté à part.
+// Pièces : `--pieces` (liste séparée par des virgules, ou tableau JSON), sinon celles que le fil principal nomme : brief du banc et messages
+// des reprises (« ; ici : `a`, `b` », avecPiecesALire de v2/src/run/aiguillage.ts ; pas le résumé de compaction) et refus du hook
+// (« Lis d'abord en entier (…) : a, b. »). Un fil sans pièce n'est pas mesuré (les juges, par exemple) ; il est compté à part.
 //
 // Usage : node scripts/relecture-compaction.mjs [--pieces <liste>] [--json] <transcript.jsonl | dossier>...
 // Codes : 0 mesuré ; 3 rien de mesurable (aucun fil avec pièces ET compaction suivie d'une écriture : un 0 n'y est pas une conclusion) ou
@@ -25,11 +28,9 @@
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cheminOutil, couverture, dansClone, ECRITURES, ecritureBash, evenements, reel } from '../v2/hooks/lecture.mjs';
+import { cheminOutil, couverture, couvreTexte, dansClone, ECRITURES, ecritureBash, evenements, IMAGE, reel } from '../v2/hooks/lecture.mjs';
 import { catSeul, estCat, sortiesCat } from './lecture-cat.mjs';
 
-const LIMITE_READ = 2000;
-const IMAGE = /\.(png|jpe?g|gif|webp|bmp)$/i;
 const json = (l) => { try { return JSON.parse(l); } catch { return null; } };
 const textes = (v) => {
   if (typeof v === 'string') return [v];
@@ -37,9 +38,6 @@ const textes = (v) => {
   return v && typeof v === 'object' ? Object.values(v).flatMap(textes) : [];
 };
 const code = (err) => err.code ?? err.message;
-
-/** Les intervalles [a, b] couvrent-ils 1..n ? (même règle que couverture() de v2/hooks/lecture.mjs) */
-const couvre = (iv, n) => [...iv].sort((x, y) => x[0] - y[0]).reduce((j, [a, b]) => (a > j + 1 ? j : Math.max(j, b)), 0) >= n;
 
 const REFUS = 'Lis d\'abord en entier (', FIN_REFUS = '. Ces pièces';
 /** Pièces d'un refus du hook : « Lis d'abord en entier (…) : a, b. Ces pièces » (la parenthèse peut en contenir d'autres). */
@@ -62,17 +60,18 @@ export function piecesNommees(texte) {
   return p.filter((x) => x.startsWith('/'));
 }
 
-/** Message de l'utilisateur qui peut être le brief : ni méta (sortie d'un hook SessionStart, avertissement), ni sous-agent, ni résultats d'outils. */
-const estBrief = (d) => d?.type === 'user' && d.isSidechain !== true && d.isMeta !== true
+/** Message de l'utilisateur qui peut être un brief : ni méta (sortie d'un hook SessionStart, avertissement), ni résumé de compaction (il recopie
+ * des textes de la session), ni sous-agent, ni résultats d'outils. */
+const estBrief = (d) => d?.type === 'user' && d.isSidechain !== true && d.isMeta !== true && d.isCompactSummary !== true
   && (typeof d.message?.content === 'string' || (Array.isArray(d.message?.content) && d.message.content.some((b) => b?.type === 'text')));
 
-/** Pièces nommées par les lignes d'un transcript : premier message de l'utilisateur (le brief) et refus du hook. */
+/** Pièces nommées par les lignes d'un transcript : chaque message de l'utilisateur (le brief, puis ceux des reprises, qui peuvent en ajouter :
+ * revue L1088, Codex) et refus du hook. */
 export function piecesDuFil(lignes) {
   const p = new Set(), noter = (v) => textes(v).forEach((t) => piecesNommees(t).forEach((x) => p.add(x)));
-  let brief = false;
   for (const l of lignes) {
-    const d = (!brief && l.includes('"type":"user"')) || l.includes(REFUS) ? json(l) : null;
-    if (!brief && estBrief(d)) { brief = true; noter(d.message?.content); } else if (l.includes(REFUS)) noter(d?.message?.content);
+    const d = l.includes('"type":"user"') || l.includes(REFUS) ? json(l) : null;
+    if (estBrief(d)) noter(d.message?.content); else if (l.includes(REFUS)) noter(d?.message?.content);
   }
   return [...p];
 }
@@ -82,45 +81,72 @@ const refusParHook = (d) => (Array.isArray(d?.message?.content) ? d.message.cont
   .filter((x) => x?.type === 'tool_result' && x.is_error === true && typeof x.tool_use_id === 'string' && textes(x.content).some((s) => /^PreToolUse:\w+ hook error/.test(s)))
   .map((x) => x.tool_use_id);
 
-/** Read réussis et `cat <pièce>` seuls (avec sortie) de `piece` parmi `lus`. */
-function lecturesDe(piece, lus, ix) {
+/** Résultat réussi de l'appel `id` écrit avant la ligne `i` : une réponse arrivée après l'écriture n'était pas dans le contexte qui l'a décidée. */
+const okAvant = (ix, id, i) => { const r = ix.resultats.get(id); return !!r && !r.erreur && r.i < i; };
+/** Sortie déportée ou tronquée par Claude Code : elle ne rend pas le fichier (scripts/lecture-cat.mjs). */
+const DEPORTEE = '<persisted-output>';
+
+/** Read réussis et `cat <pièce>` seuls (avec sortie non déportée) de `piece` parmi `appels`, dont le résultat précède la ligne `i`. Pour la
+ * couverture depuis la compaction (`versions`), une écriture de la pièce rend caducs les Read d'avant, qui lisaient une autre version (revue
+ * L1088, Codex) ; pour savoir si elle a été lue avant la compaction, non : lue puis modifiée, elle était bien dans le contexte. */
+function lecturesDe(piece, appels, ix, i, versions) {
   const r = reel(piece), chemin = (a) => cheminOutil(a.input);
+  const ecrite = versions ? appels.filter((a) => a.i < i && ecritPiece(a, r, ix)).reduce((m, a) => Math.max(m, a.i), -1) : -1;
+  const lus = appels.filter((a) => a.i > ecrite && okAvant(ix, a.id, i));
   return {
-    reads: lus.filter((a) => a.name === 'Read' && ix.ok.has(a.id) && chemin(a) && reel(resolve(a.cwd ?? '/', chemin(a))) === r),
-    cats: lus.filter((a) => estCat(a) && ix.cats.has(a.id) && reel(catSeul(a.input?.command, a.cwd)) === r),
+    reads: lus.filter((a) => a.name === 'Read' && chemin(a) && reel(resolve(a.cwd ?? '/', chemin(a))) === r),
+    cats: lus.filter((a) => estCat(a) && ix.cats.has(a.id) && !ix.cats.get(a.id).includes(DEPORTEE) && reel(catSeul(a.input?.command, a.cwd)) === r),
   };
 }
 
 /** Couverture par le fichier ici (couverture() du hook) ; illisible : inconnue. */
 const parFichier = (piece, reads) => { try { return couverture(piece, reads.map((a) => a.input)).entiere ? 'entiere' : 'partielle'; } catch { return 'inconnue'; } };
 
-/** Couverture d'une pièce texte : par le nombre de lignes vu par la session (totalLines du dernier Read qui le donne), sinon par le fichier ici. */
+/** Couverture d'une pièce texte : par le nombre de lignes vu par la session (totalLines du dernier Read qui le donne), sinon par le fichier ici.
+ * Un Read qui a vu un autre nombre de lignes lisait une autre version : il ne couvre rien de celle-ci (revue L1088, Codex). */
 function etatTexte(piece, reads, ix, ici) {
-  const n = [...reads].reverse().map((a) => ix.totaux.get(a.id)).find((x) => Number.isInteger(x));
+  const totaux = reads.map((a) => ix.totaux.get(a.id)), n = [...totaux].reverse().find((x) => Number.isInteger(x));
   if (n === undefined) return ici ? parFichier(piece, reads) : 'inconnue';
-  const iv = reads.map((a) => { const d = Math.max(1, Number(a.input.offset ?? 1)); return [d, d + Number(a.input.limit ?? LIMITE_READ) - 1]; });
-  return couvre(iv, n) ? 'entiere' : 'partielle';
+  return couvreTexte(reads.filter((_, k) => totaux[k] === undefined || totaux[k] === n).map((a) => a.input), n) ? 'entiere' : 'partielle';
 }
 
-/** État d'une pièce d'après les lectures `lus` : 'absente' (rien lu), 'entiere', 'partielle', 'inconnue' (couverture impossible à juger ici). */
-function etat(piece, lus, ix) {
-  const { reads, cats } = lecturesDe(piece, lus, ix), ici = existsSync(piece);
-  if (!reads.length && !cats.length) return 'absente';
-  // cat : comparé au fichier ici, comme readDuCat de scripts/lecture-cat.mjs ; sans le fichier, rien ne dit qu'il l'a rendu entier
-  const contenu = ici ? (() => { try { return readFileSync(piece, 'utf8').trim(); } catch { return null; } })() : null;
-  if (contenu !== null && cats.some((a) => ix.cats.get(a.id).trim() === contenu)) return 'entiere';
-  if (!reads.length) return ici ? 'partielle' : 'inconnue';
+/** État d'une pièce par ses Read seuls. */
+function etatReads(piece, reads, ix, ici) {
+  if (!reads.length) return 'absente';
   if (IMAGE.test(piece)) return 'entiere';
   if (!/\.pdf$/i.test(piece)) return etatTexte(piece, reads, ix, ici);
   if (reads.some((a) => a.input.pages === undefined)) return 'entiere';
   return ici ? parFichier(piece, reads) : 'inconnue';
 }
 
-/** Index d'un fil : résultats réussis et en erreur, appels refusés par un hook, totalLines par résultat, sorties des cat, et par ligne la borne de
- * compaction et les appels du fil (ceux d'un sous-agent de l'ancien format, isSidechain, n'en sont pas). */
+/** État d'une pièce d'après les `appels` dont le résultat précède la ligne `i` : 'absente' (rien lu), 'entiere', 'partielle', 'inconnue'
+ * (couverture impossible à juger ici). */
+function etat(piece, appels, ix, i, versions = true) {
+  const { reads, cats } = lecturesDe(piece, appels, ix, i, versions), ici = existsSync(piece);
+  if (!reads.length && !cats.length) return 'absente';
+  // cat seul : il a rendu le fichier entier tel qu'il était. Identique au fichier ici : entière. Différent, ou sans fichier ici : la pièce a pu
+  // changer depuis la session, rien ne dit qu'il en manquait une partie : inconnue, sauf si les Read la couvrent (revue L1088, majeur 3).
+  const contenu = ici ? (() => { try { return readFileSync(piece, 'utf8').trim(); } catch { return null; } })() : null;
+  if (contenu !== null && cats.some((a) => ix.cats.get(a.id).trim() === contenu)) return 'entiere';
+  const parReads = etatReads(piece, reads, ix, ici);
+  return parReads !== 'entiere' && cats.length ? 'inconnue' : parReads;
+}
+
+/** Le fil est-il un sous-agent ? Son premier message porte isSidechain : un transcript `subagents/agent-*.jsonl` le porte sur toutes ses lignes,
+ * le fil principal de l'ancien format n'a que celles de ses sous-agents (revue L1088, majeur 1). */
+function filLateral(lignes) {
+  for (const l of lignes) {
+    const d = /"type":"(user|assistant)"/.test(l) ? json(l) : null;
+    if (d?.type === 'user' || d?.type === 'assistant') return d.isSidechain === true;
+  }
+  return false;
+}
+
+/** Index d'un fil : premier résultat de chaque appel (ligne, erreur), appels refusés par un hook, totalLines par résultat, sorties des cat, et par
+ * ligne la borne de compaction et les appels du fil (dans un fil principal, ceux d'un sous-agent de l'ancien format, isSidechain, n'en sont pas). */
 function indexer(lignes, clone) {
-  const ix = { ok: new Set(), erreurs: new Set(), refus: new Set(), totaux: new Map(), clone, parsees: [] };
-  for (const l of lignes) ix.parsees.push(indexerLigne(ix, l));
+  const ix = { resultats: new Map(), refus: new Set(), totaux: new Map(), clone, parsees: [], lateral: filLateral(lignes), ecritsPiece: new Map() };
+  lignes.forEach((l, i) => ix.parsees.push(indexerLigne(ix, l, i)));
   ix.cats = sortiesCat(lignes, ix.parsees.flatMap((p) => p.appels));
   return ix;
 }
@@ -128,29 +154,42 @@ function indexer(lignes, clone) {
 /** La ligne analysée (JSON) si elle porte ce que l'index retient : borne, sous-agent, totalLines, refus d'un hook, ou le cwd encore inconnu. */
 const utile = (ix, l) => (/compact_boundary|"isSidechain":true|"totalLines"|hook error/.test(l) || (!ix.clone && l.includes('"cwd"')) ? json(l) : null);
 
-/** Une ligne de transcript dans l'index du fil ; rend { borne, appels }. */
-function indexerLigne(ix, l) {
+/** Premier résultat de chaque appel : sa ligne `i` et s'il est en erreur. */
+const noterResultats = (ix, rs, i) => rs.forEach((r) => { if (!ix.resultats.has(r.id)) ix.resultats.set(r.id, { i, erreur: r.erreur }); });
+
+/** Une ligne de transcript (la `i`-ième) dans l'index du fil ; rend { borne, appels }, chaque appel avec sa ligne. */
+function indexerLigne(ix, l, i) {
   const e = evenements(l), d = utile(ix, l);
   if (!ix.clone && typeof d?.cwd === 'string') ix.clone = d.cwd;
-  for (const r of e.resultats) (r.erreur ? ix.erreurs : ix.ok).add(r.id);
+  noterResultats(ix, e.resultats, i);
   refusParHook(d).forEach((id) => ix.refus.add(id));
   const total = d?.toolUseResult?.file?.totalLines;
   if (Number.isInteger(total)) e.resultats.forEach((r) => ix.totaux.set(r.id, total));
-  const lateral = d?.isSidechain === true;
-  return { borne: !lateral && d?.type === 'system' && d.subtype === 'compact_boundary', appels: lateral ? [] : e.appels };
+  const lateral = !ix.lateral && d?.isSidechain === true;
+  return { borne: !lateral && d?.type === 'system' && d.subtype === 'compact_boundary', appels: lateral ? [] : e.appels.map((a) => ({ ...a, i })) };
 }
 
-/** L'appel écrit-il dans le clone ? Outil d'écriture qui n'a pas échoué, ou Bash qui écrit (ecritureBash) non refusé par un hook. */
-function ecrit(a, ix) {
-  if (!ix.clone) return false;
-  const f = cheminOutil(a.input);
-  if (ECRITURES.includes(a.name) && f) return !ix.erreurs.has(a.id) && dansClone(resolve(a.cwd ?? ix.clone, f), ix.clone);
-  return a.name === 'Bash' && !ix.refus.has(a.id) && ecritureBash(String(a.input?.command ?? ''), ix.clone, a.cwd ?? ix.clone);
+/** L'appel a-t-il écrit `cible` (dossier ou fichier) ? Outil d'écriture réussi, ou Bash qui écrit (ecritureBash) avec un résultat que nul hook n'a
+ * refusé. Sans résultat (transcript coupé après l'appel : revue L1088, Codex), rien n'a eu lieu. */
+function ecritDans(a, cible, ix, depart) {
+  const r = ix.resultats.get(a.id), f = cheminOutil(a.input);
+  if (!r) return false;
+  if (ECRITURES.includes(a.name) && f) return !r.erreur && dansClone(resolve(a.cwd ?? depart, f), cible);
+  return a.name === 'Bash' && !ix.refus.has(a.id) && ecritureBash(String(a.input?.command ?? ''), cible, a.cwd ?? depart);
+}
+/** L'appel écrit-il dans le clone ? */
+const ecrit = (a, ix) => !!ix.clone && ecritDans(a, ix.clone, ix, ix.clone);
+/** L'appel écrit-il la pièce (chemin réel `r`) ? Mis en cache par appel et pièce : chaque écriture jugée repasse tous les appels de la fenêtre. */
+function ecritPiece(a, r, ix) {
+  if (!ECRITURES.includes(a.name) && a.name !== 'Bash') return false;
+  const cle = `${a.i}\0${a.id}\0${r}`;
+  if (!ix.ecritsPiece.has(cle)) ix.ecritsPiece.set(cle, ecritDans(a, r, ix, ix.clone ?? '/'));
+  return ix.ecritsPiece.get(cle);
 }
 
-/** Verdict d'une écriture : pièces lues avant la compaction (`avant`) et leur état depuis (`depuis`). */
-function juger(pieces, avant, depuis, ix) {
-  const refs = pieces.filter((x) => etat(x, avant, ix) !== 'absente'), e = new Map(refs.map((x) => [x, etat(x, depuis, ix)]));
+/** Verdict d'une écriture (ligne `i`) : pièces lues avant la compaction (`avant`) et leur état depuis (`depuis`). */
+function juger(pieces, avant, depuis, ix, i) {
+  const refs = pieces.filter((x) => etat(x, avant, ix, i, false) !== 'absente'), e = new Map(refs.map((x) => [x, etat(x, depuis, ix, i)]));
   const manque = refs.filter((x) => e.get(x) === 'absente' || e.get(x) === 'partielle');
   if (manque.length) return { verdict: 'sans_relecture', manque };
   if (refs.some((x) => e.get(x) === 'inconnue')) return { verdict: 'incertaine', manque };
@@ -175,8 +214,8 @@ export function mesurerFil(lignes, pieces, clone) {
   for (const p of ix.parsees) {
     if (p.borne) { avant = avant.concat(depuis); depuis = []; fenetres.push(nouvelleFenetre(fenetres.length + 1)); continue; }
     for (const a of p.appels) {
-      if (a.name === 'Read' || estCat(a)) depuis.push(a);
-      else if (fenetres.length && ecrit(a, ix)) noter(fenetres.at(-1), juger(pieces, avant, depuis, ix));
+      depuis.push(a);
+      if (a.name !== 'Read' && !estCat(a) && fenetres.length && ecrit(a, ix)) noter(fenetres.at(-1), juger(pieces, avant, depuis, ix, a.i));
     }
   }
   return { clone: ix.clone ?? null, compactions: fenetres.length, fenetres };

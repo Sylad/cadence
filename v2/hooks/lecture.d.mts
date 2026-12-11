@@ -10,6 +10,8 @@ export declare function ecritureBash(cmd: string, clone: string, cwd?: string): 
 export declare const contournement: (name: string, input: unknown, home: string | undefined) => boolean;
 export declare function evenements(ligne: string): { appels: Appel[]; resultats: { id: string; erreur: boolean }[] };
 export declare const pagesDe: (f: string) => number | null;
+export declare const IMAGE: RegExp;
+export declare const couvreTexte: (inputs: Entree[], n: number) => boolean;
 export declare function couverture(f: string, inputs: Entree[]): { entiere: boolean; pages_inconnues: boolean };
 export declare function lectures(appels: Appel[], ok: Set<string | undefined>, pieces: string[]): Map<string, Lecture>;
 export interface ReglesFuites { autorises: string[]; certains: string[]; runs: string }

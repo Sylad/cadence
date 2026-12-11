@@ -15,16 +15,21 @@ node scripts/relecture-compaction.mjs [--pieces <a,b | tableau JSON>] [--json] <
 ```
 
 - **Fil.** Chaque transcript est un fil : la session principale, ou un sous-agent (`<session>/subagents/*.jsonl`). Chacun a son propre contexte
-  et ses propres compactions (`compact_boundary`). Les lignes `isSidechain` de l'ancien format ne sont pas du fil principal.
-- **Écriture.** `Edit`, `Write`, `MultiEdit` ou `NotebookEdit` qui n'a pas échoué, ou `Bash` qui écrit (`ecritureBash`, la règle du hook) et
-  qu'un hook n'a pas refusé, dans le dossier de départ du fil. Seules comptent les écritures faites après une compaction.
+  et ses propres compactions (`compact_boundary`). Un sous-agent porte `isSidechain` sur toutes ses lignes : il est mesuré comme les autres.
+  Dans un fil principal de l'ancien format, les lignes `isSidechain` sont celles de ses sous-agents : elles ne comptent pas pour lui.
+- **Écriture.** `Edit`, `Write`, `MultiEdit` ou `NotebookEdit` réussi, ou `Bash` qui écrit (`ecritureBash`, la règle du hook) avec un résultat
+  qu'un hook n'a pas refusé, dans le dossier de départ du fil. Un appel sans résultat (transcript coupé juste après) n'a pas eu lieu. Seules
+  comptent les écritures faites après une compaction.
 - **Sans relecture.** Une pièce lue avant la compaction (au moins un `Read` réussi, ou un `cat <pièce>` seul) n'est pas couverte en entier par
   les `Read` (ou les `cat` entiers) faits depuis. Une pièce jamais lue avant ne compte pas : ce n'est pas la compaction qui l'a retirée.
+- **Ordre.** Une lecture ne compte que si son résultat est écrit avant l'écriture jugée. Un `Read` et un `Edit` lancés dans le même tour : l'`Edit`
+  a été décidé sans le contenu de la pièce. Une écriture de la pièce depuis la compaction rend caducs les `Read` d'avant (autre version).
 - **Couverture.** Le nombre de lignes retenu est celui que la session a vu (`toolUseResult.file.totalLines` de son dernier `Read`), et à
-  défaut celui du fichier ici. Si aucun des deux n'est connu (session d'une autre machine, pièce absente ici), ou si un `cat` ne peut pas
-  être comparé au fichier, l'écriture est **incertaine** : elle n'est comptée ni relue, ni sans relecture.
-- **Pièces.** Avec `--pieces`, la liste donnée. Sinon, celles que nomme le fil principal : brief du banc (« ici : `a`, `b` ») et refus du
-  hook (« Lis d'abord en entier (…) : a, b. »). Un fil sans pièce (un juge, par exemple) n'est pas mesuré ; il est compté à part.
+  défaut celui du fichier ici. Un `Read` qui a vu un autre nombre de lignes lisait une autre version : il ne couvre rien. Si aucun des deux
+  n'est connu (session d'une autre machine, pièce absente ici), ou si la sortie d'un `cat` diffère du fichier ici (la pièce a pu changer
+  depuis), l'écriture est **incertaine** : elle n'est comptée ni relue, ni sans relecture. Une sortie déportée (`<persisted-output>`) ne relit rien.
+- **Pièces.** Avec `--pieces`, la liste donnée. Sinon, celles que nomme le fil principal : brief du banc et messages des reprises
+  (« ici : `a`, `b` » ; pas le résumé de compaction) et refus du hook (« Lis d'abord en entier (…) : a, b. »). Un fil sans pièce (un juge, par exemple) n'est pas mesuré ; il est compté à part.
 - **Verdict et code de sortie.**
   - Code 0 : `positif` (au moins une écriture sans relecture : le lot continue) ou `zero` (le lot tombe).
   - Code 3 : `rien` (aucun fil avec pièces n'écrit après une compaction ; ce n'est pas un 0) ou `incertain` (aucune écriture sans
@@ -34,7 +39,8 @@ node scripts/relecture-compaction.mjs [--pieces <a,b | tableau JSON>] [--json] <
 - **Première écriture.** Est aussi compté le nombre de compactions dont la première écriture précède la relecture. C'est le nombre de refus
   qu'ajouterait le hook modifié, et donc de relectures en plus : le coût de la proposition.
 
-Tests : `test/relecture-compaction-l1088.test.ts`.
+La couverture d'un texte par ses `Read` (`couvreTexte`) et le motif des images (`IMAGE`) viennent de `v2/hooks/lecture.mjs` : la mesure suit la
+règle du hook. Tests : `test/relecture-compaction-l1088.test.ts`.
 
 ## Mesure
 

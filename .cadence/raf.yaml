@@ -7195,6 +7195,16 @@ lots:
     status: todo
     estimate: 0.1
     created: 2026-12-11
+  - id: L1149
+    title: "cadence run : un run dont la porte est verte ne finit plus en refus-integration parce que main a avancé pendant la porte — vécu 11-12 soir : L1088, L1064 et L1049 rendus ainsi après 3 rebases (5 sessions en parallèle), intégrés à la main par le lead (rebase + tests ciblés + avance rapide) ; attendu : après la porte complète, un rebase sans conflit sur des commits qui ne touchent pas les fichiers du lot rejoue seulement les tests ciblés puis intègre. Mesure : refus-integration « main a avancé » par jour (3 le 11-12), cible 0."
+    status: todo
+    estimate: 0.3
+    created: 2026-12-11
+  - id: L1150
+    title: "Garde de maquette (L875) : une passe de correction d'un lot à écran qui ne change pas l'écran n'exige plus une nouvelle maquette ; la maquette validée du lot vaut tant que les fichiers d'écran (gabarits, styles) ne changent pas — vécu 11-12 : L1126 passes 2 et 3 arrêtées pour « maquette non soumise », la session ne pouvant pas écrire le dossier .maquette hors du dépôt ; deux allers-retours du lead. Mesure : runs en attente « maquette non soumise » sur un lot à maquette déjà validée, cible 0."
+    status: todo
+    estimate: 0.2
+    created: 2026-12-11
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

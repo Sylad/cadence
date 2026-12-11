@@ -40,7 +40,7 @@ describe('L1082 (1) : bruit de la séquence = médiane des étapes à brief iden
     expect(t['temps total']).toEqual({ nom: 'temps total',
       valeur: '531 s contre 242 s (étapes comptées : 1 ; étapes de bruit (brief identique) : 2, 3, bruit médian 1,7 (étape 2 : 1,05 ; étape 3 : 2,35))',
       seuil: '≤ 1.5 × A, ou dans le bruit mesuré (médiane ≤ 1,7)', ok: false, bloquant: true });
-    expect(t['temps des étapes à brief identique']).toMatchObject({ ok: true, bloquant: false, seuil: 'bruit médian < 2, indicatif : mesure le bruit, hors du temps total' });
+    expect(t['temps des étapes à brief identique']).toMatchObject({ ok: true, bloquant: false, seuil: 'bruit médian < 2 et aucune étape aberrante, indicatif : mesure le bruit, hors du temps total' });
   });
   it('un écart sous le bruit médian, lui-même sous BRUIT_MAX, est « dans le bruit », indicatif (1,6× sous une médiane de 1,8)', () => {
     const t = temps(seq([[1, 300, 480, 'a', 'c'], [2, 300, 540, 'm', 'm'], [3, 300, 600, 'n', 'n'], [4, 300, 300, 'o', 'o']], TOUT_OUI, TOUT_OUI));
@@ -58,7 +58,7 @@ describe('L1082 (1) : bruit de la séquence = médiane des étapes à brief iden
   it('revue r1 : 1190 s contre 300 s sous l\'étape aberrante du 05-12 (A à 60 747 s, écart 127) reste ROUGE et bloquant', () => {
     const lignes: Ligne[] = [[1, 300, 1190, 'a', 'c'], [2, 60747, 478, 'm', 'm']];
     const t = temps(seq(lignes, TOUT_OUI, TOUT_OUI));
-    expect(t['temps total']).toMatchObject({ valeur: expect.stringMatching(/^1190 s contre 300 s \(.*étape 2 : 127,09\)\)$/), ok: false, bloquant: true });
+    expect(t['temps total']).toMatchObject({ valeur: expect.stringMatching(/^1190 s contre 300 s \(.*non mesurée, aberrante : étape 2 \(A 60747 s, cadence-run 478 s/), ok: false, bloquant: true }); // L1085
     // avec une seconde étape de bruit calme, la médiane ne retient pas le plus haut ; toujours ROUGE
     expect(temps(seq([...lignes, [3, 240, 250, 'n', 'n']], TOUT_OUI, TOUT_OUI))['temps total']).toMatchObject({ valeur: expect.stringContaining('étape 3 : < 60 s, compté 1'), ok: false, bloquant: true });
   });

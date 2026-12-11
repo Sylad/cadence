@@ -33,7 +33,7 @@ describe('L995 : le bruit n\'écarte que les étapes à brief identique', () => 
     const t = temps(seq([[1, 300, 534, 'a1', 'c1'], [2, 100, 300, 'm', 'm']]));
     expect(t['temps total']).toMatchObject({ valeur: '534 s contre 300 s (étapes comptées : 1 ; étapes de bruit (brief identique) : 2, bruit médian 3 (étape 2 : 3))',
       seuil: '≤ 1.5 × A (bruit médian ≥ 2 : n\'élargit pas le seuil)', ok: false, bloquant: true });
-    expect(t['temps des étapes à brief identique']).toMatchObject({ ok: false, bloquant: false, seuil: 'bruit médian < 2, indicatif : mesure le bruit, hors du temps total' });
+    expect(t['temps des étapes à brief identique']).toMatchObject({ ok: false, bloquant: false, seuil: 'bruit médian < 2 et aucune étape aberrante, indicatif : mesure le bruit, hors du temps total' });
   });
   it('un candidat dans le seuil aux étapes comptées reste vert quel que soit le bruit', () => {
     expect(temps(seq([[1, 300, 440, 'a1', 'c1'], [2, 100, 900, 'm', 'm']]))['temps total']).toMatchObject({ ok: true, bloquant: true });

@@ -6263,12 +6263,14 @@ lots:
     finished: 2026-12-10
   - id: L1027
     title: testReplay déclaré dans maritime-atlas et claude-code-codex (lanceurs non reconnus, étude L1019 § 6) — configuration propre à chaque projet, lot à porter dans leurs plans
-    status: todo
+    status: done
     estimate: 0.25
     created: 2026-12-02
-    review: { date: 2026-12-10, verdict: "non conforme : revue auto e73278d0 (.cadence/revues/cadence-L1027.md), reporté sur main 4b1ce64b", commit: 4b1ce64b21b3d2a3993521c969ceef0c910df499 }
+    review: { date: 2026-12-11, verdict: "conforme : revue auto 716e22ef (.cadence/revues/cadence-L1027.md), reporté sur main 716e22ef", commit: 716e22efab9a588e8cd4a5c25fefe350f51abc64 }
     notes:
       - { date: 2026-12-11, text: "(lead, 11-12) Portage fait : claude-code-codex L140 (b0379fd, recadré sur la recette : porte.test en parties) et maritime-atlas Q-REPLAY1 (ff8b1eb6f, note de recette). Étude mise à jour. Hors périmètre de la revue du 11-12 18 h 40 → lot à part." }
+    started: 2026-12-11
+    finished: 2026-12-11
   - id: L1028
     title: "deliver : « aucun run CI pour ce sha après 5 min » alors que gh run list montre 2 runs de ce sha créés 2 s après le début de l'attente (warhammer 9ab0b56, 02-12 18 h 04, livraison relancée à la main) ; trouver pourquoi l'attente ne les voit pas (filtre, cache, heure) et la corriger ; mesure : aucun faux « aucun run CI » sur une semaine"
     status: done

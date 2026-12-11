@@ -165,7 +165,7 @@ function apply(c: EarlyCtx, run: Run, first: PendingWrite[] = []): number {
 
 /**
  * Le done du lot que porte le run qui tient le dépôt, refusé pour ses sous-tâches ouvertes, est accepté dans l'attente : le run
- * clôt en s'intégrant celles que sa demande ou ses commits citent, avant que l'attente se joue. Rend les `raf done <lot>/<tâche>` à jouer à blanc avant
+ * clôt en s'intégrant celles que sa demande ou les titres de ses commits citent comme faites (L1083), avant que l'attente se joue. Rend les `raf done <lot>/<tâche>` à jouer à blanc avant
  * lui ; [] pour toute autre écriture.
  */
 function closedByRun(argv: string[], c: EarlyCtx, holder: Holder): string[][] {
@@ -212,7 +212,7 @@ function checkPlayed(argv: string[], c: EarlyCtx, run: Run, holder: Holder): { n
     setPlanNotice(c.io.err);
   }
   const note = byRun.length ? `${holder.label} porte ${holder.lot} : ${byRun.map((a) => a[1]).join(', ')} ${byRun.length > 1 ? 'sont closes' : 'est close'} s'il s'intègre en la citant `
-    + `(demande ou commit) ; sinon raf done ${holder.lot} restera en attente, dit à la fin du run (L982)` : '';
+    + `comme faite (demande, ou titre d'un commit du run, sans négation : L1083) ; sinon raf done ${holder.lot} restera en attente, dit à la fin du run (L982)` : '';
   const prevu = argv[0] === 'add' && !argv.some((a) => a === '--id' || a.startsWith('--id=')) ? outs.at(-1) : undefined;
   return prevu === undefined ? { note, avis } : { note, prevu, avis };
 }

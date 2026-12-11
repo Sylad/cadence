@@ -207,7 +207,7 @@ describe('L982 : la fin du run', () => {
     briefs.length = 0;
     const { e, lignes } = lancer(dir, 'Corrige le bloquant de la revue', 'fix(L1): bloquant de la revue corrigé (L1/t1)');
     expect(e.etat, lignes.join('\n')).toBe('integre');
-    expect(briefs[0]).toContain('Sous-tâches ouvertes du lot : L1/t1, L1/t2. Cite l\'id de chacune que tu fais dans le message du commit');
+    expect(briefs[0]).toContain('Sous-tâches ouvertes du lot : L1/t1, L1/t2. Cite l\'id de chacune que tu fais dans le titre (première ligne) du commit');
     expect(e.sous_taches).toEqual(['L1/t1']);
     expect(lot(dir, 'L1').tasks.map((t) => t.status)).toEqual(['done', 'todo']);
     // L1/t2 non citée reste ouverte : le done du lead reste en attente, dit à la fin du run.

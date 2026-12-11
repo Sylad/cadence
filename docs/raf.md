@@ -289,10 +289,14 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   it (review L982 r1): it is not played until the `new` passes, and its line says which write holds it. The check made
   when a write is deferred plays the pending writes in passes too, as the application does: a write refused there
   would also stay pending at the application.
-- A run closes, when it integrates, the open subtasks of its `--lot` that it cites (L982, review r1): in the request
-  (`L972/t1`, named on the launch line) or in the message of one of its own commits. The brief lists the open subtasks
-  and asks to cite the id of each one done in its commit; a subtask cited nowhere stays open, even for a correction
-  after a review (nothing shows the run did it). They are closed by `raf attente appliquer --sous-taches L972/t1`
+- A run closes, when it integrates, the open subtasks of its `--lot` that it cites as done (L982, review r1; L1083): in
+  the request (`L972/t1`, named on the launch line) or in the subject line of one of its own commits. A citation in a
+  sentence that negates (`non`, `pas`, `sans`, `hors`, `reste`, `à faire`, `à valider`, `todo`, a `Revert`…) closes
+  nothing it cites, and the most recent commit subject that cites a subtask has the last word (`L13/t1 non faite` after
+  the request named it keeps it open); a commit body closes nothing. The brief lists the open subtasks and asks to cite
+  the id of each one done in the subject of its commit, and never one it did not do; a subtask cited nowhere stays
+  open, even for a correction after a review (nothing shows the run did it), and the end of the run names the ones
+  left open (`sous-tâche(s) laissée(s) ouverte(s) … : L13/t1`, kept as `sous_taches_ouvertes` in the run state). They are closed by `raf attente appliquer --sous-taches L972/t1`
   (internal option, refused elsewhere) before the pending writes, each its own plan commit; one already closed is
   dropped with a line. While another program still holds the branch, they go to its pending writes instead.
   `raf done <lot>`, deferred while a run of that same lot holds the branch, is accepted despite open subtasks (the run

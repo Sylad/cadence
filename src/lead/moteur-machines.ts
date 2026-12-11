@@ -3,7 +3,7 @@
 import { spawnSync, type SpawnSyncOptionsWithStringEncoding, type SpawnSyncReturns } from 'node:child_process';
 import { resolve } from 'node:path';
 import { gitRoot } from '../git.js';
-import { identiteLue } from '../empreinte-du-code.js';
+import { identiteDuCode, identiteLue } from '../empreinte-du-code.js';
 import { isObject } from '../config/yaml-keys.js';
 import { liveRuns } from '../registre/registry.js';
 import type { MachineMoteur } from './moteur-config.js';
@@ -173,10 +173,18 @@ export const projetsParRacine = (entries: { dir?: string; row: { project: string
  * code du lead (`identiteDuCode`, `3.1.1+<empreinte>`) ; la commande de la machine doit imprimer la sienne (`cadence --version --empreinte`). Comparaison
  * exacte du numéro (3.1.1 et 3.1.10, 3.1.1 et 3.1.1-rc1 diffèrent), puis de l'empreinte : même numéro, sources d'un autre commit n'est
  * pas la même porte. Un numéro sans empreinte n'est jamais pris pour le même code. Une commande en échec ou une sortie illisible n'est jamais lue
- * comme une version : elle le dit, rien n'est lancé.
+ * comme une version : elle le dit, rien n'est lancé. Revue du 10-12 : `identite` n'est appelée que pour une machine qui a la clé `version` ; un calcul
+ * en échec (dist/ pas reconstruit, fichier retiré par un git pull pendant la lecture) est un trou qui le dit, jamais une exception en plein passage.
  */
-export function ecartDeVersion(m: MachineMoteur, ici: string, o: { cwd: string; env: NodeJS.ProcessEnv }): string | null {
+export function ecartDeVersion(m: MachineMoteur, identite: (() => string) | undefined, o: { cwd: string; env: NodeJS.ProcessEnv }): string | null {
   if (!m.version) return null;
+  let ici: string;
+  try {
+    ici = (identite ?? identiteDuCode)();
+  } catch (e) {
+    const cause = String(e instanceof Error ? e.message : e).split('\n')[0];
+    return `identité du code du lead illisible (${cause}) : rien lancé sur ${m.id}, sa cadence ne peut pas être comparée à celle du lead`;
+  }
   const lead = identiteLue(ici);
   const r = jouerGroupe(m.version, { cwd: o.cwd, env: { ...process.env, ...o.env, CADENCE_MOTEUR_MACHINE: m.id }, delaiMs: DELAI_ETAT_MS });
   const suite = `rien lancé : la porte du lead (cadence ${ici}) pourrait refuser à la livraison ce que la porte du run accepte là-bas`;

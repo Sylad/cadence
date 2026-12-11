@@ -1,0 +1,10 @@
+{
+  "id": "D-64",
+  "texte": "toutesz ces petites erreurs sont a corriger:\n\nJ'ai intégré à la main sur main les corrections de L1088 et de L1064 : leurs runs avaient fini sans intégrer, parce que main avait bougé pendant la porte.\n\nL1049 a fini comme L1088 et L1064 : correction faite, mais pas intégrée parce que main avait bougé pendant la porte. Je l'intègre à la main.",
+  "date": "2026-12-11T20:33",
+  "etat": "ouverte",
+  "preuve": null,
+  "lots": [
+    "L1149"
+  ]
+}

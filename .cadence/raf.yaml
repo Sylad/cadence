@@ -6817,7 +6817,7 @@ lots:
     created: 2026-12-07
     review: { date: 2026-12-11, verdict: "conforme lead 11-12 13 h 58 : 3e revue, toutes les exigences du lot tenues ; l'unique majeur (empreinte du script de banc sans ecran.mjs) passe en sous-lot, à faire après L1084 qui modifie le même fichier (D-92 : pas de 4e passe)", commit: a572f5d094bcf3bdfccb44986c6b9c504f3db8e3 }
     tasks:
-      - { id: t1, title: "banc-mini-blue.sh : empreinte avec v2/scripts/ecran.mjs comme cli.ts (mesuré : 441e4b805fe9 contre 890705430360) ; test l901 avec la recette dans le dépôt factice — après L1084, même fichier", status: todo }
+      - { id: t1, title: "banc-mini-blue.sh : empreinte avec v2/scripts/ecran.mjs comme cli.ts (mesuré : 441e4b805fe9 contre 890705430360) ; test l901 avec la recette dans le dépôt factice — après L1084, même fichier", status: done }
   - id: L1087
     title: "Banc : environnement Claude Code fixé (veille #79) — poser CLAUDE_CODE_AUTO_COMPACT_WINDOW explicitement dans les deux bras (défaut passé vers 400K le 01-12, en -p aussi) ; exiger Claude Code ≥ 2.1.337 sur la machine du banc (hooks de greffon sautés ou perdus avant 2.1.336) ; relever par run que chaque hook de cadence a été appelé ; ne jamais prendre le code de sortie de claude -p pour le résultat (is_error sur action non contrôlée, 2.1.337) ; listes d'outils en une seule valeur. Mesure : la fiche d'environnement d'un banc nomme la fenêtre, la version et les hooks appelés"
     status: todo

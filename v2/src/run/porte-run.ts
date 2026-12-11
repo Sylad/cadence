@@ -5,6 +5,7 @@ import { fichiersNonCommites } from '../../../scripts/arbre-non-commite.mjs';
 import { commiterLeGel } from '../../../scripts/gel-du-run.mjs'; // la base de formatage gelée au premier passage, commitée avant la porte (L1070/t1)
 export { lignesGelCommite, TRAILER_GEL } from '../../../scripts/gel-du-run.mjs'; // pour run.ts : ses commits de gel, relus à l'intégration
 import { noterVerdict } from '../../../scripts/verdicts-porte.mjs'; // même écriture que src/porte/gate-verdict.ts (verify --gate)
+import { AVANCE } from '../../../scripts/porte-rapide.mjs'; // L1149 : la porte ciblée d'après un rebase disjoint, nommée au journal
 import { PORTE_MS } from '../socle.js';
 import type { SignalRejoue } from '../../../scripts/signal-porte.mjs'; // L1026 : les plantages rejoués, notés à l'état
 import { jouerCommandes, type Sensible } from './rejeu.js'; // une commande de test rouge rejoue seuls ses rouges
@@ -37,12 +38,12 @@ export function sansCorrectionSurSignal(e: { etat: string; detail: string }, rou
 export const signalDe = (p: object): number | undefined => (p as { signal?: number }).signal;
 
 /** Pourquoi la porte n'a pas jugé le commit `sha` seul (vide : le verdict peut être noté). */
-function sansVerdict(cwd: string, sha: string, avant: string, rapide: boolean, excuses: string[]): string[] {
+function sansVerdict(cwd: string, sha: string, avant: string, rapide: string | undefined, excuses: string[]): string[] {
   const apres = horsCommit(cwd), tete = git(cwd, 'rev-parse', 'HEAD'), raisons: string[] = [];
   if (avant) raisons.push(`avant la porte, l'arbre portait des fichiers hors du commit (${compte(avant)})`);
   if (apres) raisons.push(`après la porte, l'arbre porte des fichiers hors du commit (${compte(apres)})`);
   if (tete !== sha) raisons.push(`HEAD est passé à ${tete.slice(0, 7)}`);
-  if (rapide) raisons.push('la porte rapide (run.fastGate, L838) n\'a joué que les tests touchés');
+  if (rapide) raisons.push(`la porte ${rapide.startsWith(AVANCE) ? 'ciblée après avance disjointe (L1149)' : 'rapide (run.fastGate, L838)'} n'a joué que les tests touchés`);
   return [...raisons, ...excuses]; // un rouge excusé ne vaut pas une suite verte
 }
 
@@ -59,7 +60,7 @@ export function jouerPorte(cmds: string[], e: EtatPorte, out: (l: string) => voi
     e.analyse_dite = dites.length ? dites : undefined;
   }
   e.portes = [...(e.portes ?? []), { ciblee: !!e.porte_rapide, ok, duree_s: Math.round((Date.now() - t0) / 100) / 10 }];
-  const raisons = sansVerdict(cwd, sha, avant, !!e.porte_rapide, excuses);
+  const raisons = sansVerdict(cwd, sha, avant, e.porte_rapide, excuses);
   if (!raisons.length) noterVerdict(cwd, sha, ok ? 0 : 1, new Date());
   else out(`porte du run : aucun verdict noté pour ${sha.slice(0, 7)} — ${raisons.join(' ; ')} : la porte n'a pas jugé ce commit seul, le hook pre-push exigera une porte de verify à ce sha`);
   return { ok, sortie, signal };

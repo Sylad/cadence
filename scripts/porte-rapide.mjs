@@ -143,10 +143,49 @@ export function choisir(racine, touches, retires, cfg, yaml = {}) {
  */
 export function etapeTests(racine, depart, cfg, yaml, complete) {
   if (!cfg || !complete.length) return { commandes: complete, ciblee: false };
+  return etape(racine, depart, cfg, yaml, { complete, nom: 'porte rapide (run.fastGate)',
+    quoi: (n) => `tests touchés par ${n} fichier(s) du lot ; la suite complète se joue à la porte de livraison (cadence verify --gate)` });
+}
+function etape(racine, depart, cfg, yaml, { complete, nom, quoi }) {
   const s = selectionner(racine, depart, cfg, yaml);
-  if (s.motif) return { commandes: complete, ciblee: false, ligne: `porte rapide (run.fastGate) : suite complète jouée — ${s.motif}` };
+  if (s.motif) return { commandes: complete, ciblee: false, ligne: `${nom} : suite complète jouée — ${s.motif}` };
   const cmd = [process.execPath, SCRIPT, '--jouer', s.commande, '--sinon', complete.join(' && ')].map(argShell).join(' ');
-  return { commandes: [cmd], ciblee: true, ligne: `porte rapide (run.fastGate) : tests touchés par ${s.fichiers.length} fichier(s) du lot ; la suite complète se joue à la porte de livraison (cadence verify --gate)` };
+  return { commandes: [cmd], ciblee: true, ligne: `${nom} : ${quoi(s.fichiers.length)}` };
+}
+
+/** L1149 : le nom, en tête de ligne, de la porte rejouée après un rebase sur une cible avancée par des fichiers disjoints de ceux du lot. */
+export const AVANCE = 'porte ciblée après avance disjointe de la cible (L1149)';
+/**
+ * L1149 : l'étape des tests de la porte rejouée après un rebase sur une cible avancée par des fichiers disjoints de ceux du lot, la porte ayant déjà jugé
+ * le lot sur `jugee` (la cible d'alors) : la sélection d'`etapeTests` depuis `jugee`, donc les fichiers du lot et ceux arrivés sur la cible. Sans
+ * `run.fastGate` (`cfg` null), la commande liée dérivée de `porte.test` ; elle ne se dérive pas, ou la sélection est incertaine : la suite complète.
+ */
+export function etapeApresAvance(racine, jugee, cfg, yaml, complete) {
+  if (!complete.length) return { commandes: complete, ciblee: false };
+  let c = cfg;
+  try { c ??= lirePorteRapide({ fastGate: true }, yaml?.porte, 'cadence.yaml'); } catch { /* porte.test dont la commande liée ne se dérive pas */ }
+  if (!c) return { commandes: complete, ciblee: false, ligne: `${AVANCE} : suite complète jouée — aucune commande liée (run.fastGate non déclarée, porte.test autre que « vitest run »)` };
+  return etape(racine, jugee, c, yaml, { complete, nom: AVANCE,
+    quoi: (n) => `tests touchés par ${n} fichier(s), ceux du lot et ceux arrivés sur la cible ; la porte avait jugé le lot avant le rebase` });
+}
+
+/**
+ * L1149 : ce que le run retient d'un rebase sur une cible avancée par des fichiers disjoints, la porte venant de juger le lot : `jugee` (la cible d'alors)
+ * et `tete` (le sha rebasé). Tant que HEAD est ce sha, l'étape des tests de la porte rejouée est ciblée (`etapeApresAvance` depuis `jugee`) ; HEAD a
+ * bougé (correction, passe de revue, rebase sur une cible qui recouvre le lot, conflit résolu) : l'étape de la porte du run, comme avant (`etapeTests`).
+ */
+export function suiviCible() {
+  const tetede = (racine) => spawnSync('git', ['rev-parse', 'HEAD'], { cwd: racine, encoding: 'utf8' }).stdout.trim();
+  let jugee, tete;
+  return {
+    /** Après le rebase disjoint du `worktree`, dont la porte verte avait jugé `cible` ; vrai : la porte est à rejouer. */
+    rebase(worktree, cible) { jugee ??= cible; tete = tetede(worktree); return true; },
+    /** L'étape des tests de la prochaine porte (mêmes arguments qu'etapeTests, `depart` : le départ du lot sur la cible). */
+    etape(racine, depart, cfg, yaml, complete) {
+      if (tete !== tetede(racine)) jugee = undefined;
+      return jugee ? etapeApresAvance(racine, jugee, cfg, yaml, complete) : etapeTests(racine, depart, cfg, yaml, complete);
+    },
+  };
 }
 
 /** L'inverse de la commande d'`etapeTests` : `{ liee, complete }` d'un `--jouer` de ce script (mots relus comme les écrit argShell), null pour toute autre

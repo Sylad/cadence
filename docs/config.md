@@ -164,6 +164,12 @@ for (`testReplay`, deduced launcher, or the replay of the part whose folder is `
 (no `{files}`, a command that cannot be derived, a `dir` outside the repository) is refused by `cadence run` (state `sans-porte`) and by the
 gate that validates `cadence.yaml`. Measure on cadence itself: [porte-rapide-l838](mesures/porte-rapide-l838.md).
 
+The same mechanism serves a run **without** the key (L1149): once its gate is green, if the target branch moves on files the lot does not touch,
+the run rebases and replays only a targeted gate — build and `analyse`, then the tests touched by the files of the lot and by the files that
+arrived on the target — instead of the full gate. The linked command is the one of `run.fastGate` when declared, else the one derived from
+`porte.test` (`[npx ]vitest run[ options]`); when none can be derived, or the selection is uncertain, the full gate is replayed and the run
+says why. See [cadence run](v2/2026-11-09-cadence-run.md#déroulé).
+
 The gate of a run is played by the **installed** cadence: declare the key only once every machine runs a version that knows it.
 An older cadence refuses `cadence.yaml` (« run.fastGate inconnu ») and every run of the project ends red at its gate.
 

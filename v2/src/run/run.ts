@@ -28,7 +28,7 @@ import { jouerPorte, lignesGelCommite, ligneTestsTouches, quelleSuite, sansCorre
 import { clePorte as cleLue, lireEtapes } from '../../../scripts/etapes-porte.mjs'; // mêmes étapes que verify --gate ; porte: (orchestrate: refusée)
 import { etapeAnalyse } from '../../../scripts/analyse.mjs'; // l'étape analyse de la porte, cliquet par outil
 import { avecMesure, lignesRejoues, lignesRepli, plafondDuRun, plafondMemoireDuDepot, sessionPlafonnee, type Rejoues, type Sonde } from './rejeu.js'; // rouges rejoués seuls avant correction, commits des corrections ; run.memoryMax
-import { etapeTests, lirePorteRapide as lireTestsTouches, type PorteRapide } from '../../../scripts/porte-rapide.mjs'; // run.fastGate, les tests touchés seulement
+import { lirePorteRapide as lireTestsTouches, suiviCible, type PorteRapide, type SuiviCible } from '../../../scripts/porte-rapide.mjs'; // run.fastGate, les tests touchés seulement
 import { ligneNouveautes, lotVisible } from '../../../scripts/nouveautes-du-run.mjs'; // entrée Nouveautés d'un lot visible
 import { arretMaquette, consignesLotVisible, noterNouveautes, reponseMaquette, type Maquette } from './lot-visible.js'; // Nouveautés (L794), maquette d'un écran neuf (L875)
 import { appliquerAttente, sousTachesDesCommits, sousTachesDuRun, type EtatAttente } from '../../../scripts/attente-fin-run.mjs'; // sous_taches et attente_restee de l'état
@@ -147,7 +147,7 @@ function etapesDeCadenceYaml(repo: string, cible = 'main'): { commandes: string[
 const commandesDeCadenceYaml = (repo: string, cible?: string): string[] => etapesDeCadenceYaml(repo, cible).commandes;
 /** La porte d'un run est lue dans cadence.yaml AU COMMIT DU RUN (le worktree, rebasé sur la cible) : un run qui corrige sa propre commande de porte est
  * jugé par elle. Quand elle diffère de celle de l'arbre principal, la sortie le dit (une porte affaiblie par le run se voit dans le journal et à la revue). */
-function commandesDuRun(e: Etat, out: (l: string) => void): string[] {
+function commandesDuRun(e: Etat, out: (l: string) => void, avance: SuiviCible): string[] {
   const cmds = commandesDeCadenceYaml(e.worktree, e.cible), principal = commandesDeCadenceYaml(e.repo, e.cible);
   const dit = cmds.join('\n') === principal.join('\n') ? undefined
     : `porte lue au commit du run (cadence.yaml changé par le run) : ${cmds.join(' puis ') || 'aucune commande'} — l'arbre principal (${e.cible}) aurait joué : ${principal.join(' puis ') || 'aucune commande'}`;
@@ -155,8 +155,9 @@ function commandesDuRun(e: Etat, out: (l: string) => void): string[] {
   if (dit && dit !== e.porte_changee) out(dit);
   e.porte_changee = dit;
   // Avec run.fastGate, l'étape des tests ne joue que les tests touchés depuis le départ du lot sur la cible (scripts/porte-rapide.mjs, repli sûr sur la suite)
+  // L1149 : après un rebase disjoint, `avance` cible la porte sur les fichiers du lot et ceux arrivés sur la cible
   const { tests, rapide } = etapesDeCadenceYaml(e.worktree, e.cible), depart = essaiGit(e.worktree, 'merge-base', 'HEAD', e.cible).stdout.trim();
-  const t = etapeTests(e.worktree, depart, rapide ?? null, cadenceYaml(e.worktree), tests);
+  const t = avance.etape(e.worktree, depart, rapide ?? null, cadenceYaml(e.worktree), tests);
   if (t.ligne) out(t.ligne);
   e.porte_rapide = t.ciblee ? t.ligne : undefined;
   return [...cmds.slice(0, cmds.length - tests.length), ...t.commandes];
@@ -359,14 +360,14 @@ function suite(e: Etat, o: Opts): Etat {
   if (juges.arretDuRun(commandesDeCadenceYaml(e.worktree).length, e, o.sansPorte)) return arretSansCommande(); // L1073 : un refus causé par le run est un rouge
   const br = git(e.worktree, 'rev-parse', '--abbrev-ref', 'HEAD');
   let disjoints = 0;
-  for (let rebase = 1; ;) {
+  for (let rebase = 1, avance = suiviCible(); ;) { // L1149 : après un rebase disjoint, la porte rejouée est ciblée
     let cible = git(e.repo, 'rev-parse', e.cible);
     const arret = rebaser(e, o, cible);
     if (arret) return arret;
     const reprise = repriseBoucle(e, prets(e, o, SUJET_REVUE)); if (typeof reprise !== 'string') return reprise; // L947 (revue M1) : reprise en revue, porte rejouée sur ses seules corrections
     // Porte complète une fois ; rouge, la même session corrige une fois, la porte est rejouée (un seul site de porte) ; run.regenerate a sa propre correction.
     for (let rouges = 0, rougesRegeneration = 0; reprise === 'rejouer';) {
-      const cmds = commandesDuRun(e, o.out); // relue à chaque essai, au commit qui sera intégré (après le rebase, après la correction)
+      const cmds = commandesDuRun(e, o.out, avance); // relue à chaque essai, au commit qui sera intégré (après le rebase, après la correction)
       if (juges.arretDuRun(cmds.length, e, o.sansPorte)) return arretSansCommande();
       sauver(noterEtape(e, 'porte')); const r = registreAIntegrer(e, cible, o.out); // sans option, rien au registre ; --registre D-n, aucune entrée neuve ; un état changé est remis
       const { vieux, rouge } = environnementDuRun(e, o.out, r); // npm ci joué ici sans r, seul son échec est rendu ; L963 : un verrou du lot que npm ci refuse est un rouge
@@ -387,14 +388,14 @@ function suite(e: Etat, o: Opts): Etat {
     // L947 : corrections de revue, porte rejouée ; L1123 : un run --sans-integration finit ici, ni avance rapide ni retrait (laisserCible)
     const p = prets(e, o, SUJET_REVUE), b = laisserCible(e, cible, p, passeBoucle(e, p)); if (b === 'rejouer') continue; else if (b !== 'suite') return b;
     sauver(noterEtape(e, 'integration')); let refus = integrer(e, br, cible, o.out), rejouer = false;
-    // La cible a avancé sur des fichiers disjoints : rebase ; plan ou registre seuls, avance rapide sans porte ; sinon porte rejouée sur le sha rebasé,
-    // sans compter parmi les rebases (un commit disjoint ne rend plus le lot, il coûte une porte)
+    // La cible a avancé sur des fichiers disjoints : rebase ; plan ou registre seuls, avance rapide sans porte ; sinon porte ciblée rejouée sur le sha rebasé,
+    // sans compter parmi les rebases (un commit disjoint ne rend plus le lot ; L1149 : il ne coûte plus une porte complète)
     while (refus?.avance && disjoints < DISJOINTS_MAX) {
       const a = rebaserDisjoint(e, cible, git(e.repo, 'rev-parse', e.cible), o.out);
       if (!a) break;
       disjoints++;
       e.cible_avancee = [...(e.cible_avancee ?? []), a]; sauver(e); o.out(cibleAvancee(e, a));
-      if (!a.plan_seul) { rejouer = true; break; }
+      if (!a.plan_seul) { rejouer = avance.rebase(e.worktree, cible); break; }
       cible = a.sur; refus = integrer(e, br, cible, o.out);
     }
     if (rejouer) continue;

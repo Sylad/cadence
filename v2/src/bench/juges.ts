@@ -184,7 +184,8 @@ export function juger(b: Banc, clones: Record<string, string>, dirEval: string, 
       try {
         writeFileSync(join(p, `${k}.patch`), execFileSync('git', ['diff', `${b.base}..HEAD`, '--', '.', ...HORS_DIFF], { cwd: clones[a[k]], encoding: 'utf8', maxBuffer: 256 << 20, stdio: ['ignore', 'pipe', 'ignore'] }));
       } catch { return false; }
-      cpSync(clones[a[k]], join(p, k), { recursive: true });
+      cpSync(clones[a[k]], join(p, k), { recursive: true }); // L1086 : la recette d'écran des bras, sans ecran.json (commande de mesure.md)
+      if (b.visible || sorties.length) cpSync(join(BRIEFS, '..', 'scripts', 'ecran.mjs'), join(p, `${k}.captures`, 'ecran.mjs'));
       rmSync(join(p, k, '.git'), { recursive: true, force: true }); // la copie ne doit pas trahir le bras
     }
     return true;
@@ -199,9 +200,7 @@ export function juger(b: Banc, clones: Record<string, string>, dirEval: string, 
     const meca = rm.res as Record<'X' | 'Y', Meca> & { remplaces: string[] };
     const rl = sortiesJugees(meca, sorties, { dir: join(dirEval, 'preuves'), modele, exec, vu });
     if (rl) return rate(`relecture des preuves des sorties : ${rl}`);
-    const ecran = (p: string) => (b.visible
-      ? `Lance l'app de chaque copie, l'une après l'autre, comme le dit ${join(b.secrets, 'mesure.md')} (section Écran). Fais des captures à 1440 et à 390 px dans ${p}/captures-X et captures-Y, et regarde-les. ui = la copie dont l'écran est le plus cohérent avec le reste de l'application.`
-      : 'Pas d\'écran : ui = "na".');
+    const ecran = (p: string) => (b.visible ? remplir('juge-ecran.md', v(p)).trim() : 'Pas d\'écran : ui = "na".'); // recette et carte non dessinée : L1086
     const ordres: Ordre[] = [];
     for (const [a, p] of [[anon, passes[1]], [{ X: anon.Y, Y: anon.X }, passes[2]]] as const) { // R39 : second passage à ordre permuté (biais de position)
       if (!copier(p, a)) return rate(`juge aveugle ${p.slice(-7)} : copie des livrables en échec`); // le juge à l'aveugle voit les livrables, pas les mutations

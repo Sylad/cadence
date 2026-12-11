@@ -6,6 +6,11 @@
 //
 //   node <clone>.captures/ecran.mjs [--commande "<cmd, {{PORT}}>"] [--url http://127.0.0.1:{{PORT}}/] [--dossier <dir>] [--chemin /page]
 //        [--largeurs 1440,390] [--hauteur 900] [--attendre <sélecteur>] [--pause <ms>] [--etapes <f.mjs>] [--nom <préfixe>] [--sortie <dir>] [--delai <s>]
+//        [--cdp http://127.0.0.1:9222]
+//
+// L1086 : la même recette est posée à côté de chaque copie jugée (<passe>/X.captures/ecran.mjs, sans ecran.json : le juge donne la commande de la
+// section Écran de mesure.md). --cdp (ou CADENCE_CDP) essaie d'abord un Chrome déjà ouvert de la machine, par CDP (Chrome lancé avec
+// --remote-debugging-port), puis Chromium sans tête en SwiftShader ; chacun n'est gardé que si WebGL y marche, et la sortie dit lequel a servi.
 //
 // Codes : 0 captures écrites ; 2 option illisible ; 3 aucun Chromium avec WebGL ; 4 l'app ne répond pas (ou s'arrête) ; 5 page ou capture en échec.
 import { execFileSync, spawn } from 'node:child_process';
@@ -18,7 +23,7 @@ import { pathToFileURL } from 'node:url';
 /** Rendu WebGL logiciel : ANGLE sur SwiftShader, forcé, jamais le GPU de la machine (sous WSL il ne rend aucune image). --use-gl=disabled coupe WebGL. */
 export const ARGS_WEBGL = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 const PAQUETS = ['playwright', 'playwright-core', '@playwright/test'];
-const OPTIONS = ['commande', 'url', 'dossier', 'chemin', 'largeurs', 'hauteur', 'attendre', 'pause', 'etapes', 'nom', 'sortie', 'delai'];
+const OPTIONS = ['commande', 'url', 'dossier', 'chemin', 'largeurs', 'hauteur', 'attendre', 'pause', 'etapes', 'nom', 'sortie', 'delai', 'cdp'];
 const ICI = dirname(new URL(import.meta.url).pathname);
 
 /** Où chercher Playwright, dans l'ordre : CADENCE_PLAYWRIGHT, le dépôt et ses sous-dossiers directs (frontend/…), le serveur MCP Playwright en cours, le cache npx. */
@@ -44,16 +49,26 @@ async function rendererWebgl(navigateur) {
   } finally { await page.close(); }
 }
 
-/** Le premier Chromium qui se lance avec WebGL (`args`), paquet par paquet : { navigateur, chemin, renderer } ; sinon { essais } (ce qui a échoué, et pourquoi). */
-export async function lancerWebgl(chemins, args = ARGS_WEBGL) {
-  const essais = [];
+/** Le premier navigateur avec WebGL : avec `cdp`, le Chrome déjà ouvert à cette adresse (connectOverCDP, `chemin` = « Chrome par CDP <url> »),
+ * puis le premier Chromium qui se lance avec `args`, paquet par paquet : { navigateur, chemin, renderer } ; sinon { essais } (ce qui a échoué, et pourquoi). */
+export async function lancerWebgl(chemins, args = ARGS_WEBGL, cdp) {
+  const essais = [], paquets = [];
   for (const chemin of chemins.filter((c) => existsSync(c))) {
-    let pw;
-    try { pw = createRequire(join(resolve(chemin), 'package.json'))(resolve(chemin)); } catch (e) { essais.push(`${chemin} : illisible (${ligne1(e)})`); continue; }
+    try { paquets.push({ chemin, pw: createRequire(join(resolve(chemin), 'package.json'))(resolve(chemin)) }); } catch (e) { essais.push(`${chemin} : illisible (${ligne1(e)})`); }
+  }
+  if (cdp) {
+    const pw = paquets.find((x) => x.pw.chromium?.connectOverCDP)?.pw, nom = `Chrome par CDP ${cdp}`;
+    const navigateur = pw ? await pw.chromium.connectOverCDP(cdp, { timeout: 15_000 }).catch((e) => { essais.push(`${nom} : injoignable (${ligne1(e)})`); return null; })
+      : (essais.push(`${nom} : aucun paquet Playwright pour s'y connecter`), null);
+    const renderer = navigateur ? await rendererWebgl(navigateur).catch(() => null) : null;
+    if (renderer) return { navigateur, chemin: nom, renderer, cdp: true }; // contexte neuf par capture : rien du profil de ce Chrome n'est lu
+    if (navigateur) { essais.push(`${nom} : joint, mais sans WebGL`); await navigateur.close().catch(() => {}); }
+  }
+  for (const { chemin, pw } of paquets) {
     const navigateur = await pw.chromium?.launch({ headless: true, args }).catch((e) => { essais.push(`${chemin} : Chromium ne se lance pas (${ligne1(e)})`); return null; });
     if (!navigateur) continue;
     const renderer = await rendererWebgl(navigateur).catch(() => null);
-    if (renderer) return { navigateur, chemin, renderer };
+    if (renderer) return { navigateur, chemin, renderer, ...(essais.length ? { essais } : {}) };
     essais.push(`${chemin} : Chromium lancé, mais sans WebGL`);
     await navigateur.close().catch(() => {});
   }
@@ -150,9 +165,9 @@ export async function main(argv, { env = process.env, cwd = process.cwd(), out =
     const attente = await attendreUrl(url, o.delai, app?.etat);
     if (attente) { out(`ecran : ${attente}${app ? ` ; voir ${journal}` : ''}`); return 4; }
     out(`ecran : ${url} répond (${depuis(t0)})`);
-    lance = await lancerWebgl(chemins ?? cheminsPlaywright(cwd, env, processus(), cachesNpx(env.HOME)));
+    lance = await lancerWebgl(chemins ?? cheminsPlaywright(cwd, env, processus(), cachesNpx(env.HOME)), ARGS_WEBGL, o.cdp ?? env.CADENCE_CDP);
     if (!lance.navigateur) { out(`ecran : aucun Chromium avec WebGL ; essayés : ${lance.essais.join(' ; ') || 'aucun paquet Playwright trouvé'} (CADENCE_PLAYWRIGHT=<dossier du paquet playwright>)`); return 3; }
-    out(`ecran : Chromium sans tête de ${lance.chemin}, WebGL ${lance.renderer}`);
+    out(`ecran : ${lance.cdp ? lance.chemin : `Chromium sans tête de ${lance.chemin}`}, WebGL ${lance.renderer}${lance.essais?.length ? ` (avant : ${lance.essais.join(' ; ')})` : ''}`);
     const echec = await capturer(lance.navigateur, url, o, sortie, out, cwd);
     if (echec) { out(`ecran : ${echec}`); return 5; }
     out(`ecran : fini en ${depuis(t0)} ; regarde les images (outil Read)`);

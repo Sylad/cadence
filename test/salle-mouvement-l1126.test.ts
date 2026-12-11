@@ -3,7 +3,7 @@
 // trajet continu (~0,6 s) ; la traînée part de la balise Lancé ; l'éclair part à l'arrivée et un clic ne l'annule pas ; deux intégrations d'une
 // même machine ont chacune leur trajet ; deux runs de même id sur deux machines restent deux ; une nuit de vues ne fait rien croître.
 // Mesuré dans un vrai Chrome sans tête, piloté par CDP (test/salle-navigateur.ts) : le test pousse les vues une à une et lit la page.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 // @ts-expect-error module de la page, sans déclaration de types
 import { attribuerRangs, boitesEtiquettes, disposerCarte, memoireCarte, recouvre, sousEtiquette } from '../templates/salle/disposition.mjs';
 import type { EtapeRun, RunSalle, VueSalle } from '../src/salle/salle-types.js';
@@ -104,6 +104,10 @@ describe('L1126/t1 rangées : un appareil garde sa rangée, une route garde sa h
   // passe « maquette + spec » (10-12) : les colonnes sont celles de la maquette ; « Revue » n'existe que prouvée (source de moteur déclarée, ou un
   // run qui a une revue), puis reste ; une étape déclarée par une source (« Pré-lecture ») n'a pas de colonne, elle se lit dans « À bord »
   it('les colonnes de la maquette sont là d’emblée : avec une source de moteur, une Revue qui commence ne déplace aucun appareil resté à son étape', () => {
+    // l'horloge figée (L1126/t2) : les runs sont datés par Date.now() à chaque appel ; sous la charge de la suite, une milliseconde passait entre les
+    // deux dispositions et l'appareil « a » glissait de 3e-5 px
+    vi.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
+    onTestFinished(() => { vi.useRealTimers(); });
     const t = Date.now(), base = ['Lecture', 'Code', 'Tests', 'Porte', 'Intégré'], six = ['Lecture', 'Code', 'Tests', 'Porte', 'Revue', 'Intégré'];
     const noms = (c: { colonnes: { nom: string }[] }) => c.colonnes.map((k) => k.nom);
     const chaine = ['Lancé', 'Session', 'Porte', 'Revue', 'Intégré'], memoire = memoireCarte();
@@ -139,11 +143,13 @@ describe('L1126/t1 rangées : un appareil garde sa rangée, une route garde sa h
     expect(x(r, t + 600 * 60_000, { erreur: 'ssh', lu: new Date(t).toISOString() }).x).toBe(p0.x);
   });
 
-  it('la route passe entre deux rangées : aucune traînée sur elle, avec 1, 2, 3 ou 4 rangées', () => {
+  // L1126/t2 (vu par le lead le 10-12 à 23 h 45) : comme la maquette, les avions sont posés sur la ligne de leur machine, pas au-dessus : la
+  // rangée 0 (le plus ancien) sur la ligne, puis une au-dessus, une au-dessous, à 26 px ; avant, la route passait sous toutes les rangées
+  it('les avions sont sur la ligne de leur machine : le plus ancien dessus, les suivants de part et d’autre, avec 1, 2, 3 ou 4 rangées', () => {
     for (const creneaux of [1, 2, 3, 4]) {
       const runs = Array.from({ length: creneaux }, (_, i) => run('tour', `r${i}`, 'Porte', { lance: 40 - i }));
       const c = disposerCarte([{ nom: 'tour', creneaux, runs }], 1200, mesure);
-      for (const a of c.appareils) expect(Math.abs(a.y - c.routes[0].y), `${creneaux} rangées, ${a.id}`).toBeGreaterThanOrEqual(13); // une demi-rangée (26 px depuis la revue L1126/t1)
+      expect(c.appareils.map((a: { y: number }) => a.y - c.routes[0].y), `${creneaux} rangées`).toEqual([0, -26, 26, -52].slice(0, creneaux));
     }
   });
 
@@ -227,7 +233,8 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 mouvement dans un vrai navigateur', () =
       expect(await n.eval(BLOCS), `vue ${i + 1}`).toEqual(blocs0);
       if (largeur < 600) continue;
       const pos = await n.eval<Record<string, [number, number]>>(POSITIONS);
-      if (i === 0) expect(pos['tour/a']![1] > pos['tour/b']![1] && pos['tour/b']![1] > pos['tour/c']![1]).toBe(true); // l'ordre de lancement, le plus ancien contre la route
+      // L1126/t2 : le plus ancien sur la ligne, le suivant au-dessus, le troisième au-dessous (avions sur leur ligne, comme la maquette)
+      if (i === 0) expect(pos['tour/b']![1] < pos['tour/a']![1] && pos['tour/a']![1] < pos['tour/c']![1]).toBe(true);
       for (const [id, [, y]] of Object.entries(pos)) {
         if (ys.has(id)) expect(y, `${id}, vue ${i + 1}`).toBe(ys.get(id));
         ys.set(id, y);
@@ -347,7 +354,7 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 la page dit les pannes : source illisibl
 
   // passe « maquette + spec » : « injoignable depuis HH:MM » (l'heure de la dernière lecture réussie), l'erreur au survol, ses avions grisés
   const DEPUIS = `injoignable depuis ${new Date('2026-12-10T14:27:41.000Z').toTimeString().slice(0, 5)}`;
-  const ROUTES = `[...document.querySelectorAll('.etat-route')].map((t) => [t.querySelector('title').textContent, t.lastChild.textContent])`;
+  const ROUTES = `[...document.querySelectorAll('.etat-route')].map((t) => [t.querySelector('title').textContent, [...t.querySelectorAll('tspan')].map((s) => s.textContent).join(' ')])`;
   it('à 1440 px : une machine injoignable le dit sous sa route en pointillé ambre (ses derniers avions grisés, les autres non) ; lue, rien de tel', async () => {
     const { n, pousser } = await page(1440, injoignable([run('tour', 't', 'Porte')], ERREUR));
     expect(await n.eval(ROUTES)).toEqual([[`injoignable : ${ERREUR}`, DEPUIS]]);

@@ -114,6 +114,8 @@ svg .arrive .anneaux{opacity:0;animation:apparait .3s ease-out .6s 1;animation-f
 .feed li.neuf{animation:in .5s ease-out 1}
 /* Le fil montre ses 12 dernières lignes entières (la maquette en coupe 14 à 330 px). */
 .feed{height:auto;min-height:330px}
+/* Une ligne du fil tient sur une ligne, coupée (…), son texte entier au survol : 12 lignes tiennent dans la hauteur de la maquette (L1126/t2). */
+.feed .x{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .feed li.panne .x{color:var(--amber)}
 .feed .vide-fil{display:block;color:var(--dim);border:0}
 .feed li[data-run]{cursor:pointer}

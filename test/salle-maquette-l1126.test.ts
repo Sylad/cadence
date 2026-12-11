@@ -187,28 +187,29 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 maquette : le tableau des états, sur la
     const lu = il(12), { n } = await ouvrir(vue([machine('portable', [run('portable', 'api', 'L1', 'Session')]),
       machine('tour', [run('tour', 'api', 'L2', 'Porte')], { lire: 'ssh', erreur: 'Connection refused', lu })]));
     expect(await n.eval(`[...document.querySelectorAll('line.route')].map((l) => [l.getAttribute('stroke'), l.getAttribute('stroke-dasharray')])`)).toEqual([['#ff5ad9', null], [AMBRE, '6 6']]);
-    expect(await n.eval(`[...document.querySelectorAll('.etat-route')].map((t) => t.lastChild.textContent)`)).toEqual([`injoignable depuis ${hhmm(lu)}`]);
+    expect(await n.eval(`[...document.querySelectorAll('.etat-route')].map((t) => [...t.querySelectorAll('tspan')].map((s) => s.textContent).join(' '))`)).toEqual([`injoignable depuis ${hhmm(lu)}`]);
     expect(await n.eval(AVIONS)).toEqual([['api-L1', VERT, 'api:L1'], ['api-L2', GRIS, 'api:L2']]);
   }, 60_000);
 
   it('source figée (état non réécrit depuis plus de 5 min) : « figée depuis HH:MM » sur sa ligne, ses avions grisés, pas ceux des autres', async () => {
     const depuis = il(9), { n } = await ouvrir(vue([machine('portable', [run('portable', 'api', 'L1', 'Session')]),
       machine('tour', [run('tour', 'api', 'L2', 'Porte')], { lire: 'fichier', figeDepuis: depuis, lu: depuis })]));
-    expect(await n.eval(`[...document.querySelectorAll('.etat-route')].map((t) => t.lastChild.textContent)`)).toEqual([`figée depuis ${hhmm(depuis)}`]);
+    expect(await n.eval(`[...document.querySelectorAll('.etat-route')].map((t) => [...t.querySelectorAll('tspan')].map((s) => s.textContent).join(' '))`)).toEqual([`figée depuis ${hhmm(depuis)}`]);
     expect(await n.eval(AVIONS)).toEqual([['api-L1', VERT, 'api:L1'], ['api-L2', GRIS, 'api:L2']]);
   }, 60_000);
 
   it('run en question : avion ambre, étiquette « question posée », bandeau léger sous le titre avec la commande pour répondre ; sans question, pas de bandeau', async () => {
     const q = run('tour', 'api', 'L2', 'Session', { statut: 'attend', raison: 'question posée', reprendre: 'cadence run --reponse api-L2 "…"' });
     const { n, pousser } = await ouvrir(vue([machine('tour', [run('tour', 'api', 'L1', 'Porte'), q])]));
-    expect(await n.eval(AVIONS)).toEqual([['api-L1', VERT, 'api:L1'], ['api-L2', AMBRE, 'api:L2 · question posée']]);
+    // L1126/t2 : un avion à Porte est ambre (couleur par étape de la maquette) ; la question se dit par son étiquette
+    expect(await n.eval(AVIONS)).toEqual([['api-L1', AMBRE, 'api:L1'], ['api-L2', AMBRE, 'api:L2 · question posée']]);
     expect(await n.eval(`[${montre('#question')}, document.querySelector('#question code').textContent, document.getElementById('question').textContent.includes('api:L2')]`))
       .toEqual([true, 'cadence run --reponse api-L2 "…"', true]);
     // sous le titre, au-dessus du ciel
     expect(await n.eval(`(() => { const y = (s) => document.querySelector(s).getBoundingClientRect(); return y('.top').bottom <= y('#question').top && y('#question').bottom <= y('#carte-bloc').top; })()`)).toBe(true);
     await pousser(vue([machine('tour', [run('tour', 'api', 'L1', 'Porte'), { ...q, statut: 'vol', raison: '' }])]));
     expect(await n.eval(montre('#question'))).toBe(false);
-    expect(await n.eval(AVIONS)).toEqual([['api-L1', VERT, 'api:L1'], ['api-L2', VERT, 'api:L2']]);
+    expect(await n.eval(AVIONS)).toEqual([['api-L1', AMBRE, 'api:L1'], ['api-L2', VERT, 'api:L2']]);
   }, 60_000);
 
   it('run bloqué (porte rouge, processus arrêté depuis moins de 24 h) : avion rouge, « bloqué depuis N min », dans le ciel', async () => {

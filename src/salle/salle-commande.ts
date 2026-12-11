@@ -17,7 +17,8 @@ const USAGE = 'usage : cadence salle [--port <n>] | cadence salle --etat';
 /** Les runs de cette machine et les événements de ses sources, pour une autre salle. */
 function etatDeCetteMachine(config: ConfigSalle, dossiers: string[], env: NodeJS.ProcessEnv, maintenant: Date): EtatMachine {
   const runs = runsLocaux({ dossiers, machine: 'locale', maintenant, bloqueApresMin: config.bloqueApresMin, env });
-  return { lu: maintenant.toISOString(), runs, evenements: filDeBord([], lireSources(config.sources, maintenant), config.bloqueApresMin) };
+  return { lu: maintenant.toISOString(), runs, evenements: filDeBord([], lireSources(config.sources, maintenant), config.bloqueApresMin),
+    sources: [...new Set(config.sources.map((s) => s.nom ?? 'moteur'))] };
 }
 
 /** Attend Ctrl-C (ou SIGTERM), puis ferme le serveur. */

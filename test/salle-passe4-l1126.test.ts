@@ -163,11 +163,13 @@ function chargee(maintenant: Date, lotA = 'L1'): RunSalle[] {
   const r = (id: string, lot: string, etape: string, statut: RunSalle['statut'], lance: number, plus: Partial<RunSalle> = {}) =>
     runDistant(id, 'atlas', lot, etape, statut, maintenant, { machine: 'tour', debut: il(lance), ...plus });
   return [
+    // L1126/t2 : les rangées sont de part et d'autre de la ligne (0 dessus, 1 au-dessus, 2 au-dessous, 3 au-dessus de 1, 4 au-dessous de 2) ;
+    // c passe en rangée 3 pour rester juste au-dessus de b, d en rangée 2
     r('a', lotA, 'Session', 'vol', 50), // rangée 0 : son étiquette file vers la colonne Porte
     r('b', 'L2', 'Porte', 'vol', 40), // rangée 1, colonne suivante : sur le chemin de l'étiquette de a
-    r('c', 'L3', 'Porte', 'bloque', 30, { dernier: il(0) }), // rangée 2, même colonne que b, au même point de son glissement : son disque couvre le départ de l'étiquette de b
-    r('d', 'L4', 'Intégré', 'fini', 20, { integre: 'abc1234', fin: il(1) }), // rangée 3 : anneaux de 30 px, étiquette à gauche
-    r('e', 'L5', 'Revue', 'vol', 10), // rangée 4 : sous elle, à sa droite, les anneaux de d
+    r('c', 'L3', 'Porte', 'bloque', 20, { dernier: il(0) }), // rangée 3, juste au-dessus de b, même colonne, au même point de son glissement : son disque couvre le départ de l'étiquette de b
+    r('d', 'L4', 'Intégré', 'fini', 30, { integre: 'abc1234', fin: il(1) }), // rangée 2 : anneaux de 30 px, étiquette à gauche
+    r('e', 'L5', 'Revue', 'vol', 10), // rangée 4 : sous d, à sa droite, les anneaux de d
   ];
 }
 const seul = (maintenant: Date, lotA = 'L1') => [chargee(maintenant, lotA)[0]!];
@@ -183,7 +185,7 @@ describe('L1126/t1 passe 4, mineur 5 : une étiquette ne passe ni sous un appare
 
   it.each([1440, 1000, 700, 600])('à %i px : aucune boîte d’étiquette ne recouvre la boîte d’un autre appareil (halo, disque, anneaux) ni une autre étiquette', (largeur) => {
     const c = carte(chargee(maintenant), largeur), etiquettes = boitesEtiquettes(c) as Boite[], appareils = boitesAppareils(c) as Boite[];
-    expect(appareils.map((b) => b.l / 2)).toEqual([13, 13, 20, 30, 13]); // ce qui entoure chacun : halo, halo, disque du bloqué, anneaux, halo
+    expect(appareils.map((b) => b.l / 2)).toEqual([13, 13, 30, 20, 13]); // dans l'ordre de lancement (a, b, d, c, e) : halo, halo, anneaux, disque du bloqué, halo
     for (const e of etiquettes) for (const b of appareils) if (b.id !== e.id) expect(recouvre(e, b), `${largeur} : étiquette de ${e.id} sous ${b.id}`).toBe(false);
     for (const [i, e] of etiquettes.entries()) for (const f of etiquettes.slice(i + 1)) expect(recouvre(e, f), `${largeur} : ${e.id} / ${f.id}`).toBe(false);
     for (const e of etiquettes) { expect(e.x).toBeGreaterThanOrEqual(0); expect(e.x + e.l).toBeLessThanOrEqual(largeur); }
@@ -256,12 +258,13 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 passe 4 : mesuré dans un vrai navigateu
   // passe « maquette + spec » : « figée depuis HH:MM » sur sa ligne (le détail au survol), ses avions grisés ; plus rien dans la phrase du titre
   it('à 1440 px : une machine figée le dit sur sa ligne (pointillé ambre) et son run est grisé, pas celui des autres ; relue, plus rien de tel', async () => {
     const { n, pousser } = await pageDeVues(1440, figee(DEPUIS), fermer);
-    const lire = () => n.eval(`[[...document.querySelectorAll('.etat-route')].map((t) => [t.querySelector('title').textContent, t.lastChild.textContent]),
+    const lire = () => n.eval(`[[...document.querySelectorAll('.etat-route')].map((t) => [t.querySelector('title').textContent, [...t.querySelectorAll('tspan')].map((s) => s.textContent).join(' ')]),
       [...document.querySelectorAll('line.route')].map((l) => l.getAttribute('stroke-dasharray')),
       ...['tour/t', 'portable/p'].map((id) => { const g = document.querySelector('#avions [data-run="' + id + '"]'); return [g.classList.contains('grise'), g.querySelector('path').getAttribute('fill'), g.querySelector('.etiquette text').textContent]; })]`);
     expect(await lire()).toEqual([[[`figée depuis ${hhmm(DEPUIS)} : son état n’est plus réécrit`, `figée depuis ${hhmm(DEPUIS)}`]], [null, '6 6'], [true, '#8a9aab', 'atlas:L1'], [false, '#3ee07a', 'atlas:L9']]);
     await pousser(figee());
-    expect(await lire()).toEqual([[], [null, null], [false, '#3ee07a', 'atlas:L1'], [false, '#3ee07a', 'atlas:L9']]);
+    // L1126/t2 : relu, son avion à Porte prend la couleur de l'étape (ambre, comme la maquette)
+    expect(await lire()).toEqual([[], [null, null], [false, '#ffb627', 'atlas:L1'], [false, '#3ee07a', 'atlas:L9']]);
   }, 60_000);
 
   it('à 390 px : la carte de la machine figée le dit, la ligne de son run est grisée et dit « vu à » ; relue, plus rien de tel', async () => {

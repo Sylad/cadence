@@ -36,6 +36,8 @@ export interface RunSalle {
   cout?: number;
   /** Pour reprendre un run bloqué ou en attente. */
   reprendre?: string;
+  /** Son processus est arrêté (interrompu, ou mort en cours de route) : ni en vol ni dans le ciel, dans la ligne repliée sous lui (L1126/t2, point 9). */
+  arrete?: boolean;
 }
 
 /** Un événement du fil de bord : une ligne du journal documenté (heure, type, machine, lot, texte). */
@@ -103,4 +105,6 @@ export interface EtatMachine {
   lu: string;
   runs: RunSalle[];
   evenements?: Evenement[];
+  /** Les noms des sources que cette machine déclare (revue du 10-12 23 h 42 : ses lignes de moteur ouvrent la case Moteur ici aussi). */
+  sources?: string[];
 }

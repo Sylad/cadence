@@ -137,15 +137,28 @@ midnight, not this morning. A step declared by a source goes to one run only: th
 after it (the engine picks the lot, then launches), on its machine when the line names one, on any machine otherwise; two runs of a
 lot never share it, on one machine or on two.
 
+Every other line (`REVUE`, `LIVRÉ`, a question…) belongs to the last run of its lot launched before it, on its machine when the
+line names one: only `LANCÉ` and `etape` lines get the 10 minutes ahead. « À bord » shows the lines of one run only, up to the
+launch of the next run of the same lot. A line written once but read twice (two sources, or a local log also exported by a remote
+machine) is one line: same time, type, lot and text. An ISO time with `Z`, an offset or milliseconds is read at its instant.
+
 ## The page, zone by zone
 
-- **Title and counters**: « N machines, M projets… » from the config and the folder; four counters: runs in flight, launched
-  today, integrated today, reviews today (the last one only when a source gives review lines).
-- **The sky**: one route per machine, its name and `description`, the columns above. Green in flight, amber for a question,
-  red for a blocked run (« bloqué depuis N min »), magenta once integrated.
+- **Title and counters**: « N machines, M projets… » from the config and the folder; four counters, always shown: runs in flight
+  (live runs only: a stopped run is not in the sky), launched today, integrated today, reviews today. « Today » starts at local
+  midnight; a run or a line seen by two machines or two sources counts once.
+- **The sky**: one route per machine, its name and `description`, the columns above; 470 px for three machines at 1440 px.
+  A plane is named `project:lot` (the project of the repository, never the name of a worktree) and its colour follows its step
+  as in the mock-up: green from `Lecture` to `Tests`, amber at `Porte` and `Revue`, magenta at `Intégré` and `En prod`; red only
+  for a blocked run that waits for the lead (red gate, conflict, refused integration…, « bloqué depuis N min »). A stopped run
+  (its process interrupted or dead) is neither in flight nor in the sky: it is in the folded line under it (« arrêté vers HH:MM »),
+  as is a stopped or waiting run whose lot was launched again (« relancé à HH:MM »). A route keeps room for its margin, even with
+  one or two rows: its name above the line, its description, or instead its state, below.
 - **« À bord »**: the run launched last, or the one clicked. Six boxes (Moteur, Session, Porte, Revue auto, Pré-lecture
-  locale, Lead), each done, running, red or waiting; a box without a source is absent. Under them, the last 4 lines of this run.
-- **Fil de bord**: the last 12 events. **L'océan**: the commits of each project over the last 30 days.
+  locale, Lead) on one row, each done, running, red or waiting; a box without a source is absent. Under them, the last 4 lines
+  of this run, each named by the box that wrote it (Moteur, Session, Porte…). The engine's lines of a remote machine (`--etat`)
+  open the Moteur box and « lancé par le moteur » as local ones do.
+- **Fil de bord**: the last 12 events, one line each (cut with « … », whole on hover). **L'océan**: the commits of each project over the last 30 days.
 
 | State | What the page shows |
 |---|---|
@@ -153,6 +166,7 @@ lot never share it, on one machine or on two.
 | machine out of reach or frozen | dashed amber route, « injoignable depuis HH:MM » / « figée depuis HH:MM », its planes greyed |
 | question | amber plane, a light banner under the title with the command to answer |
 | blocked, less than 24 h | red plane in the sky, « bloqué depuis N min » |
+| stopped (process interrupted or dead) | out of the sky, in the folded line « N runs arrêtés », « arrêté vers HH:MM » |
 | no sign of life for more than 24 h | out of the sky, in a folded line under it with `cadence run --clore <id>` |
 | no source for a box or a column | the box or the column is absent |
 | loading | grey shapes for 1 s at most, then « connexion… » |
@@ -160,20 +174,22 @@ lot never share it, on one machine or on two.
 
 ## Movement
 
-- **One row per plane.** Each run in flight on a machine has its own row above the route, the oldest launched right above it. It keeps
-  that row as long as it is on the map; a new run takes the first free row. Planes never swap rows.
+- **One row per plane.** Each run in flight on a machine has its own row: the first on the line of its machine, then one row
+  above it, one below, two above, two below (26 px apart). It keeps that row as long as it is on the map; a new run takes the
+  first free row. Planes never swap rows.
 - **A trip, not a jump.** When a run enters a step, its plane slides along its row to the new beacon in 0.6 s, and its trail,
-  which always starts at the first beacon, grows with it.
+  which starts at the first column, grows with it.
 - **The flash comes on arrival.** A run integrated while the page is open slides to `Intégré`, then flashes. Choosing another
   run meanwhile does not cut the flash. Two runs integrated at once each make their trip.
 - **Nothing jumps.** A route reserves its rows (`creneaux`, else 5, 26 px apart) and never shrinks while the page is open; it grows only when
   a run arrives beyond them. « À bord » keeps its height
-  whatever run it follows: its chain is one row that scrolls sideways when it is too long. On a phone, each machine card
+  whatever run it follows: its six boxes stay on one row, never scrolled. On a phone, each machine card
   reserves its lines the same way.
 - **Columns from the start.** The map shows the columns of `cadence run` from the first view (`Lecture`, `Code`, `Tests`,
   `Porte`, `Intégré`): `Revue` and `En prod` enter when their source exists, and stay.
 - **One line per label**, above its plane as in the v2 mock-up: the lot alone in flight (the column says the step), then « bloqué depuis N min » or the reason it waits. It never
-  crosses the route or a trail; a remote machine that cannot be read, or whose state is frozen, says so under its route.
+  crosses a trail; a remote machine that cannot be read, or whose state is frozen, says so in the margin under its name, in place
+  of its description (« injoignable » / « depuis HH:MM », the detail on hover).
 - **Never under a neighbour.** A label passes neither under another plane nor under what surrounds it (its halo, the disc of a
   blocked run, the rings of an integrated one): it starts after the one that covers its start and stops before the next, cut
   with « … »; hovering a cut label shows its whole text. It never leaves the map either.
@@ -196,17 +212,16 @@ time, and the steps with the times written in each run's state. `test/salle-mote
 
 ## The GIF of the README
 
-`salle-des-machines.gif` (with `salle-des-machines.png`, its still image for readers who ask for reduced motion) was filmed on real
-runs: four `cadence run` in four throw-away projects, on two machines named by the `salle:` key (`laptop`, read locally, and
-`workstation`, read from a file as `cadence salle --etat` writes it). Only the Claude Code session was stubbed: it waits a few seconds
-and commits a file. Gates, corrections, integrations and the red gate with no correction left are those of `cadence run`, and every
-movement of the GIF is a step that a run wrote. 28 s, about 3 images per second, 880 px wide, under 500 KB.
+`salle-des-machines.gif` (with `salle-des-machines.png`, its still image for readers who ask for reduced motion) shows the page
+of the mock-up at 1440 px on anonymised demo data (`test/salle-demo.ts`: no real machine or project name). Six views in which the
+runs advance are pushed to the real page in headless Chrome, captured, and assembled with Pillow on a shared palette:
+`SALLE_GIF=<folder> npx vitest run test/salle-t2-l1126 -t "tourne le GIF"`. About 23 images, 1440 px wide, under 500 KB.
 
 ## Narrow screens and checks
 
 Under 600 px, each machine becomes a card: a row of beacons, then one line per run (plane, lot, step, time). Labels never
 overlap. The tests measure the labels in a real headless browser (`getBoundingClientRect`) at 1440, 390 and 320 px, and check that
-the page never scrolls sideways (`test/salle-l1126.test.ts`); they push views one by one and measure each trip and each block
+the page has no horizontal scroll (`test/salle-l1126.test.ts`); they push views one by one and measure each trip and each block
 at 1440, 700 and 390 px (`test/salle-mouvement-l1126.test.ts`), and each label against every other plane and what surrounds it
 at the same widths (`test/salle-passe4-l1126.test.ts`). On a phone, a name or a status too long for its line is cut and keeps its
 whole text as its title. `?une-fois` reads the room once without the live stream, for screenshots.

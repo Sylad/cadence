@@ -39,8 +39,11 @@ function lireEtatMachine(texte: string, machine: string): EtatMachine {
   const e = x as Partial<EtatMachine> | null;
   if (!e || !Array.isArray(e.runs) || typeof e.lu !== 'string') throw new Error('réponse sans « lu » ni « runs » (la sortie de cadence salle --etat attendue)');
   const runs = e.runs.filter((r): r is RunSalle => !!r && typeof r.id === 'string' && Array.isArray(r.etapes)).map((r) => ({ ...r, machine }));
-  const evenements = (Array.isArray(e.evenements) ? e.evenements : []).filter((v) => !!v && typeof v.heure === 'string').map((v) => ({ ...v, machine }));
-  return { lu: e.lu, runs, evenements };
+  // une ligne garde la machine qu'elle nomme (un journal partagé nomme chaque machine) ; sans machine, c'est celle qui l'exporte
+  const evenements = (Array.isArray(e.evenements) ? e.evenements : []).filter((v) => !!v && typeof v.heure === 'string')
+    .map((v) => ({ ...v, machine: v.panne ? machine : v.machine || machine }));
+  const sources = Array.isArray(e.sources) ? e.sources.filter((n): n is string => typeof n === 'string') : [];
+  return { lu: e.lu, runs, evenements, sources };
 }
 
 /**
@@ -103,13 +106,20 @@ const vide = (s: string | undefined) => (!s || s === '-' ? '' : s.trim());
  * majordome:L10 », « 2026-12-10 11:20 REVUE veille-web:L9/t1 : conforme »). Le lot est le premier des deux mots qui suivent MOT à porter « : » ;
  * le mot d'avant, s'il y en a un, nomme la machine.
  */
+/** Une heure ISO d'un seul champ : le jour, « T », l'heure, et peut-être les millisecondes et la zone (Z ou décalage). */
+const estIso = (x: string) => /^\d{4}-\d{2}-\d{2}T/.test(x) && /^\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(x.slice(11).replace(/(Z|[+-]\d{2}:?\d{2})$/i, ''));
+
 function ligneEspaces(ligne: string): [string, string, string, string, string] | null {
-  const [jour, h, mot, ...mots] = ligne.trim().replace(/^(\d{4}-\d{2}-\d{2})T/, '$1 ').split(/\s+/);
-  if (!jour || !h || !mot || !/^\d{4}-\d{2}-\d{2}$/.test(jour) || !/^\d{1,2}:\d{2}(:\d{2})?$/.test(h)) return null;
-  const m = ['', jour, h, mot], estLot = (x: string | undefined) => !!x && /^[\w.@-]+:\S+$/.test(x);
+  const champs = ligne.trim().split(/\s+/);
+  // revue du 10-12 23 h 42 : une heure ISO entière, avec Z ou un décalage (« 2026-12-10T11:16:00+01:00 »), est un seul champ ; elle était sautée
+  const iso = estIso(champs[0] ?? '');
+  const [jour, h] = iso ? [champs[0]!.slice(0, 10), champs[0]!.slice(11)] : [champs[0], champs[1]];
+  const [mot, ...mots] = champs.slice(iso ? 1 : 2);
+  if (!jour || !h || !mot || !/^\d{4}-\d{2}-\d{2}$/.test(jour) || (!iso && !/^\d{1,2}:\d{2}(:\d{2})?$/.test(h))) return null;
+  const estLot = (x: string | undefined) => !!x && /^[\w.@-]+:\S+$/.test(x);
   const i = estLot(mots[0]) ? 0 : estLot(mots[1]) ? 1 : -1;
   const machine = i === 1 ? mots[0]! : '', lot = i >= 0 ? mots[i]! : '', texte = mots.slice(i + 1).join(' ').replace(/^:\s*/, '');
-  return [`${m[1]}T${m[2]}`, m[3]!, machine, lot, texte || m[3]!.toLowerCase()];
+  return [`${jour}T${h}`, mot, machine, lot, texte || mot.toLowerCase()];
 }
 
 /** Les lignes d'un journal au format documenté ; une ligne mal formée (moins de cinq champs, heure illisible) est sautée. */

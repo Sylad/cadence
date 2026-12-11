@@ -3,8 +3,8 @@
 // sa colonne avec le temps passé dans son étape, saute à la colonne suivante quand l'étape change (0,6 s, sa traînée avec lui), un éclair marque
 // une intégration, une ligne neuve entre dans le fil, un compteur qui change s'anime. Les règles (colonnes, cases, états) sont dans
 // disposition.mjs et bord.mjs, sans DOM.
-import { casesDuRun, couleurDuMot, etatsDeLaVue, journalDuRun, metaDuRun, motDe } from './bord.mjs';
-import { abandonne, boitesEtiquettes, cleRun, colonnesDe, couper as couperTexte, depuisBloque, disposerCarte, duree, etiquetteRun, memoireCarte, minutesDepuis, perimeDepuis,
+import { caseDeLigne, casesDuRun, couleurDuMot, etatsDeLaVue, journalDuRun, metaDuRun, motDe } from './bord.mjs';
+import { boitesEtiquettes, cleRun, colonnesDe, couleurAppareil, couper as couperTexte, depuisBloque, disposerCarte, duree, etiquetteRun, horsDuCiel, memoireCarte, minutesDepuis, perimeDepuis,
   RANGEES_DEFAUT, recouvre, sousEtiquette } from './disposition.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -15,9 +15,6 @@ const hhmm = (iso) => new Date(iso).toTimeString().slice(0, 5);
 const hhmmss = (iso) => new Date(iso).toTimeString().slice(0, 8);
 const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
-/** Vert en vol, ambre question posée ou en attente, rouge bloqué, rose intégré ; gris quand sa machine n'est plus lue (injoignable, figée). */
-const COULEUR = { vol: '--green', attend: '--amber', bloque: '--red', fini: '--mag' };
-const couleurDe = (r, grise) => (grise && r.statut !== 'fini' ? '--dim' : COULEUR[r.statut]);
 /** La durée du saut d'un appareil vers sa nouvelle colonne (salle.css : .appareil, .trainee) ; l'éclair part à l'arrivée. */
 const TRAJET_MS = 600;
 /** Les données sont relues toutes les 5 s (spec) : les durées et le glissement dans la colonne suivent. */
@@ -104,8 +101,8 @@ function carte() {
   let o = '';
   for (let r = 1; r <= 4; r++) o += `<circle cx="${largeur / 2}" cy="${c.hauteur * 1.9}" r="${c.hauteur * 0.5 * r}" fill="none" stroke="${C('--edge')}" stroke-dasharray="2 7"/>`;
   c.colonnes.forEach((col, i) => {
-    const y = 26 + c.libelles.lignes[i] * 18;
-    o += `<line x1="${col.x}" y1="${c.haut}" x2="${col.x}" y2="${c.hauteur - 10}" stroke="${C('--edge')}"/>`;
+    const y = c.yLibelle + c.libelles.lignes[i] * 18;
+    o += `<line x1="${col.x}" y1="${c.haut}" x2="${col.x}" y2="${c.hauteur - 22}" stroke="${C('--edge')}"/>`;
     o += `<text class="lib-col" data-etiquette x="${col.x}" y="${y}" text-anchor="middle" fill="${C(rose(col.nom) ? '--mag' : '--dim')}" font-size="${petit ? 11 : 13}">${esc(col.nom)}</text>`;
   });
   for (const r of c.routes) o += route(r, vue.machines.find((m) => m.nom === r.nom), c, C, rose);
@@ -117,13 +114,17 @@ function carte() {
 function route(r, m, c, C, rose) {
   const x0 = r.balises[0]?.x ?? c.gauche, x1 = r.balises.at(-1)?.x ?? c.largeur - 40, place = c.gauche - 24, panne = panneDe(m);
   let o = `<text class="nom-machine" data-etiquette x="14" y="${r.y - 4}" fill="${C(panne ? '--amber' : '--green')}" font-size="16" font-weight="700">${esc(couper(m.nom, place, 16))}</text>`;
-  if (m.libelle) o += `<text class="desc-machine" x="14" y="${r.y + 16}" fill="${C('--dim')}" font-size="12">${esc(couper(m.libelle, place, 12))}</text>`;
+  // dans la marge de gauche, sous le nom : la description, ou à sa place l'état de la route (comme la carte d'un téléphone) — jamais sur une rangée
+  // d'appareil ni sur une étiquette, et dans la voie de sa machine (vu sur la vraie salle le 11-12 : deux machines injoignables l'une sur l'autre)
+  const t = panne || (m.enLecture ? 'lecture…' : '');
+  if (m.libelle && !t) o += `<text class="desc-machine" x="14" y="${r.y + 16}" fill="${C('--dim')}" font-size="12">${esc(couper(m.libelle, place, 12))}</text>`;
   const trait = panne || m.enLecture ? ' stroke-dasharray="6 6"' : '';
   o += `<line class="route${panne ? ' panne' : ''}" x1="${x0}" y1="${r.y}" x2="${x1}" y2="${r.y}" stroke="${C(panne ? '--amber' : m.enLecture ? '--edge' : '--mag')}" stroke-opacity="${panne ? 1 : 0.45}" stroke-width="2"${trait}/>`;
   if (!m.enLecture) for (const b of r.balises) o += `<path d="M${b.x} ${r.y - 6}l6 6-6 6-6-6z" fill="#05080d" stroke="${C(rose(b.nom) ? '--mag' : '--cyan')}" stroke-width="1.5"/>`;
-  // sous la route, dans sa marge : jamais sur une rangée d'appareil ni sur une étiquette
-  const t = panne || (m.enLecture ? 'lecture…' : '');
-  if (t) o += `<text class="etat-route" data-etiquette x="${x0 + 12}" y="${r.y + 16}" fill="${C(panne ? '--amber' : '--dim')}" font-size="12"><title>${esc(detailPanne(m) || t)}</title>${esc(couper(t, x1 - x0 - 12, 12))}</text>`;
+  // « injoignable depuis 14:27 » sur deux lignes quand la marge est étroite (« injoignable », « depuis 14:27 »), le détail au survol
+  const lignes = t && mesurer(t, 12) > place && t.includes(' depuis ') ? [t.slice(0, t.indexOf(' depuis ')), t.slice(t.indexOf(' depuis ') + 1)] : [t];
+  if (t) o += `<text class="etat-route" data-etiquette x="14" y="${r.y + 16}" fill="${C(panne ? '--amber' : '--dim')}" font-size="12"><title>${esc(detailPanne(m) || t)}</title>`
+    + `${lignes.map((l, i) => `<tspan x="14" dy="${i ? 14 : 0}">${esc(couper(l, place, 12))}</tspan>`).join('')}</text>`;
   return o;
 }
 
@@ -145,7 +146,7 @@ function garde(parent, id, classe, gardes) {
 function appareils(avions, trainees, c, C) {
   const gardes = new Set(), suivi = runSuivi(), suiviId = suivi && cleRun(suivi), neufs = [];
   for (const a of c.appareils) {
-    const r = a.run, grise = !!a.vuA, col = C(couleurDe(r, grise)), e = a.etiquette, tx = (a.gauche ? e.fin : e.debut) - a.x, ancre = a.gauche ? 'end' : 'start';
+    const r = a.run, grise = !!a.vuA, col = C(couleurAppareil(r, a.colonne, grise)), e = a.etiquette, tx = (a.gauche ? e.fin : e.debut) - a.x, ancre = a.gauche ? 'end' : 'start';
     // la traînée part de la première balise et s'allonge avec l'appareil (sa largeur glisse en même temps que lui)
     const { g: t } = garde(trainees, a.id, 'trainee', gardes);
     if (!t.firstChild) t.innerHTML = '<rect x="0" y="-1.5" height="3" rx="1.5" fill-opacity=".55"/>';
@@ -194,7 +195,7 @@ function cartesEtroites() {
   const suivi = runSuivi(), suiviId = suivi && cleRun(suivi), balises = colonnesDe(vue.machines, preuves(), memoire.colonnes);
   memoire.colonnes = balises;
   $('cartes-etroites').innerHTML = vue.machines.map((m) => {
-    const runs = m.runs.filter((r) => !abandonne(r)); // ses runs du jour, finis compris ; les abandonnés sont sous le ciel
+    const runs = m.runs.filter((r) => !horsDuCiel(r, Date.now(), tousRuns())); // ses runs du jour, finis compris ; abandonnés et remplacés sont sous le ciel
     const n = Math.max(m.creneaux ?? RANGEES_DEFAUT, lignesVues.get(m.nom) ?? 0, runs.length);
     lignesVues.set(m.nom, n);
     const panne = panneDe(m), detail = panne || m.libelle;
@@ -220,8 +221,12 @@ function sousLeCiel(etats) {
   $('vide').hidden = !etats.aucun;
   const el = $('abandonnes'), n = etats.abandonnes.length;
   el.hidden = n === 0;
-  el.querySelector('summary').textContent = `${pluriel(n, 'run')} abandonné${n > 1 ? 's' : ''}`;
-  el.querySelector('ul').innerHTML = etats.abandonnes.map(({ run: r, nettoyer }) => `<li>${esc(etiquetteRun(r))} sur ${esc(r.machine)}, sans bouger depuis ${duree(minutesDepuis(depuisBloque(r)))} — nettoyer : <code>${esc(nettoyer)}</code></li>`).join('');
+  // « abandonnés » : plus de 24 h sans bouger ; dès qu'un run y est parce que son processus est arrêté ou son lot relancé, « arrêtés »
+  const mot = etats.abandonnes.every((x) => !x.relance && !x.arrete) ? 'abandonné' : 'arrêté';
+  el.querySelector('summary').textContent = `${pluriel(n, 'run')} ${mot}${n > 1 ? 's' : ''}`;
+  el.querySelector('ul').innerHTML = etats.abandonnes.map(({ run: r, nettoyer, relance, arrete }) => `<li>${esc(etiquetteRun(r))} sur ${esc(r.machine)}, `
+    + `${relance ? `relancé à ${hhmm(relance)}` : arrete ? `arrêté vers ${hhmm(arrete)}` : `sans bouger depuis ${duree(minutesDepuis(depuisBloque(r)))}`}`
+    + ` — nettoyer : <code>${esc(nettoyer)}</code></li>`).join('');
 }
 
 /** « À bord » : le run suivi, les cases de la maquette (celles qu'une source non déclarée remplirait sont absentes), les 4 dernières lignes de son journal. */
@@ -234,8 +239,9 @@ function aBord() {
   $('chaine').style.gridTemplateColumns = matchMedia('(max-width:820px)').matches ? '' : `repeat(${cases.length},minmax(0,1fr))`;
   $('chaine').innerHTML = cases.map((c) => `<div class="st ${c.etat}" style="--c:var(${c.couleur})"><b>${esc(c.nom)}</b><i>${esc(c.quoi)}</i><div class="pb"><span></span></div>`
     + `<span class="ss" title="${esc(c.texte)}">${esc(c.texte)}</span></div>`).join('');
-  $('bord-journal').innerHTML = journalDuRun(r, vue.evenements).map((e) => `<li><span class="t">${hhmmss(e.heure)}</span>`
-    + `<span style="color:var(${couleurDuMot(e.type)})">${esc(motDe(e.type))}</span><span title="${esc(e.texte)}">${esc(e.texte)}</span></li>`).join('');
+  // comme la maquette : l'heure, la case de la chaîne qui a écrit la ligne (dans sa couleur), le texte
+  $('bord-journal').innerHTML = journalDuRun(r, vue.evenements, 4, tousRuns()).map((e) => { const k = caseDeLigne(e); return `<li><span class="t">${hhmmss(e.heure)}</span>`
+    + `<span style="color:var(${k.couleur})">${esc(k.nom)}</span><span title="${esc(e.texte)}">${esc(e.texte)}</span></li>`; }).join('');
 }
 
 function fil() {
@@ -243,7 +249,7 @@ function fil() {
   $('fil').innerHTML = evs.length ? evs.map((e) => {
     const neuf = evVus && !evVus.has(cle(e));
     return `<li class="${neuf ? 'neuf' : ''}${e.panne ? ' panne' : ''}"${e.run ? ` data-run="${esc(cleEv(e))}"` : ''}><span class="t">${hhmm(e.heure)}</span>`
-      + `<span class="k" style="color:var(${couleurDuMot(e.type)})">${esc(motDe(e.type))}</span><span class="x">${esc([e.machine, e.lot, e.texte].filter(Boolean).join(' '))}</span></li>`;
+      + `<span class="k" style="color:var(${couleurDuMot(e.type)})">${esc(motDe(e.type))}</span><span class="x" title="${esc([e.machine, e.lot, e.texte].filter(Boolean).join(' '))}">${esc([e.machine, e.lot, e.texte].filter(Boolean).join(' '))}</span></li>`;
   }).join('') : '<li class="vide-fil">Aucun événement dans les dernières 24 h.</li>';
   evVus = new Set(vue.evenements.map(cle));
 }

@@ -6617,10 +6617,12 @@ lots:
     finished: 2026-12-04
   - id: L1064
     title: "cadence-hud : écrire la fenêtre du quota dans hud-quota.json (champ window: seven_day), pour que les lecteurs (tableau du Xeneon, cluster-sante L20) ne la devinent pas d'après l'écart à la remise (vécu 04-12 : revue de L20, « fenêtre non précisée » dans les 5 h avant chaque remise). Mesure : le tableau lit window, aucune déduction"
-    status: todo
+    status: done
     estimate: 0.1
     created: 2026-12-04
     review: { date: 2026-12-11, verdict: "conforme (revue auto du 11-12 20 h 28 sur 5c2d4486 : .cadence/revues/cadence-L1064.md du dossier parent)", commit: 5c2d4486ec79a60d2afb654f27c259076a416e8e }
+    started: 2026-12-11
+    finished: 2026-12-11
   - id: L1065
     title: "D-56 : raccourcir les lignes de code trop longues de src/ (795 lignes > 160, dont 669 hors cliquet à cause d'ignoreStrings, revue L1039 du 04-12), par fichier, sans changer le comportement ; mesure : max-len du cliquet à 0"
     status: done

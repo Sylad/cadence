@@ -17,6 +17,8 @@
 // (qui ne voit pas un calque en pointer-events: none et exigeait 32 px de canvas autour de chaque point) ; un canvas caché ou hors de la fenêtre n'est pas jugé ;
 // la reprise ne remplace une capture du Chrome joint que par une capture qui dessine au moins autant, largeur par largeur ; une page en erreur HTTP dans le
 // navigateur alors que la recette la reçoit au même moment est un échec ; un échec de --etapes est nommé comme tel, un fichier --etapes illisible sort en code 2.
+// Revue du 11-12 : à surface dessinée égale, la capture du Chrome joint reste (la surface ne dit pas ce qui est montré : la reprise doit dessiner plus pour
+// la remplacer) ; la ligne du navigateur ne dit « écarté » que si aucune capture du Chrome joint n'est gardée, sinon « repris », avec les largeurs gardées.
 //
 // Codes : 0 captures écrites ; 2 option illisible ; 3 aucun Chromium avec WebGL ; 4 l'app ne répond pas (ou s'arrête) ; 5 page ou capture en échec.
 import { execFileSync, spawn } from 'node:child_process';
@@ -235,19 +237,23 @@ async function capturer(navigateur, url, o, sortie, etapes) {
   return { prises, echec: null };
 }
 
-/** Après une reprise : largeur par largeur, la capture de la reprise (`s`) remplace celle du Chrome joint (`r`, mise de côté sous `cote`) si elle dessine au moins
- * autant ; sinon celle du Chrome joint reprend son nom, et sa ligne le dit. Rend { lignes, echec } : en échec seulement s'il manque une largeur. */
+/** Après une reprise : largeur par largeur, la capture de la reprise (`s`) ne remplace celle du Chrome joint (`r`, mise de côté sous `cote`) que si elle dessine
+ * plus (à surface égale, rien ne dit qu'elle montre la même chose : celle du Chrome joint reste) ; sinon celle du Chrome joint reprend son nom, et sa ligne le
+ * dit. Rend { lignes, echec, gardees (les largeurs gardées du Chrome joint), reprises (celles de la reprise) } : en échec seulement s'il manque une largeur. */
 function fusionner(r, s, o, cdp, cote) {
-  const lignes = [];
+  const lignes = [], gardees = [], reprises = [];
   let manque = false;
   for (const largeur of o.largeurs) {
     const c = r.prises.find((x) => x.largeur === largeur), n = s.prises.find((x) => x.largeur === largeur);
-    if (n && (!c || n.surface >= c.surface)) { if (c) rmSync(cote(largeur), { force: true }); lignes.push(n.ligne); }
-    else if (c) { renameSync(cote(largeur), c.f); lignes.push(`${c.ligne} · capture du ${cdp} gardée (${n ? 'la reprise en Chromium sans tête y dessine moins' : `la reprise : ${s.echec}`})`); }
+    if (n && (!c || n.surface > c.surface)) { if (c) rmSync(cote(largeur), { force: true }); lignes.push(n.ligne); reprises.push(largeur); }
+    else if (c) {
+      renameSync(cote(largeur), c.f); gardees.push(largeur); // remplace, sous le nom définitif, la capture que la reprise y a écrite
+      lignes.push(`${c.ligne} · capture du ${cdp} gardée (${!n ? `la reprise : ${s.echec}` : `la reprise en Chromium sans tête ${n.surface < c.surface ? 'y dessine moins' : 'n\'y dessine pas plus'}`})`);
+    }
     else manque = true;
   }
   const meme = r.etapes && s.etapes && r.echec === s.echec ? ` — même échec dans le ${cdp} et en Chromium sans tête : regarde d'abord le fichier --etapes (sélecteur, attente), le navigateur n'explique pas l'écart` : '';
-  return { lignes, echec: manque ? `${s.echec ?? r.echec}${meme}` : null };
+  return { lignes, echec: manque ? `${s.echec ?? r.echec}${meme}` : null, gardees, reprises };
 }
 
 const ligneNavigateur = (l) => `ecran : ${l.cdp ? l.chemin : `Chromium sans tête de ${l.chemin}`}, WebGL ${l.renderer}${l.essais?.length ? ` (avant : ${l.essais.join(' ; ')})` : ''}`;
@@ -278,21 +284,26 @@ export async function main(argv, { env = process.env, cwd = process.cwd(), out =
     lance = await lancerWebgl(tous, ARGS_WEBGL, o.cdp ?? env.CADENCE_CDP);
     if (!lance.navigateur) { out(`ecran : aucun Chromium avec WebGL ; essayés : ${lance.essais.join(' ; ') || 'aucun paquet Playwright trouvé'} (CADENCE_PLAYWRIGHT=<dossier du paquet playwright>)`); return 3; }
     const r = await capturer(lance.navigateur, url, o, sortie, etapes);
-    let lignes = r.prises.map((x) => x.ligne), echec = r.echec;
+    let lignes = r.prises.map((x) => x.ligne), echec = r.echec, entete = null;
     const vides = r.prises.reduce((t, x) => t + x.vides, 0);
     if (lance.cdp && (echec || vides)) { // un Chrome joint qui ne voit pas l'app, perd le lien ou ne dessine pas : une reprise en SwiftShader, comparée largeur par largeur
-      const cdp = lance.chemin, ecarte = `${cdp} : écarté après sa capture (${echec ?? `${vides} canvas non dessiné${vides > 1 ? 's' : ''}`})`;
+      const cdp = lance.chemin, joint = ligneNavigateur(lance), raison = echec ?? `${vides} canvas non dessiné${vides > 1 ? 's' : ''}`;
       await lance.navigateur.close().catch(() => {});
       const repli = await lancerWebgl(tous, ARGS_WEBGL);
       if (repli.navigateur) {
         const cote = (l) => join(sortie, `${o.nom}-${l}.cdp.png`); // les captures du Chrome joint, de côté le temps de la reprise : jamais perdues si elle fait moins bien
         for (const x of r.prises) renameSync(x.f, cote(x.largeur));
-        lance = { ...repli, essais: [ecarte, ...(repli.essais ?? [])] };
-        ({ lignes, echec } = fusionner(r, await capturer(lance.navigateur, url, o, sortie, etapes), o, cdp, cote));
+        lance = repli;
+        const f = fusionner(r, await capturer(lance.navigateur, url, o, sortie, etapes), o, cdp, cote), g = f.gardees;
+        ({ lignes, echec } = f);
+        // la ligne du navigateur dit d'où viennent les captures écrites : « écarté » seulement si rien du Chrome joint n'est gardé
+        const sort = !g.length ? `écarté après sa capture (${raison})` : `repris après sa capture (${raison}), ${g.length > 1 ? 'ses captures gardées' : 'sa capture gardée'} à ${g.join(', ')} px`;
+        if (g.length && !f.reprises.length) entete = `${joint} (repris en Chromium sans tête de ${repli.chemin} après sa capture (${raison}) : aucune capture de la reprise retenue)`;
+        else lance = { ...repli, essais: [`${cdp} : ${sort}`, ...(repli.essais ?? [])] };
       }
-      else { out(ligneNavigateur(lance)); lance = null; lignes.push(`ecran : ${ecarte}, et aucun Chromium sans tête avec WebGL pour la reprendre (${repli.essais.join(' ; ') || 'aucun paquet Playwright'})`); }
+      else { entete = joint; lance = null; lignes.push(`ecran : ${cdp} : capture non reprise (${raison}) : aucun Chromium sans tête avec WebGL pour la reprendre (${repli.essais.join(' ; ') || 'aucun paquet Playwright'})`); }
     }
-    if (lance) out(ligneNavigateur(lance));
+    out(entete ?? ligneNavigateur(lance));
     lignes.forEach((l) => out(l));
     if (echec) { out(`ecran : ${echec}`); return 5; }
     out(`ecran : fini en ${depuis(t0)} ; regarde les images (outil Read)`);

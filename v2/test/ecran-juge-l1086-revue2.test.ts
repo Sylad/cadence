@@ -17,14 +17,12 @@ import { bench } from '../src/bench/cli.js';
 import { ARGS_WEBGL, cheminsPlaywright, main } from '../scripts/ecran.mjs';
 import { ioTest } from './cli.test.js';
 import { factice } from './ecran-factice.js';
-import { dossierTemp } from './temp.js';
-import { tempDir } from '../../test/helpers.js';
+import { dossierTemp, redirigerTmp } from './temp.js';
 
-// Correctif de publication 3.2.0 : Chromium lancé par la recette (profil, artefacts) écrit dans un tempDir() de ce fichier,
-// supprimé à sa fin, jamais dans la racine temporaire de la suite (la garde de test/global-setup.ts les comptait comme restes).
-const TMP_AVANT = Object.fromEntries((['TMPDIR', 'TEMP', 'TMP'] as const).map((n) => [n, process.env[n]]));
-{ const d = tempDir(); for (const n of Object.keys(TMP_AVANT)) process.env[n] = d; }
-afterAll(() => { for (const [n, v] of Object.entries(TMP_AVANT)) { if (v === undefined) delete process.env[n]; else process.env[n] = v; } });
+// Correctif de publication 3.2.0, revue du 11-12 : Chromium lancé par la recette (profil, artefacts) écrit dans un dossier temporaire de ce fichier
+// (redirigerTmp, v2/test/temp.ts : supprimé à sa fin dans la suite racine comme dans celle de v2/, TMPDIR, TEMP et TMP rendus), jamais dans la racine
+// temporaire de la suite (la garde de test/global-setup.ts les comptait comme restes).
+redirigerTmp('ecran-tmp-');
 
 const FIX = join(import.meta.dirname, 'fixtures', 'ecran');
 const CDP = 'http://127.0.0.1:9222', NOM_CDP = `Chrome par CDP ${CDP}`;
@@ -42,7 +40,7 @@ async function jouer(d: string, argv: string[], sortie = dossierTemp('ecran-revu
 }
 const lire = (sortie: string, f: string) => readFileSync(join(sortie, f), 'utf8');
 
-describe('M1 / Codex — la reprise ne remplace une capture du Chrome joint que par une capture qui dessine au moins autant', () => {
+describe('M1 / Codex — la reprise ne remplace une capture du Chrome joint que par une capture qui dessine plus (revue du 11-12 : à égalité, celle du Chrome joint reste)', () => {
   it('scénario de la revue : le Chrome joint dessine la carte, un petit canvas reste uniforme ; la reprise ne dessine pas la carte : les captures du Chrome joint restent', async () => {
     const { d, pw } = factice({ cdp: { gl: 'ANGLE', pages: ['ok:200/9000+1/40', 'ok:180/2500+1/40'] }, lance: { gl: 'SwiftShader', pages: ['ok:1/9000+12/40', 'ok:1/2500+12/40'] } });
     const r = await jouer(d, ['--cdp', CDP]);
@@ -52,17 +50,44 @@ describe('M1 / Codex — la reprise ne remplace une capture du Chrome joint que 
     expect(lire(r.sortie, 'ecran-390.png')).toMatch(/^cdp 390/);
     expect(r.texte).toContain(`ecran-1440.png · canvas 1440×900 dessiné (200 couleurs) · ⚠ canvas 200×24 uniforme : rien n'y est dessiné · capture du ${NOM_CDP} gardée (la reprise en Chromium sans tête y dessine moins)`);
     expect(r.texte).not.toMatch(/canvas 1440×900 uniforme/); // la ligne de la capture écartée n'est pas dite
+    // revue du 11-12 : toutes les captures écrites sont celles du Chrome joint : la ligne du navigateur le nomme, lui, et ne le dit pas « écarté »
+    expect(r.lignes[1]).toBe(`ecran : ${NOM_CDP}, WebGL ANGLE (repris en Chromium sans tête de ${d} après sa capture (2 canvas non dessinés) : aucune capture de la reprise retenue)`);
+    expect(r.texte).not.toContain('écarté');
+    expect(r.lignes.filter((l) => /^ecran : .*WebGL /.test(l))).toHaveLength(1); // une seule ligne de navigateur
     expect(readdirSync(r.sortie).sort()).toEqual(['ecran-1440.png', 'ecran-390.png', 'ecran-app.log']); // rien de côté ne reste
   });
 
-  it('l\'autre côté : la reprise dessine autant (ou plus) : ses captures remplacent celles du Chrome joint, sans mention', async () => {
-    const { d } = factice({ cdp: { gl: 'ANGLE', pages: ['ok:200/9000+1/40', 'ok:180/2500+1/40'] }, lance: { gl: 'SwiftShader', pages: ['ok:150/9000+12/40', 'ok:150/2500'] } });
+  // Revue du 11-12 : ce test attendait la reprise à 390 px, « 2500 contre 2500 : à égalité, la reprise » ; à surface égale rien ne dit que la reprise montre
+  // la même chose (ici elle a perdu le petit canvas) : la capture du Chrome joint reste. La reprise ne remplace que si elle dessine plus, d'un point au moins.
+  it('l\'autre côté : la reprise dessine plus (un point suffit) : ses captures remplacent celles du Chrome joint, sans mention, et le Chrome joint est dit écarté', async () => {
+    const { d } = factice({ cdp: { gl: 'ANGLE', pages: ['ok:200/9000+1/40', 'ok:180/2500+1/40'] }, lance: { gl: 'SwiftShader', pages: ['ok:150/9000+12/40', 'ok:150/2501'] } });
     const r = await jouer(d, ['--cdp', CDP]);
     expect(r.code, r.texte).toBe(0);
     expect(lire(r.sortie, 'ecran-1440.png')).toMatch(/^lancé 1440/); // 9040 points dessinés contre 9000
-    expect(lire(r.sortie, 'ecran-390.png')).toMatch(/^lancé 390/); // 2500 contre 2500 : à égalité, la reprise
+    expect(lire(r.sortie, 'ecran-390.png')).toMatch(/^lancé 390/); // 2501 contre 2500
     expect(r.texte).not.toContain('gardée');
+    expect(r.lignes[1]).toBe(`ecran : Chromium sans tête de ${d}, WebGL SwiftShader (avant : ${NOM_CDP} : écarté après sa capture (2 canvas non dessinés))`);
     expect(readdirSync(r.sortie).sort()).toEqual(['ecran-1440.png', 'ecran-390.png', 'ecran-app.log']);
+  });
+
+  it('revue du 11-12 : à surface égale, la capture du Chrome joint reste — la reprise a les mêmes points dessinés mais plus le petit canvas', async () => {
+    const { d } = factice({ cdp: { gl: 'ANGLE', pages: ['ok:200/9000+1/40', 'ok:180/2500+1/40'] }, lance: { gl: 'SwiftShader', pages: ['ok:150/9000', 'ok:150/2500'] } });
+    const r = await jouer(d, ['--cdp', CDP]);
+    expect(r.code, r.texte).toBe(0);
+    expect(lire(r.sortie, 'ecran-1440.png')).toMatch(/^cdp 1440/); // 9000 contre 9000
+    expect(lire(r.sortie, 'ecran-390.png')).toMatch(/^cdp 390/); // 2500 contre 2500
+    expect(r.texte).toContain(`ecran-390.png · canvas 390×844 dessiné (180 couleurs) · ⚠ canvas 200×24 uniforme : rien n'y est dessiné · capture du ${NOM_CDP} gardée (la reprise en Chromium sans tête n'y dessine pas plus)`);
+    expect(r.texte).not.toContain('y dessine moins'); // « moins » ne se dit que d'une reprise qui dessine moins
+    expect(r.texte).not.toMatch(/dessiné \(150 couleurs\)/); // la ligne de la capture non retenue n'est pas dite
+    expect(readdirSync(r.sortie).sort()).toEqual(['ecran-1440.png', 'ecran-390.png', 'ecran-app.log']);
+  });
+
+  it('revue du 11-12 : rien de dessiné des deux côtés (0 contre 0) : la capture du Chrome joint reste, avec son ⚠', async () => {
+    const { d } = factice({ cdp: { gl: 'ANGLE', pages: ['ok:1/9000', 'ok:1/2500'] }, lance: { gl: 'SwiftShader', pages: ['ok:1/9000', 'ok:1/2500'] } });
+    const r = await jouer(d, ['--cdp', CDP]);
+    expect(r.code, r.texte).toBe(0);
+    expect(lire(r.sortie, 'ecran-1440.png')).toMatch(/^cdp 1440/);
+    expect(r.lignes.filter((l) => l.includes(`⚠ canvas`) && l.endsWith(`capture du ${NOM_CDP} gardée (la reprise en Chromium sans tête n'y dessine pas plus)`))).toHaveLength(2);
   });
 
   it('largeur par largeur : 1440 gardée du Chrome joint (la reprise y dessine moins), 390 prise à la reprise (le Chrome joint n\'y dessinait rien)', async () => {
@@ -71,8 +96,11 @@ describe('M1 / Codex — la reprise ne remplace une capture du Chrome joint que 
     expect(r.code, r.texte).toBe(0);
     expect(lire(r.sortie, 'ecran-1440.png')).toMatch(/^cdp 1440/);
     expect(lire(r.sortie, 'ecran-390.png')).toMatch(/^lancé 390/);
-    expect(r.lignes.filter((l) => l.includes('gardée'))).toHaveLength(1);
+    expect(r.lignes.filter((l) => l.includes('gardée ('))).toHaveLength(1);
     expect(r.texte).toMatch(/ecran-390\.png · canvas 390×844 dessiné \(90 couleurs\)$/m);
+    // revue du 11-12 : une capture du Chrome joint est gardée : il n'est pas « écarté », il est « repris », et la largeur gardée est dite
+    expect(r.lignes[1]).toBe(`ecran : Chromium sans tête de ${d}, WebGL SwiftShader (avant : ${NOM_CDP} : repris après sa capture (1 canvas non dessiné), sa capture gardée à 1440 px)`);
+    expect(r.texte).not.toContain('écarté');
   });
 
   it('Codex / m2 : fiche dessinée à 1440 par le Chrome joint, canvas vide à 390 ; la reprise échoue à 1440 : les deux captures du Chrome joint restent, code 0', async () => {

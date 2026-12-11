@@ -103,10 +103,12 @@ detacher_archive() {
   fi
 }
 
-# empreinte de v2 au commit donné : même calcul que empreinte() de v2/src/bench/cli.ts (arbres v2/src, v2/briefs, puis ls-tree v2/hooks)
+# empreinte de v2 au commit donné : même calcul que empreinte() de v2/src/bench/cli.ts (arbres v2/src, v2/briefs, puis les lignes ls-tree de
+# v2/hooks et de la recette d'écran v2/scripts/ecran.mjs, RECETTE_GIT de cli.ts — revue L1086 : sans elle, lance annonçait le job sous une
+# empreinte que ni l'historique ni verifier-publication n'ont). ls-tree rend les chemins triés : v2/hooks avant v2/scripts/ecran.mjs, l'ordre de cli.ts.
 empreinte() {
   local d=$1 c=$2 a b h
-  a=$(git -C "$d" rev-parse "$c:v2/src") b=$(git -C "$d" rev-parse "$c:v2/briefs") h=$(git -C "$d" ls-tree "$c" v2/hooks)
+  a=$(git -C "$d" rev-parse "$c:v2/src") b=$(git -C "$d" rev-parse "$c:v2/briefs") h=$(git -C "$d" ls-tree "$c" v2/hooks v2/scripts/ecran.mjs)
   if [ -n "$h" ]; then printf '%s\n%s\n%s' "$a" "$b" "$h"; else printf '%s\n%s' "$a" "$b"; fi | sha1sum | cut -c1-12
 }
 

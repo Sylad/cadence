@@ -19,14 +19,12 @@ import { paragrapheEcran } from '../src/bench/ecran.js';
 import { nonCommite } from '../src/bench/refus-complet.js';
 import { ARGS_WEBGL, cheminsPlaywright, main, reserverNom } from '../scripts/ecran.mjs';
 import { factice } from './ecran-factice.js';
-import { dossierTemp } from './temp.js';
-import { tempDir } from '../../test/helpers.js';
+import { dossierTemp, redirigerTmp } from './temp.js';
 
-// Correctif de publication 3.2.0 : Chromium lancé par la recette (profil, artefacts) écrit dans un tempDir() de ce fichier,
-// supprimé à sa fin, jamais dans la racine temporaire de la suite (la garde de test/global-setup.ts les comptait comme restes).
-const TMP_AVANT = Object.fromEntries((['TMPDIR', 'TEMP', 'TMP'] as const).map((n) => [n, process.env[n]]));
-{ const d = tempDir(); for (const n of Object.keys(TMP_AVANT)) process.env[n] = d; }
-afterAll(() => { for (const [n, v] of Object.entries(TMP_AVANT)) { if (v === undefined) delete process.env[n]; else process.env[n] = v; } });
+// Correctif de publication 3.2.0, revue du 11-12 : Chromium lancé par la recette (profil, artefacts) écrit dans un dossier temporaire de ce fichier
+// (redirigerTmp, v2/test/temp.ts : supprimé à sa fin dans la suite racine comme dans celle de v2/, TMPDIR, TEMP et TMP rendus), jamais dans la racine
+// temporaire de la suite (la garde de test/global-setup.ts les comptait comme restes).
+redirigerTmp('ecran-tmp-');
 
 const BRIEFS = join(import.meta.dirname, '..', 'briefs');
 const FIX = join(import.meta.dirname, 'fixtures', 'ecran');
@@ -56,7 +54,8 @@ describe('M1 — un Chrome joint par CDP qui rate sa capture : reprise en SwiftS
   });
 
   it('le lien tombe après l\'écriture du PNG (390 px) : reprise ; aucune image du Chrome écarté ne reste, même là où la reprise échoue', async () => {
-    const { d } = factice({ cdp: { gl: 'ANGLE', pages: ['ok:200', 'apres'] }, lance: { gl: 'SwiftShader', pages: ['ok:150', 'goto'] } });
+    // revue du 11-12 : la reprise dessine un point de plus à 1440 px (101 contre 100) ; à égalité, la capture du Chrome joint resterait (revue2, « à surface égale »)
+    const { d } = factice({ cdp: { gl: 'ANGLE', pages: ['ok:200', 'apres'] }, lance: { gl: 'SwiftShader', pages: ['ok:150/101', 'goto'] } });
     const r = await jouer(d, ['--cdp', CDP]);
     expect(r.code).toBe(5);
     // seconde revue : la ligne dit aussi que la capture, écrite avant la chute du lien, a été retirée (ses canvas n'ont pas pu être examinés)
@@ -67,7 +66,8 @@ describe('M1 — un Chrome joint par CDP qui rate sa capture : reprise en SwiftS
   });
 
   it('un canvas uniforme par CDP : reprise ; le canvas dessiné en SwiftShader est celui que dit la sortie', async () => {
-    const { d, pw } = factice({ cdp: { gl: 'ANGLE', pages: ['ok:200', 'ok:1'] }, lance: { gl: 'SwiftShader', pages: [] } });
+    // revue du 11-12 : la reprise dessine un point de plus à 1440 px (101 contre 100), sans quoi la capture du Chrome joint y resterait et il serait dit « repris »
+    const { d, pw } = factice({ cdp: { gl: 'ANGLE', pages: ['ok:200', 'ok:1'] }, lance: { gl: 'SwiftShader', pages: ['ok:200/101'] } });
     const r = await jouer(d, ['--cdp', CDP]);
     expect(r.code, r.texte).toBe(0);
     expect(r.texte).toContain(`(avant : Chrome par CDP ${CDP} : écarté après sa capture (1 canvas non dessiné))`);
@@ -98,7 +98,10 @@ describe('M1 — un Chrome joint par CDP qui rate sa capture : reprise en SwiftS
     expect(r.code).toBe(0);
     expect(r.lignes[1]).toBe(`ecran : Chrome par CDP ${CDP}, WebGL ANGLE`);
     expect(r.texte).toContain('⚠ canvas 1440×900 uniforme');
-    expect(r.texte).toContain(`ecran : Chrome par CDP ${CDP} : écarté après sa capture (1 canvas non dessiné), et aucun Chromium sans tête avec WebGL pour la reprendre (${d} : Chromium lancé, mais sans WebGL)`);
+    // revue du 11-12 : ses captures restent, il n'est donc pas dit « écarté » (ce test attendait « écarté après sa capture (…), et aucun Chromium… »)
+    expect(r.texte).toContain(`ecran : Chrome par CDP ${CDP} : capture non reprise (1 canvas non dessiné) : aucun Chromium sans tête avec WebGL pour la reprendre (${d} : Chromium lancé, mais sans WebGL)`);
+    expect(r.texte).not.toContain('écarté');
+    expect(readFileSync(join(r.sortie, 'ecran-1440.png'), 'utf8')).toMatch(/^cdp 1440/);
   });
 });
 

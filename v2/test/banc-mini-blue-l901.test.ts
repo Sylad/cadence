@@ -5,7 +5,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { empreinte } from '../src/bench/cli.js';
+import { empreinte, empreinteArbres, RECETTE_GIT } from '../src/bench/cli.js';
 import { statut } from '../src/bench/verdict.js';
 import { dossierTemp } from './temp.js';
 
@@ -49,7 +49,8 @@ describe('banc détaché sur mini-blue (L901)', () => {
     const t = dossierTemp('l901-');
     const BIGBLUE = join(t, 'bigblue');
     const depot = join(BIGBLUE, 'cadence'), source = join(BIGBLUE, 'projet'), racine = join(BIGBLUE, 'bench-cadence');
-    const sha = depotGit(depot, { 'v2/src/a.ts': 'export {}\n', 'v2/briefs/b.md': 'brief\n', 'v2/hooks/h.mjs': '// hook\n' });
+    // revue L1086 : la recette d'écran est dans le dépôt factice, comme dans cadence : sans elle, l'égalité avec cli.ts ne prouvait rien
+    const sha = depotGit(depot, { 'v2/src/a.ts': 'export {}\n', 'v2/briefs/b.md': 'brief\n', 'v2/hooks/h.mjs': '// hook\n', [RECETTE_GIT]: '// recette\n' });
     const base = depotGit(source, { 'index.js': '1\n' });
     git(source, 'commit', '-q', '--allow-empty', '-m', 'après la base'); // la source a avancé : la base doit rester joignable là-bas
     // revue L901 : un « git stash -u » garde les fichiers non suivis (.env et ses clés) sous refs/stash ; rien de cela ne part sur mini-blue
@@ -103,6 +104,39 @@ describe('banc détaché sur mini-blue (L901)', () => {
     expect(sh('recup').stdout).toContain('aucun banc fini à ramener');
     expect(readFileSync(join(racine, 'historique.jsonl'), 'utf8').split('\n').filter(Boolean)).toHaveLength(3);
     expect(sh('etat').stdout).toMatch(/etat=fini rc=0 recupere=oui/);
+  });
+
+  it('revue L1086 : l’empreinte annoncée par lance compte v2/scripts/ecran.mjs comme cli.ts — changer la recette la change, avec ou sans hooks, et sans recette c’est le calcul d’avant', () => {
+    const empreinteLance = (fichiers: Record<string, string>, change: string) => {
+      const t = dossierTemp('l1086-empreinte-');
+      const depot = join(t, 'cadence'), racine = join(t, 'bench-cadence');
+      depotGit(depot, { 'v2/src/a.ts': '\n', 'v2/briefs/b.md': '\n', ...fichiers });
+      mkdirSync(racine); writeFileSync(join(racine, 'bras.yaml'), 'A: {}\n'); mkdirSync(join(t, 'echange'));
+      const env = { ...process.env, BANC_MB_TRANSPORT: 'local', BANC_MB_ECHANGE: join(t, 'echange'), BANC_MB_JOBS: join(t, 'jobs'), BANC_MB_BASE: join(t, 'mb'), BENCH_ROOT: racine, BANC_MB_PAS: '1', ...avecClaudeFactice(t) };
+      const sh = (...a: string[]) => spawnSync('bash', [SCRIPT, ...a], { env, encoding: 'utf8', timeout: 60_000 });
+      const lance = () => {
+        const l = sh('lance', '--depot', depot, '--sans-construction', '--commande', 'true', 'court');
+        expect(l.status, l.stderr).toBe(0);
+        const e = /empreinte ([0-9a-f]{12}),/.exec(l.stdout)?.[1];
+        expect(e, l.stdout).toBe(empreinte(depot)); // le script et cli.ts : le même calcul, sur le même commit
+        expect(sh('attendre').status).toBe(0);
+        return e;
+      };
+      const avant = lance();
+      mkdirSync(join(depot, change, '..'), { recursive: true }); writeFileSync(join(depot, change), '// changé\n'); git(depot, 'add', '.'); git(depot, 'commit', '-qm', 'change');
+      return { avant, apres: lance(), depot };
+    };
+    // la recette change : l'empreinte change (avec hooks, puis sans : la ligne de la recette ne dépend pas de celle des hooks)
+    const avecHooks = empreinteLance({ 'v2/hooks/h.mjs': '// hook\n', [RECETTE_GIT]: '// recette\n' }, RECETTE_GIT);
+    expect(avecHooks.apres).not.toBe(avecHooks.avant);
+    const sansHooks = empreinteLance({ [RECETTE_GIT]: '// recette\n' }, RECETTE_GIT);
+    expect(sansHooks.apres).not.toBe(sansHooks.avant);
+    // l'autre côté : un autre fichier de v2/scripts n'y entre pas, et un dépôt sans recette garde l'empreinte d'avant L1086 (arbres et hooks seuls)
+    const autre = empreinteLance({ 'v2/hooks/h.mjs': '// hook\n', [RECETTE_GIT]: '// recette\n' }, 'v2/scripts/autre.mjs');
+    expect(autre.apres).toBe(autre.avant);
+    const sansRecette = empreinteLance({ 'v2/hooks/h.mjs': '// hook\n' }, 'v2/scripts/autre.mjs');
+    const arbre = (p: string) => git(sansRecette.depot, 'rev-parse', `HEAD:${p}`);
+    expect(sansRecette.apres).toBe(empreinteArbres([arbre('v2/src'), arbre('v2/briefs')], git(sansRecette.depot, 'ls-tree', 'HEAD', 'v2/hooks')));
   });
 
   it('un banc en échec là-bas revient avec son code, et le dossier d’échange ne garde que ce que le banc a reçu et rendu', () => {

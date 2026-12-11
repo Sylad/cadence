@@ -6493,7 +6493,7 @@ lots:
     created: 2026-12-03
     tasks:
       - { id: t1, title: "Course moteur / lead : écrire lances après chaque lancement ou lire l'état sous verrou, avec un test de course (revue L1049 r4, majeur 2, cas du 03-12)", status: done }
-    review: { date: 2026-12-11, verdict: "conforme : revue auto c216bac8 (.cadence/revues/cadence-L1049.md), reporté sur main 54c69da7", commit: c216bac8166fde23108d5637426129fe4fc9f09c }
+    review: { date: 2026-12-11, verdict: "conforme (revue auto du 11-12 20 h 37 sur c216bac8 : .cadence/revues/cadence-L1049.md du dossier parent)", commit: c216bac8166fde23108d5637426129fe4fc9f09c }
     started: 2026-12-11
     finished: 2026-12-11
   - id: L1050
@@ -7207,6 +7207,11 @@ lots:
     title: "Garde de maquette (L875) : une passe de correction d'un lot à écran qui ne change pas l'écran n'exige plus une nouvelle maquette ; la maquette validée du lot vaut tant que les fichiers d'écran (gabarits, styles) ne changent pas — vécu 11-12 : L1126 passes 2 et 3 arrêtées pour « maquette non soumise », la session ne pouvant pas écrire le dossier .maquette hors du dépôt ; deux allers-retours du lead. Mesure : runs en attente « maquette non soumise » sur un lot à maquette déjà validée, cible 0."
     status: todo
     estimate: 0.2
+    created: 2026-12-11
+  - id: L1151
+    title: "Moteur (moteur-etat.ts:176-181) : le verrou de passage est écrit d'un coup (fichier temporaire puis rename, ou O_EXCL avec contenu) ; un passage qui lit un verrou vide ne le supprime plus — hors périmètre de la revue L1049 du 11-12 20 h 37"
+    status: todo
+    estimate: 0.1
     created: 2026-12-11
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }

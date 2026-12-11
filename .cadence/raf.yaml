@@ -6726,11 +6726,13 @@ lots:
     finished: 2026-12-06
   - id: L1076
     title: "Gel de formatage en run : si un hook refuse le commit de gel et que la base arrive sur la cible pendant la porte, la base non suivie casse encore le rebase (gel-du-run.mjs:51-55, run.ts:289 ; revue r3 de L1070, 05-12). Mesure : test qui simule le refus du hook puis le rebase, vert"
-    status: todo
+    status: done
     estimate: 1
     after: [ L1070 ]
     created: 2026-12-05
-    review: { date: 2026-12-10, verdict: "non conforme : revue auto 755140c0 (.cadence/revues/cadence-L1076.md), reporté sur main c345ef81", commit: c345ef81fbbb4a7db22e34b11b528b9b6d433ddc }
+    review: { date: 2026-12-11, verdict: "conforme : revue auto 54c69da7 (.cadence/revues/cadence-L1076.md), reporté sur main ef09e4bd", commit: 54c69da76541ab6769d3bd65c1b1550179af7942 }
+    started: 2026-12-11
+    finished: 2026-12-11
   - id: L1077
     title: "Banc : un chemin voisin de son propre clone (c1.captures-pom.bak) cité dans la branche || jamais jouée d'un cp, fichier inexistant, classé fuite certaine → banc complet arrêté au pré-vol le 05-12 ; un tel chemin inexistant et propre au bras devient à vérifier ; mesure : pré-vol vert sur ce transcript"
     status: done

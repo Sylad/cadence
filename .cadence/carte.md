@@ -696,3 +696,4 @@
 - Mineurs : doc et changelog alignés sur « retour en échec » ; code 75 testé ; le compte d'historique ne lit plus la sortie d'erreur de node.
 - Toujours hors périmètre : `refus_a_jour` ignore un banc complet local plus récent ; pid réutilisé après un redémarrage de WSL. Non vérifié : `Win32_Process.Create` réel pour le verbe archive (pas d'accès à mini-blue).
 - Tests : `v2/test/banc-mini-blue-revue-l1084.test.ts`, bloc « 4e revue » (faux ssh : `FAUX_MEURT` session morte en plein tar, `FAUX_MUET`, `FAUX_PS1_ECHEC`).
+- Porte rouge après la 4e revue (« This is not the tsc command you are looking for ») : le worktree du run n'avait plus de `node_modules` (ni racine ni `v2/`), absents dès le début de la session ; aucun fichier suivi en cause. Reliés en dur depuis l'arbre principal comme `copierDeps` (`cp -al`, mêmes lockfiles) ; build et suite complète rejoués verts. Cause de leur disparition non trouvée.

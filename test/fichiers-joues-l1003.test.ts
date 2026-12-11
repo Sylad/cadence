@@ -52,7 +52,10 @@ describe('L1003 — fichiers joués par la porte = fichiers de test déclarés',
     symlinkSync(join(REPO, 'node_modules'), join(dir, 'node_modules'), 'dir');
     writeFileSync(
       join(dir, 'vitest.config.mjs'),
-      `export default { test: { globalSetup: ['gs.ts'], projects: [
+      `// L1149 : ordre fixé (groupe, puis chemin). Celui de vitest dépend de son cache de tailles : sous charge, d (qui tue le fork partagé) passait avant c.
+const ordre = (a, b) => a.project.config.sequence.groupOrder - b.project.config.sequence.groupOrder || (a.moduleId < b.moduleId ? -1 : 1);
+class ParChemin { async shard(f) { return f; } async sort(f) { return [...f].sort(ordre); } }
+export default { test: { globalSetup: ['gs.ts'], sequence: { sequencer: ParChemin }, projects: [
         { test: { name: 'principal', include: ['p/*.test.mjs'], setupFiles: ['se.ts'], sequence: { groupOrder: 0 } } },
         { test: { name: 'lourds', include: ['l/*.test.mjs'], setupFiles: ['se.ts'], pool: 'forks', maxWorkers: 1, isolate: false, sequence: { groupOrder: 1 } } },
       ] } };\n`,

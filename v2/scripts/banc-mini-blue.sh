@@ -7,16 +7,18 @@
 #       ex. lance court · lance complet · lance mecanique · lance sequence aether-b68 --repetitions 2 --candidat cadence-run --reference A
 #       rend la main tout de suite ; --commande : fumée sans modèle (<cmd> au lieu du banc, BENCH_ROOT posé) ;
 #       --sans-construction : ni npm ci ni build de v2 là-bas (tests)
-#   banc-mini-blue.sh etat               une ligne par banc lancé : en cours, fini rc=…, interrompu, injoignable ; sa dernière ligne,
+#   banc-mini-blue.sh etat               une ligne par banc lancé : en cours, fini rc=…, retour en échec, interrompu, injoignable ; sa dernière ligne,
 #                                        puis chaque ligne « ROUGE — » ou « SAUTÉ — » déjà écrite (⚠, avec le chemin du rapport ; L985)
 #                                        et chaque « FUITE — » : processus laissés sous racine/runs, arrêtés là-bas à la fin du banc (L960)
 #   banc-mini-blue.sh recup              ramène chaque banc fini dans la racine locale (rapports/, runs/, historique.jsonl à sa date) ; les
 #                                        sessions des bras et des juges dans eval/<passage>/transcripts/ (L1084)
 #   banc-mini-blue.sh attendre [<job>]   attend la fin des bancs en cours (sondage chaque minute), puis recup ; à lancer en arrière-plan ;
 #                                        sort (7) dès qu'un rouge définitif paraît, sans attendre la fin du banc (L985)
+#   banc-mini-blue.sh abandonne <job>    renonce au retour d'un banc joué qui ne peut pas être ramené (L1084) : lance redevient libre ;
+#                                        ce que le banc a écrit reste sur mini-blue
 # Codes : 3 un banc tourne déjà ; 5 mini-blue injoignable, état d'un banc inconnu, envoi impossible, retour reçu incomplet ou coupé pendant
-# sa réécriture (recup, L1084) ; 4 place manquante (L1084) : lance, un banc fini dont le retour n'a pas pu s'écrire sur mini-blue (recup
-# d'abord) ; recup, retour non réécrit là-bas, ou réception, extraction ou copie impossible ici ;
+# sa réécriture (recup, L1084) ; 4 retour dû (L1084) : lance, un banc joué dont le retour n'a pas pu s'écrire sur mini-blue (recup d'abord,
+# ou abandonne) ; recup et attendre, retour non réécrit là-bas (disque plein, ou la cause dite), ou réception, extraction ou copie impossible ici ;
 # 6 attendre : mini-blue injoignable à BANC_MB_ESSAIS sondages de suite (défaut 15). Injoignable n'est jamais pris pour fini.
 # 7 attendre : rouge définitif (ligne « ROUGE — » ou « SAUTÉ — » de run.log) : neuf pendant le banc (relancer attendre pour ramener ses
 # rapports à la fin : un rouge déjà montré n'arrête plus), ou porté par un banc ramené.
@@ -51,7 +53,7 @@ else
   # le même dossier vu du WSL : C:\Users\<utilisateur de MINI_BLUE_HOTE>, ou MINI_BLUE_ECHANGE_WSL si le profil Windows porte un autre nom
   if [[ $HOTE == *@* ]]; then UTIL_WIN=${HOTE%%@*}; else UTIL_WIN=$USER; fi
   ECH_WSL=${MINI_BLUE_ECHANGE_WSL:-/mnt/c/Users/$UTIL_WIN/mini-blue-banc}
-  case ${1:-} in lance|etat|recup|attendre)
+  case ${1:-} in lance|etat|recup|attendre|abandonne)
     [ -n "$HOTE" ] || { echo "banc-mini-blue : hôte inconnu : poser MINI_BLUE_HOTE (utilisateur@hôte) ou l'écrire dans $CONF_HOTE" >&2; exit 2; } ;;
   esac
 fi
@@ -149,15 +151,23 @@ referentiel() { # chemins relatifs à la racine du banc
 }
 
 etat_job() { distant "$ECH_WSL/$1/banc-mini-blue-distant.sh" etat "$ECH_WSL/$1"; } # etat=…, derniere=…, puis rouge=… (L985) et fuite=… (L960)
-# L985 : montrer_rouges : lit des lignes rouge=… (et fuite=…, L960) sur l'entrée, écrit « ⚠ <ligne> », avec le rapport ici quand il a été ramené
+# L985 : montrer_rouges [<base>] : lit des lignes rouge=… (et fuite=…, L960) sur l'entrée, écrit « ⚠ <ligne> », avec le rapport ici quand il a
+# été ramené. <base> : là où le retour de ce job a été posé (défaut : la racine ; en conflit de nom, eval/.conflits/<job>, 3e revue L1084)
 montrer_rouges() {
-  local l f
+  local l f base=${1:-$RACINE}
   while IFS= read -r l; do
     [[ $l == rouge=* || $l == fuite=* ]] || continue; l=${l#*=}
     f=$(grep -oE '/rapports/[^[:space:]]+\.md' <<<"$l" | tail -1) || true
-    if [ -n "$f" ] && [ -f "$RACINE$f" ]; then echo "    ⚠ $l (ici : $RACINE$f)"; else echo "    ⚠ $l"; fi
+    if [ -n "$f" ] && [ -f "$base$f" ]; then echo "    ⚠ $l (ici : $base$f)"; else echo "    ⚠ $l"; fi
   done
   return 0
+}
+# base_job <job ramené> : là où son retour a été posé : la racine, ou eval/.conflits/<job> quand rien n'a été fusionné (ligne conflit=)
+base_job() { if grep -q '^conflit=' "$JOBS/$1/recupere" 2>/dev/null; then printf '%s' "$RACINE/eval/.conflits/$1"; else printf '%s' "$RACINE"; fi; }
+# cause_retour : la cause d'un retour non écrit, lue dans $ETAT (lignes retour-erreur=…) : « : <cause> », ou « (disque plein ?) » sans cause dite
+cause_retour() {
+  local c; c=$(sed -n 's/^retour-erreur=//p' <<<"$ETAT" | paste -sd';' - | sed 's/;/ ; /g')
+  if [ -n "$c" ]; then printf ': %s' "$c"; else printf '(disque plein ?)'; fi
 }
 # sonde <job> : pose ETAT (etat=… puis derniere=…) ; 0 lu, 2 mini-blue injoignable, 3 job absent là-bas (script introuvable : rc 127)
 sonde() {
@@ -204,9 +214,11 @@ lance() {
     if [ "$c" = 0 ]; then echo "banc-mini-blue : un banc tourne déjà sur mini-blue ($j) : banc-mini-blue.sh etat" >&2; exit 3; fi
     # injoignable : un second banc réinitialiserait la copie sous celui qui tourne peut-être encore
     if [ "$c" = 2 ]; then echo "banc-mini-blue : mini-blue injoignable, état de $j inconnu : rien lancé (banc-mini-blue.sh etat)" >&2; exit 5; fi
-    # L1084 : banc fini dont l'archive n'a pas pu s'écrire là-bas ; recup la fait réécrire depuis la racine de mini-blue, qu'un nouveau banc remplacerait
+    # L1084 : banc joué dont l'archive n'a pas pu s'écrire là-bas ; recup la fait réécrire depuis la racine de mini-blue, qu'un nouveau banc
+    # remplacerait. 3e revue : vaut aussi sans fin.txt (« retour en échec ») ; un retour partiel (écrit, marqué) ne refuse rien.
     if grep -qx 'retour=absent' <<<"$ETAT"; then
-      echo "banc-mini-blue : $j fini sur mini-blue mais son retour n'a pas pu y être écrit (disque plein ?) : rien lancé ; banc-mini-blue.sh recup d'abord (un nouveau banc remplacerait ce qu'il reste à ramener)" >&2; exit 4
+      local mot=fini; [[ $ETAT != "etat=retour en échec"* ]] || mot=joué
+      echo "banc-mini-blue : $j $mot sur mini-blue mais son retour n'a pas pu y être écrit $(cause_retour) : rien lancé ; banc-mini-blue.sh recup d'abord (un nouveau banc remplacerait ce qu'il reste à ramener), ou banc-mini-blue.sh abandonne $j pour y renoncer" >&2; exit 4
     fi
   done
   local SHA EMP JOB L
@@ -259,14 +271,19 @@ etat() {
   [ -n "$(ls "$JOBS" 2>/dev/null)" ] || { echo "aucun banc lancé sur mini-blue"; return 0; }
   for j in $(ls "$JOBS"); do
     if [ "$(sed -n 1p "$JOBS/$j/recupere" 2>/dev/null)" = rc=absent ]; then echo "JOB $j etat=absent de mini-blue, ignoré"; continue; fi
+    if [ "$(sed -n 1p "$JOBS/$j/recupere" 2>/dev/null)" = rc=abandonné ]; then
+      echo "JOB $j etat=abandonné le $(sed -n 's/^abandon=//p' "$JOBS/$j/recupere") : retour non ramené, resté sur mini-blue"; continue
+    fi
     if [ -f "$JOBS/$j/recupere" ]; then # déjà ramené : l'état local suffit, sans aller-retour
       echo "JOB $j etat=fini $(sed -n 1p "$JOBS/$j/recupere") recupere=oui"
-      echo "    $(sed -n 's/^rapport=//p' "$JOBS/$j/recupere" | head -1)"; montrer_rouges < "$JOBS/$j/recupere"; continue
+      echo "    $(sed -n 's/^rapport=//p' "$JOBS/$j/recupere" | head -1)"; montrer_rouges "$(base_job "$j")" < "$JOBS/$j/recupere"
+      sed -n 's/^partiel=/    ⚠ retour partiel, copie incomplète sur mini-blue : /p' "$JOBS/$j/recupere"; continue
     fi
     c=0; sonde "$j" || c=$?
     case $c in
       0) echo "JOB $j $(sed -n 1p <<<"$ETAT") recupere=non"; echo "    $(sed -n 2p <<<"$ETAT")"; montrer_rouges <<<"$ETAT"
-         if grep -qx 'retour=absent' <<<"$ETAT"; then echo "    ⚠ retour non écrit sur mini-blue (disque plein ?) : banc-mini-blue.sh recup le fait réécrire (L1084)"; fi ;;
+         if grep -qx 'retour=absent' <<<"$ETAT"; then echo "    ⚠ retour non écrit sur mini-blue $(cause_retour) : banc-mini-blue.sh recup le fait réécrire (L1084)"; fi
+         sed -n 's/^partiel=/    ⚠ retour partiel sur mini-blue : /p' <<<"$ETAT" ;;
       3) echo "JOB $j etat=absent de mini-blue (envoi interrompu ou dossier effacé) recupere=non : le prochain lance ou recup l'écarte" ;;
       *) echo "JOB $j etat=injoignable recupere=non" ;;
     esac
@@ -344,9 +361,13 @@ plein() { grep -qiE 'No space left on device|Disk quota exceeded|ENOSPC|EDQUOT' 
 # L1084 : <octets> (ligne retour= de l'état, scripts distants depuis L1084) : le retour existe là-bas ; une réception en échec, tronquée ou
 # illisible est alors une coupure, pas « rien à ramener » : le job n'est pas marqué ramené, recup le reprendra (code 5). « absent » : le banc a
 # joué mais son archive n'a pas pu s'écrire là-bas (disque plein) : recup demande sa réécriture (banc-mini-blue-distant.sh archive) d'abord.
+# 3e revue : la cause de l'échec de la réécriture est celle que dit mini-blue (« disque plein » seulement si c'en est un) ; un retour parti
+# sans une copie (partiel.txt) est ramené et dit partiel (⚠, lignes partiel= de recupere) ; en conflit de nom, rapports et sessions sont
+# annoncés là où ils sont : eval/.conflits/<job>/.
 # Pose COUPEE (0 ramené, 5 coupure, 4 place) et rend 0 : appelée sous if ou ||, la fonction perdrait set -e (un cp en échec passerait pour ramené).
-recup_job() { # recup_job <job> <ligne etat=fini …> <ligne derniere=…> [<octets du retour> | absent]
-  local j=$1 T rc f n=0 complet=0 octets=${4:-} nt err sortie c=0 conflits prev l
+recup_job() { # recup_job <job> <ligne etat=fini … | etat=retour en échec …> <ligne derniere=…> [<octets du retour> | absent]
+  local j=$1 T rc f n=0 complet=0 octets=${4:-} nt err sortie c=0 conflits prev l base=$RACINE mot=fini ou
+  [[ $2 != "etat=retour en échec"* ]] || mot=joué
   ( . "$JOBS/$j/args.sh"; [ -z "$COMMANDE" ] && [ "${BENCH_ARGS[0]:-}" = complet ] ) && complet=1
   if [ "$octets" = absent ]; then
     sortie=$(distant "$ECH_WSL/$j/banc-mini-blue-distant.sh" archive "$ECH_WSL/$j" 2>&1) || c=$?
@@ -358,7 +379,11 @@ recup_job() { # recup_job <job> <ligne etat=fini …> <ligne derniere=…> [<oct
       echo "banc-mini-blue : $j fini, une autre réécriture de son retour tient encore le verrou sur mini-blue : rien ramené, relancer banc-mini-blue.sh recup plus tard" >&2
       COUPEE=5; return 0
     elif [ "$c" != 0 ] || [ -z "$octets" ]; then
-      echo "banc-mini-blue : $j fini, retour non écrit sur mini-blue et sa réécriture impossible (disque plein ?) : $(tail -1 <<<"$sortie") ; rien ramené, faire de la place sur mini-blue puis relancer banc-mini-blue.sh recup" >&2
+      if plein "$sortie"; then
+        echo "banc-mini-blue : $j $mot, retour non écrit sur mini-blue et sa réécriture impossible, disque plein sur mini-blue : $(tail -1 <<<"$sortie") ; rien ramené, faire de la place sur mini-blue puis relancer banc-mini-blue.sh recup (ou y renoncer : banc-mini-blue.sh abandonne $j)" >&2
+      else
+        echo "banc-mini-blue : $j $mot, retour non écrit sur mini-blue et sa réécriture impossible : $(tail -1 <<<"${sortie:-cause non dite (code $c)}") ; rien ramené, corriger sur mini-blue puis relancer banc-mini-blue.sh recup, ou y renoncer : banc-mini-blue.sh abandonne $j" >&2
+      fi
       COUPEE=4; return 0
     fi
   fi
@@ -391,6 +416,8 @@ recup_job() { # recup_job <job> <ligne etat=fini …> <ligne derniere=…> [<oct
   c=0; sortie=$(mkdir -p "$RACINE/rapports" "$RACINE/runs" 2>&1 && integrer "$T/x" "$RACINE" "$RACINE/eval/.conflits/$j" 2>&1) || c=$?
   if [ "$c" != 0 ]; then echec_ici "$j" "copie dans $RACINE impossible : $(tail -1 <<<"$sortie")"; rm -rf "${T:?}"; return 0; fi
   conflits=$(sed -n 's/^conflit=//p' <<<"$sortie")
+  ou="eval/<passage>/transcripts/"
+  if [ -n "$conflits" ]; then base=$RACINE/eval/.conflits/$j; ou="$base/eval/<passage>/transcripts/"; fi   # rien fusionné : tout est là
   # revue L1084 : le compte d'historique survit à une reprise (les lignes déjà insérées ne le sont plus, elles restent comptées)
   if [ -s "$T/x/historique-nouveau.jsonl" ]; then
     c=0; err=$(inserer_historique "$RACINE/historique.jsonl" "$T/x/historique-nouveau.jsonl" 2>&1) || c=$?
@@ -414,22 +441,24 @@ recup_job() { # recup_job <job> <ligne etat=fini …> <ligne derniere=…> [<oct
   fi
   rc=$(sed -n 's/^rc=//p' "$T/x/fin.txt" 2>/dev/null)
   nt=$({ find "$T/x/eval" -mindepth 3 -path '*/transcripts/*' -name '*.jsonl' -not -path '*/subagents/*' 2>/dev/null || true; } | wc -l | tr -d ' ')   # L1084
-  { echo "rc=$rc"; echo "historique=$n"; echo "transcripts=$nt"; for f in $(cd "$T/x" && find rapports -type f -name '*.md' 2>/dev/null | sort); do echo "rapport=$RACINE/$f"; done
+  { echo "rc=$rc"; echo "historique=$n"; echo "transcripts=$nt"; for f in $(cd "$T/x" && find rapports -type f -name '*.md' 2>/dev/null | sort); do echo "rapport=$base/$f"; done
     grep -E '^(ROUGE|SAUTÉ) — ' "$T/x/run.log" 2>/dev/null | sed 's/^/rouge=/' || true
     grep -E '^FUITE — ' "$T/x/run.log" 2>/dev/null | sed 's/^/fuite=/' || true
     sed 's/^/avertissement=/' "$T/x/avertissements.txt" 2>/dev/null || true
+    sed 's/^/partiel=/' "$T/x/partiel.txt" 2>/dev/null || true
     [ -z "$conflits" ] || sed 's/^/conflit=/' <<<"$conflits"; } > "$JOBS/$j/recupere.tmp" && mv -f "$JOBS/$j/recupere.tmp" "$JOBS/$j/recupere" ||
     { rm -f "${JOBS:?}/${j:?}/recupere.tmp" 2>/dev/null || true; echec_ici "$j" "état local non écrit ($JOBS/$j)"; rm -rf "${T:?}"; return 0; }
-  echo "== $j : fini rc=$rc ; $n ligne(s) d'historique ajoutée(s) ; $nt session(s) de bras et de juges dans eval/<passage>/transcripts/ ; rapports :"
+  echo "== $j : fini rc=$rc ; $n ligne(s) d'historique ajoutée(s) ; $nt session(s) de bras et de juges dans $ou ; rapports :"
   sed -n 's/^rapport=/   /p' "$JOBS/$j/recupere"
   grep -v '^[[:space:]]*$' "$T/x/run.log" 2>/dev/null | tail -3 | sed 's/^/   | /' || true
   if [ -n "$conflits" ]; then
     echo "   ⚠ déjà ici avec un autre contenu (un autre banc de la même minute et de la même empreinte ?) : rien fusionné, retour entier gardé sous $RACINE/eval/.conflits/$j/ :"
     sed 's/^/     /' <<<"$conflits"
   fi
+  if grep -q '^partiel=' "$JOBS/$j/recupere"; then echo "   ⚠ retour partiel, copie incomplète sur mini-blue :"; sed -n 's/^partiel=/     /p' "$JOBS/$j/recupere"; fi
   if grep -q '^avertissement=' "$JOBS/$j/recupere"; then echo "   ⚠ sessions manquantes :"; sed -n 's/^avertissement=/     /p' "$JOBS/$j/recupere"; fi
-  if grep -q '^rouge=' "$JOBS/$j/recupere"; then RAMENES_ROUGES=1; echo "   rouge(s) :"; montrer_rouges < <(grep '^rouge=' "$JOBS/$j/recupere"); fi
-  if grep -q '^fuite=' "$JOBS/$j/recupere"; then echo "   processus laissés par le banc (L960) :"; montrer_rouges < <(grep '^fuite=' "$JOBS/$j/recupere"); fi
+  if grep -q '^rouge=' "$JOBS/$j/recupere"; then RAMENES_ROUGES=1; echo "   rouge(s) :"; montrer_rouges "$base" < <(grep '^rouge=' "$JOBS/$j/recupere"); fi
+  if grep -q '^fuite=' "$JOBS/$j/recupere"; then echo "   processus laissés par le banc (L960) :"; montrer_rouges "$base" < <(grep '^fuite=' "$JOBS/$j/recupere"); fi
   rm -rf "${T:?}"
 }
 RAMENES_ROUGES=0
@@ -455,7 +484,7 @@ recup() {
     if [ "$c" != 0 ]; then
       echo "banc-mini-blue : mini-blue injoignable, état de $j inconnu : rien ramené" >&2; inj=$((inj + 1)); continue
     fi
-    case $ETAT in "etat=fini "*)
+    case $ETAT in "etat=fini "*|"etat=retour en échec"*)   # 3e revue : joué sans fin.txt ni retour, recup le fait écrire aussi
       COUPEE=0; recup_job "$j" "$(sed -n 1p <<<"$ETAT")" "$(sed -n 2p <<<"$ETAT")" "$(sed -n 's/^retour=//p' <<<"$ETAT")"
       case $COUPEE in 0) vus=$((vus + 1)) ;; 4) place=$((place + 1)) ;; *) inj=$((inj + 1)) ;; esac ;;
     esac
@@ -502,8 +531,24 @@ attendre() {
   [ "$RAMENES_ROUGES" = 0 ] || exit 7
 }
 
+# 3e revue L1084 : abandonne <job> : renonce, explicitement, au retour d'un banc qui ne peut pas être ramené (lance le refusait sans issue).
+# Le job est marqué écarté (rc=abandonné) ; rien n'est effacé sur mini-blue. Codes : 2 job inconnu ou déjà ramené ; 3 il tourne encore ;
+# 5 mini-blue injoignable (il tourne peut-être : un second banc réinitialiserait la copie sous lui).
+abandonne() {
+  local j=${1:-} c=0
+  [ -n "$j" ] && [ -d "$JOBS/$j" ] || { echo "banc-mini-blue : abandonne <job> : job inconnu ici (${j:-aucun nommé}) ; banc-mini-blue.sh etat les nomme" >&2; exit 2; }
+  verrou_recup
+  [ ! -f "$JOBS/$j/recupere" ] || { echo "banc-mini-blue : $j déjà ramené ou écarté : rien à abandonner" >&2; exit 2; }
+  en_cours "$j" || c=$?
+  if [ "$c" = 0 ]; then echo "banc-mini-blue : $j tourne encore sur mini-blue : rien abandonné (banc-mini-blue.sh etat)" >&2; exit 3; fi
+  if [ "$c" = 2 ]; then echo "banc-mini-blue : mini-blue injoignable, état de $j inconnu (il tourne peut-être) : rien abandonné" >&2; exit 5; fi
+  printf 'rc=abandonné\nhistorique=0\nabandon=%s\n' "$(date '+%F %T')" > "$JOBS/$j/recupere"
+  echo "banc-mini-blue : $j abandonné : son retour ne sera pas ramené (ce qu'il a écrit reste sur mini-blue) ; lance est libre"
+}
+
 case ${1:-} in
   lance) shift; lance "$@" ;;
+  abandonne) shift; abandonne "${1:-}" ;;
   etat) etat ;;
   recup) recup ;;
   attendre) shift; attendre "${1:-}" ;;

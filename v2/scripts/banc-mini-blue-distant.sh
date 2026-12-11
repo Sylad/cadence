@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Partie WSL de banc-mini-blue.sh (L901) ; copiée dans le dossier de chaque banc lancé, c'est cette copie qui tourne.
 #   banc-mini-blue-distant.sh lance <dossier-job>   copie figée de cadence, référentiel et sources, puis le banc ; écrit fin.txt puis retour.tar.gz
-#   banc-mini-blue-distant.sh etat <dossier-job>    etat=en cours|fini rc=…|interrompu|jamais lancé, puis derniere=…, puis retour=<octets> une
-#                                                   fois retour.tar.gz écrit, ou retour=absent si le banc a joué sans qu'il soit écrit (L1084),
-#                                                   puis une ligne rouge=… par ligne « ROUGE — » ou « SAUTÉ — » de run.log (L985 : un rouge se voit
-#                                                   dès qu'il est écrit), puis une ligne fuite=… par ligne « FUITE — » (L960 : processus laissés
-#                                                   sous racine/runs, arrêtés)
-#   banc-mini-blue-distant.sh archive <dossier-job> réécrit retour.tar.gz d'un banc fini dont le retour manque (disque plein, L1084), sous
-#                                                   verrou : une réécriture déjà partie (ssh coupé) est attendue ; écrit retour=<octets>
+#   banc-mini-blue-distant.sh etat <dossier-job>    etat=en cours|fini rc=…|retour en échec rc=…|interrompu|jamais lancé, puis derniere=…, puis
+#                                                   retour=<octets> une fois retour.tar.gz écrit (et une ligne partiel=… par copie manquée : retour
+#                                                   partiel), ou retour=absent si le banc a joué sans qu'il soit écrit (et retour-erreur=… : la
+#                                                   cause), puis une ligne rouge=… par ligne « ROUGE — » ou « SAUTÉ — » de run.log (L985 : un rouge
+#                                                   se voit dès qu'il est écrit), puis une ligne fuite=… par ligne « FUITE — » (L960 : processus
+#                                                   laissés sous racine/runs, arrêtés)
+#   banc-mini-blue-distant.sh archive <dossier-job> réécrit retour.tar.gz d'un banc joué dont le retour manque (disque plein, L1084), même sans
+#                                                   fin.txt, sous verrou : une réécriture déjà partie (ssh coupé) est attendue ; écrit retour=<octets>
 # Tout vit sous $BASE (défaut ~/banc-mini-blue) : cadence/ (la copie), racine/ (BENCH_ROOT du banc), sources/ (miroirs des sources).
 set -uo pipefail
 export PATH=$HOME/.local/bin:$PATH
@@ -112,15 +113,33 @@ ecrire_fin() {
   fin_valide "$1"
 }
 
+# 3e revue L1084 : seul un disque plein empêche le retour (la place faite, la réécriture le donnera entier) ; toute autre erreur de copie
+# (fichier illisible, modifié pendant la lecture) se rejouerait à l'identique : le retour part quand même, partiel et marqué comme tel.
+plein() { grep -qiE 'No space left on device|Disk quota exceeded|Read-only file system|Aucun espace disponible|ENOSPC|EDQUOT|EROFS' <<<"$1"; }
+une_ligne() { printf '%s' "$1" | paste -sd';' - | sed 's/;/ ; /g'; }
+ERREUR_RETOUR=   # cause(s) d'un retour non écrit, une par ligne
+# noter <dossier du retour> <quoi> <erreur> : disque plein, 1 et la cause dans ERREUR_RETOUR ; sinon une ligne « <quoi> : <erreur> » dans
+# partiel.txt du retour (1 si elle ne s'écrit pas : jamais un retour partiel sans sa marque)
+noter() {
+  if plein "$3"; then ERREUR_RETOUR+="${ERREUR_RETOUR:+$'\n'}$2 : $(une_ligne "$3")"; return 1; fi
+  { printf '%s : %s\n' "$2" "$(une_ligne "${3:-erreur inconnue}")" >> "$1/partiel.txt"; } 2>/dev/null && return 0
+  ERREUR_RETOUR+="${ERREUR_RETOUR:+$'\n'}$2 : $(une_ligne "${3:-erreur inconnue}") (et partiel.txt non écrit)"; return 1
+}
+
 # L1084 : preparer <dossier vide> <job> <racine> <rc> : ce qui revient à Big-Blue (rapports et passages nés pendant le banc, leurs sessions,
 # lignes d'historique ajoutées, trace du banc complet, run.log, fin.txt). Rejouable tant qu'aucun autre banc n'a tourné : lance (Big-Blue)
-# refuse un nouveau banc tant qu'un retour manque (code 4). Rend 1 si une copie a échoué (disque plein…) : jamais une archive incomplète.
+# refuse un nouveau banc tant qu'un retour manque (code 4). Rend 1 sur un disque plein (cause dans ERREUR_RETOUR) : jamais un retour amputé
+# faute de place ; une autre erreur de copie est notée dans partiel.txt (noter) et le reste revient.
 preparer() {
-  local T=$1 JOB=$2 R=$3 rc=$4 run err ok=0
-  mkdir -p "$T/rapports" "$T/runs" || return 1
-  (cd "$R" && [ -d rapports ] && find rapports -maxdepth 1 -type f -newer "$JOB/debut" -exec cp -t "$T/rapports/" {} +) || [ ! -d "$R/rapports" ] || ok=1
-  (cd "$R" && [ -d runs ] && find runs -mindepth 1 -maxdepth 1 -type d -newer "$JOB/debut" -print0 \
-    | tar -cf - --null --exclude=node_modules --exclude=.git -T - | tar -xf - -C "$T") || [ ! -d "$R/runs" ] || ok=1
+  local T=$1 JOB=$2 R=$3 rc=$4 run err
+  mkdir -p "$T/rapports" "$T/runs" 2>/dev/null || { ERREUR_RETOUR="dossier temporaire $T non écrit"; return 1; }
+  if [ -d "$R/rapports" ]; then
+    err=$( (cd "$R" && find rapports -maxdepth 1 -type f -newer "$JOB/debut" -exec cp -t "$T/rapports/" {} +) 2>&1 >/dev/null) || noter "$T" rapports "$err" || return 1
+  fi
+  if [ -d "$R/runs" ]; then
+    err=$( (cd "$R" && find runs -mindepth 1 -maxdepth 1 -type d -newer "$JOB/debut" -print0 \
+      | tar -cf - --null --exclude=node_modules --exclude=.git -T - | tar -xf - -C "$T") 2>&1 >/dev/null) || noter "$T" "passages (runs/)" "$err" || return 1
+  fi
   # L1084 : les sessions des bras et des juges de chaque passage ramené, dans eval/<passage>/transcripts/ : zone certaine du banc comme eval/ et
   # ~/.claude/projects (une session de juge cite les tests cachés ; sous runs/, zone « à vérifier », un bras suivant la lirait). Une session
   # illisible n'arrête pas le retour : elle est nommée dans avertissements.txt, que recup montre (⚠) et garde dans recupere.
@@ -128,31 +147,53 @@ preparer() {
     [ -d "$run" ] || continue; run=$(basename "$run")
     err=$(transcripts "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects" "$R" "$run" "$T/eval/$run/transcripts" "$JOB/debut" 2>&1 >/dev/null) && continue
     # disque plein en copiant : retour impossible, pas « session illisible » (recup réécrira l'archive une fois la place faite)
-    if grep -qE 'ENOSPC|EDQUOT|EROFS' <<<"$err"; then ok=1; continue; fi
-    printf 'TRANSCRIPTS — passage %s : session(s) illisible(s) sur mini-blue, absente(s) du retour : %s\n' "$run" \
-      "$(printf '%s' "${err:-erreur inconnue}" | paste -sd';' - | sed 's/;/ ; /g')" >> "$T/avertissements.txt" || ok=1
+    if plein "$err"; then noter "$T" "sessions du passage $run" "$err"; return 1; fi
+    { printf 'TRANSCRIPTS — passage %s : session(s) illisible(s) sur mini-blue, absente(s) du retour : %s\n' "$run" \
+      "$(une_ligne "${err:-erreur inconnue}")" >> "$T/avertissements.txt"; } 2>/dev/null || noter "$T" "sessions du passage $run" "$err" || return 1
   done
-  if [ -f "$R/historique.jsonl" ]; then tail -n +"$((HISTORIQUE_LIGNES + 1))" "$R/historique.jsonl" > "$T/historique-nouveau.jsonl" || ok=1; fi
-  if [ -f "$R/complet-refus.txt" ]; then cp "$R/complet-refus.txt" "$T/" || ok=1; fi
-  if [ "$R/premier-rouge.jsonl" -nt "$JOB/debut" ]; then tail -n 1 "$R/premier-rouge.jsonl" > "$T/premier-rouge-nouveau.jsonl" || ok=1; fi   # L987 : la ligne de ce banc complet
-  cp "$JOB/run.log" "$T/" 2>/dev/null || [ ! -f "$JOB/run.log" ] || ok=1
-  printf 'rc=%s\n' "$rc" > "$T/fin.txt" || ok=1
-  return "$ok"
+  if [ -f "$R/historique.jsonl" ]; then
+    err=$( { tail -n +"$((HISTORIQUE_LIGNES + 1))" "$R/historique.jsonl" > "$T/historique-nouveau.jsonl"; } 2>&1) || noter "$T" historique "$err" || return 1
+  fi
+  if [ -f "$R/complet-refus.txt" ]; then err=$(cp "$R/complet-refus.txt" "$T/" 2>&1) || noter "$T" "trace du banc complet" "$err" || return 1; fi
+  if [ "$R/premier-rouge.jsonl" -nt "$JOB/debut" ]; then   # L987 : la ligne de ce banc complet
+    err=$( { tail -n 1 "$R/premier-rouge.jsonl" > "$T/premier-rouge-nouveau.jsonl"; } 2>&1) || noter "$T" "premier rouge" "$err" || return 1
+  fi
+  if [ -f "$JOB/run.log" ]; then err=$(cp "$JOB/run.log" "$T/" 2>&1) || noter "$T" run.log "$err" || return 1; fi
+  err=$( { printf 'rc=%s\n' "$rc" > "$T/fin.txt"; } 2>&1) || { ERREUR_RETOUR+="${ERREUR_RETOUR:+$'\n'}fin.txt du retour : $(une_ligne "$err")"; return 1; }
+  return 0
 }
 
 # archiver <job> <racine> <rc> : retour.tar.gz écrit d'un bloc (préparé dans un dossier propre au processus, archive temporaire à son pid,
 # puis mv), sous un verrou par job côté Linux ($BASE : flock n'est pas sûr sur /mnt/c). Revue L1084 : ssh coupé pendant une réécriture,
 # le processus distant continue ; la suivante attend le verrou puis trouve l'archive écrite, au lieu d'effacer ce que l'autre prépare.
-# 0 archive là ; 1 écriture impossible (disque plein…), rien publié ; 75 verrou tenu plus de BANC_MB_ARCHIVE_S secondes (défaut 900).
+# 0 archive là, entière ou partielle (3e revue : partiel.txt dans l'archive, copié dans retour-partiel.txt du job, que etat lit) ;
+# 1 écriture impossible (disque plein, archive qui ne se relit pas), rien publié, la cause dans ERREUR_RETOUR et dans retour-erreur.txt du job ;
+# 75 verrou tenu plus de BANC_MB_ARCHIVE_S secondes (défaut 900). Messages en locale C : « No space left on device » se reconnaît.
 archiver() {
-  local JOB=$1 R=$2 rc=$3 T e=0 tmp
-  mkdir -p "$BASE" && exec 8>"$BASE/archive-$(basename "$JOB").verrou" || return 1
+  local JOB=$1 R=$2 rc=$3 T e=0 tmp err c=0
+  local -x LC_ALL=C
+  ERREUR_RETOUR=
+  mkdir -p "$BASE" && exec 8>"$BASE/archive-$(basename "$JOB").verrou" || { ERREUR_RETOUR="verrou d'archive non posé dans $BASE"; return 1; }
   flock -w "${BANC_MB_ARCHIVE_S:-900}" 8 || return 75
   [ ! -f "$JOB/retour.tar.gz" ] || return 0
   tmp=$JOB/retour.tar.gz.tmp.$$
-  T=$(mktemp -d) || return 1
-  { preparer "$T" "$JOB" "$R" "$rc" && tar -czf "$tmp" -C "$T" . && mv -f "$tmp" "$JOB/retour.tar.gz"; } || e=1
+  T=$(mktemp -d 2>&1) || { ERREUR_RETOUR="dossier temporaire impossible : $(une_ligne "$T")"; return 1; }
+  if preparer "$T" "$JOB" "$R" "$rc"; then
+    err=$(tar -czf "$tmp" -C "$T" . 2>&1) || c=$?
+    if [ "$c" != 0 ]; then
+      # tar rend 1 (fichier modifié pendant la lecture) ou 2 (fichier illisible) en ayant écrit le reste : hors disque plein, l'archive qui se
+      # relit part, réécrite une fois pour porter sa marque (partiel.txt)
+      if ! plein "$err" && noter "$T" "archive (tar code $c)" "$err" && { tar -czf "$tmp" -C "$T" . 2>/dev/null; tar -tzf "$tmp" >/dev/null 2>&1; }; then c=0
+      elif plein "$err"; then ERREUR_RETOUR="archive (tar code $c) : $(une_ligne "$err")"
+      else ERREUR_RETOUR="archive illisible (tar code $c) : $(une_ligne "$err")"; fi
+    fi
+    if [ "$c" = 0 ]; then
+      if [ -f "$T/partiel.txt" ]; then cp "$T/partiel.txt" "$JOB/retour-partiel.txt" 2>/dev/null || true; else rm -f "$JOB/retour-partiel.txt"; fi
+      err=$(mv -f "$tmp" "$JOB/retour.tar.gz" 2>&1) || { ERREUR_RETOUR="retour.tar.gz : $(une_ligne "$err")"; e=1; }
+    else e=1; fi
+  else e=1; fi
   rm -rf "$T" "$tmp"
+  if [ "$e" = 0 ]; then rm -f "$JOB/retour-erreur.txt"; else { printf '%s\n' "${ERREUR_RETOUR:-cause inconnue}" > "$JOB/retour-erreur.txt"; } 2>/dev/null || true; fi
   return "$e"
 }
 
@@ -160,10 +201,11 @@ lance() {
   local JOB=$1 rc
   exec >"$JOB/distant.log" 2>&1 </dev/null
   echo $$ > "$JOB/pid"
-  rm -f "$JOB/fin.txt" "$JOB/retour.tar.gz" "$JOB/run.log" "$JOB/debut"
+  rm -f "$JOB/fin.txt" "$JOB/retour.tar.gz" "$JOB/run.log" "$JOB/debut" "$JOB/retour-erreur.txt" "$JOB/retour-partiel.txt"
   # shellcheck disable=SC1091
   . "$JOB/args.sh"
   BASE=${BASE:-$HOME/banc-mini-blue}
+  rm -rf "${BASE:?}/fins/$(basename "$JOB")"
   local C=$BASE/cadence R=$BASE/racine
   # revue L1084 (Codex) : le pid n'est retiré qu'une fois fin.txt relu ; disque plein, il reste, et etat dit « interrompu », jamais « jamais lancé »
   fin() { ecrire_fin "$JOB" "$1" "$2" && rm -f "$JOB/pid"; exit 0; }
@@ -223,10 +265,11 @@ lance() {
 
   # 4. fin.txt d'abord (quelques octets), puis le retour ; le pid ne part qu'après les deux : etat dit « en cours » jusque-là. Une archive
   # impossible (disque plein) laisse fin.txt et rien de publié : etat donne retour=absent, recup demande la réécriture (archive), lance
-  # refuse un nouveau banc d'ici là (L1084)
+  # refuse un nouveau banc d'ici là (L1084). 3e revue : fin.txt non écrit dans le dossier d'échange (C: plein), le rc est tenté côté Linux
+  # ($BASE/fins/<job>/fin.txt) ; sans lui non plus, le banc reste « joué » (debut) : etat dit « retour en échec », jamais « interrompu ».
   local derniere; derniere="derniere=$(grep -v '^[[:space:]]*$' "$JOB/run.log" | tail -1)"
-  ecrire_fin "$JOB" "$rc" "$derniere" || true
-  archiver "$JOB" "$R" "$rc" || echo "banc-mini-blue : retour.tar.gz non écrit (disque plein ?) : banc-mini-blue.sh recup le réécrira"
+  ecrire_fin "$JOB" "$rc" "$derniere" || { mkdir -p "$BASE/fins/$(basename "$JOB")" 2>/dev/null && ecrire_fin "$BASE/fins/$(basename "$JOB")" "$rc" "$derniere"; } || true
+  archiver "$JOB" "$R" "$rc" || echo "banc-mini-blue : retour.tar.gz non écrit : $(une_ligne "${ERREUR_RETOUR:-cause inconnue}") ; banc-mini-blue.sh recup le réécrira"
   if fin_valide "$JOB"; then rm -f "$JOB/pid"; fi
   exit 0
 }
@@ -234,37 +277,60 @@ lance() {
 # rc_archive <job> : le rc écrit dans fin.txt de retour.tar.gz (vide si l'archive n'en a pas de lisible)
 rc_archive() { tar -xzOf "$1/retour.tar.gz" ./fin.txt 2>/dev/null | sed -n '1s/^rc=\([0-9][0-9]*\)$/\1/p'; }
 
+# base_de <job> : le $BASE de ce job (args.sh), sans rien poser dans ce shell
+base_de() { ( . "$1/args.sh" 2>/dev/null; printf '%s' "${BASE:-$HOME/banc-mini-blue}" ); }
+# rc_connu <job> <base> : le rc du banc, lu dans fin.txt du job, sinon dans celui écrit côté Linux, sinon « inconnu »
+rc_connu() {
+  local d
+  for d in "$1" "$2/fins/$(basename "$1")"; do if fin_valide "$d"; then sed -n '1s/^rc=//p' "$d/fin.txt"; return 0; fi; done
+  echo inconnu
+}
+
 etat() {
   local JOB=$1 derniere r
   if vivant "$JOB"; then echo "etat=en cours (pid $(cat "$JOB/pid"))"
   elif fin_valide "$JOB"; then echo "etat=fini $(sed -n 1p "$JOB/fin.txt") $(sed -n 2p "$JOB/fin.txt")"
   # revue L1084 (Codex) : fin.txt vide ou non écrit (disque plein) mais le retour écrit avant : le banc a fini, son rc est dans l'archive
-  elif [ -f "$JOB/retour.tar.gz" ] && r=$(rc_archive "$JOB") && [ -n "$r" ]; then echo "etat=fini rc=$r (fin.txt illisible sur mini-blue : disque plein ?)"
-  elif [ -f "$JOB/pid" ] || [ -f "$JOB/debut" ]; then echo "etat=interrompu (processus mort sans fin.txt : arrêté, ou disque plein sur mini-blue)"
+  elif [ -f "$JOB/retour.tar.gz" ]; then r=$(rc_archive "$JOB"); echo "etat=fini rc=${r:-inconnu} (fin.txt illisible sur mini-blue : disque plein ?)"
+  # 3e revue L1084 : le banc a joué (debut) et n'a écrit ni fin.txt ni retour (C: plein, ou arrêté en cours de banc) : un retour est dû,
+  # ce n'est pas « interrompu » ; recup le fait écrire (archive), lance refuse d'ici là
+  elif [ -f "$JOB/debut" ]; then echo "etat=retour en échec rc=$(rc_connu "$JOB" "$(base_de "$JOB")") (banc joué, ni fin.txt ni retour écrits sur mini-blue : disque plein, ou banc arrêté en cours)"
+  elif [ -f "$JOB/pid" ]; then echo "etat=interrompu (processus mort avant le banc, sans fin.txt : arrêté, ou disque plein sur mini-blue)"
   else echo "etat=jamais lancé"; fi
   derniere=$(grep -v '^[[:space:]]*$' "$JOB/run.log" 2>/dev/null | tail -1)
   [ -n "$derniere" ] || derniere=$(sed -n 3p "$JOB/fin.txt" 2>/dev/null)   # arrêté avant le banc : la cause écrite par fin()
   [ -n "$derniere" ] || derniere=$(tail -1 "$JOB/distant.log" 2>/dev/null)
   echo "derniere=$derniere"
   # L1084 : retour écrit, et sa taille : recup distingue « rien à ramener » (arrêté avant le banc : ni debut ni retour) d'une réception coupée
-  # ou tronquée ; retour=absent : le banc a joué (debut) et fini, mais son archive manque (disque plein) : recup la fait réécrire
-  if [ -f "$JOB/retour.tar.gz" ] && ! vivant "$JOB"; then echo "retour=$(stat -c %s "$JOB/retour.tar.gz" 2>/dev/null || echo '?')"
-  elif [ -f "$JOB/debut" ] && fin_valide "$JOB" && ! vivant "$JOB"; then echo "retour=absent"; fi
+  # ou tronquée ; retour=absent : le banc a joué (debut), mais son archive manque (disque plein) : recup la fait réécrire. partiel=… : une
+  # copie manquée, le retour est parti sans elle ; retour-erreur=… : pourquoi l'archive n'a pas pu s'écrire (3e revue)
+  if [ -f "$JOB/retour.tar.gz" ] && ! vivant "$JOB"; then
+    echo "retour=$(stat -c %s "$JOB/retour.tar.gz" 2>/dev/null || echo '?')"
+    sed 's/^/partiel=/' "$JOB/retour-partiel.txt" 2>/dev/null || true
+  elif [ -f "$JOB/debut" ] && ! vivant "$JOB"; then
+    echo "retour=absent"
+    sed 's/^/retour-erreur=/' "$JOB/retour-erreur.txt" 2>/dev/null || true
+  fi
   grep -E '^(ROUGE|SAUTÉ) — ' "$JOB/run.log" 2>/dev/null | sed 's/^/rouge=/' || true
   grep -E '^FUITE — ' "$JOB/run.log" 2>/dev/null | sed 's/^/fuite=/' || true
 }
 
-# L1084 : archive <job> : réécrit le retour d'un banc fini dont l'archive manque ; écrit retour=<octets>. Codes : 0 ; 1 écriture impossible
-# (disque plein) ; 2 aucun banc joué et fini dans ce job ; 3 banc encore en cours ; 75 une autre réécriture tient le verrou trop longtemps.
+# L1084 : archive <job> : réécrit le retour d'un banc joué dont l'archive manque ; écrit retour=<octets>. Sans fin.txt (3e revue : C: plein),
+# le rc vient de celui écrit côté Linux, sinon « inconnu ». Codes : 0 ; 1 écriture impossible (la cause sur la sortie d'erreur) ; 2 aucun banc
+# joué dans ce job ; 3 banc encore en cours ; 75 une autre réécriture tient le verrou trop longtemps.
 archive() {
-  local JOB=$1 rc
+  local JOB=$1 r
   ! vivant "$JOB" || { echo "archive : banc encore en cours dans $JOB" >&2; exit 3; }
-  [ -f "$JOB/debut" ] && fin_valide "$JOB" || { echo "archive : aucun banc joué et fini dans $JOB" >&2; exit 2; }
+  [ -f "$JOB/debut" ] || { echo "archive : aucun banc joué dans $JOB" >&2; exit 2; }
   # shellcheck disable=SC1091
   . "$JOB/args.sh"
   BASE=${BASE:-$HOME/banc-mini-blue}
-  rc=$(sed -n '1s/^rc=//p' "$JOB/fin.txt")
-  archiver "$JOB" "$BASE/racine" "$rc" || { r=$?; echo "archive : retour.tar.gz non écrit dans $JOB (code $r$( [ "$r" != 75 ] || echo ' : une autre réécriture tient le verrou'))" >&2; exit "$r"; }
+  archiver "$JOB" "$BASE/racine" "$(rc_connu "$JOB" "$BASE")" || {
+    r=$?
+    if [ "$r" = 75 ]; then echo "archive : retour.tar.gz non écrit dans $JOB (code 75 : une autre réécriture tient le verrou)" >&2
+    else echo "archive : retour.tar.gz non écrit dans $JOB (code $r) : $(une_ligne "${ERREUR_RETOUR:-cause inconnue}")" >&2; fi
+    exit "$r"
+  }
   echo "retour=$(stat -c %s "$JOB/retour.tar.gz")"
 }
 

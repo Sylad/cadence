@@ -6841,7 +6841,7 @@ lots:
     after: [ L1084 ]
     uses: [ banc ]
     created: 2026-12-07
-    review: { date: 2026-12-11, verdict: "conforme : revue auto ba321259 (.cadence/revues/cadence-L1088.md), reporté sur main e45b21f5", commit: ba3212594afd16ec7442025134aeae802a35c5c7 }
+    review: { date: 2026-12-11, verdict: "conforme (revue auto du 11-12 20 h 57 sur ba321259 : .cadence/revues/cadence-L1088.md du dossier parent ; mineur sous-shell suivi d'une redirection reporté à L1146)", commit: ba3212594afd16ec7442025134aeae802a35c5c7 }
     started: 2026-12-11
     finished: 2026-12-11
   - id: L1089
@@ -7195,6 +7195,8 @@ lots:
     status: todo
     estimate: 0.2
     created: 2026-12-11
+    notes:
+      - { date: 2026-12-11, text: "11-12 20 h 57 (revue L1088 conforme) : git restore --staged déjà corrigé par L1088. Reste : (1) sous-shell suivi d'une redirection ou de 2>&1 — (cd docs && cat a.md b.md) > docs/p.md rend « relue » (régression), le cd déborde sur la commande suivante (relecture-compaction.mjs:181-189, :199-207) ; (2) cp -t /tmp docs/p.md rend « sans relecture » (:231) ; (3) écriture d'un sous-agent subagents/*.jsonl." }
   - id: L1147
     title: "Banc v2 : scripts/connaissances-run.mjs (importé par v2/scripts/perimetre.mjs:11 et bras.ts) entre dans l'empreinte et dans nonCommite ; v2/vitest.config.ts pose NODEVICE_SELECT pour la suite v2 lancée seule (ecran-juge-l1086 attend 120 s sous WSLg) — hors périmètre de la revue L1090 du 11-12 19 h 43 (recréé : le 1er commit ed27673a a été effacé par un reset de integrer-revu.sh)"
     status: todo

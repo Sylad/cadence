@@ -7154,6 +7154,13 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-11
+  - id: L1143
+    title: "Salle des machines : défauts relevés par la revue complète du 11-12 18 h 07 (D-82) — lignes etape exportées par --etat avec « (source) » en double, heure HH:MM d'hier datée d'aujourd'hui, projets lus au démarrage seulement, Intégrés compté 1 au lieu de 2, flux coupé sans arrêt du mouvement, en-tête Host non contrôlé"
+    status: todo
+    estimate: 1
+    created: 2026-12-11
+    notes:
+      - { date: 2026-12-11, text: "Détail et scénarios : .cadence/revues/cadence-L1126.md du dossier parent (revue auto 18 h 07 sur 0707c4c4). Majeurs : salle-commande.ts:24 + salle-evenements.ts:89 (etape « (source) » doublé via --etat, cleLigne l.109), salle-sources.ts:88-101 (HH:MM d'hier). Mineurs : salle-commande.ts:53, salle-evenements.ts:150, templates/salle/salle.js:355/364, salle-serveur.ts:137 (rebinding DNS)." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

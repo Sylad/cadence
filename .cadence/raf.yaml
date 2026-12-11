@@ -6826,6 +6826,7 @@ lots:
     after: [ L1084 ]
     uses: [ banc ]
     created: 2026-12-07
+    review: { date: 2026-12-11, verdict: "non conforme : revue auto 9533b5db (.cadence/revues/cadence-L1088.md), reporté sur main 4181b98e", commit: 4181b98eb4ad03ae7db20ac03d3b26bdca23452d }
   - id: L1089
     title: "Juge du banc : témoins de calibrage par sortie attendue — ne rien faire obtient non, la solution de référence obtient oui (veille #79 : Vrdoljak et al. arXiv 2612.05127 ; 2611.33893 a dû renoter après un bug de notateur). Mesure : un banc où les deux témoins tiennent pour chaque sortie, sinon la sortie est notée non mesurable"
     status: todo

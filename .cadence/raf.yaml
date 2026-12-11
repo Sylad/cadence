@@ -6730,7 +6730,7 @@ lots:
     estimate: 1
     after: [ L1070 ]
     created: 2026-12-05
-    review: { date: 2026-12-11, verdict: "conforme : revue auto 54c69da7 (.cadence/revues/cadence-L1076.md), reporté sur main ef09e4bd", commit: 54c69da76541ab6769d3bd65c1b1550179af7942 }
+    review: { date: 2026-12-11, verdict: "conforme (revue auto du 11-12 20 h 41 sur 54c69da7 : .cadence/revues/cadence-L1076.md du dossier parent)", commit: 54c69da76541ab6769d3bd65c1b1550179af7942 }
     started: 2026-12-11
     finished: 2026-12-11
   - id: L1077
@@ -7220,6 +7220,11 @@ lots:
     created: 2026-12-11
   - id: L1152
     title: "Salle : une ligne datée dans le futur (ligne de date mal tapée) ne reste plus en tête du fil — salle-sources.ts:267 et salle-serveur.ts:80 bornent aussi l'avenir (tolérance de quelques minutes d'horloge) ; hors périmètre de la revue L1126 du 11-12 20 h 39"
+    status: todo
+    estimate: 0.1
+    created: 2026-12-11
+  - id: L1153
+    title: "cadence run (run.ts:228-231, :288-292) : un rebase refusé sans conflit (fichier non suivi comme report.json qui serait écrasé) ne dit plus à la session « en conflit sur : . Le rebase est en cours » ni ne demande rebase --continue ; il nomme le fichier et la vraie cause — hors périmètre de la revue L1076 du 11-12 20 h 41"
     status: todo
     estimate: 0.1
     created: 2026-12-11

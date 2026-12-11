@@ -6488,11 +6488,14 @@ lots:
     finished: 2026-12-10
   - id: L1049
     title: "Où lancer (suite de D-58, L1022) : le 03-12 à 15 h 10, ou-lancer.sh a dit mini-blue « possible » (processeur 70 %, 84 °C) alors qu'elle portait déjà 3 runs ; le 4e (L1034) a fait monter la charge à 109 sur 20 cœurs en 15 min (portes simultanées) et le tableau de blue-fleet n'a plus pu la lire. Compter les runs vivants par machine (plafond déclaré, 3 pour mini-blue) et la charge moyenne sur 1 et 5 min, pas seulement le processeur instantané ; mesure : aucune machine au-dessus de 2× ses cœurs pendant une journée de runs."
-    status: todo
+    status: done
     estimate: 0.25
     created: 2026-12-03
     tasks:
       - { id: t1, title: "Course moteur / lead : écrire lances après chaque lancement ou lire l'état sous verrou, avec un test de course (revue L1049 r4, majeur 2, cas du 03-12)", status: done }
+    review: { date: 2026-12-11, verdict: "conforme : revue auto c216bac8 (.cadence/revues/cadence-L1049.md), reporté sur main 54c69da7", commit: c216bac8166fde23108d5637426129fe4fc9f09c }
+    started: 2026-12-11
+    finished: 2026-12-11
   - id: L1050
     title: "cadence run : une erreur d'API passagère (« API Error: No response from API (waited 3m, then 10m on the retry) ») tue le run en « echec » alors que le travail est là. Vécu 03-12 sur mini-blue, 2 fois en 2 h : L1034 (45 fichiers écrits non commités, perdus pour le run, repris à la main par le lead avec le diff en pièce) et L277 r2 (commit fait, la porte n'a jamais tourné). Le run doit reprendre la même session (--resume) une ou deux fois après une erreur de ce type, avec une attente, avant de rendre ; l'état dit les reprises. Mesure : sur une semaine, aucun run rendu en « echec » pour une erreur d'API passagère."
     status: done

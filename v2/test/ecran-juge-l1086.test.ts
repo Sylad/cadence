@@ -6,13 +6,20 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import type { Banc } from '../src/bench/banc.js';
 import { RECETTE } from '../src/bench/ecran.js';
 import { juger } from '../src/bench/juges.js';
 import type { Executeur } from '../src/session/claude.js';
 import { ARGS_WEBGL, cheminsPlaywright, lancerWebgl, lireOptions, main } from '../scripts/ecran.mjs';
 import { dossierTemp } from './temp.js';
+import { tempDir } from '../../test/helpers.js';
+
+// Correctif de publication 3.2.0 : Chromium lancé par la recette (profil, artefacts) écrit dans un tempDir() de ce fichier,
+// supprimé à sa fin, jamais dans la racine temporaire de la suite (la garde de test/global-setup.ts les comptait comme restes).
+const TMP_AVANT = Object.fromEntries((['TMPDIR', 'TEMP', 'TMP'] as const).map((n) => [n, process.env[n]]));
+{ const d = tempDir(); for (const n of Object.keys(TMP_AVANT)) process.env[n] = d; }
+afterAll(() => { for (const [n, v] of Object.entries(TMP_AVANT)) { if (v === undefined) delete process.env[n]; else process.env[n] = v; } });
 
 const meca = { suite_ok: true, caches_passes: 1, caches_total: 1, mutations_tuees: 1, mutations_total: 1, attendu: 'oui', mutations: [] };
 const aveugle = { X: { bloquants: 0, majeurs: 0, mineurs: 0 }, Y: { bloquants: 0, majeurs: 0, mineurs: 0 }, prefere: 'egal', ui: 'egal', raisons: 'r' };

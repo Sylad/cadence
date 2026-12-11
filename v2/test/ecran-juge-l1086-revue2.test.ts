@@ -18,6 +18,13 @@ import { ARGS_WEBGL, cheminsPlaywright, main } from '../scripts/ecran.mjs';
 import { ioTest } from './cli.test.js';
 import { factice } from './ecran-factice.js';
 import { dossierTemp } from './temp.js';
+import { tempDir } from '../../test/helpers.js';
+
+// Correctif de publication 3.2.0 : Chromium lancé par la recette (profil, artefacts) écrit dans un tempDir() de ce fichier,
+// supprimé à sa fin, jamais dans la racine temporaire de la suite (la garde de test/global-setup.ts les comptait comme restes).
+const TMP_AVANT = Object.fromEntries((['TMPDIR', 'TEMP', 'TMP'] as const).map((n) => [n, process.env[n]]));
+{ const d = tempDir(); for (const n of Object.keys(TMP_AVANT)) process.env[n] = d; }
+afterAll(() => { for (const [n, v] of Object.entries(TMP_AVANT)) { if (v === undefined) delete process.env[n]; else process.env[n] = v; } });
 
 const FIX = join(import.meta.dirname, 'fixtures', 'ecran');
 const CDP = 'http://127.0.0.1:9222', NOM_CDP = `Chrome par CDP ${CDP}`;

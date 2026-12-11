@@ -6266,7 +6266,7 @@ lots:
     status: done
     estimate: 0.25
     created: 2026-12-02
-    review: { date: 2026-12-11, verdict: "conforme : revue auto 716e22ef (.cadence/revues/cadence-L1027.md), reporté sur main 716e22ef", commit: 716e22efab9a588e8cd4a5c25fefe350f51abc64 }
+    review: { date: 2026-12-11, verdict: "conforme (revue auto du 11-12 18 h 44 sur 716e22ef : .cadence/revues/cadence-L1027.md du dossier parent) : code de cadence sans défaut, portage fait dans claude-code-codex L140 et maritime-atlas Q-REPLAY1 avec la recette de l'étude ; hors périmètre → L1144.", commit: 716e22efab9a588e8cd4a5c25fefe350f51abc64 }
     notes:
       - { date: 2026-12-11, text: "(lead, 11-12) Portage fait : claude-code-codex L140 (b0379fd, recadré sur la recette : porte.test en parties) et maritime-atlas Q-REPLAY1 (ff8b1eb6f, note de recette). Étude mise à jour. Hors périmètre de la revue du 11-12 18 h 40 → lot à part." }
     started: 2026-12-11

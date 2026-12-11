@@ -59,6 +59,9 @@ describe('cadence run --reponse … --fond détache toujours la reprise (L1058)'
       const a = readFileSync(join(trace, 'args'), 'utf8').split('\n');
       expect(a).toEqual(expect.arrayContaining(['--resume', e.session]));
       expect(a[a.indexOf('-p') + 1]).toMatch(/Réponse de Sylvain : reprends$/); // « --fond » n'est pas collé au texte
+      // 3e revue de L1061 : le run était interrompu ; la reprise --fond le dit à la session comme au premier plan (le run détaché lit l'état sous le
+      // verrou repris à la reprise, pas pendant qu'elle le tient encore)
+      expect(a[a.indexOf('-p') + 1]).toMatch(/^Ta session a été interrompue \(le processus du run est mort\) : reprends là où tu t'étais arrêté/);
 
       writeFileSync(join(trace, 'go'), '');
       const finale = await attendre(() => { const x = etats(repo).find((y) => y.id === e.id)!; return x.etat === 'en-cours' ? undefined : x; }, 30_000, 'le run repris n\'a pas fini');

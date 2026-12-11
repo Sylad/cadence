@@ -20,7 +20,7 @@ import { CONSIGNE_FINI, garderRapport, noterReponse, noterTravail, origineRappor
 import { cheminWorktree, HOOKS, OUTILS_DU_LEAD, reglagesRun } from '../socle.js';
 import { briefRegistre, entreeCommitee, lignesEtatsRemis, preparerRegistre, registreAIntegrer, registreOuvert } from '../registre.js';
 import { fichiersNonCommites, nommerFichiers } from '../../../scripts/arbre-non-commite.mjs'; // même lecture que src/repo/repo-held.ts
-import { environnementDuRun, demarrerOuRefuser, refusReponse, refusTenuSansSession, type AvecPerimeAuLancement } from '../../../scripts/environnement-run.mjs'; // même lecture que src/verify/verify-gate.ts, au lancement aussi
+import { environnementDuRun, demarrerOuRefuser, refusReponse, refusTenuSansSession, vuSousVerrou, type AvecPerimeAuLancement } from '../../../scripts/environnement-run.mjs'; // même lecture que src/verify/verify-gate.ts, au lancement aussi
 import { commandesDeRegeneration, regenerer, retirerRegenerations, TRAILER_REGENERATION } from './regenerer.js';
 import { avecRefusCadence, commandesNommees, interditsDuRun, leverPourCadence } from '../../../scripts/commandes-du-brief.mjs'; // commandes cadence permises
 import { jouerPorte, lignesGelCommite, ligneTestsTouches, quelleSuite, sansCorrectionSurSignal, signalDe, TRAILER_GEL } from './porte-run.js'; // la porte jouée, son verdict et sa mesure
@@ -513,10 +513,9 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
 export function repondreRun(id: string, repo: string, reponse: string, o: Opts): Etat {
   const f = fichierRun(repo, id);
   if (!existsSync(f)) throw new Error(`cadence run : run inconnu : ${id} (${f})`);
-  const coupe = etatVu(lireEtat(f)) === 'interrompu' ? 'Ta session a été interrompue (le processus du run est mort) : reprends là où tu t\'étais arrêté, dans le même dossier. ' : '';
   verrouiller(lireEtat(f)); // refusé si un processus vivant joue ou attend ce run ; l'état est relu sous le verrou
   try {
-    const e = lireEtat(f);
+    const e = lireEtat(f), coupe = vuSousVerrou(e, null, etatVu) === 'interrompu' ? 'Ta session a été interrompue (le processus du run est mort) : reprends là où tu t\'étais arrêté, dans le même dossier. ' : ''; // 3e revue de L1061 : lu sous le verrou ; avant, la reprise --fond qui le tenait encore faisait voir le run vivant
     if (e.etat === 'integre') throw new Error(`cadence run : ${id} est déjà intégré`);
     // Un run clos n'a plus sa branche ; la session partirait pour rien et réécrirait son état
     if (e.clos) throw new Error(`cadence run : ${id} est clos (--clore) le ${e.clos.date.slice(0, 10)} : sa branche est retirée, son travail archivé (cadence run --archives), rien à reprendre ; une suite : cadence run "<demande>"`);

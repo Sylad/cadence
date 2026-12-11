@@ -11,6 +11,8 @@ export function reprendreAuFond(io: { cwd: string; out: (l: string) => void; err
 interface PorteurDeVerrou { pid: number; start?: string; role: string; depuis: string }
 /** Change le rôle du verrou s'il est à ce processus, d'un coup (fichier complet puis rename). */
 export function roleVerrou(f: string, role: string): void;
+/** Retire le verrou s'il est à ce processus, par un rename qui saisit le fichier en place (remis s'il n'est pas le sien) ; `apresLecture` : tests. */
+export function rendreVerrou(f: string, apresLecture?: () => void): void;
 /** Devant le porteur vivant `p` : null quand `p` est la reprise --fond qui a détaché ce processus (le verrou passe à `moi`), sinon `p`. */
 export function prendreAuRelais<P extends PorteurDeVerrou>(f: string, p: P, moi: PorteurDeVerrou, env?: Record<string, string | undefined>): P | null;
 /** `f(p)` sous le verrou du run d'état `fichier`, pris au rôle `role` ; `p` : le porteur vivant qui le tient déjà, null quand il est pris. */

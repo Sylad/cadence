@@ -4,7 +4,7 @@
 // lancement --fond (un journal par run, fond-<id>.log).
 // JavaScript sans dépendance, comme scripts/attente-fin-run.mjs : v2 l'importe hors de son rootDir (le budget de lignes de v2/src, R29, garde la colle seule).
 import { execFileSync, spawn } from 'node:child_process';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, linkSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { refusReponse, refusTenuSansSession } from './environnement-run.mjs';
 
@@ -83,6 +83,9 @@ function reprendre(cwd, rep, fichier, verrou, out) {
     const journal = join(dossierRuns(cwd), `fond-${rep.id}.log`), lu = JSON.parse(readFileSync(fichier, 'utf8'));
     if (lu.journal !== journal) ecrire(fichier, { ...lu, journal });
     detacher(cwd, rep.args, rep.id, 'a');
+    // 3e revue de L1061 : l'attente bloque (jusqu'à delaiMs) ; un Ctrl-C n'y arrête que ce processus, le run détaché reprend quand même : dit avant
+    out(`cadence run ${rep.id} : reprise lancée en arrière-plan, attente qu'elle prenne le run (${verrou.delaiMs / 1000} s au plus) ; un Ctrl-C n'arrête que `
+      + `cette attente, pas la reprise ; journal : ${journal} ; état : cadence run --liste`);
     if (!passe(verrou)) {
       return { code: 1, ligne: `cadence run : la reprise de ${rep.id} est lancée en arrière-plan mais n'a pas encore pris le run après ${verrou.delaiMs / 1000} s : `
         + `elle démarre peut-être encore, ou n'a pas pu démarrer ; avant de la relancer, lire son journal : ${journal} ; état : cadence run --liste` };
@@ -135,6 +138,21 @@ function remplacerVerrou(f, v) {
 export function roleVerrou(f, role) {
   const v = lireVerrou(f);
   if (v?.pid === process.pid) remplacerVerrou(f, { ...v, role });
+}
+
+/**
+ * Retire le verrou s'il est à ce processus. 3e revue de L1061 : lu puis supprimé, il effaçait le verrou qu'un run détaché venait de reprendre entre
+ * les deux (prendreAuRelais, par rename). Le fichier est maintenant mis de côté d'un rename, qui saisit d'un coup celui qui est en place ; pas le
+ * nôtre, il est remis aussitôt. Reste un instant sans verrou entre les deux renames, où un tiers peut poser le sien (alors le sien reste).
+ * `apresLecture` (tests) : joué entre la lecture et la mise de côté.
+ */
+export function rendreVerrou(f, apresLecture) {
+  if (lireVerrou(f)?.pid !== process.pid) return;
+  apresLecture?.();
+  const aside = `${f}.rendu.${process.pid}`;
+  try { renameSync(f, aside); } catch { return; }
+  if (lireVerrou(aside)?.pid !== process.pid) try { linkSync(aside, f); } catch { /* un tiers a posé le sien entre-temps */ }
+  rmSync(aside, { force: true });
 }
 
 /**

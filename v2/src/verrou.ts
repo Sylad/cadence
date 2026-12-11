@@ -49,10 +49,8 @@ export function prendreVerrou(f: string, role: string): Porteur | null {
 
 /** Change le rôle du verrou s'il est à ce processus, d'un coup : un lecteur ne voit jamais un verrou tronqué, qu'il écarterait comme illisible. */
 export { roleVerrou } from '../../scripts/reponse-fond.mjs';
-/** Retire le verrou s'il est à ce processus. */
-export function rendreVerrou(f: string): void {
-  if (lire(f)?.pid === process.pid) rmSync(f, { force: true });
-}
+/** Retire le verrou s'il est à ce processus, d'un coup : jamais celui qu'un run détaché vient de lui reprendre (3e revue de L1061). */
+export { rendreVerrou } from '../../scripts/reponse-fond.mjs';
 
 // Issue #55 : un run vivant de cadence run prend un créneau de sessions, comme une vague. Il s'inscrit dans le registre commun des créneaux
 // (CADENCE_HOME, défaut ~/.cadence/orchestrate, comme cadenceHome de src/orchestrate/registry.ts, qui le lit : liveRuns) le temps de sa session, de sa porte

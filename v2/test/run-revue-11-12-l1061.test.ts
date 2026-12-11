@@ -5,7 +5,7 @@
 // (d) le rôle du verrou change d'un coup (jamais de fichier tronqué), et le verrou d'une reprise --fond passe au run qu'elle a détaché ;
 // (e) --liste : un run chargé « en-cours » en lancement, intégré pendant l'affichage des lignes d'avant, est dit intégré.
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fichierRun, type Etat } from '../src/run/run.js';
@@ -111,6 +111,9 @@ describe('L1061, revue du 11-12 : verrous et npm ci, vrais processus', { timeout
       expect(err.join('\n')).toContain(`cadence run : la reprise de ${id} est lancée en arrière-plan mais n'a pas encore pris le run après 0.3 s`);
       expect(err.join('\n')).toContain(`lire son journal : ${join(dirname(repo), '.cadence-run', `fond-${id}.log`)}`);
       expect(out.join('\n')).not.toContain('repris en arrière-plan');
+      // 3e revue de L1061 (mineur 4) : l'attente bloque ; dit avant elle qu'un Ctrl-C ne l'arrête qu'elle, avec le journal
+      expect(out[0]).toBe(`cadence run ${id} : reprise lancée en arrière-plan, attente qu'elle prenne le run (0.3 s au plus) ; un Ctrl-C n'arrête que cette attente, `
+        + `pas la reprise ; journal : ${join(dirname(repo), '.cadence-run', `fond-${id}.log`)} ; état : cadence run --liste`);
       expect(existsSync(fichier.replace(/\.json$/, '.verrou'))).toBe(false);
     } finally { process.argv[1] = argv1; }
   });
@@ -198,6 +201,18 @@ describe('L1061, revue du 11-12 : le fichier du verrou', () => {
     expect(readdirSync(d)).toEqual(['run.verrou']);
     rendreVerrou(f);
     expect(existsSync(f)).toBe(false);
+  });
+
+  it('(2) rendreVerrou : un verrou repris par un autre entre la lecture et le retrait reste le sien ; le sien rendu, rien ne reste à côté', () => {
+    const d = dossierTemp('l1061-r3-verrou-'), f = join(d, 'run.verrou'), autre = JSON.stringify({ pid: process.ppid, role: 'session', depuis: 'x' });
+    expect(prendreVerrou(f, 'reprise')).toBeNull();
+    rendreVerrou(f, () => { writeFileSync(`${f}.t`, autre); renameSync(`${f}.t`, f); }); // le run détaché le reprend par rename (prendreAuRelais) à cet instant
+    expect(readFileSync(f, 'utf8')).toBe(autre);
+    expect(readdirSync(d)).toEqual(['run.verrou']);
+    rmSync(f);
+    expect(prendreVerrou(f, 'reprise')).toBeNull();
+    rendreVerrou(f, () => {});
+    expect(readdirSync(d)).toEqual([]);
   });
 
   it('(d) roleVerrou ne touche pas le verrou d\'un autre', () => {

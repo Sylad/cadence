@@ -51,8 +51,8 @@ export async function cmdSalle(args: string[], io: Io): Promise<number> {
   const port = v.port === undefined ? config.port : Number(v.port);
   if (!Number.isInteger(port) || port < 0 || port > 65535) { io.err(`cadence salle : --port invalide : ${v.port}\n${USAGE}`); return 2; }
   // la liste des projets est relue pendant que la salle tourne (revue du 11-12 18 h 07, mineur 3)
-  const lireProjets = () => projetsDuDossier(dossierProjets, racine);
-  const s = serveurSalle({ config, dossiers, projets: lireProjets(), lireProjets, env: io.env, ...(erreur ? { erreur } : {}) });
+  const lireProjets = () => projetsDuDossier(dossierProjets, racine, true); // à la relecture, un cadence.yaml mal formé garde la liste
+  const s = serveurSalle({ config, dossiers, projets: projetsDuDossier(dossierProjets, racine), lireProjets, env: io.env, ...(erreur ? { erreur } : {}) });
   let url: string;
   try { url = await s.ecouter(port); } catch (e) { io.err(`cadence salle : port ${port} indisponible (${(e as Error).message}) ; --port <n> pour un autre`); return 1; }
   const quoi = config.fichier ? `${config.machines.length} machine(s) de ${config.fichier}` : 'zéro config : la machine locale';

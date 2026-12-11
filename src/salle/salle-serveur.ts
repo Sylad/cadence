@@ -176,18 +176,30 @@ function unSeul(tache: () => Promise<void>): () => Promise<void> {
   };
 }
 
+/** `avant` se retrouve entier et dans le même ordre dans `apres` : la liste n'a fait que gagner des projets. */
+function seulementDesAjouts(avant: string[], apres: string[]): boolean {
+  let i = 0;
+  for (const d of apres) if (d === avant[i]) i++;
+  return i === avant.length;
+}
+
 /**
  * Revue du 11-12 18 h 07 (mineur 3) : la liste des projets est relue toutes les 10 s ; quand elle a changé (un projet créé ou retiré pendant
- * que la salle tourne), l'océan et « N projets » suivent. Rend la liste neuve, ou null quand rien n'a changé ; une liste illisible à cet instant
- * laisse la dernière lue. Les commits d'un projet neuf sont comptés avant qu'il entre dans la vue (L1044 : pas de « git illisible » le temps du
- * compte), ceux d'un projet retiré sont oubliés.
+ * que la salle tourne), l'océan et « N projets » suivent. Rend la liste neuve, ou null quand elle reste. Les commits d'un projet neuf sont
+ * comptés avant qu'il entre dans la vue (L1044 : pas de « git illisible » le temps du compte), ceux d'un projet retiré sont oubliés.
+ * Revue du 11-12 19 h 26 (mineur) : un cadence.yaml lu pendant son écriture (vide, tronqué : il se lit sans erreur, profondeur 1, sans priority:)
+ * faisait sortir des projets 10 s. Une lecture qui échoue garde la liste ; une liste qui perd un projet ou change l'ordre de ceux qu'elle avait
+ * n'est prise que si la relecture suivante rend la même (`attente.liste` : la liste à confirmer) ; un ajout seul est pris tout de suite.
  */
 async function projetsRelus(lire: (() => string[]) | undefined, projets: string[], commits: Map<string, number | null>,
-  compter: (dir: string) => Promise<number | null>): Promise<string[] | null> {
+  compter: (dir: string) => Promise<number | null>, attente: { liste: string | null }): Promise<string[] | null> {
   if (!lire) return null;
   let lus: string[];
-  try { lus = lire(); } catch { return null; }
-  if (JSON.stringify(lus) === JSON.stringify(projets)) return null;
+  try { lus = lire(); } catch { attente.liste = null; return null; }
+  const texte = JSON.stringify(lus), confirmee = attente.liste === texte;
+  attente.liste = null;
+  if (texte === JSON.stringify(projets)) return null;
+  if (!confirmee && !seulementDesAjouts(projets, lus)) { attente.liste = texte; return null; }
   for (const d of lus) if (!commits.has(d)) commits.set(d, await compter(d));
   for (const d of [...commits.keys()]) if (!lus.includes(d)) commits.delete(d);
   return lus;
@@ -210,7 +222,7 @@ export function serveurSalle(e: EntreesSalle) {
   let envoyee = '', ferme = false, projets = e.projets, livraisons = journalDeLivraisons(projets);
   let vue = composerVue(e.config.machines.map(() => undefined), [], { config: e.config, projets, commits, maintenant: maintenant(), livraisons });
   /** Une lecture en cours par machine distante : une machine lente ne retarde pas les autres, et deux lectures d'une même machine ne se croisent pas. */
-  const enCours = new Set<string>();
+  const enCours = new Set<string>(), projetsAttendus = { liste: null as string | null };
   const minuteries: NodeJS.Timeout[] = [];
 
   const recomposer = (): VueSalle => {
@@ -254,7 +266,7 @@ export function serveurSalle(e: EntreesSalle) {
     recomposer();
   });
   const relireProjets = unSeul(async () => {
-    const lus = ferme ? null : await projetsRelus(e.lireProjets, projets, commits, compter);
+    const lus = ferme ? null : await projetsRelus(e.lireProjets, projets, commits, compter, projetsAttendus);
     if (lus && !ferme) { projets = lus; livraisons = journalDeLivraisons(projets); recomposer(); }
   });
 

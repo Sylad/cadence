@@ -14,10 +14,13 @@ export function dossierDesProjets(racine: string): string {
   return isProject(racine) ? dirname(racine) : racine;
 }
 
-/** Les projets du dossier, rangés par priority: puis par nom ; le dépôt courant y est toujours. */
-export function projetsDuDossier(dossier: string, racine: string): string[] {
+/**
+ * Les projets du dossier, rangés par priority: puis par nom ; le dépôt courant y est toujours. Au démarrage, un cadence.yaml mal formé vaut
+ * profondeur 1, sans ordre ; à la relecture (`strict`, revue du 11-12 19 h 26), il lève : la salle garde la liste qu'elle a (salle-serveur.ts).
+ */
+export function projetsDuDossier(dossier: string, racine: string, strict = false): string[] {
   let profondeur = 1, priorite: string[] = [];
-  try { profondeur = readDepth(dossier); priorite = readPriority(dossier); } catch { /* un cadence.yaml mal formé : profondeur 1, sans ordre */ }
+  try { profondeur = readDepth(dossier); priorite = readPriority(dossier); } catch (e) { if (strict) throw e; }
   const dirs = findProjects(dossier, profondeur);
   if (isProject(racine) && !dirs.includes(racine)) dirs.push(racine);
   return dirs.sort((a, b) => priorityRank(basename(a), priorite) - priorityRank(basename(b), priorite) || basename(a).localeCompare(basename(b)));

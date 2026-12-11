@@ -131,41 +131,23 @@ const HEURE_SEULE = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
 interface LigneLue { h: string; jour?: number; champs: string[] }
 
 /**
- * Les heures d'un fichier, dans l'ordre où il est écrit (revue du 11-12 18 h 07, majeur 2 : une heure `HH:MM` était toujours datée des dernières
- * 24 h, la ligne « 09:00 » d'hier lue aujourd'hui à 10 h devenait d'aujourd'hui). Un journal s'écrit par la fin, ses lignes se suivent :
- * - après une ligne de date, une heure `HH:MM` est de ce jour ; une heure qui recule de plus de 10 min est du jour suivant ;
- * - sans ligne de date avant elle, on remonte depuis la fin : la dernière ligne est la dernière fois qu'il a été cette heure à la date de
- *   modification du fichier (`ref` ; 10 min d'avance tolérées, heureDe), chaque ligne d'avant la dernière fois qu'il a été son heure à l'heure de
- *   la ligne qui la suit. Une heure qui remonte (« 18:00 » avant « 09:40 ») est donc de la veille, et ainsi de suite ;
- * - une heure ISO est lue telle quelle et sert de repère aux lignes voisines.
- * Limite, dite dans docs/salle.md : sans ligne de date ni heure ISO, deux jours dont les heures se suivent en montant (« 09:00 » hier, « 09:40 »
- * aujourd'hui, rien entre) ne se distinguent pas.
+ * L'heure de chaque ligne, datée SEULE (revue du 11-12 19 h 26 : datées en chaîne, chacune d'après sa voisine, une seule ligne écrite en retard
+ * — « 14:15 » après « 14:30 » — décalait d'un jour toutes les autres). Aucune ligne ne regarde ses voisines :
+ * - après une ligne de date, une heure `HH:MM` est de ce jour : celui de la dernière ligne de date qui la précède ;
+ * - sans ligne de date avant elle, elle est du jour de la date de modification du fichier (`ref`) quand son heure n'est pas après celle-ci, à
+ *   10 min d'avance près (heureDe) ; sinon de la veille ;
+ * - une heure ISO est lue telle quelle.
+ * La fenêtre de 24 h (lireSources) fait le reste. Limites, dites dans docs/salle.md : sans ligne de date, une ligne d'un jour passé dont l'heure
+ * n'est pas après celle du fichier est lue du jour du fichier ; avec, une ligne écrite après minuit sans nouvelle ligne de date reste de la veille.
  */
 function dater(lignes: LigneLue[], ref: Date): (string | null)[] {
-  const heures: (string | null)[] = lignes.map(() => null);
-  let avant = -Infinity, jourAvant: number | undefined;
-  lignes.forEach((l, i) => {
-    if (l.jour === undefined) return;
-    if (l.jour !== jourAvant) { jourAvant = l.jour; avant = l.jour; } // une ligne de date fait foi, même plus ancienne que la ligne d'avant
-    const hm = HEURE_SEULE.exec(l.h);
-    if (!hm) {
-      heures[i] = heureDe(l.h, ref);
-      if (heures[i]) avant = Date.parse(heures[i]!);
-      return;
-    }
-    const d = new Date(l.jour);
+  return lignes.map((l) => {
+    const hm = l.jour === undefined ? null : HEURE_SEULE.exec(l.h);
+    if (!hm) return heureDe(l.h, ref);
+    const d = new Date(l.jour!);
     d.setHours(Number(hm[1]), Number(hm[2]), Number(hm[3] ?? 0), 0);
-    while (d.getTime() < avant - AVANCE_HORLOGE_MS) d.setDate(d.getDate() + 1);
-    heures[i] = d.toISOString(); avant = d.getTime();
+    return d.toISOString();
   });
-  // les lignes d'avant la première ligne de date (toutes, s'il n'y en a pas) : en remontant, depuis la fin du fichier ou depuis ce jour-là
-  const premier = lignes.findIndex((l) => l.jour !== undefined);
-  let repere = premier < 0 ? ref : new Date(Math.min(ref.getTime(), lignes[premier]!.jour!));
-  for (let i = (premier < 0 ? lignes.length : premier) - 1; i >= 0; i--) {
-    heures[i] = heureDe(lignes[i]!.h, repere);
-    if (heures[i]) repere = new Date(heures[i]!);
-  }
-  return heures;
 }
 
 /** Le minuit local d'une ligne de date, ou rien quand la ligne n'en est pas une. */
@@ -194,7 +176,7 @@ function lignesLues(texte: string): LigneLue[] {
  * Les lignes d'un journal au format documenté ; une ligne mal formée (moins de cinq champs, heure illisible) est sautée. La machine d'une ligne est
  * celle qu'elle nomme, sinon aucune (spec v3, R3 : le 11-12, tout le fil était attribué à la machine de la source). Un appel lit un fichier : la
  * n-ième ligne identique (n ≥ 2) porte `fois: n`. `modifie` est la date de modification du fichier (`maintenant` à défaut, jamais après lui) :
- * la dernière heure `HH:MM` se date par elle, les autres de proche en proche (dater).
+ * chaque heure `HH:MM` sans ligne de date se date par elle, seule (dater).
  */
 export function lireJournal(texte: string, o: { maintenant: Date; source?: string; modifie?: Date }): Evenement[] {
   const evs: Evenement[] = [], vues = new Map<string, number>(), lues = lignesLues(texte);

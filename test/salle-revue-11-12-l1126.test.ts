@@ -6,14 +6,15 @@
 // 3. La liste des projets est relue pendant que la salle tourne. 4. « Intégrés » compte chaque intégration.
 // 5. Flux coupé après la première vue : la page s'arrête (test dans un vrai navigateur, plus bas). 6. Un en-tête Host étranger est refusé.
 process.env.TZ = 'Europe/Paris';
-import { utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { connect } from 'node:net';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { etatDeCetteMachine } from '../src/salle/salle-commande.js';
 import type { ConfigSalle, MachineConfig } from '../src/salle/salle-config.js';
 import { compteursDuJour } from '../src/salle/salle-evenements.js';
+import { projetsDuDossier } from '../src/salle/salle-projets.js';
 import { hoteLocal, serveurSalle } from '../src/salle/salle-serveur.js';
 import { lireJournal, lireSources } from '../src/salle/salle-sources.js';
 import type { EtatMachine, Evenement, RunSalle, VueSalle } from '../src/salle/salle-types.js';
@@ -104,13 +105,19 @@ describe('revue du 11-12 (2) : une heure HH:MM ne date jamais d’aujourd’hui 
     expect(heures(f, a('10:31'))).toEqual([]);
   });
 
-  it('journal qu’on ne vide pas : les lignes d’hier matin sortent, celle d’hier soir reste datée d’hier, celle de ce matin est d’aujourd’hui', () => {
-    const f = journal(['09:00\tlance\ttour\tp:L1\tlancé', '09:10\tetape\ttour\tp:L1\tPré-lecture', '18:00\tfini\ttour\tp:L1\tfini', '09:05\tlance\ttour\tp:L1\trelancé'], a('09:05'));
+  // revue du 11-12 19 h 26 : chaque ligne est datée seule ; dans un journal qu'on ne vide pas, c'est la ligne de date qui sépare les jours
+  it('journal qu’on ne vide pas, une ligne de date par jour : les lignes d’hier matin sortent, celle d’hier soir reste datée d’hier, celle de ce matin est d’aujourd’hui', () => {
+    const f = journal(['2026-12-10', '09:00\tlance\ttour\tp:L1\tlancé', '09:10\tetape\ttour\tp:L1\tPré-lecture', '18:00\tfini\ttour\tp:L1\tfini', '2026-12-11', '09:05\tlance\ttour\tp:L1\trelancé'], a('09:05'));
     expect(heures(f, a('10:00'))).toEqual(['10 18:00 fini', '11 09:05 lance']);
   });
 
+  it('le même journal sans ligne de date : l’heure d’après celle du fichier est d’hier, celles d’hier matin sont lues du jour du fichier (limite écrite dans la doc)', () => {
+    const f = journal(['09:00\tlance\ttour\tp:L1\tlancé', '09:10\tetape\ttour\tp:L1\tPré-lecture', '18:00\tfini\ttour\tp:L1\tfini', '09:05\tlance\ttour\tp:L1\trelancé'], a('09:05'));
+    expect(heures(f, a('10:00'))).toEqual(['11 09:00 lance', '11 09:10 etape', '10 18:00 fini', '11 09:05 lance']);
+  });
+
   it('dans la salle : la ligne LANCÉ d’hier ne compte pas dans « Lancés aujourd’hui », l’étape d’hier ne s’accroche pas au run d’aujourd’hui du même lot', async () => {
-    const hier = ['09:00\tlance\ttour\tp:L1\tlancé', '09:10\tetape\ttour\tp:L1\tPré-lecture', '18:00\tfini\ttour\tp:L1\tfini'];
+    const hier = ['2026-12-10', '09:00\tlance\ttour\tp:L1\tlancé', '09:10\tetape\ttour\tp:L1\tPré-lecture', '18:00\tfini\ttour\tp:L1\tfini', '2026-12-11'];
     const distante = (t: Date): EtatMachine => ({ lu: t.toISOString(), runs: [run('t2', 'p:L1', a('09:05'))] });
     const v = await salle({ sources: [{ fichier: journal([...hier, '09:05\tlance\ttour\tp:L1\trelancé'], a('09:05')) }], distante, maintenant: a('10:00') });
     expect([v.compteurs!.lances, etapesDeSource(v), v.evenements.filter((e) => e.source).map((e) => e.texte)]).toEqual([1, [], ['relancé', 'fini']]);
@@ -128,16 +135,18 @@ describe('revue du 11-12 (2) : une heure HH:MM ne date jamais d’aujourd’hui 
     expect(dates).toEqual([a('09:00', 10), a('18:00', 10), a('09:40')].map((d) => d.toISOString()));
   });
 
-  it('après une ligne de date, une heure qui recule est du jour suivant ; les lignes d’avant la première ligne de date sont d’avant ce jour', () => {
+  // revue du 11-12 19 h 26 : plus de chaîne — après une ligne de date une heure qui recule reste de ce jour, les lignes d'avant la première
+  // ligne de date se datent par le fichier, une heure ISO ne date pas ses voisines (ces deux tests disaient l'inverse avant cette revue)
+  it('après une ligne de date, toute heure est de ce jour, même celle qui recule ; une ligne d’avant la première ligne de date se date par le fichier', () => {
     const lignes = ['22:00\tlance\t-\tp:L1\tavant', '2026-12-10', '23:50\tlance\t-\tp:L1\tsoir', '00:10\tfini\t-\tp:L1\tnuit'];
     const dates = lireJournal(lignes.map((l) => `${l}\n`).join(''), { maintenant: a('10:00') }).map((e) => e.heure);
-    expect(dates).toEqual([a('22:00', 9), a('23:50', 10), a('00:10')].map((d) => d.toISOString()));
+    expect(dates).toEqual([a('22:00', 10), a('23:50', 10), a('00:10', 10)].map((d) => d.toISOString()));
   });
 
-  it('une heure ISO sert de repère : la ligne HH:MM écrite avant elle n’est jamais datée après elle', () => {
-    const lignes = ['15:00\tlance\t-\tp:L1\tavant', '2026-12-10T14:00:00+01:00\tfini\t-\tp:L1\tfini'];
+  it('une heure ISO est lue telle quelle et ne date pas ses voisines : la ligne HH:MM d’à côté se date par le fichier', () => {
+    const lignes = ['15:00\tlance\t-\tp:L1\tavant', '2026-12-10T14:00:00+01:00\tfini\t-\tp:L1\tfini', '17:00\tlance\t-\tp:L1\taprès'];
     const dates = lireJournal(lignes.map((l) => `${l}\n`).join(''), { maintenant: a('16:00') }).map((e) => e.heure);
-    expect(dates).toEqual([a('15:00', 9), a('14:00', 10)].map((d) => d.toISOString()));
+    expect(dates).toEqual([a('15:00'), a('14:00', 10), a('17:00', 10)].map((d) => d.toISOString()));
   });
 });
 
@@ -159,7 +168,10 @@ describe('revue du 11-12 (3) : la liste des projets est relue pendant que la sal
     liste = new Error('cadence.yaml en cours d’écriture');
     await s.relireProjets();
     expect(noms()).toEqual([['neuf', 7], ['api', 3]]);
+    // revue du 11-12 19 h 26 : une liste qui perd un projet n'est prise qu'à la relecture suivante, si elle rend la même
     liste = ['/d/neuf'];
+    await s.relireProjets();
+    expect(noms()).toEqual([['neuf', 7], ['api', 3]]);
     await s.relireProjets();
     expect(noms()).toEqual([['neuf', 7]]);
   });
@@ -169,6 +181,114 @@ describe('revue du 11-12 (3) : la liste des projets est relue pendant que la sal
     fermer.push(s.fermer);
     await s.relireProjets();
     expect(s.relire().projets.map((p) => p.nom)).toEqual(['api']);
+  });
+});
+
+describe('revue du 11-12 19 h 26 (majeur) : une ligne écrite en retard ne décale ni ne fait sortir aucune ligne', () => {
+  // le scénario de la revue : « 09:00 lance A », « 14:30 etape A Relecture », puis « 14:15 revue B » écrit à 14 h 35 par une machine en retard
+  // de 20 min ; lu à 14 h 40
+  const SCENARIO = ['09:00\tlance\ttour\tp:A\tlancé', '14:30\tetape\ttour\tp:A\tRelecture', '14:15\trevue\ttour\tp:B\tconforme'];
+  const jours = (lignes: string[], modifie: Date, t: Date) => lireSources([{ fichier: journal(lignes, modifie) }], t).map((e) => `${new Date(e.heure).getDate()} ${new Date(e.heure).toTimeString().slice(0, 5)} ${e.type}`);
+  const dansLaSalle = async (lignes: string[]) => {
+    const distante = (t: Date): EtatMachine => ({ lu: t.toISOString(), runs: [run('a1', 'p:A', a('09:00'))] });
+    const v = await salle({ sources: [{ fichier: journal(lignes, a('14:35')) }], distante, maintenant: a('14:40') });
+    return [v.compteurs!.lances, etapesDeSource(v), v.evenements.filter((e) => e.source).map((e) => e.texte)];
+  };
+  const TOUT = [1, ['Relecture'], ['Relecture (source)', 'conforme', 'lancé']];
+
+  it('sans ligne de date : les trois lignes sont d’aujourd’hui ; le fil, « Lancés aujourd’hui » et l’étape « Relecture » les gardent', async () => {
+    expect(jours(SCENARIO, a('14:35'), a('14:40'))).toEqual(['11 09:00 lance', '11 14:30 etape', '11 14:15 revue']);
+    expect(await dansLaSalle(SCENARIO)).toEqual(TOUT);
+    // témoin : avant l'arrivée de la ligne en retard, les deux premières étaient lues pareil
+    expect(jours(SCENARIO.slice(0, 2), a('14:30'), a('14:34'))).toEqual(['11 09:00 lance', '11 14:30 etape']);
+  });
+
+  it('avec une ligne de date : la ligne en retard et celles qui la suivent restent de ce jour, aucune n’est de demain', async () => {
+    const lignes = ['2026-12-11', ...SCENARIO, '14:36\tlance\ttour\tp:C\tsuivant'];
+    expect(jours(lignes, a('14:36'), a('14:40'))).toEqual(['11 09:00 lance', '11 14:30 etape', '11 14:15 revue', '11 14:36 lance']);
+    expect(await dansLaSalle(['2026-12-11', ...SCENARIO])).toEqual(TOUT);
+  });
+
+  it('la ligne de date fait foi, pas le fichier : les mêmes lignes sous « 2026-12-10 » sont d’hier (celle de 9 h a plus de 24 h, elle sort), sous celle du jour d’aujourd’hui', () => {
+    expect(jours(['2026-12-10', ...SCENARIO], a('14:35'), a('14:12'))).toEqual(['10 14:30 etape', '10 14:15 revue']);
+    expect(jours(['2026-12-10', '2026-12-11', ...SCENARIO], a('14:35'), a('14:40'))).toEqual(['11 09:00 lance', '11 14:30 etape', '11 14:15 revue']);
+  });
+
+  it('sans ligne de date, chaque ligne se date seule par le fichier : jusqu’à 10 min après son heure elle est de son jour, au-delà de la veille', () => {
+    const lignes = ['14:45\tlance\ttour\tp:A\tavance', '14:46\tlance\ttour\tp:A\tveille', '09:00\tlance\ttour\tp:A\tmatin'];
+    expect(jours(lignes, a('14:35'), a('14:40'))).toEqual(['11 14:45 lance', '10 14:46 lance', '11 09:00 lance']);
+    // une ligne de la veille au milieu ne change pas le jour de ses voisines, dans aucun ordre
+    expect(jours([lignes[2]!, lignes[1]!, lignes[0]!], a('14:35'), a('14:40'))).toEqual(['11 09:00 lance', '10 14:46 lance', '11 14:45 lance']);
+  });
+});
+
+describe('revue du 11-12 19 h 26 (mineur) : un cadence.yaml lu pendant son écriture ne fait sortir aucun projet', () => {
+  /** Un vrai dossier de projets : `api` en profondeur 1, `groupe/web` et `groupe/outil` en profondeur 2, lus par le vrai lecteur de la salle. */
+  function dossier() {
+    const d = tempDir(), yaml = join(d, 'cadence.yaml'), ENTIER = 'depth: 2\npriority: [web]\n';
+    for (const p of ['api', 'groupe/web', 'groupe/outil']) { mkdirSync(join(d, p, '.cadence'), { recursive: true }); writeFileSync(join(d, p, '.cadence', 'raf.yaml'), 'lots: []\n'); }
+    writeFileSync(yaml, ENTIER);
+    const comptes: string[] = [];
+    const s = serveurSalle({ config: config([], [LOCALE]), dossiers: [], projets: projetsDuDossier(d, join(d, 'api')), env: {}, maintenant: () => a('10:00'),
+      lireProjets: () => projetsDuDossier(d, join(d, 'api'), true), compterCommits: async (p) => { comptes.push(basename(p)); return 1; } });
+    fermer.push(s.fermer);
+    return { s, yaml, ENTIER, comptes, noms: () => s.relire().projets.map((p) => p.nom) };
+  }
+
+  it('fichier vide le temps d’une relecture (le lecteur ne lève pas : profondeur 1, sans priority:) : les trois projets restent, dans leur ordre, sans recompte', async () => {
+    const { s, yaml, ENTIER, comptes, noms } = dossier();
+    await s.relireCommits();
+    expect([noms(), comptes]).toEqual([['web', 'api', 'outil'], ['web', 'api', 'outil']]);
+    writeFileSync(yaml, '');
+    expect(projetsDuDossier(dirname(yaml), join(dirname(yaml), 'api'), true).map((p) => basename(p))).toEqual(['api']); // ce que la salle lit alors
+    await s.relireProjets();
+    expect(noms()).toEqual(['web', 'api', 'outil']);
+    writeFileSync(yaml, ENTIER);
+    await s.relireProjets();
+    await s.relireProjets();
+    expect([noms(), comptes]).toEqual([['web', 'api', 'outil'], ['web', 'api', 'outil']]);
+  });
+
+  it('fichier coupé au milieu d’une clé (YAML illisible : le lecteur lève) : la liste reste, aussi longtemps que le fichier est illisible', async () => {
+    const { s, yaml, noms } = dossier();
+    writeFileSync(yaml, 'depth: 2\npriority: [we');
+    for (let i = 0; i < 3; i++) await s.relireProjets();
+    expect(noms()).toEqual(['web', 'api', 'outil']);
+  });
+
+  it('seul l’ordre change le temps d’une relecture (priority: pas encore écrit) : l’ordre reste', async () => {
+    const { s, yaml, ENTIER, noms } = dossier();
+    writeFileSync(yaml, 'depth: 2\n');
+    await s.relireProjets();
+    expect(noms()).toEqual(['web', 'api', 'outil']);
+    writeFileSync(yaml, ENTIER);
+    await s.relireProjets();
+    expect(noms()).toEqual(['web', 'api', 'outil']);
+  });
+
+  it('l’autre sens : un vrai changement (depth: retiré pour de bon) est pris à la relecture suivante ; un projet créé entre tout de suite', async () => {
+    const { s, yaml, comptes, noms } = dossier();
+    mkdirSync(join(dirname(yaml), 'neuf', '.cadence'), { recursive: true }); writeFileSync(join(dirname(yaml), 'neuf', '.cadence', 'raf.yaml'), 'lots: []\n');
+    await s.relireCommits();
+    await s.relireProjets();
+    expect([noms(), comptes]).toEqual([['web', 'api', 'neuf', 'outil'], ['web', 'api', 'outil', 'neuf']]);
+    writeFileSync(yaml, '');
+    await s.relireProjets();
+    expect(noms()).toEqual(['web', 'api', 'neuf', 'outil']);
+    await s.relireProjets();
+    expect(noms()).toEqual(['api', 'neuf']);
+  });
+
+  it('une liste réduite n’est confirmée que par la même liste à la relecture d’après, pas par une autre', async () => {
+    let liste = ['/d/a', '/d/b', '/d/c'];
+    const s = serveurSalle({ config: config([], [LOCALE]), dossiers: [], projets: liste, env: {}, maintenant: () => a('10:00'), lireProjets: () => liste, compterCommits: async () => 1 });
+    fermer.push(s.fermer);
+    const noms = () => s.relire().projets.map((p) => p.nom);
+    liste = ['/d/a']; await s.relireProjets();
+    liste = ['/d/a', '/d/b']; await s.relireProjets();
+    expect(noms()).toEqual(['a', 'b', 'c']);
+    await s.relireProjets();
+    expect(noms()).toEqual(['a', 'b']);
   });
 });
 

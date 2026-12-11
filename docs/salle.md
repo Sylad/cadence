@@ -22,7 +22,9 @@ cadence salle --etat        # the runs of this machine, as JSON, for another roo
 
 The server listens on 127.0.0.1 only, and answers only a request whose `Host` header names it (`127.0.0.1:<port>` or
 `localhost:<port>`): a web page whose domain name is pointed at 127.0.0.1 (DNS rebinding) gets 403 and reads nothing. The list of
-projects is read again every 10 s: a project created while the room runs appears without a restart. Through an ssh tunnel, forward the same
+projects is read again every 10 s: a project created while the room runs appears without a restart; a list that loses a project or
+changes their order is taken only when the next read gives the same one (a `cadence.yaml` caught while being written removes nothing),
+and a read that fails keeps the list. Through an ssh tunnel, forward the same
 port (`ssh -L 4317:127.0.0.1:4317`), or the `Host` header no longer names the room. It reads every 2 s and pushes the page only when something changed. The page loads nothing from
 the network: its script, its style and its fonts come with the package. The fonts are B612 and B612 Mono, under the SIL Open Font License
 (`templates/salle/polices/OFL.txt`). It works behind a proxy and offline.
@@ -137,16 +139,16 @@ Each line appears in the log of the page, next to the events of the runs. The ro
 written waits for the next read. An unreadable source (missing, a folder, no right to read) gives one `source` line, dated from
 when its message appeared: read again every 2 s, it stays the same line and pushes nothing to the page; the title counts it
 (« 1 source illisible ») as long as it lasts, even past 24 h, and the log keeps it at the top, even under 200 newer events.
-A line with a time only (`23:58`) is dated from its file, whose lines follow each other. The last line is the last time it was that
-hour when the file was last modified: a log written yesterday at 09:00 and read today at 10:00 holds a line of yesterday, 25 h
-old, left out. Each line before is the last time it was its hour at the time of the line after it: when the hour goes up while
-reading backwards (`18:00` above `09:05`), the line is of the day before, so a log that is never emptied keeps its days apart.
-Up to 10 minutes ahead is accepted as written, for clocks a little off, on both sides of midnight: `00:02` read at 23:55 is two
-minutes past the coming midnight, not this morning. A **date line**, `2026-12-10` alone on its line (or `# 2026-12-10`), gives
-the day of the times that follow it, up to the next date line; after it, an hour that goes back is of the next day. An ISO
-time is read as written and bounds the lines around it. One limit: without a date line or an ISO time, two days whose hours only
-go up (`09:00` yesterday, then `09:40` today, nothing between) cannot be told apart and are read as one day: write a date line
-each day, or ISO times, in a log you keep for more than a day. A step declared by a source goes to one run only: the last run of that lot launched at most 10 minutes
+A line with a time only (`23:58`) is dated on its own, never from the lines around it: a line written late or out of order
+(`14:15` after `14:30`) moves no other line. After a **date line**, `2026-12-10` alone on its line (or `# 2026-12-10`), it is of
+that day, up to the next date line. Before any date line, it is of the day the file was last modified when its hour is not after
+that time, of the day before otherwise: a log written yesterday at 09:00 and read today at 10:00 holds a line of yesterday, 25 h
+old, left out. Up to 10 minutes ahead of the file is accepted as written, for clocks a little off, on both sides of midnight:
+`00:02` in a file modified at 23:55 is two minutes past the coming midnight, not this morning. An ISO time is read as written and
+dates no other line. Two limits. Without a date line, in a log kept for more than a day, a line of a past day whose hour is not
+after the time of the file is read as of the day of the file (`09:00` yesterday, in a file written today at 09:40). With date
+lines, a line written after midnight under yesterday's date line stays of yesterday. So write a date line at the start of each
+day, or ISO times, in a log you keep for more than a day. A step declared by a source goes to one run only: the last run of that lot launched at most 10 minutes
 after it (the engine picks the lot, then launches), on its machine when the line names one, on any machine otherwise; two runs of a
 lot never share it, on one machine or on two.
 

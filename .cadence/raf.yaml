@@ -6786,7 +6786,7 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-07
-    review: { date: 2026-12-11, verdict: "non conforme : revue auto 71c1707e (.cadence/revues/cadence-L1085.md), reporté sur main 81a70168", commit: 81a70168640ec27f8cd1e6a4fc638c107a5f1497 }
+    review: { date: 2026-12-11, verdict: "non conforme : revue auto f7d46da6 (.cadence/revues/cadence-L1085.md), reporté sur main 3ad35a15", commit: 3ad35a15c9003a39562dd5a0d124992239414556 }
   - id: L1086
     title: "Banc : fiche au clic mesurable — recette du juge pour dessiner MapLibre (Chrome de mini-blue par CDP, ou Chromium --use-angle=swiftshader --enable-unsafe-swiftshader) dans mesure.md, vérifiée par capture (proposé par L1082 le 07-12). Mesure : la sortie « fiche au clic » jugée oui/non, plus « incertaine »"
     status: todo

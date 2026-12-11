@@ -74,14 +74,17 @@ exec ${TAR} "$@"
 }
 
 /** Le dépôt de « cadence » a un faux v2/bin/cadence2.js : `bench complet <passage> [--refus]` écrit le passage, et pose complet-refus.txt
- * (--refus) ou le retire (le banc a mesuré), comme le vrai banc complet (L804). */
+ * (--refus) ou le retire (le banc a mesuré), comme le vrai banc complet (L804). 5e revue : --tue, le banc est tué en plein jeu (tout son
+ * groupe de processus, comme un WSL redémarré) sans avoir ni refusé ni mesuré ; --refus-tue, tué juste après avoir écrit son refus. */
 function banc(prefixe: string, transport: 'local' | 'ssh' = 'local') {
   const t = dossierTemp(prefixe), depot = join(t, 'cadence'), racine = join(t, 'bench-cadence'), claude = join(t, 'claude-mb'), echange = join(t, 'echange');
   for (const [f, c] of Object.entries({
     'v2/src/a.ts': '\n', 'v2/briefs/b.md': '\n',
     'v2/bin/cadence2.js': `const fs = require('fs'), p = require('path'); const [, , , niveau, nom, refus] = process.argv; const R = process.env.BENCH_ROOT;
 fs.mkdirSync(p.join(R, 'runs', nom, 'b1'), { recursive: true }); fs.writeFileSync(p.join(R, 'runs', nom, 'b1', 'resultat.json'), '{"' + nom + '":1}\\n');
-if (refus === '--refus') fs.writeFileSync(p.join(R, 'complet-refus.txt'), '2026-12-11T10:00:00.000Z\\nrefusé ' + nom + '\\n'); else fs.rmSync(p.join(R, 'complet-refus.txt'), { force: true });
+if (refus === '--refus' || refus === '--refus-tue') fs.writeFileSync(p.join(R, 'complet-refus.txt'), '2026-12-11T10:00:00.000Z\\nrefusé ' + nom + '\\n');
+else if (refus !== '--tue') fs.rmSync(p.join(R, 'complet-refus.txt'), { force: true });
+if (refus === '--tue' || refus === '--refus-tue') process.kill(0, 'SIGKILL'); // tout le groupe du banc détaché : WSL tué en plein jeu
 console.log('banc ' + niveau + ' ' + nom + (refus ? ' refusé' : ' mesuré'));\n`,
   })) { mkdirSync(join(depot, f, '..'), { recursive: true }); writeFileSync(join(depot, f), c); }
   git(depot, 'init', '-q', '-b', 'main'); git(depot, 'add', '.'); git(depot, 'commit', '-qm', 'base');
@@ -796,5 +799,103 @@ describe('revue L1084 : aides entières', () => {
     expect(l.status).toBe(2);
     expect(l.stdout).toContain('8 recup : un autre recup tient le verrou plus de BANC_MB_VERROU_S secondes');
     expect(l.stdout).not.toContain('Hôte :');
+  });
+});
+
+// 5e revue (dernière passe, périmètre fermé) : M1, un banc complet tué en plein jeu n'a ni refusé ni mesuré ; m1 à m3.
+describe('5e revue L1084 : un banc complet tué en plein jeu ne dit rien de la trace de refus', () => {
+  const ligne = (sortie: string, job: string) => sortie.split('\n').find((x) => x.includes(job)) ?? '';
+
+  it('retour sans complet-refus.txt ni mesure : la trace locale reste, COMPLET_DERNIER n\'avance pas, recup dit « interrompu, rien mesuré » ; un banc complet qui mesure la retire', () => {
+    const { racine, sh, lancer, jobs } = banc('l1084r5-tue-');
+    const trace = join(racine, 'complet-refus.txt');
+    writeFileSync(trace, '2026-12-10T08:00:00.000Z\nrefus d\'avant\n');
+    const tue = lancer('', 'complet', 'pa', '--tue');
+    expect(ligne(sh('etat').stdout, tue)).toContain('etat=retour en échec rc=inconnu');
+    const r = sh('recup');
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toContain(`== ${tue} : fini rc=inconnu`);
+    expect(r.stdout).toContain('⚠ banc complet interrompu, rien mesuré : la trace de refus du banc complet reste telle quelle');
+    expect(existsSync(join(racine, 'runs', 'pa', 'b1', 'resultat.json'))).toBe(true); // ce qu'il a écrit est ramené
+    expect(lire(trace)).toBe('2026-12-10T08:00:00.000Z\nrefus d\'avant\n');
+    expect(existsSync(`${jobs}.complet-dernier`)).toBe(false);
+    const mesure = lancer('', 'complet', 'pb'); // l'autre côté : allé à son terme sans refus, il a mesuré
+    const r2 = sh('recup');
+    expect(r2.status, r2.stderr).toBe(0);
+    expect(r2.stdout).toContain(`== ${mesure} : fini rc=0`);
+    expect(r2.stdout).not.toContain('interrompu');
+    expect(existsSync(trace)).toBe(false);
+    expect(lire(`${jobs}.complet-dernier`).trim()).toBe(mesure);
+  });
+
+  it('script distant : un complet-refus.txt plus ancien que le lancement du banc ne part pas dans le retour ; celui que ce banc a écrit, si, même tué ensuite', () => {
+    const { t, racine, echange, sh, lancer, jobs } = banc('l1084r5-perime-');
+    const trace = join(racine, 'complet-refus.txt'), contenu = (job: string) => execFileSync(TAR, ['-tzf', join(echange, job, 'retour.tar.gz')], { encoding: 'utf8' });
+    mkdirSync(join(t, 'mb', 'racine'), { recursive: true }); // la racine de mini-blue garde la trace d'un banc complet d'avant
+    writeFileSync(join(t, 'mb', 'racine', 'complet-refus.txt'), '2026-12-09T08:00:00.000Z\nrefus périmé resté sur mini-blue\n');
+    const tue = lancer('', 'complet', 'pa', '--tue');
+    const r = sh('recup');
+    expect(r.status, r.stderr).toBe(0);
+    expect(contenu(tue)).toContain('./runs/pa/b1/resultat.json');
+    expect(contenu(tue)).not.toContain('complet-refus.txt');
+    expect(existsSync(trace)).toBe(false); // rien de périmé posé ici
+    expect(existsSync(`${jobs}.complet-dernier`)).toBe(false);
+    expect(r.stdout).toContain('banc complet interrompu, rien mesuré');
+    const refuse = lancer('', 'complet', 'pb', '--refus-tue'); // trace écrite pendant ce banc : plus récente que son lancement
+    expect(ligne(sh('etat').stdout, refuse)).toContain('etat=retour en échec rc=inconnu');
+    const r2 = sh('recup');
+    expect(r2.status, r2.stderr).toBe(0);
+    expect(contenu(refuse)).toContain('./complet-refus.txt');
+    expect(lire(trace)).toContain('refusé pb');
+    expect(lire(`${jobs}.complet-dernier`).trim()).toBe(refuse);
+    expect(r2.stdout).not.toContain('interrompu');
+  });
+});
+
+describe('5e revue L1084 : mineurs', () => {
+  it('m1 : sans réglage, l\'attente du verrou de recup couvre le suivi d\'une réécriture (défaut de BANC_MB_ARCHIVE_S) plus 900 s de réception', () => {
+    const { lancer, jobs, env } = banc('l1084r5-verrou-');
+    const job = lancer(FAUX_BANC, 'court');
+    const defaut = (script: string, nom: string) => Number(new RegExp(`\\$\\{${nom}:-(\\d+)\\}`).exec(lire(script))![1]);
+    expect(defaut(DISTANT, 'BANC_MB_ARCHIVE_S')).toBe(900);
+    expect(defaut(SCRIPT, 'BANC_MB_VERROU_S')).toBe(defaut(DISTANT, 'BANC_MB_ARCHIVE_S') + 900);
+    const tenu = spawn('flock', [`${jobs}.recup.verrou`, 'sleep', '2'], { stdio: 'ignore' });
+    attendreMs(300);
+    const sans = { ...env }; delete sans.BANC_MB_VERROU_S;
+    const r = spawnSync('bash', [SCRIPT, 'recup'], { env: sans, encoding: 'utf8' });
+    tenu.kill();
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stderr).toContain('attente, au plus 1800 s');
+    expect(existsSync(join(jobs, job, 'recupere'))).toBe(true);
+  });
+
+  it('m2 : l\'aide et la doc disent que BANC_MB_ARCHIVE_S et BANC_MB_ARCHIVE_DEPART_S se règlent sur mini-blue, pas ici', () => {
+    const l = spawnSync('bash', [SCRIPT], { encoding: 'utf8', env: { ...process.env, BANC_MB_TRANSPORT: 'local', BANC_MB_ECHANGE: '/nulle-part' } });
+    expect(l.stdout).toContain('Ces deux délais sont des réglages de mini-blue (BANC_MB_ARCHIVE_S et');
+    expect(l.stdout).toContain('posés ici, ils ne sont pas transmis par ssh');
+    expect(l.stdout).toContain('BANC_MB_VERROU_S secondes (défaut 1800');
+    const doc = lire(join(import.meta.dirname, '..', '..', 'docs', 'v2', 'banc.md'));
+    expect(doc).toMatch(/`BANC_MB_ARCHIVE_S` et `BANC_MB_ARCHIVE_DEPART_S` sont des réglages de mini-blue[^.]*ne sont pas transmis/);
+    expect(doc).not.toContain('défaut 600');
+  });
+
+  it('m3 : « faire de la place » seulement pour un disque plein ; une erreur de droits est citée, à corriger', () => {
+    const { racine, sh, lancer, poser, f, jobs } = banc('l1084r5-conseil-');
+    const job = lancer(FAUX_BANC, 'court');
+    mkdirSync(join(racine, 'runs')); chmodSync(join(racine, 'runs'), 0o555);
+    const droits = sh('recup');
+    chmodSync(join(racine, 'runs'), 0o755);
+    expect(droits.status).toBe(4);
+    expect(droits.stderr).toMatch(new RegExp(`${job} fini, copie dans \\S+ impossible : EACCES: permission denied[^\\n]* : rien marqué ramené, corriger cette erreur puis relancer banc-mini-blue\\.sh recup`));
+    expect(droits.stderr).not.toContain('faire de la place');
+    expect(existsSync(join(jobs, job, 'recupere'))).toBe(false);
+    poser('plein-x');
+    const plein = sh('recup');
+    expect(plein.status).toBe(4);
+    expect(plein.stderr).toContain('No space left on device : rien marqué ramené, faire de la place puis relancer banc-mini-blue.sh recup');
+    expect(plein.stderr).not.toContain('corriger cette erreur');
+    rmSync(f('plein-x'));
+    expect(sh('recup').status).toBe(0);
+    expect(recupere(jobs, job)).toMatch(/^transcripts=5$/m);
   });
 });

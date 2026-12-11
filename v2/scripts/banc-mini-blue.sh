@@ -22,9 +22,11 @@
 # 6 attendre : mini-blue injoignable à BANC_MB_ESSAIS sondages de suite (défaut 15). Injoignable n'est jamais pris pour fini.
 # 7 attendre : rouge définitif (ligne « ROUGE — » ou « SAUTÉ — » de run.log) : neuf pendant le banc (relancer attendre pour ramener ses
 # rapports à la fin : un rouge déjà montré n'arrête plus), ou porté par un banc ramené.
-# 8 recup : un autre recup tient le verrou plus de BANC_MB_VERROU_S secondes (défaut 600 ; L1084).
+# 8 recup : un autre recup tient le verrou plus de BANC_MB_VERROU_S secondes (défaut 1800 : le suivi d'une réécriture, 900 s, puis la
+# réception ; L1084).
 # Réécriture d'un retour manquant (recup, 4e revue L1084) : lancée détachée là-bas, comme le banc ; code 5 si elle tient encore son verrou
-# après BANC_MB_ARCHIVE_S secondes (défaut 900) ou s'est arrêtée sans résultat (BANC_MB_ARCHIVE_DEPART_S, défaut 30).
+# après 900 s ou s'est arrêtée sans résultat pendant 30 s. Ces deux délais sont des réglages de mini-blue (BANC_MB_ARCHIVE_S et
+# BANC_MB_ARCHIVE_DEPART_S, dans l'environnement du WSL là-bas) : posés ici, ils ne sont pas transmis par ssh.
 # Hôte : MINI_BLUE_HOTE, sinon la première ligne de ~/.config/cadence/mini-blue-hote ; aucun défaut (code 2 sans l'un ni l'autre).
 #
 # Copie figée : le commit HEAD du dépôt (git bundle), jamais l'arbre de travail ; l'empreinte de v2/ est celle de ce commit, et le dépôt
@@ -366,8 +368,13 @@ refus_a_jour() { local d; d=$(cat "$COMPLET_DERNIER" 2>/dev/null) || d=; [ -z "$
 refus_perime() { echo "   trace de refus du banc complet non reprise : un banc complet plus récent ($(cat "$COMPLET_DERNIER")) en a déjà dit l'état (L804)"; }
 
 # echec_ici <job> <cause> : place ou écriture impossible de ce côté (L1084, revue : « No space left on device » n'est plus pris pour une coupure)
-echec_ici() { echo "banc-mini-blue : $1 fini, $2 : rien marqué ramené, faire de la place puis relancer banc-mini-blue.sh recup (la reprise complète sans doublon)" >&2; COUPEE=4; }
+# 5e revue : « faire de la place » seulement quand la cause est un disque plein ; toute autre erreur (droits, chemin) est citée telle quelle,
+# à corriger : relancer sans rien changer la rejouerait
 plein() { grep -qiE 'No space left on device|Disk quota exceeded|ENOSPC|EDQUOT' <<<"$1"; }
+echec_ici() {
+  local conseil="corriger cette erreur puis relancer"; if plein "$2"; then conseil="faire de la place puis relancer"; fi
+  echo "banc-mini-blue : $1 fini, $2 : rien marqué ramené, $conseil banc-mini-blue.sh recup (la reprise complète sans doublon)" >&2; COUPEE=4
+}
 
 # ramène un banc fini : rapports, runs et sessions sans rien écraser (integrer), lignes d'historique absentes ajoutées, trace du banc complet
 # L1084 : <octets> (ligne retour= de l'état, scripts distants depuis L1084) : le retour existe là-bas ; une réception en échec, tronquée ou
@@ -417,7 +424,7 @@ recup_job() { # recup_job <job> <ligne etat=fini … | etat=retour en échec …
       COUPEE=4; return 0
     fi
   fi
-  T=$(mktemp -d) || { echec_ici "$j" "dossier temporaire impossible ici (${TMPDIR:-/tmp})"; return 0; }
+  T=$(mktemp -d 2>&1) || { echec_ici "$j" "dossier temporaire impossible ici (${TMPDIR:-/tmp}) : $(tail -1 <<<"$T")"; return 0; }
   if [ -n "$octets" ]; then
     c=0; err=$(recevoir "$j" retour.tar.gz "$T/retour.tar.gz" 2>&1) || c=$?
     if [ "$c" != 0 ] || [ "$(wc -c < "$T/retour.tar.gz" 2>/dev/null | tr -d ' ')" != "$octets" ] || ! tar -tzf "$T/retour.tar.gz" >/dev/null 2>&1; then
@@ -461,26 +468,30 @@ recup_job() { # recup_job <job> <ligne etat=fini … | etat=retour en échec …
   if [ -s "$T/x/premier-rouge-nouveau.jsonl" ]; then # L987 : délai du premier rouge ; une ligne déjà ramenée ne l'est pas deux fois
     while IFS= read -r l; do
       [ -n "$l" ] || continue
-      grep -qxF -- "$l" "$RACINE/premier-rouge.jsonl" 2>/dev/null || printf '%s\n' "$l" >> "$RACINE/premier-rouge.jsonl" ||
-        { echec_ici "$j" "premier-rouge.jsonl non écrit"; rm -rf "${T:?}"; return 0; }
+      grep -qxF -- "$l" "$RACINE/premier-rouge.jsonl" 2>/dev/null || err=$( { printf '%s\n' "$l" >> "$RACINE/premier-rouge.jsonl"; } 2>&1) ||
+        { echec_ici "$j" "premier-rouge.jsonl non écrit : $(tail -1 <<<"$err")"; rm -rf "${T:?}"; return 0; }
     done < "$T/x/premier-rouge-nouveau.jsonl"
   fi
   # un banc complet là-bas dit l'état de la trace de refus (L804) : posée s'il n'a pas mesuré, retirée s'il a mesuré ; jamais après un plus récent
+  # 5e revue : un banc complet tué en plein jeu (rc inconnu, aucune trace de refus dans son retour) n'a ni refusé ni mesuré : il ne dit rien
+  # de la trace, qui reste telle quelle, et COMPLET_DERNIER n'avance pas
+  rc=$(sed -n 's/^rc=//p' "$T/x/fin.txt" 2>/dev/null)
   if [ "$complet" = 1 ]; then
-    if refus_a_jour "$j"; then
-      { if [ -f "$T/x/complet-refus.txt" ]; then cp "$T/x/complet-refus.txt" "$RACINE/"; else rm -f "${RACINE:?}/complet-refus.txt"; fi &&
-        printf '%s\n' "$j" > "$COMPLET_DERNIER"; } || { echec_ici "$j" "complet-refus.txt non écrit"; rm -rf "${T:?}"; return 0; }
+    if [ ! -f "$T/x/complet-refus.txt" ] && ! [[ $rc =~ ^[0-9]+$ ]]; then
+      echo "   ⚠ banc complet interrompu, rien mesuré : la trace de refus du banc complet reste telle quelle (L804)"
+    elif refus_a_jour "$j"; then
+      err=$( { if [ -f "$T/x/complet-refus.txt" ]; then cp "$T/x/complet-refus.txt" "$RACINE/"; else rm -f "${RACINE:?}/complet-refus.txt"; fi &&
+        printf '%s\n' "$j" > "$COMPLET_DERNIER"; } 2>&1) || { echec_ici "$j" "complet-refus.txt non écrit : $(tail -1 <<<"$err")"; rm -rf "${T:?}"; return 0; }
     else refus_perime; fi
   fi
-  rc=$(sed -n 's/^rc=//p' "$T/x/fin.txt" 2>/dev/null)
   nt=$({ find "$T/x/eval" -mindepth 3 -path '*/transcripts/*' -name '*.jsonl' -not -path '*/subagents/*' 2>/dev/null || true; } | wc -l | tr -d ' ')   # L1084
   { echo "rc=$rc"; echo "historique=$n"; echo "transcripts=$nt"; for f in $(cd "$T/x" && find rapports -type f -name '*.md' 2>/dev/null | sort); do echo "rapport=$base/$f"; done
     grep -E '^(ROUGE|SAUTÉ) — ' "$T/x/run.log" 2>/dev/null | sed 's/^/rouge=/' || true
     grep -E '^FUITE — ' "$T/x/run.log" 2>/dev/null | sed 's/^/fuite=/' || true
     sed 's/^/avertissement=/' "$T/x/avertissements.txt" 2>/dev/null || true
     sed 's/^/partiel=/' "$T/x/partiel.txt" 2>/dev/null || true
-    [ -z "$conflits" ] || sed 's/^/conflit=/' <<<"$conflits"; } > "$JOBS/$j/recupere.tmp" && mv -f "$JOBS/$j/recupere.tmp" "$JOBS/$j/recupere" ||
-    { rm -f "${JOBS:?}/${j:?}/recupere.tmp" 2>/dev/null || true; echec_ici "$j" "état local non écrit ($JOBS/$j)"; rm -rf "${T:?}"; return 0; }
+    [ -z "$conflits" ] || sed 's/^/conflit=/' <<<"$conflits"; } > "$JOBS/$j/recupere.tmp" 2>"$T/recupere.err" && mv -f "$JOBS/$j/recupere.tmp" "$JOBS/$j/recupere" 2>>"$T/recupere.err" ||
+    { rm -f "${JOBS:?}/${j:?}/recupere.tmp" 2>/dev/null || true; echec_ici "$j" "état local non écrit ($JOBS/$j) : $(tail -1 "$T/recupere.err" 2>/dev/null)"; rm -rf "${T:?}"; return 0; }
   echo "== $j : fini rc=$rc ; $n ligne(s) d'historique ajoutée(s) ; $nt session(s) de bras et de juges dans $ou ; rapports :"
   sed -n 's/^rapport=/   /p' "$JOBS/$j/recupere"
   grep -v '^[[:space:]]*$' "$T/x/run.log" 2>/dev/null | tail -3 | sed 's/^/   | /' || true
@@ -497,8 +508,9 @@ recup_job() { # recup_job <job> <ligne etat=fini … | etat=retour en échec …
 RAMENES_ROUGES=0
 
 # L1084 (revue : deux recup à la fois insèreraient deux fois ; un flock sans délai pendait en silence) : un seul recup à la fois sur cette
-# machine, l'attente dite, bornée à BANC_MB_VERROU_S secondes (code 8)
-VERROU_S=${BANC_MB_VERROU_S:-600}
+# machine, l'attente dite, bornée à BANC_MB_VERROU_S secondes (code 8). 5e revue : le défaut couvre ce qu'un recup légitime peut tenir,
+# 900 s de suivi d'une réécriture (défaut de BANC_MB_ARCHIVE_S là-bas) puis 900 s de réception et de copie ; 600 s rendait 8 à tort
+VERROU_S=${BANC_MB_VERROU_S:-1800}
 verrou_recup() {
   mkdir -p "$JOBS"; exec 9>"$VERROU"
   if flock -n 9; then return 0; fi

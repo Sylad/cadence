@@ -160,7 +160,9 @@ preparer() {
   if [ -f "$R/historique.jsonl" ]; then
     err=$( { tail -n +"$((HISTORIQUE_LIGNES + 1))" "$R/historique.jsonl" > "$T/historique-nouveau.jsonl"; } 2>&1) || noter "$T" historique "$err" || return 1
   fi
-  if [ -f "$R/complet-refus.txt" ]; then err=$(cp "$R/complet-refus.txt" "$T/" 2>&1) || noter "$T" "trace du banc complet" "$err" || return 1; fi
+  # 5e revue : seulement la trace écrite par CE banc (plus récente que son lancement) ; celle d'un banc complet d'avant, restée dans la
+  # racine de mini-blue, n'est pas la sienne (un banc tué en plein jeu ne l'a ni retirée ni réécrite)
+  if [ "$R/complet-refus.txt" -nt "$JOB/debut" ]; then err=$(cp "$R/complet-refus.txt" "$T/" 2>&1) || noter "$T" "trace du banc complet" "$err" || return 1; fi
   if [ "$R/premier-rouge.jsonl" -nt "$JOB/debut" ]; then   # L987 : la ligne de ce banc complet
     err=$( { tail -n 1 "$R/premier-rouge.jsonl" > "$T/premier-rouge-nouveau.jsonl"; } 2>&1) || noter "$T" "premier rouge" "$err" || return 1
   fi
@@ -196,7 +198,8 @@ place() {
 # le processus distant continue ; la suivante attend le verrou puis trouve l'archive écrite, au lieu d'effacer ce que l'autre prépare.
 # 0 archive là, entière ou partielle (3e revue : partiel.txt dans l'archive, copié dans retour-partiel.txt du job, que etat lit) ;
 # 1 écriture impossible (disque plein, archive qui ne se relit pas), rien publié, la cause dans ERREUR_RETOUR et dans retour-erreur.txt du job ;
-# 75 verrou tenu plus de BANC_MB_ARCHIVE_S secondes (défaut 900). Messages en locale C : « No space left on device » se reconnaît.
+# 75 verrou tenu plus de BANC_MB_ARCHIVE_S secondes (défaut 900 ; comme BANC_MB_ARCHIVE_DEPART_S, un réglage de l'environnement de ce
+# WSL : banc-mini-blue.sh ne le transmet pas par ssh). Messages en locale C : « No space left on device » se reconnaît.
 # 4e revue : une réécriture tuée en plein tar (WSL arrêté, session morte) laissait son archive temporaire sur C: et son dossier dans /tmp, qui
 # prenaient la place de la suivante. Le verrou tenu, plus aucune réécriture de ce job ne vit (ses enfants le tiennent avec elle) : ces restes
 # sont retirés avant tout (RESTES : ce qui a été retiré ou n'a pas pu l'être), et un disque encore plein dit la place prise (place).

@@ -26,18 +26,18 @@ import { mesurerSansJuge, sansLivrable } from './sans-juge.js';
 import { refusSoir } from './semaine.js';
 import { BANCS_COURT, BARRE_SPEC, banBase, LIBELLE_COURT, bruitParBanc, ecartPaire, SUFFIXE_BRUIT_COMPTE, SUFFIXE_BRUIT_MAIN, ligneHistorique, titreVerdict, parisJour, PUBLIE, rapport, statut, verdict, verdictSansJuge, type MesureSansJuge, type PassageLu, type ResultatBanc, type Verdict } from './verdict.js';
 
-export const REPO = join(import.meta.dirname, '..', '..', '..');
+export const REPO = join(import.meta.dirname, '..', '..', '..'), RECETTE_GIT = 'v2/scripts/ecran.mjs'; // RECETTE_GIT : la recette d'écran que lisent bras et juges, dans l'empreinte (L1086)
 
 export function empreinte(repo: string): string {
   try {
     const arbres = ['v2/src', 'v2/briefs'].map((p) => execFileSync('git', ['rev-parse', `HEAD:${p}`], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim());
-    const hooks = execFileSync('git', ['ls-tree', 'HEAD', 'v2/hooks'], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); // hooks d'un bras : vide sans eux
-    return empreinteArbres(arbres, hooks);
+    const l = execFileSync('git', ['ls-tree', 'HEAD', 'v2/hooks', RECETTE_GIT], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n'); // hooks d'un bras : absents sans eux
+    return empreinteArbres(arbres, ...['v2/hooks', RECETTE_GIT].map((p) => l.find((x) => x.endsWith(`\t${p}`))));
   } catch { return 'inconnue'; }
 }
 
-/** L'empreinte à partir des arbres de v2/src et v2/briefs et de la ligne `ls-tree` de v2/hooks ; `bench bilan` la recalcule pour chaque commit. */
-export const empreinteArbres = (arbres: string[], hooks: string | undefined): string => createHash('sha1').update([...arbres, ...(hooks ? [hooks] : [])].join('\n')).digest('hex').slice(0, 12);
+/** L'empreinte à partir des arbres de v2/src et v2/briefs et des lignes `ls-tree` de v2/hooks puis de la recette (sans elle : le calcul d'avant L1086 ; chaque ligne porte son chemin) ; `bench bilan` la recalcule pour chaque commit. */
+export const empreinteArbres = (arbres: string[], ...lignes: (string | undefined)[]) => createHash('sha1').update([...arbres, ...lignes].filter(Boolean).join('\n')).digest('hex').slice(0, 12);
 
 /** Premier sujet de commit « Taille … » de base..HEAD (le bras classe sa demande). */
 const tailleDeclaree = (c: string, base: string): string | undefined => { try { return execFileSync('git', ['log', '--reverse', '--format=%s', `${base}..HEAD`], { cwd: c, encoding: 'utf8' }).split('\n').find((l) => l.startsWith('Taille')); } catch { return undefined; } };

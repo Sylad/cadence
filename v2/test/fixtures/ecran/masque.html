@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>masque</title>
+<style>
+  body { margin: 0; background: #fff } canvas { display: block; width: 100vw; height: 100vh }
+  .ctl { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; gap: 4px }
+  .ctl button { width: 30px; height: 30px; background: #e33; color: #fff; border: 2px solid #333; font: bold 18px sans-serif }
+  .fiche { position: absolute; left: 30%; top: 30%; width: 220px; padding: 12px; background: #fff; border-radius: 8px; box-shadow: 0 4px 24px rgba(0, 0, 0, .5); font: 14px sans-serif }
+</style>
+<canvas id="globe"></canvas>
+<div class="ctl"><button>+</button><button>−</button></div>
+<div class="fiche"><b>A · Anticyclone</b><br>1043 hPa, centre de haute pression</div>
+<script>
+  // L1086 (revue) : une carte MapLibre que rien ne dessine, sous ses contrôles et une fiche à ombre portée ; #globe : le triangle y est dessiné.
+  const c = document.getElementById('globe'), g = c.getContext('webgl');
+  c.width = innerWidth; c.height = innerHeight;
+  const sh = (t, s) => { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); return x; };
+  const p = g.createProgram();
+  g.attachShader(p, sh(g.VERTEX_SHADER, 'attribute vec2 a; attribute vec3 c; varying vec3 v; void main() { v = c; gl_Position = vec4(a, 0, 1); }'));
+  g.attachShader(p, sh(g.FRAGMENT_SHADER, 'precision mediump float; varying vec3 v; void main() { gl_FragColor = vec4(v, 1); }'));
+  g.linkProgram(p); g.useProgram(p);
+  const b = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, b);
+  g.bufferData(g.ARRAY_BUFFER, new Float32Array([0, 0.9, 1, 0, 0, -0.9, -0.9, 0, 1, 0, 0.9, -0.9, 0, 0, 1]), g.STATIC_DRAW);
+  const a = g.getAttribLocation(p, 'a'), k = g.getAttribLocation(p, 'c');
+  g.enableVertexAttribArray(a); g.vertexAttribPointer(a, 2, g.FLOAT, false, 20, 0);
+  g.enableVertexAttribArray(k); g.vertexAttribPointer(k, 3, g.FLOAT, false, 20, 8);
+  const globe = location.hash === '#globe';
+  const dessiner = () => { g.viewport(0, 0, c.width, c.height); g.clearColor(0, 0, 0.2, 1); g.clear(g.COLOR_BUFFER_BIT); if (globe) g.drawArrays(g.TRIANGLES, 0, 3); requestAnimationFrame(dessiner); };
+  dessiner();
+</script>

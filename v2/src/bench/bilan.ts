@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { c4DuDepot, lignesCausesV1, lireRuns } from '../../../scripts/causes-v1.mjs'; // L919 (D-41) : une ligne par cause C1–C5 de l'échec de la V1
 import type { Io } from '../io.js';
 import { chargeHaute, type Charge } from './charge.js';
-import { empreinteArbres } from './cli.js'; // appelé à l'exécution seulement : le cycle cli.ts ↔ bilan.ts est sans effet au chargement
+import { empreinteArbres, RECETTE_GIT } from './cli.js'; // appelé à l'exécution seulement : le cycle cli.ts ↔ bilan.ts est sans effet au chargement
 import { datePassage, parisJour, type ResultatBanc, type Verdict } from './verdict.js';
 
 /** « régression présumée » : le vert qui clôt le rouge suit trop de commits du noyau, ou arrive trop tard, pour nommer la correction ; à part des réelles. */
@@ -175,16 +175,16 @@ const estAncetre = (repo: string, a: string, b: string): boolean => {
 
 /** Le dépôt réel : l'empreinte de chaque commit de main qui touche v2/ (même calcul que `empreinte` de cli.ts, lu dans `git ls-tree`). */
 export function depotGit(repo: string): Depot {
-  const parEmpreinte = new Map<string, string>();
-  for (const sha of git(repo, ['log', '--format=%H', '--', ...MESURE]).split('\n').filter(Boolean)) { // du plus récent au plus ancien : le plus ancien reste
-    const l = git(repo, ['ls-tree', sha, 'v2/']).split('\n'), arbre = (p: string) => l.find((x) => x.endsWith(`\t${p}`));
-    const [src, briefs, hooks] = MESURE.map(arbre);
+  const parEmpreinte = new Map<string, string>(), SUIVIS = [...MESURE, RECETTE_GIT]; // RECETTE_GIT lu à l'appel : cycle cli.ts ↔ bilan.ts
+  for (const sha of git(repo, ['log', '--format=%H', '--', ...SUIVIS]).split('\n').filter(Boolean)) { // du plus récent au plus ancien : le plus ancien reste
+    const l = git(repo, ['ls-tree', sha, 'v2/', RECETTE_GIT]).split('\n'), arbre = (p: string) => l.find((x) => x.endsWith(`\t${p}`));
+    const [src, briefs, hooks, recette] = SUIVIS.map(arbre), arbres = [src, briefs].map((x) => x?.split(/\s+/)[2] ?? '');
     if (!src || !briefs) continue;
-    parEmpreinte.set(empreinteArbres([src, briefs].map((x) => x.split(/\s+/)[2]), hooks), sha);
+    for (const r of [undefined, recette]) parEmpreinte.set(empreinteArbres(arbres, hooks, r), sha); // sans recette : le calcul d'avant L1086, des passages déjà relevés
   }
   return {
     commitDe: (e) => parEmpreinte.get(e),
-    commitsEntre: (a, b) => (!estAncetre(repo, a, b) ? null : git(repo, ['log', '--format=@%h %s', '--name-only', `${a}..${b}`, '--', ...MESURE]).split('\n@').map((x) => x.replace(/^@/, '').trim()).filter(Boolean)
+    commitsEntre: (a, b) => (!estAncetre(repo, a, b) ? null : git(repo, ['log', '--format=@%h %s', '--name-only', `${a}..${b}`, '--', ...SUIVIS]).split('\n@').map((x) => x.replace(/^@/, '').trim()).filter(Boolean)
       .map((x) => { const [commit, ...fichiers] = x.split('\n').filter(Boolean); return { commit, fichiers }; })),
   };
 }

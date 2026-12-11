@@ -28,11 +28,11 @@ export function lireEcran(v: unknown, ko: (m: string) => never): Ecran | undefin
 export function paragrapheEcran(e?: Ecran): string {
   const app = e ? `sert l'app (\`${e.commande}\`${e.dossier ? ` dans ${e.dossier}/` : ''}, dans son propre groupe de processus, arrêté à la fin), attend ${e.url}`
     : 'sert l\'app que tu lui donnes (`--commande "<commande qui sert l\'app, {{PORT}} pour le port>" --url http://127.0.0.1:{{PORT}}/`, arrêtée à la fin), attend qu\'elle réponde';
-  return `\n\nÉcran (recette du banc, la même pour chaque session) : pour voir l'app, lance depuis le dépôt \`node {{CLONE}}.captures/ecran.mjs\`. Elle ${app}, `
-    + 'ouvre Chromium sans tête avec le rendu WebGL logiciel (SwiftShader) qui marche sur cette machine, et écrit une capture à 1440 et à 390 px dans {{CLONE}}.captures/ ; '
-    + 'elle dit si chaque canvas est dessiné. Options : `--chemin /page`, `--attendre <sélecteur>`, `--etapes <fichier.mjs>` (export par défaut `async (page) => { … }`, '
-    + 'les clics à faire avant la capture), `--nom <préfixe>` (avant, après…), `--largeurs 1440,390`, `--pause <ms>`. Ne cherche ni un autre navigateur ni d\'autres '
-    + 'options de Chromium : regarde les images (outil Read).';
+  return `\n\nÉcran (recette du banc, la même pour chaque session) : pour voir l'app, lance depuis le dépôt \`node {{CLONE}}.captures/ecran.mjs\`. Elle ${app}, ouvre un navigateur `
+    + 'où WebGL marche (le Chrome de la machine par CDP quand CADENCE_CDP est posé et qu\'il dessine, sinon Chromium sans tête avec le rendu WebGL logiciel (SwiftShader)) et le nomme, '
+    + 'écrit une capture à 1440 et à 390 px dans {{CLONE}}.captures/ (jamais par-dessus une autre : sa ligne « ecran : <chemin> » dit le fichier) ; elle dit si chaque canvas est dessiné. '
+    + 'Options : `--chemin /page`, `--attendre <sélecteur>`, `--etapes <fichier.mjs>` (export par défaut `async (page) => { … }`, les clics à faire avant la capture), `--nom <préfixe>` '
+    + '(avant, après…), `--largeurs 1440,390`, `--pause <ms>`. Ne cherche ni un autre navigateur ni d\'autres options de Chromium : regarde les images (outil Read).';
 }
 
 /** Ce que reçoit un bras à son lancement : à une étape visible, la recette posée à côté de son clone et le paragraphe de son brief ; sinon rien. */

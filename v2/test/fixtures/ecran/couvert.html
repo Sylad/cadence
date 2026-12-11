@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>couvert</title>
+<style>body { margin: 0 } canvas { display: block; width: 100vw; height: 100vh } .voile { position: fixed; inset: 0; background: #eee; font: 20px sans-serif; padding: 40px }</style>
+<canvas id="globe"></canvas>
+<div class="voile">Chargement de la carte…<br><span style="color:#c00">patientez</span></div>
+<script>
+  // L1086 (revue) : un canvas que couvre un voile opaque : la capture ne le montre pas, quoi qu'il dessine.
+  const c = document.getElementById('globe'), g = c.getContext('webgl');
+  c.width = innerWidth; c.height = innerHeight;
+  const effacer = () => { g.clearColor(Math.random(), 0, 0.2, 1); g.clear(g.COLOR_BUFFER_BIT); requestAnimationFrame(effacer); };
+  effacer();
+</script>

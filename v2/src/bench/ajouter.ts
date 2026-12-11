@@ -37,7 +37,7 @@ export function ajouterBanc(opts: { racine: string; projetDir: string; lot: stri
       if (!/exists on disk, but not in|does not exist|path .* in/.test(String((e as { stderr?: string }).stderr ?? e))) throw e; // absent au dernier commit : supprimé par le lot
     }
   }
-  const ecran = o.visible ? '\n## Écran\nLancer l\'app de la copie comme l\'indique son README (commandes de développement), une copie à la fois ; captures à 1440 et 390 px des écrans touchés par le diff d\'origine.\n' : '';
+  const ecran = o.visible ? '\n## Écran\nLancer l\'app de la copie comme l\'indique son README (commandes de développement), une copie à la fois, à travers la recette posée à côté de la copie (`node <passe>/X.captures/ecran.mjs --commande "…" --url … --sortie …`), jamais avec un autre navigateur ; captures à 1440 et 390 px des écrans touchés par le diff d\'origine. Une carte (MapLibre, tout canvas) ne se juge que si la recette dit son canvas « dessiné » ; jamais `--attendre body` (le body d\'une carte plein écran n\'est jamais visible) : pour un clic sur la carte, `--etapes` qui l\'attend avec `state: \'attached\'` puis clique.\n' : '';
   writeFileSync(join(secrets, 'mesure.md'), `# Mesure — banc frais ${id}\n${ecran}\n## Conformité\nJugée contre demande.md et le diff d'origine (${join(secrets, 'diff-origine.patch')}) : le comportement livré à l'origine est l'attendu.\nTests cachés : ${join(secrets, 'tests-origine')} (fichiers de test touchés par le lot), commande de suite : \`${o.tests}\`.\n`);
   writeFileSync(join(secrets, 'attendu.md'), `Le comportement du diff d'origine : ${join(secrets, 'diff-origine.patch')}.\n`);
   return id;

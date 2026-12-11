@@ -3,6 +3,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path';
 import { lireDemande, type Banc } from './banc.js';
 import { environnementNeutre } from './bras.js';
+import { RECETTE } from './ecran.js';
 import { consignePorts } from './ports.js';
 import { OUTILS_INTERDITS, type Executeur } from '../session/claude.js';
 import { ajouterSession, claudeVide, type ClaudeBras } from '../session/environnement.js';
@@ -185,7 +186,7 @@ export function juger(b: Banc, clones: Record<string, string>, dirEval: string, 
         writeFileSync(join(p, `${k}.patch`), execFileSync('git', ['diff', `${b.base}..HEAD`, '--', '.', ...HORS_DIFF], { cwd: clones[a[k]], encoding: 'utf8', maxBuffer: 256 << 20, stdio: ['ignore', 'pipe', 'ignore'] }));
       } catch { return false; }
       cpSync(clones[a[k]], join(p, k), { recursive: true }); // L1086 : la recette d'écran des bras, sans ecran.json (commande de mesure.md)
-      if (b.visible || sorties.length) cpSync(join(BRIEFS, '..', 'scripts', 'ecran.mjs'), join(p, `${k}.captures`, 'ecran.mjs'));
+      if (b.visible || sorties.length) cpSync(RECETTE, join(p, `${k}.captures`, 'ecran.mjs'));
       rmSync(join(p, k, '.git'), { recursive: true, force: true }); // la copie ne doit pas trahir le bras
     }
     return true;

@@ -34,11 +34,11 @@ export function distPerime(repo: string): string | null {
   return neuf ? `${neuf} est plus récent que v2/dist/cli.js : lancer « npm run build » dans v2` : null;
 }
 
-/** null si rien n'est non commité sous v2/src, v2/briefs et v2/hooks ; sinon la raison. Contrôlé avant toute construction : du travail
+/** null si rien n'est non commité sous v2/src, v2/briefs, v2/hooks et la recette d'écran (L1086) ; sinon la raison. Contrôlé avant toute construction : du travail
  * en cours ne doit jamais être compilé dans le v2/dist lié par npm link, celui qui sert au hook de démarrage, au tour du lead et aux runs. */
 export function nonCommite(repo: string): string | null {
-  const sale = execFileSync('git', ['status', '--porcelain', '--', 'v2/src', 'v2/briefs', 'v2/hooks'], { cwd: repo, encoding: 'utf8' }).trim();
-  return sale ? `v2/src, v2/briefs ou v2/hooks a des changements non commités (l'empreinte ne les voit pas) :\n${sale}` : null;
+  const sale = execFileSync('git', ['status', '--porcelain', '--', 'v2/src', 'v2/briefs', 'v2/hooks', 'v2/scripts/ecran.mjs'], { cwd: repo, encoding: 'utf8' }).trim();
+  return sale ? `v2/src, v2/briefs, v2/hooks ou v2/scripts/ecran.mjs a des changements non commités (l'empreinte ne les voit pas) :\n${sale}` : null;
 }
 
 /** `npm run build` dans v2 : null si la construction réussit, sinon la fin de sa sortie d'erreur. En échec, rien n'est écrit dans dist (noEmitOnError de

@@ -43,6 +43,7 @@
     "bench --nom": "docs/v2/banc.md",
     "bench --largeurs": "docs/v2/banc.md",
     "bench --pause": "docs/v2/banc.md",
+    "bench --sortie": "docs/v2/banc.md",
     "bench --semaines": "docs/v2/banc.md",
     "bench --bilan": "docs/v2/banc.md",
     "bench env CADENCE_BANC_CHARGE_MAX": "docs/v2/banc.md",

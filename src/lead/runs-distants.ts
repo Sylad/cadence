@@ -6,7 +6,7 @@ import { dirname } from 'node:path';
 import type { Lot } from '../plan/plan.js';
 import type { TourEntry } from './lead.js';
 import { trouverMoteur, type ConfigMoteur } from './moteur-config.js';
-import { enCours, enGraceNonVus, etatMachine, projetsParRacine, type RunVu } from './moteur-machines.js';
+import { enCours, enGraceNonVus, etatMachine, projetsParRacine, type EtatMachine, type RunVu } from './moteur-machines.js';
 import { cleLot, lireEtat, minutesEntre } from './moteur-etat.js';
 
 /** Ce que les machines déclarées disent des runs qui ne sont pas dans le registre local. */
@@ -36,12 +36,15 @@ export function runsDistants(parent: string, entries: TourEntry[], o: { env: Nod
   }
   if (!cfg) return null;
   const r = vide();
-  const etat = lireEtat(o.home);
   const projets = projetsParRacine(entries);
-  for (const m of cfg.machines.filter((x) => x.etat.trim() !== 'registre')) {
-    const v = etatMachine(m, { cwd: dirname(cfg.file), env: o.env, home: o.home, projets });
-    if ('erreur' in v) r.illisibles.push(`${m.id} : ${v.erreur}`);
-    else for (const run of v.runs) noterRun(r, m.id, run, etat);
+  const { file } = cfg;
+  const vues = cfg.machines.filter((x) => x.etat.trim() !== 'registre')
+    .map((m): [string, EtatMachine] => [m.id, etatMachine(m, { cwd: dirname(file), env: o.env, home: o.home, projets })]);
+  // l'état du moteur se lit APRÈS les machines (revue L1049 du 11-12) : un lot lancé pendant qu'une machine répondait y est déjà écrit
+  const etat = lireEtat(o.home);
+  for (const [id, v] of vues) {
+    if ('erreur' in v) r.illisibles.push(`${id} : ${v.erreur}`);
+    else for (const run of v.runs) noterRun(r, id, run, etat);
   }
   noterLances(r, etat, cfg.grace, o.now);
   return r;
@@ -57,7 +60,8 @@ function noterRun(r: RunsDistants, machine: string, run: RunVu, etat: Etat): voi
 
 /**
  * Les lots lancés par le moteur (son état, posé au lancement) : pendant la grâce, sa machine ne le montre pas encore, il tient son dépôt ;
- * après, absent de sa machine ou marqué fini, son run est fini : il attend d'être récupéré et intégré, jamais repris.
+ * après, absent de sa machine ou marqué fini, son run est fini : il attend d'être récupéré et intégré, jamais repris. Un lancement en échec
+ * qui a pu démarrer (`douteux`) tient son dépôt pendant la grâce comme un autre ; après, jamais vu, il n'a rien à récupérer.
  */
 function noterLances(r: RunsDistants, etat: Etat, grace: number, now: Date): void {
   for (const l of etat.lances) {
@@ -65,7 +69,7 @@ function noterLances(r: RunsDistants, etat: Etat, grace: number, now: Date): voi
     const cle = cleLot(l.projet, l.lot);
     if (!l.fini && minutesEntre(l.a, now) < grace) {
       if (!r.tenus.has(l.projet)) r.tenus.set(l.projet, `${l.lot} lancé sur ${l.machine} à ${a}`);
-    } else if (!r.finis.has(cle)) r.finis.set(cle, `lancé sur ${l.machine} à ${a} par le moteur, run fini`);
+    } else if (!l.douteux && !r.finis.has(cle)) r.finis.set(cle, `lancé sur ${l.machine} à ${a} par le moteur, run fini`);
   }
 }
 
@@ -97,12 +101,14 @@ export function runsVivantsParMachine(start: string, o: { env: NodeJS.ProcessEnv
     return new Map([['*', `clé moteur: illisible (${(e as Error).message.split('\n')[0]})`]]);
   }
   if (!cfg) return new Map();
-  const etat = lireEtat(o.home);
   const { file, grace } = cfg;
-  return new Map(cfg.machines.map((m): [string, CompteRuns | string] => {
-    const v = etatMachine(m, { cwd: dirname(file), env: o.env, home: o.home, projets: new Map() });
-    if ('erreur' in v) return [m.id, v.erreur];
-    return [m.id, { enCours: enCours(v.runs).length, enGrace: enGraceNonVus(etat.lances, m.id, v.runs, { grace, now: o.now, minutes: minutesEntre }).length }];
+  const vues = cfg.machines.map((m): [string, EtatMachine] => [m.id, etatMachine(m, { cwd: dirname(file), env: o.env, home: o.home, projets: new Map() })]);
+  // l'état du moteur se lit APRÈS les machines (revue L1049 du 11-12) : le moteur écrit chaque lot avant de le lancer, donc un run parti
+  // pendant qu'une machine répondait est compté ici, en cours ou en grâce
+  const etat = lireEtat(o.home);
+  return new Map(vues.map(([id, v]): [string, CompteRuns | string] => {
+    if ('erreur' in v) return [id, v.erreur];
+    return [id, { enCours: enCours(v.runs).length, enGrace: enGraceNonVus(etat.lances, id, v.runs, { grace, now: o.now, minutes: minutesEntre }).length }];
   }));
 }
 

@@ -67,9 +67,14 @@ The heat of a machine is read by the probes of the [`lancement:` key](lead.md#wh
 ids: a machine set aside there (temperature, processor, memory, load, live runs cap) stays free for a valid reason
 (`libre, machine chaude : …`, or `libre, plafond de runs : 3 runs vivants ≥ plafond 3` when only the cap sets it aside). Under a
 runs cap (`seuils.runs`, L1049) the engine launches no more lots than the cap leaves, counted from the highest of the probe's `runs`
-and the places taken it sees (`machine mini : 3/5 places prises — plafond de runs atteint (2 places laissées libres)`). Under a cap a failed
-launch that may have started takes its place for the rest of the passage: code 255 (ssh may lose the answer after the run started, the line
-says `connexion ssh coupée : le run a peut-être démarré`) or no answer in `delai` (`dont 1 pour un lancement en échec qui a pu démarrer`).
+and the places taken it sees (`machine mini : 3/5 places prises — plafond de runs atteint (2 places laissées libres)`). A failed
+launch that may have started takes its place, with or without a cap: code 255 (ssh may lose the answer after the run started, the line
+says `connexion ssh coupée : le run a peut-être démarré`) or no answer in `delai`. The lot is kept in the state as launched
+(`douteux`): it holds its place and its repository during `grace` and is not launched again
+(`machine mini : 2/2 places prises, dont 1 par un lancement en échec qui a pu démarrer`; `plafond de runs atteint` is said only when
+the cap, not the places, bounded the launches). Seen running on its machine, it is a launch like any other (`démarré proj:L12 sur mini
+(run …)`, the refusal is no longer counted); never seen once `grace` is over, it did not start: no FINI, no `recuperer`, the lot can
+be drawn again (`non démarré proj:L12 sur mini : … — de nouveau tirable`).
 A plain refusal (code 1, code 127, the run's guard saying no) hands the place back: the next lot takes it, else it is a hole. Without `lancement:` no heat is
 checked; with probes that fail, nothing is launched and it is a hole (`chaleur inconnue : …`). The session cap
 (`CADENCE_MAX_SESSIONS`) is not used: the places are the declared resources.
@@ -101,7 +106,9 @@ checked; with probes that fail, nothing is launched and it is a hole (`chaleur i
 The state (`CADENCE_HOME/moteur/etat.json`: lots launched, refusals, open holes, questions already reported) and the journal
 (`CADENCE_HOME/moteur/journal.jsonl`: `lance`, `refus`, `fini` and `recupere` with the run's id, `question`, and for each hole
 `ouverture`, `signal` and `trou` once closed, with its start, cause, minutes and `sautes`, the skipped projects and their cause) are
-written at each pass.
+written at each pass. The state is written whole (temporary file, then rename) by the holder of the pass lock only, and each lot is
+written to it **before** its `lancer` command runs (a plain refusal takes it out): `cadence suivant` and the runs cap, which read
+the state without the lock, after the machines' `etat`, never miss a run already started while a launch waits for ssh.
 
 ## Bilan and oublier
 

@@ -1,11 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { run } from '../src/cli.js';
 import { Plan } from '../src/plan/plan.js';
 import { disponibilite, jugerSondes, lireCharge, machineDePorte, machineLines } from '../src/lead/lancement.js';
-import { runsVivantsParMachine, type CompteRuns, type RunsParMachine } from '../src/lead/runs-distants.js';
+import { runsDistants, runsVivantsParMachine, type CompteRuns, type RunsParMachine } from '../src/lead/runs-distants.js';
 import { ecrireEtat, lireEtat } from '../src/lead/moteur-etat.js';
 import { dead, reap, writeRun } from './creneaux-libres-commun-l598.js';
 import { tempDir } from './helpers.js';
@@ -468,7 +468,7 @@ describe('L1049 r2 — un lancement en échec sous le plafond (Codex 4)', () => 
     const r = await cad(p, T0, 'moteur', 'passe');
     expect(readFileSync(join(p, 'lances.log'), 'utf8').trim().split('\n')).toEqual(['mini alpha:L1']);
     expect(r.out).toContain('refusé alpha:L1 sur mini (1/2) : code 255 : Connection closed (connexion ssh coupée : le run a peut-être démarré, vérifier sur mini) — lot suivant');
-    expect(r.out).toContain('plafond de runs atteint (5 places laissées libres, dont 1 pour un lancement en échec qui a pu démarrer)');
+    expect(r.out).toContain('machine mini : 1/5 places prises, dont 1 par un lancement en échec qui a pu démarrer — plafond de runs atteint (4 places laissées libres)');
   });
 
   it('R15 — sans plafond, un refus franc (code 1) passe au lot suivant comme avant', async () => {
@@ -539,7 +539,7 @@ describe('L1049 r3 — sous un plafond, seul un lancement qui a pu démarrer pre
     for (const n of ['alpha', 'beta', 'gamma', 'delta']) await projet(p, n, ['Lot']);
     const r = await cad(p, T0, 'moteur', 'passe');
     expect(lances(p)).toEqual(['mini alpha:L1', 'mini beta:L1', 'mini delta:L1']);
-    expect(r.out).toContain('machine mini : 1/5 places prises — plafond de runs atteint (4 places laissées libres, dont 1 pour un lancement en échec qui a pu démarrer)');
+    expect(r.out).toContain('machine mini : 2/5 places prises, dont 1 par un lancement en échec qui a pu démarrer — plafond de runs atteint (3 places laissées libres)');
   });
 
   it('R20 — délai dépassé sous le plafond : la place est prise, la ligne dit que le lancement a pu démarrer', async () => {
@@ -547,6 +547,171 @@ describe('L1049 r3 — sous un plafond, seul un lancement qui a pu démarrer pre
     for (const n of ['alpha', 'beta']) await projet(p, n, ['Lot']);
     const r = await cad(p, T0, 'moteur', 'passe');
     expect(lances(p)).toEqual(['mini alpha:L1']);
-    expect(r.out).toContain('plafond de runs atteint (5 places laissées libres, dont 1 pour un lancement en échec qui a pu démarrer)');
+    expect(r.out).toContain('machine mini : 1/5 places prises, dont 1 par un lancement en échec qui a pu démarrer — plafond de runs atteint (4 places laissées libres)');
   }, 20_000);
+});
+
+// Revue du 11-12 18 h 04 (sur main 0707c4c4) : un test par scénario de la revue.
+describe('L1049 — revue du 11-12 : course moteur/lead, lancement en échec qui a pu démarrer', () => {
+  /**
+   * mini : `places`, les runs de `etat-mini.json`, un plafond de runs si `plafond` ; `lancer` ajoute `<machine> <projet>:<lot>` à lances.log
+   * puis joue `suite` (une commande sh qui reçoit {projet}).
+   */
+  const mini = (o: { places: number; suite: string; plafond?: number; runs?: string[] }): string => {
+    const p = tempDir();
+    writeFileSync(join(p, 'sondes.json'), JSON.stringify({ machines: [sonde('mini')] }));
+    writeFileSync(join(p, 'etat-mini.json'), runsJson(...(o.runs ?? [])));
+    writeFileSync(join(p, 'cadence.yaml'), [
+      ...(o.plafond ? ['lancement:', '  sondes: cat sondes.json', `  machines: [{ id: mini, seuils: { runs: ${o.plafond} } }]`] : []),
+      'moteur:', '  machines:', '    - id: mini', `      places: ${o.places}`,
+      `      lancer: 'echo {machine} {projet}:{lot} >> ${p}/lances.log; ${o.suite}'`, "      etat: 'cat etat-mini.json'", '',
+    ].join('\n'));
+    return p;
+  };
+  const lances = (p: string): string[] => readFileSync(join(p, 'lances.log'), 'utf8').trim().split('\n');
+  const SSH_COUPE = 'echo Connection closed >&2; exit 255';
+  const etatMoteur = (): string => join(home, 'moteur', 'etat.json');
+  /** Où le lancement copie l'état qu'il voit (P1, P2) : un dossier par test, sous le home du test. */
+  const vus = (): string => {
+    mkdirSync(join(home, 'vus'), { recursive: true });
+    return join(home, 'vus');
+  };
+
+  it('P1 (majeur 1) — plafond 3, 2 runs : pendant que le lancement d\'alpha attend ssh, l\'état lu par le lead porte déjà alpha, cadence suivant ne lance pas un 4e run', async () => {
+    // le lancement copie l'état du moteur tel qu'un lecteur le lirait à cet instant, ssh encore en attente
+    const p = mini({ places: 5, plafond: 3, runs: ['L1', 'L2'], suite: `cp ${etatMoteur()} ${vus()}/vu-{projet}.json` });
+    for (const n of ['alpha', 'beta']) await projet(p, n, ['Lot']);
+    await cad(p, T0, 'moteur', 'passe');
+    expect(lances(p)).toEqual(['mini alpha:L1']);
+    const vu = join(vus(), 'vu-alpha.json');
+    expect(JSON.parse(readFileSync(vu, 'utf8')).lances).toMatchObject([{ projet: 'alpha', lot: 'L1', machine: 'mini' }]);
+    // le lead lit cet état-là : 2 runs en cours + alpha en grâce = 3 sous un plafond de 3
+    writeFileSync(etatMoteur(), readFileSync(vu, 'utf8'));
+    expect(runsVivantsParMachine(p, { env: {}, now: T0, home }).get('mini')).toEqual({ enCours: 2, enGrace: 1 });
+    const s = await cad(p, T0, 'suivant');
+    expect(s.code).toBe(1);
+    expect(s.out).toContain('rien : attendre, aucune machine sous les seuils (beta:L1 attend)');
+    expect(s.out).toContain('· 3 runs sur 3 — écartée : 3 runs vivants ≥ plafond 3');
+  });
+
+  it('P2 (majeur 1) — un refus franc retire le lot écrit avant le lancement : l\'état vu au lancement suivant ne porte plus alpha, la place est rendue', async () => {
+    const p = mini({ places: 5, plafond: 3, runs: ['L1', 'L2'], suite: `cp ${etatMoteur()} ${vus()}/vu-{projet}.json; test {projet} != alpha` });
+    for (const n of ['alpha', 'beta']) await projet(p, n, ['Lot']);
+    await cad(p, T0, 'moteur', 'passe');
+    expect(lances(p)).toEqual(['mini alpha:L1', 'mini beta:L1']);
+    const vu = (n: string) => (JSON.parse(readFileSync(join(vus(), `vu-${n}.json`), 'utf8')) as { lances: { projet: string }[] }).lances.map((l) => l.projet);
+    expect(vu('alpha')).toEqual(['alpha']);
+    expect(vu('beta')).toEqual(['beta']);
+    expect(lireEtat(home).lances.map((l) => l.projet)).toEqual(['beta']);
+  });
+
+  it('P3 (majeur 1) — les lecteurs lisent l\'état du moteur après les machines : un lot lancé pendant que la machine répondait est compté et tient son dépôt', () => {
+    const p = tempDir();
+    const pendant = { lances: [{ projet: 'alpha', lot: 'L1', machine: 'mini', a: T0.toISOString() }] };
+    writeFileSync(join(p, 'pendant.json'), JSON.stringify(pendant));
+    // la commande d'état de mini met du temps : le moteur lance alpha (et l'écrit) avant qu'elle réponde, mini ne le montre pas encore
+    const etat = `mkdir -p ${home}/moteur; cp ${p}/pendant.json ${etatMoteur()}; echo []`;
+    writeFileSync(join(p, 'cadence.yaml'), `moteur:\n  machines:\n    - id: mini\n      places: 5\n      lancer: 'true'\n      etat: '${etat}'\n`);
+    expect(existsSync(etatMoteur())).toBe(false);
+    expect(runsVivantsParMachine(p, { env: {}, now: plus(1), home }).get('mini')).toEqual({ enCours: 0, enGrace: 1 });
+    rmSync(etatMoteur());
+    expect(runsDistants(p, [], { env: {}, now: plus(1), home })!.tenus.get('alpha')).toBe('L1 lancé sur mini à 15:10 UTC');
+  });
+
+  it('P4 (majeur 2) — sans seuils.runs : 3 places, 2 runs, alpha rend 255 après avoir démarré : beta ne part pas ; en code 1, beta part', async () => {
+    const p = mini({ places: 3, runs: ['L1', 'L2'], suite: SSH_COUPE });
+    for (const n of ['alpha', 'beta']) await projet(p, n, ['Lot']);
+    const r = await cad(p, T0, 'moteur', 'passe');
+    expect(lances(p)).toEqual(['mini alpha:L1']);
+    expect(r.out).toContain('machine mini : 3/3 places prises, dont 1 par un lancement en échec qui a pu démarrer');
+    expect(r.out).not.toContain('plafond de runs');
+    rmSync(etatMoteur()); // second montage : un moteur neuf
+    const q = mini({ places: 3, runs: ['L1', 'L2'], suite: 'test {projet} != alpha' });
+    for (const n of ['alpha', 'beta']) await projet(q, n, ['Lot']);
+    await cad(q, T0, 'moteur', 'passe');
+    expect(lances(q)).toEqual(['mini alpha:L1', 'mini beta:L1']);
+  });
+
+  it('P5 (majeur 2) — avec seuils.runs, même scénario : plafond 3, 2 runs, alpha rend 255 : beta ne part pas', async () => {
+    const p = mini({ places: 5, plafond: 3, runs: ['L1', 'L2'], suite: SSH_COUPE });
+    for (const n of ['alpha', 'beta']) await projet(p, n, ['Lot']);
+    const r = await cad(p, T0, 'moteur', 'passe');
+    expect(lances(p)).toEqual(['mini alpha:L1']);
+    expect(r.out).toContain('machine mini : 3/5 places prises, dont 1 par un lancement en échec qui a pu démarrer — plafond de runs atteint (2 places laissées libres)');
+  });
+
+  /** 5 places sans plafond ; alpha (deux lots) rend 255, beta part. */
+  const coupe = async (): Promise<string> => {
+    const p = mini({ places: 5, suite: 'case {projet} in alpha) echo Connection closed >&2; exit 255;; esac' });
+    await projet(p, 'alpha', ['Lot 1', 'Lot 2']);
+    await projet(p, 'beta', ['Lot']);
+    return p;
+  };
+
+  it('P6 (majeur 3) — le run qui a rendu 255 entre dans lances : son dépôt est tenu (alpha:L2 n\'est pas tiré), il compte en grâce, il n\'est pas relancé au passage suivant', async () => {
+    const p = await coupe();
+    const r = await cad(p, T0, 'moteur', 'passe');
+    expect(lances(p)).toEqual(['mini alpha:L1', 'mini beta:L1']);
+    expect(r.out).toContain('machine mini : 2/5 places prises, dont 1 par un lancement en échec qui a pu démarrer');
+    expect(lireEtat(home).lances).toMatchObject([{ projet: 'alpha', lot: 'L1', machine: 'mini', douteux: 'code 255 : Connection closed' }, { projet: 'beta', lot: 'L1' }]);
+    expect(lireEtat(home).lances[1]!.douteux).toBeUndefined();
+    // le lead : deux lots en grâce, le dépôt d'alpha tenu
+    expect(runsVivantsParMachine(p, { env: {}, now: plus(1), home }).get('mini')).toEqual({ enCours: 0, enGrace: 2 });
+    expect(runsDistants(p, [], { env: {}, now: plus(1), home })!.tenus.get('alpha')).toBe('L1 lancé sur mini à 15:10 UTC');
+    // passage suivant, pendant la grâce : rien de relancé, ni alpha:L1 ni alpha:L2
+    const r2 = await cad(p, plus(1), 'moteur', 'passe');
+    expect(lances(p)).toEqual(['mini alpha:L1', 'mini beta:L1']);
+    expect(r2.out).toContain('machine mini : 2/5 places prises');
+  });
+
+  it('P7 (majeur 3) — mini montre le run d\'alpha : c\'est un lancement comme un autre, suivi par son id, et ce n\'était pas un refus', async () => {
+    const p = await coupe();
+    await cad(p, T0, 'moteur', 'passe');
+    expect(lireEtat(home).refus).toEqual({ 'alpha:L1': 1 });
+    writeFileSync(join(p, 'etat-mini.json'), JSON.stringify([{ id: 'run-a', projet: 'alpha', lot: 'L1' }, { id: 'run-b', projet: 'beta', lot: 'L1' }]));
+    const r = await cad(p, plus(2), 'moteur', 'passe');
+    expect(r.out).toContain('démarré alpha:L1 sur mini (run run-a) : le lancement en échec de 15:10 UTC avait bien démarré');
+    const e = lireEtat(home);
+    expect(e.lances).toMatchObject([{ projet: 'alpha', lot: 'L1', run: 'run-a' }, { projet: 'beta', lot: 'L1', run: 'run-b' }]);
+    expect(e.lances[0]!.douteux).toBeUndefined();
+    expect(e.refus).toEqual({});
+    expect(lances(p)).toEqual(['mini alpha:L1', 'mini beta:L1']);
+  });
+
+  it('P8 (majeur 3) — jamais vu après la grâce : il n\'avait pas démarré ; ni FINI ni « à récupérer », le lot est tiré de nouveau (refus 2/2)', async () => {
+    const p = await coupe();
+    await cad(p, T0, 'moteur', 'passe');
+    // le lead, la grâce passée (3 min) et avant tout passage : beta attend d'être récupéré, alpha non
+    const d = runsDistants(p, [], { env: {}, now: plus(4), home })!;
+    expect([...d.finis.keys()]).toEqual(['beta:L1']);
+    expect(d.tenus.has('alpha')).toBe(false);
+    const r = await cad(p, plus(4), 'moteur', 'passe');
+    expect(r.out).toContain('non démarré alpha:L1 sur mini : lancement en échec à 15:10 UTC, aucun run vu depuis (3 min de grâce) — de nouveau tirable');
+    expect(r.out).toContain('FINI beta:L1 sur mini');
+    expect(r.out).not.toContain('FINI alpha:L1');
+    expect(lances(p)).toEqual(['mini alpha:L1', 'mini beta:L1', 'mini alpha:L1']);
+    expect(r.out).toContain('refusé alpha:L1 sur mini (2/2)');
+  });
+
+  it('P9 (libellé) — 2 places, plafond 5, alpha rend 255 puis beta part : « 2/2 places prises », sans « plafond de runs atteint »', async () => {
+    const p = mini({ places: 2, plafond: 5, suite: 'case {projet} in alpha) echo Connection closed >&2; exit 255;; esac' });
+    for (const n of ['alpha', 'beta', 'gamma']) await projet(p, n, ['Lot']);
+    const r = await cad(p, T0, 'moteur', 'passe');
+    expect(lances(p)).toEqual(['mini alpha:L1', 'mini beta:L1']);
+    expect(r.out).toContain('machine mini : 2/2 places prises, dont 1 par un lancement en échec qui a pu démarrer');
+    expect(r.out).not.toContain('plafond de runs atteint');
+    expect(r.out).not.toContain('laissée');
+  });
+
+  it('P10 (libellé) — le plafond borne (2 places, plafond 1) : « plafond de runs atteint (1 place laissée libre) » ; deux 255 : le pluriel', async () => {
+    const p = mini({ places: 2, plafond: 1, suite: 'true' });
+    for (const n of ['alpha', 'beta']) await projet(p, n, ['Lot']);
+    expect((await cad(p, T0, 'moteur', 'passe')).out).toContain('machine mini : 1/2 places prises — plafond de runs atteint (1 place laissée libre)');
+    rmSync(etatMoteur()); // second montage : un moteur neuf
+    const q = mini({ places: 2, suite: SSH_COUPE });
+    for (const n of ['alpha', 'beta', 'gamma']) await projet(q, n, ['Lot']);
+    const r = await cad(q, T0, 'moteur', 'passe');
+    expect(lances(q)).toEqual(['mini alpha:L1', 'mini beta:L1']);
+    expect(r.out).toContain('machine mini : 2/2 places prises, dont 2 par des lancements en échec qui ont pu démarrer');
+  });
 });

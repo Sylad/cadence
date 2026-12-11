@@ -20,6 +20,11 @@ export interface Lance {
   lu?: string;
   /** La racine du dépôt du lot lancé, pour le reconnaître parmi les runs du registre local (L1049). */
   depot?: string;
+  /**
+   * Le lancement a échoué mais le run a pu démarrer (code 255 de ssh, délai dépassé) : la cause. Le lot tient sa place et son dépôt pendant
+   * la grâce ; vu en cours sur sa machine, c'est un lancement comme un autre ; jamais vu après la grâce, il est retiré (revue L1049 du 11-12).
+   */
+  douteux?: string;
 }
 
 /** Un projet sauté par le tirage pendant un trou, et pourquoi (dépôt tenu, plan illisible, porte refusée, lot refusé deux fois, lot à intégrer). */
@@ -86,7 +91,11 @@ export function lireEtat(home: string): EtatMoteur {
   }
 }
 
-/** Écrit l'état d'un coup (fichier temporaire puis renommage) : un passage coupé laisse l'état d'avant, jamais un demi-fichier. */
+/**
+ * Écrit l'état d'un coup (fichier temporaire puis renommage) : un passage coupé laisse l'état d'avant, jamais un demi-fichier, et un lecteur
+ * sans verrou (`cadence suivant`, le plafond de runs) lit toujours un état entier. Seul le porteur du verrou du passage écrit ; un passage
+ * écrit chaque lot AVANT de jouer son lancement (revue L1049 du 11-12 : le lead ne lit jamais un état sans un run déjà parti).
+ */
 export function ecrireEtat(home: string, e: EtatMoteur): void {
   mkdirSync(dossierMoteur(home), { recursive: true });
   const tmp = `${fichierEtat(home)}.${process.pid}.tmp`;

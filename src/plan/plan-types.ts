@@ -17,6 +17,9 @@ export interface Note {
 
 export interface Verdict {
   date: Day;
+  /** L1140 r2 : l'heure locale HH:MM du verdict (écrite par raf review / raf ux ; absente d'un verdict plus ancien ou écrit à la main) —
+   * cadence run y place la revue automatique restée en fichier parmi les revues du jour. */
+  time?: string;
   verdict: string;
   /**
    * Revue de code : sha du dernier commit compté du lot au moment du verdict, null s'il n'y en avait

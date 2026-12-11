@@ -1,8 +1,8 @@
 // Ce qu'un verdict de revue dit, lu par la porte de `raf done` (audit.ts) et par l'historique des revues du plan (plan.ts, L1140).
-import { isMap, isSeq, type Document, type YAMLMap } from 'yaml';
+import { isMap, isScalar, isSeq, type Document, type YAMLMap } from 'yaml';
 import { asVerdict, verdicts } from './plan-read.js';
 import { RafError, type Verdict } from './plan-types.js';
-import { cleRevue, conforme, nonConforme } from '../../scripts/revue-cle.mjs';
+import { cleRevue, nonConforme, poser } from '../../scripts/revue-cle.mjs';
 
 /** Un texte de verdict de revue COMMENCE par « non conforme » / « not compliant » (ponctuation et guillemets d'ouverture admis ; le mot « conforme » dedans ne
  * compte pas) ; « conforme après 1 correction » reste conforme, même s'il cite la formule plus loin. Règle partagée avec cadence run (scripts/revue-cle.mjs). */
@@ -16,42 +16,41 @@ export const isNonConformingVerdict = (text: string): boolean => nonConforme(tex
 export const cleVerdict = (v: Verdict): string => cleRevue(v);
 
 /**
- * L1140 : les revues non conformes remplacées quand `nouveau` prend la place de `ancien`, la liste `avant` déjà au plan comprise. Seul un verdict
- * conforme les efface (revue r1 : « indécis : … » n'efface rien, comme l'escalade de cadence run) ; sinon `ancien`, s'il est non conforme et n'est pas
- * la même revue que `nouveau`, s'y ajoute ; une revue déjà dans la liste, ou la même que `nouveau`, n'y est qu'une fois (un verdict en attente appliqué
- * après un plus récent ne double rien).
+ * L1140 : l'historique du lot quand `nouveau` prend la place de `ancien` — les revues remplacées, dans l'ordre (scripts/revue-cle.mjs, `poser`, la
+ * règle que cadence run rejoue). Revue r2 : une conforme remplacée y reste, et un verdict conforme n'efface plus la liste — le compte des non conformes
+ * repart de la dernière conforme (`chaine`), et une conforme rejouée après des revues plus récentes se reconnaît. Une non conforme de la même revue
+ * que `nouveau` n'y est qu'une fois (un verdict en attente appliqué après un plus récent ne double rien).
  */
 export function revuesRemplacees(avant: Verdict[], ancien: Verdict | undefined, nouveau: Verdict): Verdict[] {
-  if (conforme(nouveau.verdict)) return [];
-  const liste = [...avant, ...(ancien && isNonConformingVerdict(ancien.verdict) ? [ancien] : [])].filter((v) => isNonConformingVerdict(v.verdict));
-  const vues = new Set([cleVerdict(nouveau)]);
-  return liste.filter((v) => {
-    const k = cleVerdict(v), neuve = !vues.has(k);
-    vues.add(k);
-    return neuve;
-  });
+  return poser(avant, ancien, nouveau).avant;
 }
+
+/** Le début du refus d'un verdict périmé : `raf attente appliquer` le reconnaît et retire l'écriture de l'attente (revue r2). */
+export const VERDICT_PERIME = 'verdict périmé';
 
 /**
  * Revue r1 (Codex) : un verdict conforme qui reprend une revue déjà remplacée (même clé qu'une revue de l'historique, autre que la revue courante) est
- * périmé — appliqué en retard depuis le plan en attente, ou rejoué après une coupure : il effacerait l'historique et ouvrirait la porte de raf done sur une
- * revue non conforme plus récente. Rend le refus à dire, ou null.
+ * périmé — appliqué en retard depuis le plan en attente, ou rejoué après une coupure : il ouvrirait la porte de raf done sur une revue non conforme
+ * plus récente et remettrait le compte de cadence run à zéro. Rend le refus à dire, ou null.
  */
 function verdictPerime(lot: string, avant: Verdict[], ancien: Verdict | undefined, nouveau: Verdict): string | null {
-  if (!conforme(nouveau.verdict) || !ancien) return null;
-  const k = cleVerdict(nouveau);
-  if (k === cleVerdict(ancien) || !avant.some((v) => cleVerdict(v) === k)) return null;
+  if (!ancien || !poser(avant, ancien, nouveau).perime) return null;
   const sur = (v: Verdict) => (v.commit ? ` sur ${v.commit}` : '');
-  return `verdict périmé : la revue de ${lot}${sur(nouveau)} a déjà été remplacée par celle du ${ancien.date}${sur(ancien)} (« ${ancien.verdict} ») — `
+  return `${VERDICT_PERIME} : la revue de ${lot}${sur(nouveau)} a déjà été remplacée par celle du ${ancien.date}${sur(ancien)} (« ${ancien.verdict} ») — `
     + `rien n'est écrit ; relire le travail courant puis raf review ${lot} "<verdict>"`;
 }
-
 const js = (n: unknown): unknown => (isMap(n) || isSeq(n) ? n.toJSON() : n);
-const enLigne = (doc: Document, v: unknown) => { const n = doc.createNode(v) as YAMLMap; n.flow = true; return n; };
+/** En ligne (`{ date: …, verdict: … }`) ; l'heure entre guillemets : `15:02` nu est un nombre pour un lecteur YAML 1.1 (raf.py). */
+const enLigne = (doc: Document, v: unknown) => {
+  const n = doc.createNode(v) as YAMLMap, heure = n.get('time', true);
+  n.flow = true;
+  if (isScalar(heure)) heure.type = 'QUOTE_DOUBLE';
+  return n;
+};
 
 /**
- * Pose le verdict `entree` sous `cle` (`review` ou `ux`) du nœud du lot ; L1140 : la revue non conforme qu'il remplace va à `prior_reviews`
- * (`prior_ux`), effacé quand il n'en reste aucune (revuesRemplacees).
+ * Pose le verdict `entree` sous `cle` (`review` ou `ux`) du nœud du lot ; L1140 : la revue qu'il remplace va à `prior_reviews` (`prior_ux`),
+ * absent tant qu'aucune n'a été remplacée (revuesRemplacees).
  */
 export function poserVerdict(doc: Document, lot: YAMLMap, cle: 'review' | 'ux', entree: Verdict): void {
   const avant = cle === 'review' ? 'prior_reviews' : 'prior_ux';

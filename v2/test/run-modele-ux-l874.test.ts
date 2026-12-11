@@ -11,6 +11,9 @@ import { PLAN_EN_ATTENTE } from '../../scripts/arbre-non-commite.mjs';
 import { commite, depot, fauxClaude, io } from './run-outils.js';
 import { dossierTemp } from './temp.js';
 
+/** L1140 r2 : une revue en attente porte l'heure locale où elle a été tapée (ici 12:00 UTC). */
+const MIDI = ((d) => `${`${d.getHours()}`.padStart(2, '0')}:${`${d.getMinutes()}`.padStart(2, '0')}`)(new Date('2026-11-14T12:00:00.000Z'));
+
 type Appels = { args: string[]; env: NodeJS.ProcessEnv }[];
 const modeles = (a: Appels) => a.map((x) => x.args[x.args.indexOf('--model') + 1]);
 const relire = (e: Etat) => JSON.parse(readFileSync(e.fichier, 'utf8')) as Etat;
@@ -90,8 +93,8 @@ describe('cadence run : revues UX comptées pour l\'escalade (L874)', () => {
     const ecrire = (argvs: string[][]) => writeFileSync(join(repo, PLAN_EN_ATTENTE),
       stringify(argvs.map((argv) => ({ date: '2026-11-25T12:00:00.000Z', tenu: 'cadence run 20261125-1 (L9)', argv }))));
     ecrire([['ux', 'L1', UX2.verdict], ['ux', 'L2', 'non conforme : autre lot']]);
-    expect(revueDuPlan(repo, 'L1', fauxRaf({ ux: UX1 }))).toEqual({ ux: { ...UX2, en_attente: true, ux: true }, precedentes: [{ ...UX1, ux: true }] });
+    expect(revueDuPlan(repo, 'L1', fauxRaf({ ux: UX1 }))).toEqual({ ux: { ...UX2, en_attente: true, time: MIDI, ux: true }, precedentes: [{ ...UX1, ux: true }] });
     ecrire([['ux', 'L1', UX2.verdict], ['ux', 'L1', 'conforme']]);
-    expect(revueDuPlan(repo, 'L1', fauxRaf({ ux: UX1 }))).toEqual({ ux: { date: '2026-11-25', verdict: 'conforme', en_attente: true, ux: true } });
+    expect(revueDuPlan(repo, 'L1', fauxRaf({ ux: UX1 }))).toEqual({ ux: { date: '2026-11-25', verdict: 'conforme', en_attente: true, time: MIDI, ux: true } });
   });
 });

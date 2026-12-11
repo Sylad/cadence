@@ -328,12 +328,15 @@ export class Plan {
     return true;
   }
 
+  /** L1140 r2 : l'heure locale HH:MM des verdicts que ce plan va noter (posée par raf review / raf ux) ; absente, aucune n'est écrite. */
+  verdictTime?: string;
+
   private recordVerdict(key: 'ux' | 'review', label: string, lotId: string, entry: Verdict): void {
     this.writable();
     if (lotId.includes('/')) throw new RafError(`${label} se note sur un lot, pas une sous-tâche`);
     // Un verdict vide ouvrirait la porte sans rien dire de la revue.
     if (entry.verdict.trim() === '') throw new RafError(`verdict vide : ${label} attend son verdict — raf ${key} ${lotId} "verdict"`);
-    poserVerdict(this.doc, this.lotNode(lotId), key, entry); // L1140 : la non conforme remplacée va à prior_reviews (prior_ux)
+    poserVerdict(this.doc, this.lotNode(lotId), key, { ...entry, ...(this.verdictTime ? { time: this.verdictTime } : {}) }); // L1140 : la non conforme remplacée va à prior_reviews (prior_ux)
   }
 
   lots(): Lot[] {

@@ -2,7 +2,8 @@
 // sous un cadence run dont le worktree ne touche pas ce qu'elle écrit, elle passe tout de suite.
 import { carryRenumbered, checkRegistryWrite, deferNewDemande, isRegistryWrite, registryCommittedNext, retainedByFailedNew } from './demande-commands.js';
 import { writeCommitter } from './attente-commit.js';
-import { reviewedAt, seenArgs } from './gates.js';
+import { reviewedAt, seenArgs, verdictQueuedAt } from './gates.js';
+import { VERDICT_PERIME } from '../plan/verdict.js';
 import { dirname } from 'node:path';
 import { ARCHIVE_DIR } from '../plan/archive.js';
 import { applyPending, deferPlanWrite, type Holder, holderHere, PENDING_PLAN, type PendingWrite, playUntilStuck, readPending, retainingFiles, retains } from '../repo/repo-held.js';
@@ -119,6 +120,22 @@ function freshPlan(c: EarlyCtx): Plan | null {
 }
 
 /**
+ * Joue une écriture de l'attente ; un verdict (raf review, raf ux) garde l'instant où il a été tapé (verdictQueuedAt, L1140 r2). Un verdict périmé ne
+ * passera jamais — resté en attente, cadence run le relisait comme la dernière revue du lot : il est écarté (code 0, rien d'écrit), sa raison dite.
+ */
+function playVerdict<T>(w: PendingWrite, outs: string[], errs: string[], play: () => T): T | 0 {
+  verdictQueuedAt(typeof w.date === 'string' && w.date ? new Date(w.date) : null);
+  try {
+    const code = play(), perime = errs.find((l) => l.startsWith(`raf: ${VERDICT_PERIME}`));
+    if (code === 0 || !perime) return code;
+    outs.push(`raf ${w.argv.join(' ')} écarté : ${perime.replace(/^raf: /, '')} — retiré du plan en attente`);
+    return 0;
+  } finally {
+    verdictQueuedAt(null);
+  }
+}
+
+/**
  * Joue les écritures en attente avec `run` (des commandes synchrones : add, note, start, done, review, ux, demande) ;
  * un start sans objet est retiré sans être joué. Les entrées du registre qu'elles créent ou modifient sont commitées ;
  * chaque écriture jouée est commitée aussitôt, plan et registre, au message habituel de raf — un commit refusé arrête
@@ -139,7 +156,7 @@ function apply(c: EarlyCtx, run: Run, first: PendingWrite[] = []): number {
       const before = commits.before();
       // L'erreur de l'écriture est gardée pour la ligne de fin, qui la dit avec l'écriture restée en attente.
       const errs: string[] = [], outs: string[] = [];
-      const code = run(argv, { ...c.io, out: (l) => outs.push(l), err: (l) => errs.push(l) });
+      const code = playVerdict(w, outs, errs, () => run(argv, { ...c.io, out: (l) => outs.push(l), err: (l) => errs.push(l) }));
       // Un add qui reçoit un autre id que celui annoncé à la mise en attente le dit en tête (L828).
       if (code === 0) {
         const moved = renumbered(w, outs);

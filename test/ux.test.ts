@@ -43,7 +43,7 @@ describe('revue UX', () => {
     expect((await raf(dir, 'ux', 'L1', 'conforme', 'après', 'correction', 'du', 'contraste')).code).toBe(0);
     const yaml = readFileSync(join(dir, '.cadence/raf.yaml'), 'utf8');
     expect(yaml).toContain('uxSince: 2026-09-28');
-    expect(yaml).toContain('ux: { date: 2026-09-28, verdict: conforme après correction du contraste }');
+    expect(yaml).toContain('ux: { date: 2026-09-28, verdict: conforme après correction du contraste, time: "10:00" }');
     expect((await raf(dir, 'check')).out).not.toContain('revue UX');
   });
 

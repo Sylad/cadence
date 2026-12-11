@@ -6,7 +6,8 @@
 // (`raf ux`, plan et plan en attente) compte comme la revue de code — deux revues UX non conformes passent le run suivant sur Fable. L1005 : sur un plan en
 // lecture seule (sans raf review), chaque relance après un run intégré du lot est une passe de correction, et la 3e passe part en Fable.
 // L1140 : les revues non conformes que le plan garde (prior_reviews : runs délégués compris) et les runs lancés depuis un worktree du dépôt comptent aussi ;
-// revue r1 : règle du plan (scripts/revue-cle.mjs) et revue automatique déposée en fichier (scripts/revue-auto.mjs).
+// revue r1 : règle du plan (scripts/revue-cle.mjs) et revue automatique déposée en fichier (scripts/revue-auto.mjs) ; revue r2 : le plan en attente et
+// le fichier sont posés comme le plan les poserait (sequence), à leur heure.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -18,16 +19,17 @@ import type { Jetons } from '../../../scripts/jetons-session.mjs';
 import { departAuPlafond, type Plafond } from '../../../scripts/plafond-escalade.mjs'; // plafond de coût du lot avant Fable
 import { escaladeLectureSeule, planEnLectureSeule, runsIntegres } from '../../../scripts/plan-lecture-seule.mjs'; // L1005
 import { depotPrincipal, noterDossierRuns, revuesDuLotListe, runsDuLot as lireRuns } from '../../../scripts/runs-du-lot.mjs'; // L1140
-import { chaine, nonConforme as nonConformeTexte } from '../../../scripts/revue-cle.mjs'; // L1140 r1 : la règle du plan
+import { nonConforme as nonConformeTexte } from '../../../scripts/revue-cle.mjs'; // L1140 r1 : la règle du plan
 import { revueApresIntegre as apresIntegre, revuesNonConformes as distinctes } from '../../../scripts/revues-distinctes.mjs'; // L1140 r1
-import { avecFichier, lectureStable, revueAuto } from '../../../scripts/revue-auto.mjs'; // L1140 r1
+import { lectureStable, revueAuto, sequence } from '../../../scripts/revue-auto.mjs'; // L1140 r1
 
 export { depotPrincipal, noterDossierRuns }; export const PASSE_FABLE = 3;
 export const REVUES_FABLE = 2;
 /** `en_attente` : lue dans le plan en attente au lancement, pas encore appliquée au plan ; `ux` : revue UX (`raf ux`), sinon revue de code ;
- * `repos` : shas des dépôts voisins relus (lot multidépôt) ; `auto` : revue automatique lue dans son fichier, pas au plan (L1140 r1). */
+ * `repos` : shas des dépôts voisins relus (lot multidépôt) ; `auto` : revue automatique lue dans son fichier, pas au plan (L1140 r1) ; `time` : son
+ * heure locale HH:MM (écrite par raf, la mise en attente ou le fichier ; L1140 r2). */
 export interface Revue {
-  date: string; verdict: string; commit?: string | null; repos?: Record<string, string | null>; en_attente?: boolean; ux?: true; auto?: true;
+  date: string; time?: string; verdict: string; commit?: string | null; repos?: Record<string, string | null>; en_attente?: boolean; ux?: true; auto?: true;
 }
 /** Ce que l'état d'un run garde pour l'aiguillage (sous-ensemble de Etat, run.ts). */
 export interface RunDuLot {
@@ -44,11 +46,15 @@ export const nonConforme = (verdict: string) => nonConformeTexte(verdict);
 /** La revue qu'écrira un `raf review <lot> <verdict…> --vu <sha|aucun>` mis en attente (format de src/repo/repo-held.ts), ou null. L'argv est celui
  * que raf a reçu : il se lit avec la table d'options de raf, sans quoi la valeur d'une option (--file x.yaml) se prendrait pour le lot. */
 function revueEnAttente(w: { date: string; argv: string[] }, lot: string): Revue | null {
-  const d = new Date(w.date), jour = `${d.getFullYear()}-${`${d.getMonth() + 1}`.padStart(2, '0')}-${`${d.getDate()}`.padStart(2, '0')}`;
+  const d = new Date(w.date), deux = (n: number) => `${n}`.padStart(2, '0'), jour = `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`;
   const { values, positionals } = parseArgs({ args: w.argv, allowPositionals: true, options: OPTIONS_RAF });
-  const [cmd, id, ...mots] = positionals, vu = values.vu;
-  if (cmd === 'ux' && id === lot && mots.length) return { date: jour, verdict: mots.join(' '), en_attente: true, ux: true };
-  return cmd === 'review' && id === lot && mots.length ? { date: jour, verdict: mots.join(' '), commit: !vu || vu === 'aucun' ? null : vu, en_attente: true } : null;
+  const [cmd, id, ...mots] = positionals, sha = (v?: string) => (!v || v === 'aucun' ? null : v);
+  if (id !== lot || !mots.length || (cmd !== 'ux' && cmd !== 'review')) return null;
+  const r = { date: jour, time: `${deux(d.getHours())}:${deux(d.getMinutes())}`, verdict: mots.join(' '), en_attente: true as const };
+  if (cmd === 'ux') return { ...r, ux: true };
+  // r2 : les dépôts voisins relus (`--vu-depot <dépôt>=<sha|aucun>`, src/cli/gates.ts) font partie de la revue, comme au plan.
+  const voisins = (values['vu-depot'] ?? []).map((v) => [v.slice(0, v.lastIndexOf('=')), sha(v.slice(v.lastIndexOf('=') + 1))] as const);
+  return { ...r, commit: sha(values.vu), ...(voisins.length ? { repos: Object.fromEntries(voisins) } : {}) };
 }
 
 /** Les `raf review` et `raf ux` du lot mises en attente, dans l'ordre ; `erreur` si le fichier ne se lit pas. */
@@ -77,8 +83,8 @@ export const revueDuPlan = (repo: string, lot: string, raf: string): RevuesDuPla
 
 function lireDuPlan(repo: string, lot: string, raf: string): RevuesDuPlan {
   const attente = revuesEnAttente(repo, lot), auto = revueDuFichier(repo, lot), avec = (p: DuPlan): RevuesDuPlan => {
-    const code = chaine([...avecFichier([...(p.avant ?? []), ...(p.revue ? [p.revue] : [])], auto.revue), ...attente.revues.filter((r) => !r.ux)]);
-    const ux = chaine([...[...(p.avantUx ?? []), ...(p.ux ? [p.ux] : [])].map((r) => ({ ...r, ux: true as const })), ...attente.revues.filter((r) => r.ux)]);
+    const code = sequence([...(p.avant ?? []), ...(p.revue ? [p.revue] : [])], attente.revues.filter((r) => !r.ux), auto.revue);
+    const ux = sequence([...(p.avantUx ?? []), ...(p.ux ? [p.ux] : [])].map((r) => ({ ...r, ux: true as const })), attente.revues.filter((r) => r.ux));
     const precedentes = [...code.precedentes, ...ux.precedentes], erreur = [p.erreur, attente.erreur, auto.erreur].filter(Boolean).join(' ; ');
     return { ...(code.derniere ? { revue: code.derniere } : {}), ...(ux.derniere ? { ux: ux.derniere } : {}),
       ...(precedentes.length ? { precedentes } : {}), ...(erreur ? { erreur } : {}), ...(planEnLectureSeule(repo) ? { lectureSeule: true } : {}) };

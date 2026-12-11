@@ -66,7 +66,7 @@ describe('revue de code', () => {
     const yaml = planOf(dir);
     expect(yaml).toContain('reviewSince: 2026-09-28');
     expect(yaml.indexOf('reviewSince:')).toBeLessThan(yaml.indexOf('lots:'));
-    expect(yaml).toMatch(/review: \{ date: 2026-09-28, verdict: conforme après 1 correction, commit: [0-9a-f]{40} \}/);
+    expect(yaml).toMatch(/review: \{ date: 2026-09-28, verdict: conforme après 1 correction, commit: [0-9a-f]{40}, time: "10:00" \}/);
     expect((await raf(dir, 'check')).out).toBe('✓ plan et historique cohérents');
   });
 
@@ -203,7 +203,7 @@ describe('revue de code liée au commit relu', () => {
   it('le verdict note le dernier commit du lot ; un commit ultérieur ferme la porte, une nouvelle revue la rouvre', async () => {
     const dir = await lotWithCommit();
     await raf(dir, 'review', 'L1', 'conforme');
-    expect(planOf(dir)).toContain(`review: { date: 2026-09-28, verdict: conforme, commit: ${head(dir)} }`);
+    expect(planOf(dir)).toContain(`review: { date: 2026-09-28, verdict: conforme, commit: ${head(dir)}, time: "10:00" }`);
 
     commit(dir, 'fix(L1): oubli', '2026-09-28T11:00:00');
     const refused = await raf(dir, 'done', 'L1');
@@ -212,7 +212,7 @@ describe('revue de code liée au commit relu', () => {
     expect(planOf(dir)).not.toContain('status: done');
 
     await raf(dir, 'review', 'L1', 'conforme', 'après', 'relecture');
-    expect(planOf(dir)).toContain(`review: { date: 2026-09-28, verdict: conforme après relecture, commit: ${head(dir)} }`);
+    expect(planOf(dir)).toContain(`review: { date: 2026-09-28, verdict: conforme après relecture, commit: ${head(dir)}, time: "10:00" }`);
     expect((await raf(dir, 'done', 'L1')).code).toBe(0);
   });
 
@@ -296,7 +296,7 @@ describe('revue de code liée au commit relu', () => {
     await raf(dir, 'start', 'L2');
     await raf(dir, 'review', 'L1', 'rien à relire');
     await raf(dir, 'review', 'L2', 'rien à relire');
-    expect(planOf(dir)).toContain('review: { date: 2026-09-28, verdict: rien à relire, commit: null }');
+    expect(planOf(dir)).toContain('review: { date: 2026-09-28, verdict: rien à relire, commit: null, time: "10:00" }');
     expect((await raf(dir, 'done', 'L2')).code).toBe(0);
     commit(dir, 'feat(L1): cache', '2026-09-28T10:00:00');
     expect((await raf(dir, 'done', 'L1')).err).toBe(STALE);

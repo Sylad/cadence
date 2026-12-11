@@ -8,14 +8,14 @@ export const nonConforme = (texte) => /^[^\p{L}\p{N}]*(?:non[\s-]*conforme|not\s
 /** Le verdict COMMENCE par « conforme » / « compliant » (« conforme après 1 correction » compris) ; « indécis : … » n'est ni l'un ni l'autre. */
 export const conforme = (texte) => /^[^\p{L}\p{N}]*(?:conforme|compliant)/iu.test(texte);
 
-/** Le sha (7 premiers caractères : un sha court de git ou de 8 se reconnaît) de la revue automatique qu'un verdict cite (« revue auto b5629dd9 », « revue auto r2 51d98f63 »), ou null. */
+/** Le sha, tel que cité (7 à 40 caractères, en minuscules), de la revue automatique qu'un verdict cite (« revue auto b5629dd9 », « revue auto r2 51d98f63 »), ou null. */
 export function shaRevueAuto(texte) {
   const m = /revue auto (?:r\d+ )?([0-9a-f]{7,40})\b/i.exec(texte);
-  return m ? m[1].slice(0, 7).toLowerCase() : null;
+  return m ? m[1].toLowerCase() : null;
 }
 
 /**
- * La clé d'une revue : deux verdicts de même clé sont la même revue (réécrite, précisée, rejouée). Dans l'ordre :
+ * La clé d'une revue : deux verdicts de même clé (memeCle) sont la même revue (réécrite, précisée, rejouée). Dans l'ordre :
  * - le verdict cite une revue automatique (`revue auto <sha>`) : ce sha — la revue que le moteur a déposée en fichier et celle que raf review a reportée
  *   sur main (autre commit) sont une seule revue ;
  * - le commit relu, avec le sha de chaque dépôt voisin (`repos`) : deux revues d'un lot multidépôt au même commit principal et à des voisins différents
@@ -30,6 +30,39 @@ export function cleRevue(r) {
     return `@${r.commit}${voisins.length ? `+${JSON.stringify(voisins)}` : ''}`;
   }
   return `${r.date}|${String(r.verdict).trim()}`;
+}
+
+/** Une clé de revue automatique, avec ce qui la précède (l'ancre d'une revue UX, scripts/revues-distinctes.mjs) : le sha cité est en fin de clé. */
+const AUTO = /^((?:ux\|[^|]*\|)?auto\|)([0-9a-f]+)$/;
+/**
+ * Deux clés sont la même revue : égales, ou deux revues automatiques dont un sha cité est le début de l'autre (« revue auto 087e420 » tapé court et
+ * `sha: 087e4202` du fichier). Revue r2 : la clé ne tronque plus le sha à 7 caractères — abcdef01 et abcdef02, deux commits, étaient une seule revue.
+ */
+export function memeCle(a, b) {
+  if (a === b) return true;
+  const x = AUTO.exec(a), y = AUTO.exec(b);
+  return !!x && !!y && x[1] === y[1] && (x[2].startsWith(y[2]) || y[2].startsWith(x[2]));
+}
+
+/**
+ * Le verdict `nouveau` posé sur un lot dont la revue courante est `ancien` et l'historique `avant` (les revues remplacées, dans l'ordre, conformes
+ * comprises) : la règle du plan (src/plan/verdict.ts), rejouée par l'escalade de cadence run sur le plan en attente et la revue auto du fichier.
+ * - même revue que la courante : elle la précise, l'historique ne bouge pas ;
+ * - verdict conforme qui reprend une revue déjà remplacée (appliqué en retard, rejoué après une coupure) : `perime`, rien ne change — revue r2 :
+ *   l'historique garde aussi les conformes remplacées, sans quoi une conforme rejouée après deux non conformes plus récentes les effaçait ;
+ * - sinon la courante rejoint l'historique ; une non conforme de la même revue que `nouveau` (ou qu'une entrée déjà gardée) n'y est qu'une fois.
+ */
+export function poser(avant, ancien, nouveau) {
+  if (!ancien) return { avant, courante: nouveau };
+  const k = cleRevue(nouveau), meme = (v, cle) => memeCle(cleRevue(v), cle);
+  if (meme(ancien, k)) return { avant, courante: nouveau };
+  if (conforme(nouveau.verdict) && avant.some((v) => meme(v, k))) return { perime: true, avant, courante: ancien };
+  const garde = [];
+  for (const v of [...avant, ancien]) {
+    if (!conforme(v.verdict) && (meme(v, k) || garde.some((g) => !conforme(g.verdict) && meme(g, cleRevue(v))))) continue;
+    garde.push(v);
+  }
+  return { avant: garde, courante: nouveau };
 }
 
 /** La dernière revue d'une séquence (dans l'ordre) et les non conformes qu'elle remplace : seule une revue conforme remet à zéro, comme au plan

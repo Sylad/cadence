@@ -1,7 +1,7 @@
 // Les revues non conformes distinctes d'un lot, pour l'escalade vers Fable de cadence run (v2/src/run/escalade.ts, L726, L748, L874, L1140).
 // L1140 (revue r1) : la clé d'une revue est celle du plan (scripts/revue-cle.mjs) ; avant, l'escalade avait la sienne et comptait pour une deux revues
 // que le plan gardait. JavaScript sans dépendance de src/, comme scripts/runs-du-lot.mjs : v2 l'importe hors de son rootDir.
-import { cleRevue, nonConforme } from './revue-cle.mjs';
+import { cleRevue, memeCle, nonConforme } from './revue-cle.mjs';
 
 /**
  * Une revue est la clé du plan : la revue auto qu'elle cite, sinon le commit revu et ses voisins (une revue en attente, datée de sa mise en attente,
@@ -9,7 +9,7 @@ import { cleRevue, nonConforme } from './revue-cle.mjs';
  * l'état qu'elle a regardé, le dernier run intégré avant le run qui la voit (`ancre`, revue L874) — deux « non conforme » identiques du même jour
  * séparés par un run intégré sont deux revues.
  */
-const cle = (r, ancre) => (r.ux ? `ux|${cleRevue(r)}|${ancre}` : cleRevue(r));
+const cle = (r, ancre) => (r.ux ? `ux|${ancre}|${cleRevue(r)}` : cleRevue(r));
 /** Le début du dernier run intégré du lot lancé avant `avant` (tous sans `avant`) ; '' sans run intégré. */
 const ancre = (runs, avant) =>
   runs.filter((r) => r.etat === 'integre' && (avant === undefined || (r.debut ?? '') < avant)).map((r) => r.debut ?? '').sort().at(-1) ?? '';
@@ -23,12 +23,18 @@ const vues = (r) => [r.revue, r.revue_ux && { ...r.revue_ux, ux: true }].filter(
  */
 export function revuesNonConformes(runs, revue, precedentes = []) {
   const maintenant = ancre(runs), vuesRuns = runs.flatMap((x) => vues(x).map((r) => ({ r, a: ancre(runs, x.debut ?? '') })));
-  const ancreVue = new Map();
-  for (const { r, a } of vuesRuns) if (!ancreVue.has(cleRevue(r))) ancreVue.set(cleRevue(r), a);
+  const ancreVue = (r) => vuesRuns.find((v) => memeCle(cleRevue(v.r), cleRevue(r)))?.a;
   const toutes = [...vuesRuns.map(({ r, a }) => [cle(r, a), r]),
-    ...precedentes.map((r) => [cle(r, ancreVue.get(cleRevue(r)) ?? maintenant), r]),
+    ...precedentes.map((r) => [cle(r, ancreVue(r) ?? maintenant), r]),
     ...[revue ?? []].flat().map((r) => [cle(r, maintenant), r])].filter(([, r]) => nonConforme(r.verdict));
-  return [...new Map(toutes).values()];
+  // la même revue lue deux fois (memeCle) compte une fois, sous sa dernière forme et à sa première place
+  const distinctes = [];
+  for (const [k, r] of toutes) {
+    const deja = distinctes.find((d) => memeCle(d.k, k));
+    if (deja) deja.r = r;
+    else distinctes.push({ k, r });
+  }
+  return distinctes.map((d) => d.r);
 }
 
 /**
@@ -39,5 +45,5 @@ export function revueApresIntegre(runs, revue) {
   const integre = runs.filter((r) => r.etat === 'integre').map((r) => r.debut ?? '').sort().at(-1);
   if (!revue || integre === undefined) return false;
   const c = cle(revue, ancre(runs));
-  return !runs.some((r) => (r.debut ?? '') <= integre && vues(r).some((v) => cle(v, ancre(runs, r.debut ?? '')) === c));
+  return !runs.some((r) => (r.debut ?? '') <= integre && vues(r).some((v) => memeCle(cle(v, ancre(runs, r.debut ?? '')), c)));
 }

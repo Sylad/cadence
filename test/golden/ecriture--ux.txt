@@ -14,4 +14,4 @@ index <sha>..<sha> 100644
      visible: true
      screen: page
      created: 2026-12-01
-+    ux: { date: 2026-12-01, verdict: conforme }
++    ux: { date: 2026-12-01, verdict: conforme, time: "10:00" }

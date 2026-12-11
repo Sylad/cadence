@@ -5,7 +5,7 @@ import { readHookConfig } from '../hook/hook-config.js';
 import { PorteRefusee, readPorteConfig } from '../porte/porte-config.js';
 import { repoShas, resolveLotRepos } from '../repo/repos.js';
 import { exemptPlanOnly, isPlanOnly, lotRunWork, lotWork, ownFiles } from '../plan/audit.js';
-import { type Day } from '../dates.js';
+import { toDay, type Day } from '../dates.js';
 import { PLAN_ACTIONS } from '../plan/plan-commit.js';
 import { printUncommittedPlan } from '../plan/plan-uncommitted.js';
 import { derivedRefusal } from '../plan/derived-guard.js';
@@ -48,6 +48,23 @@ function checkGateUsage(kind: keyof typeof GATES, rest: string[]): void {
   if (rest[0] !== 'enable' && rest.length < 2) throw new RafError(`usage : raf ${kind} <lot> "verdict"`);
 }
 
+/** L'instant où un verdict joué depuis le plan en attente a été tapé (posé par `raf attente appliquer` le temps de le jouer) ; null hors de là. */
+let queuedAt: Date | null = null;
+export function verdictQueuedAt(at: Date | null): void {
+  queuedAt = at;
+}
+
+/**
+ * L1140 r2 : l'heure locale HH:MM écrite avec le verdict — cadence run y place la revue automatique restée en fichier parmi les revues du jour. Un
+ * verdict joué depuis l'attente garde l'heure où il a été tapé, 00:00 s'il l'a été un jour d'avant (son jour au plan est celui de l'application) ;
+ * rien quand le jour du verdict n'est pas celui de l'horloge (RAF_TODAY).
+ */
+function verdictTime(today: Day, now: Date): string | undefined {
+  const at = queuedAt && !Number.isNaN(queuedAt.getTime()) ? queuedAt : now, day = toDay(at);
+  if (day > today) return undefined;
+  return day < today ? (queuedAt ? '00:00' : undefined) : `${`${at.getHours()}`.padStart(2, '0')}:${`${at.getMinutes()}`.padStart(2, '0')}`;
+}
+
 /** `seen` : ce que la revue a relu quand elle a été tapée (revue mise en attente), sinon lu maintenant. */
 function gate(
   kind: keyof typeof GATES, rest: string[], loadPlan: () => Plan, root: string, today: Day, io: Io,
@@ -63,6 +80,7 @@ function gate(
   }
   // Le plan refuse lui-même une sous-tâche, un verdict vide, un lot inconnu.
   const verdict = rest.slice(1).join(' ');
+  plan.verdictTime = verdictTime(today, io.now());
   if (kind === 'ux') plan.recordUx(rest[0], verdict, today);
   // Le verdict vaut jusqu'au dernier commit compté du lot ; un plan en lecture seule refuse sans lire git.
   else {

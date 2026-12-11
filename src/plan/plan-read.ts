@@ -149,6 +149,9 @@ function historique(raw: Record<string, unknown>): Pick<Lot, 'priorReviews' | 'p
   return { ...(code.length ? { priorReviews: code } : {}), ...(ux.length ? { priorUx: ux } : {}) };
 }
 
+/** L1140 r2 : l'heure d'un verdict (`time: "HH:MM"`), en fin d'entrée ; rien si elle est absente ou mal formée. */
+const timeOf = (t: unknown): { time?: string } => (typeof t === 'string' && /^\d{2}:\d{2}$/.test(t) ? { time: t } : {});
+
 export function asVerdict(raw: unknown): Verdict | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const v = raw as Record<string, unknown>;
@@ -167,5 +170,5 @@ export function asVerdict(raw: unknown): Verdict | undefined {
   if (r && typeof r === 'object' && !Array.isArray(r) && r.de != null && r.vers != null) {
     verdict.reporte = { de: String(r.de), vers: String(r.vers), patchId: String(r.patchId ?? '') };
   }
-  return verdict;
+  return { ...verdict, ...timeOf(v.time) };
 }

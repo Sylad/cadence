@@ -11,6 +11,9 @@ import { PLAN_EN_ATTENTE } from '../../scripts/arbre-non-commite.mjs';
 import { commite, depot, fauxClaude, io } from './run-outils.js';
 import { dossierTemp } from './temp.js';
 
+/** L1140 r2 : une revue en attente porte l'heure locale où elle a été tapée (ici 12:00 UTC). */
+const MIDI = ((d) => `${`${d.getHours()}`.padStart(2, '0')}:${`${d.getMinutes()}`.padStart(2, '0')}`)(new Date('2026-11-14T12:00:00.000Z'));
+
 const relire = (e: Etat) => JSON.parse(readFileSync(e.fichier, 'utf8')) as Etat;
 function fauxRaf(revue?: Revue | null): string {
   const f = join(dossierTemp('raf-'), 'raf.mjs');
@@ -27,7 +30,7 @@ function attente(repo: string, ecritures: { date: string; argv: string[] }[] | s
 // Midi UTC : le même jour en heure locale sous tout fuseau de -11 h à +11 h.
 const NC1: Revue = { date: '2026-11-13', verdict: 'non conforme : test manquant', commit: 'aaa' };
 const NC2_ARGV = ['review', 'L1', 'non conforme : doc muette', '--vu', 'bbb'];
-const NC2_ATTENTE: Revue = { date: '2026-11-14', verdict: 'non conforme : doc muette', commit: 'bbb', en_attente: true };
+const NC2_ATTENTE: Revue = { date: '2026-11-14', verdict: 'non conforme : doc muette', commit: 'bbb', en_attente: true, time: MIDI };
 
 describe('cadence run : revues mises en attente comptées pour l\'escalade (L748)', () => {
   let t = Date.parse('2026-11-14T12:00:00Z');
@@ -81,7 +84,7 @@ describe('revueDuPlan lit le plan en attente (L748)', () => {
       { date: '2026-11-14T12:00:00.000Z', argv: NC2_ARGV },
       { date: '2026-11-15T12:00:00.000Z', argv: ['review', 'L1', 'non', 'conforme', ':', 'encore', '--verbose', '--vu', 'aucun'] },
     ]);
-    const nc3: Revue = { date: '2026-11-15', verdict: 'non conforme : encore', commit: null, en_attente: true };
+    const nc3: Revue = { date: '2026-11-15', verdict: 'non conforme : encore', commit: null, en_attente: true, time: MIDI };
     expect(revueDuPlan(ici, 'L1', fauxRaf(NC1))).toEqual({ revue: nc3, precedentes: [NC1, NC2_ATTENTE] });
     expect(revuesNonConformes([], nc3, [NC1, NC2_ATTENTE])).toHaveLength(3);
   });
@@ -96,7 +99,7 @@ describe('revueDuPlan lit le plan en attente (L748)', () => {
       { date: '2026-11-14T12:00:00.000Z', argv: ['review', 'L12', 'non conforme : x', '--vu', 'ccc'] },
       { date: '2026-11-14T12:00:00.000Z', argv: ['note', 'L1', 'review L1 non conforme'] },
     ]);
-    const ux: Revue = { date: '2026-11-14', verdict: 'non conforme : contraste', en_attente: true, ux: true };
+    const ux: Revue = { date: '2026-11-14', verdict: 'non conforme : contraste', en_attente: true, time: MIDI, ux: true };
     expect(revuesEnAttente(ici, 'L1')).toEqual({ revues: [ux] });
     expect(revueDuPlan(ici, 'L1', fauxRaf(NC1))).toEqual({ revue: NC1, ux });
   });
@@ -119,7 +122,7 @@ describe('revueDuPlan lit le plan en attente (L748)', () => {
       { date: '2026-11-14T12:00:00.000Z', argv: ['--file', 'autre/plan.yaml', 'review', 'L1', 'non conforme : doc muette', '--vu', 'bbb'] },
       { date: '2026-11-15T12:00:00.000Z', argv: ['review', 'L1', '--config', 'c.yaml', 'non conforme : encore', '--vu=ccc', '--project', 'p'] },
     ]);
-    const nc3: Revue = { date: '2026-11-15', verdict: 'non conforme : encore', commit: 'ccc', en_attente: true };
+    const nc3: Revue = { date: '2026-11-15', verdict: 'non conforme : encore', commit: 'ccc', en_attente: true, time: MIDI };
     expect(revuesEnAttente(ici, 'L1')).toEqual({ revues: [NC2_ATTENTE, nc3] });
     expect(revueDuPlan(ici, 'L1', fauxRaf(NC1))).toEqual({ revue: nc3, precedentes: [NC1, NC2_ATTENTE] });
   });
@@ -135,10 +138,10 @@ describe('revueDuPlan lit le plan en attente (L748)', () => {
   // Revue L748, note 2 : une revue conforme remplace celles d'avant comme au plan (L726, où elle les écrasait) ; les revues vues par des runs comptent encore.
   it('revue conforme en attente : les non conformes qu\'elle remplace ne se comptent plus, celles écrites après elle si', () => {
     const ici = dossierTemp('plan-'), OK_ARGV = ['review', 'L1', 'conforme (1 mineur)', '--vu', 'ddd'];
-    const ok: Revue = { date: '2026-11-15', verdict: 'conforme (1 mineur)', commit: 'ddd', en_attente: true };
+    const ok: Revue = { date: '2026-11-15', verdict: 'conforme (1 mineur)', commit: 'ddd', en_attente: true, time: MIDI };
     attente(ici, [{ date: '2026-11-14T12:00:00.000Z', argv: NC2_ARGV }, { date: '2026-11-15T12:00:00.000Z', argv: OK_ARGV }]);
     expect(revueDuPlan(ici, 'L1', fauxRaf(NC1))).toEqual({ revue: ok });
-    const nc4: Revue = { date: '2026-11-16', verdict: 'non conforme : rechute', commit: 'eee', en_attente: true };
+    const nc4: Revue = { date: '2026-11-16', verdict: 'non conforme : rechute', commit: 'eee', en_attente: true, time: MIDI };
     attente(ici, [{ date: '2026-11-14T12:00:00.000Z', argv: NC2_ARGV }, { date: '2026-11-15T12:00:00.000Z', argv: OK_ARGV },
       { date: '2026-11-16T12:00:00.000Z', argv: ['review', 'L1', 'non conforme : rechute', '--vu', 'eee'] }]);
     expect(revueDuPlan(ici, 'L1', fauxRaf(NC1))).toEqual({ revue: nc4 });

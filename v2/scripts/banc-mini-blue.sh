@@ -23,6 +23,8 @@
 # 7 attendre : rouge définitif (ligne « ROUGE — » ou « SAUTÉ — » de run.log) : neuf pendant le banc (relancer attendre pour ramener ses
 # rapports à la fin : un rouge déjà montré n'arrête plus), ou porté par un banc ramené.
 # 8 recup : un autre recup tient le verrou plus de BANC_MB_VERROU_S secondes (défaut 600 ; L1084).
+# Réécriture d'un retour manquant (recup, 4e revue L1084) : lancée détachée là-bas, comme le banc ; code 5 si elle tient encore son verrou
+# après BANC_MB_ARCHIVE_S secondes (défaut 900) ou s'est arrêtée sans résultat (BANC_MB_ARCHIVE_DEPART_S, défaut 30).
 # Hôte : MINI_BLUE_HOTE, sinon la première ligne de ~/.config/cadence/mini-blue-hote ; aucun défaut (code 2 sans l'un ni l'autre).
 #
 # Copie figée : le commit HEAD du dépôt (git bundle), jamais l'arbre de travail ; l'empreinte de v2/ est celle de ce commit, et le dépôt
@@ -86,6 +88,16 @@ detacher() { # le banc vit sans la session qui l'a lancé
   else # Win32_Process.Create sort wsl.exe de l'objet job de la session ssh (mini-blue-lance.ps1)
     scp -q "${SSH_O[@]}" "$ICI/banc-mini-blue-lance.ps1" "$HOTE:$ECH_SCP/$1/"
     ssh -n "${SSH_O[@]}" "$HOTE" "powershell -NoProfile -ExecutionPolicy Bypass -File $ECH_SCP\\$1\\banc-mini-blue-lance.ps1 $DISTRO $s $j" | tr -d '\r'
+  fi
+}
+
+# 4e revue L1084 : detacher_archive <job> <jeton> : la réécriture du retour part détachée, comme le banc (lancée dans la session ssh, elle
+# mourait avec elle en plein tar). 255 : mini-blue injoignable, rien lancé. Le lanceur est celui que lance a posé dans le job : rien n'est
+# envoyé (C: peut être plein).
+detacher_archive() {
+  local s="$ECH_WSL/$1/banc-mini-blue-distant.sh" j="$ECH_WSL/$1"
+  if [ "$TRANSPORT" = local ]; then joignable_local && { setsid nohup bash "$s" archive "$j" "$2" </dev/null >/dev/null 2>&1 8>&- 9>&- & }
+  else ssh -n "${SSH_O[@]}" "$HOTE" "powershell -NoProfile -ExecutionPolicy Bypass -File $ECH_SCP\\$1\\banc-mini-blue-lance.ps1 $DISTRO $s $j archive $2" | tr -d '\r'
   fi
 }
 
@@ -366,14 +378,32 @@ plein() { grep -qiE 'No space left on device|Disk quota exceeded|ENOSPC|EDQUOT' 
 # annoncés là où ils sont : eval/.conflits/<job>/.
 # Pose COUPEE (0 ramené, 5 coupure, 4 place) et rend 0 : appelée sous if ou ||, la fonction perdrait set -e (un cp en échec passerait pour ramené).
 recup_job() { # recup_job <job> <ligne etat=fini … | etat=retour en échec …> <ligne derniere=…> [<octets du retour> | absent]
-  local j=$1 T rc f n=0 complet=0 octets=${4:-} nt err sortie c=0 conflits prev l base=$RACINE mot=fini ou
+  local j=$1 T rc f n=0 complet=0 octets=${4:-} nt err sortie c=0 conflits prev l base=$RACINE mot=fini ou jeton aj
   [[ $2 != "etat=retour en échec"* ]] || mot=joué
   ( . "$JOBS/$j/args.sh"; [ -z "$COMMANDE" ] && [ "${BENCH_ARGS[0]:-}" = complet ] ) && complet=1
   if [ "$octets" = absent ]; then
-    sortie=$(distant "$ECH_WSL/$j/banc-mini-blue-distant.sh" archive "$ECH_WSL/$j" 2>&1) || c=$?
+    # 4e revue : la réécriture part détachée (elle survit à la coupure ssh), puis son résultat est suivi ; un job dont le script distant ne
+    # sait pas la détacher (lancé avant) n'est pas relancé par son ancien lanceur, qui rejouerait le banc
+    if ! grep -qx 'reecriture=detachee' <<<"$ETAT"; then
+      echo "banc-mini-blue : $j $mot, retour non écrit sur mini-blue, et ce banc a été lancé par un script qui ne sait pas le réécrire détaché : rien ramené ; y renoncer : banc-mini-blue.sh abandonne $j" >&2
+      COUPEE=4; return 0
+    fi
+    jeton=$(date +%s)-$$
+    sortie=$(detacher_archive "$j" "$jeton" 2>&1) || c=$?
+    if [ "$c" = 255 ]; then
+      echo "banc-mini-blue : $j $mot, mini-blue injoignable au lancement de la réécriture de son retour : rien ramené, relancer banc-mini-blue.sh recup" >&2
+      COUPEE=5; return 0
+    elif [ "$c" != 0 ]; then
+      echo "banc-mini-blue : $j $mot, retour non écrit sur mini-blue et sa réécriture n'a pas pu y être lancée : $(tail -1 <<<"${sortie:-cause non dite (code $c)}") ; rien ramené, relancer banc-mini-blue.sh recup, ou y renoncer : banc-mini-blue.sh abandonne $j" >&2
+      COUPEE=4; return 0
+    fi
+    sortie=$(distant "$ECH_WSL/$j/banc-mini-blue-distant.sh" suivre "$ECH_WSL/$j" "$jeton" 2>&1) || c=$?
     octets=$(sed -n 's/^retour=\([0-9][0-9]*\)$/\1/p' <<<"$sortie" | tail -1)
-    if [ "$c" = 255 ]; then # ssh tombé : là-bas, la réécriture a pu finir, ou continue ; la suivante attend son verrou puis la trouve écrite
+    if [ "$c" = 255 ]; then # ssh tombé : là-bas, la réécriture, détachée, continue ; la suivante attend son verrou puis la trouve écrite
       echo "banc-mini-blue : $j fini, mini-blue injoignable pendant la réécriture de son retour : rien ramené ; une réécriture déjà partie là-bas finit seule, relancer banc-mini-blue.sh recup (il l'attend, puis ramène)" >&2
+      COUPEE=5; return 0
+    elif [ "$c" = 76 ]; then
+      echo "banc-mini-blue : $j $mot, la réécriture de son retour s'est arrêtée sur mini-blue sans résultat (tuée, ou WSL redémarré) : rien ramené, relancer banc-mini-blue.sh recup (la suivante retire ses restes et recommence)" >&2
       COUPEE=5; return 0
     elif [ "$c" = 75 ]; then
       echo "banc-mini-blue : $j fini, une autre réécriture de son retour tient encore le verrou sur mini-blue : rien ramené, relancer banc-mini-blue.sh recup plus tard" >&2
@@ -420,10 +450,13 @@ recup_job() { # recup_job <job> <ligne etat=fini … | etat=retour en échec …
   if [ -n "$conflits" ]; then base=$RACINE/eval/.conflits/$j; ou="$base/eval/<passage>/transcripts/"; fi   # rien fusionné : tout est là
   # revue L1084 : le compte d'historique survit à une reprise (les lignes déjà insérées ne le sont plus, elles restent comptées)
   if [ -s "$T/x/historique-nouveau.jsonl" ]; then
-    c=0; err=$(inserer_historique "$RACINE/historique.jsonl" "$T/x/historique-nouveau.jsonl" 2>&1) || c=$?
-    if [ "$c" != 0 ]; then echec_ici "$j" "historique non écrit : $(tail -1 <<<"$err")"; rm -rf "${T:?}"; return 0; fi
+    # 4e revue : la sortie d'erreur de node (un avertissement, NODE_OPTIONS) n'entre plus dans le compte : elle tuait recup ($((…)) sous set -e)
+    c=0; aj=$(inserer_historique "$RACINE/historique.jsonl" "$T/x/historique-nouveau.jsonl" 2>"$T/historique.err") || c=$?
+    if [ "$c" != 0 ]; then echec_ici "$j" "historique non écrit : $(tail -1 "$T/historique.err" 2>/dev/null)"; rm -rf "${T:?}"; return 0; fi
+    [[ $aj =~ ^[0-9]+$ ]] || aj=0
     prev=$(cat "$JOBS/$j/historique-ajoute" 2>/dev/null) || prev=0
-    n=$((${prev:-0} + err)); printf '%s\n' "$n" > "$JOBS/$j/historique-ajoute" || true
+    [[ $prev =~ ^[0-9]+$ ]] || prev=0
+    n=$((prev + aj)); printf '%s\n' "$n" > "$JOBS/$j/historique-ajoute" || true
   fi
   if [ -s "$T/x/premier-rouge-nouveau.jsonl" ]; then # L987 : délai du premier rouge ; une ligne déjà ramenée ne l'est pas deux fois
     while IFS= read -r l; do

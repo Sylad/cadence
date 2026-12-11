@@ -15,8 +15,10 @@ const git = (cwd: string, ...a: string[]) => execFileSync('git', ['-c', 'user.na
 const lire = (f: string) => readFileSync(f, 'utf8');
 const attendreMs = (ms: number) => execFileSync('sleep', [String(ms / 1000)]);
 
-/** Faux ssh : joue la commande ici. Le fichier $FAUX_COUPE présent, une commande « archive » part détachée (le processus distant continue) et
- * ssh rend 255 (réseau tombé). Faux scp : « hôte:mini-blue-banc/… » est le dossier d'échange ; $FAUX_PLEIN_ICI présent, la réception écrit
+/** Faux ssh : joue la commande ici ; « powershell … banc-mini-blue-lance.ps1 » détache (banc, ou réécriture du retour : verbe archive).
+ * Le fichier $FAUX_COUPE présent, le suivi de la réécriture (« suivre ») rend 255 (réseau tombé) pendant que la réécriture détachée continue.
+ * 4e revue : $FAUX_MEURT, la réécriture n'est PAS détachée et meurt avec la session, en plein tar (ssh rend 255) ; $FAUX_MUET, le lanceur
+ * dit avoir lancé et rien ne tourne ; $FAUX_PS1_ECHEC, le lanceur échoue (code 1). Faux scp : « hôte:mini-blue-banc/… » est le dossier d'échange ; $FAUX_PLEIN_ICI présent, la réception écrit
  * 100 octets puis « No space left on device ». Faux tar : $FAUX_PLEIN_LA, l'archive du retour ne s'écrit pas ; $FAUX_LENT, elle met 2 s ;
  * $FAUX_PLEIN_X, l'extraction locale échoue (disque plein). 3e revue : $FAUX_TAR_COPIE (« <code> <message> ») : la copie des passages
  * (tar -cf -) se fait, puis tar dit le message et rend le code (1 fichier modifié pendant la lecture, 2 fichier illisible) ;
@@ -31,10 +33,18 @@ shift
 cmd=$1
 case $cmd in
   "wsl -d "*" -- "*) cmd=${'$'}{cmd#*-- } ;;
-  powershell*) set -- $cmd; n=$#; s=${'$'}{!n}; j=$s; s=${'$'}{@:n-1:1}; setsid nohup bash "$s" lance "$j" </dev/null >/dev/null 2>&1 8>&- 9>&- & exit 0 ;;
+  powershell*) # le lanceur : <distro> <script> <job> [<verbe> <jeton>] ; il détache (Win32_Process.Create), sauf marque contraire
+    set -- ${'$'}{cmd#*banc-mini-blue-lance.ps1 }; s=$2; j=$3; v=${'$'}{4:-lance}
+    if [ "$v" = archive ] && [ -f "$FAUX_PS1_ECHEC" ]; then echo "banc-mini-blue-lance : echec Win32_Process.Create (8)"; exit 1; fi
+    if [ "$v" = archive ] && [ -f "$FAUX_MUET" ]; then exit 0; fi # lancement rendu réussi, rien ne tourne
+    if [ "$v" = archive ] && [ -f "$FAUX_MEURT" ]; then # PAS détachée : la réécriture meurt avec la session, en plein tar
+      setsid bash "$s" archive "$j" ${'$'}{5:-} </dev/null >/dev/null 2>&1 9>&- & p=$!
+      for _ in $(seq 1 80); do ls "$j"/retour.tar.gz.tmp.* >/dev/null 2>&1 && break; sleep 0.1; done
+      kill -KILL -- "-$p"; echo "client_loop: send disconnect: Broken pipe" >&2; exit 255
+    fi
+    setsid nohup bash "$s" "$v" "$j" ${'$'}{5:-} </dev/null >/dev/null 2>&1 8>&- 9>&- & exit 0 ;;
 esac
-if [ -f "$FAUX_COUPE" ] && [[ $cmd == *" archive "* ]]; then
-  setsid nohup bash -c "$cmd" </dev/null >/dev/null 2>&1 9>&- &
+if [ -f "$FAUX_COUPE" ] && [[ $cmd == *" suivre "* ]]; then # le réseau tombe pendant le suivi : la réécriture, détachée, continue
   sleep 0.3; echo "client_loop: send disconnect: Broken pipe" >&2; exit 255
 fi
 bash -c "$cmd" 9>&-
@@ -50,7 +60,7 @@ cp -r "$s" "$d"
   writeFileSync(join(bin, 'tar'), `#!/usr/bin/env bash
 case "$* " in "-czf "*retour.tar.gz.tmp*)
   if [ -f "$FAUX_PLEIN_LA" ]; then echo "tar: retour.tar.gz.tmp: Wrote only 4096 of 10240 bytes: No space left on device" >&2; exit 2; fi
-  if [ -f "$FAUX_LENT" ]; then sleep 2; fi
+  if [ -f "$FAUX_LENT" ]; then echo "à moitié écrite" > "$2"; sleep 2; fi
   if [ -f "$FAUX_TAR_ARCHIVE" ]; then
     read -r c m < "$FAUX_TAR_ARCHIVE"; ${TAR} "$@"; if [ -f "$FAUX_TAR_CASSE" ]; then : > "$2"; fi
     echo "tar: $m" >&2; exit "$c"
@@ -81,10 +91,12 @@ console.log('banc ' + niveau + ' ' + nom + (refus ? ' refusé' : ' mesuré'));\n
   const env: Record<string, string> = { ...process.env as Record<string, string>, BANC_MB_TRANSPORT: transport, BANC_MB_JOBS: join(t, 'jobs'), BANC_MB_BASE: join(t, 'mb'),
     BENCH_ROOT: racine, BANC_MB_PAS: '1', CLAUDE_CONFIG_DIR: claude, PATH: `${bin}${delimiter}${process.env.PATH ?? ''}`, TMPDIR: join(t, 'tmp'),
     FAUX_JOURNAL: f('journal'), FAUX_ECHANGE: echange, FAUX_COUPE: f('coupe'), FAUX_PLEIN_ICI: f('plein-ici'), FAUX_PLEIN_LA: f('plein-la'),
-    FAUX_LENT: f('lent'), FAUX_PLEIN_X: f('plein-x'), FAUX_TAR_COPIE: f('tar-copie'), FAUX_TAR_ARCHIVE: f('tar-archive'), FAUX_TAR_CASSE: f('tar-casse') };
+    FAUX_LENT: f('lent'), FAUX_PLEIN_X: f('plein-x'), FAUX_TAR_COPIE: f('tar-copie'), FAUX_TAR_ARCHIVE: f('tar-archive'), FAUX_TAR_CASSE: f('tar-casse'),
+    FAUX_MEURT: f('meurt'), FAUX_MUET: f('muet'), FAUX_PS1_ECHEC: f('ps1-echec') };
   if (transport === 'local') env.BANC_MB_ECHANGE = echange;
   else { env.MINI_BLUE_HOTE = 't@faux'; env.MINI_BLUE_ECHANGE_WSL = echange; }
   const sh = (...a: string[]) => spawnSync('bash', [SCRIPT, ...a], { env, encoding: 'utf8', timeout: 90_000 });
+  const shEnv = (plus: Record<string, string>, ...a: string[]) => spawnSync('bash', [SCRIPT, ...a], { env: { ...env, ...plus }, encoding: 'utf8', timeout: 90_000 });
   const poser = (n: string, contenu = '') => writeFileSync(f(n), contenu);
   const lancer = (commande: string, ...args: string[]) => {
     const avant = new Set(existsSync(join(t, 'jobs')) ? readdirSync(join(t, 'jobs')) : []);
@@ -97,7 +109,7 @@ console.log('banc ' + niveau + ' ' + nom + (refus ? ' refusé' : ' mesuré'));\n
     attendreMs(1100); // deux jobs ne partagent jamais leur seconde de lancement
     return job;
   };
-  return { t, depot, racine, echange, env, sh, poser, lancer, f, jobs: join(t, 'jobs') };
+  return { t, depot, racine, echange, env, sh, shEnv, poser, lancer, f, jobs: join(t, 'jobs') };
 }
 
 /** Un passage p1 : deux bras, un juge, un sous-agent (6 sessions), une ligne d'historique datée, une ligne de premier rouge. */
@@ -117,6 +129,9 @@ echo "VERT — 12 s"`;
 
 const SESSIONS = ['s-bras-c1\tbras\tb1/c1', 's-bras-c2\tbras\tb1/c2', 's-juge\tjuges\tb1/ordre-1', 's-souligne\tbras\ta_b/c1', 's-tiret\tbras\ta-b/c1'].map((l) => `${l}\n`).join('');
 const recupere = (jobs: string, job: string) => lire(join(jobs, job, 'recupere'));
+/** 4e revue : ce qu'un disque plein dit de la place (retour préparé, place libre du dossier d'échange et du dossier temporaire) */
+const PLACE = ' ; place : retour préparé \\d+ Ko, libre \\d+ Ko dans \\S+ et \\d+ Ko dans \\S+';
+const restes = (d: string, debut: string) => readdirSync(d).filter((x) => x.startsWith(debut));
 const parts = (d: string) => execFileSync('find', [d, '-name', '*.part-*'], { encoding: 'utf8' }).trim();
 
 describe('revue L1084 (majeur) : retour non écrit là-bas, réécrit sous verrou, ssh coupé pendant la réécriture', () => {
@@ -173,11 +188,13 @@ describe('revue L1084 (majeur) : retour non écrit là-bas, réécrit sous verro
     const l = sh('lance', '--depot', depot, '--sans-construction', '--commande', 'true', 'court');
     expect(l.status).toBe(4);
     // 3e revue : la cause dite est celle de mini-blue, plus une supposition
-    expect(l.stderr).toContain(`${job} fini sur mini-blue mais son retour n'a pas pu y être écrit : archive (tar code 2) : tar: retour.tar.gz.tmp: Wrote only 4096 of 10240 bytes: No space left on device : rien lancé`);
-    expect(sh('etat').stdout).toContain('⚠ retour non écrit sur mini-blue : archive (tar code 2) : tar: retour.tar.gz.tmp: Wrote only 4096 of 10240 bytes: No space left on device : banc-mini-blue.sh recup le fait réécrire');
+    // 4e revue : un disque plein dit aussi la place prise et la place libre (PLACE)
+    expect(l.stderr).toMatch(new RegExp(`${job} fini sur mini-blue mais son retour n'a pas pu y être écrit : archive \\(tar code 2\\) : tar: retour.tar.gz.tmp: Wrote only 4096 of 10240 bytes: No space left on device${PLACE} : rien lancé`));
+    expect(sh('etat').stdout).toMatch(new RegExp(`⚠ retour non écrit sur mini-blue : archive \\(tar code 2\\) : tar: retour.tar.gz.tmp: Wrote only 4096 of 10240 bytes: No space left on device${PLACE} : banc-mini-blue.sh recup le fait réécrire`));
     const plein = sh('recup');
     expect(plein.status).toBe(4);
-    expect(plein.stderr).toMatch(new RegExp(`${job} fini, retour non écrit sur mini-blue et sa réécriture impossible, disque plein sur mini-blue : archive : retour.tar.gz non écrit dans \\S+ \\(code 1\\) : archive \\(tar code 2\\) : tar: retour.tar.gz.tmp: Wrote only 4096 of 10240 bytes: No space left on device ; rien ramené, faire de la place sur mini-blue`));
+    expect(plein.stderr).toMatch(new RegExp(`${job} fini, retour non écrit sur mini-blue et sa réécriture impossible, disque plein sur mini-blue : archive : retour.tar.gz non écrit dans \\S+ \\(code 1\\) : archive \\(tar code 2\\) : tar: retour.tar.gz.tmp: Wrote only 4096 of 10240 bytes: No space left on device${PLACE} ; rien ramené, faire de la place sur mini-blue`));
+    expect(plein.stderr).not.toContain('réécriture morte'); // aucun reste : rien n'en est dit
     expect(plein.stdout).not.toContain('rien à ramener');
     expect(existsSync(join(jobs, job, 'recupere'))).toBe(false);
     rmSync(f('plein-la'));
@@ -185,6 +202,194 @@ describe('revue L1084 (majeur) : retour non écrit là-bas, réécrit sous verro
     expect(reprise.status, reprise.stderr).toBe(0);
     expect(existsSync(join(racine, 'eval', 'p1', 'transcripts', 'juges', 'b1', 'ordre-1', 's-juge.jsonl'))).toBe(true);
     expect(recupere(jobs, job)).toMatch(/^transcripts=5$/m);
+  });
+});
+
+describe('4e revue L1084 (majeur) : la réécriture du retour part détachée ; les restes d\'une réécriture morte sont retirés sous le verrou', () => {
+  it('le lanceur détache aussi la réécriture : verbe et jeton passés à wsl.exe, « lance » par défaut ; recup l\'appelle avec archive et un jeton, sans rien envoyer', () => {
+    const ps1 = lire(join(import.meta.dirname, '..', 'scripts', 'banc-mini-blue-lance.ps1'));
+    expect(ps1).toContain("param([string]$Distro, [string]$Script, [string]$Job, [string]$Verbe = 'lance', [string]$Jeton = '')");
+    expect(ps1).toContain('"wsl.exe -d $Distro -- bash $Script $Verbe $Job $Jeton".TrimEnd()');
+    const { echange, sh, lancer, f } = banc('l1084r4-lanceur-', 'ssh');
+    const job = lancer(FAUX_BANC, 'court');
+    rmSync(join(echange, job, 'retour.tar.gz'));
+    const avant = lire(f('journal')).split('\n').length;
+    const r = sh('recup');
+    expect(r.status, r.stderr).toBe(0);
+    const j = lire(f('journal')).split('\n').slice(avant - 1);
+    const dossier = join(echange, job);
+    expect(j.filter((l) => l.includes('powershell'))).toHaveLength(1);
+    expect(j.find((l) => l.includes('powershell'))).toMatch(new RegExp(`banc-mini-blue-lance\\.ps1 Ubuntu-24\\.04 ${dossier}/banc-mini-blue-distant\\.sh ${dossier} archive (\\d+-\\d+)$`));
+    const jeton = /archive (\d+-\d+)$/.exec(j.find((l) => l.includes('powershell'))!)![1];
+    expect(j.some((l) => l.endsWith(`banc-mini-blue-distant.sh suivre ${dossier} ${jeton}`))).toBe(true); // le suivi lit le résultat de CE lancement
+    expect(j.some((l) => l.startsWith('scp') && l.includes('lance.ps1'))).toBe(false); // rien envoyé sur un C: peut-être plein
+    expect(j.some((l) => / archive /.test(l) && !l.includes('powershell'))).toBe(false); // plus jamais dans la session ssh
+  });
+
+  it('la session meurt pendant le tar (réécriture NON détachée) : archive et dossier temporaires restent ; le recup suivant les retire sous le verrou et ramène', () => {
+    const { t, echange, racine, sh, poser, lancer, f, jobs } = banc('l1084r4-meurt-', 'ssh');
+    const job = lancer(FAUX_BANC, 'court');
+    rmSync(join(echange, job, 'retour.tar.gz'));
+    poser('meurt'); poser('lent');
+    const mort = sh('recup');
+    expect(mort.status).toBe(5);
+    expect(mort.stderr).toContain(`${job} fini, mini-blue injoignable au lancement de la réécriture de son retour : rien ramené, relancer banc-mini-blue.sh recup`);
+    expect(existsSync(join(jobs, job, 'recupere'))).toBe(false);
+    expect(restes(join(echange, job), 'retour.tar.gz.tmp.')).toHaveLength(1); // ce que la réécriture morte laisse sur C:
+    expect(restes(join(t, 'tmp'), `banc-mb-retour-${job}.`)).toHaveLength(1); // et dans /tmp
+    expect(existsSync(join(echange, job, 'retour.tar.gz'))).toBe(false);
+    rmSync(f('meurt')); rmSync(f('lent'));
+    const reprise = sh('recup');
+    expect(reprise.status, reprise.stderr).toBe(0);
+    expect(restes(join(echange, job), 'retour.tar.gz.tmp.')).toEqual([]);
+    expect(restes(join(t, 'tmp'), 'banc-mb-retour-')).toEqual([]);
+    expect(lire(join(racine, 'eval', 'p1', 'transcripts', 'sessions.tsv'))).toBe(SESSIONS);
+    expect(recupere(jobs, job)).toMatch(/^transcripts=5$/m);
+    expect(lire(join(racine, 'runs', 'p1', 'b1', 'resultat.json'))).toBe('{"resultat":1}\n');
+  });
+
+  it('réécriture morte puis disque encore plein : les restes sont retirés quand même, et le message nomme la place prise ; sans reste, il n\'en parle pas', () => {
+    const { t, echange, sh, poser, lancer, f, jobs } = banc('l1084r4-plein-', 'ssh');
+    const job = lancer(FAUX_BANC, 'court');
+    rmSync(join(echange, job, 'retour.tar.gz'));
+    poser('meurt'); poser('lent');
+    expect(sh('recup').status).toBe(5);
+    rmSync(f('meurt')); rmSync(f('lent')); poser('plein-la');
+    const plein = sh('recup');
+    expect(plein.status).toBe(4);
+    expect(plein.stderr).toMatch(new RegExp(`${job} fini, retour non écrit sur mini-blue et sa réécriture impossible, disque plein sur mini-blue : .*No space left on device${PLACE} ; 2 reste\\(s\\) d'une réécriture morte retiré\\(s\\) avant \\(\\d+ Ko\\) ; rien ramené, faire de la place sur mini-blue`));
+    expect(restes(join(echange, job), 'retour.tar.gz.tmp.')).toEqual([]);
+    expect(restes(join(t, 'tmp'), 'banc-mb-retour-')).toEqual([]);
+    const encore = sh('recup'); // plus aucun reste : la place est dite, les restes non
+    expect(encore.status).toBe(4);
+    expect(encore.stderr).toMatch(new RegExp(`No space left on device${PLACE} ; rien ramené`));
+    expect(encore.stderr).not.toContain('réécriture morte');
+    expect(sh('etat').stdout).toMatch(new RegExp(`⚠ retour non écrit sur mini-blue : archive \\(tar code 2\\) : .*No space left on device${PLACE} : banc-mini-blue.sh recup`));
+    rmSync(f('plein-la'));
+    expect(sh('recup').status).toBe(0);
+    expect(recupere(jobs, job)).toMatch(/^transcripts=5$/m);
+  });
+
+  it('reste qui ne se retire pas : nommé avec sa place quand le disque est plein, et la réécriture réussit malgré lui une fois la place faite', () => {
+    const { t, echange, poser, lancer, f, env } = banc('l1084r4-reste-');
+    const job = lancer(FAUX_BANC, 'court');
+    rmSync(join(echange, job, 'retour.tar.gz'));
+    const reste = join(t, 'tmp', `banc-mb-retour-${job}.mort`);
+    mkdirSync(join(reste, 'bloque'), { recursive: true }); writeFileSync(join(reste, 'bloque', 'x'), 'x'.repeat(8192)); chmodSync(join(reste, 'bloque'), 0o555);
+    writeFileSync(join(echange, job, 'retour.tar.gz.tmp.4242'), 'à moitié');
+    const archive = () => spawnSync('bash', [join(echange, job, 'banc-mini-blue-distant.sh'), 'archive', join(echange, job)], { env, encoding: 'utf8' });
+    poser('plein-la');
+    const plein = archive();
+    expect(plein.status).toBe(1);
+    expect(plein.stderr).toMatch(new RegExp(`No space left on device${PLACE} ; 1 reste\\(s\\) d'une réécriture morte retiré\\(s\\) avant \\(\\d+ Ko\\) ; reste\\(s\\) d'une réécriture morte non retiré\\(s\\), à retirer à la main : ${reste} \\(\\d+ Ko\\)`));
+    expect(existsSync(join(echange, job, 'retour.tar.gz.tmp.4242'))).toBe(false);
+    rmSync(f('plein-la'));
+    const ok = archive();
+    chmodSync(join(reste, 'bloque'), 0o755);
+    expect(ok.status, ok.stderr).toBe(0);
+    expect(ok.stdout).toMatch(/^retour=\d+$/m);
+    expect(restes(join(echange, job), 'retour.tar.gz.tmp.')).toEqual([]);
+  });
+
+  it('archive déjà écrite : les restes d\'une réécriture morte sont retirés aussi, l\'archive n\'est pas refaite', () => {
+    const { t, echange, lancer, env } = banc('l1084r4-deja-');
+    const job = lancer(FAUX_BANC, 'court');
+    const avant = readFileSync(join(echange, job, 'retour.tar.gz'));
+    writeFileSync(join(echange, job, 'retour.tar.gz.tmp.4242'), 'à moitié'); mkdirSync(join(t, 'tmp', `banc-mb-retour-${job}.mort`));
+    mkdirSync(join(t, 'tmp', 'banc-mb-retour-autre-job.vif')); // le dossier d'un autre job n'est pas à ce verrou
+    const a = spawnSync('bash', [join(echange, job, 'banc-mini-blue-distant.sh'), 'archive', join(echange, job)], { env, encoding: 'utf8' });
+    expect(a.status, a.stderr).toBe(0);
+    expect(a.stdout.trim()).toBe(`retour=${avant.length}`);
+    expect(readFileSync(join(echange, job, 'retour.tar.gz')).equals(avant)).toBe(true);
+    expect(restes(join(echange, job), 'retour.tar.gz.tmp.')).toEqual([]);
+    expect(readdirSync(join(t, 'tmp'))).toEqual(['banc-mb-retour-autre-job.vif']);
+  });
+
+  it('verrou d\'archive tenu plus de BANC_MB_ARCHIVE_S : archive rend 75, recup le dit (5) sans rien marquer ; verrou rendu à temps : la réécriture attend et recup ramène', () => {
+    const { t, echange, shEnv, lancer, jobs, env } = banc('l1084r4-75-');
+    const job = lancer(FAUX_BANC, 'court');
+    rmSync(join(echange, job, 'retour.tar.gz'));
+    const verrou = join(t, 'mb', `archive-${job}.verrou`);
+    const tenu = spawn('flock', [verrou, 'sleep', '6'], { stdio: 'ignore' });
+    attendreMs(300);
+    const direct = spawnSync('bash', [join(echange, job, 'banc-mini-blue-distant.sh'), 'archive', join(echange, job)], { env: { ...env, BANC_MB_ARCHIVE_S: '1' }, encoding: 'utf8' });
+    expect(direct.status).toBe(75);
+    expect(direct.stderr).toContain(`archive : retour.tar.gz non écrit dans ${join(echange, job)} (code 75 : une autre réécriture tient le verrou)`);
+    const court = shEnv({ BANC_MB_ARCHIVE_S: '1' }, 'recup');
+    expect(court.status).toBe(5);
+    expect(court.stderr).toContain(`${job} fini, une autre réécriture de son retour tient encore le verrou sur mini-blue : rien ramené, relancer banc-mini-blue.sh recup plus tard`);
+    expect(existsSync(join(jobs, job, 'recupere'))).toBe(false);
+    expect(existsSync(join(echange, job, 'retour.tar.gz'))).toBe(false);
+    const long = shEnv({ BANC_MB_ARCHIVE_S: '30' }, 'recup'); // le verrou est encore tenu quelques secondes : attendu, pas 75
+    tenu.kill();
+    expect(long.status, long.stderr).toBe(0);
+    expect(recupere(jobs, job)).toMatch(/^transcripts=5$/m);
+  });
+
+  it('réécriture jamais démarrée (lanceur muet) : recup le dit après BANC_MB_ARCHIVE_DEPART_S (5), rien marqué ; lanceur en échec : sa cause (4)', () => {
+    const { echange, sh, shEnv, poser, lancer, f, jobs } = banc('l1084r4-muet-', 'ssh');
+    const job = lancer(FAUX_BANC, 'court');
+    rmSync(join(echange, job, 'retour.tar.gz'));
+    poser('muet');
+    const muet = shEnv({ BANC_MB_ARCHIVE_DEPART_S: '1' }, 'recup');
+    expect(muet.status).toBe(5);
+    expect(muet.stderr).toContain(`${job} fini, la réécriture de son retour s'est arrêtée sur mini-blue sans résultat (tuée, ou WSL redémarré) : rien ramené, relancer banc-mini-blue.sh recup`);
+    expect(existsSync(join(jobs, job, 'recupere'))).toBe(false);
+    rmSync(f('muet')); poser('ps1-echec');
+    const echec = sh('recup');
+    expect(echec.status).toBe(4);
+    expect(echec.stderr).toContain(`${job} fini, retour non écrit sur mini-blue et sa réécriture n'a pas pu y être lancée : banc-mini-blue-lance : echec Win32_Process.Create (8) ; rien ramené`);
+    expect(existsSync(join(jobs, job, 'recupere'))).toBe(false);
+    rmSync(f('ps1-echec'));
+    expect(sh('recup').status).toBe(0);
+  });
+
+  it('réécriture morte sans résultat mais archive écrite : suivre la rend ; le résultat d\'un autre jeton n\'est jamais pris pour le sien', () => {
+    const { t, echange, lancer, env } = banc('l1084r4-suivre-');
+    const job = lancer(FAUX_BANC, 'court');
+    const dossier = join(echange, job), taille = readFileSync(join(dossier, 'retour.tar.gz')).length;
+    const suivre = (jeton: string) => spawnSync('bash', [join(dossier, 'banc-mini-blue-distant.sh'), 'suivre', dossier, jeton], { env: { ...env, BANC_MB_ARCHIVE_DEPART_S: '1' }, encoding: 'utf8' });
+    mkdirSync(join(t, 'mb'), { recursive: true });
+    writeFileSync(join(t, 'mb', `archive-${job}.resultat`), 'jeton=ancien\ncode=1\narchive : ancienne erreur\n');
+    const ecrite = suivre('neuf'); // aucun résultat pour « neuf », rien ne tourne, mais l'archive est là
+    expect(ecrite.status, ecrite.stderr).toBe(0);
+    expect(ecrite.stdout.trim()).toBe(`retour=${taille}`);
+    const ancien = suivre('ancien'); // son propre résultat : rendu tel quel, avec son code
+    expect(ancien.status).toBe(1);
+    expect(ancien.stderr.trim()).toBe('archive : ancienne erreur');
+    rmSync(join(dossier, 'retour.tar.gz'));
+    const morte = suivre('neuf');
+    expect(morte.status).toBe(76);
+    expect(morte.stderr).toContain('(code 76)');
+    expect(suivre('').status).toBe(2);
+  });
+
+  it('banc lancé par un script distant qui ne sait pas détacher la réécriture : jamais relancé par son lanceur, recup le dit (4)', () => {
+    const { echange, sh, lancer, f, jobs } = banc('l1084r4-ancien-', 'ssh');
+    const job = lancer(FAUX_BANC, 'court');
+    rmSync(join(echange, job, 'retour.tar.gz'));
+    const script = join(echange, job, 'banc-mini-blue-distant.sh');
+    writeFileSync(script, lire(script).replace(/^ *echo "reecriture=detachee".*\n/m, ''));
+    const avant = lire(f('journal')).split('\n').length;
+    const r = sh('recup');
+    expect(r.status).toBe(4);
+    expect(r.stderr).toContain(`${job} fini, retour non écrit sur mini-blue, et ce banc a été lancé par un script qui ne sait pas le réécrire détaché : rien ramené ; y renoncer : banc-mini-blue.sh abandonne ${job}`);
+    expect(lire(f('journal')).split('\n').slice(avant - 1).some((l) => l.includes('powershell'))).toBe(false);
+    expect(existsSync(join(jobs, job, 'recupere'))).toBe(false);
+  });
+});
+
+describe('4e revue L1084 (mineur) : la sortie d\'erreur de node n\'entre pas dans le compte d\'historique', () => {
+  it('un avertissement de node (NODE_OPTIONS) pendant l\'insertion : recup ramène et compte 1 ligne, au lieu de mourir sans message', () => {
+    const { t, racine, shEnv, lancer, jobs } = banc('l1084r4-node-');
+    const job = lancer(FAUX_BANC, 'court');
+    writeFileSync(join(t, 'avertit.cjs'), 'process.stderr.write("(node:1) Warning: 3 avertissements\\n");\n');
+    const r = shEnv({ NODE_OPTIONS: `--require ${join(t, 'avertit.cjs')}` }, 'recup');
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toContain('fini rc=0 ; 1 ligne(s) d\'historique ajoutée(s)');
+    expect(recupere(jobs, job)).toMatch(/^historique=1$/m);
+    expect(lire(join(jobs, job, 'historique-ajoute'))).toBe('1\n');
+    expect(lire(join(racine, 'historique.jsonl'))).toBe('{"date":"2026-12-11T09:00:00.000Z","run":"p1"}\n');
   });
 });
 
@@ -583,7 +788,8 @@ describe('revue L1084 : aides entières', () => {
   it('l\'aide du script distant nomme archive et finit ses phrases ; celle de banc-mini-blue.sh donne tous les codes', () => {
     const d = spawnSync('bash', [DISTANT], { encoding: 'utf8' });
     expect(d.status).toBe(2);
-    expect(d.stdout).toContain('banc-mini-blue-distant.sh archive <dossier-job> réécrit retour.tar.gz');
+    expect(d.stdout).toContain('banc-mini-blue-distant.sh archive <dossier-job> [<jeton>]\n');
+    expect(d.stdout).toMatch(/\n {2}banc-mini-blue-distant\.sh suivre <dossier-job> <jeton>\n\s+attend le résultat de la réécriture détachée/); // 4e revue
     expect(d.stdout).toContain('sous racine/runs, arrêtés)');
     expect(d.stdout.trim().split('\n').at(-1)).toBe('Tout vit sous $BASE (défaut ~/banc-mini-blue) : cadence/ (la copie), racine/ (BENCH_ROOT du banc), sources/ (miroirs des sources).');
     const l = spawnSync('bash', [SCRIPT], { encoding: 'utf8', env: { ...process.env, BANC_MB_TRANSPORT: 'local', BANC_MB_ECHANGE: '/nulle-part' } });

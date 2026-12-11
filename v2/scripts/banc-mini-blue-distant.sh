@@ -7,8 +7,14 @@
 #                                                   cause), puis une ligne rouge=… par ligne « ROUGE — » ou « SAUTÉ — » de run.log (L985 : un rouge
 #                                                   se voit dès qu'il est écrit), puis une ligne fuite=… par ligne « FUITE — » (L960 : processus
 #                                                   laissés sous racine/runs, arrêtés)
-#   banc-mini-blue-distant.sh archive <dossier-job> réécrit retour.tar.gz d'un banc joué dont le retour manque (disque plein, L1084), même sans
-#                                                   fin.txt, sous verrou : une réécriture déjà partie (ssh coupé) est attendue ; écrit retour=<octets>
+#   banc-mini-blue-distant.sh archive <dossier-job> [<jeton>]
+#                                                   réécrit retour.tar.gz d'un banc joué dont le retour manque (disque plein, L1084), même sans
+#                                                   fin.txt, sous verrou : une réécriture déjà partie est attendue, les restes d'une réécriture
+#                                                   morte (retour.tar.gz.tmp.*, dossier temporaire) sont retirés d'abord ; écrit retour=<octets>.
+#                                                   Avec un jeton (4e revue) : lancée détachée par banc-mini-blue.sh recup, elle survit à la
+#                                                   coupure ssh et note son résultat sous $BASE pour « suivre »
+#   banc-mini-blue-distant.sh suivre <dossier-job> <jeton>
+#                                                   attend le résultat de la réécriture détachée de ce jeton et le rend (retour=<octets>, ou la cause)
 # Tout vit sous $BASE (défaut ~/banc-mini-blue) : cadence/ (la copie), racine/ (BENCH_ROOT du banc), sources/ (miroirs des sources).
 set -uo pipefail
 export PATH=$HOME/.local/bin:$PATH
@@ -163,21 +169,48 @@ preparer() {
   return 0
 }
 
+# ko <chemin> : la place qu'il prend, en Ko (« ? » s'il ne se lit pas) ; libre <dossier> : la place libre de son disque, en Ko
+ko() { local n; n=$(du -sk "$1" 2>/dev/null | cut -f1); printf '%s' "${n:-?}"; }
+libre() { local n; n=$(df -Pk "$1" 2>/dev/null | awk 'NR == 2 { print $4 }'); printf '%s' "${n:-?}"; }
+RESTES=   # restes d'une réécriture morte, retirés (ou non) par la réécriture en cours, une phrase par ligne
+# retirer_restes <chemins…> : retire ceux qui existent ; RESTES dit combien, leur place, et nomme ceux qui n'ont pas pu l'être
+retirer_restes() {
+  local f n=0 k=0 t gardes=
+  for f in "$@"; do
+    [ -e "$f" ] || continue
+    t=$(ko "$f")
+    if rm -rf "$f" 2>/dev/null && [ ! -e "$f" ]; then n=$((n + 1)); [ "$t" = '?' ] || k=$((k + t)); else gardes+="${gardes:+, }$f ($t Ko)"; fi
+  done
+  [ "$n" = 0 ] || RESTES="$n reste(s) d'une réécriture morte retiré(s) avant ($k Ko)"
+  [ -z "$gardes" ] || RESTES+="${RESTES:+$'\n'}reste(s) d'une réécriture morte non retiré(s), à retirer à la main : $gardes"
+  return 0
+}
+# place <job> <dossier préparé> <dossier temporaire> : la place prise et la place libre, pour un disque plein qui le reste
+place() {
+  printf 'place : retour préparé %s Ko, libre %s Ko dans %s et %s Ko dans %s' "$(ko "$2")" "$(libre "$1")" "$1" "$(libre "$3")" "$3"
+  [ -z "$RESTES" ] || printf '\n%s' "$RESTES"
+}
+
 # archiver <job> <racine> <rc> : retour.tar.gz écrit d'un bloc (préparé dans un dossier propre au processus, archive temporaire à son pid,
 # puis mv), sous un verrou par job côté Linux ($BASE : flock n'est pas sûr sur /mnt/c). Revue L1084 : ssh coupé pendant une réécriture,
 # le processus distant continue ; la suivante attend le verrou puis trouve l'archive écrite, au lieu d'effacer ce que l'autre prépare.
 # 0 archive là, entière ou partielle (3e revue : partiel.txt dans l'archive, copié dans retour-partiel.txt du job, que etat lit) ;
 # 1 écriture impossible (disque plein, archive qui ne se relit pas), rien publié, la cause dans ERREUR_RETOUR et dans retour-erreur.txt du job ;
 # 75 verrou tenu plus de BANC_MB_ARCHIVE_S secondes (défaut 900). Messages en locale C : « No space left on device » se reconnaît.
+# 4e revue : une réécriture tuée en plein tar (WSL arrêté, session morte) laissait son archive temporaire sur C: et son dossier dans /tmp, qui
+# prenaient la place de la suivante. Le verrou tenu, plus aucune réécriture de ce job ne vit (ses enfants le tiennent avec elle) : ces restes
+# sont retirés avant tout (RESTES : ce qui a été retiré ou n'a pas pu l'être), et un disque encore plein dit la place prise (place).
 archiver() {
-  local JOB=$1 R=$2 rc=$3 T e=0 tmp err c=0
+  local JOB=$1 R=$2 rc=$3 T e=0 tmp err c=0 tmpdir=${TMPDIR:-/tmp} nom
   local -x LC_ALL=C
-  ERREUR_RETOUR=
-  mkdir -p "$BASE" && exec 8>"$BASE/archive-$(basename "$JOB").verrou" || { ERREUR_RETOUR="verrou d'archive non posé dans $BASE"; return 1; }
+  nom=$(basename "$JOB")
+  ERREUR_RETOUR=; RESTES=
+  mkdir -p "$BASE" && exec 8>"$BASE/archive-$nom.verrou" || { ERREUR_RETOUR="verrou d'archive non posé dans $BASE"; return 1; }
   flock -w "${BANC_MB_ARCHIVE_S:-900}" 8 || return 75
+  retirer_restes "$JOB"/retour.tar.gz.tmp.* "$tmpdir/banc-mb-retour-$nom".*
   [ ! -f "$JOB/retour.tar.gz" ] || return 0
   tmp=$JOB/retour.tar.gz.tmp.$$
-  T=$(mktemp -d 2>&1) || { ERREUR_RETOUR="dossier temporaire impossible : $(une_ligne "$T")"; return 1; }
+  T=$(mktemp -d "$tmpdir/banc-mb-retour-$nom.XXXXXX" 2>&1) || { ERREUR_RETOUR="dossier temporaire impossible : $(une_ligne "$T")"; return 1; }
   if preparer "$T" "$JOB" "$R" "$rc"; then
     err=$(tar -czf "$tmp" -C "$T" . 2>&1) || c=$?
     if [ "$c" != 0 ]; then
@@ -192,6 +225,7 @@ archiver() {
       err=$(mv -f "$tmp" "$JOB/retour.tar.gz" 2>&1) || { ERREUR_RETOUR="retour.tar.gz : $(une_ligne "$err")"; e=1; }
     else e=1; fi
   else e=1; fi
+  if [ "$e" != 0 ] && plein "$ERREUR_RETOUR"; then ERREUR_RETOUR+=$'\n'"$(place "$JOB" "$T" "$tmpdir")"; fi
   rm -rf "$T" "$tmp"
   if [ "$e" = 0 ]; then rm -f "$JOB/retour-erreur.txt"; else { printf '%s\n' "${ERREUR_RETOUR:-cause inconnue}" > "$JOB/retour-erreur.txt"; } 2>/dev/null || true; fi
   return "$e"
@@ -309,6 +343,7 @@ etat() {
     sed 's/^/partiel=/' "$JOB/retour-partiel.txt" 2>/dev/null || true
   elif [ -f "$JOB/debut" ] && ! vivant "$JOB"; then
     echo "retour=absent"
+    echo "reecriture=detachee"   # 4e revue : ce script et son lanceur savent réécrire le retour détaché (archive <job> <jeton>, suivre)
     sed 's/^/retour-erreur=/' "$JOB/retour-erreur.txt" 2>/dev/null || true
   fi
   grep -E '^(ROUGE|SAUTÉ) — ' "$JOB/run.log" 2>/dev/null | sed 's/^/rouge=/' || true
@@ -318,25 +353,61 @@ etat() {
 # L1084 : archive <job> : réécrit le retour d'un banc joué dont l'archive manque ; écrit retour=<octets>. Sans fin.txt (3e revue : C: plein),
 # le rc vient de celui écrit côté Linux, sinon « inconnu ». Codes : 0 ; 1 écriture impossible (la cause sur la sortie d'erreur) ; 2 aucun banc
 # joué dans ce job ; 3 banc encore en cours ; 75 une autre réécriture tient le verrou trop longtemps.
+# 4e revue : <jeton> donné (réécriture détachée, sans sortie lue), le résultat est noté d'un bloc dans $BASE/archive-<job>.resultat
+# (jeton=…, code=…, puis le message), côté Linux : « suivre » le rend à recup, et le jeton écarte le résultat d'une réécriture d'avant.
 archive() {
-  local JOB=$1 r
-  ! vivant "$JOB" || { echo "archive : banc encore en cours dans $JOB" >&2; exit 3; }
-  [ -f "$JOB/debut" ] || { echo "archive : aucun banc joué dans $JOB" >&2; exit 2; }
-  # shellcheck disable=SC1091
-  . "$JOB/args.sh"
-  BASE=${BASE:-$HOME/banc-mini-blue}
-  archiver "$JOB" "$BASE/racine" "$(rc_connu "$JOB" "$BASE")" || {
-    r=$?
-    if [ "$r" = 75 ]; then echo "archive : retour.tar.gz non écrit dans $JOB (code 75 : une autre réécriture tient le verrou)" >&2
-    else echo "archive : retour.tar.gz non écrit dans $JOB (code $r) : $(une_ligne "${ERREUR_RETOUR:-cause inconnue}")" >&2; fi
-    exit "$r"
-  }
-  echo "retour=$(stat -c %s "$JOB/retour.tar.gz")"
+  local JOB=$1 jeton=${2:-} r=0 msg f
+  if vivant "$JOB"; then r=3; msg="archive : banc encore en cours dans $JOB"
+  elif [ ! -f "$JOB/debut" ]; then r=2; msg="archive : aucun banc joué dans $JOB"
+  else
+    # shellcheck disable=SC1091
+    . "$JOB/args.sh"
+    BASE=${BASE:-$HOME/banc-mini-blue}
+    archiver "$JOB" "$BASE/racine" "$(rc_connu "$JOB" "$BASE")" || r=$?
+    if [ "$r" = 75 ]; then msg="archive : retour.tar.gz non écrit dans $JOB (code 75 : une autre réécriture tient le verrou)"
+    elif [ "$r" != 0 ]; then msg="archive : retour.tar.gz non écrit dans $JOB (code $r) : $(une_ligne "${ERREUR_RETOUR:-cause inconnue}")"
+    else msg="retour=$(stat -c %s "$JOB/retour.tar.gz")"; fi
+  fi
+  if [ -n "$jeton" ]; then
+    f=$(base_de "$JOB")/archive-$(basename "$JOB").resultat
+    { mkdir -p "${f%/*}" && printf 'jeton=%s\ncode=%s\n%s\n' "$jeton" "$r" "$msg" > "$f.tmp.$$" && mv -f "$f.tmp.$$" "$f"; } 2>/dev/null || rm -f "$f.tmp.$$"
+  fi
+  if [ "$r" = 0 ]; then echo "$msg"; else echo "$msg" >&2; fi
+  exit "$r"
+}
+
+# 4e revue L1084 : suivre <job> <jeton> : attend le résultat de la réécriture détachée de ce jeton, et le rend comme archive (mêmes codes,
+# même message). Tant que le verrou d'archive est tenu, une réécriture vit (celle-ci, ou une d'avant que celle-ci attend). Verrou libre et
+# aucun résultat pendant BANC_MB_ARCHIVE_DEPART_S secondes de suite (défaut 30) : elle n'a jamais démarré ou elle est morte ; l'archive
+# écrite quand même vaut retour, sinon code 76 (la prochaine réécriture retire ses restes). 75 après BANC_MB_ARCHIVE_S secondes (défaut 900).
+suivre() {
+  local JOB=$1 jeton=${2:-} B f v c t0=$SECONDS libre_depuis=
+  [ -n "$jeton" ] || { echo "suivre : jeton absent" >&2; exit 2; }
+  B=$(base_de "$JOB"); f=$B/archive-$(basename "$JOB").resultat; v=$B/archive-$(basename "$JOB").verrou
+  while :; do
+    if [ "$(sed -n 1p "$f" 2>/dev/null)" = "jeton=$jeton" ]; then
+      c=$(sed -n '2s/^code=\([0-9][0-9]*\)$/\1/p' "$f")
+      if [ "$c" = 0 ]; then sed -n '3,$p' "$f"; else sed -n '3,$p' "$f" >&2; fi
+      exit "${c:-1}"
+    fi
+    if [ ! -e "$v" ] || flock -n "$v" true 2>/dev/null; then
+      [ -n "$libre_depuis" ] || libre_depuis=$SECONDS
+      if [ $((SECONDS - libre_depuis)) -ge "${BANC_MB_ARCHIVE_DEPART_S:-30}" ]; then
+        if [ -f "$JOB/retour.tar.gz" ]; then echo "retour=$(stat -c %s "$JOB/retour.tar.gz")"; exit 0; fi
+        echo "archive : la réécriture détachée de $JOB n'a pas rendu de résultat et ne tourne plus (jamais démarrée, tuée, ou WSL redémarré) (code 76)" >&2; exit 76
+      fi
+    else libre_depuis=; fi
+    if [ $((SECONDS - t0)) -ge "${BANC_MB_ARCHIVE_S:-900}" ]; then
+      echo "archive : retour.tar.gz non écrit dans $JOB (code 75 : une autre réécriture tient le verrou)" >&2; exit 75
+    fi
+    sleep 0.3
+  done
 }
 
 case ${1:-} in
   lance) lance "$2" ;;
   etat) etat "$2" ;;
-  archive) archive "$2" ;;
+  archive) archive "$2" "${3:-}" ;;
+  suivre) suivre "$2" "${3:-}" ;;
   *) awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"; exit 2 ;;   # tout l'en-tête : revue L1084, l'aide coupait « archive »
 esac

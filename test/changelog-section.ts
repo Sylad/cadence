@@ -42,7 +42,8 @@ export function entreeDuLot(root: string, lot: string): string {
   // un élément de cette liste (en tête ou après une virgule, suivi d'une virgule ou de la parenthèse fermante) ; pas quand elle le nomme en passant
   // (« the older guard of L778 », « (L779 unchanged) », « (L817, follow-up of L808) ») ni quand elle nomme son fragment (`changelog.d/L778.md`) : sinon l'entrée
   // d'un lot plus récent qui parle de L778 masquait celle de L778 dans la section la plus haute.
-  const cite = new RegExp(`\\((?:[^()]*,\\s*)?${lot}(?=[,)])`);
+  // Correctif de publication 3.2.0 : un sous-lot (« (L1126/t1, 4th pass) ») est une entrée du lot, une fois les fragments assemblés.
+  const cite = new RegExp(`\\((?:[^()]*,\\s*)?${lot}(?:/t\\d+)?(?=[,)])`);
   const sections = readFileSync(join(root, 'CHANGELOG.md'), 'utf8').split(/\n(?=## \[)/).filter((x) => x.startsWith('## ['));
   // Une entrée : une puce en début de ligne et ses lignes de suite, jusqu'à la puce, la rubrique ou la section suivante.
   const entreesDe = (section: string) => section.split(/\n(?=- |#{2,3} )/).filter((e) => e.startsWith('- ') && cite.test(e)).map((e) => e.trimEnd());

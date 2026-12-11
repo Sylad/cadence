@@ -159,7 +159,7 @@ describe('lecture du CHANGELOG par les tests (L380)', () => {
         expect(citees(l).length, `${l} : au moins une entrée cite son lot`).toBeGreaterThan(0);
         expect(entrees(apres), l).toEqual(expect.arrayContaining(citees(l)));
         // Une entrée rendue cite le lot ; elle peut venir du fragment d'un autre lot quand elle le cite (« (L824) » dans le fragment de L826).
-        const cite = new RegExp(`\\((?:[^()]*,\\s*)?${l}(?=[,)])`);
+        const cite = new RegExp(`\\((?:[^()]*,\\s*)?${l}(?:/t\\d+)?(?=[,)])`); // un sous-lot (« L1126/t1 ») cite son lot, comme dans entreeDuLot
         expect(entrees(apres).filter((e) => !cite.test(e)), l).toEqual([]);
       }
     });

@@ -6805,7 +6805,7 @@ lots:
     estimate: 1
     uses: [ banc ]
     created: 2026-12-07
-    review: { date: 2026-12-11, verdict: "non conforme : revue auto bd07e2a9 (.cadence/revues/cadence-L1086.md), reporté sur main e140fc1a", commit: e140fc1a8235a717c7b81f038a728ccd4d9e1d74 }
+    review: { date: 2026-12-11, verdict: "non conforme : revue auto de43af5e (.cadence/revues/cadence-L1086.md), reporté sur main a572f5d0", commit: a572f5d094bcf3bdfccb44986c6b9c504f3db8e3 }
   - id: L1087
     title: "Banc : environnement Claude Code fixé (veille #79) — poser CLAUDE_CODE_AUTO_COMPACT_WINDOW explicitement dans les deux bras (défaut passé vers 400K le 01-12, en -p aussi) ; exiger Claude Code ≥ 2.1.337 sur la machine du banc (hooks de greffon sautés ou perdus avant 2.1.336) ; relever par run que chaque hook de cadence a été appelé ; ne jamais prendre le code de sortie de claude -p pour le résultat (is_error sur action non contrôlée, 2.1.337) ; listes d'outils en une seule valeur. Mesure : la fiche d'environnement d'un banc nomme la fenêtre, la version et les hooks appelés"
     status: todo

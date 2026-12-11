@@ -1,0 +1,66 @@
+// Les runs précédents d'un lot et les revues que le plan garde, pour l'escalade vers Fable de cadence run (v2/src/run/escalade.ts, L726, L1140).
+// 11-12, L1061 : trois revues non conformes, relancé en Opus « par défaut ». Deux des trois causes se lisent ici : un run lancé depuis un worktree
+// du dépôt avait repo = le worktree et son état dans le .cadence-run voisin du worktree, jamais compté pour le dépôt principal ; le plan ne gardait
+// qu'une revue (la troisième cause, src/plan/verdict.ts) et l'escalade ne lisait pas l'historique qu'il garde désormais (prior_reviews, prior_ux).
+// JavaScript sans dépendance de src/, comme scripts/plan-lecture-seule.mjs : v2 l'importe hors de son rootDir.
+import { spawnSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
+
+/** Un chemin tel que le disque le nomme (lien symbolique résolu, sans « / » final) ; le chemin résolu s'il n'existe plus. */
+const reel = (p) => { try { return realpathSync(p); } catch { return resolve(p); } };
+
+/**
+ * Le dépôt principal de `repo` — le dossier de son git-common-dir (`<principal>/.git`), le même pour le dépôt et chacun de ses worktrees ;
+ * le chemin de `repo` lui-même hors git ou pour un dépôt nu.
+ */
+export function depotPrincipal(repo) {
+  const r = spawnSync('git', ['rev-parse', '--git-common-dir'], { cwd: repo, encoding: 'utf8' });
+  if (r.status !== 0 || !r.stdout.trim()) return reel(repo);
+  const commun = reel(resolve(repo, r.stdout.trim()));
+  return basename(commun) === '.git' ? dirname(commun) : reel(repo);
+}
+
+/** Les arbres de travail du dépôt (`git worktree list`), principal compris ; [] hors git. */
+function arbres(repo) {
+  const r = spawnSync('git', ['worktree', 'list', '--porcelain'], { cwd: repo, encoding: 'utf8' });
+  return r.status === 0 ? r.stdout.split('\n').filter((l) => l.startsWith('worktree ')).map((l) => reel(l.slice('worktree '.length))) : [];
+}
+
+/**
+ * Les runs précédents du lot `lot` dans ce dépôt, hors `id`. Un état illisible est ignoré. Un run lancé depuis un worktree du dépôt garde le worktree
+ * en `repo` et son état dans le `.cadence-run` voisin du worktree : il est du même dépôt quand son `depot` (écrit au lancement depuis L1140) est le
+ * dépôt principal de `repo`, ou quand son `repo`, s'il existe encore, a le même dépôt principal. Les états se lisent dans `dossier` et dans le
+ * `.cadence-run` voisin du dépôt principal et de chaque worktree ; un état lu deux fois compte une fois. Reste invisible : l'état d'un run d'avant
+ * L1140 lancé depuis un worktree retiré depuis (ni `depot` ni chemin à interroger), et celui d'un run joué sur une autre machine — ses revues, elles,
+ * sont au plan (prior_reviews), qui voyage avec git.
+ */
+export function runsDuLot(dossier, repo, lot, id) {
+  const principal = depotPrincipal(repo), ici = reel(repo), principaux = new Map();
+  const memeDepot = (e) => {
+    if (typeof e.repo !== 'string') return false;
+    if (typeof e.depot === 'string') return reel(e.depot) === principal;
+    const r = reel(e.repo);
+    if (r === ici || r === principal) return true;
+    if (!existsSync(r)) return false;
+    if (!principaux.has(r)) principaux.set(r, depotPrincipal(r));
+    return principaux.get(r) === principal;
+  };
+  const dossiers = [...new Set([reel(dossier), ...[principal, ...arbres(repo)].map((a) => reel(join(dirname(a), '.cadence-run')))])];
+  const parId = new Map();
+  for (const d of dossiers.filter((x) => existsSync(x))) {
+    for (const f of readdirSync(d).filter((x) => x.endsWith('.json'))) {
+      let e;
+      try { e = JSON.parse(readFileSync(join(d, f), 'utf8')); } catch { continue; }
+      if (e && e.lot === lot && e.id !== id && memeDepot(e) && !parId.has(e.id)) parId.set(e.id, e);
+    }
+  }
+  return [...parId.values()];
+}
+
+/** L'historique du plan (`prior_reviews`, `prior_ux`) : une entrée sans verdict textuel est écartée, une valeur qui n'est pas une liste vaut aucune. */
+const liste = (v) => (Array.isArray(v) ? v.filter((x) => typeof x?.verdict === 'string') : []);
+
+/** Les revues d'un lot rendu par `raf list --json` : la dernière de chaque sorte et les non conformes qu'elle a remplacées (`avant`, `avantUx`). */
+export const revuesDuLotListe = (l) =>
+  ({ ...(l.review ? { revue: l.review } : {}), ...(l.ux ? { ux: l.ux } : {}), avant: liste(l.prior_reviews), avantUx: liste(l.prior_ux) });

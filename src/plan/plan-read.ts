@@ -118,6 +118,7 @@ export function normalizeLot(raw: Record<string, unknown>, problems: string[] = 
     ...(repoList(raw.repos).length ? { repos: repoList(raw.repos) } : {}),
     ...(asVerdict(raw.ux) ? { ux: asVerdict(raw.ux) } : {}),
     ...(asVerdict(raw.review) ? { review: asVerdict(raw.review) } : {}),
+    ...historique(raw),
     ...(docsOk ? { docsOk } : {}),
     problems,
   };
@@ -140,7 +141,15 @@ function repoList(raw: unknown): LotRepoDecl[] {
   return out;
 }
 
-function asVerdict(raw: unknown): Verdict | undefined {
+/** Une liste de verdicts (`prior_reviews`, `prior_ux`, L1140) ; une entrée illisible est écartée, une valeur qui n'est pas une liste vaut aucune. */
+export const verdicts = (raw: unknown): Verdict[] => (Array.isArray(raw) ? raw.flatMap((x) => asVerdict(x) ?? []) : []);
+/** L1140 : les revues non conformes remplacées du lot, champs absents quand il n'y en a aucune. */
+function historique(raw: Record<string, unknown>): Pick<Lot, 'priorReviews' | 'priorUx'> {
+  const code = verdicts(raw.prior_reviews), ux = verdicts(raw.prior_ux);
+  return { ...(code.length ? { priorReviews: code } : {}), ...(ux.length ? { priorUx: ux } : {}) };
+}
+
+export function asVerdict(raw: unknown): Verdict | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const v = raw as Record<string, unknown>;
   // Écrit à la main sans verdict (clé absente, vide ou blanche) : rien n'a été dit de la revue, la porte

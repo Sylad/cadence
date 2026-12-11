@@ -50,12 +50,12 @@ function flagLines(lot: Lot): string[] {
  * Les noms exportés sont ceux que garantit docs/stabilite.md : renommer un champ du type interne `Lot` ne les change pas.
  */
 export function lotJson(lot: Lot): Record<string, unknown> {
-  const { docsOk, stateBefore, apres } = lot;
+  const { docsOk, stateBefore, apres, priorReviews, priorUx } = lot;
   const rest: Partial<Lot> = { ...lot };
-  for (const k of ['docsOk', 'stateBefore', 'apres', 'problems', 'unestimated'] as const) delete rest[k];
+  for (const k of ['docsOk', 'stateBefore', 'apres', 'problems', 'unestimated', 'priorReviews', 'priorUx'] as const) delete rest[k];
   // apres tel que le plan l'écrit (un id de lot ou une date), pas sa forme lue
   return {
     ...rest, ...(apres && !('invalid' in apres) ? { apres: apresText(apres) } : {}), ...(docsOk ? { docs_ok: docsOk } : {}),
-    ...(stateBefore ? { state_before: stateBefore } : {}),
+    ...(stateBefore ? { state_before: stateBefore } : {}), ...(priorReviews ? { prior_reviews: priorReviews } : {}), ...(priorUx ? { prior_ux: priorUx } : {}),
   };
 }

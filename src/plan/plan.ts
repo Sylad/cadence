@@ -11,6 +11,7 @@ import { Document, isMap, isSeq, parseDocument, YAMLMap, YAMLSeq } from 'yaml';
 import { toDay, type Day } from '../dates.js';
 import { putApres } from './apres.js';
 import { DEFAULT_ESTIMATE, normalizeLot } from './plan-read.js';
+import { poserVerdict } from './verdict.js';
 import { ForeignPlan } from './plan-foreign.js';
 import { NativeReader, type NativeHost } from './plan-native.js';
 import { currentState, defaultState, rebase, transitionProblem, type StateModel } from './plan-states.js';
@@ -332,9 +333,7 @@ export class Plan {
     if (lotId.includes('/')) throw new RafError(`${label} se note sur un lot, pas une sous-tâche`);
     // Un verdict vide ouvrirait la porte sans rien dire de la revue.
     if (entry.verdict.trim() === '') throw new RafError(`verdict vide : ${label} attend son verdict — raf ${key} ${lotId} "verdict"`);
-    const node = this.doc.createNode(entry) as YAMLMap;
-    node.flow = true;
-    this.lotNode(lotId).set(key, node);
+    poserVerdict(this.doc, this.lotNode(lotId), key, entry); // L1140 : la non conforme remplacée va à prior_reviews (prior_ux)
   }
 
   lots(): Lot[] {

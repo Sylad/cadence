@@ -242,6 +242,12 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   typed, written in the queued line as `--vu <sha|aucun>` and `--vu-depot <repo>=<sha|aucun>` (internal options, refused
   outside the pending plan). Applied later, the verdict covers that commit only: a commit of the lot that came in between
   (integrated by the run, a fix after a gate) stays unreviewed, and `raf done` refuses until the review is redone.
+- **History of the non-compliant reviews (L1140).** `raf review <lot>` and `raf ux <lot>` replace the lot's `review` (`ux`)
+  verdict, but a non-compliant verdict they replace goes to `prior_reviews` (`prior_ux`), in order, until a compliant verdict
+  clears the list. A verdict written again on the same commit refines the same review and adds nothing; without a commit (a UX
+  review, a lot without commits) two different verdicts of the same day are two reviews. `raf list --json` exports both keys;
+  `cadence run` counts them for its move to Fable after two non-compliant reviews, so the reviews of runs played on another
+  machine count too (11-12: L1061, three non-compliant reviews, kept one in the plan and restarted on Opus).
 - A queued `raf add` gets its id when it is applied, not when it is queued (L828, 24-11: L75 expected, L76 created, a commit
   message to amend). The queue line announces the id it would get (`id prévu : L76, attribué à l'application`) and keeps it
   in the pending file (`prevu:`); applied with another id because a write played before took that one, the add's output

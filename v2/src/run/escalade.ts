@@ -5,8 +5,9 @@
 // (.cadence/plan-en-attente.yaml) quand un autre programme tenait la branche : sans elles, deux revues se comptent pour une. L874 : la revue UX du plan
 // (`raf ux`, plan et plan en attente) compte comme la revue de code — deux revues UX non conformes passent le run suivant sur Fable. L1005 : sur un plan en
 // lecture seule (sans raf review), chaque relance après un run intégré du lot est une passe de correction, et la 3e passe part en Fable.
+// L1140 : les revues non conformes que le plan garde (prior_reviews : runs délégués compris) et les runs lancés depuis un worktree du dépôt comptent aussi.
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { parse } from 'yaml';
@@ -15,14 +16,15 @@ import { OPTIONS_RAF } from '../../../scripts/options-raf.mjs';
 import type { Jetons } from '../../../scripts/jetons-session.mjs';
 import { departAuPlafond, type Plafond } from '../../../scripts/plafond-escalade.mjs'; // plafond de coût du lot avant Fable
 import { escaladeLectureSeule, planEnLectureSeule, runsIntegres } from '../../../scripts/plan-lecture-seule.mjs'; // L1005
+import { depotPrincipal, revuesDuLotListe, runsDuLot as lireRuns } from '../../../scripts/runs-du-lot.mjs'; // L1140
 
-export const PASSE_FABLE = 3;
+export { depotPrincipal }; export const PASSE_FABLE = 3;
 export const REVUES_FABLE = 2;
 /** `en_attente` : lue dans le plan en attente au lancement, pas encore appliquée au plan ; `ux` : revue UX (`raf ux`), sinon revue de code. */
 export interface Revue { date: string; verdict: string; commit?: string | null; en_attente?: boolean; ux?: true }
 /** Ce que l'état d'un run garde pour l'aiguillage (sous-ensemble de Etat, run.ts). */
 export interface RunDuLot {
-  id: string; repo: string; lot?: string; etat: string; debut?: string; corrections?: unknown[]; cout_usd?: number;
+  id: string; repo: string; depot?: string; lot?: string; etat: string; debut?: string; corrections?: unknown[]; cout_usd?: number;
   correction_revue?: boolean; revue?: Revue; revue_ux?: Revue;
 }
 /** Une session du run : ce qu'elle a fait, sur quel modèle, et pourquoi ce modèle. Issue #61 : `id_modele`, l'identifiant exact que la session
@@ -70,11 +72,13 @@ function chaine(toutes: Revue[]): { derniere?: Revue; precedentes: Revue[] } {
   return { derniere: toutes.at(-1), precedentes: toutes.slice(toutes.reduce((k, r, i) => (nonConforme(r.verdict) ? k : i), -1) + 1, -1) };
 }
 
+/** Les revues d'un lot du plan : la dernière de chaque sorte et, L1140, les non conformes remplacées (`avant`, `avantUx`) ; ou l'erreur de lecture. */
+interface DuPlan { revue?: Revue; ux?: Revue; avant?: Revue[]; avantUx?: Revue[]; erreur?: string }
 /** Les revues du lot dans le plan (code et UX), lues par raf, puis celles du plan en attente ; `erreur` si l'un ne se lit pas (le run part quand même, sans le compter). */
 export function revueDuPlan(repo: string, lot: string, raf: string): RevuesDuPlan {
-  const attente = revuesEnAttente(repo, lot), avec = (p: { revue?: Revue; ux?: Revue; erreur?: string }): RevuesDuPlan => {
-    const code = chaine([...(p.revue ? [p.revue] : []), ...attente.revues.filter((r) => !r.ux)]);
-    const ux = chaine([...(p.ux ? [{ ...p.ux, ux: true as const }] : []), ...attente.revues.filter((r) => r.ux)]);
+  const attente = revuesEnAttente(repo, lot), avec = (p: DuPlan): RevuesDuPlan => {
+    const code = chaine([...(p.avant ?? []), ...(p.revue ? [p.revue] : []), ...attente.revues.filter((r) => !r.ux)]);
+    const ux = chaine([...[...(p.avantUx ?? []), ...(p.ux ? [p.ux] : [])].map((r) => ({ ...r, ux: true as const })), ...attente.revues.filter((r) => r.ux)]);
     const precedentes = [...code.precedentes, ...ux.precedentes], erreur = [p.erreur, attente.erreur].filter(Boolean).join(' ; ');
     return { ...(code.derniere ? { revue: code.derniere } : {}), ...(ux.derniere ? { ux: ux.derniere } : {}),
       ...(precedentes.length ? { precedentes } : {}), ...(erreur ? { erreur } : {}), ...(planEnLectureSeule(repo) ? { lectureSeule: true } : {}) };
@@ -83,17 +87,12 @@ export function revueDuPlan(repo: string, lot: string, raf: string): RevuesDuPla
   if (r.status !== 0) return avec({ erreur: `plan illisible (raf list : ${`${r.stderr ?? ''}`.trim().split('\n')[0] || r.error?.message || `code ${r.status}`})` });
   try {
     const l = (JSON.parse(r.stdout) as { id: string; review?: Revue; ux?: Revue }[]).find((x) => x.id === lot);
-    return avec(l ? { ...(l.review ? { revue: l.review } : {}), ...(l.ux ? { ux: l.ux } : {}) } : { erreur: `lot ${lot} absent du plan` });
+    return avec(l ? revuesDuLotListe(l) : { erreur: `lot ${lot} absent du plan` });
   } catch (x) { return avec({ erreur: `plan illisible (raf list : ${(x as Error).message.replace(/\s+/g, ' ').trim()})` }); } // sur une ligne : elle va à la ligne de lancement
 }
 
-/** Les runs précédents du lot dans ce dépôt (états de `dossier`), hors `id`. Un état illisible est ignoré. */
-export function runsDuLot(dossier: string, repo: string, lot: string, id: string): RunDuLot[] {
-  if (!existsSync(dossier)) return [];
-  return readdirSync(dossier).filter((f) => f.endsWith('.json')).flatMap((f) => {
-    try { return [JSON.parse(readFileSync(join(dossier, f), 'utf8')) as RunDuLot]; } catch { return []; }
-  }).filter((e) => e.repo === repo && e.lot === lot && e.id !== id);
-}
+/** Les runs précédents du lot dans ce dépôt, hors `id` ; L1140 : ceux lancés depuis un worktree du dépôt compris (scripts/runs-du-lot.mjs). */
+export const runsDuLot = (dossier: string, repo: string, lot: string, id: string) => lireRuns(dossier, repo, lot, id) as RunDuLot[];
 
 /** Passes de correction déjà jouées sur le lot : chaque run relancé sur une revue non conforme neuve (correction après revue), plus chaque correction de porte rouge. */
 export const correctionsAvant = (runs: RunDuLot[]) => runs.reduce((n, r) => n + (r.correction_revue ? 1 : 0) + (r.corrections?.length ?? 0), 0);

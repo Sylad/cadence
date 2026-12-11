@@ -18,7 +18,7 @@ type Entry = Record<string, unknown>;
  * retrouverait pas seul (second alias, horodatage, texte de note, nombre).
  */
 const ORIGIN = 'origin';
-const RESERVED = new Set<string>([...FIELDS, 'apres', 'state', 'state_before', 'delivered', 'uses', 'planned', 'local', 'ux', 'review', 'docs_ok', 'tasks', PLACE_KEY, 'estimate_label', ORIGIN]);
+const RESERVED = new Set<string>([...FIELDS, 'apres', 'state', 'state_before', 'delivered', 'uses', 'planned', 'local', 'ux', 'review', 'prior_ux', 'prior_reviews', 'docs_ok', 'tasks', PLACE_KEY, 'estimate_label', ORIGIN]);
 /** Les champs recopiés tels quels (la valeur du fichier d'origine fait foi). */
 const VERBATIM: Field[] = ['quickwin', 'visible', 'screen', 'spec', 'public', 'every', 'repos', 'gate', 'goal', 'cas'];
 const DAYS: Field[] = ['last', 'created', 'started', 'finished'];

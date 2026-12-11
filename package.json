@@ -47,6 +47,8 @@
     "scripts/plafond-escalade.d.mts",
     "scripts/plan-lecture-seule.mjs",
     "scripts/plan-lecture-seule.d.mts",
+    "scripts/runs-du-lot.mjs",
+    "scripts/runs-du-lot.d.mts",
     "scripts/jetons-session.mjs",
     "scripts/jetons-session.d.mts",
     "scripts/contexte-session.mjs",

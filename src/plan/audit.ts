@@ -21,6 +21,7 @@ import { windowIssues } from './plan-window.js';
 import { isFragmentPath } from '../news/changelog-fragments.js';
 import { isKnowledgeFile, isRequestFile, planSideAt } from './plan-side.js';
 import { rebasedCopies, runBranchCommits } from '../review/review-copy.js';
+import { isNonConformingVerdict } from './verdict.js';
 import { isOpen, type Lot, type Plan, type Ref, type Verdict } from './plan.js';
 
 /** Chemin de la configuration lue, relatif à la racine : celui de --config, sinon cadence.yaml. */
@@ -361,11 +362,7 @@ function rebasedReview(plan: Plan, root: string, lotId: string, reviewed: string
   return new Set(linked.filter((c) => !notBelow.has(c.sha) || copies.has(c.sha)).map((c) => c.sha));
 }
 
-/** Un texte de verdict de revue COMMENCE par « non conforme » / « not compliant » (ponctuation et guillemets d'ouverture admis ; le mot « conforme » dedans ne
- * compte pas) ; « conforme après 1 correction » reste conforme, même s'il cite la formule plus loin. */
-export function isNonConformingVerdict(text: string): boolean {
-  return /^[^\p{L}\p{N}]*(?:non[\s-]*conforme|not\s+compliant|non[\s-]*compliant)/iu.test(text);
-}
+export { isNonConformingVerdict };
 
 /** Un lot dont l'intervalle à livrer porte des commits de travail, avec ce qui décide s'il se livre. */
 interface DeliveryLot {

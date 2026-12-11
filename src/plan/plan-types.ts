@@ -105,6 +105,13 @@ export interface Lot {
   ux?: Verdict;
   /** Revue de code enregistrée par `raf review`. */
   review?: Verdict;
+  /**
+   * L1140 : les revues non conformes que `review` (resp. `ux`) a remplacées depuis la dernière revue conforme, dans l'ordre (clés du plan
+   * `prior_reviews`, `prior_ux`). Sans elles, trois revues non conformes n'en laissent qu'une au plan, et l'escalade de cadence run (deux
+   * revues non conformes : Fable) ne voit pas celles des runs délégués à une autre machine. Absent quand il n'y en a aucune.
+   */
+  priorReviews?: Verdict[];
+  priorUx?: Verdict[];
   /** Écart `docs.sync` acquitté et motivé par `raf docs-ok` : le lot n'est plus compté en retard de documentation. Absent = aucun acquittement. */
   docsOk?: { date: Day; reason: string };
   /** Condition de tirage : pas avant `count` lots done portant le critère. Absente sans champ `gate`. */

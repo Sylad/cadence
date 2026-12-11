@@ -67,9 +67,9 @@ describe('L1126/t3 spec v3, R2 : une machine non lue garde les runs que le journ
     const l = (hm: string, type: string, m: string, lot: string): Evenement => ({ heure: a(hm).toISOString(), type, machine: m, lot, texte: '', source: 'moteur' });
     const lignes = [l('08:00', 'lancé', 'tour', 'p:L1'), l('08:00', 'lancé', 'tour', 'p:L2'), l('08:30', 'a_revoir', 'tour', 'p:L2'), l('08:40', 'revue', '', 'p:L1'),
       l('08:00', 'lancé', 'ci-runner', 'p:L3')];
-    expect(runsDuMoteur('tour', lignes, []).map(cle)).toEqual(['p:L1']);
+    expect(runsDuMoteur('tour', lignes, [], a('08:10'), 20).map(cle)).toEqual(['p:L1']);
     const lu = { projet: 'p', lot: 'L1', machine: 'tour', debut: a('08:01').toISOString() } as RunSalle;
-    expect(runsDuMoteur('tour', lignes, [lu])).toEqual([]);
+    expect(runsDuMoteur('tour', lignes, [lu], a('08:10'), 20)).toEqual([]);
   });
 
   it('« À bord » d’un run vu par le moteur : session et porte « détail non lu », le moteur rempli par sa ligne LANCÉ', () => {
@@ -165,7 +165,8 @@ describe.skipIf(!AVEC_CHROME)('L1126/t3 la page nourrie de la vraie salle figée
         fil: [...document.querySelectorAll('#fil li')].slice(0, 4).map((li) => li.querySelector('.x').textContent.split(' ')[0]),
       }; })()`);
     expect(lu).toEqual({
-      compteurs: ['5', '12', '4', '8'],
+      // lancés : les 10 lignes LANCÉ du jour (tour, ci-runner) + les 5 runs lus sur portable qu'aucune ne nomme (revue de t3, majeur 2 : 12 perdait des lancements)
+      compteurs: ['5', '15', '4', '8'],
       question: ['atlas-web:Q4/admin-5question posée depuis hier 19 h 12 · hors place — répondre :cadence run --reponse 20261210181110-2171670 "…"'],
       nonlues: ['tour et ci-runner non lues depuis 09:00 (ssh : cadence absent) — leurs runs viennent du journal du moteur, dessinés en contour'],
       colonnes: ['Lecture', 'Code', 'Tests', 'Porte', 'Revue', 'Intégré', 'En prod'], machines: ['portable', 'tour', 'ci-runner'],

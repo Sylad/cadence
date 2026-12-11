@@ -49,7 +49,9 @@ salle:
 ```
 
 `description` is the line under the machine's name on the map (`libelle` is still read). `sources[].nom` names the tool that
-writes the log (default `moteur`): « lancé par le moteur » in « À bord » comes from it.
+writes the log (default `moteur`): « lancé par le moteur » in « À bord » comes from it. `sources[].machine` (optional) only names the
+machine of the source's own failure line (« 1 source illisible ») ; it is never the machine of the lines it holds: each line names
+its own, or none (below).
 
 | `lire` | How the machine is read |
 |---|---|
@@ -150,7 +152,14 @@ When the room cannot read a machine (`ssh` refused, `cadence` absent on it…), 
 halo and no trail, in the `Code` column, named `project:lot · vu par le moteur`; it counts in « runs en vol », and « À bord » says
 « détail non lu (machine non lue) » for its Session and Porte boxes. The margin says « non lue depuis HH:MM » (the first failure in a
 row) and « runs du journal du moteur »; a grey banner names the machines not read, with the reason in a few words
-(« ssh : cadence absent »). A run already read is never added twice.
+(« ssh : cadence absent »). A run already read is never added twice. Such a run follows the bound of a run read: its last sign of
+life is the last line of its log (the engine that launched it still writes and has not finished it); silent for `bloqueApres` minutes
+(an engine stopped or killed without a `FINI` line), it is « bloqué » (« sans événement depuis N min »): it stops moving, leaves
+« runs en vol », and folds under the sky 24 h later like any blocked run. Its project is the one the line names: a project of the
+folder, or the main repository of a worktree of one of them (read in git: `cadence-L1126_t1`, a worktree of `cadence`, is
+`cadence`); never a project whose name it merely starts with (`atlas-web-admin` stays `atlas-web-admin`). « Lancés aujourd'hui »
+counts every `LANCÉ` line of the day, plus each run read that no such line names (same lot, 10 min apart at most): a lot launched
+twice counts twice, and the count is the same whether its machine is read or not.
 
 ## The page, zone by zone
 
@@ -178,7 +187,7 @@ row) and « runs du journal du moteur »; a grey banner names the machines not r
 | question | amber plane « question posée · hors place », a light banner under the title with the command to answer; past 2 h, the banner only |
 | blocked, less than 24 h | red plane in the sky, « bloqué depuis N min » |
 | stopped (process interrupted or dead) | out of the sky, in the folded line « N runs arrêtés », « arrêté vers HH:MM » |
-| no sign of life for more than 24 h | out of the sky, in a folded line under it with `cadence run --clore <id>` |
+| blocked or waiting for quota, no sign of life for more than 24 h | out of the sky, in a folded line under it with `cadence run --clore <id>`; a question never folds: past 2 h it is in the banner only |
 | no source for a box or a column | the box or the column is absent |
 | loading | grey shapes for 1 s at most, then « connexion… » |
 | wrong `salle:` key | the error and the path of the key, instead of the page |

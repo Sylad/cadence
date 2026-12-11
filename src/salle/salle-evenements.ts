@@ -4,6 +4,8 @@ import type { EtapeRun, Evenement, RunSalle } from './salle-types.js';
 
 const FIL_MAX = 200;
 
+const estLance = (e: Evenement) => /^lanc[ée]$/.test(e.type);
+
 /** « projet:lot », ou le projet seul pour un run sans lot. */
 const cleLot = (r: Pick<RunSalle, 'projet' | 'lot'>): string => (r.lot ? `${r.projet}:${r.lot}` : r.projet);
 
@@ -116,18 +118,28 @@ const memeLot = (e: Evenement, r: RunSalle) => e.lot === cleLot(r) || (!!r.lot &
 
 /**
  * Les compteurs du jour, minuit local (revue du 10-12 23 h 45) : chaque run une fois, même vu par plusieurs machines ; chaque ligne une fois, même
- * lue dans plusieurs sources ; rien d'hier. Lancés : les runs lancés aujourd'hui, plus les lignes LANCÉ d'un lot dont aucun run n'a été lancé
- * aujourd'hui. Intégrés seuls : les runs intégrés aujourd'hui, plus les lignes INTÉGRÉ… d'un lot sans run intégré aujourd'hui. Revues : les lignes
- * REVUE, plus la revue notée par un run quand aucune ligne REVUE de son lot n'est du jour.
+ * lue dans plusieurs sources ; rien d'hier.
+ * - Lancés (revue de L1126/t3, majeur 2) : chaque ligne LANCÉ du jour, plus chaque run lu lancé aujourd'hui qu'aucune d'elles ne nomme (même lot,
+ *   à 10 min près, une ligne pour un run). Un run tiré du journal du moteur n'est que sa ligne : le compte ne change pas selon que sa machine est
+ *   lue ou non, et un lot lancé deux fois compte deux.
+ * - Intégrés seuls : les runs intégrés aujourd'hui, plus les lignes INTÉGRÉ… d'un lot sans run intégré aujourd'hui.
+ * - Revues : les lignes REVUE, plus la revue notée par un run quand aucune ligne REVUE de son lot n'est du jour.
  */
 export function compteursDuJour(runs: RunSalle[], sources: Evenement[], maintenant: Date): { lances: number; integresSeuls: number; revues: number } {
-  const lignes = dedoublonner(sources).filter((e) => !e.panne && memeJour(e.heure, maintenant)), tous = uniques(runs);
+  const lignes = dedoublonner(sources).filter((e) => !e.panne && memeJour(e.heure, maintenant)), tous = uniques(runs.filter((r) => !r.moteur));
   const lances = tous.filter((r) => memeJour(r.debut, maintenant));
+  const lancees = lignes.filter(estLance), prises = new Set<Evenement>();
+  const sansLigne = lances.filter((r) => {
+    const l = lancees.find((e) => !prises.has(e) && memeLot(e, r) && Math.abs(Date.parse(e.heure) - Date.parse(r.debut)) <= AVANCE_ETAPE_MS);
+    if (!l) return true;
+    prises.add(l);
+    return false;
+  });
   const integres = tous.filter((r) => r.statut === 'fini' && !!r.integre && !!r.fin && memeJour(r.fin, maintenant));
   const sans = (liste: RunSalle[]) => (e: Evenement) => !liste.some((r) => memeLot(e, r));
   const revues = lignes.filter((e) => e.type === 'revue');
   return {
-    lances: lances.length + lignes.filter((e) => /^lanc[ée]$/.test(e.type)).filter(sans(lances)).length,
+    lances: lancees.length + sansLigne.length,
     integresSeuls: integres.length + lignes.filter((e) => /^int[ée]gr[ée]/.test(e.type)).filter(sans(integres)).length,
     revues: revues.length + tous.filter((r) => r.etapes.some((x) => x.nom === 'Revue' && !x.source && !!x.debut && memeJour(x.debut, maintenant))
       && !revues.some((e) => memeLot(e, r))).length,
@@ -139,37 +151,43 @@ export const livraisonConnue = (runs: RunSalle[], sources: Evenement[]): boolean
   sources.some((e) => ETAPE_DE_TYPE[e.type] === 'En prod') || runs.some((r) => r.etapes.some((x) => x.nom === 'QA' || x.nom === 'En prod'));
 
 /**
- * Le nom d'un projet tel que la salle le connaît (spec v3, R1) : un nom de dossier de travail qui commence par celui d'un projet du dossier suivi
- * d'un tiret (« cadence-L1126_t1 », « atlas-web-Q4_admin-6-lead ») est ce projet ; le plus long gagne (« atlas-web » avant « atlas »).
+ * Le nom d'un projet tel que la salle le connaît (spec v3, R1) : un projet du dossier tel quel, un dossier de travail (worktree) par le projet
+ * dont il est le worktree (`worktrees`, lu dans git : salle-projets.ts), tout autre nom tel quel. Revue de L1126/t3 (majeur 1) : jamais par
+ * préfixe — « atlas-web-admin » (un dépôt d'une autre machine) n'est pas « atlas-web », ni « status-page » « status ».
  */
-export function projetConnu(nom: string, connus: readonly string[]): string {
-  if (connus.includes(nom)) return nom;
-  return connus.filter((k) => nom.startsWith(`${k}-`)).sort((a, b) => b.length - a.length)[0] ?? nom;
+export function projetConnu(nom: string, connus: readonly string[], worktrees: ReadonlyMap<string, string> = new Map()): string {
+  return connus.includes(nom) ? nom : worktrees.get(nom) ?? nom;
 }
 
-/** « cadence-L1126_t1:L1126/t2 » → « cadence:L1126/t2 » : le projet d'une ligne de source, ramené à son dépôt (R1). */
-export function lotConnu(lot: string, connus: readonly string[]): string {
+/** « cadence-L1126_t1:L1126/t2 » → « cadence:L1126/t2 » quand « cadence-L1126_t1 » est un worktree de cadence : le projet d'une ligne de source (R1). */
+export function lotConnu(lot: string, connus: readonly string[], worktrees: ReadonlyMap<string, string> = new Map()): string {
   const i = lot.indexOf(':');
-  return i <= 0 ? lot : `${projetConnu(lot.slice(0, i), connus)}${lot.slice(i)}`;
+  return i <= 0 ? lot : `${projetConnu(lot.slice(0, i), connus, worktrees)}${lot.slice(i)}`;
 }
-
-const estLance = (e: Evenement) => /^lanc[ée]$/.test(e.type);
 
 /**
  * Les runs d'une machine qu'on ne lit pas, connus par le journal du moteur (spec v3, R2) : pour chaque lot, la dernière ligne qui nomme cette
  * machine ; si c'est un `LANCÉ`, le run vole encore (toute autre ligne de la machine sur ce lot — FINI, A_REVOIR, VIDE, RELANCE, ARRÊT… — l'a fini).
  * Un run déjà lu (même lot, lancé à 10 min près) n'est pas ajouté deux fois. Posé en Session (colonne Code), son détail n'est pas lu.
+ *
+ * Revue de L1126/t3 (majeur 3) : il suit la borne d'un run lu. Son dernier signe de vie est la dernière ligne de son journal (le moteur qui l'a
+ * lancé écrit encore, sans l'avoir fini) ; muet depuis `bloqueApresMin` minutes à `maintenant` — moteur arrêté ou tué sans ligne FINI —, il est
+ * bloqué : figé, hors de « runs en vol », replié 24 h plus tard comme un run lu.
  */
-export function runsDuMoteur(machine: string, lignes: Evenement[], lus: RunSalle[]): RunSalle[] {
+export function runsDuMoteur(machine: string, lignes: Evenement[], lus: RunSalle[], maintenant: Date, bloqueApresMin: number): RunSalle[] {
   const derniere = new Map<string, Evenement>();
   const siennes = lignes.filter((x) => !x.panne && x.machine === machine && x.lot.includes(':'));
   for (const e of siennes.sort((a, b) => a.heure.localeCompare(b.heure))) derniere.set(e.lot, e);
   const deja = (e: Evenement) => lus.some((r) => cleLot(r) === e.lot && Math.abs(Date.parse(r.debut) - Date.parse(e.heure)) <= AVANCE_ETAPE_MS);
+  /** La dernière ligne de la source d'une ligne LANCÉ (toutes machines) : le dernier signe de vie du moteur qui l'a écrite. */
+  const vieDe = (e: Evenement) => lignes.filter((x) => !x.panne && x.source === e.source)
+    .reduce((m, x) => (x.heure > m ? x.heure : m), e.heure);
   return [...derniere.values()].filter((e) => estLance(e) && !deja(e)).map((e): RunSalle => {
-    const i = e.lot.indexOf(':');
-    return { id: `moteur ${e.heure} ${e.lot}`, projet: e.lot.slice(0, i), lot: e.lot.slice(i + 1), demande: '', machine, statut: 'vol', raison: '', etape: 'Session',
-      etapes: [{ nom: 'Lancé', etat: 'fait', debut: e.heure, source: 'journal' }, { nom: 'Session', etat: 'actif', debut: e.heure, source: 'journal' }],
-      debut: e.heure, dernier: e.heure, moteur: true };
+    const i = e.lot.indexOf(':'), dernier = vieDe(e), muet = Math.floor((maintenant.getTime() - Date.parse(dernier)) / 60_000), bloque = muet >= bloqueApresMin;
+    return { id: `moteur ${e.heure} ${e.lot}`, projet: e.lot.slice(0, i), lot: e.lot.slice(i + 1), demande: '', machine, statut: bloque ? 'bloque' : 'vol',
+      raison: bloque ? `sans événement depuis ${muet} min` : '', etape: 'Session',
+      etapes: [{ nom: 'Lancé', etat: 'fait', debut: e.heure, source: 'journal' }, { nom: 'Session', etat: bloque ? 'rouge' : 'actif', debut: e.heure, source: 'journal' }],
+      debut: e.heure, dernier, moteur: true };
   });
 }
 

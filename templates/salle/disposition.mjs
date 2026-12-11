@@ -30,14 +30,18 @@ export function colonnesDe(machines, o = {}, vues = []) {
   const facultatives = { Revue: o.revue, 'En prod': o.prod };
   return COLONNES.filter((n) => !(n in facultatives) || facultatives[n] || passees.has(n) || vues.includes(n));
 }
-/** Un run qui ne bouge plus depuis plus de 24 h n'est plus dans le ciel : il est compté sous le ciel (« N runs abandonnés »). */
-const ABANDON_MS = 24 * 3600_000;
-export const abandonne = (r, maintenant = Date.now()) => r.statut === 'bloque' && maintenant - Date.parse(r.fin ?? r.dernier) > ABANDON_MS;
-/** Une question posée il y a plus de 2 h (spec v3, R5) : elle sort du ciel et reste dans le bandeau du haut, en ambre, tant qu'on n'y a pas répondu. */
-const QUESTION_ANCIENNE_MS = 2 * 3600_000;
-export const questionAncienne = (r, maintenant = Date.now()) => r.statut === 'attend' && maintenant - Date.parse(r.dernier) > QUESTION_ANCIENNE_MS;
 /** Une question (pas un quota) : le run attend quelqu'un et n'occupe pas de place du moteur (« hors place »). */
 export const estQuestion = (r) => r.statut === 'attend' && !/^quota/.test(r.raison);
+/**
+ * Un run qui ne bouge plus depuis plus de 24 h n'est plus dans le ciel : il est compté sous le ciel (« N runs abandonnés »). Bloqué, ou en attente
+ * de quota (revue de L1126/t3, mineur 6 : la décision de garder au bandeau ne parlait que des questions) ; une question n'est jamais abandonnée.
+ */
+const ABANDON_MS = 24 * 3600_000;
+export const abandonne = (r, maintenant = Date.now()) => (r.statut === 'bloque' || (r.statut === 'attend' && !estQuestion(r)))
+  && maintenant - Date.parse(r.fin ?? r.dernier) > ABANDON_MS;
+/** Une question posée il y a plus de 2 h (spec v3, R5) : elle sort du ciel et reste dans le bandeau du haut, en ambre, tant qu'on n'y a pas répondu. */
+const QUESTION_ANCIENNE_MS = 2 * 3600_000;
+export const questionAncienne = (r, maintenant = Date.now()) => estQuestion(r) && maintenant - Date.parse(r.dernier) > QUESTION_ANCIENNE_MS;
 /**
  * Un run arrêté (bloqué ou en attente) dont le lot a été relancé depuis, sur quelque machine que ce soit : remplacé, il n'est plus dans le ciel
  * (revue du 10-12 23 h 45 : trois runs arrêtés d'un lot relancé restaient dans le ciel et comptaient « en vol »). Rend le run qui l'a remplacé.

@@ -35,6 +35,24 @@ interface OptionsFixture {
   livraisons?: boolean;
 }
 
+/**
+ * Les dossiers de travail qui existaient encore à 09 h 11 (runs en cours, ou worktree gardé pour la passe suivante) et le projet dont chacun est
+ * le worktree git (revue de L1126/t3, majeur 1 : la salle les rattache par git, jamais par le début de leur nom). Les autres ont été retirés à
+ * l'intégration : leur nom « .<machine>-<projet>-<lot> » se lit sans dépôt (nomDuProjet).
+ */
+const WORKTREES: Record<string, string> = { '.po-atlas-web-N0_taf-echelle-lead': 'atlas-web', '.po-atlas-web-Q4_admin-6-lead': 'atlas-web',
+  '.po-cadence-L1126_t1': 'cadence' };
+
+/** Un worktree git sans git : le fichier `.git` du dossier de travail et l'entrée `worktrees/<nom>` du dépôt principal, comme `git worktree add`. */
+function worktree(depot: string, dossier: string): void {
+  const entree = join(depot, '.git', 'worktrees', basename(dossier));
+  mkdirSync(entree, { recursive: true });
+  mkdirSync(dossier, { recursive: true });
+  writeFileSync(join(dossier, '.git'), `gitdir: ${entree}\n`);
+  writeFileSync(join(entree, 'gitdir'), `${join(dossier, '.git')}\n`);
+  writeFileSync(join(entree, 'commondir'), '../..\n');
+}
+
 /** Le dossier de la salle : ses projets, ses états de run à leur heure, son journal du moteur, et la config de nos trois machines. */
 function dossierFige(o: OptionsFixture = {}) {
   const parent = tempDir(), projets = PROJETS.map(([nom]) => join(parent, 'projets', nom));
@@ -43,6 +61,7 @@ function dossierFige(o: OptionsFixture = {}) {
     mkdirSync(join(parent, 'projets', 'atlas-web', '.git', 'cadence'), { recursive: true });
     writeFileSync(join(parent, 'projets', 'atlas-web', '.git', 'cadence', 'deliveries.log'), '2026-12-10 1a2b3c4d\n');
   }
+  for (const [n, p] of Object.entries(WORKTREES)) worktree(join(parent, 'projets', p), join(parent, n));
   mkdirSync(join(parent, '.cadence-run'), { recursive: true });
   for (const e of fige.etats) {
     const f = join(parent, '.cadence-run', e.fichier), quand = new Date(e.mtime);

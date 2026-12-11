@@ -1,7 +1,7 @@
 // « À bord » d'un run et les états de la salle des machines (L1126/t1, passe « maquette + spec » du 10-12) : ce que la page montre pour une vue,
 // sans DOM (les tests jouent chaque ligne du tableau des états de la spec ici, puis sur la page). Les cases sont celles de la maquette ; celles
 // que remplit une source déclarée (`salle.sources[].nom` : « moteur », « pré-lecture ») sont absentes quand la source ne l'est pas.
-import { colonneDe, duree, estQuestion, horsDuCiel, minutesDepuis, remplacant } from './disposition.mjs';
+import { colonneDe, duree, estQuestion, horsDuCiel, minutesDepuis, questionAncienne, remplacant } from './disposition.mjs';
 
 const runsDe = (vue) => (vue.machines ?? []).flatMap((m) => m.runs);
 const hhmm = (iso) => new Date(iso).toTimeString().slice(0, 5);
@@ -143,8 +143,9 @@ export function etatsDeLaVue(vue, maintenant = Date.now()) {
   const runs = vue.machines.flatMap((m) => m.runs), perdus = runs.filter((r) => horsDuCiel(r, maintenant, runs));
   const ciel = runs.filter((r) => r.statut !== 'fini' && !horsDuCiel(r, maintenant, runs));
   return {
-    // les runs vus par le moteur sur une machine non lue comptent (spec v3, R2) : ils sont dans le ciel, en vol
-    enVol: ciel.filter((r) => r.statut === 'vol').length, aucun: ciel.length === 0,
+    // les runs vus par le moteur sur une machine non lue comptent (spec v3, R2) : ils sont dans le ciel, en vol. Revue de L1126/t3 (mineur 5) : une
+    // question de plus de 2 h n'est plus dans le ciel (R5) ; seule, elle laisse le ciel vide (« Aucun run en vol »)
+    enVol: ciel.filter((r) => r.statut === 'vol').length, aucun: ciel.every((r) => questionAncienne(r, maintenant)),
     // toutes les questions en attente, même sorties du ciel (R5 : plus de 2 h), la plus ancienne d'abord
     question: ciel.filter((r) => r.statut === 'attend').sort((a, b) => a.dernier.localeCompare(b.dernier)),
     abandonnes: perdus.map((r) => { const x = remplacant(r, runs); return { run: r, nettoyer: `cadence run --clore ${r.id}`, ...(x ? { relance: x.debut } : r.arrete ? { arrete: r.fin ?? r.dernier } : {}) }; }),

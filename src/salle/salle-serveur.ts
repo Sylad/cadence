@@ -6,10 +6,10 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { basename, extname, join } from 'node:path';
 import { PACKAGE_ROOT } from '../session-claude/snapshot.js';
 import type { ConfigSalle, MachineConfig } from './salle-config.js';
-import { compteursDuJour, dedoublonner, etapesDesSources, filDeBord, livraisonConnue, lotConnu, prelectureConnue, projetConnu, runsDuMoteur } from './salle-evenements.js';
+import { compteursDuJour, dedoublonner, etapesDesSources, filDeBord, livraisonConnue, lotConnu, prelectureConnue, runsDuMoteur } from './salle-evenements.js';
 import { aLInstant, suivreLu, type SuiviLu } from './salle-fige.js';
 import { runsLocaux } from './salle-local.js';
-import { commits30, echelle, journalDeLivraisons } from './salle-projets.js';
+import { commits30, echelle, journalDeLivraisons, worktreesDesProjets } from './salle-projets.js';
 import { heurePanne, lireMachineDistante, lireSources, type Pannes } from './salle-sources.js';
 import type { EtatMachine, Evenement, MachineSalle, VueSalle } from './salle-types.js';
 
@@ -55,16 +55,18 @@ function machineLocale(m: MachineConfig, e: EntreesSalle, maintenant: Date, memo
 
 /** La vue : les machines dans l'ordre de la config, leurs runs enrichis des étapes de source, le fil et l'échelle. */
 function composerVue(machines: (MachineSalle | undefined)[], lues0: Evenement[], o: { config: ConfigSalle; projets: string[];
-  commits: Map<string, number | null>; maintenant: Date; erreur?: string; sourcesDistantes?: string[]; livraisons?: boolean }): VueSalle {
-  // spec v3, R1 : le projet d'un run et d'une ligne est son dépôt, jamais le dossier de travail (« cadence-L1126_t1 », « atlas-web-Q4_admin-6-lead »)
+  commits: Map<string, number | null>; maintenant: Date; erreur?: string; sourcesDistantes?: string[]; livraisons?: boolean;
+  worktrees?: ReadonlyMap<string, string> }): VueSalle {
+  // spec v3, R1 : le projet d'une ligne est son dépôt, jamais le dossier de travail (« cadence-L1126_t1 ») : un worktree d'un projet du dossier
+  // mène à ce projet ; revue de L1126/t3 (majeur 1) : jamais par préfixe. Le projet d'un run est déjà celui de son dépôt (nomDuProjet, lu sur la
+  // machine qui l'a lancé) : la salle n'y touche pas.
   const connus = o.projets.map((d) => basename(d));
   // un journal partagé, lu ici et par d'autres machines : chaque ligne une fois (revue du 10-12 23 h 45)
-  const sources = dedoublonner(lues0.map((e) => (e.lot ? { ...e, lot: lotConnu(e.lot, connus) } : e)));
+  const sources = dedoublonner(lues0.map((e) => (e.lot ? { ...e, lot: lotConnu(e.lot, connus, o.worktrees) } : e)));
   const lues = o.config.machines.map((m, i): MachineSalle => {
     const lue = machines[i] ?? { ...enTete(m), runs: [], enLecture: true };
-    const runs = lue.runs.map((r) => (connus.includes(r.projet) ? r : { ...r, projet: projetConnu(r.projet, connus) }));
-    // spec v3, R2 : une machine qu'on ne lit pas garde les runs que le journal du moteur dit en vol sur elle
-    return { ...lue, runs: lue.erreur ? [...runs, ...runsDuMoteur(m.nom, sources, runs)] : runs };
+    // spec v3, R2 : une machine qu'on ne lit pas garde les runs que le journal du moteur dit en vol sur elle, à la borne d'un run lu (majeur 3)
+    return lue.erreur ? { ...lue, runs: [...lue.runs, ...runsDuMoteur(m.nom, sources, lue.runs, o.maintenant, o.config.bloqueApresMin)] } : lue;
   });
   // revue L1126/t1 (majeur 2) : les étapes de source sont réparties sur les runs de toutes les machines à la fois — une ligne sans machine va à
   // un seul run de son lot, pas à un run par machine
@@ -153,7 +155,7 @@ export function serveurSalle(e: EntreesSalle) {
     const sources = [...lireSources(e.config.sources, t, pannes), ...evenementsDistants(evsDistants, pannesDistantes, t)];
     const vues = e.config.machines.map((m) => aLInstant(machines.get(m.nom), suivi.get(m.nom), t, e.config.bloqueApresMin));
     vue = composerVue(vues, sources, { config: e.config, projets: e.projets, commits, maintenant: t, sourcesDistantes: [...sourcesDistantes.values()].flat(),
-      livraisons, ...(e.erreur ? { erreur: e.erreur } : {}) });
+      livraisons, worktrees: worktreesDesProjets(e.projets), ...(e.erreur ? { erreur: e.erreur } : {}) });
     const s = sansHeure(vue);
     if (s !== envoyee) { envoyee = s; const data = `data: ${JSON.stringify(vue)}\n\n`; for (const c of clients) c.write(data); }
     return vue;
